@@ -304,7 +304,7 @@ function lineUnread(def, word, line) {
   }
   // POOLB chroma: only the two counts filter.js quantity reads (mana symbols of a colour in the mana costs of permanents you
   // control / of cards in your graveyard); 'in its mana cost' (per object), 'the revealed cards', 'the sacrificed creature' are unread
-  if (word === 'chroma' && !/\b(?:the number of|for each) (?:white|blue|black|red|green) mana symbols? in the mana costs? of (?:permanents you control|cards in your graveyard)\b/i.test(body)) return 'chroma: ' + body.slice(0, 80);
+  if (word === 'chroma' && !/\b(?:the number of|for each) (?:white|blue|black|red|green) mana symbols? in the mana costs? of (?:permanents you control|cards in your graveyard|the revealed cards)\b/i.test(body)) return 'chroma: ' + body.slice(0, 80);
   if (word === 'fathomless descent' && !/\bthe number of permanent cards in your graveyard\b/i.test(body)) return 'fathomless descent: ' + body.slice(0, 80);
   // a static pump whose X the layers cannot count (Game#statics records 'static pump with a formula' only while playing: Song of
   // Stupefaction's 'Enchanted permanent gets -X/-0'): unread here so the lock sees it (T85: read/amount.js defineX now writes

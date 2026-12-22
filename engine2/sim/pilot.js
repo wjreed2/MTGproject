@@ -2140,6 +2140,8 @@ function makePilot(options) {
         const ok = types.filter(t => id.includes(col[t]));
         return (ok.length ? ok : types).slice().sort((a, b) => n(a) - n(b))[0];
       }
+      // T326 (Shimmer, "each land of the chosen type has phasing"): the type the opponents' lands have most, net of ours
+      if (ctx && ctx.phase) { const all = g.table ? g.table.games.filter(h => !h.eliminated) : [g]; const n = t => all.reduce((s, h) => s + (h === g ? -1.5 : 1) * h.bf.filter(o => h.isLandObj(o) && F.hasSub(h, o, t)).length, 0); return types.slice().sort((a, b) => n(b) - n(a))[0]; }
       // T326 (Traveler's Cloak, "landwalk of the chosen type"): the type the opponents' lands have most
       if (ctx && ctx.walk) { const opps = g.table ? g.table.games.filter(h => h !== g && !h.eliminated) : []; const n = t => opps.reduce((s, h) => s + h.bf.filter(o => h.isLandObj(o) && F.hasSub(h, o, t)).length, 0); return types.slice().sort((a, b) => n(b) - n(a))[0]; }
       if (!land) return types[0];
@@ -3508,6 +3510,14 @@ function makePilot(options) {
       return myTurn && beforeCombat && able >= 2 ? n : 0;
     },
     chooseNumber(g, src, lo, hi) {
+      // T326 (Void): "Destroy all artifacts and creatures with mana value equal to that number": the mana value that costs the
+      // opponents the most and me the least (their artifacts and creatures +1 each, mine -1.2)
+      if (/\bdestroy all artifacts and creatures with mana value equal to that number\b/i.test(String((src && src.def && src.def.text) || ''))) {
+        const ps = g.bf.concat(g.table ? g.foreignBf() : []).filter(o => o.zone === 'battlefield' && ((o.home || g).isCreature(o) || o.def.types.has('artifact')) && !(o.home || g).hasKw(o, 'indestructible'));
+        let best = lo, bestV = -Infinity;
+        for (let k = lo; k <= Math.min(hi, 16); k++) { const v = ps.filter(o => (o.def.mv || 0) === k).reduce((s, o) => s + (o.home && o.home !== g ? 1 : -1.2) * (threat(g, o) + 1), 0); if (v > bestV) { bestV = v; best = k; } }
+        return best;
+      }
       const all = g.bf.concat(g.table ? g.foreignBf() : []).filter(o => (o.home || g).isCreature(o) && !(o.home || g).hasKw(o, 'indestructible'));
       let best = hi, bestV = -Infinity;
       for (let k = lo; k <= hi; k++) {
@@ -4015,7 +4025,8 @@ function makePilot(options) {
       if (!v.active) return null;
       // trip3 (Tempting Licid, Game#licidEnd): in our own end step, a Licid of ours enchanting a creature (its lure done for the turn)
       // is a creature again, for {G}, when the mana is there: a blocker for their turns and its ability back for our next
-      if (v.step === 'end' && g === v.active && !v.top) for (const o of g.bf) if (o.def.licid && o.attachedTo && g.licidEnd(o)) break;
+      // (T326 Dominating Licid: never one whose Aura gives us its creature, def.rdSteal: ending it would hand the creature back)
+      if (v.step === 'end' && g === v.active && !v.top) for (const o of g.bf) if (o.def.licid && o.attachedTo && !o.def.rdSteal && g.licidEnd(o)) break;
       { const aa = P.anyActOption(g, v); if (aa) return aa; }
       if (v.step === 'blockers' && v.fights) {
         const fs = v.fights, mine = g === fs.ag;

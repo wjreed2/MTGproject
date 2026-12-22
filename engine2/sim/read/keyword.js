@@ -298,13 +298,16 @@ const SPECIAL = {
     const printed = String(def.faceText || def.text || '');
     if (!/(^|\n)\s*station\b/i.test(printed)) return { unread: '(no printed station line)' };
     const at = /it'?s an artifact creature at (\d+)\+/i.exec(printed);
-    const creatureAt = at ? +at[1] : null, tiers = []; let cur = null;
+    let creatureAt = at ? +at[1] : null; const tiers = []; let cur = null;
     for (const raw of printed.split('\n')) {
       const line = raw.trim(); if (!line) continue;
       const m = /^(\d+)\+\s*\|\s*(.*)$/.exec(line);
       if (m) { cur = +m[1]; tiers.push({ n: cur, text: m[2], key: normS(m[2]) }); continue; }
       if (cur != null) tiers.push({ n: cur, text: line, key: normS(line) });
     }
+    // T326 (S.S. Botany Bay): no reminder text: a printed power and toughness is the box beside the highest striation (721.2b), the
+    // artifact creature at that many charge counters
+    if (creatureAt == null && tiers.length && def.basePower != null && def.baseToughness != null && def.types && def.types.has('artifact')) creatureAt = Math.max(...tiers.map(t => t.n));
     if (creatureAt != null && !tiers.some(t => t.n === creatureAt)) tiers.push({ n: creatureAt, text: '', key: '', pt: true });
     const recN = new Map(), seen = new Set();
     for (const k of ['triggers', 'statics', 'activated', 'replacements', 'manaAbilities']) for (const r of def[k] || []) {

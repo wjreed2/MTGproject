@@ -92,7 +92,7 @@ function enterLines(def) {
   const nm = lc(def && def.name), out = [];
   for (const line of String((def && def.text) || '').split('\n')) {
     const l = lc(line).trim().split(nm).join('~');
-    { const k = l.search(/(?:^|\. )as (?:this|it|~|[a-z0-9 ,'-]+?) enters\b[^.]*\bchoose\b/); if (k >= 0) out.push(l.slice(k).replace(/^\. /, '')); }
+    { const k = l.search(/(?:^|\. |— )as (?:this|it|~|[a-z0-9 ,'-]+?) enters\b[^.]*\bchoose\b/); if (k >= 0) out.push(l.slice(k).replace(/^(?:\. |— )/, '')); }   // (T326: after an ability word, "Hailing Frequencies — As ~ enters, …", Nyota Uhura, Communications)
   }
   return out;
 }
@@ -130,10 +130,13 @@ function enterChoices(def) {
     // T326 (Traveler's Cloak): "choose a land type" for "has landwalk of the chosen type": one of the basic land types (the walk
     // that matters against the opponents' lands; Game#_entered asks with walk, the pilot names the opponents' most common one)
     if (!r && w && /^a land type$/.test(w) && /\bhas landwalk of the chosen type\b/.test(lc(def.text))) r = { kind: 'basic_land_type', whose: 'walk' };
+    // T326 (Shimmer): "choose a land type" for "Each land of the chosen type has phasing": a basic land type (Game#_entered asks with
+    // phase; the pilot names the type the opponents' lands have most, net of ours); filter.js "of the chosen type" on lands reads it
+    if (!r && w && /^a land type$/.test(w) && /\beach land of the chosen type has phasing\b/.test(lc(def.text))) r = { kind: 'basic_land_type', whose: 'phase' };
     // (e3, Roots of Life: "whenever a land of the chosen type an opponent controls becomes tapped": the type the opponents' lands have most)
     if (r && r.kind === 'basic_land_type' && r.opts && /\ba land of the chosen type an opponent controls\b/.test(lc(def.text))) r.whose = 'walk';
     // the land type chosen as it enters: whose land takes it ("this land is / lands you control are the chosen type": ours; an Aura: the enchanted land's)
-    if (r && r.kind === 'basic_land_type' && r.whose !== 'walk') r = /\benchanted land is the chosen type\b/.test(lc(def.text)) ? Object.assign(r, { whose: 'enchanted' }) : /\b(?:this land is|lands you control are) the chosen type\b/.test(lc(def.text)) ? Object.assign(r, { whose: 'yours' }) : { unread: l };
+    if (r && r.kind === 'basic_land_type' && r.whose !== 'walk' && r.whose !== 'phase') r = /\benchanted land is the chosen type\b/.test(lc(def.text)) ? Object.assign(r, { whose: 'enchanted' }) : /\b(?:this land is|lands you control are) the chosen type\b/.test(lc(def.text)) ? Object.assign(r, { whose: 'yours' }) : { unread: l };
     if (r && r.kind === 'card_type' && /\bspells you cast of the chosen type\b/.test(lc(def.text))) r.own = true;   // the choice is for our own spells (the AI names our most common type)
     // P48c: what the choice counts as it enters (the AI's purpose). "enters with a -1/-1 counter on it for each creature that
     // player controls" (Canker Abomination): the opponent with the fewest creatures; "… for each creature you control of the
@@ -176,6 +179,9 @@ function words(e, a) {
 }
 
 function readWords(w, e, a, def) {
+  // T326 (Stiltstrider, Bioluminary): "then you may put a sticker on a nonland permanent you own" filed as a choice: as read/put_counter.js's
+  // 'sticker', no player here brings a sticker sheet (103.2d), so none is put (effects.js choose 'sticker')
+  if (/^(?:then )?(?:you may )?put an? (?:name |art |ability )?sticker on (?:(?:a|target|another) [a-z ,-]+?|it)$/.test(w)) return { form: 'sticker' };   // ("on it": _____-o-saurus)
   // T326 (Puca's Eye): "draw a card, then choose a color" filed as the choice's words: the draw is its own step
   if (/^draw (?:a|one|two|three) cards?, then choose /.test(w) && ((a && a.effects) || []).some(x => x && x.op === 'draw')) return readWords(w.replace(/^draw [^,]+, then /, ''), e, a, def);
   // T326 (Spellbook Seeker): "This creature enters prepared." filed as a choice holding its reminder ("…: while it's prepared, you may
@@ -410,6 +416,11 @@ function readWords(w, e, a, def) {
 }
 
 /** e.rd for one choose effect. */
+// T326 (Oracle en-Vec): "{T}: Target opponent chooses any number of creatures they control. During that player's next turn, the chosen
+// creatures attack if able, and other creatures can't attack. At the beginning of that turn's end step, destroy each of the chosen
+// creatures that didn't attack this turn. Activate only during your turn.": all of it the choice's (effects.js choose 'attack_pledge';
+// Game#mustAttackNow / #cantAttackWhy hold the turn; the restrictions and the destroy are its, read/restriction.js, read/destroy.js)
+const PLEDGE = /^\{t\}: target opponent chooses any number of creatures they control\. during that player'?s next turn, the chosen creatures attack if able, and other creatures can'?t attack\. at the beginning of that turn'?s end step, destroy each of the chosen creatures that didn'?t attack this turn\. activate only during your turn\.?$/;
 const PILE_ATTACK = /^at the beginning of combat on each opponent'?s turn, separate all creatures that player controls into two piles\. only creatures in the pile of their choice can attack this turn\.?$/;
 function read(e, a, def) {
   if (!e || e.op !== 'choose') return null;
@@ -502,6 +513,7 @@ function read(e, a, def) {
   // piles. Only creatures in the pile of their choice can attack this turn.": effects.js choose 'pile_attack' does both sentences (the
   // restriction after it is read 'by' it)
   if (/^separate all creatures that player controls into two piles\.?$/.test(w) && PILE_ATTACK.test(lc(a && a.text))) { e.rd = { key, form: 'pile_attack' }; return e.rd; }
+  if (/^target opponent chooses any number of creatures they control$/.test(w) && PLEDGE.test(lc(a && a.text).trim())) { for (const x of (a.effects || [])) if (x && x !== e && (x.op === 'restriction' || x.op === 'destroy')) Object.defineProperty(x, 'rdBy', { value: 'choose', configurable: true, writable: true, enumerable: false }); e.rd = { key, form: 'attack_pledge' }; return e.rd; }   // T326 (Oracle en-Vec)
   // T326 (Do or Die): the destroy after it does the piles (read/destroy.js 'pile_destroy')
   if (/^separate all creatures target player controls into two piles\.?$/.test(w) && require('./destroy').PILE_DESTROY && require('./destroy').PILE_DESTROY.test(lc(a && a.text))) { e.rd = { key, form: 'by', by: 'destroy' }; return e.rd; }
   // T326 (Prismatic Strands): "Prevent all damage that sources of the color of your choice would deal this turn.": the colour is the
@@ -590,4 +602,4 @@ function oneOfTwo(a, def) {
   const m = /^choose two target creatures controlled by the same (opponent|player)\. that player chooses one of those creatures\. (?:~|this spell) deals (\d+|[a-z]+) damage to that creature, and the other can'?t block this turn\.?$/.exec(t.trim());
   if (!m) return null; const n = /^\d+$/.test(m[2]) ? +m[2] : NUMW[m[2]]; return n ? { dmg: n, opp: m[1] === 'opponent' } : null;
 }
-module.exports = { PILE_ATTACK, PICK_PAIR, oneOfTwo, read, parse, afterShape, phrase, namedModes, enterChoices, cardParts, spellChoice, nameFits, CARD_TYPES, COLOUR };
+module.exports = { PLEDGE, PILE_ATTACK, PICK_PAIR, oneOfTwo, read, parse, afterShape, phrase, namedModes, enterChoices, cardParts, spellChoice, nameFits, CARD_TYPES, COLOUR };

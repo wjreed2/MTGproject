@@ -360,6 +360,13 @@ function classify(e, rd, w0, at, a, def) {
     for (const x of listOf(a && a.effects, [])) if (x && x !== e && (x.op === 'reanimate' || x.op === 'mill')) Object.defineProperty(x, 'rdBy', { value: 'reveal', configurable: true, writable: true, enumerable: false });
     return set('each_top_perms', { pub: true });
   }
+  // T326 (Stronghold Gambit): "Each player chooses a card in their hand. Then each player reveals their chosen card. The owner of each
+  // creature card revealed this way with the lowest mana value puts it onto the battlefield.": all of it here (effects.js reveal
+  // 'each_hand_lowest'); the put is this one's (rdBy)
+  if (e.op === 'reveal' && /^each player chooses a card in their hand\. then each player reveals their chosen card$/.test(w) && /^each player chooses a card in their hand\. then each player reveals their chosen card\. the owner of each creature card revealed this way with the lowest mana value puts it onto the battlefield\.?$/.test(lc(at).trim())) {
+    for (const x of listOf(a && a.effects, [])) if (x && x !== e && x.op === 'play_from_zone') Object.defineProperty(x, 'rdBy', { value: 'reveal', configurable: true, writable: true, enumerable: false });
+    return set('each_hand_lowest', { pub: true });
+  }
   // T175: "Discover 10" filed as a reveal (Hit the Mother Lode): the discover (701.57) effects.js runList plays (rd.form 'discover')
   if ((m0 = /^discover (\d+)$/.exec(w)) && e.op === 'reveal') return set('discover', { n: +m0[1], by: 'discover' });
   // the search reveals what it finds (701.23a; read/search_library.js rd.reveal); explore reveals its own card (701.44a)

@@ -197,6 +197,8 @@ function classify(e, rd, w, at, def, a) {
   // T326 (Spawnsire of Ulamog: "Cast any number of Eldrazi spells from among cards you own outside the game without paying their
   // mana costs"): a Commander game has no cards outside the game (as read/reveal.js 'outside', Vivien, Arkbow Ranger): none to cast
   if (/^(?:you may )?cast (?:any number of |up to \w+ )?(?:[a-z]+ )?spells? from among cards you own outside the game\b/.test(w)) { rd.form = 'outside'; return; }
+  // T326 (Wish): "You may play a card you own from outside the game this turn.": a Commander game has no cards outside the game
+  if (/^a card you own from outside the game$/.test(w) && /^you may play a card you own from outside the game this turn\.?$/.test(lc(at).trim())) { rd.form = 'outside'; return; }
   if (require('./cost').energyAlt(at)) { rd.form = 'by'; rd.by = 'granted_cost'; return; }
   if (/^you may cast the card without paying its mana cost$/.test(lc(e.text || '')) && /\bthat player guesses whether the card'?s mana value is greater than \d+\. if the player guessed wrong, you may cast the card\b/.test(at)) { rd.form = 'by'; rd.by = 'mv_guess'; return; }   // T326 (Master of Predicaments: effects.js runList)   // T326 (Nissa, Worldsoul Speaker): an alternative cost of energy, Game#grantedAlts
   // T301: "When this creature dies, put each permanent card exiled with it onto the battlefield under the control of that card's
@@ -250,7 +252,7 @@ function classify(e, rd, w, at, def, a) {
     if (kw) { rd.form = 'by'; rd.by = 'keyword:' + kw[1]; return; } }
   // e2 (Pigment Wrangler, Adventurous Eater): the data's restatement of "This creature enters prepared" (722.3): cards.js
   // def.entersPrepared / def.prepDef; Game#castPrepared casts the copy (pilot.js, live/legal.js offer it)
-  if (def && def.prepDef && def.entersPrepared && /^this creature enters prepared\.?$/.test(String(at).trim()) && /^enters prepared(?:;|:) (?:while prepared, )?you may cast a copy of its (?:prepare )?spell\b/.test(w)) { rd.form = 'by'; rd.by = 'prepared'; return; }
+  if (def && def.prepDef && def.entersPrepared && /^this creature enters prepared\.?$/.test(String(at).trim()) && /^enters prepared(?:;|:) (?:while prepared, )?you may cast a copy of its (?:prepare )?spell\b/.test(w.replace(/^enters prepared(;|:) while it'?s prepared, /, 'enters prepared$1 '))) { rd.form = 'by'; rd.by = 'prepared'; return; }   // (T326 Strife Scholar: "while it's prepared, ")
   // e2 (Federation Resupply): the data's spelled-out beam me up reminder under the keyword's own line ("Beam me up {3}{W}"):
   // read/keyword.js 'beam me up' (Game#castable RETURN_ALT) casts it from the graveyard
   if (/^beam me up (?:\{[^}]+\})+$/.test(String(at).trim()) && /^cast from graveyard for (?:\{[^}]+\})+ if you also return a creature you control to its owner'?s hand$/.test(w)) { const k = def && require('./keyword').kw(def, 'beam me up'); if (k && !k.unread && !k.notPrinted) { rd.form = 'by'; rd.by = 'keyword:beam me up'; return; } }
@@ -1208,6 +1210,11 @@ function onceLandOrCast(at) {
   // cast this way is exiled if it would leave (Game#_entered castLeaveExile, Game#move exileInstead)
   if (/^once during each of your turns, you may play a historic land or cast a historic permanent spell from your graveyard\. if you do, it gains "if this permanent would leave the battlefield, exile it instead of putting it anywhere else\.?"\.?$/.test(String(at || '').trim()))
     return { kind: 'cast_from', zone: 'graveyard', once: true, yourTurn: true, lands: true, landsOwn: true, landWords: ['historic'], words: ['historic'], permOnly: true, leaveExile: true };
+  // T326 (The Holodeck): "Once during each of your turns, you may play a permanent card you own from outside the game or from your
+  // graveyard.": a Commander game has no cards outside the game (read/search_library.js 'outside'), so the graveyard: a land or a
+  // permanent spell, once in each of your turns
+  if (/^once during each of your turns, you may play a permanent card you own from outside the game or from your graveyard\.?$/.test(String(at || '').trim()))
+    return { kind: 'cast_from', zone: 'graveyard', once: true, yourTurn: true, lands: true, landsOwn: true, words: ['permanent'], permOnly: true, holo: true };
   const m = /^once during each of your turns, you may play a land from your graveyard or cast (?:a|an) ([a-z]+(?: or [a-z]+)*) spell( with mana value (\d+) or less)? from your graveyard\.(?: if you do, it gains "([^"]+)"\.?)?$/.exec(String(at || '').trim());
   if (!m) return null;
   const words = m[1].split(' or ');
@@ -1237,7 +1244,7 @@ function staticOf(w, at, dt, def) {
   { const fx = /^you may cast spells from the top of your library by (.+) in addition to paying their other costs\.?$/.exec(String(at || '').trim());
     if (fx && (!w || w.replace(/\.$/, '') === fx[1] + ' in addition to paying their other costs')) { const extra = require('./cost').gyExtraParts(fx[1]); if (extra && !extra.unread) return { kind: 'cast_from', zone: 'library', lands: false, words: null, extra }; return null; } }
   { const of = onceFree(at); if (of) return of; }
-  { const ol = onceLandOrCast(at); if (ol && ol.leaveExile) return ol; }   // c5c34c (The Eighth Doctor: filed as one static, not modes)
+  { const ol = onceLandOrCast(at); if (ol && (ol.leaveExile || ol.holo)) return ol; }   // c5c34c (The Eighth Doctor: filed as one static, not modes; T326 The Holodeck)
   // e2 (Arcade Gannon: "For Auld Lang Syne — Once during each of your turns, you may cast an artifact or Human spell from your graveyard
   // with mana value less than or equal to the number of quest counters on ~."): once in each of your turns, its mana value capped by
   // that amount as it is cast (rules.js classifyStatic st.mvAmt, counted from the source)

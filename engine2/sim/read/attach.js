@@ -45,8 +45,10 @@ function readWords(s, def, a) {
   // a Licid becomes an Aura and attaches itself (change of type and a cost to end it): not read here
   if (a && /\bloses this ability and becomes an aura\b|\bto end this effect\b/.test(lc(a.text))) {
     // trip3 (Tempting Licid): read/change_type.js reads the Licid line; the attach onto the ability's target is its (effects.js 'licid')
-    const ct = (a.effects || []).find(x => x && (x.op === 'change_type' || x.op === 'transform_flip'));   // (e3 Dominating Licid: filed as a transform_flip)
-    return ct && (require(ct.op === 'change_type' ? './change_type' : './transform_flip').read(ct, a, def) || {}).form === 'licid' && /^attach it to target creature(?:\. you may pay (?:\{[0-9wubrgc]\})+ to end this effect)?\.?$/.test(s) ? { form: 'licid' } : null;
+    const ct = (a.effects || []).find(x => x && x.op === 'change_type');
+    // (T326 Dominating Licid: its change filed as transform_flip, the "you may pay {U} to end this effect" in the attach's own words)
+    if (!ct && (a.effects || []).some(x => x && x.op === 'transform_flip') && require('./change_type').licidEnd(a) && /^attach it to target creature(?:\. you may pay (?:\{[0-9wubrgc]\})+ to end this effect)?$/.test(s)) return { form: 'licid' };
+    return ct && (require('./change_type').read(ct, a, def) || {}).form === 'licid' && /^attach it to target creature$/.test(s) ? { form: 'licid' } : null;
   }
   // the Aura's own enchant line
   // e3 (Next of Kin): "return this card to the battlefield attached to that creature at the beginning of the next end step", filed as
@@ -210,7 +212,8 @@ function readWords(s, def, a) {
     const it = /^attach it\b/.test(s);
     if (it && !self && m[1] === 'it') return null;
     // Necromancy: "attach this enchantment to it" — the enchantment has just become an Aura (its own enters trigger)
-    const asAura = !self && /^attach this enchantment\b/.test(s) && !!def && !!def.types && def.types.has('enchantment');
+    // (T326 Last Voyage of the _____: "then it becomes an Aura with enchant creature. … attach this Aura to it": the Aura it just became)
+    const asAura = !self && (/^attach this enchantment\b/.test(s) || /^attach this aura\b/.test(s) && /\bit becomes an aura with enchant creature\b/.test(lc((a && a.text) || ''))) && !!def && !!def.types && def.types.has('enchantment');
     // (T326, Ratonhnhaké꞉ton: "create a … token. When you do, return target Equipment card …, then attach it to that token": the
     // token this ability made, a return between them; effects.js reads ctx.madeAll)
     const hostToken = it && !self && m[1] === 'that token' && !!a && (a.effects || []).some(x => x && x.op === 'create_token') && (a.effects || []).some(x => x && x.op === 'reanimate');

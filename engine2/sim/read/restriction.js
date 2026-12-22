@@ -955,6 +955,7 @@ function onceOf(e, a, at, t, def) {
   // P54e: suspect (701.60) filed as grant_keyword(menace) + this cant_block: the grant's 'suspect' form marks the creature
   // suspected and Table#canBlock refuses it; this half restates it.
   if (k === 'cant_block' && a && require('./choose').oneOfTwo(a, def)) return { form: 'by', by: 'choose' };
+  if ((k === 'cant_attack' || k === 'must_attack') && a && /^during that player'?s next turn, (?:the chosen creatures attack if able|other creatures can'?t attack)\.?$/i.test(String(e.text || '').trim()) && require('./choose').PLEDGE.test(lc(a.text || '').trim())) return { form: 'by', by: 'choose' };   // T326 (Oracle en-Vec: choose 'attack_pledge')
   if (k === 'cant_attack' && a && /^only creatures in the pile of their choice can attack this turn\.?$/.test(lc(e.text || '').trim()) && require('./choose').PILE_ATTACK.test(lc(a.text || '').trim())) return { form: 'by', by: 'choose' };   // T326 (Fight or Flight: choose 'pile_attack')   // T326 (Trial of Agony: choose 'one_of_two' does it)
   if (k === 'cant_block' && /\bsuspect\b/i.test(at) && (!lc(t).trim() || /^suspect\b/.test(lc(t).trim()) || /^the suspected creature$/.test(lc(e.target && e.target.object && e.target.object.text)) || lc(t) === lc(at)) && sibOf(a, x => x.op === 'grant_keyword' && x.keyword === 'menace' && /\bsuspect\b/i.test(x.text || ''))) return { form: 'by', by: 'grant_keyword:suspect' };
   const kws = kwsFor(e, { text: at });
@@ -1089,6 +1090,13 @@ function read(e, a, def, where) {
   // c5 (Writ of Passage): a forecast ability's effect the data filed with the keyword's timing as its words ("Activate only during your
   // upkeep and only from hand"; read/activated.js forecast holds that rule): read as the ability's own sentence
   if (/^activate only during your upkeep and only from hand\.?$/i.test(String(e.text || '').trim()) && /^forecast\s*[\u2014-]/i.test(at.trim()) && (!a.effects || a.effects.filter(x => x && x.op === 'restriction').length === 1)) e = Object.assign({}, e, { text: at.replace(/^forecast\s*[\u2014-]\s*[^:]*:\s*/i, '').trim() });
+  // T326 (Lineprancers): "… blocks target creature you control with a power and toughness sticker on it …": no sticker sheet, no
+  // creature with a sticker, no legal target (Game#activatable never activates it; effects.js 'sticker_target' does nothing)
+  if (/\btarget [a-z ]*creatures? you control with an? (?:[a-z ]+ )?sticker on it\b/i.test(String(e.text || '') + ' ' + at)) return (e.rd = { key, k: e.restriction_kind || 'other', form: 'sticker_target' });
+  // T326 (Chaos Moon): "until end of turn, … if a player taps a Mountain for mana, that Mountain produces colorless mana instead of any
+  // other type": this turn, that land type's mana is replaced for every player (effects.js 'land_mana_turn': Game#sources land_mana, sub)
+  { const lm = /^if a player taps an? (plains|island|swamp|mountain|forest) for mana, that \1 produces colorless mana instead of any other type\.?$/i.exec(String(e.text || '').trim());
+    if (lm && /\buntil end of turn, [^.]*\bif a player taps an? /i.test(at)) return (e.rd = { key, k: e.restriction_kind || 'other', form: 'land_mana_turn', sub: lm[1].toLowerCase(), unit: 'C' }); }
   const ot = (e.target && e.target.object && e.target.object.text) || '';
   const rd = { key, k: e.restriction_kind || 'other', binds: bindsOf(e, a), dur: durOf(e, a), kws: kwsFor(e, a), st: null, form: null, subject: subjectOf(e) };
   // c5 (Norritt): "Activate only before attackers are declared." filed as an effect of its own ability: that ability's timing
