@@ -16320,7 +16320,7 @@ function tokenCopies(g, e, rd, ctx) {
     orig = c.of === 'self' ? ctx.src
       : c.of === 'fixedObj' ? (c.obj && c.obj.zone === 'battlefield' ? c.obj : null)
       : c.of === 'evt' ? (ctx.eachIt && ctx.eachIt.def ? ctx.eachIt : null) || (ev && ev !== ctx.src ? ev : null) || lastPick(ctx) || (ctx.last || [])[0] || ev || null
-      : c.of === 'last' ? (ctx.last || []).find(o => o && (o.zone === 'exile' || o.zone === 'graveyard')) || (ctx.exiled || [])[0] || (ev && ev.zone !== 'battlefield' ? ev : null)
+      : c.of === 'last' ? (ctx.last || []).find(o => o && (o.zone === 'exile' || o.zone === 'graveyard')) || (ctx.exiled || [])[0] || (ev && ev.zone !== 'battlefield' ? ev : null) || (ctx.exiledWay || []).find(o => o && o.zone === 'exile') || null
       : c.of === 'equipped' || c.of === 'enchanted' ? ctx.src && ctx.src.attachedTo && ctx.src.attachedTo.zone === 'battlefield' ? ctx.src.attachedTo : null
       : c.of === 'exiled_with' && ctx.exiledWay && ctx.exiledWay.length === 1 && ctx.exiledWay[0].zone === 'exile' ? ctx.exiledWay[0]   // T324: "copies of the exiled card" after a cost that exiled one (Osgir)
       : c.of === 'exiled_with' ? (() => { const ex = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === ctx.src || (ctx.src && ctx.src.imprinted === o) || (ctx.src && (ctx.src.exileUntil || []).some(x => x.o === o))); return ex.length > 1 ? (g.pilot.chooseCards(g, ex, 1, 'copy') || [])[0] || ex[0] : ex[0]; })()

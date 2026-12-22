@@ -3823,6 +3823,18 @@ row("Advancing the Spirit: my first power-up ability on my turn costs {0}; the s
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Back from the Brink: exiles Hill Giant from my graveyard, pays {3}{R}, and makes a token copy of it', () => {
+  const H = mk({ me: ['Back from the Brink', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const bb = H.put('me:Back from the Brink'); H.put('me:Hill Giant', 'graveyard'); H.put('me:Gray Ogre', 'graveyard'); H.settle();
+  g.you.pool = ['R', 'C', 'C']; const r0 = g.activatable(bb, bb.def.activated[0]);
+  check('{3}{R} short: only Gray Ogre ({2}{R}) is affordable', !!r0 && r0.cost.generic === 2 && r0.cost.pips.length === 1, r0 && r0.cost);
+  g.you.pool = [];
+  check('activates', H.activate('me:Back from the Brink', 0, { pool: ['R', 'C', 'C', 'C'] }) === true, H.log(/Brink|exiles/, 4)); H.settle();
+  const tok = g.bf.find(o => o.def.name === 'Hill Giant' && o.isToken);
+  check('a Hill Giant token; the card is exiled; Gray Ogre stays', !!tok && g.you.exile.some(o => o.def.name === 'Hill Giant') && g.you.graveyard.some(o => o.def.name === 'Gray Ogre'), [!!tok, H.log(/Brink|Giant|token/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

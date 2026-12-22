@@ -94,6 +94,9 @@ const GY_KINDS = new Set(['creature', 'artifact', 'land', 'enchantment', 'instan
 function costPart(p, selfName) {
   // (P24) a granted ability's cost naming the permanent that gives it (read/grant_ability.js abilityOf words it so)
   if (/^sacrifice the granting permanent$/.test(String(p).trim())) return { k: 'sac_granter' };
+  // e3e415 (Back from the Brink): "Exile a creature card from your graveyard and pay its mana cost": that card's mana cost added to
+  // the ability's (Game#activatable gyPay: the AI the costliest it can afford), the card exiled as it is paid (ctx.exiledWay)
+  { const gp = /^exile an? (creature|artifact|enchantment|land|planeswalker) card from your graveyard and pay its mana cost$/i.exec(String(p).trim()); if (gp) return { k: 'gy_paycost', kind: gp[1].toLowerCase() }; }
   if (/^unattach the granting permanent$/.test(String(p).trim())) return { k: 'unattach_granter' };
   // e2 (Captain America, First Avenger): "Unattach an Equipment from <this creature>": one Equipment attached to it (Game#activatable;
   // the effect's "that Equipment" is it: ctx.unattachedEq)

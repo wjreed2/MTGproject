@@ -10161,6 +10161,12 @@ class Game {
       }
       // T324: "Exile an artifact card with mana value X from your graveyard" (Osgir): the mana values there are the X that can be
       // paid (the AI the largest it can afford; with {X} in the mana cost the same X, below)
+      // e3e415 (Back from the Brink): a card of that kind in the graveyard, its mana cost added below (gyPay)
+      case 'gy_paycost': {
+        const cands = this.you.graveyard.filter(o => o !== obj && gyKindOk(p.kind, o));
+        if (!cands.length) return null;
+        X({ gyPay: { cands, pick: null } }); break;
+      }
       case 'gy_mv_x': {
         const mvs = [...new Set(this.you.graveyard.filter(o => o !== obj && gyKindOk(p.kind, o)).map(o => o.def.mv || 0))].sort((p1, p2) => p2 - p1);
         if (!mvs.length) return null;
@@ -10449,6 +10455,14 @@ class Game {
     }
     { const gc = this.groupAbilityCut(obj, 1, isManaAbility(a)); if (gc && cost.generic + cost.pips.length > 1) cost.generic = Math.max(0, cost.generic - Math.min(gc, cost.generic + cost.pips.length - 1)); }   // (Training Grounds: never below one mana)
     { const g0 = this.groupAbilityCut(obj, 0); if (g0) cost.generic = Math.max(0, cost.generic - g0); }   // (Blossoming Tortoise: no floor, generic only)
+    if (extra && extra.gyPay) {   // e3e415: the cards whose mana cost can be paid besides this cost; the AI's choice (the costliest first)
+      const srcs = this.sourcesFor({ abilityOf: obj, rec }).filter(s => !(c.tap && s.obj === obj));
+      const plus = o => { const mc = o.def.cost || { generic: 0, pips: [] }; return Object.assign(cloneCost(cost), { generic: cost.generic + (mc.generic || 0), pips: cost.pips.concat(mc.pips || []) }); };
+      const ok = extra.gyPay.cands.filter(o => !!this._planLinked(plus(o), srcs, { abilityOf: obj, rec })).sort((p1, p2) => (p2.def.mv || 0) - (p1.def.mv || 0));
+      if (!ok.length) return null;
+      const pick = (this.isHuman ? (this.pilot.chooseExileFromGraveyard(this, ok, 1) || []).find(o => ok.includes(o)) : null) || ok[0];
+      extra.gyPay.pick = pick; const k = plus(pick); cost.generic = k.generic; cost.pips = k.pips;
+    }
     const gyX = extra && extra.gyExile && extra.gyExile.x ? extra.gyExile : null;    // "Exile X cards from your graveyard"
     if (cost.x) {
       x = Math.floor((this.available({ abilityOf: obj, rec }) + (rd.waterbend && !cost.pips.length ? this.waterHelpers(obj).length : 0) - cost.generic - cost.pips.length - (c.tap && this.sourcesFor(null).some(s => s.obj === obj) ? 1 : 0)) / cost.x);   // (e2: Waterbend {X}, Katara: each helper pays {1})
@@ -10773,6 +10787,10 @@ class Game {
     if (info.extra && info.extra.discardMvX) {
       const dm = info.extra.discardMvX;
       if (!dm.fixed) { let n = this.pilot.chooseDiscardMvX ? +this.pilot.chooseDiscardMvX(this, obj, dm.mvs, dm.st.x) : dm.st.x; if (!dm.mvs.includes(n)) n = dm.st.x; dm.st.x = n; info.x = n; info.xChosen = true; }
+    }
+    if (info.extra && info.extra.gyPay && info.extra.gyPay.pick) {   // e3e415 (Back from the Brink): the card whose cost was paid
+      const pk = info.extra.gyPay.pick;
+      if (pk.zone === 'graveyard') { this.note(`    exiles ${pk.def.name} from the graveyard`); this.move(pk, 'exile'); costExiled = [pk]; }
     }
     if (info.extra && info.extra.gyMvX) {   // T324: the card of mana value X exiled from the graveyard (the person picks among them)
       const gm = info.extra.gyMvX, xv = info.x != null && info.xChosen !== false && Number.isFinite(+info.x) ? +info.x : gm.st.x;
