@@ -109,6 +109,7 @@ function fromFits(g, sh, src) {
   if (f.chosen) return true;                                       // its qualities were checked as it was chosen
   if (f.ctl === 'you' && sc !== h) return false;
   if (f.ctl === 'opp' && sc === h) return false;
+  if (f.tgtOpp && sc !== sh.fromPl) return false;   // (e3 Encircling Fissure: the target opponent's)
   if (f.spell && src.zone === 'battlefield') return false;
   if (f.colours && !f.colours.some(c => coloursOf(src).includes(c))) return false;
   if (f.colourNow && !(sh.colour && coloursOf(src).includes(sh.colour))) return false;   // T326 (Prismatic Strands: the colour chosen as it resolved)

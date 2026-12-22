@@ -12561,6 +12561,12 @@ const OPS = {
       for (const o of live) PV.add(g, Object.assign({}, sh, { fromObj: o }));
       if (live.length) g.note(`    all${rd.combat === true ? ' combat' : ''} damage ${live.map(o => o.def.name).join(', ')} would deal this turn is prevented`);
       return live.length > 0;
+    } else if (f.tgtOpp) {
+      // e3 (Encircling Fissure): "creatures target opponent controls": the AI names the opponent whose turn it is, else its usual target
+      const q = chosenPlayer(g, keyOf(), ctx, () => { const T = g.table, act = T && T.active && T.active !== g ? g.livingOpps().find(p => p.game === T.active) : null; return act ? { opp: act } : (g.targetOpp() ? { opp: g.targetOpp() } : null); });
+      if (ctx.announcing) return false;
+      if (!q || !q.opp || !q.opp.game || !playerLegal(g, q, ctx.src)) return false;
+      sh.fromPl = q.opp.game;
     } else if (f.target) {
       const fitsF = o => { const h = o.home || g; return (f.what === 'permanent' || h.isCreature(o)) && pvAdj(h, o, f.adj) && legalTarget(g, o, ctx); };
       // (T326 f.except, Terrifying Presence: the one creature whose damage is NOT prevented: the AI's own strongest)
@@ -14112,7 +14118,9 @@ function shapeBy(g, e, ctx, rd) {
 // The reader's fields for a prevention effect: read with the card (cards.js), else from the ability's words as it runs.
 function pvRead(e, ctx) {
   if (e.rd && e.rd.form && e.rd.form !== 'unread') return e.rd;
-  const at = ctx.abilityText || e.text || '';
+  let at = ctx.abilityText || e.text || '';
+  // (e3 Encircling Fissure: a copy of a spell's effect run with no ability text (an awaken spell): the words of the record that holds the same effect)
+  if (!at && ctx.src && ctx.src.def) { const js = JSON.stringify(e), rec = (ctx.src.def.statics || []).find(r => r && r.a && (r.a.effects || []).some(x => x === e || JSON.stringify(x) === js)); if (rec) at = rec.a.text || ''; }
   return PD.read(e, { kind: 'activated', text: PD.VERB.test(String(e.text || '').toLowerCase()) ? e.text : at, effects: [e] }, ctx.src && ctx.src.def);
 }
 const pvAdj = (h, o, adj) => (adj || []).every(a => (a.length === 1 ? require('./table').colourNow(o).includes(a)

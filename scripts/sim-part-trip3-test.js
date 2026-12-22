@@ -3683,6 +3683,15 @@ row('Detention Vortex on op Craw Wurm: it cannot attack; I may not pay {3} to de
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row("Encircling Fissure on op's turn (targeting op): op's attacking Hill Giant deals me nothing", () => {
+  const H = mk({ me: ['Encircling Fissure'], op: ['Hill Giant'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const hg = H.put('op:Hill Giant'); hg.sick = false; H.put('me:Encircling Fissure', 'hand'); H.settle();
+  const l0 = g.you.life;
+  H.turn('op', { main1: () => { H.cast('me:Encircling Fissure', { pool: ['W', 'C', 'C'], keepTurn: true }); H.settle(); }, attack: [['op:Hill Giant', 'me']] });
+  check('cast; no damage taken', H.log(/cast Encircling Fissure/).length === 1 && g.you.life === l0, [l0 - g.you.life, H.log(/Fissure|damage|prevent/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
