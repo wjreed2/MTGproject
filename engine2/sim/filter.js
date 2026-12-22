@@ -643,6 +643,9 @@ function interpretText(text) {
   eat(/\bnot chosen this way\b/g, (g, o, src) => !((src && src.sparedNow) || []).includes(o));
   eat(/\b(?:that|which) (?:aren'?t|are not|isn'?t) of a type chosen this way\b/g, (g, o, src) => !ofChosen(g, o, src));
   eat(/\bof a type chosen this way\b/g, (g, o, src) => ofChosen(g, o, src));
+  // e3e415 (Aphetto Dredging): "target creature cards of the creature type of your choice": a type chosen as the spell is cast
+  // (pilot chooseCreatureType gy: the type most of its graveyard creature cards share), one per cast (src.moves)
+  eat(/\bof the creature type of your choice\b/g, (g, o, src) => { if (!src) return false; const k = src.moves || 0; if (!src.ownTypePick || src.ownTypePick.k !== k) src.ownTypePick = { k, t: g.pilot && g.pilot.chooseCreatureType ? g.pilot.chooseCreatureType(g, src, { gy: true }) : null }; const t = src.ownTypePick.t; return !!t && (o.def.subLc.includes(String(t).toLowerCase()) || !!o.def.changeling); });
   // "Destroy all creatures that aren't of the chosen type" (Kindred Judgment, Crippling Fear): the rest.
   eat(/\b(?:that|which) (?:aren'?t|isn'?t|are not|is not) of the chosen type\b|\bnot of the chosen type\b/g, (g, o, src) => { const t = (src && src.chosenType) || g.chosenType; return !t || !o.def.subLc.includes(t); });
   eat(/\bof that (?:creature )?type\b/g, (g, o, src) => { const t = (src && src.chosenType) || g.chosenType; return !!t && (o.zone === 'battlefield' ? hasSub(g, o, t) : o.def.subLc.includes(t) || !!o.def.changeling); });   // "choose a creature type. Other permanents … of that type" (Selfless Safewright)
@@ -1078,7 +1081,9 @@ function subWord(g, w) {
   const y = w.replace(/ies$/, 'y');   // T267: "allies" (Ally: Vastwood Animist)
   if (y !== w && has(y)) return y;
   const o = w.replace(/oes$/, 'o');   // T326: "Heroes" (Hero: Cid, Timeless Artificer)
-  return o !== w && has(o) ? o : null;
+  if (o !== w && has(o)) return o;
+  const es = w.replace(/(s|sh|ch|x)es$/, '$1');   // e3e415: "Nautiluses" (Nautilus: Homer, the Hermit)
+  return es !== w && has(es) ? es : null;
 }
 
 // "six or more lands", "a creature with power 4 or greater", "an Urza's Mine and an Urza's Tower",
@@ -1231,7 +1236,7 @@ function countPhrase(g, phrase, src) { const os = phraseObjs(g, phrase, src); re
 /** The permanents you control a phrase like "artifacts and/or creatures", "nontoken Elves" names (null: a word not read). */
 // (T267: `list`, other objects than yours: "your opponents control", read in quantity0)
 function phraseObjs(g, phrase, src, list) {
-  const alts = phrase.split(/\s+and\/or\s+|\s+and\s+|\s+or\s+|,\s*/).map(w => w.trim().replace(/^(an?|other|each) /, '')).filter(Boolean);
+  const alts = phrase.split(/\s+and\/or\s+|\s+and\s+|\s+or\s+|,\s*/).map(w => w.trim().replace(/^(?:and\/or|and|or) /, '').replace(/^(an?|other|each) /, '')).filter(Boolean);   // (", and/or Trilobites": the list's last word, Homer, the Hermit)
   const tests = [];
   for (const a of alts) {
     const preds = [];
@@ -2432,8 +2437,9 @@ function quantity0(g, n, ctx, dflt) {
       if (dz && !(ctx.removed || (ctx.last && ctx.last[0]))) return dz.length ? dz[dz.length - 1].def.mv || 0 : 0;
       const o = (ctx && ctx.removed) || (ctx && ctx.last && ctx.last[0]) || (evt && evt.obj) || null; if (o && o.def) return o.def.mv || 0; }
     // T326 (Morgue Burst): "equal to the power of the card returned this way": the card the return before it moved (ctx.last), its printed power in hand
-    if (/^(?:equal to )?the power of the card returned this way$/.test(ft)) { const o = (ctx && ctx.last && ctx.last[0]) || null; if (o) return o.zone === 'hand' ? Math.max(0, +o.def.basePower || 0) : 0;
-      return ctx && ctx.announcing ? Math.max(0, ...g.you.graveyard.filter(c => c.def.types.has('creature')).map(c => +c.def.basePower || 0)) : 0; }   // (as it is cast: the best card it could return)
+    // (e3e415 Foul Renewal: "where X is the toughness of the card returned this way": its printed toughness, the same way)
+    if ((q = /^(?:equal to )?the (power|toughness) of the card returned this way$/.exec(ft))) { const bk = q[1] === 'power' ? 'basePower' : 'baseToughness', o = (ctx && ctx.last && ctx.last[0]) || null; if (o) return o.zone === 'hand' ? Math.max(0, +o.def[bk] || 0) : 0;
+      return ctx && ctx.announcing ? Math.max(0, ...g.you.graveyard.filter(c => c.def.types.has('creature')).map(c => +c.def[bk] || 0)) : 0; }   // (as it is cast: the best card it could return)
     if (/^the power of target creature you control$/.test(ft)) return Math.max(0, ...g.bf.filter(o => g.isCreature(o)).map(o => g.chars(o).power));
     if (/^the life that player lost this turn$/.test(ft)) { const os = evt && evt.opp ? [evt.opp] : g.livingOpps(); return Math.max(0, ...os.map(o => (o.lostKey === g.turnKey ? o.lostTurn : 0))); }
     if (/^(?:for each |the number of )cards? you'?ve drawn this turn$/.test(ft)) return g.you.drawnThisTurn || 0;
@@ -2976,7 +2982,7 @@ function evalRd(g, rd, ctx, src) {
       if (rd.leSub) return r <= g.bf.filter(o => !o.phasedOut && hasSub(g, o, rd.leSub)).length;   // t326 (Clowning Around: Robots you control)   // T326 (Captain Rex Nebula)
       return rd.op === '=' ? r === rd.n : rd.op === '<=' ? r <= rd.n : r >= rd.n; }   // effects.js roll_die (rd.mod)
     case 'roll_reflex': return !!ctx && !ctx.announcing && ctx.dieResult != null;   // trip3 (Slight Malfunction): rolled as the step came up (effects.js)
-    case 'opp_protects': { const xs = ctx && ctx.picked ? [...new Set([...ctx.picked.values()].flat().filter(o => o && o.def))] : []; if (xs.length !== 1) return undefined; const p = xs[0].protector; return !!p && p !== g && !p.eliminated && (g.livingOpps ? g.livingOpps().some(q => q.game === p) : true); }   // trip3 (Portent Tracker; 310.8)
+    case 'opp_protects': { let xs = ctx && ctx.picked ? [...new Set([...ctx.picked.values()].flat().filter(o => o && o.def))] : []; if (!xs.length) xs = (g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && o.def.types.has('battle'))); if (!xs.length) return false; if (xs.length !== 1) return undefined; const p = xs[0].protector; return !!p && p !== g && !p.eliminated && (g.livingOpps ? g.livingOpps().some(q => q.game === p) : true); }   // trip3 (Portent Tracker; 310.8)
     case 'target_suspected': { const xs = ctx && ctx.picked ? [...ctx.picked.values()][0] : null; return xs && xs.length ? xs.some(o => o && o.suspected) : undefined; }
     case 'self_suspected': return !!(src && src.suspected);
     case 'first_combat_yours': return !!g.combat && g.combat.index === 0 && (g.table ? g.table.active === g : true);

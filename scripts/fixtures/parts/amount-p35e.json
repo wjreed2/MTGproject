@@ -394,7 +394,7 @@
   },
   {
    "card": "Dream Salvage",
-   "variation": "'target opponent' named only in the amount: no player is chosen, the draw records a gap (never a guess)",
+   "variation": "'target opponent' named only in the amount: that opponent is chosen as it is cast (op, who discarded one): draw 1",
    "steps": [
     {
      "put": "op:Mind Rot",
@@ -412,15 +412,13 @@
      ]
     },
     {
-     "cast": "me:Dream Salvage"
+     "cast": "me:Dream Salvage",
+     "aim": "player:op"
     },
     {
      "count": {
-      "me:hand": "+0"
+      "me:hand": "+1"
      }
-    },
-    {
-     "skipped": true
     }
    ]
   },
