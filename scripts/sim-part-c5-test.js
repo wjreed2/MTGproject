@@ -4243,5 +4243,17 @@ row("Prohibit not kicked on op's Hill Giant (mana value 4): it resolves", () => 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Soldevi Digger: {2}: put the top card of your graveyard on the bottom of your library");
+row("Soldevi Digger: graveyard Hill Giant then Lightning Bolt: the Bolt (top) goes to the bottom of my library", () => {
+  const H = mk({ me: ['Soldevi Digger', 'Hill Giant', 'Lightning Bolt', 'Island x20'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  H.put('me:Soldevi Digger'); const hg = H.put('me:Hill Giant', 'graveyard'), lb = H.put('me:Lightning Bolt', 'graveyard');
+  H.activate('me:Soldevi Digger', 0, { pool: ['C', 'C'] });
+  const L = g.you.library;
+  check('Bolt at the bottom of my library; Hill Giant still in the graveyard', L[L.length - 1] === lb && hg.zone === 'graveyard', [lb.zone, L.indexOf(lb), L.length, hg.zone, H.log(/Digger|bottom/, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
