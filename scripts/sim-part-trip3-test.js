@@ -4013,6 +4013,18 @@ row("Riptide Replicator (X=4) and Volrath's Laboratory make a token of the colou
   }
 });
 
+row('Starfleet Communicator: casting it makes a token copy; with one on Gray Ogre, Hill Giant (equipped) attacking draws 1 and puts a Forest in tapped', () => {
+  const H = mk({ me: ['Starfleet Communicator', 'Hill Giant', 'Gray Ogre', 'Forest'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const hg = H.put('me:Hill Giant'), go = H.put('me:Gray Ogre'); const fo = H.put('me:Forest', 'hand'); H.put('me:Starfleet Communicator', 'hand'); H.settle();
+  H.cast('me:Starfleet Communicator', { pool: ['C', 'C', 'C'] }); H.settle();
+  const cs = g.bf.filter(o => o.def.name === 'Starfleet Communicator');
+  check('two Communicators, one a token', cs.length === 2 && cs.filter(o => o.isToken).length === 1, cs.length);
+  cs[0].attachedTo = hg; cs[1].attachedTo = go; g.dirty(); H.settle(); const h0 = g.you.hand.length;
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  check('drew the turn card and 1 more; the Forest went in tapped', g.you.hand.length === h0 + 2 - 1 && fo.zone === 'battlefield' && !!fo.tapped, [h0, g.you.hand.length, fo.zone, fo.tapped, H.log(/Communicator|draws|Forest/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
