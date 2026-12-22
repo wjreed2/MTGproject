@@ -30987,5 +30987,57 @@ row('Gastal Thrillseeker: enters: op takes 1, I gain 1; speed goes up on my turn
   check('an opponent took 1; I gained 1', g.you.life === l0[0] + 1 && (H.G('op').you.life + H.G('op2').you.life) === l0[1] + l0[2] - 1, [g.you.life, H.G('op').you.life, H.G('op2').you.life, H.log(/Gastal|damage|speed/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (t326 c5-split 10000-15000: Voltaic Servant, Lavinia, Triumphant Chomp (read/amount.js max-of-two: a part read alone, filter.js sum), Arachnus Web (read/branch.js pt who 'attached'))
+console.log('Voltaic Servant: at the beginning of your end step, untap target artifact');
+row('Voltaic Servant: my tapped Sol Ring untapped at my end step', () => {
+  const H = mk({ me: ['Voltaic Servant', 'Sol Ring'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Voltaic Servant'); const sr = H.put('me:Sol Ring');
+  let tappedMid = null;
+  H.turn('me', { main2: () => { sr.tapped = true; tappedMid = sr.tapped; } });
+  check('Sol Ring tapped in main 2, untapped at the end step', tappedMid === true && sr.tapped === false, [tappedMid, sr.tapped, H.log(/Voltaic|untap/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Triumphant Chomp: damage to target creature equal to 2 or the greatest power among Dinosaurs you control, whichever is greater');
+for (const dino of [false, true]) row(`Triumphant Chomp at op's Craw Wurm (6/4): ${dino ? 'with Colossal Dreadmaw (6): 6, it dies' : 'no Dinosaur: 2, it lives'}`, () => {
+  const H = mk({ me: ['Triumphant Chomp', 'Colossal Dreadmaw'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  if (dino) H.put('me:Colossal Dreadmaw');
+  const cw = H.put('op:Craw Wurm');
+  H.cast('me:Triumphant Chomp', { aim: 'op:Craw Wurm' });
+  check(dino ? 'Craw Wurm died' : 'Craw Wurm took 2', dino ? cw.zone === 'graveyard' : cw.zone === 'battlefield' && cw.damage === 2, [cw.zone, cw.damage, H.log(/Chomp|damage/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Lavinia, Foil to Conspiracy: vigilance; whenever you cast your second spell each turn, investigate; {T}: add {C}{C} only during an opponent\'s turn');
+row('Lavinia: the second spell this turn makes a Clue (the first and third do not)', () => {
+  const H = mk({ me: ['Lavinia, Foil to Conspiracy', 'Lightning Bolt', 'Shock', 'Giant Growth', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), lv = H.put('me:Lavinia, Foil to Conspiracy'); H.put('me:Grizzly Bears');
+  check('vigilance', g.hasKw(lv, 'vigilance'));
+  const clues = () => g.bf.filter(o => o.isToken && /Clue/.test(o.def.name)).length;
+  let c = [];
+  H.turn('me', { main1: () => {
+    H.cast('me:Lightning Bolt', { aim: 'op', keepTurn: true }); c.push(clues());
+    H.cast('me:Shock', { aim: 'op', keepTurn: true }); c.push(clues());
+    H.cast('me:Giant Growth', { aim: 'me:Grizzly Bears', keepTurn: true }); c.push(clues());
+  } });
+  check('Clues after each spell: 0, 1, 1', JSON.stringify(c) === '[0,1,1]', [c, H.log(/Lavinia|Clue|investigat/i, 6)]);
+  const ma = (lv.def.manaAbilities || []).concat(lv.def.activated || []).filter(r => /\{T\}: Add \{C\}\{C\}/i.test(r.a.text || ''));
+  check('its {C}{C} mana ability is there', ma.length === 1, (lv.def.manaAbilities || []).map(r => r.a.text));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Arachnus Web: enchanted creature can't attack or block, no activated abilities; at the beginning of the end step, if its power is 4 or greater, destroy this Aura");
+for (const big of [false, true]) row(`Arachnus Web on op's ${big ? 'Craw Wurm (6): destroyed at the end step' : "Grizzly Bears (2): can't attack or block; it stays"}`, () => {
+  const n = big ? 'Craw Wurm' : 'Grizzly Bears';
+  const H = mk({ me: ['Arachnus Web', 'Hill Giant'], op: [n], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), hg = H.put('me:Hill Giant'), c = H.put('op:' + n);
+  H.cast('me:Arachnus Web', { aim: 'op:' + n });
+  const web = g.bf.find(o => o.def.name === 'Arachnus Web');
+  check('the Web on ' + n, web && web.attachedTo === c, [web && web.attachedTo && web.attachedTo.def.name, H.log(/Arachnus/i, 4)]);
+  check(`${n} can't block`, !H.t.canBlock(op, c, g, hg));
+  H.turn('me', {});
+  check(big ? 'the Web destroyed at the end step' : 'the Web stays', big ? !g.bf.includes(web) : g.bf.includes(web), [web.zone, H.log(/Arachnus|destroy/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

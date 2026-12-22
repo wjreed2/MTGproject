@@ -505,6 +505,9 @@ const READ = [
   [/^if you'?ve played a land or cast a spell this turn from anywhere other than your hand$/, () => ({ k: 'played_from', notZone: 'hand' })],   // Spider-Man 2099
   [/^if its power was different from its base power$/, () => ({ k: 'lki_pow_diff' })],   // Jason Bright: as it last existed
   // "if its power is 3 or greater" (Tribute to the World Tree), "if that creature's toughness is 2 or less", "if it has power 4 or greater"
+  // t326 (Arachnus Web: "At the beginning of the end step, if enchanted creature's power is 4 or greater, destroy this Aura."): the
+  // permanent this Aura / Equipment is attached to (filter.js pt who 'attached')
+  [/^(?:if|as long as) (?:enchanted|equipped) creature'?s (power|toughness) is (\w+) or (greater|less)$/, m => (num(m[2]) == null ? null : { k: 'pt', who: 'attached', stat: m[1], cmp: m[3] === 'greater' ? '>=' : '<=', n: num(m[2]) })],
   [/^(?:if|as long as) (its|this creature'?s|that creature'?s) (power|toughness) is (\w+) or (greater|less)$/, m => (num(m[3]) == null ? null : { k: 'pt', who: m[1] === 'its' ? 'its' : /^this/.test(m[1]) ? 'this' : 'that', stat: m[2], cmp: m[4] === 'greater' ? '>=' : '<=', n: num(m[3]) })],
   // T326: "As long as Kianne's power is even" (Kianne, Corrupted Memory): this creature, by its name or "this creature's"
   [/^(?:if|as long as) (this creature|[a-z][a-z'-]*(?: [a-z][a-z'-]*)?)'s (power|toughness) is (even|odd)$/, (m, t, raw) => ((m[1] !== 'this creature' && (/^(it|that|this|a|an|each|target|another)\b/.test(m[1]) || !nameWord(m[1].split(' ')[0], raw))) ? null : { k: 'pt', who: 'this', stat: m[2], parity: m[3] })],
