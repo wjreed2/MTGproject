@@ -1267,6 +1267,8 @@ class Game {
   cleanupHand() {
     const hl = this.table && this.table.locked(this, 'hand_minus');
     let maxHand = Math.max(0, this.maxHandSize() - (hl ? hl.reduce((n, x) => n + x.l.n, 0) : 0));
+    // c5 (Cursed Rack, read/restriction.js 'hand_set'): "the chosen player's maximum hand size is four": the smallest such number
+    { const hs = this.table && this.table.locked(this, 'hand_set'); if (hs) maxHand = Math.min(maxHand, Math.min(...hs.map(x => x.l.n))); }
     // T326 (Winter, Misanthropic Guide; read/restriction.js 'hand_types'): with delirium-like N or more card types among the cards
     // in its controller's graveyard, seven minus that number (counted now)
     { const ht = this.table && this.table.locked(this, 'hand_types');

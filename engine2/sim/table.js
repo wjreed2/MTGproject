@@ -534,6 +534,7 @@ class Table {
       for (const o of s.bf) for (const l of locksOf(o.def)) {
         if (o.neutered || o.faceDown) continue;
         if (l.enchanted) { if (o.enchantsPlayer === g) out.push({ l, s, o }); continue; }   // a Curse: only the enchanted player
+        if (l.chosen) { const cp = o.chosenPlayer, cg = cp && (cp.game || cp); if (cg === g) out.push({ l, s, o }); continue; }   // c5 (Cursed Rack): the player its controller chose
         if (l.you) { if (s === g) out.push({ l, s, o }); continue; }                         // P44c: Moderation binds its controller only
         if (l.enchCtl) { const at = o.attachedTo; if (at && this.games.some(x => x === g && x.bf.includes(at))) out.push({ l, s, o }); continue; }   // T129: Brand of Ill Omen
         if (l.whileAttacking) continue;   // T150: Table#cantCastWhy asks it directly (attacking changes without an epoch bump)

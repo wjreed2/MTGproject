@@ -307,6 +307,9 @@ const LOCKS = [
   // 116.2c; paid here as the search would begin: effects.js search_library, Game#searchIgnored)
   [/(?:^|\n|\. )players can'?t search libraries\.\s+any player may pay \{(\d+)\} for that player to ignore this effect until end of turn\.?(?:$|\n)/i, m => ({ kind: 'no_search', all: true, payIgnore: +m[1] })],
   [/(?:^|\n|\. )players can'?t search libraries\.?(?:$|\n)/i, () => ({ kind: 'no_search', all: true })],             // Mindlock Orb (P17)
+  // c5 (Cursed Rack: "As this artifact enters, choose an opponent. The chosen player's maximum hand size is four."): that player's
+  // maximum hand size is N (Table#locksOn l.chosen: the source's chosenPlayer only; Game#cleanupHand)
+  [/(?:^|\n|\. )the chosen player'?s maximum hand size is (\w+)\.?(?:$|\n)/i, m => ({ kind: 'hand_set', n: NUM[m[1].toLowerCase()] != null ? NUM[m[1].toLowerCase()] : +m[1], chosen: true })],
   [/each opponent'?s maximum hand size is reduced by (\w+)/i, m => ({ kind: 'hand_minus', n: NUM[m[1].toLowerCase()] || +m[1] || 0 })],
   // T326 (Winter, Misanthropic Guide): "Delirium — As long as there are four or more card types among cards in your graveyard,
   // each opponent's maximum hand size is equal to seven minus the number of those card types." (Game#cleanupHand counts them)

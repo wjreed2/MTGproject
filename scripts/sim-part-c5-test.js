@@ -4369,5 +4369,22 @@ row("Armament of Nyx on my Boon Satyr (an enchantment creature): double strike, 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Cursed Rack: as it enters, choose an opponent; the chosen player's maximum hand size is four");
+row("Cursed Rack: cast, an opponent chosen; at that player's cleanup they discard down to 4; the other opponent keeps 7", () => {
+  const H = mk({ me: ['Cursed Rack', 'Island x20'], op: ['Grizzly Bears x30'], op2: ['Grizzly Bears x30'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  H.cast('me:Cursed Rack', { pool: ['C', 'C', 'C', 'C'] }); H.settle();
+  const r = g.bf.find(o => o.def.name === 'Cursed Rack');
+  const cp = r && r.chosenPlayer, cg = cp && (cp.game || cp);
+  check('an opponent is chosen', !!cg && cg !== g, [cg && cg.name]);
+  const other = H.t.games.find(x => x !== g && x !== cg);
+  for (const x of [cg, other]) { x.you.hand.length = 0; for (let i = 0; i < 8; i++) x.move(x.you.library[0], 'hand'); x.you.landPlays = 0; }
+  H.t.epoch = (H.t.epoch || 0) + 1;
+  const kept = cg.cleanupHand(), kept2 = other.cleanupHand();
+  check('chosen player discards down to 4; the other to 7', cg.you.hand.length === 4 && other.you.hand.length === 7, [cg.you.hand.length, other.you.hand.length, kept.length, kept2.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
