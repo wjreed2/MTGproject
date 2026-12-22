@@ -3714,6 +3714,16 @@ row('Maelstrom Muse (power 2) attacks: Divination costs {2} less ({U}) this turn
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Merciful Mandate in response to op attacking Brimaz: I end the combat (no damage, Mandate exiled) and untap my tapped Hill Giant', () => {
+  const H = mk({ me: ['Merciful Mandate', 'Hill Giant'], op: ['Brimaz, King of Oreskos'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const bz = H.put('op:Brimaz, King of Oreskos'); bz.sick = false; const hg = H.put('me:Hill Giant'); hg.tapped = true; H.settle();
+  const life0 = g.you.life;
+  H.respondWith('me', 'Merciful Mandate');
+  H.turn('op', { attack: [['op:Brimaz, King of Oreskos', 'me']] });
+  check('no combat damage; Mandate exiled; Giant untapped', g.you.life === life0 && g.you.exile.some(o => o.def.name === 'Merciful Mandate') && !hg.tapped, [life0 - g.you.life, g.you.exile.map(o => o.def.name), hg.tapped, H.log(/combat|Mandate|untap/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

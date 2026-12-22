@@ -12742,6 +12742,10 @@ const OPS = {
       if (ctx.announcing) return false;
       if (!g.table) return skip(g, ctx, 'skip_step: end the combat phase (no table)');
       const act = g.table.active; if (!act || !act.combat) return false;
+      // (e3 Merciful Mandate, rd.may: the AI ends another player's combat when creatures are attacking it; never its own)
+      if (rd.may) { const atkMe = act !== g && (act.combat.attackers || []).some(o => act.attackPlan && act.attackPlan.get(o) && (act.attackPlan.get(o).game === g || act.attackPlan.get(o) === g));
+        const yes = g.isHuman && g.pilot.chooseMay ? g.pilot.chooseMay(g, ctx, 'end the combat phase') !== false : atkMe;
+        if (!yes) return false; }
       g.table.endCombatReq = { by: g }; ctx.selfExile = true;
       g.note('    ends the combat phase');
       return true;
