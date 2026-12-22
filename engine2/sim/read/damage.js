@@ -381,6 +381,9 @@ function sourceOf(subj, def, hd, prev) {
   // T224: "Target opponent may have Risk Factor deal 4 damage to them. If that player doesn't, ..." : only that player may, chosen
   // as a target on the stack (effects.js chosenPlayer)
   if (/^target (?:opponent|player) may have (?:~|it|this [a-z]+|[a-z ,'-]+?)$/.test(s) && (s.replace(/^target (?:opponent|player) may have /, '') === name || s.endsWith(' ' + short) || /^(?:~|it|this [a-z]+)$/.test(s.replace(/^target (?:opponent|player) may have /, '')) || name.startsWith(s.replace(/^target (?:opponent|player) may have /, '')))) return { from: 'self', volunteer: 'target' };
+  // c5c34c (Descent into Avernus): "each player creates X Treasure tokens and this enchantment deals X damage": a first action ends
+  // with "and": the source is this permanent (the tail)
+  { const tl = /\band\s+(~|this (?:enchantment|artifact|creature|permanent|land))$/.exec(s); if (tl && /^each (?:player|opponent)\b/.test(s) && /\b(?:creates?|draws?|gains?|loses?|mills?|discards?|sacrifices?)\b/.test(s.slice(0, tl.index))) s = tl[1]; }
   if (s !== name && /\band\b/.test(s) && !/^(?:each|target|up to|any number of target)\b/.test(s)) s = s.replace(/^.*\band\s+/, '');   // (c5: "any number of target …", Graceful Takedown)
   s = s.replace(/^(?:you may have|you may|have)\s+/, '');
   const named = s && s.split(' ').every(w => name.split(/[ ,]+/).includes(w)) && s.length >= 3;   // "ajani", "captain burnham": the card's own name, shortened

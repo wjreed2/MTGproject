@@ -234,7 +234,7 @@ const VERIFIED = new Set([
   // bushido 2 blocked, attacks each combat)
   'Isao, Enlightened Bushi', 'Silverstorm Samurai', 'Battle-Mad Ronin',
   // trip3: scripts/sim-part-trip3-test.js (flanking on a flier blocked by Ornithopter / bushido 1 blocking, its enter tap)
-  'Knight of Sursi', 'Kitsune Dawnblade', "Kuro's Taken", 'Ronin Cliffrider', 'Iizuka the Ruthless',
+  'Knight of Sursi', 'Kitsune Dawnblade', "Kuro's Taken", 'Ronin Cliffrider', 'Iizuka the Ruthless', 'Indebted Samurai', "Konda's Hatamoto", 'Pentarch Paladin', "Opal-Eye, Konda's Yojimbo", 'Nagao, Bound by Honor',
   // vanilla flanking / bushido / rampage creatures (every keyword of each)
   'Benalish Cavalry', 'Mtenda Herder', 'Shadow Rider', "Suq'Ata Lancer", 'Nezumi Ronin', 'Jade Avenger', 'Kitsune Blademaster',
   'Mothrider Samurai', 'Devoted Retainer', 'Ronin Cavekeeper', 'Ronin Houndmaster', 'Samurai Enforcers', 'Araba Mothrider',

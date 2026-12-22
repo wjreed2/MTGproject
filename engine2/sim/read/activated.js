@@ -537,7 +537,7 @@ function readWith(a, line, selfName) {
     else if (rd.parts.some(p => p.k === 'gy_exile' && p.named)) rd.zone = 'graveyard';   // c5c34c (Say Its Name): the card and its namesakes, from the graveyard (Game#graveyardActivatable namedEx)
     else if (/\b(return|put) this card (?:and (?:up to one other )?target [a-z]+ card )?from your graveyard\b/i.test(String(a.text || "")) && !(c.sacrifice && (c.sacrifice.or_self || /^this\b/i.test(c.sacrifice.text || '')))) {
       // P19: a sacrifice of another permanent ("Sacrifice a land", Earthquake Dragon) is paid from the battlefield; the ability still works here.
-      const m = /^exile (?:an?|one) ((?:[a-z]+)(?: or [a-z]+)?) card from your graveyard$/.exec(o);
+      const m = /^exile (?:an?|one|another) ((?:[a-z]+)(?: or [a-z]+)?) card from your graveyard$/.exec(o);   // (trip3 Scrapheap Scrounger: "another creature card")
       const sacOther = (c.sacrifice && /^sacrifice (?:an?|another|one|two|three) [a-z ]+$/.test(o) && !/\bthis\b/.test(o))
         || /^return (?:an?|one|two|three) [a-z ]+ you control to (?:its|their) owners?'?s? hands?$/.test(o);   // Multani: return two lands you control
       const blightOnly = /^blight \d+(?: \(.*\))?$/.test(o);   // T15: "{1}{W}, Blight 2: Return this card from your graveyard" (Evershrike's Gift): a creature on the battlefield pays
@@ -545,8 +545,8 @@ function readWith(a, line, selfName) {
       // Otharri, Deathless Ancient): the creatures tapped are on the battlefield; the ability works from the graveyard
       const tapOthers = rd.parts.some(p => p.k === 'tap_others');
       // trip3 (Despoiler of Souls): "Exile two other creature cards from your graveyard": that many of that kind, never this card
-      const mN = /^exile (two|three|four|five|six|seven) (?:other )?([a-z]+(?: or [a-z]+)?) cards from your graveyard$/.exec(o);   // (trip3 Salvage Titan: "three artifact cards", this card not among them)
-      if (!o || m || mN || sacOther || blightOnly || tapOthers) { rd.zone = 'graveyard'; rd.gyKeep = true; if (m) rd.gyExileKinds = m[1].split(/\s+or\s+/); if (mN) { rd.gyExileKinds = mN[2].split(/\s+or\s+/); rd.gyExileN = ['two', 'three', 'four', 'five', 'six', 'seven'].indexOf(mN[1]) + 2; } }
+      const mN = /^exile (two|three|four|five|six|seven) (?:other )?(?:([a-z]+(?: or [a-z]+)?) )?cards from your graveyard$/.exec(o);   // (trip3 Bone Dragon: "seven other cards", any card)   // (trip3 Salvage Titan: "three artifact cards", this card not among them)
+      if (!o || m || mN || sacOther || blightOnly || tapOthers) { rd.zone = 'graveyard'; rd.gyKeep = true; if (m) rd.gyExileKinds = m[1].split(/\s+or\s+/); if (mN) { rd.gyExileKinds = mN[2] ? mN[2].split(/\s+or\s+/) : ['card']; rd.gyExileN = ['two', 'three', 'four', 'five', 'six', 'seven'].indexOf(mN[1]) + 2; } }
     }
     else if ((a.effects || []).some(e => e && e.op === 'play_from_zone' && e.zone_from === 'command' && e.target && e.target.object && e.target.object.or_self)) { rd.zone = 'command'; rd.gyKeep = true; }
     else if (a.emblemAct) { rd.zone = 'command'; rd.gyKeep = true; }   // trip3 (Karn, Living Legacy): an emblem's activated ability works from the command zone (Game#addEmblem cmdAbilities)
