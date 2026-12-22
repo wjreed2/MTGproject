@@ -1729,6 +1729,7 @@ class Table {
     { const was = this._turnIdNow; for (const v of this.games) { v.lostLastTurn = was && v.lossKey === was ? v.lossTurn : 0; v.crEnteredLast = was && v._tl && v._tl.k === was ? v._tl.entered.map(x => x.obj) : []; } }   // (+ Ephara: creatures that entered under each player's control last turn, Game#turnLog)   // P33d: "if you lost life last turn" (Game#markLoss)
     for (const v of this.games) for (const o of v.bf) if (o.goad && o.goad.by === g && !o.goad.forever && !o.goad.aura && !o.goad.whileCtl && !o.goad.whileCtr) o.goad = null;
     this.active = g; this.turnX = extra ? (this.turnX || 0) + 1 : 0; this._turnIdNow = this.turnId();
+    for (const h of this.games) if (h.dirty) h.dirty();   // (c5 Angry Mob, Kaito: a size that holds only during its controller's turn is redone when the turn changes)
     this.monarchAtTurn = this.games.find(v => !v.eliminated && v.you.monarch) || null;
     for (const v of this.games) v.lifeTurnStart = v.you.life;   // T326 day D (Sengir, the Dark Baron: "that player's life total as the turn began", filter.js)   // P31i: "if you were the monarch as the turn began" (Knights of the Black Rose)
     if (this.castBans) this.castBans = this.castBans.filter(b => !(b.nextOf ? b.nextOf === g && b.live : b.ends === 'start' ? b.by === g : b.ends === 'end' ? (b.by.turnSeq || 0) > b.seq : b.by === g && this.round >= b.round + 2) && !b.by.eliminated && !(b.turn && b.turn !== this.turnId()));   // T80: 'start' ends as its maker's next turn begins, 'end' once that turn is over (turnSeq), not by rounds (seat order)

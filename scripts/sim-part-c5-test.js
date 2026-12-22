@@ -3922,5 +3922,31 @@ row("Ulamog's Reclaimer: no opponent's card in exile: Lightning Bolt stays in my
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Angry Mob: during your turn, P/T each 2 plus the number of Swamps your opponents control; other turns 2/2");
+row("Angry Mob: op 3 Swamps, op2 1 Swamp, my 2 Swamps: 6/6 on my turn, 2/2 on op's", () => {
+  const H = mk({ me: ['Angry Mob', 'Swamp x22'], op: ['Swamp x23'], op2: ['Swamp x21'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const am = H.put('me:Angry Mob'); for (let i = 0; i < 2; i++) H.put('me:Swamp'); for (let i = 0; i < 3; i++) H.put('op:Swamp'); H.put('op2:Swamp');
+  const c1 = g.chars(am);
+  check('6/6 on my turn (2 + 4 of the opponents\' Swamps; mine not counted)', c1.power === 6 && c1.toughness === 6, [c1.power, c1.toughness]);
+  opTurn(H); g.epoch++;   // (Table#beginTurn's dirty() does this in a real turn; opTurn only flips the active seat)
+  const c2 = g.chars(am);
+  check("2/2 on op's turn", c2.power === 2 && c2.toughness === 2, [c2.power, c2.toughness]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+
+row("Angry Mob: a real turn change (op's turn, nothing to untap) redoes its size: 2/2 seen during op's turn", () => {
+  const H = mk({ me: ['Angry Mob', 'Swamp x22'], op: ['Swamp x23'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const am = H.put('me:Angry Mob'); for (let i = 0; i < 3; i++) H.put('op:Swamp');
+  check('5/5 on my turn', g.chars(am).power === 5, g.chars(am).power);
+  let seen = null; const orig = op.pilot.mainPhase; op.pilot.mainPhase = function (...a) { if (seen == null) seen = g.chars(am).power; return orig ? orig.apply(this, a) : undefined; };
+  H.turn('op', {});
+  check("2 power seen during op's main phase", seen === 2, seen);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
