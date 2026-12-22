@@ -3533,6 +3533,16 @@ row('Inspire Awe: my Gray Ogre with Holy Strength kills the blocking Hill Giant 
   }
 });
 
+row('Lord of Tresserhorn enters: I lose 2, sacrifice Gray Ogre and Hill Giant, op draws two', () => {
+  const H = mk({ me: ['Lord of Tresserhorn', 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me'), og = H.G('op');
+  const go = H.put('me:Gray Ogre'), hg = H.put('me:Hill Giant'); H.put('me:Lord of Tresserhorn', 'hand'); H.settle();
+  const l0 = g.you.life, h0 = og.you.hand.length;
+  H.cast('me:Lord of Tresserhorn', { pool: ['U', 'B', 'R', 'C', 'C'] }); H.settle();
+  const lord = g.bf.find(o => o.def.name === 'Lord of Tresserhorn');
+  check('-2 life, both sacrificed (the Lord stays), op +2 cards', l0 - g.you.life === 2 && go.zone === 'graveyard' && hg.zone === 'graveyard' && !!lord && og.you.hand.length - h0 === 2, [l0 - g.you.life, go.zone, hg.zone, !!lord, og.you.hand.length - h0, H.log(/./, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

@@ -176,6 +176,10 @@ function read(e, a, def, cl) {
 const own0 = e => /\bsacrific/.test(lc(e.text));
 function classify(e, rd, w0, at, def, a) {
   let w = w0;
+  // e3 (Lord of Tresserhorn): "you lose 2 life, you sacrifice two creatures, and target opponent draws two cards": a list of clauses,
+  // each its own effect's (lose_life, draw): this one is the sacrifice
+  { const wb = w.replace(/^when [^,]+ enters, /, ''), parts = /^[^,]+(?:, [^,]+)+$/.test(wb) ? wb.split(/, (?:and )?/) : null, sp = parts && parts.filter(x => /\bsacrific/.test(x));
+    if (sp && sp.length === 1 && parts.length >= 3 && !own0(e) && parts.every(x => x === sp[0] || /^(?:you|target opponent|target player|each opponent) (?:lose|loses|draw|draws|gain|gains|discard|discards)\b/.test(x))) w = sp[0]; }
   const f0 = (e.target && e.target.object) || null, who0 = (e.target && e.target.who) || null;
   const cond = lc(e.condition && e.condition.text);
   const set = (form, extra) => { if (rd.mvIf && form !== 'that' && form !== 'unread') { rd.unread = 'mana value condition: ' + w; form = 'unread'; } rd.form = form; Object.assign(rd, extra || {}); return rd; };   // (T326 mvIf: read for the anaphor only)
