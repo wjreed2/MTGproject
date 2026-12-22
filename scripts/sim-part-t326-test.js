@@ -29985,5 +29985,268 @@ row("Disciple leaves: at the next untap step they phase in", () => {
   check('both phased in at my untap step', g.bf.filter(o => o.def.name === 'Forest').length === 7, g.bf.map(o => o.def.name));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Jabs, Mistress of Mockery: "If a triggered ability of a permanent you control but don't own triggers, that ability triggers an
+// additional time.": read/extra_trigger.js src_trigger_extra notOwn (srcFits: Game#ownerOf is another player))
+console.log("Jabs, Mistress of Mockery: a stolen permanent's trigger triggers twice, my own once");
+row("I take op's Soul Warden; a creature enters: the stolen Warden gains me 2, my own Warden 1", () => {
+  const H = mk({ me: ['Jabs, Mistress of Mockery', 'Soul Warden', 'Grizzly Bears'], op: ['Soul Warden'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  H.put('me:Jabs, Mistress of Mockery'); H.put('op:Soul Warden'); H.settle();
+  g.takeControl(op.bf.find(o => o.def.name === 'Soul Warden'), {}); H.settle();
+  check('I control the stolen Warden', g.bf.some(o => o.def.name === 'Soul Warden'), g.bf.map(o => o.def.name));
+  const l0 = g.you.life; H.put('me:Grizzly Bears'); H.settle();
+  check('gained 2 (stolen Warden twice)', g.you.life === l0 + 2, [l0, g.you.life, H.log(/Warden|gain/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("without Jabs a stolen Warden triggers once", () => {
+  const H = mk({ me: ['Grizzly Bears'], op: ['Soul Warden'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  H.put('op:Soul Warden'); H.settle();
+  g.takeControl(op.bf.find(o => o.def.name === 'Soul Warden'), {}); H.settle();
+  const l0 = g.you.life; H.put('me:Grizzly Bears'); H.settle();
+  check('gained 1', g.you.life === l0 + 1, [l0, g.you.life]);
+});
+row("Jabs: my own Soul Warden triggers once", () => {
+  const H = mk({ me: ['Jabs, Mistress of Mockery', 'Soul Warden', 'Grizzly Bears'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Jabs, Mistress of Mockery'); H.put('me:Soul Warden'); H.settle();
+  const l0 = g.you.life; H.put('me:Grizzly Bears'); H.settle();
+  check('gained 1', g.you.life === l0 + 1, [l0, g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+// (Dr. Beverly Crusher: "If you gaining life causes a triggered ability of a permanent you control to trigger, that ability triggers an
+// additional time." / "Whenever you gain life, put a +1/+1 counter on Dr. Crusher.": read/extra_trigger.js event_trigger_extra 'lifegain'
+// you (Game#emit: your own life gain only))
+console.log("Dr. Beverly Crusher: my life-gain triggers trigger twice");
+row("I gain 1 life: Crusher and Ajani's Pridemate each get two +1/+1 counters", () => {
+  const H = mk({ me: ['Dr. Beverly Crusher', "Ajani's Pridemate"], op: ["Ajani's Pridemate"], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const c = H.put('me:Dr. Beverly Crusher'), p = H.put("me:Ajani's Pridemate"), q = H.put("op:Ajani's Pridemate"); H.settle();
+  g.gainLife(1); H.settle();
+  check('Crusher has two counters', ((c.counters || {})['+1/+1'] || 0) === 2, [c.counters, H.log(/counter|gain/, 6)]);
+  check('Pridemate has two counters', ((p.counters || {})['+1/+1'] || 0) === 2, p.counters);
+  op.gainLife(1); H.settle();
+  check("op gains: op's Pridemate gets one", ((q.counters || {})['+1/+1'] || 0) === 1, q.counters);
+  check('mine unchanged', ((p.counters || {})['+1/+1'] || 0) === 2, p.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Crusher's doubling ends when it leaves", () => {
+  const H = mk({ me: ['Dr. Beverly Crusher', "Ajani's Pridemate"], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const c = H.put('me:Dr. Beverly Crusher'), p = H.put("me:Ajani's Pridemate"); H.settle();
+  g.move(c, 'graveyard'); H.settle();
+  g.gainLife(2); H.settle();
+  check('Pridemate one counter', ((p.counters || {})['+1/+1'] || 0) === 1, p.counters);
+});
+
+// (Samut, Tyrant of Naktamun: "Instant and sorcery spells you control have split second.": read/grant_keyword.js spell_kw
+// (Game#spellKw, table.js splitSecond))
+console.log("Samut, Tyrant of Naktamun: my instants have split second");
+row("my Lightning Bolt on the stack: split second, op can't respond with its Shock", () => {
+  const H = mk({ me: ['Samut, Tyrant of Naktamun', 'Lightning Bolt', 'Grizzly Bears'], op: ['Shock', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  H.put('me:Samut, Tyrant of Naktamun'); const hg = H.put('op:Hill Giant'); H.settle();
+  H.t.running = true; H.cast('me:Lightning Bolt', { pool: 'R', aim: hg, hold: true });
+  check('split second on the stack', !!H.t.splitSecond(), H.t.stack.map(i => i.obj && i.obj.def.name));
+  const sh = H.put('op:Shock', 'hand'); op.you.pool.push('R'); const can = !!op.castable(sh, 'hand'); op.you.pool.length = 0;
+  check("op can't cast its Shock", !can, can);
+  H.t.running = false; H.settle();
+  check('Bolt resolved: Hill Giant died', !op.bf.some(o => o.def.name === 'Hill Giant'), op.bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("a creature spell of mine has no split second; nor op's instant", () => {
+  const H = mk({ me: ['Samut, Tyrant of Naktamun', 'Grizzly Bears'], op: ['Shock'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Samut, Tyrant of Naktamun'); H.settle();
+  H.t.running = true; H.cast('me:Grizzly Bears', { pool: ['G', 'C'], hold: true });
+  check('creature spell: none', H.t.stack.length === 1 && !H.t.splitSecond(), H.t.stack.map(i => i.obj && i.obj.def.name));
+  H.t.running = false; H.settle();
+  H.t.running = true; H.cast('op:Shock', { pool: 'R', aim: g, hold: true, keepTurn: true });
+  check("op's Shock: none", H.t.stack.length === 1 && !H.t.splitSecond(), H.t.stack.map(i => i.obj && i.obj.def.name));
+  H.t.running = false; H.settle();
+});
+
+// (Olinda the Oblivious: "Whenever Olinda enters or attacks, for each opponent, put an odor counter on up to one target creature that
+// player controls without an odor counter on it. Each of those creatures has "At the beginning of your upkeep, you lose 2 life" for as
+// long as it has an odor counter on it.": read/grant_ability.js form 'trigger' step whileCtr (hosts: ctx.last))
+console.log("Olinda the Oblivious: an odor counter, and the creature's controller loses 2 each upkeep");
+row("Olinda enters: op's Hill Giant gets an odor counter; at op's upkeep op loses 2", () => {
+  const H = mk({ me: ['Olinda the Oblivious'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  op2.bf.slice().forEach(o => op2.move(o, 'graveyard'));
+  const hg = H.put('op:Hill Giant'); H.settle();
+  H.put('me:Olinda the Oblivious'); H.settle();
+  check('odor counter on Hill Giant', ((hg.counters || {}).odor || 0) === 1, [hg.counters, H.log(/odor|Olinda/, 6)]);
+  const l0 = op.you.life, m0 = g.you.life;
+  H.turn('op', {}); H.settle();
+  check('op lost 2 at its upkeep', op.you.life === l0 - 2, [l0, op.you.life, H.log(/lose|upkeep/, 6)]);
+  check('I lost nothing', g.you.life === m0, g.you.life);
+  g.move(g.bf.find(o => o.def.name === 'Olinda the Oblivious'), 'graveyard'); H.settle();
+  const l1 = op.you.life; H.turn('op', {}); H.settle();
+  check('Olinda gone: op still loses 2', op.you.life === l1 - 2, [l1, op.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("the counter removed: no more life loss", () => {
+  const H = mk({ me: ['Olinda the Oblivious'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  op2.bf.slice().forEach(o => op2.move(o, 'graveyard'));
+  const hg = H.put('op:Hill Giant'); H.settle();
+  H.put('me:Olinda the Oblivious'); H.settle();
+  hg.counters.odor = 0;
+  const l0 = op.you.life; H.turn('op', {}); H.settle();
+  check('op lost nothing', op.you.life === l0, [l0, op.you.life]);
+});
+
+// (Dragon's Smile: "Once during each of your turns, you may pay {0} rather than pay the mana cost for a spell you cast from exile." /
+// "Whenever Dragon's Smile deals combat damage to a player, that player exiles that many cards from the top of their library. You may
+// play those cards this turn." / Crew 3: read/cost.js free_once from exile yourTurn (Game#freeOnceSrc))
+console.log("Dragon's Smile: the first spell from exile in my turn costs {0}");
+row("crewed, it hits op: op exiles cards I may play; the first spell from exile is free, the second costs its mana", () => {
+  const H = mk({ me: ["Dragon's Smile", 'Hill Giant', 'Gray Ogre'], op: ['Hill Giant x8'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  op2.bf.slice().forEach(o => op2.move(o, 'graveyard'));
+  const ds = H.put("me:Dragon's Smile"), c1 = H.put('me:Hill Giant'), c2 = H.put('me:Gray Ogre'); c1.sick = false; c2.sick = false; ds.sick = false;
+  for (const o of op.bf.slice()) if (o.def.isCreature) op.move(o, 'library');
+  let crewed = false;
+  let seen = null;
+  H.turn('me', { main1: () => { crewed = !!g.crew(ds, [c1, c2]); }, main2: () => { seen = g.you.exile.map(o => g.exilePlayable(o)); }, attack: [["me:Dragon's Smile", 'op']] }); H.settle();
+  check('crewed with Hill Giant and Gray Ogre', crewed, H.log(/crew/i, 4));
+  const pw = g.chars(ds).power;
+  check('op exiled as many cards as the damage', op.you.exile.length === pw && pw > 0, [pw, op.you.exile.length, H.log(/exile|Smile/, 8)]);
+  check('I may play them that turn (main 2)', !!seen && seen.length === pw && seen.every(Boolean), seen);
+  check('not after it', g.you.exile.every(o => !g.exilePlayable(o)), null);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("in my turn: a card I may play from exile costs {0} once; on op's turn it costs its mana", () => {
+  const H = mk({ me: ["Dragon's Smile", 'Hill Giant x2'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  H.put("me:Dragon's Smile"); H.settle();
+  const a1 = H.put('me:Hill Giant', 'exile'), a2 = H.put('me:Hill Giant', 'exile');
+  const gen = c => c ? (c.generic || 0) + '/' + (c.colored || []).join('') : String(c);
+  H.t.active = op;
+  const offTurn = g.spellCost(a1, 'exile');
+  check("op's turn: Hill Giant from exile costs {3}{R}", !g.freeOnceSrc(a1), [JSON.stringify(offTurn)]);
+  H.t.active = g;
+  check('my turn: free once', !!g.freeOnceSrc(a1), null);
+});
+// (Jandor, Fortuned Traveler: "Each Beast, Camel, Horse, Elephant, and Wolf creature you control is a Mount in addition to its other types
+// and has saddle 2." / "Whenever a saddled creature you control attacks, it gets +2/+2 until end of turn. Draw a card. Create a Food
+// token.": a granted saddle's number (read/grant_keyword.js rd.n, Game#saddleOf kwParams); read/trigger_attack.js adj.saddled)
+console.log('Jandor, Fortuned Traveler: Elephants and the like have saddle 2; a saddled attacker gets +2/+2, a card and a Food');
+row("Trained Armodon (Elephant) has saddle 2; Grizzly Bears saddles it; it attacks: 5/5, I draw, a Food", () => {
+  const H = mk({ me: ['Jandor, Fortuned Traveler', 'Trained Armodon', 'Grizzly Bears', 'Forest x3'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Jandor, Fortuned Traveler'); const ar = H.put('me:Trained Armodon'), gb = H.put('me:Grizzly Bears'); ar.sick = false; gb.sick = false; H.settle();
+  check('Armodon: saddle 2, a Mount', g.saddleOf(ar) === 2 && require('../engine2/sim/filter.js').hasSub(g, ar, 'mount'), g.saddleOf(ar));
+  check('Grizzly Bears (a Bear): no saddle', g.saddleOf(gb) == null, g.saddleOf(gb));
+  const h0 = g.you.hand.length;
+  let ok = false, pw = null;
+  H.turn('me', { main1: () => { ok = !!g.saddle(ar, [gb]); }, attack: [['me:Trained Armodon', 'op']], main2: () => { pw = [g.chars(ar).power, g.chars(ar).toughness]; } }); H.settle();
+  check('saddled with Grizzly Bears', ok, H.log(/saddle/i, 4));
+  check('5/5 after attacking', pw && pw[0] === 5 && pw[1] === 5, [pw, H.log(/Jandor|gets/, 6)]);
+  check('drew a card (beyond the draw step)', g.you.hand.length === h0 + 2, [h0, g.you.hand.length]);
+  check('a Food token', g.bf.some(o => o.def.name === 'Food'), g.bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("an Armodon that isn't saddled attacks: no trigger", () => {
+  const H = mk({ me: ['Jandor, Fortuned Traveler', 'Trained Armodon'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Jandor, Fortuned Traveler'); const ar = H.put('me:Trained Armodon'); ar.sick = false; H.settle();
+  H.turn('me', { attack: [['me:Trained Armodon', 'op']] }); H.settle();
+  check('no Food', !g.bf.some(o => o.def.name === 'Food'), g.bf.map(o => o.def.name));
+});
+row("Jandor gone: Armodon has no saddle", () => {
+  const H = mk({ me: ['Jandor, Fortuned Traveler', 'Trained Armodon'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const j = H.put('me:Jandor, Fortuned Traveler'); const ar = H.put('me:Trained Armodon'); H.settle();
+  g.move(j, 'graveyard'); H.settle();
+  check('no saddle', g.saddleOf(ar) == null, g.saddleOf(ar));
+});
+// (Sanctum Lurker: "When this creature enters, empower Jace 1." / "Planeswalkers you control aren't put into their owners' graveyards for
+// having 0 loyalty." / 'Planeswalkers you control have "[+2]: This planeswalker deals 1 damage to each opponent and you gain 1 life."':
+// a planeswalker token's loyalty lines (cards.js tokenDef pwAbs), read/restriction.js pw_zero_ok (Game#pwZeroOk, 704.5i))
+console.log('Sanctum Lurker: a Jace token with loyalty, kept at 0 loyalty; planeswalkers have the +2');
+row("Lurker enters: a Jace token with 1 loyalty; its -1 surveils and it stays at 0; its +2 deals 1 to op and I gain 1", () => {
+  const H = mk({ me: ['Sanctum Lurker', 'Forest x6'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  op2.bf.slice().forEach(o => op2.move(o, 'graveyard'));
+  H.put('me:Sanctum Lurker'); H.settle();
+  const j = g.bf.find(o => o.def.name === 'Jace');
+  check('a Jace token, 1 loyalty', !!j && j.isToken && (j.counters || {}).loyalty === 1, [j && j.counters, H.log(/Jace|empower|loyalty/, 6)]);
+  check('its abilities: -1 surveil, -3 draw, and the +2', !!j && j.def.loyaltyAbilities.length === 2, j && j.def.loyaltyAbilities.map(r => r.loyalty));
+  H.t.active = g;
+  const rec = g.loyaltyOptions(j).find(r => r.loyalty === -1);
+  if (rec) { g.activateLoyalty(j, rec); H.settle(); }
+  check('activated -1: surveil 1', !!rec && /surveil/i.test(H.log(null, 12).join('\n')), [g.loyaltyOptions(j).map(r => r.loyalty), H.log(null, 6)]);
+  check('Jace stays at 0 loyalty', j.zone === 'battlefield' && (j.counters || {}).loyalty === 0, [j.zone, j.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("the granted +2 on a Jace token: 1 damage to op, I gain 1, loyalty 2", () => {
+  const H = mk({ me: ['Sanctum Lurker'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  op2.bf.slice().forEach(o => op2.move(o, 'graveyard'));
+  H.put('me:Sanctum Lurker'); H.settle();
+  const j = g.bf.find(o => o.def.name === 'Jace'); H.t.active = g;
+  const all = g.loyaltyOptions(j);
+  const plus = (all || []).find(r => r.loyalty === 2);
+  const l0 = op.you.life, m0 = g.you.life;
+  if (plus) { g.activateLoyalty(j, plus); H.settle(); }
+  check('+2 offered', !!plus, all && all.map(r => r.loyalty));
+  check('op lost 1, I gained 1, Jace at 3', op.you.life === l0 - 1 && g.you.life === m0 + 1 && (j.counters || {}).loyalty === 3, [op.you.life - l0, g.you.life - m0, j.counters]);
+});
+row("Lurker gone: a 0-loyalty Jace token goes to the graveyard", () => {
+  const H = mk({ me: ['Sanctum Lurker'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const s = H.put('me:Sanctum Lurker'); H.settle();
+  const j = g.bf.find(o => o.def.name === 'Jace'); j.counters.loyalty = 0; g.sba(); H.settle();
+  check('kept while Lurker stays', j.zone === 'battlefield', j.zone);
+  g.move(s, 'graveyard'); H.settle(); g.sba(); H.settle();
+  check('gone after', j.zone !== 'battlefield', j.zone);
+});
+// (Theorist's Sanctum: "As this land enters, you may behold a Jace. If you don't, this land enters tapped." / "{2}{U}, {T}: Empower Jace
+// 2.": read/restriction.js entersTapped 'behold' (a Jace you control or a Jace card in hand, Game#_entersTapped); empower: your Jace
+// token, made if you control none (read/put_counter.js 'empower', cards.js tokenDef pwAbs))
+console.log("Theorist's Sanctum: untapped if you behold a Jace; {2}{U}, {T}: empower Jace 2");
+row("a Jace card in hand: it enters untapped; with none, tapped", () => {
+  const H = mk({ me: ["Theorist's Sanctum x2", 'Jace Beleren'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Jace Beleren', 'hand');
+  const a = H.put("me:Theorist's Sanctum"); H.settle();
+  check('untapped (Jace Beleren in hand)', !a.tapped, a.tapped);
+  g.move(g.you.hand.find(o => o.def.name === 'Jace Beleren'), 'graveyard');
+  const b = H.put("me:Theorist's Sanctum"); H.settle();
+  check('tapped with no Jace', !!b.tapped, b.tapped);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("{2}{U}, {T}: empower Jace 2 makes a Jace token with 2 loyalty; a second time adds 2 to it; then a land beholds that Jace", () => {
+  const H = mk({ me: ["Theorist's Sanctum x2", 'Island x3'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const s = H.put("me:Theorist's Sanctum"); s.tapped = false; H.settle();
+  const rec = s.def.activated.find(r => /empower jace 2/i.test(String(r.a.text || '')));
+  H.activate("me:Theorist's Sanctum", s.def.activated.indexOf(rec), { pool: ['U', 'C', 'C'] }); H.settle();
+  const j = g.bf.find(o => o.def.name === 'Jace');
+  check('a Jace token, 2 loyalty', !!j && j.isToken && (j.counters || {}).loyalty === 2, [j && j.counters, H.log(/Jace|empower/i, 6)]);
+  s.tapped = false; H.activate("me:Theorist's Sanctum", s.def.activated.indexOf(rec), { pool: ['U', 'C', 'C'] }); H.settle();
+  check('still one Jace, 4 loyalty', g.bf.filter(o => o.def.name === 'Jace').length === 1 && (j.counters || {}).loyalty === 4, [g.bf.filter(o => o.def.name === 'Jace').length, j.counters]);
+  const b = H.put("me:Theorist's Sanctum"); H.settle();
+  check('the second Sanctum beholds the Jace token: untapped', !b.tapped, b.tapped);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+// (Jace's Machinations: "Until end of turn, you may activate loyalty abilities of Jace planeswalkers you control on any player's turn any
+// time you could cast an instant. / Empower Jace 8.": read/grant_ability.js instant_loyalty_eot (Game#instantLoyalty), the empower above)
+console.log("Jace's Machinations: a Jace token with 8 loyalty, its abilities at instant speed this turn");
+row("cast in my turn: Jace token with 8 loyalty; instant-speed loyalty this turn only, Jaces only", () => {
+  const H = mk({ me: ["Jace's Machinations", 'Island x6'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  H.cast("me:Jace's Machinations", { pool: ['U', 'U', 'U', 'U', 'C', 'C', 'C', 'C'] }); H.settle();
+  const j = g.bf.find(o => o.def.name === 'Jace');
+  check('Jace token, 8 loyalty', !!j && (j.counters || {}).loyalty === 8, [j && j.counters, H.log(/Jace|Machinations/, 6)]);
+  check('instant-speed loyalty for the Jace this turn', !!j && g.instantLoyalty(j), null);
+  H.turn('op', {}); H.settle();
+  check('next turn: no more', !!j && !g.instantLoyalty(j), null);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

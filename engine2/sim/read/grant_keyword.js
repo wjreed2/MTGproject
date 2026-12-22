@@ -57,7 +57,7 @@ const GRANT_READ = new Set([
   'cant_attack', 'cant_block', 'cant_crew', 'cant_transform', 'blocked_only_by_black', 'must_attack', 'must_block', 'no_activate', 'no_activate_nonmana', 'lure_all', 'lure_one',
   // granted keyword triggers (Game#kwTrigRecs builds the same records cards.js keywordTriggers makes for a printed one),
   // crew (Game#crewOf), mobilize (k7c attacks), read ahead (Game#move, as the Saga enters)
-  'annihilator', 'extort', 'evolve', 'crew', 'mobilize', 'read ahead',
+  'annihilator', 'extort', 'evolve', 'crew', 'saddle', 'mobilize', 'read ahead',
   'afterlife',   // T110: granted afterlife N (Game: the dies event reads the instances it had as it left, obj.lastAfterlife)
   'provoke',     // T133: granted provoke (Hunter Sliver: Game#kwTrigRecs builds the same trigger cards.js makes for a printed one)
   'bloodthirst', // T114: granted bloodthirst N (Twins of Discord): its number in kwParam, read as the creature enters
@@ -433,6 +433,10 @@ function read(e, a, def) {
   // spells (Game#spellKw) whose payment used an artifact's mana (spell.artifactMana, Game#spellFits: obj.paidWith / paidAbil)
   if (kind === 'static') { const m = /^(?:[a-z' ]+ — )?each spell you cast has ([a-z ]+?) if mana from an artifact was spent to cast it\.?$/i.exec(at.replace(/\s*\(.*$/, '').trim());
     if (m && m[1].toLowerCase() === rd.kw) { rd.form = 'spell_kw'; rd.spell = { type: null, non: null, from: null, artifactMana: true }; if (e.condition) rd.condRead = true; return (e.rd = rd); } }
+  // t326 (Samut, Tyrant of Naktamun): "Instant and sorcery spells you control have split second.": a grant to spells (Game#spellKw),
+  // which table.js splitSecond asks of each spell on the stack (702.61a)
+  if (rd.kw === 'split second' && kind === 'static') { const m = /^(instant and sorcery|instant|sorcery) spells you control have split second\.?$/i.exec(at.replace(/\s*\(.*$/, '').trim());
+    if (m) { rd.form = 'spell_kw'; rd.spell = { type: m[1].toLowerCase(), non: null, from: null }; return (e.rd = rd); } }
   if ((rd.kw === 'lifelink' || rd.kw === 'deathtouch') && kind === 'static') {
     const m = /^(?:(white|blue|black|red|green) )?(instant and sorcery|instant|sorcery) spells you control have (lifelink|deathtouch)\.?$/i.exec(at.replace(/\s*\(.*$/, '').trim());
     if (m && m[3].toLowerCase() === rd.kw) { rd.form = 'spell_kw'; rd.spell = { type: m[2].toLowerCase(), non: null, from: null }; if (m[1]) rd.spell.colors = [{ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1].toLowerCase()]]; return (e.rd = rd); }
@@ -866,7 +870,7 @@ function read(e, a, def) {
     if (!c) { rd.unread = 'outlast cost not read: ' + (param || at); return (e.rd = rd); }
     rd.n = c[1].toUpperCase().replace(/\s+/g, '');
   }
-  if (rd.kw === 'afterlife' || rd.kw === 'bloodthirst' || rd.kw === 'fabricate' || rd.kw === 'afflict' ||rd.kw === 'crew' || rd.kw === 'annihilator' || rd.kw === 'bushido' || rd.kw === 'rampage' || rd.kw === 'poisonous' || rd.kw === 'firebending' || rd.kw === 'renown' || rd.kw === 'frenzy' || rd.kw === 'absorb') { const n = parseInt(param, 10);
+  if (rd.kw === 'afterlife' || rd.kw === 'bloodthirst' || rd.kw === 'fabricate' || rd.kw === 'afflict' ||rd.kw === 'crew' || rd.kw === 'saddle' || rd.kw === 'annihilator' || rd.kw === 'bushido' || rd.kw === 'rampage' || rd.kw === 'poisonous' || rd.kw === 'firebending' || rd.kw === 'renown' || rd.kw === 'frenzy' || rd.kw === 'absorb') { const n = parseInt(param, 10);
     // P1b: "Ulamog has annihilator X, where X is the number of +1/+1 counters on it", "Fumiko has bushido X, where X is the number
     // of attacking creatures": `nX` ('counters' | 'attacking'), counted by Game#kwParams as the instance triggers
     const wx = /^x$/i.test(String(param || '').trim()) || /\b(?:has|gains?) [a-z]+ X\b/.test(at) ? /\bwhere X is the number of (\+1\/\+1 counters on (?:it|him|her|this creature|~)|attacking creatures)(?!\w)/i.exec(at + ' ' + text) : null;
