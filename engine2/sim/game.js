@@ -2589,6 +2589,7 @@ class Game {
     if (this.shieldCounter(obj, 'destroyed')) return false;                       // a shield counter (122.1c)
     const regen = !(opts && opts.noRegen) && !(this.table && obj.noRegenKey === this.table.turnId()) && this.regenShield(obj);
     if (this.umbraSave(obj, regen)) return false;                                // umbra armor (702.89a)
+    if (this.counterSave(obj)) return false;                                     // c5c34c (Dr. McCoy, Surly Surgeon)
     if (regen && this.regenerate(obj)) return false;
     if (!regen && obj.dmgShield && obj.dmgShield.n > 0 && this.regenerate(obj)) return false;   // Pyramids: not regeneration, so "can't be regenerated" doesn't stop it
     // T72: who destroyed it, for "whenever a spell or ability an opponent controls destroys …" (Karmic Justice): the controller
@@ -3652,7 +3653,7 @@ class Game {
           }
           this.move(o, 'graveyard'); changed = true;
         }
-        else if (((o.damage > 0 && this.lethalByPower(o) ? o.damage >= ch.power : o.damage >= ch.toughness) || dt) && !ch.keywords.has('indestructible')) { if (!this.umbraSave(o, this.regenShield(o)) && !this.regenerate(o)) this.move(o, 'graveyard'); changed = true; }   // 704.5g/h: destroyed
+        else if (((o.damage > 0 && this.lethalByPower(o) ? o.damage >= ch.power : o.damage >= ch.toughness) || dt) && !ch.keywords.has('indestructible')) { if (!this.umbraSave(o, this.regenShield(o)) && !this.counterSave(o) && !this.regenerate(o)) this.move(o, 'graveyard'); changed = true; }   // 704.5g/h: destroyed
       }
       // 704.5s / 714.4: a Saga with at least as many lore counters as its final chapter number, and no chapter ability of its own
       // that has triggered but not yet left the stack, is sacrificed (Urza's Saga: right after chapter III resolves).
@@ -5948,6 +5949,19 @@ class Game {
    * this Aura." Returns true when one of its Auras replaced the destruction. With a regeneration shield as well, the
    * permanent's controller chooses which replacement applies (616.1): pilot.chooseUmbra (null = regenerate).
    */
+  /** c5c34c (Dr. McCoy, Surly Surgeon; read/remove_counter.js counterSaveOf): "If another creature you control with a +1/+1 counter on it
+   *  would be destroyed, instead remove all +1/+1 counters from it and all damage already dealt to it is healed." */
+  counterSave(obj) {
+    const h = obj.home || this;
+    if (!((obj.counters || {})['+1/+1'] > 0) || !h.isCreature(obj)) return false;
+    const RC = require('./read/remove_counter');
+    const src = h.bf.find(s => s !== obj && s.zone === 'battlefield' && !s.phasedOut && !s.neutered && !s.blank && RC.counterSaveOf(s.def));
+    if (!src) return false;
+    obj.counters = Object.assign({}, obj.counters); delete obj.counters['+1/+1'];
+    obj.damage = 0; obj.deathtouched = false; h.dirty();
+    this.note(`    ${src.def.name}: ${obj.def.name} is not destroyed; its +1/+1 counters are removed and its damage healed`);
+    return true;
+  }
   umbraSave(obj, canRegen) {
     const auras = [];
     for (const h of this.table ? this.table.games : [this]) for (const a of h.bf) if (a.attachedTo === obj && a.zone === 'battlefield' && (h.hasKw(a, 'umbra armor') || h.hasKw(a, 'totem armor'))) auras.push(a);

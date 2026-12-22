@@ -173,6 +173,9 @@ function read(e, a, def) {
   if (e.rdMove) rd = { form: 'move' };
   else if (/^time travel(?:, then time travel)+\.?$/.test(lc(e.text || '').trim())) rd = { form: 'time_travel', n: lc(e.text).split('time travel').length - 1 };   // c5c34c (The Parting of the Ways II: effects.js remove_counter)
   else if (e.rdBy) rd = { form: 'by', by: e.rdBy };
+  // c5c34c (Dr. McCoy, Surly Surgeon): a destroy replacement's "instead remove all +1/+1 counters from it and all damage already dealt to
+  // it is healed": Game#counterSave does it (counterSaveOf below), not a remove_counter that runs
+  else if (a && a.kind === 'replacement' && counterSaveOf(def)) rd = { form: 'by', by: 'counter_save' };
   // trip3 (Comet, Stellar Pup): a die result's loyalty change, "3 — [−1]" or "… then [−2]" after the damage: that many loyalty counters
   // from this planeswalker (the data's amount; a loyalty ability's own symbol, 606.4, as the put_counter "[+2]" beside it)
   else if (lc(e.counter_kind) === 'loyalty' && e.target && e.target.object && e.target.object.or_self && e.n && e.n.kind === 'fixed' && e.n.value > 0
@@ -222,4 +225,14 @@ function parse(def) {
   }
   return def;
 }
-module.exports = { read, parse, readWords };
+/** c5c34c (Dr. McCoy, Surly Surgeon): "If another creature you control with a +1/+1 counter on it would be destroyed, instead remove all
+ *  +1/+1 counters from it and all damage already dealt to it is healed." (614.1a): the card's such replacement, or null. */
+const SAVE_RE = /^if another creature you control with a \+1\/\+1 counter on it would be destroyed, instead remove all \+1\/\+1 counters from it and all damage already dealt to it is healed\.?$/;
+function counterSaveOf(def) {
+  if (!def) return null;
+  if (def.rdCounterSave !== undefined) return def.rdCounterSave;
+  const r = (def.replacements || []).find(x => x && x.a && x.a.replaces && x.a.replaces.event === 'destroy' && SAVE_RE.test(lc(x.a.text).trim())) || null;
+  try { Object.defineProperty(def, 'rdCounterSave', { value: r ? { other: true, kind: '+1/+1' } : null, enumerable: false, configurable: true, writable: true }); } catch (_) { return r ? { other: true, kind: '+1/+1' } : null; }
+  return def.rdCounterSave;
+}
+module.exports = { read, parse, readWords, counterSaveOf, SAVE_RE };

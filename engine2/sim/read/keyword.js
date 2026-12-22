@@ -2063,7 +2063,8 @@ SPECIAL.heal = (def) => {
   const regen = def.keywords && def.keywords.has('regenerate') && !SPECIAL.regenerate(def).unread;   // read now, as heal is (parse)
   // (T326 Wolverine, Fierce Fighter: its damage replacement is read/replacement.js dmg_heal, Game#markDamage)
   const HEAL_REP = /^if damage would be dealt to [^,]+, instead that damage is dealt, but all other damage already dealt to (?:him|her|it|them) is healed\.?$/i;
-  for (const l of ls) if (!HEAL_REP.test(l) && !(regen && REGEN_WORD.test(l.replace(/\([^)]*\)/g, ' ')) && !HEAL_WORD.test(l.replace(/\([^)]*\)/g, ' ')))) return { unread: l.slice(0, 160) };
+  const SAVE = require('./remove_counter');   // c5c34c (Dr. McCoy, Surly Surgeon: Game#counterSave heals it)
+  for (const l of ls) if (!HEAL_REP.test(l) && !(SAVE.SAVE_RE.test(l.toLowerCase()) && SAVE.counterSaveOf(def)) && !(regen && REGEN_WORD.test(l.replace(/\([^)]*\)/g, ' ')) && !HEAL_WORD.test(l.replace(/\([^)]*\)/g, ' ')))) return { unread: l.slice(0, 160) };
   return { param: null, restriction: null, cost: null, n: ls.length };
 };
 DONE.push('heal');

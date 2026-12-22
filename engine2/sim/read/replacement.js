@@ -467,6 +467,9 @@ function one(rec, def) {
   // e3 (Crackling Emergence): "If enchanted land would be destroyed, instead sacrifice this Aura and that land gains indestructible
   // until end of turn" (Game#umbraSave; read/sacrifice_forced.js auraSaveOf)
   if (/^if enchanted (?:land|creature|permanent) would be destroyed, instead sacrifice (?:this aura|~) and that (?:land|creature|permanent) gains indestructible until end of turn$/.test(t)) return { form: 'aura_save', cls: { kind: 'read_elsewhere' } };
+  // c5c34c (Dr. McCoy, Surly Surgeon): "If another creature you control with a +1/+1 counter on it would be destroyed, instead remove all
+  // +1/+1 counters from it and all damage already dealt to it is healed" (Game#counterSave; read/remove_counter.js counterSaveOf)
+  if (require('./remove_counter').SAVE_RE.test(t + '.') && require('./remove_counter').counterSaveOf(def)) return { form: 'counter_save', cls: { kind: 'read_elsewhere' } };
   if (/\bas (?:~|it) is turned face up\b/.test(t)) return { form: 'face_up', cls: { kind: 'read_elsewhere' } };
   // run as it enters: the hideaway exile, "enters with N counters", "enters tapped"
   if (/^hideaway \d+\b/.test(t) && effs.some(e => e.op === 'exile')) return { form: 'hideaway', simple: true, cls: { kind: 'read_elsewhere' } };

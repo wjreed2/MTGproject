@@ -6592,5 +6592,27 @@ row("Helicarrier Strike without teamwork (no creature of mine) at op's attacking
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Dr. McCoy, Surly Surgeon: enters, a +1/+1 counter on another target creature you control; if another creature you control with a +1/+1 counter would be destroyed, instead remove all its +1/+1 counters and heal its damage");
+row("Dr. McCoy enters: a +1/+1 counter on Gray Ogre; op's Lightning Bolt (3, lethal) and Murder: Gray Ogre is saved once, then dies", () => {
+  const H = mk({ me: ['Dr. McCoy, Surly Surgeon', 'Gray Ogre', 'Plains x20'], op: ['Lightning Bolt', 'Murder', 'Swamp x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const go = H.put('me:Gray Ogre');
+  H.cast('me:Dr. McCoy, Surly Surgeon', { pool: ['W', 'W', 'W', 'C', 'C', 'C'], aim: go }); H.settle();
+  check('a +1/+1 counter on Gray Ogre (3/3)', (go.counters['+1/+1'] || 0) === 1 && g.chars(go).toughness === 3, [go.counters, H.log(/McCoy|counter/i, 6)]);
+  H.cast('op:Lightning Bolt', { aim: go, pool: ['R'], keepTurn: true }); H.settle();
+  check('Bolt: Gray Ogre not destroyed; counter gone, damage healed (2/2, no damage)', go.zone === 'battlefield' && !(go.counters['+1/+1'] > 0) && !(go.damage > 0) && g.chars(go).toughness === 2, [go.zone, go.counters, go.damage, H.log(/McCoy|Gray Ogre/, 6)]);
+  H.cast('op:Murder', { aim: go, pool: ['B', 'B', 'C'], keepTurn: true }); H.settle();
+  check('Murder (no counter now): Gray Ogre dies', go.zone === 'graveyard', [go.zone, H.log(/Murder|Gray Ogre/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Dr. McCoy: McCoy himself with a +1/+1 counter is not saved (another creature only)", () => {
+  const H = mk({ me: ['Dr. McCoy, Surly Surgeon', 'Plains x20'], op: ['Murder', 'Swamp x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const mc = H.put('me:Dr. McCoy, Surly Surgeon'); g.addCounter(mc, '+1/+1', 1);
+  H.cast('op:Murder', { aim: mc, pool: ['B', 'B', 'C'], keepTurn: true }); H.settle();
+  check('McCoy dies', mc.zone === 'graveyard', [mc.zone, H.log(/Murder|McCoy/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
