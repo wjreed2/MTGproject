@@ -324,6 +324,8 @@ function countOf(w, t) {
   let m;
   if (/\bany number of (?:other )?(?:target|targets)\b|\bany number of target\b/.test(w)) return { n: 'any', min: /\bdivided\b/.test(w) ? 1 : 0 };
   if ((m = /\b(one|two|three)(?:, (two|three))?,? or (two|three|four|five) (?:other )?targets\b/.exec(w))) return { n: numOf(m[3]), min: numOf(m[1]) };
+  // c5c34c (Batroc the Leaper): "each of up to X targets, where X is the number of times he was kicked": the kicks (effects.js dmgAims 'kicks')
+  if (/\bup to x (?:other )?targets?\b/.test(w) && /\bwhere x is the number of times (?:he|she|it|they|[a-z0-9][a-z0-9 ,'-]*) (?:was|were) kicked\b/.test(w)) return { n: 'kicks', min: 0, upTo: true };
   if ((m = /\b(?:each of )?up to (one|two|three|four|five|x|\d+) (?:other )?(?:targets?|target [a-z ]+)\b/.exec(w))) return { n: numOf(m[1]), min: 0, upTo: true };
   if ((m = /\b(?:each of )?(two|three|four|five|x|\d+) (?:other )?(?:targets|target [a-z ]+s)\b/.exec(w))) return { n: numOf(m[1]), min: numOf(m[1]) };
   if (/\bchoose any target, then choose another target for each time this spell was kicked\b/.test(w)) return { n: 'kicked', min: 1 };

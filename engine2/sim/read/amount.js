@@ -330,7 +330,8 @@ function family(s) {
   if (/^for each card exiled with (?:~|this [a-z]+|[a-z][a-z' ,-]+)$/.test(s) && !/\bexiled with (?:it|them|that [a-z]+|those [a-z]+)$/.test(s)) return { what: 'exiledWithSrc', t22: true };
   // T212: "your speed" (702.179: Game#speed, 0 with no speed)
   if (/^your speed$/.test(s)) return { what: 'speed', t22: true };
-  if (/^the amount of unspent mana you have$/.test(s)) return { what: 'unspent', t22: true };   // T326 batch 11 (Glissa Sunseeker): the mana in your pool (filter.js)
+  if (/^the amount of unspent mana you have$/.test(s)) return { what: 'unspent', t22: true };
+  if (/^(?:for )?each unspent mana you have$/.test(s)) return { what: 'unspent', t22: true };   // c5c34c (Omnath, Locus of the Void: "+1/+1 for each unspent mana you have")   // T326 batch 11 (Glissa Sunseeker): the mana in your pool (filter.js)
   // T326: "their total power" after "whenever one or more <creatures> you control attack" (Vulpine Harvester): the attacking creatures
   // the trigger's subject names, their powers summed as it resolves (filter.js; no attack trigger subject: null, unread in play)
   if (/^their total power$/.test(s)) return { what: 'atkSubjPower', t22: true };
@@ -450,7 +451,8 @@ function family(s) {
   // T25: "the number of differently named lands you control" (All-Fates Scroll; K5's strange new worlds): the distinct names among
   // your lands (filter.js quantity, the data's of.text 'differently named lands you control')
   if (/^(?:the number of |for each )?differently named lands you control$/.test(s)) return { what: 'count', count: 'namedLands', whose: 'you', t25: true };
-  if (/^(?:the number of |for each )?differently named tokens you control$/.test(s)) return { what: 'count', count: 'namedTokens', whose: 'you' };   // c5c34c (Neriv, Crackling Vanguard: filter.js quantity)
+  if (/^(?:the number of |for each )?differently named tokens you control$/.test(s)) return { what: 'count', count: 'namedTokens', whose: 'you' };
+  if ((m = /^(?:the number of |for each )?differently named (artifact|creature|enchantment) tokens you control$/.exec(s))) return { what: 'count', count: 'namedTokens', whose: 'you', kind: m[1] };   // c5c34c (Sandsteppe War Riders: filter.js)   // c5c34c (Neriv, Crackling Vanguard: filter.js quantity)
   // T22: 'the number of counters it had on it' (Felisa: "whenever a nontoken creature you control dies"): the dies event's
   // creature as it last existed (608.2h; Game#move lastCounters), every kind
   // (T181: "if it had one or more counters on it, you may put that number of +1/+1 counters on target creature", Yuna, Grand
@@ -811,6 +813,9 @@ function readOf(n) {
   // Maggot, Heed the Mists, Ruin Raider) that no older branch reads: the card the step before acted on, as it last existed
   // (filter.js ownAmount stepStat: the milled / exiled / revealed / moved card the effects before it recorded). Never "the
   // sacrificed permanent" (a cost, not a step: its own reader below; T298, Morbid Curiosity), nor what the T274 family reads (T307: Bishop of Binding's exiled card is the one it holds)
+  // T326 (Idris, Soul of the TARDIS: "gets +X/+X, where X is the exiled card's mana value"): the T274 reading of "the exiled card's
+  // <stat>": the card the step before exiled, else the one its source exiled and still holds (filter.js amount274 stepStat), so a static counts it too
+  if (!own && out.what === 'stat' && out.of === 'card' && w.mult === 1 && /^the exiled card'?s (?:power|toughness|mana value)$/.test(s)) { const f = fam274(s); if (f && f.k === 'stepStat' && f.step === 'exiled') return f; }
   if (!own && out.what === 'stat' && (out.of === 'that' || out.of === 'card') && !/\bsacrificed\b/.test(words) && !fam274(s) && !probe(out.base || s) && !probe(words)) { out.stepStat = true; return out; }
   if (!own && !probe(out.base || s) && !probe(words)) out.unread = words;
   // T47: what no family above reads may be a count of the player the effect is about (ppFamily); only then, so no reading
@@ -953,6 +958,8 @@ function moreFamily(s) {
   // T139: 'for each time Spell Contortion was kicked' (its own name): the spell's kicks, as 'for each time it was kicked'
   // T326 batch E (Zethi, Arcane Blademaster): "X is the number of times Zethi was kicked": the same count
   if ((m = /^the number of times ([a-z0-9][a-z0-9 ,'-]*) was kicked$/.exec(s)) && (m[1] === 'it' || !PRONOUN_OR_GROUP.test(m[1]))) return { what: 'kicked' };
+  // c5c34c (Batroc the Leaper: "a +1/+1 counter on him for each time he was kicked", the data's formula 'each time he was kicked')
+  if ((m = /^each time (he|she|it|they) (?:was|were) kicked$/.exec(s))) return { what: 'kicked' };
   if ((m = /^for each time ([a-z0-9][a-z0-9 ,'-]*) was kicked$/.exec(s)) && (m[1] === 'it' || !PRONOUN_OR_GROUP.test(m[1]))) return { what: 'kicked' };
   // T139: 'the number of attacking Zombies' (Varina: "whenever you attack with one or more Zombies"): attacking ones of that noun
   if ((m = /^(?:for each|the number of) (attacking [a-z ]+)$/.exec(s))) { PP_SUBS = PP_SUBS || new Set(require('../subtypes.json')); const nn = ppNoun(m[1].split(' ').map(w => (PP_SUBS.has(w.replace(/s$/, '')) ? w.replace(/s$/, '') : w)).join(' '));   /* ('zombies': ppNoun would make it 'zomby') */ if (nn && !nn.kw && !nn.alts) return { what: 'count', count: 'pp', zone: 'battlefield', who: 'all', noun: m[1], nn }; }

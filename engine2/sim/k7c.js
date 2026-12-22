@@ -195,6 +195,7 @@ function attacks(g, o) {
 
 /** Cards whose keyword sentences (and every other sentence) a kernel scenario has played: scripts/sim-playtest-k7c-test.js. */
 const VERIFIED = new Set([
+  "Enduring Sliver",   // c5c34c: scripts/sim-part-c5-test.js (outlast {2} on a Sliver: a +1/+1 counter, tapped)
   // fabricate
   "Visionary Augmenter", "Angel of Invention", "Maulfist Squad", "Ambitious Aetherborn", "Marionette Apprentice", "Peema Outrider", "Weaponcraft Enthusiast", "Glint-Sleeve Artisan", "Iron League Steed", "Propeller Pioneer", "Highspire Artisan", "Accomplished Automaton", "Elegant Edgecrafters",
   "Cayth, Famed Mechanist",   // T37: its own fabricate and the one it grants: scripts/sim-part-t37-test.js

@@ -29889,5 +29889,101 @@ row("{3}{G} with Hill Giant of mine and op's Gray Ogre: not activatable (no crea
   check('the ability exists, and is not activatable', !!rec && !g.activatable(L, rec), [!!rec]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Idris, Soul of the TARDIS: "Imprint — When Idris enters, exile another artifact you control until Idris leaves the battlefield." /
+// "Idris has all activated and triggered abilities of the exiled card and gets +X/+X, where X is the exiled card's mana value.": the
+// card its imprint holds (read/grant_ability.js inheritOf zone 'exile', trig; Game#inheritFrom), X that card's mana value (read/amount.js
+// fam274 stepStat 'exiled': the step's exiled card, else the one its source holds)
+console.log("Idris, Soul of the TARDIS: has the imprinted artifact's activated and triggered abilities and +X/+X (its mana value)");
+row("imprints Mind Stone: +2/+2, has its draw ability; Idris leaves and Mind Stone comes back", () => {
+  const H = mk({ me: ['Idris, Soul of the TARDIS', 'Mind Stone'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Mind Stone');
+  const id = H.put('me:Idris, Soul of the TARDIS'); H.settle();
+  const ms = g.you.exile.find(o => o.def.name === 'Mind Stone');
+  const bp = +id.def.basePower, bt = +id.def.baseToughness, ch = g.chars(id);
+  check('Mind Stone exiled', !!ms && !g.bf.some(o => o.def.name === 'Mind Stone'), [g.you.exile.map(o => o.def.name), H.log(/Idris|Mind Stone/, 5)]);
+  check('Idris is +2/+2', ch.power === bp + 2 && ch.toughness === bt + 2, [bp, bt, ch.power, ch.toughness]);
+  check('Idris has Mind Stone\'s draw ability', g.grantedAbilities(id).some(r => r.from === 'Mind Stone' && /draw a card/i.test(String((r.a && r.a.text) || ''))), g.grantedAbilities(id).map(r => r.from));
+  g.move(id, 'graveyard'); H.settle();
+  check('Idris gone: Mind Stone back on my battlefield', g.bf.some(o => o.def.name === 'Mind Stone'), [g.bf.map(o => o.def.name), H.log(/Mind Stone/, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("imprints Howling Mine: Idris has its draw-step trigger (I draw two at my draw step)", () => {
+  const H = mk({ me: ['Idris, Soul of the TARDIS', 'Howling Mine'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Howling Mine');
+  const id = H.put('me:Idris, Soul of the TARDIS'); H.settle();
+  check('Howling Mine exiled', g.you.exile.some(o => o.def.name === 'Howling Mine'), g.you.exile.map(o => o.def.name));
+  const h0 = g.you.hand.length; let h1 = null;
+  H.turn('me', { main1: () => { h1 = g.you.hand.length; } });
+  check('two cards drawn in my draw step', h1 - h0 === 2, [h0, h1, H.log(/draw|Howling|Idris/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Cmdr. Troi, Outgoing Empath: "{T}: Target opponent whose turn it is may cast a spell from their hand without paying its mana cost. If
+// they do, you copy that spell. You may choose new targets for the copy. If they don't, you draw a card.": only on an opponent's turn
+// (Game#activatable); the active opponent's choice (read/play_from_zone.js 'opp_turn_free': castFreeNow in their seat), the copy yours
+// (copyStackSpell: a permanent spell's copy a token, 608.3f)
+console.log("Cmdr. Troi: on an opponent's turn they may cast a spell free and I copy it; if not, I draw");
+row("op's turn, Hill Giant in op's hand: op casts it free; my copy is a Hill Giant token", () => {
+  const H = mk({ me: ['Cmdr. Troi, Outgoing Empath'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const tr = H.put('me:Cmdr. Troi, Outgoing Empath'); tr.sick = false; tr.summoningSick = false;
+  op.you.hand.length = 0; H.put('op:Hill Giant', 'hand');
+  H.t.active = op;
+  check('activated on op\'s turn', H.activate('me:Cmdr. Troi, Outgoing Empath', 0, { aim: 'player:op', keepTurn: true }) === true, H.log(/Troi/, 4));
+  H.settle();
+  check('op\'s Hill Giant on op\'s battlefield', op.bf.some(o => o.def.name === 'Hill Giant' && !o.isToken), [op.bf.map(o => o.def.name), H.log(/Hill Giant|casts/, 6)]);
+  check('my copy: a Hill Giant token on my battlefield', g.bf.some(o => o.def.name === 'Hill Giant' && (o.isToken || o.token)), [g.bf.map(o => o.def.name + (o.isToken || o.token ? '(t)' : ''))]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op's turn, op's hand empty: I draw a card", () => {
+  const H = mk({ me: ['Cmdr. Troi, Outgoing Empath'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const tr = H.put('me:Cmdr. Troi, Outgoing Empath'); tr.sick = false; tr.summoningSick = false;
+  op.you.hand.length = 0; H.t.active = op;
+  const h0 = g.you.hand.length;
+  H.activate('me:Cmdr. Troi, Outgoing Empath', 0, { aim: 'player:op', keepTurn: true }); H.settle();
+  check('one card drawn', g.you.hand.length === h0 + 1, [h0, g.you.hand.length, H.log(/Troi|draw|casts nothing/, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("my own turn: no legal target, not activatable", () => {
+  const H = mk({ me: ['Cmdr. Troi, Outgoing Empath'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const tr = H.put('me:Cmdr. Troi, Outgoing Empath'); tr.sick = false; H.t.active = g;
+  const rec = tr.def.activated.find(r => /whose turn it is/i.test(String((r.a && r.a.text) || '')));
+  check('not activatable', !!rec && !g.activatable(tr, rec), !!rec);
+});
+// (Disciple of Caelus Nin: "When this creature enters, starting with you, each player chooses up to five permanents they control. All
+// permanents other than this creature that weren't chosen this way phase out." / "Permanents can't phase in.": each keeps five (read/
+// choose.js keep_n: the AI its nonland permanents by mana value, then lands), the rest phase out (read/phase_out.js 'unchosen'); while it
+// stays, none phases in (Game#phaseIn, read/restriction.js no_phase_in)
+console.log("Disciple of Caelus Nin: each player keeps five permanents, the rest phase out and can't phase in");
+row("I keep Hill Giant, Gray Ogre and three Forests (two more phase out); op keeps five of seven; at op's untap step nothing phases in", () => {
+  const H = mk({ me: ['Disciple of Caelus Nin', 'Hill Giant', 'Gray Ogre', 'Forest x5'], op: ['Grizzly Bears', 'Mountain x6'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  H.put('me:Hill Giant'); H.put('me:Gray Ogre'); for (let i = 0; i < 5; i++) H.put('me:Forest');
+  H.put('op:Grizzly Bears'); for (let i = 0; i < 6; i++) H.put('op:Mountain');
+  op2.bf.slice().forEach(o => op2.move(o, 'graveyard'));
+  H.put('me:Disciple of Caelus Nin'); H.settle();
+  const names = h => h.bf.map(o => o.def.name).sort();
+  check('mine: Disciple, Hill Giant, Gray Ogre and three Forests', JSON.stringify(names(g)) === JSON.stringify(['Disciple of Caelus Nin', 'Forest', 'Forest', 'Forest', 'Gray Ogre', 'Hill Giant']), [names(g), H.log(/chooses|phases out/, 6)]);
+  check('op: five permanents (Grizzly Bears kept)', op.bf.length === 5 && op.bf.some(o => o.def.name === 'Grizzly Bears'), names(op));
+  check('two Forests and two Mountains phased out', (g.phased || []).length === 2 && (op.phased || []).length === 2, [(g.phased || []).length, (op.phased || []).length]);
+  H.turn('op', {}); H.settle();
+  check('op\'s untap step: its Mountains stay phased out', op.bf.length === 5 && (op.phased || []).filter(o => o.zone === 'phased').length === 2, [names(op), H.log(/phase/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Disciple leaves: at the next untap step they phase in", () => {
+  const H = mk({ me: ['Disciple of Caelus Nin', 'Forest x7'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  for (let i = 0; i < 7; i++) H.put('me:Forest');
+  for (const h of H.t.games) if (h !== g) h.bf.slice().forEach(o => h.move(o, 'graveyard'));
+  const d = H.put('me:Disciple of Caelus Nin'); H.settle();
+  check('two Forests phased out', (g.phased || []).length === 2, (g.phased || []).length);
+  g.move(d, 'graveyard'); H.settle();
+  H.turn('me', {}); H.settle();
+  check('both phased in at my untap step', g.bf.filter(o => o.def.name === 'Forest').length === 7, g.bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

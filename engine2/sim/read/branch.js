@@ -194,7 +194,7 @@ const READ = [
   [/^if it'?s an? (creature|[a-z]+ creature) card that shares a creature type with a creature you control$/, m => ({ k: 'shares_ctype', yours: true, type: m[1].split(' ')[0] })],
   // T152: "If it's a creature card of the chosen type" (Herald's Horn): READ_TAIL's last_chosen and a creature card. Here: WORDS 186
   // ("if it's a creature card") matches its first half and kept it from the tail, so "of the chosen type" was never asked.
-  [/^if it'?s a creature card of the chosen (?:creature )?type$/, () => ({ k: 'last_chosen', creature: true })],
+  [/^if (?:it'?s|that card is) a creature card of the chosen (?:creature )?type$/, () => ({ k: 'last_chosen', creature: true })],   // (c5c34c Bloodline Shaman: "if that card is")
   // T113: "if a permanent was put into a graveyard from the battlefield this turn" (Ashen Reaper): the gy_bf reading of READ_TAIL
   // for any permanent. Here, not in READ_TAIL: WORDS 108 ("if a <word>", a capture for 107) matches it and would keep it from the tail.
   [/^if a permanent was put into (your|a) graveyard from the battlefield this turn$/, m => ({ k: 'turn', what: 'gy_bf', kinds: ['permanent'], any: m[1] === 'a' })],
@@ -932,6 +932,18 @@ const READ_TAIL = [
   // (Mnemonic Betrayal) / "put them into your graveyard, then create … for each card put into your graveyard this way" (Glimpse
   // the Impossible): a delayed trigger about the cards this ability exiled (effects.js runList, e.rdRemain)
   [/^at the beginning of the next end step, if any of those cards remain exiled$/, () => ({ k: 'remain_exiled' })],
+  // c5c34c (Storm Fleet Aerialist: raid's "enters with a +1/+1 counter on it if you attacked this turn", the data's condition without "if")
+  [/^you attacked this turn$/, () => readText('if you attacked this turn')],
+  // c5c34c (Gutter Skulker // Gutter Shortcut): "can't be blocked as long as it's attacking alone" (filter.js atk_alone: this creature, or the enchanted one)
+  [/^as long as it'?s attacking alone$/, () => ({ k: 'atk_alone' })],
+  // c5c34c (Bury in Books: "This spell costs {2} less to cast if it targets an attacking creature"): Game#spellCost targetIf applies
+  // the cut as the targets are chosen; as the cost_reduction's condition it holds (act_timing)
+  [/^if it targets an? (?:attacking|tapped) creature$/, () => ({ k: 'act_timing' })],
+  // c5c34c (Scrapdiver Serpent: "can't be blocked as long as defending player controls an artifact"): the "if" reading (that_pl defending)
+  [/^as long as defending player controls (an? [a-z]+)$/, m => readText('if defending player controls ' + m[1])],
+  // c5c34c (Koya, Death from Above): "At the beginning of the next end step, you may pay {3}{B}. If you don't, return that card …": a
+  // delayed branch (effects.js runList's delay), the payment asked then (filter.js late_pay_not)
+  [/^at the beginning of the next end step, you may pay ((?:\{[^}]+\})+)\. if you don'?t(?:, [^.]+\.?)?$/, m => ({ k: 'late_pay_not', cost: m[1] })],
   // P33g: blocks and attacks this turn (Game#dispatchBlocks blockedKey / blockingKey; o.attackedKey): "if it was blocked this
   // turn" (Fyndhorn Druid), "if this creature attacked or blocked this turn" (Inferno Hellion); "if it wasn't blocking" (Guildsworn
   // Prowler: as it last existed, 603.10a)
