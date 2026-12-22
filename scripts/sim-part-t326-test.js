@@ -32269,5 +32269,18 @@ row("Elspeth's Devotee: Elspeth in my library comes to my hand", () => {
   check('Elspeth in hand', g.you.hand.some(o => o.def.name === 'Elspeth, Undaunted Hero') && !g.you.library.some(o => o.def.name === 'Elspeth, Undaunted Hero'), [H.log(/Devotee|Elspeth|search/i, 8)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (t326, 22 Dec day, batch 77: Pit Imp, released by e3e415)
+console.log("Pit Imp: {B}: +1/+0 until end of turn; activate no more than twice each turn");
+row("Pit Imp: two activations make it 2/1; a third can't be activated; the next turn it can again", () => {
+  const H = mk({ me: ['Pit Imp'], op: [], op2: [] }, { ai: true, cards });
+  const pi = H.put('me:Pit Imp'), g = H.G('me'), rec = pi.def.activated[0];
+  for (let i = 0; i < 2; i++) H.activate('me:Pit Imp', 0, { pool: ['B'], keepTurn: true });
+  const pt = H.pt('me:Pit Imp');
+  g.you.pool.push('B'); const third = !!g.activatable(pi, rec); g.you.pool.length = 0;
+  let again = false;
+  H.turn('me', { main1: () => { g.you.pool.push('B'); again = !!g.activatable(pi, rec); g.you.pool.length = 0; } });
+  check('2/1, no third, again next turn', String(pt).startsWith('2/1') && !third && again, [pt, third, again]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
