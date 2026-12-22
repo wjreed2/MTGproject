@@ -3804,5 +3804,23 @@ row("Mind Swords: with a Swamp, cast by sacrificing Grizzly Bears (no mana)", ()
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Redcap Raiders: attacks: you may tap an untapped non-Human creature you control; if you do, +1/+1 and trample until end of turn");
+row("Redcap Raiders with Grizzly Bears (a Bear) untapped: taps it, +1/+1 and trample this turn", () => {
+  const H = mk({ me: ['Redcap Raiders', 'Grizzly Bears', 'Mountain x20'], op: ['Swamp x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const rc = H.put('me:Redcap Raiders'), gb = H.put('me:Grizzly Bears');
+  H.turn('me', { attack: [['me:Redcap Raiders', 'op']] });
+  check('Grizzly Bears tapped; op took 4 (3 +1)', gb.tapped && op.you.life === 36, [gb.tapped, op.you.life, H.log(/Redcap|tap|trample/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Redcap Raiders with only Elite Vanguard (a Human) untapped: nothing tapped, op took 3", () => {
+  const H = mk({ me: ['Redcap Raiders', 'Elite Vanguard', 'Mountain x20'], op: ['Swamp x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const rc = H.put('me:Redcap Raiders'), ev = H.put('me:Elite Vanguard');
+  H.turn('me', { attack: [['me:Redcap Raiders', 'op']] });
+  check('Elite Vanguard untapped; op took 3', !ev.tapped && op.you.life === 37, [ev.tapped, op.you.life, H.log(/Redcap|tap/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
