@@ -9121,6 +9121,13 @@ const OPS = {
     const text = e.text || '';
     const rd = GA.of(e, (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || { text: ctx.abilityText || '' }, ctx.src && ctx.src.def);
     switch (rd.form) {
+      case 'instant_loyalty_eot': {   // t326 (Jace's Machinations, read/grant_ability.js): this turn, loyalty abilities of your <sub> planeswalkers at instant speed (Game#instantLoyalty)
+        if (ctx.announcing) return false;
+        const tid = g.table ? g.table.turnId() : g.turnKey;
+        (g.instantLoyaltyEot = (g.instantLoyaltyEot || []).filter(x => x.until === tid)).push({ until: tid, sub: rd.sub || null });
+        g.note(`    until end of turn, ${g.name} may activate loyalty abilities of ${rd.sub ? rd.sub[0].toUpperCase() + rd.sub.slice(1) + ' ' : ''}planeswalkers at instant speed`);
+        return true;
+      }
       case 'temp_mana_bonus': {   // T326 (Chaos Moon, read/grant_ability.js): this turn, that land type tapped for mana adds one more (as High Tide's)
         if (ctx.announcing) return false;
         const holder = g.table || g, tid = g.table ? g.table.turnId() : g.turnKey;

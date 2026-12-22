@@ -1457,7 +1457,11 @@ function selfStaticRead(text, def) {
 }
 function entersTappedForm(text, defText) {
   const t = lc(/^if you don'?t\b/i.test(String(text || '').trim()) ? (defText || text) : text);
-  let m = ET_REVEAL.exec(t);
+  // t326 (Theorist's Sanctum): "As this land enters, you may behold a Jace. If you don't, this land enters tapped." (701.66a: a Jace you
+  // control or a Jace card revealed from your hand; first, as its reminder names a reveal from hand too)
+  let m = /\byou may behold an? ([a-z]+)\. if you don'?t, (?:this land|it) enters tapped\b/.exec(t);
+  if (m) return { kind: 'behold', subs: [m[1]] };
+  m = ET_REVEAL.exec(t);
   if (m) return { kind: 'reveal', subs: m.slice(1).filter(Boolean) };
   if ((m = /you may pay (\d+) life/.exec(t))) return { kind: 'pay_life', n: +m[1] };
   if (/unless you have two or more opponents/.test(t)) return { kind: 'two_opps' };

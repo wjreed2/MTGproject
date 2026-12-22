@@ -30204,5 +30204,49 @@ row("Lurker gone: a 0-loyalty Jace token goes to the graveyard", () => {
   g.move(s, 'graveyard'); H.settle(); g.sba(); H.settle();
   check('gone after', j.zone !== 'battlefield', j.zone);
 });
+// (Theorist's Sanctum: "As this land enters, you may behold a Jace. If you don't, this land enters tapped." / "{2}{U}, {T}: Empower Jace
+// 2.": read/restriction.js entersTapped 'behold' (a Jace you control or a Jace card in hand, Game#_entersTapped); empower: your Jace
+// token, made if you control none (read/put_counter.js 'empower', cards.js tokenDef pwAbs))
+console.log("Theorist's Sanctum: untapped if you behold a Jace; {2}{U}, {T}: empower Jace 2");
+row("a Jace card in hand: it enters untapped; with none, tapped", () => {
+  const H = mk({ me: ["Theorist's Sanctum x2", 'Jace Beleren'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Jace Beleren', 'hand');
+  const a = H.put("me:Theorist's Sanctum"); H.settle();
+  check('untapped (Jace Beleren in hand)', !a.tapped, a.tapped);
+  g.move(g.you.hand.find(o => o.def.name === 'Jace Beleren'), 'graveyard');
+  const b = H.put("me:Theorist's Sanctum"); H.settle();
+  check('tapped with no Jace', !!b.tapped, b.tapped);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("{2}{U}, {T}: empower Jace 2 makes a Jace token with 2 loyalty; a second time adds 2 to it; then a land beholds that Jace", () => {
+  const H = mk({ me: ["Theorist's Sanctum x2", 'Island x3'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const s = H.put("me:Theorist's Sanctum"); s.tapped = false; H.settle();
+  const rec = s.def.activated.find(r => /empower jace 2/i.test(String(r.a.text || '')));
+  H.activate("me:Theorist's Sanctum", s.def.activated.indexOf(rec), { pool: ['U', 'C', 'C'] }); H.settle();
+  const j = g.bf.find(o => o.def.name === 'Jace');
+  check('a Jace token, 2 loyalty', !!j && j.isToken && (j.counters || {}).loyalty === 2, [j && j.counters, H.log(/Jace|empower/i, 6)]);
+  s.tapped = false; H.activate("me:Theorist's Sanctum", s.def.activated.indexOf(rec), { pool: ['U', 'C', 'C'] }); H.settle();
+  check('still one Jace, 4 loyalty', g.bf.filter(o => o.def.name === 'Jace').length === 1 && (j.counters || {}).loyalty === 4, [g.bf.filter(o => o.def.name === 'Jace').length, j.counters]);
+  const b = H.put("me:Theorist's Sanctum"); H.settle();
+  check('the second Sanctum beholds the Jace token: untapped', !b.tapped, b.tapped);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+// (Jace's Machinations: "Until end of turn, you may activate loyalty abilities of Jace planeswalkers you control on any player's turn any
+// time you could cast an instant. / Empower Jace 8.": read/grant_ability.js instant_loyalty_eot (Game#instantLoyalty), the empower above)
+console.log("Jace's Machinations: a Jace token with 8 loyalty, its abilities at instant speed this turn");
+row("cast in my turn: Jace token with 8 loyalty; instant-speed loyalty this turn only, Jaces only", () => {
+  const H = mk({ me: ["Jace's Machinations", 'Island x6'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  H.cast("me:Jace's Machinations", { pool: ['U', 'U', 'U', 'U', 'C', 'C', 'C', 'C'] }); H.settle();
+  const j = g.bf.find(o => o.def.name === 'Jace');
+  check('Jace token, 8 loyalty', !!j && (j.counters || {}).loyalty === 8, [j && j.counters, H.log(/Jace|Machinations/, 6)]);
+  check('instant-speed loyalty for the Jace this turn', !!j && g.instantLoyalty(j), null);
+  H.turn('op', {}); H.settle();
+  check('next turn: no more', !!j && !g.instantLoyalty(j), null);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

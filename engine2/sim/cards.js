@@ -3491,7 +3491,7 @@ function tokenDef(spec) {
   // loyalty lines, each "[±N]: <effect>" built as a printed loyalty ability (finishDef: cost.other the loyalty, 606.4); every line or none
   let pwAbs = null;
   if (spec.abilities_text && /\bplaneswalker\b/i.test(String(spec.types || ''))) {
-    const lines = String(spec.abilities_text).split(/\n+/).map(x => x.trim()).filter(Boolean), out = [];
+    const lines = String(spec.abilities_text).split(/\n+|[.;]\s+(?=\[)/).map(x => x.trim()).filter(Boolean), out = [];   // (newlines, "; " or ". " between the lines: Theorist's Sanctum, Jace's Machinations)
     for (const l of lines) { const m = /^\[([+\-−–]?\d+)\]:\s*(.+)$/.exec(l); const cg = m ? require('./rules').compileGranted('{1}: ' + m[2]) : null;
       if (!cg || !(cg.effects || []).length) break; out.push({ kind: 'activated', cost: { other: m[1] }, effects: JSON.parse(JSON.stringify(cg.effects)), text: l }); }
     if (lines.length && out.length === lines.length) pwAbs = out;

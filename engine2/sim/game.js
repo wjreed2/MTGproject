@@ -2290,6 +2290,7 @@ class Game {
       switch (f.kind) {
         // "You may reveal an Island or Mountain card from your hand. If you don't, this land enters tapped."
         case 'reveal': if (this.you.hand.some(o => o !== obj && f.subs.some(sb => o.def.subLc.includes(sb)))) continue; return true;
+        case 'behold': if (this.you.hand.some(o => o !== obj && f.subs.some(sb => o.def.subLc.includes(sb))) || this.bf.some(o => o !== obj && !o.phasedOut && f.subs.some(sb => F.hasSub(this, o, sb)))) continue; return true;   // t326 (Theorist's Sanctum)
         // "As this land enters, you may pay N life. If you don't, it enters tapped": its controller's choice (the person is
         // asked; a prediction asks no one); paying life needs that much life (119.4) and is life lost (119.3).
         case 'pay_life': {
@@ -11591,7 +11592,9 @@ class Game {
   loyKey() { return this.table && this.table.active && this.table.active !== this ? 'at:' + this.table.turnId() : this.turnKey; }
   /** T18: "You may activate loyalty abilities of planeswalkers you control on any player's turn any time you could cast an
    *  instant" (an emblem's words, read by read/grant_ability.js instantLoyalty): legal.js offers them at instant speed. */
-  instantLoyalty(obj) { const v = obj && obj.def && !obj.neutered ? RS.rdr(obj.def).selfInstantLoyalty : null; return (this.emblems || []).some(em => GA.instantLoyalty(em.text)) || (v === 'entered' ? obj.enteredTid === (this.table ? this.table.turnId() : this.turnKey) : !!v); }   // T32: Teferi, Master of Time (its own); T201 'entered': The Wandering Emperor, the turn it entered   // T32: Teferi, Master of Time (its own)
+  instantLoyalty(obj) { const v = obj && obj.def && !obj.neutered ? RS.rdr(obj.def).selfInstantLoyalty : null; const tid = this.table ? this.table.turnId() : this.turnKey;
+    if (obj && (this.instantLoyaltyEot || []).some(x => x.until === tid && (!x.sub || F.hasSub(this, obj, x.sub)))) return true;   // t326 (Jace's Machinations: this turn, effects.js instant_loyalty_eot)
+    return (this.emblems || []).some(em => GA.instantLoyalty(em.text)) || (v === 'entered' ? obj.enteredTid === (this.table ? this.table.turnId() : this.turnKey) : !!v); }   // T32: Teferi, Master of Time (its own); T201 'entered': The Wandering Emperor, the turn it entered   // T32: Teferi, Master of Time (its own)
   /** Loyalty abilities this planeswalker could use now (one per turn, at sorcery speed). */
   /** T133: the loyalty abilities this planeswalker has now: its printed ones and those an Aura on it gives ('Enchanted planeswalker
    *  has "[+1]: …"', read/grant_ability.js grant_loyalty; the planeswalker's controller activates them, 113.6). One record per
