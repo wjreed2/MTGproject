@@ -29347,5 +29347,43 @@ row("my top ten holds Counterspell (UU) and Merfolk of the Pearl Trident (U) amo
   check('the revealed cards went to the bottom', names.slice(-10).includes('Counterspell') && names.slice(-10).includes('Merfolk of the Pearl Trident') && names[0] !== 'Merfolk of the Pearl Trident', [names.slice(0, 3), names.slice(-10)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Stronghold Gambit: "Each player chooses a card in their hand. Then each player reveals their chosen card. The owner of each creature
+// card revealed this way with the lowest mana value puts it onto the battlefield." (read/reveal.js 'each_hand_lowest'; the put is its))
+console.log("Stronghold Gambit: each player reveals a card from hand; the lowest-mana-value creature cards enter");
+const sgHand = (H, seat, names) => { const g = H.G(seat); for (const n of names) { const o = H.find(seat + ':' + n, ['library']); g.you.library.splice(g.you.library.indexOf(o), 1); o.zone = 'hand'; g.you.hand.push(o); } };
+row("I reveal Llanowar Elves (1), op Hill Giant (4), op2 a land: only my Elves enter", () => {
+  const H = mk({ me: ['Stronghold Gambit', 'Llanowar Elves'], op: ['Hill Giant'], op2: ['Forest'] }, { ai: true, cards });
+  for (const s of ['me', 'op', 'op2']) H.G(s).you.hand.length = 0;
+  sgHand(H, 'me', ['Llanowar Elves']); sgHand(H, 'op', ['Hill Giant']); sgHand(H, 'op2', ['Forest']);
+  H.cast('me:Stronghold Gambit', { pool: ['R', 'C'] }); H.settle();
+  const z = s => H.find(s, ['battlefield', 'hand', 'library', 'graveyard']).zone;
+  check('Llanowar Elves on the battlefield', z('me:Llanowar Elves') === 'battlefield', [z('me:Llanowar Elves'), H.log(/reveals|Gambit/, 6)]);
+  check('Hill Giant still in hand', z('op:Hill Giant') === 'hand', z('op:Hill Giant'));
+  check('Forest still in hand', z('op2:Forest') === 'hand', z('op2:Forest'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("a tie: my Gray Ogre (3) and op's Centaur Courser (3) both enter; op2's Hill Giant (4) stays", () => {
+  const H = mk({ me: ['Stronghold Gambit', 'Gray Ogre'], op: ['Centaur Courser'], op2: ['Hill Giant'] }, { ai: true, cards });
+  for (const s of ['me', 'op', 'op2']) H.G(s).you.hand.length = 0;
+  sgHand(H, 'me', ['Gray Ogre']); sgHand(H, 'op', ['Centaur Courser']); sgHand(H, 'op2', ['Hill Giant']);
+  H.cast('me:Stronghold Gambit', { pool: ['R', 'C'] }); H.settle();
+  const z = s => H.find(s, ['battlefield', 'hand', 'library', 'graveyard']).zone;
+  check('Gray Ogre on the battlefield', z('me:Gray Ogre') === 'battlefield', [z('me:Gray Ogre'), H.log(/reveals|Gambit/, 6)]);
+  check('Centaur Courser on the battlefield', z('op:Centaur Courser') === 'battlefield', z('op:Centaur Courser'));
+  check('Hill Giant still in hand', z('op2:Hill Giant') === 'hand', z('op2:Hill Giant'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("the person chooses: I hold Llanowar Elves and Hill Giant and reveal the Giant; op reveals Gray Ogre (3): only the Ogre enters", () => {
+  const H = mk({ me: ['Stronghold Gambit', 'Llanowar Elves', 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai: false, cards });
+  for (const s of ['me', 'op', 'op2']) H.G(s).you.hand.length = 0;
+  sgHand(H, 'me', ['Llanowar Elves', 'Hill Giant']); sgHand(H, 'op', ['Gray Ogre']);
+  const g = H.G('me'); g.pilot.chooseCards = (gg, cands) => cands.filter(o => o.def.name === 'Hill Giant');
+  H.cast('me:Stronghold Gambit', { pool: ['R', 'C'] }); H.settle();
+  const z = s => H.find(s, ['battlefield', 'hand', 'library', 'graveyard']).zone;
+  check('Gray Ogre on the battlefield', z('op:Gray Ogre') === 'battlefield', [z('op:Gray Ogre'), H.log(/reveals|Gambit/, 6)]);
+  check('Hill Giant still in my hand', z('me:Hill Giant') === 'hand', z('me:Hill Giant'));
+  check('Llanowar Elves still in my hand', z('me:Llanowar Elves') === 'hand', z('me:Llanowar Elves'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

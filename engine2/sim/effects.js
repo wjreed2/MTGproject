@@ -16302,6 +16302,29 @@ function peek(g, e, ctx) {
   }
   // T175 (Explore the Vastlands): each player, in turn order from the active player, looks at the top N of their library, may
   // reveal up to one card of each kind, puts those into their hand and the rest on the bottom in a random order
+  if (rd.form === 'each_hand_lowest') {   // T326 (Stronghold Gambit; read/reveal.js)
+    if (ctx.announcing) return false;
+    const T = g.table, all = T ? T.games.filter(h => !h.eliminated) : [g], at = T ? Math.max(0, all.indexOf(T.active)) : 0, order = all.slice(at).concat(all.slice(0, at));
+    // each player chooses a card in their hand (in turn order, face down), then all are revealed at once
+    const chosen = new Map();
+    for (const h of order) {
+      const hand = h.you.hand.slice(); if (!hand.length) continue;
+      let pick = null;
+      if (h.pilot.chooseCards && h.isHuman) pick = (h.pilot.chooseCards(h, hand, 1, null, `${cardName(ctx)}: choose a card in your hand to reveal`, { min: 1 }) || []).find(o => hand.includes(o)) || null;
+      if (!pick) {   // AI: its cheapest creature card (the likeliest lowest), else a land, else its cheapest card
+        const cr = hand.filter(o => o.def.types.has('creature')).sort((x, y) => (x.def.mv || 0) - (y.def.mv || 0));
+        pick = cr[0] || hand.find(o => o.def.isLand) || hand.slice().sort((x, y) => (x.def.mv || 0) - (y.def.mv || 0))[0];
+      }
+      chosen.set(h, pick);
+    }
+    for (const [h, o] of chosen) { h.revealed([o], 'hand'); g.note(`    ${h.name} reveals ${o.def.name}`); }
+    const crs = [...chosen].filter(([, o]) => o.def.types.has('creature'));
+    if (!crs.length) return true;
+    const lo = Math.min(...crs.map(([, o]) => o.def.mv || 0));
+    for (const [h, o] of crs) if ((o.def.mv || 0) === lo && o.zone === 'hand') h.move(o, 'battlefield');
+    for (const h of order) if (h !== g && h.flush) h.flush();
+    return true;
+  }
   if (rd.form === 'each_top_perms') {   // T326 batch E (Over the Top; read/reveal.js)
     if (ctx.announcing) return false;
     const T = g.table, all = T ? T.games.filter(h => !h.eliminated) : [g], at = T ? Math.max(0, all.indexOf(T.active)) : 0, order = all.slice(at).concat(all.slice(0, at));
