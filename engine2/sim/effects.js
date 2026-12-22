@@ -20888,6 +20888,8 @@ function dmgAmount0(g, e, rd, ctx, src, pl) {
     // "…then you may pay any amount of {E}. It deals that much damage" (Galvanic Discharge): paid once, as it resolves
     if (ctx.energyPaid != null) return ctx.energyPaid;
     const pc = g.you.pcounters = g.you.pcounters || {}, have = pc.energy || 0;
+    // (trip3, Galvanic Discharge / Harnessed Lightning: asked before "You get {E}{E}{E}" resolves, with none yet: not settled at 0)
+    if (!have) return 0;
     const tgt = ((ctx.dmgAimed || [])[0] || {}).pick;
     let k = have > 0 && g.pilot.chooseEnergyPay ? g.pilot.chooseEnergyPay(g, have, ctx, { target: tgt && tgt.obj, src }) : 0;
     k = Math.max(0, Math.min(have, Math.floor(+k || 0)));
