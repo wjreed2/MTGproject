@@ -2942,7 +2942,7 @@ function evalRd(g, rd, ctx, src) {
     case 'warp_cast': { const o = itOf(g, ctx, src); return o ? o.warpedIn != null && o.warpedIn === (o.moves || 0) : undefined; }   // T326 (Full Bore)
     case 'sneak_paid': return src ? !!src.sneakPaid && (!rd.turn || src.sneakKey === (src.home || g).turnKey) : undefined;   // (T326 rd.turn: Karai)
     case 'enlisted': { const o = evo || itOf(g, ctx, src); if (!o) return undefined; const h = o.home || g; return o.enlistedKey === h.turnKey + ':' + (h.combat ? h.combat.index : 0); }
-    case 'ltb_died': { const ev = ctx && ctx.evt; if (!ev || !ev.to) return undefined; const d = ev.to === 'graveyard' && !!(ev.obj && (ev.obj.lki ? ev.obj.lki.creature : true)); return rd.neg ? !d : d; }   // the 'ltb' event's destination
+    case 'ltb_died': { const ev = ctx && ctx.evt; const to = ev && (ev.to || (ev.obj && ev.obj.zone && ev.obj.zone !== 'battlefield' ? ev.obj.zone : null)); if (!ev || !to) return undefined; const d = to === 'graveyard' && !!(ev.obj && (ev.obj.lki ? ev.obj.lki.creature : true)); return rd.neg ? !d : d; }   // the 'ltb' event's destination
     case 'atk_opps': { const c = g.combat; if (!c) return false; return new Set((c.attackers || []).filter(o => o.zone === 'battlefield' && o.defending && o.defending.game).map(o => o.defending.game)).size >= rd.n; }   // the players being attacked
     case 'gy_act': return g.gyActKey === g.dmgKey();   // Game#activate
     case 'played_from': { const pf = g.playFrom && g.playFrom.k === g.dmgKey() ? [...g.playFrom[rd.cast ? 'cast' : 'zones']] : []; const r = rd.zone ? pf.includes(rd.zone) : pf.some(z => z !== rd.notZone); return rd.neg ? !r : r; }   // Game#notePlayFrom

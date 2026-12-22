@@ -131,6 +131,9 @@ const READ = [
   [/^as long as (?:enchanted|equipped) creature is attacking alone$/, () => ({ k: 'atk_alone' })],
   // c5c34c (Nightkin Ambusher): "as long as defending player has a rad counter" (filter.js def_pcounter: the player this creature attacks)
   [/^as long as defending player has an? (rad|poison) counters?$/, m => ({ k: 'def_pcounter', kind: m[1] })],
+  // t326 (Anoint with Affliction): "Corrupted — Exile that creature instead if its controller has three or more poison counters": the
+  // ability word makes the dash that keeps READ_TAIL's copy of this rule from being reached
+  [/^if its controller has (\w+) or more poison counters$/, m => (num(m[1]) == null ? null : { k: 'poison', n: num(m[1]) })],
   // c5c34c (Game Over): "if a player's life total is less than or equal to half their starting life total" (any living player)
   [/^if a player'?s life total is less than or equal to half their starting life total$/, () => ({ k: 'any_half_life' })],
   // c5c34c (Shilgengar): "If you sacrificed an Angel this way": the creature sacrificed to pay the cost (filter.js sac_sub, as it last existed)

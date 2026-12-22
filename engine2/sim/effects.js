@@ -15124,6 +15124,15 @@ function shapeBy(g, e, ctx, rd) {
       return true;
     }
   }
+  // t326 (Gravity Well): "Whenever a creature with flying attacks, it loses flying until end of turn": the trigger's creature
+  if (rd.by === 'grant_keyword' && !ctx.announcing) {
+    const lm = /^it loses ([a-z ]+?)( until end of turn)?$/.exec(String(e.text || '').toLowerCase().trim()), o = ctx.trigger && ctx.evt && ctx.evt.obj;
+    if (lm && require('./cards').KEYWORDS_MODELLED.has(lm[1]) && o && o.zone === 'battlefield' && o !== ctx.src) {
+      (o.home || g).addMod(o, { loseKw: [lm[1]], until: lm[2] ? 'eot' : 'permanent' });
+      g.note(`    ${o.def.name} loses ${lm[1]}${lm[2] ? ' until end of turn' : ''}`);
+      return true;
+    }
+  }
   return rd.parked ? false : skip(g, ctx, e.op + ' (' + rd.by + ') not modelled: ' + String(e.text || ctx.abilityText || '').slice(0, 70));
 }
 

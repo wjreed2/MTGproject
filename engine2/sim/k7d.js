@@ -184,6 +184,7 @@ const VERIFIED = new Set([
   // T326: scripts/sim-part-t326-test.js (the front's enters trigger, crafted with an artifact from the battlefield or graveyard, the back face)
   'Inverted Iceberg', 'Inverted Iceberg // Iceberg Titan', 'Spring-Loaded Sawblades', 'Spring-Loaded Sawblades // Bladewheel Chariot',
   'Lodestone Needle', 'Lodestone Needle // Guidestone Compass',
+  'Braided Net', 'Braided Net // Braided Quipu',   // (the net counters' tap and its activation ban, crafted, the Quipu's draw and tuck)
 ]);
 function audit(def) {
   const out = (def.k7dUnread || []).slice();

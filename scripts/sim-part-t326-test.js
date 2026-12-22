@@ -31306,5 +31306,64 @@ row('Herald of the Forgotten put onto the battlefield (not cast): nothing return
   const sw = H.put('me:Street Wraith', 'graveyard'); H.put('me:Herald of the Forgotten');
   check('Street Wraith stays', sw.zone === 'graveyard', [sw.zone, H.log(/Herald|return/i, 6)]);
 });
+// (t326 10000-15000, 22 Dec day, batch 63: Braided Net // Braided Quipu; Taeko and Gastal clean in the card pass)
+const craft197 = (H, o, pool) => { const g = H.G('me'); H.t.active = g; g.phase = 'main1'; for (const m of pool) g.you.pool.push(m);
+  const rec = o.def.activated.find(r => /^craft\b/i.test(String(r.a.text || ''))); const info = rec && g.activatable(o, rec); if (!info) return false; g.activate(o, rec, info); H.settle(); return true; };
+console.log("Braided Net // Braided Quipu: enters with three net counters; {T}, remove one: tap another target nonland permanent, its activated abilities can't be activated while it stays tapped; craft with artifact {1}{U}; the Quipu: {3}{U}, {T}: draw a card for each artifact you control, then it goes third from the top");
+row("Braided Net: three net counters; taps op's Shivan Dragon, whose firebreathing can't be activated while tapped; crafted: the Quipu draws per artifact and goes third from the top", () => {
+  const H = mk({ me: ['Braided Net // Braided Quipu', 'Ornithopter', 'Sol Ring'], op: ['Shivan Dragon', 'Mountain'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const orn = H.put('me:Ornithopter'); const sd = H.put('op:Shivan Dragon'); H.put('op:Mountain');
+  H.cast('me:Braided Net // Braided Quipu');
+  const bn = g.bf.find(o => /Braided Net/.test(o.def.name));
+  check('three net counters', bn && (bn.counters || {}).net === 3, bn && bn.counters);
+  bn.sick = false; bn.tapped = false;
+  H.activate('me:Braided Net // Braided Quipu', 0, { aim: 'op:Shivan Dragon' });
+  check("Shivan Dragon tapped; two net counters", sd.tapped && (bn.counters || {}).net === 2, [sd.tapped, bn.counters, H.log(/Braided|tap/i, 6)]);
+  const rec = sd.def.activated[0]; op.you.pool.push('R');
+  check("Shivan Dragon's ability can't be activated while tapped", !op.activatable(sd, rec), !!op.activatable(sd, rec));
+  sd.tapped = false; op.dirty(); H.settle();
+  check("untapped: it can again", !!op.activatable(sd, rec), !!op.activatable(sd, rec));
+  op.you.pool.length = 0;
+  bn.tapped = false;
+  check('crafted with Ornithopter', craft197(H, bn, ['U', 'C']) && orn.zone === 'exile', [orn.zone, H.log(/craft|exile/i, 4)]);
+  const bq = g.bf.find(o => o.def.name === 'Braided Quipu');
+  check('Braided Quipu on the battlefield', !!bq, H.bf('me'));
+  if (!bq) return;
+  H.put('me:Sol Ring'); bq.sick = false; bq.tapped = false;
+  const h0 = g.you.hand.length, nArt = g.bf.filter(o => o.def.types.has('artifact')).length;
+  H.t.active = g; g.phase = 'main1'; g.you.pool.push('U', 'C', 'C', 'C'); { const r0 = bq.def.activated[0], inf = g.activatable(bq, r0); if (inf) g.activate(bq, r0, inf); H.settle(); }
+  check('drew one per artifact', g.you.hand.length === h0 + nArt, [g.you.hand.length - h0, nArt, H.log(/Quipu|draw/i, 6)]);
+  check('Quipu third from the top of its library', g.you.library.indexOf(bq) === 2 || g.you.library.findIndex(o => /Braided/.test(o.def.name)) === 2, [bq.zone, g.you.library.slice(0, 4).map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Gravity Well: a creature with flying attacks: it loses flying until end of turn');
+row("Gravity Well: op's Serra Angel attacks: loses flying; my Grizzly Bears can block it", () => {
+  const H = mk({ me: ['Gravity Well', 'Grizzly Bears'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  H.put('me:Gravity Well'); H.put('me:Grizzly Bears'); const sa = H.put('op:Serra Angel');
+  let mid = null;
+  H.turn('op', { attack: [['op:Serra Angel', 'me']] }, { me: { blocks: { 'me:Grizzly Bears': 'op:Serra Angel' } } });
+  check('Serra Angel was blocked by Grizzly Bears', H.log(/block Serra Angel with Grizzly Bears/, 10).length === 1, H.log(/Gravity|flying|block/i, 8));
+  check('flying back after the turn', H.kws('op:Serra Angel').includes('flying') || sa.zone !== 'battlefield', H.kws('op:Serra Angel'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Anoint with Affliction: exile target creature if it has mana value 3 or less; corrupted: exile it instead if its controller has three or more poison counters');
+row("Anoint with Affliction: op's Gray Ogre (mv 3) exiled; Craw Wurm (mv 6) stays", () => {
+  const H = mk({ me: ['Anoint with Affliction'], op: ['Gray Ogre', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const gb = H.put('op:Gray Ogre'), cw = H.put('op:Craw Wurm');
+  H.cast('me:Anoint with Affliction', { aim: 'op:Craw Wurm' });
+  check('Craw Wurm stays (no poison)', cw.zone === 'battlefield', [cw.zone, H.log(/Anoint|exile/i, 6)]);
+  H.put('me:Anoint with Affliction', 'hand'); H.cast('me:Anoint with Affliction', { aim: 'op:Gray Ogre' });
+  check('Gray Ogre (mv 3) exiled', gb.zone === 'exile', gb.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Anoint with Affliction: op has three poison counters: its Craw Wurm (mv 6) is exiled", () => {
+  const H = mk({ me: ['Anoint with Affliction'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const op = H.G('op'), cw = H.put('op:Craw Wurm'); op.you.poison = 3;
+  H.cast('me:Anoint with Affliction', { aim: 'op:Craw Wurm' });
+  check('Craw Wurm exiled', cw.zone === 'exile', [cw.zone, H.log(/Anoint|exile/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

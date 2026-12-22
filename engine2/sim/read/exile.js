@@ -332,6 +332,9 @@ function classify(e, rd, w, at, def, a) {
   // graveyard, exile it instead.": that cast's (read/cost.js castSelf gyExile; Game#cast stackGyExile)
   if (/^if you cast (?:this card|it) this way and it would be put into your graveyard, exile it instead$/.test(w) && def && a && a.kind !== 'replacement' && (require('./cost').castSelf(def) || {}).gyExile) return set('by', { by: 'cast_self', condRead: true });
   if (/\binstead\b/.test(w) && /\bwould (?:die|be put into|leave)\b/.test(w + ' ' + cond) && !/^exile those auras at the beginning of\b/.test(w)) return set('replace');
+  // t326 (Anoint with Affliction): "Corrupted — Exile that creature instead if its controller has three or more poison counters": the
+  // spell's own target (the same one, chosen once), with the first sentence's mana value check passed over; not a replacement
+  if (/^exile that creature instead if its controller has \w+ or more poison counters$/.test(w)) return set('permanent', { anaphor: 'that', targets: false, n: 1 });
   if (/^(?:if [^,]+, )?(?:instead )?exile (?:it|them|that card|that creature|that spell|those cards)\b[^.]* instead\b/.test(w)) return set('replace');
 
   // delayed: what the ability just made / brought back, at the next end step or end of combat
