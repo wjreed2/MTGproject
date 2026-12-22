@@ -3986,5 +3986,23 @@ row("Baleful Stare at op (hand: Mountain, Lightning Bolt, Shivan Dragon, Island)
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Minion of the Wastes: as it enters, pay any amount of life; its P/T each equal the life paid");
+row("Minion of the Wastes: pays 7 as it enters: a 7/7, my life -7", () => {
+  const H = mk({ me: ['Minion of the Wastes', 'Swamp x20'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H); const l0 = g.you.life; g.pilot.chooseLifeToPay = () => 7;
+  const mw = H.put('me:Minion of the Wastes', 'hand'); H.cast('me:Minion of the Wastes', { pool: ['B', 'B', 'B', 'C', 'C', 'C'] });
+  const c = g.chars(mw);
+  check('7/7 on the battlefield; life -7', mw.zone === 'battlefield' && c.power === 7 && c.toughness === 7 && l0 - g.you.life === 7, [mw.zone, c.power, c.toughness, l0 - g.you.life, H.log(/Minion|life/, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Minion of the Wastes: pays 0: a 0/0, dies to the state check", () => {
+  const H = mk({ me: ['Minion of the Wastes', 'Swamp x20'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H); const l0 = g.you.life; g.pilot.chooseLifeToPay = () => 0;
+  const mw = H.put('me:Minion of the Wastes', 'hand'); H.cast('me:Minion of the Wastes', { pool: ['B', 'B', 'B', 'C', 'C', 'C'] });
+  check('in the graveyard; no life paid', mw.zone === 'graveyard' && g.you.life === l0, [mw.zone, g.you.life - l0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

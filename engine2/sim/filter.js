@@ -1502,6 +1502,7 @@ function ownAmount(g, r, ctx) {
     if (r.k === 'destroyedPow') { const L = [...new Set((ctx && ctx.removedAll) || [])]; return L.filter(o => o && o.zone !== 'battlefield' && o.def && o.def.types.has('creature')).reduce((n, o) => n + Math.max(0, o.lastPower != null ? o.lastPower : o.def.basePower || 0), 0); }   // T326 (Angrath: as they last existed)
     return null;
   }
+  if (r.what === 'enterLife') return src && src.zone === 'battlefield' ? (src.enterLifePaid || 0) : 0;   // c5 (Minion of the Wastes, read/amount.js)
   if (r.what === 'cmdMv') {   // T194 (read/amount.js): a player's commanders on the battlefield or in the command zone
     let h = (src && src.home) || g; if (r.whose === 'player') { const p = ctx && ctx.tpNow; h = p ? (p.self ? g : p.opp && p.opp.game) : null; }
     if (!h) return null;

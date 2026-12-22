@@ -368,6 +368,9 @@ function family(s) {
   if (/^the greatest mana value among cards in exile$/.test(s)) return { what: 'exileMaxMv' };
   // T326: "the greatest mana value among Equipment attached to it" (Tetsuo, Imperial Champion): the source's Equipment, the largest (0 with none)
   if (/^(?:equal to )?the greatest mana value among equipment attached to (?:it|~|this creature)$/.test(s)) return { what: 'equipMaxMv' };
+  // c5 (Minion of the Wastes): 'the life paid as it entered': its "As this creature enters, pay any amount of life" (read/lose_life.js
+  // any_amount entering; effects.js keeps it on the permanent, enterLifePaid); 0 anywhere but the battlefield
+  if (/^the life paid as it entered$/.test(s)) return { what: 'enterLife' };
   // T194: 'the greatest mana value of a commander you / they own on the battlefield or in the command zone' (Visions of Dominance,
   // Imposing Grandeur): that player's commanders now in either zone, the largest (0 with none); 'they' is the player the effect
   // is about (ctx.tpNow: effects.js drawCount sets it per seat for perPlayer amounts)
