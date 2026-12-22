@@ -48,12 +48,13 @@ const settle = t => { for (const x of t.games) x.flush(); t.settle(); if (t.run)
 const newTurn = (t, A) => { t.round = (t.round || 1) + 1; t.active = A; for (const x of t.games) { x.turn++; x.turnSeq++; x.turnKey = 'y' + x.turnSeq; x.you.drawnThisTurn = 0; } };
 
 
-console.log('reader: every draw trigger of the fixture cards is read (Booby Trap\'s chosen name is a tail: unread)');
+console.log('reader: every draw trigger of the fixture cards is read (T326: Booby Trap\'s "the chosen player … the chosen name" too, whose \'chosen\')');
 {
   const deck = sim.loadDeck({ name: 'x', commander: 'Grizzly Bears', cards: fx.map(c => Object.assign({}, c, { qty: 1 })) });
   const un = [];
   for (const d of deck.unique) for (const dd of [d, d.backDef].filter(Boolean)) for (const r of dd.triggers) if (r.a.trigger.event === 'draw' && !r.keyword) { const rd = TD.read(r, dd); if (rd.unread) un.push(d.name); }
-  check('only Booby Trap ("the chosen player draws a card with the chosen name") is unread', un.join() === 'Booby Trap', un);
+  check('none is unread (Booby Trap read since T326)', un.length === 0, un);
+  check('a made-up "the chosen player draws a card with the chosen color" stays unread', !!TD.read({ a: { text: 'When the chosen player draws a card with the chosen color, draw a card.', trigger: { event: 'draw', condition: null } } }, { name: 'Test Card' }).unread);
 }
 console.log('reader: wordings');
 {
@@ -74,7 +75,8 @@ console.log('reader: wordings');
     ['Whenever you draw your first card during each of your draw steps, draw a card.', { whose: 'you', onlyDS: true }],
   ];
   for (const [text, want] of cases) { const rd = R(text); const ok = !rd.unread && Object.keys(want).every(k => JSON.stringify(rd[k]) === JSON.stringify(want[k])); check(`"${text.slice(0, 80)}" -> ${JSON.stringify(want)}`, ok, rd); }
-  check('"you reveal a creature card this way" -> unread (tail)', !!R('Whenever you reveal a creature card this way, draw a card.').unread);
+  // (T326: "a creature card" reads now, Primitive Etchings, with its static "Reveal the first card you draw each turn"; the tail stays proven on a kind with no reading)
+  check('"you reveal an artifact card this way" -> unread (tail)', !!R('Whenever you reveal an artifact card this way, draw a card.').unread);
 }
 
 function act(t, g, o, a) {

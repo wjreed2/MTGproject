@@ -45,6 +45,9 @@ function plainAdd(ac, t, def) {
   if (k === 'discard' && /^discard your hand$/i.test(body)) return { kind: 'discard', n: 1, hand: true };
   if (k === 'sacrifice') {
     { const hm = /^sacrifice half the (lands|creatures|artifacts|permanents) you control, rounded up$/i.exec(body); if (hm) return { kind: 'sacrifice', n: 1, half: hm[1].toLowerCase().replace(/s$/, '') }; }   // T214 (Tectonic Split): Game#addlN counts them as it is cast
+    // T326 (Nahiri's Sacrifice): "sacrifice an artifact or creature with mana value X" (no {X} in the mana cost): X is the sacrificed
+    // permanent's mana value (Game#cast addl mvX: info.x)
+    if (/^sacrifice an? (?:artifact|creature|artifact or creature|creature or artifact|permanent) with mana value x$/i.test(body) && !(def && def.cost && def.cost.x)) return { kind: 'sacrifice', n: 1, mvX: true };
     if (/\bany number\b|\bx\b/i.test(body)) return { unread: 'sacrifice X / any number: ' + body };
     const n = ac.n || count();
     if (n == null && !/\bor\b/.test(body)) return { unread: 'sacrifice: ' + body };
@@ -95,6 +98,8 @@ function costX(k, body, ac, def) {
   // e2 (Soul Immolation): "As an additional cost to cast this spell, blight X." with no {X} in the mana cost: X chosen as it is
   // cast, that many -1/-1 counters on a creature you control (Game#payCostX verb 'blight'; its cap: read/restriction.js x_max)
   if (!def.cost.x && /^blight x$/i.test(body)) return { kind: 'cost_x', verb: 'blight' };
+  // T326 (Abandon Hope): "As an additional cost to cast this spell, discard X cards" with {X} in the mana cost: the same one X
+  if (def.cost.x && k === 'discard' && /^discard x cards$/i.test(body)) return { kind: 'cost_x', verb: 'discard', random: false, manaX: true };
   if (def.cost.x) return k === 'exile_from_graveyard' && (m = /^exile x (creature )?cards from your graveyard$/i.exec(body)) ? { kind: 'cost_x', verb: 'exile_gy', types: m[1] ? ['creature'] : null, manaX: true } : null;
   if (k === 'sacrifice' && (m = /^sacrifice x (creatures|lands|artifacts)$/i.exec(body))) return { kind: 'cost_x', verb: 'sacrifice', types: [m[1].toLowerCase().replace(/s$/, '')] };
   if (k === 'discard' && (m = /^discard x cards( at random)?$/i.exec(body))) return { kind: 'cost_x', verb: 'discard', random: !!m[1] };
@@ -404,7 +409,7 @@ function freeAlt(a) {
  *  (Blasphemous Edict): the data's 'other' alternative, a mana cost with its condition written after. */
 function otherManaAlt(a) { const cost = trim(a.cost || ''); if (a.name === 'other' && /^(\{[^}]+\})+$/.test(cost) && !/^\{0\}$/.test(cost) && !(a.condition && a.condition.text) && /^you may pay (?:\{[^}]+\})+ rather than pay this spell'?s mana cost\.?$/i.test(trim(a.text || '').replace(/’/g, "'"))) return true;   // T174: no condition (Baleful Mastery, the Bringers)
   return otherManaAlt0(a); }
-function otherManaAlt0(a) { const cost = trim(a.cost || ''); return a.name === 'other' && /^(\{[^}]+\})+$/.test(cost) && !/^\{0\}$/.test(cost) && !!(a.condition && a.condition.text) && (/^you may pay (?:\{[^}]+\})+ rather than pay this spell'?s mana cost if /i.test(trim(a.text || '').replace(/’/g, "'")) || /^as long as [^,]+, you may pay (?:\{[^}]+\})+ to cast this spell\.?$/i.test(trim(a.text || '').replace(/’/g, "'"))); }   // (T326: "As long as you've discarded a card this turn, you may pay {B/R} to cast this spell", Asmoranomardicadaistinaculdacar)
+function otherManaAlt0(a) { const cost = trim(a.cost || ''); return a.name === 'other' && /^(\{[^}]+\})+$/.test(cost) && !/^\{0\}$/.test(cost) && !!(a.condition && a.condition.text) && (/^you may pay (?:\{[^}]+\})+ rather than pay this spell'?s mana cost if /i.test(trim(a.text || '').replace(/’/g, "'")) || /^if [^,]+, you may pay (?:\{[^}]+\})+ rather than pay this spell'?s mana cost\.?$/i.test(trim(a.text || '').replace(/’/g, "'")) || /^as long as [^,]+, you may pay (?:\{[^}]+\})+ to cast this spell\.?$/i.test(trim(a.text || '').replace(/’/g, "'"))); }   // (T326: "As long as you've discarded a card this turn, you may pay {B/R} to cast this spell", Asmoranomardicadaistinaculdacar; "If <condition>, you may pay {1}{G} rather than …", Baloth Cage Trap)
 /** A Trap-like mana cost paid instead ("If …, you may pay {U} rather than pay this spell's mana cost"). */
 function manaAlt(a) {
   const cost = trim(a.cost || '');
@@ -518,6 +523,8 @@ function selfMore(def) {
 }
 function flashMore(def) {
   for (const a of (def && def.alternative) || []) { const rd = alternative(a, def); if (rd.kind === 'flash_more') return rd.mana; }
+  // T326 (Oakshade Stalker): the same line where the data keeps it as a static ability (read/grant_keyword.js self_flash flashMore)
+  for (const a of (def && def.abilities) || []) { const m = a && a.kind === 'static' && /^you may cast this spell as though it had flash if you pay ((?:\{[^}]+\})+) more to cast it\.?$/i.exec(trim(String(a.text || '').split('\n')[0]).replace(/\s*\(.*\)\s*$/, '')); if (m) return m[1].toUpperCase(); }
   return null;
 }
 /** The card's cost paid instead of its mana cost that is not mana, or null. Both seats read this. */

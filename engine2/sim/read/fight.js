@@ -44,6 +44,8 @@ function vsOf(w) {
   { const nm = /^((?:up to one )?(?:another|other) target creature) named ([a-z][a-z' -]*)$/.exec(w); if (nm) { const v = vsOf(nm[1]); return v ? Object.assign(v, { vsNamed: nm[2] }) : null; } }
   // T326 (Ulrich, Uncontested Alpha): "target non-Werewolf creature you don't control": that creature type excluded (effects.js fight)
   { const nm = /^(up to one )?target non-([a-z]+) creature\b(.*)$/.exec(w); if (nm && !/^(?:token|legendary|artifact|enchantment|land)$/.test(nm[2])) { const v = vsOf((nm[1] || '') + 'target creature' + nm[3]); return v ? Object.assign(v, { notSub: nm[2] }) : null; } }
+  // T326 (Sawblade Slinger): "target Zombie an opponent controls": a creature of that type (effects.js fight vsSub)
+  { const nm = /^(up to one )?target ([a-z]+) (an opponent controls|you don'?t control|defending player controls)$/.exec(w); if (nm && !/^(?:creature|token|legendary|artifact|enchantment|land|planeswalker|permanent|nonland|other|another)$/.test(nm[2])) { const v = vsOf((nm[1] || '') + 'target creature ' + nm[3]); return v ? Object.assign(v, { vsSub: nm[2] }) : null; } }
   // c5 (Hunt the Hunter): "target green creature an opponent controls": a creature of that colour now (effects.js fight vsColour)
   { const cm = /^target (white|blue|black|red|green) creature\b(.*)$/.exec(w); if (cm) { const v = vsOf('target creature' + cm[2]); return v ? Object.assign(v, { vsColour: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[cm[1]] }) : null; } }
   w = w.replace(/^up to one /, () => { up = true; return ''; }).replace(/^(?:up to one )?other target/, 'other target');
@@ -55,7 +57,9 @@ function vsOf(w) {
 // The fight sentence of the ability: its own words, else the ability's one sentence with "fight".
 function wordsOf(e, a, def) {
   const nm = lc(def && def.name), short = nm.split(/,| \/\/ /)[0].trim();
-  const norm = s => { let t = lc(s); if (nm) t = t.split(nm).join('~'); if (short && short.length > 3) t = t.split(short).join('~'); return t.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim(); };
+  // (whole words only: T326, Prepare // Fight's back face is named Fight, and "fights" is not its name)
+  const wre = x => new RegExp('(?<![a-z])' + x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![a-z])', 'g');
+  const norm = s => { let t = lc(s); if (nm) t = t.replace(wre(nm), '~'); if (short && short.length > 3) t = t.replace(wre(short), '~'); return t.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim(); };
   const own = norm(e.text).replace(/\.$/, '');
   if (own && /\bfights?\b|\bfight\b/.test(own) && !/^fights\b/.test(own)) return own;
   const ss = norm(a && a.text).split(/(?<=\.)\s+|\n|\s*•\s*/).map(s => s.replace(/\.$/, '').trim())

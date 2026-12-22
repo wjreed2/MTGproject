@@ -140,6 +140,12 @@ function anySelector(phrase, def, role) {
   const whole = selector(phrase, def, role);
   if (whole) return whole;
   const p = phrase.trim();
+  // T326 (Beastmaster's Magemark): "a creature you control that's enchanted": the selector, and an Aura (Equipment) attached to it now
+  { const em = /^(.+?) that'?s (enchanted|equipped|enchanted or equipped)$/.exec(p);
+    const sb = em && selector(em[1], def, role);
+    if (sb && !sb.player) { const want = em[2];
+      const on = (g, o) => { const all = (g.table ? g.table.games : [g]).flatMap(h => h.bf); return all.some(x => x.attachedTo === o && ((want !== 'equipped' && x.def.isAura) || (want !== 'enchanted' && x.def.isEquipment))); };
+      return Object.assign({}, sb, { test: (g, src, s) => sb.test(g, src, s) && !!s.obj && on(g, s.obj) }); } }
   // "X and/or Y", "X or Y": try each split point
   const parts = p.split(/ (?:or|and\/or) /);
   for (let i = 1; i < parts.length; i++) {
@@ -220,6 +226,9 @@ function readRd(rec, def) {
   // (bound); armed by Game#armLater (g.untilEotWhen), never from the card's own scan
   let later = null, bound = false;
   { const m = /^(.+) this (turn|combat)$/.exec(h); if (m) { later = m[2]; h = m[1]; } }
+  // c5c34c (Glyph of Life: a granted "Whenever that creature is dealt damage by an attacking creature this turn"): the grant itself lasts
+  // the turn (grant_ability eot); "that creature" is the creature holding it, this creature
+  if (later && rec.granted && /^that creature is dealt\b/.test(h)) { h = h.replace(/^that creature/, 'this creature'); later = null; }
   if (later) h = h.replace(/^(?:that creature|either of those creatures|those creatures|one of those creatures) (deals?)\b/, (w, v) => { bound = true; return 'a creature deals'; });
   // T326: "Whenever an instant or sorcery spell you control that targets only a single creature deals damage to that creature"
   // (Imodane, the Pyrohammer): the source side without the target words; each record is asked (damage-events.js onlyTarget) whether

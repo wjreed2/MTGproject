@@ -67,7 +67,7 @@ const COND = /\b(activate only if|as long as|if|unless) ((?:(?!\bif\b)[^,.;])+)/
 // this spell); strive's cost as Game striveCost reads it.
 const CONVERGE = /\b(?:for each|the number of) colou?rs? of mana spent to cast (?:it|that spell|this spell)\b/i;
 const STRIVE = /costs? (?:\{[^}]+\})+ more to cast for each target beyond the first/i;
-const STRIVE_OPS = new Set(['destroy', 'exile', 'bounce', 'tuck', 'put_counter', 'gain_control']);   // (T326 batch K: gain_control, Harness by Force)
+const STRIVE_OPS = new Set(['destroy', 'exile', 'bounce', 'tuck', 'put_counter', 'gain_control', 'restriction']);   // (T326 Blinding Flare: restriction, effects.js restrictionTargets)   // (T326 batch K: gain_control, Harness by Force)
 const AWB = require('./trigger_gains_ability_word_bonus');
 const RA = require('./activated');
 const UNDERGROWTH = /\b(?:the number of|for each) creature cards? in your graveyard\b/i;
@@ -124,6 +124,9 @@ function lineUnread(def, word, line) {
     // whileCtl), not a condition of the line
     if (kind === 'as long as' && /^they control it$/i.test(words) && /\bit'?s goaded for as long as they control it\b/i.test(body)
       && [def].concat(def.backDef || []).some(d => (d.triggers || []).concat(d.statics || [], d.activated || []).some(r => r && r.a && (r.a.effects || []).some(e => e && e.op === 'goad' && e.rd && !e.rd.unread && e.rd.whileCtl)))) continue;
+    // c5c34c (Chief Montgomery Scott): "It enters with X additional +1/+1 counters on it if it's a creature and X additional charge counters
+    // on it if it's a Spacecraft": each counter step's own condition (the data's put_counter conditions, read by the branch part)
+    if (kind === 'if' && /^it'?s a creature and x additional charge counters on it$/i.test(words) && /\bit enters with x additional \+1\/\+1 counters on it if it'?s a creature and x additional charge counters on it if it'?s a spacecraft\b/i.test(body)) continue;
     // T97: "You may play that card for as long as it remains exiled" (Valakut Exploration): a play permission's duration, read by
     // read/play_from_zone.js (rd.dur 'exiled'), not a condition
     if (kind === 'as long as' && /^(?:it|they|that card|those cards) remains? exiled$/i.test(words) && /\b(?:play|cast) (?:it|them|that card|those cards) for as long as\b/i.test(body)) continue;
@@ -424,6 +427,9 @@ function labelOf(def, k) {
       // (after a newline or a sentence's end: Groundswell's record is one line; an "instead" of more than one step is not one the
       // engine replaces whole (effects.js runList: one step for one step): not read, unless each step replaces its own (manySteps))
       for (const a2 of d.abilities || []) { const at2 = String((a2 && a2.text) || ''); if ((a2 && a2.effects || []).some((e, i, es) => e && e.op === 'branch' && e.text && !(/\binstead\.?$/i.test(String(e.text)) && [].concat(e.sub || []).length !== 1 && !manySteps(es, i)) && normKey(String(e.text).replace(head, '')) === key && at2.length > String(e.text).length && new RegExp('(?:\\n|[.!] )' + esc(String(e.text)) + '$').test(at2))) hit = true; }
+      // (T326 Mysteries of the Deep: the branch filed with no words of its own: its condition and its one step, "…, draw three cards instead")
+      for (const a2 of d.abilities || []) { const at2 = String((a2 && a2.text) || ''); if ((a2 && a2.effects || []).some(e => { if (!e || e.op !== 'branch' || e.text || !e.condition || !e.condition.text || [].concat(e.sub || []).length !== 1 || !e.sub[0] || !e.sub[0].text) return false;
+        const t2 = String(e.condition.text).trim() + ', ' + String(e.sub[0].text).trim().replace(/\.$/, ''); return normKey(t2) === key && new RegExp('\\n' + esc(w) + ' \u2014 ' + esc(t2) + '\\.?$', 'i').test(at2); })) hit = true; }
       // T326 (Nothic: "Weird Insight — When this creature dies, roll a d20." over its result rows): the record holds the line
       // and the die rows under it (read/roll_die.js reads them)
       for (const kind of REC_KINDS) for (const r of d[kind] || []) { const ls = String((r && r.a && r.a.text) || '').split('\n'); if (ls.length > 1 && normKey(ls[0].replace(head, '')) === key && /\broll a d\d+\.?$/i.test(ls[0].trim()) && ls.slice(1).every(x => require('./roll_die').rangeOf(x))) hit = true; }

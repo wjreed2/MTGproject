@@ -120,6 +120,9 @@ function readHead(head, n) {
   for (const s of ss.slice(1)) {
     if (/^you may choose the same mode more than once$/.test(s)) { out.repeat = true; continue; }
     if (/^activate only\b/.test(s)) continue;
+    // T326 (Gnostro, Voice of the Crags): "Choose one. X is the number of spells you've cast this turn.": the modes' X, counted as the
+    // mode is chosen (read/amount.js; effects.js pickModes ctx.x)
+    if ((m = /^x is (the (?:number|amount) of .+)$/.exec(s))) { const q = { kind: 'variable', formula: m[1] }, A = require('./amount').read(q); if (A && !A.unread) { out.xIs = q; continue; } }
     // e2 (Call Damage Control): "Choose up to two. Return those cards from your graveyard to your hand." the modes are the cards
     // ("• Target artifact card."); the data files each mode as that return (checked by the caller: out.returnThose)
     if (/^return those cards from your graveyard to your hand$/.test(s)) { out.returnThose = true; continue; }

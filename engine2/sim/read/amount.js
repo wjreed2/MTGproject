@@ -213,6 +213,7 @@ function family(s) {
   if (/^for each 1 life they paid this way$/.test(s)) return { what: 'paidEach' };
   if (/^(?:that|the unattached) equipment'?s mana value$/.test(s)) return { what: 'unattachedEqMv' };   // e2 (Captain America: the Equipment its cost unattached, ctx.unattachedEq)   // e2 (Plague of Vermin: filter.js, ctx.paidEach of the player making it)   // T93: a scry trigger's own event (Elvish Mariner; effects.js emits scry_or_surveil with n)
   if (ENERGY.test(s)) return { what: 'fixed', value: s.length / 3, energy: true };
+  if (/^(?:\{tk\})+$/.test(s)) return { what: 'fixed', value: s.length / 4, ticket: true };   // T326 (Clandestine Chameleon: "you get {TK}{TK}", ticket counters)
   if ((m = /^(\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|twenty)$/.exec(s))) return { what: 'fixed', value: num(m[1]) };
   if ((m = /^(\d{1,3}(?:,\d{3})+)$/.exec(s))) return { what: 'fixed', value: +m[1].replace(/,/g, ''), grouped: true };   // T326 (The Millennium Calendar; filter.js quantity: "1,000 life")
   if (s === 'x') return { what: 'x', from: 'paid' };
@@ -480,6 +481,8 @@ function family(s) {
   if (/^the total mana value of those cards$/.test(s)) return { what: 'among', agg: 'total', stat: 'mv', among: 'milledThose', t22: true };
   // T326 (Naya Soulbeast): 'the total mana value of all cards revealed this way': its cast trigger's reveal (ctx.revealedWay, or
   // the one its spell kept: Game object castRevealedWay, as it enters)
+  // T326 (Darigaaz, the Igniter): "the number of cards of that color revealed this way": the cards the reveal before it showed (ctx.revealedWay) of the colour chosen before it (ctx.chosenColor; filter.js ownAmount)
+  if (/^the number of cards of (?:that|the chosen) colou?r revealed this way$/.test(s)) return { what: 'revealedColour', words: s, t22: true };
   if (/^the total mana value of all cards revealed this way$/.test(s)) return { what: 'among', agg: 'total', stat: 'mv', among: 'revealedWay', t22: true };
   if ((m = /^the (greatest|total) (power|toughness|mana value) among (creature )?cards put into your graveyard this way$/.exec(s))) return { what: 'among', agg: m[1], stat: STAT[m[2]], among: 'gyWay', creature: !!m[3], t22: true };
   // T22: 'the mana value of that spell' (Ovika: "whenever you cast a noncreature spell"): the cast event's spell
@@ -606,6 +609,9 @@ function readOf(n) {
   // named permanent noted (Game#cast o.noted); filter.js quantity0 counts them for the targeted one (effects.js pins it)
   { const vm = n.kind === 'count' && n.of && /^creature types? noted for (?:target )?permanent you control named (.+)$/i.exec(String(n.of.text || '').trim());
     if (vm) return { what: 'notedTypes', named: vm[1], words: n.of.text, t22: true }; }
+  // T326 (Nature's Resurgence): "each player draws a card for each creature card in their graveyard": the count the data filed as an
+  // object is the per-player count its words say (ppRead, that player: ctx.tpNow)
+  if (n.kind === 'count' && n.of && /^[a-z]+ cards? in their graveyard$/i.test(String(n.of.text || '').trim()) && String(n.of.zone || '').toLowerCase() === 'graveyard') { const r = read({ kind: 'variable', formula: 'for each ' + String(n.of.text).trim().toLowerCase() }); if (r && !r.unread && r.perPlayer) return Object.assign({}, r, { t47: true }); }
   if (n.kind === 'count' && /^the number of colors it is$/i.test(String((n.of && n.of.text) || '').trim())) return { what: 'colorsIt', words: n.of.text, t22: true };   // T326 (Jared Carthalion; t22: read by its fields, filter.js ownAmount)
   // c5 (Grave Consequences): "each player loses 1 life for each card in their graveyard" filed as a count of those words: that
   // player's own graveyard (T47 ppFamily, ctx.tpNow), not yours
@@ -1040,6 +1046,9 @@ function fam274(s) {
   // T295: '2 life for each black creature target opponent controls' (Starlight, Honorable Scout, Renewing Dawn, Divine
   // Congregation): that player is a target of its own, chosen as the effect goes on the stack (effects.js handCountKey), whose
   // permanents of the noun are counted on resolution (filter.js quantity); no player chosen, or no longer legal: nothing
+  // c5c34c (Goblin Lyre: "… equal to the number of creatures that opponent or that planeswalker's controller controls"): the
+  // ability's target, a player or a planeswalker's controller (filter.js quantity: ctx.aimed)
+  if ((m = /^(?:equal to )?the number of (.+?) that opponent or that planeswalker'?s controller controls$/.exec(s))) { const nn = ppNoun(m[1]); if (nn) return { what: 't274', k: 'aimCtlPerms', nn }; }
   if ((m = R('(.+?) target (opponent|player) controls').exec(s))) { const nn = ppNoun(m[1]); if (nn) return { what: 't274', k: 'tpPerms', nn, tp: m[2] }; }
   // '+1/+1 counters on Haldir' (the data's count words without 'for each'): moreFamily's named counters
   return moreFamily(s) || fam308(s);

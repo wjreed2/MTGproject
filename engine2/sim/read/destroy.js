@@ -362,6 +362,16 @@ function classify(e, rd, w0, at, def, a, own) {
       rd.ifMv = Object.assign({}, mvc); rd.anaphor = im[2] === 'that' ? 'that' : null; rd.words = im[1];
       return set('permanent');
     } }
+  // T326 (Overload): "Destroy target artifact if its mana value is 2 or less. If this spell was kicked, destroy that artifact if its
+  // mana value is 5 or less instead.": the kicked branch acts on the same target with its own limit, checked as it resolves (608.2b;
+  // runList's instead, samePick; the first destroy's limit is its own condition)
+  { const om = /^destroy that ([a-z]+) if its mana value is (\d+) or less instead$/.exec(w);
+    if (om && !e.target) {
+      const br = a && (a.effects || []).find(b => b && b.op === 'branch' && Array.isArray(b.sub) && b.sub.length === 1 && b.sub[0] === e);
+      const first = br && (a.effects || [])[(a.effects || []).indexOf(br) - 1];
+      if (first && first.op === 'destroy' && first.target && first.target.object && (first.target.object.types || []).includes(om[1]) && first.condition && /^if its mana value is \d+ or less\.?$/i.test(String(first.condition.text || '').trim())) {
+        rd.instead = true; rd.samePick = true; rd.ifMv = { op: '<=', n: +om[2] }; rd.anaphor = 'that'; rd.words = 'destroy that ' + om[1];
+        return set('permanent'); } } }
   // T326: "Destroy target nonblack creature if its toughness is less than or equal to the number of cards in your graveyard"
   // (Ghastly Demise), "… target artifact or enchantment if its mana value is less than or equal to the number of cards in your
   // hand" (Rending Vines): checked as it resolves (608.2b), the amount counted then (rd.ifStat; the data's condition is these words)
@@ -399,9 +409,13 @@ function classify(e, rd, w0, at, def, a, own) {
       for (const x of [].concat(e.sub || [])) if (x && x.op === 'damage') Object.defineProperty(x, 'rdBy', { value: 'destroy', configurable: true, writable: true, enumerable: false }); } }
   // T326 (Dwarven Driller): "destroy target land unless its controller has this creature deal 2 damage to them": the same choice, a
   // fixed amount (effects.js removal unlessDmg)
-  { const dn = / unless its controller has (?:~|this creature) deal (\d+) damage to them$/.exec(w), dc = /^unless its controller has (?:~|this creature) deal (\d+) damage to them$/.exec(cond);
+  // (T326 Lava Blister: the card's own name for it, as Combustion Man's)
+  { const nm1 = def ? lc(String(def.name).split(' // ')[0]).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : '~', who = '(?:~|this creature|' + nm1 + ')';
+    const dn = new RegExp(' unless its controller has ' + who + ' deal (\\d+) damage to them$').exec(w), dc = new RegExp('^unless its controller has ' + who + ' deal (\\d+) damage to them$').exec(lc(cond));
     if (dn) { w = w.slice(0, dn.index); rd.unlessDmg = +dn[1]; rd.condRead = true;
-      for (const x of [].concat(e.sub || [])) if (x && x.op === 'damage') Object.defineProperty(x, 'rdBy', { value: 'destroy', configurable: true, writable: true, enumerable: false }); }
+      // (T326 Lava Blister: the data may file that damage beside the destroy, its condition the same words)
+      const sib = x => x && x !== e && x.op === 'damage' && x.condition && new RegExp('^its controller has ' + who + ' deal ' + dn[1] + ' damage to them$').test(lc(x.condition.text || ''));
+      for (const x of [].concat(e.sub || [], ((a && a.effects) || []).filter(sib))) if (x && x.op === 'damage') Object.defineProperty(x, 'rdBy', { value: 'destroy', configurable: true, writable: true, enumerable: false }); }
     else if (dc) { rd.unlessDmg = +dc[1]; rd.condRead = true; } }
   rd.words = w;
 
@@ -533,6 +547,10 @@ function classify(e, rd, w0, at, def, a, own) {
   // "that permanent it became unattached from": the trigger's event object (Game#unattachCheck evt.obj, the old host)
   if (f.text && !rd.targets && !f.all && /^that permanent it became unattached from$/.test(lc(f.text)) && /^destroy that permanent$/.test(w) && /\bbecomes unattached from a permanent\b/i.test(String((a && a.text) || ''))) rd.dropText = true;
   if (rd.mvMax === 'excess' && /^(?:with )?mana value less than or equal to that amount of excess damage$/.test(lc(f.text).trim())) rd.dropText = true;   // T326 (Unleash the Inferno: the words are mvMax's)
+  // T326 (Maddening Imp): "Non-Wall creatures the active player controls attack this turn if able. At the beginning of the next end step,
+  // destroy each of those creatures that didn't attack this turn.": those creatures as it resolves, each that didn't attack destroyed at
+  // the next end step (effects.js destroy 'later' of 'active_nonwall')
+  if (/^(?:at the beginning of the next end step, )?destroy each of those creatures that didn'?t attack this turn$/.test(w) && /\bnon-wall creatures the active player controls attack this turn if able\. at the beginning of the next end step, destroy each of those creatures that didn'?t attack this turn\b/.test(at)) return set('later', { when: 'end', of: 'active_nonwall', noAttack: true, condRead: true });
   if (f.text && !rd.dropText) { const q = qualifierUnread(f); if (q) return unread('qualifier: ' + q); }
   const anaphor = /^(?:then )?(?:you may )?destroy (?:that creature|that land|that artifact|that enchantment|that permanent|that planeswalker)\b/.test(w) ? 'that'
     : /^(?:then )?(?:you may )?destroy (?:it|them)\b/.test(w) ? 'it' : null;

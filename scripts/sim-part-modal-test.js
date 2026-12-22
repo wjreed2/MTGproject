@@ -541,7 +541,8 @@ for (const name of ['Shadrix Silverquill', 'Donnie & April, Adorkable Duo', 'Cas
   const LOCK = require('./playtest-card-lock.js');
   const tail = defOf('Gnostro, Voice of the Crags'), plain = defOf('Kolaghan\'s Command'), round = defOf('Master of Ceremonies');
   const pt = LOCK.partsOf ? LOCK.partsOf(tail) : null, pp = LOCK.partsOf ? LOCK.partsOf(plain) : null, pr = LOCK.partsOf ? LOCK.partsOf(round) : null;
-  check('the card lock: a tail card (Gnostro, Voice of the Crags, a mode counted by the spells cast) uses words:modal; a plain one (Kolaghan\'s Command) does not', !pt || (pt.has('words:modal') && !pp.has('words:modal')), pt && [...pt]);
+  // (T326: Gnostro's "X is the number of spells you've cast this turn." is read now: read/modal.js xIs; played in sim-part-t326-test.js)
+  check('the card lock: a tail card read (Gnostro, Voice of the Crags, X counted by the spells cast) and a plain one (Kolaghan\'s Command) do not use words:modal', !pt || (!pt.has('words:modal') && !pp.has('words:modal')), pt && [...pt]);
   check('the card lock: a choice round over the modes (Master of Ceremonies, e2) does not use words:modal', !pr || !pr.has('words:modal'), pr && [...pr]);
 }
 

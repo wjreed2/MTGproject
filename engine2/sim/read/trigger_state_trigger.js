@@ -9,6 +9,7 @@
 //   { form: 'daynight', hear: 'daynight', to }  "Whenever day becomes night or night becomes day" (to null: either change);
 //                                             the data sometimes splits the pair into one record per direction (Brimstone
 //                                             Vandal): each record then hears only its own change (to 'night' / 'day')
+//   { form: 'case_solved', hear: 'case_solved' }  "and whenever you solve a Case" (effects.js solve, 719.3b)
 //   { form: 'room', hear: 'room_unlocked' }   Eerie's "and whenever you fully unlock a Room" (Game#unlock)
 //   { form: 'fights', hear: 'fights' }        "whenever one or more creatures you control fight" (effects.js fight)
 //   { form: 'monarch' | 'ring' | 'dice' | 'coin' | 'dungeon' }   P31i: readEvent below
@@ -91,6 +92,9 @@ function readEvent(t, cond, def) {
   // c5c34c (Risky Move): "When you gain control of this enchantment from another player, …": Game#takeControl's 'gained_control' about
   // this permanent, as it joins its new controller (also back to its owner from another player)
   if (/^when you gain control of this (?:enchantment|creature|artifact|permanent) from another player, /.test(t)) return { form: 'gained_control', hear: 'gained_control', condRead: true };
+  // T326 (Case File Auditor): "When this creature enters and whenever you solve a Case, …": the second head, effects.js solve's 'case_solved'
+  // (719.3b; the enters head is its own etb record)
+  if (/^when (?:this creature|~) enters and whenever you solve a case, /.test(t) && (!cond || /^(?:whenever )?you solve a case$/.test(cond))) return { form: 'case_solved', hear: 'case_solved', condRead: true };
   // c5c34c (Curator of Sun's Creation): 'Whenever you discover, …': effects.js discover's 'discovered' (701.57c: found a card or not), evt.n its value
   if (/^whenever you discover, /.test(t)) return { form: 'discovered', hear: 'discovered', condRead: true };
   // c5c34c (Psychic Battle): "Whenever a player chooses one or more targets, …": Game#becameTargets's 'targets_chosen' (any player's)
@@ -175,6 +179,7 @@ function fits(g, rd, evt, src) {
     b.heard = b.heard || []; if (b.heard.some(([s, r]) => s === src && r === rd)) return false; b.heard.push([src, rd]); return true;
   }
   if (rd.form === 'lost_control') return evt.obj === src;   // T326 (Coffin Queen)
+  if (rd.form === 'case_solved') return evt.controller !== 'opp';   // T326 (Case File Auditor): a Case of mine
   if (rd.form === 'discovered') return evt.controller !== 'opp';   // c5c34c (Curator of Sun's Creation)
   if (rd.form === 'targets') return !!evt.itemCtx;   // c5c34c (Psychic Battle): any player's
   if (rd.form === 'gained_control') return evt.obj === src && evt.controller !== 'opp';   // c5c34c (Risky Move)

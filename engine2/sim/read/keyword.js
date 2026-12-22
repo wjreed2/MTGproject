@@ -1084,7 +1084,8 @@ function exertRead(def, lines) {
   const self = '(?:this creature|this land|this artifact|this permanent|it|' + [nm, first].filter(Boolean).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')';
   const ATT = new RegExp('^(if this creature hasn\'?t been exerted this turn, )?you may exert ' + self + ' as (?:it|he|she|they) attacks?\\.(?:\\s+when you do, (.+?)\\.?)?$');
   const COST = new RegExp('^(?:(?:\\{[^}]+\\})+,\\s*)*exert ' + self + '(?:,\\s*[^:]+)?:\\s');
-  const recs = def.activated || def.mana ? (def.activated || []).concat(def.mana || []) : (def.abilities || []).filter(a => a && (a.kind === 'activated' || a.kind === 'mana')).map(a => ({ a })),   // the built records (what plays), else the data's
+  const recs = def.activated || def.mana ? (def.activated || []).concat(def.mana || [], def.manaAbilities || []) :   // (T326 Oasis Ritualist: a mana ability's exert cost, Game#manaExtra)
+    (def.abilities || []).filter(a => a && (a.kind === 'activated' || a.kind === 'mana')).map(a => ({ a })),   // the built records (what plays), else the data's
     out = { param: null, restriction: null, cost: null, n: 1, attack: false, once: false, does: null, rec: null };
   for (const l of lines) {
     const lc = l.toLowerCase().trim();
@@ -1780,7 +1781,8 @@ for (const name of FACE_KW) {
       const m = new RegExp('^' + name + ' ((?:\\{[^}x]+\\})+)$').exec(it);
       if (m) return { param: null, restriction: null, cost: m[1].toUpperCase(), kind: name, n: 1 };
       // trip3 (Bane of the Living): "Morph {X}{B}{B}": X chosen as it is turned face up (107.3; Game#faceUpOptions), the face-up trigger's X
-      const mx = new RegExp('^' + name + ' ((?:\\{x\\})(?:\\{[^}x]+\\})+)$').exec(it);
+      // (T326 Warbreak Trumpeter: "Morph {X}{X}{R}": X twice, paid as 2X generic: Game#faceUpOptions u.cost.x)
+      const mx = new RegExp('^' + name + ' ((?:\\{x\\})+(?:\\{[^}x]+\\})+)$').exec(it);
       if (mx) return { param: null, restriction: null, cost: mx[1].toUpperCase(), kind: name, n: 1, x: true };
       // T326 (Fathom Seer: "Morph—Return two Islands you control to their owner's hand"): a cost of parts other than mana (cards.js
       // parseOptCost; Game#faceUpOptions / #payFaceUp pay them), no {X}
@@ -2050,6 +2052,10 @@ SPECIAL.regenerate = (def) => {
   if (def.kwStub || !String(def.text || '').trim()) return { param: null, restriction: null, cost: null, n: 0 };
   return { unread: linesOf(def).find(l => REGEN_WORD.test(l)) || '(no ability names regeneration)' };
 };
+// T326 (Sulu, Heroic Helmsman): the data's keyword 'triple' tags "~ stations Spacecraft and crews Vehicles as though his power were
+// tripled": read by read/restriction.js tripleCrew (Game#crewPower, filter.js station's "its power")
+const TRIPLE_CREW = /^(?:[a-z][a-z' ,.-]*?|~|this creature) stations spacecraft and crews vehicles as though (?:his|her|its|their) power were tripled\.?$/i;
+module.exports.TRIPLE_CREW = TRIPLE_CREW;
 // K4: the data's keyword 'heal' is not a keyword or a keyword action: it tags every card whose text (reminder included)
 // says "heal" / "healed". On a regeneration ability it is regeneration's own reminder (701.19a: "remove all damage marked
 // on it"), read and played by keyword:regenerate. An ability naming heal is read when it names regeneration and the
@@ -2402,6 +2408,8 @@ SPECIAL.echo = (def, lines) => {
     const m = /^echo\s*((?:\{[^}x]+\})+)\.?$/i.exec(l.trim());
     if (m) return { param: null, restriction: null, cost: m[1].toUpperCase(), n: 1 };
   }
+  // T326 (Rakdos Headliner): "Echo—Discard a card." (cards.js: the upkeep's payment is a discard)
+  for (const l of lines) if (/^echo\s*[—–-]\s*discard a card\.?$/i.test(l.trim().replace(/\s*\(.*\)\s*$/, ''))) return { param: null, restriction: null, cost: null, discard: 1, n: 1 };
   const p = String(def.keywords.get('echo') || '').trim();
   if ((def.kwStub || unnamed(lines, /^echo\b/i)) && MANA.test(p)) return { param: null, restriction: null, cost: p.toUpperCase(), n: 1 };
   return { unread: lines.find(l => /^echo\b/i.test(l)) || '(no printed line)' };
@@ -2695,6 +2703,7 @@ function tplRead(e, a, def) {
     return rd && !rd.unread && rd.form === 'replace' && rd.mod && rd.mod.mult === 3 ? 'yes' : (own || (rd && /triple/i.test(String(rd.key || '')))) ? 'no' : null;
   }
   if (e.op === 'add_mana') return rd && !rd.unread && rd.colours === 'double_pool' ? 'yes' : own ? 'no' : null;   // T342: mana (701.10f, Doubling Cube: read/add_mana.js)
+  if (e.op === 'restriction' && require('./restriction').tripleCrew(def) && TRIPLE_CREW.test(String(a.text || '').trim())) return 'yes';   // T326 (Sulu, Heroic Helmsman: TRIPLE_CREW above)
   if (e.op === 'grant_ability' || e.op === 'branch' || e.op === 'modal') return null;   // the effects inside are walked
   return own ? 'no' : null;
 }

@@ -459,7 +459,7 @@ class Table {
     if (!og || og.eliminated || !p) return false;
     // ("another nonland permanent", Torment of Venom: other than this and than the creature it targeted)
     const src = ctx && ctx.src, kind = String((p.sac && p.sac.what) || 'permanent');
-    let cands = p.sac ? og.bf.filter(o => !o.phasedOut && !(p.sac.other && (o === src || (ctx && ctx.picked && [...ctx.picked.values()].flat().includes(o)))) && (kind === 'permanent' ? true : kind === 'nonland permanent' ? !(o.def.isLand || (og.isLandObj && og.isLandObj(o))) : kind === 'creature' ? og.isCreature(o) : o.def.types.has(kind))) : [];
+    let cands = p.sac ? og.bf.filter(o => !o.phasedOut && !(p.sac.other && (o === src || (ctx && ctx.picked && [...ctx.picked.values()].flat().includes(o)))) && (kind === 'permanent' ? true : kind === 'nonland permanent' ? !(o.def.isLand || (og.isLandObj && og.isLandObj(o))) : kind === 'creature' ? og.isCreature(o) : kind === 'creature or planeswalker' ? (og.isCreature(o) || (og.chars(o).types || o.def.types).has('planeswalker')) : o.def.types.has(kind))) : [];   // (T326 Remorseless Punishment: creature or planeswalker)
     if (p.sac && p.sac.only) cands = cands.filter(o => o === p.sac.only);   // T326: "unless that player sacrifices it" (that permanent only)
     const ways = ['life'];
     if (cands.length >= ((p.sac && p.sac.n) || 1)) ways.push('sacrifice');
@@ -735,7 +735,7 @@ class Table {
       const d = obj.def, ts = l.types;
       if (ts.length && !ts.some(t => (t.startsWith('non') ? !d.types.has(t.slice(3)) : d.types.has(t)))) continue;
       if (!taxFits(l, obj)) continue;
-      n += l.perOther ? l.per * g.castsThisTurn() : l.n;   // T238: Damping Sphere, {1} for each other spell the caster cast this turn
+      n += l.perOther ? l.per * g.castsThisTurn() : l.perCtl ? l.per * g.bf.filter(x => x.zone === 'battlefield' && (l.perCtl === 'creature' ? g.isCreature(x) : x.def.types.has(l.perCtl))).length : l.n;   // (T326 Hum of the Radix: perCtl)   // T238: Damping Sphere, {1} for each other spell the caster cast this turn
     }
     // T185: a tax for a while (effects.js cost_increase scope 'timed': "until your next turn" / "this turn")
     if (this.castBans) for (const b of this.castBans) {
@@ -944,6 +944,23 @@ class Table {
   }
   payAttackTax(g, attackers) {
     const out = [];
+    // T326 (Flooded Woodlands, read/restriction.js attack_sac): a land sacrificed per lock for each attacker of its colour, paid as
+    // attackers are declared (508.1g/h); one its controller can't or won't pay for does not attack
+    const sacLs = this.locksOn(g).filter(x => x.l.kind === 'attack_sac');
+    if (sacLs.length) {
+      const kept = [];
+      for (const a of attackers) {
+        const cs = ((a.home || g).chars(a).colors || a.def.colors || []), n = sacLs.filter(x => cs.includes(x.l.colour)).length;
+        if (!n) { kept.push(a); continue; }
+        const lands = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && o.def.isLand && (o.home || g) === g);
+        const pay = lands.length >= n && (g.isHuman ? (g.pilot.chooseMay ? g.pilot.chooseMay(g, `sacrifice ${n} land${n > 1 ? 's' : ''} for ${a.def.name} to attack`, a) !== false : true) : (g.pilot.payAttackSac ? g.pilot.payAttackSac(g, a, n, lands) : false));
+        if (!pay) { g.note(`  ${a.def.name} does not attack: ${n} land${n > 1 ? 's' : ''} not sacrificed`); if (g.attackPlan) g.attackPlan.delete(a); if (g.walkerPlan) g.walkerPlan.delete(a); continue; }
+        const picks = (g.pilot.chooseSacrifice(g, lands, n, a) || []).filter(o => lands.includes(o)).slice(0, n); for (const o of lands) { if (picks.length >= n) break; if (!picks.includes(o)) picks.push(o); }
+        g.note(`  sacrifice ${picks.map(o => o.def.name).join(', ')} for ${a.def.name} to attack`); for (const o of picks) g.sacrifice(o);
+        kept.push(a);
+      }
+      attackers = kept;
+    }
     for (const a of attackers) {
       // T113: a creature attacking a battle is not attacking its protector (a tax on attacking a player does not apply)
       const w = g.walkerPlan && g.walkerPlan.get(a), p = g.attackPlan && g.attackPlan.get(a), n = p && !(w && w.def.types.has('battle')) ? this.attackTax(g, p.game, !!w, a) : 0;   // (e2: !!w, a planeswalker-only tax, Onakke Oathkeeper)
@@ -1747,6 +1764,7 @@ class Table {
     // T326 (Power Surge: "the number of untapped lands they controlled at the beginning of this turn"): each player's count as
     // the turn begins, before its untap step (filter.js quantity)
     for (const v of this.games) if (!v.eliminated) v.landsAtStart = { key: this._turnIdNow, untapped: v.bf.filter(o => o.zone === 'battlefield' && v.isLandObj(o) && !o.tapped).length };
+    for (const v of this.games) if (!v.eliminated) v.handAtStart = { key: this._turnIdNow, n: v.you.hand.length };   // T326 (Mindstorm Crown: filter.js hand_at_start)
     for (const v of this.games) {
       v.turn = this.round;
       if (v === g || v.eliminated) continue;

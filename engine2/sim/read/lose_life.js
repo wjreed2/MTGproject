@@ -153,6 +153,11 @@ function read(e, a, def, where) {
     const ct = String((e && e.condition && e.condition.text) || '').trim().toLowerCase();
     if (/^unless (?:they|that player|he or she|its controller) sacrifices? /.test(ct)) rd.condRead = true;
   }
+  // T326 (Remorseless Punishment): "… loses 5 life unless that player discards two cards or sacrifices a creature or planeswalker of
+  // their choice. Repeat this process once.": either way out (Table#punishInstead); the repeat is the second lose_life, the same condition
+  else if ((m = /^unless (?:they|that player) discards? (a|an|one|two|three) cards? or sacrifices? (a|an) (creature or planeswalker|creature|nonland permanent|permanent)(?: of their choice)?\.?$/.exec(String((e && e.condition && e.condition.text) || '').trim().toLowerCase()))) {
+    rd.unlessEither = { sac: { n: 1, what: m[3], other: false }, discard: numOf(m[1]) }; rd.condRead = true; delete rd.unlessDiscard;
+  }
   // "… loses 3 life unless they discard a card" (each player chooses: Game#oppDiscardsInstead)
   else if ((m = /\bunless (?:they|that player|he or she) [a-z ,]*?discards? (a|an|one|two|three|\d+) cards?\b/.exec(w))) {
     rd.unlessDiscard = numOf(m[1]);

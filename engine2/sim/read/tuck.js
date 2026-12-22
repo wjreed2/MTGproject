@@ -124,6 +124,13 @@ function classify(e, rd, w0, at, a, def) {
   // T326 (Psychotic Episode): "You choose a card revealed this way. That player puts the chosen card on the bottom of their
   // library." after "target player reveals their hand and the top card of their library": that player's hand and top card, you choose
   if (/^you choose a card revealed this way\. that player puts the chosen card on the bottom of their library$/.test(w) && /^target player reveals their hand and the top card of their library\. /.test(lc(at))) return set('hand_top', { pos: 'bottom' });
+  // T326 (Worldpurge): "Return all permanents to their owners' hands. Each player chooses up to seven cards in their hand, then shuffles
+  // the rest into their library. Each player loses all unspent mana.": each player in turn order keeps up to that many (the rest
+  // shuffled in; the AI keeps what its cleanup discard would), then every pool empties (the sentence after it, rdBy; effects.js tuck 'keep_hand')
+  { const m = /^each player chooses up to (seven|\d+) cards in their hand, then shuffles the rest into their library$/.exec(w);
+    if (m) { const sibs = listOf((a && a.effects) || [], []), lm = sibs.find(x => x && x !== e && /^each player loses all unspent mana\.?$/i.test(String(x.text || '').trim()));
+      if (lm) try { Object.defineProperty(lm, 'rdBy', { value: 'tuck', enumerable: false, configurable: true, writable: true }); } catch (_) {}
+      return set('keep_hand', { n: m[1] === 'seven' ? 7 : +m[1], pos: 'shuffle', loseMana: !!lm }); } }
   // T326 (Mirror of Fate): "Choose up to seven face-up exiled cards you own. Exile all the cards from your library, then put the
   // chosen cards on top of your library": the chosen cards were in exile before the library went there (effects.js: not ctx.exiled)
   if (/^choose up to seven face-up exiled cards you own\.\.\. put the chosen cards on top of your library$/.test(w) && /\bexile all the cards from your library, then put the chosen cards on top of your library\b/.test(lc(at))) return set('mirror', { n: 7, pos: 'top' });

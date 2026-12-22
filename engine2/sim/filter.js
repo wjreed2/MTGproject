@@ -30,6 +30,9 @@ function interpretText(text) {
   let rest = key;
   const preds = [];
   const eat = (re, fn) => { if (re.test(rest)) { rest = rest.replace(re, ' '); if (fn) preds.push(fn); return true; } return false; };
+  // c5c34c (Kira Nerys, Firebrand: "Whenever another creature you control enters, it gets +1/+1"): the data's gloss of "it", the
+  // creature the trigger heard enter (effects.js passes it as ref); with no event object, the words choose nothing more
+  eat(/^\s*it \(the entering creature\)\s*$/g, (g, o, src, ref) => !ref || o === ref);
   // (e3 Detention Vortex: "enchanted permanent's activated abilities": the ban's subject is the enchanted permanent; read/restriction.js reads the ban)
   eat(/(?<=\benchanted (?:permanent|creature|artifact|land))'s activated abilities$/g, null);
   // (e3 Treva, the Renewer: "each permanent of that color": the colour its ability chose as it resolved, kept on the source (effects.js choose))
@@ -161,6 +164,9 @@ function interpretText(text) {
           if (!/^(?:this creature|it|~|a legendary creature)$/.test(who) && !(src && (lc(src.def.name) === who || lc(src.def.name).split(',')[0] === who))) { if (src) g.skip(src.def.frontName || src.def.name, 'filter: blocked by ' + who); return false; }
           return paired(g, o).some(x => who === 'a legendary creature' ? !!x.def.isLegendary : x === src); }); } }
     eat(/\b(?:that |which )?blocked or (?:was|were) blocked this turn\b/g, (g, o) => paired(g, o).length > 0);
+    // c5c34c (Arcades Sabboth: "Each untapped creature you control gets +0/+2 as long as it's not attacking"): a vigilance attacker is
+    // untapped and attacking, so the words are a test of their own
+    eat(/,?\s*as long as it'?s not attacking$/g, (g, o) => !o.attacking);
     // c5 (Nettling Imp): "… the active player has controlled continuously since the beginning of the turn": the active player's, not
     // summoning sick (Game#untap clears o.sick for what its controller has held since its turn began; 302.6)
     eat(/\b(?:that )?the active player has controlled continuously since the beginning of the turn\b/g, (g, o) => { const act = g.table ? g.table.active : g; return (o.home || g) === act && !o.sick; });
@@ -369,6 +375,7 @@ function interpretText(text) {
   // "detain each nonland permanent your opponents control …" (Lavinia of the Tenth): the activation ban's own subject ("their
   // activated abilities") filed after the filter's words; read/restriction.js actBanKw reads the ban
   eat(/;\s*(?:its|their) activated abilities$/g, null);
+  eat(/^\s*the chosen nonland permanent'?s activated abilities$/g, (g, o) => !o.def.isLand);   // c5c34c (Academic Probation: effects.js isAnaphor, the mode's target)
   { const nm = /\bnot named ([a-z' -]+?)(?= that\b|$)/.exec(rest); if (nm) { const name = nm[1].trim(); preds.push((g, o) => lc(o.def.name).split(',')[0] !== name && lc(o.def.name) !== name); rest = rest.replace(nm[0], ' '); } }
   eat(/\bthat (each )?have different names\b/g, null);
   eat(/\bthat (doesn'?t|don'?t) have the same name as another (permanent|creature) you control\b/g, (g, o) => !g.bf.some(x => x !== o && x.def.name === o.def.name));
@@ -410,7 +417,9 @@ function interpretText(text) {
       const ws = [tm[1], tm[2]]; rest = ' ';
       preds.push((g, o) => ws.some(x => CT.includes(x) ? ((o.zone === 'battlefield' ? ((o.home || g).chars(o).types || o.def.types) : o.def.types).has(x)) : (o.zone === 'battlefield' ? hasSub(o.home || g, o, x) : o.def.subLc.includes(x)))); } }
   eat(/\binstant or sorcery\b/g, (g, o) => o.def.types.has('instant') || o.def.types.has('sorcery'));
-  eat(/\bnon-?commanders?\b/g, (g, o) => !o.isCommander);   // T217: "each noncommander creature" (Subjugate the Hobbits; 903.3)
+  eat(/\bnon-?commanders?\b/g, (g, o) => !o.isCommander);
+  eat(/\bnon-?walls?\b/g, (g, o) => !hasSub(o.home || g, o, 'wall'));   // T326 (Maddening Imp: "Non-Wall creatures")
+  eat(/\bthe active player controls\b/g, (g, o) => { const T = g.table; return !T || !T.active || (o.home || g) === T.active; });   // T326 (Maddening Imp)   // T217: "each noncommander creature" (Subjugate the Hobbits; 903.3)
   eat(/\bthat entered (the battlefield )?this turn\b/g, (g, o) => o.enteredTurn === g.turn);
   eat(/\b(a card )?played from exile\b/g, (g, o) => o.castFrom === 'exile' || o.zone === 'exile');           // Prosper (lands: the play_from_exile event)
   eat(/\bfrom anywhere other than (their|your) hand\b/g, (g, o) => !!castZone(o) && castZone(o) !== 'hand');   // Ghostly Pilferer
@@ -643,6 +652,8 @@ function interpretText(text) {
     return (o.home || g).chars(o).power <= n; });
   // c5c34c (Soundwave, Sonic Spy): "… card with mana value equal to the damage dealt": the damage of the combat damage event the
   // ability's trigger heard (evt.amount), as its targets are chosen and as it resolves (runCtx)
+  // T326 (Skyfire Kirin): "target creature with that spell's mana value": the spell the cast trigger heard (runCtx.evt.obj)
+  eat(/\bwith that spell'?s mana value\b/g, (g, o, src) => { const T = g.table || g, rc = T.runCtx; const sp = rc && rc.evt && rc.evt.obj; return !!(sp && sp.def) && (o.def.mv || 0) === (sp.def.mv || 0); });
   eat(/\bwith mana value equal to the damage dealt\b/g, (g, o, src) => { const T = g.table || g, rc = T.runCtx; const n = rc && rc.evt && rc.evt.amount; return n != null && (o.def.mv || 0) === n; });
   // Loot, Exuberant Explorer: "…with mana value less than or equal to the number of lands you control"
   // T326 (Profaner of the Dead): "with toughness less than the exploited creature's toughness": its last known stat on the
@@ -700,7 +711,7 @@ function interpretText(text) {
   { const reDh = new RegExp("\\bthat (?:doesn'?t|don'?t) have (" + KW96 + '(?:(?:,? (?:or|and)|,) ' + KW96 + ')*)\\b', 'g'); let mm;
     while ((mm = reDh.exec(rest))) { const ks = mm[1].split(/,? (?:or|and) |, /); preds.push((g, o, src, ref) => !ks.some(k => kwOf(g, o, k, ref))); }
     rest = rest.replace(reDh, ' '); }
-  const kwNo = /\bwithout (flying|haste|defender)\b/g;
+  const kwNo = /\bwithout (flying|haste|defender|shadow)\b/g;   // (T326 Stronghold Overseer: shadow)
   while ((m = kwNo.exec(key))) { const k = m[1]; preds.push((g, o, src, ref) => !kwOf(g, o, k, ref)); }
   rest = rest.replace(kwNo, ' ');
   { const reKw = new RegExp('(?:^|\\s)(?:with )?(' + KW96 + ')(?=\\s|$)', 'g'); let mm;
@@ -829,7 +840,8 @@ function d20Roll(g, ctx, d20Text) {
   }
 }
 function flipCoins(g, ctx, src, opts) {
-  const p = g.bf.some(o => !o.neutered && o.def.coinThumb) ? 0.75 : 0.5;   // Krark's Thumb (read/flip_coin.js 'thumb')
+  const noCall = !!(opts && opts.noCall);   // T326 (Molten Sentry): an uncalled flip, heads ("won") or tails ("lost"): nobody wins or loses it (705.2)
+  const p = !noCall && g.bf.some(o => !o.neutered && o.def.coinThumb) ? 0.75 : 0.5;   // Krark's Thumb (read/flip_coin.js 'thumb')
   // "until you lose a flip": the reader's form when an op flips (opts.until); a bare condition's own words otherwise
   const until = opts ? !!opts.until : /flip a coin until you lose a flip/i.test(ctx.abilityText || (src && src.def.text) || '');
   let w = 0, lost = false;
@@ -840,6 +852,7 @@ function flipCoins(g, ctx, src, opts) {
   if (max > 0) g.coinFirstTurn = tk;
   if (max > 0) do { if (heads || g.rng() < p) { w++; heads = false; } else { lost = true; break; } } while (until && w < max);   // "until you lose a flip": every win counts (705)
   ctx.coin = { w, lost };
+  if (noCall) { g.note(`    coin flip: ${lost ? 'tails' : 'heads'}`); return ctx.coin; }
   if (g.emit) { for (let i = 0; i < w; i++) g.emit('coin_flip', { won: true, controller: 'you' }); if (lost) g.emit('coin_flip', { won: false, controller: 'you' }); }   // P31i: "whenever you / a player win(s) a coin flip" (each flip)
   g.note(`    coin flip: ${lost ? (w ? w + ' won, then lost' : 'lost') : 'won' + (w > 1 ? ' ' + w : '')}`);
   return ctx.coin;
@@ -1164,6 +1177,10 @@ function quantity(g, n, ctx, dflt) {
     const f2 = Object.assign({}, of, { controller: null, all: null, text: null }); v = !h || (p.opp && h.playerHexproof && h.playerHexproof()) ? 0 : h.bf.filter(o => matches(h, f2, o, ctx && ctx.src)).length; }   // (the filter's other words: "tapped creature", Scroll of Isildur)
   else if (rda.what === 't274' && rda.k === 'tpPerms') { const p = ctx && ctx.tpPick && ctx.tpPick.get(n), h = p && (p.self ? g : p.opp && !p.opp.dead && p.opp.game);   // T295: '<noun> target opponent controls' (effects.js handCountKey)
     v = !h || (p.opp && h.playerHexproof && h.playerHexproof()) ? 0 : h.bf.filter(o => ppFits(h, o, rda.nn, ctx && ctx.src)).length; }
+  // c5c34c (Goblin Lyre): the ability's one target, announced as it was activated (effects.js ctx.anyPick: { opp } a player, { obj } a
+  // planeswalker, its controller), whichever branch resolves
+  else if (rda.what === 't274' && rda.k === 'aimCtlPerms') { const a0 = ctx && ctx.anyPick ? [...ctx.anyPick.values()].find(x => x && (x.opp || x.obj)) : null;
+    const h = !a0 ? null : a0.opp ? (a0.opp.dead ? null : a0.opp.game) : (a0.obj.zone === 'battlefield' ? a0.obj.home : null); v = !h || !h.bf ? 0 : h.bf.filter(o => ppFits(h, o, rda.nn, ctx && ctx.src)).length; }
   else if (it && it.what === 'carry' && it.t6) v = carried(ctx);   // T6: 'that many' filed as a count (Elder Brain)
   else if (rda.what === 'carry' && rda.step === 'counters_removed') v = ctx && ctx.removedCounters != null ? ctx.removedCounters : null;
   // c5 (Jetfire, Ingenious Scientist): "Remove one or more +1/+1 counters from among artifacts you control: Target player adds that much
@@ -1395,7 +1412,7 @@ function ownAmount(g, r, ctx) {
   // P35b: "for each creature destroyed this way": what the step before it really removed (ctx.removedAll), of that noun
   // (T326: "for each creature sacrificed this way" after a forced sacrifice, Gluttonous Hellkite: what it took, ctx.sacrificedAll)
   if (r.what === 'count' && r.count === 'step' && r.step === 'removed') { const pool = ctx && (ctx.removedAll || (r.verb === 'sacrificed' ? ctx.sacrificedAll : null)); if (!pool) return null; return pool.filter(o => r.noun === 'permanent' || (r.noun === 'nonland permanent' ? !o.def.isLand : r.noun === 'creature' ? (o.def.isCreature || (o.lki && o.lki.types && o.lki.types.includes && o.lki.types.includes('creature'))) : o.def.types.has(r.noun))).length; }
-  if (r.what === 'fixed' && (r.upTo || r.energy || r.counterWords || r.typeWords || r.grouped)) return r.value;   // (T76 typeWords: Jeweled Amulet's type filed as the amount)
+  if (r.what === 'fixed' && (r.upTo || r.energy || r.ticket || r.counterWords || r.typeWords || r.grouped)) return r.value;   // (T76 typeWords: Jeweled Amulet's type filed as the amount)
     // (T47 counterWords: 'a +1/+1 counter')
   if (r.what === 'count' && r.count === 'turn') return turnTally(g, r, ctx);   // P35d
   // P35e: what the step before it did (its own record; none: the step did not run, null = a gap)
@@ -1669,6 +1686,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'dealtWay') return new Set(((ctx && ctx.dealtTo) || []).filter(x => x && x.def && (x.def.isCreature || (x.lki && x.lki.types && x.lki.types.includes && x.lki.types.includes('creature'))))).size;   // T326 (Shellshock)
   if (r.what === 'storedMode') { const o = (ctx && (ctx.obj || ctx.src)) || null; const ds = (o && o.storedDice) || []; const c = new Map(); for (const d of ds) c.set(d, (c.get(d) || 0) + 1); return ds.length ? Math.max(...c.values()) : 0; }   // T326 (Centaur of Attention)
   if (r.what === 'notedMax') { const o = (ctx && (ctx.obj || ctx.src)) || null; const k = g.table && g.table.turnId ? g.table.turnId() : g.turnKey; return o && o.noted && o.noted.k === k ? o.noted.max : 0; }   // T326 (Bell Borca: Game#noteExiled)
+  if (r.what === 'revealedColour') { const c = ctx && ctx.chosenColor; if (!c || !ctx.revealedWay) return null; return ctx.revealedWay.filter(o => o && o.def && (o.def.colors || []).includes(c)).length; }   // T326 (Darigaaz, the Igniter)
   if (r.what === 'colorsIt') { const o = ctx && ctx.obj; return o && o.def ? new Set(((o.home || g).chars(o).colors || o.def.colors || [])).size : 0; }   // T326 (Jared Carthalion)
   if (r.what === 'castModN') { const sp = [ctx && ctx.src, ctx && ctx.spell].find(x => x && x.castModN != null); return sp ? sp.castModN : 0; }   // e3e415 (Lethal Exploit; Game#cast)
   if (r.what === 'attachedSubN') {   // e3e415 (Starfleet Communicator; read/amount.js)
@@ -2058,7 +2076,10 @@ function quantity0(g, n, ctx, dflt) {
   if (/^(x, where x is )?the total toughness of (other )?creatures you control$/.test(f.trim())) return g.bf.filter(o => g.isCreature(o) && !(/other/.test(f) && o === src)).reduce((k, o) => k + Math.max(0, g.chars(o).toughness), 0);
   if (/any number/.test(f)) return Infinity;
   if (/^one mana\b/.test(f.trim())) return 1;
-  if (/\bthat (many|much)\b|damage dealt this way|the damage dealt/.test(f) && ctx && ctx.evt && ctx.evt.amount != null) return ctx.evt.amount;
+  // T326 (Spoils of the Vault): "you lose 1 life for each of the exiled cards": the cards the reveal before it exiled
+  if (/^(?:1 life )?for each of the exiled cards$/.test(f.trim()) && ctx) { const L = [...new Set([].concat(ctx.exiled || [], ctx.exiledWay || []))].filter(o => o && o.zone === 'exile'); return L.length; }
+  // T326 (Jagged Poppet: "that player discards cards equal to the damage"): the damage the trigger heard
+  if (/\bthat (many|much)\b|damage dealt this way|the damage dealt|\bequal to the damage$/.test(f) && ctx && ctx.evt && ctx.evt.amount != null) return ctx.evt.amount;
   // (T326: "the spell's mana value", Dovescape: the same spell, the cast event's)
   if (/^(?:that|the) spell'?s mana value$/.test(f.trim()) && ctx && ctx.evt && ctx.evt.obj) return ctx.evt.obj.def.mv || 0;
   // T100: a spell's "target spell … that spell's mana value" (Imp's Mischief): the one spell this ability targeted (ctx.picked)
@@ -2112,7 +2133,9 @@ function quantity0(g, n, ctx, dflt) {
   if (/^(equal to )?its power$/.test(f.trim()) && ctx && ctx.costTapped && ctx.costTapped.length && !(src && g.isCreature(src))) {
     // (T326 Tapestry Warden: a creature with toughness greater than its power stations using its toughness)
     const tw = !!(src && src.def && src.def.stationTiers) && g._rdFlag && g._rdFlag('stationByToughnessGt');
-    return ctx.costTapped.reduce((n, t) => n + (t.obj.zone === 'battlefield' && g.isCreature(t.obj) ? (c => Math.max(0, tw && c.toughness > c.power ? c.toughness : c.power))(g.chars(t.obj)) : t.power), 0);
+    // (T326 Sulu, Heroic Helmsman: a creature that stations Spacecraft as though its power were tripled)
+    const tri = t => !!(src && src.def && (src.def.subLc || []).includes('spacecraft') && t.obj && t.obj.def && !t.obj.neutered && require('./read/restriction').tripleCrew(t.obj.def)) ? 3 : 1;
+    return ctx.costTapped.reduce((n, t) => n + tri(t) * (t.obj.zone === 'battlefield' && g.isCreature(t.obj) ? (c => Math.max(0, tw && c.toughness > c.power ? c.toughness : c.power))(g.chars(t.obj)) : t.power), 0);
   }
   // T291: "Destroy target nonartifact creature. Its controller mills cards equal to that creature's power" (Grisly Spectacle): in a
   // spell or ability that is not about an event or a sacrifice, "that creature" is the creature an earlier effect of it targeted,
@@ -2201,6 +2224,9 @@ function quantity0(g, n, ctx, dflt) {
     if (/^(equal to )?(that (permanent|creature|card|spell)'?s|its) mana value$/.test(ft)) { const dz = ctx && Array.isArray(ctx.discarded) ? ctx.discarded : null;   // (ctx.discarded is a list: the card the discard before it discarded, 0 when none was)
       if (dz && !(ctx.removed || (ctx.last && ctx.last[0]))) return dz.length ? dz[dz.length - 1].def.mv || 0 : 0;
       const o = (ctx && ctx.removed) || (ctx && ctx.last && ctx.last[0]) || (evt && evt.obj) || null; if (o) return o.def.mv || 0; }
+    // T326 (Morgue Burst): "equal to the power of the card returned this way": the card the return before it moved (ctx.last), its printed power in hand
+    if (/^(?:equal to )?the power of the card returned this way$/.test(ft)) { const o = (ctx && ctx.last && ctx.last[0]) || null; if (o) return o.zone === 'hand' ? Math.max(0, +o.def.basePower || 0) : 0;
+      return ctx && ctx.announcing ? Math.max(0, ...g.you.graveyard.filter(c => c.def.types.has('creature')).map(c => +c.def.basePower || 0)) : 0; }   // (as it is cast: the best card it could return)
     if (/^the power of target creature you control$/.test(ft)) return Math.max(0, ...g.bf.filter(o => g.isCreature(o)).map(o => g.chars(o).power));
     if (/^the life that player lost this turn$/.test(ft)) { const os = evt && evt.opp ? [evt.opp] : g.livingOpps(); return Math.max(0, ...os.map(o => (o.lostKey === g.turnKey ? o.lostTurn : 0))); }
     if (/^(?:for each |the number of )cards? you'?ve drawn this turn$/.test(ft)) return g.you.drawnThisTurn || 0;
@@ -2412,6 +2438,8 @@ function evtPowGap(g, ctx, src) {
 function evalRd(g, rd, ctx, src) {
   const evo = (ctx && ctx.evt && ctx.evt.obj) || null, about0 = (ctx && ctx.obj) || evo;
   switch (rd.k) {
+    case 'died_had_ctrs': { const o = ctx && ((ctx.died || []).slice(-1)[0] || (ctx.removedAll || []).slice(-1)[0]); if (!o) return false; const cs = o.zone === 'battlefield' ? o.counters : o.lastCounters; return Object.values(cs || {}).some(v => v > 0); }   // T326 (Dismantle)
+    case 'atk_battle': { const o = (evo && evo.def && evo.attacking) ? evo : itOf(g, ctx, src); if (!o || !o.attacking) return o ? false : undefined; const h = o.home || g, w = h.walkerPlan && h.walkerPlan.get(o); return !!(w && w.def && w.def.types.has('battle')); }   // T326 (Rampaging Geoderm)
     case 'atk_your_opp': { const o = (evo && evo.def && evo.attacking) ? evo : itOf(g, ctx, src); if (!o || !o.attacking) return undefined; const h = o.home || g, p = h.attackPlan && h.attackPlan.get(o); if (!p || !p.game) return undefined; return p.game !== g && !(h.walkerPlan && h.walkerPlan.get(o)); }   // e2 (Scriv's Contract)
     case 'lone_atk': { const o = (evo && evo.def && evo.attacking) ? evo : itOf(g, ctx, src); if (!o || !o.defending || !o.defending.game) return undefined; const c = (o.home || g).combat; if (!c) return undefined; return !(c.declared || c.attackers).some(x => x !== o && x.defending && x.defending.game === o.defending.game); }   // 'no other creatures are attacking that player'
     case 'hit_other': return src ? src.hitCrKey === (src.home || g).dmgKey() : undefined;   // 'dealt damage to another creature this turn' (Game#noteDamage)
@@ -2419,11 +2447,25 @@ function evalRd(g, rd, ctx, src) {
     case 'top_power': { const o = itOf(g, ctx, src); if (!o || o.zone !== 'battlefield') return undefined; const pw = x => (x.home || g).chars(x).power; const p = pw(o); return !(g.table ? g.table.games : [g]).some(h => h.bf.some(x => x !== o && h.isCreature(x) && pw(x) > p)); }   // 'no other creature has greater power'
     case 'lki_att': { const o = evo || itOf(g, ctx, src); if (!o) return false;   /* (T211: no object at all: not enchanted or equipped, as D1b asks on an empty table) */ if (o.zone === 'battlefield') { const all = g.table ? g.table.games.flatMap(h => h.bf) : g.bf; const on = all.filter(a => a.attachedTo === o).map(a => (a.def.subLc || [])); return rd.any.some(w => on.some(sl => sl.includes(w === 'enchanted' ? 'aura' : 'equipment'))); }   // (T211: still there: as it is now)
       const v = o.lki; if (!v) return undefined; return rd.any.some(w => !!v[w]); }   // 'if it was enchanted or equipped' (TLV.snapshot)
+    case 'lki_aura_you': { const o = evo || itOf(g, ctx, src); if (!o) return false; const v = o.lki; if (!v || v.moves !== o.moves) return undefined; return (v.auraCtl || []).includes(g); }   // T326 (Dawn Evangel)
     case 'host_is': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; const hg = h.home || g; return (!rd.basic || h.def.supertypes.has('basic')) && hasSub(hg, h, rd.sub); }
     case 'shares_evt_top': {   // T326 (Amareth): your library's top card (what the look before it saw) and the event's permanent
       const it = (ctx && ctx.evt && ctx.evt.obj) || null, top = g.you.library[0]; if (!it || !it.def) return undefined; if (!top) return false;
       const CT = ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'];
       return CT.some(ty => top.def.types.has(ty) && it.def.types.has(ty));
+    }
+    case 'aim_more_life': {   // T326 (Pulse of the Forge): the target player, or the target planeswalker's controller
+      if (!ctx) return undefined;
+      const seats = [];
+      for (const p of (ctx.tpPick ? [...ctx.tpPick.values()] : [])) if (p) seats.push(p.self ? g : p.opp && p.opp.game);
+      for (const v of (ctx.picked ? [...ctx.picked.values()] : [])) for (const o of [].concat(v || [])) if (o && o.def && o.zone === 'battlefield' && (o.home || g).chars(o).types.has('planeswalker')) seats.push(o.home || g);
+      const h = seats.find(x => x && x.you); if (!h) return ctx.announcing ? undefined : false;
+      return h.you.life > g.you.life;
+    }
+    case 'shares_way': {   // T326 (Holistic Wisdom): the target and the card the cost exiled (none exiled: it shares nothing)
+      const ex = [].concat((ctx && ctx.exiledWay) || []).filter(o => o && o.def); if (!ex.length) return false;
+      const it = itOf(g, ctx, null); if (!it || !it.def) return false;
+      return ex.some(o => [...o.def.types].some(ty => it.def.types.has(ty)));
     }
     case 'shares_exiled': {
       const it = (ctx && ctx.evt && (ctx.evt.obj || ctx.evt.spell)) || null; if (!it || !it.def || !src) return undefined;
@@ -2565,6 +2607,10 @@ function evalRd(g, rd, ctx, src) {
     case 'evt_pow_gt_self': { const d = evtPowGap(g, ctx, src); return d == null ? null : d > 0; }   // T326 (Drizzt Do'Urden)
     case 'no_life_way': return ctx ? !(ctx.lifeLost > 0) : null;   // c5 (Blitzwing): the life the lose_life before it really took
     case 'total_power': return g.bf.filter(o => g.isCreature(o) && !o.phasedOut && (!rd.atk || o.attacking)).reduce((n, o) => n + Math.max(0, g.chars(o).power), 0) >= rd.n;
+    case 'exploited_that': { const d = ctx && ctx.evt && ctx.evt.obj; return !!(d && src && d.exploitedBy === src); }   // T326 (Silumgar Scavenger)
+    case 'ctl_since_turn': return src ? src.zone === 'battlefield' && !src.sick : undefined;   // T326 (Rocket Launcher)
+    case 'hand_at_start': { if (!g.table) return undefined; const r = g.handAtStart, n = r && r.key === g.table.turnId() ? r.n : 0; return rd.none ? n === 0 : n > 0; }   // T326 (Mindstorm Crown: Table#_beginTurn)
+    case 'that_opp_speed_max': { const h = thatOppOfPick(g, ctx); if (!h) return ctx ? false : undefined; const T = g.table; return (T ? T.games.filter(x => x !== h && !x.eliminated) : []).every(x => (h.speed || 0) > (x.speed || 0)); }   // T326 (Spikeshell Harrier)
     case 'colors_among': { const cs = new Set(); for (const o of g.bf) if (!o.phasedOut) for (const c of (g.chars(o).colors || o.def.colors || [])) cs.add(c); return cs.size >= rd.n; }
     case 'n_attacked': { const T = g.table, hs = T ? T.games : [g]; return hs.reduce((n, h) => n + h.turnLog('attackedWith').length, 0) >= rd.n; }
     case 'no_token_way': return ctx ? ctx.prevDid === false || ctx.prevDid === undefined && !(ctx.last || []).some(o => o && o.isToken) : null;   // e2 (Springheart Nantuko)
@@ -2671,6 +2717,7 @@ function evalRd(g, rd, ctx, src) {
       return a.some(x => b.includes(x));
     }
     case 'act_times': {   // this activated ability's activations this turn (Game#activate counts obj.used 'n<idx>:<turnKey>')
+      if (ctx && ctx.manaActN != null) return ctx.manaActN >= rd.n;   // T326 (Initiates of the Ebon Hand): a mana ability's (Game#manaRiders)
       if (!src || !ctx || !ctx.activated) return undefined;
       const rec = (src.def.activated || []).find(r => r && r.a && (r.a.text || '') === (ctx.abilityText || '')); if (!rec) return undefined;
       return ((src.used || {})['n' + rec.idx + ':' + (src.home || g).turnKey] || 0) >= rd.n;
@@ -2872,7 +2919,7 @@ function evalRd(g, rd, ctx, src) {
       // P33h: "a creature you controlled [or a token] was destroyed this way": its controller as it was destroyed (603.10a)
       if (rd.yours) return rec.some(o => !!o && !!o.def && ((rd.orToken && o.isToken) || ((ctx.diedCtl && ctx.diedCtl.get(o)) || o.home || o.controller) === g) && (rd.orToken && o.isToken ? true : RDI.fits(o, rd.kind)));
       if (rd.min) return rec.filter(o => !!o && !!o.def && (!rd.card || !o.isToken) && RDI.fits(o, rd.kind)).length >= rd.min;   // T326 (Long Rest): "eight or more cards"
-      { const r = rec.some(o => (rd.player ? !o.def : !!o.def && (!rd.card || !o.isToken) && RDI.fits(o, rd.kind))); return rd.none ? !r : r; }   // (T326 rd.none: "if no creature cards were revealed this way", Haunting Imitation)
+      { const r = rec.some(o => (rd.player ? !o.def : !!o.def && (!rd.card || !o.isToken) && (RDI.fits(o, rd.kind) || (rd.orFlash && require('./read/keyword').hasFlash(o.def))))); return rd.none ? !r : r; }   // (T326 orFlash: Check for Traps)   // (T326 rd.none: "if no creature cards were revealed this way", Haunting Imitation)
     }
     case 'named_mode': { const o = src || (ctx && ctx.src); return !!(o && o.chosenMode === rd.mode); }   // POOLA (Game#active gates the record too)
     case 'paid': {
@@ -2972,7 +3019,7 @@ function evalRd(g, rd, ctx, src) {
     // each mana symbol of the colour(s) among the mana costs of the permanents you control, a hybrid symbol of both colours once (700.5)
     case 'devotion': { const h = (src && src.home) || g; return CMP[rd.cmp](devotionOf(h, rd.colors), rd.n); }
     case 'life': return CMP[rd.cmp](g.you.life, rd.n);
-    case 'opp_life': return g.livingOpps().some(p => (p.game ? p.game.you.life : p.life) <= rd.n);
+    case 'opp_life': { const r = g.livingOpps().some(p => (p.game ? p.game.you.life : p.life) <= rd.n); return rd.neg ? !r : r; }   // (T326 neg: Vampire Lacerator's "unless an opponent has 10 or less life")
     case 'reveal_or_ctl': { const src = ctx && ctx.src, is = o => o !== src && (F_hasSubOrType(g, o, rd.sub)); return g.bf.some(is) || g.you.hand.some(is); }   // T326 (Dragon's Disciple)
     case 'life_start': return rd.more != null ? g.you.life >= STARTING_LIFE + rd.more : g.you.life < STARTING_LIFE;
     case 'turn': {
@@ -2997,6 +3044,8 @@ function evalRd(g, rd, ctx, src) {
           return g.leftKey === g.turnKey;    // P53 revolt (Game#move)
         case 'void': { const T = g.table, now = T ? T.turnId() : g.turnKey; const did = T ? (T.leftNonland === now || T.warped === now) : (g.leftNonland === now || g.warped === now); return rd.neg ? !did : did; }   // P53c
         case 'gained': { const r = (g.lifeGainTurn || 0) >= rd.n; return rd.neg ? !r : r; }   // (P33d: "if you didn't gain life this turn")
+        case 'surveilled': return g.surveilledKey === g.turnKey;   // T326 (Darkblade Agent)
+        case 'opp_gained': return g.livingOpps().some(p => p.game && (p.game.lifeGainTurn || 0) >= rd.n);   // T326 (Needlebite Trap)
         case 'opp_lost':                                      // from any source (Game#markLoss); with no table, what this seat dealt
           if (!g.table && rd.n === 1 && (g.oppLossTurn || 0) > 0) return true;
           return g.livingOpps().some(p => (p.game ? p.game.lostThisTurn() : (p.lostKey === g.turnKey ? p.lostTurn : 0)) >= rd.n);
@@ -3036,6 +3085,7 @@ function evalRd(g, rd, ctx, src) {
         case 'died_yours_mod': return g.turnLog('died').some(x => !!x.mod);   // T300 (Intermediate Chirography)
         case 'died_yours_non': return g.turnLog('died').some(x => !(x.def.subLc || []).includes(rd.sub) && !(x.def.keywords && x.def.keywords.has('changeling')));   // P33b (Cult Conscript): your creatures that died this turn
         case 'left_gy': return g.turnLog('leftGy').filter(x => !rd.kind || (x.def.types && x.def.types.has(rd.kind))).length >= rd.n;   // P33b (Essence Anchor): cards that left your graveyard this turn
+        case 'cast_hand_none': return !(g.you.castLog || []).some(x => x.from === 'hand');   // T326 (Prairie Dog)
         case 'spells': return (g.you.spellsThisTurn || 0) >= rd.n;   // P33b (Xerex Strobe-Knight)
         case 'entered': {   // P33b: permanents that entered under your control this turn (Game#move turnLog('perm'))
           const fits = d => rd.kinds.some(w => (w === 'permanent' ? true : w === 'nonland permanent' ? !d.types.has('land') : w === 'creature' ? !!(d.isCreature || d.types.has('creature')) : d.types.has(w) || (d.subLc || []).includes(w) || (d.subLc || []).includes(w.replace(/s$/, ''))));
@@ -3044,7 +3094,8 @@ function evalRd(g, rd, ctx, src) {
         case 'inst_sorc': return (g.you.instSorcSpellsThisTurn || 0) >= rd.n + (rd.other && !(ctx && ctx.beforeCast) ? 1 : 0);
         case 'crime': return g.crimeKey === (g.table ? g.table.turnId() : g.turnKey);   // Game: set as a spell or ability of yours targets an opponent or what they have
         case 'land_entered': return g.landEnteredKey === (g.table ? g.table.turnId() : g.turnKey);   // Game#move
-        case 'entered_kind': { const L = g.enteredLog; return !!L && L.key === (g.table ? g.table.turnId() : g.turnKey) && L.list.some(x => x.types.includes(rd.type) && (!rd.other || x.o !== src)); }   // T31: Game#move enteredLog   // Game#move
+        case 'entered_kind': { const hit = h => { const L = h.enteredLog; return !!L && L.key === (h.table ? h.table.turnId() : h.turnKey) && L.list.some(x => x.types.includes(rd.type) && (!rd.other || x.o !== src)); };
+          return rd.opp ? (g.livingOpps ? g.livingOpps() : []).some(p => p.game && hit(p.game)) : hit(g); }   // (T326 Baloth Cage Trap: rd.opp, an opponent's)   // T31: Game#move enteredLog   // Game#move
         // ---- P33d (new turn memory)
         case 'descended': return g.turnLog('gyPerm').length > 0;
         case 'dmg_amt': { const o = rd.who === 'self' ? src : itOf(g, ctx, src); if (!o) return undefined; return o.dmgAmtKey === g.dmgKey() && (o.dmgAmt || 0) >= rd.n; }
@@ -3074,6 +3125,7 @@ function evalRd(g, rd, ctx, src) {
       return undefined;
     }
     case 'your_turn': return rd.neg ? !myTurn(g) : myTurn(g);
+    case 'evt_by_attacking': { const ev = ctx && ctx.evt; return !!ev && (ev.records || [ev]).some(r => r && r.src && r.src.attacking && (r.amount || 0) > 0); }   // c5c34c (Glyph of Life: damage dealt by an attacking creature)
     case 'your_step': return myTurn(g) && g.phase === rd.step;   // T326 (Closing Statement)
     case 'ring_tempted': return (g.ringTempted || 0) >= rd.n && (rd.bearer !== 'self' || (!!src && g.ringBearer === src && src.zone === 'battlefield'));   // T96 (read/branch.js)
     case 'attacked_you': return (g.table ? g.table.games : [g]).some(h => h !== g && h.attackPlan && h.bf.some(o => o.attacking && ((p => !!p && p.game === g)(h.attackPlan.get(o)) || (rd.walkers && h.walkerPlan && (w => !!w && w.zone === 'battlefield' && g.bf.includes(w))(h.walkerPlan.get(o))))));   // (T211 walkers: "you and/or a planeswalker you control")
@@ -3092,6 +3144,7 @@ function evalRd(g, rd, ctx, src) {
     case 'x': return ctx && ctx.x != null ? CMP[rd.cmp](ctx.x, rd.n) : ctx && ctx.xWhere != null ? CMP[rd.cmp](ctx.xWhere, rd.n) : undefined;   // T110: an X the ability defines by its words ('where X is …', filter.js quantity ctx.xWhere)
     case 'flip': {
       if (!ctx) return undefined;
+      if (!ctx.coin && rd.face) flipCoins(g, ctx, src, { noCall: true });   // T326 (Molten Sentry): heads or tails, no call
       if (!ctx.coin) flipCoins(rd.who === 'that' && ctx.evt && ctx.evt.opp && ctx.evt.opp.game ? ctx.evt.opp.game : g, ctx, src);      // (T211 who 'that': the player the event is about flips) one flip (or "flip until you lose") per resolution; Krark's Thumb makes a win 3 in 4
       return rd.win ? !ctx.coin.lost && (rd.n == null || ctx.coin.w >= rd.n) : ctx.coin.lost;
     }
@@ -3292,6 +3345,7 @@ function evalRd(g, rd, ctx, src) {
       // T165: "that land is …": the candidate of that type (the event's land when the ability targeted a nonland card)
       if (rd.of && o && o.def && !o.def.types.has(rd.of)) { const alt = [ctx && ctx.evt && ctx.evt.obj, ctx && ctx.obj].find(x => x && x.def && x.def.types.has(rd.of)); if (alt) o = alt; }
       if (!o) return rd.who === 'host' || (rd.who === 'exiled' && ctx && (ctx.exiled || ctx.exiledWay)) ? false : undefined;
+      if (rd.notSelf && o === src) return false;   // T326 (Wakandan Royal Guard): "another"
       // T22: a permanent that has just left the battlefield is read as it last existed there (608.2h: Infernal Vessel's "if it
       // wasn't a Demon", a Demon by a resolved effect)
       const lk = o.zone !== 'battlefield' && o.lki && o.lki.moves === o.moves ? o.lki : null;
@@ -3322,6 +3376,11 @@ function evalRd(g, rd, ctx, src) {
       const nm = lc(src && src.def && src.def.name); if (!src || !(nm === rd.name || nm.split(',')[0] === rd.name || nm.split(' // ')[0] === rd.name)) return undefined;
       if (rd.k === 'pt_named') return src.zone === 'battlefield' ? CMP[rd.cmp]((src.home || g).chars(src)[rd.stat], rd.n) : false;
       return evalRd(g, { k: 'state', who: 'self', what: rd.what }, ctx, src);
+    }
+    case 'started_untapped': {   // "if Rasputin started the turn untapped": untapped when its controller's turn began (Game#_turnSteps)
+      const nm = lc(src && src.def && src.def.name);
+      if (!src || !(rd.name === '~' || nm === rd.name || nm.split(',')[0] === rd.name || nm.split(' ')[0] === rd.name)) return undefined;
+      const h = src.home || g; return src.zone === 'battlefield' && src.untappedAtTurn != null && src.untappedAtTurn === (h.turnSeq || 0);
     }
     case 'self_suspended': return !!src && (src.home || g).suspendedNow(src);
     case 'own_exile': return g.you.exile.length > 0;
@@ -3990,6 +4049,13 @@ function countable(q) {
   });
   try { const v = quantity(any(), q, { src: any(), obj: any() }, null); return v != null; } catch (_) { return true; }
 }
+/** T326 (Spikeshell Harrier): "that opponent" after a step on an opponent's permanent the ability targeted: the player whose hand,
+ *  graveyard or battlefield holds that permanent's card now (its owner, after a bounce), else its controller. */
+function thatOppOfPick(g, ctx) {
+  const o = ctx && ctx.picked ? [...ctx.picked.values()].flat().find(x => x && x.def && !x.kind) : null; if (!o) return null;
+  const T = g.table, gs = T ? T.games : [g];
+  return gs.find(h => h !== g && (h.you.hand.includes(o) || h.you.graveyard.includes(o) || h.bf.includes(o))) || (o.home && o.home !== g ? o.home : null);
+}
 /** Is `o` goaded now (701.15): its own goad, an Equipment's "equipped creature is goaded", or a static goad (Game#sameNameGoader). */
 function isGoaded(g, o) { return (!!o.goad && (o.goad.whileCtr ? ((o.counters || {})[o.goad.whileCtr] || 0) > 0 : o.goad.whileCtl ? o.goad.whileCtl === (o.home || g) : (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield'))) || ((o.home || g).table ? (o.home || g).table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped')) || !!((o.home || g).sameNameGoader && (o.home || g).sameNameGoader(o)); }
-module.exports = { meldPair, colsOf, isGoaded, spellOwnTargets, hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, offBfCreature, extraSubs, subsOf, hasSub, offBfTypes, legendNow };
+module.exports = { thatOppOfPick, meldPair, colsOf, isGoaded, spellOwnTargets, hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, offBfCreature, extraSubs, subsOf, hasSub, offBfTypes, legendNow };
