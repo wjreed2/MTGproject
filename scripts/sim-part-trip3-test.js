@@ -4582,6 +4582,39 @@ row('Musician: music counters on the target creature, which gains its upkeep des
   check('Musician: at its upkeep, unpaid, the Hill Giant is destroyed', hg.zone === 'graveyard', [hg.zone, H.log(/Hill Giant|music|destroy/, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+row('Cloak and Dagger, Entwined: exiles a nonland card from the opponent\'s hand or their chosen creature until it leaves; it comes back then', () => {
+  const H = mk({ me: ['Cloak and Dagger, Entwined'], op: ['Hill Giant', 'Lightning Bolt'], op2: [] }, { ai: true, cards }); const g = H.G('me'), og = H.G('op');
+  const hg = H.put('op:Hill Giant'), lb = H.put('op:Lightning Bolt', 'hand');
+  const cd = H.put('me:Cloak and Dagger, Entwined'); H.settle();
+  const gone = [hg, lb].filter(o => o.zone === 'exile');
+  check('Cloak and Dagger, Entwined: one of the two is exiled', gone.length === 1, [hg.zone, lb.zone, H.log(/Cloak|exile|reveal/, 6)]);
+  g.move(cd, 'graveyard'); H.settle();
+  check('Cloak and Dagger, Entwined: it returns when Cloak and Dagger leave', gone.length === 1 && gone[0].zone === (gone[0] === hg ? 'battlefield' : 'hand'), [hg.zone, lb.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Kianne // Imbraham: Kianne exiles the top card (a land to hand, else a study counter); the Fractal counts mana values; Imbraham exiles X with study counters and may take one back', () => {
+  const N = 'Kianne, Dean of Substance // Imbraham, Dean of Theory';
+  const H = mk({ me: [N, 'Hill Giant', 'Forest', 'Gray Ogre', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const fo = g.you.library.find(o => o.def.name === 'Forest'), hg = H.put('me:Hill Giant', 'library');
+  g.you.library.splice(g.you.library.indexOf(fo), 1); g.you.library.splice(1, 0, fo);
+  const ki = H.put('me:' + N);
+  H.activate('me:' + N, 0, {}); H.settle();
+  check('Kianne: the nonland card is exiled with a study counter', hg.zone === 'exile' && (hg.counters || {}).study === 1, [hg.zone, hg.counters, H.log(/Kianne|exile|study/, 5)]);
+  ki.tapped = false; H.activate('me:' + N, 0, {}); H.settle();
+  check('Kianne: the land goes to hand', fo.zone === 'hand', [fo.zone, g.you.library.slice(0, 2).map(o => o.def.name)]);
+  H.activate('me:' + N, 1, { pool: ['G', 'C', 'C', 'C', 'C'] }); H.settle();
+  const fr = g.bf.find(o => o.isToken && /Fractal/.test(o.def.name));
+  check('Kianne: the Fractal gets one +1/+1 counter (one mana value)', !!fr && (fr.counters || {})['+1/+1'] === 1, fr && fr.counters);
+  const H2 = mk({ me: [N, 'Gray Ogre', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards }); const g2 = H2.G('me');
+  const go = H2.put('me:Gray Ogre', 'library'), lb = H2.put('me:Lightning Bolt', 'library');
+  const im = H2.cast('me:' + N, { mode: 'back' }); H2.settle();
+  check('Imbraham: the back face is on the battlefield', !!im && im.zone === 'battlefield' && /Imbraham/.test(im.def.name), im && [im.zone, im.def.name]);
+  if (im) im.sick = false;
+  if (im) { const rec = im.def.activated[0]; for (const m of ['U', 'U', 'C', 'C']) g2.you.pool.push(m); const info = g2.activatable(im, rec, 2); if (info) { info.x = 2; g2.activate(im, rec, info); } g2.you.pool.length = 0; H2.settle(); }
+  const ex = [go, lb].filter(o => o.zone === 'exile'), inHand = [go, lb].filter(o => o.zone === 'hand');
+  check('Imbraham: two cards exiled with study counters, one of them put into hand', ex.length === 1 && inHand.length === 1 && (ex[0].counters || {}).study === 1, [go.zone, lb.zone, go.counters, lb.counters, H2.log(/Imbraham|exile|study|hand/, 6)]);
+  check('no gaps', H.skips().length === 0 && H2.skips().length === 0, H.skips().concat(H2.skips()));
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

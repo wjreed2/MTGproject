@@ -1577,6 +1577,8 @@ function ownAmount(g, r, ctx) {
   // T47: a sum of two parts (read/amount.js sumPart), each counted as its own amount
   if (r.what === 'sum') { if (r.unread) return null; let k = 0; for (const [i, p] of r.parts.entries()) { const v = ownAmount(g, p, ctx); if (v == null) return null; k = r.agg === 'max' ? (i ? Math.max(k, v) : v) : k + (r.neg && r.neg[i] ? -v : v); } return k; }   // (T310 agg 'max': 'whichever is greater')   // (T79 neg: '<count> minus <count>')
   // T47: the distinct values among permanents (ppFamily nouns): mana values, powers, colours, card types, basic land types
+  // e3 (Kianne): the different mana values among the nonland cards you own in exile with that kind of counter on them
+  if (r.what === 'count' && r.count === 'exile_ctr_mv') return new Set(g.you.exile.filter(o => !o.def.isLand && ((o.counters || {})[r.kind] || 0) > 0 && !(o.home && o.home !== g)).map(o => o.def.mv || 0)).size;
   if (r.what === 'count' && r.count === 'distinct') {
     let h = g; if (r.who !== 'you') { const p = ctx && ctx.tpNow; h = p ? (p.self ? g : p.opp && p.opp.game) : ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game; }
     if (!h) return null;

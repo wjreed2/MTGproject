@@ -213,7 +213,9 @@ function classify(e, rd, w, at, def, a) {
   // P26r: "until Haytham Kenway leaves the battlefield": the card's own name (or its short name) is the card itself
   const nm = lc(def && def.name).split(' // ')[0], nm1 = nm.split(',')[0];
   const wn = nm.length > 2 ? w.split(nm).join('this').split(nm1.length > 2 ? nm1 : '\u0000').join('this') : w;
-  const cn = nm.length > 2 ? cond.split(nm).join('this').split(nm1.length > 2 ? nm1 : '\u0000').join('this') : cond;   // (T5: the condition names the card too: Abdel Adrian)
+  let cn = nm.length > 2 ? cond.split(nm).join('this').split(nm1.length > 2 ? nm1 : '\u0000').join('this') : cond;   // (T5: the condition names the card too: Abdel Adrian)
+  // e3 (Cloak and Dagger, Entwined): a name of two ("Cloak and Dagger") takes the plural "leave"
+  if (/ and /.test(nm1)) cn = cn.replace(/^until this leave the battlefield$/, 'until this leaves the battlefield');
   rd.until = /\buntil (?:this|~|that|the|enchanted|equipped)(?!\w)[a-z' ,]*? leaves the battlefield\b/.test(wn) || /^until (?:this|~|it)(?!\w)[a-z ]*? leaves the battlefield$/.test(cn) ? 'leaves' : null;
   if (/^until (?:this|~|it)(?!\w)[a-z ]*? leaves the battlefield$/.test(cn)) rd.condRead = true;     // the data filed the duration as a condition
   // T123 (724): "exile target creature an opponent controls until an opponent becomes the monarch" (Palace Jailer): back when

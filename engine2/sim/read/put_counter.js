@@ -336,6 +336,11 @@ function read(e, a, def, where, ptext, prev) {
   // T326 (Fishing Pole: a granted '{1}, {T}, Tap Fishing Pole: Put a bait counter on Fishing Pole.'; the data's object "the Equipment
   // granting this ability"): the permanent that grants it (ctx.granter), not the one that has it
   if (!rd.anaphor && obj && /^the (?:equipment|aura|permanent) granting this ability$/i.test(String(obj.text || '').trim())) rd.anaphor = 'granter';
+  // e3 (Kianne, Dean of Substance: "Exile the top card of your library. If it's a land card, put it into your hand. Otherwise, put a study
+  // counter on it."; Imbraham, Dean of Theory: "Exile the top X cards of your library and put a study counter on each of them."): on the
+  // cards that exile took, in exile (effects.js put_counter anaphor 'exiled')
+  if (!rd.anaphor && !(e.target && e.target.n_targets) && (/^\{t\}: exile the top card of your library\. if it'?s an? [a-z]+ card, put it into your hand\. otherwise, put an? [a-z]+ counter on it\.?$/.test(lc(at).trim())
+    || (/^(?:and )?put an? [a-z]+ counter on each of them$/.test(t) && prev && prev.op === 'exile' && prev.zone_from === 'library' && /\bexile the top x cards of your library and put an? [a-z]+ counter on each of them\b/.test(lc(at))))) rd.anaphor = 'exiled';
   // e3 (Musician): the counter brings "At the beginning of your upkeep, destroy this creature unless you pay {1} for each … counter on
   // it" with it: a harmful counter, aimed at an opponent's creature (effects.js wideCounterTargets rd.harm)
   if (obj && e.target && e.target.n_targets && /\. if it doesn'?t have "at the beginning of your upkeep, destroy this creature unless you pay (?:\{\d+\})+ for each [a-z]+ counter on it,?" it gains that ability\.?$/.test(lc(at).trim())) rd.harm = true;
@@ -528,6 +533,9 @@ function read(e, a, def, where, ptext, prev) {
   else if (!t && !obj && prev && prev.op === 'create_token' && ptext && /\bcreate [^.]*\btokens?\b[^.]*\band put [^.]*\bcounters? on (?:it|them|that token|those tokens|each of them)\b/.test(lc(norm(ptext))) && !/\btarget\b/.test(lc(norm(ptext)))) rd.anaphor = 'made';
   // T22: "Return target creature card … to the battlefield. Put a flying counter on it." (Call a Surprise Witness): the card the
   // return just before it put onto the battlefield (ctx.last), not a target (the data files "it" as a filter of its own)
+  // e3 (Kianne, Dean of Substance): "Create a 0/0 … token. Put a +1/+1 counter on it for each …" with no words of its own and no object:
+  // the token the create_token before it made
+  if (!rd.anaphor && !t && !obj && !ptext && prev && prev.op === 'create_token' && /\btokens?\. put an? [^.]*?counters? on it for each\b/.test(lc(at))) rd.anaphor = 'made';
   if (prev && prev.op === 'reanimate' && !obj && !t && !ptext && /\bput an? (?:[+\-0-9\/]+|loyalty) counter or an? (?:[+\-0-9\/]+|loyalty) counter on it\b/.test(aw)) rd.anaphor = 'returned';   // T185 (Elspeth Conquers Death III)
   if (prev && prev.op === 'reanimate' && obj && /^(?:it|that creature)$/i.test(String(obj.text || '').trim()) && !/\btarget\b/.test(t) && /\bcounters? on (?:it|that creature)\b/.test(t || lc(norm(ptext)) || aw)) rd.anaphor = 'returned';
   // T186: no words, no target and no sentence of its own, in an ability with ONE target ("Gain control of target creature. It becomes a

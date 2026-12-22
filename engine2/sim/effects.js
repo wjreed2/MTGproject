@@ -3331,6 +3331,19 @@ const OPS = {
     const rd = rdP20(e, ctx);
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'bounce: ' + rd.unread); }
     if (rd.form === 'by') return false;                                     // another part's code does it (Hellkite Courser: play_from_zone)
+    // e3 (Imbraham, Dean of Theory; read/bounce.js): one card of yours in exile with that counter, into your hand (the AI: the costliest
+    // nonland card, else a land when it has no land drop in hand)
+    if (rd.form === 'exile_ctr_pick') {
+      if (ctx.announcing) return false;
+      const cs = g.you.exile.filter(o => o && !(o.home && o.home !== g) && ((o.counters || {})[rd.kind] || 0) > 0);
+      if (!cs.length) return false;
+      let pk = null;
+      if (g.isHuman && g.pilot.chooseCards) pk = [].concat(g.pilot.chooseCards(g, cs.slice(), 1, null, `${cardName(ctx)}: you may put a card with a ${rd.kind} counter into your hand`) || []).find(o => cs.includes(o)) || null;
+      else { const needLand = !g.you.hand.some(o => o.def.isLand); pk = (needLand && cs.find(o => o.def.isLand)) || cs.filter(o => !o.def.isLand).sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0))[0] || cs[0]; }
+      if (!pk) return false;
+      g.move(pk, 'hand'); g.note(`    puts ${pk.def.name} into hand`);
+      return true;
+    }
     if (rd.form === 'exiled_rest') {   // c5c34c (Portent of Calamity; read/bounce.js): the per-type exile's cards still in exile, into your hand
       if (ctx.announcing) return false;
       const cs = (ctx.perTypeExiled || []).filter(o => o && o.zone === 'exile' && g.you.exile.includes(o));
@@ -7373,6 +7386,16 @@ const OPS = {
       const gr = ctx.granter; if (!gr || gr.zone !== 'battlefield') return false;
       (gr.home || g).addCounter(gr, kind, n, by); g.note(`    ${n > 1 ? n + ' ' : 'a '}${kind} counter${n > 1 ? 's' : ''} on ${gr.def.name}`);
       return true;
+    }
+    // e3 (Kianne / Imbraham, read/put_counter.js): the cards this ability's exile just took, still in exile (a card there takes counters
+    // as suspend's do: no battlefield replacements apply)
+    if (rd.anaphor === 'exiled') {
+      if (ctx.announcing) return false;
+      const os = (ctx.exiled || []).filter(o => o && o.zone === 'exile');
+      const k = String(e.counter_kind || rd.kind || '').toLowerCase(), n = F.quantity(g, e.n, ctx, 1) || 1;
+      for (const o of os) o.counters = Object.assign({}, o.counters, { [k]: ((o.counters || {})[k] || 0) + n });
+      if (os.length) g.note(`    puts ${n} ${k} counter${n === 1 ? '' : 's'} on ${os.map(o => o.def.name).join(', ')} in exile`);
+      return os.length > 0;
     }
     if (rd.anaphor === 'blinked' && ctx.blinked && (rd.blinkedAll || !(e.target && e.target.object))) {
       if (ctx.announcing) return false;

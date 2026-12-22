@@ -922,6 +922,8 @@ function moreFamily(s) {
   if ((m = /^(a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) (?:life|cards?|(?:tapped )?[a-z][a-z' -]* tokens?)$/.exec(s)) && !/\b(?:additional|more|other|that|those|each)\b/.test(s)) return { what: 'fixed', value: num(m[1]), counterWords: true };
   // 'each different mana value / power among …', 'each color among …', 'card types among …', 'basic land types among lands
   // they control' (Lunar Insight, Golden Ratio, Wildvine Pummeler, Loot, Allied Strategies): the distinct values among them
+  // e3 (Kianne, Dean of Substance): "for each different mana value among nonland cards you own in exile with study counters on them"
+  if ((m = /^(?:for )?each different mana value among nonland cards you own in exile with ([a-z]+) counters on them$/.exec(s))) return { what: 'count', count: 'exile_ctr_mv', kind: m[1], t47: true };
   if ((m = /^(?:the number of |for )?(?:each )?(?:different )?(mana values?|powers?|toughness(?:es)?|colou?rs?|card types?|basic land types?) among (other )?(.+?) (you|they) control$/.exec(s))) {
     const nn = ppNoun(m[3]); if (!nn) return null;
     const key = /^mana/.test(m[1]) ? 'mv' : /^power/.test(m[1]) ? 'power' : /^tough/.test(m[1]) ? 'toughness' : /^colou?r/.test(m[1]) ? 'colour' : /^card/.test(m[1]) ? 'type' : 'basic';

@@ -177,6 +177,9 @@ function readChoice(e, words) {
   // c5c34c (Curse of Inertia): "that attacking player may tap or untap target permanent of their choice": the attacking player's pick (effects.js atk_toggle)
   if (opts.length === 2 && /^that attacking player may tap or untap target permanent of their choice\.?$/.test(w)) return { form: 'atk_toggle', asksMay: true };
   if (opts.length === 2 && /\btap or untap\b/.test(w) && !/\b(?:that|attacking) player may\b/.test(w)) return { form: 'choice' };
+  // e3 (Cloak and Dagger, Entwined): "You may exile a nonland card from their hand or the chosen creature until ~ leave the battlefield."
+  // filed as two exiles (each read/exile.js 'leaves'): one of them, or neither (rd.may), chosen as it resolves
+  if (opts.length === 2 && /^you may exile a nonland card from their hand or the chosen creature until [a-z' ,]+ leaves? the battlefield\.?$/.test(w) && opts.every(o => [].concat(o).length === 1 && [].concat(o)[0] && [].concat(o)[0].op === 'exile')) return { form: 'choice', may: true };
   // "Choose artifact, creature, or land. Tap all untapped permanents of the chosen type target player controls, or untap all tapped
   // permanents of that type that player controls." (Turnabout): the card type first (src.chosenCardType, filter.js "of the chosen
   // type"), then one of the two
