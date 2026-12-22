@@ -213,6 +213,9 @@ function classify(e, rd, w0, at, a, def) {
     if (m && e.target && e.target.object && !e.target.object.text && e.target.object.all) e.target.object.text = m[1]; }
   // T39: "Put the exiled card into your hand if it wasn't cast this way." (Beseech the Mirror): the card this ability exiled,
   // if it is still in exile (a spell cast from there has left it; effects.js 'exiled' takes only cards still exiled)
+  // e3 (Mangara's Tome): "The next time you would draw a card this turn, instead put the top card of the exiled pile into its owner's hand":
+  // the replacement's own move (read/branch.js next_draw_pile; Game#draw nd.pile: the top card of this source's pile, o.pile)
+  if (/^(?:the next time you would draw a card this turn, instead )?put the top card of the exiled pile into its owner'?s hand$/.test(w) && /\bexile them in a face-down pile\b/.test(lc((def && def.text) || ''))) { rd.by = 'branch'; return set('by'); }
   // e3 (Imbraham, Dean of Theory): "Then you may put a card you own in exile with a study counter on it into your hand." (effects.js bounce 'exile_ctr_pick')
   { const m = e.zone_from === 'exile' && /^(?:then )?you may put a card you own in exile with an? ([a-z]+) counter on it into your hand$/.exec(w); if (m) { rd.kind = m[1]; rd.may = true; return set('exile_ctr_pick'); } }
   // e3 (Kianne, Dean of Substance): "Exile the top card of your library. If it's a land card, put it into your hand.": the card just exiled

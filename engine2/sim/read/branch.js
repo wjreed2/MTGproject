@@ -194,7 +194,7 @@ const READ = [
   [/^if it'?s an? (creature|[a-z]+ creature) card that shares a creature type with a creature you control$/, m => ({ k: 'shares_ctype', yours: true, type: m[1].split(' ')[0] })],
   // T152: "If it's a creature card of the chosen type" (Herald's Horn): READ_TAIL's last_chosen and a creature card. Here: WORDS 186
   // ("if it's a creature card") matches its first half and kept it from the tail, so "of the chosen type" was never asked.
-  [/^if it'?s a creature card of the chosen (?:creature )?type$/, () => ({ k: 'last_chosen', creature: true })],
+  [/^if (?:it'?s|that card is) a creature card of the chosen (?:creature )?type$/, () => ({ k: 'last_chosen', creature: true })],   // (c5c34c Bloodline Shaman: "if that card is")
   // T113: "if a permanent was put into a graveyard from the battlefield this turn" (Ashen Reaper): the gy_bf reading of READ_TAIL
   // for any permanent. Here, not in READ_TAIL: WORDS 108 ("if a <word>", a capture for 107) matches it and would keep it from the tail.
   [/^if a permanent was put into (your|a) graveyard from the battlefield this turn$/, m => ({ k: 'turn', what: 'gy_bf', kinds: ['permanent'], any: m[1] === 'a' })],
@@ -464,6 +464,12 @@ const READ = [
   [/^(if|unless) ((?:\{[wubrgc]\})+) was spent to cast (?:it|this spell|this creature)$/, m => ({ k: 'colour_spent', want: m[2].match(/[wubrgc]/g).map(c => c.toUpperCase()), neg: m[1] === 'unless' })],
   // e3 (Sundering Stroke): "if at least seven red mana was spent to cast this spell": that many units of the colour (colour_spent)
   [/^if at least (\w+) (white|blue|black|red|green) mana was spent to cast (?:it|that spell|this spell)$/, m => (num(m[1]) ? { k: 'colour_spent', want: Array(num(m[1])).fill({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[2]]), neg: false } : null)],
+  // trip3 (Steel Exemplar): "unless two or more colors of mana were spent to cast it": the colours the payment spent (filter.js 'colours_spent_n')
+  [/^(if|unless) (\w+) or more colou?rs of mana were spent to cast (?:it|this spell|this creature)$/, m => (num(m[2]) == null ? null : { k: 'colours_spent_n', n: num(m[2]), neg: m[1] === 'unless' })],
+  // trip3 (Freestrider Commando): "if it wasn't cast or no mana was spent to cast it" (filter.js 'free_or_uncast')
+  [/^if it wasn'?t cast or no mana was spent to cast it$/, () => ({ k: 'free_or_uncast' })],
+  // trip3 (Turbulent Wetlands): "unless your opponents control eight or more lands": all the opponents' together (filter.js 'opps_count')
+  [/^(if|unless) your opponents control (\w+) or more (lands|creatures|artifacts|enchantments)$/, m => (num(m[2]) == null ? null : { k: 'opps_count', n: num(m[2]), what: m[3].replace(/s$/, ''), neg: m[1] === 'unless' })],
   [/^(if|unless) (?:at least )?(\w+)(?: or more)? mana was spent to cast (?:it|that spell|this spell)$/, m => (num(m[2]) == null ? null : { k: 'mana_spent', n: num(m[2]), neg: m[1] === 'unless' })],
   // ---- what the card or creature is
   // "If it's a land card" (Coiling Oracle), "if it was a creature card", "if that card is a nonland card": the card this
@@ -926,6 +932,18 @@ const READ_TAIL = [
   // (Mnemonic Betrayal) / "put them into your graveyard, then create … for each card put into your graveyard this way" (Glimpse
   // the Impossible): a delayed trigger about the cards this ability exiled (effects.js runList, e.rdRemain)
   [/^at the beginning of the next end step, if any of those cards remain exiled$/, () => ({ k: 'remain_exiled' })],
+  // c5c34c (Storm Fleet Aerialist: raid's "enters with a +1/+1 counter on it if you attacked this turn", the data's condition without "if")
+  [/^you attacked this turn$/, () => readText('if you attacked this turn')],
+  // c5c34c (Gutter Skulker // Gutter Shortcut): "can't be blocked as long as it's attacking alone" (filter.js atk_alone: this creature, or the enchanted one)
+  [/^as long as it'?s attacking alone$/, () => ({ k: 'atk_alone' })],
+  // c5c34c (Bury in Books: "This spell costs {2} less to cast if it targets an attacking creature"): Game#spellCost targetIf applies
+  // the cut as the targets are chosen; as the cost_reduction's condition it holds (act_timing)
+  [/^if it targets an? (?:attacking|tapped) creature$/, () => ({ k: 'act_timing' })],
+  // c5c34c (Scrapdiver Serpent: "can't be blocked as long as defending player controls an artifact"): the "if" reading (that_pl defending)
+  [/^as long as defending player controls (an? [a-z]+)$/, m => readText('if defending player controls ' + m[1])],
+  // c5c34c (Koya, Death from Above): "At the beginning of the next end step, you may pay {3}{B}. If you don't, return that card …": a
+  // delayed branch (effects.js runList's delay), the payment asked then (filter.js late_pay_not)
+  [/^at the beginning of the next end step, you may pay ((?:\{[^}]+\})+)\. if you don'?t(?:, [^.]+\.?)?$/, m => ({ k: 'late_pay_not', cost: m[1] })],
   // P33g: blocks and attacks this turn (Game#dispatchBlocks blockedKey / blockingKey; o.attackedKey): "if it was blocked this
   // turn" (Fyndhorn Druid), "if this creature attacked or blocked this turn" (Inferno Hellion); "if it wasn't blocking" (Guildsworn
   // Prowler: as it last existed, 603.10a)
@@ -1646,8 +1664,8 @@ const WORDS = [
   /^if it'?s attacking the player with the most life or tied for most life$/,   // 58
   /^(?:if|as long as) (?:this [a-z]+|it|~) has (fewer|less|more) than (\w+) ([a-z0-9+\/-]+) counters? on it$/,   // 59
   /^as long as the top card of your library is an? ([a-z]+) card$/,   // 60
-  /^(?:as long as|if) (this creature is|it is|it'?s) (monstrous|renowned)$/,   // 61 (renowned: P39)
-  /^if (this creature|it) (isn'?t|is not) (monstrous|renowned)$/,   // 62
+  /^(?:as long as|if) (this creature is|it is|it'?s) (monstrous|renowned|prepared)$/,   // 61 (renowned: P39; prepared: trip3, o.prepared 722.3a)
+  /^if (this creature|it) (isn'?t|is not) (monstrous|renowned|prepared)$/,   // 62 (trip3 Woodwork Prodigy: prepared)
   /^as long as an opponent controls an? ([a-z]+)$/,   // 63
   /^during each of your turns$/,   // 64
   /^during your turn, as long as [a-z' ,-]+ has one or more ([a-z]+) counters on (him|her|it|them)$/,   // 65
@@ -2195,6 +2213,8 @@ function parse(def) {
         if (read(e.condition).k === 'next_draw_they' && !e.rdCond && e.op === 'exile') { try { Object.defineProperty(e, 'rdCond', { value: 'next_draw_they', enumerable: false, configurable: true, writable: true }); } catch (_) {} }   // T326 (Urabrask)
         if (read(e.condition).k === 'next_draw_dig' && !e.rdCond && e.op === 'look_at' && effs[i + 1] && effs[i + 1].op === 'tuck' && effs[i + 2] && effs[i + 2].op === 'draw' && ab && lc(ab.text).includes(DIG_WORDS)) {
           try { for (const [x, k] of [[e, 'next_draw_dig'], [effs[i + 1], 'next_draw_dig_part'], [effs[i + 2], 'next_draw_dig_part']]) Object.defineProperty(x, 'rdCond', { value: k, enumerable: false, configurable: true, writable: true }); } catch (_) {} }
+        // e3 (Mangara's Tome): "… instead put the top card of the exiled pile into its owner's hand": the pile's top card (effects.js next_draw_pile)
+        if (read(e.condition).k === 'next_draw_dig' && !e.rdCond && e.op === 'bounce' && /\bput the top card of the exiled pile into its owner'?s hand\b/i.test(String(e.text || (ab && ab.text) || ''))) { try { Object.defineProperty(e, 'rdCond', { value: 'next_draw_pile', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
         if (read(e.condition).k === 'next_draw' && !e.rdCond && NEXT_DRAW_OPS.has(e.op)) { try { Object.defineProperty(e, 'rdCond', { value: 'next_draw', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
         // T158: "Any player may activate this ability [but only during …]" filed as the effect's condition (Armageddon Clock): who
         // may activate it and when (read/any_activate.js, Game#activatable), read when that reader finds the ability it is about

@@ -145,6 +145,13 @@ function read(e, a, def, cl) {
   // T326 (Jeskai Infiltrator): "exile it and the top card of your library in a face-down pile, shuffle that pile, then manifest those
   // cards": the cards those exiles took, each put onto the battlefield face down as a 2/2 (701.40; effects.js gyReturn 'manifest_exiled')
   if (/^then manifest those cards$/.test(own) && /\bexile it and the top (?:card|two cards|three cards) of your library in a face-down pile, shuffle that pile, then manifest those cards\b/.test(lc(a && a.text)) && a && (a.effects || []).filter(x => x && x.op === 'exile').length >= 2) { const r = { key, form: 'manifest_exiled', to: 'battlefield', from: 'you', gy: false }; e.rd = r; return r; }
+  // e3 (Tawnos's Coffin): "… return that exiled card to the battlefield under its owner's control tapped with the noted number and kind
+  // of counters on it. If you do, return the other exiled cards to the battlefield under their owner's control attached to that
+  // permanent.": the card this source's ability exiled (src.coffinRec), tapped, its counters back, then its Auras on it (effects.js
+  // gyReturn 'coffin_ret'); the Aura sentence is this one's
+  { const cof = /\bexile target creature and all auras attached to it\. note the number and kind of counters that were on that creature\. when this artifact leaves the battlefield or becomes untapped, return that exiled card to the battlefield under its owner'?s control tapped with the noted number and kind of counters on it\. if you do, return the other exiled cards to the battlefield under their owner'?s control attached to that permanent\b/.test(lc((def && def.text) || ''));
+    if (cof && /^return that exiled card to the battlefield under its owner'?s control tapped with the noted number and kind of counters on it$/.test(own)) { const r = { key, form: 'coffin_ret', to: 'battlefield', from: 'you', gy: false }; e.rd = r; return r; }
+    if (cof && /^return the other exiled cards to the battlefield under their owner'?s control attached to that permanent$/.test(own)) { const r = { key, form: 'by', by: 'reanimate' }; e.rd = r; return r; } }
   // e3 (Write into Being): "Look at the top two cards of your library. Manifest one of those cards, then put the other on the top or
   // bottom of your library.": one of the looked-at cards manifested (701.40), the other placed (effects.js gyReturn 'manifest_looked';
   // the tuck after it is this reading's)
@@ -725,6 +732,10 @@ function classify(e, rd, w, at, def, a) {
       const AMT = require('./amount').read({ kind: 'variable', formula: hm[3] });
       if (AMT && !AMT.unread) { rd.form = 'hand_gy_mv'; rd.may = !!hm[1] || undefined; rd.kind = hm[2]; rd.cap = hm[3]; rd.to = 'battlefield'; rd.control = 'you';
         if (hm[4]) { rd.withCounters = true; rd.counters = { '+1/+1': ({ a: 1, an: 1, one: 1, two: 2, three: 3 })[hm[4]] }; } return; } } }
+  // trip3 (Swift Warkite): "you may put a creature card with mana value 3 or less from your hand or graveyard onto the battlefield": a
+  // fixed cap (effects.js 'hand_gy_mv')
+  { const hm = /^(you may )?put an? (creature|artifact|enchantment|permanent) card with mana value (\d+) or less from your (?:hand or graveyard|graveyard or hand) onto the battlefield$/.exec(w);
+    if (hm) { rd.form = 'hand_gy_mv'; rd.may = !!hm[1] || undefined; rd.kind = hm[2]; rd.cap = hm[3]; rd.to = 'battlefield'; rd.control = 'you'; return; } }
   // e3 (Next of Kin): "When enchanted creature dies, you may put a creature card you own with lesser mana value from your hand or from
   // the command zone onto the battlefield": one creature card of yours in either zone with mana value less than the dead creature's
   { const hm = /^(you may )?put a creature card you own with lesser mana value from your hand or from the command zone onto the battlefield$/.exec(w);

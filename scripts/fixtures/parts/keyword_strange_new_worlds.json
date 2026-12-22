@@ -16,7 +16,7 @@
 {"card":"Excalbian Gamemaster","variation":"every line under 'Strange new worlds' is read","steps":[{"expect":{"aw":"aw:Excalbian Gamemaster:strange new worlds:read"}}]},
 {"card":"Lieutenant Nyota Uhura","variation":"every line under 'Strange new worlds' is read","steps":[{"expect":{"aw":"aw:Lieutenant Nyota Uhura:strange new worlds:read"}}]},
 {"card":"Deep Space Scan","variation":"every line under 'Strange new worlds' is read","steps":[{"expect":{"aw":"aw:Deep Space Scan:strange new worlds:read"}}]},
-{"card":"Ensign Pavel Chekov","variation":"a line under 'Strange new worlds' with words no reader reads: words:keyword:strange new worlds (a tail)","steps":[{"expect":{"aw":"aw:Ensign Pavel Chekov:strange new worlds:unread"}}]},
+{"card":"Ensign Pavel Chekov","variation":"every line under 'Strange new worlds' is read (trip3: one land per owner from the exiled cards, read/play_from_zone.js perOwner)","steps":[{"expect":{"aw":"aw:Ensign Pavel Chekov:strange new worlds:read"}}]},
 {"card":"The Traveler","variation":"every line under 'Strange new worlds' is read","steps":[{"expect":{"aw":"aw:The Traveler:strange new worlds:read"}}]},
 {"card":"The Destruction of Praxis","variation":"every line under 'Strange new worlds' is read","steps":[{"expect":{"aw":"aw:The Destruction of Praxis:strange new worlds:read"}}]},
 {"card":"Pah-Wraith","variation":"every line under 'Strange new worlds' is read","steps":[{"expect":{"aw":"aw:Pah-Wraith:strange new worlds:read"}}]},

@@ -486,6 +486,13 @@ function read(e, a, def, clause) {
     if (cm && /^that creature'?s controller gains control of one of those lands of their choice(?: and untaps it)?\.?$/.test(s.trim())) {
       const r = { form: 'dmg_pl_land_ctr', kind: cm[1], untap: true, key: 'dmg_pl_land_ctr|' + cm[1] };
       Object.defineProperty(e, 'rd', { value: r, enumerable: false, writable: true, configurable: true }); return r; } }
+  // e3 (The Best of Both Worlds): "Assimilate target nonartifact creature an opponent controls." filed as the reminder's "Assimilate: gain
+  // control of it; it's a Borg artifact creature and loses all other creature types": gain control of that target, for good, and it is
+  // a Borg artifact creature (effects.js gain_control rd.borg); its +1/+1 counter is the put_counter after it
+  { const am = /^(?:[ivx]+ \u2014 )?assimilate (target [a-z ]+?)\.?$/.exec(at.replace(/\s*\([^)]*\)/g, '').trim());
+    if (am && /^assimilate: gain control of it; it'?s a borg artifact creature and loses all other creature types\.?$/.test(s.trim()) && e.target && e.target.object) {
+      const r0 = readWords('gain control of ' + am[1], at, def);
+      if (r0 && !r0.unread && r0.form === 'target') { const r = Object.assign({}, r0, { borg: true, key: 'assim|' + am[1] }); Object.defineProperty(e, 'rd', { value: r, enumerable: false, writable: true, configurable: true }); return r; } } }
   // (T326: "<Name> of <Place>" calls itself by its first name: "Starke" for Starke of Rath)
   const first = (/^([a-z'-]{4,}) of [a-z]/.exec(short) || [])[1];
   const sub = t => { if (nm) t = t.split(nm).join('~'); if (short && short.length > 3) t = t.split(short).join('~'); if (first) t = t.replace(new RegExp('\\b' + first + '\\b', 'g'), '~'); return t; };

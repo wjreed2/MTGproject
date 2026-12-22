@@ -419,6 +419,7 @@ function readAbility(a, def) {
   if (a && /\bbecomes the colou?r or colou?rs of your choice\b/i.test(String(a.text || ''))) a = Object.assign({}, a, { text: String(a.text).replace(/\bbecomes the colou?r or colou?rs of your choice\b/i, 'becomes the color of your choice') });
   if (a.kind === 'static' && EQUIP_MV.test(lc(a.text).trim())) { const ct = (a.effects || []).filter(x => x && x.op === 'change_type');
     if (ct.length === 1) { put(ct[0], { form: 'shape', scope: { k: 'each', filter: { types: ['artifact'], text: 'noncreature, non-Equipment', all: null }, other: false }, dur: { k: 'static' }, sp: { subs: { add: ['equipment'], kind: 'artifact' }, equipMv: true, harm: false, quoted: null }, _t: (a.text || '').length }); return; } }
+  // (e3 Dominating Licid: a cost of several symbols, "{1}{U}{U}, {T}:")
   // trip3 (Tempting Licid; the Licids, Tempest): "{G}, {T}: This creature loses this ability and becomes an Aura enchantment with enchant
   // creature. Attach it to target creature. You may pay {G} to end this effect.": the creature becomes an Aura (cards.js licidForm,
   // Game#licidEnd: its controller may pay to end it, and it is a creature again), the attach beside it is this change's (read/attach.js licid)
@@ -511,6 +512,9 @@ function readAbility(a, def) {
       const al = []; walk(a.effects, x => al.push(x));
       for (const x of al) if (x !== e && x.op === 'choose' && /^choose a land type and a basic land type\.?$/i.test(String(x.text || '').trim())) { x.rdBy = 'change_type'; x.rd = { form: 'by', by: 'change_type' }; }
       put(e, { form: 'land_type_swap', dur: { k: 'eot' }, _t: (a.text || '').length }); continue; }
+    // trip3 (Eliminate the Impossible): "Creatures your opponents control get -2/-0 until end of turn. If any of them are suspected,
+    // they're no longer suspected.": every suspected creature of that group
+    if (e.op === 'change_type' && /^they'?re no longer suspected$/.test(own) && e.condition && /^if any of them are suspected$/i.test(String(e.condition.text || '').trim()) && /\bcreatures your opponents control get\b[^.]*\. if any of them are suspected\b/.test(lc(a.text || ''))) { put(e, { form: 'unsuspect', group: 'opp', condRead: true, _t: (a.text || '').length }); continue; }
     if (e.op === 'change_type' && /^(?:if it'?s suspected, )?it'?s no longer suspected$/.test(own)) { put(e, { form: 'unsuspect', condRead: true, _t: (a.text || '').length }); continue; }
     // T326 (Sparkshaper Visionary): "choose any number of target planeswalkers you control. Until end of turn, they become 3/3 …": the
     // pick step (its targets the shape after it acts on: effects.js 'pick_targets' ctx.last)

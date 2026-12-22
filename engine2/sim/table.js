@@ -1285,7 +1285,7 @@ class Table {
       if (rule === 'only' || rule === 'no') {   // P54g: a blocker filter (read/restriction.js blockerSpec)
         const fit = RS.blimFits(n, (k, v) => k === 'sub' ? F.hasSub(dg, blocker, v) : k === 'kw' ? b.has(v) : k === 'col' ? colourNow(blocker).includes(String(v).toUpperCase())
           : k === 'sup' ? (v === 'legendary' ? !!blocker.def.isLegendary : !!(blocker.def.supertypes && blocker.def.supertypes.has(v))) : k === 'type' ? (dg.isArtifact ? dg.isArtifact(blocker) : blocker.def.types.has(v))
-          : k === 'token' ? !!blocker.isToken : k === 'monarch' ? !!dg.you.monarch : k === 'abil' ? F.hasAbilities(dg, blocker) : false);
+          : k === 'token' ? !!blocker.isToken : k === 'monarch' ? !!dg.you.monarch : k === 'abil' ? F.hasAbilities(dg, blocker) : k === 'mono' ? colourNow(blocker).filter(c => 'WUBRG'.includes(c)).length === 1 : false);
         if (rule === 'only' ? !fit : fit) return false;
       }
     }

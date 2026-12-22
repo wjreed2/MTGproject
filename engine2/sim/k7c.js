@@ -195,6 +195,7 @@ function attacks(g, o) {
 
 /** Cards whose keyword sentences (and every other sentence) a kernel scenario has played: scripts/sim-playtest-k7c-test.js. */
 const VERIFIED = new Set([
+  "Enduring Sliver",   // c5c34c: scripts/sim-part-c5-test.js (outlast {2} on a Sliver: a +1/+1 counter, tapped)
   // fabricate
   "Visionary Augmenter", "Angel of Invention", "Maulfist Squad", "Ambitious Aetherborn", "Marionette Apprentice", "Peema Outrider", "Weaponcraft Enthusiast", "Glint-Sleeve Artisan", "Iron League Steed", "Propeller Pioneer", "Highspire Artisan", "Accomplished Automaton", "Elegant Edgecrafters",
   "Cayth, Famed Mechanist",   // T37: its own fabricate and the one it grants: scripts/sim-part-t37-test.js
@@ -227,6 +228,11 @@ const VERIFIED = new Set([
   "Sam, Loyal Attendant",
   // T305: partner with Haldan (the target player, its controller, searches Haldan into the hand): scripts/sim-part-t305-test.js (three seats)
   "Pako, Arcane Retriever",
+  // trip3: backup 1 on another creature (the counter; "can't be blocked by creatures with power 2 or less" / damage by toughness):
+  // scripts/sim-part-trip3-test.js
+  "Chomping Kavu", "Streetwise Negotiator",
+  // trip3: partner with each other, cast from hand on either seat (its controller searches the other into the hand): scripts/sim-part-trip3-test.js
+  "Blaring Captain", "Blaring Recruiter",
   // c5c34c: partner with Pako, cast from hand (its controller searches Pako into the hand): scripts/sim-part-c5-test.js (three seats, two seats casting)
   "Haldan, Avid Arcanist",
   // T326: partner with Amy Pond, entering off suspend (its controller searches Amy Pond into the hand): scripts/sim-part-t326-test.js (three seats)
