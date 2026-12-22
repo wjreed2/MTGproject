@@ -17122,6 +17122,25 @@ function gyReturn(g, e, ctx) {
     ctx.handGyDone = true;
     return any;
   }
+  // e3 (Split the Spoils; read/reanimate.js 'opp_pile'): the cards the exile before it took, in two piles (the AI evens them, the person
+  // is asked); an opponent (the person names one) chooses the pile put into this player's hand (the AI: the one worth less to this
+  // player), the other goes to the graveyard
+  if (rd.form === 'opp_pile') {
+    if (ctx.announcing) return false;
+    const cs = [].concat(ctx.exiled || ctx.last || []).filter(o => o && o.zone === 'exile' && g.you.exile.includes(o));
+    if (!cs.length) { ctx.last = []; return false; }
+    pileMark(g, ctx); const sp = (g.isHuman && g.pilot.chooseSeparatePiles ? g.pilot.chooseSeparatePiles(g, cs.slice(), g, ctx.src) : null) || pileSplit(g, cs);
+    const a0 = (sp || []).filter(o => cs.includes(o)), b0 = cs.filter(o => !a0.includes(o));
+    const os = g.livingOpps ? g.livingOpps().filter(p => p.game && !p.game.eliminated) : [];
+    const p = os.length > 1 && g.isHuman && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, os, 'chooses which of your piles goes to your hand') || os[0] : os[0], c = p && p.game;
+    const pick = c ? (c.isHuman && c.pilot.choosePile ? c.pilot.choosePile(c, a0, b0, ctx.src, 'their_hand', g) : (pileValue(g, b0) < pileValue(g, a0) ? 1 : 0)) : 0;
+    const take = pick === 1 ? b0 : a0, rest = pick === 1 ? a0 : b0;
+    g.note(`    piles: ${a0.map(o => o.def.name).join(', ') || '(none)'} / ${b0.map(o => o.def.name).join(', ') || '(none)'}; ${c ? c.name : 'nobody'} chooses ${take.map(o => o.def.name).join(', ') || 'the empty pile'} for the hand`);
+    ctx.last = [];
+    for (const o of take) if (o.zone === 'exile') { g.move(o, 'hand'); ctx.last.push(o); }
+    for (const o of rest) if (o.zone === 'exile') g.move(o, 'graveyard');
+    return true;
+  }
   // T326 (Death or Glory; read/reanimate.js 'gy_piles'): this player's creature cards in two piles (the AI evens them, the person is
   // asked); an opponent (the person names one) picks the pile exiled (the one worth more to this player); the other returns
   if (rd.form === 'gy_piles') {

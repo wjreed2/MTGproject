@@ -4060,6 +4060,19 @@ row('The Ruinous Wrecking Crew', () => {
     check('Wrecking Crew X=' + x + ': no gaps', H.skips().length === 0, H.skips());
   }
 });
+console.log('Split the Spoils: up to five permanent cards (not the sorcery) exiled from my graveyard in two piles; an opponent picks the pile for my hand, the other goes back');
+row('Split the Spoils', () => {
+  const gy = ['Hill Giant', 'Gray Ogre', 'Serra Angel', 'Shivan Dragon', 'Divination'];
+  const H = mk({ me: ['Split the Spoils'].concat(gy), op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  for (const n of gy) H.put('me:' + n, 'graveyard');
+  H.put('me:Split the Spoils', 'hand'); const hand0 = g.you.hand.length;
+  H.cast('me:Split the Spoils', { pool: 'GGGGGGG' });
+  const inHand = g.you.hand.filter(o => gy.includes(o.def.name)).map(o => o.def.name), inGy = g.you.graveyard.filter(o => gy.includes(o.def.name)).map(o => o.def.name);
+  check('Split the Spoils: nothing stays exiled', g.you.exile.filter(o => gy.includes(o.def.name)).length === 0, g.you.exile.map(o => o.def.name));
+  check('Split the Spoils: some cards to hand, the rest back in the graveyard (four permanent cards and a sorcery)', inHand.length >= 1 && inHand.length + inGy.length === 5 && inGy.includes('Divination'), [inHand, inGy]);
+  check('Split the Spoils: the piles are noted', H.log(/piles: .* chooses .* for the hand/).length === 1, H.log(/pile/));
+  check('Split the Spoils: no gaps', H.skips().length === 0, H.skips());
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

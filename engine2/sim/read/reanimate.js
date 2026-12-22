@@ -114,6 +114,10 @@ function read(e, a, def, cl) {
         for (const y of ltb.sub || []) if (y) y.rdBy = 'reanimate';
         return (e.rd = { key, own: lc(e.text).replace(/\.$/, ''), form: 'noted_down', gy: true, pt: nm[1] + '/' + nm[2], trig });
       } } }
+  // e3 (Split the Spoils): "Exile up to five target permanent cards from your graveyard and separate them into two piles. An opponent
+  // chooses one of those piles. Put that pile into your hand and the other into your graveyard.": the cards that exile took, split by
+  // their owner, the pile an opponent chooses to the hand, the other back to the graveyard (effects.js gyReturn 'opp_pile')
+  if (lc(e.text).replace(/\.$/, '').trim() === 'put that pile into your hand and the other into your graveyard' && /\bfrom your graveyard and separate them into two piles\. an opponent chooses one of those piles\. put that pile into your hand\b/.test(lc((a && a.text) || (def && def.text) || ''))) return (e.rd = { key, own: 'put that pile into your hand and the other into your graveyard', form: 'opp_pile' });
   if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {
     walkAbility(a, def);
     if (e.rd && e.rd.key === key) return e.rd;
