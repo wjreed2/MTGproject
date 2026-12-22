@@ -35,6 +35,9 @@ function interpretText(text) {
   eat(/\bfrom defending player'?s graveyard\b/g, (g, o, src, ref) => { const d = defendingGame(g, src, ref); return !!d && d !== 'many' && o.zone === 'graveyard' && (o.owner || o.home || g) === d; });
   // trip3 (Siege Dragon: "each creature without flying that player controls", filed as "…, controlled by defending player"): the
   // player the source attacks (defendingGame)
+  // trip3 (Fire Nation Salvagers: "… deal combat damage to a player, put target creature or Vehicle card from that player's graveyard onto
+  // the battlefield under your control"): "that player" is the one dealt damage, an opponent: a card in another player's graveyard
+  eat(/\s*from that player'?s graveyard$/g, (g, o, src) => o.zone === 'graveyard' && (o.owner || o.home || g) !== ((src && src.home) || g));
   eat(/,? controlled by defending player$/g, (g, o, src, ref) => { const d = defendingGame(g, src, ref); return !!d && d !== 'many' && (o.home || g) === d; });
   // trip3 (Slitherwisp): "another spell that has flash": read as "with flash" (a single keyword the card has)
   rest = rest.replace(/\bthat has (flash|flying|haste|trample|vigilance|lifelink|deathtouch|menace|reach|first strike|double strike|cycling|convoke)$/, 'with $1');
@@ -285,6 +288,8 @@ function interpretText(text) {
     if (a === 'all') return b === 'all' || b.length > 0; if (b === 'all') return a.length > 0;
     return a.some(x => b.includes(x)); });
   eat(/\bwith no abilities\b/g, (g, o) => !hasAbilities(g, o));   // T326 (Jasmine Boreal of the Seven)
+  // trip3 (Bloodbond March): "all cards with the same name as that spell": the spell the event is about (ref)
+  eat(/\bwith the same name as that spell\b/g, (g, o, src, ref) => !!ref && !!ref.def && o.def.name === ref.def.name);
   eat(/\bwith the same name as that creature\b/g, (g, o, src) => !!src && o.def.name === src.def.name);   // Mirror Box: src is the creature pumped
   // T278: "target creature with the same name as this creature" (the quoted ability of a clone's exception, Evil Twin, Callidus
   // Assassin): the source's name as it is now, which is the copied name (707.2)
@@ -375,6 +380,14 @@ function interpretText(text) {
   // "Whenever you cast a kicked spell": it was cast with its kicker paid (Game#cast records the times on obj.kicked).
   eat(/\bkicked\b/g, (g, o) => (o.kicked || 0) > 0);
   eat(/\b(?:up to )?x target\b/g, null);   // "Tap X target creatures": the count is the effect's
+  // trip3 (Dual Nature: "When this enchantment leaves the battlefield, exile all tokens created with this enchantment"): the tokens
+  // this source made during its stint on the battlefield (the one just ended, once it has left: effects.js src_tokens)
+  eat(/^tokens created with (?:this (?:enchantment|artifact|permanent|creature)|it|~)$/, (g, o, src) => {   // (Arcane Artisan: "with it")
+    if (!src || !o.isToken || o.madeBySrc !== src) return false;
+    const was = src.zone === 'battlefield' ? src.moves || 0 : src.lki ? src.lki.moves - 1 : null;
+    return was != null && o.madeBySrcMoves === was;
+  });
+  eat(/\bone or more target\b/g, null);   // trip3 (Touch of Darkness: "One or more target creatures become black"): the count is the effect's
   eat(/\b(?:(?:that )?you|but) don'?t own\b/g, (g, o) => !!(o.stolen || (o.ownerCard && o.ownerCard.h && o.ownerCard.h !== (o.home || g))));   // T20: a permanent another player owns (Arvinox: a stand-in, Game#borrow)
   eat(/\b(?:that (?:was|were) )?put there from (?:their|your|its owner'?s|that player'?s) library this turn\b/g, (g, o) => !!o.fromLibTurn && o.fromLibTurn === (g.table ? g.table.turnId() : g.turnKey));   // T20 (Captain N'ghathrod)
   // T20: "target creature that has an activated ability with {T} in its cost" (Magewright's Stone): mana abilities are activated abilities too (605.1a)
@@ -455,11 +468,16 @@ function interpretText(text) {
   eat(/,? or (?:a )?cop(?:y|ies) (?:thereof|of (?:it|one|that spell))\b/g, null);
   // T217: "Equipment, instant, or sorcery card" (Thor, God of Thunder), "artifact, instant, or sorcery card": a card of ANY of the
   // listed card types / subtypes (the whole filter text is that list, one card)
-  { const lm = /^\s*(?:an? )?((?:[a-z]+, )+or [a-z]+) cards?\s*$/.exec(rest);
+  // (trip3 Relic Amulet: "an instant, sorcery, or Wizard spell": the same list of a spell)
+  { const lm = /^\s*(?:an? )?((?:[a-z]+, )+or [a-z]+) (?:cards?|spells?)\s*$/.exec(rest);
     const CT = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'instant', 'sorcery', 'battle', 'kindred'];
     const ws = lm ? lm[1].split(/,? or |, /).map(x => x.trim()).filter(Boolean) : [];
     if (lm && ws.length >= 3 && ws.every(x => CT.includes(x) || require('./read/filter').isSub(x))) {
       rest = ' '; preds.push((g, o) => ws.some(x => CT.includes(x) ? o.def.types.has(x) : (o.zone === 'battlefield' ? hasSub(g, o, x) : o.def.subLc.includes(x)))); } }
+  // trip3 (Airlift Chaplain): "a Plains card or a creature card with mana value 3 or less" (the whole filter text): one of a subtype or card
+  // type, or of the second card type with that mana value or less
+  { const am = /^\s*(?:an? )?([a-z]+) card or (?:an? )?(artifact|creature|enchantment|instant|sorcery|land|planeswalker) card with mana value (\d+) or less\s*$/.exec(rest);
+    if (am) { const w1 = am[1], t2 = am[2], n = +am[3]; rest = ' '; preds.push((g, o) => o.def.types.has(w1) || (o.def.subLc || []).includes(w1) || (o.def.types.has(t2) && (o.def.mv || 0) <= n)); } }
   // c5c34c (Opportunistic Dragon): "target Human or artifact an opponent controls": a subtype or a card type, either one (the
   // whole filter text is the two words; the controller is the data's)
   { const tm = /^\s*(?:an? )?([a-z]+) or ([a-z]+)\s*$/.exec(rest);
@@ -777,7 +795,8 @@ function interpretText(text) {
     return all.length === 1 && (src && /single creature you control/.test(key) ? all[0].home === g && g.isCreature(all[0]) : all[0] === src);
   });                                                     // what is left of the cards just looked at          // who chooses, not what qualifies
   // (T201: the data may keep it without "with": Doran, Besieged by Time's "Each creature spell you cast with toughness greater than its power")
-  if (/(?:\bwith |^)toughness greater than its power\b/.test(key)) { preds.push((g, o) => { const ch = g.chars(o); return ch.toughness > ch.power; }); rest = rest.replace(/(?:\bwith |^)toughness greater than its power\b/, ' '); }
+  // trip3 (The Kingpin of Crime): "creatures you control with toughness greater than their power"
+  if (/(?:\bwith |^)toughness greater than (?:its|their) power\b/.test(key)) { preds.push((g, o) => { const ch = g.chars(o); return ch.toughness > ch.power; }); rest = rest.replace(/(?:\bwith |^)toughness greater than (?:its|their) power\b/, ' '); }
   if (/(?:\bwith |^)power greater than its toughness\b/.test(key)) { preds.push((g, o) => { const ch = g.chars(o); return ch.power > ch.toughness; }); rest = rest.replace(/(?:\bwith |^)power greater than its toughness\b/, ' '); }
   // T326: "artifacts without mana abilities" (Midnight Arsonist): none of its mana abilities, granted and inherited ones included
   // T326: "target land with an activated ability that isn't a mana ability" (Ravager Wurm): one of its own printed activated
@@ -2136,6 +2155,10 @@ function quantity0(g, n, ctx, dflt) {
       } }
     // T216 (read/set_pt.js): "cards in all graveyards" filed as a graveyard count: every player's graveyard at the table
     if (of.allGy && of.zone === 'graveyard') { const sub = Object.assign({}, of, { allGy: undefined, controller: null, all: undefined }); return (g.table ? g.table.games : [g]).reduce((s, h) => s + h.you.graveyard.filter(o => matches(h, sub, o, ctx && ctx.src)).length, 0); }
+    // trip3 (Lumbering Battlement: "gets +2/+2 for each card exiled with it"): the cards in any exile its own exile marked (or holds
+    // until it leaves: src.exileUntil)
+    if (/^cards? exiled with (?:it|this creature|~)$/i.test(String(of.text || '').trim()) && ctx && ctx.src) { const sc = ctx.src;
+      return (g.table ? g.table.games : [g]).reduce((n, h) => n + h.you.exile.filter(o => o.exiledWith === sc || (sc.exileUntil || []).some(u => (u.o || u) === o)).length, 0); }
     let k = select(g, of, ctx && ctx.src, ctx && ctx.evt && ctx.evt.obj).length;
     // "…for each creature on the battlefield": everyone's, at a table.
     // (T326 day A: "face-down creatures on the battlefield", Ixidron: the words say every player's too)
@@ -2392,6 +2415,8 @@ function quantity0(g, n, ctx, dflt) {
     if ((q = /^for each unspent (white|blue|black|red|green) mana you have$/.exec(ft))) return g.you.pool.filter(u => String(u) === DEVOTION[q[1]]).length;   // (T122: a unit may carry a record)
     if (/^(?:equal to )?the number of attacking creatures you control$/.test(ft)) return g.bf.filter(o => o.attacking && g.isCreature(o)).length;
     if (/^(?:equal to )?the number of attacking creatures$/.test(ft)) return (g.table ? g.table.games : [g]).filter(h => !h.eliminated).reduce((n, h) => n + h.bf.filter(o => o.attacking && h.isCreature(o)).length, 0);   // (t326 Lightmine Field: any player's)   // Mishra, Claimed by Gix ("whenever you attack")
+    // trip3 (Siani, Eye of the Storm): "the number of attacking creatures with flying" (only the active player attacks)
+    if (/^the number of attacking creatures with flying$/.test(ft)) return g.bf.filter(o => o.attacking && g.isCreature(o) && g.hasKw(o, 'flying')).length;   // Mishra, Claimed by Gix ("whenever you attack")
     if (/^the total power of attacking creatures$/.test(ft)) return ((g.combat && g.combat.attackers) || []).reduce((k, o) => k + Math.max(0, g.chars(o).power), 0);
     if (/^(?:for each |the number of )colou?rs? among permanents you control$/.test(ft)) return new Set(g.bf.flatMap(o => o.def.colors || [])).size;
     if (/^twice that (much|many)$/.test(ft)) { const v = ctx && ctx.amount != null ? ctx.amount : evt && evt.amount != null ? evt.amount : null; return v == null ? null : 2 * v; }
@@ -3309,7 +3334,9 @@ function evalRd(g, rd, ctx, src) {
         case 'inst_sorc': return (g.you.instSorcSpellsThisTurn || 0) >= rd.n + (rd.other && !(ctx && ctx.beforeCast) ? 1 : 0);
         case 'crime': return g.crimeKey === (g.table ? g.table.turnId() : g.turnKey);   // Game: set as a spell or ability of yours targets an opponent or what they have
         case 'land_entered': return g.landEnteredKey === (g.table ? g.table.turnId() : g.turnKey);   // Game#move
-        case 'entered_kind': { const hit = h => { const L = h.enteredLog; return !!L && L.key === (h.table ? h.table.turnId() : h.turnKey) && L.list.some(x => x.types.includes(rd.type) && (!rd.other || x.o !== src)); };
+        case 'opp_countered_cr': return g.oppCounteredCrKey === (g.table ? g.table.turnId() : g.turnKey);   // trip3 (Summoning Trap): Table#counter
+        case 'opp_destroyed_nc': return g.oppDestroyedNcKey === (g.table ? g.table.turnId() : g.turnKey);   // trip3 (Cobra Trap): Game#destroy
+        case 'entered_kind': { const hit = h => { const L = h.enteredLog; return !!L && L.key === (h.table ? h.table.turnId() : h.turnKey) && L.list.some(x => (rd.faceDown ? x.fd : x.types.includes(rd.type)) && (!rd.other || x.o !== src)); };   // (trip3 Tunnel Tipster rd.faceDown: a face-down creature, whatever its card)
           return rd.opp ? (g.livingOpps ? g.livingOpps() : []).some(p => p.game && hit(p.game)) : hit(g); }   // (T326 Baloth Cage Trap: rd.opp, an opponent's)   // T31: Game#move enteredLog   // Game#move
         // ---- P33d (new turn memory)
         case 'descended': return g.turnLog('gyPerm').length > 0;

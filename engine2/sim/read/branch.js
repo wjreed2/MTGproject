@@ -154,7 +154,7 @@ const READ = [
   // c5c34c (Shilgengar): "If you sacrificed an Angel this way": the creature sacrificed to pay the cost (filter.js sac_sub, as it last existed)
   [/^if you sacrificed an? ([a-z]+) this way$/, m => ({ k: 'sac_sub', word: m[1] })],
   // c5c34c (Ox of Agonas): the data's bare condition "escapes" for "This creature escapes with a +1/+1 counter on it": it escaped (as "if it escaped")
-  [/^escapes$/, () => ({ k: 'paid', what: 'escaped', neg: false })],
+  [/^(?:when it )?escapes$/, () => ({ k: 'paid', what: 'escaped', neg: false })],   // (trip3 Phoenix of Ash: "when it escapes")
   // c5c34c (Visions of Ruin): "when cast via flashback" (a cost cut "to cast this way"): cast from the graveyard (filter.js via_gy)
   [/^when cast via flashback$/, () => ({ k: 'via_gy' })],
   // c5c34c (Carnage, Crimson Chaos: mayhem's "if you discarded this card this turn", Game#discard obj.discardKey)
@@ -492,6 +492,8 @@ const READ = [
   // condition of its own, both read (an unread second half leaves the whole unread)
   // t326 (Happily Ever After): "if A, B, and C" where each part reads on its own: all three
   [/^if ([^,]+), ([^,]+),? and ([^,]+)$/, m => { const ps = [m[1], m[2], m[3]].map(x => readText('if ' + x.replace(/^if /, ''))); return ps.every(p => p && p.k && p.k !== 'text') ? { k: 'and', parts: ps } : null; }],
+  // trip3 (Creakwood Safewright): "if there is an Elf card in your graveyard and this creature has a -1/-1 counter on it": both
+  [/^if (there (?:is|are) .+ in your graveyard) and this creature has an? ([a-z+\/0-9-]+) counter on it$/, m => { const a = readText('if ' + m[1]); return a.k !== 'text' ? { k: 'and', parts: [a, { k: 'counters', who: 'self', kind: m[2], cmp: '>=', n: 1 }] } : null; }],
   [/^if (the gift was promised|the gift wasn'?t promised) and (.+)$/, m => { const a = readText('if ' + m[1]), b = readText('if ' + m[2]); return a.k === 'paid' && b.k !== 'text' ? { k: 'and', parts: [a, b] } : null; }],
   [/^if you didn'?t cast it from your hand$/, () => ({ k: 'cast_from', zone: 'hand', neg: true, own: true })],
   [/^if you cast it from anywhere other than your hand$/, () => ({ k: 'cast_from', zone: 'hand', neg: true, own: true, cast: true })],   // c5 (Alex Wilder, Runaway): cast, and not from hand
@@ -744,6 +746,12 @@ const READ = [
   // T31: "as long as an artifact entered the battlefield under your control this turn" (Sentinel Sarah Lyons), "if you had a creature
   // enter …": Game#move enteredLog ("another creature": the P33 'entered' reading below, Saddled Rimestag)
   [/^(?:if|as long as) you had (an?) (creature|artifact) enter the battlefield under your control this turn$/, m => ({ k: 'turn', what: 'entered_kind', type: m[2], other: false })],
+  // trip3 (Summoning Trap): its alternative cost's condition (Table#counter oppCounteredCrKey)
+  [/^if a creature spell you cast this turn was countered by a spell or ability an opponent controlled$/, () => ({ k: 'turn', what: 'opp_countered_cr' })],
+  // trip3 (Cobra Trap): its alternative cost's condition (Game#destroy oppDestroyedNcKey)
+  [/^if a noncreature permanent under your control was destroyed this turn by a spell or ability an opponent controlled$/, () => ({ k: 'turn', what: 'opp_destroyed_nc' })],
+  // trip3 (Tunnel Tipster): "if a face-down creature entered the battlefield under your control this turn" (Game#move enteredLog fd)
+  [/^(?:if|as long as) a face-down creature entered the battlefield under your control this turn$/, () => ({ k: 'turn', what: 'entered_kind', type: 'creature', faceDown: true, other: false })],
   [/^(?:if|as long as) an? (creature|artifact) entered the battlefield under your control this turn$/, m => ({ k: 'turn', what: 'entered_kind', type: m[1], other: false })],
   [/^if an opponent had an? (creature|artifact) enter the battlefield under their control this turn$/, m => ({ k: 'turn', what: 'entered_kind', type: m[1], other: false, opp: true })],   // T326 (Baloth Cage Trap)
   // e2 (Master's Manufactory): "if this artifact or another artifact entered the battlefield under your control this turn": the same (it is one)
