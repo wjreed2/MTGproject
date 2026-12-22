@@ -142,6 +142,9 @@ function read(e, a, def, cl) {
   // e2 (Sivriss, Nightmare Speaker): the return inside "For each opponent, you mill a card, then return that card from your graveyard to
   // your hand unless that player pays 3 life": the for-each's (read/repeat_for_each.js 'opp_mill_return'), its condition too
   if (!own && e.op === 'return_from_gy' && /\bfor each opponent, you mill a card, then return that card from your graveyard to your hand unless that player pays \d+ life\b/.test(lc(a && a.text))) return (e.rd = { key, own, form: 'by', by: 'repeat_for_each', condRead: true });
+  // t326 (Elspeth's Devotee): "search your library and/or graveyard for a card named …, reveal it, and put it into your hand": the data adds a
+  // return "if the card is found in your graveyard"; the search beside it looks in both zones and puts the card into the hand (read/search_library.js zones)
+  if (!own && e.op === 'return_from_gy' && a && /^if the card is found in your graveyard\.?$/.test(lc(e.condition && e.condition.text).trim()) && (a.effects || []).some(x => x && x.op === 'search_library' && /\bsearch your library and\/or graveyard for\b/.test(lc(x.text || a.text || '')))) return (e.rd = { key, own, form: 'by', by: 'search_library', condRead: true });
   // t326 (Harvest Wurm): "sacrifice it unless you return a basic land card from your graveyard to your hand": the payment of the
   // sacrifice's "unless" (effects.js runList pays it, read/branch.js unlessPick gy_hand), not a step of its own (as Anurid Scavenger's tuck)
   if (!own && e.op === 'return_from_gy' && a) { const um = /\bsacrifice (?:it|this creature|~) (unless you return an? (?:basic )?(?:land|creature|artifact|enchantment) card from your graveyard to your hand)\b/.exec(lc(a.text || ''));

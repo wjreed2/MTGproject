@@ -22525,11 +22525,15 @@ function runList0(g, list, ctx) {
     const tax = e.op === 'counter_spell' ? counterTax(g, e, ctx) : otax && otax.k === 'opp_tax' ? { n: null, per: otax.per } : !(e.rd && e.rd.condRead) && !csSub && !(e.op === 'repeat_for_each' && rfeOf(e, ctx).form === 'unless_each') && oppTax(g, e, ctx);   // (e2: Lim-Dûl's Hex's each player pays or not, its own form)     // (a condition a part's reader owns is not a tax: Flay, read/discard.js)   // (a counter's tax is read/counter_spell.js's rd.unless)
     // trip3 (Sabertooth Cobra): "The player gets another poison counter at the beginning of their next upkeep unless they pay {2} before
     // that step": a delayed trigger at that player's own next upkeep (603.7); the payment is asked then (no step comes between)
-    if (tax && !ctx.announcing && ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead && ctx.evt.opp.game && e.op === 'put_counter' && /\bat the beginning of their next upkeep unless they pay \{\d+\} before that step\b/i.test(String(e.text || '')) && !ctx.upkeepTaxNow) {
-      const opp = ctx.evt.opp, n = tax.n, ctx2 = Object.assign(Object.create(Object.getPrototypeOf(ctx)), ctx, { upkeepTaxNow: true });
-      const f = g.delayed(() => { if (g.eliminated || g.over || opp.dead) return; if (g.oppPays(opp, n, { kind: 'other', src: ctx.src, effect: e, by: g })) return; runList(g, [Object.assign({}, e, { condition: null })], ctx2); }, ctx.src, 'At the beginning of that player\'s next upkeep');
+    /* (t326 Nafs Asp, Glass Asp: "… loses N life at the beginning of their next draw step unless they pay {M} before that step": the same at
+       that player's next draw step, Game atDraw; read/lose_life.js drawTax) */
+    const drawTx = e.op === 'lose_life' && !!(e.rd && e.rd.drawTax) && /\bat the beginning of their next draw step unless they pay \{\d+\} before that (?:draw )?step\b/i.test(String(e.text || '') + ' ' + String((e.condition && e.condition.text) || ''));
+    if ((tax || drawTx) && !ctx.announcing && ctx.evt && ctx.evt.opp && !ctx.evt.opp.dead && ctx.evt.opp.game && (drawTx || (e.op === 'put_counter' && /\bat the beginning of their next upkeep unless they pay \{\d+\} before that step\b/i.test(String(e.text || '')))) && !ctx.upkeepTaxNow) {
+      const opp = ctx.evt.opp, n = tax ? tax.n : (oppTax(g, e, ctx) || {}).n, ctx2 = Object.assign(Object.create(Object.getPrototypeOf(ctx)), ctx, { upkeepTaxNow: true });
+      const f = g.delayed(() => { if (g.eliminated || g.over || opp.dead) return; if (g.oppPays(opp, n, { kind: 'other', src: ctx.src, effect: e, by: g })) return; runList(g, [Object.assign({}, e, { condition: null })], ctx2); }, ctx.src, drawTx ? 'At the beginning of that player\'s next draw step' : 'At the beginning of that player\'s next upkeep');
+      if (drawTx) (opp.game.atDraw = opp.game.atDraw || []).push(f); else
       (opp.game.atUpkeep = opp.game.atUpkeep || []).push(f);
-      g.note(`    delayed trigger: ${opp.game.name} gets another counter at their next upkeep unless they pay {${n}}`);
+      g.note(drawTx ? `    delayed trigger: ${opp.game.name} loses life at their next draw step unless they pay {${n}}` : `    delayed trigger: ${opp.game.name} gets another counter at their next upkeep unless they pay {${n}}`);
       ctx.prevDid = true; continue;
     }
     taxBlk: if (tax) {

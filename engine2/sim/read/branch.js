@@ -426,6 +426,7 @@ const READ = [
   // the kind named (read/discard.js cardKind; "card": not a token). filter.js evalRd 'way'.
   // T211: "If an enchantment was destroyed this way" (Shredder's Technique): what the destroy before it put into a graveyard, of
   // that kind (ctx.died; filter.js evalRd 'way' v 'died')
+  [/^if (?:this creature|~) is destroyed this way$/, () => ({ k: 'way', v: 'died', self: true })],   // t326 (Cosmic Horror: the source itself, destroyed by the step before)
   [/^(?:then )?if an? (non)?([a-z]+)( card)? was destroyed this way$/, m => { const kind = require('./discard').cardKind((m[1] || '') + m[2]); return kind ? { k: 'way', v: 'died', kind, card: !!m[3] } : null; }],
   [/^if no ([a-z]+) cards (?:were|are) revealed this way$/, m => { const r = wayOf(m[1] + ' card', 'revealed'); return r && r.k === 'way' ? Object.assign(r, { none: true }) : null; }],   // T326 (Haunting Imitation)
   [/^(?:then )?(?:if|when) (?:at least one |one or more |an? )?([a-z0-9 ,-]+?) (?:is|was|are|were) (put into (?:a|your|their) graveyard|put into exile|exiled|revealed|sacrificed|dealt damage) this way$/, m => wayOf(m[1], m[2])],
@@ -789,6 +790,7 @@ const READ = [
   [/^if (?:at least one |an? )([a-z ,-]+?) card (?:is|was) milled this way$/, m => (require('./discard').cardKind(m[1]) ? { k: 'milled', kind: m[1] } : null)],
   // (T326 Aether Rift: "If you discard a creature card this way", the present tense)
   [/^if you discard(?:ed)? an? (non)?(land|creature|artifact|instant|sorcery|enchantment)? ?card(?: this way)?$/, m => ({ k: 'discarded', neg: !!m[1], type: m[2] || null })],
+  [/^if (?:that player|they) discards? an? (non)?(land|creature|artifact|instant|sorcery|enchantment)? ?card this way$/, m => ({ k: 'discarded', neg: !!m[1], type: m[2] || null })],   // t326 (Lumengrid Augur: the target player's discard of the step before, ctx.discarded)
   // T326: "If the discarded card was an artifact card" (Leonardo da Vinci), "a Zombie card" (Necromancer's Stockpile): the card the
   // step before (or the cost) discarded, of that kind (read/discard.js cardKind; filter.js 'discarded' rd.kind)
   [/^if the discarded card was an? ([a-z][a-z ]*?) card$/, m => { const kind = require('./discard').cardKind(m[1]); return kind && Object.keys(kind).length ? { k: 'discarded', last: true, kind } : null; }],

@@ -131,6 +131,9 @@ function read(e, a, def, cl) {
   // e3 (Musician): '… If it doesn't have "At the beginning of your upkeep, destroy this creature unless you pay {1} for each music counter
   // on it," it gains that ability.': the granted destroy's words, the payment its condition (effects.js runList0 "for each")
   { const mq = !ownDestroys && /\bif it doesn'?t have "at the beginning of your upkeep, (destroy this creature) unless you pay (?:\{\d+\})+ for each [a-z]+ counter on it,?" it gains that ability\.?$/.exec(lc(at)); if (mq && /^unless you pay /.test(lc(e.condition && e.condition.text))) cl = mq[1]; }
+  // t326 (Cosmic Horror): "At the beginning of your upkeep, destroy this creature unless you pay {3}{B}{B}{B}": the payment is the effect's
+  // condition (effects.js runList0 pays it); the destroy is the words before it
+  { const sq = !ownDestroys && /^(destroy this creature) unless you pay (?:\{[^}]+\})+$/.exec(lc(cl || '').trim().replace(/\.$/, '')); if (sq && /^unless you pay /.test(lc(e.condition && e.condition.text))) cl = sq[1]; }
   const words = (ownDestroys ? own : lc(cl || own)).replace(/\.$/, '');
   const rd = { key, own, words, form: null };
   e.rd = rd;

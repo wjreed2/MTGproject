@@ -12972,7 +12972,7 @@ class Game {
     this._phase('draw');
     // "Skip your draw step."
     if (this.skipsStep('draw')) this.note('draw step skipped');
-    else { this.emit('draw_step'); this.draw(1, { drawStep: true }); this._othersDraw(); this.drainDraw(); }
+    else { this.emit('draw_step'); this.draw(1, { drawStep: true }); this._othersDraw(); this.drainDraw(); if (this.atDraw && this.atDraw.length) this.runAt(this.atDraw); }   /* (t326 Nafs Asp: "at the beginning of their next draw step", Game atDraw) */
     this.flush();
     if (this.over) return;
     this.phaseQ = ['combat', 'main2'];                                           // the phases after main 1 (500.8); extra ones go in as main 1 makes them
@@ -13128,7 +13128,7 @@ class Game {
     if (this.over) return;
     this._phase('draw');
     if (this.skipsStep('draw')) this.note('draw step skipped');
-    else { this.emit('draw_step'); this.draw(1, { drawStep: true }); this._othersDraw(); this.drainDraw(); }
+    else { this.emit('draw_step'); this.draw(1, { drawStep: true }); this._othersDraw(); this.drainDraw(); if (this.atDraw && this.atDraw.length) this.runAt(this.atDraw); }   /* (t326 Nafs Asp: "at the beginning of their next draw step", Game atDraw) */
     this.flush();
   }
   /**

@@ -3149,6 +3149,7 @@ function evalRd(g, rd, ctx, src) {
       if (!rec) return ctx.prevDid === false ? false : undefined;   // the step did nothing; no record at all: unread at use
       const RDI = require('./read/discard');
       if (rd.v === 'countered_ab') return rec.some(o => !!o && !!o.def);
+      if (rd.self) { const s = src || ctx.src; return !!s && rec.includes(s); }   // t326 (Cosmic Horror: "if this creature is destroyed this way")
       // P33h: "a creature you controlled [or a token] was destroyed this way": its controller as it was destroyed (603.10a)
       if (rd.yours) return rec.some(o => !!o && !!o.def && ((rd.orToken && o.isToken) || ((ctx.diedCtl && ctx.diedCtl.get(o)) || o.home || o.controller) === g) && (rd.orToken && o.isToken ? true : RDI.fits(o, rd.kind)));
       if (rd.min) return rec.filter(o => !!o && !!o.def && (!rd.card || !o.isToken) && RDI.fits(o, rd.kind)).length >= rd.min;   // T326 (Long Rest): "eight or more cards"
