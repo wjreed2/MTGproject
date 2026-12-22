@@ -565,8 +565,10 @@ function interpretText(text) {
   // "Destroy all creatures that aren't of the chosen type" (Kindred Judgment, Crippling Fear): the rest.
   eat(/\b(?:that|which) (?:aren'?t|isn'?t|are not|is not) of the chosen type\b|\bnot of the chosen type\b/g, (g, o, src) => { const t = (src && src.chosenType) || g.chosenType; return !t || !o.def.subLc.includes(t); });
   eat(/\bof that (?:creature )?type\b/g, (g, o, src) => { const t = (src && src.chosenType) || g.chosenType; return !!t && (o.zone === 'battlefield' ? hasSub(g, o, t) : o.def.subLc.includes(t) || !!o.def.changeling); });   // "choose a creature type. Other permanents … of that type" (Selfless Safewright)
-  eat(/\bof the chosen type\b|\bof the chosen creature type\b|\bchosen type\b/g, (g, o, src) => { if (src && src.chosenCardType && !src.chosenType) return !!(o.def.types && o.def.types.has(src.chosenCardType));   // P48b: a card type chosen as it entered (Cloud Key, Archon of Valor's Reach, Stenn)
-    const t = (src && (src.chosenType || (src.chosenLandType && o.def && (o.def.isLand || (g.isLandObj && o.zone === 'battlefield' && g.isLandObj(o))) ? src.chosenLandType : null))) || g.chosenType; return !!t && (o.zone === 'battlefield' ? hasSub(g, o, t) : o.def.subLc.includes(t) || !!o.def.changeling); });   // P48: a changeling is every type (702.73a)
+  eat(/\bof the chosen type\b|\bof the chosen creature type\b|\bchosen type\b/g, (g, o, src) => { if (src && src.chosenCardType && !src.chosenType) return !!(o.def.types && o.def.types.has(src.chosenCardType));
+    // (e3, Roots of Life: a basic land type chosen as it entered, for a land)
+    if (src && src.chosenLandType && !src.chosenType && o.def.isLand) return hasSub(o.home || g, o, src.chosenLandType);   // P48b: a card type chosen as it entered (Cloud Key, Archon of Valor's Reach, Stenn)
+    const t = (src && src.chosenType) || g.chosenType; return !!t && (o.zone === 'battlefield' ? hasSub(g, o, t) : o.def.subLc.includes(t) || !!o.def.changeling); });   // P48: a changeling is every type (702.73a)
   // P48b: "… the chosen opponent controls" (Canker Abomination, Call to Arms, Skyshroud War Beast): the player its source chose as it entered (obj.chosenPlayer)
   eat(/\b(?:that |which )?the chosen (?:opponent|player) controls\b/g, (g, o, src) => { const P = src && src.chosenPlayer, pg = P && (P.game || P); return !!pg && (o.home || g) === pg; });
   // P48c: "with / without mana value of the chosen quality" (Ashling's Prerogative, Gollum), "with mana value of that quality (odd or even)" (Twins of Discord): src.chosenParity; none held: nothing fits
@@ -1595,6 +1597,8 @@ function ownAmount(g, r, ctx) {
   // T47: a sum of two parts (read/amount.js sumPart), each counted as its own amount
   if (r.what === 'sum') { if (r.unread) return null; let k = 0; for (const [i, p] of r.parts.entries()) { const v = ownAmount(g, p, ctx); if (v == null) return null; k = r.agg === 'max' ? (i ? Math.max(k, v) : v) : k + (r.neg && r.neg[i] ? -v : v); } return k; }   // (T310 agg 'max': 'whichever is greater')   // (T79 neg: '<count> minus <count>')
   // T47: the distinct values among permanents (ppFamily nouns): mana values, powers, colours, card types, basic land types
+  // e3 (Kianne): the different mana values among the nonland cards you own in exile with that kind of counter on them
+  if (r.what === 'count' && r.count === 'exile_ctr_mv') return new Set(g.you.exile.filter(o => !o.def.isLand && ((o.counters || {})[r.kind] || 0) > 0 && !(o.home && o.home !== g)).map(o => o.def.mv || 0)).size;
   if (r.what === 'count' && r.count === 'distinct') {
     let h = g; if (r.who !== 'you') { const p = ctx && ctx.tpNow; h = p ? (p.self ? g : p.opp && p.opp.game) : ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game; }
     if (!h) return null;
@@ -2502,7 +2506,20 @@ function evalRd(g, rd, ctx, src) {
       if (ctx) ctx.helixOther = other || null;
       return !!other;
     }
-    case 'gy_tax_rider': return false;   // c5c34c (Mavinda: the rider is the cast's, Game#spellCost gyTaxUnlessOwn)
+    case 'gy_tax_rider': return false;
+    case 'retarget_cr': return true;
+    case 'grant_new': return true;
+    case 'opp_vol_hand': {   // e3 (Distant Memories): each opponent in turn order may have you put the card it exiled into your hand (the AI: a land or a cheap card, else it lets you draw)
+      if (!ctx || ctx.announcing) return false;
+      if (ctx.oppVolHand !== undefined) return ctx.oppVolHand;
+      const c = [].concat(ctx.last || [], ctx.exiled || []).find(o => o && o.def && o.zone === 'exile');
+      const T = g.table, order = T ? (() => { const at = Math.max(0, T.games.indexOf(T.active)); return T.games.slice(at).concat(T.games.slice(0, at)).filter(h => h !== g && !h.eliminated && !h.dead); })() : [];
+      let who = null;
+      if (c) for (const h of order) { const yes = h.isHuman ? (h.pilot.chooseMay ? h.pilot.chooseMay(h, ctx, `have ${g.name} put ${c.def.name} into their hand (else they draw three cards)`) !== false : false) : (!!c.def.isLand || (c.def.mv || 0) <= 2); if (yes) { who = h; break; } }
+      if (who) g.note(`    ${who.name} has ${g.name} put ${c.def.name} into their hand`); else g.note('    no opponent does');
+      ctx.oppVolHand = !!who; ctx.prevDid = !!who; ctx.volunteered = who;
+      return !!who;
+    }   // e3 (Musician): the grant's own check (effects.js grant_ability onlyNew)   // e3 (Meddle): the retarget step's own (effects.js crOnly: only such a spell, only to a creature)   // c5c34c (Mavinda: the rider is the cast's, Game#spellCost gyTaxUnlessOwn)
     case 'exiled_way_n': return !!ctx && (ctx.exiledWayN || 0) >= rd.n;   // c5c34c (Portent of Calamity)
     case 'exiled_n': { if (!src) return undefined; return (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === src).length >= rd.n; }
     case 'host_tapped': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; return rd.neg ? !h.tapped : !!h.tapped; }
@@ -2823,8 +2840,13 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'same_name_perm': { const o = ctx && [].concat(ctx.last || [])[0]; if (!o || !o.def) return ctx && ctx.revealedWay ? false : undefined; return (g.table ? g.table.games : [g]).some(h => h.bf.some(x => x !== o && !x.phasedOut && x.def.name === o.def.name)); }   // T326 (Retraced Image)
     case 'excess_reflex': return !!(ctx && ctx.excessDealt > 0);   // T326 (Unleash the Inferno)
+    // e3 (Soulflayer): a creature card the source's delve exiled (Game obj.delved, as it was cast) had that keyword
+    case 'delved_kw': return !!(src && (src.delved || []).some(c => c && c.def && c.def.isCreature && c.def.keywords && c.def.keywords.has && c.def.keywords.has(rd.kw)));
+    // e3 (Evil's Thrall): you control a permanent of that subtype whose mana value is greater than the creature the spell acts on
+    case 'ctl_sub_mv_gt': { const t = itOf(g, ctx, null); if (!t || !t.def) return false; const v = t.def.mv || 0; return g.bf.some(o => o !== t && !o.phasedOut && !g.isForeign(o) && hasSub(g, o, rd.sub) && (o.def.mv || 0) > v); }
     case 'by_kw_mirror': return false;   // (T326 Super-Adaptoid)
-    case 'by_self_tick': return false;   // T326 (Darigaaz Reincarnated: Game#suspendUpkeep, from exile)   // T326 (Super-Adaptoid: effects.js repeat_for_each kw_mirror)
+    // (e3, All Hallow's Eve: the trigger Game#suspendUpkeep puts on from exile, evt.exileTick: while the card is still exiled with that counter)
+    case 'by_self_tick': { const o = ctx && ctx.evt && ctx.evt.exileTick ? ctx.src : null; return !!(o && o.zone === 'exile' && ((o.counters || {})[ctx.evt.exileTick] || 0) > 0); }
     case 'by_prevent': return false;   // T326 (Acolyte's Reward: the prevention's rider does it, prevent.js)
     case 'disc_each': return true;   // T326 (Borderland Explorer: effects.js runList, once per player)
     case 'by_flip': return false;   // T326 (Mana Clash: read/flip_coin.js clash)
@@ -3059,6 +3081,8 @@ function evalRd(g, rd, ctx, src) {
         case 'sac_n': return g.turnLog('sac').filter(x => (x.types || []).includes(rd.noun) || (x.def && (x.def.subLc || []).includes(rd.noun))).length >= rd.n;   // T223
         case 'opp_drawn': return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).some(h => (h.you.drawnThisTurn || 0) >= rd.n);   // T107
         case 'opp_spells': return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).some(h => (h.you.spellsThisTurn || 0) >= rd.n);   // T107
+        // e3 (Case of the Gorgon's Kiss): creature cards (no tokens) put into any graveyard this turn
+        case 'all_gy_creature_cards': return (g.table ? g.table.games : [g]).filter(Boolean).reduce((c, h) => c + h.turnLog('gyBf').concat(h.turnLog('gyNotBf')).filter(x => !x.tok && !x.token && x.def && x.def.isCreature).length, 0) >= rd.n;
         case 'opp_gy_cards': return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).some(h => h.turnLog('gyBf').concat(h.turnLog('gyNotBf')).filter(x => !x.tok).length >= rd.n);   // T326 (Ravenous Trap)
         case 'you_discarded': return g.table ? g.table.discardKey === g.table.turnId() && g.table.discarders.has(g.seat) : g.discardKey === g.turnKey;
         case 'died_yours_mod': return g.turnLog('died').some(x => !!x.mod);   // T300 (Intermediate Chirography)
@@ -3274,6 +3298,8 @@ function evalRd(g, rd, ctx, src) {
       const h = p ? (p.game || (p.you ? p : null)) : (rd.spells0 && myTurn(g) ? g : null);   // (P33d Impatience: "each player's end step" on your own turn is about you)
       if (!h) return false;                                  // no player the trigger is about: nothing to be true of
       if (rd.is === 'monarch') return !!h.you.monarch;
+      // e3 (Turf War): a land of that player's with that kind of counter
+      if (rd.landCtr) return h.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && o.def.isLand && ((o.counters || {})[rd.landCtr] || 0) > 0);
       if (rd.spells0) return ((rd.creature ? h.you.creatureSpellsThisTurn : h.you.spellsThisTurn) || 0) === 0;   // (c5: Predatory Advantage, creature spells)   // P33d (Impatience)
       if (rd.lostLt != null) return h.lostThisTurn() < rd.lostLt;
       if (rd.lostAny) return h.lostThisTurn() > 0;   // T326 (Thought-Stalker Warlock)   // T191: "if that player lost less than 8 life this turn" (Lolth's emblem)
@@ -3338,7 +3364,8 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'counters': {
       const o = rd.who === 'self' ? src : itOf(g, ctx, src); if (!o) return undefined;
-      const cs = (o.zone !== 'battlefield' && o.lastCounters) ? o.lastCounters : (o.counters || {});   // left the battlefield: as it last existed (608.2h)
+      // (e3, All Hallow's Eve: a card's own trigger from exile, evt.exileTick, counts the counters it has there)
+      const cs = (o.zone !== 'battlefield' && o.lastCounters && !(o.zone === 'exile' && ctx && ctx.evt && ctx.evt.exileTick)) ? o.lastCounters : (o.counters || {});   // left the battlefield: as it last existed (608.2h)
       const n = rd.kind ? (cs[rd.kind] || 0) : Object.values(cs).reduce((k, v) => k + (v > 0 ? v : 0), 0);
       return rd.parity ? (n % 2 === 0) === (rd.parity === 'even') : CMP[rd.cmp](n, rd.n);
     }

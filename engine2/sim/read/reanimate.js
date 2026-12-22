@@ -145,6 +145,12 @@ function read(e, a, def, cl) {
   // T326 (Jeskai Infiltrator): "exile it and the top card of your library in a face-down pile, shuffle that pile, then manifest those
   // cards": the cards those exiles took, each put onto the battlefield face down as a 2/2 (701.40; effects.js gyReturn 'manifest_exiled')
   if (/^then manifest those cards$/.test(own) && /\bexile it and the top (?:card|two cards|three cards) of your library in a face-down pile, shuffle that pile, then manifest those cards\b/.test(lc(a && a.text)) && a && (a.effects || []).filter(x => x && x.op === 'exile').length >= 2) { const r = { key, form: 'manifest_exiled', to: 'battlefield', from: 'you', gy: false }; e.rd = r; return r; }
+  // e3 (Write into Being): "Look at the top two cards of your library. Manifest one of those cards, then put the other on the top or
+  // bottom of your library.": one of the looked-at cards manifested (701.40), the other placed (effects.js gyReturn 'manifest_looked';
+  // the tuck after it is this reading's)
+  if (/^manifest one of those cards$/.test(own) && /^look at the top two cards of your library\. manifest one of those cards, then put the other on the top or bottom of your library\.?(?: \(|$)/.test(lc((a && a.text) || (def && def.text)).trim())) {
+    for (const x of ((a && a.effects) || [])) if (x && x.op === 'tuck' && x !== e) try { Object.defineProperty(x, 'rdBy', { value: 'reanimate', enumerable: false, configurable: true, writable: true }); Object.defineProperty(x, 'rd', { value: { key: 'by:reanimate', form: 'by', by: 'reanimate' }, enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
+    const r = { key, form: 'manifest_looked', to: 'battlefield', from: 'you', gy: false }; e.rd = r; return r; }
   // T326 (Wood Sage): "Choose a creature card name. Reveal the top four cards of your library and put all of them with that name into
   // your hand.": the revealed cards with the chosen name, as Tamiyo's "put all cards with the chosen name from among them" (effects.js
   // gyReturn 'among_lib': search_library 'among'); the reveal is read/reveal.js's
@@ -555,7 +561,10 @@ function grammar(rd, w) {
   // (Drana, the Last Bloodchief): the defending player chooses one; it returns under your control
   { const r = /^defending player chooses an? (nonlegendary )?creature card in your graveyard\. you return that card to the battlefield\b(.*)$/.exec(s);
     if (r) { rd.oppChoose = 'defending'; rd.nonLegendary = !!r[1]; s = 'return each creature card from your graveyard to the battlefield' + r[2]; } }
-  s = s.replace(/^each player chooses a creature type\. (?=each player returns\b)/, '');   // T20 (Patriarch's Bidding): the spell's choice (read/choose.js spellChoice each)
+  s = s.replace(/^each player chooses a creature type\. (?=each player returns\b)/, '');
+  // e3 (All Hallow's Eve): the branch's "if there are no more scream counters on it" and the tuck's "put it into your graveyard" (read/tuck.js
+  // self_exile_gy) before the mass return in the one sentence the data filed for this effect
+  s = s.replace(/^(?:if there are no more [a-z]+ counters on it, )?put it into your graveyard and (?=each player returns all creature cards from their graveyard to the battlefield$)/, '');   // T20 (Patriarch's Bidding): the spell's choice (read/choose.js spellChoice each)
   s = s.replace(/^then (?=you |each |that )/, '');
   s = s.replace(/^[a-z][a-z' -]{1,30} — (?=(?:you may )?return\b)/, '');   // T326: an ability word or mode label ("Repair — Return …", Damage Control Crew; "Converge — …", Uncle's Musings)
   // T326: "you may return to your hand all creature cards that were put into your graveyard from the battlefield this turn" (Fell

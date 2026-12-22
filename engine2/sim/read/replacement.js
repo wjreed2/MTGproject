@@ -595,6 +595,11 @@ function one(rec, def) {
     let RCH = null; try { RCH = require('./choose'); } catch (_) { RCH = null; }
     if (RCH && (RCH.enterChoices(def) || []).some(c => c && c.kind === 'nonland_perm')) return { form: 'by', by: 'choose', cls: { kind: 'read_elsewhere' } };
   }
+  // e3 (Sarpadian Empires, Vol. VII): "As ~ enters, choose white Citizen, blue Camarid, …": read/choose.js colour_type_pair (Game#_entered)
+  if (/^as (?:~|this [a-z]+) enters, choose (?:white|blue|black|red|green) [a-z]+(?:,? (?:or )?(?:white|blue|black|red|green) [a-z]+)+$/.test(t) && def && effs.length && effs.every(x => x && x.op === 'choose')) {
+    let RCH = null; try { RCH = require('./choose'); } catch (_) { RCH = null; }
+    if (RCH && (RCH.enterChoices(def) || []).some(c => c && c.kind === 'colour_type_pair')) return { form: 'by', by: 'choose', cls: { kind: 'read_elsewhere' } };
+  }
   // T2: wordings another reader already plays; the data's replacement record is that reader's copy
   // "As this creature enters, choose a player" (Stuffy Doll): read/choose.js def.rdChoose, made as it enters (614.12)
   // T316: with "~ has protection from the chosen player" on the same line (True-Name Nemesis): read/grant_keyword.js protChosenPlayer plays it

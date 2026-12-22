@@ -180,6 +180,9 @@ function readAdd(ac, t, def) {
   if (ac.kind === 'kicker') {
     if (/^multikicker\b/i.test(t) && !(def && def.keywords && def.keywords.has && def.keywords.has('multikicker'))) return { unread: 'multikicker cost not on the keyword: ' + t };
     if (KICK_MANA.test(t) || /^kicker$/i.test(t)) return { kind: /^multikicker/i.test(t) ? 'multikicker' : 'kicker' };
+    // e3 (Undergrowth): "As an additional cost to cast this spell, you may pay {2}{R}." filed as a kicker without the keyword: an
+    // optional mana payment (Game#castable optPay, obj.addPaid; "if this spell's additional cost was paid", filter.js 'paid')
+    if (/^you may pay ((?:\{[wubrgc0-9]\})+)\.?$/i.test(t.trim()) && !(def && def.keywords && def.keywords.has && def.keywords.has('kicker'))) return { kind: 'kicker', optPay: t.trim().replace(/^you may pay /i, '').replace(/\.$/, '').toUpperCase() };
     if (/\{x\}/i.test(t)) return { kind: 'kicker', x: true };
     // T326: a kicker of parts, not mana (read/keyword.js SPECIAL.kicker parts; Game#castable kickParts, #cast pays them)
     // (e3 Goblin Barrage: the data's text is the cost alone, "Sacrifice an artifact or Goblin", which the keyword's own line holds)
@@ -439,6 +442,9 @@ function readAlt(a, def) {
   // it is the keyword's (read/keyword.js faceUpKw parts; Game#faceUpOptions pays it), never a way to cast the card
   if (name === 'other' && !a.cost && lt && def && def.keywords) { let fk = null; try { fk = require('./keyword').faceUpKw(def); } catch (_) { fk = null; }
     if (fk && fk.parts && fk.parts.length && lc(def.text || '').replace(/\s*[—–-]\s*/g, '—').includes(fk.kind + '—' + lt.replace(/\.$/, ''))) return { kind: 'face_up_cost' }; }
+  // e3 (Master of the Veil): the morph reminder "cast this card face down as a 2/2 creature for {3}" filed as an alternative cost: the
+  // keyword's own way to cast it face down (Game#castable morph), not another
+  if (name === 'other' && /^\{3\}$/.test(trim(a.cost || '')) && /^cast this card face down as a 2\/2 creature for \{3\}\.?$/.test(lt) && def && def.keywords && ['morph', 'megamorph', 'disguise'].some(k => def.keywords.has && def.keywords.has(k))) return { kind: 'face_up_cost' };
   // T326: "You may cast this creature from your graveyard by paying {B}{B} and sacrificing two creatures rather than paying its
   // mana cost." (Scourge of Nel Toth): castSelf's line (mode 'gyextra' with def.castSelfMana), never a cost from the hand
   if (a.zone_cast_from === 'graveyard' && /^you may cast this (?:card|creature) from your graveyard by paying /i.test(t)) { const cs = castSelf(def); if (cs && cs.instead) return { kind: 'cast_self', extra: true }; }

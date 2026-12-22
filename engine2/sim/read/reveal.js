@@ -394,8 +394,8 @@ function classify(e, rd, w0, at, a, def) {
   // draw trigger (read/trigger_draw.js whose 'chosen', chosenName) sees each one's name (Game#draw's evt.obj)
   if (/^the chosen player reveals each card they draw$/.test(w) && a && !a.trigger && def && (def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'draw' && /^when the chosen player draws a card with the chosen name\b/i.test(String(r.a.text || '')))) return set('by', { by: 'trigger_draw' });
   if (/^reveal the first card you draw on each of your turns$/.test(w) && a && !a.trigger) return set('static', { what: 'first_draw', yourTurn: true, pub: true });
-  if (/^you may reveal the first card you draw each turn as you draw it$/.test(w) && a && !a.trigger) return set('static', { what: 'first_draw', pub: true });
-  if (/^reveal the first card you draw each turn$/.test(w) && a && !a.trigger) return set('static', { what: 'first_draw', pub: true });   // T326 (Primitive Etchings: any turn, always)   // (T326: God-Eternal Kefnet, any turn, optional)
+  if (/^reveal the first card you draw each turn$/.test(w) && a && !a.trigger) return set('static', { what: 'first_draw', pub: true });   // e3 (Rowen: every turn, not optional)
+  if (/^you may reveal the first card you draw each turn as you draw it$/.test(w) && a && !a.trigger) return set('static', { what: 'first_draw', pub: true });   // (T326: God-Eternal Kefnet, any turn, optional)
   // information only
   if (/^(?:you may )?look at the top card of your library (?:at )?any time$/.test(w)) return set('static', { what: 'top_any_time', pub: false });
   // T326 (Lens of Clarity): "… and at face-down creatures you don't control any time": information only (the pilot never reasons

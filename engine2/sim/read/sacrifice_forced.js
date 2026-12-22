@@ -156,6 +156,11 @@ function read(e, a, def, cl) {
   if (/(?:^|— )each opponent sacrifices an? (creature|artifact|enchantment|nonland permanent|permanent) of their choice unless they discard a card\.?$/.test(at.trim()) && e.target && e.target.who === 'each_opponent') {
     const k = /each opponent sacrifices an? ([a-z ]+?) of their choice unless/.exec(at)[1];
     e.rd = { key, own, words: own, form: 'sac_unless_discard', who: 'each_opponent', kind: k }; return e.rd; }
+  // e3 (Oath of Lim-Dûl): "Whenever you lose life, for each 1 life you lost, sacrifice a permanent other than this enchantment unless
+  // you discard a card.": once each time the repeat runs (read/repeat_for_each.js 'count'), you choose: a permanent other than
+  // this one, or a card discarded (effects.js 'sac_unless_discard', rd.who 'you', notSrc)
+  if (!own && /^whenever you lose life, for each 1 life you lost, sacrifice a permanent other than (?:this enchantment|~) unless you discard a card\.?$/.test(at.trim())) {
+    e.rd = { key, own, words: own, form: 'sac_unless_discard', who: 'you', kind: 'permanent', notSrc: true, condRead: true }; return e.rd; }
   // T326 (Possessed Portal): "At the beginning of each end step, each player sacrifices a permanent of their choice unless they
   // discard a card.": every player, the same choice (rd.who 'each_player')
   if (/^at the beginning of each end step, each player sacrifices an? (creature|artifact|enchantment|nonland permanent|permanent) of their choice unless they discard a card\.?$/.test(at.trim()) && e.target && e.target.who === 'each_player') {

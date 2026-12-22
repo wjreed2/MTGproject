@@ -76,6 +76,12 @@ function abilityOf(gr, sub, text, kind, granterName) {
     other = other.split(/,\s*/).map(p => { const m = /^(sacrifice|unattach|exile|tap) (.+)$/i.exec(p.trim());   // (T326 Fishing Pole: "Tap Fishing Pole")
      if (!m) return p; const w = m[2].toLowerCase(); return (w === nm || w === first || /^(?:this|the granting) (equipment|aura)$/.test(w)) ? m[1].toLowerCase() + ' the granting permanent' : p; }).join(', '); }
   const cost = {};
+  // e3 (Hankyu: "{T}, Remove all aim counters from Hankyu: …"): counters removed from the granting permanent (read/activated.js
+  // counterCost rd.counter.granter; Game#activatable pays them from rec.granter)
+  { const nm = String(granterName || '').toLowerCase(), first = nm.split(',')[0].trim(), keep = [];
+    for (const p of other ? other.split(/,\s*/) : []) { const m = /^remove (.+ counters?) from (.+)$/i.exec(p.trim()); const w = m && m[2].toLowerCase();
+      if (m && nm && (w === nm || w === first || /^(?:this|the granting) (?:equipment|aura)$/.test(w))) cost.remove_counter = m[1].toLowerCase() + ' from the granting permanent'; else keep.push(p); }
+    other = keep.join(', '); }
   const mana = String(gr.cost_mana || '').replace(/\{T\}/gi, '').toUpperCase();
   if (mana) cost.mana = mana;
   if (gr.cost_tap) cost.tap = true;
@@ -1089,6 +1095,9 @@ function formOf(a, e, def) {
     // the permanent carries (603.8; Game#stateTriggers reads obj.gained with state-triggers.js)
     if (gr.event === 'state_trigger' && hostIs === 'that' && require('../state-triggers').read({ a: { text: quoted(text) } }, def)) return { form: 'trigger', event: 'state_trigger', until: held, hostIs, targeted };
     if ((gr.event === 'end_step' || gr.event === 'upkeep') && hostIs === 'that' && /^at the beginning of your (end step|upkeep), /.test(qt)) return { form: 'trigger', event: gr.event, until: held, hostIs, targeted, step: true };
+    // e3 (Musician): "{T}: Put a music counter on target creature. If it doesn't have "At the beginning of your upkeep, …," it gains that
+    // ability.": "it" is the creature the counter went on (the data gave the grant a target of its own), once (effects.js onlyNew)
+    if ((gr.event === 'end_step' || gr.event === 'upkeep') && hostIs === 'target' && /^at the beginning of your (end step|upkeep), /.test(qt) && /\. if it doesn'?t have "[^"]+" it gains that ability\.?$/.test(lc(at).trim()) && e.condition && /^if it doesn'?t have this ability$/i.test(String(e.condition.text || '').trim())) return { form: 'trigger', event: gr.event, until: held, hostIs: 'that', targeted: false, step: true };
     // T282: "… it becomes a 2/4 Wizard creature with 'Whenever you cast an instant or sorcery spell, this creature gets +1/+0 …'"
     // (a granted cast trigger given by an effect): the player's cast, heard by the permanent that has it (obj.gained, Game#_emit);
     // the head is read/trigger_cast_spell.js's with the holder as the source, the same reading the standing grant takes

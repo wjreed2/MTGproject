@@ -128,6 +128,9 @@ function read(e, a, def, cl) {
   // c5c34c (The Tabernacle at Pendrell Vale): 'All creatures have "At the beginning of your upkeep, destroy this creature unless
   // you pay {1}."': the data gave the granted destroy no words and the clause is the grant's; the quoted ability's, after its lead
   { const gq = !ownDestroys && /^[a-z ]+ have "at the beginning of your upkeep, (destroy this creature) unless you pay (?:\{\d+\})+\.?"$/.exec(lc(cl || at)); if (gq && /^unless you pay /.test(lc(e.condition && e.condition.text))) cl = gq[1]; }   // (the payment: the effect's condition, effects.js runList0)
+  // e3 (Musician): '… If it doesn't have "At the beginning of your upkeep, destroy this creature unless you pay {1} for each music counter
+  // on it," it gains that ability.': the granted destroy's words, the payment its condition (effects.js runList0 "for each")
+  { const mq = !ownDestroys && /\bif it doesn'?t have "at the beginning of your upkeep, (destroy this creature) unless you pay (?:\{\d+\})+ for each [a-z]+ counter on it,?" it gains that ability\.?$/.exec(lc(at)); if (mq && /^unless you pay /.test(lc(e.condition && e.condition.text))) cl = mq[1]; }
   const words = (ownDestroys ? own : lc(cl || own)).replace(/\.$/, '');
   const rd = { key, own, words, form: null };
   e.rd = rd;

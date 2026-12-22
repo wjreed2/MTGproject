@@ -78,8 +78,9 @@ const tapped = (g, n) => g.bf.filter(o => o.def.name === n && o.tapped).length;
   // (T326: Zephyr Singer's "put a flying counter on each creature that convoked it" is read: cards.js gives the data's
   // "that convoked it" object its "all"; played in sim-part-t326-test.js)
   { const r = rd('Zephyr Singer', 'convoke'); check('read: Zephyr Singer — convoke read, its counter goes on each creature that convoked it', !!r && !r.unread, r); }
-  for (const [n, k] of [['Soulflayer', 'delve']])
-    check(`read: ${n} — its line about what paid is not played: ${k} unread (a tail; the card is never verified)`, !!rd(n, k).unread, rd(n, k));
+  // (e3: Soulflayer's "if a creature card with <keyword> was exiled with this creature's delve ability" is read: cards.js turns the
+  // delve branches into keyword grants with the delved_kw condition; played in sim-part-trip3-test.js)
+  { const r = rd('Soulflayer', 'delve'); check('read: Soulflayer — delve read, the keywords of the cards its delve exiled', !!r && !r.unread, r); }
   check('read: "Affinity for widgets" (no such subtype) is unread', RKW.affinityOf('widgets') === null && RKW.affinityOf('green artifacts') === null);
 }
 

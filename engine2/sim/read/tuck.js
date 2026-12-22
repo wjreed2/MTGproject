@@ -187,6 +187,9 @@ function classify(e, rd, w0, at, a, def) {
   // graveyard." (no words of its own): every card its exile marked (607.2a), each into its owner's graveyard (effects.js tuck)
   if (!w && e.zone_from === 'exile' && /^when you lose control of this (?:artifact|creature|enchantment|permanent), put all cards exiled with this (?:artifact|creature|enchantment|permanent) into their owners?'?s?'? graveyards?\.?$/.test(lc(at).trim())) return set('exiled_with_gy');
   if (!w) return unread('(no words)');
+  // e3 (All Hallow's Eve): "At the beginning of your upkeep, if this card is exiled with a scream counter on it, … put it into your
+  // graveyard …": this card, from exile into its owner's graveyard (effects.js tuck 'self_exile_gy')
+  if (/^put it into your graveyard$/.test(w) && a && a.kind === 'triggered' && /^at the beginning of your upkeep, if this card is exiled with an? [a-z]+ counter on it, /.test(lc(at || ''))) return set('self_exile_gy');
   // c5 (Mind Raker): "you may put a card an opponent owns from exile into that player's graveyard. If you do, each opponent discards a
   // card.": no target; one face-up card in exile that an opponent owns, the controller's choice (effects.js tuck 'opp_exiled_gy')
   if (/^you may put a card an opponent owns from exile into that player'?s graveyard$/.test(w)) return set('opp_exiled_gy', { may: true });

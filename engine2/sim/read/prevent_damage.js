@@ -164,7 +164,7 @@ function readTo(s) {
   if (s === 'an opponent') return { k: 'group', ctl: 'opp', you: true, types: [] };
   if (s === 'an opponent or a permanent an opponent controls') return { k: 'group', ctl: 'opp', you: true, types: ['permanent'] };
   // "you and [other] permanents you control", "you or a [creature / planeswalker / Hero] you control"
-  if ((m = /^you (?:and|or|and\/or) (?:an? |each )?(other |another )?([a-z]+?)s? you control$/.exec(s))) return Object.assign({ k: 'group', ctl: 'you', you: true, other: !!m[1] }, nounSpec(m[2]));
+  if ((m = /^you (?:and|or|and\/or) (?:an? |each |one or more )?(other |another )?([a-z]+?)s? you control$/.exec(s))) return Object.assign({ k: 'group', ctl: 'you', you: true, other: !!m[1] }, nounSpec(m[2]));
   // "[other] [attacking] creatures you control", "another Dinosaur you control", "creature tokens you control", "a Cleric creature you control"
   if ((m = /^(?:an? |each )?(other |another )?(attacking |blocking |nontoken )?(?:(artifact|[a-z]+) )?([a-z]+?)s?( tokens?)? you control$/.exec(s))) {
     if (m[4] === 'token' && !m[5]) { m[4] = m[3] || 'permanent'; m[3] = undefined; m[5] = ' token'; }
@@ -229,6 +229,8 @@ function readThen(r) {
   // T115: "For each 1 damage prevented this way, create a 2/1 … creature token with flying" (Inkshield): the ability's own
   // create_token effect, that many tokens, made as the damage is prevented (prevent.js rider; not a trigger)
   if (/^for each 1 damage prevented this way, create an? [^.]*\btokens?\b[^.]*$/.test(r)) return { k: 'create_token', n: 'that' };
+  // e3 (Hostility): "Create a 3/1 red Elemental Shaman creature token with haste for each 1 damage prevented this way": the same, the count last
+  if (/^create an? [^.]*\btoken\b[^.]* for each 1 damage prevented this way$/.test(r)) return { k: 'create_token', n: 'that' };
   if (/^if damage is prevented this way, create that many [^.]*\btokens\b.*$/.test(r)) return { k: 'create_token', n: 'that' };   // e2 (Ria Ivor): the same, its words
   // T103: "When damage is prevented this way, ~ deals that much damage to any [other] target" (Phyrexian Vindicator): a
   // reflexive trigger (603.12), its target chosen as it goes on the stack (prevent.js rider queues it)
@@ -278,6 +280,8 @@ function readSentence(s0, rest) {
   // (T326, Battletide Alchemist: "… you may prevent X of that damage, where X is the number of Clerics you control": the creatures
   // of that subtype, count 'sub:cleric'; "you may": the shield's controller chooses each time, rd.may)
   { const xm = /^(if .+?, (?:you may )?prevent x of that damage), where x is the number of (creatures|[a-z]+s) you control$/.exec(s); if (xm) { xCount = xm[2] === 'creatures' ? 'creature' : 'sub:' + xm[2].replace(/s$/, ''); s = xm[1]; } }
+  // e3 (Cover of Winter): "…, prevent X of that damage, where X is the number of age counters on ~": the source's counters (prevent.js count 'counter:<kind>')
+  { const xm = /^(if .+?, prevent x of that damage), where x is the number of ([a-z]+) counters on ~$/.exec(s); if (xm) { xCount = 'counter:' + xm[2]; s = xm[1]; } }
   // T326 (Plated Pegasus): "if a spell would deal damage to a permanent or player, prevent 1 damage that spell would deal to that permanent
   // or player": the same as "… prevent 1 of that damage" (each recipient's damage from the spell, one less)
   s = s.replace(/^(if a spell would deal damage to a permanent or player), prevent (\w+) damage that spell would deal to that permanent or player$/, '$1, prevent $2 of that damage');
@@ -332,9 +336,11 @@ function readSentence(s0, rest) {
     if (out.amount === undefined || !out.redirect || !setTo(m[2])) return fail();
     return noTail() ? out : null;
   }
-  if ((m = /^the next time (.+?) would deal (combat |noncombat )?damage(?: to (.+?))?, (?:that damage is dealt to|it deals that damage to|that source deals that damage to) (.+?) instead$/.exec(s))) {
+  if ((m = /^the next time (.+?) would deal (combat |noncombat )?damage(?: to (.+?))?, (?:that damage is dealt to|it deals that damage to|that source deals that damage to|that spell deals that damage to) (.+?) instead$/.exec(s))) {
     out.once = true; out.combat = comb(m[2]); out.redirect = readRedirect(m[4]); if (/ you control$/.test(m[4])) out.redirectYou = true;
     if (!out.redirect || !setFrom(m[1]) || !setTo(m[3] || '')) return fail();
+    // e3 (Aegis of Honor): "… that spell deals that damage to its controller instead": "its" is the spell's
+    if (out.redirect === 'host_ctl' && m[4] === 'its controller' && out.from && out.from.spell) out.redirect = 'source_ctl';
     return noTail() ? out : null;
   }
   if ((m = /^if (.+?) would deal (combat |noncombat )?damage to (.+?), (?:it|that source|that spell) deals that damage to (.+?) instead$/.exec(s))) {
@@ -493,6 +499,11 @@ function read(e, a, def) {
   if (rd.form === 'shield' && rd.dur !== 'turn' && rd.dur !== 'next' && rd.dur !== 'src_bf' && !rd.pool && !rd.once) { rd.unread = (pick && pick.x) || own; rd.form = 'unread'; }
   // the data's free words on the target ("attacking creature; damage dealt by it"): the part after ';' is this reader's
   if (!rd.unread && e.target && e.target.object && typeof e.target.object.text === 'string' && e.target.object.text.includes(';')) e.target.object.text = e.target.object.text.split(';')[0].trim();
+  // e3 (Undergrowth): "Prevent all combat damage that would be dealt this turn. If this spell's additional cost was paid, this effect
+  // doesn't affect combat damage that would be dealt by red creatures.": that colour's creatures excepted when it was paid
+  // (prevent.js notColourPaid, the spell's addPaid); the restriction after it is this one's (read/restriction.js)
+  { const um = rd && !rd.unread && rd.combat && !rd.from && /\bif this spell'?s additional cost was paid, this effect doesn'?t affect combat damage that would be dealt by (white|blue|black|red|green) creatures\b/.exec(lc(a && a.text));
+    if (um) rd.from = { notColourPaid: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[um[1]], creature: false }; }
   rd.key = key;
   if (rd.then && a && Array.isArray(a.effects)) for (const x of listOf(a.effects, [])) if (x !== e && (x.op === 'remove_counter' || x.op === 'put_counter' || x.op === 'gain_life' || x.op === 'draw' || x.op === 'mill') && !x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'prevent_damage', enumerable: false, writable: true });
   // T115: the token rider's create_token is the shield's (rd.then.eff), never run by itself
