@@ -180,6 +180,8 @@ function classify(e, rd, w0, at, a, def) {
   // c5 (Flamewar, Brash Veteran): "Put all exiled cards you own with intel counters on them into your hand": every card of yours in
   // exile with a counter of that kind on it (effects.js bounce 'exiled_ctr')
   { const m = /^put all exiled cards you own with ([a-z+\/0-9-]+) counters on them into your hand$/.exec(w); if (m) return set('exiled_ctr', { ctr: m[1] }); }
+  // c5 (Worlds Within Worlds): "Exile all creatures. … Then put all cards exiled this way into their owners' hands.": what the exile took
+  if (/^(?:then )?put all cards exiled this way into their owners'? hands$/.test(w) && /^exile all creatures\./.test(at)) return set('exiled');
   if (e.zone_from === 'exile' && /^(?:return|put) the exiled cards? (?:to (?:its|their) owners?'?s? hands?|into (?:your|its owner'?s|their owners?'?) hands?)$/.test(w)) return set('exiled');
   // T38: "Target opponent chooses a permanent they control and returns it to its owner's hand" (Teferi, Temporal Pilgrim);
   // "Each opponent chooses a creature with the greatest mana value among creatures they control. Return those creatures to

@@ -737,7 +737,8 @@ console.log('reading check');
   console.log('an additional or alternative cost line read/cost.js leaves unread keeps the card out of verified (P32)');
   const L = require('./playtest-card-lock');
   const kw = new Map();
-  const oddA = { name: 'Test Lark', keywords: kw, text: 'As an additional cost to cast this spell, discard your hand.', abilities: [], additional: [{ kind: 'discard', n: 1, text: 'As an additional cost to cast this spell, discard your hand.' }] };
+  // (c5: "discard your hand" is read now (Kaervek's Spite, read/cost.js hand; rows in scripts/sim-part-c5-test.js): an unread wording instead)
+  const oddA = { name: 'Test Lark', keywords: kw, text: 'As an additional cost to cast this spell, discard two cards with the same name.', abilities: [], additional: [{ kind: 'discard', n: 2, text: 'As an additional cost to cast this spell, discard two cards with the same name.' }] };
   // T135: "discard a card at random" is read now (Game#cast: the game's rng picks; scripts/sim-part-t135-test.js plays it)
   const randA = { name: 'Test Losses', keywords: kw, text: 'As an additional cost to cast this spell, discard a card at random.', abilities: [], additional: [{ kind: 'discard', n: 1, text: 'As an additional cost to cast this spell, discard a card at random.' }] };
   const plainA = { name: 'Test Rites', keywords: kw, text: 'As an additional cost to cast this spell, sacrifice a creature.', abilities: [], additional: [{ kind: 'sacrifice', n: 1, what: { types: ['creature'], controller: 'you' }, text: 'As an additional cost to cast this spell, sacrifice a creature.' }] };

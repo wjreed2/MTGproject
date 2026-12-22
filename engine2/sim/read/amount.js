@@ -562,6 +562,9 @@ function readOf(n) {
   { const mm = n.kind === 'variable' && /^(\d+) minus the highest life total among (?:all )?players$/i.exec(String(n.formula || '').trim()); if (mm) return { what: 'count', count: 'minusMaxLife', from: +mm[1], words: n.formula, t22: true }; }
   // T326 (Multani, Maro-Sorcerer): "the total number of cards in all players' hands": every living player's hand (filter.js ownAmount)
   if (n.kind === 'variable' && /^the (?:total )?number of cards in all players'? hands$/i.test(String(n.formula || '').trim())) return { what: 'count', count: 'allHands', words: n.formula, t22: true };
+  // c5 (Final Punishment): "loses life equal to the damage already dealt to that player this turn": the damage the player the effect
+  // is about (ctx.tpNow, its target) was dealt this turn (filter.js ownAmount tpHurt: Game hurtKey / hurtN)
+  if (n.kind === 'variable' && /^(?:equal to )?the damage already dealt to that player this turn$/i.test(String(n.formula || '').trim())) return { what: 'count', count: 'tpHurt', words: n.formula, t22: true };
   if (n.kind === 'fixed') return { what: 'fixed', value: n.value == null ? 1 : n.value };
   // e2 (Marut): "for each mana from a Treasure spent to cast it" filed as a count of those words (filter.js treasureSpent)
   if (n.kind === 'count' && n.of && /^mana from a treasure spent to cast (?:it|this creature|this spell)$/i.test(String(n.of.text || '').trim())) return { what: 'count', count: 'treasureSpent', words: n.of.text, t26: true };
@@ -606,6 +609,9 @@ function readOf(n) {
   // object is the per-player count its words say (ppRead, that player: ctx.tpNow)
   if (n.kind === 'count' && n.of && /^[a-z]+ cards? in their graveyard$/i.test(String(n.of.text || '').trim()) && String(n.of.zone || '').toLowerCase() === 'graveyard') { const r = read({ kind: 'variable', formula: 'for each ' + String(n.of.text).trim().toLowerCase() }); if (r && !r.unread && r.perPlayer) return Object.assign({}, r, { t47: true }); }
   if (n.kind === 'count' && /^the number of colors it is$/i.test(String((n.of && n.of.text) || '').trim())) return { what: 'colorsIt', words: n.of.text, t22: true };   // T326 (Jared Carthalion; t22: read by its fields, filter.js ownAmount)
+  // c5 (Grave Consequences): "each player loses 1 life for each card in their graveyard" filed as a count of those words: that
+  // player's own graveyard (T47 ppFamily, ctx.tpNow), not yours
+  if (n.kind === 'count' && n.of && !n.of.types && /^cards? in their graveyard$/i.test(String(n.of.text || '').trim())) { const pp = ppRead('for each card in their graveyard', n.of.text); if (pp) return Object.assign(pp, { t47: true }); }   // (t47: filter.js quantity counts it from these fields)
   if (n.kind === 'count') {
     const of = n.of || {};
     { const fc = of.text && family(core(of.text)); if (fc && fc.what === 'count' && fc.count === 'counters' && fc.of === 'self') return Object.assign(fc, { words: of.text }); }   // "ribbon counters on this creature" filed as a count
@@ -998,7 +1004,7 @@ function fam274(s) {
   if ((m = R('(attacking|blocking) creatures? other than [a-z0-9À-ɏ ,\'-]+').exec(s))) return { what: 't274', k: 'combatOther', which: m[1] };
   // c5 (Astral Confrontation): "for each opponent you're attacking": the opponents a creature of yours is attacking now (0 out of combat)
   if (/^(?:for each )?opponents? you'?re attacking$/.test(s)) return { what: 'count', count: 'players', whose: 'opp', noun: "opponents you're attacking" };
-  if (R('opponents? you attacked this combat').test(s)) return { what: 'count', count: 'players', whose: 'opp', noun: 'opponents you attacked this turn', t274: true };
+  if (R('(?:opponents?|players) you attacked this combat').test(s)) return { what: 'count', count: 'players', whose: 'opp', noun: 'opponents you attacked this turn', t274: true };   // (c5: "players", Custodi Soulcaller: the players attacked are opponents)
   if ((m = /^the (greatest|least|highest|lowest) power( and\/or toughness)? among (other )?(.+?) (you|your opponents) control$/.exec(s))) { const nn = ppNoun(m[4]); if (nn) return { what: 't274', k: 'among', agg: /greatest|highest/.test(m[1]) ? 'max' : 'min', both: !!m[2], other: !!m[3], nn, whose: m[5] === 'you' ? 'you' : 'opps' }; }
   if ((m = /^the (power|toughness|mana value) of the (exiled|milled) card$/.exec(s)) || ((m = /^the (exiled|milled) card's (power|toughness|mana value)$/.exec(s)) && (m = [m[0], m[2], m[1]])))
     return { what: 't274', k: 'stepStat', stat: STAT[m[1]] || (m[1] === 'mana value' ? 'mv' : m[1]), step: m[2] };

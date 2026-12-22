@@ -101,6 +101,9 @@ function protQuality(words) {
   // "each of that spell's colors" (Opal Titan): `protRef`; "the color of its controller's choice" (Wishmonger): the
   // controller of the creature chooses (`chooser`)
   { const m = /^(?:from )?each of that (creature|spell)'s colou?rs$/.exec(w); if (m) return { protRef: m[1] }; }
+  // c5 (Samite Elder): "Creatures you control gain protection from the colors of target permanent you control": that target's colours,
+  // given to every creature you control (effects.js protRef 'aimed'; the target is the effect's own)
+  if (/^(?:from )?the colou?rs of target permanent you control$/.test(w)) return { protRef: 'aimed' };
   if (/^(?:from )?the colou?r of its controller'?s choice$/.test(w)) return { protChoose: 'colour', chooser: 'controller' };
   // "creatures of the chosen type" (Riders of Gavony): the type chosen as the source entered (obj.chosenType)
   if (/^(?:from )?creatures of the chosen type$/.test(w)) return { protChosenCreatureType: true };
@@ -158,7 +161,7 @@ function read(e, a, def) {
     if (cm) { const first = cm[1].toLowerCase(), rest = cm[2].split(/,\s*(?:and\s+)?|\s+and\s+/).map(x => x.trim().toLowerCase()).filter(Boolean);
       if (!raw && /^the same is true for /i.test(String(text || '').trim())) { rd.form = 'gy_mirror'; rd.mirror = rest; rd.pool = 'crafted'; rd.condRead = true; return (e.rd = rd); }
       if (raw === first) { rd.form = 'gy_mirror'; rd.mirror = first; rd.pool = 'crafted'; rd.condRead = true; return (e.rd = rd); } } }
-  if (!raw) { rd.unread = 'no keyword: ' + (text || at || '(no words)'); return (e.rd = rd); }
+  if (!raw && !/\bgains your choice of [a-z ,]+$/i.test(String(text || '').trim().replace(/\.$/, ''))) { rd.unread = 'no keyword: ' + (text || at || '(no words)'); return (e.rd = rd); }   // (c5 Jodah's Avenger: the data's keyword empty, the choice's words below)
   // trip3 (Primal Prayers): "If you cast a spell this way, you may cast it as though it had flash" after a cost the permanent gives
   // (read/cost.js energyAlt flash: Game#grantedAlts, Game#flashOk)
   if (raw === 'flash' && kind === 'static' && /^you may cast it as though it had flash\.?$/i.test(text) && (require('./cost').energyAlt(at) || {}).flash) { rd.form = 'by'; rd.by = 'granted_cost'; rd.condRead = true; return (e.rd = rd); }

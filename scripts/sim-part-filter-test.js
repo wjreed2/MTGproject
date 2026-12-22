@@ -94,10 +94,10 @@ console.log('count: "for each" over a qualifier (Dead of Winter: X is the number
   check('Dead of Winter: X counts the two snow permanents you control (not the opponent\'s, not the Forest)', n === 2, n); }
 
 console.log('a qualifier no reader reads is not ignored: the lock keeps the card out');
-{ const { g, put } = pod([['Apocalypse Chime', 'Ultimate Price'], []]);   // (T326: Celestial Kirin's "with that spell's mana value" is read now)
-  const ck = put(g[0], 'Apocalypse Chime'), up = put(g[0], 'Ultimate Price', 'hand');
+{ const { g, put } = pod([['Glyph of Reincarnation', 'Ultimate Price'], []]);   // (c5: Celestial Kirin, the sentinel before, is read: filter.js "with that spell's mana value")
+  const ck = put(g[0], 'Glyph of Reincarnation', 'hand'), up = put(g[0], 'Ultimate Price', 'hand');
   const e = effectsOf(ck.def).filter(x => x.op === 'destroy');
-  check('Apocalypse Chime: its destroy is unread (the lock gives words:destroy)', e.length === 1 && e.every(x => x.rd && /qualifier/.test(x.rd.unread || '')), e.map(x => x.rd));   // (e3: Tribal Forcemage, the sentinel before, is read since cards.js's Karona block)
+  check('Glyph of Reincarnation: its destroy is unread (the lock gives words:destroy)', e.length === 1 && e.every(x => x.rd && /qualifier/.test(x.rd.unread || '')), e.map(x => x.rd));   // (e3: Tribal Forcemage, the sentinel before, is read since cards.js's Karona block)
   const d = effectsOf(up.def).find(x => x.op === 'destroy'); check('Ultimate Price: its destroy is read', !!(d.rd && !d.rd.unread), d.rd); }
 
 console.log(`${passed} passed, ${failed} failed`);

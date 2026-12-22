@@ -1042,10 +1042,10 @@ class Game {
     }
     if (mult > 64) this.skip(srcObj ? srcObj.def.name : '(kernel)', 'damage multiplier capped at 64');
     mult = Math.min(mult, 64);
-    if (!add || mult === 1) return (n + add) * mult;
+    if (!add || mult === 1) return Math.max(0, (n + add) * mult);   // (c5 Benevolent Unicorn: "minus 1" never below 0)
     // 616.1: the player dealt the damage (or the permanent's controller) chooses the order of the replacements: the "+N"
     // first or the doubling first (the AI takes the lesser; the person is asked)
-    const opts = [n * mult + add, (n + add) * mult];
+    const opts = [Math.max(0, n * mult + add), Math.max(0, (n + add) * mult)];
     const who = to && to.pilot && !o.peek ? to : null;   // (a combat prediction, Table#duel peek: no question)
     const pick = who && who.pilot.chooseDamageOrder ? who.pilot.chooseDamageOrder(who, opts, { n, add, mult, src: srcObj }) : null;
     return opts.includes(pick) ? pick : Math.min(...opts);
@@ -1306,6 +1306,8 @@ class Game {
   cleanupHand() {
     const hl = this.table && this.table.locked(this, 'hand_minus');
     let maxHand = Math.max(0, this.maxHandSize() - (hl ? hl.reduce((n, x) => n + x.l.n, 0) : 0));
+    // c5 (Cursed Rack, read/restriction.js 'hand_set'): "the chosen player's maximum hand size is four": the smallest such number
+    { const hs = this.table && this.table.locked(this, 'hand_set'); if (hs) maxHand = Math.min(maxHand, Math.min(...hs.map(x => x.l.n))); }
     // T326 (Winter, Misanthropic Guide; read/restriction.js 'hand_types'): with delirium-like N or more card types among the cards
     // in its controller's graveyard, seven minus that number (counted now)
     { const ht = this.table && this.table.locked(this, 'hand_types');
@@ -1324,6 +1326,7 @@ class Game {
     for (const o of this.bf) { if (o.neutered) continue; const r = RS.rdr(o.def), mh = r.maxHandCounter ? ((o.counters || {})[r.maxHandCounter] || 0) : r.maxHand; if (mh != null && Number.isFinite(mh) && (o.ts || 0) >= ts) { n = mh; ts = o.ts || 0; } }   // (T326 Midnight Oil: maxHandCounter)
     for (const h of this.table ? this.table.games : [this]) for (const o of h.bf) { if (o.neutered || o.phasedOut) continue; const mc = RS.rdr(o.def).maxHandChosen, cp = o.chosenPlayer; if (mc != null && cp && (cp === this || cp.game === this) && (o.ts || 0) >= ts) { n = mc; ts = o.ts || 0; } }   // T326 (Cursed Rack: the chosen player's)
     for (const o of this.bf) if (!o.neutered && !o.faceDown) n += RS.rdr(o.def).maxHandDelta || 0;   // P54d: Thought Eater -3, Trusted Advisor +2
+    n += this.handGameDelta || 0;   // c5 (Inspired Idea: a spell's change for the rest of the game, effects.js hand_game)
     return Math.max(0, n);
   }
   /**
@@ -1833,7 +1836,13 @@ class Game {
       // move count it had (a new object is not the chosen one, 400.7); the AI keeps its most valuable creature safe
       else if (c.kind === 'own_creature') { const cands = this.bf.filter(o => o !== obj && !o.phasedOut && this.isCreature(o));
         const pick = cands.length ? (this.pilot.chooseOwnCreature ? this.pilot.chooseOwnCreature(this, cands, obj) : cands.slice().sort((a, b) => ((b.def.mv || 0) + this.chars(b).power) - ((a.def.mv || 0) + this.chars(a).power))[0]) : null;
-        obj.chosenPerm = pick && cands.includes(pick) ? { o: pick, moves: pick.moves || 0 } : null; this.note(`    ${obj.def.name}: chooses ${obj.chosenPerm ? pick.def.name : 'no creature'}`); }
+        obj.chosenPerm = pick && cands.includes(pick) ? { o: pick, moves: pick.moves || 0 } : null; this.note(`    ${obj.def.name}: chooses ${obj.chosenPerm ? pick.def.name : 'no creature'}`);
+        // c5 (Tyrannical Pitlord: read/trigger_etb.js asEnters 'chosen_buff'): "The chosen creature gets +3/+3 and has flying." on
+        // that creature for as long as both stay the objects they are (expireMods drops it when either leaves, 611.3a)
+        if (obj.chosenPerm) for (const rec of obj.def.triggers || []) { const rb = rec.a && rec.a.trigger && rec.a.trigger.event === 'etb' && !rec.keyword ? TE.read(rec, obj.def) : null; if (!rb || rb.asEnters !== 'chosen_buff') continue;
+          const cp = obj.chosenPerm, sm = obj.moves || 0, h = pick.home || this, live = () => obj.zone === 'battlefield' && (obj.moves || 0) === sm && cp.o.zone === 'battlefield' && (cp.o.moves || 0) === cp.moves;
+          for (const m of [{ p: rb.p, t: rb.t, until: 'permanent' }].concat(rb.kw ? [{ kw: rb.kw, until: 'permanent' }] : [])) { Object.defineProperty(m, 'while', { value: live, enumerable: false }); h.addMod(pick, m); }
+          this.note(`    ${pick.def.name} gets +${rb.p}/+${rb.t}${rb.kw ? ' and has ' + rb.kw : ''} while ${obj.def.name} stays`); } }
       // T326 (Metamorphic Alteration): "As this Aura enters, choose a creature": any creature on the battlefield; its copiable values
       // as chosen are kept (obj.chosenCopyBase) for "Enchanted creature is a copy of the chosen creature" (Game#auraCopies)
       // T326 (Scheming Fence): "As this creature enters, you may choose a nonland permanent": any player's other than itself (the
@@ -7984,7 +7993,10 @@ class Game {
     if (mode !== 'free' && d.opt) {
       const want = (kind, spec, max) => (this.pilot.wantsOptional ? this.pilot.wantsOptional(this, obj, kind, spec, max) : 0);
       const bb = d.opt.buyback;
-      if (bb && spareNow() >= optMv(bb) && this.optPartsOk(bb, obj) && want('buyback', bb, 1)) { addCost(cost, bb.mana); buyback = bb.mana; }
+      // c5 (Memory Crystal: read/cost.js scope 'buyback_cut'): "Buyback costs cost {2} less", each one on any player's battlefield
+      const bbCut = bb ? (this.table ? this.table.games : [this]).reduce((t, h) => t + h.bf.reduce((u, o) => u + (o.neutered || o.phasedOut ? 0 : (o.def.statics || []).reduce((v, r) => v + ((r.a && r.a.effects) || []).reduce((w, e) => { if (!e || e.op !== 'cost_reduction') return w; const rk = RC.read(e, r.a, o.def); return w + (rk && rk.scope === 'buyback_cut' ? rk.n : 0); }, 0), 0)), 0), 0) : 0;
+      const bbS = bb && bbCut ? Object.assign({}, bb, { mana: { generic: Math.max(0, bb.mana.generic - bbCut), pips: bb.mana.pips.slice() } }) : bb;
+      if (bb && spareNow() >= optMv(bbS) && this.optPartsOk(bb, obj) && want('buyback', bb, 1)) { addCost(cost, bbS.mana); buyback = bbS.mana; }
       const en = d.opt.entwine;
       if (en && spareNow() >= optMv(en) && this.optPartsOk(en, obj) && this.entwineTargetsOk(obj) && want('entwine', en, 1)) { addCost(cost, en.mana); entwine = en.mana; }
       const rp = this.replicateSpec(obj);
@@ -8345,7 +8357,7 @@ class Game {
       if (p.kind === 'tap' && this.tapCostPicks({ what: p.what }, obj).length < n) return false;
       if (p.kind === 'return' && F.select(this, p.what, obj).filter(o => o !== obj && o.zone === 'battlefield').length < n) return false;
       if (p.kind === 'exile_perm' && F.select(this, p.what, obj).filter(o => o !== obj && o.zone === 'battlefield').length < n) return false;
-      if (p.kind === 'exile_gy' && this.you.graveyard.filter(o => o !== obj).length < n) return false;
+      if (p.kind === 'exile_gy' && this.you.graveyard.filter(o => o !== obj && (!p.colour || (o.def.colors || []).includes(p.colour))).length < n) return false;   // (c5 p.colour: Flash of Insight)
       if (p.kind === 'remove_loyalty' && this.loyaltyAmong(obj) < Math.max(n, p.x ? RS.xAltMinOf(obj.def, 'flashback') : 0)) return false;   // T326 (Light Up the Night)
       if (p.kind === 'opp_life' && !(this.table ? this.livingOpps().length : (this.opps || []).length)) return false;
       if (p.kind === 'behold' && this.beholdCands(p.sub, obj).length < n) return false;
@@ -8423,7 +8435,7 @@ class Game {
         for (const o of picks) { this.note(`    ${label}: exiles ${o.def.name}`); this.move(o, 'exile'); }
       }
       else if (p.kind === 'exile_gy') {
-        const cands = this.you.graveyard.filter(o => o !== obj);
+        const cands = this.you.graveyard.filter(o => o !== obj && (!p.colour || (o.def.colors || []).includes(p.colour)));
         const picks = (this.pilot.chooseExileFromGraveyard(this, cands, p.n) || []).filter(o => cands.includes(o)).slice(0, p.n);
         for (const o of cands) { if (picks.length >= p.n) break; if (!picks.includes(o)) picks.push(o); }
         this.note(`    ${label}: exiles ${picks.map(o => o.def.name).join(', ')} from the graveyard`);
@@ -8699,6 +8711,10 @@ class Game {
   /** Can one simple additional cost (sacrifice, discard, pay life, tap) be paid for `obj`? */
   addlPayable(ac, obj) {
     const n = ac.n || 1;
+    // c5 (Kaervek's Spite: "sacrifice all permanents you control and discard your hand"): always payable (with nothing too); the AI
+    // pays it only for a spell that then wins: an opponent at 5 life or less
+    const allOf = (ac.kind === 'sacrifice' || ac.kind === 'discard') && ac.what && ac.what.all && (ac.what.zone === 'hand' || (ac.what.types || []).includes('permanent'));
+    if (allOf) return this.isHuman || (this.table ? this.livingOpps() : (this.opps || [])).some(p => p.game && !p.game.eliminated && p.game.you.life <= 5);
     if (ac.kind === 'sacrifice') return F.select(this, ac.what || {}, obj).filter(o => o !== obj && !(this.table && this.table.sacBanWhy(this, o))).length >= n;   // P54b: Angel of Jubilation
     if (ac.kind === 'discard') return this.you.hand.filter(o => o !== obj).length >= n;
     if (ac.kind === 'pay_life') return this.you.life > n && !this.lifeFrozen() && !(this.table && this.table.costBanWhy(this, 'life'));
@@ -8931,7 +8947,7 @@ class Game {
     }
     if (info.buyback && d.opt && d.opt.buyback) this.payOptParts(d.opt.buyback, obj, 1, `${d.name} (buyback)`);
     if (info.kicks && info.kickParts) this.payOptParts({ parts: info.kickParts }, obj, 1, `${d.name} (kicker)`);   // T326: a kicker that is not mana
-    { const ap = (info.mode === 'flashback' || info.mode === 'madness') && d.keywords.has(info.mode) && d.alternative.some(a => a.name === info.mode) ? RKW.altCost(d, info.mode) : K2_ALT.has(info.mode) && !obj.isCopy ? RKW.k2Cost(obj.frontDef || d, info.mode) : null; if (ap && (ap.parts || []).length) { const xp = ap.parts.find(p => p.x && ['exile_gy', 'remove_loyalty', 'discard', 'sacrifice'].includes(p.kind)); if (xp) { const loy = xp.kind === 'remove_loyalty', max = loy ? this.loyaltyAmong(obj) : xp.kind === 'discard' ? this.you.hand.filter(o => o !== obj).length : xp.kind === 'sacrifice' ? F.select(this, xp.what, obj).filter(o => o !== obj && o.zone === 'battlefield').length : this.you.graveyard.filter(o => o !== obj).length, lo = Math.min(max, RS.xAltMinOf(d, info.mode)), dflt = loy ? Math.max(lo, this.spareLoyalty(obj)) : xp.kind === 'sacrifice' ? Math.max(lo, Math.min(max, Math.ceil(max / 2))) : max, c = this.pilot.chooseSpellCostX ? +this.pilot.chooseSpellCostX(this, obj, xp.kind, max, dflt) : dflt; info.x = Math.max(lo, Math.min(max, Number.isFinite(c) ? c : dflt)); info.xChosen = true; } this.payOptParts({ parts: ap.parts.map(p => (p.x ? Object.assign({}, p, { n: info.x || 0 }) : p)) }, obj, 1, `${d.name} (${info.mode})`); } }   // P50 (T326: an X part, Summons of Saruman: X chosen here, that many paid)
+    { const ap = (info.mode === 'flashback' || info.mode === 'madness') && d.keywords.has(info.mode) && d.alternative.some(a => a.name === info.mode) ? RKW.altCost(d, info.mode) : K2_ALT.has(info.mode) && !obj.isCopy ? RKW.k2Cost(obj.frontDef || d, info.mode) : null; if (ap && (ap.parts || []).length) { const xp = ap.parts.find(p => p.x && ['exile_gy', 'remove_loyalty', 'discard', 'sacrifice'].includes(p.kind)); if (xp) { const loy = xp.kind === 'remove_loyalty', max = loy ? this.loyaltyAmong(obj) : xp.kind === 'discard' ? this.you.hand.filter(o => o !== obj).length : xp.kind === 'sacrifice' ? F.select(this, xp.what, obj).filter(o => o !== obj && o.zone === 'battlefield').length : this.you.graveyard.filter(o => o !== obj && (!xp.colour || (o.def.colors || []).includes(xp.colour))).length, lo = Math.min(max, RS.xAltMinOf(d, info.mode)), dflt = loy ? Math.max(lo, this.spareLoyalty(obj)) : xp.kind === 'sacrifice' ? Math.max(lo, Math.min(max, Math.ceil(max / 2))) : max, c = this.pilot.chooseSpellCostX ? +this.pilot.chooseSpellCostX(this, obj, xp.kind, max, dflt) : dflt; info.x = Math.max(lo, Math.min(max, Number.isFinite(c) ? c : dflt)); info.xChosen = true; } this.payOptParts({ parts: ap.parts.map(p => (p.x ? Object.assign({}, p, { n: info.x || 0 }) : p)) }, obj, 1, `${d.name} (${info.mode})`); } }   // P50 (T326: an X part, Summons of Saruman: X chosen here, that many paid)
     if (info.entwine && d.opt && d.opt.entwine) this.payOptParts(d.opt.entwine, obj, 1, `${d.name} (entwine)`);
     obj.escalated = info.escalate || 0;
     if (info.escalate && d.opt && d.opt.escalate) this.payOptParts(d.opt.escalate, obj, info.escalate, `${d.name} (escalate)`);
@@ -9064,6 +9080,8 @@ class Game {
       const n = ard.half ? addlHalf(this, ard, obj) : ard.n || ac.n || 1;
       if (ard.pay === 'exile_gy') { const cands = this.gyCostCands(ard, obj), picks = (this.pilot.chooseExileFromGraveyard(this, cands, n) || []).filter(o => cands.includes(o)).slice(0, n); for (const o of cands) { if (picks.length >= n) break; if (!picks.includes(o)) picks.push(o); } this.note(`    ${d.name}: exiles ${picks.map(o => o.def.name).join(', ')} from the graveyard as its additional cost`); for (const o of picks) this.move(o, 'exile'); obj.exiledFor = picks; continue; }
       if (ard.pay === 'return_hand') { const cands = this.returnCostCands(ard, obj), pick = cands.length > 1 && this.pilot.chooseReturnLand ? this.pilot.chooseReturnLand(this, cands, obj) : cands[0]; if (pick) { this.note(`    ${d.name}: returns ${pick.def.name} to hand as its additional cost`); this.move(pick, 'hand'); } continue; }
+      if (ard.pay === 'sacrifice' && ard.all) { const ps = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || this) === this); if (ps.length) this.note(`    ${d.name}: sacrifices ${ps.map(o => o.def.name).join(', ')} as its additional cost`); for (const o of ps) this.sacrifice(o); continue; }   // (c5 Kaervek's Spite)
+      if (ard.pay === 'discard' && ard.hand) { const hs = this.you.hand.filter(o => o !== obj); if (hs.length) this.discardAll(hs); continue; }
       if (ard.pay === 'sacrifice') for (const o of this.pilot.chooseSacrifice(this, F.select(this, ard.mvX ? Object.assign({}, ac.what || {}, { text: undefined }) : ac.what || {}, obj).filter(o => o !== obj), n)) { obj.sacrificedFor = o; if (ard.mvX) { info.x = o.def.mv || 0; this.note(`    ${d.name}: X is ${info.x}, ${o.def.name}'s mana value`); } this.sacrifice(o); }   // (T326 Nahiri's Sacrifice: mvX)
       else if (ard.pay === 'discard' && ard.random) { obj.discardedFor = []; const h = this.you.hand.filter(o => o !== obj); for (let j = 0; j < n && h.length; j++) { const o = h.splice(Math.floor(this.rng() * h.length), 1)[0]; this.note(`    ${d.name}: discards ${o.def.name} at random as its additional cost`); this.discard(o); obj.discardedFor.push(o); } }   // T135
       else if (ard.pay === 'discard') { obj.discardedFor = []; for (const o of this.pilot.chooseDiscard(this, n, obj, ard.only ? { only: o => addlDiscardOk(ard, o) } : undefined)) { this.discard(o); obj.discardedFor.push(o); } }
@@ -9939,6 +9957,7 @@ class Game {
       if (twice ? (obj.used['n' + rec.idx + ':' + this.turnKey] || 0) >= 2 : obj.used['a' + rec.idx] === this.turnKey) return `${name}'s ability can be activated only once each turn`;
     }
     if (rd.exhaust && obj.exhausted && obj.exhausted[rec.idx] === (obj.moves || 0) && !this.exhaustAgainNow()) return `${name}'s exhaust ability has been activated already`;
+    if (rd.onceOnly && obj.exhausted && obj.exhausted[rec.idx] === (obj.moves || 0)) return `${name}'s ability can be activated only once`;   // c5 (Mild-Mannered Librarian)
     // K4: once per object (400.7); T326 (Wonder Man): one more time for each "can be activated an additional time" you control
     if (rd.powerup && this.table && this.table.noPowerUpTid && this.table.noPowerUpTid === this.table.turnId()) return `power-up abilities can't be activated this turn`;   // T326 (Kang the Conqueror)
     if (rd.powerup && obj.poweredUp && obj.poweredUp[rec.idx] === (obj.moves || 0) && ((obj.poweredUpN || {})[rec.idx] || 1) >= 1 + this.bf.filter(o => !o.neutered && RA.powerUpMore(o.def)).length) return `${name}'s power-up ability has been activated already`;
@@ -10162,7 +10181,7 @@ class Game {
         const cands = this.you.graveyard.filter(o => o !== obj && (p.named ? o.def.name === obj.def.name : gyKindOk(p.kind, o)));   // (c5c34c Say Its Name: p.named, its namesakes)
         const pn = p.oppsN ? this.livingOpps().length : p.n;   // (T326 batch 12, Araumi: "equal to the number of opponents you have")
         if (!p.x && cands.length < pn) return null;
-        X({ gyExile: { n: pn, x: !!p.x, kind: p.kind, cands }, exileSelf: p.self || (extra && extra.exileSelf) });
+        X({ gyExile: Object.assign({ n: pn, x: !!p.x, kind: p.kind, cands }, p.oneOrMore ? { oneOrMore: true } : {}), exileSelf: p.self || (extra && extra.exileSelf) });
         break;
       }
       case 'exile_card': {
@@ -10618,7 +10637,9 @@ class Game {
     let costDiscarded = null, costReturned = null, costGyExiled = null;
     // "Exile N cards from your graveyard": the cards the pilot (the person) picks, exiled for real as the ability is activated.
     if (ex0 && ex0.gyExile) {
-      const gy = ex0.gyExile, n = gy.x ? Math.max(0, info.x || 0) : gy.n, cands = gy.cands.filter(o => o.zone === 'graveyard');
+      const gy = ex0.gyExile, cands = gy.cands.filter(o => o.zone === 'graveyard');
+      // (c5 Corpseweft, gy.oneOrMore: "one or more": a person picks how many (Pilot#chooseGyX), the AI exiles all of them)
+      const n = gy.x ? Math.max(0, info.x || 0) : gy.oneOrMore ? Math.max(1, Math.min(cands.length, this.isHuman && this.pilot.chooseGyX ? +this.pilot.chooseGyX(this, obj, rec && rec.a, cands.length, gy) || 1 : cands.length)) : gy.n;
       if (gy.x) info.xChosen = true;   // T279: X chosen as the cost is paid ("Exile X artifact cards from your graveyard: … -X/-X", Winter, Cursed Rider)
       const picks = n ? (this.pilot.chooseExileFromGraveyard(this, cands, n) || []).filter(o => cands.includes(o)).slice(0, n) : [];
       for (const o of cands) { if (picks.length >= n) break; if (!picks.includes(o)) picks.push(o); }
@@ -10682,6 +10703,7 @@ class Game {
       }
     }
     if (rd.powerup) { const pu = (obj.poweredUp = obj.poweredUp || {}), pn = (obj.poweredUpN = obj.poweredUpN || {}), mv = obj.moves || 0; pn[rec.idx] = pu[rec.idx] === mv ? (pn[rec.idx] || 1) + 1 : 1; pu[rec.idx] = mv; }   // K4 (T326: how many times, Wonder Man)
+    if (rd.onceOnly) (obj.exhausted = obj.exhausted || {})[rec.idx] = obj.moves || 0;   // c5: "Activate only once."
     if (rd.exhaust) { (obj.exhausted = obj.exhausted || {})[rec.idx] = obj.moves || 0;   /* K4: per object (400.7) */ this.exhaustKey = this.turnKey; }
     const ex = info.extra;
     if (ex && ex.forge) this.note(`    equip for {0} (${ex.forge})`);
@@ -10695,6 +10717,7 @@ class Game {
     if (ex && ex.lifeHalf) { const n = Math.ceil(Math.max(0, this.you.life) / 2); this.note(`    pays half their life (${n})`); if (n) this.loseLife(n, { pay: true }); }
     // (P11b) "Exile a creature you control" / "Put a card from your hand on top of your library": the controller picks (pilot.chooseCostCards)
     let costExiled, sacWay;
+    if (ex0 && ex0.gyExile && ex0.gyExile.oneOrMore) costExiled = costGyExiled;   // (c5 Corpseweft: "the number of cards exiled this way", ctx.exiledWay)
     if (ex && ex.exileOwn) {
       const live = ex.exileOwn.cands.filter(o => o.zone === 'battlefield' && (o.home || this) === this), n = ex.exileOwn.n;
       const picks = ((this.pilot.chooseCostCards ? this.pilot.chooseCostCards(this, live, n, obj, 'exile') : null) || []).filter(o => live.includes(o)).slice(0, n);
@@ -11070,6 +11093,7 @@ class Game {
     return o => {
       const d = o.def;
       if (cardHeld(o)) return true;
+      if (o.ctrNoUntap && o.ctrNoUntap.entry === (o.bfEntries || 0) && ((o.counters || {})[o.ctrNoUntap.kind] || 0) > 0) return true;   // c5 (Mindbender Spores: effects.js grant_ability ctr_no_untap)
       if (RS.rdr(d).untapSelf && !o.faceDown && !o.neutered) return true;
       if (o.untapLock && o.untapLock.src && (o.untapLock.while ? o.untapLock.while() : o.untapLock.src.zone === 'battlefield')) return true;   // v7 cant_untap "for as long as you control …"
       // Claustrophobia is usually another player's Aura: look on every battlefield.
@@ -13322,7 +13346,6 @@ const K2_WRONG = {
   'Overpowering Attack': '"If it\'s your main phase, there is an additional combat phase after this phase, followed by an additional main phase": none is given in the second main phase (only before combat)',
   'Glacial Dragonhunt': '"When you discard a nonland card this way, … deals 3 damage to target creature": a reflexive trigger, its target chosen after the discard; here the target is chosen as the spell is cast',
   // K7 (bargain cards): sentences other than bargain that the kernel does not play right
-  "Kellan's Lightblades": '"Deals 3 damage to target attacking or blocking creature. If this spell was bargained, destroy that creature instead": not verified (in a kernel scenario aimed at an attacking creature neither happened)',
   // Kernel scenarios (scripts/sim-playtest-sonnet-b-test.js) check every sentence of these three, but the card pass cannot yet reach one part, so by the coverage rule they stay flagged
   'Subira, Tulzidi Caravanner': 'every sentence is checked by a kernel scenario, but the card pass never reaches the "draw a card" part (needs a creature that deals combat damage to a player), so it is not proved to run there',
   'Unyaro Griffin': 'every sentence is checked by a kernel scenario, but the card pass has no red instant or sorcery on the stack to counter, so the counter part is not proved to run there',

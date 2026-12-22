@@ -64,6 +64,10 @@ function classify(e, rd, w0, at, a, def) {
   // T326 (Teferi, Who Slows the Sunset +1): the untap before it chooses and taps these (read/untap.js chosen_split)
   if (/^tap the chosen permanents you don'?t control$/.test(w) && /^(?:\+1: )?choose up to one target artifact, up to one target creature, and up to one target land\. untap the chosen permanents you control\. tap the chosen permanents you don'?t control\./.test(at)) return set('by', { by: 'untap' });
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
+  // c5 (Rhystic Deluge): "tap target creature unless its controller pays {1}": as it resolves the controller may pay to keep it
+  // untapped (effects.js tap rd.ctlTax, Table#payTax; the bounce's T217 reading)
+  { const ut = /^(tap target [a-z ]+?) unless its controller pays ((?:\{\d+\})+)$/.exec(w);
+    if (ut) { rd.ctlTax = (ut[2].match(/\d+/g) || []).reduce((x, y) => x + +y, 0); rd.condRead = true; w = ut[1]; } }
   // e2 (Wall of Stolen Identity): "tap the copied creature and it doesn't untap … for as long as you control this creature": the creature
   // the copier copied (the trigger's evt.copied, Game#_entered); the freeze is the restriction beside it
   // e2 (Arena): "Tap target creature you control and target creature of an opponent's choice they control. Those creatures fight each

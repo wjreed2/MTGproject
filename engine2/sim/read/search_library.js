@@ -184,6 +184,7 @@ function qualOf(q, find) {
       const ks = m[1] === 'enchant creature' ? ['enchant:creature'] : m[1].split(/,? or |, /).map(x => x.trim());
       if (ks.every(k => k.startsWith('enchant:') || FIND_KW.has(k))) find.kw = ks; else s = s0;
     } }
+  if (eat(/\s+with a kicker ability(?=$| )/)) find.kw = ['kicker'];   // c5 (Coralhelm Chronicler: a card with kicker, def.keywords)
   // e2 (Curse of Misfortunes): "that doesn't have the same name as a Curse attached to enchanted player" (the source's enchanted player, every Curse on it)
   if (eat(/\s+that doesn'?t have the same name as a curse attached to enchanted player/)) { find.notNamesOf = 'curse'; find.notNamesOn = 'ench_player'; }
   if ((m = eat(/\s+with a different name than each ([a-z]+) you control/) || eat(/\s+that doesn'?t have the same name as an? ([a-z]+) you control/))) find.notNamesOf = m[1].replace(/s$/, '');
@@ -211,7 +212,8 @@ function searchWords(s, rd, e) {
   // in your library is one you own
   { const tf = /^your library and\/or outside the game for exactly (two|three|four|five) ([a-z ]+?) cards you own with different names\b/.exec(rest);
     if (tf) rest = 'your library for ' + tf[1] + ' ' + tf[2] + ' cards with different names' + rest.slice(tf[0].length); }
-  rest = rest.replace(/^your library and\/or outside the game\b/, 'your library');   // trip3 (Turtles Forever): the same, the library only
+  rest = rest.replace(/^your library and\/or outside the game\b/, 'your library');
+  rest = rest.replace(/^your graveyard, hand and\/or library\b/, 'your graveyard, hand, and/or library');   // c5 (Agency Outfitter: no serial comma)   // trip3 (Turtles Forever): the same, the library only
   const z = ZONE_RE.exec(rest);
   if (!z) { rd.unread = 'search where: ' + rest.slice(0, 50); return rd; }
   const whoseW = z[1], zoneW = z[2];
@@ -248,7 +250,7 @@ function searchWords(s, rd, e) {
     if (om) { const ws = om[1].split(/,\s*/).filter(Boolean).map(x => x.replace(/^(?:a|an) /, '').replace(/ card$/, '')).concat([om[2]]);
       if (ws.length >= 3 && ws.every(w => { const d = descOf(w); return d && !d.any; })) rest = 'for a ' + ws.join(' or ') + ' card' + rest.slice(om[0].length); } }
   // "a card named Alpine Watchdog and/or a card named Igneous Cur" (Alpine Houndmaster): one of each name (each: { name })
-  if (!each) { const nm = /^for a card named ([a-z0-9 ,'-]+?) and(\/or)? a card named ([a-z0-9 ,'-]+?)(?=,|\.|$| reveal\b)/.exec(rest);
+  if (!each) { const nm = /^for a card named ([a-z0-9 ,'-]+?) and(\/or)? a card named ([a-z0-9 ,'-]+?)(?=,|\.|$| reveal\b| and put\b)/.exec(rest);   // (c5 Agency Outfitter: "… and put them onto the battlefield")
     if (nm) { each = [{ name: nm[1].trim() }, { name: nm[3].trim() }]; rest = 'for ' + (nm[2] ? 'up to ' : '') + 'two cards' + rest.slice(nm[0].length); } }
   // three or more: "a white card, a blue card, a black card, a red card, and a green card" (Conflux), "an Island card, a Swamp
   // card, and a Mountain card" (Gem of Becoming): one of each
@@ -963,8 +965,9 @@ function parse(def) {
 /** Does card definition `d` fit `find`? env: { mv (the number a ref / X resolved to), selfName, notNames: Set }. */
 function fits(find, d, env) {
   if (find && find.nColors != null && (d.colors || []).filter(c => 'WUBRG'.includes(c)).length !== find.nColors) return false;   // T326 (Guildpact Paragon): "a card that's exactly two colors" (105.2)
-  if (!find || find.any) return true;
+  if (!find || (find.any && !find.kw)) return true;   // (c5 Coralhelm Chronicler: "a card with a kicker ability", any card with that keyword)
   const hasKw = k => { const [n, p] = k.split(':'); const kws = d.keywords || new Map(); return p ? kws.has(n) && lc(kws.get(n)) === p : kws.has(n); };
+  if (find.any) return find.kw.some(hasKw);
   if (find.alts && !find.alts.some(a => altFits(a, d)) && !(find.orKw && find.orKw.some(hasKw))) return false;
   if (find.mv) { const n = env.mv; if (n == null) return false; const v = d.mv || 0; if (find.mv.op === '<=' ? v > n : find.mv.op === '<' ? v >= n : find.mv.op === '>=' ? v < n : find.mv.op === '>' ? v <= n : v !== n) return false; }   // ('>': trip3 Lukka, read/reveal.js ref 'exiled')
   if (find.name) { const want = find.name === 'self' ? lc(env.selfName) : find.name; if (lc(d.name) !== want) return false; }

@@ -315,6 +315,7 @@ const READ = [
   [/^if you paid (\w+) or more \{e\} this way$/, m => (num(m[1]) == null ? null : { k: 'energy_paid', n: num(m[1]) })],   // e2 (Vault 112: read/remove_counter.js energy_any)
   [/^if (\w+) or more \{e\} (?:was|were) paid this way$/, m => (num(m[1]) == null ? null : { k: 'energy_paid', n: num(m[1]) })],   // T326 (Wheel of Potential: ctx.energyPaid, filter.js)
   [/^if no (?:creature|permanent) got votes$/, () => ({ k: 'no_votes' })],   // T326 (Vault 11: Voter's Dilemma: the ability's vote, ctx.votes; filter.js)
+  [/^(?:if|as long as) there are (\w+) or more unlocked doors among rooms you control$/, m => (num(m[1]) == null ? null : { k: 'room_doors', n: num(m[1]) })],   // c5 (Rampaging Soulrager: filter.js, 709.5)
   [/^if there are (\w+) or more different names among unlocked doors of rooms you control$/, m => (num(m[1]) == null ? null : { k: 'room_door_names', n: num(m[1]) })],   // T326 (Promising Stairs: filter.js)
   [/^whenever you roll an? (\d+)$/, m => ({ k: 'die_result', n: +m[1], op: '=' })],
   [/^if you roll an? (\d+)$/, m => ({ k: 'die_result', n: +m[1], op: '=' })],   // trip3 ("Lifetime" Pass Holder: the roll to visit that triggered it, ctx.evt)   // T326 (Night Shift of the Living Dead: that roll exactly)
@@ -408,13 +409,18 @@ const READ = [
   [/^if (?:it|this spell|this creature) was kicked with its ((?:\{[^}]+\})+) kicker$/, m => ({ k: 'paid', what: 'kicked', with: m[1].toUpperCase() })],   // two kicker costs (702.33b): read/keyword.js costs
   [/\bkicked\b/, (m, t) => ({ k: 'paid', what: 'kicked', neg: /\b(?:wasn'?t|was not|not) kicked\b|\bunkicked\b/.test(t) })],
   [/^if (?:this spell|it) was cast from (?:a |your )?(graveyard|exile)$/, m => ({ k: 'cast_from', zone: m[1] })],   // (Rocket-Powered Goblin Glider: "it", the permanent the spell became)
+  // c5 (Piercing Rays): forecast's reminder filed as the effect's condition ("Activate this ability only during your upkeep"): the
+  // activation's own timing (read/activated.js forecast: upkeep, once each turn), so it always holds as the ability resolves
+  [/^activate this ability only during your upkeep$/, () => ({ k: 'act_timing' })],
   [/^if this spell was cast from your hand$/, () => ({ k: 'cast_from', zone: 'hand' })],
+  [/^(?:then )?if a creature named ([a-z0-9 ,'-]+) is on the battlefield$/, m => ({ k: 'named_bf', name: m[1].trim() })],   // c5 (Pious Kitsune: Eight-and-a-Half-Tails, anyone's; filter.js)
   [/^if this spell was cast from your hand and you'?ve cast another spell named ([a-z0-9 ,'-]+) this game$/, m => ({ k: 'cast_from', zone: 'hand', named: m[1] })],   // T2: Approach of the Second Sun (Game#cast keeps castNames for the game)
   [/^if this spell was cast from anywhere other than your hand$/, () => ({ k: 'cast_from', zone: 'hand', neg: true })],
   // T16: "if the gift was promised and that creature isn't legendary" (Coiling Rebirth): a fact of how the spell was cast and a
   // condition of its own, both read (an unread second half leaves the whole unread)
   [/^if (the gift was promised|the gift wasn'?t promised) and (.+)$/, m => { const a = readText('if ' + m[1]), b = readText('if ' + m[2]); return a.k === 'paid' && b.k !== 'text' ? { k: 'and', parts: [a, b] } : null; }],
   [/^if you didn'?t cast it from your hand$/, () => ({ k: 'cast_from', zone: 'hand', neg: true, own: true })],
+  [/^if you cast it from anywhere other than your hand$/, () => ({ k: 'cast_from', zone: 'hand', neg: true, own: true, cast: true })],   // c5 (Alex Wilder, Runaway): cast, and not from hand
   [/^(?:addendum — )?if you cast (?:this spell|it) during your main phase$/, () => ({ k: 'cast_main' })],   // (K8b: "if you cast it", Sentinel's Mark's enters trigger)
   [/^if you controlled (an? [a-z]+) as you cast this spell$/, m => ({ k: 'control', clause: m[1] })],   // Faerie Fencing: read on resolution, as the commander case is
   [/^if you control a commander(?: as you cast this spell)?$/, () => ({ k: 'commander' })],
@@ -841,7 +847,8 @@ const READ = [
   [/^if there were (\w+) or more card types among the sacrificed permanents$/, m => (num(m[1]) == null ? null : { k: 'sac_was', typesN: num(m[1]) })],
   [/^if the modified creature was sacrificed$/, () => ({ k: 'sac_was', modified: true })],
   [/^if an outlaw was sacrificed this way$/, () => ({ k: 'sac_was', kind: { subs: ['assassin', 'mercenary', 'pirate', 'rogue', 'warlock'] } })],
-  [/^if the sacrificed (creature|permanent) was (?:an? )?([a-z]+)$/, m => { const kind = require('./discard').cardKind(m[2]); return kind ? { k: 'sac_was', kind } : null; }],
+  [/^if the sacrificed (creature|permanent|artifact) was (?:an? )?([a-z]+)$/, m => {   // (c5: "artifact", Splitting the Powerstone)
+   const kind = require('./discard').cardKind(m[2]); return kind ? { k: 'sac_was', kind } : null; }],
   // T21: "as long as K-9 is untapped" (the card's own name, with a digit or a hyphen: WORDS' dash guard would take the tail's copy)
   [/^as long as ([a-z][a-z0-9' ,-]*?) is (attacking|blocking|tapped|untapped)$/, m => (/^(?:it|this|that|enchanted|equipped)\b/.test(m[1]) ? null : { k: 'state_named', name: m[1], what: m[2] })],
   // T46 (words:condition, static shapes). Counters on this permanent, the "as long as" kept or lost: "As long as this creature
@@ -1080,6 +1087,8 @@ const READ_TAIL = [
   // Assassination), "if you've cast another instant or sorcery spell this turn" (Burrog Barrage), "You've cast four or more
   // instant and sorcery spells this turn" (Case of the Ransacked Lab)
   [/^(if|unless) an opponent was dealt damage this turn$/, m => ({ k: 'turn', what: 'opp_dealt', neg: m[1] === 'unless' })],
+  [/^(?:if|as long as) (?:it|this creature) devoured an? (creature|artifact|land|[a-z]+)$/, m => ({ k: 'turn', what: 'devoured', kind: m[1] })],   // c5 (Hellkite Hatchling): what it devoured as it entered (Game obj.devoured, 702.82b)
+  [/^unless this spell was cast for its cleave cost$/, () => ({ k: 'turn', what: 'not_cleaved' })],   // c5 (Inspired Idea): the cleaved spell (cards.js cleaveDef) drops the effect; true on the uncleaved one
   [/^if (it|that creature) (was|wasn'?t) dealt damage this turn$/, m => ({ k: 'turn', what: 'hurt', neg: m[2] !== 'was' })],
   [/^if you played a land this turn$/, () => ({ k: 'turn', what: 'land_played' })],
   // T107: another player's tally this turn (each seat's own counters, reset at every turn): "if an opponent has drawn four or more
@@ -1430,8 +1439,10 @@ const READ_TAIL = [
   // T326 (Oath of Lieges, Oath of Druids): "that player chooses target player who controls more lands than they do and is their
   // opponent": the upkeep's player has such an opponent (filter.js oath); "the first player" of the sub is that player
   [/^that player chooses target player who controls more (lands|creatures) than they do and is their opponent$/, m => ({ k: 'oath', kind: m[1] })],
-  // T326 (Oath of Ghouls): "… whose graveyard has fewer creature cards in it than their graveyard does …": an opponent with fewer
-  [/^that player chooses target player whose graveyard has fewer creature cards in it than their graveyard does and is their opponent$/, () => ({ k: 'oath', kind: 'gy_creatures', fewer: true })],
+  // c5 (Oath of Ghouls): "… whose graveyard has fewer creature cards in it than their graveyard does and is their opponent"
+  [/^that player chooses target player whose graveyard has fewer creature cards in it than their graveyard does and is their opponent$/, () => ({ k: 'oath', kind: 'gy_fewer' })],
+  // c5 (Oath of Scholars): "… who has more cards in hand than they do and is their opponent"
+  [/^that player chooses target player who has more cards in hand than they do and is their opponent$/, () => ({ k: 'oath', kind: 'hand' })],
   [/^if (?:this creature|this vehicle|~) attacked or blocked this combat$/, () => ({ k: 'eoc_fought' })],   // T326 (Daredevil Dragster: the end-of-combat event's fighters, read/trigger_turn_ends.js)
   [/^if one or more ([a-z]+) cards were put into that graveyard this way$/, m => ({ k: 'milled_type', type: m[1] })],   // T326 (Helm of Obedience: the mill before it, ctx.milled)
   [/^if the revealed land card was an? [a-z]+$/, () => ({ k: 'by_dmg_double' })],   // T326 (Goblin Charbelcher: read/damage.js doubleIfHit on the damage before it)
@@ -2178,7 +2189,7 @@ const UNLESS_COST = /^unless you (?:discard (?:a|an|one|two|three) cards?|pay (?
  * land / another creature you control to its owner's hand", "unless you discard a land card", "unless you exile a card from
  * your graveyard / the top creature card of your graveyard" (Cosmic Larva, Rogue Elephant, Apocalypse Demon, Tragic Lesson,
  * Coral Atoll, Crosis's Catacombs, Quickling, Fallow Wurm, Rotting Giant, Barrow Ghoul): a cost of picked objects. null when the
- * words are not one of these. { act: sacrifice | return | discard | exile_gy, n, type, sub, other, untapped, notSub, top }
+ * words are not one of these. { act: sacrifice | return | discard | exile_gy | tuck_gy, n, type, sub, other, untapped, notSub, top }
  * (effects.js runList pays it; the person picks: human.js chooseUnless w.pick)
  */
 function unlessPick(text) {
@@ -2187,7 +2198,7 @@ function unlessPick(text) {
   const kind = w => { const x = w === 'plains' ? w : w.replace(/s$/, '');   // (T27: Karoo's "untapped Plains")
   if (['land', 'creature', 'artifact', 'enchantment', 'permanent'].includes(x)) return { type: x }; if (x !== w && require('./filter').isSub(w) && !require('./filter').isSub(x)) return { sub: w }; if (require('./filter').isSub(x)) return { sub: x }; return null; };   // (T300: a subtype that ends in s, "a Pegasus": Sacred Mesa)
   let m;
-  if ((m = /^unless you sacrifice (a|an|another|one|two|three|four|\d+) (untapped )?([a-z]+)$/.exec(t))) {
+  if ((m = /^unless you sacrifice (a|an|another|one|two|three|four|five|\d+) (untapped )?([a-z]+)$/.exec(t))) {   // (c5: Jokulmorder's five lands
     const k = kind(m[3]), n = NUM(m[1]); if (!k || !n) return null;
     return Object.assign({ act: 'sacrifice', n, other: m[1] === 'another', untapped: !!m[2] }, k);
   }
@@ -2199,13 +2210,15 @@ function unlessPick(text) {
     if (m[4] && !require('./filter').isSub(m[4])) return null;
     return Object.assign({ act: 'return', n: 1, other: m[1] === 'another', untapped: !!m[2], notSub: m[4] || null }, k);
   }
-  // (T326 Ovinomancer: "unless you return three basic lands you control to their owner's hand": N of them, basic ones (up.basic))
-  if ((m = /^unless you return (two|three|four|five|\d+) (basic )?([a-z]+) you control to their owner'?s'? hands?$/.exec(t))) {
-    const k = kind(m[3]), n = NUM(m[1]); if (!k || !n) return null;
-    return Object.assign({ act: 'return', n, other: false, untapped: false, notSub: null }, k, m[2] ? { basic: true } : {});
+  // c5 (Ovinomancer): "sacrifice it unless you return three basic lands you control to their owner's hand": that many (basic: up.basic)
+  if ((m = /^unless you return (two|three|four|five) (basic )?([a-z]+) you control to their owner'?s hand$/.exec(t))) {
+    const k = kind(m[3]), n = NUM(m[1]); if (!k || !n || !k.type) return null;
+    return Object.assign({ act: 'return', n, other: false, untapped: false, notSub: null, basic: !!m[2] }, k);
   }
   if ((m = /^unless you discard (a|an) (land|creature|artifact|instant|sorcery|enchantment) card$/.exec(t))) return { act: 'discard', n: 1, type: m[2] };
   if (/^unless you exile a card from your graveyard$/.test(t)) return { act: 'exile_gy', n: 1 };
+  // c5 (Anurid Scavenger): "unless you put a card from your graveyard on the bottom of your library": one of yours, to the bottom
+  if (/^unless you put a card from your graveyard on the bottom of your library$/.test(t)) return { act: 'tuck_gy', n: 1 };
   if (/^unless you exile a historic card from your graveyard$/.test(t)) return { act: 'exile_gy', n: 1, historic: true };   // T326 (Urza's Tome: artifacts, legendaries and Sagas, 700.6)
   // (T326: "sacrifice ~ unless you remove a counter from a permanent you control" (Chisei, Heart of Oceans): one counter of any
   // kind from one of your permanents, this one too)

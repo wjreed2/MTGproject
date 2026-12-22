@@ -820,6 +820,9 @@ function qtyGaps(def) {
     // (T251: an activated ability that sacrifices as its cost has the permanent it sacrificed in play, Game#activate ctx.sacrificed:
     // "the sacrificed creature's toughness" (Geralf, Visionary Stitcher; Ooze Garden); the probe gives it a stand-in, the source)
     const sacCost = a.kind === 'activated' && a.cost && a.cost.sacrifice ? { sacrificed: obj } : {};
+    // (c5: an activated ability whose cost exiles "one or more … cards from your graveyard" has those cards in play, Game#activate
+    // ctx.exiledWay: "twice the number of cards exiled this way" (Corpseweft; row in sim-part-c5-test.js); the probe gives it one)
+    if (a.kind === 'activated' && /^[^:"]*\bexile one or more [a-z ]*cards from your graveyard\b[^:"]*:/i.test(String(a.text || ''))) sacCost.exiledWay = [obj];
     // (T326: an ability that says "you may pay one or more {E} / any amount of {E}" has paid it before its "{E} paid this way" is
     // counted (effects.js runList FLOW 39, pump payE: ctx.energyPaid); the probe gives it the payment)
     const ePaid = /\bpay (?:one or more|any amount of) \{e\}/i.test(String(a.text || '')) ? { energyPaid: 1 } : {};

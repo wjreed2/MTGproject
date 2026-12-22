@@ -157,6 +157,9 @@ function interpretText(text) {
           if (!/^(?:this creature|it|~|a legendary creature)$/.test(who) && !(src && (lc(src.def.name) === who || lc(src.def.name).split(',')[0] === who))) { if (src) g.skip(src.def.frontName || src.def.name, 'filter: blocked by ' + who); return false; }
           return paired(g, o).some(x => who === 'a legendary creature' ? !!x.def.isLegendary : x === src); }); } }
     eat(/\b(?:that |which )?blocked or (?:was|were) blocked this turn\b/g, (g, o) => paired(g, o).length > 0);
+    // c5 (Nettling Imp): "… the active player has controlled continuously since the beginning of the turn": the active player's, not
+    // summoning sick (Game#untap clears o.sick for what its controller has held since its turn began; 302.6)
+    eat(/\b(?:that )?the active player has controlled continuously since the beginning of the turn\b/g, (g, o) => { const act = g.table ? g.table.active : g; return (o.home || g) === act && !o.sick; });
     // e2 (Wall of Nets): "all creatures blocked by this creature" (at end of combat): the attackers it blocked this combat
     eat(/\b(?:that (?:are|were) )?blocked by (?:this creature|~)$/g, (g, o, src) => !!src && paired(g, o).includes(src) && !!o.attacking);
     // T326 (Archangel of Strife): "controlled by players who chose war": its controller's word as the source entered (Game#_entered
@@ -309,6 +312,8 @@ function interpretText(text) {
   });
   // T326 (Saruman of Many Colors): "… card with equal or lesser mana value than that spell": the spell the trigger is about
   eat(/\bwith equal or lesser mana value than that spell\b/g, (g, o, src, ref) => !!ref && !!ref.def && (o.def.mv || 0) <= (ref.def.mv || 0));
+  // c5 (Celestial Kirin): "destroy all permanents with that spell's mana value": the spell the trigger is about
+  eat(/\bwith that spell'?s mana value\b/g, (g, o, src, ref) => !!ref && !!ref.def && (o.def.mv || 0) === (ref.def.mv || 0));
   // trip3 (Jailbreak: "… return up to one target permanent card with equal or lesser mana value …"): than the trigger's permanent
   eat(/\bwith equal or lesser mana value(?: than that (?:permanent|creature))?\b/g, (g, o, src, ref) => !!ref && !!ref.def && o !== ref && (o.def.mv || 0) <= (ref.def.mv || 0));
   // Jackdaw Savior: "…another target creature card with lesser mana value [than the creature that died]": the event's creature.
@@ -467,6 +472,8 @@ function interpretText(text) {
   // abilities could make a type of mana the event's land could (ref: the land tapped for mana)
   eat(/\bthat could produce any type of mana that land could produce\b/g, (g, o, src, ref) => { if (!ref || !ref.def || !o.def || !o.def.isLand) return false;
     const mine = (o.home || g).landProduces(o), its = (ref.home || g).landProduces(ref); return mine.some(c => its.includes(c)); });
+  // c5 (Break the Ice): "target land that is snow or could produce {C}": a snow land, or one whose abilities could make that mana
+  { const sm = /\bthat is snow or could produce \{([wubrgc])\}/i.exec(rest); if (sm) { const c = sm[1].toUpperCase(); eat(/\bthat is snow or could produce \{[wubrgc]\}/gi, (g, o) => !!o.def && o.def.isLand && (!!(o.def.supertypes && o.def.supertypes.has('snow')) || (o.home || g).landProduces(o).includes(c))); } }
   { const pm = /\bthat could produce \{([wubrgc])\}/i.exec(rest); if (pm) { const c = pm[1].toUpperCase(); eat(/\bthat could produce \{[wubrgc]\}/gi, (g, o) => !!o.def && o.def.isLand && (o.home || g).landProduces(o).includes(c)); } }
   eat(/,? except for creatures that couldn'?t attack\b/g, (g, o) => o.couldAttackKey === (o.home || g).turnKey);   // trip3 (Season of the Witch: Game#combatPhase couldAttackKey)
   eat(/\bthat didn'?t attack this turn\b/g, (g, o) => o.attackedKey !== (o.home || g).turnKey);   // T224: Angel's Trumpet
@@ -592,6 +599,10 @@ function interpretText(text) {
   // T326 (Triumph of Gerrard): "target creature you control with the greatest power": the greatest (or tied for it) among the creatures
   // its controller controls (the filter's own controller words say whose)
   eat(/^with the greatest power$/g, (g, o) => { const h = o.home || g; if (!h.isCreature(o)) return false; const p = h.chars(o).power; return h.bf.filter(x => (x.home || h) === h && h.isCreature(x)).every(x => h.chars(x).power <= p); });
+  // c5 (Favor of the Mighty: "Each creature with the greatest mana value has protection from each color."): the greatest (or tied
+  // for it) among every creature on the battlefield (a permanent's mana value is its card's, 202.3)
+  eat(/^with the greatest mana value$/g, (g, o) => { const h = o.home || g; if (!h.isCreature(o)) return false; const mv = x => (x.def && x.def.mv) || 0, v = mv(o);
+    return (h.table ? h.table.games.filter(x => !x.eliminated) : [h]).every(hh => hh.bf.filter(x => hh.isCreature(x)).every(x => mv(x) <= v)); });
   eat(/\bwith greater power\b/g, (g, o, src) => !!src && (o.home || g).chars(o).power > (src.home || g).chars(src).power);
   eat(/\bwith lesser power\b(?! than\b)/g, (g, o, src) => !!src && (o.home || g).chars(o).power < (src.home || g).chars(src).power);
   // a grant's subject repeated as its filter ("You and permanents you control gain hexproof from …": Veil of Summer): the player half is read with the grant
@@ -1286,6 +1297,7 @@ function baseSize(g, o) {
 /** The families read/amount.js reads that no older branch counts (undefined: not one of them). */
 function ownAmount(g, r, ctx) {
   if (!r) return undefined;
+  if (r.what === 'count' && r.count === 'tpHurt') { const p = ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : null; if (!h) return null; return h.you.hurtKey === g.dmgKey() ? h.you.hurtN || 0 : 0; }   // c5 (Final Punishment)
   if (r.what === 'count' && r.count === 'oppMaxHand') return Math.max(0, ...(g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : (g.opps || []).map(p => p.game).filter(Boolean)).map(h => h.you.hand.length));   // T326 (Adamaro)
   if (r.what === 'count' && r.count === 'minusMaxLife') return r.from - Math.max(...(g.table ? g.table.games.filter(h => !h.eliminated) : [g]).map(h => h.you.life));   // T326 (Scourge of the Skyclaves)
   if (r.what === 'count' && r.count === 'allHands') return (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).reduce((k, h) => k + h.you.hand.length, 0);   // T326 (read/amount.js: Multani)
@@ -2511,6 +2523,8 @@ function evalRd(g, rd, ctx, src) {
     case 'both': { const vs = rd.parts.map(p => evalRd(g, p, ctx, src)); return vs.some(v => v === false) ? false : vs.every(v => v === true) ? true : undefined; }   // T46: "during your turn, as long as …"
     // ---- T46 (read/branch.js, static shapes)
     case 'you_lost_way': return !!(ctx && ctx.lostWay > 0);   // T212 (read/branch.js)
+    case 'act_timing': return true;   // c5 (Piercing Rays: read/branch.js, the forecast's timing, checked as it was activated)
+    case 'named_bf': { const hs = g.table ? g.table.games.filter(x => !x.eliminated) : [g]; return hs.some(h => h.bf.some(o => !o.phasedOut && h.isCreature(o) && lc(String((h.chars(o).name) || o.def.name)) === rd.name)); }   // c5 (Pious Kitsune)
     case 'meld_pair': return !!meldPair(g, src || (ctx && ctx.src), rd);   // trip3 (meld, 701.42: read/branch.js)
     case 'self_alias': {   // T46: the card's own name as the subject: asked as "this creature" when the source is that card
       const nm = lc(src && src.def && (src.def.frontName || src.def.name)); if (!src || !(nm === rd.name || nm.startsWith(rd.name + ' ') || nm.startsWith(rd.name + ','))) return undefined;
@@ -2770,10 +2784,14 @@ function evalRd(g, rd, ctx, src) {
     case 'ctl_fought': { const k = g.table ? g.table.turnId() : g.turnKey; return g.bf.some(o => g.isCreature(o) && o.fightKey === k); }   // T326 batch 11 (Boxing Ring)
     case 'eoc_fought': { const ev = ctx && ctx.evt; if (!ev || !ev.fought) return undefined; return !!src && ev.fought.includes(src); }   // T326 (Daredevil Dragster)
     case 'oath': {   // T326 (Oath of Lieges / Druids): the upkeep's player, and an opponent of theirs with more of the kind
-      const ev = ctx && ctx.evt; if (!ev && !(ctx && ctx.src)) return undefined;   // (no event: the source's controller's upkeep)
+      const ev = ctx && ctx.evt; if (!ev && rd.kind !== 'gy_fewer' && rd.kind !== 'hand') return undefined;
+      // (c5: the new kinds out of an upkeep, a stand-in ctx: the controller is "that player")
       const h = !ev ? g : ev.controller === 'opp' ? (ev.opp && (ev.opp.game || ev.opp)) : g; if (!h || !h.bf) return undefined;
-      const n = x => rd.kind === 'gy_creatures' ? x.you.graveyard.filter(o => o.def.types && o.def.types.has('creature')).length : x.bf.filter(o => !o.phasedOut && (rd.kind === 'lands' ? !!o.def.isLand : x.isCreature(o))).length, mine = n(h);
-      return (g.table ? g.table.games : [g]).some(x => x !== h && !x.eliminated && (rd.fewer ? n(x) < mine : n(x) > mine));   // (Oath of Ghouls: fewer)
+      // c5 (Oath of Ghouls 'gy_fewer': fewer creature cards in the graveyard; Oath of Scholars 'hand': more cards in hand)
+      if (rd.kind === 'gy_fewer') { const c = x => x.you.graveyard.filter(o => o.def && o.def.isCreature).length, mine = c(h); return (g.table ? g.table.games : [g]).some(x => x !== h && !x.eliminated && c(x) < mine); }
+      if (rd.kind === 'hand') { const mine = h.you.hand.length; return (g.table ? g.table.games : [g]).some(x => x !== h && !x.eliminated && x.you.hand.length > mine); }
+      const n = x => x.bf.filter(o => !o.phasedOut && (rd.kind === 'lands' ? !!o.def.isLand : x.isCreature(o))).length, mine = n(h);
+      return (g.table ? g.table.games : [g]).some(x => x !== h && !x.eliminated && n(x) > mine);
     }
     case 'same_name_perm': { const o = ctx && [].concat(ctx.last || [])[0]; if (!o || !o.def) return ctx && ctx.revealedWay ? false : undefined; return (g.table ? g.table.games : [g]).some(h => h.bf.some(x => x !== o && !x.phasedOut && x.def.name === o.def.name)); }   // T326 (Retraced Image)
     case 'excess_reflex': return !!(ctx && ctx.excessDealt > 0);   // T326 (Unleash the Inferno)
@@ -2882,7 +2900,7 @@ function evalRd(g, rd, ctx, src) {
     case 'cast_from': {
       // T173: "Whenever a nontoken creature you control enters, if you didn't cast it from your hand" (Chainer): "it" is the
       // entering creature (the event's object), not the source; a self "when this enters" trigger has the source as that object
-      if (rd.own) { const eo = ctx && ctx.evt && ctx.evt.obj && typeof ctx.evt.obj === 'object' && ctx.evt.obj.def ? ctx.evt.obj : src; return !(eo && eo.castFromHand); }
+      if (rd.own) { const eo = ctx && ctx.evt && ctx.evt.obj && typeof ctx.evt.obj === 'object' && ctx.evt.obj.def ? ctx.evt.obj : src; if (rd.cast) return !!(eo && eo.wasCast && !eo.castFromHand); return !(eo && eo.castFromHand); }   // (c5 rd.cast: Alex Wilder)
       const o = ctx && ctx.src; if (!o) return undefined;
       // (T2: "and you've cast another spell named <name> this game": this player's casts of that name this game, this one aside)
       if (rd.named) { const n = ((g.you.castNames || {})[rd.named] || 0) - (String(o.def && o.def.name).toLowerCase() === rd.named ? 1 : 0); if (o.castFrom !== 'hand' || n < 1) return false; return true; }
@@ -2910,6 +2928,7 @@ function evalRd(g, rd, ctx, src) {
     case 'exiled_with_mvs': { const o = src || (ctx && ctx.src); if (!o) return undefined; const mvs = new Set();   // T326 (Azor's Gateway)
       for (const h of (g.table ? g.table.games : [g])) for (const x of h.you.exile) if (x.exiledWith === o) mvs.add((x.def && x.def.mv) || 0);
       return mvs.size >= rd.n; }
+    case 'room_doors': return g.bf.filter(o => o.def && !o.phasedOut && (o.def.isRoom || (o.unlocked && o.frontDef && o.frontDef.isRoom))).reduce((n, o) => n + (o.unlocked ? 2 : 1), 0) >= rd.n;   // c5 (Rampaging Soulrager): unlocked doors of Rooms you control, as count 'unlockedDoors'
     case 'room_door_names': { const ns = new Set(); const half = d => String((d && d.name) || '').split(' // ')[0];
       for (const o of g.bf) { if (!o.def || !(o.def.isRoom || (o.unlocked && o.frontDef && o.frontDef.isRoom)) || o.phasedOut) continue; if (o.unlocked) { const f = o.frontDef || o.def; ns.add(half(f)); if (f.backDef) ns.add(half(f.backDef)); } else ns.add(half(o.def)); }
       return ns.size >= rd.n; }
@@ -2996,6 +3015,8 @@ function evalRd(g, rd, ctx, src) {
         case 'token': return (g.tokensThisTurn || 0) > 0;
         // P33: bloodthirst's record of damage to each opponent this turn (Game#oppDamagedThisTurn); a creature's (o.hurtKey)
         case 'opp_dealt': { const r = g.oppDamagedThisTurn(); return rd.neg ? !r : r; }
+        case 'devoured': { const o = src || (ctx && ctx.obj); return !!o && (o.devoured || []).some(x => x.def && (x.def.types && x.def.types.has(rd.kind) || (x.def.subLc || []).includes(rd.kind))); }   // c5 (Hellkite Hatchling)
+        case 'not_cleaved': return !(src && src.def && src.def.cleaved);   // c5 (Inspired Idea)
         case 'hurt': { const o = rd.who === 'self' ? src : itOf(g, ctx, src); if (!o) return undefined; const r = o.hurtKey === g.dmgKey(); return rd.neg ? !r : r; }
         case 'hurt_by': { const o = itOf(g, ctx, src); if (!o || !src || o === src) return undefined;   // T300: the source dealt damage to that creature this turn (Game hurtBy)
           const nm = lc(src.def.name); if (!/^(this creature|~)$/.test(rd.who) && rd.who !== nm && rd.who !== nm.split(',')[0]) return undefined;

@@ -1067,6 +1067,13 @@ function formOf(a, e, def) {
       return { form: 'cantlose', cl: { who: cl.who, noWin: cl.noWin, life0: false }, until, hostIs, targeted };
     }
   }
+  // c5 (Mindbender Spores): 'The creature gains "This creature doesn't untap during your untap step if it has a fungus counter on it"':
+  // the permanent carries it while it stays on the battlefield (obj.ctrNoUntap, this entry only; Game#_untapLocks); the restriction
+  // step the data split it into is this grant's (e.rdBy)
+  { const cm = sub.length === 1 && sub[0] && sub[0].op === 'restriction' && (hostIs === 'that' || hostIs === 'target') && until === 'permanent'
+      && /^this creature doesn'?t untap during your untap step if it has an? ([a-z+\/0-9-]+) counter on it\.?$/i.exec(quoted(text).trim());
+    if (cm) { try { Object.defineProperty(sub[0], 'rdBy', { value: 'grant_ability', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
+      return { form: 'ctr_no_untap', counter: cm[1].toLowerCase(), until, hostIs, targeted }; } }
   if (gr && gr.kind === 'triggered' && gr.event && sub.length) {
     const qt = lc(quoted(text));
     // about the permanent that has it; or about its controller's own step, on the permanent the effect before it handled

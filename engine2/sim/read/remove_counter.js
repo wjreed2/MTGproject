@@ -105,9 +105,9 @@ function readWords(s, e) {
   // T326: "When you do, you may remove a counter from another target permanent or opponent." (Etched Slith): one counter of any
   // kind, from a permanent other than this one or from an opponent (rd.orOpp, n 1: effects.js takes one counter that player has)
   if ((m = /^(?:when you do, )?(you may )?remove (?:a|one) counter from another target permanent or opponent$/.exec(s))) return { form: 'any_kind', from: 'target', n: 1, upTo: !!m[1], orOpp: true };
-  // T326 (Price of Betrayal): "remove up to five counters from target artifact, creature, planeswalker, or opponent": a permanent of
-  // those types (the data's target) or an opponent (rd.orOpp; effects.js: up to N of the player's counters)
-  if ((m = /^remove up to (\w+) counters from target (?:(?:artifact|creature|planeswalker|enchantment|battle|land|permanent),? )+or opponent$/.exec(s)) && num(m[1])) return { form: 'any_kind', from: 'target', n: num(m[1]), upTo: true, orOpp: true };
+  // c5 (Price of Betrayal): "Remove up to five counters from target artifact, creature, planeswalker, or opponent.": a permanent of
+  // those types (the data's types) or an opponent (rd.orOpp; effects.js: up to N of that player's counters, never their poison)
+  if ((m = new RegExp('^remove up to ' + NW + ' counters from target artifact, creature, planeswalker, or opponent$').exec(s)) && m[1] !== 'x') return { form: 'any_kind', from: 'target', n: num(m[1]), upTo: true, orOpp: true };
   if ((m = /^remove all counters from up to one target permanent or opponent$/.exec(s))) return { form: 'any_kind', from: 'target', n: 'all', upTo: true, orOpp: true };
   if ((m = new RegExp('^remove all counters from (?:all|each) (?:permanents?|creatures?)$').exec(s))) return { form: 'any_kind', from: 'each', n: 'all' };
   if ((m = new RegExp('^remove all counters from ' + IT + '$').exec(s))) return { form: 'any_kind', from: 'it', n: 'all' };
