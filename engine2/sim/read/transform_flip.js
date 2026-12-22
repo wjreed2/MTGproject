@@ -68,6 +68,8 @@ const RULES = [
   // trip3 (Weaver of Lies): "turn any number of target creatures with morph abilities other than this creature face down": targets
   // with morph or megamorph (702.37b), not this one (effects.js face_down 'target', n 'any', morph)
   [/^turn any number of target creatures with morph abilities other than this creature face down$/, (m, c, e) => (e.target && e.target.object ? { form: 'face_down', may: false, scope: { k: 'target', filter: { types: ['creature'] }, n: 'any', morph: true, other: true } } : null)],
+  // T326 (Backslide): "Turn target creature with a morph ability face down." (the same, one target; this creature allowed)
+  [/^turn target creature with a morph ability face down$/, (m, c, e) => (e.target && e.target.object ? { form: 'face_down', may: false, scope: { k: 'target', filter: { types: ['creature'] }, n: 1, morph: true, other: false } } : null)],
   // day and night
   [/^(?:it )?becomes? (day|night)$/, m => ({ form: 'daynight', day: m[1] === 'day' })],
 ];

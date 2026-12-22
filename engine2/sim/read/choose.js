@@ -276,6 +276,10 @@ function readWords(w, e, a, def) {
   if (/^choose a colou?r before the game begins$/.test(t) && a && a.kind === 'static' && e.condition && /^if [^,]+ is your commander$/i.test(String(e.condition.text || '').trim())
       && def && (() => { const nm = lc(def.name).split(' // ')[0]; return lc(at).split(nm).join('~') === "if ~ is your commander, choose a color before the game begins. ~ is the chosen color."
         || / — if ~ is your commander, choose a color before the game begins\. ~ is the chosen color\.$/.test(lc(at).split(nm).join('~')); })()) return { form: 'pregame_colour', condRead: true };
+  // T326 (Abuna's Chant): entwine's reminder filed as its own line, "Choose both if you pay the entwine cost" (702.42a): the keyword's (read/modal.js cost 'entwine')
+  if (/^choose (?:both|all) if you pay the entwine cost$/.test(t) && def && def.keywords && def.keywords.has && def.keywords.has('entwine')) return { form: 'by', by: 'entwine' };
+  // T326 (Wormfang Crab): "an opponent chooses a permanent you control other than this creature and exiles it": the exile's choice (read/exile.js opp_picks_mine)
+  if (/^an opponent chooses an? (?:permanent|creature|artifact|enchantment|land) you control other than (?:this creature|~)$/.test(t) && /\bchooses an? [a-z]+ you control other than (?:this creature|~) and exiles it\b/.test(at)) return { form: 'by', by: 'exile' };
   if (/^an opponent chooses one of the exiled cards$/.test(t) && /\ban opponent chooses one of the exiled cards\. you put that card on the bottom of your library and return the other to the battlefield tapped\b/.test(at)) return { form: 'by', by: 'reanimate' };
   // T326 (Fell Beast's Shriek): "Each opponent chooses a creature they control. Tap and goad the chosen creatures.": the tap's
   // own reading makes the choices (read/tap.js 'opp_choice'; the goad acts on what it tapped)
@@ -330,7 +334,7 @@ function readWords(w, e, a, def) {
   // T50: "change the target of target spell that targets only a single creature to this creature" (Muck Drubb): any spell (an
   // Aura spell too), not optional (must)
   if (/^change the target of target spell that targets only a single creature to (?:this creature|~)$/.test(t.split(lc(def && def.name)).join('~'))) return { form: 'to_self', anySpell: true, must: true };
-  if ((m = /^(?:\+ ?\{[^}]+\}(?:\{[^}]+\})* — )?(you may )?(?:change the target of|choose new targets for) target (spell or ability|spell|instant or sorcery spell|activated ability)( with a single target)?$/.exec(t))) return { form: 'retarget', kind: m[2], single: !!m[3], may: !!m[1] };   // (T11: a spree mode's "+ {1} —", Return the Favor)
+  if ((m = /^(?:\+ ?\{[^}]+\}(?:\{[^}]+\})* — )?(you may )?(?:change the targets? of|choose new targets for) target (spell or ability|spell|instant or sorcery spell|activated ability)( with a single target)?$/.exec(t))) return { form: 'retarget', kind: m[2], single: !!m[3], may: !!m[1] };   // (T11: a spree mode's "+ {1} —", Return the Favor)
   // e2 (Wyll's Reversal): "Choose target spell or ability with one or more targets." holds that item for the rows after it (hold);
   // "You may choose new targets for that spell or ability." retargets the held one (held)
   if (/^choose target spell or ability with one or more targets$/.test(t)) return { form: 'retarget', kind: 'spell or ability', single: false, may: true, hold: true };

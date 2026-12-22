@@ -2173,6 +2173,9 @@ function quantity0(g, n, ctx, dflt) {
     if (/^(equal to )?(that (permanent|creature|card|spell)'?s|its) mana value$/.test(ft)) { const dz = ctx && Array.isArray(ctx.discarded) ? ctx.discarded : null;   // (ctx.discarded is a list: the card the discard before it discarded, 0 when none was)
       if (dz && !(ctx.removed || (ctx.last && ctx.last[0]))) return dz.length ? dz[dz.length - 1].def.mv || 0 : 0;
       const o = (ctx && ctx.removed) || (ctx && ctx.last && ctx.last[0]) || (evt && evt.obj) || null; if (o) return o.def.mv || 0; }
+    // T326 (Morgue Burst): "equal to the power of the card returned this way": the card the return before it moved (ctx.last), its printed power in hand
+    if (/^(?:equal to )?the power of the card returned this way$/.test(ft)) { const o = (ctx && ctx.last && ctx.last[0]) || null; if (o) return o.zone === 'hand' ? Math.max(0, +o.def.basePower || 0) : 0;
+      return ctx && ctx.announcing ? Math.max(0, ...g.you.graveyard.filter(c => c.def.types.has('creature')).map(c => +c.def.basePower || 0)) : 0; }   // (as it is cast: the best card it could return)
     if (/^the power of target creature you control$/.test(ft)) return Math.max(0, ...g.bf.filter(o => g.isCreature(o)).map(o => g.chars(o).power));
     if (/^the life that player lost this turn$/.test(ft)) { const os = evt && evt.opp ? [evt.opp] : g.livingOpps(); return Math.max(0, ...os.map(o => (o.lostKey === g.turnKey ? o.lostTurn : 0))); }
     if (/^(?:for each |the number of )cards? you'?ve drawn this turn$/.test(ft)) return g.you.drawnThisTurn || 0;
@@ -2538,6 +2541,8 @@ function evalRd(g, rd, ctx, src) {
     case 'evt_pow_gt_self': { const d = evtPowGap(g, ctx, src); return d == null ? null : d > 0; }   // T326 (Drizzt Do'Urden)
     case 'no_life_way': return ctx ? !(ctx.lifeLost > 0) : null;   // c5 (Blitzwing): the life the lose_life before it really took
     case 'total_power': return g.bf.filter(o => g.isCreature(o) && !o.phasedOut && (!rd.atk || o.attacking)).reduce((n, o) => n + Math.max(0, g.chars(o).power), 0) >= rd.n;
+    case 'ctl_since_turn': return src ? src.zone === 'battlefield' && !src.sick : undefined;   // T326 (Rocket Launcher)
+    case 'hand_at_start': { if (!g.table) return undefined; const r = g.handAtStart, n = r && r.key === g.table.turnId() ? r.n : 0; return rd.none ? n === 0 : n > 0; }   // T326 (Mindstorm Crown: Table#_beginTurn)
     case 'that_opp_speed_max': { const h = thatOppOfPick(g, ctx); if (!h) return ctx ? false : undefined; const T = g.table; return (T ? T.games.filter(x => x !== h && !x.eliminated) : []).every(x => (h.speed || 0) > (x.speed || 0)); }   // T326 (Spikeshell Harrier)
     case 'colors_among': { const cs = new Set(); for (const o of g.bf) if (!o.phasedOut) for (const c of (g.chars(o).colors || o.def.colors || [])) cs.add(c); return cs.size >= rd.n; }
     case 'n_attacked': { const T = g.table, hs = T ? T.games : [g]; return hs.reduce((n, h) => n + h.turnLog('attackedWith').length, 0) >= rd.n; }
@@ -2959,6 +2964,7 @@ function evalRd(g, rd, ctx, src) {
           return g.leftKey === g.turnKey;    // P53 revolt (Game#move)
         case 'void': { const T = g.table, now = T ? T.turnId() : g.turnKey; const did = T ? (T.leftNonland === now || T.warped === now) : (g.leftNonland === now || g.warped === now); return rd.neg ? !did : did; }   // P53c
         case 'gained': { const r = (g.lifeGainTurn || 0) >= rd.n; return rd.neg ? !r : r; }   // (P33d: "if you didn't gain life this turn")
+        case 'opp_gained': return g.livingOpps().some(p => p.game && (p.game.lifeGainTurn || 0) >= rd.n);   // T326 (Needlebite Trap)
         case 'opp_lost':                                      // from any source (Game#markLoss); with no table, what this seat dealt
           if (!g.table && rd.n === 1 && (g.oppLossTurn || 0) > 0) return true;
           return g.livingOpps().some(p => (p.game ? p.game.lostThisTurn() : (p.lostKey === g.turnKey ? p.lostTurn : 0)) >= rd.n);

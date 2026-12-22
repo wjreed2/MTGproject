@@ -731,7 +731,7 @@ class Table {
       const d = obj.def, ts = l.types;
       if (ts.length && !ts.some(t => (t.startsWith('non') ? !d.types.has(t.slice(3)) : d.types.has(t)))) continue;
       if (!taxFits(l, obj)) continue;
-      n += l.perOther ? l.per * g.castsThisTurn() : l.n;   // T238: Damping Sphere, {1} for each other spell the caster cast this turn
+      n += l.perOther ? l.per * g.castsThisTurn() : l.perCtl ? l.per * g.bf.filter(x => x.zone === 'battlefield' && (l.perCtl === 'creature' ? g.isCreature(x) : x.def.types.has(l.perCtl))).length : l.n;   // (T326 Hum of the Radix: perCtl)   // T238: Damping Sphere, {1} for each other spell the caster cast this turn
     }
     // T185: a tax for a while (effects.js cost_increase scope 'timed': "until your next turn" / "this turn")
     if (this.castBans) for (const b of this.castBans) {
@@ -1737,6 +1737,7 @@ class Table {
     // T326 (Power Surge: "the number of untapped lands they controlled at the beginning of this turn"): each player's count as
     // the turn begins, before its untap step (filter.js quantity)
     for (const v of this.games) if (!v.eliminated) v.landsAtStart = { key: this._turnIdNow, untapped: v.bf.filter(o => o.zone === 'battlefield' && v.isLandObj(o) && !o.tapped).length };
+    for (const v of this.games) if (!v.eliminated) v.handAtStart = { key: this._turnIdNow, n: v.you.hand.length };   // T326 (Mindstorm Crown: filter.js hand_at_start)
     for (const v of this.games) {
       v.turn = this.round;
       if (v === g || v.eliminated) continue;

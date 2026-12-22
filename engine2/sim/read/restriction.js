@@ -150,6 +150,8 @@ const LOCKS = [
   // T238: "Each spell a player casts costs {1} more to cast for each other spell that player has cast this turn." (Damping
   // Sphere): every player's, counted on the caster (Game#castsThisTurn; Table#spellTax)
   [/(?:^|\n)each spell a player casts costs \{(\d+)\} more to cast for each other spell that player has cast this turn\.?(?:$|\n)/i, m => ({ kind: 'spell_tax', n: 0, per: +m[1], perOther: true, types: [], all: true })],
+  // T326 (Hum of the Radix): "Each artifact spell costs {1} more to cast for each artifact its controller controls." (Table#spellTax perCtl)
+  [/(?:^|\n)each (artifact|creature|enchantment) spell costs \{(\d+)\} more to cast for each \1 its controller controls\.?(?:$|\n)/i, m => ({ kind: 'spell_tax', n: 0, per: +m[2], perCtl: m[1].toLowerCase(), types: [m[1].toLowerCase()], all: true })],
   [/(?:^|\n)each spell costs \{(\d+)\} more to cast except during its controller'?s turn/i, m => ({ kind: 'spell_tax', n: +m[1], types: [], all: true, onTurn: 'not_caster' })],
   [/(?:^|\n)spells your opponents cast from graveyards or from exile cost \{(\d+)\} more to cast/i, m => ({ kind: 'spell_tax', n: +m[1], types: [], from: ['graveyard', 'exile'] })],
   // T326 (Anointed Peacekeeper): "Spells your opponents cast with the chosen name cost {2} more to cast." / "Activated abilities of

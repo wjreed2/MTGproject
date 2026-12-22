@@ -631,6 +631,8 @@ function classify(e, rd, w, at, def, a) {
   if (ft === 'enchanted creature card') { rd.form = 'aura'; rd.from = 'any'; rd.control = 'you'; if (/\b(?:on)?to the battlefield tapped\b/.test(w)) rd.tapped = true; return; }   // T111: Dance of the Dead's "onto the battlefield tapped"
   if (e.zone_from === 'exile' && /\bcards they exiled this way\b/.test(w)) { rd.form = 'each_exiled'; return; }
   if (/^the top creature card of your graveyard$/.test(ft) || /\bthe top creature card of your graveyard\b/.test(w)) { rd.form = 'top'; eatSimple(rd, w); return; }
+  // T326 (Bone Dancer): "you may put the top creature card of defending player's graveyard onto the battlefield under your control" (effects.js 'top' topOf)
+  if (/^(?:you may )?put the top creature card of defending player'?s graveyard onto the battlefield under your control$/.test(w)) { rd.form = 'top'; rd.topOf = 'defending'; rd.control = 'you'; rd.from = 'any'; return; }
   if (e.zone_from === 'exile' && /\bleaves the battlefield, (?:return the exiled cards? to|put the exiled cards? onto) the battlefield under (?:its|their) owner'?s'? control\b/.test(at)) { rd.form = 'linked'; return; }   // (T326, Savior of Ollenbock: "put … onto")
   // T211 (Colfenor's Urn): "if three or more cards have been exiled with this artifact, sacrifice it. If you do, return those cards
   // to the battlefield under their owner's control": those cards are the ones exiled with it (607.2a, obj.exiledWith)

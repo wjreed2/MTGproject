@@ -1084,7 +1084,8 @@ function exertRead(def, lines) {
   const self = '(?:this creature|this land|this artifact|this permanent|it|' + [nm, first].filter(Boolean).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')';
   const ATT = new RegExp('^(if this creature hasn\'?t been exerted this turn, )?you may exert ' + self + ' as (?:it|he|she|they) attacks?\\.(?:\\s+when you do, (.+?)\\.?)?$');
   const COST = new RegExp('^(?:(?:\\{[^}]+\\})+,\\s*)*exert ' + self + '(?:,\\s*[^:]+)?:\\s');
-  const recs = def.activated || def.mana ? (def.activated || []).concat(def.mana || []) : (def.abilities || []).filter(a => a && (a.kind === 'activated' || a.kind === 'mana')).map(a => ({ a })),   // the built records (what plays), else the data's
+  const recs = def.activated || def.mana ? (def.activated || []).concat(def.mana || [], def.manaAbilities || []) :   // (T326 Oasis Ritualist: a mana ability's exert cost, Game#manaExtra)
+    (def.abilities || []).filter(a => a && (a.kind === 'activated' || a.kind === 'mana')).map(a => ({ a })),   // the built records (what plays), else the data's
     out = { param: null, restriction: null, cost: null, n: 1, attack: false, once: false, does: null, rec: null };
   for (const l of lines) {
     const lc = l.toLowerCase().trim();

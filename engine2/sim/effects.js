@@ -4443,6 +4443,10 @@ const OPS = {
     const rd = e.rd && e.rd.form ? e.rd : RSF.read(e, (ctx.rec && ctx.rec.a) || null, ctx.src && ctx.src.def, ctx.effText ? undefined : null);
     // T326 (Bloodcrazed Socialite, read/sacrifice_forced.js ifDoSub): "… If you do, <its sub>": the sub only after a sacrifice
     if (rd.ifDoSub && !SF_SUB.has(e)) { let did = false; SF_SUB.add(e); try { did = OPS.sacrifice_forced(g, e, ctx); } finally { SF_SUB.delete(e); } if (ctx.announcing) return did; if (did) { ctx.prevDid = true; run(g, e.sub, ctx); } return did; }
+    // T326 (To the Slaughter, read/sacrifice_forced.js eachKinds): "sacrifices a creature and a planeswalker of their choice": one of each, in turn
+    if (rd.eachKinds && rd.f) { const f0 = rd.f, ek = rd.eachKinds; let did = false;
+      for (const k of ek) { rd.f = Object.assign({}, f0, { types: [k] }); rd.eachKinds = null; try { if (OPS.sacrifice_forced(g, e, ctx)) did = true; } finally { rd.f = f0; rd.eachKinds = ek; } }
+      return did; }
     // e2 (Winnowing, read/sacrifice_forced.js 'winnow'): you choose one creature of each player's; then each player sacrifices
     // the others that share no creature type with that one (a creature with no creature type shares none). The AI keeps the most
     // of its own and the fewest of an opponent's.
@@ -4995,6 +4999,7 @@ const OPS = {
       : rd.vs === 'token' ? all().filter(o => o.isToken)
       : rd.vs === 'other' ? all().filter(o => o !== ref) : all()).filter(canAim)
       .filter(o => !rd.sameMv || (!!ref && (o.def.mv || 0) === (ref.def.mv || 0)))   // T326 batch 11 (Boxing Ring): "with the same mana value"
+      .filter(o => !rd.vsSub || F.subsOf(o.home || g, o).includes(rd.vsSub))   // T326 (read/fight.js vsSub, Sawblade Slinger)
       .filter(o => !rd.notSub || !F.subsOf(o.home || g, o).includes(rd.notSub))   // T326 (Ulrich: "target non-Werewolf creature …")
       .filter(o => !rd.vsKw || (o.home || g).hasKw(o, rd.vsKw))   // T326 (read/fight.js vsKw, Kraul Harpooner: "with flying")
       .filter(o => !rd.vsNamed || (o.home || g).chars(o) && String(o.def.name || '').toLowerCase() === rd.vsNamed);   // T326 (read/fight.js vsNamed, The Curse of Fenric)
@@ -8608,10 +8613,10 @@ const OPS = {
       if (!pick || !pick.faceDown || !may()) return false;
       return (pick.home || g).turnFaceUp(pick, cardName(ctx));
     }
-    if (rd.form === 'face_down' && sc.k === 'target' && sc.n === 'any' && sc.morph) {   // trip3 (Weaver of Lies): any number of target creatures with morph abilities (702.37b: megamorph is one), not this one
+    if (rd.form === 'face_down' && sc.k === 'target' && (sc.n === 'any' || sc.n === 1) && sc.morph) {   // (T326 Backslide: n 1)   // trip3 (Weaver of Lies): any number of target creatures with morph abilities (702.37b: megamorph is one), not this one
       const morphy = o => { const mi = (o.home || g).morphInfo(o.def); return !!mi && (mi.kind === 'morph' || mi.kind === 'megamorph'); };
       const legal = () => (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(o => o.zone === 'battlefield' && (!sc.other || o !== src) && !o.faceDown && !o.frontDef && (o.home || g).isCreature(o) && morphy(o) && legalTarget(g, o, ctx));
-      const objs = chosen(g, e, ctx, () => { const c = legal(); if (!c.length) return []; if (g.isHuman && g.pilot.chooseCards) return (g.pilot.chooseCards(g, c, c.length, null, `${src ? src.def.name + ': t' : 'T'}urn any number of target creatures with morph abilities face down`) || []).filter(o => c.includes(o)); return c.filter(o => g.isForeign(o)); });
+      const objs = chosen(g, e, ctx, () => { const c = legal(); if (!c.length) return []; if (g.isHuman && g.pilot.chooseCards) return (g.pilot.chooseCards(g, c, c.length, null, `${src ? src.def.name + ': t' : 'T'}urn any number of target creatures with morph abilities face down`) || []).filter(o => c.includes(o)); return c.filter(o => g.isForeign(o)).slice(0, sc.n === 1 ? 1 : 99); });
       if (ctx.announcing) return false;
       let k = 0;
       for (const o of objs || []) if (o && o.zone === 'battlefield' && !o.faceDown && !o.frontDef && legalTarget(g, o, ctx)) { (o.home || g).putFaceDown(o, 'turned'); k++; }
@@ -14964,6 +14969,34 @@ function exileBy(g, e, ctx, rd) {
       if (c.zone === 'exile') { ctx.last = [c]; ctx.exiled = (ctx.exiled || []).concat([c]); ctx.amount = 1; g.note(`    exile ${c.def.name} from ${h.name}'s ${from}`); }
       return c.zone === 'exile';
     }
+    case 'opp_picks_mine': {
+      // T326 (Wormfang Crab, read/exile.js): an opponent (the first living one) chooses one of this player's other permanents of that kind; it is
+      // exiled (the person, as that opponent, is asked; the AI takes the one worth the most)
+      if (ctx.announcing) return false;
+      const ch = g.table ? (g.livingOpps().map(p => p.game).filter(Boolean)[0] || null) : null;
+      const cands = g.bf.filter(o => o.zone === 'battlefield' && o !== ctx.src && (rd.kind === 'permanent' || (rd.kind === 'creature' ? g.isCreature(o) : o.def.types.has(rd.kind))));
+      if (!cands.length) return false;
+      let c = null;
+      if (ch && ch.isHuman && ch.pilot.chooseCards) c = (ch.pilot.chooseCards(ch, cands, 1, 'exile', `${cardName(ctx)}: choose a permanent ${g.name} controls to exile`) || []).find(o => cands.includes(o)) || null;
+      if (!c) c = cands.slice().sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0) || (g.isCreature(y) ? g.chars(y).power : 0) - (g.isCreature(x) ? g.chars(x).power : 0))[0];
+      g.note(`    ${ch ? ch.name : 'an opponent'} chooses ${c.def.name}`);
+      exileCard(g, c, rd);
+      if (c.zone === 'exile') { ctx.last = [c]; ctx.exiled = (ctx.exiled || []).concat([c]); }
+      return c.zone === 'exile';
+    }
+    case 'hand_gy_all': {
+      // T326 (Thought Distortion, read/exile.js): every card of the revealed hand's player's hand and graveyard that is none of rd.not's types
+      if (ctx.announcing) return false;
+      const hs = exilePlayers(g, e, ctx, 'that');
+      if (!hs.length) return skip(g, ctx, 'exile: no player whose hand and graveyard to exile from');
+      const h = hs[0], ok = o => !rd.not.some(t => o.def.types.has(t));
+      const cs = h.you.hand.filter(ok).concat(h.you.graveyard.filter(ok));
+      ctx.last = [];
+      for (const c of cs) { exileCard(h, c, rd); if (c.zone === 'exile') ctx.last.push(c); }
+      ctx.exiled = (ctx.exiled || []).concat(ctx.last); ctx.amount = ctx.last.length;
+      if (ctx.last.length) g.note(`    exile ${ctx.last.map(c => c.def.name).join(', ')} from ${h.name}'s hand and graveyard`);
+      return ctx.last.length > 0;
+    }
     case 'hand_or_perm': {
       // trip3 (Nicol Bolas, Dragon-God: read/exile.js): each opponent exiles a card from their hand or a permanent they control, their
       // choice (the person is asked); the AI gives up a token first, then the least of a land card in hand, its cheapest card, its
@@ -17045,10 +17078,13 @@ function gyReturn(g, e, ctx) {
     case 'top': {
       // "Return the top creature card of your graveyard to the battlefield" (Corpse Dance): no target; the newest creature card.
       if (ctx.announcing) return false;
-      const top = g.you.graveyard.slice().reverse().find(o => o.def.isCreature);
+      // (T326 Bone Dancer, rd.topOf 'defending': the defending player's graveyard, under this player's control)
+      const gh = rd.topOf === 'defending' ? F.defendingGame(g, ctx.src, ctx.evt && ctx.evt.obj) : g;
+      if (!gh || gh === 'many') return false;
+      const top = gh.you.graveyard.slice().reverse().find(o => o.def.isCreature);
       if (!top) return false;
-      g.note(`    return ${top.def.name} (the top creature card of the graveyard) → ${where}`);
-      const p = putBack(g, top, g, rd, ctx);
+      g.note(`    return ${top.def.name} (the top creature card of ${gh === g ? 'the' : gh.name + "'s"} graveyard) → ${where}`);
+      const p = putBack(g, top, gh, rd, ctx);
       ctx.last = p ? [p] : [];
       return !!p;
     }

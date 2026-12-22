@@ -44,6 +44,8 @@ function vsOf(w) {
   { const nm = /^((?:up to one )?(?:another|other) target creature) named ([a-z][a-z' -]*)$/.exec(w); if (nm) { const v = vsOf(nm[1]); return v ? Object.assign(v, { vsNamed: nm[2] }) : null; } }
   // T326 (Ulrich, Uncontested Alpha): "target non-Werewolf creature you don't control": that creature type excluded (effects.js fight)
   { const nm = /^(up to one )?target non-([a-z]+) creature\b(.*)$/.exec(w); if (nm && !/^(?:token|legendary|artifact|enchantment|land)$/.test(nm[2])) { const v = vsOf((nm[1] || '') + 'target creature' + nm[3]); return v ? Object.assign(v, { notSub: nm[2] }) : null; } }
+  // T326 (Sawblade Slinger): "target Zombie an opponent controls": a creature of that type (effects.js fight vsSub)
+  { const nm = /^(up to one )?target ([a-z]+) (an opponent controls|you don'?t control|defending player controls)$/.exec(w); if (nm && !/^(?:creature|token|legendary|artifact|enchantment|land|planeswalker|permanent|nonland|other|another)$/.test(nm[2])) { const v = vsOf((nm[1] || '') + 'target creature ' + nm[3]); return v ? Object.assign(v, { vsSub: nm[2] }) : null; } }
   w = w.replace(/^up to one /, () => { up = true; return ''; }).replace(/^(?:up to one )?other target/, 'other target');
   if (/^up to one other target creature$/.test(w)) return { vs: 'other', upTo: true };
   for (const [re, k] of VS) if (re.test(w)) return { vs: k, upTo: up };

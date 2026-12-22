@@ -269,9 +269,18 @@ function classify(e, rd, w, at, def, a) {
   // (Never Happened, Psychic Intrusion, Covetous Urge), "… You choose a nonland card from it or a card from their graveyard.
   // Exile that card" (Agonizing Remorse): one card, chosen by this ability's controller among that player's hand (nonland)
   // and graveyard (`gy` 'nonland' | 'any'), no target (form 'hand_gy'; "that card" after it is the card: ctx.last)
+  // T326 (Wormfang Crab): "When this creature enters, an opponent chooses a permanent you control other than this creature and exiles
+  // it": one of this player's other permanents, an opponent choosing (effects.js 'opp_picks_mine'; the leaves ability's return is the link)
+  { const m = /^(?:when (?:this creature|~) enters, )?an opponent chooses an? (permanent|creature|artifact|enchantment|land) you control other than (?:this creature|~) and exiles it$/.exec(w);
+    if (m) return set('opp_picks_mine', { kind: m[1], theirs: false, targets: false }); }
   if (/^target opponent reveals their hand\b/.test(at)) {
     if (/^you choose a nonland card from that player'?s graveyard or hand and exile it$/.test(w)) return set('hand_gy', { whose: 'target', gy: 'nonland', dropText: true });
     if (/^you choose a nonland card from it or a card from their graveyard\. exile that card$/.test(w)) return set('hand_gy', { whose: 'target', gy: 'any', dropText: true });
+    // T326 (Thought Distortion): "Exile all noncreature, nonland cards from that player's hand and graveyard." (the data's words empty): every such card
+    // of both zones (effects.js 'hand_gy_all'; `not`: the card types excluded)
+    { const m = /^target opponent reveals their hand\. exile all ((?:non[a-z]+(?:, | and )?)+) cards from that player'?s hand and graveyard\.?$/.exec(at.replace(/^this spell can'?t be countered\.\s*/, '').replace(/\n/g, ' ').trim());
+      const not = m ? m[1].split(/, | and /).map(x => x.replace(/^non/, '')).filter(Boolean) : null;
+      if (m && (!w || /^exile all /.test(w)) && not.every(t => ['creature', 'land', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker'].includes(t))) return set('hand_gy_all', { whose: 'target', not, dropText: true }); }
   }
   if (/^exile (?:one|it) face down/.test(w) && def && def.keywords && def.keywords.has && def.keywords.has('hideaway')) return set('hideaway');
   // a replacement's "instead" (rules.js reads the replacement; Dauthi Voidwalker, Rest in Peace)

@@ -342,6 +342,10 @@ function classify(e, rd, w0, at, def, a) {
   if (Array.isArray(e.sub) && e.sub.length && /\. if you do, [^.]+$/.test(w)) { w = w.replace(/\. if you do, [^.]+$/, ''); rd.ifDoSub = true; }
   // ---- lead-ins the flow reads, and timing ----
   w = w.replace(/^(?:if you do|if they do|when you do|then|and|if you lose the flip|if you win the flip|otherwise),? /, '').replace(/^(?:then )/, '');
+  // T326 (To the Slaughter): "Delirium — If …, instead that player sacrifices …": the branch's sacrifice in place of the one before it (runList's instead)
+  if (/^instead (?:that player|each player|each opponent|target player|target opponent) sacrifices\b/.test(w)) { w = w.slice(8); rd.instead = true; }
+  // (and "sacrifices a creature and a planeswalker of their choice": one of each kind, effects.js eachKinds)
+  { const ek = /\bsacrifices? an? ([a-z]+) and an? ([a-z]+) of their choice$/.exec(w); if (ek && ek[1] !== ek[2] && TYPES.includes(ek[1]) && TYPES.includes(ek[2])) rd.eachKinds = [ek[1], ek[2]]; }
   if (/^if [^,]+, (?:you may )?(?:[a-z' ]+ )?sacrific/.test(w)) { w = w.replace(/^if [^,]+, /, ''); rd.branchLead = true; }
   // a trigger head left in the clause ("at the beginning of your upkeep, sacrifice this creature")
   w = w.replace(/^(?:when|whenever|at the beginning of(?! (?:the|your) next (?:end step|upkeep|cleanup step), )|at end of)\b[^,]*, (?:if [^,]*, )?(?=(?:you may |then )?(?:sacrific\w*|each|target|that|its|any|defending|you|enchanted)\b)/, '');

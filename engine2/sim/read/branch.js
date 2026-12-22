@@ -571,6 +571,15 @@ const READ = [
   // K8 celebration: "if / as long as two or more nonland permanents entered the battlefield under your control this turn"
   [/^(?:if|as long as) (\w+) or more nonland permanents entered the battlefield under your control this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'entered', n: num(m[1]), kinds: ['nonland permanent'] })],
   // K8 infusion: "as long as you gained life this turn" (Thornfist Striker), "unless you gained life this turn" (Tragedy Feaster)
+  // T326 (Rocket Launcher): "Activate only if you've controlled this artifact continuously since the beginning of your most recent turn"
+  // (summoning sickness's own test, 302.6, for any permanent: obj.sick, cleared at its controller's untap step)
+  [/^(?:activate only )?if you'?ve controlled this (?:artifact|creature|permanent|land|enchantment) continuously since the beginning of your most recent turn$/, () => ({ k: 'ctl_since_turn' })],
+  // T326 (Mindstorm Crown): "if you had no cards in hand at the beginning of this turn", then "If you had a card in hand" (the same
+  // moment: Table#_beginTurn handAtStart)
+  [/^if you had no cards in hand at the beginning of this turn$/, () => ({ k: 'hand_at_start', none: true })],
+  [/^if you had a card in hand(?: at the beginning of this turn)?$/, () => ({ k: 'hand_at_start', none: false })],
+  // T326 (Needlebite Trap): "if an opponent gained life this turn" (the Trap's alternative cost, Game#castable)
+  [/^if an opponent gained life this turn$/, () => ({ k: 'turn', what: 'opp_gained', n: 1 })],
   [/^(if|as long as|unless) (?:you|your team) gained life this turn$/,   /* (Regna: a team of one in a free-for-all pod) */ m => ({ k: 'turn', what: 'gained', n: 1, neg: m[1] === 'unless' })],
   [/^if you(?:'ve)? gained (\w+) or more life this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'gained', n: num(m[1]) })],
   // T5: "if you've drawn more than one card this turn" (Proft's Eidetic Memory): at least that many plus one

@@ -26,6 +26,15 @@ const F = require('./filter');
 const REMOVAL_OPS = new Set(['destroy', 'exile', 'bounce', 'tuck']);
 function removalHits(g, o, src) {
   if (!g.foreignBf || !Array.isArray(o) || !o.length) return false;
+  // T326 (Sawblade Slinger): "this creature fights target <kind> an opponent controls": worth it when the source kills one of
+  // theirs the fight may target and lives (read/fight.js vs 'opp' / vsSub)
+  if (o.length === 1 && o[0] && o[0].op === 'fight' && src && src.def && (src.zone === 'battlefield' || src.zone === 'stack')) {   // (its ETB's modes are chosen as it enters)
+    let rd = o[0].rd && !o[0].rd.unread ? o[0].rd : null; if (!rd) try { rd = require('./read/fight').read(o[0], { text: String(src.def.text || '') }, src.def); } catch (_) { rd = null; }
+    if (!rd || rd.unread || rd.who !== 'self' || rd.vs !== 'opp') return false;
+    const me = src.zone === 'battlefield' ? (src.home || g).chars(src) : { power: +src.def.basePower || 0, toughness: +src.def.baseToughness || 0 }, pw = Math.max(0, me.power || 0);
+    return g.foreignBf().some(p => { const h = p.home || g; if (p.zone !== 'battlefield' || !h.isCreature(p) || (rd.vsSub && !F.subsOf(h, p).includes(rd.vsSub))) return false;
+      const c = h.chars(p); return c.toughness - (p.damage || 0) <= pw && Math.max(0, c.power || 0) < me.toughness - (src.damage || 0); });
+  }
   return o.every(x => x && REMOVAL_OPS.has(x.op) && x.target && x.target.n_targets && x.target.object && x.target.object.controller !== 'you' && !x.target.object.all && !x.target.object.zone && (!x.zone_from || x.zone_from === 'battlefield'))
     && o.every(x => g.foreignBf().some(p => p.zone === 'battlefield' && F.matches(p.home || g, Object.assign({}, x.target.object, { controller: null }), p, src)));
 }
