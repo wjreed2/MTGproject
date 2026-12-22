@@ -250,7 +250,7 @@ function interpretText(text) {
     while ((m = re.exec(rest))) { const k = m[1]; preds.push((g, o, src, ref) => kwOf(g, o, k, ref)); }
     rest = rest.replace(re, ' ');
     // c5c34c (Rolling Earthquake "X damage to each creature without horsemanship and each player"): the keyword's absence
-    const reN = new RegExp('\\bwithout ' + KW2 + '\\b', 'g');
+    const reN = new RegExp('\\bwithout ' + KW2 + '\\b(?!\\s*(?:,|or\\b|and\\b))', 'g');   // (one keyword only: a list, "without flying or islandwalk", is read elsewhere)
     while ((m = reN.exec(rest))) { const k = m[1]; preds.push((g, o, src, ref) => !kwOf(g, o, k, ref)); }
     rest = rest.replace(reN, ' '); }
   // T326: "an Assassin card or card with freerunning" (Jacob Frye): either the subtype (or card type) or the keyword ability
@@ -567,8 +567,6 @@ function interpretText(text) {
   // a face-down permanent is colorless (708.2)
   // c5c34c (Invasion Tactics "one or more Allies you control"): the plural's "-s" taken off "Allies" ("allie"); (Aragorn, Hornburg Hero)
   // "a renowned creature" (702.112: Game obj.renowned)
-  // c5c34c (Fear, Fire, Foes! "1 damage to each other creature with the same controller"): the target's controller (ref: the target)
-  eat(/\b(?:with|that have) the same controller\b/g, (g, o, src, ref) => !!ref && !!ref.def && (o.home || g) === (ref.home || g));
   // c5c34c (Urianger Augurelt "whenever you play a land from exile or cast a spell from exile", the cast part): a spell cast from exile
   eat(/^\s*a land you play or a spell you cast from exile\s*$/g, (g, o) => o.castFrom === 'exile' || (!!o.def.isLand && o.zone === 'battlefield'));   // (the land: Game#playLand's play_from_exile, read/trigger_cast_spell.js alias)
   // c5c34c (Body Launderer "when this creature dies, return another target non-Rogue creature card with equal or lesser power"): the card's
