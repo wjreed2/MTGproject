@@ -1556,8 +1556,7 @@
    "problems": {
     "Arcane Artisan": [
      "the deck check never saw this work: If a creature card is exiled this way, that player creates a token that's a copy of that card.",
-     "the deck check never saw this work: When this creature leaves the battlefield, exile all tokens created with it at the beginning of the next end step.",
-     "the engine can't yet do: When this creature leaves the battlefield, exile all tokens created with it at the beginning of the next end step."
+     "the deck check never saw this work: When this creature leaves the battlefield, exile all tokens created with it at the beginning of the next end step."
     ],
     "Brago, King Eternal": [
      "the deck check never saw this work: Whenever Brago deals combat damage to a player, exile any number of target nonland permanents you control, then return those cards to the battlefield under their owner's control."
@@ -1631,10 +1630,6 @@
     ],
     "Revivify": [
      "the deck check never saw this work: 15+ | Return those cards from your graveyard to the battlefield."
-    ],
-    "Vanish into Memory": [
-     "the deck check never saw this work: If you do, discard cards equal to that creature's toughness.",
-     "the engine can't yet do: If you do, discard cards equal to that creature's toughness."
     ]
    }
   },

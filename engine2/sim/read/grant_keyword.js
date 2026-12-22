@@ -835,6 +835,9 @@ function read(e, a, def) {
   // e3 (Cathedral of Serra, Adventurers' Guildhouse): '<colour> legendary creatures you control have "bands with other legendary
   // creatures."': the keyword 'bands with other legendary' (Game#formBands, Table#blockShare / combat damage: banding among legendaries, 702.22c)
   if (rd.kw === 'bands with other' && /\bhave "bands with other legendary creatures\.?"/i.test(String(at || ''))) rd.kw = 'bands with other legendary';
+  // trip3 (Leonin Surveyor): the card's own "Start your engines!" line filed as a keyword grant: the keyword itself (Game#_entered speed,
+  // 702.179a), nothing granted
+  if (rd.kw === 'start your engines!' && kind === 'static' && /^start your engines!?$/i.test(String(at || '').trim())) { rd.form = 'read_elsewhere'; rd.where = 'speed'; return (e.rd = rd); }
   if (!GRANT_READ.has(rd.kw) && !/^(lose:|blim:|lure_one_by:[a-z]+$|extra_block:\d+$|block_any$|by_toughness$|defender_ok$|as_unblocked$|bands with other legendary$)/.test(rd.kw)) { rd.unread = 'granted ' + rd.kw + ': not read when granted'; return (e.rd = rd); }
   // "Each land of the chosen type has phasing" (Shimmer): the land type chosen as it enters is not kept; never every land
   if (rd.kw === 'phasing' && !/^each land of the chosen type has phasing\b/i.test(String(at).trim()) && /\bchosen type\b/i.test(String((e.target && e.target.object && e.target.object.text) || '') + ' ' + at)) { rd.unread = 'phasing to lands of a chosen land type: the choice is not kept'; return (e.rd = rd); }

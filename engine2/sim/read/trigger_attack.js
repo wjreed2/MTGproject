@@ -441,4 +441,10 @@ function attackersAtOpps(g, rd, evt) {
   if (!ag) return null;
   return declared(ag).filter(x => !pwOf(ag, x) && defOf(ag, x) && defOf(ag, x) !== g);
 }
-module.exports = { read, parse, fits, EVENTS, attackersAtOpps };
+/** trip3 (Gideon, the Oathsworn): "whenever you attack with two or more non-Gideon creatures, … each of those creatures": your
+ *  declared attackers the trigger's words name (null when it is not that shape) */
+function attackersYours(g, rd, src, F) {
+  if (!rd || rd.by !== 'you' || typeof rd.n !== 'number' || rd.at || !rd.alts) return null;
+  return declared(g).filter(x => objOk(g, rd, x, src, F));
+}
+module.exports = { read, parse, fits, EVENTS, attackersAtOpps, attackersYours };

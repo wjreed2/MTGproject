@@ -342,6 +342,9 @@ function classify(e, rd, w, at, def, a) {
   // them instead …" in one effect: the second sentence is the return's (read/reanimate.js leaveExile))
   // e2 (Tilonalli's Summoner): "… exile those tokens unless you have the city's blessing": checked as the delayed trigger resolves
   if (/ unless you have the city'?s blessing$/.test(w) && /^unless you have the city'?s blessing$/.test(cond)) { const w0 = w.replace(/ unless you have the city'?s blessing$/, ''), mm = /^at the beginning of the next end step, exile (?:those|the) tokens$/.exec(w0); if (mm) return set('later', { what: 'made_tokens', when: 'end', condRead: true, unlessBlessing: true }); }
+  // trip3 (Arcane Artisan): "When this creature leaves the battlefield, exile all tokens created with it at the beginning of the next end
+  // step": a delayed exile of the tokens it made during the stint that just ended (effects.js later 'src_tokens')
+  if (/^exile all tokens created with (?:it|this creature|~) at the beginning of the next end step$/.test(w)) return set('later', { what: 'src_tokens', when: 'end' });
   { const m = /^(?:at the beginning of (?:the|your) next end step, )?exile (that token|those tokens|the token|the tokens|it|them|that creature|those creatures|that card|those cards|those auras)(?: at (the beginning of the next end step|end of combat|the beginning of your next end step))?(?: or if it would leave the battlefield)?$/.exec(w.replace(/\. if those auras would leave the battlefield, exile them instead of putting them anywhere else$/, ''));
     if (m && (m[2] || /^at the beginning of/.test(w))) return set('later', { what: /token/.test(m[1]) ? 'made_tokens' : 'last', when: m[2] === 'end of combat' ? 'combat' : /\byour next end step\b/.test(w) ? 'yourEnd' : 'end', condRead: /^at (?:the beginning of (?:the|your) next end step|end of combat)$/.test(cond) || undefined });   // T80 (and the data's condition restating the timing: Coalstoke Gearhulk): "your next end step" is the controller's own
     // the timing filed as the effect's condition ("Sacrifice / exile them at the beginning of the next end step")
@@ -795,6 +798,12 @@ function classify(e, rd, w, at, def, a) {
     // with the same name as that permanent until this enchantment leaves the battlefield": the same, the opponents' only, every one
     // back when it leaves (effects.js exile: the until path exiles the others too, so they are its exileUntil)
     if (/^exile target nonland permanent an opponent controls and all other nonland permanents your opponents control with the same name as that permanent until (?:this enchantment|~) leaves the battlefield$/.test(w) && rd.until === 'leaves' && !f.all) return set('permanent', { blinkWords: false, anaphor: null, targets: true, theirs: true, thatPlayer: false, xTargets: false, sameName: 'opps', sameKind: 'nonland' });
+    // trip3 (Deputy of Detention): "exile target nonland permanent an opponent controls and all other nonland permanents that player
+    // controls with the same name as that permanent until this creature leaves the battlefield", filed as two effects: the first
+    // does it all (that player's only, every one back when it leaves); the tail is its
+    { const DEP = /\bexile target nonland permanent an opponent controls and all other nonland permanents that player controls with the same name as that permanent until (?:this creature|~) leaves the battlefield\b/;
+      if (w === 'exile target nonland permanent an opponent controls' && DEP.test(at) && !f.all) { rd.until = 'leaves'; return set('permanent', { blinkWords: false, anaphor: null, targets: true, theirs: true, thatPlayer: false, xTargets: false, sameName: 'that_ctl', sameKind: 'nonland' }); }
+      if (/^and all other nonland permanents that player controls with the same name as that permanent until (?:this creature|~) leaves the battlefield$/.test(w) && DEP.test(at)) return set('by', { by: 'exile' }); }
     if (/^(?:you may )?exile target [^.]* and all other\b/.test(w)) { rd.unread = w; return set('unread'); } }
   // T323: "Exile enchanted creature and all Auras attached to it" (Flickerform): the host of this Aura and every Aura on it,
   // this one too (effects.js exile 'host_auras'); ctx.last = the host ("that card"), ctx.exiled = every card exiled this way

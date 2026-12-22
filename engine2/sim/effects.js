@@ -1893,8 +1893,9 @@ function ownTargets(g, e, ctx, opts) {
   // T326 day D (read/trigger_attack.js attackersAtOpps, Frenzied Gorespawn): "those creatures" of a "one or more creatures attack
   // one of your opponents" trigger: the attackers at your opponents, whoever controls them
   { const tr = ctx.rec || ctx.triggerRec;
-  if (f && f.all && /^those creatures$/i.test(String(f.text || '').trim()) && ctx.trigger && tr && tr.a && tr.a.trigger && tr.a.trigger.event === 'attack' && ctx.src) {
-    const TA = require('./read/trigger_attack'), L = TA.attackersAtOpps(g, TA.read(tr, ctx.src.def), ctx.evt);
+  // (trip3 Gideon, the Oathsworn: "each of those creatures (non-Gideon attackers)")
+  if (f && (f.all || /^each of /i.test(String(f.text || '').trim())) && /^(?:each of )?those creatures(?: \([^)]*\))?$/i.test(String(f.text || '').trim()) && ctx.trigger && tr && tr.a && tr.a.trigger && tr.a.trigger.event === 'attack' && ctx.src) {
+    const TA = require('./read/trigger_attack'), rdA = TA.read(tr, ctx.src.def), L = TA.attackersAtOpps(g, rdA, ctx.evt) || TA.attackersYours(g, rdA, ctx.src, F);
     if (L) return untargeted(L.filter(o => (o.home || g).isCreature(o))); } }
   // c5c34c (Ajani, Sleeper Agent −3 "Distribute three +1/+1 counters among up to three target creatures. They gain vigilance"): "those
   // targeted creatures" are the ones the step before targeted (ctx.picked), none of its own
@@ -1904,6 +1905,12 @@ function ownTargets(g, e, ctx, opts) {
   // counter on that creature"): an opponent's "that creature" is the trigger's own creature (evt.obj), untargeted
   if (f && f.controller === 'opp' && /^that creature$/i.test(String(f.text || '').trim()) && !(e.target && e.target.n_targets) && ctx.evt && ctx.evt.obj && ctx.evt.obj.def && ctx.evt.obj !== ctx.src && (ctx.evt.obj.home || g) !== g)
     return untargeted(ctx.evt.obj.zone === 'battlefield' && (!creatureOnly || (ctx.evt.obj.home || g).isCreature(ctx.evt.obj)) ? [ctx.evt.obj] : []);
+  // trip3 (Vulture, Feathered Fiend): "whenever one or more creatures you control with flying deal combat damage to a player, put a
+  // +1/+1 counter on each of those creatures": the sources of the damage records that set it off (damage-events.js evt.records)
+  { const tr = ctx.rec || ctx.triggerRec;
+  if (f && /^(?:each of )?those creatures$/i.test(String(f.text || '').trim()) && ctx.trigger && tr && tr.a && tr.a.trigger && tr.a.trigger.event === 'deal_combat_damage' && ctx.evt && (Array.isArray(ctx.evt.records) || ctx.evt.obj)) {
+    const L = Array.isArray(ctx.evt.records) ? [...new Set(ctx.evt.records.map(r => r.src).filter(Boolean))] : [ctx.evt.obj];
+    return untargeted(L.filter(o => o.zone === 'battlefield' && (o.home || g).isCreature(o))); } }
   if (f && f.controller === 'opp') return [];
   // "They gain first strike" / "attacking creatures get…" with no "target": every one of them.
   const everyOne = f && !f.all && !isBolster(e) && !(e.target && e.target.n_targets) && !/\btarget\b/i.test(e.text || '') && (/^(they|those creatures)\b/i.test((e.text || '').trim()) || (/\bcreatures\b/i.test(f.text || '') && !/\btarget\b/i.test(f.text || '')));
@@ -2735,6 +2742,7 @@ function discardNow(g, e, ctx, rd) {
     else if (rd.any) k = hand.length;
     else if (rd.nX) k = Math.max(0, xNow || 0);                                             // T219: "up to X" (read/discard.js nX)
     else if (rd.n != null) k = rd.n;
+    else if (refQty(e, ctx) != null) k = Math.max(0, refQty(e, ctx));   // trip3 (Vanish into Memory: "discard cards equal to that creature's toughness"): the object before, as it last existed
     else { const q = F.quantity(g, e.n, Object.assign(Object.create(ctx), { tpNow: h === g ? { self: true } : { opp: g.opps.find(p => p.game === h) } }), 1); if (q == null || !Number.isFinite(q)) { skip(g, ctx, 'discard amount: ' + ((e.n && e.n.formula) || rd.words)); continue; } k = Math.max(0, q); }
     if (!hand.length || k <= 0) { if (k > 0 || rd.form === 'hand') { couldnt++; couldntWho.push(h); } by.set(h, []); continue; }
     // "you may discard …" / "each player may discard their hand": the discarding player decides (the person is asked)
@@ -4121,11 +4129,13 @@ const OPS = {
     // "… until this <permanent> leaves the battlefield" (610.3): back under its owner's control (a card from a hand, to that
     // hand) when the source leaves; at once if it has already left.
     const games = g.table ? g.table.games : [g], before = games.map(h => new Set(h.you.exile));
+    // trip3 (Deputy of Detention, rd.sameName 'that_ctl'): the target's controller, as it is chosen, before it leaves
+    const thatCtl = rd.sameName === 'that_ctl' ? (() => { const t0 = ctx.picked && (ctx.picked.get(e) || [])[0]; return t0 && t0.def ? games.find(h => h.bf.includes(t0)) || null : null; })() : null;
     const did = exileBy(g, e, ctx, rd);
     // T326 (Banishment, rd.sameName 'opps'): every other nonland permanent its opponents control with the target's name, exiled here
-    // so they come back with it
-    if (rd.sameName === 'opps' && ctx.removed && ctx.removed.def) { const ref = ctx.removed, nm = ref.def.name;
-      const others = games.filter(h => h !== g && !h.eliminated).flatMap(h => h.bf.filter(o => o !== ref && o.zone === 'battlefield' && !o.phasedOut && o.def.name === nm && !o.def.isLand).map(o => [h, o]));
+    // so they come back with it ('that_ctl': that player's only)
+    if ((rd.sameName === 'opps' || (rd.sameName === 'that_ctl' && thatCtl)) && ctx.removed && ctx.removed.def) { const ref = ctx.removed, nm = ref.def.name;
+      const others = games.filter(h => (rd.sameName === 'that_ctl' ? h === thatCtl : h !== g) && !h.eliminated).flatMap(h => h.bf.filter(o => o !== ref && o.zone === 'battlefield' && !o.phasedOut && o.def.name === nm && !o.def.isLand).map(o => [h, o]));
       for (const [h, o] of others) { h.move(o, 'exile'); (ctx.removedAll = ctx.removedAll || []).push(o); }
       if (others.length) g.note(`    every other ${nm} is exiled too: ${others.length}`); }
     const taken = [];
@@ -12779,6 +12789,20 @@ const OPS = {
       return did;
     }
     // Tempting offer: "For each opponent who searches a library this way, …" — those who took the offer (search_library).
+    // trip3 (Mercadia's Downfall): "Each attacking creature gets +1/+0 until end of turn for each nonbasic land defending player
+    // controls": per attacker, the nonbasic lands of the player it attacks (o.defending, this turn's)
+    { const s0 = (e.sub || [])[0], ob = s0 && s0.target && s0.target.object;
+      if (e.n && e.n.of && /^nonbasic lands? defending player controls$/i.test(String(e.n.of.text || '').trim()) && (e.sub || []).length === 1 && s0.op === 'pump' && s0.pump && ob && ob.all && /^attacking$/i.test(String(ob.text || '').trim())) {
+        if (ctx.announcing) return false;
+        const T = g.table, now = T ? T.turnId() : null; let any = false;
+        for (const h of (T ? T.games : [g])) for (const o of h.bf) {
+          if (!o.attacking || !h.isCreature(o)) continue;
+          const d = o.defending && o.defending.turn === now ? o.defending.game : null; if (!d) continue;
+          const k = d.bf.filter(x => x.def.isLand && !x.def.supertypes.has('basic')).length; if (!k) continue;
+          h.addMod(o, { p: k * (s0.pump.p || 0), t: k * (s0.pump.t || 0), until: 'eot' }); g.note(`    ${o.def.name} gets +${k * (s0.pump.p || 0)}/+${k * (s0.pump.t || 0)} (${k} nonbasic land${k === 1 ? '' : 's'})`); any = true;
+        }
+        return any;
+      } }
     let n = rd.form === 'tempted' ? (ctx.tempted || 0) : rd.among ? null : rd.drawnWay || rd.removedWay ? null : F.quantity(g, e.n, ctx, 1);
     if (rd.drawnWay) { if (ctx.announcing) return false; n = ctx.drawnWay || 0; }   // T309: the cards the draw before it drew (Read the Runes)
     if (rd.removedWay) { if (ctx.announcing) return false; n = ctx.removedCounters || 0; }   // T326 batch K: the counters the removal before it removed (Delaying Shield)
@@ -14747,6 +14771,9 @@ function restrictionTargets(g, e, ctx, harm, anyPermanent) {
   if (!f || (f.or_self && !f.types && !f.sub && !f.text)) return ctx.src && ctx.src.zone === 'battlefield' && isC(ctx.src) ? [ctx.src] : [];
   // trip3 (Shield of the Righteous): "Whenever equipped creature blocks a creature, that creature doesn't untap …": the creature blocked (evt.other)
   if (/^the creature blocked by (?:equipped|enchanted) creature$/i.test(String(f.text || '').trim()) && ctx.evt && ctx.evt.event === 'block') return ctx.evt.other && ctx.evt.other.zone === 'battlefield' ? [ctx.evt.other] : [];
+  // trip3 (Fear of Falling): "target creature defending player controls gets -2/-0 and loses flying": the data's second step names
+  // "the same target creature …": the one the step before targeted (its pick, else ctx.aimed), still on the battlefield
+  if (/^the same target (?:creature|permanent)\b/i.test(String(f.text || '').trim())) { if (ctx.announcing) return []; const pv = ctx.prevEff && ctx.picked && ctx.picked.get(ctx.prevEff); return (pv && pv.length ? pv : ctx.aimed || []).filter(o => o && o.def && o.zone === 'battlefield'); }
   // e2 (Wall of Stolen Identity): "the copied creature": the one the copier copied (Game#_entered's evt.copied)
   if (/^the copied creature$/i.test(String(f.text || '').trim()) && ctx.evt && ctx.evt.copied) return ctx.evt.copied.zone === 'battlefield' ? [ctx.evt.copied] : [];
   // "it" / "that creature": the permanent the ability is about.
@@ -15747,6 +15774,15 @@ function exileBy(g, e, ctx, rd) {
       // A delayed trigger (603.7) for what this ability just made or brought back; one that left the battlefield (and came
       // back: a new object, 400.7) is not exiled.
       if (ctx.announcing) return false;
+      // trip3 (Arcane Artisan, rd.what 'src_tokens'): the tokens this source made during its stint (the one just ended), wherever they are
+      if (rd.what === 'src_tokens') {
+        const s = ctx.src, was = s && s.zone === 'battlefield' ? s.moves || 0 : s && s.lki ? s.lki.moves - 1 : null;
+        if (was == null) return false;
+        const toks = (g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(o => o.isToken && o.madeBySrc === s && o.madeBySrcMoves === was).map(o => ({ o, h, at: o.bfEntries || 0 })));
+        if (!toks.length) return false;
+        later(g, ctx, 'end', () => { for (const { o, h, at } of toks) if (o.zone === 'battlefield' && (o.bfEntries || 0) === at) { g.note(`    exile ${o.def.name}`); (o.home || h).move(o, 'exile', { commanderExile: true }); } });
+        return true;
+      }
       const made = (ctx.last || []).filter(o => o && o.zone === 'battlefield' && (rd.what !== 'made_tokens' || o.isToken)).map(o => ({ o, at: o.bfEntries || 0 }));
       if (!made.length) return false;
       later(g, ctx, rd.when === 'combat' ? 'combat' : rd.when === 'upkeep' || rd.when === 'yourUpkeep' || rd.when === 'yourEnd' ? rd.when : 'end', () => { if (rd.unlessBlessing && g.you.blessing) { g.note(`    ${g.name} has the city's blessing: the tokens stay`); return; } for (const { o, at } of made) if (o.zone === 'battlefield' && (o.bfEntries || 0) === at) { g.note(`    exile ${o.def.name}`); (o.home || g).move(o, 'exile', { commanderExile: true }); } });
@@ -16754,7 +16790,8 @@ function pickLooked(g, e, rd, ctx) {
       && (!(rd.find && rd.find.sameNamePerm) || (g.table ? g.table.games : [g]).some(h => !h.eliminated && h.bf.some(p => p.def && p.def.name === o.def.name)))   // T326 (read/search_library.js sameNamePerm, Mitotic Manipulation)
       && (!(rd.find && rd.find.nameOf === 'chosen') || (o.frontDef || o.def).name === (ctx.chosenName || (ctx.src && ctx.src.chosenName) || null))   // trip3 (Tamiyo, Collector of Tales): "all cards with the chosen name from among them"
       && (!rd.shareEvt || (!!shareE && (o.def.changeling || (ctx.evt.obj.def && ctx.evt.obj.def.changeling && (o.def.subLc || []).length > 0) || (o.def.subLc || []).some(t => shareE.has(t))))));   // T245 (Conjurer's Mantle)
-    const n = rd.n === 'all' ? cands.length : rd.n;
+    // (trip3 Kayla's Reconstruction: "put up to X … from among them": the X paid)
+    const n = rd.n === 'all' ? cands.length : rd.n === 'x' ? Math.max(0, F.quantity(g, { kind: 'x' }, ctx, 0) || 0) : rd.n;
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'pick: how many');
     const must = rd.may || rd.upTo ? 0 : Math.min(n, cands.length);
     if (rd.find && rd.find.each) {
@@ -18906,7 +18943,7 @@ function gyReturn(g, e, ctx) {
     const seats0 = [g].concat(g.table ? g.livingOpps().map(p => p.game) : []).filter(h => rd.who !== 'each_opponent' || h !== g);
     const picked = [];
     for (const h of seats0) {
-      const cs = h.you.graveyard.filter(o => (rd.to !== 'battlefield' || o.def.isPermanent) && F.matches(h, Object.assign({}, f, { types: f.types && f.types.length ? f.types : rd.to === 'battlefield' ? ['permanent'] : undefined }, f.controller === 'opp' ? { controller: null } : {}), o, ctx.src));   // (T326 Enslaved Horror: the data's "opp" is whose graveyard, each chooser's own)
+      const cs = h.you.graveyard.filter(o => (rd.to !== 'battlefield' || o.def.isPermanent) && F.matches(h, Object.assign({}, f, { types: f.types && f.types.length ? f.types : rd.to === 'battlefield' ? ['permanent'] : undefined }, f.controller === 'opp' ? { controller: null } : {}), o, ctx.src, ctx.evt && ctx.evt.obj));   // (T326 Enslaved Horror: the data's "opp" is whose graveyard, each chooser's own; trip3 Bloodbond March: the event's spell is "that spell")
       // "… that weren't put there this way" (Bringer of the Last Gift, read/reanimate.js notThisWay): not what the effect before it
       // put into a graveyard (its sacrifices: ctx.sacrificedAll; what died: ctx.wentToGy)
       if (rd.notThisWay) { const went = new Set([].concat(ctx.wentToGy || [], ctx.sacrificedAll || [])); for (let i = cs.length - 1; i >= 0; i--) if (went.has(cs[i])) cs.splice(i, 1); }
@@ -20672,6 +20709,9 @@ function refQty(e, ctx) {
   const m = new RegExp('^' + T + '(?: plus ' + T + ')?$').exec(f);
   const o = (ctx.last && ctx.last[0]) || ctx.removed || null;
   if (m && !o && ctx.revealNone) return 0;      // P45: the reveal before found no card (an empty library): "its mana value" is 0
+  // trip3 (Exile: "Exile target nonwhite attacking creature. You gain life equal to its toughness"): a phantom run (the pilot
+  // weighing the spell with no target picked) has no "it": no life, not a gap
+  if (m && !o && ctx.phantom) return 0;
   if (!m || !o) return null;
   const one = k => {
     if (k === 'mana value') return o.def.mv;
