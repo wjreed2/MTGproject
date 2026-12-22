@@ -3384,6 +3384,15 @@ row('Kaboom!: op takes 4 (Forest, Hill Giant revealed), op2 takes 3 (Gray Ogre);
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Lightform: it becomes an Aura on a manifested 2/2 that has flying and lifelink', () => {
+  const H = mk({ me: ['Lightform', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  H.put('me:Hill Giant', 'library'); H.put('me:Lightform', 'hand');
+  H.cast('me:Lightform', { pool: ['W', 'W', 'C'] }); H.settle();
+  const lf = g.bf.find(o => o.def.name === 'Lightform'), m = lf && lf.attachedTo, ch = m && g.chars(m);
+  check('an Aura on a face-down 2/2 with flying and lifelink', !!m && !!m.faceDown && ch.power === 2 && ch.toughness === 2 && g.hasKw(m, 'flying') && g.hasKw(m, 'lifelink') && !!lf.def.isAura, [!!m, H.log(/./, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
