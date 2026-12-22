@@ -1405,7 +1405,7 @@ function readByPrinted(e, a, def) {
     if (r.unblockableSelf && /can'?t be blocked/.test(t)) return true;
     if (r.blockedPowerLe != null && /can'?t be blocked by creatures with power \d+ or less/.test(t)) return true;
     if (r.blockOnlyFliers && /can block only creatures with flying/.test(t)) return true;
-    if (r.blockShadow && /can block creatures with shadow as though they didn'?t have shadow/.test(t)) return true;   // c5 (Aetherflame Wall: Table#canBlock)
+    if (r.blockShadow && /can block creatures with shadow as though (?:they didn'?t have shadow|it had shadow)/.test(t)) return true;   // (e3 Heartwood Dryad: "as though it had shadow", the same blocks)   // c5 (Aetherflame Wall: Table#canBlock)
     if (r.blockOnlyFliersEnch && /^can block only creatures with flying$/.test(lc(e.text).trim()) && /^enchanted creature can block only creatures with flying\.?$/.test(at.trim())) return true;
     if (r.enchBlk && /^enchanted creature can'?t block creatures you control\.?$/i.test(at.trim())) return true;   // T326 (Spectral Grasp: Table#cardRules)
     if (r.enchAtk && /^enchanted creature\b/.test(at.trim()) && (r.enchAtk.onlyAlone ? /^can only attack alone$/ : /^can'?t attack alone$/).test(lc(e.text).trim())) return true;
@@ -1604,7 +1604,7 @@ function printed(def) {
     // Palace Guard): Table#blockCap
     blockAnySelf: new RegExp('(?:^|\\n)(?:this creature|' + name + ') can block any number of creatures\\.?(?:\\n|$)', 'i').test(face) || undefined,
     // c5 (Aetherflame Wall): "This creature can block creatures with shadow as though they didn't have shadow." (Table#canBlock)
-    blockShadow: new RegExp('(?:^|\\n)(?:this creature|' + name + ") can block creatures with shadow as though they didn'?t have shadow\\.?(?:\\n|$)", 'i').test(face) || undefined,
+    blockShadow: new RegExp('(?:^|\\n)(?:this creature|' + name + ") can block creatures with shadow as though (?:they didn'?t have shadow|it had shadow)\\.?(?:\\n|$)", 'i').test(face) || undefined,
     // (T326: a token's one-line text, "Flying. This token can block only creatures with flying." (Faerie Slumber Party): its own sentence)
     blockOnlyFliers: !hasK('cant_block') && new RegExp('(?:^|\\n|\\. )(?:this creature|this token|' + name + ') can block only creatures with flying\\.?(?:\\n|$)', 'i').test(face),
     cowards: /cowards can'?t block warriors/i.test(text),

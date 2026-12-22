@@ -409,6 +409,8 @@ const READ = [
   [/^if this creature is suspected$/, () => ({ k: 'self_suspected' })],    // Frantic Scapegoat
   // T291: "If you don't control a Human, you lose life equal to that creature's toughness" (Dire Tactics) is a control check, not
   // "if you don't [do it]" (it was read as an unanswered "you may" and never lost the life): "unless you control", below
+  // e3e415 (Necra Sanctuary): "if you don't control both a green permanent and a white permanent": either one missing
+  [/^if you (?:don'?t|do not) control both (an? [a-z]+ permanent) and (an? [a-z]+ permanent)$/, m => ({ k: 'either', parts: [{ k: 'control', clause: m[1], neg: true }, { k: 'control', clause: m[2], neg: true }] })],
   [/^if you (?:don'?t|do not) control (.+)$/, m => (/\bthat\b|same name|for each|more .* than/.test(m[1]) ? null : { k: 'control', clause: m[1], neg: true })],
   [/^if you don'?t(?! control\b)\b/, () => ({ k: 'did', neg: true, who: 'you' })],
   [/^if no one does\b/, () => ({ k: 'did', neg: true, who: 'no' })],
@@ -1178,6 +1180,8 @@ const READ_TAIL = [
   [/^then if you control (.+)$/, m => (/\bthat\b|same name|for each|more .* than/.test(m[1]) ? null : { k: 'control', clause: m[1] })],
   [/^then if an opponent controls more lands than you$/, () => ({ k: 'opp_more', what: 'lands' })],
   [/^if there are (\w+) (?:or more )?basic land types among lands you control$/, m => (num(m[1]) == null ? null : { k: 'land_types', n: num(m[1]) })],
+  // e3e415 (Mask of Intolerance): "… among lands that player controls": the player whose step it is (the event's; on your own, you)
+  [/^if there are (\w+) or more basic land types among lands that player controls$/, m => (num(m[1]) == null ? null : { k: 'land_types', n: num(m[1]), who: 'that' })],
   [/^(?:if )?creatures you control have total (power|toughness) (\w+) or greater$/, m => (num(m[2]) == null ? null : { k: 'total', stat: m[1], n: num(m[2]) })],
   [/^if (its|this creature'?s) power is (?:exactly )?(\w+)$/, m => (num(m[2]) == null ? null : { k: 'pt', who: m[1] === 'its' ? 'it' : 'this', stat: 'power', cmp: '=', n: num(m[2]) })],
   [/^if this creature'?s power is (\w+) or more$/, m => (num(m[1]) == null ? null : { k: 'pt', who: 'this', stat: 'power', cmp: '>=', n: num(m[1]) })],
@@ -1285,6 +1289,12 @@ const READ_TAIL = [
   // (Malamet Battle Glyph): the one of its targets you control
   [/^if the creature you control entered this turn$/, () => ({ k: 'aim_entered' })],
   [/^if that player is you$/, () => ({ k: 'that_pl', who: 'that', isYou: true })],
+  // e3e415 (Wretched Banquet): "Destroy target creature if it has the least power or is tied for least power among creatures on the
+  // battlefield": its target's power against every creature's on the battlefield, as it resolves
+  [/^if it has the least power or is tied for least power among creatures on the battlefield$/, () => ({ k: 'aim_least_power' })],
+  // e3e415 (Keeper of the Flame / Light / Beasts): "Choose target opponent who has more life than you do as you activate this
+  // ability.": a target opponent the stat compares (Game#oppsMore; chosen at announce as ctx.chooseOpp, rechecked on resolution)
+  [/^choose target opponent who (has more life|controls more creatures) than you do as you activate this ability$/, m => ({ k: 'choose_opp', stat: /life/.test(m[1]) ? 'life' : 'creatures' })],
   // e3 (Turf War): "if that player controls one or more lands with contested counters on them" (filter.js that_pl landCtr)
   [/^if that player controls one or more lands with ([a-z]+) counters on them$/, m => ({ k: 'that_pl', who: 'that', landCtr: m[1] })],   // T326: the target player the ability chose (The Ghoul, Gunslinger; filter.js ctx.tpLast)
   [/^if (that|defending) player controls more (lands|creatures) than (you|each other player)$/, m => ({ k: 'that_pl', who: m[1], stat: STAT[m[2]], more: m[3] === 'you' ? 'you' : 'each' })],

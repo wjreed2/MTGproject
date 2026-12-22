@@ -73,6 +73,9 @@ function readWords(s, def, a) {
   // T26: "You may unattach an Equipment from a creature you control. If you do, tap that creature …" (Akiri): an Equipment
   // of yours attached to a creature of yours, chosen as it resolves (not a target); that creature is "that creature" (ctx.last)
   if (/^unattach an equipment from a creature you control$/.test(s)) return { form: 'unattach_choose', may };
+  // e3 (Fulgent Distraction): "Choose two target creatures. Tap those creatures, then unattach all Equipment from them.": every Equipment on
+  // the creatures the tap before it took (effects.js attach 'unattach_them')
+  if (/^unattach all equipment from them$/.test(s)) return { form: 'unattach_them' };
   // c5 (Crown of the Ages): "Attach target Aura attached to a creature to another creature.": any Aura on a creature, targeted; the new
   // creature is not targeted, one the Aura could enchant (effects.js 'aura_move')
   if (/^attach target aura attached to a creature to another creature$/.test(s)) return { form: 'aura_move', may: false };
