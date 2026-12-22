@@ -5134,6 +5134,218 @@ row('Streetwise Negotiator: backup 1 on Ornithopter (0/2): a +1/+1 counter, and 
   check('it hits op for its toughness', l0 - o.you.life === t, [t, g.chars(og).power, l0 - o.you.life]);
   check('no gaps', !H.skips().length, H.skips());
 });
+row('Thunder-Thrash Elder: devour 3 read once as the keyword (the data\'s replacement copy adds nothing): three counters per creature devoured', () => {
+  const H = mk({ me: ['Thunder-Thrash Elder', 'Ornithopter'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  const orn = H.put('me:Ornithopter');
+  H.put('me:Thunder-Thrash Elder', 'hand');
+  const P0 = g.pilot.chooseDevour; g.pilot.chooseDevour = (gg, cands) => cands.filter(o => o.def.name === 'Ornithopter');
+  H.cast('me:Thunder-Thrash Elder', { pool: ['R', 'C', 'C'] });
+  const el = g.bf.find(o => o.def.name === 'Thunder-Thrash Elder');
+  const n = ((el && el.counters) || {})['+1/+1'] || 0;
+  check('Ornithopter devoured: three counters', !!el && orn.zone !== 'battlefield' && n === 3, [orn.zone, el && el.counters, H.log(/Elder|devour|sacrific/i, 5)]);
+  g.pilot.chooseDevour = P0;
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Time to Reflect: exiles a creature that was blocked by a Zombie this turn, not one blocked by a non-Zombie', () => {
+  const H = mk({ me: ['Time to Reflect', 'Walking Corpse', 'Gray Ogre'], op: ['Craw Wurm', 'Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const wc = H.put('me:Walking Corpse'), go = H.put('me:Gray Ogre'); const w = H.put('op:Craw Wurm'); w.sick = false; const el = H.put('op:Llanowar Elves'); el.sick = false;
+  H.turn('op', { attack: [['op:Craw Wurm', 'me'], ['op:Llanowar Elves', 'me']], blocks: { 'me:Walking Corpse': 'op:Craw Wurm', 'me:Gray Ogre': 'op:Llanowar Elves' } });
+  const F = require('../engine2/sim/filter');
+  const f = { types: ['creature'], text: 'that blocked or was blocked by a Zombie this turn' };
+  H.t.active = o;
+  check('the Wurm (blocked by the Zombie) fits; nothing blocked by the Ogre does', w.zone === 'battlefield' && F.matches(g, f, w, null) && !F.matches(g, f, el, null), [w.zone, el.zone, F.matches(g, f, w, null), F.matches(g, f, el, null)]);
+  H.put('me:Time to Reflect', 'hand');
+  H.cast('me:Time to Reflect', { pool: ['W'], aim: w, keepTurn: true });
+  check('the Wurm exiled', w.zone === 'exile', [w.zone, H.log(/Reflect|exile/i, 4)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Seluma, Light of Aysen: combat damage to a player returns Serra Angel from my graveyard; its rulebreaker line is a deck rule only', () => {
+  const H = mk({ me: ['Seluma, Light of Aysen', 'Serra Angel'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const se = H.put('me:Seluma, Light of Aysen'); se.sick = false; const sa = H.put('me:Serra Angel', 'graveyard');
+  H.turn('me', { attack: [['me:Seluma, Light of Aysen', 'op']] });
+  check('Serra Angel returned to the battlefield', sa.zone === 'battlefield', [sa.zone, H.log(/Seluma|Serra|return/i, 5)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Tolabow, Loch Rascal: casting an instant makes a 1/1 Otter with prowess; its rulebreaker line is a deck rule only', () => {
+  const H = mk({ me: ['Tolabow, Loch Rascal', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  H.put('me:Tolabow, Loch Rascal');
+  H.put('me:Lightning Bolt', 'hand');
+  H.cast('me:Lightning Bolt', { pool: ['R'], aim: 'player:op' });
+  const ot = g.bf.find(o => o.isToken);
+  check('an Otter token with prowess', !!ot && g.hasKw(ot, 'prowess'), [ot && ot.def.name, H.log(/Tolabow|Otter|token/i, 5)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Thousand Moons Infantry: untaps during op\'s untap step (a static step rule), not at once as it is read', () => {
+  const H = mk({ me: ['Thousand Moons Infantry'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const t = H.put('me:Thousand Moons Infantry'); t.tapped = true;
+  check('still tapped before op\'s turn', t.tapped);
+  H.turn('op', {});
+  check('untapped during op\'s untap step', !t.tapped, t.tapped);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Nephilim Epochal: a mono-green Bears can\'t block it, a colorless Ornithopter can', () => {
+  for (const bl of ['Grizzly Bears', 'Ornithopter']) {
+    const H = mk({ me: ['Nephilim Epochal'], op: [bl], op2: [] }, { ai: true, cards });
+    const g = H.G('me'), o = H.G('op');
+    const ne = H.put('me:Nephilim Epochal'); ne.sick = false; const b = H.put('op:' + bl);
+    const l0 = o.you.life, p = g.chars(ne).power;
+    H.turn('me', { attack: [['me:Nephilim Epochal', 'op']], }, { op: { blocks: { ['op:' + bl]: 'me:Nephilim Epochal' } } });
+    if (bl === 'Grizzly Bears') check('the Bears could not block: op takes its power', o.you.life === l0 - p, [p, l0 - o.you.life]);
+    else check('the Ornithopter blocked: op takes nothing', o.you.life === l0, [l0 - o.you.life, H.log(/block/i, 4)]);
+    check('no gaps', !H.skips().length, H.skips());
+  }
+});
+row('Zagorka, Mother of Sanctum: at my end step each player may make a tapped Sanctum; an opponent who did can\'t attack me during their next turn only', () => {
+  const H = mk({ me: ['Zagorka, Mother of Sanctum'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.put('me:Zagorka, Mother of Sanctum'); const w = H.put('op:Craw Wurm'); w.sick = false;
+  H.turn('me', {});
+  const sanct = h => h.bf.filter(x => x.isToken && x.def.name === 'Sanctum');
+  check('tapped Sanctums for me and op', sanct(g).length === 1 && sanct(o).length === 1 && sanct(o)[0].tapped && sanct(g)[0].tapped, [sanct(g).map(x => x.tapped), sanct(o).map(x => x.tapped)]);
+  const l0 = g.you.life;
+  H.turn('op', { attack: [['op:Craw Wurm', 'me']] });
+  check('op\'s next turn: the Wurm can\'t attack me', g.you.life === l0, l0 - g.you.life);
+  const l1 = g.you.life;
+  H.turn('op', { attack: [['op:Craw Wurm', 'me']] });
+  check('the turn after: it can', g.you.life === l1 - 6, l1 - g.you.life);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Woodwork Prodigy // Soul Tether: my upkeep prepares it (only if not prepared); the Soul Tether copy makes a Heartwood that taps for R or G', () => {
+  const H = mk({ me: ['Woodwork Prodigy // Soul Tether'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const wp = H.put('me:Woodwork Prodigy');
+  check('not prepared as it is put down', !wp.prepared, wp.prepared);
+  H.turn('me', { main1: () => { const was = H.t.active; H.t.active = g; g.you.pool.push('R', 'G', 'C', 'C', 'C'); if (wp.prepared) g.castPrepared(wp); H.settle(); H.t.active = was; g.you.pool.length = 0; } });
+  const hw = g.bf.find(o => o.isToken && o.def.name === 'Heartwood');
+  check('prepared at my upkeep, then the Soul Tether copy cast: a Heartwood token', !!hw && wp.prepared === false, [!!hw, wp.prepared, H.log(/Prodigy|prepared|Tether|Heartwood/, 8)]);
+  check('Heartwood taps for {R} or {G}', !!hw && (hw.def.manaAbilities || []).some(r => /\{R\} or \{G\}/i.test(r.a.text || '')), hw && hw.def.manaAbilities.map(r => r.a.text));
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Kaslem\'s Stonetree // Kaslem\'s Strider: enters and puts a land from the top six onto the battlefield tapped; craft with a Cave from the graveyard: a 5/5 Golem', () => {
+  const N = "Kaslem's Stonetree // Kaslem's Strider";
+  const H = mk({ me: [N, 'Hidden Courtyard', 'Forest x3', 'Gray Ogre x6'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  const lib = g.you.library, fo = lib.find(x => x.def.name === 'Forest'); lib.splice(lib.indexOf(fo), 1); lib.unshift(fo);
+  H.put('me:' + N, 'hand');
+  H.cast('me:' + N, { pool: ['G', 'C', 'C'] });
+  const st = g.bf.find(x => x.def.name === N);
+  check('Stonetree in play; the Forest from the top put onto the battlefield tapped', !!st && fo.zone === 'battlefield' && fo.tapped, [!!st, fo.zone, fo.tapped, H.log(/Stonetree|Forest|look/i, 5)]);
+  const cv = H.put('me:Hidden Courtyard', 'graveyard'); st.sick = false;
+  const r = H.activate('me:' + N, 0, { pool: ['G', 'C', 'C', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  const ks = g.bf.find(x => x === st && x.def.name === "Kaslem's Strider");
+  check('crafted with the Cave from the graveyard: a 5/5 Golem, the Cave exiled', !!r && cv.zone === 'exile' && !!ks && g.isCreature(ks) && g.chars(ks).power === 5, [!!r, cv.zone, !!ks, ks && g.chars(ks).power, H.log().slice(-4)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Salinae, the Ocean Mother: casting Gray Ogre or Bonesplitter copies it as a 1/1 Fish creature token (an artifact creature for the Equipment)', () => {
+  for (const sp of ['Gray Ogre', 'Bonesplitter']) {
+    const H = mk({ me: ['Salinae, the Ocean Mother', sp], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me');
+    H.t.active = g; g.phase = 'main1';
+    H.put('me:Salinae, the Ocean Mother');
+    H.put('me:' + sp, 'hand');
+    H.cast('me:' + sp, { pool: ['R', 'C', 'C'] });
+    const F = require('../engine2/sim/filter');
+    const tk = g.bf.find(x => x.isToken && x.def.name === sp), orig = g.bf.find(x => !x.isToken && x.def.name === sp);
+    check(sp + ': the original and a 1/1 Fish creature token copy', !!orig && !!tk && g.isCreature(tk) && g.chars(tk).power === 1 && g.chars(tk).toughness === 1 && F.hasSub(g, tk, 'fish'), [!!orig, !!tk, tk && g.isCreature(tk), tk && g.chars(tk).power]);
+    check('no gaps', !H.skips().length, H.skips());
+  }
+});
+row('Graf Reaver: exploits Gray Ogre and destroys op\'s planeswalker; deals 1 damage to me at my upkeep', () => {
+  const H = mk({ me: ['Graf Reaver', 'Gray Ogre'], op: ['Jace, the Mind Sculptor'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  const og = H.put('me:Gray Ogre'); const jc = H.put('op:Jace, the Mind Sculptor');
+  H.put('me:Graf Reaver', 'hand');
+  const P0 = g.pilot.chooseExploit; g.pilot.chooseExploit = (gg, src, cands) => cands.find(o => o.def.name === 'Gray Ogre') || null;
+  H.cast('me:Graf Reaver', { pool: ['B', 'C'], aim: jc });
+  g.pilot.chooseExploit = P0;
+  check('the Ogre exploited, op\'s Jace destroyed', og.zone === 'graveyard' && jc.zone === 'graveyard', [og.zone, jc.zone, H.log(/Graf|exploit|Jace|destroy/i, 6)]);
+  const l0 = g.you.life;
+  H.turn('me', {});
+  check('upkeep: 1 damage to me', g.you.life === l0 - 1, l0 - g.you.life);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('U.S.S. Cerritos, Following Up: enters with two 1/1 red Officers; station by Craw Wurm (6): a flying artifact creature', () => {
+  const H = mk({ me: ['U.S.S. Cerritos, Following Up', 'Craw Wurm'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  H.put('me:U.S.S. Cerritos, Following Up', 'hand');
+  H.cast('me:U.S.S. Cerritos, Following Up', { pool: ['C', 'C', 'C', 'C', 'C'] });
+  const sh = g.bf.find(o => o.def.name === 'U.S.S. Cerritos, Following Up');
+  const offs = g.bf.filter(o => o.isToken && /officer/i.test(o.def.name));
+  check('two 1/1 Officer tokens', !!sh && offs.length === 2 && offs.every(o => g.chars(o).power === 1), [!!sh, offs.length]);
+  const m = H.put('me:Craw Wurm'); m.sick = true; const sr = sh.def.activated.find(r => r.station), info = sr && g.activatable(sh, sr);
+  if (info) { g.activate(sh, sr, Object.assign({}, info, { tapOther: m })); H.settle(); }
+  check('six: a flying artifact creature', (sh.counters || {}).charge === 6 && g.isCreature(sh) && g.hasKw(sh, 'flying'), [sh.counters, g.isCreature(sh), g.hasKw(sh, 'flying')]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Jade Seedstones // Jadeheart Attendant: three +1/+1 counters distributed on my creatures; craft with Craw Wurm from the graveyard: a 7/7 that gains 6 life', () => {
+  const N = 'Jade Seedstones // Jadeheart Attendant';
+  const H = mk({ me: [N, 'Gray Ogre', 'Craw Wurm'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  const og = H.put('me:Gray Ogre');
+  H.put('me:' + N, 'hand');
+  H.cast('me:' + N, { pool: ['G', 'C', 'C', 'C'], aim: og });
+  const js = g.bf.find(x => x.def.name === N);
+  check('three +1/+1 counters on the Ogre', !!js && ((og.counters || {})['+1/+1'] || 0) === 3, [!!js, og.counters, H.log(/Seedstones|counter/i, 5)]);
+  const cw = H.put('me:Craw Wurm', 'graveyard'); js.sick = false; const l0 = g.you.life;
+  const P0 = g.pilot.chooseCraft; if (P0) g.pilot.chooseCraft = (gg, obj, spec, cands, dflt) => (cands.includes(cw) ? [cw] : dflt);
+  const r = H.activate('me:' + N, 0, { pool: ['G', 'G', 'C', 'C', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  if (P0) g.pilot.chooseCraft = P0;
+  check('crafted with the Wurm: a 7/7, 6 life gained', !!r && cw.zone === 'exile' && js.def.name === 'Jadeheart Attendant' && g.chars(js).power === 7 && g.you.life === l0 + 6, [!!r, cw.zone, js.def.name, g.chars(js).power, g.you.life - l0, H.log().slice(-4)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Knight of Sursi: flying, flanking: a blocking Ornithopter gets -1/-1 and dies (2 damage on a 0/1)', () => {
+  const H = mk({ me: ['Knight of Sursi'], op: ['Ornithopter'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const k = H.put('me:Knight of Sursi'); k.sick = false; const b = H.put('op:Ornithopter');
+  H.turn('me', { attack: [['me:Knight of Sursi', 'op']] }, { op: { blocks: { 'op:Ornithopter': 'me:Knight of Sursi' } } });
+  check('the Ornithopter died, the Knight lives', b.zone !== 'battlefield' && k.zone === 'battlefield', [b.zone, k.zone, k.damage, H.log(/Knight|flanking|Ornithopter/i, 6)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Kitsune Dawnblade: enters and taps op\'s Craw Wurm; bushido 1 as it blocks the Bears (a 3/4 that kills it)', () => {
+  const H = mk({ me: ['Kitsune Dawnblade'], op: ['Craw Wurm', 'Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  const w = H.put('op:Craw Wurm');
+  H.put('me:Kitsune Dawnblade', 'hand');
+  H.cast('me:Kitsune Dawnblade', { pool: ['W', 'C', 'C', 'C', 'C'], aim: w });
+  const kd = g.bf.find(o => o.def.name === 'Kitsune Dawnblade');
+  check('the Wurm tapped', w.tapped, [w.tapped, H.log(/Dawnblade|tap/i, 4)]);
+  kd.sick = false; const b = H.put('op:Grizzly Bears'); b.sick = false;
+  H.turn('op', { attack: [['op:Grizzly Bears', 'me']], blocks: { 'me:Kitsune Dawnblade': 'op:Grizzly Bears' } });
+  check('bushido: the Bears died, the Dawnblade lived', b.zone !== 'battlefield' && kd.zone === 'battlefield', [b.zone, kd.zone]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Detonate (X=1): destroys op\'s Bonesplitter and deals 1 damage to op only', () => {
+  const H = mk({ me: ['Detonate'], op: ['Bonesplitter'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  H.t.active = g; g.phase = 'main1';
+  const bs = H.put('op:Bonesplitter'); const l0 = o.you.life, l2 = o2.you.life;
+  H.put('me:Detonate', 'hand');
+  H.cast('me:Detonate', { pool: ['R', 'C'], aim: bs, x: 1 });
+  check('Bonesplitter destroyed, op takes 1, op2 none', bs.zone === 'graveyard' && l0 - o.you.life === 1 && o2.you.life === l2, [bs.zone, l0 - o.you.life, l2 - o2.you.life, H.log(/Detonate|damage|destroy/i, 5)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Blur of Blades: a -1/-1 counter on op\'s Craw Wurm, 2 damage to op only', () => {
+  const H = mk({ me: ['Blur of Blades'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  H.t.active = g; g.phase = 'main1';
+  const w = H.put('op:Craw Wurm'); const l0 = o.you.life, l2 = o2.you.life;
+  H.put('me:Blur of Blades', 'hand');
+  H.cast('me:Blur of Blades', { pool: ['R', 'C'], aim: w });
+  check('a -1/-1 counter, op takes 2, op2 none', ((w.counters || {})['-1/-1'] || 0) === 1 && l0 - o.you.life === 2 && o2.you.life === l2, [w.counters, l0 - o.you.life, l2 - o2.you.life]);
+  check('no gaps', !H.skips().length, H.skips());
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

@@ -260,6 +260,8 @@ function family(s) {
   // T326 (Mastercraft Raptor): "the total power of the exiled cards used to craft it": the cards its craft exiled (Game#craft:
   // src.craftedWith), their printed power, while they stay in exile (filter.js craftPow)
   if (/^the total power of the exiled cards used to craft (?:it|~)$/.test(s)) return { what: 'craftPow', t22: true };
+  // trip3 (Jadeheart Attendant): "the mana value of the exiled card used to craft it": the material's, never the crafted card's own (702.167c; filter.js craftMv)
+  if (/^the (?:total )?mana values? of the exiled cards? used to craft (?:it|~|this creature)$/.test(s)) return { what: 'craftMv', t22: true };
   if (/^the number of colou?rs among the exiled cards used to craft (?:it|~|this creature)$/.test(s)) return { what: 'craftColours', t22: true };   // c5c34c (Sunbird Effigy): filter.js craftColours
   // T212: "all creature cards revealed this way" (Garruk, Caller of Beasts: put all of them into your hand): the revealed cards of
   // that kind (ctx.revealedWay); effects.js drawToHand takes exactly those (rd.kindF)
@@ -1037,6 +1039,8 @@ function fam274(s) {
   if ((m = /^for each of its creature types(?:, to a maximum of (\d+|ten|five|three))?$/.exec(s))) return { what: 't274', k: 'crTypesOf', max: m[1] ? num(m[1]) : null };
   if (R('\\{e\\} paid this way').test(s)) return { what: 't274', k: 'energyPaid' };   // (read/pump.js payE)
   if (/^(?:where x is )?the amount of \{e\} paid this way$/.test(s)) return { what: 't274', k: 'energyPaid' };   // T326 (Pia Nalaar: read/branch.js FLOW 39)
+  // T326 (Last Voyage of the _____): "for each name sticker on this Aura with seven or fewer letters": no sticker sheet, none put: 0
+  if (R('(?:each )?name stickers? on (?:this aura|this enchantment|~) with [a-z]+ or (?:fewer|more) letters').test(s)) return { what: 't274', k: 'stickerVowels' };
   if (R('unique vowels? on that sticker').test(s)) return { what: 't274', k: 'stickerVowels' };   // trip3 (_____ Goblin; read/attach.js sticker): no sticker sheet, no sticker: 0
   if (R("attractions? you'?ve visited this turn").test(s)) return { what: 't274', k: 'attractionsVisited' };   // trip3 (Squirrel Squatters; read/attraction.js): 0
   if (R("differently named dungeons? you'?ve completed").test(s)) return { what: 't274', k: 'dungeonsNamed' };   // (dungeons.js complete: g.dungeonsCompleted)

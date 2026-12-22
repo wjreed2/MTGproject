@@ -828,7 +828,7 @@ function read(e, a, def) {
   if (rd.kw === 'bands with other' && /\bhave "bands with other legendary creatures\.?"/i.test(String(at || ''))) rd.kw = 'bands with other legendary';
   if (!GRANT_READ.has(rd.kw) && !/^(lose:|blim:|lure_one_by:[a-z]+$|extra_block:\d+$|block_any$|by_toughness$|defender_ok$|as_unblocked$|bands with other legendary$)/.test(rd.kw)) { rd.unread = 'granted ' + rd.kw + ': not read when granted'; return (e.rd = rd); }
   // "Each land of the chosen type has phasing" (Shimmer): the land type chosen as it enters is not kept; never every land
-  if (rd.kw === 'phasing' && /\bchosen type\b/i.test(String((e.target && e.target.object && e.target.object.text) || '') + ' ' + at)) { rd.unread = 'phasing to lands of a chosen land type: the choice is not kept'; return (e.rd = rd); }
+  if (rd.kw === 'phasing' && !/^each land of the chosen type has phasing\b/i.test(String(at).trim()) && /\bchosen type\b/i.test(String((e.target && e.target.object && e.target.object.text) || '') + ' ' + at)) { rd.unread = 'phasing to lands of a chosen land type: the choice is not kept'; return (e.rd = rd); }
   // the card's own "Bushido 2" / "Rampage 3" line, filed as a grant to itself: the printed keyword (def.keywords, Game#kwParams)
   if ((rd.kw === 'bushido' || rd.kw === 'rampage' || rd.kw === 'poisonous' || rd.kw === 'firebending' || rd.kw === 'frenzy' || rd.kw === 'afflict') && new RegExp('^' + rd.kw + ' \\d+(?:\\s*\\(.*\\))?$', 'i').test(at.trim())) { rd.form = 'read_elsewhere'; rd.where = 'def.keywords'; return (e.rd = rd); }
   // "enter as a copy …, except it has vanishing 3 if that creature doesn't have vanishing" (Flesh Duplicate): the copy's

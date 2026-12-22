@@ -1633,8 +1633,8 @@ const WORDS = [
   /^if it'?s attacking the player with the most life or tied for most life$/,   // 58
   /^(?:if|as long as) (?:this [a-z]+|it|~) has (fewer|less|more) than (\w+) ([a-z0-9+\/-]+) counters? on it$/,   // 59
   /^as long as the top card of your library is an? ([a-z]+) card$/,   // 60
-  /^(?:as long as|if) (this creature is|it is|it'?s) (monstrous|renowned)$/,   // 61 (renowned: P39)
-  /^if (this creature|it) (isn'?t|is not) (monstrous|renowned)$/,   // 62
+  /^(?:as long as|if) (this creature is|it is|it'?s) (monstrous|renowned|prepared)$/,   // 61 (renowned: P39; prepared: trip3, o.prepared 722.3a)
+  /^if (this creature|it) (isn'?t|is not) (monstrous|renowned|prepared)$/,   // 62 (trip3 Woodwork Prodigy: prepared)
   /^as long as an opponent controls an? ([a-z]+)$/,   // 63
   /^during each of your turns$/,   // 64
   /^during your turn, as long as [a-z' ,-]+ has one or more ([a-z]+) counters on (him|her|it|them)$/,   // 65
@@ -1890,7 +1890,9 @@ function read(cond) {
   if (!cond) return null;
   const key = String(cond.text == null ? '' : cond.text);
   if (cond.rd && cond.rd._key === key) return cond.rd;
-  const rd = readText(key);
+  let rd = readText(key);
+  // T326 (Chaos Moon): "count the number of permanents. If the number is odd / even": the data's metric names the count: "if the number of permanents is odd" (filter.js perm_parity)
+  { const pm = rd.k === 'text' && /^if the number is (odd|even)$/i.exec(key.trim()); if (pm && cond.metric === 'permanent_count_' + pm[1].toLowerCase()) rd = { k: 'perm_parity', parity: pm[1].toLowerCase(), instead: false }; }
   try { Object.defineProperty(rd, '_key', { value: key, enumerable: false }); cond.rd = rd; } catch (_) { /* frozen: read again next time */ }
   return rd;
 }

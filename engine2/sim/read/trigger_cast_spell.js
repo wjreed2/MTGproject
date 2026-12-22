@@ -103,6 +103,8 @@ function readSpellWords(s0) {
     // T180 (Talion, the Kindly Lord): "a spell with mana value, power, or toughness equal to the chosen number" (the source's
     // number chosen as it entered, Game#_entered obj.chosenNumber; power and toughness only a creature spell has, 208.1)
     else if ((m = /\s+with mana value, power, or toughness equal to the chosen number$/.exec(s))) out.adj.chosenNumStat = true;
+    // T326 (Nyota Uhura, Communications): "a spell with mana value equal to the chosen number" (the source's number, chosen as it entered)
+    else if ((m = /\s+with mana value equal to the chosen number$/.exec(s))) out.adj.chosenNumMv = true;
     else if ((m = /\s+with power, toughness, or mana value (\d+)$/.exec(s))) out.adj.anyStatN = +m[1];   // T326 batch 11 (The Fantastic Four)
     else if ((m = /\s+(?:you|they) don'?t own$/.exec(s))) out.adj.notOwned = true;
     else if ((m = /\s+that doesn'?t share a creature type with a creature you control or a creature card in your graveyard$/.exec(s))) out.adj.newType = true;
@@ -374,6 +376,7 @@ function condRestated(rd, cond, head) {
   if (rd.from && /^(?:if you cast it )?from (?:anywhere other than )?(?:your|their|a) (?:hand|graveyard)$/.test(c)) return true;
   if (rd.expend && c.replace(/^(?:whenever|when|if) /, '') === 'you expend ' + rd.expend) return true;
   if (rd.adj && rd.adj.chosenNumStat && /^(?:if it has |with )?mana value, power, or toughness equal to the chosen number$/.test(c)) return true;   // T180
+  if (rd.adj && rd.adj.chosenNumMv && /^(?:with )?mana value equal to the chosen number$/.test(c)) return true;   // T326 (Nyota Uhura, Communications)
   if (rd.adj && rd.adj.anyStatN != null && c === 'with power, toughness, or mana value ' + rd.adj.anyStatN) return true;   // T326 batch 11
   if (rd.during && /^during (?:your turn|an opponent'?s turn|combat|their turn|your main phase)$/.test(c)) return true;
   return false;
@@ -483,6 +486,7 @@ function adjFits(a, o, src, G) {
   if (a.chosenParity && !(src && src.chosenParity && ((mv % 2 === 1) === (src.chosenParity === 'odd')))) return false;   // T326 (Gollum: zero is even)
   if (a.chosenColours && !(src && src.chosenColors && src.chosenColors.some(c => cols.includes(c)))) return false;   // T326 day B (Tablet of the Guilds)
   if (a.anyStatN != null) { const n = a.anyStatN, cr = d.isCreature || (d.types && d.types.has('creature')); if (!(mv === n || (cr && ((d.basePower != null ? d.basePower : d.power) === n || (d.baseToughness != null ? d.baseToughness : d.toughness) === n)))) return false; }   // T326 batch 11: printed power / toughness of a creature spell (208.3)
+  if (a.chosenNumMv) { const n = src ? src.chosenNumber : null; if (n == null || mv !== n) return false; }   // T326 (Nyota Uhura, Communications)
   if (a.chosenNumStat) { const n = src ? src.chosenNumber : null; if (n == null) return false; const cr = d.isCreature || (d.types && d.types.has('creature')); if (!(mv === n || (cr && ((d.basePower != null ? d.basePower : d.power) === n || (d.baseToughness != null ? d.baseToughness : d.toughness) === n)))) return false; }   // T180
   if (a.notOwned && !(o.stolen || o.ownerCard || o.borrowed)) return false;
   if (a.card && o.castCopy) return false;

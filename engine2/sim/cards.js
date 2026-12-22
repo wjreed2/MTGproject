@@ -3176,6 +3176,9 @@ function tokenAbilities(text, name) {
   // colours whose resolution also gains life (the data's own shape for the same words on a land: add_mana "{R} or {G}", gain_life)
   take(/((?:\{[^}]+\}|sacrifice this (?:token|artifact))(?:, (?:\{[^}]+\}|sacrifice this (?:token|artifact)))*): add (\{[WUBRG]\} or \{[WUBRG]\})\. you gain (\d+) life\.?/i, m => ({ kind: 'mana', cost: cost(m[1]),
     effects: [{ op: 'add_mana', mana: m[2].toUpperCase(), target: you }, { op: 'gain_life', n: { kind: 'fixed', value: +m[3] }, target: you }] }));
+  // trip3 (Woodwork Prodigy // Soul Tether's Heartwood): "{T}: Add {R} or {G}.": one of two colours (the data's own shape for a land)
+  take(/((?:\{[^}]+\}|sacrifice this (?:token|artifact))(?:, (?:\{[^}]+\}|sacrifice this (?:token|artifact)))*): add (\{[WUBRGC]\} or \{[WUBRGC]\})\.?(?=\s|$)/i, m => ({ kind: 'mana', cost: cost(m[1]),
+    effects: [{ op: 'add_mana', mana: m[2].toUpperCase(), target: you }] }));
   // mana: "{T}: Add {C}." / "Sacrifice this token: Add {C}." / "{T}, Sacrifice this token: Add three mana of any one color."
   take(/((?:\{[^}]+\}|sacrifice this (?:token|artifact|creature))(?:, (?:\{[^}]+\}|sacrifice this (?:token|artifact|creature)))*): add ((?:\{[^}]+\})+|(?:one|two|three) mana of any (?:one )?color)\.?( this mana can'?t be spent to cast a nonartifact spell\.?| spend this mana only to [^.]+\.?)?/i, m => {
     const any = /any/.test(m[2]), n = any ? NUM[m[2].split(' ')[0].toLowerCase()] : 1;
@@ -3624,7 +3627,7 @@ function attackDiesHalf(a) {
  *  a creature, without the ability that made it so; formBase the card (Game#move puts the card back as it leaves; Game#licidEnd). */
 function licidForm(def, a, endCost) {
   if (!def || def.licid) return null;
-  const isLicid = x => !!x && x.kind === 'activated' && (x.effects || []).some(e => e && ((e.op === 'change_type' && (require('./read/change_type').read(e, x, def) || {}).form === 'licid') || (e.op === 'transform_flip' && (require('./read/transform_flip').read(e, x, def) || {}).form === 'licid')));   // (e3 Dominating Licid: a transform_flip)
+  const isLicid = x => !!x && x.kind === 'activated' && (x.effects || []).some(e => e && (e.op === 'change_type' ? (require('./read/change_type').read(e, x, def) || {}).form === 'licid' : e.op === 'transform_flip' && (require('./read/transform_flip').read(e, x, def) || {}).form === 'licid'));   // (T326 Dominating Licid: filed as transform_flip)
   const same = r => r && r.a && (r.a === a || isLicid(r.a));
   const cache = def._licidForm; if (cache) return cache;
   const f = Object.assign(Object.create(def), {

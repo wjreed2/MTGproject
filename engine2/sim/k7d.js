@@ -131,6 +131,8 @@ const KEYS = ['station', 'craft'];
 // Cards a kernel scenario has played sentence by sentence (scripts/sim-playtest-k7d-test.js).
 const VERIFIED = new Set([
   'Entropic Battlecruiser',   // e2: scripts/sim-part-e2-test.js (station, its 1+ discard trigger, 8+ flying and attack)
+  "Kaslem's Stonetree // Kaslem's Strider",   // trip3: scripts/sim-part-trip3-test.js (its enter look puts a land tapped; craft with a Cave from the graveyard: a 5/5)
+  'Jade Seedstones // Jadeheart Attendant', 'U.S.S. Cerritos, Following Up',   // trip3: scripts/sim-part-trip3-test.js (craft with a creature card from the graveyard: 7/7, life; station by Craw Wurm, its two Officers)
   'D-7 Battle Cruiser', 'Oberth-Class Starship', 'U.S.S. Excelsior, Cutting Edge',   // trip3: scripts/sim-part-trip3-test.js (station by Craw Wurm, then Gray Ogre; the 3+ Klingon, the enter search / destroy, flying)
   'U.S.S. Farragut, Bold Explorer',   // trip3: scripts/sim-part-trip3-test.js (station by Craw Wurm then Gray Ogre: 6, then 8, a 4/4 flying creature; the landfall put, end-step bottom and draw)
   'U.S.S. Enterprise-A, Free Spirit', 'Rescue Skiff',   // picard: scripts/sim-part-picard-test.js (station by tapping, the 6+ / 10+ creature, flying, lifelink)
@@ -156,6 +158,10 @@ const VERIFIED = new Set([
   "Saheeli's Lattice", "Saheeli's Lattice // Mastercraft Raptor",
   // T326: scripts/sim-part-t326-test.js (station by Hill Giant's power, a flying artifact creature at 3+; the enters / dies discard-draw)
   'U.S.S. Enterprise-C, Time-Tossed',
+  // T326: scripts/sim-part-t326-test.js (no reminder text: stationed by Craw Wurm then Gray Ogre, 6 then 8, a 3/5 flying artifact
+  // creature at 8 (read/keyword.js: the printed P/T beside the highest striation); its tap's linked exiles, the creature cards I own back
+  // on combat damage)
+  'S.S. Botany Bay',
   // T326: scripts/sim-part-t326-test.js (the craft with two creature cards from the graveyard, the back face's shared-type choice and
   // its free next spell of that type; person and AI)
   'Eye of Ojer Taq', 'Eye of Ojer Taq // Apex Observatory',

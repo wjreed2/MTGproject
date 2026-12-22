@@ -349,7 +349,8 @@ function classify(e, rd, w0, a, def) {
     else if ((m = /,? except (?:that )?the copy is an? (artifact|enchantment|creature) in addition to its other types$/.exec(w))) { rd.except = { addType: m[1] }; w = w.slice(0, m.index).trim(); }   // T214 (Tawnos, the Toymaker)
     // T321: "except the copy is a 1/1 Spirit in addition to its other types" (Donal, Herald of Wings; 707.9b): base power and
     // toughness and one more creature type, on the copy and the token it becomes
-    else if ((m = /,? except (?:that )?the copy is an? (\d+)\/(\d+) ([a-z]+) in addition to its other types$/.exec(w))) { rd.except = { becomes: { power: +m[1], toughness: +m[2], sub: m[3].charAt(0).toUpperCase() + m[3].slice(1) } }; w = w.slice(0, m.index).trim(); }
+    // (trip3 Salinae, the Ocean Mother: "a 1/1 Fish creature in addition to its other types": a creature too, an artifact spell's copy as well)
+    else if ((m = /,? except (?:that )?the copy is an? (\d+)\/(\d+) ([a-z]+)( creature)? in addition to its other types$/.exec(w))) { rd.except = { becomes: Object.assign({ power: +m[1], toughness: +m[2], sub: m[3].charAt(0).toUpperCase() + m[3].slice(1) }, m[4] ? { creature: true } : {}) }; w = w.slice(0, m.index).trim(); }
     else if (/\bexcept\b/.test(w)) return unread(w0); }
   // the data kept only the except-clause as the words (Double Major, Fork): the copy's object is the target's own
   if (!w && rd.except) {

@@ -423,9 +423,10 @@ function readAbility(a, def) {
   // trip3 (Tempting Licid; the Licids, Tempest): "{G}, {T}: This creature loses this ability and becomes an Aura enchantment with enchant
   // creature. Attach it to target creature. You may pay {G} to end this effect.": the creature becomes an Aura (cards.js licidForm,
   // Game#licidEnd: its controller may pay to end it, and it is a creature again), the attach beside it is this change's (read/attach.js licid)
+  // (T326 Dominating Licid: a cost of several symbols, "{1}{U}{U}, {T}"; the data files its change as transform_flip, read/transform_flip.js)
   { const ct = (a.effects || []).filter(x => x && x.op === 'change_type');
-    const m = /^(?:(?:\{[^}]+\})+(?:, ?\{[^}]+\})*: )?this creature loses this ability and becomes an aura enchantment with enchant creature\. attach it to target creature\. you may pay ((?:\{[0-9wubrgc]\})+) to end this effect\.?$/.exec(lc(a.text).trim());
-    if (m && ct.length === 1 && a.kind === 'activated') { put(ct[0], { form: 'licid', endCost: m[1].toUpperCase() }); return; } }
+    const end = licidEnd(a);
+    if (end && ct.length === 1 && a.kind === 'activated') { put(ct[0], { form: 'licid', endCost: end }); return; } }
   // T326 (Kitesail Larcenist): "When this creature enters, for each player, choose up to one other target artifact or creature that player
   // controls. For as long as this creature remains on the battlefield, the chosen permanents become Treasure artifacts with "{T}, Sacrifice
   // this artifact: Add one mana of any color" and lose all other abilities.": up to one of each player's (perPlayer), a Treasure (205.1a:
@@ -563,6 +564,9 @@ function readAbility(a, def) {
       // Necromancy: "it becomes an Aura with "enchant creature put onto the battlefield with <this card>."" beside the return and
       // an "attach this enchantment to it": the attach (read/attach.js asAura) is that change
       if (/^it becomes an aura with "enchant creature put onto the battlefield with [^"]+\.?"$/.test(own) && sib0.some(x => x.op === 'reanimate') && sib0.some(x => x.op === 'attach' && /^attach this enchantment to it\b/i.test(String(x.text || '').trim()))) { put(e, { form: 'by', by: 'aura_swap', _t: T0 }); continue; }
+      // T326 (Last Voyage of the _____): "then it becomes an Aura with enchant creature. Return a creature card … and attach this Aura to
+      // it": the attach (read/attach.js asAura, "this Aura") is that change; with nothing to attach to, effects.js attach's 704.5m
+      if (/^(?:then )?it becomes an aura with enchant creature$/.test(own) && sib0.some(x => x.op === 'reanimate') && sib0.some(x => x.op === 'attach' && /^attach this aura to it\b/i.test(String(x.text || '').trim()))) { put(e, { form: 'by', by: 'aura_swap', _t: T0 }); continue; }
       // T216: amass's "It's also an Orc" / "The amassed Army becomes an Orc if it isn't one" filed as its own change_type after the
       // amass's create / counters (Corsairs of Umbar, Sauron): the amass keyword action does it (701.47a, effects.js runList)
       // (T326 batch 13, Gríma Wormtongue: the amass inside a branch, "If the sacrificed creature was legendary, amass Orcs 2")
@@ -864,6 +868,12 @@ function parse(def) {
   }
 }
 /** The reading of one effect, read on the spot when a card's ability was built at run time. */
+/** A Licid's ability ("…: This creature loses this ability and becomes an Aura enchantment with enchant creature. Attach it to target
+ *  creature. You may pay {G} to end this effect."): the cost to end it ("{G}"), else null. */
+function licidEnd(a) {
+  const m = a && /^(?:\{[^}]+\}(?:,? ?\{[^}]+\})*: )?this creature loses this ability and becomes an aura enchantment with enchant creature\. attach it to target creature\. you may pay ((?:\{[0-9wubrgc]\})+) to end this effect\.?$/.exec(lc(a.text || '').trim());
+  return m ? m[1].toUpperCase() : null;
+}
 function read(e, a, def) {
   if (e.rd && (e.rd.form || e.rd.unread)) return e.rd;
   readAbility(a || { text: e.text || '', effects: [e], kind: 'activated' }, def);
@@ -912,4 +922,4 @@ function manaColourOf(a) {
   const adds = (a.effects || []).filter(x => x && x.op === 'add_mana');
   return adds.length === 1 && /\badd one mana of any colou?r\. this (?:creature|artifact|permanent) becomes that colou?r until end of turn\b/i.test(String(a.text || ''));
 }
-module.exports = { EQUIP_MV, lingerStatics, manaColourOf, enteringBecomes, lostAddition, loseShape, parse, read, of, readClause, sentences, describe, subKind, BASIC, LAND_SUBS, ART_SUBS, ENCH_SUBS, KWS };
+module.exports = { licidEnd, EQUIP_MV, lingerStatics, manaColourOf, enteringBecomes, lostAddition, loseShape, parse, read, of, readClause, sentences, describe, subKind, BASIC, LAND_SUBS, ART_SUBS, ENCH_SUBS, KWS };

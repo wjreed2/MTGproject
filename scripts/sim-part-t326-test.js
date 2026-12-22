@@ -29675,5 +29675,219 @@ row("enters: no sticker, no +1/+1 counters, trample", () => {
   check('noted: no sticker sheet', H.log(/no sticker sheet/, 20).length >= 1, H.log(/sticker|saurus/i, 4));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (The Holodeck: "Once during each of your turns, you may play a permanent card you own from outside the game or from your graveyard."
+// (read/play_from_zone.js onceLandOrCast 'holo': no cards outside the game in Commander; from the graveyard a land or a permanent
+// spell, once in each of your turns (rules.js classifyStatic cast_from once/yourTurn/permOnly))
+console.log("The Holodeck: once in each of my turns, a land or permanent spell from my graveyard (nothing outside the game)");
+row("Hill Giant offered from my graveyard, Lightning Bolt not; cast it, then the once is spent (Forest no longer playable from there)", () => {
+  const H = mk({ me: ['The Holodeck', 'Hill Giant', 'Lightning Bolt', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:The Holodeck');
+  for (const n of ['Hill Giant', 'Lightning Bolt', 'Forest']) H.put('me:' + n, 'graveyard');
+  H.t.active = g; g.you.pool.length = 0; for (const m of ['R', 'C', 'C', 'C']) g.you.pool.push(m);
+  const gyOpts = () => g.castFromOptions().filter(c => c.obj.zone === 'graveyard').map(c => c.obj.def.name).sort();
+  check('Hill Giant offered, Lightning Bolt not; Forest playable', JSON.stringify(gyOpts()) === '["Hill Giant"]' && g.gyLands().map(o => o.def.name).join() === 'Forest', [gyOpts(), g.gyLands().map(o => o.def.name)]);
+  const op = g.castFromOptions().find(c => c.obj.zone === 'graveyard' && c.obj.def.name === 'Hill Giant');
+  if (op) { if (op.mark) op.mark(); g.cast(op.obj, op.info); H.settle(); }
+  check('Hill Giant on the battlefield; the once is spent', g.bf.some(o => o.def.name === 'Hill Giant') && !gyOpts().length && !g.gyLands().length, [gyOpts(), g.gyLands().map(o => o.def.name), H.log(/Hill Giant/, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("not on another player's turn", () => {
+  const H = mk({ me: ['The Holodeck', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  H.put('me:The Holodeck'); H.put('me:Hill Giant', 'graveyard');
+  let offered = null;
+  H.turn('op', { main1: () => { for (const m of ['R', 'C', 'C', 'C']) g.you.pool.push(m); offered = g.castFromOptions().filter(c => c.obj.zone === 'graveyard').map(c => c.obj.def.name); g.you.pool.length = 0; } });
+  check('nothing offered on op\'s turn', Array.isArray(offered) && offered.length === 0, offered);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Nyota Uhura, Communications: "Hailing Frequencies — As Nyota Uhura enters, choose a number between 0 and 10. / Open a Channel —
+// Whenever an opponent casts a spell with mana value equal to the chosen number, you draw a card." (read/choose.js enterLines after an
+// ability word; read/trigger_cast_spell.js adj.chosenNumMv: the source's chosenNumber))
+console.log("Nyota Uhura, Communications: choose a number as it enters; an opponent's spell of that mana value draws me a card");
+row("I choose 1: op's Lightning Bolt draws me a card; op's Hill Giant (4) and my own Bolt don't", () => {
+  const H = mk({ me: ['Nyota Uhura, Communications', 'Lightning Bolt'], op: ['Lightning Bolt', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); g.pilot.chooseNumber = (gg, src, lo, hi) => 1;
+  const ny = H.put('me:Nyota Uhura, Communications'); H.settle();
+  check('chose 1', ny.chosenNumber === 1, [ny.chosenNumber, H.log(/chooses|Nyota/, 4)]);
+  let h0 = g.you.hand.length;
+  H.cast('op:Lightning Bolt', { pool: ['R'], aim: 'player:op2', keepTurn: true }); H.settle();
+  check("op's Bolt (1): I drew a card", g.you.hand.length === h0 + 1, [h0, g.you.hand.length, H.log(/Nyota|draw/i, 4)]);
+  h0 = g.you.hand.length;
+  H.cast('op:Hill Giant', { pool: ['R', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  check("op's Hill Giant (4): no draw", g.you.hand.length === h0, [h0, g.you.hand.length]);
+  h0 = g.you.hand.length;
+  H.cast('me:Lightning Bolt', { pool: ['R'], aim: 'player:op' }); H.settle();
+  check('my own Bolt: no draw (the Bolt left my hand)', g.you.hand.length === h0 || g.you.hand.length === h0 - 1, [h0, g.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Shimmer: "As this enchantment enters, choose a land type. / Each land of the chosen type has phasing." (read/choose.js whose 'phase':
+// obj.chosenLandType; filter.js "of the chosen type" on lands; read/grant_keyword.js phasing))
+console.log("Shimmer: the AI names the land type the opponents have most; those lands have phasing and phase out on their untap");
+row("op has two Forests, I have an Island: forest is named; op's Forests have phasing and phase out in op's untap; my Island doesn't", () => {
+  const H = mk({ me: ['Shimmer', 'Island'], op: ['Forest', 'Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const mi = H.put('me:Island'); const f1 = H.put('op:Forest'); H.settle();
+  const sh = H.put('me:Shimmer'); H.settle();
+  check('forest chosen', sh.chosenLandType === 'forest', [sh.chosenLandType, H.log(/Shimmer|chooses/, 4)]);
+  check("op's Forest has phasing, my Island doesn't", op.chars(f1).keywords.has('phasing') && !g.chars(mi).keywords.has('phasing'), [[...op.chars(f1).keywords], [...g.chars(mi).keywords]]);
+  H.turn('op', {});
+  check("op's Forest phased out in op's untap", f1.zone === 'phased', [f1.zone, H.log(/phase/i, 4)]);
+  check('my Island still in', mi.zone === 'battlefield', mi.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (S.S. Botany Bay: "{T}: Each opponent exiles a card from their graveyard. You may exile a card from your graveyard." … "Whenever S.S.
+// Botany Bay deals combat damage to a player, return each creature card you own exiled with it to the battlefield.": the tap's exiles
+// are linked to it (read/exile.js marks: "each creature card you own exiled with it"); its sentence is whole despite "S.S."
+// (read/reanimate.js clausesOf: dotted initials end no sentence); only my own creature cards come back
+console.log("S.S. Botany Bay: its tap's exiles are linked to it; combat damage returns the creature cards I own among them");
+row("tap: op exiles Gray Ogre, I exile Hill Giant; at 8 charge it attacks, connects, and Hill Giant returns (Gray Ogre stays exiled)", () => {
+  const H = mk({ me: ['S.S. Botany Bay', 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  H.put('me:S.S. Botany Bay'); H.put('me:Hill Giant', 'graveyard'); H.put('op:Gray Ogre', 'graveyard');
+  for (const h of [op2]) h.you.graveyard.length = 0;
+  const bb = g.bf.find(o => o.def.name === 'S.S. Botany Bay');
+  bb.counters = Object.assign(bb.counters || {}, { charge: 8 }); bb.sick = false; bb.summoningSick = false;
+  H.activate('me:S.S. Botany Bay', 0, {});
+  H.settle();
+  const hg = g.you.exile.find(o => o.def.name === 'Hill Giant'), go = op.you.exile.find(o => o.def.name === 'Gray Ogre');
+  check('both exiled, linked to Botany Bay', !!hg && !!go && hg.exiledWith === bb && go.exiledWith === bb, [!!hg, !!go, hg && hg.exiledWith && hg.exiledWith.def.name, H.log(/Botany|exile/i, 6)]);
+  bb.tapped = false;
+  const life0 = op.you.life;
+  H.turn('me', { attack: [['me:S.S. Botany Bay', 'op']] });
+  const dealt = op.you.life < life0;
+  check('it dealt combat damage; Hill Giant back on my battlefield, Gray Ogre still in exile', dealt && g.bf.some(o => o.def.name === 'Hill Giant') && op.you.exile.some(o => o.def.name === 'Gray Ogre'), [dealt, op.you.life, g.bf.map(o => o.def.name), H.log(/./, 30).slice(-14)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("no reminder text: stationed by Craw Wurm (6) it's still a noncreature artifact; by Gray Ogre too (8) a 3/5 flying artifact creature (721.2b: the printed P/T is the box beside the 8+ striation)", () => {
+  const H = mk({ me: ['S.S. Botany Bay', 'Craw Wurm', 'Gray Ogre'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  const bb = H.put('me:S.S. Botany Bay'), cw = H.put('me:Craw Wurm'), go = H.put('me:Gray Ogre'); H.settle();
+  const st = bb.def.activated.find(r => r.station);
+  g.pilot.chooseTap = null;
+  const i1 = g.activatable(bb, st); g.activate(bb, st, Object.assign({}, i1, { tapOther: cw })); H.settle();
+  const c1 = (bb.counters || {}).charge || 0, cr1 = g.isCreature(bb), fl1 = g.hasKw ? g.hasKw(bb, 'flying') : g.chars(bb).keywords.has('flying');
+  const i2 = g.activatable(bb, st); g.activate(bb, st, Object.assign({}, i2, { tapOther: go })); H.settle();
+  const c2 = (bb.counters || {}).charge || 0, ch = g.chars(bb), fl2 = g.hasKw ? g.hasKw(bb, 'flying') : ch.keywords.has('flying');
+  check('6 counters: not a creature, no flying', c1 === 6 && !cr1 && !fl1, [c1, cr1, fl1]);
+  check('8 counters: a 3/5 flying creature', c2 === 8 && g.isCreature(bb) && ch.power === 3 && ch.toughness === 5 && fl2, [c2, g.isCreature(bb), ch.power, ch.toughness, fl2]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Last Voyage of the _____: "When this enchantment enters, you may put a name sticker on it, then it becomes an Aura with enchant
+// creature. Return a creature card from your graveyard to the battlefield and attach this Aura to it." / "+2/+0 for each name sticker on
+// this Aura with seven or fewer letters." / "When this Aura leaves the battlefield, sacrifice enchanted creature.": no sticker sheet, so
+// no sticker (read/put_counter.js 'sticker', read/amount.js: 0); it becomes an Aura as it attaches (read/attach.js asAura, "this Aura");
+// with no creature back it is an Aura attached to nothing (704.5m)
+console.log("Last Voyage of the _____: returns a creature card and becomes its Aura (no sticker: +0); leaving sacrifices it");
+row("Hill Giant back, enchanted by Last Voyage (an Aura now), still 3/3; destroying Last Voyage sacrifices Hill Giant", () => {
+  const H = mk({ me: ['Last Voyage of the _____', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:Hill Giant', 'graveyard');
+  const lv = H.put('me:Last Voyage of the _____'); H.settle();
+  const hg = g.bf.find(o => o.def.name === 'Hill Giant');
+  check('Hill Giant on the battlefield, Last Voyage attached to it as an Aura', !!hg && lv.zone === 'battlefield' && lv.attachedTo === hg && lv.def.isAura, [!!hg, lv.zone, lv.attachedTo && lv.attachedTo.def.name, lv.def.isAura, H.log(/Last Voyage|Hill Giant|sticker/, 8)]);
+  check('no sticker, so +0: Hill Giant 3/3', hg && g.chars(hg).power === 3 && g.chars(hg).toughness === 3, hg && [g.chars(hg).power, g.chars(hg).toughness]);
+  g.move(lv, 'graveyard'); H.settle();
+  check('Last Voyage gone: Hill Giant sacrificed', !g.bf.some(o => o.def.name === 'Hill Giant') && g.you.graveyard.some(o => o.def.name === 'Hill Giant'), [g.bf.map(o => o.def.name), H.log(/Hill Giant|sacrific/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("no creature card in my graveyard: it becomes an Aura with nothing to enchant and goes to the graveyard", () => {
+  const H = mk({ me: ['Last Voyage of the _____'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  g.you.graveyard.length = 0;
+  const lv = H.put('me:Last Voyage of the _____'); H.settle();
+  check('Last Voyage in my graveyard', lv.zone === 'graveyard', [lv.zone, H.log(/Last Voyage/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Dominating Licid: "{1}{U}{U}, {T}: This creature loses this ability and becomes an Aura enchantment with enchant creature. Attach it
+// to target creature. You may pay {U} to end this effect." / "You control enchanted creature.": the Licid wording with a cost of
+// several symbols (read/change_type.js licidEnd); the data files the change as transform_flip (read/transform_flip.js 'licid' →
+// change_type's) and the end clause in the attach's words (read/attach.js licid)
+console.log("Dominating Licid: an Aura on op's creature, which I control; {U} ends it and the creature goes back");
+row("on op's Hill Giant: an Aura, I control Hill Giant; pay {U}: a creature again, Hill Giant back to op", () => {
+  const H = mk({ me: ['Dominating Licid'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const L = H.put('me:Dominating Licid'); const hg = H.put('op:Hill Giant'); L.sick = false; L.summoningSick = false;
+  check('activated ({1}{U}{U}, {T}) at op\'s Hill Giant', H.activate('me:Dominating Licid', 0, { aim: 'op:Hill Giant', pool: ['U', 'U', 'C'] }) === true, H.log(/Licid/, 4));
+  H.settle();
+  const hgNow = () => H.t.games.flatMap(h => h.bf).find(o => o.def.name === 'Hill Giant');
+  check('an Aura on Hill Giant, not a creature, its ability gone', L.def.isAura && L.attachedTo === hgNow() && !g.isCreature(L) && L.def.activated.length === 0, [L.def.isAura, L.attachedTo && L.attachedTo.def.name, g.isCreature(L)]);
+  check('I control Hill Giant', g.bf.some(o => o.def.name === 'Hill Giant') && !op.bf.some(o => o.def.name === 'Hill Giant'), [g.bf.map(o => o.def.name), op.bf.map(o => o.def.name)]);
+  g.you.pool.push('U');
+  const paid = g.licidEnd(L); H.settle();
+  check('pay {U}: a creature again; Hill Giant back under op', paid === true && g.isCreature(L) && !L.attachedTo && op.bf.some(o => o.def.name === 'Hill Giant') && !g.bf.some(o => o.def.name === 'Hill Giant'), [g.isCreature(L), op.bf.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("the pilot keeps it on a creature it took (no end-step payment)", () => {
+  const H = mk({ me: ['Dominating Licid', 'Island x3'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  for (const g0 of H.t.games) { if (g0.isHuman) continue; const base = H.sim.makePilot({ interaction: 'fire' }); g0.pilot.respond = (gg, v) => base.respond.call(g0.pilot, gg, v); }
+  const g = H.G('me');
+  const L = H.put('me:Dominating Licid'); const hg = H.put('op:Hill Giant'); H.put('me:Island'); H.put('me:Island'); L.sick = false;
+  H.activate('me:Dominating Licid', 0, { aim: 'op:Hill Giant', pool: ['U', 'U', 'C'] });
+  H.turn('me', { main1: () => {}, attack: [] }); H.settle();
+  check('still an Aura, Hill Giant still mine', L.def.isAura && g.bf.some(o => o.def.name === 'Hill Giant'), [L.def.isAura, g.bf.map(o => o.def.name), H.log(/Licid/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Chaos Moon: "At the beginning of each upkeep, count the number of permanents. If the number is odd, until end of turn, red creatures
+// get +1/+1 and whenever a player taps a Mountain for mana, that player adds an additional {R}. If the number is even, until end of
+// turn, red creatures get -1/-1 and if a player taps a Mountain for mana, that Mountain produces colorless mana instead of any other
+// type.": the parity of every permanent on the battlefield (read/branch.js perm_parity, the data's metric); the odd half High Tide's
+// turn-long mana bonus (read/grant_ability.js temp_mana_bonus), the even half a turn-long land_mana replacement on Mountains
+// (read/restriction.js land_mana_turn, Game#sources)
+console.log("Chaos Moon: odd, red creatures +1/+1 and Mountains make an extra {R}; even, -1/-1 and Mountains make {C}");
+const permCount = H => H.t.games.reduce((k, h) => k + h.bf.length, 0);
+row("odd: Hill Giant 4/4 and my Mountain makes two mana this turn; next turn's count decides again", () => {
+  const H = mk({ me: ['Chaos Moon', 'Hill Giant', 'Mountain'], op: ['Forest'], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  H.put('me:Chaos Moon'); H.put('me:Hill Giant'); H.put('me:Mountain');
+  if (permCount(H) % 2 === 0) H.put('op:Forest');
+  const n0 = permCount(H); let pw = null, av = null;
+  H.turn('me', { main1: () => { const hg = g.bf.find(o => o.def.name === 'Hill Giant'); pw = [g.chars(hg).power, g.chars(hg).toughness]; av = g.available(); } });
+  check('the count was odd (' + n0 + ')', n0 % 2 === 1, n0);
+  check('Hill Giant 4/4 in my main phase', JSON.stringify(pw) === '[4,4]', pw);
+  check('my one Mountain makes two mana', av === 2, [av, H.log(/Chaos Moon|Mountain/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("even: Hill Giant 2/2 and my Mountain makes {C}: Lightning Bolt can't be cast with it", () => {
+  const H = mk({ me: ['Chaos Moon', 'Hill Giant', 'Mountain', 'Lightning Bolt'], op: ['Forest'], op2: [] }, { ai: false, cards });
+  const g = H.G('me');
+  H.put('me:Chaos Moon'); H.put('me:Hill Giant'); H.put('me:Mountain');
+  if (permCount(H) % 2 === 1) H.put('op:Forest');
+  const bolt = H.put('me:Lightning Bolt', 'hand');
+  const n0 = permCount(H); let pw = null, av = null, canBolt = null;
+  H.turn('me', { main1: () => { const hg = g.bf.find(o => o.def.name === 'Hill Giant'); pw = [g.chars(hg).power, g.chars(hg).toughness]; av = g.available(); canBolt = !!g.castable(bolt, 'hand'); } });
+  check('the count was even (' + n0 + ')', n0 % 2 === 0, n0);
+  check('Hill Giant 2/2 in my main phase', JSON.stringify(pw) === '[2,2]', pw);
+  check('one mana, but colorless: no Lightning Bolt', av === 1 && canBolt === false, [av, canBolt, H.log(/Chaos Moon|Mountain/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("without Chaos Moon the same Mountain casts Lightning Bolt (control)", () => {
+  const H = mk({ me: ['Mountain', 'Lightning Bolt'], op: [], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); H.put('me:Mountain'); const bolt = H.put('me:Lightning Bolt', 'hand');
+  let canBolt = null; H.turn('me', { main1: () => { canBolt = !!g.castable(bolt, 'hand'); } });
+  check('Lightning Bolt castable', canBolt === true, canBolt);
+});
+// (Lineprancers: "When Lineprancers enters, you get {TK}{TK}, then you may put a power and toughness sticker on a creature you own." /
+// "{3}{G}: Target creature you don't control blocks target creature you control with a power and toughness sticker on it other than
+// Lineprancers this turn if able.": no player brings a sticker sheet (read/put_counter.js 'sticker'), so no sticker is put and no
+// creature has one: the ability has no legal second target and is never activated (Game#activatable, 601.2c)
+console.log("Lineprancers: two tickets, no sticker; its block ability has no legal target");
+row("enters: two ticket counters, no sticker put", () => {
+  const H = mk({ me: ['Lineprancers'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.cast('me:Lineprancers', { pool: ['G', 'G', 'C', 'C'] }); H.settle();
+  const tk = (g.you.pcounters && g.you.pcounters.ticket) || 0;
+  check('on the battlefield, two tickets', g.bf.some(o => o.def.name === 'Lineprancers') && tk === 2, [tk, H.log(/Lineprancers|ticket|sticker/, 6)]);
+  check('no sticker put (no sheet)', H.log(/no sticker sheet/).length >= 1, H.log(/sticker/, 3));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("{3}{G} with Hill Giant of mine and op's Gray Ogre: not activatable (no creature has a sticker)", () => {
+  const H = mk({ me: ['Lineprancers', 'Hill Giant'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const L = H.put('me:Lineprancers'); H.put('me:Hill Giant'); H.put('op:Gray Ogre'); H.settle();
+  for (const m of ['G', 'C', 'C', 'C']) g.you.pool.push(m);
+  const rec = L.def.activated.find(r => /blocks target creature/i.test(String((r.a && r.a.text) || '')));
+  check('the ability exists, and is not activatable', !!rec && !g.activatable(L, rec), [!!rec]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

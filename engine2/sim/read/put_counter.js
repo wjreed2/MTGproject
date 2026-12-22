@@ -254,6 +254,9 @@ function read(e, a, def, where, ptext, prev) {
   // T326 (Thromok the Insatiable: "Devour X, where X is the number of creatures devoured this way" filed as a replacement with its
   // reminder's counters): the keyword's (read/keyword.js devour param 'devoured', Game#_entered: X times X), not this effect
   if (a && a.kind === 'replacement' && /^devour x, where x is the number of creatures devoured this way\.?$/.test(lc(at).replace(/\s*\([^)]*\)/g, '').trim()) && def && def.keywords && def.keywords.has && def.keywords.has('devour')) { const K = require('./keyword').kw(def, 'devour'); if (K && K.param === 'devoured') { rd.form = 'by'; rd.by = 'keyword:devour'; return rd; } }
+  // trip3 (Thunder-Thrash Elder: "Devour 3" filed as a replacement with its reminder's counters): the keyword's (read/keyword.js
+  // devour, Game#_entered: N counters per creature devoured), not this effect
+  if (a && a.kind === 'replacement' && def && def.keywords && def.keywords.has && def.keywords.has('devour')) { const dm = /^devour (\d+)\.?$/.exec(lc(at).replace(/\s*\([^)]*\)/g, '').trim()), K = dm && require('./keyword').kw(def, 'devour'); if (K && K.param === +dm[1]) { rd.form = 'by'; rd.by = 'keyword:devour'; return rd; } }
   // T227: "put two +1/+1 counters on it at the beginning of the next end step" (Protean Hydra) with no condition of the data's to
   // delay it: a delayed trigger (603.7) made as this resolves, rd.later 'end' | 'yourEnd' (effects.js put_counter later())
   const lm = !e.condition && / at the beginning of (the|your) next end step$/.exec(t0);
@@ -413,7 +416,7 @@ function read(e, a, def, where, ptext, prev) {
   // ── stickers (Unfinity): "a sticker is not a counter" (123.1); they need the sticker sheets (103.2d), not modelled ──
   // T326 (Clandestine Chameleon): "you may put a sticker on a nonland permanent you own": as read/attach.js's (trip3, Command
   // Performance), no player here brings a sticker sheet, so no sticker is put (effects.js 'sticker')
-  if (/^(?:then )?(?:you may )?put an? (?:name |art |ability )?sticker on (?:a|target|another) [a-z ,-]+?\.?$/.test(String(t || aw).trim())) { rd.form = 'sticker'; return rd; }
+  if (/^(?:then )?(?:you may )?put an? (?:name |art |ability |power and toughness )?sticker on (?:(?:a|target|another) [a-z ,-]+?|it)\.?$/.test(String(t || aw).trim())) { rd.form = 'sticker'; return rd; }   // ("on it": T326 Last Voyage of the _____)
   // T326 (_____-o-saurus): "Put a +1/+1 counter on it for each unique vowel on that sticker.": no sticker was put (no sheet), so none
   if (e.n && /^for each unique vowel on that sticker$/i.test(String(e.n.formula || '').trim()) && /\byou may put a name sticker on it\b/.test(lc(aw))) { rd.form = 'sticker'; return rd; }
   if (/\bstickers?\b/.test(t || aw) && !/\bcounters?\b/.test(lc(e.counter_kind))) { rd.unread = 'a sticker (123.1: not a counter; the sticker sheets of 103.2d are not modelled): ' + (t || aw).slice(0, 80); return rd; }
