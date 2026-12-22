@@ -12452,6 +12452,18 @@ const OPS = {
       const fitsI = it => it.kind === 'spell' && it.obj && it.obj !== ctx.src && (!f.types || f.types.some(x => it.obj.def.types.has(x)));
       const [it] = chosen(g, keyOf(), ctx, () => { const items = (g.table ? g.table.stack : []).filter(fitsI); if (ctx.aim && items.includes(ctx.aim)) return [ctx.aim]; if (!items.length) return []; const p = g.isHuman && g.pilot.chooseStackSpell ? g.pilot.chooseStackSpell(g, items, ctx.src, 'Prevent the damage of') : items.filter(x => x.g !== g).pop(); return p ? [p] : []; });
       if (!ctx.announcing) { if (!it || !legalTarget(g, it, ctx)) return false; sh.fromObj = it.obj; }
+    } else if (f.target && f.xN) {
+      // e3 (Serene Sunset): "X target creatures": X as paid, chosen as it is cast (the AI: the opponents' strongest); one shield for each still legal
+      const X = Math.max(0, +(ctx.x != null ? ctx.x : (ctx.src && ctx.src.xPaid) || 0) || 0);
+      const fitsX = o => { const h = o.home || g; return h.isCreature(o) && legalTarget(g, o, ctx); };
+      const os = chosen(g, keyOf(), ctx, () => { const all = g.bf.concat(g.foreignBf()).filter(fitsX); if (!X || !all.length) return [];
+        if (g.isHuman) return (g.pilot.chooseCreatures(g, all, Math.min(X, all.length), 'protect', ctx) || []).slice(0, X);
+        const foes = all.filter(x => g.isForeign(x)).sort((a, b) => (b.home || g).chars(b).power - (a.home || g).chars(a).power); return foes.slice(0, X); });
+      if (ctx.announcing) return false;
+      const live = (os || []).filter(o => o && o.zone === 'battlefield' && fitsX(o));
+      for (const o of live) PV.add(g, Object.assign({}, sh, { fromObj: o }));
+      if (live.length) g.note(`    all${rd.combat === true ? ' combat' : ''} damage ${live.map(o => o.def.name).join(', ')} would deal this turn is prevented`);
+      return live.length > 0;
     } else if (f.target) {
       const fitsF = o => { const h = o.home || g; return (f.what === 'permanent' || h.isCreature(o)) && pvAdj(h, o, f.adj) && legalTarget(g, o, ctx); };
       // (T326 f.except, Terrifying Presence: the one creature whose damage is NOT prevented: the AI's own strongest)

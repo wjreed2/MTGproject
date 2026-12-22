@@ -3512,6 +3512,16 @@ row('Channel Harm: op\'s Lightning Bolt at my Gray Ogre is prevented and Channel
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Serene Sunset X=1 on op\'s Hill Giant: it blocks my Gray Ogre and deals no combat damage; without it the Ogre dies', () => {
+  for (const cast of [true, false]) {
+    const H = mk({ me: ['Serene Sunset', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+    const go = H.put('me:Gray Ogre'); go.sick = false; H.put('op:Hill Giant'); H.put('me:Serene Sunset', 'hand'); H.settle();
+    H.turn('me', { main1: () => { if (cast) H.cast('me:Serene Sunset', { pool: ['G', 'C'] }); }, attack: [['me:Gray Ogre', 'op']], blocks: { 'op:Hill Giant': 'me:Gray Ogre' } });
+    check(cast ? 'cast: the Ogre lives' : 'not cast: the Ogre dies', cast ? go.zone === 'battlefield' && H.log(/Hill Giant would deal this turn is prevented/).length === 1 : go.zone === 'graveyard', [go.zone, H.log(/Sunset|prevent/, 4)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
