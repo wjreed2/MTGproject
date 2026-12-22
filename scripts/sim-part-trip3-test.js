@@ -4520,6 +4520,33 @@ row('Sarpadian Empires, Vol. VII: chooses a colour/type pair as it enters; {3},{
   const tk = g.you.battlefield.find(x => x.isToken);
   check('Sarpadian: token of the chosen type and colour', !!tk && F.hasSub(g, tk, o.chosenType) && (tk.def.colors || []).includes(o.chosenColor), tk && { n: tk.def.name, c: tk.def.colors, s: tk.def.subtypes });
 });
+row('Hankyu: the equipped creature taps to put aim counters on Hankyu, then taps and removes them all to deal that much damage', () => {
+  const H = mk({ me: ['Hankyu', 'Hill Giant'], op: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const hk = H.put('me:Hankyu'), hg = H.put('me:Hill Giant'); hk.attachedTo = hg; g.dirty(); H.settle();
+  const gr = g.grantedAbilities(hg), act = k => { const info = g.activatable(hg, gr[k]); if (info) { g.activate(hg, gr[k], info); H.settle(); } return !!info; };
+  check('Hankyu: two granted abilities', gr.length === 2, gr.length);
+  act(0);
+  H.settle();
+  check('Hankyu: the aim counter is on Hankyu, not the creature', (hk.counters || {}).aim === 1 && !((hg.counters || {}).aim), [hk.counters, hg.counters]);
+  hg.tapped = false; hk.counters.aim = 3; const life = og.you.life;
+  act(1);
+  check('Hankyu: all three removed and three damage dealt', !((hk.counters || {}).aim) && og.you.life === life - 3, [hk.counters, life, og.you.life, H.log(/Hankyu|Hill Giant|damage/, 6)]);
+});
+row('Hostility: a spell of yours that would deal damage to an opponent is prevented and makes that many 3/1 Elemental Shamans with haste', () => {
+  const H = mk({ me: ['Hostility', 'Lightning Bolt', 'Lightning Bolt'], op: ['Hill Giant'] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  H.put('me:Hostility'); const hg = H.put('op:Hill Giant');
+  const life = og.you.life;
+  H.cast('me:Lightning Bolt', { pool: ['R'], aim: 'player:op' });
+  H.settle();
+  const toks = g.bf.filter(o => o.isToken && /Elemental Shaman/.test(o.def.name));
+  check('Hostility: the opponent takes no damage', og.you.life === life, [life, og.you.life]);
+  check('Hostility: three 3/1 red Elemental Shamans with haste', toks.length === 3 && toks.every(o => g.chars(o).power === 3 && g.chars(o).toughness === 1 && g.chars(o).keywords.has('haste')), toks.map(o => [o.def.name, g.chars(o).power, g.chars(o).toughness]));
+  H.cast('me:Lightning Bolt', { pool: ['R'], aim: 'op:Hill Giant' });
+  H.settle();
+  check('Hostility: damage to a creature is dealt as usual', hg.zone === 'graveyard' && g.bf.filter(o => o.isToken).length === 3, [hg.zone, g.bf.filter(o => o.isToken).length]);
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

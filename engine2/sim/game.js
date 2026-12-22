@@ -10446,6 +10446,8 @@ class Game {
     if ((c.remove_counter && !rd.parts.some(p => p.fromRc)) || rd.counter) {   // (T15: or read from the cost's words, rd.counter; T324: not "X energy", the energy_x piece)
       const spec = rd.counter;
       if (spec && spec.from) { rc = this.counterPay(obj, spec); if (!rc) return null; if (spec.x) x = rc.n; }   // (P11b) from other permanents of yours
+      // e3 (Hankyu: "Remove all aim counters from Hankyu", read/activated.js rd.counter.granter): from the permanent granting it
+      else if (spec && spec.granter) { const gr = rec && rec.granter; if (!gr || gr.zone !== 'battlefield' || spec.x || spec.any) return null; rc = this.counterPay(gr, spec); if (!rc) return null; rc.on = gr; }
       else if (spec && (spec.x || spec.any)) {
         const have = ((obj.counters || {})[spec.kind] || 0);
         let n = have;
@@ -10727,7 +10729,8 @@ class Game {
         // T15: "Remove any number of storage counters" (602.2b: the number is chosen as the cost is paid): the controller's choice
         if (info.rc.oneOrMore && this.isHuman && info.rc.most > 1 && this.pilot.chooseNumber) { const k = +this.pilot.chooseNumber(this, obj, 1, info.rc.most); if (Number.isFinite(k) && k >= 1 && k <= info.rc.most) info.rc.n = k; }   // T326 (Simic Manipulator)
         if (info.rc.any && this.pilot.chooseCountersRemoved) { const k = +this.pilot.chooseCountersRemoved(this, obj, info.rc.kind, info.rc.have, a); if (Number.isFinite(k) && k >= 0 && k <= ((obj.counters || {})[info.rc.kind] || 0)) info.rc.n = k; }
-        if (info.rc.n) { obj.counters[info.rc.kind] -= info.rc.n; this.note(`    removes ${info.rc.n} ${info.rc.kind} counter${info.rc.n === 1 ? '' : 's'} from ${obj.def.name}`); this.dirty(); }
+        { const on = info.rc.on || obj;
+          if (info.rc.n) { on.counters[info.rc.kind] -= info.rc.n; this.note(`    removes ${info.rc.n} ${info.rc.kind} counter${info.rc.n === 1 ? '' : 's'} from ${on.def.name}`); this.dirty(); } }
       }
     }
     if (ex0 && ex0.energy) { this.you.pcounters.energy -= ex0.energy; this.note(`    pays ${ex0.energy} energy`); }

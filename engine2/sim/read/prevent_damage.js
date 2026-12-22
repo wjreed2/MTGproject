@@ -222,6 +222,8 @@ function readThen(r) {
   // T115: "For each 1 damage prevented this way, create a 2/1 … creature token with flying" (Inkshield): the ability's own
   // create_token effect, that many tokens, made as the damage is prevented (prevent.js rider; not a trigger)
   if (/^for each 1 damage prevented this way, create an? [^.]*\btokens?\b[^.]*$/.test(r)) return { k: 'create_token', n: 'that' };
+  // e3 (Hostility): "Create a 3/1 red Elemental Shaman creature token with haste for each 1 damage prevented this way": the same, the count last
+  if (/^create an? [^.]*\btoken\b[^.]* for each 1 damage prevented this way$/.test(r)) return { k: 'create_token', n: 'that' };
   if (/^if damage is prevented this way, create that many [^.]*\btokens\b.*$/.test(r)) return { k: 'create_token', n: 'that' };   // e2 (Ria Ivor): the same, its words
   // T103: "When damage is prevented this way, ~ deals that much damage to any [other] target" (Phyrexian Vindicator): a
   // reflexive trigger (603.12), its target chosen as it goes on the stack (prevent.js rider queues it)

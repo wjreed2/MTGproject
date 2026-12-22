@@ -353,6 +353,8 @@ function counterCost(spec, selfName) {
   if ((m = /^(eight|fifty) \{e\}$/.exec(s))) return { energy: num(m[1]) || 50 };
   // the source named by name or "this X" / "it": from this permanent
   const from = /\s+from (it|this [a-z]+|~|[a-z0-9' ,-]+)$/.exec(s);
+  // e3 (Hankyu, read/grant_ability.js): "from the granting permanent": paid from it (Game#activatable rec.granter)
+  if (from && from[1] === 'the granting permanent') { const r = counterCost(s.slice(0, from.index), selfName); return r.unread || r.energy || r.from ? { unread: 'remove ' + s } : Object.assign(r, { granter: true }); }
   if (from) {
     const w = from[1];
     const nm = String(selfName || '').toLowerCase(), first = nm.split(',')[0].trim();
