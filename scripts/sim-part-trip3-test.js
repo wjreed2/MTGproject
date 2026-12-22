@@ -3792,6 +3792,24 @@ row('Caller of the Hunt: chooses Elf as it is cast (two Elves in play, one Bear)
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Dungeon Crawler in my graveyard: completing a dungeon returns it to my hand', () => {
+  const H = mk({ me: ['Dungeon Crawler'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const dc = H.put('me:Dungeon Crawler', 'graveyard'); H.settle();
+  g.dungeon = { name: 'Tomb of Annihilation', room: 0 };
+  require('../engine2/sim/dungeons').complete(g); H.settle();
+  check('Crawler is in my hand', g.you.hand.some(o => o.def.name === 'Dungeon Crawler') && !g.you.graveyard.some(o => o.def.name === 'Dungeon Crawler'), [H.log(/Crawler|complete/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row("Afterburner Expert in my graveyard: activating Draconautics Engineer's exhaust returns it to the battlefield", () => {
+  const H = mk({ me: ['Afterburner Expert', 'Draconautics Engineer'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  H.put('me:Afterburner Expert', 'graveyard'); const de = H.put('me:Draconautics Engineer'); de.sick = false; H.settle();
+  const k = (de.def.activated || []).findIndex(r => /^exhaust/i.test(String((r.a || r).text || '')));
+  check('exhaust activates', k >= 0 && H.activate('me:Draconautics Engineer', k, { pool: ['R'] }) === true, [k]); H.settle();
+  check('Afterburner is on the battlefield', g.bf.some(o => o.def.name === 'Afterburner Expert') && !g.you.graveyard.some(o => o.def.name === 'Afterburner Expert'), [H.log(/Afterburner|exhaust|Draconautics/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
