@@ -777,6 +777,7 @@ function readReduction(e, a, def) {
   // T326 batch E (Catalyst Stone): "Flashback costs you pay cost {2} less.": generic mana off your spells cast by flashback only
   // (601.2f; Game#spellCost mode 'flashback'), not a cut on every spell
   { const fb = a.kind === 'static' && /^flashback costs you pay cost \{(\d+)\} less\.?$/i.exec(trim(text)); if (fb) return { scope: 'kwcost', kw: 'flashback', who: 'you', n: +fb[1] }; }
+  if (a.kind === 'static' && /^you may pay \{0\} rather than pay the echo cost for permanents you control\.?$/i.test(trim(a.text || text))) return { scope: 'kwcost', kw: 'echo', who: 'you', zero: true };   // e3 (Thick-Skinned Goblin): cards.js payOrSacrifice
   // T178: "If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost" beside a turn-long
   // top-of-library permission (Gwenom): that permission's (read/play_from_zone.js top_turn rd.life)
   if (/^pay life equal to its mana value rather than pay its mana cost\.?$/i.test(trim(text)) && a.kind !== 'static') { const pz = []; const walk = l => { for (const x of l || []) { if (!x) continue; if (x.op === 'play_from_zone') pz.push(x); if (x.sub) walk(x.sub); } }; walk(a.effects); if (pz.some(x => { const r = require('./play_from_zone').read(x, a, def); return r && r.form === 'top_turn' && r.life; })) return { scope: 'by', by: 'play_from_zone', life: true }; }
@@ -1198,6 +1199,7 @@ function readIncrease(e, a, def) {
   // T326 batch E (Catalyst Stone): "Flashback costs your opponents pay cost {2} more.": generic mana on an opponent's spell cast
   // by flashback (601.2f; Game#spellCost mode 'flashback')
   { const fb = a.kind === 'static' && /^flashback costs your opponents pay cost \{(\d+)\} more\.?$/i.exec(trim(text)); if (fb) return { scope: 'kwcost', kw: 'flashback', who: 'opp', n: +fb[1] }; }
+  { const mc = a.kind === 'static' && /^all morph costs cost \{(\d+)\} more\.?$/i.exec(trim(text)); if (mc) return { scope: 'kwcost', kw: 'morph', who: 'all', n: +mc[1] }; }   // e3 (Exiled Doomsayer): turning face up for a morph (or megamorph, 702.37b) cost: Game#faceUpCost
   // T45: "Mana abilities of this land cost an additional 1 life to activate." (Thran Portal; 1 catalogue card, no wider form):
   // Game#sources adds the life to every mana option of the permanent (manaLifeOf)
   { const q = a.kind === 'static' && /^mana abilities of this (?:land|permanent|artifact|creature) cost an additional (\d+) life to activate\.?$/i.exec(trim(at).replace(/\s+/g, ' '));

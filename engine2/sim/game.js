@@ -3156,6 +3156,12 @@ class Game {
 
   // ── life & winning ────────────────────────────────────────────────────────
   livingOpps() { return this.opps.filter(o => !o.dead); }
+  /** e3e415 (Keeper of the Flame): the living opponents this seat may target who have more life / control more creatures than it */
+  oppsMore(stat) {
+    const crs = h => h.bf.filter(x => (x.home || h) === h && !x.phasedOut && h.isCreature(x)).length;
+    const mine = stat === 'life' ? this.you.life : crs(this);
+    return this.livingOpps().filter(o => o.game && !o.game.eliminated && !o.game.playerHexproof(this) && (stat === 'life' ? o.game.you.life : crs(o.game)) > mine);
+  }
   /** The opponent an effect is about: "that player" when a trigger names one, else the pilot's usual target. */
   /**
    * Clash with an opponent (the one the spell aims at, else the focus): each reveals their top card and keeps it on top
@@ -10254,6 +10260,7 @@ class Game {
     if (rd.unread) { this.skip(obj.def.name, 'ability cost not modelled: ' + rd.unread); return null; }
     if (!isManaAbility(a) && !this.modesStartable(a.effects, obj, a.text)) return null;            // a modal ability with no mode that can be chosen (602.2b)
     // T326 (Cmdr. Troi, Outgoing Empath): "Target opponent whose turn it is …": a legal target only on an opponent's turn (601.2c)
+    { const km = /\bchoose target opponent who (has more life|controls more creatures) than you do as you activate this ability\b/i.exec(String(a.text || '')); if (km && !this.oppsMore(/life/i.test(km[1]) ? 'life' : 'creatures').length) return null; }   // e3e415 (Keeper of the Flame)
     if (/\btarget opponent whose turn it is\b/i.test(String(a.text || '')) && !(this.table && this.table.active && this.table.active !== this && !this.table.active.eliminated)) return null;
     // T326 (Lineprancers): "… target creature you control with a power and toughness sticker on it …": no player brings a sticker sheet
     // (read/put_counter.js 'sticker'), so no creature has a sticker: no legal target, never activated (601.2c, 602.2b)
@@ -12621,8 +12628,10 @@ class Game {
     if (this.faceUpBanned(obj)) return null;
     const m = morphOf(fd.def);
     // T326 (Fugitive Codebreaker; read/cost.js by 'face_up'): "This cost is reduced by {1} for each instant and sorcery card in your graveyard"
-    if (m) { const cut = faceUpCutOf(fd.def); if (!cut) return m; const k = cut.n * this.you.graveyard.filter(o => cut.gyTypes.some(t => o.def.types.has(t))).length;
-      return k > 0 ? Object.assign({}, m, { cost: Object.assign({}, m.cost, { generic: Math.max(0, (m.cost.generic || 0) - k), pips: (m.cost.pips || []).slice() }) }) : m; }
+    // e3 (Exiled Doomsayer, read/cost.js kwcost morph): "All morph costs cost {2} more": every such permanent's, whoever controls it
+    if (m) { let tax = 0; for (const h of this.table ? this.table.games.filter(x => !x.eliminated) : [this]) for (const o of h.bf) { if (o.neutered || o.faceDown) continue; for (const rec of o.def.statics || []) for (const e of rec.a.effects || []) { if (e.op !== 'cost_increase') continue; const rk = RC.read(e, rec.a, o.def); if (rk && rk.scope === 'kwcost' && rk.kw === 'morph' && h.active(o, rec)) tax += rk.n; } }
+      const cut = faceUpCutOf(fd.def), k = cut ? cut.n * this.you.graveyard.filter(o => cut.gyTypes.some(t => o.def.types.has(t))).length : 0;
+      return k > 0 || tax ? Object.assign({}, m, { cost: Object.assign({}, m.cost, { generic: Math.max(0, (m.cost.generic || 0) - k) + tax, pips: (m.cost.pips || []).slice() }) }) : m; }
     // A manifested or cloaked creature card: for its mana cost.
     if ((fd.how === 'manifest' || fd.how === 'cloak') && fd.def.isCreature && !fd.def.noCost) {
       const cost = fd.def.cost.x ? Object.assign({}, fd.def.cost, { x: 0 }) : fd.def.cost; // 107.3g: X is zero off the stack.
