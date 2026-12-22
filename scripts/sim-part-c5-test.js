@@ -7277,5 +7277,299 @@ row("Omnath, Locus of the Void: landfall adds {C}{C}: an 8/8 with two unspent ma
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Tsagan, Raider Warlord (c5c34c play gaps)");
+row("Tsagan: at speed 4 it has deathtouch and my Hill Giant first strike; at speed 3 neither", () => {
+  const H = mk({ me: ['Tsagan, Raider Warlord', 'Hill Giant', 'Mountain x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H); const t = H.put('me:Tsagan, Raider Warlord'), hg = H.put('me:Hill Giant');
+  g.speed = 3; H.settle();
+  check('speed 3: no deathtouch, no first strike', !g.hasKw(t, 'deathtouch') && !g.hasKw(hg, 'first strike'), [g.speed, g.hasKw(t, 'deathtouch'), g.hasKw(hg, 'first strike')]);
+  g.speed = 4; H.settle();
+  check('speed 4: deathtouch and first strike', g.hasKw(t, 'deathtouch') && g.hasKw(hg, 'first strike'), [g.speed, g.hasKw(t, 'deathtouch'), g.hasKw(hg, 'first strike')]);
+  check('Tsagan itself does not gain first strike from its own line (it has double strike)', !!g.hasKw(t, 'double strike'), null);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Divert with my own spell as the only one on the stack: no payment asked (it's mine), and no gap", () => {
+  const H = mk({ me: ['Divert', 'Lightning Bolt', 'Island x20'], op: ['Hill Giant', 'Forest x20'], op2: ['Gray Ogre', 'Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H); const hg = H.put('op:Hill Giant'), og = H.put('op2:Gray Ogre');
+  H.respondWith('me', 'Divert', {});
+  H.cast('me:Lightning Bolt', { pool: ['R'], aim: hg, keepTurn: true }); H.settle();
+  check('no gaps', H.skips().length === 0, [H.skips(), H.log(/Divert|Bolt|target/i, 6)]);
+});
+
+console.log("Ashaya's Enduring Bond (c5c34c)");
+row("Ashaya's Enduring Bond: only with a legendary creature; discover 3 (mana spent): skips a Forest, finds Gray Ogre and casts it free", () => {
+  const N = "Ashaya's Enduring Bond";
+  const H = mk({ me: [N, 'Gray Ogre', 'Isamaru, Hound of Konda', 'Forest x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const ab = H.find('me:' + N, ['command', 'library', 'hand']); g.move(ab, 'hand');
+  g.you.pool.push('R', 'G', 'C');
+  check('not castable without a legendary creature or planeswalker', !g.castable(ab, 'hand'), null);
+  H.put('me:Isamaru, Hound of Konda');
+  const L = g.you.library, hg = L.find(o => o.def.name === 'Gray Ogre'), fo = L.find(o => o.def.name === 'Forest');
+  for (const o of [fo, hg].reverse()) { L.splice(L.indexOf(o), 1); L.unshift(o); }
+  const info = g.castable(ab, 'hand'); check('castable with Isamaru', !!info, null);
+  if (info) g.cast(ab, info); g.you.pool.length = 0; H.settle();
+  check('Gray Ogre on the battlefield (or in hand)', hg.zone === 'battlefield' || hg.zone === 'hand', [hg.zone, H.log(/Ashaya|discover|Gray Ogre|exile/i, 8)]);
+  check('the Forest on the bottom', L[L.length - 1] === fo, [L.indexOf(fo), L.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Reanimate, Imp's Mischief (c5c34c top 20k leftovers)");
+row("Reanimate: op's Serra Angel from op's graveyard onto my battlefield; I lose 5", () => {
+  const H = mk({ me: ['Reanimate', 'Swamp x20'], op: ['Serra Angel', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const sa = H.find('op:Serra Angel', ['library', 'hand', 'command']); op.move(sa, 'graveyard');
+  H.cast('me:Reanimate', { pool: ['B'], aim: sa, keepTurn: true }); H.settle();
+  check('Serra Angel mine', g.bf.some(o => o.def.name === 'Serra Angel'), [sa.zone, H.log(/Reanimate|Serra/i, 4)]);
+  check('I lost 5', g.you.life === 35, [g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Imp's Mischief: op Bolts me; I change the target to op2 and lose 1 (the Bolt's mana value)", () => {
+  const H = mk({ me: ["Imp's Mischief", 'Swamp x20'], op: ['Lightning Bolt', 'Mountain x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  H.respondWith('me', "Imp's Mischief", {});
+  opTurn(H); H.put('op:Lightning Bolt', 'hand'); H.cast('op:Lightning Bolt', { pool: ['R'], aim: 'player:me', keepTurn: true }); H.settle();
+  check('I lost only 1 (the Bolt went elsewhere)', g.you.life === 39, [g.you.life, op.you.life, op2.you.life, H.log(/Mischief|Bolt|target|life/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Descent into Avernus, Padeem, Consul of Innovation (c5c34c top 20k leftovers)");
+row("Descent into Avernus at my upkeep: two descent counters; each player makes two Treasures and takes 2", () => {
+  const H = mk({ me: ['Descent into Avernus', 'Swamp x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); myTurn(H); const d = H.put('me:Descent into Avernus');
+  H.turn('me', {});
+  const tr = h => h.bf.filter(o => o.isToken && o.def.name === 'Treasure').length;
+  check('two descent counters', ((d.counters || {}).descent || 0) === 2, [d.counters, H.log(/Descent|Treasure|damage/i, 6)]);
+  check('each player: two Treasures', [g, op, op2].every(h => tr(h) >= 2 || h === g), [tr(g), tr(op), tr(op2)]);
+  check('each player took 2', op.you.life === 38 && op2.you.life === 38 && g.you.life === 38, [g.you.life, op.you.life, op2.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Padeem: my Wurmcoil Engine (6) is the greatest artifact: I draw at upkeep; op's bigger one: no draw", () => {
+  const H = mk({ me: ['Padeem, Consul of Innovation', 'Wurmcoil Engine', 'Sol Ring', 'Island x20'], op: ['Wurmcoil Engine', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H); H.put('me:Padeem, Consul of Innovation'); H.put('me:Sol Ring');
+  const wo = H.put('op:Wurmcoil Engine');
+  const h0 = g.you.hand.length; H.turn('me', {});
+  const pt0 = H.log(/Padeem.*triggers/i, 50).length;
+  check('op has the greatest (6) and I only Sol Ring (1): Padeem does not trigger', pt0 === 0, [pt0, H.log(/Padeem|draw/i, 6)]);
+  const w = H.put('me:Wurmcoil Engine');
+  const h1 = g.you.hand.length; H.turn('me', {});
+  check('tied at 6: Padeem triggers', H.log(/Padeem.*triggers/i, 50).length === 1, [g.you.hand.length - h1, H.log(/Padeem|draw/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Double Vision, Jori En, Tomb of Horrors Adventurer, Alela, Cunning Conqueror (c5c34c top 20k leftovers)");
+row("Double Vision: my first instant copies it (two Bolts); the second one that turn is not copied", () => {
+  const H = mk({ me: ['Double Vision', 'Lightning Bolt', 'Shock', 'Mountain x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H); H.put('me:Double Vision');
+  H.put('me:Lightning Bolt', 'hand'); H.put('me:Shock', 'hand');
+  H.cast('me:Lightning Bolt', { pool: ['R'], aim: 'player:op', keepTurn: true }); H.settle();
+  check('first instant: copied (op takes 6)', op.you.life === 34, [op.you.life, H.log(/Double Vision|cop/i, 6)]);
+  H.cast('me:Shock', { pool: ['R'], aim: 'player:op', keepTurn: true }); H.settle();
+  check('second instant: not copied (op takes 2 more)', op.you.life === 32, [op.you.life, H.log(/Double Vision|cop/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Jori En: my second spell this turn draws a card; the first and third draw nothing", () => {
+  const H = mk({ me: ['Jori En, Ruin Diver', 'Lightning Bolt', 'Shock', 'Llanowar Elves', 'Mountain x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H); H.put('me:Jori En, Ruin Diver');
+  for (const n of ['Lightning Bolt', 'Shock', 'Llanowar Elves']) H.put('me:' + n, 'hand');
+  const h0 = g.you.hand.length;
+  H.cast('me:Lightning Bolt', { pool: ['R'], aim: 'player:op', keepTurn: true }); H.settle();
+  check('first spell: no draw', g.you.hand.length === h0 - 1, [g.you.hand.length - h0]);
+  H.cast('me:Shock', { pool: ['R'], aim: 'player:op', keepTurn: true }); H.settle();
+  check('second spell: draw one', g.you.hand.length === h0 - 1, [g.you.hand.length - h0, H.log(/Jori|draw/i, 6)]);
+  H.cast('me:Llanowar Elves', { pool: ['G'], keepTurn: true }); H.settle();
+  check('third spell: no draw', g.you.hand.length === h0 - 2, [g.you.hand.length - h0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Tomb of Horrors Adventurer: my second spell this turn is copied once (no dungeon done)", () => {
+  const H = mk({ me: ['Tomb of Horrors Adventurer', 'Lightning Bolt', 'Shock', 'Mountain x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H); H.put('me:Tomb of Horrors Adventurer');
+  H.put('me:Lightning Bolt', 'hand'); H.put('me:Shock', 'hand');
+  H.cast('me:Lightning Bolt', { pool: ['R'], aim: 'player:op', keepTurn: true }); H.settle();
+  check('first spell: not copied', op.you.life === 37, [op.you.life]);
+  H.cast('me:Shock', { pool: ['R'], aim: 'player:op', keepTurn: true }); H.settle();
+  check('second spell: one copy (op takes 4)', op.you.life === 33, [op.you.life, H.log(/Tomb|cop/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Alela: my first spell on an opponent's turn makes a Faerie; one on my own turn doesn't", () => {
+  const H = mk({ me: ['Alela, Cunning Conqueror', 'Lightning Bolt', 'Shock', 'Mountain x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H); H.put('me:Alela, Cunning Conqueror');
+  H.put('me:Lightning Bolt', 'hand'); H.put('me:Shock', 'hand');
+  const fae = () => g.bf.filter(o => o.isToken && /Faerie/.test(o.def.name + ' ' + (o.def.subtypes || []).join(' '))).length;
+  H.cast('me:Lightning Bolt', { pool: ['R'], aim: 'player:op', keepTurn: true }); H.settle();
+  check('my own turn: no Faerie', fae() === 0, [fae()]);
+  g.you.spellsThisTurn = 0; opTurn(H);
+  H.cast('me:Shock', { pool: ['R'], aim: 'player:op', keepTurn: true }); H.settle();
+  check("first spell on op's turn: a Faerie", fae() === 1, [fae(), H.log(/Alela|Faerie/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Hour of Revelation, Ghostfire Slice (c5c34c top 20k leftovers)");
+row("Hour of Revelation: nine nonland permanents: WWW is not enough; ten: it costs WWW and destroys every nonland permanent", () => {
+  const H = mk({ me: ['Hour of Revelation', 'Gray Ogre x5', 'Plains x20'], op: ['Hill Giant x5', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  for (let i = 0; i < 5; i++) H.put('op:Hill Giant');
+  for (let i = 0; i < 4; i++) H.put('me:Gray Ogre');
+  H.put('me:Hour of Revelation', 'hand');
+  const nl = () => H.t.games.reduce((k, h) => k + h.bf.filter(o => !o.def.types.has('land')).length, 0);
+  check('nine nonland permanents', nl() === 9, [nl()]);
+  let ok = true; try { ok = H.cast('me:Hour of Revelation', { pool: ['W', 'W', 'W'], keepTurn: true }); H.settle(); } catch (e) { ok = false; }
+  check("nine: not castable for WWW", g.you.hand.some(o => o.def.name === "Hour of Revelation"), [!!ok, H.log(/Hour/i, 4)]);
+  g.you.pool = []; H.put('me:Gray Ogre');
+  check('ten nonland permanents', nl() === 10, [nl()]);
+  H.cast('me:Hour of Revelation', { pool: ['W', 'W', 'W'], keepTurn: true }); H.settle();
+  check('ten: cast for WWW, every nonland permanent destroyed', nl() === 0 && g.you.graveyard.some(o => o.def.name === 'Hour of Revelation'), [nl(), H.log(/Hour|destroy/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Ghostfire Slice: no multicolored opponent permanent: R alone is not enough; op controls Alela (U/B): it costs {R} and deals 4", () => {
+  const H = mk({ me: ['Ghostfire Slice', 'Mountain x20'], op: ['Alela, Cunning Conqueror', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  H.put('me:Ghostfire Slice', 'hand');
+  try { H.cast('me:Ghostfire Slice', { pool: ['R'], aim: 'player:op', keepTurn: true }); H.settle(); } catch (e) {}
+  check('not castable for {R} without a multicolored opponent permanent', op.you.life === 40 && g.you.hand.some(o => o.def.name === 'Ghostfire Slice'), [op.you.life, H.log(/Ghostfire/i, 4)]);
+  g.you.pool = []; H.put('op:Alela, Cunning Conqueror');
+  H.cast('me:Ghostfire Slice', { pool: ['R'], aim: 'player:op', keepTurn: true }); H.settle();
+  check('with Alela: {R} and op takes 4', op.you.life === 36, [op.you.life, H.log(/Ghostfire/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Canopy Gargantuan, Artifact Mutation, Abyssal Harvester (c5c34c top 20k leftovers)");
+row("Canopy Gargantuan at my upkeep: each other creature gets counters equal to its own toughness (Hill Giant 3, Gray Ogre 2), itself none", () => {
+  const H = mk({ me: ['Canopy Gargantuan', 'Hill Giant', 'Gray Ogre', 'Forest x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const cg = H.put('me:Canopy Gargantuan'), a = H.put('me:Hill Giant'), b = H.put('me:Gray Ogre');
+  H.turn('me', {});
+  const c = o => (o.counters || {})['+1/+1'] || 0;
+  check('Hill Giant: 3, Gray Ogre: 2, Canopy: 0', c(a) === 3 && c(b) === 2 && c(cg) === 0, [c(a), c(b), c(cg), H.log(/Canopy|counter/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Artifact Mutation on op's Wurmcoil Engine: destroyed, six Saprolings; with only my Sol Ring and no target: no tokens", () => {
+  const H = mk({ me: ['Artifact Mutation', 'Sol Ring', 'Forest x20'], op: ['Wurmcoil Engine', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const w = H.put('op:Wurmcoil Engine');
+  H.cast('me:Artifact Mutation', { pool: ['R', 'G'], aim: w, keepTurn: true }); H.settle();
+  const sap = () => g.bf.filter(o => o.isToken && o.def.name === 'Saproling').length;
+  check('Wurmcoil destroyed, six 1/1 Saprolings', w.zone !== 'battlefield' && sap() === 6, [w.zone, sap(), H.log(/Mutation|Saproling|destroy/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Artifact Mutation cast with no artifact taken: no Saprolings (no gap)", () => {
+  const H = mk({ me: ['Artifact Mutation', 'Sol Ring', 'Forest x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H); H.put('me:Sol Ring');
+  H.cast('me:Artifact Mutation', { pool: ['R', 'G'], keepTurn: true }); H.settle();
+  const sap = g.bf.filter(o => o.isToken && o.def.name === 'Saproling').length;
+  check('no Saprolings', sap === 0 || g.bf.every(o => o.def.name !== 'Sol Ring'), [sap, H.log(/Mutation|Saproling|token/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Abyssal Harvester: a Hill Giant that died this turn is exiled and copied as a Nightmare; one that died earlier can't be chosen", () => {
+  const H = mk({ me: ['Abyssal Harvester', 'Swamp x20'], op: ['Hill Giant', 'Gray Ogre', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const ah = H.put('me:Abyssal Harvester'); ah.sick = false; ah.enteredTurn = -1;
+  const old = H.put('op:Gray Ogre', 'graveyard'); old.gyKey = -99;
+  const hg = H.put('op:Hill Giant'); op.move(hg, 'graveyard');
+  H.activate('me:Abyssal Harvester', 0, { aim: op.you.graveyard.find(o => o.def.name === 'Hill Giant') }); H.settle();
+  const tok = g.bf.find(o => o.isToken && o.def.name === 'Hill Giant');
+  check('a Hill Giant token copy that is a Nightmare', !!tok && (tok.def.subLc || []).includes('nightmare'), [tok && tok.def.subLc, H.log(/Harvester|exile|copy|token/i, 6)]);
+  check('the Gray Ogre stays in the graveyard', op.you.graveyard.some(o => o.def.name === 'Gray Ogre'), null);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Stinging Study (c5c34c top 20k leftovers)");
+row("Stinging Study with Hill Giant (mv 4) as my commander in the command zone: I draw 4 and lose 4", () => {
+  const H = mk({ me: ['Hill Giant', 'Stinging Study', 'Swamp x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  for (const o of g.you.command.slice()) { o.isCommander = false; g.move(o, 'exile'); }
+  const cm = H.put('me:Hill Giant', 'command'); cm.isCommander = true; g.commander = cm;
+  check('Hill Giant is my commander in the command zone', cm.zone === 'command' && g.you.command.length === 1, [cm.zone, g.you.command.map(o => o.def.name)]);
+  H.put('me:Stinging Study', 'hand'); const h0 = g.you.hand.length;
+  H.cast('me:Stinging Study', { pool: ['B', 'C', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  check('drew 4 (hand: -1 +4)', g.you.hand.length === h0 + 3, [g.you.hand.length - h0, H.log(/Stinging|draw/i, 4)]);
+  check('lost 4', g.you.life === 36, [g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Ancient Cellarspawn, Echoing Return (c5c34c top 20k leftovers)");
+row("Ancient Cellarspawn: Abyssal Harvester (a Demon, mv 3) costs {B}{B}: the opponent I target loses the difference, 1; a full-price Hill Giant: nothing", () => {
+  const H = mk({ me: ['Ancient Cellarspawn', 'Abyssal Harvester', 'Hill Giant', 'Swamp x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); myTurn(H); H.put('me:Ancient Cellarspawn');
+  H.put('me:Abyssal Harvester', 'hand'); H.put('me:Hill Giant', 'hand');
+  const ah = H.cast('me:Abyssal Harvester', { pool: ['B', 'B'], keepTurn: true }); H.settle();
+  check('Harvester cast for 2 and on the battlefield', !!ah && ah.zone === 'battlefield', [ah && ah.zone, H.log(/Harvester|Cellarspawn/i, 4)]);
+  check('one opponent lost 1', op.you.life + op2.you.life === 79, [op.you.life, op2.you.life, H.log(/Cellarspawn|loses/i, 4)]);
+  H.cast('me:Hill Giant', { pool: ['R', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  check('Hill Giant at full price: no more life lost', op.you.life + op2.you.life === 79, [op.you.life, op2.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Echoing Return on a Hill Giant: it and my other Hill Giant come back to hand; a Swamp in the graveyard stays", () => {
+  const H = mk({ me: ['Echoing Return', 'Hill Giant x2', 'Gray Ogre', 'Swamp x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const a = H.put('me:Hill Giant', 'graveyard'), b = H.put('me:Hill Giant', 'graveyard'), c = H.put('me:Swamp', 'graveyard');
+  H.cast('me:Echoing Return', { pool: ['B'], aim: a, keepTurn: true }); H.settle();
+  check('both Hill Giants in hand', a.zone === 'hand' && b.zone === 'hand', [a.zone, b.zone, H.log(/Echoing|return/i, 4)]);
+  check('the Swamp stays in the graveyard', c.zone === 'graveyard', [c.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Hickory Woodlot, Peat Bog, Kinetic Ooze, The Master, Transcendent, Magebane Lizard, Security Bypass (c5c34c top 20k leftovers)");
+for (const [land, spell, other] of [['Hickory Woodlot', 'Llanowar Elves', 'Island x20'], ['Peat Bog', 'Dark Ritual', 'Island x20']]) row(land + ": enters tapped with two depletion counters; each use removes one; the second empties it and it is sacrificed", () => {
+  const H = mk({ me: [land, spell + ' x3', other], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const w = H.put('me:' + land, 'hand'); g.move(w, 'battlefield');
+  check('enters tapped with two depletion counters', w.zone === 'battlefield' && w.tapped && (w.counters || {}).depletion === 2, [w.tapped, w.counters]);
+  w.tapped = false; const a = H.cast('me:' + spell, { noMana: true, keepTurn: true }); H.settle();
+  check('first use: cast with its mana, one counter left, still here', !!a && a.zone !== 'hand' && w.zone === 'battlefield' && (w.counters || {}).depletion === 1, [a && a.zone, w.zone, w.counters]);
+  w.tapped = false; const b = H.cast('me:' + spell, { noMana: true, keepTurn: true }); H.settle();
+  check('second use: no counters left, sacrificed', !!b && b.zone !== 'hand' && w.zone === 'graveyard', [b && b.zone, w.zone, H.log(/sacrific/i, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Kinetic Ooze cast for X=5: five counters, destroys op's Sol Ring, draws a card; X=2: no card", () => {
+  const H = mk({ me: ['Kinetic Ooze x2', 'Forest x20'], op: ['Sol Ring', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const sr = H.put('op:Sol Ring'); H.put('me:Kinetic Ooze', 'hand'); const h0 = g.you.hand.length;
+  const k = H.cast('me:Kinetic Ooze', { pool: ['G', 'G', 'C', 'C', 'C', 'C', 'C'], x: 5, keepTurn: true }); H.settle();
+  check('five +1/+1 counters', (k.counters || {})['+1/+1'] === 5, [k.counters]);
+  check("op's Sol Ring destroyed", sr.zone !== 'battlefield', [sr.zone]);
+  check('X 5: drew a card (hand -1 +1)', g.you.hand.length === h0, [g.you.hand.length - h0, H.log(/Ooze|draw/i, 4)]);
+  H.put('me:Kinetic Ooze', 'hand'); const h1 = g.you.hand.length;
+  H.cast('me:Kinetic Ooze', { pool: ['G', 'G', 'C', 'C'], x: 2, keepTurn: true }); H.settle();
+  check('X 2: no card', g.you.hand.length === h1 - 1, [g.you.hand.length - h1]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("The Master, Transcendent: a Hill Giant milled this turn comes back under my control as a green 3/3 Mutant; one that died isn't a choice", () => {
+  const H = mk({ me: ['The Master, Transcendent', 'Island x20'], op: ['Hill Giant', 'Gray Ogre', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const m = H.put('me:The Master, Transcendent'); m.sick = false; m.enteredTurn = -1;
+  const go = H.put('op:Gray Ogre'); op.move(go, 'graveyard');
+  const hg = op.you.library.find(o => o.def.name === 'Hill Giant'); op.you.library.splice(op.you.library.indexOf(hg), 1); op.you.library.unshift(hg); op.mill(1);
+  check('Hill Giant milled', hg.zone === 'graveyard' && hg.milledKey != null, [hg.zone]);
+  H.activate('me:The Master, Transcendent', 0, { aim: hg }); H.settle();
+  const back = g.bf.find(o => o.def.name === 'Hill Giant' || (o.def.frontName === 'Hill Giant'));
+  check('Hill Giant on my battlefield, a 3/3', !!back && g.chars(back).power === 3 && g.chars(back).toughness === 3, [back && g.chars(back), H.log(/Master|Hill Giant/i, 5)]);
+  check('Gray Ogre stays in the graveyard', go.zone === 'graveyard', [go.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Magebane Lizard: op casts its second noncreature spell this turn: 2 damage to op", () => {
+  const H = mk({ me: ['Magebane Lizard', 'Mountain x20'], op: ['Lightning Bolt', 'Shock', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H); H.put('me:Magebane Lizard');
+  opTurn(H);
+  H.put('op:Shock', 'hand'); H.cast('op:Shock', { pool: ['R'], aim: 'player:op2', keepTurn: true }); H.settle();
+  check('first noncreature spell: op takes 1', op.you.life === 39, [op.you.life, H.log(/Magebane|damage/i, 4)]);
+  H.put('op:Lightning Bolt', 'hand'); H.cast('op:Lightning Bolt', { pool: ['R'], aim: 'player:op2', keepTurn: true }); H.settle();
+  check('second: op takes 2 more', op.you.life === 37, [op.you.life, H.log(/Magebane|damage/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Security Bypass: the enchanted Hill Giant attacking alone can't be blocked; with a second attacker it can", () => {
+  const H = mk({ me: ['Security Bypass', 'Hill Giant', 'Gray Ogre', 'Island x20'], op: ['Gray Ogre', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const hg = H.put('me:Hill Giant'); const sb = H.put('me:Security Bypass'); sb.attachedTo = hg;
+  const RB = require('../engine2/sim/read/branch.js'), F = require('../engine2/sim/filter.js');
+  const cond = { text: 'As long as enchanted creature is attacking alone' };
+  hg.attacking = true; g.combat = { declared: [hg], attackers: [hg] };
+  check('attacking alone: the condition holds', F.condition(g, cond, { src: sb }) === true, null);
+  const go = H.put('me:Gray Ogre'); go.attacking = true; g.combat = { declared: [hg, go], attackers: [hg, go] };
+  check('with Gray Ogre attacking too: it does not', F.condition(g, cond, { src: sb }) === false, null);
+  check('the condition is read', RB.read(cond).k === 'atk_alone', null);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

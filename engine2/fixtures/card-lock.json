@@ -246,8 +246,7 @@
    "hash": "515b22569034aea501995702bdb80c613c7976e7",
    "problems": {
     "Double Vision": [
-     "the deck check never saw this work: Whenever you cast your first instant or sorcery spell each turn, copy that spell.",
-     "the engine can't yet do: Whenever you cast your first instant or sorcery spell each turn, copy that spell."
+     "the deck check never saw this work: Whenever you cast your first instant or sorcery spell each turn, copy that spell."
     ],
     "Fiery Gambit": [
      "the deck check never saw this work: Flip a coin until you lose a flip or choose to stop flipping.",
@@ -408,10 +407,6 @@
     "Bottomless Pool // Locker Room": [
      "the deck check never saw this work: Whenever one or more creatures you control deal combat damage to a player, draw a card."
     ],
-    "Cramped Vents // Access Maze": [
-     "the deck check never saw this work: You gain life equal to the excess damage dealt this way.",
-     "the engine can't yet do: You gain life equal to the excess damage dealt this way."
-    ],
     "Derelict Attic // Widow's Walk": [
      "the deck check never saw this work: Whenever a creature you control attacks alone, it gets +1/+0 and gains deathtouch until end of turn."
     ],
@@ -504,10 +499,6 @@
     "Tato Farmer": [
      "the deck check never saw this work: {T}: Put target land card in a graveyard that was milled this turn onto the battlefield under your control tapped.",
      "the engine can't yet do: {T}: Put target land card in a graveyard that was milled this turn onto the battlefield under your control tapped."
-    ],
-    "The Master, Transcendent": [
-     "the deck check never saw this work: {T}: Put target creature card in a graveyard that was milled this turn onto the battlefield under your control.",
-     "the engine can't yet do: {T}: Put target creature card in a graveyard that was milled this turn onto the battlefield under your control."
     ],
     "Vexing Radgull": [
      "the deck check never saw this work: Otherwise, proliferate.",
@@ -758,9 +749,6 @@
   "edhrec-tergrid-discard": {
    "hash": "a7a993f28ef2e41e166c6e5a36a870b97ef9de86",
    "problems": {
-    "Imp's Mischief": [
-     "the engine can't yet do: You lose life equal to that spell's mana value."
-    ],
     "Liliana, Waker of the Dead": [
      "the deck check never saw this work: Each opponent who can't loses 3 life."
     ],
@@ -1347,10 +1335,6 @@
    "problems": {
     "Betor, Ancestor's Voice": [
      "the deck check never saw this work: Return up to one target creature card with mana value less than or equal to the amount of life you lost this turn from your graveyard to the battlefield."
-    ],
-    "Canopy Gargantuan": [
-     "the deck check never saw this work: At the beginning of your upkeep, put a number of +1/+1 counters on each other creature you control equal to that creature's toughness.",
-     "the engine can't yet do: At the beginning of your upkeep, put a number of +1/+1 counters on each other creature you control equal to that creature's toughness."
     ],
     "Colfenor's Urn": [
      "the deck check never saw this work: At the beginning of the end step, if three or more cards have been exiled with this artifact, sacrifice it."
@@ -2040,9 +2024,6 @@
     ],
     "Grim Hireling": [
      "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
-    ],
-    "Imp's Mischief": [
-     "the engine can't yet do: You lose life equal to that spell's mana value."
     ],
     "Nether Traitor": [
      "the deck check never saw this work: Whenever another creature is put into your graveyard from the battlefield, you may pay {B}."

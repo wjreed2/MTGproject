@@ -219,6 +219,7 @@ function readWords(w, e, a, def) {
   if (e.choice === 'basic_land_type' && /\bbasic land type of your choice\b/.test(at)) return { form: 'value', kind: 'basic_land_type' };
   // T11: "You can have a Background as a second commander." (choose a background's reminder, 702.124k): deck building, nothing in play
   if (/^you can have a background as a second commander$/.test(t)) return { form: 'deck' };
+  if (/^(?:(?:~|[a-z0-9][a-z0-9 ,'-]*) )?can be your commander$/.test(t) && /\bcan be your commander\.?$/.test(at)) return { form: 'deck' };   // c5c34c (Ashaya's Enduring Bond: "~ can be your commander", a deck-building rule filed as a choice)
   // the same reminder with its head cut off by the data ("a Background as a second commander" under "Choose a Background")
   if (/^a background as a second commander$/.test(t) && /^choose a background\b/.test(at)) return { form: 'deck' };
   // T69: the vote sentence of a voting ability (effects.js runVote casts the votes as the ability resolves, read/vote.js), and

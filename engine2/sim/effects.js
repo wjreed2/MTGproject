@@ -6643,6 +6643,9 @@ const OPS = {
       const T = String(ty).replace(/\b\w/g, c => c.toUpperCase());
       def = Object.assign(Object.create(def), { name: T, subtypes: [T], subLc: [String(ty).toLowerCase()], colors: co ? [co] : [] });
     }
+    // c5c34c (Artifact Mutation): "X tokens, where X is that artifact's mana value" with no artifact taken (none targeted, nothing
+    // removed): there is no such artifact: none
+    if (n == null && !ctx.announcing && /^that (?:artifact|enchantment|creature|permanent)'?s mana value$/i.test(String((e.n && e.n.formula) || '').trim()) && !ctx.removed && !(ctx.removedAll && ctx.removedAll.length) && !(ctx.last && ctx.last.length) && !(ctx.picked && [...ctx.picked.values()].flat().some(x => x && x.def))) { g.note('    no ' + String(e.n.formula).split(/'/)[0].replace(/^that /i, '') + ' was taken: no tokens'); return false; }
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'token count: ' + ((e.n && e.n.formula) || e.text || ''));
     if (ctx.copyMade && tok && tok.name === 'Copy Token') return false;      // the copy was already made by the effect that chose what to copy
     ctx.last = [];
@@ -7629,6 +7632,7 @@ const OPS = {
     let n = F.quantity(g, e.n, ctx, 1);
     if (n == null && e.n && e.n.kind === 'x' && !e.n.formula) n = 0;       // X when it was not cast: 0 (107.3m)
     { const sy = !e.n && /^(?:then )?you get ((?:\{(?:tk|e)\})+)$/i.exec(String(e.text || '').trim().replace(/\.$/, '')); if (sy) n = sy[1].split('}').length - 1; }   // T326 (Stiltstrider: "you get {TK}{TK}" with no amount in the data: one per symbol)
+    if (rd.perObj && /^that creature'?s (?:power|toughness)$/i.test(String((e.n && e.n.formula) || '').trim())) n = 1;   // c5c34c (Canopy Gargantuan): each one's own, counted below (ctx.obj)
     if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'counter amount: ' + ((e.n && e.n.formula) || e.text || ''));
     // Blight N: that player puts N -1/-1 counters on a creature they control ("each opponent blights 1", High Perfect Morcant).
     if (rd.form === 'blight') {
@@ -7760,7 +7764,7 @@ const OPS = {
       const split = distribution(g, targets, n, ctx);
       ctx.putEach = [];   // T326 (Bounty of the Hunt: read/remove_counter.js 'undo_put'): the counters each one got (replacements included)
       targets.forEach((o, i) => { if (split[i] > 0) { const c0 = (o.counters || {})[kind] || 0; (o.home || g).addCounter(o, kind, split[i], by); const d = ((o.counters || {})[kind] || 0) - c0; if (d > 0) ctx.putEach.push([o, d]); } });
-    } else for (const o of targets) { if (isBolster(e)) ctx.bolstered = [o]; const b = {}, m = rd.perObj ? F.quantity(g, e.n, Object.assign(Object.create(ctx), { obj: o }), 1) || 0 : n; if (rd.perObj && m <= 0) continue; for (const k of kinds) b[k] = m; (o.home || g).putCounters(o, b, by); }   // (T326 perObj: each target's own amount)
+    } else for (const o of targets) { if (isBolster(e)) ctx.bolstered = [o]; const b = {}, m = rd.perObj ? F.quantity(g, e.n, Object.assign(Object.create(ctx), { obj: o, perObj: o }), 1) || 0 : n; if (rd.perObj && m <= 0) continue; for (const k of kinds) b[k] = m; (o.home || g).putCounters(o, b, by); }   // (T326 perObj: each target's own amount)
     if (isPT) g.sba();
     return targets.length > 0;
   },
@@ -9067,7 +9071,17 @@ const OPS = {
   surveil(g, e, ctx) { const did = scryLike(g, e, ctx, 'graveyard'); return scryThenPrev(g, e, ctx) || did; },
   // P19: both read by read/reanimate.js (e.rd); gyReturn reads the fields (the Enduring cycle filed as return_from_gy, a
   // blink's second half filed as a return from exile: the same sentence, the same reading)
-  return_from_gy(g, e, ctx) { return gyReturn(g, e, ctx); },
+  return_from_gy(g, e, ctx) {
+    // c5c34c (Echoing Return): "Return target creature card and all other cards with the same name as that card from your graveyard
+    // to your hand": the target, then every other card in that graveyard with its name
+    if (e.n && e.n.of && /^all other cards with the same name as that card$/i.test(String(e.n.of.text || '').trim()) && e.zone_to === 'hand') {
+      const e1 = Object.assign({}, e, { n: undefined }); let did = gyReturn(g, e1, ctx); if (ctx.announcing) return did;
+      const got = (ctx.last || []).filter(o => o && o.def && o.zone === 'hand');
+      for (const t of got) { const h = t.home || g; for (const o of h.you.graveyard.slice()) if (o !== t && o.def.name === t.def.name) { h.move(o, 'hand'); ctx.last.push(o); did = true; h.note(`    ${o.def.name} (the same name) returns to ${h.name}'s hand`); } }
+      return did;
+    }
+    return gyReturn(g, e, ctx);
+  },
   reanimate(g, e, ctx) {
     // T326 (read/reanimate.js whenFight: Back for More): "When you do, it fights up to one target creature you don't control": the
     // data's fight under this return, run when a card was returned (a reflexive trigger's choice, as it resolves), on that card (ctx.last)
@@ -16494,7 +16508,11 @@ function removal(g, e, ctx, act) {
     if (xr && xr.tpWhose && !ctx.tpNow) { skip(g, ctx, e.op + ': no player chosen for "' + xr.words + '"'); return false; }
     const tpH = xr && xr.tpWhose ? (ctx.tpNow.self ? g : ctx.tpNow.opp && ctx.tpNow.opp.game) : null;
     const victims0 = (tpH ? (tpH === g ? g.bf.slice() : g.foreignBf().filter(o => (o.home || g) === tpH)) : (theirsOnly ? [] : g.bf.slice()).concat(T && f.controller !== 'you' ? g.foreignBf() : [])).filter(o => F.matches(g, xr && xr.except ? Object.assign({}, allF, { other: false }) : allF, o, ctx.src, e.op === 'destroy' && ctx.trigger && ctx.evt ? ctx.evt.obj : undefined) && !(spared && spared(o)));   // (P13c: the event's object for 'share a color with it')
-    const victims = xr && xr.except === 'chosen_one' ? victims0.filter(o => !(ctx.last || []).includes(o)) : victims0;   // (The Nipton Lottery: not the creature it chose)
+    const victims1 = xr && xr.except === 'chosen_one' ? victims0.filter(o => !(ctx.last || []).includes(o)) : victims0;   // (The Nipton Lottery: not the creature it chose)
+    // c5c34c (Abyssal Harvester): "Create a token that's a copy of it … Then exile all other Nightmare tokens you control": not the
+    // token(s) this ability just made
+    const justMade = /\ball other\b[^.]*\btokens?\b/i.test(String(e.text || '')) ? new Set([].concat(ctx.madeAll || [], ctx.copyTokens || [])) : null;
+    const victims = justMade && justMade.size ? victims1.filter(o => !justMade.has(o)) : victims1;
     if (victims.length) {
       const per = new Map(); for (const o of victims) { const h = (o.home || g).name; per.set(h, (per.get(h) || 0) + 1); }
       g.note(`    ${e.op} all: ${victims.length} permanent${victims.length > 1 ? 's' : ''} (${[...per].map(([k, v]) => k + ' ' + v).join(', ')})${victims.some(o => o.def.isLand) ? ', lands included' : ''}`);
@@ -20311,7 +20329,10 @@ function lifeOp(g, e, ctx) {
         if (cant && !(ctx.couldntWho || []).includes(s === g ? g : lifeGame(g, s))) continue;
         if (rd.oppIf) { const ok = oppIfOk(g, s, rd.oppIf, ctx); if (ok == null) return skip(g, ctx, 'which players: nothing recorded to judge it by'); if (!ok) continue; }
         const n = lifeAmount(g, e, ctx, rd, s);
-        if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'life amount: ' + ((e.n && e.n.formula) || e.text || ''));
+        // c5c34c (Reanimate, Imp's Mischief): "lose life equal to its / that card's / that spell's mana value" after a step that took
+      // nothing (no target chosen, 608.2b: the spell does nothing): no card, so no life
+      if ((n == null || !Number.isFinite(n)) && !ctx.prevDid && !(ctx.picked && [...ctx.picked.values()].some(v => [].concat(v || []).some(Boolean))) && /\b(?:its|that card'?s|that spell'?s|that creature'?s) mana value\b/i.test(String((e.n && e.n.formula) || e.text || ''))) { g.note(`    ${cardName(ctx)}: nothing was taken, no life changes`); return false; }
+      if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'life amount: ' + ((e.n && e.n.formula) || e.text || ''));
         if (rd.unlessEither || ctx.punishEither) {   // T27: either way out, that player chooses (Table#punishInstead)
           const hg = s === g ? g : lifeGame(g, s);
           if (!g.table || !hg) return skip(g, ctx, 'lose life unless they sacrifice or discard: no table seat for that player');
@@ -20352,6 +20373,9 @@ function lifeOp(g, e, ctx) {
       const s = lifeSeats(g, e, ctx, rd, 'you')[0];
       if (!s) return false;
       const n = lifeAmount(g, e, ctx, rd, s), h = lifeGame(g, s);
+      // c5c34c (Reanimate, Imp's Mischief): "lose life equal to its / that card's / that spell's mana value" after a step that took
+      // nothing (no target chosen, 608.2b: the spell does nothing): no card, so no life
+      if ((n == null || !Number.isFinite(n)) && !ctx.prevDid && !(ctx.picked && [...ctx.picked.values()].some(v => [].concat(v || []).some(Boolean))) && /\b(?:its|that card'?s|that spell'?s|that creature'?s) mana value\b/i.test(String((e.n && e.n.formula) || e.text || ''))) { g.note(`    ${cardName(ctx)}: nothing was taken, no life changes`); return false; }
       if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'life amount: ' + ((e.n && e.n.formula) || e.text || ''));
       const can = n <= 0 || (lifeOf(g, s) >= n && (!h || !h.lifeFrozen()));
       let yes = can;
@@ -22321,7 +22345,10 @@ function runList0(g, list, ctx) {
         // not paid: the effect happens
         break taxBlk;
       }
-      if (!opp) { g.skip(cardName(ctx), 'opponent may pay to stop this, but no opponent is involved here'); ctx.prevDid = false; continue; }
+      if (!opp && rtIt && rtIt.g === g) { g.note(`    ${cardName(ctx)}: the spell is mine; I don't pay to stop it`); }   // c5c34c (Divert aimed at my own spell: its controller is me)
+      else if (!opp && e.op === 'choose' && !rtIt && (e.rd ? e.rd.form === 'retarget' : /^change the targets? of\b/i.test(String(e.text || '')))) { g.note(`    ${cardName(ctx)}: no spell to change the target of`); ctx.prevDid = false; continue; }   // c5c34c (Divert with nothing aimed)
+      else if (!opp) { g.skip(cardName(ctx), 'opponent may pay to stop this, but no opponent is involved here'); ctx.prevDid = false; continue; }
+      if (opp) {   // (c5c34c: none when the spell retargeted is my own: below, nothing is paid)
       if (tax.per && opp.game) tax.n = tax.per === 'hand' ? opp.game.you.hand.length : opp.game.bf.filter(o => o.def.types.has(tax.per)).length;   // (read/branch.js opp_tax: counted on the paying player's side)
       if (tax.n == null) { g.skip(cardName(ctx), 'opponent tax with an unreadable amount: ' + (e.text || e.condition.text || '').slice(0, 70)); ctx.prevDid = false; continue; }
       // P33h: one payment for the sentence: "that player may pay {3}. If they don't, this Aura deals 2 damage to that player and
@@ -22339,6 +22366,7 @@ function runList0(g, list, ctx) {
           for (const o of ls) o.tapped = true;
           const lost = h.you.pool.length; h.you.pool.length = 0; if (h.you.floatSrc) h.you.floatSrc = []; h.manaLost(lost);
           g.note(`    ${h.you.name || 'that player'} taps ${ls.length} land(s) with mana abilities and loses ${lost} unspent mana`); h.dirty && h.dirty(); } }
+      }
     }
     if (e.rdUnpaid) continue;   // e2 (Power Sink): done by the counter as its tax went unpaid (read/counter_spell.js rd.unpaid)
     // "You may sacrifice this land. If you do, …": the sacrifice is the price.

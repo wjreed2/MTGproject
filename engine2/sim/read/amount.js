@@ -236,7 +236,7 @@ function family(s) {
   // T212: "the amount of mana spent to cast that spell" (Manaform Hellkite: the cast event's spell, Game#cast obj.manaSpent)
   if (/^the amount of mana spent to cast that spell$/.test(s)) return { what: 'spentThat', t22: true };
   // T326: "enters with … counters on it equal to the amount of mana spent to cast it" (Kurbis): its own payment, 0 when it was not cast (601.2h)
-  if (/^the amount of mana spent to cast (?:it|~|this creature|her|him)$/.test(s)) return { what: 'spentSelf', t22: true };   // (e2: Toph's "her")
+  if (/^the amount of mana spent to cast (?:it|~|this creature|this spell|her|him)$/.test(s)) return { what: 'spentSelf', t22: true };   // (c5c34c Ashaya's Enduring Bond: "this spell")   // (e2: Toph's "her")
   // T212: "the greatest mana value among cards discarded this way" (Ill-Timed Explosion: the discard before it, ctx.discarded)
   if (/^the greatest mana value among cards discarded this way$/.test(s)) return { what: 'discMaxMv', t22: true };
   // T326: "damage equal to the total mana value of the discarded cards" (Nahiri's Wrath: the cards its additional cost discarded,
@@ -387,6 +387,9 @@ function family(s) {
   // T194: 'the greatest mana value of a commander you / they own on the battlefield or in the command zone' (Visions of Dominance,
   // Imposing Grandeur): that player's commanders now in either zone, the largest (0 with none); 'they' is the player the effect
   // is about (ctx.tpNow: effects.js drawCount sets it per seat for perPlayer amounts)
+  // c5c34c (Stinging Study): "the mana value of a commander you own on the battlefield or in the command zone": one commander,
+  // the player's pick (with partners: the greatest, the most cards)
+  if (/^the mana value of a commander you own on the battlefield or in the command zone$/.test(s)) return { what: 'cmdMv', whose: 'you' };
   if ((m = /^the greatest mana value of a commander (you|they) own on the battlefield or in the command zone$/.exec(s))) return Object.assign({ what: 'cmdMv', whose: m[1] === 'you' ? 'you' : 'player' }, m[1] === 'they' ? { perPlayer: true } : {});
   // T6: 'the number of creatures attacking them' (Within Range): the creatures attacking the player the effect is about (ctx.tpNow)
   if (/^the number of creatures attacking them$/.test(s)) return { what: 'count', count: 'attackingThem', perPlayer: true, t6: true };
