@@ -4669,5 +4669,26 @@ row("Piercing Rays forecast in my upkeep: op's Hill Giant tapped, the card stays
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Custodi Soulcaller: melee; whenever it attacks, return target creature card with mana value X or less from your graveyard to the battlefield, X = the players you attacked this combat");
+function cs(atk) {
+  const H = mk({ me: ['Custodi Soulcaller', 'Hill Giant', 'Runeclaw Bear', 'Plains x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me');
+  const s = H.put('me:Custodi Soulcaller'); s.sick = false; const hg = H.put('me:Hill Giant'); hg.sick = false;
+  const rb = H.put('me:Runeclaw Bear', 'graveyard');
+  H.turn('me', { attack: atk });
+  return { H, g, rb };
+}
+row("Custodi Soulcaller attacks op, Hill Giant attacks op2 (two players): Runeclaw Bear (mana value 2) returns", () => {
+  const { H, rb } = cs([['me:Custodi Soulcaller', 'op'], ['me:Hill Giant', 'op2']]);
+  check('Runeclaw Bear on the battlefield', rb.zone === 'battlefield' || H.G('me').bf.some(o => o.def.name === 'Runeclaw Bear'), [rb.zone, H.log(/Soulcaller|Runeclaw|return/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Custodi Soulcaller and Hill Giant both attack op (one player): Runeclaw Bear stays in the graveyard", () => {
+  const { H, g } = cs([['me:Custodi Soulcaller', 'op'], ['me:Hill Giant', 'op']]);
+  check('Runeclaw Bear in the graveyard', g.you.graveyard.some(o => o.def.name === 'Runeclaw Bear') && !g.bf.some(o => o.def.name === 'Runeclaw Bear'), [H.log(/Soulcaller|Runeclaw|return/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
