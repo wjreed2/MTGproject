@@ -1283,6 +1283,7 @@ function amount274(g, r, ctx) {
     case 'stepStat': { let o = null;
       if (r.step === 'milled') { const L = ctx && ctx.milled; o = L && L.length ? L[L.length - 1] : null; if (!o) return ctx && ctx.milled ? 0 : null; }
       else { const L = (ctx && (ctx.exiledWay || ctx.exiled)) || []; o = L.length ? L[L.length - 1] : null;
+        if (!o && ctx && ctx.costGyExiled && ctx.costGyExiled.length) o = ctx.costGyExiled[ctx.costGyExiled.length - 1];   // (e3 Necropolis: the card its cost exiled)
         if (!o) o = exiledBy(src);
         if (!o) return 0; }
       return o.zone === 'battlefield' ? stat(o, r.stat) : r.stat === 'mv' ? (o.def.mv || 0) : Math.max(0, (r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0); }
