@@ -4721,5 +4721,18 @@ row("Lunar Force: op casts Hill Giant: countered, Lunar Force sacrificed; op's n
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Inkling Mascot: repartee: whenever you cast an instant or sorcery spell that targets a creature, it gains flying until end of turn; surveil 1");
+row("Inkling Mascot: Shock at op's Hill Giant: flying and a surveil; Shock at op: no trigger", () => {
+  const H = mk({ me: ['Inkling Mascot', 'Shock x2', 'Island x20'], op: ['Hill Giant', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  H.put('me:Inkling Mascot'); const hg = H.put('op:Hill Giant');
+  H.cast('me:Shock', { pool: ['R'], aim: 'player:op' });
+  check('Shock at a player: no flying', !H.kws('me:Inkling Mascot').includes('flying'), H.kws('me:Inkling Mascot'));
+  H.cast('me:Shock', { pool: ['R'], aim: hg });
+  check('Shock at the Giant: flying; surveilled', H.kws('me:Inkling Mascot').includes('flying') && H.log(/surveil/i, 10).length >= 1, [H.kws('me:Inkling Mascot'), H.log(/Mascot|surveil/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
