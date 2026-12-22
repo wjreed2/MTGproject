@@ -6614,5 +6614,28 @@ row("Dr. McCoy: McCoy himself with a +1/+1 counter is not saved (another creatur
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Living Lore: as it enters, exile an instant or sorcery card from your graveyard; its power and toughness are that card's mana value; when it deals combat damage, you may sacrifice it and cast the exiled card free");
+row("Living Lore exiles Lava Axe from my graveyard as it enters: a 5/5; it hits op, is sacrificed, and Lava Axe is cast free at op", () => {
+  const H = mk({ me: ['Living Lore', 'Lava Axe', 'Island x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const la = H.find('me:Lava Axe', ['library']); g.move(la, 'graveyard');
+  const ll = H.find('me:Living Lore', ['library']); g.move(ll, 'hand');
+  H.cast('me:Living Lore', { pool: ['U', 'C', 'C', 'C'] }); H.settle();
+  check('Lava Axe exiled with it; Living Lore is 5/5', la.zone === 'exile' && la.exiledWith === ll && g.chars(ll).power === 5 && g.chars(ll).toughness === 5, [la.zone, la.exiledWith === ll, g.chars(ll).power, g.chars(ll).toughness, H.log(/Living Lore|exile/i, 6)]);
+  ll.sick = false; g.dirty();
+  const op0 = op.you.life;
+  H.turn('me', { attack: [['me:Living Lore', 'op']] });
+  check('sacrificed; Lava Axe cast free: op took 5 + 5', ll.zone === 'graveyard' && la.zone === 'graveyard' && op.you.life === op0 - 10, [ll.zone, la.zone, op0 - op.you.life, H.log(/Living Lore|Lava Axe|sacrific/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Living Lore with an empty graveyard: exiles nothing, a 0/0, dies", () => {
+  const H = mk({ me: ['Living Lore', 'Island x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const ll = H.find('me:Living Lore', ['library']); g.move(ll, 'hand');
+  H.cast('me:Living Lore', { pool: ['U', 'C', 'C', 'C'] }); H.settle();
+  check('0/0: it dies', ll.zone === 'graveyard', [ll.zone, H.log(/Living Lore/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

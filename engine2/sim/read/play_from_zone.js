@@ -146,6 +146,10 @@ function exiledWithRead(e, w, at, def, a, from, rd) {
   // (e)
   { const m = /\byou may cast up to (one|two|three|four|five) spells from among face-up cards your opponents own from exile without paying their mana costs\.?$/.exec(A);
     if (m && /^(?:you may )?cast up to [a-z]+ spells without paying their mana costs$/.test(W)) { Object.assign(rd, { form: 'cast_now', pool: 'opp_exile', free: true, max: { one: 1, two: 2, three: 3, four: 4, five: 5 }[m[1]], faceUp: true }); return true; } }
+  // c5c34c (Living Lore): "Whenever this creature deals combat damage, you may sacrifice it. If you do, you may cast the exiled card without
+  // paying its mana cost.": the card its "As this creature enters, exile …" replacement exiled with it (read/exile.js marks), from wherever it is now
+  if (/^you may cast the exiled card without paying its mana cost$/.test(W) && /^whenever (?:this creature|~) deals combat damage, you may sacrifice it\. if you do, you may cast the exiled card without paying its mana cost\.?$/.test(A) && !e.duration
+    && def && (def.replacements || []).some(r => r && r.a && r.a.replaces && r.a.replaces.event === 'etb' && (r.a.effects || []).some(x => x && x.op === 'exile' && x.zone_from === 'graveyard'))) { Object.assign(rd, { form: 'cast_now', pool: 'exiled_with', free: true, max: 1, types: null }); return true; }
   // (c): only with nothing named before it in its own ability, and only on a card whose exiles are linked to it
   if (!nothingNamedBefore(a, e) || !linkedExiles(def) || e.duration) return false;
   const cond = new RegExp('\\bif (?:there are (?:([a-z]+|\\d+) or more )?cards|a card is) exiled with (?:it|' + REF + '),').test(A);
