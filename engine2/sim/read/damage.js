@@ -749,6 +749,9 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   { const em = rd.amount == null && /^\s*equal to (.+?) instead\.?$/.exec(toW);
     if (em) { const nw = e.n && e.n.kind !== 'fixed' ? e.n : { kind: 'variable', formula: em[1] }, ra = require('./amount').read(nw);
       if (ra && !ra.unread) { if (!e.n) { rd.amount = 'words'; Object.defineProperty(rd, 'nWords', { value: nw, enumerable: false, writable: true, configurable: true }); } rd.samePick = true; toW = ' instead'; } } }
+  // e3 (Shower of Coals): "Threshold — … deals 4 damage to each of those permanents and/or players instead if …" under the branch of that
+  // condition: dealt to what the damage it replaces aimed at (runList's instead, samePick)
+  if (/^\s*to each of those (?:permanents and\/or players|creatures|targets) instead(?: if [^.]+)?\.?$/.test(toW)) { rd.samePick = true; toW = ' instead'; }
   // T148: "…deals 3 damage to that creature and 3 damage to that creature's controller" (Assembled Alphas) filed as two effects:
   // the first one's own words end at "that creature"; the second half (its own effect) is not this one's recipient
   if (/\bdamage to (?:that creature|it)\.?$/.test(own) && /^\s*to (?:that creature|it) and (?:\d+|x) damage to /.test(toW)) toW = toW.replace(/ and (?:\d+|x) damage to .*$/, '');

@@ -68,6 +68,10 @@ function classify(e, rd, w0, at, a, def) {
   // untapped (effects.js tap rd.ctlTax, Table#payTax; the bounce's T217 reading)
   { const ut = /^(tap target [a-z ]+?) unless its controller pays ((?:\{\d+\})+)$/.exec(w);
     if (ut) { rd.ctlTax = (ut[2].match(/\d+/g) || []).reduce((x, y) => x + +y, 0); rd.condRead = true; w = ut[1]; } }
+  // t326 (Vectis Dominator): "tap target creature unless its controller pays 2 life": as it resolves the controller may pay the life to
+  // keep it untapped (119.4: only with that much life; effects.js tap rd.ctlLife, as Blood Clock's unlessLife: the AI pays while it keeps 10)
+  { const ul = /^(tap target [a-z ]+?) unless its controller pays (\d+) life$/.exec(w);
+    if (ul && +ul[2] > 0) { rd.ctlLife = +ul[2]; rd.condRead = true; w = ul[1]; } }
   // e2 (Wall of Stolen Identity): "tap the copied creature and it doesn't untap … for as long as you control this creature": the creature
   // the copier copied (the trigger's evt.copied, Game#_entered); the freeze is the restriction beside it
   // e2 (Arena): "Tap target creature you control and target creature of an opponent's choice they control. Those creatures fight each

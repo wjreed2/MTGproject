@@ -409,6 +409,8 @@ const READ = [
   [/^if this creature is suspected$/, () => ({ k: 'self_suspected' })],    // Frantic Scapegoat
   // T291: "If you don't control a Human, you lose life equal to that creature's toughness" (Dire Tactics) is a control check, not
   // "if you don't [do it]" (it was read as an unanswered "you may" and never lost the life): "unless you control", below
+  // e3e415 (Necra Sanctuary): "if you don't control both a green permanent and a white permanent": either one missing
+  [/^if you (?:don'?t|do not) control both (an? [a-z]+ permanent) and (an? [a-z]+ permanent)$/, m => ({ k: 'either', parts: [{ k: 'control', clause: m[1], neg: true }, { k: 'control', clause: m[2], neg: true }] })],
   [/^if you (?:don'?t|do not) control (.+)$/, m => (/\bthat\b|same name|for each|more .* than/.test(m[1]) ? null : { k: 'control', clause: m[1], neg: true })],
   [/^if you don'?t(?! control\b)\b/, () => ({ k: 'did', neg: true, who: 'you' })],
   [/^if no one does\b/, () => ({ k: 'did', neg: true, who: 'no' })],
@@ -427,6 +429,7 @@ const READ = [
   // the kind named (read/discard.js cardKind; "card": not a token). filter.js evalRd 'way'.
   // T211: "If an enchantment was destroyed this way" (Shredder's Technique): what the destroy before it put into a graveyard, of
   // that kind (ctx.died; filter.js evalRd 'way' v 'died')
+  [/^if (?:this creature|~) is destroyed this way$/, () => ({ k: 'way', v: 'died', self: true })],   // t326 (Cosmic Horror: the source itself, destroyed by the step before)
   [/^(?:then )?if an? (non)?([a-z]+)( card)? was destroyed this way$/, m => { const kind = require('./discard').cardKind((m[1] || '') + m[2]); return kind ? { k: 'way', v: 'died', kind, card: !!m[3] } : null; }],
   [/^if no ([a-z]+) cards (?:were|are) revealed this way$/, m => { const r = wayOf(m[1] + ' card', 'revealed'); return r && r.k === 'way' ? Object.assign(r, { none: true }) : null; }],   // T326 (Haunting Imitation)
   [/^(?:then )?(?:if|when) (?:at least one |one or more |an? )?([a-z0-9 ,-]+?) (?:is|was|are|were) (put into (?:a|your|their) graveyard|put into exile|exiled|revealed|sacrificed|dealt damage) this way$/, m => wayOf(m[1], m[2])],
@@ -763,6 +766,7 @@ const READ = [
   // trip3 (Tunnel Tipster): "if a face-down creature entered the battlefield under your control this turn" (Game#move enteredLog fd)
   [/^(?:if|as long as) a face-down creature entered the battlefield under your control this turn$/, () => ({ k: 'turn', what: 'entered_kind', type: 'creature', faceDown: true, other: false })],
   [/^(?:if|as long as) an? (creature|artifact) entered the battlefield under your control this turn$/, m => ({ k: 'turn', what: 'entered_kind', type: m[1], other: false })],
+  [/^(?:if|as long as) another creature with flying entered the battlefield under your control this turn$/, () => ({ k: 'turn', what: 'entered_kind', type: 'creature', other: true, fly: true })],   // t326 (Flying Drone: Game#move enteredLog fly, as it entered)
   [/^if an opponent had an? (creature|artifact) enter the battlefield under their control this turn$/, m => ({ k: 'turn', what: 'entered_kind', type: m[1], other: false, opp: true })],   // T326 (Baloth Cage Trap)
   // e2 (Master's Manufactory): "if this artifact or another artifact entered the battlefield under your control this turn": the same (it is one)
   [/^(?:if|as long as) this (creature|artifact) or another \1 entered the battlefield under your control this turn$/, m => ({ k: 'turn', what: 'entered_kind', type: m[1], other: false })],
@@ -798,6 +802,7 @@ const READ = [
   [/^if (?:at least one |an? )([a-z ,-]+?) card (?:is|was) milled this way$/, m => (require('./discard').cardKind(m[1]) ? { k: 'milled', kind: m[1] } : null)],
   // (T326 Aether Rift: "If you discard a creature card this way", the present tense)
   [/^if you discard(?:ed)? an? (non)?(land|creature|artifact|instant|sorcery|enchantment)? ?card(?: this way)?$/, m => ({ k: 'discarded', neg: !!m[1], type: m[2] || null })],
+  [/^if (?:that player|they) discards? an? (non)?(land|creature|artifact|instant|sorcery|enchantment)? ?card this way$/, m => ({ k: 'discarded', neg: !!m[1], type: m[2] || null })],   // t326 (Lumengrid Augur: the target player's discard of the step before, ctx.discarded)
   // T326: "If the discarded card was an artifact card" (Leonardo da Vinci), "a Zombie card" (Necromancer's Stockpile): the card the
   // step before (or the cost) discarded, of that kind (read/discard.js cardKind; filter.js 'discarded' rd.kind)
   [/^if the discarded card was an? ([a-z][a-z ]*?) card$/, m => { const kind = require('./discard').cardKind(m[1]); return kind && Object.keys(kind).length ? { k: 'discarded', last: true, kind } : null; }],
@@ -1037,6 +1042,10 @@ const READ_TAIL = [
   [/^if it shares a creature type with this creature$/, () => ({ k: 'shares_ctype' })],
   // P33g: "If this ability has been activated four or more times this turn" (Dragon Whelp; Game#activate obj.used n<idx>)
   [/^if this ability has been activated (\w+) or more times this turn$/, m => (num(m[1]) == null ? null : { k: 'act_times', n: num(m[1]) })],
+  // t326 (Soul Kiss): "Activate no more than three times each turn." filed as the effect's condition: the limit is the activation's (read/activated.js t.maxTurn, Game#actTimingWhy); on resolution it holds
+  [/^activate (?:this ability )?no more than (?:once|twice|\w+ times) each turn$/, () => ({ k: 'act_limit' })],
+  // t326 (Thirsting Axe): "if equipped creature didn't deal combat damage to a creature this turn" (Game#noteDealt cmbCrKey; no creature attached: false, so it doesn't trigger)
+  [/^if (equipped|enchanted) creature (didn'?t deal|dealt) combat damage to a creature this turn$/, m => ({ k: 'host_cmb_cr', neg: /^didn/.test(m[2]) })],
   // P33g new turn memory: "if one or more cards were put into exile this turn" (Ennis, Debate Moderator; Game#move exiledN, any player's)
   [/^if (\w+) or more cards were put into exile this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'exiled', n: num(m[1]) })],
   // P53b corrupted: "if an opponent has three or more poison counters", "as long as …", "unless …" (Ravenous Necrotitan)
@@ -1189,6 +1198,8 @@ const READ_TAIL = [
   [/^then if you control (.+)$/, m => (/\bthat\b|same name|for each|more .* than/.test(m[1]) ? null : { k: 'control', clause: m[1] })],
   [/^then if an opponent controls more lands than you$/, () => ({ k: 'opp_more', what: 'lands' })],
   [/^if there are (\w+) (?:or more )?basic land types among lands you control$/, m => (num(m[1]) == null ? null : { k: 'land_types', n: num(m[1]) })],
+  // e3e415 (Mask of Intolerance): "… among lands that player controls": the player whose step it is (the event's; on your own, you)
+  [/^if there are (\w+) or more basic land types among lands that player controls$/, m => (num(m[1]) == null ? null : { k: 'land_types', n: num(m[1]), who: 'that' })],
   [/^(?:if )?creatures you control have total (power|toughness) (\w+) or greater$/, m => (num(m[2]) == null ? null : { k: 'total', stat: m[1], n: num(m[2]) })],
   [/^if (its|this creature'?s) power is (?:exactly )?(\w+)$/, m => (num(m[2]) == null ? null : { k: 'pt', who: m[1] === 'its' ? 'it' : 'this', stat: 'power', cmp: '=', n: num(m[2]) })],
   [/^if this creature'?s power is (\w+) or more$/, m => (num(m[1]) == null ? null : { k: 'pt', who: 'this', stat: 'power', cmp: '>=', n: num(m[1]) })],
@@ -1299,6 +1310,12 @@ const READ_TAIL = [
   // (Malamet Battle Glyph): the one of its targets you control
   [/^if the creature you control entered this turn$/, () => ({ k: 'aim_entered' })],
   [/^if that player is you$/, () => ({ k: 'that_pl', who: 'that', isYou: true })],
+  // e3e415 (Wretched Banquet): "Destroy target creature if it has the least power or is tied for least power among creatures on the
+  // battlefield": its target's power against every creature's on the battlefield, as it resolves
+  [/^if it has the least power or is tied for least power among creatures on the battlefield$/, () => ({ k: 'aim_least_power' })],
+  // e3e415 (Keeper of the Flame / Light / Beasts): "Choose target opponent who has more life than you do as you activate this
+  // ability.": a target opponent the stat compares (Game#oppsMore; chosen at announce as ctx.chooseOpp, rechecked on resolution)
+  [/^choose target opponent who (has more life|controls more creatures) than you do as you activate this ability$/, m => ({ k: 'choose_opp', stat: /life/.test(m[1]) ? 'life' : 'creatures' })],
   // e3 (Turf War): "if that player controls one or more lands with contested counters on them" (filter.js that_pl landCtr)
   [/^if that player controls one or more lands with ([a-z]+) counters on them$/, m => ({ k: 'that_pl', who: 'that', landCtr: m[1] })],   // T326: the target player the ability chose (The Ghoul, Gunslinger; filter.js ctx.tpLast)
   [/^if (that|defending) player controls more (lands|creatures) than (you|each other player)$/, m => ({ k: 'that_pl', who: m[1], stat: STAT[m[2]], more: m[3] === 'you' ? 'you' : 'each' })],
@@ -1315,6 +1332,8 @@ const READ_TAIL = [
   // T5: "draw a card unless target opponent sacrifices a creature of their choice or pays 3 life" (Indulgent Tormentor): you
   // pick the opponent as it resolves; they choose sacrifice, life, or neither (effects.js runList, same block)
   // T101: "return it to your hand unless target opponent pays 3 life" (Athreos): the same, with no sacrifice to offer (n 0)
+  // t326 (Curse Artifact): "unless they sacrifice that artifact": the Aura's host, by its controller (effects.js runList host_sac)
+  [/^unless (?:they|that player) sacrifices? that (artifact|creature|permanent|land)$/, m => ({ k: 'host_sac', what: m[1] })],
   [/^unless (target opponent) pays (\w+) life$/, m => (num(m[2]) == null ? null : { k: 'other_sac', who: m[1], n: 0, what: null, life: num(m[2]) })],
   [/^unless (target opponent) sacrifices? (a|an|one|two|three) ([a-z]+) of their choice or pays (\w+) life$/, m => (num(m[4]) == null ? null : { k: 'other_sac', who: m[1], n: num(m[2]), what: m[3], life: num(m[4]) })],
   // T5: "Whenever a creature an opponent controls attacks, if you're the defending player" (Kazuul, Tyrant of the Cliffs)
@@ -1940,7 +1959,7 @@ const FLOW = [
   [/^when you (?:next cast an?|cast your next) ([a-z]+)(?: or ([a-z]+))? spell this turn$/i, true],   // 24 (effects.js)
   [/^at the beginning of (the|your) next (end step|upkeep)$/i, true],   // 25 (effects.js)
   [/^if that'?s another creature$/i, true],   // 26 (effects.js)
-  [/^when(?:ever)? (?:that creature|it|this creature|a creature dealt damage this way) dies(?: under your control)? this turn$|^whenever a creature dealt damage by that creature dies this turn$|^when that creature dies, if it has an? [a-z0-9+\/-]+ counter on it$|^when that token dies$|^when that creature dies$|^when it'?s put into a graveyard this turn$|^when (?:this creature|the creature|the targeted creature|that creature) leaves the battlefield this turn$/i, true],   // 27 (t326 Phantasmal Mount: "leaves the battlefield this turn", effects.js leaveW: o.whenLeaves) (c5c34c Melira: "when it's put into a graveyard this turn", a creature or artifact it chose) (T326 The Deck of Many Things: "when that creature dies", no "this turn": whenever it dies) (T326 Tatsumasa: "when that token dies", the token it made, whenever that is) (T326 Xira: no "this turn", an intervening counter check) (effects.js; T326: "it … under your control" Desperate Measures, "this creature" Golden Guardian, "whenever a creature dealt damage this way" Ghired's Belligerence)
+  [/^when(?:ever)? (?:that creature|it|this creature|a creature dealt damage this way) dies(?: under your control)? this turn$|^whenever a creature dealt damage by that creature dies this turn$|^when that creature dies, if it has an? [a-z0-9+\/-]+ counter on it$|^when that token dies$|^when that creature dies$|^when it'?s put into a graveyard this turn$|^when (?:this creature|the creature|the targeted creature|that creature) leaves the battlefield this turn$|^when that creature becomes blocked this turn$/i, true],   // 27 (t326 Phantasmal Mount: "leaves the battlefield this turn", effects.js leaveW: o.whenLeaves) (c5c34c Melira: "when it's put into a graveyard this turn", a creature or artifact it chose) (T326 The Deck of Many Things: "when that creature dies", no "this turn": whenever it dies) (T326 Tatsumasa: "when that token dies", the token it made, whenever that is) (T326 Xira: no "this turn", an intervening counter check) (effects.js; T326: "it … under your control" Desperate Measures, "this creature" Golden Guardian, "whenever a creature dealt damage this way" Ghired's Belligerence)
   [/^if (?:that|the|an? (?:permanent|artifact|creature|enchantment|planeswalker|battle|land|instant|sorcery)(?:(?:,|,? or) (?:artifact|creature|enchantment|planeswalker|battle|land|instant|sorcery))*) spell is countered this way$/i, true],   // 28 (effects.js; T171: "the spell", Delay)
   [/^at end of combat$/i, true],   // 29 (effects.js)
   [/^at the beginning of (the|your) next (end step|turn'?s upkeep|upkeep)$/i, true],   // 30 (effects.js)
@@ -2367,6 +2386,8 @@ function unlessPick(text) {
   }
   if ((m = /^unless you discard (a|an) (land|creature|artifact|instant|sorcery|enchantment) card$/.exec(t))) return { act: 'discard', n: 1, type: m[2] };
   if (/^unless you exile a card from your graveyard$/.test(t)) return { act: 'exile_gy', n: 1 };
+  // t326 (Harvest Wurm): "sacrifice it unless you return a basic land card from your graveyard to your hand": one of yours, to your hand
+  if ((m = /^unless you return an? (basic )?(land|creature|artifact|enchantment) card from your graveyard to your hand$/.exec(t))) return { act: 'gy_hand', n: 1, type: m[2], basic: !!m[1] };
   // c5 (Anurid Scavenger): "unless you put a card from your graveyard on the bottom of your library": one of yours, to the bottom
   if (/^unless you put a card from your graveyard on the bottom of your library$/.test(t)) return { act: 'tuck_gy', n: 1 };
   if (/^unless you exile a historic card from your graveyard$/.test(t)) return { act: 'exile_gy', n: 1, historic: true };   // T326 (Urza's Tome: artifacts, legendaries and Sagas, 700.6)

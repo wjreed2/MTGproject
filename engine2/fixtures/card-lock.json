@@ -5,9 +5,7 @@
    "hash": "3002dfd7df3376ac8766f573720eaf44cad9405c",
    "problems": {
     "Ajani, Sleeper Agent": [
-     "the deck check never saw this work: Otherwise, you may put it on the bottom of your library.",
-     "the deck check never saw this work: −3: Distribute three +1/+1 counters among up to three target creatures.",
-     "the engine can't yet do: Compleated ({G/W/P} can be paid with {G}, {W}, or 2 life. If life was paid, this planeswalker enters with two fewer loyalty counters.) +1: Reveal the top card of your library. If it's a creature or planeswalker card, put it into your hand. Otherwise, you may put it on the bottom of your library. −3: Distribute three +1/+1 counters among up to three target creatures. They gain vigilance until end of turn. −6: You get an emblem with \"Whenever you cast a creature or planeswalker spell, target opponent gets two poison counters.\""
+     "the deck check never saw this work: Otherwise, you may put it on the bottom of your library."
     ],
     "Vraska, Betrayal's Sting": [
      "the deck check never saw this work: −2: Target creature becomes a Treasure artifact with \"{T}, Sacrifice this artifact: Add one mana of any color\" and loses all other card types and abilities."
@@ -29,9 +27,6 @@
      "the deck check never saw this work: If it's the second time, draw a card.",
      "the deck check never saw this work: If it's the third time, put a +1/+1 counter on each creature you control."
     ],
-    "Ingenious Artillerist": [
-     "the engine can't yet do: Whenever one or more artifacts you control enter, this creature deals that much damage to each opponent."
-    ],
     "Kirol, Attentive First-Year": [
      "the deck check never saw this work: Tap two untapped creatures you control: Copy target triggered ability you control."
     ]
@@ -39,12 +34,7 @@
   },
   "edhrec-aragorn-uniter": {
    "hash": "b6039385086961ba09948fde90273a82dd61e5f8",
-   "problems": {
-    "Aragorn, Hornburg Hero": [
-     "the deck check never saw this work: Whenever a renowned creature you control deals combat damage to a player, double the number of +1/+1 counters on it.",
-     "the engine can't yet do: Whenever a renowned creature you control deals combat damage to a player, double the number of +1/+1 counters on it."
-    ]
-   }
+   "problems": {}
   },
   "edhrec-atla-eggs": {
    "hash": "e3f5585958fd80b78d9e42a43880bc708ed5f722",
@@ -482,10 +472,6 @@
     "Infesting Radroach": [
      "the deck check never saw this work: Whenever an opponent mills a nonland card, if this creature is in your graveyard, you may return it to your hand."
     ],
-    "Screeching Scorchbeast": [
-     "the deck check never saw this work: Whenever one or more nonland cards are milled, you may create that many 2/2 black Zombie Mutant creature tokens.",
-     "the engine can't yet do: Whenever one or more nonland cards are milled, you may create that many 2/2 black Zombie Mutant creature tokens."
-    ],
     "Struggle for Project Purity": [
      "the deck check never saw this work: • Enclave — Whenever a player attacks you with one or more creatures, that player gets twice that many rad counters."
     ],
@@ -536,9 +522,6 @@
      "the deck check never saw this work: 20 | Create three Treasure tokens.",
      "the deck check never saw this work: Whenever this creature attacks, roll a d20."
     ],
-    "Ingenious Artillerist": [
-     "the engine can't yet do: Whenever one or more artifacts you control enter, this creature deals that much damage to each opponent."
-    ],
     "Iron Mastiff": [
      "the deck check never saw this work: 20 | This creature deals damage equal to its power to each opponent."
     ],
@@ -551,8 +534,7 @@
      "the deck check never saw this work: {1}, {T}: Roll X six-sided dice, where X is the number of Bobbleheads you control."
     ],
     "Recruitment Drive": [
-     "the deck check never saw this work: 1—9 | Create two 1/1 white Soldier creature tokens.",
-     "the engine can't yet do: Roll a d20."
+     "the deck check never saw this work: 1—9 | Create two 1/1 white Soldier creature tokens."
     ],
     "Revivify": [
      "the deck check never saw this work: 15+ | Return those cards from your graveyard to the battlefield."
@@ -1057,10 +1039,6 @@
     ],
     "Teyo, Geometric Tactician": [
      "the deck check never saw this work: Until your next turn, each player may attack only the nearest opponent in the last chosen direction and planeswalkers controlled by that opponent."
-    ],
-    "The Eternal Wanderer": [
-     "the deck check never saw this work: Return that card to the battlefield under its owner's control at the beginning of that player's next end step.",
-     "the engine can't yet do: Return that card to the battlefield under its owner's control at the beginning of that player's next end step."
     ]
    }
   },
@@ -1071,9 +1049,6 @@
   "kozilek-eldrazi": {
    "hash": "ea9fca8d97c2ed20d28609a78e5d2e65e8bc32c4",
    "problems": {
-    "Emrakul, the Promised End": [
-     "the engine can't yet do: This spell costs {1} less to cast for each card type among cards in your graveyard."
-    ],
     "Oblivion Sower": [
      "the deck check never saw this work: When you cast this spell, target opponent exiles the top four cards of their library, then you may put any number of land cards that player owns from exile onto the battlefield under your control."
     ],
@@ -1912,9 +1887,6 @@
   "weak-gornog-warriors": {
    "hash": "23efee069ec66fa4e9b3f4ef7ef86180714c5bcd",
    "problems": {
-    "Firion, Wild Rose Warrior": [
-     "the engine can't yet do: Whenever a nontoken Equipment you control enters, create a token that's a copy of it, except it has \"This Equipment's equip abilities cost {2} less to activate.\" Sacrifice that token at the beginning of the next upkeep."
-    ],
     "Gornog, the Red Reaper": [
      "the deck check never saw this work: Whenever one or more Warriors you control attack a player, target creature that player controls becomes a Coward.",
      "the engine can't yet do: Whenever one or more Warriors you control attack a player, target creature that player controls becomes a Coward."
@@ -1939,10 +1911,6 @@
     ],
     "Great Train Heist": [
      "the deck check never saw this work: If it's your combat phase, there is an additional combat phase after this phase."
-    ],
-    "Kediss, Emberclaw Familiar": [
-     "the deck check never saw this work: Whenever a commander you control deals combat damage to an opponent, it deals that much damage to each other opponent.",
-     "the engine can't yet do: Whenever a commander you control deals combat damage to an opponent, it deals that much damage to each other opponent."
     ],
     "Magmatic Channeler": [
      "the deck check never saw this work: As long as there are four or more instant and/or sorcery cards in your graveyard, this creature gets +3/+1."
@@ -2063,9 +2031,6 @@
     "Ajani's Presence": [
      "the deck check never saw this work: Strive — This spell costs {2}{W} more to cast for each target beyond the first."
     ],
-    "Fangorn, Tree Shepherd": [
-     "the engine can't yet do: Whenever one or more Treefolk you control attack, add twice that much {G}."
-    ],
     "Kurbis, Harvest Celebrant": [
      "the deck check never saw this work: Remove a +1/+1 counter from Kurbis: Prevent all damage that would be dealt this turn to another target creature with a +1/+1 counter on it."
     ],
@@ -2121,9 +2086,6 @@
   "zada-copy": {
    "hash": "033f95b278329659f3bd52f8b5aa0df0d78ef01c",
    "problems": {
-    "Sokenzan, Crucible of Defiance": [
-     "the engine can't yet do: They gain haste until end of turn."
-    ],
     "Twinflame": [
      "the deck check never saw this work: Strive — This spell costs {2}{R} more to cast for each target beyond the first."
     ]

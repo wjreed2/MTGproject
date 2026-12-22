@@ -203,6 +203,10 @@ function classify(e, rd, w0, at, def, a) {
   const cond = lc(e.condition && e.condition.text);
   const set = (form, extra) => { if (rd.mvIf && form !== 'that' && form !== 'unread') { rd.unread = 'mana value condition: ' + w; form = 'unread'; } rd.form = form; Object.assign(rd, extra || {}); return rd; };   // (T326 mvIf: read for the anaphor only)
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
+  // t326 (Krovikan Vampire, Seraph): "Sacrifice it / the creature when you lose control of this creature" after the ability puts a card
+  // onto the battlefield: a link from this creature to that one (effects.js lose_ctl, Game#emit fireCtlLinks: control lost or it leaves)
+  // (only where the card put there is the dies trigger's own creature: Krovikan Vampire's end-step "that card" comes from a condition not read)
+  if (/^sacrifice (?:it|the creature|that creature) when you lose control of (?:this creature|~)$/.test(w) && a && a.trigger && a.trigger.event === 'dies' && (a.effects || []).some(x => x && x.op === 'reanimate')) return set('lose_ctl', { condRead: true });
   // e3 (Global Ruin): "Each player chooses from the lands they control a land of each basic land type, then sacrifices the rest":
   // each keeps at most one land per basic land type (one land may stand for several), the rest go (effects.js keep_basic_types)
   if (/^each player chooses from the lands they control a land of each basic land type, then sacrifices the rest$/.test(w)) return set('keep_basic_types', { who: 'each_player' });
