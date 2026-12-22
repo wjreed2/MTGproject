@@ -3073,6 +3073,14 @@ row('Furnace Punisher: on op\'s upkeep 2 damage to op unless op controls two or 
   }
 });
 
+row('Unscrupulous Agent: as it enters, target opponent exiles a card from their hand (not a discard: nothing in the graveyard)', () => {
+  const H = mk({ me: ['Unscrupulous Agent'], op: ['Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const og = H.G('op'); H.put('op:Hill Giant', 'hand'); H.put('op:Gray Ogre', 'hand'); const h0 = og.you.hand.length, gy0 = og.you.graveyard.length, x0 = og.you.exile.length;
+  H.put('me:Unscrupulous Agent', 'hand'); H.cast('me:Unscrupulous Agent', { pool: ['B', 'C'] }); H.settle();
+  check('one card from op\'s hand to exile, none to the graveyard', og.you.hand.length === h0 - 1 && og.you.exile.length === x0 + 1 && og.you.graveyard.length === gy0, [og.you.hand.length, og.you.exile.map(o => o.def.name), og.you.graveyard.length - gy0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

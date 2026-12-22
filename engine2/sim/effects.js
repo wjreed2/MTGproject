@@ -2625,6 +2625,7 @@ function discardNow(g, e, ctx, rd) {
     }
     if (k > hand.length || (!picks.length && rd.form !== 'hand' && !rd.upTo && !rd.any && !rd.may)) { couldnt++; couldntWho.push(h); }
     const done = [];
+    if (rd.toExile) { const xs = picks.filter(o => o.zone === 'hand'); for (const o of xs) h.move(o, 'exile'); if (xs.length) g.note(`    ${h.name} exiles ${xs.map(o => o.def.name).join(', ')} from their hand`); by.set(h, []); continue; }   // trip3 (Unscrupulous Agent, read/discard.js toExile): exiled, not discarded
     done.push(...h.discardAll(picks.filter(o => o.zone === 'hand'), { by: g, random: !!rd.random, effect: true }));   // P31d: one batch
     if (done.length) g.note(`    ${h.name} discards ${done.length === 1 ? done[0].def.name : done.length + ' cards'}${rd.random ? ' at random' : ''}`);
     by.set(h, done); all.push(...done);
