@@ -147,6 +147,8 @@ const READ = [
   // c5c34c (Game Over): "if a player's life total is less than or equal to half their starting life total" (any living player)
   // t326 (Fearless Swashbuckler): "if a Pirate and a Vehicle attacked this combat": an attacker of each subtype (one that is both counts for both; here, not in READ_TAIL: a WORDS pattern takes it first)
   [/^if an? ([a-z]+) and an? ([a-z]+) attacked this combat$/, m => (require('./filter').isSub(m[1]) && require('./filter').isSub(m[2]) ? { k: 'atk_subs', subs: [m[1], m[2]] } : null)],
+  // t326 (Aegar, the Freezing Flame): "if a Giant, Wizard, or spell you controlled dealt damage to it this turn": the damaged object's sources this turn
+  [/^if an? ([a-z]+)(?:, ([a-z]+))?,? or spell you controlled dealt damage to it this turn$/, m => { const RF = require('./filter'), subs = [m[1], m[2]].filter(Boolean); return subs.every(x => RF.isSub(x)) ? { k: 'dmg_by_kinds', subs, spell: true } : null; }],
   [/^if a player'?s life total is less than or equal to half their starting life total$/, () => ({ k: 'any_half_life' })],
   [/^(?:(?:if|as long as) )?your life total is less than or equal to half your starting life total$/, () => ({ k: 'half_life' })],   // t326 (Bane, Lord of Darkness)
   // c5c34c (Shilgengar): "If you sacrificed an Angel this way": the creature sacrificed to pay the cost (filter.js sac_sub, as it last existed)

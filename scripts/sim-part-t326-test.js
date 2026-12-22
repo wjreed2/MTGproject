@@ -31760,5 +31760,30 @@ row("Ashiok -11 aimed at op: Hill Giant and Gray Ogre become mine; op2's Centaur
   check('Hill Giant and Gray Ogre mine; Centaur Courser not', mine('Hill Giant') && mine('Gray Ogre') && !mine('Centaur Courser'), [g.bf.map(o => o.def.name), H.log(/Ashiok|control/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (t326 10000-15000, 22 Dec day, batch 69: Aegar, the Freezing Flame)
+console.log("Aegar, the Freezing Flame: an opponent's creature or planeswalker is dealt excess damage, if a Giant, Wizard, or spell you controlled dealt damage to it this turn: draw a card");
+row("Aegar: my Lightning Bolt on op's Gray Ogre (2/2, 1 excess): a card drawn", () => {
+  const H = mk({ me: ['Aegar, the Freezing Flame', 'Lightning Bolt', 'Forest x4'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Aegar, the Freezing Flame'); H.put('op:Gray Ogre');
+  const h0 = g.you.hand.length;
+  H.cast('me:Lightning Bolt', { aim: 'op:Gray Ogre', keepTurn: true }); H.settle();
+  check('drew one (Bolt cast from the library: hand +1)', g.you.hand.length === h0 + 1, [h0, g.you.hand.length, H.log(/Aegar|draw|excess/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Aegar: my Lightning Bolt on op's Centaur Courser (3/3, no excess): no draw", () => {
+  const H = mk({ me: ['Aegar, the Freezing Flame', 'Lightning Bolt', 'Forest x4'], op: ['Centaur Courser'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Aegar, the Freezing Flame'); H.put('op:Centaur Courser');
+  const h0 = g.you.hand.length;
+  H.cast('me:Lightning Bolt', { aim: 'op:Centaur Courser', keepTurn: true }); H.settle();
+  check('no draw', g.you.hand.length === h0, [h0, g.you.hand.length, H.log(/Aegar|draw/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Aegar: op2's Lightning Bolt on op's Gray Ogre (excess, not my source): no draw", () => {
+  const H = mk({ me: ['Aegar, the Freezing Flame'], op: ['Gray Ogre'], op2: ['Lightning Bolt', 'Mountain'] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Aegar, the Freezing Flame'); H.put('op:Gray Ogre');
+  const h0 = g.you.hand.length;
+  H.cast('op2:Lightning Bolt', { aim: 'op:Gray Ogre', keepTurn: true }); H.settle();
+  check('no draw', g.you.hand.length === h0, [h0, g.you.hand.length, H.log(/Aegar|draw/i, 6)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
