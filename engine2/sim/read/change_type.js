@@ -409,6 +409,9 @@ const OPP_TAKE = /(?:^|\. )for as long as (?:this creature|~) remains on the bat
 const EQUIP_MV = /^each noncreature, non-equipment artifact is an equipment with equip \{x\} and "equipped creature gets \+x\/\+0,?" where x is that artifact's mana value\.?$/;
 function readAbility(a, def) {
   if (!a) return;
+  // e3e415 (Prismatic Lace): "becomes the color or colors of your choice": one colour chosen as it resolves (the common case; a set
+  // of several colours is not offered). Read before the clauses are split at "or".
+  if (a && /\bbecomes the colou?r or colou?rs of your choice\b/i.test(String(a.text || ''))) a = Object.assign({}, a, { text: String(a.text).replace(/\bbecomes the colou?r or colou?rs of your choice\b/i, 'becomes the color of your choice') });
   if (a.kind === 'static' && EQUIP_MV.test(lc(a.text).trim())) { const ct = (a.effects || []).filter(x => x && x.op === 'change_type');
     if (ct.length === 1) { put(ct[0], { form: 'shape', scope: { k: 'each', filter: { types: ['artifact'], text: 'noncreature, non-Equipment', all: null }, other: false }, dur: { k: 'static' }, sp: { subs: { add: ['equipment'], kind: 'artifact' }, equipMv: true, harm: false, quoted: null }, _t: (a.text || '').length }); return; } }
   // trip3 (Tempting Licid; the Licids, Tempest): "{G}, {T}: This creature loses this ability and becomes an Aura enchantment with enchant

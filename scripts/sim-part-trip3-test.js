@@ -3981,6 +3981,16 @@ row("Dismantle on op's Steel Overseer with three +1/+1 counters: three charge co
   }
 });
 
+row('Prismatic Lace on my red Hill Giant: it becomes the chosen colour, and stays that colour past the turn', () => {
+  const H = mk({ me: ['Prismatic Lace', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const hg = H.put('me:Hill Giant'); H.settle(); const T = require('../engine2/sim/table');
+  H.cast('me:Prismatic Lace', { pool: ['U'], aim: hg }); H.settle();
+  const c1 = T.colourNow(hg).join();
+  H.turn('op', {}); H.settle();
+  check('a single new colour, not red; it lasts', c1.length === 1 && c1 !== 'R' && T.colourNow(hg).join() === c1, [c1, T.colourNow(hg), H.log(/Lace/, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
