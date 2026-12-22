@@ -3646,6 +3646,18 @@ row('Sundering Stroke: {6}{R} divides 7 among op, its Hill Giant and Gray Ogre; 
   }
 });
 
+row('Cathedral of Serra / Adventurers\' Guildhouse: my two legendaries of its colour attack in a band; op Hill Giant blocks one, both are blocked, I divide its 3', () => {
+  for (const [land, a1, a2] of [['Cathedral of Serra', 'Isamaru, Hound of Konda', 'Thalia, Guardian of Thraben'], ["Adventurers' Guildhouse", 'Marwyn, the Nurturer', 'Yisan, the Wanderer Bard']]) {
+    const H = mk({ me: [land, a1, a2], op: ['Hill Giant'], op2: [] }, { ai: true, cards }); const g = H.G('me'), og = H.G('op');
+    H.put('me:' + land); const x = H.put('me:' + a1), y = H.put('me:' + a2); x.sick = false; y.sick = false; H.put('op:Hill Giant'); H.settle();
+    check(land + ': each legendary has the keyword', g.chars(x).keywords.has('bands with other legendary') && g.chars(y).keywords.has('bands with other legendary'), [[...g.chars(x).keywords]]);
+    const l0 = og.you.life;
+    H.turn('me', { attack: [['me:' + a1, 'op'], ['me:' + a2, 'op']], blocks: { 'op:Hill Giant': 'me:' + a1 } });
+    check(land + ': a band, blocked as one (op takes nothing), the Giant\'s damage divided by me', H.log(/attack in a band \(bands with other legendary creatures\)/).length === 1 && og.you.life === l0 && H.log(/divides Hill Giant's 3 damage \(banding\)/).length === 1, [l0 - og.you.life, H.log(/band|divides|damage/, 8)]);
+    check(land + ': no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

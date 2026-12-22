@@ -8430,6 +8430,15 @@ class Game {
       this.combat.bands.push(band);
       this.note(`  ${band.map(o => o.def.name).join(', ')} attack in a band`);
     }
+    // (e3 "bands with other legendary creatures", 702.22c: every legendary creature attacking that player, when one of them has it,
+    // in one band; never a creature already in a banding band)
+    const leg = o => !!(o.def.supertypes && o.def.supertypes.has('legendary')), inBand = o => this.combat.bands.some(b => b.includes(o));
+    const legP = new Map(); for (const o of attackers) { if (!this.isCreature(o) || !leg(o) || !at(o) || walker(o) || inBand(o)) continue; const p = at(o); if (!legP.has(p)) legP.set(p, []); legP.get(p).push(o); }
+    for (const [, ls] of legP) {
+      if (ls.length < 2 || !ls.some(o => this.chars(o).keywords.has('bands with other legendary'))) continue;
+      this.combat.bands.push(ls);
+      this.note(`  ${ls.map(o => o.def.name).join(', ')} attack in a band (bands with other legendary creatures)`);
+    }
   }
   /** trip3 (banding): the band `o` attacks in this combat, or null. */
   bandOf(o) { const c = this.combat; return (c && c.bands && c.bands.find(b => b.includes(o))) || null; }

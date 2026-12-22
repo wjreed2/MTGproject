@@ -1355,7 +1355,8 @@ class Table {
     // trip3 (banding, 702.22k): blocking a creature with banding, its damage is divided by the attacking player (bandSplit: as few
     // of theirs die as can be)
     const ag = this.games.find(h => h.bf.includes(atts[0]));
-    if (ag && atts.some(a => ag.chars(a).keywords.has('banding'))) {
+    const legBand = ag && atts.length > 1 && atts.every(a => a.def.supertypes && a.def.supertypes.has('legendary')) && atts.some(a => ag.chars(a).keywords.has('bands with other legendary'));   // (e3: bands with other legendary creatures)
+    if (ag && (legBand || atts.some(a => ag.chars(a).keywords.has('banding')))) {
       const parts = bandSplit(ag, atts, power, true);
       const map = new Map(atts.map((a, i) => [a, parts[i]]));
       if (apply && !(b.blockSplit && b.blockSplit.key === key)) { b.blockSplit = { key, map }; ag.note(`    ${ag.name} divides ${b.def.name}'s ${power} damage (banding): ${atts.map((a, i) => a.def.name + ' ' + parts[i]).join(', ')}`); }
@@ -1618,7 +1619,7 @@ class Table {
         // trip3 (banding, 702.22j): blocked by a creature with banding, the attacker's damage is divided among its blockers by the
         // defending player (bandSplit: as few of theirs die as can be); with trample each still takes lethal damage before any goes
         // through (702.19c), so that order stands
-        const defBand = !ak.has('trample') && live.length > 1 && live.some(x => x.k.has('banding'));
+        const defBand = !ak.has('trample') && live.length > 1 && (live.some(x => x.k.has('banding')) || (live.every(x => x.b.def.supertypes && x.b.def.supertypes.has('legendary')) && live.some(x => x.k.has('bands with other legendary'))));   // (e3: or legendary blockers, one with "bands with other legendary creatures")
         const gives = defBand ? bandSplit(dg, live.map(x => x.b), power, false, live.map(x => ({ t: x.t, dmg: x.dmg, dt: ak.has('deathtouch') }))) : null;
         if (defBand && apply && first === strikesFirst(ak)) dg.note(`    ${dg.name} divides ${att.def.name}'s ${power} damage (banding): ${live.map((x, i) => x.b.def.name + ' ' + gives[i]).join(', ')}`);
         live.forEach((x, i) => {
