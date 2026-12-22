@@ -4025,6 +4025,17 @@ row('Starfleet Communicator: casting it makes a token copy; with one on Gray Ogr
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row("Lethal Exploit on op's Craw Wurm (6/4): with no modified creature it is 4/2; with two of mine countered it gets -4/-4 and dies", () => {
+  for (const n of [0, 2]) {
+    const H = mk({ me: ['Lethal Exploit', 'Gray Ogre', 'Llanowar Elves'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards }); const g = H.G('me'), og = H.G('op');
+    const go = H.put('me:Gray Ogre'), le = H.put('me:Llanowar Elves'); if (n) { go.counters = { '+1/+1': 1 }; le.counters = { '+1/+1': 1 }; } g.dirty();
+    const cw = H.put('op:Craw Wurm'); H.settle();
+    H.cast('me:Lethal Exploit', { pool: ['B', 'C'], aim: cw }); H.settle();
+    check(n ? 'two modified: the Wurm dies' : 'none modified: 4/2', n ? cw.zone === 'graveyard' : cw.zone === 'battlefield' && og.chars(cw).toughness === 2, [cw.zone, H.log(/Exploit|gets/, 4)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

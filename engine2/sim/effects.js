@@ -6397,6 +6397,16 @@ const OPS = {
         g.sba(); g.table.settle();
         return victims.length > 0;
       }
+      // e3e415 (Lethal Exploit): "It gets an additional -1/-1 …" after "Target creature gets -2/-2 …": no target of its own, the creature
+      // the pump before it aimed at (still there)
+      if (!e.target && rd.targetWord && ctx.prevEff && ctx.prevEff.op === 'pump' && ctx.picked && ctx.picked.get(ctx.prevEff)) {
+        if (ctx.announcing) return false;
+        const its = [].concat(ctx.picked.get(ctx.prevEff) || []).filter(o => o && o.def && o.zone === 'battlefield' && (o.home || g).isCreature(o));
+        if (!p && !t) return its.length > 0;
+        for (const o of its) { put(o); g.note(`    ${(o.home || g).name}'s ${o.def.name} gets ${p}/${t}`); }
+        if (its.length) { g.sba(); g.table.settle(); }
+        return its.length > 0;
+      }
       if (f.controller !== 'you' && ((e.target && e.target.n_targets) || rd.targetWord)) {
         const picks = chosen(g, e, ctx, () => {
           const cands = g.foreignBf().filter(o => hit(o) && !hexBars(g, o) && !g.hasKw(o, 'shroud'));

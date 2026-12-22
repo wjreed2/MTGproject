@@ -1651,6 +1651,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'storedMode') { const o = (ctx && (ctx.obj || ctx.src)) || null; const ds = (o && o.storedDice) || []; const c = new Map(); for (const d of ds) c.set(d, (c.get(d) || 0) + 1); return ds.length ? Math.max(...c.values()) : 0; }   // T326 (Centaur of Attention)
   if (r.what === 'notedMax') { const o = (ctx && (ctx.obj || ctx.src)) || null; const k = g.table && g.table.turnId ? g.table.turnId() : g.turnKey; return o && o.noted && o.noted.k === k ? o.noted.max : 0; }   // T326 (Bell Borca: Game#noteExiled)
   if (r.what === 'colorsIt') { const o = ctx && ctx.obj; return o && o.def ? new Set(((o.home || g).chars(o).colors || o.def.colors || [])).size : 0; }   // T326 (Jared Carthalion)
+  if (r.what === 'castModN') { const sp = [ctx && ctx.src, ctx && ctx.spell].find(x => x && x.castModN != null); return sp ? sp.castModN : 0; }   // e3e415 (Lethal Exploit; Game#cast)
   if (r.what === 'attachedSubN') {   // e3e415 (Starfleet Communicator; read/amount.js)
     const me = ctx && (ctx.src || ctx.obj), h = (me && me.home) || g, all = h.table ? h.table.games.flatMap(x => x.bf) : h.bf;
     return h.bf.filter(o => o !== me && o.zone === 'battlefield' && !o.phasedOut && (o.home || h) === h && h.isCreature(o) && all.some(x => x.attachedTo === o && x.zone === 'battlefield' && hasSub(x.home || h, x, r.sub))).length;

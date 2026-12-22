@@ -8955,6 +8955,9 @@ class Game {
     // T101: "the greatest power among creatures you controlled as you cast this spell" (Lifestream's Blessing): the creatures'
     // values as the spell is cast (read/amount.js among 'castCreatures', filter.js quantity), not as it resolves
     obj.castCreatures = /\bcreatures you control(?:led)? as you cast this spell\b/i.test(d.text || '') ? this.bf.filter(o => o !== obj && this.isCreature(o)).map(o => { const ch = this.chars(o); return { power: ch.power, toughness: ch.toughness, mv: o.def.mv || 0 }; }) : null;
+    // e3e415 (Lethal Exploit): "for each modified creature you controlled as you cast this spell" (700.9: a counter on it, or an
+    // Equipment / Aura attached to it): how many as it is cast (read/amount.js castModN, filter.js ownAmount)
+    obj.castModN = /\bfor each modified creature you controlled as you cast this spell\b/i.test(d.text || '') ? this.bf.filter(o => o !== obj && o.zone === 'battlefield' && (o.home || this) === this && this.isCreature(o) && ((!!o.counters && Object.values(o.counters).some(v => v > 0)) || this.bf.some(x => x.attachedTo === o && (x.def.isEquipment || x.def.isAura)))).length : undefined;
     // Gift: "You may promise an opponent a gift as you cast this spell" — the pilot (or the person) decides here.
     obj.gift = false;
     { const gi = (d.additional || []).find(ac => /^gift\b/i.test(ac.text || ''));

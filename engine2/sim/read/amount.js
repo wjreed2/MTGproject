@@ -413,6 +413,7 @@ function family(s) {
   if (/^the greatest amount of damage dealt by a source to a permanent or player this turn$/.test(s)) return { what: 'maxDmgTurn' };
   // e3e415 (Starfleet Communicator): "the number of other creatures you control with a Communicator attached to them": a subtype of the
   // permanents attached to them (filter.js ownAmount; "other": not the creature whose ability it is)
+  if (/^(?:for each|the number of) modified creatures? you controlled as you cast this spell$/.test(s)) return { what: 'castModN' };   // e3e415 (Lethal Exploit: Game#cast obj.castModN)
   { const am = /^the number of other creatures you control with an? ([a-z]+) attached to them$/.exec(s); if (am) return { what: 'attachedSubN', sub: am[1] }; }
   if (/^the highest life total among (?:your )?opponents$/.test(s)) return { what: 'lifeMax', opp: true };   // T216: Malignus (living opponents only)
   // ("other attacking creatures": T22's reading below, other than the source)
@@ -1126,7 +1127,7 @@ const OWN = [
   r => (r.what === 'count' && (r.count === 'pp' || r.count === 'named' || r.count === 'distinct')) || r.what === 'colours' || (r.what === 'sum' && !r.unread),   // T47 (filter.js ownAmount)
   r => !!r.t22,   // T22 (filter.js ownAmount)
   r => r.what === 'dmgTurn' || r.what === 'diceDistinct',   // T220 (filter.js ownAmount)
-  r => r.what === 'attachedSubN' || r.what === 'maxDmgTurn' || r.what === 'colorsIt' || r.what === 'dealtWay' || r.what === 'notedMax' || r.what === 'storedMode',   // T326 (filter.js ownAmount)
+  r => r.what === 'attachedSubN' || r.what === 'castModN' || r.what === 'maxDmgTurn' || r.what === 'colorsIt' || r.what === 'dealtWay' || r.what === 'notedMax' || r.what === 'storedMode',   // T326 (filter.js ownAmount)
   r => r.what === 'lifeMax' || (r.what === 'count' && (r.count === 'libSize' || r.count === 'attackingYou')) || (r.what === 'among' && r.attacking),   // T21
   r => r.what === 'castMv',   // T6
   r => r.what === 'castMaxMv',   // T326
