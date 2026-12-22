@@ -12265,6 +12265,16 @@ const OPS = {
       g.note(`    ${blk.def.name} must block ${att.def.name} this turn if able`); g.table.crossDirty = true;
       return true;
     }
+    if (rd.form === 'block_req' && rd.blockReq === 'all_att') {   // c5 (Blaze of Glory, read/restriction.js): the earlier effect's target must block each creature attacking now
+      if (ctx.announcing) return false;
+      const pk = e._pickOf, pkey = pk && ctx.picked ? (ctx.picked.has(pk) ? pk : [...ctx.picked.keys()].find(k => k && k !== e && k.op === pk.op && JSON.stringify(k.target) === JSON.stringify(pk.target))) : null;
+      const blk = ((pkey && ctx.picked.get(pkey)) || []).find(x => x && x.zone === 'battlefield' && legalTarget(g, x, ctx));
+      if (!blk || !g.table) return false;
+      const atts = g.table.games.flatMap(h => h.bf.filter(o => o.attacking && o !== blk));
+      for (const att of atts) { const m = { blockReq: true, until: 'eot', src: cardName(ctx) }; Object.defineProperty(m, 'att', { value: att, enumerable: false }); (blk.home || g).addMod(blk, m); }
+      if (atts.length) { g.note(`    ${blk.def.name} must block each attacking creature this turn if able (${atts.length})`); g.table.crossDirty = true; }
+      return atts.length > 0;
+    }
     if (rd.form === 'block_req') {
       let att = null;
       if (rd.blockReq === 'prev') {

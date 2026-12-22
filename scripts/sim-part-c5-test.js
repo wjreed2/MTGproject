@@ -4078,5 +4078,26 @@ row("Mythos of Vadrok without {W}{U} (paid {R}{R} and two colourless): only the 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Blaze of Glory: cast during combat before blockers: target creature defending player controls can block any number of creatures this turn; it blocks each attacking creature this turn if able");
+row("Blaze of Glory: op attacks me with two Llanowar Elves, casts it on my Hill Giant: block any number, and a requirement to block each Elves", () => {
+  const H = mk({ me: ['Hill Giant', 'Plains x20'], op: ['Blaze of Glory', 'Llanowar Elves x2', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const hg = H.put('me:Hill Giant'), b1 = H.put('op:Llanowar Elves'), b2 = H.put('op:Llanowar Elves');
+  H.t.active = op; for (const x of H.t.games) x.phase = x === op ? 'combat' : 'opp';
+  op.combat = { attackers: [b1, b2], declared: [b1, b2], index: 1 }; for (const b of [b1, b2]) { b.attacking = true; b.defending = { turn: H.t.turnId(), game: g }; }
+  H.cast('op:Blaze of Glory', { pool: ['W'], aim: hg, keepTurn: true });
+  const reqs = H.t.blockReqs(g, hg);
+  check('Hill Giant: block_any; must block both Elves', g.chars(hg).keywords.has('block_any') && reqs.length === 2 && reqs.every(r => [b1, b2].includes(r.a)), [[...g.chars(hg).keywords], reqs.length, H.log(/Blaze|block/, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Blaze of Glory: not castable in a main phase (only during combat before blockers)", () => {
+  const H = mk({ me: ['Blaze of Glory', 'Plains x20'], op: ['Hill Giant', 'Forest x20'], op2: [] }, { ai: true, cards });
+  H.put('op:Hill Giant'); myTurn(H);
+  const r = H.cast('me:Blaze of Glory', { pool: ['W'] });
+  check('not cast', r === null, r && r.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
