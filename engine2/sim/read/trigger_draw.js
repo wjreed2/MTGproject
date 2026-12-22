@@ -7,7 +7,8 @@
 // an opponent's draw arrives forwarded (Table#forward) as controller 'opp'.
 //
 //   rd = {
-//     whose     'you' | 'opp' | 'any' | 'enchanted' (enchanted player / opponent)
+//     whose     'you' | 'opp' | 'any' | 'enchanted' (enchanted player / opponent) | 'chosen' (src.chosenPlayer)
+//     chosenName  "a card with the chosen name" (src.chosenName, the drawn card evt.obj)
 //     nth       [N, ...]: the Nth card that player draws this turn ("your second card each turn", "first or second")
 //     exceptDS  "except the first one they draw in each of their draw steps": not the draw step's own draw
 //     onlyDS    "your first card during each of your draw steps": only the draw step's own draw
@@ -33,7 +34,7 @@ function headOf(text, def) {
   }
   return null;
 }
-const WHO = [[/^you$/, 'you'], [/^an opponent$/, 'opp'], [/^a player$/, 'any'], [/^enchanted (?:player|opponent)$/, 'enchanted']];
+const WHO = [[/^you$/, 'you'], [/^an opponent$/, 'opp'], [/^a player$/, 'any'], [/^enchanted (?:player|opponent)$/, 'enchanted'], [/^the chosen player$/, 'chosen']];   // (T326 Booby Trap: 'chosen', src.chosenPlayer)
 
 function readHead(text, def) {
   const h = headOf(text, def);
@@ -41,7 +42,7 @@ function readHead(text, def) {
   // T99: "an opponent who controls an artifact named Wedding Ring" (the drawer controls such a permanent as it draws: fits)
   let named = null;
   const hn = /^an opponent who controls an? (artifact|creature|enchantment|land|permanent) named ([a-z0-9~][a-z0-9 ,'~-]*?) (draws? .+)$/.exec(h);
-  const m = hn ? [h, 'an opponent', hn[3].replace(/^draws? /, '')] : /^(you|an opponent|a player|enchanted player|enchanted opponent) draws? (.+)$/.exec(h);
+  const m = hn ? [h, 'an opponent', hn[3].replace(/^draws? /, '')] : /^(you|an opponent|a player|enchanted player|enchanted opponent|the chosen player) draws? (.+)$/.exec(h);
   if (hn) named = { type: hn[1], name: hn[2].trim() };
   if (!m) return { unread: h };
   const rd = {};
@@ -51,6 +52,7 @@ function readHead(text, def) {
   if ((x = / during (your|an opponent's|their) turn$/.exec(r))) { rd.during = x[1] === 'your' ? 'your_turn' : x[1] === 'their' ? 'their_turn' : 'opp_turn'; r = r.slice(0, x.index); }
   if (/ except the first one (?:you|they) draw in each of (?:your|their) draw steps$/.test(r)) { rd.exceptDS = true; r = r.replace(/ except the first one .*$/, ''); }
   if (r === 'a card') { /* plain */ }
+  else if (r === 'a card with the chosen name' && rd.whose === 'chosen') rd.chosenName = true;   // T326 (Booby Trap): src.chosenName
   else if ((x = /^(?:your|their) ([a-z]+)(?: or ([a-z]+))? card (?:each turn|in a turn|this turn)$/.exec(r)) && ORD[x[1]] && (!x[2] || ORD[x[2]])) rd.nth = [ORD[x[1]]].concat(x[2] ? [ORD[x[2]]] : []);
   else if ((x = /^(?:your|their) ([a-z]+) card$/.exec(r)) && ORD[x[1]] && rd.during === 'their_turn') rd.nth = [ORD[x[1]]];      // "a player draws their second card during their turn"
   else if (/^your first card during each of your draw steps$/.test(r)) rd.onlyDS = true;
@@ -100,6 +102,8 @@ function fits(G, rd, evt, src) {
   if (rd.whose === 'you' && !mine) return false;
   if (rd.whose === 'opp' && mine) return false;
   if (rd.whose === 'enchanted' && !(src.enchantsPlayer && src.enchantsPlayer === drawer)) return false;
+  if (rd.whose === 'chosen') { const cp = src && src.chosenPlayer, cg = cp && (cp.game || cp); if (!cg || cg !== drawer) return false; }   // T326 (Booby Trap)
+  if (rd.chosenName && !(src && src.chosenName && evt.obj && evt.obj.def && String((evt.obj.frontDef || evt.obj.def).name).split(' // ').includes(src.chosenName))) return false;
   if (rd.ctlNamed && !ctlNamedFits(drawer, rd.ctlNamed, src)) return false;   // T99
   if (rd.nth && !rd.nth.includes(evt.index)) return false;
   if (rd.exceptDS && evt.drawStep) return false;

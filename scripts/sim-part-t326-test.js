@@ -29203,5 +29203,34 @@ row('Case of the Stashed Skeleton solves at my end step: the Auditor triggers; P
   check('Pacifism in hand (the solve trigger)', pc.zone === 'hand', [pc.zone, H.log(/Auditor|Pacifism|solved/i, 8)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Booby Trap: "As this artifact enters, choose an opponent and a card name other than a basic land card name. / The chosen player reveals
+// each card they draw. / When the chosen player draws a card with the chosen name, sacrifice this artifact. If you do, this artifact deals
+// 10 damage to that player." (read/choose.js: both choices, Game#_entered obj.chosenPlayer / chosenName; read/trigger_draw.js whose 'chosen' +
+// chosenName; read/reveal.js: the reveal is information, the trigger's))
+console.log('Booby Trap: the chosen opponent drawing the chosen name takes 10');
+const bt = () => {
+  const H = mk({ me: ['Booby Trap'], op: ['Lightning Bolt', 'Gray Ogre', 'Hill Giant'], op2: ['Lightning Bolt', 'Gray Ogre'] }, { ai: true, cards }); const g = H.G('me'), og = H.G('op'), o2 = H.G('op2');
+  g.pilot.chooseCardName = () => 'Lightning Bolt'; g.pilot.chooseDamagedPlayer = (gg, seats) => seats.find(s => (s.game || s) === og) || seats[0];
+  H.cast('me:Booby Trap', { pool: ['C', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+  const trap = g.bf.find(o => o.def.name === 'Booby Trap');
+  return { H, g, og, o2, trap };
+};
+const toTop = (h, H, ref) => { const o = H.find(ref); if (o.zone !== 'library') h.move(o, 'library'); const L = h.you.library; L.splice(L.indexOf(o), 1); L.unshift(o); return o; };
+row("op chosen, Lightning Bolt named: op draws the Bolt; the trap is sacrificed and op takes 10", () => {
+  const { H, g, og, trap } = bt();
+  check('chose op and Lightning Bolt', !!trap && (trap.chosenPlayer && (trap.chosenPlayer.game || trap.chosenPlayer)) === og && trap.chosenName === 'Lightning Bolt', [trap && trap.chosenName, H.log(/Booby Trap/, 4)]);
+  const l0 = og.you.life; toTop(og, H, 'op:Lightning Bolt');
+  H.turn('op', {});
+  check('Booby Trap sacrificed', trap.zone === 'graveyard', [trap.zone, H.log(/Booby|10 damage/i, 6)]);
+  check('op took 10', og.you.life <= l0 - 10, [l0, og.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('op draws Gray Ogre: nothing; op2 (not chosen) draws a Lightning Bolt: nothing', () => {
+  const { H, og, o2, trap } = bt();
+  const l0 = og.you.life, l2 = o2.you.life; toTop(og, H, 'op:Gray Ogre'); toTop(o2, H, 'op2:Lightning Bolt');
+  H.turn('op', {}); H.turn('op2', {});
+  check('the trap stays; nobody took 10', trap.zone === 'battlefield' && og.you.life > l0 - 10 && o2.you.life > l2 - 10, [trap.zone, l0 - og.you.life, l2 - o2.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
