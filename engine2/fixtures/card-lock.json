@@ -1233,9 +1233,6 @@
     "Jolly Gerbils": [
      "the deck check never saw this work: Whenever you give a gift, draw a card."
     ],
-    "Steelburr Champion": [
-     "the engine can't yet do: Offspring {1}{W} (You may pay an additional {1}{W} as you cast this spell. If you do, when this creature enters, create a 1/1 token copy of it.) Vigilance Whenever an opponent casts a noncreature spell, put a +1/+1 counter on this creature."
-    ],
     "Tempt with Discovery": [
      "the deck check never saw this work: Each opponent may search their library for a land card and put it onto the battlefield.",
      "the deck check never saw this work: For each opponent who searches a library this way, search your library for a land card and put it onto the battlefield.",
@@ -1322,9 +1319,6 @@
     ],
     "Colfenor's Urn": [
      "the deck check never saw this work: At the beginning of the end step, if three or more cards have been exiled with this artifact, sacrifice it."
-    ],
-    "Sidar Kondo of Jamuraa": [
-     "the engine can't yet do: Flanking (Whenever a creature without flanking blocks this creature, the blocking creature gets -1/-1 until end of turn.) Creatures your opponents control without flying or reach can't block creatures with power 2 or less. Partner (You can have two commanders if both have partner.)"
     ]
    }
   },
@@ -1418,9 +1412,6 @@
     "Salt Road Ambushers": [
      "the deck check never saw this work: Whenever another permanent you control is turned face up, if it's a creature, put two +1/+1 counters on it."
     ],
-    "Sidar Kondo of Jamuraa": [
-     "the engine can't yet do: Flanking (Whenever a creature without flanking blocks this creature, the blocking creature gets -1/-1 until end of turn.) Creatures your opponents control without flying or reach can't block creatures with power 2 or less. Partner (You can have two commanders if both have partner.)"
-    ],
     "Temur War Shaman": [
      "the deck check never saw this work: Whenever a permanent you control is turned face up, if it's a creature, you may have it fight target creature you don't control."
     ],
@@ -1468,9 +1459,6 @@
   "precon-lathril-elves": {
    "hash": "21e239bd510e611a8a661c229945d05cf593ce87",
    "problems": {
-    "Cultivator of Blades": [
-     "the engine can't yet do: Fabricate 2 (When this creature enters, put two +1/+1 counters on it or create two 1/1 colorless Servo artifact creature tokens.) Whenever this creature attacks, you may have other attacking creatures get +X/+X until end of turn, where X is this creature's power."
-    ],
     "Masked Admirers": [
      "the deck check never saw this work: Whenever you cast a creature spell, you may pay {G}{G}."
     ],

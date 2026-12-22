@@ -396,6 +396,11 @@ function read(e, a, def, where, ptext, prev) {
   if (prev && /^put (?:a|an|one|two|three|four|\d+) [^.]*?counters? on it$/.test(t) && prev.target && prev.target.n_targets === 1 && !prev.target.up_to && prev.target.object && /\btarget\b/.test(lc(prev.text))
     && e.target && e.target.who === 'any' && e.target.n_targets === 1) { rd.anaphor = 'prev'; Object.defineProperty(rd, 'prevE', { value: prev, enumerable: false, configurable: true }); }
 
+  // c5c34c (Splash Lasher "tap up to one target creature and put a stun counter on it"): the data gave the wordless counter a target
+  // of its own (the AI tapped one creature and stunned another); "it" is the up-to-one target of the tap before it (none: no counter)
+  if (!rd.anaphor && prev && prev.op === 'tap' && !t && prev.target && prev.target.n_targets === 1 && prev.target.up_to && e.target && e.target.who === 'any' && e.target.n_targets === 1
+    && JSON.stringify(e.target.object || null) === JSON.stringify(prev.target.object || null) && /\btap up to one target [^.]*?\band put an? [^.]*?counters? on it\b/i.test(String((a && a.text) || ''))) { rd.anaphor = 'prev'; Object.defineProperty(rd, 'prevE', { value: prev, enumerable: false, configurable: true }); }
+
   // T145: "for each opponent, tap up to one target … . Put X stun counters on each of those permanents" (Omega): the targets
   // the effect before it chose (ctx.picked), never a target of its own
   if (!rd.anaphor && prev && /^put (?:a|an|one|two|three|x|\d+) [^.]*?counters? on each of those (?:permanents|creatures)$/.test(t) && prev.target && prev.target.n_targets && /\btarget\b/.test(lc(prev.text))

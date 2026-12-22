@@ -135,6 +135,10 @@ const VERIFIED = new Set([
   "Kaslem's Stonetree // Kaslem's Strider",   // trip3: scripts/sim-part-trip3-test.js (its enter look puts a land tapped; craft with a Cave from the graveyard: a 5/5)
   'Jade Seedstones // Jadeheart Attendant', 'U.S.S. Cerritos, Following Up', "Queen's Diamond", 'Susurian Dirgecraft', 'Borg Scout Sphere', 'Tetzin, Gnome Champion // The Golden-Gear Colossus', "K'Vort-Class Raider", 'U.S.S. Stargazer, Here and There', 'Transwarp Hub', 'U.S.S. Voyager, Lone Wanderer', 'Class-F Shuttlecraft', 'U.S.S. Defiant, Mirror Migrant', 'U.S.S. Defiant, Tough Little Ship', 'U.S.S. Enterprise-E, Sovereign', 'U.S.S. Prometheus, Prototype', 'Shuttlecraft Galileo', 'U.S.S. Discovery, at Black Alert',   // trip3: scripts/sim-part-trip3-test.js (craft with a creature card from the graveyard: 7/7, life; station by Craw Wurm, its two Officers)
   'D-7 Battle Cruiser', 'Oberth-Class Starship', 'U.S.S. Excelsior, Cutting Edge',   // trip3: scripts/sim-part-trip3-test.js (station by Craw Wurm, then Gray Ogre; the 3+ Klingon, the enter search / destroy, flying)
+  // c5c34c (rescan-0930): scripts/sim-part-c5-test.js (Kavaron: enters tapped, taps for R, stationed to 12, its Robot / +1/+0 and haste
+  // ability; Larval Scoutlander: the enter sacrifice and two basics tapped, 6 not a creature, 8 a flying creature; Infinite Guideline Station:
+  // two Robots (itself and Alela multicolored), 12 a flying creature, its attack draws two)
+  'Kavaron, Memorial World', 'Larval Scoutlander', 'Infinite Guideline Station',
   'U.S.S. Farragut, Bold Explorer',   // trip3: scripts/sim-part-trip3-test.js (station by Craw Wurm then Gray Ogre: 6, then 8, a 4/4 flying creature; the landfall put, end-step bottom and draw)
   'U.S.S. Enterprise-A, Free Spirit', 'Rescue Skiff',   // picard: scripts/sim-part-picard-test.js (station by tapping, the 6+ / 10+ creature, flying, lifelink)
   'Wedgelight Rammer', 'Lumen-Class Frigate', 'Galvanizing Sawship', 'Uthros Scanship', 'Suurok-Class Science Vessel', 'Atmospheric Greenhouse',

@@ -24040,6 +24040,39 @@ for (const ai of [false, true]) row(`Volo (${ai ? 'AI' : 'person'}): cast Grizzl
   check('drew 2', g.you.hand.length === h0 + 2, [h0, g.you.hand.length, H.log(/Volo|draw/i, 5)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Muad'Dib, Prophet Foretold: Delirium — As long as there are four or more card types among cards in your graveyard, you may play the top card of your library (the ability word before \"As long as\" must not drop the condition)");
+for (const ai of [true, false]) {
+  const who = ai ? 'AI' : 'person';
+  row(`delirium gates the top card, ${who}`, () => {
+    const H = mk({ me: ["Muad'Dib, Prophet Foretold", 'Gray Ogre', 'Hill Giant', 'Lightning Bolt', 'Divination', 'Sol Ring'], op: [], op2: [] }, { ai, cards });
+    H.put("me:Muad'Dib, Prophet Foretold");
+    const g = H.G('me');
+    const can = o => { for (let i = 0; i < 8; i++) g.you.pool.push('WUBRG'); let r = false; try { r = g.castFromOptions().some(x => x.obj === o); } finally { g.you.pool.length = 0; } return r; };
+    const landOnTop = () => { const f = g.you.library.find(o => o.def.name === 'Forest'); g.you.library.splice(g.you.library.indexOf(f), 1); g.you.library.unshift(f); return !!g.topLand(); };
+    const bin = s => { g.move(H.find(s, ['library']), 'graveyard'); };
+    const r = {};
+    H.turn('me', { main1: () => {
+      r.land0 = landOnTop(); r.spell0 = can(top(H, 'me:Gray Ogre'));                                   // empty graveyard
+      bin('me:Lightning Bolt'); bin('me:Divination'); bin('me:Sol Ring');                                // instant, sorcery, artifact: three types
+      r.land3 = landOnTop(); r.spell3 = can(top(H, 'me:Gray Ogre'));
+      bin('me:Hill Giant');                                                                              // creature: four types
+      r.land4 = landOnTop(); r.spell4 = can(top(H, 'me:Gray Ogre'));
+    } });
+    check(`${who}: no card types in the graveyard: neither a land nor a spell from the top`, r.land0 === false && r.spell0 === false, r);
+    check(`${who}: three card types: still neither`, r.land3 === false && r.spell3 === false, r);
+    check(`${who}: four card types: a land may be played and a spell cast from the top`, r.land4 === true && r.spell4 === true, r);
+    check(`${who}: no gaps`, H.skips().length === 0, H.skips());
+  });
+}
+for (const [label, ai, ans, want] of [['AI mills', true, undefined, 1], ['person says yes', false, true, 1], ['person says no', false, false, 0]]) row(`Landfall — you may mill a card: ${label}`, () => {
+  const H = mk({ me: ["Muad'Dib, Prophet Foretold", 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai, cards });
+  H.put("me:Muad'Dib, Prophet Foretold");
+  const g = H.G('me'); if (ans !== undefined) H.ans.may = ans;
+  let gy0 = null, gy1 = null;
+  H.turn('me', { main1: () => { gy0 = g.you.graveyard.length; H.put('me:Forest'); }, main2: () => { gy1 = g.you.graveyard.length; } });
+  check(`${label}: ${want} card milled when the land entered`, gy1 - gy0 === want, [gy0, gy1, H.asked, H.log(/Muad|mill/i, 5)]);
+  check(`${label}: no gaps`, H.skips().length === 0, H.skips());
+});
 // (Activated Sleeper: "You may have this creature enter as a copy of any creature card in a graveyard that was put there from the
 // battlefield this turn, except it's a Phyrexian in addition to its other types." (read/copy_permanent.js gyBf; Game#_entered: gyFromBf))
 console.log('Activated Sleeper: enters as a copy of a creature card that died this turn, a Phyrexian too; not of one that died earlier or was discarded');

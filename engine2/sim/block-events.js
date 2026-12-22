@@ -230,6 +230,8 @@ const VERIFIED = new Set([
   'Wall of Frost', 'Jareth, Leonine Titan', 'Ichorclaw Myr', 'Engulfing Slagwurm', 'Infiltration Lens', 'Grazilaxx, Illithid Scholar',
   'Goblin Cadets', 'Gorgon Recluse', 'Elder Gargaroth', 'Liberty Prime, Recharged', 'Wand of Orcus', "Smuggler's Copter", 'Tide of War',
   'Mana-Charged Dragon',
+  // c5c34c (rescan-0930): flanking on a reach blocker (Giant Spider, -1/-1), and its no-flying-or-reach can't-block on power 2 or less: scripts/sim-part-c5-test.js
+  'Sidar Kondo of Jamuraa',
   // trip3: scripts/sim-part-trip3-test.js (bushido 2 as it blocks; {2}: regenerate target Samurai / bushido 1 blocking, flash /
   // bushido 2 blocked, attacks each combat)
   'Isao, Enlightened Bushi', 'Silverstorm Samurai', 'Battle-Mad Ronin',
