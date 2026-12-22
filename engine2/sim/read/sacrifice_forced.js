@@ -235,6 +235,9 @@ function classify(e, rd, w0, at, def, a) {
   // c5 (Tectonic Hellion): "Whenever this creature attacks, each player who controls the most lands sacrifices two lands of their
   // choice": only those players, counted as it resolves (effects.js rd.mostLands)
   if (/^(?:whenever this creature attacks, )?each player who controls the most lands sacrifices two lands of their choice$/.test(w)) return set('choose', { who: 'each_player', n: 2, any: false, half: null, f: { types: ['land'], controller: null }, mostLands: true, condRead: true });
+  // c5c34c (Natural Balance): "Each player who controls six or more lands chooses five lands they control and sacrifices the rest.": each
+  // player keeps five lands (one with five or fewer keeps them all, so the condition is the keep's own: condRead)
+  if (/^chooses five lands they control and sacrifices the rest\.?$/.test(w) && /^each player who controls six or more lands chooses five lands they control and sacrifices the rest\. each player who controls four or fewer lands may search\b/.test(at.trim()) && e.condition && /^each player who controls six or more lands$/i.test(String(e.condition.text || '').trim())) return set('rest', { who: 'each_player', keep: { n: 5 }, f: { types: ['land'] }, condRead: true });
   if (/^each player who tapped a land for mana this turn sacrifices a land of their choice$/.test(w)) return set('choose', { who: 'each_player', n: 1, any: false, half: null, f: { types: ['land'], controller: null }, landMana: true, condRead: true });
   // T326 (Greed's Gambit): "… you discard a card, lose 2 life, and sacrifice a creature" / "you discard three cards, lose 6
   // life, and sacrifice three creatures": the sacrifice is the list's last part (the discard and the life loss are their own effects)

@@ -92,6 +92,13 @@ function readHead(text, def, ev) {
     Object.defineProperty(rd, 'head', { value: h, enumerable: false, configurable: true });
     return rd;
   }
+  // c5c34c (Agent Maria Hill): "Whenever ~ becomes tapped to pay a teamwork cost": Game#cast emits 'teamwork_tap' { obj } for each creature
+  // it taps for a spell's teamwork (read/cost.js opt_kw 'teamwork')
+  if (ev === 'becomes_tapped' && /^(?:this creature|~) becomes tapped to pay a teamwork cost$/.test(r)) {
+    rd.self = true; rd.hear = ['teamwork_tap'];
+    Object.defineProperty(rd, 'head', { value: h, enumerable: false, configurable: true });
+    return rd;
+  }
   // trip3 (Stubborn Burrowfiend): "Whenever this creature becomes saddled for the first time each turn": Game#saddle emits 'saddled'
   // only the first time this permanent is saddled in a turn
   if (ev === 'becomes_tapped' && /^(?:this creature|~) becomes saddled for the first time each turn$/.test(r)) {
@@ -210,6 +217,7 @@ function fits(G, rd, evt, src, F, event) {
   if (!rd.hear.includes(event)) return false;
   if (event === 'etb' || event === 'ltb') return evt.obj === src;
   if (event === 'saddled') return !!rd.saddled && evt.obj === src;
+  if (event === 'teamwork_tap') return evt.obj === src;   // c5c34c (Agent Maria Hill)
   if (event === 'crews') return !!rd.crews && evt.crewer === src && (evt.kind === 'crew' || rd.crews.saddle) && (!rd.crews.main || (/^main/.test(G.phase || '') && (!G.table || G.table.active === G)));
   const o = evt.obj, H = (o && o.home) || G;
   if (rd.by === 'you' && H !== G) return false;

@@ -225,6 +225,8 @@ function synth(g, src, rec) {
 
 // Cards whose block abilities a kernel scenario has played sentence by sentence (scripts/sim-playtest-ev2-test.js).
 const VERIFIED = new Set([
+  // c5c34c: flanking on a blocker (it dies as a 1/1), its regeneration replacement, and the opponents-only {2}: scripts/sim-part-c5-test.js
+  'Knight of the Holy Nimbus',
   'Wall of Frost', 'Jareth, Leonine Titan', 'Ichorclaw Myr', 'Engulfing Slagwurm', 'Infiltration Lens', 'Grazilaxx, Illithid Scholar',
   'Goblin Cadets', 'Gorgon Recluse', 'Elder Gargaroth', 'Liberty Prime, Recharged', 'Wand of Orcus', "Smuggler's Copter", 'Tide of War',
   'Mana-Charged Dragon',

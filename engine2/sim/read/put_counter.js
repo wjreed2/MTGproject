@@ -208,6 +208,10 @@ function read(e, a, def, where, ptext, prev) {
   if (e.condition && /^at the beginning of each of your draw steps, for as long as (?:this creature|~) remains tapped$/.test(lc(String(e.condition.text || '').trim()).replace(/[.,]$/, '')) && e.counter_kind && (!t0 || /^put an? \S+ counter on that creature$/.test(t0)) && /\bat the beginning of each of your draw steps, put an? \S+ counter on that creature\b/.test(lc(at))) {
     rd.form = 'drain_draw'; rd.kind = lc(e.counter_kind); rd.condRead = true; return rd;
   }
+  // c5c34c (Takklemaggot): "At the beginning of the upkeep of enchanted creature's controller, put a -0/-1 counter on that creature.": the
+  // creature it enchants (effects.js counterOnto 'host')
+  if (a && a.kind === 'triggered' && /^at the beginning of the upkeep of enchanted creature'?s controller, put an? [^ ]+ counter on that creature\.?$/.test(lc(a.text || '').trim()) && e.target && e.target.object && /^that creature$/i.test(String(e.target.object.text || '').trim())) {
+    rd.kind = lc(e.counter_kind || ''); rd.onto = 'host'; return rd; }
   // c5c34c (Chief Montgomery Scott): "You may put a creature or Spacecraft card from your hand onto the battlefield. It enters with X
   // additional +1/+1 counters on it if it's a creature and X additional charge counters on it if it's a Spacecraft": the card put
   // (ctx.last), each kind only for its type (rd.lastType; the data's condition is that type: read here)
@@ -250,6 +254,8 @@ function read(e, a, def, where, ptext, prev) {
     if (m) { rd.form = 'time_target'; rd.kind = 'time'; rd.ownQual = true; rd.n = m[1] === 'x' ? 'x' : { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 }[m[1]] || +m[1]; return rd; } }   // (T326 x: Timecrafting, X as paid)
   // T326: infect / wither's own reminder (Blight Mamba: the data filed "Infect" as a replacement with its two counters): the keyword
   // is the engine's (Game damage: -1/-1 and poison counters, 702.90 / 702.80), not these effects
+  // c5c34c (Skeleton Scavengers): "When it regenerates this way, put a +1/+1 counter on it": the regeneration shield's (read/regenerate.js thenCounter)
+  if (e.condition && /^when it regenerates this way$/i.test(String(e.condition.text || '').trim()) && a && a.kind === 'activated' && /:\s*regenerate (?:this creature|~|[^.]+)\. when it regenerates this way, put a \+1\/\+1 counter on it\.?$/i.test(String(a.text || '').trim())) { rd.form = 'by'; rd.by = 'regenerate'; rd.condRead = true; return rd; }
   if (a && a.kind === 'replacement' && /^(infect|wither)\.?$/.test(lc(at).replace(/\s*\([^)]*\)/g, '').trim()) && def && def.keywords && def.keywords.has && def.keywords.has(lc(at).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, ''))) { rd.form = 'by'; rd.by = 'keyword:' + lc(at).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, ''); return rd; }
   // T326 (Thromok the Insatiable: "Devour X, where X is the number of creatures devoured this way" filed as a replacement with its
   // reminder's counters): the keyword's (read/keyword.js devour param 'devoured', Game#_entered: X times X), not this effect
@@ -542,6 +548,9 @@ function read(e, a, def, where, ptext, prev) {
   // (614.12), one of its controller's permanents of that type gets the counter (effects.js put_counter 'enters_on')
   { const om = where === 'replacement' && /^as (?:this creature|this permanent|~) enters, put an? ([a-z]+) counter on an? (artifact|creature|land|enchantment|permanent) you control\.?$/.exec(aw.trim());
     if (om && om[1] === kind) { rd.form = 'enters_on'; rd.onType = om[2]; return rd; } }
+  // c5c34c (Olag, Ludevic's Hubris): "Put a number of +1/+1 counters on Olag equal to the number of creature cards exiled with it." after its
+  // as-transform copy (read/replacement.js as_transform): on it, as it turns up (effects.js put_counter 'as_transform_self')
+  if (where === 'replacement' && kind === '+1/+1' && /^as (?:this creature|~) transforms into [^.]+\. put a number of \+1\/\+1 counters on [a-z~ ,']+ equal to the number of creature cards exiled with it\.?$/.test(aw.trim())) { rd.form = 'as_transform_self'; return rd; }
   if (where === 'replacement' || selfEnters) {
     const x = extraOf(at) || (text && extraOf(text));
     if (x && x.unread) { rd.unread = 'enters with additional counters, ' + x.unread; return rd; }

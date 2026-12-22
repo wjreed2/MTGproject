@@ -2261,7 +2261,12 @@ function finishDef(def) {
           def.activated.push({ a: Object.assign({}, a, { cost: Object.assign({}, a.cost, { other: null, sacrifice: { types: [st], controller: 'you' } }), orCost: 1 }), idx });
           def.activated.push({ a: Object.assign({}, a, { cost: Object.assign({}, a.cost, { other: sd[2][0].toUpperCase() + sd[2].slice(1) }), orCost: 2 }), idx }); }
         else if (mm) { def.activated.push({ a: Object.assign({}, a, { cost: Object.assign({}, a.cost, { mana: mm[1].toUpperCase(), other: null }), orCost: 1 }), idx }); def.activated.push({ a: Object.assign({}, a, { cost: Object.assign({}, a.cost, { mana: mm[2].toUpperCase(), other: null }), orCost: 2 }), idx }); }
-        else def.activated.push(rec);
+        else {
+          // (c5c34c Tidal Control: "Pay 2 life or {2}": the life one and the mana one, one ability each)
+          const lm = a.cost && !a.cost.mana && !a.cost.life && /^pay (\d+) life or ((?:\{[^}]+\})+)$/i.exec(String(a.cost.other || '').trim());
+          if (lm) { def.activated.push({ a: Object.assign({}, a, { cost: Object.assign({}, a.cost, { life: +lm[1], other: null }), orCost: 1 }), idx }); def.activated.push({ a: Object.assign({}, a, { cost: Object.assign({}, a.cost, { mana: lm[2].toUpperCase(), other: null }), orCost: 2 }), idx }); }
+          else def.activated.push(rec);
+        }
       }
     }
     else if (a.kind === 'replacement') def.replacements.push(rec);
@@ -2498,7 +2503,7 @@ function keywordTriggers(def) {
     // Live play: the person decides whether to pay (only a live pilot has chooseMayPay).
     if (plan && g.pilot.chooseMayPay && !g.pilot.chooseMayPay(g, { src }, { mana: (cost.generic ? '{' + cost.generic + '}' : '') + cost.pips.map(p => '{' + p + '}').join('') + ' (' + what + ')' })) plan = null;
     if (plan && life && g.you.life < life) plan = null;   // (T326 batch K: mana and life together, Infernal Darkness: 119.4)
-    if (plan) { g.pay(plan); if (life) g.loseLife(life, { pay: true }); g.note(`    pay ${what}${life ? ' and ' + life + ' life' : ''} for ${src.def.name}`); } else { g.note(`    ${what} not paid`); g.sacrifice(src); }
+    if (plan) { g.pay(plan); if (life) g.loseLife(life, { pay: true }); g.note(`    pay ${what}${life ? ' and ' + life + ' life' : ''} for ${src.def.name}`); if (what === 'echo') g.emit('echo_paid', { obj: src, controller: 'you' }); } else { g.note(`    ${what} not paid`); g.sacrifice(src); }   // (c5c34c Shah of Naar Isle: 'echo_paid', "when this creature's echo cost is paid")
   };
   // Exalted (702.83): Game#combatPhase puts one trigger per instance on the stack (granted ones too); the card data's own
   // "Exalted" trigger (which pumped the exalted permanent) is dropped.

@@ -376,6 +376,11 @@ function one(rec, def) {
   // riders (choose an opponent, attach, become a copy) stay unread.
   if (/^as ~ transforms into ~, you get an emblem with "[^"]+"$/.test(t) && effs.length && effs.every(e => { if (!e || e.op !== 'grant_ability') return false; let r = null; try { r = require('./grant_ability').read(e, a, def); } catch (_) { r = null; } return !!r && r.form === 'emblem' && !r.unread; }))
     return { form: 'as_transform', cls: { kind: 'read_elsewhere' } };
+  // c5c34c (Olag, Ludevic's Hubris): "As this creature transforms into Olag, …, it becomes a copy of a creature card exiled with it, except …. Put
+  // a number of +1/+1 counters on Olag equal to the number of creature cards exiled with it.": Game#transform runs both as it turns up
+  // (read/copy_permanent.js 'become_exiled', read/put_counter.js 'as_transform_self')
+  if (/^as (?:this creature|~) transforms into [^,]+(?:, [^,]+)?, it becomes a copy of a creature card exiled with it, except .+\. put a number of \+1\/\+1 counters on [a-z~ ,']+ equal to the number of creature cards exiled with it$/.test(t) && effs.length === 2 && effs[0] && effs[0].op === 'clone' && effs[1] && effs[1].op === 'put_counter')
+    return { form: 'as_transform', cls: { kind: 'read_elsewhere' } };
   // T326 (Tibalt, Cosmic Impostor): "As Tibalt enters, you get an emblem with "…"": Game#_entered runs the emblem's grant as it enters
   // (no stack), each effect an emblem grant_ability reads
   if (/^as ~ enters(?: the battlefield)?, you get an emblem with "[^"]+"$/.test(t) && effs.length && effs.every(e => { if (!e || e.op !== 'grant_ability') return false; let r = null; try { r = require('./grant_ability').read(e, a, def); } catch (_) { r = null; } return !!r && r.form === 'emblem' && !r.unread; }))
@@ -470,12 +475,18 @@ function one(rec, def) {
   // e3 (Crackling Emergence): "If enchanted land would be destroyed, instead sacrifice this Aura and that land gains indestructible
   // until end of turn" (Game#umbraSave; read/sacrifice_forced.js auraSaveOf)
   if (/^if enchanted (?:land|creature|permanent) would be destroyed, instead sacrifice (?:this aura|~) and that (?:land|creature|permanent) gains indestructible until end of turn$/.test(t)) return { form: 'aura_save', cls: { kind: 'read_elsewhere' } };
+  // c5c34c (Dr. McCoy, Surly Surgeon): "If another creature you control with a +1/+1 counter on it would be destroyed, instead remove all
+  // +1/+1 counters from it and all damage already dealt to it is healed" (Game#counterSave; read/remove_counter.js counterSaveOf)
+  if (require('./remove_counter').SAVE_RE.test(t + '.') && require('./remove_counter').counterSaveOf(def)) return { form: 'counter_save', cls: { kind: 'read_elsewhere' } };
+  // c5c34c (Bösium Strip): "If a spell cast this way would be put into a graveyard, exile it instead.": the exile after a spell its permission
+  // cast from the top of the graveyard (read/play_from_zone.js gyTop: info.exileAfter)
+  if (/^if a spell cast this way would be put into a graveyard, exile it instead$/.test(t) && def && (def.activated || []).some(r => r && r.a && /\buntil end of turn, you may cast instant and sorcery spells from the top of your graveyard\b/i.test(String(r.a.text || '')))) return { form: 'gy_top_exile', cls: { kind: 'read_elsewhere' } };
   if (/\bas (?:~|it) is turned face up\b/.test(t)) return { form: 'face_up', cls: { kind: 'read_elsewhere' } };
   // run as it enters: the hideaway exile, "enters with N counters", "enters tapped"
   if (/^hideaway \d+\b/.test(t) && effs.some(e => e.op === 'exile')) return { form: 'hideaway', simple: true, cls: { kind: 'read_elsewhere' } };
   // trip3 (Dermotaxi): "Imprint — As this Vehicle enters, exile a creature card from a graveyard.": the exile, run as it enters
   // (read/exile.js form 'replace', marks: the card is linked to it, 607.2a)
-  if (/^(?:imprint — )?as (?:~|this [a-z]+) enters, exile an? (?:[a-z]+ )?card from (?:a|your|an opponent's) graveyard\.?$/.test(t) && effs.length === 1 && effs[0].op === 'exile') return { form: 'enters_exile', simple: true, cls: { kind: 'read_elsewhere' } };
+  if (/^(?:imprint — )?as (?:~|this [a-z]+) enters, exile an? (?:[a-z]+ |instant or sorcery )?card from (?:a|your|an opponent's) graveyard\.?$/.test(t) && effs.length === 1 && effs[0].op === 'exile') return { form: 'enters_exile', simple: true, cls: { kind: 'read_elsewhere' } };
   // T326 (Phyrexian Processor): "As ~ enters, pay any amount of life." (read/lose_life.js any_amount entering), run as it enters
   // e2 (Indominus Rex, Alpha): "As ~ enters, discard any number of creature cards. It enters with a flying counter on it if a card
   // discarded this way has flying. The same is true for first strike, …": the discard and one counter of each listed keyword a
