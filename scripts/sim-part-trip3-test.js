@@ -4208,6 +4208,20 @@ row('Overlaid Terrain', () => {
   check('Overlaid Terrain: all my lands sacrificed, the opponent\'s kept', !g.bf.some(x => x.def.isLand) && g.you.graveyard.filter(x => x.def.name === 'Forest').length === 3 && o.bf.some(x => x.def.isLand), [H.bf('me'), H.bf('op')]);
   check('Overlaid Terrain: no gaps', H.skips().length === 0, H.skips());
 });
+console.log('Land Equilibrium: an opponent with at least as many lands as me puts a land onto the battlefield, then sacrifices a land');
+row('Land Equilibrium', () => {
+  for (const [theirs, sac] of [[1, true], [0, false]]) {
+    const H = mk({ me: ['Land Equilibrium', 'Forest'], op: ['Forest'], op2: [] }, { ai: true, cards }); const g = H.G('me'), o = H.G('op');
+    const lib = (h) => h.you.library.find(x => x.def.name === 'Forest');
+    g.move(lib(g), 'battlefield'); for (let i = 0; i < theirs; i++) o.move(lib(o), 'battlefield');
+    H.put('me:Land Equilibrium'); H.settle();
+    o.move(lib(o), 'battlefield'); H.settle();
+    const n = o.bf.filter(x => x.def.isLand).length;
+    check('Land Equilibrium: the opponent had ' + theirs + ' land(s) to my 1: ' + (sac ? 'sacrifices one (stays at 1)' : 'keeps the new one'), sac ? n === 1 && o.you.graveyard.some(x => x.def.name === 'Forest') : n === 1 && !o.you.graveyard.length, [n, H.log(/Equilibrium|sacrific/)]);
+    check('Land Equilibrium: my own land drop is not affected', (() => { const before = g.bf.filter(x => x.def.isLand).length; const f = lib(g); if (!f) return true; g.move(f, 'battlefield'); return g.bf.filter(x => x.def.isLand).length === before + 1; })(), H.bf('me'));
+    check('Land Equilibrium: no gaps', H.skips().length === 0, H.skips());
+  }
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

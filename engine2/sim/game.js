@@ -1746,6 +1746,17 @@ class Game {
     // T326 (Tibalt, Cosmic Impostor; read/replacement.js as_enter_emblem): "As ~ enters, you get an emblem with …": as it enters, no stack
     for (const rec of obj.def.replacements || []) if (rec && rec.a && /\bemblem\b/i.test(rec.a.text || '') && RR.read(rec, obj.def).form === 'as_enter_emblem') effects.run(this, rec.a.effects, { src: obj, ability: rec.a, abilityText: rec.a.text });                                             // 613.7: its timestamp (read by blank.js: what it gives others, before or after)
     this.exercise(obj.def);
+    // e3 (Land Equilibrium; read/replacement.js land_equilibrium): a land put onto this player's battlefield while they control at
+    // least as many lands (the new one not counted) as an opponent with the enchantment: they then sacrifice a land of their choice
+    if (obj.def.isLand && this.table) {
+      const RRP = require('./read/replacement'), mine = this.bf.filter(o => o !== obj && o.def.isLand && o.zone === 'battlefield').length;
+      for (const h of this.table.games) if (h !== this && !h.eliminated && mine >= h.bf.filter(o => o.def.isLand && o.zone === 'battlefield').length)
+        for (const eq of h.bf) if (eq.zone === 'battlefield' && (eq.def.replacements || []).some(r => r && r.a && RRP.LAND_EQ.test(String(r.a.text || '').toLowerCase().trim().replace(/\.$/, '')))) {
+          const cands = this.bf.filter(o => o.def.isLand && o.zone === 'battlefield'); if (!cands.length) break;
+          const pick = [].concat((this.pilot.chooseSacrifice ? this.pilot.chooseSacrifice(this, cands.slice(), 1, eq) : null) || []).find(o => cands.includes(o)) || cands[0];
+          this.note(`    ${eq.def.name}: ${this.name} sacrifices a land`); this.sacrifice(pick);
+        }
+    }
     // A creature spell cast by suspend gains haste until you lose control of it (702.62a)
     if (obj.suspendHaste) { if (obj.suspendHaste === this) this.addMod(obj, { kw: 'haste', suspend: true }); obj.suspendHaste = null; }
     // T8: "If you cast a creature spell this way, it gains haste until end of turn" (Thundermane Dragon; Game#castFromOptions)

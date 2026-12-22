@@ -242,6 +242,8 @@ function classify(e, rd, w0, at, def, a) {
   if (a && a.kind === 'ward_like' && /^ward—sacrifice\b/.test(at.trim()) && require('./ward').printedLines(String(def && def.text || '')).length) return set('by', { by: 'ward' });
   // a keyword's own reminder text
   for (const [re, k] of BY_KEYWORD) if (re.test(w) || ((!w || (a && a.kind === 'replacement')) && re.test(at))) return set('by', { by: k });
+  // e3 (Land Equilibrium): the replacement's sacrifice is Game#_entered's (read/replacement.js land_equilibrium)
+  if (a && a.kind === 'replacement' && require('./replacement').LAND_EQ.test(lc(at).trim().replace(/\.$/, ''))) return set('by', { by: 'land_equilibrium' });
   // e3 (Overlaid Terrain): "As this enchantment enters, sacrifice all lands you control.": run as it enters (read/replacement.js
   // enters_sac_all, Game#_simpleReplacement), the plain sacrifice of all of them
   { const m = a && a.kind === 'replacement' ? /^as (?:this (?:enchantment|artifact|creature|permanent)|~) enters, (sacrifice all (?:lands|creatures|artifacts|enchantments) you control)\.?$/.exec(lc(at).trim()) : null;
