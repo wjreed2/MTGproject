@@ -3973,5 +3973,18 @@ row("Evangelize with buyback paid (the pilot wants it): the creature is mine and
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Baleful Stare: target opponent reveals their hand; you draw a card for each Mountain and red card in it");
+row("Baleful Stare at op (hand: Mountain, Lightning Bolt, Shivan Dragon, Island): I draw 3; op2's Mountains don't count", () => {
+  const H = mk({ me: ['Baleful Stare', 'Island x20'], op: ['Mountain', 'Lightning Bolt', 'Shivan Dragon', 'Island x20'], op2: ['Mountain x22'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); myTurn(H);
+  op.you.hand.length = 0; for (const n of ['Mountain', 'Lightning Bolt', 'Shivan Dragon']) H.put('op:' + n, 'hand'); op.move(op.you.library.find(o => o.def.name === 'Island'), 'hand');
+  for (let i = 0; i < 3; i++) op2.move(op2.you.library[0], 'hand');
+  H.put('me:Baleful Stare', 'hand'); const h0 = g.you.hand.length;
+  H.cast('me:Baleful Stare', { pool: ['U', 'C', 'C'], aim: 'player:op' });
+  check('drew 3 (hand: -1 the spell, +3)', g.you.hand.length === h0 - 1 + 3, [h0, g.you.hand.length, H.log(/Stare|Mountain or red|reveal|draw/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

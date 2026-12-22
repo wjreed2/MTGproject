@@ -2122,6 +2122,8 @@ const perPlayerAmt = q => { if (!q || typeof q !== 'object' || q.kind === 'fixed
 function drawCount(g, e, ctx, rd, seat) {
   const h = seatGame(g, seat) || g, hand = x => (x && x.you ? x.you.hand.length : (x && x.hand) || 0);
   // T326 (read/draw.js chooseToxic, Goliath Hatchery): a creature of the controller's, chosen now; its total toxic value (0 with none)
+  if (rd.mtnRed) { const hand = ctx.revealedHand; if (!hand) return 0;   // c5 (Baleful Stare, read/draw.js): the hand the reveal before it showed (ctx.revealedHand)
+    const n = hand.filter(o => [...(o.def.subtypes || [])].some(x => String(x).toLowerCase() === 'mountain') || (o.def.colors || []).includes('R')).length; g.note(`    ${n} Mountain or red card(s) in the revealed hand`); return n; }
   if (rd.chooseToxic) { const cs = g.bf.filter(o => !o.phasedOut && g.isCreature(o)); if (!cs.length) return 0; const pk = (g.pilot.chooseCreatures ? g.pilot.chooseCreatures(g, cs, 1, 'stat_toxic', ctx) : [])[0] || cs[0]; const n = g.toxicTotal(pk); g.note(`    chooses ${pk.def.name} (toxic ${n})`); return n; }
   if (rd.diff) {
     const d = rd.diff;
