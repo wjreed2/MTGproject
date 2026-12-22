@@ -923,6 +923,7 @@ class Game {
         else if (k.kind === 'draw_kind') r.drawKind = r.drawKind || obj;   // T190: Abundance
         else if (k.kind === 'draw_instead') { if (k.maxSpeed && (this.speed || 0) < 4) continue; if (k.firstEachTurn) r.drawFirst.push({ obj, n: k.n }); else if (k.all) r.drawMultAll *= k.n; else r.drawMult *= k.n; }
         else if (k.kind === 'token_set') r.tokenSets.push(k);
+        else if (k.kind === 'enter_attacking') { if (!r.enterAttacking) r.enterAttacking = d.name; }   // c5c34c (Kira Nerys, Firebrand: Game#move)
         else if (k.kind === 'lands_untapped') { if (k.subs) (r.landsUntappedSubs = r.landsUntappedSubs || []).push(...k.subs); else r.landsUntapped = true; }   // (T2: "Gates you control enter untapped")
         else if (k.kind === 'villain_extra') r.villainExtra = (r.villainExtra || 0) + 1;   // T326 (The Valeyard): effects.js villain
         else if (k.kind === 'proliferate_mult') r.proliferateMult *= k.k;
@@ -2056,6 +2057,13 @@ class Game {
     if (!obj.tapped && !untapLand && this.table && this.table.etTurnRules) { const k = this.table.turnId(); if (this.table.etTurnRules.some(x => (x.untilOf ? (x.untilOf.turnSeq || 0) === x.seq && (!x.oppsOf || x.oppsOf !== this) : x.key === k) && (!x.by || x.by === this) && (!x.types || x.types.some(t => (t === 'creature' ? this.isCreature(obj) : obj.def.types.has(t)))))) obj.tapped = true; }   // T34: "… enter tapped this turn"
     if (!obj.tapped && !untapLand && this.table) { const et = this.table.locked(this, 'enter_tapped'); if (et && et.some(x => x.o !== obj && (!x.l.whileSrc || (x.l.whileSrc === 'tapped') === !!x.o.tapped) && (!x.l.played || (opts && opts.from === 'stack')) && (!x.l.notParity || (!!x.o.chosenParity && ((obj.def.mv || 0) % 2 === 0 ? 'even' : 'odd') !== x.o.chosenParity)) && (!x.l.nonbasic || !obj.def.supertypes.has('basic')) && (!x.l.snow || obj.def.supertypes.has('snow')) && (!x.l.notSub || !F.hasSub(this, obj, x.l.notSub)) && (!x.l.notType || !obj.def.types.has(x.l.notType)) && (x.l.types.some(t => (t === 'creature' ? this.isCreature(obj) : obj.def.types.has(t))) || (x.l.landsNonbasic && obj.def.isLand && !obj.def.supertypes.has('basic'))))) obj.tapped = true; }
     if (obj.tapped && this.table) { const eu = this.table.locked(this, 'enter_untapped'); if (eu && eu.some(x => x.o !== obj && (!x.l.whileSrc || (x.l.whileSrc === 'tapped') === !!x.o.tapped))) obj.tapped = false; }   // T326 (Archelos: "other permanents enter untapped" while it is untapped)
+    // c5c34c (Kira Nerys, Firebrand: "If a creature you control would enter while you control an attacking creature, instead it enters
+    // tapped and attacking", Game#rules enterAttacking): it attacks the player (or planeswalker) an attacker of yours attacks (508.4)
+    let kiraAtk = false;
+    if (this.combat && this.rules().enterAttacking && (obj.def.isCreature || this.isCreature(obj))) {
+      const ally = (this.combat.attackers || []).find(o => o !== obj && o.zone === 'battlefield' && o.attacking && (o.home || this) === this);
+      if (ally) { obj.tapped = true; obj.attacking = true; obj.ninjutsuKey = this.turnKey; this.combat.attackers.push(obj); const at = this.attackPlan && this.attackPlan.get(ally); if (at) { this.attackPlan.set(obj, at); if (this.walkerPlan && this.walkerPlan.get(ally)) this.walkerPlan.set(obj, this.walkerPlan.get(ally)); this.noteDefending(obj); } kiraAtk = true; this.note(`    ${obj.def.name} enters tapped and attacking (${this.rules().enterAttacking})`); }
+    }
     if (this.table && crossDef(obj.def)) this.table.crossDirty = true;
     // Everything it enters with is one counter event (614.1c, 122.6): gathered here and put once, below (Game#putCounters),
     // so counter replacements (Doubling Season, Hardened Scales) and "enters with an additional counter" apply once.
@@ -2228,6 +2236,7 @@ class Game {
     obj.enteredFrom = opts.from || null; obj.entryBatch = this.table ? this.table.settleSeq || 0 : 0;   // "one of them" (effects copy_permanent)
     { const T = this.table || this; obj.etbGroup = T.etbHold ? T.etbHold.id : null; }      // entered together with others (Game#enterTogether)
     this.emit('etb', { obj, from: opts.from });
+    if (kiraAtk) this.enteredAttacking(obj);   // c5c34c (Kira Nerys)
     if (d.subtypes.includes('Saga')) {
       // Read ahead (702.155a, 714.3a): its controller chooses a chapter; it enters with that many lore counters and only
       // that chapter (none below it) triggers.

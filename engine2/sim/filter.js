@@ -30,6 +30,9 @@ function interpretText(text) {
   let rest = key;
   const preds = [];
   const eat = (re, fn) => { if (re.test(rest)) { rest = rest.replace(re, ' '); if (fn) preds.push(fn); return true; } return false; };
+  // c5c34c (Kira Nerys, Firebrand: "Whenever another creature you control enters, it gets +1/+1"): the data's gloss of "it", the
+  // creature the trigger heard enter (effects.js passes it as ref); with no event object, the words choose nothing more
+  eat(/^\s*it \(the entering creature\)\s*$/g, (g, o, src, ref) => !ref || o === ref);
   // c5c34c (Delirium: "Cast this spell only during an opponent's turn. Tap target creature that player controls."): the data's own
   // gloss of "that player", the active player (eaten first: "that player controls" alone is RF3's) (an opponent: the spell is cast only on their turn)
   eat(/\bthat player controls \(the opponent whose turn it is\)/g, (g, o, src) => { const h = o.home || g, me = (src && src.home) || null; return g.table ? !!g.table.active && h === g.table.active && h !== (me || g) : g.phase === 'opp' && h !== g; });   // (matched from the object's seat: the caster is the spell's)

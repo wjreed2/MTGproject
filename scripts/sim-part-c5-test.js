@@ -5797,5 +5797,27 @@ row('Council of the Absolute: cast by the AI: it names a noncreature, nonland ca
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Kira Nerys, Firebrand: a creature of mine that would enter while I control an attacking creature enters tapped and attacking; another creature entering gets +1/+1 until end of turn");
+row('Kira Nerys: Hill Giant attacks op; Grizzly Bears put onto the battlefield in the blockers step: tapped, attacking op, 3/3: op takes 3 + 3', () => {
+  const H = mk({ me: ['Kira Nerys, Firebrand', 'Hill Giant', 'Grizzly Bears', 'Mountain x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  H.put('me:Kira Nerys, Firebrand'); const hg = H.put('me:Hill Giant'); hg.sick = false;
+  let used = false, gb = null;
+  H.resp.me = (gg, v) => { if (used || gg !== g || v.step !== 'blockers' || v.top) return null; used = true; gb = H.find('me:Grizzly Bears'); g.move(gb, 'battlefield'); return null; };
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  H.resp.me = null;
+  check('Grizzly Bears entered tapped and attacking', !!gb && gb.zone === 'battlefield' && gb.tapped && H.log(/Grizzly Bears enters tapped and attacking/).length === 1, [gb && gb.zone, gb && gb.tapped, H.log(/Bears|Kira/, 8)]);
+  check('op took 3 (Hill Giant) + 3 (Bears 3/3)', op.you.life === 34, [op.you.life, H.log(/damage|Bears/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Kira Nerys: no attacker of mine: Grizzly Bears enters untapped, not attacking (2/2 + 1 = 3/3 until end of turn)', () => {
+  const H = mk({ me: ['Kira Nerys, Firebrand', 'Grizzly Bears', 'Mountain x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  H.put('me:Kira Nerys, Firebrand'); const gb = H.put('me:Grizzly Bears'); H.settle();
+  check('untapped, not attacking', !gb.tapped && !gb.attacking, [gb.tapped, gb.attacking]);
+  check('3/3 this turn', g.chars(gb).power === 3, g.chars(gb).power);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

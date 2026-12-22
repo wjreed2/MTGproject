@@ -330,6 +330,9 @@ function one(rec, def) {
   if (def && def.name && / the /.test(def.name) && (def.isLegendary || (def.supertypes && def.supertypes.has && def.supertypes.has('legendary')))) { const sh = lc(String(def.frontName || def.name).split(' // ')[0].split(' the ')[0]); if (sh.length > 2 && !/,/.test(sh)) t = t.replace(new RegExp('\\b' + sh.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g'), '~'); }
   const ev = lc(a.replaces && a.replaces.event);
   let m;
+  // c5c34c (Kira Nerys, Firebrand): "If a creature you control would enter while you control an attacking creature, instead it enters
+  // tapped and attacking" (Game#rules enterAttacking, Game#move; ahead of the enters-tapped forms below)
+  if (/^if a creature you control would enter while you control an attacking creature, instead it enters tapped and attacking$/.test(t) && def && def.isPermanent !== false) return { form: 'enter_attacking', cls: { kind: 'enter_attacking' } };
   // c5c34c (Forger's Foundry): "When you spend this mana to cast an instant or sorcery spell with mana value 3 or less, you may exile that
   // spell instead of putting it into its owner's graveyard as it resolves." (Game#resolve, obj.paidWith)
   if (/^when you spend this mana to cast an instant or sorcery spell with mana value (\d+) or less, you may exile that spell instead of putting it into its owner'?s graveyard as it resolves$/.test(t) && def && def.isPermanent) { for (const y of effs) if (y && typeof y === 'object') Object.defineProperty(y, 'rdBy', { value: 'replacement', configurable: true, writable: true, enumerable: false }); return { form: 'foundry', mvMax: +/mana value (\d+)/.exec(t)[1], cls: { kind: 'read_elsewhere' } }; }
