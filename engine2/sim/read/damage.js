@@ -850,6 +850,9 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   // never the event's object (for a "source deals damage" trigger that is the source)
   else if (/^\s*to that (?:permanent|creature|planeswalker) or player\b|^\s*to that player or (?:permanent|creature|planeswalker)\b/.test(toW) && !/\btargets?\b/.test(toW)
     && /\bdeals? [^,.]*\bdamage to (?:a|an|any|another|one or more) (?:permanent|creature|planeswalker|player)s?(?: or (?:permanent|creature|planeswalker|player)s?)?\b/.test(lc(String(hd || '')))) { rd.to = 'it'; rd.it = 'dealt'; }
+  // c5 (Heretic's Punishment: "Choose any target, then mill three cards. This enchantment deals damage to that permanent or player …"):
+  // the target the ability chose (announced with this effect)
+  else if (/^\s*to that permanent or player\b/.test(toW) && /(?:^|:\s*)choose any target\b/.test(lc(String(a && a.text || '')))) { rd.to = 'aim'; rd.aim = { player: 'all', creature: true, planeswalker: true, battle: true, n: 1, min: 1 }; }
   else if (/\bto (?:it|that creature|that permanent|the creature|that planeswalker|that land|that artifact|that token|the token|this creature|them|those creatures)\b/.test(toW) && !/\btargets?\b/.test(toW)) {
     rd.to = 'it';
     rd.it = /\bto (?:it|that creature|the creature)\b/.test(toW) && prev && prev.rd && prev.rd.to === 'aim' ? 'aim' : 'evt';

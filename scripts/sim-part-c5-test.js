@@ -8847,5 +8847,29 @@ row("Whipkeeper: op's Hill Giant Shocked (2 marked): {T}: 2 more to it, it dies;
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Heretic's Punishment (c5c34c catalog: \"the greatest mana value among the milled cards\")");
+row("Heretic's Punishment: aimed at op's Craw Wurm, mills Hill Giant and two Mountains: 4 damage (Hill Giant's), the Wurm dies", () => {
+  const H = mk({ me: ["Heretic's Punishment", 'Hill Giant x4', 'Mountain x10'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards }); const g = H.G('me'); c5me5(H, g);
+  H.put("me:Heretic's Punishment"); const cw = H.put('op:Craw Wurm'); H.settle();
+  const L = g.you.library, top = ['Hill Giant', 'Mountain', 'Mountain'].reduce((a, n) => a.concat([L.find(o => o.def.name === n && !a.includes(o))]), []); for (const c of top) L.splice(L.indexOf(c), 1); L.unshift(...top);
+  H.activate("me:Heretic's Punishment", 0, { pool: ['R', 'R', 'R', 'R'], aim: cw });
+  check('three milled; Craw Wurm dealt 4 and dead', top.every(c => c.zone === 'graveyard') && cw.zone !== 'battlefield', [top.map(c => c.zone), cw.zone, H.log(/damage|mills/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Swift Silence (c5c34c catalog: \"for each spell countered this way\")");
+row("Swift Silence: Grizzly Bears and Hill Giant on the stack: both countered; I draw two", () => {
+  const H = mk({ me: ['Swift Silence', 'Grizzly Bears', 'Hill Giant', 'Island x10'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me'); c5me5(H, g);
+  const gb = H.put('me:Grizzly Bears', 'hand'), hg = H.put('me:Hill Giant', 'hand'), ss = H.put('me:Swift Silence', 'hand'); H.settle();
+  H.t.running = true;
+  g.you.pool.push('G', 'G'); H.cast('me:Grizzly Bears', { hold: true, keepTurn: true });
+  g.you.pool.push('R', 'R', 'R', 'R'); H.cast('me:Hill Giant', { hold: true, keepTurn: true });
+  const h0 = g.you.hand.length; g.you.pool.push('W', 'U', 'U', 'R', 'R'); H.cast('me:Swift Silence', { hold: true, keepTurn: true });
+  H.t.running = false; H.settle();
+  check('both countered (neither resolved)', !['stack', 'battlefield'].includes(gb.zone) && hg.zone === 'graveyard', [gb.zone, hg.zone]);
+  check('drew two', g.you.hand.length - (h0 - 1) === 2, [h0, g.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

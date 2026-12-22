@@ -329,6 +329,8 @@ function family(s) {
   // T222: "the greatest mana value among cards exiled this way" (The Kenriths' Royal Funeral: the exile before it, ctx.exiled), "for
   // each card exiled with <this permanent's name>" (its cost reduction: the source's exiledWith cards, in every exile)
   if ((m = /^the (greatest|total) (mana value|power|toughness) among cards exiled this way$/.exec(s))) return { what: 'among', agg: m[1], stat: STAT[m[2]], among: 'exiledThisWay', t22: true };
+  // c5 (Heretic's Punishment): "the greatest mana value among the milled cards": the mill before it (effects.js ctx.milled)
+  if ((m = /^(?:the )?(greatest|total) (mana value|power|toughness) among (?:the milled cards|cards milled this way)$/.exec(s))) return { what: 'among', agg: m[1], stat: STAT[m[2]], among: 'milledThisWay', t22: true };
   // T326 day C (Creeping Inn): "where X is the number of creature cards exiled with this creature": of one card type only
   { const ek = /^(?:for each|the number of) (creature|artifact|land|instant|sorcery|enchantment) cards? exiled with (?:~|this [a-z]+)$/.exec(s); if (ek) return { what: 'exiledWithSrc', kind: ek[1], t22: true }; }
   if (/^the mana value of the card exiled with this permanent$/.test(s)) return { what: 'exiledWithSrc', mv: true, t22: true };   // c5c34c (Living Lore: read/set_pt.js)
@@ -353,7 +355,7 @@ function family(s) {
   if (/^the greatest power among creature cards exiled this way$/.test(s)) return { what: 'wayAmt', k: 'exiledMaxPow' };   // T198 (filter.js)
   if (/^for each card of the chosen colou?r exiled this way$/.test(s)) return { what: 'wayAmt', k: 'exiledChosen' };
   if (/^the total mana value of permanents destroyed this way$/.test(s)) return { what: 'wayAmt', k: 'destroyedMv' };
-  if (/^for each spell and ability countered this way$/.test(s)) return { what: 'wayAmt', k: 'counteredN' };
+  if (/^for each (?:spell and ability|spell) countered this way$/.test(s)) return { what: 'wayAmt', k: 'counteredN' };   // (c5 Swift Silence: "for each spell countered this way")
   // T255: "for each creature it devoured" (702.82b: the permanents sacrificed for its devour; Game#_entered obj.devoured, Skullmulcher)
   if ((m = /^for each (creature|artifact|permanent)s? (?:it|this creature|~) devoured$/.exec(s))) return { what: 'count', count: 'devoured', kind: m[1] };
   if (/^the amount of \{s\} spent to cast this spell$/.test(s)) return { what: 'count', count: 'snowSpent', t26: true };   // T198: Blood on the Snow (Game: obj.spentSnow)
