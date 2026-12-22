@@ -4131,6 +4131,18 @@ row('Goblin Barrage', () => {
     check('Goblin Barrage: no gaps', H.skips().length === 0, H.skips());
   }
 });
+console.log('Bill Ferny: blocked, the Horse mode — the opponent gains control of my Horse, Bill Ferny leaves combat, three Treasures');
+row('Bill Ferny, Bree Swindler', () => {
+  const H = mk({ me: ['Bill Ferny, Bree Swindler', 'Bill the Pony'], op: ['Hill Giant'], op2: [] }, { ai: true, cards }); const g = H.G('me'), o = H.G('op');
+  H.put('me:Bill Ferny, Bree Swindler'); H.put('me:Bill the Pony'); H.put('op:Hill Giant'); H.settle();
+  g.pilot.chooseModes = () => [1];
+  H.turn('me', { attack: [['me:Bill Ferny, Bree Swindler', 'op']] }, { op: { blocks: { 'op:Hill Giant': 'me:Bill Ferny, Bree Swindler' } } });
+  const tr = g.bf.filter(x => x.isToken && /Treasure/.test(x.def.name)).length;
+  check('Bill Ferny: the opponent controls Bill the Pony', o.bf.some(x => x.def.name === 'Bill the Pony') && !g.bf.some(x => x.def.name === 'Bill the Pony'), [H.bf('me'), H.bf('op')]);
+  check('Bill Ferny: three Treasures', tr === 3, H.bf('me'));
+  check('Bill Ferny: removed from combat, so it survives the 3/3 blocker', g.bf.some(x => x.def.name === 'Bill Ferny, Bree Swindler'), H.log(/combat|Bill Ferny/));
+  check('Bill Ferny: no gaps', H.skips().length === 0, H.skips());
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

@@ -294,6 +294,8 @@ function readWords0(s0, at, def) {
   if ((m = /^choose another player\. that player gains control of target (treasure|food|clue|blood) you control$/.exec(s))) return { form: 'give', to: 'target_opp', of: 'target', noun: m[1], dur: 'perm' };
   // "target opponent gains control of target permanent you control" (Zedruu)
   if ((m = /^target opponent gains control of target (permanent|creature|artifact|enchantment) you control$/.exec(s))) return { form: 'give', to: 'target_opp', of: 'target', noun: m[1], dur: 'perm' };
+  // e3 (Bill Ferny, Bree Swindler): "target opponent gains control of target Horse you control": a subtype (effects.js nounOk)
+  if ((m = /^target opponent gains control of target ([a-z]+) you control$/.exec(s)) && !['land', 'token', 'spell', 'card', 'player'].includes(m[1])) return { form: 'give', to: 'target_opp', of: 'target', noun: m[1], dur: 'perm' };
   // Donate / Harmless Offering / Rules of Acquisition / Blim: "target player" is the AI's opponent to give to (it is never
   // worth giving to yourself); "that player" the player the ability already names (g.thatOpp)
   if ((m = /^(?:have )?(target player|that player|target opponent) gains? control of (?:another )?target (permanent|nonland permanent|creature|artifact|enchantment|land|artifact, creature, or land) you control$/.exec(s))) return { form: 'give', to: 'target_opp', of: 'target', noun: m[2].replace(/,? or |, /g, ' or '), dur: 'perm' };   // ("you may": read/optional.js gates it)
