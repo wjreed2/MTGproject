@@ -72,7 +72,7 @@ function sources(h) { const out = []; for (const sg of h.table ? h.table.games :
 // and that effect, applied in the type layer, is not ended by that loss (613.6): it keeps the setting effect itself.
 function selfLand(src) { const d0 = own(src); if (d0 === src.def || !d0 || !d0.rdShape) return null; const l = d0.rdShape.filter(ent => ent.rd.scope.k === 'self' && ent.rd.sp.landSet); return l.length ? l : null; }
 /** Does this effect say what type, subtype or supertype a permanent is (613.1d)? */
-const typeLayer = sp => !!(sp.types || sp.subs || sp.subs2 || sp.everyCreature || sp.loseTypes || sp.loseOtherTypes || sp.loseCreatureTypes || sp.loseLandTypes || sp.supers || sp.landSet);
+const typeLayer = sp => !!(sp.types || sp.subs || sp.subs2 || sp.loseSubs || sp.everyCreature || sp.loseTypes || sp.loseOtherTypes || sp.loseCreatureTypes || sp.loseLandTypes || sp.supers || sp.landSet);
 /** The static effects that may apply to something right now, oldest first (the same list for every permanent of a pass). */
 function candidates(h, srcs) {
   const cands = [];
@@ -149,6 +149,7 @@ function compute(base, effs) {
     if (sp.loseTypes) { for (const t of sp.loseTypes) st.types.delete(t); prune(st); }
     if (sp.loseCreatureTypes) { st.subs = st.subs.filter(s => KIND(s) !== 'creature'); st.every = false; }
     if (sp.loseLandTypes) st.subs = st.subs.filter(s => KIND(s) !== 'land');
+    if (sp.loseSubs) st.subs = st.subs.filter(s => !sp.loseSubs.includes(s));   // (e3 Haunted Plate Mail: "no longer an Equipment")
     for (let sb of [sp.subs, sp.subs2]) {
       if (!sb) continue;
       sb = chosenSubs(sb, ef.src);

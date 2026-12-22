@@ -195,6 +195,8 @@ function readClause(c0, quotes, e, a, def, whole) {
   { const pk = /^put an? [a-z0-9+\/-]+ counter on (?:it|~|this creature) and (?=(?:it|he|she) )/.exec(c); if (pk && a && (a.effects || []).some(function has(x) { return x && (x.op === 'put_counter' || (x.sub || []).some(has)); })) c = c.slice(pk[0].length); }
   // "It's still a land." / ", that's still a land" / "(it's) not a creature"
   c = c.replace(/[,.]? ?(?:it|that|they|he|she) (?:is|are) still (?:an? )?([a-z]+)s?\b\.?/g, () => { still = true; return ''; }).trim();
+  // e3 (Haunted Plate Mail): "… artifact creature that's no longer an Equipment": the subtype is lost (sp.loseSubs; layers.js)
+  c = c.replace(/ that is no longer an equipment$/, () => { sp.loseSubs = ['equipment']; return ''; });
   let whereX = null;
   c = c.replace(/, where x is ([^.]+)$/, (m, x) => { whereX = x.trim(); return ''; });
   c = c.replace(/^[•·]\s*/, '');

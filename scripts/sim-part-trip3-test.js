@@ -3692,6 +3692,19 @@ row("Encircling Fissure on op's turn (targeting op): op's attacking Hill Giant d
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Haunted Plate Mail: with no creatures, {0} makes it a 4/4 Spirit artifact creature, no longer an Equipment; it attacks for 4; back to an Equipment next turn', () => {
+  const H = mk({ me: ['Haunted Plate Mail'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me'), og = H.G('op');
+  const pm = H.put('me:Haunted Plate Mail'); pm.sick = false; H.settle();
+  const F = require('../engine2/sim/filter'), idx = pm.def.activated.findIndex(r => /becomes a 4\/4/.test(r.a.text || ''));
+  const l0 = og.you.life; let mid = null;
+  H.turn('me', { main1: () => { H.activate('me:Haunted Plate Mail', idx, { pool: [] }); H.settle(); const c = g.chars(pm); mid = { cr: g.isCreature(pm), p: c.power, t: c.toughness, sp: F.hasSub(g, pm, 'spirit'), eq: F.hasSub(g, pm, 'equipment') }; }, attack: [['me:Haunted Plate Mail', 'op']] });
+  check('a 4/4 Spirit creature, not an Equipment', !!mid && mid.cr && mid.p === 4 && mid.t === 4 && mid.sp && !mid.eq, mid);
+  check('op took 4', l0 - og.you.life === 4, [l0 - og.you.life, H.log(/Plate Mail/, 5)]);
+  H.turn('op', {});
+  check('an Equipment again, not a creature', !g.isCreature(pm) && F.hasSub(g, pm, 'equipment'), [g.isCreature(pm)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
