@@ -5203,5 +5203,26 @@ for (const top of ['Hill Giant', 'Forest']) row(`Cerebral Eruption: op reveals $
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Harsh Justice: cast only in the declare attackers step if you've been attacked; this turn, an attacking creature's combat damage to you is dealt again to its controller");
+const hjTry = (H, step) => { let used = false; H.resp.me = (g, v) => { if (used || v.step !== step || v.top) return null; used = true; const ob = H.find('me:Harsh Justice', ['hand']) || (g.move(H.find('me:Harsh Justice'), 'hand'), H.find('me:Harsh Justice', ['hand'])); g.you.pool.push('W', 'C', 'C'); const info = g.castable(ob, 'hand'); if (!info) { g.you.pool.length = 0; H.asked.push('NOT CASTABLE'); return null; } return { obj: ob, info }; }; };
+row("Harsh Justice: op attacks me with Hill Giant, I cast it after attackers: I take 3 and op takes 3", () => {
+  const H = mk({ me: ['Harsh Justice', 'Plains x20'], op: ['Hill Giant', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const hg = H.put('op:Hill Giant'); hg.sick = false;
+  hjTry(H, 'attackers');
+  const lm = g.you.life, lo = op.you.life;
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] }, { me: { blocks: {} } });
+  check('cast; I lost 3, op lost 3', !H.asked.includes('NOT CASTABLE') && lm - g.you.life === 3 && lo - op.you.life === 3, [H.asked.slice(-3), lm - g.you.life, lo - op.you.life, H.log(/Harsh|Giant|damage/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Harsh Justice: in my own main phase it can't be cast", () => {
+  const H = mk({ me: ['Harsh Justice', 'Plains x20'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const hj = H.put('me:Harsh Justice', 'hand'); g.you.pool.push('W', 'C', 'C');
+  check('not castable', !g.castable(hj, 'hand'), null);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

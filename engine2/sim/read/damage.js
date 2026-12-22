@@ -83,6 +83,8 @@ const numOf = w => (w == null ? null : NUM[w] != null ? NUM[w] : /^\d+$/.test(w)
 function body(at, kind) {
   let t = String(at || '');
   t = t.replace(/^[^—\n"]{1,40} — (?=[A-Z])/, '');
+  // c5 (Harsh Justice): "This turn, whenever …, it deals …" (a turn-long trigger, read/grant_ability.js turn_trigger): the head starts at "whenever"
+  if (kind === 'triggered') t = t.replace(/^(?:this turn|until end of turn), (?=whenever )/i, '');
   if (kind === 'triggered') { const m = /^(?:whenever|when|at)\b(?:[^,"]|"[^"]*")*?,\s*/i.exec(t); if (m) t = t.slice(m[0].length); }
   if (kind === 'activated') { const i = t.indexOf(': '); if (i > 0 && i < 200 && !/\.\s/.test(t.slice(0, i))) t = t.slice(i + 2); }
   return t;
@@ -90,7 +92,7 @@ function body(at, kind) {
 // The trigger head ("whenever equipped creature attacks"), for what "it" means.
 function head(at, kind) {
   if (kind !== 'triggered') return '';
-  const m = /^(?:[^—\n"]{1,40} — )?((?:whenever|when|at)\b(?:[^,"]|"[^"]*")*?),/i.exec(String(at || ''));
+  const m = /^(?:[^—\n"]{1,40} — )?((?:whenever|when|at)\b(?:[^,"]|"[^"]*")*?),/i.exec(String(at || '').replace(/^(?:this turn|until end of turn), (?=whenever )/i, ''));
   return m ? lc(m[1]) : '';
 }
 
@@ -877,3 +879,4 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
 }
 
 module.exports = { VOTES_OPP_DMG, DIE_EXILE, dieExileNext, isDieExile, parse, read, clauses, body, sourceOf, playerRef, aimKindsOf, countOf };
+
