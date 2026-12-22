@@ -4171,6 +4171,19 @@ row('Elkin Lair', () => {
     check('Elkin Lair: the exiled card played this turn (Bolt cast from exile)', o.you.life === life - 3 && H.log(/goes from exile/).length === 0, [o.you.life, H.log(/Bolt|exile/)]);
     check('Elkin Lair played: no gaps', H.skips().length === 0, H.skips()); }
 });
+console.log('Ice Cave: another player may pay a cast spell\'s mana cost to counter it');
+row('Ice Cave', () => {
+  for (const lands of [4, 0]) {
+    const H = mk({ me: ['Ice Cave', 'Hill Giant'], op: ['Mountain'], op2: [] }, { ai: true, cards }); const g = H.G('me'), o = H.G('op');
+    H.put('me:Ice Cave'); for (let i = 0; i < lands; i++) { const m = o.you.library.find(x => x.def.name === 'Mountain'); if (m) { o.move(m, 'battlefield'); } }
+    o.bf.filter(x => x.def.isLand).forEach(x => { x.tapped = false; }); H.put('me:Hill Giant', 'hand'); H.settle();
+    const untapped = o.bf.filter(x => x.def.isLand && !x.tapped).length;
+    H.cast('me:Hill Giant', { pool: 'RRRR' });
+    const on = g.bf.some(x => x.def.name === 'Hill Giant');
+    check('Ice Cave: the opponent with ' + untapped + ' untapped Mountains ' + (lands ? 'pays {3}{R}: Hill Giant countered' : 'cannot pay: Hill Giant resolves'), lands ? !on && g.you.graveyard.some(x => x.def.name === 'Hill Giant') && o.bf.filter(x => x.def.isLand && x.tapped).length === 4 : on, [H.bf('me'), H.log(/pays|counter|Ice Cave/)]);
+    check('Ice Cave: no gaps', H.skips().length === 0, H.skips());
+  }
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

@@ -4982,6 +4982,19 @@ const OPS = {
       // T93: "if it has the same mana value as the revealed card" (Counterbalance; X counts on the stack, 202.3e)
       if (rd.onlyIf && rd.onlyIf.mvRevealed) { const rv = (ctx.revealed || [])[0]; if (!rv) return skip(g, ctx, 'counter: no card was revealed'); if (it.kind !== 'spell' || !it.obj) return false; const mv = (it.obj.def.mv || 0) + (it.obj.castX || 0); if (mv !== (rv.def.mv || 0)) { g.note(`    ${it.obj.def.name} is not countered (mana value ${mv}, ${rv.def.name} ${rv.def.mv || 0})`); return false; } }
       if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'counter ' + (it.obj ? it.obj.def.name : it.label || 'that ability'))) return false;
+      // e3 (Ice Cave): each other player, in turn order, may pay the spell's mana cost (the AI: when it can and the spell costs 2 or
+      // more); the first who does counters it
+      if (rd.othersPay) {
+        if (it.kind !== 'spell' || !it.obj) return false;
+        const raw = (it.obj.def.cost && it.obj.def.cost.raw) || '{0}', cost = parseCost(raw.toUpperCase());
+        const payer = T.games.filter(h => h !== it.g && !h.eliminated).find(h => {
+          const plan = h.planPay(cost); if (!plan) return false;
+          const yes = h.pilot.chooseMayPay ? !!h.pilot.chooseMayPay(h, Object.assign(Object.create(ctx), { forSpell: it.obj }), { mana: raw, life: 0 }) : (it.obj.def.mv || 0) >= 2;
+          if (!yes) return false;
+          h.pay(h.livePlan && h.pilot.chooseMayPay ? h.livePlan(cost, plan) : plan); g.note(`    ${h.name} pays ${raw}`); return true;
+        });
+        if (!payer) { g.note(`    no other player pays ${it.obj.def.name}'s mana cost`); return false; }
+      }
       return counterItem(g, T, it, rd, ctx);
     }
     // Targets: chosen as it goes on the stack (601.2c): the one it was aimed at as it was cast (ctx.aim), else picked now.

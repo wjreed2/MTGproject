@@ -59,6 +59,9 @@ function read(e, a, def, cl) {
   const words = (VERB.test(own) ? own : lc(cl || own)).replace(/\s*\([^)]*\)/g, '').replace(/\."$/, '').replace(/\.$/, '').replace(/^\+\s*(?:\{[^}]+\})+\s*[—–-]\s*/, '');   // (a spree mode's cost: "+ {1}{U} — ")
   const rd = { key, own, words, form: null, dest: 'graveyard' };
   e.rd = rd;
+  // e3 (Ice Cave): "Whenever a player casts a spell, any other player may pay that spell's mana cost. If a player does, counter the
+  // spell.": that spell (form 'that'), countered when another player pays its mana cost (effects.js othersPay)
+  if (!own && a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'cast_spell' && /^any other player may pay that spell'?s mana cost$/.test(lc(e.condition && e.condition.text).trim()) && /\bany other player may pay that spell'?s mana cost\. if a player does, counter the spell\b/.test(lc(a.text))) { rd.form = 'that'; rd.othersPay = true; rd.condRead = true; return rd; }
   classify(e, rd, words, a);
   return rd;
 }
