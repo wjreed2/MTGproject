@@ -4152,5 +4152,26 @@ row("Gideon's Triumph with Gideon, Ally of Zendikar: op sacrifices both fighters
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Astral Confrontation: costs {1} less for each opponent you're attacking; exile target creature");
+function ac(attack) {
+  const H = mk({ me: ['Astral Confrontation', 'Hill Giant x2', 'Plains x20'], op: ['Wall of Wood', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); myTurn(H);
+  const ww = H.put('op:Wall of Wood'), h1 = H.put('me:Hill Giant'), h2 = H.put('me:Hill Giant');
+  if (attack) { g.phase = 'combat'; g.combat = { attackers: [h1, h2], declared: [h1, h2], index: 1 }; h1.attacking = true; h2.attacking = true; h1.defending = { turn: H.t.turnId(), game: op }; h2.defending = { turn: H.t.turnId(), game: op2 }; }
+  const r = H.cast('me:Astral Confrontation', { pool: ['W', 'C', 'C'], aim: ww, keepTurn: true });
+  return { H, ww, r };
+}
+row("Astral Confrontation while attacking op and op2: costs {2}{W}; exiles op's Wall of Wood", () => {
+  const { H, ww, r } = ac(true);
+  check('cast for three; Wall exiled', !!r && ww.zone === 'exile', [!!r, ww.zone, H.log(/Astral|exile/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Astral Confrontation out of combat: three mana is not enough", () => {
+  const { H, r } = ac(false);
+  check('not cast', r === null, r && r.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
