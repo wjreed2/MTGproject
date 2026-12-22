@@ -50,8 +50,20 @@ const RAMP_ROLES = ['ramp', 'mana_rock', 'mana_dork'];
  *   ramp        shift in the cast priority of ramp
  *   chump       life margin under which spare tokens chump big attackers (0 = only when lethal)
  *   blockTrade  how much better the attacker must be than the blocker to trade with it (lower = trade more)
+ *   aimLead     removal: extra worth of a permanent of the most dangerous opponent (playerThreat)
+ *   aimFoe      removal: extra worth of a creature of an opponent who attacked us on their last turn
+ *   holdBelow   with reserve on: the mana held up only stops spells cast below this priority (1000 = every spell; the commander
+ *               is 95, ramp ~85, other permanents 50–83)
+ *   bluff       chance, per turn, of leaving mana up with no instant to back it (a bluff): only on a turn whose plays are all
+ *               below priority 60, 2 mana, from 4 lands. Read only by a person at the live table (no AI seat reads open mana),
+ *               so 0 for simulations; the live table sets it for its AI seats (engine2/live/driver.js).
+ *   wary        reading open mana: from this counterspell risk (counterRisk, 0–1) up, the key spell of the turn (the commander,
+ *               a non-ramp spell of mana value 4+) is cast after the other spells; from this removal risk (removalRisk) up, an
+ *               Aura for a creature of ours waits for a turn the opponents cannot answer it (0 = off)
+ *   overext     the dossier: with this many creatures out, the bigger board, and an opponent who has cast a sweeper this game
+ *               with cards in hand, further creatures stay in hand to rebuild with (0 = off)
  */
-const PARAM_DEFAULTS = { lead: 7, guard: 1, trade: 1, combo: 1, removal: 1, sweep: 10, reserve: 0, mull: 1, commander: 95, ramp: 0, chump: 12, blockTrade: 1 };
+const PARAM_DEFAULTS = { lead: 7, guard: 1, trade: 1, combo: 1, removal: 1, sweep: 10, reserve: 0, mull: 1, commander: 95, ramp: 0, chump: 12, blockTrade: 1, aimLead: 5, aimFoe: 4, holdBelow: 1000, bluff: 0, wary: 0, overext: 0 };   // aim 5/4: +0.6 pts over the verified pool (21 Dec A/B, 800 games; 2/0 before; 8/8 +0.1)
 const PARAM_CANDIDATES = { lead: [0, 15], guard: [0, 1.5], trade: [0.5, 2], combo: [0.3, 2], removal: [0.6, 1.5], sweep: [0, 25], reserve: [1], mull: [0, 2], commander: [70], ramp: [-35], chump: [0, 20], blockTrade: [0.6, 1.6] };
 
 /** What a creature is worth keeping (chooseKeep / chooseKeepPower): commander first, then size and abilities; tokens a little less. */
@@ -428,8 +440,14 @@ function makePilot(options) {
     }
     return costs.length && P.reserve ? Math.min(3, Math.min(...costs)) : 0;
   }
+  // A bluff this turn (P.bluff)? Rolled once per turn on its own seeded draw (seat, turn), so the game's random sequence is untouched.
+  function bluffing(g) {
+    if (!P.bluff || !g.table || landsInPlay(g) < 4) return false;
+    if (g._bluffKey !== g.turnKey) { g._bluffKey = g.turnKey; let x = ((g.seat || 0) * 7919 + (g.turnSeq || 0) * 104729 + 0x9e3779b9) >>> 0; x = Math.imul(x ^ (x >>> 15), 0x85ebca6b) >>> 0; x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35) >>> 0; g._bluff = ((x ^ (x >>> 16)) >>> 0) / 4294967296 < P.bluff; }
+    return g._bluff;
+  }
   function ninjaReserve(g) {
-    const hold = responseReserve(g);
+    const hold = responseReserve(g) || (bluffing(g) ? 2 : 0);
     if (hold) return Math.max(hold, ninjaOnly(g));
     return ninjaOnly(g);
   }
@@ -474,9 +492,9 @@ function makePilot(options) {
   const sweepShape = d => spellEffects(d).some(x => (/^(destroy|exile|sacrifice_forced)$/.test(x.op) || (x.op === 'pump' && ((x.pump && x.pump.t <= -2 && x.pump.p <= 0) || (!x.pump && /-X\/-X/i.test(x.text || ''))))) && x.target && x.target.object && x.target.object.all
     && x.target.object.controller !== 'you' && (x.target.object.controller !== 'opp' || ex('wrath1')) && (x.target.object.types || []).some(t => /creature|permanent/i.test(t)));
   // Power a sweeper removes from our board and from the opponents', reading its filter and (for damage) its size.
-  function sweepToll(g, d) {
-    // A spell's own effects, or (Massacre Wurm) what a permanent does as it enters.
-    const effs = d.isPermanent ? d.triggers.filter(r => r.a.trigger && r.a.trigger.event === 'etb' && r.a.trigger.subject && r.a.trigger.subject.or_self && !(r.a.trigger.subject.types || []).length).flatMap(r => r.a.effects || []) : spellEffects(d);
+  function sweepToll(g, d, only) {
+    // A spell's own effects, or (Massacre Wurm) what a permanent does as it enters; `only`: one mode's effects (modalTolls).
+    const effs = only ? only : d.isPermanent ? d.triggers.filter(r => r.a.trigger && r.a.trigger.event === 'etb' && r.a.trigger.subject && r.a.trigger.subject.or_self && !(r.a.trigger.subject.types || []).length).flatMap(r => r.a.effects || []) : spellEffects(d);
     const shrink = x => x.op === 'pump' && ((x.pump && x.pump.t < 0 && x.pump.p <= 0) || (!x.pump && /-X\/-X/i.test(x.text || '')));
     const e = effs.find(x => (/^(destroy|exile|damage|bounce|tuck|sacrifice_forced)$/.test(x.op) || shrink(x)) && x.target && x.target.object && x.target.object.all && x.target.object.controller !== 'you' && (!x.target.object.types || !x.target.object.types.length || x.target.object.types.some(t => /creature|permanent/i.test(t))) && (d.isPermanent || x.target.object.controller !== 'opp' || ex('wrath1')));
     if (!e) return null;
@@ -487,7 +505,7 @@ function makePilot(options) {
     if (shrink(e)) { let k = null; if (e.n && e.n.kind !== 'x') { try { k = F.quantity(g, e.n, {}, null); } catch (_) { k = null; } } n = e.pump ? -e.pump.t * (e.n ? (k == null ? 1 : k) : 1) : (e.n && e.n.kind === 'x' ? null : k); }
     const dies = (game, o) => {
       if (!game.isCreature(o)) return false;
-      let hit; try { hit = F.matches(game, f, o, null); } catch (_) { hit = true; }
+      let hit; try { hit = F.matches(g, f, o, null); } catch (_) { hit = true; }   // (the caster's view, as it resolves: "the number of cards in your hand" is ours)
       if (!hit) return false;
       const c = game.chars(o);
       if (e.op === 'destroy' && c.keywords.has('indestructible')) return false;
@@ -495,7 +513,20 @@ function makePilot(options) {
     };
     // A body counts for more than its power: a dozen 1/1 Goblins is a board worth sweeping.
     const lost = game => game.bf.reduce((t, o) => t + (dies(game, o) ? Math.max(0, game.chars(o).power) + (ex('sweep3') ? 2 : 0) : 0), 0);
-    return { mine: oneSided ? 0 : lost(g), theirs: g.opps.filter(x => !x.dead).reduce((t, x) => t + lost(x.game), 0) };
+    // A spell in our hand has left it by the time it resolves ("the number of cards in your hand": Nightmare Unmaking): out while counted.
+    const hand = g.you.hand, at = d.isPermanent ? -1 : hand.findIndex(o => o.def === d), held = at >= 0 ? hand.splice(at, 1)[0] : null;
+    try { return { mine: oneSided ? 0 : lost(g), theirs: g.opps.filter(x => !x.dead).reduce((t, x) => t + lost(x.game), 0) }; }
+    finally { if (held) hand.splice(at, 0, held); }
+  }
+  // A modal spell with a mode that sweeps (Perplexing Test, Austere Command): estimate() scores a mass removal that also hits
+  // our side -50 and a modal spell by its best mode, so such a spell was never a sweeper and never cast. Each sweeping mode's
+  // toll ({ i, mine, theirs }), the one that costs the opponents most against us first; null when no mode sweeps.
+  function modalTolls(g, d) {
+    if (!g.table || d.isPermanent) return null;
+    const m = spellEffects(d).find(e => e.op === 'modal' && e.modes && e.modes.options);
+    if (!m) return null;
+    const ts = m.modes.options.map((o, i) => { const t = sweepToll(g, d, [].concat(o)); return t && { i, mine: t.mine, theirs: t.theirs }; }).filter(Boolean);
+    return ts.length ? ts.sort((a, b) => (b.theirs - 2 * b.mine) - (a.theirs - 2 * a.mine)) : null;
   }
   // Would this spell's opposing-target effects find something worth a card?
   const flat = list => (list || []).flatMap(e => (e.op === 'modal' && e.modes ? (e.modes.options || []).flatMap(flat) : e.op === 'branch' ? flat(e.sub) : [e]));
@@ -810,6 +841,20 @@ function makePilot(options) {
     if (v > 0 && !obj.def.isPermanent && g.you && !effects.graveyardReady(g, spellEffects(obj.def), { src: obj }, ex('reanim') && landsInPlay(g) < 7 ? 4 : 0)) return 0;
     return l && l.cast && v > 0 ? Math.max(1, v + l.cast) : v;
   }
+  /** Cast a sweeper now? Its priority by what it removes from our board (`mine`) and the opponents' (`theirs`), else -1. */
+  function sweepNow(g, mine, theirs) {
+    // Cast ahead of everything else this turn: the creatures come down after the board is clear, not before.
+    const now = ex('sweep3') ? 99 : 60;
+    if (theirs >= 2 * mine + P.sweep) return now;
+    // Under the gun: an opponent's board can take most of our life and the sweep costs them clearly more than us.
+    if (ex('sweep2') && theirs >= mine + 8 && g.opps.some(x => !x.dead && boardPower(x.game) * 5 >= g.you.life * 3)) return now - 2;
+    // Or to stay alive: one opponent's board kills us through our blockers next turn.
+    if (ex('sweep')) {
+      const walls = g.bf.filter(o => g.isCreature(o)).length;
+      for (const x of g.opps) { if (x.dead) continue; const ps = x.game.bf.filter(o => x.game.isCreature(o)).map(o => Math.max(0, x.game.chars(o).power)).sort((a, b) => b - a); if (ps.length > walls + 1 && ps.slice(walls).reduce((n, v) => n + v, 0) >= g.you.life && boardPower(x.game) > mine) return 80; }
+    }
+    return -1;
+  }
   function priority0(g, obj) {
     const d = obj.def, p = profile(g, d);
     if (d.isLand) return 0;
@@ -820,18 +865,10 @@ function makePilot(options) {
       // enchanted, everything with toughness 3 or less) costs us little and is cast much sooner.
       const toll = ex('sweep') ? sweepToll(g, d) : null;
       const mine = toll ? toll.mine : boardPower(g), theirs = toll ? toll.theirs : g.opps.filter(x => !x.dead).reduce((n, x) => n + boardPower(x.game), 0);
-      // Cast ahead of everything else this turn: the creatures come down after the board is clear, not before.
-      const now = ex('sweep3') ? 99 : 60;
-      if (theirs >= 2 * mine + P.sweep) return now;
-      // Under the gun: an opponent's board can take most of our life and the sweep costs them clearly more than us.
-      if (ex('sweep2') && theirs >= mine + 8 && g.opps.some(x => !x.dead && boardPower(x.game) * 5 >= g.you.life * 3)) return now - 2;
-      // Or to stay alive: one opponent's board kills us through our blockers next turn.
-      if (ex('sweep')) {
-        const walls = g.bf.filter(o => g.isCreature(o)).length;
-        for (const x of g.opps) { if (x.dead) continue; const ps = x.game.bf.filter(o => x.game.isCreature(o)).map(o => Math.max(0, x.game.chars(o).power)).sort((a, b) => b - a); if (ps.length > walls + 1 && ps.slice(walls).reduce((n, v) => n + v, 0) >= g.you.life && boardPower(x.game) > mine) return 80; }
-      }
-      return -1;
+      return sweepNow(g, mine, theirs);
     }
+    // A modal spell with a sweeping mode: the same test on its best sweeping mode; else it is judged as any other spell.
+    if (ex('sweepmode') && g.table) { const ts = modalTolls(g, d); if (ts) { const v = sweepNow(g, ts[0].mine, ts[0].theirs); if (v > 0) return v; } }
     if (ex('sweep3') && g.table && d.isPermanent && d.triggers.length) {
       // A creature that sweeps as it enters (Massacre Wurm): right now when it would take a real bite out of the table.
       const toll = sweepToll(g, d);
@@ -1047,17 +1084,103 @@ function makePilot(options) {
     return true;
   }
 
+  /**
+   * Reading open mana (P.wary): how likely a spell of ours is countered now, 0–1. Each opponent with a card in hand and
+   * untapped blue: the common counterspells cost 1U or UU (Arcane Denial, Counterspell, Negate), a few U (Swan Song); more
+   * when they have countered a spell this game (Game#countersCast). What can be seen: their untapped sources and hand size.
+   */
+  function counterRisk(g) {
+    if (!g.table) return 0;
+    let r = 0;
+    for (const p of g.livingOpps()) {
+      const x = p.game; if (!x.you.hand.length || !/U/.test(x.identity || '')) continue;   // no blue in their deck: no counterspell
+      const m = openMana(x);
+      let v = m.U && m.all >= 2 ? 0.4 : m.U ? 0.15 : 0;
+      if (v) v = Math.min(0.9, v + 0.25 * Math.min(2, dossier(x).counters));
+      r = Math.max(r, v);
+    }
+    return r;
+  }
+  /** An opponent's untapped mana: how many units can be each colour, and all of them. */
+  function openMana(x) {
+    const m = { W: 0, U: 0, B: 0, R: 0, G: 0, all: 0 };
+    for (const s of x.sources()) for (const u of s.units) { m.all++; for (const c of 'WUBRG') if (u.includes(c)) m[c]++; }
+    return m;
+  }
+  /**
+   * The dossier on an opponent: what the table knows of their deck. Their commander's colours (Game#identity, public from the
+   * start) and every spell they have cast this game (Game#shownDefs): the counterspells, instant-speed removal and sweepers
+   * among them. Kept per pilot, recounted when they cast something new.
+   */
+  const DOSSIER = new WeakMap();
+  function dossier(x) {
+    const shown = x.shownDefs || [], c = DOSSIER.get(x);
+    if (c && c.n === shown.length) return c;
+    const d = { n: shown.length, counters: 0, removal: 0, sweepers: 0 };
+    for (const def of shown) {
+      if (counterEffect(def)) d.counters++;
+      else if (isInstant(def) && !def.isPermanent && spellEffects(def).some(e => (REMOVES.has(e.op) || e.op === 'damage') && e.target && e.target.object && !e.target.object.all && e.target.object.controller !== 'you')) d.removal++;
+      if (!def.isPermanent && (sweepShape(def) || (def._prof && def._prof.sweeper))) d.sweepers++;
+    }
+    DOSSIER.set(x, d);
+    return d;
+  }
+  /**
+   * How likely a creature of ours is answered at instant speed now, 0–1, from each opponent's open mana in their colours: the
+   * common cheap answers are one white (Swords to Plowshares, Path to Exile), black with two open (Infernal Grasp, Go for
+   * the Throat; Fatal Push for one), one red (Lightning Bolt), green with three (Beast Within). More for each one they have shown.
+   */
+  function removalRisk(g) {
+    if (!g.table) return 0;
+    let r = 0;
+    for (const p of g.livingOpps()) {
+      const x = p.game, id = x.identity || ''; if (!x.you.hand.length) continue;
+      const m = openMana(x);
+      let v = Math.max(/W/.test(id) && m.W ? 0.3 : 0, /B/.test(id) && m.B ? (m.all >= 2 ? 0.3 : 0.15) : 0, /R/.test(id) && m.R ? 0.2 : 0, /G/.test(id) && m.G && m.all >= 3 ? 0.15 : 0);
+      if (v) v = Math.min(0.9, v + 0.2 * Math.min(2, dossier(x).removal));
+      r = Math.max(r, v);
+    }
+    return r;
+  }
+  /** P.overext: hold this creature back? We have P.overext creatures or more and the biggest board, and an opponent who has cast a sweeper this game still has cards. */
+  function overextending(g, d) {
+    if (!P.overext || !ex('overext') || !g.table || !d.isCreature) return false;
+    const mine = g.bf.filter(o => g.isCreature(o)).length;
+    if (mine < P.overext) return false;
+    const opps = g.livingOpps();
+    if (!opps.some(p => p.game.you.hand.length && dossier(p.game).sweepers)) return false;
+    return boardPower(g) >= Math.max(0, ...opps.map(p => boardPower(p.game)));
+  }
+  /** An Aura we would put on a creature of ours (not one that shuts a creature down). */
+  const ownAura = d => !!(d.isAura && !shutsDown(d));
+  /**
+   * An Aura for a creature of ours into open removal mana (P.wary, removalRisk) is a two-for-one for them: it waits, at most
+   * two turns running, then is cast anyway.
+   */
+  function auraWaits(g, d) {
+    if (!ex('wary') || !P.wary || !ownAura(d)) return false;
+    if (removalRisk(g) < P.wary) { g._auraWait = 0; return false; }
+    if (g._auraWaitKey !== g.turnKey) { g._auraWaitKey = g.turnKey; g._auraWait = (g._auraWait || 0) + 1; }
+    return g._auraWait <= 2;
+  }
+  /** The spell a counterspell would hurt most this turn: the commander, or a spell of mana value 4 or more that is not ramp. */
+  const keySpell = (g, c) => !!(c.obj.isCommander || g.you.command.includes(c.obj) || ((c.obj.def.mv || 0) >= 4 && !profile(g, c.obj.def).ramp));
+
   const ALT = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'surge', 'suspend']);
   function castOptions(g) {
     const out = [];
     const reserve = ninjaReserve(g), avail = reserve ? g.available() : 0;
+    // a bluff (no instant in hand) holds the mana only against the weaker plays
+    const holdBelow = !responseReserve(g) && bluffing(g) ? Math.min(P.holdBelow, 60) : P.holdBelow;
     const add = (obj, mode) => {
       const pr = priority(g, obj); if (pr <= 0) return;
+      if (pr < 85 && !obj.isCommander && overextending(g, obj.def)) return;   // the dossier: kept to rebuild after their sweeper
+      if (auraWaits(g, obj.def)) return;                                         // open removal mana: the Aura waits
       // house5: an alternative cost that sacrifices a land (Lava Dart's "Flashback—Sacrifice a Mountain") is not worth a land
       // while the mana base is still short
       if (mode !== 'hand' && landsInPlay(g) < 6 && (obj.def.alternative || []).some(a => a.name === mode && /\bsacrifice (?:a|an|one|two|three|\d+) (?:[a-z]+ )?(?:lands?|plains|islands?|swamps?|mountains?|forests?)\b/i.test(a.text || ''))) return;
       const info = mode === 'hand' ? handCast(g, obj) : g.castable(obj, mode); if (!info) return;
-      if (reserve && avail - info.cost.generic - info.cost.pips.length < reserve) return;
+      if (reserve && avail - info.cost.generic - info.cost.pips.length < reserve && pr < holdBelow) return;
       out.push({ obj, info, pr });
     };
     const overloads = o => ex('overload') && g.table && o.def.alternative.some(a => a.name === 'overload');
@@ -1823,6 +1946,13 @@ function makePilot(options) {
             .sort((x, y) => y.pr - x.pr)[0];
           if (first) pick = first;
         }
+        // Reading open mana (P.wary): into a likely counterspell, the turn's other spells first and the key spell last; a
+        // counter spent on them, or one held, is known before the key spell is cast.
+        if (ex('wary') && P.wary && casts.length > 1 && keySpell(g, pick) && counterRisk(g) >= P.wary) {
+          const bait = casts.filter(c => c !== pick && !keySpell(g, c) && c.pr > 0).sort((x, y) => y.pr - x.pr)[0];
+          if (bait) pick = bait;
+        }
+
         if (process.env.DEBUG_CMD && g.commander && g.commander.zone === 'command' && pick.obj !== g.commander && casts.some(c => c.obj === g.commander)) g.note(`    [cmd-skip] ${pick.obj.def.name} (pr ${Math.round(pick.pr)}, mv ${pick.obj.def.mv}) over commander (pr ${Math.round(casts.find(c => c.obj === g.commander).pr)}) avail ${g.available()}`);
         if (pick.mark) pick.mark();
         g.cast(pick.obj, pick.info);
@@ -2198,7 +2328,7 @@ function makePilot(options) {
     },
     chooseOkoExchange(g, own, opposing, src) {
       const a = this.chooseOwnTargets(g, own, 1, { op: 'gain_control', src });
-      const b = this.chooseEnemyTargets(g, opposing, 1, 'gain_control');
+      const b = this.chooseEnemyTargets(g, opposing, 1, 'exchange');   // (theirs gets one of mine back: no aimLead/aimFoe)
       return a.length && b.length ? [a[0], b[0]] : [];
     },
     /** Combat, attackers declared and unblocked: swap ninjas in for the least useful attackers. */
@@ -2484,7 +2614,10 @@ function makePilot(options) {
       // T120: a mode that destroys / exiles / bounces ONE target permanent is worth it when an opponent has one it can take
       // (estimate scores targeted removal 0, so "choose one or more" (Casualties of War) took a single mode and left the rest)
       const hits = o => !M.against && removalHits(g, o, ctx && ctx.src);
-      const opts = M.options.map((o, i) => ({ i, v: sign * (effects.estimate(g, o, ctx) + tie(o)) + (hits(o) ? 1 : 0) })).filter(o => legal.includes(o.i)).sort((a, b) => b.v - a.v || a.i - b.i);
+      // A mode that sweeps (modalTolls): worth what it costs the opponents against what it costs us, not estimate()'s flat -50.
+      const src = ctx && ctx.src && ctx.src.def && !ctx.src.def.isPermanent ? ctx.src.def : null;
+      const toll = o => { if (!src || !ex('sweepmode') || !g.table) return null; const t = sweepToll(g, src, [].concat(o)); return t ? (t.theirs - 2 * t.mine) / 2 : null; };
+      const opts = M.options.map((o, i) => { const t = toll(o); return { i, v: t != null ? sign * t : sign * (effects.estimate(g, o, ctx) + tie(o)) + (hits(o) ? 1 : 0) }; }).filter(o => legal.includes(o.i)).sort((a, b) => b.v - a.v || a.i - b.i);
       const max = M.max != null ? M.max : Math.max(1, M.choose || 1), min = M.min != null ? Math.min(M.min, max) : max;
       const picks = [];
       if (M.repeat) { const best = opts[0]; while (best && picks.length < max && (best.v > 0 || picks.length < min)) picks.push(best); }
@@ -3755,7 +3888,12 @@ function makePilot(options) {
       const reserve = g.casting && g.casting.obj && g.casting.obj.def ? g.casting.obj.def.mv || 0 : 0;
       const wardV = new Map();
       for (const o of cands) { const c = o && !o.kind && o.home && o.home !== g ? WARD.costFor(g, o, reserve) : []; wardV.set(o, c === null ? Infinity : c.reduce((s, alts) => s + Math.min(...alts.map(a => wardCostValue(g, a, reserve))), 0)); }
-      const val = o => threat(g, o) + (lead && o.home === lead ? 2 : 0) - (wardV.get(o) === Infinity ? 0 : wardV.get(o) || 0);
+      // Who it hurts: the most dangerous opponent's permanents (aimLead), and the creatures of an opponent who attacked us on
+      // their last turn (aimFoe: they are the ones coming at us; Game#attackedMeLast). Not an exchange of control: that hands
+      // its controller one of ours.
+      if (op === 'exchange') lead = null;
+      const foes = op !== 'exchange' && ex('aimfoe') && g.table && P.aimFoe ? new Set(g.livingOpps().filter(p => g.attackedMeLast(p)).map(p => p.game)) : null;
+      const val = o => threat(g, o) + (lead && o.home === lead ? P.aimLead : 0) + (foes && foes.has(o.home) && (o.home || g).isCreature(o) ? P.aimFoe : 0) - (wardV.get(o) === Infinity ? 0 : wardV.get(o) || 0);
       const lost = o => (wardV.get(o) === Infinity ? 1 : 0);
       const spread = g.spreadTargets;                          // replicate's copies: each at something not yet aimed at, when there is one
       const aimed = o => (spread && spread.has(o) ? 1 : 0);
@@ -3788,7 +3926,7 @@ function makePilot(options) {
           }
           return null;                                            // otherwise let it resolve
         }
-        if (top.kind === 'spell') { const c = P.chooseCounter(g, top); if (c) return { obj: c.obj, info: c.info, aim: top }; }
+        if (top.kind === 'spell') { const c = P.chooseCounter(g, top); if (c) { g.countersCast = (g.countersCast || 0) + 1; return { obj: c.obj, info: c.info, aim: top }; } }   // (counterRisk: seen by the other seats)
         // An opponent's instant or sorcery worth having too: copy it (Twincast, Reverberate, Fork: "target instant or sorcery
         // spell", any player's; Game#castable refuses a copy spell that reads "you control"). Worth it when the copy does
         // something for its new controller: cards, tokens, lands, an extra turn, or removal it aims itself. Never a sweeper
