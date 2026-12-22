@@ -6708,6 +6708,15 @@ const OPS = {
       if (rd.protChosenPlayer) { const q = protChosenQ(g, rd, ctx); if (q === undefined) return false; prot = 'from ' + q; }
       // "protection from each of that creature's colors" (Éowyn: the creature her trigger exiled), "… that spell's colors"
       // (Opal Titan: the spell that triggered it): its colours as this resolves; colourless gives nothing
+      if (rd.protRef === 'aimed') {   // c5 (Samite Elder): the target permanent's colours, to every creature its controller controls
+        const ref = targets[0]; if (!ref) return false;
+        const cols = (ref.home || g).chars(ref).colors || ref.def.colors || [];
+        if (!cols.length) { g.note(`    ${ref.def.name} is colourless: no protection`); return false; }
+        const pr = 'from ' + cols.map(c => COLOUR_WORD[c]).join(' and from '), mine = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o));
+        for (const o of mine) g.addMod(o, { kw, prot: pr, until });
+        if (mine.length) g.note(`    creatures ${g.name} controls gain protection ${pr}${until === 'eot' ? ' until end of turn' : ''}`);
+        return mine.length > 0;
+      }
       if (rd.protRef) {
         const ref = rd.protRef === 'spell' ? (ctx.evt && ctx.evt.obj) : ((ctx.itNow && ctx.itNow[0]) || (ctx.lastPicked && ctx.lastPicked[0]) || (ctx.picked && [...ctx.picked.values()].flat().find(x => x && x.def)) || null);
         const cols = ref && ref.def ? (ref.def.colors || []) : null;

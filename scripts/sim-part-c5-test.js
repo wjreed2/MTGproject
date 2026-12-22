@@ -5280,5 +5280,18 @@ row("Graceful Takedown: no enchanted creature: only one of mine (Hill Giant) dea
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Samite Elder: {T}: creatures you control gain protection from the colors of target permanent you control until end of turn");
+row("Samite Elder: aimed at my Watchwolf (green-white): my Gray Ogre gains protection from green and white; op's Watchwolf can't block it, op's Gray Ogre can", () => {
+  const H = mk({ me: ['Samite Elder', 'Watchwolf', 'Gray Ogre', 'Plains x20'], op: ['Watchwolf', 'Gray Ogre', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  H.put('me:Samite Elder'); const ww = H.put('me:Watchwolf'), og = H.put('me:Gray Ogre');
+  const oww = H.put('op:Watchwolf'), oog = H.put('op:Gray Ogre');
+  const r = H.activate('me:Samite Elder', 0, { aim: ww }); H.settle();
+  check('activated', r === true, [r, H.log(/Samite|protection/, 6)]);
+  check("op's Watchwolf can't block my Ogre; op's Gray Ogre can", !H.t.canBlock(op, oww, g, og) && !!H.t.canBlock(op, oog, g, og), [H.t.canBlock(op, oww, g, og), H.t.canBlock(op, oog, g, og)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
