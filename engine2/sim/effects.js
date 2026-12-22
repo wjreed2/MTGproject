@@ -2305,6 +2305,17 @@ function drawToHand(g, e, ctx, rd) {
   if (!ctx.revealed) return skip(g, ctx, 'put into your hand: no cards were looked at');
   // T326 (read/draw.js eachOppPick, Manifold Insights): each opponent from the next in turn order picks a different card of that kind
   // for your hand (an AI opponent the one worth least to you; a person opponent is asked); the rest to the bottom in a random order
+  if (rd.eachUnlessLife) {   // c5 (Sword-Point Diplomacy, read/draw.js): each card to the hand unless an opponent pays N life for it
+    const L = rd.eachUnlessLife, left = ctx.revealed.filter(o => o.zone === 'library' && g.you.library.includes(o)), got = [];
+    const order = g.table ? g.table.orderFrom(g).filter(h => h !== g && !h.eliminated) : [];
+    for (const o of left) {
+      const payer = order.find(h => h.you.life > L && !(h.lifeFrozen && h.lifeFrozen()) && (h.isHuman ? !!(h.pilot.chooseMay && h.pilot.chooseMay(h, { src: ctx.src }, `pay ${L} life so ${g.name} doesn't put ${o.def.name} into their hand`)) : !o.def.isLand && h.you.life > 10 + L));
+      if (payer) { payer.loseLife(L, { pay: true }); g.note(`    ${payer.name} pays ${L} life: ${o.def.name} stays`); continue; }
+      g.move(o, 'hand'); if (o.zone === 'hand') { got.push(o); g.note(`    ${o.def.name} into ${g.name}'s hand`); }
+    }
+    ctx.last = got; ctx.toHandWay = got.slice();
+    return got.length > 0;
+  }
   if (rd.eachOppPick) {
     const left = ctx.revealed.filter(o => o.zone === 'library' && g.you.library.includes(o)), picked = [];
     const fit = o => !picked.includes(o) && (rd.eachOppPick !== 'nonland' || !o.def.isLand);

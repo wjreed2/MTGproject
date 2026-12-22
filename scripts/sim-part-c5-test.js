@@ -5293,5 +5293,20 @@ row("Samite Elder: aimed at my Watchwolf (green-white): my Gray Ogre gains prote
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Sword-Point Diplomacy: reveal the top three; each to your hand unless any opponent pays 3 life; exile the rest");
+for (const rich of [true, false]) row(`Sword-Point Diplomacy: top Hill Giant, Gray Ogre, Forest; opponents at ${rich ? 40 : 12} life: ${rich ? 'op pays 3 for each creature (they are exiled), the Forest to my hand' : 'no one pays, all three to my hand'}`, () => {
+  const H = mk({ me: ['Sword-Point Diplomacy', 'Hill Giant', 'Gray Ogre', 'Forest', 'Swamp x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); myTurn(H);
+  const top = ['Hill Giant', 'Gray Ogre', 'Forest'].map(n => g.you.library.find(o => o.def.name === n));
+  for (const o of top.slice().reverse()) { g.you.library.splice(g.you.library.indexOf(o), 1); g.you.library.unshift(o); }
+  if (!rich) { op.you.life = 12; op2.you.life = 12; }
+  const l0 = op.you.life + op2.you.life;
+  H.cast('me:Sword-Point Diplomacy', { pool: ['B', 'C', 'C'] }); H.settle();
+  if (rich) check('creatures exiled, Forest in hand, opponents paid 6 in all', top[0].zone === 'exile' && top[1].zone === 'exile' && top[2].zone === 'hand' && l0 - (op.you.life + op2.you.life) === 6, [top.map(o => o.zone), l0 - (op.you.life + op2.you.life), H.log(/Diplomacy|pays|hand/, 8)]);
+  else check('all three in hand, no life paid', top.every(o => o.zone === 'hand') && op.you.life + op2.you.life === l0, [top.map(o => o.zone), op.you.life, op2.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

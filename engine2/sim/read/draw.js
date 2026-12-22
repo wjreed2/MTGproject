@@ -319,6 +319,11 @@ function read(e, a, def, where, cl, bw, effs) {
   // T326 (Manifold Insights): "Starting with the next opponent in turn order, each opponent chooses a different nonland card from
   // among them. Put the chosen cards into your hand and the rest on the bottom of your library in a random order." (effects.js
   // drawToHand eachOppPick: one card each, opponents in turn order; the rest to the bottom, shuffled)
+  // c5 (Sword-Point Diplomacy): "For each of those cards, put that card into your hand unless any opponent pays 3 life.": card by
+  // card, the opponents in turn order may pay (the first who does keeps it out; it stays for "the rest") (effects.js eachUnlessLife)
+  { const sm = /^for each of those cards, put that card into your hand unless any opponent pays (\w+) life$/.exec(t);
+    const num = require('./clauses').num;
+    if (sm && num(sm[1]) != null && e.condition && /^unless any opponent pays \w+ life$/i.test(String(e.condition.text || '').trim())) { rd.form = 'to_hand'; rd.who = 'you'; rd.zone = 'library'; rd.eachUnlessLife = num(sm[1]); rd.condRead = true; return rd; } }
   if (/^starting with the next opponent in turn order, each opponent chooses a different nonland card from among them\. put the chosen cards into your hand and the rest on the bottom of your library in a random order$/.test(t)) {
     rd.form = 'to_hand'; rd.who = 'you'; rd.zone = 'library'; rd.eachOppPick = 'nonland'; return rd; }
   if (e.zone_from === 'library' || e.zone_from === 'exile' || TO_HAND.test(t) || /^(?:the rest|one pile|that pile)$/.test(formula)) {
