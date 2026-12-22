@@ -645,6 +645,9 @@ function interpretText(text) {
   eat(/\bof a type chosen this way\b/g, (g, o, src) => ofChosen(g, o, src));
   // e3e415 (Aphetto Dredging): "target creature cards of the creature type of your choice": a type chosen as the spell is cast
   // (pilot chooseCreatureType gy: the type most of its graveyard creature cards share), one per cast (src.moves)
+  // e3e415 (Sage-Eye Avengers): "return target creature to its owner's hand if its power is less than this creature's power": a creature
+  // smaller than the source (both as they are now)
+  eat(/^if its power is less than (?:this creature|~)'s power$/g, (g, o, src) => !!src && src.zone === 'battlefield' && o.zone === 'battlefield' && (o.home || g).chars(o).power < (src.home || g).chars(src).power);
   eat(/\bof the creature type of your choice\b/g, (g, o, src) => { if (!src) return false; const k = src.moves || 0; if (!src.ownTypePick || src.ownTypePick.k !== k) src.ownTypePick = { k, t: g.pilot && g.pilot.chooseCreatureType ? g.pilot.chooseCreatureType(g, src, { gy: true }) : null }; const t = src.ownTypePick.t; return !!t && (o.def.subLc.includes(String(t).toLowerCase()) || !!o.def.changeling); });
   // "Destroy all creatures that aren't of the chosen type" (Kindred Judgment, Crippling Fear): the rest.
   eat(/\b(?:that|which) (?:aren'?t|isn'?t|are not|is not) of the chosen type\b|\bnot of the chosen type\b/g, (g, o, src) => { const t = (src && src.chosenType) || g.chosenType; return !t || !o.def.subLc.includes(t); });
@@ -704,6 +707,10 @@ function interpretText(text) {
   // "exile target creature an opponent controls with greater power" (Éowyn, Fearless Knight): greater than the source's, now
   // T326 (Triumph of Gerrard): "target creature you control with the greatest power": the greatest (or tied for it) among the creatures
   // its controller controls (the filter's own controller words say whose)
+  // e3 (Topple): "with the greatest power among creatures on the battlefield": every player's creatures; a tie is any of them
+  eat(/^with the greatest power among creatures on the battlefield$/g, (g, o) => { const h = o.home || g; if (!h.isCreature(o)) return false; const p = h.chars(o).power; return (h.table ? h.table.games.filter(x => !x.eliminated) : [h]).every(x => x.bf.filter(y => x.isCreature(y)).every(y => x.chars(y).power <= p)); });
+  // e3 (Premature Burial): "that entered since your last turn ended" (Game obj.enteredN against the controller's turnEndN)
+  eat(/\bthat entered since your last turn ended\b/g, (g, o, src) => { const me = (src && (src.home || null)) || g; return o.zone === 'battlefield' && (o.enteredN || 0) > (me.turnEndN || 0); });
   eat(/^with the greatest power$/g, (g, o) => { const h = o.home || g; if (!h.isCreature(o)) return false; const p = h.chars(o).power; return h.bf.filter(x => (x.home || h) === h && h.isCreature(x)).every(x => h.chars(x).power <= p); });
   // c5 (Favor of the Mighty: "Each creature with the greatest mana value has protection from each color."): the greatest (or tied
   // for it) among every creature on the battlefield (a permanent's mana value is its card's, 202.3)
@@ -1591,6 +1598,8 @@ function ownAmount(g, r, ctx) {
       const v = r.stat === 'power' ? o.lastPower : o.lastToughness; return v != null ? Math.max(0, v) : (r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0;
     }
   }
+  // e3 (Kry Shield): "That creature gets +0/+X …, where X is its mana value" on a non-creature's ability: the creature the step before targeted
+  if (r.what === 'stat' && r.of === 'it' && r.stat === 'mv' && src && !(src.zone === 'battlefield' && (src.home || g).isCreature(src)) && ctx && ctx.aimed && ctx.aimed.length === 1 && ctx.aimed[0] && ctx.aimed[0].def && ctx.aimed[0] !== src) return ctx.aimed[0].def.mv || 0;
   // T85: 'the amassed Army's power' (Surrounded by Orcs): the Army the amass before it put counters on (effects.js ctx.amassed)
   if (r.what === 'stat' && r.of === 'amassed') { const o = ctx && ctx.amassed; if (!o) return null; if (o.zone !== 'battlefield') return r.stat === 'power' ? (o.lastPower || 0) : (o.lastToughness || 0); const ch = (o.home || g).chars(o); return Math.max(0, ch[r.stat] || 0); }
   // P35e: 'the discarded card's mana value', 'the sacrificed artifact's mana value' (as it last existed, 608.2h)
@@ -2979,6 +2988,7 @@ function evalRd(g, rd, ctx, src) {
       if (rd.leSub) return r <= g.bf.filter(o => !o.phasedOut && hasSub(g, o, rd.leSub)).length;   // t326 (Clowning Around: Robots you control)   // T326 (Captain Rex Nebula)
       return rd.op === '=' ? r === rd.n : rd.op === '<=' ? r <= rd.n : r >= rd.n; }   // effects.js roll_die (rd.mod)
     case 'roll_reflex': return !!ctx && !ctx.announcing && ctx.dieResult != null;   // trip3 (Slight Malfunction): rolled as the step came up (effects.js)
+    case 'nc_hurt': { const xs = ctx && ctx.picked ? [...new Set([...ctx.picked.values()].flat().filter(o => o && o.def))] : []; if (xs.length !== 1) return undefined; return xs[0].ncHurtKey === g.dmgKey(); }   // e3e415 (Grisly Sigil; game.js damageCreature ncHurtKey)
     case 'opp_protects': { let xs = ctx && ctx.picked ? [...new Set([...ctx.picked.values()].flat().filter(o => o && o.def))] : []; if (!xs.length) xs = (g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && o.def.types.has('battle'))); if (!xs.length) return false; if (xs.length !== 1) return undefined; const p = xs[0].protector; return !!p && p !== g && !p.eliminated && (g.livingOpps ? g.livingOpps().some(q => q.game === p) : true); }   // trip3 (Portent Tracker; 310.8)
     case 'target_suspected': { const xs = ctx && ctx.picked ? [...ctx.picked.values()][0] : null; return xs && xs.length ? xs.some(o => o && o.suspected) : undefined; }
     case 'self_suspected': return !!(src && src.suspected);

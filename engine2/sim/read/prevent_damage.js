@@ -107,6 +107,8 @@ function readFrom(s) {
   if (s === 'target instant or sorcery spell') return { target: true, spell: true, types: ['instant', 'sorcery'] };
   // (T326 Old Fat Spider Can't See Me: "up to one target creature": none chosen, nothing prevented)
   if (s === 'x target creatures') return { target: true, what: 'creature', adj: [], xN: true };   // e3 (Serene Sunset): X of them, one shield each (effects.js)
+  if (s === 'one or two target creatures') return { target: true, what: 'creature', adj: [], xN: true, nMax: 2 };   // e3 (Soul Parry): up to two of them, one shield each
+  if (s === 'target creature you control') return { target: true, what: 'creature', adj: [], ctl: 'you' };   // e3 (Kry Shield): your own creature (effects.js f.ctl)
   if ((m = /^(up to one )?target (.+?)$/.exec(s))) { const tw = tgtWords(m[2]); if (tw && (tw.noun === 'creature' || tw.noun === 'permanent')) return Object.assign({ target: true, what: tw.noun, adj: tw.adj }, m[1] ? { upTo: true } : {}); return undefined; }
   if (s === 'that creature') return { that: true };
   if (s === 'creature of your choice') return { chosen: true, creature: true };
@@ -287,6 +289,8 @@ function readSentence(s0, rest) {
   // T326 (Plated Pegasus): "if a spell would deal damage to a permanent or player, prevent 1 damage that spell would deal to that permanent
   // or player": the same as "… prevent 1 of that damage" (each recipient's damage from the spell, one less)
   s = s.replace(/^(if a spell would deal damage to a permanent or player), prevent (\w+) damage that spell would deal to that permanent or player$/, '$1, prevent $2 of that damage');
+  // e3 (Sunfire Balm's cycling trigger): "you may prevent the next 1 damage that would be dealt to any target this turn": the shield, taken (the AI always wants it)
+  if (/^you may prevent the next \w+ damage that would be dealt to /.test(s)) { out.may = true; s = s.slice('you may '.length); }
   if (/^if [^,]+ would deal damage to a player, you may prevent x of that damage$/.test(s) && xCount) { out.may = true; s = s.replace(', you may prevent ', ', prevent '); }
   // c5 (Armament of Nyx: "Enchanted creature has double strike as long as it's an enchantment. Otherwise, prevent all damage that
   // would be dealt by enchanted creature."): the prevention holds while the host is not an enchantment (prevent.js condOk)
@@ -394,6 +398,8 @@ function readSentence(s0, rest) {
   }
   // "Prevent all [combat] damage target creature would deal this turn", "…a source of your choice would deal [to you]",
   // "…that black and/or red sources would deal to creatures you control"
+  // e3 (Kry Shield): "prevent all damage that would be dealt [this turn] by target creature you control": the same as "… target creature you control would deal"
+  s = s.replace(/^prevent all (combat |noncombat )?damage that would be dealt (?:this turn )?by (target .+?)(?: this turn)?(\.?)$/, 'prevent all $1damage $2 would deal$3');
   if ((m = /^prevent all (combat |noncombat )?damage (?:that )?(.+?) would deal(?: to (.+))?$/.exec(s))) {
     out.combat = comb(m[1]);
     if (!setFrom(m[2]) || !setTo(m[3] || '')) return fail();
@@ -490,6 +496,9 @@ function read(e, a, def) {
   // all combat damage that would be dealt to and dealt by the creature this turn.": "the creature" is the target, "that creature"
   if (!rd && pick && a && /^tap target creature that player controls\. that creature deals damage equal to its power to the player\. /.test(norm(a.text, def)) && /^prevent all combat damage that would be dealt to and dealt by the creature this turn\.?$/.test(pick.x))
     rd = readSentence(pick.x.replace(/\bthe creature\b/, 'that creature'), '');
+  // e3 (Elvish Healer): "Prevent the next 1 damage … any target this turn. If it's a green creature, prevent the next 2 damage instead.": the
+  // branch's sub raises the shield the step before made (effects.js 'bump': ctx.lastShield), when its condition holds
+  if (!rd && /^prevent the next (\w+) damage instead$/.test(own) && num(/^prevent the next (\w+)/.exec(own)[1]) != null) rd = { form: 'bump', amount: num(/^prevent the next (\w+)/.exec(own)[1]) };
   if (!rd) rd = { form: 'unread', unread: (pick && pick.x) || own || lc(a && a.text) || '(no words)' };
   else if (!rd.form) rd.form = rd.dur === 'turn' || rd.dur === 'next' || rd.dur === 'src_bf' || (a && (a.kind === 'activated' || a.kind === 'triggered' || (def && def.isPermanent === false))) ? 'shield' : 'static';
   // (e2 Dark Sphere: the data's condition is the shield's own "The next time … would deal damage …" head, read with the shield)
