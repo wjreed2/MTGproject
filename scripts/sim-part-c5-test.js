@@ -3901,5 +3901,26 @@ row("Linebreaker Baloth attacks, enlists Hill Giant (+3/+0); op's Grizzly Bears 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Ulamog's Reclaimer: enters: you may put a card an opponent owns from exile into that player's graveyard; if you do, return target instant or sorcery card from your graveyard to your hand");
+function ur(exiled) {
+  const H = mk({ me: ["Ulamog's Reclaimer", 'Lightning Bolt', 'Island x20'], op: ['Shivan Dragon', 'Island x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const ex = exiled.map(n => H.put('op:' + n, 'exile'));
+  const lb = H.put('me:Lightning Bolt', 'graveyard');
+  H.put("me:Ulamog's Reclaimer", 'hand'); H.cast("me:Ulamog's Reclaimer", { pool: ['U', 'C', 'C', 'C', 'C'] });
+  return { H, g, op, ex, lb };
+}
+row("Ulamog's Reclaimer: op's Shivan Dragon in exile goes to op's graveyard; my Lightning Bolt returns to my hand", () => {
+  const { H, g, op, ex, lb } = ur(['Shivan Dragon']);
+  check("Shivan in op's graveyard; Bolt in my hand", ex[0].zone === 'graveyard' && op.you.graveyard.includes(ex[0]) && lb.zone === 'hand' && g.you.hand.includes(lb), [ex[0].zone, lb.zone, H.log(/Reclaimer|exile|return/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Ulamog's Reclaimer: no opponent's card in exile: Lightning Bolt stays in my graveyard", () => {
+  const { H, lb } = ur([]);
+  check('Bolt still in my graveyard', lb.zone === 'graveyard', [lb.zone, H.log(/Reclaimer|return/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

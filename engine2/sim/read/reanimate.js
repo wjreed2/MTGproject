@@ -900,6 +900,8 @@ function walkAbility(a, def) {
   const ds = list.filter(e => OPS.has(e.op));
   if (!ds.length) return;
   const cl = clausesOf(a.text), used = new Set();
+  // c5 (Ulamog's Reclaimer): a sentence that is exactly another op's own words is that op's (its tuck), never a text-less return's
+  for (const e of list) { if (!e || OPS.has(e.op)) continue; const own = lc(e.text).replace(/\.$/, '').trim(); if (!own) continue; const i = cl.findIndex((c, k) => !used.has(k) && (c.trim().replace(/\.$/, '') === own || c.trim().replace(/\.$/, '').endsWith(', ' + own))); if (i >= 0) used.add(i); }
   for (const e of ds) { const own = lc(e.text).replace(/\.$/, ''); if (!own || !RETURN_VERB.test(own)) continue; const i = cl.findIndex((c, k) => !used.has(k) && c.includes(own.slice(0, 24))); if (i >= 0) used.add(i); }
   let k = 0;
   for (const e of ds) {
