@@ -3471,6 +3471,19 @@ row('Gideon\'s Intervention naming Hill Giant: op\'s attacking Hill Giant deals 
   }
 });
 
+row('Balancing Act: everyone keeps two permanents (op2 has two) and one card in hand (op2 has one)', () => {
+  const H = mk({ me: ['Balancing Act', 'Plains', 'Gray Ogre', 'Island'], op: ['Forest', 'Hill Giant', 'Island'], op2: ['Mountain', 'Island'] }, { ai: true, cards });
+  for (let i = 0; i < 3; i++) H.put('me:Plains'); H.put('me:Gray Ogre'); H.put('op:Forest'); H.put('op:Hill Giant'); H.put('op:Forest'); H.put('op2:Mountain'); H.put('op2:Mountain');
+  for (const s of ['me', 'op', 'op2']) H.G(s).you.hand.length = 0;
+  for (let i = 0; i < 3; i++) H.put('me:Island', 'hand'); for (let i = 0; i < 2; i++) H.put('op:Island', 'hand'); H.put('op2:Island', 'hand');
+  H.put('me:Balancing Act', 'hand'); H.settle();
+  H.cast('me:Balancing Act', { pool: ['W', 'W', 'C', 'C', 'C'] }); H.settle();
+  const bf = ['me', 'op', 'op2'].map(s => H.G(s).bf.length).join(), hand = ['me', 'op', 'op2'].map(s => H.G(s).you.hand.length).join();
+  check('2,2,2 permanents and 1,1,1 cards', bf === '2,2,2' && hand === '1,1,1', [bf, hand, H.log(/sacrific|discard/i, 8)]);
+  check('my Gray Ogre kept', H.G('me').bf.some(o => o.def.name === 'Gray Ogre'), H.G('me').bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

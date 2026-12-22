@@ -243,6 +243,9 @@ function classify(e, rd, w0, at, def, a) {
   // controlled by the player who controls the fewest, then sacrifices the rest. Players discard cards and sacrifice creatures the
   // same way.": each keeps as many as the player with the fewest has (keep.fewest, counted before anyone sacrifices); the lands
   // first, the creatures after the discard (read/discard.js keep 'fewest')
+  // e3 (Balancing Act): the same with permanents ("… a number of permanents they control equal to the number of permanents controlled
+  // by the player who controls the fewest, then sacrifices the rest. Each player discards cards the same way."): every permanent
+  if (/^each player chooses a number of permanents they control equal to the number of permanents controlled by the player who controls the fewest, then sacrifices the rest\.?$/.test(w)) return set('rest', { who: 'each_player', keep: { fewest: true }, f: { types: ['permanent'] } });
   if (/\beach player chooses a number of lands they control equal to the number of lands controlled by the player who controls the fewest, then sacrifices the rest\b/.test(at)) {
     if (/^each player chooses a number of lands they control (?:equal to the number of lands controlled by the player who controls the fewest, then|and) sacrifices the rest\.?$/.test(w)) return set('rest', { who: 'each_player', keep: { fewest: true }, f: { types: ['land'] } });
     if (/^players (?:discard cards and )?sacrifice creatures the same way\.?$|^players sacrifice creatures and discard cards the same way\.?$/.test(w)) return set('rest', { who: 'each_player', keep: { fewest: true }, f: { types: ['creature'] } });
