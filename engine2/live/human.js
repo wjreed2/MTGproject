@@ -27,7 +27,7 @@ const SEARCH = ['hand', 'battlefield', 'graveyard', 'exile', 'command', 'library
 /** What a target is for, in words (the engine's op names are not shown to the person). */
 const PURPOSE = { reattack: 'to change what it is attacking', pick_lesser: 'to gain the effect', search_name: 'whose name you search your library for', block_req: 'that must block it if able', switch: 'to switch its power and toughness', populate: 'to copy (populate)', animate: 'to become a creature', backup: 'to get the backup counters (another creature also gains its abilities until end of turn)', bite: 'to deal the damage', damage: 'to deal damage to', destroy: 'to destroy', exile: 'to exile', bounce: 'to return to hand', tap: 'to tap', untap: 'to untap', pump: 'to boost',
   grant_keyword: 'to give an ability to', grant_ability: 'to give an ability to', counters: 'to put counters on', add_counters: 'to put counters on', remove_counters: 'to take counters from',
-  gain_control: 'to gain control of', copy: 'to copy', attach: 'to attach to', fight: 'to fight', protect: 'to protect', phase_out: 'to phase out', sacrifice: 'to sacrifice',
+  gain_control: 'to gain control of', exchange: 'to gain control of', copy: 'to copy', attach: 'to attach to', fight: 'to fight', protect: 'to protect', phase_out: 'to phase out', sacrifice: 'to sacrifice',
   set_pt: 'to change the power and toughness of', regenerate: 'to regenerate', blink: 'to flicker', flicker: 'to flicker', goad: 'to goad', transform: 'to transform', debuff: 'to shrink',
   cant_block: 'that can\'t block', cant_attack: 'that can\'t attack', return: 'to return', reanimate: 'to return to the battlefield', mill: 'to mill', loot: 'to loot',
   draw_watch: '(until your next turn, whenever one of them deals combat damage, you draw a card)' };
@@ -405,7 +405,7 @@ function makeHumanPilot(D) {
     chooseOkoExchange(g, own, opposing, src) {
       if (!own.length || !opposing.length) return [];
       const a = this.chooseOwnTargets(g, own, 1, { op: 'gain_control', src, avoid: src });
-      const b = this.chooseEnemyTargets(g, opposing, 1, 'gain_control');
+      const b = this.chooseEnemyTargets(g, opposing, 1, 'exchange');
       return a.length && b.length ? [a[0], b[0]] : [];
     },
     chooseEnemyTargets(g, cands, n, op, legal, exact = false, optional = false) {
