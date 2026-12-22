@@ -667,6 +667,9 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   if (/^twice that much(?: damage)?$/.test(nf) && /\binstead\.?$/.test(lc(e.text)) && prev && prev.op === 'damage' && prev.rd && prev.rd.form === 'deal') { rd.amount = 'twice_prev'; }
   // (trip3, Harnessed Lightning: the formula "any amount of {E} you pay")
   else if (/^any amount of \{e\} (?:paid|you pay)$/.test(nf)) rd.amount = 'energy';
+  // t326 (Territorial Aetherkite): "Then you may pay one or more {E}. When you do, this creature deals that much damage to …": the
+  // energy paid as the damage is dealt (effects.js dmgAmount 'energy'; none paid: no damage, as the reflexive trigger never happens)
+  else if (/\bdeals? that much damage\b/.test(W) && /\byou may pay one or more \{e\}\. when you do, [^.]*\bdeals? that much damage\b/.test(at)) rd.amount = 'energy';
   else if (/^an amount of damage of your choice$/.test(nf)) rd.amount = 'choice';   // Volcano Hellion: one number, chosen as it resolves   // Galvanic Discharge: "you may pay any amount of {E}. … deals that much damage"
   else if (/^that much(?: damage)?$|^(?:equal to )?that much damage$/.test(nf) || /\bdeals? that much damage\b/.test(W) && (!e.n || e.n.kind === 'count' || e.n.kind === 'variable')) {
     // what the event counted (Boros Reckoner: "is dealt damage, it deals that much damage") when nothing before it in the
@@ -902,6 +905,8 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   if (rd.to === 'aim' && rd.aim && rd.aim.creature && !rd.aim.player && /\bdeals damage equal to [^.]* to target creature\. if excess damage would be dealt to that creature this way, instead that damage is dealt to that creature'?s controller\b/.test(at)) rd.excess = 'controller';   // c5 (Megatron)
   if (/\bexcess damage is dealt to (?:that creature'?s|its) controller instead\b/.test(bw)) { rd.excess = 'controller'; if (/\bif the creature you control has trample\b/.test(bw)) rd.excessIf = 'trample'; }
   if (rd.from === 'aim_own' && rd.fromAim && o.controller === 'you' && rd.to === 'aim' && !rd.aim) delete rd.fromAim.filter;
+  // t326 (Lightmine Field): "Whenever one or more creatures attack, ~ deals damage to each of those creatures …": the attacking creatures
+  if (!rd.unread && rd.to === 'each' && rd.each && rd.each.perms && /^each of those creatures$/i.test(String(rd.each.perms.text || '').trim()) && /^whenever one or more creatures attack, /.test(at)) rd.each.perms = Object.assign({}, rd.each.perms, { text: 'attacking creatures' });
   // T326 (a silent misreading found, Shellshock): "For each opponent, choose up to one target creature that player controls. ~ deals
   // X damage to each of those creatures": the creatures chosen per opponent, not each opponent; no per-opponent damage targets yet
   // T326: read now: one target per opponent among that player's creatures, chosen as it goes on the stack (rd.to 'per_opp',

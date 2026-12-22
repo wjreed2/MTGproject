@@ -1994,6 +1994,9 @@ function finishDef(def) {
     // trip3 (The War Doctor): "Whenever one or more other permanents phase out and whenever one or more other cards are put into exile
     // from anywhere, …" filed as a leaves trigger: the exile batches (read/trigger_exiled.js phased: also Game#phaseOutWith's batches)
     if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'ltb' && /^whenever one or more other permanents phase out and whenever one or more other cards are put into exile from anywhere, /i.test(String(a.text || '').trim())) a.trigger = { event: 'exiled', controller_scope: 'any', condition: null };
+    // t326 (Gastal Thrillseeker): the data's spelled-out "Start your engines!" lifeloss trigger (subject "an opponent"): the keyword's
+    // own speed rise runs instead (Game#_triggerCtx drops this one); no subject words for the filter to judge
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'lifeloss' && /^start your engines!?$/i.test(String(a.text || '').trim()) && a.trigger.subject && /^an opponent$/i.test(String(a.trigger.subject.text || '').trim())) a.trigger = Object.assign({}, a.trigger, { subject: null });
     // T326 (Kaya, Spirits' Justice): "Whenever one or more creatures you control and/or creature cards in your graveyard are put into exile, …"
     // filed as a leaves trigger: the exile batches (read/trigger_exiled.js kind 'creature', from the battlefield or your graveyard)
     if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'ltb' && /^whenever one or more creatures you control and\/or creature cards in your graveyard are put into exile, /i.test(String(a.text || '').trim())) a.trigger = { event: 'exiled', controller_scope: 'you', condition: null };

@@ -87,6 +87,8 @@ function modOf(t) {
   else if (/\bthree times that many\b/.test(res)) { op = 'mult'; k = 3; }
   else if (/\bthat many plus (one|two|1|2)\b/.test(res)) { op = 'add'; k = numOf(/\bthat many plus (one|two|1|2)\b/.exec(res)[1]); }
   else if (/\bhalf that many\b/.test(res) && /\brounded down\b/.test(t)) { op = 'half'; k = 2; }
+  // t326 (Vizier of Remedies): "that many -1/-1 counters minus one are put on it instead": one fewer (none below zero)
+  else if (/\bthat many (?:[+-]\d\/[+-]\d |[a-z]+ )?counters minus one\b/.test(res)) { op = 'add'; k = -1; }
   else return null;
   const mod = { op, k, kinds: null, perm: null, owner: 'you', players: null, putter: null, effectOnly: /^if an effect would put\b/.test(head), modularOnly: /^if a modular triggered ability\b/.test(head) };
   if (/^if you would\b/.test(head)) mod.putter = 'you';
@@ -411,7 +413,7 @@ function read(e, a, def, where, ptext, prev) {
     && obj && /^each of those (?:permanents|creatures)$/i.test(String(obj.text || '').trim())) rd.anaphor = 'tapped_all';
 
   // ── replacements that change how many counters are put (616) ──
-  if (where === 'replacement' && /\bwould (?:be )?(?:put|get)\b/.test(aw) && /\b(twice|three times|that many plus|half that many)\b/.test(aw + ' ' + formula)) {
+  if (where === 'replacement' && /\bwould (?:be )?(?:put|get)\b/.test(aw) && (/\b(twice|three times|that many plus|half that many)\b/.test(aw + ' ' + formula) || /\bthat many (?:[+-]\d\/[+-]\d |[a-z]+ )?counters minus one\b/.test(aw))) {
     // the sentence of the ability that this effect is (Vorinclex: "… twice that many …. If an opponent would … half …")
     const sents = at.split(/(?<=\.)\s+(?=If )/).filter(x => /\bwould (?:be )?(?:put|get)\b/i.test(x));
     const want = /half/.test(formula) ? /half that many/i : /twice/.test(formula) ? /twice that many/i : /three times/.test(formula) ? /three times that many/i : /plus/.test(formula) ? /that many plus/i : null;

@@ -332,6 +332,9 @@ function classify(e, rd, w, at, def, a) {
   // graveyard, exile it instead.": that cast's (read/cost.js castSelf gyExile; Game#cast stackGyExile)
   if (/^if you cast (?:this card|it) this way and it would be put into your graveyard, exile it instead$/.test(w) && def && a && a.kind !== 'replacement' && (require('./cost').castSelf(def) || {}).gyExile) return set('by', { by: 'cast_self', condRead: true });
   if (/\binstead\b/.test(w) && /\bwould (?:die|be put into|leave)\b/.test(w + ' ' + cond) && !/^exile those auras at the beginning of\b/.test(w)) return set('replace');
+  // t326 (Anoint with Affliction): "Corrupted — Exile that creature instead if its controller has three or more poison counters": the
+  // spell's own target (the same one, chosen once), with the first sentence's mana value check passed over; not a replacement
+  if (/^exile that creature instead if its controller has \w+ or more poison counters$/.test(w)) return set('permanent', { anaphor: 'that', targets: false, n: 1 });
   if (/^(?:if [^,]+, )?(?:instead )?exile (?:it|them|that card|that creature|that spell|those cards)\b[^.]* instead\b/.test(w)) return set('replace');
 
   // delayed: what the ability just made / brought back, at the next end step or end of combat
@@ -553,6 +556,9 @@ function classify(e, rd, w, at, def, a) {
     const ffOk = !ot || (xLook && /^with mana value x or less$/.test(ot)) || (!xLook && !require('./filter').qualifierUnread(Object.assign({}, e.target.object, { text: ffText, zone: null })));
     // e2 (Clone Shell): "look at the top four cards of your library, exile one face down, then put the rest on the bottom": one of
     // the cards looked at (any), face down (the imprint's: marks)
+    // t326 (Dimir Machinations): "Look at the top three cards of target player's library. Exile any number of those cards, then put the
+    // rest back in any order": any of the cards looked at, in that player's library (anyLib), none to all of them
+    if (pv && pv.op === 'look_at' && /^look at the top (?:\w+ )?cards? of target player'?s library\.?$/.test(lc(pv.text || '').trim()) && /^exile any number of those cards, then put the rest back in any order$/.test(w)) return set('among', { n: 99, pickMay: true, whose: 'you', ffText: null, anyLib: true });
     if (pvTop && /^exile one(?: of them)? face down$/.test(w)) return set('among', { n: 1, pickMay: false, whose: 'you', ffText: null, faceDown: true });
     if (m && pvTop && e.target && e.target.object && ffOk && (!xLook || (pv.n && pv.n.kind !== 'fixed'))) {
       const n = /two/.test(m[2]) ? 2 : 1;

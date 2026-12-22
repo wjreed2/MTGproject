@@ -1709,6 +1709,7 @@ class Game {
     if (to === 'graveyard' && obj.def.isPermanent && !obj.isToken && !obj.isCopy) this.turnLog('gyPerm').push({ def: obj.def });
     if (to === 'graveyard') this.turnLog(from === 'battlefield' ? 'gyBf' : 'gyNotBf').push({ def: obj.def, creature: !!(wasCreature || obj.def.isCreature), from, tok: !!obj.isToken });   // P33d: "an enchantment was put into your graveyard from the battlefield this turn" (Kami of Transience), "three or more cards … from anywhere other than the battlefield" (Dimir Strandcatcher)   // P33d: "if you descended this turn" (a permanent card put into your graveyard)
     if (to === 'graveyard') obj.gyKey = this.table ? this.table.turnId() : this.turnKey;   // T311: "put there … this turn" (filter.js)
+    if (to === 'graveyard') { const ag = this.table ? this.table.active : this; obj.gyCombat = (ag && ag.combat) || null; }   // t326 (Storrev): "put there this combat" (filter.js), this combat's object
     if (to === 'graveyard') { if (this.gyInKey !== this.turnKey) { this.gyInKey = this.turnKey; this.gyInTurn = 0; } this.gyInTurn++; }
     if (to === 'graveyard' && this._gyBatch && from === 'library' && !this._gyBatch.mill) this._gyBatch.events.push({ event: 'to_graveyard', obj });
     // trip3 (read/trigger_mill.js "one or more … from anywhere", Titania, Voice of Gaea): anyBatch, the cards one mill, one resolving
@@ -2960,7 +2961,7 @@ class Game {
    */
   applyCounterMods(to, kind, n, mods) {
     if (!mods.length) return n;
-    const step = (v, m) => (m.op === 'extra' ? v + m.k : !(v > 0) ? v : m.op === 'mult' ? v * m.k : m.op === 'add' ? v + m.k : m.op === 'half' ? Math.floor(v / 2) : v);
+    const step = (v, m) => (m.op === 'extra' ? v + m.k : !(v > 0) ? v : m.op === 'mult' ? v * m.k : m.op === 'add' ? Math.max(0, v + m.k) : m.op === 'half' ? Math.floor(v / 2) : v);
     const orders = [];
     const perm = (rest, acc) => { if (orders.length >= 120) return; if (!rest.length) { orders.push(acc); return; } rest.forEach((m, i) => perm(rest.slice(0, i).concat(rest.slice(i + 1)), acc.concat([m]))); };
     perm(mods.slice(0, 5), []);
@@ -10812,6 +10813,10 @@ class Game {
     if (cut.pc) return cut.n * ((this.you.pcounters || {})[cut.pc] || 0);
     if (cut.selfCtr) return cut.n * ((obj.counters || {})[cut.selfCtr] || 0);   // T324: "for each pressure counter on this artifact"
     if (cut.f) return cut.n * this.bf.filter(o => (!cut.other || o !== obj) && RA.fits(this, F, cut.f, o)).length;
+    // t326 (Deepwood Denizen): "costs {1} less to activate for each +1/+1 counter on creatures you control": the counters of that kind
+    // on the permanents of ours the noun names
+    { const cm = !cut.cond && typeof cut.each === 'string' && /^([+-]\d+\/[+-]\d+|[a-z]+) counters? on (creatures|permanents|artifacts|lands) you control$/i.exec(cut.each.trim());
+      if (cm) { const ty = cm[2].toLowerCase().replace(/s$/, ''); return (cut.n || 1) * this.bf.filter(o => o.zone === 'battlefield' && (ty === 'permanent' || (ty === 'creature' ? this.isCreature(o) : o.def.types.has(ty)))).reduce((n, o) => n + ((o.counters || {})[cm[1].toLowerCase()] || 0), 0); } }
     const e = cut.eff;
     if (!e) return 0;
     if (cut.cond) { const r = e.condition ? F.condition(this, e.condition, { src: obj }) : F.condition(this, { text: cut.cond }, { src: obj }); if (r === null) this.skip(obj.def.name, 'ability cost reduction not read: ' + cut.cond); return r ? cut.n : 0; }
