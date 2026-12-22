@@ -6541,5 +6541,30 @@ row("Grimoire Thief: op's Hill Giant is not one of the exiled names: not counter
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Swindler's Scheme: whenever an opponent casts a spell from their hand, you may reveal your top card; if it shares a card type with that spell, counter it and that opponent may cast the revealed card free");
+row("Swindler's Scheme: op casts Gray Ogre; my top card Hill Giant (a creature) is revealed: Gray Ogre countered, op casts my Hill Giant free", () => {
+  const H = mk({ me: ["Swindler's Scheme", 'Hill Giant', 'Island x20'], op: ['Gray Ogre', 'Mountain x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  H.put("me:Swindler's Scheme");
+  const lib = g.you.library, hg = lib.find(o => o.def.name === 'Hill Giant'); lib.splice(lib.indexOf(hg), 1); lib.unshift(hg);
+  const go = H.find('op:Gray Ogre', ['library']); op.move(go, 'hand');
+  H.cast('op:Gray Ogre', { pool: ['R', 'C', 'C'] }); H.settle();
+  check('Gray Ogre countered', go.zone === 'graveyard' && H.log(/is countered/, 20).length > 0, [go.zone, H.log(/./, 12)]);
+  const mine = op.bf.find(o => o.def.name === 'Hill Giant');
+  check('op cast my Hill Giant: it is on the battlefield under op', !!mine && !lib.includes(hg), [op.bf.map(o => o.def.name), H.bf('me'), H.log(/Hill Giant/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Swindler's Scheme: my top card is Lava Axe (a sorcery) when op casts Gray Ogre: nothing countered, Lava Axe stays on top", () => {
+  const H = mk({ me: ["Swindler's Scheme", 'Lava Axe', 'Island x20'], op: ['Gray Ogre', 'Mountain x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  H.put("me:Swindler's Scheme");
+  const lib = g.you.library, la = lib.find(o => o.def.name === 'Lava Axe'); lib.splice(lib.indexOf(la), 1); lib.unshift(la);
+  const go = H.find('op:Gray Ogre', ['library']); op.move(go, 'hand');
+  H.cast('op:Gray Ogre', { pool: ['R', 'C', 'C'] }); H.settle();
+  check('Gray Ogre resolves', go.zone === 'battlefield', [go.zone, H.log(/./, 10)]);
+  check('Lava Axe still my top card', g.you.library[0] === la, [g.you.library[0] && g.you.library[0].def.name]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

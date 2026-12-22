@@ -179,6 +179,9 @@ function classify(e, rd, w0, a) {
   { const um = / (unless you [a-z ]+)$/.exec(w), ct = lc(e.condition && e.condition.text).trim().replace(/[.,]$/, '');
     if (um && um[1] === ct && require('./branch').unlessPick(ct) && !require('./branch').unlessPick(ct).powerSum) { rd.unlessYou = ct; w = w.slice(0, um.index).replace(/^(?:whenever|when) [^,]+, (?=counter )/, ''); } }
   rd.n = 1; rd.upTo = false; rd.ctl = null;
+  // c5c34c (Swindler's Scheme): the data gives the counter the branch's whole sentence: its condition is the branch's, the cast after
+  // "and" is play_from_zone's ('scheme_cast')
+  if (/^counter that spell and that opponent may cast the revealed card without paying its mana cost$/.test(w) && a && a.trigger && a.trigger.event === 'cast_spell' && /\bif it shares a card type with that spell, counter that spell and that opponent may cast the revealed card\b/.test(lc(a.text))) return set('that', { spells: [spellAlt('')], abilities: null });
   // "Exile any number of target spells" (Mindbreak Trap): not a counter (701.6)
   if (/^exile any number of target spells$/.test(w)) return set('target', { notCounter: true, dest: 'exile', n: 'any', upTo: true, spells: [spellAlt('')], abilities: null });
   // "Counter all spells your opponents control and all abilities your opponents control" (Glen Elendra's Answer, Kadena's Silencer)

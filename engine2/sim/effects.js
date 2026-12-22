@@ -9937,6 +9937,16 @@ const OPS = {
       }
       return n > 0;
     }
+    if (rd.form === 'scheme_cast') {   // c5c34c (Swindler's Scheme; read/play_from_zone.js): the opponent whose spell was countered may cast the revealed card free now
+      if (ctx.announcing) return false;
+      const card = [].concat(ctx.revealed || [])[0], c = ctx.evt && ctx.evt.opp && ctx.evt.opp.game;
+      if (!card || card.zone !== 'library' || !c || c.eliminated || c === g) return false;
+      const q = c.borrow(g, card, 'quiet'); if (!q) return false;
+      const n = castFreeNow(c, [q], 1);
+      // not cast: the card stays on top of your library (the stand-in goes; the card was only moved aside quietly)
+      if (!(n > 0)) { const i = c.you.exile.indexOf(q); if (i >= 0) c.you.exile.splice(i, 1); q.zone = 'gone'; if (card.zone === 'exile') { g._remove(card); card.zone = 'library'; g.you.library.unshift(card); } g.dirty(); c.dirty(); g.note(`    ${c.name} doesn't cast ${card.def.name}`); }
+      return n > 0;
+    }
     if (rd.form === 'allure_cast') {   // T326 (Allure of the Unknown): the opponent who exiled it may cast it free now (608.2g), through a stand-in
       if (ctx.announcing) return false;
       const al = ctx.allure, card = al && al.card, c = al && al.by;
