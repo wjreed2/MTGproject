@@ -5949,7 +5949,8 @@ const OPS = {
         // T320: "put a shield counter on target creature … You gain control of that creature" (Shield Broker): a step that sets no
         // ctx.last; "that creature" is the one target the ability chose (still legal on resolution)
         if (!last.length && !ctx.last && ctx.picked) { const ps = [...ctx.picked.values()].flat().filter(o => o && o.def && !o.kind); if (ps.length === 1 && legalTarget(g, ps[0], ctx)) last = ps; }
-        if (rd.tghX && !last.length && ctx.picked) { const ps = [...ctx.picked.values()].flat().filter(o => o && o.def && !o.kind && o.zone === 'battlefield'); if (ps.length === 1 && legalTarget(g, ps[0], ctx)) last = ps; }
+        // (e3, Evil's Thrall rd.insteadOfTarget: the targeted gain it replaces did not run: that step's one target)
+        if ((rd.tghX || rd.insteadOfTarget) && !last.length && ctx.picked) { const ps = [...new Set([...ctx.picked.values()].flat())].filter(o => o && o.def && !o.kind && o.zone === 'battlefield'); if (ps.length === 1 && legalTarget(g, ps[0], ctx)) last = ps; }
         let objs = rd.of === 'evt_to' ? (ctx.evt && ctx.evt.to ? [ctx.evt.to] : []) : rd.of === 'enchanted' ? (evo ? [evo] : []) : rd.of === 'that' ? (evo ? [evo] : last.slice(0, 1)) : (last.length ? last : evo ? [evo] : []);
         // e3 (Welcome to the Fold, read/gain_control.js tghX): only a creature whose toughness is at most X as paid
         if (rd.tghX) { const X = Math.max(0, +(ctx.x != null ? ctx.x : (src && src.xPaid) || 0) || 0); objs = objs.filter(o => (o.home || g).isCreature(o) && ((o.home || g).chars(o).toughness || 0) <= X); }

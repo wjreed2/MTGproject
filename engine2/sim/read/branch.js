@@ -122,6 +122,11 @@ function turnWhen(once, h, raw) {
 const oldWords = raw => WORDS.some(re => re.test(legacyNorm(raw)));
 const NEXT_DRAW_OPS = new Set(['gain_life', 'create_token', 'damage', 'bounce', 'discard']);   // T55
 const READ = [
+  // e3 (Evil's Thrall): "if you control a Villain with greater mana value than that creature": a permanent of that subtype you control
+  // whose mana value is greater than the creature the spell acts on (filter.js ctl_sub_mv_gt)
+  [/^if you control an? ([a-z]+) with greater mana value than that creature$/, m => ({ k: 'ctl_sub_mv_gt', sub: m[1] })],
+  // e3 (Soulflayer): a card the delve paid with (Game obj.delved) had that keyword (filter.js delved_kw)
+  [/^if a creature card with ([a-z ]+) was exiled with (?:this creature|~)'s delve ability$/, m => ({ k: 'delved_kw', kw: m[1] })],
   [/^if that creature shares a colou?r with the mana that land produced$/, () => ({ k: 'shares_mana_colour' })],   // c5c34c (C.A.M.P.: filter.js; the tapped_for_mana event's colour, Game#manaTapped)
   [/^if it has the same name as one of the cards exiled with this artifact$/, () => ({ k: 'helix_name' })],   // c5c34c (Spellweaver Helix: filter.js; ctx.helixOther)
   [/^for each nonland card exiled this way$/, () => ({ k: 'per_exiled_rider' })],   // c5c34c (The Parting of the Ways: read/put_counter.js per_exiled_mv does the each; true as it runs)

@@ -4458,6 +4458,40 @@ row('Porphyry Nodes', () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Soulflayer: the keywords of the creature cards its delve exiled are its own");
+row('Soulflayer', () => {
+  const H = mk({ me: ['Soulflayer', 'Ornithopter', 'Hill Giant', 'Llanowar Elves', 'Shock'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  for (const n of ['Ornithopter', 'Hill Giant', 'Llanowar Elves', 'Shock']) H.put('me:' + n, 'graveyard');
+  let sf = null;
+  H.turn('me', { main1: () => { H.cast('me:Soulflayer', { pool: ['B', 'B'], keepTurn: true }); H.settle(); sf = g.bf.find(o => o.def.name === 'Soulflayer'); } });
+  check('cast for {B}{B}, delving the four cards', !!sf && (sf.delved || []).length === 4, [sf && sf.zone, sf && (sf.delved || []).map(c => c.def.name), H.log(/Soulflayer|delve/i, 5)]);
+  check('Ornithopter delved: Soulflayer has flying, and no keyword no delved card had', !!sf && g.hasKw(sf, 'flying') && !g.hasKw(sf, 'trample') && !g.hasKw(sf, 'haste'), sf && [...g.chars(sf).keywords]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Evil's Thrall: steal a creature for the turn, or until the end of your next turn with a Villain of greater mana value");
+row("Evil's Thrall", () => {
+  const run = target => {
+    const H = mk({ me: ["Evil's Thrall", 'Valentina Allegra de Fontaine'], op: ['Llanowar Elves', 'Hill Giant'], op2: [] }, { ai: true, cards });
+    const g = H.G('me'), og = H.G('op');
+    H.put('me:Valentina Allegra de Fontaine', 'battlefield'); H.put('op:Llanowar Elves', 'battlefield'); H.put('op:Hill Giant', 'battlefield');
+    const t = og.bf.find(o => o.def.name === target); let mine = null;
+    const held = () => g.bf.find(o => o.def.name === target && o.stolen);
+    t.tapped = true;
+    H.turn('me', { main1: () => { H.cast("me:Evil's Thrall", { aim: t, keepTurn: true }); H.settle(); const h = held(); mine = !!h && !h.tapped && g.hasKw(h, 'haste'); } });
+    const afterMine = !!held();
+    H.turn('op', {});
+    return { H, g, og, t, mine, afterMine, opTurn: !!held() };
+  };
+  const a = run('Llanowar Elves');
+  check('the Elves (mana value 1 < Valentina 3): yours, untapped, with haste', a.mine, a.H.log(/Thrall|control/i, 5));
+  check('kept through the opponent\'s turn (until the end of your next turn)', a.afterMine && a.opTurn, [a.afterMine, a.opTurn]);
+  const b = run('Hill Giant');
+  check('the Giant (mana value 4 > 3): yours this turn only', b.mine && !b.afterMine, [b.mine, b.afterMine, b.H.log(/Thrall|control/i, 5)]);
+  check('no gaps', a.H.skips().length === 0 && b.H.skips().length === 0, a.H.skips().concat(b.H.skips()));
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

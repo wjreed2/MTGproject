@@ -120,6 +120,9 @@ function readWords0(s0, at, def) {
   if (/^(?:if this spell was kicked, )?gain control of that creature until end of turn, untap it, and it gains haste until end of turn$/.test(s)) return { form: 'it', of: 'that', dur: 'eot', untap: true, haste: true, may: false };
   // T326 (Crown of Empires): "gain control of that creature instead if you control …": the branch's condition (read/branch.js), filed in the clause
   s = s.replace(/^(gain control of that creature) instead if you control [^.]+$/, '$1');
+  // e3 (Evil's Thrall): "If you control a Villain …, gain control of that creature until the end of your next turn instead.": the
+  // branch's replacement of the one-turn gain before it (read/branch.js insteadOf)
+  if (/^gain control of that creature until the end of your next turn instead$/.test(s)) return { form: 'it', of: 'that', dur: 'your_next', untap: true, haste: true, may: false, insteadOfTarget: true };
   const may = /^you may /.test(s); s = s.replace(/^you may /, '');
   // P25b: "for each opponent, gain control of up to one target creature that player controls": a target per opponent
   const perOpp = /^for each opponent, (?=gain control of (?:up to one )?target [a-z ,-]+ that player controls\b)/.test(s); s = s.replace(/^for each opponent, (?=gain control)/, '');

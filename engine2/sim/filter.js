@@ -2773,9 +2773,13 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'same_name_perm': { const o = ctx && [].concat(ctx.last || [])[0]; if (!o || !o.def) return ctx && ctx.revealedWay ? false : undefined; return (g.table ? g.table.games : [g]).some(h => h.bf.some(x => x !== o && !x.phasedOut && x.def.name === o.def.name)); }   // T326 (Retraced Image)
     case 'excess_reflex': return !!(ctx && ctx.excessDealt > 0);   // T326 (Unleash the Inferno)
+    // e3 (Soulflayer): a creature card the source's delve exiled (Game obj.delved, as it was cast) had that keyword
+    case 'delved_kw': return !!(src && (src.delved || []).some(c => c && c.def && c.def.isCreature && c.def.keywords && c.def.keywords.has && c.def.keywords.has(rd.kw)));
+    // e3 (Evil's Thrall): you control a permanent of that subtype whose mana value is greater than the creature the spell acts on
+    case 'ctl_sub_mv_gt': { const t = itOf(g, ctx, null); if (!t || !t.def) return false; const v = t.def.mv || 0; return g.bf.some(o => o !== t && !o.phasedOut && !g.isForeign(o) && hasSub(g, o, rd.sub) && (o.def.mv || 0) > v); }
     case 'by_kw_mirror': return false;   // (T326 Super-Adaptoid)
     // (e3, All Hallow's Eve: the trigger Game#suspendUpkeep puts on from exile, evt.exileTick: while the card is still exiled with that counter)
-    case 'by_self_tick': { const o = ctx && ctx.evt && ctx.evt.exileTick ? ctx.src : null; return !!(o && o.zone === 'exile' && ((o.counters || {})[ctx.evt.exileTick] || 0) > 0); }   // T326 (Super-Adaptoid: effects.js repeat_for_each kw_mirror)
+    case 'by_self_tick': { const o = ctx && ctx.evt && ctx.evt.exileTick ? ctx.src : null; return !!(o && o.zone === 'exile' && ((o.counters || {})[ctx.evt.exileTick] || 0) > 0); }
     case 'by_prevent': return false;   // T326 (Acolyte's Reward: the prevention's rider does it, prevent.js)
     case 'disc_each': return true;   // T326 (Borderland Explorer: effects.js runList, once per player)
     case 'by_flip': return false;   // T326 (Mana Clash: read/flip_coin.js clash)
