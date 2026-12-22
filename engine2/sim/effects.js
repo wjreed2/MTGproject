@@ -5031,6 +5031,23 @@ const OPS = {
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'gain_control: ' + rd.unread); }
     if (!T) return false;
     if (rd.form === 'aura') return false;                                         // Game#controlEnds reads def.rdSteal
+    if (rd.form === 'opp_choice_own') {   // c5 (Evangelize, read/gain_control.js): an opponent you choose targets one of their own creatures (the AI: its least valuable)
+      const opps = g.livingOpps().filter(p => p.game && !p.game.eliminated);
+      const fits = (o, h) => !!o && o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === h && h.isCreature(o) && legalTarget(g, o, ctx);
+      const [o] = chosen(g, e, ctx, () => {
+        const withC = opps.filter(p => p.game.bf.some(x => fits(x, p.game))); if (!withC.length) return [];
+        const p = (withC.length > 1 && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, withC, cardName(ctx) + ': the opponent who chooses') : null) || withC.slice().sort((x, y) => y.game.bf.filter(z => fits(z, y.game)).reduce((s, z) => Math.max(s, z.def.mv || 0), 0) - x.game.bf.filter(z => fits(z, x.game)).reduce((s, z) => Math.max(s, z.def.mv || 0), 0))[0];
+        const h = p.game, pool = h.bf.filter(x => fits(x, h));
+        let pk;
+        if (h.isHuman && h.pilot.chooseCards) pk = [].concat(h.pilot.chooseCards(h, pool.slice(), 1, null, `${cardName(ctx)}: choose the creature of yours it takes`) || []).find(x => pool.includes(x));
+        else { const v = x => (x.def.mv || 0) + h.chars(x).power * 0.1 + (x.isToken ? 0 : 0.5); pk = pool.slice().sort((a, b) => v(a) - v(b))[0]; }
+        if (pk) g.note(`    ${h.name} chooses the target: ${pk.def.name}`);
+        return pk ? [pk] : []; });
+      if (ctx.announcing) return false;
+      if (!o || o.zone !== 'battlefield' || (o.home || g) === g || !legalTarget(g, o, ctx)) return false;
+      g.takeControl(o, {}); g.dirty(); T.settle();
+      return true;
+    }
     if (rd.form === 'blocker_eoc') {   // c5 (Tolarian Entrancer, read/gain_control.js): the blocker, at end of combat, still the same object
       if (ctx.announcing) return false;
       const oc = ctx.evt && ctx.evt.other; if (!oc || oc.zone !== 'battlefield') return false;

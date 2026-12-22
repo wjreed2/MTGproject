@@ -66,6 +66,9 @@ function readWords0(s0, at, def) {
   // c5 (Tolarian Entrancer): "Whenever this creature becomes blocked by a creature, gain control of that creature at end of combat.": the
   // blocker (block-events.js evt.other), later at end of combat (603.7), for good (effects.js gain_control 'blocker_eoc')
   if (/^gain control of that creature at end of combat\.?$/.test(lc(String(s0 || '')).trim()) && /^whenever (?:this creature|~) becomes blocked by a creature, gain control of that creature at end of combat\.?$/.test(lc(String(at || '')).trim())) return { form: 'blocker_eoc' };
+  // c5 (Evangelize): "Gain control of target creature of an opponent's choice they control.": an opponent you choose picks one of their
+  // own creatures as the target as the spell goes on the stack; yours for good (effects.js gain_control 'opp_choice_own')
+  if (/^gain control of target creature of an opponent'?s choice they control\.?$/.test(lc(String(s0 || '')).trim())) return { form: 'opp_choice_own', targets: true };
   // T326 (Debt of Loyalty): "You gain control of that creature if it regenerates this way.": the regeneration shield's (read/regenerate.js
   // thenControl; Game#regenerate gives it as the shield is used)
   if (/^you gain control of that creature if it regenerates this way\.?$/.test(lc(String(s0 || '')).trim()) && /^regenerate target creature\. you gain control of that creature if it regenerates this way\.?$/.test(lc(String(at || '')).trim())) return { form: 'by', by: 'regenerate', condRead: true };

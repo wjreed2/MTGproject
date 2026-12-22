@@ -3948,5 +3948,30 @@ row("Angry Mob: a real turn change (op's turn, nothing to untap) redoes its size
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Evangelize: buyback {2}{W}{W}; gain control of target creature of an opponent's choice they control");
+row("Evangelize: op (Hill Giant, Llanowar Elves) gives up its least: I gain control of Llanowar Elves", () => {
+  const H = mk({ me: ['Evangelize', 'Plains x20'], op: ['Hill Giant', 'Llanowar Elves', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const hg = H.put('op:Hill Giant'), le = H.put('op:Llanowar Elves');
+  H.put('me:Evangelize', 'hand'); H.cast('me:Evangelize', { pool: ['W', 'C', 'C', 'C', 'C'] });
+  const op = H.G('op');
+  check('Llanowar Elves is mine; Hill Giant still op\'s', g.bf.some(o => o.def.name === 'Llanowar Elves') && op.bf.some(o => o.def.name === 'Hill Giant') && !op.bf.some(o => o.def.name === 'Llanowar Elves'), [H.bf('me'), H.bf('op'), H.log(/Evangelize|chooses|control/, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Evangelize with buyback paid (the pilot wants it): the creature is mine and Evangelize returns to my hand", () => {
+  const H = mk({ me: ['Evangelize', 'Plains x20'], op: ['Hill Giant', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const hg = H.put('op:Hill Giant');
+  for (let i = 0; i < 9; i++) H.put('me:Plains');
+  g.pilot.wantsOptional = (gg, o, kind) => (kind === 'buyback' ? 1 : 0);
+  const ev = H.put('me:Evangelize', 'hand');
+  const info = g.castable(ev);
+  check('castable with buyback', !!info && !!info.buyback, info && Object.keys(info));
+  if (info) { g.cast(ev, info); H.settle(); }
+  check('Hill Giant mine; Evangelize back in hand', g.bf.some(o => o.def.name === 'Hill Giant') && ev.zone === 'hand', [H.bf('me'), ev.zone, H.log(/Evangelize|buyback/, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
