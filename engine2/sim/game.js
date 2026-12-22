@@ -923,7 +923,7 @@ class Game {
         else if (k.kind === 'damage_mod') { if ((!k.maxSpeed || (this.speed || 0) >= 4) && !k.turn) r.damageMods.push(Object.assign({ obj }, k)); }
         else if (k.kind === 'labman') r.labman = d.name;
         else if (k.kind === 'draw_dig') r.drawDig = Math.max(r.drawDig || 0, k.n);
-        else if (k.kind === 'draw_kind') r.drawKind = r.drawKind || obj;   // T190: Abundance
+        else if (k.kind === 'draw_kind') { if (!r.drawKind) { r.drawKind = obj; r.drawKindRandom = !!k.random; } }   // T190: Abundance (e3 Pavel Chekov, First Posting: the rest in a random order)
         else if (k.kind === 'draw_instead') { if (k.maxSpeed && (this.speed || 0) < 4) continue; if (k.firstEachTurn) r.drawFirst.push({ obj, n: k.n }); else if (k.all) r.drawMultAll *= k.n; else r.drawMult *= k.n; }
         else if (k.kind === 'token_set') r.tokenSets.push(k);
         else if (k.kind === 'enter_attacking') { if (!r.enterAttacking) r.enterAttacking = d.name; }   // c5c34c (Kira Nerys, Firebrand: Game#move)
@@ -2397,6 +2397,14 @@ class Game {
         const nd = this.nextDrawReps.shift();
         // T326 (Aladdin's Lamp; effects.js next_draw_dig): look at the top X, all but one to the bottom in a random order, then the
         // draw (of the one kept, now on top)
+        // e3 (Mangara's Tome; effects.js next_draw_pile): the top card of the source's pile (o.pile) into its owner's hand, no draw
+        if (nd && nd.pile) {
+          const pile = (nd.pile.pile || []).filter(c => c.zone === 'exile'); nd.pile.pile = pile;
+          const top = pile.shift();
+          if (top) { top.faceDown = false; (top.home || this).move(top, 'hand'); this.note(`    ${nd.pile.def.name}: instead of a draw, the top card of the pile goes to its owner's hand (${pile.length} left)`); }
+          else this.note(`    ${nd.pile.def.name}: instead of a draw, the pile is empty: nothing`);
+          continue;
+        }
         if (nd && nd.dig) {
           const top = this.you.library.slice(0, nd.dig);
           if (top.length) {
@@ -2441,7 +2449,8 @@ class Game {
           this.note(`    ${ab.def.name}: instead of a draw, ${kind}: reveals ${seen.length}${hit ? ', ' + hit.def.name + ' to hand' : ', none of that kind'}`);
           if (hit) this.move(hit, 'hand');
           let rest = seen.filter(o => o !== hit && o.zone === 'library');
-          if (rest.length > 1 && this.pilot.chooseOrder) { const o2 = this.pilot.chooseOrder(this, rest.slice(), 'library_bottom'); if (o2 && o2.length === rest.length && o2.every(x => rest.includes(x))) rest = o2; }
+          if (rest.length > 1 && this.rules().drawKindRandom) { for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; } }
+          else if (rest.length > 1 && this.pilot.chooseOrder) { const o2 = this.pilot.chooseOrder(this, rest.slice(), 'library_bottom'); if (o2 && o2.length === rest.length && o2.every(x => rest.includes(x))) rest = o2; }
           for (const o of rest) this.move(o, 'library', { bottom: true });
           continue;
         } }

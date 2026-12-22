@@ -129,7 +129,7 @@ function lineUnread(def, word, line) {
     if (kind === 'if' && /^it'?s a creature and x additional charge counters on it$/i.test(words) && /\bit enters with x additional \+1\/\+1 counters on it if it'?s a creature and x additional charge counters on it if it'?s a spacecraft\b/i.test(body)) continue;
     // T97: "You may play that card for as long as it remains exiled" (Valakut Exploration): a play permission's duration, read by
     // read/play_from_zone.js (rd.dur 'exiled'), not a condition
-    if (kind === 'as long as' && /^(?:it|they|that card|those cards) remains? exiled$/i.test(words) && /\b(?:play|cast) (?:it|them|that card|those cards) for as long as\b/i.test(body)) continue;
+    if (kind === 'as long as' && /^(?:it|they|that card|those cards) remains? exiled$/i.test(words) && /\b(?:play|cast) (?:it|them|that card|those cards|the chosen cards) for as long as\b/i.test(body)) continue;   // (e3 Ensign Pavel Chekov: "the chosen cards")
     // T326 (The Wondrous Wasp: "Wasp's Sting — When ~ enters, tap up to one target creature. It loses all abilities for as long as ~
     // remains on the battlefield."): the loss's own duration, read with it (read/restriction.js loses_abilities), not a condition
     if (kind === 'as long as' && /\bloses all abilities for as long as\b/i.test(body) && (/^this creature remains on the battlefield$/i.test(words) || (nameRe && new RegExp('^' + esc(nm) + ' remains on the battlefield$', 'i').test(words)))) {
@@ -231,7 +231,7 @@ function lineUnread(def, word, line) {
     // c5 (Phalanx Formation): "Any number of target creatures each gain double strike until end of turn": a plain grant on its own
     // targets (effects.js grant_keyword through ownTargets, which takes as many as were paid for)
     const gkOk = tgt && tgt.op === 'grant_keyword' && !rest.length && (() => { let r = null; try { r = require('./grant_keyword').read(tgt, null, def); } catch (_) { r = null; } return !!(r && r.form === 'plain' && !r.unread); })();
-    if (tgt && !STRIVE_OPS.has(tgt.op) && !pumpOk && !gaOk && !gkOk && !(tgt.op === 'clone' && tgt.rd && tgt.rd.multi === 'strive')) return 'strive: ' + tgt.op + ' does not count the targets paid for';
+    if (tgt && !STRIVE_OPS.has(tgt.op) && !pumpOk && !gaOk && !gkOk && !(tgt.op === 'clone' && tgt.rd && (tgt.rd.multi === 'strive' || tgt.rd.form === 'targets_become'))) return 'strive: ' + tgt.op + ' does not count the targets paid for';
   }
   // P53d channel (207.2c): "Channel — {cost}, Discard this card: …" is an activated ability that works from the hand (cards.js
   // def.handAbilities; read/activated.js rd.zone 'hand', its "This ability costs {1} less …" rd.cut; Game#handActivatable)

@@ -144,6 +144,13 @@ function read(e, a, def, cl) {
   // T326 (Jeskai Infiltrator): "exile it and the top card of your library in a face-down pile, shuffle that pile, then manifest those
   // cards": the cards those exiles took, each put onto the battlefield face down as a 2/2 (701.40; effects.js gyReturn 'manifest_exiled')
   if (/^then manifest those cards$/.test(own) && /\bexile it and the top (?:card|two cards|three cards) of your library in a face-down pile, shuffle that pile, then manifest those cards\b/.test(lc(a && a.text)) && a && (a.effects || []).filter(x => x && x.op === 'exile').length >= 2) { const r = { key, form: 'manifest_exiled', to: 'battlefield', from: 'you', gy: false }; e.rd = r; return r; }
+  // e3 (Tawnos's Coffin): "… return that exiled card to the battlefield under its owner's control tapped with the noted number and kind
+  // of counters on it. If you do, return the other exiled cards to the battlefield under their owner's control attached to that
+  // permanent.": the card this source's ability exiled (src.coffinRec), tapped, its counters back, then its Auras on it (effects.js
+  // gyReturn 'coffin_ret'); the Aura sentence is this one's
+  { const cof = /\bexile target creature and all auras attached to it\. note the number and kind of counters that were on that creature\. when this artifact leaves the battlefield or becomes untapped, return that exiled card to the battlefield under its owner'?s control tapped with the noted number and kind of counters on it\. if you do, return the other exiled cards to the battlefield under their owner'?s control attached to that permanent\b/.test(lc((def && def.text) || ''));
+    if (cof && /^return that exiled card to the battlefield under its owner'?s control tapped with the noted number and kind of counters on it$/.test(own)) { const r = { key, form: 'coffin_ret', to: 'battlefield', from: 'you', gy: false }; e.rd = r; return r; }
+    if (cof && /^return the other exiled cards to the battlefield under their owner'?s control attached to that permanent$/.test(own)) { const r = { key, form: 'by', by: 'reanimate' }; e.rd = r; return r; } }
   // e3 (Write into Being): "Look at the top two cards of your library. Manifest one of those cards, then put the other on the top or
   // bottom of your library.": one of the looked-at cards manifested (701.40), the other placed (effects.js gyReturn 'manifest_looked';
   // the tuck after it is this reading's)

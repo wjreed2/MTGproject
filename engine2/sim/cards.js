@@ -3624,7 +3624,7 @@ function attackDiesHalf(a) {
  *  a creature, without the ability that made it so; formBase the card (Game#move puts the card back as it leaves; Game#licidEnd). */
 function licidForm(def, a, endCost) {
   if (!def || def.licid) return null;
-  const isLicid = x => !!x && x.kind === 'activated' && (x.effects || []).some(e => e && e.op === 'change_type' && (require('./read/change_type').read(e, x, def) || {}).form === 'licid');
+  const isLicid = x => !!x && x.kind === 'activated' && (x.effects || []).some(e => e && ((e.op === 'change_type' && (require('./read/change_type').read(e, x, def) || {}).form === 'licid') || (e.op === 'transform_flip' && (require('./read/transform_flip').read(e, x, def) || {}).form === 'licid')));   // (e3 Dominating Licid: a transform_flip)
   const same = r => r && r.a && (r.a === a || isLicid(r.a));
   const cache = def._licidForm; if (cache) return cache;
   const f = Object.assign(Object.create(def), {
