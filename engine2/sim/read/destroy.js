@@ -161,6 +161,9 @@ function classify(e, rd, w0, at, def, a, own) {
   if (/^for each opponent, destroy up to one target [a-z ,-]+? that player controls$/.test(w) && who === 'each_opponent' && (e.target.n_targets === 1 || (!e.target.n_targets && e.n && e.n.value === 1)) && e.target.up_to) { w = w.replace(/^for each opponent, /, ''); rd.eachOpp = true; }
   const cond = lc(e.condition && e.condition.text);
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
+  // c5 (Aggression): "… destroy that creature if it didn't attack this turn." with the trigger's own condition saying so (read/branch.js
+  // it_attacked): the trailing words are that condition's
+  if (/ if it didn'?t attack this turn$/.test(w) && a && a.trigger && a.trigger.condition && /^if it didn'?t attack this turn$/i.test(String(a.trigger.condition.text || '').trim())) w = w.replace(/ if it didn'?t attack this turn$/, '');
   // c5 (Nettling Imp): "Destroy it at the beginning of the next end step if it didn't attack this turn.": the target the choice before
   // it named, destroyed then unless it attacked this turn (effects.js 'later' ifNotAttacked)
   if (/^destroy (?:it|that creature) at the beginning of the next end step if it didn'?t attack this turn$/.test(w) && /\bchoose target [^.]*creature\b[^.]*\. that creature attacks this turn if able\./.test(at)) return set('later', { when: 'end', of: 'target', ifNotAttacked: true, condRead: true });
@@ -403,6 +406,10 @@ function classify(e, rd, w0, at, def, a, own) {
   // object's controller may pay (effects.js removal unlessCtl); the condition is this reader's, not runList's tax
   { const um = / unless its controller pays (\{\d+\})$/.exec(w), cm = /^unless its controller pays (\{\d+\})$/.exec(cond);
     if (um || cm) { if (um) w = w.slice(0, um.index); rd.unlessCtl = (um || cm)[1]; rd.condRead = true; } }
+  // c5 (Essence Vortex): "… unless its controller pays life equal to its toughness": the object's controller may pay that much life
+  // (effects.js removal unlessLife 'toughness')
+  { const ut = / unless its controller pays life equal to its toughness$/.exec(w), ct = /^unless its controller pays life equal to its toughness$/.test(cond);
+    if (ut || ct) { if (ut) w = w.slice(0, ut.index); rd.unlessLife = 'toughness'; rd.condRead = true; } }
   // e2 (Combustion Man): "destroy target permanent unless its controller has ~ deal damage to them equal to his power": as it
   // resolves, the object's controller may take that damage from the source instead (effects.js removal unlessDmg); the damage
   // filed under it is this reading's

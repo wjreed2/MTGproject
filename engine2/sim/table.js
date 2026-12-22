@@ -432,11 +432,11 @@ class Table {
    * becomes the other's choice. An AI seat sacrifices when the loss would put it out, or when it has `n` to spare (tokens,
    * cheap small creatures, never its commander); the person is asked (pilot.chooseMay). Returns whether it sacrificed.
    */
-  sacInstead(viewer, opp, n, what, life, ctx) {
+  sacInstead(viewer, opp, n, what, life, ctx, excl) {   // (c5 excl: "another", Unnatural Hunger: the source and its host left out)
     const og = opp.game;
     if (!og || og.eliminated || !(n > 0)) return false;
     const kind = String(what || 'permanent').replace(/^nontoken /, ''), nonTok = /^nontoken /.test(String(what || ''));   // (T326: "a nontoken creature", Bellowing Mauler)
-    const cands = og.bf.filter(o => !o.phasedOut && !(nonTok && o.isToken) && (kind === 'permanent' || (kind === 'creature' ? og.isCreature(o) : o.def.types.has(kind))));
+    const cands = og.bf.filter(o => !o.phasedOut && !(excl && excl.includes(o)) && !(nonTok && o.isToken) && (kind === 'permanent' || (kind === 'creature' ? og.isCreature(o) : o.def.types.has(kind))));
     if (cands.length < n) return false;
     const spare = cands.filter(o => !o.isCommander && (o.isToken || (o.def.mv <= 2 && (!og.isCreature(o) || og.chars(o).power <= 1))));
     const src = ctx && ctx.src;

@@ -38,6 +38,7 @@ function core(w) {
     const s0 = s;
     s = s.replace(/^x (plus|minus) (\d+|one|two|three|four|five), where x is (.+)$/, '$3 $1 $2')   /* T212: 'X plus 2, where X is …' (Invasion of Tarkir) */.replace(/^x,? (?:where x is |x is )/, '').replace(/^x, (?=the |for each )/, '').replace(/^where x is /, '').replace(/^x is /, '')
       .replace(/^\{\d+\} less to cast (?=for each )/, '').replace(/^\{\d+\} less (?=for each )/, '').replace(/^\{1\} (?=for each )/, '')   /* T223: '{1} for each experience counter you have' (Mizzix: the data cuts 'less to cast') */   /* T212: '{1} less for each …' (Fast Forward) */   // P35b: a cost reduction's "{1} less to cast for each …" (the reduction's own per)
+      .replace(/^x plus (\d+|one|two|three|four|five) life, where x is (the number of .+)$/, '$2 plus $1')   /* c5 (An-Havva Inn): 'X plus 1 life, where X is the number of green creatures on the battlefield' */
       .replace(/^an amount of (?:\{[a-z0-9/]+\})+ equal to /, '')   /* T263: 'an amount of {B} equal to the sacrificed artifact's mana value' (Priest of Yawgmoth) */
       .replace(/^(?:damage|life|counters?|cards?) equal to /, '').replace(/^equal to /, '').replace(/^a number of [a-z +/-]+? equal to /, '')
       // T267: a pump's own size filed into its amount ('+1/+1 for each experience counter you have', Kelsien; '+1/+0 for each oil
@@ -234,6 +235,8 @@ function family(s) {
   // effect is about (ctx.tpNow, else the event's player), never every opponent's together
   if ((m = /^(?:for each|the number of) ([a-z]+) counters? (?:they have|that player has)$/.exec(s))) return { what: 'pctr', kind: m[1], whose: 'player', perPlayer: true, t22: true };
   // T212: "the amount of mana spent to cast that spell" (Manaform Hellkite: the cast event's spell, Game#cast obj.manaSpent)
+  // c5 (Whipkeeper): "equal to the damage already dealt to it this turn": the target creature's marked damage (filter.js markedIt)
+  if (/^the damage already dealt to it this turn$/.test(s)) return { what: 'count', count: 'markedIt', t26: true };
   if (/^the amount of mana spent to cast that spell$/.test(s)) return { what: 'spentThat', t22: true };
   // T326: "enters with … counters on it equal to the amount of mana spent to cast it" (Kurbis): its own payment, 0 when it was not cast (601.2h)
   if (/^the amount of mana spent to cast (?:it|~|this creature|this spell|her|him)$/.test(s)) return { what: 'spentSelf', t22: true };
@@ -326,6 +329,8 @@ function family(s) {
   // T222: "the greatest mana value among cards exiled this way" (The Kenriths' Royal Funeral: the exile before it, ctx.exiled), "for
   // each card exiled with <this permanent's name>" (its cost reduction: the source's exiledWith cards, in every exile)
   if ((m = /^the (greatest|total) (mana value|power|toughness) among cards exiled this way$/.exec(s))) return { what: 'among', agg: m[1], stat: STAT[m[2]], among: 'exiledThisWay', t22: true };
+  // c5 (Heretic's Punishment): "the greatest mana value among the milled cards": the mill before it (effects.js ctx.milled)
+  if ((m = /^(?:the )?(greatest|total) (mana value|power|toughness) among (?:the milled cards|cards milled this way)$/.exec(s))) return { what: 'among', agg: m[1], stat: STAT[m[2]], among: 'milledThisWay', t22: true };
   // T326 day C (Creeping Inn): "where X is the number of creature cards exiled with this creature": of one card type only
   { const ek = /^(?:for each|the number of) (creature|artifact|land|instant|sorcery|enchantment) cards? exiled with (?:~|this [a-z]+)$/.exec(s); if (ek) return { what: 'exiledWithSrc', kind: ek[1], t22: true }; }
   if (/^the mana value of the card exiled with this permanent$/.test(s)) return { what: 'exiledWithSrc', mv: true, t22: true };   // c5c34c (Living Lore: read/set_pt.js)
@@ -350,7 +355,7 @@ function family(s) {
   if (/^the greatest power among creature cards exiled this way$/.test(s)) return { what: 'wayAmt', k: 'exiledMaxPow' };   // T198 (filter.js)
   if (/^for each card of the chosen colou?r exiled this way$/.test(s)) return { what: 'wayAmt', k: 'exiledChosen' };
   if (/^the total mana value of permanents destroyed this way$/.test(s)) return { what: 'wayAmt', k: 'destroyedMv' };
-  if (/^for each spell and ability countered this way$/.test(s)) return { what: 'wayAmt', k: 'counteredN' };
+  if (/^for each (?:spell and ability|spell) countered this way$/.test(s)) return { what: 'wayAmt', k: 'counteredN' };   // (c5 Swift Silence: "for each spell countered this way")
   // T255: "for each creature it devoured" (702.82b: the permanents sacrificed for its devour; Game#_entered obj.devoured, Skullmulcher)
   if ((m = /^for each (creature|artifact|permanent)s? (?:it|this creature|~) devoured$/.exec(s))) return { what: 'count', count: 'devoured', kind: m[1] };
   if (/^the amount of \{s\} spent to cast this spell$/.test(s)) return { what: 'count', count: 'snowSpent', t26: true };   // T198: Blood on the Snow (Game: obj.spentSnow)
@@ -593,6 +598,10 @@ function readOf(n) {
   if (n.kind === 'fixed') return { what: 'fixed', value: n.value == null ? 1 : n.value };
   // e2 (Marut): "for each mana from a Treasure spent to cast it" filed as a count of those words (filter.js treasureSpent)
   if (n.kind === 'count' && n.of && /^mana from a treasure spent to cast (?:it|this creature|this spell)$/i.test(String(n.of.text || '').trim())) return { what: 'count', count: 'treasureSpent', words: n.of.text, t26: true };
+  // c5 (Bat Colony): "for each mana from a Cave spent to cast it" filed as a count of those words: its own payment's units from
+  // permanents of that subtype (Game#cast obj.manaFromSub; filter.js subSpent)
+  { const m = n.kind === 'count' && n.of && /^mana from an? ([a-z]+) spent to cast (?:it|this creature|this spell|this enchantment|this artifact)$/i.exec(String(n.of.text || '').trim());
+    if (m && m[1].toLowerCase() !== 'treasure') return { what: 'count', count: 'subSpent', sub: m[1].toLowerCase(), words: n.of.text, t26: true }; }
   if (n.kind === 'destroyed_way') return n.unread ? { what: 'count', count: 'step', unread: 'destroyed this way' } : { what: 'count', count: 'step', words: 'destroyed this way' };
   if (n.kind === 'x' && !n.formula) return { what: 'x', from: 'paid' };
   // T326: "3, or 5 if you've drawn two or more cards this turn" (Galvanize's damage, its "instead" sentence filed as the amount):
@@ -1184,6 +1193,7 @@ const OWN = [
   r => r.what === 'castMaxMv',   // T326
   r => r.what === 'wayAmt',   // T198 (filter.js ownAmount)
   r => r.what === 'count' && r.count === 'snowSpent' && !!r.t26,
+  r => r.what === 'count' && (r.count === 'subSpent' || r.count === 'markedIt') && !!r.t26,   // c5 (Bat Colony; Whipkeeper: filter.js)
   r => r.what === 'count' && r.count === 'pairSpent' && !!r.t26,   // c5 (Clay Champion, Bladecoil Serpent): each pair of that colour spent on the spell (filter.js obj.spentAs)   // T198: the snow mana spent on the spell (filter.js obj.spentSnow)
   r => r.what === 'endeavor',
   r => r.what === 't274' || !!r.t274,   // T274 (filter.js ownAmount)   // T6 (Reckless Endeavor)

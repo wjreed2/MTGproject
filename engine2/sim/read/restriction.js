@@ -102,6 +102,8 @@ const LOCKS = [
   // can't attack with creatures." (Game#castsThisTurn, this table turn's casts; Game#lockAttackWhy)
   [/(?:^|\n|\. )each opponent who attacked with a creature this turn can'?t cast spells\.?(?:$|\n)/i, () => ({ kind: 'no_cast_attacked' })],
   [/(?:^|\n|\. )each opponent who cast a spell this turn can'?t attack with creatures\.?(?:$|\n)/i, () => ({ kind: 'no_attack_cast' })],
+  // e3 (Stabilizer): "Players can't cycle cards." (typecycling is cycling too, 702.29e): Game#handActivatable asks the lock for a cycling record
+  [/(?:^|\n|\. )players can'?t cycle cards\.?(?:$|\n)/i, () => ({ kind: 'no_cycle', all: true })],
   [/(?:^|\n|\. )players can cast spells( and activate abilities)? only during their own turns\.?(?:$|\n)/i, m => ({ kind: 'own_turn', all: true, acts: !!m[1] || undefined })],
   // T150: "Players can't cast spells from graveyards or activate abilities of cards in graveyards." (Ashes of the Abhorrent): the
   // zone lock (cast_from) plus activations of cards in that zone (Table#zoneActBanWhy).
@@ -1424,6 +1426,7 @@ function readByPrinted(e, a, def) {
     if (r.maxHandChosen != null && /^the chosen player'?s maximum hand size is \w+\.?$/.test(lc((a && a.text) || e.text || '').trim())) return true;   // T326
     if (r.maxHandCounter && /maximum hand size is equal to the number of [a-z]+ counters on this\b/.test(t)) return true;
     if (r.maxHandDelta && /^your maximum hand size is (?:reduced|increased) by \w+\.?$/.test(lc(e.text || (a && a.text) || '').trim())) return true;
+    if (r.maxHandDelta && /^maximum hand size is (?:reduced|increased) by \w+\.?$/.test(lc(e.text || '').trim()) && /^your maximum hand size is (?:reduced|increased) by \w+\.?$/.test(lc((a && a.text) || '').trim())) return true;   // (c5c34c, Thought Nibbler: the data's words drop "Your")
     if (r.keepsAura && /doesn'?t remove/.test(t)) return true;
     if (r.selfInstantLoyalty && /loyalty abilities may be activated on any player'?s turn at instant speed|activate loyalty abilities of .* on any player'?s turn/.test(t)) return true;
     if (r.selfInstantLoyalty === 'entered' && /^you may activate (?:her|his|its|their) loyalty abilities any time you could cast an instant\.?$/.test(lc(e.text).trim())) return true;   // T201

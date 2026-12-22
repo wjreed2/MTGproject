@@ -191,7 +191,7 @@ function useGaps(def) {
   // pay N life / sacrifice a …" (the um pattern, copied), "unless a player has this deal N damage" (RB.flow 18)): it then reaches
   // F.condition, and null there is the same 'condition: unless …' skip.
   const spellStatic = a => a.kind === 'static' && def.isPermanent === false;
-  const UNLESS_OWN = [/\bunless (?:they|the player|that player) puts? a -1\/-1 counter on a creature they control\b/i, /unless (?:that player|they|its controller|an opponent|target opponent|target player|that opponent|that spell'?s controller|that creature'?s controller) pays? (?:\{[^}]+\})+/i, /(?:that player|they|that opponent|the player) may pay (?:\{[^}]+\})+\. if (?:the player|that player|they|that opponent) (?:doesn'?t|don'?t)/i];
+  const UNLESS_OWN = [/\bunless (?:they|the player|that player) puts? a -1\/-1 counter on a creature they control\b/i, /unless (?:that player|they|its controller|an opponent|target opponent|target player|that opponent|that spell'?s controller|that creature'?s controller|that permanent'?s controller or that player) pays? (?:\{[^}]+\})+/i, /(?:that player|they|that opponent|the player) may pay (?:\{[^}]+\})+\. if (?:the player|that player|they|that opponent) (?:doesn'?t|don'?t)/i];
   const UM = /^unless you (?:discard (a|an|one|two|three) cards?|pay ((?:\{[^}]+\})+)(?: for each [^.,]+)?|pay (\d+) life|sacrifice an? (land|creature|artifact|enchantment|permanent))(?![a-z])/i;
   // a keyword's own cost words ("unless you pay its echo cost", "its upkeep cost" of cumulative upkeep, "pay its splice cost"): the keyword runs it
   const kwCost = t => { const ks = def.keywords && typeof def.keywords.keys === 'function' ? [...def.keywords.keys()].map(k => String(k).toLowerCase()) : [];
@@ -1182,11 +1182,13 @@ async function catalog() {
       const isTop2 = TOP2 > 0 && (rank.get(d.name) || 99999) <= TOP2; if (isTop2) top2++;   // CATALOG_TOP2: a second, wider window (the tracker's top 20,000)
       const ps = partsOf(d); if (!ps.size) noParts++;
       const missing = [...ps].filter(p => !vp.has(p));
+      if (process.env.CATALOG_LIST_FILE) { const st = !missing.length ? cleanState(d, vp, flagged, readingKnown) : null; if (missing.length || st !== 'verified') (global.__unver = global.__unver || []).push({ name: d.name, rank: rank.get(d.name) || 99999, missing, state: st }); }   // the cards not VERIFIED, by rank, for splitting the work
       if (!missing.length) { allParts++; if (cleanState(d, vp, flagged, readingKnown) === 'verified') { const pg = playGap(d); if (pg) { playFlag.push([d.name, rank.get(d.name) || 99999, pg]); if (isTop) topPlayFlag++; } else { verified++; if (isTop) topVerified++; if (isTop2) top2Verified++; } } }
       else if (missing.length === 1) blocking.set(missing[0], (blocking.get(missing[0]) || 0) + 1);
       else if (missing.length === 2 && process.env.CATALOG_PAIRS) { const k = missing.sort().join(' + '); (global.__pairs = global.__pairs || new Map()).set(k, (global.__pairs.get(k) || 0) + 1); }   // K5: pairs of missing parts (CATALOG_PAIRS=1)
     }
   }
+  if (process.env.CATALOG_LIST_FILE) fs.writeFileSync(process.env.CATALOG_LIST_FILE, JSON.stringify((global.__unver || []).sort((a, b) => a.rank - b.rank), null, 1));
   await db.end();
   console.log(`${n} Commander-legal cards with card data; verified parts: ${vp.size ? [...vp].sort().join(', ') : 'none yet'}`);
   console.log(`every part verified: ${allParts} cards (${noParts} of them use no part at all: no abilities and no keywords)`);
