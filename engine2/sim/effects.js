@@ -13342,6 +13342,26 @@ const OPS = {
     // or illegal: the one left is the only choice; none: nothing happens (608.2b)
     // T326 (Fight or Flight; read/choose.js 'pile_attack'): you separate the active opponent's creatures into two piles (the AI: what
     // pileSplit makes, for that player); that player chooses one (pilot.choosePile 'attack': the pile worth more); the others can't attack this turn
+    if (rd.form === 'attack_pledge') {   // T326 (Oracle en-Vec; read/choose.js PLEDGE)
+      if (ctx.announcing) return false;
+      const tpk = (ctx.tpPick && ctx.tpPick.get(e)) || (ctx.tpFollow && ctx.tpFollow.get(e)), p = tpk && tpk.opp, h = p && p.game;
+      if (!h || h.eliminated || p.dead) return false;
+      const cs = h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || h) === h && h.isCreature(o));
+      // the AI sends each creature that can attack at all (no defender, no "can't attack") and has power; the person picks
+      const pick = h.isHuman && h.pilot.chooseCards ? (h.pilot.chooseCards(h, cs, cs.length, null, `${cardName(ctx)}: choose any number of your creatures; during your next turn they attack if able, the others can't attack, and the chosen that don't are destroyed`, { min: 0 }) || []).filter(o => cs.includes(o))
+        : cs.filter(o => !h.hasKw(o, 'defender') && !h.hasKw(o, 'cant_attack') && h.chars(o).power > 0);
+      const rec = { turn: 'y' + ((h.turnSeq || 0) + 1), objs: pick.map(o => [o, o.bfEntries || 0]), src: cardName(ctx) };
+      h.pledges = (h.pledges || []).filter(x => +x.turn.slice(1) >= (h.turnSeq || 0)).concat(rec);
+      const f = g.delayed(() => {
+        if (h.eliminated || h.turnKey !== rec.turn) return;
+        for (const [o, en] of rec.objs) { if (o.zone !== 'battlefield' || (o.bfEntries || 0) !== en || o.attackedKey === h.turnKey) continue; g.note(`    destroy ${o.def.name} (it didn't attack this turn)`); (o.home || h).destroy(o); }
+        g.sba(); if (g.table) g.table.settle();
+      }, ctx.src || null, 'At the beginning of the next end step');   // (that player's own next end step: h.endStep)
+      h.endStep.push(f);
+      if (g.table) g.table.crossDirty = true;
+      g.note(`    ${h.name} chooses ${pick.map(o => o.def.name).join(', ') || 'no creatures'}: during their next turn only those can attack, and they must`);
+      return true;
+    }
     if (rd.form === 'pile_attack') {
       if (ctx.announcing) return false;
       const h = g.table && g.table.active && g.table.active !== g ? g.table.active : null;

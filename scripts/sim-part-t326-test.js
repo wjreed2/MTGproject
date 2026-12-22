@@ -29385,5 +29385,56 @@ row("the person chooses: I hold Llanowar Elves and Hill Giant and reveal the Gia
   check('Llanowar Elves still in my hand', z('me:Llanowar Elves') === 'hand', z('me:Llanowar Elves'));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Oracle en-Vec: "{T}: Target opponent chooses any number of creatures they control. During that player's next turn, the chosen creatures
+// attack if able, and other creatures can't attack. At the beginning of that turn's end step, destroy each of the chosen creatures that
+// didn't attack this turn. Activate only during your turn." (read/choose.js PLEDGE 'attack_pledge': the restrictions and the destroy are
+// its; Game#mustAttackNow / #cantAttackWhy on that player's next turn (turnKey); the destroy on that player's own end step))
+console.log("Oracle en-Vec: op's chosen creatures must attack on op's next turn, the rest can't; the chosen that don't are destroyed");
+const ovSetup = (ai) => {
+  const H = mk({ me: ['Oracle en-Vec'], op: ['Gray Ogre', 'Hill Giant', 'Wall of Stone'], op2: [] }, { ai, cards });
+  const or = H.put('me:Oracle en-Vec'); or.sick = false;
+  for (const n of ['Gray Ogre', 'Hill Giant', 'Wall of Stone']) { const o = H.put('op:' + n); o.sick = false; }
+  return H;
+};
+row("the AI chooses the creatures that can attack (Ogre, Giant), not the Wall: both attack on its turn, nothing is destroyed", () => {
+  const H = ovSetup(true), g = H.G('me'), op = H.G('op');
+  const l0 = g.you.life + H.G('op2').you.life;
+  check('activated', H.activate('me:Oracle en-Vec', 0, { aim: 'player:op' }), H.log(/Oracle/, 4));
+  check('op chose Gray Ogre and Hill Giant', H.log(/op chooses Gray Ogre, Hill Giant/, 6).length > 0, H.log(/chooses/, 4));
+  H.turn('op', {});
+  check('both were forced to attack', H.log(/attack with Gray Ogre, Hill Giant/, 30).length > 0, H.log(/attack/i, 8));
+  check('the defending players took 5 between them', g.you.life + H.G('op2').you.life === l0 - 5, [l0, g.you.life, H.G('op2').you.life]);
+  check('all three of op\'s creatures still there', ['Gray Ogre', 'Hill Giant', 'Wall of Stone'].every(n => H.find('op:' + n, ['battlefield', 'graveyard']).zone === 'battlefield'), op.bf.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("the person (op) chooses Gray Ogre and Wall of Stone: the Giant can't attack that turn, the Ogre must, the Wall can't (defender) and is destroyed at op's end step", () => {
+  const H = ovSetup(true), g = H.G('me'), op = H.G('op');
+  op._person = true;
+  op.pilot.chooseCards = (gg, cands) => cands.filter(o => o.def.name === 'Gray Ogre' || o.def.name === 'Wall of Stone');
+  H.activate('me:Oracle en-Vec', 0, { aim: 'player:op' });
+  op._person = false;   // (op's attacks then left to the AI, which must honour the requirement)
+  let why = null, must = null;
+  H.turn('op', { main1: () => { why = op.cantAttackWhy(H.find('op:Hill Giant', ['battlefield'])); must = op.mustAttackNow(H.find('op:Gray Ogre', ['battlefield'])); } });
+  check('the Giant could not attack', /only the chosen creatures can attack/.test(why || ''), why);
+  check('the Ogre had to attack', must === true, must);
+  check('Gray Ogre attacked and survived', H.log(/attack with Gray Ogre$/, 30).length > 0 && H.find('op:Gray Ogre', ['battlefield', 'graveyard']).zone === 'battlefield', H.log(/attack|destroy/i, 8));
+  check('Wall of Stone destroyed', H.find('op:Wall of Stone', ['battlefield', 'graveyard']).zone === 'graveyard', H.log(/destroy|Wall/i, 6));
+  check('Hill Giant untouched', H.find('op:Hill Giant', ['battlefield', 'graveyard']).zone === 'battlefield', H.log(/Giant/, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("only that one turn: during my turn nothing is restricted, and on op's turn after that the Giant may attack again", () => {
+  const H = ovSetup(true), g = H.G('me'), op = H.G('op');
+  op._person = true;
+  op.pilot.chooseCards = (gg, cands) => cands.filter(o => o.def.name === 'Gray Ogre');
+  H.activate('me:Oracle en-Vec', 0, { aim: 'player:op' });
+  op._person = false;
+  const gi = H.find('op:Hill Giant', ['battlefield']);
+  check('not restricted on my own turn', !/only the chosen/.test(op.cantAttackWhy(gi) || ''), op.cantAttackWhy(gi));
+  H.turn('op', {}); H.turn('op2', {}); H.turn('me', {});
+  let why = 'unset';
+  H.turn('op', { main1: () => { why = op.cantAttackWhy(H.find('op:Hill Giant', ['battlefield'])); } });
+  check('the Giant may attack on op\'s later turn', !/only the chosen/.test(why || ''), why);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

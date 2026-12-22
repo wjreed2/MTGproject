@@ -548,6 +548,9 @@ function classify(e, rd, w0, at, def, a, own) {
   // destroy each of those creatures that didn't attack this turn.": those creatures as it resolves, each that didn't attack destroyed at
   // the next end step (effects.js destroy 'later' of 'active_nonwall')
   if (/^(?:at the beginning of the next end step, )?destroy each of those creatures that didn'?t attack this turn$/.test(w) && /\bnon-wall creatures the active player controls attack this turn if able\. at the beginning of the next end step, destroy each of those creatures that didn'?t attack this turn\b/.test(at)) return set('later', { when: 'end', of: 'active_nonwall', noAttack: true, condRead: true });
+  // T326 (Oracle en-Vec): "At the beginning of that turn's end step, destroy each of the chosen creatures that didn't attack this turn":
+  // the choice's (read/choose.js PLEDGE, effects.js choose 'attack_pledge')
+  if (/^destroy each of the chosen creatures that didn'?t attack this turn$/.test(w) && a && require('./choose').PLEDGE.test(lc(a.text || '').trim())) return set('by', { by: 'choose' });
   if (f.text && !rd.dropText) { const q = qualifierUnread(f); if (q) return unread('qualifier: ' + q); }
   const anaphor = /^(?:then )?(?:you may )?destroy (?:that creature|that land|that artifact|that enchantment|that permanent|that planeswalker)\b/.test(w) ? 'that'
     : /^(?:then )?(?:you may )?destroy (?:it|them)\b/.test(w) ? 'it' : null;

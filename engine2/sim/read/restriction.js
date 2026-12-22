@@ -951,6 +951,7 @@ function onceOf(e, a, at, t, def) {
   // P54e: suspect (701.60) filed as grant_keyword(menace) + this cant_block: the grant's 'suspect' form marks the creature
   // suspected and Table#canBlock refuses it; this half restates it.
   if (k === 'cant_block' && a && require('./choose').oneOfTwo(a, def)) return { form: 'by', by: 'choose' };
+  if ((k === 'cant_attack' || k === 'must_attack') && a && /^during that player'?s next turn, (?:the chosen creatures attack if able|other creatures can'?t attack)\.?$/i.test(String(e.text || '').trim()) && require('./choose').PLEDGE.test(lc(a.text || '').trim())) return { form: 'by', by: 'choose' };   // T326 (Oracle en-Vec: choose 'attack_pledge')
   if (k === 'cant_attack' && a && /^only creatures in the pile of their choice can attack this turn\.?$/.test(lc(e.text || '').trim()) && require('./choose').PILE_ATTACK.test(lc(a.text || '').trim())) return { form: 'by', by: 'choose' };   // T326 (Fight or Flight: choose 'pile_attack')   // T326 (Trial of Agony: choose 'one_of_two' does it)
   if (k === 'cant_block' && /\bsuspect\b/i.test(at) && (!lc(t).trim() || /^suspect\b/.test(lc(t).trim()) || /^the suspected creature$/.test(lc(e.target && e.target.object && e.target.object.text)) || lc(t) === lc(at)) && sibOf(a, x => x.op === 'grant_keyword' && x.keyword === 'menace' && /\bsuspect\b/i.test(x.text || ''))) return { form: 'by', by: 'grant_keyword:suspect' };
   const kws = kwsFor(e, { text: at });

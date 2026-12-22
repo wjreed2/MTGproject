@@ -399,6 +399,11 @@ function readWords(w, e, a, def) {
 }
 
 /** e.rd for one choose effect. */
+// T326 (Oracle en-Vec): "{T}: Target opponent chooses any number of creatures they control. During that player's next turn, the chosen
+// creatures attack if able, and other creatures can't attack. At the beginning of that turn's end step, destroy each of the chosen
+// creatures that didn't attack this turn. Activate only during your turn.": all of it the choice's (effects.js choose 'attack_pledge';
+// Game#mustAttackNow / #cantAttackWhy hold the turn; the restrictions and the destroy are its, read/restriction.js, read/destroy.js)
+const PLEDGE = /^\{t\}: target opponent chooses any number of creatures they control\. during that player'?s next turn, the chosen creatures attack if able, and other creatures can'?t attack\. at the beginning of that turn'?s end step, destroy each of the chosen creatures that didn'?t attack this turn\. activate only during your turn\.?$/;
 const PILE_ATTACK = /^at the beginning of combat on each opponent'?s turn, separate all creatures that player controls into two piles\. only creatures in the pile of their choice can attack this turn\.?$/;
 function read(e, a, def) {
   if (!e || e.op !== 'choose') return null;
@@ -491,6 +496,7 @@ function read(e, a, def) {
   // piles. Only creatures in the pile of their choice can attack this turn.": effects.js choose 'pile_attack' does both sentences (the
   // restriction after it is read 'by' it)
   if (/^separate all creatures that player controls into two piles\.?$/.test(w) && PILE_ATTACK.test(lc(a && a.text))) { e.rd = { key, form: 'pile_attack' }; return e.rd; }
+  if (/^target opponent chooses any number of creatures they control$/.test(w) && PLEDGE.test(lc(a && a.text).trim())) { for (const x of (a.effects || [])) if (x && x !== e && (x.op === 'restriction' || x.op === 'destroy')) Object.defineProperty(x, 'rdBy', { value: 'choose', configurable: true, writable: true, enumerable: false }); e.rd = { key, form: 'attack_pledge' }; return e.rd; }   // T326 (Oracle en-Vec)
   // T326 (Do or Die): the destroy after it does the piles (read/destroy.js 'pile_destroy')
   if (/^separate all creatures target player controls into two piles\.?$/.test(w) && require('./destroy').PILE_DESTROY && require('./destroy').PILE_DESTROY.test(lc(a && a.text))) { e.rd = { key, form: 'by', by: 'destroy' }; return e.rd; }
   // T326 (Prismatic Strands): "Prevent all damage that sources of the color of your choice would deal this turn.": the colour is the
@@ -579,4 +585,4 @@ function oneOfTwo(a, def) {
   const m = /^choose two target creatures controlled by the same (opponent|player)\. that player chooses one of those creatures\. (?:~|this spell) deals (\d+|[a-z]+) damage to that creature, and the other can'?t block this turn\.?$/.exec(t.trim());
   if (!m) return null; const n = /^\d+$/.test(m[2]) ? +m[2] : NUMW[m[2]]; return n ? { dmg: n, opp: m[1] === 'opponent' } : null;
 }
-module.exports = { PILE_ATTACK, PICK_PAIR, oneOfTwo, read, parse, afterShape, phrase, namedModes, enterChoices, cardParts, spellChoice, nameFits, CARD_TYPES, COLOUR };
+module.exports = { PLEDGE, PILE_ATTACK, PICK_PAIR, oneOfTwo, read, parse, afterShape, phrase, namedModes, enterChoices, cardParts, spellChoice, nameFits, CARD_TYPES, COLOUR };
