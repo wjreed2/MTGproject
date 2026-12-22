@@ -3621,5 +3621,27 @@ row("Phalanx Formation: {2}{W} plus {1}{W}{1}{W}: all three gain double strike",
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Mind Raker: enters: you may put a card an opponent owns from exile into that player's graveyard; if you do, each opponent discards a card");
+function mr(exiled) {
+  const H = mk({ me: ['Mind Raker', 'Swamp x20'], op: ['Shivan Dragon', 'Lightning Bolt', 'Swamp x20'], op2: ['Swamp x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); myTurn(H);
+  const ex = exiled.map(n => H.put('op:' + n, 'exile'));
+  for (const p of [op, op2]) for (let i = 0; i < 2; i++) p.move(p.you.library[0], 'hand');
+  const oh = [op.you.hand.length, op2.you.hand.length];
+  H.put('me:Mind Raker', 'hand'); H.cast('me:Mind Raker', { pool: ['B', 'C', 'C', 'C'] });
+  return { H, g, op, op2, ex, oh };
+}
+row("Mind Raker: op has Shivan Dragon and Lightning Bolt in exile: Shivan (the costliest) to op's graveyard; each opponent discards a card", () => {
+  const { H, op, op2, ex, oh } = mr(['Shivan Dragon', 'Lightning Bolt']);
+  check('Shivan Dragon in op\'s graveyard; Bolt still exiled', ex[0].zone === 'graveyard' && op.you.graveyard.includes(ex[0]) && ex[1].zone === 'exile', [ex.map(o => o.zone), H.log(/exile|Raker/, 4)]);
+  check('op and op2 each discarded one', op.you.hand.length === oh[0] - 1 && op2.you.hand.length === oh[1] - 1, [op.you.hand.length, op2.you.hand.length, oh]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Mind Raker: no opponent's card in exile: nothing, no discard", () => {
+  const { H, op, op2, oh } = mr([]);
+  check('no discard', op.you.hand.length === oh[0] && op2.you.hand.length === oh[1], [op.you.hand.length, op2.you.hand.length, oh]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

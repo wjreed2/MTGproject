@@ -3881,6 +3881,23 @@ const OPS = {
     // ("… and graveyard into their library": the hand clause before it moved the graveyards, so coverage credits this part too)
     if (rd.form === 'by') { if (rd.by === 'hand_gy' && ctx.handGyDone && !ctx.announcing) COV.paid(e, g); if (rd.by === 'tuck' && ctx.handPermsDone && !ctx.announcing) COV.paid(e, g); return false; }   // (T326 The Great Aurora: the step before shuffled the permanents)
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'tuck: ' + rd.unread); }
+    if (rd.form === 'opp_exiled_gy') {   // c5 (Mind Raker; read/tuck.js): a face-up exiled card an opponent owns, into its owner's graveyard
+      if (ctx.announcing) return false;
+      const games = (g.table ? g.table.games : [g]).filter(h => h !== g && !h.eliminated);
+      const all = games.flatMap(h => h.you.exile.filter(o => !o.faceDown && !o.foretold));   // (each player's exile holds the cards they own)
+      if (!all.length) { g.note('    no card an opponent owns in exile'); return false; }
+      let c = null;
+      if (g.isHuman && g.pilot.chooseCards) c = [].concat(g.pilot.chooseCards(g, all, 1, null, `${cardName(ctx)}: you may put a card an opponent owns from exile into its owner's graveyard`) || []).find(x => all.includes(x)) || null;
+      else {   // the AI: a card that could still come back or be played first (exiled with a permanent, playable, suspended, adventure, plotted), the costliest; else any
+        const linked = new Set((g.table ? g.table.games : [g]).flatMap(h => h.bf.flatMap(p => (p.linkedExile || []).map(x => x.o))));
+        const live = all.filter(o => o.exiledWith || linked.has(o) || o.playableUntil > 0 || ((o.counters || {}).time || 0) > 0 || o.onAdventure || o.plotted);
+        c = (live.length ? live : all).slice().sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0];
+      }
+      if (!c) return false;
+      const h = games.find(x => x.you.exile.includes(c)); if (!h) return false;
+      g.note(`    puts ${c.def.name} from exile into its owner's graveyard`); h.move(c, 'graveyard');
+      return c.zone === 'graveyard';
+    }
     if (rd.form === 'exiled_with_gy') {   // T3 (Gustha's Scepter; read/tuck.js): every card exiled with its source, into its owner's graveyard
       if (ctx.announcing) return false;
       let n = 0;
