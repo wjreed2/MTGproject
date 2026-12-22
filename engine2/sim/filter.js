@@ -34,6 +34,8 @@ function interpretText(text) {
   // gloss of "that player", the active player (eaten first: "that player controls" alone is RF3's) (an opponent: the spell is cast only on their turn)
   eat(/\bthat player controls \(the opponent whose turn it is\)/g, (g, o, src) => { const h = o.home || g, me = (src && src.home) || null; return g.table ? !!g.table.active && h === g.table.active && h !== (me || g) : g.phase === 'opp' && h !== g; });   // (matched from the object's seat: the caster is the spell's)
   // c5 (Space Beleren -1 / -5): "in the sector of your choice": the sector its source chose as the ability resolved (Game#_ability)
+  // c5 (Gideon's Triumph): "that attacked or blocked this turn" (eaten before the "or" and "that attacked" rules): Game#declareAttackers / blocks set foughtTurn
+  eat(/\bthat attacked or blocked this turn\b/g, (g, o) => !!g.table && o.foughtTurn === g.table.turnId());   // c5 (Gideon's Triumph): Game#declareAttackers / blocks set foughtTurn
   eat(/\bin the sector of your choice\b/g, (g, o, src) => !!(src && src.chosenSector) && (o.home || g).sectorOf(o) === src.chosenSector);
   // e2 (Skullport Merchant): "Sacrifice another creature or a Treasure": a card type or a subtype ("another" is the filter's
   // own `other`), either one fits

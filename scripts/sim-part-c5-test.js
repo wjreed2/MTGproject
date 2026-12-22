@@ -4129,5 +4129,28 @@ row("Blow Your House Down at op's Wall of Wood and Hill Giant: the Wall is destr
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Gideon's Triumph: target opponent sacrifices a creature that attacked or blocked this turn; with a Gideon planeswalker, two of those");
+function gt(gideon) {
+  const H = mk({ me: ["Gideon's Triumph", 'Gideon, Ally of Zendikar', 'Plains x20'], op: ['Hill Giant', 'Llanowar Elves x2', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  if (gideon) H.put('me:Gideon, Ally of Zendikar');
+  const hg = H.put('op:Hill Giant'), e1 = H.put('op:Llanowar Elves'), e2 = H.put('op:Llanowar Elves');
+  hg.foughtTurn = H.t.turnId(); e1.foughtTurn = H.t.turnId();   // (they blocked this turn)
+  H.cast("me:Gideon's Triumph", { pool: ['W', 'C'], aim: 'player:op' });
+  return { H, hg, e1, e2 };
+}
+row("Gideon's Triumph, no Gideon: op sacrifices one of Hill Giant / Llanowar Elves (they blocked); the other Elves (idle) stays", () => {
+  const { H, hg, e1, e2 } = gt(false);
+  const gone = [hg, e1].filter(o => o.zone === 'graveyard').length;
+  check('one of the two fighters gone; the idle Elves stays', gone === 1 && e2.zone === 'battlefield', [hg.zone, e1.zone, e2.zone, H.log(/Triumph|sacrific/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Gideon's Triumph with Gideon, Ally of Zendikar: op sacrifices both fighters; the idle Elves stays", () => {
+  const { H, hg, e1, e2 } = gt(true);
+  check('Hill Giant and the fighting Elves gone; idle Elves stays', hg.zone === 'graveyard' && e1.zone === 'graveyard' && e2.zone === 'battlefield', [hg.zone, e1.zone, e2.zone, H.log(/Triumph|sacrific/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
