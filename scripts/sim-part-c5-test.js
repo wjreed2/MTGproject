@@ -5224,5 +5224,21 @@ row("Harsh Justice: in my own main phase it can't be cast", () => {
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Flash of Insight: look at the top X, one to hand, the rest to the bottom; flashback {1}{U}, exile X blue cards from your graveyard");
+row("Flash of Insight: flashback with two Counterspells (blue) and a Gray Ogre in my graveyard: X = 2, both Counterspells exiled, the Ogre stays; one of the top two to my hand, the other to the bottom", () => {
+  const H = mk({ me: ['Flash of Insight', 'Counterspell x2', 'Gray Ogre', 'Island x20'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const fi = g.you.library.find(o => o.def.name === 'Flash of Insight'); g.move(fi, 'graveyard');
+  const cs = g.you.library.filter(o => o.def.name === 'Counterspell'); for (const o of cs) g.move(o, 'graveyard');
+  const og = g.you.library.find(o => o.def.name === 'Gray Ogre'); g.move(og, 'graveyard');
+  const top2 = g.you.library.slice(0, 2), h0 = g.you.hand.length;
+  const r = H.cast('me:Flash of Insight', { from: 'graveyard', mode: 'flashback', pool: ['U', 'C'] }); H.settle();
+  check('cast; Counterspells exiled, Ogre still in the graveyard', !!r && cs.every(o => o.zone === 'exile') && og.zone === 'graveyard', [!!r, cs.map(o => o.zone), og.zone, H.log(/Flash|exile/, 6)]);
+  check('one of the top two in hand, the other at the bottom', g.you.hand.length === h0 + 1 && top2.filter(o => o.zone === 'hand').length === 1 && g.you.library[g.you.library.length - 1] === top2.find(o => o.zone !== 'hand'), [g.you.hand.length - h0, top2.map(o => o.zone)]);
+  check('Flash of Insight exiled (flashback)', fi.zone === 'exile', fi.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
