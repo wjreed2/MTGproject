@@ -90,6 +90,14 @@ function early(e, a, def) {
       if (nm) { c = c.split(nm).join('~'); const sh = nm.split(/,| the /)[0]; if (sh && sh.length > 2 && sh !== nm) c = c.replace(new RegExp('\\b' + sh.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "(?='s)", 'g'), '~'); }
       // "Ashaya's power …" on a card whose name holds that word: the card (its short name, however the name is written)
       { const pm = /^((?:[a-z' ,-]+? — )?)([a-z][a-z -]*?)'s (?=power |toughness )/.exec(c); if (pm && nm && pm[2] !== '~' && nm.split(/[ ,]+/).includes(pm[2])) c = pm[1] + "~'s " + c.slice(pm[0].length); }
+      // c5 (Angry Mob, printed 2+*/2+*): "During your turn, ~'s power and toughness are each equal to 2 plus the number of Swamps your
+      // opponents control. During turns other than yours, ~'s power and toughness are each 2.": a CDA that counts only during its
+      // controller's turn (rd.yourTurn; game.js _chars); otherwise the printed 2/2, which the second sentence is (form 'by' cda)
+      if (/^during turns other than yours, ~'s power and toughness are each 2\.?$/.test(c) && def && def.basePower === 2 && def.baseToughness === 2) { put(e, { form: 'by', by: 'cda', _t: t }); return true; }
+      { const ym = /^during your turn, ~'s power and toughness are each equal to (2 plus the number of swamps your opponents control)\.?$/.exec(c);
+        if (ym && def && def.basePower === 2 && def.baseToughness === 2) { const { q, plus } = quantityOf(e, ym[1]);
+          if (!require('../filter').countable(q)) { put(e, { unread: 'counted amount not read: ' + ym[1], _t: t }); return true; }
+          put(e, { form: 'cda', p: q, t: q, plus, tPlus: 0, yourTurn: true, condRead: true, _t: t }); return true; } }
       const m = CDA.exec(c);
       if (!m) continue;
       if (e.condition || /\bas long as\b|\bduring\b/.test(c)) break;
@@ -115,7 +123,7 @@ function parse(def) {
   for (const d of [def, def && def.backDef].filter(Boolean)) {
     // read/change_type.js reads the sentences (it runs first and calls early()); here: what the card's own size is
     let cda = null;
-    for (const rec of d.statics || []) for (const e of (rec.a && rec.a.effects) || []) if (e.op === 'set_pt' && e.rd && e.rd.form === 'cda') { cda = cda || { p: null, t: null, plus: 0, tPlus: 0, rec, e }; if (e.rd.p) { cda.p = e.rd.p; cda.plus = e.rd.plus; } if (e.rd.t) { cda.t = e.rd.t; cda.tPlus = e.rd.tPlus; if (!e.rd.p) cda.plusT = e.rd.plus; } }
+    for (const rec of d.statics || []) for (const e of (rec.a && rec.a.effects) || []) if (e.op === 'set_pt' && e.rd && e.rd.form === 'cda') { cda = cda || { p: null, t: null, plus: 0, tPlus: 0, rec, e }; if (e.rd.p) { cda.p = e.rd.p; cda.plus = e.rd.plus; } if (e.rd.t) { cda.t = e.rd.t; cda.tPlus = e.rd.tPlus; if (!e.rd.p) cda.plusT = e.rd.plus; } if (e.rd.yourTurn) cda.yourTurn = true; }
     Object.defineProperty(d, 'rdCda', { value: cda, enumerable: false, writable: true, configurable: true });
     let imp = null;
     for (const rec of d.statics || []) for (const e of (rec.a && rec.a.effects) || []) if (e.op === 'set_pt' && e.rd && e.rd.by === 'imprint') imp = { still: e.rd.still };

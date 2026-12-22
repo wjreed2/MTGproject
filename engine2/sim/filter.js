@@ -34,6 +34,8 @@ function interpretText(text) {
   // gloss of "that player", the active player (eaten first: "that player controls" alone is RF3's) (an opponent: the spell is cast only on their turn)
   eat(/\bthat player controls \(the opponent whose turn it is\)/g, (g, o, src) => { const h = o.home || g, me = (src && src.home) || null; return g.table ? !!g.table.active && h === g.table.active && h !== (me || g) : g.phase === 'opp' && h !== g; });   // (matched from the object's seat: the caster is the spell's)
   // c5 (Space Beleren -1 / -5): "in the sector of your choice": the sector its source chose as the ability resolved (Game#_ability)
+  // c5 (Gideon's Triumph): "that attacked or blocked this turn" (eaten before the "or" and "that attacked" rules): Game#declareAttackers / blocks set foughtTurn
+  eat(/\bthat attacked or blocked this turn\b/g, (g, o) => !!g.table && o.foughtTurn === g.table.turnId());   // c5 (Gideon's Triumph): Game#declareAttackers / blocks set foughtTurn
   eat(/\bin the sector of your choice\b/g, (g, o, src) => !!(src && src.chosenSector) && (o.home || g).sectorOf(o) === src.chosenSector);
   // e2 (Skullport Merchant): "Sacrifice another creature or a Treasure": a card type or a subtype ("another" is the filter's
   // own `other`), either one fits
@@ -99,6 +101,9 @@ function interpretText(text) {
     eat(/\byou (?:both )?own and control\b/g, (g, o, src) => { const me = (src && src.home) || g; return (o.home || g) === me && !o.stolen; });
     // e2 (Coveted Falcon): "target permanent you own but don't control": another player controls it, taken from the source's
     // controller (Game#takeControl marks o.stolen.from; Game#ownerSeat)
+    // c5 (Telim'Tor's Edict): "target permanent you own or control": controlled by the source's controller, or owned by them and
+    // taken by another player (o.stolen.from)
+    eat(/\byou own or control\b/g, (g, o, src) => { const me = (src && src.home) || g; return (o.home || g) === me || (!!o.stolen && o.stolen.from === me); });
     eat(/\byou own but don'?t control\b/g, (g, o, src) => { const me = (src && src.home) || g; return (o.home || g) !== me && !!o.stolen && o.stolen.from === me; });
     // T194: "creatures enchanted player controls" (Curse of Death's Hold, Overwhelming Splendor): controlled by the player the
     // source Aura enchants (Game obj.enchantsPlayer, 303.4); an Aura enchanting no player matches nothing
@@ -1134,7 +1139,8 @@ function quantity(g, n, ctx, dflt) {
   const it = rda.base ? null : rda;                                     // the fields of the words themselves (no wrapper)
   // POOLA battlefront: "the number of opponents you attacked this turn": the opponents whose Game#attackedByTurn holds this
   // player's current turn (set as attackers are declared), not every opponent
-  if (it && it.what === 'count' && it.count === 'players' && /^(?:each )?opponents? you attacked this turn$/.test(it.noun || '')) v = (g.table ? g.livingOpps() : g.opps.filter(o => !o.dead)).filter(p => p.game && p.game.attackedByTurn && p.game.attackedByTurn[g.seat] === g.turnSeq).length;
+  if (it && it.what === 'count' && it.count === 'players' && it.noun === "opponents you're attacking") { const now = g.table ? g.table.turnId() : null; const atk = g.bf.filter(o => o.attacking && o.defending && o.defending.turn === now); v = new Set(atk.map(o => o.defending.game).filter(h => h && h !== g && !h.eliminated)).size; }   // c5 (Astral Confrontation, read/amount.js)
+  else if (it && it.what === 'count' && it.count === 'players' && /^(?:each )?opponents? you attacked this turn$/.test(it.noun || '')) v = (g.table ? g.livingOpps() : g.opps.filter(o => !o.dead)).filter(p => p.game && p.game.attackedByTurn && p.game.attackedByTurn[g.seat] === g.turnSeq).length;
   else if (it && it.what === 'count' && it.count === 'players' && /^(?:each )?(?:opponents?|players?)(?: you have)?$/.test(it.noun || '')) v = /player/.test(it.noun) ? (g.table ? 1 + g.livingOpps().length : 1) : (g.table ? g.livingOpps().length : g.opps.filter(o => !o.dead).length);
   else if (it && it.count === 'tpPerms') { const p = ctx && ctx.tpPick && ctx.tpPick.get(n), h = p && (p.self ? g : p.opp && !p.opp.dead && p.opp.game); const of = n.of || {};   // T22: "the number of creatures target player controls" (Will of the Mardu: effects.js handCountKey)
     const f2 = Object.assign({}, of, { controller: null, all: null, text: null }); v = !h || (p.opp && h.playerHexproof && h.playerHexproof()) ? 0 : h.bf.filter(o => matches(h, f2, o, ctx && ctx.src)).length; }   // (the filter's other words: "tapped creature", Scroll of Isildur)
@@ -1508,6 +1514,7 @@ function ownAmount(g, r, ctx) {
     if (r.k === 'destroyedPow') { const L = [...new Set((ctx && ctx.removedAll) || [])]; return L.filter(o => o && o.zone !== 'battlefield' && o.def && o.def.types.has('creature')).reduce((n, o) => n + Math.max(0, o.lastPower != null ? o.lastPower : o.def.basePower || 0), 0); }   // T326 (Angrath: as they last existed)
     return null;
   }
+  if (r.what === 'enterLife') return src && src.zone === 'battlefield' ? (src.enterLifePaid || 0) : 0;   // c5 (Minion of the Wastes, read/amount.js)
   if (r.what === 'cmdMv') {   // T194 (read/amount.js): a player's commanders on the battlefield or in the command zone
     let h = (src && src.home) || g; if (r.whose === 'player') { const p = ctx && ctx.tpNow; h = p ? (p.self ? g : p.opp && p.opp.game) : null; }
     if (!h) return null;
@@ -2881,6 +2888,7 @@ function evalRd(g, rd, ctx, src) {
     case 'commander': return controlsCommander(g);
     // (grant_keyword's flash conditions and Veil of Summer's draw)
     case 'opp_cast_any': return !!g.table && g.table.games.some(h => h !== g && (h.castKinds || {})['spell:' + g.table.turnId()]);   // T326 batch 11
+    case 'opp_cast_kind': return !!g.table && g.table.games.some(h => h !== g && (h.castKinds || {})[rd.kind + ':' + g.table.turnId()]);   // c5 (Lure of Prey; Game#noteFlashCast castKinds)
     case 'opp_cast_colour': return !!g.table && g.table.games.some(h => h !== g && rd.cols.some(c => (h.castKinds || {})['colour:' + c + ':' + g.table.turnId()]));     // Game#noteFlashCast keeps each player's casts by colour
     case 'control_colour': return g.bf.some(o => rd.cols.some(c => (o.def.colors || []).includes(c)));
     case 'control_kw': return g.bf.some(o => (rd.what === 'permanent' || g.isCreature(o)) && (rd.kw === 'flash' ? o.def.keywords.has('flash') : g.hasKw(o, rd.kw)));

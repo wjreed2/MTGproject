@@ -314,6 +314,9 @@ const MODS = [
   [/^attached to target opponent\b/, rd => { rd.attachOpp = true; }],   // trip3 (Radiant Grace): its Curse face back on the battlefield, enchanting an opponent of this ability's controller (effects.js gyReturn 'self' ctx.attachPlayer, auraPick player)   // T326 (Lynde, Cheerful Tormentor): a Curse back on the battlefield, enchanting this ability's controller (effects.js auraPick player)
   [/^(?:they'?re|it'?s) (?:an? )?(artifact|enchantment)s? in addition to (?:their|its) other types\b/, (rd, m) => { rd.addType = m[1]; }],
   [/^attached to (it|that creature|that token|this creature|a creature you control|target creature you control|target creature)\b/, (rd, m) => { rd.attached = true; rd.attachedTo = m[1]; }],
+  // c5 (Reins of the Vinesteed): "… attached to a creature that shares a creature type with that creature": the creature that died (its
+  // last known types), any player's, its controller's choice, not a target (effects.js putBack 'shares_type')
+  [/^attached to a creature that shares a creature type with that creature\b/, rd => { rd.attached = true; rd.attachedTo = 'shares_type'; }],
   [/^attached to creatures you control\b/, rd => { rd.attached = true; rd.attachedTo = 'a creature you control'; }],   // T326 (Storm Herald): each Aura on one its controller chooses   // (T29: which one; 'that creature' after a creature returned before it: Unfinished Business, effects.js putBack0)
   // T326: "put it onto the battlefield from your graveyard instead" (Yidaro, Wandering Monster): the zone said after the destination
   [/^from your graveyard(?= instead\b)/, rd => { rd.fromWords = rd.fromWords || 'from your graveyard'; }],
@@ -572,6 +575,9 @@ function grammar(rd, w) {
   // less than or equal to <amount>. Otherwise, put it into your hand.": one targeted return, the mana value the effect's own condition
   // (runList, read/branch.js stat_q); the "otherwise" return to hand is the effect after it
   s = s.replace(/^(?:(?:when ~ enters, )?if you cast it, )?choose target ([a-z]+) card in your graveyard\. return that card to the battlefield if its mana value is less than or equal to [^.]+(?:\. otherwise, put it into your hand)?$/, 'return target $1 card from your graveyard to the battlefield');
+  // c5 (Infectious Rage): "When enchanted creature dies, choose a creature at random this Aura can enchant. Return this card to the
+  // battlefield attached to that creature.": one at random among those it could enchant (effects.js putBack 'random')
+  if (/^choose a creature at random this aura can enchant\. return this card to the battlefield attached to that creature$/.test(s)) { s = 'return this card from your graveyard to the battlefield'; rd.attached = true; rd.attachedTo = 'random'; }
   const m = SENTENCE.exec(s);
   if (!m) return 'no return sentence';
   if (m[1]) rd.may = true;
