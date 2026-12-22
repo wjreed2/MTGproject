@@ -117,7 +117,7 @@ function classify(e, rd, w0, at, a, def) {
   if (/^(?:its owner shuffles it into their library)$/.test(w) && /\bchoose target face-up exiled card\. its owner shuffles it into their library\b/.test(lc(at))) return set('exile_target', { whose: 'any', pos: 'shuffle' });
   // T326 (Marchesa, Dealer of Death): "look at the top two cards of your library. Put one of them into your hand and the other
   // into your graveyard": filed as a tuck with the hand part's words; one of the looked-at cards into your hand (the mill takes the other)
-  if (/^put one of them into your hand$/.test(own0(e)) && /\blook at the top two cards of your library\. put one of them into your hand and the other into your graveyard\b/.test(lc(at))) return set('looked_hand', { n: 1 });
+  if (/^put one of them into your hand$/.test(own0(e)) && /\blook at the top (?:two cards of your library\. put one of them into your hand and the other|three cards of your library\. put one of them into your hand and the rest) into your graveyard\b/.test(lc(at))) return set('looked_hand', { n: 1 });   // (c5: Testament Bearer, three and "the rest")
   // T326 (Psychotic Episode): "You choose a card revealed this way. That player puts the chosen card on the bottom of their
   // library." after "target player reveals their hand and the top card of their library": that player's hand and top card, you choose
   if (/^you choose a card revealed this way\. that player puts the chosen card on the bottom of their library$/.test(w) && /^target player reveals their hand and the top card of their library\. /.test(lc(at))) return set('hand_top', { pos: 'bottom' });

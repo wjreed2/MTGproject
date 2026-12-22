@@ -4531,5 +4531,18 @@ row("Cowed by Wisdom on op's Hill Giant, I hold three cards: {2} keeps it home, 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Testament Bearer: when it dies, look at the top three cards of your library; put one into your hand and the rest into your graveyard");
+row("Testament Bearer dies: of the top three, one to hand, two to the graveyard; the fourth stays on top", () => {
+  const H = mk({ me: ['Testament Bearer', 'Swamp x10', 'Hill Giant x10'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  const tb = H.put('me:Testament Bearer');
+  const top = g.you.library.slice(0, 4), h0 = g.you.hand.length;
+  g.sacrifice(tb); H.settle();
+  const inHand = top.slice(0, 3).filter(o => o.zone === 'hand').length, inGy = top.slice(0, 3).filter(o => o.zone === 'graveyard').length;
+  check('1 to hand, 2 to graveyard; 4th on top', inHand === 1 && inGy === 2 && g.you.hand.length === h0 + 1 && g.you.library[0] === top[3], [inHand, inGy, H.log(/Bearer|hand|graveyard/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
