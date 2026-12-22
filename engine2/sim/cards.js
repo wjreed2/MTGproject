@@ -2608,7 +2608,12 @@ function keywordTriggers(def) {
   // t326 (Gideon, Champion of Justice): "+1: Put a loyalty counter on Gideon for each creature target opponent controls." with the
   // data's note "on Gideon; the targeted opponent's creatures are counted" filed as the self target's filter words: no filter
   for (const z of ['statics', 'triggers', 'activated', 'loyaltyAbilities']) for (const r of def[z] || []) for (const e of (r.a && r.a.effects) || []) {
-    if (e && e.op === 'put_counter' && e.target && e.target.object && e.target.object.or_self && /^on [^;]+; the targeted opponent'?s [a-z]+ are counted$/i.test(String(e.target.object.text || '').trim())) { e.target = Object.assign({}, e.target, { object: Object.assign({}, e.target.object) }); delete e.target.object.text; } }
+    if (e && e.op === 'put_counter' && e.target && e.target.object && e.target.object.or_self && /^on [^;]+; the targeted opponent'?s [a-z]+ are counted$/i.test(String(e.target.object.text || '').trim())) { e.target = Object.assign({}, e.target, { object: Object.assign({}, e.target.object) }); delete e.target.object.text; }
+    // t326 (Garruk, Savage Herald): "−2: Target creature you control deals damage equal to its power to another target creature." with
+    // the note "another target creature; source is target creature you control" as the filter and no words of its own: the bite's
+    // sentence (as Contest of Claws holds it), read by read/damage.js
+    if (e && e.op === 'damage' && !e.text && e.target && e.target.object && /^another target creature; source is target creature you control$/i.test(String(e.target.object.text || '').trim()) && r.a && /^(?:[+\u2212\u2013-]?\d+: )?target creature you control deals damage equal to its power to another target creature\.?$/i.test(String(r.a.text || '').trim())) {
+      e.target = Object.assign({}, e.target, { object: Object.assign({}, e.target.object) }); delete e.target.object.text; e.text = String(r.a.text).trim().replace(/^[+\u2212\u2013-]?\d+: /, ''); } }
   for (const z of ['statics', 'triggers', 'activated']) for (const r of def[z] || []) for (const e of (r.a && r.a.effects) || []) {
     // T326: a cleave card's bracketed "with <keyword>" the data dropped from what it counts or aims at (Winged Portent: "for each
     // creature you control [with flying]" filed as every creature): the printed spell's words keep it (cleaveDef removes it)
