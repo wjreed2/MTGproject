@@ -743,7 +743,7 @@ function buildDef(entry) {
   // a standing trigger of the card: the spell's own delayed trigger (603.7c), refiled into its effects as Noxious Assault's is (a branch
   // under the head: read/branch.js turn_when, effects.js turnWhen)
   if (def.types && (def.types.has('instant') || def.types.has('sorcery'))) for (const r of (def.triggers || []).slice()) {
-    const a = r && r.a, tx = String((a && a.text) || '').trim(), m = /^(Whenever (?:a|an|another) [a-z ]+? this turn), (.+)$/i.exec(tx);
+    const a = r && r.a, tx = String((a && a.text) || '').trim(), m = /^(Whenever (?:a|an|another) [a-z ]+? (?:blocks|becomes blocked) this turn), (.+)$/i.exec(tx);   // (block heads only: Surge to Victory's "deals combat damage … this turn" keeps its own reading)
     if (!m || !Array.isArray(a.effects) || !a.effects.length || a.effects.some(x => !x || x.condition) || require('./read/branch').read({ text: m[1] }).k !== 'turn_when') continue;
     const sr = (def.statics || []).find(x => x && x.a && Array.isArray(x.a.effects) && x.a.effects.length);
     if (!sr) continue;

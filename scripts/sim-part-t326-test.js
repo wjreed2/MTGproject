@@ -28957,5 +28957,16 @@ row('top card Forest: may be played as the land from the top; drawn instead, the
   check('drawn: Gray Ogre on top is neither a land nor offered', !g.topLand() && !g.castFromOptions().some(x => x.obj === go) && t.zone === 'hand', [t.zone, g.castFromOptions().map(x => x.obj.def.name)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Celestial Kirin: "Flying / Whenever you cast a Spirit or Arcane spell, destroy all permanents with that spell's mana value." (read/filter.js
+// "with that spell's mana value": the cast spell the trigger heard, read since batch 35; was the filter test's unread sentinel))
+console.log("Celestial Kirin: a Spirit cast destroys every permanent with that spell's mana value");
+row('Kami of Ancient Law (mana value 2) cast: both Grizzly Bears destroyed (mine and op\'s); Hill Giant and the Kirin stay', () => {
+  const H = mk({ me: ['Celestial Kirin', 'Kami of Ancient Law', 'Grizzly Bears', 'Hill Giant', 'Gray Ogre'], op: ['Grizzly Bears', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const ck = H.put('me:Celestial Kirin'), b1 = H.put('op:Grizzly Bears'), h1 = H.put('op:Hill Giant'), b2 = H.put('me:Grizzly Bears'); H.settle();
+  H.cast('me:Kami of Ancient Law', { pool: ['W', 'C'] }); H.settle();
+  check('both Grizzly Bears left the battlefield; Hill Giant and Celestial Kirin stay', b1.zone !== 'battlefield' && b2.zone !== 'battlefield' && h1.zone === 'battlefield' && ck.zone === 'battlefield', [b1.zone, b2.zone, h1.zone, ck.zone]);
+  check('the trigger destroyed exactly two', H.log(/destroy all: 2 permanents/, 10).length === 1, H.log(/Kirin|destroy/i, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
