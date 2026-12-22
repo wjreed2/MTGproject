@@ -430,6 +430,9 @@ function interpretText(text) {
   // T311 (Let the Galaxy Burn): "that didn't enter this turn" (Game obj.enteredTurn, as "that entered this turn")
   eat(/\b(?:that|which) (?:didn'?t|did not) enter (?:the battlefield )?this turn\b/g, (g, o) => o.enteredTurn !== g.turn);
   // T311 (Garna, the Bloodflame): "that were put there from anywhere this turn" (a graveyard card: Game#move obj.gyKey)
+  // c5c34c (Breaker of Armies: its lure static, filed as must_be_blocked with the sentence as its object's words; the lure itself is the
+  // pseudo-keyword lure_all, Table#lures): the words name no other object
+  eat(/^\s*all creatures able to block this creature do so\s*$/g, null);
   // c5c34c (Shadow of the Grave): "that you cycled or discarded this turn" (cycling discards: Game#discard obj.discardKey)
   eat(/\b(?:in your graveyard )?that you cycled or discarded this turn\b/g, (g, o) => { const h = o.home || g; return o.zone === 'graveyard' && o.discardKey != null && o.discardKey === (h.table ? h.table.turnId() : h.turnKey); });
   // c5c34c (The Master, Transcendent): "creature card in a graveyard that was milled this turn" (Game#mill obj.milledKey)
