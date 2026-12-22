@@ -342,6 +342,9 @@ function readSentence(s0, rest) {
   }
 
   // ── "Prevent all [combat] damage that would be dealt [to …] [and dealt by … / by …]" ──
+  // e3 (Inspire Awe): "Prevent all combat damage that would be dealt this turn except combat damage that would be dealt by enchanted
+  // creatures and enchantment creatures": every source but those (from.notEnchCr; prevent.js fromFits)
+  if (/^prevent all combat damage that would be dealt except combat damage that would be dealt by enchanted creatures and enchantment creatures$/.test(s)) { out.combat = true; out.from = { notEnchCr: true }; return restThen(); }
   if ((m = /^prevent all (combat |noncombat )?damage that would be dealt(?: (to and dealt by|to|by) (.+?))?(?: by (.+))?$/.exec(s))) {
     out.combat = comb(m[1]);
     if (m[2] === 'to and dealt by') { out.both = true; if (!setTo(m[3])) return fail(); }

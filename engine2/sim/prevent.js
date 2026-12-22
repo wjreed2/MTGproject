@@ -119,6 +119,7 @@ function fromFits(g, sh, src) {
   if (f.blocking && !src.blocking) return false;
   if (f.unblocked && !(src.attacking && !(sc.combat && sc.combat.blocked && sc.combat.blocked.has(src)))) return false;
   if (f.notSubs && f.notSubs.some(s => hasSub(sc, src, s))) return false;
+  if (f.notEnchCr && sc.isCreature(src) && (hasType(sc, src, 'enchantment') || (sc.table ? sc.table.games : [sc]).some(x => x.bf.some(o => o.attachedTo === src && o.def.isAura)))) return false;   // e3 (Inspire Awe)
   // P22b qualities
   const me = sh.temp ? (sh.obj || sh.fromObj) : sh.obj;
   if (f.other && src === me) return false;

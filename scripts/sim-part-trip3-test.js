@@ -3522,6 +3522,17 @@ row('Serene Sunset X=1 on op\'s Hill Giant: it blocks my Gray Ogre and deals no 
   }
 });
 
+row('Inspire Awe: my Gray Ogre with Holy Strength kills the blocking Hill Giant and takes nothing; bare, neither deals damage', () => {
+  for (const ench of [true, false]) {
+    const H = mk({ me: ['Inspire Awe', 'Gray Ogre', 'Holy Strength'], op: ['Hill Giant'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    const go = H.put('me:Gray Ogre'); go.sick = false; const hg = H.put('op:Hill Giant'); if (ench) { const hs = H.put('me:Holy Strength'); hs.attachedTo = go; g.dirty(); }
+    H.put('me:Inspire Awe', 'hand'); H.settle();
+    H.turn('me', { main1: () => { H.cast('me:Inspire Awe', { pool: ['G', 'C', 'C', 'C'] }); }, attack: [['me:Gray Ogre', 'op']], blocks: { 'op:Hill Giant': 'me:Gray Ogre' } });
+    check(ench ? 'enchanted: the Giant dies, the Ogre lives' : 'bare: both live', H.log(/cast Inspire Awe/).length === 1 && go.zone === 'battlefield' && hg.zone === (ench ? 'graveyard' : 'battlefield'), [go.zone, hg.zone, H.log(/Awe|prevent/, 5)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
