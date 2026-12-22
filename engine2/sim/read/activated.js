@@ -460,6 +460,10 @@ function readWith(a, line, selfName) {
   // how the {X} is paid (Game#activationCost pays X with that colour's pips; the live driver lowers those for a smaller X)
   { const xm = /^spend only (white|blue|black|red|green) mana on x\.?$/i.exec(other);
     if (xm && /\{x\}/i.test(String(c.mana || ''))) { rd.xColour = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[xm[1].toLowerCase()]; other = ''; } }
+  // e3 (Detention Vortex): "Only your opponents may activate this ability and only as a sorcery." filed as a cost: who may activate
+  // it (read/any_activate.js oppsOnly; Game#activatable) and when (timing: "and only as a sorcery"), nothing to pay
+  { const om = /^only your opponents may activate this ability( and only as a sorcery)?\.?$/i.exec(other);
+    if (om && /\bonly your opponents may activate this ability\b/i.test(String(line || a.text || ''))) other = ''; }
   const nm = String(selfName || '').toLowerCase(), first = nm.split(',')[0].trim();
   if (other) {
     rd.elsewhere = elsewhereOf(a, other);

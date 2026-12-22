@@ -3658,6 +3658,31 @@ row('Cathedral of Serra / Adventurers\' Guildhouse: my two legendaries of its co
   }
 });
 
+row("Dralnu's Crusade: op Goblin Piker is a black 3/2 Goblin Zombie", () => {
+  const H = mk({ me: ["Dralnu's Crusade"], op: ['Goblin Piker'], op2: [] }, { ai: true, cards }); const og = H.G('op');
+  H.put("me:Dralnu's Crusade"); const gp = H.put('op:Goblin Piker'); H.settle();
+  const F = require('../engine2/sim/filter'), cols = [...require('../engine2/sim/table').colourNow(gp)], c = og.chars(gp);
+  check('black only, a Zombie and still a Goblin, 3/2', cols.join('') === 'B' && F.hasSub(og, gp, 'zombie') && F.hasSub(og, gp, 'goblin') && c.power === 3 && c.toughness === 2, [cols, c.power, c.toughness]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row('Detention Vortex on op Craw Wurm: it cannot attack; I may not pay {3} to destroy the Aura, op may on its main phase (not with a spell on the stack)', () => {
+  const H = mk({ me: ['Detention Vortex'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards }); const g = H.G('me'), og = H.G('op');
+  const w = H.put('op:Craw Wurm'); w.sick = false; H.put('me:Detention Vortex', 'hand'); H.settle();
+  H.cast('me:Detention Vortex', { pool: ['W', 'C', 'C'], aim: w }); H.settle();
+  const dv = g.bf.find(o => o.def.name === 'Detention Vortex'), rec = dv && dv.def.activated[0];
+  check('attached to the Wurm', !!dv && dv.attachedTo === w, [!!dv, dv && dv.attachedTo && dv.attachedTo.def.name, H.log(/Vortex/, 4)]);
+  H.t.active = g; for (const c of ['C', 'C', 'C']) g.you.pool.push(c);
+  check('not mine to activate', !g.activatable(dv, rec)); g.you.pool.length = 0;
+  H.t.active = og; for (const c of ['C', 'C', 'C']) og.you.pool.push(c);
+  const info = og.activatable(dv, rec);
+  check('op may', !!info);
+  if (info) { og.activate(dv, rec, info); H.settle(); }
+  og.you.pool.length = 0;
+  check('the Aura is destroyed', H.z('me', 'graveyard').includes('Detention Vortex'), [H.z('me', 'graveyard'), H.log(null, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

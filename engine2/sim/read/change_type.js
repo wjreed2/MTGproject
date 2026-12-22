@@ -160,6 +160,8 @@ function parentCond(list, e) {
  */
 function readClause(c0, quotes, e, a, def, whole) {
   let c = lc(c0).replace(/[.!]+$/, '').replace(/\bit's\b/g, 'it is').replace(/\bthey're\b/g, 'they are').replace(/\b(he|she)'s\b/g, '$1 is').replace(/\bthat's\b/g, 'that is').replace(/\s+/g, ' ').trim();
+  // e3 (Dralnu's Crusade): "all goblins are black and are zombies in addition to their other creature types": one colour and one subtype
+  c = c.replace(/^(all [a-z]+s) are (white|blue|black|red|green) and are ([a-z]+s) in addition to their other creature types$/, '$1 are $2 $3 in addition to their other creature types');
   const nm = def ? lc(def.name).split(' // ')[0] : '';
   // (T326 day C, Lizard, Connors's Curse: a short name that is also the subtype the effect gives, "becomes a green Lizard creature",
   // stays a word)

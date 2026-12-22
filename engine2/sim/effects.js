@@ -3258,7 +3258,8 @@ const OPS = {
       if (rd.ifStat) { const hh = o.home || h || g, ch = hh.chars(o), v = rd.ifStat.stat === 'mv' ? (o.def.mv || 0) : ch[rd.ifStat.stat], n = F.quantity(g, { kind: 'variable', formula: rd.ifStat.amt }, ctx, null);
         if (n == null) { g.skip(cardName(ctx), 'destroy: amount not counted: ' + rd.ifStat.amt); return false; }
         if (!(rd.ifStat.eq ? v === n : v <= n)) { g.note(`    ${o.def.name}'s ${rd.ifStat.stat === 'mv' ? 'mana value' : rd.ifStat.stat} ${v} is ${rd.ifStat.eq ? 'not' : 'over'} ${n}: not destroyed`); return false; } }   // T101: "if it has mana value N or less" (Fatal Push), checked as it resolves
-      const ctl = o.home || h || g; const r = (h || g).destroy(o, rd.noRegen ? { noRegen: true } : undefined); if (r) { (ctx.died = ctx.died || []).push(o); (ctx.diedCtl = ctx.diedCtl || new Map()).set(o, ctl); } if (o.zone === 'graveyard' && !o.isToken) (ctx.wentToGy = ctx.wentToGy || []).push(o); return r; }); },   // ctx.died: "if it dies this way" (read/branch.js died_way)   // "put into a graveyard this way" (Zero Point Ballad)
+      // (e3 Detention Vortex: "destroy this Aura" activated by an opponent: the Aura's own controller destroys it)
+      const ctl = o.home || h || g; const r = (h || o.home || g).destroy(o, rd.noRegen ? { noRegen: true } : undefined); if (r) { (ctx.died = ctx.died || []).push(o); (ctx.diedCtl = ctx.diedCtl || new Map()).set(o, ctl); } if (o.zone === 'graveyard' && !o.isToken) (ctx.wentToGy = ctx.wentToGy || []).push(o); return r; }); },   // ctx.died: "if it dies this way" (read/branch.js died_way)   // "put into a graveyard this way" (Zero Point Ballad)
   bounce(g, e, ctx) {
     // P20: every wording decision is read/bounce.js's (e.rd); this reads fields only.
     const rd = rdP20(e, ctx);
