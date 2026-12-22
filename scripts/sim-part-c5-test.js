@@ -6907,5 +6907,85 @@ row("Volrath's Shapeshifter: a land on top of my graveyard: it is itself (0/1)",
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+console.log("Madame Vastra: partner with Jenny Flint; must be blocked if able; a creature it dealt damage this turn dies: a Clue and a Food");
+for (const ai of [true, false]) row(`Madame Vastra: cast from hand, the target player (me) searches Jenny Flint into the hand, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Madame Vastra', 'Jenny Flint', 'Swamp x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai, cards });
+  if (!ai) { H.ans.may = true; H.ans.target_player = 'me'; }
+  myTurn(H); H.cast('me:Madame Vastra', { pool: ['G', 'U', 'C', 'C'] });
+  check('Vastra on the battlefield', H.bf('me').includes('Madame Vastra'), H.bf('me'));
+  check('Jenny Flint into the hand', H.z('me', 'hand').includes('Jenny Flint'), [H.z('me', 'hand'), H.log(/Jenny|partner/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Madame Vastra attacks; op's Gray Ogre must block it and dies to its 3 damage: I create a Clue and a Food", () => {
+  const H = mk({ me: ['Madame Vastra', 'Swamp x20'], op: ['Gray Ogre', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); const v = H.put('me:Madame Vastra'); v.sick = false; const og = H.put('op:Gray Ogre'); H.settle();
+  H.turn('me', { attack: [['me:Madame Vastra', 'op']] });
+  check('Gray Ogre blocked and died', og.zone === 'graveyard', [og.zone, H.log(/Ogre|block/i, 6)]);
+  const toks = g.bf.filter(o => o.zone === 'battlefield' && o.isToken).map(o => o.def.name).sort();
+  check('a Clue and a Food', toks.includes('Clue') && toks.includes('Food'), [toks, H.log(/Clue|Food|Vastra/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Yannik, Scavenging Sentinel: partner with Nikara; enters: exile another creature I control until Yannik leaves; counters equal to its power among targets");
+for (const ai of [true, false]) row(`Yannik: cast from hand, the target player (me) searches Nikara into the hand, ${ai ? 'AI' : 'person'}`, () => {
+  const H = mk({ me: ['Yannik, Scavenging Sentinel', 'Nikara, Lair Scavenger', 'Swamp x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai, cards });
+  if (!ai) { H.ans.may = true; H.ans.target_player = 'me'; }
+  myTurn(H); H.cast('me:Yannik, Scavenging Sentinel', { pool: ['G', 'W', 'C', 'C'] });
+  check('Yannik on the battlefield', H.bf('me').includes('Yannik, Scavenging Sentinel'), H.bf('me'));
+  check('Nikara into the hand', H.z('me', 'hand').includes('Nikara, Lair Scavenger'), [H.z('me', 'hand'), H.log(/Nikara|partner/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Yannik enters with my Hill Giant out: Hill Giant exiled, three +1/+1 counters put; Yannik dies: Hill Giant returns", () => {
+  const H = mk({ me: ['Yannik, Scavenging Sentinel', 'Hill Giant', 'Swamp x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H); const hg = H.put('me:Hill Giant'); H.settle();
+  H.cast('me:Yannik, Scavenging Sentinel', { pool: ['G', 'W', 'C', 'C'] }); H.settle();
+  const y = g.bf.find(o => o.def.name === 'Yannik, Scavenging Sentinel');
+  const ctrs = g.bf.reduce((s, o) => s + ((o.counters || {})['+1/+1'] || 0), 0);
+  check('Hill Giant exiled; three +1/+1 counters among my creatures', hg.zone === 'exile' && ctrs === 3, [hg.zone, ctrs, H.log(/Yannik|exile|counter/, 8)]);
+  g.destroy(y); H.settle();
+  const back = g.bf.find(o => o.def.name === 'Hill Giant');
+  check('Yannik gone: Hill Giant back', !!back, [H.bf('me'), H.log(/Hill Giant|returns/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Knight of the Holy Nimbus: flanking; regenerates instead of being destroyed; {2}: can't be regenerated this turn (opponents only)");
+row("Knight of the Holy Nimbus attacks; op's Gray Ogre blocks: flanking makes it 1/1, it dies, the Knight lives", () => {
+  const H = mk({ me: ['Knight of the Holy Nimbus', 'Plains x20'], op: ['Gray Ogre', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); const k = H.put('me:Knight of the Holy Nimbus'); k.sick = false; const og = H.put('op:Gray Ogre'); H.settle();
+  H.turn('me', { attack: [['me:Knight of the Holy Nimbus', 'op']], blocks: { 'op:Gray Ogre': 'me:Knight of the Holy Nimbus' } });
+  check('Gray Ogre died; the Knight is on the battlefield', og.zone === 'graveyard' && k.zone === 'battlefield', [og.zone, k.zone, H.log(/flanking|Ogre|Knight|regenerat/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Knight of the Holy Nimbus: destroyed: it regenerates (tapped, still on the battlefield)", () => {
+  const H = mk({ me: ['Knight of the Holy Nimbus', 'Plains x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H); const k = H.put('me:Knight of the Holy Nimbus'); H.settle();
+  g.destroy(k); H.settle();
+  check('regenerated', k.zone === 'battlefield' && k.tapped, [k.zone, k.tapped, H.log(/regenerat|Knight/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Knight of the Holy Nimbus: op pays {2}: it can't be regenerated this turn; destroyed: it dies", () => {
+  const H = mk({ me: ['Knight of the Holy Nimbus', 'Plains x20'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H); const k = H.put('me:Knight of the Holy Nimbus'); H.settle();
+  const rec = k.def.activated[0]; op.you.pool.push('C', 'C'); const info = op.activatable(k, rec);
+  check('op may activate it', !!info, info);
+  if (info) { op.activate(k, rec, info); H.settle(); }
+  op.you.pool.length = 0;
+  check('I may not', !g.activatable(k, rec), null);
+  g.destroy(k); H.settle();
+  check('it died', k.zone === 'graveyard', [k.zone, H.log(/regenerat|Knight/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Silumgar Sorcerer: flash, flying, exploit; when it exploits a creature, counter target creature spell");
+row("Silumgar Sorcerer: op casts Hill Giant; I flash in the Sorcerer and exploit my Savannah Lions: Hill Giant is countered", () => {
+  const H = mk({ me: ['Silumgar Sorcerer', 'Savannah Lions', 'Island x20'], op: ['Hill Giant', 'Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const sl = H.put('me:Savannah Lions'); H.settle();
+  g.pilot.chooseExploit = (gg, src, cands) => cands.find(o => o === sl);
+  H.respondWith('me', 'Silumgar Sorcerer', { aim: null });
+  opTurn(H); H.put('op:Hill Giant', 'hand'); H.cast('op:Hill Giant', { pool: ['R', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  const hg = [op.you.hand, op.you.graveyard, op.bf].flat().find(o => o.def.name === 'Hill Giant');
+  check('Lions sacrificed; Sorcerer on the battlefield', sl.zone === 'graveyard' && H.bf('me').includes('Silumgar Sorcerer'), [sl.zone, H.bf('me'), H.log(/Sorcerer|exploit/i, 6)]);
+  check('Hill Giant countered (in op\'s graveyard)', hg && hg.zone === 'graveyard', [hg && hg.zone, H.log(/counter|Hill Giant/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
