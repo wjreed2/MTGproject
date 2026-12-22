@@ -12,7 +12,7 @@
 {"card":"Colossal Clone Master","variation":"every line under 'Strange new worlds' is read","steps":[{"expect":{"aw":"aw:Colossal Clone Master:strange new worlds:read"}}]},
 {"card":"Lt. Arex, Ever-Adapting","variation":"every line under 'Strange new worlds' is read","steps":[{"expect":{"aw":"aw:Lt. Arex, Ever-Adapting:strange new worlds:read"}}]},
 {"card":"Branching Timeline","variation":"every line under 'Strange new worlds' is read","steps":[{"expect":{"aw":"aw:Branching Timeline:strange new worlds:read"}}]},
-{"card":"Chief Montgomery Scott","variation":"a line under 'Strange new worlds' with words no reader reads: words:keyword:strange new worlds (a tail)","steps":[{"expect":{"aw":"aw:Chief Montgomery Scott:strange new worlds:unread"}}]},
+{"card":"Chief Montgomery Scott","variation":"every line under 'Strange new worlds' is read (c5c34c: the counters go on the last-cast permanent, read/put_counter.js onto last)","steps":[{"expect":{"aw":"aw:Chief Montgomery Scott:strange new worlds:read"}}]},
 {"card":"Excalbian Gamemaster","variation":"every line under 'Strange new worlds' is read","steps":[{"expect":{"aw":"aw:Excalbian Gamemaster:strange new worlds:read"}}]},
 {"card":"Lieutenant Nyota Uhura","variation":"every line under 'Strange new worlds' is read","steps":[{"expect":{"aw":"aw:Lieutenant Nyota Uhura:strange new worlds:read"}}]},
 {"card":"Deep Space Scan","variation":"every line under 'Strange new worlds' is read","steps":[{"expect":{"aw":"aw:Deep Space Scan:strange new worlds:read"}}]},
