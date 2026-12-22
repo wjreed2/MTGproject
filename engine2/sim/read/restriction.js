@@ -125,6 +125,9 @@ const LOCKS = [
   [/^each creature with one or more counters on it can'?t attack you (?:or planeswalkers you control )?unless its controller pays \{x\}, where x is the number of counters on that creature\.?$/i, () => ({ kind: 'attack_tax', n: 0, xCounters: true })],
   [/creatures can'?t attack planeswalkers you control unless (?:its|their) controller pays \{(\d+)\} for each creature they control that'?s attacking a planeswalker you control\.?$/i, m => ({ kind: 'attack_tax', n: +m[1], pwOnly: true })],
   [/creatures can'?t attack you (?:or planeswalkers you control )?unless (?:its|their) controller pays \{(\d+)\}/i, (m, t) => ({ kind: 'attack_tax', n: +m[1], untapped: /as long as (this creature|[^.,]+) is untapped, creatures can'?t attack you/i.test(t) })],
+  // T326 (Flooded Woodlands): "Green creatures can't attack unless their controller sacrifices a land of their choice for each green
+  // creature they control that's attacking.": every player's, a land per attacker of that colour (Table#payAttackTax attack_sac)
+  [/(?:^|\n)(white|blue|black|red|green) creatures can'?t attack unless their controller sacrifices a land of their choice for each \1 creature they control that'?s attacking\.?(?:$|\n| \()/i, m => ({ kind: 'attack_sac', colour: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1].toLowerCase()], all: true })],
   // T28: Archangel of Tithes, "As long as this creature is attacking, creatures can't block unless their controller pays {1} for
   // each of those creatures" (509.1d: a cost to block, each blocking creature's controller; Table#blockTax, Table#payBlockTax).
   // Only while the permanent itself attacks; War Cadence's one-shot "This turn, … for each blocking creature" is not this lock.
@@ -1280,6 +1283,8 @@ function read(e, a, def, where) {
   // (Awesome Presence): a cost to block that one creature (509.1d), per blocker; not unblockable (Table#payBlockedTax)
   if (where === 'static' && rd.k === 'cant_be_blocked') { const m = /^(enchanted creature|equipped creature|~|this creature) can'?t be blocked unless defending player pays \{(\d+)\} for each creature they control that'?s blocking it\.?$/.exec(lc(at).trim());
     if (m) { delete rd.unread; rd.form = 'blocked_tax'; rd.n = +m[2]; rd.who = /^enchanted/.test(m[1]) ? 'enchanted' : /^equipped/.test(m[1]) ? 'equipped' : 'self'; rd.kws = null; rd.st = null; rd.condRead = true; } }
+  // T326 (Flooded Woodlands): the colour's attack cost in sacrificed lands is the card's table lock attack_sac (Table#payAttackTax)
+  if (where === 'static' && def && locksIn(at).some(l => l.kind === 'attack_sac') && (rdr(def).locks || []).some(l => l.kind === 'attack_sac')) { delete rd.unread; rd.form = 'by'; rd.by = 'attack_sac'; rd.kws = null; rd.st = null; rd.condRead = true; }
   // T326 (Oppressive Rays): "Enchanted creature can't attack or block unless its controller pays {3}": a cost to attack (508.1d)
   // or block (509.1d) with that creature, not a ban: rd.hostTax, charged by Table#hostTaxOf at Table#payAttackTax / payBlockSelfTax
   if (where === 'static' && /^cant_(?:attack|block|attack_or_block)$/.test(rd.k || '')) { const m = /^enchanted creature can'?t (attack or block|attack|block) unless its controller pays \{(\d+)\}( for each card in your hand)?\.?$/.exec(lc(at).trim());   // (c5 Cowed by Wisdom: "{1} for each card in your hand", the Aura's controller's hand as it is paid: Table#hostTaxOf perHand)
@@ -2022,6 +2027,8 @@ function atkCard(r, def) {
     const lk = locksIn(r.text).find(l => l.kind === 'attack_tax');
     return lk ? { form: 'by', by: 'attack_tax' } : { unread: r.text };
   }
+  // T326 (Flooded Woodlands): "<colour> creatures can't attack unless their controller sacrifices a land …": the table lock attack_sac
+  if (/^(?:white|blue|black|red|green) creatures can'?t attack unless their controller sacrifices a land of their choice for each\b/.test(t) && locksIn(r.text).some(l => l.kind === 'attack_sac')) return { form: 'by', by: 'attack_sac' };
   if (/^(?:~ )?can'?t attack (?:its owner|its owner or planeswalkers its owner controls)$/.test(t)) return { form: 'owner', atk: { who: 'self', notOwner: true } };
   // T99: "<creatures> can't attack you [or planeswalkers you control]." filed as the card's rule: the table lock no_attack_you
   // (LOCKS, Game#lockAttackWhy) when this card's own printed locks hold the same words

@@ -944,6 +944,23 @@ class Table {
   }
   payAttackTax(g, attackers) {
     const out = [];
+    // T326 (Flooded Woodlands, read/restriction.js attack_sac): a land sacrificed per lock for each attacker of its colour, paid as
+    // attackers are declared (508.1g/h); one its controller can't or won't pay for does not attack
+    const sacLs = this.locksOn(g).filter(x => x.l.kind === 'attack_sac');
+    if (sacLs.length) {
+      const kept = [];
+      for (const a of attackers) {
+        const cs = ((a.home || g).chars(a).colors || a.def.colors || []), n = sacLs.filter(x => cs.includes(x.l.colour)).length;
+        if (!n) { kept.push(a); continue; }
+        const lands = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && o.def.isLand && (o.home || g) === g);
+        const pay = lands.length >= n && (g.isHuman ? (g.pilot.chooseMay ? g.pilot.chooseMay(g, `sacrifice ${n} land${n > 1 ? 's' : ''} for ${a.def.name} to attack`, a) !== false : true) : (g.pilot.payAttackSac ? g.pilot.payAttackSac(g, a, n, lands) : false));
+        if (!pay) { g.note(`  ${a.def.name} does not attack: ${n} land${n > 1 ? 's' : ''} not sacrificed`); if (g.attackPlan) g.attackPlan.delete(a); if (g.walkerPlan) g.walkerPlan.delete(a); continue; }
+        const picks = (g.pilot.chooseSacrifice(g, lands, n, a) || []).filter(o => lands.includes(o)).slice(0, n); for (const o of lands) { if (picks.length >= n) break; if (!picks.includes(o)) picks.push(o); }
+        g.note(`  sacrifice ${picks.map(o => o.def.name).join(', ')} for ${a.def.name} to attack`); for (const o of picks) g.sacrifice(o);
+        kept.push(a);
+      }
+      attackers = kept;
+    }
     for (const a of attackers) {
       // T113: a creature attacking a battle is not attacking its protector (a tax on attacking a player does not apply)
       const w = g.walkerPlan && g.walkerPlan.get(a), p = g.attackPlan && g.attackPlan.get(a), n = p && !(w && w.def.types.has('battle')) ? this.attackTax(g, p.game, !!w, a) : 0;   // (e2: !!w, a planeswalker-only tax, Onakke Oathkeeper)

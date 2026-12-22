@@ -2169,6 +2169,12 @@ function makePilot(options) {
       return gy.slice().sort((a, b) => own ? val(a) - val(b) : val(b) - val(a)).slice(0, n);
     },
     chooseExileCost(g, cands, n, src) { return this.chooseSacrifice(g, cands, n, src); },   // T326: "Exile a land you control" as a cost: the one it would sacrifice
+    // T326 (Flooded Woodlands, Table#payAttackTax attack_sac): the AI sacrifices lands for an attacker only with five or more left after,
+    // or when the attack could finish a defender it is planned at
+    payAttackSac(g, a, n, lands) {
+      if (lands.length - n >= 5) return true;
+      const p = g.attackPlan && g.attackPlan.get(a); return !!(p && p.game && !p.dead && p.game.you && p.game.you.life <= (g.chars(a).power || 0));
+    },
     chooseSacrifice(g, cands, n, src) {
       // A creature grown with counters (an Army, a +1/+1 engine) is worth its counters; a decayed token is the cheapest
       // thing to give up (it can't block and leaves after attacking anyway).

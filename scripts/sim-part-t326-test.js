@@ -29034,5 +29034,41 @@ row("a human aims it at a Bolt that targets my Gray Ogre: legal, but nothing cha
   check("noted: the Bolt doesn't target only the Dragon", H.log(/doesn't target only Quicksilver Dragon/, 20).length === 1, H.log(/Quicksilver|target/i, 8));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (Flooded Woodlands: "Green creatures can't attack unless their controller sacrifices a land of their choice for each green creature
+// they control that's attacking." (read/restriction.js LOCKS attack_sac, every player's; Table#payAttackTax: a land per lock for each
+// green attacker as attackers are declared; the AI pays with five lands left after or for a lethal attack, pilot.payAttackSac))
+console.log('Flooded Woodlands: a green attacker costs a land; a non-green one is free');
+const fwLands = (H, who, n) => { const out = []; for (let i = 0; i < n; i++) out.push(H.put(who + ':Forest')); return out; };
+row('my Llanowar Elves (green) and Gray Ogre attack with seven Forests out: one Forest sacrificed, both attack', () => {
+  const H = mk({ me: ['Flooded Woodlands', 'Llanowar Elves', 'Gray Ogre', 'Forest x7'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+  H.put('me:Flooded Woodlands'); const fs = fwLands(H, 'me', 7); const gb = H.put('me:Llanowar Elves'); const go = H.put('me:Gray Ogre'); gb.sick = false; go.sick = false; H.settle();
+  const l0 = op.you.life;
+  H.turn('me', { attack: [['me:Llanowar Elves', 'op'], ['me:Gray Ogre', 'op']] });
+  check('six Forests left (one sacrificed for the Elves)', fs.filter(o => o.zone === 'battlefield').length === 6, [fs.filter(o => o.zone === 'battlefield').length, H.log(/sacrifice|attack/i, 8)]);
+  check('op took 3 (Elves 1 + Ogre 2)', op.you.life === l0 - 3, [l0 - op.you.life, H.log(/damage|attack/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('two Forests only: the AI keeps its lands, the Elves stay home; the Gray Ogre attacks for free', () => {
+  const H = mk({ me: ['Flooded Woodlands', 'Llanowar Elves', 'Gray Ogre', 'Forest x2'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+  H.put('me:Flooded Woodlands'); const fs = fwLands(H, 'me', 2); const gb = H.put('me:Llanowar Elves'); const go = H.put('me:Gray Ogre'); gb.sick = false; go.sick = false; H.settle();
+  const l0 = op.you.life;
+  H.turn('me', { attack: [['me:Llanowar Elves', 'op'], ['me:Gray Ogre', 'op']] });
+  check('both Forests stay', fs.every(o => o.zone === 'battlefield'), fs.map(o => o.zone));
+  check('op took 2 (the Ogre only)', op.you.life === l0 - 2, [l0 - op.you.life, H.log(/does not attack|damage/i, 8)]);
+  check("noted: the Elves don't attack", H.log(/Llanowar Elves does not attack: 1 land not sacrificed/, 30).length >= 1, H.log(/attack/i, 8));
+});
+row("op's Flooded Woodlands binds me too: my Elves attack with eight Forests, one sacrificed", () => {
+  const H = mk({ me: ['Llanowar Elves', 'Forest x8'], op: ['Flooded Woodlands'], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+  H.put('op:Flooded Woodlands'); const fs = fwLands(H, 'me', 8); const gb = H.put('me:Llanowar Elves'); gb.sick = false; H.settle();
+  const l0 = op.you.life;
+  H.turn('me', { attack: [['me:Llanowar Elves', 'op']] });
+  check('seven Forests left; op took 1', fs.filter(o => o.zone === 'battlefield').length === 7 && op.you.life === l0 - 1, [fs.filter(o => o.zone === 'battlefield').length, l0 - op.you.life, H.log(/sacrifice|attack|damage/i, 8)]);
+});
+row('two Forests, op at 1 life: the AI pays for the lethal Elves attack', () => {
+  const H = mk({ me: ['Flooded Woodlands', 'Llanowar Elves', 'Forest x2'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+  H.put('me:Flooded Woodlands'); const fs = fwLands(H, 'me', 2); const gb = H.put('me:Llanowar Elves'); gb.sick = false; op.you.life = 1; H.settle();
+  H.turn('me', { attack: [['me:Llanowar Elves', 'op']] });
+  check('one Forest sacrificed; op at 0 or less', fs.filter(o => o.zone === 'battlefield').length === 1 && op.you.life <= 0, [fs.map(o => o.zone), op.you.life, H.log(/sacrifice|attack/i, 6)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
