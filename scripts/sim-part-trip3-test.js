@@ -3165,6 +3165,16 @@ row('Thrull Wizard: op\'s Typhoid Rats countered with no spare mana; a spare Swa
   }
 });
 
+row('Magmatic Sprinter: two oil counters on itself; the first end step removes them and it stays; the next, none left: back to hand', () => {
+  const H = mk({ me: ['Magmatic Sprinter'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ms = H.put('me:Magmatic Sprinter', 'hand');
+  H.turn('me', { main1: () => { H.cast('me:Magmatic Sprinter', { pool: ['R', 'C', 'C'] }); H.settle(); } }); H.settle();
+  check('turn 1: on the battlefield, no oil counters left', ms.zone === 'battlefield' && !((ms.counters || {}).oil > 0) && H.log(/removes 2 oil counters/).length === 1, [ms.zone, ms.counters, H.log(/Sprinter|oil/i)]);
+  H.turn('op', { main1: () => {} }); H.turn('me', { main1: () => {} }); H.settle();
+  check('turn 2: returned to hand', ms.zone === 'hand' || g.you.hand.some(o => o.def.name === 'Magmatic Sprinter'), [ms.zone, H.log(/Sprinter|oil/i)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

@@ -20862,6 +20862,11 @@ function runList0(g, list, ctx) {
       if (up) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
         unlessDone = true;
+        if (up.act === 'remove_self') {   // trip3 (Magmatic Sprinter, read/branch.js unlessPick): the counters off the permanent that asks, when it has them (the AI keeps it; a person chooses)
+          const o = ctx.src, has = !!(o && o.zone === 'battlefield' && ((o.counters || {})[up.kind] || 0) >= up.n);
+          const yes = has && (g.pilot.chooseUnless ? !!g.pilot.chooseUnless(g, ctx, { pick: up, cands: [o], text: e.condition.text }) : true);
+          if (yes) { o.counters = Object.assign({}, o.counters); o.counters[up.kind] -= up.n; g.note(`    removes ${up.n} ${up.kind} counter${up.n > 1 ? 's' : ''} from ${o.def.name}`); g.dirty(); ctx.prevDid = false; continue; }
+        }
         const fits = o => (!up.type || (up.type === 'permanent' ? true : up.type === 'creature' ? (o.zone === 'battlefield' ? g.isCreature(o) : o.def.types.has('creature')) : up.type === 'land' ? o.def.isLand : o.def.types.has(up.type)))
           && (!up.sub || (o.zone === 'battlefield' ? F.hasSub(g, o, up.sub) : (o.def.subLc || []).includes(up.sub)))
           && (!up.notSub || !(o.def.subLc || []).includes(up.notSub)) && (!up.untapped || !o.tapped);

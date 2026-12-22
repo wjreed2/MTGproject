@@ -2146,6 +2146,9 @@ function unlessPick(text) {
   // (T326: "sacrifice ~ unless you remove a counter from a permanent you control" (Chisei, Heart of Oceans): one counter of any
   // kind from one of your permanents, this one too)
   if (/^unless you remove a counter from a permanent you control$/.test(t)) return { act: 'remove_counter', n: 1 };
+  // trip3 (Magmatic Sprinter): "return this creature to its owner's hand unless you remove two oil counters from it": that many of that
+  // kind from the permanent that asks (effects.js runList remove_self)
+  if ((m = /^unless you remove (a|an|one|two|three|four|five|\d+) ([a-z+\/0-9-]+) counters? from (?:it|this creature|this artifact|this permanent|~)$/.exec(t)) && NUM(m[1])) return { act: 'remove_self', n: NUM(m[1]), kind: m[2] };
   if ((m = /^unless you exile the top (creature )?card of your graveyard$/.exec(t))) return { act: 'exile_gy', n: 1, top: true, type: m[1] ? 'creature' : null };
   return null;
 }
