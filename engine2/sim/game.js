@@ -2808,7 +2808,8 @@ class Game {
    * to a player (Winding Constrictor's "if you would get", Vorinclex's "on a permanent or player"). by: the Game putting them.
    */
   /** T18: why this player can't get counters ("Players can't get counters": Solemnity, lock no_player_counters), or null. */
-  playerCounterBan(kind) { const l0 = this.table && this.table.locked(this, 'no_player_counters'), l = l0 && l0.filter(x => !x.l.ckind || x.l.ckind === kind); return l && l.length ? `${l[0].o.def.name}: ${l[0].l.words}` : null; }   // (T326 ckind: Melira's poison only)
+  playerCounterBan(kind) { { const b = (this.counterBans || []).find(x => x.by.zone === 'battlefield' && (x.by.bfEntries || 0) === x.entry); if (b) return `${b.by.def.name}: that player can't get counters`; }   // e3 (Suncleanser, effects.js no_counters_while)
+    const l0 = this.table && this.table.locked(this, 'no_player_counters'), l = l0 && l0.filter(x => !x.l.ckind || x.l.ckind === kind); return l && l.length ? `${l[0].o.def.name}: ${l[0].l.words}` : null; }   // (T326 ckind: Melira's poison only)
   givePlayerCounter(kind, n, opts) {
     opts = opts || {};
     if (!(n > 0) || this.eliminated) return 0;

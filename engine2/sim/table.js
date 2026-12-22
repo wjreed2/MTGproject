@@ -560,6 +560,7 @@ class Table {
       if (l.kind !== 'no_counters' || (l.ckind && l.ckind !== kind)) continue;
       if (l.types.some(t => t === 'creature' ? ctl.isCreature(obj) : obj.def.types.has(t))) return `${o.def.name}: ${l.words}`;
     }
+    { const b = (obj.counterBans || []).find(x => x.by.zone === 'battlefield' && (x.by.bfEntries || 0) === x.entry && (obj.bfEntries || 0) === x.oEntry); if (b) return `${b.by.def.name}: it can't have counters put on it`; }   // e3 (Suncleanser, effects.js no_counters_while)
     for (const h of this.games) for (const a of h.bf) if (a.attachedTo === obj && !a.neutered && require('./read/restriction').rdr(a.def).noCountersEnchanted) return `${a.def.name}: enchanted creature can't have counters put on it`;
     return null;
   }

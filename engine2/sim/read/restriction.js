@@ -817,6 +817,11 @@ function onResolution(e, at, ot, a) {
   if ((k === 'must_attack' || !k) && /\bcreatures your opponents control attack this turn if able\b/i.test(t + ' ' + at)) return { form: 'opps_attack_turn' };
   if ((k === 'must_attack' || k === 'cant_attack') && /that combat/i.test(t)) return { form: 'gambit' };   // Illusionist's Gambit (before attack_bar: the same words)
   if (k === 'cant_attack' && /\bthey can'?t attack you or planeswalkers you control\b/i.test(ot + ' ' + t + ' ' + at)) return { form: 'attack_bar' };
+  // e3 (Suncleanser): "It can't have counters put on it for as long as this creature remains on the battlefield" after "remove all
+  // counters from target creature", "That player can't get counters for as long as …" after "target opponent loses all counters":
+  // the target (or the targeted player) gets no counters while the source stays (Table#counterBanWhy, Game#playerCounterBan)
+  if (/^it can'?t have counters put on it for as long as this creature remains on the battlefield\.?$/i.test(t.trim())) return { form: 'no_counters_while', who: 'it' };
+  if (/^that player can'?t get counters for as long as this creature remains on the battlefield\.?$/i.test(t.trim())) return { form: 'no_counters_while', who: 'player' };
   if (k === 'loses_abilities' && /for as long as this creature remains on the battlefield/i.test(t)) return { form: 'tidebinder' };
   if (/^remove all attacking creatures from combat$/i.test(t)) return { form: 'gambit_remove' };
   // T326 (Gollum, Scheming Guide): "remove Gollum from combat" in "Whenever Gollum attacks, …": the card's own short name (the data

@@ -3333,6 +3333,24 @@ row('Vivien\'s Talent: Jace Beleren has its +1: the Hill Giant among the top fou
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Suncleanser: mode 1 strips op\'s Hill Giant and it gets no counters while Suncleanser stays; mode 2 clears op\'s energy and bars more', () => {
+  const H = mk({ me: ['Suncleanser'], op: ['Hill Giant'], op2: [] }, { ai: true, cards }); const g = H.G('me'), og = H.G('op');
+  const hg = H.put('op:Hill Giant'); hg.counters = { '+1/+1': 2 }; og.dirty(); H.put('me:Suncleanser', 'hand');
+  g.pilot.chooseModes = () => [0]; H.cast('me:Suncleanser', { pool: ['W', 'C', 'C', 'C', 'C'], aim: hg }); H.settle();
+  const sc = g.bf.find(o => o.def.name === 'Suncleanser');
+  const n0 = (hg.counters || {})['+1/+1'] || 0; og.putCounters(hg, { '+1/+1': 1 }); const n1 = (hg.counters || {})['+1/+1'] || 0;
+  check('counters removed, a new one refused', n0 === 0 && n1 === 0, [n0, n1, H.log(/Suncleanser|counter/i, 6)]);
+  g.sacrifice(sc); H.settle(); og.putCounters(hg, { '+1/+1': 1 });
+  check('Suncleanser gone: the counter lands', ((hg.counters || {})['+1/+1'] || 0) === 1, hg.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+  const H2 = mk({ me: ['Suncleanser'], op: [], op2: [] }, { ai: true, cards }); const g2 = H2.G('me'), o2 = H2.G('op');
+  o2.you.pcounters = { energy: 3 }; H2.put('me:Suncleanser', 'hand'); g2.pilot.chooseModes = () => [1];
+  H2.cast('me:Suncleanser', { pool: ['W', 'C', 'C', 'C', 'C'] }); H2.settle();
+  const e0 = o2.you.pcounters.energy || 0; o2.givePlayerCounter('energy', 2); const e1 = o2.you.pcounters.energy || 0; g2.givePlayerCounter('energy', 1);
+  check('op loses its energy and gets none; I still can', e0 === 0 && e1 === 0 && (g2.you.pcounters || {}).energy === 1, [e0, e1, g2.you.pcounters, H2.log(/Suncleanser|energy/i, 6)]);
+  check('no gaps', H2.skips().length === 0, H2.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

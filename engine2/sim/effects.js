@@ -12106,6 +12106,19 @@ const OPS = {
       g.note(`    ${h.name} can't attack ${g.name} this turn`);
       return true;
     }
+    // e3 (Suncleanser, read/restriction.js no_counters_while): the aimed creature (the previous step's target), or the targeted player, can't get counters while
+    // this object stays on the battlefield (this same object: o.bfEntries unchanged)
+    if (rd.form === 'no_counters_while') {
+      const me = ctx.src; if (ctx.announcing || !me || me.zone !== 'battlefield') return false;
+      const ban = { by: me, entry: me.bfEntries || 0 };
+      if (rd.who === 'player') {
+        const tp = ctx.tpNow || ctx.tpLast, h = tp ? (tp.self ? g : tp.opp && tp.opp.game) : null; if (!h) return false;
+        h.counterBans = (h.counterBans || []).concat(ban); g.note(`    ${h.name} can't get counters while ${me.def.name} remains`); return true;
+      }
+      const os = ((ctx.aimed && ctx.aimed.length ? ctx.aimed : ctx.picked && ctx.prevEff && ctx.picked.get(ctx.prevEff)) || []).filter(o => o && o.def && o.zone === 'battlefield'); if (!os.length) return false;
+      for (const o of os) { o.counterBans = (o.counterBans || []).concat(Object.assign({ oEntry: o.bfEntries || 0 }, ban)); g.note(`    ${o.def.name} can't have counters put on it while ${me.def.name} remains`); }
+      return true;
+    }
     // "…that permanent loses all abilities for as long as this creature remains on the battlefield" (Tishana's Tidebinder).
     if (rd.form === 'tidebinder' && ctx.counteredFrom !== undefined) {
       const h = ctx.counteredFrom, me = ctx.src;
