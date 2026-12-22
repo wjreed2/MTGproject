@@ -811,6 +811,9 @@ function readOf(n) {
   // Maggot, Heed the Mists, Ruin Raider) that no older branch reads: the card the step before acted on, as it last existed
   // (filter.js ownAmount stepStat: the milled / exiled / revealed / moved card the effects before it recorded). Never "the
   // sacrificed permanent" (a cost, not a step: its own reader below; T298, Morbid Curiosity), nor what the T274 family reads (T307: Bishop of Binding's exiled card is the one it holds)
+  // T326 (Idris, Soul of the TARDIS: "gets +X/+X, where X is the exiled card's mana value"): the T274 reading of "the exiled card's
+  // <stat>": the card the step before exiled, else the one its source exiled and still holds (filter.js amount274 stepStat), so a static counts it too
+  if (!own && out.what === 'stat' && out.of === 'card' && w.mult === 1 && /^the exiled card'?s (?:power|toughness|mana value)$/.test(s)) { const f = fam274(s); if (f && f.k === 'stepStat' && f.step === 'exiled') return f; }
   if (!own && out.what === 'stat' && (out.of === 'that' || out.of === 'card') && !/\bsacrificed\b/.test(words) && !fam274(s) && !probe(out.base || s) && !probe(words)) { out.stepStat = true; return out; }
   if (!own && !probe(out.base || s) && !probe(words)) out.unread = words;
   // T47: what no family above reads may be a count of the player the effect is about (ppFamily); only then, so no reading

@@ -10182,6 +10182,8 @@ class Game {
     if (RKW.maxSpeedOff(this, obj.def, rec)) return null;   // K6b: a max speed ability exists only while its controller's speed is 4 (702.178a)
     if (rd.unread) { this.skip(obj.def.name, 'ability cost not modelled: ' + rd.unread); return null; }
     if (!isManaAbility(a) && !this.modesStartable(a.effects, obj, a.text)) return null;            // a modal ability with no mode that can be chosen (602.2b)
+    // T326 (Cmdr. Troi, Outgoing Empath): "Target opponent whose turn it is …": a legal target only on an opponent's turn (601.2c)
+    if (/\btarget opponent whose turn it is\b/i.test(String(a.text || '')) && !(this.table && this.table.active && this.table.active !== this && !this.table.active.eliminated)) return null;
     // T326 (Lineprancers): "… target creature you control with a power and toughness sticker on it …": no player brings a sticker sheet
     // (read/put_counter.js 'sticker'), so no creature has a sticker: no legal target, never activated (601.2c, 602.2b)
     if (/\btarget [a-z ]*creatures? you control with an? (?:[a-z ]+ )?sticker on it\b/i.test(String(a.text || ''))) return null;
@@ -11429,6 +11431,9 @@ class Game {
   /** One of this player's phased-out permanents phases in (702.26c): back as it was, with no enters-triggers; what phased out with it comes back with it. */
   phaseIn(o) {
     if (o.zone !== 'phased') return false;
+    // T326 (Disciple of Caelus Nin, read/restriction.js no_phase_in): "Permanents can't phase in." while it is on any battlefield
+    if ((this.table ? this.table.games : [this]).some(h => h.bf.some(x => !x.neutered && !x.faceDown && (x.def.statics || []).some(r => r && r.a && (r.a.effects || []).some(e => e && e.op === 'restriction' && /^permanents can'?t phase in\.?$/i.test(String(e.text || '').trim())))))) { if (!o.noPhaseInNoted) { o.noPhaseInNoted = true; this.note(`${o.def.name} can't phase in`); } return false; }
+    o.noPhaseInNoted = false;
     if (this.phased) { const i = this.phased.indexOf(o); if (i >= 0) this.phased.splice(i, 1); }
     o.zone = 'battlefield'; o.phasedWith = null; this.you.battlefield.push(o); this.note(`${o.def.name} phases in`);
     if (o.phaseUntil && o.phaseUntil.tapIn) o.tapped = true;
