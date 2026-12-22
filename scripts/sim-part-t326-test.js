@@ -31039,5 +31039,64 @@ for (const big of [false, true]) row(`Arachnus Web on op's ${big ? 'Craw Wurm (6
   check(big ? 'the Web destroyed at the end step' : 'the Web stays', big ? !g.bf.includes(web) : g.bf.includes(web), [web.zone, H.log(/Arachnus|destroy/i, 4)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (t326 c5-split 10000-15000: Taeko, Deceit played)
+console.log("Taeko, the Patient Avalanche: enters tapped; another creature you control leaves, if it didn't die: scry 1, a +1/+1 counter; attacks: may pay {U/B}, target attacking creature can't be blocked");
+row("Taeko: enters tapped; Grizzly Bears bounced (not died): a counter; Hill Giant dies: none", () => {
+  const H = mk({ me: ['Taeko, the Patient Avalanche', 'Grizzly Bears', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.cast('me:Taeko, the Patient Avalanche');
+  const tk = g.bf.find(o => o.def.name === 'Taeko, the Patient Avalanche');
+  check('entered tapped', tk && tk.tapped, tk && tk.tapped);
+  const gb = H.put('me:Grizzly Bears'), hg = H.put('me:Hill Giant');
+  g.move(gb, 'hand'); H.settle();
+  const c1 = (tk.counters || {})['+1/+1'] || 0;
+  check('bounced: scry 1 and a counter', c1 === 1, [c1, H.log(/Taeko|scry/i, 6)]);
+  g.sacrifice(hg); H.settle();
+  check('died: no counter', ((tk.counters || {})['+1/+1'] || 0) === 1, tk.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Taeko attacks: pays {U/B}; an attacking creature can't be blocked", () => {
+  const H = mk({ me: ['Taeko, the Patient Avalanche', 'Island'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), tk = H.put('me:Taeko, the Patient Avalanche'); tk.tapped = false; tk.sick = false; H.put('me:Island'); H.put('op:Craw Wurm');
+  g.pilot.wantsOptional = () => true;
+  const l0 = op.you.life;
+  H.turn('me', { attack: [['me:Taeko, the Patient Avalanche', 'op']] });
+  check("Taeko unblockable: op took 4", op.you.life === l0 - 4, [l0, op.you.life, H.log(/Taeko|blocked/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log('Deceit: enters: if {U}{U} spent, return up to one other target nonland permanent; if {B}{B} spent, target opponent reveals, you choose a nonland card, discarded; evoke {U/B}{U/B}');
+row("Deceit cast with {U}{U}{U}{U}{C}{C}: op's Hill Giant returned; no discard", () => {
+  const H = mk({ me: ['Deceit'], op: ['Hill Giant', 'Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const op = H.G('op'), hg = H.put('op:Hill Giant'); const bolt = H.put('op:Lightning Bolt', 'hand');
+  H.cast('me:Deceit', { pool: ['U', 'U', 'U', 'U', 'C', 'C'], aim: 'op:Hill Giant' });
+  check("Hill Giant back in op's hand", hg.zone === 'hand', [hg.zone, H.log(/Deceit|return/i, 6)]);
+  check('no discard (no {B}{B} spent)', bolt.zone === 'hand');
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Deceit cast with {B}{B}{B}{B}{C}{C}: op reveals, Lightning Bolt discarded; Hill Giant stays", () => {
+  const H = mk({ me: ['Deceit'], op: ['Hill Giant', 'Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const op = H.G('op'), hg = H.put('op:Hill Giant'); const bolt = H.put('op:Lightning Bolt', 'hand');
+  H.cast('me:Deceit', { pool: ['B', 'B', 'B', 'B', 'C', 'C'], aim: 'op' });
+  check('Lightning Bolt discarded', bolt.zone === 'graveyard', [bolt.zone, H.log(/Deceit|discard|reveal/i, 6)]);
+  check('Hill Giant stays', hg.zone === 'battlefield');
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+// (t326 c5-split 10000-15000: Investigator's Journal, read/amount.js maxCtlAny)
+console.log("Investigator's Journal: enters with suspect counters equal to the greatest number of creatures a player controls; {2}, {T}, remove one: draw; {2}, sacrifice: draw");
+row("Investigator's Journal: op controls three creatures, I one: three suspect counters; one removed to draw; sacrificed to draw", () => {
+  const H = mk({ me: ["Investigator's Journal", 'Grizzly Bears'], op: ['Hill Giant', 'Gray Ogre', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Grizzly Bears'); for (const n of ['Hill Giant', 'Gray Ogre', 'Craw Wurm']) H.put('op:' + n);
+  H.cast("me:Investigator's Journal");
+  const ij = g.bf.find(o => o.def.name === "Investigator's Journal");
+  check('three suspect counters', ij && (ij.counters || {}).suspect === 3, [ij && ij.counters, H.log(/Journal|suspect/i, 4)]);
+  let h0 = g.you.hand.length;
+  H.activate("me:Investigator's Journal", 0, { pool: ['C', 'C'] });
+  check('drew one; two suspect counters left; tapped', g.you.hand.length === h0 + 1 && (ij.counters || {}).suspect === 2 && ij.tapped, [g.you.hand.length - h0, ij.counters, ij.tapped]);
+  h0 = g.you.hand.length;
+  H.activate("me:Investigator's Journal", 1, { pool: ['C', 'C'] });
+  check('sacrificed: drew one', ij.zone === 'graveyard' && g.you.hand.length === h0 + 1, [ij.zone, g.you.hand.length - h0]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -1342,6 +1342,7 @@ function amount274(g, r, ctx) {
       return k; }
     case 'milledTotal': { const L = ctx && ctx.milled; if (!Array.isArray(L)) return null; return L.reduce((k, o) => k + (r.stat === 'mv' ? (o.def.mv || 0) : Math.max(0, (r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0)), 0); }
     case 'kwGy': return me.you.graveyard.filter(o => [...((o.def && o.def.keywords) || new Map()).keys()].some(k => k === r.kw || (r.kw === 'cycling' && /cycling$/.test(k)))).length;   // (702.29e: typecycling and landcycling are cycling abilities)
+    case 'maxCtlAny': { const gs = me.table ? me.table.games.filter(h => !h.eliminated) : [me]; return Math.max(0, ...gs.map(h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && ppFits(h, o, r.nn, src)).length)); }   // t326 (Investigator's Journal)
     case 'basePT2': return me.bf.filter(o => { if (!ppFits(me, o, r.nn, src)) return false; const b = baseSize(me, o); return b.power === r.p && b.toughness === r.t; }).length;
     case 'colorsPermSpells': { const T2 = me.table, now = T2 ? T2.turnId() : me.turnKey, cs = new Set();
       for (const o of me.bf) for (const c of ((o.zone === 'battlefield' ? (me.chars(o).colors || o.def.colors) : o.def.colors) || [])) cs.add(c);

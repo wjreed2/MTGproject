@@ -1083,6 +1083,9 @@ function fam308(s) {
   if ((m = /^(?:for each|the number of) cards? with an? ([a-z]+) ability in your graveyard$/.exec(s))) return { what: 't274', k: 'kwGy', kw: m[1] };
   if ((m = /^(?:for each|the number of) (.+?) you control with base power and toughness (\d+)\/(\d+)$/.exec(s))) { const nn = ppNoun(m[1]); if (nn) return { what: 't274', k: 'basePT2', nn, p: +m[2], t: +m[3] }; }
   if (/^the number of colou?rs among permanents you control and spells you'?ve cast this turn$/.test(s)) return { what: 't274', k: 'colorsPermSpells' };
+  // t326 (Investigator's Journal: "enters with a number of suspect counters on it equal to the greatest number of creatures a player
+  // controls"): the most of those any living player controls (filter.js maxCtlAny)
+  if ((m = /^the greatest number of (.+?) a player controls$/.exec(s))) { const nn = ppNoun(m[1]); if (nn) return { what: 't274', k: 'maxCtlAny', nn }; }
   //   'for each creature type among creatures you control' (Valiant Changeling: amount274 crTypes), 'for each different mana
   //   value among cards in your graveyard' (Oskar), 'each counter among players and permanents' (Lumbering Megasloth),
   //   'the total power of the cards exiled this way' (Stitcher Geralf: the exile before it), 'total mana value of cards
