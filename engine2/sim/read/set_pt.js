@@ -23,7 +23,9 @@ const quantityOf = (e, words) => {
   if (pm && (NUM[pm[1]] || /^\d+$/.test(pm[1]))) { plus = NUM[pm[1]] || +pm[1]; w = pm[2]; }
   // (a count the card data gave only words for is those words: "card types among cards in all graveyards")
   const wordsOnly = e.n && e.n.kind === 'count' && e.n.of && Object.keys(e.n.of).every(k => k === 'text');
-  const q = e.n && (e.n.kind === 'count' || e.n.kind === 'variable' || e.n.kind === 'devotion') && !plus && !wordsOnly ? e.n : { kind: 'variable', formula: w };
+  let q = e.n && (e.n.kind === 'count' || e.n.kind === 'variable' || e.n.kind === 'devotion') && !plus && !wordsOnly ? e.n : { kind: 'variable', formula: w };
+  // e3 (Caller of the Hunt): "… creatures of the chosen type on the battlefield": every player's (the data's count lacks `all`)
+  if (q.kind === 'count' && q.of && q.of.controller === 'any' && !q.of.all && /\bon the battlefield$/.test(w)) q = Object.assign({}, q, { of: Object.assign({}, q.of, { all: true }) });
   return { q, plus };
 };
 

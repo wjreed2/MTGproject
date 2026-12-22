@@ -135,9 +135,8 @@ T('AI: the protector has an untapped blocker that stops the only attacker: it do
 }, 'at battle 0');
 
 // Gaps of other parts that show while these play (each card stays out of verified for its own part, not for battles):
-const GAPS = {
-  'Invasion of Kylem': 'Warrior token: token ability: Whenever this token and at least one other creature token attack, put a +1/+1 counter on this token.',
-};
+// (Invasion of Kylem's Warriors' "Whenever this token and at least one other creature token attack" is built since trip3)
+const GAPS = {};
 // ── every battle T106 flagged: cast, attacked, defeated (the back face is cast) ──
 for (const b of BATTLES) {
   T(front(b) + ': cast with its printed defense and a protector, attacked and defeated, ' + back(b) + ' cast', (H, a, d) => {
@@ -165,10 +164,10 @@ T('Ashen Reaper: a permanent (a land) went to a graveyard this turn: +1/+1 count
 // ── the lock (scripts/playtest-card-lock.js): battles judged by their own parts; a token made with an ability its maker cannot
 // build (Invasion of Kylem's back face: the Warriors' "Whenever this token and at least one other creature token attack") is
 // words:create_token before the token ever exists (it was a gap only in play)
-T('lock: no battle has words:battle; Kylem\'s unbuildable token ability is words:create_token, Zendikar\'s plain land search is not', (H) => {
+T('lock: no battle has words:battle; Kylem\'s token ability (built since trip3) is not words:create_token, nor Zendikar\'s plain land search', (H) => {
   const LK = require('./playtest-card-lock.js'), ps = nm => [...LK.partsOf(H.def(nm))];
   return BATTLES.filter(b => ps(front(b)).includes('words:battle')).length + ' ' + ps('Invasion of Kylem').includes('words:create_token') + ' ' + ps('Invasion of Zendikar').includes('words:create_token');
-}, '0 true false', { seats: ['me'] });
+}, '0 false false', { seats: ['me'] });
 
 // ── the person's seat (engine2/live/driver.js): the battle is offered and attacked ──
 {

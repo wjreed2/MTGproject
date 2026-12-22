@@ -752,6 +752,9 @@ function classify(e, rd, w, at, def, a) {
     if (pm && from === 'exile' && to === 'battlefield' && /\bexile the top (?:\w+) cards of your library\b/.test(at)) { rd.form = 'put'; rd.pool = 'exiled_way'; rd.one = pm[1]; rd.may = /^you may\b/.test(w); rd.tapped = !!pm[2]; return; } }
   // T326 (Journey to the Lost City): "put all permanent cards exiled with this enchantment onto the battlefield": every one exiled with
   // the source (effects.js put 'exiled_with', rd.all)
+  // (e3 Cold Storage: "return each creature card exiled with this artifact to the battlefield under your control": the same, creature cards)
+  { const rc = /^return each creature card exiled with (?:this (?:artifact|creature|enchantment|permanent)|~) to the battlefield under your control$/.exec(w);
+    if (rc && from === 'exile' && to === 'battlefield') { rd.form = 'put'; rd.pool = 'exiled_with'; rd.types = ['creature']; rd.all = true; rd.targeted = false; rd.random = false; rd.mvX = false; rd.tapped = false; return; } }
   { const pa = /^put all permanent cards exiled with (?:this (?:artifact|creature|enchantment|permanent)|~) onto the battlefield$/.exec(w);
     if (pa && from === 'exile' && to === 'battlefield') { rd.form = 'put'; rd.pool = 'exiled_with'; rd.types = ['permanent']; rd.all = true; rd.targeted = false; rd.random = false; rd.mvX = false; rd.tapped = false; return; } }
   { const pm = /^put (?:all|each|every) ([a-z ]*?)cards? exiled this way onto the battlefield( tapped)?\.?$/.exec(w);
@@ -795,6 +798,12 @@ function classify(e, rd, w, at, def, a) {
     }
   }
   // ── another player's hand / graveyard ──
+  // e3 (Memory Vampire): "… Then you may collect evidence 9. When you do, you may cast target nonland card from defending player's
+  // graveyard without paying its mana cost." (the data's cast has no words of its own): the damaged player's graveyard (effects.js
+  // castNow defGy, ctx.evt.opp), the card the target, cast now free
+  if (from === 'graveyard' && !lc(e.text || '').trim() && /\bcollect evidence \d+\. when you do, you may cast target nonland card from defending player'?s graveyard without paying its mana cost\.?$/.test(at) && a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'deal_combat_damage') {
+    rd.form = 'cast_now'; rd.pool = 'opp_gy'; rd.max = 1; rd.free = true; rd.targeted = true; rd.defGy = true; return;
+  }
   if (from === 'hand' && rd.free && /from among those cards/.test(w)) { rd.form = 'cast_now'; rd.pool = 'opp_hand'; rd.max = 1; return; }
   if (from === 'graveyard' && OPP_ZONE.test(w + ' ' + at) && /\bcast\b/.test(w)) {
     rd.form = 'cast_now'; rd.pool = 'opp_gy'; rd.max = 1; rd.permOnly = /nonland permanent/.test(at);

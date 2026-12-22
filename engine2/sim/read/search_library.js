@@ -530,6 +530,8 @@ function read(e, a, def, done) {
     const ln = String(a.text).split(/\n|(?=•)/).map(x => x.replace(/^\s*•\s*/, '').trim()).filter(Boolean).map(x => clean(unbr(x), def)).filter(x => strip(x).includes(own) || own.includes(strip(x)));
     if (ln.length === 1) at = ln[0];
   }
+  // e3e415 (Seek): the data gives the search the last sentence's words only; the life between is its own gain_life effect (cards.js)
+  if (/^then that player shuffles\.?$/.test(String(own || '').trim()) && /^search target opponent's library for a card and exile it\. you gain life equal to its mana value\. then that player shuffles\.?$/.test(String(at || '').trim())) own = "search target opponent's library for a card and exile it. then that player shuffles.";
   const key = [own, at.length, e.target && e.target.who, e.zone_to || ''].join('|');
   if (e.rd && e.rd.key === key) return e.rd;
   // trip3 (Spinnerette, Arachnobat): "open an Attraction" filed as a search: no Attraction deck, nothing is opened (read/attraction.js)

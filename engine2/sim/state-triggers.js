@@ -42,6 +42,9 @@ function readState(rec, def) {
   let m;
   // e2 (Olivia, Crimson Bride's grant): "you don't control a legendary Vampire" is "you control no legendary Vampires"
   if ((m = /^you don'?t control an? ((?:snow|basic|legendary|other) )?([a-z]+)$/.exec(s))) s = 'you control no ' + (m[1] || '') + m[2] + 's';
+  // e3e415 (Lurebound Scarecrow): "you control no permanents of the chosen color" (src.chosenColor, chosen as it entered); none
+  // chosen yet: not true
+  if (/^you control no permanents of the chosen colou?r$/.test(s)) return (g, src) => !!(src && src.chosenColor) && !g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && require('./table').colourNow(o).includes(src.chosenColor));
   // T326 batch K (Phylactery Lich): "you control no permanents with phylactery counters on them"
   if ((m = /^you control no permanents with ([^ ]+) counters on them$/.exec(s))) { const k = m[1]; return g => !g.bf.some(o => !o.phasedOut && ((o.counters || {})[k] || 0) > 0); }
   // "you control no Islands" / "you control no other creatures"

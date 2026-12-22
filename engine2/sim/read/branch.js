@@ -273,6 +273,9 @@ const READ = [
   [/^an opponent separates those cards into two piles$/, () => ({ k: 'opp_piles' })],   // T326 (Boneyard Parley: effects.js runList makes the piles, ctx.pileTake / pileRest)
   [/^if you searched for an? (creature|artifact|land|enchantment) card that doesn'?t have that name$/, m => ({ k: 'searched_not_named', type: m[1] })],   // T326 (Sphinx Ambassador: read/reveal.js tp_names)
   [/^choose a card in your hand\. that player guesses whether the card'?s mana value is greater than (\d+)\. if the player guessed wrong$/, m => ({ k: 'mv_guess', n: +m[1] })],   // T326 (Master of Predicaments: effects.js runList plays it whole)
+  // e3 (Grinning Totem, Elkin Lair): "if you haven't played it" / "if the player hasn't played the card", the card a play permission
+  // was given for from exile: still there (filter.js 'unplayed')
+  [/^if (?:you haven'?t|the player hasn'?t|that player hasn'?t) played (?:it|the card|that card)$/, () => ({ k: 'unplayed' })],
   [/^if you win the bidding$/, () => ({ k: 'bid_won' })],   // T326 (Mages' Contest: effects.js lifeOp 'bid_life', ctx.bidWon)
   [/^if they match$/, () => ({ k: 'secret_match' })],   // T326 (Expert-Level Safe: effects.js reveal 'secret_num', ctx.secretMatch)
   [/^if they guessed right$/, () => ({ k: 'guessed_right' })],
@@ -428,6 +431,8 @@ const READ = [
   // "sacrifice it unless {G} was spent to cast it" (Plaxmanta, Patagia Viper, the Invasion 'unless' cycle): each colour from a unit
   // of the cast's payment (Game#settleSpent obj.spentAs); neg: "unless"
   [/^(if|unless) ((?:\{[wubrgc]\})+) was spent to cast (?:it|this spell|this creature)$/, m => ({ k: 'colour_spent', want: m[2].match(/[wubrgc]/g).map(c => c.toUpperCase()), neg: m[1] === 'unless' })],
+  // e3 (Sundering Stroke): "if at least seven red mana was spent to cast this spell": that many units of the colour (colour_spent)
+  [/^if at least (\w+) (white|blue|black|red|green) mana was spent to cast (?:it|that spell|this spell)$/, m => (num(m[1]) ? { k: 'colour_spent', want: Array(num(m[1])).fill({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[2]]), neg: false } : null)],
   [/^(if|unless) (?:at least )?(\w+)(?: or more)? mana was spent to cast (?:it|that spell|this spell)$/, m => (num(m[2]) == null ? null : { k: 'mana_spent', n: num(m[2]), neg: m[1] === 'unless' })],
   // ---- what the card or creature is
   // "If it's a land card" (Coiling Oracle), "if it was a creature card", "if that card is a nonland card": the card this
@@ -703,6 +708,7 @@ const READ = [
   // P33 for P44d's attack conditions (read/restriction.js condOf hands its words here as "if …"): Lupine Prototype, Bontu the
   // Glorified, Sab-Sunen, Pipsqueak, Slumbering Dragon, Ketramose
   [/^if a player has no cards in hand$/, () => ({ k: 'any_hand_empty' })],
+  [/^if each player has no cards in hand$/, () => ({ k: 'any_hand_empty', every: true })],   // e3 (Howltooth Hollow): every living player's hand empty
   [/^if a creature (?:you control died|died under your control) this turn$/, () => ({ k: 'turn', what: 'died_yours' })],
   [/^if a modified creature (?:you control died|died under your control) this turn$/, () => ({ k: 'turn', what: 'died_yours_mod' })],   // T300: modified as it died (700.9; Game#move turnLog died .mod)
   // P53 revolt: "if / as long as a permanent left the battlefield under your control this turn" (Game#move leftKey)
@@ -944,6 +950,7 @@ const READ_TAIL = [
   [/^(?:then )?if there are (\w+) or more cards exiled with [a-z][a-z' ,-]*$/, (m, t, raw) => (num(m[1]) == null || !/ exiled with [A-Z][^ ]*(?: (?:of|the|[A-Z][^ ]*))*$/.test(String(raw || '').trim()) ? null : { k: 'exiled_n', n: num(m[1]) })],
   [/^as long as (?:equipped|enchanted) creature is (un)?tapped$/, m => ({ k: 'host_tapped', neg: !!m[1] })],   // Sword of the Paruns
   [/^(?:as long as )?the top card of your library is (white|blue|black|red|green)$/, m => ({ k: 'top_colour', c: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]] })],   // Vampire Nocturnus (its "as long as" lost)
+  [/^if that (?:artifact|creature|permanent) had counters on it$/, () => ({ k: 'counters', who: 'it', kind: null, cmp: '>=', n: 1, had: true })],   // e3e415 (Dismantle: the destroyed artifact, as it last existed)
   [/^(?:as long as )?(?:this creature|it) has (\w+) or more counters on it$/, m => (num(m[1]) == null ? null : { k: 'counters', who: 'self', kind: null, cmp: '>=', n: num(m[1]) })],   // Warden of the Inner Sky (its "as long as" lost)
   [/^(?:as long as|if) (?!(?:enchanted|equipped|target|that|another|each|a|an|this|it)\b)([a-z][a-z ,'-]*?|he|she) is equipped$|^if (?:he|she)'s equipped$/, (m, t, raw) => (!m[1] || /^(?:he|she)$/.test(m[1]) || nameWord(m[1].split(' ')[0], raw) ? { k: 'self_equipped' } : null)],   // Raksha Golden Cub, Whiplash
   [/^as long as any player controls (an? .+)$/, m => ({ k: 'any_control', clause: m[1] })],   // Knight of Grace / Knight of Malice

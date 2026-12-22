@@ -37,7 +37,7 @@ function subject(s, rd) {
 function parseHead(t, names) {
   let h = lc(t).replace(/^(?:[a-z' ]+ — )/, '');
   // a face's own name (it may hold commas: "transforms into Avacyn, the Purifier") is one word here
-  (names || []).forEach((n, i) => { h = h.split('transforms into ' + n + ',').join('transforms into \u00a7' + i + ',').split('transforms into ' + n + ' and at ').join('transforms into \u00a7' + i + ' and at '); });
+  (names || []).forEach((n, i) => { h = h.split('transforms into ' + n + ',').join('transforms into \u00a7' + i + ',').split('transforms into ' + n + ' and at ').join('transforms into \u00a7' + i + ' and at ').split('transforms into ' + n + ' or dies,').join('transforms into \u00a7' + i + ' or dies,'); });
   let m;
   if (/^whenever day becomes night or night becomes day\b/.test(h)) return { alias: 'daynight' };
   if (/^whenever this creature mutates\b/.test(h)) return { alias: 'mutates' };
@@ -80,6 +80,14 @@ function parseHead(t, names) {
     rd.into = names[+m[2]];
     return rest(m[3]);
   }
+  // e3 (Blightreaper Thallid): "When this creature transforms into <face> or dies, …": the transform half here; the data's own dies
+  // record of the same words is the dying half (read() checks it is there: rd.orDies)
+  if ((m = /^when(?:ever)? (this creature|~) transforms into \u00a7(\d+) or dies, (.*)$/.exec(h))) {
+    rd.hear = ['transforms']; rd.orDies = true;
+    if (!subject(m[1], rd) || rd.who !== 'self') return null;
+    rd.into = names[+m[2]];
+    return rest(m[3]);
+  }
   if ((m = /^when(?:ever)? (.+?) (enters or )?transforms(?: into ([^,]+))?, (.*)$/.exec(h))) {
     rd.hear = m[2] ? ['etb', 'transforms'] : ['transforms'];
     if (!subject(m[1], rd)) return null;
@@ -102,6 +110,7 @@ function read(rec, def) {
   // "this creature transforms into <name>": a face of this card (this one or its other face)
   const names = def ? [...new Set([def.name, def.frontName, def.backDef && def.backDef.name, def.frontDef && def.frontDef.name].filter(Boolean).map(lc).flatMap(n => n.split(' // ')))].sort((x, y) => y.length - x.length) : [];
   let rd = parseHead(t, names);
+  if (rd && rd.orDies && !((def && def.triggers) || []).some(x => x && x.a && x.a.trigger && x.a.trigger.event === 'dies' && String(x.a.text || '').trim() === t)) rd = { unread: t.slice(0, 100), needs: 'the dies half of "transforms … or dies" (no dies record)' };
   if (!rd) { const n = NEEDS.find(([re]) => re.test(lc(t))); rd = { unread: t.slice(0, 100), needs: n ? n[1] : 'its head' }; }
   try { Object.defineProperty(rd, '_k', { value: t, enumerable: false }); tr.rdFace = rd; } catch (_) { /* frozen */ }
   return rd;

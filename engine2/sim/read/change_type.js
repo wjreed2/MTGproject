@@ -34,7 +34,7 @@ const subKind = s => (LAND_SUBS.has(s) ? 'land' : ART_SUBS.has(s) ? 'artifact' :
 /** "Mountains" → "mountain", "Mercenaries" → "mercenary", "Elves" → "elf" (a word the data's own list confirms wins). */
 function singular(w, known) {
   if (known && known.has(w)) return w;
-  const tries = [w.replace(/ies$/, 'y'), w.replace(/ves$/, 'f'), w.replace(/(ch|sh|x|s)es$/, '$1'), w.replace(/s$/, '')];
+  const tries = [w.replace(/ies$/, 'y'), w.replace(/ves$/, 'f'), w.replace(/(ch|sh|x|s)es$/, '$1'), w.replace(/s$/, ''), w.replace(/oes$/, 'o')];   // (e3e415 'oes': Heroes, Valentina Allegra de Fontaine: only when the data's list confirms it)
   if (known) for (const t of tries) if (t !== w && known.has(t)) return t;
   if (/^(plains|urza's|treefolk|eldrazi)$/.test(w) || !/s$/.test(w) || /(ss|us|is)$/.test(w)) return w;
   return tries.find(t => t !== w) || w;
@@ -160,6 +160,8 @@ function parentCond(list, e) {
  */
 function readClause(c0, quotes, e, a, def, whole) {
   let c = lc(c0).replace(/[.!]+$/, '').replace(/\bit's\b/g, 'it is').replace(/\bthey're\b/g, 'they are').replace(/\b(he|she)'s\b/g, '$1 is').replace(/\bthat's\b/g, 'that is').replace(/\s+/g, ' ').trim();
+  // e3 (Dralnu's Crusade): "all goblins are black and are zombies in addition to their other creature types": one colour and one subtype
+  c = c.replace(/^(all [a-z]+s) are (white|blue|black|red|green) and are ([a-z]+s) in addition to their other creature types$/, '$1 are $2 $3 in addition to their other creature types');
   const nm = def ? lc(def.name).split(' // ')[0] : '';
   // (T326 day C, Lizard, Connors's Curse: a short name that is also the subtype the effect gives, "becomes a green Lizard creature",
   // stays a word)
@@ -193,6 +195,8 @@ function readClause(c0, quotes, e, a, def, whole) {
   { const pk = /^put an? [a-z0-9+\/-]+ counter on (?:it|~|this creature) and (?=(?:it|he|she) )/.exec(c); if (pk && a && (a.effects || []).some(function has(x) { return x && (x.op === 'put_counter' || (x.sub || []).some(has)); })) c = c.slice(pk[0].length); }
   // "It's still a land." / ", that's still a land" / "(it's) not a creature"
   c = c.replace(/[,.]? ?(?:it|that|they|he|she) (?:is|are) still (?:an? )?([a-z]+)s?\b\.?/g, () => { still = true; return ''; }).trim();
+  // e3 (Haunted Plate Mail): "… artifact creature that's no longer an Equipment": the subtype is lost (sp.loseSubs; layers.js)
+  c = c.replace(/ that is no longer an equipment$/, () => { sp.loseSubs = ['equipment']; return ''; });
   let whereX = null;
   c = c.replace(/, where x is ([^.]+)$/, (m, x) => { whereX = x.trim(); return ''; });
   c = c.replace(/^[•·]\s*/, '');
@@ -405,6 +409,9 @@ const OPP_TAKE = /(?:^|\. )for as long as (?:this creature|~) remains on the bat
 const EQUIP_MV = /^each noncreature, non-equipment artifact is an equipment with equip \{x\} and "equipped creature gets \+x\/\+0,?" where x is that artifact's mana value\.?$/;
 function readAbility(a, def) {
   if (!a) return;
+  // e3e415 (Prismatic Lace): "becomes the color or colors of your choice": one colour chosen as it resolves (the common case; a set
+  // of several colours is not offered). Read before the clauses are split at "or".
+  if (a && /\bbecomes the colou?r or colou?rs of your choice\b/i.test(String(a.text || ''))) a = Object.assign({}, a, { text: String(a.text).replace(/\bbecomes the colou?r or colou?rs of your choice\b/i, 'becomes the color of your choice') });
   if (a.kind === 'static' && EQUIP_MV.test(lc(a.text).trim())) { const ct = (a.effects || []).filter(x => x && x.op === 'change_type');
     if (ct.length === 1) { put(ct[0], { form: 'shape', scope: { k: 'each', filter: { types: ['artifact'], text: 'noncreature, non-Equipment', all: null }, other: false }, dur: { k: 'static' }, sp: { subs: { add: ['equipment'], kind: 'artifact' }, equipMv: true, harm: false, quoted: null }, _t: (a.text || '').length }); return; } }
   // trip3 (Tempting Licid; the Licids, Tempest): "{G}, {T}: This creature loses this ability and becomes an Aura enchantment with enchant
