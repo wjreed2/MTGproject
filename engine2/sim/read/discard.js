@@ -411,6 +411,7 @@ function classify(e, rd, w0, at, def, a) {
   if (/^(?:it|that card)$/.test(rest)) return set('it', { who });
   // T219: "you may discard one or more land cards. When you do, …" (Loamcrafter Faun): any number, none meaning you did not
   if ((m = /^one or more ([a-z ,-]*?) ?cards$/.exec(rest)) && who === 'you' && rd.may) { const f = m[1] ? cardKind(m[1]) : {}; if (f == null) return unread(w); return set('n', { who, n: null, any: true, anyNumber: true, f: Object.keys(f).length ? f : null }); }   // (anyNumber: the data's amount 'one or more' is this choice, not a count)
+  if (/^any number of cards at random$/.test(rest) && who === 'you') return set('n', { who, n: null, any: true, random: true });   // trip3 (Rites of Initiation): how many is chosen, which ones are random (pilot.js chooseRandomDiscardN)
   if ((m = /^any number of ([a-z ,-]*?) ?cards?$/.exec(rest))) { const f = m[1] ? cardKind(m[1]) : {}; if (f == null) return unread(w); return set('n', { who, n: null, any: true, f: Object.keys(f).length ? f : null }); }
   if ((m = new RegExp('^(up to )?(' + NUMW + ') ([a-z ,-]*?) ?cards?( at random)?$').exec(rest))) {
     const nWord = m[2];

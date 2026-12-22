@@ -2564,6 +2564,7 @@ function discardNow(g, e, ctx, rd) {
     else if (rd.half) k = rd.half === 'up' ? Math.ceil(hand.length / 2) : Math.floor(hand.length / 2);
     else if (rd.third) k = Math.ceil(hand.length / 3);                                      // Pox (round up)
     else if (rd.nFrom === 'drawn') k = ctx.amount || 0;                                     // Messenger Jays: as many as were drawn
+    else if (rd.any && rd.random) k = Math.max(0, Math.min(hand.length, h.pilot.chooseRandomDiscardN ? h.pilot.chooseRandomDiscardN(h, hand.length, ctx.src) | 0 : 0));   // trip3 (Rites of Initiation)
     else if (rd.any) k = hand.length;
     else if (rd.nX) k = Math.max(0, xNow || 0);                                             // T219: "up to X" (read/discard.js nX)
     else if (rd.n != null) k = rd.n;

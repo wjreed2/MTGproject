@@ -3328,6 +3328,13 @@ function makePilot(options) {
     /** T344: "Each player secretly chooses a number 0 or greater" (Wheel of Misfortune): the highest bidders take that much damage,
      *  everyone above the lowest wheels their hand. A thin hand wants the new seven (1, rarely the highest); otherwise 0. */
     chooseBid(g, src) { return g.you.hand.length <= 2 && g.you.life > 6 ? 1 : 0; },
+    /** trip3 (Rites of Initiation: "Discard any number of cards at random. Creatures you control get +1/+0 … for each card discarded
+     *  this way"): the whole hand when two or more creatures can still attack this turn, else none. */
+    chooseRandomDiscardN(g, n, src) {
+      const myTurn = !g.table || g.table.active === g, beforeCombat = !g.combat && /^main1|^upkeep|^draw|^main$/.test(g.phase || 'main1');
+      const able = g.bf.filter(o => g.isCreature(o) && !o.tapped && (!o.sick || g.hasKw(o, 'haste')) && !g.cantAttackWhy(o)).length;
+      return myTurn && beforeCombat && able >= 2 ? n : 0;
+    },
     chooseNumber(g, src, lo, hi) {
       const all = g.bf.concat(g.table ? g.foreignBf() : []).filter(o => (o.home || g).isCreature(o) && !(o.home || g).hasKw(o, 'indestructible'));
       let best = hi, bestV = -Infinity;

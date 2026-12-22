@@ -3264,6 +3264,17 @@ row('Season of the Witch: my end step destroys my Hill Giant that could attack a
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row('Rites of Initiation: with two attackers ready the AI discards its whole hand at random: creatures +1/+0 for each; with one, none', () => {
+  for (const two of [true, false]) {
+    const H = mk({ me: ['Rites of Initiation', 'Hill Giant', 'Gray Ogre', 'Divination', 'Lightning Bolt', 'Disenchant'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    const hg = H.put('me:Hill Giant'); if (two) H.put('me:Gray Ogre'); for (const n of ['Divination', 'Lightning Bolt', 'Disenchant']) H.put('me:' + n, 'hand'); H.put('me:Rites of Initiation', 'hand');
+    let res = null;
+    H.turn('me', { main1: () => { const h0 = g.you.hand.length; H.cast('me:Rites of Initiation', { pool: ['R'] }); H.settle(); res = [h0 - 1 - g.you.hand.length, g.chars(hg).power, h0 - 1]; }, attack: [] });
+    check(two ? 'the whole hand discarded, Hill Giant +1/+0 each' : 'none discarded, Hill Giant 3', !!res && (two ? res[0] === res[2] && res[0] >= 3 && res[1] === 3 + res[0] : res[0] === 0 && res[1] === 3), [res, H.log(/Rites|discard/i)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
