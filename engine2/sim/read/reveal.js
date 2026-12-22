@@ -60,6 +60,10 @@ function read(e, a, def, cl) {
   if (e.rdBy === 'reveal' && e.rd && e.rd.key === 'by:reveal') return e.rd;   // trip3 (Hostile Negotiations): a reveal step another reveal's reading claimed (claim below)   // T222: another reader's effect does this clause (read/repeat_for_each.js removed_ctl_reveal)
   const own = lc(e.text).replace(/\.$/, '');
   const key = own + '|' + lc(a && a.text).length + '|' + ((e.target && e.target.who) || '') + '|' + (e.zone_to || '');
+  // c5 (Corpse Appraiser): the look of that sentence, filed with no words of its own under the branch "If a card is put into exile
+  // this way": the top N of your library (the put after it is read/reanimate.js 'looked_hand_gy')
+  { const dm = e.op === 'look_at' && !own && new RegExp("\\bif a card is put into exile this way, look at the top (two|three|four) cards of your library, then put one of those cards into your hand and the rest into your graveyard\\b").exec(lc((a && a.text) || ''));
+    if (dm) { e.rd = { key, own, words: dm[0], form: 'top', pub: false, may: false, whose: 'you', n: { two: 2, three: 3, four: 4 }[dm[1]] }; return e.rd; } }
   // trip3 (Line Cutter, Command Performance): "roll to visit your Attractions" (701.52a): a six-sided die is rolled; no player has
   // an Attraction, so none is visited (read/attraction.js; effects.js reveal 'visit')
   if (require('./attraction').isVisit(own)) { e.rd = { key, form: 'visit' }; return e.rd; }

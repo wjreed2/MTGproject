@@ -140,6 +140,9 @@ const LOCKS = [
   // loyalty abilities in Game#loyaltyOptions): "Activated abilities cost {2} more to activate unless they're mana abilities"
   // (Suppression Field: every player), Tithe Taker's "[during your turn,] … abilities your opponents activate cost {1} more …"
   [/(?:^|\n)(?:(during your turn), spells your opponents cast cost \{\d+\} more to cast and )?(activated abilities|abilities your opponents activate) cost \{(\d+)\} more to activate unless they'?re mana abilities\.?(?:$|\n)/i, m => ({ kind: 'act_tax', n: +m[3], nonmana: true, onTurn: m[1] ? 'lock' : undefined, all: /^activated/i.test(m[2]) || undefined })],
+  // c5 (Eidolon of Obstruction): "Loyalty abilities of planeswalkers your opponents control cost {1} more to activate.": the act_tax on
+  // loyalty abilities only (Table#actTax l.loyaltyOnly; Game#loyaltyOptions pays it)
+  [/(?:^|\n)loyalty abilities of planeswalkers your opponents control cost \{(\d+)\} more to activate\.?(?:$|\n)/i, m => ({ kind: 'act_tax', n: +m[1], loyaltyOnly: true })],
   // T238: a floor on the total cost (601.2f: applied after every increase and reduction): "As long as this artifact is untapped,
   // each spell that would cost less than three mana to cast costs three mana to cast." (Trinisphere; Table#spellFloor)
   [/(?:^|\n)(as long as this (?:artifact|permanent|creature) is untapped, )?each spell that would cost less than (one|two|three|four|five) mana to cast costs \2 mana to cast\.?(?:$|\n)/i, m => ({ kind: 'spell_floor', n: { one: 1, two: 2, three: 3, four: 4, five: 5 }[lc(m[2])], all: true, untapped: !!m[1] || undefined })],
@@ -1312,6 +1315,7 @@ function readByPrinted(e, a, def) {
     if (r.unblockableSelf && /can'?t be blocked/.test(t)) return true;
     if (r.blockedPowerLe != null && /can'?t be blocked by creatures with power \d+ or less/.test(t)) return true;
     if (r.blockOnlyFliers && /can block only creatures with flying/.test(t)) return true;
+    if (r.blockShadow && /can block creatures with shadow as though they didn'?t have shadow/.test(t)) return true;   // c5 (Aetherflame Wall: Table#canBlock)
     if (r.blockOnlyFliersEnch && /^can block only creatures with flying$/.test(lc(e.text).trim()) && /^enchanted creature can block only creatures with flying\.?$/.test(at.trim())) return true;
     if (r.enchBlk && /^enchanted creature can'?t block creatures you control\.?$/i.test(at.trim())) return true;   // T326 (Spectral Grasp: Table#cardRules)
     if (r.enchAtk && /^enchanted creature\b/.test(at.trim()) && (r.enchAtk.onlyAlone ? /^can only attack alone$/ : /^can'?t attack alone$/).test(lc(e.text).trim())) return true;
@@ -1503,6 +1507,8 @@ function printed(def) {
     // T129 (509.1a): "This creature can block any number of creatures." held only as a card entry (Guardian of the Gateless,
     // Palace Guard): Table#blockCap
     blockAnySelf: new RegExp('(?:^|\\n)(?:this creature|' + name + ') can block any number of creatures\\.?(?:\\n|$)', 'i').test(face) || undefined,
+    // c5 (Aetherflame Wall): "This creature can block creatures with shadow as though they didn't have shadow." (Table#canBlock)
+    blockShadow: new RegExp('(?:^|\\n)(?:this creature|' + name + ") can block creatures with shadow as though they didn'?t have shadow\\.?(?:\\n|$)", 'i').test(face) || undefined,
     // (T326: a token's one-line text, "Flying. This token can block only creatures with flying." (Faerie Slumber Party): its own sentence)
     blockOnlyFliers: !hasK('cant_block') && new RegExp('(?:^|\\n|\\. )(?:this creature|this token|' + name + ') can block only creatures with flying\\.?(?:\\n|$)', 'i').test(face),
     cowards: /cowards can'?t block warriors/i.test(text),

@@ -465,6 +465,8 @@ function interpretText(text) {
   // abilities could make a type of mana the event's land could (ref: the land tapped for mana)
   eat(/\bthat could produce any type of mana that land could produce\b/g, (g, o, src, ref) => { if (!ref || !ref.def || !o.def || !o.def.isLand) return false;
     const mine = (o.home || g).landProduces(o), its = (ref.home || g).landProduces(ref); return mine.some(c => its.includes(c)); });
+  // c5 (Break the Ice): "target land that is snow or could produce {C}": a snow land, or one whose abilities could make that mana
+  { const sm = /\bthat is snow or could produce \{([wubrgc])\}/i.exec(rest); if (sm) { const c = sm[1].toUpperCase(); eat(/\bthat is snow or could produce \{[wubrgc]\}/gi, (g, o) => !!o.def && o.def.isLand && (!!(o.def.supertypes && o.def.supertypes.has('snow')) || (o.home || g).landProduces(o).includes(c))); } }
   { const pm = /\bthat could produce \{([wubrgc])\}/i.exec(rest); if (pm) { const c = pm[1].toUpperCase(); eat(/\bthat could produce \{[wubrgc]\}/gi, (g, o) => !!o.def && o.def.isLand && (o.home || g).landProduces(o).includes(c)); } }
   eat(/\bthat didn'?t attack this turn\b/g, (g, o) => o.attackedKey !== (o.home || g).turnKey);   // T224: Angel's Trumpet
   // T2: "all creatures … except for Krakens, Leviathans, Octopuses, and Serpents" (Whelming Wave): none of those subtypes;

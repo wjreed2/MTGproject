@@ -753,6 +753,7 @@ class Table {
     const mana = require('./cards').isManaAbility(a);
     let n = 0;
     for (const { l, s, o } of this.locksOn(g)) { if (l.kind !== 'act_tax' || (l.onTurn === 'lock' && this.active !== s) || (mana && !l.mana)) continue;   // (T326 Skyseer's Chariot: l.mana reaches mana abilities)
+      if (l.loyaltyOnly && !(obj && (((obj.home || g).loyaltyAbilitiesOf ? (obj.home || g).loyaltyAbilitiesOf(obj) : (obj.def && obj.def.loyaltyAbilities)) || []).some(r => r && (r.a || r) === a))) continue;   // c5 (Eidolon of Obstruction): loyalty abilities only
       if (l.chosenName && !(obj && o && o.chosenName && obj.def.name === o.chosenName)) continue;   // T326 (Anointed Peacekeeper): sources with the chosen name only
       if (l.colour) { const h = (obj && obj.home) || g, c = obj && h.chars ? h.chars(obj) : null; if (!obj || !((c && c.colors) || obj.def.colors || []).includes(l.colour) || (l.ofType !== 'permanent' && !(l.ofType === 'creature' ? h.isCreature(obj) : ((c && c.types) || obj.def.types).has(l.ofType)))) continue; }   // c5 (Gloom)
       n += l.n; }
@@ -1285,7 +1286,7 @@ class Table {
     if (a.has('fear') && !isArt && !bc.includes('B')) return false;                          // 702.36b
     if (a.has('intimidate') && !isArt && !bc.some(x => colourNow(attacker).includes(x))) return false;   // 702.13b
     if (a.has('skulk') && dg.chars(blocker).power > ag.chars(attacker).power) return false;
-    if (a.has('shadow') !== b.has('shadow')) return false;
+    if (a.has('shadow') !== b.has('shadow') && !(a.has('shadow') && !blocker.neutered && RS.rdr(blocker.def).blockShadow)) return false;   // (c5 Aetherflame Wall: blocks shadow as though it had none)
     return true;
   }
   /** P54j: the landwalks dg's blockers may ignore (lock walk_ok: Undertow, Staff of the Ages): a test on a walk's name, or null. */

@@ -16759,6 +16759,19 @@ function gyReturn(g, e, ctx) {
 
   if (!rd || rd.form === 'unread' || !rd.form) return skip(g, ctx, 'graveyard return not read: ' + String((rd && rd.unread) || e.text || '').slice(0, 100));
   if (rd.form === 'by') return false;
+  // c5 (Corpse Appraiser; read/reanimate.js 'looked_hand_gy'): one of the cards just looked at into your hand, the rest into your graveyard
+  if (rd.form === 'looked_hand_gy') {
+    if (ctx.announcing) return false;
+    const looked = [].concat(ctx.revealed || []).filter(o => o && g.you.library.includes(o));
+    if (!looked.length) return false;
+    let pick = g.pilot.chooseCards ? (g.pilot.chooseCards(g, looked.slice(), 1, null, 'Put one of them into your hand') || []).filter(o => looked.includes(o))[0] : null;
+    if (!pick) pick = looked.slice().sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0];
+    g.move(pick, 'hand');
+    const rest = looked.filter(o => o !== pick && g.you.library.includes(o));
+    for (const o of rest) g.move(o, 'graveyard');
+    g.note(`    puts one of them into their hand${rest.length ? ' and ' + rest.length + ' into their graveyard' : ''}`);
+    return true;
+  }
   // T326 (Magar of the Magic Strings; read/reanimate.js 'noted_down'): the target instant or sorcery card from your graveyard onto the
   // battlefield face down as an N/N creature (Game#putFaceDown as), its name noted (obj.noted); it gains the quoted trigger (obj.gained,
   // its copy read/copy_spell.js of 'noted') and is exiled if it would leave (obj.exileInstead). The AI: the card of greatest mana value.

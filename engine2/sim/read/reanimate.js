@@ -98,6 +98,10 @@ function read(e, a, def, cl) {
   // c5c34c (Audacious Swap): "If it's a land card, they put it onto the battlefield": the card the owner's exile took, onto that owner's battlefield (effects.js runList)
   if (/^they put it onto the battlefield\.?$/.test(lc(e.text).trim()) && require('./play_from_zone').SWAP_TOP.test(lc((a && a.text) || (def && def.text) || ''))) { e.rd = { key, form: 'by', by: 'owner_swap' }; return e.rd; }
   if (e.rd && e.rd.key === key) return e.rd;
+  // c5 (Corpse Appraiser): "If a card is put into exile this way, look at the top three cards of your library, then put one of those
+  // cards into your hand and the rest into your graveyard.": one of the cards looked at into your hand, the rest into your graveyard
+  // (effects.js gyReturn 'looked_hand_gy'; the look before it is read/reveal.js 'top')
+  if (e.op === 'return_from_gy' && /^put one of those cards into your hand and the rest into your graveyard\.?$/.test(lc(e.text).trim()) && /\bif a card is put into exile this way, look at the top (two|three|four) cards of your library, then put one of those cards into your hand and the rest into your graveyard\b/.test(lc((a && a.text) || ''))) { e.rd = { key, own: lc(e.text).replace(/\.$/, ''), form: 'looked_hand_gy', n: 1, gy: true, to: 'hand' }; return e.rd; }
   // T326 (Magar of the Magic Strings): "Note the name of target instant or sorcery card in your graveyard and put it onto the battlefield
   // face down. It's a 3/3 creature with "Whenever this creature deals combat damage to a player, …" and "If this creature would leave the
   // battlefield, exile it instead of putting it anywhere else."": the card face down as an N/N creature (Game#putFaceDown as), its name noted

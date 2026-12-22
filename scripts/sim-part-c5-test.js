@@ -4790,5 +4790,70 @@ row("Tyrannical Pitlord: the chosen Ogre died first and a new Gray Ogre is on th
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Corpse Appraiser: when it enters, exile up to one target creature card from a graveyard; if a card is exiled, look at the top three, one into your hand, the rest into your graveyard");
+row("Corpse Appraiser: enters with a Gray Ogre in op's graveyard: Ogre exiled; one of my top three to hand, two to my graveyard", () => {
+  const H = mk({ me: ['Corpse Appraiser', 'Hill Giant x20'], op: ['Gray Ogre', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const og = op.you.library.find(o => o.def.name === 'Gray Ogre'); op.move(og, 'graveyard');
+  const h0 = g.you.hand.length, gy0 = g.you.graveyard.length, lib0 = g.you.library.length;
+  H.put('me:Corpse Appraiser'); H.settle();
+  check('Ogre exiled', og.zone === 'exile', og.zone);
+  check('one card to hand', g.you.hand.length === h0 + 1, [g.you.hand.length - h0, H.log(/puts one/, 4)]);
+  check('two to graveyard', g.you.graveyard.length === gy0 + 2, g.you.graveyard.length - gy0);
+  check('library down three (and the Appraiser put from it)', g.you.library.length === lib0 - 4, lib0 - g.you.library.length);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Corpse Appraiser: enters with no creature card in any graveyard: nothing exiled, no look, hand and library unchanged", () => {
+  const H = mk({ me: ['Corpse Appraiser', 'Hill Giant x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const h0 = g.you.hand.length, lib0 = g.you.library.length;
+  H.put('me:Corpse Appraiser'); H.settle();
+  check('hand unchanged', g.you.hand.length === h0, g.you.hand.length - h0);
+  check('library unchanged (but the Appraiser put from it)', g.you.library.length === lib0 - 1, lib0 - g.you.library.length);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Eidolon of Obstruction: loyalty abilities of planeswalkers your opponents control cost {1} more to activate");
+row("Eidolon of Obstruction: op's Jace Beleren with no untapped land: no loyalty ability offered; with a Forest: offered and the Forest is tapped to pay; my own Jace untaxed", () => {
+  const H = mk({ me: ['Eidolon of Obstruction', 'Jace Beleren', 'Plains x20'], op: ['Jace Beleren', 'Mild-Mannered Librarian', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  H.put('me:Eidolon of Obstruction');
+  const oj = H.put('op:Jace Beleren'), mj = H.put('me:Jace Beleren');
+  check('op: none offered with no mana', op.loyaltyOptions(oj).length === 0, op.loyaltyOptions(oj).length);
+  check('me: offered with no mana', g.loyaltyOptions(mj).length > 0, g.loyaltyOptions(mj).length);
+  const f = H.put('op:Forest');
+  check('op: offered with a Forest', op.loyaltyOptions(oj).length > 0, op.loyaltyOptions(oj).length);
+  check('tax is 1 for loyalty', op.table.actTax(op, op.loyaltyAbilitiesOf(oj)[0].a, oj) === 1, op.table.actTax(op, op.loyaltyAbilitiesOf(oj)[0].a, oj));
+  const lib = H.put('op:Mild-Mannered Librarian');
+  check('no tax on a creature ability', op.table.actTax(op, lib.def.activated[0].a || lib.def.activated[0], lib) === 0, 'x');
+  const t = H.t, was = t.active; t.active = op; const rec = op.loyaltyOptions(oj)[0]; op.activateLoyalty(oj, rec); H.settle(); t.active = was;
+  check('Forest tapped to pay', f.tapped === true, [f.tapped, H.log(/Jace/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Aetherflame Wall: defender; can block creatures with shadow as though they didn't have shadow; {R}: +1/+0");
+row("Aetherflame Wall: op's Soltari Foot Soldier (shadow) attacks: my Wall can block it; my Gray Ogre can't", () => {
+  const H = mk({ me: ['Aetherflame Wall', 'Gray Ogre', 'Mountain x20'], op: ['Soltari Foot Soldier', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const w = H.put('me:Aetherflame Wall'), og = H.put('me:Gray Ogre'), s = H.put('op:Soltari Foot Soldier');
+  check('Wall can block the shadow creature', H.t.canBlock(g, w, op, s) === true, 'x');
+  check('Ogre cannot', H.t.canBlock(g, og, op, s) === false, 'x');
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Break the Ice: destroy target land that is snow or could produce {C}; overload");
+row("Break the Ice: op has a Forest, a Snow-Covered Forest and Wastes: cast at the snow land destroys it; at Wastes destroys it; a plain Forest is not a legal target", () => {
+  const H = mk({ me: ['Break the Ice', 'Break the Ice', 'Swamp x20'], op: ['Forest', 'Snow-Covered Forest', 'Wastes', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); myTurn(H);
+  const fo = H.put('op:Forest'), sn = H.put('op:Snow-Covered Forest'), wa = H.put('op:Wastes');
+  H.cast('me:Break the Ice', { pool: ['B', 'B', 'C'], aim: sn });
+  check('snow land destroyed', sn.zone === 'graveyard', sn.zone);
+  H.cast('me:Break the Ice', { pool: ['B', 'B', 'C'], aim: wa });
+  check('Wastes destroyed', wa.zone === 'graveyard', wa.zone);
+  check('Forest stays', fo.zone === 'battlefield', fo.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
