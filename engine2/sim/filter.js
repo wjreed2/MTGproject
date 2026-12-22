@@ -746,6 +746,11 @@ function interpretText(text) {
   // trip3 (Donna Noble): "a creature it's paired with" (with the source itself named before it: the trigger's own "or")
   eat(/^(?:(?:a )?creature )?it'?s paired with$/g, (g, o, src) => !!src && !!src.pairedWith && o === require('./read/keyword').pairedMate(src));
   eat(/\b(this creature and the creature it'?s paired with|both creatures)\b/g, (g, o, src) => !!src && (o === src || (!!src.pairedWith && o === require('./read/keyword').pairedMate(src))));   // soulbond (K5: read/keyword.js pairedMate, 702.95e)
+  // t326 (Resplendent Marshal): "… that shares a creature type with the exiled card": the card this resolution exiled (T.runCtx.exiled,
+  // the last one); a changeling on either side shares every type
+  eat(/\s*\b(?:that )?shares a creature type with the exiled card\b/g, (g, o, src) => { const T = g.table || g, rc = T.runCtx, ex = rc && rc.src === src && (rc.exiled || []).filter(x => x && x.def).slice(-1)[0];
+    if (!ex) return false; const ch = x => !!(x.def.keywords && x.def.keywords.has('changeling')); const a = ch(ex) ? 'all' : (ex.def.subLc || []), b = ch(o) ? 'all' : subsOf(o.home || g, o);
+    if (a === 'all') return b === 'all' || b.length > 0; if (b === 'all') return a.length > 0; return a.some(t => b.includes(t)); });
   // t326 (Ground Seal): the data's "Cards in graveyards" (zone graveyard): a card in any graveyard
   eat(/^cards in graveyards$/gi, (g, o) => o.zone === 'graveyard');
   // t326 (Bioshift): "onto another target creature with the same controller": the other targets this spell or ability has chosen
@@ -1514,7 +1519,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'chosenColoursOf') { const src = ctx && ctx.src, o = (ctx && ctx.evt && ctx.evt.obj) || (ctx && ctx.spell); if (!src || !src.chosenColors || !o || !o.def) return 0; const cs = o.def.colors || []; return src.chosenColors.filter(c => cs.includes(c)).length; }   // T326 day B (Tablet of the Guilds)
   if (r.what === 'stat' && r.of === 'target' && r.stat === 'mv') { let o = null; if (ctx && ctx.picked) for (const v of ctx.picked.values()) { const x = [].concat(v || []).find(y => y && y.def && !y.kind); if (x) { o = x; break; } } return o ? o.def.mv || 0 : null; }   // T326 (Fateful Handoff)
   if (r.what === 'enterLifePaid') return (ctx && ctx.src && ctx.src.enterLifePaid) || 0;   // T326 (Phyrexian Processor)
-  if (r.what === 'lostLifeStart') { const p = ctx && ctx.evt && ctx.evt.player; return p && p.lifeTurnStart != null ? Math.max(0, p.lifeTurnStart) : null; }   // T326 day D (Sengir)
+  if (r.what === 'lostLifeStart') { const p = ctx && ctx.evt && (ctx.evt.player || (ctx.evt.opp && ctx.evt.opp.game)); if (!p) return null; const v = p.lifeTurnStart != null ? p.lifeTurnStart : p.you && typeof p.you.life === 'number' ? p.you.life : null; return v == null ? null : Math.max(0, v); }   // (t326: no turn begun yet at this table: its life now)   // T326 day D (Sengir)
   if (r.what === 'objPips') { const o = ctx && ctx.obj, c = o && o.def && o.def.cost; if (!o || !o.def) return null; return c ? [].concat(c.pips || [], c.phy || []).filter(p => String(p).includes(r.col)).length : 0; }   // c5c34c (read/amount.js, Light from Within)
   if (r.what === 'evtPips') { const sp = ctx && ctx.evt && ctx.evt.obj, c = sp && sp.def && sp.def.cost; if (!c) return null; return [].concat(c.pips || [], c.phy || []).filter(p => String(p).includes(r.col)).length; }   // T326 day D (read/amount.js, Namor)
   if (r.what === 'votes') { const V = ctx && ctx.votes; return V ? (V.counts[r.opt] || 0) : null; }   // T69: the ability's own vote (effects.js runVote)   // P35b: 700.8

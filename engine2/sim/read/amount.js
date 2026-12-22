@@ -507,6 +507,9 @@ function family(s) {
   // T303 (Inscription of Abundance: "Target player gains X life, where X is the greatest power among creatures they control"): the
   // player the effect is about (perPlayer: effects.js lifeAmount gives ctx.tpNow per seat; filter.js counts that player's)
   if ((m = /^the (greatest|highest|least|lowest|total) (power|toughness|mana value) among ((?:other )?[a-z ,\/-]+?) (?:they control|that player controls)$/.exec(s))) return { what: 'among', agg: /greatest|highest/.test(m[1]) ? 'greatest' : /least|lowest/.test(m[1]) ? 'least' : 'total', stat: STAT[m[2]], among: m[3] + ' you control', tpAmong: true, perPlayer: true, t22: true };
+  // t326 (Lukka, Bound to Ruin): "… among creatures you control as you activate this ability": counted as it resolves (the same
+  // unless the board changes in response; no activation-time snapshot yet)
+  if (/^the (?:greatest|highest) (?:power|toughness) among creatures you control as you activate this ability$/.test(s)) s = s.replace(/ as you activate this ability$/, '');
   if ((m = /^the (greatest|highest|least|lowest|total) (power|toughness|mana value) (?:among|of) (.+)$/.exec(s))) return { what: 'among', agg: /greatest|highest/.test(m[1]) ? 'greatest' : /least|lowest/.test(m[1]) ? 'least' : 'total', stat: STAT[m[2]], among: m[3].replace(/^the (?=creatures? sacrificed this way$)/, '').replace(/^creatures you control as you cast this spell$/, 'creatures you controlled as you cast this spell') };   // (T326: "… you control as you cast this spell", Monstrous Onslaught: the T101 snapshot)   // (T304: "the total power of the creatures sacrificed this way", Reign of the Pit)
   if ((m = /^(your|their|that player'?s) life(?: total)?$/.exec(s))) return { what: 'life', whose: m[1] === 'your' ? 'you' : 'player' };
   if ((m = /^(?:for each|each|the number of) (?:([a-z+/0-9-]+) )?counters? removed this way$/.exec(s))) return { what: 'carry', step: 'counters_removed', kind: m[1] || null };

@@ -14619,7 +14619,7 @@ function restrictOnce(g, e, ctx, rd) {
       if (ctx.announcing || !g.table) return false;
       const T = g.table, who = e.target && e.target.who, list = rd.form === 'life_ban' ? 'lifeBans' : 'lossBans';
       // T18 (rd.that): "they" = the players this ability's damage was dealt to (ctx.dealtTo), else the event's player
-      const thatSeats = () => { const d = (ctx.dealtTo || []).map(x => (x && x.you ? x : x && x.game)).filter(x => x && x.you); if (d.length) return [...new Set(d)]; const p = thatOppOf(g, ctx); return p && p.game ? [p.game] : []; };
+      const thatSeats = () => { const d = (ctx.dealtTo || []).map(x => (x && x.you ? x : x && x.game)).filter(x => x && x.you); if (d.length) return [...new Set(d)]; const p = thatOppOf(g, ctx); if (p && p.game) return [p.game]; const v = ctx.evt && ctx.evt.victim, vg = v && (v.you ? v : v.game); return vg && vg.you && !vg.eliminated ? [vg] : []; };   /* (t326 Stigma Lasher: the damage event's player, damage-events.js victim) */
       const seats = rd.that ? thatSeats() : who === 'you' ? [g] : who === 'each_player' ? T.games.filter(x => !x.eliminated) : who === 'target_player' || who === 'target_opponent' ? [playerPickOf(g, e, ctx)].filter(Boolean) : g.livingOpps().map(p => p.game).filter(Boolean);
       if (rd.that && !seats.length) return skip(g, ctx, "restriction: no player for 'that player / they'");
       (T[list] = (T[list] || []).filter(b => b.turn === T.turnId() || b.turn === 'game')).push({ turn: rd.game ? 'game' : T.turnId(), seats: new Set(seats.map(x => x.seat)), src: cardName(ctx) });
@@ -14733,7 +14733,7 @@ function restrictionTargets(g, e, ctx, harm, anyPermanent) {
   }
   // t326 (Incinerate: "A creature dealt damage this way can't be regenerated this turn."; Huatli, Warrior Poet: "Creatures dealt damage
   // this way can't block this turn."): the creatures this resolution's damage was dealt to (dealDamage: ctx.dealtTo)
-  if (/^dealt damage this way$/i.test(String(f.text || '').trim()) || /^(?:an?y? creatures?|each creature|creatures) dealt damage this way\b/i.test(String(e.text || '').trim())) return ctx.announcing ? [] : [...new Set((ctx.dealtTo || []).filter(o => o && o.def && o.zone === 'battlefield' && isC(o)))];
+  if (/^(?:an? creature )?dealt damage this way$/i.test(String(f.text || '').trim()) || /^(?:an?y? creatures?|each creature|creatures) dealt damage this way\b/i.test(String(e.text || '').trim())) return ctx.announcing ? [] : [...new Set((ctx.dealtTo || []).filter(o => o && o.def && o.zone === 'battlefield' && isC(o)))];
   const any = Object.assign({}, f, { controller: null, all: null, text: sj.textTheirs ? null : sj.ftext != null ? sj.ftext : f.text });
   const theirs = f.controller === 'opp' || sj.theirs;
   // T80: "Creatures target opponent controls attack this turn if able. During that player's next untap step, creatures they

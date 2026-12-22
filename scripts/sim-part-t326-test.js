@@ -31365,5 +31365,54 @@ row("Anoint with Affliction: op has three poison counters: its Craw Wurm (mv 6) 
   check('Craw Wurm exiled', cw.zone === 'exile', [cw.zone, H.log(/Anoint|exile/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (t326 10000-15000, 22 Dec day, batch 64: Stigma Lasher; Sengir, Lukka, Burn from Within, Lavinia clean in the card pass)
+console.log("Stigma Lasher: wither; deals damage to a player: that player can't gain life for the rest of the game");
+row("Stigma Lasher hits op: op can't gain life (Healing Salve gains nothing); op2 still can", () => {
+  const H = mk({ me: ['Stigma Lasher'], op: ['Healing Salve'], op2: ['Healing Salve'] }, { ai: true, cards });
+  const op = H.G('op'), op2 = H.G('op2'); const sl = H.put('me:Stigma Lasher');
+  H.turn('me', { attack: [['me:Stigma Lasher', 'op']] });
+  const l1 = op.you.life;
+  check('op took 2', l1 === 38, l1);
+  op.gainLife(3); op2.gainLife(3);
+  check("op gained nothing; op2 gained 3", op.you.life === l1 && op2.you.life === 43, [op.you.life, op2.you.life, H.log(/Lasher|gain/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Stigma Lasher blocked by Hill Giant: wither puts two -1/-1 counters on it", () => {
+  const H = mk({ me: ['Stigma Lasher'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  H.put('me:Stigma Lasher'); const hg = H.put('op:Hill Giant');
+  H.turn('me', { attack: [['me:Stigma Lasher', 'op']] }, { op: { blocks: { 'op:Hill Giant': 'me:Stigma Lasher' } } });
+  check('Hill Giant has two -1/-1 counters, no damage', (hg.counters || {})['-1/-1'] === 2 && !hg.damage, [hg.counters, hg.damage, H.log(/Lasher|Giant/i, 6)]);
+});
+
+console.log('Resplendent Marshal: enters or dies: may exile another creature card from your graveyard; when you do, a +1/+1 counter on each other creature you control that shares a creature type with it');
+row("Resplendent Marshal enters: exiles Elite Vanguard (Human Soldier): Savannah Lions (Cat) none, Gray Ogre (Ogre) none; a Soldier gets one", () => {
+  const H = mk({ me: ['Resplendent Marshal', 'Elite Vanguard', 'Savannah Lions', 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ev = H.put('me:Elite Vanguard', 'graveyard'); const sl = H.put('me:Savannah Lions'), go = H.put('me:Gray Ogre');
+  g.pilot.wantsOptional = () => true;
+  H.cast('me:Resplendent Marshal');
+  const rm = g.bf.find(o => o.def.name === 'Resplendent Marshal');
+  check('Elite Vanguard exiled', ev.zone === 'exile', [ev.zone, H.log(/Marshal|exile/i, 6)]);
+  const n = o => (o.counters || {})['+1/+1'] || 0;
+  check('Lions, Ogre and the Marshal itself get none (no shared type with a Human Soldier; Marshal is "other than")', n(sl) === 0 && n(go) === 0 && n(rm) === 0, [n(sl), n(go), n(rm), H.log(/counter/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Resplendent Marshal dies: exiles Gray Ogre (Ogre): my Elite Vanguard (Human Soldier) gets none", () => {
+  const H = mk({ me: ['Resplendent Marshal', 'Elite Vanguard', 'Savannah Lions', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const go = H.put('me:Gray Ogre', 'graveyard'); const ev = H.put('me:Elite Vanguard');
+  g.pilot.wantsOptional = () => true;
+  const rm = H.put('me:Resplendent Marshal'); g.pilot.chooseCards = (gg, cands, n) => cands.slice(0, n);
+  g.sacrifice(rm); H.settle();
+  check('Gray Ogre exiled', go.zone === 'exile', [go.zone, H.log(/Marshal|exile/i, 6)]);
+  check('Elite Vanguard (no Ogre type) gets none', ((ev.counters || {})['+1/+1'] || 0) === 0, ev.counters);
+});
+row("Resplendent Marshal enters: exiles Llanowar Elves (Elf Druid): my Elvish Mystic (Elf Druid) gets a +1/+1 counter, Gray Ogre none", () => {
+  const H = mk({ me: ['Resplendent Marshal', 'Llanowar Elves', 'Elvish Mystic', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const le = H.put('me:Llanowar Elves', 'graveyard'); const em = H.put('me:Elvish Mystic'), go = H.put('me:Gray Ogre');
+  g.pilot.wantsOptional = () => true;
+  H.cast('me:Resplendent Marshal');
+  check('Llanowar Elves exiled', le.zone === 'exile', [le.zone, H.log(/Marshal|exile/i, 6)]);
+  check('Elvish Mystic +1/+1 counter; Gray Ogre none', (em.counters || {})['+1/+1'] === 1 && !((go.counters || {})['+1/+1']), [em.counters, go.counters, H.log(/counter/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
