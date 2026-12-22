@@ -17103,6 +17103,14 @@ function gyReturn(g, e, ctx) {
     g.move(pk, 'battlefield'); if (pk.zone !== 'battlefield') return false;
     g.note(`    ${pk.def.name} onto the battlefield instead of into the hand`); ctx.last = [pk]; return true;
   }
+  if (rd.form === 'revealed_named') {   // c5 (Wood Sage, read/reanimate.js): the revealed cards with the chosen name, into the hand
+    if (ctx.announcing) return false;
+    const nm = ctx.chosenName || (ctx.src && ctx.src.chosenName);
+    const cs = (ctx.revealed || []).filter(o => o && o.zone === 'library' && g.you.library.includes(o) && nm && o.def && (o.def.name === nm || o.def.frontName === nm));
+    for (const o of cs) g.move(o, 'hand');
+    g.note(`    ${cs.length ? cs.map(o => o.def.name).join(', ') + ' into the hand' : 'no revealed card is named ' + (nm || '(no name)')}`);
+    return cs.length > 0;
+  }
   if (rd.form === 'exchange_zones') {   // T326 (Harness Infinity, Morality Shift: read/reanimate.js): the two zones swap at once
     if (ctx.announcing) return false;
     const [z1, z2] = rd.z, a1 = g.you[z1].filter(o => o !== ctx.src), a2 = g.you[z2].filter(o => o !== ctx.src);

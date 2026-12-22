@@ -434,6 +434,9 @@ function classify(e, rd, w0, at, a, def) {
     if (i >= 0) for (const x of L.slice(i + 1, i + 3)) if (x && (x.op === 'lose_life' || x.op === 'draw')) claim(x);
     return set('top_each_lose_hand', { pub: true });
   }
+  // c5 (Wood Sage): "reveal the top four cards of your library and put all of them with that name into your hand": the put is the
+  // effect filed after it (read/reanimate.js revealed_named)
+  if (/^reveal the top (\w+) cards of your library and put all of them with that name into your hand$/.test(w)) { const L = listOf(a && a.effects, []), nx = L[L.indexOf(e) + 1]; if (nx && nx.op === 'return_from_gy' && /^put all of them with that name into your hand\.?$/i.test(String(nx.text || '').trim())) w = w.replace(/ and put all of them with that name into your hand$/, ''); }
   // c5 (Ambassador K'Ehleyr): "each player reveals the top card of their library, then draws a card" (parley): the draw is the draw filed
   // after it (each player); this is the reveal
   if (/^each player reveals the top card of their library, then draws a card$/.test(w)) { const L = listOf(a && a.effects, []), nx = L[L.indexOf(e) + 1]; if (nx && nx.op === 'draw' && nx.target && nx.target.who === 'each_player') w = 'each player reveals the top card of their library'; }

@@ -95,6 +95,9 @@ const LAND_AURA_GRANTS = /\breturn it to the battlefield\. it'?s an aura enchant
 function read(e, a, def, cl) {
   if (!e || !OPS.has(e.op)) return null;
   const key = keyOf(e, a);
+  // c5 (Wood Sage): "… Reveal the top four cards of your library and put all of them with that name into your hand.": the revealed cards
+  // with the chosen name (effects.js reanimate 'revealed_named'); the mill after it puts the rest away
+  if (e.op === 'return_from_gy' && /^put all of them with that name into your hand\.?$/.test(lc(e.text).trim()) && /\bchoose a creature card name\. reveal the top \w+ cards of your library and put all of them with that name into your hand\. put the rest into your graveyard\b/.test(lc(a && a.text))) return (e.rd = { key, own: lc(e.text).replace(/\.$/, ''), form: 'revealed_named', gy: true, to: 'hand' });
   // c5c34c (Audacious Swap): "If it's a land card, they put it onto the battlefield": the card the owner's exile took, onto that owner's battlefield (effects.js runList)
   if (/^they put it onto the battlefield\.?$/.test(lc(e.text).trim()) && require('./play_from_zone').SWAP_TOP.test(lc((a && a.text) || (def && def.text) || ''))) { e.rd = { key, form: 'by', by: 'owner_swap' }; return e.rd; }
   if (e.rd && e.rd.key === key) return e.rd;

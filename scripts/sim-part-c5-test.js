@@ -5615,5 +5615,20 @@ row("Spin into Myth: op's Hill Giant to the top of op's library; fateseal 2 on o
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log('Wood Sage: {T}: choose a creature card name; reveal the top four; all with that name to your hand, the rest into your graveyard');
+row('Wood Sage: top Gray Ogre, Forest, Gray Ogre, Hill Giant; I name Gray Ogre: both Ogres to hand, Forest and Hill Giant to the graveyard', () => {
+  const H = mk({ me: ['Wood Sage', 'Gray Ogre x2', 'Hill Giant', 'Forest x25'], op: ['Forest x20'], op2: ['Forest x20'] }, { ai: true, cards });
+  const g = H.G('me'), lib = g.you.library; myTurn(H);
+  const ws = H.put('me:Wood Sage');
+  const og = lib.filter(o => o.def.name === 'Gray Ogre'), fo = lib.find(o => o.def.name === 'Forest'), hg = lib.find(o => o.def.name === 'Hill Giant');
+  const top = [og[0], fo, og[1], hg]; for (const o of top.slice().reverse()) { lib.splice(lib.indexOf(o), 1); lib.unshift(o); }
+  g.pilot.chooseCardName = () => 'Gray Ogre';
+  H.activate('me:Wood Sage', 0); H.settle();
+  check('both Gray Ogres in hand', og.every(o => o.zone === 'hand'), [og.map(o => o.zone), H.log(/Wood Sage|reveal|hand|graveyard/, 8)]);
+  check('Forest and Hill Giant in the graveyard', fo.zone === 'graveyard' && hg.zone === 'graveyard', [fo.zone, hg.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
