@@ -2137,6 +2137,8 @@ function makePilot(options) {
         const ok = types.filter(t => id.includes(col[t]));
         return (ok.length ? ok : types).slice().sort((a, b) => n(a) - n(b))[0];
       }
+      // T326 (Shimmer, "each land of the chosen type has phasing"): the type the opponents' lands have most, net of ours
+      if (ctx && ctx.phase) { const all = g.table ? g.table.games.filter(h => !h.eliminated) : [g]; const n = t => all.reduce((s, h) => s + (h === g ? -1.5 : 1) * h.bf.filter(o => h.isLandObj(o) && F.hasSub(h, o, t)).length, 0); return types.slice().sort((a, b) => n(b) - n(a))[0]; }
       // T326 (Traveler's Cloak, "landwalk of the chosen type"): the type the opponents' lands have most
       if (ctx && ctx.walk) { const opps = g.table ? g.table.games.filter(h => h !== g && !h.eliminated) : []; const n = t => opps.reduce((s, h) => s + h.bf.filter(o => h.isLandObj(o) && F.hasSub(h, o, t)).length, 0); return types.slice().sort((a, b) => n(b) - n(a))[0]; }
       if (!land) return types[0];

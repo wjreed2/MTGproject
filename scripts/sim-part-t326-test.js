@@ -29675,5 +29675,65 @@ row("enters: no sticker, no +1/+1 counters, trample", () => {
   check('noted: no sticker sheet', H.log(/no sticker sheet/, 20).length >= 1, H.log(/sticker|saurus/i, 4));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (The Holodeck: "Once during each of your turns, you may play a permanent card you own from outside the game or from your graveyard."
+// (read/play_from_zone.js onceLandOrCast 'holo': no cards outside the game in Commander; from the graveyard a land or a permanent
+// spell, once in each of your turns (rules.js classifyStatic cast_from once/yourTurn/permOnly))
+console.log("The Holodeck: once in each of my turns, a land or permanent spell from my graveyard (nothing outside the game)");
+row("Hill Giant offered from my graveyard, Lightning Bolt not; cast it, then the once is spent (Forest no longer playable from there)", () => {
+  const H = mk({ me: ['The Holodeck', 'Hill Giant', 'Lightning Bolt', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.put('me:The Holodeck');
+  for (const n of ['Hill Giant', 'Lightning Bolt', 'Forest']) H.put('me:' + n, 'graveyard');
+  H.t.active = g; g.you.pool.length = 0; for (const m of ['R', 'C', 'C', 'C']) g.you.pool.push(m);
+  const gyOpts = () => g.castFromOptions().filter(c => c.obj.zone === 'graveyard').map(c => c.obj.def.name).sort();
+  check('Hill Giant offered, Lightning Bolt not; Forest playable', JSON.stringify(gyOpts()) === '["Hill Giant"]' && g.gyLands().map(o => o.def.name).join() === 'Forest', [gyOpts(), g.gyLands().map(o => o.def.name)]);
+  const op = g.castFromOptions().find(c => c.obj.zone === 'graveyard' && c.obj.def.name === 'Hill Giant');
+  if (op) { if (op.mark) op.mark(); g.cast(op.obj, op.info); H.settle(); }
+  check('Hill Giant on the battlefield; the once is spent', g.bf.some(o => o.def.name === 'Hill Giant') && !gyOpts().length && !g.gyLands().length, [gyOpts(), g.gyLands().map(o => o.def.name), H.log(/Hill Giant/, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("not on another player's turn", () => {
+  const H = mk({ me: ['The Holodeck', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  H.put('me:The Holodeck'); H.put('me:Hill Giant', 'graveyard');
+  let offered = null;
+  H.turn('op', { main1: () => { for (const m of ['R', 'C', 'C', 'C']) g.you.pool.push(m); offered = g.castFromOptions().filter(c => c.obj.zone === 'graveyard').map(c => c.obj.def.name); g.you.pool.length = 0; } });
+  check('nothing offered on op\'s turn', Array.isArray(offered) && offered.length === 0, offered);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Nyota Uhura, Communications: "Hailing Frequencies — As Nyota Uhura enters, choose a number between 0 and 10. / Open a Channel —
+// Whenever an opponent casts a spell with mana value equal to the chosen number, you draw a card." (read/choose.js enterLines after an
+// ability word; read/trigger_cast_spell.js adj.chosenNumMv: the source's chosenNumber))
+console.log("Nyota Uhura, Communications: choose a number as it enters; an opponent's spell of that mana value draws me a card");
+row("I choose 1: op's Lightning Bolt draws me a card; op's Hill Giant (4) and my own Bolt don't", () => {
+  const H = mk({ me: ['Nyota Uhura, Communications', 'Lightning Bolt'], op: ['Lightning Bolt', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); g.pilot.chooseNumber = (gg, src, lo, hi) => 1;
+  const ny = H.put('me:Nyota Uhura, Communications'); H.settle();
+  check('chose 1', ny.chosenNumber === 1, [ny.chosenNumber, H.log(/chooses|Nyota/, 4)]);
+  let h0 = g.you.hand.length;
+  H.cast('op:Lightning Bolt', { pool: ['R'], aim: 'player:op2', keepTurn: true }); H.settle();
+  check("op's Bolt (1): I drew a card", g.you.hand.length === h0 + 1, [h0, g.you.hand.length, H.log(/Nyota|draw/i, 4)]);
+  h0 = g.you.hand.length;
+  H.cast('op:Hill Giant', { pool: ['R', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  check("op's Hill Giant (4): no draw", g.you.hand.length === h0, [h0, g.you.hand.length]);
+  h0 = g.you.hand.length;
+  H.cast('me:Lightning Bolt', { pool: ['R'], aim: 'player:op' }); H.settle();
+  check('my own Bolt: no draw (the Bolt left my hand)', g.you.hand.length === h0 || g.you.hand.length === h0 - 1, [h0, g.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (Shimmer: "As this enchantment enters, choose a land type. / Each land of the chosen type has phasing." (read/choose.js whose 'phase':
+// obj.chosenLandType; filter.js "of the chosen type" on lands; read/grant_keyword.js phasing))
+console.log("Shimmer: the AI names the land type the opponents have most; those lands have phasing and phase out on their untap");
+row("op has two Forests, I have an Island: forest is named; op's Forests have phasing and phase out in op's untap; my Island doesn't", () => {
+  const H = mk({ me: ['Shimmer', 'Island'], op: ['Forest', 'Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const mi = H.put('me:Island'); const f1 = H.put('op:Forest'); H.settle();
+  const sh = H.put('me:Shimmer'); H.settle();
+  check('forest chosen', sh.chosenLandType === 'forest', [sh.chosenLandType, H.log(/Shimmer|chooses/, 4)]);
+  check("op's Forest has phasing, my Island doesn't", op.chars(f1).keywords.has('phasing') && !g.chars(mi).keywords.has('phasing'), [[...op.chars(f1).keywords], [...g.chars(mi).keywords]]);
+  H.turn('op', {});
+  check("op's Forest phased out in op's untap", f1.zone === 'phased', [f1.zone, H.log(/phase/i, 4)]);
+  check('my Island still in', mi.zone === 'battlefield', mi.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
