@@ -7434,6 +7434,12 @@ const OPS = {
           if (k) { pc[k]--; g.note(`    removes a ${k} counter from ${h.name}`); } else if (h.you.poison > 0) { h.you.poison--; g.note(`    removes a poison counter from ${h.name}`); } else return false;
           h.dirty(); return true;
         }
+        if (typeof rd.n === 'number' && rd.n > 1) {   // c5 (Price of Betrayal): up to N of their counters (energy, experience, …), never poison
+          let left = rd.n;
+          for (const k of Object.keys(pc)) while (left > 0 && pc[k] > 0) { pc[k]--; left--; did = true; }
+          if (did) { h.dirty(); g.note(`    removes ${rd.n - left} counter${rd.n - left === 1 ? '' : 's'} from ${h.name}`); }
+          return did;
+        }
         for (const k of Object.keys(pc)) if (pc[k] > 0) { pc[k] = 0; did = true; }
         if (h.you.poison > 0) { h.you.poison = 0; did = true; }
         h.dirty(); g.note(`    ${h.name} loses all counters`); return did;

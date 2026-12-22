@@ -4422,5 +4422,22 @@ row("Favor of the Mighty: my Craw Wurm (6) has protection, op's Hill Giant (4) n
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Price of Betrayal: remove up to five counters from target artifact, creature, planeswalker, or opponent");
+row("Price of Betrayal: op's Hill Giant with seven +1/+1 counters: five removed (two left)", () => {
+  const H = mk({ me: ['Price of Betrayal', 'Swamp x20'], op: ['Hill Giant', 'Forest x20'], op2: [] }, { ai: true, cards });
+  const hg = H.put('op:Hill Giant'); hg.counters = { '+1/+1': 7 }; myTurn(H);
+  H.cast('me:Price of Betrayal', { pool: ['B'], aim: 'op:Hill Giant' }); H.settle();
+  check('two left', (hg.counters['+1/+1'] || 0) === 2, [hg.counters, H.log(/Betrayal|counter/, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Price of Betrayal: no permanent with counters; op has three experience and two poison counters: the experience go, the poison stays", () => {
+  const H = mk({ me: ['Price of Betrayal', 'Swamp x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
+  const op = H.G('op'); op.you.pcounters = { experience: 3 }; op.you.poison = 2; myTurn(H);
+  H.cast('me:Price of Betrayal', { pool: ['B'] }); H.settle();
+  check('experience 0, poison 2', (op.you.pcounters.experience || 0) === 0 && op.you.poison === 2, [op.you.pcounters, op.you.poison, H.log(/Betrayal|counter|targeting/, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
