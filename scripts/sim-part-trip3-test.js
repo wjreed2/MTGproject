@@ -6001,6 +6001,36 @@ row('Razor Rings: op\'s Gray Ogre (2/2) attacks me: 4 damage kills it and I gain
   check('the Ogre died, I gained 2', og.zone === 'graveyard' && g.you.life === l0 + 2, [og.zone, g.you.life - l0, H.log(/Razor|damage|life/i, 6)]);
   check('no gaps', !H.skips().length, H.skips());
 });
+row('Simulacrum: op\'s Lightning Bolt hits me for 3; I gain 3 and Simulacrum deals 3 to my Gray Ogre', () => {
+  const H = mk({ me: ['Simulacrum', 'Gray Ogre', 'Plains x10'], op: ['Lightning Bolt', 'Forest x10'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  const og = H.put('me:Gray Ogre');
+  H.put('op:Lightning Bolt', 'hand'); H.cast('op:Lightning Bolt', { pool: ['R'], aim: 'player:me', keepTurn: true });
+  const l0 = g.you.life;
+  H.put('me:Simulacrum', 'hand'); H.cast('me:Simulacrum', { pool: ['B', 'C'], aim: og });
+  check('I gained 3; the Ogre died', g.you.life === l0 + 3 && og.zone === 'graveyard', [g.you.life - l0, og.zone, H.log(/Simulacrum|damage|life/i, 6)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Thought Sponge: op drew this turn; it enters with that many +1/+1 counters', () => {
+  const H = mk({ me: ['Thought Sponge', 'Island x10'], op: ['Forest x10'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  H.t.active = g; g.phase = 'main1';
+  op.draw(2); const n = op.you.drawnThisTurn;
+  H.put('me:Thought Sponge', 'hand'); H.cast('me:Thought Sponge', { pool: ['U', 'C', 'C', 'C'] });
+  const t = g.bf.find(o => o.def.name === 'Thought Sponge');
+  check(n + ' +1/+1 counters', n >= 2 && !!t && ((t.counters || {})['+1/+1'] || 0) === n, [n, t && t.counters]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Flame Sweep: 2 damage to each creature except my fliers: my Ornithopter lives; my Gray Ogre, op\'s Ornithopter and Gray Ogre die', () => {
+  const H = mk({ me: ['Flame Sweep', 'Ornithopter', 'Gray Ogre'], op: ['Ornithopter', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  const a = H.put('me:Ornithopter'), b = H.put('me:Gray Ogre'), c = H.put('op:Ornithopter'), d = H.put('op:Gray Ogre');
+  H.put('me:Flame Sweep', 'hand'); H.cast('me:Flame Sweep', { pool: ['R', 'C', 'C'] });
+  check('only my Ornithopter lives', a.zone === 'battlefield' && [b, c, d].every(o => o.zone === 'graveyard'), [a, b, c, d].map(o => o.zone));
+  check('no gaps', !H.skips().length, H.skips());
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
