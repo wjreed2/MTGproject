@@ -516,7 +516,8 @@ function read(e, a, def, done) {
   // c5c34c (Parallel Thoughts): "search your library for seven cards, exile them in a face-down pile, and shuffle that pile. Then shuffle
   // your library.": seven cards of the searcher's choice, exiled face down as this permanent's pile (src.pile, in a random order;
   // effects.js search 'pile'), read by its draw replacement (Game#drawReplaced 'pile_top')
-  if (/^search your library for seven cards, exile them in a face-down pile, and shuffle that pile\. then shuffle your library\.?$/.test(String(own || at || '').trim())) return { key: 'pile7', form: 'pile', n: 7, may: false, to: 'exile' };
+  // (e3 Mangara's Tome: five cards, its {2} ability's next-draw replacement takes from the pile, read/branch.js next_draw_pile)
+  { const pm = /^search your library for (five|seven) cards, exile them in a face-down pile, and shuffle that pile\. then shuffle your library\.?$/.exec(String(own || at || '').trim()) || /^(?:when (?:this artifact|this enchantment|~) enters, )?search your library for (five|seven) cards, exile them in a face-down pile, and shuffle that pile\. then shuffle your library\.?$/.exec(lc(at || '').trim()); if (pm) { const n = pm[1] === 'five' ? 5 : 7; return { key: 'pile' + n, form: 'pile', n, may: false, to: 'exile' }; } }
   // c5c34c (Clarion Ultimatum): "Choose five permanents you control. For each of those permanents, you may search your library for a
   // card with the same name as that permanent. Put those cards onto the battlefield tapped, then shuffle." (effects.js search 'same_names')
   if (/^choose five permanents you control\. for each of those permanents, you may search your library for a card with the same name as that permanent\. put those cards onto the battlefield tapped, then shuffle\.?$/.test(String(at || '').trim())) return { key: 'clarion', form: 'same_names', n: 5, may: true, to: 'battlefield', tapped: true };

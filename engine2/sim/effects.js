@@ -8889,6 +8889,33 @@ const OPS = {
     return peek(g, e, ctx);
   },   // (T344: read at load with its ability, read/reveal.js bid)
   look_at(g, e, ctx) { if (e.rd && e.rd.form === 'apple') return appleOp(g, e, ctx);
+    if (e.rd && e.rd.form === 'portal') {   // e3 (Phyrexian Portal, read/reveal.js)
+      if (ctx.announcing) { chosenPlayer(g, e, ctx); return false; }
+      if (g.you.library.length < e.rd.n) { g.note(`    fewer than ${e.rd.n} cards in the library: nothing happens`); return false; }
+      const tp = chosenPlayer(g, e, ctx), h = tp && tp.opp && !tp.opp.dead ? tp.opp.game : null;
+      if (!h) return false;
+      const top = g.you.library.slice(0, e.rd.n); h.looked && h.looked(top, 'library', g);
+      // the opponent separates them (a person picks one pile; the AI deals them out by value, alternately, so neither pile is the best);
+      // you exile one pile and search the other for a card (the AI keeps the pile with the card it wants most, and takes that card)
+      const val = o => (g.pilot.priority ? g.pilot.priority(g, o) || 0 : 0) * 10 + (o.def.mv || 0);
+      let A = null;
+      if (h.isHuman && h.pilot.chooseCards) A = [].concat(h.pilot.chooseCards(h, top.slice(), top.length, null, `${cardName(ctx)}: the cards of the first pile (the rest are the second)`, { min: 0 }) || []).filter(o => top.includes(o));
+      if (!A) { const s = top.slice().sort((x, y) => val(y) - val(x)); A = s.filter((_, k) => k % 2 === 0); }
+      const B = top.filter(o => !A.includes(o));
+      let keep = null;
+      if (g.isHuman && g.pilot.chooseOption) { const k = g.pilot.chooseOption(g, ['Keep pile 1 (' + A.length + ' cards), exile pile 2', 'Keep pile 2 (' + B.length + ' cards), exile pile 1'], `${cardName(ctx)}: the piles`); keep = /pile 2 \(/.test(String(k)) && !/^Keep pile 1/.test(String(k)) ? B : /^Keep pile 1/.test(String(k)) ? A : null; }
+      if (!keep) { const best = top.slice().sort((x, y) => val(y) - val(x))[0]; keep = B.includes(best) ? B : A; }
+      const gone = keep === A ? B : A;
+      for (const o of gone) { g.move(o, 'exile'); if (o.zone === 'exile') o.faceDown = false; }
+      let pk = null;
+      if (keep.length && g.isHuman && g.pilot.chooseCards) pk = [].concat(g.pilot.chooseCards(g, keep.slice(), 1, 'hand', `${cardName(ctx)}: search the pile for a card`) || []).find(o => keep.includes(o)) || null;
+      if (!pk && keep.length) pk = keep.slice().sort((x, y) => val(y) - val(x))[0];
+      if (pk) g.move(pk, 'hand');
+      g.shuffle(g.you.library);
+      g.note(`    ${h.name} separates the top ${top.length} into piles of ${A.length} and ${B.length}; ${gone.length} exiled${pk ? ', one card to hand' : ''}, the rest shuffled in`);
+      ctx.prevDid = true;
+      return true;
+    }
     if (e.rd && e.rd.form === 'top_split') {   // T326 (Zimone's Experiment; read/reveal.js): up to k of the two kinds revealed, the rest to the bottom at random, one kind onto the battlefield tapped, the other to hand
       const rd = e.rd, top = g.you.library.slice(0, rd.n); g.looked(top, 'library', g);
       // (the AI takes one of each kind in turn, the battlefield's first, the costliest first)
@@ -8955,6 +8982,7 @@ const OPS = {
     const rd = RD_TF.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || e.text || '' }, ctx.src && (ctx.src.frontDef || ctx.src.def));
     const src = ctx.src;
     if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'transform_flip not read: ' + String(rd.unread).slice(0, 80));
+    if (rd.form === 'licid') return licidBecome(g, ctx, rd);   // e3 (Dominating Licid, read/transform_flip.js): change_type's licid
     if (rd.afterMay && ctx.prevDid === false && !ctx.announcing) return false;   // T41: "you may remove those counters and transform it": the removal (asked) was declined
     // T326 (Vesuvan Shapeshifter, read/transform_flip.js 'face_down'): this permanent turned face down (Game#turnFaceDown), if you choose
     if (rd.form === 'face_down' && rd.upkeepSelf) { if (ctx.announcing) return false; if (!src || src.zone !== 'battlefield' || src.faceDown) return false;
@@ -13228,14 +13256,7 @@ const OPS = {
     // trip3 (Tempting Licid, read/change_type.js 'licid'): the creature becomes its Aura form (cards.js licidForm); the attach after it
     // puts it on the target (an Aura on nothing goes to the graveyard, 704.5m)
     { const rd = RD_SHAPE.read(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def);
-      if (rd.form === 'licid') {
-        if (ctx.announcing) return false;
-        const o = ctx.src; if (!o || o.zone !== 'battlefield' || o.def.licid) return false;
-        const af = require('./cards').licidForm(o.def, ctx.rec && ctx.rec.a, rd.endCost); if (!af) return false;
-        o.def = af; o.ts = require('./blank').stamp(g); (o.home || g).dirty();
-        g.note(`    ${af.name} becomes an Aura enchantment with enchant creature`);
-        return true;
-      } }
+      if (rd.form === 'licid') return licidBecome(g, ctx, rd); }
     if (RD_SHAPE.read(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def).form === 'unsuspect') {
       if (ctx.announcing) return false;
       const o = (ctx.src && ctx.src.def && ctx.src.def.isAura && ctx.src.attachedTo) || (ctx.last || []).find(x => x && x.def && x.zone === 'battlefield');
@@ -15901,6 +15922,17 @@ function exilePermanents(g, e, ctx, rd, f) {
   const e1 = air && rd.spare && e.target && e.target.object && /^all other creatures than the chosen one$/i.test(String(e.target.object.text || '')) ? Object.assign({}, e, { target: Object.assign({}, e.target, { object: Object.assign({}, e.target.object, { text: null, other: false }) }) }) : e;
   const did = removal(g, e1, ctx, (o, h) => {
     if (o === spare) return;
+    // e3 (Tawnos's Coffin, read/exile.js rd.coffin): its Auras exiled with it, its counters noted, all of it this source's (src.coffinRec)
+    if (rd.coffin && !blink) {
+      const counters = Object.assign({}, o.counters || {}), auras = g.bf.concat(g.foreignBf()).filter(x => x.attachedTo === o && x.def.isAura);
+      const hh = h && h !== g ? h : g;
+      hh.move(o, 'exile', opts); if (o.zone !== 'exile') return;
+      (ctx.exiled = ctx.exiled || []).push(o);
+      const gone = []; for (const w of auras) { const wh = w.home && w.home !== g ? w.home : g; wh.move(w, 'exile'); if (w.zone === 'exile') gone.push(w); }
+      if (ctx.src) ctx.src.coffinRec = { card: o, counters, auras: gone };
+      g.note(`    ${o.def.name} exiled${gone.length ? ' with ' + gone.map(x => x.def.name).join(', ') : ''}${Object.keys(counters).length ? '; counters noted: ' + Object.entries(counters).map(([k, n]) => n + ' ' + k).join(', ') : ''}`);
+      return;
+    }
     if (rd.ifFought) { const oh = o.home || g, k = oh.table ? oh.table.turnId() : oh.turnKey; if (!(o.attackedKey === oh.turnKey || o.blockingKey === k)) { g.note(`    ${o.def.name} didn't attack or block this turn: not exiled`); return; } }   // T326 (Vizier of Deferment)
     const hh = h && h !== g ? h : g;
     if (hh.move(o, 'exile', opts) || o.zone === 'exile') { if (rd.faceDown && o.zone === 'exile') o.exiledFaceDown = true; (ctx.exiled = ctx.exiled || []).push(o); } else ownCard(o);
@@ -17513,6 +17545,16 @@ function holderOf(g, o, zone) {
  *  player's card comes onto your battlefield through Game#borrow), or its owner's hand / library (400.3). Returns the object on
  *  the battlefield / in the zone, or null. */
 /** putBack0, with "… transformed" (rd.transformed, 712.14a): a double-faced card comes onto the battlefield with its back face up. */
+/** trip3 (Tempting Licid, read/change_type.js 'licid'; e3 Dominating Licid, read/transform_flip.js 'licid'): the creature becomes its
+ *  Aura form (cards.js licidForm); the attach after it puts it on the target (an Aura on nothing goes to the graveyard, 704.5m). */
+function licidBecome(g, ctx, rd) {
+  if (ctx.announcing) return false;
+  const o = ctx.src; if (!o || o.zone !== 'battlefield' || o.def.licid) return false;
+  const af = require('./cards').licidForm(o.def, ctx.rec && ctx.rec.a, rd.endCost); if (!af) return false;
+  o.def = af; o.ts = require('./blank').stamp(g); (o.home || g).dirty();
+  g.note(`    ${af.name} becomes an Aura enchantment with enchant creature`);
+  return true;
+}
 /** Assimilate's type change (701.x): a Borg artifact creature that loses all other creature types (this object, while it stays:
  *  formBase is its own card again when it leaves, Game#move). */
 function borgify(p) {
@@ -17740,6 +17782,23 @@ function gyReturn(g, e, ctx) {
     (c.gained = c.gained || []).push({ event: 'deal_combat_damage', rec, until: null, entry: c.bfEntries || 0, by: g, ts: BLANK_STAMP(g) });
     g.dirty(); ctx.last = [c];
     return true;
+  }
+  if (rd.form === 'coffin_ret') {   // e3 (Tawnos's Coffin; read/reanimate.js): the exiled card tapped with its noted counters, then its Auras on it
+    if (ctx.announcing) return false;
+    const rec = ctx.src && ctx.src.coffinRec; if (!rec) return false;
+    ctx.src.coffinRec = null;
+    const o = rec.card; if (!o || o.zone !== 'exile') return false;
+    const owner = holderOf(g, o, 'exile') || o.home || g;
+    const ctrs = Object.keys(rec.counters || {}).length ? { putCounters: Object.assign({}, rec.counters) } : undefined;
+    const p = putBack(g, o, owner, { to: 'battlefield', tapped: true, control: 'owner' }, ctx, ctrs);
+    if (!p) return false;
+    for (const w of rec.auras || []) {
+      if (w.zone !== 'exile') continue;
+      const wo = holderOf(g, w, 'exile') || w.home || g;
+      ctx.returnedCreature = p;
+      putBack(g, w, wo, { to: 'battlefield', control: 'owner', attachedTo: 'that creature' }, ctx);
+    }
+    ctx.last = [p]; return true;
   }
   if (rd.form === 'manifest_looked') {   // e3 (Write into Being; read/reanimate.js): of the two looked at, one manifested, the other on top or bottom
     if (ctx.announcing) return false;
@@ -22449,6 +22508,14 @@ function runList0(g, list, ctx) {
     // put all but one … on the bottom … in a random order, then draw a card": Game#draw does all three (nd.dig: X); the tuck and the
     // draw filed after the look are that replacement's
     if (e.rdCond === 'next_draw_dig_part') continue;
+    // e3 (Mangara's Tome; read/branch.js next_draw_pile): the next draw this turn is replaced by the top card of this source's pile into the hand
+    if (e.condition && e.rdCond === 'next_draw_pile') {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      (g.nextDrawReps = g.nextDrawReps || []).push({ turn: g.table ? g.table.turnId() : g.turnKey, e, src: ctx.src, abilityText: ctx.abilityText, pile: ctx.src });
+      g.note(`    the next time ${g.name} would draw a card this turn, they put the top card of the exiled pile into its owner's hand instead`);
+      ctx.prevDid = true; any = true;
+      continue;
+    }
     if (e.condition && e.rdCond === 'next_draw_dig') {
       if (ctx.announcing) { ctx.prevDid = false; continue; }
       const x = Math.max(1, +ctx.x || 0);

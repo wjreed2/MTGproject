@@ -2179,6 +2179,8 @@ function parse(def) {
         if (read(e.condition).k === 'next_draw_they' && !e.rdCond && e.op === 'exile') { try { Object.defineProperty(e, 'rdCond', { value: 'next_draw_they', enumerable: false, configurable: true, writable: true }); } catch (_) {} }   // T326 (Urabrask)
         if (read(e.condition).k === 'next_draw_dig' && !e.rdCond && e.op === 'look_at' && effs[i + 1] && effs[i + 1].op === 'tuck' && effs[i + 2] && effs[i + 2].op === 'draw' && ab && lc(ab.text).includes(DIG_WORDS)) {
           try { for (const [x, k] of [[e, 'next_draw_dig'], [effs[i + 1], 'next_draw_dig_part'], [effs[i + 2], 'next_draw_dig_part']]) Object.defineProperty(x, 'rdCond', { value: k, enumerable: false, configurable: true, writable: true }); } catch (_) {} }
+        // e3 (Mangara's Tome): "… instead put the top card of the exiled pile into its owner's hand": the pile's top card (effects.js next_draw_pile)
+        if (read(e.condition).k === 'next_draw_dig' && !e.rdCond && e.op === 'bounce' && /\bput the top card of the exiled pile into its owner'?s hand\b/i.test(String(e.text || (ab && ab.text) || ''))) { try { Object.defineProperty(e, 'rdCond', { value: 'next_draw_pile', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
         if (read(e.condition).k === 'next_draw' && !e.rdCond && NEXT_DRAW_OPS.has(e.op)) { try { Object.defineProperty(e, 'rdCond', { value: 'next_draw', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
         // T158: "Any player may activate this ability [but only during …]" filed as the effect's condition (Armageddon Clock): who
         // may activate it and when (read/any_activate.js, Game#activatable), read when that reader finds the ability it is about

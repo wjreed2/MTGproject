@@ -102,6 +102,10 @@ function branchCond(a, e) { let hit = null; const walk = es => { for (const x of
 function readOne(e, a, def) {
   const t = (a.text || '').length;
   const own = norm(e.text || '', def), whole = lc(a.text || '');
+  // e3 (Dominating Licid): the Licid line filed as a transform_flip: read/change_type.js 'licid', the same (effects.js transform_flip
+  // hands it to change_type's licid; read/attach.js licid the attach)
+  { const lm = a.kind === 'activated' && /^this creature loses this ability and becomes an aura enchantment with enchant creature\.?$/i.test(String(e.text || '').trim()) && /^(?:(?:\{[^}]+\})+(?:, ?\{[^}]+\})*: )?this creature loses this ability and becomes an aura enchantment with enchant creature\. attach it to target creature\. you may pay ((?:\{[0-9wubrgc]\})+) to end this effect\.?$/.exec(whole.trim());
+    if (lm) return { form: 'licid', endCost: lm[1].toUpperCase(), _t: t }; }
   // trip3 (meld, 701.42): "[then] meld them into <name>." after "exile them", with "you both own and control" in the ability: the pair is
   // exiled and melded into one permanent (effects.js transform_flip 'meld', Game#meld); the exile before it is this one's (claimed)
   { const mm = /^(?:then )?meld them into (.+?)\.?$/i.exec(String(e.text || '').trim());

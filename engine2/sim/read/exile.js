@@ -804,6 +804,12 @@ function classify(e, rd, w, at, def, a) {
     if (re.test(w) && def && def.isPermanent !== false) return set('self_to_opp'); }
   // permanents on the battlefield
   const blinkWords = /\breturn (?:it|that card|those cards|them|the exiled cards?)\b[^.]*\bto the battlefield\b/.test(w);
+  // e3 (Tawnos's Coffin): "Exile target creature and all Auras attached to it. Note the number and kind of counters that were on that
+  // creature. When this artifact leaves the battlefield or becomes untapped, return that exiled card …": the creature (its target) with
+  // its Auras, its counters noted (effects.js exilePermanents rd.coffin: src.coffinRec); the Aura sentence is that one's
+  { const cof = /\bexile target creature and all auras attached to it\. note the number and kind of counters that were on that creature\. when this artifact leaves the battlefield or becomes untapped, return that exiled card to the battlefield under its owner'?s control tapped with the noted number and kind of counters on it\. if you do, return the other exiled cards to the battlefield under their owner'?s control attached to that permanent\b/.test(lc((def && def.text) || ''));
+    if (cof && /^and all auras attached to it\. note the number and kind of counters that were on that creature$/.test(w)) { rd.by = 'exile'; return set('by'); }
+    if (cof && !w && a && a.kind === 'activated' && e.target && e.target.object) rd.coffin = true; }
   // e3 (The Best of Both Worlds): "Exile the Borg assimilated with this Saga, then return it …": the permanent this source assimilated
   // (o.assimWith, effects.js gain_control rd.borg)
   if (/^exile the borg assimilated with (?:this saga|~), then return it to the battlefield under its owner'?s control$/.test(w)) return set('permanent', { blinkWords, anaphor: 'assimWith', targets: false, theirs: false, thatPlayer: false, xTargets: false });

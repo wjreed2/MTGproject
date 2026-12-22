@@ -4755,6 +4755,79 @@ row('Ensign Pavel Chekov: enters with Forest, Island, Plains: op exiles 3 (Bolt,
   check('I play the Mountain from exile', g.bf.some(x => x.def.name === 'Mountain'), [ok, H.bf('me'), H.log(/Mountain/, 4)]);
   check('no gaps', !H.skips().length, H.skips());
 });
+row('Mangara\'s Tome: enters: five cards exiled face down in a pile; {2}: the next draw this turn is the pile\'s top card instead', () => {
+  const H = mk({ me: ['Mangara\'s Tome', 'Lightning Bolt', 'Gray Ogre', 'Grizzly Bears', 'Craw Wurm', 'Island', 'Forest', 'Mountain'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  const tome = H.put('me:Mangara\'s Tome'); H.settle();
+  const pile = (tome.pile || []).slice();
+  check('five cards exiled face down as its pile', pile.length === 5 && pile.every(o => o.zone === 'exile' && o.faceDown) && pile.every(o => !g.you.library.includes(o)), [pile.length, pile.map(o => [o.zone, o.faceDown]), H.log(/Tome|pile|search/i, 4)]);
+  const top = pile[0], h0 = g.you.hand.length;
+  const ok = H.activate('me:Mangara\'s Tome', 0, { pool: ['C', 'C'] });
+  check('{2} activated', !!ok, H.log(/Tome|next time/i, 4));
+  g.draw(1);
+  check('the draw was the pile\'s top card, into hand face up', top.zone === 'hand' && !top.faceDown && g.you.hand.length === h0 + 1 && tome.pile.length === 4, [top.zone, g.you.hand.length - h0, tome.pile.length, H.log(/Tome|draw/i, 4)]);
+  const h1 = g.you.hand.length, lib1 = g.you.library.length;
+  g.draw(1);
+  check('the next draw is an ordinary one (from the library)', g.you.hand.length === h1 + 1 && g.you.library.length === lib1 - 1 && tome.pile.length === 4, [g.you.hand.length - h1, lib1 - g.you.library.length, tome.pile.length]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Phyrexian Portal: {3}: op separates my top ten into two piles; I exile one and take a card from the other; the rest shuffled in', () => {
+  const H = mk({ me: ['Phyrexian Portal', 'Lightning Bolt', 'Gray Ogre', 'Grizzly Bears', 'Craw Wurm', 'Island', 'Forest', 'Mountain', 'Plains', 'Swamp', 'Divination', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  H.put('me:Phyrexian Portal');
+  const lib0 = g.you.library.length, ex0 = g.you.exile.length, h0 = g.you.hand.length;
+  const ok = H.activate('me:Phyrexian Portal', 0, { pool: ['C', 'C', 'C'] });
+  const exiled = g.you.exile.length - ex0, got = g.you.hand.length - h0;
+  check('activated', !!ok, H.log(/Portal|pile/i, 4));
+  check('one pile (5) exiled, one card to hand, four shuffled back', exiled === 5 && got === 1 && g.you.library.length === lib0 - 6, [exiled, got, lib0 - g.you.library.length, H.log(/Portal|pile|separates/i, 4)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Phyrexian Portal: fewer than ten cards in my library: nothing happens', () => {
+  const H = mk({ me: ['Phyrexian Portal', 'Lightning Bolt', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  H.t.active = g; g.phase = 'main1';
+  H.put('me:Phyrexian Portal');
+  while (g.you.library.length > 5) g.move(g.you.library[0], 'graveyard');
+  const lib0 = g.you.library.length, h0 = g.you.hand.length;
+  H.activate('me:Phyrexian Portal', 0, { pool: ['C', 'C', 'C'] });
+  check('library and hand unchanged', g.you.library.length === lib0 && g.you.hand.length === h0, [lib0, g.you.library.length, H.log(/Portal|fewer/i, 3)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Dominating Licid: {1}{U}{U}, {T}: an Aura on op\'s Hill Giant: I control it; {U} ends it: op gets it back', () => {
+  const H = mk({ me: ['Dominating Licid', 'Island x3'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const L = H.put('me:Dominating Licid'), hg = H.put('op:Hill Giant');
+  check('activated ({1}{U}{U}, {T}) at op\'s Hill Giant', H.activate('me:Dominating Licid', 0, { aim: hg, pool: ['U', 'U', 'C'] }) === true, H.log(/Licid|Aura|control/i, 4));
+  H.settle();
+  const mine = g.bf.find(x => x.def.name === 'Hill Giant');
+  check('an Aura enchantment, not a creature, without the ability', L.def.isAura && !g.isCreature(L) && L.def.activated.length === 0, [[...L.def.types], L.def.activated.length]);
+  check('I control the Hill Giant', !!mine && !o.bf.some(x => x.def.name === 'Hill Giant'), [H.bf('me'), H.bf('op')]);
+  g.you.pool.push('U');
+  check('pay {U} to end it: a creature again, unattached', g.licidEnd(L) === true && g.isCreature(L) && !L.attachedTo, [L.attachedTo && L.attachedTo.def.name, g.isCreature(L)]);
+  H.settle();
+  check('the Hill Giant is op\'s again', o.bf.some(x => x.def.name === 'Hill Giant') && !g.bf.some(x => x.def.name === 'Hill Giant'), [H.bf('me'), H.bf('op')]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Tawnos\'s Coffin: exiles op\'s Hill Giant with its Aura, counters noted; kept tapped; leaves: the Giant returns tapped with its counter and the Aura on it', () => {
+  const H = mk({ me: ['Tawnos\'s Coffin'], op: ['Hill Giant', 'Holy Strength'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.t.active = g; g.phase = 'main1';
+  const cof = H.put('me:Tawnos\'s Coffin'), hg = H.put('op:Hill Giant'), hs = H.put('op:Holy Strength');
+  hs.attachedTo = hg; o.addCounter(hg, '+1/+1', 1); o.dirty();
+  check('activated at the Hill Giant', H.activate('me:Tawnos\'s Coffin', 0, { aim: hg, pool: ['C', 'C', 'C'] }) === true, H.log(/Coffin|exile/i, 4));
+  H.settle();
+  check('the Hill Giant and Holy Strength are exiled', hg.zone === 'exile' && hs.zone === 'exile', [hg.zone, hs.zone, H.log(/Coffin|exile/i, 4)]);
+  check('the counter is noted', !!cof.coffinRec && cof.coffinRec.counters['+1/+1'] === 1, cof.coffinRec && cof.coffinRec.counters);
+  check('the pilot keeps the Coffin tapped', cof.tapped && g.pilot.chooseKeepTapped(g, cof) === true, [cof.tapped]);
+  g.move(cof, 'graveyard'); H.settle();
+  const back = o.bf.find(x => x.def.name === 'Hill Giant');
+  check('the Hill Giant is op\'s again, tapped, with its +1/+1 counter', !!back && back.tapped && (back.counters || {})['+1/+1'] === 1, back ? [back.tapped, back.counters] : [H.bf('op'), H.log(/Coffin|return|Hill Giant/i, 6)]);
+  const aura = o.bf.find(x => x.def.name === 'Holy Strength');
+  check('Holy Strength is on it again (5/6 with the counter)', !!aura && !!back && aura.attachedTo === back && o.chars(back).power === 5 && o.chars(back).toughness === 6, aura ? [aura.attachedTo && aura.attachedTo.def.name, back && [o.chars(back).power, o.chars(back).toughness]] : H.bf('op'));
+  check('no gaps', !H.skips().length, H.skips());
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

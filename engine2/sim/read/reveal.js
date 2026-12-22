@@ -169,6 +169,15 @@ function read(e, a, def, cl) {
       const effs = (a && a.effects) || [], i = effs.indexOf(e), rest = effs.slice(i + 1);
       if (rest.length && rest.every(x => x && (x.op === 'draw' || x.op === 'mill'))) { for (const x of rest) claim(x);
         rd.form = 'piles_down'; rd.who = 'opp_picks'; rd.n = ({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 })[pm[1]] || +pm[1]; return rd; } } }
+  // e3 (Phyrexian Portal): "If your library has ten or more cards in it, target opponent looks at the top ten cards of your library and
+  // separates them into two face-down piles. Exile one of those piles. Search the other pile for a card, put it into your hand, then
+  // shuffle the rest of that pile into your library.": all of it (effects.js look_at 'portal'; the library-size condition is checked
+  // there); the exile and the search are its words
+  if (e.op === 'look_at' && /^target opponent looks at the top ten cards of your library and separates them into two face-down piles$/.test(words) && /^(?:\{[^}]+\}: )?if your library has ten or more cards in it, target opponent looks at the top ten cards of your library and separates them into two face-down piles\. exile one of those piles\. search the other pile for a card, put it into your hand, then shuffle the rest of that pile into your library\.?$/.test(lc((a && a.text) || '').trim()) && e.target && e.target.who === 'target_opponent') {
+    const L = listOf(a && a.effects, []), i = L.indexOf(e);
+    if (i >= 0) for (const x of L.slice(i + 1)) if (x && (x.op === 'exile' || x.op === 'search_library')) claim(x);
+    rd.form = 'portal'; rd.pub = false; rd.n = 10; rd.condRead = true; return rd;
+  }
   // T326 (Fortune's Favor): "Target opponent looks at the top four cards of your library and separates them into a face-down pile and a
   // face-up pile. Put one pile into your hand and the other into your graveyard.": Sauron's Ransom's piles with a target opponent
   // (effects.js downPiles 'target_opponent', chosenPlayer); the hand and graveyard steps after it are its words (claimed)

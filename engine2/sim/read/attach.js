@@ -45,8 +45,8 @@ function readWords(s, def, a) {
   // a Licid becomes an Aura and attaches itself (change of type and a cost to end it): not read here
   if (a && /\bloses this ability and becomes an aura\b|\bto end this effect\b/.test(lc(a.text))) {
     // trip3 (Tempting Licid): read/change_type.js reads the Licid line; the attach onto the ability's target is its (effects.js 'licid')
-    const ct = (a.effects || []).find(x => x && x.op === 'change_type');
-    return ct && (require('./change_type').read(ct, a, def) || {}).form === 'licid' && /^attach it to target creature$/.test(s) ? { form: 'licid' } : null;
+    const ct = (a.effects || []).find(x => x && (x.op === 'change_type' || x.op === 'transform_flip'));   // (e3 Dominating Licid: filed as a transform_flip)
+    return ct && (require(ct.op === 'change_type' ? './change_type' : './transform_flip').read(ct, a, def) || {}).form === 'licid' && /^attach it to target creature(?:\. you may pay (?:\{[0-9wubrgc]\})+ to end this effect)?\.?$/.test(s) ? { form: 'licid' } : null;
   }
   // the Aura's own enchant line
   // e3 (Next of Kin): "return this card to the battlefield attached to that creature at the beginning of the next end step", filed as

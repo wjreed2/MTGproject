@@ -2039,6 +2039,8 @@ function makePilot(options) {
     chooseKeepTapped(g, obj) {
       const holds = n => { if (!n.stolen || !n.stolen.while) return false; const was = obj.tapped; obj.tapped = false; let r; try { r = n.stolen.while(); } finally { obj.tapped = was; } return !r; };
       if (g.bf.some(holds)) return true;
+      // e3 (Tawnos's Coffin, effects.js src.coffinRec): its untap would return the creature it exiled: kept while that is another player's
+      if (obj.coffinRec && obj.coffinRec.card && obj.coffinRec.card.zone === 'exile' && !g.you.exile.includes(obj.coffinRec.card)) return true;
       // T326 (Coffin Queen): its untap would exile the creature its return put onto the battlefield (putWith)
       const T = g.table ? g.table.games : [g];
       if (T.some(h => h.bf.some(o => o.putWith && o.putWith.src === obj && o.putWith.entry === (obj.bfEntries || 0)))) return true;

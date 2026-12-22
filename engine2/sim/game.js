@@ -2397,6 +2397,14 @@ class Game {
         const nd = this.nextDrawReps.shift();
         // T326 (Aladdin's Lamp; effects.js next_draw_dig): look at the top X, all but one to the bottom in a random order, then the
         // draw (of the one kept, now on top)
+        // e3 (Mangara's Tome; effects.js next_draw_pile): the top card of the source's pile (o.pile) into its owner's hand, no draw
+        if (nd && nd.pile) {
+          const pile = (nd.pile.pile || []).filter(c => c.zone === 'exile'); nd.pile.pile = pile;
+          const top = pile.shift();
+          if (top) { top.faceDown = false; (top.home || this).move(top, 'hand'); this.note(`    ${nd.pile.def.name}: instead of a draw, the top card of the pile goes to its owner's hand (${pile.length} left)`); }
+          else this.note(`    ${nd.pile.def.name}: instead of a draw, the pile is empty: nothing`);
+          continue;
+        }
         if (nd && nd.dig) {
           const top = this.you.library.slice(0, nd.dig);
           if (top.length) {
