@@ -444,6 +444,12 @@ class Game {
         // (read/pump.js host), and the rest of that sentence's effects with no filter of their own are the host's too.
         if (!filter && (e.op === 'pump' || e.op === 'grant_keyword' || e.op === 'restriction')) { const hp = (a.effects || []).find(x => x && x.op === 'pump' && !(x.target && x.target.object)); const hr = hp && PUMP.of(hp, a.text); if (hr && hr.host) filter = { text: hr.host }; }
         if (!filter && src.zone === 'graveyard' && /\bcreatures you control (have|get)\b/i.test(a.text || '')) filter = { types: ['creature'], controller: 'you' };   // Anger
+        // e3e415 (Relic Axe: "Equipped creature gets +1/+1. If it's a Warrior, it gets +2/+1 instead."): the "instead" pump, on a host of
+        // that subtype, is the difference beside the plain one (layer 7c adds them: +1/+1 and +1/+0 is +2/+1)
+        if (e.op === 'branch' && filter && /\binstead\.?$/i.test(String(e.text || '').trim()) && Array.isArray(e.sub) && e.sub.length === 1 && e.sub[0].op === 'pump' && e.sub[0].pump && /^if it'?s an? ([a-z]+)$/i.test(String((e.condition && e.condition.text) || '').trim())) {
+          const w = RegExp.$1.toLowerCase(), base = (a.effects || []).find(x => x && x.op === 'pump' && x.pump && !x.condition), CT = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker'];
+          if (base && !CT.includes(w)) { const sub = w[0].toUpperCase() + w.slice(1); out.push({ src, e: { op: 'pump', pump: { p: (+e.sub[0].pump.p || 0) - (+base.pump.p || 0), t: (+e.sub[0].pump.t || 0) - (+base.pump.t || 0) }, duration: 'permanent' }, filter: Object.assign({}, filter, { sub: [].concat(filter.sub || [], [sub]) }), self: false, cross: !!filter && (everyones(filter) || attachedAway(this, src, filter)) }); continue; }
+        }
         // "Enchanted creature gets +2/+2 for each other enchantment on the battlefield": a pump with a count.
         if (e.op === 'repeat_for_each') {
           const pe = e._pumpEach !== undefined ? e._pumpEach : (e._pumpEach = PUMP.readEach(e, a.text));   // read/pump.js
@@ -908,6 +914,7 @@ class Game {
         // trip3 (Demon of Catastrophes): "As an additional cost to cast this spell, sacrifice a creature" kept as a static too: the cost is
         // def.additional's (read/cost.js; Game#castable pays it)
         if (e.op === 'sacrifice_forced' && /\bas an additional cost to cast this spell\b/i.test(String(e.text || rec.a.text || '')) && (d.additional || []).some(x => x && x.kind === 'sacrifice')) continue;
+        if (e.op === 'branch' && /\binstead\.?$/i.test(String(e.text || '').trim()) && /^if it'?s an? [a-z]+$/i.test(String((e.condition && e.condition.text) || '').trim()) && Array.isArray(e.sub) && e.sub.length === 1 && e.sub[0].op === 'pump' && rec.a.applies_to && (rec.a.effects || []).some(x => x && x.op === 'pump' && x.pump && !x.condition)) continue;   // (e3e415 Relic Axe: read where statics are collected)
         if (e.op === 'exile' && /^as an additional cost to cast this spell, behold an? [a-z]+ and exile it\.?$/i.test(String(rec.a.text || '').trim()) && (d.additional || []).some(x => x && x.kind === 'exile_from_hand')) continue;   // (trip3 Champions of the Shoal: the same, behold's exile)
         if ((!STATIC_OPS.has(e.op) || (e.op === 'set_pt' && !(e.rd && e.rd.form))) && !(e.op === 'skip_step' && e.rd && e.rd.form === 'static') && !(e.op === 'surveil' && e.rd && e.rd.form === 'more')) this.skip(d.name, 'static ' + e.op + ': ' + (e.text || rec.a.text || '').slice(0, 80));   // the draw step skip is read in the draw step
         else if (e.op === 'pump' && (PUMP.of(e, rec.a.text).unread || PUMP.of(e, rec.a.text).double || PUMP.of(e, rec.a.text).switch || PUMP.of(e, rec.a.text).colour)) this.skip(d.name, 'static pump not read: ' + (e.text || rec.a.text || '').slice(0, 80));
@@ -13603,7 +13610,6 @@ function striveCost(d) {
 const PLOT_READ = new Set(['Make Your Own Luck']);   // P41: read/grant_keyword.js 'plotted'
 const K2_WRONG = {
   // K7d: found while verifying craft
-  'Visage of Dread // Dread Osseosaur': '"You choose an artifact or creature card from it. That player discards that card": the opponent discards a card of their own choice, of any type',
   // C1 (card-pass tables built from the card's text): parts that now run in the card pass but do the wrong thing (kernel scenarios)
   'Firion, Wild Rose Warrior': '"Whenever a nontoken Equipment you control enters, create a token that\'s a copy of it …": no token is made',
   'Sokenzan, Crucible of Defiance': '"Create two 1/1 colorless Spirit creature tokens. They gain haste until end of turn.": the Spirits do not gain haste',
@@ -13634,11 +13640,7 @@ const K2_WRONG = {
   'Give // Take': 'Take: "remove all +1/+1 counters from target creature you control. Draw that many cards" removes one and draws none',
   'Catch // Release': 'Release: each player sacrifices only one permanent, not one of each type',
   // K3 (splice, cipher, casualty cards): sentences other than the keyword that play wrong, found in kernel scenarios
-  'Through the Breach': '"You may put a creature card from your hand onto the battlefield. That creature gains haste. Sacrifice that creature at the beginning of the next end step": haste and the sacrifice land on other permanents (an opponent\'s land was sacrificed)',
-  'Shifting Borders': '"Exchange control of two target lands": the same land can be both targets and only one changes control (no exchange)',
-  'Psychic Puppetry': '"You may tap or untap target permanent": tap or untap is chosen as it is cast and doing neither is not offered',
   'Hidden Strings': '"You may tap or untap target permanent, then … another target permanent": both may be the same permanent, tap or untap is chosen as it is cast and doing neither is not offered',
-  'Blessed Breath': '"Target creature you control gains protection from the color of your choice": no colour is chosen; protection only stops opponents targeting it (its damage, blocking and colour parts are not modelled)',
 };
 /** Mana units in an optional cost's mana part. */
 const optMv = spec => spec.mana.generic + spec.mana.pips.length;
@@ -13972,7 +13974,10 @@ function aliasOf(rec) {
   if (rec._alias !== undefined) return rec._alias;
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').toLowerCase();
   let a = null;
-  if (rec.a.trigger.event === 'transforms' && /^and at the beginning of your first main phase$/.test(t.trim())) a = null;   // trip3 (Ashling, Rimebound): read/trigger_face.js alsoMain hears both
+  // e3e415 (Roads Go Ever, Ever On: "IV — Whenever you attack this turn, …"): a Saga's chapter ability is heard only as its chapter
+  // (Game#_lore); its numerals are no ability word before a head the rest of this reads
+  if (rec.a.trigger.event === 'saga_chapter') a = null;
+  else if (rec.a.trigger.event === 'transforms' && /^and at the beginning of your first main phase$/.test(t.trim())) a = null;   // trip3 (Ashling, Rimebound): read/trigger_face.js alsoMain hears both
   else if (require('./read/trigger_gains_ability_word_bonus').unlocksRoom(rec)) a = 'room_unlocked';   // P53c eerie (Game#unlock)
   else if (/postcombat main phase/.test(t)) a = 'postcombat_main';
   else if (/(first|precombat) main phase/.test(t)) a = 'precombat_main';
