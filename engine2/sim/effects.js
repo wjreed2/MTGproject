@@ -1128,7 +1128,7 @@ function csFits(rd, it, g, ctx) {
     const ctl = o => o.home || it.g;
     const hit = a => (a === 'you' ? players.includes(g) : a === 'player' ? players.length > 0
       : a === 'self' ? !!(ctx && ctx.src && objs.includes(ctx.src))
-      : objs.some(o => o.zone === 'battlefield' && (a === 'creature' ? g.isCreature(o) : a === 'planeswalker' ? !!o.def.isPlaneswalker
+      : objs.some(o => o.zone === 'battlefield' && (a === 'creature' ? g.isCreature(o) : a === 'planeswalker' ? !!o.def.isPlaneswalker : a === 'enchantment' ? !!(ctl(o).chars(o).types || o.def.types).has('enchantment')
         : a === 'creature_you' ? ctl(o) === g && g.isCreature(o) : a === 'permanent_you' ? ctl(o) === g : a === 'artifact_you' ? ctl(o) === g && o.def.types.has('artifact') : a === 'land_you' ? ctl(o) === g && o.def.types.has('land') : false)));
     if (!rd.aimsAt.some(hit)) return false;
   }

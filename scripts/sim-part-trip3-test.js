@@ -3051,6 +3051,18 @@ row('U.S.S. Farragut, Bold Explorer: station by Craw Wurm (6): six charge counte
   check('eight: a 4/4 flying artifact creature', b && (sh.counters || {}).charge === 8 && g.isCreature(sh) && g.hasKw(sh, 'flying') && g.chars(sh).power === 4, [b, sh.counters, g.isCreature(sh), g.hasKw(sh, 'flying'), g.chars(sh).power]);
 });
 
+row('Vigilant Martyr: counters op\'s Disenchant aimed at my enchantment; a Lightning Bolt aimed at my creature is no legal target', () => {
+  for (const spell of ['Disenchant', 'Lightning Bolt']) {
+    const H = mk({ me: ['Vigilant Martyr', 'Lost in the Woods', 'Gray Ogre'], op: [spell], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); const vm = H.put('me:Vigilant Martyr'); const lw = H.put('me:Lost in the Woods'); const go = H.put('me:Gray Ogre');
+    H.t.running = true; H.cast('op:' + spell, { pool: ['W', 'W', 'R'], aim: spell === 'Disenchant' ? lw : go, hold: true, keepTurn: true });
+    const rec = vm.def.activated[1]; for (const m of ['W', 'W']) g.you.pool.push(m);
+    const info = g.activatable(vm, rec); if (info) g.activate(vm, rec, info); g.you.pool.length = 0; H.t.running = false; H.settle();
+    check(spell + ': ' + (spell === 'Disenchant' ? 'countered, the enchantment stays' : 'not activatable, the Ogre dies'), spell === 'Disenchant' ? (!!info && lw.zone === 'battlefield' && vm.zone === 'graveyard') : (!info && go.zone === 'graveyard' && vm.zone === 'battlefield'), [!!info, lw.zone, go.zone, vm.zone]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
