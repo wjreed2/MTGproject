@@ -103,7 +103,13 @@ const num = v => { const n = parseInt(v, 10); return Number.isFinite(n) ? n : nu
 
 function isManaAbility(a) {
   const effs = a.effects || [];
-  return a.kind === 'mana' || (a.kind === 'activated' && effs.length > 0 && effs.every(e => e.op === 'add_mana'));
+  if (a.kind === 'mana' || (a.kind === 'activated' && effs.length > 0 && effs.every(e => e.op === 'add_mana'))) return true;
+  // t326 (Animal Attendant): "{T}: Add one mana of any color. If that mana is spent to cast a non-Human creature spell, …": an add with
+  // the spent-mana rider read/add_mana.js reads (its grant: Game#cast applies it) beside it is still a mana ability (605.1a)
+  if (a.kind === 'activated' && effs.some(e => e && e.op === 'add_mana') && effs.every(e => e && (e.op === 'add_mana' || (e.op === 'branch' && e.condition && /^if (?:that|this) mana is spent (?:on|to cast) /i.test(String(e.condition.text || '').trim()))))) {
+    const r = require('./read/add_mana').ability(a); return !!(r && r.grant && r.grant.branch && effs.includes(r.grant.branch));
+  }
+  return false;
 }
 
 // Fallback only: P/T of a few double-faced creatures, for a catalog whose faces_json predates per-face stats.
@@ -2290,7 +2296,8 @@ function finishDef(def) {
       // P53d: a static "As long as <condition>, <effects>" the data holds as one branch (Angelic Field Marshal, Skyhunter Strike
       // Force): each effect under the condition, as the data holds Thunderfoot Baloth's (the static path reads e.condition)
       const b = (a.effects || []).length === 1 ? a.effects[0] : null;
-      if (b && b.op === 'branch' && b.condition && /^as long as\b/i.test(String(b.condition.text || '')) && Array.isArray(b.sub) && b.sub.length && !b.else && !b.then && !b.sub.some(x => !x || x.condition || x.op === 'branch'))
+      /* (t326 Bane, Lord of Darkness: the data dropped "As long as" from the condition the ability's text opens with) */
+      if (b && b.op === 'branch' && b.condition && (/^as long as\b/i.test(String(b.condition.text || '')) || String(a.text || '').trim().toLowerCase().startsWith('as long as ' + String(b.condition.text || '').trim().toLowerCase() + ',')) && Array.isArray(b.sub) && b.sub.length && !b.else && !b.then && !b.sub.some(x => !x || x.condition || x.op === 'branch'))
         rec.a = Object.assign({}, a, { effects: b.sub.map(x => Object.assign({}, x, { condition: b.condition })) });
       // T326: an instant's or sorcery's "If <condition>, <it> <does the same thing> instead." the data filed as an ability of its own
       // (Chocobo Kick's "If this spell was kicked, the creature you control deals twice that much damage instead."): it replaces
@@ -2598,6 +2605,10 @@ function keywordTriggers(def) {
     for (let i = 1; i + 1 < es.length; i++) { const p = es[i], q = es[i + 1];
       if (p && q && p.op === 'play_from_zone' && q.op === 'transform_flip' && !q.text && es[i - 1] && es[i - 1].op === 'exile' && /^return (?:him|her|it|them) to the battlefield transformed under (?:his|her|its|their) owner'?s control\.?$/i.test(String(p.text || '').trim())) {
         es.splice(i, 2, Object.assign({}, q, { text: p.text })); } } }
+  // t326 (Gideon, Champion of Justice): "+1: Put a loyalty counter on Gideon for each creature target opponent controls." with the
+  // data's note "on Gideon; the targeted opponent's creatures are counted" filed as the self target's filter words: no filter
+  for (const z of ['statics', 'triggers', 'activated', 'loyaltyAbilities']) for (const r of def[z] || []) for (const e of (r.a && r.a.effects) || []) {
+    if (e && e.op === 'put_counter' && e.target && e.target.object && e.target.object.or_self && /^on [^;]+; the targeted opponent'?s [a-z]+ are counted$/i.test(String(e.target.object.text || '').trim())) { e.target = Object.assign({}, e.target, { object: Object.assign({}, e.target.object) }); delete e.target.object.text; } }
   for (const z of ['statics', 'triggers', 'activated']) for (const r of def[z] || []) for (const e of (r.a && r.a.effects) || []) {
     // T326: a cleave card's bracketed "with <keyword>" the data dropped from what it counts or aims at (Winged Portent: "for each
     // creature you control [with flying]" filed as every creature): the printed spell's words keep it (cleaveDef removes it)

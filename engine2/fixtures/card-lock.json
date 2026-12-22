@@ -1093,10 +1093,6 @@
   "krenko-goblins": {
    "hash": "800e5968831e4a548c28c72dbf35fe5ff5437070",
    "problems": {
-    "Arena of Glory": [
-     "the deck check never saw this work: If that mana is spent on a creature spell, it gains haste until end of turn.",
-     "the deck check never saw this work: {R}, {T}, Exert this land: Add {R}{R}."
-    ],
     "Goblin Lackey": [
      "the deck check never saw this work: Whenever this creature deals damage to a player, you may put a Goblin permanent card from your hand onto the battlefield."
     ],
@@ -1935,10 +1931,6 @@
   "weak-karlach-combat": {
    "hash": "b2d033fa13baff881cd7caa5b7d8d82633adca80",
    "problems": {
-    "Arena of Glory": [
-     "the deck check never saw this work: If that mana is spent on a creature spell, it gains haste until end of turn.",
-     "the deck check never saw this work: {R}, {T}, Exert this land: Add {R}{R}."
-    ],
     "Duelist's Flame": [
      "the deck check never saw this work: Until end of turn, target blocked creature you control gets +X/+0 and gains trample and \"Whenever this creature deals combat damage to a player, look at that many cards from the top of your library. Exile up to one nonland card from among them and put the rest on the bottom of your library in a random order. You may cast the exiled card without paying its mana cost.\""
     ],
