@@ -3320,6 +3320,19 @@ row('Torchling: op\'s Lightning Bolt at Torchling is moved to another target; a 
   }
 });
 
+row('Vivien\'s Talent: Jace Beleren has its +1: the Hill Giant among the top four into hand, the rest to the bottom; a creature entering adds loyalty', () => {
+  const tops = ['Divination', 'Hill Giant', 'Lightning Bolt', 'Disenchant'];
+  const H = mk({ me: ['Vivien\'s Talent', 'Jace Beleren', 'Gray Ogre'].concat(tops), op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const objs = tops.slice().reverse().map(n => H.put('me:' + n, 'library')); const jb = H.put('me:Jace Beleren'); const vt = H.put('me:Vivien\'s Talent'); vt.attachedTo = jb; g.dirty(); H.settle();
+  const rec = g.loyaltyAbilitiesOf(jb).find(r => r.granted); const l0 = jb.counters.loyalty || 0;
+  const t = H.t.table || g.table; const was = t && t.active; if (t) t.active = g; if (rec) g.activateLoyalty(jb, rec); H.settle(); if (t) t.active = was;
+  const gi = objs.find(o => o.def.name === 'Hill Giant'), rest = objs.filter(o => o !== gi), L = g.you.library;
+  check('granted +1 used: Hill Giant in hand, three at the bottom, loyalty +1', !!rec && gi.zone === 'hand' && rest.every(o => L.indexOf(o) >= L.length - 3) && jb.counters.loyalty === l0 + 1, [!!rec, gi.zone, rest.map(o => L.indexOf(o)), jb.counters.loyalty - l0, H.log(/./, 5)]);
+  const l1 = jb.counters.loyalty; H.put('me:Gray Ogre', 'hand'); H.cast('me:Gray Ogre', { pool: ['R', 'C', 'C'] }); H.settle();
+  check('Gray Ogre enters: a loyalty counter', jb.counters.loyalty === l1 + 1, [jb.counters.loyalty - l1]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

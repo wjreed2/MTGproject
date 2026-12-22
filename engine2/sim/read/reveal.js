@@ -103,6 +103,9 @@ function read(e, a, def, cl) {
   // T326 day D (Alrund, God of the Cosmos: "choose a card type, then reveal the top two cards of your library"): the choice is the
   // data's choose effect before this one (read/choose.js card_type), the reveal its own words
   if (e.op === 'reveal' && /^choose a card type, then reveal the top /.test(words) && a && (a.effects || []).some(x => x && x.op === 'choose' && x.choice === 'card_type')) words = words.replace(/^choose a card type, then /, '');
+  // trip3 (Vivien's Talent): 'Enchanted planeswalker has "[+1]: Look at the top four cards …"': the granted loyalty ability's own words
+  // (read/grant_ability.js grants it; this is the step inside it)
+  words = words.replace(/^(?:enchanted|equipped) (?:planeswalker|creature|permanent) (?:has|gains) "\[[+\u2212-]?\d+\]: (?=look at the top )/, '');
   // e2 (Unexpected Results): "Shuffle your library, then reveal the top card." the reveal after the shuffle (rd.shuffleFirst, effects.js)
   let shuffleFirst = false;
   if (e.op === 'reveal' && /^shuffle your library, then reveal the top card$/.test(words)) { words = 'reveal the top card of your library'; shuffleFirst = true; }
