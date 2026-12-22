@@ -3140,6 +3140,18 @@ row('Jaded Response: op\'s red Hill Giant countered while I control a red creatu
   }
 });
 
+row('Possessed Goat: {3}, discard: three +1/+1 counters and a black Demon as well as a Goat; only once, even on a later turn', () => {
+  const H = mk({ me: ['Possessed Goat', 'Divination', 'Lightning Bolt'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const pg = H.put('me:Possessed Goat'); H.put('me:Divination', 'hand'); H.put('me:Lightning Bolt', 'hand');
+  const r1 = H.activate('me:Possessed Goat', 0, { pool: ['C', 'C', 'C'] }); H.settle();
+  const c = g.chars(pg);
+  check('activated: 4/4, white and black, Goat and Demon, one card discarded', r1 === true && c.power === 4 && c.toughness === 4 && pg.def.colors.includes('B') && pg.def.colors.includes('W') && pg.def.subLc.includes('demon') && pg.def.subLc.includes('goat') && g.you.hand.length === 1, [r1, c.power, c.toughness, pg.def.colors, pg.def.subLc, g.you.hand.map(o => o.def.name)]);
+  H.turn('op', { main1: () => {} }); H.turn('me', { main1: () => {} }); H.settle();
+  const r2 = H.activate('me:Possessed Goat', 0, { pool: ['C', 'C', 'C'] }); H.settle();
+  check('a later turn: not again', r2 !== true && (pg.counters['+1/+1'] || 0) === 3, [r2, pg.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

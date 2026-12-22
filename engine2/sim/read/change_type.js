@@ -450,6 +450,9 @@ function readAbility(a, def) {
     if (list.every(e => e.rd && (e.rd.form || e.rd.unread))) return;
   }
   const { list: sents, quotes } = sentences(a.text || '');
+  // trip3 (Possessed Goat): "Put three +1/+1 counters on this creature and it becomes a black Demon in addition to its other colors
+  // and types.": the counters are read/put_counter.js's; the change is the second clause
+  sents.forEach((s, i) => { const m = /^((?:[^:.]+: )?)put (?:a|an|one|two|three|four|five|\d+) \+1\/\+1 counters? on this creature and (it becomes [^.]+ in addition to its other colou?rs and types\.?)$/i.exec(s.trim()); if (m) sents[i] = m[1] + m[2][0].toUpperCase() + m[2].slice(1); });
   const used = new Map();
   for (const e of list) {
     if (e.rd && e.rd.form && e.rd._t === (a.text || '').length) continue;
