@@ -4278,5 +4278,16 @@ row("Defiant Vanguard blocks op's Hill Giant: the Giant survives the damage (2 o
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Thornmantle Striker: enters: choose one: remove X counters from target permanent, or target opponent's creature gets -X/-X; X = the number of Elves you control");
+row("Thornmantle Striker (with Llanowar Elves: X=2), remove mode on op's Hill Giant with three +1/+1 counters: one left", () => {
+  const H = mk({ me: ['Thornmantle Striker', 'Llanowar Elves', 'Swamp x20'], op: ['Hill Giant', 'Mountain x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); myTurn(H);
+  H.put('me:Llanowar Elves'); const hg = H.put('op:Hill Giant'); hg.counters = { '+1/+1': 3 }; H.G('op').dirty();
+  H.cast('me:Thornmantle Striker', { pool: ['B', 'C', 'C', 'C', 'C'], aim: hg, modes: [0] });
+  check('one +1/+1 counter left', (hg.counters || {})['+1/+1'] === 1, [hg.counters, H.log(/Striker|remove|counter/, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

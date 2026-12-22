@@ -97,8 +97,8 @@ function readWords(s, e) {
   if ((m = /^(target opponent|target player|each opponent) loses all (?:([a-z]+) )?counters$/.exec(s))) return { form: 'player', who: m[1].replace(/ /g, '_'), kind: m[2] || null, n: 'all' };
   // "remove all counters from target creature" / "remove up to three counters from target permanent" (no kind named)
   // (T326, Cemetery Desecrator: "remove X counters from target permanent, where X is the mana value of the exiled card": X is the
-  // data's amount, counted as it resolves (rd.n 'that'))
-  if ((m = new RegExp('^remove x counters from (' + TGT + '), where x is .+$').exec(s)) && e && e.n && e.n.kind === 'variable') return { form: 'any_kind', from: 'target', n: 'that', upTo: /^up to one /.test(m[1]) };
+  // data's amount, counted as it resolves (rd.n 'that')) (c5 Thornmantle Striker: the data's X of kind 'x' with its formula)
+  if ((m = new RegExp('^remove x counters from (' + TGT + '), where x is .+$').exec(s)) && e && e.n && (e.n.kind === 'variable' || (e.n.kind === 'x' && e.n.formula))) return { form: 'any_kind', from: 'target', n: 'that', upTo: /^up to one /.test(m[1]) };
   if ((m = new RegExp('^remove (up to )?' + NW + ' counters? from (' + TGT + ')$').exec(s))) return { form: 'any_kind', from: 'target', n: m[2] === 'x' ? 'x' : num(m[2]), upTo: !!m[1] || /^up to one /.test(m[3]) };
   if ((m = new RegExp('^remove all counters from (' + TGT + ')$').exec(s))) return { form: 'any_kind', from: 'target', n: 'all', upTo: /^up to one /.test(m[1]) };
   // "remove all counters from up to one target permanent or opponent" (Mutated Cultist): a permanent or an opponent (rd.orOpp)
