@@ -4220,5 +4220,28 @@ row("Telim'Tor's Edict on my Hill Giant: exiled; at op's upkeep I draw a card", 
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+
+console.log("Prohibit: kicker {2}; counter target spell if its mana value is 2 or less; kicked: 4 or less instead");
+function ph(kicked) {
+  const H = mk({ me: ['Prohibit', 'Island x20'], op: ['Hill Giant', 'Mountain x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const hg = H.put('op:Hill Giant', 'hand'); H.put('me:Prohibit', 'hand');
+  opTurn(H);
+  H.t.running = true; H.cast('op:Hill Giant', { pool: ['R', 'C', 'C', 'C'], hold: true, keepTurn: true });
+  H.cast('me:Prohibit', { pool: kicked ? ['U', 'C', 'C', 'C'] : ['U', 'C'], aim: hg, kicked, hold: true, keepTurn: true });
+  H.t.running = false; H.settle();
+  return { H, hg };
+}
+row("Prohibit kicked on op's Hill Giant (mana value 4): countered", () => {
+  const { H, hg } = ph(true);
+  check('Hill Giant in the graveyard', hg.zone === 'graveyard', [hg.zone, H.log(/Prohibit|counter/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Prohibit not kicked on op's Hill Giant (mana value 4): it resolves", () => {
+  const { H, hg } = ph(false);
+  check('Hill Giant on the battlefield', hg.zone === 'battlefield', [hg.zone, H.log(/Prohibit|counter/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
