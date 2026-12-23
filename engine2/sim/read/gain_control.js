@@ -224,7 +224,8 @@ function readWords0(s0, at, def) {
   // (effects.js runVote: table.voteBoss)
   if (/^you choose how each player votes this turn\.?$/.test(s)) return { form: 'vote_boss', dur: 'eot' };
   // the Aura's own static
-  if ((m = /^you control enchanted (creature|permanent|land|artifact|planeswalker|enchantment|artifact creature)$/.exec(s))) return { form: 'aura', dur: 'enchanted', kind: m[1] };
+  // (c5c34c Carry Away: equipment; its period)
+  if ((m = /^you control enchanted (creature|permanent|land|artifact|planeswalker|enchantment|artifact creature|equipment)\.?$/.exec(s))) return { form: 'aura', dur: 'enchanted', kind: m[1] };
   // T326: "The monarch controls enchanted creature." (Fealty to the Realm): whoever is the monarch now (Game#controlEnds rdSteal.who)
   if ((m = /^the monarch controls enchanted (creature|permanent)\.?$/.exec(s))) return { form: 'aura', dur: 'enchanted', kind: m[1], who: 'monarch', ownQual: true };
   // T326: "Target opponent chooses a creature they control. You gain control of it." (Sakashima's Will): that opponent chooses
@@ -519,6 +520,13 @@ function read(e, a, def, clause) {
   // c5 (Exert Influence): "… if its power is less than or equal to the number of colors of mana spent to cast this spell": the data's
   // condition (read/branch.js spent_cmp), checked by runList's condition gate
   { const ct = String((e.condition && e.condition.text) || '').toLowerCase().trim().replace(/\.$/, ''); if (/^if its (?:power|mana value) is less than or equal to the number of colou?rs of mana spent to cast this spell$/.test(ct) && s.replace(/\.$/, '').endsWith(' ' + ct)) { s = s.replace(/\.$/, ''); s = s.slice(0, s.length - ct.length - 1).replace(/^converge — /, ''); } }
+  // c5c34c (Rohgahh of Kher Keep): "… If you don't, tap Rohgahh and all creatures named Kobolds of Kher Keep, then an opponent gains
+  // control of them.": the tap and the control change (effects.js give 'named_tapped'); the tap beside it is its words
+  { const rm = /^if you don'?t, tap ~ and all creatures named ([a-z' ,-]+?), then an opponent gains control of them\.?$/.exec(s || '');
+    if (rm && a) { for (const b of a.effects || []) for (const x of [b].concat((b && b.sub) || [])) if (x && x !== e && x.op === 'tap') try { Object.defineProperty(x, 'rdBy', { value: 'gain_control', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ }
+      // (the branch's "you may pay {R}{R}{R}. If you don't": asked here, first: paid, nothing happens)
+      const pb = (a.effects || []).find(b => b && b.op === 'branch' && (b.sub || []).includes(e)), pm = pb && pb.condition && /^you may pay ((?:\{[^}]+\})+)\. if you don'?t$/i.exec(String(pb.condition.text || '').trim());
+      const r = { form: 'give', to: 'chosen_opp', of: 'named_tapped', named: rm[1], dur: 'perm', ownQual: true, key, payFirst: pm ? pm[1].toUpperCase() : null }; Object.defineProperty(e, 'rd', { value: r, enumerable: false, writable: true, configurable: true }); return r; } }
   // the data's own text can be shorter than the clause: prefer whichever reads
   let rd = s ? readWords(s, sub(at), def) : null;
   if (rd && !rd.unread && /^gain control of target human or artifact an opponent controls for as long as this creature remains on the battlefield$/.test(s)) Object.assign(rd, { noun: 'human or artifact', types: ['artifact'], ftext: null });   // c5c34c (Opportunistic Dragon): a Human (a subtype: nounOk hasSub) or an artifact

@@ -515,6 +515,7 @@ function read(e, a, def) {
   // branch's sub raises the shield the step before made (effects.js 'bump': ctx.lastShield), when its condition holds
   // (e3 Orim's Touch: "If this spell was kicked, prevent the next 4 damage that would be dealt to that permanent or player this turn instead")
   if (!rd && /^prevent the next (\w+) damage(?: that would be dealt to that permanent or player this turn)? instead$/.test(own) && num(/^prevent the next (\w+)/.exec(own)[1]) != null) rd = { form: 'bump', amount: num(/^prevent the next (\w+)/.exec(own)[1]) };
+  if (!rd && a && /^as long as ~ is attacking, prevent all damage deserts would deal to ~ and to creatures banded with ~\.?$/.test(norm(a.text, def).trim())) rd = readLine(a.text, def);   // c5c34c (Camel: readLine)
   if (!rd) rd = { form: 'unread', unread: (pick && pick.x) || own || lc(a && a.text) || '(no words)' };
   else if (!rd.form) rd.form = rd.dur === 'turn' || rd.dur === 'next' || rd.dur === 'src_bf' || (a && (a.kind === 'activated' || a.kind === 'triggered' || (def && def.isPermanent === false))) ? 'shield' : 'static';
   // (e2 Dark Sphere: the data's condition is the shield's own "The next time … would deal damage …" head, read with the shield)
@@ -570,6 +571,12 @@ function readLine(text, def) {
   if (/^the next time a source of your choice would deal damage to you this turn, instead that source deals that much damage to you and ~ deals that much damage to that source's controller\.?$/.test(norm(text, def).trim())) {
     const r = readLine("The next time a source of your choice would deal damage to you this turn, prevent that damage. If damage is prevented this way, ~ deals that much damage to that source's controller.", def);
     return r ? Object.assign(r, { mirror: true }) : null;
+  }
+  // c5c34c (Camel): "As long as ~ is attacking, prevent all damage Deserts would deal to ~ and to creatures banded with ~.": Desert sources
+  // (from.subs), to it and its band (prevent.js toFits 'self_band', Game#bandOf), while it attacks (condOk 'self_attacking')
+  if (/^as long as ~ is attacking, prevent all damage deserts would deal to ~ and to creatures banded with ~\.?$/.test(norm(text, def).trim())) {
+    const r = readLine('Prevent all damage that would be dealt to ~.', def);
+    return r ? Object.assign(r, { to: { k: 'self_band' }, from: { subs: ['desert'] }, cond: 'self_attacking' }) : null;
   }
   const ss = sentencesOf(text, def);
   const i = ss.findIndex(x => VERB.test(x));

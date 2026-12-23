@@ -512,6 +512,16 @@ function classify(e, rd, w, at, def, a) {
   // c5c34c (Fold into Aether): "Counter target spell. If that spell is countered this way, its controller may put a creature card from
   // their hand onto the battlefield.": the countered spell's controller (effects.js runList each_put_hand, ctx.countered.g)
   if (from === 'hand' && to === 'battlefield' && /^its controller may put an? [a-z]+ card from their hand onto the battlefield$/.test(w) && /^counter target spell\. if that spell is countered this way, its controller may put an? [a-z]+ card from their hand onto the battlefield\.?$/.test(lc(at).trim())) { rd.form = 'each_put_hand'; rd.countered = true; return; }
+  // c5c34c (Dubious Challenge): "… exile up to two creature cards from among them, then shuffle. Target opponent may choose one of the
+  // exiled cards and put it onto the battlefield under their control. Put the rest onto the battlefield under your control.": the target
+  // opponent's pick (effects.js 'opp_pick_exiled'), then the rest under yours ('rest_exiled_bf')
+  if (from === 'exile' && to === 'battlefield' && /\bexile up to two creature cards from among them, then shuffle\. target opponent may choose one of the exiled cards and put it onto the battlefield under their control\. put the rest onto the battlefield under your control\.?$/.test(lc(at).trim())) {
+    if (/^target opponent may choose one of the exiled cards and put it onto the battlefield under their control$/.test(w) && who === 'target_opponent') { rd.form = 'opp_pick_exiled'; return; }
+    if (/^put the rest onto the battlefield under your control$/.test(w)) { rd.form = 'rest_exiled_bf'; return; } }
+  // c5c34c (Game Preserve): "each player reveals the top card of their library. If all cards revealed this way are creature cards, put
+  // those cards onto the battlefield under their owners' control.": the top cards just shown, all or none (effects.js 'all_top_creatures';
+  // the condition is its own)
+  if (from === 'library' && to === 'battlefield' && who === 'each_player' && /^put those cards onto the battlefield under their owners'? control$/.test(w) && e.condition && /^if all cards revealed this way are creature cards$/i.test(String(e.condition.text || '').trim()) && /\beach player reveals the top card of their library\. if all cards revealed this way are creature cards, put those cards onto the battlefield under their owners'? control\.?$/.test(lc(at).trim())) { rd.form = 'all_top_creatures'; rd.condRead = true; return; }
   if (who && !['you', 'any'].includes(who) && !(who === 'target_player' && /^you\b/.test(w))) { rd.form = 'unread'; rd.unread = 'another player plays: ' + w; return; }
   // ── the command zone ──
   if (from === 'command' && f.or_self) { rd.form = 'self_command'; return; }
@@ -1467,6 +1477,12 @@ function staticOf(w, at, dt, def) {
   // permanent without paying its mana cost.": one land or spell a turn in all (onceAny: Game#exilePlayable / cast / playLand), free
   if (/^once during each of your turns, you may play a land or cast a spell from among the cards exiled with (?:this permanent|~) without paying its mana cost\.?$/.test(at2.trim()))
     return { kind: 'cast_from', zone: 'exile_with', yourTurn: true, lands: true, words: null, anyMana: false, life: false, free: true, onceAny: true };
+  // c5c34c (Pick Up the Pace): "You may play cards exiled with this enchantment as long as you attacked this turn.": the condition
+  // after the permission (when, read as "if ..."; Game#exilePlayable)
+  if ((m = /^you may play cards exiled with (?:this [a-z]+|~) as long as ([^.,]+)\.?$/.exec(at2.trim()))) {
+    const RB = require('./branch'), ct = 'if ' + m[1], c = RB.read({ text: ct });
+    if (c && c.k !== 'text' && !c.unread) return { kind: 'cast_from', zone: 'exile_with', yourTurn: false, lands: true, words: null, anyMana: false, life: false, when: { text: ct } };
+  }
   if ((m = /^(during your turn, )?(?:(if|as long as) ([^,]+), )?you may (play lands and cast spells from among cards|play cards|cast spells from among cards|play lands from among cards) exiled with (?:this [a-z]+|~|[^.,]+?)(?:,? and you may spend mana as though it were mana of any colou?r to cast (?:those|that|them|these) spells?)?\.?$/.exec(at2.replace(/^[^—]*— /, '').split(/\.(?: |$)/)[0] + '.'))
     && !/\b(?:as long as|rather than|in addition|if you cast a spell this way, pay)\b/.test(m[3] ? at2.replace(m[2] + ' ' + m[3] + ',', '') : at2)) {
     let when = null;

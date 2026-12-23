@@ -536,7 +536,7 @@ const READ = [
   [/^if (?:this creature|~) blocked or was blocked by an? (white|blue|black|red|green) creature this turn$/, m => ({ k: 'blk_col', colour: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]] })],
   [/^unless you sacrifice (two|three|four) (island|swamp|forest|mountain|plain)s$/, m => ({ k: 'self_atk_sac', n: num(m[1]), sub: m[2] })],
   [/^as long as you sacrifice (two|three|four) (island|swamp|forest|mountain|plain)s$/, m => ({ k: 'self_atk_sac', n: num(m[1]), sub: m[2], pos: true })],   // (its positive form, as Game#audit asks an "unless" restriction)   // c5c34c (Leviathan "can't attack unless you sacrifice two Islands": holds while they can't be paid; Table#payAttackTax sacrifices them)
-  [/^unless you (?:sacrifice|return|discard|exile|remove) /, (m, t) => (unlessPick(t) ? { k: 'unless_pick' } : null)],
+  [/^unless you (?:sacrifice|return|discard|exile|remove|put) /, (m, t) => (unlessPick(t) ? { k: 'unless_pick' } : null)],   // (c5c34c: put, Gurzigost / Anurid Scavenger: tuck_gy)
   // "sacrifice it unless {G} was spent to cast it" (Plaxmanta, Patagia Viper, the Invasion 'unless' cycle): each colour from a unit
   // of the cast's payment (Game#settleSpent obj.spentAs); neg: "unless"
   // T326 (Sundering Stroke): "if at least seven red mana was spent to cast this spell": N of that colour (filter.js colour_spent)
@@ -704,6 +704,8 @@ const READ = [
   // this combat (Game#declare combat.declared, 506.5) number exactly that many and this one
   // c5c34c (Goblin Researcher): "during any turn you attacked with this creature": the source among this turn's declared attackers of
   // yours (Game turnLog attackedWith)
+  // c5c34c (Haphazard Bombardment): "if two or more permanents you don't control have an aim counter on them"
+  [/^if (two|three|four) or more permanents you don'?t control have an? ([a-z]+) counters? on them$/, m => ({ k: 'opp_ctr_perms', n: num(m[1]), kind: m[2] })],
   [/^if you attacked with this creature this turn$/, () => ({ k: 'turn', what: 'attacked_src' })],
   [/^if you attacked with exactly (one|two|three) other creatures? this combat$/, m => ({ k: 'turn', what: 'atk_exact_combat', n: num(m[1]) + 1 })],
   [/^if you attacked with (two|three|four|five) or more creatures this turn$/, m => ({ k: 'turn', what: 'attacked_n', n: num(m[1]) })],
@@ -2454,6 +2456,10 @@ function unlessPick(text) {
   if ((m = /^unless you discard (a|an) (land|creature|artifact|instant|sorcery|enchantment) card$/.exec(t))) return { act: 'discard', n: 1, type: m[2] };
   if ((m = /^unless you discard a non(land|creature|artifact|instant|sorcery|enchantment) card$/.exec(t))) return { act: 'discard', n: 1, notType: m[1] };   // e3e415 (Drekavac)
   if (/^unless you exile a card from your graveyard$/.test(t)) return { act: 'exile_gy', n: 1 };
+  // c5c34c (Balduvian Horde): "sacrifice it unless you discard a card at random": one card of the hand, at random (effects.js runList up.random)
+  if (/^unless you discard a card at random$/.test(t)) return { act: 'discard', n: 1, random: true };
+  // c5c34c (Gurzigost): "unless you put two cards from your graveyard on the bottom of your library": that many of yours, to the bottom
+  if ((m = /^unless you put (two|three|four|five) cards from your graveyard on the bottom of your library$/.exec(t)) && NUM(m[1])) return { act: 'tuck_gy', n: NUM(m[1]) };
   // t326 (Harvest Wurm): "sacrifice it unless you return a basic land card from your graveyard to your hand": one of yours, to your hand
   if ((m = /^unless you return an? (basic )?(land|creature|artifact|enchantment) card from your graveyard to your hand$/.exec(t))) return { act: 'gy_hand', n: 1, type: m[2], basic: !!m[1] };
   // c5 (Anurid Scavenger): "unless you put a card from your graveyard on the bottom of your library": one of yours, to the bottom

@@ -216,6 +216,8 @@ function costPart(p, selfName) {
   if (/^pay half your life,? rounded up$/.test(s)) return { k: 'life_half' };
   // (P11b) grandeur, "Discard another card named <this>" (Korlash, Baru, Oriss): a card in hand with this permanent's name
   if (/^(?:discard )?another card named this permanent$/.test(s)) return { k: 'discard_named' };
+  // c5c34c (Jandor's Ring): "Discard the last card you drew this turn": that card, still in hand (Game#lastDrawn)
+  if (s === 'discard the last card you drew this turn') return { k: 'discard_last' };
   // (P11b) "Put a card from your hand on top of your library" (Penance, Leashling, Hidden Retreat)
   if (/^put a card from your hand on top of your library$/.test(s)) return { k: 'hand_top', n: 1 };
   // (P11b) "Exile this card from your hand" (Glamorous Outlaw; Simian Spirit Guide's mana): the ability works from the hand

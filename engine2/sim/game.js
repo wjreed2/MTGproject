@@ -951,6 +951,7 @@ class Game {
         else if (k.kind === 'damage_mod') { if ((!k.maxSpeed || (this.speed || 0) >= 4) && !k.turn) r.damageMods.push(Object.assign({ obj }, k)); }
         else if (k.kind === 'labman') r.labman = d.name;
         else if (k.kind === 'draw_dig') r.drawDig = Math.max(r.drawDig || 0, k.n);
+        else if (k.kind === 'draw_sages') r.drawSages = Math.max(r.drawSages || 0, k.n);   // c5c34c (Sages of the Anima)
         else if (k.kind === 'draw_kind') { if (!r.drawKind) { r.drawKind = obj; r.drawKindRandom = !!k.random; } }   // T190: Abundance (e3 Pavel Chekov, First Posting: the rest in a random order)
         else if (k.kind === 'draw_instead') { if (k.maxSpeed && (this.speed || 0) < 4) continue; if (k.firstEachTurn) r.drawFirst.push({ obj, n: k.n }); else if (k.all) r.drawMultAll *= k.n; else r.drawMult *= k.n; }
         else if (k.kind === 'token_set') r.tokenSets.push(k);
@@ -1701,6 +1702,7 @@ class Game {
     if ((to === 'hand' || to === 'library') && obj.counters && RS.rdr(obj.def).keepCounters) obj.counters = null;   // T326 Skullbriar: not to a hand or a library (from any zone)
     // A face-down permanent (or spell) is revealed as it goes anywhere else; what saw it leave saw a 2/2 with no abilities.
     let fdLeft = null;
+    if (obj.gainDefBase && from === 'battlefield' && to !== 'battlefield') { obj.def = obj.gainDefBase; obj.gainDefBase = null; }   // c5c34c (Dreams of the Dead: a gained keyword's def, effects.js grant_ability 'kw_def')
     if (obj.faceDown && to !== 'battlefield' && to !== 'stack') { if (from === 'battlefield') fdLeft = obj.def; obj.def = obj.faceDown.def; obj.faceDown = null; }
     this.dirty();
     if (obj.isToken && to !== 'battlefield') {
@@ -2287,6 +2289,22 @@ class Game {
         if (done.length) { this.note(`    ${d.name} devours ${done.length}`); entAdd('+1/+1', k * done.length); }
       }
     }
+    // c5c34c (Devouring Hellion, Shimatsu the Bloodcloaked, read/replacement.js enters_sac_any): as it enters, any number of the other
+    // creatures and/or planeswalkers (permanents) its controller controls are sacrificed; [twice] that many +1/+1 counters. The AI
+    // as for devour (chooseDevour: tokens that cost nothing, the weakest one when it would die as a 0/0); a person is asked
+    if (!obj.neutered && (d.replacements || []).some(r => r && r.a && require('./read/sacrifice_forced').SAC_ANY.test(String(r.a.text || '').toLowerCase().replace(new RegExp('\\b' + String(d.name).split(',')[0].toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g'), '~').trim()))) {
+      const rr = d.replacements.find(r => r && r.a && /sacrifice any number of/i.test(String(r.a.text || ''))), tx = String(rr.a.text).toLowerCase();
+      const all = /any number of permanents/.test(tx), per = /twice that many/.test(tx) ? 2 : 1;
+      const fits = o => all || this.isCreature(o) || (this.chars(o).types || o.def.types).has('planeswalker');
+      const cands = this.bf.filter(o => o !== obj && o.zone === 'battlefield' && fits(o));
+      let pick = [];
+      if (cands.length && this.isHuman && this.pilot.chooseCards) pick = [].concat(this.pilot.chooseCards(this, cands.slice(), cands.length, null, `${d.name}: sacrifice any number of ${all ? 'permanents' : 'creatures and/or planeswalkers'}`, { min: 0 }) || []);
+      else if (cands.length) { const cr = cands.filter(o => this.isCreature(o)); pick = (this.pilot.chooseDevour ? this.pilot.chooseDevour(this, cr, { src: obj, rd: { what: 'creature', param: per } }) : []) || [];
+        if (all) pick = pick.concat(cands.filter(o => o.isToken && !this.isCreature(o) && !(o.def.manaAbilities || []).length && !o.def.tokenMana)); }
+      const done = [];
+      for (const o of pick.filter(o => cands.includes(o))) { const was = o.zone; this.sacrifice(o); if (o.zone !== was) done.push(o); }
+      if (done.length) { this.note(`    ${d.name}: sacrifices ${done.length} as it enters`); entAdd('+1/+1', per * done.length); }
+    }
     // e2 (Displaced Dinosaurs, read/change_type.js enteringBecomes): "As a historic permanent you control enters, it becomes a 7/7
     // Dinosaur creature in addition to its other types" (614.1c, a lasting change from then on, layers.js add)
     for (const src of this.bf) { if (src === obj || src.neutered || src.zone !== 'battlefield') continue; const eb = require('./read/change_type').enteringBecomes(src.def.text);
@@ -2479,6 +2497,16 @@ class Game {
         for (const o of top) if (o !== pick && o.zone === 'library') this.move(o, 'graveyard');
         continue;   // not a draw: no "whenever you draw" triggers
       }
+      // c5c34c (Sages of the Anima): reveal the top N, the creature cards to hand, the rest on the bottom (not a draw)
+      const sages = this.phase !== 'setup' && !(opts && opts.silent) && this.you.library.length && this.rules().drawSages;
+      if (sages) {
+        const top = this.you.library.slice(0, sages), cr = top.filter(o => o.def.types.has('creature')), rest = top.filter(o => !cr.includes(o));
+        this.revealed && this.revealed(top, 'library');
+        this.note(`    instead of a draw: reveals ${top.map(o => o.def.name).join(', ')}; ${cr.length} creature card${cr.length === 1 ? '' : 's'} to hand`);
+        for (const o of cr) this.move(o, 'hand');
+        for (const o of rest) if (o.zone === 'library') { this.you.library.splice(this.you.library.indexOf(o), 1); this.you.library.push(o); }
+        continue;
+      }
       // T190 (Abundance): instead choose land or nonland, reveal until one of that kind; it to hand, the rest on the bottom in any
       // order (not a draw: no "whenever you draw" triggers). An empty library: nothing revealed, nothing to hand.
       { const ab = this.phase !== 'setup' && !(opts && opts.silent) && this.you.library.length ? this.rules().drawKind : null;
@@ -2514,6 +2542,7 @@ class Game {
       }
       this.move(c, 'hand');
       c.drawnTid = this.table ? this.table.turnId() : this.turnKey;   // T115: "cards in your hand drawn this turn" (effects.js modal 'pay_or_top')
+      this.lastDrawn = { obj: c, key: this.turnKey };   // c5c34c (Jandor's Ring: "the last card you drew this turn")
       if (!(opts && opts.silent)) this.emit('draw', { obj: c, index: ++this.you.drawnThisTurn, drawStep: !!(opts && opts.drawStep) && i === 0 });
       // c5c34c (Breathstealer's Crypt, read/draw.js cryptOf): "If a player would draw a card, instead they draw a card and reveal it. If it's a
       // creature card, that player discards it unless they pay 3 life.": each such permanent on the table, the card revealed as it is drawn
@@ -10540,6 +10569,7 @@ class Game {
         X({ lifeHalf: true }); break;
       }
       // (P11b) grandeur: "Discard another card named <this>" (a card in hand with this permanent's name)
+      case 'discard_last': { const ld = this.lastDrawn, only = o => !!ld && ld.key === this.turnKey && o === ld.obj; if (!this.you.hand.some(only)) return null; X({ discardN: 1, discardOnly: only }); break; }   // c5c34c (Jandor's Ring)
       case 'discard_named': { const only = o => o !== obj && o.def.name === obj.def.name; if (!this.you.hand.some(only)) return null; X({ discardN: 1, discardOnly: only }); break; }
       // (P11b) "Put a card from your hand on top of your library": any card in hand
       case 'hand_top': if (this.you.hand.length < p.n || (!this.isHuman && this.pilot.wantsDiscard && !this.pilot.wantsDiscard(this, p.n))) return null; X({ handTop: p.n }); break;

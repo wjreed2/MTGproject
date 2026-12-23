@@ -1187,6 +1187,11 @@ function read(e, a, def, where) {
   // trip3 (Volcano Hellion): "This creature has echo {X}, where X is your life total": cards.js keywordTriggers gives the echo trigger
   if (/^this creature has echo \{x\}, where x is your life total\.?$/.test(lc(a.text || '').trim())) { for (const y of [].concat(e.sub || [])) if (y && typeof y === 'object') { try { Object.defineProperty(y, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); } catch (_) {} }
     const rd = { key, standing: false, st: null, form: 'by', by: 'echo', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
+  // c5c34c (Dreams of the Dead): 'That creature gains "Cumulative upkeep {2}."' on the creature the step before returned: the keyword
+  // with its cost and its upkeep trigger (effects.js grant_ability 'kw_def': cards.js keywordTriggerRecs, while it stays; Game#move)
+  { const cm = /^cumulative upkeep ((?:\{[0-9a-z]+\})+)\.?$/.exec(lc(e.text || '').trim());
+    if (cm && /\bthat creature gains "cumulative upkeep \{/.test(lc(a.text || ''))) { for (const y of [].concat(e.sub || [])) if (y && typeof y === 'object') { try { Object.defineProperty(y, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } }
+      const rd = { key, standing: false, st: null, form: 'kw_def', kw: 'cumulative upkeep', param: cm[1].toUpperCase(), unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; } }
   // T326 (Bewitching Leechcraft): the untap rule the host gets is Game#untapStep's (read/restriction.js untapPayEnch); its quoted parts too
   if (UNTAP_PAY.test(lc(a.text || '').trim())) { for (const y of [].concat(e.sub || [])) if (y && typeof y === 'object') { try { Object.defineProperty(y, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } }
     const rd = { key, standing: false, st: null, form: 'by', by: 'untap_pay', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }

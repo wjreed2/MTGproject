@@ -108,6 +108,9 @@ function interpretText(text) {
     const lm = /,? as long as it is (?:an? )?(creature|artifact|land|enchantment|white|blue|black|red|green)$/.exec(rest);
     if (lm) { const w = lm[1]; eat(/,? as long as it is (?:an? )?(?:creature|artifact|land|enchantment|white|blue|black|red|green)$/, (g, o) => (CW[w] ? colsOf(g, o).includes(CW[w]) : w === 'creature' ? (o.zone === 'battlefield' ? (o.home || g).isCreature(o) : !!o.def.isCreature) : o.def.types.has(w))); } }
   // T195 (Everything Comes to Dust, read/exile.js convokeShare): src is the spell; its convokedWith (Game#cast) as they were paid
+  // c5c34c (Endemic Plague): "that share a creature type with the sacrificed creature": the creature sacrificed to cast it (Game#cast
+  // src.sacrificedFor, its last known types)
+  eat(/\bthat share a creature type with the sacrificed creature\b/g, (g, o, src) => { const sc = src && [].concat(src.sacrificedFor || [])[0]; if (!sc || !sc.def) return false; const ss = new Set((sc.def.subLc || []).map(x => String(x).toLowerCase())); if (sc.def.changeling) return (subsOf(o.home || g, o) || []).length > 0; return (subsOf(o.home || g, o) || []).some(x => ss.has(String(x).toLowerCase())); });
   eat(/\bexcept those that share a creature type with a creature that convoked this spell\b/g, (g, o, src) => { const cv = (src && src.convokedWith) || [], os = subsOf(o.home || g, o); return !cv.some(c => { const cs = subsOf(c.home || g, c); return !!os.length && !!cs.length && (!!o.def.changeling || !!c.def.changeling || os.some(t => cs.includes(t))); }); });   // 702.73a
   eat(/\b(?:that|which) crewed (?:it|this vehicle) this turn\b/g, (g, o, src) => !!(src && src.crewersTurn && src.crewersKey === (src.home || g).turnKey && src.crewersTurn.includes(o)));   // T226 (Game#crew)
   eat(/\b(?:that|which) convoked (?:it|this spell|this creature)\b/g, (g, o, src) => !!(src && src.convokedWith && src.convokedWith.includes(o)));
@@ -3430,6 +3433,7 @@ function evalRd(g, rd, ctx, src) {
     case 'that_all_colors': { const o = [].concat((ctx && ctx.last) || []).find(x => x && x.def) || pickedObjs(ctx)[0]; if (!o) return ctx && ctx.prevDid === false ? false : undefined; return new Set(o.def.colors || []).size === 5; }
     case 'ctl_neither_tgt': { const os = pickedObjs(ctx); if (!os.length) return ctx && ctx.picked ? true : undefined; return !os.map(o => liveOf(g, o)).some(o => o.zone === 'battlefield' && g.bf.includes(o)); }
     case 'ctl_evt_obj': { const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !o.def || pickedObjs(ctx).length) return undefined; const mine = o.zone === 'battlefield' && g.bf.includes(o); return rd.neg ? !mine : mine; }
+    case 'opp_ctr_perms': return g.foreignBf().filter(o => o.zone === 'battlefield' && !o.phasedOut && ((o.counters || {})[rd.kind] || 0) > 0).length >= rd.n;   // c5c34c (Haphazard Bombardment)
     case 'any_half_life': return (g.table ? g.table.games.filter(h => !h.eliminated && !h.lost) : [g]).some(h => h.you.life * 2 <= STARTING_LIFE);   // c5c34c (Game Over)
     case 'cast_hand_bf': { const o = (ctx && ctx.evt && ctx.evt.obj) || src; if (!o || !o.wasCast || !o.castFromHand) return false; return (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).reduce((k, h) => k + h.bf.filter(x => x !== o && h.isCreature(x)).length, 0) >= rd.n; }   // c5c34c (Deathbringer Regent)
     case 'life_start': return rd.more != null ? g.you.life >= STARTING_LIFE + rd.more : g.you.life < STARTING_LIFE;

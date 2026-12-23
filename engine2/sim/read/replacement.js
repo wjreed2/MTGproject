@@ -203,6 +203,9 @@ function classify(rec) {
   }
   // Underrealm Lich: "If you would draw a card, instead look at the top three cards of your library, then put one into your hand and the rest into your graveyard."
   { const dg = /^if you would draw a card, instead look at the top (two|three|four|five|\d+) cards of your library, then put one into your hand and the rest into your graveyard\.?$/.exec(lc(a.text).trim()); if (ev === 'draw' && dg) return { kind: 'draw_dig', n: WORD_NUM[dg[1]] || +dg[1] }; }
+  // c5c34c (Sages of the Anima): "If you would draw a card, instead reveal the top three cards of your library. Put all creature cards
+  // revealed this way into your hand and the rest on the bottom of your library in any order." (Game#draw rules().drawSages)
+  { const sg = /^if you would draw a card, instead reveal the top (two|three|four|five|\d+) cards of your library\. put all creature cards revealed this way into your hand and the rest on the bottom of your library in any order\.?$/.exec(lc(a.text).trim()); if (ev === 'draw' && sg) return { kind: 'draw_sages', n: WORD_NUM[sg[1]] || +sg[1] }; }
   if (ev === 'draw' && e.op === 'win_game' && /library has no cards/.test(text + ' ' + lc(e.condition && e.condition.text))) return { kind: 'labman' };
   return null;
 }
@@ -512,8 +515,13 @@ function one(rec, def) {
   // e3 (Land Equilibrium): "If an opponent who controls at least as many lands as you do would put a land onto the battlefield, that
   // player instead puts that land onto the battlefield then sacrifices a land of their choice." (Game#_entered landEquilibrium)
   if (LAND_EQ.test(t)) return { form: 'land_equilibrium', cls: { kind: 'read_elsewhere' } };
+  // c5c34c (Devouring Hellion, Shimatsu the Bloodcloaked): the sacrifice and the counters, as it enters (Game#_entered sacAnyEnter)
+  if (require('./sacrifice_forced').SAC_ANY.test(t.replace(/^as ~ enters\b/, 'as ~ enters')) && effs.length === 2 && effs[0].op === 'sacrifice_forced' && effs[1].op === 'put_counter') return { form: 'enters_sac_any', simple: true, cls: { kind: 'read_elsewhere' } };
   // e3 (Overlaid Terrain): "As this enchantment enters, sacrifice all lands you control" (read/sacrifice_forced.js reads the sacrifice)
   if (/^as ~ enters, sacrifice all (?:lands|creatures|artifacts|enchantments) you control$/.test(t) && effs.length === 1 && effs[0].op === 'sacrifice_forced') return { form: 'enters_sac_all', simple: true, cls: { kind: 'read_elsewhere' } };
+  // c5c34c (Arsenal Thresher): "As this creature enters, you may reveal any number of other artifact cards from your hand.": the reveal the
+  // enters-with beside it makes (read/put_counter.js revealHand)
+  if (/^as ~ enters, you may reveal any number of other artifact cards from your hand\.?$/.test(t) && effs.length === 1 && effs[0].op === 'reveal') return { form: 'enters_reveal_hand', simple: true, cls: { kind: 'read_elsewhere' } };
   if (/^as ~ enters, you lose life equal to your life total\.?$/.test(t) && effs.length === 1 && effs[0].op === 'lose_life') return { form: 'enters_lose_all', simple: true, cls: { kind: 'read_elsewhere' } };
   if (effs.length > 0 && (/etb|enter/.test(ev) || effs.some(e => e.op === 'put_counter' || (e.op === 'branch' && (e.sub || []).some(x => x && x.op === 'put_counter')))) && effs.every(e => (e.op === 'put_counter' && /^enters_(?:with|on)$/.test(RPC.read(e, a, null, 'replacement').form)) || e.op === 'tap'
     // P53 (raid, revolt, morbid): "enters with … counters on it if <condition>" filed as a branch around the enters-with; the branch part reads the condition

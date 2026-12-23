@@ -84,6 +84,13 @@ function read(e, a, def, cl) {
   // trip3 (Karn, Living Legacy): "Pay any amount of mana. Look at that many cards from the top of your library": X chosen and paid as it
   // resolves, then the look of the top X (effects.js peek 'pay_look'; the pick and the bottom after it read the looked-at cards)
   if (e.op === 'look_at' && /^pay any amount of mana\. look at that many cards from the top of your library$/.test(own)) { e.rd = { key, own, words: own, form: 'pay_look', pub: false, may: false, whose: 'you', n: null }; return e.rd; }
+  // c5c34c (Vexing Arcanix): "Target player chooses a card name, then reveals the top card of their library. If that card has the chosen
+  // name, that player puts it into their hand. Otherwise, they put it into their graveyard and this artifact deals 2 damage to them.":
+  // all of it (effects.js reveal 'name_guess'); the two branches and the steps under them are its words
+  { const vm = own === 'target player chooses a card name, then reveals the top card of their library' && /\. if that card has the chosen name, that player puts it into their hand\. otherwise, they put it into their graveyard and (?:this artifact|~) deals (\d+) damage to them\.?$/.exec(lc(a && a.text).trim());
+    if (vm) { const effs = (a && a.effects) || [], i = effs.indexOf(e), rest = effs.slice(i + 1);
+      if (rest.length === 2 && rest.every(x => x && x.op === 'branch')) { for (const b of rest) { claim(b); for (const x of b.sub || []) claim(x); }
+        e.rd = { key, own, words: own, form: 'name_guess', pub: true, dmg: +vm[1] }; return e.rd; } } }
   // c5c34c (Psychic Battle): "each player reveals the top card of their library. The player who reveals the card with the greatest
   // mana value may change the target or targets. If two or more cards are tied for greatest, the target or targets remain unchanged.
   // …": the reveal, the greatest and the change (effects.js reveal 'psy_battle'); the branch and the choice under it are its words
@@ -183,6 +190,12 @@ function read(e, a, def, cl) {
     if (i >= 0) for (const x of L.slice(i + 1)) if (x && (x.op === 'exile' || x.op === 'search_library')) claim(x);
     rd.form = 'portal'; rd.pub = false; rd.n = 10; rd.condRead = true; return rd;
   }
+  // c5c34c (Ashnod's Cylix): "Target player looks at the top three cards of their library, puts one of them back on top of their library,
+  // then exiles the rest.": all of it (effects.js look_at 'keep_one_exile'); the tuck and the exile after it are its words
+  { const cm = e.op === 'look_at' && /^target player looks at the top (two|three|four|five) cards of their library, puts one of them back on top of their library, then exiles the rest$/.exec(words);
+    if (cm) { const effs = (a && a.effects) || [], i = effs.indexOf(e), rest = effs.slice(i + 1);
+      if (rest.length === 2 && rest[0] && rest[0].op === 'tuck' && rest[1] && rest[1].op === 'exile') { for (const x of rest) claim(x);
+        rd.form = 'keep_one_exile'; rd.pub = false; rd.n = ({ two: 2, three: 3, four: 4, five: 5 })[cm[1]]; return rd; } } }
   // T326 (Fortune's Favor): "Target opponent looks at the top four cards of your library and separates them into a face-down pile and a
   // face-up pile. Put one pile into your hand and the other into your graveyard.": Sauron's Ransom's piles with a target opponent
   // (effects.js downPiles 'target_opponent', chosenPlayer); the hand and graveyard steps after it are its words (claimed)
@@ -446,6 +459,7 @@ function classify(e, rd, w0, at, a, def) {
   }
   // "As this land enters, you may reveal an Elemental card from your hand. If you don't, it enters tapped": the enters-tapped
   // condition game.js reads (read/restriction.js entersTapped 'reveal')
+  if (a && a.kind === 'replacement' && /^if you would draw a card, instead reveal the top (two|three|four|five|\d+) cards of your library\. put all creature cards revealed this way into your hand and the rest on the bottom of your library in any order\.?$/.test(lc(at || '').trim())) return set('by', { by: 'replacement' });   // c5c34c (Sages of the Anima): Game#draw (read/replacement.js draw_sages)
   if (/^as (?:this [a-z]+|~) enters(?: the battlefield)?, (?:you may )?reveal\b/.test(w)) return set('by', { by: 'cost' });
   // t326 (Theorist's Sanctum): "you may behold a Jace" of "As this land enters, you may behold a Jace. If you don't, this land enters
   // tapped.": the same enters-tapped condition (read/restriction.js entersTapped 'behold')

@@ -148,6 +148,10 @@ function read(e, a, def, cl) {
     e.rd = L[0] === e ? { key, own, words: own, form: 'rite_order', n: [1, 2, 3], types: ['artifact', 'creature', 'land'] } : { key, own, words: own, form: 'by', by: 'sacrifice_forced' }; return e.rd; }
   // T82: words another part's reader plays (read/copy_permanent.js: the quoted ability of a token copy's exception, Electroduplicate)
   if (e.rdBy) { e.rd = { key, own, words: own, form: 'by', by: e.rdBy }; return e.rd; }
+  // c5c34c (Structural Collapse): "Target player sacrifices an artifact and a land of their choice." filed as two sacrifices, the second
+  // with no words: the first reads both kinds (eachKinds, effects.js), this one is its
+  if (!own && a && e.target && e.target.object && (e.target.object.types || []).length === 1) { const L = (a.effects || []), i = L.indexOf(e), pv = i > 0 ? L[i - 1] : null, ek = /\bsacrifices? an? ([a-z]+) and an? ([a-z]+) of their choice\b/.exec(lc(a.text || ''));
+    if (pv && pv.op === 'sacrifice_forced' && ek && ek[2] === e.target.object.types[0] && pv.target && pv.target.object && (pv.target.object.types || [])[0] === ek[1]) { e.rd = { key, own, words: own, form: 'by', by: 'sacrifice_forced' }; return e.rd; } }
   // e2 (Whims of the Fates): "Starting with you, each player separates all permanents they control into three piles. Then each player
   // chooses one of their piles at random and sacrifices those permanents.": effects.js 'three_piles'
   if (/\bstarting with you, each player separates all permanents they control into three piles\. then each player chooses one of their piles at random and sacrifices those permanents\b/.test(lc(a && a.text)) && e.target && e.target.who === 'each_player') {
@@ -309,6 +313,9 @@ function classify(e, rd, w0, at, def, a) {
   // gains indestructible until end of turn": Game#umbraSave (auraSaveOf), the grant_keyword beside it that replacement's too
   if (a && a.kind === 'replacement' && auraSaveOf(def)) { for (const x of (a.effects || [])) if (x && x.op === 'grant_keyword' && /^that (?:land|creature|permanent) gains indestructible until end of turn$/.test(lc(x.text).trim())) x.rdBy = 'sacrifice_forced'; return set('by', { by: 'aura_save' }); }
   // a replacement's "instead" (rules.js) is not a sacrifice that runs
+  // c5c34c (Devouring Hellion, Shimatsu the Bloodcloaked): "As ~ enters, [you may] sacrifice any number of <kind>. [If you do,] it enters
+  // with [twice] that many +1/+1 counters on it.": devour's play (Game#_entered sacAnyEnter, read/replacement.js enters_sac_any)
+  if (a && a.kind === 'replacement' && SAC_ANY.test(lc(at).trim())) { for (const x of a.effects || []) if (x && x !== e && x.op === 'put_counter') try { Object.defineProperty(x, 'rdBy', { value: 'sacrifice_forced', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } rd.form = 'by'; rd.by = 'enters_sac_any'; return rd; }
   if (a && a.kind === 'replacement') return unread('replacement: ' + (w || at));
 
   // e2 (Winnowing): "For each player, you choose a creature that player controls. Then each player sacrifices all other creatures
@@ -758,4 +765,5 @@ function protectLine(text, def) {
  *  indestructible until end of turn" replacement (Game#umbraSave), or null. */
 const AURA_SAVE = /^if enchanted (land|creature|permanent) would be destroyed, instead sacrifice (?:this aura|~) and that (?:land|creature|permanent) gains indestructible until end of turn\.?$/;
 function auraSaveOf(def) { for (const r of (def && def.replacements) || []) { const m = r && r.a && AURA_SAVE.exec(lc(r.a.text).trim()); if (m) return { noun: m[1] }; } return null; }
-module.exports = { SWAP, parse, read, clausesOf, nounFilter, protectOf, protectLine, END_TOKENS, auraSaveOf };
+const SAC_ANY = /^as (?:this creature|~|[a-z][a-z' -]*?) enters, (you may )?sacrifice any number of (creatures and\/or planeswalkers|permanents)\. (?:if you do, )?(?:it|~|[a-z][a-z' -]*?) enters with (twice that many|that many) \+1\/\+1 counters on it\.?$/;
+module.exports = { SAC_ANY, SWAP, parse, read, clausesOf, nounFilter, protectOf, protectLine, END_TOKENS, auraSaveOf };

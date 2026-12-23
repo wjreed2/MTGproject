@@ -81,6 +81,11 @@ function early(e, a, def) {
   // c5 (Sentinel): "Change this creature's base toughness to 1 plus the power of target creature blocking or blocked by this
   // creature. (This effect lasts indefinitely.)": that creature, targeted as it goes on the stack; a base toughness (613.4b) with no end
   // (effects.js set_pt 'tou_plus_blocker')
+  // c5c34c (Riptide Mangler): "Change this creature's base power to target creature's power." (indefinitely: effects.js set_pt 'pow_of_target');
+  // (Wall of Tombstones): "At the beginning of your upkeep, change this creature's base toughness to 1 plus the number of creature cards in
+  // your graveyard." (effects.js set_pt 'tou_plus_gy')
+  if (/\bchange (?:this creature|~)'?s base power to target creature'?s power\b/.test(whole)) { put(e, { form: 'pow_of_target', _t: t }); return true; }
+  if (/\bchange (?:this creature|~)'?s base toughness to 1 plus the number of creature cards in your graveyard\b/.test(whole)) { put(e, { form: 'tou_plus_gy', _t: t }); return true; }
   if (/\bchange (?:this creature|~)'?s base toughness to 1 plus the power of target creature blocking or blocked by (?:this creature|~)\b/.test(whole)) { put(e, { form: 'tou_plus_blocker', _t: t }); return true; }
   // c5 (Amplifire): "… reveal cards from the top of your library until you reveal a creature card. Until your next turn, this creature's
   // base power becomes twice that card's power and its base toughness becomes twice that card's toughness.": the card the reveal found

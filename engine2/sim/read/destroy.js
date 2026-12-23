@@ -317,6 +317,10 @@ function classify(e, rd, w0, at, def, a, own) {
   // c5c34c (Imperial Edict): "Target opponent chooses a creature they control. Destroy that creature.": the target is the opponent;
   // as it resolves they choose one of their creatures, no target (effects.js destroy 'tp_own_choice'; the AI: its least valuable)
   if (/^destroy that creature$/.test(w) && /^target opponent chooses a creature they control\. destroy that creature\.?$/.test(lc(at || '').trim()) && e.target && e.target.who === 'target_opponent') return set('tp_own_choice', { targets: false });
+  // c5c34c (Haphazard Bombardment): "destroy one of those permanents at random" after "if two or more permanents you don't control have an
+  // aim counter on them": one of the permanents you don't control with that counter, at random (effects.js destroy 'ctr_random')
+  { const hm = /^at the beginning of your end step, if two or more permanents you don'?t control have an? ([a-z]+) counter on them, destroy one of those permanents at random\.?$/.exec(lc(at || '').trim());
+    if (hm && /^destroy one of those permanents at random$/.test(w)) return set('ctr_random', { kind: hm[1], targets: false }); }
   if (/^destroy target nonland permanent of that player'?s choice that one of your opponents controls$/.test(w) && a && a.trigger && a.trigger.event === 'deal_combat_damage') return set('that_choice', { nonland: true });
   // T326 (Total War): "Whenever a player attacks with one or more creatures, destroy all untapped non-Wall creatures that player
   // controls that didn't attack, except for creatures the player hasn't controlled continuously since the beginning of the turn":
