@@ -511,6 +511,11 @@ function readAbility(a, def) {
       const at = lc(a.text || '').replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ');
       const tm = /^change the text(?: of (target spell or permanent|target permanent|target spell))? by replacing all instances of one (color word|basic land type|creature type) with another(?: or one (color word|basic land type) with another)?( until end of turn)?$/.exec(ow);
       const tgt = tm && (tm[1] || (/\bchange the text of (target spell or permanent|target permanent|target spell) by replacing\b/.exec(at) || [])[1]);
+      // t326 (Balduvian Shaman): "change the text of target white enchantment you control that doesn't have cumulative upkeep by
+      // replacing all instances of one color word with another": its target filter is the data's; the grant after it ('That enchantment
+      // gains "Cumulative upkeep {1}."', read/grant_ability.js kw_def) is on this permanent (lastHost: ctx.last)
+      const bs = !tm && /^change the text of target white enchantment you control that doesn'?t have cumulative upkeep by replacing all instances of one color word with another$/.test(ow);
+      if (bs) { put(e, { form: 'text_swap', kinds: ['color'], spells: false, permanents: true, until: null, notTo: null, lastHost: true, _t: (a.text || '').length }); continue; }
       if (tm && tgt) {
         const notTo = (/\bthe new (?:creature type|color word|basic land type) can'?t be ([a-z]+)\b/.exec(at) || [])[1] || null;
         // the data's "choose one creature type and another" beside it: this effect's own choice

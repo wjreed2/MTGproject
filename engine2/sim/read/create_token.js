@@ -469,7 +469,7 @@ function read(e, a, def, where, ptext, prev, effs) {
   //    (the data files it as each opponent creating one) ──
   if (/^(?:then )?for each opponent, (?:you )?create\b/.test(sentence)) rd.perOpp = true;
   // ── who: "the exiled card's owner creates …" (Skyclave Apparition): the owner of the card exiled with this permanent ──
-  if (/^the exiled card'?s owner creates\b/.test(t)) rd.who = 'exiled_owner';
+  if (/^the exiled card'?s owner creates\b/.test(t) || (rd.pt && rd.pt.x === 'exiled_mv' && (e.target && e.target.who) === 'owner' && /(?:^|, )the exiled card'?s owner creates\b/.test(String(aw || ''))) ) rd.who = 'exiled_owner';   // (t326 Severance Priest: the data's text is only the where-clause; the owner is in the sentence)
   // T344: "each opponent who voted for a choice you voted for creates a Treasure token" (Erestor of the Council, after a vote):
   // each such opponent makes it on their battlefield; the data's condition is these words (OPS.create_token judges each opponent)
   else if (/^each opponent who voted for a choice you (?:didn'?t vote|voted) for creates\b/.test(t) && (!e.condition || require('./vote').votedWords(e.condition.text))) { rd.who = 'voted'; rd.voted = require('./vote').votedWords(t); if (e.condition) rd.condRead = true; }

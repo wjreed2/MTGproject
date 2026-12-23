@@ -10115,7 +10115,8 @@ const OPS = {
     switch (rd.form) {
       case 'kw_def': {   // c5c34c (Dreams of the Dead, read/grant_ability.js): the keyword and its triggers on the creature just returned
         if (ctx.announcing) return false;
-        const o = [].concat(ctx.last || []).find(x => x && x.def && x.zone === 'battlefield');
+        const ts = ctx.src && ctx.src.textSwapped && ctx.src.textSwapped.rec === (ctx.rec || null) && ctx.src.textSwapped.o.zone === 'battlefield' ? ctx.src.textSwapped.o : null;
+        const o = ts || [].concat(ctx.last || []).find(x => x && x.def && x.zone === 'battlefield');   // (t326 Balduvian Shaman: the enchantment its text change took)
         if (!o) return false;
         const { keywordTriggerRecs } = require('./cards'), d0 = o.def, nd = Object.create(d0);
         nd.keywords = new Map([...d0.keywords, [rd.kw, rd.param]]);
@@ -16124,7 +16125,8 @@ function shapeOp(g, e, ctx, rdOver) {
     // creature type replaced by another, for good or until end of turn (612). The AI's: its plan's best (text-fx.js plan).
     const TF = require('./text-fx');
     const games = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
-    const cands = () => (rd.permanents ? games.flatMap(h => h.bf).filter(o => o.zone === 'battlefield' && !o.phasedOut && legalTarget(g, o, ctx)) : [])
+    const bsOk = o => !rd.lastHost || (!g.isForeign(o) && [...((o.home || g).chars(o).types || o.def.types || [])].includes('enchantment') && [...((o.home || g).chars(o).colors || o.def.colors || [])].includes('W') && !(o.def.keywords && o.def.keywords.has('cumulative upkeep')));   // (t326 Balduvian Shaman: a white enchantment you control without cumulative upkeep)
+    const cands = () => (rd.permanents ? games.flatMap(h => h.bf).filter(o => o.zone === 'battlefield' && !o.phasedOut && bsOk(o) && legalTarget(g, o, ctx)) : [])
       .concat(rd.spells && g.isHuman && g.table ? g.table.stack.filter(it => it && it.kind === 'spell' && it.obj && it.obj !== (ctx.src) && legalTarget(g, it, ctx)) : []);
     const objOf = x => (x && x.kind ? x.obj : x);
     const picked = chosen(g, e, ctx, () => {
@@ -16148,6 +16150,7 @@ function shapeOp(g, e, ctx, rdOver) {
     if (!sw) { g.note(`    ${o.def.name}: no ${rd.kinds.join(' or ')} word in its text to change`); return true; }
     if (!TF.apply(g, o, { kind: sw.kind, from: sw.from, to: sw.to }, rd.until)) return skip(g, ctx, 'text change: no card data kept for ' + o.def.name);
     g.note(`    ${o.def.name}: every "${sw.from}" in its text becomes "${sw.to}"${rd.until ? ' until end of turn' : ''}`);
+    if (rd.lastHost && ctx.src) ctx.src.textSwapped = { o, rec: ctx.rec || null };   // (t326 Balduvian Shaman: "That enchantment gains …", kw_def)
     return true;
   }
   if (rd.form === 'text_change') {

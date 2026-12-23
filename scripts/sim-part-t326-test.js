@@ -34420,5 +34420,77 @@ row("Rise: my Gray Ogre back from my graveyard to hand and op's Hill Giant bounc
   check('Ogre in my hand, Giant in op\'s hand', go.zone === 'hand' && hg.zone === 'hand', [go.zone, hg.zone]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (t326: UNVERIFIED-2026-12-22.json, read with no gaps; played here)
+console.log("Severance Priest: ETB, target opponent reveals; I may exile a nonland card; when it leaves, that card's owner gets an X/X Spirit (X its mana value)");
+row("op's hand Hill Giant + Mountain: Hill Giant exiled; Priest dies: op makes a 4/4 Spirit", () => {
+  const H = mk({ me: ['Gray Ogre', 'Severance Priest'], op: ['Hill Giant', 'Mountain'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); op.you.hand.length = 0; const hg = H.put('op:Hill Giant', 'hand'), mo = H.put('op:Mountain', 'hand'); H.put('me:Severance Priest', 'hand'); H.settle();
+  H.cast('me:Severance Priest', { keepTurn: true, pool: ['W', 'B', 'G'], aim: 'op' }); H.settle();
+  check('Hill Giant exiled, Mountain kept', hg.zone === 'exile' && mo.zone === 'hand', [hg.zone, mo.zone, H.log(/reveal|exile|Priest/i, 8)]);
+  const sp = g.bf.find(o => o.def.name === 'Severance Priest'); check('Priest has deathtouch', !!sp && g.hasKw(sp, 'deathtouch'));
+  g.destroy(sp); H.settle();
+  const tok = op.bf.find(o => o.def.name === 'Spirit' || /Spirit/.test(o.def.name));
+  check('op has a 4/4 Spirit', !!tok && op.chars(tok).power === 4 && op.chars(tok).toughness === 4, [op.bf.map(o => o.def.name), tok && op.chars(tok), H.log(/Spirit|token/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Widespread Panic: whoever a spell or ability makes shuffle puts a card from their hand on top of their library");
+row("I crack Evolving Wilds (search and shuffle): I put a card from my hand on top", () => {
+  const H = mk({ me: ['Gray Ogre', 'Widespread Panic', 'Evolving Wilds', 'Forest x5', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Widespread Panic'); const ew = H.put('me:Evolving Wilds'); const hg = H.put('me:Hill Giant', 'hand'); H.settle();
+  const r = H.activate('me:Evolving Wilds', 0, { keepTurn: true }); H.settle();
+  check('Wilds activated', r === true, [r, H.log(/Wilds|search|shuffle/i, 6)]);
+  check('a card from my hand went on top (Hill Giant)', g.you.library[0] === hg || hg.zone === 'library', [hg.zone, g.you.library[0] && g.you.library[0].def.name, H.log(/Panic|top/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Tiger-Tribe Hunter: pack tactics, with 6+ total power attacking it may sacrifice another creature to deal its power to target creature");
+row("Hunter (4) + Hill Giant (3) attack, Savannah Lions home: sacrifice the Lions, 2 damage kills op's Gray Ogre", () => {
+  const H = mk({ me: ['Hill Giant', 'Tiger-Tribe Hunter', 'Savannah Lions'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const th = H.put('me:Tiger-Tribe Hunter'); th.sick = false; const hg = H.put('me:Hill Giant'); hg.sick = false; const go = H.put('me:Savannah Lions'); const og = H.put('op:Gray Ogre'); H.settle();
+  H.turn('me', { attack: [['me:Tiger-Tribe Hunter', 'op'], ['me:Hill Giant', 'op']] });
+  check('my Lions sacrificed', go.zone === 'graveyard', [go.zone, H.log(/Hunter|sacrific|damage/i, 8)]);
+  check("op's Ogre took 2 and died", og.zone === 'graveyard', [og.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Hunter (4) attacks alone: under 6 power, no trigger, the Lions stay", () => {
+  const H = mk({ me: ['Hill Giant', 'Tiger-Tribe Hunter', 'Savannah Lions'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const th = H.put('me:Tiger-Tribe Hunter'); th.sick = false; const go = H.put('me:Savannah Lions'); const og = H.put('op:Gray Ogre'); H.settle();
+  H.turn('me', { attack: [['me:Tiger-Tribe Hunter', 'op']] });
+  check('the Lions stay', go.zone === 'battlefield', go.zone);
+  check("op's Ogre unharmed", og.zone === 'battlefield' && !og.damage, [og.zone, og.damage]);
+});
+console.log("Anthropede: reach; ETB may discard a card or pay {2}; when you do, destroy target Room");
+row("op's Room: I pay {2} and destroy it", () => {
+  const H = mk({ me: ['Gray Ogre', 'Anthropede'], op: ['Bottomless Pool // Locker Room'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const rm = H.put('op:Bottomless Pool // Locker Room'); H.put('me:Anthropede', 'hand'); H.settle();
+  H.cast('me:Anthropede', { keepTurn: true, pool: ['G', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+  const an = g.bf.find(o => o.def.name === 'Anthropede'); check('Anthropede with reach', !!an && g.hasKw(an, 'reach'));
+  check('the Room destroyed', rm.zone === 'graveyard', [rm.zone, H.log(/Anthropede|Room|destroy|discard|pay/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326: UNVERIFIED-2026-12-22.json, read with no gaps; played here)
+console.log("Balduvian Shaman: {T}: a color word of my white enchantment without cumulative upkeep becomes another; it gains cumulative upkeep {1}");
+row("my Circle of Protection: Red: its color word changes; it gains cumulative upkeep {1}", () => {
+  const H = mk({ me: ['Balduvian Shaman', 'Circle of Protection: Red', 'Forest'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const bs = H.put('me:Balduvian Shaman'); bs.sick = false; const cop = H.put('me:Circle of Protection: Red'); H.put('me:Forest'); H.settle();
+  const r = H.activate('me:Balduvian Shaman', 0, { keepTurn: true, aim: cop }); H.settle();
+  check("activated", r === true, [r, H.log(/./, 12)]);
+  check('a color word in its text changed', /every "(white|blue|black|red|green)" in its text becomes/.test(H.log(/every/i, 4).join(' ')), H.log(/every|Circle/i, 6));
+  check('Circle has cumulative upkeep {1}', cop.def.keywords && cop.def.keywords.has('cumulative upkeep'), [...(cop.def.keywords || new Map()).keys()]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("next upkeep the Circle gets an age counter (I pay {1} or sacrifice)", () => {
+  const H = mk({ me: ['Balduvian Shaman', 'Circle of Protection: Red', 'Forest'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const bs = H.put('me:Balduvian Shaman'); bs.sick = false; const cop = H.put('me:Circle of Protection: Red'); H.put('me:Forest'); H.settle();
+  H.activate('me:Balduvian Shaman', 0, { keepTurn: true, aim: cop }); H.settle();
+  H.turn('op'); H.turn('me');
+  check('age counter or sacrificed', (cop.counters && cop.counters.age >= 1) || cop.zone === 'graveyard', [cop.zone, cop.counters, H.log(/age|cumulative|Circle/i, 6)]);
+});
+row("not a legal target: Forest (not a white enchantment)", () => {
+  const H = mk({ me: ['Balduvian Shaman', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const bs = H.put('me:Balduvian Shaman'); bs.sick = false; const f = H.put('me:Forest'); H.settle();
+  H.activate('me:Balduvian Shaman', 0, { keepTurn: true }); H.settle();
+  check('Forest text untouched', !/Forest: every/.test(H.log(/every/i, 4).join(' ')), H.log(/every/i, 4));
+  check('nothing gains cumulative upkeep', !g.bf.some(o => o.def.keywords && o.def.keywords.has('cumulative upkeep')), H.log(/cumulative/i, 4));
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
