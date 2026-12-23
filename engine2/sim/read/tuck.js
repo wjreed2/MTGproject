@@ -139,6 +139,8 @@ function classify(e, rd, w0, at, a, def) {
   if (/^you may then have that player shuffle that library$/.test(w) && /^look at the top (?:\w+) cards? of target player'?s library\. you may then have that player shuffle that library\.?$/.test(lc(at).trim())) return set('may_shuffle_that', {});
   // T326 (Agonizing Memories): "Look at target player's hand and choose two cards from it. Put them on top of that player's library in
   // any order.": you choose any two in that hand (fewer if it holds fewer); they go on top, in the order you choose (effects.js tuck hand_choose)
+  // T326 (Painful Memories): "Look at target opponent's hand and choose a card from it. Put that card on top of that player's library.": one card
+  if (/^put that card on top of that player'?s library$/.test(w) && /^look at target (?:player|opponent)'?s hand and choose a card from it\. put that card on top of that player'?s library\.?$/.test(lc(at).trim())) return set('hand_choose', { n: 1, pos: 'top' });
   if (/^put them on top of that player'?s library in any order$/.test(w) && /^look at target player'?s hand and choose two cards from it\. put them on top of that player'?s library in any order\.?$/.test(lc(at).trim())) return set('hand_choose', { n: 2, pos: 'top' });
   // e2 (Vendilion Clique): "look at target player's hand. You may choose a nonland card from it. If you do, that player reveals the
   // chosen card, puts it on the bottom of their library, then draws a card": you choose (none: nothing else happens); the reveal is

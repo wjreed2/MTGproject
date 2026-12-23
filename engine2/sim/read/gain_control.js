@@ -461,6 +461,10 @@ function read(e, a, def, clause) {
     const r = { form: isSpell ? 'exch_spell' : 'exch_creature', key: 'subst|' + (isSpell ? 1 : 2) };
     Object.defineProperty(e, 'rd', { value: r, enumerable: false, writable: true, configurable: true }); return r;
   }
+  // T326 (Murderous Spoils): "Destroy target nonblack creature. … You gain control of all Equipment that were attached to it.": the
+  // Equipment the destroyed creature wore (lastHost), now yours (effects.js gain_control worn_equipment)
+  if (/^destroy target [a-z ]*creature\.[^.]*\. you gain control of all equipment that were attached to it\.?$/.test(at.replace(/\s*\([^)]*\)/g, '').trim()) && e.target && e.target.object && /^all equipment that were attached to it$/i.test(String(e.target.object.text || ''))) {
+    const r = { form: 'worn_equipment', key: 'worn_eq', ownQual: true }; Object.defineProperty(e, 'rd', { value: r, enumerable: false, writable: true, configurable: true }); return r; }
   // T326 (Elrond of the White Council): "… For each fellowship vote, the voter chooses a creature they control. You gain control of each
   // creature chosen this way, and they gain "This creature can't attack its owner."": each such voter's creature, chosen as it resolves
   // (read/vote.js; effects.js gain_control vote_chosen); the quoted rule is this effect's (the grant_ability record claimed: o.noAtkOwner,

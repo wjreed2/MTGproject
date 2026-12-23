@@ -5802,6 +5802,16 @@ const OPS = {
       ctx.last = out; ctx.those = out;   // (the untap after it: "those permanents")
       return true;
     }
+    if (rd.form === 'worn_equipment') {   // T326 (Murderous Spoils, read/gain_control.js): the Equipment the destroyed creature wore
+      if (ctx.announcing) return false;
+      const gone = [...(ctx.picked || new Map()).values()].flat().find(o => o && o.def && o.zone !== 'battlefield') || (ctx.last || []).find(o => o && o.def);
+      if (!gone) return false;
+      const worn = T.games.flatMap(h => h.bf).filter(o => o.zone === 'battlefield' && o.lastHost === gone && !o.attachedTo && o.def.isEquipment);
+      if (!worn.length) { g.note('    no Equipment was attached to it'); return false; }
+      for (const o of worn) if ((o.home || g) !== g) g.takeControl(o, {});
+      g.dirty();
+      return true;
+    }
     if (rd.form === 'fumble') {   // c5c34c (Fumble, read/gain_control.js): the Auras and Equipment the returned creature wore, then onto another creature
       if (ctx.announcing) return false;
       const gone = [...(ctx.picked || new Map()).values()].flat().find(o => o && o.def && o.zone !== 'battlefield') || (ctx.last || []).find(o => o && o.def);

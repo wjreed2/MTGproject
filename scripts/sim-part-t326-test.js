@@ -33536,5 +33536,79 @@ const timberRow = kicked => () => {
 };
 row("Falling Timber kicked: the Hill Giant and the Grizzly Bears deal no combat damage; a land sacrificed", timberRow(true));
 row("Falling Timber unkicked: only the Hill Giant's combat damage prevented", timberRow(false));
+// (t326 catalog slice 26759-28499, batch 139)
+console.log("Gruesome Discovery: target player discards two; morbid: they reveal, you choose two");
+row("Gruesome Discovery, no creature died: op discards two of three", () => {
+  const H = mk({ me: ['Gruesome Discovery'], op: ['Hill Giant', 'Craw Wurm', 'Island'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); for (const n of ['Hill Giant', 'Craw Wurm', 'Island']) H.put('op:' + n, 'hand'); H.settle();
+  const h0 = op.you.hand.length;
+  H.cast('me:Gruesome Discovery', { pool: ['B', 'B', 'C', 'C'], aim: 'player:op', keepTurn: true }); H.settle();
+  check('op discarded two', op.you.hand.length === h0 - 2, [h0, op.you.hand.map(c => c.def.name)]);
+  check('not the morbid way (no reveal)', !H.log(/reveals/i, 6).length, H.log(/reveal|discard/i, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Gruesome Discovery, morbid: I choose op's Craw Wurm and Hill Giant", () => {
+  const H = mk({ me: ['Gruesome Discovery', 'Lightning Bolt'], op: ['Hill Giant', 'Craw Wurm', 'Island', 'Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('op:Grizzly Bears'); for (const n of ['Hill Giant', 'Craw Wurm', 'Island']) H.put('op:' + n, 'hand'); H.settle();
+  H.cast('me:Lightning Bolt', { pool: ['R'], aim: 'op:Grizzly Bears', keepTurn: true }); H.settle();
+  check('the Bears died', !op.bf.some(o => o.def.name === 'Grizzly Bears'), [H.bf('op')]);
+  g.pilot.chooseCards = (gg, cands, n) => cands.filter(o => o.def.name === 'Craw Wurm' || o.def.name === 'Hill Giant').slice(0, n);
+  H.cast('me:Gruesome Discovery', { pool: ['B', 'B', 'C', 'C'], aim: 'player:op', keepTurn: true }); H.settle();
+  const gy = H.z('op', 'graveyard');
+  check('Craw Wurm and Hill Giant discarded', gy.includes('Craw Wurm') && gy.includes('Hill Giant'), [gy, op.you.hand.map(c => c.def.name), H.log(/reveal|discard|choose/i, 6)]);
+  check('the Island kept', op.you.hand.some(c => c.def.name === 'Island'), op.you.hand.map(c => c.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Painful Memories: look at target opponent's hand, choose a card, put it on top of their library");
+row("Painful Memories: op's Craw Wurm goes on top of op's library", () => {
+  const H = mk({ me: ['Painful Memories'], op: ['Craw Wurm', 'Island'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('op:Craw Wurm', 'hand'); H.put('op:Island', 'hand'); H.settle();
+  H.cast('me:Painful Memories', { pool: ['B', 'C'], aim: 'player:op', keepTurn: true }); H.settle();
+  check('Craw Wurm on top of the library', op.you.library[0] && op.you.library[0].def.name === 'Craw Wurm', [op.you.library.slice(0, 2).map(c => c.def.name), op.you.hand.map(c => c.def.name), H.log(/Painful|top/i, 5)]);
+  check('the Island kept', op.you.hand.some(c => c.def.name === 'Island'), op.you.hand.map(c => c.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Murderous Spoils: destroy target nonblack creature, no regeneration; gain control of its Equipment");
+row("Murderous Spoils: op's Hill Giant destroyed; its Bonesplitter is mine", () => {
+  const H = mk({ me: ['Murderous Spoils'], op: ['Hill Giant', 'Bonesplitter'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const hg = H.put('op:Hill Giant'), bs = H.put('op:Bonesplitter'); bs.attachedTo = hg; H.settle();
+  H.cast('me:Murderous Spoils', { pool: ['B', 'C', 'C', 'C', 'C', 'C'], aim: 'op:Hill Giant', keepTurn: true }); H.settle();
+  check('the Giant destroyed', hg.zone !== 'battlefield', [hg.zone]);
+  check('Bonesplitter now mine', H.bf('me').includes('Bonesplitter') && !H.bf('op').includes('Bonesplitter'), [H.bf('me'), H.bf('op'), H.log(/control|Spoils/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Murderous Spoils: a black creature is no target", () => {
+  const H = mk({ me: ['Murderous Spoils'], op: ['Vampire Nighthawk'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const vn = H.put('op:Vampire Nighthawk'); H.settle();
+  H.cast('me:Murderous Spoils', { pool: ['B', 'C', 'C', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  check('the Nighthawk survives', vn.zone === 'battlefield', [vn.zone]);
+});
+console.log("Repel Intruders: {W} spent: two 1/1 Kithkin Soldiers; {U} spent: counter up to one target creature spell");
+row("Repel Intruders paid with {W}: two Kithkin Soldiers", () => {
+  const H = mk({ me: ['Repel Intruders'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.settle();
+  H.cast('me:Repel Intruders', { pool: ['W', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  check('two Kithkin Soldiers', g.bf.filter(o => o.isToken && /Kithkin/.test(o.def.name)).length === 2, [H.bf('me')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Repel Intruders paid with {U}: no tokens", () => {
+  const H = mk({ me: ['Repel Intruders'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.settle();
+  H.cast('me:Repel Intruders', { pool: ['U', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  check('cast', H.z('me', 'graveyard').includes('Repel Intruders'), [H.z('me', 'graveyard'), H.log(/Repel/, 3)]);
+  check('no tokens', !g.bf.some(o => o.isToken), [H.bf('me')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Repel Intruders in answer to op's Craw Wurm: countered if {U} was spent", () => {
+  const H = mk({ me: ['Repel Intruders'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Repel Intruders', 'hand'); H.put('op:Craw Wurm', 'hand'); H.settle();
+  H.respondWith('me', 'Repel Intruders');
+  H.cast('op:Craw Wurm', { pool: ['G', 'G', 'C', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  const ri = H.find('me:Repel Intruders', ['graveyard']);
+  const spent = ri && (ri.spent || ri.manaSpent || ri.paidWith);
+  check('Repel Intruders cast', !!ri, [H.log(/Repel|Wurm/, 6), H.asked]);
+  check('Craw Wurm countered', !op.bf.some(o => o.def.name === 'Craw Wurm') && H.z('op', 'graveyard').includes('Craw Wurm'), [H.bf('op'), H.log(/counter|Wurm/i, 6), spent]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
