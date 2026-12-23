@@ -84,7 +84,7 @@ function fits(o, f, x) {
   if (f.name != null && d.name !== f.name) return false;   // T163: a chosen name, resolved by effects.js discardNow
   if (f.notBasic && d.supertypes && d.supertypes.has('basic')) return false;
   if (f.basic && !(d.supertypes && d.supertypes.has('basic'))) return false;
-  if (f.subs && !f.subs.some(sb => (d.subLc || []).includes(sb))) return false;
+  if (f.subs && !f.subs.some(sb => (d.subLc || []).includes(sb)) && !(f.orKw && d.keywords && d.keywords.has(f.orKw))) return false;   // (c5 orKw: Shipwreck Sifters' "or a card with disturb")
   if (f.colours) { const C = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }; if (!f.colours.some(c => (d.colors || []).includes(C[c]))) return false; }
   if (f.notTypes && f.notTypes.some(has)) return false;
   if (f.notColour && (d.colors || []).includes({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[f.notColour])) return false;   // c5c34c (Redcap Melee: "a nonred permanent")

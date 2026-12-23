@@ -179,7 +179,8 @@ function readHead(text, def, ev, keyword) {
   if ((m = /^(.*\battacks) while saddled$/.exec(head))) { rd.saddled = true; head = m[1]; }
   // K5: "whenever ~ attacks while you control a creature with power 4 or greater", "whenever an opponent attacks you while
   // you're the monarch": a condition on the trigger (an intervening one: checked as it triggers), read by read/branch.js
-  else if ((m = /^(.*\battacks?(?: you)?) while (.+)$/.exec(head))) { const c = 'if ' + m[2].replace(/^you have the most life or are tied for most life$/, 'you have the most life or are tied for the most life'); if (!require('./branch').isRead({ text: c })) return { unread: head }; rd.whileCond = c; head = m[1]; }
+  // (c5c34c Burning Sun Cavalry: "attacks or blocks while …")
+  else if ((m = /^(.*\battacks?(?: you| or blocks)?) while (.+)$/.exec(head))) { const c = 'if ' + m[2].replace(/^you have the most life or are tied for most life$/, 'you have the most life or are tied for the most life'); if (!require('./branch').isRead({ text: c })) return { unread: head }; rd.whileCond = c; head = m[1]; }
   // T326 (Arni Metalbrow): "whenever a creature you control attacks or enters attacking": put onto the battlefield attacking too (508.4;
   // Game#enteredAttacking 'enters_attacking')
   if ((m = /^(.*\battacks?) or enters? attacking$/.exec(head))) { rd.entersAttacking = true; head = m[1]; }

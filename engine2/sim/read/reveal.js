@@ -572,7 +572,9 @@ function classify(e, rd, w0, at, a, def) {
     } }
   // T326 (Vivien, Arkbow Ranger: "You may reveal a creature card you own from outside the game and put it into your hand"): a
   // Commander game has no cards outside the game (as read/search_library.js 'outside', Mastermind's Acquisition): never one
-  if (/^reveal an? (?:[a-z]+ (?:or [a-z]+ )?)?card you own from outside the game and put it into your hand$/.test(w)) return set('outside', {});   // (e3 Golden Wish: "an artifact or enchantment card")
+  if (/^reveal an? (?:[a-z]+ (?:or [a-z]+ )?)?card you own from outside the game and put it into your hand$/.test(w)) return set('outside', {});
+  // c5c34c (Legion Angel): "reveal a card you own named Legion Angel from outside the game …": the same, none outside the game
+  if (/^reveal a card you own named [a-z0-9 ,'-]+ from outside the game and put it into your hand$/.test(w)) return set('outside', {});   // (e3 Golden Wish: "an artifact or enchantment card")
   // e3 (Aven Soulgazer, Smoke Teller): "Look at target face-down creature": information only, nothing moves (708.6: its controller may always look)
   if (e.op === 'look_at' && /^look at target face-down creature$/.test(w)) return set('static', { what: 'face_down_look' });
   // T326 (Spy Network): "Look at target player's hand, the top card of that player's library, and any face-down creatures they control":

@@ -607,6 +607,10 @@ function readWords(s, e, a, kind, def) {
   if (/^return an? [a-z]+ card from your graveyard to your hand for each card revealed this way$/.test(s) && sub.length === 1 && sub0.op === 'return_from_gy'
     && a && (a.effects || []).some(x => x && x.op === 'reveal' && x !== e) && e.n && e.n.of && /^revealed this way$/i.test(String(e.n.of.text || '').trim())
     && (() => { let r = null; try { r = require('./amount').read(e.n); } catch (_) { r = null; } return !!(r && !r.unread); })()) return { form: 'count' };
+  // c5c34c (Tribute to Urborg): "[if this spell was kicked,] that creature gets an additional -1/-1 until end of turn for each instant and
+  // sorcery card in your graveyard": the spell's target pumped once for each (read/amount.js count; the branch gates the kick)
+  if (/^(?:if this spell was kicked, )?that creature gets an additional [+-]\d+\/[+-]\d+ until end of turn for each [a-z ]+ cards? in your graveyard$/.test(s) && sub.length === 1 && sub0.op === 'pump' && e.n
+    && (() => { let r = null; try { r = require('./amount').read(e.n); } catch (_) { r = null; } return !!(r && !r.unread); })()) return { form: 'count' };   // (the pump: read/pump.js thatAdd)
   // c5 (Rite of Ascension): "for each opponent you attacked this turn, create a tapped and attacking … token": the token once for each
   // opponent attacked (read/amount.js count 'players')
   if (/^for each opponent you attacked this turn, create an? tapped and attacking [^.]+ tokens? with haste$/.test(s) && sub.length === 1 && sub0.op === 'create_token' && e.n

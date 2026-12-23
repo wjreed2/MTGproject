@@ -410,6 +410,9 @@ const READ = [
   // T291: "If you don't control a Human, you lose life equal to that creature's toughness" (Dire Tactics) is a control check, not
   // "if you don't [do it]" (it was read as an unanswered "you may" and never lost the life): "unless you control", below
   // e3e415 (Necra Sanctuary): "if you don't control both a green permanent and a white permanent": either one missing
+  // c5c34c (Croakid Amphibonaut): "as long as you control a stickered permanent": no player brings a sticker sheet (read/attach.js
+  // sticker), no sticker is ever put: never true (filter.js 'stickered')
+  [/^(?:if|as long as) you control an? stickered permanent$/, () => ({ k: 'stickered' })],
   [/^if you (?:don'?t|do not) control both (an? [a-z]+ permanent) and (an? [a-z]+ permanent)$/, m => ({ k: 'either', parts: [{ k: 'control', clause: m[1], neg: true }, { k: 'control', clause: m[2], neg: true }] })],
   [/^if you (?:don'?t|do not) control (.+)$/, m => (/\bthat\b|same name|for each|more .* than/.test(m[1]) ? null : { k: 'control', clause: m[1], neg: true })],
   [/^if you don'?t(?! control\b)\b/, () => ({ k: 'did', neg: true, who: 'you' })],
@@ -912,6 +915,8 @@ const READ = [
   [/^if an? (creature|artifact|enchantment|land|planeswalker|permanent) entered the battlefield under an opponent'?s control this turn$/, m => ({ k: 'turn', what: 'entered_opp', kind: m[1] })],
   // T326: "if an opponent had two or more creatures enter the battlefield under their control this turn" (Whiplash Trap): one
   // opponent's own count this turn (n)
+  // c5c34c (Permafrost Trap): "if an opponent had a green creature enter the battlefield under their control this turn": of that colour
+  [/^if an opponent had an? (white|blue|black|red|green) creature enter the battlefield under their control this turn$/, m => ({ k: 'turn', what: 'entered_opp', kind: 'creature', colour: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]] })],
   [/^if an opponent had (\w+) or more (creature|artifact|enchantment|land|planeswalker|permanent)s enter the battlefield under their control this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'entered_opp', kind: m[2], n: num(m[1]) })],
   [/^if a player other than you lost life this turn$/, () => ({ k: 'turn', what: 'opp_lost', n: 1 })],
   // "if a creature card left your graveyard this turn" (Syrix, Carrier of the Flame): leftGy of that card type
@@ -967,6 +972,7 @@ const READ = [
   // Equipment, or an Aura its controller controlled): kinds of sac_was (filter.js)
   [/^if there were (\w+) or more card types among the sacrificed permanents$/, m => (num(m[1]) == null ? null : { k: 'sac_was', typesN: num(m[1]) })],
   [/^if the modified creature was sacrificed$/, () => ({ k: 'sac_was', modified: true })],
+  [/^if the sacrificed creature was suspected$/, () => ({ k: 'sac_was', suspected: true })],   // c5 (Agency Coroner, 701.60): suspected as it last existed (filter.js)
   [/^if an outlaw was sacrificed this way$/, () => ({ k: 'sac_was', kind: { subs: ['assassin', 'mercenary', 'pirate', 'rogue', 'warlock'] } })],
   [/^if the sacrificed (creature|permanent|artifact) was (?:an? )?([a-z]+)$/, m => {   // (c5: "artifact", Splitting the Powerstone)
    const kind = require('./discard').cardKind(m[2]); return kind ? { k: 'sac_was', kind } : null; }],
@@ -1473,6 +1479,8 @@ const READ_TAIL = [
   // filter.js checks the name is the source's own, else a gap)
   [/^if (this creature|~|[a-z][a-z' ,-]*?) dealt damage to (?:it|that creature) this turn$/, m => ({ k: 'turn', what: 'hurt_by', who: m[1] })],
   [/^if no creatures died this turn$/, () => ({ k: 'turn', what: 'died', n: 1, neg: true })],
+  // c5c34c (Inferno Trap): "if you've been dealt damage by two or more creatures this turn" (Game hurt: hurtByCr)
+  [/^if you'?ve been dealt damage by (\w+) or more creatures this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'you_hurt_cr', n: num(m[1]) })],
   [/^if you were dealt (\w+) or more damage this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'you_hurt', n: num(m[1]) })],
   [/^if you gained (or|and) lost life this turn$/, m => ({ k: 'turn', what: 'gain_loss', both: m[1] === 'and' })],
   [/^if you'?ve cast (\w+) or more instant and sorcery spells this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'inst_sorc', n: num(m[1]) })],
@@ -1564,7 +1572,7 @@ const READ_TAIL = [
   // T326 (Bane's Contingency): "Counter target spell. If that spell targets a commander you control": what the countered spell targets
   // T326 (Legion's Initiative): "At the beginning of the next combat, return those cards …": a delayed trigger at the next
   // combat of any turn (effects.js runList; Game#combatPhase nextCombat)
-  [/^at the beginning of the next combat$/, () => ({ k: 'next_combat' })],
+  [/^at the beginning of the next combat( this turn)?$/, m => (m[1] ? { k: 'next_combat', thisTurn: true } : { k: 'next_combat' })],   // (c5c34c The Wrath of Khan: "this turn", effects.js)
   // T326 (Celestial Reunion): "If this spell's additional cost was paid and the revealed card is the chosen type" (Game#cast
   // behold typeChoice: obj.addlPaid, obj.chosenType; the card the search before it found)
   [/^if this spell'?s additional cost was paid and the revealed card is the chosen type$/, () => ({ k: 'addl_type' })],
@@ -2035,6 +2043,8 @@ function read(cond) {
   try { Object.defineProperty(rd, '_key', { value: key, enumerable: false }); cond.rd = rd; } catch (_) { /* frozen: read again next time */ }
   return rd;
 }
+// c5 (Scorching Lava): a branch whose only "instead" is its die-exile sub's own ("… and if it would die this turn, exile it instead")
+const dieExileOnly = e => e.op === 'branch' && [].concat(e.sub || []).some(x => x && x.op === 'exile' && x.condition && /^if (?:it|that creature) would die this turn$/i.test(String(x.condition.text || '').trim())) && !/\binstead\b/i.test(String(e.text || '').replace(/\bif (?:it|that creature) would die this turn,? exile it instead\b/gi, '')) && !/\binstead\b/i.test((e.condition && e.condition.text) || '');
 /** The effect's flow word "instead": its own words, its condition's, or its lone sub-effect's. */
 const INSTEAD = new WeakMap();
 function insteadOf(e) {
@@ -2052,6 +2062,9 @@ function insteadOf(e) {
   // repeats the mass effect the ability already did, so nothing is replaced: the rest is added
   { const m = /\binstead (destroy|exile) all ([a-z ]+?), then\b/i.exec(e.text || '');
     if (m && e.op === 'branch' && !/\binstead\b[^.]*\binstead\b/i.test(e.text || '') && ![].concat(e.sub || []).some(x => x && x.op === m[1].toLowerCase())) { INSTEAD.set(e, false); return false; } }
+  // c5 (Scorching Lava): "If this spell was kicked, that creature can't be regenerated this turn and if it would die this turn, exile it
+  // instead": the only "instead" is the die-exile replacement's own (read/damage.js dieExileKicked), nothing before the branch is replaced
+  if (dieExileOnly(e)) { INSTEAD.set(e, false); return false; }
   const v = /\binstead\b/i.test((e.text || '') + ' ' + ((e.condition && e.condition.text) || '') + ' ' + one);
   INSTEAD.set(e, v);
   return v;
@@ -2332,7 +2345,7 @@ function parse(def) {
         // condition (Mechtitan Core): the token's delayed trigger (effects.js create_token wrapper), not a test now
         if (!e.rdCond && /^when that token leaves the battlefield$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, '')) && effs.slice(0, i).some(x => x && x.op === 'create_token')) { try { Object.defineProperty(e, 'rdCond', { value: 'token_leaves', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
         if (read(e.condition).k === 'turn_when' && !e.rdCond) { try { Object.defineProperty(e, 'rdCond', { value: 'turn_when', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
-        if (e.op === 'branch' && e.condition.text && !e.text && !insteadOf(e) && insteadInSentence(e)) INSTEAD.set(e, true);
+        if (e.op === 'branch' && e.condition.text && !e.text && !insteadOf(e) && !dieExileOnly(e) && insteadInSentence(e)) INSTEAD.set(e, true);
         // A branch whose condition no reader understands: e.rd.unread, so the card lock keeps the card out of "verified"
         // (part words:branch). Non-enumerable, so effect matching / JSON never see it.
         if (e.op === 'branch' && e.condition.text && !isRead(e.condition) && !(e.rd && e.rd.unread)) {

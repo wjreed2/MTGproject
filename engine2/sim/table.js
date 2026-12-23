@@ -91,6 +91,7 @@ function protHits(g, w, from, fc, obj) {
   if (/^the colou?rs of permanents you control$/.test(w)) return !!obj && ctl(obj).bf.some(o => colourNow(o).some(c => fc.includes(c)));
   { const m = /^(odd|even) mana values$/.exec(w); if (m) return ((from.def.mv || 0) % 2 === 1) === (m[1] === 'odd'); }
   if (/^each mana value other than the chosen number$/.test(w)) return !!obj && obj.chosenNumber != null && (from.def.mv || 0) !== obj.chosenNumber;   // T326 (Haktos the Unscarred)
+  if (/^each mana value of the chosen quality$/.test(w)) return !!obj && !!obj.chosenParity && ((from.def.mv || 0) % 2 === 1) === (obj.chosenParity === 'odd');   // c5c34c (Lavabrink Venturer: zero is even)
   if (/^each mana value among artifacts you control$/.test(w)) return !!obj && ctl(obj).bf.some(o => o.def.types.has('artifact') && (o.def.mv || 0) === (from.def.mv || 0));
   // P52: "from legendary creatures" (Tsabo Tavoc), "from God creatures" (Sigrid): a creature with that supertype / subtype
   if (/^legendary creatures$/.test(w)) return !!from.def.isCreature && !!(from.def.supertypes && from.def.supertypes.has('legendary'));

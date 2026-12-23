@@ -2128,7 +2128,9 @@ function quantity0(g, n, ctx, dflt) {
   if (n && n.kind === 'destroyed_way') {
     if (n.unread) return null;
     const L = (ctx && ctx.died) || [];
-    if (n.perPlayer) return ctx && ctx.diedFor ? L.filter(o => ctx.diedCtl && ctx.diedCtl.get(o) === ctx.diedFor).length : null;
+    // (c5 Builder's Bane: a damage to each player, that player's as ctx.tpNow names them, effects.js dmgAmount0)
+    const forG = ctx && (ctx.diedFor || (ctx.tpNow ? (ctx.tpNow.self ? g : ctx.tpNow.opp && ctx.tpNow.opp.game) : null));
+    if (n.perPlayer) return forG ? L.filter(o => ctx.diedCtl && ctx.diedCtl.get(o) === forG).length : null;
     return L.filter(o => (!n.nontoken || !o.isToken) && (n.noun === 'permanent' || n.noun === 'creature' ? (n.noun === 'permanent' || o.def.isCreature || (o.def.types && o.def.types.has('creature'))) : true) && (!n.yours || (ctx.diedCtl && ctx.diedCtl.get(o)) === g)).length;
   }
   if (!n) return dflt === undefined ? 1 : dflt;
@@ -3391,6 +3393,7 @@ function evalRd(g, rd, ctx, src) {
           return [...xs].filter(o => o.attackedKey === tk).length >= rd.n; }
         case 'self_attacked': { if (!src) return undefined; const did = src.attackedKey === (src.home || g).turnKey; return rd.neg ? !did : did; }
         case 'you_hurt': return g.you.hurtKey === g.dmgKey() && (g.you.hurtN || 0) >= rd.n;
+        case 'you_hurt_cr': return g.you.hurtKey === g.dmgKey() && !!g.you.hurtByCr && g.you.hurtByCr.size >= rd.n;   // c5c34c (Inferno Trap)
         case 'pl_cmb': { const k = g.dmgKey(), ps = g.table ? g.table.games.map(h => h.you) : [g.you]; return ps.some(r => r.cmbKey === k && (r.cmbN || 0) >= rd.n); }   // Sidequest: Play Blitzball
         case 'gain_loss': { const gn = (g.lifeGainTurn || 0) > 0, ls = g.lostThisTurn() > 0; return rd.both ? gn && ls : gn || ls; }
         case 'self_entered': { const o = rd.who === 'it' ? itOf(g, ctx, src) : src; if (!o) return undefined; const h = o.home || g; const did = o.zone === 'battlefield' && h.turnLog('perm').some(x => x.obj === o); return rd.neg ? !did : did; }
@@ -3431,7 +3434,7 @@ function evalRd(g, rd, ctx, src) {
         case 'died_yours': return g.diedKey === g.dmgKey() ? true : (g.diedThisTurn || 0) > 0;
         // T117: the opponents' own turn memory (Game#move: turnLog of the seat that controlled it)
         case 'died_opp': return !!g.table && g.livingOpps().some(p => p.game && p.game.turnLog('died').length > 0);
-        case 'entered_opp': return !!g.table && g.livingOpps().some(p => p.game && p.game.turnLog('perm').filter(x => rd.kind === 'permanent' || (rd.kind === 'creature' ? !!(x.def.isCreature || x.def.types.has('creature')) : x.def.types.has(rd.kind))).length >= (rd.n || 1));   // (T326: n, Whiplash Trap)
+        case 'entered_opp': return !!g.table && g.livingOpps().some(p => p.game && p.game.turnLog('perm').filter(x => rd.kind === 'permanent' || (rd.kind === 'creature' ? !!(x.def.isCreature || x.def.types.has('creature')) : x.def.types.has(rd.kind))).filter(x => !rd.colour || (x.def.colors || []).includes(rd.colour)).length >= (rd.n || 1));   // (T326: n, Whiplash Trap; c5c34c colour, Permafrost Trap)
         case 'land_played': { const did = (g.you.landsPlayed || 0) > 0 && (!g.table || g.table.active === g); return rd.neg ? !did : did; }
         case 'drawn': return (g.you.drawnThisTurn || 0) >= rd.n;
         case 'first_tap': { const o = itOf(g, ctx, src); if (!o) return undefined; const k = g.table ? g.table.turnId() : g.turnKey; return o.tapT === k && o.tapN === 1; }   // T223
@@ -3578,6 +3581,7 @@ function evalRd(g, rd, ctx, src) {
       }
       const o = ctx && (ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor)) || (src && src.sacrificedFor) || null;
       if (!o || !o.def) return undefined;
+      if (rd.suspected) { const lk = o.lki && o.lki.moves === o.moves ? o.lki : null; return o.zone === 'battlefield' ? !!o.suspected : lk ? !!lk.suspected : !!o.suspected; }   // c5 (Agency Coroner)
       if (rd.modified) { const lk = o.lki && o.lki.moves === o.moves ? o.lki : null; if (!lk) return undefined; return Object.values(lk.counters || {}).some(v => v > 0) || !!lk.equipped || !!lk.ownAura; }   // T326 (Lethal Throwdown, 700.9)
       return require('./read/discard').fits(o, rd.kind);
     }
@@ -3775,6 +3779,7 @@ function evalRd(g, rd, ctx, src) {
     case 'mv_q': { const o = itOf(g, ctx, src); if (!o || !o.def || o === src) return undefined; const k = quantity(g, { kind: 'variable', formula: rd.formula }, ctx, null); if (k == null) return undefined; return CMP[rd.cmp](o.def.mv || 0, k); }   // T242 (Solstice Revelations, Bre of Clan Stoutarm)
     // (T326 Auratouched Mage: 'this creature' is the source itself)
     case 'self_zone': { const nm = lc(src && src.def && src.def.name); if (!src || !(nm === rd.name || nm.split(',')[0] === rd.name || /^this [a-z]+$/.test(rd.name))) return undefined; return rd.zones.includes(src.zone) && (rd.zones.includes('battlefield') && src.zone === 'battlefield' ? (src.home || g) === g : true); }
+    case 'stickered': return false;   // c5c34c (Croakid Amphibonaut): no sticker is ever put (read/attach.js sticker)
     case 'any_none': return (g.table ? g.table.games.filter(h => !h.over && !h.dead && !h.eliminated) : [g]).some(h => !h.bf.some(o => !o.phasedOut && (rd.what === 'creature' ? h.isCreature(o) : o.def.types.has(rd.what))));   // T117 (Sothera)
     case 'gy_kw': return g.you.graveyard.some(o => o.def.isCreature && o.def.keywords && o.def.keywords.has(rd.kw));   // T117 (Bleeding Effect): the card's own printed keyword
     case 'any_hand_empty': { const hs = g.table ? g.table.games.filter(h => !h.over && !h.dead) : [g]; return rd.every ? hs.every(h => h.you.hand.length === 0) : hs.some(h => h.you.hand.length === 0); }

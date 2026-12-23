@@ -128,6 +128,9 @@ function costPart(p, selfName) {
   // paid (602.2b, X chosen then; 0 allowed), the effect reads X (ctx.x)
   // T326 (Sasaya, Orochi Ascendant): "Reveal your hand": every card in it shown to every player (always payable, an empty hand too)
   if (/^reveal your hand$/.test(s)) return { k: 'reveal_hand' };
+  // c5 (Illuminated Folio): "Reveal two cards from your hand that share a color": two other cards in hand with a colour in common,
+  // shown (they stay in hand; Game#activate 'reveal_share')
+  if (/^reveal two cards from your hand that share a colou?r$/.test(s)) return { k: 'reveal_share', n: 2 };
   if ((m = /^reveal x (white|blue|black|red|green) cards from your hand$/.exec(s))) return { k: 'reveal_x', colour: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]] };
   // T15: "Discard a card with mana value X" (Kozilek, the Great Distortion; Knollspine Invocation): X announced, then a card of
   // that mana value discarded (the data may split it into discard: 1 and the words "a card with mana value X")
@@ -518,6 +521,9 @@ function readWith(a, line, selfName) {
         // T326 (Helm of Obedience): "X can't be 0." filed in the cost's words with a mana {X}: Game#activatable never takes X = 0
         // for a mana X (read/restriction.js 'by' activated); not a cost to pay
         if (/^x can'?t be 0\.?$/.test(p) && /\{x\}/i.test(String(c.mana || ''))) continue;
+        // c5 (Quest for the Gemblades): "Remove a quest counter from this enchantment and sacrifice it": "it" is this permanent (the
+        // data's own or_self sacrifice), after the counter cost on it
+        if (p === 'sacrifice it' && c.sacrifice && c.sacrifice.or_self && !c.sacrifice.types && !c.sacrifice.sub && rd.counter && /^remove .* from this [a-z]+ and sacrifice it$/i.test(o)) { rd.parts.push({ k: 'sac_self' }); continue; }
         let r = costPart(p, selfName);
         if (r && r.k === 'sac_self' && !c.sacrifice) r = { k: 'sac_self', paidHere: true };
         if (r) rd.parts.push(r); else bad.push(p);

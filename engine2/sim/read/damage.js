@@ -283,6 +283,13 @@ function walkAbility(effs, text, a, def, where) {
     const nx = h && dieExileNext(h[1], h[2]);
     if (rd && rd.form === 'deal' && nx && nx.op === 'exile' && nx.condition && DIE_EXILE.test(lc(nx.condition.text))) { rd.dieExile = true; nx.rdBy = 'damage'; }
     else if (rd && rd.form === 'deal' && nx && nx.op === 'branch' && nx.condition && Array.isArray(nx.sub) && nx.sub.length === 1 && nx.sub[0] && nx.sub[0].op === 'exile' && DIE_EXILE.test(lc(nx.condition.text))) { rd.dieExile = true; nx.rdBy = 'damage'; }   // the same as a branch holding the exile (Pillar of Flame)
+    // c5 (Scorching Lava): "If this spell was kicked, that creature can't be regenerated this turn and if it would die this turn, exile it
+    // instead": the kicked branch holds the no-regeneration and the die-exile; the damage marks it only when the spell was kicked
+    // (effects.js dealDamage rd.dieExileKicked, ctx.src.kicked)
+    else if (rd && rd.form === 'deal' && nx && nx.op === 'branch' && nx.condition && /^if this spell was kicked$/i.test(String(nx.condition.text || '').trim()) && Array.isArray(nx.sub)) {
+      const ex = nx.sub.filter(x => x && x.op === 'exile'), rest = nx.sub.filter(x => x && x.op !== 'exile');
+      if (ex.length === 1 && ex[0].condition && DIE_EXILE.test(lc(ex[0].condition.text)) && rest.every(x => x.op === 'restriction')) { rd.dieExileKicked = true; ex[0].rdBy = 'damage'; }
+    }
     // "Any opponent may have it deal 4 damage to them. If a player does, sacrifice this creature." (Vexing Devil): the branch
     // holding it has the volunteer words as its condition (the handler asks each player: rdCond); what follows "if a player
     // does" is conditional on someone taking it (ctx.prevDid)
@@ -490,6 +497,7 @@ function toOf(w) {
   if (/^you$/.test(s)) return 'you';
   if (/^(?:this creature|~)$/.test(s)) return 'self_perm';
   if (/^(?:a )?creature$/.test(s)) return 'creature';
+  if (/^a creature you control$/.test(s)) return 'your_creature';   // c5c34c (Lashknife Barrier: Game#modDamage)
   if (/^enchanted player$/.test(s)) return 'enchanted';
   if (/^the chosen player or a permanent they control$/.test(s)) return 'chosen';
   if (/^that player or a permanent that player controls$/.test(s)) return 'that_side';
@@ -520,7 +528,7 @@ function modOf(e, a, W, def) {
     else if (/\btriple\b|\bthree times\b/.test(amt)) mod.mult = 3;
     else if (/\bdouble\b|\btwice\b/.test(amt)) mod.mult = 2;
     else if ((m = /that (?:much )?damage plus (\d+|one|two|three)\b/.exec(amt))) mod.add = numOf(m[1]);
-    else if ((m = /^it deals that much damage minus (\d+|one|two|three) to that permanent or player instead$/.exec(amt))) mod.add = -numOf(m[1]);   // c5 (Benevolent Unicorn: Game#modDamage, never below 0)
+    else if ((m = /^it deals that much damage minus (\d+|one|two|three) to that (?:permanent or player|creature) instead$/.exec(amt))) mod.add = -numOf(m[1]);   // c5 (Benevolent Unicorn: Game#modDamage, never below 0; c5c34c Lashknife Barrier: "to that creature")
     else if ((m = /^it deals (\d+) damage to that permanent or player instead(?:\. draw a card)?$/.exec(amt)) && /would deal 1 or more /.test(t)) { mod.setN = +m[1]; mod.mult = 1; }   // c5c34c (Equal Treatment: Game#modDamage, any amount of 1 or more becomes N)
     else if (/that much damage plus x, where x is [^.]*'s power/.test(amt)) mod.addPower = true;
     else if (/^it deals that much damage plus x instead$/.test(amt) && /^\{x\}/.test(lc(a && a.text))) mod.addX = true;   // e2 (Taii Wakeen): the X paid to activate it (effects.js damage 'replace')

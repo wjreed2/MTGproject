@@ -896,6 +896,7 @@ function onResolution(e, at, ot, a) {
   if (extraLandN(t)) return { form: 'extra_land', n: extraLandN(t) };
   if (NO_REGEN.test(t)) return { form: 'no_regen' };
   if (NO_REGEN_TURN.test(t)) return { form: 'no_regen_turn' };
+  if (/^you may have it become no longer suspected\.?$/i.test(t)) return { form: 'unsuspect_may' };   // c5 (Deadly Complication): the creature the step before acted on; the controller may (effects.js)
   return null;
 }
 /** "Play N additional lands this turn": N, or 0. */
@@ -1888,6 +1889,8 @@ function untapCard(r, def) {
   if (/\bnext untap step$/.test(t)) {
     const abil = [].concat(def && def.abilities || [], def && def.gyAbilities || [], def && def.handAbilities || []).map(a => a && (a.a || a)).filter(Boolean);
     if (abil.some(a => (a.effects || []).length && lc(a.text).includes(w))) return { form: 'by', by: 'effect' };
+    // c5 (Wavecrash Triton): the ability's text keeps only the first sentence; the restriction effect inside it holds this one
+    if (abil.some(a => (a.effects || []).some(e => e && e.op === 'restriction' && lc(e.text).replace(/\.$/, '').trim() === w))) return { form: 'by', by: 'effect' };
     return { unread: r.text };
   }
   let who = null, kinds = null, colour = null, rest = '';
@@ -2265,6 +2268,8 @@ function otherCard(r, def) {
   if (ONLY_IF_ADDL.test(t)) return addlCopy(text, def) ? { form: 'by', by: 'cost' } : { unread: text };
   if (require('./destroy').riderAbility(r, def)) return { form: 'by', by: 'destroy' };   // T129: the destroy's "can't be regenerated" rider
   if ((def && def.alternative || []).some(ac => lc(ac.text).trim().replace(/\.$/, '') === lc(text).trim().replace(/\.$/, ''))) return { form: 'by', by: 'cost' };
+  // c5 (Sivvi's Ruse): the alternative cost's words without its condition ("If …" kept apart): the two together are this line
+  if ((def && def.alternative || []).some(ac => ac && ac.condition && ac.condition.text && (lc(ac.condition.text).trim() + ', ' + lc(ac.text).trim()).replace(/\.$/, '') === lc(text).trim().replace(/\.$/, ''))) return { form: 'by', by: 'cost' };
   // A keyword line ("Trample", "Madness {1}", "Escape—{3}{W}{W}, …", "Split second"): the keyword's own part.
   { const kws = def && def.keywords && def.keywords.keys ? [...def.keywords.keys()].map(k => lc(k)) : [];
     const head = /^([a-z][a-z' -]*?)(?:\s*(?:—|-)\s*|\s+\{|\s+\d|$)/.exec(t);
@@ -2500,7 +2505,8 @@ const COLX = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 function genCard(r, def) {
   const t = lc(r && r.text).trim().replace(/\.$/, ''); let m;
   if (require('./skip_step').restrictionSkip(r)) return { form: 'skip_static' };   // T326 (Taigam, Sidisi's Hand): read/skip_step.js def.skipStatic
-  if (/^spend only mana produced by creatures to cast this spell$/.test(t) && def && !def.isLand) return { form: 'creature_mana' };   // e2 (Myr Superion): Game#sourcesFor / #poolFor
+  if (/^spend only mana produced by creatures to cast this spell$/.test(t) && def && !def.isLand) return { form: 'creature_mana' };
+  if (/^spend only mana produced by basic lands to cast this spell$/.test(t) && def && !def.isLand) return { form: 'basic_mana' };   // c5 (Imperiosaur): Game#sourcesFor / #poolFor   // e2 (Myr Superion): Game#sourcesFor / #poolFor
   if ((m = /^spend only (white|blue|black|red|green) mana on x$/.exec(t)) && def && def.cost && def.cost.x && !def.isPermanent) return { form: 'x_colour', xColour: COLX[m[1]] };
   if ((m = /^(?:this creature|~) can'?t (attack or block|attack|block) unless you pay \{(\d+)\}( for each \+1\/\+1 counter on it)?$/.exec(selfName(def, t))) && def && def.types && def.types.has && def.types.has('creature'))
     return { form: 'self_tax', selfTax: { n: +m[2], per: m[3] ? '+1/+1' : null, atk: /attack/.test(m[1]), blk: /block/.test(m[1]) } };
@@ -2528,6 +2534,8 @@ function xMaxOf(def, g) {
   return Infinity;
 }
 /** e2 (Myr Superion): "Spend only mana produced by creatures to cast this spell." */
+/** c5 (Imperiosaur): "Spend only mana produced by basic lands to cast this spell." */
+function basicManaOf(def) { for (const r of (def && def.restrictions) || []) { const rd = cardRead(r, def); if (rd && rd.form === 'basic_mana') return true; } return false; }
 function creatureManaOf(def) { for (const r of (def && def.restrictions) || []) { const rd = cardRead(r, def); if (rd && rd.form === 'creature_mana') return true; } return false; }
 /** T155: the colour X must be paid with ("Spend only black mana on X"), or null. */
 function xColourOf(def) { for (const r of (def && def.restrictions) || []) { const rd = cardRead(r, def); if (rd && rd.form === 'x_colour') return rd.xColour; } return null; }
@@ -2649,4 +2657,4 @@ function notLegendTok(def) {
   const v = new RegExp('(?:^|\\n)(?:' + nm + '|this creature|~) isn\'?t legendary if it\'?s a token\\.?(?:\\n|$)', 'i').test(String(def.faceText || def.text || ''));
   Object.defineProperty(def, '_nlt', { value: v, writable: true, configurable: true, enumerable: false }); return v;
 }
-module.exports = { xMinActOf, tripleCrew, poisonOne, creatureManaOf, lockChosenOf, MB_DIR, xAltMinOf, flashXOf, xMaxOf, notLegendTok, xColourOf, selfTaxOf, tappedTargetOnly, selfStaticRead, noCopyOf, selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };
+module.exports = { xMinActOf, tripleCrew, poisonOne, creatureManaOf, basicManaOf, lockChosenOf, MB_DIR, xAltMinOf, flashXOf, xMaxOf, notLegendTok, xColourOf, selfTaxOf, tappedTargetOnly, selfStaticRead, noCopyOf, selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };

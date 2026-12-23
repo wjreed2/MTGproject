@@ -109,6 +109,8 @@ function protQuality(words) {
   if (/^(?:from )?creatures of the chosen type$/.test(w)) return { protChosenCreatureType: true };
   // T326 (Haktos the Unscarred): "from each mana value other than the chosen number" (the number chosen as it entered, obj.chosenNumber; table.js protHits)
   if (/^(?:from )?each mana value other than the chosen number$/.test(w)) return { prot: 'from each mana value other than the chosen number' };
+  // c5c34c (Lavabrink Venturer): "from each mana value of the chosen quality": odd or even, chosen as it entered (obj.chosenParity; table.js protHits)
+  if (/^(?:from )?each mana value of the chosen quality$/.test(w)) return { prot: 'from each mana value of the chosen quality' };
   // T326 (Council Guardian): "from each color with the most votes or tied for most votes": the colours the vote just taken chose
   // (effects.js runVote ctx.votes.counts), read as the ability resolves
   if (/^(?:from )?each colou?r with the most votes or tied for (?:the )?most votes$/.test(w)) return { protVotes: true };

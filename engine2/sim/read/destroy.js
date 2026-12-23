@@ -607,9 +607,9 @@ function walkAbility(a, def) {
     // destroyed this way" (Kaya's Wrath), "for each nontoken creature destroyed this way" (Blood Money): the amount of an
     // effect after it counts what this destroy put into graveyards (the data holds a plain count of creatures)
     for (const nx2 of list.slice(list.indexOf(e) + 1)) {
-      const t = lc(nx2.text), m = /\b(?:for each|the number of) (nontoken )?([a-z]+?)s? (you controlled |they controlled )?(?:that (?:were|was) )?(?:destroyed|put into a graveyard) this way\b/.exec(t);
+      const t = lc(nx2.text || (nx2.n && nx2.n.kind === 'variable' && nx2.op === 'damage' ? nx2.n.formula : '')), m = /\b(?:for each|the number of) (nontoken )?([a-z]+?)s? (you controlled |they controlled )?(?:that (?:were|was) )?(?:destroyed|put into a graveyard) this way\b/.exec(t);
       if (!m || !nx2.n || nx2.op === 'destroy' || nx2.op === 'repeat_for_each') continue;
-      if (m[3] === 'they controlled ') { nx2.n = { kind: 'destroyed_way', perPlayer: true, noun: m[2] }; continue; }   // Deadly Tempest: each player's own
+      if (m[3] === 'they controlled ') { nx2.n = { kind: 'destroyed_way', perPlayer: true, noun: m[2] }; continue; }   // Deadly Tempest: each player's own (c5 Builder's Bane: the damage's formula, the data giving it no words)
       nx2.n = { kind: 'destroyed_way', yours: !!m[3], nontoken: !!m[1], noun: m[2] };
     }
     // "Each player chooses …": the choose before a 'rest' destroy is that destroy's (it chooses what is kept)

@@ -551,6 +551,17 @@ function readAll(e, text, def) {
       for (const o of e.modes.options) for (const x of [].concat(o)) try { Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true }); Object.defineProperty(x, 'rd', { value: { key: 'by:modal', form: 'by', by: 'modal' }, enumerable: false, writable: true, configurable: true }); } catch (_) {}
       return { form: 'by', by: 'replacement', modes: null };
     }
+    // c5 (Quarry Hauler): "for each kind of counter on target permanent, put another counter of that kind on it or remove one from it"
+    // filed as two modes "chosen separately for each kind of counter": the first mode's put_counter is read/put_counter.js another_kind
+    // with orRemove (the add-or-remove choice per kind, effects.js anotherKind); it alone runs (form 'run_first'), the second is its words
+    if (n === 2 && /^chosen separately for each kind of counter\.?$/.test(lc(words || '').trim()) && [].concat(e.modes.options[0]).length === 1 && [].concat(e.modes.options[1]).length === 1) {
+      const a0 = [].concat(e.modes.options[0])[0], b0 = [].concat(e.modes.options[1])[0];
+      let r0 = null; try { r0 = a0 && a0.op === 'put_counter' ? require('./put_counter').read(a0, { text }, def) : null; } catch (_) { r0 = null; }
+      if (r0 && r0.form === 'another_kind' && r0.orRemove && b0 && b0.op === 'remove_counter' && /^or remove one from it\.?$/i.test(String(b0.text || '').trim())) {
+        try { Object.defineProperty(b0, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true }); } catch (_) {}
+        return { form: 'run_first', modes: null, at: 'resolve', chooser: 'you' };
+      }
+    }
     const part = otherPart(words);
     // modal wordings of its own the engine would play wrong (Seasons' pawprints, "modes that total N"): a gap, not a guess
     return { form: 'unread', modes: null, unread: words || '(no words)', part, parked: !/^modal: /.test(part) };

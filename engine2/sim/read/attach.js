@@ -259,6 +259,9 @@ function read(e, a, def, clause) {
   // brings a sticker sheet (as no deck brings an Attraction deck, read/attraction.js), so no sticker is put (effects.js 'sticker')
   if (/^(?:you may )?put an? (?:name |art |ability )?sticker on (?:a|target|another) [a-z ,-]+?\.?$/.test(s.trim())) return { form: 'sticker' };
   if (!s && a && a.rd && a.rd.equip) s = 'equip';
+  // c5 (Nyxborn Eidolon): bestow's reminder ("If you cast this card for its bestow cost, it's an Aura spell with enchant creature. It
+  // becomes a creature again if it's not attached.") filed as an attach: the keyword's own rules (702.103; Game#castable 'bestow')
+  if (/^it'?s an aura spell with enchant creature\. it becomes a creature again if it'?s not attached\.?$/.test(s.trim()) && e.condition && /^if you cast this card for its bestow cost$/i.test(String(e.condition.text || '').trim()) && def && def.keywords && def.keywords.has('bestow')) return { form: 'by', by: 'bestow' };
   // T326: 'Noncreature, non-Equipment artifacts you control are Equipment in addition to their other types and have "Equipped
   // creature gets +1/+0" and equip {1}.' (Dan Lewis): the data's granted equip ability has no words of its own; the static's are these
   if (!s && a && a.kind === 'static' && /^[a-z ,-]+ you control are equipment in addition to their other types and have "[^"]+" and equip \{\d+\}\.?$/.test(lc(a.text).trim())) s = 'equip';

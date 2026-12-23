@@ -154,6 +154,7 @@ function qualOf(q, find) {
   if ((m = eat(/\s+with total mana value (\d+) or less/))) find.totalMv = +m[1];
   if (eat(/\s+that share a land type/)) find.shareLandType = true;
   if (eat(/\s+that doesn'?t share a creature type with a creature you control/)) find.newType = true;
+  if (eat(/\s+that doesn'?t share a land type with a land you control/)) find.newLandType = true;   // c5 (Hiveheart Shaman): none of its basic land types among your lands' (effects.js env.yourLandTypes)
   if (eat(/\s+not named ~/)) find.notSelf = true;
   if (eat(/\s+that each have different names/)) find.diffNames = true;
   if ((m = eat(/\s+that shares? a colou?r with an? (legendary )?creature you control/))) find.shareColour = { legendary: !!m[1] };
@@ -250,6 +251,10 @@ function searchWords(s, rd, e) {
   if (!each) { const om = /^for ((?:(?:a|an) [a-z' -]+? card, )+)or (?:a|an) ([a-z' -]+?) card\b/.exec(rest);
     if (om) { const ws = om[1].split(/,\s*/).filter(Boolean).map(x => x.replace(/^(?:a|an) /, '').replace(/ card$/, '')).concat([om[2]]);
       if (ws.length >= 3 && ws.every(w => { const d = descOf(w); return d && !d.any; })) rest = 'for a ' + ws.join(' or ') + ' card' + rest.slice(om[0].length); } }
+  // c5c34c (Nissa's Encouragement): "a card named Forest, a card named Brambleweft Behemoth, and a card named Nissa, Genesis Mage": one of
+  // each name (a name may hold a comma)
+  if (!each) { const n3 = /^for a card named ([a-z0-9 '-]+?), a card named ([a-z0-9 ,'-]+?),? and a card named ([a-z0-9 ,'-]+?)(?=,? reveal\b|\.|$)/.exec(rest);
+    if (n3) { each = [{ name: n3[1].trim() }, { name: n3[2].trim() }, { name: n3[3].trim() }]; rest = 'for three cards' + rest.slice(n3[0].length); } }
   // "a card named Alpine Watchdog and/or a card named Igneous Cur" (Alpine Houndmaster): one of each name (each: { name })
   if (!each) { const nm = /^for a card named ([a-z0-9 ,'-]+?) and(\/or)? a card named ([a-z0-9 ,'-]+?)(?=,|\.|$| reveal\b| and put\b)/.exec(rest);   // (c5 Agency Outfitter: "… and put them onto the battlefield")
     if (nm) { each = [{ name: nm[1].trim() }, { name: nm[3].trim() }]; rest = 'for ' + (nm[2] ? 'up to ' : '') + 'two cards' + rest.slice(nm[0].length); } }
@@ -812,6 +817,12 @@ function read(e, a, def, done) {
       const dr = all.filter(x => x && x.op === 'draw' && (/^that player shuffles, then draws a card for each card exiled from their hand this way\.?$/i.test(String(x.text || '').trim()) || (!x.text && x.n && /^a card for each card exiled from their hand this way$/i.test(String(x.n.formula || '').trim()))));
       if (dr.length === 1) { rd.drawHand = true; rd.shuffle = true; Object.defineProperty(dr[0], 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false }); if (dr[0].rd) dr[0].rd = { key: dr[0].rd.key, form: 'by', by: 'search_library', who: null, may: false, n: null }; }
     }
+    // c5 (Necromentia): "That player shuffles, then creates a 2/2 black Zombie creature token for each card exiled from their hand this
+    // way": this search's zombieHand (effects.js search_library: one token per card it took from that player's hand)
+    if (!rd.unread && !rd.drawHand && rd.to === 'exile' && rd.find && (rd.find.sameName || rd.find.nameOf === 'chosen') && /\bthat player shuffles, then creates a 2\/2 black zombie creature token for each card exiled from their hand this way\b/.test(at)) {
+      const ct = all.filter(x => x && x.op === 'create_token' && /^that player shuffles, then creates a 2\/2 black zombie creature token for each card exiled from their hand this way\.?$/i.test(String(x.text || '').trim()));
+      if (ct.length === 1) { rd.zombieHand = true; rd.shuffle = true; Object.defineProperty(ct[0], 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false }); }
+    }
     // T326 (March of Burgeoning Life): "Choose target creature with mana value less than X. Search your library for a creature card with the
     // same name as that creature": Pack Hunt's target (effects.js sameRef 'target'), one with mana value under X (rd.targetMvLtX)
     if (!rd.unread && rd.find && rd.find.sameName === 'that' && /^choose target creature with mana value less than x\. search your library for an? creature card with the same name as that creature\b/.test(lc(at).trim())) { rd.find.sameName = 'target'; rd.targetMvLtX = true; }
@@ -1007,6 +1018,7 @@ function fits(find, d, env) {
   if (find.statOr) { const ok = ['power', 'toughness'].some(k => { const v = env.stat ? env.stat(d, k) : null; return v != null && (find.statOr.op === '<=' ? v <= find.statOr.n : v >= find.statOr.n); }); if (!ok) return false; }
   if (find.costs && !find.costs.includes(lc(d.cost && d.cost.raw))) return false;   // "mana cost {0}": printed {0} only (a card with no mana cost has none, 202.1b)
   if (find.newType && env.yourTypes && (d.subLc || []).some(t => env.yourTypes.has(t))) return false;
+  if (find.newLandType && env.yourLandTypes && (d.subLc || []).some(t => env.yourLandTypes.has(t))) return false;
   if (find.basicType && !(d.isLand && BASIC_TYPES.some(t => (d.subLc || []).includes(t)))) return false;
   if (find.notNamesOf && env.notNames && env.notNames.has(d.name)) return false;
   if (find.notSelf && lc(d.name) === lc(env.selfName)) return false;

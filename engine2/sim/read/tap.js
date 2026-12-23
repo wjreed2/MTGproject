@@ -211,6 +211,7 @@ function allNoun(w) {
 }
 
 // effects inside a mode of a modal ("Choose one — tap …; or untap …", Twiddle): the modal chooses tap or untap, not the effect
+const TOGGLE_THAT = /^(?:you may )?tap or untap (?:it|that creature|that permanent)$/;
 function inModes(effs, out, inside) {
   for (const e of effs || []) { if (!e || typeof e !== 'object') continue; if (inside) out.add(e); inModes(e.sub, out, inside); inModes([].concat(e.then || []), out, inside); inModes([].concat(e.else || []), out, inside); if (e.modes && e.modes.options) for (const o of e.modes.options) inModes([].concat(o), out, true); }
   return out;
@@ -220,7 +221,10 @@ function walkAbility(a, def) {
   const map = assign(a, 'tap', VERB);
   const list = listOf(a.effects, []);
   const moded = inModes(a.effects, new Set(), false);
-  for (const [e, { clause }] of map) {
+  for (const [e, { clause: cl0 }] of map) {
+    // c5 (Vedalken Anatomist): "You may tap or untap that creature." filed as a modal of a tap and an untap: the mode's own verb
+    // on the creature named before (the modal picks which, 701.26)
+    const clause = moded.has(e) && TOGGLE_THAT.test(lc(cl0 || e.text || '').replace(/\.$/, '')) ? lc(cl0 || e.text || '').replace(/\.$/, '').replace('tap or untap', 'tap') : cl0;
     read(e, a, def, clause);
     const rd = e.rd, nx = list[list.indexOf(e) + 1];
     if (!rd) continue;
@@ -242,4 +246,4 @@ function qualifierUnread(f, words) {
   return require('./filter').qualifierUnread(f);   // P34: one reader for qualifiers
 }
 
-module.exports = { qualifierUnread, parse, read, FREEZE, VERB, inModes };
+module.exports = { TOGGLE_THAT, qualifierUnread, parse, read, FREEZE, VERB, inModes };

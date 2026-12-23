@@ -57,6 +57,8 @@ function readHead(text, name) {
     else if ((m = /^(one|two|three|four|five|\d+) or more (?:(.+?) )?cards$/.exec(r))) {
       rd.some = NUM[m[1]] || +m[1];
       if (m[2]) { rd.kind = require('./discard').cardKind(m[2]); if (!rd.kind) return { unread: h0 }; }
+    // c5 (Shipwreck Sifters): "a Spirit card or a card with disturb": the subtype, or the keyword (read/discard.js fits orKw)
+    } else if ((m = /^an? ([a-z]+) card or a card with (disturb|flashback|cycling|madness)$/.exec(r)) && require('./discard').cardKind(m[1]) && require('./discard').cardKind(m[1]).subs) { rd.kind = Object.assign(require('./discard').cardKind(m[1]), { orKw: m[2] });
     } else if ((m = /^an? (.+?) card$/.exec(r))) { rd.kind = require('./discard').cardKind(m[1]); if (!rd.kind) return { unread: h0 }; }
     else return { unread: h0 };
     if (h.startsWith('one or more players')) rd.some = rd.some || 1;

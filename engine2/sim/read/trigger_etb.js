@@ -264,6 +264,9 @@ function read(rec, def) {
   // e2 (Urborg Lhurgoyf): "As this creature enters, mill three cards for each time it was kicked." — done as it enters (614.12,
   // Game#_enter runs it with the entering counters), never a trigger
   else if (/^as (?:this [a-z]+|~) enters, mill (?:a|one|two|three|four|five|\d+) cards?(?: for each time it was kicked)?\.?$/i.test(String(rec.a.text || '').trim()) && (rec.a.effects || []).length === 1 && rec.a.effects[0] && rec.a.effects[0].op === 'mill' && !tr.condition) rd = { asEnters: 'run', self: true, n: 1, adj: {} };
+  // c5 (Monstrous War-Leech): "As this creature enters, if it was kicked, mill four cards.": the same, only when it was kicked
+  // (obj.kicked, 702.33d); Game#_enter checks rd.kicked
+  else if (/^as (?:this [a-z]+|~) enters, if it was kicked, mill (?:a|one|two|three|four|five|\d+) cards?\.?$/i.test(String(rec.a.text || '').trim()) && (rec.a.effects || []).length === 1 && rec.a.effects[0] && rec.a.effects[0].op === 'mill' && tr.condition && /^if it was kicked$/i.test(String(tr.condition.text || '').trim())) rd = { asEnters: 'run', kicked: true, self: true, n: 1, adj: {} };
   // c5 (Tyrannical Pitlord): "As this creature enters, choose another creature you control." with the card's next line "The chosen
   // creature gets +3/+3 and has flying." glued on, filed as an enters trigger: the choice is Game#_entered's (read/choose.js
   // enterChoices own_creature, obj.chosenPerm, 614.12) and the line a static on that creature while both stay (Game#_entered

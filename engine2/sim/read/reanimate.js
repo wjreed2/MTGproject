@@ -359,6 +359,8 @@ const MODS = [
   [/^attached to you\b/, rd => { rd.attachYou = true; }],
   [/^attached to target opponent\b/, rd => { rd.attachOpp = true; }],   // trip3 (Radiant Grace): its Curse face back on the battlefield, enchanting an opponent of this ability's controller (effects.js gyReturn 'self' ctx.attachPlayer, auraPick player)   // T326 (Lynde, Cheerful Tormentor): a Curse back on the battlefield, enchanting this ability's controller (effects.js auraPick player)
   [/^(?:they'?re|it'?s) (?:an? )?(artifact|enchantment)s? in addition to (?:their|its) other types\b/, (rd, m) => { rd.addType = m[1]; }],
+  // c5 (Eagle's Rescue): "attached to target creature you control with power 1 or less": one of yours with that power or less, targeted as the ability goes on the stack (effects.js gyReturn 'self' target creature)
+  [/^attached to target creature you control with power (\d+) or less\b/, (rd, m) => { rd.attached = true; rd.attachedTo = 'target creature'; rd.attachYours = true; rd.attachPowMax = +m[1]; }],
   [/^attached to (it|that creature|that token|this creature|a creature you control|target creature you control|target creature)\b/, (rd, m) => { rd.attached = true; rd.attachedTo = m[1]; }],
   // c5 (Reins of the Vinesteed): "… attached to a creature that shares a creature type with that creature": the creature that died (its
   // last known types), any player's, its controller's choice, not a target (effects.js putBack 'shares_type')
@@ -683,6 +685,8 @@ function grammar(rd, w) {
   // pay (effects.js reanimate rd.anyLife, pilot.payToStopReturn); one who does stops the return
   { const m = /^unless any player pays (\d+|one|two|three|four|five|six|seven|eight|nine|ten) life$/.exec(after); if (m && num(m[1])) { rd.anyLife = num(m[1]); after = ''; } }
   if (/^or unlock a locked door of a room you control$/.test(after)) after = '';
+  // c5 (Fossil Find): ", then reorder your graveyard as you choose": any order is the player's own choice (404.2), the order kept is one
+  if (/^,?\s*(?:then )?reorder your graveyard as you choose$/.test(after)) after = '';
   if (/^(?:and )?it loses all abilities$/.test(after) ) { rd.losesAllBeside = true; after = ''; }   // c5 (Retched Wretch): the change_type beside it (read/change_type.js; checked in read())   // e2 (Ghostly Dancers): the other option of the choice (read/modal.js choice)
   if (after) return 'after: ' + after;
   if (rd.controlUnread) return 'after: under their control';

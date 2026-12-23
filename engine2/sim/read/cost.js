@@ -100,6 +100,8 @@ function costX(k, body, ac, def) {
   if (!def.cost.x && /^blight x$/i.test(body)) return { kind: 'cost_x', verb: 'blight' };
   // T326 (Abandon Hope): "As an additional cost to cast this spell, discard X cards" with {X} in the mana cost: the same one X
   if (def.cost.x && k === 'discard' && /^discard x cards$/i.test(body)) return { kind: 'cost_x', verb: 'discard', random: false, manaX: true };
+  // c5c34c (Aether Tide: "discard X creature cards" with {X}; Scorched Earth: "discard X land cards", no {X}): of that card type
+  if (k === 'discard' && (m = /^discard x (creature|land) cards$/i.exec(body))) return def.cost.x ? { kind: 'cost_x', verb: 'discard', random: false, manaX: true, types: [m[1].toLowerCase()] } : { kind: 'cost_x', verb: 'discard', random: false, types: [m[1].toLowerCase()] };
   if (def.cost.x) return k === 'exile_from_graveyard' && (m = /^exile x (creature )?cards from your graveyard$/i.exec(body)) ? { kind: 'cost_x', verb: 'exile_gy', types: m[1] ? ['creature'] : null, manaX: true } : null;
   if (k === 'sacrifice' && (m = /^sacrifice x (creatures|lands|artifacts)$/i.exec(body))) return { kind: 'cost_x', verb: 'sacrifice', types: [m[1].toLowerCase().replace(/s$/, '')] };
   if (k === 'discard' && (m = /^discard x cards( at random)?$/i.exec(body))) return { kind: 'cost_x', verb: 'discard', random: !!m[1] };
@@ -348,8 +350,10 @@ function payPart(p) {
   // T135: "return a basic land you control to its owner's hand" (the Borderposts): the one supertype read here
   // T326 (the Kamigawa Shoals): "exile a red card with mana value X from your hand": X is the exiled card's mana value (Game#cast info.x)
   const mvX = kind === 'exile' && what.text && /^(?:(?:an? )?(?:white|blue|black|red|green) card )?with mana value x$/i.test(trim(what.text));
+  // c5 (Spinning Darkness: "exile the top three black cards of your graveyard"): the most recent cards of that colour there (Game#cast)
+  const top = kind === 'exile_gy' && what.text && (what.colors || []).length === 1 && new RegExp(`^the top ${['', 'one', 'two', 'three', 'four', 'five'][n] || '-'} (?:white|blue|black|red|green) cards? of your graveyard$`, 'i').test(trim(what.text));
   const basic = kind === 'return' && what.text && /^basic(?: land)?$/i.test(trim(what.text)) && (what.types || []).length === 1 && String(what.types[0]).toLowerCase() === 'land';
-  if (Object.keys(what).some(k => !['types', 'colors', 'token', 'sub', 'controller', 'other', 'zone', 'tapped'].includes(k) && !(k === 'text' && (kw || basic || mvX)))) return null;
+  if (Object.keys(what).some(k => !['types', 'colors', 'token', 'sub', 'controller', 'other', 'zone', 'tapped'].includes(k) && !(k === 'text' && (kw || basic || mvX || top)))) return null;
   if (what.controller && what.controller !== 'you') return null;
   const colours = what.colors || [];
   if (colours.length > 1 || colours.some(c => !COLOUR_LETTERS.has(c))) return null;
@@ -359,7 +363,7 @@ function payPart(p) {
   const cw = colours[0] ? Object.keys(COLOUR_WORD).find(k => COLOUR_WORD[k] === colours[0]) + ' ' : '';
   const words = kind === 'exile_gy' ? `exile ${n > 1 ? n : 'a'} ${cw}${types.join(' ') || ''}${types.length ? ' ' : ''}card${n > 1 ? 's' : ''} from your graveyard` : kind === 'life' ? `pay ${n} life` : kind === 'exile' ? `exile ${n > 1 ? n : 'a'} ${cw}card${n > 1 ? 's' : ''} from your hand`
     : `${kind === 'return' ? 'return' : kind} ${n > 1 ? n : 'a'} ${what.token === false ? 'nontoken ' : ''}${cw}${subs[0] || types.join(' ') || (kind === 'discard' ? 'other' : 'permanent')}${kind === 'discard' ? ' card' : ''}${n > 1 ? 's' : ''}${kind === 'return' ? ' to hand' : ''}`;
-  return { kind, n, colour: colours[0] || null, nontoken: what.token === false, sub: subs[0] ? String(subs[0]).toLowerCase() : null, types: types.length ? types : null, text: p.text || words, mvX: mvX || undefined, kw, basic: !!basic };
+  return { kind, n, colour: colours[0] || null, nontoken: what.token === false, sub: subs[0] ? String(subs[0]).toLowerCase() : null, types: types.length ? types : null, text: p.text || words, mvX: mvX || undefined, kw, basic: !!basic, top: top || undefined };
 }
 const RATHER = /^(?:(if [^,]+),\s*)?(?:you may\s+)?(.+?)\s+rather than pay(?:ing)? (?:this spell['’]?s|its) mana cost\.?$/i;
 // T29: "If you control a Forest, rather than pay this spell's mana cost, you may have an opponent gain 3 life." (Invigorate): the same, the clauses the other way round
@@ -776,7 +780,8 @@ function readReduction(e, a, def) {
   { const ul = a.kind === 'static' && /^unlock costs you pay cost \{(\d+)\} less\.?$/i.exec(trim(text)); if (ul) return { scope: 'unlock', generic: +ul[1] }; }
   // T326 batch E (Catalyst Stone): "Flashback costs you pay cost {2} less.": generic mana off your spells cast by flashback only
   // (601.2f; Game#spellCost mode 'flashback'), not a cut on every spell
-  { const fb = a.kind === 'static' && /^flashback costs you pay cost \{(\d+)\} less\.?$/i.exec(trim(text)); if (fb) return { scope: 'kwcost', kw: 'flashback', who: 'you', n: +fb[1] }; }
+  // c5c34c (Warbringer): "Dash costs you pay cost {2} less (as long as this creature is on the battlefield).": the same, cast by dash
+  { const fb = a.kind === 'static' && /^(flashback|dash) costs you pay cost \{(\d+)\} less(?: \(as long as this creature is on the battlefield\))?\.?$/i.exec(trim(/^dash costs you pay$/i.test(trim(text)) ? a.text : text)); if (fb) return { scope: 'kwcost', kw: fb[1].toLowerCase(), who: 'you', n: +fb[2] }; }   // (the data cut the line short: Warbringer's ability text)
   if (a.kind === 'static' && /^you may pay \{0\} rather than pay the echo cost for permanents you control\.?$/i.test(trim(a.text || text))) return { scope: 'kwcost', kw: 'echo', who: 'you', zero: true };   // e3 (Thick-Skinned Goblin): cards.js payOrSacrifice
   // T178: "If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost" beside a turn-long
   // top-of-library permission (Gwenom): that permission's (read/play_from_zone.js top_turn rd.life)

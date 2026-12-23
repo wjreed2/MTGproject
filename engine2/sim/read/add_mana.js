@@ -623,8 +623,8 @@ function extras(a, rd) {
     // delayed trigger the mana ability makes (effects.js runList delays it; read/gain_control.js give, chosen_opp)
     if (e.op === 'gain_control' && !e.condition && /^at the beginning of the next end step, an opponent gains control of this land\.?$/i.test(String(e.text || '').trim())) { riders.push(e); continue; }
     // T326 (Barbed Sextant: "Add one mana of any color. Draw a card at the beginning of the next turn's upkeep."): a delayed draw
-    // set up as the mana is made (effects.js runList's delayed effect, as Mishra's Bauble's)
-    if (e.op === 'draw' && !e.condition && /^at the beginning of the next turn'?s upkeep\.?$/i.test(String(e.text || '').trim()) && /\bdraw a card at the beginning of the next turn'?s upkeep\.?$/.test(txt)) { riders.push(e); continue; }
+    // set up as the mana is made (effects.js runList's delayed effect, as Mishra's Bauble's) (c5: Astrolabe's data keeps "draw a card" in the text)
+    if (e.op === 'draw' && !e.condition && /^(?:draw a card )?at the beginning of the next turn'?s upkeep\.?$/i.test(String(e.text || '').trim()) && /\bdraw a card at the beginning of the next turn'?s upkeep\.?$/.test(txt)) { riders.push(e); continue; }
     unreadRider = unreadRider || (e.op + ': ' + String(e.text || a.text || '').slice(0, 120));
   }
   return { branches, riders, unreadRider, freeze };
