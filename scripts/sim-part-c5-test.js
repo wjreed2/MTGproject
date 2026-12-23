@@ -13940,5 +13940,51 @@ row("Steamflogger Boss: other Riggers I control get +1/+0 and have haste (a seco
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row("Melee cast after attackers: I choose op's blocks (its Gray Ogre blocks my Hill Giant and dies); my unblocked Gray Ogre untaps and leaves combat, dealing nothing", () => {
+  const H = mk({ me: ['Melee', 'Hill Giant', 'Gray Ogre', 'Mountain x5'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const hg = H.put('me:Hill Giant'), mo = g.bf.find(x => x.def.name === 'Gray Ogre') || H.put('me:Gray Ogre'); const oo = H.put('op:Gray Ogre');
+  for (let i = 0; i < 5; i++) H.put('me:Mountain'); H.settle(); hg.sick = false; mo.sick = false;
+  const ml = H.put('me:Melee', 'hand');
+  let cast = false;
+  H.resp.me = (gg, v) => { if (cast || gg !== g || v.top || v.step !== 'attackers' || ml.zone !== 'hand') return null; const info = g.castable(ml, 'hand'); if (!info) return null; cast = true; return { obj: ml, info }; };
+  H.turn('me', { attack: [['me:Hill Giant', 'op'], ['me:Gray Ogre', 'op']] });
+  H.resp.me = null;
+  check('Melee was cast in the declare attackers step', cast && ml.zone === 'graveyard', [cast, ml.zone, H.log(/Melee|chooses which/i, 8)]);
+  check("I chose op's block: its Gray Ogre blocked my Hill Giant and died", oo.zone !== 'battlefield' && hg.zone === 'battlefield', [oo.zone, hg.zone, H.log(/block/i, 8)]);
+  check('my unblocked Gray Ogre untapped and was removed from combat: op took no damage', !mo.tapped && o.you.life === 40, [mo.tapped, o.you.life, H.log(/Ogre|untap|combat/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row("Magnetic Web: my Hill Giant (magnet) attacks, so my magnet Gray Ogre attacks too; op's magnet Gray Ogre must block the attacker", () => {
+  const H = mk({ me: ['Magnetic Web', 'Hill Giant', 'Gray Ogre'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.put('me:Magnetic Web'); const hg = H.put('me:Hill Giant'), mo = g.bf.find(x => x.def.name === 'Gray Ogre') || H.put('me:Gray Ogre'), oo = H.put('op:Gray Ogre'); H.settle();
+  hg.sick = false; mo.sick = false;
+  for (const x of [hg, mo, oo]) (x.home || g).addCounter ? (x.home || g).addCounter(x, 'magnet', 1) : (x.counters = Object.assign({}, x.counters, { magnet: 1 }));
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  check('my magnet Gray Ogre attacked as well (not declared)', H.log(/attack with Hill Giant, Gray Ogre/, 20).length === 1, [mo.zone, H.log(/attack|Ogre/i, 10)]);
+  check("op's magnet Gray Ogre must block (the trigger) and blocked", H.log(/Gray Ogre must block/, 30).length >= 1 && oo.zone !== 'battlefield', [oo.zone, H.log(/must block|block/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Magnetic Web: a creature with no magnet counter attacking forces nothing; the magnet Ogre stays home", () => {
+  const H = mk({ me: ['Magnetic Web', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  H.put('me:Magnetic Web'); const hg = H.put('me:Hill Giant'), mo = g.bf.find(x => x.def.name === 'Gray Ogre') || H.put('me:Gray Ogre'); H.settle();
+  hg.sick = false; mo.sick = false; mo.counters = Object.assign({}, mo.counters, { magnet: 1 });
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  check('only the Hill Giant attacked: op took 3', o.you.life === 37 && !mo.tapped, [o.you.life, mo.tapped]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Magnetic Web {1}, {T}: a magnet counter on target creature (op's Gray Ogre)", () => {
+  const H = mk({ me: ['Magnetic Web'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const w = H.put('me:Magnetic Web'), oo = H.put('op:Gray Ogre'); H.settle();
+  H.aim(g, 'op:Gray Ogre'); g.you.pool.push('C'); H.t.active = g;
+  const rec = w.def.activated[0], info = g.activatable(w, rec); if (info) { g.activate(w, rec, info); H.settle(); } g.you.pool.length = 0;
+  check("op's Gray Ogre has a magnet counter; the Web is tapped", (oo.counters || {}).magnet === 1 && w.tapped, [oo.counters, w.tapped]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

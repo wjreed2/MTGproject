@@ -6664,6 +6664,11 @@ class Game {
     }
     // Ekundu Cyclops: "If a creature you control attacks, this creature also attacks if able" (P44d, rd.must.ifOther).
     if (attackers.length) for (const o of this.bf) if (!goaded.includes(o) && !attackers.includes(o) && this.cardMust(o).some(x => x.ifOther) && !this.cantAttackWhy(o)) goaded.push(o);
+    // c5c34c (Magnetic Web, read/restriction.js MAGNET_ALL): "If a creature with a magnet counter on it attacks, all creatures with magnet
+    // counters on them attack if able": with one of this player's magnet creatures attacking, the others that can attack do too
+    if (attackers.length && this.table) { const mw = this.table.games.filter(h => !h.eliminated).flatMap(h => h.bf).filter(s => !s.neutered && !s.phasedOut && (s.def.statics || []).some(r => /^if a creature with an? ([a-z]+) counter on it attacks, all creatures with \1 counters on them attack if able\.?$/i.test(String((r.a && r.a.text) || '').trim())));
+      for (const s of mw) { const ck = /with an? ([a-z]+) counter on it attacks/i.exec(s.def.text || '')[1].toLowerCase();
+        if (attackers.some(o => (o.counters || {})[ck] > 0)) for (const o of this.bf) if ((o.counters || {})[ck] > 0 && !goaded.includes(o) && !attackers.includes(o) && able(o)) goaded.push(o); } }
     // Encore: each token copy attacks the opponent it was made for, if able.
     const enc = this.bf.filter(o => o.encoreAt && o.encoreKey === this.turnKey && !o.encoreAt.dead && this.isCreature(o) && !o.tapped && !o.pacified);
     // That combat phase is the one it had to attack in, if able, whether or not it could (it is then spent).

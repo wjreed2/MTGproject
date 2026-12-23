@@ -1608,6 +1608,12 @@ class Table {
       const anyBc = this.blockChooser && this.blockChooser.any && this.blockChooser.key === this.turnId() && !this.blockChooser.by.eliminated ? this.blockChooser.by : null;   // (trip3 Master Warcraft: anyone's blocks)
       const bc = anyBc ? (anyBc === dg ? null : anyBc) : (this.blockChooser && this.blockChooser.key === this.turnId() && this.blockChooser.by === ag) || this.attackerBlocks() ? ag : null;
       const blocks = bc ? (bc.isHuman && bc.pilot.chooseBlocks ? bc.pilot.chooseBlocks(dg, atts, { attacker: ag, table: this, cmdDmg: cmd, chooser: bc }) : new Map()) : dg.pilot.chooseBlocks(dg, atts, { attacker: ag, table: this, cmdDmg: cmd });
+      // c5c34c (Melee, blockChooser.kills): an AI chooser that removes every unblocked attacker from combat has each defending creature
+      // block an attacker that kills it and survives (the defender loses creatures, the attacker none)
+      if (bc && !bc.isHuman && this.blockChooser && this.blockChooser.kills && this.blockChooser.key === this.turnId() && this.blockChooser.by === bc) {
+        for (const b of dg.bf) { if (!dg.isCreature(b) || !dg.blockReady(b) || [...blocks.values()].some(v => v.includes(b))) continue;
+          const B = dg.chars(b), a = atts.find(x => !blocks.has(x) && this.canBlock(dg, b, ag, x) && Math.max(0, ag.combatPower(x)) >= B.toughness - (b.damage || 0) && Math.max(0, dg.combatPower(b)) < ag.chars(x).toughness - (x.damage || 0));
+          if (a) blocks.set(a, [b]); } }
       if (bc) dg.note(`  ${bc.name} chooses how ${dg.name}'s creatures block`);
       let one = !!this.locked(dg, 'one_blocker');                    // Silent Arbiter: one blocker each combat, for anyone
       // c5 (Caverns of Despair): no more than N creatures block this combat (each creature counted once, whatever it blocks)

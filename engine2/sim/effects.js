@@ -14301,6 +14301,10 @@ const OPS = {
       if (!g.table) return skip(g, ctx, 'you choose how creatures block: no table');
       g.table.blockChooser = Object.assign({ key: g.table.turnId(), by: g }, rd.turn ? { turn: true } : {});   // (trip3 Berserker's Frenzy: this turn)
       g.note(`    ${g.name} chooses which creatures block this ${rd.turn ? 'turn' : 'combat'} and how`);
+      // c5c34c (Melee): "Whenever a creature attacks and isn't blocked this combat, untap it and remove it from combat.": the spell's own
+      // trigger, held by an emblem until the turn ends (Melee is cast only in combat on your turn, before blockers)
+      { const tr = ctx.src && ctx.src.def && !ctx.src.def.isPermanent ? (ctx.src.def.triggers || []).find(r => r.a && r.a.trigger && r.a.trigger.event === 'unblocked' && /^whenever a creature attacks and isn't blocked this combat, untap it and remove it from combat\.?$/i.test(String(r.a.text || '').trim())) : null;
+        if (tr) { g.addEmblem({ text: tr.a.text, from: cardName(ctx), effects: tr.a.effects, until: 'eot', trigger: { a: tr.a } }, null); g.table.blockChooser.kills = true; } }
       return true;
     }
     if (rd.form === 'adapt_free') {   // T36 (Biomancer's Familiar): the target's next adapt this turn ignores its +1/+1 counters
@@ -14529,6 +14533,17 @@ const OPS = {
       const m = { blockReq: true, until: 'eot', src: cardName(ctx) }; Object.defineProperty(m, 'att', { value: att, enumerable: false });
       (blk.home || g).addMod(blk, m);
       g.note(`    ${blk.def.name} must block ${att.def.name} this turn if able`); g.table.crossDirty = true;
+      return true;
+    }
+    if (rd.form === 'block_req' && rd.blockReq === 'ctr_all') {   // c5c34c (Magnetic Web, read/restriction.js): each creature with that counter blocks the attacker this turn if able
+      if (ctx.announcing || !g.table) return false;
+      const att = ctx.evt && ctx.evt.obj; if (!att || att.zone !== 'battlefield') return false;
+      const ag = att.home || g.table.games.find(h => h.bf.includes(att)) || g; let k = 0;
+      for (const h of g.table.games) { if (h.eliminated || h === ag) continue;
+        for (const b of h.bf) { if (b === att || b.zone !== 'battlefield' || b.phasedOut || !h.isCreature(b) || !((b.counters || {})[rd.ctr] > 0)) continue;
+          const m = { blockReq: true, until: 'eot', src: cardName(ctx) }; Object.defineProperty(m, 'att', { value: att, enumerable: false }); h.addMod(b, m); k++;
+          g.note(`    ${b.def.name} must block ${att.def.name} this turn if able`); } }
+      if (k) g.table.crossDirty = true;
       return true;
     }
     if (rd.form === 'block_req' && rd.blockReq === 'def_pick') {   // e3 (Crashing Boars, read/restriction.js): the defending player picks one of their untapped creatures; it must block this attacker
