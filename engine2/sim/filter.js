@@ -658,6 +658,7 @@ function interpretText(text) {
   // trip3 (Sacred Excavation): "cards with cycling": any cycling keyword (typecycling and landcycling count, 702.29)
   // trip3 (Halimar Tidecaller): "card with awaken"
   eat(/\bwith awaken\b/g, (g, o) => !!(o.def && o.def.keywords && o.def.keywords.has('awaken')));
+  eat(/\bwith fading\b/g, (g, o) => !!(o.def && o.def.keywords && o.def.keywords.has && o.def.keywords.has('fading')));   // e3e415 (Parallax Inhibitor: "each permanent with fading you control")
   eat(/\bwith (?:a )?cycling(?: abilit(?:y|ies))?\b/g, (g, o) => [...((o.def && o.def.keywords) || new Map()).keys()].some(k => /cycling$/.test(k)));
   // T326: "another target nonattacking creature you control" (Spider-Man, To the Rescue): not attacking (before "attacking")
   eat(/\bnon-?attacking\b/g, (g, o) => !o.attacking);
@@ -3490,6 +3491,8 @@ function evalRd(g, rd, ctx, src) {
       return undefined;
     }
     case 'your_turn': return rd.neg ? !myTurn(g) : myTurn(g);
+    case 'stickered': return g.bf.some(o => (o.home || g) === g && o.zone === 'battlefield' && Array.isArray(o.stickers) && o.stickers.length > 0);   // e3e415 (Big Winner)
+    case 'self_new_ctl': { const o = src || (ctx && ctx.src); if (!o || o.zone !== 'battlefield' || !myTurn(g)) return undefined; const r = !!o.sick; return rd.neg ? !r : r; }   // e3e415 (Erg Raiders)
     case 'evt_by_attacking': { const ev = ctx && ctx.evt; return !!ev && (ev.records || [ev]).some(r => r && r.src && r.src.attacking && (r.amount || 0) > 0); }   // c5c34c (Glyph of Life: damage dealt by an attacking creature)
     case 'your_step': return myTurn(g) && g.phase === rd.step;   // T326 (Closing Statement)
     case 'opp_excess_turn': { const holder = g.table || g, k = g.table ? g.table.turnId() : g.turnKey, ex = holder.excessSeats; return !!ex && ex.key === k && [...ex.seats].some(h => h !== g); }   // c5c34c (Rith)
@@ -3592,7 +3595,7 @@ function evalRd(g, rd, ctx, src) {
       const v = o.zone === 'battlefield' ? (o.home || g).chars(o)[rd.stat] : rd.stat === 'power' ? o.lastPower : o.lastToughness;
       return v == null ? undefined : CMP[rd.cmp](v, rd.n);
     }
-    case 'self_ctr': return src ? ((src.counters || {})[rd.kind] || 0) >= rd.n : undefined;   // T5 (Malcolm)
+    case 'self_ctr': return src ? (rd.exact ? ((src.counters || {})[rd.kind] || 0) === rd.n : ((src.counters || {})[rd.kind] || 0) >= rd.n) : undefined;   // (e3e415 Homarid: rd.exact)   // T5 (Malcolm)
     case 'discarded': {
       const CARD_TYPES_SHARE = ds => ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'].some(t => ds.every(o => o.def.types.has(t)));
       if (!(ctx && ctx.discarded)) return undefined;
@@ -3661,6 +3664,15 @@ function evalRd(g, rd, ctx, src) {
       const all = (g.table ? g.table.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf).filter(x => x.zone === 'battlefield' && !x.phasedOut && (x.home || g).isCreature(x));
       const pw = x => (x.home || g).chars(x).power;
       return all.every(x => pw(o) <= pw(x));
+    }
+    case 'attacked_now': {   // e3e415 (Kongming's Contraptions): a creature attacks you (or a planeswalker of yours) in this combat
+      const T = g.table; if (!T) return false;
+      return T.games.some(h => h !== g && !h.eliminated && h.combat && (h.combat.attackers || []).some(o => o.attacking && h.attackPlan && h.attackPlan.get(o) && h.attackPlan.get(o).game === g));
+    }
+    case 'aim_same_name': {   // e3e415 (Winnow): another permanent on the battlefield shares its target's name
+      let o = null; if (ctx && ctx.picked) for (const xs of ctx.picked.values()) for (const x of [].concat(xs || [])) if (!o && x && x.def && x.zone === 'battlefield') o = x;
+      if (!o || o.faceDown) return false;
+      return (g.table ? g.table.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf).some(x => x !== o && x.zone === 'battlefield' && !x.phasedOut && !x.faceDown && x.def.name === o.def.name);
     }
     case 'choose_opp': {   // e3e415 (Keeper of the Flame): the opponent chosen at announce still qualifies (608.2b)
       const p = ctx && ctx.chooseOpp; if (!p || !p.opp) return false;
@@ -3731,7 +3743,7 @@ function evalRd(g, rd, ctx, src) {
       let o = rd.who === 'self' ? src : rd.who === 'host' ? src && src.attachedTo : rd.who === 'exiled' ? exiledOf(ctx) : itOf(g, ctx, src);
       // T165: "that land is …": the candidate of that type (the event's land when the ability targeted a nonland card)
       if (rd.of && o && o.def && !o.def.types.has(rd.of)) { const alt = [ctx && ctx.evt && ctx.evt.obj, ctx && ctx.obj].find(x => x && x.def && x.def.types.has(rd.of)); if (alt) o = alt; }
-      if (!o) return rd.who === 'host' || (rd.who === 'exiled' && ctx && (ctx.exiled || ctx.exiledWay)) ? false : undefined;
+      if (!o) return rd.who === 'host' || (rd.who === 'exiled' && ctx && (ctx.exiled || ctx.exiledWay || (ctx.src && ctx.src.def && /(?:^|\n)\{[^:\n]*, exile the top card of your library: if the exiled card is /i.test(ctx.src.def.text || '')))) ? false : undefined;   // (e3e415 Storm Elemental: its cost's card, none exiled yet)
       if (rd.notSelf && o === src) return false;   // T326 (Wakandan Royal Guard): "another"
       // T22: a permanent that has just left the battlefield is read as it last existed there (608.2h: Infernal Vessel's "if it
       // wasn't a Demon", a Demon by a resolved effect)
@@ -3840,6 +3852,8 @@ function evalRd(g, rd, ctx, src) {
       switch (rd.what) {
         case 'tapped': return !!o.tapped;
         case 'attacking': return !!o.attacking;
+        case 'has_blockers': return !!o.attacking && h.blockersOf(o).length > 0;   // e3e415 (Grizzled Wolverine)
+        case 'blockers_n': return !!o.attacking && h.blockersOf(o).length >= rd.n;   // e3e415 (Rampaging Cyclops)
         case 'blocking': return !!o.blocking;
         case 'suspected': return rd.neg ? !o.suspected : !!o.suspected;
         case 'untapped': return !o.tapped;
@@ -3857,7 +3871,9 @@ function evalRd(g, rd, ctx, src) {
 /** P33: the object a condition's "it" / "that creature" / "that spell" is about: what the effect before it handled, the one
  *  object this ability targeted, the trigger's event object, the object a static covers; last the source itself. */
 /** T83: "the exiled card": the card this ability exiled (ctx.exiled, its last), else the object it is about. */
-function exiledOf(ctx) { const x = ctx && ((ctx.exiled && ctx.exiled.length && ctx.exiled) || ctx.exiledWay); return x && x.length ? x[x.length - 1] : (ctx && ctx.last && ctx.last[0] && ctx.last[0].zone === 'exile' ? ctx.last[0] : null); }
+function exiledOf(ctx) { const x = ctx && ((ctx.exiled && ctx.exiled.length && ctx.exiled) || ctx.exiledWay); if (x && x.length) return x[x.length - 1]; if (ctx && ctx.last && ctx.last[0] && ctx.last[0].zone === 'exile') return ctx.last[0];
+  // e3e415 (Storm Elemental): the card the ability's cost exiled from the top of the library (Game#pay ex0.exileTop: src.costExiled)
+  const ce = ctx && ctx.src && ctx.src.costExiled; return ce && ce.length && ce[ce.length - 1].zone === 'exile' ? ce[ce.length - 1] : null; }
 /** T344: the controller (a seat) of an object or of a stack item ({ g, obj | src }). */
 function ctlOf(g, o) { return o && o.g && (o.obj || o.src) && !o.def ? o.g : (o && o.home) || g; }
 /** T344: the one object or stack item (a target spell or ability) the effect is about. */

@@ -261,7 +261,7 @@ function read(e, a, def, where, ptext, prev) {
   // T326: infect / wither's own reminder (Blight Mamba: the data filed "Infect" as a replacement with its two counters): the keyword
   // is the engine's (Game damage: -1/-1 and poison counters, 702.90 / 702.80), not these effects
   // c5c34c (Skeleton Scavengers): "When it regenerates this way, put a +1/+1 counter on it": the regeneration shield's (read/regenerate.js thenCounter)
-  if (e.condition && /^when it regenerates this way$/i.test(String(e.condition.text || '').trim()) && a && a.kind === 'activated' && /:\s*regenerate (?:this creature|~|[^.]+)\. when it regenerates this way, put a \+1\/\+1 counter on it\.?$/i.test(String(a.text || '').trim())) { rd.form = 'by'; rd.by = 'regenerate'; rd.condRead = true; return rd; }
+  if (e.condition && /^when it regenerates this way$/i.test(String(e.condition.text || '').trim()) && a && a.kind === 'activated' && /:\s*regenerate (?:this creature|~|[^.]+)\. when it regenerates this way, put a [+-]1\/[+-]1 counter on it\.?$/i.test(String(a.text || '').trim())) { rd.form = 'by'; rd.by = 'regenerate'; rd.condRead = true; return rd; }
   if (a && a.kind === 'replacement' && /^(infect|wither)\.?$/.test(lc(at).replace(/\s*\([^)]*\)/g, '').trim()) && def && def.keywords && def.keywords.has && def.keywords.has(lc(at).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, ''))) { rd.form = 'by'; rd.by = 'keyword:' + lc(at).replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, ''); return rd; }
   // T326 (Thromok the Insatiable: "Devour X, where X is the number of creatures devoured this way" filed as a replacement with its
   // reminder's counters): the keyword's (read/keyword.js devour param 'devoured', Game#_entered: X times X), not this effect
