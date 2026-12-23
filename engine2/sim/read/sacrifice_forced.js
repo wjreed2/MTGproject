@@ -431,6 +431,16 @@ function classify(e, rd, w0, at, def, a) {
   if (rd.unless && /^they pay that creature'?s mana cost$/.test(rd.unless.trim())) { rd.payOwnCost = true; rd.condRead = true; delete rd.unless; }
   if (rd.unless && /\bthat creature'?s mana cost\b/.test(rd.unless)) return unread('punisher: ' + w + ' unless ' + rd.unless);   // Tariff: the sacrificed creature's own cost (P33)
   if (/\bunless\b/.test(cond) && !rd.unless) rd.unless = cond.replace(/^unless /, '');
+  // e3e415 (Elder Spawn): "At the beginning of your upkeep, unless you sacrifice an Island, sacrifice this creature and it deals 6 damage to you."
+  // filed as an unless_pick branch holding this sacrifice: the clause left is the trigger's head and the "unless" the rest; this one is
+  // "sacrifice this creature" (the branch asks for the Island)
+  { const um = /^(?:at the beginning of [^,]+|when(?:ever)? [^,]+),?$/.test(w.trim()) && rd.unless && /^you sacrifice an? [a-z ]+?, (sacrifice this (?:creature|permanent|artifact|enchantment))\b/.exec(rd.unless);
+    if (um) { w = um[1]; delete rd.unless; } }
+  // e3e415 (Phantasmal Sphere): "At the beginning of your upkeep, put a +1/+1 counter on this creature, then sacrifice this creature …" taken
+  // whole as this effect's clause: the trigger's words and the effect before it (the ability's own put_counter) are not this one's
+  { const lm = !lc(e.text) && /^(?:at the beginning of [^,]+|when(?:ever)? [^,]+), (put|draw|gain|create|untap|tap)\b[^,]*, then (sacrifice .+)$/.exec(w);
+    const OPV = { put: 'put_counter', draw: 'draw', gain: 'gain_life', create: 'create_token', untap: 'untap', tap: 'tap' };
+    if (lm && listOf(a && a.effects, []).some(x => x && x !== e && x.op === OPV[lm[1]])) w = lm[2]; }
   // a second action the data holds as its own effect ("sacrifice it and draw two cards", "…, then draw a card")
   w = w.replace(/,? (?:and|then) (?:you )?(?:draw|gain|create|destroy|return|put|it deals|deals|exile|search|scry|mill|untap|tap|lose)\b.*$/, '');
   // "Target player loses 1 life, discards a card, then sacrifices a permanent" (Undercity Plague): a third-person verb with

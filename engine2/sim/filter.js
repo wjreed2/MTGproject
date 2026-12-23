@@ -3652,6 +3652,12 @@ function evalRd(g, rd, ctx, src) {
       if (!o) return false;
       return o.enteredTid === (g.table ? g.table.turnId() : g.turnKey);
     }
+    case 'life_diff': {   // e3e415 (Psychic Transfer): the target player's life within n of yours
+      const vals = ctx && ctx.tpPick ? [...ctx.tpPick.values()].filter(Boolean) : [];
+      const p = (ctx && (ctx.tpNow || ctx.tpLast)) || vals[vals.length - 1]; if (!p) return undefined;
+      const h = p.self ? g : p.opp && p.opp.game; if (!h || h.eliminated) return false;
+      return Math.abs(g.you.life - h.you.life) <= rd.n;
+    }
     case 'aim_least_power': {   // e3e415 (Wretched Banquet): its target creature's power is the least (or tied) on the battlefield
       let o = null; if (ctx && ctx.picked) for (const xs of ctx.picked.values()) for (const x of [].concat(xs || [])) if (!o && x && x.def && x.zone === 'battlefield' && (x.home || g).isCreature(x)) o = x;
       if (!o) return false;

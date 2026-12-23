@@ -182,6 +182,9 @@ function classify(e, rd, w0, a, def) {
   if ((m = /^(one|two) into your graveyard$/.exec(w)) && new RegExp('\\bput (?:one|two) of (?:them|those cards) into your hand, ' + m[1] + ' into your graveyard\\b').test(lc(a && a.text))) return set('looked', { which: 'pick', n: num(m[1]), may: false });
   // T326: "An opponent chooses one of them. Put that card into your graveyard" (Murmurs from Beyond): the opponent picks
   if ((m = /^an opponent chooses (one|two|three) of (?:them|those cards)\. put (?:that card|those cards) into your graveyard$/.exec(w))) return set('looked', { which: 'pick', n: num(m[1]), may: false, chooser: 'opp' });
+  // e3e415 (Balshan Beguiler): "that player reveals the top two cards of their library. You choose one of those cards and put it into their
+  // graveyard": you pick among the cards their owner revealed (effects.js looked pick, chooser 'you')
+  if ((m = /^you choose (one|two) of (?:them|those cards) and put (?:it|them) into their graveyard$/.exec(w)) && /\b(?:that player|target player|target opponent|each opponent) reveals the top (?:two|three|four|\w+) cards of their library\b/.test(lc(a && a.text))) return set('looked', { which: 'pick', n: num(m[1]), may: false, chooser: 'you' });
   if ((m = /^(?:(you may) )?put (a|an|one|two|three|\w+) of (?:them|those cards) into (?:your|their|that player's) graveyard$/.exec(w)) && num(m[2]) != null) return set('looked', { which: 'pick', n: num(m[2]), may: !!m[1] });
   // Fact or Fiction: "…Put one pile into your hand and the other into your graveyard" (read/draw.js piles puts the chosen
   // pile in hand; what is left of the revealed cards goes here)

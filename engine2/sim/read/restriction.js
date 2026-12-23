@@ -1390,6 +1390,9 @@ function read(e, a, def, where) {
   // T5 (Promise of Loyalty): "for as long as it has a vow counter on it" is the vow form's own (effects.js restriction: FLOW 5
   // sets vowAgainst, Game#mayAttackAt reads the counter as attacks are declared); never asked as a condition
   if (rd.form === 'vow' && e.condition && /^for as long as it has an? [a-z]+ counter on it$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
+  // e3e415 (Dread Wight): "Each of those creatures doesn't untap during its controller's untap step for as long as it has a paralyzation counter
+  // on it": a lasting untap lock on each, held while that creature has such a counter (effects.js restriction untap: rd.whileCtr)
+  { const wc = rd.form === 'untap' && rd.lasting && e.condition && /^for as long as it has an? ([a-z]+) counter on it$/i.exec(String(e.condition.text || '').trim()); if (wc) { rd.whileCtr = wc[1].toLowerCase(); rd.condRead = true; } }
   // T211 (Sleep): "Those creatures don't untap during that player's next untap step": the data files the duration as the
   // condition; rd.dur 'next_untap' is it (the freeze lasts one untap step of each creature's controller)
   if (rd.k === 'cant_untap' && rd.dur === 'next_untap' && e.condition && /^during (?:that player'?s|its controller'?s|their controllers'?|your) next untap step$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
@@ -1942,6 +1945,7 @@ const QUAL_WORD = [
   [/^creatures with power (\w+) or (greater|less)$/, m => ({ power: [m[2] === 'greater' ? '>=' : '<=', numW(m[1])] })],
   [/^creatures with toughness (\w+) or greater$/, m => ({ toughness: ['>=', numW(m[1])] })],
   [/^creatures with greater power$/, () => ({ powerVs: '>' })],
+  [/^creatures that don'?t have a name$/, () => ({ noName: true })],   // e3e415 (Pompous Gadabout): a face-down creature has no name (708.2a; fitsSpec)
   [/^creatures with power greater than (?:this creature|~)'s power$/, () => ({ powerVs: '>' })],
   [/^creatures with (flying|reach|horsemanship|defender|haste)$/, m => ({ kw: m[1] })],
   [/^non-([a-z]+) creatures$/, m => ({ nonSub: subOf(m[1]) || NaN })],   // (T194: any subtype: "non-Spirit creatures", Hei Bai's token)
@@ -1975,6 +1979,7 @@ function condOf(w, on) {
   if ((m = /^defending player controls an? (white|blue|black|red|green) permanent$/.exec(w))) return { on, defCtl: { n: 1, colour: COLW[m[1]] } };
   if (/^defending player controls a creature with flying$/.test(w)) return { on, defCtl: { n: 1, type: 'creature', kw: 'flying' } };
   if ((m = /^defending player controls an untapped creature with power (\w+) or (greater|less)$/.exec(w)) && !Number.isNaN(numW(m[1]))) return { on, defCtl: { n: 1, type: 'creature', untapped: true, power: [m[2] === 'greater' ? '>=' : '<=', numW(m[1])] } };
+  if ((m = /^defending player controls (\w+) or more creatures that share a creature type$/.exec(w)) && !Number.isNaN(numW(m[1]))) return { on, defShare: numW(m[1]) };   // e3e415 (Graxiplon): Table#ruleOn
   if ((m = /^defending player controls the most (creatures|lands) or is tied for the most$/.exec(w))) return { on, defMost: m[1].replace(/s$/, '') };   // T326 (Hooded Horror): among all players (Table#ruleOn)
   if (/^defending player is poisoned$/.test(w)) return { on, defIs: { poisoned: true } };
   if (/^defending player is the monarch$/.test(w)) return { on, defIs: { monarch: true } };
@@ -2160,7 +2165,7 @@ function mblkCard(r, def) {
   // Bestow (702.103): "All creatures able to block this creature or enchanted creature do so" (Noble Quarry): the creature it is,
   // or, as an Aura, the creature it enchants (Table#lures)
   if (/^all creatures able to block (?:this creature|~) or enchanted creature do so$/.test(t)) return { form: 'lure_bestow', mblk: { lure: 'all', orEnchanted: true } };
-  if ((m = /^all (creatures with (?:flying|reach)) able to block (?:this creature|~|it) do so$/.exec(t))) { const s = specOf(m[1]); return s ? { form: 'lure_spec', mblk: { lure: 'all', spec: s } } : { unread: r.text }; }
+  if ((m = /^all (creatures with (?:flying|reach)|walls) able to block (?:this creature|~|it) do so$/.exec(t))) { const s = specOf(m[1]); return s ? { form: 'lure_spec', mblk: { lure: 'all', spec: s } } : { unread: r.text }; }   // (e3e415 Marble Priest: walls)
   if (!new RegExp('^' + SUBJ + ' ').test(t)) return { unread: r.text };
   const body = t.replace(new RegExp('^' + SUBJ + ' '), '');
   if (/^blocks each combat if able$/.test(body)) return { form: 'each', mblk: { who: 'self' } };
@@ -2213,6 +2218,7 @@ function fitsSpec(spec, g, o, vg, vs, by) {
     const ch = g.chars(o);
     if (q.anyCreature) return g.isCreature(o);                                                    // P54h (by: { src, s } the lock's card and seat)
     if (q.noKw) return !ch.keywords.has(q.noKw);
+    if (q.noName) return g.isCreature(o) && !!o.faceDown;   // e3e415 (708.2a: a face-down permanent has no name)
     if (q.chosenColour) return !!(by && by.src && by.src.chosenColor) && (o.def.colors || []).includes(by.src.chosenColor);
     if (q.named) return g.isCreature(o) && lc(String(o.def.name || '').split(' // ')[0]) === q.named;   // T99
     if (q.ctlSrc) return !!(by && by.s) && (o.home || g) === by.s;   // T326 (Spectral Grasp)
@@ -2382,7 +2388,7 @@ function xMinOf(def) { return (def && def.restrictions || []).some(r => r && (r.
 function selfLureStatic(a) {
   if (!a || a.kind !== 'static' || (a.effects || []).length !== 1) return false;
   const e = a.effects[0];
-  return e.op === 'restriction' && e.restriction_kind === 'must_block' && /^all creatures able to block (?:this creature|~) do so\.?$/i.test(String(a.text || '').trim());
+  return e.op === 'restriction' && e.restriction_kind === 'must_block' && /^all (?:creatures|walls) able to block (?:this creature|~) do so\.?$/i.test(String(a.text || '').trim());   // (e3e415 Marble Priest: "All Walls …")
 }
 // T60: "Activate only as a sorcery / only during your turn / only once each turn / only if <cond>." filed as a card-level entry
 // (kind cast_timing or other) whose activated ability the data holds WITHOUT those words: read/activated.js has already put

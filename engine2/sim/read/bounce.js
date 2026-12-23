@@ -52,6 +52,9 @@ function read(e, a, def, cl) {
 
 function classify(e, rd, w0, at, a, def) {
   let w = w0;
+  // e3e415 (Hanabi Blast: "Return Hanabi Blast to its owner's hand, then discard a card at random."): a clause's ", then …" tail that
+  // is the ability's next effect, read there on its own, when this effect has no words of its own
+  { const tl = !lc(e.text) && /, then ([a-z][^,]+)$/.exec(w); if (tl && listOf(a && a.effects, []).some(x => x && x !== e && lc(x.text).replace(/\.$/, '') === tl[1])) { w = w.slice(0, tl.index); rd.now = true; } }
   const f = (e.target && e.target.object) || {}, who = (e.target && e.target.who) || null;
   const cond = lc(e.condition && e.condition.text);
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
