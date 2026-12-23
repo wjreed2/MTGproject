@@ -157,6 +157,8 @@ const LOCKS = [
   // T238: a land's mana replaced for every player (106.12b, 616): "If a land is tapped for [two or more] mana, it produces {C} / {B} /
   // colorless mana instead of any other type [and amount]" (Damping Sphere, Contamination, Infernal Darkness, Ritual of
   // Subdual): Game#sources, on each way the land is tapped for mana (before any multiplier: the land's controller orders them)
+  // t326 (Reality Twist): "If tapped for mana, Plains produce {R}, Swamps produce {G}, … instead of any other type": each land of those types, everyone's (subMap)
+  [/(?:^|\n)if tapped for mana, ((?:(?:and )?[a-z]+ produce \{[wubrgc]\}(?:, )?)+) instead of any other type\.?(?:$|\n)/i, m => { const subMap = {}; for (const x of m[1].matchAll(/([a-z]+) produce \{([wubrgc])\}/gi)) { const w = x[1].toLowerCase(); subMap[w === 'plains' ? 'plains' : w.replace(/(?:e)?s$/, '').replace(/^swamp$/, 'swamp')] = x[2].toUpperCase(); } return { kind: 'land_mana', min: 1, unit: null, subMap, all: true }; }],
   [/(?:^|\n)if a land is tapped for (two or more )?mana, it produces (\{[wubrgc]\}|colorless mana) instead of any other type( and amount)?\.?(?:$|\n)/i, m => ({ kind: 'land_mana', min: m[1] ? 2 : 1, unit: /colorless/i.test(m[2]) ? 'C' : m[2][1].toUpperCase(), amount: !!m[3], all: true })],
   // c5c34c (Pulse of Llanowar): "If a basic land you control is tapped for mana, it produces mana of a color of your choice instead of
   // any other type.": its controller's basic lands only, one mana of any colour for each it would make (Game#sources land_mana basic)
@@ -346,6 +348,9 @@ const LOCKS = [
   [/(?:^|\n|\. )tapped creatures you control can block as though they were untapped\.?(?:$|\n)/i, () => ({ kind: 'block_tapped', you: true })],
   [/your opponents can'?t cast spells with even mana values/i, () => ({ kind: 'no_even' })],
   [/your opponents can'?t block with creatures with even mana values/i, () => ({ kind: 'no_even_block' })],
+  // t326 (Heat Wave): "Nonblue creatures can't block creatures you control unless their controller pays 1 life for each blocking creature they
+  // control.": a life cost to block this player's attackers (509.1d), each such blocker not of that colour (Table#payBlockLifeTax)
+  [/(?:^|\n|\. )non(white|blue|black|red|green) creatures can'?t block creatures you control unless their controller pays (\d+) life for each blocking creature they control\.(?:$|\n| )/i, m => ({ kind: 'block_life_yours', n: +m[2], notColour: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1].toLowerCase()], words: m[0].replace(/^(?:\n|\. )/, '').trim() })],
   // Champion of Lambholt: "Creatures with power less than this creature's power can't block creatures you control." (compared as blocks are declared, 509.1b)
   [/creatures with power less than (?:this creature|~|[a-z ,'-]+?)'s power can'?t block creatures you control/i, () => ({ kind: 'power_block' })],
   // P12: Elesh Norn (opponents' permanents only), Torpor Orb / Hushwing Gryff (creatures, everyone's), Hushbringer (entering or dying):
@@ -960,6 +965,9 @@ function onResolution(e, at, ot, a) {
   if (/^if the creature deals damage to a creature this turn, the creature dealt damage can'?t be regenerated this turn\.?$/i.test(t.trim()) && /\bif a creature dealt damage by the targeted creature would die this turn, exile that creature instead\b/i.test(at || '')) return { form: 'rune_mark', condRead: true };
   if (NO_REGEN.test(t)) return { form: 'no_regen' };
   if (NO_REGEN_TURN.test(t)) return { form: 'no_regen_turn' };
+  // T326 (Whippoorwill): "Damage that would be dealt to that creature this turn can't be prevented or dealt instead to another permanent
+  // or player.": the creature the step before targeted (effects.js unprev_obj: game.js damageCreature, prevent.js, table.js preventsCombat)
+  if (/^damage that would be dealt to that creature this turn can'?t be prevented or dealt instead to another permanent or player\.?$/i.test(t)) return { form: 'unprev_obj' };
   if (/^you may have it become no longer suspected\.?$/i.test(t)) return { form: 'unsuspect_may' };   // c5 (Deadly Complication): the creature the step before acted on; the controller may (effects.js)
   return null;
 }
@@ -1671,7 +1679,7 @@ function printed(def) {
   const noRem = text.replace(/\([^)]*\)/g, '');
   const name = String(def.name || '').split(' // ')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const ucm = /((?:[a-z]+(?:,? (?:and|or) [a-z]+)* )?)spells you control can'?t be countered/i.exec(text);
-  const glob = /(?:^|\n|\. )((?:non[a-z]+ )?(?:creatures|artifacts|lands|permanents)(?: and (?:creatures|artifacts|lands))?(?: without [a-z]+)?) don'?t untap during their controllers'? untap steps?/i.exec(text);   // (e2: "creatures without flying", Mudslide: Game#_untapLocks)
+  const glob = /(?:^|\n|\. )((?:non[a-z]+ )?(?:creatures|artifacts|lands|permanents)(?: and (?:creatures|artifacts|lands))?(?: with(?:out)? [a-z]+)?) don'?t untap during their controllers'? untap steps?/i.exec(text);   // (t326 Energy Storm: "creatures with flying")   // (e2: "creatures without flying", Mudslide: Game#_untapLocks)
   const pw = /\bthis creature can'?t be blocked by creatures with power (\d+) or less\b/i.exec(face);
   // P54d: "You may choose not to untap this artifact / <name> during your untap step" (Game#untapStep asks pilot.chooseKeepTapped)
   const mnu = new RegExp('(?:^|\\n)you may choose not to untap (?:this (?:artifact|creature|land|permanent)|' + name + '|' + name.split(/,| of | the /)[0] + ') during your untap step\\.?(?:\\n|$)', 'i').test(face);
@@ -2650,6 +2658,9 @@ function genCard(r, def) {
   if (/^spend only colou?red mana on x\. no more than one mana of each colou?r may be spent this way$/.test(t) && def && /^kicker \{x\}/im.test(String(def.text || ''))) return { form: 'kick_x_distinct' };
   if ((m = /^(?:this creature|~) can'?t (attack or block|attack|block) unless you pay \{(\d+)\}( for each \+1\/\+1 counter on it)?$/.exec(selfName(def, t))) && def && def.types && def.types.has && def.types.has('creature'))
     return { form: 'self_tax', selfTax: { n: +m[2], per: m[3] ? '+1/+1' : null, atk: /attack/.test(m[1]), blk: /block/.test(m[1]) } };
+  // t326 (Hipparion): "can't block creatures with power N or greater unless you pay {M}": its own block tax, only against those attackers (Table#payBlockSelfTax)
+  if ((m = /^(?:this creature|~) can'?t block creatures with power (\d+) or greater unless you pay \{(\d+)\}$/.exec(selfName(def, t))) && def && def.types && def.types.has && def.types.has('creature'))
+    return { form: 'self_tax', selfTax: { n: +m[2], per: null, atk: false, blk: true, vsPowGe: +m[1] } };
   if ((m = /^you can'?t choose an untapped (permanent|creature) as this spell'?s target as you cast it$/.exec(t)) && def && def.isAura) return { form: 'tapped_target' };
   // T168: "X can't be greater than the number of players in the game." on a spell with {X} (Open the Way): xMaxOf caps X
   if (/^x can'?t be greater than the number of players in the game$/.test(t) && def && def.cost && def.cost.x) return { form: 'x_max', xMax: 'players' };
@@ -2681,9 +2692,10 @@ function creatureManaOf(def) { for (const r of (def && def.restrictions) || []) 
 function kickXDistinctOf(def) { for (const r of (def && def.restrictions) || []) { const rd = cardRead(r, def); if (rd && rd.form === 'kick_x_distinct') return true; } return false; }
 function xColourOf(def) { for (const r of (def && def.restrictions) || []) { const rd = cardRead(r, def); if (rd && rd.form === 'x_colour') return rd.xColour; } return null; }
 /** T155: the creature's own tax to attack (`what` 'atk') or block ('blk') on permanent `o` of game `g`: mana N, or 0. */
-function selfTaxOf(def, what, o) {
+function selfTaxOf(def, what, o, vsPow) {
   let n = 0; const seen = new Set();
   for (const r of (def && def.restrictions) || []) { const rd = cardRead(r, def); if (!rd || rd.form !== 'self_tax' || !rd.selfTax[what] || seen.has(lc(r.text))) continue; seen.add(lc(r.text));
+    if (rd.selfTax.vsPowGe != null && !(vsPow != null && vsPow >= rd.selfTax.vsPowGe)) continue;   // (t326 Hipparion: vsPow, the greatest power among the creatures it blocks)
     n += rd.selfTax.per ? rd.selfTax.n * (((o && o.counters) || {})[rd.selfTax.per] || 0) : rd.selfTax.n; }
   return n;
 }

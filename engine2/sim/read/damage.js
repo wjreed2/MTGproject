@@ -440,6 +440,7 @@ function sourceOf(subj, def, hd, prev) {
   // each": all the enchanted ones chosen, and one more of any kind (effects.js fromAim enchAny)
   if (/^any number of target enchanted creatures you control and up to one other target creature you control(?: each)?$/.test(s)) return { from: 'aim_own', fromAim: { mine: true, n: 99, upTo: true, enchAny: true } };
   if (/^target creature you control and up to one other target legendary creature you control(?: each)?$/.test(s)) return { from: 'aim_own', fromAim: { mine: true, n: 2, upTo: true, legend2: true } };
+  if (/^two target creatures (?:you control|your team controls)(?: each)?$/.test(s)) return { from: 'aim_own', fromAim: { mine: true, n: 2, upTo: false } };   // (t326 Combo Attack)
   if (/^(?:up to (?:one|two) )?target creatures? you control each$|^up to two target creatures you control$/.test(s)) return { from: 'aim_own', fromAim: { mine: true, n: /two/.test(s) ? 2 : 1, upTo: /up to/.test(s) } };
   if (/^target creature an opponent controls$|^target creature you don'?t control$/.test(s)) return { from: 'aim', fromAim: { theirs: true } };
   if (/^target [a-z]+ you control$|^the creature you control$/.test(s)) return { from: /^target/.test(s) ? 'aim_own' : 'prev', fromAim: { mine: true, sub: s.split(' ')[1] } };
@@ -577,6 +578,7 @@ function read(e, a, def, where, cl, bw, prev, hd) {
   e.rd = rd;
   if (e.rdBy === 'flip_coin') { rd.form = 'by'; return rd; }
   if (e.rdBy === 'damage') { rd.form = 'by'; rd.by = 'damage'; return rd; }   // trip3: another damage effect's own step (pack_hunt)
+  if (/^target creature'?s controller reveals a card at random from their hand\. (?:friendly fire|~|this spell) deals damage to that creature and that player equal to the revealed card'?s mana value\.?$/.test(at.trim())) { rd.form = 'by'; rd.by = 'reveal'; return rd; }   // T326 (Friendly Fire): the reveal's own damage (effects.js reveal 'ff')
   // trip3 (Master of the Wild Hunt): "Tap all untapped Wolf creatures you control. Each Wolf tapped this way deals damage equal to its
   // power to target creature. That creature deals damage equal to its power divided as its controller chooses among any number of
   // those Wolves.": one reading of the three (effects.js 'pack_hunt': the tap, each one's damage, the creature's back)

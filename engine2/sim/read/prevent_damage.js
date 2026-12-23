@@ -95,6 +95,7 @@ function readFrom(s) {
   if (s === 'source with the chosen name') return { chosenName: true };
   if (s === 'creature of the chosen type') return { types: ['creature'], chosenType: true };   // t326 (Circle of Solace): the creature type its permanent chose (prevent.js fromFits)   // e3 (Gideon's Intervention): the name its permanent chose (prevent.js fromFits)
   if (s === 'source of your choice of the chosen color') return { chosen: true, chosenColour: true };
+  if (s === 'source of the last chosen color') return { chosenColour: true };   // t326 (Chromatic Armor): the colour its permanent chose last (obj.chosenColor; prevent.js fromFits)
   if (/^source of the chosen colou?r$/.test(s)) return { chosenColour: true };   // c5 (Prismatic Ward): any source of the colour its permanent chose as it entered (prevent.js fromFits sh.obj.chosenColor)
   if (s === 'source of your choice that shares a color with the exiled card') return { chosen: true, imprintColour: true };   // T326 (Mourner's Shield): a colour of the card its imprint exiled (prevent.js fromFits)
   if ((m = new RegExp('^((?:' + COLRE + ')(?:(?:,? and/or |,? or |, |,? and )(?:' + COLRE + '))*) source( of your choice)?$').exec(s))) return Object.assign({ colours: colours(m[1]) }, m[2] ? { chosen: true } : {});
@@ -103,7 +104,7 @@ function readFrom(s) {
   if (s === 'spell') return { spell: true };
   if (s === 'spell you control') return { spell: true, ctl: 'you' };
   if (s === 'spell that target it') return { spell: true, targetsIt: true };   // c5 (Bronze Horse): a spell aimed at the protected creature (prevent.js fits)
-  if (s === 'instant or sorcery spell') return { spell: true, types: ['instant', 'sorcery'] };
+  if (s === 'instant or sorcery spell' || s === 'instant and sorcery spell') return { spell: true, types: ['instant', 'sorcery'] };   // (t326 Energy Storm: 'instant and sorcery spells')
   if (/^instant or sorcery spell of the chosen colou?r$/.test(s)) return { spell: true, types: ['instant', 'sorcery'], chosenColour: true };   // c5c34c (Harsh Judgment): the colour its permanent chose as it entered
   if (s === '~' || s === 'it') return { self: true };
   if (s === 'enchanted creature' || s === 'equipped creature') return { host: true };
@@ -174,6 +175,7 @@ function readTo(s) {
   if (s === 'that creature' || s === 'that permanent' || s === 'that player' || s === 'that planeswalker') return { k: 'that' };
   if (s === 'enchanted creature' || s === 'equipped creature' || s === 'enchanted permanent') return { k: 'host' };
   if (s === 'those permanents' || s === 'those creatures') return { k: 'those' };   // the group an earlier effect of the ability named (read() finds it)
+  if (s === 'each creature and each player') return { k: 'all_each' };   // t326 (Kitsune Palliator): one shield on every creature and every player (effects.js)
   if (s === 'players' || s === 'a player' || s === 'each player' || s === 'one or more players') return { k: 'players' };   // (e2 Ria Ivor: "one or more players")
   if (s === 'creatures' || s === 'a creature' || s === 'any creature' || s === 'each creature') return { k: 'group', ctl: 'any', types: ['creature'] };
   if ((m = new RegExp('^(artifact|snow|' + COLRE + ') creatures$').exec(s))) return Object.assign({ k: 'group', ctl: 'any', types: ['creature'] }, COL[m[1]] ? { colours: [COL[m[1]]] } : m[1] === 'artifact' ? { types: ['creature', 'artifact'] } : { supers: [m[1]] });
@@ -225,6 +227,10 @@ function readThen(r) {
   // e2 (Bloatfly Swarm): "remove that many +1/+1 counters from it, then give each player a rad counter for each +1/+1 counter removed this way"
   if ((m = new RegExp('^remove that many ' + KIND + ' counters from (?:~|it|him|her),? then give each player a rad counter for each ' + KIND + ' counter removed this way$').exec(r)) && m[1] === m[2]) return { k: 'remove_counter', kind: m[1], n: 'that', radEach: true };
   if ((m = new RegExp('^put an? ' + KIND + ' counter on (~|it|him|her|that creature) for each 1 damage prevented this way$').exec(r))) return { k: 'put_counter', kind: m[1], n: 'that', on: m[2] === 'that creature' ? 'that' : 'self' };
+  // t326 (Scars of the Veteran): "If it's a creature, put a +0/+1 counter on it for each 1 damage prevented this way at the beginning of the next end step" (prevent.js rider: summed, put then)
+  if ((m = new RegExp('^if it\'?s a creature, put an? ' + KIND + ' counter on it for each 1 damage prevented this way at the beginning of the next end step$').exec(r))) return { k: 'put_counter', kind: m[1], n: 'that', on: 'that', later: 'end', ifCreature: true };
+  // T326 (Test of Faith): "For each 1 damage prevented this way, put a +1/+1 counter on that creature": the same, the count first
+  if ((m = new RegExp('^for each 1 damage prevented this way, put an? ' + KIND + ' counter on (~|it|him|her|that creature)$').exec(r))) return { k: 'put_counter', kind: m[1], n: 'that', on: m[2] === 'that creature' ? 'that' : 'self' };
   if ((m = new RegExp('^put that many ' + KIND + ' counters on (~|it|him|her|that creature)$').exec(r))) return { k: 'put_counter', kind: m[1], n: 'that', on: m[2] === 'that creature' ? 'that' : 'self' };
   if ((m = new RegExp('^put an? ' + KIND + ' counter on (~|it|him|her)$').exec(r))) return { k: 'put_counter', kind: m[1], n: 1, on: 'self' };
   if (/^you gain life equal to the damage prevented this way$/.test(r) || /^you gain that much life$/.test(r)) return { k: 'gain_life' };

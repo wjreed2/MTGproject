@@ -165,6 +165,9 @@ function classify(e, rd, w, at, def, a) {
   if (from === 'exile' && to === 'hand' && /\bsearch your library for a card, exile it, then shuffle\. any opponent may have you put that card into your hand\./.test(lc(at || ''))) { rd.form = 'exiled_to_hand'; rd.from = from; rd.to = to; return; }
   // T326 (Mirror-Mad Phantasm): "The player puts that card onto the battlefield" after its reveal until a card named it: the reveal's (read/reveal.js until_named_self)
   if (/^the player puts that card onto the battlefield$/.test(lc(w || '').trim()) && /\bshuffles it into their library\. if that player does, they reveal cards from the top of that library until a card named ([a-z0-9' ,-]+|~) is revealed\. the player puts that card onto the battlefield and all other cards revealed this way into their graveyard\b/.test(lc(at || ''))) { rd.form = 'by'; rd.by = 'reveal'; return; }
+  // T326 (Memory Theft): "You may put a card that has an Adventure that player owns from exile into that player's graveyard": one of
+  // that player's cards on an adventure, into their graveyard (effects.js play_from_zone 'adv_to_gy'; the AI does when there is one)
+  if (/^you may put a card that has an adventure that player owns from exile into that player'?s graveyard$/.test(lc(w || '').trim())) { rd.form = 'adv_to_gy'; return; }
   const who = (e.target && e.target.who) || null;
   const f = (e.target && e.target.object) || {};
   rd.from = from; rd.to = to;
@@ -1537,6 +1540,10 @@ function readCore(e, a, def, nested) {
   // trip3: "open an Attraction" / "open two Attractions" and their reminder "put the top card of your Attraction deck onto the
   // battlefield" (701.51a): no player has an Attraction deck, so nothing is opened (read/attraction.js; effects.js 'attraction')
   if (require('./attraction').isOpen(own)) { rd.form = 'attraction'; return rd; }
+  // T326 (Evershrike): "{X}{W/B}{W/B}: Return this card from your graveyard to the battlefield. You may put an Aura card with mana value X
+  // or less from your hand onto the battlefield attached to it. If you don't, exile this creature.": an Aura of the hand onto the card
+  // just returned, not cast (effects.js play_from_zone 'aura_x_self'; the exile after it is "if you don't")
+  if (own === 'you may put an aura card with mana value x or less from your hand onto the battlefield attached to it' && /\breturn this card from your graveyard to the battlefield\. you may put an aura card with mana value x or less from your hand onto the battlefield attached to it\. if you don'?t, exile this creature\b/.test(at)) { rd.form = 'aura_x_self'; rd.may = true; return rd; }
   // trip3 (Chandra, Pyromaster's -7): "You may cast the copies without paying their mana costs" after "copy it three times" (read/copy_spell.js
   // pick_times): the card chosen, cast once per copy (effects.js castNow 'last' times)
   if (/^you may cast the copies without paying their mana costs$/.test(own) && /\bchoose an? (?:instant or sorcery|instant|sorcery) card exiled this way and copy it (?:two|three|four) times\. you may cast the copies without paying their mana costs\.?$/.test(at)) { Object.assign(rd, { form: 'cast_now', pool: 'last', copyAfter: true, max: 1, free: true, times: true }); return rd; }

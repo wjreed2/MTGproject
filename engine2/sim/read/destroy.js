@@ -192,12 +192,19 @@ function classify(e, rd, w0, at, def, a, own) {
   // T326 (Wei Assassins): "target opponent chooses a creature they control. Destroy that creature.": an edict that destroys, the
   // opponent targeted, the creature theirs to choose (effects.js destroy opp_chooses, as gain_control's)
   if (w === 'destroy that creature' && who === 'target_opponent' && lc(f.text) === 'target opponent chooses a creature they control' && /(?:^|, )target opponent chooses a creature they control\. destroy that creature\.?$/.test(lc(String((a && a.text) || '')).trim())) return set('opp_chooses', { noun: 'creature' });
+  // T326 (Grenzo's Rebuttal): "Starting with you, each player chooses an artifact, a creature, and a land from among the permanents
+  // controlled by the player to their left. Destroy each permanent chosen this way.": no target, each seat's picks from the next seat
+  // (effects.js destroy left_pick)
+  if (w === 'starting with you, each player chooses an artifact, a creature, and a land from among the permanents controlled by the player to their left. destroy each permanent chosen this way') return set('left_pick', { kinds: ['artifact', 'creature', 'land'], targeted: false });
   // c5 (Aggression): "… destroy that creature if it didn't attack this turn." with the trigger's own condition saying so (read/branch.js
   // it_attacked): the trailing words are that condition's
   // c5c34c (Voodoo Doll): "destroy this artifact and it deals damage to you equal to the number of pin counters on it": the damage is the
   // ability's own damage record (read/damage.js), this is the destroy
   if (/^destroy this artifact and it deals damage to you equal to the number of [a-z]+ counters on it$/.test(w) && a && listOf(a.effects, []).some(x => x && x !== e && x.op === 'damage')) w = 'destroy this artifact';
   if (/ if it didn'?t attack this turn$/.test(w) && a && a.trigger && a.trigger.condition && /^if it didn'?t attack this turn$/i.test(String(a.trigger.condition.text || '').trim())) w = w.replace(/ if it didn'?t attack this turn$/, '');
+  // T326 (Arcum's Whistle): "… if they don't pay, the creature attacks this turn if able, and at the beginning of the next end step, destroy it if
+  // it didn't attack this turn": the branch's destroy, Nettling Imp's (the attack requirement is the restriction filed beside it)
+  if (w === "if they don't pay, the creature attacks this turn if able, and at the beginning of the next end step, destroy it if it didn't attack this turn" && /\{3\}, \{t\}: choose target non-wall creature the active player has controlled continuously since the beginning of the turn\. that player may pay \{x\}, where x is that creature'?s mana value\. if they don'?t pay, the creature attacks this turn if able, and at the beginning of the next end step, destroy it if it didn'?t attack this turn\./.test(at)) return set('later', { when: 'end', of: 'target', ifNotAttacked: true, condRead: true });
   // c5 (Nettling Imp): "Destroy it at the beginning of the next end step if it didn't attack this turn.": the target the choice before
   // it named, destroyed then unless it attacked this turn (effects.js 'later' ifNotAttacked)
   if (/^destroy (?:it|that creature) at the beginning of the next end step if it didn'?t attack this turn$/.test(w) && /\bchoose target [^.]*creature\b[^.]*\. that creature attacks this turn if able\./.test(at)) return set('later', { when: 'end', of: 'target', ifNotAttacked: true, condRead: true });
