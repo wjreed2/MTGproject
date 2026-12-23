@@ -75,9 +75,11 @@ console.log('reader: wordings');
     ['Whenever Test Card or another Spirit you control becomes the target of a spell, it phases out.', { perm: { types: [], subs: ['spirit'], whose: 'you', orSelf: true, other: true } }],
     // T326 (Surrak, Elusive Hunter): the creature spell on the stack too (playing rows in sim-part-t326)
     ['Whenever a creature you control or a creature spell you control becomes the target of a spell or ability an opponent controls, draw.', { by: 'opp', what: 'spell_or_ability', perm: { types: ['creature'], subs: [], whose: 'you', orSpell: 'creature' } }],
+    // c5c34c (Mirror-Shield Hoplite): a backup ability is the backup keyword's trigger (k7c.js backupRec idx 'backup'; playing rows in sim-part-c5)
+    ['Whenever a creature you control becomes the target of a backup ability, draw.', { what: 'backup' }],
   ];
   for (const [text, want] of cases) { const rd = R(text); const ok = !rd.unread && Object.keys(want).every(k => JSON.stringify(rd[k]) === JSON.stringify(want[k])); check(`"${text.slice(0, 80)}" -> ${JSON.stringify(want)}`, ok, rd); }
-  for (const t of ['Whenever you commit a crime, draw a card.', 'Whenever a creature you control becomes the target of a backup ability, draw.'])
+  for (const t of ['Whenever you commit a crime, draw a card.'])
     check(`"${t.slice(0, 80)}" -> unread (tail)`, !!R(t).unread);
 }
 
