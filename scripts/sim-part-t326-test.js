@@ -34169,5 +34169,23 @@ row("Galvanizing Tenor attacks op: goads one of op2's creatures (X = 1)", () => 
   check('exactly one goaded', n === 1, [n, H.log(/Tenor|goad/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (t326 catalog slice 26759-28499, batch 152)
+console.log("Grenzo's Rebuttal: a 4/4 Ogre, then each player picks an artifact, a creature and a land of the next player's to destroy");
+row("I pick op's best; op picks op2's; op2 picks mine (my Ogre token survives only if not picked)", () => {
+  const H = mk({ me: ['Gray Ogre', "Grenzo's Rebuttal", 'Mountain x6', 'Ornithopter'], op: ['Hill Giant', 'Gray Ogre', 'Forest', 'Ornithopter'], op2: ['Gray Ogre', 'Forest'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  for (let i = 0; i < 6; i++) H.put('me:Mountain'); const myO = H.put('me:Ornithopter');
+  const hg = H.put('op:Hill Giant'), oo = H.put('op:Gray Ogre'), of = H.put('op:Forest'), oor = H.put('op:Ornithopter');
+  const o2 = H.put('op2:Gray Ogre'), f2 = H.put('op2:Forest'); H.put("me:Grenzo's Rebuttal", 'hand'); H.settle();
+  const r = H.cast("me:Grenzo's Rebuttal", { keepTurn: true }); H.settle();
+  check('cast', !!r, [typeof r, H.log(/Grenzo|choose|destroy/i, 12)]);
+  check("op's Ornithopter (artifact), Hill Giant (best creature), Forest destroyed", oor.zone === 'graveyard' && hg.zone === 'graveyard' && of.zone === 'graveyard', [oor.zone, hg.zone, of.zone, H.log(/choose/i, 12)]);
+  check("op's Gray Ogre kept", oo.zone === 'battlefield', oo.zone);
+  check("op2's Ogre and Forest destroyed", o2.zone === 'graveyard' && f2.zone === 'graveyard', [o2.zone, f2.zone]);
+  const mine = g.bf.filter(o => o.zone === 'battlefield');
+  check('op2 took my Ornithopter, one creature and one Mountain', myO.zone === 'graveyard' && g.bf.filter(o => o.def.name === 'Mountain').length === 5, [myO.zone, mine.map(o => o.def.name)]);
+  check('the 4/4 Ogre token was made first (op2 chose it as my creature)', H.log(/op2 chooses Ogre \(creature/i, 3).length === 1 && !mine.some(o => o.def.name === 'Ogre'), [mine.map(o => o.def.name), H.log(/Ogre/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

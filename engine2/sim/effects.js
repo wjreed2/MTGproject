@@ -3230,6 +3230,18 @@ const OPS = {
       for (const o of xs) { (o.home || g).destroy(o); g.note(`    destroys ${o.def.name}`); }
       if (g.table) g.table.settle(); return true;
     }
+    if (rd.form === 'left_pick') {   // T326 (Grenzo's Rebuttal; read/destroy.js): each player, starting with this one, picks from the player to their left
+      if (ctx.announcing) return true;
+      const gs = g.table ? g.table.games : [g], i0 = gs.indexOf(g), picks = [];
+      for (let k = 0; k < gs.length; k++) { const p = gs[(i0 + k) % gs.length]; if (!p || p.eliminated) continue;
+        const v = g.table ? leftOpp(p) : null; if (!v) continue;
+        for (const kind of rd.kinds) { const cs = v.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && !picks.includes(o) && F.matches(v, { types: [kind] }, o, null));
+          if (!cs.length) continue;
+          const o = cs.slice().sort((a, b) => ((b.def.mv || 0) * 2 + (v.isCreature(b) ? (v.chars(b).power || 0) : 0)) - ((a.def.mv || 0) * 2 + (v.isCreature(a) ? (v.chars(a).power || 0) : 0)))[0];
+          g.note(`    ${p.name} chooses ${o.def.name} (${kind}, ${v.name}'s)`); picks.push(o); } }
+      let any = false; for (const o of picks) if (o.zone === 'battlefield') { if ((o.home || g).destroy(o)) any = true; }
+      ctx.last = picks; if (g.table) g.table.settle(); return any || picks.length > 0;
+    }
     if (rd.form === 'opp_chooses') {   // T326 (Wei Assassins; read/destroy.js): the targeted opponent chooses a creature they control; it is destroyed
       const fits = h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o));
       if (ctx.announcing) { chosenPlayer(g, e, ctx, () => { const o = g.livingOpps().filter(p => fits(p.game).length && playerLegal(g, { opp: p }, ctx.src)).sort((a, b) => fits(b.game).length - fits(a.game).length)[0]; return o ? { opp: o } : null; }); return false; }

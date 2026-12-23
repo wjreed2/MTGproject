@@ -180,6 +180,10 @@ function classify(e, rd, w0, at, def, a, own) {
   // T326 (Wei Assassins): "target opponent chooses a creature they control. Destroy that creature.": an edict that destroys, the
   // opponent targeted, the creature theirs to choose (effects.js destroy opp_chooses, as gain_control's)
   if (w === 'destroy that creature' && who === 'target_opponent' && lc(f.text) === 'target opponent chooses a creature they control' && /(?:^|, )target opponent chooses a creature they control\. destroy that creature\.?$/.test(lc(String((a && a.text) || '')).trim())) return set('opp_chooses', { noun: 'creature' });
+  // T326 (Grenzo's Rebuttal): "Starting with you, each player chooses an artifact, a creature, and a land from among the permanents
+  // controlled by the player to their left. Destroy each permanent chosen this way.": no target, each seat's picks from the next seat
+  // (effects.js destroy left_pick)
+  if (w === 'starting with you, each player chooses an artifact, a creature, and a land from among the permanents controlled by the player to their left. destroy each permanent chosen this way') return set('left_pick', { kinds: ['artifact', 'creature', 'land'], targeted: false });
   // c5 (Aggression): "… destroy that creature if it didn't attack this turn." with the trigger's own condition saying so (read/branch.js
   // it_attacked): the trailing words are that condition's
   // c5c34c (Voodoo Doll): "destroy this artifact and it deals damage to you equal to the number of pin counters on it": the damage is the
