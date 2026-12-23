@@ -253,6 +253,7 @@ function otherPart(w) {
 /** Read one modal effect (once). `text`: the ability's text; `def`: the card (keywords, text). Returns the modes. */
 function readModal(e, text, def) {
   if (!e || !e.modes || !Array.isArray(e.modes.options)) return null;
+  if (def && require('./replacement').gyExileEnterText(String(text || '').toLowerCase().trim()) && require('./replacement').gyExileEnter(def)) { e.rd = { form: 'by', by: 'replacement', modes: null }; return null; }   // e3 (Frankenstein's Monster): Game#_entered chooses each counter
   // (T15: a reading made before read/discard.js claimed the modal as one effect (rdOnly: Painful Quandary) is read again)
   if (e.rd && e.rd.form && !(e.rd.form === 'unread' && (e.rdUnless || e.rdOnly != null))) return e.rd.modes;
   if (e.rd && e.rd.form === 'unread') for (const k of ['form', 'modes', 'unread', 'part', 'parked']) delete e.rd[k];

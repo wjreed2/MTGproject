@@ -544,6 +544,7 @@ const VOID_STALKER = /^\{[^}]+\}(?:\{[^}]+\})*, \{t\}: put this creature and tar
 function read(e, a, def, cl) {
   const vs = a && VOID_STALKER.test(lc(a.text || '').trim());
   if (vs && /^then those players shuffle their libraries\.?$/.test(lc(e && e.text).trim())) { const r = { key: 'by:tuck', own: lc(e.text), words: lc(e.text), form: 'by', by: 'tuck' }; e.rd = r; return r; }
+  if (/^put this creature into its owner'?s graveyard instead of onto the battlefield\.?$/.test(lc(e && e.text).trim()) && def && require('./replacement').gyExileEnter(def)) { const r = { key: 'by:gy_exile_enter', own: lc(e.text), words: lc(e.text), form: 'by', by: 'replacement' }; e.rd = r; return r; }   // e3 (Frankenstein's Monster): Game#move
   const rd = read0(e, a, def, cl);
   if (vs && rd && rd.form === 'permanent' && (rd.pos === 'top' || rd.pos === 'shuffle')) { rd.pos = 'shuffle'; rd.andSrc = true; }
   return rd;

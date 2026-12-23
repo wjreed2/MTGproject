@@ -637,6 +637,8 @@ function readOf(n) {
       if (r && r.k !== 'text') return { what: 'or_if', a: +om[1], b: +om[2], cond: om[3], words: n.formula }; } }
   // T76: "Add one mana of this artifact's last noted type" (Jeweled Amulet): the data files the mana's TYPE as the amount; the words say one (read/add_mana.js colours 'noted')
   if (n.kind === 'variable' && /^this (?:artifact|permanent)'s last noted type$/i.test(String(n.formula || '').trim())) return { what: 'fixed', value: 1, typeWords: true };
+  // e3 (Ice Cauldron): "this artifact's last noted type and amount of mana": the units noted (read/add_mana.js noted_all counts them itself)
+  if (n.kind === 'variable' && /^this (?:artifact|permanent)'s last noted type and amount of mana$/i.test(String(n.formula || '').trim())) return { what: 'fixed', value: 1, typeWords: true, notedAll: true };
   // T326 (Drain Power): "you add the mana lost this way" filed as the add's amount: the units are the effect's own (read/add_mana.js
   // 'drain_lands' moves the target player's pool; nothing is counted here)
   if (n.kind === 'variable' && /^the mana lost this way\.?$/i.test(String(n.formula || '').trim())) return { what: 'fixed', value: 0, typeWords: true, drainLost: true };

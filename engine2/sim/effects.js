@@ -12677,6 +12677,24 @@ const OPS = {
     // e3 (Kaboom!, read/repeat_for_each.js reveal_dmg_each): the targets are chosen as it is cast (an AI seat: each opponent; the person
     // picks players and planeswalkers); for each one still legal, cards are revealed from the top until a nonland one, that card's mana
     // value is dealt to it, and the revealed cards go to the bottom
+    if (rd.form === 'tapped_namesakes') {   // e3 (Dichotomancy, read/repeat_for_each.js): target opponent's tapped nonland permanents; a namesake of each from their library, onto our battlefield
+      const tapped = h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && o.tapped && !h.isLandObj(o));
+      if (ctx.announcing) {
+        const legal = g.livingOpps().filter(p => p.game && !p.game.eliminated && playerLegal(g, { opp: p }, ctx.src)).map(p => ({ opp: p })); if (!legal.length) return false;
+        const pk = g.isHuman && g.pilot.chooseTargetPlayers ? ((g.pilot.chooseTargetPlayers(g, legal, 1, 1, ctx, e) || [])[0] || null) : legal.slice().sort((x, y) => tapped(y.opp.game).length - tapped(x.opp.game).length)[0];
+        if (pk) { ctx.tpPick = ctx.tpPick || new Map(); ctx.tpPick.set(e, pk); g.note(`    targeting ${pk.opp.game.name}`); }
+        return false;
+      }
+      const pk = ctx.tpPick && ctx.tpPick.get(e), h = pk && pk.opp && pk.opp.game;
+      if (!h || h.eliminated || !playerLegal(g, pk, ctx.src)) { g.note('    no legal opponent: nothing found'); return false; }
+      const got = [];
+      for (const o of tapped(h)) { const c = h.you.library.find(x => x.def.name === o.def.name && !got.includes(x)); if (c) got.push(c); }
+      for (const c of got) { const q = g.borrow(h, c, 'quiet'); if (q) g.move(q, 'battlefield'); }
+      h.shuffle(h.you.library);
+      g.note(`    finds ${got.length ? got.map(c => c.def.name).join(', ') : 'nothing'} in ${h.name}'s library; ${h.name} shuffles`);
+      if (g.table) g.table.settle();
+      return got.length > 0;
+    }
     if (rd.form === 'reveal_dmg_each') {
       const src = ctx.src, games = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
       const pRef = h => (h === g ? { self: true } : { opp: g.livingOpps().find(p => p.game === h) });

@@ -63,6 +63,7 @@ const KINDS = [
   [/a colou?r of a card in your graveyard/, () => ({ colours: 'among', among: { zone: 'graveyard' } })],
   [/any (colou?r|type) that an? (basic land|land|gate) (you|an opponent) controls? could produce/, m => ({ colours: 'could_produce', what: m[1].startsWith('type') ? 'type' : 'color', of: m[2] === 'basic land' ? 'basic' : m[2], whose: m[3] === 'you' ? 'you' : 'opp' })],
   [/any type the sacrificed land could produce/, () => ({ colours: 'could_produce', what: 'type', of: 'sacrificed', whose: 'you' })],   // e2 (Squandered Resources): the land the cost sacrificed (Game#manaEnv)
+  [/\bthis (?:artifact|permanent)'s last noted type and amount of mana\b/, () => ({ colours: 'noted_all' })],   // e3 (Ice Cauldron): each unit it noted (Game#activate obj.notedUnits)
   [/\bthis (?:artifact|permanent)'s last noted type\b/, () => ({ colours: 'noted' })],   // T76: Jeweled Amulet (Game#activate notes obj.notedMana)
   [/\bany type that (?:land|permanent|creature|artifact token) produced\b/, () => ({ colours: 'type' })],
   [/enters(?: the battlefield)?, choose a colou?r[\s\S]*\bchosen colou?r\b/, () => ({ colours: 'chosen' })],             // chosen as it entered (Coldsteel Heart)
@@ -208,6 +209,7 @@ function units(rd, n, env) {
     case 'chosen': { const c = env.chosen || ''; const u = set((rd.orFixed || '') + c); if (!u) return []; once = [u]; break; }
     case 'circled': { const u = set(String(env.circled || '').replace(/C/g, '')); if (!u) return []; once = [u]; break; }
     case 'noted': { const u = set(env.noted); if (!u) return []; once = [u]; break; }   // T76
+    case 'noted_all': return (env.notedAll || []).filter(c => /^[WUBRGC]$/.test(c));   // e3 (Ice Cauldron): the units noted, one each (the data's n is that amount)
     case 'imprinted': { const u = set(env.imprinted); if (!u) return []; once = [u]; break; }
     case 'own_colours': { const u = set(String(env.own || '').replace(/C/g, '')); if (!u) return []; once = [u]; break; }
     case 'among': { const u = set(String(env.among || '').replace(/C/g, '')); if (!u) return []; once = [u]; break; }
@@ -331,7 +333,8 @@ function spend(text) {
     else if (/^activate power-up abilities$/.test(p)) sp.ability.push({ powerup: true, types: [], subs: [], notTypes: [] });
     else if ((m = /^cast (.+?)$/.exec(p))) {
       const alts = m[1].split(/,? or (?=an? |[a-z]+ spells?$)/);                // "a dragon spell or an omen spell"
-      for (const a of alts) { if (/^(?:an? )?face-down (?:creature )?spells?$/.test(a.trim())) { sp.cast.push(Object.assign(nounOf('spells'), { faceDown: true })); continue; }   // T157: cast face down (Game#castable 'facedown': planFaceDown)
+      for (const a of alts) { if (/^the last card exiled with (?:this artifact|this permanent|~)$/.test(a.trim())) { sp.cast.push(Object.assign(nounOf('spells'), { lastExiledWith: true })); continue; }   // e3 (Ice Cauldron): Game spendOnly
+        if (/^(?:an? )?face-down (?:creature )?spells?$/.test(a.trim())) { sp.cast.push(Object.assign(nounOf('spells'), { faceDown: true })); continue; }   // T157: cast face down (Game#castable 'facedown': planFaceDown)
         const n = nounOf(a.replace(/\bspells?\b(?= |$)/, 'spells').trim()); if (n) sp.cast.push(n); else sp.unread = (sp.unread ? sp.unread + '; ' : '') + 'cast ' + a; }
     } else if (/^gain a class level$/.test(p)) {
       sp.ability.push({ levelUp: true, types: [], subs: [], notTypes: [] });           // T282: a Class's level-up ability (716.2a; Sorcerer Class)
@@ -576,7 +579,7 @@ function revealHandCards(rh, hand) {
     return typed && (rh.minPower == null || (d.types.has('creature') && Number(d.basePower) >= rh.minPower)); });
 }
 /** T76: "Note the type of mana spent to pay this activation cost" (Jeweled Amulet): Game#activate keeps it as obj.notedMana. */
-const NOTES_MANA = /\bnote the type of mana spent to pay this activation cost\b/i;
+const NOTES_MANA = /\bnote the type (?:and amount )?of mana spent to pay this activation cost\b/i;   // (e3 Ice Cauldron: "type and amount", Game#activate obj.notedUnits)
 function notesMana(text) { return NOTES_MANA.test(String(text || '')); }
 // T241: "This land deals 1 damage to you." filed as lose_life (Cabal Pit): the words say damage (120.3), so it is played as the
 // damage effect a painland's own line is (Game#sources hurts; Game#pay runs it); null for any other lose_life.

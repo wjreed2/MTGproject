@@ -393,6 +393,12 @@ function classify(e, rd, w0, at, def, a) {
     } }
   // "Each blocking creature is sacrificed by its controller" (Tide of War)
   if (who0 === 'any' && f0 && f0.all && /\bis sacrificed by its controller\b/.test(w + ' ' + at)) return set('each_ctl', { f: Object.assign({}, f0, { controller: null }) });
+  // (e3 City in a Bottle: "Whenever one or more other nontoken permanents with a name originally printed in the Arabian Nights expansion are
+  // on the battlefield, their controllers sacrifice them.": every such permanent, by its controller (state-triggers.js reads the state))
+  { const om = /^whenever one or more other nontoken permanents (with a name originally printed in the (?:arabian nights|antiquities|homelands) expansion) are on the battlefield, their controllers sacrifice them$/.exec(w);
+    if (om) return set('each_ctl', { f: { types: ['permanent'], token: false, other: true, text: om[1] } }); }
+  // (e3 Golgothian Sylex: "Each nontoken permanent with a name originally printed in the Antiquities expansion is sacrificed by its controller": the data names each player)
+  if (who0 === 'each_player' && f0 && /^each [^.]+ is sacrificed by its controller$/.test(w)) return set('each_ctl', { f: Object.assign({}, f0, { controller: null, all: true }) });
 
   // ---- a granted ability's quoted text (All creatures have "At the beginning of your upkeep, sacrifice this creature unless
   // you pay {1}."): the ability belongs to the permanent that has it, so "this creature" is that permanent (its source)

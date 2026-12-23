@@ -9772,6 +9772,165 @@ row('Raiding Party', () => {
   check('one Orc (the Orc Army token) was sacrificed; op tapped Savannah Lions and kept two Plains, three destroyed; my lone Plains (no white creature) destroyed', r.a && r.orc === 1 && r.lions && r.opPlains === 2 && !r.mine, [r, H.log(/taps|destroy|chooses/i, 10)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Ring of Ma'rûf: {5}, {T}, exile it: the next draw this turn is replaced by a card from outside the game (none in Commander: nothing)");
+row("Ring of Ma'rûf", () => {
+  const H = mk({ me: ['Island', "Ring of Ma'rûf", 'Hill Giant', 'Gray Ogre'], op: ['Island'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), r = {};
+  const rg = H.put("me:Ring of Ma'rûf"); H.settle();
+  H.turn('me', { main1: () => {
+    r.a = H.activate("me:Ring of Ma'rûf", 0, { pool: ['C', 'C', 'C', 'C', 'C'] });
+    r.ex = g.you.exile.includes(rg); r.h0 = g.you.hand.length; r.l0 = g.you.library.length;
+    g.draw(1); r.h1 = g.you.hand.length; r.l1 = g.you.library.length;
+    g.draw(1); r.h2 = g.you.hand.length;
+  } });
+  check('Ring exiled itself; the next draw drew nothing (no card outside the game); the draw after it is normal', r.a && r.ex && r.h1 === r.h0 && r.l1 === r.l0 && r.h2 === r.h0 + 1, [r, H.log(/outside|draw|Ring/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Call to Arms: as it enters, the AI names an opponent and their most common colour; white creatures get +1/+1 while that colour stays the only most common among their nontoken permanents; tied, it is sacrificed");
+row('Call to Arms', () => {
+  const H = mk({ me: ['Island', 'Call to Arms', 'Savannah Lions'], op: ['Island', 'Gray Ogre', 'Hill Giant', 'Savannah Lions', 'Savannah Lions'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op'), r = {};
+  H.put('me:Savannah Lions'); H.put('op:Gray Ogre'); H.put('op:Hill Giant'); H.settle();
+  const ca = H.put('me:Call to Arms'); H.settle();
+  r.col = ca.chosenColor; r.pl = ca.chosenPlayer && (ca.chosenPlayer.game || ca.chosenPlayer) === go; r.pt = H.pt('me:Savannah Lions');
+  H.put('op:Savannah Lions'); H.settle(); r.pt1 = H.pt('me:Savannah Lions'); r.still1 = g.bf.includes(ca);
+  H.put('op:Savannah Lions'); H.settle(); r.still2 = g.bf.includes(ca); r.pt2 = H.pt('me:Savannah Lions');
+  check('named op and red; my Savannah Lions is 3/2', r.col === 'R' && r.pl && r.pt === '3/2', [r, H.log(/Call to Arms/i, 4)]);
+  check('one white permanent for op: red is still the only most common; Lions 3/2', r.still1 && r.pt1 === '3/2', r);
+  check('two white for op (tied with red): Call to Arms is sacrificed, Lions 2/1', !r.still2 && r.pt2 === '2/1', [r, H.log(/sacrific|Call/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Foul Emissary: sacrificed for an emerge cost, it makes a 3/2 Eldrazi Horror; any other sacrifice makes none");
+row('Foul Emissary', () => {
+  const LG = require('../engine2/live/legal');
+  const H = mk({ me: ['Island', 'Foul Emissary', 'Foul Emissary', 'Adipose Offspring'], op: ['Island'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), r = {};
+  const fe1 = H.put('me:Foul Emissary'), fe2 = H.put('me:Foul Emissary'); H.settle();
+  const horrors = () => g.bf.filter(x => x.def.name === 'Eldrazi Horror').length;
+  r.h0 = horrors();
+  g.sacrifice(fe2); H.settle(); r.plain = horrors();
+  const o = H.put('me:Adipose Offspring', 'hand');
+  for (const c of 'WWWW') g.you.pool.push(c);
+  const info = LG.altInfo(g, o, 'emerge', fe1); r.info = !!info;
+  const cast = Object.assign({}, info); delete cast.sac;
+  const was = H.t.active; H.t.active = g; g.sacrifice(fe1, { emerge: true }); o.emergePending = fe1; g.cast(o, cast); g.you.pool.length = 0; H.settle(); H.t.active = was;   // (as live/driver.js aiAltCasts)
+  r.emerged = horrors(); r.off = g.bf.includes(o);
+  check('a plain sacrifice made no Horror', r.h0 === 0 && r.plain === 0, r);
+  check('sacrificed for Adipose Offspring\'s emerge: one 3/2 Eldrazi Horror, and Offspring resolved', r.info && r.emerged === 1 && r.off, [r, H.log(/Horror|emerge|Emissary/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Dichotomancy: for each tapped nonland permanent of target opponent's, a card of that name from their library onto my battlefield; they shuffle");
+row('Dichotomancy', () => {
+  const H = mk({ me: ['Island', 'Dichotomancy'], op: ['Island', 'Hill Giant', 'Hill Giant', 'Gray Ogre', 'Gray Ogre', 'Island', 'Island'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op'), r = {};
+  const hg = H.put('op:Hill Giant'), og = H.put('op:Gray Ogre'), is = H.put('op:Island'); H.settle();
+  hg.tapped = true; is.tapped = true;
+  r.lib0 = go.you.library.filter(o => o.def.name === 'Hill Giant').length;
+  H.turn('me', { main1: () => { r.c = !!H.cast('me:Dichotomancy'); } });
+  r.mine = g.bf.filter(o => o.def.name === 'Hill Giant').length; r.ogre = g.bf.filter(o => o.def.name === 'Gray Ogre').length; r.isl = g.bf.filter(o => o.def.name === 'Island').length;
+  r.lib1 = go.you.library.filter(o => o.def.name === 'Hill Giant').length;
+  check('a Hill Giant from op\'s library is mine (the tapped Giant\'s namesake); none for the untapped Ogre or the tapped Island (a land)', r.c && r.lib0 >= 1 && r.mine === 1 && r.ogre === 0 && r.lib1 === r.lib0 - 1, [r, H.log(/finds|Dichotomancy|targeting/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Frankenstein's Monster: X creature cards exiled from my graveyard as it enters, one counter of a chosen kind each; if it can't, into the graveyard instead");
+row("Frankenstein's Monster", () => {
+  const H = mk({ me: ['Island', "Frankenstein's Monster", "Frankenstein's Monster", 'Hill Giant', 'Gray Ogre', 'Island'], op: ['Island'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), r = {};
+  H.put('me:Hill Giant', 'graveyard'); H.put('me:Gray Ogre', 'graveyard'); H.put('me:Island', 'graveyard'); H.settle();
+  H.turn('me', { main1: () => {
+    const m1 = H.cast("me:Frankenstein's Monster", { x: 2 }); r.c1 = !!m1; r.on1 = !!m1 && g.bf.includes(m1); r.pt1 = r.on1 ? g.chars(m1).power + '/' + g.chars(m1).toughness : null;
+    r.ex = g.you.exile.filter(o => o.def.name === 'Hill Giant' || o.def.name === 'Gray Ogre').length; r.islGy = g.you.graveyard.some(o => o.def.name === 'Island');
+    const m2 = H.cast("me:Frankenstein's Monster", { x: 1 }); r.c2 = !!m2; r.on2 = !!m2 && g.bf.includes(m2); r.gy2 = !!m2 && g.you.graveyard.includes(m2);
+  } });
+  check('X=2: both creature cards exiled (the Island stays), it enters 2/3 (two +1/+1 counters on a 0/1)', r.c1 && r.on1 && r.ex === 2 && r.islGy && r.pt1 === '2/3', [r, H.log(/Frankenstein|exiles|counter/i, 8)]);
+  check('X=1 with no creature card left: it goes to the graveyard instead', r.c2 && !r.on2 && r.gy2, [r, H.log(/Frankenstein|instead/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Illusionary Terrain: two basic land types chosen as it enters; basic lands of the first are the second (the AI: the opponents' most common, made a colour they don't play)");
+row('Illusionary Terrain', () => {
+  const F = require('../engine2/sim/filter');
+  const H = mk({ me: ['Island', 'Illusionary Terrain', 'Island'], op: ['Island', 'Forest', 'Forest', 'Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op'), r = {};
+  const fs = [H.put('op:Forest'), H.put('op:Forest'), H.put('op:Forest')]; const mi = H.put('me:Island'); H.settle();
+  const it = H.put('me:Illusionary Terrain'); H.settle();
+  r.types = it.chosenLandTypes; r.sub = F.subsOf(go, fs[0]); r.mine = F.subsOf(g, mi);
+  r.all = fs.every(o => F.hasSub(go, o, r.types && r.types[1]) && !F.hasSub(go, o, 'forest'));
+  check('chose forest, then another type; op\'s three Forests are only that type; my Island is still an Island', !!r.types && r.types[0] === 'forest' && r.types[1] !== 'forest' && r.all && r.mine.includes('island'), [r, H.log(/Terrain/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Null Chamber: I name one card, an opponent names another; spells with those names can't be cast and lands with them can't be played");
+row('Null Chamber', () => {
+  const H = mk({ me: ['Island', 'Null Chamber', 'Gray Ogre', 'Gray Ogre'], op: ['Island', 'Hill Giant', 'Hill Giant', 'Llanowar Elves', 'Evolving Wilds', 'Island'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op'), r = {};
+  H.put('op:Hill Giant'); H.put('me:Gray Ogre'); H.settle();
+  const nc = H.put('me:Null Chamber'); H.settle();
+  r.names = nc.chosenNames;
+  const hgHand = H.put('op:Hill Giant', 'hand'), ogHand = H.put('me:Gray Ogre', 'hand'), le = H.put('op:Llanowar Elves', 'hand');
+  r.opBan = H.t.cantCastWhy(go, hgHand); r.myBan = H.t.cantCastWhy(g, ogHand); r.free = H.t.cantCastWhy(go, le);
+  check('I named op\'s Hill Giant, op named my Gray Ogre', !!r.names && r.names[0] === 'Hill Giant' && r.names[1] === 'Gray Ogre', [r, H.log(/Null Chamber/i, 3)]);
+  check('neither can be cast; Llanowar Elves can', !!r.opBan && !!r.myBan && !r.free, r);
+  nc.chosenNames = ['Evolving Wilds', 'Gray Ogre']; const ew = H.put('op:Evolving Wilds', 'hand');
+  check('a land with a chosen name can\'t be played (Evolving Wilds named)', !!go.landBanWhy(ew) && !go.landBanWhy(H.put('op:Island', 'hand')), [go.landBanWhy(ew)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Apocalypse Chime: {2}, {T}, sacrifice it: destroy each nontoken permanent with a name first printed in Homelands; no regeneration");
+row('Apocalypse Chime', () => {
+  const H = mk({ me: ['Island', 'Apocalypse Chime'], op: ['Island', 'Baron Sengir', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op'), r = {};
+  H.put('me:Apocalypse Chime'); const bs = H.put('op:Baron Sengir'), hg = H.put('op:Hill Giant'); H.settle();
+  r.a = H.activate('me:Apocalypse Chime', 0, { pool: ['C', 'C'], keepTurn: true });
+  r.baron = go.bf.includes(bs); r.giant = go.bf.includes(hg);
+  check('Baron Sengir (Homelands) destroyed, Hill Giant (Alpha) stays', r.a && !r.baron && r.giant, [r, H.log(/destroy|Chime/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Golgothian Sylex: {1}, {T}: each nontoken permanent with a name first printed in Antiquities is sacrificed by its controller (the Sylex too)");
+row('Golgothian Sylex', () => {
+  const H = mk({ me: ['Island', 'Golgothian Sylex', 'Ornithopter'], op: ['Island', 'Ornithopter', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op'), r = {};
+  const sy = H.put('me:Golgothian Sylex'), mo = H.put('me:Ornithopter'), oo = H.put('op:Ornithopter'), hg = H.put('op:Hill Giant'); H.settle();
+  r.a = H.activate('me:Golgothian Sylex', 0, { pool: ['C'], keepTurn: true });
+  r.left = [g.bf.includes(sy), g.bf.includes(mo), go.bf.includes(oo), go.bf.includes(hg)];
+  check('both Ornithopters and the Sylex itself sacrificed; Hill Giant stays', r.a && r.left.join() === 'false,false,false,true', [r, H.log(/sacrific|Sylex/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("City in a Bottle: other nontoken permanents with a name first printed in Arabian Nights are sacrificed; such spells can't be cast, such lands can't be played");
+row('City in a Bottle', () => {
+  const H = mk({ me: ['Island', 'City in a Bottle'], op: ['Island', 'Serendib Efreet', 'Serendib Efreet', 'Hill Giant', 'Hill Giant', 'Library of Alexandria', 'Island'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op'), r = {};
+  const se = H.put('op:Serendib Efreet'), hg = H.put('op:Hill Giant'); H.settle();
+  const cb = H.put('me:City in a Bottle'); H.settle();
+  r.efreet = go.bf.includes(se); r.giant = go.bf.includes(hg); r.city = g.bf.includes(cb);
+  const se2 = H.put('op:Serendib Efreet', 'hand'), hg2 = H.put('op:Hill Giant', 'hand'), lib = H.put('op:Library of Alexandria', 'hand');
+  r.ban = H.t.cantCastWhy(go, se2); r.ok = H.t.cantCastWhy(go, hg2); r.land = go.landBanWhy(lib); r.island = go.landBanWhy(H.put('op:Island', 'hand'));
+  check('Serendib Efreet sacrificed; Hill Giant and City in a Bottle stay', !r.efreet && r.giant && r.city, [r, H.log(/sacrific|City/i, 5)]);
+  check('Serendib Efreet can\'t be cast, Hill Giant can; Library of Alexandria can\'t be played, an Island can', !!r.ban && !r.ok && !!r.land && !r.island, r);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Ice Cauldron: {X}, {T}: exile a nonland card from hand (castable while exiled), a charge counter, the mana spent noted; {T}, remove the counter: add that mana, only for that card");
+row('Ice Cauldron', () => {
+  const H = mk({ me: ['Island', 'Ice Cauldron', 'Hill Giant', 'Gray Ogre'], op: ['Island'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), r = {};
+  const ic = H.put('me:Ice Cauldron'); const hg = H.put('me:Hill Giant', 'hand'); const og = H.put('me:Gray Ogre', 'hand'); H.settle();
+  H.turn('me', { main1: () => {
+    r.a1 = H.activate('me:Ice Cauldron', 0, { pool: ['R', 'R', 'C', 'C'], x: 4 });
+    r.ex = g.you.exile.filter(o => o.exiledWith === ic).map(o => o.def.name); r.ctr = (ic.counters || {}).charge || 0; r.noted = (ic.notedUnits || []).slice();
+    ic.tapped = false;
+    g.dirty();
+    const ex = g.you.exile.find(o => o.exiledWith === ic);
+    r.otherOk = !!g.castable(og, 'hand');
+    r.cast = ex ? !!H.cast('me:' + ex.def.name, { from: 'exile', noMana: true, keepTurn: true }) : false; r.onBf = ex ? g.bf.includes(ex) : false; r.ctr2 = (ic.counters || {}).charge || 0;
+  } });
+  check('X=4 paid with {R}{R}{C}{C}: a card exiled with it, one charge counter, all four units noted', r.a1 && r.ex.length === 1 && r.ctr === 1 && r.noted.length === 4, [r, H.log(/Cauldron|exile|notes/i, 6)]);
+  check('its mana (the four noted units) can\'t pay for Gray Ogre in hand; the exiled card is cast with it, the counter removed', !r.otherOk && r.cast && r.onBf && r.ctr2 === 0, r);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Sticker sheets (Giant Mana Cake, Werewolf Lightning Mage): no abilities of their own, nothing to cast', () => {
+  const H = mk({ me: ['Giant Mana Cake', 'Werewolf Lightning Mage', 'Mountain'], op: [], op2: [] }, { ai: true, cards });
+  const a = H.find('me:Giant Mana Cake'), b = H.find('me:Werewolf Lightning Mage'), g = H.t.games[0];
+  check('both sheets have no abilities or keywords and are no permanents', [a, b].every(o => o && o.def.stickerSheet && !o.def.abilities.length && !o.def.keywords.size && !o.def.isPermanent), [a, b].map(o => o && [o.def.name, o.def.abilities.length]));
+  g.move(a, 'hand'); for (let i = 0; i < 6; i++) g.you.pool.push('R');
+  check('a sheet in hand is not castable', !g.castable(a, 'hand'), null);
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

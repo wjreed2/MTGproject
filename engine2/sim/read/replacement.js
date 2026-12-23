@@ -317,9 +317,21 @@ const KW_LINE = /^(devour|dredge|unleash|riot|bloodthirst|graft|modular|amplify|
 
 const OPENING = /^if (?:this card|~) is in your opening hand(,? and you'?re not the starting player)?, you may begin the game with (?:it|this card|~|him|her) on the battlefield( with an? ([a-z]+) counter on it)?(\. if you do, exile a card from your hand)?/;
 /** One replacement ability, read: { form, cls, … } (cached on the ability). `def` is the card (null: read without it). */
+// e3 (Frankenstein's Monster): "As this creature enters, exile X creature cards from your graveyard. If you can't, put this creature into
+// its owner's graveyard instead of onto the battlefield. For each creature card exiled this way, this creature enters with a +2/+0, +1/+1,
+// or +0/+2 counter on it.": Game#move exiles them as it would enter (or puts it into the graveyard instead, 614.1c / 614.12), Game#_entered
+// puts one counter of a chosen kind per card (opts.gyExiled). Returns { kinds } for such a card (cached on def), else null.
+const GY_EXILE_ENTER = /(?:^|\n)as this creature enters, exile x creature cards from your graveyard\. if you can'?t, put this creature into its owner'?s graveyard instead of onto the battlefield\.(?:\n| )for each creature card exiled this way, this creature enters with an? ((?:[+-]\d+\/[+-]\d+, )*[+-]\d+\/[+-]\d+,? or [+-]\d+\/[+-]\d+) counter on it\.?(?:\n|$)/;
+function gyExileEnter(def) {
+  if (!def) return null;
+  if (def._gyEE === undefined) { const m = GY_EXILE_ENTER.exec(lc(def.text || '')); def._gyEE = m ? { kinds: m[1].split(/,? or |, /).map(x => x.trim()).filter(Boolean) } : null; }
+  return def._gyEE;
+}
+function gyExileEnterText(t) { return /^as this creature enters, exile x creature cards from your graveyard\. if you can'?t, put this creature into its owner'?s graveyard instead of onto the battlefield\.?$/.test(t) || /^for each creature card exiled this way, this creature enters with an? (?:[+-]\d+\/[+-]\d+,? (?:or )?)+counter on it\.?$/.test(t); }
 function read(rec, def) {
   const a = rec && rec.a;
   if (!a) return { form: 'unread', unread: '(no ability)' };
+  if (def && gyExileEnter(def) && gyExileEnterText(lc(a.text).trim())) return { form: 'by', by: 'gy_exile_enter', cls: { kind: 'read_elsewhere' } };   // e3 (Frankenstein's Monster): Game#move / Game#_entered
   const key = lc(a.text).length + '|' + ((def && def.name) || '');
   if (require('./draft').isRule(a)) return { form: 'by', by: 'draft', cls: { kind: 'read_elsewhere' } };
   if ((a.effects || []).some(x => x && x.op === 'skip_step' && (r => r && r.form === 'static' && r.may)(require('./skip_step').read(x, a, def)))) return { form: 'by', by: 'skip_step', cls: { kind: 'read_elsewhere' } };   // e3e415 (Fasting): Game#skipsStep (def.skipStatic may)   // e3e415 (Agent of Acquisitions: "Instead of drafting a card from a booster pack, …"): a draft rule (read/draft.js), nothing in a game
@@ -621,6 +633,11 @@ function one(rec, def) {
     let RCH = null; try { RCH = require('./choose'); } catch (_) { RCH = null; }
     if (RCH && RCH.enterChoices && (RCH.enterChoices(def) || []).some(c => c && (c.kind === 'card_name' || c.kind === 'card_type') && c.lookOpp)) return { form: 'by', by: 'choose', cls: { kind: 'read_elsewhere' } };
   }
+  // e3 (Null Chamber): "As ~ enters, you and an opponent each choose a card name other than a basic land card name.": read/choose.js pair (Game#_entered)
+  if (/^as [a-z0-9 ,'~-]+? enters, you and an opponent each choose a card name other than a basic land card name\.?$/.test(t) && def && effs.length && effs.every(x => x && x.op === 'choose')) {
+    let RCH = null; try { RCH = require('./choose'); } catch (_) { RCH = null; }
+    if (RCH && (RCH.enterChoices(def) || []).some(c => c && c.pair)) return { form: 'by', by: 'choose', cls: { kind: 'read_elsewhere' } };
+  }
   // T326 (Alhammarret, High Arbiter): "As ~ enters, each opponent reveals their hand. You choose the name of a nonland card revealed this
   // way.": read/choose.js revealOpps (Game#_entered)
   if (/^as [a-z0-9 ,'~-]+? enters, each opponent reveals their hand\. you choose the name of a nonland card revealed this way\.?$/.test(t) && def && effs.length && effs.every(x => x && (x.op === 'choose' || x.op === 'reveal'))) {
@@ -855,4 +872,4 @@ function readRow(row) {
 
 const SHARED_DRAW = /\bif a player would draw a card, that player exiles the top card of one of their opponents'? libraries face down instead\b/;
 const LAND_EQ = /^if an opponent who controls at least as many lands as you do would put a land onto the battlefield, that player instead puts that land onto the battlefield then sacrifices a land of their choice$/;
-module.exports = { LAND_EQ, SHARED_DRAW, cycloneOf, COUNTER_EXILE, GATHER, EACH_PLAY, read, parse, unreadOf, readRow, classify, OPENING, LOOK_DRAW, REVEAL_DRAW, PAY_MILL_DRAW, DONT_BLINK };
+module.exports = { gyExileEnter, gyExileEnterText, LAND_EQ, SHARED_DRAW, cycloneOf, COUNTER_EXILE, GATHER, EACH_PLAY, read, parse, unreadOf, readRow, classify, OPENING, LOOK_DRAW, REVEAL_DRAW, PAY_MILL_DRAW, DONT_BLINK };

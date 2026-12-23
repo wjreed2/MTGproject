@@ -576,6 +576,9 @@ function readAbility(a, def) {
     if (/^if this card is in a graveyard, effects from spells named ([a-z' ,-]+) count it as a card named \1\.?$/.test(lc(a.text || '').trim())) { put(e, { form: 'by', by: 'counts_as_name', _t: (a.text || '').length }); continue; }
     // three sentences with a form of their own
     { const T0 = (a.text || '').length, sib0 = []; walk(a.effects, x => sib0.push(x)); let m0;
+      // e3 (Illusionary Terrain): "Basic lands of the first chosen type are the second chosen type.": each basic land that has the first
+      // type its source chose (layers.js scope chosenFirst, src.chosenLandTypes) takes the second as its only land type (305.7)
+      if (/^basic lands of the first chosen type are the second chosen type\.?$/.test(lc(a.text || '').trim()) && a.kind === 'static') { put(e, { form: 'shape', scope: { k: 'each', filter: { types: ['land'], text: 'basic' }, whose: 'any', other: false, chosenFirst: true }, dur: { k: 'static' }, sp: { subs: { set: ['$land'], kind: 'land' }, chosenL: 'src', landSet: true, harm: true, quoted: null }, _t: T0 }); continue; }
       // Animate Dead: the return and the attach beside it are that change
       if (/^it loses "enchant creature card in a graveyard" and gains "enchant creature put onto the battlefield with (?:this aura|~)\.?"$/.test(own) && sib0.some(x => x.op === 'reanimate')) { put(e, { form: 'by', by: 'aura_swap', _t: T0 }); continue; }
       // Necromancy: "it becomes an Aura with "enchant creature put onto the battlefield with <this card>."" beside the return and

@@ -115,7 +115,11 @@ function enterChoices(def) {
   // T326 (Alhammarret, High Arbiter): "As ~ enters, each opponent reveals their hand. You choose the name of a nonland card revealed
   // this way.": a nonland name among the cards those hands showed (Game#_entered revealOpps)
   for (const line of String(def.text || '').split('\n')) if (/^as [a-z0-9 ,'~-]+? enters, each opponent reveals their hand\. you choose the name of a nonland card revealed this way\.?$/.test(lc(line).trim())) out.push({ kind: 'card_name', nonland: true, revealOpps: true });
+  // e3 (Null Chamber): "As ~ enters, you and an opponent each choose a card name other than a basic land card name.": two names,
+  // one each (Game#_entered pair: obj.chosenNames; the opponent's pilot names one of ours)
+  for (const line of String(def.text || '').split('\n')) if (/^as [a-z0-9 ,'~-]+? enters, you and an opponent each choose a card name other than a basic land card name\.?$/.test(lc(line).trim())) out.push({ kind: 'card_name', notBasicLand: true, pair: true });
   for (const l of enterLines(def)) {
+    if (/\byou and an opponent each choose a card name other than a basic land card name\b/.test(lc(l))) continue;   // (e3 Null Chamber: above)
     const m = ENTERS.exec(l);
     const w = m ? m[1].split(/\. /)[0] : null;   // the choice ends its sentence ("… choose a creature type. This artifact enters with …": the rest is another effect's)
     let r = w ? phrase(w) : null;
@@ -123,6 +127,12 @@ function enterChoices(def) {
     // T326 (Booby Trap): "choose an opponent and a card name other than a basic land card name": the player (read/damage.js def.choosePlayer,
     // Game#_entered obj.chosenPlayer) and the name (obj.chosenName)
     if (!r && w && /^an opponent and a card name other than a basic land card name$/.test(w)) { out.push({ kind: 'opponent' }, { kind: 'card_name', notBasicLand: true }); continue; }
+    // e3 (Call to Arms): "choose a color and an opponent": the colour (obj.chosenColor; the AI: the one most common, untied, among that
+    // opponent's nontoken permanents, Game#_entered commonColour) and the player (def.choosePlayer, obj.chosenPlayer)
+    if (!r && w && /^a colou?r and an opponent$/.test(w)) { out.push({ kind: 'color', ofChosenOpp: true }, { kind: 'opponent', commonColour: true }); continue; }
+    // e3 (Illusionary Terrain): "choose two basic land types" for "Basic lands of the first chosen type are the second chosen type":
+    // obj.chosenLandTypes [first, second] (Game#_entered; obj.chosenLandType is the second, read/change_type.js terrain)
+    if (!r && w && /^two basic land types$/.test(w) && /\bbasic lands of the first chosen type are the second chosen type\b/.test(lc(def.text))) { out.push({ kind: 'basic_land_type', n: 2, whose: 'terrain' }); continue; }
     if (!r && w && /^two colou?rs$/.test(w)) { out.push({ kind: 'color', n: 2 }); continue; }   // T326 day B (Tablet of the Guilds): obj.chosenColors
     if (!r && w && namedModes(def)) r = { kind: 'named', opts: namedModes(def) };
     // e2 (Greymond, Avacyn's Stalwart): "choose two abilities from among first strike, vigilance, and lifelink" (cards.js keeps

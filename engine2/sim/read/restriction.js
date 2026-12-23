@@ -371,6 +371,12 @@ const LOCKS = [
   // Spyglass ("… unless they're mana abilities"), Phyrexian Revoker; Nevermore ("Spells with the chosen name can't be cast").
   [/(?:^|\n|\. )activated abilities of sources with the chosen name can'?t be activated( unless they'?re mana abilities)?\./i, m => ({ kind: 'no_activate_named', all: true, nonmana: !!m[1] })],
   [/(?:^|\n|\. )spells with the chosen name can'?t be cast\./i, () => ({ kind: 'no_cast_named', all: true })],
+  // e3 (City in a Bottle): "Players can't cast spells or play lands with a name originally printed in the Arabian Nights expansion."
+  // (filter.js origSet; Table#cantCastWhy, Game#landBanWhy)
+  [/(?:^|\n|\. )players can'?t cast spells or play lands with a name originally printed in the (arabian nights|antiquities|homelands) expansion\./i, m => ({ kind: 'no_cast_origset', all: true, set: m[1].toLowerCase(), lands: true })],
+  // e3 (Null Chamber): "Spells with the chosen names can't be cast and lands with the chosen names can't be played." (obj.chosenNames;
+  // the land half: Game#landBanWhy)
+  [/(?:^|\n|\. )spells with the chosen names can'?t be cast and lands with the chosen names can'?t be played\./i, () => ({ kind: 'no_cast_named', all: true, lands: true })],
   // T326 (Alhammarret, High Arbiter): "Your opponents can't cast spells with the chosen name (as long as this creature is on the battlefield).": the opponents only
   [/(?:^|\n|\. )your opponents can'?t cast spells with the chosen name(?: \(as long as this creature is on the battlefield\))?\./i, () => ({ kind: 'no_cast_named' })],
   // T215: "Noncreature spells with mana value equal to the chosen number can't be cast." (Sanctum Prelate; o.chosenNumber, Table#cantCastWhy)

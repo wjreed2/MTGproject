@@ -193,7 +193,9 @@ function readHead1(text, def, ev) {
     rd.hear = ['sacrifice']; rd.who = m[2] === 'you' ? 'you' : m[2] === 'an opponent' ? 'opp' : 'any';
     let s = m[3], x;
     if ((x = /^(.+?) during (your|an opponent'?s) turn$/.exec(s))) { rd.during = x[2] === 'your' ? 'your_turn' : 'opp_turn'; s = x[1]; }
-    if ((x = /^(.+?) while casting a spell with emerge$/.exec(s))) return { unread: head };
+    // e3 (Foul Emissary): "when you sacrifice this creature while casting a spell with emerge": the emerge cost's sacrifice (live/driver.js
+    // Game#sacrifice opts.emerge -> evt.emerge)
+    if ((x = /^(.+?) while casting a spell with emerge$/.exec(s))) { rd.emerge = true; s = x[1]; }
     // T175: "whenever an opponent sacrifices a nontoken permanent or discards a permanent card" (Tergrid): the discard half is
     // heard as the 'discard' event (Game#_emit, rd.orDiscard: a permanent card that player discarded)
     if ((x = /^(.+?) or discards a permanent card$/.exec(s)) && rd.who !== 'any') { rd.orDiscard = 'permanent'; rd.hear = ['sacrifice', 'discard']; s = x[1]; }
@@ -303,6 +305,7 @@ function condRestated(rd, cond) {
   if (!c) return false;
   if (/^(?:if|as long as|unless|only)\b/.test(c)) return false;
   if (/^without dying$/.test(c)) return !!rd.withoutDying;
+  if (/^while casting a spell with emerge$/.test(c)) return !!rd.emerge;   // e3 (Foul Emissary)
   if (/^during (?:combat|your turn|an opponent'?s turn)$/.test(c)) return !!rd.during;
   if (/^(?:this turn|from the battlefield|from anywhere|or is put into exile(?: from the battlefield)?)$/.test(c)) return true;
   return false;
@@ -509,6 +512,7 @@ function fits(g, rd, evt, src, F, event) {
     if (!lkiFits(viewOf(G, o, F), rd.adj || {}, rd.alts, src, g)) return false;
     if (rd.adj && rd.adj.greatestPow) { const v = viewOf(G, o, F); if (G.bf.some(x => x !== o && !x.phasedOut && G.isCreature(x) && (G.chars(x).power || 0) > (v.power || 0))) return false; }
   }
+  if (rd.emerge && !(evt && evt.emerge)) return false;   // e3 (Foul Emissary)
   if (rd.during) {
     const T = g.table, ag = T ? T.active : g, inCombat = !!(ag && ag.phase === 'combat' && ag.combat);
     if (rd.during === 'combat' && !inCombat) return false;

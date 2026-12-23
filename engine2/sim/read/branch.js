@@ -1065,6 +1065,10 @@ const READ = [
   // Ruham Djinn); "unless it shares a color with the most common color among all permanents or a color tied for most common"
   // (Heroic Defiance: "it" is the enchanted creature). Counted over every permanent on the battlefield (colourless ones add none)
   [/^(?:as long as )?(white|blue|black|red|green) is the most common colou?r among all permanents or is tied for most common$/, m => ({ k: 'common_colour', c: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]] })],
+  // e3 (Call to Arms): "the chosen color is the most common color among nontoken permanents the chosen player controls but isn't tied
+  // for most common" and its trigger's opposite: the source's chosenColor among its chosenPlayer's nontoken permanents (filter.js chosen)
+  [/^(?:as long as )?the chosen colou?r is the most common colou?r among nontoken permanents the chosen player controls but isn'?t tied for most common$/, () => ({ k: 'common_colour', chosen: true })],
+  [/^(?:when )?the chosen colou?r isn'?t the most common colou?r among nontoken permanents the chosen player controls or is tied for most common$/, () => ({ k: 'common_colour', chosen: true, neg: true })],
   [/^unless (?:it|enchanted creature) shares a colou?r with the most common colou?r among all permanents or a colou?r tied for most common$/, () => ({ k: 'common_colour', host: true, neg: true })],
   // c5c34c (Barrin's Unmaking): "if that permanent shares a color with the most common color ..." : the target (filter.js itOf)
   [/^if that permanent shares a colou?r with the most common colou?r among all permanents or a colou?r tied for most common$/, () => ({ k: 'common_colour', host: true, it: true })],
@@ -2439,7 +2443,7 @@ function parse(def) {
           try { for (const [x, k] of [[e, 'next_draw_dig'], [effs[i + 1], 'next_draw_dig_part'], [effs[i + 2], 'next_draw_dig_part']]) Object.defineProperty(x, 'rdCond', { value: k, enumerable: false, configurable: true, writable: true }); } catch (_) {} }
         // e3 (Mangara's Tome): "… instead put the top card of the exiled pile into its owner's hand": the pile's top card (effects.js next_draw_pile)
         if (read(e.condition).k === 'next_draw_dig' && !e.rdCond && e.op === 'bounce' && /\bput the top card of the exiled pile into its owner'?s hand\b/i.test(String(e.text || (ab && ab.text) || ''))) { try { Object.defineProperty(e, 'rdCond', { value: 'next_draw_pile', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
-        if (read(e.condition).k === 'next_draw' && !e.rdCond && NEXT_DRAW_OPS.has(e.op)) { try { Object.defineProperty(e, 'rdCond', { value: 'next_draw', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
+        if (read(e.condition).k === 'next_draw' && !e.rdCond && (NEXT_DRAW_OPS.has(e.op) || (e.op === 'search_library' && /\bcard you own from outside the game\b/i.test(String(e.text || ''))))) {   /* (e3, Ring of Ma'rûf: the draw replaced by a card from outside the game: none, read/search_library.js 'outside') */ try { Object.defineProperty(e, 'rdCond', { value: 'next_draw', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
         // T158: "Any player may activate this ability [but only during …]" filed as the effect's condition (Armageddon Clock): who
         // may activate it and when (read/any_activate.js, Game#activatable), read when that reader finds the ability it is about
         if (!e.rdCond && /^any player may activate this ability\b/i.test(String(e.condition.text || '').trim()) && ab && ab.kind === 'activated') { const r = require('./any_activate').of(ab, def); if (r && !r.oppsOnly) { try { Object.defineProperty(e, 'rdCond', { value: 'any_activate', enumerable: false, configurable: true, writable: true }); } catch (_) {} } }

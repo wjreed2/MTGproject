@@ -526,6 +526,7 @@ function read(e, a, def, done) {
   const unbr = t => (t == null ? t : String(t).replace(/[[\]]/g, ''));
   let own = strip(clean(unbr(e.text), def));
   let at = clean(unbr(a && a.text), def);
+  if (/^search that player'?s library for a card with the same name as that permanent\b/.test(lc(own || '')) && lc(at || '').includes("for each tapped nonland permanent target opponent controls, search that player's library for a card with the same name as that permanent. put those cards onto the battlefield under your control, then that player shuffles")) { e.rd = { key: 'by:tapped_namesakes', form: 'by', by: 'repeat_for_each' }; return e.rd; }   // e3 (Dichotomancy, read/repeat_for_each.js tapped_namesakes)
   // c5c34c (Invasive Surgery): "search the graveyard, hand, and library of that spell's controller for any number of cards with the same
   // name as that spell, exile those cards, then that player shuffles": Counterbore's search, in other words (the searcher exiles every one)
   if (/^search the graveyard, hand, and library of that spell'?s controller for any number of cards with the same name as that spell\.?$/.test(String(own || '').trim()) && /\bexile those cards, then that player shuffles\b/.test(lc(at))) own = "search its controller's graveyard, hand, and library for all cards with the same name as that spell and exile them";
@@ -687,7 +688,7 @@ function read(e, a, def, done) {
   if (/^if you search your library this way, shuffle$/.test(s) || /^if you search your library this way, shuffle$/.test(own)) { rd.form = 'shuffle'; rd.ifSearched = true; return rd; }
   // (T326: "Put a card you own from outside the game into your hand" (Mastermind's Acquisition's other mode): a Commander game has
   // no cards outside the game (no sideboard: read/draw.js lesson), so there is never one to get
-  if (/^(?:you may )?put an? (?:[a-z]+ )?card you own from outside the game into your hand$/.test(own || s)) { rd.form = 'outside'; return rd; }   // (c5c34c Death Wish: "You may put …", the may read/optional.js)
+  if (/^(?:you may |(?:the next time you would draw a card this turn, )?instead )?put an? (?:[a-z]+ )?card you own from outside the game into your hand$/.test(own || s)) { rd.form = 'outside'; return rd; }   // (e3, Ring of Ma'rûf: "… instead put …", the next draw's replacement: read/branch.js next_draw)   // (c5c34c Death Wish: "You may put …", the may read/optional.js)
   // e2 (Druid of the Emerald Grove): "search your library for … and reveal them, then roll a d20. 9 or less | Put those cards into
   // your hand, then shuffle. 10-19 | Put one of those cards onto the battlefield tapped and the other into your hand, then shuffle."
   // each result's step does it with the cards the search found (form 'held': ctx.revealed, still in the library); the data's

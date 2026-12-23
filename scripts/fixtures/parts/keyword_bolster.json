@@ -470,12 +470,12 @@
 },
 {
 "card": "Unsanctioned Ancient Juggler",
-"variation": "tail: unread wording",
+"variation": "a sticker sheet (cards.js stickerSheet): its bolster is an ability sticker, none of its own",
 "steps": [
 {
 "expect": {
 "unread": "kw:Unsanctioned Ancient Juggler:bolster:unread",
-"words part": "part:Unsanctioned Ancient Juggler:bolster:has"
+"words part": "part:Unsanctioned Ancient Juggler:bolster:not"
 }
 }
 ]
