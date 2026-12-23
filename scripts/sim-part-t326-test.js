@@ -33452,5 +33452,89 @@ row("Mourner's Shield imprints a red card; op's Hill Giant (red) attacks; activa
   check('no damage taken', g.you.life === l0, [l0, g.you.life, H.log(/prevent|Hill Giant|damage/i, 8)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (t326 catalog slice 26759-28499, batch 137: Even the Odds)
+console.log("Even the Odds: cast only if you control fewer creatures than each opponent; three 1/1 Soldiers");
+row("Even the Odds: I have 0 creatures, op and op2 have 1 each: castable, three Soldiers", () => {
+  const H = mk({ me: ['Even the Odds'], op: ['Hill Giant'], op2: ['Craw Wurm'] }, { ai: true, cards });
+  const g = H.G('me'); H.put('op:Hill Giant'); H.put('op2:Craw Wurm'); H.settle();
+  const eo = H.find('me:Even the Odds');
+  check('castable', !g.castOnlyIfWhy(eo.def.restrictions.find(r => r.kind === 'cast_only_if'), eo), [g.castOnlyIfWhy(eo.def.restrictions.find(r => r.kind === 'cast_only_if'), eo)]);
+  H.cast('me:Even the Odds', { keepTurn: true }); H.settle();
+  check('three Soldiers', g.bf.filter(o => o.isToken && /Soldier/.test(o.def.name)).length === 3, [g.bf.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Even the Odds: op2 has no creature: not castable", () => {
+  const H = mk({ me: ['Even the Odds'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('op:Hill Giant'); H.settle();
+  const eo = H.find('me:Even the Odds');
+  check('not castable', !!g.castOnlyIfWhy(eo.def.restrictions.find(r => r.kind === 'cast_only_if'), eo), [g.castOnlyIfWhy(eo.def.restrictions.find(r => r.kind === 'cast_only_if'), eo)]);
+});
+// (t326 catalog slice 26759-28499, batch 138)
+console.log("Pipsqueak, Rebel Strongarm: can't attack alone unless he has a +1/+1 counter on him");
+row("Pipsqueak: alone refused; with another creature or a +1/+1 counter allowed", () => {
+  const H = mk({ me: ['Pipsqueak, Rebel Strongarm', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const p = H.put('me:Pipsqueak, Rebel Strongarm'), hg = H.put('me:Hill Giant'); H.settle();
+  check("alone refused", !!g.attackAllBad([p]), [g.attackAllBad([p])]);
+  check("with the Giant allowed", !g.attackAllBad([p, hg]), [g.attackAllBad([p, hg])]);
+  g.addCounter(p, '+1/+1', 1); g.dirty(); H.settle();
+  check("alone with a counter allowed", !g.attackAllBad([p]), [g.attackAllBad([p])]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Stangg: creates Stangg Twin 3/4; the token is exiled when Stangg leaves; Stangg is sacrificed when the token leaves");
+row("Stangg: Twin made; killing the Twin sacrifices Stangg", () => {
+  const H = mk({ me: ['Stangg'], op: ['Lightning Bolt', 'Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.cast('me:Stangg', { keepTurn: true }); H.settle();
+  const tw = g.bf.find(o => o.isToken && /Stangg Twin/.test(o.def.name));
+  check('Stangg Twin 3/4', !!tw && H.pt('me:Stangg Twin') === '3/4', [H.bf('me')]);
+  H.cast('op:Lightning Bolt', { pool: ['R'], aim: tw, keepTurn: true }); H.settle();
+  H.cast('op:Lightning Bolt', { pool: ['R'], aim: tw, keepTurn: true }); H.settle();
+  check('the Twin gone', !g.bf.includes(tw), [H.bf('me')]);
+  check('Stangg sacrificed', !g.bf.some(o => o.def.name === 'Stangg'), [H.bf('me'), H.z('me', 'graveyard')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Stangg: Stangg leaving exiles the Twin", () => {
+  const H = mk({ me: ['Stangg'], op: ['Murder'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.cast('me:Stangg', { keepTurn: true }); H.settle();
+  const st = g.bf.find(o => o.def.name === 'Stangg');
+  H.cast('op:Murder', { pool: ['B', 'B', 'C'], aim: st, keepTurn: true }); H.settle();
+  check('Stangg dead', !g.bf.includes(st), [H.bf('me'), H.log(/Murder/, 4)]);
+  check('the Twin gone', !g.bf.some(o => /Stangg Twin/.test(o.def.name)), [H.bf('me'), H.log(/Stangg|exile/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Soaring Stoneglider: additional cost exile two cards from your graveyard or pay {1}{W}; flying, vigilance");
+row("Soaring Stoneglider: cast with only {2}{W}, two graveyard cards exiled", () => {
+  const H = mk({ me: ['Soaring Stoneglider', 'Island', 'Swamp'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); g.you.library.filter(x => x.def.isLand).slice(0, 2).forEach(c => g.move(c, 'graveyard'));
+  const gy0 = g.you.graveyard.length;
+  H.cast('me:Soaring Stoneglider', { pool: ['W', 'C', 'C'], keepTurn: true }); H.settle();
+  check('on the battlefield', g.bf.some(o => o.def.name === 'Soaring Stoneglider'), [H.bf('me'), H.log(/Stoneglider/, 3)]);
+  check('two graveyard cards exiled', g.you.graveyard.length === gy0 - 2 && g.you.exile.length >= 2, [gy0, g.you.graveyard.length, g.you.exile.map(c => c.def.name)]);
+  check('flying, vigilance', ['flying', 'vigilance'].every(k => H.kws('me:Soaring Stoneglider').includes(k)), H.kws('me:Soaring Stoneglider'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Soaring Stoneglider: an empty graveyard pays {1}{W} more; {2}{W} alone is not enough", () => {
+  const H = mk({ me: ['Soaring Stoneglider'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); g.you.graveyard.slice().forEach(c => g.move(c, 'library'));
+  H.cast('me:Soaring Stoneglider', { pool: ['W', 'C', 'C'], keepTurn: true }); H.settle();
+  check('not cast for {2}{W}', !g.bf.some(o => o.def.name === 'Soaring Stoneglider'), [H.bf('me')]);
+  H.cast('me:Soaring Stoneglider', { pool: ['W', 'W', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  check('cast for {3}{W}{W}', g.bf.some(o => o.def.name === 'Soaring Stoneglider'), [H.bf('me'), H.log(/Stoneglider/, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Falling Timber: prevent all combat damage target creature would deal; kicked (sacrifice a land) another target too");
+const timberRow = kicked => () => {
+  const H = mk({ me: ['Falling Timber', 'Forest'], op: ['Hill Giant', 'Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Forest'); const hg = H.put('op:Hill Giant'), gb = H.put('op:Grizzly Bears'); hg.sick = gb.sick = false; H.put('me:Falling Timber', 'hand'); H.settle();
+  g.pilot.wantsOptional = (gg, o, what) => what === 'kicker' && kicked;
+  let cast = false, l0 = null;
+  op.pilot.ninjutsu = () => { if (cast) return; cast = true; l0 = g.you.life; H.cast('me:Falling Timber', { pool: ['G', 'C', 'C'], aim: kicked ? ['op:Hill Giant', 'op:Grizzly Bears'] : 'op:Hill Giant', keepTurn: true }); H.settle(); };
+  H.turn('op', { attack: [['op:Hill Giant', 'me'], ['op:Grizzly Bears', 'me']] });
+  check('cast after blocks', cast && H.z('me', 'graveyard').includes('Falling Timber'), [cast, H.log(/Falling|prevent/i, 8)]);
+  check(kicked ? 'the Forest sacrificed' : 'the Forest kept', g.bf.some(o => o.def.name === 'Forest') === !kicked, [H.bf('me')]);
+  check(kicked ? 'no combat damage taken' : 'only the Bears hit (2)', g.you.life === l0 - (kicked ? 0 : 2), [l0, g.you.life, H.log(/damage|prevent/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+};
+row("Falling Timber kicked: the Hill Giant and the Grizzly Bears deal no combat damage; a land sacrificed", timberRow(true));
+row("Falling Timber unkicked: only the Hill Giant's combat damage prevented", timberRow(false));
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

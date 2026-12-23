@@ -608,7 +608,7 @@ function diffCtl(g, e, ctx, p) {
   for (const x of p) { if (!x || x.kind || !x.def) { out.push(x); continue; } const h = x.home || g; if (seen.has(h)) { g.note(`    ${x.def.name} is not chosen: another target is controlled by the same player`); continue; } seen.add(h); out.push(x); }
   return out;
 }
-const otherTarget = e => !!(e && e.target && e.target.object && e.target.object.other && /\b(?:one )?other target\b|\banother target\b/i.test(String((e.rd && e.rd.words) || e.text || '')));
+const otherTarget = e => !!(e && e.target && e.target.object && e.target.object.other && (/\b(?:one )?other target\b|\banother target\b/i.test(String((e.rd && e.rd.words) || e.text || '')) || !!(e.op === 'prevent_damage' && e.rd && e.rd.from && e.rd.from.other)));   // (T326 Falling Timber: read/prevent_damage.js from.other)
 function chosen(g, e, ctx, compute0) {
   const compute = () => diffCtl(g, e, ctx, compute0());
   if (ctx.announcing) {
