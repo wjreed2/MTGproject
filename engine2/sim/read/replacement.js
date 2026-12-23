@@ -95,6 +95,8 @@ function classify(rec) {
   // "If a spell or ability an opponent controls causes you to discard this card, put it onto the battlefield instead" (Wilt-Leaf
   // Liege): read/discard.js oppDiscardOf; Game#discard applies it.
   if (require('./discard').oppDiscardLine(String(a.text || '').trim())) return { kind: 'read_elsewhere' };
+  // t326 (Sheltered Valley): "If this land would enter, instead sacrifice each other permanent named ~ you control, then put this land onto the battlefield": Game#_entered sacrifices them as it enters
+  if (/^if this land would enter, instead sacrifice each other permanent named (.+?) you control, then put this land onto the battlefield\.?$/i.test(String(a.text || '').trim())) return { kind: 'read_elsewhere' };
   // T326 (Grifter's Blade): "As this Equipment enters, choose a creature you control it could be attached to. …": read/choose.js attach_host (Game#_entered)
   if (/^as this equipment enters, choose a creature you control it could be attached to\.(?: if you do, it enters attached to that creature\.?)?$/i.test(String(a.text || '').trim())) return { kind: 'read_elsewhere' };
   // c5c34c (Unpredictable Cyclone): Game#cycle replaces the cycling draw (CYCLONE); its effects are this line's (rdBy)

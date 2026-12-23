@@ -227,6 +227,12 @@ function rider(g, sh, take, src, rec) {
   if (t.k === 'remove_counter') { if (o && o.zone === 'battlefield' && o.counters && o.counters[t.kind] > 0) { const had = o.counters[t.kind]; o.counters[t.kind] = Math.max(0, had - n); const gone = had - o.counters[t.kind]; ctlOf(g, o).dirty(); g.note(`    ${o.def.name} loses ${n === 1 ? 'a' : n} ${t.kind} counter${n === 1 ? '' : 's'}`);
     // e2 (Bloatfly Swarm): then each player gets a rad counter for each counter removed this way
     if (t.radEach && gone > 0) { const c = ctlOf(g, o); for (const p of c.table ? c.table.games.filter(x => !x.eliminated) : [c]) p.givePlayerCounter('rad', gone, { by: c }); } } }
+  else if (t.k === 'put_counter' && t.later === 'end') {   // t326 (Scars of the Veteran): the total prevented, put on that creature at the beginning of the next end step
+    const on = rec.obj || sh.toObj; if (!on || (t.ifCreature && !ctlOf(g, on).isCreature(on))) return;
+    sh.laterN = (sh.laterN || 0) + n;
+    if (!sh.laterSet) { sh.laterSet = true; const mv = on.moves || 0, T = g.table, at = (T && T.active) || h;
+      at.endStep.push(h.delayed(() => { if (on.zone !== 'battlefield' || (on.moves || 0) !== mv || !(sh.laterN > 0)) return; ctlOf(g, on).addCounter(on, t.kind, sh.laterN); h.note(`    ${sh.laterN} ${t.kind} counter${sh.laterN > 1 ? 's' : ''} on ${on.def.name}`); }, sh.obj, 'put the counters at the beginning of the next end step')); }
+  }
   else if (t.k === 'put_counter') { const on = t.on === 'that' ? (rec.obj || sh.toObj) : o; if (on && on.zone === 'battlefield') ctlOf(g, on).addCounter(on, t.kind, n); }
   else if (t.k === 'draw_half_both') {   // trip3 (Sokrates, Athenian Teacher): the source's controller and the player it would have dealt the damage to each draw half, rounded down
     const k = Math.floor(take / 2); if (!(k > 0)) return;

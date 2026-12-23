@@ -34008,5 +34008,45 @@ row("Rebound: a Lightning Bolt at my creature is not a legal target", () => {
   H.cast('op:Lightning Bolt', { pool: ['R'], aim: hg, keepTurn: true }); H.settle();
   check('the Giant still dies', hg.zone !== 'battlefield', [hg.zone, H.log(/Rebound|Bolt/i, 5)]);
 });
+// (t326 catalog slice 26759-28499, batch 146)
+console.log("Sheltered Valley: entering, sacrifice your other Sheltered Valleys; upkeep: 1 life with three or fewer lands; {T}: {C}");
+row("Sheltered Valley: a second one makes the first go", () => {
+  const H = mk({ me: ['Gray Ogre', 'Sheltered Valley', 'Sheltered Valley'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const v1 = H.put('me:Sheltered Valley'); H.settle();
+  const v2 = g.you.hand.concat(g.you.library).find(c => c.def.name === 'Sheltered Valley' && c !== v1); if (v2.zone !== 'hand') g.move(v2, 'hand');
+  g.playLand(v2); H.settle();
+  check('one Valley left, the new one', g.bf.filter(o => o.def.name === 'Sheltered Valley').length === 1 && v2.zone === 'battlefield' && v1.zone === 'graveyard', [v1.zone, v2.zone, H.log(/Valley|sacrifice/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Sheltered Valley: upkeep with 2 lands: +1 life; with 4 lands: none", () => {
+  for (const n of [2, 4]) {
+    const H = mk({ me: ['Gray Ogre', 'Sheltered Valley', 'Plains', 'Plains', 'Plains'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); H.put('me:Sheltered Valley'); for (let i = 1; i < n; i++) H.put('me:Plains'); H.settle();
+    const l0 = g.you.life; H.turn('me', { attack: [] });
+    check(n + ' lands', g.you.life === l0 + (n <= 3 ? 1 : 0), [n, l0, g.you.life]);
+  }
+});
+console.log("Scars of the Veteran: prevent the next 7 damage to any target; a creature gets a +0/+1 counter per 1 prevented at the next end step");
+row("Scars of the Veteran on my Hill Giant: op's Bolt prevented; at end step three +0/+1 counters", () => {
+  const H = mk({ me: ['Gray Ogre', 'Scars of the Veteran', 'Hill Giant'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant'); H.settle();
+  g.pilot.chooseAnyTarget = () => ({ obj: hg });
+  H.cast('me:Scars of the Veteran', { pool: ['W', 'C', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  H.cast('op:Lightning Bolt', { pool: ['R'], aim: hg, keepTurn: true }); H.settle();
+  check('no damage', hg.zone === 'battlefield' && !hg.damage, [hg.zone, hg.damage]);
+  H.turn('me', { attack: [] });
+  check('three +0/+1 counters', ((hg.counters || {})['+0/+1'] || 0) === 3, [hg.counters, H.log(/Scars|counter|prevent/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Scars of the Veteran on me: op's Bolt prevented, no counters anywhere", () => {
+  const H = mk({ me: ['Gray Ogre', 'Scars of the Veteran', 'Hill Giant'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant'); H.settle();
+  g.pilot.chooseAnyTarget = () => ({ self: true });
+  H.cast('me:Scars of the Veteran', { pool: ['W', 'C', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  const l0 = g.you.life; H.cast('op:Lightning Bolt', { pool: ['R'], aim: 'player:me', keepTurn: true }); H.settle();
+  check('no life lost', g.you.life === l0, [l0, g.you.life]);
+  H.turn('me', { attack: [] });
+  check('no counters', !g.bf.some(o => o.counters && o.counters['+0/+1']), H.bf('me'));
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

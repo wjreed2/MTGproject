@@ -1798,6 +1798,9 @@ class Game {
     if (obj.spellGain) { const fs = obj.spellGain; obj.spellGain = null; if (opts && opts.from === 'stack') for (const f of fs) f(obj); }
     obj.blankLeftTs = null;
     obj.ts = BLANK.stamp(this);
+    // t326 (Sheltered Valley, read/replacement.js): "instead sacrifice each other permanent named ~ you control, then put this land onto the battlefield"
+    for (const rec of obj.def.replacements || []) { const sv = rec && rec.a && /^if this land would enter, instead sacrifice each other permanent named (.+?) you control, then put this land onto the battlefield\.?$/i.exec(String(rec.a.text || '').trim()); if (!sv) continue;
+      for (const o of this.bf.slice()) if (o !== obj && o.def && o.def.name.toLowerCase() === sv[1].toLowerCase()) this.sacrifice(o); }
     // T326 (Tibalt, Cosmic Impostor; read/replacement.js as_enter_emblem): "As ~ enters, you get an emblem with …": as it enters, no stack
     for (const rec of obj.def.replacements || []) if (rec && rec.a && /\bemblem\b/i.test(rec.a.text || '') && RR.read(rec, obj.def).form === 'as_enter_emblem') effects.run(this, rec.a.effects, { src: obj, ability: rec.a, abilityText: rec.a.text });                                             // 613.7: its timestamp (read by blank.js: what it gives others, before or after)
     this.exercise(obj.def);

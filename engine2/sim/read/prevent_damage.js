@@ -215,6 +215,8 @@ function readThen(r) {
   // e2 (Bloatfly Swarm): "remove that many +1/+1 counters from it, then give each player a rad counter for each +1/+1 counter removed this way"
   if ((m = new RegExp('^remove that many ' + KIND + ' counters from (?:~|it|him|her),? then give each player a rad counter for each ' + KIND + ' counter removed this way$').exec(r)) && m[1] === m[2]) return { k: 'remove_counter', kind: m[1], n: 'that', radEach: true };
   if ((m = new RegExp('^put an? ' + KIND + ' counter on (~|it|him|her|that creature) for each 1 damage prevented this way$').exec(r))) return { k: 'put_counter', kind: m[1], n: 'that', on: m[2] === 'that creature' ? 'that' : 'self' };
+  // t326 (Scars of the Veteran): "If it's a creature, put a +0/+1 counter on it for each 1 damage prevented this way at the beginning of the next end step" (prevent.js rider: summed, put then)
+  if ((m = new RegExp('^if it\'?s a creature, put an? ' + KIND + ' counter on it for each 1 damage prevented this way at the beginning of the next end step$').exec(r))) return { k: 'put_counter', kind: m[1], n: 'that', on: 'that', later: 'end', ifCreature: true };
   // T326 (Test of Faith): "For each 1 damage prevented this way, put a +1/+1 counter on that creature": the same, the count first
   if ((m = new RegExp('^for each 1 damage prevented this way, put an? ' + KIND + ' counter on (~|it|him|her|that creature)$').exec(r))) return { k: 'put_counter', kind: m[1], n: 'that', on: m[2] === 'that creature' ? 'that' : 'self' };
   if ((m = new RegExp('^put that many ' + KIND + ' counters on (~|it|him|her|that creature)$').exec(r))) return { k: 'put_counter', kind: m[1], n: 'that', on: m[2] === 'that creature' ? 'that' : 'self' };
