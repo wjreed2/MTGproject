@@ -591,7 +591,7 @@ function notATarget(e, a) {
       if (e.op === 'gain_control' && /\bremove all wage counters from this creature and an opponent gains control of it\.?$/.test(at0)) return true;
       if (e.op === 'look_at' && a.kind === 'replacement' && /^as [a-z ,'-]+ enters, look at an opponent'?s hand, then choose a card type other than creature\.?$/.test(at0)) return true; }
     // e3e415 (Search for Survivors): "Reorder your graveyard at random. An opponent chooses a card at random in your graveyard. …": a card
-    // at random (read/choose.js 'random_gy'), no target. Proven: scripts/sim-part-trip3-test.js (Search for Survivors: a creature onto the
+    // at random (read/choose.js 'survivors', c5c34c), no target. Proven: scripts/sim-part-trip3-test.js (Search for Survivors: a creature onto the
     // battlefield, a noncreature exiled).
     if (e.op === 'choose' && /^reorder your graveyard at random\. an opponent chooses a card at random in your graveyard\.?$/i.test(String(e.text || '').trim())) return true;
     // e3e415 (Cursed Rack): "As this artifact enters, choose an opponent. / The chosen player's maximum hand size is four.": the

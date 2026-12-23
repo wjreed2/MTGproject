@@ -151,6 +151,13 @@ function read(e, a, def) {
   const s = wordsOf(e, a, def);
   const key = s + '|' + ((def && def.name) || '');
   if (e.rd && e.rd.key === key) return e.rd;
+  /* c5c34c (T'Pring, Never Parted): "choose another target creature you control and target creature an opponent controls. You may have the
+     chosen creatures fight each other. Whenever a creature that fought this way dies this turn, you draw a card.": the fight with its second
+     target (vs 'opp'), optional; each fighter that dies this turn draws a card (effects.js fight rd.diesDraw); the data's second fight and
+     the draw are its words */
+  if (/^choose another target creature you control and target creature an opponent controls\. you may have the chosen creatures fight each other$/.test(lc(s || '').trim().replace(/\.$/, '')) && /\bwhenever a creature that fought this way dies this turn, you draw a card\.?$/.test(lc(a && a.text).trim())) {
+    for (const x of (a.effects || [])) if (x && x !== e && (x.op === 'fight' || (x.op === 'draw' && x.condition && /^whenever a creature that fought this way dies this turn$/i.test(String(x.condition.text || '').trim())))) try { Object.defineProperty(x, 'rdBy', { value: 'fight', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ }
+    const rd = { who: 'target_own', mutual: 'fight', may: true, otherOwn: true, vs: 'opp', upTo: false, diesDraw: true, key }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   // T175: "Each of those tokens fights a different one of those creatures" (Ezuri's Predation): read/repeat_for_each.js
   // 'token_fight_each' makes the tokens and the fights (OPS.repeat_for_each); this fight is never run on its own
   // T326 batch K (Grim Contest): "Choose target creature you control and target creature an opponent controls. Each of those creatures

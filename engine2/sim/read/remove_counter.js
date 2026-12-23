@@ -185,6 +185,11 @@ function read(e, a, def) {
   if (e.rdMove) rd = { form: 'move' };
   else if (/^time travel(?:, then time travel)+\.?$/.test(lc(e.text || '').trim())) rd = { form: 'time_travel', n: lc(e.text).split('time travel').length - 1 };   // c5c34c (The Parting of the Ways II: effects.js remove_counter)
   else if (e.rdBy) rd = { form: 'by', by: e.rdBy };
+  /* c5c34c (Cyclopean Tomb): "When this artifact is put into a graveyard from the battlefield, at the beginning of each of your upkeeps for
+     the rest of the game, remove all mire counters from a land that a mire counter was put onto with this artifact but that a mire counter has
+     not been removed from with this artifact.": a standing upkeep job of its controller's (effects.js remove_counter 'tomb_upkeep',
+     Game#tombUpkeep; the lands it mired: effects.js put_counter wrap, o.mireBy) */
+  else if (/^remove all ([a-z]+) counters from a land$/.test(lc(e.text || '').trim()) && /^at the beginning of each of your upkeeps for the rest of the game$/.test(lc(e.condition && e.condition.text).trim()) && /\bremove all ([a-z]+) counters from a land that an? \1 counter was put onto with this artifact but that an? \1 counter has not been removed from with this artifact\.?$/.test(lc((a && a.text) || (def && def.text) || '').trim())) rd = { form: 'tomb_upkeep', kind: /^remove all ([a-z]+) counters/.exec(lc(e.text).trim())[1], condRead: true };
   // c5c34c (Dr. McCoy, Surly Surgeon): a destroy replacement's "instead remove all +1/+1 counters from it and all damage already dealt to
   // it is healed": Game#counterSave does it (counterSaveOf below), not a remove_counter that runs
   else if (a && a.kind === 'replacement' && counterSaveOf(def)) rd = { form: 'by', by: 'counter_save' };

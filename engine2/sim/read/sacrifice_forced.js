@@ -195,6 +195,14 @@ function read(e, a, def, cl) {
   { const nm = lc(def && def.name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     if (nm && f0 && f0.or_self && /^this aura, sacrificed by its controller$/.test(lc(f0.text).trim()) && new RegExp('(?:^|: )' + nm + "'s controller sacrifices it,? (?:and|then) draws\\b").test(at)) {
       e.rd = { key, own, words: own || (nm + "'s controller sacrifices it"), form: 'granter', who: 'granter_ctl' }; return e.rd; } }
+  /* c5c34c (Gargantuan Gorilla): "If you don't sacrifice a Forest, sacrifice this creature and it deals 7 damage to you.": the data gave this
+     sacrifice no words of its own; its clause is that one (the damage after it is the data's own damage) */
+  if (!own && e.target && e.target.object && e.target.object.or_self && /^if you don'?t sacrifice an? [a-z]+$/i.test(String((e.condition && e.condition.text) || '').trim()) && /\bif you don'?t sacrifice an? [a-z]+, sacrifice this creature and it deals \d+ damage to you\b/.test(lc(at))) {
+    cl = 'sacrifice this creature';
+    const dm = /\bif you don'?t sacrifice an? [a-z]+, sacrifice this creature and it deals (\d+) damage to you\b/.exec(lc(at)), cw = lc(e.condition.text).trim();
+    const dx = ((a && a.effects) || []).find(x => x && x !== e && x.op === 'damage' && x.condition && lc(x.condition.text).trim() === cw);
+    if (dx) { try { Object.defineProperty(dx, 'rdBy', { value: 'sacrifice_forced', enumerable: false, writable: true, configurable: true }); Object.defineProperty(e, 'rdThenDmg', { value: +dm[1], enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } }
+  }
   if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {
     walkAbility(a, def);
     if (e.rd && e.rd.key === key) return e.rd;

@@ -128,6 +128,15 @@ function read(e, a, def, cl) {
   // one more each time the cost is paid, the last to the hand (effects.js gyReturn 'opp_choose_repeat')
   { const m = /^target opponent chooses a card in your graveyard\. you may pay ((?:\{[^}]+\})+)\. if you do, repeat this process except that opponent can'?t choose a card already chosen for [^.]+\. then put the last chosen card into your hand\.?$/.exec(lc(e.text).trim());
     if (m && e.op === 'return_from_gy') return (e.rd = { key, own: lc(e.text).trim().replace(/\.$/, ''), form: 'opp_choose_repeat', cost: m[1].toUpperCase() }); }
+  /* c5c34c (Forgotten Lore): the same words filed as a choose, a "you may pay {G}. If you do" branch around the repeat's choose, and
+     this return ("Then put the last chosen card into your hand"): the whole sentence is this return's (effects.js 'opp_choose_repeat');
+     the choose and the branch are its words (rdBy) */
+  { const m = /^target opponent chooses a card in your graveyard\. you may pay ((?:\{[^}]+\})+)\. if you do, repeat this process except that opponent can'?t choose a card already chosen for [^.]+\. then put the last chosen card into your hand\.?$/.exec(lc((a && a.text) || (def && def.text) || '').trim());
+    if (m && e.op === 'return_from_gy' && /^then put the last chosen card into your hand\.?$/.test(lc(e.text).trim())) {
+      const by = x => { try { Object.defineProperty(x, 'rdBy', { value: 'reanimate', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } };
+      for (const x of listOf((a && a.effects) || [], [])) if (x && x !== e && (x.op === 'choose' || x.op === 'branch')) { by(x); for (const y of x.sub || []) if (y) by(y); }
+      return (e.rd = { key, own: lc(e.text).trim().replace(/\.$/, ''), form: 'opp_choose_repeat', cost: m[1].toUpperCase() });
+    } }
   // e3 (Split the Spoils): "Exile up to five target permanent cards from your graveyard and separate them into two piles. An opponent
   // chooses one of those piles. Put that pile into your hand and the other into your graveyard.": the cards that exile took, split by
   // their owner, the pile an opponent chooses to the hand, the other back to the graveyard (effects.js gyReturn 'opp_pile')
@@ -140,6 +149,9 @@ function read(e, a, def, cl) {
   // c5c34c (Builder's Talent): the data's copy of the level 3 trigger's return inside the "{4}{W}: Level 3" grant: the card's own
   // level_up trigger is the return (cards.js rec.minLevel; read/grant_ability.js 'class_level')
   if (!own && a && a.kind === 'activated' && /^(?:\{[^}]+\})+: level \d+\.?$/i.test(String(a.text || '').trim())) return (e.rd = { key, own, form: 'by', by: 'class_level' });
+  /* c5c34c (Pure Intentions): "Whenever a spell or ability an opponent controls causes you to discard cards this turn, return those cards
+     from your graveyard to your hand.": a rule for this turn (effects.js 'opp_discard_turn'; Game#discard returns them) */
+  if (e.op === 'return_from_gy' && /^whenever a spell or ability an opponent controls causes you to discard cards this turn$/i.test(String((e.condition && e.condition.text) || '').trim()) && /^return those cards from your graveyard to your hand\.?$/.test(lc((a && a.text) || String((def && def.text) || '').split('\n')[0]).replace(/^whenever a spell or ability an opponent controls causes you to discard cards this turn, /, '').trim())) return (e.rd = { key, own, form: 'opp_discard_turn', condRead: true });
   // e2 (Sivriss, Nightmare Speaker): the return inside "For each opponent, you mill a card, then return that card from your graveyard to
   // your hand unless that player pays 3 life": the for-each's (read/repeat_for_each.js 'opp_mill_return'), its condition too
   if (!own && e.op === 'return_from_gy' && /\bfor each opponent, you mill a card, then return that card from your graveyard to your hand unless that player pays \d+ life\b/.test(lc(a && a.text))) return (e.rd = { key, own, form: 'by', by: 'repeat_for_each', condRead: true });

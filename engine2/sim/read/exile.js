@@ -125,6 +125,13 @@ function read(e, a, def, cl) {
   // (T326: not an unread reading of an effect with no words of its own: a granted ability's effects are read again with the
   // quoted words, read/grant_ability.js readGranted; Blue Mage's Cane)
   if (e.rd && (e.rd.key === key || (e.rd.form && (!own ? e.rd.form !== 'unread' : e.rd.words === own)))) return e.rd;   // a copy of a read effect keeps its reading
+  /* c5c34c (Legion's End): "Exile target creature an opponent controls with mana value 2 or less and all other creatures that player controls
+     with the same name as that creature. Then that player reveals their hand and exiles all cards with that name from their hand and
+     graveyard.": the first exile is the target's; the second does the rest (effects.js exile 'legion_rest'), the steps after it its words */
+  if (/^exile target creature an opponent controls with mana value 2 or less and all other creatures that player controls with the same name as that creature\. then that player reveals their hand and exiles all cards with that name from their hand and graveyard\.?$/.test(at.trim()) && a && Array.isArray(a.effects) && a.effects.indexOf(e) === 0) return read(e, null, def, 'exile target creature an opponent controls with mana value 2 or less');
+  if (/^exile target creature an opponent controls with mana value 2 or less and all other creatures that player controls with the same name as that creature\. then that player reveals their hand and exiles all cards with that name from their hand and graveyard\.?$/.test(at.trim()) && a && Array.isArray(a.effects) && a.effects.indexOf(e) === 1) {
+    for (const x of a.effects.slice(2)) { try { Object.defineProperty(x, 'rdBy', { value: 'exile', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } }
+    e.rd = { key, form: 'legion_rest', words: own }; return e.rd; }
   if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {   // read lazily: the ability's other exiles decide the clause
     walkAbility(a, def);
     if (e.rd && e.rd.key === key) return e.rd;
@@ -176,6 +183,15 @@ function read(e, a, def, cl) {
     return rd;
   }
   classify(e, rd, words, at, def, a);
+  /* c5c34c (Scalpelexis): "that player exiles the top four cards of their library. If two or more of those cards have the same name, repeat
+     this process.": the repeat is this exile's (effects.js exile rd.repeatDupName); the branch after it is its words (rdBy) */
+  if (rd.form === 'library' && /^that player exiles the top (?:two|three|four|five|\d+) cards of their library$/.test(words) && /\bif two or more of those cards have the same name, repeat this process\.?$/.test(lc(at || '').trim())) {
+    const L = (a && Array.isArray(a.effects)) ? a.effects : [], br = L[L.indexOf(e) + 1];
+    if (br && br.op === 'branch' && br.condition && /^if two or more of those cards have the same name$/i.test(String(br.condition.text || '').trim()) && (br.sub || []).length === 1 && /^repeat this process\.?$/i.test(String(br.sub[0].text || '').trim())) {
+      rd.repeatDupName = true;
+      for (const x of [br, br.sub[0]]) try { Object.defineProperty(x, 'rdBy', { value: 'exile', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
+    }
+  }
   if (ux && rd.form === 'it') { rd.it = 'aim_prev'; delete rd.anaphor; }   // (T326 Meticulous Excavation: the return's target, effects.js)
   // T326 (Disorienting Choice): "For each opponent, choose up to one target … that player controls. For each permanent chosen this
   // way, its controller may exile it": each target's controller decides (effects.js exile rd.ctlMay)

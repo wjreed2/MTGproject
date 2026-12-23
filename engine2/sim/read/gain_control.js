@@ -452,6 +452,9 @@ function read(e, a, def, clause) {
   let s = lc(clause != null ? clause : e.text);
   if (!s && a && (a.kind === 'static' || VERB.test(lc(a.text)))) s = lc(a.text).replace(/^[+\u2212\u2013-]?(?:\d+|x): /, '');   // an effect filed without words: its ability's (t326 Ashiok, Sculptor of Fears: less a loyalty cost)
   const at = lc(a && a.text);
+  /* c5c34c (Jabari's Influence): "Gain control of target … creature that attacked you this turn and put a -1/-0 counter on it.": the counter
+     is the put_counter after it (on the same creature) */
+  if (/ and put an? [+-]?\d+\/[+-]?\d+ counter on it\.?$/.test(s) && a && Array.isArray(a.effects) && (n => n && n.op === 'put_counter')(a.effects[a.effects.indexOf(e) + 1])) s = s.replace(/ and put an? [+-]?\d+\/[+-]?\d+ counter on it\.?$/, '');
   /* c5c34c (Scarwood Bandits): "{2}{G}, {T}: Unless an opponent pays {2}, gain control of target artifact for as long as this creature
      remains on the battlefield.": the tax is the condition's (effects.js runList oppTax: each opponent may pay); the rest is read here */
   if (/^(?:\{[^:]*: )?unless an opponent pays \{\d+\}, gain control of target artifact for as long as this creature remains on the battlefield\.?$/.test(s.trim()) && e.condition && /^unless an opponent pays \{\d+\}; for as long as this creature remains on the battlefield$/i.test(String(e.condition.text || '').trim())) { s = s.replace(/^(?:\{[^:]*: )?unless an opponent pays \{\d+\}, /, ''); }

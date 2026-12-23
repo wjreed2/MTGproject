@@ -328,6 +328,10 @@ function readWords(w, e, a, def) {
   if (/^choose a colou?r before the game begins$/.test(t) && a && a.kind === 'static' && e.condition && /^if [^,]+ is your commander$/i.test(String(e.condition.text || '').trim())
       && def && (() => { const nm = lc(def.name).split(' // ')[0]; return lc(at).split(nm).join('~') === "if ~ is your commander, choose a color before the game begins. ~ is the chosen color."
         || / — if ~ is your commander, choose a color before the game begins\. ~ is the chosen color\.$/.test(lc(at).split(nm).join('~')); })()) return { form: 'pregame_colour', condRead: true };
+  /* c5c34c (The Prismatic Piper): the same, filed as a game_begins replacement of its own and the static "~ is the chosen color." beside it */
+  if (/^choose a colou?r before the game begins$/.test(t) && a && a.kind === 'replacement' && a.replaces && a.replaces.event === 'game_begins' && e.condition && /^if [^,]+ is your commander$/i.test(String(e.condition.text || '').trim())
+      && def && (() => { const nm = lc(def.name).split(' // ')[0]; return lc(at).split(nm).join('~') === 'if ~ is your commander, choose a color before the game begins.'
+        && (def.statics || []).some(r => r && r.a && lc(r.a.text).split(nm).join('~') === '~ is the chosen color.'); })()) return { form: 'pregame_colour', condRead: true };
   // T326 (Abuna's Chant): entwine's reminder filed as its own line, "Choose both if you pay the entwine cost" (702.42a): the keyword's (read/modal.js cost 'entwine')
   if (/^choose (?:both|all) if you pay the entwine cost$/.test(t) && def && def.keywords && def.keywords.has && def.keywords.has('entwine')) return { form: 'by', by: 'entwine' };
   // T326 (Wormfang Crab): "an opponent chooses a permanent you control other than this creature and exiles it": the exile's choice (read/exile.js opp_picks_mine)
@@ -471,6 +475,19 @@ function read(e, a, def) {
   // for all cards with the same name as that card and exile them.": Surgical Extraction's line, filed as a choice (effects.js choose
   // 'as_exile': exile's gy_target reading; read/search_library.js sameRef 'done')
   if (/^choose target card in a graveyard other than a basic land card$/.test(w) && /\bsearch its owner'?s graveyard, hand, and library for (?:all|any number of) cards with the same name as that card and exile them\b/.test(lc(a && a.text))) { e.rd = { key, form: 'as_exile' }; return e.rd; }
+  /* c5c34c (Search for Survivors): "Reorder your graveyard at random. An opponent chooses a card at random in your graveyard. If it's a creature
+     card, put it onto the battlefield. Otherwise, exile it.": one card of your graveyard at random (the order is hidden information the sim
+     does not keep, so the opponent's pick is uniform); all of it (effects.js choose 'survivors'), the branches after it are its words */
+  if (/^reorder your graveyard at random\. an opponent chooses a card at random in your graveyard$/.test(w) && /\bif it'?s a creature card, put it onto the battlefield\. otherwise, exile it\.?$/.test(lc(a && a.text).trim())) {
+    const mk = x => { try { Object.defineProperty(x, 'rdBy', { value: 'choose', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } };
+    for (const x of (a.effects || []).slice((a.effects || []).indexOf(e) + 1)) { mk(x); for (const y of x.sub || []) mk(y); }
+    e.rd = { key, form: 'survivors' }; return e.rd; }
+  /* c5c34c (Scrying Glass): "Choose a number greater than 0 and a color. Target opponent reveals their hand. If that opponent reveals exactly
+     the chosen number of cards of the chosen color, you draw a card.": all of it (effects.js choose 'glass'); the steps after it are its words */
+  if (/^choose a number greater than 0$/.test(w) && /^(?:\{[^}]+\}(?:, ?)?)*(?:\{t\})?: ?choose a number greater than 0 and a colou?r\. target opponent reveals their hand\. if that opponent reveals exactly the chosen number of cards of the chosen colou?r, you draw a card\.?$/.test(lc(a && a.text).trim())) {
+    const mk = x => { try { Object.defineProperty(x, 'rdBy', { value: 'choose', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } };
+    for (const x of (a.effects || []).slice(1)) { mk(x); for (const y of x.sub || []) mk(y); }
+    e.rd = { key, form: 'glass' }; return e.rd; }
   // c5c34c (Petra Sphinx): "Target player chooses a card name, then reveals the top card of their library. If that card has the chosen
   // name, that player puts it into their hand. If it doesn't, the player puts it into their graveyard.": all of it (effects.js nameGuess);
   // the branches and the steps under them are its words
@@ -602,9 +619,6 @@ function read(e, a, def) {
   // (e2: Avacyn, Guardian Angel: "Prevent all damage that would be dealt to another target creature this turn by sources of the color of
   // your choice.": the same colour-now shield, read from "by sources of the color of your choice")
   if (/^prevent all damage that (?:sources of the colou?r of your choice would deal this turn|would be dealt to .+ this turn by sources of the colou?r of your choice)\.?$/.test(w) && a && (a.effects || []).some(x => x && x !== e && x.op === 'prevent_damage')) { e.rd = { key, form: 'by', by: 'prevent_damage' }; return e.rd; }
-  // e3e415 (Search for Survivors): "Reorder your graveyard at random. An opponent chooses a card at random in your graveyard.": a card of the
-  // caster's graveyard at random (who picks a random card does not matter); the branches after it act on it (effects.js choose 'random_gy')
-  if (/^reorder your graveyard at random\. an opponent chooses a card at random in your graveyard\.?$/.test(w)) { e.rd = { key, form: 'random_gy' }; return e.rd; }
   // e3e415 (Illusion // Reality): "Target spell or permanent becomes the color of your choice until end of turn.": the change picks the colour (read/change_type.js chosenC 'pick')
   if (/^target [a-z ]+? becomes the colou?r of your choice until end of turn\.?$/.test(w) && e.choice === 'color' && a && (a.effects || []).some(x => x && x !== e && x.op === 'change_type' && x.becomes && Array.isArray(x.becomes.colors) && x.becomes.colors.includes('chosen color'))) { e.rd = { key, form: 'by', by: 'change_type' }; return e.rd; }
   const rd = Object.assign(readWords(w, e, a, def), { key });

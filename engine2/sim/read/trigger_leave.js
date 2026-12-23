@@ -60,7 +60,7 @@ function preStrip(s, rd) {
   // as it left, no other creature of that player's had more power (fits: greatestPow)
   if ((m = /\s+with the greatest power among creatures (?:that player|its controller) controls$/.exec(s))) { adj.greatestPow = true; s = s.slice(0, m.index); }
   if ((m = /\s+(?:that was )?dealt damage by (?:this creature|this permanent|~) this turn$/.exec(s))) { adj.dealtBy = 'self'; s = s.slice(0, m.index); }
-  else if ((m = /\s+(?:that was )?dealt damage by equipped creature this turn$/.exec(s))) { adj.dealtBy = 'equipped'; s = s.slice(0, m.index); }
+  else if ((m = /\s+(?:that was )?dealt damage by (?:equipped|enchanted) creature this turn$/.exec(s))) { adj.dealtBy = 'equipped'; s = s.slice(0, m.index); }   // (c5c34c Vampiric Embrace: "enchanted creature", the Aura's host the same way)
   else if ((m = /\s+(?:that was )?dealt damage this turn by an? ([a-z]+) you controlled$/.exec(s))) { adj.dealtBy = { sub: m[1] }; s = s.slice(0, m.index); }   // e2 (Shelob, Child of Ungoliant)
   // e2 (Reckless Blaze: "Whenever a creature you control dealt damage this way dies this turn"): the creatures the spell's damage
   // was dealt to; the trigger is armed bound to them (Game#armLater rd.dealtWay), so the words need no check of their own here

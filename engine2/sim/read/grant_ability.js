@@ -1006,6 +1006,13 @@ function formOf(a, e, def) {
   if ((untilOf(e) === 'permanent' || !e.duration) && sub.length && sub.every(x => x && x.op === 'grant_keyword') && /, and it gains "other creatures you control have [a-z ]+\."\.?$/i.test(String(at || '').trim()) && /^other creatures you control have [a-z ]+\.?$/i.test(String(text || '').trim())) {
     return { form: 'self_static', until: 'permanent' };
   }
+  /* c5c34c (Nog, Ambitious Cadet): '… he becomes a Ferengi Officer and gains "You may play lands from your graveyard" and "You may play an
+     additional land on each of your turns."': the creature itself keeps each standing static for as long as it stays (effects.js self_static;
+     the static's own effect, as Crucible of Worlds' and Exploration's: rd.stEffects) */
+  if ((untilOf(e) === 'permanent' || !e.duration) && gr && gr.kind === 'static' && obj && obj.or_self && /\bgains "you may play lands from your graveyard" and "you may play an additional land on each of your turns\."\.?$/i.test(String(at || '').trim())) {
+    if (/^you may play lands from your graveyard\.?$/i.test(text.trim())) return { form: 'self_static', until: 'permanent', stEffects: [{ op: 'play_from_zone', zone_from: 'graveyard', zone_to: 'battlefield', target: { who: 'you', object: { types: ['land'], zone: 'graveyard' } }, text: 'You may play lands from your graveyard.' }] };
+    if (/^you may play an additional land on each of your turns\.?$/i.test(text.trim())) return { form: 'self_static', until: 'permanent', stEffects: [{ op: 'play_from_zone', n: { kind: 'variable', formula: 'an additional land' }, target: { who: 'you', object: { types: ['land'] } }, duration: 'while_condition', text: 'play an additional land on each of your turns' }] };
+  }
   // T32: 'becomes … with "During your turn, this creature has first strike."' (Restless Spire): keyword grants that hold during its
   // controller's turn only (Game#addMod yourTurn, Game#chars)
   if (gr && gr.kind === 'static' && sub.length && sub.every(x => x.op === 'grant_keyword' && x.keyword && x.condition && /^during your turn$/i.test(String(x.condition.text || '').trim())) && /^during your turn, (?:this creature|it) has [a-z ,]+\.?$/i.test(text.trim()) && untilOf(e) === 'eot' && !e.condition && obj && obj.or_self) return Object.assign({ form: 'static_now', yourTurn: true }, lastingOf(e, a));

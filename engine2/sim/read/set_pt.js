@@ -92,6 +92,10 @@ function early(e, a, def) {
   // c5c34c (Riptide Mangler): "Change this creature's base power to target creature's power." (indefinitely: effects.js set_pt 'pow_of_target');
   // (Wall of Tombstones): "At the beginning of your upkeep, change this creature's base toughness to 1 plus the number of creature cards in
   // your graveyard." (effects.js set_pt 'tou_plus_gy')
+  /* c5c34c (Halfdane): "At the beginning of your upkeep, change this creature's base power and toughness to the power and toughness of
+     target creature other than this creature until the end of your next upkeep.": both, the target's as it resolves (effects.js set_pt
+     'pt_of_target'; Game#yourTurn ends it after this player's next upkeep, mod until 'next_upkeep_end') */
+  if (a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'upkeep' && own.trim() === 'change base power and toughness to the power and toughness of target creature other than this one until the end of your next upkeep') { put(e, { form: 'pt_of_target', other: true, until: 'next_upkeep_end', _t: t }); return true; }
   if (/\bchange (?:this creature|~)'?s base power to target creature'?s power\b/.test(whole)) { put(e, { form: 'pow_of_target', _t: t }); return true; }
   if (/\bchange (?:this creature|~)'?s base toughness to 1 plus the number of creature cards in your graveyard\b/.test(whole)) { put(e, { form: 'tou_plus_gy', _t: t }); return true; }
   // c5c34c (Sworn Defender): "This creature's power becomes the toughness of target creature blocking or being blocked by this creature

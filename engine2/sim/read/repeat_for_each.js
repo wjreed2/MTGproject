@@ -792,6 +792,13 @@ function read(e, a, def) {
   const key = s + '|' + ((def && def.name) || '') + '|' + (e.sub || []).map(x => x && x.op).join(',');
   if (e.rd && e.rd.key === key) return e.rd;
   if (def && require('./replacement').gyExileEnterText(lc((a && a.text) || '').trim()) && require('./replacement').gyExileEnter(def)) { const rd0 = { form: 'by', by: 'replacement', key }; Object.defineProperty(e, 'rd', { value: rd0, enumerable: false, writable: true, configurable: true }); return rd0; }   // e3 (Frankenstein's Monster): Game#_entered
+  /* c5c34c (Tidal Flats): "For each attacking creature without flying, its controller may pay {1}. If that player doesn't, creatures you
+     control blocking that creature gain first strike until end of turn.": each such attacker's controller's choice (effects.js 'tidal'); the
+     grant under it is its words */
+  { const tm = /^for each attacking creature without (flying), its controller may pay ((?:\{[^}]+\})+)\. if that player doesn'?t, creatures you control blocking that creature gain (first strike) until end of turn\.?$/.exec(lc(String((a && a.text) || '').replace(/^[^:]*:\s*/, '')).trim());
+    if (tm && (e.sub || []).length === 1 && e.sub[0] && e.sub[0].op === 'grant_keyword') {
+      try { Object.defineProperty(e.sub[0], 'rdBy', { value: 'repeat_for_each', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ }
+      const rd0 = { form: 'tidal', key, without: tm[1], cost: tm[2].toUpperCase(), kw: tm[3] }; Object.defineProperty(e, 'rd', { value: rd0, enumerable: false, writable: true, configurable: true }); return rd0; } }
   // T326 (Stangg, Echo Warrior): "create <a named token> … For each Aura and Equipment attached to ~, create a token that's a copy of it
   // attached to <that token>.": each attached to this permanent copied once, the copy attached to the token the ability just made; ctx.last
   // then holds that token and the copies ("all tokens created this way", read/sacrifice_forced.js) (effects.js 'copy_attached_made')
