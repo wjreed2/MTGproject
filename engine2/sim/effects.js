@@ -14747,6 +14747,16 @@ const OPS = {
     // stack; the delayed return after it watches that creature (gyReturn 'exiled_self_ltb')
     // c5c34c (Melira, the Living Cure; read/choose.js 'save_target'): another target creature or artifact, chosen as the ability goes on
     // the stack (the AI: its own most valuable one); the delayed return after it watches it (runList FLOW 27)
+    if (rd.form === 'active_pick') {   // T326 (Arcum's Whistle; read/choose.js): a non-Wall creature the active player has controlled since the turn began
+      const f = (e.target && e.target.object) || { types: ['creature'] };
+      const t = chosen(g, e, ctx, () => { const A = g.table ? g.table.active : g; const c = A.bf.filter(o => A.isCreature(o) && !o.phasedOut && F.matches(A, Object.assign({}, f, { controller: null }), o, ctx.src) && legalTarget(g, o, ctx));
+        if (g.isHuman && g.pilot.chooseEnemyTargets) return [].concat(g.pilot.chooseEnemyTargets(g, c, 1, 'the creature that must attack', () => c) || []).filter(o => c.includes(o)).slice(0, 1);
+        return c.slice().sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0)).slice(0, 1); }) || [];
+      if (ctx.announcing) return false;
+      const ok = t.filter(o => o && o.zone === 'battlefield');
+      if (ok.length) g.note(`    chooses ${ok[0].def.name}`);
+      return ok.length > 0;
+    }
     if (rd.form === 'save_target') {
       const t = chosen(g, e, ctx, () => { const c = [g, ...(g.table ? g.table.games.filter(h => !h.eliminated && h !== g) : [])].flatMap(h => h.bf.filter(o => o !== ctx.src && (h.isCreature(o) || o.def.types.has('artifact')) && legalTarget(g, o, ctx)));
         if (g.isHuman && g.pilot.chooseEnemyTargets) return [].concat(g.pilot.chooseEnemyTargets(g, c, 1, 'the creature or artifact to return', () => c) || []).filter(o => c.includes(o)).slice(0, 1);
@@ -15678,6 +15688,8 @@ function restrictionTargets(g, e, ctx, harm, anyPermanent) {
   if (/^the other of those creatures$/i.test(String(f.text || '').trim()) && ctx.otherOfTwo !== undefined) return ctx.announcing ? [] : [ctx.otherOfTwo].filter(o => o && o.zone === 'battlefield');
   // e3e415 (Supper for Spiders): "the creature cards put onto the battlefield this way": what the return before it put there
   if (/^(?:the )?(?:creature |artifact |permanent )?(?:cards|creatures|permanents) put onto the battlefield this way$/i.test(String(f.text || '').trim())) return ctx.announcing ? [] : [].concat(ctx.enteredWay || ctx.putWay || ctx.last || []).filter(o => o && o.def && o.zone === 'battlefield');
+  // T326 (Arcum's Whistle): "the chosen creature": the target the choice before it made (choose 'active_pick')
+  if (/^the chosen creature$/i.test(String(f.text || '').trim()) && ctx.picked) { if (ctx.announcing) return []; for (const [k, v] of ctx.picked) if (k && k.op === 'choose' && k.rd && k.rd.form === 'active_pick') return [].concat(v || []).filter(o => o && o.def && o.zone === 'battlefield'); }
   // e2 (Wall of Stolen Identity): "the copied creature": the one the copier copied (Game#_entered's evt.copied)
   if (/^the copied creature$/i.test(String(f.text || '').trim()) && ctx.evt && ctx.evt.copied) return ctx.evt.copied.zone === 'battlefield' ? [ctx.evt.copied] : [];
   // "it" / "that creature": the permanent the ability is about.
@@ -23654,7 +23666,11 @@ function runList0(g, list, ctx) {
       const aboutSeat = aboutH ? g.opps.find(p => p.game === aboutH) || null : null;
       // t326 (Rhystic Syphon): "Unless target player pays {3}, that player loses 5 life …": the player the effect targets (ctx.tpPick, chosen as it was cast)
       const tpOpp = /^unless target player pays\b/i.test(String((e.condition && e.condition.text) || '').trim()) && ctx.tpPick && ctx.tpPick.get(e) ? ctx.tpPick.get(e).opp || null : null;
-      const opp = (ctx.evt && ctx.evt.opp) || aboutSeat || srcSeat || (aimed && g.opps.find(p => p.game === aimed.g)) || (rtIt && g.opps.find(p => p.game === rtIt.g)) || hostSeat || tpOpp || null;
+      // T326 (Arcum's Whistle, read/branch.js opp_tax per 'pick_mv'): the chosen creature's controller pays its mana value; this player's own: not paid
+      const pickMv = tax.per === 'pick_mv' ? [...((ctx.picked && ctx.picked.values()) || [])].flat().find(o => o && o.def && o.zone === 'battlefield') || null : null;
+      if (tax.per === 'pick_mv' && (!pickMv || (pickMv.home || g) === g)) break taxBlk;
+      const pickSeat = pickMv ? g.opps.find(p => p.game === (pickMv.home || g)) || null : null;
+      const opp = pickSeat || (ctx.evt && ctx.evt.opp) || aboutSeat || srcSeat || (aimed && g.opps.find(p => p.game === aimed.g)) || (rtIt && g.opps.find(p => p.game === rtIt.g)) || hostSeat || tpOpp || null;
       // "At the beginning of the upkeep of enchanted creature's controller, that player sacrifices that creature unless they pay
       // {2}" (Slow Motion) on one of this seat's own creatures: the payer is this seat, so it is this seat's own choice to pay
       const selfHost = !opp && e.op !== 'counter_spell' && ctx.src && ctx.src.attachedTo && (ctx.src.attachedTo.home || g) === g && /\b(?:enchanted|that) (?:creature|permanent)'?s controller\b[^.]*\bthat player\b/i.test(String(ctx.abilityText || ''));   // (trip3 Soul Tithe: permanent; Seizures: "that creature's controller")
@@ -23684,7 +23700,7 @@ function runList0(g, list, ctx) {
       }
       else if (!opp) { g.skip(cardName(ctx), 'opponent may pay to stop this, but no opponent is involved here'); ctx.prevDid = false; continue; }
       if (opp) {   // (c5c34c: none when the spell retargeted is my own: below, nothing is paid)
-      if (tax.per && opp.game) tax.n = tax.per === 'hand' ? opp.game.you.hand.length : opp.game.bf.filter(o => o.def.types.has(tax.per)).length;   // (read/branch.js opp_tax: counted on the paying player's side)
+      if (tax.per && opp.game) tax.n = tax.per === 'pick_mv' ? (pickMv ? pickMv.def.mv || 0 : null) : tax.per === 'hand' ? opp.game.you.hand.length : opp.game.bf.filter(o => o.def.types.has(tax.per)).length;   // (read/branch.js opp_tax: counted on the paying player's side)
       if (tax.n == null) { g.skip(cardName(ctx), 'opponent tax with an unreadable amount: ' + (e.text || e.condition.text || '').slice(0, 70)); ctx.prevDid = false; continue; }
       // P33h: one payment for the sentence: "that player may pay {3}. If they don't, this Aura deals 2 damage to that player and
       // you tap that creature" (Mind Whip) is filed as two effects with the same condition; the player is asked once

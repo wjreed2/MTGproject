@@ -1018,6 +1018,7 @@ const READ = [
   // player's side (effects.js runList, the opponent tax: per)
   [/^(?:that player|that opponent) may pay \{1\} for each (artifact|creature|land|enchantment) they control\. if they don'?t$/, m => ({ k: 'opp_tax', per: m[1] })],
   [/^(?:that player|that opponent) may pay \{x\}, where x is the number of cards in their hand\. if they don'?t$/, () => ({ k: 'opp_tax', per: 'hand' })],
+  [/^that player may pay \{x\}, where x is that creature'?s mana value\. if they don'?t pay$/, () => ({ k: 'opp_tax', per: 'pick_mv' })],   // T326 (Arcum's Whistle: the chosen creature's controller, its mana value; effects.js runList)
   // T326: a chain spell's payment by the player it acted on (Chain Lightning "that player or that permanent's controller may pay {R}{R}",
   // String of Disappearances / Chain Stasis "that creature's controller may pay {U}{U}"): who 'about' (effects.js aboutPayer)
   [/^(?:then )?(?:that player or that permanent'?s controller|that (?:creature|permanent)'?s controller) may pay ((?:\{(?:\d+|[wubrgc])\})+)(?:\. if the player does)?$/, m => ({ k: 'other_pays', mana: m[1].toUpperCase(), life: 0, who: 'about' })],

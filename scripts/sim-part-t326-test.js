@@ -34304,5 +34304,33 @@ row("Heirloom token: equip {2} moves it to another creature", () => {
   check('equip activated', r === true, r);
   check('moved to Hill Giant (3/3 to 4/4)', hl.attachedTo === hg && g.chars(hg).power === 4 && g.chars(hg).toughness === 4, [hl.attachedTo && hl.attachedTo.def.name, g.chars(hg), H.log(/equip|attach|Heirloom/i, 6)]);
 });
+console.log("Arcum's Whistle: the active player's creature must attack unless they pay its mana value; if it didn't attack, it is destroyed at the end step");
+const whistleOn = (H, setup) => { let r = null; H.turn('op', { main1: () => { const x = setup(); r = H.activate("me:Arcum's Whistle", 0, { keepTurn: true, pool: ['C', 'C', 'C'], aim: x }); H.settle(); } }); return r; };
+row("op can't pay: op's Hill Giant must attack (it does) and lives", () => {
+  const H = mk({ me: ['Gray Ogre', "Arcum's Whistle"], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  H.put("me:Arcum's Whistle"); const hg = H.put('op:Hill Giant'); hg.sick = false; H.settle();
+  const r = whistleOn(H, () => hg);
+  check('activated', r === true, [r, H.log(/Whistle|chooses|pay/i, 8)]);
+  check('Hill Giant attacked', hg.attackedKey != null, [hg.attackedKey, H.log(/attack|Giant/i, 8)]);
+  check('Hill Giant survives', hg.zone === 'battlefield', [hg.zone, H.log(/destroy|Giant/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op can't pay and the Giant is tapped (can't attack): destroyed at the end step", () => {
+  const H = mk({ me: ['Gray Ogre', "Arcum's Whistle"], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  H.put("me:Arcum's Whistle"); const hg = H.put('op:Hill Giant'); hg.sick = false; H.settle();
+  whistleOn(H, () => { hg.tapped = true; return hg; });
+  check('Hill Giant destroyed', hg.zone === 'graveyard', [hg.zone, H.log(/destroy|Giant|attack/i, 8)]);
+});
+row("op pays {5} (the Giant's mana value): no requirement, nothing destroyed", () => {
+  const H = mk({ me: ['Gray Ogre', "Arcum's Whistle"], op: ['Hill Giant', 'Mountain x5'], op2: [] }, { ai: true, cards });
+  H.put("me:Arcum's Whistle"); const hg = H.put('op:Hill Giant'); hg.sick = false; const ms = []; for (let i = 0; i < 5; i++) ms.push(H.put('op:Mountain')); H.settle();
+  whistleOn(H, () => { hg.tapped = true; return hg; });
+  check('op paid (five Mountains tapped) and the Giant lives', hg.zone === 'battlefield' && /pay/i.test(H.log(/pay/i, 4).join(' ')), [hg.zone, ms.filter(m => m.tapped).length, H.log(/pay|Whistle|destroy/i, 8)]);
+});
+row("control: with my Craw Wurm untapped op's Giant doesn't attack on its own; whistled it must", () => {
+  const mkH = () => { const H = mk({ me: ['Gray Ogre', "Arcum's Whistle", 'Craw Wurm'], op: ['Hill Giant'], op2: [] }, { ai: true, cards }); H.put("me:Arcum's Whistle"); const cw = H.put('me:Craw Wurm'); cw.sick = false; const hg = H.put('op:Hill Giant'); hg.sick = false; H.settle(); return { H, hg }; };
+  { const { H, hg } = mkH(); H.turn('op'); check('unwhistled: no attack', hg.attackedKey == null, [hg.attackedKey, H.log(/attack/i, 4)]); }
+  { const { H, hg } = mkH(); whistleOn(H, () => hg); check('whistled: it attacks', hg.attackedKey != null, [hg.attackedKey, H.log(/attack|Giant/i, 6)]); }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
