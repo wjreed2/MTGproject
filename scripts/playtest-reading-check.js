@@ -468,6 +468,15 @@ function mvXCast(x, a, face) {
     if (bx && bx.op === 'reanimate') { const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'reanimate')).read(bx, b, { name: face && face.face_name }); if (rd && !rd.unread && rd.payX === true) return true; }
     return (bx && bx.sub || []).some(y => y.op === 'play_from_zone' && (() => { const rd = require(path.join(ROOT, 'engine2', 'sim', 'read', 'play_from_zone')).of(y, b, { name: face && face.face_name }); return !!rd && rd.mvX === true; })()); } catch (_) { return false; }
 }
+// t326 (23 Dec, Nihiloor: "for each opponent, tap up to one untapped creature you control. When you do, gain control of target creature
+// that player controls with power less than or equal to the tapped creature's power …"): read/repeat_for_each.js 'tap_steal' does the
+// whole sentence per opponent as it resolves (effects.js: the tap first, then the target among that opponent's creatures, its power at
+// most the tapped one's). Proven: scripts/sim-part-c5-test.js (Nihiloor: each opponent's creature taken for a creature of mine tapped;
+// nothing to take: nothing tapped)
+function rfeTapSteal(a, face) {
+  try { const b = JSON.parse(JSON.stringify(a)), es = b.effects || [];
+    return es.some(x => x && x.op === 'repeat_for_each' && (() => { const rd = RRFE.read(x, b, { name: face && face.face_name }); return !!rd && !rd.unread && rd.form === 'tap_steal'; })()); } catch (_) { return false; }
+}
 function rfeWhenDo(a, face) {
   try { const b = JSON.parse(JSON.stringify(a)), es = b.effects || [];
     return es.some((x, i) => i > 0 && x && x.op === 'repeat_for_each' && (() => { const rd = RRFE.read(x, b, { name: face && face.face_name }); return !!rd && !rd.unread && rd.whenDo === true; })()); } catch (_) { return false; }
@@ -870,6 +879,12 @@ function whoChooses(e, a, leaves) {
     // c5c34c (Garland, Royal Kidnapper): "whenever an opponent becomes the monarch, gain control of target creature that player controls":
     // read/gain_control.js whose 'that', the new monarch's. Proven: scripts/sim-part-c5-test.js (three seats: op2's creature is no choice)
     if (m && e.op === 'gain_control' && a.kind === 'triggered' && /^whenever an opponent becomes the monarch, gain control of target creature that player controls\b/.test(at)) return null;
+    // t326 (23 Dec, Keeper of the Dead): "{B}, {T}: Choose target opponent who has at least two fewer creature cards in their graveyard than
+    // you do as you activate this ability. Destroy target nonblack creature that player controls.": read/branch.js choose_opp
+    // 'gy_cr_fewer2' chooses the opponent as it is activated (effects.js announce ctx.chooseOpp, bound as "that player", g.thatBound).
+    // Proven: scripts/sim-part-t326-test.js (Keeper of the Dead: op's Bears destroyed, op2's Hill Giant, not two behind, stays)
+    if (m && e.op === 'gain_control' && (a.effects || []).some(x => x && x.op === 'repeat_for_each' && (x.sub || []).includes(e)) && rfeTapSteal(a, null)) return null;   // t326 (Nihiloor: rfeTapSteal)
+    if (m && e.op === 'destroy' && a.kind === 'activated' && e.condition && /^choose target opponent who has at least two fewer creature cards in their graveyard than you do as you activate this ability\.?$/i.test(String(e.condition.text || '').trim())) return null;
     if (m) return `"${m[0]}": one player's, but the filter is ${(e.target.object && e.target.object.controller) || 'any'} (every opponent's at a table)`;
   }
   if (CHOOSER_OPS.has(e.op)) {
@@ -1149,7 +1164,12 @@ function checkFace(face, oracle, kwNames) {
       // one the reflexive trigger could choose. Proven: scripts/sim-part-trip3-test.js (Grishnákh: the 2-power Bear taken, the 4-power Angel not).
       const rfxAmass = /^when [^,]+ enters, amass [a-z]+ (?:\d+|one|two|three|four|five)\. when you do, [^.]*\bwith power less than or equal to the amassed army'?s power\b/.test(al)
         && all.some(x => x && x.op === 'gain_control');
-      if (rm && !rfx && !rfxFight && !all.some(x => randomFight(x, a)) && !rfxBuilt && !rfxSub && !rfxPays && !rfxRoll && !rfxAmass && /\btarget\b|\bany target\b/.test(rm[1]) && !/\bexert\b/.test(al) && !all.some(x => x.op === 'branch' && ((x.condition && RB.isReflexive(x.condition)) || /\bwhen (?:you|they|that player) do/i.test(x.text || ''))) && !(a.trigger && a.trigger.condition && RB.isReflexive(a.trigger.condition)))
+      // t326 (23 Dec, Nimble Hobbit: "Whenever this creature attacks, you may sacrifice a Food or pay {2}{W}. When you do, tap target creature
+      // an opponent controls."): the step's condition (read/branch.js sac_or_pay) is effects.js runList's: asked and paid as the ability
+      // resolves, the step's target chosen after (nothing is announced for it). Proven: scripts/sim-part-t326-test.js (Nimble Hobbit: paid
+      // {2}{W} then the Giant tapped; a Food sacrificed; nothing to pay: declined, nothing tapped)
+      const rfxSacPay = all.some(x => { if (!x || !x.condition) return false; try { return RB.kindOf(JSON.parse(JSON.stringify(x.condition))) === 'sac_or_pay'; } catch (_) { return false; } });
+      if (rm && !rfx && !rfxFight && !all.some(x => randomFight(x, a)) && !rfxBuilt && !rfxSub && !rfxPays && !rfxRoll && !rfxAmass && !rfxSacPay && !rfeTapSteal(a, null) && /\btarget\b|\bany target\b/.test(rm[1]) && !/\bexert\b/.test(al) && !all.some(x => x.op === 'branch' && ((x.condition && RB.isReflexive(x.condition)) || /\bwhen (?:you|they|that player) do/i.test(x.text || ''))) && !(a.trigger && a.trigger.condition && RB.isReflexive(a.trigger.condition)))
         W('reflexive_lost', `"when you do, ${rm[1].slice(0, 60)}" but the data has no "when you do" branch: its target is chosen as the ability goes on the stack, before the action (603.12)`); }
     // the trigger event
     const ev = a.trigger && a.trigger.event;

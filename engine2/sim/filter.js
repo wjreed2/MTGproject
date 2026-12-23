@@ -3682,6 +3682,7 @@ function evalRd(g, rd, ctx, src) {
       return !o.def.isLand && (o.def.mv || 0) < n;
     }
     case 'attached_way': return !!(ctx && ctx.attachedHost && ctx.attachedHost.zone === 'battlefield');   // T326 (Thorin): the attach before it attached one
+    case 'sac_or_pay': return ctx ? true : undefined;   // T326 (Nimble Hobbit): effects.js runList asks and pays it before the effect; here only when it was paid
     case 'paid_times': return ctx && ctx.amount > 0 ? true : ctx ? false : undefined;   // T326 (Primal Adversary): effects.js pays it, the trigger runs with "that many"
     case 'volunteer': return true;   // T326 (Vexing Devil): the damage under it asks (read/damage.js volunteer)
     case 'cost_x': {   // T326 (The First Tyrannic War): the card the step before put onto the battlefield (effects.js ctx.blinked)

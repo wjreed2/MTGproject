@@ -34606,5 +34606,47 @@ row("next turn: the {1} payments are over", () => {
   H.cast('op:Lava Spike', { pool: ['R'], aim: 'player:me', keepTurn: true }); H.settle();
   check('took 3', g.you.life === m0 - 3, [m0, g.you.life, H.log(/prevent|pays|Spike/i, 8)]);
 });
+// (t326: reading-flags, from e3e415's release; read with no gaps; played here)
+console.log("Keeper of the Dead: {B}, {T}: choose target opponent with at least two fewer creature cards in their graveyard than you; destroy target nonblack creature they control");
+row("my graveyard: 2 creature cards; op: none, op2: 2: op's Grizzly Bears destroyed, op2's Hill Giant stays", () => {
+  const H = mk({ me: ['Keeper of the Dead', 'Gray Ogre', 'Craw Wurm'], op: ['Forest', 'Grizzly Bears'], op2: ['Forest', 'Hill Giant', 'Gray Ogre', 'Craw Wurm'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); const k = H.put('me:Keeper of the Dead'); k.sick = false; k.enteredTurn = -1;
+  H.put('me:Gray Ogre', 'graveyard'); H.put('me:Craw Wurm', 'graveyard'); const gb = H.put('op:Grizzly Bears'); const hg = H.put('op2:Hill Giant'); H.put('op2:Gray Ogre', 'graveyard'); H.put('op2:Craw Wurm', 'graveyard'); H.settle();
+  const r = H.activate('me:Keeper of the Dead', 0, { pool: ['B'], keepTurn: true }); H.settle();
+  check('activated', r === true, [r, H.log(/Keeper|destroy/i, 6)]);
+  check("op's Grizzly Bears destroyed (to the graveyard, or the command zone as op's commander)", gb.zone === 'graveyard' || gb.zone === 'command', gb.zone);
+  check("op2's Hill Giant stays (op2 is not two behind)", hg.zone === 'battlefield', hg.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("my graveyard: 1 creature card; no opponent is two behind: not activatable", () => {
+  const H = mk({ me: ['Keeper of the Dead', 'Gray Ogre'], op: ['Grizzly Bears'], op2: ['Hill Giant'] }, { ai: true, cards });
+  const g = H.G('me'); const k = H.put('me:Keeper of the Dead'); k.sick = false; k.enteredTurn = -1; H.put('me:Gray Ogre', 'graveyard'); const gb = H.put('op:Grizzly Bears'); H.settle();
+  g.you.pool.push('B');
+  check('not activatable', !g.activatable(k, k.def.activated[0]), [!!g.activatable(k, k.def.activated[0])]);
+});
+console.log("Nimble Hobbit: whenever it attacks, I may sacrifice a Food or pay {2}{W}; when I do, tap target creature an opponent controls");
+row("attacks with {2}{W} open: pays it, op's Hill Giant tapped", () => {
+  const H = mk({ me: ['Nimble Hobbit', 'Plains', 'Plains', 'Plains'], op: ['Forest', 'Hill Giant'], op2: ['Forest'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const nh = H.put('me:Nimble Hobbit'); nh.sick = false; H.put('me:Plains'); H.put('me:Plains', 'battlefield'); H.put('me:Plains', 'battlefield'); const hg = H.put('op:Hill Giant'); H.settle();
+  H.turn('me', { attack: [['me:Nimble Hobbit', 'op2']] });
+  check('paid {2}{W}', H.log(/pays \{2\}\{W\}/, 6).length === 1, H.log(/Hobbit|pays|tap/i, 8));
+  check("op's Hill Giant was tapped", H.log(/Hill Giant/, 10).some(l => /tap/i.test(l)) || hg.tapped, [hg.tapped, H.log(/tap/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("attacks with no mana but a Food: sacrifices the Food", () => {
+  const H = mk({ me: ['Nimble Hobbit', 'Gilded Goose'], op: ['Forest', 'Hill Giant'], op2: ['Forest'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const nh = H.put('me:Nimble Hobbit'); nh.sick = false; H.put('me:Gilded Goose'); H.settle();
+  const foods = g.bf.filter(o => (o.def.subLc || []).includes('food')); const hg = H.put('op:Hill Giant'); H.settle();
+  for (const o of g.bf) if (o.def.manaAbilities && o.def.manaAbilities.length || o.def.name === 'Gilded Goose') o.tapped = true;
+  H.turn('me', { attack: [['me:Nimble Hobbit', 'op2']] });
+  check('had a Food', foods.length >= 1, foods.length);
+  check('sacrificed a Food', H.log(/sacrifices Food/, 6).length === 1, H.log(/Hobbit|sacrific|tap/i, 8));
+});
+row("attacks with nothing to pay: declines, nothing tapped", () => {
+  const H = mk({ me: ['Nimble Hobbit'], op: ['Forest', 'Hill Giant'], op2: ['Forest'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const nh = H.put('me:Nimble Hobbit'); nh.sick = false; const hg = H.put('op:Hill Giant'); H.settle();
+  H.turn('me', { attack: [['me:Nimble Hobbit', 'op2']] });
+  check('declined', H.log(/declines: sacrifice a food or pay/i, 6).length === 1, H.log(/Hobbit|declin|tap/i, 6));
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

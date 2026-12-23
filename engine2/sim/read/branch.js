@@ -1410,7 +1410,7 @@ const READ_TAIL = [
   [/^if you'?ve been attacked this step$/, () => ({ k: 'attacked_now' })],
   // e3e415 (Keeper of the Flame / Light / Beasts): "Choose target opponent who has more life than you do as you activate this
   // ability.": a target opponent the stat compares (Game#oppsMore; chosen at announce as ctx.chooseOpp, rechecked on resolution)
-  [/^choose target opponent who (has more life|controls more creatures|has at least two more cards in hand) than you do as you activate this ability$/, m => ({ k: 'choose_opp', stat: /life/.test(m[1]) ? 'life' : /hand/.test(m[1]) ? 'hand2' : 'creatures' })],   // (t326 Keeper of the Mind: 'hand2')
+  [/^choose target opponent who (has more life|controls more creatures|has at least two more cards in hand|has at least two fewer creature cards in their graveyard) than you do as you activate this ability$/, m => ({ k: 'choose_opp', stat: /life/.test(m[1]) ? 'life' : /hand/.test(m[1]) ? 'hand2' : /graveyard/.test(m[1]) ? 'gy_cr_fewer2' : 'creatures' })],   // (t326 Keeper of the Dead: 'gy_cr_fewer2')   // (t326 Keeper of the Mind: 'hand2')
   // e3 (Turf War): "if that player controls one or more lands with contested counters on them" (filter.js that_pl landCtr)
   [/^if that player controls one or more lands with ([a-z]+) counters on them$/, m => ({ k: 'that_pl', who: 'that', landCtr: m[1] })],   // T326: the target player the ability chose (The Ghoul, Gunslinger; filter.js ctx.tpLast)
   [/^if (that|defending) player controls more (lands|creatures) than (you|each other player)$/, m => ({ k: 'that_pl', who: m[1], stat: STAT[m[2]], more: m[3] === 'you' ? 'you' : 'each' })],
@@ -1650,7 +1650,8 @@ const READ_TAIL = [
   // any target": a reflexive trigger (603.12) when the pump just made its power that number (effects.js runList queues it)
   [/^when its power becomes (\d+) this way$/, m => ({ k: 'power_becomes', n: +m[1] })],
   [/^when one or more (?:equipment|auras) become attached to that creature this way$/, () => ({ k: 'attached_way' })],   // T326 (Thorin, Mountain-king)
-  [/^when you pay this cost one or more times$/, () => ({ k: 'paid_times' })],   // T326 (Primal Adversary: a branch; effects.js PAID_TIMES pays and queues it)
+  [/^when you pay this cost one or more times$/, () => ({ k: 'paid_times' })],
+  [/^you sacrifice an? ([a-z]+) or pay ((?:\{[^}]+\})+)$/, m => ({ k: 'sac_or_pay', sub: m[1], cost: m[2] })],   // T326 (Nimble Hobbit: "you may sacrifice a Food or pay {2}{W}. When you do, …": effects.js runList pays it, then the effect)   // T326 (Primal Adversary: a branch; effects.js PAID_TIMES pays and queues it)
   // T326 (Oblivious Bookworm): "unless a permanent entered the battlefield face down under your control this turn or you turned a
   // permanent face up this turn" (Game#putFaceDown faceDownKey, Game#turnFaceUp turnedUpKey)
   [/^unless a permanent entered the battlefield face down under your control this turn or you turned a permanent face up this turn$/, () => ({ k: 'face_turn', neg: true })],

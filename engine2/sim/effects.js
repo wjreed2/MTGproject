@@ -978,7 +978,7 @@ function announce(g, list, ctx) {
             return o ? { opp: o } : null; });
         }
         if (e && e.op === 'restriction' && !(ctx.tpMulti && ctx.tpMulti.has(e)) && (RS.of(e, { text: ctx.abilityText }, 'triggered') || {}).form === 'attack_pair') { pairPlayers(g, e, ctx); continue; }   // T326 (The Brothers' War II)
-        if (e && e.condition && !ctx.chooseOpp && (RB.read(e.condition) || {}).k === 'choose_opp') { const os = g.oppsMore(RB.read(e.condition).stat); const o = os.includes(g.targetOpp()) ? g.targetOpp() : os[0]; ctx.chooseOpp = o ? { opp: o } : null; if (o) g.note(`    targeting ${o.game ? o.game.name : 'an opponent'}`); }   // e3e415 (Keeper of the Flame)
+        if (e && e.condition && !ctx.chooseOpp && (RB.read(e.condition) || {}).k === 'choose_opp') { const os = g.oppsMore(RB.read(e.condition).stat); const o = os.includes(g.targetOpp()) ? g.targetOpp() : os[0]; ctx.chooseOpp = o ? { opp: o } : null; if (o) g.note(`    targeting ${o.game ? o.game.name : 'an opponent'}`); if (o) g.thatBound = o; }   // e3e415 (Keeper of the Flame)   // (t326 Keeper of the Dead: "target … that player controls" is the chosen opponent's)
         if (e && e.rdCond === 'next_draw') continue;   // T55: the replacement's targets are chosen as it applies, at the draw
         if (e && e.rdCond === 'turn_when') {   // T16: the delayed trigger's own targets are chosen as it triggers (603.7c, 603.3d)
           // …but "Choose target opponent. Whenever … to that player this turn" targets the opponent now, as the spell is cast
@@ -1508,7 +1508,7 @@ const HELP_KW = /^(?:haste|flying|trample|vigilance|lifelink|deathtouch|first st
 const selfBoost = e => !!(e && e.target && e.target.object && e.target.object.all && ((e.op === 'pump' && e.pump && (+e.pump.p || 0) >= 0 && (+e.pump.t || 0) >= 0 && ((+e.pump.p || 0) + (+e.pump.t || 0)) > 0) || (e.op === 'grant_keyword' && HELP_KW.test(String(e.keyword || '').trim()))));
 function aiSelf(e, ctx) { const ops = [e.op].concat(ctx.tpChain || []), sc = selfCounters(e, ctx); return (PLAYER_SELF_OPS.has(e.op) || sc || selfBoost(e)) && !ops.some((o, i) => PLAYER_HARM_OPS.has(o) && !(i === 0 && sc)); }
 /** "That player" / "target player" in an effect, as runList sets it for each effect: the cursed player, else the event's. */
-function thatOppOf(g, ctx) { const ep = ctx.src && ctx.src.enchantsPlayer; return ep && ep !== g && g.table ? (g.opps.find(p => p.game === ep) || null) : (ctx.evt && ctx.evt.opp) || aimerOpp(g, ctx) || ctx.modeChooser || stepOpp(g, ctx) || (ctx.tpLast && ctx.tpLast.opp) || null; }   // (tpLast: "target player … that player controls", Yosei)
+function thatOppOf(g, ctx) { const ep = ctx.src && ctx.src.enchantsPlayer; return ep && ep !== g && g.table ? (g.opps.find(p => p.game === ep) || null) : (ctx.evt && ctx.evt.opp) || aimerOpp(g, ctx) || ctx.modeChooser || stepOpp(g, ctx) || (ctx.tpLast && ctx.tpLast.opp) || (ctx.chooseOpp && ctx.chooseOpp.opp) || null; }   // (t326 Keeper of the Dead: the opponent chosen as it was activated)   // (tpLast: "target player … that player controls", Yosei)
 // T126: "Whenever ~ becomes the target of a spell or ability an opponent controls, destroy target nonland permanent that player
 // controls" (Scalelord Reckoner, Black Bolt): that player is the one whose spell or ability it was (Game#becameTargets entry.caster)
 function aimerOpp(g, ctx) { const ev = ctx.evt; if (!ev || !ev.entry || !ev.caster || ev.caster === g || !g.table) return null; const c = ev.caster.game || ev.caster; return g.opps.find(p => p.game === c) || null; }
@@ -23377,6 +23377,22 @@ function runList0(g, list, ctx) {
       (g.atMain = g.atMain || []).push({ key: g.turnKey, f: g.delayed(() => { for (const u of units) g.you.pool.push(u); g.dirty(); g.note(`    ${cardName(ctx)}: add ${units.map(u => '{' + u + '}').join('')}`); }, ctx.src || null, 'At the beginning of your next main phase') });
       g.note(`    at the beginning of your next main phase: ${units.length} mana`);
       ctx.prevDid = true; any = true; continue;
+    }
+    // T326 (Nimble Hobbit): "you may sacrifice a Food or pay {2}{W}. When you do, tap target creature an opponent controls.": one
+    // optional payment either way as it resolves, then the reflexive trigger's effect, its target chosen then (603.12). The AI pays
+    // when the effect has a target: the mana if it can, else a Food; a person is asked
+    if (e.condition && !e.sub && /^you sacrifice an? ([a-z]+) or pay ((?:\{[^}]+\})+)$/i.test(String(e.condition.text || '').trim()) && /\byou may sacrifice an? [a-z]+ or pay (?:\{[^}]+\})+\. when you do,/i.test(String(ctx.abilityText || ''))) {
+      if (ctx.announcing) continue;
+      const cm = /^you sacrifice an? ([a-z]+) or pay ((?:\{[^}]+\})+)$/i.exec(String(e.condition.text).trim()), sub0 = cm[1].toLowerCase(), cost = parseCost(cm[2]);
+      const foods = g.bf.filter(o => o.zone === 'battlefield' && !(o.home && o.home !== g) && !o.phasedOut && F.hasSub(g, o, sub0));
+      const plan = g.planPay(cost);
+      let way = null;
+      if (g.isHuman && g.pilot.pickOne) { const opts = ['neither'].concat(plan ? ['pay ' + cm[2]] : [], foods.length ? ['sacrifice a ' + sub0] : []); const i = +g.pilot.pickOne({ what: 'pay_or_sac', text: `${cardName(ctx)}: sacrifice a ${sub0} or pay ${cm[2]}?`, options: opts, dflt: 0 }) || 0; way = /^pay/.test(opts[i] || '') ? 'pay' : /^sacrifice/.test(opts[i] || '') ? 'sac' : null; }
+      else { const tgts = (g.table ? g.livingOpps().map(p => p.game) : []).flatMap(h => h.bf.filter(o => !o.phasedOut && !o.tapped && h.isCreature(o) && legalTarget(g, o, ctx))); if (tgts.length) way = plan ? 'pay' : foods.length ? 'sac' : null; }
+      if (way === 'pay' && plan) { g.pay(g.livePlan ? g.livePlan(cost, plan) : plan); g.note(`    pays ${cm[2]}`); }
+      else if (way === 'sac' && foods.length) { const o = (g.pilot.chooseSacrifice ? g.pilot.chooseSacrifice(g, foods, 1, ctx.src)[0] : null) || foods[0]; g.note(`    sacrifices ${o.def.name}`); g.sacrifice(o); }
+      else { g.note(`    ${g.name} declines: sacrifice a ${sub0} or pay ${cm[2]}`); ctx.prevDid = false; continue; }
+      const did = run(g, [Object.assign({}, e, { condition: null })], ctx); ctx.prevDid = !!did; if (did) any = true; continue;
     }
     // T140: "You may pay {1}{W} any number of times. When you pay this cost one or more times, put that many valor counters on
     // this creature" (Intrepid Adversary, Tainted Adversary): the times chosen and paid as the ability resolves (the AI pays all

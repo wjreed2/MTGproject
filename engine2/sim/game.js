@@ -3262,6 +3262,7 @@ class Game {
   /** e3e415 (Keeper of the Flame): the living opponents this seat may target who have more life / control more creatures than it */
   oppsMore(stat) {
     const crs = h => h.bf.filter(x => (x.home || h) === h && !x.phasedOut && h.isCreature(x)).length;
+    if (stat === 'gy_cr_fewer2') { const gc = h => h.you.graveyard.filter(c => c.def && c.def.types && c.def.types.has('creature')).length, mine = gc(this); return this.livingOpps().filter(o => o.game && !o.game.eliminated && !o.game.playerHexproof(this) && gc(o.game) <= mine - 2); }   // t326 (Keeper of the Dead): at least two fewer creature cards in their graveyard
     if (stat === 'hand2') return this.livingOpps().filter(o => o.game && !o.game.eliminated && !o.game.playerHexproof(this) && o.game.you.hand.length >= this.you.hand.length + 2);   // t326 (Keeper of the Mind): at least two more cards in hand
     const mine = stat === 'life' ? this.you.life : crs(this);
     return this.livingOpps().filter(o => o.game && !o.game.eliminated && !o.game.playerHexproof(this) && (stat === 'life' ? o.game.you.life : crs(o.game)) > mine);
@@ -10506,7 +10507,7 @@ class Game {
     if (rd.unread) { this.skip(obj.def.name, 'ability cost not modelled: ' + rd.unread); return null; }
     if (!isManaAbility(a) && !this.modesStartable(a.effects, obj, a.text)) return null;            // a modal ability with no mode that can be chosen (602.2b)
     // T326 (Cmdr. Troi, Outgoing Empath): "Target opponent whose turn it is …": a legal target only on an opponent's turn (601.2c)
-    { const km = /\bchoose target opponent who (has more life|controls more creatures|has at least two more cards in hand) than you do as you activate this ability\b/i.exec(String(a.text || '')); if (km && !this.oppsMore(/life/i.test(km[1]) ? 'life' : /hand/i.test(km[1]) ? 'hand2' : 'creatures').length) return null; }   // e3e415 (Keeper of the Flame)
+    { const km = /\bchoose target opponent who (has more life|controls more creatures|has at least two more cards in hand|has at least two fewer creature cards in their graveyard) than you do as you activate this ability\b/i.exec(String(a.text || '')); if (km && !this.oppsMore(/life/i.test(km[1]) ? 'life' : /hand/i.test(km[1]) ? 'hand2' : /graveyard/i.test(km[1]) ? 'gy_cr_fewer2' : 'creatures').length) return null; }   // e3e415 (Keeper of the Flame)
     if (/\btarget opponent whose turn it is\b/i.test(String(a.text || '')) && !(this.table && this.table.active && this.table.active !== this && !this.table.active.eliminated)) return null;
     // T326 (Lineprancers): "… target creature you control with a power and toughness sticker on it …": no player brings a sticker sheet
     // (read/put_counter.js 'sticker'), so no creature has a sticker: no legal target, never activated (601.2c, 602.2b)
