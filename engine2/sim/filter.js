@@ -1184,6 +1184,13 @@ const COLOUR_OF = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 function liveOf(g, o) { if (!o || o.zone !== 'limbo') return o; for (const h of g.table ? g.table.games : [g]) { const n = h.bf.find(x => x.stolen && x.stolen.card === o); if (n) return n; } return o; }
 /** c5c34c: the objects an ability's targets picked (ctx.picked: effect → object(s)), in order. */
 function pickedObjs(ctx) { const out = []; if (ctx && ctx.picked) for (const v of ctx.picked.values()) for (const x of [].concat(v || [])) if (x && x.def && !out.includes(x)) out.push(x); return out; }
+// c5c34c (Escaped Shapeshifter): the colors an object has protection from, printed or granted (table.js protTexts' lines)
+function protColors(g, o) {
+  const out = new Set(); let texts = []; try { texts = require('./table').protTexts(g, o) || []; } catch (_) { return []; }
+  for (const t of texts) { const re = /protection from ([^.\n(]+)/ig; let m;
+    while ((m = re.exec(t))) for (const q of m[1].toLowerCase().split(/,?\s*(?:and\s+)?from\s+/)) { const w = q.trim(); if (/^(?:white|blue|black|red|green)$/.test(w)) out.add(w); } }
+  return [...out];
+}
 function controlClause(g, clause, src, not) {
   // t326 (Escaped Shapeshifter): "a creature with flying not named Escaped Shapeshifter": the rest of the clause, among permanents of other names
   { const nn = /^(.+?) not named ([a-z0-9' ,-]+)$/.exec(String(clause || '').trim().replace(/\.$/, ''));
@@ -1266,7 +1273,9 @@ function controlClause(g, clause, src, not) {
     // T46: "a creature with a +1/+1 counter on it" (Starport Security), "a permanent with an oil counter on it" (Oil-Gorger
     // Troll), "a creature with three or more level counters on it" (Champion's Drake): counters of that kind
     else if ((m = / with (an?|\w+ or more) ([a-z+\/0-9-]+) counters? on it$/.exec(t)) && (/^an?$/.test(m[1]) || num(m[1].split(' ')[0]) != null)) { ctr = { kind: m[2], n: /^an?$/.test(m[1]) ? 1 : num(m[1].split(' ')[0]) }; t = t.slice(0, m.index); }
-    if ((m = / with (flying|haste|trample|deathtouch|lifelink|defender|vigilance|menace|reach|decayed)$/.exec(t))) { kw = m[1]; t = t.slice(0, m.index); }
+    if ((m = / with (flying|haste|trample|deathtouch|lifelink|defender|vigilance|menace|reach|decayed|first strike|double strike)$/.exec(t))) { kw = m[1]; t = t.slice(0, m.index); }
+    // c5c34c (Escaped Shapeshifter): "a creature with protection from a color": one with protection from white, blue, black, red or green
+    let protCol = false; if ((m = / with protection from a colou?r$/.exec(t))) { protCol = true; t = t.slice(0, m.index); }
     // "no nonartifact, nonwhite creatures" (Angelic Voices): a run of non- words describes one kind, not alternatives
     t = t.replace(/^(?:non-?[a-z]+, )+(?=non-?[a-z]+ )/, s => s.replace(/, /g, ' '));
     // Alternatives: "a Swamp or a Mountain", "a Demon or Devil".
@@ -1311,6 +1320,7 @@ function controlClause(g, clause, src, not) {
     let objs = g.bf.filter(o => (!other || o !== src) && (typeof not === 'function' ? !not(o) : o !== not) && (!susp || o.suspected) && tests.some(tf => tf(o)));
     if (pw) objs = objs.filter(o => g.isCreature(o) && cmp(g.chars(o)[pw.stat || 'power'], pw));
     if (kw) objs = objs.filter(o => g.hasKw(o, kw));
+    if (protCol) objs = objs.filter(o => protColors(g, o).length > 0);
     if (ctr) objs = objs.filter(o => ctr === true ? Object.values(o.counters || {}).some(v => v > 0) : ((o.counters || {})[ctr.kind] || 0) >= ctr.n);
     if (atk) objs = objs.filter(o => o.attackedKey === g.turnKey);
     if (notOwn) objs = objs.filter(o => !!o.stolen);
@@ -3702,6 +3712,8 @@ function evalRd(g, rd, ctx, src) {
       if (rd.modified) { const lk = o.lki && o.lki.moves === o.moves ? o.lki : null; if (!lk) return undefined; return Object.values(lk.counters || {}).some(v => v > 0) || !!lk.equipped || !!lk.ownAura; }   // T326 (Lethal Throwdown, 700.9)
       return require('./read/discard').fits(o, rd.kind);
     }
+    case 'not_sac_sub': { const o = ctx && ctx.sacrificed; return !(o && o.def && ((o.def.subLc || []).includes(rd.word) || o.def.types.has(rd.word))); }   // c5c34c (Gargantuan Gorilla)
+    case 'sac_super_sub': { const o = ctx && ctx.sacrificed; if (!o || !o.def) return ctx && ctx.sacrificedAll ? false : undefined; return !!(o.def.supertypes && o.def.supertypes.has(rd.sup)) && ((o.def.subLc || []).includes(rd.word) || o.def.types.has(rd.word)); }   // c5c34c (Gargantuan Gorilla)
     case 'sac_sub': { const o = ctx && (ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor)) || (src && src.sacrificedFor) || null; if (!o || !o.def) return undefined; return (o.def.subLc || []).includes(rd.word) || o.def.types.has(rd.word); }   // c5c34c (Shilgengar)
     case 'sac_pt': {   // T5 (Witch's Oven): the creature sacrificed to pay the cost, its power / toughness as it last existed
       const o = ctx && (ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor)) || (src && src.sacrificedFor) || null;
@@ -4609,4 +4621,4 @@ function thatOppOfPick(g, ctx) {
 }
 /** Is `o` goaded now (701.15): its own goad, an Equipment's "equipped creature is goaded", or a static goad (Game#sameNameGoader). */
 function isGoaded(g, o) { return (!!o.goad && (o.goad.whileCtr ? ((o.counters || {})[o.goad.whileCtr] || 0) > 0 : o.goad.whileCtl ? o.goad.whileCtl === (o.home || g) : (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield' && (!o.goad.auraCtl || o.goad.auraCtl.bf.includes(o.goad.aura))))) || ((o.home || g).table ? (o.home || g).table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped')) || !!((o.home || g).sameNameGoader && (o.home || g).sameNameGoader(o)); }
-module.exports = { thatOppOfPick, meldPair, colsOf, isGoaded, spellOwnTargets, hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, offBfCreature, extraSubs, subsOf, hasSub, offBfTypes, legendNow };
+module.exports = { protColors, thatOppOfPick, meldPair, colsOf, isGoaded, spellOwnTargets, hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, offBfCreature, extraSubs, subsOf, hasSub, offBfTypes, legendNow };

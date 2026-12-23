@@ -443,6 +443,12 @@ function read(e, a, def) {
   // for all cards with the same name as that card and exile them.": Surgical Extraction's line, filed as a choice (effects.js choose
   // 'as_exile': exile's gy_target reading; read/search_library.js sameRef 'done')
   if (/^choose target card in a graveyard other than a basic land card$/.test(w) && /\bsearch its owner'?s graveyard, hand, and library for (?:all|any number of) cards with the same name as that card and exile them\b/.test(lc(a && a.text))) { e.rd = { key, form: 'as_exile' }; return e.rd; }
+  /* c5c34c (Scrying Glass): "Choose a number greater than 0 and a color. Target opponent reveals their hand. If that opponent reveals exactly
+     the chosen number of cards of the chosen color, you draw a card.": all of it (effects.js choose 'glass'); the steps after it are its words */
+  if (/^choose a number greater than 0$/.test(w) && /^(?:\{[^}]+\}(?:, ?)?)*(?:\{t\})?: ?choose a number greater than 0 and a colou?r\. target opponent reveals their hand\. if that opponent reveals exactly the chosen number of cards of the chosen colou?r, you draw a card\.?$/.test(lc(a && a.text).trim())) {
+    const mk = x => { try { Object.defineProperty(x, 'rdBy', { value: 'choose', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } };
+    for (const x of (a.effects || []).slice(1)) { mk(x); for (const y of x.sub || []) mk(y); }
+    e.rd = { key, form: 'glass' }; return e.rd; }
   // c5c34c (Petra Sphinx): "Target player chooses a card name, then reveals the top card of their library. If that card has the chosen
   // name, that player puts it into their hand. If it doesn't, the player puts it into their graveyard.": all of it (effects.js nameGuess);
   // the branches and the steps under them are its words

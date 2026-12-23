@@ -179,6 +179,11 @@ function read(e, a, def) {
   { const xm = kind === 'static' && /^as long as a card exiled with [^,]+? has ([a-z ]+?), equipped creature has \1\. the same is true for ([a-z ,]+?)\.?$/i.exec(String(at || '').trim());
     if (xm) { const list = [xm[1]].concat(xm[2].split(/,\s*(?:and\s+)?|\s+and\s+/)).map(s => s.trim().toLowerCase()).filter(Boolean);
       if (list.includes(String(rd.kw || '').toLowerCase())) { rd.form = 'gy_mirror'; rd.mirror = String(rd.kw).toLowerCase(); rd.pool = 'exiled'; rd.condRead = true; return (e.rd = rd); } } }
+  // c5c34c (Death-Mask Duplicant): "As long as a card exiled with this creature has flying, this creature has flying. The same is true for
+  // fear, …, landwalk, protection, and trample.": Eater of Virtue's mirror on itself (Game#gyMirror 'exiled')
+  { const dm = kind === 'static' && /^as long as a card exiled with (?:this creature|~) has ([a-z ]+?), this creature has \1\. the same is true for ([a-z ,]+?)\.?$/i.exec(String(at || '').trim());
+    if (dm) { const list = [dm[1]].concat(dm[2].split(/,\s*(?:and\s+)?|\s+and\s+/)).map(s => s.trim().toLowerCase()).filter(Boolean);
+      if (list.includes(String(rd.kw || '').toLowerCase())) { rd.form = 'gy_mirror'; rd.mirror = String(rd.kw).toLowerCase(); rd.pool = 'exiled'; rd.condRead = true; return (e.rd = rd); } } }
   // T326: "choose any number of creatures with different powers. Those creatures gain double strike until end of turn." (Sigarda's
   // Vanguard): chosen as it resolves (not targeted), no two with the same power (effects.js grant_keyword pick_distinct)
   if (/^choose any number of creatures with different powers\. those creatures gain [a-z ]+ until end of turn\.?$/i.test(text) && f && /^creatures with different powers$/i.test(String(f.text || '').trim())) { rd.form = 'pick_distinct'; rd.distinct = 'power'; rd.ownQual = true; return (e.rd = rd); }
@@ -335,6 +340,10 @@ function read(e, a, def) {
     if (!words) { const m = /protection ((?:from [^,.;]+?)(?:,? (?:and )?from [^,.;]+?)*)(?: until end of turn)?(?:[.;]|$| and | as long as)/i.exec(text || at); words = m ? m[1] : ''; }
     // (T326 Council Guardian: the data's parameter stops at "the most votes"; the printed words go on "or tied for most votes")
     if (/^from each colou?r with the most votes$/i.test(String(words).trim()) && /\bwith the most votes or tied for most votes\b/i.test(text || at || '')) words = String(words).trim() + ' or tied for most votes';
+    // c5c34c (Escaped Shapeshifter): "protection from any color" while an opponent controls a creature (not named it) with
+    // protection from that color: each color some such creature has protection from (game.js grantStatic protMirrorOpp)
+    if (/^from any colou?r$/i.test(String(words).trim()) && e.condition && /^as long as an opponent controls a creature with protection from that colou?r not named ([a-z0-9' ,-]+)$/i.test(String(e.condition.text || '').trim())) {
+      rd.protMirrorOpp = lc0(/ not named ([a-z0-9' ,-]+)$/i.exec(String(e.condition.text).trim())[1]); return (e.rd = rd); }
     const q = protQuality(words);
     if (!q) { rd.unread = 'protection quality not read: ' + (words || text || at || '(none)'); return (e.rd = rd); }
     Object.assign(rd, q); return (e.rd = rd);

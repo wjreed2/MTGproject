@@ -392,6 +392,9 @@ function sourceOf(subj, def, hd, prev) {
   // target of their choice": the entering creature deals it; its controller says yes or no and chooses the target (effects.js
   // dmgAims chooser, dealDamage mayEvtCtl)
   if (/^that creature's controller may have it$/.test(s)) return { from: 'evt', mayEvtCtl: true, chooser: 'evt_ctl' };
+  // c5c34c (Farrel's Mantle): "Whenever enchanted creature attacks and isn't blocked, its controller may have it deal damage …": the same, the
+  // trigger's creature
+  if (/^its controller may have it$/.test(s) && /\bwhenever enchanted creature attacks and isn't blocked, its controller may have it deal damage\b/i.test(String((def && def.text) || ''))) return { from: 'evt', mayEvtCtl: true, chooser: 'evt_ctl' };
   // T224: "Target opponent may have Risk Factor deal 4 damage to them. If that player doesn't, ..." : only that player may, chosen
   // as a target on the stack (effects.js chosenPlayer)
   if (/^target (?:opponent|player) may have (?:~|it|this [a-z]+|[a-z ,'-]+?)$/.test(s) && (s.replace(/^target (?:opponent|player) may have /, '') === name || s.endsWith(' ' + short) || /^(?:~|it|this [a-z]+)$/.test(s.replace(/^target (?:opponent|player) may have /, '')) || name.startsWith(s.replace(/^target (?:opponent|player) may have /, '')))) return { from: 'self', volunteer: 'target' };

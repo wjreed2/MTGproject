@@ -123,6 +123,9 @@ const oldWords = raw => WORDS.some(re => re.test(legacyNorm(raw)));
 const DIG_WORDS = 'the next time you would draw a card this turn, instead look at the top x cards of your library, put all but one of them on the bottom of your library in a random order, then draw a card';   // T326 (Aladdin's Lamp)
 const NEXT_DRAW_OPS = new Set(['gain_life', 'create_token', 'damage', 'bounce', 'discard']);   // T55
 const READ = [
+  // c5c34c (Escaped Shapeshifter: "... a creature with protection from that color not named ~", the color of "protection from any color"):
+  // one with protection from some color (the grant gives each such color: game.js grantStatic protMirrorOpp)
+  [/^as long as an opponent controls a creature with protection from that colou?r( not named [a-z0-9' ,-]+)$/, m => ({ k: 'opp_control', clause: 'a creature with protection from a color' + m[1] })],
   // c5c34c (Jared Carthalion −6): "if that card was all
   // colors" (the card the step before returned); (Modify Memory) "if you control neither creature" (its two targets, after the exchange);
   // (Auntie Ool) "if you don't control it" (the creature the counters were put on: the trigger's object)
@@ -155,6 +158,9 @@ const READ = [
   [/^(?:(?:if|as long as) )?your life total is less than or equal to half your starting life total$/, () => ({ k: 'half_life' })],   // t326 (Bane, Lord of Darkness)
   // c5c34c (Shilgengar): "If you sacrificed an Angel this way": the creature sacrificed to pay the cost (filter.js sac_sub, as it last existed)
   [/^if you sacrificed an? ([a-z]+) this way$/, m => ({ k: 'sac_sub', word: m[1] })],
+  // c5c34c (Gargantuan Gorilla): "If you sacrifice a snow Forest this way": the permanent the sacrifice before it took (filter.js sac_super_sub)
+  [/^if you sacrifice an? (snow|legendary|basic) ([a-z]+) this way$/, m => ({ k: 'sac_super_sub', sup: m[1], word: m[2] })],
+  [/^if you don'?t sacrifice an? (forest|island|swamp|mountain|plains)$/, m => ({ k: 'not_sac_sub', word: m[1] })],   // c5c34c (Gargantuan Gorilla): the sacrifice before it took no such land (filter.js)
   // c5c34c (Ox of Agonas): the data's bare condition "escapes" for "This creature escapes with a +1/+1 counter on it": it escaped (as "if it escaped")
   [/^(?:when it )?escapes$/, () => ({ k: 'paid', what: 'escaped', neg: false })],   // (trip3 Phoenix of Ash: "when it escapes")
   // c5c34c (Visions of Ruin): "when cast via flashback" (a cost cut "to cast this way"): cast from the graveyard (filter.js via_gy)

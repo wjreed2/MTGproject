@@ -679,6 +679,9 @@ function staticOf(e, a) {
   { const m = /play (an?|one|two|three|four) additional lands? on each of your turns/.exec(et || at); if (m) return { kind: 'extra_land', n: NUM[m[1]] || 1 }; }
   // "This creature can't be blocked by creatures with power N or less": Table#canBlock reads the printed line (def.rdr.blockedPowerLe).
   if (/^this creature can'?t be blocked by creatures with power \d+ or less\.?$/.test(at.trim())) return { kind: 'read_elsewhere' };
+  // c5c34c (Lost in Thought): "Its controller may exile three cards from their graveyard for that player to ignore this effect until end of
+  // turn.": Game#ignorePays (the enchanted creature's controller, at the start of their turn) and Game#active (the Aura's statics off)
+  if (k === 'other' && /^its controller may exile (?:two|three|four|\d+) cards from their graveyard for that player to ignore this effect until end of turn\.?$/.test(at.trim())) return { kind: 'read_elsewhere' };
   // t326 (Ground Seal): "Cards in graveyards can't be the targets of spells or abilities": effects.js gyTargetBan (chosen, legalTarget)
   if (k === 'cant_be_targeted' && /^cards in graveyards can'?t be the targets of spells or abilities\.?$/.test(at.trim())) return { kind: 'read_elsewhere' };
   // c5c34c (Spellbane Centaur): "Creatures you control can't be the targets of blue spells or abilities from blue sources": effects.js cardTgtBlocks (ctlTgtBan)

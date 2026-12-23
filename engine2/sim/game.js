@@ -182,6 +182,11 @@ function grantStatic(ch, rd, src, g) {
     const cp = rd.protChosenPlayer && src && src.chosenPlayer, cpName = cp ? (cp.game ? cp.game.name : cp.name) : null;
     const q = rd.protChosenPlayer ? (cpName ? 'from seat:' + cpName : null) : rd.protChosenCreatureType ? (src && src.chosenType ? 'from ' + plural(String(src.chosenType).toLowerCase()) : null) : rd.protChosenType ? (src && src.chosenCardType ? 'from ' + TYPE_PLURAL[src.chosenCardType] : null) : rd.protChoose ? (src && src.chosenColor ? 'from ' + ({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[src.chosenColor] : null) : rd.prot;
     if (q) { (ch.prot = ch.prot || []).push(q); (ch.protSrc = ch.protSrc || [])[ch.prot.length - 1] = src; }
+    // c5c34c (Escaped Shapeshifter, read/grant_keyword.js protMirrorOpp): from each color an opponent's creature not of that name has protection from
+    if (rd.protMirrorOpp && g && g.table && !grantStatic.inMirror) { grantStatic.inMirror = true; try { const me = (src && src.home) || g;
+      for (const h of g.table.games.filter(x => x !== me && !x.eliminated)) for (const o of h.bf) if (o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o) && String(o.def.name).toLowerCase() !== rd.protMirrorOpp)
+        for (const pq of F.protColors(h, o).map(c => 'from ' + c)) if (!(ch.prot || []).includes(pq)) { (ch.prot = ch.prot || []).push(pq); (ch.protSrc = ch.protSrc || [])[ch.prot.length - 1] = src; }
+    } finally { grantStatic.inMirror = false; } }
     // T326 (Mirror Golem, read/grant_keyword.js protImprintTypes): from each card type of the card its imprint exiled (none: nothing)
     if (rd.protImprintTypes && src && src.imprinted && src.imprinted.def) for (const t of src.imprinted.def.types || []) { const tp = TYPE_PLURAL[t]; if (tp) { (ch.prot = ch.prot || []).push('from ' + tp); (ch.protSrc = ch.protSrc || [])[ch.prot.length - 1] = src; } }
   }
@@ -234,6 +239,14 @@ function wordPilot(base, ctl) {
   return p;
 }
 
+/** c5c34c (Lost in Thought): N of "Its controller may exile N cards from their graveyard for that player to ignore this effect until end of turn", else 0. */
+function ignoreGyOf(d) {
+  if (!d) return 0; if (d._ignoreGy !== undefined) return d._ignoreGy;
+  const m = /\bits controller may exile (two|three|four|\d+) cards from their graveyard for that player to ignore this effect until end of turn\b/i.exec(String(d.text || ''));
+  const v = m ? ({ two: 2, three: 3, four: 4 }[m[1].toLowerCase()] || +m[1]) : 0;
+  try { Object.defineProperty(d, '_ignoreGy', { value: v, enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
+  return v;
+}
 class Game {
   // CR 722 (T42): "You control target player during that player's next turn" (Mindslaver). While this seat's turn is controlled
   // (Table#_ctlTurn sets turnCtl = { by }), every decision the engine hands this seat's pilot is made by the controller's
@@ -378,6 +391,7 @@ class Game {
     if (obj.neutered || (rec.minLevel && (obj.level || 1) < rec.minLevel)) return false;
     // e2 (the Cases, 719): the solve trigger only while unsolved; a "Solved — …" line only once solved (719.3c)
     if (rec.caseSolve && obj.solved) return false;
+    if (obj.ignoreKey && rec.a && rec.a.kind === 'static' && obj.ignoreKey === (this.table ? this.table.turnId() : this.turnKey) && ignoreGyOf(obj.def)) return false;   // c5c34c (Lost in Thought: Game#ignorePays)
     // T326 (Skyway Robber): "This creature escapes with \"Whenever …\"" (702.138c): the quoted ability only on a permanent that escaped
     if (rec.a && /^this [a-z]+ escapes with "/i.test(String(rec.a.text || '').trim()) && !obj.escaped) return false;
     if (!obj.solved && rec.a && /^solved —/i.test(String(rec.a.text || '').trim())) return false;
@@ -1765,7 +1779,7 @@ class Game {
     // P31e: each card leaving a graveyard is heard (read/trigger_leaves_graveyard.js): the cards that leave between two settles are one batch (603.2c)
     // (e2 Amzu: every card of one batch on one list, shared by the batch's events: "among those cards")
     if (from === 'graveyard' && to !== 'graveyard') { const gk = (this.table ? this.table.settleSeq || 0 : 0) + ':' + (this.table ? this.table.turnId() : this.turnKey); if (!this._glBatch || this._glBatch.key !== gk) this._glBatch = { key: gk, list: [] }; this._glBatch.list.push(obj); this.emit('leaves_gy', { obj, to, gyBatch: gk, gyList: this._glBatch.list }); }
-    if (from === 'battlefield') { const real = obj.def; if (fdLeft || blankLeft || backLeft) obj.def = fdLeft || blankLeft || backLeft; const died = to === 'graveyard' || (to === 'command' && askedTo === 'graveyard'); if (died) this.emit('dies', { obj }); this.emit('ltb', { obj, to, died });   // a commander put into the command zone instead of a graveyard still died (903.9a)
+    if (from === 'battlefield') { const real = obj.def; if (fdLeft || blankLeft || backLeft) obj.def = fdLeft || blankLeft || backLeft; const died = to === 'graveyard' || (to === 'command' && askedTo === 'graveyard'); if (died) this.emit('dies', { obj }); if (died && obj.fwDraw && obj.fwDraw.key === (this.table ? this.table.turnId() : this.turnKey)) { const w = obj.fwDraw.g; obj.fwDraw = null; w.note(`    ${obj.def.name} fought this way and died: ${w.name} draws a card`); w.draw(1); }   /* c5c34c (T'Pring, Never Parted: effects.js fight rd.diesDraw) */ this.emit('ltb', { obj, to, died });   // a commander put into the command zone instead of a graveyard still died (903.9a)
       if (fdLeft || blankLeft || backLeft) obj.def = real; if (transformedLeft) { obj.def = transformedLeft; obj.transformedDef = null; } }
     // A permanent that returns is a new object: what was attached to it before no longer sees it (Kaya's Ghostform returned it once).
     if (to === 'battlefield' && opts.attachTo) obj.attachedTo = opts.attachTo;                  // an Aura or Equipment put onto the battlefield attached
@@ -2632,6 +2646,9 @@ class Game {
     // P31d: the cards one effect or cost discards together are one batch (Game#discardAll; "one or more cards"), numbered per turn
     const tk = this.table ? this.table.turnId() : this.turnKey;
     if (obj.zone === 'graveyard') obj.discardKey = tk;   // K6b: mayhem (702.191a) "if you discarded it this turn"
+    // c5c34c (Pure Intentions, effects.js 'opp_discard_turn'): "Whenever a spell or ability an opponent controls causes you to discard cards this
+    // turn, return those cards from your graveyard to your hand"
+    if (by && by !== this && obj.zone === 'graveyard' && this.oppDiscardBack && this.oppDiscardBack.key === tk) { this.move(obj, 'hand'); this.note(`    ${obj.def.name} returns to the hand (Pure Intentions)`); }
     if (!this.dTurn || this.dTurn.key !== tk) this.dTurn = { key: tk, batches: 0, cycles: 0 };
     let dBatch = this.dBatchOpen;
     if (!dBatch) dBatch = { objs: [], nth: ++this.dTurn.batches };
@@ -10742,6 +10759,7 @@ class Game {
       case 'x_self_ctr': X({ xSelfCtr: p.kind }); break;   // c5c34c (Voodoo Doll)
       case 'x_opp_hand': X({ xOppHand: true }); break;   // c5c34c (Bargaining Table)
       case 'mana_per_counter': break;   // c5c34c (Skeleton Scavengers): added to the generic cost below
+      case 'life_ctr': { const n = p.n * (((obj.counters || {})[p.kind]) || 0); if (this.you.life < n || (n > 0 && this.lifeFrozen()) || (!this.isHuman && n > 0 && this.you.life <= n + 10)) return null; X({ life: n }); break; }   // c5c34c (Tornado)
       case 'life_hand': { const n = this.you.hand.length; if (this.you.life < n || (n > 0 && this.lifeFrozen()) || (!this.isHuman && n > 0 && this.you.life <= n + 10)) return null; X({ life: n }); break; }   // c5c34c (Hand of Vecna's equip)
       case 'return_own': {
         // "Return a land you control to its owner's hand" (Meloku), "Return a Forest you control …" (Quirion Ranger), "…an Elf" (Wirewood Symbiote).
@@ -13131,6 +13149,40 @@ class Game {
    * "Until your next turn" (611.2b) ends as this player's turn begins: what this player made (mod.by), on any player's
    * permanent, and older ones on its own permanents with no maker recorded. Undone as they end (a colour: Game#expireMods).
    */
+  /** "Until the end of your next upkeep" (Halfdane): a mod made in an earlier turn of this player's ends as this upkeep does. */
+  /** c5c34c (Cyclopean Tomb; effects.js remove_counter 'tomb_upkeep'): at this player's upkeep, each standing job takes the counters off one
+   *  land its permanent put them onto (and that one is done); the AI takes its own lands first. */
+  ignorePays() {   // c5c34c (Lost in Thought): an Aura on this player's creature whose controller "may exile N cards from their graveyard to ignore this effect until end of turn"
+    const T = this.table, k = T ? T.turnId() : this.turnKey;
+    for (const au of (T ? T.games.filter(h => !h.eliminated) : [this]).flatMap(h => h.bf)) {
+      const n = au.zone === 'battlefield' && !au.phasedOut && au.attachedTo && this.bf.includes(au.attachedTo) ? ignoreGyOf(au.def) : 0;
+      if (!n || au.ignoreKey === k || this.you.graveyard.length < n) continue;
+      const c = au.attachedTo, ask = `exile ${n} cards from your graveyard to ignore ${au.def.name} until end of turn`;
+      const yes = this.isHuman && this.pilot.chooseMay ? !!this.pilot.chooseMay(this, { src: au }, ask) : this.isCreature(c) && (this.chars(c).power || 0) >= 2;
+      if (!yes) continue;
+      const val = o => (this.pilot.cardValue ? this.pilot.cardValue(this, o) : 1) || 0;
+      const pk = this.isHuman && this.pilot.chooseCards ? [].concat(this.pilot.chooseCards(this, this.you.graveyard.slice(), n, 'exile', ask) || []).filter(o => this.you.graveyard.includes(o)).slice(0, n) : this.you.graveyard.slice().sort((x, y) => val(x) - val(y)).slice(0, n);
+      if (pk.length < n) continue;
+      for (const o of pk) this.move(o, 'exile');
+      au.ignoreKey = k; this.dirty(); this.note(`    exiles ${pk.map(o => o.def.name).join(', ')}: ${au.def.name} is ignored until end of turn`);
+    }
+  }
+  tombUpkeep() {
+    for (const j of this.tombJobs || []) {
+      const all = (this.table ? this.table.games.filter(h => !h.eliminated) : [this]).flatMap(h => h.bf);
+      const cs = all.filter(o => o.zone === 'battlefield' && ((o.counters || {})[j.kind] || 0) > 0 && (o.mireBy || []).includes(j.sid) && !(o.mireOff || []).includes(j.sid));
+      if (!cs.length) continue;
+      const pk = this.isHuman && this.pilot.chooseCards ? ([].concat(this.pilot.chooseCards(this, cs.slice(), 1, 'remove_counters', `${j.name}: remove all ${j.kind} counters from a land`) || []).find(o => cs.includes(o)) || cs[0])
+        : (cs.find(o => !this.isForeign(o)) || cs[0]);
+      const h = pk.home || this; h.addCounter(pk, j.kind, -((pk.counters || {})[j.kind] || 0)); pk.mireOff = (pk.mireOff || []).concat(j.sid);
+      this.note(`    ${j.name}: all ${j.kind} counters removed from ${pk.def.name}`);
+    }
+  }
+  endUpkeepMods() {
+    const k = this.turnSeq || 0; let any = false;
+    for (const o of this.bf) if (o.mods && o.mods.some(m => m.until === 'next_upkeep_end' && (m.s0 || 0) < k)) { this.expireMods(o, m => m.until === 'next_upkeep_end' && (m.s0 || 0) < k); any = true; }
+    if (any) this.dirty();
+  }
   endNextTurnMods() {
     if (this.youHexproof === 'next') this.youHexproof = null;            // "until your next turn" (Blossoming Calm)
     if (this.youShroud === 'next') this.youShroud = null;
@@ -13226,6 +13278,9 @@ class Game {
     if (this.atUpkeep && this.atUpkeep.length) this.runAt(this.atUpkeep);        // "…at the beginning of the next upkeep"
     if (this.table && this.table.nextUpkeep.length) this.runAt(this.table.nextUpkeep);
     this.flush();
+    this.endUpkeepMods();   // c5c34c (Halfdane): "until the end of your next upkeep"
+    if (this.tombJobs && this.tombJobs.length) this.tombUpkeep();   // c5c34c (Cyclopean Tomb)
+    this.ignorePays();   // c5c34c (Lost in Thought)
     this._phase('draw');
     // "Skip your draw step."
     if (this.skipsStep('draw')) this.note('draw step skipped');
@@ -13391,6 +13446,9 @@ class Game {
     if (this.atUpkeep && this.atUpkeep.length) this.runAt(this.atUpkeep);
     if (this.table && this.table.nextUpkeep.length) this.runAt(this.table.nextUpkeep);
     this.flush();
+    this.endUpkeepMods();   // c5c34c (Halfdane): "until the end of your next upkeep"
+    if (this.tombJobs && this.tombJobs.length) this.tombUpkeep();   // c5c34c (Cyclopean Tomb)
+    this.ignorePays();   // c5c34c (Lost in Thought)
     if (this.over) return;
     this._phase('draw');
     if (this.skipsStep('draw')) this.note('draw step skipped');

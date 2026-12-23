@@ -291,6 +291,8 @@ function readSentence(s0, rest) {
   /* c5c34c (Cloak of Confusion): "you may have it assign no combat damage this turn": the trigger's creature assigns none (the may is
      the effect's own, read/may.js; "If you do" follows) */
   s = s.replace(/^you may have it assign no combat damage this turn$/, 'it assigns no combat damage this turn');
+  /* c5c34c (Farrel's Mantle): "the attacking creature assigns no combat damage this turn" in an attack trigger: the trigger's creature, as "it" */
+  s = s.replace(/^the attacking creature assigns no combat damage this turn$/, 'it assigns no combat damage this turn');
   const out = { amount: 'all', pool: false, once: false, combat: null, to: { k: 'any' }, from: null, both: false, redirect: null, then: null, cond: null, dur: 'static' };
   let m;
   const turn = /\bthis turn\b/.test(s) || /^until end of turn, /.test(s);

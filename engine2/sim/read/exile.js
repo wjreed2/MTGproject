@@ -176,6 +176,15 @@ function read(e, a, def, cl) {
     return rd;
   }
   classify(e, rd, words, at, def, a);
+  /* c5c34c (Scalpelexis): "that player exiles the top four cards of their library. If two or more of those cards have the same name, repeat
+     this process.": the repeat is this exile's (effects.js exile rd.repeatDupName); the branch after it is its words (rdBy) */
+  if (rd.form === 'library' && /^that player exiles the top (?:two|three|four|five|\d+) cards of their library$/.test(words) && /\bif two or more of those cards have the same name, repeat this process\.?$/.test(lc(at || '').trim())) {
+    const L = (a && Array.isArray(a.effects)) ? a.effects : [], br = L[L.indexOf(e) + 1];
+    if (br && br.op === 'branch' && br.condition && /^if two or more of those cards have the same name$/i.test(String(br.condition.text || '').trim()) && (br.sub || []).length === 1 && /^repeat this process\.?$/i.test(String(br.sub[0].text || '').trim())) {
+      rd.repeatDupName = true;
+      for (const x of [br, br.sub[0]]) try { Object.defineProperty(x, 'rdBy', { value: 'exile', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
+    }
+  }
   if (ux && rd.form === 'it') { rd.it = 'aim_prev'; delete rd.anaphor; }   // (T326 Meticulous Excavation: the return's target, effects.js)
   // T326 (Disorienting Choice): "For each opponent, choose up to one target … that player controls. For each permanent chosen this
   // way, its controller may exile it": each target's controller decides (effects.js exile rd.ctlMay)

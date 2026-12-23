@@ -137,6 +137,9 @@ function read(e, a, def, cl) {
   // (effects.js runList unlessPick), the destroy the permanent itself
   { const uq = !ownDestroys && /^(destroy this (?:creature|enchantment|artifact|permanent)) unless you sacrifice (?:an?|one|two|three) [a-z]+$/.exec(lc(cl || '').trim().replace(/\.$/, '')); if (uq && e.condition && require('./branch').unlessPick(e.condition.text)) cl = uq[1]; }
   { const sq = !ownDestroys && /^(destroy this creature) unless you pay (?:\{[^}]+\})+$/.exec(lc(cl || '').trim().replace(/\.$/, '')); if (sq && /^unless you pay /.test(lc(e.condition && e.condition.text))) cl = sq[1]; }
+  /* c5c34c (Tornado): "Destroy target permanent and put a velocity counter on this enchantment": the counter is the data's put_counter beside it */
+  { const pq = !ownDestroys && /^(destroy target [a-z ]+?) and put an? ([a-z]+) counter on this (?:enchantment|creature|artifact|permanent)$/.exec(lc(cl || '').trim().replace(/\.$/, ''));
+    if (pq && ((a && a.effects) || []).some(x => x && x !== e && x.op === 'put_counter' && x.counter_kind === pq[2] && x.target && x.target.object && x.target.object.or_self)) cl = pq[1]; }
   const words = (ownDestroys ? own : lc(cl || own)).replace(/\.$/, '');
   const rd = { key, own, words, form: null };
   e.rd = rd;
@@ -411,6 +414,15 @@ function classify(e, rd, w0, at, def, a, own) {
       if (first && first.op === 'destroy' && first.target && first.target.object && (first.target.object.types || []).includes(om[1]) && first.condition && /^if its mana value is \d+ or less\.?$/i.test(String(first.condition.text || '').trim())) {
         rd.instead = true; rd.samePick = true; rd.ifMv = { op: '<=', n: +om[2] }; rd.anaphor = 'that'; rd.words = 'destroy that ' + om[1];
         return set('permanent'); } } }
+  /* c5c34c (Toxic Stench): "Target nonblack creature gets -1/-1 until end of turn. Threshold — If there are seven or more cards in your
+     graveyard, instead destroy that creature. It can't be regenerated.": the threshold branch acts on the pump's target instead of the pump
+     (runList's instead, samePick) */
+  if (w === 'instead destroy that creature') {
+    const br = a && (a.effects || []).find(b => b && b.op === 'branch' && Array.isArray(b.sub) && b.sub[0] === e);
+    const first = br && (a.effects || [])[(a.effects || []).indexOf(br) - 1];
+    if (br && br.condition && /^(?:threshold — )?if there are seven or more cards in your graveyard$/i.test(String(br.condition.text || '').trim()) && first && first.op === 'pump' && first.target && first.target.n_targets === 1) {
+      rd.instead = true; rd.samePick = true; rd.anaphor = 'that'; rd.words = 'destroy that creature';
+      return set('permanent'); } }
   // T326: "Destroy target nonblack creature if its toughness is less than or equal to the number of cards in your graveyard"
   // (Ghastly Demise), "… target artifact or enchantment if its mana value is less than or equal to the number of cards in your
   // hand" (Rending Vines): checked as it resolves (608.2b), the amount counted then (rd.ifStat; the data's condition is these words)

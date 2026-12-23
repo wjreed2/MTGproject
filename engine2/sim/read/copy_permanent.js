@@ -464,6 +464,11 @@ function read(e, a, def, where, ptext, prev, effs) {
   { const m = /^instead for each creature target opponent controls, create a token that[’']?s a copy of that creature, except (.+)$/.exec(t);
     if (m) { const ex = require('./create_token').exceptOf(m[1]); if (!ex || ex.unread) return unread('token copy for each: ' + t);
       rd.form = 'each'; rd.each = { type: 'creature', tp: true, except: ex }; return rd; } }
+  /* c5c34c (Dominion Infiltration): "Choose X target creatures your opponents control. For each of them, create a token that's a copy of
+     that creature, except it has changeling.": X targets chosen as it is cast, one copy of each still legal (effects.js each.xTargets) */
+  { const m = /^choose x target creatures your opponents control\. for each of them, create a token that[’']?s a copy of that creature, except (.+)$/.exec(t);
+    if (m) { const ex = require('./create_token').exceptOf(m[1]); if (!ex || ex.unread) return unread('token copy for each: ' + t);
+      rd.form = 'each'; rd.each = { type: 'creature', xTargets: true, ctl: 'opp', except: ex }; return rd; } }
   // ── "a copy of one of them" (Twilight Diviner) ──
   if (/\bcreate a token that'?s a copy of one of them\.?$/.test(t)) { rd.form = 'one_of_them'; return rd; }
   // ── "choose an artifact or creature you control. create a token that's a copy of it" (Season of Weaving): chosen as it
