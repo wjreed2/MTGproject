@@ -529,6 +529,8 @@ const READ = [
   // "unless you sacrifice two lands / return a land you control to its owner's hand / discard a land card / exile a card from your
   // graveyard" (unlessPick below): effects.js runList pays it or not before any evaluation; as a plain condition it holds (not paid)
   // e3 (Sea Troll: "Activate only if this creature blocked or was blocked by a blue creature this turn"): its block pairs this turn
+  // e3e415 (Spire Phantasm, Animus of Predation): what a draft paragraph noted (read/draft.js; CR 905): the sim drafts nothing, so never
+  [/^if (?:you guessed correctly for a card named|you removed an? [a-z ]+ from the draft with cards named) [a-z ,'~-]+$/, () => ({ k: 'draft_noted' })],
   [/^if (?:this creature|~) blocked or was blocked by an? (white|blue|black|red|green) creature this turn$/, m => ({ k: 'blk_col', colour: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]] })],
   [/^unless you sacrifice (two|three|four) (island|swamp|forest|mountain|plain)s$/, m => ({ k: 'self_atk_sac', n: num(m[1]), sub: m[2] })],
   [/^as long as you sacrifice (two|three|four) (island|swamp|forest|mountain|plain)s$/, m => ({ k: 'self_atk_sac', n: num(m[1]), sub: m[2], pos: true })],   // (its positive form, as Game#audit asks an "unless" restriction)   // c5c34c (Leviathan "can't attack unless you sacrifice two Islands": holds while they can't be paid; Table#payAttackTax sacrifices them)
@@ -2329,6 +2331,9 @@ function parse(def) {
       // condition for X, when an earlier effect of the same list has the ctl_kw condition (the same words mean another thing on
       // cards whose first condition is not that one: Animus of Predation)
       if (e.op === 'grant_keyword' && e.condition && i > 0) {
+        // e3e415 (Animus of Predation): after "If you removed a creature card with flying from the draft with cards named ~, this creature
+        // has flying.", each "The same is true for X" is that draft condition again (never true in a game)
+        if (/^the same is true for [a-z ]+\.?$/i.test(String(e.condition.text || '').trim()) && (x => x && x.condition && read(x.condition).k === 'draft_noted')(effs.slice(0, i).find(x => x && x.op === 'grant_keyword' && x.condition))) { e.condition = Object.assign({}, e.condition, { text: effs.slice(0, i).find(x => x && x.op === 'grant_keyword' && x.condition).condition.text }); delete e.condition.rd; }
         const sm = /^the same is true for ([a-z ]+?)\.?$/i.exec(String(e.condition.text || '').trim()), kw = lc(e.keyword || '').trim();
         if (sm && lc(sm[1]) === kw && effs.slice(0, i).some(x => x && x.op === 'grant_keyword' && x.condition && read(x.condition).k === 'ctl_kw') && readText('if a creature you control has ' + kw).k === 'ctl_kw') {
           e.condition = Object.assign({}, e.condition, { text: 'if a creature you control has ' + kw }); delete e.condition.rd;
@@ -2422,7 +2427,7 @@ function unlessPick(text) {
   }
   // c5 (Ovinomancer): "sacrifice it unless you return three basic lands you control to their owner's hand": that many (basic: up.basic)
   if ((m = /^unless you return (two|three|four|five) (basic )?([a-z]+) you control to their owner'?s hand$/.exec(t))) {
-    const k = kind(m[3]), n = NUM(m[1]); if (!k || !n || !k.type) return null;
+    const k = kind(m[3]), n = NUM(m[1]); if (!k || !n || !(k.type || k.sub)) return null;
     return Object.assign({ act: 'return', n, other: false, untapped: false, notSub: null, basic: !!m[2] }, k);
   }
   if ((m = /^unless you discard (a|an) (land|creature|artifact|instant|sorcery|enchantment) card$/.exec(t))) return { act: 'discard', n: 1, type: m[2] };

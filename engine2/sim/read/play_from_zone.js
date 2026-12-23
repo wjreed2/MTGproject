@@ -1480,7 +1480,10 @@ function staticOf(w, at, dt, def) {
 const WORD_CMD = /^look at target opponent's hand and choose a card from it\. you control that player until .+? finishes resolving\. the player plays that card if able\. while doing so, the player can activate mana abilities only if they're from lands that player controls and only if mana they produce is spent to activate other mana abilities of lands the player controls and\/or to play that card\. if the chosen card is cast as a spell, you control the player while that spell is resolving\.?$/;
 function read(e, a, def, nested) {
   if (e && e.rdBy === 'roll_die' && e.rd && e.rd.form === 'by') return e.rd;   // T326 (Priority Boarding: read/roll_die.js dieRevealPlay)
-  if (e && e.rdBy === 'search_library') return (e.rd = { form: 'by', by: 'search_library' });   // trip3 (Rootweaver Druid): the search's own puts (read/search_library.js gift_lands)
+  if (e && e.rdBy === 'search_library') return (e.rd = { form: 'by', by: 'search_library' });
+  // e3e415 (Aether Searcher): "You may cast it without paying its mana cost. …" after a search for a card with a name noted in a draft:
+  // no name was noted (read/draft.js; read/search_library.js find.draftNoted), so the search finds nothing and there is nothing to cast
+  if (e && e.op === 'play_from_zone' && /^you may cast it without paying its mana cost\b/i.test(String(e.text || '').trim()) && a && (a.effects || []).some(x => x && x.op === 'search_library' && require('./draft').noted(x.text))) return (e.rd = { form: 'by', by: 'draft' });   // trip3 (Rootweaver Druid): the search's own puts (read/search_library.js gift_lands)
   // trip3 (Xanathar, Guild Kingpin): "… choose target opponent. Until end of turn, … you may play the top card of their library, and you may
   // spend mana as though it were mana of any color to cast spells this way.": this turn, that player's top card, played as this player's
   // (Game#oppTopPlay: castFromOptions, playLand, the pilot's land and cast choices; live/legal.js)
