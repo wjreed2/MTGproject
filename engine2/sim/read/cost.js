@@ -117,7 +117,7 @@ function costX(k, body, ac, def) {
 const PAYS = new Set(['sacrifice', 'discard', 'pay_life', 'tap_untapped', 'exile_gy', 'return_hand', 'cost_x']);
 function payOf(ac, out, t) {
   if (out.kind === 'life_or_mana') return 'group';
-  if (out.kind === 'reveal' || out.kind === 'behold' || out.kind === 'blight' || out.kind === 'exile_bf' || out.kind === 'forage' || out.kind === 'waterbend' || out.kind === 'choose_type') return out.kind;
+  if (out.kind === 'reveal' || out.kind === 'behold' || out.kind === 'blight' || out.kind === 'exile_bf' || out.kind === 'process_opp' || out.kind === 'forage' || out.kind === 'waterbend' || out.kind === 'choose_type') return out.kind;
   if (PAYS.has(out.kind)) return out.kind;
   if (out.kind) return 'none';
   if (ac.kind === 'kicker' || /\byou may\b/i.test(t) || /^gift\b/i.test(t)) return 'none';
@@ -205,7 +205,8 @@ function readAdd(ac, t, def) {
   // T326: "artifacts and/or creatures" with a second cut for the ones sacrificed earlier this turn (Dargo, the Shipwrecker); a cut
   // written "{2} less for each …" (Awaken the Blood Avatar); a subtype with no cut, counted by the spell's own amount ("… plus 2
   // life for each Spirit sacrificed this way", Devouring Greed: noCut, Game#cast obj.sacAnyDone)
-  { const sa = /^(?:as an additional cost to cast this spell, )?you may sacrifice any number of (nonland permanents|permanents|creatures|artifacts|artifacts and\/or creatures|[a-z]+s)\.?$/i.exec(t);
+  // (c5c34c Vicious Betrayal: "sacrifice any number of creatures" with no "you may": any number is zero or more, the same choice)
+  { const sa = /^(?:as an additional cost to cast this spell, )?(?:you may )?sacrifice any number of (nonland permanents|permanents|creatures|artifacts|artifacts and\/or creatures|[a-z]+s)\.?$/i.exec(t);
     const SAC_CUT = SAC_CUT_RE;
     const noun = sa ? sa[1].toLowerCase() : '';
     const known = /^(?:nonland permanents|permanents|creatures|artifacts|artifacts and\/or creatures)$/.test(noun);
@@ -272,6 +273,9 @@ function readAdd(ac, t, def) {
   // (trip3, Go Nuts!: the data's text "Teamwork 3 (optional): tap any number of creatures you control with total power 3 or more")
   { const to = /^teamwork (\d+) \(optional\): tap any number of (?:untapped )?creatures you control with total power (\d+) or more\.?$/i.exec(t.trim());
     if (to && to[1] === to[2]) return { kind: 'opt_kw', act: 'teamwork', n: +to[1] }; }
+  // (c5c34c, Heroic Teamwork: "Teamwork 3: you may tap any number of creatures you control with total power 3 or more")
+  { const tc = /^teamwork (\d+): you may tap any number of (?:untapped )?creatures you control with total power (\d+) or more\.?$/i.exec(t.trim());
+    if (tc && tc[1] === tc[2]) return { kind: 'opt_kw', act: 'teamwork', n: +tc[1] }; }
   // (c5c34c, Helicarrier Strike: "Teamwork 2 (optional: tap any number of creatures you control with total power 2 or more)")
   { const tp = /^teamwork (\d+) \(optional: tap any number of (?:untapped )?creatures you control with total power (\d+) or more\)\.?$/i.exec(t.trim());
     if (tp && tp[1] === tp[2]) return { kind: 'opt_kw', act: 'teamwork', n: +tp[1] }; }
@@ -288,6 +292,9 @@ function readAdd(ac, t, def) {
   // the power kept as they go (Game#cast obj.sacAnyPower)
   { const sm = /^(?:as an additional cost to cast this spell, )?sacrifice (any number of creatures|all creatures you control)\.?$/i.exec(t.trim());
     if (sm && def && /\bthe total power of the sacrificed creatures\b/i.test(String(def.text || ''))) return { kind: 'sac_any', types: ['creature'], noCut: true, all: /^all/i.test(sm[1]) }; }
+  // c5c34c (Processor Assault): "As an additional cost to cast this spell, put a card an opponent owns from exile into that player's
+  // graveyard.": a processor's cost on a spell (Game#castable / Game#cast processOppCands; the activated one is read/activated.js process_opp)
+  if (/^(?:as an additional cost to cast this spell, )?put a card an opponent owns from exile into that player'?s graveyard\.?$/i.test(t.trim())) return { kind: 'process_opp', n: 1 };
   // T326: "As an additional cost to cast this spell, exile a creature you control." (Soul Exchange, Fear of Abduction): exiled as it
   // is cast (601.2h; Game#cast obj.exiledFor), linked to this card (607.2a: "each card exiled with it")
   { const xb = /^(?:as an additional cost to cast this spell, )?exile an? (creature|artifact|enchantment|permanent) you control\.?$/i.exec(t.trim());

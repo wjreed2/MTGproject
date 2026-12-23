@@ -204,6 +204,10 @@ function read(e, a, def) {
     if (a && a.kind === 'triggered' && a.trigger && /^(?:attack|block|attack_or_block|attacks_or_blocks)$/.test(String(a.trigger.event || '')) && a.trigger.subject && a.trigger.subject.or_self && !e.rdSelfCombat) Object.defineProperty(e, 'rdSelfCombat', { value: true, enumerable: false, configurable: true, writable: true });   // (T326 Clockwork Beetle)
     if (a && a.kind === 'triggered' && /^at the beginning of the upkeep of enchanted creature's controller, /.test(lc(a.text || '')) && !e.rdHost) Object.defineProperty(e, 'rdHost', { value: true, enumerable: false });
     let own = PD.norm(e.text || '', def).replace(/\.$/, '').trim();
+    // c5c34c (Ebon Praetor): the data gave the removal the ability's timing sentence ("Activate only during your upkeep …", read/activated.js):
+    // no words of its own, so the ability's "remove" sentence
+    if (/^activate only\b/.test(own) && a && a.kind === 'activated') own = '';
+    if (/^only the controller of the enchanted creature may activate this ability\.?$/.test(own) && a && a.kind === 'activated') own = '';   // c5c34c (Merseine: read/any_activate.js)
     // c5 (Clockwork Vorrac): the data keeps only "at end of combat" of the Beetle's sentence: the whole clause from the ability's words
     if (own === 'at end of combat' && e.rdSelfCombat) { const fm = /\b(remove an? [+-]\d\/[+-]\d counter from (?:it|~|this creature) at end of combat)\.?$/.exec(lc(a.text || '')); if (fm) own = fm[1]; }
     if (/^(?:you may )?move any number of \+1\/\+1 counters from ~$/.test(own) && e.target && e.target.object && e.target.object.or_self) rd = { form: 'move_any' };

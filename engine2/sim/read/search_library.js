@@ -849,6 +849,7 @@ function read(e, a, def, done) {
         if (hp) { rd.sameRef = 'handPick'; rd.handPick = { nonland: hp[2] === 'nonland card', notBasicLand: hp[2] === 'card other than a basic land card' }; }
         // T326 (Infernal Tutor): "Reveal a card from your hand." just before: the searcher picks and reveals one of their own hand
         else if (rv && /^reveal a card from your hand\.?$/i.test(String(rv.text || '').trim())) rd.sameRef = 'ownReveal';
+        else if (rv && /^reveal a creature card in your hand\. search your library for a card with the same name as that card\b/i.test(String(rv.text || at || '').replace(/^[^:]*:\s*/, '').trim())) { rd.sameRef = 'ownReveal'; rd.ownRevealKind = 'creature'; }   // c5c34c (Assembly Hall): a creature card of it
         else rd.unread = 'search qualifier: with the same name as that card (no record of that card)';
       }
     }

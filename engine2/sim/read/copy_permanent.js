@@ -459,6 +459,11 @@ function read(e, a, def, where, ptext, prev, effs) {
   { const m = /^for each (creature|artifact|permanent) target (player|opponent) controls, create a token that[’']?s a copy of that \1$/.exec(t);
     if (m) { if ((e.target && e.target.who) !== 'target_' + m[2]) return unread('token copy for each: ' + t);
       rd.form = 'each'; rd.each = { type: m[1], tp: true }; return rd; } }
+  // c5c34c (Mirror Universe Intrusion): "If this spell was kicked, instead for each creature target opponent controls, create a token that's
+  // a copy of that creature, except it has menace.": the kicked branch (read/branch.js paid), each with the exception (effects.js exceptDef)
+  { const m = /^instead for each creature target opponent controls, create a token that[’']?s a copy of that creature, except (.+)$/.exec(t);
+    if (m) { const ex = require('./create_token').exceptOf(m[1]); if (!ex || ex.unread) return unread('token copy for each: ' + t);
+      rd.form = 'each'; rd.each = { type: 'creature', tp: true, except: ex }; return rd; } }
   // ── "a copy of one of them" (Twilight Diviner) ──
   if (/\bcreate a token that'?s a copy of one of them\.?$/.test(t)) { rd.form = 'one_of_them'; return rd; }
   // ── "choose an artifact or creature you control. create a token that's a copy of it" (Season of Weaving): chosen as it

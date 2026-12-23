@@ -185,14 +185,14 @@ function interpretText(text) {
         // same resolution has just destroyed still counts)
         const rc = (g.table || g).runCtx, h = o.attachedTo || (o.lastHost && rc && (rc.died || []).includes(o.lastHost) ? o.lastHost : null);
         if (!h || (h.zone !== 'battlefield' && !(rc && (rc.died || []).includes(h)))) return false; const hg = h.home || g; return t === 'permanent' ? true : t === 'creature' ? hg.isCreature(h) : t === 'land' ? (h.def.isLand || (hg.isLandObj && hg.isLandObj(h))) : h.def.types.has(t); }); } }
-    // Blocks (509): "blocking or blocked by this creature" (Cromat, Abu Ja'far, Kjeldoran Frostbeast: now, in this combat),
+    // Blocks (509): "blocking or blocked by this creature" (Cromat, Abu Ja'far, Kjeldoran Frostbeast: now, in this combat; c5c34c Sworn Defender: "being blocked"),
     // "that blocked or was blocked by <it / a legendary creature> this turn" (You Cannot Pass!, Gaze of the Gorgon), "that
     // blocked or was blocked this turn" (Heat Stroke): the block pairs Game#dispatchBlocks keeps on each creature (o.blkWith)
     const paired = (g, o) => (o.blkWith && o.blkWith.key === turnOf(g) ? [...o.blkWith.set] : []);
     const inCombat = (g, o) => !!o.attacking || (!!o.blocking && !!g.table && !!g.table.active && o.blocking === g.table.active.turnKey && !!g.table.active.combat);
-    { const bm = /\b(?:that |which )?(blocking or blocked by|blocked or (?:was|were) blocked by) (this creature|it|~|a legendary creature|[a-z][a-z' ,-]*?)( this turn)?$/.exec(rest);
+    { const bm = /\b(?:that |which )?(blocking or (?:being )?blocked by|blocked or (?:was|were) blocked by) (this creature|it|~|a legendary creature|[a-z][a-z' ,-]*?)( this turn)?$/.exec(rest);
       if (bm) { const now = /^blocking/.test(bm[1]), who = bm[2];
-        eat(/\b(?:that |which )?(?:blocking or blocked by|blocked or (?:was|were) blocked by) (?:this creature|it|~|a legendary creature|[a-z][a-z' ,-]*?)(?: this turn)?$/g, (g, o, src) => {
+        eat(/\b(?:that |which )?(?:blocking or (?:being )?blocked by|blocked or (?:was|were) blocked by) (?:this creature|it|~|a legendary creature|[a-z][a-z' ,-]*?)(?: this turn)?$/g, (g, o, src) => {
           if (now && !inCombat(g, o)) return false;
           // a name: the source's own (Cromat); any other name is not read
           // trip3 (Time to Reflect): "a Zombie": a creature of that subtype
@@ -1656,7 +1656,8 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'votes') { const V = ctx && ctx.votes; return V ? (V.counts[r.opt] || 0) : null; }   // T69: the ability's own vote (effects.js runVote)   // P35b: 700.8
   // P35b: "for each creature destroyed this way": what the step before it really removed (ctx.removedAll), of that noun
   // (T326: "for each creature sacrificed this way" after a forced sacrifice, Gluttonous Hellkite: what it took, ctx.sacrificedAll)
-  if (r.what === 'count' && r.count === 'step' && r.step === 'removed') { const pool = ctx && (ctx.removedAll || (r.verb === 'sacrificed' ? ctx.sacrificedAll : null)); if (!pool) return null; return pool.filter(o => !(r.verb === 'died' && o.zone !== 'graveyard')).filter(o => r.noun === 'permanent' || (r.noun === 'nonland permanent' ? !o.def.isLand : r.noun === 'creature' ? (o.def.isCreature || (o.lki && o.lki.types && o.lki.types.includes && o.lki.types.includes('creature'))) : o.def.types.has(r.noun))).length; }
+  // (c5c34c Vicious Betrayal: none taken by a step, but the spell's own "sacrifice any number" cost: Game#cast obj.sacAnyDone)
+  if (r.what === 'count' && r.count === 'step' && r.step === 'removed') { const pool = ctx && (ctx.removedAll || (r.verb === 'sacrificed' ? ctx.sacrificedAll : null)); if (!pool && r.verb === 'sacrificed' && src && src.sacAnyDone != null) return src.sacAnyDone; if (!pool) return null; return pool.filter(o => !(r.verb === 'died' && o.zone !== 'graveyard')).filter(o => r.noun === 'permanent' || (r.noun === 'nonland permanent' ? !o.def.isLand : r.noun === 'creature' ? (o.def.isCreature || (o.lki && o.lki.types && o.lki.types.includes && o.lki.types.includes('creature'))) : o.def.types.has(r.noun))).length; }
   if (r.what === 'fixed' && (r.upTo || r.energy || r.ticket || r.counterWords || r.typeWords || r.grouped)) return r.value;   // (T76 typeWords: Jeweled Amulet's type filed as the amount)
     // (T47 counterWords: 'a +1/+1 counter')
   if (r.what === 'count' && r.count === 'turn') return turnTally(g, r, ctx);   // P35d
@@ -2409,6 +2410,8 @@ function quantity0(g, n, ctx, dflt) {
   // sac_any picks (Game#cast obj.sacAnyDone; read/amount.js gives the "2 plus 2 life" around it)
   // T326 (Monstrous Emergence): "the power of the creature you chose or the card you revealed": the creature its behold cost
   // took (Game#cast obj.beheldPower, as it was then); none chosen yet (a spell not cast): none
+  // c5c34c (Shapeshifter, read/set_pt.js cda): the number its choices kept on it (none chosen: 0)
+  if (/^(?:7 minus )?the last chosen number$/.test(f.trim()) && src) { const v = Number.isFinite(src.chosenNumber) ? src.chosenNumber : 0; return /^7 minus /.test(f.trim()) ? 7 - v : v; }
   if (/^(?:x, where x is )?(?:the )?power of (?:the creature you chose or the card you revealed|the chosen creature or card)$/.test(f.trim()) && src && src.def) return src.beheldPower != null ? Math.max(0, src.beheldPower) : 0;
   { const sacAnyLine = () => !!(src && src.def && (src.def.additional || []).some(x => require('./read/cost').additional(x, src.def).kind === 'sac_any'));   // (none recorded: none sacrificed)
     if (/^for each [a-z]+ sacrificed this way$/.test(f.trim()) && src && (src.sacAnyDone != null || sacAnyLine())) return src.sacAnyDone || 0;

@@ -166,6 +166,9 @@ function classify(e, rd, w0, at, def, a, own) {
   if (/^destroy all other permanents with that name(?:\. they can'?t be regenerated)?$/.test(w) && a && a.trigger && a.trigger.event === 'etb') return set('evt_name_others', { noRegen: /can'?t be regenerated/.test(w) || !!rd.noRegen });
   // c5 (Aggression): "… destroy that creature if it didn't attack this turn." with the trigger's own condition saying so (read/branch.js
   // it_attacked): the trailing words are that condition's
+  // c5c34c (Voodoo Doll): "destroy this artifact and it deals damage to you equal to the number of pin counters on it": the damage is the
+  // ability's own damage record (read/damage.js), this is the destroy
+  if (/^destroy this artifact and it deals damage to you equal to the number of [a-z]+ counters on it$/.test(w) && a && listOf(a.effects, []).some(x => x && x !== e && x.op === 'damage')) w = 'destroy this artifact';
   if (/ if it didn'?t attack this turn$/.test(w) && a && a.trigger && a.trigger.condition && /^if it didn'?t attack this turn$/i.test(String(a.trigger.condition.text || '').trim())) w = w.replace(/ if it didn'?t attack this turn$/, '');
   // c5 (Nettling Imp): "Destroy it at the beginning of the next end step if it didn't attack this turn.": the target the choice before
   // it named, destroyed then unless it attacked this turn (effects.js 'later' ifNotAttacked)

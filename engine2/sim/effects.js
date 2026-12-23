@@ -6742,6 +6742,18 @@ const OPS = {
       ctx.last = tapped;
       return tapped.length > 0;
     }
+    if (rd.form === 'blockers_of_aim') {   // c5c34c (Feint, read/tap.js): the target attacker (the AI: its own blocked one with the most blockers)
+      const all = () => g.bf.concat(g.foreignBf());
+      const blockersOf = o => all().filter(b => b.zone === 'battlefield' && b.blocking && (b.blockingAtts || []).includes(o));
+      const [at] = chosen(g, e, ctx, () => { const cs = all().filter(o => o.attacking && (o.home || g).isCreature(o) && legalTarget(g, o, ctx)); const own = cs.filter(o => !g.isForeign(o) && blockersOf(o).length); const pick = (own.length ? own : cs).sort((p, q) => blockersOf(q).length - blockersOf(p).length)[0]; return pick ? [pick] : []; }) || [];
+      if (ctx.announcing) return false;
+      if (!at || at.zone !== 'battlefield' || !legalTarget(g, at, ctx)) return false;
+      const bs = blockersOf(at).filter(o => !o.tapped);
+      for (const o of bs) o.tapped = true;
+      for (const h of new Set(bs.map(o => o.home || g))) { h.dirty(); h.tappedNow(bs.filter(o => (o.home || g) === h)); }
+      if (bs.length) g.note(`    tap ${bs.map(o => o.def.name).join(', ')} (blocking ${at.def.name})`);
+      ctx.last = [at]; return true;
+    }
     let picks = tapPicks(g, e, ctx, rd, 'tap');
     if (ctx.announcing || !picks) return false;
     // c5 (Rhystic Deluge, read/tap.js ctlTax): each target's controller may pay to keep it untapped
@@ -8916,7 +8928,7 @@ const OPS = {
           if (!pk) { g.note(`    no card chosen from ${lib.name}'s hand: nothing to search for`); continue; }
           g.note(`    ${g.name} chooses ${pk.def.name} from ${lib.name}'s hand`); env.sameName = (pk.frontDef || pk.def).name;
         } else if (rd.sameRef === 'ownReveal') {   // T326 (Infernal Tutor): a card of the searcher's own hand, revealed; its name
-          const pool = g.you.hand.filter(o => o && o.def && o !== ctx.src);
+          const pool = g.you.hand.filter(o => o && o.def && o !== ctx.src && (!rd.ownRevealKind || o.def.types.has(rd.ownRevealKind)));   // (c5c34c Assembly Hall: ownRevealKind)
           const nm = o => (o.frontDef || o.def).name, inLib = o => g.you.library.some(x => (x.frontDef || x.def).name === nm(o));
           // the AI: one with a copy left in the library, the one it most wants to draw again; a person chooses
           const pk = !pool.length ? null : g.isHuman ? ((g.pilot.chooseFromHand ? g.pilot.chooseFromHand(g, g, pool, 1, { src: ctx.src, forName: true }) : pool.slice(0, 1)) || [])[0]
@@ -9152,6 +9164,22 @@ const OPS = {
       return true;
     }
     if (e.rd && e.rd.form === 'name_guess') return nameGuess(g, e, ctx);
+    if (e.rd && e.rd.form === 'reveal_one_exile') {   // c5c34c (Eye of Yawgmoth, read/reveal.js): reveal that many, one to hand, the rest exiled
+      if (ctx.announcing) return false;
+      const n = F.quantity(g, e.n, ctx, 0);
+      if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'reveal amount: ' + ((e.n && e.n.formula) || ''));
+      const top = g.you.library.slice(0, Math.max(0, n));
+      if (!top.length) { g.note('    reveals no cards'); return false; }
+      g.revealed && g.revealed(top, 'library');
+      const val = o => (g.pilot.priority ? g.pilot.priority(g, o) || 0 : 0) * 10 + (o.def.mv || 0);
+      let pick = g.isHuman && g.pilot.chooseCards ? [].concat(g.pilot.chooseCards(g, top.slice(), 1, 'hand', `${cardName(ctx)}: the card to put into your hand (the rest are exiled)`) || []).find(o => top.includes(o)) : null;
+      if (!pick) pick = top.slice().sort((x, y) => val(y) - val(x))[0];
+      g.note(`    reveals ${top.map(o => o.def.name).join(', ')}; ${pick.def.name} to hand, the rest exiled`);
+      g.move(pick, 'hand');
+      for (const o of top) if (o !== pick && o.zone === 'library') { g.move(o, 'exile'); if (o.zone === 'exile') o.faceDown = false; }
+      ctx.last = top.filter(o => o !== pick);
+      return true;
+    }
     if (e.rd && e.rd.form === 'psy_battle') {   // c5c34c (Psychic Battle; read/reveal.js)
       // each player reveals their top card (it stays there); the one with the greatest mana value alone may change the target or
       // targets of the spell or ability whose targets were chosen (the event's item, still on the stack: retargetAims / setRetarget);
@@ -14101,6 +14129,7 @@ const OPS = {
       if (those.length) g.note(`    all damage to ${those.map(o => o.def.name).join(', ')} this turn is prevented`);
       return those.length > 0;
     }
+    if (f.andBlockers && sh.fromObj) for (const b of g.bf.concat(g.foreignBf()).filter(o => o.blocking && (o.blockingAtts || []).includes(sh.fromObj))) PV.add(g, Object.assign({}, sh, { fromObj: b }));   // c5c34c (Feint): each creature blocking it too
     PV.add(g, sh); ctx.lastShield = sh; if (rd.form === 'shield' && sh.toObj && rd.to && rd.to.k === 'target') ctx.last = [sh.toObj];   // (e3 Elvish Healer: "if it's a green creature" after it: the creature shielded)
     const whom = sh.toObj ? ' to ' + sh.toObj.def.name : sh.toPl ? ' to ' + sh.toPl.name : t.k === 'you' ? ' to ' + g.name : '';
     const by = sh.fromObj && sh.fromObj.def ? ' from ' + sh.fromObj.def.name : '';
@@ -14856,7 +14885,7 @@ const OPS = {
     if (ctx.announcing) return false;
     // A choice made as the spell or ability resolves (608.2d): kept on ctx for the clauses after it, and on the source for its
     // filters ("of the chosen type", "with the chosen name"); a permanent's choice as it entered is not overwritten.
-    const src = ctx.src, keep = (k, v) => { ctx[k] = v; if (src && !(src.zone === 'battlefield' && src[k] != null && (RCH.enterChoices(src.def).length))) src[k] = v; };
+    const src = ctx.src, keep = (k, v) => { ctx[k] = v; if (src && !(src.zone === 'battlefield' && src[k] != null && (RCH.enterChoices(src.def).length) && !(k === 'chosenNumber' && /\bthe last chosen number\b/i.test(String(src.def.text || ''))))) src[k] = v; };   // (c5c34c Shapeshifter: "the last chosen number": a later choice replaces it)
     if (rd.kind === 'color') {
       const c = g.pilot.chooseColor ? g.pilot.chooseColor(g, src, Object.assign({}, ctx, { choice: rd })) : null;
       keep('chosenColor', /^[WUBRG]$/.test(c || '') && c !== rd.not ? c : 'WUBRG'.split('').find(x => x !== rd.not));
@@ -15210,6 +15239,7 @@ function restrictOnce(g, e, ctx, rd) {
       }
       // e3e415 (Comply): "… can't cast spells with the chosen name": the name this spell chose before it (ctx.chosenName, choose)
       else if (/^with the chosen name$/.test(String(f.text || '').toLowerCase().trim())) { if (!ctx.chosenName) return false; ban.name = ctx.chosenName; }
+      else if (rd.withLands && /^spells with the chosen name$/.test(String(f.text || '').toLowerCase().trim())) { if (!ctx.chosenName) return false; ban.name = ctx.chosenName; ban.lands = true; }   // c5c34c (Conjurer's Ban)
       // T326 (Living Breakthrough): "… with the same mana value as that spell": the spell this cast trigger is about (its mana value on the stack, 202.3e)
       if (/^with the same mana value as that spell$/.test(String(f.text || '').toLowerCase().trim())) {
         const L = ctx.evt && ctx.evt.castLog, sp = ctx.evt && ctx.evt.obj;
@@ -15426,6 +15456,17 @@ function setPT(g, e, ctx) {
     const h = src.home || g, tt = 1 + h.you.graveyard.filter(o => o.def.types.has('creature')).length;
     h.addMod(src, { setTou: tt, by: h });
     g.note(`    ${src.def.name}: base toughness ${tt}`); return true;
+  }
+  if (rd.form === 'sworn') {   // c5c34c (Sworn Defender, read/set_pt.js): power = the target's toughness minus 1, toughness = 1 plus its power, this turn
+    const src = ctx.src, T = g.table;
+    const cands = () => (T ? T.games : [g]).flatMap(h => h.bf).filter(o => o.zone === 'battlefield' && o !== src && (o.home || g).isCreature(o) && F.matches(g, { text: 'blocking or blocked by this creature' }, o, src) && legalTarget(g, o, ctx));
+    const pk = chosen(g, e, ctx, () => { const cs = cands(); return cs.length ? ((g.pilot.chooseEnemyTargets(g, cs, 1, 'pump', () => cs) || []).filter(x => cs.includes(x)).slice(0, 1)) : []; });
+    if (ctx.announcing) return false;
+    const o = (pk || [])[0];
+    if (!o || !cands().includes(o) || !src || src.zone !== 'battlefield') return false;
+    const c = (o.home || g).chars(o), pw = (c.toughness || 0) - 1, tt = 1 + (c.power || 0);
+    (src.home || g).addMod(src, { setPow: pw, setTou: tt, until: 'eot', by: src.home || g });
+    g.note(`    ${src.def.name}: ${pw}/${tt} until end of turn (from ${o.def.name})`); return true;
   }
   if (rd.form === 'tou_plus_blocker') {   // c5 (Sentinel, read/set_pt.js): base toughness 1 plus the target's power, indefinitely
     const src = ctx.src, T = g.table;
@@ -18231,7 +18272,7 @@ function copyPermanent(g, e, ctx) {
     // every copy is made from the permanents there as it resolves (the new tokens are not copied again)
     const srcs = seats.flatMap(h => h.bf.filter(o => (o.home || h) === h && fits(h, o)).map(o => ({ h: rd.each.byController ? h : g, o })));
     const made = [];
-    for (const { h, o } of srcs.slice(0, capOf(g, 'tokenCopies', 40))) { const d = copiableOf(o); for (let i = 0; i < h.tokenMultFor(d); i++) { const tk = h.createToken(d, {}); if (tk) { if (rd.haste) h.addMod(tk, { kw: 'haste', until: 'eot' }); made.push(tk); } } }
+    for (const { h, o } of srcs.slice(0, capOf(g, 'tokenCopies', 40))) { const d = rd.each.except ? exceptDef(copiableOf(o), rd.each.except, o, g) : copiableOf(o);   /* (c5c34c Mirror Universe Intrusion: each.except) */ for (let i = 0; i < h.tokenMultFor(d); i++) { const tk = h.createToken(d, {}); if (tk) { if (rd.haste) h.addMod(tk, { kw: 'haste', until: 'eot' }); made.push(tk); } } }
     if (made.length && rd.leave) later(g, ctx, rd.leave.when, () => { for (const tk of made) if (tk.zone === 'battlefield') (tk.home || g).move(tk, 'exile'); });
     if (made.length) g.note(`    ${made.length} token copies of ${tpH && tpH !== g ? tpH.name + "'s" : 'your'} ${k}s`);
     ctx.last = made; ctx.copyTokens = made.slice();
