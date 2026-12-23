@@ -267,7 +267,8 @@ function classify(e, rd, w0, a) {
       else if (/^it was kicked$/.test(t)) rd.onlyIf = { kicked: true };
       else if (/^it has the same mana value as the discarded card$/.test(t)) rd.onlyIf = { mvDiscarded: true };   // t326 (Hisoka, Minamo Sensei): the card the cost discarded (ctx.discarded; effects.js onlyIfWhy)   // e3 (Ertai's Trickery: effects.js onlyIfWhy)   // trip3 (Jaded Response: effects.js onlyIfWhy)
       else if (/^it has the same name as that card$/.test(t) && a && a.kind === 'activated' && /\bput a card exiled with (?:this \w+|~) into its owner'?s graveyard: /i.test(String(a.text || ''))) rd.onlyIf = { nameCostGy: true };   // e3e415 (Jester's Scepter): the exiled card the cost put into a graveyard (Game#activate ctx.costToGy; effects.js onlyIfWhy)
-      else if (/^no mana was spent to cast it$/.test(t)) rd.onlyIf = { noMana: true };   // c5 (Nix: effects.js onlyIfWhy, Game#cast obj.manaSpent)
+      else if (/^no mana was spent to cast it$/.test(t)) rd.onlyIf = { noMana: true };
+      else if (/^it would destroy a land you control$/.test(t)) rd.onlyIf = { destroysMyLand: true };   // t326 (Equinox: effects.js onlyIfWhy, the spell's destroy aimed at a land of yours or destroying all lands)   // c5 (Nix: effects.js onlyIfWhy, Game#cast obj.manaSpent)
       else return unread('if ' + t);
       if (!dataCond && lc(e.condition && e.condition.text).trim().replace(/[.,]$/, '') === 'if ' + t) rd.condRead = true;   // T326 batch 11: the data's condition is this check (runList leaves it to onlyIf)
       rest = rest.slice(0, c.index);

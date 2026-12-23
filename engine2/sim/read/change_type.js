@@ -656,6 +656,11 @@ function readAbility(a, def) {
     if (e.op === 'change_type' && a.kind === 'static' && /^its name and creature type are the last chosen name and creature type$/.test(lc(e.text || '').trim()) && /^equipped creature has [^.]*, and its name and creature type are the last chosen name and creature type\.?$/.test(lc(a.text).trim()) && def && ((def.replacements || []).some(r => r && r.a && /^as (?:this equipment|~) becomes attached to a creature, choose a creature card name and a creature type\.?$/i.test(String(r.a.text || '').trim())) || (def.abilities || []).some(b => b && b.kind === 'replacement' && /^as (?:this equipment|~) becomes attached to a creature, choose a creature card name and a creature type\.?$/i.test(String(b.text || '').trim())))) {
       put(e, { form: 'shape', scope: { k: 'host' }, dur: { k: 'static' }, sp: { named: '$name', subs: { set: ['$type'], kind: 'creature' }, chosen: 'src', harm: false, quoted: null }, _t: T }); continue;
     }
+    // t326 (Spy Kit): "Equipped creature gets +1/+1 and has all names of nonlegendary creature cards in addition to its name." (201.2b,
+    // 201.3): its host keeps its own name and matches any nonlegendary creature card's name too (layers.js sp.allNames, filter.js named)
+    if (e.op === 'change_type' && a.kind === 'static' && /^has all names of nonlegendary creature cards in addition to its name$/.test(lc(e.text || '').trim()) && /^equipped creature gets \+\d+\/\+\d+ and has all names of nonlegendary creature cards in addition to its name\.?$/.test(lc(a.text).trim())) {
+      put(e, { form: 'shape', scope: { k: 'host' }, dur: { k: 'static' }, sp: { allNames: true, harm: false, quoted: null }, _t: T }); continue;
+    }
     // c5c34c (Rukarumel, Biologist): "Slivers you control and nontoken creatures you control are the chosen type in addition to their other
     // creature types. The same is true for creature spells you control and creature cards you own that aren't on the battlefield.": the
     // Arcane Adaptation change (the chosen type, offBfChosen), its scope either of two groups (layers.js scope.either)

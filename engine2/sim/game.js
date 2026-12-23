@@ -1516,6 +1516,7 @@ class Game {
   move(obj, to, opts) {
     opts = opts || {};
     const from = obj.zone;
+    if (obj.spellDef0 && from === 'stack' && to !== 'stack') { obj.def = obj.spellDef0; obj.spellDef0 = null; }   // t326 (Vodalian Mystic: a spell's colour set on the stack, effects.js shapeOp)
     // T138: a card in ANOTHER player's library / graveyard / hand put onto this player's battlefield ("put … from among them onto
     // the battlefield under your control", Lonis): it leaves its owner's zone and enters here as that owner's card (Game#borrow's
     // stand-in, which goes home to its owner's zones when it leaves); before, it stayed in the owner's zone as well
@@ -11348,7 +11349,7 @@ class Game {
     }
     if (ex0 && ex0.energy) { this.you.pcounters.energy -= ex0.energy; this.note(`    pays ${ex0.energy} energy`); }
     if (ex0 && ex0.exileTop) { const top = this.you.library.slice(0, ex0.exileTop); this.note(`    exiles the top ${top.length === 1 ? 'card' : top.length + ' cards'} of the library`); for (const o of top) this.move(o, 'exile'); obj.costExiled = top; }   // (e3e415 Storm Elemental: "if the exiled card is …", filter.js exiledOf)
-    if (ex0 && ex0.mill) for (const o of this.you.library.slice(0, ex0.mill)) this.move(o, 'graveyard');
+    if (ex0 && ex0.mill) { const ms = this.you.library.slice(0, ex0.mill); for (const o of ms) this.move(o, 'graveyard'); obj.costMilled = ms; }   // (t326 Charmed Pendant: "the milled card's mana cost", read/add_mana.js 'milled_symbols')
     if (ex0 && ex0.roll) { const [r] = require('./effects').rollDiceN(this, 1, ex0.roll, { src: obj }); obj.costRoll = r; this.note(`    rolls a d${ex0.roll} for the cost: ${r}`); }   // e2 (Clay Golem: read/activated.js roll; "X is the result")
     if (ex0 && ex0.counterSelfKind) this.addCounter(obj, ex0.counterSelfKind, 1, { cost: true, by: this });
     for (let k = 0; ex0 && ex0.returnOwn && k < ex0.returnOwn.n; k++) {

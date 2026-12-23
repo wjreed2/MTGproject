@@ -308,6 +308,10 @@ function readAdd(ac, t, def) {
   // e3e415 (Liquid Fire): "As an additional cost to cast this spell, choose a number between 0 and 5.": the spell's X, chosen as it is
   // cast (Game#castable chooseN; the spell's "the chosen number" is X, read/amount.js minusX for "5 minus X")
   { const cn = /^(?:as an additional cost to cast this spell, )?choose a number between (\d+) and (\d+)\.?$/i.exec(t.trim()); if (cn) return { kind: 'choose_n', min: +cn[1], max: +cn[2], pay: 'none' }; }
+  // t326 (Soaring Stoneglider): "exile two cards from your graveyard or pay {1}{W}": Game addlGroups makes it a choice of the two
+  // (exile_from_graveyard or pay_mana; Game#castable / #cast pay whichever it can)
+  { const em = /^(?:as an additional cost to cast this spell, )?exile (a|one|two|three|four) cards? from your graveyard or pay ((?:\{[^}]+\})+)\.?$/i.exec(t.trim());
+    if (em && ac.kind === 'other') return { kind: 'exile_gy_or_mana', n: { a: 1, one: 1, two: 2, three: 3, four: 4 }[em[1].toLowerCase()], mana: em[2].toUpperCase(), pay: 'game' }; }
   if (/\byou may\b/i.test(t)) return { unread: 'optional additional cost: ' + t };
   if (ac.alt && ac.kind === 'pay_mana') return { kind: 'pay_mana' };                            // T27: the mana way of an "or" line (Game#castable plans it)
   const p = plainAdd(ac, t, def);

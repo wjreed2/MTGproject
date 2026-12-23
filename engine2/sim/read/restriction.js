@@ -885,6 +885,9 @@ function onResolution(e, at, ot, a) {
   // it resolves (effects.js lose_kw chooseOne)
   { const ch = /^loses your choice of (flying|first strike|trample|vigilance|reach|haste), (flying|first strike|trample|vigilance|reach|haste),? or (flying|first strike|trample|vigilance|reach|haste)(?: until end of turn)?\.?$/i.exec(String(t || ot || '').trim());
     if (ch) return { form: 'lose_kw', loseKw: [ch[1], ch[2], ch[3]].map(x => x.toLowerCase()), chooseOne: true }; }
+  // t326 (Phyrexian Splicer): "… target creature with the chosen ability loses it and another target creature gains it": one of the
+  // four, one the first target has (effects.js lose_kw chooseOne; ctx.splicedKw for the grant after it)
+  if (k === 'loses_abilities' && /^target creature with the chosen ability loses it$/i.test(String(t || '').trim()) && /^\{2\}, \{t\}, choose flying, first strike, trample, or shadow: until end of turn, target creature with the chosen ability loses it and another target creature gains it\.?$/i.test(String(at || '').trim())) return { form: 'lose_kw', loseKw: ['flying', 'first strike', 'trample', 'shadow'], chooseOne: true, splice: true };
   if (k === 'loses_abilities' || (k === 'other' && /^loses? /i.test(t))) {   /* (c5c34c Mist Dragon: "This creature loses flying.") */ const l = loseKws(t || ot, LOSE_RE); if (l) return { form: 'lose_kw', loseKw: l }; }
   if (k === 'must_attack' && /^attacks during its controller'?s next combat phase if able\.?$/i.test(t)) return { form: 'attack_next_combat' };
   // T18 (606.3): "You may activate the loyalty abilities of planeswalkers you control twice this turn rather than only once" (Urza
@@ -1235,6 +1238,8 @@ function read(e, a, def, where) {
   // T326 (Spatial Binding): "Until your next upkeep, target permanent can't phase out.": a mark on the target (Game#phaseOut refuses
   // it until this controller's next upkeep; effects.js restriction 'no_phase_out')
   if (/^until your next upkeep, target permanent can'?t phase out\.?$/i.test(String(e.text || at).trim()) || /^pay \d+ life: until your next upkeep, target permanent can'?t phase out\.?$/i.test(at.trim())) { rd.form = 'no_phase_out'; rd.binds = 'object'; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
+  // t326 (Ertai's Familiar: "{U}: Until your next upkeep, this creature can't phase out."): the same mark on the source itself (rd.selfMark)
+  if (/^(?:\{[^}]+\})+: until your next upkeep, this creature can'?t phase out\.?$/i.test(at.trim()) && /^until your next upkeep, this creature can'?t phase out\.?$/i.test(String(e.text || '').trim())) { rd.form = 'no_phase_out'; rd.binds = 'self'; rd.selfMark = true; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   // "This creature enters tapped" as a replacement (not "creatures your opponents control enter tapped"): Game#_entersTapped.
   rd.etSelf = /enters? (the battlefield )?tapped/.test(lc(at)) && !/\b(opponents?|players?) control enter/.test(lc(at)) && !othersEnterTapped(at);
   rd.freezeNext = e.restriction_kind === 'cant_untap' && !e.condition && untapsNot(at);
@@ -2470,6 +2475,9 @@ function otherCard(r, def) {
     if (def && def.cost && def.cost.x) return { form: 'x_min', xMin: 1 };
     // "Suspend X—{X}…. X can't be 0." (Aeon Chronicler): the suspend keyword's own (read/keyword.js xMin; Game#castable takes X ≥ 1)
     if (def && (def.alternative || []).some(a => a && a.name === 'suspend' && /\{x\}/i.test(a.cost || '') && /\bx can'?t be 0\b/i.test(a.text || ''))) return { form: 'by', by: 'keyword:suspend' };
+    // t326 (Roiling Horror: "Suspend X—{X}{B}{B}{B}. X can't be 0." with the rule filed apart from the suspend cost): read/keyword.js
+    // reads the printed line whole (xMin 1; Game#castable takes X ≥ 1)
+    if (def && (def.alternative || []).some(a => a && a.name === 'suspend' && /\{x\}/i.test(a.cost || '')) && /(?:^|\n)suspend x\s*[\u2014-]\s*(?:\{[^}]+\})+\.\s*x can'?t be 0\b/i.test(String(def.text || ''))) return { form: 'by', by: 'keyword:suspend' };
     const acts = [].concat(def && def.abilities || []).map(a => a && (a.a || a)).filter(a => a && a.kind === 'activated');
     const xCost = a => { const c = lc(String(a.text || '').split(':')[0]); return /\{x\}|\bsacrifice x\b/.test(c) && !/\bexile x\b|\bremove x\b/.test(c) && (!/waterbend/.test(c) || /^(?:exhaust — )?waterbend \{x\}$/.test(c)); };   // (e2: "Waterbend {X}", Katara: a mana X, helpers or not)
     if (acts.length && acts.some(a => lc(a.text).includes(w)) && acts.filter(a => lc(a.text).includes(w)).every(xCost)) return { form: 'by', by: 'activated' };
@@ -2495,6 +2503,10 @@ function otherCard(r, def) {
     const RA = require('./activated');
     const abil = [].concat(def && def.abilities || [], def && def.gyAbilities || [], def && def.handAbilities || []).map(a => a && (a.a || a)).filter(a => a && (a.kind === 'activated' || a.kind === 'mana' || a.cost));
     if (abil.some(a => lc(a.text).includes(w) && !(RA.read(a, def) || {}).unread)) return { form: 'by', by: 'activated' };
+    // t326 (Pit Imp: "{B}: This creature gets +1/+0 until end of turn. Activate no more than twice each turn." with the limit filed here):
+    // the one ability whose printed line (read/activated.js printedLine) holds it, read there (t.maxTurn: Game#actTimingWhy)
+    if (/^activate (?:this ability )?no more than (?:once|twice|\w+ times) each turn$/.test(w)) { const hold = abil.filter(a => lc(RA.printedLine(a, def)).includes(w));
+      if (hold.length === 1 && !(RA.read(hold[0], def) || {}).unread && ((RA.read(hold[0], def) || {}).t || {}).maxTurn) return { form: 'by', by: 'activated' }; }
     return { unread: text };
   }
   { const lk = lockCard(r, def); if (!lk.unread) return lk; }     // a table-wide rule (Table#locksOn reads def.rdr.locks)
