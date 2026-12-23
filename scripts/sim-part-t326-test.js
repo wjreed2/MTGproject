@@ -33838,5 +33838,83 @@ row("Grifter's Blade enters on my Hill Giant: 4/4", () => {
   check('Giant 4/4', H.pt('me:Hill Giant') === '4/4', H.pt('me:Hill Giant'));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (t326 catalog slice 26759-28499, batch 144)
+console.log("Energy Storm: cumulative upkeep {1}; damage from instants and sorceries prevented; fliers don't untap");
+row("Energy Storm: op's Bolt at me deals nothing", () => {
+  const H = mk({ me: ['Energy Storm'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Energy Storm'); H.settle();
+  const m0 = g.you.life;
+  H.cast('op:Lightning Bolt', { pool: ['R'], aim: 'player:me', keepTurn: true }); H.settle();
+  check('no damage', g.you.life === m0, [m0, g.you.life, H.log(/prevent|damage/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Energy Storm: op's tapped Serra Angel stays tapped through op's untap step", () => {
+  const H = mk({ me: ['Energy Storm'], op: ['Serra Angel', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Energy Storm'); const sa = H.put('op:Serra Angel'), hg = H.put('op:Hill Giant'); sa.tapped = hg.tapped = true; H.settle();
+  op.pilot.castable = () => []; op.pilot.chooseAttackers = () => [];
+  H.turn('op', { attack: [] });
+  check('the Angel still tapped', sa.tapped, sa.tapped);
+  check('the Giant untapped', !hg.tapped, hg.tapped);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Kitsune Palliator: {T}: prevent the next 1 damage to each creature and each player this turn");
+row("Kitsune Palliator: op's Bolt at me deals 2", () => {
+  const H = mk({ me: ['Kitsune Palliator'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const kp = H.put('me:Kitsune Palliator'); kp.sick = false; H.settle();
+  H.activate('me:Kitsune Palliator', 0, { keepTurn: true }); H.settle();
+  const m0 = g.you.life;
+  H.cast('op:Lightning Bolt', { pool: ['R'], aim: 'player:me', keepTurn: true }); H.settle();
+  check('2 damage', g.you.life === m0 - 2, [m0, g.you.life, H.log(/prevent|damage/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("La Forge, Thoughtful as Ever: {T}: a 1/1 flying Faerie for each permanent you control you put a counter on this turn");
+row("La Forge: counters put on two of my creatures: two Faeries", () => {
+  const H = mk({ me: ['Gray Ogre', 'La Forge, Thoughtful as Ever', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const lf = H.put('me:La Forge, Thoughtful as Ever'); lf.sick = false; const hg = H.put('me:Hill Giant'), go = H.put('me:Gray Ogre'); H.settle();
+  g.addCounter(hg, '+1/+1', 1); g.addCounter(go, '+1/+1', 1); H.settle();
+  H.activate('me:La Forge, Thoughtful as Ever', 0, { keepTurn: true }); H.settle();
+  check('two Faeries', g.bf.filter(o => o.isToken && /Faerie/.test(o.def.name)).length === 2, [H.bf('me'), H.log(/Forge|Faerie/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Sengir Nosferatu: flying; {1}{B}, exile it: a 1/2 flying Bat that can bring it back");
+row("Sengir Nosferatu: exiled for a Bat; the Bat's ability returns it", () => {
+  const H = mk({ me: ['Sengir Nosferatu'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sn = H.put('me:Sengir Nosferatu'); H.settle();
+  H.activate('me:Sengir Nosferatu', 0, { pool: ['B', 'C'], keepTurn: true }); H.settle();
+  const bat = g.bf.find(o => o.isToken && /Bat/.test(o.def.name));
+  check('a Bat, the Nosferatu exiled', !!bat && H.z('me', 'exile').includes('Sengir Nosferatu'), [H.bf('me'), H.z('me', 'exile')]);
+  if (bat) { H.activate('me:Bat', 0, { pool: ['B', 'C'], keepTurn: true }); H.settle(); }
+  check('the Nosferatu back', H.bf('me').includes('Sengir Nosferatu'), [H.bf('me'), H.log(/Nosferatu|Bat|return/i, 6)]);
+  check('the Bat sacrificed', !g.bf.some(o => o.isToken && /Bat/.test(o.def.name)), H.bf('me'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Sengir Nosferatu: the Bat with no Nosferatu in exile returns nothing", () => {
+  const H = mk({ me: ['Gray Ogre', 'Sengir Nosferatu'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sn = H.put('me:Sengir Nosferatu'); H.settle();
+  H.activate('me:Sengir Nosferatu', 0, { pool: ['B', 'C'], keepTurn: true }); H.settle();
+  g.move(sn, 'graveyard'); H.settle();
+  H.activate('me:Bat', 0, { pool: ['B', 'C'], keepTurn: true }); H.settle();
+  check('no Nosferatu on the battlefield', !H.bf('me').includes('Sengir Nosferatu'), [H.bf('me'), H.z('me', 'graveyard')]);
+});
+row("La Forge: a counter op put on my creature does not count", () => {
+  const H = mk({ me: ['Gray Ogre', 'La Forge, Thoughtful as Ever', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const lf = H.put('me:La Forge, Thoughtful as Ever'); lf.sick = false; const hg = H.put('me:Hill Giant'), go = H.put('me:Gray Ogre'); H.settle();
+  g.putCounters(hg, { '+1/+1': 1 }, { by: op }); g.addCounter(go, '+1/+1', 1); H.settle();
+  H.activate('me:La Forge, Thoughtful as Ever', 0, { keepTurn: true }); H.settle();
+  check('one Faerie', g.bf.filter(o => o.isToken && /Faerie/.test(o.def.name)).length === 1, [H.bf('me')]);
+});
+row("Kitsune Palliator: op's Hill Giant takes 1 less from my Bolt", () => {
+  const H = mk({ me: ['Kitsune Palliator', 'Lightning Bolt'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const kp = H.put('me:Kitsune Palliator'); kp.sick = false; const hg = H.put('op:Hill Giant'); H.settle();
+  H.activate('me:Kitsune Palliator', 0, { keepTurn: true }); H.settle();
+  H.cast('me:Lightning Bolt', { pool: ['R'], aim: hg, keepTurn: true }); H.settle();
+  check('the Giant lives with 2 damage', hg.zone === 'battlefield' && hg.damage === 2, [hg.zone, hg.damage]);
+});
+row("Energy Storm: op's creature combat damage is not prevented", () => {
+  const H = mk({ me: ['Energy Storm'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Energy Storm'); const hg = H.put('op:Hill Giant'); hg.sick = false; H.settle();
+  const m0 = g.you.life; H.turn('op', { attack: [['op:Hill Giant', 'me']] });
+  check('3 damage', g.you.life === m0 - 3, [m0, g.you.life]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

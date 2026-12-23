@@ -101,7 +101,7 @@ function readFrom(s) {
   if (s === 'spell') return { spell: true };
   if (s === 'spell you control') return { spell: true, ctl: 'you' };
   if (s === 'spell that target it') return { spell: true, targetsIt: true };   // c5 (Bronze Horse): a spell aimed at the protected creature (prevent.js fits)
-  if (s === 'instant or sorcery spell') return { spell: true, types: ['instant', 'sorcery'] };
+  if (s === 'instant or sorcery spell' || s === 'instant and sorcery spell') return { spell: true, types: ['instant', 'sorcery'] };   // (t326 Energy Storm: 'instant and sorcery spells')
   if (s === '~' || s === 'it') return { self: true };
   if (s === 'enchanted creature' || s === 'equipped creature') return { host: true };
   // T59: "target spell" / "target instant or sorcery spell" (Hallow, Shieldmage Elder, Dromoka's Command, Hidden Retreat): a spell on
@@ -164,6 +164,7 @@ function readTo(s) {
   if (s === 'that creature' || s === 'that permanent' || s === 'that player' || s === 'that planeswalker') return { k: 'that' };
   if (s === 'enchanted creature' || s === 'equipped creature' || s === 'enchanted permanent') return { k: 'host' };
   if (s === 'those permanents' || s === 'those creatures') return { k: 'those' };   // the group an earlier effect of the ability named (read() finds it)
+  if (s === 'each creature and each player') return { k: 'all_each' };   // t326 (Kitsune Palliator): one shield on every creature and every player (effects.js)
   if (s === 'players' || s === 'a player' || s === 'each player' || s === 'one or more players') return { k: 'players' };   // (e2 Ria Ivor: "one or more players")
   if (s === 'creatures' || s === 'a creature' || s === 'any creature' || s === 'each creature') return { k: 'group', ctl: 'any', types: ['creature'] };
   if ((m = new RegExp('^(artifact|snow|' + COLRE + ') creatures$').exec(s))) return Object.assign({ k: 'group', ctl: 'any', types: ['creature'] }, COL[m[1]] ? { colours: [COL[m[1]]] } : m[1] === 'artifact' ? { types: ['creature', 'artifact'] } : { supers: [m[1]] });

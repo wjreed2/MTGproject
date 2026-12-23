@@ -1611,7 +1611,7 @@ function printed(def) {
   const noRem = text.replace(/\([^)]*\)/g, '');
   const name = String(def.name || '').split(' // ')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const ucm = /((?:[a-z]+(?:,? (?:and|or) [a-z]+)* )?)spells you control can'?t be countered/i.exec(text);
-  const glob = /(?:^|\n|\. )((?:non[a-z]+ )?(?:creatures|artifacts|lands|permanents)(?: and (?:creatures|artifacts|lands))?(?: without [a-z]+)?) don'?t untap during their controllers'? untap steps?/i.exec(text);   // (e2: "creatures without flying", Mudslide: Game#_untapLocks)
+  const glob = /(?:^|\n|\. )((?:non[a-z]+ )?(?:creatures|artifacts|lands|permanents)(?: and (?:creatures|artifacts|lands))?(?: with(?:out)? [a-z]+)?) don'?t untap during their controllers'? untap steps?/i.exec(text);   // (t326 Energy Storm: "creatures with flying")   // (e2: "creatures without flying", Mudslide: Game#_untapLocks)
   const pw = /\bthis creature can'?t be blocked by creatures with power (\d+) or less\b/i.exec(face);
   // P54d: "You may choose not to untap this artifact / <name> during your untap step" (Game#untapStep asks pilot.chooseKeepTapped)
   const mnu = new RegExp('(?:^|\\n)you may choose not to untap (?:this (?:artifact|creature|land|permanent)|' + name + '|' + name.split(/,| of | the /)[0] + ') during your untap step\\.?(?:\\n|$)', 'i').test(face);

@@ -483,6 +483,8 @@ function interpretText(text) {
   eat(/\b(?:a player'?s|their|your) first spell during each opponent'?s turn\b/g, (g, o) => { const h = o.home || g, T = g.table; return !!T && T.active !== h && (h.you.spellsThisTurn || 0) === 1; });
   // T326 (The Fifth Doctor): "that didn't attack or enter this turn": neither attacked (obj.attackedKey) nor entered this turn
   eat(/\b(?:that|which) (?:didn'?t|did not) attack or enter (?:the battlefield )?this turn\b/g, (g, o) => o.attackedKey !== g.turnKey && o.enteredTurn !== g.turn);
+  // t326 (La Forge, Thoughtful as Ever): "that you've put a counter on this turn" (Game#putCounters obj.ctrPut: who, and the turn)
+  eat(/\b(?:that|which) you'?ve put (?:a|one or more) counters? on this turn\b/g, (g, o) => { const c = o.ctrPut; return !!c && c.by === g && !!g.dmgKey && c.key === g.dmgKey(); });
   // T311 (Let the Galaxy Burn): "that didn't enter this turn" (Game obj.enteredTurn, as "that entered this turn")
   eat(/\b(?:that|which) (?:didn'?t|did not) enter (?:the battlefield )?this turn\b/g, (g, o) => o.enteredTurn !== g.turn);
   // T311 (Garna, the Bloodflame): "that were put there from anywhere this turn" (a graveyard card: Game#move obj.gyKey)

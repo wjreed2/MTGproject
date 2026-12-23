@@ -13999,6 +13999,14 @@ const OPS = {
       if (those.length) g.note(`    all damage to ${those.map(o => o.def.name).join(', ')} this turn is prevented`);
       return those.length > 0;
     }
+    // t326 (Kitsune Palliator, read/prevent_damage.js 'all_each'): a shield of its own on each creature and each player
+    if (t.k === 'all_each') {
+      const seats = g.table.games.filter(h => !h.eliminated);
+      for (const h of seats) for (const o of h.bf) if (!o.phasedOut && h.isCreature(o)) PV.add(g, Object.assign({}, sh, { toObj: o }));
+      for (const h of seats) PV.add(g, Object.assign({}, sh, { toPl: h }));
+      g.note(`    the next ${sh.left} damage to each creature and each player this turn is prevented`);
+      return true;
+    }
     PV.add(g, sh); ctx.lastShield = sh; if (rd.form === 'shield' && sh.toObj && rd.to && rd.to.k === 'target') ctx.last = [sh.toObj];   // (e3 Elvish Healer: "if it's a green creature" after it: the creature shielded)
     const whom = sh.toObj ? ' to ' + sh.toObj.def.name : sh.toPl ? ' to ' + sh.toPl.name : t.k === 'you' ? ' to ' + g.name : '';
     const by = sh.fromObj && sh.fromObj.def ? ' from ' + sh.fromObj.def.name : '';
@@ -19158,6 +19166,17 @@ function gyReturn(g, e, ctx) {
       for (const x of back) { x.h.move(x.o, dest); g.note(`    ${x.o.def.name} returns to ${x.h.name}'s ${dest}`); }
       ctx.last = back.map(x => x.o);
       return back.length > 0;
+    }
+    case 'named_exile': {
+      // t326 (Sengir Nosferatu's Bat): a face-up card with that name in any exile (yours first), onto its owner's battlefield
+      if (ctx.announcing) return false;
+      const seats = g.table ? [g].concat(g.table.games.filter(h => h !== g && !h.eliminated)) : [g];
+      const it = seats.flatMap(h => h.you.exile).find(o => o && o.def && !o.isToken && !o.exiledFaceDown && String(o.def.name).toLowerCase() === rd.named);
+      if (!it) return false;
+      const owner = holderOf(g, it, 'exile'); if (!owner) return false;
+      const p = putBack(g, it, owner, rd, ctx); if (!p) return false;
+      ctx.last = [p]; g.note(`    return ${it.def.name} → battlefield under its owner's control`);
+      return true;
     }
     case 'ghostform': {
       // Kaya's Ghostform: the card the event put into exile, if it is still there (400.7), onto your battlefield.

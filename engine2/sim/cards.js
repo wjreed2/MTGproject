@@ -3275,6 +3275,9 @@ function tokenAbilities(text, name) {
     return { kind: 'mana', cost: cost(m[1]), effects };
   });
   take(/((?:\{[^}]+\}|sacrifice this (?:token|artifact))(?:, (?:\{[^}]+\}|sacrifice this (?:token|artifact)))*): you gain (\d+) life\.?/i, m => ({ kind: 'activated', cost: cost(m[1]), effects: [{ op: 'gain_life', n: { kind: 'fixed', value: +m[2] }, target: you }] }));
+  // t326 (Sengir Nosferatu's Bat): "{1}{B}, Sacrifice this token: Return an exiled card named Sengir Nosferatu to the battlefield under its
+  // owner's control." (read/reanimate.js 'named_exile')
+  take(new RegExp("((?:\\{[^}]+\\})+, sacrifice this token): (return an exiled card named ([^.]+?) to the battlefield under its owner'?s control)\\.?", 'i'), m => ({ kind: 'activated', cost: cost(m[1]), text: m[0].trim(), effects: [{ op: 'reanimate', zone_from: 'exile', zone_to: 'battlefield', target: { who: 'you' }, text: m[2] + '.' }] }));
   take(new RegExp(CP + ': draw a card\\.?', 'i'), m => ({ kind: 'activated', cost: cost(m[1]), effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: you }] }));
   // t326 (Skeletonize, Drudge Spell's Skeleton): "{B}: Regenerate this token.": the regenerate action on itself (read/regenerate.js, as a card's "Regenerate this creature")
   take(new RegExp(CP + ': regenerate this (?:token|creature)\\.?', 'i'), m => ({ kind: 'activated', cost: cost(m[1]), text: m[1] + ': Regenerate this creature.', effects: [{ op: 'regenerate', text: 'Regenerate this creature.', target: { who: 'you', object: { or_self: true } } }] }));
