@@ -32727,5 +32727,24 @@ row("Burden of Greed on op (two tapped Ornithopters, one untapped; I have one ta
   check('op lost 2; I lost nothing', op.you.life === lo - 2 && g.you.life === l0, [lo - op.you.life, l0 - g.you.life, H.log(/Burden|life/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (t326 catalog slice 26759-28999, batch 96: Guiding Spirit)
+console.log("Guiding Spirit: if the top card of target player's graveyard is a creature card, it goes on top of their library");
+row("Guiding Spirit at op (op's graveyard: Forest then Hill Giant on top): the Giant goes on top of op's library", () => {
+  const H = mk({ me: ['Guiding Spirit'], op: ['Forest', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Guiding Spirit');
+  H.put('op:Forest', 'graveyard'); H.put('op:Hill Giant', 'graveyard'); H.settle();
+  H.activate('me:Guiding Spirit', 0, { aim: 'player:op', keepTurn: true }); H.settle();
+  const L = op.you.library;
+  check('Giant on top of op library; Forest still in the graveyard', L[0] && L[0].def.name === 'Hill Giant' && H.z('op', 'graveyard').includes('Forest') && !H.z('op', 'graveyard').includes('Hill Giant'), [L.slice(0, 2).map(o => o.def.name), H.z('op', 'graveyard'), H.log(/Guiding|top/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Guiding Spirit at op (op's graveyard: Hill Giant then Forest on top): nothing moves", () => {
+  const H = mk({ me: ['Guiding Spirit'], op: ['Forest', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Guiding Spirit');
+  H.put('op:Hill Giant', 'graveyard'); H.put('op:Forest', 'graveyard'); H.settle(); const top0 = op.you.library[0];
+  H.activate('me:Guiding Spirit', 0, { aim: 'player:op', keepTurn: true }); H.settle();
+  check('both still in the graveyard; library top unchanged', H.z('op', 'graveyard').includes('Forest') && H.z('op', 'graveyard').includes('Hill Giant') && op.you.library[0] === top0, [H.z('op', 'graveyard'), H.log(/Guiding|top/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

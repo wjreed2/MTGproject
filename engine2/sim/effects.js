@@ -4277,6 +4277,13 @@ const OPS = {
       g.move(o, 'library'); const L = g.you.library; if (L[0] === o) { L.shift(); L.push(o); } else if (L.includes(o) && L[L.length - 1] !== o) { L.splice(L.indexOf(o), 1); L.push(o); }
       g.note(`    ${o.def.name}: top of the graveyard to the bottom of the library`); return true;
     }
+    if (rd.form === 'gy_top_tp') {   // t326 (Guiding Spirit, read/tuck.js): the top card of the target player's graveyard, on top of their library
+      if (ctx.announcing) return false;
+      const p = ctx.tpNow || (ctx.tpPick && ctx.tpPick.get(e)), h = p && (p.self ? g : p.opp && p.opp.game); if (!h) return false;
+      const o = h.you.graveyard[h.you.graveyard.length - 1]; if (!o) return false;
+      h.move(o, 'library'); const L = h.you.library; if (L.includes(o) && L[0] !== o) { L.splice(L.indexOf(o), 1); L.unshift(o); }
+      h.dirty && h.dirty(); g.note(`    ${o.def.name}: top of ${h.name}'s graveyard to the top of the library`); return true;
+    }
     // e3 (All Hallow's Eve; read/tuck.js): this card, still in exile, into its owner's graveyard
     if (rd.form === 'self_exile_gy') {
       const o = ctx.src, h = o && (g.table ? g.table.games : [g]).find(x => x.you.exile.includes(o));
