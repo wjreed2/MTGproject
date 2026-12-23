@@ -343,6 +343,9 @@ function classify(e, rd, w, at, def, a) {
   // c5 (Eelectrocute): "You may cast this card from your graveyard as long as …. If you cast it this way and it would be put into your
   // graveyard, exile it instead.": that cast's (read/cost.js castSelf gyExile; Game#cast stackGyExile)
   if (/^if you cast (?:this card|it) this way and it would be put into your graveyard, exile it instead$/.test(w) && def && a && a.kind !== 'replacement' && (require('./cost').castSelf(def) || {}).gyExile) return set('by', { by: 'cast_self', condRead: true });
+  // e3 (Runesword): "If a creature dealt damage by the targeted creature would die this turn, exile that creature instead.": the mark
+  // the restriction before it puts on the target (read/restriction.js 'rune_mark'; Game#noteDamage sets exileIfDies on what it hurts)
+  if (w === 'exile that creature instead' && cond === 'if a creature dealt damage by the targeted creature would die this turn' && /\btarget attacking creature gets \+\d+\/\+0 until end of turn\b/.test(lc(a && a.text))) return set('replace', { condRead: true, by: 'restriction' });
   if (/\binstead\b/.test(w) && /\bwould (?:die|be put into|leave)\b/.test(w + ' ' + cond) && !/^exile those auras at the beginning of\b/.test(w)) return set('replace');
   // t326 (Anoint with Affliction): "Corrupted — Exile that creature instead if its controller has three or more poison counters": the
   // spell's own target (the same one, chosen once), with the first sentence's mana value check passed over; not a replacement

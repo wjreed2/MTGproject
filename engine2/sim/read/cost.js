@@ -270,6 +270,9 @@ function readAdd(ac, t, def) {
   // (trip3, Go Nuts!: the data's text "Teamwork 3 (optional): tap any number of creatures you control with total power 3 or more")
   { const to = /^teamwork (\d+) \(optional\): tap any number of (?:untapped )?creatures you control with total power (\d+) or more\.?$/i.exec(t.trim());
     if (to && to[1] === to[2]) return { kind: 'opt_kw', act: 'teamwork', n: +to[1] }; }
+  // (e3e415, Quantum Reduction: "Teamwork 2: you may tap any number of creatures you control with total power 2 or more (optional)")
+  { const tq = /^teamwork (\d+): you may tap any number of (?:untapped )?creatures you control with total power (\d+) or more \(optional\)\.?$/i.exec(t.trim());
+    if (tq && tq[1] === tq[2]) return { kind: 'opt_kw', act: 'teamwork', n: +tq[1] }; }
   // (c5c34c, Helicarrier Strike: "Teamwork 2 (optional: tap any number of creatures you control with total power 2 or more)")
   { const tp = /^teamwork (\d+) \(optional: tap any number of (?:untapped )?creatures you control with total power (\d+) or more\)\.?$/i.exec(t.trim());
     if (tp && tp[1] === tp[2]) return { kind: 'opt_kw', act: 'teamwork', n: +tp[1] }; }
@@ -1187,6 +1190,7 @@ function readIncrease(e, a, def) {
   // T238: an ability tax in the same words is read only as a lock (act_tax, Table#actTax): Tithe Taker's second half
   if (/\babilities\b[^.]*\bmore to activate\b/i.test(at || text) && !locks.some(l => l.kind === 'act_tax')) return { unread: 'ability cost increase: ' + (at || text).slice(0, 160) };
   if (a.kind === 'static' && /^spells your opponents cast cost \{1\} more to cast for each target\.?$/i.test(trim(text || at))) return { scope: 'tgt_each', by: 'game' };   // c5c34c (Hinata): Game#tgtCostRules
+  if (locks.some(l => l.kind === 'act_sac_land')) return { scope: 'tax', by: 'restriction' };   // e3 (Brutal Suppression): Table#actSacLand
   if (locks.some(l => l.kind === 'spell_tax' || l.kind === 'act_tax' || l.kind === 'spell_floor')) return { scope: 'tax', by: 'restriction' };   // Thalia, Thorn of Amethyst: Table#spellTax (T238: Suppression Field Table#actTax, Trinisphere Table#spellFloor)
   if (locks.some(l => l.kind === 'attack_tax')) return { scope: 'attack', by: 'restriction' };      // Propaganda: Table#attackTax
   if (locks.some(l => l.kind === 'block_tax')) return { scope: 'block', by: 'restriction' };        // T28 Archangel of Tithes: Table#blockTax

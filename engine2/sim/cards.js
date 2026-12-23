@@ -705,6 +705,17 @@ function buildDef(entry) {
     // (exile): the additional cost's copy, dropped (added as the additional cost, Game#castable ard.pay 'behold', if the data has none)
     { const BR = /^as an additional cost to cast this spell, behold an? [a-z]+(?: and exile it)?\.?$/i, bs = def.abilities.filter(a => a && a.kind === 'static' && BR.test(String(a.text || '').trim()));
       if (bs.length) { if (!def.additional.some(ac => ac && /\bbehold\b/i.test(String(ac.text || '')))) def.additional = def.additional.concat(bs.map(a => ({ kind: 'other', n: null, text: a.text }))); def.abilities = def.abilities.filter(a => !bs.includes(a)); } }
+    // e3 (Volrath's Curse): "That creature's controller may sacrifice a permanent of their choice for that player to ignore this effect until
+    // end of turn.": an option of the enchanted creature's controller, not an effect (def.curseIgnore; Game#curseIgnoreStep makes the
+    // choice, Game#continuous drops the Aura's restrictions that turn)
+    { const CI = /^that creature'?s controller may sacrifice a permanent of their choice for that player to ignore this effect until end of turn\.?$/i;
+      const ci = def.abilities.filter(a => a && a.kind === 'static' && CI.test(String(a.text || '').trim()));
+      if (ci.length && def.abilities.some(a => a && a.kind === 'static' && /^enchanted creature can'?t\b/i.test(String(a.text || '').trim()))) { def.abilities = def.abilities.filter(a => !ci.includes(a)); def.curseIgnore = true; } }
+    // e3e415 (Minion Missile): the additional cost "As an additional cost to cast this spell, sacrifice a creature or discard a card." also
+    // filed as a static whose one effect is a branch on those same words: the cost's copy, dropped (Game#castable pays def.additional)
+    { const T0 = x => String(x || '').trim().toLowerCase(), adds = def.additional.map(ac => ac && T0(ac.text)).filter(x => /^as an additional cost to cast this spell, /.test(x));
+      const dup = def.abilities.filter(a => a && a.kind === 'static' && adds.includes(T0(a.text)) && (a.effects || []).length === 1 && a.effects[0].op === 'branch' && T0(a.effects[0].condition && a.effects[0].condition.text) === T0(a.text));
+      if (dup.length) def.abilities = def.abilities.filter(a => !dup.includes(a)); }
     // e2 (Asinine Antics): "You may cast this spell as though it had flash if you pay {2} more to cast it" filed only as a restriction
     // (Rout's data also files it as an alternative cost): the same line read as Rout's (read/cost.js flash_more)
     { const FM = /^you may cast this spell as though it had flash if you pay (?:\{[^}]+\})+ more to cast it\.?$/i, fr = (def.restrictions || []).find(r => r && FM.test(String(r.text || '').trim()));
@@ -2397,6 +2408,9 @@ function finishDef(def) {
   // the printed line instead (Game#active: never once solved; effects.js transform_flip 'solve'); "Solved — …" lines work only
   // while it is solved (Game#active, read/branch.js case_solved)
   if ((def.subtypes || []).includes('Case')) {
+    // e3e415 (Case of the Burning Masks): the data's cost piece "Solved — only if this Case is solved" is the "Solved —" line's own gate
+    // (Game#active), not a cost: dropped
+    for (const r of def.activated || []) { const c = r && r.a && r.a.cost; if (c && /^solved — only if this case is solved$/i.test(String(c.other || '').trim())) { const c2 = Object.assign({}, c); delete c2.other; r.a.cost = c2; } }
     const line = String(def.text || '').split('\n').map(l => l.trim()).find(l => /^to solve — /i.test(l));
     const m = line && /^to solve — (.+?)\.?\s*(?:\(if unsolved, solve at the beginning of your end step\.\))?$/i.exec(line);
     if (m) {
@@ -2561,6 +2575,7 @@ function keywordTriggers(def) {
     // Live play: the person decides whether to pay (only a live pilot has chooseMayPay).
     if (plan && g.pilot.chooseMayPay && !g.pilot.chooseMayPay(g, { src }, { mana: (cost.generic ? '{' + cost.generic + '}' : '') + cost.pips.map(p => '{' + p + '}').join('') + ' (' + what + ')' })) plan = null;
     if (plan && life && g.you.life < life) plan = null;   // (T326 batch K: mana and life together, Infernal Darkness: 119.4)
+    if (plan && kind === 'cumulative') src.cuSpent = (plan.spentUnits || []).map(x => String(x.u || '')).filter(u => /[WUBRGC]/.test(u)).map(u => u.replace(/[^WUBRGC]/g, ''));   // e3 (Balduvian Fallen): each unit's colours, for "each {B} or {R} spent this way"
     if (plan) { g.pay(plan); if (life) g.loseLife(life, { pay: true }); g.note(`    pay ${what}${life ? ' and ' + life + ' life' : ''} for ${src.def.name}`); if (what === 'echo') g.emit('echo_paid', { obj: src, controller: 'you' }); } else { g.note(`    ${what} not paid`); g.sacrifice(src); }   // (c5c34c Shah of Naar Isle: 'echo_paid', "when this creature's echo cost is paid")
   };
   // Exalted (702.83): Game#combatPhase puts one trigger per instance on the stack (granted ones too); the card data's own
@@ -3090,6 +3105,7 @@ function keywordTriggers(def) {
       if (was && s0.zone !== 'battlefield') for (const r of s0.def.triggers || []) { const st = r.a && r.a.trigger && r.a.trigger.event === 'state_trigger' ? require('./read/trigger_state_trigger').read(r, s0.def) : null; if (st && st.form === 'cu_unpaid') g.queueDelayed(s0, r.a.text, { effects: r.a.effects || [], evt: { obj: s0, controller: 'you' } }); }   // ("that player": the one who didn't pay, its controller)
       if (!was || s0.zone !== 'battlefield') return;
       for (const r of s0.def.triggers || []) { const st = r.a && r.a.trigger && r.a.trigger.event === 'upkeep' && !r.keyword ? require('./read/trigger_upkeep').read(r, s0.def) : null; if (st && st.cuPaid) g.queueDelayed(s0, r.a.text, { effects: r.a.effects || [] }); }
+      for (const r of s0.def.triggers || []) { const st = r.a && r.a.trigger && r.a.trigger.event === 'state_trigger' ? require('./read/trigger_state_trigger').read(r, s0.def) : null; if (st && st.form === 'cu_paid') g.queueDelayed(s0, r.a.text, { effects: r.a.effects || [] }); }   // e3 (Balduvian Fallen)
     });
     const cuPay = (g, ctx) => {
       const s = ctx.src; if (s.zone !== 'battlefield') return;

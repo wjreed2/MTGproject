@@ -3252,6 +3252,7 @@ function makePilot(options) {
         if (!c.length && Number.isFinite(t0) && t0 <= 0) { const w = cands.filter(o => !o.isCommander).sort((a, b) => (g.chars(a).power + g.chars(a).toughness) - (g.chars(b).power + g.chars(b).toughness))[0]; return w ? [w] : []; }
         return c; }
       if (rd.what === 'food') return cands.slice();
+      if (rd.what === 'untapped_forest') { const lands = g.bf.filter(o => o.def.isLand).length; return cands.slice(0, Math.max(Math.min(cands.length, 1), Math.min(cands.length, lands - 4))); }   // e3e415 (Wood Elemental): one at least, keeping four lands when it can
       if (rd.what === 'artifact') return cands.filter(o => o.isToken && !g.isCreature(o));
       if (rd.what === 'land') { const lands = g.bf.filter(o => o.def.isLand).length; return cands.filter(o => o.tapped).slice(0, Math.max(0, lands - 6)); }
       return [];

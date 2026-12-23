@@ -34,6 +34,9 @@ const DUR = [
   [new RegExp(' for as long as you control (' + SRC + '|[a-z][a-z\' -]*?) and (?:\\1|' + SRC + ') remains tapped$'), 'ctl_tapped'],
   [new RegExp(' for as long as you control ' + SRC + '$'), 'source'],
   [new RegExp(' for as long as ' + SRC + ' remains tapped$'), 'src_tapped'],
+  // e3e415 (Old Man of the Sea): "for as long as this creature remains tapped and that creature's power remains less than or equal to
+  // this creature's power": the source tapped and the taken creature's power no greater than the source's (effects.js whileOf)
+  [/ for as long as (?:~|this creature) remains tapped and that creature's power remains less than or equal to (?:~|this creature)'s power$/, 'src_tapped_pow'],
   [new RegExp('^for as long as ' + SRC + ' remains tapped, '), 'src_tapped'],
   [new RegExp(' for as long as ' + SRC + ' remains on the battlefield$'), 'source_bf'],
   // a condition on the permanent taken: "for as long as that creature is enchanted" (Rootwater Matriarch)
@@ -45,7 +48,7 @@ const DUR = [
   // T326 (Garland, Royal Kidnapper): "for as long as they're the monarch" after "whenever an opponent becomes the monarch": that player
   [/ for as long as they'?re the monarch$/, 'that_monarch'],
 ];
-const PERM = '(?:creature|artifact|enchantment|land|planeswalker|permanent|nonland permanent|artifact or creature|noncreature artifact|creature or planeswalker|creature or vehicle)';
+const PERM = '(?:creature|artifact|enchantment|land|planeswalker|permanent|nonland permanent|artifact or creature|noncreature artifact|creature or planeswalker|creature or vehicle|artifact, creature, or land)';
 
 function durOf(s) {
   for (const [re, d] of DUR) { const m = re.exec(s); if (m) return Object.assign({ s: s.replace(re, '').replace(/^(?=target|up to|x |any number)/, 'gain control of '), dur: d }, d === 'tgt_counter' ? { ctr: m[1] } : {}); }
@@ -431,7 +434,7 @@ function readTarget(s, dur, perOpp) {
 }
 
 const LOSE_TAP = /\bwhen you lose control of (?:the|that) (?:creature|artifact), tap it\b/;   // (T326 Magus of the Unseen: the artifact)
-const LOSE_UNATTACH = /\bwhen you lose control of that (?:equipment|aura) this turn, if it'?s attached to a creature you control, unattach it\.?$/;
+const LOSE_UNATTACH = /\bwhen you lose control of that (?:equipment|aura)(?: this turn, if it'?s attached to a creature you control)?, unattach it\.?$/;   // (e3e415 Ogre Geargrabber: the plain "When you lose control of that Equipment, unattach it.")
 const SUBST = /^exchange control of target noncreature spell and target creature\. then the spell'?s controller may choose new targets for it\.?$/;
 function read(e, a, def, clause) {
   if (!e || e.op !== 'gain_control') return null;
@@ -513,6 +516,9 @@ function read(e, a, def, clause) {
   // the data's own text can be shorter than the clause: prefer whichever reads
   let rd = s ? readWords(s, sub(at), def) : null;
   if (rd && !rd.unread && /^gain control of target human or artifact an opponent controls for as long as this creature remains on the battlefield$/.test(s)) Object.assign(rd, { noun: 'human or artifact', types: ['artifact'], ftext: null });   // c5c34c (Opportunistic Dragon): a Human (a subtype: nounOk hasSub) or an artifact
+  // e3 (Gauntlets of Chaos): the data's second half of an exchange ("exchange: the opponent gains control of your target …"): the
+  // exchange sentence's reading (one exchange: effects.js gain_control runs it once, ctx.exchangedPair)
+  if (!rd && /^exchange: the opponent gains control of your target /.test(s)) { const xm = /\bexchange control of [^.]+/.exec(sub(at)); if (xm) { const r0 = readWords(xm[0], sub(at), def); if (r0 && r0.form === 'exchange') rd = Object.assign({}, r0, { second: true }); } }
   if (!rd && e.text && clause != null) { const own = sub(lc(e.text)); if (own !== s) rd = readWords(own, sub(at), def); }
   // "Untap target creature and gain control of it" (Threaten): the data files the target on the gain_control itself
   if (rd && rd.form === 'it' && e.target && e.target.n_targets && /\buntap target ([a-z ]+?) and gain control of it\b/.test(at)) {

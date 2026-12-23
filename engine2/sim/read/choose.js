@@ -66,6 +66,7 @@ function phrase(p) {
   if (/^a player$/.test(p)) return { kind: 'player' };
   if (/^two players$/.test(p)) return { kind: 'player', two: true };   // T326 (Bitter Feud: Game#_entered, def.choosePlayer 'two')
   if (/^a number$/.test(p)) return { kind: 'number', lo: 0, hi: null };
+  if (/^a number greater than 0$/.test(p)) return { kind: 'number', lo: 1, hi: null };   // e3e415 (Mindblaze)
   if ((m = /^(\d+), (\d+),? or (\d+) at random$/.exec(p))) return { kind: 'number', lo: Math.min(+m[1], +m[2], +m[3]), hi: Math.max(+m[1], +m[2], +m[3]), opts: [+m[1], +m[2], +m[3]], random: true };   // T326 (Haktos the Unscarred: Game#_entered picks at random)
   if ((m = /^a number between (\d+) and (\d+)$/.exec(p))) return { kind: 'number', lo: +m[1], hi: +m[2] };
   if (/^a card type$/.test(p)) return { kind: 'card_type', opts: CARD_TYPES.slice() };
@@ -413,6 +414,8 @@ function readWords(w, e, a, def) {
     // T326 (Elsewhere Flask: "Choose a basic land type. Each land you control becomes that type until end of turn."): the type,
     // chosen as it resolves, for the change_type after it (read/change_type.js chosen 'that')
     if (r && r.kind === 'basic_land_type' && !(s && s[1]) && /^choose a basic land type$/.test(t) && /\bchoose a basic land type\. each land you control becomes that type until end of turn\b/.test(at)) return { form: 'value', kind: 'basic_land_type' }; }
+  // e3e415 (Mindblaze): "Choose a nonland card name and a number greater than 0.": the number's own effect, its words the tail
+  if (e.choice === 'number' && /^a number greater than 0$/.test(t) && /\bchoose a (?:nonland )?card name and a number greater than 0\b/.test(at)) return { form: 'value', kind: 'number', lo: 1, hi: null };
   if ((m = /^(?:you may )?choose (target opponent|target player)$/.exec(t))) return { form: 'player', kind: m[1] === 'target player' ? 'player' : 'opponent', target: true };
   // T41: "Whenever a player casts …, choose another target player." (The Lord of Pain): a target player other than the event's
   // player (the caster); only where the trigger's event names one
@@ -531,7 +534,7 @@ function read(e, a, def) {
   // with that permanent.": one of yours, chosen as it resolves (effects.js perm_mine_colour: ctx.chosenPerm; filter.js shares_colour_chosen)
   if (/^choose a permanent you control\.?$/.test(w) && a && (a.effects || []).some(x => x && x !== e && x.op === 'prevent_damage' && x.condition && /^if it shares a colou?r with that permanent$/i.test(String(x.condition.text || '').trim()))) { e.rd = { key, form: 'perm_mine_colour' }; return e.rd; }
   // t326 (Rhystic Circle): "a source of your choice" of the next-time prevention shield beside it (read/prevent_damage.js from.chosen)
-  if (w === 'a source of your choice' && a && (a.effects || []).some(x => x && x !== e && x.op === 'prevent_damage' && /^the next time a source of your choice would deal damage to you this turn, prevent that damage\.?$/i.test(String(x.text || '').trim()))) { e.rd = { key, form: 'by', by: 'prevent_damage' }; return e.rd; }
+  if (w === 'a source of your choice' && a && (a.effects || []).some(x => x && x !== e && x.op === 'prevent_damage' && (/^the next time a source of your choice would deal damage to you this turn, prevent that damage\.?$/i.test(String(x.text || '').trim()) || (a.kind === 'activated' && /^the next time a source of your choice would deal damage to you this turn, that damage is dealt to target creature of an opponent'?s choice instead\.?$/i.test(String(a.text || '').replace(/^[^:]*: /, '').trim()))))) { e.rd = { key, form: 'by', by: 'prevent_damage' }; return e.rd; }
   if (e.rdBy === 'change_type') { e.rd = { key, form: 'by', by: 'change_type' }; return e.rd; }   // trip3 (Artificial Evolution): the text change's own two types (read/change_type.js text_swap)
   // e2 (Storage Matrix): "each player chooses artifact, creature, or land during their untap step": the untap step's own choice
   // (read/restriction.js untapCaps choose, Game#_untapCapHeld)

@@ -735,6 +735,20 @@ function classify(e, rd, w0, at, a, def) {
       claim(L[i + 1]); claim(L[i + 2]);
       return set('exile_until', { whose: 'countered_ctl', diffName: !!xm[1], rest: 'bottom_random', pub: true });
     } }
+  // e3e415 (Mindblaze): "Target player reveals their library. If that library contains exactly the chosen number of cards with the
+  // chosen name, …. Then that player shuffles.": the whole library shown (ctx.revealedLib for the branch, filter.js lib_named_n),
+  // then that player's shuffle (effects.js reveal 'library_all' / 'shuffle_that')
+  if (/\btarget player reveals their library\. if that library contains exactly the chosen number of cards with the chosen name, [^.]+\. then that player shuffles\.?$/.test(lc(a && a.text).trim())) {
+    if (/^then that player shuffles\.?$/.test(lc(e.text).trim())) return set('shuffle_that', { whose: 'that', pub: true });
+    if (w === 'target player reveals their library') return set('library_all', { whose: 'aim', pub: true }); }
+  // e3e415 (Spellshift): "Its controller reveals cards from the top of their library until they reveal an instant or sorcery card. That
+  // player may cast that card without paying its mana cost. Then the player shuffles.": the countered spell's controller, the cards
+  // revealed in place, the free cast theirs, then their library shuffled (effects.js exileUntilTheirs rd.reveal); the cast sentence claimed
+  if (w === 'its controller reveals cards from the top of their library until they reveal an instant or sorcery card') {
+    const L = listOf(a && a.effects, []), i = L.indexOf(e), nx = L[i + 1];
+    if (nx && nx.op === 'play_from_zone' && /^that player may cast that card without paying its mana cost\. then the player shuffles\.?$/i.test(String(nx.text || '').trim()) && L.some(x => x.op === 'counter_spell')) {
+      claim(nx); return set('exile_until', { whose: 'countered_ctl', reveal: true, stopTypes: ['instant', 'sorcery'], rest: 'shuffle', pub: true });
+    } }
   // T217: "you and target opponent each reveal the top card of your library. You each lose life equal to the mana value of
   // the card revealed by the other player. You each put the card you revealed into your hand." (Keen Duelist), "two target
   // players each reveal the top card of their library. They each lose life … Then they each put the card they revealed into

@@ -43,6 +43,8 @@ function early(e, a, def) {
   const PUMP = require('./pump');
   if (PUMP.doubling && PUMP.doubling(e)) { put(e, { form: 'by', by: 'pump', _t: t }); return true; }
   const own = lc(e.text || ''), whole = lc(a.text || '');
+  // e3e415 (Wood Elemental, Dracoplasm): the size from what was sacrificed as it entered (read/sacrifice_forced.js entersSacAny; Game#_entered)
+  if (require('./sacrifice_forced').entersSacAny(def) && (/\bpower and toughness are each equal to the number of forests sacrificed as it entered\b/.test(whole) || /\bpower becomes the total power of those creatures and its toughness becomes their total toughness\b/.test(whole))) { put(e, { form: 'by', by: 'enters_sac_any', _t: t }); return true; }
   // e3e415 (Brine Hag): "When this creature dies, change the base power and toughness of all creatures that dealt damage to it this turn to
   // 0/2. (This effect lasts indefinitely.)": each creature its filter keeps (filter.js "that dealt damage to it this turn": the dead
   // creature's hurtBy this turn), base size set for good (613.4b)

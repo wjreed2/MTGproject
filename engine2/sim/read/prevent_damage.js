@@ -148,6 +148,9 @@ function readTo(s) {
   if (s === '~' || s === 'it' || s === 'him' || s === 'her' || s === 'them') return { k: 'self' };
   if (s === 'any target' || s === 'target creature or player' || s === 'target permanent or player' || s === 'target creature, planeswalker, or player') return { k: 'target', what: 'any' };   // (trip3 Martyrdom: 'target creature, planeswalker, or player')
   if (s === 'any number of targets, divided as you choose' || s === 'any number of targets') return { k: 'divided' };
+  // e3e415 (Wojek Apothecary, radiance): "target creature and each other creature that shares a color with it": the target, and as it
+  // resolves each other creature on every battlefield sharing a colour with it gets a shield of its own (effects.js prevent radiance)
+  if (s === 'target creature and each other creature that shares a color with it') return { k: 'target', what: 'creature', adj: [], radiance: true };
   if (s === 'target player or planeswalker') return { k: 'target', what: 'player_pw' };
   // T326: "target player, planeswalker, or Sliver creature" (Cautery Sliver): a player, a planeswalker, or a creature of that subtype
   if ((m = /^target player, planeswalker, or ([a-z]+) creature$/.exec(s)) && !/^(?:attacking|blocking|tapped|untapped|legendary|token)$/.test(m[1])) return { k: 'target', what: 'player_pw', crSub: m[1] };
@@ -194,6 +197,7 @@ function readRedirect(s) {
   if (s === 'its controller' || s === "that creature's controller") return 'host_ctl';
   if (s === 'its owner') return 'host_owner';   // e3e415 (Personal Incarnation): the protected creature's owner (prevent.js)
   if (/^target creature(?: you control)?$/.test(s)) return 'target';
+  if (s === "target creature of an opponent's choice") return 'target';   // e3e415 (Nova Pentacle): an opponent picks it (rd.redirectOppPick, effects.js)
   if (s === 'target attacking creature') return 'target';   // c5c34c (Turn the Tables): the target's qualifier is on the effect's own target (e.target)
   if (s === 'another target creature') return 'target';
   if (s === 'itself') return 'source';   // c5c34c (Shield Dancer: "that creature deals that damage to itself instead"): back to the source (prevent.js)   // e3 (Carom): not the protected one (rd.redirectOther; effects.js)
@@ -364,6 +368,7 @@ function readSentence(s0, rest) {
   }
   if ((m = /^the next time (.+?) would deal (combat |noncombat )?damage(?: to (.+?))?, (?:that damage is dealt to|it deals that damage to|that source deals that damage to|that creature deals that damage to|that spell deals that damage to) (.+?) instead$/.exec(s))) {
     out.once = true; out.combat = comb(m[2]); out.redirect = readRedirect(m[4]); if (/ you control$/.test(m[4])) out.redirectYou = true;
+    if (/ of an opponent'?s choice$/.test(m[4])) out.redirectOppPick = true;
     if (!out.redirect || !setFrom(m[1]) || !setTo(m[3] || '')) return fail();
     // e3 (Aegis of Honor): "… that spell deals that damage to its controller instead": "its" is the spell's
     if (out.redirect === 'host_ctl' && m[4] === 'its controller' && out.from && out.from.spell) out.redirect = 'source_ctl';
@@ -461,6 +466,21 @@ function read(e, a, def) {
   if (!e || e.op !== 'prevent_damage') return null;
   const key = lc(e.text) + '|' + lc(a && a.text).length + '|' + ((def && def.name) || '');
   if (e.rd && e.rd.key === key) return e.rd;
+  // e3e415 (Heroism): "For each attacking red creature, prevent all combat damage that would be dealt by that creature this turn unless its
+  // controller pays {2}{R}.": as it resolves, each such attacker's controller may pay; for each one not paid for, a shield on that
+  // creature's combat damage this turn (effects.js prevent eachUnless; Table#payTax cost)
+  { const hm = /^for each attacking (white|blue|black|red|green) creature, prevent all combat damage that would be dealt by that creature this turn unless its controller pays ((?:\{[0-9wubrgc]\})+)\.?$/.exec((lc(e.text).trim() || (a && a.kind === 'activated' ? lc(a.text).replace(/^[^:]*: /, '') : '')).trim());
+    if (hm) { const r = readSentence('prevent all combat damage that would be dealt by target creature this turn', '');
+      if (r && !r.unread) { const c = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[hm[1]], cost = { generic: 0, pips: [] };
+        for (const x of hm[2].match(/\{([^}]+)\}/g)) { const v = x.slice(1, -1).toUpperCase(); if (/^\d+$/.test(v)) cost.generic += +v; else cost.pips.push(v); }
+        const rd = { form: 'shield', eachUnless: { colour: c, cost, says: hm[2] }, each: r, condRead: true, key, to: { k: 'any' }, from: null };
+        Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; } } }
+  // e3e415 (Silhouette): "Choose target creature. If a spell or ability that targets that creature would cause a source to deal damage to
+  // that creature this turn, prevent that damage.": a shield on the target this turn, only for damage from a spell or ability aimed at it
+  // (prevent.js from.targetsIt with orAbility: the resolving or stacked item whose targets hold the creature)
+  if (/^choose target creature\. if a spell or ability that targets that creature would cause a source to deal damage to that creature this turn, prevent that damage\.?$/.test(lc(a && a.text).trim()) && e.target && e.target.object && (e.target.object.types || []).includes('creature')) {
+    const r = readSentence('prevent all damage that would be dealt to target creature this turn', '');
+    if (r && !r.unread) { if (!r.form) r.form = 'shield'; r.from = { targetsIt: true, orAbility: true }; r.condRead = true; r.key = key; Object.defineProperty(e, 'rd', { value: r, enumerable: false, writable: true, configurable: true }); return r; } }
   // trip3 (Desperate Gambit): "If you lose the flip, the next time it would deal damage this turn, prevent that damage.": a once shield on
   // the source the spell chose (read/choose.js source_pick: ctx.chosenSrc), this turn
   if (e.target && e.target.object && /^the chosen source, the next time it would deal damage$/i.test(String(e.target.object.text || '').trim()) && /^choose a source you control and flip a coin\. if you win the flip, the next time that source would deal damage this turn, it deals double that damage instead\. if you lose the flip, the next time it would deal damage this turn, prevent that damage\.?$/.test(lc(a && a.text).trim())) { e.rd = { key, amount: 'all', pool: false, once: true, combat: null, to: { k: 'any' }, from: { chosenSrc: true }, both: false, redirect: null, then: null, cond: null, dur: 'turn', form: 'shield' }; return e.rd; }

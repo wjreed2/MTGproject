@@ -204,6 +204,11 @@ function read(e, a, def, where, ptext, prev) {
   if (e.rd && e.rd.key === key) return e.rd;
   const rd = e.rd = { key, form: 'put', kind: null };
   const t0 = lc(text).replace(/^(?:then |and |, )/, '').replace(/\.$/, '');
+  // e3 (Infinite Authority): the counter "if that creature was destroyed this way" after a later destroy of the other creature: the
+  // destroy's reading (read/destroy.js rd.counterFirst; effects.js later 'other')
+  if (e.condition && /^at the beginning of the next end step, if that creature was destroyed this way$/.test(lc(String(e.condition.text || '').trim()).replace(/[.,]$/, '')) && (() => { const L = (a && a.effects) || [], pv = prev || L[L.indexOf(e) - 1]; return !!pv && pv.op === 'destroy' && /\bdestroy the other creature at end of combat\. at the beginning of the next end step, if that creature was destroyed this way, put an? \+1\/\+1 counter on the first creature\.?$/i.test(String((a && a.text) || '').trim()); })()) {
+    rd.form = 'by'; rd.by = 'destroy'; rd.kind = lc(e.counter_kind || '+1/+1'); rd.condRead = true; return rd;
+  }
   // T326 (Giant Oyster): "… target tapped creature doesn't untap …, and at the beginning of each of your draw steps, put a -1/-1 counter on
   // that creature" under "for as long as this creature remains tapped": a mark on that creature (effects.js put_counter 'drain_draw';
   // Game#drainDraw puts the counter in each of this player's draw steps while the source stays tapped)

@@ -470,7 +470,11 @@ const READ = [
   [/^([a-z]+) (?:was |is )?chosen$/, m => ({ k: 'named_mode', mode: m[1] })],   // POOLA: a Siege's "Sultai chosen" (the data's condition on its mode's record)
   [/^if (this spell'?s|its) madness cost was paid$/, () => ({ k: 'paid', what: 'madness' })],
   [/^if (?:you paid the offspring cost|it was cast with its offspring cost paid)$/, () => ({ k: 'paid', what: 'offspring' })],
-  [/^if (?:this spell'?s additional cost was paid|evidence was collected|this spell was cast using teamwork)$/, () => ({ k: 'paid', what: 'additional' })],
+  // e3e415 (Mindblaze): the library revealed just before (effects.js reveal 'library_all': ctx.revealedLib), the chosen name and number
+  [/^if that library contains exactly the chosen number of cards with the chosen name$/, () => ({ k: 'lib_named_n' })],
+  // e3e415 (Case of the Burning Masks): "if three or more sources you controlled dealt damage this turn" (Game#noteDealt srcDealt)
+  [/^if (two|three|four|five|\d+) or more sources you controlled dealt damage this turn$/, m => ({ k: 'srcs_dealt', n: ({ two: 2, three: 3, four: 4, five: 5 })[m[1]] || +m[1] })],
+  [/^if (?:this spell'?s additional cost was paid|evidence was collected|this spell was cast using teamwork|it'?s cast using teamwork)$/, () => ({ k: 'paid', what: 'additional' })],   // (e3e415 Quantum Reduction: "if it's cast using teamwork")
   [/^unless (?:her|his|its|this spell'?s) additional cost was paid$/, () => ({ k: 'paid', what: 'additional', neg: true })],   // T326 (Katara, Seeking Revenge: the permanent's spell, obj.addPaid)   // T246: an optional additional cost (Game#cast obj.addPaid; waterbend's own path in effects.js runList)
   [/^pay ((?:\{[^}]+\})+)\. if you don'?t$/, m => readText("if you don't pay " + m[1])],   // T326 Intervention Pact: a pact's upkeep line with its payment first (as Pact of Negation's "If you don't pay {3}{U}{U}")
   [/^if (?:this (?:creature|spell)'?s|its) emerge cost was paid$/, () => ({ k: 'paid', what: 'emerge' })],   // T326 Adipose Offspring (Game#cast obj.emerged)
@@ -2359,6 +2363,13 @@ function parse(def) {
       // grant's own record (read/grant_keyword.js sacLate, Game#noteFlashCast / sacLateFlash) plays it
       if (e.op === 'branch' && !e.rdBy && e.condition && /^if you cast it any time a sorcery couldn.?t have been cast$/i.test(String(e.condition.text || '').trim()) && Array.isArray(e.sub) && e.sub.length === 1 && e.sub[0] && e.sub[0].op === 'sacrifice_forced' && /at the beginning of the next cleanup step$/i.test(String(e.sub[0].text || '').trim()) && effs.some(x => x && x.op === 'grant_keyword' && /\bas though it had flash\b/i.test(String(x.text || '')))) {
         try { Object.defineProperty(e, 'rdBy', { value: 'grant_keyword', enumerable: false, configurable: true, writable: true }); } catch (_) {}
+        continue;
+      }
+      // e3e415 (Ogre Geargrabber): "When you lose control of that Equipment, unattach it." filed as a branch around the unattach: the
+      // control change's own (read/gain_control.js LOSE_UNATTACH, unattachOnLose)
+      if (e.op === 'branch' && !e.rdBy && e.condition && /^when you lose control of that equipment$/i.test(String(e.condition.text || '').trim()) && Array.isArray(e.sub) && e.sub.length === 1 && e.sub[0] && e.sub[0].op === 'attach' && /^unattach it\.?$/i.test(String(e.sub[0].text || '').trim())
+        && effs.some(x => x && x.op === 'gain_control') && require('./gain_control').LOSE_UNATTACH.test(String((def && def.text) || '').toLowerCase().trim())) {
+        try { Object.defineProperty(e, 'rdBy', { value: 'gain_control', enumerable: false, configurable: true, writable: true }); Object.defineProperty(e.sub[0], 'rdBy', { value: 'gain_control', enumerable: false, configurable: true, writable: true }); } catch (_) {}
         continue;
       }
       if (e.op === 'branch' && !e.rdRemain && e.condition && /^at the beginning of the next end step, if any of those cards remain exiled$/i.test(String(e.condition.text || '').trim()) && Array.isArray(e.sub) && e.sub.length && REMAIN_MOVE.test(String(e.sub[0].text || '').trim())

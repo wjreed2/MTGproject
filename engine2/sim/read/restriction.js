@@ -145,6 +145,9 @@ const LOCKS = [
   // loyalty abilities in Game#loyaltyOptions): "Activated abilities cost {2} more to activate unless they're mana abilities"
   // (Suppression Field: every player), Tithe Taker's "[during your turn,] … abilities your opponents activate cost {1} more …"
   [/(?:^|\n)(?:(during your turn), spells your opponents cast cost \{\d+\} more to cast and )?(activated abilities|abilities your opponents activate) cost \{(\d+)\} more to activate unless they'?re mana abilities\.?(?:$|\n)/i, m => ({ kind: 'act_tax', n: +m[3], nonmana: true, onTurn: m[1] ? 'lock' : undefined, all: /^activated/i.test(m[2]) || undefined })],
+  // e3 (Brutal Suppression): "Activated abilities of nontoken Rebels cost an additional "Sacrifice a land" to activate.": a cost
+  // added to each such ability, every player's (602.2b, 601.2f; Table#actSacLand, checked in Game#activatable, paid in Game#activate)
+  [/(?:^|\n)activated abilities of nontoken ([a-z]+?)s cost an additional ["“]sacrifice a land["”] to activate\.?(?:$|\n)/i, m => ({ kind: 'act_sac_land', sub: m[1].toLowerCase(), nontoken: true, all: true })],
   // c5 (Eidolon of Obstruction): "Loyalty abilities of planeswalkers your opponents control cost {1} more to activate.": the act_tax on
   // loyalty abilities only (Table#actTax l.loyaltyOnly; Game#loyaltyOptions pays it)
   [/(?:^|\n)loyalty abilities of planeswalkers your opponents control cost \{(\d+)\} more to activate\.?(?:$|\n)/i, m => ({ kind: 'act_tax', n: +m[1], loyaltyOnly: true })],
@@ -915,6 +918,10 @@ function onResolution(e, at, ot, a) {
   // restriction 'any_type_one': Game#anyTypeOne, the next spell this turn; its additional costs are still paid normally)
   if (/^for one spell this turn, you may spend mana as though it were mana of any type to pay that spell'?s mana cost\.?$/i.test(t)) return { form: 'any_type_one' };
   if (extraLandN(t)) return { form: 'extra_land', n: extraLandN(t) };
+  // e3 (Runesword): "If the creature deals damage to a creature this turn, the creature dealt damage can't be regenerated this turn. If
+  // a creature dealt damage by the targeted creature would die this turn, exile that creature instead.": a mark on the target for the
+  // turn (effects.js 'rune_mark'; Game#noteDamage: what it hurts can't be regenerated and is exiled if it would die this turn)
+  if (/^if the creature deals damage to a creature this turn, the creature dealt damage can'?t be regenerated this turn\.?$/i.test(t.trim()) && /\bif a creature dealt damage by the targeted creature would die this turn, exile that creature instead\b/i.test(at || '')) return { form: 'rune_mark', condRead: true };
   if (NO_REGEN.test(t)) return { form: 'no_regen' };
   if (NO_REGEN_TURN.test(t)) return { form: 'no_regen_turn' };
   return null;

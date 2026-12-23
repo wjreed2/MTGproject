@@ -657,6 +657,10 @@ function readAbility(a, def) {
         const add = / in addition to their other types\./.test(lc(a.text));
         put(e, { form: 'shape', scope: { k: 'each', filter: { types: ['creature'], controller: 'you', all: null }, whose: 'you', other: false }, dur: { k: 'static' }, sp: Object.assign({ subs: add ? { add: ['$type'], kind: 'creature' } : { set: ['$type'], kind: 'creature' }, chosen: 'src', harm: false, quoted: null }, add ? { offBfChosen: true } : { offBfChosenSet: true }), _t: T }); continue;
     }
+    // e3 (Ghostly Flame): "Black and/or red permanents and spells are colorless sources of damage.": not their colour, only the
+    // colour of the damage they deal (prevent.js dmgColoursOf: protection and "a red source" shields see none)
+    { const cm = /^((?:white|blue|black|red|green)(?: and\/or (?:white|blue|black|red|green))*) permanents and spells are colou?rless sources of damage\.?$/.exec(lc(a.text).trim().replace(/\s+/g, ' '));
+      if (cm && (a.effects || []).filter(x => x && OPS.has(x.op)).length === 1) { put(e, { form: 'dmg_colourless', colours: cm[1].split(' and/or ').map(w => ({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' })[w]), by: 'prevent', _t: T }); continue; } }
     // T326 (Mycosynth Lattice, Painter's Servant): "All cards that aren't on the battlefield, spells, and permanents are colorless." /
     // "… are the chosen color in addition to their other colors.": every player's permanents (a static shape, layers.js; the chosen
     // colour of the source, chosenCols) and every card and spell elsewhere (sp.offBfColors all: filter.js colsOf)
