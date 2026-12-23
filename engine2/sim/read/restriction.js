@@ -757,6 +757,13 @@ function onResolution(e, at, ot, a) {
   // Familiar): a mark on the target for this turn; the next adapt's "no +1/+1 counters" test is true once (effects.js runList)
   // T36: "Until end of turn, your opponents and creatures your opponents control with hexproof can be the targets of spells and
   // abilities you control as though they didn't have hexproof." (Detection Tower): Table#hexOkTurn for the rest of the turn
+  // e3e415 (Quarum Trench Gnomes): "{T}: If target Plains is tapped for mana, it produces colorless mana instead of white mana.": that land
+  // from now on (no duration: 611.2a's "for as long as" absent, it lasts), its white mana colorless (effects.js 'land_instead', Game#sources)
+  { const qm = /^if target (plains|island|swamp|mountain|forest) is tapped for mana, it produces colorless mana instead of (white|blue|black|red|green) mana\.?$/i.exec(String(t || '').trim());
+    if (qm) return { form: 'land_instead', sub: qm[1].toLowerCase(), from: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[qm[2].toLowerCase()], to: 'C' }; }
+  // e3e415 (Autumn Willow): "{G}: Until end of turn, Autumn Willow can be the target of spells and abilities controlled by target player
+  // as though it didn't have shroud.": this permanent, for that player's spells and abilities this turn (effects.js 'shroud_ok_tp', legalTarget)
+  if (/^(?:~|it|this creature|[a-z][a-z ,'-]*?) can be the target of spells and abilities controlled by target player as though it didn'?t have shroud\.?$/i.test(t) && /^until end of turn, (?:~|this creature|[a-z][a-z ,'-]*?) can be the target of spells and abilities controlled by target player as though it didn'?t have shroud\.?$/.test(String(at || '').toLowerCase().replace(/^[^:]*:\s*/, '').trim())) return { form: 'shroud_ok_tp' };
   if (/^can be the targets of spells and abilities you control as though they didn'?t have hexproof\.?$/i.test(t)) {
     const w = String(at || '').toLowerCase().replace(/^[^:]*:\s*/, '').trim();
     return /^until end of turn, your opponents and creatures your opponents control with hexproof can be the targets of spells and abilities you control as though they didn'?t have hexproof\.?$/.test(w) ? { form: 'hex_ok_turn' } : null;

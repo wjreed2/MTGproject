@@ -639,6 +639,10 @@ function grammar(rd, w) {
   // c5 (Oath of Ghouls): "The first player may return a creature card from their graveyard to their hand.": the upkeep's player
   // (the event's, rd.from 'that'), their own graveyard
   if (/^the first player may return an? [a-z]+ card from their graveyard to their hand$/.test(s)) { s = s.replace(/^the first player may /, 'you may '); rd.firstPlayer = true; }
+  // e3e415 (Mangara's Blessing): "When a spell or ability an opponent controls causes you to discard this card, you gain 2 life, and you
+  // return this card from your graveyard to your hand at the beginning of the next end step": the trigger's head and the gain before it
+  // (their own effects) are not this return's words
+  s = s.replace(/^(?:when a spell or ability an opponent controls causes you to discard this card, )?you gain \w+ life, and you (?=return this card from your graveyard to your hand at the beginning of the next end step$)/, '');
   const m = SENTENCE.exec(s);
   if (!m) return 'no return sentence';
   if (m[1]) rd.may = true;

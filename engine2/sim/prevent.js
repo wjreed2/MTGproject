@@ -194,6 +194,7 @@ function redirectTo(g, sh, src, rec) {
   if (r === 'source_ctl') return src ? { pl: ctlOf(g, src) } : null;
   if (r === 'source') return src && src.zone === 'battlefield' ? { obj: src } : null;   // c5c34c (Shield Dancer): to the source itself
   if (r === 'host_ctl') { const c = rec.obj || (o && o.attachedTo); return c ? { pl: ctlOf(g, c) } : null; }
+  if (r === 'host_owner') { const c = rec.obj || o; return c ? { pl: (c.ownerCard && c.ownerCard.h) || (c.stolen && c.stolen.from) || c.owner || ctlOf(g, c) } : null; }   // e3e415 (Personal Incarnation): its owner (effects.js ownerSeat's)
   if (r === 'target' || r === 'chosen') { const t = sh.redirectObj || (o && o.chosenPermanent); return t && t.zone === 'battlefield' ? { obj: t } : sh.redirectPl ? { pl: sh.redirectPl } : null; }
   return null;
 }
