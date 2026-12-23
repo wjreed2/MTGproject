@@ -889,6 +889,7 @@ function copyGains(g, t, gains) {
   if (gains.haste) { g.addMod(t, { kw: 'haste' }); g.note(`    ${t.def.name} gains haste`); }
   if (gains.sacEnd) {
     const at = t.bfEntries || 0;
+    t.endSac = true;   // the pilot may spend a token that is sacrificed at the end step anyway
     later(g, { src: t }, gains.sacEnd === 'yours' ? 'yourEnd' : 'end', () => { if (t.zone === 'battlefield' && (t.bfEntries || 0) === at && !t.neutered) (t.home || g).sacrifice(t); });
   }
 }
