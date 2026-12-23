@@ -533,7 +533,7 @@ console.log('The AI weighs ward when it chooses a target');
   check('with no mana to spare for ward {2}, Swords goes at Craw Wurm, not Cactusfolk Sureshot', got[0] === cw, got.map(o => o.def.name));
 }
 
-console.log('Ward granted by an ability: Hall of Storm Giants (until end of turn), Dancing Sword (flagged); a token with ward (Fugitive of the Judoon); a face-down creature (disguise: ward {2})');
+console.log('Ward granted by an ability: Hall of Storm Giants (until end of turn), Dancing Sword (verified); a token with ward (Fugitive of the Judoon); a face-down creature (disguise: ward {2})');
 {
   const { t, g, put } = pod([['Hall of Storm Giants', 'Island'], ['Swords to Plowshares']]);
   const me = g[0], op = g[1];
@@ -552,8 +552,8 @@ console.log('Ward granted by an ability: Hall of Storm Giants (until end of turn
   const hg = put(me, 'Hill Giant'), ds = put(me, 'Dancing Sword'); ds.attachedTo = hg; me.dirty();
   me.pilot.chooseMay = () => true;
   me.destroy(hg); me.flush(); t.settle(); me.flush();
-  // The trigger does not make the Sword a creature (an engine gap): the card stays flagged by the ward audit.
-  check('Dancing Sword: not a creature after the trigger, so it stays flagged (ward granted by an ability, not verified)', !me.isCreature(ds) && W.audit(ds.def).some(r => /not verified/.test(r)), W.audit(ds.def));
+  // e3e415 (band71): the trigger makes the Sword a 1/1 Construct creature with ward {1} that is no longer an Equipment; the grant is verified (ward.js GRANT_VERIFIED)
+  check('Dancing Sword: a creature with ward after the trigger, and its ward grant verified', me.isCreature(ds) && me.hasKw(ds, 'ward') && !W.audit(ds.def).some(r => /not verified/.test(r)), [me.isCreature(ds), me.hasKw(ds, 'ward'), W.audit(ds.def)]);
 }
 {
   const { tokenDef } = require('../engine2/sim/cards');

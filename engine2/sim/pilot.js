@@ -962,7 +962,9 @@ function makePilot(options) {
     if (d.enchantLand && !landAuraHosts(g, d).length) return -1;     // Utopia Sprawl with no Forest
     let s;
     // A commander already taxed {4} or more is no longer the automatic best play: a strong card from hand at its real price can beat it.
-    if (obj.isCommander) s = P.commander - (ex('tax') && g.you && obj.zone === 'command' ? Math.max(0, g.you.commanderCasts - 1) * 15 : 0);
+    // …and one that now costs eight or more is a whole turn: it gives way to two real cards from hand.
+    if (obj.isCommander) s = P.commander - (ex('tax') && g.you && obj.zone === 'command' ? Math.max(0, g.you.commanderCasts - 1) * 15 : 0)
+      - (ex('tax2') && g.you && obj.zone === 'command' && g.you.commanderCasts > 0 ? Math.max(0, d.mv + 2 * g.you.commanderCasts - 7) * 20 : 0);   // taxed only: a nine-mana commander's first cast is not held back
     else if (p.ramp && d.isPermanent) s = (g.turn <= 6 || landsInPlay(g) < 6) ? 90 - d.mv + P.ramp : 30;
     else if (p.ramp) s = (g.turn <= 6 || landsInPlay(g) < 6) ? 85 - d.mv + P.ramp : 25;
     else if (d.isPermanent) {
@@ -1050,6 +1052,13 @@ function makePilot(options) {
     return o => { const cols = new Set([...have, ...landColours(o)]); let n = 0; for (const w of wanted) if (payable(w, cols) && !payable(w, have)) n++; return n; };
   }
   function playLand(g) {
+    // t326 (Damping Engine, Game#mostPermsSac): bound by it with a land to play or an artifact, creature or enchantment spell it can
+    // pay for: give up its least valuable permanent first (one more permanent than every other player, a land is worth it)
+    if (g.mostPermsLocks && g.mostPermsLocks().length && !g.isHuman) {
+      const mana = g.bf.filter(o => o.def.isLand && !o.tapped).length + (g.you.pool || []).length;
+      const wants = (g.you.landsPlayed === 0 && g.you.hand.some(o => o.def.isLand)) || g.you.hand.some(o => !o.def.isLand && ['artifact', 'creature', 'enchantment'].some(t => o.def.types.has(t)) && (o.def.mv || 0) <= mana - 1);
+      if (wants) g.mostPermsSac();
+    }
     if (g.you.landsPlayed >= g.landPlays()) return false;
     if (g.you.library.length <= 30 && landsInPlay(g) >= 4 && wouldDeck(g, 0)) return false;   // a landfall engine would draw the library out
     const rules = g.rules();
@@ -1519,11 +1528,24 @@ function makePilot(options) {
         // at once (the ability costs a land's worth of tempo, never a land); and never the last land.
         const retLand = rdA.parts.find(p => p.k === 'return_own' && p.f.types.includes('land') || p.k === 'return_own' && p.f.subs.some(x => ['plains', 'island', 'swamp', 'mountain', 'forest'].includes(x)));
         if (retLand && !(g.you.landsPlayed < g.landPlays() && g.bf.filter(o => g.isLandObj(o)).length > 1)) continue;
+        // "Return an artifact you control to its owner's hand: you may put an artifact card from your hand onto the battlefield" (Master
+        // Transmuter): only to put in a card that costs clearly more than what goes back, and never by returning the source itself.
+        const retOwn = !retLand && ex('bounceput') && rdA.parts.find(p => p.k === 'return_own');
+        const putHand = retOwn && effs.length === 1 && effs[0].op === 'play_from_zone' && effs[0].zone_from === 'hand' && effs[0].zone_to === 'battlefield' ? effs[0] : null;
+        if (putHand) {
+          const back = returnPick(g, g.bf.filter(o => o !== obj && !o.phasedOut && RA.fits(g, F, retOwn.f, o)), obj);
+          const want = (putHand.target && putHand.target.object) || {};
+          const price = back ? (back.isToken ? 2 : back.def.mv || 0) : 99;
+          if (!g.you.hand.some(h => !h.def.isLand && F.matches(g, Object.assign({}, want, { zone: null, controller: null }), h, obj) && (h.def.mv || 0) >= price + 3)) continue;
+        }
         if (c.discard && !comboDisc && !randDisc && !(ex('loot') && typeof c.discard === 'number' && effs.some(e => e.op === 'draw') && cheapDiscard(g, obj, c.discard))) continue;
         if (c.life && !(fetch && c.life <= 2 && g.you.life > 10)) continue;
         const isAttach = effs.some(e => e.op === 'attach');
         const hasteHost = isAttach && comboPlan(g) && grantsHaste(obj.def) && g.bf.find(o => isHost(g, o.def) && o.sick && o !== obj.attachedTo && (comboState(g).own || comboState(g).missing).length === 0);
-        if (isAttach && obj.attachedTo && !hasteHost) continue;
+        const clamp = isAttach && ex('clamp') && clampHosts(g, obj).length > 0 && !(obj.attachedTo && clampHosts(g, obj).includes(obj.attachedTo));
+        if (isAttach && obj.attachedTo && !hasteHost && !clamp) continue;
+        // …and it stays off a creature it would only weaken: it waits for a token.
+        if (isAttach && !obj.attachedTo && !hasteHost && ex('clamp') && clampPays(g, obj) && !clampHosts(g, obj).length) continue;
         if (isAttach && !g.bf.some(o => g.isCreature(o) && o !== obj)) continue;
         if (!effs.length) continue;
         // "{0}: If this creature is tapped, …" (Eater of the Dead): nothing happens while the condition is false.
@@ -1574,6 +1596,35 @@ function makePilot(options) {
   // T205: how often an untap-only ability was used this turn (kept off the game objects; reset each turn); bump adds one.
   const untapLog = new WeakMap();
   const untapUses = (g, o, rec, bump) => { let u = untapLog.get(o); if (!u || u.k !== g.turnKey) untapLog.set(o, u = { k: g.turnKey, n: {} }); return (u.n[rec.idx] = (u.n[rec.idx] || 0) + (bump ? 1 : 0)); };
+  /**
+   * Equipment that draws when its creature dies and shrinks it ("gets +1/-1 … whenever equipped creature dies, draw two cards"):
+   * the creatures of ours it would kill outright that we can spare — tokens with nothing else to do. Empty when the
+   * library could not take the draws.
+   */
+  const clampPays = (g, eq) => g.you.library.length > 20 && /equipped creature gets [+-]\d+\/-(\d+)/i.test(eq.def.text || '')
+    && eq.def.triggers.some(r => r.a.trigger && r.a.trigger.event === 'dies' && /equipped creature/i.test(((r.a.trigger.subject || {}).text || '') + ' ' + (r.a.text || '')) && (r.a.effects || []).some(e => e.op === 'draw'));
+  function clampHosts(g, eq) {
+    const m = /equipped creature gets [+-]\d+\/-(\d+)/i.exec(eq.def.text || '');
+    if (!m || !clampPays(g, eq)) return [];
+    return g.bf.filter(o => g.isCreature(o) && o.isToken && !o.isCommander && o !== eq.attachedTo && g.chars(o).toughness - (o.damage || 0) <= +m[1] && !hasTapAbility(g, o));
+  }
+  /**
+   * The permanent of ours returned to hand to pay a cost that is not a land's (Master Transmuter): never the source while another
+   * will do; first a cheap card whose enters trigger we get again, then the cheapest card to recast, a spare token before
+   * anything that costs three or more. Never the commander, or a permanent carrying our Auras, Equipment or counters, while another will do.
+   */
+  function returnPick(g, cands, src) {
+    const pool = cands.filter(o => o !== src);
+    if (!pool.length) return null;
+    const score = o => {
+      if (o.isToken) return g.isCreature(o) && g.chars(o).power <= 1 && !hasTapAbility(g, o) ? 20 : 200;
+      let v = (o.def.mv || 0) * 10 + (o.isCommander ? 1000 : 0);
+      if (o.def.triggers.some(r => r.a.trigger && r.a.trigger.event === 'etb' && effects.estimate(g, r.a.effects, { src: o }) > 0)) v -= 15;
+      v += 25 * g.bf.filter(a => a.attachedTo === o).length + 5 * Object.values(o.counters || {}).reduce((t, n) => t + (+n || 0), 0);
+      return v;
+    };
+    return pool.slice().sort((a, b) => score(a) - score(b))[0];
+  }
   const hasTapAbility = (g, o) => o.def.activated.some(r => r.a.cost && r.a.cost.tap && effects.estimate(g, r.a.effects, { src: o }) > 0)
     || (ex('swarm') && o.def.manaAbilities.some(r => r.a.cost && r.a.cost.tap));
   const canAttack = (g, o) => !o.tapped && (!o.sick || g.hasKw(o, 'haste')) && (!g.hasKw(o, 'defender') || g.defenderMayAttack(o)) && !o.def.cantAttack && !o.pacified && !g.hasKw(o, 'cant_attack') && !(g.cardAttackWhy && g.cardAttackWhy(o));   // P44d: printed rules
@@ -1861,7 +1912,7 @@ function makePilot(options) {
    * unbounded runs until it wins and one that is not stops when its fuel does.
    */
   function sacEngine(g) {
-    const outs = g.sacOutlets();
+    const outs = g.sacOutlets(ex('sacval') ? { artifacts: true } : null);
     if (!outs.length) return false;
     if (g.sacKey !== g.turnKey) { g.sacKey = g.turnKey; g.sacCount = 0; }
     if (g.sacCount >= 400) return false;
@@ -1874,12 +1925,23 @@ function makePilot(options) {
       deathValue += Math.max(0, effects.estimate(g, rec.a.effects, { src }));
       for (const e of rec.a.effects) if ((e.op === 'drain' || e.op === 'lose_life' || e.op === 'damage') && e.target && /opponent|any|player/.test(e.target.who || '')) drainPer += F.quantity(g, e.n, { src }, 1) || 0;
     }
+    // "Whenever you sacrifice a token, each opponent loses 1 life" (Mirkwood Bats) pays for a sacrificed token the way a death trigger does.
+    if (ex('sacval')) for (const src of g.bf) for (const rec of src.def.triggers) {
+      const tr = rec.a.trigger;
+      if (tr.event !== 'sacrifice' || !(tr.subject && tr.subject.token) || !g.active(src, rec)) continue;
+      for (const e of rec.a.effects) if ((e.op === 'drain' || e.op === 'lose_life' || e.op === 'damage') && e.target && /opponent|any|player/.test(e.target.who || '')) drainPer += F.quantity(g, e.n, { src }, 1) || 0;
+    }
     const comesBack = o => { const cs = o.counters || {}; return !o.isToken && ((g.hasKw(o, 'persist') && !(cs['-1/-1'] > 0)) || (g.hasKw(o, 'undying') && !(cs['+1/+1'] > 0))); };
     const buyBack = o => !o.isToken && o.def.gyAbilities.some(r => /return (this card|it|.{0,40}) from your graveyard to the battlefield/i.test(r.a.text || '') && g.available() + 2 >= parseCostMv((r.a.cost || {}).mana));
     const creatures = g.bf.filter(o => g.isCreature(o) && !o.isCommander);
     for (const o of outs.sort((a, b) => (b.mana ? 1 : 0) - (a.mana ? 1 : 0))) {
       const cands = creatures.filter(c => c !== o.obj);
-      const worth = deathValue > 0 || (o.mana ? cands.some(comesBack) : effects.estimate(g, o.rec.a.effects, { src: o.obj }) > 0);
+      const est = o.mana ? 0 : effects.estimate(g, o.rec.a.effects, { src: o.obj });
+      const worth = deathValue > 0 || (o.mana ? cands.some(comesBack) : est > 0);
+      if (ex('sacval')) {
+        const f = sacValueFodder(g, o, cands, deathValue + drainPer > 0 || est > 0);
+        if (f && g.useSacOutlet(o, f)) { g.sacCount++; return true; }
+      }
       if (!worth) continue;
       let fodder = cands.find(comesBack);
       if (!fodder && deathValue > 0) fodder = cands.find(buyBack);
@@ -1893,6 +1955,46 @@ function makePilot(options) {
       if (g.useSacOutlet(o, fodder)) { g.sacCount++; return true; }
     }
     return false;
+  }
+  /**
+   * Fodder a sacrifice outlet takes for plain value (none of it a loop):
+   *  - a token that is sacrificed at the end step anyway (mobilize Warriors, Fire Navy Trebuchet's boulder), once it has attacked;
+   *  - a small creature whose own death is worth more than its body (Myr Retriever with a better artifact in the graveyard);
+   *  - for a mana outlet, a spare token when its mana is what casts a real card from hand this turn.
+   * `pays` — the sacrifice itself already gives something (a death payoff in play, or the outlet's own effect).
+   */
+  function sacValueFodder(g, o, cands, pays) {
+    if (o.many) return null;   // a cost of several sacrifices is not paid with one
+    const fits = cands.filter(c => F.matches(g, Object.assign({}, o.filter, { controller: null }), c, o.obj));
+    if (!fits.length) return null;
+    const made = o.mana ? Math.max(1, ...o.rec.a.effects.filter(e => e.op === 'add_mana').map(e => (String(e.mana || '').replace(/[^WUBRGC]/g, '').length || 1) * ((e.n && e.n.kind === 'fixed' && e.n.value) || 1))) : 0;
+    // The best card in hand (or the commander) that is out of reach now and within reach with `n` more mana.
+    const reach = n => {
+      const avail = g.available();
+      const list = g.you.hand.filter(c => !c.def.isLand).concat(g.commander && g.commander.zone === 'command' ? [g.commander] : []);
+      return list.some(c => { const mv = c.def.mv + (c.isCommander ? 2 * g.you.commanderCasts : 0), pips = ((c.def.cost && c.def.cost.pips) || []).length; return mv > avail && mv <= avail + n && pips <= avail && !g.castable(c, c.isCommander ? 'command' : 'hand') && priority(g, c) >= 50; });
+    };
+    const spare = fits.filter(c => c.isToken && g.chars(c).power <= 1 && !hasTapAbility(g, c));
+    const useful = pays || (o.mana && reach(made));
+    // 1. doomed anyway
+    if (useful && g.phase !== 'main1') { const d = fits.find(c => c.endSac && c.isToken); if (d) return d; }
+    // 2. its death is the point
+    if (useful) {
+      const own = fits.find(c => {
+        if (c.isCommander || c.isToken || g.chars(c).power > 1 || hasTapAbility(g, c)) return false;
+        return c.def.triggers.some(rec => {
+          const tr = rec.a.trigger || {}, sub = tr.subject || {};
+          if (tr.event !== 'dies' || !sub.or_self || sub.types || sub.sub || sub.other || !g.active(c, rec)) return false;
+          const back = (rec.a.effects || []).filter(e => e.op === 'return_from_gy' || e.op === 'reanimate');
+          if (!back.length) return false;
+          return back.some(e => e.target && e.target.object && g.you.graveyard.some(x => x !== c && x.def.mv > c.def.mv && F.matches(g, Object.assign({}, e.target.object, { zone: null, controller: null, other: false }), x, c)));
+        });
+      });
+      if (own) return own;
+    }
+    // 3. mana that casts something now
+    if (o.mana && spare.length && reach(made * spare.length)) return spare[0];
+    return null;
   }
   const parseCostMv = m => { let n = 0; for (const x of String(m || '').match(/\{[^}]+\}/g) || []) { const k = x.slice(1, -1); n += /^\d+$/.test(k) ? +k : 1; } return n; };
 
@@ -2136,6 +2238,7 @@ function makePilot(options) {
      * colour the hand still needs, nonbasics and lands carrying our Auras last. Ties: the cheapest.
      */
     chooseReturnLand(g, cands, src) {
+      if (ex('bounceput') && cands.some(o => !g.isLandObj(o))) return returnPick(g, cands, src) || cands[0];
       const colours = o => { const set = new Set(); for (const u of (o.def.intrinsicMana || [])) if (/^[WUBRG]$/.test(u)) set.add(u);
         for (const r of (o.def.manaAbilities || [])) for (const m of String((r.a && r.a.text) || '').matchAll(/\{([WUBRG])\}/g)) set.add(m[1]); return set; };
       const need = new Set(); for (const h of g.you.hand) if (!h.def.isLand) for (const p of ((h.def.cost && h.def.cost.pips) || [])) for (const ch of String(p)) if (/^[WUBRG]$/.test(ch)) need.add(ch);
@@ -2267,6 +2370,8 @@ function makePilot(options) {
         // "Whenever you cast a spell that targets only this creature, copy it for each other creature" (Zada): aim there.
         const fanOut = /spell that targets only /i.test(o.def.text || '') ? 500 : 0;
         if (purpose === 'attach' && ctx && ctx.src && grantsHaste(ctx.src.def) && comboPlan(g) && isHost(g, o.def) && o.sick) return 2000;
+        // Skullclamp: on a creature it kills at once (a spare token), for the cards.
+        if (purpose === 'attach' && ctx && ctx.src && ex('clamp') && clampHosts(g, ctx.src).includes(o)) return 3000 - keepVal(g, o);
         return fanOut + (canAttack(g, o) ? 100 : 0) + (o.isCommander ? 20 : 0) + g.chars(o).power + (o.isToken ? 0 : 2);
       };
       return cands.slice().sort((a, b) => score(b) - score(a)).filter(o => score(o) > -1000).slice(0, n);
@@ -2356,6 +2461,12 @@ function makePilot(options) {
           const cost = o => (o === info.src && info.op === 'bounce' ? -5 : 0) + (o.isToken ? 1 : 2 + o.def.mv) + (g.isCreature(o) ? Math.max(0, g.chars(o).power) : 0);
           picks = cands.slice().sort((a, b) => cost(a) - cost(b)).slice(0, 1);
         }
+      }
+      // e3e415 (Temporal Tribulation: "exile two target permanents you control"): a fixed number of targets is that many (601.2c), the
+      // least costly of the rest filling it out
+      if (info && info.exact && picks.length < Math.min(max, cands.length)) {
+        const cost = o => (o.isToken ? 1 : 2 + (o.def.mv || 0)) + (g.isCreature(o) ? Math.max(0, g.chars(o).power) : 0);
+        picks = picks.concat(cands.filter(o => !picks.includes(o)).sort((a, b) => cost(a) - cost(b)).slice(0, Math.min(max, cands.length) - picks.length));
       }
       for (const o of picks) o.blinkKey = g.turnKey;
       return picks;
@@ -2574,6 +2685,8 @@ function makePilot(options) {
       if (kind === 'full_cost') {
         // (T326, Monastery Siege: a spell that may target no opponent unless the full cost is paid)
         if (obj.targetIf && obj.targetIf.players && !g.livingOpps().some(p => obj.targetIf.players(p.game))) return 1;
+        // (e3e415, Kaervek's Torch: a spell of another player's on the stack it may not target unless the tax is paid)
+        if (obj.targetIf && obj.targetIf.tax && obj.targetIf.stack && g.table && g.table.stack.some(x => x && x.kind === 'spell' && x.obj && x.obj !== obj && x.g !== g && !obj.targetIf.stack(x))) return 1;
         const fits = obj.targetIf && obj.targetIf.fits; if (!fits) return 0;
         const cs = g.foreignBf().filter(o => g.isCreature(o));
         const best = cs.reduce((b, o) => (!b || threat(g, o) > threat(g, b) ? o : b), null);
@@ -3928,6 +4041,14 @@ function makePilot(options) {
       const spell = item.obj, aim = item.aim;
       // A counterspell: only the player whose spell it would stop fights back.
       let hitsMine = 0;
+      // t326 (Equinox: an Aura's "{T}: Counter target spell if it would destroy a land you control"): a counter whose whole cost is {T}
+      // costs nothing to spend, so it is spent on any spell it would counter (effects.js counterLands holds its "if …")
+      if (!g.table.uncounterable(item)) for (const o of g.bf) for (const rec of (g.grantedAbilities ? g.grantedAbilities(o) : [])) {
+        const ce = rec && rec.a && (rec.a.effects || []).find(e => e && e.op === 'counter_spell'), c = (rec && rec.a && rec.a.cost) || {};
+        if (!ce || !c.tap || Object.keys(c).some(k => k !== 'tap' && c[k])) continue;
+        if (!effects.counterLands(ce, item, g, { src: o, g })) continue;
+        const info = g.activatable(o, rec); if (info) return { obj: o, rec, info };
+      }
       if (ex('counter') && !aim && item.ctx && item.ctx.picked) for (const [e, xs] of item.ctx.picked) for (const x of xs) if (!x.kind && x.home === g && x.zone === 'battlefield' && REMOVES.has(e.op)) hitsMine = Math.max(hitsMine, threat(g, x));
       if (hitsMine < 9 && (aim ? aim.g !== g || !aim.obj || spellThreat(g, aim.obj) < 5 : spellThreat(g, spell) < 5)) return null;   // (a spell aimed at an ability on the stack: no card of ours to save)
       if (g.table.uncounterable(item)) return null;
@@ -3947,7 +4068,8 @@ function makePilot(options) {
       }
       // e3e415 (Mindreaver): no counterspell in hand: an activated ability of a permanent that counters it ("{U}{U}, Sacrifice this
       // creature: Counter target spell …"), its reading judged with its source (effects.js counterLands)
-      if (!best) for (const o of g.bf) for (const rec of o.def.activated || []) {
+      // (t326 Equinox: one an Aura gave the permanent, "Enchanted land has '{T}: Counter target spell if …'": Game#grantedAbilities)
+      if (!best) for (const o of g.bf) for (const rec of (o.def.activated || []).concat(g.grantedAbilities ? g.grantedAbilities(o).filter(r => r && r.a && (r.a.effects || []).some(e => e && e.op === 'counter_spell')) : [])) {
         const ce = rec && rec.a && (rec.a.effects || []).find(e => e && e.op === 'counter_spell');
         if (!ce || !effects.counterLands(ce, item, g, { src: o, g })) continue;
         const info = g.activatable(o, rec);
@@ -4033,6 +4155,13 @@ function makePilot(options) {
             if (info) return { obj: o, info };
           }
           return null;                                            // otherwise let it resolve
+        }
+        // t326 (Red Herring, effects.js herringSwap): an opponent's spell or ability aims at a permanent or spell of ours: exchange
+        // Red Herring from hand with it (the target moves to Red Herring)
+        for (const o of g.you.hand) for (const rec of (g.handAbilitiesOf ? g.handAbilitiesOf(o) : o.def.handAbilities) || []) {
+          if (!(rec.a.effects || []).some(e => e && e.op === 'bounce' && e.rd && e.rd.form === 'herring')) continue;
+          const pick = effects.herringAimed(g, o); if (!pick) continue;
+          const info = g.handActivatable(o, rec); if (info) return { obj: o, rec, info: Object.assign(info, { herringPick: pick }), hand: true };
         }
         if (top.kind === 'spell') { const c = P.chooseCounter(g, top); if (c) { g.countersCast = (g.countersCast || 0) + 1; return c.rec ? { obj: c.obj, rec: c.rec, info: c.info } : { obj: c.obj, info: c.info, aim: top }; } }   // (counterRisk: seen by the other seats)
         // An opponent's instant or sorcery worth having too: copy it (Twincast, Reverberate, Fork: "target instant or sorcery

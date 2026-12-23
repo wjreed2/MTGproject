@@ -139,6 +139,7 @@ const MOBILIZE_REC = { a: { kind: 'triggered', trigger: { event: 'attack', contr
       if (p && !p.dead && p !== g.attackPlan.get(o)) { g.attackPlan.set(o, p); if (g.noteDefending) g.noteDefending(o); }
     }
     if (!made.length) return;
+    for (const o of made) o.endSac = true;   // the pilot may spend a token that is sacrificed at the end step anyway
     E.later(g, { src: s }, 'end', () => { for (const o of made) if (o.zone === 'battlefield' && (o.home || g) === g) g.sacrifice(o); else if (o.zone === 'battlefield') (o.home).sacrifice(o); });
   } };
 
@@ -237,6 +238,8 @@ const VERIFIED = new Set([
   // scripts/sim-part-c5-test.js (three seats)
   "Merry, Warden of Isengard", "Pir, Imaginative Rascal", "Shabraz, the Skyshark", "Evie Frye", "Okaun, Eye of Chaos", "Virtus the Veiled",
   "Cazur, Ruthless Stalker", "Ukkima, Stalking Shadow", "Kamber, the Plunderer",
+  // e3e415: partner with Owen Grady, cast from hand (the target player, me, searches Owen into the hand): scripts/sim-part-trip3-test.js
+  "Blue, Loyal Raptor",
   // c5c34c (rescan-0930): offspring paid (Steelburr: vigilance, op's noncreature spell counters; Splash Lasher: each enter trigger
   // taps and stuns its one target), backup onto Hill Giant (Woodwurm: look at 6, a Gray Ogre put; Bright-Palm: counters doubled,
   // the Ogre can't block), fabricate 2 then the attack pump (Cultivator), squad once then a combat-damage draw (Suppressor):

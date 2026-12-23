@@ -71,6 +71,7 @@ const KINDS = [
   [/\bchoose a colou?r\b/, () => ({ colours: 'choose', oneColour: true })],
   [/\{([wubrg])\} or (?:one mana of )?(?:the )?chosen colou?r/, m => ({ colours: 'chosen', orFixed: m[1].toUpperCase() })],
   [/\bchosen colou?r\b|colou?r of your choice from/, () => ({ colours: 'chosen' })],
+  [/\bfor each colou?red mana symbol in the milled card'?s mana cost, add one mana of that colou?r\b/, () => ({ colours: 'milled_symbols' })],   // t326 (Charmed Pendant): effects.js add_mana, the card the cost milled (Game#activate obj.costMilled)
   [/\badd mana equal to enchanted permanent'?s mana cost\b/, () => ({ colours: 'host_cost', hostCost: true })],   // trip3 (Elemental Resonance): effects.js add_mana, the host's printed cost
   [/\bin any combination of its colou?rs\b/, () => ({ colours: 'looked_card' })],   // T326 (Omnath, Locus of All): the card the ability looked at (effects.js add_mana, ctx.last)
   [/((?:\{[wubrg]\},? (?:and\/or |or )?)+\{[wubrg]\}),? in any combination|in any combination of ((?:\{[wubrg]\},? ?(?:and\/or |or )?)+)/, m => ({ colours: 'combo', once: [((m[1] || m[2]).match(/\{([wubrg])\}/g) || []).map(x => x[1].toUpperCase()).join('')] })],
@@ -124,6 +125,10 @@ function read(e, words) {
   // the spell's turn-long replacement (read/replacement.js nonbasic_c_turn; Game#sources), it adds nothing itself
   if (!m && /^it produces colorless mana instead of any other type\.?$/.test(w.trim()) && /^until end of turn, if a player taps a nonbasic land for mana, it produces colorless mana instead of any other type\.?$/.test(lc(words).trim())) { rd.colours = 'by'; rd.by = 'replacement'; return rd; }
   if (!m && /^(?:(?:and )?[a-z]+ produce \{[wubrgc]\}(?:, )?)+ instead of any other type\.?$/.test(w)) { rd.colours = 'by'; rd.by = 'restriction'; return rd; }   // t326 (Reality Twist): the table lock's (read/restriction.js land_mana subMap)
+  // e3e415 (Piracy): "Until end of turn, you may tap lands you don't control for mana. Spend this mana only to cast spells.": this turn
+  // the other players' lands are its controller's sources too, for spells only (effects.js add_mana 'foreign_lands_turn', Game#sources)
+  if (/^(?:until end of turn, )?you may tap lands you don'?t control for mana\.?$/.test(w.trim()) && /\buntil end of turn, you may tap lands you don'?t control for mana\. spend this mana only to cast spells\.?$/.test(lc(words).trim())) {
+    rd.colours = 'foreign_lands_turn'; rd.n = 0; rd.only = 'spend this mana only to cast spells'; return rd; }
   // e3e415 (Deep Water): "Until end of turn, if you tap a land you control for mana, it produces {U} instead of any other type.": a
   // replacement of this turn's land mana of yours (effects.js add_mana 'land_turn', Game#sources landTypeTurn), no mana added now
   { const lm = /^it produces \{([wubrgc])\} instead of any other type\.?$/.exec(w.trim());
@@ -164,7 +169,11 @@ function read(e, words) {
   if (e && e.condition && isSpendOnly(e.condition.text) && /^(?:spend this mana only|this mana can'?t be spent)\b[^.]*\.?$/i.test(String(e.condition.text).trim())) rd.condRead = true;   // (T5: the condition IS the delay; effects.js runList's next_main path runs it and never asks it)
   // T31: "Add one mana of that color unless any player pays {1}" (Rhystic Cave): a mana ability does not use the stack and
   // Game#sources never asks a payment of other players; the condition reads (read/branch.js any_pay) only where runList asks it
-  if (e && e.condition && /^unless any player pays\b/i.test(String(e.condition.text || '').trim())) rd.unread = 'mana ability unless any player pays: ' + e.condition.text;
+  // e3e415: the payment is asked as its mana ability is activated, just before the spell or ability it pays for (Game#rhysticFirst):
+  // a player who pays leaves it tapped with no mana, and that cost is planned again without it
+  { const rp = e && e.condition && /^unless any player pays (\{\d+\})\.?$/i.exec(String(e.condition.text || '').trim());
+    if (rp && /^\{t\}: choose a colou?r\. add one mana of that colou?r unless any player pays \{\d+\}\./i.test(lc(words).trim())) { rd.rhystic = rp[1]; rd.condRead = true; }
+    else if (e && e.condition && /^unless any player pays\b/i.test(String(e.condition.text || '').trim())) rd.unread = 'mana ability unless any player pays: ' + e.condition.text; }
   // T34: "A player of your choice adds {C}" (Victory Chimes), "Choose a player. That player adds …" (Valleymaker, Spectral
   // Searchlight): the controller chooses who gets the mana as the ability resolves (no target, 605.1a: still a mana ability).
   // Paying your own costs you choose yourself (Game#sources); tapped by hand (live/legal.js tapForMana) the person is asked.

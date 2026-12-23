@@ -74,6 +74,12 @@ function classify(e, rd, w0, at, a, def) {
   // cards this ability exiled (effects.js bounce later_tp_end)
   if (/^at the beginning of the end step of that player'?s next turn, that player returns those cards to their hand$/.test(w) && e.zone_from === 'exile') return set('later_tp_end', {});
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
+  // t326 (Red Herring): the exchange (701.12) of this card in hand with a permanent or spell of yours, and the targets moved to it:
+  // the whole ability (effects.js bounce 'herring'); its play_from_zone and restriction effects are these words (rdBy)
+  { const hm = /^\{1\}\{u\}: exchange ([^.]+?) from your hand with a permanent you control on the battlefield or a spell you control on the stack\. if that permanent or spell was the target of a spell or ability, change that target to \1\.?$/i.exec(String(at || '').trim());
+    if (hm && def && hm[1].toLowerCase() === String(def.name || '').toLowerCase() && /^exchange [^.]+ from your hand with a permanent you control on the battlefield or a spell you control on the stack$/.test(w)) {
+      for (const x of (a && a.effects) || []) if (x && x !== e && (x.op === 'play_from_zone' || x.op === 'restriction') && !x.rdBy) Object.defineProperty(x, 'rdBy', { value: 'bounce', enumerable: false, configurable: true });
+      return set('herring', { anaphor: null, self: false }); } }
   // t326 (Psychic Theft, Planeswalker's Mischief): "At the beginning of the next end step, if you haven't cast the card / it, return it to
   // its owner's hand": the card the exile before took, back from exile then; cast (gone from exile), it stays where it went (effects.js 'later' of 'exiled')
   if (e.zone_from === 'exile' && /^(?:you may )?return (?:it|that card) to its owner'?s hand$/.test(w) && /^at the beginning of the next end step, if you haven'?t cast (?:the card|it)$/.test(cond || '')) return set('later', { when: 'end', of: 'exiled', condRead: true, anaphor: 'it', plural: false });

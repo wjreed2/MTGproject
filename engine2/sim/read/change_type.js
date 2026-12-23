@@ -44,6 +44,9 @@ function singular(w, known) {
 function sentences(text) {
   const quotes = [];
   let t = String(text || '').replace(/\([^)]*\)/g, ' ').replace(/[“”]/g, '"');
+  // e3e415 (Dancing Sword: "… become a 2/1 Construct artifact creature with flying and ward {1}. If you do, it isn't an Equipment."):
+  // one change, the subtype lost too, as Haunted Plate Mail's "that's no longer an Equipment" (sp.loseSubs)
+  t = t.replace(/(become an? \d+\/\d+ [a-z ]*artifact creature(?: with [^.]+)?)\. If you do, it isn't an Equipment\./i, '$1 that is no longer an equipment.');
   // (T190: a quote that ends its own sentence ("… with haste and "This creature's … you control." It's still a land.") ends the
   // outer one too: the next capitalised word starts a new sentence)
   t = t.replace(/"[^"]*"/g, q => { quotes.push(q.slice(1, -1)); return 'Q' + (quotes.length - 1) + (/[.!]$/.test(q.slice(1, -1).trim()) ? '\u0001' : ''); });
@@ -426,6 +429,10 @@ function readAbility(a, def) {
   // e3e415 (Prismatic Lace): "becomes the color or colors of your choice": one colour chosen as it resolves (the common case; a set
   // of several colours is not offered). Read before the clauses are split at "or".
   if (a && /\bbecomes the colou?r or colou?rs of your choice\b/i.test(String(a.text || ''))) a = Object.assign({}, a, { text: String(a.text).replace(/\bbecomes the colou?r or colou?rs of your choice\b/i, 'becomes the color of your choice') });
+  // e3e415 (Swirl the Mists): "All instances of color words in the text of spells and permanents are changed to the chosen color word.":
+  // every other colour word in every permanent's and spell's text becomes the one its permanent chose (text-fx.js mistsSync, Game#sba)
+  if (a.kind === 'static' && /^all instances of colou?r words in the text of spells and permanents are changed to the chosen colou?r word\.?$/.test(lc(a.text).trim())) { const ct = (a.effects || []).filter(x => x && x.op === 'change_type');
+    if (ct.length === 1) { put(ct[0], { form: 'mists', dur: { k: 'static' } }); return; } }
   if (a.kind === 'static' && EQUIP_MV.test(lc(a.text).trim())) { const ct = (a.effects || []).filter(x => x && x.op === 'change_type');
     if (ct.length === 1) { put(ct[0], { form: 'shape', scope: { k: 'each', filter: { types: ['artifact'], text: 'noncreature, non-Equipment', all: null }, other: false }, dur: { k: 'static' }, sp: { subs: { add: ['equipment'], kind: 'artifact' }, equipMv: true, harm: false, quoted: null }, _t: (a.text || '').length }); return; } }
   // c5c34c (Arcum's Weathervane): "{2}, {T}: Target snow land is no longer snow.": the target loses the snow supertype for good (layers.js
@@ -660,6 +667,11 @@ function readAbility(a, def) {
     if (e.op === 'change_type' && a.kind === 'static' && /^its name and creature type are the last chosen name and creature type$/.test(lc(e.text || '').trim()) && /^equipped creature has [^.]*, and its name and creature type are the last chosen name and creature type\.?$/.test(lc(a.text).trim()) && def && ((def.replacements || []).some(r => r && r.a && /^as (?:this equipment|~) becomes attached to a creature, choose a creature card name and a creature type\.?$/i.test(String(r.a.text || '').trim())) || (def.abilities || []).some(b => b && b.kind === 'replacement' && /^as (?:this equipment|~) becomes attached to a creature, choose a creature card name and a creature type\.?$/i.test(String(b.text || '').trim())))) {
       put(e, { form: 'shape', scope: { k: 'host' }, dur: { k: 'static' }, sp: { named: '$name', subs: { set: ['$type'], kind: 'creature' }, chosen: 'src', harm: false, quoted: null }, _t: T }); continue;
     }
+    // t326 (Spy Kit): "Equipped creature gets +1/+1 and has all names of nonlegendary creature cards in addition to its name." (201.2b,
+    // 201.3): its host keeps its own name and matches any nonlegendary creature card's name too (layers.js sp.allNames, filter.js named)
+    if (e.op === 'change_type' && a.kind === 'static' && /^has all names of nonlegendary creature cards in addition to its name$/.test(lc(e.text || '').trim()) && /^equipped creature gets \+\d+\/\+\d+ and has all names of nonlegendary creature cards in addition to its name\.?$/.test(lc(a.text).trim())) {
+      put(e, { form: 'shape', scope: { k: 'host' }, dur: { k: 'static' }, sp: { allNames: true, harm: false, quoted: null }, _t: T }); continue;
+    }
     // c5c34c (Rukarumel, Biologist): "Slivers you control and nontoken creatures you control are the chosen type in addition to their other
     // creature types. The same is true for creature spells you control and creature cards you own that aren't on the battlefield.": the
     // Arcane Adaptation change (the chosen type, offBfChosen), its scope either of two groups (layers.js scope.either)
@@ -776,7 +788,7 @@ function readAbility(a, def) {
       if (r.sp.kws) for (const x of sibs) if (x.op === 'grant_keyword' && r.sp.kws.includes(lc(x.keyword))) Object.defineProperty(x, 'inShape', { value: true, enumerable: false, writable: true, configurable: true });
       // a keyword with a cost ("with ward {3}") is the grant_keyword effect's beside it, which gives it to the source until
       // end of turn: read only where that is what the sentence says (a manland); elsewhere it is not read
-      if (r.sp.kwsOther) { const ok = (r.dur.k === 'eot' || (r.dur.k === 'perm' && r.sp.kwsOther.every(k => k === 'protection'))) && r.scope.k === 'self' && r.sp.kwsOther.every(k => sibs.some(x => x.op === 'grant_keyword' && lc(x.keyword) === k && (r.dur.k === 'eot' ? x.duration === 'eot' : x.duration === 'permanent' || !x.duration))); if (!ok) { firstWords = firstWords || c; used.delete(idx); continue; } r.sp.kwsOther = null; }
+      if (r.sp.kwsOther) { const ok = (r.dur.k === 'eot' || (r.dur.k === 'perm' && r.sp.kwsOther.every(k => k === 'protection' || k === 'ward' /* e3e415 Dancing Sword */))) && r.scope.k === 'self' && r.sp.kwsOther.every(k => sibs.some(x => x.op === 'grant_keyword' && lc(x.keyword) === k && (r.dur.k === 'eot' ? x.duration === 'eot' : x.duration === 'permanent' || !x.duration))); if (!ok) { firstWords = firstWords || c; used.delete(idx); continue; } r.sp.kwsOther = null; }
       // "becomes that type / color": the choice the ability's own choose step made (a colour of mana added is not one)
       if (r.scope.filter && /aren'?t on the battlefield/i.test(String(r.scope.filter.text || '')) && (r.sp.chosen || r.sp.chosenC)) { firstWords = firstWords || c; used.delete(idx); continue; }   // the cards elsewhere too (Conspiracy, Arcane Adaptation): not read
       // "Vehicle creatures you control": a crewed Vehicle is a creature by Game#crew (crewedKey), not by a type change layers.js sees

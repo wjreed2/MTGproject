@@ -371,7 +371,7 @@ function family(s) {
   // Presence: the dies event's creature), 'the power of the creature exiled this way' (Astarion's Thirst: the exile before it),
   // 'that enchantment's / artifact's mana value' (Aura Mutation, Artifact Mutation: the permanent the destroy before it took)
   if ((m = /^the (power|toughness|mana value) of the (?:creature|permanent) that died$/.exec(s))) return { what: 'stat', stat: STAT[m[1]], of: 'died', lki: true };
-  if ((m = /^the (power|toughness|mana value) of the (?:creature|card|permanent) exiled this way$/.exec(s))) return { what: 'stat', stat: STAT[m[1]], of: 'exiledWay', lki: true };
+  if ((m = /^the (power|toughness|mana value) of the (?:(?:creature|card|permanent) exiled this way|card you exiled)$/.exec(s))) return { what: 'stat', stat: STAT[m[1]], of: 'exiledWay', lki: true };   // (e3e415 Flesh // Blood: "the power of the card you exiled", the exile before it)
   // T326: 'the power of that card or creature' (Dragon's Fire): the card revealed or the creature chosen as the spell was cast (beheld)
   if ((m = /^the (power|toughness|mana value) of that card or creature$/.exec(s))) return { what: 'stat', stat: STAT[m[1]], of: 'beheld', lki: true };
   if ((m = /^(?:that|the) (enchantment|artifact|land|planeswalker)'s (power|toughness|mana value)$/.exec(s))) return { what: 'stat', stat: STAT[m[2]], of: 'thatPerm', lki: true };   // (T326 "the artifact's mana value": Viashino Heretic)

@@ -9,7 +9,7 @@
 // skipped). A line under the word with no single-target effect is left unread (unreadLines).
 const LINE = /^radiance\s+—\s+/i;
 const SHARE = /\bshares? a colou?r with (?:it|that creature)\b/i;
-const OK = new Set(['damage', 'pump', 'untap', 'grant_keyword', 'gain_life']);
+const OK = new Set(['damage', 'pump', 'untap', 'grant_keyword', 'gain_life', 'destroy']);   // (e3e415 Leave No Trace: destroy)
 const lc = s => String(s == null ? '' : s).toLowerCase();
 const tgt1 = e => !!(e && e.target && e.target.object && e.target.n_targets === 1 && !e.target.object.all);
 

@@ -2239,9 +2239,14 @@ SPECIAL.prepared = (def, lines) => {
   const ls = ls0.filter(l => !ls0.some(x => x !== l && x.length < l.length && l.endsWith(x)));
   let self = 0;
   const recs = ['triggers', 'statics', 'activated'].flatMap(k => def[k] || []);
-  const flat = es => (es || []).flatMap(e => (e && e.op === 'branch' && e.sub ? [e].concat(flat(e.sub)) : [e]));   // "If you do, this creature becomes prepared"
+  const flat = es => (es || []).flatMap(e => (e && e.op === 'branch' && e.sub ? [e].concat(flat(e.sub)) : e && e.op === 'modal' && e.modes && Array.isArray(e.modes.options) ? [e].concat(flat(e.modes.options.flat())) : [e]));   // "If you do, this creature becomes prepared" (e3e415: a mode's too)
+  let tgtPrep = 0;
   for (const r of recs.length ? recs : (def.abilities || [])) for (const e of flat((r.a || r).effects)) {
     if (!e) continue;
+    // e3e415 (Biblioplex Tomekeeper: "• Target creature becomes prepared." / "• Target creature becomes unprepared."): another creature's
+    // designation, filed as change_type: e.rdPrepT (effects.js change_type: only a creature with a prepare spell becomes prepared, 722.3a)
+    { const pm = e.op === 'change_type' && e.target && e.target.n_targets === 1 && ((e.target.object && e.target.object.types) || []).join() === 'creature' && /^target creature becomes (un)?prepared\.?(?: \(choose up to one\))?$/i.exec(String(e.text || '').trim());
+      if (pm) { e.rdPrepT = pm[1] ? 'off' : 'on'; tgtPrep++; continue; } }
     if (e.op === 'grant_keyword' && /prepared/i.test(String(e.keyword || ''))) { let rd = e.rd; try { rd = rd || require('./grant_keyword').read(e, r.a || r, def); } catch (_) { rd = null; } if (rd && rd.form === 'prepared' && !/\btarget\b/i.test(String(e.text || ''))) self++; continue; }
     // the data's other spellings of "this creature becomes prepared": a copy_spell holding the reminder (read/copy_spell.js
     // 'by' prepared) or a grant_ability "it becomes prepared": marked e.rdPrep, effects.js prepares the source
@@ -2256,6 +2261,8 @@ SPECIAL.prepared = (def, lines) => {
     const l = l0.replace(/\. activate only as a sorcery\.?$/i, '.');   // (T326 Lluwen: the activated ability's timing is read/activated.js's)
     // T39: "Target creature becomes prepared." read by read/grant_keyword.js (rd.target; effects.js prepares the target)
     if (/^(?:\{[^}]+\}(?:, )?)+: target creature becomes prepared\.?$/i.test(l) && recs.some(r => ((r.a || r).effects || []).some(e => e && e.op === 'grant_keyword' && (() => { try { const x = e.rd || require('./grant_keyword').read(e, r.a || r, def); return x && x.form === 'prepared' && x.target; } catch (_) { return false; } })()))) continue;
+    if (tgtPrep && /^(?:• )?target creature becomes (?:un)?prepared\.?$/i.test(l)) continue;   // (e3e415: e.rdPrepT above)
+    if (tgtPrep && /^when this creature enters, choose up to one —$/i.test(l)) continue;
     if (/\btarget creature becomes (?:un)?prepared\b|\bunprepared\b/i.test(l)) return { unread: l };
     if (/\benters prepared\.?$/i.test(l) && def.prepDef && def.entersPrepared) continue;
     if (/\bbecomes prepared\.?$/i.test(l) && def.prepDef) { need++; continue; }
@@ -2379,6 +2386,15 @@ function kwActLines(name) {
       // T326 (Corpseberry Cultivator): "whenever you forage, …" (read/trigger_gains_ability_word_bonus.js hears 'forages') and a lone
       // "<head>, you may forage." the data files as a modal (read/modal.js 'kwact')
       if (name === 'forage' && /^whenever you forage, /.test(t)) continue;
+      // t326 (Evidence Examiner, Surveillance Monitor, Sample Collector): "whenever you collect evidence, …" (kwaction.js emits
+      // 'collects_evidence'; read/trigger_state_trigger.js 'evidence') and "<head>, you may collect evidence N." / "… N. When you do, …"
+      // whose data effect is the lone exile read/exile.js reads as form 'evidence' (effects.js asks, kwaction.js performs; the "When
+      // you do" step is the reflexive one effects.js reflexLeaf queues)
+      if (name === 'collect evidence' && /^whenever you collect evidence, /.test(t)) continue;
+      if (name === 'collect evidence') { const lm = /(?:^|, )you may collect evidence (\d+)\.(?: when you do, [^.]+\.)?(?: \([^)]*\))?$/.exec(t);
+        if (lm) { const RX = require('./exile'); let ok = false;
+          for (const z of ['triggers', 'activated']) for (const r of def[z] || []) for (const e of (r.a && r.a.effects) || []) { if (!e || e.op !== 'exile') continue; try { const rd = e.rd && e.rd.form ? e.rd : RX.read(e, r.a, def); if (rd && rd.form === 'evidence' && rd.n === +lm[1]) ok = true; } catch (_) {} }
+          if (ok) continue; } }
       if (name === 'forage' && /(?:^|, )you may forage\.?(?: \([^)]*\))?\.?$/.test(t)) { const ms = []; const w2 = effs => { for (const e of effs || []) { if (!e) continue; if (e.op === 'modal' && /^you may forage\.?$/i.test(String(e.text || '').trim())) ms.push(e); for (const k of ['sub', 'then', 'else']) if (e[k]) w2([].concat(e[k])); } }; for (const r of def.triggers || []) w2(r.a && r.a.effects); if (ms.length) continue; }
       const m = new RegExp('\\byou may (?:exile it and )?(' + word + '(?: (\\d+))?)\\. (?:if|when) you do\\b').exec(t);   // (T326: Lamplight Phoenix's "exile it and")
       if (m && !/\bevidence was collected\b|\bwhenever you (?:forage|collect evidence)\b/.test(t)) {

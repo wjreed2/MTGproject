@@ -44,6 +44,7 @@ function phrase(p) {
   p = lc(p).trim().replace(/\.$/, '').replace(/^(?:you )?(?:secretly )?/, '');
   let m;
   if (/^a colou?r$/.test(p)) return { kind: 'color' };
+  if (/^a colou?r word$/.test(p)) return { kind: 'color', word: true };   // e3e415 (Swirl the Mists): the colour word kept as obj.chosenColor (text-fx.js mistsSync)
   if (/^left or right$/.test(p)) return { kind: 'direction' };
   if ((m = /^(white|blue|black|red|green) or (white|blue|black|red|green)$/.exec(p))) return { kind: 'color', only: [COLOUR[m[1]], COLOUR[m[2]]] };   // e3 (Mangara's Equity): one of two colours (Game#_entered c.only)   // e2 (Pramikon, Sky Rampart): obj.chosenDir (Game#attackBansOf)
   if ((m = /^a colou?r other than (white|blue|black|red|green)$/.exec(p))) return { kind: 'color', not: COLOUR[m[1]] };
@@ -395,6 +396,9 @@ function readWords(w, e, a, def) {
   if (/^change the target of target spell with a single target if that target is you\. the new target must be a player\. x is twice the mana value of that spell$/.test(t) && a && a.kind === 'activated') return { form: 'retarget', kind: 'spell', single: true, may: false, onlyYou: true, toPlayer: true, xTwiceMv: true };
   // T315: "you may choose new targets for any number of other spells and/or abilities" (Boltbender): every other item on the stack
   if (/^you may choose new targets for any number of other spells and\/or abilities$/.test(t)) return { form: 'retarget_all', may: true };
+  // e3e415 (Captured by the Consulate): "Whenever an opponent casts a spell, if it has a single target, change the target to enchanted creature if
+  // able.": the spell cast (the event's), its one target moved to the Aura's creature when that is a legal target for it (effects.js to_host_evt)
+  if (/^change the target to enchanted creature if able$/.test(t) && a && a.trigger && a.trigger.event === 'cast_spell') return { form: 'to_host_evt' };
   if (/change the target of target instant or sorcery spell with a single target to this creature/.test(t)) return { form: 'to_self' };
   // trip3 (Torchling): "Change the target of target spell that targets only this creature": a spell whose one target is this; its new target chosen as this resolves (effects.js retarget onlySelf)
   if (/^change the target of target spell that targets only (?:this creature|~)$/.test(t.split(lc(def && def.name)).join('~'))) return { form: 'retarget', kind: 'spell', single: true, may: false, onlySelf: true };
@@ -476,12 +480,18 @@ const PLEDGE = /^\{t\}: target opponent chooses any number of creatures they con
 const PILE_ATTACK = /^at the beginning of combat on each opponent'?s turn, separate all creatures that player controls into two piles\. only creatures in the pile of their choice can attack this turn\.?$/;
 // T326 (Stand or Fall): the same piles for blocking, at the beginning of combat on your turn, one split per defending player
 const PILE_BLOCK = /^at the beginning of combat on your turn, for each defending player, separate all creatures that player controls into two piles and that player chooses one\. only creatures in the chosen piles can block this turn\.?$/;
+const RIVER = /^whenever one or more creatures you control attack, each defending player divides all creatures without flying they control into a \"left\" pile and a \"right\" pile\. then, for each attacking creature you control, choose \"left\" or \"right\.?\"\.? that creature can'?t be blocked this combat except by creatures with flying and creatures in a pile with the chosen label\.?$/i;   // e3e415 (Raging River)
+const STACK_ACT = /^discard a land card: put two charge counters on (?:~|[a-z0-9' ,-]+?)\. you may choose a new target for it\. any player may activate this ability but only if (?:~|[a-z0-9' ,-]+?) is on the stack\.?$/i;   // e3e415 (Lightning Storm)
 function read(e, a, def) {
   if (!e || e.op !== 'choose') return null;
   const w = words(e, a), key = w + '|' + lc(a && a.text) + '|' + (e.choice || '') + '|' + ((a && a.kind) || '');
   if (w === 'for each creature tapped this way, that player chooses up to two plains' && lc(a && a.text).includes("each player may tap any number of untapped white creatures they control. for each creature tapped this way, that player chooses up to two plains. then destroy all plains that weren't chosen this way by any player")) { e.rd = { key, form: 'by', by: 'tap' }; return e.rd; }   // e3 (Raiding Party): read/tap.js 'tap_keep'
   // c5c34c (Illusionary Mask): the card chosen is the face-down cast's (read/play_from_zone.js mask_fd: mana spent on {X} pays its cost)
   if (/^\{x\}: you may choose a creature card in your hand whose mana cost could be paid by some amount of, or all of, the mana you spent on \{x\}\. if you do, you may cast that card face down as a 2\/2 creature spell without paying its mana cost\.?$/.test(lc(a && a.text).trim())) { e.rd = { key, form: 'by', by: 'play_from_zone' }; return e.rd; }
+  // e3e415 (Raging River): the piles and the labels, one choice (effects.js choose 'river'; table.js canBlock obj.river); the second its part
+  if (RIVER.test(lc(a && a.text).trim())) { e.rd = /^each defending player divides\b/.test(w) ? { key, form: 'river' } : { key, form: 'by', by: 'river' }; return e.rd; }
+  // e3e415 (Lightning Storm): the retarget of its on-the-stack ability, which Table#run offers (effects.js stackActs)
+  if (w === 'you may choose a new target for it' && STACK_ACT.test(lc(a && a.text).trim())) { e.rd = { key, form: 'by', by: 'stack_act' }; return e.rd; }
   if (require('./draft').isRule(a)) { e.rd = { key, form: 'by', by: 'draft' }; return e.rd; }   // e3e415 (Lore Seeker, Cogwork Librarian): a draft paragraph (read/draft.js)
   // T326 (Extirpate): "Choose target card in a graveyard other than a basic land card. Search its owner's graveyard, hand, and library
   // for all cards with the same name as that card and exile them.": Surgical Extraction's line, filed as a choice (effects.js choose
@@ -643,7 +653,8 @@ function read(e, a, def) {
   // your choice.": the same colour-now shield, read from "by sources of the color of your choice")
   if (/^prevent all damage that (?:sources of the colou?r of your choice would deal this turn|would be dealt to .+ this turn by sources of the colou?r of your choice)\.?$/.test(w) && a && (a.effects || []).some(x => x && x !== e && x.op === 'prevent_damage')) { e.rd = { key, form: 'by', by: 'prevent_damage' }; return e.rd; }
   // e3e415 (Illusion // Reality): "Target spell or permanent becomes the color of your choice until end of turn.": the change picks the colour (read/change_type.js chosenC 'pick')
-  if (/^target [a-z ]+? becomes the colou?r of your choice until end of turn\.?$/.test(w) && e.choice === 'color' && a && (a.effects || []).some(x => x && x !== e && x.op === 'change_type' && x.becomes && Array.isArray(x.becomes.colors) && x.becomes.colors.includes('chosen color'))) { e.rd = { key, form: 'by', by: 'change_type' }; return e.rd; }
+  // (t326 Vodalian Mystic: "Target instant or sorcery spell becomes the color of your choice.", no duration: the same)
+  if (/^target [a-z ]+? becomes the colou?r of your choice(?: until end of turn)?\.?$/.test(w) && e.choice === 'color' && a && (a.effects || []).some(x => x && x !== e && x.op === 'change_type' && x.becomes && Array.isArray(x.becomes.colors) && x.becomes.colors.includes('chosen color'))) { e.rd = { key, form: 'by', by: 'change_type' }; return e.rd; }
   const rd = Object.assign(readWords(w, e, a, def), { key });
   // what the choice is for: an effect after it that harms what has the chosen quality (Sudden Demise, Kindred Dominance's
   // "aren't of": no) — the AI then names the opponents' colour or type (pilot.chooseColor / chooseCreatureType)

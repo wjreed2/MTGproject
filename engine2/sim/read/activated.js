@@ -98,6 +98,9 @@ function costPart(p, selfName) {
   // the ability's (Game#activatable gyPay: the AI the costliest it can afford), the card exiled as it is paid (ctx.exiledWay)
   { const gp = /^exile an? (creature|artifact|enchantment|land|planeswalker) card from your graveyard and pay its mana cost$/i.exec(String(p).trim()); if (gp) return { k: 'gy_paycost', kind: gp[1].toLowerCase() }; }
   if (/^unattach the granting permanent$/.test(String(p).trim())) return { k: 'unattach_granter' };
+  // t326 (Phyrexian Splicer): "Choose flying, first strike, trample, or shadow" in the cost: nothing paid; the keyword is the one the
+  // first target has, picked as it resolves (effects.js restriction lose_kw rd.splice, grant_keyword 'splice')
+  if (/^choose flying, first strike, trample, or shadow$/i.test(String(p).trim())) return { k: 'none' };
   // c5c34c (Merseine): "Pay enchanted creature's mana cost": that creature's mana cost added to the ability's (Game#activatable enchPay)
   if (/^pay enchanted creature's mana cost$/i.test(String(p).trim())) return { k: 'pay_ench_cost' };
   // e2 (Captain America, First Avenger): "Unattach an Equipment from <this creature>": one Equipment attached to it (Game#activatable;
@@ -595,6 +598,9 @@ function readWith(a, line, selfName) {
     else if ((a.effects || []).some(e => e && e.op === 'play_from_zone' && e.zone_from === 'exile') && /^\{[^}]*\}(?:\{[^}]*\})*: put this card from exile onto the battlefield(?: tapped)?\.(?: activate only as a sorcery\.)?$/i.test(String(a.text || '').trim())) { rd.zone = 'exile'; rd.gyKeep = true; }
     // P15d: "{4}: Put this card from your hand onto the battlefield" (Talon Gates of Madara): activated from the hand
     else if ((a.effects || []).some(e => e && e.op === 'play_from_zone' && e.zone_from === 'hand' && e.target && e.target.object && e.target.object.or_self) && /^\{[^}]*\}: put this card from your hand onto the battlefield\.?$/i.test(String(a.text || ''))) { rd.zone = 'hand'; rd.handStay = true; }   // not discarded: the effect moves it
+    // t326 (Red Herring): "{1}{U}: Exchange ~ from your hand with a permanent you control on the battlefield or a spell you control on
+    // the stack. …": activated from the hand; the effect moves it (effects.js bounce 'herring')
+    { const hm = /^\{1\}\{u\}: exchange ([^.]+?) from your hand with a permanent you control on the battlefield or a spell you control on the stack\. if that permanent or spell was the target of a spell or ability, change that target to \1\.?$/i.exec(String(a.text || '').trim()); if (hm && selfName && hm[1].toLowerCase() === String(selfName).split(' // ')[0].toLowerCase()) { rd.zone = 'hand'; rd.handStay = true; } }
     if (rd.zone === 'hand' && rd.elsewhere === 'hand') rd.elsewhere = null;
     if (rd.zone === 'graveyard' && rd.elsewhere === 'graveyard') rd.elsewhere = null;
     if (rd.zone !== 'battlefield') rd.parts = rd.parts.filter(p => p.k !== 'none' && p.k !== 'hand_exile' && p.k !== 'hand_reveal'); }

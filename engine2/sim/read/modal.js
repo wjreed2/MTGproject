@@ -201,6 +201,8 @@ function readChoice(e, words) {
   if (opts.length === 2 && /\bput an? [a-z+\/0-9-]+ counter on [a-z ]+ or remove (?:one|an? [a-z+\/0-9-]+ counter) from it\b/.test(w)) return { form: 'choice' };
   if (opts.length === 2 && /\bput an? (?:[+\-0-9\/]+|loyalty) counter or an? (?:[+\-0-9\/]+|loyalty) counter on\b/.test(w)) return { form: 'choice' };   // (T185: "a +1/+1 counter or a loyalty counter on it", Elspeth Conquers Death)
   if (opts.length === 2 && /\bcreate an? [a-z]+ token or an? [a-z]+ token\b/.test(w)) return { form: 'choice' };
+  // t326 (Done for the Day): "you may get {TK} or create a Treasure token": a ticket counter or the token, one of the two
+  if (opts.length === 2 && /\byou may get (?:\{tk\})+ or create an? [a-z]+ token\b/.test(w) && [].concat(opts[0]).length === 1 && [].concat(opts[0])[0] && [].concat(opts[0])[0].op === 'put_counter' && [].concat(opts[1])[0] && [].concat(opts[1])[0].op === 'create_token') return { form: 'choice' };
   // e3e415 (Flowstone Sculpture): "Put a +1/+1 counter on this creature or this creature gains flying, first strike, or trample.": one of
   // the four, chosen as it resolves (each its own put_counter / grant_keyword)
   { const km = /^[^:]*: put a \+1\/\+1 counter on this creature or this creature gains ([a-z ]+(?:, [a-z ]+)*),? or ([a-z ]+)\.?$/.exec(w);

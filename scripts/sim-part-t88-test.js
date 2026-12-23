@@ -142,7 +142,8 @@ run('Toby', () => {
   const ub = d('Flying. Whenever this token attacks, you may scry and surveil and explore twice.');
   check('keyword + unbuilt words: the words are unbuilt text', ub.keywords.has('flying') && ub.unmodelledText === 'Whenever this token attacks, you may scry and surveil and explore twice.', ub.unmodelledText);
   const pr = d('Flanking, protection from white, haste');
-  check('flanking is not a token keyword: unbuilt', pr.unmodelledText === 'Flanking' && pr.keywords.has('haste'), pr.unmodelledText);
+  // t326 (Riftmarked Knight): flanking is a token keyword now (cards.js TOKEN_KEYWORDS), nothing of these words left unbuilt
+  check('flanking is a token keyword: nothing unbuilt', !pr.unmodelledText && pr.keywords.has('flanking') && pr.keywords.has('haste'), [pr.unmodelledText, [...pr.keywords.keys()]]);
   const kw = d('Flying, vigilance');
   check('keywords only: nothing unbuilt', !kw.unmodelledText && kw.keywords.has('flying') && kw.keywords.has('vigilance'));
   const tx = d("Toxic 1, this token can't block.");

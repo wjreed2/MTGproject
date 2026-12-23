@@ -256,7 +256,11 @@ function classify(e, rd, w, at, def, a) {
   // ── keywords and other parts ──
   // a keyword's reminder or cost line filed as a play permission (flashback, retrace, escape …): the keyword's own part
   { const kw = /^(flashback|retrace|mayhem|escape|jump-start|disturb|harmonize|embalm|eternalize|unearth|encore|plot|foretell|madness|warp|sneak|blitz|aftermath|freerunning)\b/.exec(w);
-    if (kw) { rd.form = 'by'; rd.by = 'keyword:' + kw[1]; return; } }
+    if (kw) { rd.form = 'by'; rd.by = 'keyword:' + kw[1]; return; }
+    // e3e415 (Temporal Tribulation): under the keyword's own line ("Flashback {5}{U}"), the data's "cast from graveyard for flashback
+    // cost, then exile it" is that keyword's reminder
+    const kl = /^(flashback|retrace|escape|jump-start|disturb|harmonize|unearth|mayhem) (?:\{[^}]+\})+$/.exec(lc(String(at || '')).trim()), km = /^cast from (?:your )?graveyard for ([a-z-]+) cost, then exile it$/.exec(w);
+    if (kl && km && kl[1] === km[1]) { rd.form = 'by'; rd.by = 'keyword:' + kl[1]; return; } }
   // e2 (Pigment Wrangler, Adventurous Eater): the data's restatement of "This creature enters prepared" (722.3): cards.js
   // def.entersPrepared / def.prepDef; Game#castPrepared casts the copy (pilot.js, live/legal.js offer it)
   if (def && def.prepDef && def.entersPrepared && /^this creature enters prepared\.?$/.test(String(at).trim()) && /^enters prepared(?:;|:) (?:while prepared, )?you may cast a copy of its (?:prepare )?spell\b/.test(w.replace(/^enters prepared(;|:) while it'?s prepared, /, 'enters prepared$1 '))) { rd.form = 'by'; rd.by = 'prepared'; return; }   // (T326 Strife Scholar: "while it's prepared, ")
@@ -371,6 +375,9 @@ function classify(e, rd, w, at, def, a) {
   // ── another player acts ──
   if ((who === 'owner' || who === 'controller' || who === 'target_player' || who === 'target_opponent') && /^(?:they|that player|its owner) puts? (?:it|that card) onto the battlefield\b/.test(w) && from === 'library') { rd.form = 'owner_put'; return; }
   if (/^that player may put an? .* card from their hand onto the battlefield$/.test(w.replace(/\.$/, ''))) { rd.form = 'each_put_hand'; return; }
+  // e3e415 (Wumpus Aberration): "target opponent may put a creature card from their hand onto the battlefield": the opponent chosen as it
+  // goes on the stack (effects.js runList each_put_hand rd.tpOpp)
+  if (who === 'target_opponent' && /^target opponent may put an? [a-z]+ card from their hand onto the battlefield$/.test(w.replace(/\.$/, ''))) { rd.form = 'each_put_hand'; rd.tpOpp = true; return; }
   // c5 (Metamorphose): "Put target permanent an opponent controls on top of its owner's library. That opponent may put an artifact,
   // creature, enchantment, or land card from their hand onto the battlefield.": the opponent who controlled the tucked permanent
   // (effects.js runList each_put_hand rd.tucked: Game#move leftCtl)
@@ -968,6 +975,10 @@ function classify(e, rd, w, at, def, a) {
   if (from === 'graveyard' && !rd.free && /^you may cast target (?:instant or sorcery|instant|sorcery) card from a graveyard$/.test(w) && /\byou may cast target (?:instant or sorcery|instant|sorcery) card from a graveyard, and mana of any type can be spent to cast that spell\b/.test(at)) {
     rd.form = 'cast_now'; rd.pool = 'gy'; rd.max = 1; rd.targeted = true; rd.anyGy = true; rd.anyMana = true; rd.exileAfter = /exile it instead|exile that card instead/.test(at); return;
   }
+  // e3e415 (Ogre Battlecaster): "you may cast target instant or sorcery card from your graveyard by paying {R}{R} in addition to its other
+  // costs. If that spell would be put into a graveyard, exile it instead.": cast now for its cost plus that (effects.js castPaidNow rd.extra)
+  { const xm = from === 'graveyard' && !rd.free && /^you may cast target (?:instant or sorcery|instant|sorcery) card from your graveyard by paying ((?:\{[wubrgc0-9]\})+) in addition to its other costs$/.exec(w);
+    if (xm && /\bif that spell would be put into a graveyard, exile it instead\b/.test(at)) { rd.form = 'cast_now'; rd.pool = 'gy'; rd.max = 1; rd.targeted = true; rd.extra = xm[1].toUpperCase(); rd.exileAfter = true; return; } }
   // T301: "... target instant or sorcery card with mana value less than or equal to his power from your graveyard" (Helmut Zemo):
   // the same, capped by the source's power as it resolves (pwCap)
   if (from === 'graveyard' && !rd.free && /^you may cast target [a-z ]*card with mana value less than or equal to (?:his|her|its|this creature'?s) power from your graveyard$/.test(w)) {
@@ -1178,7 +1189,7 @@ function classify(e, rd, w, at, def, a) {
 // source's chosen creature type), landWords (which lands), once. A rider on the spells cast this way ("If you cast a
 // creature spell this way, it gains haste") is another sentence: the caller refuses it (rider).
 function topQualified(t, at) {
-  const s = String(t || '').replace(/\.$/, '').replace(/^you may look at the top card of your library any time, and /, '');
+  let s = String(t || '').replace(/\.$/, '').replace(/^you may look at the top card of your library any time, and /, '');
   if (/^(?:you may )?play lands from the top of your library$/.test(s)) return { kind: 'lands_from_top' };
   // "Once each turn, you may cast a spell from the top of your library if it shares a card type with a card exiled with this
   // creature" (Cemetery Illuminator): st.sharesExiled (rules.js objTest: the cards exiled with the source, 607.2a)
@@ -1196,6 +1207,9 @@ function topQualified(t, at) {
       if (ol[1]) st.landWords = [ol[1].trim()];
       if (wt) st.whenToken = wt[1].charAt(0).toUpperCase() + wt[1].slice(1);
       return st; } }
+  // t326 (Zefram Cochrane, Warp Pioneer): "Once during each of your turns, you may cast an artifact spell from the top of your library.":
+  // once each turn, and only during its controller's turns (st.yourTurn: Game#castFromOptions)
+  const yt = /^once during each of your turns, /.test(s); if (yt) s = s.replace(/^once during each of your turns, /, 'once each turn, ');
   const m = /^(once each turn, )?you may (play (historic |snow )?lands and )?cast (?:an? )?([a-z, /]*?)\s*spells?((?: with [a-z0-9 ]+?| of the chosen type)?) from the top of your library$/.exec(s);
   if (!m) return null;
   // T8: "If you cast a creature spell this way, it gains haste until end of turn" (Thundermane Dragon): st.hasteEot (Game#castFromOptions)
@@ -1214,6 +1228,7 @@ function topQualified(t, at) {
   if (hasteEot) st.hasteEot = true;
   if (flashRider) st.flashRider = true;
   if (m[1]) st.once = true;
+  if (yt) st.yourTurn = true;
   if (m[3]) st.landWords = [m[3].trim()];   // (T130: 'snow' lands, Isu: a supertype)
   const q = m[5].trim();
   let c;
@@ -1289,6 +1304,8 @@ function staticOf(w, at, dt, def) {
   // T214: "As long as ~ is on the battlefield, you may cast Knight spells from your graveyard" (Haakon): a static of the permanent
   // holds only while it is there; the clause adds nothing
   { const AL = /^as long as (?!(?:an?|another|one|two|each|no|any) )(?:~|this [a-z]+|[a-z ,'-]+?) is on the battlefield, (?=you may )/; if (AL.test(w || '') || (!w && AL.test(at || ''))) { w = (w || '').replace(AL, ''); at = (at || '').replace(AL, ''); } }
+  // t326 (Zefram Cochrane): the data kept only the head "Once during each of your turns" as the effect's words: the ability's sentence
+  if (/^once during each of your turns\.?$/.test(String(w || '').trim()) && /^once during each of your turns, you may cast /.test(String(at || '').trim())) w = null;
   const t = w || at;
   let m;
   // e2 (Falco Spara, Pactweaver): "You may cast spells from the top of your library by removing a counter from a creature you control
@@ -1693,6 +1710,13 @@ function castWayBranch(effs) {
   const list = (effs || []).filter(x => x && typeof x === 'object');
   for (let i = 1; i < list.length; i++) {
     const x = list[i];
+    // e3e415 (Ogre Battlecaster): "When you cast that spell, this creature gets +X/+0 …" on the effect itself, right after the cast-now
+    // (the exile-instead rider between): the reflexive "when" is the cast-now having cast it (603.12; k 'cast_way')
+    if (x.op !== 'branch' && x.condition && /^when you cast that spell$/.test(lc(x.condition.text).trim().replace(/[.,]$/, ''))) {
+      const pv = list.slice(0, i).reverse().find(y => !(y.op === 'exile' && ((y.rd && y.rd.form === 'replace') || y.rdBy || /^if that spell would be put into a graveyard, exile it instead\.?$/i.test(String(y.text || '').trim()))));
+      if (pv && pv.op === 'play_from_zone' && pv.rd && pv.rd.form === 'cast_now') { const rd = { k: 'cast_way', instead: false }; try { Object.defineProperty(rd, '_key', { value: String(x.condition.text), enumerable: false }); x.condition.rd = rd; } catch (_) { /* frozen */ } }
+      continue;
+    }
     if (x.op !== 'branch' || !x.condition || !CAST_WAY.test(lc(x.condition.text).trim().replace(/[.,]$/, ''))) continue;
     const prev = list.slice(0, i).reverse().find(y => !(y.op === 'exile' && y.rd && y.rd.form === 'replace'));   // (the exile-instead rider sits between)
     if (!prev || prev.op !== 'play_from_zone' || !prev.rd || prev.rd.form !== 'cast_now') continue;

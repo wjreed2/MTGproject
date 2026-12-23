@@ -132,6 +132,10 @@ function extraOf(raw) {
   // "… and as a Mutant in addition to its other types" (Master Biomancer): a subtype it enters with too
   const asM = / and as an? ([A-Z][a-z]+) in addition to its other types\.?$/.exec(orig); if (asM) orig = orig.slice(0, asM.index) + '.';
   let t = orig.toLowerCase();
+  // e3e415 (Blue, Loyal Raptor: "For each kind of counter on Blue, Loyal Raptor, each other Dinosaur you control enters with a counter of
+  // that kind on it."): one counter of each kind on the source as the other enters (Game#entersExtras x.kindsOfSrc)
+  { const km = /^[Ff]or each kind of counter on .+?, each other ([A-Z][a-z]+) you control enters with a counter of that kind on it\.?$/.exec(orig);
+    if (km) return { other: true, nontoken: false, legendary: false, types: ['creature'], sub: [km[1].toLowerCase()], notSub: null, chosenType: false, lostLife: false, kind: null, n: 1, kindsOfSrc: true }; }
   const m = /^(?:(as long as an opponent lost life this turn), )?(?:this turn, )?(each other|each|other|other nontoken|nontoken|legendary)? ?(.*?) you control (?:of the chosen type |that's (?:a|an) ([a-z]+(?: or (?:a|an) [a-z]+)?) )?enters? with (an additional|(?:a|an|one|two|three|\d+|x) additional|additional|an additional x|a number of additional) ([+-]\d\/[+-]\d|[a-z]+) counters? on (?:it|them)(?: for each (.+?)| equal to (.+?)| if its mana value is (\d+) or less)?\.?$/.exec(t);
   if (!m) return null;
   const who = (m[2] || '') + ' ' + m[3];
@@ -468,7 +472,10 @@ function read(e, a, def, where, ptext, prev) {
   // (e3e415 Wee Champion: "… If it's an art sticker, instead put a +1/+1 counter on this creature": the counter is a +1/+1 counter, the sticker only the condition)
   // (e3e415 Tusk and Whiskers: "Whenever you put an ability sticker on a creature, put a +1/+1 counter on that creature": the sticker is the
   // trigger's head, never fired (read/trigger_counter_placed.js 'sticker'); the counter is a real counter)
-  if (/\bstickers?\b/.test(t || aw) && !/\bcounters?\b/.test(lc(e.counter_kind)) && !/^whenever you put an? (?:art |name |ability )?sticker on a creature, put an? \+1\/\+1 counter on that creature\.?$/.test(lc(aw).trim()) && !/^whenever you place a sticker, this creature gets \+1\/\+1 until end of turn\. if it's an art sticker, instead put a \+1\/\+1 counter on this creature\.?$/.test(lc(aw).trim()) && !/\bput an? [+\-\d\/a-z]+ counter on [^.]*\bwith an? (?:name |art |ability )?sticker on it\b/.test(t || aw)) { rd.unread = 'a sticker (123.1: not a counter; the sticker sheets of 103.2d are not modelled): ' + (t || aw).slice(0, 80); return rd; }
+  // e3e415 (Finishing Move: "You get {TK}{TK}, then you may put a sticker on a nonland permanent you own."): the tickets are the
+  // player's counters (below); the sticker is put by no one, as Clandestine Chameleon's (no sticker sheet)
+  const tkSticker = kind === 'ticket' && who === 'you' && !obj && /^you get (?:\{tk\})+, then you may put an? sticker on a nonland permanent you own\.?$/.test(String(t || aw).trim());
+  if (!tkSticker && /\bstickers?\b/.test(t || aw) && !/\bcounters?\b/.test(lc(e.counter_kind)) && !/^whenever you put an? (?:art |name |ability )?sticker on a creature, put an? \+1\/\+1 counter on that creature\.?$/.test(lc(aw).trim()) && !/^whenever you place a sticker, this creature gets \+1\/\+1 until end of turn\. if it's an art sticker, instead put a \+1\/\+1 counter on this creature\.?$/.test(lc(aw).trim()) && !/\bput an? [+\-\d\/a-z]+ counter on [^.]*\bwith an? (?:name |art |ability )?sticker on it\b/.test(t || aw)) { rd.unread = 'a sticker (123.1: not a counter; the sticker sheets of 103.2d are not modelled): ' + (t || aw).slice(0, 80); return rd; }
   // ── a Class's "Level N" ──
   if (kind === 'level' && /^level (\d+)$/.test(t)) { rd.form = 'class_level'; rd.level = +/(\d+)/.exec(t)[1]; return rd; }
   // ── keyword actions whose own code puts the counters ──

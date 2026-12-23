@@ -166,6 +166,7 @@ function compute(base, effs) {
     }
     if (sp.everyCreature && (st.types.has('creature') || st.types.has('kindred'))) st.every = true;
     if (sp.supers) { for (const s of sp.supers.add || []) st.supers.add(s); for (const s of sp.supers.lose || []) st.supers.delete(s); }
+    if (sp.allNames) st.allNames = true;   // t326 (Spy Kit, read/change_type.js)
     if (sp.named) st.named = sp.named === '$name' ? ((ef.src && ef.src.chosenName) || st.named) : sp.named;   // (trip3 Psychic Paper: the name its source chose)
   }
   prune(st);
@@ -181,7 +182,7 @@ function compute(base, effs) {
   { const ks = []; for (const ef of effs) if (ef.sp.kws && !(st.lost && ef.ts < st.lost)) for (const k of ef.sp.kws) if (!ks.includes(k)) ks.push(k); st.kws = ks.sort(); }
   // 613.4b
   for (const ef of effs) { const pt = ef.sp.pt; if (!pt) continue; st.pt = st.pt || { p: null, t: null }; if (pt.p != null) { st.pt.p = pt.p; st.pt.pSrc = ef.src; } if (pt.t != null) { st.pt.t = pt.t; st.pt.tSrc = ef.src; } }
-  st.key = [[...st.types].sort().join(','), [...st.supers].sort().join(','), st.subs.join(','), st.every ? '*' : '', st.colors.join(''), st.lost ? 'L' + (st.treasure ? 'T' : '') : '', (st.mana || []).join(''), st.named || '', st.kws.join(','), st.gains || ''].join('|');
+  st.key = [[...st.types].sort().join(','), [...st.supers].sort().join(','), st.subs.join(','), st.every ? '*' : '', st.colors.join(''), st.lost ? 'L' + (st.treasure ? 'T' : '') : '', (st.mana || []).join(''), st.named || '', st.allNames ? 'N' : '', st.kws.join(','), st.gains || ''].join('|');
   // trip3 (Bludgeon Brawl, read/change_type.js sp.equipMv): an Equipment by this change, with equip {its mana value} and "Equipped creature
   // gets +N/+0" (defFor), once for each such effect; not after it lost its abilities
   { let n = 0; for (const ef of effs) if (ef.sp.equipMv && !(st.lost && ef.ts < st.lost)) n++; if (n && st.subs.includes('equipment') && !st.lost) { st.equipMv = n; st.key += '|E' + n; } }
@@ -228,6 +229,7 @@ function defFor(base, st) {
       hasPT: !!base.hasPT || isC,
     });
     if (st.named) d.name = st.named;
+    if (st.allNames) d.allNames = true;
     if (st.equipMv) {   // trip3 (Bludgeon Brawl): its equip and its "Equipped creature gets +N/+0", read from those words (cards.js tokenDef)
       const N = base.mv || 0, gd = C.tokenDef({ name: base.name, types: 'Artifact — Equipment', abilities_text: Array(st.equipMv).fill(`Equipped creature gets +${N}/+0.\nEquip {${N}}`).join('\n') });
       const tag = (rs, k) => rs.map((r, i) => Object.assign({}, r, { idx: 'eqmv:' + k + i, eqMv: true }));

@@ -626,6 +626,7 @@ class Table {
       if (l.kind === 'no_cast_attacked' && s !== g && this.active === g && g.attackedThisTurn) return `${o.def.name}: you attacked with a creature this turn, so you can't cast spells`;   // T326 (Angelic Arbiter)
       if (l.kind === 'no_cast_attacked_you' && s !== g && this.active === g && s.attackedByTurn && s.attackedByTurn[g.seat] === g.turnSeq) return `${o.def.name}: you attacked ${s.name} this turn, so you can't cast spells`;   // T264 (Sandswirl Wanderglyph)
       if (l.kind === 'no_cast_recent_colour' && this.lastCast && this.lastCast.key === this.turnId() && (d.colors || []).some(c => this.lastCast.colors.includes(c))) return `${o.def.name}: it shares a color with the spell most recently cast this turn`;   // T326 (Mana Maze)
+      if (l.kind === 'no_play_most' && l.types.some(t => (d.types && d.types.has(t)) || (t === 'creature' && d.isCreature)) && g.mostPermsLocks().some(x => x.o === o)) return `${o.def.name}: you control more permanents than each other player, so you can't cast artifact, creature, or enchantment spells`;   // t326 (Damping Engine)
       if (l.kind === 'no_cast_more' && s !== g) { const n = (h, t) => h.bf.filter(x => !x.phasedOut && (t === 'creature' ? h.isCreature(x) : x.def.types.has(t))).length; const t = l.types.find(t => (t === 'creature' ? d.isCreature || d.types.has('creature') : d.types.has(t)) && n(g, t) > n(s, t)); if (t) return `${o.def.name}: you control more ${t}s than ${s.name}, so you can't cast ${t} spells`; }   // T326 (Ward of Bones)
       if (l.kind === 'own_turn' && this.active && this.active !== g) return `${o.def.name}: you can cast spells only during your own turn`;   // T150 (Dosan, City of Solitude)
       if (l.kind === 'mv_lands' && typesOk(d, l.types) && (d.mv || 0) > g.bf.filter(x => x.def && x.def.isLand).length) return `${o.def.name}: you can't cast noncreature spells with mana value greater than the number of lands you control`;   // T93
@@ -671,7 +672,7 @@ class Table {
     const h = obj.home || g, is = t => (t === 'creature' ? h.isCreature(obj) : t === 'land' ? obj.def.isLand : obj.def.types.has(t));
     for (const { l, s, o } of ls) {
       if (l.kind === 'no_loyalty' && a && obj.def.loyaltyAbilities && obj.def.loyaltyAbilities.some(r => r.a === a)) return `${o.def.name}: ${l.words}`;   // T32 (The Immortal Sun)
-      if (l.kind === 'no_activate' && l.types.some(is) && (!l.kw || h.chars(obj).keywords.has(l.kw)) && (!l.tapCost || !!(a && a.cost && a.cost.tap))) return `${o.def.name}: activated abilities of ${l.types.map(t => t + 's').join(' and ')}${l.all ? '' : ' your opponents control'} can't be activated`;
+      if (l.kind === 'no_activate' && l.types.some(is) && !(l.nonmana && (!a || require('./cards').isManaAbility(a))) && (!l.kw || h.chars(obj).keywords.has(l.kw)) && (!l.tapCost || !!(a && a.cost && a.cost.tap))) return `${o.def.name}: activated abilities of ${l.types.map(t => t + 's').join(' and ')}${l.all ? '' : ' your opponents control'} can't be activated`;
       if (l.kind === 'no_activate_named' && o.chosenName && obj.def.name === o.chosenName && !(l.nonmana && (!a || a.kind === 'mana'))) return `${o.def.name}: activated abilities of sources named ${o.chosenName} can't be activated${l.nonmana ? ' unless they are mana abilities' : ''}`;   // P48
       if (l.kind === 'no_act_nonmana' && a && !require('./cards').isManaAbility(a) && !(l.loyaltyOk && obj.def.loyaltyAbilities && obj.def.loyaltyAbilities.some(r => r.a === a))) return `${o.def.name}: ${g.name} can't activate abilities that aren't mana abilities${l.loyaltyOk ? ' or loyalty abilities' : ''}`;   // T326 (Overwhelming Splendor)
       if (l.kind === 'own_turn' && l.acts && this.active && this.active !== g) return `${o.def.name}: you can activate abilities only during your own turn`;   // T150 (City of Solitude; mana abilities too, 605.1a)
@@ -1181,12 +1182,13 @@ class Table {
           const top = this.stack[this.stack.length - 1];
           v.note(top ? `responds to ${top.g === v ? 'their own' : top.g.name + "'s"} ${top.kind === 'spell' ? top.obj.def.name : top.label + (top.trigger ? ' trigger' : ' ability')}:`
             : this.step === 'attackers' ? `after ${this.active.name} declares attackers:` : this.step === 'blockers' ? 'after blockers are declared:' : this.step === 'end' ? `at the end of ${this.active === v ? 'their own' : this.active.name + "'s"} turn:` : 'at instant speed:');
-          if (act.rec) v.activate(act.obj, act.rec, act.info); else v.cast(act.obj, act.info, { target: act.target || null, aim: act.aim || null });
+          if (act.rec && act.hand) v.activateFromHand(act.obj, act.rec, act.info); else if (act.rec) v.activate(act.obj, act.rec, act.info); else v.cast(act.obj, act.info, { target: act.target || null, aim: act.aim || null });
           this.holder = v; acted = true;
           break;
         }
         if (acted) continue;
         if (!this.stack.length) break;
+        if (effects.stackActs(this, this.stack[this.stack.length - 1])) { this.holder = null; continue; }   // e3e415 (Lightning Storm): its on-the-stack ability, then priority again
         const item = this.stack.pop();
         const was = this.resolving; this.resolving = item;   // P31f: what is resolving (Game#shuffle: "a spell or ability causes")
         this.resolveOpen = (this.resolveOpen || 0) + 1;      // 704.3: no state-based actions while it resolves (Game#sba, settle wait)
@@ -1344,6 +1346,7 @@ class Table {
     if (b.has('unleash') && ((blocker.counters || {})['+1/+1'] || 0) > 0) return false;   // unleash (702.98b)
     if (b.has('cant_block')) return false;                      // a v7 restriction (rules.js restrictionKeywords)
     if (blocker.pacified) return false;
+    if (attacker.river && attacker.river.key === this.turnId() && attacker.river.h === dg && !dg.hasKw(blocker, 'flying') && !attacker.river.ok.has(blocker)) return false;   // e3e415 (Raging River): only flying and the chosen pile
     if (this.sectorBlock != null && this.sectorBlock === this.turnId() && dg.sectorOf(blocker) !== ag.sectorOf(attacker)) return false;   // c5 (Space Beleren +1)
     if (blocker.suspected) return false;                                   // suspected: menace, and can't block
     if (blocker.coward && F.hasSub(ag, attacker, 'warrior') && ag.bf.some(o => RS.rdr(o.def).cowards)) return false;
