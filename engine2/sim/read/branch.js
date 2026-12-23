@@ -442,6 +442,7 @@ const READ = [
   // c5c34c (Croakid Amphibonaut): "as long as you control a stickered permanent": no player brings a sticker sheet (read/attach.js
   // sticker), no sticker is ever put: never true (filter.js 'stickered')
   [/^(?:if|as long as) you control an? stickered permanent$/, () => ({ k: 'stickered' })],
+  [/^if you control all three$/, () => ({ k: 'ctl_all_three' })],   // t326 (Done for the Day: "if you control an Employee, a Performer, or a Robot … If you control all three": filter.js, the three of the ability's words)
   [/^if you control (an? [a-z]+) and haven'?t begun an extra turn this game$/, m => ({ k: 'and', parts: [{ k: 'control', clause: m[1] }, { k: 'no_extra_begun' }] })],   // c5c34c (H.M.S. Bounty, Unlikely Timeship: filter.js, Game extraBegun)
   // e3e415 (Goblin Airbrusher): "If it's [not] an art sticker" of the sticker just placed: no sticker is ever placed here (its trigger
   // never fires, read/trigger_state_trigger.js 'sticker'); asked anyway, no art sticker (filter.js 'sticker_art')
@@ -2542,6 +2543,9 @@ function unlessPick(text) {
   if ((m = /^unless you discard (a|an) (land|creature|artifact|instant|sorcery|enchantment) card$/.exec(t))) return { act: 'discard', n: 1, type: m[2] };
   if ((m = /^unless you discard a non(land|creature|artifact|instant|sorcery|enchantment) card$/.exec(t))) return { act: 'discard', n: 1, notType: m[1] };   // e3e415 (Drekavac)
   if (/^unless you exile a card from your graveyard$/.test(t)) return { act: 'exile_gy', n: 1 };
+  // t326 (Wormfang Drake): "sacrifice it unless you exile a creature you control other than this creature": exiled with the permanent
+  // that asks (effects.js runList, o.exiledWith: its "return the exiled card" when it leaves)
+  if ((m = /^unless you exile an? (creature|artifact|enchantment|land|permanent) you control other than (?:this [a-z]+|~)$/.exec(t))) return { act: 'exile_bf', n: 1, type: m[1], other: true };
   // c5c34c (Balduvian Horde): "sacrifice it unless you discard a card at random": one card of the hand, at random (effects.js runList up.random)
   if (/^unless you discard a card at random$/.test(t)) return { act: 'discard', n: 1, random: true };
   // c5c34c (Gurzigost): "unless you put two cards from your graveyard on the bottom of your library": that many of yours, to the bottom

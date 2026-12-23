@@ -3715,6 +3715,11 @@ function evalRd(g, rd, ctx, src) {
       return !o.def.isLand && (o.def.mv || 0) < n;
     }
     case 'attached_way': return !!(ctx && ctx.attachedHost && ctx.attachedHost.zone === 'battlefield');   // T326 (Thorin): the attach before it attached one
+    case 'ctl_all_three': {   // t326 (Done for the Day): the three subtypes the ability named ("if you control an Employee, a Performer, or a Robot")
+      const m = /\bif you control an? ([a-z]+), an? ([a-z]+), or an? ([a-z]+)\b/i.exec(String((ctx && (ctx.abilityText || (ctx.src && ctx.src.def.text))) || ''));
+      if (!m) return undefined;
+      return [m[1], m[2], m[3]].every(s => g.bf.some(o => o.zone === 'battlefield' && !g.isForeign(o) && hasSub(g, o, s.toLowerCase())));
+    }
     case 'sac_or_pay': return ctx ? true : undefined;   // T326 (Nimble Hobbit): effects.js runList asks and pays it before the effect; here only when it was paid
     case 'paid_times': return ctx && ctx.amount > 0 ? true : ctx ? false : undefined;   // T326 (Primal Adversary): effects.js pays it, the trigger runs with "that many"
     case 'volunteer': return true;   // T326 (Vexing Devil): the damage under it asks (read/damage.js volunteer)

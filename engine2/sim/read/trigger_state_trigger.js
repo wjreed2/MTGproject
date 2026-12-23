@@ -31,6 +31,9 @@ function readState(rec, def) {
   // a data condition restating the head is read
   { const sm = /^whenever you (place an? (?:art |name |ability )?sticker|put an? (?:art |name |ability )?sticker on (?:a creature|this [a-z]+|~)), /.exec(t);
     if (sm && (!cond || cond.replace(/^whenever /, '') === 'you ' + sm[1])) return { form: 'sticker', hear: null, condRead: true }; }
+  // t326 (Motion Sickness): "Whenever you visit an Attraction, …": no player here brings an Attraction deck (read/attraction.js, 701.51a),
+  // so no Attraction is visited and it never fires (hear null); a data condition restating the head is read
+  if (/^whenever you visit an attraction, /.test(t) && (!cond || cond === 'whenever you visit an attraction' || cond === 'you visit an attraction')) return { form: 'attraction', hear: null, condRead: true };
   // t326 (Evidence Examiner, Surveillance Monitor): "Whenever you collect evidence, …": kwaction.js perform emits 'collects_evidence'
   // (Game kernel event, game.js); a data condition restating the head is read
   if (/^whenever you collect evidence, /.test(t) && (!cond || cond === 'whenever you collect evidence' || cond === 'you collect evidence')) return { form: 'evidence', hear: 'collects_evidence', condRead: true };

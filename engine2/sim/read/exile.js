@@ -148,6 +148,12 @@ function read(e, a, def, cl) {
   // e2 (Lich's Mastery): "exile a permanent you control or a card from your hand or graveyard": one of yours from any of those
   // zones, your choice (effects.js 'own_any')
   if (/^exile a permanent you control or a card from your hand or graveyard$/.test(words)) { rd.form = 'own_any'; return rd; }
+  // t326 (Wormfang Drake): "sacrifice it unless you exile a creature you control other than this creature" filed twice, as this "you may
+  // exile …" and as the sacrifice's "unless" condition: the condition alone pays it (read/branch.js unlessPick 'exile_bf'), this one is its (rdBy)
+  { const um = /^you may exile (an? (?:creature|artifact|enchantment|land|permanent) you control other than (?:this [a-z]+|~))$/.exec(words);
+    if (um && a && listOf(a.effects, []).some(x => x && x !== e && x.op === 'sacrifice_forced' && x.condition && lc(x.condition.text).trim().replace(/[.,]$/, '') === 'unless you exile ' + um[1])) {
+      try { Object.defineProperty(e, 'rdBy', { value: 'branch', enumerable: false, configurable: true, writable: true }); } catch (_) {}
+      rd.form = 'by'; rd.by = 'branch'; return rd; } }
   // t326 (Evidence Examiner, Surveillance Monitor): "you may collect evidence 4" as a lone exile: the keyword action (effects.js
   // kwaction.js perform, which emits collects_evidence)
   { const ev = /^(you may )?collect evidence (\d+)$/.exec(words); if (ev && +ev[2] > 0) { rd.form = 'evidence'; rd.n = +ev[2]; rd.mayEv = !!ev[1]; rd.ownQual = true; return rd;   /* (the data's "cards with total mana value N or greater" is the keyword's own: kwaction.js can/evidencePick) */ } }
