@@ -202,6 +202,8 @@ function classify(e, rd, w0, at, def, a) {
   if (a && a.kind === 'replacement' && oppDiscardLine(at)) return set('by', { by: 'replacement' });   // Game#discard (oppDiscardOf)
   if (a && a.kind === 'replacement' && LENG.test(lc(at).trim())) return set('by', { by: 'replacement' });   // e2: Game#discard (lengOf)
   if (a && a.kind === 'replacement' && require('./draw').cryptOf(at)) return set('by', { by: 'replacement' });   // c5c34c (Breathstealer's Crypt): Game#draw
+  // T326 (Heightened Awareness): "As this enchantment enters, discard your hand.": done as it enters (614.1c, Game#_entered; read/replacement.js)
+  if (a && a.kind === 'replacement' && /^as (?:this [a-z]+|~) enters, discard your hand\.?$/.test(lc(at).trim()) && /^discard your hand$/.test(lc(w || '').trim())) return set('hand', { who: 'you' });
   if (a && a.kind === 'replacement') return unread('replacement: ' + (w || at));
   // "… connives" / "recruit" / "learn" whose discard the data kept as a plain effect of its own (read/draw.js did not claim it):
   // the reminder text is the reading ("draw a card, then discard a card"; learn's "discard a card to draw a card" is its mode)

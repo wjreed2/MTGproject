@@ -33794,5 +33794,49 @@ row("Dream Coat on Hill Giant: it becomes blue", () => {
   check('blue only', JSON.stringify(cs) === JSON.stringify(['U']), [cs, H.log(/Dream|becomes|colou?r/i, 4)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (t326 catalog slice 26759-28499, batch 143)
+console.log("Heightened Awareness: as it enters, discard your hand; draw an additional card in your draw step");
+row("Heightened Awareness: hand discarded; next draw step draws two", () => {
+  const H = mk({ me: ['Heightened Awareness', 'Hill Giant', 'Island'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Heightened Awareness', 'hand'); H.put('me:Hill Giant', 'hand'); H.put('me:Island', 'hand'); H.settle();
+  H.cast('me:Heightened Awareness', { pool: ['U', 'U', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  check('hand discarded', g.you.hand.length === 0 && H.z('me', 'graveyard').includes('Hill Giant'), [g.you.hand.map(c => c.def.name), H.z('me', 'graveyard')]);
+  g.pilot.castable = () => []; g.pilot.playLand = () => null;
+  H.turn('me', {});
+  check('two cards drawn', g.you.hand.length === 2, [g.you.hand.length, H.log(/draw/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Gaea's Balance: additional cost sacrifice five lands; search a land of each basic type onto the battlefield");
+row("Gaea's Balance: five lands sacrificed, a Plains, Island, Swamp, Mountain and Forest found", () => {
+  const H = mk({ me: ["Gaea's Balance", 'Plains', 'Island', 'Swamp', 'Mountain', 'Forest', 'Wastes', 'Wastes', 'Wastes', 'Wastes', 'Wastes'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  for (let i = 0; i < 5; i++) H.put('me:Wastes');
+  for (const n of ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest']) { const c = H.put('me:' + n, 'hand'); g.move(c, 'library'); }
+  H.settle();
+  H.cast("me:Gaea's Balance", { pool: ['G', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  const names = H.bf('me');
+  check('no Wastes left', !names.includes('Wastes'), names);
+  check('one of each basic', ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'].every(n => names.includes(n)), [names, H.log(/Balance|search|sacrific/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Imperial Mask: you have hexproof (no teammates in free-for-all)");
+row("Imperial Mask: op's Lava Axe can't target me", () => {
+  const H = mk({ me: ['Imperial Mask'], op: ['Lava Axe'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Imperial Mask'); H.settle();
+  const m0 = g.you.life;
+  H.cast('op:Lava Axe', { pool: ['R', 'C', 'C', 'C', 'C'], aim: 'player:me', keepTurn: true }); H.settle();
+  check('I took no damage', g.you.life === m0, [m0, g.you.life, H.log(/Lava|hexproof|target/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Grifter's Blade: flash; enters attached to a creature you choose; +1/+1; equip {1}");
+row("Grifter's Blade enters on my Hill Giant: 4/4", () => {
+  const H = mk({ me: ["Grifter's Blade", 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant'); H.settle();
+  H.cast("me:Grifter's Blade", { pool: ['C', 'C', 'C'], keepTurn: true }); H.settle();
+  const gb = g.bf.find(o => o.def.name === "Grifter's Blade");
+  check('attached to the Giant', gb && gb.attachedTo === hg, [gb && gb.attachedTo && gb.attachedTo.def.name, H.log(/Blade|attach/i, 4)]);
+  check('Giant 4/4', H.pt('me:Hill Giant') === '4/4', H.pt('me:Hill Giant'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

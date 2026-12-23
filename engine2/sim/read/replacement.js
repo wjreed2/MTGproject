@@ -95,6 +95,8 @@ function classify(rec) {
   // "If a spell or ability an opponent controls causes you to discard this card, put it onto the battlefield instead" (Wilt-Leaf
   // Liege): read/discard.js oppDiscardOf; Game#discard applies it.
   if (require('./discard').oppDiscardLine(String(a.text || '').trim())) return { kind: 'read_elsewhere' };
+  // T326 (Grifter's Blade): "As this Equipment enters, choose a creature you control it could be attached to. …": read/choose.js attach_host (Game#_entered)
+  if (/^as this equipment enters, choose a creature you control it could be attached to\.(?: if you do, it enters attached to that creature\.?)?$/i.test(String(a.text || '').trim())) return { kind: 'read_elsewhere' };
   // c5c34c (Unpredictable Cyclone): Game#cycle replaces the cycling draw (CYCLONE); its effects are this line's (rdBy)
   if (CYCLONE.test(String(a.text || '').toLowerCase().replace(/\s+/g, ' ').trim())) { for (const x of (a.effects || [])) if (x && typeof x === 'object') Object.defineProperty(x, 'rdBy', { value: 'replacement', enumerable: false, configurable: true, writable: true }); return { kind: 'read_elsewhere' }; }
   if (require('./restriction').poisonOne({ abilities: [a] })) return { kind: 'read_elsewhere' };
@@ -571,6 +573,8 @@ function one(rec, def) {
   if (effs.length === 1 && effs[0].op === 'modal' && require('./set_pt').SHAPE_CHOICE2.test(t) && effs[0].modes && Array.isArray(effs[0].modes.options) && effs[0].modes.options.length >= 2
     && effs[0].modes.options.every(o => { const L = [].concat(o); return L.length === 1 && L[0] && L[0].op === 'set_pt'; }))
     return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
+  // T326 (Heightened Awareness): "As this enchantment enters, discard your hand": done as it enters (Game#_entered; read/discard.js)
+  if (/^as ~ enters, discard your hand$/.test(t) && effs.length === 1 && effs[0].op === 'discard') return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
   // trip3 (Mimeoplasm, Revered One): "As ~ enters, exile up to X creature cards from your graveyard. It enters with three +1/+1 counters
   // on it for each creature card exiled this way": both run as it enters (614.1c, Game#_entered), the exile first (its X the spell's;
   // the cards marked exiled with it, 607.2a, for "a creature card exiled with it"), the count carried to the counters

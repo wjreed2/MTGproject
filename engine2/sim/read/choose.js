@@ -114,6 +114,9 @@ function enterChoices(def) {
   // T326 (Alhammarret, High Arbiter): "As ~ enters, each opponent reveals their hand. You choose the name of a nonland card revealed
   // this way.": a nonland name among the cards those hands showed (Game#_entered revealOpps)
   for (const line of String(def.text || '').split('\n')) if (/^as [a-z0-9 ,'~-]+? enters, each opponent reveals their hand\. you choose the name of a nonland card revealed this way\.?$/.test(lc(line).trim())) out.push({ kind: 'card_name', nonland: true, revealOpps: true });
+  // T326 (Grifter's Blade): "As this Equipment enters, choose a creature you control it could be attached to. If you do, it enters attached
+  // to that creature.": one of its controller's creatures, attached as it enters (Game#_entered attach_host)
+  for (const line of String(def.text || '').split('\n')) if (/^as this equipment enters, choose a creature you control it could be attached to\. if you do, it enters attached to that creature\.?$/.test(lc(line).trim())) { out.push({ kind: 'attach_host' }); Object.defineProperty(def, 'rdChoose', { value: out, writable: true, configurable: true, enumerable: false }); return out; }
   for (const l of enterLines(def)) {
     const m = ENTERS.exec(l);
     const w = m ? m[1].split(/\. /)[0] : null;   // the choice ends its sentence ("… choose a creature type. This artifact enters with …": the rest is another effect's)

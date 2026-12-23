@@ -1839,6 +1839,12 @@ class Game {
     obj.secret = null;   // T344: which of its choices are still secret (choose.js secret; read/activated.js reveal_choice shows one)
     for (const c of RCH.enterChoices(obj.def)) {
       if (c.unread) { this.skip(obj.def.name, 'choice as it enters not read: ' + String(c.unread).slice(0, 80)); continue; }
+      if (c.kind === 'attach_host') {   // T326 (Grifter's Blade, read/choose.js): one of my creatures it could equip; the AI its strongest
+        const RAT = require('./read/attach'), cr = this.bf.filter(o => o !== obj && o.zone === 'battlefield' && !o.phasedOut && this.isCreature(o) && (o.home || this) === this && !RAT.cantEquip(o) && RAT.attachOnlyOk(this, obj, o));
+        const pick = !cr.length ? null : this.isHuman && this.pilot.chooseCreatures ? ((this.pilot.chooseCreatures(this, cr, 1, 'attach', {}) || []).find(o => cr.includes(o)) || null) : cr.slice().sort((x, y) => this.chars(y).power - this.chars(x).power)[0];
+        if (pick) { obj.attachedTo = pick; this.note(`    ${obj.def.name} enters attached to ${pick.def.name}`); }
+        continue;
+      }
       if (c.kind === 'keywords') {   // e2 (Greymond): the person is asked; the AI takes them in the order of its own liking
         const pref = ['double strike', 'first strike', 'lifelink', 'deathtouch', 'flying', 'trample', 'vigilance', 'haste', 'menace', 'reach', 'hexproof', 'indestructible'];
         let ks = this.pilot.chooseKeywords ? [].concat(this.pilot.chooseKeywords(this, obj, c.opts.slice(), c.n) || []).filter(k => c.opts.includes(k)).slice(0, c.n) : null;
