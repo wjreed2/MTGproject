@@ -1193,6 +1193,7 @@ function csFits(rd, it, g, ctx) {
     if (rd.notFromHand && it.obj.castFrom === 'hand' && !it.obj.isCopy) return false;
     if (rd.fromGy && (it.obj.castFrom !== 'graveyard' || it.obj.isCopy)) return false;   // e3 (Laquatus's Disdain)
     if (rd.namesExiled) { const src = ctx && ctx.src, names = new Set(src ? (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === src)).map(o => o.def.name) : []); if (!String(d.name).split(' // ').concat(d.name).some(n => names.has(n))) return false; }   // c5c34c (Grimoire Thief)
+    if (rd.secondTurn) { const h = it.obj.home || g, k = h.table ? h.table.turnId() : h.turnKey; if (!(it.obj.tableNthKey === k && it.obj.tableNth === 2)) return false; }   // c5c34c (Second Guess: Game#cast tableNth)
     if (rd.chosenName) { const nm = ctx && ctx.src && ctx.src.chosenName; if (!nm || (d.name !== nm && !String(d.name).split(' // ').includes(nm))) return false; }   // T326: Declaration of Naught
   } else if (it.kind === 'ability') {
     const ab = rd.abilities;
@@ -8153,7 +8154,7 @@ const OPS = {
       else if (rd.from === 'host') { const ho = ctx.src && ctx.src.attachedTo; objs = ho && ho.zone === 'battlefield' ? [ho] : []; }   // e3e415 (Venarian Gold): the Aura's host
       else if (rd.from === 'granter') {  const gr = ctx.granter; objs = gr && gr.zone === 'battlefield' ? [gr] : []; }   // T326: Heliod's Punishment
       else if (rd.from === 'self') objs = ctx.src && ctx.src.zone === 'battlefield' ? [ctx.src] : (ctx.src && rd.kind === 'time' && ctx.src.zone === 'exile' ? [ctx.src] : []);
-      else if (rd.from === 'each') { const tf = (e.target && e.target.object) || {}; const T = g.table; const all = T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf; objs = all.filter(o => (tf.controller !== 'you' || (o.home || g) === g) && F.matches(o.home || g, Object.assign({}, tf, { controller: null, all: null, types: tf.types && tf.types.length ? tf.types : null }, rd.them ? { text: null } : {}), o, ctx.src)); }   // (T326 rd.them: the data's text is the counters' words, not a filter)
+      else if (rd.from === 'each') { const tf = (e.target && e.target.object) || {}; const T = g.table; const evH = rd.evtCtl ? ((ctx.evt && ctx.evt.opp && ctx.evt.opp.game) || g) : null; const all = evH ? evH.bf.filter(o => (o.home || evH) === evH) : T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf; objs = all.filter(o => (tf.controller !== 'you' || (o.home || g) === g) && F.matches(o.home || g, Object.assign({}, tf, { controller: null, all: null, types: tf.types && tf.types.length ? tf.types : null }, rd.them ? { text: null } : {}), o, ctx.src)); }   // (T326 rd.them: the data's text is the counters' words, not a filter)
       else if (rd.from === 'own_one') {   // T218 (Sanctuary Warden): one of its controller's permanents of rd.types with a counter, chosen
         const typeOk = o => rd.types.some(t => t === 'permanent' || o.def.types.has(t) || (t === 'creature' && g.isCreature(o)));
         const cands = g.bf.filter(o => (o.home || g) === g && !o.phasedOut && typeOk(o) && Object.values(o.counters || {}).some(k => k > 0));
@@ -13143,6 +13144,12 @@ const OPS = {
       return did;
     }
     // "If you do, this creature assigns no combat damage this turn" (Floral Spuzzem, Kukemssa Pirates; 510.1): Game#combatPower is 0.
+    if (rd.form === 'cant_block_src') {   // c5c34c (Fearsome Temper: read/restriction.js)
+      const [o] = chosen(g, e, ctx, () => { const c = g.foreignBf().filter(x => (x.home || g).isCreature(x) && !hexBars(g, x) && !(x.home || g).hasKw(x, 'shroud')); return c.length ? [c.sort((a, b) => (b.home || g).chars(b).power - (a.home || g).chars(a).power)[0]] : []; });
+      if (ctx.announcing || !o || o.zone !== 'battlefield' || !ctx.src) return false;
+      const k = g.table ? g.table.turnId() : g.turnKey; o.noBlockOf = (o.noBlockOf && o.noBlockOf.key === k ? o.noBlockOf : { key: k, objs: [] }); o.noBlockOf.objs.push(ctx.src);
+      g.note(`    ${o.def.name} can't block ${ctx.src.def.name} this turn`); return true;
+    }
     if (rd.form === 'no_combat_dmg') {
       if (ctx.announcing) return false;
       const o = rd.host ? ctx.src && ctx.src.attachedTo : ctx.src;   // (c5 Laccolith Rig: the enchanted creature)
@@ -16555,6 +16562,16 @@ function removal(g, e, ctx, act) {
     const rf = xr.randOf;
     const okN = (o, nl) => o.zone === 'battlefield' && !o.phasedOut && !(nl && o.def.types.has('land'));
     const picks = chosen(g, e, ctx, () => {
+      if (rf.anyN) {   // c5 (Wild Swing): exactly N targets among any players' permanents but the kind named; the AI names others' first (603.3d: fewer, no cast)
+        const okA = o => o.zone === 'battlefield' && !o.phasedOut && !o.def.types.has(rf.notType);
+        const theirs = g.table ? g.foreignBf().filter(o => okA(o) && !hexBars(g, o) && !(o.home || g).hasKw(o, 'shroud')) : [];
+        const mine = g.bf.filter(o => okA(o) && !g.hasKw(o, 'shroud'));
+        if (theirs.length + mine.length < rf.anyN) return [];
+        const opp = theirs.length ? (g.pilot.chooseEnemyTargets(g, theirs, Math.min(rf.anyN, theirs.length), 'destroy', null, false, true) || []).filter(o => theirs.includes(o)) : [];
+        const rest = rf.anyN - opp.length, own = rest > 0 ? [].concat((g.isHuman ? g.pilot.chooseOwnTargets(g, mine, rest, { op: 'destroy', src: ctx.src }) : g.pilot.chooseSacrifice(g, mine, rest, ctx.src)) || []).filter(o => mine.includes(o)) : [];
+        const all = opp.slice(0, rf.anyN).concat(own.slice(0, rest));
+        return all.length === rf.anyN ? all : [];
+      }
       const mine = g.bf.filter(o => okN(o, rf.mineNonland) && !g.hasKw(o, 'shroud'));
       if (!mine.length) return [];                                         // 603.3d: the one required target can't be chosen
       const own = g.isHuman ? g.pilot.chooseOwnTargets(g, mine, 1, { op: 'destroy', src: ctx.src }) : g.pilot.chooseSacrifice(g, mine, 1, ctx.src);
@@ -23402,6 +23419,9 @@ function runList0(g, list, ctx) {
       // "Otherwise" is the other arm of the condition just before it.
       const otherwise = RB.isOtherwise(e.condition);
       const r = ctx.mayPay && ctx.mayPay.paid && RB.isDid(e.condition, ['you', 'they']) ? true
+        // c5c34c (Gaea's Liege: "Target land becomes a Forest until this creature leaves the battlefield"): the duration is the change's own
+        // (read/change_type.js dur 'while_src'), not a test
+        : e.op === 'change_type' && e.rd && e.rd.dur && e.rd.dur.k === 'while_src' && /^until (?:this [a-z]+|~) leaves the battlefield$/i.test(String(e.condition.text || '').trim()) ? true
         : adaptFreeNow(g, e, ctx) ? true   // T36: Biomancer's Familiar's mark (rd.form 'adapt_free'): this adapt as though no counters
         // (T326, Binding Negotiation: "You may choose a nonland card from it. If you do, they discard it. Otherwise, …": the arm
         // before is "you may … if you do": "otherwise" is whether it was done (a yes with nothing to choose is not done))
