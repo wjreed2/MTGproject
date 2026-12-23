@@ -9007,5 +9007,259 @@ row("Animate Artifact on Millstone makes it a 2/2 artifact creature; on Ornithop
   }
 });
 
+console.log("Gaea's Liege (c5c34c catalog: \"As long as ~ isn't attacking … Forests you control / is attacking … Forests defending player controls\", \"becomes a Forest until this creature leaves the battlefield\")");
+row("Gaea's Liege: 3/3 with my three Forests; {T} makes op's Mountain a Forest; attacking it is 1/1 (op's one Forest); when the Liege leaves, the Mountain is a Mountain again", () => {
+  const H = mk({ me: ["Gaea's Liege", 'Forest x30'], op: ['Mountain x5'], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+  const F = require('../engine2/sim/filter.js');
+  for (let i = 0; i < 3; i++) H.put('me:Forest'); const m = H.put('op:Mountain'); const gl = H.put("me:Gaea's Liege"); gl.sick = false; H.settle();
+  check('at home: 3/3', gl.zone === 'battlefield' && g.chars(gl).power === 3 && g.chars(gl).toughness === 3, [gl.zone, g.chars(gl).power]);
+  c5me5(H, g); H.activate("me:Gaea's Liege", 0, { aim: m }); H.settle();
+  check("op's Mountain is a Forest", F.hasSub(op, m, 'forest') && !F.hasSub(op, m, 'mountain'), F.subsOf(op, m));
+  gl.tapped = false; const l0 = op.you.life;
+  H.turn('me', { attack: [["me:Gaea's Liege", 'op']] }, { op: { blocks: {} } });
+  check('attacking: 1 damage (one Forest defending player controls)', l0 - op.you.life === 1 && gl.zone === 'battlefield', [l0 - op.you.life, gl.zone]);
+  g.move(gl, 'graveyard'); H.settle();
+  check('the Liege gone: a Mountain again', F.hasSub(op, m, 'mountain') && !F.hasSub(op, m, 'forest'), F.subsOf(op, m));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Dragon Hunter (c5c34c catalog: \"This creature can block Dragons as though it had reach.\")");
+row("Dragon Hunter blocks an attacking Shivan Dragon (no damage through, protection keeps it alive) but cannot block Wind Drake (2 damage)", () => {
+  for (const att of ['Shivan Dragon', 'Wind Drake']) {
+    const H = mk({ me: [att, 'Mountain x10'], op: ['Dragon Hunter', 'Plains x5'], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+    const a = H.put('me:' + att); a.sick = false; const dh = H.put('op:Dragon Hunter'); H.settle(); const l0 = op.you.life;
+    H.turn('me', { attack: [['me:' + att, 'op']] }, { op: { blocks: { 'op:Dragon Hunter': 'me:' + att } } });
+    if (att === 'Shivan Dragon') check('blocked the Dragon: no damage, the Hunter lives', l0 - op.you.life === 0 && dh.zone === 'battlefield', [l0 - op.you.life, dh.zone]);
+    else check('could not block the Drake: 2 damage', l0 - op.you.life === 2, l0 - op.you.life);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
+console.log("Ashen Ghoul (c5c34c catalog: \"Activate only during your upkeep and only if three or more creature cards are above this card\")");
+row("Ashen Ghoul in my graveyard, my upkeep, {B}: with two creature cards put there after it, it cannot return; with three, it returns to the battlefield", () => {
+  for (const n of [2, 3]) {
+    const H = mk({ me: ['Hill Giant', 'Ashen Ghoul', 'Wind Drake', 'Llanowar Elves', 'Craw Wurm', 'Swamp x30'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    const take = nm => { let o = g.you.library.find(x => x.def.name === nm); if (!o) { o = H.put('me:' + nm); g.move(o, 'graveyard'); return o; } g.you.library.splice(g.you.library.indexOf(o), 1); o.zone = 'graveyard'; g.you.graveyard.push(o); return o; };
+    const gh = take('Ashen Ghoul'); for (const nm of ['Wind Drake', 'Llanowar Elves', 'Craw Wurm'].slice(0, n)) take(nm);
+    H.t.active = g; for (const x of H.t.games) x.phase = x === g ? 'upkeep' : 'opp'; H.t.step = 'upkeep';
+    g.you.pool.push('B'); const rec = gh.def.gyAbilities[0]; const info = g.graveyardActivatable(gh, rec); if (info) g.activateFromGraveyard(gh, rec, info); H.settle();
+    if (n === 2) check('two above: not activatable, still in the graveyard', !info && gh.zone === 'graveyard', [!!info, gh.zone]);
+    else check('three above: returned to the battlefield', !!info && gh.zone === 'battlefield', [!!info, gh.zone]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
+console.log("Leviathan (c5c34c catalog: \"This creature can't attack unless you sacrifice two Islands.\")");
+row("Leviathan (untapped): with one Island it can't attack; with four, two Islands are sacrificed as it attacks and it deals 10", () => {
+  for (const n of [1, 4]) {
+    const H = mk({ me: ['Hill Giant', 'Leviathan', 'Island x30'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+    const isl = []; for (let i = 0; i < n; i++) isl.push(H.put('me:Island')); const lv = H.put('me:Leviathan'); lv.sick = false; lv.tapped = false; H.settle(); const l0 = op.you.life;
+    H.turn('me', { attack: [['me:Leviathan', 'op']] }, { op: { blocks: {} } });
+    const left = isl.filter(o => o.zone === 'battlefield').length;
+    if (n === 1) check('one Island: no attack, nothing sacrificed', l0 - op.you.life === 0 && left === 1, [l0 - op.you.life, left]);
+    else check('four Islands: two sacrificed, 10 damage', l0 - op.you.life === 10 && left === 2, [l0 - op.you.life, left]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
+console.log("Culling Scales (c5c34c catalog: \"destroy target nonland permanent with the lowest mana value\")");
+row("Culling Scales at my upkeep: with op's Llanowar Elves (1) and Craw Wurm (6) out, the Elves die; with only the Wurm, the Scales (3) destroy themselves", () => {
+  for (const withElf of [true, false]) {
+    const H = mk({ me: ['Hill Giant', 'Culling Scales', 'Plains x30'], op: ['Llanowar Elves', 'Craw Wurm', 'Forest x5'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    const cs = H.put('me:Culling Scales'); const el = withElf ? H.put('op:Llanowar Elves') : null; const cw = H.put('op:Craw Wurm'); H.settle();
+    H.turn('me', {});
+    if (withElf) check('the Elves are destroyed; Scales and Wurm stay', el.zone === 'graveyard' && cs.zone === 'battlefield' && cw.zone === 'battlefield', [el.zone, cs.zone, cw.zone]);
+    else check('the Scales destroy themselves; the Wurm stays', cs.zone === 'graveyard' && cw.zone === 'battlefield', [cs.zone, cw.zone]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
+console.log("Second Guess (c5c34c catalog: \"Counter target spell that's the second spell cast this turn.\")");
+row("Second Guess vs op's Lightning Bolt at my Hill Giant: the turn's first spell can't be targeted (the Giant dies); after my Grizzly Bears it is the second and is countered", () => {
+  for (const nth of [1, 2]) {
+    const H = mk({ me: ['Hill Giant', 'Second Guess', 'Grizzly Bears', 'Island x30'], op: ['Lightning Bolt', 'Mountain x5'], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+    const hg = H.put('me:Hill Giant'); H.settle(); c5me5(H, g);
+    if (nth === 2) { g.you.pool.push('G', 'G'); H.cast('me:Grizzly Bears', { keepTurn: true }); H.settle(); }
+    op.you.pool.push('R'); g.you.pool.push('U', 'U');
+    H.t.running = true; H.cast('op:Lightning Bolt', { aim: hg, hold: true, keepTurn: true });
+    H.cast('me:Second Guess', { hold: true, keepTurn: true, keepPool: true });
+    H.t.running = false; H.settle();
+    const sg = [g.you.graveyard, g.you.hand].flat().find(o => o.def.name === 'Second Guess');
+    if (nth === 1) check('first spell: no target, Second Guess stays in hand, the Giant dies', !!sg && sg.zone === 'hand' && hg.zone !== 'battlefield', [sg && sg.zone, hg.zone]);
+    else check('second spell: countered, the Giant lives', !!sg && sg.zone === 'graveyard' && hg.zone === 'battlefield' && !hg.damage, [sg && sg.zone, hg.zone, hg.damage]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
+console.log("Redcap Melee (c5c34c catalog: \"If a nonred permanent is dealt damage this way, you sacrifice a land.\")");
+row("Redcap Melee: 4 damage kills op's Craw Wurm (green) and I sacrifice a Mountain; on Gray Ogre (red) no land is sacrificed", () => {
+  for (const tg of ['Craw Wurm', 'Gray Ogre']) {
+    const H = mk({ me: ['Hill Giant', 'Redcap Melee', 'Mountain x30'], op: [tg, 'Forest x5'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    const ls = []; for (let i = 0; i < 3; i++) ls.push(H.put('me:Mountain')); const t = H.put('op:' + tg); H.settle(); c5me5(H, g);
+    g.you.pool.push('R'); H.cast('me:Redcap Melee', { keepTurn: true, aim: t }); H.settle();
+    const left = ls.filter(o => o.zone === 'battlefield').length;
+    check(tg + ' dies', t.zone === 'graveyard', t.zone);
+    check(tg === 'Craw Wurm' ? 'nonred: a Mountain sacrificed' : 'red: no land sacrificed', left === (tg === 'Craw Wurm' ? 2 : 3), left);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
+console.log("Mishra's War Machine (c5c34c catalog: \"deals 3 damage to you unless you discard a card. If it deals damage to you this way, tap it.\")");
+row("Mishra's War Machine at my upkeep: with an empty hand I take 3 and it is tapped; with an Island in hand I discard it, take nothing, and it stays untapped", () => {
+  for (const hand of [0, 1]) {
+    const H = mk({ me: ['Hill Giant', "Mishra's War Machine", 'Island x30'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    const wm = H.put("me:Mishra's War Machine"); H.settle(); g.you.hand.length = 0;
+    if (hand) { const c = g.you.library.find(o => o.def.name === 'Island'); g.you.library.splice(g.you.library.indexOf(c), 1); c.zone = 'hand'; g.you.hand.push(c); }
+    const l0 = g.you.life;
+    H.turn('me', {});
+    if (!hand) check('no card: 3 damage, tapped', l0 - g.you.life === 3 && wm.tapped, [l0 - g.you.life, wm.tapped]);
+    else check('discarded the Island: no damage, untapped', l0 - g.you.life === 0 && !wm.tapped && g.you.graveyard.some(o => o.def.name === 'Island'), [l0 - g.you.life, wm.tapped]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
+console.log("Skygames (c5c34c catalog: the granted \"Activate only as a sorcery.\")");
+row("Skygames on my Island: its granted {T} ability can't be activated on op's turn; in my main phase it gives Hill Giant flying", () => {
+  for (const myTurn of [false, true]) {
+    const H = mk({ me: ['Hill Giant', 'Skygames', 'Island x30'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+    const isl = H.put('me:Island'), hg = H.put('me:Hill Giant'); H.settle();
+    const sg = H.put('me:Skygames'); sg.attachedTo = isl; H.settle();
+    const rec = g.grantedAbilities(isl).find(r => /gains flying/i.test(r.a.text || ''));
+    if (myTurn) c5me5(H, g); else { H.t.active = op; for (const x of H.t.games) x.phase = x === op ? 'main1' : 'opp'; }
+    const info = rec && g.activatable(isl, rec);
+    if (info) { g.activate(isl, rec, info); H.settle(); }
+    check('the Island has the granted ability', !!rec);
+    if (myTurn) check('my main phase: activated, the Giant has flying', !!info && g.hasKw(hg, 'flying'), [!!info, g.hasKw(hg, 'flying')]);
+    else check("op's turn: not activatable", !info && !g.hasKw(hg, 'flying'), !!info);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
+console.log("Anti-Magic Aura (c5c34c catalog: \"can't be enchanted by other Auras\")");
+row("Anti-Magic Aura on Hill Giant: Holy Strength can no longer enchant it", () => {
+  const H = mk({ me: ['Hill Giant', 'Anti-Magic Aura', 'Holy Strength', 'Island x30'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const hg = H.put('me:Hill Giant'); H.settle(); c5me5(H, g); g.you.pool.push('U', 'U', 'U'); H.cast('me:Anti-Magic Aura', { keepTurn: true, aim: hg }); H.settle();
+  const am = g.bf.find(o => o.def.name === 'Anti-Magic Aura'), hs = H.put('me:Holy Strength');
+  check('Anti-Magic Aura on the Giant; Holy Strength may not enchant it', !!am && am.attachedTo === hg && g.enchantOk(Object.assign({}, hs, { attachedTo: null, zone: 'stack' }), hg) === false);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Consecrate Land (c5c34c catalog: \"Enchanted land has indestructible and can't be enchanted by other Auras.\")");
+row("Consecrate Land on my Forest: op's Stone Rain does not destroy it (indestructible); another Aura may not enchant it", () => {
+  const H = mk({ me: ['Hill Giant', 'Consecrate Land', 'Forest x30'], op: ['Stone Rain', 'Mountain x5'], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+  const fo = H.put('me:Forest'); H.settle(); c5me5(H, g); g.you.pool.push('W'); H.cast('me:Consecrate Land', { keepTurn: true, aim: fo }); H.settle();
+  const cl = g.bf.find(o => o.def.name === 'Consecrate Land');
+  op.you.pool.push('R', 'R', 'R'); H.t.active = op; for (const x of H.t.games) x.phase = x === op ? 'main1' : 'opp'; H.cast('op:Stone Rain', { keepTurn: true, aim: fo }); H.settle();
+  check('the Forest survives Stone Rain', !!cl && cl.attachedTo === fo && fo.zone === 'battlefield' && g.hasKw(fo, 'indestructible'), fo.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Fearsome Temper (c5c34c catalog: granted \"{2}{R}: Target creature can't block this creature this turn.\")");
+row("Fearsome Temper on Hill Giant (5/5): before the ability op's Craw Wurm may block it; after {2}{R} targeting the Wurm it may not (this turn)", () => {
+  const H = mk({ me: ['Hill Giant', 'Fearsome Temper', 'Mountain x30'], op: ['Craw Wurm', 'Forest x5'], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+  const hg = H.put('me:Hill Giant'); hg.sick = false; const cw = H.put('op:Craw Wurm'); H.settle();
+  const ft = H.put('me:Fearsome Temper'); ft.attachedTo = hg; H.settle(); c5me5(H, g);
+  check('the Giant is 5/5', g.chars(hg).power === 5 && g.chars(hg).toughness === 5, g.chars(hg).power);
+  const before = H.t.canBlock(op, cw, g, hg);
+  const rec = g.grantedAbilities(hg).find(r => /can't block/i.test(r.a.text || '')); g.you.pool.push('R', 'R', 'R'); const info = rec && g.activatable(hg, rec); if (info) { g.activate(hg, rec, info); H.settle(); }
+  check('before: the Wurm may block; after the ability: it may not', before !== false && !!info && H.t.canBlock(op, cw, g, hg) === false, [before, !!info, H.t.canBlock(op, cw, g, hg)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Bloodcrazed Hoplite (c5c34c catalog: heroic \"spell that targets this creature\")");
+row("Bloodcrazed Hoplite: Giant Growth on it puts a +1/+1 counter on it (heroic), which removes a +1/+1 counter from op's Craw Wurm", () => {
+  const H = mk({ me: ['Hill Giant', 'Bloodcrazed Hoplite', 'Giant Growth', 'Forest x30'], op: ['Craw Wurm', 'Forest x5'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const bh = H.put('me:Bloodcrazed Hoplite'), cw = H.put('op:Craw Wurm'); H.settle(); cw.counters = { '+1/+1': 2 }; H.settle();
+  c5me5(H, g); g.you.pool.push('G'); H.cast('me:Giant Growth', { keepTurn: true, aim: bh }); H.settle();
+  check('Hoplite +1 counter; the Wurm down to one', (bh.counters || {})['+1/+1'] === 1 && (cw.counters || {})['+1/+1'] === 1, [bh.counters, cw.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Temporal Distortion (c5c34c catalog: hourglass counters only from that player's permanents)");
+row("Temporal Distortion: my tapped Island with an hourglass counter stays tapped through my untap step; my upkeep removes my counters, not op's", () => {
+  const H = mk({ me: ['Hill Giant', 'Temporal Distortion', 'Island x30'], op: ['Forest x10'], op2: [] }, { ai: true, cards });
+  H.put('me:Temporal Distortion'); const isl = H.put('me:Island'), fo = H.put('op:Forest'); H.settle();
+  isl.tapped = true; isl.counters = { hourglass: 1 }; fo.tapped = true; fo.counters = { hourglass: 1 };
+  H.turn('me', {});
+  check('Island still tapped, its counter gone', isl.tapped === true && !((isl.counters || {}).hourglass), [isl.tapped, isl.counters]);
+  check("op's Forest keeps its counter", (fo.counters || {}).hourglass === 1, fo.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Kathari Bomber (c5c34c catalog: \"create two Goblins and sacrifice this creature\")");
+row("Kathari Bomber: unblocked, it deals combat damage, makes two 1/1 Goblins and is sacrificed", () => {
+  const H = mk({ me: ['Hill Giant', 'Kathari Bomber', 'Mountain x30'], op: ['Forest x10'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const kb = H.put('me:Kathari Bomber'); H.settle(); kb.sick = false; kb.summoningSick = false;
+  H.turn('me', { attack: [['me:Kathari Bomber', 'op']] });
+  const gob = g.bf.filter(o => /Goblin/.test(o.def.name || '') && o !== kb);
+  check('two Goblins; the Bomber in the graveyard', gob.length === 2 && kb.zone === 'graveyard', [gob.length, kb.zone, H.log(/Bomber|Goblin/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Parasitic Grasp (c5c34c catalog: cleave's \"target [Human] creature\")");
+row("Parasitic Grasp: cast normally it kills op's Elite Vanguard (a Human) and I gain 3; cast for cleave it kills op's Hill Giant", () => {
+  for (const cleave of [false, true]) {
+    const H = mk({ me: ['Hill Giant', 'Parasitic Grasp', 'Swamp x30'], op: ['Elite Vanguard', 'Hill Giant', 'Forest x5'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    const ev = H.put('op:Elite Vanguard'), hg = H.put('op:Hill Giant'); H.settle(); c5me5(H, g); const life = g.you.life;
+    const tgt = cleave ? hg : ev;
+    H.cast('me:Parasitic Grasp', cleave ? { mode: 'cleave', pool: ['B', 'B', 'C'], keepTurn: true, aim: tgt } : { pool: ['B', 'C'], keepTurn: true, aim: tgt }); H.settle();
+    check((cleave ? 'cleave: Hill Giant' : 'normal: Elite Vanguard') + ' dies; I gain 3', tgt.zone === 'graveyard' && g.you.life === life + 3, [tgt.zone, g.you.life, life, H.log(/Grasp/i, 5)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+row("Parasitic Grasp cast normally finds no Human: op's Hill Giant (the only creature) lives", () => {
+  const H = mk({ me: ['Hill Giant', 'Parasitic Grasp', 'Swamp x30'], op: ['Hill Giant', 'Forest x5'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const hg = H.put('op:Hill Giant'); H.settle(); c5me5(H, g);
+  H.cast('me:Parasitic Grasp', { pool: ['B', 'C'], keepTurn: true }); H.settle();
+  check('Hill Giant still on the battlefield', hg.zone === 'battlefield' && !hg.damage, [hg.zone, hg.damage, H.log(/Grasp/i, 4)]);
+});
+
+console.log("Clockwork Vorrac (c5c34c catalog: the Beetle's \"remove a +1/+1 counter from it at end of combat\")");
+row("Clockwork Vorrac: enters with four counters; attacking loses one at end of combat", () => {
+  const H = mk({ me: ['Hill Giant', 'Clockwork Vorrac', 'Forest x30'], op: ['Forest x10'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const cv = H.put('me:Clockwork Vorrac'); H.settle(); const c0 = (cv.counters || {})['+1/+1']; cv.sick = false; cv.summoningSick = false;
+  H.turn('me', { attack: [['me:Clockwork Vorrac', 'op']] });
+  check('four, then three after the attack', c0 === 4 && (cv.counters || {})['+1/+1'] === 3, [c0, cv.counters, H.log(/Vorrac/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Wild Swing (c5c34c catalog: three targets, one destroyed at random)");
+row("Wild Swing: three of op's creatures are its targets; exactly one of them is destroyed", () => {
+  const H = mk({ me: ['Hill Giant', 'Wild Swing', 'Mountain x30'], op: ['Hill Giant x3', 'Forest x5'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const cs = [H.put('op:Hill Giant'), H.put('op:Hill Giant'), H.put('op:Hill Giant')]; H.settle(); c5me5(H, g);
+  H.cast('me:Wild Swing', { pool: ['R', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  check('one of the three gone, two left', cs.filter(o => o.zone === 'graveyard').length === 1 && cs.filter(o => o.zone === 'battlefield').length === 2, [cs.map(o => o.zone), H.log(/Wild Swing|random/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Wild Swing with only two nonenchantment permanents on the table destroys nothing (three targets are needed)", () => {
+  const H = mk({ me: ['Hill Giant', 'Wild Swing', 'Mountain x30'], op: ['Hill Giant x2', 'Forest x5'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const cs = [H.put('op:Hill Giant'), H.put('op:Hill Giant')]; H.settle(); c5me5(H, g);
+  const r = H.cast('me:Wild Swing', { pool: ['R', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  check('both Giants live', cs.every(o => o.zone === 'battlefield'), [r && r.zone, g.bf.length, cs.map(o => o.zone), H.log(/Wild Swing/i, 4)]);
+});
+
+console.log("Flames of the Blood Hand (c5c34c catalog: \"that player gains no life instead\" this turn)");
+row("Flames of the Blood Hand at op: 4 damage, and op gains no life this turn (Healing Salve does nothing); I still can", () => {
+  const H = mk({ me: ['Hill Giant', 'Flames of the Blood Hand', 'Mountain x30'], op: ['Healing Salve', 'Forest x5'], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+  H.settle(); c5me5(H, g); const l0 = op.you.life;
+  H.cast('me:Flames of the Blood Hand', { pool: ['R', 'R', 'C'], keepTurn: true, aim: op }); H.settle();
+  check('op took 4', op.you.life === l0 - 4, [op.you.life, l0, H.log(/Flames/i, 5)]);
+  op.gainLife(3); g.gainLife(2);
+  check('op gains nothing; I gain 2', op.you.life === l0 - 4 && g.you.life === 42, [op.you.life, g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Triumph of Cruelty (c5c34c catalog: the discard's \"if you control the creature with the greatest power\")");
+row("Triumph of Cruelty: with my Craw Wurm the biggest, op discards at my upkeep; with op's Craw Wurm bigger than my Hill Giant, no discard", () => {
+  for (const mine of [true, false]) {
+    const H = mk({ me: ['Hill Giant', 'Triumph of Cruelty', 'Craw Wurm', 'Swamp x30'], op: ['Craw Wurm', 'Hill Giant', 'Forest x20'], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+    H.put('me:Triumph of Cruelty'); if (mine) { H.put('me:Craw Wurm'); H.put('op:Hill Giant'); } else { H.put('me:Hill Giant'); H.put('op:Craw Wurm'); } H.settle();
+    H.put('op:Forest', 'hand'); H.put('op:Forest', 'hand'); const h0 = op.you.hand.length, gy0 = op.you.graveyard.length;
+    H.turn('me', {});
+    const d = op.you.graveyard.length - gy0;
+    check(mine ? 'op discarded one' : 'op discarded none', mine ? d === 1 : d === 0, [d, h0, op.you.hand.length, H.log(/Triumph|discard/i, 5)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

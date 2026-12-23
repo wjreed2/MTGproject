@@ -88,6 +88,7 @@ function durationOf(c, whole, a, def, e) {
   let m;
   if ((m = /\bfor as long as (?:it|that (?:creature|land|permanent|artifact)) has an? ([a-z0-9+\-/]+) counter on it\b/.exec(c + ' ' + whole))) return { k: 'while_counter', kind: m[1] };
   if (/\bfor as long as (?:this [a-z]+|~) remains on the battlefield\b/.test(c + ' ' + whole) || /\bfor as long as you control (?:this [a-z]+|~)(?!\w)/.test(c + ' ' + whole)) return { k: 'while_src' };
+  if (/\buntil (?:this [a-z]+|~) leaves the battlefield\b/.test(c + ' ' + whole)) return { k: 'while_src' };   // c5c34c (Gaea's Liege: "Target land becomes a Forest until this creature leaves the battlefield", 610.3-like: the source's stay)
   if (/\bfor as long as (?:this [a-z]+|~) remains tapped\b/.test(c + ' ' + whole)) return { k: 'while_tapped' };   // T326 (Immovable Rod): ends when the source untaps or leaves (611.2b; layers.js live)
   if (/\bfor as long as\b/.test(c)) return null;
   if (/\b(this turn|until)\b/.test(c)) return null;

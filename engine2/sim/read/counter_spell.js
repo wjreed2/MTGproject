@@ -280,13 +280,14 @@ function classify(e, rd, w0, a) {
   // T326: "Counter target spell with the chosen name" (Declaration of Naught: "As this enchantment enters, choose a card name"):
   // the name this permanent chose (obj.chosenName; effects.js csFits)
   rest = rest.replace(/ with the chosen name$/, () => { rd.chosenName = true; return ''; });
+  rest = rest.replace(/ that'?s the second spell cast this turn$/, () => { rd.secondTurn = true; return ''; });   // c5c34c (Second Guess: effects.js csFits, Game#cast tableNth)
   rest = rest.replace(/ (you don'?t control|an opponent controls|your opponents control|you control)$/, (x, c) => { rd.ctl = c === 'you control' ? 'you' : 'opp'; return ''; });
   // "spell that targets you / a creature / a permanent you control"
   { const t = / that targets (.+)$/.exec(rest);
     if (t) { const v = AIMS[t[1]]; if (!v) return unread(w0); rd.aimsAt = [].concat(v); rest = rest.slice(0, t.index); } }
   if (/\b(?:that|which|whose|with|without|cast|wasn'?t|named|of the chosen|chosen)\b/.test(rest)) return unread(w0);
   if (!nounList(rest.trim(), rd)) return unread(w0);
-  if (!rd.spells && (rd.mv || rd.ptMax != null || rd.aimsAt || rd.onlyIf || rd.hasX || rd.notFromHand || rd.fromGy || rd.chosenName)) return unread(w0);
+  if (!rd.spells && (rd.mv || rd.ptMax != null || rd.aimsAt || rd.onlyIf || rd.hasX || rd.notFromHand || rd.fromGy || rd.chosenName || rd.secondTurn)) return unread(w0);
   return set('target');
 }
 

@@ -409,6 +409,8 @@ const READ = [
   [/^if this creature is suspected$/, () => ({ k: 'self_suspected' })],    // Frantic Scapegoat
   // T291: "If you don't control a Human, you lose life equal to that creature's toughness" (Dire Tactics) is a control check, not
   // "if you don't [do it]" (it was read as an unanswered "you may" and never lost the life): "unless you control", below
+  // e3e415 (Necra Sanctuary): "if you don't control both a green permanent and a white permanent": either one missing
+  [/^if you (?:don'?t|do not) control both (an? [a-z]+ permanent) and (an? [a-z]+ permanent)$/, m => ({ k: 'either', parts: [{ k: 'control', clause: m[1], neg: true }, { k: 'control', clause: m[2], neg: true }] })],
   [/^if you (?:don'?t|do not) control (.+)$/, m => (/\bthat\b|same name|for each|more .* than/.test(m[1]) ? null : { k: 'control', clause: m[1], neg: true })],
   [/^if you don'?t(?! control\b)\b/, () => ({ k: 'did', neg: true, who: 'you' })],
   [/^if no one does\b/, () => ({ k: 'did', neg: true, who: 'no' })],
@@ -432,6 +434,7 @@ const READ = [
   [/^if no ([a-z]+) cards (?:were|are) revealed this way$/, m => { const r = wayOf(m[1] + ' card', 'revealed'); return r && r.k === 'way' ? Object.assign(r, { none: true }) : null; }],   // T326 (Haunting Imitation)
   [/^(?:then )?(?:if|when) (?:at least one |one or more |an? )?([a-z0-9 ,-]+?) (?:is|was|are|were) (put into (?:a|your|their) graveyard|put into exile|exiled|revealed|sacrificed|dealt damage) this way$/, m => wayOf(m[1], m[2])],
   [/^if an? ([a-z ,-]+?) dies this way$/, m => wayOf(m[1], 'died')],
+  [/^if (?:it|this creature|~) deals damage to you this way$/, () => ({ k: 'way', v: 'damaged', player: true })],   // c5c34c (Mishra's War Machine: the damage before it, ctx.dealtTo)
   // T326 (Check for Traps): "If an instant card or a card with flash is exiled this way": either (filter.js way orFlash)
   [/^if an instant card or a card with flash is exiled this way$/, () => Object.assign(wayOf('instant card', 'exiled'), { orFlash: true })],
   [/^if you revealed (?:it|that card) this way$/, () => ({ k: 'revealed_you' })],
@@ -515,6 +518,8 @@ const READ = [
   [/^if \{s\} was spent to cast (?:it|that spell|this spell)$/, () => ({ k: 'snow_spent', any: true })],   // Berg Strider: any snow mana
   // "unless you sacrifice two lands / return a land you control to its owner's hand / discard a land card / exile a card from your
   // graveyard" (unlessPick below): effects.js runList pays it or not before any evaluation; as a plain condition it holds (not paid)
+  [/^unless you sacrifice (two|three|four) (island|swamp|forest|mountain|plain)s$/, m => ({ k: 'self_atk_sac', n: num(m[1]), sub: m[2] })],
+  [/^as long as you sacrifice (two|three|four) (island|swamp|forest|mountain|plain)s$/, m => ({ k: 'self_atk_sac', n: num(m[1]), sub: m[2], pos: true })],   // (its positive form, as Game#audit asks an "unless" restriction)   // c5c34c (Leviathan "can't attack unless you sacrifice two Islands": holds while they can't be paid; Table#payAttackTax sacrifices them)
   [/^unless you (?:sacrifice|return|discard|exile|remove) /, (m, t) => (unlessPick(t) ? { k: 'unless_pick' } : null)],
   // "sacrifice it unless {G} was spent to cast it" (Plaxmanta, Patagia Viper, the Invasion 'unless' cycle): each colour from a unit
   // of the cast's payment (Game#settleSpent obj.spentAs); neg: "unless"
@@ -1003,6 +1008,7 @@ const READ = [
 function wayOf(subj, verb) {
   const v = /graveyard/.test(verb) ? 'gy' : /exile/.test(verb) ? 'exiled' : verb === 'dealt damage' ? 'damaged' : verb;
   if (subj === 'player') return v === 'damaged' ? { k: 'way', v, player: true } : null;
+  { const nm = /^non(white|blue|black|red|green) permanent$/.exec(subj); if (nm) return { k: 'way', v, kind: { types: ['permanent'], notColour: nm[1] }, card: false }; }   // c5c34c (Redcap Melee: read/discard.js fits notColour)
   const kind = require('./discard').cardKind(subj);
   if (!kind) return null;
   return { k: 'way', v, kind, card: /\bcards?$/.test(subj) };
@@ -1194,6 +1200,8 @@ const READ_TAIL = [
   [/^then if you control (.+)$/, m => (/\bthat\b|same name|for each|more .* than/.test(m[1]) ? null : { k: 'control', clause: m[1] })],
   [/^then if an opponent controls more lands than you$/, () => ({ k: 'opp_more', what: 'lands' })],
   [/^if there are (\w+) (?:or more )?basic land types among lands you control$/, m => (num(m[1]) == null ? null : { k: 'land_types', n: num(m[1]) })],
+  // e3e415 (Mask of Intolerance): "… among lands that player controls": the player whose step it is (the event's; on your own, you)
+  [/^if there are (\w+) or more basic land types among lands that player controls$/, m => (num(m[1]) == null ? null : { k: 'land_types', n: num(m[1]), who: 'that' })],
   [/^(?:if )?creatures you control have total (power|toughness) (\w+) or greater$/, m => (num(m[2]) == null ? null : { k: 'total', stat: m[1], n: num(m[2]) })],
   [/^if (its|this creature'?s) power is (?:exactly )?(\w+)$/, m => (num(m[2]) == null ? null : { k: 'pt', who: m[1] === 'its' ? 'it' : 'this', stat: 'power', cmp: '=', n: num(m[2]) })],
   [/^if this creature'?s power is (\w+) or more$/, m => (num(m[1]) == null ? null : { k: 'pt', who: 'this', stat: 'power', cmp: '>=', n: num(m[1]) })],
@@ -1304,6 +1312,12 @@ const READ_TAIL = [
   // (Malamet Battle Glyph): the one of its targets you control
   [/^if the creature you control entered this turn$/, () => ({ k: 'aim_entered' })],
   [/^if that player is you$/, () => ({ k: 'that_pl', who: 'that', isYou: true })],
+  // e3e415 (Wretched Banquet): "Destroy target creature if it has the least power or is tied for least power among creatures on the
+  // battlefield": its target's power against every creature's on the battlefield, as it resolves
+  [/^if it has the least power or is tied for least power among creatures on the battlefield$/, () => ({ k: 'aim_least_power' })],
+  // e3e415 (Keeper of the Flame / Light / Beasts): "Choose target opponent who has more life than you do as you activate this
+  // ability.": a target opponent the stat compares (Game#oppsMore; chosen at announce as ctx.chooseOpp, rechecked on resolution)
+  [/^choose target opponent who (has more life|controls more creatures) than you do as you activate this ability$/, m => ({ k: 'choose_opp', stat: /life/.test(m[1]) ? 'life' : 'creatures' })],
   // e3 (Turf War): "if that player controls one or more lands with contested counters on them" (filter.js that_pl landCtr)
   [/^if that player controls one or more lands with ([a-z]+) counters on them$/, m => ({ k: 'that_pl', who: 'that', landCtr: m[1] })],   // T326: the target player the ability chose (The Ghoul, Gunslinger; filter.js ctx.tpLast)
   [/^if (that|defending) player controls more (lands|creatures) than (you|each other player)$/, m => ({ k: 'that_pl', who: m[1], stat: STAT[m[2]], more: m[3] === 'you' ? 'you' : 'each' })],
@@ -1511,6 +1525,7 @@ const READ_TAIL = [
   // "if your team controls another Warrior" (Bull-Rush Bruiser): no teams at a Commander table, so your team is you (810 is
   // Two-Headed Giant only); "if this card is in your graveyard with a creature card directly above it" (Death Spark)
   [/^if your team controls (.+)$/, m => (/\bthat\b|same name|for each|more .* than/.test(m[1]) ? null : { k: 'control', clause: m[1] })],
+  [/^if (\w+) or more (creature )?cards are above this card$/, m => (num(m[1]) == null ? null : { k: 'self_in_gy', above: num(m[1]), aboveKind: m[2] ? 'creature' : null })],   // c5c34c (Ashen Ghoul: its graveyard activation)
   [/^if this card is in your graveyard with a creature card directly above it$/, () => ({ k: 'self_in_gy', directly: true })],
   // "if the amount of mana spent to cast it was less than its mana value" (Ancient Cellarspawn: the spell cast)
   [/^if the amount of mana spent to cast it was less than its mana value$/, () => ({ k: 'spent_lt_mv' })],

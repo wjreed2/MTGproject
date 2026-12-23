@@ -212,6 +212,8 @@ function classify(e, rd, w0, at, def, a, own) {
   // them at random." (Capricious Efreet): the targets, then one of those still legal at random (effects.js destroy rand_of)
   { const m = /^choose target (nonland )?permanent you control and up to (\w+) target (nonland )?permanents you don'?t control; one of them at random$/.exec(lc(f.text || '').trim());
     if (m && w === 'destroy one of them at random' && num(m[2])) return set('rand_of', { targets: true, randOf: { mineNonland: !!m[1], n: num(m[2]), theirsNonland: !!m[3] } }); }
+  // c5 (Wild Swing): "Choose three target nonenchantment permanents. Destroy one of them at random." (effects.js destroy rand_of anyN)
+  if (w === 'destroy one of them at random' && e.target && e.target.n_targets === 3 && /^nonenchantment$/.test(lc(f.text || '').trim()) && /^choose three target nonenchantment permanents\. destroy one of them at random\.?$/.test(lc(String(a && a.text || '')).trim())) return set('rand_of', { targets: true, randOf: { anyN: 3, notType: 'enchantment' } });
   // e2 (Quag Feast): "Choose target creature, planeswalker, or Vehicle. Mill two cards, then destroy the chosen permanent if …":
   // the chosen permanent is the spell's one target (the data's object: those kinds), checked again as it resolves
   if (w === 'destroy the chosen permanent' && /^choose target [a-z]+(?:, [a-z]+)*,? or [a-z]+\. /i.test(String((a && a.text) || '').trim()) && e.target && e.target.n_targets === 1 && /^the chosen permanent\b/.test(lc(f.text || ''))) w = 'destroy target permanent';   // (the target's own words stay: filter.js reads them)
@@ -395,6 +397,9 @@ function classify(e, rd, w0, at, def, a, own) {
   { const cm = /^(destroy target creature) if it shares a colou?r with the most common colou?r among all permanents or a colou?r tied for most common$/.exec(w);
     const ct = e.condition ? lc(e.condition.text).trim().replace(/\.$/, '') : '';
     if (cm && ct === w.slice(cm[1].length + 1) && !f.text && !f.all) { rd.ifCommon = true; rd.condRead = true; w = cm[1]; if (/\ba creature destroyed this way can'?t be regenerated\b/.test(lc(at || ''))) rd.noRegen = true; } }
+  // e3 (Twinstrike): "Hellbent — Destroy those creatures instead if you have no cards in hand" filed under the branch of that condition: the
+  // branch decides it (runList's instead replaces the damage before it)
+  { const tm = /^(destroy (?:that creature|those creatures) instead) (if [^,]+)$/.exec(w); if (tm && lc(at).includes(tm[0])) { w = tm[1]; rd.branchLead = true; } }
   if (/\binstead\b/.test(w)) {
     // c5 (Kellan's Lightblades): "If this spell was bargained, destroy that creature instead." filed under the branch of that
     // condition (the branch decides it; runList's instead replaces the damage before it, 608.2c)
@@ -571,6 +576,8 @@ function classify(e, rd, w0, at, def, a, own) {
   // T326 (Oracle en-Vec): "At the beginning of that turn's end step, destroy each of the chosen creatures that didn't attack this turn":
   // the choice's (read/choose.js PLEDGE, effects.js choose 'attack_pledge')
   if (/^destroy each of the chosen creatures that didn'?t attack this turn$/.test(w) && a && require('./choose').PLEDGE.test(lc(a.text || '').trim())) return set('by', { by: 'choose' });
+  // (e3 Twinstrike: "those creatures" of the branch's instead are the damage's targets: the same picks, runList's instead)
+  if (rd.instead && rd.branchLead && w === 'destroy those creatures' && /^those creatures$/.test(lc(f.text).trim())) { rd.dropText = true; rd.samePick = true; rd.anaphor = 'that'; return set('permanent', { anaphor: 'that' }); }
   if (f.text && !rd.dropText) { const q = qualifierUnread(f); if (q) return unread('qualifier: ' + q); }
   const anaphor = /^(?:then )?(?:you may )?destroy (?:that creature|that land|that artifact|that enchantment|that permanent|that planeswalker)\b/.test(w) ? 'that'
     : /^(?:then )?(?:you may )?destroy (?:it|them)\b/.test(w) ? 'it' : null;

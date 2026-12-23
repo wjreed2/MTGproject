@@ -88,7 +88,7 @@ function fits(o, f, x) {
   if (f.subs && !f.subs.some(sb => (d.subLc || []).includes(sb))) return false;
   if (f.colours) { const C = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }; if (!f.colours.some(c => (d.colors || []).includes(C[c]))) return false; }
   if (f.notTypes && f.notTypes.some(has)) return false;
-  if (f.notColour) { const C = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }; if ((d.colors || []).includes(C[f.notColour])) return false; }   // t326 (Specter's Shriek)
+  if (f.notColour && (d.colors || []).includes({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[f.notColour])) return false;   // c5c34c (Redcap Melee: "a nonred permanent")
   if (f.mvMax != null && (d.mv || 0) > (f.mvMax === 'x' ? (x == null ? 0 : x) : f.mvMax)) return false;
   if (f.mvMin != null && (d.mv || 0) < (f.mvMin === 'x' ? (x == null ? 0 : x) : f.mvMin)) return false;
   if (f.colour) { const cs = (d.colors || []).length; const C = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
@@ -366,7 +366,8 @@ function classify(e, rd, w0, at, def, a) {
       else rd.unless = { mana: um[4].toUpperCase() };
       if (um.input === cond) rd.condRead = true; else w = w.slice(0, um.index);
       if (cond && /^unless /.test(cond)) rd.condRead = true;   // the same words filed as the data's condition too: read here
-    } else if (/^unless /.test(cond)) w = w.replace(/ unless .*$/, '');   // "unless there are seven or more cards in your graveyard": a condition of the game, the data's own: runList's condition gate checks it (or records the gap)
+    } else if (/^unless /.test(cond)) w = w.replace(/ unless .*$/, '');
+    else if (/^if /.test(cond) && w.endsWith(' ' + cond.replace(/\.$/, ''))) w = w.slice(0, w.length - cond.replace(/\.$/, '').length - 1);   // c5 (Triumph of Cruelty): "… discards a card if you control the creature with the greatest power …": the data's condition, runList's gate checks it   // "unless there are seven or more cards in your graveyard": a condition of the game, the data's own: runList's condition gate checks it (or records the gap)
     else if (/ unless /.test(w)) {
       // Shoreline Looter: "Then discard a card unless there are seven or more cards in your graveyard" filed as a branch holding
       // the discard: the branch checks it
