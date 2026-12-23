@@ -11103,6 +11103,17 @@ const OPS = {
     const rd = RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def);
     if (rd.ifDidnt && !ctx.announcing && ctx.prevDid) return false;   // T326 (Spark of Creativity: "If you don't" after the may-damage)
     if (rd.form === 'outside') { if (!ctx.announcing) g.note('    no card outside the game to cast'); return false; }   // (T326: read/play_from_zone.js)
+    if (rd.form === 'aura_x_self') {   // T326 (Evershrike, read/play_from_zone.js): an Aura card of mana value X or less from the hand onto the source (303.4f: not cast)
+      if (ctx.announcing) return false;
+      const t = ctx.src, X = Math.max(0, (ctx.x ?? (t && t.xPaid)) || 0);
+      if (!t || t.zone !== 'battlefield' || !g.isCreature(t)) return false;
+      const fits = g.you.hand.filter(o => o.def.isAura && (o.def.mv || 0) <= X && g.enchantOk(o, t, { untargeted: true }) === true);
+      const o = !fits.length ? null : g.isHuman ? ((g.pilot.chooseCards(g, fits, 1, 'battlefield') || []).find(x => fits.includes(x)) || null) : (g.pilot.chooseOwnAura ? g.pilot.chooseOwnAura(g, fits, t) : fits[0]) || null;
+      if (!o) { g.note(`    no Aura card with mana value ${X} or less is put onto ${t.def.name}`); return false; }
+      g.move(o, 'battlefield'); if (o.zone !== 'battlefield') return false;
+      g._auraLand(o, { auraPick: { host: t } }); g.dirty();
+      g.note(`    put ${o.def.name} onto the battlefield attached to ${t.def.name}`); return true;
+    }
     if (rd.form === 'adv_to_gy') {   // T326 (Memory Theft, read/play_from_zone.js): that player's card on an adventure, to their graveyard
       if (ctx.announcing) return false;
       const tp = [...((ctx.tpPick && ctx.tpPick.values()) || [])].find(p => p && p.opp), h = tp ? (tp.opp.game || tp.opp) : null;

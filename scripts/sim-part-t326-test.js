@@ -34225,5 +34225,29 @@ row("op's only other land is their own: the move is not optional, it goes there"
   m1.tapped = true; op.tappedNow(m1); H.settle();
   check('Steam Vines moved to op\'s other Mountain', sv.zone === 'battlefield' && sv.attachedTo === m2, [sv.zone, sv.attachedTo && sv.attachedTo.def.name, H.log(/Steam|attach/i, 6)]);
 });
+console.log("Evershrike: {X}{W/B}{W/B} returns it from the graveyard; an Aura of mana value X or less from the hand goes on it, else it is exiled");
+const evAct = (H, es, x, pool) => { const g = H.G('me'); for (const m of pool) g.you.pool.push(m); H.t.active = g; const rec = es.def.gyAbilities && es.def.gyAbilities[0]; const info = rec && g.graveyardActivatable(es, rec, x); if (!info) { g.you.pool.length = 0; return null; } info.x = x; g.activateFromGraveyard(es, rec, info); g.you.pool.length = 0; H.settle(); return true; };
+row("X=1 with Holy Strength in hand: Evershrike returns wearing it (2/2 +2/+2 +1/+2 = 5/6)", () => {
+  const H = mk({ me: ['Gray Ogre', 'Evershrike', 'Holy Strength'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const es = H.put('me:Evershrike', 'graveyard'); const hs = H.put('me:Holy Strength', 'hand'); H.settle();
+  const r = evAct(H, es, 1, ['W', 'B', 'C']);
+  check('activated', r === true, [r, H.log(/Evershrike|Holy/i, 8)]);
+  check('Evershrike on the battlefield wearing Holy Strength', es.zone === 'battlefield' && hs.zone === 'battlefield' && hs.attachedTo === es, [es.zone, hs.zone, hs.attachedTo && hs.attachedTo.def.name]);
+  const c = g.chars(es); check('5/6', c.power === 5 && c.toughness === 6, [c.power, c.toughness]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("X=0 with only Holy Strength (mana value 1): nothing fits, Evershrike is exiled", () => {
+  const H = mk({ me: ['Gray Ogre', 'Evershrike', 'Holy Strength'], op: [], op2: [] }, { ai: true, cards });
+  const es = H.put('me:Evershrike', 'graveyard'); const hs = H.put('me:Holy Strength', 'hand'); H.settle();
+  const r = evAct(H, es, 0, ['W', 'B']);
+  check('activated', r === true, [r]);
+  check('Evershrike exiled, Holy Strength still in hand', es.zone === 'exile' && hs.zone === 'hand', [es.zone, hs.zone, H.log(/Evershrike|exile/i, 6)]);
+});
+row("X=2 with only Pacifism in hand: the AI won't put Pacifism on its own creature, so Evershrike is exiled", () => {
+  const H = mk({ me: ['Gray Ogre', 'Evershrike', 'Pacifism'], op: [], op2: [] }, { ai: true, cards });
+  const es = H.put('me:Evershrike', 'graveyard'); const pa = H.put('me:Pacifism', 'hand'); H.settle();
+  evAct(H, es, 2, ['W', 'B', 'C', 'C']);
+  check('Evershrike exiled, Pacifism still in hand', es.zone === 'exile' && pa.zone === 'hand', [es.zone, pa.zone, H.log(/Evershrike|Pacifism|exile/i, 6)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

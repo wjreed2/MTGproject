@@ -12387,7 +12387,7 @@ class Game {
     }
     return true;
   }
-  graveyardActivatable(obj, rec) {
+  graveyardActivatable(obj, rec, x) {
     const rd = RA.read(rec.a, obj.def);
     if (obj.zone !== (rd.zone === 'command' ? 'command' : rd.zone === 'exile' ? 'exile' : 'graveyard') || (this.table && this.table.splitSecond())) return null;    // split second (702.61a)
     if (rd.zone === 'exile' && (!this.you.exile.includes(obj) || obj.faceDown)) return null;   // T3: a card of yours, face up in exile
@@ -12399,7 +12399,10 @@ class Game {
     if (this.actTimingWhy(obj, rec, rd)) return null;
     if (this.activationCondition(obj, rec.a) === false) return null;
     const cost = parseCost((rec.a.cost || {}).mana);
-    if (cost.x) return null;
+    // T326 (Evershrike: "{X}{W/B}{W/B}: Return this card from your graveyard …"): an X the caller chose (the harness, the person); with none
+    // chosen it is not offered
+    if (cost.x && !(x >= 0 && /\bmana value x or less\b/i.test(String(rec.a.text || '')))) return null;
+    if (cost.x) { cost.generic += cost.x * x; cost.x = 0; }
     // T159: "activated abilities of cards in your graveyard cost {2} less" (Convergence of Dominion; never below one mana when it says so)
     if (obj.zone === 'graveyard') { const g1 = this.groupAbilityCut(obj, 1, false, true); if (g1 && cost.generic + cost.pips.length > 1) cost.generic = Math.max(0, cost.generic - Math.min(g1, cost.generic + cost.pips.length - 1));
       const g0 = this.groupAbilityCut(obj, 0, false, true); if (g0) cost.generic = Math.max(0, cost.generic - g0); }
@@ -12439,7 +12442,7 @@ class Game {
     const discardN = c.discard > 0 && !(rd.parts || []).some(p => /^discard_/.test(p.k)) ? c.discard : 0;
     if (discardN && this.you.hand.filter(o => o !== obj).length < discardN) return null;
     const plan = this.planPay(cost, { abilityOf: obj, rec });   // T122: an ability's cost (restricted floating mana that may pay it)
-    return plan ? { plan, cost, exileCands, sacCands, sacNs, retOwn, blight, tapOther, namedEx, discardN } : null;
+    return plan ? { plan, cost, exileCands, sacCands, sacNs, retOwn, blight, tapOther, namedEx, discardN, x: x >= 0 ? x : undefined } : null;
   }
   /** T15: blight N as a cost: the controller puts N -1/-1 counters on a creature it controls (picked as the cost is paid). */
   payBlight(obj, b) {
@@ -12474,7 +12477,7 @@ class Game {
       for (const pick of got.slice(0, k)) { this.note(`    exile ${pick.def.name} from the graveyard`); this.move(pick, 'exile'); }
     }
     this.actEvent(obj, null, rec.a);   // P31f
-    this._ability(obj, obj.def.name, rec.a.effects, { src: obj, activated: true, abilityText: rec.a.text || '' });
+    this._ability(obj, obj.def.name, rec.a.effects, Object.assign({ src: obj, activated: true, abilityText: rec.a.text || '' }, info.x != null ? { x: info.x } : {}));
     this.flush();
   }
 

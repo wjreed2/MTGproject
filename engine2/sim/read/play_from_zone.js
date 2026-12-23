@@ -1531,6 +1531,10 @@ function readCore(e, a, def, nested) {
   // trip3: "open an Attraction" / "open two Attractions" and their reminder "put the top card of your Attraction deck onto the
   // battlefield" (701.51a): no player has an Attraction deck, so nothing is opened (read/attraction.js; effects.js 'attraction')
   if (require('./attraction').isOpen(own)) { rd.form = 'attraction'; return rd; }
+  // T326 (Evershrike): "{X}{W/B}{W/B}: Return this card from your graveyard to the battlefield. You may put an Aura card with mana value X
+  // or less from your hand onto the battlefield attached to it. If you don't, exile this creature.": an Aura of the hand onto the card
+  // just returned, not cast (effects.js play_from_zone 'aura_x_self'; the exile after it is "if you don't")
+  if (own === 'you may put an aura card with mana value x or less from your hand onto the battlefield attached to it' && /\breturn this card from your graveyard to the battlefield\. you may put an aura card with mana value x or less from your hand onto the battlefield attached to it\. if you don'?t, exile this creature\b/.test(at)) { rd.form = 'aura_x_self'; rd.may = true; return rd; }
   // trip3 (Chandra, Pyromaster's -7): "You may cast the copies without paying their mana costs" after "copy it three times" (read/copy_spell.js
   // pick_times): the card chosen, cast once per copy (effects.js castNow 'last' times)
   if (/^you may cast the copies without paying their mana costs$/.test(own) && /\bchoose an? (?:instant or sorcery|instant|sorcery) card exiled this way and copy it (?:two|three|four) times\. you may cast the copies without paying their mana costs\.?$/.test(at)) { Object.assign(rd, { form: 'cast_now', pool: 'last', copyAfter: true, max: 1, free: true, times: true }); return rd; }
