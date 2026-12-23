@@ -10754,7 +10754,7 @@ const OPS = {
       const was = (ctx.evt && ctx.evt.obj) || w.attachedTo, hs = g.table ? g.table.games : [g];
       const h = (was && (was.leftCtl || hs.find(x => x.bf.includes(was) || x.you.graveyard.includes(was)))) || g;
       const cands = g.bf.concat(g.foreignBf()).filter(o => o !== was && o.zone === 'battlefield' && !o.phasedOut && o.def.isLand && fits(w, o));
-      const host = cands.find(o => !h.bf.includes(o)) || null;   // (the AI puts it on another player's land; on none of its own)
+      const host = cands.find(o => !h.bf.includes(o)) || (rd.may === false ? cands[0] || null : null);   // (the AI puts it on another player's land; on none of its own unless it must: T326 Steam Vines)
       if (!host) { g.note(`    ${h.name} does not move ${w.def.name}`); return false; }
       g.note(`    ${h.name} attaches ${w.def.name} to ${host.def.name}`);
       return put(w, host);

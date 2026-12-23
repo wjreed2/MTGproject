@@ -34205,5 +34205,25 @@ row("control: without Whippoorwill protection from red saves the Paladin from Py
   H.cast('me:Pyroclasm', { keepTurn: true, pool: ['R', 'C'] }); H.settle();
   check('Paladin survives', pa.zone === 'battlefield', [pa.zone, H.log(/Paladin|prevent/i, 10)]);
 });
+console.log("Steam Vines: when the enchanted land becomes tapped it is destroyed, its controller takes 1, and they must move the Aura to a land");
+row("op's enchanted Mountain taps: destroyed, op takes 1, op moves Steam Vines onto my Forest", () => {
+  const H = mk({ me: ['Gray Ogre', 'Steam Vines', 'Forest'], op: ['Mountain x2'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const myF = H.put('me:Forest'), m1 = H.put('op:Mountain'), m2 = H.put('op:Mountain');
+  const sv = H.put('me:Steam Vines'); sv.attachedTo = m1; H.settle(); const l0 = op.you.life;
+  m1.tapped = true; op.tappedNow(m1); H.settle();
+  check('Mountain destroyed', m1.zone === 'graveyard', [m1.zone, H.log(/Steam|destroy|attach|damage/i, 8)]);
+  check('op took 1', op.you.life === l0 - 1, [l0, op.you.life]);
+  check('Steam Vines now on my Forest', sv.zone === 'battlefield' && sv.attachedTo === myF, [sv.zone, sv.attachedTo && sv.attachedTo.def.name]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op's only other land is their own: the move is not optional, it goes there", () => {
+  const H = mk({ me: ['Gray Ogre', 'Steam Vines'], op: ['Mountain x2'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const m1 = H.put('op:Mountain'), m2 = H.put('op:Mountain');
+  const sv = H.put('me:Steam Vines'); sv.attachedTo = m1; H.settle();
+  m1.tapped = true; op.tappedNow(m1); H.settle();
+  check('Steam Vines moved to op\'s other Mountain', sv.zone === 'battlefield' && sv.attachedTo === m2, [sv.zone, sv.attachedTo && sv.attachedTo.def.name, H.log(/Steam|attach/i, 6)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
