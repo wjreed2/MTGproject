@@ -2053,6 +2053,10 @@ SPECIAL.regenerate = (def) => {
     // self_regen, read/amount.js self_regen_n): no regeneration of its own
     if (!REGEN_WORD.test(t.replace(/\b(?:it|this creature) regenerated this turn\b/gi, ' '))) continue;
     if (a.rdRep && a.rdRep.form === 'regen_auto') { n++; continue; }
+    // t326 (Skeletonize, Drudge Spell): the regeneration is the token's own ("a … Skeleton creature token with \"{B}: Regenerate this token.\""):
+    // read when the token is built with that ability (cards.js tokenDef: no unmodelled text) and the card's own words name it nowhere else
+    { const toks = regenEffects(a.effects, []).filter(e => e.op === 'create_token' && e.token && /\bregenerate this token\b/i.test(String(e.token.abilities_text || '')));
+      if (toks.length && !REGEN_WORD.test(t.replace(/"[^"]*"/g, ' ')) && toks.every(e => { try { const d = require('../cards').tokenDef(e.token); return !d.unmodelledText && (d.activated || []).some(r => (r.a.effects || []).some(x => x.op === 'regenerate')); } catch (_) { return false; } })) { n++; continue; } }
     const vs = regenEffects(a.effects, []).map(e => regenRead(e, a, def)).filter(Boolean);
     if (vs.includes('no') || !vs.includes('yes')) return { unread: t.replace(/\s+/g, ' ').trim().slice(0, 160) };
     n++;

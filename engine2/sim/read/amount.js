@@ -75,6 +75,8 @@ function unwrap(s) {
     if ((m = /^half (x)$/.exec(s)) && ROUND_TEXT) { f.mult *= 0.5; f.round = ROUND_TEXT; s = m[1]; continue; }
     // P35b: "2 life for each creature destroyed this way", "1 damage for each …": N per thing counted
     if ((m = /^(\d+|two|three|four|five) (?:life|damage) (for each .+)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }
+    // t326 (Blood Oath): "3 damage to that player for each card of the chosen type revealed this way": the player is the damage's own
+    if ((m = /^(\d+|two|three|four|five) damage to that player (for each .+ revealed this way)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }
     // T326 day D (Truth or Consequences: "deals 3 damage to that player for each consequences vote"; the data keeps "3 damage ...
     // for each consequences vote"): N per vote of the ability's own vote (read/vote.js)
     if ((m = /^(\d+|two|three|four|five) damage \.\.\. (for each [a-z][a-z' -]*? votes?)$/.exec(s))) { f.mult *= num(m[1]); s = m[2]; continue; }
