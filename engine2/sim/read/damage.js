@@ -269,7 +269,7 @@ function walkAbility(effs, text, a, def, where) {
     // its power the amount (statOf 'src')
     if (rd && rd.form === 'deal' && rd.from === 'evt' && c && /^(?:then )?that creature$/.test((c.subj || '').trim()) && a && a.kind !== 'triggered' && h && h[2] > 0) {
       const pt = h[1][h[2] - 1];
-      if (pt && pt.op === 'damage' && pt.target && pt.target.n_targets === 1 && pt.target.object && (pt.target.object.types || []).includes('creature') && /^that creature deals damage equal to its power to [a-z~ ]+\.?$/.test(lc(e.text).trim())) {
+      if (pt && (pt.op === 'damage' || pt.op === 'pump' /* t326 (Spoils of the Hunt): the creature the pump before it targeted */) && pt.target && pt.target.n_targets === 1 && pt.target.object && (pt.target.object.types || []).includes('creature') && /^that creature deals damage equal to its power to [a-z~ ]+\.?$/.test(lc(e.text).trim())) {
         rd.from = 'aim_prev'; Object.defineProperty(rd, 'srcEff', { value: pt, enumerable: false, configurable: true });
         if (rd.amount == null) { rd.amount = 'stat'; rd.stat = 'power'; rd.statOf = 'src'; }
         if (rd.to === 'self') { rd.to = 'it'; rd.it = 'src'; }   // ("to him": the ability's source, not the creature dealing it)
@@ -540,6 +540,7 @@ function modOf(e, a, W, def) {
     else if (/that much damage plus x, where x is [^.]*'s power/.test(amt)) mod.addPower = true;
     else if (/^it deals that much damage plus x instead$/.test(amt) && /^\{x\}/.test(lc(a && a.text))) mod.addX = true;   // e2 (Taii Wakeen): the X paid to activate it (effects.js damage 'replace')
     else if ((m = /that much damage plus an amount of damage equal to the number of ([a-z+\/-]+) counters on (?:this (?:enchantment|artifact|creature|permanent)|~)(?: instead)?$/.exec(amt))) mod.addCtr = m[1];   // T97 (Fated Firepower)
+    else if (/^it deals half that damage, rounded down, to that (?:permanent or player|player or permanent|creature|player) instead$/.test(amt)) { mod.half = true; mod.mult = 1; }   // c5c34c (Ghosts of the Innocent: Game#modDamage)
     else return { unread: 'damage replacement amount: ' + amt.slice(0, 60) };
   } else return { unread: 'damage replacement: ' + t.slice(0, 70) };
   if (to == null) return { unread: 'damage replacement to: ' + t.slice(0, 70) };

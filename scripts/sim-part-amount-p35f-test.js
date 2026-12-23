@@ -30,14 +30,14 @@ F('the number of cards revealed this way', { count: 'step', step: 'revealed' });
 F('for each card exiled this way', { count: 'step', step: 'exiled' });
 F('3 for each card exiled this way', { count: 'step', step: 'exiled', mult: 3 });
 F('For each creature card exiled this way', { count: 'step', step: 'exiled' });
-// a replacement's 'revealed this way' stays unread (Arsenal Thresher)
+// a replacement's 'revealed this way' is read now (c5c34c Arsenal Thresher: played in sim-part-c5-test.js)
 { const sim = require('../engine2/sim');
   const row = cards.find(c => c.row.name === 'Arsenal Thresher');
   const deck = sim.loadDeck({ name: 't', commander: 'Arsenal Thresher', cards: [Object.assign({}, row, { qty: 1 })] });
   const def = (deck.unique || []).find(d => d.name === 'Arsenal Thresher');
   if (def && def.castOptions) try { def.castOptions(); } catch (_) { /* reading only */ }
   const L = require('./playtest-card-lock.js'), parts = def ? [...L.partsOf(def)] : [];
-  ck("Arsenal Thresher: the replacement's 'for each card revealed this way' is unread (words:put_counter)", parts.includes('words:put_counter'), parts); }
+  ck("Arsenal Thresher: the replacement's 'for each card revealed this way' is read (no words:put_counter)", !!def && !parts.includes('words:put_counter'), parts); }
 // detectors in read/exile.js
 const X = (name, k, want) => { const c = cards.find(x => x.row.name === name); const a = c.ir.faces[0].abilities[k]; const r = RDX.read(a.effects[0], a, { name, text: c.row.oracle_text }); ck(`${name}: exile ${want ? 'is unread' : 'reads'} (${r.form})`, want ? !!r.unread : !r.unread, r); };
 X('Grime Gorger', 0, false);   // T326: "up to one card of each card type" is read now (gy_each_type; played in sim-part-t326-test.js)

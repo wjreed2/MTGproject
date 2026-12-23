@@ -1027,7 +1027,8 @@ function onceOf(e, a, at, t, def) {
     // P54d: "Target player can't play lands this turn." (Turf Wound, Solfatara, Pardic Miner): Table landBans, Game#landBanWhy
     // T326 (Moonhold): "Target player can't play lands this turn if {R} was spent to cast this spell and can't cast creature spells this
     // turn if {W} was spent …": this half the lands (its condition the data's own, read/branch.js colour_spent); the cast half cant_cast's
-    case 'cant_play_lands': if (/^target player can'?t play lands this turn if \{[wubrg]\} was spent to cast this spell and can'?t cast [a-z]+ spells this turn if \{[wubrg]\} was spent to cast this spell\.?(?: \(do both if \{[wubrg]\}\{[wubrg]\} was spent\.?\))?$/i.test(String(t).trim()) && e.target && e.target.who === 'target_player' && e.condition) return { form: 'land_ban' };
+    case 'cant_play_lands': if (/^lands with the chosen name$/.test(lc(e.target && e.target.object && e.target.object.text || '').trim()) && /\bchoose a card name\. until your next turn, spells with the chosen name can'?t be cast and lands with the chosen name can'?t be played\b/.test(lc(at))) return { form: 'by', by: 'cast_ban' };   // c5c34c (Conjurer's Ban): the cast ban's withLands
+      if (/^target player can'?t play lands this turn if \{[wubrg]\} was spent to cast this spell and can'?t cast [a-z]+ spells this turn if \{[wubrg]\} was spent to cast this spell\.?(?: \(do both if \{[wubrg]\}\{[wubrg]\} was spent\.?\))?$/i.test(String(t).trim()) && e.target && e.target.who === 'target_player' && e.condition) return { form: 'land_ban' };
       return /^(?:target player |that player )?can'?t play lands this turn\.?$/i.test(t.split(/\n| \/ /)[0].replace(/^[^."]*?:\s*/, '').trim()) && (!e.target || ['target_player', 'target_opponent'].includes(e.target.who)) ? { form: 'land_ban' } : null;
     // T215: "You can cast only one more spell this turn" (Irencrag Feat): a cap on the caster's casts for the rest of the turn
     case 'max_one_spell': { if (/^you can'?t cast more than one spell this way each turn\.?$/.test(lc(t || '').trim()) && /\byou may cast spells from among cards exiled with (?:this [a-z]+|~)\./i.test(String(at || ''))) return { form: 'by', by: 'play_from_zone' };   // T326 batch 12 (Hedonist's Trove: read/play_from_zone.js oncePerTurn)
@@ -1053,6 +1054,9 @@ function onceOf(e, a, at, t, def) {
       // T326 (Memory Vessel): "… and they can't play cards from their hand" until your next turn: every player, spells and lands
       // from hand (effects.js ban.hand; Table cast check, Game#handPlayBanWhy)
       if (/^can'?t play cards from their hand$/.test(ot) && e.target && e.target.who === 'each_player' && e.duration === 'until_your_next_turn' && /\beach player exiles the top seven cards of their library\. until your next turn, players may play cards they exiled this way, and they can'?t play cards from their hand\b/.test(lc(at))) return { form: 'cast_ban', hand: true };
+      // c5c34c (Conjurer's Ban): "Choose a card name. Until your next turn, spells with the chosen name can't be cast and lands with the
+      // chosen name can't be played.": every player, that name, spells and lands (effects.js ban.name + ban.lands; Game#landBanWhy)
+      if (/^spells with the chosen name$/.test(ot) && e.duration === 'until_your_next_turn' && /\bchoose a card name\. until your next turn, spells with the chosen name can'?t be cast and lands with the chosen name can'?t be played\b/.test(lc(at))) return { form: 'cast_ban', withLands: true };
       // c5c34c (Academic Probation): "Choose a nonland card name. Opponents can't cast spells with the chosen name until your next turn."
       // in a spell's mode: the name chosen as it resolves (effects.js cast_ban chosenNow)
       if (/^with the chosen name$/.test(ot) && e.target && e.target.who === 'each_opponent' && e.duration === 'until_your_next_turn' && /\bchoose a nonland card name\. opponents can'?t cast spells with the chosen name until your next turn\b/.test(lc(at))) return { form: 'cast_ban', chosenNow: true };
@@ -1426,8 +1430,9 @@ function read(e, a, def, where) {
   // sets vowAgainst, Game#mayAttackAt reads the counter as attacks are declared); never asked as a condition
   if (rd.form === 'vow' && e.condition && /^for as long as it has an? [a-z]+ counter on it$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
   // e3e415 (Eunuchs' Intrigues): "Target opponent chooses a creature they control. Other creatures they control can't block this turn.": the
-  // choice is that player's, made as it resolves (effects.js restriction kw: rd.keepChosen)
-  if (rd.form === 'kw' && rd.k === 'cant_block' && e.target && e.target.object && /^other than the chosen creature$/i.test(String(e.target.object.text || '').trim()) && /^target opponent chooses a creature they control\. other creatures they control can'?t block this turn\.?$/i.test(String((a && a.text) || '').trim())) rd.keepChosen = true;
+  // choice is that player's, made as it resolves (effects.js restriction kw: rd.keepChosen). T326 (Goblin War Cry): the same text
+  // read as plain {other:true} with no 'other than the chosen creature' note.
+  if (rd.form === 'kw' && rd.k === 'cant_block' && e.target && e.target.object && (/^other than the chosen creature$/i.test(String(e.target.object.text || '').trim()) || (e.target.object.other === true && !e.target.object.text)) && /^target opponent chooses a creature they control\. other creatures they control can'?t block this turn\.?$/i.test(String((a && a.text) || '').trim())) rd.keepChosen = true;
   // e3e415 (Dread Wight): "Each of those creatures doesn't untap during its controller's untap step for as long as it has a paralyzation counter
   // on it": a lasting untap lock on each, held while that creature has such a counter (effects.js restriction untap: rd.whileCtr)
   { const wc = rd.form === 'untap' && rd.lasting && e.condition && /^for as long as it has an? ([a-z]+) counter on it$/i.exec(String(e.condition.text || '').trim()); if (wc) { rd.whileCtr = wc[1].toLowerCase(); rd.condRead = true; } }
@@ -1885,6 +1890,7 @@ function onlyIfCard(r, def) {
   let t = selfWords(text0, def).replace(/\s*\([^)]*\)/g, '').replace(/^[a-z0-9' ]+ — /, '').trim().replace(/\.$/, '');
   if (first) t = t.replace(new RegExp("^you can'?t cast " + esc(first) + '\\b'), "you can't cast ~");   // "You can't cast Rakdos unless …"
   if (ONLY_IF_ADDL.test(t) && (def && def.additional || []).some(ac => lc(ac.text).trim().replace(/\.$/, '') === lc(text).trim().replace(/\.$/, ''))) return { form: 'by', by: 'cost' };
+  if (ONLY_IF_ADDL.test(t) && /^as an additional cost to cast this spell, put a card an opponent owns from exile into that player'?s graveyard$/.test(t) && addlCopy(text, def)) return { form: 'by', by: 'cost' };   // c5c34c (Processor Assault: the data keeps only the cost's tail)
   if (/^you can'?t cast this spell unless you have legal choices for all its targets$/.test(t)) return { form: 'targets' };
   if (/^(?:activate|only if)\b/.test(t)) {
     const RA = require('./activated');
@@ -2495,6 +2501,8 @@ function cardRead(r, def) {
   // e3e415 (Cogwork Tracker): "This creature attacks a player you noted for cards named ~ each combat if able.": no player was noted in a
   // draft (read/draft.js), so only its other entry, "This creature attacks each combat if able.", binds it
   if (k === 'must_attack' && require('./draft').noted(r.text) && /\battacks a player you noted for cards named [^.]+ each combat if able\.?$/i.test(String(r.text || '').trim())) { const rd = { key, k, form: 'by', by: 'draft' }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; }
+  // c5c34c (Goblin Brawler): "This creature can't be equipped." filed as other: read/attach.js rules noEquip (Game / effects cantEquip)
+  if (k === 'other' && /^(?:this creature|~) can'?t be equipped\.?$/i.test(String(r.text || '').trim()) && def && require('./attach').cantEquip({ def })) { const rd = { key, k, form: 'by', by: 'attach' }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; }
   // T214: "You may cast this card from your graveyard, but not from anywhere else." (Haakon): the graveyard cast is read/cost.js
   // castSelf's; this entry forbids every other zone (Game#castable 'only_from')
   if (/^you may cast this card from your graveyard, but not from anywhere else\.?$/i.test(String(r.text || '').trim())) { const rd = { key, k, form: 'only_from', zones: ['graveyard'] }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; }

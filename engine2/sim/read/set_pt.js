@@ -86,6 +86,9 @@ function early(e, a, def) {
   // your graveyard." (effects.js set_pt 'tou_plus_gy')
   if (/\bchange (?:this creature|~)'?s base power to target creature'?s power\b/.test(whole)) { put(e, { form: 'pow_of_target', _t: t }); return true; }
   if (/\bchange (?:this creature|~)'?s base toughness to 1 plus the number of creature cards in your graveyard\b/.test(whole)) { put(e, { form: 'tou_plus_gy', _t: t }); return true; }
+  // c5c34c (Sworn Defender): "This creature's power becomes the toughness of target creature blocking or being blocked by this creature
+  // minus 1 until end of turn, and its toughness becomes 1 plus the power of that creature until end of turn." (effects.js set_pt 'sworn')
+  if (/\b(?:this creature|~)'?s power becomes the toughness of target creature blocking or being blocked by (?:this creature|~) minus 1 until end of turn, and its toughness becomes 1 plus the power of that creature until end of turn\b/.test(whole)) { put(e, { form: 'sworn', _t: t }); return true; }
   if (/\bchange (?:this creature|~)'?s base toughness to 1 plus the power of target creature blocking or blocked by (?:this creature|~)\b/.test(whole)) { put(e, { form: 'tou_plus_blocker', _t: t }); return true; }
   // c5 (Amplifire): "… reveal cards from the top of your library until you reveal a creature card. Until your next turn, this creature's
   // base power becomes twice that card's power and its base toughness becomes twice that card's toughness.": the card the reveal found
@@ -142,6 +145,10 @@ function early(e, a, def) {
           if (gm[1] === 'is') { put(e, { form: 'by', by: 'cda', _t: t }); return true; }
           const sub = gm[2].charAt(0).toUpperCase() + gm[2].slice(1), q = { kind: 'count', of: { sub: [sub], controller: 'you' } };
           put(e, { form: 'cda', p: q, t: q, plus: 0, tPlus: 0, atkDefending: sub, condRead: true, _t: t }); return true; } }
+      // c5c34c (Shapeshifter): "~'s power is equal to the last chosen number and its toughness is equal to 7 minus that number": the number
+      // its enters / upkeep choices keep on it (effects.js choose keep; filter.js quantity 'the last chosen number'), none yet: 0
+      if (/^(?:~|this creature)'s power is equal to the last chosen number and its toughness is equal to 7 minus that number\.?$/.test(c) && !e.condition) {
+        put(e, { form: 'cda', p: { kind: 'variable', formula: 'the last chosen number' }, t: { kind: 'variable', formula: '7 minus the last chosen number' }, plus: 0, tPlus: 0, _t: t }); return true; }
       const m = CDA.exec(c);
       if (!m) continue;
       if (e.condition || /\bas long as\b|\bduring\b/.test(c)) break;

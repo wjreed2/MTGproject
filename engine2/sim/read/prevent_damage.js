@@ -114,6 +114,7 @@ function readFrom(s) {
   if (s === 'target creature you control') return { target: true, what: 'creature', adj: [], ctl: 'you' };   // e3 (Kry Shield): your own creature (effects.js f.ctl)
   if ((m = /^(up to one )?target (.+?)$/.exec(s))) { const tw = tgtWords(m[2]); if (tw && (tw.noun === 'creature' || tw.noun === 'permanent')) return Object.assign({ target: true, what: tw.noun, adj: tw.adj }, m[1] ? { upTo: true } : {}); return undefined; }
   if (s === 'that creature') return { that: true };
+  if (s === 'that creature and each creature blocking it') return { that: true, andBlockers: true };   // c5c34c (Feint): one shield more per creature blocking it (effects.js)
   if (s === 'creature of your choice') return { chosen: true, creature: true };
   if ((m = /^creature of your choice with (shadow|flying|horsemanship)$/.exec(s))) return { chosen: true, creature: true, kw: m[1] };   // c5c34c (Circle of Protection: Shadow): chosen among those with it (effects.js fitsS, prevent.js f.kw)
   if (s === 'unblocked creature of your choice') return { chosen: true, creature: true, unblocked: true };   // e2 (Forcefield): chosen among the unblocked attackers (effects.js fitsS)
@@ -358,6 +359,8 @@ function readSentence(s0, rest) {
   }
   if ((m = /^the next (\w+) damage that would be dealt to (.+?) is dealt to (.+?) instead$/.exec(s))) {
     out.pool = true; out.amount = num(m[1]) != null ? num(m[1]) : m[1] === 'x' ? 'x' : undefined; out.redirect = readRedirect(m[3]); if (/ you control$/.test(m[3])) out.redirectYou = true;
+    // c5c34c (Zhalfirin Crusader): "… dealt to this creature this turn is dealt to any target instead": as Shining Shoal's (effects.js redirectAny)
+    if (m[3] === 'any target' && out.dur === 'turn') { out.redirect = 'target'; out.redirectAny = true; }
     if (m[3] === 'another target creature') out.redirectOther = true;
     if (out.amount === undefined || !out.redirect || !setTo(m[2])) return fail();
     return noTail() ? out : null;

@@ -362,6 +362,9 @@ function readWords0(s0, at, def) {
   s = s.replace(/^untap target ([a-z ]+?) and gain control of it$/, 'gain control of target $1');
   s = s.replace(/^gain control of target ([a-z ]+?)(?:,| and) untap (?:it|that creature)(?:, and it gains haste| and it gains haste)?$/, 'gain control of target $1');
   // "untap all creatures and gain control of them" (Insurrection)
+  // t326 (The Wretched): "At end of combat, gain control of all creatures blocking this creature for as long as you control this creature.": the
+  // creatures that blocked it this combat (effects.js gain_control 'blockers'; dur 'source')
+  if (/^gain control of all creatures blocking (?:this creature|~)$/.test(s)) return { form: 'blockers', dur: d.dur, untap, haste };
   if (/^untap all creatures and gain control of them$/.test(s)) return { form: 'all', dur: d.dur, whose: 'any', untap: true, haste };
   // T326 (Charisma): "whenever enchanted creature deals damage to a creature, gain control of the other creature …": the creature
   // the damage event was dealt to (evt.to)
@@ -531,6 +534,9 @@ function read(e, a, def, clause) {
   let rd = s ? readWords(s, sub(at), def) : null;
   if (rd && !rd.unread && /^gain control of target human or artifact an opponent controls for as long as this creature remains on the battlefield$/.test(s)) Object.assign(rd, { noun: 'human or artifact', types: ['artifact'], ftext: null });   // c5c34c (Opportunistic Dragon): a Human (a subtype: nounOk hasSub) or an artifact
   if (!rd && e.text && clause != null) { const own = sub(lc(e.text)); if (own !== s) rd = readWords(own, sub(at), def); }
+  // T326 (Temporary Insanity): "Untap target creature with power less than the number of cards in your graveyard and gain control of it
+  // until end of turn." with the target filed on the untap before it: "it" is that creature (the untap's target)
+  if ((!rd || rd.unread) && /^untap target creature with power less than the number of cards in your graveyard and gain control of it until end of turn\.?$/.test(lc(String(e.text || s || '')).trim() || s) && e.target && e.target.object && /^that creature$/i.test(String(e.target.object.text || '')) && a && Array.isArray(a.effects) && (a.effects[a.effects.indexOf(e) - 1] || {}).op === 'untap') rd = { form: 'it', of: 'that', dur: 'eot', untap: true, haste: false, may: false };
   // "Untap target creature and gain control of it" (Threaten): the data files the target on the gain_control itself
   if (rd && rd.form === 'it' && e.target && e.target.n_targets && /\buntap target ([a-z ]+?) and gain control of it\b/.test(at)) {
     let nn = /\buntap target ([a-z ]+?) and gain control of it\b/.exec(at)[1], whose = 'any';

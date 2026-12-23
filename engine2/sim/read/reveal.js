@@ -87,6 +87,11 @@ function read(e, a, def, cl) {
   // trip3 (Karn, Living Legacy): "Pay any amount of mana. Look at that many cards from the top of your library": X chosen and paid as it
   // resolves, then the look of the top X (effects.js peek 'pay_look'; the pick and the bottom after it read the looked-at cards)
   if (e.op === 'look_at' && /^pay any amount of mana\. look at that many cards from the top of your library$/.test(own)) { e.rd = { key, own, words: own, form: 'pay_look', pub: false, may: false, whose: 'you', n: null }; return e.rd; }
+  // c5c34c (Eye of Yawgmoth): "Reveal a number of cards from the top of your library equal to the sacrificed creature's power. Put one into
+  // your hand and exile the rest.": all of it (effects.js reveal 'reveal_one_exile'; the amount read/amount.js's); the pick and the exile are its words
+  if (e.op === 'reveal' && /^reveal a number of cards from the top of your library equal to the sacrificed creature'?s power$/.test(lc(a && a.text || '').replace(/^[^:]+: /, '').split('. ')[0]) && /\. put one into your hand and exile the rest\.?$/.test(lc(a && a.text).trim())) {
+    const effs = (a && a.effects) || [], i = effs.indexOf(e), rest = effs.slice(i + 1);
+    if (rest.length === 2 && rest[0] && rest[0].op === 'look_at' && rest[1] && rest[1].op === 'exile') { for (const x of rest) claim(x); e.rd = { key, own, words: own, form: 'reveal_one_exile', pub: true }; return e.rd; } }
   // c5c34c (Vexing Arcanix): "Target player chooses a card name, then reveals the top card of their library. If that card has the chosen
   // name, that player puts it into their hand. Otherwise, they put it into their graveyard and this artifact deals 2 damage to them.":
   // all of it (effects.js reveal 'name_guess'); the two branches and the steps under them are its words
@@ -435,7 +440,8 @@ function classify(e, rd, w0, at, a, def) {
   // (T326, Found Footage: "… face-down creatures your opponents control any time")
   // c5 (Revealing Wind): "You may look at each face-down creature that's attacking or blocking.": information only, as it resolves
   if (/^(?:you may )?look at each face-down creature that'?s attacking or blocking$/.test(w)) return set('static', { what: 'face_down_combat', pub: false });
-  if (/^(?:you may )?look at face-down creatures (?:you don'?t control|your opponents control) (?:at )?any time$/.test(w)) return set('static', { what: 'face_down_any_time', pub: false });
+  // (c5c34c Lumbering Laundry: "Until end of turn, you may look at …": the same information, for the turn)
+  if (/^(?:until end of turn, )?(?:you may )?look at face-down creatures (?:you don'?t control|your opponents control) (?:at )?any time$/.test(w)) return set('static', { what: 'face_down_any_time', pub: false });
   if (/^(?:you |players )?play with the top card of (?:your|their) librar(?:y|ies) revealed$/.test(w)) return set('static', { what: 'top_revealed', pub: true });
   // trip3 (Sen Triplets): "… that player … plays with their hand revealed" this turn: information only, as below
   // trip3 (Shared Fate): "Each player may look at cards they exiled with this enchantment": its face-down cards (read/replacement.js
@@ -559,7 +565,7 @@ function classify(e, rd, w0, at, a, def) {
     if (xr && !xr.unread && xr.form === 'hand' && xr.revealN !== undefined) return set('by', { by: 'exile' });
     // T326 (Infernal Tutor): "Reveal a card from your hand. Search your library for a card with the same name as that card": the
     // search picks and reveals it (read/search_library.js sameRef 'ownReveal')
-    if (/^reveal a card from your hand$/.test(w) && nx && nx.op === 'search_library' && /\bwith the same name as that card\b/i.test(String(nx.text || ''))) return set('by', { by: 'search_library' });
+    if (/^reveal (?:a card from|a creature card in) your hand$/.test(w) && nx && nx.op === 'search_library' && /\bwith the same name as that card\b/i.test(String(nx.text || ''))) return set('by', { by: 'search_library' });
     return unread(w);
   }
   // T326 (Darigaaz, the Igniter): "… choose a color, then that player reveals their hand and ~ deals damage to the player equal to the

@@ -128,6 +128,9 @@ function readThose(s, a) {
   // each other.": you choose an opponent, that player chooses the second target among their creatures; the fight taps both (the taps
   // are read as the fight's, read/tap.js)
   if (/^tap target creature you control and target creature of an opponent's choice they control\. those creatures fight each other\.$/.test(lc(a && a.text).replace(/^\{[^:]*: /, ''))) return { who: 'target_own', mutual: 'fight', may: false, those: true, vs: 'opp_choice', tapBoth: true, upTo: false };
+  // T326 (Rivals' Duel): "Choose two target creatures that share no creature types. Those creatures fight each other.": any two
+  // creatures, the second sharing no creature type with the first (effects.js fight rd.noShare)
+  if (/^choose two target creatures that share no creature types\. those creatures fight each other\.?/.test(lc(a && a.text))) return { who: 'target_any', vs: 'other', mutual: 'fight', may: false, noShare: true, upTo: false };
   const m = /^choose target ((?:[a-z]+ )*?)creature you control and (target creature (?:you don'?t control|an opponent controls))\./.exec(lc(a && a.text).replace(/^[a-z' ]+ \u2014 /, ''));   // (T326: an ability word first, "Coven — ")
   if (!m) return null;
   // the other effects must be ones that are known to act on the fight's own target as "the creature you control" (pump,

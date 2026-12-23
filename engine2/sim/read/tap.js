@@ -190,6 +190,9 @@ function classify(e, rd, w0, at, a, def) {
     // attacks (effects.js tap pool 'defending': the attack event's player)
     if (/^tap all creatures defending player controls$/.test(w) && a && a.trigger && a.trigger.event === 'attack') return set('all', { whose: 'defending', filter: null });
     if (/\bdefending player\b/.test(w)) return unread(w);
+    // c5c34c (Feint): "Tap all creatures blocking target attacking creature": that attacker is the target (effects.js tap
+    // 'blockers_of_aim': its blockers tapped, ctx.last the attacker for "that creature" after it)
+    if (/^tap all creatures blocking target attacking creature$/.test(w)) return set('blockers_of_aim', { whose: 'any', filter: null });
     return set('all', { whose, filter: f.types || f.sub || f.text || f.colors ? null : allNoun(w) });
   }
   // targets

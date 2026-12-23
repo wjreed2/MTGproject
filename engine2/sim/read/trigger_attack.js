@@ -110,7 +110,8 @@ function readSubject(s, rd) {
 // what a creature attacks: "you", "a player", "a planeswalker", "the monarch" …
 const AT = [
   [/^you$/, 'you'], [/^you or a planeswalker you control$/, 'youOrPw'], [/^(?:a player|an opponent)$/, 'player'],
-  [/^a planeswalker$/, 'pw'], [/^the monarch$/, 'monarch'], [/^the player with the most life or tied for (?:the )?most life$/, 'mostLife'],
+  [/^a planeswalker$/, 'pw'], [/^a battle$/, 'battle'], [/^the monarch$/, 'monarch'],   // (c5c34c Thrashing Frontliner: a battle, attacked through walkerPlan as a planeswalker is)
+  [/^the player with the most life or tied for (?:the )?most life$/, 'mostLife'],
   [/^enchanted player$/, 'enchanted'], [/^one of your opponents$/, 'yourOpp'], [/^one of your opponents or a planeswalker (?:they control|an opponent controls)$/, 'yourOpp'],
   [/^you or one or more planeswalkers you control$/, 'youOrPw'],
   [/^(?:one or more planeswalkers|a planeswalker) you control$/, 'pwYou'],   // T326 (Mila, Crafty Companion; batch K Oath of Kaya: "an opponent attacks a planeswalker you control"): a planeswalker of yours, not you
@@ -319,6 +320,7 @@ function atFits(g, rd, ag, o, D, src) {
     case 'pwYou': return D === g && pw;
     case 'player': return !pw;
     case 'pw': return pw;
+    case 'battle': { const w = o && ag && ag.walkerPlan && ag.walkerPlan.get(o); return !!w && !!w.def && w.def.types.has('battle'); }   // c5c34c (Thrashing Frontliner)
     case 'monarch': return !pw && !!D.you.monarch;
     case 'mostLife': { if (pw) return false; const T = g.table, ps = T ? T.games.filter(h => !h.eliminated) : [g]; return ps.every(h => h.you.life <= D.you.life); }
     case 'enchanted': return D === src.enchantsPlayer;

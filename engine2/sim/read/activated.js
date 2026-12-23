@@ -98,6 +98,8 @@ function costPart(p, selfName) {
   // the ability's (Game#activatable gyPay: the AI the costliest it can afford), the card exiled as it is paid (ctx.exiledWay)
   { const gp = /^exile an? (creature|artifact|enchantment|land|planeswalker) card from your graveyard and pay its mana cost$/i.exec(String(p).trim()); if (gp) return { k: 'gy_paycost', kind: gp[1].toLowerCase() }; }
   if (/^unattach the granting permanent$/.test(String(p).trim())) return { k: 'unattach_granter' };
+  // c5c34c (Merseine): "Pay enchanted creature's mana cost": that creature's mana cost added to the ability's (Game#activatable enchPay)
+  if (/^pay enchanted creature's mana cost$/i.test(String(p).trim())) return { k: 'pay_ench_cost' };
   // e2 (Captain America, First Avenger): "Unattach an Equipment from <this creature>": one Equipment attached to it (Game#activatable;
   // the effect's "that Equipment" is it: ctx.unattachedEq)
   { const um = /^unattach an equipment from (.+)$/i.exec(String(p).trim()); if (um) { const w = um[1].toLowerCase(), nm = String(selfName || '').toLowerCase(); if (w === '~' || w === 'this creature' || w === 'this permanent' || (nm && (w === nm || w === nm.split(',')[0].trim()))) return { k: 'unattach_eq' }; } }
@@ -175,6 +177,8 @@ function costPart(p, selfName) {
   if ((m = /^exile the top (?:(creature|land|artifact|instant|sorcery|enchantment) )?card of your graveyard$/.exec(s))) return { k: 'gy_top', kind: m[1] || '' };
   // T326 batch 12: "Exile cards from your graveyard equal to the number of opponents you have" (Araumi): n is counted as it is
   // activated (Game#activatable gy_exile oppsN)
+  // c5c34c (Battlefield Scrounger): "Put three cards from your graveyard on the bottom of your library": as gy_exile, to the library's bottom
+  if ((m = /^put (two|three|four|five|six|\d+) cards from your graveyard on the bottom of your library$/.exec(s))) return { k: 'gy_exile', n: num(m[1]), kind: '', self: false, bottom: true };
   if (/^exile cards from your graveyard equal to the number of opponents you have$/.test(s)) return { k: 'gy_exile', n: 1, kind: '', self: false, oppsN: true };
   // c5c34c (Say Its Name): "Exile this card and two other cards named Say Its Name from your graveyard": the card and that many of its namesakes
   if ((m = /^exile this card and (two|three|four|five|six|\d+) other cards named (?:this permanent|~|this card) from your graveyard$/.exec(s))) return { k: 'gy_exile', n: num(m[1]), kind: '', self: true, named: true };
@@ -233,6 +237,7 @@ function costPart(p, selfName) {
   if (/^pay 1 life for each card in your hand$/.test(s)) return { k: 'life_hand' };
   // c5c34c (Skeleton Scavengers): "Pay {1} for each +1/+1 counter on this creature": generic mana per counter on it now (Game#activatable)
   { const m = /^pay \{(\d+)\} for each ([+\-]\d+\/[+\-]\d+|[a-z]+) counter on this creature$/.exec(s); if (m) return { k: 'mana_per_counter', n: +m[1], kind: m[2] }; }
+  if ((m = /^x is the number of ([a-z+\/0-9-]+) counters on (?:this (?:artifact|creature|enchantment|permanent)|~)$/.exec(s))) return { k: 'x_self_ctr', kind: m[1] };   // c5c34c (Voodoo Doll): X is set by its counters, not chosen (Game#activatable xSelfCtr)
   if (/^x is the number of cards in an opponent'?s hand$/.test(s)) return { k: 'x_opp_hand' };   // c5c34c (Bargaining Table): X is set, not chosen; the opponent is chosen (Game#activatable)   // c5c34c (Hand of Vecna's equip): the hand counted as it is paid (Game#activatable)
   if ((m = /^sacrifice x ([a-z]+?)s$/.exec(s))) return { k: 'sac_x', kind: m[1] };
   if ((m = new RegExp('^sacrifice ' + N + ' (.+)$').exec(s)) && num(m[1]) > 1) { const f = filterWords(m[2]); if (!f || f.kw) return null; return { k: 'sac_n', n: num(m[1]), f }; }

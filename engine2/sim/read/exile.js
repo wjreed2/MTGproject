@@ -695,6 +695,9 @@ function classify(e, rd, w, at, def, a) {
       if (br && r) Object.defineProperty(r, 'permitBr', { value: br, configurable: true, writable: true, enumerable: false });
       return r;
       }
+    // T326 (Suppress): "Target player exiles all cards from their hand face down." with only "face down" as the data's words and the
+    // object's all: every card of that hand, face down (rd.all, T6's)
+    if (w === 'face down' && f.all && whose === 'target' && /^target player exiles all cards from their hand face down\./.test(at)) return set('hand', { dropText: true, whose, chooser: 'owner', all: true, faceDown: true, n: 1 });
     // T326 (Magus of the Jar): "Each player exiles all cards from their hand face down and draws seven cards. At the beginning of the
     // next end step, each player discards their hand and returns to their hand each card they exiled this way.": the whole ability
     // (effects.js 'jar'); the data's draw, discard and return are this one's (rdBy)
