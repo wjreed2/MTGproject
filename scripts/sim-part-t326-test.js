@@ -34048,5 +34048,28 @@ row("Scars of the Veteran on me: op's Bolt prevented, no counters anywhere", () 
   H.turn('me', { attack: [] });
   check('no counters', !g.bf.some(o => o.counters && o.counters['+0/+1']), H.bf('me'));
 });
+// (t326 catalog slice 26759-28499, batch 147)
+console.log("Roiling Horror: P/T = my life minus the highest opponent life; suspend X; a time counter removed in exile drains 1");
+row("Roiling Horror: me at 40, op at 35, op2 at 30: 5/5", () => {
+  const H = mk({ me: ['Gray Ogre', 'Roiling Horror'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); const rh = H.put('me:Roiling Horror'); op.you.life = 35; op2.you.life = 30; g.dirty(); H.settle();
+  const c = g.chars(rh);
+  check('5/5', c.power === 5 && c.toughness === 5, [c.power, c.toughness]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Roiling Horror: suspended with 2 time counters: at my upkeep one comes off, target opponent loses 1, I gain 1", () => {
+  const H = mk({ me: ['Gray Ogre', 'Roiling Horror'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); const rh = g.you.hand.concat(g.you.library).find(c => c.def.name === 'Roiling Horror');
+  g.move(rh, 'exile'); rh.counters = { time: 2 }; rh.suspended = true; H.settle();
+  const l0 = g.you.life, o0 = op.you.life + op2.you.life;
+  H.turn('me', { attack: [] });
+  check('one time counter left', (rh.counters || {}).time === 1, [rh.zone, rh.counters, H.log(/Roiling|time|suspend/i, 6)]);
+  check('I gained 1, an opponent lost 1', g.you.life === l0 + 1 && op.you.life + op2.you.life === o0 - 1, [l0, g.you.life, o0, op.you.life + op2.you.life]);
+});
+row("Roiling Horror: behind on life (30 vs 35) it is -5/-5 and dies", () => {
+  const H = mk({ me: ['Gray Ogre', 'Roiling Horror'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const rh = H.put('me:Roiling Horror'); g.you.life = 30; op.you.life = 35; g.dirty(); H.settle(); g.sba(); H.settle();
+  check('it died', rh.zone !== 'battlefield', [rh.zone]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

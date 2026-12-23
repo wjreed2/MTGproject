@@ -1561,6 +1561,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'count' && r.count === 'youHurt') return g.you.hurtKey === g.dmgKey() ? g.you.hurtN || 0 : 0;   // trip3 (Simulacrum)
   if (r.what === 'count' && r.count === 'tpHurt') { const p = ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : null; if (!h) return null; return h.you.hurtKey === g.dmgKey() ? h.you.hurtN || 0 : 0; }   // c5 (Final Punishment)
   if (r.what === 'count' && r.count === 'oppMaxHand') return Math.max(0, ...(g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : (g.opps || []).map(p => p.game).filter(Boolean)).map(h => h.you.hand.length));   // T326 (Adamaro)
+  if (r.what === 'count' && r.count === 'lifeMinusMaxOpp') { const os = g.table ? g.table.games.filter(h => h !== g && !h.eliminated) : []; return g.you.life - (os.length ? Math.max(...os.map(h => h.you.life)) : 0); }   // t326 (Roiling Horror)
   if (r.what === 'count' && r.count === 'minusMaxLife') return r.from - Math.max(...(g.table ? g.table.games.filter(h => !h.eliminated) : [g]).map(h => h.you.life));   // T326 (Scourge of the Skyclaves)
   if (r.what === 'count' && r.count === 'allHands') return (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).reduce((k, h) => k + h.you.hand.length, 0);   // T326 (read/amount.js: Multani)
   const src = ctx && ctx.src;
