@@ -342,6 +342,9 @@ function classify(e, rd, w, at, def, a) {
   // may cast this card from your graveyard by …": the card's own graveyard cast, read whole by read/cost.js castSelf (def.castSelfExtra)
   // T326 batch 12 (Risen Executioner): "You may cast this creature from your graveyard if you pay {1} more …": castSelf's line
   if (def && /^you may cast this creature from your graveyard$/.test(w)) { const cs = require('./cost').castSelf(def); if (cs && cs.more) { rd.form = 'by'; rd.by = 'cast_self'; return; } }
+  // e3 (Worldheart Phoenix: "You may cast this card from your graveyard by paying {W}{U}{B}{R}{G} rather than paying its mana cost.",
+  // the data's words only the cost): castSelf's alternative cost (def.castSelfMana; Game#castable)
+  if (def && /^by paying ((?:\{[wubrgc0-9]\})+) rather than paying its mana cost$/.test(w) && /(?:^|\.\s)you may cast this card from your graveyard by paying (?:\{[wubrgc0-9]\})+ rather than paying its mana cost\b/.test(at)) { const cs = require('./cost').castSelf(def); if (cs && cs.instead && lc(cs.instead) === /^by paying ((?:\{[wubrgc0-9]\})+)/.exec(w)[1]) { rd.form = 'by'; rd.by = 'cast_self'; return; } }
   if (def && /^by .+ in addition to paying its other costs$/.test(w) && /(?:^|\.\s)you may cast this card from your graveyard by .+ in addition to paying its other costs\b/.test(at)) { const cs = require('./cost').castSelf(def); if (cs && !cs.unread && cs.extra) { rd.form = 'by'; rd.by = 'cast_self'; return; } }
   if (/\b(?:you may )?cast this card from (?:your graveyard|exile)\b/.test(w) || (!w && e.target == null && /^(graveyard|exile)$/.test(from || '') && /\bthis card\b/.test(at))) { rd.form = 'by'; rd.by = 'cast_self'; return; }
   if (def && def.keywords && def.keywords.has && def.keywords.has('hideaway') && /play the exiled card/.test(w)) { rd.form = 'by'; rd.by = 'hideaway'; rd.free = true; rd.may = /\byou may play\b/.test(at); return; }
