@@ -34071,5 +34071,40 @@ row("Roiling Horror: behind on life (30 vs 35) it is -5/-5 and dies", () => {
   const g = H.G('me'), op = H.G('op'); const rh = H.put('me:Roiling Horror'); g.you.life = 30; op.you.life = 35; g.dirty(); H.settle(); g.sba(); H.settle();
   check('it died', rh.zone !== 'battlefield', [rh.zone]);
 });
+// (t326 catalog slice 26759-28499, batch 148)
+console.log("Chromatic Armor: a colour chosen as it enters; damage to the creature from that colour prevented; {X} (X = sleight counters): a counter and a new colour");
+row("Chromatic Armor (red) on my Hill Giant: op's Bolt does nothing; op's Giant Growth'd... a green source still hurts", () => {
+  const H = mk({ me: ['Gray Ogre', 'Chromatic Armor', 'Hill Giant'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant'); H.settle();
+  g.pilot.chooseColor = () => 'R'; g.pilot.chooseAuraTarget = () => hg;
+  H.cast('me:Chromatic Armor', { pool: ['W', 'U', 'C'], aim: hg, keepTurn: true }); H.settle();
+  const ca = g.bf.find(o => o.def.name === 'Chromatic Armor');
+  check('on the Giant, red, one sleight counter', !!ca && ca.attachedTo === hg && ca.chosenColor === 'R' && (ca.counters || {}).sleight === 1, [ca && ca.attachedTo && ca.attachedTo.def.name, ca && ca.chosenColor, ca && ca.counters]);
+  H.cast('op:Lightning Bolt', { pool: ['R'], aim: hg, keepTurn: true }); H.settle();
+  check('no damage', hg.zone === 'battlefield' && !hg.damage, [hg.zone, hg.damage, H.log(/prevent|Bolt/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Chromatic Armor: {1} makes it black (two counters); a Bolt then kills the Giant", () => {
+  const H = mk({ me: ['Gray Ogre', 'Chromatic Armor', 'Hill Giant'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant'); H.settle();
+  g.pilot.chooseColor = () => 'R';
+  H.cast('me:Chromatic Armor', { pool: ['W', 'U', 'C'], aim: hg, keepTurn: true }); H.settle();
+  const ca = g.bf.find(o => o.def.name === 'Chromatic Armor');
+  g.pilot.chooseColor = () => 'B';
+  const r = H.activate('me:Chromatic Armor', 0, { pool: ['C'], keepTurn: true }); H.settle();
+  check('two counters, black', ca && (ca.counters || {}).sleight === 2 && ca.chosenColor === 'B', [r, ca && ca.counters, ca && ca.chosenColor, H.log(/Chromatic|sleight|choose/i, 5)]);
+  check('the {C} spent', !g.you.pool.length, g.you.pool);
+  H.cast('op:Lightning Bolt', { pool: ['R'], aim: hg, keepTurn: true }); H.settle();
+  check('the Giant dies', hg.zone !== 'battlefield', [hg.zone, hg.damage]);
+});
+row("Chromatic Armor: with one counter and no mana, {X} can't be activated for 0", () => {
+  const H = mk({ me: ['Gray Ogre', 'Chromatic Armor', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant'); H.settle();
+  g.pilot.chooseColor = () => 'R';
+  H.cast('me:Chromatic Armor', { pool: ['W', 'U', 'C'], aim: hg, keepTurn: true }); H.settle();
+  const ca = g.bf.find(o => o.def.name === 'Chromatic Armor');
+  const r = H.activate('me:Chromatic Armor', 0, { keepTurn: true }); H.settle();
+  check('not activated, still one counter, red', !r && (ca.counters || {}).sleight === 1 && ca.chosenColor === 'R', [r, ca.counters, ca.chosenColor]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

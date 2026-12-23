@@ -228,6 +228,7 @@ function costPart(p, selfName) {
   if (/^pay 1 life for each card in your hand$/.test(s)) return { k: 'life_hand' };
   // c5c34c (Skeleton Scavengers): "Pay {1} for each +1/+1 counter on this creature": generic mana per counter on it now (Game#activatable)
   { const m = /^pay \{(\d+)\} for each ([+\-]\d+\/[+\-]\d+|[a-z]+) counter on this creature$/.exec(s); if (m) return { k: 'mana_per_counter', n: +m[1], kind: m[2] }; }
+  { const xc = /^x is the number of ([a-z]+) counters on this (?:aura|artifact|enchantment|creature|permanent)$/.exec(s); if (xc) return { k: 'x_self_ctr', kind: xc[1] }; }   // t326 (Chromatic Armor): X is set by its counters (Game#activatable)
   if (/^x is the number of cards in an opponent'?s hand$/.test(s)) return { k: 'x_opp_hand' };   // c5c34c (Bargaining Table): X is set, not chosen; the opponent is chosen (Game#activatable)   // c5c34c (Hand of Vecna's equip): the hand counted as it is paid (Game#activatable)
   if ((m = /^sacrifice x ([a-z]+?)s$/.exec(s))) return { k: 'sac_x', kind: m[1] };
   if ((m = new RegExp('^sacrifice ' + N + ' (.+)$').exec(s)) && num(m[1]) > 1) { const f = filterWords(m[2]); if (!f || f.kw) return null; return { k: 'sac_n', n: num(m[1]), f }; }

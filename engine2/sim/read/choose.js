@@ -224,6 +224,7 @@ function readWords(w, e, a, def) {
     return ch.length && !ch.some(c => c.unread) ? { form: 'enters' } : { unread: (ch.find(c => c.unread) || {}).unread || at || '(no words)' };
   }
   if (e.choice === 'basic_land_type' && /\bbasic land type of your choice\b/.test(at)) return { form: 'value', kind: 'basic_land_type' };
+  if (e.choice === 'color' && /^\{x\}: put an? [a-z]+ counter on this aura and choose a colou?r\. x is the number of [a-z]+ counters on this aura\.?$/.test(at)) return { form: 'value', kind: 'color', last: true };   // t326 (Chromatic Armor): a new colour, the last chosen
   if (e.choice === 'creature_type' && /(?:^|: )creatures of the creature type of your choice attack this turn if able\.?$/.test(at)) return { form: 'value', kind: 'creature_type', harm: true };   // t326 (Walking Desecration)
   // T11: "You can have a Background as a second commander." (choose a background's reminder, 702.124k): deck building, nothing in play
   if (/^you can have a background as a second commander$/.test(t)) return { form: 'deck' };

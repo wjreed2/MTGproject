@@ -14770,7 +14770,7 @@ const OPS = {
     if (ctx.announcing) return false;
     // A choice made as the spell or ability resolves (608.2d): kept on ctx for the clauses after it, and on the source for its
     // filters ("of the chosen type", "with the chosen name"); a permanent's choice as it entered is not overwritten.
-    const src = ctx.src, keep = (k, v) => { ctx[k] = v; if (src && !(src.zone === 'battlefield' && src[k] != null && (RCH.enterChoices(src.def).length))) src[k] = v; };
+    const src = ctx.src, keep = (k, v) => { ctx[k] = v; if (src && (rd.last || !(src.zone === 'battlefield' && src[k] != null && (RCH.enterChoices(src.def).length)))) src[k] = v; };   // (t326 Chromatic Armor rd.last: the new choice replaces the one made as it entered)
     if (rd.kind === 'color') {
       const c = g.pilot.chooseColor ? g.pilot.chooseColor(g, src, Object.assign({}, ctx, { choice: rd })) : null;
       keep('chosenColor', /^[WUBRG]$/.test(c || '') && c !== rd.not ? c : 'WUBRG'.split('').find(x => x !== rd.not));
