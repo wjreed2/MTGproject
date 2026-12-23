@@ -2688,6 +2688,14 @@ const RDI = require('./read/discard');
 function discardOp(g, e, ctx) {
   const rd = e.rd && e.rd.form ? e.rd : RDI.readIn(e, (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || null, ctx.src && ctx.src.def);
   if (ctx.announcing && rd && rd.form !== 'unread' && rd.who === 'target_players') { announceTargetPlayers(g, e, ctx, rd); return false; }   // T75
+  if (rd && rd.form === 'nonland_revealed') {   // T326 (Fall, read/discard.js): the nonland cards the random reveal showed
+    if (ctx.announcing) return false;
+    const shown = (ctx.revealed || []).filter(o => o && o.zone === 'hand' && o.def && !o.def.isLand);
+    if (!shown.length) { g.note('    no nonland card was revealed'); return false; }
+    const T = g.table, h = (T ? T.games : [g]).find(x => x.you.hand.includes(shown[0]));
+    if (!h) return false;
+    h.discardAll(shown, { src: ctx.src }); g.note(`    ${h.name} discards ${shown.map(o => o.def.name).join(', ')}`); return true;
+  }
   if (rd && rd.form === 'named_revealed') {   // c5 (Nebuchadnezzar, read/discard.js): the revealed cards with the chosen name
     if (ctx.announcing) return false;
     const nm = ctx.chosenName || (ctx.src && ctx.src.chosenName), shown = (ctx.revealed || []).filter(o => o && o.zone === 'hand' && o.def && nm && (o.def.name === nm || o.def.frontName === nm));
@@ -10351,6 +10359,16 @@ const OPS = {
       // A granted static ability until end of turn ('Target creature gains "This creature can't be blocked" until end of
       // turn'): its effects, aimed where the grant is.
       // combat permissions until end of turn (read/grant_ability.js combatKws): granted as keyword flags, on the same object
+      case 'cant_block_now': {   // T326 (Incite Hysteria, read/grant_ability.js): the target (and, through radiance, the others) can't block this turn
+        const own = ctx.picked && ctx.picked.get(e);
+        const tg = e.target && e.target.n_targets ? chosen(g, e, ctx, () => { const cs = g.foreignBf().filter(o => (o.home || g).isCreature(o) && legalTarget(g, o, ctx)); return cs.sort((x, y) => (y.home || g).chars(y).toughness - (x.home || g).chars(x).toughness).slice(0, 1); }) : null;
+        if (ctx.announcing) return !!(tg && tg.length);
+        if (tg && tg.length && !(own && own.length)) (ctx.picked = ctx.picked || new Map()).set(e, tg.slice());   // (the radiance after it reads the target here: runList e.rdRad)
+        const hosts = (tg || own || ctx.aimed || []).filter(o => o && o.def && o.zone === 'battlefield' && (o.home || g).isCreature(o));
+        for (const o of hosts) (o.home || g).addMod(o, { kw: 'cant_block', until: 'eot' });
+        if (hosts.length) { g.note(`    ${hosts.map(o => o.def.name).join(', ')} can't block this turn`); if (g.table) g.table.crossDirty = true; }
+        return hosts.length > 0;
+      }
       case 'kw_now': {
         e._kwNow = e._kwNow || rd.kws.map(k => Object.assign({}, e, { op: 'grant_keyword', keyword: k, rd: undefined, granted: undefined, duration: rd.lasting ? 'permanent' : 'eot', _kwNow: undefined }));   // (T286 rd.lasting: no duration words, 611.2a)
         let did = false;
@@ -18244,9 +18262,11 @@ function peek(g, e, ctx) {
       g.note(`    fateseal ${rd.n}: ${down.length} on the bottom of ${h.name}'s library, ${looked.length - down.length} on top`); return true;
     }
     case 'hand_random': {
-      const h = seats[0]; if (!h || !h.you.hand.length) return false;
-      if (rd.nX) {   // c5 (Nebuchadnezzar, read/reveal.js): X cards at random
-        const k = Math.max(0, Math.floor(F.quantity(g, e.n, ctx, 0) || 0)), pool = h.you.hand.slice(), cs = [];
+      // (T326 Fall, rd.nFixed: the target player was picked on the discard filed beside this reveal, the same sentence's player)
+      const pkF = rd.nFixed && ctx.tpPick ? [...ctx.tpPick.values()].find(p => p && (p.self || (p.opp && !p.opp.dead))) : null;
+      const h = pkF ? (pkF.self ? g : pkF.opp.game) : seats[0]; if (!h || !h.you.hand.length) return false;
+      if (rd.nX || rd.nFixed) {   // c5 (Nebuchadnezzar, read/reveal.js): X cards at random (T326 Fall: rd.nFixed, two)
+        const k = rd.nFixed ? rd.nFixed : Math.max(0, Math.floor(F.quantity(g, e.n, ctx, 0) || 0)), pool = h.you.hand.slice(), cs = [];
         while (cs.length < k && pool.length) cs.push(pool.splice(Math.floor(h.rng() * pool.length), 1)[0]);
         if (!cs.length) { g.note('    no cards revealed'); ctx.revealed = []; ctx.last = []; return false; }
         show(h, cs, 'hand'); ctx.last = cs.slice(); ctx.revealed = cs; return true;

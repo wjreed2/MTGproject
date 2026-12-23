@@ -853,6 +853,11 @@ function formOf(a, e, def) {
   // Game#combatPower, Table#blockLimit): "can attack this turn as though it didn't have defender" (Walking Wall), "assigns
   // combat damage equal to its toughness rather than its power" (Bill the Pony), "can block any number of creatures" /
   // "… up to two additional creatures this turn" (Give No Ground, Yare).
+  // T326 (Incite Hysteria): 'Radiance — Until end of turn, target creature and each other creature that shares a color with it gain "This
+  // creature can't block."': each of them can't block this turn (effects.js grant_ability 'cant_block_now'; the radiance copy reaches the others)
+  if (/^this creature can'?t block\.?$/i.test(quoted(text).trim()) && gr && gr.kind === 'static' && untilOf(e) === 'eot' && !e.condition && e.target && (e.target.n_targets === 1 || !!(e.target.object && e.target.object.among)) && sub.length === 1 && sub[0] && sub[0].op === 'restriction') {
+    try { Object.defineProperty(sub[0], 'rdBy', { value: 'grant_ability', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
+    return { form: 'cant_block_now' }; }
   { const ks = combatKws(text); if (ks && !(gr && gr.kind !== 'static') && untilOf(e) === 'eot' && !e.condition) return Object.assign({ form: 'kw_now', kws: ks }, lastingOf(e, a)); }
   // e3 (Prison Barricade: "If this creature was kicked, it enters with a +1/+1 counter on it and with "This creature can attack as
   // though it didn't have defender.""): the flag on itself as it enters, for as long as it stays (the kicked condition the counter's)

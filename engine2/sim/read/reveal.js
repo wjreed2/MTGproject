@@ -550,6 +550,9 @@ function classify(e, rd, w0, at, a, def) {
   if ((m = /^choose a card at random (?:in|from) (your|target player's|target opponent's|that player's) graveyard$/.exec(w))) return set('gy_random', { whose: WHOSE[m[1]], pub: true });
   // P45b: "Look at a card at random in target player's hand" (Urza's Bauble): only the looker sees it
   if ((m = /^look at a card at random in (target player's|target opponent's|that player's) hand$/.exec(w))) return set('hand_random', { whose: WHOSE[m[1]], pub: false });
+  // T326 (Rise // Fall's Fall): "Target player reveals two cards at random from their hand, then discards each nonland card revealed this way.":
+  // two at random (effects.js hand_random nFixed); the discard after it takes the nonland ones (read/discard.js nonland_revealed)
+  if (/^(?:target player )?reveals two cards at random from their hand$/.test(w) && e.target && e.target.who === 'target_player' && /^target player reveals two cards at random from their hand, then discards each nonland card revealed this way\.?$/.test(lc(a && a.text || '').trim())) return set('hand_random', { whose: 'aim', nFixed: 2, pub: true });
   // c5 (Nebuchadnezzar): "target opponent reveals X cards at random from their hand": X of them at random (effects.js hand_random n)
   if ((m = new RegExp('^(?:' + SUBJ_RE + ' )?reveals? x cards at random from (?:their|your) hand$').exec(w))) {
     const whose = m[1] ? SUBJ[m[1]] : 'you';

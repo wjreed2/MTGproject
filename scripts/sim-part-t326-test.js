@@ -34391,5 +34391,34 @@ row("an unenchanted artifact tapping does nothing", () => {
   m2.tapped = true; op.tappedNow(m2); H.settle();
   check('op unhurt', op.you.life === l0, [l0, op.you.life]);
 });
+console.log("Incite Hysteria: radiance, the target creature and each other creature sharing a colour with it can't block this turn");
+row("target op's Hill Giant: it and op's Gray Ogre (red) can't block; op's Grizzly Bears (green) still can; all fine next turn", () => {
+  const H = mk({ me: ['Hill Giant', 'Incite Hysteria'], op: ['Hill Giant', 'Gray Ogre', 'Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const op = H.G('op'); const hg = H.put('op:Hill Giant'), go = H.put('op:Gray Ogre'), gb = H.put('op:Grizzly Bears'); H.put('me:Incite Hysteria', 'hand'); H.settle();
+  const r = H.cast('me:Incite Hysteria', { keepTurn: true, pool: ['R', 'C', 'C'], aim: hg }); H.settle();
+  check('cast', !!r, [typeof r, H.log(/Hysteria|block/i, 6)]);
+  const cb = o => op.chars(o).keywords; const has = o => { const k = cb(o); return !!(k && (k.has ? k.has('cant_block') : k.cant_block)); };
+  check("Giant and Ogre can't block, Bears can", has(hg) && has(go) && !has(gb), [has(hg), has(go), has(gb), H.log(/block/i, 4)]);
+  H.turn('op');
+  check('next turn they can block again', !has(hg) && !has(go), [has(hg), has(go)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Rise // Fall: Rise returns a creature card from a graveyard and a creature to hands; Fall: target player reveals two at random and discards the nonland ones");
+row("Fall at op (hand: Hill Giant, Mountain): both revealed, Hill Giant discarded, Mountain kept", () => {
+  const H = mk({ me: ['Gray Ogre', 'Rise // Fall'], op: ['Hill Giant', 'Mountain'], op2: [] }, { ai: true, cards });
+  const op = H.G('op'); op.you.hand.length = 0; const hg = H.put('op:Hill Giant', 'hand'), mo = H.put('op:Mountain', 'hand'); H.put('me:Rise // Fall', 'hand'); H.settle();
+  const r = H.cast('me:Rise // Fall', { mode: 'back', pool: ['B', 'R'], keepTurn: true, aim: 'op' }); H.settle();
+  check('cast', !!r, [typeof r, H.log(/Fall|reveal|discard/i, 8)]);
+  check('Hill Giant discarded, Mountain still in hand', hg.zone === 'graveyard' && mo.zone === 'hand', [hg.zone, mo.zone, H.log(/reveal|discard/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Rise: my Gray Ogre back from my graveyard to hand and op's Hill Giant bounced", () => {
+  const H = mk({ me: ['Hill Giant', 'Rise // Fall', 'Gray Ogre'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const go = H.put('me:Gray Ogre', 'graveyard'); const hg = H.put('op:Hill Giant'); H.put('me:Rise // Fall', 'hand'); H.settle();
+  const r = H.cast('me:Rise // Fall', { pool: ['U', 'B'], keepTurn: true }); H.settle();
+  check('cast', !!r, [typeof r, H.log(/Rise|return|hand/i, 8)]);
+  check('Ogre in my hand, Giant in op\'s hand', go.zone === 'hand' && hg.zone === 'hand', [go.zone, hg.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
