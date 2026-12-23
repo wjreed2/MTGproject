@@ -824,6 +824,7 @@ class Game {
     if ((['flanking', 'bushido', 'rampage'].some(k => d.keywords.has(k) && !(k === 'rampage' && RKW.kw(d, 'rampage')))) && !BE.VERIFIED.has(d.frontName || d.name) && !BE.VERIFIED.has(name))
       this.skip(name, 'blocks / becomes blocked: not yet verified by a kernel scenario');
     for (const rec of d.statics) {
+      if (require('./read/draft').isRule(rec.a)) continue;   // e3e415 (Archdemon of Paliano, Cogwork Librarian, …): a draft paragraph (read/draft.js; CR 905)
       for (const e of rec.a.effects || []) {
         // P24: a granted ability is read once (read/grant_ability.js): given where its fields say, or logged.
         if (e.op === 'grant_ability') {
@@ -1320,6 +1321,11 @@ class Game {
     if (lk.length) return `${lk[0].o.def.name}: ${lk[0].l.moreLands ? 'you control more lands than ' + lk[0].s.name + ', so you' : lk[0].l.you ? 'you' : 'players'} can't play lands`;
     const b = (T.landBans || []).find(x => x.turn === T.turnId() && x.seat === this.seat); if (b) return `${b.src}: you can't play lands this turn`;
     return null;
+  }
+  /** t326 (Cornered Market, read/restriction.js no_land_perm_name): why this nonbasic land may not be played (a nontoken permanent of its name), or null. */
+  landNameBanWhy(obj) {
+    const T = this.table, lk = T && T.locked(this, 'no_land_perm_name'); if (!lk || !obj || !obj.def || /\bbasic\b/i.test(String(obj.def.typeLine || obj.def.type_line || '')) || (obj.def.supertypes && obj.def.supertypes.has && obj.def.supertypes.has('basic'))) return null;
+    const nm = obj.def.name; return T.games.some(h => !h.eliminated && h.bf.some(x => !x.isToken && !x.phasedOut && x.def && x.def.name === nm)) ? `${lk[0].o.def.name}: a nontoken permanent named ${nm} is on the battlefield` : null;
   }
   /** T326 (Experimental Frenzy): why this player may not play a land from their hand, or null. */
   handPlayBanWhy() { const T = this.table, lk = T && T.locked(this, 'no_hand_play'); if (lk) return `${lk[0].o.def.name}: you can't play lands from your hand`;
@@ -10205,6 +10211,7 @@ class Game {
     return true;
   }
   playLand(obj, opts) {
+    { const nb = this.landNameBanWhy(obj); if (nb) { this.note(`    ${obj.def.name} can't be played (${nb})`); return; } }   // t326 (Cornered Market)
     if (obj && obj.home && obj.home !== this && this.oppPlayOf(obj)) { const h = obj.home, z = obj.zone, p = this.borrow(h, obj, 'quiet'); if (!p) return; this.note(`    ${obj.def.name} from ${z === 'hand' ? h.name + "'s hand" : z === 'exile' ? h.name + "'s exile" : 'the top of ' + h.name + "'s library"}`); obj = p; }   // trip3 (Xanathar, Sen Triplets): played as this player's
     if (obj && obj.zone === 'exile' && obj.xwTopSrc && (obj.exiledWith || obj.viaExiledWith) === obj.xwTopSrc) this.shareTop(obj);   // trip3 (Share the Spoils)
     if (obj && obj.zone === 'exile' && obj.playOwnerDraws) this.ownerDrawsPlayed(obj);   // T326 (Apple of Eden: effects.js appleOp)

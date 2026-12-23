@@ -435,6 +435,7 @@ const PILE_ATTACK = /^at the beginning of combat on each opponent'?s turn, separ
 function read(e, a, def) {
   if (!e || e.op !== 'choose') return null;
   const w = words(e, a), key = w + '|' + lc(a && a.text) + '|' + (e.choice || '') + '|' + ((a && a.kind) || '');
+  if (require('./draft').isRule(a)) { e.rd = { key, form: 'by', by: 'draft' }; return e.rd; }   // e3e415 (Lore Seeker, Cogwork Librarian): a draft paragraph (read/draft.js)
   // T326 (Extirpate): "Choose target card in a graveyard other than a basic land card. Search its owner's graveyard, hand, and library
   // for all cards with the same name as that card and exile them.": Surgical Extraction's line, filed as a choice (effects.js choose
   // 'as_exile': exile's gy_target reading; read/search_library.js sameRef 'done')

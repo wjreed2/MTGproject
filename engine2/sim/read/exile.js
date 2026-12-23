@@ -114,6 +114,7 @@ const STORM_RUN = /^whenever a player casts a spell from their hand, that player
 function read(e, a, def, cl) {
   if (!e || e.op !== 'exile') return null;
   { const ga = require('./clauses').grantedAbility(e, a); if (ga) { a = ga; cl = undefined; } }   // T326 (Duelist's Flame): a granted quoted ability's own
+  if (require('./draft').isRule(a)) { e.rd = { key: 'by:draft', form: 'by', by: 'draft' }; return e.rd; }   // e3e415 (Volatile Chimera, Arcane Savant: "Before you shuffle your deck to start the game, … exile … you drafted …"): a draft paragraph (read/draft.js)
   // T195 (Everything Comes to Dust): "Exile all creatures except those that share a creature type with a creature that convoked
   // this spell": the exception the data left in the words only goes on the filter (filter.js reads it with the spell's
   // convokedWith; read/keyword.js convoke counts the line read)

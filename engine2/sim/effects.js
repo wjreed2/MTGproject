@@ -10865,6 +10865,7 @@ const OPS = {
       if (cs.length) g.note(`    puts ${cs.map(c => c.def.name).join(', ')} onto the battlefield`);
       return cs.length > 0;
     }
+    if (rd.form === 'by' && rd.by === 'draft') return false;   // e3e415 (Aether Searcher): the search found nothing (read/play_from_zone.js)
     if (rd.form === 'opp_hand_free') {   // t326 (Kuroki, Thief of Talents, read/play_from_zone.js): a spell from the target opponent's hand, cast by you free
       if (ctx.announcing) return false;
       const tp = ctx.tpNow || [...((ctx.tpPick && ctx.tpPick.values()) || [])].find(x => x && x.opp && !x.self) || null;   // (the draw's target opponent: "that player")

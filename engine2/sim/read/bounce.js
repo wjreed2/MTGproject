@@ -39,6 +39,9 @@ function read(e, a, def, cl) {
   // ability's effects are read again with the quoted words, read/grant_ability.js readGranted; Aethermage's Touch)
   // (e3 Waterspout Djinn: an "unless" payment read/sacrifice_forced.js marked after this was first read)
   if (e.rdBy === 'sacrifice_forced' && !(e.rd && e.rd.by === 'sacrifice_forced')) { e.rd = { key, form: 'by', by: e.rdBy }; return e.rd; }
+  // e3e415 (Bull Elephant: "sacrifice it unless you return two Forests you control to their owner's hand"): the data's sibling "optional:
+  // return two Forests you control to avoid the sacrifice" is the branch's "unless" payment (read/branch.js unless_pick; effects.js offers it)
+  if (/^optional: return [^.]+ to avoid the sacrifice\.?$/.test(own) && a && (a.effects || []).some(x => x && x !== e && x.op === 'branch' && x.condition && /^unless you return /i.test(String(x.condition.text || '').trim()) && require('./branch').read(x.condition).k === 'unless_pick')) { e.rd = { key, form: 'by', by: 'sacrifice_forced' }; return e.rd; }
   if (e.rd && (e.rd.key === key || (e.rd.form && (!own ? e.rd.form !== 'unread' : e.rd.own === own)))) return e.rd;
   if (e.rdBy === 'reveal' || e.rdBy === 'exile') { e.rd = { key, form: 'by', by: e.rdBy }; return e.rd; }   // (T326 'exile': Abstract Performance)   // P45b: read/reveal.js read these words as the reveal's
   if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {

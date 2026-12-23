@@ -8065,6 +8065,120 @@ row('Crashing Boars attacks: op (the defending player) chooses one of its untapp
   check('the Bears blocked: no damage to op, Bears dead', go.you.life === l && gb.zone !== 'battlefield', [l - go.you.life, gb.zone, blockers]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+row('Conspiracy draft paragraphs do nothing in a game (read/draft.js): Lore Seeker, Cogwork Spy, Whispergear Sneak, Cogwork Librarian and Agent of Acquisitions are cast as plain artifact creatures with no gaps', () => {
+  for (const [n, pool] of [['Lore Seeker', ['C', 'C']], ['Cogwork Spy', ['C', 'C', 'C']], ['Whispergear Sneak', ['C']], ['Cogwork Librarian', ['C', 'C', 'C', 'C']], ['Agent of Acquisitions', ['C', 'C']]]) {
+    const H = mk({ me: [n], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); H.settle();
+    H.cast('me:' + n, { pool }); H.settle();
+    const o = g.bf.find(x => x.def.name === n);
+    check(n + ' on the battlefield', !!o, H.log(new RegExp(n), 6));
+    if (n === 'Cogwork Spy') check('Cogwork Spy flies', !!o && g.chars(o).keywords.has('flying'), null);
+    check(n + ' no gaps', H.skips().length === 0, H.skips());
+  }
+});
+row('Archdemon of Paliano: a 5/4 flier; its draft paragraph (no looking at packs, turn it face down) does nothing in a game', () => {
+  const H = mk({ me: ['Archdemon of Paliano'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.settle();
+  H.cast('me:Archdemon of Paliano', { pool: ['B', 'B', 'C', 'C'] }); H.settle();
+  const o = g.bf.find(x => x.def.name === 'Archdemon of Paliano');
+  check('5/4 flier, face up', !!o && g.chars(o).power === 5 && g.chars(o).toughness === 4 && g.chars(o).keywords.has('flying') && !o.faceDown, o && [g.chars(o).power, g.chars(o).toughness]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Spire Phantasm: no name was guessed in a draft, so its enters trigger draws no card', () => {
+  const H = mk({ me: ['Spire Phantasm', 'Island', 'Island', 'Island'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.settle();
+  const hand = g.you.hand.length, lib = g.you.library.length;
+  H.cast('me:Spire Phantasm', { pool: ['U', 'U', 'C', 'C'] }); H.settle();
+  const o = g.bf.find(x => x.def.name === 'Spire Phantasm');
+  check('on the battlefield, flying', !!o && g.chars(o).keywords.has('flying'), null);
+  check('no card drawn', g.you.library.length === lib - 1 && g.you.hand.length === hand, [hand, g.you.hand.length, lib, g.you.library.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Regicide: no colour was chosen as it was drafted, so no creature is a legal target: it can\'t destroy op\'s Grizzly Bears', () => {
+  const H = mk({ me: ['Regicide'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('op:Grizzly Bears'); H.settle();
+  H.cast('me:Regicide', { aim: 'op:Grizzly Bears', pool: ['B'] }); H.settle();
+  check('Grizzly Bears still on the battlefield', H.G('op').bf.some(x => x.def.name === 'Grizzly Bears'), H.log(/Regicide|Bears/, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Smuggler Captain and Aether Searcher: no name was noted in a draft, so the enters search finds nothing (hand and library unchanged, nothing cast)', () => {
+  for (const [n, pool] of [['Smuggler Captain', ['B', 'C', 'C', 'C']], ['Aether Searcher', ['C', 'C', 'C', 'C', 'C', 'C', 'C']]]) {
+    const H = mk({ me: [n, 'Grizzly Bears', 'Hill Giant', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); H.settle();
+    const hand = g.you.hand.length, lib = g.you.library.length;
+    H.cast('me:' + n, { pool }); H.settle();
+    check(n + ' on the battlefield', g.bf.some(x => x.def.name === n), null);
+    check(n + ': nothing found', g.you.hand.length === hand && g.you.library.length === lib - 1 && g.bf.length === 1, [hand, g.you.hand.length, lib, g.you.library.length, g.bf.map(x => x.def.name)]);
+    check(n + ' no gaps', H.skips().length === 0, H.skips());
+  }
+});
+row('Paliano Vanguard: no creature type was noted, so my other creatures don\'t get +1/+1; Animus of Predation: nothing was removed from the draft, so it has none of its keywords', () => {
+  const H = mk({ me: ['Paliano Vanguard', 'Grizzly Bears', 'Animus of Predation'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const v = H.put('me:Paliano Vanguard'), b = H.put('me:Grizzly Bears'), an = H.put('me:Animus of Predation'); H.settle();
+  check('Bears 2/2, Vanguard 2/2', g.chars(b).power === 2 && g.chars(b).toughness === 2 && g.chars(v).power === 2, [g.chars(b).power, g.chars(b).toughness]);
+  const kws = ['flying', 'first strike', 'double strike', 'deathtouch', 'haste', 'hexproof', 'indestructible', 'lifelink', 'menace', 'reach', 'vigilance'];
+  check('Animus has no keywords', kws.every(k => !g.chars(an).keywords.has(k)), [...g.chars(an).keywords.keys()]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Custodi Peacekeeper: the highest number noted is 0: {W}, {T} taps op\'s 0-power Ornithopter but can\'t tap Grizzly Bears', () => {
+  const H = mk({ me: ['Custodi Peacekeeper'], op: ['Ornithopter', 'Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const c = H.put('me:Custodi Peacekeeper'); const orn = H.put('op:Ornithopter'), bears = H.put('op:Grizzly Bears'); H.settle();
+  c.sick = false;
+  const r0 = H.activate('me:Custodi Peacekeeper', 0, { aim: 'op:Grizzly Bears', pool: ['W'], keepTurn: true }); H.settle();
+  check('Bears untapped', !bears.tapped, [r0, H.log(/Custodi|tap/, 5)]);
+  c.tapped = false;
+  H.activate('me:Custodi Peacekeeper', 0, { aim: 'op:Ornithopter', pool: ['W'], keepTurn: true }); H.settle();
+  check('Ornithopter tapped', orn.tapped, H.log(/Custodi|Ornithopter/, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Cogwork Tracker: attacks each combat if able (no player was noted, so any player)', () => {
+  const H = mk({ me: ['Cogwork Tracker'], op: ['Hill Giant', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const t = H.put('me:Cogwork Tracker'); t.sick = false; for (const o of [H.put('op:Hill Giant'), H.put('op:Hill Giant')]) o.sick = false; H.settle();
+  H.turn('me', {});
+  check('it attacked though no attack was scripted', H.log(/Cogwork Tracker/, 20).some(l => /attack/i.test(l)) || t.tapped || t.zone !== 'battlefield', H.log(/Tracker|attack/i, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Cogwork Grinder and Pyretic Hunter: nothing was removed or noted, so each enters with no +1/+1 counters and dies as a 0/0', () => {
+  for (const [n, pool] of [['Cogwork Grinder', ['C', 'C', 'C', 'C', 'C', 'C']], ['Pyretic Hunter', ['R', 'C', 'C', 'C', 'C']]]) {
+    const H = mk({ me: [n], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); H.settle();
+    H.cast('me:' + n, { pool }); H.settle();
+    check(n + ' in the graveyard', !g.bf.some(x => x.def.name === n) && g.you.graveyard.some(x => x.def.name === n), H.log(new RegExp(n), 6));
+    check(n + ' no gaps', H.skips().length === 0, H.skips());
+  }
+});
+row('Volatile Chimera: no card was exiled with it, so {1}{R} leaves it itself; Caller of the Untamed: {X}, {T} makes no token; Arcane Savant: its enters copy finds no card', () => {
+  const H = mk({ me: ['Volatile Chimera', 'Caller of the Untamed', 'Arcane Savant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const vc = H.put('me:Volatile Chimera'), ca = H.put('me:Caller of the Untamed'); H.settle();
+  vc.sick = false; ca.sick = false;
+  H.activate('me:Volatile Chimera', 0, { pool: ['R', 'C'], keepTurn: true }); H.settle();
+  check('Chimera still a 3/2 Volatile Chimera', vc.zone === 'battlefield' && g.chars(vc).power === 3 && g.chars(vc).toughness === 2 && !vc.copyOf, [g.chars(vc).power, vc.copyOf]);
+  const n0 = g.bf.length;
+  H.activate('me:Caller of the Untamed', 0, { pool: ['C'], keepTurn: true }); H.settle();
+  check('no token', g.bf.length === n0 && !g.bf.some(x => x.token), g.bf.map(x => x.def.name));
+  const hand = g.you.hand.length;
+  H.cast('me:Arcane Savant', { pool: ['U', 'U', 'C', 'C', 'C'] }); H.settle();
+  check('Savant on the battlefield, nothing else cast', g.bf.some(x => x.def.name === 'Arcane Savant') && g.bf.length === n0 + 1 && g.you.hand.length === hand, g.bf.map(x => x.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Garbage Fire: the highest number noted is 0, so it deals no damage to op\'s Grizzly Bears', () => {
+  const H = mk({ me: ['Garbage Fire'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const b = H.put('op:Grizzly Bears'); H.settle();
+  H.cast('me:Garbage Fire', { aim: 'op:Grizzly Bears', pool: ['R', 'C', 'C'] }); H.settle();
+  check('Bears alive, no damage', b.zone === 'battlefield' && !(b.damage > 0), [b.zone, b.damage]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Bull Elephant: with two Forests I return them both to my hand and keep it; with one Forest it is sacrificed', () => {
+  const H = mk({ me: ['Bull Elephant', 'Forest', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Forest'); H.put('me:Forest'); g.pilot.playLand = () => null; H.settle();
+  H.cast('me:Bull Elephant', { pool: ['G', 'C', 'C', 'C'] }); H.settle();
+  check('Elephant kept, Forests in hand', g.bf.some(x => x.def.name === 'Bull Elephant') && !g.bf.some(x => x.def.name === 'Forest') && g.you.hand.filter(x => x.def.name === 'Forest').length === 2, [g.bf.map(x => x.def.name), g.you.hand.map(x => x.def.name)]);
+  const H2 = mk({ me: ['Bull Elephant', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g2 = H2.G('me'); H2.put('me:Forest'); g2.pilot.playLand = () => null; H2.settle();
+  H2.cast('me:Bull Elephant', { pool: ['G', 'C', 'C', 'C'] }); H2.settle();
+  check('one Forest: Elephant sacrificed, Forest stays', !g2.bf.some(x => x.def.name === 'Bull Elephant') && g2.you.graveyard.some(x => x.def.name === 'Bull Elephant') && g2.bf.some(x => x.def.name === 'Forest'), [g2.bf.map(x => x.def.name), g2.you.graveyard.map(x => x.def.name)]);
+  check('no gaps', H.skips().length === 0 && H2.skips().length === 0, H.skips().concat(H2.skips()));
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

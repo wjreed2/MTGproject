@@ -310,6 +310,10 @@ const LOCKS = [
   // P54d: "Players can't play lands." (Worms of the Earth, Territorial Dispute), "You can't play lands." (Aggressive Mining):
   // Game#landBanWhy (no land play; the person is refused with the card's name).
   [/(?:^|\n|\. )players can'?t play lands\.?(?:$|\n)/i, () => ({ kind: 'no_land', all: true })],
+  // t326 (Cornered Market): "Players can't cast spells with the same name as a nontoken permanent." (Table#cantCastWhy) / "Players can't play
+  // nonbasic lands with the same name as a nontoken permanent." (Game#landNameBanWhy): any player's nontoken permanent of that name
+  [/(?:^|\n|\. )players can'?t cast spells with the same name as a nontoken permanent\.?(?:$|\n)/i, () => ({ kind: 'no_cast_perm_name', all: true })],
+  [/(?:^|\n|\. )players can'?t play nonbasic lands with the same name as a nontoken permanent\.?(?:$|\n)/i, () => ({ kind: 'no_land_perm_name', all: true })],
   // T326 (Mana Maze): "Players can't cast spells that share a color with the spell most recently cast this turn." (Table#lastCast)
   [/(?:^|\n|\. )players can'?t cast spells that share a colou?r with the spell most recently cast this turn\.?(?:$|\n)/i, () => ({ kind: 'no_cast_recent_colour', all: true })],
   // T326 (Ward of Bones): "Each opponent who controls more lands than you can't play lands." (Game#landBanWhy: counted as they
@@ -1119,6 +1123,7 @@ function read(e, a, def, where) {
   if (!e || e.op !== 'restriction') return null;
   let at = String((a && a.text) || ''), key = (e.text || '') + '|' + at + '|' + (e.restriction_kind || '') + '|' + (where || '');
   if (e.rd && e.rd.key === key) return e.rd;
+  if (require('./draft').isRule(a)) { e.rd = { key, k: 'other', form: 'by', by: 'draft', kws: null, st: null, binds: 'you', dur: 'once', subject: { anaphor: false, theirs: false, textTheirs: false } }; return e.rd; }   // e3e415 (Archdemon of Paliano, Agent of Acquisitions): a draft paragraph (read/draft.js)
   // T158: "Any player may activate this ability" is who may activate it (read/any_activate.js, Game#activatable), not part of
   // what the ability does: the sentence is read without it.
   if (AA_SENT.test(e.text || '') || AA_SENT.test(at)) { e = Object.assign({}, e, { text: String(e.text || '').replace(AA_SENT, '').trim() }); at = at.replace(AA_SENT, '').trim(); }
@@ -1519,6 +1524,7 @@ function selfStaticRead(text, def) {
   if ((def && def.restrictions || []).some(r => r && lc(r.text).trim() === lc(text).trim())) return true;
   // e2 (Jeska, Thrice Reborn: "Jeska, Thrice Reborn can be your commander." with no effects): a deck-building rule (DECK_RULE), nothing in play
   if (DECK_RULE.test(t)) return true;
+  if (DRAFT_EFF.test(t)) return true;   // e3e415 (Agent of Acquisitions: "Draft this card face up." with no effects): a draft rule, nothing in play
   if (/^(?:~|this creature) can'?t be blocked$/.test(t)) return !!rdr(def).unblockableSelf;
   if (/^(?:this spell|~) can'?t be countered$/.test(t)) return !!rdr(def).uncounterable;
   // T326 day A (Shimmerdrift Vale): "As this land enters, choose a color." on a line of its own: cards.js drops the line and
@@ -2486,6 +2492,9 @@ function cardRead(r, def) {
   // T326 (Mana Cache): "Any player may activate this ability but only during their turn before the end step." filed as other, about the
   // card's mana ability (read/any_activate.js manaOf; Game#sources)
   if (k === 'other' && /^any player may activate this ability but only during their turn before the end step\.?$/i.test(String(r.text || '').trim()) && require('./any_activate').manaOf(def)) { const rd = { key, k, form: 'by', by: 'any_activate' }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; }
+  // e3e415 (Cogwork Tracker): "This creature attacks a player you noted for cards named ~ each combat if able.": no player was noted in a
+  // draft (read/draft.js), so only its other entry, "This creature attacks each combat if able.", binds it
+  if (k === 'must_attack' && require('./draft').noted(r.text) && /\battacks a player you noted for cards named [^.]+ each combat if able\.?$/i.test(String(r.text || '').trim())) { const rd = { key, k, form: 'by', by: 'draft' }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; }
   // T214: "You may cast this card from your graveyard, but not from anywhere else." (Haakon): the graveyard cast is read/cost.js
   // castSelf's; this entry forbids every other zone (Game#castable 'only_from')
   if (/^you may cast this card from your graveyard, but not from anywhere else\.?$/i.test(String(r.text || '').trim())) { const rd = { key, k, form: 'only_from', zones: ['graveyard'] }; Object.defineProperty(r, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); return rd; }
