@@ -85,7 +85,7 @@ function clauses(text) {
   const re = /\b(draws?)\b/gi; let m;
   while ((m = re.exec(t))) {
     const after = t.slice(m.index + m[0].length, m.index + m[0].length + 90), before = t.slice(Math.max(0, m.index - 120), m.index);
-    if (/^\s+step\b/i.test(after) || /\b(?:would|could|you'?ve|they'?ve|first|second|third|cards? you|have you|has|had|can'?t|cannot|didn'?t)\s*$/i.test(before)) continue;
+    if (/^\s+step\b/i.test(after) || (/\b(?:would|could|you'?ve|they'?ve|first|second|third|cards? you|have you|has|had|can'?t|cannot|didn'?t)\s*$/i.test(before) && !/\bmay have you\s*$/i.test(before))) continue;   // (e3e415 Tell Me What You See: "target opponent may have you draw a card" is a draw)
     if (/^\s+(?:more than|no cards)\b/i.test(after)) continue;
     const b = before.split(/[.;:•\n|]|\bthen\b|\binstead\b/i).pop();
     const end = after.search(/[.;•\n]|,\s*then\b|\bthen\b|, and\b(?! lose)/i);
@@ -238,7 +238,9 @@ function read(e, a, def, where, cl, bw, effs) {
   // controller chooses one as it resolves (pilot chooseCreatures 'stat_toxic'), the count its Game#toxicTotal (effects.js drawCount)
   // c5 (Baleful Stare): "Target opponent reveals their hand. You draw a card for each Mountain and red card in it.": each card in the
   // revealed hand that is a Mountain or is red, counted once (effects.js drawCount rd.mtnRed: the reveal's target player, ctx.tpNow)
-  if ((t === '' || t === 'you draw a card for each mountain and red card in it') && /^target opponent reveals their hand\. you draw a card for each mountain and red card in it\.?$/.test(lc(at).trim())) { rd.who = 'you'; rd.mtnRed = true; return rd; }
+  // (c5: Withering Gaze, "each Forest and green card in it": rd.mtnRed holds the land and colour, ['forest', 'G'])
+  { const bs = /^target opponent reveals their hand\. you draw a card for each (mountain and red|forest and green) card in it\.?$/.exec(lc(at).trim());
+    if (bs && (t === '' || t === 'you draw a card for each ' + bs[1] + ' card in it')) { rd.who = 'you'; rd.mtnRed = bs[1] === 'forest and green' ? ['forest', 'G'] : true; return rd; } }
   if (t === 'choose a creature you control, then draw cards equal to its total toxic value') { rd.who = 'you'; rd.chooseToxic = true; return rd; }
   // T326 (Pain's Reward): "… The high bidder loses life equal to the high bid and draws four cards.": the high bidder of the auction
   // the lose_life before it ran (read/lose_life.js 'bid_any', effects.js ctx.bidWinner)

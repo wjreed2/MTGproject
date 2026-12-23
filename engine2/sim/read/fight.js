@@ -96,6 +96,9 @@ function readWords(s) {
   // T326 (Strax, Sontaran Nurse): "Choose a player at random. When you do, ~ fights another target creature that player controls."
   // (the player is chosen as it resolves, then the reflexive trigger's target among that player's creatures: effects.js)
   if (/^choose a player at random\. when you do, (?:~|this creature) fights another target creature that player controls$/.test(s)) return { who: 'self', mutual: 'fight', may: false, vs: 'random_player', upTo: false };
+  /* c5c34c (Dissension in the Ranks): "Target blocking creature fights another target blocking creature.": two creatures blocking now,
+     anyone's (effects.js fight bothBlocking) */
+  if (/^target blocking creature fights another target blocking creature$/.test(s)) return { who: 'target_any', mutual: 'fight', may: false, vs: 'other', upTo: false, bothBlocking: true };
   if (!(m = /^(.+?) fights? (.+)$/.exec(s))) return null;
   const head = m[1], v = vsOf(m[2]);
   if (!v) return null;
@@ -128,6 +131,9 @@ function readThose(s, a) {
   // each other.": you choose an opponent, that player chooses the second target among their creatures; the fight taps both (the taps
   // are read as the fight's, read/tap.js)
   if (/^tap target creature you control and target creature of an opponent's choice they control\. those creatures fight each other\.$/.test(lc(a && a.text).replace(/^\{[^:]*: /, ''))) return { who: 'target_own', mutual: 'fight', may: false, those: true, vs: 'opp_choice', tapBoth: true, upTo: false };
+  // T326 (Rivals' Duel): "Choose two target creatures that share no creature types. Those creatures fight each other.": any two
+  // creatures, the second sharing no creature type with the first (effects.js fight rd.noShare)
+  if (/^choose two target creatures that share no creature types\. those creatures fight each other\.?/.test(lc(a && a.text))) return { who: 'target_any', vs: 'other', mutual: 'fight', may: false, noShare: true, upTo: false };
   const m = /^choose target ((?:[a-z]+ )*?)creature you control and (target creature (?:you don'?t control|an opponent controls))\./.exec(lc(a && a.text).replace(/^[a-z' ]+ \u2014 /, ''));   // (T326: an ability word first, "Coven — ")
   if (!m) return null;
   // the other effects must be ones that are known to act on the fight's own target as "the creature you control" (pump,
@@ -145,6 +151,13 @@ function read(e, a, def) {
   const s = wordsOf(e, a, def);
   const key = s + '|' + ((def && def.name) || '');
   if (e.rd && e.rd.key === key) return e.rd;
+  /* c5c34c (T'Pring, Never Parted): "choose another target creature you control and target creature an opponent controls. You may have the
+     chosen creatures fight each other. Whenever a creature that fought this way dies this turn, you draw a card.": the fight with its second
+     target (vs 'opp'), optional; each fighter that dies this turn draws a card (effects.js fight rd.diesDraw); the data's second fight and
+     the draw are its words */
+  if (/^choose another target creature you control and target creature an opponent controls\. you may have the chosen creatures fight each other$/.test(lc(s || '').trim().replace(/\.$/, '')) && /\bwhenever a creature that fought this way dies this turn, you draw a card\.?$/.test(lc(a && a.text).trim())) {
+    for (const x of (a.effects || [])) if (x && x !== e && (x.op === 'fight' || (x.op === 'draw' && x.condition && /^whenever a creature that fought this way dies this turn$/i.test(String(x.condition.text || '').trim())))) try { Object.defineProperty(x, 'rdBy', { value: 'fight', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ }
+    const rd = { who: 'target_own', mutual: 'fight', may: true, otherOwn: true, vs: 'opp', upTo: false, diesDraw: true, key }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   // T175: "Each of those tokens fights a different one of those creatures" (Ezuri's Predation): read/repeat_for_each.js
   // 'token_fight_each' makes the tokens and the fights (OPS.repeat_for_each); this fight is never run on its own
   // T326 batch K (Grim Contest): "Choose target creature you control and target creature an opponent controls. Each of those creatures
@@ -153,6 +166,9 @@ function read(e, a, def) {
   // T326 (Hans Eriksson; cards.js thisWayFight): "When you do, it fights ~": the creature just put onto the battlefield fights this one
   // (no target: effects.js fight vs 'self')
   if (/^it fights ~$/.test(lc(s || '').trim()) && e.condition && /^when you do$/i.test(String(e.condition.text || '').trim())) { const rd = { who: 'it', vs: 'self', mutual: 'fight', may: false, key }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
+  // e3 (Skophos Maze-Warden): "Whenever another creature becomes the target of …, you may have this creature fight that creature.": the
+  // event's creature (no target: effects.js fight vs 'evt')
+  if (/^you may have (?:this creature|~) fight that creature$/.test(lc(s || '').trim()) && a && a.trigger && a.trigger.event === 'becomes_target' && /^whenever another creature becomes the target of /i.test(String(a.text || '').trim())) { const rd = { who: 'self', vs: 'evt', mutual: 'fight', may: true, key }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   // trip3 (Grothama, All-Devouring): 'Other creatures have "Whenever this creature attacks, you may have it fight <Grothama>."': the
   // holder fights the creature that grants the ability (no target: effects.js fight vs 'grantor', ctx.grantor)
   if (e.target && e.target.object && /\bfight the granting creature$/.test(lc(e.target.object.text || '')) && /^(?:whenever this creature attacks, )?you may have it fight [^.]+$/.test(lc(s || '').trim())) { const rd = { who: 'self', vs: 'grantor', mutual: 'fight', may: true, key }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
@@ -160,6 +176,9 @@ function read(e, a, def) {
   // player controls. If you do, that creature deals damage equal to its power to this creature.": each deals damage equal to its power
   // to the other (no fight by name, 701.14; effects.js fight mutual 'mutual'), optional
   if (/^you may have it deal damage equal to its power to target creature defending player controls\. if you do, that creature deals damage equal to its power to this creature\.?$/.test(lc(s || '').trim()) && a && a.trigger && a.trigger.event === 'attack') { const rd = { who: 'self', vs: 'defending', upTo: false, mutual: 'mutual', may: true, stat: 'power', key }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
+  // c5 (Scab-Clan Giant): "When this creature enters, it fights target creature an opponent controls chosen at random.": the target is
+  // picked at random among the legal ones (effects.js fight rd.random)
+  if (/^when this creature enters, it fights target creature an opponent controls chosen at random\.?$/.test(lc(s || '').trim()) && a && a.trigger && a.trigger.event === 'etb') { const rd = Object.assign(readWords('it fights target creature an opponent controls'), { random: true, key }); Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   const gc = /^choose target creature you control and (target creature (?:you don'?t control|an opponent controls))\. each of those creatures deals damage equal to its (toughness|power) to the other\.?$/.exec(lc(s || '').trim());
   const gcA = !e.text && /^choose target creature you control and target creature (?:you don'?t control|an opponent controls)\. each of those creatures deals damage equal to its (?:toughness|power) to the other\.?$/.test(lc(a && a.text).trim());
   const rd = gcA ? { form: 'by', by: 'fight' } : gc && vsOf(gc[1]) ? Object.assign({ who: 'target_own', mutual: 'mutual', may: false, stat: gc[2] }, vsOf(gc[1])) : /^each of those tokens fights a different one of those creatures$/.test(s || '') ? { form: 'by', by: 'repeat_for_each' } : (s && (readWords(s) || readThose(s, a))) || { unread: s || lc(a && a.text) || '(no words)' };

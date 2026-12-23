@@ -609,10 +609,9 @@
   },
   {
    "card": "Time and Tide",
-   "variation": "unread: a tail",
+   "variation": "read (t326: read/phase_out.js swap, played in sim-part-t326-test.js)",
    "text": "",
-   "steps": [],
-   "unreadOk": true
+   "steps": []
   },
   {
    "card": "The Pandorica",
@@ -646,10 +645,9 @@
   },
   {
    "card": "Temporal Firestorm",
-   "variation": "unread: a tail",
+   "variation": "c5c34c: up to X chosen, X the times it was kicked; play row in sim-part-c5-test.js",
    "text": "",
-   "steps": [],
-   "unreadOk": true
+   "steps": []
   }
  ]
 }

@@ -35,6 +35,9 @@ function read(e, a, def, where) {
   if (/^the player who revealed the fewest items then loses half their life, rounded up\. if two or more players are tied for fewest, each loses half their life, rounded up\.?$/.test(lc(e.text || '').trim()) && (!e.condition || /^the player who revealed the fewest items \(or all tied for fewest\)$/i.test(String(e.condition.text || '').trim()))) { rd.form = 'items_fewest'; rd.who = 'each'; rd.condRead = true; return rd; }
   if (/^you and target spell'?s controller bid life\. you start the bidding with a bid of 1\. in turn order, each player may top the high bid\. the bidding ends if the high bid stands\. the high bidder loses life equal to the high bid\.?$/.test(lc(e.text || '').trim())) { rd.form = 'bid_life'; return rd; }
   if (/^any player may pay half their life, rounded up\.?$/.test(lc(e.text).trim())) { rd.form = 'any_pay_half'; rd.who = 'any'; return rd; }
+  // t326 (Menacing Ogre): "each player secretly chooses a number. Then those numbers are revealed. Each player with the highest number loses
+  // that much life.": a secret bid (effects.js bidOp, ctx.bids), then each highest bidder loses their number (effects.js lifeOp 'bid_high')
+  if (/^each player secretly chooses a number\. then those numbers are revealed\. each player with the highest number loses that much life\.?$/.test(lc(e.text).trim())) { rd.form = 'bid_high'; rd.who = 'all'; return rd; }
   // e2 (Yurlok of Scorch Thrash): "A player losing unspent mana causes that player to lose that much life." (a standing rule: Game#manaLost,
   // as steps and phases end and as an effect empties a pool, Power Sink)
   if (/^a player losing unspent mana causes that player to lose that much life\.?$/.test(lc(at || '').trim())) { rd.form = 'mana_loss'; rd.who = 'that'; rd.condRead = true; return rd; }
@@ -48,6 +51,10 @@ function read(e, a, def, where) {
     // T326 (Phyrexian Processor): "As this artifact enters, pay any amount of life.": its controller names it as it enters (614.12),
     // effects.js any_amount keeps it on the permanent (obj.enterLifePaid, read/amount.js enterLifePaid); read/replacement.js runs it
     if (/^as (?:this (?:artifact|creature|permanent)|~) enters, pay any amount of life\.?$/.test(lc(at).trim())) { rd.form = 'any_amount'; rd.entering = true; return rd; }
+    // e3e415 (Nameless Race): "… pay any amount of life. The amount you pay can't be more than the total number of white nontoken permanents
+    // your opponents control plus the total number of white cards in their graveyards.": the same, at most that many (effects.js capCol)
+    { const cm = /^as (?:this (?:artifact|creature|permanent)|~) enters, pay any amount of life\. the amount you pay can'?t be more than the total number of (white|blue|black|red|green) nontoken permanents your opponents control plus the total number of \1 cards in their graveyards\.?$/.exec(lc(at).trim());
+      if (cm) { rd.form = 'any_amount'; rd.entering = true; rd.capCol = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[cm[1]]; return rd; } }
     // T326 (Lich): "As this enchantment enters, you lose life equal to your life total.": run as it enters (read/replacement.js
     // enters_lose_all); effects.js lose_all takes the whole total (nothing when it is 0 or less: 107.1b)
     if (/^as (?:this (?:enchantment|artifact|creature|permanent)|~) enters, you lose life equal to your life total\.?$/.test(lc(at).trim())) { rd.form = 'lose_all'; rd.entering = true; return rd; }
@@ -144,6 +151,9 @@ function read(e, a, def, where) {
   // T118: "At the beginning of each opponent's upkeep, if that player has one or fewer cards in hand, they lose 2 life" (Bandit's
   // Talent): "they" is the player whose turn / event fired it (603.2), not every opponent (the data's each_opponent: both lost)
   if (rd.who === 'opps' && !e.text && /^(?:then )?(?:they|that player|he or she) loses?\b/.test(String(w).trim()) && a && a.trigger && /^(?:opponent|each_opponent|any)$/.test(String(a.trigger.controller_scope || ''))) rd.who = 'that';
+  // e3e415 (Rix Maadi Guildmage): "Target player who lost life this turn loses 1 life.": the data's condition is the target's own
+  // qualifier, only a player who lost life this turn may be targeted (effects.js chosenPlayer lostOnly)
+  if (rd.who === 'aim' && /^target player who lost life this turn\.?$/i.test(String((e && e.condition && e.condition.text) || '').trim())) { rd.lostOnly = true; rd.condRead = true; }
   const p = G.partOfLife(f, at) || G.partOfLife(w, at); if (p) { if (p.unread) { rd.unread = p.unread; return rd; } Object.assign(rd, p); }
   // T27: "… loses 3 life unless that player sacrifices a nonland permanent of their choice or discards a card" (Perforating
   // Artist, Starseer Mentor, Torment of Scarabs): either way out, the player who would lose the life chooses (Table#punishInstead).
@@ -201,6 +211,9 @@ function read(e, a, def, where) {
     // T326 (Creeping Dread): "Each opponent who discarded a card that shares a card type with the card you discarded loses 3 life":
     // the discard before it records ctx.discardedBy (your card and theirs)
     else if (/\beach opponent who discarded a card that shares a card type with the card you discarded loses\b/.test(w)) rd.oppIf = { discShareYours: true };
+    // e3e415 (Grim Reminder): "Search your library for a nonland card and reveal it. Each opponent who cast a spell this turn with the
+    // same name as that card loses 6 life.": the card the search revealed (ctx.revealed), a spell of that name cast this turn (Game castTid)
+    else if (/\beach opponent who cast a spell this turn with the same name as that card\b/.test(w) || /^each opponent who cast a spell this turn with the same name as that card\.?$/.test(lc(e.condition && e.condition.text).trim())) rd.oppIf = { castFoundName: true };
     if (rd.oppIf) { rd.condRead = true; return rd; }   // the effect's own condition is this one (lifeOp judges it per player)
   }
   // "each opponent who doesn't loses 2 life", "the attacking player loses 1 life", "high bidder", "they each"

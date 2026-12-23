@@ -1245,6 +1245,9 @@ function ownRecord(def, a) {
   // c5 (Blitzwing, Cruel Tormentor): the data's static copy of the read "More Than Meets the Eye {cost}" line (Game#castable 'mtmte' casts it)
   if (def && a && a.kind === 'static' && /^more than meets the eye\b/i.test(String(a.text || '').trim()) && def.keywords && def.keywords.has && def.keywords.has('more than meets the eye') && kw(def, 'more than meets the eye')) return true;
   if (def && def.keywords && def.keywords.has && def.keywords.has('craft') && craftOwnRecord(a)) return true;
+  // c5c34c (Vital Surge): the data's spelled-out splice line ("Splice onto Arcane {1}{G}" as a play_from_zone): the keyword's
+  // (cards.js def.splice; Game#castable offers it as an Arcane spell is cast)
+  if (def && a && a.kind === 'static' && def.splice && /^splice onto (?:arcane|instant or sorcery)\b/i.test(String(a.text || '').trim()) && (a.effects || []).every(x => x && x.op === 'play_from_zone')) return true;
   if (module.exports.eternalizeOwnRecord(def, a) || module.exports.replicateOwnRecord(def, a) || (module.exports.fuseOwnRecord(a) && !!kw(def, 'fuse'))) return true;   // K6   // K6: the data's spelled-out eternalize (Game#graveyardKeywordOptions runs the keyword's)
   // K6b: the data's spelled-out 'Start your engines!' (speed starts at 1 / goes up): Game#_entered and Game#damageOpp run the keyword's
   if (a && /^start your engines!?\s*(\([^)]*\))?\s*$/i.test(String(a.text || '').trim()) && def && def.keywords && def.keywords.has && def.keywords.has('start your engines!') && kw(def, 'start your engines!')) return true;
@@ -2053,6 +2056,10 @@ SPECIAL.regenerate = (def) => {
     // self_regen, read/amount.js self_regen_n): no regeneration of its own
     if (!REGEN_WORD.test(t.replace(/\b(?:it|this creature) regenerated this turn\b/gi, ' '))) continue;
     if (a.rdRep && a.rdRep.form === 'regen_auto') { n++; continue; }
+    // t326 (Skeletonize, Drudge Spell): the regeneration is the token's own ("a … Skeleton creature token with \"{B}: Regenerate this token.\""):
+    // read when the token is built with that ability (cards.js tokenDef: no unmodelled text) and the card's own words name it nowhere else
+    { const toks = regenEffects(a.effects, []).filter(e => e.op === 'create_token' && e.token && /\bregenerate this token\b/i.test(String(e.token.abilities_text || '')));
+      if (toks.length && !REGEN_WORD.test(t.replace(/"[^"]*"/g, ' ')) && toks.every(e => { try { const d = require('../cards').tokenDef(e.token); return !d.unmodelledText && (d.activated || []).some(r => (r.a.effects || []).some(x => x.op === 'regenerate')); } catch (_) { return false; } })) { n++; continue; } }
     const vs = regenEffects(a.effects, []).map(e => regenRead(e, a, def)).filter(Boolean);
     if (vs.includes('no') || !vs.includes('yes')) return { unread: t.replace(/\s+/g, ' ').trim().slice(0, 160) };
     n++;
@@ -2360,6 +2367,9 @@ function kwActLines(name) {
       if (name === 'collect evidence') {
         const optEv = (def.additional || []).some(ac => { const r = require('./cost').additional(ac, def); return r && r.kind === 'opt_kw' && r.act === 'evidence'; });
         if (optEv && /^as an additional cost to cast this spell, you may collect evidence \d+\.?$/.test(t)) continue;
+        // e3e415 (Bite Down on Crime): "… you may collect evidence 6. This spell costs {2} less to cast if evidence was collected.": the cut
+        // is its static cost_reduction's, planned with the evidence (Game#castable obj.evPlan)
+        if (optEv && /^as an additional cost to cast this spell, you may collect evidence \d+\. this spell costs \{\d+\} less to cast if evidence was collected\.?$/.test(t.replace(/\s*\([^)]*\)\s*$/, ''))) continue;
         if (/^bestow\s*—\s*(?:\{[^}]+\})+, collect evidence \d+\.?(?: \([^)]*\))?$/.test(t) && (def.alternative || []).some(a => a && a.name === 'bestow' && /, collect evidence \d+/i.test(String(a.text || '')))) continue;   // c5c34c (Detective's Phoenix): the bestow cost's
         if (optEv && !/\bcollect evidence\b/.test(t.replace(/\bif evidence was collected\b/g, '')) && /\bif evidence was collected\b/.test(t)) continue;
         // T326 (Conspiracy Unraveler): "You may collect evidence N rather than pay the mana cost for spells you cast." (read/cost.js
@@ -2926,7 +2936,7 @@ function disturbFaceUnread(back) {
     for (const rec of back.triggers || []) for (const e of rec.a.effects || []) if (e && e.op === 'create_token' && /copy of enchanted creature/i.test(String(e.text || '') + ' ' + String((e.token && e.token.abilities_text) || '') + ' ' + String(rec.a.text || ''))) { rec0 = rec; copies.push(ctRead(e)); }
     if (!copies.length || copies.includes(false)) return 'disturb face not read (never cast with disturb): a token copy of enchanted creature';
   }
-  if (back.isAura && /enchanted creature gets -\d/i.test(back.faceText || back.text || '')) return 'disturb face not read (never cast with disturb): an Aura that weakens the creature it enchants';
+  // (e3e415 Binding Geist: Spectral Binding is aimed as a harmful Aura is, at an opponent's creature: scripts/sim-part-trip3-test.js)
   return null;
 }
 module.exports.disturbFaceUnread = disturbFaceUnread;

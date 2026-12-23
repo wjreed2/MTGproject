@@ -26,10 +26,17 @@ function mark(def) {
   let n = 0;
   for (const a of recsOf(def)) {
     const effs = a.effects || [];
+    // e3e415 (Wojek Apothecary): one prevention, its "and each other creature that shares a color with it" read whole by
+    // read/prevent_damage.js (to.radiance; effects.js shields the sharers)
+    if (effs.length === 1 && effs[0] && effs[0].op === 'prevent_damage' && /^prevent the next \w+ damage that would be dealt to target creature and each other creature that shares a colou?r with it this turn\.?$/.test(lc(effs[0].text || a.text).replace(LINE, '').replace(/^[^:]*: /, '').trim())) {
+      const f = effs[0].target && effs[0].target.object;
+      if (f && SHARE.test(f.text || '')) { const f2 = Object.assign({}, f); delete f2.text; effs[0].target = Object.assign({}, effs[0].target, { object: f2 }); }   // (the sharers are the shield's, not the target's filter)
+      n++; continue; }
     const first = effs.find(tgt1); if (!first) continue;
     // proven in the table (keyword_radiance.json): damage (+ its life), pump, untap, a plain keyword grant. Others stay unread
     // (TAILS: Leave No Trace's destroy (another player's sharer untouched), Incite Hysteria's granted 'can't block', Wojek Apothecary's prevention)
-    if (effs.some(e => e && e.rdBy !== 'radiance' && !OK.has(e.op))) continue;
+    // (T326 Incite Hysteria: its granted "This creature can't block." read: read/grant_ability.js cant_block_now)
+    if (effs.some(e => e && e.rdBy !== 'radiance' && !OK.has(e.op) && !(e.op === 'grant_ability' && /^this creature can'?t block\.?$/i.test(String(e.text || '').trim())))) continue;
     // (T326: "Choose a color. … gain protection from the chosen color" (Bathe in Light): one colour, chosen as it resolves, for the
     // target and its sharers alike (effects.js grant protChoose: ctx.chosenColor kept for the radiance's copy))
     const chosenProt = e => /^choose a colou?r\./i.test(lc(a.text).replace(LINE, '').trim()) && /\bprotection from the chosen colou?r\b/i.test(String(e.text || a.text || ''));

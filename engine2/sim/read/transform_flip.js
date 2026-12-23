@@ -54,6 +54,8 @@ const RULES = [
   (m, c) => ({ form: 'face_up', may: !!m[1], scope: { k: 'target', attacking: !!m[3], yours: /you control/.test(c), upTo: !!m[2] } })],
   // T326 (Showstopping Surprise): "Choose target creature you control. Turn it face up if it's face down.": the target (any creature
   // of yours; a face-up one stays as it is), the damage after it its (aim_prev); the "if it's face down" is this step's (rdCond)
+  // e3 (Break Open): "Turn target face-down creature an opponent controls face up." (708.8; effects.js aim_opp)
+  [/^turn target face-down creature an opponent controls face up$/, (m, c, e) => (e.target && e.target.n_targets === 1 ? { form: 'face_up', may: false, scope: { k: 'aim_opp', n: 1 } } : null)],
   [/^choose target (?:creature|permanent) you control\. turn it face up if it'?s face down$/, (m, c, e) => (e.target && e.target.object ? { form: 'face_up', may: false, scope: { k: 'aim', filter: e.target.object, n: 1 } } : null)],
   // T326 day A (Ixidron): "As this creature enters, turn all other nontoken creatures face down." (every player's; 2/2 face-down
   // creatures, 708.2a; a double-faced one can't be, 708.2b)
@@ -101,6 +103,7 @@ function stepsBefore(a, e) { const flat = []; const walk = es => { for (const x 
 function branchCond(a, e) { let hit = null; const walk = es => { for (const x of es || []) { if (!x || typeof x !== 'object' || hit) continue; if (x.op === 'branch' && (x.sub || []).includes(e) && x.condition && typeof x.condition.text === 'string') hit = lc(x.condition.text).replace(/\.$/, ''); walk(x.sub); } }; walk(a && a.effects); return hit; }
 function readOne(e, a, def) {
   const t = (a.text || '').length;
+  if (require('./draft').isRule(a)) return { form: 'by', by: 'draft', _t: t };   // e3e415 (Archdemon of Paliano: "… After you draft three cards this way, turn this card face down."): a draft paragraph (read/draft.js)
   const own = norm(e.text || '', def), whole = lc(a.text || '');
   // T326 (Dominating Licid): a Licid's "loses this ability and becomes an Aura enchantment with enchant creature" filed as a transform:
   // read/change_type.js's 'licid' (effects.js transform_flip hands it to change_type's licid)

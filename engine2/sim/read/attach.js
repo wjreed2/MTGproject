@@ -42,13 +42,18 @@ function readWords(s, def, a) {
   s = s.replace(/^(?:create|manifest|put) [^"]*?(?:, then| and) (?=(?:you may )?attach )/, '');
   s = s.replace(/^(?:then|and) /, '').replace(/^you may /, () => { may = true; return ''; }).replace(/^then /, '').trim();
   const self = isWearable(def);
+  // c5c34c (Soul Seizer): "When this creature deals combat damage to a player, you may transform it. If you do, attach it to target
+  // creature that player controls.": the transformed Aura (Ghastly Haunting) onto a creature of the damaged player (effects.js attach 'flip_attach')
+  if (/^attach it to target creature that player controls$/.test(s) && a && a.kind === 'triggered' && (a.effects || []).some(x => x && x.op === 'transform_flip')) return { form: 'flip_attach' };
   // a Licid becomes an Aura and attaches itself (change of type and a cost to end it): not read here
   if (a && /\bloses this ability and becomes an aura\b|\bto end this effect\b/.test(lc(a.text))) {
     // trip3 (Tempting Licid): read/change_type.js reads the Licid line; the attach onto the ability's target is its (effects.js 'licid')
     const ct = (a.effects || []).find(x => x && x.op === 'change_type');
     // (T326 Dominating Licid: its change filed as transform_flip, the "you may pay {U} to end this effect" in the attach's own words)
     if (!ct && (a.effects || []).some(x => x && x.op === 'transform_flip') && require('./change_type').licidEnd(a) && /^attach it to target creature(?:\. you may pay (?:\{[0-9wubrgc]\})+ to end this effect)?$/.test(s)) return { form: 'licid' };
-    return ct && (require('./change_type').read(ct, a, def) || {}).form === 'licid' && /^attach it to target creature$/.test(s) ? { form: 'licid' } : null;
+    // (e3e415 Transmogrifying Licid: the end cost in the attach's words too, the one change_type read)
+    { const cr = ct && (require('./change_type').read(ct, a, def) || {}); const m = /^attach it to target creature(?:\. you may pay ((?:\{[0-9wubrgc]\})+) to end this effect)?$/.exec(s);
+      return cr && cr.form === 'licid' && m && (!m[1] || lc(cr.endCost || '') === m[1]) ? { form: 'licid' } : null; }
   }
   // the Aura's own enchant line
   // e3 (Next of Kin): "return this card to the battlefield attached to that creature at the beginning of the next end step", filed as
@@ -63,6 +68,10 @@ function readWords(s, def, a) {
   if (/^reconfigure: unattach$/.test(s)) return { form: 'unattach_self' };
   // c5c34c (Elbrus, the Binding Blade): "When equipped creature deals combat damage to a player, unattach Elbrus, then transform it."
   if (/^unattach ~$/.test(s) && def && def.subLc && def.subLc.includes('equipment')) return { form: 'unattach_self' };
+  // c5c34c (Carry Away): "When this Aura enters, unattach enchanted Equipment.": the Equipment it enchants comes off what it equips
+  if (/^unattach enchanted equipment$/.test(s) && def && def.isAura) return { form: 'unattach_host' };
+  // c5c34c (Disarm): "Unattach all Equipment from target creature.": every Equipment attached to the target comes off (effects.js attach 'unattach_target')
+  if (/^unattach all equipment from target creature$/.test(s)) return { form: 'unattach_target' };
   // T326 (Stolen Uniform): "Attach it to the chosen creature." the Equipment the control change took (ctx.last) onto this effect's own
   // target, chosen with it; "When you lose control of that Equipment this turn, … unattach it." the control change's (read/gain_control.js)
   if (/^attach it to the chosen creature$/.test(s) && a && /^choose target creature you control and target (?:equipment|aura)\. gain control of that (?:equipment|aura) until end of turn\./.test(String(a.text || '').toLowerCase())) return { form: 'target', wearer: 'made', whose: 'you', kind: 'creature', quals: [], upTo: false, may };
@@ -79,8 +88,18 @@ function readWords(s, def, a) {
   // c5 (Crown of the Ages): "Attach target Aura attached to a creature to another creature.": any Aura on a creature, targeted; the new
   // creature is not targeted, one the Aura could enchant (effects.js 'aura_move')
   if (/^attach target aura attached to a creature to another creature$/.test(s)) return { form: 'aura_move', may: false };
+  // c5c34c (Kudzu): "When enchanted land becomes tapped, destroy it. That land's controller may attach this Aura to a land of their
+  // choice.": the destroyed land's controller moves this Aura (still on the battlefield until state-based actions) to a land of their
+  // choice, or lets it go (effects.js attach ctl_move)
+  if (/^that land'?s controller may attach this aura to a land of their choice$/.test(s) && def && def.isAura && a && a.kind === 'triggered') return { form: 'ctl_move', may: true };
+  // T326 (Steam Vines): "… destroy it and this Aura deals 1 damage to that land's controller. That player attaches this Aura to a land of
+  // their choice.": the same move, not optional (with no other player's land, one of their own)
+  if (/^that player attaches this aura to a land of their choice$/.test(s) && def && def.isAura && a && a.kind === 'triggered' && /\bdestroy it and this aura deals \d+ damage to that land'?s controller\. that player attaches this aura\b/.test(lc(a.text || ''))) return { form: 'ctl_move', may: false };
   // reconfigure: attach to target creature you control (the unattach half is the keyword's own)
   if (/^reconfigure\b/.test(s)) return { form: 'target', wearer: 'self', whose: 'you', kind: 'creature', may };
+  // e3e415 (Kjeldoran Pride): "{2}{U}: Attach this Aura to target creature other than enchanted creature.": any creature but the one it
+  // enchants (effects.js 'target' leaves its host out); the AI moves its own Aura to one of its own creatures (friendly)
+  if (/^attach this aura to target creature other than enchanted creature\.?$/.test(s) && def && def.isAura && a && a.kind === 'activated') return { form: 'target', wearer: 'self', whose: 'any', kind: 'creature', friendly: true, may: false };
   // T326: "If you control Equipment named Helm of Kaldra, Sword of Kaldra, and Shield of Kaldra, create Kaldra, a legendary 4/4 …
   // token. Attach those Equipment to it." (Helm of Kaldra): each Equipment of yours with one of those names, onto the token made
   { const nm = /^attach those equipment to it$/.test(s) && a && /\bif you control equipment named ((?:[a-z' -]+, )+and [a-z' -]+), create [^.]*\btoken\b/.exec(lc(a.text));
@@ -257,8 +276,11 @@ function read(e, a, def, clause) {
   if (!s && a && a.kind === 'static' && /^enchant /i.test(String(a.text || '').trim())) s = lc(a.text);
   // trip3 (Command Performance): "You may put a sticker on a nonland permanent you own" (Unfinity stickers, 123.?): no player here
   // brings a sticker sheet (as no deck brings an Attraction deck, read/attraction.js), so no sticker is put (effects.js 'sticker')
-  if (/^(?:you may )?put an? (?:name |art |ability )?sticker on (?:a|target|another) [a-z ,-]+?\.?$/.test(s.trim())) return { form: 'sticker' };
+  if (/^(?:you may )?put an? (?:name |art |ability )?sticker on (?:(?:a|target|another) [a-z ,-]+?|it|~|this [a-z]+)\.?$/.test(s.trim())) return { form: 'sticker' };
   if (!s && a && a.rd && a.rd.equip) s = 'equip';
+  // c5 (Nyxborn Eidolon): bestow's reminder ("If you cast this card for its bestow cost, it's an Aura spell with enchant creature. It
+  // becomes a creature again if it's not attached.") filed as an attach: the keyword's own rules (702.103; Game#castable 'bestow')
+  if (/^it'?s an aura spell with enchant creature\. it becomes a creature again if it'?s not attached\.?$/.test(s.trim()) && e.condition && /^if you cast this card for its bestow cost$/i.test(String(e.condition.text || '').trim()) && def && def.keywords && def.keywords.has('bestow')) return { form: 'by', by: 'bestow' };
   // T326: 'Noncreature, non-Equipment artifacts you control are Equipment in addition to their other types and have "Equipped
   // creature gets +1/+0" and equip {1}.' (Dan Lewis): the data's granted equip ability has no words of its own; the static's are these
   if (!s && a && a.kind === 'static' && /^[a-z ,-]+ you control are equipment in addition to their other types and have "[^"]+" and equip \{\d+\}\.?$/.test(lc(a.text).trim())) s = 'equip';
@@ -306,6 +328,9 @@ function read(e, a, def, clause) {
   // e3 (Aura Graft): "Gain control of target Aura that's attached to a permanent. Attach it to another permanent it can enchant.": the
   // Aura the step before took, moved to another permanent its enchant line allows (chosen, not targeted; effects.js reattach_other)
   if (!rd && /^attach it to another permanent it can enchant\.?$/.test(s) && /\bgain control of target aura\b/.test(lc(a && a.text))) rd = { form: 'reattach_other', may: false };
+  // e3e415 (Glamer Spinners): "attach all Auras enchanting target permanent to another permanent with the same controller": every Aura
+  // on the target moves onto one other permanent its controller controls, each that can legally enchant it (701.3b; effects.js move_auras)
+  if (!rd && /^attach all auras enchanting target permanent to another permanent with the same controller\.?$/.test(s)) rd = { form: 'move_auras', may: false };
   if (!rd && s) rd = readWords(s, def, a);
   if (!rd && !s && e.target && e.target.object && e.target.n_targets && a && /^equip\b/i.test(String(a.text || '').trim())) rd = { form: 'equip', may: false };
   if (!rd && !s && e.target && e.target.object && e.target.n_targets && a && a.kind === 'activated' && /^fortify (?:\{[^}]+\})+$/i.test(String(a.text || '').replace(/\s*\([^)]*\)/g, '').trim())) rd = { form: 'fortify', may: false };   // T326 (Darksteel Garrison)

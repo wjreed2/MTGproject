@@ -77,6 +77,8 @@ function readSubject(s, rd) {
   if ((x = /^(.+?) other than ~$/.exec(s))) { rd.other = true; s = x[1]; }
   // trip3 (Balthier and Fran): "a Vehicle crewed by ~ this turn": a Vehicle this creature crewed this turn (Game#crew crewersTurn)
   if ((x = /^(.+?) crewed by ~ this turn$/.exec(s))) { rd.crewedBySrc = true; s = x[1]; }
+  // c5c34c (Pick Up the Pace): "a creature you control that entered this turn"
+  if ((x = /^(.+?) that entered this turn$/.exec(s))) { rd.adj.enteredTurn = true; s = x[1]; }
   if ((x = /^goaded (.+)$/.exec(s))) { rd.adj.goaded = true; s = x[1]; }
   if ((x = /^modified (.+)$/.exec(s))) { rd.adj.modified = true; s = x[1]; }
   if ((x = /^suspected (.+)$/.exec(s))) { rd.adj.suspected = true; s = x[1]; }
@@ -90,7 +92,7 @@ function readSubject(s, rd) {
   // qualifiers read/trigger_etb.js readFilter does not know: "equipped", "with a +1/+1 counter on it", "without flying"
   if ((x = /^equipped (.+)$/.exec(s))) { rd.adj.equipped = true; s = x[1]; }
   if ((x = /^enchanted (creature.*)$/.exec(s))) { rd.adj.enchanted = true; s = x[1]; }   // e2 (Mazzy, Truesword Paladin): an Aura (anyone's) is attached to it
-  if ((x = /^(.+) with (?:a|an|one or more) (?:([+-]\d\/[+-]\d) )?counters? on (?:it|them)( you control)?$/.exec(s))) { rd.adj.counter = x[2] || 'any'; s = x[1] + (x[3] || ''); }
+  if ((x = /^(.+) with (?:a|an|one or more) (?:([+-]\d\/[+-]\d|[a-z]+) )?counters? on (?:it|them)( you control)?$/.exec(s))) { rd.adj.counter = x[2] || 'any'; s = x[1] + (x[3] || ''); }   /* (c5c34c Magnetic Web: a named kind, "a magnet counter") */
   // e2 (Raggadragga, Goreguts Boss): "a creature you control with a mana ability": one of its mana abilities, granted ones included
   if ((x = /^(.+?)( you control)? with a mana ability$/.exec(s))) { rd.adj.manaAb = true; s = x[1] + (x[2] || ''); }
   if ((x = /^(.+) without (flying|trample|haste|reach|vigilance|deathtouch|lifelink|menace|defender)( you control)?$/.exec(s))) { rd.adj.notKws = [x[2]]; s = x[1] + (x[3] || ''); }
@@ -108,7 +110,8 @@ function readSubject(s, rd) {
 // what a creature attacks: "you", "a player", "a planeswalker", "the monarch" …
 const AT = [
   [/^you$/, 'you'], [/^you or a planeswalker you control$/, 'youOrPw'], [/^(?:a player|an opponent)$/, 'player'],
-  [/^a planeswalker$/, 'pw'], [/^the monarch$/, 'monarch'], [/^the player with the most life or tied for (?:the )?most life$/, 'mostLife'],
+  [/^a planeswalker$/, 'pw'], [/^a battle$/, 'battle'], [/^the monarch$/, 'monarch'],   // (c5c34c Thrashing Frontliner: a battle, attacked through walkerPlan as a planeswalker is)
+  [/^the player with the most life or tied for (?:the )?most life$/, 'mostLife'],
   [/^enchanted player$/, 'enchanted'], [/^one of your opponents$/, 'yourOpp'], [/^one of your opponents or a planeswalker (?:they control|an opponent controls)$/, 'yourOpp'],
   [/^you or one or more planeswalkers you control$/, 'youOrPw'],
   [/^(?:one or more planeswalkers|a planeswalker) you control$/, 'pwYou'],   // T326 (Mila, Crafty Companion; batch K Oath of Kaya: "an opponent attacks a planeswalker you control"): a planeswalker of yours, not you
@@ -179,7 +182,8 @@ function readHead(text, def, ev, keyword) {
   if ((m = /^(.*\battacks) while saddled$/.exec(head))) { rd.saddled = true; head = m[1]; }
   // K5: "whenever ~ attacks while you control a creature with power 4 or greater", "whenever an opponent attacks you while
   // you're the monarch": a condition on the trigger (an intervening one: checked as it triggers), read by read/branch.js
-  else if ((m = /^(.*\battacks?(?: you)?) while (.+)$/.exec(head))) { const c = 'if ' + m[2].replace(/^you have the most life or are tied for most life$/, 'you have the most life or are tied for the most life'); if (!require('./branch').isRead({ text: c })) return { unread: head }; rd.whileCond = c; head = m[1]; }
+  // (c5c34c Burning Sun Cavalry: "attacks or blocks while …")
+  else if ((m = /^(.*\battacks?(?: you| or blocks)?) while (.+)$/.exec(head))) { const c = 'if ' + m[2].replace(/^you have the most life or are tied for most life$/, 'you have the most life or are tied for the most life'); if (!require('./branch').isRead({ text: c })) return { unread: head }; rd.whileCond = c; head = m[1]; }
   // T326 (Arni Metalbrow): "whenever a creature you control attacks or enters attacking": put onto the battlefield attacking too (508.4;
   // Game#enteredAttacking 'enters_attacking')
   if ((m = /^(.*\battacks?) or enters? attacking$/.exec(head))) { rd.entersAttacking = true; head = m[1]; }
@@ -187,6 +191,9 @@ function readHead(text, def, ev, keyword) {
     rd.pair = /^enter/.test(m[2]) ? 'etb' : /^block/.test(m[2]) ? 'block' : m[2] === 'dies' ? 'dies' : 'becomes_target'; head = m[1];
   } else if ((m = /^(when(?:ever)? .+?) (?:enters?|blocks?) or (attacks?)$/.exec(head))) { rd.pair = 'etb'; head = m[1] + ' ' + m[2]; }
   // "and isn't blocked": the unblocked event (509.1h)
+  // c5c34c (Melee): "whenever a creature attacks and isn't blocked this combat": the spell's own trigger for the rest of this combat (effects.js
+  // block_chooser makes it an emblem's as the spell resolves), any player's creature
+  if ((m = /^(whenever a creature attacks and isn't blocked) this combat$/.exec(head))) { rd.thisCombat = true; head = m[1]; }
   if ((m = /^(.*\battacks?(?: [a-z ]+?)?) and (?:isn't|aren't) blocked$/.exec(head))) { rd.unblocked = true; head = m[1]; }
   // c5c34c (Nihiloor): "whenever you attack with a creature an opponent owns": once for each such attacker (the creature is the
   // event's object; "that player" its owner): a creature you control that attacks, taken from its owner (o.stolen; objOk oppOwns)
@@ -261,7 +268,8 @@ function readHead(text, def, ev, keyword) {
     // (not forwarded: only your own attackers; T180: an opponent's attackers that attack YOU are heard by the defending player,
     // Game#combat's 'unblocked' to the defender: "Whenever one or more creatures an opponent controls attack you and aren't
     // blocked", Coveted Jewel)
-    if (rd.unblocked && !(rd.whose === 'opp' && rd.at === 'you') && (rd.n !== 1 || (!rd.self && !rd.attached && rd.whose !== 'you'))) return { unread: head };
+    // (c5c34c, Melee rd.thisCombat: cast only in combat on your turn, so every attacker this combat is yours: heard on your own game)
+    if (rd.unblocked && !rd.thisCombat && !(rd.whose === 'opp' && rd.at === 'you') && (rd.n !== 1 || (!rd.self && !rd.attached && rd.whose !== 'you'))) return { unread: head };
     return rd;
   }
   return { unread: head };
@@ -316,6 +324,7 @@ function atFits(g, rd, ag, o, D, src) {
     case 'pwYou': return D === g && pw;
     case 'player': return !pw;
     case 'pw': return pw;
+    case 'battle': { const w = o && ag && ag.walkerPlan && ag.walkerPlan.get(o); return !!w && !!w.def && w.def.types.has('battle'); }   // c5c34c (Thrashing Frontliner)
     case 'monarch': return !pw && !!D.you.monarch;
     case 'mostLife': { if (pw) return false; const T = g.table, ps = T ? T.games.filter(h => !h.eliminated) : [g]; return ps.every(h => h.you.life <= D.you.life); }
     case 'enchanted': return D === src.enchantsPlayer;
@@ -335,6 +344,7 @@ function objOk(G, rd, o, src, F) {
   if (a.equipped && !(G.bf || []).some(x => x.attachedTo === o && x.def.isEquipment)) return false;
   if (a.manaAb && !(G.manaRecs ? G.manaRecs(o) : o.def.manaAbilities || []).length) return false;   // e2 (Raggadragga)
   if (a.enchanted && !(G.table ? G.table.games.flatMap(h => h.bf) : G.bf || []).some(x => x.attachedTo === o && x.def.isAura)) return false;   // e2
+  if (a.enteredTurn && !(o.enteredTid != null && o.enteredTid === (G.table ? G.table.turnId() : G.turnKey))) return false;   // c5c34c (Pick Up the Pace)
   if (a.suspected && !o.suspected) return false;   // c5c34c (Clandestine Meddler)
   if (a.saddled && !((o.home || G).isSaddled ? (o.home || G).isSaddled(o) : false)) return false;   // t326 (Jandor)
   if (a.goaded && !(o.goad && o.goad.by !== G && (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield'))) return false;   // K5

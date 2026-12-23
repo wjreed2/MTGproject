@@ -50,6 +50,7 @@ function read(e, a, def, cl) {
   const f = (e.target && e.target.object) || {};
   const key = own + '|' + lc(a && a.text).length + '|' + (f.text || '') + '|' + (f.types || []).join(',') + '|' + lc(e.condition && e.condition.text) + '|' + (e.rdBy || '') + '|' + (a && a.kind || '') + '|' + JSON.stringify(e.n || null);
   if (e.rd && (e.rd.key === key || (!a && e.rd.form))) return e.rd;
+  if (require('./draft').noted(own || lc(a && a.text))) { e.rd = { key, form: 'by', by: 'draft' }; return e.rd; }   // e3e415 (Arcane Savant: "copy a card you exiled with cards named ~"): no card was exiled in a draft (read/draft.js)
   // e3e415 (Meletis Charlatan): "The controller of target instant or sorcery spell copies it. That player may choose new targets for
   // the copy.": the plain target copy ("copy target … spell. you may choose new targets …"), its copier the spell's controller
   // (copier 'caster': effects.js copy_spell, the player whose spell it is)
@@ -202,6 +203,14 @@ function classify(e, rd, w0, a, def) {
     const cm = a && a.trigger && a.trigger.event === 'cast_spell' && /, copy (that|this) spell\. you may choose (?:a )?new targets? for the copy\.?$/.exec(at);
     if (cm && !((a.effects || []).some(x => x && x !== e && x.op === 'copy_spell'))) {
       classify(e, rd, 'copy ' + cm[1] + ' spell', a, def);
+      if (rd.form === 'copy' && rd.newTargets !== 'may') rd.newTargets = 'may';
+      return rd;
+    }
+    // c5c34c (Resonance Technician: "{T}, Tap X untapped artifacts you control: Copy target instant or sorcery spell you control with
+    // mana value X. You may choose new targets for the copy."): the copy sentence of an activated ability left out of the data
+    const am = a && a.kind === 'activated' && /: (copy target instant or sorcery spell you control with mana value x)\. you may choose new targets for the copy\.?$/.exec(at);
+    if (am && !((a.effects || []).some(x => x && x !== e && x.op === 'copy_spell'))) {
+      classify(e, rd, am[1], a, def);
       if (rd.form === 'copy' && rd.newTargets !== 'may') rd.newTargets = 'may';
       return rd;
     }
@@ -414,7 +423,9 @@ function classify(e, rd, w0, a, def) {
   // before it) or 'that_ctl' (the controller of the permanent the effect before it targeted, as it last existed); did: "If the
   // player does, they …" (the optional action before it was done, ctx.prevDid)
   { const m = /^(if the player does,? )?(that player|that (?:permanent|creature)'s controller|they) may copy this spell$/.exec(w);
-    const did = !!(m && (m[1] || /^if the player does,? they may copy this spell\b/.test(w0) || /^if the player does$/i.test(String((e.condition && e.condition.text) || '').trim())));
+    const did = !!(m && (m[1] || /^if the player does,? they may copy this spell\b/.test(w0) || /^if the player does$/i.test(String((e.condition && e.condition.text) || '').trim())
+      /* c5c34c (Chain of Plasma): the branch around it is "If the player does", after a discard by that player */
+      || (a && (a.effects || []).some(x => x && x.op === 'branch' && (x.sub || []).includes(e) && /^if the player does$/i.test(String((x.condition && x.condition.text) || '').trim())) && /\. then that player or that permanent's controller may discard a card\. if the player does, they may copy this spell\b/.test(at))));
     if (m && (m[2] !== 'they' || did)) return set('copy', { src: 'self', what: 'spell', spells: [{ types: [], notTypes: [], colours: [] }], copier: m[2] === 'that player' ? 'that_player' : 'that_ctl', may: true, did }); }
   // T326: "exile up to one target black card from your graveyard and copy it. You may cast the copy." (Kaervek, the Punisher):
   // the exile clause (read/exile.js) holds "and copy it"; this one is the cast of that copy, paying its costs (paid)
@@ -478,10 +489,12 @@ function classify(e, rd, w0, a, def) {
   rd.nTargets = m[1] ? 'any' : 1;
   let rest = m[2];
   rest = rest.replace(/ that wasn'?t cast$/, () => { rd.notCast = true; return ''; });
+  rest = rest.replace(/ that targets you$/, () => { rd.aimsYou = true; return ''; });   // c5 (Mirror Sheen): a spell with you among its targets (effects.js cpFits)
   { const mm = / with mana value (\d+) or (less|greater)$/.exec(rest); if (mm) { rd.mv = { op: mm[2] === 'less' ? '<=' : '>=', n: +mm[1] }; rest = rest.slice(0, mm.index); } }
   // T326: "Copy target instant or sorcery spell you control with mana value X" (League Guildmage, {X}{R}, {T}): X paid for the
   // ability (effects.js copy_spell rd.mvX: the spell's mana value on the stack, its X included, equals it)
-  if (/ with mana value x$/.test(rest) && a && a.cost && /\{x\}/i.test(String(a.cost.mana || ''))) { rd.mvX = true; rest = rest.replace(/ with mana value x$/, ''); }
+  // (c5c34c, Resonance Technician: "{T}, Tap X untapped artifacts you control: …": the X of that cost, the same)
+  if (/ with mana value x$/.test(rest) && a && a.cost && (/\{x\}/i.test(String(a.cost.mana || '')) || /^tap x untapped\b/i.test(String(a.cost.other || '').trim()))) { rd.mvX = true; rest = rest.replace(/ with mana value x$/, ''); }
   rest = rest.replace(/ you control$/, () => { rd.ctl = 'you'; return ''; });
   if (/ you control /.test(rest)) { rest = rest.replace(/ you control /, ' '); rd.ctl = 'you'; }       // "triggered ability you control from an artifact source"
   rest = rest.replace(/ you control$/, () => { rd.ctl = 'you'; return ''; });

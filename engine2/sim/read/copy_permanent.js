@@ -137,6 +137,8 @@ function exceptEnter(x, def) {
   // Auton Soldier)
   t = t.replace(/^(?:his|her) name is /, 'its name is ').replace(/, (?=(?:is|has) )/g, ', it ');
   t = t.replace(/ and (?:he|she)'?s /, " and it's ").replace(/ in addition to (?:his|her) other types$/, ' in addition to its other types');   // T326 (Superior Spider-Man)
+  // e3e415 (Voq, Torchbearer: "except he's a Klingon Spy in addition to his other types and has menace"): the pronouns at the start, before "and has"
+  t = t.replace(/^(?:he|she)'?s /, "it's ").replace(/ in addition to (?:his|her) other types(?= and has )/, ' in addition to its other types');
   // T178: "it has vanishing 3 if that creature doesn't have vanishing" (Flesh Duplicate): the keyword with its number, only when
   // the copied creature lacks it (Game#_entered kwIfNot: the keyword's triggers and its time counters as it enters)
   { const v = /^it has (vanishing) (\d+) if that creature doesn'?t have \1$/.exec(t); if (v) { out.kwIfNot = { kw: v[1], n: +v[2] }; return out; } }
@@ -158,6 +160,9 @@ function read(e, a, def, where, ptext, prev, effs) {
   const key = e.op + '|' + text + '|' + at.length + '|' + ((e.target && e.target.who) || '');
   if (e.rd && e.rd.key === key) return e.rd;
   const rd = e.rd = { key, form: null };
+  // e3e415 (Volatile Chimera: "Choose a card at random you exiled with cards named ~. This creature becomes a copy of that card, …"):
+  // that exile is the draft paragraph's (read/draft.js); the sim drafts nothing, so no card was exiled and nothing is copied
+  if (require('./draft').noted(e.text || (a && a.text))) { rd.form = 'by'; rd.by = 'draft'; return rd; }
   let t = lc(text).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().replace(/^(?:then |and )/, '').replace(/\.$/, '');
   const aw = lc(at).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
   // T326 (Jace, Cunning Castaway): the data's words hold only the exception ("except they're not legendary") of the ability's one
@@ -276,6 +281,11 @@ function read(e, a, def, where, ptext, prev, effs) {
           return unread((bw && bw.unread) || 'becomes a copy, except: ' + x); } } }
       return rd;
     } }
+  // ── c5c34c (Cytoshape): "Choose a nonlegendary creature on the battlefield. Target creature becomes a copy of that creature until end
+  //    of turn.": the target chosen on the stack, the creature it copies chosen as it resolves (no target; 707.2) (effects.js
+  //    become_chosen) ──
+  if (/^(?:choose a nonlegendary creature on the battlefield\. )?target creature becomes a copy of that creature until end of turn\.?$/.test(t) && /^choose a nonlegendary creature on the battlefield\. target creature becomes a copy of that creature until end of turn\.?$/.test(lc(at || text || '').trim()) && e.target && e.target.n_targets === 1) {
+    rd.form = 'become_chosen'; rd.until = 'eot'; rd.nonlegendary = true; return rd; }
   // ── c5c34c (The Myriad Pools): "Whenever you cast a permanent spell using mana produced by The Myriad Pools, up to one other target
   //    permanent you control becomes a copy of that spell until end of turn.": the spell's copiable values (707.2, 707.10: a copy of a
   //    permanent spell becomes a copy of that card) on the target until end of turn (effects.js become_spell) ──
@@ -294,6 +304,10 @@ function read(e, a, def, where, ptext, prev, effs) {
   //  nothing, so the pick avoids it), and the duration "until your next turn" (611.2b))
   // (T326: "a second target" (Shuri, Wakandan Inventor), a first target of two types "target artifact or creature" (True
   //  Polymorph: the data counts both targets on the one effect))
+  // ── T326 (Gwyndala, the Progeny): "{2}: Each Equipment token you control becomes a copy of target Equipment you control until end of
+  //    turn.": every Equipment token of this player's copies the one target (707.2; effects.js become_each_tok) ──
+  if (/^each equipment token you control becomes a copy of target equipment you control(?: until end of turn)?\.?$/.test(t) && e.target && e.target.n_targets === 1 && (e.duration === 'eot' || / until end of turn\.?$/.test(t))) {
+    rd.form = 'become_each_tok'; rd.until = 'eot'; return rd; }
   { const bt = /^target ((?:non[a-z]+ )?[a-z]+(?: or [a-z]+)?)( you control)? becomes a copy of (another |a second )?target ((?:[a-z]+(?:, | or |, or ))*[a-z]+)( you control)?( until end of turn| until your next turn)?(?:, except (.+))?$/.exec(t);
     if (bt && e.target && (e.target.n_targets === 1 || e.target.n_targets === 2)) {
       const ty = x => x.split(/, or |, | or /), ok = x => ['artifact', 'creature', 'enchantment', 'land', 'permanent'].includes(x);
@@ -451,6 +465,16 @@ function read(e, a, def, where, ptext, prev, effs) {
   { const m = /^for each (creature|artifact|permanent) target (player|opponent) controls, create a token that[’']?s a copy of that \1$/.exec(t);
     if (m) { if ((e.target && e.target.who) !== 'target_' + m[2]) return unread('token copy for each: ' + t);
       rd.form = 'each'; rd.each = { type: m[1], tp: true }; return rd; } }
+  // c5c34c (Mirror Universe Intrusion): "If this spell was kicked, instead for each creature target opponent controls, create a token that's
+  // a copy of that creature, except it has menace.": the kicked branch (read/branch.js paid), each with the exception (effects.js exceptDef)
+  { const m = /^instead for each creature target opponent controls, create a token that[’']?s a copy of that creature, except (.+)$/.exec(t);
+    if (m) { const ex = require('./create_token').exceptOf(m[1]); if (!ex || ex.unread) return unread('token copy for each: ' + t);
+      rd.form = 'each'; rd.each = { type: 'creature', tp: true, except: ex }; return rd; } }
+  /* c5c34c (Dominion Infiltration): "Choose X target creatures your opponents control. For each of them, create a token that's a copy of
+     that creature, except it has changeling.": X targets chosen as it is cast, one copy of each still legal (effects.js each.xTargets) */
+  { const m = /^choose x target creatures your opponents control\. for each of them, create a token that[’']?s a copy of that creature, except (.+)$/.exec(t);
+    if (m) { const ex = require('./create_token').exceptOf(m[1]); if (!ex || ex.unread) return unread('token copy for each: ' + t);
+      rd.form = 'each'; rd.each = { type: 'creature', xTargets: true, ctl: 'opp', except: ex }; return rd; } }
   // ── "a copy of one of them" (Twilight Diviner) ──
   if (/\bcreate a token that'?s a copy of one of them\.?$/.test(t)) { rd.form = 'one_of_them'; return rd; }
   // ── "choose an artifact or creature you control. create a token that's a copy of it" (Season of Weaving): chosen as it
@@ -529,6 +553,8 @@ function read(e, a, def, where, ptext, prev, effs) {
     // T326 (Lucy MacLean, Positively Armed): "you may have target player other than its controller create a token that's a copy of it":
     // a player other than the entering token's controller makes the copy (effects.js tokenCopies 'target_other'; the AI: see there)
     else if (/^you may have target player other than its controller create a token that'?s a copy of it\b/.test(t) && rd.copy.of === 'evt') { rd.who = 'target_other'; rd.may = true; }
+    // T326 (Imperial Mask): "each of your teammates creates a token that's a copy of this enchantment": a free-for-all game has no teammates (810): no one
+    else if (/^each of your teammates creates a token that'?s a copy of this (?:enchantment|artifact|creature)$/.test(t.replace(/\.$/, ''))) { rd.form = 'by'; rd.by = 'no_teammates'; return rd; }
     else if (/^(?:each opponent|target opponent|target player|each player|each of your teammates|each friend|you may have target player)\b/.test(t) && !['each_opponent', 'target_opponent', 'target_player', 'each_player'].includes(e.target && e.target.who)) return unread('who creates the copy: ' + t);
     else if (/^(?:each of your teammates|each friend|you may have target player other than)\b/.test(t) && rd.who !== 'target_other') return unread('who creates the copy: ' + t);
     // words create_token's copy reading leaves to other effects of the ability ("attached to …", "that attacks …")
@@ -651,7 +677,8 @@ function becomeOf(s0, def, e, prev, src) {
     else if (prev && prev.op === 'choose' && /(?:^|\. )(?:\{x\}: )?choose an? ([a-z]+) card exiled with [^.]+ with mana value x\. [^.]+ becomes a copy of that card\.?$/.test(lc(src || '').trim()) && TYPES.has(/choose an? ([a-z]+) card/.exec(lc(src))[1])) { rd.of = 'exiledWith'; rd.gyTypes = [/choose an? ([a-z]+) card/.exec(lc(src))[1]]; rd.mvX = true; }
     else if (!prev && /\bwhenever an? (?:[a-z]+ )?card is put into (?:an opponent's|a|your) graveyard\b/.test(lc(src || ''))) rd.of = 'evt';
     else {
-    if (!(prev && ((prev.op === 'search_library' && /^(?:graveyard|exile)$/.test(prev.zone_to || '')) || prev.op === 'exile'))) return { unread: 'becomes a copy of that card: no card moved before: ' + s };
+    // (e3e415 Shapeshifter's Marrow: "the player puts the card into their graveyard and this enchantment becomes a copy of that card": the mill before it)
+    if (!(prev && ((prev.op === 'search_library' && /^(?:graveyard|exile)$/.test(prev.zone_to || '')) || prev.op === 'exile' || (prev.op === 'mill' && /\bputs? the card into their graveyard\b/i.test(String(prev.text || '')))))) return { unread: 'becomes a copy of that card: no card moved before: ' + s };
     rd.of = 'moved'; }
   }
   else if (m[8]) { rd.of = e && e.target && e.target.n_targets ? 'target' : 'evt'; }

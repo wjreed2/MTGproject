@@ -71,6 +71,10 @@ function readWords(s, xOk) {
   // stays (goad.whileCtr), and bound to you (o.duty: Game#lockAttackWhy, Table#noBlockYours) for as long
   if ((m = /^for as long as that creature has an? ([a-z]+) counter on it, it is goaded, can'?t attack you or a permanent you control, and can'?t block creatures you control$/.exec(s))) return { form: 'it', whose: 'any', may: false, forever: false, whileCtr: m[1], duty: true, condRead: true };
   if (/^(?:if you do, )?it'?s goaded for as long as they control it$/.test(s)) return { form: 'it', whose: 'any', forever: false, whileCtl: true, condRead: true };
+  // c5c34c (Kang, Suspicious Captain): "When ~ enters, choose target creature an opponent controls. ~ and that creature are goaded for as
+  // long as you control ~.": the target and this creature, while this creature stays on the battlefield under your control
+  // (effects.js goad alsoSelf / whileYouSrc: goad.aura + goad.auraCtl)
+  if (/^~ and that creature are goaded for as long as you control ~$/.test(s)) return { form: 'target', whose: 'opp', n: 1, upTo: false, may: false, forever: false, alsoSelf: true, whileYouSrc: true, condRead: true };
   if ((m = /^for each opponent, goad (up to one )?target creature that (?:player|opponent) controls$/.exec(s))) return { form: 'per_opp', whose: 'that_player', upTo: !!m[1], n: 1, may, forever };
   if ((m = /^goad (?:(up to) (one|two|three|four|five|x|\d+) )?target creatures?(?: (.+))?$/.exec(s))) {
     const whose = whoseOf(m[3] || ''); if (!whose || whose === 'target_player') return null;
@@ -125,7 +129,10 @@ function read(e, a, def, clause) {
   const key = s + '|' + ((def && def.name) || '') + (monX ? '|monX' : '');
   if (e.rd && e.rd.key === key) return e.rd;
   // T60: "When this creature becomes monstrous, goad up to X target …" on a card with Monstrosity X: X is the monstrosity X
-  const rd = (s ? readWords(s, monX) : fieldsOnly(e, a)) || { unread: s || lc(a && a.text) || '(no words)' };
+  // t326 (Galvanizing Tenor): "…, where x is the number of opponents you attacked this turn": X counted as it resolves (effects.js goad n 'opps_attacked')
+  let oppsX = false; { const bx = /, where x is the number of opponents you attacked this turn$/; if (bx.test(s)) { s = s.replace(bx, ''); oppsX = true; } }
+  const rd = (s ? readWords(s, monX || oppsX) : fieldsOnly(e, a)) || { unread: s || lc(a && a.text) || '(no words)' };
+  if (oppsX && rd.n === 'x') rd.n = 'opps_attacked';
   rd.key = key;
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
   return rd;

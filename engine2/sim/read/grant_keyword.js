@@ -54,7 +54,7 @@ const GRANT_READ = new Set([
   'infect', 'wither', 'flanking', 'exalted', 'prowess', 'persist', 'undying', 'myriad', 'afflict', 'battle cry', 'mentor',
   'training', 'banding', 'decayed', 'protection', 'ward', 'toxic', 'riot', 'unleash', 'enlist', 'exploit', 'umbra armor', 'totem armor', 'melee', 'bushido', 'undaunted', 'phasing', 'rampage', 'dethrone', 'poisonous', 'outlast', 'vanishing', 'firebending', 'equip', 'renown', 'frenzy',
   // restriction keywords (rules.js restrictionKeywords; Table#canBlock, Game#forceGoaded, pilot canAttack)
-  'cant_attack', 'cant_block', 'cant_crew', 'cant_transform', 'blocked_only_by_black', 'must_attack', 'must_block', 'no_activate', 'no_activate_nonmana', 'no_activate_tap', 'lure_all', 'lure_one',
+  'cant_attack', 'cant_block', 'cant_crew', 'cant_transform', 'blocked_only_by_black', 'must_attack', 'must_block', 'no_activate', 'no_activate_nonmana', 'no_activate_tap', 'hurt_no_regen', 'lure_all', 'lure_one',
   // granted keyword triggers (Game#kwTrigRecs builds the same records cards.js keywordTriggers makes for a printed one),
   // crew (Game#crewOf), mobilize (k7c attacks), read ahead (Game#move, as the Saga enters)
   'annihilator', 'extort', 'evolve', 'crew', 'saddle', 'mobilize', 'read ahead',
@@ -97,6 +97,7 @@ function protQuality(words) {
   // permanent entered (Game#_entered, obj.chosenCardType)
   if (/^(?:from )?the card type of your choice$/.test(w)) return { protChoose: 'type' };
   if (/^(?:from )?(?:the )?chosen card type$/.test(w)) return { protChosenType: true };
+  if (/^(?:from )?each of the exiled card'?s card types$/.test(w)) return { protImprintTypes: true };   // T326 (Mirror Golem): the card its imprint exiled (game.js: src.imprinted)
   // read as the ability resolves, from what it refers to: "each of that creature's colors" (Éowyn, Fearless Knight),
   // "each of that spell's colors" (Opal Titan): `protRef`; "the color of its controller's choice" (Wishmonger): the
   // controller of the creature chooses (`chooser`)
@@ -109,6 +110,8 @@ function protQuality(words) {
   if (/^(?:from )?creatures of the chosen type$/.test(w)) return { protChosenCreatureType: true };
   // T326 (Haktos the Unscarred): "from each mana value other than the chosen number" (the number chosen as it entered, obj.chosenNumber; table.js protHits)
   if (/^(?:from )?each mana value other than the chosen number$/.test(w)) return { prot: 'from each mana value other than the chosen number' };
+  // c5c34c (Lavabrink Venturer): "from each mana value of the chosen quality": odd or even, chosen as it entered (obj.chosenParity; table.js protHits)
+  if (/^(?:from )?each mana value of the chosen quality$/.test(w)) return { prot: 'from each mana value of the chosen quality' };
   // T326 (Council Guardian): "from each color with the most votes or tied for most votes": the colours the vote just taken chose
   // (effects.js runVote ctx.votes.counts), read as the ability resolves
   if (/^(?:from )?each colou?r with the most votes or tied for (?:the )?most votes$/.test(w)) return { protVotes: true };
@@ -138,9 +141,28 @@ function read(e, a, def) {
   const pq = /^protection (from .+)$/i.exec(norm(e.keyword)) && !norm(e.keyword_param) ? /^protection (from .+)$/i.exec(norm(e.keyword)) : null;
   const raw = pq ? 'protection' : norm(e.keyword).toLowerCase();
   const rd = { kw: ALIAS[raw] || raw, until: untilOf(e, a), form: 'plain' };
+  // c5c34c (Sheltering Prayers): "Basic lands each player controls have shroud as long as that player controls three or fewer lands": each
+  // land asks its own controller (Game#continuous holder: the condition is asked of the land, read/branch.js 'that player controls');
+  // the subject is the basic lands (the data's words run on into "each player controls")
+  if (a && a.kind === 'static' && /^basic lands each player controls have [a-z]+ as long as that player controls (?:\w+) or (?:fewer|more) lands\.?$/i.test(String(a.text || '').trim())) {
+    rd.holder = true; const ob = a.applies_to;
+    if (ob && /^basic lands each player controls$/i.test(String(ob.text || '').trim())) { ob.text = 'basic lands'; if (Object.prototype.hasOwnProperty.call(ob, 'rdq')) ob.rdq = undefined; } }
   // c5 (Bladecoil Serpent): "for each {R}{R} spent to cast it, it gets +1/+0 and gains trample and haste until end of turn": the keywords
   // come with the bonus, so only when at least one pair was spent (effects.js grant_keyword rd.pairSpent; read/amount.js pairSpent)
   { const m = /^when this creature enters, for each \{([wubrg])\}\{\1\} spent to cast it, it gets \+\d+\/\+\d+ and gains [a-z ,]+ until end of turn\.?$/i.exec(at); if (m) rd.pairSpent = m[1].toUpperCase(); }
+  // c5c34c (Icatian Skirmishers): "Whenever this creature attacks, all creatures banded with it gain first strike until end of turn.":
+  // the other members of its band this combat (Game#bandOf; effects.js grant_keyword 'band_mates')
+  if (/^(?:whenever this creature attacks, )?all creatures banded with it gain [a-z ]+ until end of turn\.?$/i.test(text || at) && a && a.kind === 'triggered')
+    return (e.rd = Object.assign(rd, { form: 'band_mates', ownQual: true }));
+  // c5c34c (Scotty, Miracle Worker): "During your main phase, each card in your graveyard has beam me up. The beam me up cost is equal to
+  // that spell's mana cost.": Game#returnAltKw (instants and sorceries, this player's main phase; the reminder's permission beside it is this)
+  if (/^during your main phase, each card in your graveyard has beam me up\. the beam me up cost is equal to that spell'?s mana cost\.?$/i.test(at.trim()) && /^beam me up$/i.test(norm(e.keyword))) {
+    for (const y of (a && a.effects) || []) if (y && y !== e && y.op === 'play_from_zone') try { Object.defineProperty(y, 'rdBy', { value: 'grant_keyword', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
+    return (e.rd = Object.assign(rd, { form: 'gy_beam', kw: 'beam me up', condRead: true, until: null })); }
+  // c5c34c (Giant Slug): "At the beginning of your next upkeep, choose a basic land type. This creature gains landwalk of the chosen
+  // type until the end of that turn.": a delayed trigger at this player's next upkeep (effects.js grant_keyword 'upkeep_walk')
+  if (/^this creature gains landwalk of the chosen type until the end of that turn\.?$/i.test(text) && e.condition && /^at the beginning of your next upkeep, choose a basic land type\.?$/i.test(norm(e.condition.text)))
+    return (e.rd = Object.assign(rd, { form: 'upkeep_walk', condRead: true, until: 'eot' }));
   // T326 (Primal Adversary): "up to that many target lands you control become 3/3 Wolf creatures with haste that are still lands":
   // the keyword is part of what they become (for good; effects.js grant_keyword 'animate_lands')
   { const m = /^up to that many target lands you control become (\d+)\/(\d+) ([a-z]+) creatures with ([a-z ]+?) that are still lands$/i.exec(text);
@@ -175,6 +197,11 @@ function read(e, a, def) {
   // mirror over the cards exiled with the source (cards.js files one grant per keyword; Game#gyMirror 'exiled')
   { const xm = kind === 'static' && /^as long as a card exiled with [^,]+? has ([a-z ]+?), equipped creature has \1\. the same is true for ([a-z ,]+?)\.?$/i.exec(String(at || '').trim());
     if (xm) { const list = [xm[1]].concat(xm[2].split(/,\s*(?:and\s+)?|\s+and\s+/)).map(s => s.trim().toLowerCase()).filter(Boolean);
+      if (list.includes(String(rd.kw || '').toLowerCase())) { rd.form = 'gy_mirror'; rd.mirror = String(rd.kw).toLowerCase(); rd.pool = 'exiled'; rd.condRead = true; return (e.rd = rd); } } }
+  // c5c34c (Death-Mask Duplicant): "As long as a card exiled with this creature has flying, this creature has flying. The same is true for
+  // fear, …, landwalk, protection, and trample.": Eater of Virtue's mirror on itself (Game#gyMirror 'exiled')
+  { const dm = kind === 'static' && /^as long as a card exiled with (?:this creature|~) has ([a-z ]+?), this creature has \1\. the same is true for ([a-z ,]+?)\.?$/i.exec(String(at || '').trim());
+    if (dm) { const list = [dm[1]].concat(dm[2].split(/,\s*(?:and\s+)?|\s+and\s+/)).map(s => s.trim().toLowerCase()).filter(Boolean);
       if (list.includes(String(rd.kw || '').toLowerCase())) { rd.form = 'gy_mirror'; rd.mirror = String(rd.kw).toLowerCase(); rd.pool = 'exiled'; rd.condRead = true; return (e.rd = rd); } } }
   // T326: "choose any number of creatures with different powers. Those creatures gain double strike until end of turn." (Sigarda's
   // Vanguard): chosen as it resolves (not targeted), no two with the same power (effects.js grant_keyword pick_distinct)
@@ -332,6 +359,10 @@ function read(e, a, def) {
     if (!words) { const m = /protection ((?:from [^,.;]+?)(?:,? (?:and )?from [^,.;]+?)*)(?: until end of turn)?(?:[.;]|$| and | as long as)/i.exec(text || at); words = m ? m[1] : ''; }
     // (T326 Council Guardian: the data's parameter stops at "the most votes"; the printed words go on "or tied for most votes")
     if (/^from each colou?r with the most votes$/i.test(String(words).trim()) && /\bwith the most votes or tied for most votes\b/i.test(text || at || '')) words = String(words).trim() + ' or tied for most votes';
+    // c5c34c (Escaped Shapeshifter): "protection from any color" while an opponent controls a creature (not named it) with
+    // protection from that color: each color some such creature has protection from (game.js grantStatic protMirrorOpp)
+    if (/^from any colou?r$/i.test(String(words).trim()) && e.condition && /^as long as an opponent controls a creature with protection from that colou?r not named ([a-z0-9' ,-]+)$/i.test(String(e.condition.text || '').trim())) {
+      rd.protMirrorOpp = lc0(/ not named ([a-z0-9' ,-]+)$/i.exec(String(e.condition.text).trim())[1]); return (e.rd = rd); }
     const q = protQuality(words);
     if (!q) { rd.unread = 'protection quality not read: ' + (words || text || at || '(none)'); return (e.rd = rd); }
     Object.assign(rd, q); return (e.rd = rd);
@@ -371,7 +402,9 @@ function read(e, a, def) {
       // conditions that turn on things the game does not track (a crime is tracked: Game crimeKey, filter turn crime): a cost paid as it is cast, teamwork, being attacked
       // T326 (Oakshade Stalker): "… as though it had flash if you pay {2} more to cast it": read/cost.js flashMore's (Game#flashOk, #spellCost)
       { const fm = rd.cond && /^if you pay ((?:\{[^}]+\})+) more to cast it$/.exec(rd.cond); if (fm && require('./cost').flashMore(def)) rd.flashMore = fm[1].toUpperCase(); }
-      if (rd.flashMore) { /* read: the cost path's */ } else if (rd.cond && (/\bif you pay\b|teamwork/.test(rd.cond) || (/is attacking you/.test(rd.cond) && !require('./branch').isRead({ text: rd.cond })))) rd.unread = 'granted flash: its condition is not tracked: ' + rd.cond;   // (T326 Qasali Ambusher: "a creature is attacking you" is read: filter attacked_you)
+      // e3e415 (Quantum Reduction): "if it's cast using teamwork": flash only when its teamwork can be paid, and then paid (Game#flashOk, #cast)
+      { const tw = rd.cond === "if it's cast using teamwork" && /\bteamwork (\d+)\b/i.exec(String((def && def.text) || '')); if (tw) { rd.flashTeam = +tw[1]; rd.condRead = true; } }
+      if (rd.flashMore || rd.flashTeam) { /* read: the cost path's */ } else if (rd.cond && (/\bif you pay\b|teamwork/.test(rd.cond) || (/is attacking you/.test(rd.cond) && !require('./branch').isRead({ text: rd.cond })))) rd.unread = 'granted flash: its condition is not tracked: ' + rd.cond;   // (T326 Qasali Ambusher: "a creature is attacking you" is read: filter attacked_you)
       // "you may cast this creature without paying its mana cost and as though it had flash": the flash only with that free
       // cast (Game#flashOk `how`; the free cast is the card's free_condition alternative)
       if (/without paying its mana cost and as though it had flash/.test(la)) rd.freeOnly = true;
@@ -785,7 +818,10 @@ function read(e, a, def) {
   // trip3 (Hugh, First of Many): "Artifact spells you cast have replicate {2}{U}." (702.56a): an optional additional cost those spells
   // have, paid any number of times (form 'spell_kw' with `cost`: Game#optSpec, Game#replicateSpec; a copy for each payment)
   if (rd.kw === 'replicate' && kind === 'static') { const m = /^(?:(creature|artifact|enchantment|instant|sorcery) )?spells you cast have replicate ((?:\{[0-9wubrgc]\})+)\.?$/.exec(String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim());
-    if (m) { rd.form = 'spell_kw'; rd.spell = { type: m[1] || null, non: null, from: null }; rd.cost = m[2].toUpperCase(); return (e.rd = rd); } }
+    if (m) { rd.form = 'spell_kw'; rd.spell = { type: m[1] || null, non: null, from: null }; rd.cost = m[2].toUpperCase(); return (e.rd = rd); }
+    // c5c34c (Threefold Signal): "Each spell you cast that's exactly three colors has replicate {3}." (Game#spellFits nColors)
+    const m3 = /^each spell you cast that'?s exactly (one|two|three|four|five) colou?rs? has replicate ((?:\{[0-9wubrgc]\})+)\.?$/.exec(String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim());
+    if (m3) { rd.form = 'spell_kw'; rd.spell = { type: null, non: null, from: null, nColors: { one: 1, two: 2, three: 3, four: 4, five: 5 }[m3[1]] }; rd.cost = m3[2].toUpperCase(); return (e.rd = rd); } }
   // T326: "If this spell was kicked, it has split second." (Molten Disaster; 702.61a): the spell's own split second while it is on
   // the stack, when it was kicked (Table#splitSecond: obj.kicked)
   if (rd.kw === 'split second' && kind === 'static' && def && !def.isPermanent && /^if this spell was kicked, it has split second\.?$/i.test(String(at || '').replace(/\s*\([^)]*\)/g, '').trim())) {
@@ -834,7 +870,8 @@ function read(e, a, def) {
   if (rd.kw === 'soulshift' && kind === 'static' && def && / has soulshift x, where x is the number of spirits you control\.?$/i.test(String(at || '').trim()) && String(at).toLowerCase().startsWith(String(def.name).toLowerCase() + ' has ')) { rd.form = 'read_elsewhere'; rd.where = 'soulshift_spirits'; return (e.rd = rd); }
   // e3 (Cathedral of Serra, Adventurers' Guildhouse): '<colour> legendary creatures you control have "bands with other legendary
   // creatures."': the keyword 'bands with other legendary' (Game#formBands, Table#blockShare / combat damage: banding among legendaries, 702.22c)
-  if (rd.kw === 'bands with other' && /\bhave "bands with other legendary creatures\.?"/i.test(String(at || ''))) rd.kw = 'bands with other legendary';
+  // (c5c34c Unholy Citadel: the data's keyword the whole phrase)
+  if ((rd.kw === 'bands with other' || rd.kw === 'bands with other legendary creatures') && /\bhave "bands with other legendary creatures\.?"/i.test(String(at || ''))) { rd.kw = 'bands with other legendary'; if (/^granted bands with other legendary creatures: not read when granted$/.test(rd.unread || '')) delete rd.unread; }
   // trip3 (Leonin Surveyor): the card's own "Start your engines!" line filed as a keyword grant: the keyword itself (Game#_entered speed,
   // 702.179a), nothing granted
   if (rd.kw === 'start your engines!' && kind === 'static' && /^start your engines!?$/i.test(String(at || '').trim())) { rd.form = 'read_elsewhere'; rd.where = 'speed'; return (e.rd = rd); }

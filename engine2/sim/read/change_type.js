@@ -81,15 +81,20 @@ function describe(words, known, caps) {
 
 /** How long: words in the clause, else the ability's kind. */
 function durationOf(c, whole, a, def, e) {
+  // T326 (Jade Statue): "{2}: This artifact becomes a 3/6 Golem artifact creature until end of combat": this combat only (layers.js live 'combat')
+  if (a && a.kind === 'activated' && /\bbecomes an? \d+\/\d+ [a-z -]*creature until end of combat\b/.test(c + ' ' + whole)) return { k: 'combat' };
   if (/\buntil end of turn\b/.test(c) || /^until end of turn\b/.test(whole)) return { k: 'eot' };
   if (/\buntil your next turn\b/.test(c) || /^until your next turn\b/.test(whole)) return { k: 'next_turn' };
   // e3 (Xenic Poltergeist): "until your next upkeep" ends as that turn begins: no player has priority in the untap step before it (502.4)
   if (/\buntil your next upkeep\b/.test(c) || /^until your next upkeep\b/.test(whole)) return { k: 'next_turn' };
+  // c5c34c (Orcish Farmer): "until its controller's next untap step": the changed permanent's controller's next turn (effects.js: layers.js next_turn by that player)
+  if (/\buntil its controller'?s next untap step\b/.test(c) || /^until its controller'?s next untap step\b/.test(whole)) return { k: 'ctl_next_turn' };
   let m;
   if ((m = /\bfor as long as (?:it|that (?:creature|land|permanent|artifact)) has an? ([a-z0-9+\-/]+) counter on it\b/.exec(c + ' ' + whole))) return { k: 'while_counter', kind: m[1] };
   if (/\bfor as long as (?:this [a-z]+|~) remains on the battlefield\b/.test(c + ' ' + whole) || /\bfor as long as you control (?:this [a-z]+|~)(?!\w)/.test(c + ' ' + whole)) return { k: 'while_src' };
   if (/\buntil (?:this [a-z]+|~) leaves the battlefield\b/.test(c + ' ' + whole)) return { k: 'while_src' };   // c5c34c (Gaea's Liege: "Target land becomes a Forest until this creature leaves the battlefield", 610.3-like: the source's stay)
-  if (/\bfor as long as (?:this [a-z]+|~) remains tapped\b/.test(c + ' ' + whole)) return { k: 'while_tapped' };   // T326 (Immovable Rod): ends when the source untaps or leaves (611.2b; layers.js live)
+  if (/\bfor as long as (?:this [a-z]+|~) remains tapped\b/.test(c + ' ' + whole)) return { k: 'while_tapped' };
+  if (/\buntil a player casts a creature spell\b/.test(c + ' ' + whole)) return { k: 'until_cr_cast' };   // t326 (Soul Sculptor): ends when any player casts a creature spell (layers.js live)   // T326 (Immovable Rod): ends when the source untaps or leaves (611.2b; layers.js live)
   if (/\bfor as long as\b/.test(c)) return null;
   if (/\b(this turn|until)\b/.test(c)) return null;
   const perm = def && (def.isPermanent || def.isEmblem || (def.types && ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle'].some(t => def.types.has(t))));
@@ -170,7 +175,7 @@ function readClause(c0, quotes, e, a, def, whole) {
   // stays a word)
   const subWord = sh => !!(e && e.becomes && [].concat(e.becomes.sub || []).some(x => lc(x) === sh));
   if (nm && !subWord(nm)) c = c.split(nm).join('~'); {   // (trip3 Coward: the whole name, a subtype the effect gives, stays a word too)
-    const sh = nm.split(/,| of the | the /)[0]; if (sh && sh.length > 3 && sh !== nm && !subWord(sh)) c = c.replace(new RegExp('\\b' + sh.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g'), '~'); }
+    const sh = nm.split(/,| of the | the /)[0]; /* (c5c34c Nog, Ambitious Cadet: a three-letter short name before a comma too) */ if (sh && (sh.length > 3 || (sh.length === 3 && nm.startsWith(sh + ','))) && sh !== nm && !subWord(sh)) c = c.replace(new RegExp('\\b' + sh.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g'), '~'); }
   const sp = {}; let still = false;
   // the cost, the trigger's head and the chapter number are not the sentence
   c = c.replace(/^(?:[ivx]+(?:, [ivx]+)* — )/, '').replace(/^[a-z' ]{3,30} — /, '');
@@ -294,7 +299,7 @@ function readClause(c0, quotes, e, a, def, whole) {
     // (T326 Goddric, Cloaked Reveler: "… with base power and toughness 4/4, flying, and "…"": the same list after a comma)
     rest = /^with /.test(m[0]) && /^\s*and (?!it\b|has\b|have\b|is\b|loses?\b|gains?\b)/.test(rest.slice(rest.indexOf(m[0]) + m[0].length)) ? rest.replace(m[0] + ' and ', ' with ')
       : /^with /.test(m[0]) && /^, (?!it\b|has\b|have\b|is\b|loses?\b|gains?\b|and\b)[a-z][^,]*,? and /.test(rest.slice(rest.indexOf(m[0]) + m[0].length)) ? rest.replace(m[0] + ', ', ' with ') : rest.replace(m[0], ' '); }
-  else if ((m = /\b(?:with|has|have|and) (?:base )?power and (?:base )?toughness each equal to (its mana value|the number of [^,.]+?|x plus \d+)(?= until| in addition|,| and (?:has|have|gains?|loses?|is|it)\b|$)/.exec(rest))) { sp.pt = { p: { q: m[1] }, t: { q: m[1] } }; touched = true; rest = rest.replace(m[0], ' '); }
+  else if ((m = /\b(?:with|has|have|and) (?:base )?power and (?:base )?toughness each equal to (its mana value|that spell's mana value|the number of [^,.]+?|x plus \d+)(?= until| in addition|,| and (?:has|have|gains?|loses?|is|it)\b|$)/.exec(rest))) { sp.pt = { p: { q: m[1] }, t: { q: m[1] } }; touched = true; rest = rest.replace(m[0], ' '); }
   // (T326: "… a Treefolk creature with haste and base power and toughness equal to this creature's power and toughness" (Woodcaller
   // Automaton): the source's size as it resolves (608.2h))
   else if ((m = /^(?:has|have) base power and toughness equal to that creature's power and toughness(?= until|,|$)/.exec(rest))) { sp.pt = { p: { q: "that creature's power" }, t: { q: "that creature's toughness" } }; touched = true; rest = rest.replace(m[0], ' '); }
@@ -360,7 +365,7 @@ function readClause(c0, quotes, e, a, def, whole) {
   const wm = /\bwith (.+)$/.exec(rest);
   if (wm) {
     const ks = wm[1].split(/, and |, | and /).map(x => x.trim()).filter(Boolean), kws = [];
-    for (const k of ks) { if (KWS.includes(k)) kws.push(k); else if (/^q\d+$/.test(k)) sp.quoted = (sp.quoted || []).concat(quotes[+k.slice(1)]); else if (/^ward \{[^}]+\}$/.test(k)) sp.kwsOther = (sp.kwsOther || []).concat('ward'); else if (/^protection from (?:[a-z]+|each of your opponents)$/.test(k)) sp.kwsOther = (sp.kwsOther || []).concat('protection'); else { kws.length = 0; sp.kwUnread = k; break; } }
+    for (const k of ks) { if (KWS.includes(k)) kws.push(k); else if (/^q\d+$/.test(k)) sp.quoted = (sp.quoted || []).concat(quotes[+k.slice(1)]); else if (/^ward \{[^}]+\}$/.test(k)) sp.kwsOther = (sp.kwsOther || []).concat('ward'); else if (/^protection from (?:[a-z]+|each of your opponents|each of that spell'?s colou?rs)$/.test(k)) sp.kwsOther = (sp.kwsOther || []).concat('protection'); else { kws.length = 0; sp.kwUnread = k; break; } }
     if (kws.length) sp.kws = kws;
     rest = rest.replace(wm[0], ' ');
   }
@@ -423,6 +428,10 @@ function readAbility(a, def) {
   if (a && /\bbecomes the colou?r or colou?rs of your choice\b/i.test(String(a.text || ''))) a = Object.assign({}, a, { text: String(a.text).replace(/\bbecomes the colou?r or colou?rs of your choice\b/i, 'becomes the color of your choice') });
   if (a.kind === 'static' && EQUIP_MV.test(lc(a.text).trim())) { const ct = (a.effects || []).filter(x => x && x.op === 'change_type');
     if (ct.length === 1) { put(ct[0], { form: 'shape', scope: { k: 'each', filter: { types: ['artifact'], text: 'noncreature, non-Equipment', all: null }, other: false }, dur: { k: 'static' }, sp: { subs: { add: ['equipment'], kind: 'artifact' }, equipMv: true, harm: false, quoted: null }, _t: (a.text || '').length }); return; } }
+  // c5c34c (Arcum's Weathervane): "{2}, {T}: Target snow land is no longer snow.": the target loses the snow supertype for good (layers.js
+  // sp.supers lose), as Melting's
+  if (a.kind === 'activated' && /^[^:]+: target snow land is no longer snow\.?$/.test(lc(a.text).trim())) { const ct = (a.effects || []).filter(x => x && x.op === 'change_type');
+    if (ct.length === 1 && ct[0].target && ct[0].target.object) { put(ct[0], { form: 'shape', scope: { k: 'target', filter: { types: ['land'], text: 'snow' }, n: 1, upTo: false, other: false }, dur: { k: 'perm' }, sp: { supers: { lose: ['snow'] }, harm: false, quoted: null }, _t: (a.text || '').length }); return; } }
   // e3 (Melting): "All lands are no longer snow." a static shape on every land: the snow supertype lost (layers.js sp.supers lose)
   if (a.kind === 'static' && /^all lands are no longer snow\.?(?: \(the snow supertype is removed\.?\))?$/.test(lc(a.text).trim())) { const ct = (a.effects || []).filter(x => x && x.op === 'change_type');
     if (ct.length === 1) { put(ct[0], { form: 'shape', scope: { k: 'each', filter: { types: ['land'], all: null }, other: false }, dur: { k: 'static' }, sp: { supers: { lose: ['snow'] }, harm: false, quoted: null }, _t: (a.text || '').length }); return; } }
@@ -504,6 +513,11 @@ function readAbility(a, def) {
       const at = lc(a.text || '').replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ');
       const tm = /^change the text(?: of (target spell or permanent|target permanent|target spell))? by replacing all instances of one (color word|basic land type|creature type) with another(?: or one (color word|basic land type) with another)?( until end of turn)?$/.exec(ow);
       const tgt = tm && (tm[1] || (/\bchange the text of (target spell or permanent|target permanent|target spell) by replacing\b/.exec(at) || [])[1]);
+      // t326 (Balduvian Shaman): "change the text of target white enchantment you control that doesn't have cumulative upkeep by
+      // replacing all instances of one color word with another": its target filter is the data's; the grant after it ('That enchantment
+      // gains "Cumulative upkeep {1}."', read/grant_ability.js kw_def) is on this permanent (lastHost: ctx.last)
+      const bs = !tm && /^change the text of target white enchantment you control that doesn'?t have cumulative upkeep by replacing all instances of one color word with another$/.test(ow);
+      if (bs) { put(e, { form: 'text_swap', kinds: ['color'], spells: false, permanents: true, until: null, notTo: null, lastHost: true, _t: (a.text || '').length }); continue; }
       if (tm && tgt) {
         const notTo = (/\bthe new (?:creature type|color word|basic land type) can'?t be ([a-z]+)\b/.exec(at) || [])[1] || null;
         // the data's "choose one creature type and another" beside it: this effect's own choice
@@ -570,6 +584,9 @@ function readAbility(a, def) {
     if (/^if this card is in a graveyard, effects from spells named ([a-z' ,-]+) count it as a card named \1\.?$/.test(lc(a.text || '').trim())) { put(e, { form: 'by', by: 'counts_as_name', _t: (a.text || '').length }); continue; }
     // three sentences with a form of their own
     { const T0 = (a.text || '').length, sib0 = []; walk(a.effects, x => sib0.push(x)); let m0;
+      // e3 (Illusionary Terrain): "Basic lands of the first chosen type are the second chosen type.": each basic land that has the first
+      // type its source chose (layers.js scope chosenFirst, src.chosenLandTypes) takes the second as its only land type (305.7)
+      if (/^basic lands of the first chosen type are the second chosen type\.?$/.test(lc(a.text || '').trim()) && a.kind === 'static') { put(e, { form: 'shape', scope: { k: 'each', filter: { types: ['land'], text: 'basic' }, whose: 'any', other: false, chosenFirst: true }, dur: { k: 'static' }, sp: { subs: { set: ['$land'], kind: 'land' }, chosenL: 'src', landSet: true, harm: true, quoted: null }, _t: T0 }); continue; }
       // Animate Dead: the return and the attach beside it are that change
       if (/^it loses "enchant creature card in a graveyard" and gains "enchant creature put onto the battlefield with (?:this aura|~)\.?"$/.test(own) && sib0.some(x => x.op === 'reanimate')) { put(e, { form: 'by', by: 'aura_swap', _t: T0 }); continue; }
       // Necromancy: "it becomes an Aura with "enchant creature put onto the battlefield with <this card>."" beside the return and
@@ -657,6 +674,10 @@ function readAbility(a, def) {
         const add = / in addition to their other types\./.test(lc(a.text));
         put(e, { form: 'shape', scope: { k: 'each', filter: { types: ['creature'], controller: 'you', all: null }, whose: 'you', other: false }, dur: { k: 'static' }, sp: Object.assign({ subs: add ? { add: ['$type'], kind: 'creature' } : { set: ['$type'], kind: 'creature' }, chosen: 'src', harm: false, quoted: null }, add ? { offBfChosen: true } : { offBfChosenSet: true }), _t: T }); continue;
     }
+    // e3 (Ghostly Flame): "Black and/or red permanents and spells are colorless sources of damage.": not their colour, only the
+    // colour of the damage they deal (prevent.js dmgColoursOf: protection and "a red source" shields see none)
+    { const cm = /^((?:white|blue|black|red|green)(?: and\/or (?:white|blue|black|red|green))*) permanents and spells are colou?rless sources of damage\.?$/.exec(lc(a.text).trim().replace(/\s+/g, ' '));
+      if (cm && (a.effects || []).filter(x => x && OPS.has(x.op)).length === 1) { put(e, { form: 'dmg_colourless', colours: cm[1].split(' and/or ').map(w => ({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' })[w]), by: 'prevent', _t: T }); continue; } }
     // T326 (Mycosynth Lattice, Painter's Servant): "All cards that aren't on the battlefield, spells, and permanents are colorless." /
     // "… are the chosen color in addition to their other colors.": every player's permanents (a static shape, layers.js; the chosen
     // colour of the source, chosenCols) and every card and spell elsewhere (sp.offBfColors all: filter.js colsOf)
@@ -713,16 +734,20 @@ function readAbility(a, def) {
       // (T326: "each equal to the number of cards exiled this way": what the step before it did, Trench Gorger, read/amount.js step)
       // an odd word in what the sentence DOES is not ours; in whom it is about (the filter, the card data's) or in "where X is …" it is
       // (e3, The Blackstaff of Waterdeep: "… for as long as <source> remains tapped" is the duration (durOf while_tapped), not an odd word)
-      { const lcC = lc(c).replace(/q\d+/g, ' ').replace(a && a.kind === 'triggered' ? /^when(?:ever)? [^,]+, (?=target |each |all |it |~ |this )/ : /^\u0000/, '').replace(/^[a-z' ]{3,30} — /, '').replace(e.condition ? /^as long as [^,]+, / : /^\u0000/, '').replace(/, where x is [^.]+/, ' ').replace(/power and (?:base )?toughness each equal to its mana value/, 'power and toughness each equal to that').replace(/power and (?:base )?toughness each equal to the number of cards (?:exiled|milled|revealed|discarded) this way/, 'power and toughness each equal to that').replace(/ named [^,.]+\.?$/, ' ').replace(/ for as long as (?:~|this [a-z]+|[a-z][a-z' ,-]*?) remains tapped\.?$/, ' '), vm = / (?:becomes?|is|are|has|have|loses?|gains?)\b/.exec(lcC.replace(/ that (?:isn't|aren't|is not|are not) an? [a-z]+/, ''));
+      // (e3, Hedge Whisperer: also with the next sentence "It's still a land." joined after it)
+      { const lcC = lc(c).replace(/q\d+/g, ' ').replace(a && a.kind === 'triggered' ? /^when(?:ever)? [^,]+, (?=target |each |all |it |~ |this )/ : /^\u0000/, '').replace(/^[a-z' ]{3,30} — /, '').replace(e.condition ? /^as long as [^,]+, / : /^\u0000/, '').replace(/, where x is [^.]+/, ' ').replace(/power and (?:base )?toughness each equal to (?:its|that spell's) mana value/, 'power and toughness each equal to that').replace(/power and (?:base )?toughness each equal to the number of cards (?:exiled|milled|revealed|discarded) this way/, 'power and toughness each equal to that').replace(/ named [^,.]+\.?$/, ' ').replace(/ for as long as (?:~|this [a-z]+|[a-z][a-z' ,-]*?) remains tapped(?:\.?$|(?=, it's still an? [a-z]+\.?$))/, ' '), vm = / (?:becomes?|is|are|has|have|loses?|gains?)\b/.exec(lcC.replace(/ that (?:isn't|aren't|is not|are not) an? [a-z]+/, ''));
         const pred = vm && /\b(target|each|all|creatures|lands|permanents|artifacts)\b/.test(lcC.slice(0, vm.index)) ? lcC.slice(lcC.indexOf(vm[0])) : lcC;
         // (T326: "becomes a legendary 0/0 Elemental creature with haste named Vitu-Ghazi" (Awakening of Vitu-Ghazi): the name a
         // creature it becomes has, which readClause reads (sp.named; layers.js names it))
         const predN = /\bbecomes? an? [a-z0-9/ ]*\bcreature\b[^.]*? named [a-z][a-z' -]*(?=[,.]|$)/.test(pred) ? pred.replace(/ named [a-z][a-z' -]*(?=[,.]|$)/, '') : pred;
-        if (ODD.test(a && a.trigger && a.trigger.event === 'state_trigger' ? predN.replace(/^when(?:ever)? [^,]+, if this permanent is an enchantment, (?=it becomes )/, '') : predN)) { firstWords = firstWords || c; continue; } }   // (t326 Veiled Crocodile: a state head's words are not the change's)
+        if (ODD.test(a && a.trigger && (a.trigger.event === 'state_trigger' || /^if this permanent is an enchantment$/i.test(String((a.trigger.condition && a.trigger.condition.text) || '').trim())) ? predN.replace(/^when(?:ever)? [^,]+, if this permanent is an enchantment, (?=it becomes )/, '') : predN)) { firstWords = firstWords || c; continue; } }   // (t326 Veiled Crocodile: a state head's words are not the change's; c5c34c Veiled Sentry: a cast trigger's with that intervening if)
       let r = null;
       try { r = readClause(c, quotes, pickData(e, list), a, def, sents.length === 1 ? a.text : (/^until /i.test(sents[idx]) ? sents[idx] : "")); } catch (err) { if (process.env.RD_DEBUG) console.error(err); r = null; }
       if (!r) { firstWords = firstWords || c; continue; }
       if (oneAim) r.scope = { k: 'it' };
+      /* c5c34c (Veiled Sentry): "When an opponent casts a spell, if this permanent is an enchantment, it becomes …": "it" is this permanent,
+         not the spell the trigger names */
+      if (r.scope && r.scope.k === 'it' && a && a.trigger && a.trigger.event === 'cast_spell' && /^if this permanent is an enchantment$/i.test(String((a.trigger.condition && a.trigger.condition.text) || '').trim())) r.scope = { k: 'self' };
       used.set(idx, e);
       // T190: a quoted characteristic-defining P/T ("becomes a creature with haste and "This creature's power and toughness are
       // each equal to the number of lands you control."", Druid Class): the size of what it becomes (layers.js counts it as it
@@ -787,7 +812,7 @@ function readAbility(a, def) {
       // T181: the quoted mana ability the shape itself gives ('... loses all land types and abilities and has "{T}: Add {C}."',
       // Ultima: sp.mana), filed beside it as a grant_ability with those words: the shape's (layers.js), not a second grant
       if ((r.sp.mana || []).length) for (const x of sibs) if (x !== e && x.op === 'grant_ability' && !x.rdBy && new RegExp('^\\{t\\}: add ' + r.sp.mana.map(u => '\\{' + u.toLowerCase() + '\\}').join('') + '\\.?$').test(lc(x.text).trim())) { try { Object.defineProperty(x, 'rdBy', { value: 'change_type', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ } }
-      put(e, Object.assign({ form: 'shape', scope: r.scope, dur: r.dur, sp: r.sp, _t: T }, e.condition && (unl || r.dur.k === 'while_counter' || (r.dur.k === 'while_tapped' && /^for as long as .+ remains tapped$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, ''))) || (r.dur.k === 'while_src' && /^for as long as (?:you control (?:this [a-z]+|~)|(?:this [a-z]+|~) remains on the battlefield)$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, '')))) ? { condRead: true } : {})); done = true; break;   // (e2: the condition is the duration, Welcome to . . .)
+      put(e, Object.assign({ form: 'shape', scope: r.scope, dur: r.dur, sp: r.sp, _t: T }, e.condition && (unl || r.dur.k === 'while_counter' || (r.dur.k === 'while_tapped' && /^for as long as .+ remains tapped$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, ''))) || (r.dur.k === 'until_cr_cast' && /^until a player casts a creature spell$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, ''))) || (r.dur.k === 'while_src' && /^for as long as (?:you control (?:this [a-z]+|~)|(?:this [a-z]+|~) remains on the battlefield)$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, '')))) ? { condRead: true } : {})); done = true; break;   // (e2: the condition is the duration, Welcome to . . .)
     }
     if (!done && byWhole) { put(e, { form: 'by', by: byWhole[1], _t: T }); continue; }
     if (!done) put(e, { unread: (firstWords || e.text || a.text || '').slice(0, 120), _t: T });

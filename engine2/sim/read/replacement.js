@@ -94,7 +94,21 @@ function classify(rec) {
   }
   // "If a spell or ability an opponent controls causes you to discard this card, put it onto the battlefield instead" (Wilt-Leaf
   // Liege): read/discard.js oppDiscardOf; Game#discard applies it.
+  // c5c34c (Steamflogger Boss): "If a Rigger you control would assemble a Contraption, it assembles two Contraptions instead.": no player has
+  // a Contraption deck here (as no Attraction deck, effects.js 'attraction'), so no Contraption is ever assembled: nothing to replace
+  if (/^if a rigger you control would assemble a contraption, it assembles two contraptions instead\.?$/.test(String(a.text || '').toLowerCase().trim())) {
+    for (const x of (a.effects || [])) if (x && typeof x === 'object') Object.defineProperty(x, 'rdBy', { value: 'replacement', enumerable: false, configurable: true, writable: true });
+    return { kind: 'moot' }; }
+  // c5c34c (Illusionary Mask): the face-down creature its {X} ability cast is turned face up first (Game#maskUp: tappedNow, markDamage,
+  // the combat damage step); its effect is this line's (rdBy)
+  if (/^if the creature that spell becomes as it resolves has not been turned face up and would assign or deal damage, be dealt damage, or become tapped, instead it'?s turned face up and assigns or deals damage, is dealt damage, or becomes tapped\.?$/.test(String(a.text || '').toLowerCase().trim())) {
+    for (const x of (a.effects || [])) if (x && typeof x === 'object') Object.defineProperty(x, 'rdBy', { value: 'replacement', enumerable: false, configurable: true, writable: true });
+    return { kind: 'read_elsewhere' }; }
   if (require('./discard').oppDiscardLine(String(a.text || '').trim())) return { kind: 'read_elsewhere' };
+  // t326 (Sheltered Valley): "If this land would enter, instead sacrifice each other permanent named ~ you control, then put this land onto the battlefield": Game#_entered sacrifices them as it enters
+  if (/^if this land would enter, instead sacrifice each other permanent named (.+?) you control, then put this land onto the battlefield\.?$/i.test(String(a.text || '').trim())) return { kind: 'read_elsewhere' };
+  // T326 (Grifter's Blade): "As this Equipment enters, choose a creature you control it could be attached to. …": read/choose.js attach_host (Game#_entered)
+  if (/^as this equipment enters, choose a creature you control it could be attached to\.(?: if you do, it enters attached to that creature\.?)?$/i.test(String(a.text || '').trim())) return { kind: 'read_elsewhere' };
   // c5c34c (Unpredictable Cyclone): Game#cycle replaces the cycling draw (CYCLONE); its effects are this line's (rdBy)
   if (CYCLONE.test(String(a.text || '').toLowerCase().replace(/\s+/g, ' ').trim())) { for (const x of (a.effects || [])) if (x && typeof x === 'object') Object.defineProperty(x, 'rdBy', { value: 'replacement', enumerable: false, configurable: true, writable: true }); return { kind: 'read_elsewhere' }; }
   if (require('./restriction').poisonOne({ abilities: [a] })) return { kind: 'read_elsewhere' };
@@ -132,6 +146,7 @@ function classify(rec) {
   // T326 (Archelos, Lagoon Mystic): "As long as Archelos is untapped, other permanents enter untapped": an enter_untapped lock (Game#_entered)
   if (effs.length && effs.every(x => x.op === 'restriction') && RS.lockKinds(a.text || '').includes('enter_untapped')) return { kind: 'read_elsewhere' };
   if (ev === 'etb' && scope && (scope.types || []).map(lc).join() === 'land' && /lands you control enter untapped/.test(text)) return { kind: 'lands_untapped' };
+  if (effs.length && effs.every(x => x.op === 'remove_counter') && /^if a permanent with an? ([a-z]+) counter on it would untap during its controller'?s untap step, remove all \1 counters from it instead\.?$/.test(lc(a.text || '').trim())) return { kind: 'read_elsewhere' };   // c5c34c (Freyalise's Winds): Game#untapStep (read/restriction.js windUntap)
   if (/^if you would proliferate, proliferate twice instead/.test(lc(a.text))) return { kind: 'proliferate_mult', k: 2 };
   // T190 (Abundance): "If you would draw a card, you may instead choose land or nonland and reveal cards from the top of your library
   // until you reveal a card of the chosen kind. Put that card into your hand and put all other cards revealed this way on the bottom
@@ -202,6 +217,9 @@ function classify(rec) {
   }
   // Underrealm Lich: "If you would draw a card, instead look at the top three cards of your library, then put one into your hand and the rest into your graveyard."
   { const dg = /^if you would draw a card, instead look at the top (two|three|four|five|\d+) cards of your library, then put one into your hand and the rest into your graveyard\.?$/.exec(lc(a.text).trim()); if (ev === 'draw' && dg) return { kind: 'draw_dig', n: WORD_NUM[dg[1]] || +dg[1] }; }
+  // c5c34c (Sages of the Anima): "If you would draw a card, instead reveal the top three cards of your library. Put all creature cards
+  // revealed this way into your hand and the rest on the bottom of your library in any order." (Game#draw rules().drawSages)
+  { const sg = /^if you would draw a card, instead reveal the top (two|three|four|five|\d+) cards of your library\. put all creature cards revealed this way into your hand and the rest on the bottom of your library in any order\.?$/.exec(lc(a.text).trim()); if (ev === 'draw' && sg) return { kind: 'draw_sages', n: WORD_NUM[sg[1]] || +sg[1] }; }
   if (ev === 'draw' && e.op === 'win_game' && /library has no cards/.test(text + ' ' + lc(e.condition && e.condition.text))) return { kind: 'labman' };
   return null;
 }
@@ -255,6 +273,8 @@ const EACH_PLAY = /\beach player may play lands and cast spells from among cards
 // tuck are this replacement's: read/reveal.js, read/tuck.js)
 const COUNTER_EXILE = /^if a spell or ability you control would counter a spell, instead exile that spell and you may play that card without paying its mana cost\.?$/;   // T326 (Guile)
 const GATHER = /^(?:until end of turn, )?if a creature would enter(?: the battlefield)? under an opponent'?s control this turn, it enters under your control instead\.?$/;   // T326 (Gather Specimens)
+// e3e415 (Pale Moon): "Until end of turn, if a player taps a nonbasic land for mana, it produces colorless mana instead of any other type."
+const NONBASIC_C_TURN = /^until end of turn, if a player taps a nonbasic land for mana, it produces colorless mana instead of any other type\.?$/;
 const DONT_BLINK = /^until end of turn, if one or more creatures would enter from exile or after being cast from exile, their owners shuffle them into their libraries instead\.?$/;   // T326 (Don't Blink)
 const LOOK_DRAW = /^if you would draw a card, look at the top (two|three|four|five) cards of your library instead\. put one of (?:those cards|them) into your hand and the rest on the bottom of your library in any order\.?$/;
 // T326 (Enduring Renewal): "If you would draw a card, reveal the top card of your library instead. If it's a creature card, put it
@@ -313,12 +333,27 @@ const KW_LINE = /^(devour|dredge|unleash|riot|bloodthirst|graft|modular|amplify|
 
 const OPENING = /^if (?:this card|~) is in your opening hand(,? and you'?re not the starting player)?, you may begin the game with (?:it|this card|~|him|her) on the battlefield( with an? ([a-z]+) counter on it)?(\. if you do, exile a card from your hand)?/;
 /** One replacement ability, read: { form, cls, … } (cached on the ability). `def` is the card (null: read without it). */
+// e3 (Frankenstein's Monster): "As this creature enters, exile X creature cards from your graveyard. If you can't, put this creature into
+// its owner's graveyard instead of onto the battlefield. For each creature card exiled this way, this creature enters with a +2/+0, +1/+1,
+// or +0/+2 counter on it.": Game#move exiles them as it would enter (or puts it into the graveyard instead, 614.1c / 614.12), Game#_entered
+// puts one counter of a chosen kind per card (opts.gyExiled). Returns { kinds } for such a card (cached on def), else null.
+const GY_EXILE_ENTER = /(?:^|\n)as this creature enters, exile x creature cards from your graveyard\. if you can'?t, put this creature into its owner'?s graveyard instead of onto the battlefield\.(?:\n| )for each creature card exiled this way, this creature enters with an? ((?:[+-]\d+\/[+-]\d+, )*[+-]\d+\/[+-]\d+,? or [+-]\d+\/[+-]\d+) counter on it\.?(?:\n|$)/;
+function gyExileEnter(def) {
+  if (!def) return null;
+  if (def._gyEE === undefined) { const m = GY_EXILE_ENTER.exec(lc(def.text || '')); def._gyEE = m ? { kinds: m[1].split(/,? or |, /).map(x => x.trim()).filter(Boolean) } : null; }
+  return def._gyEE;
+}
+function gyExileEnterText(t) { return /^as this creature enters, exile x creature cards from your graveyard\. if you can'?t, put this creature into its owner'?s graveyard instead of onto the battlefield\.?$/.test(t) || /^for each creature card exiled this way, this creature enters with an? (?:[+-]\d+\/[+-]\d+,? (?:or )?)+counter on it\.?$/.test(t); }
 function read(rec, def) {
   const a = rec && rec.a;
   if (!a) return { form: 'unread', unread: '(no ability)' };
+  if (def && gyExileEnter(def) && gyExileEnterText(lc(a.text).trim())) return { form: 'by', by: 'gy_exile_enter', cls: { kind: 'read_elsewhere' } };   // e3 (Frankenstein's Monster): Game#move / Game#_entered
   const key = lc(a.text).length + '|' + ((def && def.name) || '');
+  if (require('./draft').isRule(a)) return { form: 'by', by: 'draft', cls: { kind: 'read_elsewhere' } };
+  if ((a.effects || []).some(x => x && x.op === 'skip_step' && (r => r && r.form === 'static' && r.may)(require('./skip_step').read(x, a, def)))) return { form: 'by', by: 'skip_step', cls: { kind: 'read_elsewhere' } };   // e3e415 (Fasting): Game#skipsStep (def.skipStatic may)   // e3e415 (Agent of Acquisitions: "Instead of drafting a card from a booster pack, …"): a draft rule (read/draft.js), nothing in a game
   if (def && def.isPermanent && COUNTER_EXILE.test(lc(a.text).trim().replace(/\s+/g, ' '))) return { form: 'counter_exile_play', cls: { kind: 'read_elsewhere' } };   // T326 (Guile): Table#counter counterExilePlay
   if (def && def.isPermanent === false && GATHER.test(lc(a.text).trim().replace(/\s+/g, ' '))) return { form: 'enter_gather_turn', cls: { kind: 'read_elsewhere' } };   // T326 (Gather Specimens): Game#cast enterGatherTurn
+  if (def && def.isPermanent === false && NONBASIC_C_TURN.test(lc(a.text).trim().replace(/\s+/g, ' '))) return { form: 'nonbasic_c_turn', cls: { kind: 'read_elsewhere' } };   // e3e415 (Pale Moon): Game#cast landManaTurns nonbasic
   if (def && def.isPermanent === false && DONT_BLINK.test(lc(a.text).trim().replace(/\s+/g, ' '))) return { form: 'enter_shuffle_turn', cls: { kind: 'read_elsewhere' } };   // T326 (Don't Blink): Game#cast enterShuffleTurn
   if (a.rdRep && (a.rdRep.repKey === key || !def)) return a.rdRep;
   const rd = one(rec, def);
@@ -359,6 +394,8 @@ function one(rec, def) {
   if (/^if an opponent would face a villainous choice, they face that choice an additional time$/.test(t) && effs.length && effs.every(x => x && x.op === 'extra_trigger')) return { form: 'by', by: 'extra_trigger', cls: { kind: 'villain_extra' } };
   // "You draw cards from the bottom of your library rather than the top" (River Song): read/draw.js rd.bottom, Game#draw
   if (/^you draw cards from the bottom of your library rather than the top$/.test(t) && effs.length && effs.every(x => x && x.op === 'draw')) return { form: 'by', by: 'draw', cls: { kind: 'read_elsewhere' } };
+  // e3e415 (Retriever Phoenix): "As long as this card is in your graveyard, if you would learn, you may instead return this card to the battlefield": learn's own (effects.js rummage, read/reanimate.js learnRep)
+  if (/^as long as this card is in your graveyard, if you would learn, you may instead return this card to the battlefield$/.test(t) && (a.effects || []).some(x => x && x.op === 'reanimate')) return { form: 'by', by: 'learn', cls: { kind: 'read_elsewhere' } };
   if (/^if you would flip a coin, instead flip two coins and ignore one$/.test(t) && def && def.coinThumb) return { form: 'by', by: 'flip_coin', cls: { kind: 'read_elsewhere' } };
   if (/^(?:[a-z' -]+ — )?the first time you flip one or more coins each turn, those coins come up heads and you win those flips$/.test(t) && def && def.coinFirstHeads) return { form: 'by', by: 'flip_coin', cls: { kind: 'read_elsewhere' } };   // e2 (Edgar, King of Figaro)
   if (/^if (?:a player|an opponent) would begin an extra turn, that player skips that turn instead$/.test(t) && def && (def.skipStatic || []).some(r => r.step === 'extra_turn' && r.who === (/^if a player/.test(t) ? 'all' : r.who))) return { form: 'by', by: 'skip_step', cls: { kind: 'read_elsewhere' } };
@@ -368,7 +405,8 @@ function one(rec, def) {
   }
   // T238: a land's mana replaced for every player ("If a land is tapped for two or more mana, it produces {C} instead of any other
   // type and amount", Damping Sphere): a table lock (read/restriction.js land_mana) Game#sources applies
-  if (/^if a land is tapped for (?:two or more )?mana, it produces /.test(t) && require('./restriction').locksIn(a.text).some(l => l.kind === 'land_mana')) return { form: 'by', by: 'restriction', cls: { kind: 'read_elsewhere' } };
+  if (/^if tapped for mana, [a-z]+ produce \{/.test(t) && require('./restriction').locksIn(a.text).some(l => l.kind === 'land_mana')) return { form: 'by', by: 'restriction', cls: { kind: 'read_elsewhere' } };   // t326 (Reality Twist)
+  if (/^if (?:a|a basic) land(?: you control)? is tapped for (?:two or more )?mana, it produces /.test(t) && require('./restriction').locksIn(a.text).some(l => l.kind === 'land_mana')) return { form: 'by', by: 'restriction', cls: { kind: 'read_elsewhere' } };
   // K4: "~ enters prepared" (722.3a): cards.js def.entersPrepared, Game#move (keyword.js SPECIAL.prepared)
   if (/^~ enters prepared$/.test(t) && def && def.layout === 'prepare') return { form: 'by', by: 'prepared', cls: { kind: 'read_elsewhere' } };
   // T39: "As this creature transforms into <this face>, you get an emblem with "…"" (Super Nova): Game#transform runs the
@@ -454,6 +492,10 @@ function one(rec, def) {
     const n = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 }[m[1]] || +m[1];
     if (n > 0) return { form: 'gy', gy: { what: 'self', from: 'battlefield', to: 'exile', counter: m[2], counterN: n, dies: true }, cls: { kind: 'read_elsewhere' } };
   }
+  // c5c34c (Firestorm Phoenix): "If ~ would die, return it to its owner's hand instead. Until that player's next turn, that player plays
+  // with that card revealed in their hand and can't play it.": that card is banned until its owner's next turn (Game#move playLock,
+  // Table castBans obj); the reveal is information only (read/reveal.js card_revealed)
+  if (/^if ~ would die, return it to its owner'?s hand instead\. until that player'?s next turn, that player plays with that card revealed in their hand and can'?t play it$/.test(t)) return { form: 'gy', gy: { what: 'self', from: 'battlefield', to: 'hand', playLock: true }, cls: { kind: 'read_elsewhere' } };
   // T221: the same rider on the permanent itself: "If ~ would be put into a graveyard from the battlefield, instead exile it and take
   // an extra turn after this one" (Ugin's Nexus; 614.1a, done by its controller as the replacement)
   if ((m = /^if ~ would (?:die|be put into a graveyard from the battlefield), instead exile it and (create [^.]+|you gain \w+ life|take an extra turn after this one)$/.exec(t))) {
@@ -467,7 +509,9 @@ function one(rec, def) {
   // T147: "that creature or planeswalker" (Blitz of the Thunder-Raptor, Bouncer's Beatdown), "a permanent dealt damage this way"
   // (Underworld Fires), a spell's "a permanent dealt damage by ~" (Torch the Tower: the spell's own damage, as "this way"); only
   // creatures and planeswalkers can be dealt lethal damage, and effects.js dealOne marks both
-  if ((m = /^if (a creature|a creature an opponent controls|that creature|that creature or planeswalker|a (?:creature|permanent) dealt damage this way|a creature dealt damage by ~ this turn|a permanent dealt damage by ~) would die( this turn)?, exile it instead$/.exec(t))) {
+  if ((m = /^if (a creature|a creature an opponent controls|that creature|that creature or planeswalker|a (?:creature|permanent) dealt damage this way|a creature dealt damage by ~ this turn|a creature dealt damage by enchanted creature this turn|a permanent dealt damage by ~) would die( this turn)?, exile it instead$/.exec(t))) {
+    // (e3e415 Kumano's Blessing: 'by_host', the Aura's host as the source: Game#move dieByHost)
+    if (/by enchanted creature/.test(m[1])) return !m[2] && def && def.isAura ? { form: 'die_exile', dieExile: { who: 'by_host' }, cls: { kind: 'read_elsewhere' } } : null;
     const spell = !!def && def.isPermanent === false, who = /by ~/.test(m[1]) ? (spell && m[2] ? 'this_way' : /^a permanent/.test(m[1]) ? null : 'by_self') : /this way/.test(m[1]) ? 'this_way' : /^that/.test(m[1]) ? 'that' : 'all';
     if (who === 'by_self' ? !m[2] && !spell : m[2] && spell) return { form: 'die_exile', dieExile: Object.assign({ who }, / an opponent controls$/.test(m[1]) ? { opp: true } : {}), cls: { kind: 'read_elsewhere' } };
   }
@@ -481,6 +525,13 @@ function one(rec, def) {
   // c5c34c (Bösium Strip): "If a spell cast this way would be put into a graveyard, exile it instead.": the exile after a spell its permission
   // cast from the top of the graveyard (read/play_from_zone.js gyTop: info.exileAfter)
   if (/^if a spell cast this way would be put into a graveyard, exile it instead$/.test(t) && def && (def.activated || []).some(r => r && r.a && /\buntil end of turn, you may cast instant and sorcery spells from the top of your graveyard\b/i.test(String(r.a.text || '')))) return { form: 'gy_top_exile', cls: { kind: 'read_elsewhere' } };
+  /* c5c34c (Aquamorph Entity): "As this creature enters or is turned face up, it becomes your choice of 5/1 or 1/5.": the data's two
+     records, one per event; each a choice of its controller's (614.12), each option a base size on itself (read/set_pt.js SIZE_CHOICE) */
+  if (require('./set_pt').SIZE_CHOICE.test(t) && effs.length === 1 && effs[0].op === 'modal' && effs[0].modes && Array.isArray(effs[0].modes.options) && effs[0].modes.options.length === 2 && effs[0].modes.options.every(o => { const L = [].concat(o); return L.length === 1 && L[0] && L[0].op === 'set_pt' && L[0].pump; })) {
+    const ev = rec && rec.a && rec.a.replaces ? rec.a.replaces.event : (rec && rec.replaces && rec.replaces.event);
+    if (ev === 'turned_face_up') return { form: 'face_up', cls: { kind: 'read_elsewhere' } };
+    return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
+  }
   if (/\bas (?:~|it) is turned face up\b/.test(t)) return { form: 'face_up', cls: { kind: 'read_elsewhere' } };
   // run as it enters: the hideaway exile, "enters with N counters", "enters tapped"
   if (/^hideaway \d+\b/.test(t) && effs.some(e => e.op === 'exile')) return { form: 'hideaway', simple: true, cls: { kind: 'read_elsewhere' } };
@@ -503,7 +554,8 @@ function one(rec, def) {
   if (/^as ~ enters, remove all counters from any number of artifacts, creatures, and enchantments\. ~ enters with x \+1\/\+1 counters on it, where x is twice the number of counters removed this way\.?$/.test(t) && effs.length === 2 && effs.every(x => x && (x.op === 'remove_counter' || x.op === 'put_counter'))) {
     for (const y of effs) Object.defineProperty(y, 'rdBy', { value: 'replacement', configurable: true, writable: true, enumerable: false });
     return { form: 'enters_strip', mult: 2, types: ['artifact', 'creature', 'enchantment'], simple: true, cls: { kind: 'read_elsewhere' } }; }
-  if (/^as ~ enters, pay any amount of life\.?$/.test(t) && effs.length === 1 && effs[0].op === 'lose_life') return { form: 'enters_pay_life', simple: true, cls: { kind: 'read_elsewhere' } };
+  if (/^as ~ enters, pay any amount of life\.?(?: the amount you pay can'?t be more than the total number of (white|blue|black|red|green) nontoken permanents your opponents control plus the total number of \1 cards in their graveyards\.?)?$/.test(t) && effs.length === 1 && effs[0].op === 'lose_life')   // (e3e415 Nameless Race: the cap, read/lose_life.js capCol)
+    return { form: 'enters_pay_life', simple: true, cls: { kind: 'read_elsewhere' } };
   // T326 (Lich): "As ~ enters, you lose life equal to your life total." (read/lose_life.js lose_all), run as it enters
   // trip3 (Deadpool, Trading Card): "As ~ enters, you may exchange his text box and another creature's." (614.12, done as it enters:
   // read/change_type.js 'text_box_swap' self; effects.js; text-fx.js boxSwap, for good)
@@ -511,8 +563,15 @@ function one(rec, def) {
   // e3 (Land Equilibrium): "If an opponent who controls at least as many lands as you do would put a land onto the battlefield, that
   // player instead puts that land onto the battlefield then sacrifices a land of their choice." (Game#_entered landEquilibrium)
   if (LAND_EQ.test(t)) return { form: 'land_equilibrium', cls: { kind: 'read_elsewhere' } };
+  // c5c34c (Devouring Hellion, Shimatsu the Bloodcloaked): the sacrifice and the counters, as it enters (Game#_entered sacAnyEnter)
+  if (require('./sacrifice_forced').SAC_ANY.test(t.replace(/^as ~ enters\b/, 'as ~ enters')) && effs.length === 2 && effs[0].op === 'sacrifice_forced' && effs[1].op === 'put_counter') return { form: 'enters_sac_any', simple: true, cls: { kind: 'read_elsewhere' } };
   // e3 (Overlaid Terrain): "As this enchantment enters, sacrifice all lands you control" (read/sacrifice_forced.js reads the sacrifice)
   if (/^as ~ enters, sacrifice all (?:lands|creatures|artifacts|enchantments) you control$/.test(t) && effs.length === 1 && effs[0].op === 'sacrifice_forced') return { form: 'enters_sac_all', simple: true, cls: { kind: 'read_elsewhere' } };
+  // e3e415 (Wood Elemental, Dracoplasm): "As ~ enters, sacrifice any number of untapped Forests / creatures" (Game#_entered entersSacAny; read/sacrifice_forced.js)
+  if (/^as ~ enters, sacrifice any number of (?:untapped forests|creatures)\b/.test(t) && effs.length >= 1 && effs.every(e => e.op === 'sacrifice_forced' || e.op === 'set_pt')) return { form: 'enters_sac_any', cls: { kind: 'read_elsewhere' } };
+  // c5c34c (Arsenal Thresher): "As this creature enters, you may reveal any number of other artifact cards from your hand.": the reveal the
+  // enters-with beside it makes (read/put_counter.js revealHand)
+  if (/^as ~ enters, you may reveal any number of other artifact cards from your hand\.?$/.test(t) && effs.length === 1 && effs[0].op === 'reveal') return { form: 'enters_reveal_hand', simple: true, cls: { kind: 'read_elsewhere' } };
   if (/^as ~ enters, you lose life equal to your life total\.?$/.test(t) && effs.length === 1 && effs[0].op === 'lose_life') return { form: 'enters_lose_all', simple: true, cls: { kind: 'read_elsewhere' } };
   if (effs.length > 0 && (/etb|enter/.test(ev) || effs.some(e => e.op === 'put_counter' || (e.op === 'branch' && (e.sub || []).some(x => x && x.op === 'put_counter')))) && effs.every(e => (e.op === 'put_counter' && /^enters_(?:with|on)$/.test(RPC.read(e, a, null, 'replacement').form)) || e.op === 'tap'
     // P53 (raid, revolt, morbid): "enters with … counters on it if <condition>" filed as a branch around the enters-with; the branch part reads the condition
@@ -563,12 +622,14 @@ function one(rec, def) {
   // vigilance, or a 0/12 creature with defender": a choice of its controller's as it enters (614.12), each option a base size on
   // itself (read/set_pt.js) and that keyword (read/grant_keyword.js plain, on itself, for as long as it stays)
   if (effs.length === 1 && effs[0].op === 'modal' && require('./set_pt').SHAPE_CHOICE.test(t) && effs[0].modes && Array.isArray(effs[0].modes.options) && effs[0].modes.options.length >= 2
-    && effs[0].modes.options.every(o => { const L = [].concat(o); return L.length === 2 && L[0] && L[0].op === 'set_pt' && L[1] && L[1].op === 'grant_keyword' && selfTgt(L[1]); }))
+    && effs[0].modes.options.every(o => { const L = [].concat(o); return L[0] && L[0].op === 'set_pt' && (L.length === 1 ? /^an? \d+\/\d+ creature$/.test(lc(L[0].text || '').trim()) : L.length === 2 && L[1] && L[1].op === 'grant_keyword' && selfTgt(L[1])); }))   // (T326 Primal Plasma: the 3/3 has no keyword)
     return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
   // T326 (Primal Clay): the same choice, each option one set_pt record carrying its size, the Wall type and the keyword (read/set_pt.js SHAPE_CHOICE2)
   if (effs.length === 1 && effs[0].op === 'modal' && require('./set_pt').SHAPE_CHOICE2.test(t) && effs[0].modes && Array.isArray(effs[0].modes.options) && effs[0].modes.options.length >= 2
     && effs[0].modes.options.every(o => { const L = [].concat(o); return L.length === 1 && L[0] && L[0].op === 'set_pt'; }))
     return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
+  // T326 (Heightened Awareness): "As this enchantment enters, discard your hand": done as it enters (Game#_entered; read/discard.js)
+  if (/^as ~ enters, discard your hand$/.test(t) && effs.length === 1 && effs[0].op === 'discard') return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
   // trip3 (Mimeoplasm, Revered One): "As ~ enters, exile up to X creature cards from your graveyard. It enters with three +1/+1 counters
   // on it for each creature card exiled this way": both run as it enters (614.1c, Game#_entered), the exile first (its X the spell's;
   // the cards marked exiled with it, 607.2a, for "a creature card exiled with it"), the count carried to the counters
@@ -591,6 +652,11 @@ function one(rec, def) {
   if (/^as (?:~|this creature) enters, look at an opponent'?s hand, then choose (?:(?:a|any) [a-z ,]*?card name|a card type(?: other than [a-z]+)?)$/.test(t) && def && effs.length && effs.every(x => x && (x.op === 'choose' || x.op === 'look_at'))) {   // (c5c34c: a card type, Arachne, Psionic Weaver)
     let RCH = null; try { RCH = require('./choose'); } catch (_) { RCH = null; }
     if (RCH && RCH.enterChoices && (RCH.enterChoices(def) || []).some(c => c && (c.kind === 'card_name' || c.kind === 'card_type') && c.lookOpp)) return { form: 'by', by: 'choose', cls: { kind: 'read_elsewhere' } };
+  }
+  // e3 (Null Chamber): "As ~ enters, you and an opponent each choose a card name other than a basic land card name.": read/choose.js pair (Game#_entered)
+  if (/^as [a-z0-9 ,'~-]+? enters, you and an opponent each choose a card name other than a basic land card name\.?$/.test(t) && def && effs.length && effs.every(x => x && x.op === 'choose')) {
+    let RCH = null; try { RCH = require('./choose'); } catch (_) { RCH = null; }
+    if (RCH && (RCH.enterChoices(def) || []).some(c => c && c.pair)) return { form: 'by', by: 'choose', cls: { kind: 'read_elsewhere' } };
   }
   // T326 (Alhammarret, High Arbiter): "As ~ enters, each opponent reveals their hand. You choose the name of a nonland card revealed this
   // way.": read/choose.js revealOpps (Game#_entered)
@@ -733,7 +799,7 @@ function parse(def) {
       if (rd.draw.effect === 'discard_draw') for (const x of rec.a.effects || []) if (x && ['discard', 'draw', 'mill'].includes(x.op)) Object.defineProperty(x, 'rd', { value: { key: x.rd && x.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true });   // T326 (Chains of Mephistopheles)
       if (rd.draw.effect === 'exile_top' || rd.draw.effect === 'reanimate_or_lose') { const walk = es => { for (const x of es || []) { if (!x || typeof x !== 'object') continue; if (['exile', 'play_from_zone', 'reanimate', 'lose_game'].includes(x.op)) Object.defineProperty(x, 'rd', { value: { key: x.rd && x.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); for (const k of ['sub', 'then', 'else']) if (x[k]) walk([].concat(x[k])); } }; walk(rec.a.effects); } }
     else if (rd.form === 'die_exile') {
-      if (rd.dieExile.who === 'by_self') out.dieBySelf = true; else (out.spellDie = out.spellDie || []).push(rd.dieExile);
+      if (rd.dieExile.who === 'by_self') out.dieBySelf = true; else if (rd.dieExile.who === 'by_host') out.dieByHost = true; else (out.spellDie = out.spellDie || []).push(rd.dieExile);
       for (const e of rec.a.effects || []) if (e && e.op === 'exile' && (!e.rd || e.rd.unread || e.rd.form !== 'by')) Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true });
     }
     else if (rd.form === 'regen_auto') out.regenAuto = true;
@@ -791,6 +857,9 @@ function parse(def) {
   // their owners shuffle them into their libraries instead.": made as the spell resolves, for the turn (Game#cast enterShuffleTurn;
   // Game#move); its tuck is this reading's (read/tuck.js)
   if (def.isPermanent === false) for (const rec of def.replacements || []) if (rec && rec.a && DONT_BLINK.test(lc(rec.a.text).trim().replace(/\s+/g, ' '))) out.enterShuffleTurn = true;
+  // e3e415 (Pale Moon): made as the spell resolves, for the turn: every player's nonbasic lands make {C} (Game#cast Table#landManaTurns
+  // nonbasic; Game#sources); its add_mana adds nothing itself (read/add_mana.js 'by' replacement)
+  if (def.isPermanent === false) for (const rec of def.replacements || []) if (rec && rec.a && NONBASIC_C_TURN.test(lc(rec.a.text).trim().replace(/\s+/g, ' '))) out.nonbasicCTurn = true;
   // T326 (Gather Specimens): "If a creature would enter the battlefield under an opponent's control this turn, it enters under your control
   // instead.": made as the spell resolves, for the turn (Game#cast Table#enterGather; Game#move, Game#createToken)
   // T326 (Guile): "If a spell or ability you control would counter a spell, instead exile that spell and you may play that card without
@@ -807,7 +876,7 @@ function parse(def) {
     }
   }
   if (out.toStatics) { for (const rec of out.toStatics) { def.replacements.splice(def.replacements.indexOf(rec), 1); (def.statics = def.statics || []).push(rec); } delete out.toStatics; }
-  def.rdReps = out.foundry || out.deify || out.resolveExile || out.counterExilePlay || out.enterGatherTurn || out.enterShuffleTurn || out.loseNext || out.drawPlus || out.dmgExileGy || out.dmgExileLib || out.scryDraw || out.payLifeExile || out.dmgHeal || out.dmgSpirits || out.dmgSac || out.enterUnderOpp || out.loseInstead || out.attachChoose || out.dmgToCounters || out.dmgMillSub || out.dmgCounters || out.scryPlus || out.enterSac || out.enterExileTurn || out.gy.length || out.draw.length || out.gyTurn || out.enterExile || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.spellDie ? out : null;
+  def.rdReps = out.foundry || out.deify || out.resolveExile || out.counterExilePlay || out.enterGatherTurn || out.enterShuffleTurn || out.nonbasicCTurn || out.loseNext || out.drawPlus || out.dmgExileGy || out.dmgExileLib || out.scryDraw || out.payLifeExile || out.dmgHeal || out.dmgSpirits || out.dmgSac || out.enterUnderOpp || out.loseInstead || out.attachChoose || out.dmgToCounters || out.dmgMillSub || out.dmgCounters || out.scryPlus || out.enterSac || out.enterExileTurn || out.gy.length || out.draw.length || out.gyTurn || out.enterExile || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.dieByHost || out.spellDie ? out : null;
   return def;
 }
 /** The unread replacement abilities of a card (the lock: words:replacement). */
@@ -826,4 +895,4 @@ function readRow(row) {
 
 const SHARED_DRAW = /\bif a player would draw a card, that player exiles the top card of one of their opponents'? libraries face down instead\b/;
 const LAND_EQ = /^if an opponent who controls at least as many lands as you do would put a land onto the battlefield, that player instead puts that land onto the battlefield then sacrifices a land of their choice$/;
-module.exports = { LAND_EQ, SHARED_DRAW, cycloneOf, COUNTER_EXILE, GATHER, EACH_PLAY, read, parse, unreadOf, readRow, classify, OPENING, LOOK_DRAW, REVEAL_DRAW, PAY_MILL_DRAW, DONT_BLINK };
+module.exports = { gyExileEnter, gyExileEnterText, LAND_EQ, SHARED_DRAW, cycloneOf, COUNTER_EXILE, GATHER, EACH_PLAY, read, parse, unreadOf, readRow, classify, OPENING, LOOK_DRAW, REVEAL_DRAW, PAY_MILL_DRAW, DONT_BLINK, NONBASIC_C_TURN };

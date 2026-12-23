@@ -930,7 +930,7 @@ console.log('P11b: "Tap X untapped artifacts you control"');
   const o = put("Merchant's Dockhand"); lands(3, 'Island'); lands(1); put('Memnite'); const orn = put('Ornithopter');
   const info = quiet(g, () => g.activatable(o, recOf(o)));
   check("Merchant's Dockhand, the person: X up to both artifacts (the offer's X is 2)", !!info && info.x === 2, info && info.x);
-  check('  the reader: Resonance Technician\'s X must fit a target\'s mana value → left unread', !!RA.readRow({ text: '{T}, Tap X untapped artifacts you control: Copy target instant or sorcery spell you control with mana value X.', cost: { tap: true, other: 'Tap X untapped artifacts you control' } }).unread);
+  check('  the reader: Resonance Technician\'s X fits a target\'s mana value → read (c5c34c: Game tapX tries each X; played in sim-part-c5-test.js)', !RA.readRow({ text: '{T}, Tap X untapped artifacts you control: Copy target instant or sorcery spell you control with mana value X.', cost: { tap: true, other: 'Tap X untapped artifacts you control' } }).unread);
   void orn;
 }
 

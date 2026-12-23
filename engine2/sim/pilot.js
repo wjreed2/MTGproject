@@ -1057,7 +1057,9 @@ function makePilot(options) {
     const rules = g.rules();
     if (g.syncExiledWith) g.syncExiledWith();
     let lands = (g.handPlayBanWhy && g.handPlayBanWhy() ? [] : g.you.hand).filter(o => o.def.isLand)   // (T326: Experimental Frenzy)
-      .concat(g.you.exile.filter(o => o.def.isLand && g.exilePlayable(o)));
+      .concat(g.you.exile.filter(o => o.def.isLand && g.exilePlayable(o)))
+      .filter(o => !(g.landNameBanWhy && g.landNameBanWhy(o)))   // (t326: Cornered Market)
+      .filter(o => !(g.landBanWhy && g.landBanWhy(o)));   // (c5c34c Conjurer's Ban: a banned name)
     // Lands from the top of the library or the graveyard cost no card from hand: take those first.
     const top = g.you.library[0];
     if (top && g.topLand() === top) lands = [top];
@@ -1321,7 +1323,7 @@ function makePilot(options) {
       if (info && !(reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) out.push({ obj: o, info, pr });
     }
     for (const o of g.you.graveyard) if (g.hasFlashback(o)) add(o, 'flashback');
-    for (const o of g.you.graveyard) if (RKWp.kw(o.def, 'beam me up')) add(o, 'beam me up');   // POOLA (Game#castable refuses an unread one)
+    for (const o of g.you.graveyard) if (RKWp.kw(o.def, 'beam me up') || (g.returnAltKw && g.returnAltKw(o, 'beam me up'))) add(o, 'beam me up');   // (c5c34c: or granted, Scotty, Miracle Worker)   // POOLA (Game#castable refuses an unread one)
     for (const o of g.you.hand) if ((RKWp.kw(o.def, 'web-slinging') || (g.returnAltKw && g.returnAltKw(o, 'web-slinging'))) && !out.some(x => x.obj === o)) add(o, 'web-slinging');   // (trip3: or granted, Amazing Spider-Man)
     for (const o of g.you.graveyard) if (o.def.alternative.some(a => a.name === 'escape') || (g.escapeGrant && g.escapeGrant(o))) add(o, 'escape');
     // Harmonize (K7b): from the graveyard whenever it is worth casting (the creature to tap: chooseHarmonize).
@@ -2142,6 +2144,14 @@ function makePilot(options) {
       const kills = (block.blockers || []).filter(b => b.zone === 'battlefield' && dg && p >= Math.max(1, dg.chars(b).toughness - (b.damage || 0)) && (b.def.mv || 0) >= 3);
       return !kills.length;
     },
+    /** e3e415 (Cunning Giant): unblocked, assign its combat damage to one of the defending player's creatures? The one of mana value 3
+     *  or more it kills (the costliest), unless the player is within reach of it; otherwise none (the player takes it). */
+    chooseUnbCreature(g, att, cands, dmg, opp) {
+      const life = opp && opp.game ? opp.game.you.life : 99;
+      if (dmg >= life) return null;
+      const kills = cands.filter(c => { const h = c.home || g; return !h.hasKw(c, 'indestructible') && dmg >= Math.max(1, h.chars(c).toughness - (c.damage || 0)) && (c.def.mv || 0) >= 3; });
+      return kills.sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0] || null;
+    },
     /** T123: "can't untap more than N <kind>" (Static Orb, Smoke): which N untap. Lands first (mana), then the biggest creatures. */
     chooseUntapCapped(g, cands, n) {
       const v = o => (o.def.isLand ? 100 : 0) + (g.isCreature(o) ? 10 + Math.max(0, g.chars(o).power) : 0) + ((o.def.activated || []).length ? 5 : 0);
@@ -2867,7 +2877,7 @@ function makePilot(options) {
       const ban = locks.find(l => l.kind === 'no_activate_named' || l.kind === 'no_cast_named');
       // a name chosen against one player (Memoricide: ctx.nameFrom, the searched player): that player's cards
       const opps = ctx && ctx.nameFrom && ctx.nameFrom !== g ? [ctx.nameFrom] : g.table ? g.livingOpps().map(p => p.game) : [];
-      const harm = !!(ctx && ctx.nameFrom && ctx.nameFrom !== g) || !!(rd && rd.against);   // a name for searching an opponent's zones (read/search_library.js): their card
+      const harm = !!(ctx && ctx.nameFrom && ctx.nameFrom !== g) || !!(rd && (rd.against || rd.harm));   // (c5c34c Conjurer's Ban: read/choose.js harm, a name against the others)   // a name for searching an opponent's zones (read/search_library.js): their card
       const mine = new Set(g.bf.concat(g.you.hand, g.you.command).map(o => o.def.name));
       const worth = o => (o.isCommander ? 20 : 0) + (o.def.mv || 0) + threat(g, o);
       // T326 (Cheering Fanatic): a name our own spells gain by (a cost cut): the costliest nonland card in hand, then in the library
@@ -2984,6 +2994,8 @@ function makePilot(options) {
       if (how && how.seenHand) { for (const o of how.seenHand) if (!o.def.isLand) for (const t of o.def.types) if (n.has(t)) n.set(t, n.get(t) + 1);
         for (const o of g.you.hand) if (!o.def.isLand) for (const t of o.def.types) if (n.has(t)) n.set(t, n.get(t) - 0.5);
         const b = [...n].sort((a, c) => c[1] - a[1])[0]; return b && b[1] > 0 ? b[0] : (opts.includes('instant') ? 'instant' : opts[0]); }
+      // t326 (Blood Oath): an opponent's hand it hasn't seen: lands are the card type a hand most often holds
+      if (how && how.oppHand) return opts.includes('land') ? 'land' : opts.includes('creature') ? 'creature' : opts[0];
       if (how && how.gy) { for (const o of g.you.graveyard) for (const t of o.def.types) if (n.has(t)) n.set(t, n.get(t) + 1); const b = [...n].sort((a, c) => c[1] - a[1])[0]; return b ? b[0] : opts[0]; }
       for (const o of g.foreignBf ? g.foreignBf() : []) if (!o.def.isLand) for (const t of o.def.types) if (n.has(t)) n.set(t, n.get(t) + 1);
       // T29: "destroy all permanents of the chosen type" (Season of Gathering): what it costs the opponents less what it costs us
@@ -3341,6 +3353,7 @@ function makePilot(options) {
         if (!c.length && Number.isFinite(t0) && t0 <= 0) { const w = cands.filter(o => !o.isCommander).sort((a, b) => (g.chars(a).power + g.chars(a).toughness) - (g.chars(b).power + g.chars(b).toughness))[0]; return w ? [w] : []; }
         return c; }
       if (rd.what === 'food') return cands.slice();
+      if (rd.what === 'untapped_forest') { const lands = g.bf.filter(o => o.def.isLand).length; return cands.slice(0, Math.max(Math.min(cands.length, 1), Math.min(cands.length, lands - 4))); }   // e3e415 (Wood Elemental): one at least, keeping four lands when it can
       if (rd.what === 'artifact') return cands.filter(o => o.isToken && !g.isCreature(o));
       if (rd.what === 'land') { const lands = g.bf.filter(o => o.def.isLand).length; return cands.filter(o => o.tapped).slice(0, Math.max(0, lands - 6)); }
       return [];
@@ -4029,6 +4042,14 @@ function makePilot(options) {
         const info = g.castable(o, 'cleave');
         if (info && (!best || o.def.mv < best.obj.def.mv)) best = { obj: o, info };
       }
+      // e3e415 (Mindreaver): no counterspell in hand: an activated ability of a permanent that counters it ("{U}{U}, Sacrifice this
+      // creature: Counter target spell …"), its reading judged with its source (effects.js counterLands)
+      if (!best) for (const o of g.bf) for (const rec of o.def.activated || []) {
+        const ce = rec && rec.a && (rec.a.effects || []).find(e => e && e.op === 'counter_spell');
+        if (!ce || !effects.counterLands(ce, item, g, { src: o, g })) continue;
+        const info = g.activatable(o, rec);
+        if (info) return { obj: o, rec, info };
+      }
       return best;
     },
     /** Answer removal aimed at `target` (or a sweeper, target null) with a protection spell? */
@@ -4110,7 +4131,7 @@ function makePilot(options) {
           }
           return null;                                            // otherwise let it resolve
         }
-        if (top.kind === 'spell') { const c = P.chooseCounter(g, top); if (c) { g.countersCast = (g.countersCast || 0) + 1; return { obj: c.obj, info: c.info, aim: top }; } }   // (counterRisk: seen by the other seats)
+        if (top.kind === 'spell') { const c = P.chooseCounter(g, top); if (c) { g.countersCast = (g.countersCast || 0) + 1; return c.rec ? { obj: c.obj, rec: c.rec, info: c.info } : { obj: c.obj, info: c.info, aim: top }; } }   // (counterRisk: seen by the other seats)
         // An opponent's instant or sorcery worth having too: copy it (Twincast, Reverberate, Fork: "target instant or sorcery
         // spell", any player's; Game#castable refuses a copy spell that reads "you control"). Worth it when the copy does
         // something for its new controller: cards, tokens, lands, an extra turn, or removal it aims itself. Never a sweeper
@@ -4270,6 +4291,15 @@ function makePilot(options) {
           if (effs.some(e => e.op === 'draw') && g.you.library.length <= 20) continue;
           if (!(effects.estimate(g, effs, { src: o }) > 0)) continue;
           const x = tryAct(o); if (x) return x;
+          continue;
+        }
+        // c5c34c (Mercenaries): "{3}: The next time this creature would deal damage to you this turn, prevent that damage. Any player may
+        // activate this ability.": an opponent's creature attacking us, unblocked once blocks are declared, that would hurt us
+        if (effs.length === 1 && effs[0].op === 'prevent_damage' && effs[0].rd && effs[0].rd.once && effs[0].rd.from && effs[0].rd.from.self && effs[0].rd.to && effs[0].rd.to.k === 'you') {
+          const h2 = o.home; if (!h2 || h2 === g || !o.attacking || v.top || v.step !== 'blockers' || !v.fights || !v.fights.blocks || v.fights.ag !== h2) continue;
+          const p = h2.attackPlan && h2.attackPlan.get(o); if (!p || p.game !== g || (h2.walkerPlan && h2.walkerPlan.get(o))) continue;
+          if (((v.fights.blocks.get(o) || {}).blockers || []).some(b => b.zone === 'battlefield') || !(h2.combatPower(o) > 0) || o.mercKey === key) continue;
+          const x = tryAct(o); if (x) { o.mercKey = key; return x; }
           continue;
         }
         const h = o.home; if (!h || h === g || !h.isCreature(o)) continue;

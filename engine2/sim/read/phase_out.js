@@ -56,6 +56,9 @@ function readWords(e, s, def, a) {
   // T326: "Each of X target creatures you control connive. You may have any number of them phase out." (Change of Plans): the
   // creatures the effect before it targeted, any number of them chosen as it resolves (effects.js 'them_choice')
   if (/^you may have any number of them phase out$/.test(body) && /\b(?:x|\w+) target creatures you control\b/.test(at)) return { what: 'them_choice' };
+  // c5c34c (Temporal Firestorm): "Choose up to X creatures and/or planeswalkers you control, where X is the number of times this spell was
+  // kicked. Those permanents phase out.": its controller's own, chosen as it resolves (effects.js 'own_kicked'; the AI keeps its best)
+  if (/^choose up to x creatures and\/or planeswalkers you control, where x is the number of times this spell was kicked\. those permanents phase out$/.test(body)) return { what: 'own_kicked' };
   // e2 (Teferi's Veil): "Whenever a creature you control attacks, it phases out at end of combat.": that attacking creature, at the
   // end of this combat (effects.js: a delayed phasing, the same object still)
   if (/^it phases out at end of combat$/.test(body) && a && a.trigger && a.trigger.event === 'attack') return { what: 'evt', later: 'combat' };
@@ -92,6 +95,8 @@ function readWords(e, s, def, a) {
   // this creature that weren't chosen this way phase out.": every permanent but this one and those the choice kept (effects.js
   // phase_out 'unchosen': ctx.keptChosen, read/choose.js keep_n); "Permanents can't phase in" is its static (Game#phaseIn)
   if (/^all permanents other than (?:this creature|~) that weren'?t chosen this way phase out$/.test(body) && /\beach player chooses up to (?:one|two|three|four|five) permanents they control\b/.test(at)) return { what: 'unchosen' };
+  // T326 (Time and Tide): "Simultaneously, all phased-out creatures phase in and all creatures with phasing phase out." (effects.js phase_out 'swap')
+  if (/^simultaneously, all phased-out creatures phase in and all creatures with phasing phase out$/.test(s.trim().replace(/\.$/, ''))) return Object.assign(rd, { what: 'swap', ownQual: true });
   if (!untapThose && !afterNext) for (const re of UNREAD) if (re.test(body)) return { unread: s };
   // e2 (The Phasing of Zhalfir): "Another target nonland permanent phases out. It can't phase in for as long as you control this
   // Saga.": it stays phased out while this permanent's controller keeps it on the battlefield (rd.until 'source_held': Game#untapPhasing

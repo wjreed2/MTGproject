@@ -17,7 +17,8 @@ const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 };
 
 const CDA = /^(?:[a-z' ,-]+? — )?(?:~|this (?:creature|card|token|permanent|vehicle))'s (power and toughness are each|power is|toughness is) equal to (.+?)(?: and its toughness is equal to that number(?: plus (\d+|[a-z]+))?)?\.?$/;
 const COIN_SHAPE = /^as (?:this creature|~) enters, flip a coin\. if the coin comes up heads, (?:this creature|~) enters as an? \d+\/\d+ creature with [a-z]+\. if it comes up tails, (?:this creature|~) enters as an? \d+\/\d+ creature with [a-z]+\.?$/;   // (T326 Molten Sentry)
-const SHAPE_CHOICE = /^as (?:this creature|~) enters, it becomes your choice of (?:an? \d+\/\d+ creature with [a-z]+, )+(?:or )?an? \d+\/\d+ creature with [a-z]+\.?$/;   // (e2 Corrupted Shapeshifter)
+const SIZE_CHOICE = /^as (?:this creature|~) enters or is turned face up, it becomes your choice of \d+\/\d+ or \d+\/\d+\.?$/;   // (c5c34c Aquamorph Entity)
+const SHAPE_CHOICE = /^as (?:this creature|~) enters, it becomes your choice of (?:an? \d+\/\d+ creature(?: with [a-z]+)?, )+(?:or )?an? \d+\/\d+ creature(?: with [a-z]+)?\.?$/;   // (e2 Corrupted Shapeshifter; T326 Primal Plasma: an option with no keyword)
 // T326 (Primal Clay): "As this creature enters, it becomes your choice of a 3/3 artifact creature, a 2/2 artifact creature with flying,
 // or a 1/6 Wall artifact creature with defender in addition to its other types": each option one record (size, Wall, keyword)
 const SHAPE_OPT2 = "an? \\d+\\/\\d+ (?:wall )?artifact creature(?: with [a-z]+)?";
@@ -43,6 +44,16 @@ function early(e, a, def) {
   const PUMP = require('./pump');
   if (PUMP.doubling && PUMP.doubling(e)) { put(e, { form: 'by', by: 'pump', _t: t }); return true; }
   const own = lc(e.text || ''), whole = lc(a.text || '');
+  // e3e415 (Wood Elemental, Dracoplasm): the size from what was sacrificed as it entered (read/sacrifice_forced.js entersSacAny; Game#_entered)
+  if (require('./sacrifice_forced').entersSacAny(def) && (/\bpower and toughness are each equal to the number of forests sacrificed as it entered\b/.test(whole) || /\bpower becomes the total power of those creatures and its toughness becomes their total toughness\b/.test(whole))) { put(e, { form: 'by', by: 'enters_sac_any', _t: t }); return true; }
+  // c5c34c (Warden of the Wall): "During turns other than yours, this artifact is a 2/3 Gargoyle artifact creature with flying.":
+  // filter.js yourTurnCreature (Game#isCreature, Game#chars P/T, filter.js subtypes)
+  if (/^during turns other than yours, this artifact is an? \d+\/\d+ [a-z]+ artifact creature with flying\.?$/.test(whole.trim()) && def && require('../filter').yourTurnCreature(def)) { put(e, { form: 'by', by: 'your_turn_creature', _t: t }); return true; }
+  // e3e415 (Brine Hag): "When this creature dies, change the base power and toughness of all creatures that dealt damage to it this turn to
+  // 0/2. (This effect lasts indefinitely.)": each creature its filter keeps (filter.js "that dealt damage to it this turn": the dead
+  // creature's hurtBy this turn), base size set for good (613.4b)
+  { const bm = /^when (?:this creature|~) dies, change the base power and toughness of all creatures that dealt damage to it this turn to (\d+)\/(\d+)\.?(?: \(this effect lasts indefinitely\.\))?$/.exec(whole.trim());
+    if (bm && (!own || own === 'base power and toughness ' + bm[1] + '/' + bm[2])) { put(e, { form: 'shape', scope: { k: 'each', filter: { types: ['creature'], text: 'that dealt damage to it this turn' }, whose: 'any', other: false }, dur: { k: 'perm' }, sp: { pt: { p: +bm[1], t: +bm[2] }, harm: true, quoted: null }, _t: t }); return true; } }
   // trip3 (The Capitoline Triad): the emblem's "Creatures you control have base power and toughness 9/9." under its grant: the emblem's
   // static (read/grant_ability.js emblem static, the copy with the quote's words read here as a shape)
   if (!own && e.pump && /\byou get an emblem with "creatures you control have base power and toughness \d+\/\d+\.?"$/.test(whole.trim())) { put(e, { form: 'by', by: 'grant_ability', _t: t }); return true; }
@@ -65,6 +76,12 @@ function early(e, a, def) {
   // toughness" (effects.js rollDiceN diceSwapOf)
   if (/^its base power becomes the first result and its base toughness becomes the second result\.?$/.test(own.trim()) && /^as this creature enters, roll a six-sided die twice\./.test(whole.trim())) { put(e, { form: 'dice_pt', n: 2, sides: 6, _t: t }); return true; }
   if (/^you may exchange one result with this creature's base power or base toughness$/.test(own.trim()) && /^if you would roll one or more six-sided dice, instead roll them and you may exchange one result with this creature's base power or base toughness\.?$/.test(whole.trim())) { put(e, { form: 'by', by: 'dice_swap', _t: t }); return true; }
+  // c5c34c (Creepy Puppeteer): "Whenever this creature attacks, if you attacked with exactly one other creature this combat, you may have
+  // that creature's base power and toughness become 4/3 until end of turn": the one other creature declared as an attacker
+  // (effects.js shape scope 'other_attacker'), a base size (613.4b) until end of turn
+  { const pm = /^you may have that creature'?s base power and toughness become (\d+)\/(\d+) until end of turn\.?$/.exec(own.trim());
+    if (pm && a.kind === 'triggered' && a.trigger && a.trigger.event === 'attack' && /^if you attacked with exactly one other creature this combat$/.test(lc(a.trigger.condition && a.trigger.condition.text).trim())) {
+      put(e, { form: 'shape', scope: { k: 'other_attacker' }, dur: { k: 'eot' }, sp: { pt: { p: +pm[1], t: +pm[2] }, harm: false, quoted: null, may: true }, _t: t }); return true; } }
   // c5 (Master of Winds): "you may have this creature's base power and toughness become 4/1 or 1/4 until end of turn": one of the two
   // or neither (effects.js set_pt 'pt_choice'; the AI: the first on its own turn, the second on another's)
   { const pm = /\byou may have (?:this creature|~)'?s base power and toughness become (\d+)\/(\d+) or (\d+)\/(\d+) until end of turn\b/.exec(whole);
@@ -72,6 +89,18 @@ function early(e, a, def) {
   // c5 (Sentinel): "Change this creature's base toughness to 1 plus the power of target creature blocking or blocked by this
   // creature. (This effect lasts indefinitely.)": that creature, targeted as it goes on the stack; a base toughness (613.4b) with no end
   // (effects.js set_pt 'tou_plus_blocker')
+  // c5c34c (Riptide Mangler): "Change this creature's base power to target creature's power." (indefinitely: effects.js set_pt 'pow_of_target');
+  // (Wall of Tombstones): "At the beginning of your upkeep, change this creature's base toughness to 1 plus the number of creature cards in
+  // your graveyard." (effects.js set_pt 'tou_plus_gy')
+  /* c5c34c (Halfdane): "At the beginning of your upkeep, change this creature's base power and toughness to the power and toughness of
+     target creature other than this creature until the end of your next upkeep.": both, the target's as it resolves (effects.js set_pt
+     'pt_of_target'; Game#yourTurn ends it after this player's next upkeep, mod until 'next_upkeep_end') */
+  if (a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'upkeep' && own.trim() === 'change base power and toughness to the power and toughness of target creature other than this one until the end of your next upkeep') { put(e, { form: 'pt_of_target', other: true, until: 'next_upkeep_end', _t: t }); return true; }
+  if (/\bchange (?:this creature|~)'?s base power to target creature'?s power\b/.test(whole)) { put(e, { form: 'pow_of_target', _t: t }); return true; }
+  if (/\bchange (?:this creature|~)'?s base toughness to 1 plus the number of creature cards in your graveyard\b/.test(whole)) { put(e, { form: 'tou_plus_gy', _t: t }); return true; }
+  // c5c34c (Sworn Defender): "This creature's power becomes the toughness of target creature blocking or being blocked by this creature
+  // minus 1 until end of turn, and its toughness becomes 1 plus the power of that creature until end of turn." (effects.js set_pt 'sworn')
+  if (/\b(?:this creature|~)'?s power becomes the toughness of target creature blocking or being blocked by (?:this creature|~) minus 1 until end of turn, and its toughness becomes 1 plus the power of that creature until end of turn\b/.test(whole)) { put(e, { form: 'sworn', _t: t }); return true; }
   if (/\bchange (?:this creature|~)'?s base toughness to 1 plus the power of target creature blocking or blocked by (?:this creature|~)\b/.test(whole)) { put(e, { form: 'tou_plus_blocker', _t: t }); return true; }
   // c5 (Amplifire): "… reveal cards from the top of your library until you reveal a creature card. Until your next turn, this creature's
   // base power becomes twice that card's power and its base toughness becomes twice that card's toughness.": the card the reveal found
@@ -97,6 +126,9 @@ function early(e, a, def) {
   // haste. If it comes up tails, …": each branch's size, as Corrupted Shapeshifter's (read/replacement.js COIN_SHAPE; the branch the flip's)
   { const pm = /^enters as an? (\d+)\/(\d+) creature$/.exec(own.trim());
     if (pm && a.kind === 'replacement' && COIN_SHAPE.test(whole.trim())) { put(e, { form: 'shape', scope: { k: 'self' }, dur: { k: 'perm' }, sp: { pt: { p: +pm[1], t: +pm[2] }, harm: false, quoted: null }, _t: t }); return true; } }
+  // c5c34c (Aquamorph Entity): each option a bare size, as the data's pump holds it (read/replacement.js runs the choice as it enters or
+  // is turned face up)
+  if (!own && e.pump && Number.isFinite(e.pump.p) && Number.isFinite(e.pump.t) && a.kind === 'replacement' && SIZE_CHOICE.test(whole.trim())) { put(e, { form: 'shape', scope: { k: 'self' }, dur: { k: 'perm' }, sp: { pt: { p: e.pump.p, t: e.pump.t }, harm: false, quoted: null }, _t: t }); return true; }
   { const pm = /^an? (\d+)\/(\d+) creature$/.exec(own.trim());
     if (pm && a.kind === 'replacement' && SHAPE_CHOICE.test(whole.trim())) { put(e, { form: 'shape', scope: { k: 'self' }, dur: { k: 'perm' }, sp: { pt: { p: +pm[1], t: +pm[2] }, harm: false, quoted: null }, _t: t }); return true; } }
   { const pm = /^an? (\d+)\/(\d+) (wall )?artifact creature(?: with ([a-z]+))?(?: in addition to its other types)?$/.exec(own.trim());
@@ -128,6 +160,10 @@ function early(e, a, def) {
           if (gm[1] === 'is') { put(e, { form: 'by', by: 'cda', _t: t }); return true; }
           const sub = gm[2].charAt(0).toUpperCase() + gm[2].slice(1), q = { kind: 'count', of: { sub: [sub], controller: 'you' } };
           put(e, { form: 'cda', p: q, t: q, plus: 0, tPlus: 0, atkDefending: sub, condRead: true, _t: t }); return true; } }
+      // c5c34c (Shapeshifter): "~'s power is equal to the last chosen number and its toughness is equal to 7 minus that number": the number
+      // its enters / upkeep choices keep on it (effects.js choose keep; filter.js quantity 'the last chosen number'), none yet: 0
+      if (/^(?:~|this creature)'s power is equal to the last chosen number and its toughness is equal to 7 minus that number\.?$/.test(c) && !e.condition) {
+        put(e, { form: 'cda', p: { kind: 'variable', formula: 'the last chosen number' }, t: { kind: 'variable', formula: '7 minus the last chosen number' }, plus: 0, tPlus: 0, _t: t }); return true; }
       const m = CDA.exec(c);
       if (!m) continue;
       if (e.condition || /\bas long as\b|\bduring\b/.test(c)) break;
@@ -142,6 +178,9 @@ function early(e, a, def) {
       // c5c34c (Living Lore): "power and toughness are each equal to the exiled card's mana value": the card its "As this creature enters,
       // exile …" replacement exiled with it (read/exile.js marks it; read/amount.js exiledWithSrc mv)
       if (/^the exiled card'?s mana value$/.test(m[2].trim()) && def && (def.replacements || []).some(r => r && r.a && r.a.replaces && r.a.replaces.event === 'etb' && /^as (?:~|this creature) enters, exile an? [a-z ]+ card from your graveyard\.?$/.test(lc(String(r.a.text || '').replace(new RegExp(String(def.name || '~').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), '~')).trim()))) { q = { kind: 'variable', formula: 'the mana value of the card exiled with this permanent' }; plus = 0; }
+      // e3e415 (Roxi, Publicist to the Stars): "the number of permanents you control with an art sticker plus the number of cards in your
+      // graveyard with an art sticker": no sticker sheet here, no sticker is ever put (read/put_counter.js 'sticker'): none, so 0
+      if (/^the number of permanents you control with an art sticker plus the number of cards in your graveyard with an art sticker$/.test(m[2].trim())) { q = { kind: 'fixed', value: 0 }; plus = 0; }
       // an amount the game has no way to count is not read (the tail: the quantity it needs)
       if (!require('../filter').countable(q)) { put(e, { unread: 'counted amount not read: ' + String(q.formula || (q.of && q.of.text) || m[2]).slice(0, 100), _t: t }); return true; }
       const rd = { form: 'cda', p: both || pOnly ? q : null, t: both || goyf ? q : !pOnly ? q : null, plus, tPlus, _t: t };
@@ -165,4 +204,4 @@ function parse(def) {
 }
 function read(e, a, def) { return require('./change_type').read(e, a, def); }
 
-module.exports = { COIN_SHAPE, SHAPE_CHOICE, SHAPE_CHOICE2, parse, read, of: read, early, CDA };
+module.exports = { COIN_SHAPE, SHAPE_CHOICE, SHAPE_CHOICE2, SIZE_CHOICE, parse, read, of: read, early, CDA };

@@ -34,8 +34,18 @@ function read(e, a, def, cl) {
   const key = own + '|' + lc(a && a.text).length + '|' + ((e.target && e.target.who) || '') + '|' + (f.text || '') + '|' + (e.target && e.target.n_targets || '');
   // (T326: not an unread reading of an effect with no words of its own: a granted ability's effects are read again with the
   // quoted words, read/grant_ability.js readGranted; Pathway Arrows)
+  if (e.rdBy === 'gain_control') { e.rd = { key, own, form: 'by', by: 'gain_control' }; return e.rd; }   // c5c34c (Rohgahh of Kher Keep: read/gain_control.js named_tapped)
   if (e.rdBy === 'damage') { e.rd = { key, own, form: 'by', by: 'damage' }; return e.rd; }   // trip3 (Master of the Wild Hunt): the pack's damage taps them (read/damage.js pack_hunt)
   if (e.rd && (e.rd.key === key || (e.rd.form && (!own ? e.rd.form !== 'unread' : e.rd.own === own)))) return e.rd;
+  if (/^at the beginning of your upkeep, unless you pay \{b\}\{b\}\{b\}, tap this creature and sacrifice a land of an opponent's choice\.?$/.test(lc(a && a.text).trim())) { e.rd = { key, own, form: 'by', by: 'hordes', condRead: true }; return e.rd; }   // c5c34c (Demonic Hordes: read/sacrifice_forced.js 'hordes' does it)
+  // e3 (Pygmy Hippo): "you may have defending player activate a mana ability of each land they control and lose all unspent mana": each
+  // of that player's untapped lands tapped for its mana, then their pool emptied (effects.js tap 'drain_lands': ctx.manaLostWay for the
+  // {C} added at the next main phase; the restriction after it is "if you do")
+  if (own === 'you may have defending player activate a mana ability of each land they control and lose all unspent mana' && lc(a && a.text).includes('you may have defending player activate a mana ability of each land they control and lose all unspent mana. if you do, this creature assigns no combat damage this turn and at the beginning of your next main phase this turn, you add an amount of {c} equal to the amount of mana that player lost this way')) { e.rd = { key, own, form: 'drain_lands', may: true }; return e.rd; }
+  // e3 (Raiding Party): "Each player may tap any number of untapped white creatures they control. For each creature tapped this way,
+  // that player chooses up to two Plains. Then destroy all Plains that weren't chosen this way by any player.": each player taps white
+  // creatures to keep two Plains apiece (effects.js tap 'tap_keep': ctx.keptWay); the choice is this one's, the destroy reads ctx.keptWay
+  if (own === 'each player may tap any number of untapped white creatures they control' && lc(a && a.text).includes("each player may tap any number of untapped white creatures they control. for each creature tapped this way, that player chooses up to two plains. then destroy all plains that weren't chosen this way by any player")) { e.rd = { key, own, form: 'tap_keep', colour: 'W', per: 2, sub: 'plains' }; return e.rd; }
   if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {
     walkAbility(a, def);
     if (e.rd && e.rd.key === key) return e.rd;
@@ -130,6 +140,10 @@ function classify(e, rd, w0, at, a, def) {
   // (e2: "of the chosen type" after the ability's own type choice, Turnabout's "Choose artifact, creature, or land.": filter.js
   // reads src.chosenCardType; any other "chosen" stays unread)
   const chosenOk = /\bof the chosen type\b/.test(w) && /(?:^|\. )choose (?:artifact|battle|creature|enchantment|land|planeswalker)(?:, [a-z]+)*,? or [a-z]+\./.test(at);
+  // c5c34c (Monsoon): "At the beginning of each player's end step, tap all untapped Islands that player controls and this enchantment deals X
+  // damage to the player, where X is the number of Islands tapped this way": the active player's (effects.js tap pool 'active'); the damage is
+  // the next effect's (ctx.tappedWay)
+  if (/^tap all untapped islands that player controls and this enchantment deals x damage to the player, where x is the number of islands tapped this way$/.test(w) && a && a.trigger && a.trigger.event === 'end_step' && a.trigger.controller_scope === 'any') return set('all', { whose: 'active', filter: null });
   if (/\bunless\b|\bfor each\b|\bat random\b|\bpiles?\b/.test(w) || (/\bchosen\b/.test(w) && !chosenOk) || /\bpiles?\b|\bwhere x is\b|\bactivates? a mana ability\b|\bdidn'?t attack\b(?! this turn$)|\bhas the greatest\b/.test(w)) return unread(w);
   // "you may tap N untapped <kind> you control" (no target): an optional choice of your own as it resolves
   // (T147: "another untapped Merfolk you control" / "two other untapped creatures you control", Meanders Guide, Gravelgill
@@ -188,7 +202,13 @@ function classify(e, rd, w0, at, a, def) {
     // T3 (Torrent Elemental: "Whenever this creature attacks, tap all creatures defending player controls."): the player the attacker
     // attacks (effects.js tap pool 'defending': the attack event's player)
     if (/^tap all creatures defending player controls$/.test(w) && a && a.trigger && a.trigger.event === 'attack') return set('all', { whose: 'defending', filter: null });
+    // c5c34c (Pretender's Claim: "Whenever enchanted creature becomes blocked, tap all lands defending player controls."): the player
+    // the enchanted creature attacks (effects.js tap pool 'defending_host': filter.js defendingGame)
+    if (/^tap all lands defending player controls$/.test(w) && a && a.trigger && a.trigger.event === 'becomes_blocked' && def && def.isAura) return set('all', { whose: 'defending_host', filter: null });
     if (/\bdefending player\b/.test(w)) return unread(w);
+    // c5c34c (Feint): "Tap all creatures blocking target attacking creature": that attacker is the target (effects.js tap
+    // 'blockers_of_aim': its blockers tapped, ctx.last the attacker for "that creature" after it)
+    if (/^tap all creatures blocking target attacking creature$/.test(w)) return set('blockers_of_aim', { whose: 'any', filter: null });
     return set('all', { whose, filter: f.types || f.sub || f.text || f.colors ? null : allNoun(w) });
   }
   // targets
@@ -211,6 +231,7 @@ function allNoun(w) {
 }
 
 // effects inside a mode of a modal ("Choose one — tap …; or untap …", Twiddle): the modal chooses tap or untap, not the effect
+const TOGGLE_THAT = /^(?:you may )?tap or untap (?:it|that creature|that permanent)$/;
 function inModes(effs, out, inside) {
   for (const e of effs || []) { if (!e || typeof e !== 'object') continue; if (inside) out.add(e); inModes(e.sub, out, inside); inModes([].concat(e.then || []), out, inside); inModes([].concat(e.else || []), out, inside); if (e.modes && e.modes.options) for (const o of e.modes.options) inModes([].concat(o), out, true); }
   return out;
@@ -220,7 +241,10 @@ function walkAbility(a, def) {
   const map = assign(a, 'tap', VERB);
   const list = listOf(a.effects, []);
   const moded = inModes(a.effects, new Set(), false);
-  for (const [e, { clause }] of map) {
+  for (const [e, { clause: cl0 }] of map) {
+    // c5 (Vedalken Anatomist): "You may tap or untap that creature." filed as a modal of a tap and an untap: the mode's own verb
+    // on the creature named before (the modal picks which, 701.26)
+    const clause = moded.has(e) && TOGGLE_THAT.test(lc(cl0 || e.text || '').replace(/\.$/, '')) ? lc(cl0 || e.text || '').replace(/\.$/, '').replace('tap or untap', 'tap') : cl0;
     read(e, a, def, clause);
     const rd = e.rd, nx = list[list.indexOf(e) + 1];
     if (!rd) continue;
@@ -242,4 +266,4 @@ function qualifierUnread(f, words) {
   return require('./filter').qualifierUnread(f);   // P34: one reader for qualifiers
 }
 
-module.exports = { qualifierUnread, parse, read, FREEZE, VERB, inModes };
+module.exports = { TOGGLE_THAT, qualifierUnread, parse, read, FREEZE, VERB, inModes };

@@ -26,6 +26,11 @@ function readState(rec, def) {
   const a = rec.a, tr = a.trigger, t = lc(String(a.text || '').split('\n')[0]).replace(/\([^)]*\)/g, '').trim();
   const cond = lc(tr.condition && tr.condition.text).trim().replace(/[.,]$/, '');
   if (ST.read(rec, def || { name: '' })) return ST.condRead(rec) ? { form: 'state', hear: null, condRead: true } : { unread: 'condition: ' + cond, foreign: true };
+  // e3e415 (Goblin Airbrusher, A Good Day to Pie): "Whenever you place a sticker, …" / "Whenever you put a name sticker on a creature, …":
+  // no player here brings a sticker sheet (read/put_counter.js 'sticker'), so no sticker is placed and it never fires (hear null);
+  // a data condition restating the head is read
+  { const sm = /^whenever you (place an? (?:art |name |ability )?sticker|put an? (?:art |name |ability )?sticker on (?:a creature|this [a-z]+|~)), /.exec(t);
+    if (sm && (!cond || cond.replace(/^whenever /, '') === 'you ' + sm[1])) return { form: 'sticker', hear: null, condRead: true }; }
   if (/^at end of combat\b/.test(t)) { const r = EOC.readEoc(rec); return r.unread ? { unread: r.unread, foreign: true } : Object.assign({ form: 'eoc' }, r); }
   if (/^whenever day becomes night or night becomes day, /.test(t)) {
     if (!cond || /^(?:whenever )?day becomes night or night becomes day$/.test(cond)) return { form: 'daynight', hear: 'daynight', to: null, condRead: true };
@@ -33,6 +38,16 @@ function readState(rec, def) {
     if (/^(?:whenever )?night becomes day$/.test(cond)) return { form: 'daynight', hear: 'daynight', to: 'day', condRead: true };
     return { unread: 'condition: ' + cond, foreign: true };
   }
+  // e3e415 (Sylvan Echoes): "Whenever you clash and win, …": Game#clash queues it after a clash its controller won (as Marvo's
+  // "whenever you win a clash", read/trigger_attack.js clashWon); never heard as an event
+  if (/^whenever you clash and win, /.test(t) && (!cond || /^(?:whenever )?you clash and win$/.test(cond))) return { form: 'clash_won', hear: null, condRead: true };
+  // e3e415 (Entangling Trap, Rebellion of the Flamekin): "Whenever you clash, …": Game#clash queues it for each clashing player's
+  // permanents after the clash, evt.clashWon whether that player won (read/branch.js "if you won": clash_won_evt)
+  if (/^whenever you clash, /.test(t) && (!cond || /^(?:whenever )?you clash$/.test(cond))) return { form: 'clash_any', hear: null, condRead: true };
+  // e3e415 (Orcish Mine): "When the last <kind> counter is removed from this Aura, …": hears Game's counter_removed on its source as
+  // the last of that kind leaves it (fits: none of that kind left)
+  { const m = /^when the last ([a-z]+) counter is removed from this (?:aura|creature|artifact|enchantment|permanent|land), /.exec(t);
+    if (m && (!cond || cond === 'when the last ' + m[1] + ' counter is removed from this ' + /from this ([a-z]+)/.exec(t)[1])) return { form: 'last_ctr', kind: m[1], hear: 'counter_removed', condRead: true }; }
   if (AWB.unlocksRoom(rec)) return { form: 'room', hear: 'room_unlocked', condRead: true };
   // t326 (Teferi's Imp, Shimmering Efreet, Warping Wurm, Ertai's Familiar): "whenever this creature phases in / out": Game#phaseSelf queues it
   if (/^(?:when(?:ever)? )?this creature phases (?:in|out)$/.test(cond) && /^when(?:ever)? this creature phases (?:in|out)\b/.test(t)) return { form: 'phase_self', hear: null, condRead: true };
@@ -48,6 +63,9 @@ function readState(rec, def) {
   // T326 (Thought Lash: "When a player doesn't pay this enchantment's cumulative upkeep, that player exiles all cards from their
   // library."): its controller, the one who pays; cards.js (cumulative upkeep) puts it on the stack as the upkeep goes unpaid
   if (/^when a player doesn'?t pay (?:this (?:enchantment|artifact|creature|permanent)|~)'s cumulative upkeep, /.test(t) && def && def.keywords && def.keywords.has('cumulative upkeep')) return { form: 'cu_unpaid', hear: null, condRead: true };
+  // e3 (Balduvian Fallen): "Whenever this creature's cumulative upkeep is paid, …": cards.js (cumulative upkeep) puts it on the
+  // stack once the upkeep is paid (the mana's {B}/{R} kept as obj.cuSpent)
+  if (/^whenever (?:this (?:enchantment|artifact|creature|permanent)|~)'s cumulative upkeep is paid, /.test(t) && def && def.keywords && def.keywords.has('cumulative upkeep')) return { form: 'cu_paid', hear: null, condRead: true };
   const ev = readEvent(t.replace(/^[a-z' ,-]+ — /, ''), cond, def);   // P31i: other events filed here (ability word dropped)
   if (ev) return ev;
   return { unread: t.split(',')[0].slice(0, 120), foreign: true };
@@ -101,6 +119,8 @@ function readEvent(t, cond, def) {
   if (/^when (?:this creature|~) enters and whenever you solve a case, /.test(t) && (!cond || /^(?:whenever )?you solve a case$/.test(cond))) return { form: 'case_solved', hear: 'case_solved', condRead: true };
   // c5c34c (Curator of Sun's Creation): 'Whenever you discover, …': effects.js discover's 'discovered' (701.57c: found a card or not), evt.n its value
   if (/^whenever you discover, /.test(t)) return { form: 'discovered', hear: 'discovered', condRead: true };
+  // c5c34c (Melkotian Adjudicator): 'Whenever you face a dilemma, …' ("as you choose one or more modes for a spell or ability"): Game's 'dilemma'
+  if (/^whenever you face a dilemma, /.test(t)) return { form: 'dilemma', hear: 'dilemma', condRead: true };
   // c5c34c (Psychic Battle): "Whenever a player chooses one or more targets, …": Game#becameTargets's 'targets_chosen' (any player's)
   if (/^whenever a player chooses one or more targets, /.test(t) && (!cond || /^(?:whenever )?a player chooses one or more targets$/.test(cond))) return { form: 'targets', hear: 'targets_chosen', condRead: true };
   if (/^whenever you roll one or more dice, /.test(t)) return { form: 'dice', hear: 'die_roll', some: true, condRead: true };
@@ -162,6 +182,7 @@ function fits(g, rd, evt, src) {
   if (rd.form === 'daynight') return !rd.to || (evt && evt.to === rd.to);
   if (rd.form === 'room') return !!evt && evt.controller !== 'opp';
   if (rd.form === 'crewed') return !!evt && evt.obj === src;
+  if (rd.form === 'last_ctr') return !!evt && evt.obj === src && evt.kind === rd.kind && !((src.counters || {})[rd.kind] > 0);   // (e3e415 Orcish Mine)
   if (rd.form === 'fights') return !!evt && evt.controller !== 'opp';   // (T326 Neyith)
   if (rd.form === 'exerts') return !!evt && evt.controller !== 'opp' && !!evt.obj;   // (T326 Rohirrim Chargers)
   if (rd.form === 'my_countered') return !!evt && evt.controller !== 'opp' && !!evt.obj;   // (c5 Multani's Presence)
@@ -186,6 +207,7 @@ function fits(g, rd, evt, src) {
   if (rd.form === 'lost_control') return evt.obj === src;   // T326 (Coffin Queen)
   if (rd.form === 'case_solved') return evt.controller !== 'opp';   // T326 (Case File Auditor): a Case of mine
   if (rd.form === 'discovered') return evt.controller !== 'opp';   // c5c34c (Curator of Sun's Creation)
+  if (rd.form === 'dilemma') return evt.controller !== 'opp';   // c5c34c (Melkotian Adjudicator)
   if (rd.form === 'targets') return !!evt.itemCtx;   // c5c34c (Psychic Battle): any player's
   if (rd.form === 'gained_control') return evt.obj === src && evt.controller !== 'opp';   // c5c34c (Risky Move)
   if (rd.form === 'opp_took') return evt.controller !== 'opp' && !!evt.taker && evt.taker !== g;   // e2 (Zidane)

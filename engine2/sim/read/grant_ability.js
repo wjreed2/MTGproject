@@ -347,6 +347,8 @@ function inheritOf(at, def) {
   // player here brings a sticker sheet (read/attach.js, read/put_counter.js 'sticker'), so there is no ability sticker to have
   // (Game#inheritFrom 'stickers')
   if (/^(?:~|this creature) has all abilities of ability stickers on other permanents you own(?: and cards in your graveyard)?$/.test(t)) return { zone: 'stickers', whats: null };
+  // e3e415 (Pin Collection): "Equipped creature … has all abilities of ability stickers on this Equipment": as above, none (no sheet)
+  if (/^(?:equipped creature (?:gets \+\d+\/\+\d+ and )?)?has all abilities of ability stickers on this equipment$/.test(t)) return { zone: 'stickers', whats: null };
   let m = /^(?:as long as (.+?), )?(?:this (?:creature|artifact|permanent)|it|~) has all activated abilities of (.+)$/.exec(t);
   if (!m) return null;
   const cond = m[1] || null, src = m[2];
@@ -648,6 +650,7 @@ function combatKws(text) {
     if (/^can attack (this turn )?as though it didn'?t have defender$/.test(c)) out.push('defender_ok');
     else if (/^assigns combat damage equal to its toughness rather than its power( this turn)?$/.test(c)) out.push('by_toughness');
     else if (/^can block any number of creatures( this turn| each combat)?$/.test(c)) out.push('block_any');
+    else if (/^creatures dealt damage by this creature this turn can'?t be regenerated this turn$/.test(c)) out.push('hurt_no_regen');   // e3e415 (Bone Shaman): Game#noteDamage
     else if (/^you may have (?:this|that) creature assign its combat damage as though it weren'?t blocked$/.test(c)) out.push('as_unblocked');   // P54j (Proud Wildbonder); T99 "For each non-Human creature you control, you may have that creature …" (Zilortha: the grant's filter names the creatures)
     else if ((m = /^can block (?:up to )?(an|one|two|three|four|five|six|seven|ninety-nine) additional creatures?( this turn| each combat)?$/.exec(c))) out.push('extra_block:' + BLOCK_N[m[1]]);
     else return null;
@@ -720,6 +723,9 @@ function formOf(a, e, def) {
   // you do, it assigns no combat damage this turn.": a delayed trigger of that creature, this turn, once (Game#combat unblockedOnce); the
   // gain and the restriction under it run then (their own readers)
   if (/^when target creature you control attacks and isn't blocked, you may gain life equal to its power\. if you do, it assigns no combat damage this turn\.?$/.test(lc(text).trim()) && gr && gr.kind === 'triggered' && gr.event === 'unblocked' && untilOf(e) === 'eot' && sub.length) return { form: 'unblocked_once' };
+  // c5c34c (Delif's Cube): "This turn, when target creature you control attacks and isn't blocked, it assigns no combat damage this turn and
+  // you put a cube counter on this artifact.": the same delayed trigger; its source this artifact (the counter's), "it" that creature
+  if (/^this turn, when target creature you control attacks and isn't blocked, it assigns no combat damage this turn and you put a cube counter on this artifact\.?$/.test(lc(text).trim()) && gr && gr.kind === 'triggered' && gr.event === 'unblocked' && untilOf(e) === 'eot' && sub.length === 2) return { form: 'unblocked_once', srcIsGranter: true };
   // trip3 (Cosima, God of the Voyage): '… you may exile Cosima. If you do, it gains "Whenever a land you control enters, if Cosima is
   // exiled, you may put a voyage counter on it. If you don't, return Cosima to the battlefield with X +1/+1 counters on it and draw X
   // cards, where X is the number of voyage counters on it."': the exiled card's own landfall (Game#_emit exLandfall, effects.js
@@ -849,7 +855,16 @@ function formOf(a, e, def) {
   // Game#combatPower, Table#blockLimit): "can attack this turn as though it didn't have defender" (Walking Wall), "assigns
   // combat damage equal to its toughness rather than its power" (Bill the Pony), "can block any number of creatures" /
   // "… up to two additional creatures this turn" (Give No Ground, Yare).
+  // T326 (Incite Hysteria): 'Radiance — Until end of turn, target creature and each other creature that shares a color with it gain "This
+  // creature can't block."': each of them can't block this turn (effects.js grant_ability 'cant_block_now'; the radiance copy reaches the others)
+  if (/^this creature can'?t block\.?$/i.test(quoted(text).trim()) && gr && gr.kind === 'static' && untilOf(e) === 'eot' && !e.condition && e.target && (e.target.n_targets === 1 || !!(e.target.object && e.target.object.among)) && sub.length === 1 && sub[0] && sub[0].op === 'restriction') {
+    try { Object.defineProperty(sub[0], 'rdBy', { value: 'grant_ability', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
+    return { form: 'cant_block_now' }; }
   { const ks = combatKws(text); if (ks && !(gr && gr.kind !== 'static') && untilOf(e) === 'eot' && !e.condition) return Object.assign({ form: 'kw_now', kws: ks }, lastingOf(e, a)); }
+  // e3 (Prison Barricade: "If this creature was kicked, it enters with a +1/+1 counter on it and with "This creature can attack as
+  // though it didn't have defender.""): the flag on itself as it enters, for as long as it stays (the kicked condition the counter's)
+  { const ks = a && a.kind === 'replacement' && /\bit enters with [^"]* and with "/.test(lc(at)) && e.target && e.target.object && e.target.object.or_self && e.condition && require('./branch').isRead(e.condition) ? combatKws(text) : null;
+    if (ks) return { form: 'kw_now', kws: ks, lasting: true }; }
   // T52: "This creature loses <keyword> until end of turn" (Tidewater Minion, Shoal Serpent: an activated or triggered ability
   // of the permanent itself, 702.3 defender among them): the keyword is gone until the turn ends (a loseKw mod, applied after
   // every gain), the permanent's own only
@@ -996,6 +1011,13 @@ function formOf(a, e, def) {
   if ((untilOf(e) === 'permanent' || !e.duration) && sub.length && sub.every(x => x && x.op === 'grant_keyword') && /, and it gains "other creatures you control have [a-z ]+\."\.?$/i.test(String(at || '').trim()) && /^other creatures you control have [a-z ]+\.?$/i.test(String(text || '').trim())) {
     return { form: 'self_static', until: 'permanent' };
   }
+  /* c5c34c (Nog, Ambitious Cadet): '… he becomes a Ferengi Officer and gains "You may play lands from your graveyard" and "You may play an
+     additional land on each of your turns."': the creature itself keeps each standing static for as long as it stays (effects.js self_static;
+     the static's own effect, as Crucible of Worlds' and Exploration's: rd.stEffects) */
+  if ((untilOf(e) === 'permanent' || !e.duration) && gr && gr.kind === 'static' && obj && obj.or_self && /\bgains "you may play lands from your graveyard" and "you may play an additional land on each of your turns\."\.?$/i.test(String(at || '').trim())) {
+    if (/^you may play lands from your graveyard\.?$/i.test(text.trim())) return { form: 'self_static', until: 'permanent', stEffects: [{ op: 'play_from_zone', zone_from: 'graveyard', zone_to: 'battlefield', target: { who: 'you', object: { types: ['land'], zone: 'graveyard' } }, text: 'You may play lands from your graveyard.' }] };
+    if (/^you may play an additional land on each of your turns\.?$/i.test(text.trim())) return { form: 'self_static', until: 'permanent', stEffects: [{ op: 'play_from_zone', n: { kind: 'variable', formula: 'an additional land' }, target: { who: 'you', object: { types: ['land'] } }, duration: 'while_condition', text: 'play an additional land on each of your turns' }] };
+  }
   // T32: 'becomes … with "During your turn, this creature has first strike."' (Restless Spire): keyword grants that hold during its
   // controller's turn only (Game#addMod yourTurn, Game#chars)
   if (gr && gr.kind === 'static' && sub.length && sub.every(x => x.op === 'grant_keyword' && x.keyword && x.condition && /^during your turn$/i.test(String(x.condition.text || '').trim())) && /^during your turn, (?:this creature|it) has [a-z ,]+\.?$/i.test(text.trim()) && untilOf(e) === 'eot' && !e.condition && obj && obj.or_self) return Object.assign({ form: 'static_now', yourTurn: true }, lastingOf(e, a));
@@ -1016,7 +1038,9 @@ function formOf(a, e, def) {
   }
   // T286 (611.2a): a one-shot grant whose ability names no duration lasts indefinitely (read/grant_keyword.js lasting); the
   // forms below that hold an ability on a permanent (obj.gained / gainedActs / gainedMana / exileInstead) take it for good
-  const held = until === 'eot' && require('./grant_keyword').lasting(e, a) ? 'permanent' : until;
+  // (trip3 Goblin Flotilla: a quoted "whenever this creature blocks or becomes blocked by a creature this combat" lasts for that
+  // combat only, held until end of turn; block-events.js reads the head without those two words)
+  const held = /\bwhenever [^,"]*\bthis combat,/i.test(quoted(text) || '') ? 'eot' : until === 'eot' && require('./grant_keyword').lasting(e, a) ? 'permanent' : until;
   { const m = /^whenever a creature you control (?:with power (\d+) or less )?deals combat damage to a player, .+$/i.exec(text.trim());
     if (m && gr && gr.kind === 'triggered' && gr.event === 'deal_combat_damage' && sub.length && until === 'eot') return { form: 'player_trigger', maxPower: m[1] != null ? +m[1] : null, until }; }
   // A granted replacement 'It gains "If this creature would leave the battlefield, exile it instead of putting it anywhere
@@ -1045,7 +1069,7 @@ function formOf(a, e, def) {
     let m = /^(until end of turn|this turn|until your next turn|until the end of your next turn),? (whenever .+)$/i.exec(t0) || /^(whenever [^,]+?) this turn(, .+)$/i.exec(t0);
     // the duration only in the ability's words ("II, III — Until end of turn, whenever a Kraken … attacks, draw a card.", Summon:
     // Leviathan; the effect's words begin at "whenever")
-    if (!m && /^whenever /i.test(t0) && e.duration === 'eot') { const lw = new RegExp('(until end of turn|this turn|until your next turn),? ' + t0.slice(0, 40).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').exec(at); if (lw && ((SCOPE_HEAD.test(t0) && (!OBJECT_EVENTS[gr.event] || OPP_BLOCK_HEAD.test(t0))) || (gr.event === 'attack' && ATTACK_HEAD.test(t0)))) m = [t0, lw[1], t0]; }   // T30: an emblem hears attacks (Game#_emit rdA)   // T30: attack triggers are heard by an emblem (Game#_emit rdA)   // (block and combat events: Game#dispatchBlocks / damage batches, which an emblem is not heard by)
+    if (!m && /^whenever /i.test(t0) && e.duration === 'eot') { const lw = new RegExp('(until end of turn|this turn|until your next turn),? ' + t0.slice(0, 40).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').exec(at); if (lw && ((SCOPE_HEAD.test(t0) && (!OBJECT_EVENTS[gr.event] || OPP_BLOCK_HEAD.test(t0))) || (gr.event === 'attack' && ATTACK_HEAD.test(t0)) || (gr.event === 'unblocked' && /^whenever a creature you control attacks and isn't blocked, /i.test(t0)))) m = [t0, lw[1], t0]; }   /* (c5c34c, Gaze of Pain: an unblocked creature of yours) */   // T30: an emblem hears attacks (Game#_emit rdA)   // T30: attack triggers are heard by an emblem (Game#_emit rdA)   // (block and combat events: Game#dispatchBlocks / damage batches, which an emblem is not heard by)
     if (m) {
       const lead = /^whenever/i.test(m[1]) ? null : lc(m[1]), head = lead ? m[2] : m[1] + m[2];
       const hd = head.split(',')[0];
@@ -1087,6 +1111,9 @@ function formOf(a, e, def) {
       && /^this creature doesn'?t untap during your untap step if it has an? ([a-z+\/0-9-]+) counter on it\.?$/i.exec(quoted(text).trim());
     if (cm) { try { Object.defineProperty(sub[0], 'rdBy', { value: 'grant_ability', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
       return { form: 'ctr_no_untap', counter: cm[1].toLowerCase(), until, hostIs, targeted }; } }
+  // T326 (Glyph of Delusion): '… and "At the beginning of your upkeep, remove a glyph counter from this creature."': the creature's own
+  // upkeep, for good (the counter step its own)
+  if (gr && gr.kind === 'triggered' && gr.event === 'upkeep' && sub.length && (hostIs === 'that' || hostIs === 'target') && until === 'permanent' && /^at the beginning of your upkeep, remove an? [a-z]+ counter from this creature\.?$/i.test(quoted(text).trim())) return { form: 'trigger', event: 'upkeep', until: 'permanent', hostIs, targeted, step: true };
   if (gr && gr.kind === 'triggered' && gr.event && sub.length) {
     const qt = lc(quoted(text));
     // about the permanent that has it; or about its controller's own step, on the permanent the effect before it handled
@@ -1180,9 +1207,40 @@ function read(e, a, def, where) {
   a = a || {};
   const key = String(e.text || '') + '|' + String(a.text || '').length + '|' + (where || '') + '|' + ((def && def.name) || '');
   if (e.rd && (e.rd.key === key || !where || e.rd.by === 'copy_spell' || e.rd.by === 'play_from_zone')) return e.rd;   // (a copy's own words: read/copy_spell.js; T326 a cast-now's: read/play_from_zone.js castWayBranch)
+  // c5c34c (Veiled Serpent): the granted "This creature can't attack unless defending player controls an Island." is the card's own rule
+  // once it is a creature (read/restriction.js addCondRules: def.restrictions)
+  if (a.kind === 'triggered' && e.target && e.target.object && e.target.object.or_self && def && (def.restrictions || []).some(r => r.kind === 'cant_attack' && lc(r.text).trim() === lc(e.text || '').trim()) && /^this creature can'?t attack unless defending player controls an? [a-z]+\.?$/.test(lc(e.text || '').trim())) {
+    for (const y of [].concat(e.sub || [])) if (y && typeof y === 'object') { try { Object.defineProperty(y, 'rdBy', { value: 'grant_ability', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ } }
+    const rd = { key, standing: false, st: null, form: 'by', by: 'card_rule', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
+  // c5c34c (Deepwood Elder): "X target lands become Forests until end of turn": each is a Forest (land subtypes set, 305.7) this turn
+  // (effects.js grant_ability 'land_forests': shapeOp, X targets)
+  if (/^x target lands become (plains|islands|swamps|mountains|forests) until end of turn\.?$/.test(lc(e.text || '').trim()) && e.target && e.target.object) {
+    const ty = /become (\w+?)e?s until/.exec(lc(e.text))[1].replace(/^plain$/, 'plains');
+    const rd = { key, standing: false, st: null, form: 'land_forests', ty, unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   // trip3 (Volcano Hellion): "This creature has echo {X}, where X is your life total": cards.js keywordTriggers gives the echo trigger
   if (/^this creature has echo \{x\}, where x is your life total\.?$/.test(lc(a.text || '').trim())) { for (const y of [].concat(e.sub || [])) if (y && typeof y === 'object') { try { Object.defineProperty(y, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); } catch (_) {} }
     const rd = { key, standing: false, st: null, form: 'by', by: 'echo', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
+  // T326 (Guardian Angel): "Until end of turn, you may pay {1} any time you could cast an instant. If you do, prevent the next 1 damage that
+  // would be dealt to that permanent or player this turn.": the shield's target may be shielded 1 more per {1} paid, this turn (effects.js
+  // grant_ability 'guardian_pay'; prevent.js apply pays it as damage would be dealt, which is when paying it ever matters)
+  if (/^until end of turn, you may pay \{1\} any time you could cast an instant\. if you do, prevent the next 1 damage that would be dealt to that permanent or player this turn\.?$/.test(lc(e.text || '').trim())) {
+    for (const y of [].concat(e.sub || [])) if (y && typeof y === 'object') { try { Object.defineProperty(y, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } }
+    const rd = { key, standing: false, st: null, form: 'guardian_pay', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
+  // c5c34c (Dreams of the Dead): 'That creature gains "Cumulative upkeep {2}."' on the creature the step before returned: the keyword
+  // with its cost and its upkeep trigger (effects.js grant_ability 'kw_def': cards.js keywordTriggerRecs, while it stays; Game#move)
+  { const cm = /^cumulative upkeep ((?:\{[0-9a-z]+\})+)\.?$/.exec(lc(e.text || '').trim());
+    if (cm && /\bthat (?:creature|enchantment) gains "cumulative upkeep \{/.test(lc(a.text || ''))) {   // (t326 Balduvian Shaman: that enchantment, read/change_type.js lastHost) for (const y of [].concat(e.sub || [])) if (y && typeof y === 'object') { try { Object.defineProperty(y, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } }
+      const rd = { key, standing: false, st: null, form: 'kw_def', kw: 'cumulative upkeep', param: cm[1].toUpperCase(), unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; } }
+  // c5c34c (Wall of Diffusion): "This creature can block creatures with shadow as though it had shadow." filed as a grant to itself: the
+  // card-level block rule (read/restriction.js rdr blockShadow, table.js canBlock)
+  if (/^this creature can block creatures with shadow as though it had shadow\.?$/.test(lc(e.text || '').trim()) && def && require('./restriction').rdr(def).blockShadow) {
+    const rd = { key, standing: false, st: null, form: 'by', by: 'restriction', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
+  // c5c34c (Whipgrass Entangler): 'Until end of turn, target creature gains "This creature can't attack or block unless its controller
+  // pays {1} for each Cleric on the battlefield."': a cost to attack or block with it this turn (effects.js 'tax_eot': a mod that
+  // Table#hostTaxOf adds, counted as each attack or block is declared), not a ban
+  { const tm = /^this creature can'?t attack or block unless its controller pays \{(\d+)\} for each ([a-z]+) on the battlefield\.?$/.exec(lc(e.text || '').trim());
+    if (tm && /^until end of turn, target creature gains "/.test(lc(a.text || '').replace(/^[^:]*:\s*/, ''))) { for (const y of [].concat(e.sub || [])) if (y && typeof y === 'object') { try { Object.defineProperty(y, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } }
+      const rd = { key, standing: false, st: null, form: 'tax_eot', n: +tm[1], per: tm[2], condRead: true, unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; } }
   // T326 (Bewitching Leechcraft): the untap rule the host gets is Game#untapStep's (read/restriction.js untapPayEnch); its quoted parts too
   if (UNTAP_PAY.test(lc(a.text || '').trim())) { for (const y of [].concat(e.sub || [])) if (y && typeof y === 'object') { try { Object.defineProperty(y, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } }
     const rd = { key, standing: false, st: null, form: 'by', by: 'untap_pay', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
@@ -1224,6 +1282,9 @@ function read(e, a, def, where) {
       return rd; } }
   // T326 (Wonder Man, Hollywood Hero): "Each power-up ability of permanents you control can be activated an additional time.": how
   // often a power-up ability may be activated (read/activated.js powerUpMore, Game#activatable), no ability granted
+  // e3e415 (Pin Collection): "When this Equipment enters, you may put an ability sticker with ticket cost X or less on it without paying
+  // that sticker's ticket cost.": no player brings a sticker sheet (read/put_counter.js 'sticker'), so none is put (effects.js 'sticker_put')
+  if (/^you may put an? ability sticker with ticket cost x or less on it without paying that sticker'?s ticket cost\.?$/i.test(String(e.text || '').trim())) return { key, standing: false, st: null, form: 'sticker_put' };
   // trip3 (Wicker Picker): "Creature spells you cast have sticker kicker {1}. (You may pay an additional {1} as you cast a creature
   // spell. If you do, you get {TK}, then you may put a sticker on it.)": an optional additional cost those spells have (Game#stickerKickSpec,
   // Game#castable); paid, its controller gets a ticket counter; no sticker sheet in these games, so no sticker is put

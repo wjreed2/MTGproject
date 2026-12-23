@@ -70,7 +70,7 @@ const esc = x => x.replace(/[.*+?^${}()|[\]\\!]/g, '\\$&');
 const ADJ = {
   legendary: a => { a.legendary = true; }, nonlegendary: a => { a.legendary = false; }, historic: a => { a.historic = true; }, modal: a => { a.modal = true; },
   outlaw: a => { a.outlaw = true; }, colorless: a => { a.colourless = true; }, multicolored: a => { a.multicolour = true; },
-  monocolored: a => { a.mono = true; }, kicked: a => { a.kicked = true; }, permanent: a => { a.permanent = true; }, snow: a => { a.snow = true; },
+  monocolored: a => { a.mono = true; }, kicked: a => { a.kicked = true; }, teamwork: a => { a.teamwork = true; }, permanent: a => { a.permanent = true; }, snow: a => { a.snow = true; },
   another: a => { a.other = true; }, other: a => { a.other = true; }, adventure: a => { a.adventure = true; },
 };
 function readSpellWords(s0) {
@@ -85,6 +85,8 @@ function readSpellWords(s0) {
     else if ((m = /\s+with power (\d+) or (greater|less)$/.exec(s))) out.adj.power = { op: m[2] === 'greater' ? '>=' : '<=', n: +m[1] };
     else if ((m = /\s+with power (\d+)$/.exec(s))) out.adj.power = { op: '=', n: +m[1] };
     else if ((m = /\s+with \{x\} in its mana cost$/.exec(s))) out.adj.xCost = true;
+    // e3e415 (Rage Extractor: "with {H} in its mana cost"; {H} is the oracle's generic Phyrexian symbol): one or more Phyrexian pips (d.cost.phy)
+    else if ((m = /\s+with \{h\} in its mana cost$/.exec(s))) out.adj.phyPip = true;
     // T326 day D (Namor the Sub-Mariner): "with one or more blue mana symbols in its mana cost" (hybrid / Phyrexian of that colour count)
     else if ((m = /\s+with one or more (white|blue|black|red|green) mana symbols in its mana cost$/.exec(s))) out.adj.pipCol = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]];
     // T223 (Chalice of the Void): "with mana value equal to the number of charge counters on this artifact": the source's counters now
@@ -93,6 +95,8 @@ function readSpellWords(s0) {
     // T223 (Mizzix of the Izmagnus): "with mana value greater than the number of experience counters you have": the caster's counters
     else if ((m = /\s+with mana value greater than the number of ([a-z]+) counters you have$/.exec(s))) out.adj.mvGtPctr = m[1];
     else if ((m = /\s+(?:with|that has) the same name as a card in (?:their|your|that player'?s) graveyard$/.exec(s))) out.adj.nameInGy = true;   // (T326 batch 11: "that has", Pyromancer Ascension)
+    // c5c34c (Circle of Confinement): "with the same name as a card exiled with this enchantment": the source's exile (exiledWith / exileUntil) as it is cast
+    else if ((m = /\s+with the same name as a card exiled with (?:this [a-z]+|~)$/.exec(s))) out.adj.nameExiledSrc = true;
     else if ((m = /\s+with a mana cost that contains \{x\}$/.exec(s))) out.adj.xCost = true;
     else if ((m = /\s+(?:with|that has) ([a-z]+)$/.exec(s)) && SPELL_KWS.has(m[1])) (out.adj.kws = out.adj.kws || []).push(m[1]);
     else if ((m = /\s+that has an adventure$/.exec(s))) out.adj.hasAdventure = true;   // T148: a card with an Adventure (715.1; Edgewall Innkeeper)
@@ -285,6 +289,9 @@ function readHead(text, def) {
   // T326 (Vazi, Keen Negotiator): "whenever an opponent casts a spell or activates an ability": one record (the data's cast_spell); the
   // activation half is heard from an opponent's activates_ability event (Game#_emit rd.oppAct)
   if ((x = /^(whenever an opponent casts a spell) or activates an ability$/.exec(head))) { rd.oppAct = true; head = x[1]; }
+  // e3e415 (Kai Winn, Faithless Leader): "… casts a spell with the chosen name or activates an ability of a source with the chosen name":
+  // the activation half is the data's activates_ability record of the same words (read/trigger_activates_ability.js)
+  if ((x = /^(whenever an opponent casts a spell with the chosen name) or activates an ability of a source with the chosen name$/.exec(head))) { rd.pair = 'activates_ability'; head = x[1]; }
   // c5c34c (Urianger Augurelt "whenever you play a land from exile or cast a spell from exile"): both halves are Game's
   // play_from_exile (a land played from exile, a spell cast from exile), one record
   if (/^whenever you play a land from exile or cast a spell from exile$/.test(head)) return { alias: 'play_from_exile', adj: {} };
@@ -299,9 +306,14 @@ function readHead(text, def) {
   // reads the land played): this half is any spell you cast
   // c5 (Prowl, Stoic Strategist): "Whenever a player plays a card exiled with ~": any player casts it, or plays it as a land
   // (Game#playLand 'play_card'), straight from among the cards this permanent exiled (Game#move obj.leftXw)
+  // e3 (Search the City): "Whenever you play a card with the same name as one of the exiled cards": a spell you cast or a land you play
+  // (Game#playLand 'play_card') named as a card still exiled with ~ (rd.sameNameXw)
+  if (/^whenever you play a card with the same name as one of the exiled cards$/.test(head)) { const f = readSpellWords('a spell'); if (f.unread) return { unread: head }; Object.assign(rd, { who: 'you', alts: f.alts, playCard: true, sameNameXw: true }); Object.assign(rd.adj, f.adj); return rd; }
   if (/^whenever a player plays a card exiled with ~$/.test(head)) { Object.assign(rd, { xwSrc: true, playCard: true }); return rd; }
   if (/^when(?:ever)? you play a card$/.test(head)) {   // (t326 Juju Bubble: "When you play a card")
     const f = readSpellWords('a spell'); if (f.unread) return { unread: head }; Object.assign(rd, { who: 'you', alts: f.alts }); Object.assign(rd.adj, f.adj); return rd; }
+  // c5c34c (Voltaic Visionary): "When you play a card exiled with this creature": the same, its controller only
+  if (/^when(?:ever)? you play a card exiled with (?:~|this creature)$/.test(head)) { Object.assign(rd, { xwSrc: true, playCard: true, who: 'you' }); return rd; }
   if (/^whenever you play a card with two or more card types$/.test(head)) { const f = readSpellWords('a spell'); if (f.unread) return { unread: head }; Object.assign(rd, { who: 'you', alts: f.alts, playCard: true, minTypes: 2 }); Object.assign(rd.adj, f.adj); return rd; }
   if (/^whenever you roll one or more dice$/.test(head)) return { alias: 'die_roll', adj: {} };
   // "Whenever you expend 4": as you spend your fourth total mana to cast spells during a turn (Game#cast evt.expend)
@@ -330,6 +342,8 @@ function readHead(text, def) {
   if ((x = /^(when|whenever) the first ([a-z ]+?) spell of (?:a|each) turn is cast$/.exec(head))) head = x[1] + ' a player casts the first ' + x[2] + ' spell of a turn';
   // T222: the passive "whenever an instant or sorcery spell is cast during your turn" (Sentinel Tower): any player casts it
   // c5 (Saproling Infestation): "whenever a player kicks a spell": any player casts a kicked spell (702.33d: kicked as it is cast)
+  // e3e415 (Virtual Assistant): "whenever you cast a spell using teamwork": a teamwork spell (paid as it was cast)
+  if ((x = /^(when|whenever) (a player|an opponent|you) casts? an? spell using teamwork$/.exec(head))) head = x[1] + ' ' + x[2] + (x[2] === 'you' ? ' cast' : ' casts') + ' a teamwork spell';
   if ((x = /^(when|whenever) (a player|an opponent|you) kicks? an? spell$/.exec(head))) head = x[1] + ' ' + x[2] + (x[2] === 'you' ? ' cast' : ' casts') + ' a kicked spell';
   if ((x = /^(when|whenever) (an? [a-z ,]+?spell) is cast( during [a-z' ]+)?$/.exec(head))) head = x[1] + ' a player casts ' + x[2] + (x[3] || '');
   const m = /^(when|whenever) (.+?) (cast or copy|casts or copies|casts?) (.+)$/.exec(head);
@@ -398,7 +412,7 @@ function read(rec, def) {
   // T326 (The Ruinous Powers): "When you cast a spell this way, …" after the ability's play permission (effects.js grant
   // o.permitSrc): Game#cast queues it for the card that permission let you cast (rd.castWay); never heard as a cast
   // c5c34c (Obsidian Order Operative, Elim Garak): "Whenever you face a dilemma, …": Game#faceDilemma's event (Game#_emit queues it), never a cast
-  if (/^whenever you face a dilemma,/i.test(String(rec.a.text || '').trim()) && (!tr.condition || /^whenever you face a dilemma$/i.test(String(tr.condition.text || '').trim()))) {
+  if (/^whenever you face a dilemma,/i.test(String(rec.a.text || '').trim()) && (!tr.condition || /^whenever you face a dilemma(?: \(as you choose one or more modes for a spell or ability\))?$/i.test(String(tr.condition.text || '').trim()))) {   // (e3e415 Jett Reno: the reminder kept in the data's condition)
     rd = { dilemma: true, who: 'you', adj: {}, condRead: !!tr.condition };
     Object.defineProperty(rd, 'key', { value: key, enumerable: false, configurable: true });
     Object.defineProperty(tr, 'rdCast', { value: rd, enumerable: false, configurable: true, writable: true });
@@ -419,7 +433,8 @@ function read(rec, def) {
   if (tr.rdCopyWatch) rd = { copyWatch: true, adj: {} };
   else rd = readHead(rec.a.text, def);
   if (!rd.unread) rd.condRead = condRestated(rd, tr.condition, headOf(rec.a.text, def));
-  if (rd.whileCtl) rd.condRead = false;   // trip3 (Social Snub): the condition is tested (Game#_triggerCtx, filter.js condition)
+  if (rd.whileCtl) rd.condRead = false;
+  if (!rd.unread && !rd.condRead && rd.sameNameXw && tr.condition && /^whenever you play a card \(casting a spell or playing a land\)$/i.test(String(tr.condition.text || '').trim())) rd.condRead = true;   // e3 (Search the City): the data's gloss of the head   // trip3 (Social Snub): the condition is tested (Game#_triggerCtx, filter.js condition)
   // T326 day B (Tablet of the Guilds): "Whenever you cast a spell, if it's at least one of the chosen colors, …": the spell shares a
   // color with the source's two chosen colors (Game#_entered obj.chosenColors); checked as it triggers and as it resolves alike
   if (!rd.unread && !rd.condRead && tr.condition && /^if it'?s at least one of the chosen colou?rs$/i.test(String(tr.condition.text || '').trim())) { rd.adj = Object.assign({}, rd.adj, { chosenColours: true }); rd.condRead = true; }
@@ -472,6 +487,8 @@ function adjFits(a, o, src, G) {
   if (a.adventure && !subs.includes('adventure')) return false;
   if (a.hasAdventure && d.layout !== 'adventure') return false;
   if (a.kicked && !o.kicked) return false;
+  if (a.teamwork && !o.teamworkPaid) return false;   // e3e415 (Virtual Assistant): cast paying its teamwork (Game#cast obj.teamworkPaid)
+  if (a.phyPip && !((d.cost && d.cost.phy) || []).length) return false;   // e3e415 (Rage Extractor)
   if (a.colours && !a.colours.some(c => cols.includes(c))) return false;
   if (a.both && !a.both.every(c => cols.includes(c))) return false;
   if (a.notColours && a.notColours.some(c => cols.includes(c))) return false;
@@ -491,6 +508,7 @@ function adjFits(a, o, src, G) {
   if (a.mvGtPctr && !(G && mv > ((G.you.pcounters && G.you.pcounters[a.mvGtPctr]) || 0))) return false;   // T223 (Mizzix)
   if (a.mvSrcCtr != null && !(src && src.zone === 'battlefield' && mv === ((src.counters && src.counters[a.mvSrcCtr]) || 0))) return false;   // T223
   if (a.nameInGy && !(G && G.you.graveyard.some(x => x.def.name === d.name || (x.def.frontName && x.def.frontName === (d.frontName || d.name))))) return false;   // T223
+  if (a.nameExiledSrc && !(src && G && (G.table ? G.table.games : [G]).some(h => h.you.exile.some(y => (y.exiledWith === src || (src.exileUntil || []).some(u => (u.o || u) === y)) && y.def.name === d.name)))) return false;   // c5c34c (Circle of Confinement)
   if (a.kws && !a.kws.some(k => d.keywords && d.keywords.has(k))) return false;
   if (a.chosenColour && !(src && src.chosenColor && cols.includes(String(src.chosenColor)[0] === 'b' && /blue/i.test(src.chosenColor) ? 'U' : (COLOURS[lc(src.chosenColor)] || src.chosenColor)))) return false;
   if (a.chosenType && !(src && src.chosenType && subs.includes(lc(src.chosenType)))) return false;
@@ -567,6 +585,7 @@ function fits(g, rd, evt, src, F) {
   if (rd.minTypes && ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'].filter(t => o.def.types && o.def.types.has(t)).length < rd.minTypes) return false;   // Rendmaw
   if (evt.event === 'play_card' && !rd.playCard) return false;
   if (rd.xwSrc && !(o.leftXw && o.leftXw === src)) return false;   // c5 (Prowl)
+  if (rd.sameNameXw && !(g.table ? g.table.games : [g]).some(h => h.you.exile.some(x => x.exiledWith === src && x !== o && x.def.name === o.def.name))) return false;   // e3 (Search the City)
   if (rd.srcAttacking && !(src && src.zone === 'battlefield' && src.attacking)) return false;   // T23
   if (rd.ctlCommander && !g.bf.some(x => x.isCommander && (x.owner || g) === g)) return false;   // T326 batch 11 (903.3: your commander, on the battlefield under your control)
   if (rd.srcCtr && !(src && src.zone === 'battlefield' && ((src.counters && src.counters[rd.srcCtr.kind]) || 0) >= rd.srcCtr.n)) return false;   // T326 batch 11

@@ -212,6 +212,10 @@ function readWords(s, e, a, kind, def) {
     const pv = bs[bs.length - 2];
     if (/^if you do\b/i.test(String(e.text || '').trim()) && pv && pv.op === 'exile' && pv.zone_from === 'graveyard' && pv.n && pv.n.kind === 'fixed') { try { Object.defineProperty(pv, 'rfeAllOrNone', { value: true, enumerable: false, configurable: true }); } catch (_) {} }
     if (bs.length && bs[bs.length - 1] === e && !top.includes(e)) { const r = { form: 'whole_again', ifDo: /^if you do\b/i.test(String(e.text || '').trim()) }; Object.defineProperty(r, 'prior', { value: top, enumerable: false }); return r; } }
+  // c5c34c (Forbidden Ritual): "<steps>. You may repeat this process any number of times.": the steps before it in the ability, again
+  // as often as its controller chooses (effects.js 'may_again'; the pilot's chooseRepeatProcess, no by default; MAX_REPEAT caps it)
+  if (/^you may repeat this process any number of times$/.test(lc(e.text).replace(/\.$/, '').trim()) && !sub.length && a && Array.isArray(a.effects) && a.effects.includes(e) && a.effects.indexOf(e) > 0) {
+    const r = { form: 'may_again' }; Object.defineProperty(r, 'prior', { value: a.effects.slice(0, a.effects.indexOf(e)), enumerable: false }); return r; }
   // e2 (Calamity, Galloping Inferno): "<steps>. Repeat this process once.": the steps before it in the ability, once more (the data's
   // sub is a copy of them, words dropped: those subs are this one's); effects.js 'prior_once'
   if (/^repeat this process once$/.test(lc(e.text).replace(/\.$/, '').trim()) && a && Array.isArray(a.effects) && a.effects.includes(e)) {
@@ -607,6 +611,14 @@ function readWords(s, e, a, kind, def) {
   if (/^return an? [a-z]+ card from your graveyard to your hand for each card revealed this way$/.test(s) && sub.length === 1 && sub0.op === 'return_from_gy'
     && a && (a.effects || []).some(x => x && x.op === 'reveal' && x !== e) && e.n && e.n.of && /^revealed this way$/i.test(String(e.n.of.text || '').trim())
     && (() => { let r = null; try { r = require('./amount').read(e.n); } catch (_) { r = null; } return !!(r && !r.unread); })()) return { form: 'count' };
+  // c5c34c (Tribute to Urborg): "[if this spell was kicked,] that creature gets an additional -1/-1 until end of turn for each instant and
+  // sorcery card in your graveyard": the spell's target pumped once for each (read/amount.js count; the branch gates the kick)
+  if (/^(?:if this spell was kicked, )?that creature gets an additional [+-]\d+\/[+-]\d+ until end of turn for each [a-z ]+ cards? in your graveyard$/.test(s) && sub.length === 1 && sub0.op === 'pump' && e.n
+    && (() => { let r = null; try { r = require('./amount').read(e.n); } catch (_) { r = null; } return !!(r && !r.unread); })()) return { form: 'count' };   // (the pump: read/pump.js thatAdd)
+  // c5c34c (Devouring Rage): "For each Spirit sacrificed this way, that creature gets an additional +3/+0 until end of turn": the
+  // spell's target pumped once for each the cost's sac_any sacrificed (read/cost.js noCut, filter.js obj.sacAnyDone)
+  if (/^for each [a-z]+ sacrificed this way, that creature gets an additional [+-]\d+\/[+-]\d+ until end of turn$/.test(s) && sub.length === 1 && sub0.op === 'pump' && e.n
+    && (() => { let r = null; try { r = require('./amount').read(e.n); } catch (_) { r = null; } return !!(r && !r.unread); })()) return { form: 'count' };
   // c5 (Rite of Ascension): "for each opponent you attacked this turn, create a tapped and attacking … token": the token once for each
   // opponent attacked (read/amount.js count 'players')
   if (/^for each opponent you attacked this turn, create an? tapped and attacking [^.]+ tokens? with haste$/.test(s) && sub.length === 1 && sub0.op === 'create_token' && e.n
@@ -779,11 +791,23 @@ function read(e, a, def) {
   const s = wordsOf(e, a);
   const key = s + '|' + ((def && def.name) || '') + '|' + (e.sub || []).map(x => x && x.op).join(',');
   if (e.rd && e.rd.key === key) return e.rd;
+  if (def && require('./replacement').gyExileEnterText(lc((a && a.text) || '').trim()) && require('./replacement').gyExileEnter(def)) { const rd0 = { form: 'by', by: 'replacement', key }; Object.defineProperty(e, 'rd', { value: rd0, enumerable: false, writable: true, configurable: true }); return rd0; }   // e3 (Frankenstein's Monster): Game#_entered
+  /* c5c34c (Tidal Flats): "For each attacking creature without flying, its controller may pay {1}. If that player doesn't, creatures you
+     control blocking that creature gain first strike until end of turn.": each such attacker's controller's choice (effects.js 'tidal'); the
+     grant under it is its words */
+  { const tm = /^for each attacking creature without (flying), its controller may pay ((?:\{[^}]+\})+)\. if that player doesn'?t, creatures you control blocking that creature gain (first strike) until end of turn\.?$/.exec(lc(String((a && a.text) || '').replace(/^[^:]*:\s*/, '')).trim());
+    if (tm && (e.sub || []).length === 1 && e.sub[0] && e.sub[0].op === 'grant_keyword') {
+      try { Object.defineProperty(e.sub[0], 'rdBy', { value: 'repeat_for_each', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ }
+      const rd0 = { form: 'tidal', key, without: tm[1], cost: tm[2].toUpperCase(), kw: tm[3] }; Object.defineProperty(e, 'rd', { value: rd0, enumerable: false, writable: true, configurable: true }); return rd0; } }
   // T326 (Stangg, Echo Warrior): "create <a named token> … For each Aura and Equipment attached to ~, create a token that's a copy of it
   // attached to <that token>.": each attached to this permanent copied once, the copy attached to the token the ability just made; ctx.last
   // then holds that token and the copies ("all tokens created this way", read/sacrifice_forced.js) (effects.js 'copy_attached_made')
   // T326 (Three Dog, Galaxy News DJ): "When you sacrifice an Aura this way, for each other attacking creature you control, create a token
   // that's a copy of that Aura attached to that creature.": the Aura the sacrifice before it took (ctx.sacAura), a copy on each (effects.js)
+  // e3 (Dichotomancy): "For each tapped nonland permanent target opponent controls, search that player's library for a card with the same
+  // name as that permanent. Put those cards onto the battlefield under your control, then that player shuffles.": one card per such
+  // permanent, each found once (effects.js 'tapped_namesakes'; the search inside is this one's, read/search_library.js)
+  if (s.replace(/\.$/, '') === "for each tapped nonland permanent target opponent controls, search that player's library for a card with the same name as that permanent. put those cards onto the battlefield under your control, then that player shuffles") { const rd0 = { form: 'tapped_namesakes', key }; Object.defineProperty(e, 'rd', { value: rd0, enumerable: false, writable: true, configurable: true }); return rd0; }
   if (/^for each other attacking creature you control, create a token that'?s a copy of that aura attached to that creature$/.test(s) && SAC_AURA.test(lc((a && a.text) || ''))) {
     const rd0 = { form: 'sac_aura_each', key }; Object.defineProperty(e, 'rd', { value: rd0, enumerable: false, writable: true, configurable: true }); return rd0;
   }

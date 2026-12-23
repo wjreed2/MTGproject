@@ -96,7 +96,12 @@ function lineUnread(def, word, line) {
   if (word === 'radiance') return require('./radiance').unread(def);   // POOLA
   // POOLA battlefront: the amount is read (filter.js quantity: Game#attackedByTurn); a target COUNT of X ("up to X target
   // creatures, where X is …", Martok: a filter gap in play) and a mana ability's amount (The Beacon of Kahless) are not
-  if (word === 'battlefront' && (/\bup to x target\b/i.test(line) || /:\s*(?:choose a colou?r\. )?add\b/i.test(line))) return 'battlefront: ' + line.slice(0, 80);
+  // (t326 Galvanizing Tenor: "goad up to X target creatures, where X is the number of opponents you attacked this turn" is read/goad.js's, read)
+  if (word === 'battlefront' && /\bgoad up to x target creatures, where x is the number of opponents you attacked this turn\.?$/i.test(line)) return null;
+  // (e3e415: two forms are read: Martok's "put a +1/+1 counter on each of up to X target creatures you control, where X is …" (read/put_counter.js
+  // targets_x) and The Beacon of Kahless's "{T}: Choose a color. Add an amount of mana of that color equal to …" (the mana ability's amount))
+  const bfRead = /\bput an? [a-z0-9+/-]+ counter on each of up to x target creatures you control, where x is the number of opponents you attacked this turn\.?$/i.test(line) || /:\s*choose a colou?r\. add an amount of mana of that colou?r equal to the number of opponents you attacked this turn\.?$/i.test(line);
+  if (word === 'battlefront' && !bfRead && (/\bup to x target\b/i.test(line) || /:\s*(?:choose a colou?r\. )?add\b/i.test(line))) return 'battlefront: ' + line.slice(0, 80);
   if (word === 'seek') return lineUnread(def, 'seek out', line);
   if (word === 'jump') {
     if (/^jump-start$/i.test(line)) return require('./keyword').kw(def, 'jump-start') ? null : 'jump-start unread';
@@ -306,7 +311,7 @@ function lineUnread(def, word, line) {
   }
   // POOLB chroma: only the two counts filter.js quantity reads (mana symbols of a colour in the mana costs of permanents you
   // control / of cards in your graveyard); 'in its mana cost' (per object), 'the revealed cards', 'the sacrificed creature' are unread
-  if (word === 'chroma' && !/\b(?:the number of|for each) (?:white|blue|black|red|green) mana symbols? in the mana costs? of (?:permanents you control|cards in your graveyard|the revealed cards)\b/i.test(body) && !/^each creature you control gets \+1\/\+1 for each (?:white|blue|black|red|green) mana symbol in its mana cost\.?$/i.test(body.trim())) return 'chroma: ' + body.slice(0, 80);
+  if (word === 'chroma' && !/\b(?:the number of|for each) (?:white|blue|black|red|green) mana symbols? in the mana costs? of (?:permanents you control|cards in your graveyard|the revealed cards)\b/i.test(body) && !/\bthe number of (?:white|blue|black|red|green) mana symbols in the sacrificed creature's mana cost\.?$/i.test(body.trim()) && !/^reveal any number of cards in your hand\. you gain \d+ life for each (?:white|blue|black|red|green) mana symbol in those cards' mana costs\.?$/i.test(body.trim()) && !/^each creature you control gets \+1\/\+1 for each (?:white|blue|black|red|green) mana symbol in its mana cost\.?$/i.test(body.trim())) return 'chroma: ' + body.slice(0, 80);
   if (word === 'fathomless descent' && !/\bthe number of permanent cards in your graveyard\b/i.test(body)) return 'fathomless descent: ' + body.slice(0, 80);
   // a static pump whose X the layers cannot count (Game#statics records 'static pump with a formula' only while playing: Song of
   // Stupefaction's 'Enchanted permanent gets -X/-0'): unread here so the lock sees it (T85: read/amount.js defineX now writes

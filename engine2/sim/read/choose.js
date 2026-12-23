@@ -66,6 +66,7 @@ function phrase(p) {
   if (/^a player$/.test(p)) return { kind: 'player' };
   if (/^two players$/.test(p)) return { kind: 'player', two: true };   // T326 (Bitter Feud: Game#_entered, def.choosePlayer 'two')
   if (/^a number$/.test(p)) return { kind: 'number', lo: 0, hi: null };
+  if (/^a number greater than 0$/.test(p)) return { kind: 'number', lo: 1, hi: null };   // e3e415 (Mindblaze)
   if ((m = /^(\d+), (\d+),? or (\d+) at random$/.exec(p))) return { kind: 'number', lo: Math.min(+m[1], +m[2], +m[3]), hi: Math.max(+m[1], +m[2], +m[3]), opts: [+m[1], +m[2], +m[3]], random: true };   // T326 (Haktos the Unscarred: Game#_entered picks at random)
   if ((m = /^a number between (\d+) and (\d+)$/.exec(p))) return { kind: 'number', lo: +m[1], hi: +m[2] };
   if (/^a card type$/.test(p)) return { kind: 'card_type', opts: CARD_TYPES.slice() };
@@ -114,7 +115,14 @@ function enterChoices(def) {
   // T326 (Alhammarret, High Arbiter): "As ~ enters, each opponent reveals their hand. You choose the name of a nonland card revealed
   // this way.": a nonland name among the cards those hands showed (Game#_entered revealOpps)
   for (const line of String(def.text || '').split('\n')) if (/^as [a-z0-9 ,'~-]+? enters, each opponent reveals their hand\. you choose the name of a nonland card revealed this way\.?$/.test(lc(line).trim())) out.push({ kind: 'card_name', nonland: true, revealOpps: true });
+  // e3 (Null Chamber): "As ~ enters, you and an opponent each choose a card name other than a basic land card name.": two names,
+  // one each (Game#_entered pair: obj.chosenNames; the opponent's pilot names one of ours)
+  for (const line of String(def.text || '').split('\n')) if (/^as [a-z0-9 ,'~-]+? enters, you and an opponent each choose a card name other than a basic land card name\.?$/.test(lc(line).trim())) out.push({ kind: 'card_name', notBasicLand: true, pair: true });
+  // T326 (Grifter's Blade): "As this Equipment enters, choose a creature you control it could be attached to. If you do, it enters attached
+  // to that creature.": one of its controller's creatures, attached as it enters (Game#_entered attach_host)
+  for (const line of String(def.text || '').split('\n')) if (/^as this equipment enters, choose a creature you control it could be attached to\. if you do, it enters attached to that creature\.?$/.test(lc(line).trim())) { out.push({ kind: 'attach_host' }); Object.defineProperty(def, 'rdChoose', { value: out, writable: true, configurable: true, enumerable: false }); return out; }
   for (const l of enterLines(def)) {
+    if (/\byou and an opponent each choose a card name other than a basic land card name\b/.test(lc(l))) continue;   // (e3 Null Chamber: above)
     const m = ENTERS.exec(l);
     const w = m ? m[1].split(/\. /)[0] : null;   // the choice ends its sentence ("… choose a creature type. This artifact enters with …": the rest is another effect's)
     let r = w ? phrase(w) : null;
@@ -122,6 +130,12 @@ function enterChoices(def) {
     // T326 (Booby Trap): "choose an opponent and a card name other than a basic land card name": the player (read/damage.js def.choosePlayer,
     // Game#_entered obj.chosenPlayer) and the name (obj.chosenName)
     if (!r && w && /^an opponent and a card name other than a basic land card name$/.test(w)) { out.push({ kind: 'opponent' }, { kind: 'card_name', notBasicLand: true }); continue; }
+    // e3 (Call to Arms): "choose a color and an opponent": the colour (obj.chosenColor; the AI: the one most common, untied, among that
+    // opponent's nontoken permanents, Game#_entered commonColour) and the player (def.choosePlayer, obj.chosenPlayer)
+    if (!r && w && /^a colou?r and an opponent$/.test(w)) { out.push({ kind: 'color', ofChosenOpp: true }, { kind: 'opponent', commonColour: true }); continue; }
+    // e3 (Illusionary Terrain): "choose two basic land types" for "Basic lands of the first chosen type are the second chosen type":
+    // obj.chosenLandTypes [first, second] (Game#_entered; obj.chosenLandType is the second, read/change_type.js terrain)
+    if (!r && w && /^two basic land types$/.test(w) && /\bbasic lands of the first chosen type are the second chosen type\b/.test(lc(def.text))) { out.push({ kind: 'basic_land_type', n: 2, whose: 'terrain' }); continue; }
     if (!r && w && /^two colou?rs$/.test(w)) { out.push({ kind: 'color', n: 2 }); continue; }   // T326 day B (Tablet of the Guilds): obj.chosenColors
     if (!r && w && namedModes(def)) r = { kind: 'named', opts: namedModes(def) };
     // e2 (Greymond, Avacyn's Stalwart): "choose two abilities from among first strike, vigilance, and lifelink" (cards.js keeps
@@ -197,6 +211,9 @@ function readWords(w, e, a, def) {
   if (a && (!a.kind || a.kind === 'static') && def && def.name && w === lc(def.name).split(' // ')[0] + ' can be your commander') return { form: 'by', by: 'deck_rule' };
   if (/^it becomes day(?: as (?:this [a-z]+|~) enters)?$/.test(w) && a && a.kind === 'replacement' && /^if it'?s neither day nor night, it becomes day as (?:this [a-z]+|~) enters\.?$/.test(String(a.text || '').toLowerCase().trim())) return { form: 'by', by: 'replacement' };
   if (def && def.prepDef && def.entersPrepared && /^(?:(?:~|this creature) )?enters prepared(?:$|:)/.test(w)) return { form: 'by', by: 'prepared' };
+  // e3e415 (Urza, Planeswalker): "You may activate the loyalty abilities of Urza twice each turn rather than only once." filed as a choice:
+  // read/restriction.js rdr pwTwiceSelf, Game#loyaltyOptions allows a second activation of this planeswalker's own each turn
+  if (a && (!a.kind || a.kind === 'static') && def && /^you may activate the loyalty abilities of .+ twice each turn rather than only once$/.test(w) && require('./restriction').rdr(def).pwTwiceSelf) return { form: 'by', by: 'restriction' };
   // T326 (Gollum, Scheming Guide): "choose land or nonland. An opponent guesses whether the top card of your library is the chosen kind.":
   // the choice and the guess (effects.js choose 'guess_kind': ctx.guessedRight; read/branch.js 'guessed_right')
   if (/^choose land or nonland\. an opponent guesses whether the top card of your library is the chosen kind\.?$/.test(w)) return { form: 'guess_kind' };
@@ -221,6 +238,8 @@ function readWords(w, e, a, def) {
     return ch.length && !ch.some(c => c.unread) ? { form: 'enters' } : { unread: (ch.find(c => c.unread) || {}).unread || at || '(no words)' };
   }
   if (e.choice === 'basic_land_type' && /\bbasic land type of your choice\b/.test(at)) return { form: 'value', kind: 'basic_land_type' };
+  if (e.choice === 'color' && /^\{x\}: put an? [a-z]+ counter on this aura and choose a colou?r\. x is the number of [a-z]+ counters on this aura\.?$/.test(at)) return { form: 'value', kind: 'color', last: true };   // t326 (Chromatic Armor): a new colour, the last chosen
+  if (e.choice === 'creature_type' && /(?:^|: )creatures of the creature type of your choice attack this turn if able\.?$/.test(at)) return { form: 'value', kind: 'creature_type', harm: true };   // t326 (Walking Desecration)
   // T11: "You can have a Background as a second commander." (choose a background's reminder, 702.124k): deck building, nothing in play
   if (/^you can have a background as a second commander$/.test(t)) return { form: 'deck' };
   if (/^(?:(?:~|[a-z0-9][a-z0-9 ,'-]*) )?can be your commander$/.test(t) && /\bcan be your commander\.?$/.test(at)) return { form: 'deck' };   // c5c34c (Ashaya's Enduring Bond: "~ can be your commander", a deck-building rule filed as a choice)
@@ -289,7 +308,8 @@ function readWords(w, e, a, def) {
   // Lens): the change_type beside it makes the choice as it resolves (sp.chosenC / sp.chosen 'pick', effects.js shapeOp asks the
   // pilot or the person). Only when that change is read whole: a scope with words of its own ("any number of target creatures")
   // stays unread here.
-  if (/\bbecomes? the (?:colou?r|creature type) of your choice\b/.test(t || at) && a && Array.isArray(a.effects)) {
+  // (e3 Shyft: "you may have this creature become the color or colors of your choice": one colour, as Prismatic Lace, read/change_type.js)
+  if ((/\bbecomes? the (?:colou?r|creature type) of your choice\b/.test(t || at) || (/^the colou?r or colou?rs of your choice$/.test(t) && /\bbecomes? the colou?r or colou?rs of your choice\b/.test(at))) && a && Array.isArray(a.effects)) {
     const sib = a.effects.find(x => x && x.op === 'change_type' && x.rd && !x.rd.unread && x.rd.sp && (x.rd.sp.chosenC === 'pick' || x.rd.sp.chosen === 'pick'));
     const kindOk = sib && (/creature type/.test(t || at) ? sib.rd.sp.chosen === 'pick' : sib.rd.sp.chosenC === 'pick');
     if (kindOk && !(sib.rd.scope && sib.rd.scope.filter && sib.rd.scope.filter.text)) return { form: 'by', by: 'change_type' };
@@ -298,6 +318,13 @@ function readWords(w, e, a, def) {
   // the choice (read/grant_keyword.js form 'choice': effects.js asks the pilot or the person); this restates it
   if ((m0 => m0 && a && Array.isArray(a.effects) && a.effects.some(x => x && x.op === 'grant_keyword' && (x.rd || require('./grant_keyword').read(x, a, def)) && x.rd.form === 'choice' && !x.rd.unread && x.rd.choice.length === m0[1].split(/,? or |, /).length && m0[1].split(/,? or |, /).every(k => x.rd.choice.some(c => c.kw === k.trim()))))(/^your choice of ([a-z, ]+?)\.?$/.exec(t))) return { form: 'by', by: 'grant_keyword' };
   // T326 (Coin of Fate): "An opponent chooses one of the exiled cards." the reanimate's choice (read/reanimate.js coin_split)
+  // c5c34c (Dr. Leonard "Bones" McCoy): "Choose up to one other target creature. When it dies this turn, return that card to the battlefield
+  // under its owner's control with a +1/+1 counter on it at the beginning of the next end step.": Melira's pick, creatures only (the
+  // reanimate after it is runList FLOW 27's delayed return)
+  if (/^choose up to one other target creature$/.test(t) && /• choose up to one other target creature\. when it dies this turn, return that card to the battlefield under its owner'?s control with a \+1\/\+1 counter on it at the beginning of the next end step\.?$/.test(at)) return { form: 'save_target', creatureOnly: true, upTo: true };
+  // T326 (Arcum's Whistle): "Choose target non-Wall creature the active player has controlled continuously since the beginning of the turn.": the
+  // target the rest acts on (effects.js choose 'active_pick'; the pay-or branch, read/branch.js opp_tax per 'pick_mv')
+  if (/^choose target non-wall creature the active player has controlled continuously since the beginning of the turn$/.test(t) && /\{3\}, \{t\}: choose target non-wall creature the active player has controlled continuously since the beginning of the turn\. that player may pay \{x\}, where x is that creature'?s mana value\. if they don'?t pay, the creature attacks this turn if able, and at the beginning of the next end step, destroy it if it didn'?t attack this turn\./.test(at)) return { form: 'active_pick' };
   if (/^choose another target creature or artifact$/.test(t) && /^exile [^:]+: choose another target creature or artifact\. when it'?s put into a graveyard this turn, return that card to the battlefield under its owner'?s control\.?$/.test(at)) return { form: 'save_target' };   // c5c34c (Melira, the Living Cure): the delayed return after it watches it (effects.js choose; runList FLOW 27)
   if (/^choose target creature an opponent controls$/.test(t) && /\bwhen [^.]* dies, exile it and choose target creature an opponent controls\. when that creature leaves the battlefield, return this card from exile to the battlefield under its owner'?s control\b/.test(at)) return { form: 'link_target' };   // T326 (Lucius the Eternal: its target is the delayed trigger's link, effects.js choose)
   // T326 (Clara Oswald): "If ~ is your commander, choose a color before the game begins. ~ is the chosen color.": the commander's colour,
@@ -305,6 +332,10 @@ function readWords(w, e, a, def) {
   if (/^choose a colou?r before the game begins$/.test(t) && a && a.kind === 'static' && e.condition && /^if [^,]+ is your commander$/i.test(String(e.condition.text || '').trim())
       && def && (() => { const nm = lc(def.name).split(' // ')[0]; return lc(at).split(nm).join('~') === "if ~ is your commander, choose a color before the game begins. ~ is the chosen color."
         || / — if ~ is your commander, choose a color before the game begins\. ~ is the chosen color\.$/.test(lc(at).split(nm).join('~')); })()) return { form: 'pregame_colour', condRead: true };
+  /* c5c34c (The Prismatic Piper): the same, filed as a game_begins replacement of its own and the static "~ is the chosen color." beside it */
+  if (/^choose a colou?r before the game begins$/.test(t) && a && a.kind === 'replacement' && a.replaces && a.replaces.event === 'game_begins' && e.condition && /^if [^,]+ is your commander$/i.test(String(e.condition.text || '').trim())
+      && def && (() => { const nm = lc(def.name).split(' // ')[0]; return lc(at).split(nm).join('~') === 'if ~ is your commander, choose a color before the game begins.'
+        && (def.statics || []).some(r => r && r.a && lc(r.a.text).split(nm).join('~') === '~ is the chosen color.'); })()) return { form: 'pregame_colour', condRead: true };
   // T326 (Abuna's Chant): entwine's reminder filed as its own line, "Choose both if you pay the entwine cost" (702.42a): the keyword's (read/modal.js cost 'entwine')
   if (/^choose (?:both|all) if you pay the entwine cost$/.test(t) && def && def.keywords && def.keywords.has && def.keywords.has('entwine')) return { form: 'by', by: 'entwine' };
   // T326 (Wormfang Crab): "an opponent chooses a permanent you control other than this creature and exiles it": the exile's choice (read/exile.js opp_picks_mine)
@@ -358,18 +389,28 @@ function readWords(w, e, a, def) {
     const nx = a.effects[a.effects.indexOf(e) + 1];
     if (nx && nx.op === 'attach' && new RegExp('\\bchoose an? ' + m[1] + ' you control\\. attach any number of equipment you control to it\\b').test(lc(a.text || ''))) return { form: 'own_pick', targeted: false, sub: m[1], forEquip: true };
   }
+  /* c5c34c (Reflecting Mirror): "Change the target of target spell with a single target if that target is you. The new target must be a
+     player. X is twice the mana value of that spell.": a spell whose one target is you, to another player; X set by it (effects.js
+     mirrorPick: Game#activatable pays it; retarget onlyYou / toPlayer / xTwiceMv) */
+  if (/^change the target of target spell with a single target if that target is you\. the new target must be a player\. x is twice the mana value of that spell$/.test(t) && a && a.kind === 'activated') return { form: 'retarget', kind: 'spell', single: true, may: false, onlyYou: true, toPlayer: true, xTwiceMv: true };
   // T315: "you may choose new targets for any number of other spells and/or abilities" (Boltbender): every other item on the stack
   if (/^you may choose new targets for any number of other spells and\/or abilities$/.test(t)) return { form: 'retarget_all', may: true };
   if (/change the target of target instant or sorcery spell with a single target to this creature/.test(t)) return { form: 'to_self' };
   // trip3 (Torchling): "Change the target of target spell that targets only this creature": a spell whose one target is this; its new target chosen as this resolves (effects.js retarget onlySelf)
   if (/^change the target of target spell that targets only (?:this creature|~)$/.test(t.split(lc(def && def.name)).join('~'))) return { form: 'retarget', kind: 'spell', single: true, may: false, onlySelf: true };
+  // e3e415 (Silver Wyvern): "Change the target of target spell or ability that targets only this creature. The new target must be a
+  // creature.": Torchling's, a spell or an ability, the new target a creature (effects.js retarget onlySelf, toCreature)
+  if (/^change the target of target spell or ability that targets only (?:this creature|~)\. the new target must be a creature$/.test(t.split(lc(def && def.name)).join('~'))) return { form: 'retarget', kind: 'spell or ability', single: true, may: false, onlySelf: true, toCreature: true };
   // T326 (Quicksilver Dragon, cards.js onlySelfRetargetBranch): "if target spell has only one target and that target is this creature,
   // change that spell's target to another creature": any spell is the target; the change only if its one target is this (effects.js retarget ifOnlySelf)
   if (/^if target spell has only one target and that target is (?:this creature|~), change that spell's target to another creature$/.test(t.split(lc(def && def.name)).join('~'))) return { form: 'retarget', kind: 'spell', single: true, may: false, ifOnlySelf: true, toCreature: true };
   // T50: "change the target of target spell that targets only a single creature to this creature" (Muck Drubb): any spell (an
   // Aura spell too), not optional (must)
+  // t326 (Rebound): "change the target of target spell that targets only a player. the new target must be a player" (effects.js retarget plOnly)
+  if (/^change the target of target spell that targets only a player\. the new target must be a player$/.test(t)) return { form: 'retarget', kind: 'spell', single: true, may: false, plOnly: true };
   if (/^change the target of target spell that targets only a single creature to (?:this creature|~)$/.test(t.split(lc(def && def.name)).join('~'))) return { form: 'to_self', anySpell: true, must: true };
-  if ((m = /^(?:\+ ?\{[^}]+\}(?:\{[^}]+\})* — )?(you may )?(?:change the targets? of|choose new targets for) target (spell or ability|spell|instant or sorcery spell|activated ability)( with a single target)?$/.exec(t))) return { form: 'retarget', kind: m[2], single: !!m[3], may: !!m[1] };   // (T11: a spree mode's "+ {1} —", Return the Favor)
+  // (e3e415, Sideswipe: "you may change any targets of target Arcane spell": kind 'arcane spell', effects.js retarget)
+  if ((m = /^(?:\+ ?\{[^}]+\}(?:\{[^}]+\})* — )?(you may )?(?:change (?:the targets?|any targets) of|choose new targets for) target (spell or ability|spell|instant or sorcery spell|activated ability|arcane spell)( with a single target)?$/.exec(t))) return { form: 'retarget', kind: m[2], single: !!m[3], may: !!m[1] };   // (T11: a spree mode's "+ {1} —", Return the Favor)
   // e2 (Wyll's Reversal): "Choose target spell or ability with one or more targets." holds that item for the rows after it (hold);
   // "You may choose new targets for that spell or ability." retargets the held one (held)
   if (/^choose target spell or ability with one or more targets$/.test(t)) return { form: 'retarget', kind: 'spell or ability', single: false, may: true, hold: true };
@@ -408,6 +449,8 @@ function readWords(w, e, a, def) {
     // T326 (Elsewhere Flask: "Choose a basic land type. Each land you control becomes that type until end of turn."): the type,
     // chosen as it resolves, for the change_type after it (read/change_type.js chosen 'that')
     if (r && r.kind === 'basic_land_type' && !(s && s[1]) && /^choose a basic land type$/.test(t) && /\bchoose a basic land type\. each land you control becomes that type until end of turn\b/.test(at)) return { form: 'value', kind: 'basic_land_type' }; }
+  // e3e415 (Mindblaze): "Choose a nonland card name and a number greater than 0.": the number's own effect, its words the tail
+  if (e.choice === 'number' && /^a number greater than 0$/.test(t) && /\bchoose a (?:nonland )?card name and a number greater than 0\b/.test(at)) return { form: 'value', kind: 'number', lo: 1, hi: null };
   if ((m = /^(?:you may )?choose (target opponent|target player)$/.exec(t))) return { form: 'player', kind: m[1] === 'target player' ? 'player' : 'opponent', target: true };
   // T41: "Whenever a player casts …, choose another target player." (The Lord of Pain): a target player other than the event's
   // player (the caster); only where the trigger's event names one
@@ -431,13 +474,39 @@ function readWords(w, e, a, def) {
 // Game#mustAttackNow / #cantAttackWhy hold the turn; the restrictions and the destroy are its, read/restriction.js, read/destroy.js)
 const PLEDGE = /^\{t\}: target opponent chooses any number of creatures they control\. during that player'?s next turn, the chosen creatures attack if able, and other creatures can'?t attack\. at the beginning of that turn'?s end step, destroy each of the chosen creatures that didn'?t attack this turn\. activate only during your turn\.?$/;
 const PILE_ATTACK = /^at the beginning of combat on each opponent'?s turn, separate all creatures that player controls into two piles\. only creatures in the pile of their choice can attack this turn\.?$/;
+// T326 (Stand or Fall): the same piles for blocking, at the beginning of combat on your turn, one split per defending player
+const PILE_BLOCK = /^at the beginning of combat on your turn, for each defending player, separate all creatures that player controls into two piles and that player chooses one\. only creatures in the chosen piles can block this turn\.?$/;
 function read(e, a, def) {
   if (!e || e.op !== 'choose') return null;
   const w = words(e, a), key = w + '|' + lc(a && a.text) + '|' + (e.choice || '') + '|' + ((a && a.kind) || '');
+  if (w === 'for each creature tapped this way, that player chooses up to two plains' && lc(a && a.text).includes("each player may tap any number of untapped white creatures they control. for each creature tapped this way, that player chooses up to two plains. then destroy all plains that weren't chosen this way by any player")) { e.rd = { key, form: 'by', by: 'tap' }; return e.rd; }   // e3 (Raiding Party): read/tap.js 'tap_keep'
+  // c5c34c (Illusionary Mask): the card chosen is the face-down cast's (read/play_from_zone.js mask_fd: mana spent on {X} pays its cost)
+  if (/^\{x\}: you may choose a creature card in your hand whose mana cost could be paid by some amount of, or all of, the mana you spent on \{x\}\. if you do, you may cast that card face down as a 2\/2 creature spell without paying its mana cost\.?$/.test(lc(a && a.text).trim())) { e.rd = { key, form: 'by', by: 'play_from_zone' }; return e.rd; }
+  if (require('./draft').isRule(a)) { e.rd = { key, form: 'by', by: 'draft' }; return e.rd; }   // e3e415 (Lore Seeker, Cogwork Librarian): a draft paragraph (read/draft.js)
   // T326 (Extirpate): "Choose target card in a graveyard other than a basic land card. Search its owner's graveyard, hand, and library
   // for all cards with the same name as that card and exile them.": Surgical Extraction's line, filed as a choice (effects.js choose
   // 'as_exile': exile's gy_target reading; read/search_library.js sameRef 'done')
   if (/^choose target card in a graveyard other than a basic land card$/.test(w) && /\bsearch its owner'?s graveyard, hand, and library for (?:all|any number of) cards with the same name as that card and exile them\b/.test(lc(a && a.text))) { e.rd = { key, form: 'as_exile' }; return e.rd; }
+  /* c5c34c (Search for Survivors): "Reorder your graveyard at random. An opponent chooses a card at random in your graveyard. If it's a creature
+     card, put it onto the battlefield. Otherwise, exile it.": one card of your graveyard at random (the order is hidden information the sim
+     does not keep, so the opponent's pick is uniform); all of it (effects.js choose 'survivors'), the branches after it are its words */
+  if (/^reorder your graveyard at random\. an opponent chooses a card at random in your graveyard$/.test(w) && /\bif it'?s a creature card, put it onto the battlefield\. otherwise, exile it\.?$/.test(lc(a && a.text).trim())) {
+    const mk = x => { try { Object.defineProperty(x, 'rdBy', { value: 'choose', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } };
+    for (const x of (a.effects || []).slice((a.effects || []).indexOf(e) + 1)) { mk(x); for (const y of x.sub || []) mk(y); }
+    e.rd = { key, form: 'survivors' }; return e.rd; }
+  /* c5c34c (Scrying Glass): "Choose a number greater than 0 and a color. Target opponent reveals their hand. If that opponent reveals exactly
+     the chosen number of cards of the chosen color, you draw a card.": all of it (effects.js choose 'glass'); the steps after it are its words */
+  if (/^choose a number greater than 0$/.test(w) && /^(?:\{[^}]+\}(?:, ?)?)*(?:\{t\})?: ?choose a number greater than 0 and a colou?r\. target opponent reveals their hand\. if that opponent reveals exactly the chosen number of cards of the chosen colou?r, you draw a card\.?$/.test(lc(a && a.text).trim())) {
+    const mk = x => { try { Object.defineProperty(x, 'rdBy', { value: 'choose', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } };
+    for (const x of (a.effects || []).slice(1)) { mk(x); for (const y of x.sub || []) mk(y); }
+    e.rd = { key, form: 'glass' }; return e.rd; }
+  // c5c34c (Petra Sphinx): "Target player chooses a card name, then reveals the top card of their library. If that card has the chosen
+  // name, that player puts it into their hand. If it doesn't, the player puts it into their graveyard.": all of it (effects.js nameGuess);
+  // the branches and the steps under them are its words
+  if (/^(?:\{t\}: )?target player chooses a card name, then reveals the top card of their library\. if that card has the chosen name, that player puts it into their hand\. if it doesn'?t, the player puts it into their graveyard\.?$/.test(lc(a && a.text).trim()) && (a.effects || [])[0] === e) {
+    const mk = x => { try { Object.defineProperty(x, 'rdBy', { value: 'choose', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } };
+    for (const x of (a.effects || []).slice(1)) { mk(x); for (const y of x.sub || []) mk(y); }
+    e.rd = { key, form: 'name_guess', dmg: 0 }; return e.rd; }
   // c5 (space sculptor, Space Beleren): "divides the battlefield into alpha, beta, and gamma sectors. If a creature isn't assigned
   // to a sector, its controller assigns it to one": Game#sba assignSectors (Game#sectorOf)
   if (/^space sculptor\b/i.test(String((a && a.text) || '').trim()) && /^divides the battlefield into alpha, beta, and gamma sectors\b/.test(w)) { e.rd = { key, form: 'by', by: 'space_sculptor' }; e.rdBy = 'space_sculptor'; return e.rd; }
@@ -466,6 +535,16 @@ function read(e, a, def) {
       const by = x => { try { Object.defineProperty(x, 'rdBy', { value: 'choose', enumerable: false, configurable: true, writable: true }); Object.defineProperty(x, 'rd', { value: { key: 'by:choose', form: 'by', by: 'choose' }, enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } };
       by(b); for (const x of b.sub || []) by(x);
       e.rd = { key, form: 'swap_blockers' }; return e.rd; } }
+  /* c5c34c (General Jarkeld): "{T}: Choose two target blocked attacking creatures. If each of those creatures could be blocked by all
+     creatures that the other is blocked by, each creature that's blocking exactly one of those attacking creatures stops blocking it and is
+     blocking the other attacking creature. Activate only during the declare blockers step.": Sorrow's Path's swap, from the attackers' side
+     (effects.js choose 'swap_blocked'); the branch and its step are this reading's */
+  if ((!w || /^choose two target blocked attacking creatures\b/.test(w)) && a && a.kind === 'activated' && /^\{t\}: choose two target blocked attacking creatures\. if each of those creatures could be blocked by all creatures that the other is blocked by, each creature that'?s blocking exactly one of those attacking creatures stops blocking it and is blocking the other attacking creature\. activate only during the declare blockers step\.?$/.test(lc(a && a.text).trim())) {
+    const effs = (a && a.effects) || [], i = effs.indexOf(e), b = effs[i + 1];
+    if (b && b.op === 'branch' && effs.length === i + 2) {
+      const by = x => { try { Object.defineProperty(x, 'rdBy', { value: 'choose', enumerable: false, configurable: true, writable: true }); Object.defineProperty(x, 'rd', { value: { key: 'by:choose', form: 'by', by: 'choose' }, enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } };
+      by(b); for (const x of b.sub || []) by(x);
+      e.rd = { key, form: 'swap_blocked' }; return e.rd; } }
   // c5c34c (Koh, the Face Stealer): "Pay 1 life: Choose a creature card exiled with ~.": the pick (obj.chosenCard; effects.js choose
   // 'exiled_with_pick'), which read/grant_ability.js inheritOf 'chosenCard' then gives ~ the abilities of
   { const nm = lc(def && (def.frontName || def.name)).split(',')[0].trim();
@@ -514,11 +593,18 @@ function read(e, a, def) {
   // T326 (Eye for an Eye): "a source of your choice", the next-time shield's own source, chosen as the shield is made (read/damage.js
   // 'shield' pv from.chosen; effects.js chooseSource)
   if (w === 'a source of your choice' && a && (a.effects || []).some(x => x && x !== e && x.op === 'damage' && x.condition && /^the next time a source of your choice would deal damage to you this turn$/i.test(String(x.condition.text || '').trim()))) { e.rd = { key, form: 'by', by: 'damage' }; return e.rd; }
+  // e3 (Crashing Boars): "defending player chooses an untapped creature they control" before "That creature blocks this creature this
+  // turn if able": the block requirement's own pick (read/restriction.js block_req def_pick)
+  if (w === 'defending player chooses an untapped creature they control' && a && a.kind === 'triggered' && /\. that creature blocks this creature this turn if able\.?$/.test(lc(a.text || '').trim())) { e.rd = { key, form: 'by', by: 'restriction' }; return e.rd; }
+  // e3 (Leovold's Operative): "Draft this card face up." / "As you draft a card, you may draft an additional card from that booster
+  // pack. If you do, turn this card face down, then pass the next booster pack without drafting a card from it.": draft rules (CR 905),
+  // nothing in a game (statics, never run)
+  if (a && a.kind === 'static' && (/^draft this card face up$/.test(w) || /^as you draft a card, you may draft an additional card from that booster pack\. if you do, turn this card face down, then pass the next booster pack without drafting a card from it$/.test(w))) { e.rd = { key, form: 'by', by: 'draft' }; return e.rd; }
   // t326 (Guard Dogs): "Choose a permanent you control. Prevent all combat damage target creature would deal this turn if it shares a color
   // with that permanent.": one of yours, chosen as it resolves (effects.js perm_mine_colour: ctx.chosenPerm; filter.js shares_colour_chosen)
   if (/^choose a permanent you control\.?$/.test(w) && a && (a.effects || []).some(x => x && x !== e && x.op === 'prevent_damage' && x.condition && /^if it shares a colou?r with that permanent$/i.test(String(x.condition.text || '').trim()))) { e.rd = { key, form: 'perm_mine_colour' }; return e.rd; }
   // t326 (Rhystic Circle): "a source of your choice" of the next-time prevention shield beside it (read/prevent_damage.js from.chosen)
-  if (w === 'a source of your choice' && a && (a.effects || []).some(x => x && x !== e && x.op === 'prevent_damage' && /^the next time a source of your choice would deal damage to you this turn, prevent that damage\.?$/i.test(String(x.text || '').trim()))) { e.rd = { key, form: 'by', by: 'prevent_damage' }; return e.rd; }
+  if (w === 'a source of your choice' && a && (a.effects || []).some(x => x && x !== e && x.op === 'prevent_damage' && (/^the next time a source of your choice would deal damage to you this turn, prevent that damage\.?$/i.test(String(x.text || '').trim()) || (a.kind === 'activated' && /^the next time a source of your choice would deal damage to you this turn, that damage is dealt to target creature of an opponent'?s choice instead\.?$/i.test(String(a.text || '').replace(/^[^:]*: /, '').trim()))))) { e.rd = { key, form: 'by', by: 'prevent_damage' }; return e.rd; }
   if (e.rdBy === 'change_type') { e.rd = { key, form: 'by', by: 'change_type' }; return e.rd; }   // trip3 (Artificial Evolution): the text change's own two types (read/change_type.js text_swap)
   // e2 (Storage Matrix): "each player chooses artifact, creature, or land during their untap step": the untap step's own choice
   // (read/restriction.js untapCaps choose, Game#_untapCapHeld)
@@ -547,6 +633,7 @@ function read(e, a, def) {
   // piles. Only creatures in the pile of their choice can attack this turn.": effects.js choose 'pile_attack' does both sentences (the
   // restriction after it is read 'by' it)
   if (/^separate all creatures that player controls into two piles\.?$/.test(w) && PILE_ATTACK.test(lc(a && a.text))) { e.rd = { key, form: 'pile_attack' }; return e.rd; }
+  if (/^for each defending player, separate all creatures that player controls into two piles and that player chooses one\.?$/.test(w) && PILE_BLOCK.test(lc(a && a.text).trim())) { e.rd = { key, form: 'pile_block' }; return e.rd; }   // T326 (Stand or Fall: effects.js choose 'pile_block')
   if (/^target opponent chooses any number of creatures they control$/.test(w) && PLEDGE.test(lc(a && a.text).trim())) { for (const x of (a.effects || [])) if (x && x !== e && (x.op === 'restriction' || x.op === 'destroy')) Object.defineProperty(x, 'rdBy', { value: 'choose', configurable: true, writable: true, enumerable: false }); e.rd = { key, form: 'attack_pledge' }; return e.rd; }   // T326 (Oracle en-Vec)
   // T326 (Do or Die): the destroy after it does the piles (read/destroy.js 'pile_destroy')
   if (/^separate all creatures target player controls into two piles\.?$/.test(w) && require('./destroy').PILE_DESTROY && require('./destroy').PILE_DESTROY.test(lc(a && a.text))) { e.rd = { key, form: 'by', by: 'destroy' }; return e.rd; }
@@ -555,6 +642,8 @@ function read(e, a, def) {
   // (e2: Avacyn, Guardian Angel: "Prevent all damage that would be dealt to another target creature this turn by sources of the color of
   // your choice.": the same colour-now shield, read from "by sources of the color of your choice")
   if (/^prevent all damage that (?:sources of the colou?r of your choice would deal this turn|would be dealt to .+ this turn by sources of the colou?r of your choice)\.?$/.test(w) && a && (a.effects || []).some(x => x && x !== e && x.op === 'prevent_damage')) { e.rd = { key, form: 'by', by: 'prevent_damage' }; return e.rd; }
+  // e3e415 (Illusion // Reality): "Target spell or permanent becomes the color of your choice until end of turn.": the change picks the colour (read/change_type.js chosenC 'pick')
+  if (/^target [a-z ]+? becomes the colou?r of your choice until end of turn\.?$/.test(w) && e.choice === 'color' && a && (a.effects || []).some(x => x && x !== e && x.op === 'change_type' && x.becomes && Array.isArray(x.becomes.colors) && x.becomes.colors.includes('chosen color'))) { e.rd = { key, form: 'by', by: 'change_type' }; return e.rd; }
   const rd = Object.assign(readWords(w, e, a, def), { key });
   // what the choice is for: an effect after it that harms what has the chosen quality (Sudden Demise, Kindred Dominance's
   // "aren't of": no) — the AI then names the opponents' colour or type (pilot.chooseColor / chooseCreatureType)
@@ -636,4 +725,4 @@ function oneOfTwo(a, def) {
   const m = /^choose two target creatures controlled by the same (opponent|player)\. that player chooses one of those creatures\. (?:~|this spell) deals (\d+|[a-z]+) damage to that creature, and the other can'?t block this turn\.?$/.exec(t.trim());
   if (!m) return null; const n = /^\d+$/.test(m[2]) ? +m[2] : NUMW[m[2]]; return n ? { dmg: n, opp: m[1] === 'opponent' } : null;
 }
-module.exports = { PLEDGE, PILE_ATTACK, PICK_PAIR, oneOfTwo, read, parse, afterShape, phrase, namedModes, enterChoices, cardParts, spellChoice, nameFits, CARD_TYPES, COLOUR };
+module.exports = { PLEDGE, PILE_ATTACK, PILE_BLOCK, PICK_PAIR, oneOfTwo, read, parse, afterShape, phrase, namedModes, enterChoices, cardParts, spellChoice, nameFits, CARD_TYPES, COLOUR };

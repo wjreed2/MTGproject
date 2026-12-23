@@ -97,6 +97,10 @@ function classify(e, rd, w0, a, def) {
   // T326 (Morality Shift): "Exchange your graveyard and library." filed as a mill and a return: the return does the exchange (read/reanimate.js 'exchange_zones')
   if (/^exchange your (?:hand|graveyard|library) and (?:hand|graveyard|library)\.?$/.test(String(e.text || '').toLowerCase().trim()) && a && (a.effects || []).some(x => x && x !== e && x.op === 'return_from_gy' && /^exchange your\b/i.test(String(x.text || '').trim()))) return set('by', { by: 'exchange_zones' });
   if (!w) return unread('(no words)');
+  // T326 (Three Wishes): "At the beginning of your next upkeep, put any of those cards you didn't play into your graveyard." filed as a
+  // mill from exile: the cards this ability exiled that are still in exile then (effects.js millOp exiled_later)
+  // (the delay itself is the runner's: effects.js runList holds an effect whose condition is "at the beginning of your next upkeep")
+  if (/^put any of those cards you didn'?t play into your graveyard$/.test(w) && e.zone_from === 'exile' && (!e.condition || /^at the beginning of your next upkeep$/i.test(String(e.condition.text || '').trim()))) return set('exiled_later', {});
   // the leading glue the data keeps: "then", "and", "if you do,", an "if …," the data holds as the effect's condition
   for (let i = 0; i < 3; i++) w = w.replace(/^(?:then|and|if you do,)\s+/, '').replace(/^if [^,]+, (?=(?:you may )?(?:put|mill))/, m => (e.condition ? '' : m));
   // e2 (Ursine Monstrosity): "mill a card and choose an opponent at random": the choice is the choose effect beside it
@@ -175,7 +179,7 @@ function classify(e, rd, w0, a, def) {
   // reveal-until a creature card: every revealed card but the one found (that one is the next step's)
   if ((m = /^put all non([a-z]+) cards revealed this way into their graveyard$/.exec(w))) { const same = y => y === e || (y && y.op === e.op && y.text === e.text), own = a && listOf(a.effects, []).some(same) ? a : ((def && def.abilities) || []).find(x => x && listOf(x.effects, []).some(same)), L = listOf(own && own.effects, []), p = L[L.findIndex(same) - 1];   // (a spell's step read as it resolves: its ability from the card)
     if (p && p.op === 'reveal' && new RegExp('^(?:target opponent|target player|that player) reveals cards from the top of their library until they reveal an? ' + m[1] + ' card\\.?$').test(lc(p.text).trim())) return set('looked', { which: 'rest_but_hit', may: false }); }
-  if ((m = /^(?:(you may) )?put (it|that card|them|those cards) into (?:your|their|that player's|its owner's) graveyard$/.exec(w)) && !(e.zone_from === 'exile')) return set('looked', { which: m[2] === 'it' || m[2] === 'that card' ? 'it' : 'rest', may: !!m[1] });
+  if ((m = /^(?:(you may) )?put (it|that card|the card|them|those cards) into (?:your|their|that player's|its owner's) graveyard$/.exec(w)) && !(e.zone_from === 'exile')) return set('looked', { which: m[2] === 'it' || m[2] === 'that card' || m[2] === 'the card' ? 'it' : 'rest', may: !!m[1] });   // (e3e415 Shapeshifter's Marrow: "the player puts the card into their graveyard")
   // "put one back and the rest into that player's graveyard" (Dimir Charm): the looker keeps `n` on top, the rest go
   if ((m = /^put (one|two) back and the rest into (?:your|their|that player's) graveyard$/.exec(w))) return set('looked', { which: 'keep', n: num(m[1]), may: false });
   // c5 (Bamboozle): "Target player reveals the top four cards of their library. You choose two of those cards and put them into that
@@ -184,7 +188,8 @@ function classify(e, rd, w0, a, def) {
   // T326 (Moment of Truth): "Put one of those cards into your hand, one into your graveyard, and one on the bottom": the elided "put"
   if ((m = /^(one|two) into your graveyard$/.exec(w)) && new RegExp('\\bput (?:one|two) of (?:them|those cards) into your hand, ' + m[1] + ' into your graveyard\\b').test(lc(a && a.text))) return set('looked', { which: 'pick', n: num(m[1]), may: false });
   // T326: "An opponent chooses one of them. Put that card into your graveyard" (Murmurs from Beyond): the opponent picks
-  if ((m = /^an opponent chooses (one|two|three) of (?:them|those cards)\. put (?:that card|those cards) into your graveyard$/.exec(w))) return set('looked', { which: 'pick', n: num(m[1]), may: false, chooser: 'opp' });
+  if ((m = /^(?:an|target) opponent chooses (one|two|three) of (?:them|those cards)\. put (?:that card|those cards) into your graveyard$/.exec(w)))   /* (c5c34c Thran Tome: "Target opponent chooses") */
+    return set('looked', { which: 'pick', n: num(m[1]), may: false, chooser: 'opp' });
   // e3e415 (Balshan Beguiler): "that player reveals the top two cards of their library. You choose one of those cards and put it into their
   // graveyard": you pick among the cards their owner revealed (effects.js looked pick, chooser 'you')
   if ((m = /^you choose (one|two) of (?:them|those cards) and put (?:it|them) into their graveyard$/.exec(w)) && /\b(?:that player|target player|target opponent|each opponent) reveals the top (?:two|three|four|\w+) cards of their library\b/.test(lc(a && a.text))) return set('looked', { which: 'pick', n: num(m[1]), may: false, chooser: 'you' });
@@ -232,6 +237,9 @@ function read(e, a, def, cl) {
   // (a copy of the effect has no rdBy and the ability passed with it no effects: the ability's words then)
   if (e.rdBy === 'exile' || e.rdBy === 'reveal') return { key, form: 'by', by: e.rdBy };   // T326 (Abstract Performance: read/exile.js perf_piles)
   if (e.rdBy === 'search_library' || (/^(?:target opponent chooses|(?:and )?the rest into your)\b/.test(own) && OPP_SPLIT.test(lc(a && a.text)))) return { key, form: 'by', by: 'search_library' };
+  /* c5c34c (Deep Spawn): "sacrifice this creature unless you mill two cards": the mill is the branch's unless cost (read/branch.js
+     unlessPick 'mill'; effects.js runList mills it as the payment) */
+  if (/^unless you mill (?:a card|two cards|three cards|four cards)$/.test(own) && (listOf((a && a.effects) || [], []).some(x => x && x.op === 'branch' && x.condition && lc(x.condition.text).trim() === own) || /\bsacrifice (?:this creature|~|it) unless you mill (?:a card|two cards|three cards|four cards)\.?$/.test(lc(a && a.text).trim()))) return { key, form: 'by', by: 'unless' };
   if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {
     const m = assign(a, 'mill', /\bmills?\b|\binto (?:your|their|that player's) graveyard\b/);
     const got = m.get(e);

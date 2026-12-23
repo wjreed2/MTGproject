@@ -252,6 +252,12 @@ function read(e, a, def, where, ptext, prev, effs) {
   // trip3 (Liege of the Hollows): "each player may pay any amount of mana. Then each player creates a number of 1/1 green Squirrel creature
   // tokens equal to the amount of mana they paid this way": each player in turn pays, then makes that many (effects.js each_pay_make)
   if (tok && /\beach player may pay any amount of mana\. then each player creates a number of [0-9a-z\/ ]+ creature tokens equal to the amount of mana they paid this way\.?$/.test(aw)) { rd.form = 'each_pay_make'; return rd; }
+  /* c5c34c (Development): "Create a 3/1 red Elemental creature token unless any opponent has you draw a card. Repeat this process two more
+     times.": three times, each opponent in turn may have you draw a card instead (effects.js devPunish); the draw and the repeat are its words */
+  { const DEV = /\bcreate a 3\/1 red elemental creature token unless any opponent has you draw a card\. repeat this process two more times\.?(?:$|\n| \/\/)/;
+    if (tok && e.condition && /^unless any opponent has you draw a card$/i.test(String(e.condition.text || '').trim()) && (DEV.test(aw) || DEV.test(lc((def && def.text) || '')))) {
+      for (const x of (a && a.effects) || effs || []) if (x && x !== e && (x.op === 'draw' || x.op === 'repeat_for_each')) { try { Object.defineProperty(x, 'rdBy', { value: 'create_token', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } }
+      rd.devPunish = 3; rd.condRead = true; return rd; } }
   where = where || (a && a.kind === 'replacement' ? 'replacement' : '');
   // the sentence of the ability this effect is ("create …"), when the effect has no words of its own
   const own = t || (() => { const ss = aw.split(/(?<=[.!])\s+/); const hit = ss.filter(s => /\bcreates?\b|\bincubate\b|\bpopulate\b|\binvestigate\b|\bamass\b/.test(s)); return hit.length === 1 ? hit[0].replace(/\.$/, '') : ''; })();
@@ -366,6 +372,8 @@ function read(e, a, def, where, ptext, prev, effs) {
   // T139: "tapped" held only in the amount's words ("Create a tapped Powerstone token." on its own line, Gix's Caress: n.formula
   // 'a tapped Powerstone token', no sentence of its own): it entered untapped
   else if (e.n && e.n.kind === 'variable' && /^(?:a|an|one|two|three|four|five|x|\d+) tapped (?!and attacking\b)[a-z][a-z' -]* tokens?$/i.test(String(e.n.formula || '').trim())) rd.tapped = true;   // T87: the data's token words say it ("enters tapped": From Under the Floorboards' madness tokens)
+  // c5c34c (Gemini Engine): "… token named Twin that's attacking": attacking (whom the source attacks), untapped
+  if (!rd.attacking && /\btoken (?:named [a-z' -]+ )?that'?s attacking\b/.test(lc(sentence))) rd.attacking = 'src';
   // ── copies (707.2) ──
   // "If this spell was kicked, create five of those tokens instead" (Rite of Replication): more of the copies just made
   if (/\bthose tokens\b/.test(t) && /^copy$/.test(name)) { rd.form = 'copy'; rd.copy = { of: 'those', except: null }; return rd; }
@@ -467,7 +475,7 @@ function read(e, a, def, where, ptext, prev, effs) {
   //    (the data files it as each opponent creating one) ──
   if (/^(?:then )?for each opponent, (?:you )?create\b/.test(sentence)) rd.perOpp = true;
   // ── who: "the exiled card's owner creates …" (Skyclave Apparition): the owner of the card exiled with this permanent ──
-  if (/^the exiled card'?s owner creates\b/.test(t)) rd.who = 'exiled_owner';
+  if (/^the exiled card'?s owner creates\b/.test(t) || (rd.pt && rd.pt.x === 'exiled_mv' && (e.target && e.target.who) === 'owner' && /(?:^|, )the exiled card'?s owner creates\b/.test(String(aw || ''))) ) rd.who = 'exiled_owner';   // (t326 Severance Priest: the data's text is only the where-clause; the owner is in the sentence)
   // T344: "each opponent who voted for a choice you voted for creates a Treasure token" (Erestor of the Council, after a vote):
   // each such opponent makes it on their battlefield; the data's condition is these words (OPS.create_token judges each opponent)
   else if (/^each opponent who voted for a choice you (?:didn'?t vote|voted) for creates\b/.test(t) && (!e.condition || require('./vote').votedWords(e.condition.text))) { rd.who = 'voted'; rd.voted = require('./vote').votedWords(t); if (e.condition) rd.condRead = true; }

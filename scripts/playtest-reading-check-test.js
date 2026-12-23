@@ -219,7 +219,12 @@ console.log('D3: who gets it (who_other)');
   check('…not when the data names another player', !codes(nd('opponent'), ND).split(',').includes('who_other'));
   const SP = "When this creature leaves the battlefield, the exiled card's owner creates an X/X white Spirit creature token, where X is the mana value of the exiled card.";
   const sp = who => [ab(SP, [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, target: { who }, token: { name: 'Spirit', types: 'Creature — Spirit', pt: 'X/X' }, text: 'where X is the mana value of the exiled card' }], 'triggered', { trigger: { event: 'ltb' } })];
-  check('"the exiled card\'s owner creates" with who owner is who_other (Severance Priest)', codes(sp('owner'), SP).split(',').includes('who_other'), codes(sp('owner'), SP));
+  // t326 (23 Dec): read/create_token.js now reads the owner from the ability's words when the data's text is only the where-clause
+  // (rd.who 'exiled_owner' with X the exiled card's mana value): not flagged. Proven: scripts/sim-part-t326-test.js (Severance Priest: op's 4/4 Spirit)
+  check('"the exiled card\'s owner creates" with who owner and only the where-clause is read (Severance Priest, t326)', !codes(sp('owner'), SP).split(',').includes('who_other'), codes(sp('owner'), SP));
+  const SP2 = "When this creature leaves the battlefield, the exiled card's owner creates a 2/2 white Spirit creature token.";
+  const sp2 = who => [ab(SP2, [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, target: { who }, token: { name: 'Spirit', types: 'Creature — Spirit', pt: '2/2' }, text: 'a 2/2 white Spirit' }], 'triggered', { trigger: { event: 'ltb' } })];
+  check('…but with words the reader does not take for the owner, who owner is still who_other', codes(sp2('owner'), SP2).split(',').includes('who_other'), codes(sp2('owner'), SP2));
   // t14: the same subject in the effect's own words, read by read/create_token.js as exiled_owner: not flagged (Skyclave Apparition)
   const SA = "When this creature leaves the battlefield, the exiled card's owner creates an X/X blue Illusion creature token, where X is the mana value of the exiled card.";
   check('t14: "the exiled card\'s owner creates" in the effect\'s own words is read (Skyclave Apparition)', !codes([ab(SA, [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, target: { who: 'owner' }, token: { name: 'Illusion', types: 'Creature — Illusion', pt: 'X/X' }, text: "the exiled card's owner creates an X/X blue Illusion creature token, where X is the mana value of the exiled card" }], 'triggered', { trigger: { event: 'ltb' } })], SA).split(',').includes('who_other'));
@@ -290,7 +295,8 @@ console.log('D8: who chooses, and whose (who_chooses)');
     check('RF3d: "whenever you attack a player ... that player controls" (the attacked player, evt.opp) is not who_chooses (Seifer)', !codes(sf('attack', SF), SF).split(',').includes('who_chooses'), codes(sf('attack', SF), SF));
     const SA = 'Whenever this creature attacks, goad target creature that player controls.';
     check('…an attack trigger that names no attacked player still is', codes(sf('attack', SA), SA).split(',').includes('who_chooses')); }
-  { const WK = 'Whenever one or more creatures you control that entered this turn attack a player, target creature that player controls can\'t block this turn.';
+  // (c5c34c: "that entered this turn" is read now, Pick Up the Pace: a subject read/trigger_attack.js still leaves unread)
+  { const WK = 'Whenever one or more creatures you control that entered from a graveyard this turn attack a player, target creature that player controls can\'t block this turn.';
     const wk = [ab(WK, [{ op: 'restriction', target: { who: 'any', object: { types: ['creature'], text: 'that player controls' }, n_targets: 1 } }], 'triggered', { trigger: { event: 'attack', subject: { types: ['creature'], controller: 'you' } } })];
     check('RF3d: an attack trigger read/trigger_attack.js leaves unread is trigger_unread (it never triggers in play)', codes(wk, WK).split(',').includes('trigger_unread'), codes(wk, WK));
     const SF2 = 'Whenever you attack a player, goad target creature that player controls.';

@@ -80,6 +80,9 @@ function readOne(e, abilityText) {
   const own = String(e.text || '').trim(), at = String(abilityText || '').trim();
   const words = own || at;
   const rd = { key: keyOf(e), p: [0, 0], t: [0, 0], amount: false, double: null, until: untilOf(e, words), onePlayer: false, targetWord: false, youControl: false, aura: null };
+  /* c5c34c (Joint Assault): "Target creature gets +2/+2 until end of turn. If it's paired with a creature, that creature also gets +2/+2 until
+     end of turn.": the target's soulbond mate (702.95), if it has one (effects.js pump rd.pairMate; the condition is this reading's) */
+  if (/^that creature also gets \+2\/\+2 until end of turn\.?$/i.test(own) && e.condition && /^if it'?s paired with a creature$/i.test(String(e.condition.text || '').trim()) && /^target creature gets \+2\/\+2 until end of turn\. if it'?s paired with a creature, that creature also gets \+2\/\+2 until end of turn\.?$/i.test(at)) { rd.p = [2, 0]; rd.t = [2, 0]; rd.pairMate = true; rd.condRead = true; return rd; }
   // T326 (Sigardian Zealot): "choose any number of creatures with different powers. Each of them gets +X/+X, where X is this creature's
   // power": chosen as it resolves, no two with the same power (effects.js pump pickDistinct, as grant_keyword pick_distinct); the
   // grant beside it ("and gains vigilance") takes the same creatures (ctx.distinctPicks)
@@ -92,6 +95,8 @@ function readOne(e, abilityText) {
     if (wm) { const n = x => +String(x).replace(/[−–]/, '-'); rd.watchAttack = { p: n(wm[1]), t: n(wm[2]) }; if (e.condition && /^whenever a creature an opponent controls attacks$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; return rd; } }
   rd.onePlayer = (e.target && e.target.who === 'target_opponent') || /defending player|target (opponent|player) controls/i.test(own + ' ' + at);
   rd.targetWord = /\btarget creature\b/i.test(words);
+  // c5c34c (Tribute to Urborg): "that creature gets an additional -1/-1 …" with no target of its own: the creature an earlier pump of the spell aimed at (effects.js)
+  if (!e.target && /^that creature gets an additional [+-]\d+\/[+-]\d+ until end of turn$/i.test(String(e.text || '').trim())) rd.thatAdd = true;
   // T303 (Jazal Goldmane: "Attacking creatures you control get +X/+X …", filed with no 'all'): a plural subject with no "target"
   // in the words is every creature it names (effects.js pump: as an 'all' object), never one creature chosen
   if (e.target && e.target.object && !e.target.object.all && !e.target.object.or_self && !/\btargets?\b/i.test(own)
@@ -197,6 +202,10 @@ function readOne(e, abilityText) {
   // T326 batch K (Prismabasher): "up to X target creatures you control get +X/+X …, where X is <an amount>": the same X is the number
   // of targets and the bonus (effects.js ownTargets nX counts e.n; the pump's amount is e.n too), when the amount reader reads it
   else if (/\bup to x (?:other )?target creatures? you control get \+x\/\+x\b/i.test(words) && !(e.target && e.target.n_targets) && e.n && e.n.kind === 'x' && (m => m && String(m[1]).toLowerCase().trim() === String(e.n.formula).toLowerCase().trim())(/\bwhere x is ([^.]+?)\.?$/i.exec(words.trim())) && (r => r && !r.unread && r.what !== 'probe')(require('./amount').read({ kind: 'variable', formula: e.n.formula }))) rd.nX = true;
+  // e3e415 (Wolf in _____ Clothing): "you may put a name sticker on it. When you do, up to X target creatures each get -1/-1 until end of
+  // turn, where X is the number of unique vowels on that sticker": no player brings a sticker sheet (read/put_counter.js 'sticker'), so
+  // no sticker is put, there is no "when you do", and X would be 0 (read/amount.js stickerVowels): nothing (effects.js pump stickerNone)
+  else if (/\byou may put a name sticker on it\. when you do, up to x target creatures each get [+\-−–]\d+\/[+\-−–]\d+ until end of turn, where x is the number of unique vowels on that sticker\.?$/i.test(String(abilityText || words).trim())) { rd.stickerNone = true; return rd; }
   else if (/\bup to x (?:other )?target\b/i.test(words) && /\bwhere x is\b/i.test(words) && !(e.target && e.target.n_targets)) { rd.unread = words; return rd; }
   // T11: "<it> and that creature each get +2/+0" (two subjects, one of them the creature an earlier effect chose): the data holds
   // one subject, the handler pumps only that one: unread, never half the words

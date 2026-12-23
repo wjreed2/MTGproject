@@ -49,6 +49,13 @@ function readState(rec, def, sOver) {
   // e3e415 (Lurebound Scarecrow): "you control no permanents of the chosen color" (src.chosenColor, chosen as it entered); none
   // chosen yet: not true
   if (/^you control no permanents of the chosen colou?r$/.test(s)) return (g, src) => !!(src && src.chosenColor) && !g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && require('./table').colourNow(o).includes(src.chosenColor));
+  // e3 (City in a Bottle): "one or more other nontoken permanents with a name originally printed in the Arabian Nights expansion are on
+  // the battlefield" (filter.js origSet)
+  { const om = /^one or more other nontoken permanents with a name originally printed in the (arabian nights|antiquities|homelands) expansion are on the battlefield$/.exec(s);
+    if (om) { const set = om[1]; return (g, src) => all(g).some(o => o !== src && !o.isToken && !o.phasedOut && require('./filter').origSet(set, o)); } }
+  // e3 (Call to Arms): "the chosen color isn't the most common color among nontoken permanents the chosen player controls or is tied
+  // for most common": read/branch.js common_colour chosen neg (filter.js; no colour or player chosen: true)
+  if (/^the chosen colou?r isn'?t the most common colou?r among nontoken permanents the chosen player controls or is tied for most common$/.test(s)) { const cond = { text: s }; return (g, src) => !!src && require('./filter').condition(g, cond, { src }) === true; }
   // T326 batch K (Phylactery Lich): "you control no permanents with phylactery counters on them"
   if ((m = /^you control no permanents with ([^ ]+) counters on them$/.exec(s))) { const k = m[1]; return g => !g.bf.some(o => !o.phasedOut && ((o.counters || {})[k] || 0) > 0); }
   // "you control no Islands" / "you control no other creatures"

@@ -30,6 +30,8 @@ function live(h, o, fx) {
   if (u === 'eot') return fx.tid === now(h);
   if (u && u.k === 'while_src') return !!u.src && u.src.zone === 'battlefield' && (u.src.bfEntries || 0) === u.entry && (u.src.home || h) === u.home;
   if (u && u.k === 'while_counter') return !!(o.counters && o.counters[u.kind] > 0);
+  if (u && u.k === 'until_cr_cast') return ((h.table || h).creatureCastSeq || 0) === u.seq;   // t326 (Soul Sculptor): until a player casts a creature spell
+  if (u && u.k === 'combat') return fx.tid === now(h) && !!u.c && !!u.cg && u.cg.combat === u.c;   // T326 (Jade Statue): until end of combat
   if (u && u.k === 'while_tapped') return !!u.src && u.src.zone === 'battlefield' && (u.src.bfEntries || 0) === u.entry && !!u.src.tapped;   // T326: "for as long as ~ remains tapped"
   return false;
 }
@@ -47,6 +49,8 @@ function fits(h, ent, src, o, baseOf) {
   const sh = src.home || h, oh = o.home || h;
   if (sc.whose === 'you' && oh !== sh) return false;
   if (sc.whose === 'opp' && oh === sh) return false;
+  // e3 (Illusionary Terrain, read/change_type.js): only a basic land with the first type its source chose, as it is before this change
+  if (sc.chosenFirst) { const t = src.chosenLandTypes && src.chosenLandTypes[0], b0 = baseOf(); if (!t || !(b0.supertypes && b0.supertypes.has('basic')) || !(b0.subLc || []).includes(t)) return false; }
   // c5c34c (Rukarumel, Biologist): either of two groups ("Slivers you control and nontoken creatures you control"), on what it is before this change
   if (sc.either) { const b0 = baseOf(); if (!sc.either.some(x => (x.sub ? ((b0.subLc || []).includes(x.sub) || !!b0.changeling) : true) && (x.nontoken ? !o.isToken : true))) return false; }
   let fz = FZ.get(ent);

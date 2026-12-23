@@ -84,6 +84,11 @@ function classify(e, rd, w0, at, a, def) {
   { const pe = /^that player may choose any number of tapped (non(white|blue|black|red|green) )?creatures( without ([a-z]+))? they control and pay \{(\d+)\} for each creature chosen this way\. if the player does$/.exec(cond);
     if (pe && /^(?:if the player does, )?untap those creatures$/.test(w) && a && a.trigger) { const COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
       return set('pay_each', { n: +pe[5], nonColour: pe[2] ? COL[pe[2]] : null, without: pe[4] || null, condRead: true }); } }
+  // e3 (Thelon's Curse: "… that player may choose any number of tapped blue creatures they control and pay {U} for each creature
+  // chosen this way. If the player does, untap those creatures."): the same, creatures of that colour, that mana each
+  { const pc = /\bthat player may choose any number of tapped (white|blue|black|red|green) creatures they control and pay ((?:\{[0-9wubrgc]\})+) for each creature chosen this way\. if the player does, untap those creatures\.?$/.exec(lc(at || (a && a.text) || '').trim());
+    if (pc && /^(?:if the player does, )?untap those creatures$/.test(w) && a && a.trigger) { const COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+      return set('pay_each', { n: 0, cost: pc[2].toUpperCase(), colour: COL[pc[1]], condRead: true }); } }
   // T8: "As long as there are four or more quest counters on this enchantment, untap all creatures you control during each
   // other player's untap step" (Quest for Renewal): the step with its condition (rd.stepCond; Game#_othersUntap asks it)
   { const al = /^as long as ([^,]+), (untap .+ during (?:each other player'?s|each opponent'?s) untap steps?)$/.exec(w);
@@ -150,6 +155,9 @@ function classify(e, rd, w0, at, a, def) {
   // T147: "At the beginning of each player's upkeep, that player untaps a land they control" (Hokori, Rising Waters): one of the
   // active player's lands, that player's choice (rd.byActive; effects.js tapPicks 'some')
   if (/^that player untaps a land they control$/.test(w) && /^at the beginning of each player'?s upkeep, /.test(at)) return set('some', { n: 1, upTo: false, kind: KIND.land, byActive: true });
+  // c5c34c (Mist of Stagnation): "that player chooses a permanent for each card in their graveyard, then untaps those permanents": the
+  // active player's choice, as many as cards in their graveyard (effects.js tapPicks 'some' n 'gy'; their own tapped permanents)
+  if (/^that player chooses a permanent for each card in their graveyard, then untaps those permanents$/.test(w) && /^at the beginning of each player'?s upkeep, /.test(at)) return set('some', { n: 'gy', upTo: false, kind: KIND.permanent, byActive: true });
   // T145: "untap this creature / target attacking creature … and remove it from combat" (Shakedown Heavy, Thaumatic Compass;
   // T147/T164: "you may untap it / ~", the Gustcloaks):
   // the data's restriction effect read as remove_combat is the removal; this one untaps
@@ -176,6 +184,7 @@ function classify(e, rd, w0, at, a, def) {
   { const m = /^(?:you may )?(?:then )?untap (it|that creature|that permanent|that land|those lands|them|those creatures|those permanents|that artifact)$/.exec(w);
     if (m) {
       let bi = at.indexOf(m[0].slice(0, 10)); if (bi < 0 && w0) bi = at.indexOf(String(w0).slice(0, 10));   // the effect's own words ("untap and goad that creature")
+      if (bi < 0) bi = at.indexOf(m[0].replace(/\buntap\b/, 'tap or untap'));   // (c5 Vedalken Anatomist: a mode of "you may tap or untap that creature", read/tap.js TOGGLE_THAT)
       const before = at.slice(0, Math.max(0, bi));
       // "Creatures you control get +1/+1 until end of turn. Untap those creatures." (Jeskai Ascendancy): every one the pump gave
       // (Valley Floodcaller: "Birds, Frogs, Otters, and Rats you control get +1/+1 … Untap them": the pump's own filter)
@@ -250,7 +259,9 @@ function walkAbility(a, def) {
   // words are its clause, not the whole sentence of both
   const modalText = new Map();
   { const walk = (effs, mt) => { for (const e of [].concat(effs || [])) { if (!e || typeof e !== 'object') continue; if (mt && e.op === 'untap') modalText.set(e, mt); const own = e.op === 'modal' && e.modes && e.modes.options && VERB.test(lc(e.text)) ? lc(e.text) : mt; walk(e.sub, mt); walk(e.then, mt); walk(e.else, mt); if (e.modes && e.modes.options) for (const o of e.modes.options) walk(o, own); } }; walk(a.effects, null); }
-  for (const [e, { clause: cl0 }] of map) { const clause = !lc(e.text) && modalText.get(e) ? modalText.get(e) : cl0; read(e, a, def, clause); if (moded.has(e) && e.rd && e.rd.toggle) { e.rd.toggle = false; e.rd.byMode = true; } }
+  for (const [e, { clause: cl0 }] of map) { const cl1 = !lc(e.text) && modalText.get(e) ? modalText.get(e) : cl0;
+    // (c5 Vedalken Anatomist: "you may tap or untap that creature": the mode's own verb, read/tap.js TOGGLE_THAT)
+    const clause = moded.has(e) && require('./tap').TOGGLE_THAT.test(lc(cl1 || '').replace(/\.$/, '')) ? lc(cl1).replace(/\.$/, '').replace('tap or untap', 'untap') : cl1; read(e, a, def, clause); if (moded.has(e) && e.rd && e.rd.toggle) { e.rd.toggle = false; e.rd.byMode = true; } }
 }
 
 function parse(def) {

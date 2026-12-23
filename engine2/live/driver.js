@@ -760,7 +760,7 @@ function makeDriver(c, port, hs) {
         if (a.mark) a.mark();
         obj.liveKicked = kicked; obj.liveKickedWith = kickedWith && kickedWith.length ? kickedWith.slice() : undefined;
         if (sac && sac.zone === 'battlefield' && a.mode === 'offering') { g.note(`offering: sacrifice ${sac.def.name} (${(sac.def.cost && sac.def.cost.raw) || 'no mana cost'})`); g.sacrifice(sac); }
-        else if (sac && sac.zone === 'battlefield') { g.note(`emerge: sacrifice ${sac.def.name} (mana value ${sac.def.mv || 0})`); g.sacrifice(sac); obj.emergePending = sac; }   // (T326: Game#cast obj.emerged / sacrificedFor)
+        else if (sac && sac.zone === 'battlefield') { g.note(`emerge: sacrifice ${sac.def.name} (mana value ${sac.def.mv || 0})`); g.sacrifice(sac, { emerge: true }); obj.emergePending = sac; }   // (T326: Game#cast obj.emerged / sacrificedFor)
         // the cost paid instead of its mana cost (paid as it is cast: the cast resolves the priority round itself).
         // The spell is still in hand here, so the line names only what pays.
         for (const { part, objs } of subst || []) D.paySubst(g, obj, part, objs);
@@ -800,7 +800,7 @@ function makeDriver(c, port, hs) {
             const sac = info.sac;
             const cast = Object.assign({}, info); delete cast.sac; if (mode !== 'warp') delete cast.liveMode;   // (K4: warp's liveMode arms its end-step exile in Game#_resolve)
             if (sac && sac.zone === 'battlefield' && mode === 'offering') { g.note(`offering: sacrifice ${sac.def.name} (${(sac.def.cost && sac.def.cost.raw) || 'no mana cost'}) to cast ${obj.def.name}`); g.sacrifice(sac); }
-            else if (sac && sac.zone === 'battlefield') { g.note(`emerge: sacrifice ${sac.def.name} (mana value ${sac.def.mv || 0}) to cast ${obj.def.name}`); g.sacrifice(sac); obj.emergePending = sac; }   // (T326: Game#cast obj.emerged / sacrificedFor)
+            else if (sac && sac.zone === 'battlefield') { g.note(`emerge: sacrifice ${sac.def.name} (mana value ${sac.def.mv || 0}) to cast ${obj.def.name}`); g.sacrifice(sac, { emerge: true }); obj.emergePending = sac; }   // (T326: Game#cast obj.emerged / sacrificedFor)
             else if (mode === 'warp') g.note(`cast ${obj.def.name} for its warp cost`);
             g.cast(obj, cast); g.flush();
             did = true; break;

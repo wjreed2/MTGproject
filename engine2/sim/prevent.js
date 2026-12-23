@@ -17,7 +17,17 @@ const seatsOf = g => (g.table ? g.table.games.filter(h => !h.eliminated) : [g]);
 const turnOf = g => (g.table ? g.table.turnId() : g.turnKey);
 const store = g => g.table || g;
 const ctlOf = (g, o) => (o && o.home && o.home.you ? o.home : g);
-const coloursOf = src => { const h = src.home; if (src.zone === 'battlefield' && h && h.chars) { const c = h.chars(src); if (c && c.colors) return c.colors; } return src.def.colors || []; };
+const coloursOf0 = src => { const h = src.home; if (src.zone === 'battlefield' && h && h.chars) { const c = h.chars(src); if (c && c.colors) return c.colors; } return src.def.colors || []; };
+// e3 (Ghostly Flame, read/change_type.js 'dmg_colourless'): a source of a colour some permanent makes "a colorless source of damage"
+// has no colour as a source of damage (shields and protection judge the damage, not the permanent)
+const dmgColourless = d => { if (!d || !d.statics) return null; if (Object.prototype.hasOwnProperty.call(d, '_dmgCl')) return d._dmgCl; let v = null;
+  for (const rec of d.statics) for (const e of (rec.a && rec.a.effects) || []) if (e && e.op === 'change_type') { let r = null; try { r = require('./read/change_type').read(e, rec.a, d); } catch (_) { r = null; } if (r && r.form === 'dmg_colourless') v = (v || []).concat(r.colours); }
+  Object.defineProperty(d, '_dmgCl', { value: v, enumerable: false, configurable: true }); return v; };
+const dmgColoursOf = src => { const c = coloursOf0(src), h = src && src.home, T = h && h.table;
+  if (!c.length) return c;
+  for (const s of (T ? T.games : h ? [h] : [])) for (const o of s.bf || []) { if (o.neutered || o.faceDown || o.phasedOut) continue; const cl = dmgColourless(o.def); if (cl && cl.some(k => c.includes(k))) return []; }
+  return c; };
+const coloursOf = dmgColoursOf;
 const typesOf = (h, o) => { if (o.zone === 'battlefield' && h && h.chars) { const c = h.chars(o); if (c && c.types) return c.types; } return o.def.types; };
 const hasType = (h, o, t) => (t === 'permanent' ? true : t === 'creature' ? (o.zone === 'battlefield' ? h.isCreature(o) : o.def.types.has('creature')) : !!(typesOf(h, o) && typesOf(h, o).has(t)));
 const hasSub = (h, o, s) => (o.zone === 'battlefield' ? F.hasSub(h, o, s) : (o.def.subLc || []).includes(s));
@@ -57,6 +67,7 @@ function condOk(sh) {
   const c = sh.rd.cond, o = sh.obj, h = sh.h;
   if (!c) return true;
   if (c === 'untapped') return !!o && !o.tapped;
+  if (c === 'self_attacking') return !!o && !!o.attacking && o.zone === 'battlefield';   // c5c34c (Camel)
   if (c === 'monarch') return !!h.you.monarch;
   if (c === 'party') return F.partySize(h) === 4;   // T221: "as long as you have a full party" (Multiclass Baldric, 700.8)
   if (c === 'creature') return h.bf.some(x => h.isCreature(x));
@@ -72,11 +83,12 @@ function condOk(sh) {
 /** Is the recipient (rec.obj a permanent, rec.pl a player's game) one this shield protects? */
 function toFits(g, sh, rec) {
   const t = sh.rd.to, h = sh.h, o = rec.obj, pl = rec.pl;
-  if (sh.temp && (t.k === 'target' || t.k === 'that' || t.k === 'those' || t.k === 'divided' || t.k === 'self' || t.k === 'host')) return o ? o === sh.toObj : !!pl && pl === sh.toPl;
+  if (sh.temp && (t.k === 'target' || t.k === 'that' || t.k === 'those' || t.k === 'divided' || t.k === 'self' || t.k === 'host' || t.k === 'all_each')) return o ? o === sh.toObj : !!pl && pl === sh.toPl;
   switch (t.k) {
     case 'any': return true;
     case 'you': return !!pl && pl === h;
     case 'self': return !!o && o === sh.obj;
+    case 'self_band': { if (!o || !sh.obj) return false; if (o === sh.obj) return true; const b = (sh.obj.home || h).bandOf ? (sh.obj.home || h).bandOf(sh.obj) : null; return !!b && b.includes(o); }   // c5c34c (Camel: it and creatures banded with it)
     case 'host': return !!sh.obj && (o ? o === sh.obj.attachedTo : !!sh.obj.enchantsPlayer && pl === (sh.obj.enchantsPlayer.game || sh.obj.enchantsPlayer));
     case 'players': return !!pl;
     case 'group': {
@@ -90,7 +102,7 @@ function toFits(g, sh, rec) {
       if (t.token && !o.isToken) return false;
       if (!t.types.every(x => hasType(c, o, x))) return false;
       if (t.subs && !t.subs.some(s => hasSub(c, o, s))) return false;
-      if (t.colours && !t.colours.some(x => coloursOf(o).includes(x))) return false;
+      if (t.colours && !t.colours.some(x => coloursOf0(o).includes(x))) return false;
       if (t.supers && !t.supers.every(x => !!o.def.supertypes && o.def.supertypes.has(x))) return false;
       return true;
     }
@@ -115,7 +127,9 @@ function fromFits(g, sh, src) {
   if (f.colours && !f.colours.some(c => coloursOf(src).includes(c))) return false;
   if (f.colourNow && !(sh.colour && coloursOf(src).includes(sh.colour))) return false;   // T326 (Prismatic Strands: the colour chosen as it resolved)
   if (f.chosenName && !(sh.obj && sh.obj.chosenName && (src.def.name === sh.obj.chosenName || src.def.frontName === sh.obj.chosenName))) return false;   // e3 (Gideon's Intervention)
+  if (f.chosenType && !(sh.obj && sh.obj.chosenType && require('./filter').hasSub(sc, src, String(sh.obj.chosenType).toLowerCase()))) return false;   // t326 (Circle of Solace)
   if (f.chosenColour && !(sh.obj && sh.obj.chosenColor && coloursOf(src).includes(sh.obj.chosenColor))) return false;
+  if (f.imprintColour && !(sh.obj && sh.obj.imprinted && sh.obj.imprinted.def && (sh.obj.imprinted.def.colors || []).some(c => coloursOf(src).includes(c)))) return false;   // T326 (Mourner's Shield)
   if (f.types && !f.types.some(t => hasType(sc, src, t))) return false;
   if (f.creature && !hasType(sc, src, 'creature')) return false;
   if (f.attacking && !src.attacking) return false;
@@ -146,15 +160,15 @@ function fits(g, sh, src, rec, combat, n) {
   if (!condOk(sh)) return false;
   if (rd.both) { const me = sh.temp ? sh.toObj : rd.to.k === 'host' ? sh.obj && sh.obj.attachedTo : sh.obj; return !!me && (rec.obj === me || src === me); }
   // c5 (Bronze Horse, from.targetsIt): "spells that target it": the spell dealing it aims at the recipient (its stack item's ctx.picked)
-  if (rd.from && rd.from.targetsIt && !spellAims(g, src, rec.obj)) return false;
+  if (rd.from && rd.from.targetsIt && !spellAims(g, src, rec.obj, rd.from.orAbility)) return false;   // (e3e415 Silhouette: orAbility, a spell or ability)
   // c5c34c (Well-Laid Plans, from.shareColour): the creature dealing it and the creature dealt it share a colour (another creature: not itself)
-  if (rd.from && rd.from.shareColour) { const o = rec.obj; if (!o || !src || o === src || !src.def) return false; const sc = coloursOf(src), oc = coloursOf(o); if (!sc.some(c => oc.includes(c))) return false; }
+  if (rd.from && rd.from.shareColour) { const o = rec.obj; if (!o || !src || o === src || !src.def) return false; const sc = coloursOf(src), oc = coloursOf0(o); if (!sc.some(c => oc.includes(c))) return false; }
   return toFits(g, sh, rec) && fromFits(g, sh, src);
 }
-function spellAims(g, src, o) {
+function spellAims(g, src, o, orAbility) {
   if (!src || !o) return false;
   const T = g.table, items = T ? [T.resolving].concat(T.stack || []) : [];
-  const it = items.find(x => x && x.kind === 'spell' && x.obj === src);
+  const it = items.find(x => x && x.kind === 'spell' && x.obj === src) || (orAbility ? items.find(x => x && x.kind === 'ability' && x.src === src && x.ctx && x.ctx.picked) : null);
   const pk = it && it.ctx && it.ctx.picked;
   return !!pk && [...pk.values()].some(xs => [].concat(xs || []).includes(o));
 }
@@ -194,6 +208,7 @@ function redirectTo(g, sh, src, rec) {
   if (r === 'source_ctl') return src ? { pl: ctlOf(g, src) } : null;
   if (r === 'source') return src && src.zone === 'battlefield' ? { obj: src } : null;   // c5c34c (Shield Dancer): to the source itself
   if (r === 'host_ctl') { const c = rec.obj || (o && o.attachedTo); return c ? { pl: ctlOf(g, c) } : null; }
+  if (r === 'host_owner') { const c = rec.obj || o; return c ? { pl: (c.ownerCard && c.ownerCard.h) || (c.stolen && c.stolen.from) || c.owner || ctlOf(g, c) } : null; }   // e3e415 (Personal Incarnation): its owner (effects.js ownerSeat's)
   if (r === 'target' || r === 'chosen') { const t = sh.redirectObj || (o && o.chosenPermanent); return t && t.zone === 'battlefield' ? { obj: t } : sh.redirectPl ? { pl: sh.redirectPl } : null; }
   return null;
 }
@@ -219,10 +234,17 @@ function rider(g, sh, take, src, rec) {
   if (!t) return;
   const n = t.n === 1 ? 1 : take;
   if (!(n > 0)) return;
+  if (t.srcColours) { const cs = src ? (((src.zone === 'battlefield' && (src.home || g).chars) ? (src.home || g).chars(src).colors : null) || (src.def && src.def.colors) || []) : []; if (!t.srcColours.some(c => cs.includes(c))) return; }   // t326 (Samite Ministration)
   if (t.srcColour) { const cs = src ? (((src.zone === 'battlefield' && (src.home || g).chars) ? (src.home || g).chars(src).colors : null) || (src.def && src.def.colors) || []) : []; if (!cs.includes(t.srcColour)) return; }   // T326 (Honorable Passage: only a red source's)
   if (t.k === 'remove_counter') { if (o && o.zone === 'battlefield' && o.counters && o.counters[t.kind] > 0) { const had = o.counters[t.kind]; o.counters[t.kind] = Math.max(0, had - n); const gone = had - o.counters[t.kind]; ctlOf(g, o).dirty(); g.note(`    ${o.def.name} loses ${n === 1 ? 'a' : n} ${t.kind} counter${n === 1 ? '' : 's'}`);
     // e2 (Bloatfly Swarm): then each player gets a rad counter for each counter removed this way
     if (t.radEach && gone > 0) { const c = ctlOf(g, o); for (const p of c.table ? c.table.games.filter(x => !x.eliminated) : [c]) p.givePlayerCounter('rad', gone, { by: c }); } } }
+  else if (t.k === 'put_counter' && t.later === 'end') {   // t326 (Scars of the Veteran): the total prevented, put on that creature at the beginning of the next end step
+    const on = rec.obj || sh.toObj; if (!on || (t.ifCreature && !ctlOf(g, on).isCreature(on))) return;
+    sh.laterN = (sh.laterN || 0) + n;
+    if (!sh.laterSet) { sh.laterSet = true; const mv = on.moves || 0, T = g.table, at = (T && T.active) || h;
+      at.endStep.push(h.delayed(() => { if (on.zone !== 'battlefield' || (on.moves || 0) !== mv || !(sh.laterN > 0)) return; ctlOf(g, on).addCounter(on, t.kind, sh.laterN); h.note(`    ${sh.laterN} ${t.kind} counter${sh.laterN > 1 ? 's' : ''} on ${on.def.name}`); }, sh.obj, 'put the counters at the beginning of the next end step')); }
+  }
   else if (t.k === 'put_counter') { const on = t.on === 'that' ? (rec.obj || sh.toObj) : o; if (on && on.zone === 'battlefield') ctlOf(g, on).addCounter(on, t.kind, n); }
   else if (t.k === 'draw_half_both') {   // trip3 (Sokrates, Athenian Teacher): the source's controller and the player it would have dealt the damage to each draw half, rounded down
     const k = Math.floor(take / 2); if (!(k > 0)) return;
@@ -300,6 +322,10 @@ function rider(g, sh, take, src, rec) {
     const lh = (g.table ? g.table.games : [g]).find(x => x.you.library.includes(on)); if (lh) lh.shuffle(lh.you.library);
     g.note(`    ${on.def.name} is shuffled into its owner's library`);
   }
+  else if (t.k === 'counters_on') {   // c5c34c (Temper, Brace for Impact): that many counters on the creature the shield protects
+    const on = sh.toObj || rec.obj; if (!on || on.zone !== 'battlefield' || !(take > 0)) return;
+    const hc = ctlOf(g, on) || g; hc.addCounter(on, t.kind, take); hc.note(`    ${on.def.name} gets ${take} ${t.kind} counter${take === 1 ? '' : 's'} (${sh.obj && sh.obj.def ? sh.obj.def.name : 'prevention'})`);
+  }
   else if (t.k === 'exile_gy') {   // T326 (Immortal Coil): a card from its controller's graveyard per 1 prevented, as many as there are; the person picks, the AI the cheapest
     const gy = h.you.graveyard, k = Math.min(take, gy.length); if (k > 0) {
       let ps = h.isHuman && h.pilot.chooseCards ? (h.pilot.chooseCards(h, gy.slice(), k, 'exile', `${(o && o.def && o.def.name) || 'Prevention'}: choose ${k === 1 ? 'a card' : k + ' cards'} in your graveyard to exile`) || []).filter(x => gy.includes(x)) : [];
@@ -308,7 +334,8 @@ function rider(g, sh, take, src, rec) {
   else if (t.k === 'exile_top') { for (let i = 0; i < take && h.you.library.length; i++) h.move(h.you.library[0], 'exile'); }
 }
 // the order the AI applies them in: a standing "all" first (nothing is used up), then partial ones, then pools
-const rank = sh => (sh.rd.redirect ? 3 : 0) + (sh.rd.pool || sh.rd.once ? 2 : sh.rd.amount === 'all' && !sh.rd.then ? 0 : 1);
+/* (c5c34c Rock Hydra: a replacement that costs the creature its own counters goes after the free shields: the next-1 shield first) */
+const rank = sh => (sh.rd.redirect ? 3 : 0) + (sh.rd.then && sh.rd.then.k === 'remove_counter' && sh.rd.to && sh.rd.to.k === 'self' ? 2.5 : sh.rd.pool || sh.rd.once ? 2 : sh.rd.amount === 'all' && !sh.rd.then ? 0 : 1);
 
 /**
  * Damage `n` from `src` about to be dealt to rec.obj (a permanent) or rec.pl (a player's game): what is left after the
@@ -320,9 +347,10 @@ function apply(g, n, src, rec, info) {
   if (!(n > 0)) return n;
   const peek = !!info.peek, combat = !!info.combat;
   const all = temp(g).concat(standing(g));
-  if (!all.length) return n;
+  if (!all.length && !guardians(g).length) return n;   // (T326 Guardian Angel: its {1} payments, after the shields)
   // a new event starts with no shield applied; redirected damage carries the set of the event it came from
   const done = peek ? new Set() : info.redirected && info.pvApplied ? info.pvApplied : (info.pvApplied = new Set());
+  if (rec.obj && g.table && rec.obj.unprevKey != null && rec.obj.unprevKey === g.table.turnId()) { info.noPrevent = true; info.noRedirect = true; }   // T326 (Whippoorwill: "can't be prevented or dealt instead to another permanent or player")
   const unprev = !!info.noPrevent || !!(g.table && g.table.unpreventable(src && src.home, combat, src));
   const cands = all.filter(sh => !done.has(sh) && fits(g, sh, src, rec, combat, n) && (!unprev || sh.rd.redirect || sh.rd.mirror || (sh.rd.then && sh.rd.then.n === 1)) && !(info.noRedirect && sh.rd.redirect));   // (e3 noRedirect: Lava Burst's damage to a creature)
   const affected = rec.obj ? ctlOf(g, rec.obj) : rec.pl;
@@ -367,14 +395,34 @@ function apply(g, n, src, rec, info) {
     rider(g, sh, take, src, rec);
     if (rec.pl && !rec.obj && rec.pl.emit) rec.pl.emit('damage_prevented', { controller: 'you', amount: take, src });   // T171: "Whenever damage that would be dealt to you is prevented" (Selfless Squire)
   }
+  // T326 (Guardian Angel): "you may pay {1} any time you could cast an instant. If you do, prevent the next 1 damage …": what is left,
+  // its payer's {1} each (the AI: to itself or its own, as much as its mana pays; a person is asked how much)
+  if (n > 0 && !unprev) for (const gd of guardians(g)) {
+    if (!(gd.toObj ? rec.obj === gd.toObj : rec.pl === gd.toPl && !rec.obj)) continue;
+    const P = gd.h, mine = affected === P, M = require('./mana');
+    const pays = k => { const c = M.parseCost('{' + k + '}'); return P.planPay(c); };
+    let k = 0;
+    if (P.isHuman && P.pilot.chooseNumber && !peek) k = Math.max(0, Math.min(n, +P.pilot.chooseNumber(P, gd.src, 0, n, `pay {1} for each damage to ${nameOf(g, rec)} to prevent (up to ${n})`) || 0));
+    else if (mine) { k = n; while (k > 0 && !pays(k)) k--; }
+    if (!(k > 0)) continue;
+    if (peek) { n -= k; continue; }
+    const plan = pays(k); if (!plan) continue;
+    P.pay(plan); n -= k;
+    g.note(`    ${P.name} pays {${k}}: ${k} damage to ${nameOf(g, rec)} is prevented${gd.src && gd.src.def ? ' (' + gd.src.def.name + ')' : ''}`);
+    if (rec.pl && !rec.obj && rec.pl.emit) rec.pl.emit('damage_prevented', { controller: 'you', amount: k, src });
+  }
   return n;
 }
+/** T326 (Guardian Angel): this turn's "pay {1}: prevent the next 1 damage to that permanent or player" records. */
+function guardians(g) { const S = store(g), k = turnOf(g); return (S.guardians || []).filter(x => x.until === k); }
+function guardian(g, x) { const S = store(g); S.guardians = guardians(g).concat([Object.assign({ h: g, until: turnOf(g) }, x)]); }
 /**
  * Is all damage from `src` to the recipient prevented by a shield that is not used up and does nothing else (a fog, Fog
  * Bank, Dolmen Gate)? Combat is worked out ahead with this (Table#duel, the AI's attacks and blocks).
  */
 function full(g, src, rec, combat) {
   if (g.table && g.table.unpreventable(src && src.home, combat, src)) return false;
+  if (rec && rec.obj && g.table && rec.obj.unprevKey != null && rec.obj.unprevKey === g.table.turnId()) return false;   // T326 (Whippoorwill)
   for (const sh of temp(g).concat(standing(g))) {
     const rd = sh.rd;
     if (rd.pool || rd.once || rd.redirect || rd.then || rd.amount !== 'all' || sh.amt != null) continue;
@@ -436,4 +484,4 @@ function unprev(T, sg, combat, src) {
 /** A spell's "Damage can't be prevented this turn" (Skullcrack, Flaring Pain). */
 function unprevForTurn(g) { const T = g.table; if (!T) return; T.unprevTurn = { until: T.turnId(), combat: false }; }
 
-module.exports = { unprev, unprevForTurn, apply, full, add, temp, standing, fogOf, clear, floor, fits, label };
+module.exports = { dmgColoursOf, unprev, unprevForTurn, apply, full, add, guardian, guardians, temp, standing, fogOf, clear, floor, fits, label };
