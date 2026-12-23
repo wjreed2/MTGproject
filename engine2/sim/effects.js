@@ -23713,6 +23713,19 @@ function runList0(g, list, ctx) {
     // T326 (Nimble Hobbit): "you may sacrifice a Food or pay {2}{W}. When you do, tap target creature an opponent controls.": one
     // optional payment either way as it resolves, then the reflexive trigger's effect, its target chosen then (603.12). The AI pays
     // when the effect has a target: the mana if it can, else a Food; a person is asked
+    // (T326 Anthropede: "you may discard a card or pay {2}. When you do, destroy target Room.": the same, a card from hand for the Food)
+    if (e.condition && !e.sub && /^you may discard a card or pay ((?:\{[^}]+\})+)\. when you do$/i.test(String(e.condition.text || '').trim())) {
+      if (ctx.announcing) continue;
+      const cm = /^you may discard a card or pay ((?:\{[^}]+\})+)\. when you do$/i.exec(String(e.condition.text).trim()), cost = parseCost(cm[1]);
+      const hand = g.you.hand.slice(), plan = g.planPay(cost);
+      let way = null;
+      if (g.isHuman && g.pilot.pickOne) { const opts = ['neither'].concat(plan ? ['pay ' + cm[1]] : [], hand.length ? ['discard a card'] : []); const i = +g.pilot.pickOne({ what: 'pay_or_discard', text: `${cardName(ctx)}: discard a card or pay ${cm[1]}?`, options: opts, dflt: 0 }) || 0; way = /^pay/.test(opts[i] || '') ? 'pay' : /^discard/.test(opts[i] || '') ? 'disc' : null; }
+      else { const f = (e.target && e.target.object) || {}; const tgts = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => !o.phasedOut && F.matches(g, Object.assign({}, f, { text: null }), o, ctx.src) && legalTarget(g, o, ctx) && (o.home || g) !== g)); if (tgts.length) way = plan ? 'pay' : hand.length ? 'disc' : null; }
+      if (way === 'pay' && plan) { g.pay(g.livePlan ? g.livePlan(cost, plan) : plan); g.note(`    pays ${cm[1]}`); }
+      else if (way === 'disc' && hand.length) { const o = (g.pilot.chooseDiscard ? (g.pilot.chooseDiscard(g, 1, null) || [])[0] : null) || hand[0]; g.discard ? g.discard(o) : g.move(o, 'graveyard'); g.note(`    discards ${o.def.name}`); }
+      else { g.note(`    ${g.name} declines: discard a card or pay ${cm[1]}`); ctx.prevDid = false; continue; }
+      const did = run(g, [Object.assign({}, e, { condition: null })], ctx); ctx.prevDid = !!did; if (did) any = true; continue;
+    }
     if (e.condition && !e.sub && /^you sacrifice an? ([a-z]+) or pay ((?:\{[^}]+\})+)$/i.test(String(e.condition.text || '').trim()) && /\byou may sacrifice an? [a-z]+ or pay (?:\{[^}]+\})+\. when you do,/i.test(String(ctx.abilityText || ''))) {
       if (ctx.announcing) continue;
       const cm = /^you sacrifice an? ([a-z]+) or pay ((?:\{[^}]+\})+)$/i.exec(String(e.condition.text).trim()), sub0 = cm[1].toLowerCase(), cost = parseCost(cm[2]);

@@ -34648,5 +34648,42 @@ row("attacks with nothing to pay: declines, nothing tapped", () => {
   H.turn('me', { attack: [['me:Nimble Hobbit', 'op2']] });
   check('declined', H.log(/declines: sacrifice a food or pay/i, 6).length === 1, H.log(/Hobbit|declin|tap/i, 6));
 });
+console.log("Anthropede (23 Dec): the discard-or-pay is asked as the trigger resolves; the Room is destroyed only when it was paid");
+for (const [nm, pool, hand, want] of [['{2} spare: pays {2}, the Room destroyed', ['G', 'C', 'C', 'C', 'C', 'C'], [], 'pay'], ['no mana, a card in hand: discards it, the Room destroyed', ['G', 'C', 'C', 'C'], ['Gray Ogre'], 'disc'], ['no mana, no card: declines, the Room stays', ['G', 'C', 'C', 'C'], [], 'none']]) row(nm, () => {
+  const H = mk({ me: ['Gray Ogre', 'Anthropede'], op: ['Bottomless Pool // Locker Room'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const rm = H.put('op:Bottomless Pool // Locker Room'); H.put('me:Anthropede', 'hand'); const hs = hand.map(h => H.put('me:' + h, 'hand')); H.settle();
+  H.cast('me:Anthropede', { keepTurn: true, pool }); H.settle();
+  const lg = H.log(/pays|discard|declin|destroy/i, 8);
+  if (want === 'pay') { check('paid {2}', H.log(/pays \{2\}/, 8).length === 1, lg); check('Room destroyed', rm.zone === 'graveyard', [rm.zone, lg]); }
+  if (want === 'disc') { check('discarded Gray Ogre', hs[0].zone === 'graveyard' && H.log(/discards Gray Ogre/, 8).length === 1, [hs[0].zone, lg]); check('Room destroyed', rm.zone === 'graveyard', [rm.zone, lg]); }
+  if (want === 'none') { check('declined', H.log(/declines: discard a card or pay \{2\}/, 8).length === 1, lg); check('Room stays', rm.zone === 'battlefield', [rm.zone, lg]); }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Tiger-Tribe Hunter (23 Dec): the data's second copy of the \"When you do\" step (a sacrifice trigger of its own) is dropped");
+row("the Hunter itself sacrificed: no damage trigger", () => {
+  const H = mk({ me: ['Tiger-Tribe Hunter', 'Savannah Lions'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const th = H.put('me:Tiger-Tribe Hunter'); const og = H.put('op:Gray Ogre'); H.settle();
+  check('one ability (the attack trigger)', th.def.abilities.filter(a => a.kind === 'triggered').length === 1, th.def.abilities.map(a => a.trigger && a.trigger.event));
+  g.sacrifice(th); H.settle();
+  check("no trigger, op's Ogre untouched", H.log(/Tiger-Tribe Hunter triggers/, 6).length === 0 && og.zone === 'battlefield' && !og.damage, [og.zone, og.damage, H.log(/./, 6)]);
+});
+row("attack with 6+ power: the Lions sacrificed first, then the target chosen (delayed reflexive trigger)", () => {
+  const H = mk({ me: ['Hill Giant', 'Tiger-Tribe Hunter', 'Savannah Lions'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const th = H.put('me:Tiger-Tribe Hunter'); th.sick = false; const hg = H.put('me:Hill Giant'); hg.sick = false; const sl = H.put('me:Savannah Lions'); const og = H.put('op:Gray Ogre'); H.settle();
+  H.turn('me', { attack: [['me:Tiger-Tribe Hunter', 'op'], ['me:Hill Giant', 'op']] });
+  const lg = H.log(/Hunter|sacrific|damage|target/i, 10), iS = lg.findIndex(l => /sacrifice Savannah Lions/.test(l)), iT = lg.findIndex(l => /targeting op's Gray Ogre/.test(l));
+  check('sacrifice before the target', iS >= 0 && iT > iS, lg);
+  check("2 damage, op's Ogre died", og.zone === 'graveyard' && H.log(/2 damage to op's Gray Ogre/, 10).length === 1, [og.zone, lg]);
+});
+console.log("Widespread Panic (23 Dec): the shuffling player picks the card from their own hand");
+row("op cracks Evolving Wilds (op's shuffle): op puts Craw Wurm (its pick of two) on top, my library untouched", () => {
+  const H = mk({ me: ['Gray Ogre', 'Widespread Panic'], op: ['Forest', 'Evolving Wilds', 'Forest x5', 'Hill Giant', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Widespread Panic'); H.put('op:Evolving Wilds'); const hg = H.put('op:Hill Giant', 'hand'); const cw = H.put('op:Craw Wurm', 'hand'); H.settle();
+  const n0 = g.you.library.length; H.t.active = op;
+  H.activate('op:Evolving Wilds', 0, { keepTurn: true }); H.settle(); H.t.active = g;
+  check('op put one of its two cards on top, the other in hand', [hg, cw].filter(o => o.zone === 'library').length === 1 && [hg, cw].includes(op.you.library[0]) && [hg, cw].filter(o => o.zone === 'hand').length === 1, [hg.zone, cw.zone, op.you.library[0] && op.you.library[0].def.name, H.log(/Panic|top|shuffl/i, 6)]);
+  check('my library untouched', g.you.library.length === n0, [n0, g.you.library.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

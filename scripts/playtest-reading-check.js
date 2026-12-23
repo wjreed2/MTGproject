@@ -992,7 +992,11 @@ function whoChooses(e, a, leaves) {
     if (w && e.op === 'bounce' && a.kind === 'triggered' && e.target && (e.target.who === 'controller' || (e.target.who === 'target_player' && a.trigger && /^(?:deal_combat_damage|deals_damage)$/.test(a.trigger.event || '')) || (e.target.who === 'each_player' && a.trigger && a.trigger.event === 'upkeep'))) { const rx = (() => { try { const a2 = JSON.parse(JSON.stringify(a)), i = (a.effects || []).indexOf(e); return require('../engine2/sim/read/bounce').read(i >= 0 ? a2.effects[i] : JSON.parse(JSON.stringify(e)), i >= 0 ? a2 : a, null); } catch (_) { return null; } })();
       if (rx && rx.thatPlayer && !rx.targets) return null; }
     if (w && e.op === 'tuck') { const rx = (() => { try { const a2 = JSON.parse(JSON.stringify(a)), i = (a.effects || []).indexOf(e); return require('../engine2/sim/read/tuck').read(i >= 0 ? a2.effects[i] : JSON.parse(JSON.stringify(e)), i >= 0 ? a2 : a, null); } catch (_) { return null; } })();
-      if (rx && rx.form === 'hand' && rx.who === 'target') return null; }
+      if (rx && rx.form === 'hand' && rx.who === 'target') return null;
+      // t326 (23 Dec, Widespread Panic: "Whenever a spell or ability causes its controller to shuffle their library, that player puts a
+      // card from their hand on top of their library."): read/tuck.js who 'that', the shuffling player's hand, that player picks
+      // (effects.js tuck). Proven: scripts/sim-part-t326-test.js (Widespread Panic: op's Evolving Wilds, op puts its own pick on top)
+      if (rx && rx.form === 'hand' && rx.who === 'that' && a.kind === 'triggered' && a.trigger && a.trigger.event === 'shuffles') return null; }
     if (w) return `"${w[1]} ${w[2]} …": that player chooses, the data has no chooser (${e.op}, who ${(e.target && e.target.who) || 'none'})`;
   }
   return null;

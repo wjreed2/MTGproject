@@ -302,6 +302,7 @@ const READ = [
   // T326 (Rogue Skycaptain): "You may pay {2} for each wage counter on it. If you don't": the cost once per counter of that kind
   // on the source, asked as it resolves; true (the subs run) when not paid (filter.js pay_per_ctr_not)
   [/^you may pay ((?:\{[^}]+\})+) for each ([a-z]+) counter on (?:it|this creature|~)\. if you don'?t$/, m => ({ k: 'pay_per_ctr_not', cost: m[1], kind: m[2] })],
+  [/^you may discard a card or pay ((?:\{[^}]+\})+)\. when you do$/, m => ({ k: 'sac_or_pay', discard: true, cost: m[1] })],   // T326 (Anthropede: "you may discard a card or pay {2}. When you do, …": effects.js runList asks and pays it, then the effect)
   [/^(?:you may|may |then you may pay )|^may$/, () => ({ k: 'may' })],
   // P33g: "if you control the creature with the greatest power or tied for the greatest power" (Thickest in the Thicket, Triumph
   // of Cruelty): ahead of the generic "if you control <clause>" reading, which cannot count it
@@ -2313,6 +2314,15 @@ function reflexSplit(a) {
 function joinWhenYouDoAt(abilities, i) {
   const b = abilities && abilities[i], a = i > 0 ? abilities[i - 1] : null;
   if (!a || !b || b.kind !== 'triggered' || a.kind !== 'triggered' || !/^when (?:you|they) do,/i.test(String(b.text || '').trim())) return null;
+  // t326 (Tiger-Tribe Hunter: "… you may sacrifice another creature. When you do, this creature deals damage equal to the sacrificed
+  // creature's power to target creature."): the first ability already holds the step as its "When you do" branch, and the data
+  // filed it again as a sacrifice trigger of its own (read/trigger_leave.js reads that head as the source's own sacrifice, so
+  // sacrificing the Hunter itself dealt damage): the first ability alone, the one reflexive trigger (603.12)
+  { const strip = x => JSON.stringify(x, (k, v) => (k === 'text' || k === 'condition' || k === 'rd' ? undefined : v));
+    const bt = String(b.text || '').trim().toLowerCase(), at = String(a.text || '').trim().toLowerCase();
+    const br = Array.isArray(a.effects) ? a.effects.find(x => x && x.op === 'branch' && x.condition && isReflexive(x.condition) && Array.isArray(x.sub)) : null;
+    if (br && Array.isArray(b.effects) && at.endsWith(bt) && br.sub.length === b.effects.length && br.sub.every((x, k) => strip(x) === strip(b.effects[k])) && b.trigger && b.trigger.event === 'sacrifice')
+      return a; }
   // (e2: a mandatory sentence too — Diregraf Horde's "create two … tokens with decayed." then "When you do, exile …": the
   // reflexive trigger of a thing done, 603.12; reflexSplit still pairs the verbs)
   if (!/\.$/.test(String(a.text || '').trim()) || /\bwhen (?:you|they) do\b/i.test(String(a.text || ''))) return null;
