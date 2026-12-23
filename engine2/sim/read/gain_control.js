@@ -359,6 +359,9 @@ function readWords0(s0, at, def) {
   s = s.replace(/^untap target ([a-z ]+?) and gain control of it$/, 'gain control of target $1');
   s = s.replace(/^gain control of target ([a-z ]+?)(?:,| and) untap (?:it|that creature)(?:, and it gains haste| and it gains haste)?$/, 'gain control of target $1');
   // "untap all creatures and gain control of them" (Insurrection)
+  // t326 (The Wretched): "At end of combat, gain control of all creatures blocking this creature for as long as you control this creature.": the
+  // creatures that blocked it this combat (effects.js gain_control 'blockers'; dur 'source')
+  if (/^gain control of all creatures blocking (?:this creature|~)$/.test(s)) return { form: 'blockers', dur: d.dur, untap, haste };
   if (/^untap all creatures and gain control of them$/.test(s)) return { form: 'all', dur: d.dur, whose: 'any', untap: true, haste };
   // T326 (Charisma): "whenever enchanted creature deals damage to a creature, gain control of the other creature …": the creature
   // the damage event was dealt to (evt.to)

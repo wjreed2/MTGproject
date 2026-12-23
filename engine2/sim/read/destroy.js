@@ -161,6 +161,9 @@ function classify(e, rd, w0, at, def, a, own) {
   if (/^for each opponent, destroy up to one target [a-z ,-]+? that player controls$/.test(w) && who === 'each_opponent' && (e.target.n_targets === 1 || (!e.target.n_targets && e.n && e.n.value === 1)) && e.target.up_to) { w = w.replace(/^for each opponent, /, ''); rd.eachOpp = true; }
   const cond = lc(e.condition && e.condition.text);
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
+  // T326 (Wei Assassins): "target opponent chooses a creature they control. Destroy that creature.": an edict that destroys, the
+  // opponent targeted, the creature theirs to choose (effects.js destroy opp_chooses, as gain_control's)
+  if (w === 'destroy that creature' && who === 'target_opponent' && lc(f.text) === 'target opponent chooses a creature they control' && /(?:^|, )target opponent chooses a creature they control\. destroy that creature\.?$/.test(lc(String((a && a.text) || '')).trim())) return set('opp_chooses', { noun: 'creature' });
   // c5 (Aggression): "… destroy that creature if it didn't attack this turn." with the trigger's own condition saying so (read/branch.js
   // it_attacked): the trailing words are that condition's
   if (/ if it didn'?t attack this turn$/.test(w) && a && a.trigger && a.trigger.condition && /^if it didn'?t attack this turn$/i.test(String(a.trigger.condition.text || '').trim())) w = w.replace(/ if it didn'?t attack this turn$/, '');

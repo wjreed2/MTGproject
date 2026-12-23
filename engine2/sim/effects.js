@@ -2895,6 +2895,13 @@ function millOp(g, e, ctx) {
   // T326 batch K (Gelatinous Cube): "Put target creature card with mana value X exiled with this creature into its owner's graveyard"
   // filed as a mill: read/destroy.js 'linked_to_gy' does it (one stand-in effect for this one, its target kept between announce and resolution)
   if (rd.form === 'by' && rd.by === 'linked_to_gy') { if (!e._asDestroy) Object.defineProperty(e, '_asDestroy', { value: Object.assign({}, e, { op: 'destroy' }), enumerable: false }); const r = OPS.destroy(g, e._asDestroy, ctx); if (ctx.picked && ctx.picked.has(e._asDestroy)) ctx.picked.set(e, ctx.picked.get(e._asDestroy)); return r; }
+  if (rd.form === 'exiled_later') {   // T326 (Three Wishes; read/mill.js): run at that upkeep (the condition's delay): the cards this ability exiled still in exile, to their owners' graveyards
+    if (ctx.announcing) return false;
+    const objs = [...new Set((ctx.exiled || []).filter(o => o && o.zone === 'exile'))];
+    if (!objs.length) return false;
+    let k = 0; for (const o of objs) { const h = (g.table ? g.table.games : [g]).find(x => x.you.exile.includes(o)) || g; h.move(o, 'graveyard'); if (o.zone === 'graveyard') { h.note(`    ${o.def.name} goes from exile to the graveyard`); k++; } }
+    return k > 0;
+  }
   if (rd.unread) return skip(g, ctx, 'mill not read: ' + rd.unread);
   if (rd.who === 'target_players' && ctx.announcing) { announceTargetPlayers(g, e, ctx, rd); return false; }
   if (ctx.announcing || rd.form === 'replace' || rd.form === 'by') return false;     // (a replacement: Game#mill applies def.rdMillRep; dredge: Game#draw)
@@ -3118,6 +3125,17 @@ const OPS = {
       if (!t || !okT(t)) return false;
       const h = t.home || g; t.killNext = h.table ? h.table.turnId() : h.turnKey;
       g.note(`    the next time damage would be dealt to ${t.def.name} this turn, it is destroyed instead`); return true;
+    }
+    if (rd.form === 'opp_chooses') {   // T326 (Wei Assassins; read/destroy.js): the targeted opponent chooses a creature they control; it is destroyed
+      const fits = h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o));
+      if (ctx.announcing) { chosenPlayer(g, e, ctx, () => { const o = g.livingOpps().filter(p => fits(p.game).length && playerLegal(g, { opp: p }, ctx.src)).sort((a, b) => fits(b.game).length - fits(a.game).length)[0]; return o ? { opp: o } : null; }); return false; }
+      const pk = ctx.tpPick && ctx.tpPick.get(e);
+      if (!pk || !pk.opp || pk.opp.dead || !playerLegal(g, pk, ctx.src)) return false;
+      const h = pk.opp.game, cs = h ? fits(h) : [];
+      if (!h || h.eliminated || !cs.length) { g.note(`    ${h ? h.name : 'that player'} controls no creature`); return false; }
+      const o = ((h.pilot.chooseSacrifice ? h.pilot.chooseSacrifice(h, cs, 1) : null) || []).find(x => cs.includes(x)) || cs[0];
+      g.note(`    ${h.name} chooses ${o.def.name}`);
+      const ok = h.destroy(o); ctx.last = [o]; if (h.table) h.table.settle(); return !!ok || o.zone !== 'battlefield';
     }
     // trip3 (Merieke Ri Berit, read/destroy.js rd.took): "destroy that creature": each creature this source gained control of "for as long as
     // you control ~" (Game#takeControl opts.by; src.tookCtl), wherever its control is now; no target (the same object: 400.7)
@@ -3648,7 +3666,7 @@ const OPS = {
     // what an earlier effect returned to the battlefield (Greasefang) or made
     if (rd.form === 'later' || rd.form === 'revived') {
       if (ctx.announcing) return false;
-      const objs = rd.of === 'revived' || rd.form === 'revived' ? (ctx.revived || []) : rd.of === 'made' ? (ctx.last || []) : rd.of === 'exiled' ? (ctx.last || []).filter(o => o && o.zone === 'exile') /* t326 (Psychic Theft) */ : rd.of === 'self' ? [ctx.src].filter(o => o && o.zone === 'battlefield') : [ctx.evt && ctx.evt.obj].filter(Boolean);   // T97: 'self' (Rakalite, Sakashima's granted ability)
+      const objs = rd.of === 'revived' || rd.form === 'revived' ? (ctx.revived || []) : rd.of === 'made' ? (ctx.last || []) : rd.of === 'exiled' ? (ctx.last || []).filter(o => o && o.zone === 'exile') /* t326 (Psychic Theft) */ : rd.of === 'self' ? [ctx.src].filter(o => o && o.zone === 'battlefield') : rd.of === 'evt_and_self' ? [ctx.evt && ctx.evt.obj, ctx.src].filter(o => o && o.zone === 'battlefield') /* T326 (Contempt) */ : [ctx.evt && ctx.evt.obj].filter(Boolean);   // T97: 'self' (Rakalite, Sakashima's granted ability)
       const games = g.table ? g.table.games : [g];
       const keep = objs.filter(o => o && o.zone !== 'gone').map(o => ({ o, zone: o.zone, moves: o.moves || 0 }));
       if (!keep.length) return false;
@@ -5505,7 +5523,7 @@ const OPS = {
       const ownKey = FIGHT_OWN.get(e) || (FIGHT_OWN.set(e, { op: 'fight_own' }), FIGHT_OWN.get(e));
       const f = rd.ownWords ? { text: rd.ownWords } : null;
       const pool = () => (rd.who === 'target_any' ? all() : own).filter(o => canAim(o) && !(rd.otherOwn && o === ctx.src) && (!f || F.matches(g, f, o, ctx.src)));   // (T326 otherOwn: "another target …", Tovolar's Packleader)
-      const ps = chosen(g, ownKey, ctx, () => { const c = pool(); if (!c.length) return []; return g.isHuman && g.pilot.chooseOwnTargets ? (g.pilot.chooseOwnTargets(g, c, 1, { op: 'fight', src: ctx.src }) || []).filter(o => c.includes(o)).slice(0, 1) : c.slice().sort((a, b) => pw(b) - pw(a)).slice(0, 1); });
+      const ps = chosen(g, ownKey, ctx, () => { const c = pool(); if (!c.length) return []; return g.isHuman && g.pilot.chooseOwnTargets ? (g.pilot.chooseOwnTargets(g, c, 1, { op: 'fight', src: ctx.src }) || []).filter(o => c.includes(o)).slice(0, 1) : c.slice().sort((a, b) => (rd.noShare ? (((b.home || g) === g) - ((a.home || g) === g)) : 0) || pw(b) - pw(a)).slice(0, 1); });   // (T326 noShare, Rivals' Duel: yours first)
       if (ctx.announcing) { if (ctx.picked.has(ownKey)) ctx.announced.add(ownKey); mine = (ctx.picked.get(ownKey) || [])[0] || null; }
       else mine = ctx.announced && ctx.announced.has(ownKey) ? ps[0] || null : ps[0] || null;
       if (!ctx.announcing && !mine) return false;          // the first target is gone or illegal: no fight
@@ -5531,7 +5549,8 @@ const OPS = {
       .filter(o => !rd.notSub || !F.subsOf(o.home || g, o).includes(rd.notSub))   // T326 (Ulrich: "target non-Werewolf creature …")
       .filter(o => !rd.vsKw || (o.home || g).hasKw(o, rd.vsKw))   // T326 (read/fight.js vsKw, Kraul Harpooner: "with flying")
       .filter(o => !rd.vsColour || ((o.home || g).chars(o).colors || o.def.colors || []).includes(rd.vsColour))   // c5 (read/fight.js vsColour, Hunt the Hunter)
-      .filter(o => !rd.vsNamed || (o.home || g).chars(o) && String(o.def.name || '').toLowerCase() === rd.vsNamed);   // T326 (read/fight.js vsNamed, The Curse of Fenric)
+      .filter(o => !rd.vsNamed || (o.home || g).chars(o) && String(o.def.name || '').toLowerCase() === rd.vsNamed)   // T326 (read/fight.js vsNamed, The Curse of Fenric)
+      .filter(o => !rd.noShare || !ref || !F.subsOf(o.home || g, o).some(x => F.subsOf(ref.home || g, ref).includes(x)));   // T326 (read/fight.js noShare, Rivals' Duel)
     const lethal = o => !!ref && (ref.home || g).chars(ref).keywords.has('deathtouch') ? pw(ref) > 0 : !!ref && (o.home || g).chars(o).toughness - o.damage <= pw(ref);
     // T326 (read/fight.js 'random_player', Strax): a player chosen at random as it resolves, then the reflexive trigger's target:
     // another creature that player controls (one must be chosen when there is one)
@@ -5989,6 +6008,15 @@ const OPS = {
     // T326 (Preacher, read/gain_control.js 'opp_choice'): "gain control of target creature of an opponent's choice they control": you
     // choose an opponent, who picks the target among their creatures as the ability goes on the stack (the AI opponent: its least
     // valuable; you choose the opponent whose best creature is most valuable)
+    if (rd.form === 'blockers') {   // t326 (The Wretched; read/gain_control.js): each creature blocking the source this combat
+      if (ctx.announcing) return false;
+      const s0 = ctx.src; if (!s0 || s0.zone !== 'battlefield') return false;
+      const k = (T.active || g).turnKey, blk = s0.blkWith && s0.blkWith.key === T.turnId() ? [...s0.blkWith.set] : [];
+      const os = blk.filter(o => o && o.zone === 'battlefield' && (o.home || g) !== g && o.blocking && o.blocking === k);
+      if (!os.length) { g.note(`    no creature is blocking ${s0.def.name}`); return false; }
+      let any = false; for (const o of os) { take(g, o); any = true; }
+      return any;
+    }
     if (rd.form === 'opp_choice') {
       const fits = o => !!o && o.zone === 'battlefield' && !o.phasedOut && (o.home || g) !== g && (o.home || g).isCreature(o) && legalTarget(g, o, ctx);
       const [o] = chosen(g, e, ctx, () => {
@@ -19123,7 +19151,7 @@ function gyReturn(g, e, ctx) {
       const lp = lastPick(ctx);
       // T313 (Heart-Shaped Herb): "You may sacrifice a creature. If you do, return that card …": the card the sacrifice just before put
       // into a graveyard (a borrowed creature's own card, in its owner's graveyard)
-      const sacd = !ctx.chosen && ctx.prevEff && ctx.prevEff.op === 'sacrifice_forced' && (ctx.sacrificedAll || []).length ? ctx.sacrificedAll.map(o => (o.zone === 'gone' && o.ownerCard ? o.ownerCard.card : o)) : null;
+      const sacd = !ctx.chosen && !rd.evtOnly /* T326 (Pitchstone Wall) */ && ctx.prevEff && ctx.prevEff.op === 'sacrifice_forced' && (ctx.sacrificedAll || []).length ? ctx.sacrificedAll.map(o => (o.zone === 'gone' && o.ownerCard ? o.ownerCard.card : o)) : null;
       let its = ctx.chosen ? [ctx.chosen] : sacd ? sacd : ctx.evt && ctx.evt.obj && ctx.evt.obj.zone !== 'gone' ? [ctx.evt.obj] : ctx.evt && ctx.evt.obj && ctx.evt.obj.ownerCard ? [ctx.evt.obj.ownerCard.card] : rd.form === 'chosen' ? [] : (ctx.discarded || []).length && !ctx.milled ? ctx.discarded.slice() : lp && lp.zone === 'graveyard' ? [lp] : [].concat(ctx.milled || ctx.last || []);
       // T326 (Hans Eriksson, Lurking Predators): "reveal the top card of your library. If it's a creature card, put it onto the
       // battlefield" (zone_from library): the card revealed, still on top of the library, not the event's
@@ -22790,7 +22818,7 @@ function runList0(g, list, ctx) {
     if (otax && otax.k === 'any_pay' && !ctx.announcing) {
       const tk = 'any|' + String(e.condition.text);
       let paid = ctx.taxOnce && ctx.taxOnce.has(tk) ? ctx.taxOnce.get(tk) : null;
-      if (paid == null) { const c = parseCost(otax.mana.toUpperCase()), n = c.generic + c.pips.length; paid = false;
+      if (paid == null) { const c = parseCost(otax.mana.toUpperCase()), n = c.generic + c.pips.length + (c.x ? c.x * Math.max(0, (ctx.x ?? (ctx.src && ctx.src.xPaid)) || 0) : 0); paid = false;   // (t326 Soul Strings: "{X}", the spell's X)
         for (const opp of g.livingOpps()) if (g.oppPays(opp, n, { kind: 'other', src: ctx.src, effect: e, by: g })) { paid = true; break; }
         (ctx.taxOnce = ctx.taxOnce || new Map()).set(tk, paid); }
       if (otax.pos ? !paid : paid) { ctx.prevDid = false; continue; }   // (t326 pos: "if any player pays", Rhystic Scrying)

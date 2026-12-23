@@ -33013,5 +33013,194 @@ row("Cornered Market with my Command Tower and Forest out: op can't play Command
   check('playing the Command Tower is refused; the Forest is played', op.bf.some(o => o.def.name === 'Forest') && !op.bf.some(o => o.def.name === 'Command Tower') && ct.zone === 'hand', [op.bf.map(o => o.def.name), ct.zone]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (t326 catalog slice 26759-28999, batch 112: The Wretched)
+console.log("The Wretched: at end of combat, gain control of all creatures blocking it for as long as you control it");
+row("The Wretched attacks, op's Hill Giant blocks: I control the Giant after combat; The Wretched destroyed: the Giant goes back", () => {
+  const H = mk({ me: ['The Wretched'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const w = H.put('me:The Wretched'); w.sick = false; H.put('op:Hill Giant'); H.settle();
+  H.turn('me', { attack: [['me:The Wretched', 'op']], blocks: { 'op:Hill Giant': 'me:The Wretched' } });
+  check('I control Hill Giant', g.bf.some(o => o.def.name === 'Hill Giant') && !op.bf.some(o => o.def.name === 'Hill Giant'), [g.bf.map(o => o.def.name), op.bf.map(o => o.def.name), H.log(/Wretched|Hill Giant|control/i, 8)]);
+  const wn = g.bf.find(o => o.def.name === 'The Wretched'); g.destroy(wn); g.sba(); H.settle();
+  check('Hill Giant back under op', op.bf.some(o => o.def.name === 'Hill Giant') && !g.bf.some(o => o.def.name === 'Hill Giant'), [g.bf.map(o => o.def.name), op.bf.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("The Wretched attacks unblocked: no control change", () => {
+  const H = mk({ me: ['The Wretched'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const w = H.put('me:The Wretched'); w.sick = false; const hg = H.put('op:Hill Giant'); hg.tapped = true; H.settle();
+  H.turn('me', { attack: [['me:The Wretched', 'op']] });
+  check('op still controls Hill Giant', op.bf.some(o => o.def.name === 'Hill Giant'), [op.bf.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 catalog slice 26759-28999, batch 113: Spoils of the Hunt)
+console.log("Spoils of the Hunt: +1/+0 per Treasure mana spent to cast it, then that creature deals damage equal to its power to an opponent's creature");
+const spoilsRow = (treasures, want) => () => {
+  const H = mk({ me: ['Spoils of the Hunt', 'Hill Giant', 'Forest x3'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const hg = H.put('me:Hill Giant'); const cw = H.put('op:Craw Wurm');
+  for (let i = 0; i < 3 - treasures; i++) H.put('me:Forest');
+  const TD = require('../engine2/sim/cards').tokenDef({ name: 'Treasure', types: 'Artifact — Treasure', predefined: true });
+  for (let i = 0; i < treasures; i++) g.createToken(TD); H.settle();
+  H.put('me:Spoils of the Hunt', 'hand'); H.cast('me:Spoils of the Hunt', { noMana: true, aim: ['me:Hill Giant', 'op:Craw Wurm'], keepTurn: true }); H.settle();
+  const c = g.chars(hg);
+  check('Hill Giant ' + (3 + treasures) + '/3', c.power === 3 + treasures, [c.power, c.toughness, hg.treasureMana, H.log(/Spoils|Treasure|Hill Giant/i, 8)]);
+  check(want ? 'Craw Wurm dies' : 'Craw Wurm survives with 3 damage', want ? cw.zone !== 'battlefield' : cw.zone === 'battlefield' && cw.damage === 3, [cw.zone, cw.damage, H.log(/Spoils|damage|Craw/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+};
+row("Spoils of the Hunt paid with Forest + 2 Treasures: Hill Giant 5/3 deals 5 to Craw Wurm (dies)", spoilsRow(2, true));
+row("Spoils of the Hunt paid with 3 Forests: Hill Giant 3/3 deals 3 to Craw Wurm (survives)", spoilsRow(0, false));
+// (t326 catalog slice 26759-28999, batch 113: Goblin War Cry, Graceful Antelope)
+console.log("Goblin War Cry: target opponent chooses a creature they control; their other creatures can't block this turn");
+row("Goblin War Cry on op with Hill Giant + Craw Wurm: exactly one of them can still block", () => {
+  const H = mk({ me: ['Goblin War Cry', 'Gray Ogre'], op: ['Hill Giant', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const ogre = H.put('me:Gray Ogre'); ogre.sick = false; const hg = H.put('op:Hill Giant'); const cw = H.put('op:Craw Wurm'); H.settle();
+  check('both can block before', !!H.t.canBlock(op, hg, g, ogre) && !!H.t.canBlock(op, cw, g, ogre));
+  H.cast('me:Goblin War Cry', { aim: 'player:op', keepTurn: true }); H.settle();
+  const n = [hg, cw].filter(o => !op.hasKw(o, 'cant_block')).length;
+  check('exactly one can block', n === 1, [n, H.log(/War Cry|block|choose/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Graceful Antelope: combat damage to a player -> you may have target land become a Plains until it leaves");
+row("Graceful Antelope hits op: op's Forest becomes a Plains; Antelope dies: Forest is a Forest again", () => {
+  const H = mk({ me: ['Graceful Antelope'], op: ['Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const a = H.put('me:Graceful Antelope'); a.sick = false; const f = H.put('op:Forest'); H.settle();
+  H.turn('me', { attack: [['me:Graceful Antelope', 'op']] });
+  const F = require('../engine2/sim/filter.js'); const subs = () => ['plains', 'forest'].filter(x => F.hasSub(op, f, x));
+  check('Forest is a Plains', subs().includes('plains') && !subs().includes('forest'), [subs(), H.log(/Antelope|Plains|Forest/i, 8)]);
+  const an = g.bf.find(o => o.def.name === 'Graceful Antelope'); g.destroy(an); g.sba(); H.settle();
+  check('Forest back', subs().includes('forest') && !subs().includes('plains'), [subs()]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 catalog slice 26759-28999, batch 114: Rogue Skycaptain, Unmoored Ego)
+console.log("Rogue Skycaptain: upkeep wage counter; pay {2} per wage counter or remove them and an opponent gains control of it");
+row("Rogue Skycaptain, two upkeeps with mana: pays, keeps it with 2 wage counters", () => {
+  const H = mk({ me: ['Rogue Skycaptain', 'Mountain', 'Mountain', 'Mountain', 'Mountain'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); g.pilot.playLand = () => null; const r = H.put('me:Rogue Skycaptain'); for (let i = 0; i < 4; i++) H.put('me:Mountain'); H.settle();
+  H.turn('me', {}); H.turn('op', {}); H.turn('op2', {}); H.turn('me', {});
+  check('I still control it', g.bf.includes(r), [g.bf.map(o => o.def.name), H.log(/Skycaptain|wage|pay/i, 10)]);
+  check('2 wage counters', (r.counters && r.counters.wage) === 2, [r.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Rogue Skycaptain with no mana: wage counters removed, an opponent gains control", () => {
+  const H = mk({ me: ['Rogue Skycaptain'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); g.pilot.playLand = () => null; const r = H.put('me:Rogue Skycaptain'); H.settle();
+  H.turn('me', {});
+  const who = [op, op2].find(x => x.bf.some(o => o.def.name === 'Rogue Skycaptain'));
+  check('an opponent controls it', !!who && !g.bf.some(o => o.def.name === 'Rogue Skycaptain'), [g.bf.map(o => o.def.name), H.log(/Skycaptain|wage|control/i, 10)]);
+  const rr = who && who.bf.find(o => o.def.name === 'Rogue Skycaptain');
+  check('no wage counters', rr && !(rr.counters && rr.counters.wage), [rr && rr.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Unmoored Ego: choose a name; exile up to four with that name from target opponent's graveyard, hand, library; they draw per hand card exiled");
+row("Unmoored Ego on op with Lightning Bolt x2 in hand, one in graveyard, one in library: all four exiled, op draws two", () => {
+  const H = mk({ me: ['Unmoored Ego'], op: ['Lightning Bolt', 'Lightning Bolt', 'Lightning Bolt', 'Lightning Bolt', 'Island', 'Island', 'Island', 'Island', 'Island'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), Y = op.you;
+  for (const c of [...Y.hand]) op.move(c, 'library');
+  const b = Y.library.filter(x => x.def.name === 'Lightning Bolt');
+  op.move(b[0], 'hand'); op.move(b[1], 'hand'); op.move(b[2], 'graveyard'); op.move(Y.library.find(x => x.def.name === 'Island'), 'hand');
+  H.cast('me:Unmoored Ego', { aim: 'player:op', keepTurn: true }); H.settle();
+  const left = [...Y.hand, ...Y.graveyard, ...Y.library].filter(c => c.def.name === 'Lightning Bolt').length;
+  check('no Bolts left in op hand/graveyard/library', left === 0, [left, H.log(/Ego|Bolt|exile|draw|name/i, 10)]);
+  check('op hand: Island + 2 drawn = 3', Y.hand.length === 3, [Y.hand.map(c => c.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 catalog slice 26759-28999, batch 115: Wei Assassins)
+console.log("Wei Assassins: ETB, target opponent chooses a creature they control; destroy that creature");
+row("Wei Assassins enters, op has Hill Giant + Llanowar Elves: op chooses one, it is destroyed; op2's creature untouched", () => {
+  const H = mk({ me: ['Wei Assassins'], op: ['Hill Giant', 'Llanowar Elves'], op2: ['Craw Wurm'] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2'); H.put('op:Hill Giant'); H.put('op:Llanowar Elves'); H.put('op2:Craw Wurm'); H.settle();
+  H.cast('me:Wei Assassins', { aim: 'player:op', keepTurn: true }); H.settle();
+  const left = op.bf.filter(o => op.isCreature(o)).length + op2.bf.filter(o => op2.isCreature(o)).length;
+  check('one op creature destroyed', op.bf.filter(o => op.isCreature(o)).length === 1 && op.you.graveyard.length === 1, [op.bf.map(o => o.def.name), op.you.graveyard.map(c => c.def.name), H.log(/Wei|chooses|destroy/i, 8)]);
+  check("op2's Craw Wurm untouched", op2.bf.some(o => o.def.name === 'Craw Wurm'), [left]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Wei Assassins enters, op has no creatures, op2 has Craw Wurm: the Wurm goes", () => {
+  const H = mk({ me: ['Wei Assassins'], op: [], op2: ['Craw Wurm'] }, { ai: true, cards });
+  const g = H.G('me'), op2 = H.G('op2'); H.put('op2:Craw Wurm'); H.settle();
+  H.cast('me:Wei Assassins', { keepTurn: true }); H.settle();
+  check('Craw Wurm destroyed', !op2.bf.some(o => o.def.name === 'Craw Wurm') && op2.you.graveyard.some(c => c.def.name === 'Craw Wurm'), [op2.bf.map(o => o.def.name), H.log(/Wei|chooses|destroy/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 catalog slice 26759-28999, batch 116: Rivals' Duel)
+console.log("Rivals' Duel: two target creatures that share no creature types fight each other");
+row("Rivals' Duel: my Craw Wurm (Wurm) fights op's Hill Giant (Giant): the Giant dies", () => {
+  const H = mk({ me: ["Rivals' Duel", 'Craw Wurm'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Craw Wurm'); H.put('op:Hill Giant'); H.settle();
+  H.cast("me:Rivals' Duel", { keepTurn: true }); H.settle();
+  const cw = g.bf.find(o => o.def.name === 'Craw Wurm');
+  check('Hill Giant died', !op.bf.some(o => o.def.name === 'Hill Giant'), [op.bf.map(o => o.def.name), H.log(/Duel|fight|damage/i, 8)]);
+  check('Craw Wurm has 3 damage', cw && cw.damage === 3, [cw && cw.damage]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Rivals' Duel: my Hill Giant vs op's Hill Giant only (both Giants): no legal pair, nothing fights", () => {
+  const H = mk({ me: ["Rivals' Duel", 'Hill Giant'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Hill Giant'); H.put('op:Hill Giant'); H.settle();
+  H.cast("me:Rivals' Duel", { keepTurn: true }); H.settle();
+  const dmg = [...g.bf, ...op.bf].filter(o => o.def.name === 'Hill Giant').map(o => o.damage || 0);
+  check('no damage dealt', dmg.length === 2 && dmg.every(d => d === 0), [dmg, H.log(/Duel|fight|damage/i, 8)]);
+});
+// (t326 catalog slice 26759-28999, batch 117: Contempt)
+console.log("Contempt: when enchanted creature attacks, return it and this Aura to their owners' hands at end of combat");
+row("Contempt on op's Hill Giant; op attacks me with it: at end of combat, the Giant to op's hand, Contempt to mine", () => {
+  const H = mk({ me: ['Contempt'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const hg = H.put('op:Hill Giant'); hg.sick = false; H.settle();
+  H.cast('me:Contempt', { aim: 'op:Hill Giant', keepTurn: true }); H.settle();
+  check('Contempt on the Giant', g.bf.some(o => o.def.name === 'Contempt' && o.attachedTo === hg), [g.bf.map(o => o.def.name)]);
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] });
+  check("Hill Giant in op's hand", op.you.hand.some(c => c.def.name === 'Hill Giant') && !op.bf.some(o => o.def.name === 'Hill Giant'), [op.bf.map(o => o.def.name), H.log(/Contempt|Hill Giant|returns/i, 8)]);
+  check('Contempt in my hand', g.you.hand.some(c => c.def.name === 'Contempt'), [g.you.hand.map(c => c.def.name), g.you.graveyard.map(c => c.def.name)]);
+  check('I took 3', g.you.life === 37, [g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 catalog slice 26759-28999, batch 118: Pitchstone Wall)
+console.log("Pitchstone Wall: whenever you discard a card, you may sacrifice it; if you do, return the discarded card to your hand");
+row("Pitchstone Wall: I discard Craw Wurm (Mind Rot from op): Wall sacrificed, Craw Wurm back in hand", () => {
+  const H = mk({ me: ['Pitchstone Wall', 'Craw Wurm', 'Island'], op: ['Mind Rot'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Pitchstone Wall'); H.settle();
+  for (const n of ['Craw Wurm', 'Island']) { const c = H.find('me:' + n); if (c.zone !== 'hand') g.move(c, 'hand'); }
+  g.pilot.chooseMay = () => true;
+  H.cast('op:Mind Rot', { aim: 'player:me', keepTurn: true }); H.settle();
+  check('Wall sacrificed', !g.bf.some(o => o.def.name === 'Pitchstone Wall') && g.you.graveyard.some(c => c.def.name === 'Pitchstone Wall'), [g.bf.map(o => o.def.name), H.log(/Pitchstone|discard|return/i, 10)]);
+  check('a discarded card returned to hand', g.you.hand.length >= 1, [g.you.hand.map(c => c.def.name), g.you.graveyard.map(c => c.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 catalog slice 26759-28999, batch 119: Three Wishes)
+console.log("Three Wishes: exile top three face down; you may play them until your next turn; at your next upkeep the rest go to your graveyard");
+row("Three Wishes: three exiled; I play none; at my next upkeep all three go to my graveyard", () => {
+  const H = mk({ me: ['Three Wishes', 'Craw Wurm', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); g.pilot.playLand = () => null;
+  const top = ['Craw Wurm', 'Hill Giant', 'Gray Ogre'].map(n => H.find('me:' + n)); for (const c of top) { if (c.zone !== 'library') g.move(c, 'library'); g.you.library.splice(g.you.library.indexOf(c), 1); g.you.library.unshift(c); }
+  H.cast('me:Three Wishes', { keepTurn: true }); H.settle();
+  check('three in exile', top.every(c => c.zone === 'exile'), [top.map(c => c.zone), H.log(/Wishes|exile/i, 8)]);
+  H.turn('op', {}); H.turn('op2', {}); H.turn('me', {});
+  check('all three in graveyard', top.every(c => c.zone === 'graveyard'), [top.map(c => c.zone), H.log(/Wishes|graveyard|exile/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Three Wishes: I cast Gray Ogre from exile; at my next upkeep only the other two go to the graveyard", () => {
+  const H = mk({ me: ['Three Wishes', 'Craw Wurm', 'Hill Giant', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); g.pilot.playLand = () => null;
+  const top = ['Craw Wurm', 'Hill Giant', 'Gray Ogre'].map(n => H.find('me:' + n)); for (const c of top) { if (c.zone !== 'library') g.move(c, 'library'); g.you.library.splice(g.you.library.indexOf(c), 1); g.you.library.unshift(c); }
+  H.cast('me:Three Wishes', { keepTurn: true }); H.settle();
+  H.cast('me:Gray Ogre', { keepTurn: true }); H.settle();
+  check('Gray Ogre on the battlefield', g.bf.some(o => o.def.name === 'Gray Ogre'), [g.bf.map(o => o.def.name), top.map(c => c.zone), H.log(/Ogre|Wishes/i, 6)]);
+  H.turn('op', {}); H.turn('op2', {}); H.turn('me', {});
+  check('Wurm and Giant in graveyard, Ogre still out', top[0].zone === 'graveyard' && top[1].zone === 'graveyard' && g.bf.some(o => o.def.name === 'Gray Ogre'), [top.map(c => c.zone)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 catalog slice 26759-28999, batch 120: Soul Strings)
+console.log("Soul Strings: return two target creature cards from your graveyard to your hand unless any player pays {X}");
+row("Soul Strings X=3, op has no untapped mana: Hill Giant and Craw Wurm come back to my hand", () => {
+  const H = mk({ me: ['Soul Strings', 'Hill Giant', 'Craw Wurm'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); for (const n of ['Hill Giant', 'Craw Wurm']) g.move(H.find('me:' + n), 'graveyard');
+  H.cast('me:Soul Strings', { x: 3, pool: ['B', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  check('both in hand', ['Hill Giant', 'Craw Wurm'].every(n => g.you.hand.some(c => c.def.name === n)), [g.you.hand.map(c => c.def.name), H.log(/Soul Strings|pays|hand/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Soul Strings X=1, op has an untapped Island: op pays {1}; nothing returns", () => {
+  const H = mk({ me: ['Soul Strings', 'Hill Giant', 'Craw Wurm'], op: ['Island'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('op:Island'); for (const n of ['Hill Giant', 'Craw Wurm']) g.move(H.find('me:' + n), 'graveyard');
+  H.cast('me:Soul Strings', { x: 1, pool: ['B', 'C'], keepTurn: true }); H.settle();
+  check('both still in graveyard', ['Hill Giant', 'Craw Wurm'].every(n => g.you.graveyard.some(c => c.def.name === n)), [g.you.hand.map(c => c.def.name), H.log(/Soul Strings|pays|hand/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
