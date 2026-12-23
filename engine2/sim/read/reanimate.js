@@ -725,6 +725,8 @@ function classify(e, rd, w, at, def, a) {
   // ── forms decided by what the sentence refers to ──
   if (ft === 'enchanted creature card') { rd.form = 'aura'; rd.from = 'any'; rd.control = 'you'; if (/\b(?:on)?to the battlefield tapped\b/.test(w)) rd.tapped = true; return; }   // T111: Dance of the Dead's "onto the battlefield tapped"
   if (e.zone_from === 'exile' && /\bcards they exiled this way\b/.test(w)) { rd.form = 'each_exiled'; return; }
+  // t326 (Sengir Nosferatu's Bat, cards.js tokenAbilities): "return an exiled card named <name> to the battlefield under its owner's control" (effects.js)
+  { const nm = e.zone_from === 'exile' && /^return an exiled card named (.+?) to the battlefield under its owner'?s control$/.exec(w); if (nm) { rd.form = 'named_exile'; rd.named = nm[1]; rd.from = 'any'; return; } }
   if (/^the top creature card of your graveyard$/.test(ft) || /\bthe top creature card of your graveyard\b/.test(w)) { rd.form = 'top'; eatSimple(rd, w); return; }
   // T326 (Bone Dancer): "you may put the top creature card of defending player's graveyard onto the battlefield under your control" (effects.js 'top' topOf)
   if (/^(?:you may )?put the top creature card of defending player'?s graveyard onto the battlefield under your control$/.test(w)) { rd.form = 'top'; rd.topOf = 'defending'; rd.control = 'you'; rd.from = 'any'; return; }

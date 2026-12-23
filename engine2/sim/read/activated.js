@@ -237,7 +237,7 @@ function costPart(p, selfName) {
   if (/^pay 1 life for each card in your hand$/.test(s)) return { k: 'life_hand' };
   // c5c34c (Skeleton Scavengers): "Pay {1} for each +1/+1 counter on this creature": generic mana per counter on it now (Game#activatable)
   { const m = /^pay \{(\d+)\} for each ([+\-]\d+\/[+\-]\d+|[a-z]+) counter on this creature$/.exec(s); if (m) return { k: 'mana_per_counter', n: +m[1], kind: m[2] }; }
-  if ((m = /^x is the number of ([a-z+\/0-9-]+) counters on (?:this (?:artifact|creature|enchantment|permanent)|~)$/.exec(s))) return { k: 'x_self_ctr', kind: m[1] };   // c5c34c (Voodoo Doll): X is set by its counters, not chosen (Game#activatable xSelfCtr)
+  if ((m = /^x is the number of ([a-z+\/0-9-]+) counters on (?:this (?:aura|artifact|creature|enchantment|permanent)|~)$/.exec(s))) return { k: 'x_self_ctr', kind: m[1] };   // c5c34c (Voodoo Doll): X is set by its counters, not chosen (Game#activatable xSelfCtr)   // (t326 Chromatic Armor: this Aura)
   if (/^x is the number of cards in an opponent'?s hand$/.test(s)) return { k: 'x_opp_hand' };   // c5c34c (Bargaining Table): X is set, not chosen; the opponent is chosen (Game#activatable)   // c5c34c (Hand of Vecna's equip): the hand counted as it is paid (Game#activatable)
   if ((m = /^sacrifice x ([a-z]+?)s$/.exec(s))) return { k: 'sac_x', kind: m[1] };
   if ((m = new RegExp('^sacrifice ' + N + ' (.+)$').exec(s)) && num(m[1]) > 1) { const f = filterWords(m[2]); if (!f || f.kw) return null; return { k: 'sac_n', n: num(m[1]), f }; }
@@ -258,6 +258,8 @@ function costPart(p, selfName) {
   // Tapping other permanents you control as a cost (no summoning sickness for them: 302.6 applies only to {T}/{Q}).
   if ((m = /^tap (an untapped|another untapped|another) (creature) you control$/.exec(s))) return { k: 'tap_others', n: 1, another: true, f: filterWords('creature'), station: false };
   // trip3 (Karn, Living Legacy's emblem): "Tap an untapped artifact you control": any untapped artifact of yours (302.6: not {T}, so no summoning sickness)
+  // T326 (Impelled Giant): "Tap an untapped red creature you control other than this creature" (its power: amount.js tappedStat)
+  if ((m = /^tap an untapped (white|blue|black|red|green) creature you control other than (?:this creature|~)$/.exec(s))) return { k: 'tap_others', n: 1, another: true, f: filterWords(m[1] + ' creature'), station: false };
   if (/^tap an untapped artifact you control$/.test(s)) return { k: 'tap_others', n: 1, another: false, f: filterWords('artifact'), station: false };
   // T326 (Radiant, Serra Archangel): "Tap another untapped creature you control with flying": the same, of those with the keyword (fits f.kw)
   if ((m = /^tap (an|another) untapped creature you control with (flying|haste|defender)$/.exec(s))) return { k: 'tap_others', n: 1, another: m[1] === 'another', f: filterWords('creature with ' + m[2]) };

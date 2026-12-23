@@ -91,7 +91,8 @@ function durationOf(c, whole, a, def, e) {
   if ((m = /\bfor as long as (?:it|that (?:creature|land|permanent|artifact)) has an? ([a-z0-9+\-/]+) counter on it\b/.exec(c + ' ' + whole))) return { k: 'while_counter', kind: m[1] };
   if (/\bfor as long as (?:this [a-z]+|~) remains on the battlefield\b/.test(c + ' ' + whole) || /\bfor as long as you control (?:this [a-z]+|~)(?!\w)/.test(c + ' ' + whole)) return { k: 'while_src' };
   if (/\buntil (?:this [a-z]+|~) leaves the battlefield\b/.test(c + ' ' + whole)) return { k: 'while_src' };   // c5c34c (Gaea's Liege: "Target land becomes a Forest until this creature leaves the battlefield", 610.3-like: the source's stay)
-  if (/\bfor as long as (?:this [a-z]+|~) remains tapped\b/.test(c + ' ' + whole)) return { k: 'while_tapped' };   // T326 (Immovable Rod): ends when the source untaps or leaves (611.2b; layers.js live)
+  if (/\bfor as long as (?:this [a-z]+|~) remains tapped\b/.test(c + ' ' + whole)) return { k: 'while_tapped' };
+  if (/\buntil a player casts a creature spell\b/.test(c + ' ' + whole)) return { k: 'until_cr_cast' };   // t326 (Soul Sculptor): ends when any player casts a creature spell (layers.js live)   // T326 (Immovable Rod): ends when the source untaps or leaves (611.2b; layers.js live)
   if (/\bfor as long as\b/.test(c)) return null;
   if (/\b(this turn|until)\b/.test(c)) return null;
   const perm = def && (def.isPermanent || def.isEmblem || (def.types && ['artifact', 'creature', 'enchantment', 'land', 'planeswalker', 'battle'].some(t => def.types.has(t))));
@@ -804,7 +805,7 @@ function readAbility(a, def) {
       // T181: the quoted mana ability the shape itself gives ('... loses all land types and abilities and has "{T}: Add {C}."',
       // Ultima: sp.mana), filed beside it as a grant_ability with those words: the shape's (layers.js), not a second grant
       if ((r.sp.mana || []).length) for (const x of sibs) if (x !== e && x.op === 'grant_ability' && !x.rdBy && new RegExp('^\\{t\\}: add ' + r.sp.mana.map(u => '\\{' + u.toLowerCase() + '\\}').join('') + '\\.?$').test(lc(x.text).trim())) { try { Object.defineProperty(x, 'rdBy', { value: 'change_type', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ } }
-      put(e, Object.assign({ form: 'shape', scope: r.scope, dur: r.dur, sp: r.sp, _t: T }, e.condition && (unl || r.dur.k === 'while_counter' || (r.dur.k === 'while_tapped' && /^for as long as .+ remains tapped$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, ''))) || (r.dur.k === 'while_src' && /^for as long as (?:you control (?:this [a-z]+|~)|(?:this [a-z]+|~) remains on the battlefield)$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, '')))) ? { condRead: true } : {})); done = true; break;   // (e2: the condition is the duration, Welcome to . . .)
+      put(e, Object.assign({ form: 'shape', scope: r.scope, dur: r.dur, sp: r.sp, _t: T }, e.condition && (unl || r.dur.k === 'while_counter' || (r.dur.k === 'while_tapped' && /^for as long as .+ remains tapped$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, ''))) || (r.dur.k === 'until_cr_cast' && /^until a player casts a creature spell$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, ''))) || (r.dur.k === 'while_src' && /^for as long as (?:you control (?:this [a-z]+|~)|(?:this [a-z]+|~) remains on the battlefield)$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, '')))) ? { condRead: true } : {})); done = true; break;   // (e2: the condition is the duration, Welcome to . . .)
     }
     if (!done && byWhole) { put(e, { form: 'by', by: byWhole[1], _t: T }); continue; }
     if (!done) put(e, { unread: (firstWords || e.text || a.text || '').slice(0, 120), _t: T });

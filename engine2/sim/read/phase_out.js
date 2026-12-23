@@ -95,6 +95,8 @@ function readWords(e, s, def, a) {
   // this creature that weren't chosen this way phase out.": every permanent but this one and those the choice kept (effects.js
   // phase_out 'unchosen': ctx.keptChosen, read/choose.js keep_n); "Permanents can't phase in" is its static (Game#phaseIn)
   if (/^all permanents other than (?:this creature|~) that weren'?t chosen this way phase out$/.test(body) && /\beach player chooses up to (?:one|two|three|four|five) permanents they control\b/.test(at)) return { what: 'unchosen' };
+  // T326 (Time and Tide): "Simultaneously, all phased-out creatures phase in and all creatures with phasing phase out." (effects.js phase_out 'swap')
+  if (/^simultaneously, all phased-out creatures phase in and all creatures with phasing phase out$/.test(s.trim().replace(/\.$/, ''))) return Object.assign(rd, { what: 'swap', ownQual: true });
   if (!untapThose && !afterNext) for (const re of UNREAD) if (re.test(body)) return { unread: s };
   // e2 (The Phasing of Zhalfir): "Another target nonland permanent phases out. It can't phase in for as long as you control this
   // Saga.": it stays phased out while this permanent's controller keeps it on the battlefield (rd.until 'source_held': Game#untapPhasing

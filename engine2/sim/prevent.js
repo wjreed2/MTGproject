@@ -83,7 +83,7 @@ function condOk(sh) {
 /** Is the recipient (rec.obj a permanent, rec.pl a player's game) one this shield protects? */
 function toFits(g, sh, rec) {
   const t = sh.rd.to, h = sh.h, o = rec.obj, pl = rec.pl;
-  if (sh.temp && (t.k === 'target' || t.k === 'that' || t.k === 'those' || t.k === 'divided' || t.k === 'self' || t.k === 'host')) return o ? o === sh.toObj : !!pl && pl === sh.toPl;
+  if (sh.temp && (t.k === 'target' || t.k === 'that' || t.k === 'those' || t.k === 'divided' || t.k === 'self' || t.k === 'host' || t.k === 'all_each')) return o ? o === sh.toObj : !!pl && pl === sh.toPl;
   switch (t.k) {
     case 'any': return true;
     case 'you': return !!pl && pl === h;
@@ -239,6 +239,12 @@ function rider(g, sh, take, src, rec) {
   if (t.k === 'remove_counter') { if (o && o.zone === 'battlefield' && o.counters && o.counters[t.kind] > 0) { const had = o.counters[t.kind]; o.counters[t.kind] = Math.max(0, had - n); const gone = had - o.counters[t.kind]; ctlOf(g, o).dirty(); g.note(`    ${o.def.name} loses ${n === 1 ? 'a' : n} ${t.kind} counter${n === 1 ? '' : 's'}`);
     // e2 (Bloatfly Swarm): then each player gets a rad counter for each counter removed this way
     if (t.radEach && gone > 0) { const c = ctlOf(g, o); for (const p of c.table ? c.table.games.filter(x => !x.eliminated) : [c]) p.givePlayerCounter('rad', gone, { by: c }); } } }
+  else if (t.k === 'put_counter' && t.later === 'end') {   // t326 (Scars of the Veteran): the total prevented, put on that creature at the beginning of the next end step
+    const on = rec.obj || sh.toObj; if (!on || (t.ifCreature && !ctlOf(g, on).isCreature(on))) return;
+    sh.laterN = (sh.laterN || 0) + n;
+    if (!sh.laterSet) { sh.laterSet = true; const mv = on.moves || 0, T = g.table, at = (T && T.active) || h;
+      at.endStep.push(h.delayed(() => { if (on.zone !== 'battlefield' || (on.moves || 0) !== mv || !(sh.laterN > 0)) return; ctlOf(g, on).addCounter(on, t.kind, sh.laterN); h.note(`    ${sh.laterN} ${t.kind} counter${sh.laterN > 1 ? 's' : ''} on ${on.def.name}`); }, sh.obj, 'put the counters at the beginning of the next end step')); }
+  }
   else if (t.k === 'put_counter') { const on = t.on === 'that' ? (rec.obj || sh.toObj) : o; if (on && on.zone === 'battlefield') ctlOf(g, on).addCounter(on, t.kind, n); }
   else if (t.k === 'draw_half_both') {   // trip3 (Sokrates, Athenian Teacher): the source's controller and the player it would have dealt the damage to each draw half, rounded down
     const k = Math.floor(take / 2); if (!(k > 0)) return;
@@ -343,6 +349,7 @@ function apply(g, n, src, rec, info) {
   if (!all.length) return n;
   // a new event starts with no shield applied; redirected damage carries the set of the event it came from
   const done = peek ? new Set() : info.redirected && info.pvApplied ? info.pvApplied : (info.pvApplied = new Set());
+  if (rec.obj && g.table && rec.obj.unprevKey != null && rec.obj.unprevKey === g.table.turnId()) { info.noPrevent = true; info.noRedirect = true; }   // T326 (Whippoorwill: "can't be prevented or dealt instead to another permanent or player")
   const unprev = !!info.noPrevent || !!(g.table && g.table.unpreventable(src && src.home, combat, src));
   const cands = all.filter(sh => !done.has(sh) && fits(g, sh, src, rec, combat, n) && (!unprev || sh.rd.redirect || sh.rd.mirror || (sh.rd.then && sh.rd.then.n === 1)) && !(info.noRedirect && sh.rd.redirect));   // (e3 noRedirect: Lava Burst's damage to a creature)
   const affected = rec.obj ? ctlOf(g, rec.obj) : rec.pl;
@@ -395,6 +402,7 @@ function apply(g, n, src, rec, info) {
  */
 function full(g, src, rec, combat) {
   if (g.table && g.table.unpreventable(src && src.home, combat, src)) return false;
+  if (rec && rec.obj && g.table && rec.obj.unprevKey != null && rec.obj.unprevKey === g.table.turnId()) return false;   // T326 (Whippoorwill)
   for (const sh of temp(g).concat(standing(g))) {
     const rd = sh.rd;
     if (rd.pool || rd.once || rd.redirect || rd.then || rd.amount !== 'all' || sh.amt != null) continue;

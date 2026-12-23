@@ -129,7 +129,10 @@ function read(e, a, def, clause) {
   const key = s + '|' + ((def && def.name) || '') + (monX ? '|monX' : '');
   if (e.rd && e.rd.key === key) return e.rd;
   // T60: "When this creature becomes monstrous, goad up to X target …" on a card with Monstrosity X: X is the monstrosity X
-  const rd = (s ? readWords(s, monX) : fieldsOnly(e, a)) || { unread: s || lc(a && a.text) || '(no words)' };
+  // t326 (Galvanizing Tenor): "…, where x is the number of opponents you attacked this turn": X counted as it resolves (effects.js goad n 'opps_attacked')
+  let oppsX = false; { const bx = /, where x is the number of opponents you attacked this turn$/; if (bx.test(s)) { s = s.replace(bx, ''); oppsX = true; } }
+  const rd = (s ? readWords(s, monX || oppsX) : fieldsOnly(e, a)) || { unread: s || lc(a && a.text) || '(no words)' };
+  if (oppsX && rd.n === 'x') rd.n = 'opps_attacked';
   rd.key = key;
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
   return rd;

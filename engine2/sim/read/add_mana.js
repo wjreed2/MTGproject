@@ -122,6 +122,7 @@ function read(e, words) {
   // e3e415 (Pale Moon): "Until end of turn, if a player taps a nonbasic land for mana, it produces colorless mana instead of any other type.":
   // the spell's turn-long replacement (read/replacement.js nonbasic_c_turn; Game#sources), it adds nothing itself
   if (!m && /^it produces colorless mana instead of any other type\.?$/.test(w.trim()) && /^until end of turn, if a player taps a nonbasic land for mana, it produces colorless mana instead of any other type\.?$/.test(lc(words).trim())) { rd.colours = 'by'; rd.by = 'replacement'; return rd; }
+  if (!m && /^(?:(?:and )?[a-z]+ produce \{[wubrgc]\}(?:, )?)+ instead of any other type\.?$/.test(w)) { rd.colours = 'by'; rd.by = 'restriction'; return rd; }   // t326 (Reality Twist): the table lock's (read/restriction.js land_mana subMap)
   // e3e415 (Deep Water): "Until end of turn, if you tap a land you control for mana, it produces {U} instead of any other type.": a
   // replacement of this turn's land mana of yours (effects.js add_mana 'land_turn', Game#sources landTypeTurn), no mana added now
   { const lm = /^it produces \{([wubrgc])\} instead of any other type\.?$/.exec(w.trim());

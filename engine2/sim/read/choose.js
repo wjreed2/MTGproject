@@ -118,6 +118,9 @@ function enterChoices(def) {
   // e3 (Null Chamber): "As ~ enters, you and an opponent each choose a card name other than a basic land card name.": two names,
   // one each (Game#_entered pair: obj.chosenNames; the opponent's pilot names one of ours)
   for (const line of String(def.text || '').split('\n')) if (/^as [a-z0-9 ,'~-]+? enters, you and an opponent each choose a card name other than a basic land card name\.?$/.test(lc(line).trim())) out.push({ kind: 'card_name', notBasicLand: true, pair: true });
+  // T326 (Grifter's Blade): "As this Equipment enters, choose a creature you control it could be attached to. If you do, it enters attached
+  // to that creature.": one of its controller's creatures, attached as it enters (Game#_entered attach_host)
+  for (const line of String(def.text || '').split('\n')) if (/^as this equipment enters, choose a creature you control it could be attached to\. if you do, it enters attached to that creature\.?$/.test(lc(line).trim())) { out.push({ kind: 'attach_host' }); Object.defineProperty(def, 'rdChoose', { value: out, writable: true, configurable: true, enumerable: false }); return out; }
   for (const l of enterLines(def)) {
     if (/\byou and an opponent each choose a card name other than a basic land card name\b/.test(lc(l))) continue;   // (e3 Null Chamber: above)
     const m = ENTERS.exec(l);
@@ -235,6 +238,8 @@ function readWords(w, e, a, def) {
     return ch.length && !ch.some(c => c.unread) ? { form: 'enters' } : { unread: (ch.find(c => c.unread) || {}).unread || at || '(no words)' };
   }
   if (e.choice === 'basic_land_type' && /\bbasic land type of your choice\b/.test(at)) return { form: 'value', kind: 'basic_land_type' };
+  if (e.choice === 'color' && /^\{x\}: put an? [a-z]+ counter on this aura and choose a colou?r\. x is the number of [a-z]+ counters on this aura\.?$/.test(at)) return { form: 'value', kind: 'color', last: true };   // t326 (Chromatic Armor): a new colour, the last chosen
+  if (e.choice === 'creature_type' && /(?:^|: )creatures of the creature type of your choice attack this turn if able\.?$/.test(at)) return { form: 'value', kind: 'creature_type', harm: true };   // t326 (Walking Desecration)
   // T11: "You can have a Background as a second commander." (choose a background's reminder, 702.124k): deck building, nothing in play
   if (/^you can have a background as a second commander$/.test(t)) return { form: 'deck' };
   if (/^(?:(?:~|[a-z0-9][a-z0-9 ,'-]*) )?can be your commander$/.test(t) && /\bcan be your commander\.?$/.test(at)) return { form: 'deck' };   // c5c34c (Ashaya's Enduring Bond: "~ can be your commander", a deck-building rule filed as a choice)
@@ -304,7 +309,7 @@ function readWords(w, e, a, def) {
   // pilot or the person). Only when that change is read whole: a scope with words of its own ("any number of target creatures")
   // stays unread here.
   // (e3 Shyft: "you may have this creature become the color or colors of your choice": one colour, as Prismatic Lace, read/change_type.js)
-  if ((/\bbecomes? the (?:colou?r|creature type) of your choice\b/.test(t || at) || (/^the colou?r or colou?rs of your choice$/.test(t) && /\bbecome the colou?r or colou?rs of your choice\b/.test(at))) && a && Array.isArray(a.effects)) {
+  if ((/\bbecomes? the (?:colou?r|creature type) of your choice\b/.test(t || at) || (/^the colou?r or colou?rs of your choice$/.test(t) && /\bbecomes? the colou?r or colou?rs of your choice\b/.test(at))) && a && Array.isArray(a.effects)) {
     const sib = a.effects.find(x => x && x.op === 'change_type' && x.rd && !x.rd.unread && x.rd.sp && (x.rd.sp.chosenC === 'pick' || x.rd.sp.chosen === 'pick'));
     const kindOk = sib && (/creature type/.test(t || at) ? sib.rd.sp.chosen === 'pick' : sib.rd.sp.chosenC === 'pick');
     if (kindOk && !(sib.rd.scope && sib.rd.scope.filter && sib.rd.scope.filter.text)) return { form: 'by', by: 'change_type' };
@@ -313,6 +318,9 @@ function readWords(w, e, a, def) {
   // the choice (read/grant_keyword.js form 'choice': effects.js asks the pilot or the person); this restates it
   if ((m0 => m0 && a && Array.isArray(a.effects) && a.effects.some(x => x && x.op === 'grant_keyword' && (x.rd || require('./grant_keyword').read(x, a, def)) && x.rd.form === 'choice' && !x.rd.unread && x.rd.choice.length === m0[1].split(/,? or |, /).length && m0[1].split(/,? or |, /).every(k => x.rd.choice.some(c => c.kw === k.trim()))))(/^your choice of ([a-z, ]+?)\.?$/.exec(t))) return { form: 'by', by: 'grant_keyword' };
   // T326 (Coin of Fate): "An opponent chooses one of the exiled cards." the reanimate's choice (read/reanimate.js coin_split)
+  // T326 (Arcum's Whistle): "Choose target non-Wall creature the active player has controlled continuously since the beginning of the turn.": the
+  // target the rest acts on (effects.js choose 'active_pick'; the pay-or branch, read/branch.js opp_tax per 'pick_mv')
+  if (/^choose target non-wall creature the active player has controlled continuously since the beginning of the turn$/.test(t) && /\{3\}, \{t\}: choose target non-wall creature the active player has controlled continuously since the beginning of the turn\. that player may pay \{x\}, where x is that creature'?s mana value\. if they don'?t pay, the creature attacks this turn if able, and at the beginning of the next end step, destroy it if it didn'?t attack this turn\./.test(at)) return { form: 'active_pick' };
   if (/^choose another target creature or artifact$/.test(t) && /^exile [^:]+: choose another target creature or artifact\. when it'?s put into a graveyard this turn, return that card to the battlefield under its owner'?s control\.?$/.test(at)) return { form: 'save_target' };   // c5c34c (Melira, the Living Cure): the delayed return after it watches it (effects.js choose; runList FLOW 27)
   if (/^choose target creature an opponent controls$/.test(t) && /\bwhen [^.]* dies, exile it and choose target creature an opponent controls\. when that creature leaves the battlefield, return this card from exile to the battlefield under its owner'?s control\b/.test(at)) return { form: 'link_target' };   // T326 (Lucius the Eternal: its target is the delayed trigger's link, effects.js choose)
   // T326 (Clara Oswald): "If ~ is your commander, choose a color before the game begins. ~ is the chosen color.": the commander's colour,
@@ -386,6 +394,8 @@ function readWords(w, e, a, def) {
   if (/^if target spell has only one target and that target is (?:this creature|~), change that spell's target to another creature$/.test(t.split(lc(def && def.name)).join('~'))) return { form: 'retarget', kind: 'spell', single: true, may: false, ifOnlySelf: true, toCreature: true };
   // T50: "change the target of target spell that targets only a single creature to this creature" (Muck Drubb): any spell (an
   // Aura spell too), not optional (must)
+  // t326 (Rebound): "change the target of target spell that targets only a player. the new target must be a player" (effects.js retarget plOnly)
+  if (/^change the target of target spell that targets only a player\. the new target must be a player$/.test(t)) return { form: 'retarget', kind: 'spell', single: true, may: false, plOnly: true };
   if (/^change the target of target spell that targets only a single creature to (?:this creature|~)$/.test(t.split(lc(def && def.name)).join('~'))) return { form: 'to_self', anySpell: true, must: true };
   // (e3e415, Sideswipe: "you may change any targets of target Arcane spell": kind 'arcane spell', effects.js retarget)
   if ((m = /^(?:\+ ?\{[^}]+\}(?:\{[^}]+\})* — )?(you may )?(?:change (?:the targets?|any targets) of|choose new targets for) target (spell or ability|spell|instant or sorcery spell|activated ability|arcane spell)( with a single target)?$/.exec(t))) return { form: 'retarget', kind: m[2], single: !!m[3], may: !!m[1] };   // (T11: a spree mode's "+ {1} —", Return the Favor)
