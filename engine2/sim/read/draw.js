@@ -85,7 +85,7 @@ function clauses(text) {
   const re = /\b(draws?)\b/gi; let m;
   while ((m = re.exec(t))) {
     const after = t.slice(m.index + m[0].length, m.index + m[0].length + 90), before = t.slice(Math.max(0, m.index - 120), m.index);
-    if (/^\s+step\b/i.test(after) || /\b(?:would|could|you'?ve|they'?ve|first|second|third|cards? you|have you|has|had|can'?t|cannot|didn'?t)\s*$/i.test(before)) continue;
+    if (/^\s+step\b/i.test(after) || (/\b(?:would|could|you'?ve|they'?ve|first|second|third|cards? you|have you|has|had|can'?t|cannot|didn'?t)\s*$/i.test(before) && !/\bmay have you\s*$/i.test(before))) continue;   // (e3e415 Tell Me What You See: "target opponent may have you draw a card" is a draw)
     if (/^\s+(?:more than|no cards)\b/i.test(after)) continue;
     const b = before.split(/[.;:•\n|]|\bthen\b|\binstead\b/i).pop();
     const end = after.search(/[.;•\n]|,\s*then\b|\bthen\b|, and\b(?! lose)/i);

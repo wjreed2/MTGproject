@@ -40,6 +40,8 @@ function interpretText(text) {
   // e3e415 (Kumano's Blessing): "a creature dealt damage by enchanted creature this turn": by the Aura's host (before "enchanted creature"
   // is eaten as the host itself; Game#noteDamage hurtBy)
   eat(/\b(?:was |were )?dealt damage by (?:enchanted|equipped) creature this turn\b/g, (g, o, src) => { const hs = src && src.attachedTo; return !!hs && o.hurtKey === (g.table ? g.table.turnId() : g.turnKey) && (o.hurtBy || []).some(h => h.src === hs && h.entry === (hs.bfEntries || 0)); });
+  // e3e415 (Nova Pentacle: "target creature of an opponent's choice"): who chooses it (effects.js redirectOppPick), no quality of the creature
+  eat(/\s*of an opponent'?s choice$/g, () => true);
   // e3e415 (Brine Hag: "When this creature dies, change the base power and toughness of all creatures that dealt damage to it this turn"):
   // the sources Game#noteDamage kept on the source (src.hurtBy) this turn, as it last existed
   eat(/\s*that dealt damage to it this turn$/g, (g, o, src) => !!src && src.hurtKey === g.dmgKey() && (src.hurtBy || []).some(h => h.src === o));
@@ -1944,6 +1946,8 @@ function ownAmount(g, r, ctx) {
   if (r.t26 && r.count === 'markedIt') { const o = ctx && ctx.picked ? [...ctx.picked.values()].flat().find(x => x && x.def && x.zone === 'battlefield') : null; return o ? o.damage || 0 : null; }   // c5 (Whipkeeper: read/amount.js)
   if (r.t26 && r.count === 'subSpent') { const o = ctx && ctx.src; return o && o.wasCast ? (o.manaFromSub || {})[r.sub] || 0 : 0; }   // c5 (Bat Colony: read/amount.js)
   if (r.t26 && r.count === 'treasureSpent') { const o = ctx && ctx.src; return o && (o.wasCast || ctx.spell) ? o.treasureMana || 0 : 0; }   // (t326 Spoils of the Hunt: a resolving instant or sorcery, ctx.spell)   // e2 (Marut: read/amount.js)
+  if (r.t26 && r.count === 'manaLostWay') return (ctx && ctx.manaLostWay) || 0;   // e3 (Pygmy Hippo: read/amount.js)
+  if (r.t26 && r.count === 'cuSpentOf') { const o = ctx && ctx.src; return o && Array.isArray(o.cuSpent) ? o.cuSpent.filter(u => [...u].some(c => r.colours.includes(c))).length : 0; }   // e3 (Balduvian Fallen: read/amount.js)
   if (r.t26 && r.count === 'snowSpent') { const o = ctx && ctx.src; return o && o.spentSnow ? o.spentSnow.length : 0; }
   // T22 (read/amount.js t22 families)
   if (r.t22) {
@@ -2908,6 +2912,8 @@ function evalRd(g, rd, ctx, src) {
     case 'exiled_n': { if (!src) return undefined; return (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === src).length >= rd.n; }
     // c5c34c (Animate Artifact "As long as enchanted artifact isn't a creature, it's an artifact creature …"): judged on the host's own
     // printed types, not on what this effect makes it (else it would switch itself off)
+    case 'draft_noted': return false;   // e3 (Noble Banneret): nothing is noted without a draft (read/draft.js)
+    case 'xw_none': { if (!src) return undefined; return !(g.table ? g.table.games : [g]).some(h => h.you.exile.some(o => o.exiledWith === src)); }   // e3 (Search the City)
     case 'xw_share': { if (!src) return undefined; const xs = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === src)); if (!xs.length) return false; return ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'].some(t => xs.every(o => o.def.types.has(t))); }   // e3 (All Good Things...)
     case 'not_sac': { const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !o.def) return undefined; return o.sacMove !== o.moves; }   // e3 (Urza's Miter; Game#sacrifice)
     case 'all_share_col': {   // e3e415 (Common Cause): the creatures "<[non]type> creatures get …" names, on every battlefield, share a colour
@@ -3487,6 +3493,8 @@ function evalRd(g, rd, ctx, src) {
     case 'opp_life': { const r = g.livingOpps().some(p => (p.game ? p.game.you.life : p.life) <= rd.n); return rd.neg ? !r : r; }   // (T326 neg: Vampire Lacerator's "unless an opponent has 10 or less life")
     case 'reveal_or_ctl': { const src = ctx && ctx.src, is = o => o !== src && (F_hasSubOrType(g, o, rd.sub)); return g.bf.some(is) || g.you.hand.some(is); }   // T326 (Dragon's Disciple)
     case 'atk_subs': { const A = ((g.combat && g.combat.attackers) || []).filter(o => o.zone === 'battlefield'); return rd.subs.every(sb => A.some(o => hasSub(g, o, sb))); }   // t326 (Fearless Swashbuckler)
+    case 'lib_named_n': { const L = ctx && ctx.revealedLib; if (!L || !ctx.chosenName || ctx.chosenNumber == null) return undefined; return L.filter(o => o.def.name === ctx.chosenName).length === ctx.chosenNumber; }   // e3e415 (Mindblaze)
+    case 'srcs_dealt': return (g.srcDealtKey === g.dmgKey() && g.srcDealt ? g.srcDealt.size : 0) >= rd.n;   // e3e415 (Case of the Burning Masks; Game#noteDealt)
     case 'dmg_by_kinds': { const ev = ctx && ctx.evt, o = ev && (ev.obj || ev.to || ((ev.records || [])[0] || {}).to); if (!o) return undefined; const k = g.dmgKey(); if (o.dmgSrcKey !== k) return false; return (o.dmgSrcs || []).some(x => x.ctl === g && ((rd.spell && x.spell) || rd.subs.some(sb => x.subs.includes(sb)))); }   // t326 (Aegar, the Freezing Flame)
     case 'half_life': return g.you.life * 2 <= STARTING_LIFE;   // t326 (Bane, Lord of Darkness)
     // c5c34c (Jared, Modify Memory, Auntie Ool: read/branch.js): the ability's picked targets / the step before's object / the trigger's object

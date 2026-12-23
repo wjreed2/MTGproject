@@ -99,6 +99,8 @@ function readHead(text, def) {
     let o = m[2];
     if (/ for the first time each turn$/.test(o)) { rd.first = true; o = o.replace(/ for the first time each turn$/, ''); }
     if (/ that targets only it$/.test(o)) { rd.onlyIt = true; o = o.replace(/ that targets only it$/, ''); }
+    // e3 (Skophos Maze-Warden): "… the target of an ability of a land you control named Labyrinth of Skophos": that land's ability only (byFits rd.srcLand)
+    { const nm = /^an ability of a land you control named ([a-z0-9' ,-]+)$/.exec(o); if (nm) { rd.what = 'ability'; rd.by = 'you'; rd.srcLand = nm[1]; o = 'an ability'; } }
     const w = / (you control|an opponent controls)$/.exec(o);
     if (w) { rd.by = /you/.test(w[1]) ? 'you' : 'opp'; o = o.slice(0, w.index); }
     for (const [re, k] of WHAT) if (re.test(o)) rd.what = k;
@@ -144,6 +146,7 @@ function byFits(G, rd, evt) {
   if (rd.by === 'you' && evt.caster !== G) return false;
   if (rd.by === 'opp' && evt.caster === G) return false;
   if (rd.onlyIt && !(evt.aimed && evt.aimed.length === 1)) return false;
+  if (rd.srcLand) { const s = evt.itemCtx && evt.itemCtx.src; if (!s || !s.def || !s.def.isLand || lc(s.def.name) !== rd.srcLand) return false; }   // e3 (Skophos Maze-Warden)
   return true;
 }
 /** Is the object (a permanent, or a player's Game when evt.player) one the head names? G is the trigger's controller. */

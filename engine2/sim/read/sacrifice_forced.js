@@ -306,6 +306,9 @@ function classify(e, rd, w0, at, def, a) {
   for (const [re, k] of BY_KEYWORD) if (re.test(w) || ((!w || (a && a.kind === 'replacement')) && re.test(at))) return set('by', { by: k });
   // e3 (Land Equilibrium): the replacement's sacrifice is Game#_entered's (read/replacement.js land_equilibrium)
   if (a && a.kind === 'replacement' && require('./replacement').LAND_EQ.test(lc(at).trim().replace(/\.$/, ''))) return set('by', { by: 'land_equilibrium' });
+  // e3e415 (Wood Elemental, Dracoplasm): "As this creature enters, sacrifice any number of untapped Forests / creatures": chosen and
+  // sacrificed as it enters (Game#_entered entersSacAny, what was sacrificed kept as obj.sacEntered for its size)
+  if (a && a.kind === 'replacement' && entersSacAny(def) && /^as (?:this creature|~) enters, sacrifice any number of /.test(lc(at).trim())) return set('by', { by: 'enters_sac_any' });
   // e3 (Overlaid Terrain): "As this enchantment enters, sacrifice all lands you control.": run as it enters (read/replacement.js
   // enters_sac_all, Game#_simpleReplacement), the plain sacrifice of all of them
   { const m = a && a.kind === 'replacement' ? /^as (?:this (?:enchantment|artifact|creature|permanent)|~) enters, (sacrifice all (?:lands|creatures|artifacts|enchantments) you control)\.?$/.exec(lc(at).trim()) : null;
@@ -767,5 +770,17 @@ function protectLine(text, def) {
  *  indestructible until end of turn" replacement (Game#umbraSave), or null. */
 const AURA_SAVE = /^if enchanted (land|creature|permanent) would be destroyed, instead sacrifice (?:this aura|~) and that (?:land|creature|permanent) gains indestructible until end of turn\.?$/;
 function auraSaveOf(def) { for (const r of (def && def.replacements) || []) { const m = r && r.a && AURA_SAVE.exec(lc(r.a.text).trim()); if (m) return { noun: m[1] }; } return null; }
+/** e3e415: "As this creature enters, sacrifice any number of untapped Forests." with "~'s power and toughness are each equal to the number
+ * of Forests sacrificed as it entered." (Wood Elemental: { kind: 'untapped_forest', size: 'count' }), "As this creature enters, sacrifice
+ * any number of creatures. This creature's power becomes the total power of those creatures and its toughness becomes their total
+ * toughness." (Dracoplasm: { kind: 'creature', size: 'total' }); else null. */
+function entersSacAny(def) {
+  if (!def) return null;
+  const nm = lc(String(def.name || '').split(' // ')[0]);
+  const t = lc(String(def.text || '')).split(nm).join('~').replace(/\s+/g, ' ');
+  if (/\bas (?:this creature|~) enters, sacrifice any number of untapped forests\. (?:~|this creature)'s power and toughness are each equal to the number of forests sacrificed as it entered\./.test(t)) return { kind: 'untapped_forest', size: 'count' };
+  if (/\bas (?:this creature|~) enters, sacrifice any number of creatures\. (?:~|this creature)'s power becomes the total power of those creatures and its toughness becomes their total toughness\./.test(t)) return { kind: 'creature', size: 'total' };
+  return null;
+}
 const SAC_ANY = /^as (?:this creature|~|[a-z][a-z' -]*?) enters, (you may )?sacrifice any number of (creatures and\/or planeswalkers|permanents)\. (?:if you do, )?(?:it|~|[a-z][a-z' -]*?) enters with (twice that many|that many) \+1\/\+1 counters on it\.?$/;
-module.exports = { SAC_ANY, SWAP, parse, read, clausesOf, nounFilter, protectOf, protectLine, END_TOKENS, auraSaveOf };
+module.exports = { entersSacAny, SAC_ANY, SWAP, parse, read, clausesOf, nounFilter, protectOf, protectLine, END_TOKENS, auraSaveOf };

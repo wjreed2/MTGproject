@@ -2367,6 +2367,9 @@ function kwActLines(name) {
       if (name === 'collect evidence') {
         const optEv = (def.additional || []).some(ac => { const r = require('./cost').additional(ac, def); return r && r.kind === 'opt_kw' && r.act === 'evidence'; });
         if (optEv && /^as an additional cost to cast this spell, you may collect evidence \d+\.?$/.test(t)) continue;
+        // e3e415 (Bite Down on Crime): "… you may collect evidence 6. This spell costs {2} less to cast if evidence was collected.": the cut
+        // is its static cost_reduction's, planned with the evidence (Game#castable obj.evPlan)
+        if (optEv && /^as an additional cost to cast this spell, you may collect evidence \d+\. this spell costs \{\d+\} less to cast if evidence was collected\.?$/.test(t.replace(/\s*\([^)]*\)\s*$/, ''))) continue;
         if (/^bestow\s*—\s*(?:\{[^}]+\})+, collect evidence \d+\.?(?: \([^)]*\))?$/.test(t) && (def.alternative || []).some(a => a && a.name === 'bestow' && /, collect evidence \d+/i.test(String(a.text || '')))) continue;   // c5c34c (Detective's Phoenix): the bestow cost's
         if (optEv && !/\bcollect evidence\b/.test(t.replace(/\bif evidence was collected\b/g, '')) && /\bif evidence was collected\b/.test(t)) continue;
         // T326 (Conspiracy Unraveler): "You may collect evidence N rather than pay the mana cost for spells you cast." (read/cost.js
@@ -2933,7 +2936,7 @@ function disturbFaceUnread(back) {
     for (const rec of back.triggers || []) for (const e of rec.a.effects || []) if (e && e.op === 'create_token' && /copy of enchanted creature/i.test(String(e.text || '') + ' ' + String((e.token && e.token.abilities_text) || '') + ' ' + String(rec.a.text || ''))) { rec0 = rec; copies.push(ctRead(e)); }
     if (!copies.length || copies.includes(false)) return 'disturb face not read (never cast with disturb): a token copy of enchanted creature';
   }
-  if (back.isAura && /enchanted creature gets -\d/i.test(back.faceText || back.text || '')) return 'disturb face not read (never cast with disturb): an Aura that weakens the creature it enchants';
+  // (e3e415 Binding Geist: Spectral Binding is aimed as a harmful Aura is, at an opponent's creature: scripts/sim-part-trip3-test.js)
   return null;
 }
 module.exports.disturbFaceUnread = disturbFaceUnread;

@@ -616,6 +616,23 @@ function classify(e, rd, w0, at, a, def) {
   // T326 (Vivien, Arkbow Ranger: "You may reveal a creature card you own from outside the game and put it into your hand"): a
   // Commander game has no cards outside the game (as read/search_library.js 'outside', Mastermind's Acquisition): never one
   if (/^reveal an? (?:[a-z]+ (?:or [a-z]+ )?)?card you own from outside the game and put it into your hand$/.test(w)) return set('outside', {});
+  // e3e415 (Coax from the Blind Eternities): "You may reveal an Eldrazi card you own from outside the game or choose a face-up Eldrazi card you
+  // own in exile. Put that card into your hand.": no card outside a Commander game; a face-up card of that subtype in your exile, into
+  // your hand (effects.js reveal 'exile_own_pick'; the put into hand is this reading's)
+  { const om = /^(?:you may )?reveal an? ([a-z]+) card you own from outside the game or choose a face-up \1 card you own in exile$/.exec(w);
+    const L0 = (a && a.effects) || [], nx0 = L0[L0.indexOf(e) + 1];
+    if (om && nx0 && nx0.op === 'bounce' && /^put that card into your hand\.?$/i.test(String(nx0.text || '').trim())) { claim(nx0); return set('exile_own_pick', { sub: om[1], may: /^you may /.test(w) }); } }   // (e3 Golden Wish: "an artifact or enchantment card")
+  // e3e415 (Vulcan Mind-Meld): "Target opponent looks at the top card of your library, then exiles it face down. You look at the top two
+  // cards of their library, then exile them face down. For each card exiled this way, the player who exiled it may play it for as long
+  // as it remains exiled. Mana of any type can be spent to cast spells this way.": one reading (effects.js reveal 'mind_meld'); the two
+  // exiles, the second look and the permission are this reading's
+  if (e.op === 'look_at' && /^target opponent looks at the top card of your library$/.test(w)) {
+    const L1 = (a && a.effects) || [], i1 = L1.indexOf(e), nx = L1.slice(i1 + 1, i1 + 5);
+    const at1 = String((a && a.text) || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    if (nx.length === 4 && nx[0].op === 'exile' && nx[1].op === 'look_at' && nx[2].op === 'exile' && nx[3].op === 'play_from_zone'
+      && /^target opponent looks at the top card of your library, then exiles it face down\. you look at the top two cards of their library, then exile them face down\. for each card exiled this way, the player who exiled it may play it for as long as it remains exiled\. mana of any type can be spent to cast spells this way\.?$/.test(at1)) {
+      nx.forEach(claim); return set('mind_meld', { whose: 'aim', mine: 1, theirs: 2 });
+    } }
   // c5c34c (Legion Angel): "reveal a card you own named Legion Angel from outside the game …": the same, none outside the game
   if (/^reveal a card you own named [a-z0-9 ,'-]+ from outside the game and put it into your hand$/.test(w)) return set('outside', {});   // (e3 Golden Wish: "an artifact or enchantment card")
   // e3 (Aven Soulgazer, Smoke Teller): "Look at target face-down creature": information only, nothing moves (708.6: its controller may always look)
@@ -757,6 +774,20 @@ function classify(e, rd, w0, at, a, def) {
       if (!subjOk || !cast || !bottom) return unread(w);
       claim(L[i + 1]); claim(L[i + 2]);
       return set('exile_until', { whose: 'countered_ctl', diffName: !!xm[1], rest: 'bottom_random', pub: true });
+    } }
+  // e3e415 (Mindblaze): "Target player reveals their library. If that library contains exactly the chosen number of cards with the
+  // chosen name, …. Then that player shuffles.": the whole library shown (ctx.revealedLib for the branch, filter.js lib_named_n),
+  // then that player's shuffle (effects.js reveal 'library_all' / 'shuffle_that')
+  if (/\btarget player reveals their library\. if that library contains exactly the chosen number of cards with the chosen name, [^.]+\. then that player shuffles\.?$/.test(lc(a && a.text).trim())) {
+    if (/^then that player shuffles\.?$/.test(lc(e.text).trim())) return set('shuffle_that', { whose: 'that', pub: true });
+    if (w === 'target player reveals their library') return set('library_all', { whose: 'aim', pub: true }); }
+  // e3e415 (Spellshift): "Its controller reveals cards from the top of their library until they reveal an instant or sorcery card. That
+  // player may cast that card without paying its mana cost. Then the player shuffles.": the countered spell's controller, the cards
+  // revealed in place, the free cast theirs, then their library shuffled (effects.js exileUntilTheirs rd.reveal); the cast sentence claimed
+  if (w === 'its controller reveals cards from the top of their library until they reveal an instant or sorcery card') {
+    const L = listOf(a && a.effects, []), i = L.indexOf(e), nx = L[i + 1];
+    if (nx && nx.op === 'play_from_zone' && /^that player may cast that card without paying its mana cost\. then the player shuffles\.?$/i.test(String(nx.text || '').trim()) && L.some(x => x.op === 'counter_spell')) {
+      claim(nx); return set('exile_until', { whose: 'countered_ctl', reveal: true, stopTypes: ['instant', 'sorcery'], rest: 'shuffle', pub: true });
     } }
   // T217: "you and target opponent each reveal the top card of your library. You each lose life equal to the mana value of
   // the card revealed by the other player. You each put the card you revealed into your hand." (Keen Duelist), "two target

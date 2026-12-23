@@ -66,6 +66,7 @@ function phrase(p) {
   if (/^a player$/.test(p)) return { kind: 'player' };
   if (/^two players$/.test(p)) return { kind: 'player', two: true };   // T326 (Bitter Feud: Game#_entered, def.choosePlayer 'two')
   if (/^a number$/.test(p)) return { kind: 'number', lo: 0, hi: null };
+  if (/^a number greater than 0$/.test(p)) return { kind: 'number', lo: 1, hi: null };   // e3e415 (Mindblaze)
   if ((m = /^(\d+), (\d+),? or (\d+) at random$/.exec(p))) return { kind: 'number', lo: Math.min(+m[1], +m[2], +m[3]), hi: Math.max(+m[1], +m[2], +m[3]), opts: [+m[1], +m[2], +m[3]], random: true };   // T326 (Haktos the Unscarred: Game#_entered picks at random)
   if ((m = /^a number between (\d+) and (\d+)$/.exec(p))) return { kind: 'number', lo: +m[1], hi: +m[2] };
   if (/^a card type$/.test(p)) return { kind: 'card_type', opts: CARD_TYPES.slice() };
@@ -383,7 +384,8 @@ function readWords(w, e, a, def) {
   // t326 (Rebound): "change the target of target spell that targets only a player. the new target must be a player" (effects.js retarget plOnly)
   if (/^change the target of target spell that targets only a player\. the new target must be a player$/.test(t)) return { form: 'retarget', kind: 'spell', single: true, may: false, plOnly: true };
   if (/^change the target of target spell that targets only a single creature to (?:this creature|~)$/.test(t.split(lc(def && def.name)).join('~'))) return { form: 'to_self', anySpell: true, must: true };
-  if ((m = /^(?:\+ ?\{[^}]+\}(?:\{[^}]+\})* — )?(you may )?(?:change the targets? of|choose new targets for) target (spell or ability|spell|instant or sorcery spell|activated ability)( with a single target)?$/.exec(t))) return { form: 'retarget', kind: m[2], single: !!m[3], may: !!m[1] };   // (T11: a spree mode's "+ {1} —", Return the Favor)
+  // (e3e415, Sideswipe: "you may change any targets of target Arcane spell": kind 'arcane spell', effects.js retarget)
+  if ((m = /^(?:\+ ?\{[^}]+\}(?:\{[^}]+\})* — )?(you may )?(?:change (?:the targets?|any targets) of|choose new targets for) target (spell or ability|spell|instant or sorcery spell|activated ability|arcane spell)( with a single target)?$/.exec(t))) return { form: 'retarget', kind: m[2], single: !!m[3], may: !!m[1] };   // (T11: a spree mode's "+ {1} —", Return the Favor)
   // e2 (Wyll's Reversal): "Choose target spell or ability with one or more targets." holds that item for the rows after it (hold);
   // "You may choose new targets for that spell or ability." retargets the held one (held)
   if (/^choose target spell or ability with one or more targets$/.test(t)) return { form: 'retarget', kind: 'spell or ability', single: false, may: true, hold: true };
@@ -422,6 +424,8 @@ function readWords(w, e, a, def) {
     // T326 (Elsewhere Flask: "Choose a basic land type. Each land you control becomes that type until end of turn."): the type,
     // chosen as it resolves, for the change_type after it (read/change_type.js chosen 'that')
     if (r && r.kind === 'basic_land_type' && !(s && s[1]) && /^choose a basic land type$/.test(t) && /\bchoose a basic land type\. each land you control becomes that type until end of turn\b/.test(at)) return { form: 'value', kind: 'basic_land_type' }; }
+  // e3e415 (Mindblaze): "Choose a nonland card name and a number greater than 0.": the number's own effect, its words the tail
+  if (e.choice === 'number' && /^a number greater than 0$/.test(t) && /\bchoose a (?:nonland )?card name and a number greater than 0\b/.test(at)) return { form: 'value', kind: 'number', lo: 1, hi: null };
   if ((m = /^(?:you may )?choose (target opponent|target player)$/.exec(t))) return { form: 'player', kind: m[1] === 'target player' ? 'player' : 'opponent', target: true };
   // T41: "Whenever a player casts …, choose another target player." (The Lord of Pain): a target player other than the event's
   // player (the caster); only where the trigger's event names one
@@ -448,6 +452,7 @@ const PILE_ATTACK = /^at the beginning of combat on each opponent'?s turn, separ
 function read(e, a, def) {
   if (!e || e.op !== 'choose') return null;
   const w = words(e, a), key = w + '|' + lc(a && a.text) + '|' + (e.choice || '') + '|' + ((a && a.kind) || '');
+  if (w === 'for each creature tapped this way, that player chooses up to two plains' && lc(a && a.text).includes("each player may tap any number of untapped white creatures they control. for each creature tapped this way, that player chooses up to two plains. then destroy all plains that weren't chosen this way by any player")) { e.rd = { key, form: 'by', by: 'tap' }; return e.rd; }   // e3 (Raiding Party): read/tap.js 'tap_keep'
   if (require('./draft').isRule(a)) { e.rd = { key, form: 'by', by: 'draft' }; return e.rd; }   // e3e415 (Lore Seeker, Cogwork Librarian): a draft paragraph (read/draft.js)
   // T326 (Extirpate): "Choose target card in a graveyard other than a basic land card. Search its owner's graveyard, hand, and library
   // for all cards with the same name as that card and exile them.": Surgical Extraction's line, filed as a choice (effects.js choose
@@ -547,7 +552,7 @@ function read(e, a, def) {
   // with that permanent.": one of yours, chosen as it resolves (effects.js perm_mine_colour: ctx.chosenPerm; filter.js shares_colour_chosen)
   if (/^choose a permanent you control\.?$/.test(w) && a && (a.effects || []).some(x => x && x !== e && x.op === 'prevent_damage' && x.condition && /^if it shares a colou?r with that permanent$/i.test(String(x.condition.text || '').trim()))) { e.rd = { key, form: 'perm_mine_colour' }; return e.rd; }
   // t326 (Rhystic Circle): "a source of your choice" of the next-time prevention shield beside it (read/prevent_damage.js from.chosen)
-  if (w === 'a source of your choice' && a && (a.effects || []).some(x => x && x !== e && x.op === 'prevent_damage' && /^the next time a source of your choice would deal damage to you this turn, prevent that damage\.?$/i.test(String(x.text || '').trim()))) { e.rd = { key, form: 'by', by: 'prevent_damage' }; return e.rd; }
+  if (w === 'a source of your choice' && a && (a.effects || []).some(x => x && x !== e && x.op === 'prevent_damage' && (/^the next time a source of your choice would deal damage to you this turn, prevent that damage\.?$/i.test(String(x.text || '').trim()) || (a.kind === 'activated' && /^the next time a source of your choice would deal damage to you this turn, that damage is dealt to target creature of an opponent'?s choice instead\.?$/i.test(String(a.text || '').replace(/^[^:]*: /, '').trim()))))) { e.rd = { key, form: 'by', by: 'prevent_damage' }; return e.rd; }
   if (e.rdBy === 'change_type') { e.rd = { key, form: 'by', by: 'change_type' }; return e.rd; }   // trip3 (Artificial Evolution): the text change's own two types (read/change_type.js text_swap)
   // e2 (Storage Matrix): "each player chooses artifact, creature, or land during their untap step": the untap step's own choice
   // (read/restriction.js untapCaps choose, Game#_untapCapHeld)

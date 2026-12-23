@@ -374,7 +374,9 @@ function read(e, a, def) {
       // conditions that turn on things the game does not track (a crime is tracked: Game crimeKey, filter turn crime): a cost paid as it is cast, teamwork, being attacked
       // T326 (Oakshade Stalker): "… as though it had flash if you pay {2} more to cast it": read/cost.js flashMore's (Game#flashOk, #spellCost)
       { const fm = rd.cond && /^if you pay ((?:\{[^}]+\})+) more to cast it$/.exec(rd.cond); if (fm && require('./cost').flashMore(def)) rd.flashMore = fm[1].toUpperCase(); }
-      if (rd.flashMore) { /* read: the cost path's */ } else if (rd.cond && (/\bif you pay\b|teamwork/.test(rd.cond) || (/is attacking you/.test(rd.cond) && !require('./branch').isRead({ text: rd.cond })))) rd.unread = 'granted flash: its condition is not tracked: ' + rd.cond;   // (T326 Qasali Ambusher: "a creature is attacking you" is read: filter attacked_you)
+      // e3e415 (Quantum Reduction): "if it's cast using teamwork": flash only when its teamwork can be paid, and then paid (Game#flashOk, #cast)
+      { const tw = rd.cond === "if it's cast using teamwork" && /\bteamwork (\d+)\b/i.exec(String((def && def.text) || '')); if (tw) { rd.flashTeam = +tw[1]; rd.condRead = true; } }
+      if (rd.flashMore || rd.flashTeam) { /* read: the cost path's */ } else if (rd.cond && (/\bif you pay\b|teamwork/.test(rd.cond) || (/is attacking you/.test(rd.cond) && !require('./branch').isRead({ text: rd.cond })))) rd.unread = 'granted flash: its condition is not tracked: ' + rd.cond;   // (T326 Qasali Ambusher: "a creature is attacking you" is read: filter attacked_you)
       // "you may cast this creature without paying its mana cost and as though it had flash": the flash only with that free
       // cast (Game#flashOk `how`; the free cast is the card's free_condition alternative)
       if (/without paying its mana cost and as though it had flash/.test(la)) rd.freeOnly = true;

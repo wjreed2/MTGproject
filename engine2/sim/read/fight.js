@@ -159,6 +159,9 @@ function read(e, a, def) {
   // T326 (Hans Eriksson; cards.js thisWayFight): "When you do, it fights ~": the creature just put onto the battlefield fights this one
   // (no target: effects.js fight vs 'self')
   if (/^it fights ~$/.test(lc(s || '').trim()) && e.condition && /^when you do$/i.test(String(e.condition.text || '').trim())) { const rd = { who: 'it', vs: 'self', mutual: 'fight', may: false, key }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
+  // e3 (Skophos Maze-Warden): "Whenever another creature becomes the target of …, you may have this creature fight that creature.": the
+  // event's creature (no target: effects.js fight vs 'evt')
+  if (/^you may have (?:this creature|~) fight that creature$/.test(lc(s || '').trim()) && a && a.trigger && a.trigger.event === 'becomes_target' && /^whenever another creature becomes the target of /i.test(String(a.text || '').trim())) { const rd = { who: 'self', vs: 'evt', mutual: 'fight', may: true, key }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   // trip3 (Grothama, All-Devouring): 'Other creatures have "Whenever this creature attacks, you may have it fight <Grothama>."': the
   // holder fights the creature that grants the ability (no target: effects.js fight vs 'grantor', ctx.grantor)
   if (e.target && e.target.object && /\bfight the granting creature$/.test(lc(e.target.object.text || '')) && /^(?:whenever this creature attacks, )?you may have it fight [^.]+$/.test(lc(s || '').trim())) { const rd = { who: 'self', vs: 'grantor', mutual: 'fight', may: true, key }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }

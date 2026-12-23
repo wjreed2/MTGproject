@@ -137,6 +137,8 @@ function exceptEnter(x, def) {
   // Auton Soldier)
   t = t.replace(/^(?:his|her) name is /, 'its name is ').replace(/, (?=(?:is|has) )/g, ', it ');
   t = t.replace(/ and (?:he|she)'?s /, " and it's ").replace(/ in addition to (?:his|her) other types$/, ' in addition to its other types');   // T326 (Superior Spider-Man)
+  // e3e415 (Voq, Torchbearer: "except he's a Klingon Spy in addition to his other types and has menace"): the pronouns at the start, before "and has"
+  t = t.replace(/^(?:he|she)'?s /, "it's ").replace(/ in addition to (?:his|her) other types(?= and has )/, ' in addition to its other types');
   // T178: "it has vanishing 3 if that creature doesn't have vanishing" (Flesh Duplicate): the keyword with its number, only when
   // the copied creature lacks it (Game#_entered kwIfNot: the keyword's triggers and its time counters as it enters)
   { const v = /^it has (vanishing) (\d+) if that creature doesn'?t have \1$/.exec(t); if (v) { out.kwIfNot = { kw: v[1], n: +v[2] }; return out; } }
@@ -670,7 +672,8 @@ function becomeOf(s0, def, e, prev, src) {
     else if (prev && prev.op === 'choose' && /(?:^|\. )(?:\{x\}: )?choose an? ([a-z]+) card exiled with [^.]+ with mana value x\. [^.]+ becomes a copy of that card\.?$/.test(lc(src || '').trim()) && TYPES.has(/choose an? ([a-z]+) card/.exec(lc(src))[1])) { rd.of = 'exiledWith'; rd.gyTypes = [/choose an? ([a-z]+) card/.exec(lc(src))[1]]; rd.mvX = true; }
     else if (!prev && /\bwhenever an? (?:[a-z]+ )?card is put into (?:an opponent's|a|your) graveyard\b/.test(lc(src || ''))) rd.of = 'evt';
     else {
-    if (!(prev && ((prev.op === 'search_library' && /^(?:graveyard|exile)$/.test(prev.zone_to || '')) || prev.op === 'exile'))) return { unread: 'becomes a copy of that card: no card moved before: ' + s };
+    // (e3e415 Shapeshifter's Marrow: "the player puts the card into their graveyard and this enchantment becomes a copy of that card": the mill before it)
+    if (!(prev && ((prev.op === 'search_library' && /^(?:graveyard|exile)$/.test(prev.zone_to || '')) || prev.op === 'exile' || (prev.op === 'mill' && /\bputs? the card into their graveyard\b/i.test(String(prev.text || '')))))) return { unread: 'becomes a copy of that card: no card moved before: ' + s };
     rd.of = 'moved'; }
   }
   else if (m[8]) { rd.of = e && e.target && e.target.n_targets ? 'target' : 'evt'; }
