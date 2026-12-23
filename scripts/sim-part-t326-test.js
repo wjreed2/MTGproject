@@ -34332,5 +34332,25 @@ row("control: with my Craw Wurm untapped op's Giant doesn't attack on its own; w
   { const { H, hg } = mkH(); H.turn('op'); check('unwhistled: no attack', hg.attackedKey == null, [hg.attackedKey, H.log(/attack/i, 4)]); }
   { const { H, hg } = mkH(); whistleOn(H, () => hg); check('whistled: it attacks', hg.attackedKey != null, [hg.attackedKey, H.log(/attack|Giant/i, 6)]); }
 });
+console.log("Glyph of Delusion: X glyph counters (X its power) on a creature my Wall blocked this turn; it doesn't untap while it has one and loses one each upkeep");
+row("my Wall of Stone blocked op's Hill Giant: 3 glyph counters; it stays tapped through op's untap step, loses one counter in op's upkeep", () => {
+  const H = mk({ me: ['Gray Ogre', 'Glyph of Delusion', 'Wall of Stone'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const w = H.put('me:Wall of Stone'); const hg = H.put('op:Hill Giant'); H.put('me:Glyph of Delusion', 'hand'); H.settle();
+  hg.tapped = true; w.blkWith = { key: H.t.turnId(), set: new Set([hg]) };
+  const r = H.cast('me:Glyph of Delusion', { keepTurn: true, pool: ['U'] }); H.settle();
+  check('cast', !!r, [typeof r, H.log(/Glyph|glyph/i, 8)]);
+  check('3 glyph counters on the Giant, none on the Wall', (hg.counters || {}).glyph === 3 && !((w.counters || {}).glyph), [hg.counters, w.counters]);
+  check('the Giant gained both abilities', !!hg.ctrNoUntap, [hg.ctrNoUntap, H.log(/gains/i, 4)]);
+  H.turn('op');
+  check("still tapped after op's untap step", hg.tapped === true, hg.tapped);
+  check('one counter removed in its upkeep (2 left)', (hg.counters || {}).glyph === 2, [hg.counters, H.log(/glyph|remove/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("no Wall blocked anything this turn: no counters go anywhere", () => {
+  const H = mk({ me: ['Gray Ogre', 'Glyph of Delusion', 'Wall of Stone'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const w = H.put('me:Wall of Stone'), hg = H.put('op:Hill Giant'); H.put('me:Glyph of Delusion', 'hand'); H.settle();
+  H.cast('me:Glyph of Delusion', { keepTurn: true, pool: ['U'] }); H.settle();
+  check('no glyph counters, no grants', !((hg.counters || {}).glyph) && !((w.counters || {}).glyph) && !hg.ctrNoUntap && !w.ctrNoUntap, [hg.counters, w.counters]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

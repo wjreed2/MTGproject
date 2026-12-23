@@ -1097,6 +1097,9 @@ function formOf(a, e, def) {
       && /^this creature doesn'?t untap during your untap step if it has an? ([a-z+\/0-9-]+) counter on it\.?$/i.exec(quoted(text).trim());
     if (cm) { try { Object.defineProperty(sub[0], 'rdBy', { value: 'grant_ability', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
       return { form: 'ctr_no_untap', counter: cm[1].toLowerCase(), until, hostIs, targeted }; } }
+  // T326 (Glyph of Delusion): '… and "At the beginning of your upkeep, remove a glyph counter from this creature."': the creature's own
+  // upkeep, for good (the counter step its own)
+  if (gr && gr.kind === 'triggered' && gr.event === 'upkeep' && sub.length && (hostIs === 'that' || hostIs === 'target') && until === 'permanent' && /^at the beginning of your upkeep, remove an? [a-z]+ counter from this creature\.?$/i.test(quoted(text).trim())) return { form: 'trigger', event: 'upkeep', until: 'permanent', hostIs, targeted, step: true };
   if (gr && gr.kind === 'triggered' && gr.event && sub.length) {
     const qt = lc(quoted(text));
     // about the permanent that has it; or about its controller's own step, on the permanent the effect before it handled

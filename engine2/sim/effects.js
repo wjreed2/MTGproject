@@ -7843,6 +7843,23 @@ const OPS = {
     if (rd.cap != null && !ctx.announcing && !e._capped && ctx.src) { const room = Math.max(0, rd.cap - ((ctx.src.counters || {})[rd.kind] || 0)), n0 = F.quantity(g, e.n, ctx, 1) || 0;
       if (room <= 0) { g.note(`    ${ctx.src.def.name} already has ${rd.cap} ${rd.kind} counters: no more`); return false; }
       if (n0 > room) { const e2 = Object.assign({}, e, { n: { kind: 'fixed', value: room } }); Object.defineProperty(e2, '_capped', { value: true }); e2.rd = e.rd; return OPS.put_counter(g, e2, ctx); } }
+    if (rd.form === 'wall_blocked') {   // T326 (Glyph of Delusion, read/put_counter.js): target Wall, target creature it blocked this turn; X = that creature's power
+      const tk = h => (h.table ? h.table.turnId() : h.turnKey);
+      const isWall = o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o) && ((o.home || g).chars(o).subtypes || o.def.subLc || []).some(x => String(x).toLowerCase() === 'wall');
+      const blocked = w => (w.blkWith && w.blkWith.key === tk(w.home || g) ? [...w.blkWith.set] : []).filter(x => x && x.zone === 'battlefield' && (x.home || g).isCreature(x) && (x.home || g) !== (w.home || g));
+      const picks = chosen(g, e, ctx, () => { const ws = g.bf.concat(g.foreignBf()).filter(o => isWall(o) && legalTarget(g, o, ctx) && blocked(o).some(x => legalTarget(g, x, ctx)));
+        for (const w of ws.sort((p, q) => ((p.home || g) === g ? 0 : 1) - ((q.home || g) === g ? 0 : 1))) { const c = blocked(w).filter(x => legalTarget(g, x, ctx)).sort((p, q) => (q.home || g).chars(q).power - (p.home || g).chars(p).power)[0]; if (c) return [w, c]; }
+        return []; });
+      if (ctx.announcing) return picks.length === 2;
+      const all = (ctx.picked && ctx.picked.get(e)) || picks;
+      if (all.length !== 2) return false;
+      const [w, c] = all;
+      if (!isWall(w) || !blocked(w).includes(c)) { g.note('    the targets are no longer legal: nothing happens'); return false; }
+      const n = Math.max(0, (c.home || g).chars(c).power || 0);
+      ctx.last = [c]; ctx.wallPick = c;
+      if (n > 0) { (c.home || g).addCounter(c, rd.kind, n); g.dirty(); }
+      g.note(`    ${n} ${rd.kind} counter${n === 1 ? '' : 's'} on ${c.def.name}`); return true;
+    }
     // e3e415 (Cannibalize): "put two +1/+1 counters on the other": the target the exile before it kept (ctx.otherOfTwo, set as it resolves)
     if (/^the other of those creatures$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()) && ctx.otherOfTwo !== undefined) {
       if (ctx.announcing) return false;
@@ -25307,6 +25324,7 @@ function eachHost(g, e, ctx) {
   return all.filter(o => o.zone === 'battlefield' && (tf.controller !== 'you' || (o.home || g) === g) && ((tf.controller !== 'opponent' && tf.controller !== 'opp') || (o.home || g) !== g) && F.matches(o.home || g, Object.assign({}, tf, { controller: null, all: null }), o, ctx.src));
 }
 function grantHosts(g, e, ctx, rd) {
+  if (!ctx.announcing && /^the creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()) && (ctx.wallPick || /\bthat target wall blocked this turn\b/i.test(String(ctx.abilityText || (ctx.src && ctx.src.def && ctx.src.def.text) || '')))) return [ctx.wallPick].filter(o => o && o.zone === 'battlefield');   // T326 (Glyph of Delusion: the blocked creature, put_counter 'wall_blocked')
   const same = k => k !== e && k.target && JSON.stringify(k.target) === JSON.stringify(e.target);
   let hosts = null;
   if (ctx.picked) for (const [k, xs] of ctx.picked) if (same(k)) { hosts = xs.filter(x => x && !x.kind && x.zone === 'battlefield'); break; }
