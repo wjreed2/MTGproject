@@ -59,6 +59,9 @@ function readHead(h) {
   // "whenever you cast an instant or sorcery spell or activate an ability" (Unbound Flourishing): the cast half is the data's
   // cast_spell record of the same words (read/trigger_cast_spell.js pair)
   { const cm = /^whenever you cast (?:an? )?[a-z ]*?spells? or activate (an ability)$/.exec(h); if (cm) h = 'whenever you activate ' + cm[1]; }
+  // e3e415 (Kai Winn, Faithless Leader): "whenever an opponent casts a spell with the chosen name or activates an ability of a source with
+  // the chosen name": the activation half (the cast half is the data's cast_spell record: read/trigger_cast_spell.js)
+  { const kw = /^whenever an opponent casts a spell with the chosen name or (activates an ability of a source with the chosen name)$/.exec(h); if (kw) h = 'whenever an opponent ' + kw[1]; }
   x = /^whenever (you|an opponent|a player) activates? (.+)$/.exec(h);
   if (!x) return { unread: h };
   const rd = { hear: 'activates_ability', who: x[1] === 'you' ? 'you' : x[1] === 'a player' ? 'any' : 'opp', kinds: null, noMana: false, noTap: false, src: null };
@@ -74,6 +77,7 @@ function readHead(h) {
   if ((y = /^an ability that targets (?:a |an )?((?:creature|player|planeswalker|permanent)(?:(?:, | or )(?:a |an )?(?:creature|player|planeswalker|permanent))*)$/.exec(s))) { rd.tgtKinds = y[1].split(/, | or /).map(x => x.replace(/^an? /, '')); return rd; }
   if (/^an ability$/.test(s)) return rd;
   // c5c34c (Leori, Sparktouched Hunter's delayed trigger): "an ability of a planeswalker of the chosen type": the type its maker chose (src.chosenType)
+  if (/^an ability of a source with the chosen name$/.test(s)) { rd.src = { types: [], subs: [], chosenName: true }; return rd; }   // e3e415 (Kai Winn: src.chosenName)
   if (/^an ability of a planeswalker of the chosen type$/.test(s)) { rd.src = { types: ['planeswalker'], subs: [], chosenType: true }; return rd; }
   if ((y = /^a loyalty ability of (enchanted planeswalker|a ([a-z]+) planeswalker)$/.exec(s))) {
     rd.kinds = ['loyalty'];
@@ -134,6 +138,7 @@ function fits(G, rd, evt, src, F, event) {
   if (s) {
     if (!o) return false;
     if (s.enchanted) return src.attachedTo === o;
+    if (s.chosenName) return !!(src && src.chosenName && o.def && o.def.name === src.chosenName);   // (e3e415 Kai Winn)
     // the source as it is, or as it last was on the battlefield (a sacrifice cost: Mind Stone, 602.2 / 113.7a)
     const H = o.home || (mine ? G : (evt.opp && evt.opp.game) || G);
     if (s.whose === 'you' && H !== G) return false;

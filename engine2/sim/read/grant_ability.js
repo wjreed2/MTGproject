@@ -1021,7 +1021,9 @@ function formOf(a, e, def) {
   }
   // T286 (611.2a): a one-shot grant whose ability names no duration lasts indefinitely (read/grant_keyword.js lasting); the
   // forms below that hold an ability on a permanent (obj.gained / gainedActs / gainedMana / exileInstead) take it for good
-  const held = until === 'eot' && require('./grant_keyword').lasting(e, a) ? 'permanent' : until;
+  // (trip3 Goblin Flotilla: a quoted "whenever this creature blocks or becomes blocked by a creature this combat" lasts for that
+  // combat only, held until end of turn; block-events.js reads the head without those two words)
+  const held = /\bwhenever [^,"]*\bthis combat,/i.test(quoted(text) || '') ? 'eot' : until === 'eot' && require('./grant_keyword').lasting(e, a) ? 'permanent' : until;
   { const m = /^whenever a creature you control (?:with power (\d+) or less )?deals combat damage to a player, .+$/i.exec(text.trim());
     if (m && gr && gr.kind === 'triggered' && gr.event === 'deal_combat_damage' && sub.length && until === 'eot') return { form: 'player_trigger', maxPower: m[1] != null ? +m[1] : null, until }; }
   // A granted replacement 'It gains "If this creature would leave the battlefield, exile it instead of putting it anywhere

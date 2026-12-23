@@ -287,6 +287,9 @@ function readHead(text, def) {
   // T326 (Vazi, Keen Negotiator): "whenever an opponent casts a spell or activates an ability": one record (the data's cast_spell); the
   // activation half is heard from an opponent's activates_ability event (Game#_emit rd.oppAct)
   if ((x = /^(whenever an opponent casts a spell) or activates an ability$/.exec(head))) { rd.oppAct = true; head = x[1]; }
+  // e3e415 (Kai Winn, Faithless Leader): "… casts a spell with the chosen name or activates an ability of a source with the chosen name":
+  // the activation half is the data's activates_ability record of the same words (read/trigger_activates_ability.js)
+  if ((x = /^(whenever an opponent casts a spell with the chosen name) or activates an ability of a source with the chosen name$/.exec(head))) { rd.pair = 'activates_ability'; head = x[1]; }
   // c5c34c (Urianger Augurelt "whenever you play a land from exile or cast a spell from exile"): both halves are Game's
   // play_from_exile (a land played from exile, a spell cast from exile), one record
   if (/^whenever you play a land from exile or cast a spell from exile$/.test(head)) return { alias: 'play_from_exile', adj: {} };

@@ -376,7 +376,7 @@ function thisWayGaps(def, F) {
     }
     for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k]), a);
     if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o), a);
-    prev = e; } };
+    if (!e.rdBy) prev = e; } };   // (e3e415 Stomping Slabs: a part another part plays is no step of its own)
   for (const a of def.abilities || []) if (a && (a.kind === 'activated' || a.kind === 'triggered' || a.kind === 'mana' || (a.kind === 'static' && def.isPermanent === false))) walk(a.effects, a);
   return out;
 }
@@ -968,7 +968,7 @@ function partsOf(def) {
 function partsOne(def) {
   const out = new Set();
   let cur = null;
-  const walk = effs => { for (const e of effs || []) { if (!e || !e.op) continue; out.add(e.op); { const om = ROPT.of(e, cur, def); if (om) { out.add('optional'); if (om.unread) out.add('words:optional'); } } if (e.op === 'branch' && e.rdBy) continue; if (def && def.awakenN && require('../engine2/sim/cards').awakenClause(e)) continue; /* T326 (Boiling Earth): the awaken clause spelled out inside another ability's list is stripped by cards.js and run by the keyword's record (def.awakenDef, keyword:awaken) */ /* K5: a branch another reader does (read/damage.js dieExile: "if that creature would die this turn, exile it instead"); effects.js skips it */ if (!e.rdBy && unreadBy(e, cur, def)) out.add('words:' + e.op); /* T23: an effect another reader does (e.rdBy; effects.js runList skips it: Vigor's counters, read/prevent_damage.js) is not its own op's wording */ if (e.op === 'branch' && e.condition && e.condition.text && !RB.isRead(e.condition)) out.add('words:condition'); for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k])); if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
+  const walk = effs => { for (const e of effs || []) { if (!e || !e.op) continue; out.add(e.op); { const om = ROPT.of(e, cur, def); if (om) { out.add('optional'); if (om.unread) out.add('words:optional'); } } if (e.op === 'branch' && e.rdBy) continue; if (def && def.awakenN && require('../engine2/sim/cards').awakenClause(e)) continue; /* T326 (Boiling Earth): the awaken clause spelled out inside another ability's list is stripped by cards.js and run by the keyword's record (def.awakenDef, keyword:awaken) */ /* K5: a branch another reader does (read/damage.js dieExile: "if that creature would die this turn, exile it instead"); effects.js skips it */ if (!e.rdBy && unreadBy(e, cur, def)) out.add('words:' + e.op); /* T23: an effect another reader does (e.rdBy; effects.js runList skips it: Vigor's counters, read/prevent_damage.js) is not its own op's wording */ if (e.op === 'branch' && e.condition && e.condition.text && !RB.isRead(e.condition) && e.rdCond !== 'unless_pay_all') out.add('words:condition'); /* (e3e415 Goblin Flotilla: read/branch.js unless_pay_all, asked by effects.js runList) */ for (const k of ['sub', 'then', 'else']) if (e[k]) walk([].concat(e[k])); if (e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) walk([].concat(o)); } };
   // P39b: a keyword that runs from the rules replaces the card data's spelled-out copies of it (k7e.js level up striations,
   // sunburst): def.rdKwSwap maps the ability's index to the record that runs instead (null: dropped, the keyword covers it).
   const swap = (def && def.rdKwSwap) || null;
