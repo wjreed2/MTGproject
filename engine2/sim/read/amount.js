@@ -438,6 +438,7 @@ function family(s) {
   if ((m = /^the (greatest|highest|least|lowest|total) (power|toughness) among ()attacking creatures$/.exec(s))) return { what: 'among', agg: /greatest|highest/.test(m[1]) ? 'greatest' : /least|lowest/.test(m[1]) ? 'least' : 'total', stat: STAT[m[2]], among: 'attacking creatures', attacking: true };
   // T6: 'for each card drawn this way' (Struggle for Project Purity, Ancient Excavation): the cards the draw before it drew (ctx.drawnWay)
   if (/^(?:for )?each cards? drawn this way$/.test(s)) return { what: 'count', count: 'step', step: 'drawn' };
+  if (/^(?:equal to )?the number of cards (?:they|that player|you) drew this way$/.test(s)) return { what: 'count', count: 'step', step: 'drawn' };   // t326 (Malignant Growth)
   // e2 (Coveted Falcon): "for each one they gained control of this way": the permanents the give before it handed over (ctx.givenWay)
   if (/^(?:for )?each one they gained control of this way$/.test(s)) return { what: 'count', count: 'step', step: 'given' };   // (T326: "each card drawn this way", Messenger Jays' discard)
   // T26: 'the number of cards in your library' (Enter the Infinite, Thassa's Oracle): counted as the effect resolves
@@ -476,7 +477,9 @@ function family(s) {
   // T22: 'for each card put into your graveyard this way' (Dihada: "put … into your hand and the rest into your graveyard"):
   // the cards the step before it put there (ctx.toGyWay)
   if (/^for each card put into your graveyard this way$/.test(s)) return { what: 'count', count: 'toGyWay', t22: true };
-  if (/^for each card put into a graveyard this way$/.test(s)) return { what: 'count', count: 'toGyWay', t22: true };   // T326 (Pinnacle Starcage: the cards exiled with it, effects.js mill 'exiled')
+  if (/^for each card put into a graveyard this way$/.test(s)) return { what: 'count', count: 'toGyWay', t22: true };
+  // t326 (Volcanic Eruption): "the number of Mountains put into a graveyard this way": what the destroy before it put there, of that kind (filter.js gyWayKind)
+  { const gk = /^(?:the number of|for each) (plains|islands?|swamps?|mountains?|forests?|lands?|creatures?|artifacts?|enchantments?|permanents?) put into (?:a|your|their) graveyard this way$/.exec(s); if (gk) return { what: 'count', count: 'gyWayKind', t22: true, kind: gk[1].replace(/s$/, '').replace(/^plain$/, 'plains') }; }   // T326 (Pinnacle Starcage: the cards exiled with it, effects.js mill 'exiled')
   if (/^for each card type among those cards$/.test(s)) return { what: 'count', count: 'batchTypes', t22: true };
   // e2 (Amzu, Swarm's Hunger): 'the greatest mana value among those cards' in a 'whenever one or more cards leave your graveyard'
   // trigger: the cards of that batch (Game#move _glBatch); anywhere else unread (the post-pass below)
@@ -601,6 +604,8 @@ function readOf(n) {
   if (n.kind === 'variable' && /^(?:equal to )?the greatest number of cards an opponent has drawn this turn$/i.test(String(n.formula || '').trim())) return { what: 'count', count: 'oppMaxDrawn', words: n.formula, t22: true };
   if (n.kind === 'fixed') return { what: 'fixed', value: n.value == null ? 1 : n.value };
   // e2 (Marut): "for each mana from a Treasure spent to cast it" filed as a count of those words (filter.js treasureSpent)
+  // t326 (Burden of Greed: "for each tapped artifact they control" filed as a count "controlled by the target player"): those words again
+  if (n.kind === 'count' && n.of && Array.isArray(n.of.types) && n.of.types.length === 1 && !n.of.zone && /^controlled by the target player$/i.test(String(n.of.text || '').trim())) return read({ kind: 'variable', formula: 'for each ' + (n.of.tapped ? 'tapped ' : '') + String(n.of.types[0]).toLowerCase() + ' they control' });
   if (n.kind === 'count' && n.of && /^mana from a treasure spent to cast (?:it|this creature|this spell)$/i.test(String(n.of.text || '').trim())) return { what: 'count', count: 'treasureSpent', words: n.of.text, t26: true };
   // c5 (Bat Colony): "for each mana from a Cave spent to cast it" filed as a count of those words: its own payment's units from
   // permanents of that subtype (Game#cast obj.manaFromSub; filter.js subSpent)
@@ -1093,7 +1098,7 @@ function fam274(s) {
   if (R("attractions? you'?ve visited this turn").test(s)) return { what: 't274', k: 'attractionsVisited' };   // trip3 (Squirrel Squatters; read/attraction.js): 0
   if (R("differently named dungeons? you'?ve completed").test(s)) return { what: 't274', k: 'dungeonsNamed' };   // (dungeons.js complete: g.dungeonsCompleted)
   if (R('creatures? chosen before it').test(s)) return { what: 't274', k: 'chosenBefore' };
-  if (R('(?:plains|islands|swamps|mountains|forests|lands?|creatures?|artifacts?|enchantments?|permanents?|cards?) returned this way').test(s)) return { what: 't274', k: 'returnedWay' };   // (T326 cards: Revival Experiment, effects.js gyReturn 'per_type')   // (read/bounce.js anyOwn)
+  if (R('(?:plains|islands?|swamps?|mountains?|forests?|lands?|creatures?|artifacts?|enchantments?|permanents?|cards?) returned this way').test(s)) return { what: 't274', k: 'returnedWay' };   // (T326 cards: Revival Experiment, effects.js gyReturn 'per_type')   // (read/bounce.js anyOwn)
   if (/^the number of colou?rs among those creatures$/.test(s)) return { what: 't274', k: 'colorsThose' };
   // T295: '2 life for each black creature target opponent controls' (Starlight, Honorable Scout, Renewing Dawn, Divine
   // Congregation): that player is a target of its own, chosen as the effect goes on the stack (effects.js handCountKey), whose

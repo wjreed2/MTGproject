@@ -172,6 +172,8 @@ const READ = [
   [/^if you control an? ([a-z]+) with greater mana value than that creature$/, m => ({ k: 'ctl_sub_mv_gt', sub: m[1] })],
   // e3 (Soulflayer): a card the delve paid with (Game obj.delved) had that keyword (filter.js delved_kw)
   [/^if a creature card with ([a-z ]+) was exiled with (?:this creature|~)'s delve ability$/, m => ({ k: 'delved_kw', kw: m[1] })],
+  [/^if it shares a colou?r with that permanent$/, () => ({ k: 'shares_colour_chosen' })],
+  [/^if the top card of target player'?s graveyard is an? (artifact|creature|land|instant|sorcery|enchantment) card$/, m => ({ k: 'tp_gy_top', kind: m[1], target: true })],   // t326 (Guiding Spirit: filter.js, the target player's graveyard; read/tuck.js 'gy_top_tp')   // t326 (Guard Dogs: filter.js, the target and ctx.chosenPerm)
   [/^if that creature shares a colou?r with the mana that land produced$/, () => ({ k: 'shares_mana_colour' })],   // c5c34c (C.A.M.P.: filter.js; the tapped_for_mana event's colour, Game#manaTapped)
   [/^if it has the same name as one of the cards exiled with this artifact$/, () => ({ k: 'helix_name' })],   // c5c34c (Spellweaver Helix: filter.js; ctx.helixOther)
   [/^for each nonland card exiled this way$/, () => ({ k: 'per_exiled_rider' })],   // c5c34c (The Parting of the Ways: read/put_counter.js per_exiled_mv does the each; true as it runs)
@@ -302,6 +304,7 @@ const READ = [
   [/^if this card is the only creature card in your graveyard$/, () => ({ k: 'self_in_gy', onlyCreature: true })],
   // T326 (Fear of Infinity: the data's trigger condition "this card is in your graveyard" with no "if": where its eerie trigger works from)
   [/^this card is in your graveyard$/, () => ({ k: 'self_in_gy', above: null })],
+  [/^functions while this card is in your graveyard$/, () => ({ k: 'self_in_gy', above: null })],   // t326 (Lingering Phantom: the data's words for a graveyard trigger)
   // T326: "This ability triggers only if Quakebringer is on the battlefield or if Quakebringer is in your graveyard and you control
   // a Giant." (Quakebringer): on the battlefield, or in your graveyard while you control a permanent of that subtype (cards.js
   // marks the trigger as heard from the graveyard too)
@@ -518,6 +521,8 @@ const READ = [
   [/^(?:if|as long as) an opponent has cast a spell this turn$/, () => ({ k: 'opp_cast_any' })],   // T326 batch 11 (Captain Mar-Vell, Space-Born: Game#noteFlashCast castKinds)
   [/^if an opponent has cast an? (white|blue|black|red|green)(?: or (white|blue|black|red|green))? spell this turn$/, m => ({ k: 'opp_cast_colour', cols: [m[1], m[2]].filter(Boolean).map(c => ({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' })[c]) })],
   [/^if you control an? (white|blue|black|red|green)(?: or (white|blue|black|red|green))? permanent$/, m => ({ k: 'control_colour', cols: [m[1], m[2]].filter(Boolean).map(c => ({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' })[c]) })],
+  // t326 (Tenacious Hunter): "as long as a creature has a -1/-1 counter on it": any player's (filter.js 'any_ctr')
+  [/^(?:if|as long as) an? (creature|permanent) has an? ([a-z0-9+\/-]+) counter on it$/, m => ({ k: 'any_ctr', what: m[1], kind: m[2] })],
   [/^(?:if|as long as) you control an? (permanent|creature) with (flash|flying|haste|trample|deathtouch|lifelink|vigilance|reach|menace|defender|first strike|double strike|hexproof|indestructible|shroud|fear|intimidate)$/, m => ({ k: 'control_kw', what: m[1], kw: m[2] })],
   // P29: "if {S} of any of that spell's colors was spent to cast it" (Boreal Outrider): a snow source's mana of one of its colours
   [/^if \{s\} of any of (?:that spell'?s|its) colou?rs was spent to cast (?:it|that spell|this spell)$/, () => ({ k: 'snow_spent' })],
@@ -972,7 +977,7 @@ const READ = [
   // String of Disappearances / Chain Stasis "that creature's controller may pay {U}{U}"): who 'about' (effects.js aboutPayer)
   [/^(?:then )?(?:that player or that permanent'?s controller|that (?:creature|permanent)'?s controller) may pay ((?:\{(?:\d+|[wubrgc])\})+)(?:\. if the player does)?$/, m => ({ k: 'other_pays', mana: m[1].toUpperCase(), life: 0, who: 'about' })],
   [/^(?:that player|they) may pay ((?:\{(?:\d+|[wubrgc])\})+)(?: or (\d+) life)?\. if (?:the player does|they do)$/, m => ({ k: 'other_pays', mana: m[1].toUpperCase(), life: m[2] ? +m[2] : 0 })],   // ("{R}{R} or 2 life": Emberwilde Djinn)
-  [/^(?:that player|they) may pay \{(\d+)\}\. if (?:the player|they) (?:doesn'?t|don'?t)$/, m => ({ k: 'tax_may', n: +m[1] })],
+  [/^(?:that player|they|defending player) may pay \{(\d+)\}\. if (?:the player|they|that player) (?:doesn'?t|don'?t)$/, m => ({ k: 'tax_may', n: +m[1] })],
   // e3e415 (Mtenda Lion): "Whenever this creature attacks, defending player may pay {U}. If that player does, …": the player it attacks
   [/^defending player may pay ((?:\{(?:\d+|[wubrgc])\})+)\. if that player does$/, m => ({ k: 'other_pays', mana: m[1].toUpperCase(), life: 0, who: 'defending' })],
   // P33h: "If the sacrificed creature was a Human" (Falkenrath Aristocrat), "was legendary" (Nasty End), "If the sacrificed
@@ -1351,6 +1356,9 @@ const READ_TAIL = [
   // T31: "Unless any player pays {2}" (Rhystic Tutor, Rhystic Cave, Icy Prison, Wild Might): effects.js runList asks each opponent
   // in turn order; as a condition it holds (nobody paid)
   [/^unless any player pays ((?:\{[^}]+\})+)$/, m => ({ k: 'any_pay', mana: m[1] })],
+  [/^any player may pay ((?:\{[^}]+\})+)\. if no one does$/, m => ({ k: 'any_pay', mana: m[1] })],   // t326 (Rhystic Circle): the same ask, the effect when nobody paid
+  // t326 (Rhystic Scrying: "Then if any player pays {2}, discard three cards"): the same ask, the effect only when someone paid (pos)
+  [/^(?:then )?if any player pays ((?:\{[^}]+\})+)$/, m => ({ k: 'any_pay', mana: m[1], pos: true })],
   [/^unless (they|that player|that opponent|defending player) sacrifices? (a|an|one|two|three) ((?:nontoken )?[a-z]+) of their choice$/, m => ({ k: 'other_sac', who: m[1], n: num(m[2]), what: m[3] })],
   // c5 (Unnatural Hunger: "… unless they sacrifice another creature of their choice"): one, other than the source and the creature it enchants
   [/^unless (they|that player|that opponent) sacrifices? another ((?:nontoken )?[a-z]+) of their choice$/, m => ({ k: 'other_sac', who: m[1], n: 1, what: m[2], other: true })],
@@ -1471,6 +1479,7 @@ const READ_TAIL = [
   [/^if you didn'?t attack with a creature this turn$/, () => ({ k: 'turn', what: 'attacked', neg: true })],
   [/^if no creatures attacked this turn$/, () => ({ k: 'turn', what: 'any_attacked', neg: true })],
   [/^if this creature (did|didn'?t) attack this turn$/, m => ({ k: 'turn', what: 'self_attacked', neg: m[1] !== 'did' })],
+  [/^if this creature didn'?t attack or come under your control this turn$/, () => ({ k: 'turn', what: 'self_att_or_new', neg: true })],   // t326 (Mad Dog: filter.js, entered or taken this turn too)
   // T21: "as long as it attacked this turn" (Agent Frank Horrigan: a static of its own), "if you've lost life this turn" /
   // "as long as you've lost life this turn" (Essence Channeler): the controller lost any life this turn (Game#lostThisTurn)
   [/^as long as (?:it|this creature) attacked this turn$/, () => ({ k: 'turn', what: 'self_attacked', neg: false })],

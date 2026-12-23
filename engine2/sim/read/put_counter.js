@@ -657,6 +657,10 @@ function read(e, a, def, where, ptext, prev) {
   // ── "target player puts … on each creature they control" / "each creature target player controls" ──
   if (who === 'target_player' && obj && obj.all) rd.eachPlayer = true;
   if (/\bup to\b/.test(t) || (obj && e.target.up_to)) rd.upTo = true;
+  // t326 (Clockwork Beast, Avian, Swarm, Steed): "This ability can't cause the total number of +1/+0 counters on this creature to be greater
+  // than seven.": the cap (effects.js put_counter puts only up to it); in the data's condition, that condition is this reader's
+  { const cc = lc((e.condition && e.condition.text) || ''), cm = /\bthis ability can'?t cause the total number of ([a-z+\/0-9-]+) counters on this creature to be greater than (\w+)\b/.exec(lc(e.text || '') + ' ' + cc);
+    if (cm && numOf(cm[2]) != null) { rd.cap = numOf(cm[2]); if (/^this ability can'?t cause the total number of [a-z+\/0-9-]+ counters on this creature to be greater than \w+\.(?: activate only during your upkeep\.?)?$/.test(cc.trim())) rd.condRead = true; } }
   // T326 (Aragorn, Company Leader): "put your choice of a counter from among first strike, vigilance, deathtouch, and lifelink on ~": one
   // counter of a kind its controller picks as it resolves (effects.js; pilot.chooseCounterKind), as "enters with your choice of" does
   if (rd.form === 'put' && kind && / \(chosen\)$/.test(kind) && /\byour choice of an? counter from among\b/.test(t || aw)) rd.choiceKinds = kind.replace(/ \(chosen\)$/, '').split(/,? or |, /).map(s => s.trim()).filter(Boolean);

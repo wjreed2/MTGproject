@@ -137,6 +137,9 @@ function read(e, a, def, cl) {
   // e2 (Lich's Mastery): "exile a permanent you control or a card from your hand or graveyard": one of yours from any of those
   // zones, your choice (effects.js 'own_any')
   if (/^exile a permanent you control or a card from your hand or graveyard$/.test(words)) { rd.form = 'own_any'; return rd; }
+  // t326 (Evidence Examiner, Surveillance Monitor): "you may collect evidence 4" as a lone exile: the keyword action (effects.js
+  // kwaction.js perform, which emits collects_evidence)
+  { const ev = /^(you may )?collect evidence (\d+)$/.exec(words); if (ev && +ev[2] > 0) { rd.form = 'evidence'; rd.n = +ev[2]; rd.mayEv = !!ev[1]; return rd; } }
   // e3e415 (Cannibalize): "Choose two target creatures controlled by the same player. Exile one of those creatures and put two +1/+1
   // counters on the other.": two targets of one controller; the caster picks which is exiled as it resolves (effects.js 'cannibalize';
   // the counters' "the other of those creatures" is ctx.otherOfTwo)
@@ -660,6 +663,7 @@ function classify(e, rd, w, at, def, a) {
       if (dm && num(dm[1]) != null) return set('hand', { dropText: true, whose: 'about', chooser: 'owner', downTo: num(dm[1]), n: 1 }); }
     const theirsAt = /\btarget (?:opponent|player)\b/.test(at) && /\b(?:from it|their hand|that player's hand|target opponent's hand|target player's hand)\b/.test(w + ' ' + at);
     const whose = who === 'each_player' && /^each player exiles? (?:a|one|two|three) cards? from their hand$/.test(w) ? 'each_player'   // c5 (Mind Swords): each player, from their own hand, their choice (effects.js exilePlayers)
+      : who === 'you' && /^(?:if [^,]+, )?exile (?:a|one) cards? from your hand$/.test(w) ? 'you'   // t326 (Specter's Shriek): "exile a card from your hand" after the target opponent's
       : who === 'target_opponent' || who === 'target_player' || theirsAt ? 'target'
       : who === 'each_opponent' ? 'each_opponent' : /\bthat player'?s hand\b|\bfrom it\b|^(?:then )?that player exiles?\b[^.]*\btheir hand\b/.test(w) ? 'that' : 'you';   // (e2 Ashiok, Nightmare Muse: "then that player …")
     // T82: another player named as the one who exiles from "their hand" ("that source's controller exiles a card from their
@@ -867,7 +871,7 @@ function walkAbility(a, def) {
   const exiles = list.filter(e => e.op === 'exile');
   if (!exiles.length) return;
   const cl = clausesOf(a.text), used = new Set();
-  for (const e of exiles) { const own = lc(e.text).replace(/\.$/, ''); if (!own) continue; const i = cl.findIndex((c, k) => !used.has(k) && c.includes(own.slice(0, 16))); if (i >= 0) used.add(i); }
+  for (const e of exiles) { const own = lc(e.text).replace(/\.$/, ''); if (!own) continue; const i = cl.findIndex((c, k) => !used.has(k) && c.includes(own.slice(0, 16))); if (i >= 0) used.add(i); cl.forEach((c, k) => { const t = (c || '').replace(/\.$/, ''); if (t && own.length > t.length && own.includes(t)) used.add(k); }); }   // t326 (Specter's Shriek): every sentence of an exile's own two-sentence words is its own, not the next wordless exile's
   let k = 0;
   for (const e of exiles) {
     let c = null;

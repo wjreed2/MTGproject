@@ -302,7 +302,8 @@ function readHead(text, def) {
   // c5 (Prowl, Stoic Strategist): "Whenever a player plays a card exiled with ~": any player casts it, or plays it as a land
   // (Game#playLand 'play_card'), straight from among the cards this permanent exiled (Game#move obj.leftXw)
   if (/^whenever a player plays a card exiled with ~$/.test(head)) { Object.assign(rd, { xwSrc: true, playCard: true }); return rd; }
-  if (/^whenever you play a card$/.test(head)) { const f = readSpellWords('a spell'); if (f.unread) return { unread: head }; Object.assign(rd, { who: 'you', alts: f.alts }); Object.assign(rd.adj, f.adj); return rd; }
+  if (/^when(?:ever)? you play a card$/.test(head)) {   // (t326 Juju Bubble: "When you play a card")
+    const f = readSpellWords('a spell'); if (f.unread) return { unread: head }; Object.assign(rd, { who: 'you', alts: f.alts }); Object.assign(rd.adj, f.adj); return rd; }
   if (/^whenever you play a card with two or more card types$/.test(head)) { const f = readSpellWords('a spell'); if (f.unread) return { unread: head }; Object.assign(rd, { who: 'you', alts: f.alts, playCard: true, minTypes: 2 }); Object.assign(rd.adj, f.adj); return rd; }
   if (/^whenever you roll one or more dice$/.test(head)) return { alias: 'die_roll', adj: {} };
   // "Whenever you expend 4": as you spend your fourth total mana to cast spells during a turn (Game#cast evt.expend)
