@@ -315,6 +315,9 @@ function interpretText(text) {
   eat(/\battached to (?:this creature|~)$/g, (g, o, src) => !!src && o.attachedTo === src);
   { const am = /\battached to ([a-z][a-z'-]+)$/.exec(rest); if (am && !/^(?:it|that|them|this|target|enchanted|equipped|another|him|her|those|each|a|an|one|any|creatures?|permanents?)$/.test(am[1])) { const w = am[1]; eat(new RegExp('\\battached to ' + w + '$', 'g'), (g, o, src) => !!src && o.attachedTo === src && lc(String(src.def.name || '')).split(/[ ,]/)[0] === w); } }   // c5c34c (Venerated Teacher: k7e.js def.levelUp)   // T326 (Jasmine Boreal of the Seven)
   // trip3 (Bloodbond March): "all cards with the same name as that spell": the spell the event is about (ref)
+  // e3e415 (Proficient Pyrodancer, Sword-Swallowing Seraph): "with an art sticker on it" / "with a name sticker": no player brings a
+  // sticker sheet here (read/attach.js 'sticker' puts none), so no permanent has one: never a match
+  eat(/\bwith an? (?:art |name |ability )?sticker(?: on it)?\b/g, () => false);
   eat(/\bwith the same name as that spell\b/g, (g, o, src, ref) => !!ref && !!ref.def && o.def.name === ref.def.name);
   eat(/\bwith the same name as that creature\b/g, (g, o, src) => !!src && o.def.name === src.def.name);   // Mirror Box: src is the creature pumped
   // T278: "target creature with the same name as this creature" (the quoted ability of a clone's exception, Evil Twin, Callidus
@@ -2873,6 +2876,7 @@ function evalRd(g, rd, ctx, src) {
       const all = (g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(o => !o.phasedOut && h.isCreature(o) && (!sm[2] || (sm[1] ? !(h.chars(o).types || o.def.types).has(sm[2].toLowerCase()) : (h.chars(o).types || o.def.types).has(sm[2].toLowerCase())))).map(o => colsOf(h, o)));
       return all.length > 0 && ['W', 'U', 'B', 'R', 'G'].some(c => all.every(cs => cs.includes(c)));
     }
+    case 'red_spell_hurt': { const r = g.you.redSpellHit; return !!(r && r.key === g.dmgKey()); }   // e3e415 (Suffocation; Game#noteRedSpellHit)
     case 'atk_last': { if (!src) return undefined; const h = src.home || g, T = g.table; const last = (h.turnSeq || 0) - (!T || T.active === h ? 1 : 0); return last > 0 && (src.attackSeqs || []).includes(last); }   // e3e415 (Goblin Rock Sled; as "attacked during their controller's last turn")
     case 'draft_noted': return false;   // e3e415 (Spire Phantasm, Animus of Predation): nothing is drafted in a game (read/draft.js)
     case 'blk_col': { if (!src || !src.blkWith || src.blkWith.key !== (g.table ? g.table.turnId() : g.turnKey)) return false; return [...src.blkWith.set].some(x => (((x.zone === 'battlefield' ? (x.home || g).chars(x).colors : null) || x.def.colors || [])).includes(rd.colour)); }   // e3 (Sea Troll)

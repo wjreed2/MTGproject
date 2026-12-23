@@ -76,6 +76,10 @@ function classify(e, rd, w0, at, a, def) {
   if (e.zone_from === 'exile' && /^at the beginning of the next end step, return those cards to your hand$/.test(w) && /\bexile all cards from your hand face down\b/.test(at) && /\breturn those cards to your hand, then draw a card\b/.test(at)) return set('exiled');
   // c5c34c (Portent of Calamity): "Then put the rest of the exiled cards into your hand.": the cards its per-type exile took that are
   // still in exile (the one cast is gone; effects.js bounce 'exiled_rest')
+  // e3e415 (Planar Overlay): "Each player chooses a land they control of each basic land type. Return those lands to their owners'
+  // hands.": each player, for each basic land type, one land of theirs with it (a different one each; their choice), all returned
+  // (effects.js bounce 'each_basic_type')
+  if (/^return those lands to their owners'? hands$/.test(w) && /^each player chooses a land they control of each basic land type\. return those lands to their owners'? hands\.?$/.test(at.trim())) return set('each_basic_type');
   if (/^(?:then )?put the rest of the exiled cards into your hand$/.test(w) && /\bfor each card type, you may exile a card of that type from among them\b/.test(at)) return set('exiled_rest');
   if (/^if that spell is countered this way\b/.test(cond) || / instead of into (?:that player'?s|its owner'?s|their|his or her) graveyard$/.test(w)) return set('countered');   // a countered spell's "instead" destination (runList)
   // e2 (Soulfire Grand Master): "The next time you cast an instant or sorcery spell from your hand this turn, put that card into your

@@ -367,6 +367,9 @@ function readWords(w, e, a, def) {
   if (/change the target of target instant or sorcery spell with a single target to this creature/.test(t)) return { form: 'to_self' };
   // trip3 (Torchling): "Change the target of target spell that targets only this creature": a spell whose one target is this; its new target chosen as this resolves (effects.js retarget onlySelf)
   if (/^change the target of target spell that targets only (?:this creature|~)$/.test(t.split(lc(def && def.name)).join('~'))) return { form: 'retarget', kind: 'spell', single: true, may: false, onlySelf: true };
+  // e3e415 (Silver Wyvern): "Change the target of target spell or ability that targets only this creature. The new target must be a
+  // creature.": Torchling's, a spell or an ability, the new target a creature (effects.js retarget onlySelf, toCreature)
+  if (/^change the target of target spell or ability that targets only (?:this creature|~)\. the new target must be a creature$/.test(t.split(lc(def && def.name)).join('~'))) return { form: 'retarget', kind: 'spell or ability', single: true, may: false, onlySelf: true, toCreature: true };
   // T326 (Quicksilver Dragon, cards.js onlySelfRetargetBranch): "if target spell has only one target and that target is this creature,
   // change that spell's target to another creature": any spell is the target; the change only if its one target is this (effects.js retarget ifOnlySelf)
   if (/^if target spell has only one target and that target is (?:this creature|~), change that spell's target to another creature$/.test(t.split(lc(def && def.name)).join('~'))) return { form: 'retarget', kind: 'spell', single: true, may: false, ifOnlySelf: true, toCreature: true };

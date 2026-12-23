@@ -76,9 +76,10 @@ function norm(text, def) {
   }
   for (const n of [...new Set(names)].filter(Boolean).sort((a, b) => b.length - a.length)) t = t.split(n).join('~');
   // A legendary card is called by its first name ("Rasputin" for Rasputin Dreamweaver), when that word is none of its own types.
-  const w1 = def && def.name && /^([A-Z][a-z]+) [A-Z]/.exec(String(def.name).split(',')[0]);
+  const w1 = def && def.name && /^([A-Z][a-z]+) (?:the )?[A-Z]/.exec(String(def.name).split(',')[0]);   // (e3e415: "Hazduhr" for Hazduhr the Abbot too)
   if (w1 && def.isLegendary && !(def.subLc || []).includes(lc(w1[1]))) t = t.replace(new RegExp('\\b' + w1[1] + '\\b', 'g'), '~');
-  return lc(t).replace(/\bthis (?:creature|permanent|artifact|enchantment|land|aura|equipment|vehicle|planeswalker|token)\b/g, '~');
+  // (e3e415 Hazduhr the Abbot: "the next X damage that would be dealt this turn to target white creature …": "this turn" after the noun)
+  return lc(t).replace(/\bthis (?:creature|permanent|artifact|enchantment|land|aura|equipment|vehicle|planeswalker|token)\b/g, '~').replace(/ that would be dealt this turn to ([^.]+?) is dealt to /g, ' that would be dealt to $1 this turn is dealt to ');
 }
 
 /** Which sources: a spec, or undefined when the words are not understood. */
@@ -194,6 +195,7 @@ function readRedirect(s) {
   if (s === 'you') return 'you';
   if (s === "that source's controller" || s === "the source's controller") return 'source_ctl';
   if (s === 'its controller' || s === "that creature's controller") return 'host_ctl';
+  if (s === 'its owner') return 'host_owner';   // e3e415 (Personal Incarnation): the protected creature's owner (prevent.js)
   if (/^target creature(?: you control)?$/.test(s)) return 'target';
   if (s === 'target attacking creature') return 'target';   // c5c34c (Turn the Tables): the target's qualifier is on the effect's own target (e.target)
   if (s === 'another target creature') return 'target';
@@ -217,6 +219,8 @@ function readThen(r) {
   if ((m = new RegExp('^put that many ' + KIND + ' counters on (~|it|him|her|that creature)$').exec(r))) return { k: 'put_counter', kind: m[1], n: 'that', on: m[2] === 'that creature' ? 'that' : 'self' };
   if ((m = new RegExp('^put an? ' + KIND + ' counter on (~|it|him|her)$').exec(r))) return { k: 'put_counter', kind: m[1], n: 1, on: 'self' };
   if (/^you gain life equal to the damage prevented this way$/.test(r) || /^you gain that much life$/.test(r)) return { k: 'gain_life' };
+  // e3e415 (Shadowbane): "If damage from a black source is prevented this way, you gain that much life": only from a source of that colour
+  { const cm = /^if damage from an? (white|blue|black|red|green) source is prevented this way, you gain that much life$/.exec(r); if (cm) return { k: 'gain_life', srcColour: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[cm[1]] }; }
   if (/^the source's controller draws cards equal to the damage prevented this way$/.test(r)) return { k: 'draw', who: 'source_ctl' };
   if (/^that creature's owner shuffles it into their library$/.test(r)) return { k: 'shuffle_that', n: 1 };
   // trip3 (Khârn the Betrayer): "If damage would be dealt to ~, prevent that damage and an opponent of your choice gains control of it"
@@ -351,6 +355,13 @@ function readSentence(s0, rest) {
   if ((m = /^the next (\w+) damage that (a source of your choice) would deal to (.+?) is dealt to any target instead$/.exec(s))) {
     out.pool = true; out.amount = num(m[1]) != null ? num(m[1]) : m[1] === 'x' ? 'x' : undefined; out.redirect = 'target'; out.redirectAny = true;
     if (out.amount === undefined || !setFrom(m[2]) || !setTo(m[3])) return fail();
+    return noTail() ? out : null;
+  }
+  // e3e415 (Mirrorwood Treefolk): "The next time damage would be dealt to this creature this turn, that damage is dealt to any target
+  // instead": one damage event (once), sent where Shining Shoal's goes (effects.js redirectAny)
+  if ((m = /^the next time damage would be dealt to (.+?), that damage is dealt to any target instead$/.exec(s))) {
+    out.once = true; out.redirect = 'target'; out.redirectAny = true;
+    if (!setTo(m[1])) return fail();
     return noTail() ? out : null;
   }
   if ((m = /^the next (\w+) damage that would be dealt to (.+?) is dealt to (.+?) instead$/.exec(s))) {

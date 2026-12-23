@@ -551,6 +551,11 @@ function read(e, a, def, done) {
   if (require('./attraction').isOpen(own || at)) { e.rd = { key, form: 'attraction' }; return e.rd; }
   if (e.rdBy === 'reveal') { e.rd = { key, form: 'by', by: 'reveal' }; return e.rd; }   // P45b: read/reveal.js read these words as the reveal's
   if (e.rdBy === 'search_library') { e.rd = { key, form: 'part' }; return e.rd; }       // T172: an earlier search read these words (oppSplit)
+  // e3e415 (Desperate Research): "Choose a card name other than a basic land card name. Reveal the top seven cards of your library and
+  // put all of them with that name into your hand. Exile the rest.": every revealed card with the chosen name, into the hand (as Wood
+  // Sage's, read/reanimate.js among_lib); the exile after it takes the rest
+  if (/^put all of them with that name into your hand\.?$/.test(own.trim()) && /\bchoose an? (?:[a-z]+ )?card name(?: other than a basic land card name)?\. reveal the top \w+ cards of your library and put all of them with that name into your hand\b/.test(at)) {
+    e.rd = { key, form: 'among', may: false, reveal: false, upTo: false, n: 'all', find: { any: true, nameOf: 'chosen' }, to: 'hand', tapped: false, rest: null }; return e.rd; }
   // trip3 (Rootweaver Druid): "each opponent may search their library for up to three basic land cards. They each put one of those cards
   // onto the battlefield tapped under your control and the rest onto the battlefield tapped under their control. Then each player who
   // searched their library this way shuffles.": one reading (effects.js 'gift_lands'; the data's two puts are its steps: rdBy)
