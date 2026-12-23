@@ -123,6 +123,9 @@ const oldWords = raw => WORDS.some(re => re.test(legacyNorm(raw)));
 const DIG_WORDS = 'the next time you would draw a card this turn, instead look at the top x cards of your library, put all but one of them on the bottom of your library in a random order, then draw a card';   // T326 (Aladdin's Lamp)
 const NEXT_DRAW_OPS = new Set(['gain_life', 'create_token', 'damage', 'bounce', 'discard']);   // T55
 const READ = [
+  // e3 (Noble Banneret: "As long as you control one or more creatures with a name you noted for cards named ~"): the sim drafts
+  // nothing, so nothing was noted (read/draft.js): never true (filter.js 'draft_noted')
+  [/^(?:as long as|if|while) .*\b(?:you noted for cards named|noted as you drafted cards named|chosen as you drafted cards named)\b/, () => ({ k: 'draft_noted' })],
   // c5c34c (Jared Carthalion −6): "if that card was all
   // colors" (the card the step before returned); (Modify Memory) "if you control neither creature" (its two targets, after the exchange);
   // (Auntie Ool) "if you don't control it" (the creature the counters were put on: the trigger's object)

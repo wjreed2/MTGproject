@@ -2280,8 +2280,10 @@ function tgtCard(r, def) {
   // "Shroud" / "Hexproof from white" filed as a restriction: the keyword's own part (P38b).
   if (/^shroud$/.test(t)) return kws.has('shroud') ? { form: 'by', by: 'keyword' } : { unread: r.text };
   if (/^hexproof from [a-z]+$/.test(t)) return require('./keyword').hexFrom(def).length ? { form: 'by', by: 'keyword' } : { unread: r.text };
-  if (!new RegExp('^' + SUBJ + ' ').test(t)) return { unread: r.text };
-  let body = t.replace(new RegExp('^' + SUBJ + ' '), ''), when = null;
+  // e3 (Raiding Party: "This enchantment can't be the target of white spells or abilities from white sources."): a noncreature self too
+  const SUBJ_T = '(?:' + SUBJ.slice(3, -1) + '|this (?:enchantment|artifact|land|permanent))';
+  if (!new RegExp('^' + SUBJ_T + ' ').test(t)) return { unread: r.text };
+  let body = t.replace(new RegExp('^' + SUBJ_T + ' '), ''), when = null;
   if ((m = /^(.+) unless (.+)$/.exec(body))) {
     if (/^it attacked or blocked this turn$/.test(m[2])) when = { on: false, fought: true }; else return { unread: r.text };
     body = m[1];

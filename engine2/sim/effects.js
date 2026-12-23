@@ -308,7 +308,7 @@ function pickModes(g, e, ctx) {
     const n = F.quantity(g, [].concat(e.modes.options[0])[0].n, ctx, 1) || 1;
     const yes = !!(ch && ch.pilot.letOppDraw && ch.pilot.letOppDraw(ch, seatOfGame(ch, g), n, ctx));
     g.note(`    ${ch ? ch.name : 'no opponent'} ${yes ? 'lets' : 'does not let'} ${g.name} ${rd.mayWords.replace(/^have you /, '')}`);
-    if (yes && ctx) ctx.mayAsked = [].concat(e.modes.options[0])[0];   // (the chosen mode's own "may" is this choice: effects.js mayDraw)
+    if (yes && ctx) ctx.mayAsked = ctx.punisherYes = [].concat(e.modes.options[0])[0];   // (the chosen mode's own "may" is this choice: effects.js mayDraw; punisherYes: not a generic run-list ask)
     return [yes ? 0 : 1];
   }
   if (rd.mayElse) { const yes = g.pilot.chooseMay ? g.pilot.chooseMay(g, ctx, rd.mayWords) !== false : true; g.note(`    ${yes ? 'does' : 'does not'}: ${rd.mayWords}`); const f0 = [].concat(e.modes.options[0])[0]; if (yes && f0 && ctx) { ctx.mayAsked = f0; ctx.mayAskedRd = f0.rd || null; ctx.mayYesFor = f0; ctx.mayYesSeat = g; } return [yes ? 0 : 1]; }
@@ -2336,7 +2336,7 @@ function seatDraws(g, seat, n, ctx) {
 }
 /** May this seat draw (rd.may)? The drawer decides, unless the words give the choice to another player (rd.chooser). */
 function mayDraw(g, e, ctx, rd, seat, n) {
-  if (!rd.may || (ctx && ctx.mayAsked === e)) return true;   // (e3: a punisher mode the targeted opponent already chose, Combustible Gearhulk)
+  if (!rd.may || (ctx && ctx.punisherYes === e)) return true;   // (e3: a punisher mode the targeted opponent already chose, Combustible Gearhulk; not mayAsked: the run list's ask is the controller's, Alania's draw is the opponent's)
   const h = seatGame(g, seat);
   // "You may have target opponent draw a card" (Alania): you decide
   if (rd.chooser === 'self' && seat !== g) return !!(g.pilot.letOppDraw && g.pilot.letOppDraw(g, seat, n, ctx));
@@ -3215,6 +3215,13 @@ const OPS = {
     const rd = rdDestroy(e, ctx);
     if (rd.form === 'unread') return skip(g, ctx, 'destroy not read: ' + rd.unread);
     if (rd.form === 'none') return false;   // trip3 (Black Hole, read/destroy.js): X is 0, no other target
+    if (rd.form === 'unkept') {   // e3 (Raiding Party, read/destroy.js): each rd.sub no player chose (effects.js tap 'tap_keep' ctx.keptWay)
+      if (ctx.announcing) return false;
+      const kept = ctx.keptWay || new Set(), one = rd.sub, lc = x => String(x).toLowerCase();
+      const xs = (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(o => o.zone === 'battlefield' && o.def.subtypes && [...o.def.subtypes].some(x => lc(x) === one) && !kept.has(o));
+      for (const o of xs) { g.note(`    destroy ${o.def.name}`); (o.home || g).destroy(o); }
+      g.sba(); if (g.table) g.table.settle(); return xs.length > 0;
+    }
     if (rd.form === 'exchanged_auras') {   // e3 (Gauntlets of Chaos, read/destroy.js): the Auras attached to the pair just exchanged
       if (ctx.announcing) return false;
       const pr = ctx.exchangedPair || []; if (!pr.length) { g.note('    no exchange happened: no Aura is destroyed'); return false; }
@@ -5869,7 +5876,7 @@ const OPS = {
       rp = c.length ? (g.pilot.chooseEnemyTargets(g, c, 1, 'damage', () => c) || []).filter(o => c.includes(o)).slice(0, 1) : [];
       if (!rp.length && c.length) rp = [c.slice().sort((x, y) => (P === g ? pw(x) - pw(y) : pw(y) - pw(x)))[0]];
     }
-    const picks = rd.vs === 'grantor' ? (ctx.announcing || !isCr(ctx.grantor) || ctx.grantor === mine ? [] : [ctx.grantor]) : rd.vs === 'self' ? (ctx.announcing || !ctx.src || ctx.src.zone !== 'battlefield' ? [] : [ctx.src]) : rp || chosen(g, e, ctx, () => {   // (T326 vs 'self', Hans Eriksson: this creature, no target)
+    const picks = rd.vs === 'evt' ? (ctx.announcing || !(ctx.evt && isCr(ctx.evt.obj)) || ctx.evt.obj === mine ? [] : [ctx.evt.obj]) : rd.vs === 'grantor' ? (ctx.announcing || !isCr(ctx.grantor) || ctx.grantor === mine ? [] : [ctx.grantor]) : rd.vs === 'self' ? (ctx.announcing || !ctx.src || ctx.src.zone !== 'battlefield' ? [] : [ctx.src]) : rp || chosen(g, e, ctx, () => {   // (T326 vs 'self', Hans Eriksson: this creature, no target)
       // e2 (Arena; read/fight.js vs 'opp_choice'): you choose an opponent, who chooses the target among their creatures: the AI
       // opponent takes one that survives the fight (the strongest), else its least valuable; you choose the opponent whose choice dies
       if (rd.random) { const c = cands(); if (!c.length) return []; const o = c[Math.floor((g.rng ? g.rng() : Math.random()) * c.length) % c.length]; g.note(`    ${o.def.name} is chosen at random`); return [o]; }   // c5 (Scab-Clan Giant; read/fight.js rd.random): nobody chooses
@@ -5901,6 +5908,7 @@ const OPS = {
     // the state-based actions to the end of the resolution, the loser's death hid the repeat
     if ((ctx.fought || (ctx.fought = [])).some(x => x[0] === mine && x[1] === o && x[2] !== e && (!e.text || !x[3] || x[3] === e.text))) return false;
     ctx.fought.push([mine, o, e, e.text || '']);
+    if (rd.may && !g.isHuman && rd.vs === 'evt' && (o.home || g) === g) { g.note(`    ${mine.def.name} does not fight ${o.def.name}`); return false; }   // e3 (Skophos Maze-Warden): the AI fights only an opponent's creature
     if (rd.may && !g.isHuman && !lethal(o)) { g.note(`    ${mine.def.name} does not fight ${o.def.name}`); return false; }   // T326: the AI fights when it kills
     if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `${mine.def.name} fights ${o.def.name}`)) return false;
     const back = pw(o), fwd = pw(mine);
@@ -6886,6 +6894,22 @@ const OPS = {
     const rd = rdP20(e, ctx);
     if (rd.form === 'by') { if (rd.by === 'add_mana' && ctx.announcing && playerWho(e)) { const p = chosenPlayer(g, e, ctx); if (p) { ctx.tpPick = ctx.tpPick || new Map(); ctx.tpPick.set(e, p); ctx.drainPl = e; } } else if (rd.by === 'add_mana' && !ctx.announcing) ctx.drainPl = e; return false; }   // T326 (Drain Power): its player is chosen as it goes on the stack, for the add_mana after it
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'tap: ' + rd.unread); }
+    if (rd.form === 'tap_keep') {   // e3 (Raiding Party, read/tap.js): each player taps untapped creatures of the colour to keep rd.per of their rd.sub apiece
+      if (ctx.announcing) return false;
+      const kept = ctx.keptWay = new Set();
+      const isSub = o => o.zone === 'battlefield' && o.def.subtypes && [...o.def.subtypes].some(x => String(x).toLowerCase() === rd.sub);
+      for (const h of (g.table ? g.table.games : [g])) {
+        if (h.eliminated) continue;
+        const mine = h.bf.filter(isSub), crs = h.bf.filter(o => o.zone === 'battlefield' && !o.tapped && h.isCreature(o) && ((h.chars(o) || {}).colors || o.def.colors || []).includes(rd.colour));
+        const want = Math.min(crs.length, Math.ceil(mine.length / rd.per));   // (the AI: just enough to keep all of its own)
+        crs.sort((x, y) => (h.chars(x).power || 0) - (h.chars(y).power || 0));
+        const tapped = crs.slice(0, want); for (const o of tapped) o.tapped = true;
+        if (tapped.length) { h.dirty(); if (h.tappedNow) h.tappedNow(tapped, { tapper: h }); }
+        const keep = mine.slice(0, tapped.length * rd.per); for (const o of keep) kept.add(o);
+        g.note(`    ${h.name} taps ${tapped.length} creature${tapped.length === 1 ? '' : 's'} and chooses ${keep.length} ${rd.sub}`);
+      }
+      return true;
+    }
     if (rd.form === 'drain_lands') {   // e3 (Pygmy Hippo, read/tap.js): the defending player's untapped lands tapped for mana, then their unspent mana lost
       if (ctx.announcing) return false;
       const dp = thatOppOf(g, ctx), h = dp && dp.game; if (!h || h.eliminated) return false;
