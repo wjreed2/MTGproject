@@ -897,6 +897,23 @@ class Table {
     return { n, srcs };
   }
   /** e2: the defending player pays it for each creature blocking such an attacker (509.1d), or those blockers do not block it. */
+  /** t326 (Heat Wave; read/restriction.js block_life_yours): N life for each of `dg`'s blockers not of that colour that block the attacking
+   *  player's creatures (509.1d), all paid or none of those block (the AI pays while it keeps more than 10 life). The plan kept. */
+  payBlockLifeTax(dg, ag, plan) {
+    const ls = this.locksOn(dg).filter(x => x.l.kind === 'block_life_yours' && x.s === ag);
+    if (!ls.length || !plan.length) return plan;
+    const col = b => colourNow(b);
+    const taxed = [...new Set([].concat(...plan.map(p => p[1])))].map(b => ({ b, n: ls.filter(x => !col(b).includes(x.l.notColour)).reduce((s, x) => s + x.l.n, 0) })).filter(x => x.n > 0);
+    if (!taxed.length) return plan;
+    const total = taxed.reduce((s, x) => s + x.n, 0), name = ls.map(x => x.o.def.name).filter((v, i, xs) => xs.indexOf(v) === i).join(', ');
+    const can = dg.you.life >= total && !(this.costBanWhy && this.costBanWhy(dg, 'life')) && !(dg.lifeFrozen && dg.lifeFrozen());
+    const want = can && (dg.isHuman && dg.pilot.chooseMay ? !!dg.pilot.chooseMay(dg, null, 'pay ' + total + ' life to block (' + name + ')', { life: total }) : dg.you.life - total > 10);
+    if (want) { dg.loseLife(total, { pay: true }); dg.note(`  pay ${total} life to block with ${taxed.map(x => x.b.def.name).join(', ')} (${name})`); return plan; }
+    const drop = new Set(taxed.map(x => x.b)); for (const b of drop) dg.note(`  ${b.def.name} does not block: ${name}'s life not paid`);
+    let out = plan.map(([a, bl]) => [a, bl.filter(b => !drop.has(b))]).filter(([a, bl]) => bl.length && !this.blockSetWhy(ag, a, bl));
+    for (let guard = 0; guard < 20; guard++) { const x = this.blockAllBad(dg, ag, [...new Set([].concat(...out.map(p => p[1])))]); if (!x) break; out = out.map(([a, bl]) => [a, bl.filter(b => b !== x.b)]).filter(([a, bl]) => bl.length && !this.blockSetWhy(ag, a, bl)); }
+    return out;
+  }
   payBlockedTax(dg, ag, plan) {
     let out = plan;
     for (const [a, bl] of plan) {
@@ -1617,6 +1634,7 @@ class Table {
       // T155: a blocker's own "can't block unless you pay {N} [for each +1/+1 counter on it]" (Qal Sisma Behemoth, Myr Prototype)
       { const kept = this.payBlockSelfTax(dg, ag, plan); if (kept !== plan) { plan.length = 0; plan.push(...kept); } }
       { const kept = this.payBlockedTax(dg, ag, plan); if (kept !== plan) { plan.length = 0; plan.push(...kept); } }
+      { const kept = this.payBlockLifeTax(dg, ag, plan); if (kept !== plan) { plan.length = 0; plan.push(...kept); } }
       for (const [att, legal] of plan) { out.set(att, { dg, blockers: legal }); for (const b of legal) { b.blocking = ag.turnKey; b.foughtTurn = this.turnId(); (b.blockingAtts = b.blockingAtts || []).push(att); { const tid = this.turnId(); if (!b.blockedThisTurn || b.blockedThisTurn.turn !== tid) b.blockedThisTurn = { turn: tid, atts: [] }; b.blockedThisTurn.atts.push(att); } b.blockSplit = null; }   /* (T326 Triton Tactics: what it blocked this turn, kept past combat) */ dg.dirty(); dg.note(`  block ${att.def.name} with ${legal.map(b => b.def.name).join(', ')}`); }
     }
     return out;

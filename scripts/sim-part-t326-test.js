@@ -34106,5 +34106,29 @@ row("Chromatic Armor: with one counter and no mana, {X} can't be activated for 0
   const r = H.activate('me:Chromatic Armor', 0, { keepTurn: true }); H.settle();
   check('not activated, still one counter, red', !r && (ca.counters || {}).sleight === 1 && ca.chosenColor === 'R', [r, ca.counters, ca.chosenColor]);
 });
+// (t326 catalog slice 26759-28499, batch 149)
+console.log("Heat Wave: blue creatures can't block my creatures; nonblue ones only if their controller pays 1 life each");
+row("Heat Wave: op's Merfolk can't block my Hill Giant", () => {
+  const H = mk({ me: ['Gray Ogre', 'Heat Wave', 'Hill Giant'], op: ['Merfolk of the Pearl Trident'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Heat Wave'); const hg = H.put('me:Hill Giant'); hg.sick = false; const mf = H.put('op:Merfolk of the Pearl Trident'); H.settle();
+  check('the Merfolk may not block the Giant', !g.table.canBlock(op, mf, g, hg), g.table.canBlock(op, mf, g, hg));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Heat Wave: op's Gray Ogre blocks my Hill Giant, op pays 1 life", () => {
+  const H = mk({ me: ['Raging Goblin', 'Heat Wave', 'Hill Giant', 'Mountain'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Heat Wave'); H.put('me:Mountain'); const hg = H.put('me:Hill Giant'); hg.sick = false; const go = H.put('op:Gray Ogre'); H.settle();
+  op.pilot.chooseBlocks = (gg, atks) => new Map(atks.map(a => [a, [go]]));
+  const l0 = op.you.life;
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  check('op paid 1 life', op.you.life === l0 - 1, [l0, op.you.life, H.log(/Heat Wave|pay|block/i, 5)]);
+  check('the Ogre blocked: it died, op took no combat damage', go.zone !== 'battlefield', [go.zone]);
+});
+row("Heat Wave: op at 5 life won't pay; the Ogre doesn't block, the Giant hits", () => {
+  const H = mk({ me: ['Raging Goblin', 'Heat Wave', 'Hill Giant', 'Mountain'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Heat Wave'); H.put('me:Mountain'); const hg = H.put('me:Hill Giant'); hg.sick = false; const go = H.put('op:Gray Ogre'); op.you.life = 5; H.settle();
+  op.pilot.chooseBlocks = (gg, atks) => new Map(atks.map(a => [a, [go]]));
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  check('op at 2 (3 combat damage), the Ogre alive', op.you.life === 2 && go.zone === 'battlefield', [op.you.life, go.zone]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

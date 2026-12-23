@@ -335,6 +335,9 @@ const LOCKS = [
   [/(?:^|\n|\. )tapped creatures you control can block as though they were untapped\.?(?:$|\n)/i, () => ({ kind: 'block_tapped', you: true })],
   [/your opponents can'?t cast spells with even mana values/i, () => ({ kind: 'no_even' })],
   [/your opponents can'?t block with creatures with even mana values/i, () => ({ kind: 'no_even_block' })],
+  // t326 (Heat Wave): "Nonblue creatures can't block creatures you control unless their controller pays 1 life for each blocking creature they
+  // control.": a life cost to block this player's attackers (509.1d), each such blocker not of that colour (Table#payBlockLifeTax)
+  [/(?:^|\n|\. )non(white|blue|black|red|green) creatures can'?t block creatures you control unless their controller pays (\d+) life for each blocking creature they control\.(?:$|\n| )/i, m => ({ kind: 'block_life_yours', n: +m[2], notColour: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1].toLowerCase()], words: m[0].replace(/^(?:\n|\. )/, '').trim() })],
   // Champion of Lambholt: "Creatures with power less than this creature's power can't block creatures you control." (compared as blocks are declared, 509.1b)
   [/creatures with power less than (?:this creature|~|[a-z ,'-]+?)'s power can'?t block creatures you control/i, () => ({ kind: 'power_block' })],
   // P12: Elesh Norn (opponents' permanents only), Torpor Orb / Hushwing Gryff (creatures, everyone's), Hushbringer (entering or dying):
