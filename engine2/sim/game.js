@@ -906,6 +906,7 @@ class Game {
         if (e.op === 'sacrifice_forced' && e.condition && /^if you cast it any time a sorcery couldn'?t have been cast$/i.test(String(e.condition.text || '').trim()) && (rec.a.effects || []).some(x => x.rd && x.rd.form === 'self_flash' && x.rd.sacLate)) continue;
         if (e.op === 'play_from_zone' && /^mayhem\b/i.test(String(rec.a.text || '').trim()) && (r => r && r.cost)(require('./read/keyword').kw(d, 'mayhem'))) continue;   // c5c34c (Carnage, Crimson Chaos): the keyword's own data line; Game#mayhemOk casts it (K6b, 702.191a)
         if (e.op === 'cost_reduction' && e.condition && /^if you paid life this way\b/i.test(String(e.condition.text || '')) && RC.defilerOf(rec.a.text || '')) continue;   // c5c34c (Defiler of Dreams / Instinct): Game#defilerOffers pays the life and takes the pip off (T32)
+        if (e.op === 'damage' && (e.rd || require('./read/damage').read(e, rec.a, d)).unbCreature) continue;   // e3e415 (Cunning Giant): the combat damage step runs it
         if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
         if (e.op === 'repeat_for_each') { const pe = PUMP.readEach(e, rec.a.text); if (pe && F.quantity(this, pe.n, { src: obj }, null) != null) continue; }
         if (e.op === 'prevent_damage') { const pr = PD.read(e, rec.a, d); if (pr.unread) this.skip(d.name, 'damage prevention not read: ' + String(pr.unread).slice(0, 80)); continue; }   // prevent.js applies the fields
@@ -3437,6 +3438,7 @@ class Game {
     if (info && info.damage && opp.game && opp.game.dmgExileGyInstead(n)) return 0;   // T326 (Nefarious Lich): "…reduces it to 1 instead"
     if (info && info.damage) this.noteDealt(info.src, null, opp.game || opp, n, !!info.combat, info.step);
     if (info && info.damage && n > 0) hurt(opp.game ? opp.game.you : opp, this.dmgKey(), n);   // "was dealt damage this turn" (bloodthirst)
+    if (info && info.damage && n > 0 && opp.game) opp.game.noteRedSpellHit(info.src, this);   // e3e415 (Suffocation)
     if (info && info.damage && n > 0 && !info.combat) { const r = opp.game ? opp.game.you : opp, k = this.dmgKey(); if (r.ncHurtKey !== k) { r.ncHurtKey = k; r.ncHurtN = 0; } r.ncHurtN += n; }   // T6: noncombat, this turn (Chandra's Incinerator)
     // The life it costs them (119.3, 120.3a): their life total can't change / they can't lose life, and loss replacements
     // (Bloodletter of Aclazotz: "they lose twice that much life instead"), are the losing player's (Game#lossFor).
@@ -5464,6 +5466,14 @@ class Game {
     else { this.note(`    ${nl.def.name}: ${this.name} can't exile ${n} cards from their graveyard`); this.lose('could not exile cards from the graveyard (' + nl.def.name + ')'); }
     return true;
   }
+  /** e3e415 (Suffocation): damage to this player from a red instant or sorcery spell: the last one this turn and its controller `by`
+   *  ("if you were dealt damage this turn by a red instant or sorcery spell", "the controller of the last red instant or sorcery spell
+   *  that dealt damage to you this turn": filter.js red_spell_hurt, effects.js dealDamage 'last_red') */
+  noteRedSpellHit(src, by) {
+    const d = src && src.def;
+    if (!d || !(d.types.has('instant') || d.types.has('sorcery')) || !require('./table').colourNow(src).includes('R')) return;
+    this.you.redSpellHit = { key: this.dmgKey(), by: by || null };
+  }
   damageYou(n, src, info) {
     // protection from everything (702.16e): no damage from any source; a life total that can't change still takes damage
     // (infect, lifelink, "was dealt damage" see it) but loses no life (loseLife).
@@ -5484,6 +5494,7 @@ class Game {
     this.noteDealt(src, null, this, n, false);
     hurt(this.you, this.dmgKey(), n);
     if (src) src.dealtKey = this.dmgKey();
+    this.noteRedSpellHit(src, (src && src.home) || this);   // e3e415 (Suffocation)
     const kw = this.srcKw(src);
     if (kw.has('infect') || this.damageAsInfect()) { if (this.playerCounterBan('poison')) return n; this.you.poison = (this.you.poison || 0) + n; this.dirty(); this.note(`    ${this.name} gets ${n} poison counter${n > 1 ? 's' : ''}`); const sc = (src && src.home) || this; sc.emit('player_counter', { player: this, kind: 'poison', amount: n, by: sc, controller: 'you' }); }
     else if (!this.dmgNoLoss()) this.loseLife(n);   // (T215: Archon of Coronation)
@@ -6988,7 +6999,9 @@ class Game {
     const landMana = this.table ? this.table.locksOn(this).filter(x => x.l.kind === 'land_mana').map(x => x.l) : [];
     { const tid = this.table ? this.table.turnId() : this.turnKey; for (const x of (this.table || this).landManaTurn || []) if (x.key === tid) landMana.push(x.l); }   // T326 (Chaos Moon: effects.js land_mana_turn, one land type)
     { const lct = (this.table || this).landColourTurn; if (lct && lct.key === (this.table ? this.table.turnId() : this.turnKey)) landMana.push({ kind: 'land_mana', min: 1, unit: lct.unit, coloured: true }); }   // trip3 (Hall of Gemstone): coloured mana only
+    { const lt = this.landTypeTurn; if (lt && lt.key === (this.table ? this.table.turnId() : this.turnKey)) landMana.push({ kind: 'land_mana', min: 1, unit: lt.unit }); }   // e3e415 (Deep Water): this seat's lands only, any type replaced
     { const T_ = this.table || this, k = this.table ? this.table.turnId() : this.turnKey; for (const x of T_.landManaTurns || []) if (x.key === k) landMana.push({ kind: 'land_mana', min: 1, unit: x.unit, sub: x.sub }); }   // c5c34c (Chaos Moon): this turn's, one basic land type
+    { const mi = this.bf.filter(o => o.manaInstead && o.manaInstead.length); if (mi.length) sig += '|mi' + mi.map(o => o.id + ':' + o.manaInstead.length).join(','); }   // e3e415 (Quarum Trench Gnomes)
     if (landMana.length || (c.sourcesSig && /\|lm/.test(c.sourcesSig))) sig += '|lm' + landMana.map(l => l.unit + l.min + (l.amount ? 'a' : '') + (l.coloured ? 'c' : '') + (l.sub || '')).join(',');
     // T326 (Mana Cache; read/any_activate.js manaOf): a mana ability any player may activate only during their own turn before the
     // end step: this player's window, and another player's such permanents in it (their counters in the signature)
@@ -7303,6 +7316,12 @@ class Game {
         if (o.noTap || !(o.units || []).length) continue;
         for (const l of landMana) if (o.units.length >= l.min && (!l.sub || F.hasSub(this, obj, l.sub))) o = Object.assign({}, o, { units: l.amount ? [l.unit] : o.units.map(u => (l.coloured && !/^[WUBRG*]$/.test(String(u)) && !Array.isArray(u) ? u : l.unit)), perColour: undefined, oneColour: false });
         options[i] = o;
+      }
+      // e3e415 (Quarum Trench Gnomes; effects.js land_instead): this land's mana of one colour is another (colorless) from now on
+      if (obj.manaInstead && obj.manaInstead.length && this.isLandObj(obj)) for (let i = 0; i < options.length; i++) {
+        const o = options[i]; if (o.noTap || !(o.units || []).length) continue;
+        const sw = u => { let v = u; for (const m of obj.manaInstead) if (v === m.from) v = m.to; return v; };
+        options[i] = Object.assign({}, o, { units: o.units.map(u => (typeof u === 'string' ? sw(u) : u)) });
       }
       // T157 (Ramos artifacts): "{T}: Add one mana of any color" and "Sacrifice this artifact: Add {R}" are two abilities, and the
       // second has no {T}: one payment may tap the artifact for its first and then sacrifice it for its second (605.3a, 601.2g).
@@ -10290,6 +10309,7 @@ class Game {
     const anyAct = RAA.of(a, obj.def);
     if (obj.zone === 'battlefield' && !rec.granted && !this.bf.includes(obj) && !anyAct) return null;
     if (anyAct && anyAct.oppsOnly && (this.bf.includes(obj) || obj.home === this)) return null;
+    if (rd.ownerOnly && obj.zone === 'battlefield' && ((obj.stolen && obj.stolen.from && obj.stolen.from !== this) || (obj.ownerCard && obj.ownerCard.h && obj.ownerCard.h !== this))) return null;   // (e3e415 Personal Incarnation)
     // trip3 (Capricopian): only the player it is attacking (not at a planeswalker or battle), in the declare attackers step
     if (anyAct && anyAct.attacked) { const ag = this.table ? this.table.games.find(h => h.bf.includes(obj)) : null; const at = obj.attacking && ag && ag.attackPlan && ag.attackPlan.get(obj); if (!at || at.game !== this || (ag.walkerPlan && ag.walkerPlan.get(obj)) || !(this.table && this.table.step === 'attackers')) return null; }   // T162: "Only your opponents may activate this ability" (Soul Ransom)
     if (anyAct && anyAct.drawStep && !(this.table ? this.table.active === this && this.table.step === 'draw' : this.phase === 'draw')) return null;
@@ -13430,6 +13450,17 @@ class Game {
         else if (dmg > 0 && this.table && opp.game && this.table.prevents(this, o, opp.game, null)) { this.note(`    ${o.def.name}'s combat damage is prevented`); continue; }
         else if (only) { if (!hitsNow) continue; parts = [[dmg, only]]; }
         else { const p = dmg / (ch.keywords.has('double strike') ? 2 : 1); parts = ch.keywords.has('double strike') ? [[p, 'first'], [p, 'regular']] : [[p, ch.keywords.has('first strike') ? 'first' : 'regular']]; }
+        // e3e415 (Cunning Giant; read/damage.js unbCreature): unblocked, its controller may have it assign its combat damage to a creature
+        // the defending player controls instead (the pilot picks one, or none): combat damage to that creature, none to the player
+        if (!(blocks && blocks.has(o)) && dmg > 0 && opp.game && !o.neutered && (o.def.statics || []).some(r => r.a && (r.a.effects || []).some(e => e && e.op === 'damage' && (e.rd || require('./read/damage').read(e, r.a, o.def)).unbCreature))) {
+          const dgm = opp.game, cs = dgm.bf.filter(c => c.zone === 'battlefield' && !c.phasedOut && dgm.isCreature(c));
+          const c = cs.length && this.pilot.chooseUnbCreature ? this.pilot.chooseUnbCreature(this, o, cs, dmg, opp) : null;
+          if (c && cs.includes(c)) {
+            this.note(`    ${o.def.name} assigns its combat damage to ${c.def.name}`);
+            for (const [n0, step] of parts) if (n0 > 0 && c.zone === 'battlefield') dgm.damageCreature(c, this.modDamage(n0, o, { combat: true, perm: true, obj: c }), o, { combat: true, step });
+            continue;
+          }
+        }
         // Sent at a planeswalker rather than its controller: the damage comes off its loyalty.
         // T113: sent at a battle, the damage removes its defense counters (120.3h); a battle that has left combat is dealt none (506.4).
         const walker = dmg > 0 && this.walkerPlan && this.walkerPlan.get(o);

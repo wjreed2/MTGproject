@@ -439,6 +439,7 @@ function classify(e, rd, w, at, def, a) {
   // (Plunge into Darkness): the looked-at cards not put into the hand (effects.js 'looked_rest': ctx.revealedWay still in the
   // library); read before as one card off the top
   if (/^(?:and |then )?exile the rest$/.test(w) && /\blook at (?:the top \w+|that many) cards? (?:from the top )?of your library\. put (?:one|two) of (?:those|them|the) cards? into your hand and exile the rest\b/.test(at)) return set('looked_rest', { whose: 'you' });
+  if (/^(?:and |then )?exile the rest$/.test(w) && /\breveal the top \w+ cards of your library and put all of them with that name into your hand\. exile the rest\b/.test(at)) return set('looked_rest', { whose: 'you' });   // e3e415 (Desperate Research): the revealed cards not named
   if (/^(?:and |then )?exile the rest$/.test(w) && /\breveal the top \w+ cards of your library\. for each of those cards, put that card into your hand unless any opponent pays \w+ life\. then exile the rest\b/.test(at)) return set('looked_rest', { whose: 'you' });   // c5 (Sword-Point Diplomacy): the revealed cards no one let into the hand
   if (/^(?:and |then )?exile the rest$/.test(w) && /\blook at the top \w+ cards of your library\. you may put one of those cards back on top of your library\. exile the rest\b/.test(at)) return set('looked_rest', { whose: 'you' });   // e2 (Devourer of Destiny: read/reveal.js 'keep_one_top' took one out of ctx.revealedWay)
   // T326 (Psychic Surgery: "Whenever an opponent shuffles their library, you may look at the top two cards of that library. You may

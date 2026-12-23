@@ -540,6 +540,9 @@ const READ = [
   // e3e415 (Goblin Rock Sled: "doesn't untap during your untap step if it attacked during your last turn"): the source attacked during its
   // controller's latest turn before this one (filter.js evalRd atk_last; Game#combatPhase o.attackSeqs)
   [/^if (?:it|this creature|~) attacked during your last turn$/, () => ({ k: 'atk_last' })],
+  // e3e415 (Suffocation: "Cast this spell only if you were dealt damage this turn by a red instant or sorcery spell"): Game damageYou /
+  // damageOpp record the last such spell's hit this turn (you.redSpellHit; filter.js evalRd red_spell_hurt)
+  [/^if you were dealt damage this turn by a red instant or sorcery spell$/, () => ({ k: 'red_spell_hurt' })],
   // e3e415 (Spire Phantasm, Animus of Predation): what a draft paragraph noted (read/draft.js; CR 905): the sim drafts nothing, so never
   [/^if (?:you guessed correctly for a card named|you removed an? [a-z ]+ from the draft with cards named) [a-z ,'~-]+$/, () => ({ k: 'draft_noted' })],
   [/^if (?:this creature|~) blocked or was blocked by an? (white|blue|black|red|green) creature this turn$/, m => ({ k: 'blk_col', colour: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]] })],
