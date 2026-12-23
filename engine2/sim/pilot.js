@@ -1055,7 +1055,8 @@ function makePilot(options) {
     const rules = g.rules();
     if (g.syncExiledWith) g.syncExiledWith();
     let lands = (g.handPlayBanWhy && g.handPlayBanWhy() ? [] : g.you.hand).filter(o => o.def.isLand)   // (T326: Experimental Frenzy)
-      .concat(g.you.exile.filter(o => o.def.isLand && g.exilePlayable(o)));
+      .concat(g.you.exile.filter(o => o.def.isLand && g.exilePlayable(o)))
+      .filter(o => !(g.landNameBanWhy && g.landNameBanWhy(o)));   // (t326: Cornered Market)
     // Lands from the top of the library or the graveyard cost no card from hand: take those first.
     const top = g.you.library[0];
     if (top && g.topLand() === top) lands = [top];

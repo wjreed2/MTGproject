@@ -115,6 +115,7 @@ function fromFits(g, sh, src) {
   if (f.colours && !f.colours.some(c => coloursOf(src).includes(c))) return false;
   if (f.colourNow && !(sh.colour && coloursOf(src).includes(sh.colour))) return false;   // T326 (Prismatic Strands: the colour chosen as it resolved)
   if (f.chosenName && !(sh.obj && sh.obj.chosenName && (src.def.name === sh.obj.chosenName || src.def.frontName === sh.obj.chosenName))) return false;   // e3 (Gideon's Intervention)
+  if (f.chosenType && !(sh.obj && sh.obj.chosenType && require('./filter').hasSub(sc, src, String(sh.obj.chosenType).toLowerCase()))) return false;   // t326 (Circle of Solace)
   if (f.chosenColour && !(sh.obj && sh.obj.chosenColor && coloursOf(src).includes(sh.obj.chosenColor))) return false;
   if (f.types && !f.types.some(t => hasType(sc, src, t))) return false;
   if (f.creature && !hasType(sc, src, 'creature')) return false;
@@ -219,6 +220,7 @@ function rider(g, sh, take, src, rec) {
   if (!t) return;
   const n = t.n === 1 ? 1 : take;
   if (!(n > 0)) return;
+  if (t.srcColours) { const cs = src ? (((src.zone === 'battlefield' && (src.home || g).chars) ? (src.home || g).chars(src).colors : null) || (src.def && src.def.colors) || []) : []; if (!t.srcColours.some(c => cs.includes(c))) return; }   // t326 (Samite Ministration)
   if (t.srcColour) { const cs = src ? (((src.zone === 'battlefield' && (src.home || g).chars) ? (src.home || g).chars(src).colors : null) || (src.def && src.def.colors) || []) : []; if (!cs.includes(t.srcColour)) return; }   // T326 (Honorable Passage: only a red source's)
   if (t.k === 'remove_counter') { if (o && o.zone === 'battlefield' && o.counters && o.counters[t.kind] > 0) { const had = o.counters[t.kind]; o.counters[t.kind] = Math.max(0, had - n); const gone = had - o.counters[t.kind]; ctlOf(g, o).dirty(); g.note(`    ${o.def.name} loses ${n === 1 ? 'a' : n} ${t.kind} counter${n === 1 ? '' : 's'}`);
     // e2 (Bloatfly Swarm): then each player gets a rad counter for each counter removed this way

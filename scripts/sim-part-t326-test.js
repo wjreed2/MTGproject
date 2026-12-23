@@ -32966,5 +32966,52 @@ row("Kill-Suit Cultist at op's Craw Wurm; no damage this turn; next turn's Shock
   check('Craw Wurm survives with 2 damage', cw.zone === 'battlefield' && (cw.damage || 0) === 2, [cw.zone, cw.damage, H.log(/Kill-Suit|Craw|Shock|destroy/i, 8)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (t326 catalog slice 26759-28999, batch 109: Samite Ministration)
+console.log("Samite Ministration: prevent all damage a chosen source would deal you this turn; from a black or red source, gain that much life");
+const samiteRow = (atk, gain) => () => {
+  const H = mk({ me: ['Samite Ministration'], op: [atk], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const a = H.put('op:' + atk); a.sick = false; H.put('me:Samite Ministration', 'hand'); H.settle();
+  let cast = false, l0 = null;
+  op.pilot.ninjutsu = () => { if (cast) return; cast = true; l0 = g.you.life; H.cast('me:Samite Ministration', { pool: ['W', 'C'], keepTurn: true }); H.settle(); };
+  H.turn('op', { attack: [['op:' + atk, 'me']] });
+  check('Samite cast after blocks', cast && H.z('me', 'graveyard').includes('Samite Ministration'), [cast, H.log(/Samite|prevent/i, 8)]);
+  check(atk + "'s damage prevented" + (gain ? ', I gain ' + gain : ', no life gained'), g.you.life === l0 + gain, [l0, g.you.life, H.log(/Samite|prevent|gain|damage/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+};
+row("Samite Ministration against op's attacking Hill Giant (red): 3 prevented, I gain 3", samiteRow('Hill Giant', 3));
+row("Samite Ministration against op's attacking Craw Wurm (green): 6 prevented, no life gained", samiteRow('Craw Wurm', 0));
+// (t326 catalog slice 26759-28999, batch 110: Circle of Solace)
+console.log("Circle of Solace: {1}{W}: the next time a creature of the chosen type would deal damage to you this turn, prevent it");
+const solaceRow = (atk, prevented) => () => {
+  const H = mk({ me: ['Circle of Solace'], op: [atk], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const c = H.put('me:Circle of Solace'); c.chosenType = 'Giant'; const a = H.put('op:' + atk); a.sick = false; H.settle();
+  let used = false, l0 = null;
+  op.pilot.ninjutsu = () => { if (used) return; used = true; l0 = g.you.life; H.activate('me:Circle of Solace', 0, { pool: ['W', 'C'], keepTurn: true }); H.settle(); };
+  H.turn('op', { attack: [['op:' + atk, 'me']] });
+  const p = g.chars(a).power;
+  check('activated after blocks (chosen type Giant)', used, [used, H.log(/Circle|prevent/i, 8)]);
+  check(prevented ? atk + "'s damage prevented" : atk + ' deals its ' + p, g.you.life === l0 - (prevented ? 0 : p), [l0, g.you.life, H.log(/Circle|prevent|damage/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+};
+row("Circle of Solace (Giant) against op's attacking Hill Giant: prevented", solaceRow('Hill Giant', true));
+row("Circle of Solace (Giant) against op's attacking Craw Wurm: not prevented", solaceRow('Craw Wurm', false));
+// (t326 catalog slice 26759-28999, batch 111: Cornered Market)
+console.log("Cornered Market: no spells, and no nonbasic lands, with the same name as a nontoken permanent");
+row("Cornered Market with my Hill Giant out: op can't cast Hill Giant, can cast Craw Wurm", () => {
+  const H = mk({ me: ['Cornered Market', 'Hill Giant'], op: ['Hill Giant', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Cornered Market'); H.put('me:Hill Giant'); const hg = H.put('op:Hill Giant', 'hand'), cw = H.put('op:Craw Wurm', 'hand'); H.settle();
+  H.t.active = op; for (const m of 'RRRRGGGGGG') op.you.pool.push(m);
+  const a = op.castable(hg, 'hand'), b = op.castable(cw, 'hand');
+  check("Hill Giant can't be cast; Craw Wurm can", !a && !!b, [!!a, !!b, H.t.cantCastWhy(op, hg)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Cornered Market with my Command Tower and Forest out: op can't play Command Tower, can play Forest", () => {
+  const H = mk({ me: ['Cornered Market', 'Command Tower', 'Forest'], op: ['Command Tower', 'Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Cornered Market'); H.put('me:Command Tower'); H.put('me:Forest'); const ct = H.put('op:Command Tower', 'hand'), fo = H.put('op:Forest', 'hand'); H.settle();
+  check("Command Tower barred, Forest not", !!op.landNameBanWhy(ct) && !op.landNameBanWhy(fo), [op.landNameBanWhy(ct), op.landNameBanWhy(fo)]);
+  H.t.active = op; op.playLand(ct); op.playLand(fo); H.settle();
+  check('playing the Command Tower is refused; the Forest is played', op.bf.some(o => o.def.name === 'Forest') && !op.bf.some(o => o.def.name === 'Command Tower') && ct.zone === 'hand', [op.bf.map(o => o.def.name), ct.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
