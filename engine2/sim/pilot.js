@@ -964,7 +964,7 @@ function makePilot(options) {
     // A commander already taxed {4} or more is no longer the automatic best play: a strong card from hand at its real price can beat it.
     // …and one that now costs eight or more is a whole turn: it gives way to two real cards from hand.
     if (obj.isCommander) s = P.commander - (ex('tax') && g.you && obj.zone === 'command' ? Math.max(0, g.you.commanderCasts - 1) * 15 : 0)
-      - (ex('tax2') && g.you && obj.zone === 'command' ? Math.max(0, d.mv + 2 * g.you.commanderCasts - 7) * 20 : 0);
+      - (ex('tax2') && g.you && obj.zone === 'command' && g.you.commanderCasts > 0 ? Math.max(0, d.mv + 2 * g.you.commanderCasts - 7) * 20 : 0);   // taxed only: a nine-mana commander's first cast is not held back
     else if (p.ramp && d.isPermanent) s = (g.turn <= 6 || landsInPlay(g) < 6) ? 90 - d.mv + P.ramp : 30;
     else if (p.ramp) s = (g.turn <= 6 || landsInPlay(g) < 6) ? 85 - d.mv + P.ramp : 25;
     else if (d.isPermanent) {
@@ -1957,6 +1957,7 @@ function makePilot(options) {
    * `pays` — the sacrifice itself already gives something (a death payoff in play, or the outlet's own effect).
    */
   function sacValueFodder(g, o, cands, pays) {
+    if (o.many) return null;   // a cost of several sacrifices is not paid with one
     const fits = cands.filter(c => F.matches(g, Object.assign({}, o.filter, { controller: null }), c, o.obj));
     if (!fits.length) return null;
     const made = o.mana ? Math.max(1, ...o.rec.a.effects.filter(e => e.op === 'add_mana').map(e => (String(e.mana || '').replace(/[^WUBRGC]/g, '').length || 1) * ((e.n && e.n.kind === 'fixed' && e.n.value) || 1))) : 0;

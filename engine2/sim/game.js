@@ -12140,7 +12140,7 @@ class Game {
       if (c.tap && !this.canTapForCost(obj)) continue;
       const cost = parseCost(c.mana);
       if (cost.x) continue;
-      out.push({ obj, rec, cost, mana: obj.def.manaAbilities.includes(rec), filter: f });
+      out.push({ obj, rec, cost, mana: obj.def.manaAbilities.includes(rec), filter: f, many: !!rd.sacN });   // many: "Sacrifice ten nonland permanents" (Bolas's Citadel)
     }
     return out;
   }
