@@ -1360,6 +1360,8 @@ function devotionOf(g, colors) {
   return bf.reduce((k, o) => k + ((o.def.cost && o.def.cost.pips) || []).filter(p => colors.some(c => p.includes(c))).length, 0) + bf.reduce((k, o) => k + (o.neutered ? 0 : devPlusOf(o.def)), 0);
 }
 function quantity(g, n, ctx, dflt) {
+  // t326 (Burden of Greed; read/amount.js readOf): a count "controlled by the target player" is "for each [tapped] <type> they control"
+  if (n && n.kind === 'count' && n.of && Array.isArray(n.of.types) && n.of.types.length === 1 && !n.of.zone && /^controlled by the target player$/i.test(String(n.of.text || '').trim())) n = { kind: 'variable', formula: 'for each ' + (n.of.tapped ? 'tapped ' : '') + String(n.of.types[0]).toLowerCase() + ' they control' };
   const rda = n && typeof n === 'object' && n.kind !== 'fixed' && n.kind !== 'destroyed_way' ? require('./read/amount').read(n) : null;
   if (!rda || rda.what === 'probe' || (n.kind === 'count' && !rda.t6 && !rda.t274 && !rda.t22 && !rda.t26 && !rda.t47 && rda.count !== 'players' && rda.count !== 'party' && rda.count !== 'step' && rda.count !== 'chosenCards' && !(rda.what === 'carry' && rda.step === 'counters_removed') && !(rda.count === 'counters' && (rda.of === 'self' || rda.of === 'host')))) return quantity0(g, n, ctx, dflt);
   let v;
@@ -1895,6 +1897,8 @@ function ownAmount(g, r, ctx) {
     if (r.count === 'oppMaxDrawn') return Math.max(0, ...g.livingOpps().map(p => (p.game && p.game.you.drawnThisTurn) || 0));   // trip3 (Thought Sponge)
     if (r.count === 'drewWho') return ctx && ctx.drewWhoWay ? new Set(ctx.drewWhoWay.filter(h => !r.opp || h !== g)).size : 0;   // T299 (Cut a Deal)
     if (r.count === 'toGyWay') return ctx && ctx.toGyWay != null ? ctx.toGyWay : 0;
+    if (r.count === 'gyWayKind') { const rec = (ctx && (ctx.wentToGy || (ctx.died && ctx.died.filter(o => o.zone === 'graveyard')))) || []; const k = r.kind; const T = ['land', 'creature', 'artifact', 'enchantment', 'permanent'];   // t326 (Volcanic Eruption)
+      return rec.filter(o => o && o.def && o.zone === 'graveyard' && (k === 'permanent' ? true : T.includes(k) ? o.def.types.has(k) : (o.def.subLc || []).includes(k))).length; }
     if (r.count === 'batchTypes') { const ev = ctx && ctx.evt; if (!ev || !ev.obj) return null; const cs = ev.batch && ev.batch.events ? ev.batch.events.map(x => x.obj).filter(Boolean) : [ev.obj];   // T222
       return ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'].filter(t => cs.some(o => o.def && o.def.types.has(t))).length; }
     if (r.count === 'lookedLeft') return ctx && ctx.revealed ? ctx.revealed.filter(o => o.zone === 'library').length : null;   // T222
@@ -3304,6 +3308,9 @@ function evalRd(g, rd, ctx, src) {
     case 'opp_cast_kind': return !!g.table && g.table.games.some(h => h !== g && (h.castKinds || {})[rd.kind + ':' + g.table.turnId()]);   // c5 (Lure of Prey; Game#noteFlashCast castKinds)
     case 'opp_cast_colour': return !!g.table && g.table.games.some(h => h !== g && rd.cols.some(c => (h.castKinds || {})['colour:' + c + ':' + g.table.turnId()]));     // Game#noteFlashCast keeps each player's casts by colour
     case 'control_colour': return g.bf.some(o => rd.cols.some(c => (o.def.colors || []).includes(c)));
+    case 'tp_gy_top': { const p = ctx && ctx.tpNow, h = p && (p.self ? g : p.opp && p.opp.game); const L = h && h.you.graveyard, o = L && L[L.length - 1]; return !!(o && (rd.kind === 'creature' ? o.def.isCreature : o.def.types.has(rd.kind))); }   // t326 (Guiding Spirit): the top card of the target player's graveyard (the last one put there)
+    case 'shares_colour_chosen': { const it = itOf(g, ctx, src), c = ctx && ctx.chosenPerm; if (!it || !c) return false; const CN = require('./table').colourNow, a = CN(it), b = CN(c); return a.some(x => b.includes(x)); }   // t326 (Guard Dogs)
+    case 'any_ctr': { const gs = (g.table && g.table.games) || [g]; return gs.some(h => h.bf.some(o => (rd.what === 'permanent' || h.isCreature(o)) && ((o.counters || {})[rd.kind] || 0) > 0)); }   // t326 (Tenacious Hunter)
     case 'control_kw': return g.bf.some(o => (rd.what === 'permanent' || g.isCreature(o)) && (rd.kw === 'flash' ? o.def.keywords.has('flash') : g.hasKw(o, rd.kw)));
     case 'snow_spent': { const o = evo || src; if (!o) return undefined; return (o.spentSnow || []).some(c => rd.any || (o.def.colors || []).includes(c)); }
     case 'host_sac': return true;   // t326 (Curse Artifact: not sacrificed; effects.js runList asked before this)
@@ -3393,6 +3400,7 @@ function evalRd(g, rd, ctx, src) {
           const xs = new Set(((h0.combat && h0.combat.attackers) || []).concat(h0.bf.filter(o => o.attackedKey === tk))); xs.delete(src);
           return [...xs].filter(o => o.attackedKey === tk).length >= rd.n; }
         case 'self_attacked': { if (!src) return undefined; const did = src.attackedKey === (src.home || g).turnKey; return rd.neg ? !did : did; }
+        case 'self_att_or_new': { if (!src) return undefined; const h = src.home || g; const did = src.attackedKey === h.turnKey || src.enteredTurn === h.turn; return rd.neg ? !did : did; }   // t326 (Mad Dog: Game#takeControl / _entered enteredTurn)
         case 'you_hurt': return g.you.hurtKey === g.dmgKey() && (g.you.hurtN || 0) >= rd.n;
         case 'pl_cmb': { const k = g.dmgKey(), ps = g.table ? g.table.games.map(h => h.you) : [g.you]; return ps.some(r => r.cmbKey === k && (r.cmbN || 0) >= rd.n); }   // Sidequest: Play Blitzball
         case 'gain_loss': { const gn = (g.lifeGainTurn || 0) > 0, ls = g.lostThisTurn() > 0; return rd.both ? gn && ls : gn || ls; }

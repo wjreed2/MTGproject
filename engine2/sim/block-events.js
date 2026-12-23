@@ -232,6 +232,8 @@ const VERIFIED = new Set([
   'Mana-Charged Dragon',
   // c5c34c (rescan-0930): flanking on a reach blocker (Giant Spider, -1/-1), and its no-flying-or-reach can't-block on power 2 or less: scripts/sim-part-c5-test.js
   'Sidar Kondo of Jamuraa',
+  // t326: flanking on an attacker blocked by Hill Giant, then {1}{W} once each turn on that blocker (a second activation refused): scripts/sim-part-t326-test.js
+  'Knight of Valor',
   // trip3: scripts/sim-part-trip3-test.js (bushido 2 as it blocks; {2}: regenerate target Samurai / bushido 1 blocking, flash /
   // bushido 2 blocked, attacks each combat)
   'Isao, Enlightened Bushi', 'Silverstorm Samurai', 'Battle-Mad Ronin',

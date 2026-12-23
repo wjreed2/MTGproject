@@ -195,6 +195,9 @@ function classify(e, rd, w0, at, a, def) {
   if (/^you may put a card an opponent owns from exile into that player'?s graveyard$/.test(w)) return set('opp_exiled_gy', { may: true });
   // c5 (Soldevi Digger): "Put the top card of your graveyard on the bottom of your library.": the last card put there (effects.js tuck 'gy_top')
   if (/^put the top card of your graveyard on the bottom of your library$/.test(w)) return set('gy_top');
+  // t326 (Guiding Spirit): "If the top card of target player's graveyard is a creature card, put that card on top of that player's library.":
+  // the top card of the target player's graveyard (read/branch.js tp_gy_top checks it), on top of their library (effects.js tuck 'gy_top_tp')
+  if (/^(?:if the top card of target player'?s graveyard is an? [a-z]+ card, )?put that card on top of that player'?s library$/.test(w) && /^if the top card of target player'?s graveyard is an? [a-z]+ card$/.test(lc(e.condition && e.condition.text))) return set('gy_top_tp', { pos: 'top' });
   w = w.replace(/^(?:if you do|when you do|then|and),? /, '');
   if (/^if [^,]+, (?:instead )?(?:you may )?(?:put|shuffle)\b/.test(w)) { w = w.replace(/^if [^,]+, /, ''); rd.branchLead = true; }
   // T326: the data split "If you win, you may put that creature on top of its owner's library instead" (Whirlpool Whelm): the

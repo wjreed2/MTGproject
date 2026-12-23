@@ -11513,7 +11513,7 @@ class Game {
   phaseOutWith(list) {
     const all = list.filter(o => o.zone === 'battlefield' && o.home === this && !(o.noPhaseOut && this.phaseOutBarred(o)));   // (T326 Spatial Binding: one that can't phase out stays, and what is attached to it)
     for (let i = 0; i < all.length; i++) for (const x of this.bf) if (x.attachedTo === all[i] && !all.includes(x)) all.push(x);
-    for (const o of all) { this.note(`    ${o.def.name} phases out`); this.phaseOut(o, true); }
+    for (const o of all) { this.note(`    ${o.def.name} phases out`); this.phaseOut(o, true); this.phaseSelf(o, 'out'); }
     if (this.table) for (const h of this.table.games) if (h !== this) for (const x of h.bf.slice()) if (x.attachedTo && all.includes(x.attachedTo)) { h.note(`    ${x.def.name} phases out with ${x.attachedTo.def.name}`); h.phaseOut(x, true); x.phasedWith = this; }
     // trip3 (The War Doctor, read/trigger_exiled.js phased): "whenever one or more other permanents phase out": one batch, this phasing
     if (all.length && this.listens('exiled')) { const key = 'ph:' + (Game.phSeq = (Game.phSeq || 0) + 1); for (const o of all) this.emit('phased_out', { obj: o, phased: true, exBatch: key, controller: 'you' }); }
@@ -11548,7 +11548,16 @@ class Game {
     if (o.stolen && o.stolen.lapsed) { o.stolen.lapsed = false; o.stolen.back(); }   // control ended while it was phased out (702.26f)
     this.dirty(); if (this.table) this.table.crossDirty = true;
     if (this.listens && this.listens('phases_in')) this.emit('phases_in', { obj: o, controller: 'you' });   // e2 (King of the Oathbreakers: read/trigger_face.js)
+    this.phaseSelf(o, 'in');
     return true;
+  }
+  /** t326 (Teferi's Imp, Shimmering Efreet, Warping Wurm, Ertai's Familiar): "Whenever this creature phases in / out, …": the permanent's own
+   *  trigger (702.26: a phased-out permanent's "phases out" trigger still triggers, 603.10a look-back), queued here (restatedCond reads it) */
+  phaseSelf(o, which) {
+    if (!o || !o.def || o.neutered) return;
+    for (const rec of o.def.triggers || []) { const tr = rec && rec.a && rec.a.trigger; if (!tr || tr.event !== 'state_trigger') continue;
+      const m = PHASE_SELF.exec(String((tr.condition && tr.condition.text) || '').trim()); if (!m || m[1].toLowerCase() !== which) continue;
+      this.queue.push({ src: o, rec, evt: { obj: o, controller: 'you', event: 'phases_' + which } }); }
   }
   /** "Phases out until <source> leaves the battlefield" (Oubliette, The Moment): it phases in as the source leaves (a state check). */
   phaseInLeft() {
@@ -13966,9 +13975,12 @@ function landCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && 
 function stepCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && !rec.keyword && tr.rdStep && tr.rdStep.condRead && tr.rdStep.step === tr.event); }
 function castNth(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && tr.event === 'cast_spell' && !rec.keyword && tr.rdCast && tr.rdCast.nth); }
 function etbCondRead(rec) { const tr = rec.a && rec.a.trigger; return !!(tr && tr.event === 'etb' && !rec.keyword && tr.rdEtb && tr.rdEtb.condRead); }
+const PHASE_SELF = /^(?:when(?:ever)? )?this creature phases (in|out)[.,]?$/i;   // t326 (Game#phaseSelf)
 function restatedCond(rec) {
   if (rec._restated !== undefined) return rec._restated;
+  if (rec.a && rec.a.trigger && rec.a.trigger.event === 'state_trigger' && PHASE_SELF.test(String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim())) return (rec._restated = true);   // t326: Game#phaseSelf queues it
   if (require('./read/trigger_gains_ability_word_bonus').unlocksRoom(rec)) return (rec._restated = true);   // P53c eerie: the condition is the head (heard as room_unlocked)
+  if (/^whenever you collect evidence, /i.test(String(rec.a.text || '').trim()) && /^whenever you collect evidence[.,]?$/i.test(String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim())) return (rec._restated = true);   // t326 (Surveillance Monitor): heard as collects_evidence
   if (/^whenever you forage, /i.test(String(rec.a.text || '').trim()) && /^whenever you forage[.,]?$/i.test(String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim())) return (rec._restated = true);   // T326 (Corpseberry Cultivator): heard as forages
   // T326 (Typhoid Mary, Fractured): the data files the modal head "choose one at random. If …, you choose one instead." as the
   // trigger's condition: the modes' own (read/modal.js youIf), no intervening "if"
@@ -14012,7 +14024,7 @@ function restatedCond(rec) {
 const SAME_EVENT = { put_into_graveyard: 'to_graveyard', leaves_graveyard: 'leaves_gy', main_phase: 'precombat_main' };
 // Every event Game#emit / #_emit is called with (keep in step), plus those read another way: saga chapters
 // (Game#addCounter), "deals damage" / "is dealt damage" (Game#dispatchDamage, damage-events.js).
-const KERNEL_EVENTS = new Set(['stack_put', 'fights', 'exerts', 'forages', 'exhaust_activated', 'echo_paid', 'gives_gift', 'trains', 'mentors', 'phases_in', 'becomes_attached', 'counter_removed', 'outlast', 'player_counter', 'activates_ability', 'attack', 'becomes_tapped', 'becomes_target', 'begin_combat', 'bend', 'cast_spell',
+const KERNEL_EVENTS = new Set(['stack_put', 'fights', 'exerts', 'forages', 'collects_evidence', 'exhaust_activated', 'echo_paid', 'gives_gift', 'trains', 'mentors', 'phases_in', 'becomes_attached', 'counter_removed', 'outlast', 'player_counter', 'activates_ability', 'attack', 'becomes_tapped', 'becomes_target', 'begin_combat', 'bend', 'cast_spell',
   'combat_damage_to_you', 'counter_placed', 'countered_spell', 'my_spell_countered', 'creature_card_gy', 'creature_leaves_gy', 'daynight', 'deal_combat_damage',
   'connives', 'die_roll', 'dies', 'discard', 'draw', 'draw_step', 'dungeon_completed', 'end_step', 'etb', 'exiled', 'exiled_from_hand', 'foretold',
   'landfall', 'leaves_gy', 'level_up', 'lifegain', 'lifeloss', 'ltb', 'mill', 'mutates', 'play_from_exile', 'player_attacked',
@@ -14050,6 +14062,7 @@ function aliasOf(rec) {
   else if (/^whenever you give a gift\b/i.test(String(rec.a.text || '').trim())) a = 'gives_gift';
   else if (/^whenever you activate an exhaust ability\b/i.test(String(rec.a.text || '').trim())) a = 'exhaust_activated';
   else if (/^when this creature'?s echo cost is paid\b/i.test(String(rec.a.text || '').trim())) a = 'echo_paid';   // c5c34c (Shah of Naar Isle; cards.js payOrSacrifice)   // c5c34c (Rangers' Aetherhive; Game#activate)
+  else if (/^whenever you collect evidence\b/i.test(String(rec.a.text || '').trim())) a = 'collects_evidence';   // t326 (Surveillance Monitor; kwaction.js)
   else if (/^whenever you forage\b/i.test(String(rec.a.text || '').trim())) a = 'forages';   // T326 (Corpseberry Cultivator; kwaction.js)   // T326 (Jolly Gerbils; gift.js give)
   else if (/^when(?:ever)? the ring tempts you\b/i.test(String(rec.a.text || '').trim())) a = 'ring_tempts';   // (e2: Ringwraiths' graveyard "When …")
   else if (/^(?:[a-z ]+ — )?whenever you roll (a die|one or more dice|a \d+|dice|a natural)/i.test(String(rec.a.text || '').trim()) || /^whenever you roll\b/.test(t.trim())) a = 'die_roll';

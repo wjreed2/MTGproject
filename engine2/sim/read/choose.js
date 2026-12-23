@@ -514,6 +514,11 @@ function read(e, a, def) {
   // T326 (Eye for an Eye): "a source of your choice", the next-time shield's own source, chosen as the shield is made (read/damage.js
   // 'shield' pv from.chosen; effects.js chooseSource)
   if (w === 'a source of your choice' && a && (a.effects || []).some(x => x && x !== e && x.op === 'damage' && x.condition && /^the next time a source of your choice would deal damage to you this turn$/i.test(String(x.condition.text || '').trim()))) { e.rd = { key, form: 'by', by: 'damage' }; return e.rd; }
+  // t326 (Guard Dogs): "Choose a permanent you control. Prevent all combat damage target creature would deal this turn if it shares a color
+  // with that permanent.": one of yours, chosen as it resolves (effects.js perm_mine_colour: ctx.chosenPerm; filter.js shares_colour_chosen)
+  if (/^choose a permanent you control\.?$/.test(w) && a && (a.effects || []).some(x => x && x !== e && x.op === 'prevent_damage' && x.condition && /^if it shares a colou?r with that permanent$/i.test(String(x.condition.text || '').trim()))) { e.rd = { key, form: 'perm_mine_colour' }; return e.rd; }
+  // t326 (Rhystic Circle): "a source of your choice" of the next-time prevention shield beside it (read/prevent_damage.js from.chosen)
+  if (w === 'a source of your choice' && a && (a.effects || []).some(x => x && x !== e && x.op === 'prevent_damage' && /^the next time a source of your choice would deal damage to you this turn, prevent that damage\.?$/i.test(String(x.text || '').trim()))) { e.rd = { key, form: 'by', by: 'prevent_damage' }; return e.rd; }
   if (e.rdBy === 'change_type') { e.rd = { key, form: 'by', by: 'change_type' }; return e.rd; }   // trip3 (Artificial Evolution): the text change's own two types (read/change_type.js text_swap)
   // e2 (Storage Matrix): "each player chooses artifact, creature, or land during their untap step": the untap step's own choice
   // (read/restriction.js untapCaps choose, Game#_untapCapHeld)
