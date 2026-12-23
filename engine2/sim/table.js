@@ -1213,6 +1213,7 @@ class Table {
     }
     g.note(`    ${obj.def.name} is ${nc ? 'exiled' : 'countered'}`);
     if (by && !nc) by._emit('countered_spell', { obj, controller: 'you' });
+    if (!nc && !item.copy) g._emit('my_spell_countered', { obj, controller: 'you' });   // c5 (Multani's Presence): the caster hears its own spell countered
     // trip3 (Summoning Trap): "if a creature spell you cast this turn was countered by a spell or ability an opponent controlled": noted
     // on the caster, this turn (filter.js turn 'opp_countered_cr')
     if (by && !nc && by !== g && !item.copy && obj.def && obj.def.isCreature) g.oppCounteredCrKey = this.turnId();

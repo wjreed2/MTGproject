@@ -282,7 +282,8 @@ function classify(e, rd, w, at, def, a) {
   // (read/gain_control.js searchAgent, effects.js search_library)
   // T326 (Lost Legacy): the search's own words given to the data's exile ("Search target player's graveyard, hand, and library for any number
   // of cards with that name and exile them"): read/search_library.js exiles them (rd.to 'exile')
-  if (/^search target player'?s graveyard, hand, and library for any number of cards with that name and exile them$/.test(w)) return set('by', { by: 'search_library' });
+  // c5 (Ancient Vendetta): "Search target opponent's graveyard, hand, and library for up to four cards with that name and exile them"
+  if (/^search target (?:player|opponent)'?s graveyard, hand, and library for (?:any number of|up to (?:one|two|three|four)) cards with that name and exile them$/.test(w)) return set('by', { by: 'search_library' });
   if (/^while an opponent is searching their library, they exile each card they find$/.test(w) && require('./gain_control').searchAgent(def)) return set('by', { by: 'search_agent' });
   // T134: "Target opponent reveals their hand. You choose a nonland card from that player's graveyard or hand and exile it"
   // (Never Happened, Psychic Intrusion, Covetous Urge), "… You choose a nonland card from it or a card from their graveyard.
@@ -445,7 +446,7 @@ function classify(e, rd, w, at, def, a) {
   // T326 (Grime Gorger): "exile up to one card of each card type from defending player's graveyard": a set of that graveyard's
   // cards, each counted for a card type no other one is (205.2a; effects.js exile 'gy_each_type')
   { const m = /^exile up to one card of each card type from (defending player's|your) graveyard$/.exec(w);
-    if (m) return set('gy_each_type', { whose: m[1] === 'your' ? 'you' : 'defending' }); }
+    if (m) return set('gy_each_type', { whose: m[1] === 'your' ? 'you' : 'defending', ownQual: true }); }   // (c5: the filter's words are this reading's)
   // a whole kind of card from a graveyard
   { const m = /^exile all ([a-z ,]+ )?cards from (target player's|target opponent's|that player's|your|each opponent's|all) graveyards?$/.exec(w);
     if (m) return set('graveyard', { whose: /^target/.test(m[2]) ? 'target' : m[2] === "that player's" ? 'that' : m[2] === 'your' ? 'you' : m[2] === 'all' ? 'each_player' : 'each_opponent', whole: true }); }

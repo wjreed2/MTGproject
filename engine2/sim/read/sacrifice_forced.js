@@ -203,6 +203,11 @@ function classify(e, rd, w0, at, def, a) {
   const cond = lc(e.condition && e.condition.text);
   const set = (form, extra) => { if (rd.mvIf && form !== 'that' && form !== 'unread') { rd.unread = 'mana value condition: ' + w; form = 'unread'; } rd.form = form; Object.assign(rd, extra || {}); return rd; };   // (T326 mvIf: read for the anaphor only)
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
+  // c5 (Perilous Predicament): "Each opponent sacrifices an artifact creature and a nonartifact creature of their choice": two effects with no
+  // words of their own, the first the artifact creature, the second the nonartifact one
+  if (/^each opponent sacrifices an artifact creature and a nonartifact creature of their choice\.?$/.test(lc(at).trim()) && e.target && e.target.who === 'each_opponent' && !lc(e.text).trim()) {
+    const art = !!(e.target.object && e.target.object.typesAll);
+    return set('choose', { who: 'each_opponent', n: 1, any: false, half: null, f: art ? { types: ['artifact', 'creature'], typesAll: true, controller: null } : { types: ['creature'], text: 'nonartifact', controller: null } }); }
   // t326 (Krovikan Vampire, Seraph): "Sacrifice it / the creature when you lose control of this creature" after the ability puts a card
   // onto the battlefield: a link from this creature to that one (effects.js lose_ctl, Game#emit fireCtlLinks: control lost or it leaves)
   // (only where the card put there is the dies trigger's own creature: Krovikan Vampire's end-step "that card" comes from a condition not read)
