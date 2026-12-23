@@ -943,6 +943,9 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   { const pu = /\bdamage [^.]*?\bto (?:target opponent|target player|its controller|that player)\b[^.]*? unless that player sacrifices (a creature of their choice|it)\.?$/.exec(at.replace(/\.\s*$/, ''));
     if (pu && !rd.unread && ((rd.to === 'aim' && rd.aim && !rd.aim.creature && !rd.aim.planeswalker && !rd.aim.battle) || (rd.to === 'player' && rd.player === 'aim_ctl')))
       rd.unlessEither = { sac: { n: 1, what: pu[1] === 'it' ? 'it' : 'creature', other: false }, discard: 0, dmg: true }; }
+  // e3e415 (Unforge): "Destroy target Equipment. If that Equipment was attached to a creature, ~ deals 2 damage to that creature.": the
+  // creature it was attached to (effects.js damage it 'left_host')
+  if (rd.to === 'it' && rd.it === 'evt' && a && a.kind !== 'triggered' && /^destroy target equipment\. if that equipment was attached to a creature, [^.]+ deals \d+ damage to that creature\.?$/.test(at.trim())) rd.it = 'left_host';
   return rd;
 }
 

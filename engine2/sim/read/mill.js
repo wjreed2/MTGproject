@@ -185,11 +185,16 @@ function classify(e, rd, w0, a, def) {
   if ((m = /^(one|two) into your graveyard$/.exec(w)) && new RegExp('\\bput (?:one|two) of (?:them|those cards) into your hand, ' + m[1] + ' into your graveyard\\b').test(lc(a && a.text))) return set('looked', { which: 'pick', n: num(m[1]), may: false });
   // T326: "An opponent chooses one of them. Put that card into your graveyard" (Murmurs from Beyond): the opponent picks
   if ((m = /^an opponent chooses (one|two|three) of (?:them|those cards)\. put (?:that card|those cards) into your graveyard$/.exec(w))) return set('looked', { which: 'pick', n: num(m[1]), may: false, chooser: 'opp' });
+  // e3e415 (Balshan Beguiler): "that player reveals the top two cards of their library. You choose one of those cards and put it into their
+  // graveyard": you pick among the cards their owner revealed (effects.js looked pick, chooser 'you')
+  if ((m = /^you choose (one|two) of (?:them|those cards) and put (?:it|them) into their graveyard$/.exec(w)) && /\b(?:that player|target player|target opponent|each opponent) reveals the top (?:two|three|four|\w+) cards of their library\b/.test(lc(a && a.text))) return set('looked', { which: 'pick', n: num(m[1]), may: false, chooser: 'you' });
   if ((m = /^(?:(you may) )?put (a|an|one|two|three|\w+) of (?:them|those cards) into (?:your|their|that player's) graveyard$/.exec(w)) && num(m[2]) != null) return set('looked', { which: 'pick', n: num(m[2]), may: !!m[1] });
   // Fact or Fiction: "…Put one pile into your hand and the other into your graveyard" (read/draw.js piles puts the chosen
   // pile in hand; what is left of the revealed cards goes here)
   if (/^an opponent separates those cards into two piles\. put one pile into your hand and the other into your graveyard$/.test(w)) return set('looked', { which: 'rest', may: false });
   // Valakut Exploration: "put them into their owner's graveyard" about the cards exiled with this permanent
+  // e3e415 (Duplicity): "When you lose control of this enchantment, put all cards exiled with this enchantment into their owner's graveyard."
+  if (/^put all cards exiled with (?:this (?:enchantment|artifact|creature|permanent)|~) into their owners?'?s?'? graveyards?$/.test(w)) return set('exiled');
   if (e.zone_from === 'exile' && /^put (?:them|those cards) into their owners?'?s?'? graveyards?$/.test(w) && /\bexiled with (?:this \w+|~)(?!\w)/.test(lc(a && a.text))) return set('exiled');
   // T74: "put all creature cards revealed this way into your graveyard" after a reveal-until (Old Stickfingers): the cards the
   // reveal stopped on (ctx.revealHits); the rest go where the next effect says

@@ -554,6 +554,10 @@ function classify(e, rd, w0, at, a, def) {
   // nonland card from it, then that player discards that card": the branch's own words lead it; its condition is the branch's)
   { const L = listOf(a && a.effects, []), nx = L[L.indexOf(e) + 1];
     const iw = e.condition ? null : /^if [^,]+, instead (?=that player reveals their hand, you choose\b)/.exec(w), w0 = w; if (iw && L.some(b => b && b.op === 'branch' && (b.sub || []).includes(e) && b.condition && RB0().isRead(b.condition) && lc(w).startsWith(lc(b.condition.text) + ', instead '))) w = w.slice(iw[0].length);
+    // e3e415 (River's Grasp: "If {B} was spent to cast this spell, target player reveals their hand, you choose …"): the branch's read
+    // condition leads the words; its condition is the branch's
+    { const bl = !iw && !e.condition && L.find(b => b && b.op === 'branch' && (b.sub || []).includes(e) && b.condition && RB0().isRead(b.condition) && lc(w).startsWith(lc(b.condition.text).replace(/[.,]$/, '') + ', '));
+      if (bl) w = w.slice(lc(bl.condition.text).replace(/[.,]$/, '').length + 2).replace(/, then that player discards that card$/, ''); }
     const mh = new RegExp('^(?:have )?(?:' + SUBJ_RE + ' )?reveals? (?:their|his or her|your) hand(?:,? and |,? then |\\. |, (?=you choose\\b))(?:you choose\\b.* from it|discards? .+)$').exec(iw ? w.replace(/, then that player discards that card$/, '') : w);
     if (mh && nx && HAND_RIDER_OPS.has(nx.op)) {
       const whose = mh[1] ? SUBJ[mh[1]] : 'you';

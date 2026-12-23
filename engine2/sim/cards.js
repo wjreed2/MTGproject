@@ -685,6 +685,8 @@ function buildDef(entry) {
       if (rv.length) { def.reachVs = RV.exec(String(rv[0].text).trim())[1].toLowerCase(); def.abilities = def.abilities.filter(a => !rv.includes(a)); } }
     // c5c34c (Leviathan): "This creature can't attack unless you sacrifice two Islands." (Table#payAttackTax: paid as attackers are declared)
     { const sm = /(?:^|\n)this creature can'?t attack unless you sacrifice (two|three|four) ([a-z]+)s\.?(?: \(|$|\n)/i.exec(String(def.text || '')); if (sm) def.selfAtkSac = { n: { two: 2, three: 3, four: 4 }[sm[1].toLowerCase()], sub: sm[2].toLowerCase() }; }
+    // e3 (Exalted Dragon): "This creature can't attack unless you sacrifice a land." (table.js: any land of its controller's)
+    if (/(?:^|\n)this creature can'?t attack unless you sacrifice a land\.?(?: \(|$|\n)/i.test(String(def.text || ''))) def.selfAtkSac = { n: 1, sub: 'land' };
     def.additional = (face.costs && face.costs.additional) || [];
     def.alternative = (face.costs && face.costs.alternative) || [];
     // c5 (Champion of the Path): "As an additional cost to cast this spell, behold a(n) <Sub> and exile it." also filed as a static
@@ -954,6 +956,10 @@ function parseOptCost(raw, opts) {
     if ((m = /^pay ((?:\{E\})+)$/i.exec(p))) { out.parts.push({ kind: 'energy', n: m[1].length / 3 }); continue; }
     if ((m = /^pay (\d+) life$/i.exec(p))) { out.parts.push({ kind: 'life', n: +m[1] }); continue; }
     if ((m = /^discard (a|an|one|two|three|four) cards?( at random)?$/i.exec(p))) { out.parts.push({ kind: 'discard', n: NUMW[lc(m[1])], random: !!m[2] }); continue; }
+    // e3e415 (Putrid Raptor: "Morph—Discard a Zombie card"; Raven Guild Initiate: "Morph—Return a Bird you control to its owner's hand"):
+    // a card of that creature type (Game#optPartsOk / #payOptParts p.sub)
+    if ((m = /^discard (a|an|one) ([a-z]+) card$/i.exec(p)) && SUBTYPES_LC.has(lc(m[2]))) { out.parts.push({ kind: 'discard', n: 1, sub: lc(m[2]) }); continue; }
+    if ((m = /^return (a|an|one) ([a-z]+) you control to its owner'?s hand$/i.exec(p)) && SUBTYPES_LC.has(lc(m[2])) && !/^(?:creature|artifact|land|permanent|enchantment|plains|island|swamp|mountain|forest)$/i.test(m[2])) { out.parts.push({ kind: 'return', n: 1, what: { sub: [m[2][0].toUpperCase() + lc(m[2]).slice(1)], controller: 'you' } }); continue; }
     // T326: "Sacrifice an artifact or creature" (Vayne's Treachery's kicker): one permanent of either type
     // e2 (Gift of Doom: "Morph—Sacrifice another creature."): one other than the permanent paying it (Game#optPartsOk / #payOptParts skip obj)
     if ((m = /^sacrifice another (artifact|creature|enchantment|land|permanent)$/i.exec(p))) { const w = lc(m[1]); out.parts.push({ kind: 'sacrifice', n: 1, what: w === 'permanent' ? { controller: 'you' } : { types: [w], controller: 'you' } }); continue; }
@@ -2881,13 +2887,21 @@ function keywordTriggers(def) {
   // P51: echo's cost from read/keyword.js (rdKw.echo.cost, mana only); an unread "Echo—Discard a card." keeps its old play
   if (kw.has('echo')) {
     const re = require('./read/keyword').kw1(def, 'echo');
-    const cost = re && re.discard ? null : re ? parseCost(re.cost) : kw.get('echo') ? parseCost(kw.get('echo')) : def.cost;
+    const cost = re && (re.discard || re.sacLands) ? null : re ? parseCost(re.cost) : kw.get('echo') ? parseCost(kw.get('echo')) : def.cost;
     // T326 (Rakdos Headliner, read/keyword.js echo discard): "Echo—Discard a card": paid by discarding one (the person is asked; the AI pays with a card in hand)
     if (re && re.discard) add('upkeep', null, 'Echo', (g, ctx) => !ctx.src.echoDone && ctx.src.zone === 'battlefield', (g, ctx) => { ctx.src.echoDone = true; const src = ctx.src;
       if (src.zone !== 'battlefield') return;
       const pay = g.you.hand.length > 0 && (!g.pilot.chooseMayPay || g.pilot.chooseMayPay(g, { src }, { mana: 'discard a card (echo)' }));
       const c = pay ? (g.pilot.chooseDiscard(g, 1) || [])[0] : null;
       if (c && c.zone === 'hand') { g.discard(c); g.note(`    discard ${c.def.name} (echo) for ${src.def.name}`); } else { g.note('    echo not paid'); g.sacrifice(src); } });
+    // e3e415 (Skizzik Surger, read/keyword.js echo sacLands): "Echo—Sacrifice two lands": that many of your lands, or it is sacrificed
+    else if (re && re.sacLands) add('upkeep', null, 'Echo', (g, ctx) => !ctx.src.echoDone && ctx.src.zone === 'battlefield', (g, ctx) => { ctx.src.echoDone = true; const src = ctx.src;
+      if (src.zone !== 'battlefield') return;
+      const lands = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && g.isLandObj(o) && !(g.table && g.table.sacBanWhy(g, o))), n = re.sacLands;
+      const pay = lands.length >= n && (g.pilot.chooseMayPay ? g.pilot.chooseMayPay(g, { src }, { mana: 'sacrifice ' + n + ' lands (echo)' }) : lands.length >= n + 4);
+      const picks = pay ? ((g.pilot.chooseSacrifice(g, lands, n, src) || []).filter(o => lands.includes(o)).slice(0, n)) : [];
+      for (const o of lands) if (pay && picks.length < n && !picks.includes(o)) picks.push(o);
+      if (pay && picks.length === n) { for (const o of picks) { g.note(`    sacrifice ${o.def.name} (echo) for ${src.def.name}`); g.sacrifice(o); } } else { g.note('    echo not paid'); g.sacrifice(src); } });
     else
     add('upkeep', null, 'Echo', (g, ctx) => !ctx.src.echoDone && ctx.src.zone === 'battlefield', (g, ctx) => { ctx.src.echoDone = true; payOrSacrifice(g, ctx.src, cost, 'echo'); });
   }
