@@ -140,8 +140,18 @@ function read(e, a, def, cl) {
     if (m && a && Array.isArray(a.effects) && def && lc(def.name) === m[1].trim()) {
       for (const x of a.effects) if (x && x !== e && x.op === 'attach') try { Object.defineProperty(x, 'rdBy', { value: 'sacrifice_forced', enumerable: false, configurable: true, writable: true }); } catch (_) {}
       e.rd = { key, own, words: w0, form: 'self_move_grantor', onto: m[2].split(' or ') }; return e.rd; } }
+  // c5c34c (Rite of Ruin): "Choose an order for artifacts, creatures, and lands. Each player sacrifices one permanent of their choice of
+  // the first type, sacrifices two of their choice of the second type, then sacrifices three of their choice of the third type.": the
+  // first effect does it all (effects.js sacrifice_forced 'rite_order'); the data's other two are its own
+  if (/^choose an order for artifacts, creatures, and lands\. each player sacrifices one permanent of their choice of the first type, sacrifices two of their choice of the second type, then sacrifices three of their choice of the third type\.?$/.test(at.trim()) && a && Array.isArray(a.effects)) {
+    const L = a.effects.filter(x => x && x.op === 'sacrifice_forced');
+    e.rd = L[0] === e ? { key, own, words: own, form: 'rite_order', n: [1, 2, 3], types: ['artifact', 'creature', 'land'] } : { key, own, words: own, form: 'by', by: 'sacrifice_forced' }; return e.rd; }
   // T82: words another part's reader plays (read/copy_permanent.js: the quoted ability of a token copy's exception, Electroduplicate)
   if (e.rdBy) { e.rd = { key, own, words: own, form: 'by', by: e.rdBy }; return e.rd; }
+  // c5c34c (Structural Collapse): "Target player sacrifices an artifact and a land of their choice." filed as two sacrifices, the second
+  // with no words: the first reads both kinds (eachKinds, effects.js), this one is its
+  if (!own && a && e.target && e.target.object && (e.target.object.types || []).length === 1) { const L = (a.effects || []), i = L.indexOf(e), pv = i > 0 ? L[i - 1] : null, ek = /\bsacrifices? an? ([a-z]+) and an? ([a-z]+) of their choice\b/.exec(lc(a.text || ''));
+    if (pv && pv.op === 'sacrifice_forced' && ek && ek[2] === e.target.object.types[0] && pv.target && pv.target.object && (pv.target.object.types || [])[0] === ek[1]) { e.rd = { key, own, words: own, form: 'by', by: 'sacrifice_forced' }; return e.rd; } }
   // e2 (Whims of the Fates): "Starting with you, each player separates all permanents they control into three piles. Then each player
   // chooses one of their piles at random and sacrifices those permanents.": effects.js 'three_piles'
   if (/\bstarting with you, each player separates all permanents they control into three piles\. then each player chooses one of their piles at random and sacrifices those permanents\b/.test(lc(a && a.text)) && e.target && e.target.who === 'each_player') {
@@ -189,7 +199,8 @@ function read(e, a, def, cl) {
     walkAbility(a, def);
     if (e.rd && e.rd.key === key) return e.rd;
   }
-  const words = (/\bsacrific/.test(own) ? own : lc(cl || own)).replace(/\.$/, '');
+  const words = (/\bsacrific/.test(own) ? own : lc(cl || own)).replace(/\.$/, '')
+    .replace(/^(sacrifice \S.*?) when that token leaves the battlefield$/, (m, x) => a && a.trigger && a.trigger.event === 'ltb' ? x : m);   // T326 (Stangg): the head at the end (read/trigger_leave.js)
   const rd = { key, own, words, form: null };
   e.rd = rd;
   classify(e, rd, words, at, def, a);
@@ -199,6 +210,9 @@ function read(e, a, def, cl) {
 const own0 = e => /\bsacrific/.test(lc(e.text));
 function classify(e, rd, w0, at, def, a) {
   let w = w0;
+  // c5c34c (Nim Devourer): "Return this card from your graveyard to the battlefield, then sacrifice a creature.": the return is the
+  // reanimate beside it (read/reanimate.js thenSacBeside); this is the sacrifice
+  { const nm = /^return this card from your graveyard to the battlefield, then (sacrifice an? (?:creature|artifact|land|permanent))$/.exec(w); if (nm && a && (a.effects || []).some(x => x && x !== e && x.op === 'reanimate')) w = nm[1]; }
   // e3 (Lord of Tresserhorn): "you lose 2 life, you sacrifice two creatures, and target opponent draws two cards": a list of clauses,
   // each its own effect's (lose_life, draw): this one is the sacrifice
   { const wb = w.replace(/^when [^,]+ enters, /, ''), parts = /^[^,]+(?:, [^,]+)+$/.test(wb) ? wb.split(/, (?:and )?/) : null, sp = parts && parts.filter(x => /\bsacrific/.test(x));
@@ -215,7 +229,7 @@ function classify(e, rd, w0, at, def, a) {
   // t326 (Krovikan Vampire, Seraph): "Sacrifice it / the creature when you lose control of this creature" after the ability puts a card
   // onto the battlefield: a link from this creature to that one (effects.js lose_ctl, Game#emit fireCtlLinks: control lost or it leaves)
   // (only where the card put there is the dies trigger's own creature: Krovikan Vampire's end-step "that card" comes from a condition not read)
-  if (/^sacrifice (?:it|the creature|that creature) when you lose control of (?:this creature|~)$/.test(w) && a && a.trigger && a.trigger.event === 'dies' && (a.effects || []).some(x => x && x.op === 'reanimate')) return set('lose_ctl', { condRead: true });
+  if (/^sacrifice (?:it|the creature|that creature) when you lose control of (?:this creature|~)$/.test(w) && a && a.trigger && (a.trigger.event === 'dies' || (a.trigger.event === 'end_step' && /^if a creature dealt damage by this creature this turn died$/i.test(String((a.trigger.condition && a.trigger.condition.text) || '').trim()))) && (a.effects || []).some(x => x && x.op === 'reanimate')) return set('lose_ctl', { condRead: true });   // (c5c34c: Krovikan Vampire's end step, "that card" the creature it dealt damage to that died: read/reanimate.js)
   // e3 (Global Ruin): "Each player chooses from the lands they control a land of each basic land type, then sacrifices the rest":
   // each keeps at most one land per basic land type (one land may stand for several), the rest go (effects.js keep_basic_types)
   if (/^each player chooses from the lands they control a land of each basic land type, then sacrifices the rest$/.test(w)) return set('keep_basic_types', { who: 'each_player' });
@@ -303,6 +317,9 @@ function classify(e, rd, w0, at, def, a) {
   // gains indestructible until end of turn": Game#umbraSave (auraSaveOf), the grant_keyword beside it that replacement's too
   if (a && a.kind === 'replacement' && auraSaveOf(def)) { for (const x of (a.effects || [])) if (x && x.op === 'grant_keyword' && /^that (?:land|creature|permanent) gains indestructible until end of turn$/.test(lc(x.text).trim())) x.rdBy = 'sacrifice_forced'; return set('by', { by: 'aura_save' }); }
   // a replacement's "instead" (rules.js) is not a sacrifice that runs
+  // c5c34c (Devouring Hellion, Shimatsu the Bloodcloaked): "As ~ enters, [you may] sacrifice any number of <kind>. [If you do,] it enters
+  // with [twice] that many +1/+1 counters on it.": devour's play (Game#_entered sacAnyEnter, read/replacement.js enters_sac_any)
+  if (a && a.kind === 'replacement' && SAC_ANY.test(lc(at).trim())) { for (const x of a.effects || []) if (x && x !== e && x.op === 'put_counter') try { Object.defineProperty(x, 'rdBy', { value: 'sacrifice_forced', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } rd.form = 'by'; rd.by = 'enters_sac_any'; return rd; }
   if (a && a.kind === 'replacement') return unread('replacement: ' + (w || at));
 
   // e2 (Winnowing): "For each player, you choose a creature that player controls. Then each player sacrifices all other creatures
@@ -423,7 +440,7 @@ function classify(e, rd, w0, at, def, a) {
     const t = (tm && tm[1]) || (tc && tc[1]);
     if (t) {
       rd.when = /combat/.test(t) ? 'combat' : /cleanup/.test(t) ? 'cleanup' : /upkeep/.test(t) ? (/your/.test(t) ? 'yourUpkeep' : 'upkeep') : /your next/.test(t) ? 'yourEnd' : 'end';
-      if (tc && !tm) rd.condRead = true;
+      if (tc && (!tm || tm[1] === tc[1])) rd.condRead = true;   // (c5c34c Gemini Engine: the words and the data's condition both say the timing)
       if (tm) w = (tm.index === 0 ? w.slice(tm[0].length) : w.slice(0, tm.index)).trim();
     } else if (e.duration === 'eot' && /\bnext end step\b/.test(at) && !/\bat the beginning of\b/.test(w)) rd.when = 'end';
   }
@@ -610,6 +627,10 @@ function classify(e, rd, w0, at, def, a) {
     else if (om[1] === 'enchanted creature') rd.notHost = true; else rd.other = true;
     rest = rest.slice(0, om.index);
   }
+  // c5 (Exile into Darkness): "a creature of their choice with mana value 3 or less": the data's own mv_cmp (F.matches), the words
+  // only repeat it
+  { const mm = / with mana value (\d+) or (less|greater)$/.exec(rest);
+    if (mm && f0 && f0.mv_cmp && f0.mv_cmp.n === +mm[1] && f0.mv_cmp.op === (mm[2] === 'less' ? '<=' : '>=')) rest = rest.slice(0, mm.index); }
   if (/\b(?:at random|chosen|named|with the same|that shares?|that'?s blocking|blocking it|with flying|with power|with mana value|with toughness|that (?:was|were|is|are|attacked|dealt|entered))\b/.test(rest)) {
     // only the qualifiers filter.js reads on the data's own filter text
     if (!(f0 && f0.text && rest.includes(lc(f0.text).replace(/ (?:of their choice|of his or her choice)\b/, '').replace(/^(?:a|an) /, '')) && !qualifierUnread(f0))) return unread(w);   // (P30: Witch-king's "of their choice" is cut from rest above)
@@ -760,4 +781,5 @@ function entersSacAny(def) {
   if (/\bas (?:this creature|~) enters, sacrifice any number of creatures\. (?:~|this creature)'s power becomes the total power of those creatures and its toughness becomes their total toughness\./.test(t)) return { kind: 'creature', size: 'total' };
   return null;
 }
-module.exports = { entersSacAny, SWAP, parse, read, clausesOf, nounFilter, protectOf, protectLine, END_TOKENS, auraSaveOf };
+const SAC_ANY = /^as (?:this creature|~|[a-z][a-z' -]*?) enters, (you may )?sacrifice any number of (creatures and\/or planeswalkers|permanents)\. (?:if you do, )?(?:it|~|[a-z][a-z' -]*?) enters with (twice that many|that many) \+1\/\+1 counters on it\.?$/;
+module.exports = { entersSacAny, SAC_ANY, SWAP, parse, read, clausesOf, nounFilter, protectOf, protectLine, END_TOKENS, auraSaveOf };

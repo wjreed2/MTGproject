@@ -26,6 +26,9 @@ function read(text) {
   // were colorless mana.": each coloured symbol of your costs is paid with that colour's mana only (widen: only), {C} with colourless
   { const cm = /^you may spend (white|blue|black|red|green) mana as though it were mana of any colou?r\. you may spend other mana only as though it were colou?rless mana$/.exec(t);
     if (cm) return { who: 'you', anyType: false, colour: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[cm[1]], only: true, scope: { kind: 'all' } }; }
+  // c5c34c (Sunglasses of Urza): "You may spend white mana as though it were red mana.": that colour also pays each red symbol (asCol)
+  { const cm = /^you may spend (white|blue|black|red|green) mana as though it were (white|blue|black|red|green) mana$/.exec(t); const L = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+    if (cm && cm[1] !== cm[2]) return { who: 'you', anyType: false, colour: L[cm[1]], asCol: L[cm[2]], scope: { kind: 'all' } }; }
   if (!/\bspend mana\b/.test(t)) return null;
   const m = HEAD.exec(t);
   if (!m) return /^(you|players) (?:may|can) spend mana (as though|of any type)/.test(t) ? { unread: String(text || '') } : null;
@@ -70,8 +73,11 @@ function fits(sp, how, def, obj, g, src, rec) {
   return false;
 }
 /** The cost with the pips any mana may pay turned into generic mana ({C} kept unless any type). */
-function widen(cost, anyType, colour, only) {
+function widen(cost, anyType, colour, only, asCol) {
   const pips = cost.pips || [];
+  // (c5c34c, one colour as though another: each symbol of that other colour is also payable by it, as a hybrid symbol is)
+  if (colour && asCol) { if (!pips.some(p => /^[WUBRG]+$/.test(String(p)) && String(p).includes(asCol) && !String(p).includes(colour))) return cost;
+    const o = Object.assign({}, cost, { pips: pips.map(p => /^[WUBRG]+$/.test(String(p)) && String(p).includes(asCol) && !String(p).includes(colour) ? String(p) + colour : p) }); if (o.two) o.two = []; return o; }
   // (only: every coloured symbol, hybrid ones too, becomes that colour's: no other mana pays it)
   if (colour && only) { if (!pips.some(p => /^[WUBRG]+$/.test(String(p)) && String(p) !== colour)) return cost;
     return Object.assign({}, cost, { pips: pips.map(p => /^[WUBRG]+$/.test(String(p)) ? colour : p) }); }

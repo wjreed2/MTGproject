@@ -447,6 +447,13 @@ function read(e, a, def) {
   // for all cards with the same name as that card and exile them.": Surgical Extraction's line, filed as a choice (effects.js choose
   // 'as_exile': exile's gy_target reading; read/search_library.js sameRef 'done')
   if (/^choose target card in a graveyard other than a basic land card$/.test(w) && /\bsearch its owner'?s graveyard, hand, and library for (?:all|any number of) cards with the same name as that card and exile them\b/.test(lc(a && a.text))) { e.rd = { key, form: 'as_exile' }; return e.rd; }
+  // c5c34c (Petra Sphinx): "Target player chooses a card name, then reveals the top card of their library. If that card has the chosen
+  // name, that player puts it into their hand. If it doesn't, the player puts it into their graveyard.": all of it (effects.js nameGuess);
+  // the branches and the steps under them are its words
+  if (/^(?:\{t\}: )?target player chooses a card name, then reveals the top card of their library\. if that card has the chosen name, that player puts it into their hand\. if it doesn'?t, the player puts it into their graveyard\.?$/.test(lc(a && a.text).trim()) && (a.effects || [])[0] === e) {
+    const mk = x => { try { Object.defineProperty(x, 'rdBy', { value: 'choose', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } };
+    for (const x of (a.effects || []).slice(1)) { mk(x); for (const y of x.sub || []) mk(y); }
+    e.rd = { key, form: 'name_guess', dmg: 0 }; return e.rd; }
   // c5 (space sculptor, Space Beleren): "divides the battlefield into alpha, beta, and gamma sectors. If a creature isn't assigned
   // to a sector, its controller assigns it to one": Game#sba assignSectors (Game#sectorOf)
   if (/^space sculptor\b/i.test(String((a && a.text) || '').trim()) && /^divides the battlefield into alpha, beta, and gamma sectors\b/.test(w)) { e.rd = { key, form: 'by', by: 'space_sculptor' }; e.rdBy = 'space_sculptor'; return e.rd; }

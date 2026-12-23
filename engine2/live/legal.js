@@ -332,7 +332,7 @@ function substCands(g, obj, part) {
   switch (part.kind) {
     case 'sacrifice': return g.bf.filter(o => o !== obj && o.zone === 'battlefield' && ok(o));
     case 'exile': case 'discard': return g.you.hand.filter(o => o !== obj && ok(o));
-    case 'exile_gy': return g.you.graveyard.filter(o => o !== obj && ok(o));   // T326 (Stalwart Valkyrie)
+    case 'exile_gy': { const c = g.you.graveyard.filter(o => o !== obj && ok(o)); return part.top ? c.slice(-part.n) : c; }   // T326 (Stalwart Valkyrie; c5 Spinning Darkness part.top: the last n there, the top)
     case 'return': return g.bf.filter(o => o.zone === 'battlefield' && ok(o));
     case 'tap': return g.bf.filter(o => o.zone === 'battlefield' && !o.tapped && ok(o));
     case 'opp_gain': return g.table && g.livingOpps ? g.livingOpps().filter(p => p && p.game) : [];   // T29: the opponents who could gain the life (seat entries)

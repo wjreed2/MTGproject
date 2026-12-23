@@ -1245,6 +1245,9 @@ function ownRecord(def, a) {
   // c5 (Blitzwing, Cruel Tormentor): the data's static copy of the read "More Than Meets the Eye {cost}" line (Game#castable 'mtmte' casts it)
   if (def && a && a.kind === 'static' && /^more than meets the eye\b/i.test(String(a.text || '').trim()) && def.keywords && def.keywords.has && def.keywords.has('more than meets the eye') && kw(def, 'more than meets the eye')) return true;
   if (def && def.keywords && def.keywords.has && def.keywords.has('craft') && craftOwnRecord(a)) return true;
+  // c5c34c (Vital Surge): the data's spelled-out splice line ("Splice onto Arcane {1}{G}" as a play_from_zone): the keyword's
+  // (cards.js def.splice; Game#castable offers it as an Arcane spell is cast)
+  if (def && a && a.kind === 'static' && def.splice && /^splice onto (?:arcane|instant or sorcery)\b/i.test(String(a.text || '').trim()) && (a.effects || []).every(x => x && x.op === 'play_from_zone')) return true;
   if (module.exports.eternalizeOwnRecord(def, a) || module.exports.replicateOwnRecord(def, a) || (module.exports.fuseOwnRecord(a) && !!kw(def, 'fuse'))) return true;   // K6   // K6: the data's spelled-out eternalize (Game#graveyardKeywordOptions runs the keyword's)
   // K6b: the data's spelled-out 'Start your engines!' (speed starts at 1 / goes up): Game#_entered and Game#damageOpp run the keyword's
   if (a && /^start your engines!?\s*(\([^)]*\))?\s*$/i.test(String(a.text || '').trim()) && def && def.keywords && def.keywords.has && def.keywords.has('start your engines!') && kw(def, 'start your engines!')) return true;
@@ -2053,6 +2056,10 @@ SPECIAL.regenerate = (def) => {
     // self_regen, read/amount.js self_regen_n): no regeneration of its own
     if (!REGEN_WORD.test(t.replace(/\b(?:it|this creature) regenerated this turn\b/gi, ' '))) continue;
     if (a.rdRep && a.rdRep.form === 'regen_auto') { n++; continue; }
+    // t326 (Skeletonize, Drudge Spell): the regeneration is the token's own ("a … Skeleton creature token with \"{B}: Regenerate this token.\""):
+    // read when the token is built with that ability (cards.js tokenDef: no unmodelled text) and the card's own words name it nowhere else
+    { const toks = regenEffects(a.effects, []).filter(e => e.op === 'create_token' && e.token && /\bregenerate this token\b/i.test(String(e.token.abilities_text || '')));
+      if (toks.length && !REGEN_WORD.test(t.replace(/"[^"]*"/g, ' ')) && toks.every(e => { try { const d = require('../cards').tokenDef(e.token); return !d.unmodelledText && (d.activated || []).some(r => (r.a.effects || []).some(x => x.op === 'regenerate')); } catch (_) { return false; } })) { n++; continue; } }
     const vs = regenEffects(a.effects, []).map(e => regenRead(e, a, def)).filter(Boolean);
     if (vs.includes('no') || !vs.includes('yes')) return { unread: t.replace(/\s+/g, ' ').trim().slice(0, 160) };
     n++;

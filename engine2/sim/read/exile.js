@@ -95,7 +95,7 @@ function cardFacts(def) {
     // (e2 The Aesir Escape Valhalla: a later chapter's "the exiled card" is the one chapter I exiled, linked to the Saga, 607.2a)
     marks: /\b(?:all|each) (?:[a-z]+ )?cards? you own exiled with it\b/.test(dt) /* T326 (S.S. Botany Bay) */ || /\bpower and toughness are each equal to the exiled card'?s mana value\b/.test(dt) || (/\bthis saga\b/.test(dt) && /\bii — [^\n]*\bthe exiled card\b|\biii — [^\n]*\bthe exiled card\b/.test(dt)) || /\bexiled with (?:this (?:artifact|creature|enchantment|permanent|land|planeswalker|vehicle|saga|equipment|battle)|~)(?!\w)|\bassimilate an? (?:[a-z]+ )?card exiled with it\b|\bbecomes? a copy of (?:an?|target) (?:[a-z]+ )?card exiled with (?:it|~)(?!\w)|\bleaves the battlefield, each player returns to (?:the battlefield|their hand) all cards they own exiled with it\b|\b(?:all|each) (?:(?:permanent|creature|artifact|enchantment|land|instant|sorcery) )?cards? exiled with it\b|\bof any of the exiled cards' colou?rs\b|\bshares a card type with the exiled card\b|\bwith the same name as the exiled card\b|\bif (?:a card is|there are (?:[a-z0-9]+ or more )?cards) exiled with it\b|\bput an? (?:[a-z]+ )?card exiled with it into its owner'?s graveyard\b|\bas long as a card exiled with it has [a-z ]+\b|\bleaves the battlefield, the exiled card'?s owner may cast that card\b|\b(?:dies|leaves the battlefield), put the cards exiled with it into their owners?'?s?'? hands?\b|\bfor as long as you control [^,]+, you may play one of the exiled cards\b/.test(dt) ||!!(def.keywords && def.keywords.has && def.keywords.has('imprint')),
     // (T291: "…return the exiled card to its owner's hand" (Mesmeric Fiend, Angel of Serenity): the same link, to the hand)
-    link: /\bwhen this [a-z]+ leaves the battlefield, return the exiled cards? to (?:the battlefield under (?:its|their) owner'?s'? control|(?:its|their) owners?'?s?'? hands?)\b/.test(dt)
+    link: /\bwhen this [a-z]+ leaves the battlefield, return the exiled cards? to (?:the battlefield under (?:its|their) owner'?s'? control|(?:its|their) owners?'?s?'? (?:hands?|graveyards?))\b/.test(dt)   // (c5 Gravegouger: graveyard)
       || /\bwhen this [a-z]+ leaves the battlefield, put the exiled cards? onto the battlefield under (?:its|their) owner'?s'? control\b/.test(dt)   // (T326, Savior of Ollenbock)
       || /\breturn that card to the battlefield under its owner'?s control when this [a-z]+ leaves the battlefield\b/.test(dt) ? 'return'   // (T326 batch 11: Portcullis, the head after the words)
       : /\bwhen this [a-z]+ leaves the battlefield, the exiled card'?s owner (?:creates|manifests dread)\b/.test(dt) ? 'owner_creates' : null,   // (T202: "manifests dread", Unidentified Hovership)
@@ -141,6 +141,12 @@ function read(e, a, def, cl) {
   // t326 (Evidence Examiner, Surveillance Monitor): "you may collect evidence 4" as a lone exile: the keyword action (effects.js
   // kwaction.js perform, which emits collects_evidence)
   { const ev = /^(you may )?collect evidence (\d+)$/.exec(words); if (ev && +ev[2] > 0) { rd.form = 'evidence'; rd.n = +ev[2]; rd.mayEv = !!ev[1]; return rd; } }
+  // c5c34c (Phyrexian Grimoire): "Target opponent chooses one of the top two cards of your graveyard. Exile that card and put the other one
+  // into your hand.": that opponent picks, the pick is exiled and the other card goes to your hand (effects.js exile 'opp_top2'; the
+  // return beside it is this reading's, rdBy)
+  if (/^target opponent chooses one of the top two cards of your graveyard\. exile that card$/.test(words) && /\. exile that card and put the other one into your hand\.?$/.test(at)) {
+    for (const x of listOf(a.effects, [])) if (x && x !== e && x.op === 'return_from_gy') try { Object.defineProperty(x, 'rdBy', { value: 'exile', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
+    rd.form = 'opp_top2'; return rd; }
   // e3e415 (Cannibalize): "Choose two target creatures controlled by the same player. Exile one of those creatures and put two +1/+1
   // counters on the other.": two targets of one controller; the caster picks which is exiled as it resolves (effects.js 'cannibalize';
   // the counters' "the other of those creatures" is ctx.otherOfTwo)
@@ -254,6 +260,12 @@ function classify(e, rd, w, at, def, a) {
   // another part's reader does this clause with its own effect (Suplex's "if that creature would die this turn, exile it
   // instead": read/damage.js dieExile)
   if (e.rdBy) return set('by', { by: e.rdBy });
+  // c5c34c (Rally the Horde): "Exile the top card of your library. [×3] If the last card exiled isn't a land card, repeat this process.":
+  // three at a time until the third of a round is a land (or the library runs out) (effects.js exile 'library' rally); the branch
+  // holding "repeat this process" is this reading's
+  if (/^exile the top card of your library\. exile the top card of your library\. exile the top card of your library$/.test(w) && /\bexile the top card of your library\. if the last card exiled isn'?t a land card, repeat this process\./.test(lc(a && a.text))) {
+    for (const x of (a && a.effects) || []) if (x && x !== e && x.op === 'branch' && x.condition && /^if the last card exiled isn'?t a land card$/i.test(String(x.condition.text || '').trim())) try { Object.defineProperty(x, 'rdBy', { value: 'exile', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
+    return set('library', { whose: 'you', rally: true, untilNonland: false }); }
   // trip3 (Rona, Tolarian Obliterator): "Whenever a source deals damage to Rona, that source's controller exiles a card from their
   // hand at random.": the damage's source's controller (effects.js exile 'src_hand_random'; another player's card is borrowed, ctx.last)
   if (/^that source'?s controller exiles a card from their hand at random$/.test(w) && a && a.trigger && a.trigger.event === 'dealt_damage') return set('src_hand_random');
@@ -289,8 +301,8 @@ function classify(e, rd, w, at, def, a) {
   // (read/gain_control.js searchAgent, effects.js search_library)
   // T326 (Lost Legacy): the search's own words given to the data's exile ("Search target player's graveyard, hand, and library for any number
   // of cards with that name and exile them"): read/search_library.js exiles them (rd.to 'exile')
-  // c5 (Ancient Vendetta): "Search target opponent's graveyard, hand, and library for up to four cards with that name and exile them"
-  if (/^search target (?:player|opponent)'?s graveyard, hand, and library for (?:any number of|up to (?:one|two|three|four)) cards with that name and exile them$/.test(w)) return set('by', { by: 'search_library' });
+  // c5 (Ancient Vendetta; Cranial Extraction "for all cards"): "Search target opponent's graveyard, hand, and library for up to four cards with that name and exile them"
+  if (/^search target (?:player|opponent)'?s graveyard, hand, and library for (?:any number of|all|up to (?:one|two|three|four)) cards with that name and exile them$/.test(w)) return set('by', { by: 'search_library' });
   if (/^while an opponent is searching their library, they exile each card they find$/.test(w) && require('./gain_control').searchAgent(def)) return set('by', { by: 'search_agent' });
   // T134: "Target opponent reveals their hand. You choose a nonland card from that player's graveyard or hand and exile it"
   // (Never Happened, Psychic Intrusion, Covetous Urge), "… You choose a nonland card from it or a card from their graveyard.
@@ -423,6 +435,9 @@ function classify(e, rd, w, at, def, a) {
   // beside this exile (read/bounce.js self); this step is the exile of the card that died
   { const L = a ? listOf(a.effects, []) : [];
     if (/^exile it and return this (?:enchantment|artifact|creature|permanent) to its owner'?s hand$/.test(w) && a && a.trigger && /^(?:dies|leaves_battlefield|ltb)$/.test(String(a.trigger.event || '')) && L.some(x => x !== e && x.op === 'bounce')) w = 'exile it'; }
+  // T326 (Bogardan Phoenix): "exile it if it had a death counter on it" filed under the branch of that condition (read/branch.js counters
+  // had): the branch decides it; this step is "exile it"
+  if (/^exile it if it had an? [a-z+\/0-9-]+ counter on it$/.test(w) && f.or_self && from === 'graveyard') w = 'exile it';
   if (/^(?:you may )?exile (?:it|that card|that creature)(?: from (?:your|its owner'?s|their) graveyard)?$/.test(w) && from !== 'library' && from !== 'hand' && from !== 'stack') {
     if (f.or_self) return set('it', { it: 'self', alsoBattlefield: true });
     // T189: a trigger about this permanent alone ("When this permanent is put into a graveyard from the battlefield, exile it"):
@@ -518,13 +533,15 @@ function classify(e, rd, w, at, def, a) {
   // card type's only, rd.lastSub; filter.js matches the other types without it)
   const lastSubOf = (w, f) => { const lm = /\b(?:and\/or|or) ([a-z][a-z'-]*) (creature|artifact|enchantment|planeswalker|land|instant|sorcery) cards?\b/.exec(w); const ts = ((f && f.types) || []).map(t => String(t).toLowerCase());
     return lm && ts.length > 1 && ts.includes(lm[2]) && f.sub && f.sub.length === 1 && String(f.sub[0]).toLowerCase() === lm[1] ? { lastSub: { sub: lm[1], type: lm[2] } } : {}; };
-  { const m = /\btarget\b[^.]*?\bcards?\b[^.]*?\b(?:from|in) (a|any|a single|your|an opponent's|target player's|that player's|graveyards|one graveyard)\b/.exec(w);   // "in a graveyard": Surgical Extraction (P17b)
+  { const m = /\btarget\b[^.]*?\bcards?\b[^.]*?\b(?:from|in) (a single|a|any|your|an opponent's|target player's|that player's|graveyards|one graveyard)\b/.exec(w);   // "in a graveyard": Surgical Extraction (P17b)
     if (m && !f.all && (from === 'graveyard' || from == null || from === 'battlefield')) {
       const gy = /your/.test(m[1]) ? 'you' : /opponent|player/.test(m[1]) ? 'opp' : /single|one graveyard/.test(m[1]) ? 'single' : 'any';
       const nm = /\bup to (\w+) (?:other )?target\b/.exec(w), nn = /\b(\w+) target (?:[a-z]+ )?cards?\b/.exec(w);   // P35f: "x target creature cards" (Midnight Ritual: X, not one)
       const n = rd.n || (nm ? num(nm[1]) : nn ? num(nn[1]) : 1);
       // T323: "target creatures from the battlefield and/or creature cards from graveyards" (Angel of Serenity): each target is
       // a creature on the battlefield or a creature card in a graveyard (rd.bfToo; before, only graveyards were looked at)
+      // (T326 Mirror Golem: "Imprint — When this creature enters, you may exile target card from a graveyard": the card is remembered, src.imprinted)
+      if (/^imprint \u2014 when (?:~|this [a-z]+) enters, you may exile target card from a graveyard\b/.test(lc(String((a && a.text) || '')).trim())) rd.imprint = true;
       return set('gy_target', Object.assign({ gy, n: n || 1, nX: !!(nm && nm[1] === 'x') || !!(nn && nn[1] === 'x'), anyNumber: /\bany number of target\b/.test(w) }, /\bup to that many target\b/.test(w) ? { thatMany: true } : {}, lastSubOf(w, f), /\btarget [a-z ]*cards? with mana value x from\b/.test(w) && !/\bmana value x\b/.test(lc((f && f.text) || '')) ? { mvX: true } : {}, (/\btarget [a-z ]*creatures? from the battlefield and\/or creature cards? from graveyards\b/.test(w) || /\btarget creature from the battlefield or creature card from a graveyard\b/.test(w)) ? { bfToo: true } : {}));
     } }
 
@@ -690,6 +707,9 @@ function classify(e, rd, w, at, def, a) {
       if (br && r) Object.defineProperty(r, 'permitBr', { value: br, configurable: true, writable: true, enumerable: false });
       return r;
       }
+    // T326 (Suppress): "Target player exiles all cards from their hand face down." with only "face down" as the data's words and the
+    // object's all: every card of that hand, face down (rd.all, T6's)
+    if (w === 'face down' && f.all && whose === 'target' && /^target player exiles all cards from their hand face down\./.test(at)) return set('hand', { dropText: true, whose, chooser: 'owner', all: true, faceDown: true, n: 1 });
     // T326 (Magus of the Jar): "Each player exiles all cards from their hand face down and draws seven cards. At the beginning of the
     // next end step, each player discards their hand and returns to their hand each card they exiled this way.": the whole ability
     // (effects.js 'jar'); the data's draw, discard and return are this one's (rdBy)
@@ -832,7 +852,7 @@ function classify(e, rd, w, at, def, a) {
   // T326 (Tetravus): "you may exile any number of tokens created with this creature": the tokens this source made in its stint on the
   // battlefield (effects.js exile 'src_tokens_any', o.madeBySrc), as many as its controller chooses (ctx.amount for "that many")
   if (/^you may exile any number of tokens created with (?:this creature|~)$/.test(w)) return set('src_tokens_any', { may: true });
-  if (/^exile (?:those|the) tokens?(?: when .+ leaves the battlefield)?$/.test(w) && a && a.trigger && a.trigger.event === 'ltb' && def && (def.abilities || []).some(x => x && x.trigger && x.trigger.event === 'etb' && (x.effects || []).some(y => y && (y.op === 'create_token' || (y.op === 'copy_permanent' && /\bcreate an? token\b/i.test((y.text || '') + ' ' + (x.text || ''))))))) return set('src_tokens');
+  if (/^exile (?:those|the|that) tokens?(?: when .+ leaves the battlefield)?$/.test(w) && a && a.trigger && a.trigger.event === 'ltb' && def && (def.abilities || []).some(x => x && x.trigger && x.trigger.event === 'etb' && (x.effects || []).some(y => y && (y.op === 'create_token' || (y.op === 'copy_permanent' && /\bcreate an? token\b/i.test((y.text || '') + ' ' + (x.text || ''))))))) return set('src_tokens');
   // T326 (Zuko, Conflicted): "Exile Zuko, then return him to the battlefield under an opponent's control": this permanent, back on an
   // opponent's battlefield (effects.js exile 'self_to_opp'; its gain_control is this reading's, read/gain_control.js)
   { const nm = lc((def && def.name) || '').split(' // ')[0], sh = nm.split(',')[0], esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

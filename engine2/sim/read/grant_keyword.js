@@ -97,6 +97,7 @@ function protQuality(words) {
   // permanent entered (Game#_entered, obj.chosenCardType)
   if (/^(?:from )?the card type of your choice$/.test(w)) return { protChoose: 'type' };
   if (/^(?:from )?(?:the )?chosen card type$/.test(w)) return { protChosenType: true };
+  if (/^(?:from )?each of the exiled card'?s card types$/.test(w)) return { protImprintTypes: true };   // T326 (Mirror Golem): the card its imprint exiled (game.js: src.imprinted)
   // read as the ability resolves, from what it refers to: "each of that creature's colors" (Éowyn, Fearless Knight),
   // "each of that spell's colors" (Opal Titan): `protRef`; "the color of its controller's choice" (Wishmonger): the
   // controller of the creature chooses (`chooser`)
@@ -109,6 +110,8 @@ function protQuality(words) {
   if (/^(?:from )?creatures of the chosen type$/.test(w)) return { protChosenCreatureType: true };
   // T326 (Haktos the Unscarred): "from each mana value other than the chosen number" (the number chosen as it entered, obj.chosenNumber; table.js protHits)
   if (/^(?:from )?each mana value other than the chosen number$/.test(w)) return { prot: 'from each mana value other than the chosen number' };
+  // c5c34c (Lavabrink Venturer): "from each mana value of the chosen quality": odd or even, chosen as it entered (obj.chosenParity; table.js protHits)
+  if (/^(?:from )?each mana value of the chosen quality$/.test(w)) return { prot: 'from each mana value of the chosen quality' };
   // T326 (Council Guardian): "from each color with the most votes or tied for most votes": the colours the vote just taken chose
   // (effects.js runVote ctx.votes.counts), read as the ability resolves
   if (/^(?:from )?each colou?r with the most votes or tied for (?:the )?most votes$/.test(w)) return { protVotes: true };
@@ -836,7 +839,8 @@ function read(e, a, def) {
   if (rd.kw === 'soulshift' && kind === 'static' && def && / has soulshift x, where x is the number of spirits you control\.?$/i.test(String(at || '').trim()) && String(at).toLowerCase().startsWith(String(def.name).toLowerCase() + ' has ')) { rd.form = 'read_elsewhere'; rd.where = 'soulshift_spirits'; return (e.rd = rd); }
   // e3 (Cathedral of Serra, Adventurers' Guildhouse): '<colour> legendary creatures you control have "bands with other legendary
   // creatures."': the keyword 'bands with other legendary' (Game#formBands, Table#blockShare / combat damage: banding among legendaries, 702.22c)
-  if (rd.kw === 'bands with other' && /\bhave "bands with other legendary creatures\.?"/i.test(String(at || ''))) rd.kw = 'bands with other legendary';
+  // (c5c34c Unholy Citadel: the data's keyword the whole phrase)
+  if ((rd.kw === 'bands with other' || rd.kw === 'bands with other legendary creatures') && /\bhave "bands with other legendary creatures\.?"/i.test(String(at || ''))) { rd.kw = 'bands with other legendary'; if (/^granted bands with other legendary creatures: not read when granted$/.test(rd.unread || '')) delete rd.unread; }
   // trip3 (Leonin Surveyor): the card's own "Start your engines!" line filed as a keyword grant: the keyword itself (Game#_entered speed,
   // 702.179a), nothing granted
   if (rd.kw === 'start your engines!' && kind === 'static' && /^start your engines!?$/i.test(String(at || '').trim())) { rd.form = 'read_elsewhere'; rd.where = 'speed'; return (e.rd = rd); }

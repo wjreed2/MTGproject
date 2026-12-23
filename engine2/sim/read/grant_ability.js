@@ -721,6 +721,9 @@ function formOf(a, e, def) {
   // you do, it assigns no combat damage this turn.": a delayed trigger of that creature, this turn, once (Game#combat unblockedOnce); the
   // gain and the restriction under it run then (their own readers)
   if (/^when target creature you control attacks and isn't blocked, you may gain life equal to its power\. if you do, it assigns no combat damage this turn\.?$/.test(lc(text).trim()) && gr && gr.kind === 'triggered' && gr.event === 'unblocked' && untilOf(e) === 'eot' && sub.length) return { form: 'unblocked_once' };
+  // c5c34c (Delif's Cube): "This turn, when target creature you control attacks and isn't blocked, it assigns no combat damage this turn and
+  // you put a cube counter on this artifact.": the same delayed trigger; its source this artifact (the counter's), "it" that creature
+  if (/^this turn, when target creature you control attacks and isn't blocked, it assigns no combat damage this turn and you put a cube counter on this artifact\.?$/.test(lc(text).trim()) && gr && gr.kind === 'triggered' && gr.event === 'unblocked' && untilOf(e) === 'eot' && sub.length === 2) return { form: 'unblocked_once', srcIsGranter: true };
   // trip3 (Cosima, God of the Voyage): '… you may exile Cosima. If you do, it gains "Whenever a land you control enters, if Cosima is
   // exiled, you may put a voyage counter on it. If you don't, return Cosima to the battlefield with X +1/+1 counters on it and draw X
   // cards, where X is the number of voyage counters on it."': the exiled card's own landfall (Game#_emit exLandfall, effects.js
@@ -1187,9 +1190,29 @@ function read(e, a, def, where) {
   a = a || {};
   const key = String(e.text || '') + '|' + String(a.text || '').length + '|' + (where || '') + '|' + ((def && def.name) || '');
   if (e.rd && (e.rd.key === key || !where || e.rd.by === 'copy_spell' || e.rd.by === 'play_from_zone')) return e.rd;   // (a copy's own words: read/copy_spell.js; T326 a cast-now's: read/play_from_zone.js castWayBranch)
+  // c5c34c (Veiled Serpent): the granted "This creature can't attack unless defending player controls an Island." is the card's own rule
+  // once it is a creature (read/restriction.js addCondRules: def.restrictions)
+  if (a.kind === 'triggered' && e.target && e.target.object && e.target.object.or_self && def && (def.restrictions || []).some(r => r.kind === 'cant_attack' && lc(r.text).trim() === lc(e.text || '').trim()) && /^this creature can'?t attack unless defending player controls an? [a-z]+\.?$/.test(lc(e.text || '').trim())) {
+    for (const y of [].concat(e.sub || [])) if (y && typeof y === 'object') { try { Object.defineProperty(y, 'rdBy', { value: 'grant_ability', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ } }
+    const rd = { key, standing: false, st: null, form: 'by', by: 'card_rule', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   // trip3 (Volcano Hellion): "This creature has echo {X}, where X is your life total": cards.js keywordTriggers gives the echo trigger
   if (/^this creature has echo \{x\}, where x is your life total\.?$/.test(lc(a.text || '').trim())) { for (const y of [].concat(e.sub || [])) if (y && typeof y === 'object') { try { Object.defineProperty(y, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); } catch (_) {} }
     const rd = { key, standing: false, st: null, form: 'by', by: 'echo', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
+  // c5c34c (Dreams of the Dead): 'That creature gains "Cumulative upkeep {2}."' on the creature the step before returned: the keyword
+  // with its cost and its upkeep trigger (effects.js grant_ability 'kw_def': cards.js keywordTriggerRecs, while it stays; Game#move)
+  { const cm = /^cumulative upkeep ((?:\{[0-9a-z]+\})+)\.?$/.exec(lc(e.text || '').trim());
+    if (cm && /\bthat creature gains "cumulative upkeep \{/.test(lc(a.text || ''))) { for (const y of [].concat(e.sub || [])) if (y && typeof y === 'object') { try { Object.defineProperty(y, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } }
+      const rd = { key, standing: false, st: null, form: 'kw_def', kw: 'cumulative upkeep', param: cm[1].toUpperCase(), unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; } }
+  // c5c34c (Wall of Diffusion): "This creature can block creatures with shadow as though it had shadow." filed as a grant to itself: the
+  // card-level block rule (read/restriction.js rdr blockShadow, table.js canBlock)
+  if (/^this creature can block creatures with shadow as though it had shadow\.?$/.test(lc(e.text || '').trim()) && def && require('./restriction').rdr(def).blockShadow) {
+    const rd = { key, standing: false, st: null, form: 'by', by: 'restriction', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
+  // c5c34c (Whipgrass Entangler): 'Until end of turn, target creature gains "This creature can't attack or block unless its controller
+  // pays {1} for each Cleric on the battlefield."': a cost to attack or block with it this turn (effects.js 'tax_eot': a mod that
+  // Table#hostTaxOf adds, counted as each attack or block is declared), not a ban
+  { const tm = /^this creature can'?t attack or block unless its controller pays \{(\d+)\} for each ([a-z]+) on the battlefield\.?$/.exec(lc(e.text || '').trim());
+    if (tm && /^until end of turn, target creature gains "/.test(lc(a.text || '').replace(/^[^:]*:\s*/, ''))) { for (const y of [].concat(e.sub || [])) if (y && typeof y === 'object') { try { Object.defineProperty(y, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } }
+      const rd = { key, standing: false, st: null, form: 'tax_eot', n: +tm[1], per: tm[2], condRead: true, unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; } }
   // T326 (Bewitching Leechcraft): the untap rule the host gets is Game#untapStep's (read/restriction.js untapPayEnch); its quoted parts too
   if (UNTAP_PAY.test(lc(a.text || '').trim())) { for (const y of [].concat(e.sub || [])) if (y && typeof y === 'object') { try { Object.defineProperty(y, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } }
     const rd = { key, standing: false, st: null, form: 'by', by: 'untap_pay', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }

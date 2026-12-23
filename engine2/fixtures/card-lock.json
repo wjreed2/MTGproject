@@ -546,11 +546,8 @@
      "the deck check never saw this work: 5 — Destroy it."
     ],
     "The Deck of Many Things": [
-     "the deck check never saw this work: 1—9 | Return a card at random from your graveyard to your hand.",
      "the deck check never saw this work: 20 | Put a creature card from any graveyard onto the battlefield under your control.",
-     "the deck check never saw this work: If the result is 0 or less, discard your hand.",
-     "the deck check never saw this work: When that creature dies, its owner loses the game.",
-     "the engine can't yet do: 1—9 | Return a card at random from your graveyard to your hand."
+     "the deck check never saw this work: When that creature dies, its owner loses the game."
     ],
     "Thunderwave": [
      "the deck check never saw this work: 20 | Thunderwave deals 6 damage to each creature your opponents control."
@@ -1595,9 +1592,6 @@
    "problems": {
     "Extract Brain": [
      "the deck check never saw this work: You may cast a spell from among them without paying its mana cost."
-    ],
-    "Phantom Steed": [
-     "the deck check never saw this work: Sacrifice that token at end of combat."
     ],
     "Revivify": [
      "the deck check never saw this work: 15+ | Return those cards from your graveyard to the battlefield."

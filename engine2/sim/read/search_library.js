@@ -123,6 +123,7 @@ function qualOf(q, find) {
   // e2 (Sovereigns of Lost Alara): "an Aura card that could enchant that creature": one the trigger's creature could wear (effects.js find.enchantEvt)
   if (eat(/\s+that could enchant that creature$/)) find.enchantEvt = true;
   if (eat(/\s+with no abilities$/)) find.noAbil = true;
+  if (eat(/\s+with the same name as a card in your graveyard$/)) find.nameInGy = true;   // c5 (Frostpyre Arcanist): effects.js search
   // e3e415 (Smuggler Captain: "a card with a name you noted for cards named ~"; Aether Searcher: "… noted as you drafted cards named …"):
   // the sim drafts nothing, so no name was noted and no card fits (read/draft.js)
   if (eat(/\s+with a name (?:you noted for|noted as you drafted) cards named [a-z0-9 ,'~-]+$/)) find.draftNoted = true;
@@ -157,6 +158,7 @@ function qualOf(q, find) {
   if ((m = eat(/\s+with total mana value (\d+) or less/))) find.totalMv = +m[1];
   if (eat(/\s+that share a land type/)) find.shareLandType = true;
   if (eat(/\s+that doesn'?t share a creature type with a creature you control/)) find.newType = true;
+  if (eat(/\s+that doesn'?t share a land type with a land you control/)) find.newLandType = true;   // c5 (Hiveheart Shaman): none of its basic land types among your lands' (effects.js env.yourLandTypes)
   if (eat(/\s+not named ~/)) find.notSelf = true;
   if (eat(/\s+that each have different names/)) find.diffNames = true;
   if ((m = eat(/\s+that shares? a colou?r with an? (legendary )?creature you control/))) find.shareColour = { legendary: !!m[1] };
@@ -173,6 +175,8 @@ function qualOf(q, find) {
   // "with the same name as that creature" (Remembrance): the trigger's object (the handler's env.sameName; read() keeps
   // it only for a dies trigger)
   if (eat(/\s+with the same name as (?:that (?:card|creature|artifact|enchantment|land|permanent|spell)|the exiled card|the chosen card)(?=$| )/)) find.sameName = 'that';
+  // T326 (Pattern Matcher): "with the same name as another creature you control": a name among the searcher's creatures other than the source (effects.js sameRef 'mine_other')
+  else if (eat(/\s+with the same name as another creature you control(?=$| )/)) find.sameName = 'mine_other';
   // T138: "with the same name as target [nontoken] creature" (Pack Hunt, Mask of the Mimic, Bifurcate): a creature on the
   // battlefield the spell targets as it is cast (effects.js search_library rd.sameRef 'target'; rechecked on resolution)
   else if ((m = eat(/\s+with the same name as target (nontoken )?creature(?=$| )/))) { find.sameName = 'target'; find.sameNontoken = !!m[1]; }
@@ -254,9 +258,16 @@ function searchWords(s, rd, e) {
   if (!each) { const om = /^for ((?:(?:a|an) [a-z' -]+? card, )+)or (?:a|an) ([a-z' -]+?) card\b/.exec(rest);
     if (om) { const ws = om[1].split(/,\s*/).filter(Boolean).map(x => x.replace(/^(?:a|an) /, '').replace(/ card$/, '')).concat([om[2]]);
       if (ws.length >= 3 && ws.every(w => { const d = descOf(w); return d && !d.any; })) rest = 'for a ' + ws.join(' or ') + ' card' + rest.slice(om[0].length); } }
+  // c5c34c (Nissa's Encouragement): "a card named Forest, a card named Brambleweft Behemoth, and a card named Nissa, Genesis Mage": one of
+  // each name (a name may hold a comma)
+  if (!each) { const n3 = /^for a card named ([a-z0-9 '-]+?), a card named ([a-z0-9 ,'-]+?),? and a card named ([a-z0-9 ,'-]+?)(?=,? reveal\b|\.|$)/.exec(rest);
+    if (n3) { each = [{ name: n3[1].trim() }, { name: n3[2].trim() }, { name: n3[3].trim() }]; rest = 'for three cards' + rest.slice(n3[0].length); } }
   // "a card named Alpine Watchdog and/or a card named Igneous Cur" (Alpine Houndmaster): one of each name (each: { name })
   if (!each) { const nm = /^for a card named ([a-z0-9 ,'-]+?) and(\/or)? a card named ([a-z0-9 ,'-]+?)(?=,|\.|$| reveal\b| and put\b)/.exec(rest);   // (c5 Agency Outfitter: "… and put them onto the battlefield")
     if (nm) { each = [{ name: nm[1].trim() }, { name: nm[3].trim() }]; rest = 'for ' + (nm[2] ? 'up to ' : '') + 'two cards' + rest.slice(nm[0].length); } }
+  // c5c34c (Journey for the Elixir): "a basic land card and a card named Jiang Yanggu": one of each (a kind, a name)
+  if (!each) { const kn = /^for (?:a|an) ([a-z' -]+?) card and a card named ([a-z0-9 ,'-]+?)(?=,|\.|$| reveal\b)/.exec(rest);
+    const d1 = kn && descOf(kn[1]); if (d1 && !d1.any) { each = [d1.alts, { name: kn[2].trim() }]; rest = 'for two cards' + rest.slice(kn[0].length); } }
   // three or more: "a white card, a blue card, a black card, a red card, and a green card" (Conflux), "an Island card, a Swamp
   // card, and a Mountain card" (Gem of Becoming): one of each
   if (!each) { const lm = /^for ((?:(?:a|an) [a-z' -]+? card, )+)and (?:a|an) ([a-z' -]+?) card\b/.exec(rest);
@@ -611,7 +622,7 @@ function read(e, a, def, done) {
   // that holds them starts with the search
   if (i < 0 && !own) i = ss.findIndex(x => /\bfrom among (?:them|those cards)\b|\brevealed this way\b/.test(x));
   // a text-less piece of "search … for a white card, a blue card, …, and a green card" (Conflux): the first piece reads the list
-  if (i < 0 && !own && ss.some(x => /\bsearch your library for (?:(?:a|an) [a-z' -]+? card, ){2,}and (?:a|an) [a-z' -]+? card\b|\bsearch your library for a card named [^,.]+? and(?:\/or)? a card named\b/.test(x)) && (a && a.effects || []).filter(x => x && x.op === 'search_library' && x.text).length <= 1) { rd.form = 'part'; return rd; }
+  if (i < 0 && !own && ss.some(x => /\bsearch your library for (?:(?:a|an) [a-z' -]+? card, ){2,}and (?:a|an) [a-z' -]+? card\b|\bsearch your library for a card named [^,.]+? and(?:\/or)? a card named\b|\bsearch your library and graveyard for (?:a|an) [a-z' -]+? card and a card named\b/.test(x)) && (a && a.effects || []).filter(x => x && x.op === 'search_library' && x.text).length <= 1) { rd.form = 'part'; return rd; }
   // a second text-less piece of "search … for a basic land card and a Shrine card" (Aang's Journey's kicked branch): the
   // text-less search before it in the same list read both (find.each), so this one is that search's
   if (i < 0 && !own) {
@@ -676,7 +687,7 @@ function read(e, a, def, done) {
   if (/^if you search your library this way, shuffle$/.test(s) || /^if you search your library this way, shuffle$/.test(own)) { rd.form = 'shuffle'; rd.ifSearched = true; return rd; }
   // (T326: "Put a card you own from outside the game into your hand" (Mastermind's Acquisition's other mode): a Commander game has
   // no cards outside the game (no sideboard: read/draw.js lesson), so there is never one to get
-  if (/^put an? (?:[a-z]+ )?card you own from outside the game into your hand$/.test(own || s)) { rd.form = 'outside'; return rd; }
+  if (/^(?:you may )?put an? (?:[a-z]+ )?card you own from outside the game into your hand$/.test(own || s)) { rd.form = 'outside'; return rd; }   // (c5c34c Death Wish: "You may put …", the may read/optional.js)
   // e2 (Druid of the Emerald Grove): "search your library for … and reveal them, then roll a d20. 9 or less | Put those cards into
   // your hand, then shuffle. 10-19 | Put one of those cards onto the battlefield tapped and the other into your hand, then shuffle."
   // each result's step does it with the cards the search found (form 'held': ctx.revealed, still in the library); the data's
@@ -790,6 +801,7 @@ function read(e, a, def, done) {
     if (!rd.unread && rd.to == null && !rd.shuffle && /\. then shuffle\.?$/.test(at) && (at.match(/\bsearch\b/g) || []).length === 1) rd.shuffle = true;
     // "For each creature you control, … the same name as that creature" (Doubling Chant): one search per creature, not read
     if (!rd.unread && rd.find && rd.find.sameName && perMine) { rd.sameRef = 'mine'; rd.n = 'mine'; rd.upTo = true; }
+    if (!rd.unread && rd.find && rd.find.sameName === 'mine_other') rd.sameRef = 'mine_other';
     if (!rd.unread && rd.find && rd.find.sameName && !perExiled && !perMine && /\bfor each\b[^.]*\bsame name as that\b/.test(at)) rd.unread = 'search qualifier: the same name as each of several';
     // your graveyard, hand, and/or library: the library is always searched (the handler pools all three), so "If you search
     // your library this way, shuffle" shuffles; "attached to this creature" (Boonweaver Giant) is the attach op's, not read here
@@ -821,10 +833,16 @@ function read(e, a, def, done) {
       const dr = all.filter(x => x && x.op === 'draw' && (/^that player shuffles, then draws a card for each card exiled from their hand this way\.?$/i.test(String(x.text || '').trim()) || (!x.text && x.n && /^a card for each card exiled from their hand this way$/i.test(String(x.n.formula || '').trim()))));
       if (dr.length === 1) { rd.drawHand = true; rd.shuffle = true; Object.defineProperty(dr[0], 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false }); if (dr[0].rd) dr[0].rd = { key: dr[0].rd.key, form: 'by', by: 'search_library', who: null, may: false, n: null }; }
     }
+    // c5 (Necromentia): "That player shuffles, then creates a 2/2 black Zombie creature token for each card exiled from their hand this
+    // way": this search's zombieHand (effects.js search_library: one token per card it took from that player's hand)
+    if (!rd.unread && !rd.drawHand && rd.to === 'exile' && rd.find && (rd.find.sameName || rd.find.nameOf === 'chosen') && /\bthat player shuffles, then creates a 2\/2 black zombie creature token for each card exiled from their hand this way\b/.test(at)) {
+      const ct = all.filter(x => x && x.op === 'create_token' && /^that player shuffles, then creates a 2\/2 black zombie creature token for each card exiled from their hand this way\.?$/i.test(String(x.text || '').trim()));
+      if (ct.length === 1) { rd.zombieHand = true; rd.shuffle = true; Object.defineProperty(ct[0], 'rdBy', { value: 'search_library', configurable: true, writable: true, enumerable: false }); }
+    }
     // T326 (March of Burgeoning Life): "Choose target creature with mana value less than X. Search your library for a creature card with the
     // same name as that creature": Pack Hunt's target (effects.js sameRef 'target'), one with mana value under X (rd.targetMvLtX)
     if (!rd.unread && rd.find && rd.find.sameName === 'that' && /^choose target creature with mana value less than x\. search your library for an? creature card with the same name as that creature\b/.test(lc(at).trim())) { rd.find.sameName = 'target'; rd.targetMvLtX = true; }
-    if (!rd.unread && rd.find && rd.find.sameName && rd.sameRef !== 'exiledNow' && rd.sameRef !== 'mine') {
+    if (!rd.unread && rd.find && rd.find.sameName && rd.sameRef !== 'exiledNow' && rd.sameRef !== 'mine' && rd.sameRef !== 'mine_other') {
       const before = all.slice(0, all.indexOf(e));
       if (rd.find.sameName === 'target') rd.sameRef = 'target';
       else if (/^whenever [^,]*\bcreature\b[^,]*\bdies\b/.test(at)) rd.sameRef = 'evt';
@@ -839,6 +857,7 @@ function read(e, a, def, done) {
         if (hp) { rd.sameRef = 'handPick'; rd.handPick = { nonland: hp[2] === 'nonland card', notBasicLand: hp[2] === 'card other than a basic land card' }; }
         // T326 (Infernal Tutor): "Reveal a card from your hand." just before: the searcher picks and reveals one of their own hand
         else if (rv && /^reveal a card from your hand\.?$/i.test(String(rv.text || '').trim())) rd.sameRef = 'ownReveal';
+        else if (rv && /^reveal a creature card in your hand\. search your library for a card with the same name as that card\b/i.test(String(rv.text || at || '').replace(/^[^:]*:\s*/, '').trim())) { rd.sameRef = 'ownReveal'; rd.ownRevealKind = 'creature'; }   // c5c34c (Assembly Hall): a creature card of it
         else rd.unread = 'search qualifier: with the same name as that card (no record of that card)';
       }
     }
@@ -1017,6 +1036,7 @@ function fits(find, d, env) {
   if (find.statOr) { const ok = ['power', 'toughness'].some(k => { const v = env.stat ? env.stat(d, k) : null; return v != null && (find.statOr.op === '<=' ? v <= find.statOr.n : v >= find.statOr.n); }); if (!ok) return false; }
   if (find.costs && !find.costs.includes(lc(d.cost && d.cost.raw))) return false;   // "mana cost {0}": printed {0} only (a card with no mana cost has none, 202.1b)
   if (find.newType && env.yourTypes && (d.subLc || []).some(t => env.yourTypes.has(t))) return false;
+  if (find.newLandType && env.yourLandTypes && (d.subLc || []).some(t => env.yourLandTypes.has(t))) return false;
   if (find.basicType && !(d.isLand && BASIC_TYPES.some(t => (d.subLc || []).includes(t)))) return false;
   if (find.notNamesOf && env.notNames && env.notNames.has(d.name)) return false;
   if (find.notSelf && lc(d.name) === lc(env.selfName)) return false;

@@ -212,6 +212,10 @@ function readWords(s, e, a, kind, def) {
     const pv = bs[bs.length - 2];
     if (/^if you do\b/i.test(String(e.text || '').trim()) && pv && pv.op === 'exile' && pv.zone_from === 'graveyard' && pv.n && pv.n.kind === 'fixed') { try { Object.defineProperty(pv, 'rfeAllOrNone', { value: true, enumerable: false, configurable: true }); } catch (_) {} }
     if (bs.length && bs[bs.length - 1] === e && !top.includes(e)) { const r = { form: 'whole_again', ifDo: /^if you do\b/i.test(String(e.text || '').trim()) }; Object.defineProperty(r, 'prior', { value: top, enumerable: false }); return r; } }
+  // c5c34c (Forbidden Ritual): "<steps>. You may repeat this process any number of times.": the steps before it in the ability, again
+  // as often as its controller chooses (effects.js 'may_again'; the pilot's chooseRepeatProcess, no by default; MAX_REPEAT caps it)
+  if (/^you may repeat this process any number of times$/.test(lc(e.text).replace(/\.$/, '').trim()) && !sub.length && a && Array.isArray(a.effects) && a.effects.includes(e) && a.effects.indexOf(e) > 0) {
+    const r = { form: 'may_again' }; Object.defineProperty(r, 'prior', { value: a.effects.slice(0, a.effects.indexOf(e)), enumerable: false }); return r; }
   // e2 (Calamity, Galloping Inferno): "<steps>. Repeat this process once.": the steps before it in the ability, once more (the data's
   // sub is a copy of them, words dropped: those subs are this one's); effects.js 'prior_once'
   if (/^repeat this process once$/.test(lc(e.text).replace(/\.$/, '').trim()) && a && Array.isArray(a.effects) && a.effects.includes(e)) {
@@ -606,6 +610,14 @@ function readWords(s, e, a, kind, def) {
   // hand for each card revealed this way.": the return (one card each time) as many times as cards the reveal before it showed
   if (/^return an? [a-z]+ card from your graveyard to your hand for each card revealed this way$/.test(s) && sub.length === 1 && sub0.op === 'return_from_gy'
     && a && (a.effects || []).some(x => x && x.op === 'reveal' && x !== e) && e.n && e.n.of && /^revealed this way$/i.test(String(e.n.of.text || '').trim())
+    && (() => { let r = null; try { r = require('./amount').read(e.n); } catch (_) { r = null; } return !!(r && !r.unread); })()) return { form: 'count' };
+  // c5c34c (Tribute to Urborg): "[if this spell was kicked,] that creature gets an additional -1/-1 until end of turn for each instant and
+  // sorcery card in your graveyard": the spell's target pumped once for each (read/amount.js count; the branch gates the kick)
+  if (/^(?:if this spell was kicked, )?that creature gets an additional [+-]\d+\/[+-]\d+ until end of turn for each [a-z ]+ cards? in your graveyard$/.test(s) && sub.length === 1 && sub0.op === 'pump' && e.n
+    && (() => { let r = null; try { r = require('./amount').read(e.n); } catch (_) { r = null; } return !!(r && !r.unread); })()) return { form: 'count' };   // (the pump: read/pump.js thatAdd)
+  // c5c34c (Devouring Rage): "For each Spirit sacrificed this way, that creature gets an additional +3/+0 until end of turn": the
+  // spell's target pumped once for each the cost's sac_any sacrificed (read/cost.js noCut, filter.js obj.sacAnyDone)
+  if (/^for each [a-z]+ sacrificed this way, that creature gets an additional [+-]\d+\/[+-]\d+ until end of turn$/.test(s) && sub.length === 1 && sub0.op === 'pump' && e.n
     && (() => { let r = null; try { r = require('./amount').read(e.n); } catch (_) { r = null; } return !!(r && !r.unread); })()) return { form: 'count' };
   // c5 (Rite of Ascension): "for each opponent you attacked this turn, create a tapped and attacking … token": the token once for each
   // opponent attacked (read/amount.js count 'players')

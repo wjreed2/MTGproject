@@ -131,13 +131,14 @@ function unlessOf(w, rd) {
   // T326 (Parnesse, the Subtle Brush): "… unless that player pays 4 life": rd.unless { act: 'life', n } (Table#unlessAct)
   { const lm = /\s*unless (?:its controller|that player|they|that spell'?s controller) pays? (\d+) life$/.exec(w);
     if (lm) { rd.unless = { act: 'life', n: +lm[1] }; return { w: w.slice(0, lm.index), ok: true }; } }
-  const m = /\s*unless (?:its controller|that player|they|that spell'?s controller|its owner) pays? (.+)$/.exec(w);
+  const m = /\s*unless (?:its controller|that player|they|that spell'?s controller|that ability'?s controller|its owner) pays? (.+)$/.exec(w);   // (c5c34c, Ayesha Tanaka: "that ability's controller")
   if (!m) return { w, ok: true };
   const rest = w.slice(0, m.index), u = m[1].replace(/\.$/, '').trim();
   let mm;
   if ((mm = /^\{(\d+)\}(?: instead)?$/.exec(u))) rd.unless = { mana: +mm[1], per: null };
   else if ((mm = /^\{(\d+)\} and (\d+) life$/.exec(u))) rd.unless = { mana: +mm[1], per: null, life: +mm[2] };   // c5 (Mundungu): the mana and the life together (Table#payTax info.life)
   else if (/^\{x\}$/.test(u)) rd.unless = { mana: 'x', per: null };
+  else if ((mm = /^\{([wubrg])\}$/.exec(u))) rd.unless = { mana: 1, per: null, pip: mm[1].toUpperCase() };   // c5c34c (Ayesha Tanaka): one mana of that colour (Table#payTax info.pip)
   else if ((mm = /^\{([wubrg])\} or \{(\d+)\}$/.exec(u))) rd.unless = { mana: +mm[2], per: null, orPip: mm[1].toUpperCase() };   // trip3 (Thrull Wizard): "{B} or {3}", either (Table#payTax info.orPip)
   else if (/^twice \{x\}$/.test(u)) rd.unless = { mana: 'x', per: null, times: 2 };   // T151: Thassa's Intervention
   // T151: "{X}, where X is your devotion to <colour>" (Thassa's Rebuff): read/amount.js calls devotion 'special', filter.js counts it
@@ -227,9 +228,13 @@ function classify(e, rd, w0, a) {
   // the event's object: "counter that spell", "counter it", "counter that spell or ability"
   { const u = unlessOf(w, rd); if (!u.ok) return unread(u.why);
     // T93: "counter that spell if it has the same mana value as the revealed card" (Counterbalance): checked on resolution
+    // t326 (Bazaar of Wonders): "counter it if a card with the same name is in a graveyard or a nontoken permanent with the same name is on the
+    // battlefield": checked on resolution (effects.js onlyIfWhy sameNameSeen)
+    let sameName = false; { const w1 = u.w.trim().replace(/ if a card with the same name is in a graveyard or a nontoken permanent with the same name is on the battlefield$/, ''); if (w1 !== u.w.trim()) { sameName = true; u.w = w1; } }
     let sameRev = false; { const w1 = u.w.trim().replace(/ if it has the same mana value as the revealed card$/, ''); if (w1 !== u.w.trim()) { sameRev = true; u.w = w1; } }
     const m = /^counter (that spell or ability|that spell|that ability|it|this spell)$/.exec(u.w.trim());
     if (m && sameRev) { if (m[1] !== 'that spell') return unread(w); return set('that', { spells: [spellAlt('')], abilities: null, onlyIf: { mvRevealed: true } }); }
+    if (m && sameName) { if (m[1] !== 'it' && m[1] !== 'that spell') return unread(w); rd.condRead = true; return set('that', { spells: [spellAlt('')], abilities: null, onlyIf: { sameNameSeen: true } }); }
     // T326: "When you cast this spell, any player may pay 5 life. If a player does, counter Dash Hopes." (Dash Hopes): in the spell's
     // own cast trigger, "this spell" / its name is the event's spell (effects.js csEventItem)
     const selfCast = a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'cast_spell' && /^when you cast this spell, /i.test(String(a.text || ''));
@@ -248,8 +253,10 @@ function classify(e, rd, w0, a) {
   // "… if its mana value is 2 or less" / "if it's blue": checked as it resolves
   { const c = /\s+if (.+)$/.exec(rest);
     if (c) {
-      const t = c[1]; let mm;
-      if ((mm = /^its mana value is (\d+) or (less|greater)$/.exec(t))) rd.onlyIf = { mv: { op: mm[2] === 'less' ? '<=' : '>=', n: +mm[1] } };
+      const t = c[1]; let mm, dataCond = false;
+      // T326 (Repel Intruders): "if {U} was spent to cast this spell": the data's own condition (runList checks colour_spent): nothing here
+      if (/^\{[wubrgc]\} was spent to cast this spell$/.test(t) && e.condition && e.condition.rd && e.condition.rd.k === 'colour_spent' && lc(e.condition.text).trim().replace(/[.,]$/, '') === 'if ' + t) dataCond = true;
+      else if ((mm = /^its mana value is (\d+) or (less|greater)$/.exec(t))) rd.onlyIf = { mv: { op: mm[2] === 'less' ? '<=' : '>=', n: +mm[1] } };
       else if ((mm = /^it'?s (white|blue|black|red|green)$/.exec(t))) rd.onlyIf = { colours: [COLOURS[mm[1]]] };
       else if (/^its mana value is x$/.test(t)) rd.onlyIf = { mvX: true };   // e2 (Disrupting Shoal): the X paid or pitched (effects.js onlyIfWhy)
       // T326 batch 11: Corrupted Resolve, Unified Will, Dispersal Shield (effects.js onlyIfWhy)
@@ -257,10 +264,11 @@ function classify(e, rd, w0, a) {
       else if (/^you control more creatures than that spell'?s controller$/.test(t)) rd.onlyIf = { moreCreatures: true };
       else if (/^its mana value is less than or equal to the greatest mana value among permanents you control$/.test(t)) rd.onlyIf = { mvLeBest: true };
       else if (/^it shares a colou?r with a creature you control$/.test(t)) rd.onlyIf = { shareYourCreature: true };
-      else if (/^it was kicked$/.test(t)) rd.onlyIf = { kicked: true };   // e3 (Ertai's Trickery: effects.js onlyIfWhy)   // trip3 (Jaded Response: effects.js onlyIfWhy)
+      else if (/^it was kicked$/.test(t)) rd.onlyIf = { kicked: true };
+      else if (/^it has the same mana value as the discarded card$/.test(t)) rd.onlyIf = { mvDiscarded: true };   // t326 (Hisoka, Minamo Sensei): the card the cost discarded (ctx.discarded; effects.js onlyIfWhy)   // e3 (Ertai's Trickery: effects.js onlyIfWhy)   // trip3 (Jaded Response: effects.js onlyIfWhy)
       else if (/^no mana was spent to cast it$/.test(t)) rd.onlyIf = { noMana: true };   // c5 (Nix: effects.js onlyIfWhy, Game#cast obj.manaSpent)
       else return unread('if ' + t);
-      if (lc(e.condition && e.condition.text).trim().replace(/[.,]$/, '') === 'if ' + t) rd.condRead = true;   // T326 batch 11: the data's condition is this check (runList leaves it to onlyIf)
+      if (!dataCond && lc(e.condition && e.condition.text).trim().replace(/[.,]$/, '') === 'if ' + t) rd.condRead = true;   // T326 batch 11: the data's condition is this check (runList leaves it to onlyIf)
       rest = rest.slice(0, c.index);
     } }
   // "spell that targets you / a creature / a permanent you control" (before the controller words: "… a permanent you control")

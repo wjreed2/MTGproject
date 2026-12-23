@@ -97,6 +97,10 @@ function classify(e, rd, w0, a, def) {
   // T326 (Morality Shift): "Exchange your graveyard and library." filed as a mill and a return: the return does the exchange (read/reanimate.js 'exchange_zones')
   if (/^exchange your (?:hand|graveyard|library) and (?:hand|graveyard|library)\.?$/.test(String(e.text || '').toLowerCase().trim()) && a && (a.effects || []).some(x => x && x !== e && x.op === 'return_from_gy' && /^exchange your\b/i.test(String(x.text || '').trim()))) return set('by', { by: 'exchange_zones' });
   if (!w) return unread('(no words)');
+  // T326 (Three Wishes): "At the beginning of your next upkeep, put any of those cards you didn't play into your graveyard." filed as a
+  // mill from exile: the cards this ability exiled that are still in exile then (effects.js millOp exiled_later)
+  // (the delay itself is the runner's: effects.js runList holds an effect whose condition is "at the beginning of your next upkeep")
+  if (/^put any of those cards you didn'?t play into your graveyard$/.test(w) && e.zone_from === 'exile' && (!e.condition || /^at the beginning of your next upkeep$/i.test(String(e.condition.text || '').trim()))) return set('exiled_later', {});
   // the leading glue the data keeps: "then", "and", "if you do,", an "if …," the data holds as the effect's condition
   for (let i = 0; i < 3; i++) w = w.replace(/^(?:then|and|if you do,)\s+/, '').replace(/^if [^,]+, (?=(?:you may )?(?:put|mill))/, m => (e.condition ? '' : m));
   // e2 (Ursine Monstrosity): "mill a card and choose an opponent at random": the choice is the choose effect beside it
@@ -232,6 +236,9 @@ function read(e, a, def, cl) {
   // (a copy of the effect has no rdBy and the ability passed with it no effects: the ability's words then)
   if (e.rdBy === 'exile' || e.rdBy === 'reveal') return { key, form: 'by', by: e.rdBy };   // T326 (Abstract Performance: read/exile.js perf_piles)
   if (e.rdBy === 'search_library' || (/^(?:target opponent chooses|(?:and )?the rest into your)\b/.test(own) && OPP_SPLIT.test(lc(a && a.text)))) return { key, form: 'by', by: 'search_library' };
+  /* c5c34c (Deep Spawn): "sacrifice this creature unless you mill two cards": the mill is the branch's unless cost (read/branch.js
+     unlessPick 'mill'; effects.js runList mills it as the payment) */
+  if (/^unless you mill (?:a card|two cards|three cards|four cards)$/.test(own) && (listOf((a && a.effects) || [], []).some(x => x && x.op === 'branch' && x.condition && lc(x.condition.text).trim() === own) || /\bsacrifice (?:this creature|~|it) unless you mill (?:a card|two cards|three cards|four cards)\.?$/.test(lc(a && a.text).trim()))) return { key, form: 'by', by: 'unless' };
   if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {
     const m = assign(a, 'mill', /\bmills?\b|\binto (?:your|their|that player's) graveyard\b/);
     const got = m.get(e);

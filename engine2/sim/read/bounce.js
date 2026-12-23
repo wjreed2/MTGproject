@@ -63,12 +63,22 @@ function classify(e, rd, w0, at, a, def) {
   const f = (e.target && e.target.object) || {}, who = (e.target && e.target.who) || null;
   const cond = lc(e.condition && e.condition.text);
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
+  // T326 (Suppress): "Target player exiles all cards from their hand face down. At the beginning of the end step of that player's next
+  // turn, that player returns those cards to their hand.": a delayed trigger (603.7) at that player's next turn's end step for the
+  // cards this ability exiled (effects.js bounce later_tp_end)
+  if (/^at the beginning of the end step of that player'?s next turn, that player returns those cards to their hand$/.test(w) && e.zone_from === 'exile') return set('later_tp_end', {});
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
+  // t326 (Psychic Theft, Planeswalker's Mischief): "At the beginning of the next end step, if you haven't cast the card / it, return it to
+  // its owner's hand": the card the exile before took, back from exile then; cast (gone from exile), it stays where it went (effects.js 'later' of 'exiled')
+  if (e.zone_from === 'exile' && /^(?:you may )?return (?:it|that card) to its owner'?s hand$/.test(w) && /^at the beginning of the next end step, if you haven'?t cast (?:the card|it)$/.test(cond || '')) return set('later', { when: 'end', of: 'exiled', condRead: true, anaphor: 'it', plural: false });
   // c5 (Ignorant Bliss): "Exile all cards from your hand face down. At the beginning of the next end step, return those cards to your hand,
   // then draw a card.": the cards that exile took (runList defers this effect and the draw to the next end step: Synthetic Destiny's)
   if (e.zone_from === 'exile' && /^at the beginning of the next end step, return those cards to your hand$/.test(w) && /\bexile all cards from your hand face down\b/.test(at) && /\breturn those cards to your hand, then draw a card\b/.test(at)) return set('exiled');
   // c5c34c (Portent of Calamity): "Then put the rest of the exiled cards into your hand.": the cards its per-type exile took that are
   // still in exile (the one cast is gone; effects.js bounce 'exiled_rest')
+  // c5c34c (Scarab of the Unseen): "Return all Auras attached to target permanent you own to their owners' hands": the target is the
+  // permanent (yours by ownership, whoever controls it); every Aura on it as it resolves goes (effects.js bounce 'auras_on_owned')
+  if (/^return all auras attached to target permanent you own to their owners'? hands$/.test(w)) return set('auras_on_owned');
   // e3e415 (Planar Overlay): "Each player chooses a land they control of each basic land type. Return those lands to their owners'
   // hands.": each player, for each basic land type, one land of theirs with it (a different one each; their choice), all returned
   // (effects.js bounce 'each_basic_type')
@@ -125,6 +135,11 @@ function classify(e, rd, w0, at, a, def) {
   // this creature enters with a +1/+1 counter on it.": a choice made as it enters (614.12, read/replacement.js enters_with; Game#_entered),
   // never the entering creature itself (it is not on the battlefield yet: effects.js bounce rd.asEnters)
   if (a && a.kind === 'replacement' && /^as (?:~|this [a-z]+) enters, you may return an? (?:nonland )?permanent you control to its owner'?s hand$/.test(w)) { w = w.replace(/^as (?:~|this [a-z]+) enters, /, ''); rd.asEnters = true; }
+  // c5 (Aether Burst): "return up to X target creatures to their owners' hands, where X is one plus the number of cards named ~ in
+  // all graveyards as you cast this spell": the number of targets, counted as they are chosen (601.2c: as it is cast; the removal
+  // path's xr.nX, as read/destroy.js)
+  { const mx = /^(return up to x target [^,]+), where x is ((?:one plus )?the number of cards named [a-z' ,-]+? in all graveyards)( as you cast this spell)?$/.exec(w);
+    if (mx && e.n && e.n.kind === 'x' && e.target && e.target.up_to) { const AM = require('./amount').read({ kind: 'variable', formula: mx[2] }); if (AM && !AM.unread) { rd.nX = mx[2]; w = mx[1]; } } }
   rd.may = /^(?:you may )(?:return|put)\b/.test(w);
   rd.upTo = !!(e.target && e.target.up_to) || /\bup to (?:\w+|x) (?:other )?target\b|\bany number of (?:other )?target\b/.test(w);
   rd.anyNumber = /\bany number of (?:other )?target\b/.test(w);
@@ -152,6 +167,9 @@ function classify(e, rd, w0, at, a, def) {
   // (the controller's payment, effects.js removal unlessCtl: the one who has it now; owner and controller differ only for a stolen Spirit)
   { const fe = /^for each ([a-z]+), return it to its owner'?s hand unless that player pays (\{\d+\})$/.exec(w);
     if (fe && (!cond || cond === 'unless that player pays ' + fe[2])) { w = 'return each ' + fe[1] + ' to its owner\'s hand unless its controller pays ' + fe[2]; } }
+  // c5c34c (Barrin's Unmaking): "… if that permanent shares a color with the most common color …": the data's condition
+  // (read/branch.js common_colour it), checked as it resolves (runList)
+  if (/^if that permanent shares a colou?r with the most common colou?r among all permanents or a colou?r tied for most common$/.test(cond) && w.endsWith(' ' + cond)) w = w.slice(0, -cond.length - 1);
   { const um = / unless its controller pays (\{\d+\})$/.exec(w), cm = /^unless its controller pays (\{\d+\})$/.exec(cond);
     if (um || cm) { if (um) w = w.slice(0, um.index); rd.unlessCtl = (um || cm)[1]; rd.condRead = true; } }
   // trip3 (Magmatic Sprinter): "return this creature to its owner's hand unless you remove two oil counters from it": the condition
@@ -270,6 +288,9 @@ function classify(e, rd, w0, at, a, def) {
     if (n == null) return unread(w);
     return set('pick', { n, anaphor: /^(?:that card|it)$/.test(m[1]) ? 'it' : null });
   }
+  // T326 (Contempt): "When enchanted creature attacks, return it and this Aura to their owners' hands at end of combat.": a delayed
+  // trigger (603.7) for both, the attacker and the Aura (effects.js bounce later of 'evt_and_self')
+  if (/^return it and this aura to their owners'? hands at end of combat$/.test(w) && (!cond || cond === 'at end of combat') && /^when enchanted creature attacks, return it and this aura to their owners'? hands at end of combat\.?$/.test(lc(String((a && a.text) || '')).trim())) return set('later', { when: 'combat', of: 'evt_and_self', condRead: !!cond, anaphor: 'it', plural: true });
   // later: "return it / that creature to its owner's hand at the beginning of the next end step / at end of combat"
   // (Greasefang: "… at the beginning of your next end step"; Hellkite Courser: "return it to the command zone …", `to`)
   // "At the beginning of the next end step, return those creatures to their owner's hand" (Random Encounter): the time leads
@@ -320,6 +341,9 @@ function classify(e, rd, w0, at, a, def) {
   // existed), every other nonland permanent with its mana value
   if (f.all && f.other && /^nonland permanent with the same mana value as that permanent$/.test(lc(f.text)) && /^(?:return target nonland permanent )?(?:and )?each other nonland permanent with the same mana value as that permanent to their owners'? hands$/.test(w))
     return set('same_mv', { targets: false });
+  // c5c34c (Drake Familiar): "sacrifice it unless you return an enchantment to its owner's hand": the payment of the branch's "unless"
+  // (effects.js runList, read/branch.js unlessPick anyCtl), not a step of its own
+  if (/^return an? (enchantment|artifact|creature|land) to its owner'?s hand$/.test(w) && ((a && a.effects) || []).some(x => x && x.op === 'branch' && x.condition && lc(x.condition.text).trim() === 'unless you ' + w)) return set('by', { by: 'unless' });
   // T217: "Return all permanents of the color of your choice to their owners' hands" (Wash Out): the color is chosen as it
   // resolves (effects.js bounce rd.colorChoice)
   if (f.all && /^of the colou?r of your choice$/.test(lc(f.text)) && /^return all permanents of the colou?r of your choice to their owners'? hands$/.test(w) && (f.types || ['permanent']).join() === 'permanent' && !f.controller)
