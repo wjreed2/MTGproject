@@ -14409,6 +14409,15 @@ const OPS = {
     // it hits the rest; the spared one is the easiest to remove later, which transforms this)
     // trip3 (Desperate Gambit): "Choose a source you control" (read/choose.js source_pick): a permanent of yours, not a target; the AI
     // takes its creature with the most power (the doubled damage is likeliest to come from it)
+    if (rd.form === 'perm_mine_colour') {   // t326 (Guard Dogs; read/choose.js): one of your permanents, not a target; the AI takes one sharing a colour with the creature targeted beside it
+      if (ctx.announcing) return false;
+      const cands = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g);
+      if (!cands.length) { g.note('    no permanent to choose'); return false; }
+      const CN = require('./table').colourNow, tg = ctx.picked ? [...ctx.picked.values()].flat().find(o => o && o.def) : null, tc = tg ? CN(tg) : [];
+      const pick = (g.isHuman && g.pilot.chooseCards ? (g.pilot.chooseCards(g, cands, 1, null, `${cardName(ctx)}: choose a permanent you control`) || [])[0] : null) || cands.find(o => CN(o).some(x => tc.includes(x))) || cands[0];
+      ctx.chosenPerm = pick; g.note(`    chooses ${pick.def.name}`);
+      return true;
+    }
     if (rd.form === 'source_pick') {
       if (ctx.announcing) return false;
       const cands = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut);

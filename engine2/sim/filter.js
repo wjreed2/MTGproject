@@ -3299,6 +3299,7 @@ function evalRd(g, rd, ctx, src) {
     case 'opp_cast_kind': return !!g.table && g.table.games.some(h => h !== g && (h.castKinds || {})[rd.kind + ':' + g.table.turnId()]);   // c5 (Lure of Prey; Game#noteFlashCast castKinds)
     case 'opp_cast_colour': return !!g.table && g.table.games.some(h => h !== g && rd.cols.some(c => (h.castKinds || {})['colour:' + c + ':' + g.table.turnId()]));     // Game#noteFlashCast keeps each player's casts by colour
     case 'control_colour': return g.bf.some(o => rd.cols.some(c => (o.def.colors || []).includes(c)));
+    case 'shares_colour_chosen': { const it = itOf(g, ctx, src), c = ctx && ctx.chosenPerm; if (!it || !c) return false; const CN = require('./table').colourNow, a = CN(it), b = CN(c); return a.some(x => b.includes(x)); }   // t326 (Guard Dogs)
     case 'any_ctr': { const gs = (g.table && g.table.games) || [g]; return gs.some(h => h.bf.some(o => (rd.what === 'permanent' || h.isCreature(o)) && ((o.counters || {})[rd.kind] || 0) > 0)); }   // t326 (Tenacious Hunter)
     case 'control_kw': return g.bf.some(o => (rd.what === 'permanent' || g.isCreature(o)) && (rd.kw === 'flash' ? o.def.keywords.has('flash') : g.hasKw(o, rd.kw)));
     case 'snow_spent': { const o = evo || src; if (!o) return undefined; return (o.spentSnow || []).some(c => rd.any || (o.def.colors || []).includes(c)); }

@@ -172,6 +172,7 @@ const READ = [
   [/^if you control an? ([a-z]+) with greater mana value than that creature$/, m => ({ k: 'ctl_sub_mv_gt', sub: m[1] })],
   // e3 (Soulflayer): a card the delve paid with (Game obj.delved) had that keyword (filter.js delved_kw)
   [/^if a creature card with ([a-z ]+) was exiled with (?:this creature|~)'s delve ability$/, m => ({ k: 'delved_kw', kw: m[1] })],
+  [/^if it shares a colou?r with that permanent$/, () => ({ k: 'shares_colour_chosen' })],   // t326 (Guard Dogs: filter.js, the target and ctx.chosenPerm)
   [/^if that creature shares a colou?r with the mana that land produced$/, () => ({ k: 'shares_mana_colour' })],   // c5c34c (C.A.M.P.: filter.js; the tapped_for_mana event's colour, Game#manaTapped)
   [/^if it has the same name as one of the cards exiled with this artifact$/, () => ({ k: 'helix_name' })],   // c5c34c (Spellweaver Helix: filter.js; ctx.helixOther)
   [/^for each nonland card exiled this way$/, () => ({ k: 'per_exiled_rider' })],   // c5c34c (The Parting of the Ways: read/put_counter.js per_exiled_mv does the each; true as it runs)
@@ -1328,6 +1329,7 @@ const READ_TAIL = [
   // T31: "Unless any player pays {2}" (Rhystic Tutor, Rhystic Cave, Icy Prison, Wild Might): effects.js runList asks each opponent
   // in turn order; as a condition it holds (nobody paid)
   [/^unless any player pays ((?:\{[^}]+\})+)$/, m => ({ k: 'any_pay', mana: m[1] })],
+  [/^any player may pay ((?:\{[^}]+\})+)\. if no one does$/, m => ({ k: 'any_pay', mana: m[1] })],   // t326 (Rhystic Circle): the same ask, the effect when nobody paid
   // t326 (Rhystic Scrying: "Then if any player pays {2}, discard three cards"): the same ask, the effect only when someone paid (pos)
   [/^(?:then )?if any player pays ((?:\{[^}]+\})+)$/, m => ({ k: 'any_pay', mana: m[1], pos: true })],
   [/^unless (they|that player|that opponent|defending player) sacrifices? (a|an|one|two|three) ((?:nontoken )?[a-z]+) of their choice$/, m => ({ k: 'other_sac', who: m[1], n: num(m[2]), what: m[3] })],

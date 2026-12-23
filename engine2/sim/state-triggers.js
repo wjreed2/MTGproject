@@ -29,10 +29,14 @@ function kindTest(w) {
 
 function read(rec, def) {
   if (rec._stRead !== undefined) return rec._stRead;
+  // t326 (Lurking Jackals, Veiled Crocodile, Hidden Predators, Opal Avenger): "When <state>, if this permanent is an enchantment, …": the
+  // state, and the intervening "if" (603.8, 603.4) on what it is now (no longer once it has become a creature without the type)
+  const s0 = stateOf(rec), em = s0 && /^(.+), if this permanent is an enchantment$/.exec(s0);
+  if (em) { const f = readState(rec, def, em[1].trim()); return (rec._stRead = f ? (g, src) => !!src && ((src.home || g).chars(src).types || src.def.types).has('enchantment') && f(g, src) : null); }
   return (rec._stRead = readState(rec, def));
 }
-function readState(rec, def) {
-  let s = stateOf(rec);
+function readState(rec, def, sOver) {
+  let s = sOver || stateOf(rec);
   if (!s) return null;
   // T8: the card's own name for "this permanent" ("When Dark Depths has no ice counters on it")
   { const nm = lc(def && (def.frontName || def.name)).split(' // ')[0].trim(); if (nm && s.startsWith(nm + ' ')) s = 'this permanent' + s.slice(nm.length); }
@@ -68,6 +72,12 @@ function readState(rec, def) {
   // T326 (Floodgate): "this creature has flying": a keyword it has now (its characteristics, granted ones included)
   if ((m = /^this (?:creature|permanent) has (flying|haste|trample|vigilance|reach|deathtouch|lifelink|first strike|double strike|menace|hexproof|indestructible|defender)$/.exec(s))) { const kw = m[1]; return (g, src) => !!src && g.chars(src).keywords.has(kw); }
   // "you have 10 or less life"
+  // t326 (Lurking Jackals): "an opponent has 10 or less life"; (Veiled Crocodile) "a player has no cards in hand"; (Hidden Predators)
+  // "an opponent controls a creature with power 4 or greater"
+  if ((m = /^an opponent has (\w+) or less life$/.exec(s))) { const n = num(m[1]); if (n == null) return null; return g => g.livingOpps().some(p => (p.game ? p.game.you.life : p.life) <= n); }
+  if (/^a player has no cards in hand$/.test(s)) return g => (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).some(h => h.you.hand.length === 0);
+  if ((m = /^an opponent controls an? ([a-z]+) with (power|toughness) (\w+) or (greater|less)$/.exec(s))) { const k = kindTest(m[1]), n = num(m[3]); if (!k || n == null) return null;
+    return g => g.livingOpps().some(p => p.game && p.game.bf.some(o => !o.phasedOut && k(p.game, o) && (() => { const v = p.game.chars(o)[m[2]]; return m[4] === 'greater' ? v >= n : v <= n; })())); }
   if ((m = /^you have (\w+) or (less|more) life$/.exec(s))) { const n = num(m[1]); if (n == null) return null; return g => (m[2] === 'less' ? g.you.life <= n : g.you.life >= n); }
   // "this enchantment has no +1/+1 counters on it"
   if ((m = /^this (?:creature|artifact|enchantment|permanent|land) has no ([^ ]+) counters on it$/.exec(s))) { const k = m[1]; return (g, src) => !((src.counters || {})[k] > 0); }
@@ -89,8 +99,8 @@ function readState(rec, def) {
 }
 /** The trigger's condition only restates its state (the IR files "When you control no Islands" as the condition). */
 function condRead(rec) {
-  const c = lc(rec.a.trigger && rec.a.trigger.condition && rec.a.trigger.condition.text).trim().replace(/[.,]$/, '').replace(/^(whenever|when) /, '');
-  const s = stateOf(rec);
+  const c = lc(rec.a.trigger && rec.a.trigger.condition && rec.a.trigger.condition.text).trim().replace(/[.,]$/, '').replace(/^(whenever|when) /, '').replace(/, if this permanent is an enchantment$/, '');
+  const s = (stateOf(rec) || '').replace(/, if this permanent is an enchantment$/, '') || null;   // (t326: the enchantment check is read's own)
   // (T326 The Millennium Calendar: the head names the card, the data's condition says "it": "there are N or more K counters on it")
   const on = x => x.replace(/^(there are \S+ or more [^ ]+ counters) on .+$/, '$1 on it');
   return !c || (!!s && (s === c || s.includes(c) || c.includes(s) || on(s) === on(c)) && !/\bif\b/.test(c));
