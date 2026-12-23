@@ -339,6 +339,7 @@ function apply(g, n, src, rec, info) {
   if (!all.length) return n;
   // a new event starts with no shield applied; redirected damage carries the set of the event it came from
   const done = peek ? new Set() : info.redirected && info.pvApplied ? info.pvApplied : (info.pvApplied = new Set());
+  if (rec.obj && g.table && rec.obj.unprevKey != null && rec.obj.unprevKey === g.table.turnId()) { info.noPrevent = true; info.noRedirect = true; }   // T326 (Whippoorwill: "can't be prevented or dealt instead to another permanent or player")
   const unprev = !!info.noPrevent || !!(g.table && g.table.unpreventable(src && src.home, combat, src));
   const cands = all.filter(sh => !done.has(sh) && fits(g, sh, src, rec, combat, n) && (!unprev || sh.rd.redirect || sh.rd.mirror || (sh.rd.then && sh.rd.then.n === 1)) && !(info.noRedirect && sh.rd.redirect));   // (e3 noRedirect: Lava Burst's damage to a creature)
   const affected = rec.obj ? ctlOf(g, rec.obj) : rec.pl;
@@ -391,6 +392,7 @@ function apply(g, n, src, rec, info) {
  */
 function full(g, src, rec, combat) {
   if (g.table && g.table.unpreventable(src && src.home, combat, src)) return false;
+  if (rec && rec.obj && g.table && rec.obj.unprevKey != null && rec.obj.unprevKey === g.table.turnId()) return false;   // T326 (Whippoorwill)
   for (const sh of temp(g).concat(standing(g))) {
     const rd = sh.rd;
     if (rd.pool || rd.once || rd.redirect || rd.then || rd.amount !== 'all' || sh.amt != null) continue;

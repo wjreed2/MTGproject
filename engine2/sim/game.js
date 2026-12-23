@@ -5396,6 +5396,7 @@ class Game {
    */
   damageCreature(o, n, src, info) {
     if (!(n > 0) || !o || o.zone !== 'battlefield') return 0;
+    if (o.unprevKey != null && this.table && o.unprevKey === this.table.turnId()) info = Object.assign({}, info, { noPrevent: true, noRedirect: true });   // T326 (Whippoorwill: effects.js restriction unprev_obj)
     if (!(info && info.noPrevent) && !(this.table && this.table.unpreventable(src && src.home, !!(info && info.combat), src))) {   // + Sunspine Lynx (Table#unpreventable)                                               // "this damage can't be prevented" (615.12)
       // Protection (702.16e): damage from a source of a quality it is protected from is prevented (the creature's text, Auras, Equipment, granted).
       if (src && src.def && (o.home || this) && require('./table').protectedFrom(o.home || this, o, src)) { this.note(`    damage from ${src.def.name} to ${o.def.name} is prevented (protection)`); return 0; }

@@ -34187,5 +34187,23 @@ row("I pick op's best; op picks op2's; op2 picks mine (my Ogre token survives on
   check('the 4/4 Ogre token was made first (op2 chose it as my creature)', H.log(/op2 chooses Ogre \(creature/i, 3).length === 1 && !mine.some(o => o.def.name === 'Ogre'), [mine.map(o => o.def.name), H.log(/Ogre/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Whippoorwill: the target's damage can't be prevented, it can't regenerate, and it is exiled when it dies this turn");
+row("op's Paladin en-Vec (protection from red) takes my Pyroclasm anyway, dies, and is exiled", () => {
+  const H = mk({ me: ['Gray Ogre', 'Whippoorwill', 'Forest x2', 'Pyroclasm'], op: ['Paladin en-Vec'], op2: [] }, { ai: true, cards });
+  const w = H.put('me:Whippoorwill'); w.sick = false; H.put('me:Forest'); H.put('me:Forest');
+  const pa = H.put('op:Paladin en-Vec'); H.put('me:Pyroclasm', 'hand'); H.settle();
+  const r = H.activate('me:Whippoorwill', 0, { keepTurn: true, aim: pa }); H.settle();
+  check('activated', !!r, [r, H.log(/Whippoorwill|prevent|regenerat/i, 8)]);
+  check('marked for the turn', pa.unprevKey != null && pa.noRegenKey != null, [pa.unprevKey, pa.noRegenKey]);
+  H.cast('me:Pyroclasm', { keepTurn: true, pool: ['R', 'C'] }); H.settle(); H.settle();
+  check('Paladin died and was exiled', pa.zone === 'exile', [pa.zone, H.log(/Paladin|exile|prevent/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("control: without Whippoorwill protection from red saves the Paladin from Pyroclasm", () => {
+  const H = mk({ me: ['Gray Ogre', 'Pyroclasm'], op: ['Paladin en-Vec'], op2: [] }, { ai: true, cards });
+  const pa = H.put('op:Paladin en-Vec'); H.put('me:Pyroclasm', 'hand'); H.settle();
+  H.cast('me:Pyroclasm', { keepTurn: true, pool: ['R', 'C'] }); H.settle();
+  check('Paladin survives', pa.zone === 'battlefield', [pa.zone, H.log(/Paladin|prevent/i, 10)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

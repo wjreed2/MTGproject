@@ -14141,6 +14141,13 @@ const OPS = {
     // "It can't be regenerated": read by the destroy before it (701.19c), nothing more to do here.
     if (rd.form === 'no_regen') return false;
     // "It can't be regenerated this turn" (Incinerate): marked on what it names; Game#destroy reads it.
+    if (rd.form === 'unprev_obj') {   // T326 (Whippoorwill; read/restriction.js)
+      const hit = restrictionTargets(g, e, ctx, true, true);
+      if (ctx.announcing || !g.table) return false;
+      for (const o of hit) o.unprevKey = g.table.turnId();
+      if (hit.length) g.note(`    damage to ${hit.map(o => o.def.name).join(', ')} can't be prevented or redirected this turn`);
+      return hit.length > 0;
+    }
     if (rd.form === 'no_regen_turn') {
       const hit = restrictionTargets(g, e, ctx, true, true);
       if (ctx.announcing || !g.table) return false;

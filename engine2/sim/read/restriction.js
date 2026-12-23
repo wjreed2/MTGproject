@@ -930,6 +930,9 @@ function onResolution(e, at, ot, a) {
   if (extraLandN(t)) return { form: 'extra_land', n: extraLandN(t) };
   if (NO_REGEN.test(t)) return { form: 'no_regen' };
   if (NO_REGEN_TURN.test(t)) return { form: 'no_regen_turn' };
+  // T326 (Whippoorwill): "Damage that would be dealt to that creature this turn can't be prevented or dealt instead to another permanent
+  // or player.": the creature the step before targeted (effects.js unprev_obj: game.js damageCreature, prevent.js, table.js preventsCombat)
+  if (/^damage that would be dealt to that creature this turn can'?t be prevented or dealt instead to another permanent or player\.?$/i.test(t)) return { form: 'unprev_obj' };
   if (/^you may have it become no longer suspected\.?$/i.test(t)) return { form: 'unsuspect_may' };   // c5 (Deadly Complication): the creature the step before acted on; the controller may (effects.js)
   return null;
 }

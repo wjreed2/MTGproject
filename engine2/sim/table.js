@@ -44,6 +44,7 @@ const COLOUR_NAME = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
  */
 function preventsCombat(T, sg, src, vg, victim) {
   // a shield that prevents all of it and is not used up (prevent.js: a fog, Fog Bank, Dolmen Gate, a creature's own turn shield)
+  if (victim && victim.unprevKey != null && victim.unprevKey === T.turnId()) return false;   // T326 (Whippoorwill: effects.js restriction unprev_obj)
   if (PV.full(sg, src, victim ? { obj: victim } : { pl: vg }, true)) return true;
   if (!victim || T.unpreventable(sg, true, src)) return false;            // Questing Beast, Sunspine Lynx: can't be prevented
   return protectedFrom(vg, victim, src);
