@@ -119,6 +119,9 @@ function read(e, words) {
   // c5c34c (Pulse of Llanowar): "it produces mana of a color of your choice instead of any other type": the table lock's (read/restriction.js
   // land_mana basic; Game#sources), it adds nothing itself
   if (!m && /^it produces mana of a colou?r of your choice instead of any other type\.?$/.test(w)) { rd.colours = 'by'; rd.by = 'restriction'; return rd; }
+  // e3e415 (Pale Moon): "Until end of turn, if a player taps a nonbasic land for mana, it produces colorless mana instead of any other type.":
+  // the spell's turn-long replacement (read/replacement.js nonbasic_c_turn; Game#sources), it adds nothing itself
+  if (!m && /^it produces colorless mana instead of any other type\.?$/.test(w.trim()) && /^until end of turn, if a player taps a nonbasic land for mana, it produces colorless mana instead of any other type\.?$/.test(lc(words).trim())) { rd.colours = 'by'; rd.by = 'replacement'; return rd; }
   // e3e415 (Deep Water): "Until end of turn, if you tap a land you control for mana, it produces {U} instead of any other type.": a
   // replacement of this turn's land mana of yours (effects.js add_mana 'land_turn', Game#sources landTypeTurn), no mana added now
   { const lm = /^it produces \{([wubrgc])\} instead of any other type\.?$/.exec(w.trim());
@@ -639,6 +642,9 @@ function extras(a, rd) {
     // T326 (Rainbow Vale; cards.js manaDelayTail): "At the beginning of the next end step, an opponent gains control of this land.": a
     // delayed trigger the mana ability makes (effects.js runList delays it; read/gain_control.js give, chosen_opp)
     if (e.op === 'gain_control' && !e.condition && /^at the beginning of the next end step, an opponent gains control of this land\.?$/i.test(String(e.text || '').trim())) { riders.push(e); continue; }
+    // e3e415 (Witch Engine: "{T}: Add {B}{B}{B}{B}. Target opponent gains control of this creature."): the creature goes to the opponent as
+    // the mana is made (read/gain_control.js give, target_opp)
+    if (e.op === 'gain_control' && !e.condition && /^target opponent gains control of (?:this creature|~)\.?$/i.test(String(e.text || '').trim())) { riders.push(e); continue; }
     // T326 (Barbed Sextant: "Add one mana of any color. Draw a card at the beginning of the next turn's upkeep."): a delayed draw
     // set up as the mana is made (effects.js runList's delayed effect, as Mishra's Bauble's) (c5: Astrolabe's data keeps "draw a card" in the text)
     if (e.op === 'draw' && !e.condition && /^(?:draw a card )?at the beginning of the next turn'?s upkeep\.?$/i.test(String(e.text || '').trim()) && /\bdraw a card at the beginning of the next turn'?s upkeep\.?$/.test(txt)) { riders.push(e); continue; }

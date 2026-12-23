@@ -448,10 +448,14 @@ function read(e, a, def, where, ptext, prev) {
   // e3e415 (Roxi, Publicist to the Stars): "distribute up to two art stickers among one or two nonland permanents you own": as above, no
   // sheet, so none is put
   if (/^distribute up to (?:one|two|three) (?:name |art |ability )?stickers among one or (?:two|three) nonland permanents you own\.?$/.test(String(t || aw).trim())) { rd.form = 'sticker'; return rd; }
+  if (/^(?:you may )?put up to (?:two|three) (?:name |art |ability )?stickers on (?:it|~|this [a-z]+)\.?$/.test(String(t || aw).trim())) { rd.form = 'sticker'; return rd; }   // e3e415 (_____ _____ Rocketship): none put, as above
   // T326 (_____-o-saurus): "Put a +1/+1 counter on it for each unique vowel on that sticker.": no sticker was put (no sheet), so none
   if (e.n && /^for each unique vowel on that sticker$/i.test(String(e.n.formula || '').trim()) && /\byou may put a name sticker on it\b/.test(lc(aw))) { rd.form = 'sticker'; return rd; }
   // (e3e415 Sword-Swallowing Seraph: a counter on a creature "with a name sticker on it" is a real counter; the qualifier is filter.js's)
-  if (/\bstickers?\b/.test(t || aw) && !/\bcounters?\b/.test(lc(e.counter_kind)) && !/\bput an? [+\-\d\/a-z]+ counter on [^.]*\bwith an? (?:name |art |ability )?sticker on it\b/.test(t || aw)) { rd.unread = 'a sticker (123.1: not a counter; the sticker sheets of 103.2d are not modelled): ' + (t || aw).slice(0, 80); return rd; }
+  // (e3e415 Wee Champion: "… If it's an art sticker, instead put a +1/+1 counter on this creature": the counter is a +1/+1 counter, the sticker only the condition)
+  // (e3e415 Tusk and Whiskers: "Whenever you put an ability sticker on a creature, put a +1/+1 counter on that creature": the sticker is the
+  // trigger's head, never fired (read/trigger_counter_placed.js 'sticker'); the counter is a real counter)
+  if (/\bstickers?\b/.test(t || aw) && !/\bcounters?\b/.test(lc(e.counter_kind)) && !/^whenever you put an? (?:art |name |ability )?sticker on a creature, put an? \+1\/\+1 counter on that creature\.?$/.test(lc(aw).trim()) && !/^whenever you place a sticker, this creature gets \+1\/\+1 until end of turn\. if it's an art sticker, instead put a \+1\/\+1 counter on this creature\.?$/.test(lc(aw).trim()) && !/\bput an? [+\-\d\/a-z]+ counter on [^.]*\bwith an? (?:name |art |ability )?sticker on it\b/.test(t || aw)) { rd.unread = 'a sticker (123.1: not a counter; the sticker sheets of 103.2d are not modelled): ' + (t || aw).slice(0, 80); return rd; }
   // ── a Class's "Level N" ──
   if (kind === 'level' && /^level (\d+)$/.test(t)) { rd.form = 'class_level'; rd.level = +/(\d+)/.exec(t)[1]; return rd; }
   // ── keyword actions whose own code puts the counters ──

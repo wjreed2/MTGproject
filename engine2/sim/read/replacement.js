@@ -259,6 +259,8 @@ const EACH_PLAY = /\beach player may play lands and cast spells from among cards
 // tuck are this replacement's: read/reveal.js, read/tuck.js)
 const COUNTER_EXILE = /^if a spell or ability you control would counter a spell, instead exile that spell and you may play that card without paying its mana cost\.?$/;   // T326 (Guile)
 const GATHER = /^(?:until end of turn, )?if a creature would enter(?: the battlefield)? under an opponent'?s control this turn, it enters under your control instead\.?$/;   // T326 (Gather Specimens)
+// e3e415 (Pale Moon): "Until end of turn, if a player taps a nonbasic land for mana, it produces colorless mana instead of any other type."
+const NONBASIC_C_TURN = /^until end of turn, if a player taps a nonbasic land for mana, it produces colorless mana instead of any other type\.?$/;
 const DONT_BLINK = /^until end of turn, if one or more creatures would enter from exile or after being cast from exile, their owners shuffle them into their libraries instead\.?$/;   // T326 (Don't Blink)
 const LOOK_DRAW = /^if you would draw a card, look at the top (two|three|four|five) cards of your library instead\. put one of (?:those cards|them) into your hand and the rest on the bottom of your library in any order\.?$/;
 // T326 (Enduring Renewal): "If you would draw a card, reveal the top card of your library instead. If it's a creature card, put it
@@ -337,6 +339,7 @@ function read(rec, def) {
   if ((a.effects || []).some(x => x && x.op === 'skip_step' && (r => r && r.form === 'static' && r.may)(require('./skip_step').read(x, a, def)))) return { form: 'by', by: 'skip_step', cls: { kind: 'read_elsewhere' } };   // e3e415 (Fasting): Game#skipsStep (def.skipStatic may)   // e3e415 (Agent of Acquisitions: "Instead of drafting a card from a booster pack, …"): a draft rule (read/draft.js), nothing in a game
   if (def && def.isPermanent && COUNTER_EXILE.test(lc(a.text).trim().replace(/\s+/g, ' '))) return { form: 'counter_exile_play', cls: { kind: 'read_elsewhere' } };   // T326 (Guile): Table#counter counterExilePlay
   if (def && def.isPermanent === false && GATHER.test(lc(a.text).trim().replace(/\s+/g, ' '))) return { form: 'enter_gather_turn', cls: { kind: 'read_elsewhere' } };   // T326 (Gather Specimens): Game#cast enterGatherTurn
+  if (def && def.isPermanent === false && NONBASIC_C_TURN.test(lc(a.text).trim().replace(/\s+/g, ' '))) return { form: 'nonbasic_c_turn', cls: { kind: 'read_elsewhere' } };   // e3e415 (Pale Moon): Game#cast landManaTurns nonbasic
   if (def && def.isPermanent === false && DONT_BLINK.test(lc(a.text).trim().replace(/\s+/g, ' '))) return { form: 'enter_shuffle_turn', cls: { kind: 'read_elsewhere' } };   // T326 (Don't Blink): Game#cast enterShuffleTurn
   if (a.rdRep && (a.rdRep.repKey === key || !def)) return a.rdRep;
   const rd = one(rec, def);
@@ -837,6 +840,9 @@ function parse(def) {
   // their owners shuffle them into their libraries instead.": made as the spell resolves, for the turn (Game#cast enterShuffleTurn;
   // Game#move); its tuck is this reading's (read/tuck.js)
   if (def.isPermanent === false) for (const rec of def.replacements || []) if (rec && rec.a && DONT_BLINK.test(lc(rec.a.text).trim().replace(/\s+/g, ' '))) out.enterShuffleTurn = true;
+  // e3e415 (Pale Moon): made as the spell resolves, for the turn: every player's nonbasic lands make {C} (Game#cast Table#landManaTurns
+  // nonbasic; Game#sources); its add_mana adds nothing itself (read/add_mana.js 'by' replacement)
+  if (def.isPermanent === false) for (const rec of def.replacements || []) if (rec && rec.a && NONBASIC_C_TURN.test(lc(rec.a.text).trim().replace(/\s+/g, ' '))) out.nonbasicCTurn = true;
   // T326 (Gather Specimens): "If a creature would enter the battlefield under an opponent's control this turn, it enters under your control
   // instead.": made as the spell resolves, for the turn (Game#cast Table#enterGather; Game#move, Game#createToken)
   // T326 (Guile): "If a spell or ability you control would counter a spell, instead exile that spell and you may play that card without
@@ -853,7 +859,7 @@ function parse(def) {
     }
   }
   if (out.toStatics) { for (const rec of out.toStatics) { def.replacements.splice(def.replacements.indexOf(rec), 1); (def.statics = def.statics || []).push(rec); } delete out.toStatics; }
-  def.rdReps = out.foundry || out.deify || out.resolveExile || out.counterExilePlay || out.enterGatherTurn || out.enterShuffleTurn || out.loseNext || out.drawPlus || out.dmgExileGy || out.dmgExileLib || out.scryDraw || out.payLifeExile || out.dmgHeal || out.dmgSpirits || out.dmgSac || out.enterUnderOpp || out.loseInstead || out.attachChoose || out.dmgToCounters || out.dmgMillSub || out.dmgCounters || out.scryPlus || out.enterSac || out.enterExileTurn || out.gy.length || out.draw.length || out.gyTurn || out.enterExile || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.dieByHost || out.spellDie ? out : null;
+  def.rdReps = out.foundry || out.deify || out.resolveExile || out.counterExilePlay || out.enterGatherTurn || out.enterShuffleTurn || out.nonbasicCTurn || out.loseNext || out.drawPlus || out.dmgExileGy || out.dmgExileLib || out.scryDraw || out.payLifeExile || out.dmgHeal || out.dmgSpirits || out.dmgSac || out.enterUnderOpp || out.loseInstead || out.attachChoose || out.dmgToCounters || out.dmgMillSub || out.dmgCounters || out.scryPlus || out.enterSac || out.enterExileTurn || out.gy.length || out.draw.length || out.gyTurn || out.enterExile || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.dieByHost || out.spellDie ? out : null;
   return def;
 }
 /** The unread replacement abilities of a card (the lock: words:replacement). */
@@ -872,4 +878,4 @@ function readRow(row) {
 
 const SHARED_DRAW = /\bif a player would draw a card, that player exiles the top card of one of their opponents'? libraries face down instead\b/;
 const LAND_EQ = /^if an opponent who controls at least as many lands as you do would put a land onto the battlefield, that player instead puts that land onto the battlefield then sacrifices a land of their choice$/;
-module.exports = { gyExileEnter, gyExileEnterText, LAND_EQ, SHARED_DRAW, cycloneOf, COUNTER_EXILE, GATHER, EACH_PLAY, read, parse, unreadOf, readRow, classify, OPENING, LOOK_DRAW, REVEAL_DRAW, PAY_MILL_DRAW, DONT_BLINK };
+module.exports = { gyExileEnter, gyExileEnterText, LAND_EQ, SHARED_DRAW, cycloneOf, COUNTER_EXILE, GATHER, EACH_PLAY, read, parse, unreadOf, readRow, classify, OPENING, LOOK_DRAW, REVEAL_DRAW, PAY_MILL_DRAW, DONT_BLINK, NONBASIC_C_TURN };

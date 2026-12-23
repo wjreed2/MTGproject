@@ -116,6 +116,10 @@ function read(rec, def) {
   // beside suspend's cast trigger (702.62a): Game#lastTimeOff queues both; never heard as a counter event (hear null); the data's
   // condition restates the head
   if (/^the last time counter is removed from this card while it'?s exiled$/.test(h || '') && (!tr.condition || /^when the last time counter is removed from this card while it'?s exiled$/i.test(String(tr.condition.text || '').trim()))) { const r0 = { form: 'last_time', hear: null, condRead: !!tr.condition }; Object.defineProperty(r0, 'key', { value: key, enumerable: false, configurable: true }); Object.defineProperty(tr, 'rdCtr', { value: r0, enumerable: false, configurable: true, writable: true }); return r0; }
+  // e3e415 (Unlawful Entry, Make a _____ Splash, Tusk and Whiskers): "Whenever you put an [art / name / ability] sticker on a creature /
+  // on this enchantment": no player here brings a sticker sheet (read/put_counter.js 'sticker'), so no sticker is put and it never
+  // fires (hear null); a data condition that restates the head is read
+  if (/^you put an? (?:art |name |ability )?sticker on (?:a creature|this [a-z]+|~)$/.test(h || '') && (!tr.condition || condRestated(tr.condition.text, h))) { const r0 = { form: 'sticker', foreign: true, hear: null, condRead: !!tr.condition }; Object.defineProperty(r0, 'key', { value: key, enumerable: false, configurable: true }); Object.defineProperty(tr, 'rdCtr', { value: r0, enumerable: false, configurable: true, writable: true }); return r0; }
   const rd = FOREIGN.test(h || '') && STR.read(rec, def || { name: '' }) ? (STR.condRead(rec) ? { form: 'state', hear: null, condRead: true } : { unread: 'condition: ' + lc(tr.condition && tr.condition.text) }) : readHead(h, def);
   if (rd.form === 'state') { Object.defineProperty(rd, 'key', { value: key, enumerable: false, configurable: true }); Object.defineProperty(tr, 'rdCtr', { value: rd, enumerable: false, configurable: true, writable: true }); return rd; }
   const c = tr.condition && tr.condition.text;

@@ -1458,6 +1458,10 @@ function chosenPlayer(g, e, ctx, ai) {
     else if (who === 'target_player' && aiSelf(e, ctx)) pick = { self: true };
     else { const o = g.targetOpp(); pick = o ? { opp: o } : null; }
   } finally { g.thatOpp = was; g.tpTargeting = wasT; g.tpExclude = wasX; }
+  // e3e415 (Rix Maadi Guildmage, read/lose_life.js lostOnly): "target player who lost life this turn": only such a player (the AI: an
+  // opponent who did, never itself)
+  if (e.op === 'lose_life' && e.rd && e.rd.lostOnly) { const lost = p => !!p && (p.self ? g.lostThisTurn() > 0 : !!(p.opp && p.opp.game && p.opp.game.lostThisTurn() > 0));
+    if (!lost(pick) || (pick && pick.self)) { const o = g.livingOpps().find(q => lost({ opp: q }) && playerLegal(g, { opp: q }, ctx && ctx.src)); pick = o ? { opp: o } : null; } }
   if (pick && !playerLegal(g, pick, ctx && ctx.src)) pick = null;      // hexproof (an opponent), shroud (an opponent, or yourself): not a legal choice
   // c5c34c (Infectious Curse, Game#spellCost targetIf.player): cast for less, the spell must target the enchanted player: that one
   if (!pick && ctx && ctx.src && ctx.src.zone === 'stack' && ctx.src.targetIf && ctx.src.targetIf.player) { const o = g.livingOpps().find(p => playerLegal(g, { opp: p }, ctx.src)); pick = o ? { opp: o } : who === 'target_player' && playerLegal(g, { self: true }, ctx.src) ? { self: true } : null; }
@@ -2765,6 +2769,7 @@ function discardSeats(g, e, ctx, rd) {
     case 'each_opponent': return order(g.livingOpps().map(p => p.game));
     case 'target_players': return order(((ctx.tpMulti && ctx.tpMulti.get(e)) || []).filter(p => playerLegal(g, p, ctx.src)).map(p => (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null)));   // T75: chosen on announcement, rechecked now
     case 'couldnt': return order((ctx.couldntWho || []).filter(h => rd.couldntOpps ? h !== g : true));
+    case 'countered': { const h = ctx.countered && ctx.countered.g; return h && !h.eliminated ? [h] : []; }   // e3e415 (Minamo's Meddling, read/discard.js spliced)
     case 'chosen_opp': { const p = T ? chooseOppNow(g, e, ctx) : null; return p && p.game && !p.dead ? [p.game] : []; }   // T326 day D (read/discard.js)
     case 'those': return order(attackedSeats(g, ctx).map(p => p.game));   // the players the attack was aimed at (read/discard.js: Zurzoth)
     case 'defending': { const d = ctx.evt && ctx.evt.opp; return d && d.game && !d.dead ? [d.game] : oppsFor(g, 'opp1').map(p => p.game); }
@@ -2864,6 +2869,10 @@ function discardNow(g, e, ctx, rd) {
     }
     let picks = [];
     if (rd.form === 'hand') picks = hand;
+    else if (rd.form === 'all_kind' && rd.f && rd.f.spliced) {   // e3e415 (Minamo's Meddling, read/discard.js): names of the cards spliced onto the countered spell
+      const sp = (ctx.countered && ctx.countered.obj && ctx.countered.obj.splicedWith) || [], names = new Set(sp.map(o => o && o.def && o.def.name).filter(Boolean));
+      picks = hand.filter(o => names.has(o.def.name));
+    }
     else if (rd.form === 'all_kind' && rd.f && rd.f.sacColours) {   // c5c34c (Mind Extraction, read/discard.js): the sacrificed creature's colours
       const so = ctx.sacrificed || (ctx.sacrificedAll || [])[0] || (ctx.src && ctx.src.sacrificedFor) || null, cols = so && so.def ? (so.lkiColors || so.def.colors || []) : [];
       if (!so) g.skip(cardName(ctx), 'discard: no sacrificed creature on record');
@@ -3256,8 +3265,9 @@ const OPS = {
     }
     if (rd.form === 'attached_to_target') {   // T326 (Strip Bare; read/destroy.js): the target creature's Auras and Equipment
       const atts = t => (g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(o => o.attachedTo === t && (o.def.isAura || o.def.isEquipment || rd.subs.some(x => F.hasSub(h, o, x)))));
-      const okT = o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o) && legalTarget(g, o, ctx);
-      const [t] = chosen(g, e, ctx, () => { const cs = g.bf.concat(g.foreignBf()).filter(okT); const foe = cs.filter(o => (o.home || g) !== g && atts(o).some(a => (a.home || g) !== g)); return (foe.length ? foe : cs.filter(o => atts(o).length)).slice(0, 1); });
+      const okT = o => o && o.zone === 'battlefield' && (rd.onLand ? (o.home || g).isLandObj(o) : (o.home || g).isCreature(o)) && legalTarget(g, o, ctx);
+      // (e3e415 Street Sweeper rd.onLand: a land; the AI picks one carrying an opponent's Aura, else one with no Aura of its own on it)
+      const [t] = chosen(g, e, ctx, () => { const cs = g.bf.concat(g.foreignBf()).filter(okT); if (rd.onLand) { const hit = cs.filter(o => atts(o).some(a => (a.home || g) !== g)); return (hit.length ? hit : cs.filter(o => !atts(o).some(a => (a.home || g) === g))).slice(0, 1); } const foe = cs.filter(o => (o.home || g) !== g && atts(o).some(a => (a.home || g) !== g)); return (foe.length ? foe : cs.filter(o => atts(o).length)).slice(0, 1); });
       if (ctx.announcing) return !!t;
       if (!t || !okT(t)) return false;
       const xs = atts(t); if (!xs.length) { g.note(`    nothing is attached to ${t.def.name}`); return false; }
@@ -10034,6 +10044,7 @@ const OPS = {
     const text = e.text || '';
     const rd = GA.of(e, (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || { text: ctx.abilityText || '' }, ctx.src && ctx.src.def);  if (process.env.DBG) console.log('DBGGA', rd.form, String(e.text).slice(0,40), ctx.rec && ctx.rec.a && ctx.rec.a.text && ctx.rec.a.text.slice(0,50));
     switch (rd.form) {
+      case 'sticker_put': return false;   // e3e415 (Pin Collection, read/grant_ability.js): no sticker sheet, none is put
       case 'kw_def': {   // c5c34c (Dreams of the Dead, read/grant_ability.js): the keyword and its triggers on the creature just returned
         if (ctx.announcing) return false;
         const o = [].concat(ctx.last || []).find(x => x && x.def && x.zone === 'battlefield');
@@ -10762,7 +10773,7 @@ const OPS = {
     if (rd.form === 'target') {
       // "Attach it / this Equipment to target creature [you control / an opponent controls]" (reconfigure too)
       const f = (e.target && e.target.object) || { types: ['creature'] };
-      const ff = Object.assign({}, f, { controller: null });
+      const ff = Object.assign({}, f, { controller: null }, rd.friendly ? { text: null } : {});   // (e3e415 Kjeldoran Pride: "other than enchanted creature" is the host left out below)
       const pool = rd.whose === 'you' ? g.bf : rd.whose === 'opp' ? g.foreignBf() : g.bf.concat(g.foreignBf());
       const w0 = wearer();
       const q = rd.quals || [];
@@ -10771,6 +10782,8 @@ const OPS = {
       const picks = chosen(g, e, ctx, () => {
         const c = cands.filter(o => !w0 || o !== w0.attachedTo);
         if (!c.length) return [];
+        // (e3e415 Kjeldoran Pride rd.friendly: any creature may be chosen, the AI chooses among its own)
+        if (rd.friendly) { const mine = c.filter(o => (o.home || g) === g); return mine.length ? g.pilot.chooseCreatures(g, mine, 1, 'attach', ctx).slice(0, 1) : []; }
         return rd.whose === 'you' ? g.pilot.chooseCreatures(g, c, 1, 'attach', ctx).slice(0, 1) : g.pilot.chooseEnemyTargets(g, c, 1, 'attach').slice(0, 1);
       });
       if (picks && picks.length) ctx.aimed = picks.slice();   // "…attach it to target creature you control. Untap that creature." (Galadhrim Bow: read/untap.js 'aimed')
@@ -16074,7 +16087,9 @@ function shapeOp(g, e, ctx, rdOver) {
   const fitsF = (o, f) => { if (!f) return true; const h = o.home || g, ff = Object.assign({}, f, { controller: null, all: null, other: null }); const nb = ff.nonbasic, nl = ff.nonland; delete ff.nonbasic; delete ff.nonland; return !(nb && o.def.supertypes.has('basic')) && !(nl && o.def.isLand) && F.matches(h, ff, o, src); };
   let objs;
   if (sc.k === 'target') {
-    const f = sc.filter || {};
+    let f = sc.filter || {};
+    // e3e415 (Illusion // Reality: "target spell or permanent"): a permanent of any kind (a spell on the stack is not offered here)
+    if (Array.isArray(f.types) && f.types.includes('spell') && f.types.includes('permanent')) f = Object.assign({}, f, { types: f.types.filter(t => t !== 'spell' && t !== 'permanent'), text: null });
     const legal = () => table().filter(o => o.zone === 'battlefield' && !(sc.other && o === src) && (f.controller === 'you' ? !g.isForeign(o) : f.controller === 'opp' ? g.isForeign(o) : true) && fitsF(o, f) && legalTarget(g, o, ctx));
     // e2 (read/change_type.js perOpp, Welcome to . . .): up to one for each opponent, the AI taking each one's best
     if (sc.perOpp) objs = chosen(g, e, ctx, () => { const c = legal(); return g.opps.filter(p => !p.dead).flatMap(p => { const theirs = c.filter(o => (o.home || g) === p.game); const pk = g.pilot.chooseShapeTargets ? g.pilot.chooseShapeTargets(g, theirs, 1, { harm: true, upTo: true, src, pt: sp.pt, animate: true }) : theirs.slice(0, 1); return (pk || []).filter(o => theirs.includes(o)).slice(0, 1); }); });

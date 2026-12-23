@@ -123,6 +123,7 @@ function read(e, a, def, cl) {
   // e2 (Pyxis of Pandemonium): "Each player turns face up all cards they own exiled with this artifact, then puts all permanent cards
   // among them onto the battlefield.": the turning face up is the put's own (read/play_from_zone.js 'exiled_with_perms')
   if (/^each player turns face up all cards they own exiled with this (?:artifact|enchantment|creature|permanent),?$/.test(own) && /\beach player turns face up all cards they own exiled with this (?:artifact|enchantment|creature|permanent), then puts all permanent cards among them onto the battlefield\b/.test(lc(a && a.text))) { e.rd = { key, own, words: own, form: 'by', by: 'play_from_zone' }; return e.rd; }
+  if (e.op === 'reveal' && own === "that spell's controller reveals their hand" && /^counter target spell\. that spell's controller reveals their hand, then discards each card with the same name as a card spliced onto that spell\.?$/.test(lc(a && a.text).trim())) { e.rd = { key, own, words: own, form: 'by', by: 'discard', pub: true }; return e.rd; }   // e3e415 (Minamo's Meddling): the discard reads the reveal
   if (e.rd && e.rd.key === key) return e.rd;
   if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {
     walkAbility(a, def);

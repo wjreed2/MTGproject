@@ -435,6 +435,9 @@ const READ = [
   // c5c34c (Croakid Amphibonaut): "as long as you control a stickered permanent": no player brings a sticker sheet (read/attach.js
   // sticker), no sticker is ever put: never true (filter.js 'stickered')
   [/^(?:if|as long as) you control an? stickered permanent$/, () => ({ k: 'stickered' })],
+  // e3e415 (Goblin Airbrusher): "If it's [not] an art sticker" of the sticker just placed: no sticker is ever placed here (its trigger
+  // never fires, read/trigger_state_trigger.js 'sticker'); asked anyway, no art sticker (filter.js 'sticker_art')
+  [/^if it'?s (not )?an art sticker(, instead)?$/, m => ({ k: 'sticker_art', neg: !!m[1], instead: !!m[2] })],   // (e3e415 Wee Champion: ", instead")
   [/^if you (?:don'?t|do not) control both (an? [a-z]+ permanent) and (an? [a-z]+ permanent)$/, m => ({ k: 'either', parts: [{ k: 'control', clause: m[1], neg: true }, { k: 'control', clause: m[2], neg: true }] })],
   [/^if you (?:don'?t|do not) control (.+)$/, m => (/\bthat\b|same name|for each|more .* than/.test(m[1]) ? null : { k: 'control', clause: m[1], neg: true })],
   [/^if you don'?t(?! control\b)\b/, () => ({ k: 'did', neg: true, who: 'you' })],

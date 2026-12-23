@@ -3626,6 +3626,7 @@ function evalRd(g, rd, ctx, src) {
       return undefined;
     }
     case 'your_turn': return rd.neg ? !myTurn(g) : myTurn(g);
+    case 'sticker_art': return !!rd.neg;   // e3e415 (Goblin Airbrusher, read/branch.js): no sticker is placed, so none is an art sticker
     case 'stickered': return g.bf.some(o => (o.home || g) === g && o.zone === 'battlefield' && Array.isArray(o.stickers) && o.stickers.length > 0);   // e3e415 (Big Winner)
     case 'self_new_ctl': { const o = src || (ctx && ctx.src); if (!o || o.zone !== 'battlefield' || !myTurn(g)) return undefined; const r = !!o.sick; return rd.neg ? !r : r; }   // e3e415 (Erg Raiders)
     case 'evt_by_attacking': { const ev = ctx && ctx.evt; return !!ev && (ev.records || [ev]).some(r => r && r.src && r.src.attacking && (r.amount || 0) > 0); }   // c5c34c (Glyph of Life: damage dealt by an attacking creature)

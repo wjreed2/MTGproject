@@ -26,6 +26,11 @@ function readState(rec, def) {
   const a = rec.a, tr = a.trigger, t = lc(String(a.text || '').split('\n')[0]).replace(/\([^)]*\)/g, '').trim();
   const cond = lc(tr.condition && tr.condition.text).trim().replace(/[.,]$/, '');
   if (ST.read(rec, def || { name: '' })) return ST.condRead(rec) ? { form: 'state', hear: null, condRead: true } : { unread: 'condition: ' + cond, foreign: true };
+  // e3e415 (Goblin Airbrusher, A Good Day to Pie): "Whenever you place a sticker, …" / "Whenever you put a name sticker on a creature, …":
+  // no player here brings a sticker sheet (read/put_counter.js 'sticker'), so no sticker is placed and it never fires (hear null);
+  // a data condition restating the head is read
+  { const sm = /^whenever you (place an? (?:art |name |ability )?sticker|put an? (?:art |name |ability )?sticker on (?:a creature|this [a-z]+|~)), /.exec(t);
+    if (sm && (!cond || cond.replace(/^whenever /, '') === 'you ' + sm[1])) return { form: 'sticker', hear: null, condRead: true }; }
   if (/^at end of combat\b/.test(t)) { const r = EOC.readEoc(rec); return r.unread ? { unread: r.unread, foreign: true } : Object.assign({ form: 'eoc' }, r); }
   if (/^whenever day becomes night or night becomes day, /.test(t)) {
     if (!cond || /^(?:whenever )?day becomes night or night becomes day$/.test(cond)) return { form: 'daynight', hear: 'daynight', to: null, condRead: true };

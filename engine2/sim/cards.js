@@ -159,6 +159,23 @@ function searchExileRefile(abilities) {
 // trip3 (Mishra, Claimed by Gix): the data files "Whenever you attack, … . If ~ and a creature named … are attacking, …, exile them,
 // then meld them into …" as two triggers of one event, the second headed by its "If"; one ability on one line (the drain resolves
 // first): the second becomes a branch at the end of the first (its condition the branch's)
+/** e3e415: "Threshold — … instead if there are seven or more cards in your graveyard." (a spell's own ability in the data) joined to the
+ *  spell ability before it, when every effect of it is conditioned on that and says "instead" (read/branch.js insteadOf). */
+function thresholdInsteadJoin(abilities) {
+  const out = [];
+  for (const a of abilities || []) {
+    const p = out[out.length - 1], t = String((a && a.text) || '').trim();
+    const es = (a && a.effects) || [];
+    if (a && p && a.kind === 'static' && p.kind === 'static' && /^threshold — .* instead if there are seven or more cards in your graveyard\.?$/i.test(t) && es.length && (p.effects || []).length
+      && es.every(e => e && e.condition && /^if there are seven or more cards in your graveyard\.?$/i.test(String(e.condition.text || '').trim()) && require('./read/branch').insteadOf(e))
+      && es.every(e => (p.effects || []).some(x => x && x.op === e.op))) {
+      out[out.length - 1] = Object.assign({}, p, { effects: (p.effects || []).concat(es), text: String(p.text || '').trim() + '\n' + t });
+      continue;
+    }
+    out.push(a);
+  }
+  return out;
+}
 function ifTriggerJoin(abilities, text) {
   const lines = String(text || '').split('\n').map(l => l.trim());
   const out = [];
@@ -670,6 +687,10 @@ function buildDef(entry) {
     require('./read/keyword').dropTierNames(def, row.oracle_text);   // P1b: a tiered card's mode names (Thunder, Fira, Cure) filed by the data as keywords are not keywords
     def.abilities = thisWayFight(spellDiesThisTurn(require('./read/branch').joinWhenYouDo(hoistIfYouDont(nextGainsRefile(tapOrActSplit(kwEchoDrop(lostManaCost(attachTriggerRefile(searchExileRefile(splitSpentRider(wordCmdRefile(ifTriggerJoin(face.abilities || [], row && row.oracle_text))))))))))), face), { name: def.name || (face && face.name) });   // (T326: Hans Eriksson: thisWayFight)   // (T326: Blessed Defiance: spellDiesThisTurn)   // (T342: nextGainsRefile)   // (T126: a "When you do" filed as its own trigger)
     { const RCTY = require('./read/change_type'); def.abilities = def.abilities.map(a => RCTY.lostAddition(a) || a); }
+    // e3e415 (Thermal Blast, Grizzly Fate): an instant's / sorcery's "Threshold — <the same effect> instead if there are seven or more
+    // cards in your graveyard." filed as an ability of its own: one spell ability, so the replacement follows the effect it replaces in
+    // the same list (effects.js runList: a conditioned "instead" next replaces the one before it), never both
+    if (tl && (tl.types.has('instant') || tl.types.has('sorcery'))) def.abilities = thresholdInsteadJoin(def.abilities);
     def.abilities = def.abilities.map(a => emblemWrap(a) || a).map(a => delayedGrant(a) || a).map(a => delayedInBranch(a) || a).map(a => grantHeadCond(a) || a).map(a => payXCapped(a) || a).map(a => theyReturnOwn(a) || a).map(a => topXExile(a) || a).map(a => distributeX(a) || a).map(a => unionLordScope(a) || a).map(a => amongToHand(a) || a).map(a => subOrKeyword(a) || a).map(a => lifeSetFiled(a) || a).map(a => removeThisWay(a) || a).map(a => tokenGainSplit(a) || a).map(a => lookKeepRefile(a) || a).map(a => manaDelayTail(a) || a).map(a => spellRedirectShield(a, !!(tl && (tl.types.has('instant') || tl.types.has('sorcery')))) || a);   // (T326: Mardu Charm: tokenGainSplit)   // (T326: Immard: removeThisWay)   // (T326: Shaman of Forgotten Ways: lifeSetFiled)   // (T326: Jacob Frye: subOrKeyword)   // (T326: Glacial Revelation: amongToHand)   // (T326: Cid, Timeless Artificer: unionLordScope)   // (T326: Quirion Beastcaller: distributeX)   // (T326: Umbilicus: theyReturnOwn)   // (T326: Shanna, Purifying Blade: payXCapped)   // (T326: Ral, Izzet Viceroy's emblem: grantHeadCond)   // (T326: Human Torch)   // (T269: a delayed trigger filed as a granted ability)   // (T202: an Equipment's / Aura's lost "is a <Sub> in addition to its other types")
     // e3e415 (Giant Mana Cake, Werewolf Lightning Mage: type line "Stickers"): a sticker sheet is no card of the deck and has no abilities
     // of its own (123.1, 103.2d): its text is the stickers it offers, each ability or power/toughness sticker working only once put on a

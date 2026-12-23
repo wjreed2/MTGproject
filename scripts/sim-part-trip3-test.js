@@ -9978,6 +9978,179 @@ row('Renewed Solidarity: at my end step, a copy of each token of the chosen type
   const n1 = g.bf.filter(o => o.def.name === 'Soldier').length;
   check('two Soldiers made, then two copies at the end step', n0 === 2 && n1 === 4, [n0, n1, H.log(/Renewed|copy/i, 6)]);
 });
+row('Pale Moon: this turn every player\'s nonbasic lands make {C}; basic lands unchanged', () => {
+  const H = mk({ me: ['Pale Moon', 'Island', 'Command Tower', 'Hill Giant'], op: ['Command Tower', 'Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op');
+  const ct = H.put('me:Command Tower', 'battlefield'), isl = H.put('me:Island', 'battlefield'), oct = H.put('op:Command Tower', 'battlefield');
+  H.cast('me:Pale Moon', { pool: ['U', 'U'], keepTurn: true }); H.settle();
+  check('nothing added to my pool by the spell', g.you.pool.length === 0, g.you.pool);
+  const units = (gg, o) => [...new Set(gg.sources().filter(x => x.obj === o).flatMap(x => x.units.filter(u => typeof u === 'string')).join('').split(''))].sort().join('');
+  check('my Command Tower now makes only C', units(g, ct) === 'C', units(g, ct));
+  check('the opponent\'s Command Tower too', units(go, oct) === 'C', units(go, oct));
+  check('my Island still makes U', units(g, isl) === 'U', units(g, isl));
+  check('noted', H.log(/nonbasic lands tapped for mana produce/i, 3).length > 0, H.log(/Pale Moon/i, 4));
+});
+row('Sticker wordings (Goblin Airbrusher, Tusk and Whiskers, _____ _____ _____ Trespasser, Pin Collection, Make a _____ Splash): no sticker is ever put, so nothing fires and counts are 0', () => {
+  const H = mk({ me: ['Goblin Airbrusher', 'Tusk and Whiskers', '_____ _____ _____ Trespasser', 'Pin Collection', 'Make a _____ Splash', 'Hill Giant'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  for (const n of ['Goblin Airbrusher', 'Tusk and Whiskers', '_____ _____ _____ Trespasser', 'Pin Collection', 'Make a _____ Splash', 'Hill Giant']) H.put('me:' + n, 'battlefield');
+  H.put('op:Grizzly Bears', 'battlefield'); H.settle();
+  const tw = H.ref('me:Tusk and Whiskers').o, tr = H.ref('me:_____ _____ _____ Trespasser').o;
+  const tr0 = H.pt('me:_____ _____ _____ Trespasser');
+  H.activate('me:_____ _____ _____ Trespasser', 0, { pool: ['U', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  check('Trespasser +0/+0 (no name stickers on it)', H.pt('me:_____ _____ _____ Trespasser') === tr0, [tr0, H.pt('me:_____ _____ _____ Trespasser')]);
+  H.activate('me:Tusk and Whiskers', 0, { pool: ['G', 'W', 'C', 'C'], keepTurn: true }); H.settle();
+  check('Tusk and Whiskers: a ticket, but no sticker put, so no +1/+1 counter anywhere', g.bf.every(o => !(o.counters && o.counters['+1/+1'])), g.bf.map(o => [o.def.name, o.counters]));
+  check('no Treasure from Goblin Airbrusher', !g.bf.some(o => o.def.name === 'Treasure'), g.bf.map(o => o.def.name));
+  check('Grizzly Bears untapped (Splash never fires)', !H.ref('op:Grizzly Bears').o.tapped, null);
+  check('no read gap skipped', !H.skips().some(x => /sticker/i.test(x)), H.skips());
+});
+row('Unlawful Entry: +1/+0 and flying; the sticker return never fires', () => {
+  const H = mk({ me: ['Unlawful Entry', 'Hill Giant'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const hg = H.put('me:Hill Giant', 'battlefield'); H.put('op:Grizzly Bears', 'battlefield');
+  H.cast('me:Unlawful Entry', { aim: hg, pool: ['U', 'C'], keepTurn: true }); H.settle();
+  check('Hill Giant 4/3 with flying', H.pt('me:Hill Giant') === '4/3' && H.kws('me:Hill Giant').includes('flying'), [H.pt('me:Hill Giant'), H.kws('me:Hill Giant')]);
+  check('stays in the graveyard', H.z('me', 'graveyard').includes('Unlawful Entry'), H.z('me', 'graveyard'));
+});
+row('A Good Day to Pie: taps up to two creatures (the AI: the opponent\'s); the sticker return never fires', () => {
+  const H = mk({ me: ['A Good Day to Pie', 'Hill Giant'], op: ['Grizzly Bears', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const hg = H.put('me:Hill Giant', 'battlefield'), gb = H.put('op:Grizzly Bears', 'battlefield'), go = H.put('op:Gray Ogre', 'battlefield');
+  H.cast('me:A Good Day to Pie', { pool: ['W', 'C'], keepTurn: true }); H.settle();
+  check('both opposing creatures tapped, mine not', gb.tapped && go.tapped && !hg.tapped, [gb.tapped, go.tapped, hg.tapped, H.log(/Pie|tap/i, 6)]);
+  check('stays in the graveyard', H.z('me', 'graveyard').includes('A Good Day to Pie'), H.z('me', 'graveyard'));
+});
+row('Thermal Blast: 3 damage; with threshold 5 damage instead (never both)', () => {
+  for (const gy of [0, 7]) {
+    const H = mk({ me: ['Thermal Blast', 'Island', 'Island', 'Island', 'Island', 'Island', 'Island', 'Island'], op: ['Colossal Dreadmaw'], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); for (let i = 0; i < gy; i++) H.put('me:Island', 'graveyard');
+    const cw = H.put('op:Colossal Dreadmaw', 'battlefield');
+    H.cast('me:Thermal Blast', { aim: cw, pool: ['R', 'C', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+    const dealt = H.log(/deals \d+ damage/i, 4);
+    if (gy === 0) check('no threshold: 3 damage on the 6/6', cw.zone === 'battlefield' && cw.damage === 3, [cw.zone, cw.damage, dealt, H.asked]);
+    else check('threshold: 5 damage instead (not 3 + 5): the 6/6 lives with 5', cw.zone === 'battlefield' && cw.damage === 5, [cw.zone, cw.damage, dealt, H.asked]);
+  }
+});
+row('Grizzly Fate: two Bears; with threshold four instead (never six)', () => {
+  for (const gy of [0, 7]) {
+    const H = mk({ me: ['Grizzly Fate', 'Island', 'Island', 'Island', 'Island', 'Island', 'Island', 'Island'], op: [], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); for (let i = 0; i < gy; i++) H.put('me:Island', 'graveyard');
+    H.cast('me:Grizzly Fate', { pool: ['G', 'G', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+    const n = g.bf.filter(o => o.def.name === 'Bear').length;
+    check(gy ? 'threshold: four Bears' : 'no threshold: two Bears', n === (gy ? 4 : 2), n);
+  }
+});
+row('Kjeldoran Pride: +1/+2; {2}{U}: moves to another creature (the AI: one of its own, never the opponent\'s)', () => {
+  const H = mk({ me: ['Kjeldoran Pride', 'Grizzly Bears', 'Hill Giant'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const gb = H.put('me:Grizzly Bears', 'battlefield'), hg = H.put('me:Hill Giant', 'battlefield'); H.put('op:Craw Wurm', 'battlefield');
+  const kp = H.cast('me:Kjeldoran Pride', { aim: gb, pool: ['W', 'C'], keepTurn: true }); H.settle();
+  check('on Grizzly Bears: 3/4', kp.attachedTo === gb && H.pt('me:Grizzly Bears') === '3/4', [kp.attachedTo && kp.attachedTo.def.name, H.pt('me:Grizzly Bears')]);
+  H.activate('me:Kjeldoran Pride', 0, { pool: ['U', 'C', 'C'], keepTurn: true }); H.settle();
+  check('moved to Hill Giant (4/5); the Bears back to 2/2', kp.attachedTo === hg && H.pt('me:Hill Giant') === '4/5' && H.pt('me:Grizzly Bears') === '2/2', [kp.attachedTo && kp.attachedTo.def.name, H.pt('me:Hill Giant'), H.pt('me:Grizzly Bears'), H.log(/Pride|attach/i, 5), H.asked, H.skips()]);
+});
+row('Rix Maadi Guildmage: {B}{R}: target player who lost life this turn loses 1 life (only such a player; none, no loss)', () => {
+  const H = mk({ me: ['Rix Maadi Guildmage'], op: ['Grizzly Bears'], op2: ['Hill Giant'] }, { ai: true, cards });
+  H.put('me:Rix Maadi Guildmage', 'battlefield');
+  const go = H.G('op'), g2 = H.G('op2'), l1 = go.you.life, l2 = g2.you.life;
+  H.activate('me:Rix Maadi Guildmage', 1, { pool: ['B', 'R'], keepTurn: true }); H.settle();
+  check('nobody lost life this turn: nobody loses', go.you.life === l1 && g2.you.life === l2, [go.you.life, g2.you.life]);
+  g2.loseLife(2); const m2 = g2.you.life;
+  H.activate('me:Rix Maadi Guildmage', 1, { pool: ['B', 'R'], keepTurn: true }); H.settle();
+  check('the opponent who lost life loses 1 more; the other none', g2.you.life === m2 - 1 && go.you.life === l1, [go.you.life, g2.you.life, m2]);
+});
+row('_____ _____ Rocketship: no name stickers put; attacking, +0/+0 whatever letter is chosen', () => {
+  const H = mk({ me: ['_____ _____ Rocketship', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), rs = H.put('me:_____ _____ Rocketship', 'battlefield'), hg = H.put('me:Hill Giant', 'battlefield'); H.settle();
+  hg.sick = false; rs.sick = false; let pt = null;
+  H.turn('me', { main1: () => { g.crew(rs, [hg]); }, attack: [['me:_____ _____ Rocketship', 'op']] });
+  const att = H.log(/Rocketship/i, 8);
+  check('it attacked (crewed), its trigger ran, and no read gap was skipped', att.some(x => /attack with/.test(x)) && !H.skips().some(x => /sticker|rocketship/i.test(x)), [att, H.skips()]);
+  check('no sticker on it', !(rs.stickers && rs.stickers.length), rs.stickers);
+});
+row('Hellfire: destroys all nonblack creatures, then 3 damage to me plus 1 per creature that died', () => {
+  const H = mk({ me: ['Hellfire', 'Hill Giant', 'Vampire Nighthawk'], op: ['Grizzly Bears', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant', 'battlefield'), vn = H.put('me:Vampire Nighthawk', 'battlefield'), gb = H.put('op:Grizzly Bears', 'battlefield'), og = H.put('op:Gray Ogre', 'battlefield');
+  const l0 = g.you.life;
+  H.cast('me:Hellfire', { pool: ['B', 'B', 'B', 'C', 'C'], keepTurn: true }); H.settle();
+  check('the three nonblack creatures died, the Nighthawk lives', hg.zone === 'graveyard' && gb.zone !== 'battlefield' && og.zone === 'graveyard' && vn.zone === 'battlefield', [hg.zone, gb.zone, og.zone, vn.zone]);
+  check('I took 3 + 3 = 6', g.you.life === l0 - 6, [l0, g.you.life]);
+});
+row('Street Sweeper: attacking, destroys all Auras on target land (the AI: the opponent\'s Wild Growth, never mine)', () => {
+  const H = mk({ me: ['Street Sweeper', 'Forest', 'Wild Growth'], op: ['Forest', 'Wild Growth'], op2: [] }, { ai: true, cards });
+  const ss = H.put('me:Street Sweeper', 'battlefield'), myF = H.put('me:Forest', 'battlefield'), opF = H.put('op:Forest', 'battlefield');
+  const myW = H.cast('me:Wild Growth', { aim: myF, pool: ['G'], keepTurn: true }); H.settle();
+  const opW = H.cast('op:Wild Growth', { aim: opF, pool: ['G'], keepTurn: true }); H.settle();
+  check('both Wild Growths on their Forests', myW.attachedTo === myF && opW.attachedTo === opF, [myW.attachedTo && myW.attachedTo.def.name, opW.attachedTo && opW.attachedTo.def.name]);
+  ss.sick = false;
+  H.turn('me', { attack: [['me:Street Sweeper', 'op']] });
+  check('the opponent\'s Wild Growth destroyed, mine kept', opW.zone === 'graveyard' && myW.zone === 'battlefield', [opW.zone, myW.zone, H.log(/Sweeper|destroy/i, 6)]);
+});
+// Minamo's Meddling: "Counter target spell. That spell's controller reveals their hand, then discards each card with the same name as a card spliced onto that spell." (read/discard.js spliced, read/reveal.js)
+row("Minamo's Meddling: op counters my Lava Spike with Desperate Ritual spliced on: Lava Spike countered, both Desperate Rituals in my hand discarded, Lightning Bolt kept", () => {
+  const H = mk({ me: ['Lava Spike', 'Desperate Ritual x2', 'Lightning Bolt'], op: ["Minamo's Meddling"], op2: [] }, { ai: true, cards });
+  for (const n of ['Desperate Ritual', 'Desperate Ritual', 'Lightning Bolt']) H.put('me:' + n, 'hand');
+  H.respondWith('op', "Minamo's Meddling");
+  const ls = H.cast('me:Lava Spike', { aim: 'player:op', pool: ['R', 'C', 'R'], keepTurn: true });
+  const hand = H.z('me', 'hand').sort().join(','), gy = H.z('me', 'graveyard').sort().join(',');
+  check('Spike countered, Rituals discarded, Bolt kept, op life 40', ls && ls.zone === 'graveyard' && hand === 'Lightning Bolt' && gy === 'Desperate Ritual,Desperate Ritual,Lava Spike' && H.G('op').you.life === 40, [ls && ls.zone, hand, gy, H.G('op').you.life, H.log(/Meddling|splice|discard|counter/i, 8)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row("Minamo's Meddling: op counters my plain Lava Spike (nothing spliced): my hand stays whole", () => {
+  const H = mk({ me: ['Lava Spike', 'Lightning Bolt'], op: ["Minamo's Meddling"], op2: [] }, { ai: true, cards });
+  H.put('me:Lightning Bolt', 'hand');
+  H.respondWith('op', "Minamo's Meddling");
+  const ls = H.cast('me:Lava Spike', { aim: 'player:op', pool: ['R'], keepTurn: true });
+  check('Spike countered, Bolt kept', ls && ls.zone === 'graveyard' && H.z('me', 'hand').join(',') === 'Lightning Bolt', [ls && ls.zone, H.z('me', 'hand'), H.log(/Meddling|discard|counter/i, 6)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+// Illusion // Reality: "Target spell or permanent becomes the color of your choice until end of turn." (read/choose.js by change_type; read/change_type.js chosenC pick) / "Destroy target artifact."
+row('Illusion // Reality: Illusion on op\'s Grizzly Bears: I name blue: it is blue until end of turn; green again next turn', () => {
+  const H = mk({ me: ['Illusion // Reality'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const gb = H.put('op:Grizzly Bears', 'battlefield'); const col = () => (gb.def.colors || []).join(''); const before = col();
+  H.G('me').pilot.chooseShapeTargets = (gg, c) => c.filter(o => o === gb); H.G('me').pilot.chooseColor = () => 'U';   // (the row aims at op's creature and names blue)
+  H.cast('me:Illusion // Reality', { aim: 'op:Grizzly Bears', pool: ['U'], keepTurn: true });
+  const now = col();
+  H.turn('op', {}); const later = col();
+  check('G; U; G again', before === 'G' && now === 'U' && later === 'G', [before, now, later, H.log(/Illusion|colou?r/i, 6)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Illusion // Reality: Reality destroys op\'s Juggernaut', () => {
+  const H = mk({ me: ['Illusion // Reality'], op: ['Juggernaut'], op2: [] }, { ai: true, cards });
+  const j = H.put('op:Juggernaut', 'battlefield');
+  H.cast('me:Illusion // Reality', { mode: 'back', aim: 'op:Juggernaut', pool: ['G', 'C', 'C'], keepTurn: true });
+  check('Juggernaut destroyed', j.zone === 'graveyard', [j.zone, H.log(/Reality|destroy/i, 6)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+// _____ Balls of Fire / _____ Bird Gets the Worm: "you may put a name sticker on it" (read/attach.js sticker): no player brings a sticker sheet, so none is put; the counts of its letters are 0 (read/amount.js stickerVowels)
+row('_____ Balls of Fire enters: no sticker is put, so its "whenever you put a sticker" trigger deals no damage; op stays at 40', () => {
+  const H = mk({ me: ['_____ Balls of Fire'], op: [], op2: [] }, { ai: true, cards });
+  const b = H.cast('me:_____ Balls of Fire', { pool: ['R', 'C', 'C', 'C'], keepTurn: true });
+  check('on the battlefield; op 40, op2 40, me 40', b && b.zone === 'battlefield' && H.G('op').you.life === 40 && H.G('op2').you.life === 40 && H.G('me').you.life === 40, [b && b.zone, H.G('op').you.life, H.G('op2').you.life, H.G('me').you.life, H.log(/Balls|sticker|damage/i, 6)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('_____ Bird Gets the Worm enters: no sticker is put, so I gain 0 life', () => {
+  const H = mk({ me: ['_____ Bird Gets the Worm'], op: [], op2: [] }, { ai: true, cards });
+  const b = H.cast('me:_____ Bird Gets the Worm', { pool: ['W', 'W', 'C', 'C', 'C'], keepTurn: true });
+  check('on the battlefield, flying, me 40', b && b.zone === 'battlefield' && H.kws('me:_____ Bird Gets the Worm').includes('flying') && H.G('me').you.life === 40, [b && b.zone, H.kws('me:_____ Bird Gets the Worm'), H.G('me').you.life, H.log(/Bird|sticker|life/i, 6)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+// Wee Champion: "Whenever you place a sticker, this creature gets +1/+1 until end of turn. If it's an art sticker, instead put a +1/+1 counter on this creature." (read/trigger_state_trigger.js sticker: no sticker sheet, never fires; read/branch.js sticker_art)
+row('Wee Champion: cast, then a full turn round: no sticker is ever placed, so it stays at its printed size with no counters', () => {
+  const H = mk({ me: ['Wee Champion'], op: [], op2: [] }, { ai: true, cards });
+  const w = H.cast('me:Wee Champion', { keepTurn: true }); const p0 = H.pt('me:Wee Champion');
+  H.turn('op', {}); H.turn('op2', {}); H.turn('me', {});
+  const cs = w && w.counters ? Object.values(w.counters).reduce((a, b) => a + (+b || 0), 0) : 0;
+  check('on the battlefield, 0/1 (printed) both times, no counters', w && w.zone === 'battlefield' && p0 === H.pt('me:Wee Champion') && p0 === '0/1' && cs === 0, [w && w.zone, p0, H.pt('me:Wee Champion'), w && w.def.power, w && w.counters, H.log(/Wee|sticker/i, 6)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+// Witch Engine: "{T}: Add {B}{B}{B}{B}. Target opponent gains control of this creature." (read/add_mana.js rider: read/gain_control.js give, target_opp)
+row('Witch Engine pays for my Gravedigger: {B}{B}{B}{B} made, Gravedigger cast, and an opponent now controls Witch Engine', () => {
+  const H = mk({ me: ['Witch Engine', 'Gravedigger'], op: [], op2: [] }, { ai: true, cards });
+  const w = H.put('me:Witch Engine', 'battlefield'); w.sick = false; w.enteredTurn = -5;
+  const gd = H.cast('me:Gravedigger', { pool: [], keepTurn: true });
+  const mine = H.z('me', 'battlefield'), theirs = H.z('op', 'battlefield').concat(H.z('op2', 'battlefield'));
+  check('Gravedigger mine, Witch Engine an opponent\'s (once)', gd && gd.zone === 'battlefield' && mine.includes('Gravedigger') && !mine.includes('Witch Engine') && theirs.filter(n => n === 'Witch Engine').length === 1, [gd && gd.zone, mine, theirs, H.log(/Witch|control|Gravedigger/i, 6)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });
