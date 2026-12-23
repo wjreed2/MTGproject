@@ -588,7 +588,24 @@ function classify(e, rd, w0, at, a, def) {
     } }
   // T326 (Vivien, Arkbow Ranger: "You may reveal a creature card you own from outside the game and put it into your hand"): a
   // Commander game has no cards outside the game (as read/search_library.js 'outside', Mastermind's Acquisition): never one
-  if (/^reveal an? (?:[a-z]+ (?:or [a-z]+ )?)?card you own from outside the game and put it into your hand$/.test(w)) return set('outside', {});   // (e3 Golden Wish: "an artifact or enchantment card")
+  if (/^reveal an? (?:[a-z]+ (?:or [a-z]+ )?)?card you own from outside the game and put it into your hand$/.test(w)) return set('outside', {});
+  // e3e415 (Coax from the Blind Eternities): "You may reveal an Eldrazi card you own from outside the game or choose a face-up Eldrazi card you
+  // own in exile. Put that card into your hand.": no card outside a Commander game; a face-up card of that subtype in your exile, into
+  // your hand (effects.js reveal 'exile_own_pick'; the put into hand is this reading's)
+  { const om = /^(?:you may )?reveal an? ([a-z]+) card you own from outside the game or choose a face-up \1 card you own in exile$/.exec(w);
+    const L0 = (a && a.effects) || [], nx0 = L0[L0.indexOf(e) + 1];
+    if (om && nx0 && nx0.op === 'bounce' && /^put that card into your hand\.?$/i.test(String(nx0.text || '').trim())) { claim(nx0); return set('exile_own_pick', { sub: om[1], may: /^you may /.test(w) }); } }   // (e3 Golden Wish: "an artifact or enchantment card")
+  // e3e415 (Vulcan Mind-Meld): "Target opponent looks at the top card of your library, then exiles it face down. You look at the top two
+  // cards of their library, then exile them face down. For each card exiled this way, the player who exiled it may play it for as long
+  // as it remains exiled. Mana of any type can be spent to cast spells this way.": one reading (effects.js reveal 'mind_meld'); the two
+  // exiles, the second look and the permission are this reading's
+  if (e.op === 'look_at' && /^target opponent looks at the top card of your library$/.test(w)) {
+    const L1 = (a && a.effects) || [], i1 = L1.indexOf(e), nx = L1.slice(i1 + 1, i1 + 5);
+    const at1 = String((a && a.text) || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    if (nx.length === 4 && nx[0].op === 'exile' && nx[1].op === 'look_at' && nx[2].op === 'exile' && nx[3].op === 'play_from_zone'
+      && /^target opponent looks at the top card of your library, then exiles it face down\. you look at the top two cards of their library, then exile them face down\. for each card exiled this way, the player who exiled it may play it for as long as it remains exiled\. mana of any type can be spent to cast spells this way\.?$/.test(at1)) {
+      nx.forEach(claim); return set('mind_meld', { whose: 'aim', mine: 1, theirs: 2 });
+    } }
   // e3 (Aven Soulgazer, Smoke Teller): "Look at target face-down creature": information only, nothing moves (708.6: its controller may always look)
   if (e.op === 'look_at' && /^look at target face-down creature$/.test(w)) return set('static', { what: 'face_down_look' });
   // T326 (Spy Network): "Look at target player's hand, the top card of that player's library, and any face-down creatures they control":

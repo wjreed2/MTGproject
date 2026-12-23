@@ -151,6 +151,12 @@ function read(e, a, def, cl) {
 function classify(e, rd, w0, at, def, a, own) {
   let w = w0;
   const f = (e.target && e.target.object) || {}, who = (e.target && e.target.who) || null;
+  // e3e415 (Giant Albatross): "for each creature that dealt damage to this creature this turn, destroy that creature unless its controller
+  // pays 2 life. A creature destroyed this way can't be regenerated.": each creature the dead source was dealt damage by this turn
+  // (Game hurtBy, as filter.js "that dealt damage to it this turn"), each spared if its controller pays the life (effects.js removal
+  // 'dealt_dead', unlessLife)
+  { const dm = /^(?:if you do, )?for each creature that dealt damage to this creature this turn, destroy that creature unless its controller pays (\d+) life$/.exec(w);
+    if (dm) { rd.form = 'dealt_dead'; rd.unlessLife = +dm[1]; rd.condRead = true; rd.noRegen = /\ba creature destroyed this way can'?t be regenerated\b/.test(lc(at || '')); return rd; } }
   // T326: "Destroy all lands or all creatures. Creatures destroyed this way can't be regenerated." (Catastrophe) filed as two
   // modes, each "all" of one type: the mode is the half of the sentence that names its type; the rider is the creatures' mode's
   { const om = /^destroy all ([a-z]+)s or all ([a-z]+)s\. ([a-z]+)s destroyed this way can'?t be regenerated\.?$/.exec(lc(String((a && a.text) || '')).trim());

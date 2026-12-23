@@ -7803,7 +7803,14 @@ class Game {
         // the cut is a choice (601.2f): paid in full, any target will do (Game#_castable fullCost; the person: driver castIntent)
         if (obj.payFull) continue; obj.targetIfCut = rd.cut ? { generic: rd.cut.generic, pips: rd.cut.pips.slice() } : null; }   // (set each time its cost is figured: a later cast without one clears it)
       // "…if <condition>": only when the condition can be read and holds.
-      if (rd.cond) { const r = F.condition(this, rd.cond, { src: obj }); if (r !== true) { if (r === null) this.skip(d.name, 'cost reduction condition: ' + String(rd.cond.text).slice(0, 80)); continue; } }
+      if (rd.cond) { let r = F.condition(this, rd.cond, { src: obj });
+        // e3e415 (Bite Down on Crime): "costs {2} less to cast if evidence was collected": the optional collect evidence is planned now
+        // when it can be done and the controller wants it (obj.evPlan; Game#cast collects it as the additional cost, 601.2b/f)
+        if (r !== true && rd.cond.rd && rd.cond.rd.k === 'paid' && rd.cond.rd.what === 'additional' && !rd.cond.rd.neg) {
+          const ev = (d.additional || []).map(ac => RC.additional(ac, d)).find(a => a && a.kind === 'opt_kw' && a.act === 'evidence');
+          if (ev && require('./kwaction').can(this, { act: 'evidence', n: ev.n }, obj) && (!this.pilot.wantsOptional || this.pilot.wantsOptional(this, obj, 'opt_kw', ev, 1))) { r = true; obj.evPlan = true; }
+        }
+        if (r !== true) { if (r === null) this.skip(d.name, 'cost reduction condition: ' + String(rd.cond.text).slice(0, 80)); continue; } }
       if (rd.cut && rd.cutEach) {   // "costs {G} less for each …" (read/cost.js cutEach): the symbols once per thing counted
         const k = F.quantity(this, rd.cutEach, { src: obj }, 1);
         if (k == null || !Number.isFinite(k)) { this.skip(d.name, 'cost reduction amount: ' + String(rd.cutEach.formula || (rd.cutEach.of && rd.cutEach.of.text) || '')); continue; }
@@ -7930,6 +7937,8 @@ class Game {
     // "You may spend mana as though it were mana of any color [to cast <kind> spells]" (609.4b; read/spend_any.js): after the
     // cuts, each coloured symbol may be paid with any mana ({C} too for "mana of any type")
     if (obj.zone === 'exile' && obj.stolen && obj.stolen.card && this.rules().castFrom.some(k => k.zone === 'exile_counter' && k.snowAny && k.src.zone === 'battlefield' && ((obj.stolen.card.counters || {})[k.counter] || 0) > 0)) cost.pips = cost.pips.map(p => (/^[WUBRG]+$/.test(String(p)) ? p + '~S' : p));   // c5c34c (Draugr Necromancer): mana.js '~S'
+    // e3e415 (North Star, effects.js restriction 'any_type_one'): this turn's next spell, mana of any type for its mana cost
+    if (this.anyTypeOne != null && this.anyTypeOne === (this.table ? this.table.turnId() : this.turnKey)) return SA.widen(cost, true, null, false);
     { const sa = this.spendAnyFor('cast', d, obj); if (sa) return SA.widen(cost, sa.anyType, sa.colour, sa.only); }
     return cost;
   }
@@ -8378,6 +8387,8 @@ class Game {
       } else
       cost.generic = Math.max(0, cost.generic + x * cost.x);
       if (waterX) waterN += x;   // e2 (Crashing Wave): the X is a waterbend: helpers tapped for it below
+      // e3e415 (Brisela): a "mana value N or less can't be cast" lock counts X as chosen (202.3e): the X it can pay must lift it past N
+      { const fl = this.table && this.table.mvFloor ? this.table.mvFloor(this, obj) : 0; if (fl > 0 && (d.mv || 0) + x * cost.x < fl) return null; }
     }
     // Multikicker: as many kicks as the spare mana pays for; a card that is nothing unkicked waits for one.
     let kicks = 0, kickX = 0;
@@ -9026,6 +9037,7 @@ class Game {
   }
   cast(obj, info, opts) {
     if (info.mode === 'faceup') return this.payFaceUp(info.opt);          // turning a face-down permanent up is not a spell
+    if (this.anyTypeOne != null) this.anyTypeOne = null;   // e3e415 (North Star): "for one spell this turn": this one
     if (obj && obj.zone === 'exile' && obj.xwTopSrc && (obj.exiledWith || obj.viaExiledWith) === obj.xwTopSrc) this.shareTop(obj);   // trip3 (Share the Spoils)
     // T326 batch 12 (Hedonist's Trove): a spell cast from among the cards exiled with a permanent whose permission allows one a turn
     if (obj.zone === 'exile' && obj.xwEverSrc && (obj.exiledWith || obj.viaExiledWith) === obj.xwEverSrc) { const s = obj.xwEverSrc; (s.used = s.used || {}).xwOnce = true; obj.xwEverSrc = null; }   // trip3 (Kotose)
@@ -9320,7 +9332,7 @@ class Game {
       // T246: an optional keyword-action cost (read/cost.js 'opt_kw'): done now if the controller wants and can (601.2b/h)
       if (ard.kind === 'opt_kw') {
         // (T326: a person's seat with no wantsOptional is asked yes / no with the cost's words)
-        const KA = require('./kwaction'), want = this.pilot.wantsOptional ? this.pilot.wantsOptional(this, obj, 'opt_kw', ard, 1) : this.isHuman && this.pilot.chooseMay ? (this.pilot.chooseMay(this, { src: obj }, String(ac.text || '').replace(/\s*\([^)]*\)/g, '').trim()) ? 1 : 0) : 0;
+        const KA = require('./kwaction'), want = obj.evPlan && ard.act === 'evidence' ? 1 : this.pilot.wantsOptional ? this.pilot.wantsOptional(this, obj, 'opt_kw', ard, 1) : this.isHuman && this.pilot.chooseMay ? (this.pilot.chooseMay(this, { src: obj }, String(ac.text || '').replace(/\s*\([^)]*\)/g, '').trim()) ? 1 : 0) : 0;
         if (ard.act === 'exile_gy') {   // T326 (Redemptor Dreadnought): one card from the graveyard, linked to this spell (607.2a)
           const cands = this.you.graveyard.filter(o => !ard.type || o.def.types.has(ard.type));
           const pick = want && cands.length ? ((this.pilot.chooseExileFromGraveyard ? this.pilot.chooseExileFromGraveyard(this, cands, 1) : null) || []).find(o => cands.includes(o)) || null : null;
@@ -9352,6 +9364,7 @@ class Game {
         }
         if (ard.act === 'blight') { const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && this.isCreature(o)); if (want && cands.length) { this.payBlight(obj, { n: ard.n, cands }); obj.addPaid = true; } }
         else if (want && KA.can(this, { act: 'evidence', n: ard.n }, obj) && KA.perform(this, { act: 'evidence', n: ard.n }, obj)) obj.addPaid = true;
+        obj.evPlan = false;
         continue;
       }
       if (ard.pay === 'choose_type') {   // e3 (Caller of the Hunt, read/cost.js 'choose_type'): the creature type, chosen as it is cast (601.2h)

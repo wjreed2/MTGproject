@@ -635,6 +635,9 @@ function grammar(rd, w) {
   s = s.replace(/^choose target ([a-z ]+? card) in your graveyard ([^.]+)\. return that card (to the battlefield\b[^.]*)$/, 'return target $1 $2 from your graveyard $3');
   // c5 (Infectious Rage): "When enchanted creature dies, choose a creature at random this Aura can enchant. Return this card to the
   // battlefield attached to that creature.": one at random among those it could enchant (effects.js putBack 'random')
+  // e3e415 (Traveling Plague): "that creature's controller returns this Aura from its owner's graveyard to the battlefield": under the
+  // control of the player who controlled the creature it was on, enchanting a creature that player chooses (303.4f; effects.js putBack 'evt_ctl')
+  if (/^that creature'?s controller returns this aura from its owner'?s graveyard to the battlefield$/.test(s)) { s = 'return this card from your graveyard to the battlefield'; rd.control = 'evt_ctl'; }
   if (/^choose a creature at random this aura can enchant\. return this card to the battlefield attached to that creature$/.test(s)) { s = 'return this card from your graveyard to the battlefield'; rd.attached = true; rd.attachedTo = 'random'; }
   // c5 (Oath of Ghouls): "The first player may return a creature card from their graveyard to their hand.": the upkeep's player
   // (the event's, rd.from 'that'), their own graveyard
@@ -643,6 +646,11 @@ function grammar(rd, w) {
   // return this card from your graveyard to your hand at the beginning of the next end step": the trigger's head and the gain before it
   // (their own effects) are not this return's words
   s = s.replace(/^(?:when a spell or ability an opponent controls causes you to discard this card, )?you gain \w+ life, and you (?=return this card from your graveyard to your hand at the beginning of the next end step$)/, '');
+  // e3e415 (Retriever Phoenix): "As long as this card is in your graveyard, if you would learn, you may instead return this card to the
+  // battlefield": a replacement of learn, done where learn is (effects.js rummage learnReturn), never run as its own ability
+  if (/^as long as this card is in your graveyard, if you would learn, you may instead return this card to the battlefield$/.test(s)) { s = 'you may return this card from your graveyard to the battlefield'; rd.learnRep = true; }
+  // e3e415 (Ragnarok, Divine Deliverance): "destroy target permanent and return target … card from your graveyard to the battlefield": the destroy is its own effect
+  s = s.replace(/^(?:when ~ dies, )?destroy target permanent and (?=return target [a-z ]+? card from your graveyard to the battlefield$)/, '');
   const m = SENTENCE.exec(s);
   if (!m) return 'no return sentence';
   if (m[1]) rd.may = true;

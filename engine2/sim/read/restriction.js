@@ -369,6 +369,8 @@ const LOCKS = [
   // their mana costs can't be cast". Table#cantCastWhy. A word the spec cannot read gives no lock.
   [/(?:^|\n|\. )(you|your opponents|players|each opponent|enchanted creature'?s controller) can'?t cast ((?:[a-z]+ )*?)spells\.(?:$|\n| )/i, m => castSpec(m[2], { who: m[1] })],
   [/(?:^|\n|\. )((?:[a-z]+ )*?)spells with mana value (\d+) or greater can'?t be cast\.(?:$|\n| )/i, m => castSpec(m[1], { who: 'players', mvGe: +m[2] })],
+  // e3e415 (Brisela, Voice of Nightmares): "Your opponents can't cast spells with mana value 3 or less." (X as chosen: Game#castable mvFloor)
+  [/(?:^|\n|\. )(you|your opponents|players|each opponent) can'?t cast ((?:[a-z]+ )*?)spells with mana value (\d+) or less\.(?:$|\n| )/i, m => castSpec(m[2], { who: m[1], mvLe: +m[3] })],
   // c5c34c (Aether Storm): "Creature spells can't be cast.": every player (Table#cantCastWhy)
   [/(?:^|\n|\. )((?:[a-z]+ )*?)spells can'?t be cast\.(?:$|\n| )/i, m => castSpec(m[1], { who: 'players' })],
   [/(?:^|\n|\. )((?:[a-z]+ )*?)spells with \{x\} in their mana costs can'?t be cast\.(?:$|\n| )/i, m => (l => l && Object.assign(l, { kind: 'no_cast_xcost' }))(castSpec(m[1], { who: 'players', xCost: true }))],
@@ -388,6 +390,7 @@ function castSpec(words, o) {
   }
   const who = lc(o.who), l = { kind: 'no_cast_spec', colors, types };
   if (o.mvGe) l.mvGe = o.mvGe; if (o.xCost) l.xCost = true;
+  if (o.mvLe != null) l.mvLe = o.mvLe;
   if (who === 'you') l.you = true; else if (who === 'players') l.all = true; else if (/^enchanted/.test(who)) l.enchCtl = true;
   return l;
 }
@@ -908,6 +911,9 @@ function onResolution(e, at, ot, a) {
   if (k === 'cant_attack' && /can'?t attack you/i.test(ot || t)) return { form: 'vow', maybe: true };   // only with a vow counter's condition (runtime)
   if (/^(you may |then |and )?goad (target|each|all|up to|that|it\b|them\b)/i.test(t)) return { form: 'goad' };
   if ((m = /^(players|your opponents|each opponent) can'?t cast ([a-z]+)(?: or ([a-z]+))? spells until the end of your next turn\.?$/i.exec(t))) return { form: 'cast_ban_next', types: [m[2], m[3]].filter(Boolean).map(lc), opps: !/^players/i.test(m[1]) };
+  // e3e415 (North Star): "For one spell this turn, you may spend mana as though it were mana of any type to pay that spell's mana cost." (effects.js
+  // restriction 'any_type_one': Game#anyTypeOne, the next spell this turn; its additional costs are still paid normally)
+  if (/^for one spell this turn, you may spend mana as though it were mana of any type to pay that spell'?s mana cost\.?$/i.test(t)) return { form: 'any_type_one' };
   if (extraLandN(t)) return { form: 'extra_land', n: extraLandN(t) };
   if (NO_REGEN.test(t)) return { form: 'no_regen' };
   if (NO_REGEN_TURN.test(t)) return { form: 'no_regen_turn' };
