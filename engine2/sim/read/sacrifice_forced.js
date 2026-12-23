@@ -189,7 +189,8 @@ function read(e, a, def, cl) {
     walkAbility(a, def);
     if (e.rd && e.rd.key === key) return e.rd;
   }
-  const words = (/\bsacrific/.test(own) ? own : lc(cl || own)).replace(/\.$/, '');
+  const words = (/\bsacrific/.test(own) ? own : lc(cl || own)).replace(/\.$/, '')
+    .replace(/^(sacrifice \S.*?) when that token leaves the battlefield$/, (m, x) => a && a.trigger && a.trigger.event === 'ltb' ? x : m);   // T326 (Stangg): the head at the end (read/trigger_leave.js)
   const rd = { key, own, words, form: null };
   e.rd = rd;
   classify(e, rd, words, at, def, a);

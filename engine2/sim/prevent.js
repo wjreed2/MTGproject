@@ -117,6 +117,7 @@ function fromFits(g, sh, src) {
   if (f.chosenName && !(sh.obj && sh.obj.chosenName && (src.def.name === sh.obj.chosenName || src.def.frontName === sh.obj.chosenName))) return false;   // e3 (Gideon's Intervention)
   if (f.chosenType && !(sh.obj && sh.obj.chosenType && require('./filter').hasSub(sc, src, String(sh.obj.chosenType).toLowerCase()))) return false;   // t326 (Circle of Solace)
   if (f.chosenColour && !(sh.obj && sh.obj.chosenColor && coloursOf(src).includes(sh.obj.chosenColor))) return false;
+  if (f.imprintColour && !(sh.obj && sh.obj.imprinted && sh.obj.imprinted.def && (sh.obj.imprinted.def.colors || []).some(c => coloursOf(src).includes(c)))) return false;   // T326 (Mourner's Shield)
   if (f.types && !f.types.some(t => hasType(sc, src, t))) return false;
   if (f.creature && !hasType(sc, src, 'creature')) return false;
   if (f.attacking && !src.attacking) return false;

@@ -182,6 +182,8 @@ function grantStatic(ch, rd, src, g) {
     const cp = rd.protChosenPlayer && src && src.chosenPlayer, cpName = cp ? (cp.game ? cp.game.name : cp.name) : null;
     const q = rd.protChosenPlayer ? (cpName ? 'from seat:' + cpName : null) : rd.protChosenCreatureType ? (src && src.chosenType ? 'from ' + plural(String(src.chosenType).toLowerCase()) : null) : rd.protChosenType ? (src && src.chosenCardType ? 'from ' + TYPE_PLURAL[src.chosenCardType] : null) : rd.protChoose ? (src && src.chosenColor ? 'from ' + ({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[src.chosenColor] : null) : rd.prot;
     if (q) { (ch.prot = ch.prot || []).push(q); (ch.protSrc = ch.protSrc || [])[ch.prot.length - 1] = src; }
+    // T326 (Mirror Golem, read/grant_keyword.js protImprintTypes): from each card type of the card its imprint exiled (none: nothing)
+    if (rd.protImprintTypes && src && src.imprinted && src.imprinted.def) for (const t of src.imprinted.def.types || []) { const tp = TYPE_PLURAL[t]; if (tp) { (ch.prot = ch.prot || []).push('from ' + tp); (ch.protSrc = ch.protSrc || [])[ch.prot.length - 1] = src; } }
   }
   // the number of a granted annihilator / crew / mobilize instance (Game#kwParamList)
   if (rd.n != null || rd.mobilize != null) { const kp = ch.kwParam || (ch.kwParam = {}); (kp[rd.kw] = kp[rd.kw] || []).push(rd.mobilize != null ? rd.mobilize : rd.n); }
@@ -5280,6 +5282,11 @@ class Game {
     if (rd.form === 'tapped_target') return null;   // T155: Game#enchantOk keeps the Aura's hosts to tapped ones as it is cast
     if (rd.unread) return `${nm}: ${String(r.text || 'a casting restriction').replace(/\.$/, '').slice(0, 80)} (the engine does not check this)`;
     if (rd.form === 'targets') return this.allTargetsLegal(obj) ? null : `${nm} needs a legal choice for every one of its targets`;
+    if (rd.form === 'fewer_each') {   // T326 (Even the Odds, read/restriction.js): fewer of that kind than each living opponent
+      const cnt = h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (rd.kind === 'creature' ? h.isCreature(o) : h.chars(o).types.has(rd.kind))).length, mine = cnt(this);
+      const opps = (this.opps || []).filter(p => p && !p.dead && p.game);
+      return opps.length && opps.every(p => cnt(p.game) > mine) ? null : `${nm}: you don't control fewer ${rd.kind}s than each opponent`;
+    }
     if (rd.form === 'no_named') return (this.table ? this.table.games : [this]).some(h => h.bf.some(o => o !== obj && o.zone === 'battlefield' && !o.faceDown && o.def.name === obj.def.name)) ? `${nm}: a permanent named ${obj.def.name} is on the battlefield` : null;   // e3 (Tidal Influence)
     if (rd.form === 'timing') return this.castTimingWhy({ rd: { timing: rd.timing } }, nm);
     if (rd.form === 'cond') {
@@ -9010,6 +9017,7 @@ class Game {
     if (ac.kind === 'pay_life') return this.you.life > n && !this.lifeFrozen() && !(this.table && this.table.costBanWhy(this, 'life'));
     if (ac.kind === 'tap_untapped') return this.tapCostPicks(ac, obj).length >= n;
     if (ac.kind === 'forage') return require('./kwaction').can(this, { act: 'forage' }, obj);   // T326 day A (Feed the Cycle)
+    if (ac.kind === 'exile_from_graveyard') return this.gyCostCands(RC.additional(ac, obj.def), obj).length >= n;   // T326 (Soaring Stoneglider)
     if (ac.kind === 'pay_mana') return true;          // planned with the spell's own mana (castable: lifeOr)
     return false;
   }
@@ -9020,6 +9028,7 @@ class Game {
       if (ac.kind === 'sacrifice') return Math.min(...F.select(this, ac.what || {}, obj).filter(o => o !== obj).map(o => (o.isToken ? 0 : o.isCommander ? 50 : (o.def.mv || 0) + 1)));
       if (ac.kind === 'discard') return Math.min(...this.you.hand.filter(o => o !== obj).map(o => (o.def.isLand ? (lands >= 5 ? 0 : 4) : (o.def.mv || 0) + 1)));
       if (ac.kind === 'pay_life') return (ac.n || 1) / 2;
+      if (ac.kind === 'exile_from_graveyard') return (ac.n || 1) / 2;
       if (ac.kind === 'pay_mana') { const c = parseCost(ac.mana); return c.generic + c.pips.length; }
       return 1;
     };
@@ -13840,6 +13849,9 @@ function addlGroups(d) {
     // "pay 5 life or pay {2}" (Redirect Lightning) as one cost: a choice of the two
     const lm = /^(?:as an additional cost to cast this spell, )?pay (\d+) life or pay ((?:\{[^}]+\})+)\.?$/.exec(t) || /^(?:as an additional cost to cast this spell, )?pay ((?:\{[^}]+\})+) or pay (\d+) life\.?$/.exec(t);
     if (lm) { const life = /^\d+$/.test(lm[1]) ? +lm[1] : +lm[2], mana = /^\d+$/.test(lm[1]) ? lm[2] : lm[1]; out.push([{ kind: 'pay_life', n: life, text: ac.text }, { kind: 'pay_mana', mana: mana.toUpperCase(), text: ac.text }]); continue; }
+    // T326: "exile two cards from your graveyard or pay {1}{W}" (Soaring Stoneglider): a choice of the two
+    const em = /^(?:as an additional cost to cast this spell, )?exile (a|one|two|three|four) cards? from your graveyard or pay ((?:\{[^}]+\})+)\.?$/.exec(t);
+    if (em) { out.push([{ kind: 'exile_from_graveyard', n: { a: 1, one: 1, two: 2, three: 3, four: 4 }[em[1]], what: { zone: 'graveyard', controller: 'you' }, text: `exile ${em[1]} cards from your graveyard` }, { kind: 'pay_mana', mana: em[2].toUpperCase(), text: ac.text }]); continue; }
     const shared = t && /\bor\b/.test(t) && (d.additional || []).filter(x => String(x.text || '').trim().toLowerCase() === t).length > 1;
     if (shared && byText.has(t)) { byText.get(t).push(ac); continue; }
     const g = [ac]; if (shared) byText.set(t, g); out.push(g);

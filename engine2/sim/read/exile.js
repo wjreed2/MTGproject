@@ -420,6 +420,9 @@ function classify(e, rd, w, at, def, a) {
   // beside this exile (read/bounce.js self); this step is the exile of the card that died
   { const L = a ? listOf(a.effects, []) : [];
     if (/^exile it and return this (?:enchantment|artifact|creature|permanent) to its owner'?s hand$/.test(w) && a && a.trigger && /^(?:dies|leaves_battlefield|ltb)$/.test(String(a.trigger.event || '')) && L.some(x => x !== e && x.op === 'bounce')) w = 'exile it'; }
+  // T326 (Bogardan Phoenix): "exile it if it had a death counter on it" filed under the branch of that condition (read/branch.js counters
+  // had): the branch decides it; this step is "exile it"
+  if (/^exile it if it had an? [a-z+\/0-9-]+ counter on it$/.test(w) && f.or_self && from === 'graveyard') w = 'exile it';
   if (/^(?:you may )?exile (?:it|that card|that creature)(?: from (?:your|its owner'?s|their) graveyard)?$/.test(w) && from !== 'library' && from !== 'hand' && from !== 'stack') {
     if (f.or_self) return set('it', { it: 'self', alsoBattlefield: true });
     // T189: a trigger about this permanent alone ("When this permanent is put into a graveyard from the battlefield, exile it"):
@@ -522,6 +525,8 @@ function classify(e, rd, w, at, def, a) {
       const n = rd.n || (nm ? num(nm[1]) : nn ? num(nn[1]) : 1);
       // T323: "target creatures from the battlefield and/or creature cards from graveyards" (Angel of Serenity): each target is
       // a creature on the battlefield or a creature card in a graveyard (rd.bfToo; before, only graveyards were looked at)
+      // (T326 Mirror Golem: "Imprint — When this creature enters, you may exile target card from a graveyard": the card is remembered, src.imprinted)
+      if (/^imprint \u2014 when (?:~|this [a-z]+) enters, you may exile target card from a graveyard\b/.test(lc(String((a && a.text) || '')).trim())) rd.imprint = true;
       return set('gy_target', Object.assign({ gy, n: n || 1, nX: !!(nm && nm[1] === 'x') || !!(nn && nn[1] === 'x'), anyNumber: /\bany number of target\b/.test(w) }, /\bup to that many target\b/.test(w) ? { thatMany: true } : {}, lastSubOf(w, f), /\btarget [a-z ]*cards? with mana value x from\b/.test(w) && !/\bmana value x\b/.test(lc((f && f.text) || '')) ? { mvX: true } : {}, (/\btarget [a-z ]*creatures? from the battlefield and\/or creature cards? from graveyards\b/.test(w) || /\btarget creature from the battlefield or creature card from a graveyard\b/.test(w)) ? { bfToo: true } : {}));
     } }
 
@@ -832,7 +837,7 @@ function classify(e, rd, w, at, def, a) {
   // T326 (Tetravus): "you may exile any number of tokens created with this creature": the tokens this source made in its stint on the
   // battlefield (effects.js exile 'src_tokens_any', o.madeBySrc), as many as its controller chooses (ctx.amount for "that many")
   if (/^you may exile any number of tokens created with (?:this creature|~)$/.test(w)) return set('src_tokens_any', { may: true });
-  if (/^exile (?:those|the) tokens?(?: when .+ leaves the battlefield)?$/.test(w) && a && a.trigger && a.trigger.event === 'ltb' && def && (def.abilities || []).some(x => x && x.trigger && x.trigger.event === 'etb' && (x.effects || []).some(y => y && (y.op === 'create_token' || (y.op === 'copy_permanent' && /\bcreate an? token\b/i.test((y.text || '') + ' ' + (x.text || ''))))))) return set('src_tokens');
+  if (/^exile (?:those|the|that) tokens?(?: when .+ leaves the battlefield)?$/.test(w) && a && a.trigger && a.trigger.event === 'ltb' && def && (def.abilities || []).some(x => x && x.trigger && x.trigger.event === 'etb' && (x.effects || []).some(y => y && (y.op === 'create_token' || (y.op === 'copy_permanent' && /\bcreate an? token\b/i.test((y.text || '') + ' ' + (x.text || ''))))))) return set('src_tokens');
   // T326 (Zuko, Conflicted): "Exile Zuko, then return him to the battlefield under an opponent's control": this permanent, back on an
   // opponent's battlefield (effects.js exile 'self_to_opp'; its gain_control is this reading's, read/gain_control.js)
   { const nm = lc((def && def.name) || '').split(' // ')[0], sh = nm.split(',')[0], esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

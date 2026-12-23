@@ -97,6 +97,7 @@ function protQuality(words) {
   // permanent entered (Game#_entered, obj.chosenCardType)
   if (/^(?:from )?the card type of your choice$/.test(w)) return { protChoose: 'type' };
   if (/^(?:from )?(?:the )?chosen card type$/.test(w)) return { protChosenType: true };
+  if (/^(?:from )?each of the exiled card'?s card types$/.test(w)) return { protImprintTypes: true };   // T326 (Mirror Golem): the card its imprint exiled (game.js: src.imprinted)
   // read as the ability resolves, from what it refers to: "each of that creature's colors" (Éowyn, Fearless Knight),
   // "each of that spell's colors" (Opal Titan): `protRef`; "the color of its controller's choice" (Wishmonger): the
   // controller of the creature chooses (`chooser`)

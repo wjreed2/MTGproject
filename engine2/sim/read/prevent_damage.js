@@ -94,6 +94,7 @@ function readFrom(s) {
   if (s === 'source with the chosen name') return { chosenName: true };
   if (s === 'creature of the chosen type') return { types: ['creature'], chosenType: true };   // t326 (Circle of Solace): the creature type its permanent chose (prevent.js fromFits)   // e3 (Gideon's Intervention): the name its permanent chose (prevent.js fromFits)
   if (s === 'source of your choice of the chosen color') return { chosen: true, chosenColour: true };
+  if (s === 'source of your choice that shares a color with the exiled card') return { chosen: true, imprintColour: true };   // T326 (Mourner's Shield): a colour of the card its imprint exiled (prevent.js fromFits)
   if ((m = new RegExp('^((?:' + COLRE + ')(?:(?:,? and/or |,? or |, |,? and )(?:' + COLRE + '))*) source( of your choice)?$').exec(s))) return Object.assign({ colours: colours(m[1]) }, m[2] ? { chosen: true } : {});
   if ((m = /^(artifact|creature|land|enchantment|instant or sorcery) source( of your choice)?$/.exec(s))) return Object.assign({ types: m[1].split(' or ') }, m[2] ? { chosen: true } : {});
   if (s === 'artifact' || s === 'artifacts') return { types: ['artifact'] };   // (e3e415 Martyrs of Korlis: "by artifacts")
@@ -110,7 +111,8 @@ function readFrom(s) {
   // (T326 Old Fat Spider Can't See Me: "up to one target creature": none chosen, nothing prevented)
   if (s === 'x target creatures') return { target: true, what: 'creature', adj: [], xN: true };   // e3 (Serene Sunset): X of them, one shield each (effects.js)
   if (s === 'one or two target creatures') return { target: true, what: 'creature', adj: [], xN: true, nMax: 2 };   // e3 (Soul Parry): up to two of them, one shield each
-  if (s === 'target creature you control') return { target: true, what: 'creature', adj: [], ctl: 'you' };   // e3 (Kry Shield): your own creature (effects.js f.ctl)
+  if (s === 'target creature you control') return { target: true, what: 'creature', adj: [], ctl: 'you' };
+  if (s === 'another target creature') return { target: true, what: 'creature', adj: [], other: true };   // T326 (Falling Timber kicked): the spell's second target (e.target.object.other)   // e3 (Kry Shield): your own creature (effects.js f.ctl)
   if ((m = /^(up to one )?target (.+?)$/.exec(s))) { const tw = tgtWords(m[2]); if (tw && (tw.noun === 'creature' || tw.noun === 'permanent')) return Object.assign({ target: true, what: tw.noun, adj: tw.adj }, m[1] ? { upTo: true } : {}); return undefined; }
   if (s === 'that creature') return { that: true };
   if (s === 'creature of your choice') return { chosen: true, creature: true };
