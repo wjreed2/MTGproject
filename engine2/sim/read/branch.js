@@ -532,8 +532,8 @@ const READ = [
   // e3e415 (Common Cause: "Nonartifact creatures get +2/+2 as long as they all share a color."): every creature the static names shares one
   // colour (filter.js evalRd all_share_col reads the subject from the ability's own "<kind> creatures get")
   [/^as long as they all share a colou?r$/, () => ({ k: 'all_share_col' })],
-  // e3e415 (Fasting: "Then destroy this enchantment if it has five or more hunger counters on it", read/destroy.js names the permanent): its own counters
-  [/^if this (?:enchantment|artifact|creature|permanent|land) has (\w+) or more ([a-z+\/0-9-]+) counters on it$/, m => (num(m[1]) == null ? null : { k: 'counters', who: 'self', kind: m[2], cmp: '>=', n: num(m[1]) })],
+  // e3e415 (Fasting: "Then destroy this enchantment if it has five or more hunger counters on it", read/destroy.js names the permanent): its own counters (never one an older WORDS pattern reads: Bloodchief Ascension)
+  [/^if this (?:enchantment|artifact|creature|permanent|land) has (\w+) or more ([a-z+\/0-9-]+) counters on it$/, (m, t, raw) => (oldWords(raw) || num(m[1]) == null ? null : { k: 'counters', who: 'self', kind: m[2], cmp: '>=', n: num(m[1]) })],
   // e3e415 (Goblin Rock Sled: "doesn't untap during your untap step if it attacked during your last turn"): the source attacked during its
   // controller's latest turn before this one (filter.js evalRd atk_last; Game#combatPhase o.attackSeqs)
   [/^if (?:it|this creature|~) attacked during your last turn$/, () => ({ k: 'atk_last' })],
