@@ -626,6 +626,7 @@ class Table {
       if (l.kind === 'no_cast_attacked' && s !== g && this.active === g && g.attackedThisTurn) return `${o.def.name}: you attacked with a creature this turn, so you can't cast spells`;   // T326 (Angelic Arbiter)
       if (l.kind === 'no_cast_attacked_you' && s !== g && this.active === g && s.attackedByTurn && s.attackedByTurn[g.seat] === g.turnSeq) return `${o.def.name}: you attacked ${s.name} this turn, so you can't cast spells`;   // T264 (Sandswirl Wanderglyph)
       if (l.kind === 'no_cast_recent_colour' && this.lastCast && this.lastCast.key === this.turnId() && (d.colors || []).some(c => this.lastCast.colors.includes(c))) return `${o.def.name}: it shares a color with the spell most recently cast this turn`;   // T326 (Mana Maze)
+      if (l.kind === 'no_play_most' && l.types.some(t => (d.types && d.types.has(t)) || (t === 'creature' && d.isCreature)) && g.mostPermsLocks().some(x => x.o === o)) return `${o.def.name}: you control more permanents than each other player, so you can't cast artifact, creature, or enchantment spells`;   // t326 (Damping Engine)
       if (l.kind === 'no_cast_more' && s !== g) { const n = (h, t) => h.bf.filter(x => !x.phasedOut && (t === 'creature' ? h.isCreature(x) : x.def.types.has(t))).length; const t = l.types.find(t => (t === 'creature' ? d.isCreature || d.types.has('creature') : d.types.has(t)) && n(g, t) > n(s, t)); if (t) return `${o.def.name}: you control more ${t}s than ${s.name}, so you can't cast ${t} spells`; }   // T326 (Ward of Bones)
       if (l.kind === 'own_turn' && this.active && this.active !== g) return `${o.def.name}: you can cast spells only during your own turn`;   // T150 (Dosan, City of Solitude)
       if (l.kind === 'mv_lands' && typesOk(d, l.types) && (d.mv || 0) > g.bf.filter(x => x.def && x.def.isLand).length) return `${o.def.name}: you can't cast noncreature spells with mana value greater than the number of lands you control`;   // T93
@@ -1172,7 +1173,7 @@ class Table {
           const top = this.stack[this.stack.length - 1];
           v.note(top ? `responds to ${top.g === v ? 'their own' : top.g.name + "'s"} ${top.kind === 'spell' ? top.obj.def.name : top.label + (top.trigger ? ' trigger' : ' ability')}:`
             : this.step === 'attackers' ? `after ${this.active.name} declares attackers:` : this.step === 'blockers' ? 'after blockers are declared:' : this.step === 'end' ? `at the end of ${this.active === v ? 'their own' : this.active.name + "'s"} turn:` : 'at instant speed:');
-          if (act.rec) v.activate(act.obj, act.rec, act.info); else v.cast(act.obj, act.info, { target: act.target || null, aim: act.aim || null });
+          if (act.rec && act.hand) v.activateFromHand(act.obj, act.rec, act.info); else if (act.rec) v.activate(act.obj, act.rec, act.info); else v.cast(act.obj, act.info, { target: act.target || null, aim: act.aim || null });
           this.holder = v; acted = true;
           break;
         }

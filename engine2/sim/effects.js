@@ -889,6 +889,7 @@ function copyGains(g, t, gains) {
   if (gains.haste) { g.addMod(t, { kw: 'haste' }); g.note(`    ${t.def.name} gains haste`); }
   if (gains.sacEnd) {
     const at = t.bfEntries || 0;
+    t.endSac = true;   // the pilot may spend a token that is sacrificed at the end step anyway
     later(g, { src: t }, gains.sacEnd === 'yours' ? 'yourEnd' : 'end', () => { if (t.zone === 'battlefield' && (t.bfEntries || 0) === at && !t.neutered) (t.home || g).sacrifice(t); });
   }
 }
@@ -1682,6 +1683,56 @@ function aimKinds(e) {
 const anyWords = k => /\bany (?:other )?target\b|\btarget (?:creature|player|opponent|planeswalker|battle)(?:,? or )/i.test(String(k.text || '') + ' ' + String((k.target && k.target.object && k.target.object.text) || '') + (k.target && k.target.who === 'any' && !k.target.object ? ' any target' : ''));
 /** Players the controller `ig` of a spell may target with it: living, and (an opponent) without hexproof. */
 function playerCands(ig, k) { return ig.table.games.filter(h => !h.eliminated && (h === ig ? k.players === 'all' && !h.playerShroud() : !h.playerHexproof(ig))).map(h => ({ player: h })); }
+/** t326 (Red Herring): what it may be exchanged with: g's permanents (itself excepted) and g's spells on the stack (not copies) */
+function herringCands(g, me) {
+  const T = g.table, spells = T ? T.stack.filter(it => it.kind === 'spell' && it.g === g && !it.copy && it.obj && it.obj.zone === 'stack' && it.obj !== me).map(it => it.obj) : [];
+  return g.bf.filter(o => o !== me && !o.phasedOut).concat(spells);
+}
+/** t326 (Red Herring): the AI's exchange: the permanent or spell of its own an opponent's spell or ability aims at that matters most, else null */
+function herringAimed(g, me) {
+  const T = g.table; if (!T) return null;
+  const cands = herringCands(g, me); let best = null, bv = -1;
+  for (const it of T.stack) { if (it.g === g || !it.ctx || !it.ctx.picked) continue;
+    for (const [, xs] of it.ctx.picked) for (const x of xs || []) if (x && cands.includes(x)) { const v = (x.isCommander ? 20 : 0) + (x.def.mv || 0) + (x.zone === 'stack' ? 1 : 0); if (v > bv) { bv = v; best = x; } } }
+  return best;
+}
+/** t326 (Red Herring): "Exchange ~ from your hand with a permanent you control on the battlefield or a spell you control on the stack.
+ *  If that permanent or spell was the target of a spell or ability, change that target to ~." (701.12: both must be where they were;
+ *  ~ takes the other's place, a permanent on the battlefield or a spell on the stack, not cast; a target moves to it when ~ is a legal
+ *  target for it) */
+function herringSwap(g, ctx) {
+  const me = ctx.src, T = g.table;
+  if (!me || me.zone !== 'hand' || !g.you.hand.includes(me)) { g.note(`    ${me ? me.def.name : 'it'} is no longer in hand: no exchange`); return false; }
+  const cands = herringCands(g, me); if (!cands.length) return false;
+  let pick = ctx.herringPick && cands.includes(ctx.herringPick) ? ctx.herringPick : null;
+  if (!pick && g.isHuman && g.pilot.chooseCards) pick = (g.pilot.chooseCards(g, cands.slice(), 1, 'exchange', 'choose a permanent or spell of yours to exchange with ' + me.def.name) || [])[0] || null;
+  if (!pick) pick = herringAimed(g, me) || cands.slice().sort((p, q) => (q.def.mv || 0) - (p.def.mv || 0))[0];
+  if (!cands.includes(pick)) return false;
+  // the targets aimed at it now, kept to move to ~ once it is there
+  const aimed = []; if (T) for (const it of T.stack) if (it.ctx && it.ctx.picked) for (const [k, xs] of it.ctx.picked) if ((xs || []).includes(pick)) aimed.push({ it, k });
+  if (pick.zone === 'stack') {
+    const i = T.stack.findIndex(it => it.kind === 'spell' && it.obj === pick); if (i < 0) return false;
+    T.stack.splice(i, 1); (pick.home || g).move(pick, 'hand');
+    g.move(me, 'stack'); const sctx = { src: me, spell: true }, info = {};
+    T.stack.splice(i, 0, { kind: 'spell', g, obj: me, info, effs: [], ctx: sctx, aim: null, resolve: () => g._resolveSpell(me, info, sctx) });
+    g.note(`    ${me.def.name} takes ${pick.def.name}'s place on the stack; ${pick.def.name} returns to hand`);
+  } else {
+    (pick.home || g).move(pick, 'hand'); g.move(me, 'battlefield');
+    g.note(`    ${me.def.name} takes ${pick.def.name}'s place on the battlefield; ${pick.def.name} returns to hand`);
+  }
+  for (const { it, k } of aimed) {
+    const xs = it.ctx.picked.get(k) || [], so = stackObj(it), f = Object.assign({}, (k.target && k.target.object) || {}, { text: null, controller: null });
+    const ok = me.zone === 'battlefield' ? legalTarget(it.g, me) && F.matches(it.g, Object.assign({}, f, { zone: null }), me, so) : !!(k.target && /\bspell\b/i.test(String(k.target.object && (k.target.object.text || '') || '') + ' ' + String(k.text || '')) || ((k.target.object || {}).zone === 'stack'));
+    if (!ok) { g.note(`    ${so ? so.def.name : 'it'}: ${me.def.name} is not a legal target for it; its target is gone`); continue; }
+    it.ctx.picked.set(k, xs.map(x => (x === pick ? me : x))); (it.ctx.pickMoves = it.ctx.pickMoves || new Map()).set(me, me.moves || 0);
+    { const ap = it.ctx.anyPick && it.ctx.anyPick.get(k); if (ap && ap.obj === pick) it.ctx.anyPick.set(k, Object.assign({}, ap, { obj: me })); }   // ("any target": its pick too)
+    if (it.ctx.auraPick && it.ctx.auraPick.host === pick) it.ctx.auraPick = Object.assign({}, it.ctx.auraPick, { host: me });
+    if (it.aim === pick) it.aim = me; if (it.ctx.aim === pick) it.ctx.aim = me;
+    g.note(`    ${so ? so.def.name : 'it'} now targets ${me.def.name}`);
+  }
+  if (T) T.crossDirty = true; g.dirty();
+  return true;
+}
 /** Each target of the stack item that could change: { k, was, cands } (cands: other legal targets for that spell). */
 function retargetAims(g, it) {
   const c = it.ctx || {}, ig = it.g, T = g.table, out = [];
@@ -3898,6 +3949,7 @@ const OPS = {
     const rd = rdP20(e, ctx);
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'bounce: ' + rd.unread); }
     if (rd.form === 'by') return false;                                     // another part's code does it (Hellkite Courser: play_from_zone)
+    if (rd.form === 'herring') { if (ctx.announcing) return false; return herringSwap(g, ctx); }   // t326 (Red Herring)
     if (rd.form === 'xw_named') {   // e3 (Search the City, read/bounce.js): one card exiled with this permanent, named as the card just played, to its owner's hand
       if (ctx.announcing) return false;
       const pl = ctx.evt && ctx.evt.obj, src = ctx.src; if (!pl || !src) return false;
@@ -26439,4 +26491,4 @@ function gambitSwap(g, ctx, to, n) {
     return r;
   };
 }
-module.exports = { stackActs, mirrorPick, otherOppAimsOf, castFreeNow, copiableOf, handCountKey, targetCount, aimKindsOf: aimKinds, laterChosenText: t => LATER_CHOSEN.test(String(t || '')), laterNextText: t => LATER_NEXT.test(String(t || '')), pileSplit, pileValue, rollDiceN, carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, copyStackAbility, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp };
+module.exports = { stackActs, herringAimed, mirrorPick, otherOppAimsOf, castFreeNow, copiableOf, handCountKey, targetCount, aimKindsOf: aimKinds, laterChosenText: t => LATER_CHOSEN.test(String(t || '')), laterNextText: t => LATER_NEXT.test(String(t || '')), pileSplit, pileValue, rollDiceN, carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, copyStackAbility, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp };
