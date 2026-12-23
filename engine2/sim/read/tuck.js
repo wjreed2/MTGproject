@@ -27,7 +27,7 @@ const { lc, num, assign, listOf } = require('./clauses');
 const VERB = /\blibrar(?:y|ies)\b|\bon the bottom\b|\bon top\b/;
 const NTH = { second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7 };
 
-function read(e, a, def, cl) {
+function read0(e, a, def, cl) {
   if (!e || e.op !== 'tuck') return null;
   { const ga = require('./clauses').grantedAbility(e, a); if (ga) { a = ga; cl = undefined; } }   // T326 (Duelist's Flame): a granted quoted ability's own
   const own = lc(e.text).replace(/\.$/, '');
@@ -506,4 +506,14 @@ function qualifierUnread(f, words) {
   return bad.length ? f.text : null;
 }
 
+// c5 (Void Stalker): "Put this creature and target creature on top of their owners' libraries, then those players shuffle their
+// libraries": both go into their owners' libraries shuffled (the top, then a shuffle, is the same); the shuffle sentence restates it
+const VOID_STALKER = /^\{[^}]+\}(?:\{[^}]+\})*, \{t\}: put this creature and target creature on top of their owners'? libraries, then those players shuffle their libraries\.?$/;
+function read(e, a, def, cl) {
+  const vs = a && VOID_STALKER.test(lc(a.text || '').trim());
+  if (vs && /^then those players shuffle their libraries\.?$/.test(lc(e && e.text).trim())) { const r = { key: 'by:tuck', own: lc(e.text), words: lc(e.text), form: 'by', by: 'tuck' }; e.rd = r; return r; }
+  const rd = read0(e, a, def, cl);
+  if (vs && rd && rd.form === 'permanent' && (rd.pos === 'top' || rd.pos === 'shuffle')) { rd.pos = 'shuffle'; rd.andSrc = true; }
+  return rd;
+}
 module.exports = { qualifierUnread, parse, read, VERB };

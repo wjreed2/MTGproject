@@ -607,6 +607,10 @@ function readWords(s, e, a, kind, def) {
   if (/^return an? [a-z]+ card from your graveyard to your hand for each card revealed this way$/.test(s) && sub.length === 1 && sub0.op === 'return_from_gy'
     && a && (a.effects || []).some(x => x && x.op === 'reveal' && x !== e) && e.n && e.n.of && /^revealed this way$/i.test(String(e.n.of.text || '').trim())
     && (() => { let r = null; try { r = require('./amount').read(e.n); } catch (_) { r = null; } return !!(r && !r.unread); })()) return { form: 'count' };
+  // c5 (Rite of Ascension): "for each opponent you attacked this turn, create a tapped and attacking … token": the token once for each
+  // opponent attacked (read/amount.js count 'players')
+  if (/^for each opponent you attacked this turn, create an? tapped and attacking [^.]+ tokens? with haste$/.test(s) && sub.length === 1 && sub0.op === 'create_token' && e.n
+    && (() => { let r = null; try { r = require('./amount').read(e.n); } catch (_) { r = null; } return !!(r && !r.unread); })()) return { form: 'count' };
   // e2 (Lich's Mastery): "Whenever you lose life, for each 1 life you lost, exile a permanent you control or a card from your hand or
   // graveyard": the exile once for each life the event lost (read/amount.js evtDmg)
   if (/^for each 1 life you lost, exile a permanent you control or a card from your hand or graveyard$/.test(s) && sub.length === 1 && sub0.op === 'exile' && e.n

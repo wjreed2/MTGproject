@@ -44,7 +44,8 @@ const AIMS = { you: 'you', 'a creature': 'creature', 'a creature you control': '
   'one or more creatures you control': 'creature_you', 'a creature or player': ['creature', 'player'], 'you or a creature you control': ['you', 'creature_you'], 'you or a permanent you control': ['you', 'permanent_you'],
   'a creature or planeswalker you control': ['creature_you', 'planeswalker'], 'one or more permanents you control': 'permanent_you', 'you or a permanent you control': ['you', 'permanent_you'],
   'an artifact or creature you control': ['artifact_you', 'creature_you'], 'this creature': 'self', 'a land you control': 'land_you', 'a creature you control or you': ['creature_you', 'you'], 'an enchantment': 'enchantment' };   // (trip3 Vigilant Martyr: 'an enchantment')
-const PER = { 'card in your graveyard': 'gy_you', 'artifact you control': 'artifacts_you', 'creature you control': 'creatures_you', 'basic land type among lands you control': 'domain' };
+// c5 (Scent of Brine): 'card revealed this way' = the reveal step before it (effects.js counterTax ctx.revealedWay)
+const PER = { 'card revealed this way': 'revealed', 'card in your graveyard': 'gy_you', 'artifact you control': 'artifacts_you', 'creature you control': 'creatures_you', 'basic land type among lands you control': 'domain' };
 
 function read(e, a, def, cl) {
   if (!e || e.op !== 'counter_spell') return null;
@@ -256,6 +257,7 @@ function classify(e, rd, w0, a) {
       else if (/^its mana value is less than or equal to the greatest mana value among permanents you control$/.test(t)) rd.onlyIf = { mvLeBest: true };
       else if (/^it shares a colou?r with a creature you control$/.test(t)) rd.onlyIf = { shareYourCreature: true };
       else if (/^it was kicked$/.test(t)) rd.onlyIf = { kicked: true };   // e3 (Ertai's Trickery: effects.js onlyIfWhy)   // trip3 (Jaded Response: effects.js onlyIfWhy)
+      else if (/^no mana was spent to cast it$/.test(t)) rd.onlyIf = { noMana: true };   // c5 (Nix: effects.js onlyIfWhy, Game#cast obj.manaSpent)
       else return unread('if ' + t);
       if (lc(e.condition && e.condition.text).trim().replace(/[.,]$/, '') === 'if ' + t) rd.condRead = true;   // T326 batch 11: the data's condition is this check (runList leaves it to onlyIf)
       rest = rest.slice(0, c.index);

@@ -56,6 +56,9 @@ function classify(e, rd, w0, at, a, def) {
   const cond = lc(e.condition && e.condition.text);
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
+  // c5 (Ignorant Bliss): "Exile all cards from your hand face down. At the beginning of the next end step, return those cards to your hand,
+  // then draw a card.": the cards that exile took (runList defers this effect and the draw to the next end step: Synthetic Destiny's)
+  if (e.zone_from === 'exile' && /^at the beginning of the next end step, return those cards to your hand$/.test(w) && /\bexile all cards from your hand face down\b/.test(at) && /\breturn those cards to your hand, then draw a card\b/.test(at)) return set('exiled');
   // c5c34c (Portent of Calamity): "Then put the rest of the exiled cards into your hand.": the cards its per-type exile took that are
   // still in exile (the one cast is gone; effects.js bounce 'exiled_rest')
   if (/^(?:then )?put the rest of the exiled cards into your hand$/.test(w) && /\bfor each card type, you may exile a card of that type from among them\b/.test(at)) return set('exiled_rest');

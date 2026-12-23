@@ -242,6 +242,7 @@ function readThen(r) {
   // T326 (Acolyte's Reward): "If damage is prevented this way, ~ deals that much damage to any target": the spell's second
   // target, chosen as it is cast (effects.js prevent_damage sh.aimTo; prevent.js rider)
   if (/^if damage is prevented this way, ~ deals that much damage to any target$/.test(r)) return { k: 'damage_aim' };
+  if (/^if damage is prevented this way, (?:~|this creature) deals that much damage to target player or planeswalker$/.test(r)) return { k: 'damage_aim', pp: true };   // c5 (Vengeful Archon: a player or planeswalker)
   // T326 (Judgment of Alexander): "Whenever damage from a creature is prevented this way, each commander creature you control deals damage
   // equal to its power to that creature": a reflexive trigger (603.12) each time, for a creature source only (prevent.js rider)
   if (/^whenever damage from a creature is prevented this way, each commander creature you control deals damage equal to its power to that creature$/.test(r)) return { k: 'cmd_strike', reflex: true };
