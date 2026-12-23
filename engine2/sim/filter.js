@@ -40,6 +40,8 @@ function interpretText(text) {
   // trip3 (Fire Nation Salvagers: "… deal combat damage to a player, put target creature or Vehicle card from that player's graveyard onto
   // the battlefield under your control"): "that player" is the one dealt damage, an opponent: a card in another player's graveyard
   eat(/\s*from that player'?s graveyard$/g, (g, o, src) => o.zone === 'graveyard' && (o.owner || o.home || g) !== ((src && src.home) || g));
+  // t326 (Psychic Theft): "an instant or sorcery card you choose from it" (the revealed hand: the exile's form 'hand' takes the zone; the chooser is rd.chooser)
+  eat(/\s+you choose from it$/g, () => true);
   eat(/,? controlled by defending player$/g, (g, o, src, ref) => { const d = defendingGame(g, src, ref); return !!d && d !== 'many' && (o.home || g) === d; });
   // trip3 (Slitherwisp): "another spell that has flash": read as "with flash" (a single keyword the card has)
   rest = rest.replace(/\bthat has (flash|flying|haste|trample|vigilance|lifelink|deathtouch|menace|reach|first strike|double strike|cycling|convoke)$/, 'with $1');
@@ -151,6 +153,10 @@ function interpretText(text) {
       if (hm) { const k = hm[1]; eat(/(?:\bthat (?:has|have)|^\s*has) (?:a|an|one or more) [a-z0-9+\/-]+ counters? on (?:it|them)\b/g, (g, o) => k === 'counter' ? !!o.counters && Object.values(o.counters).some(v => v > 0) : ((o.counters || {})[k] || 0) > 0); } }
     // P13c: "all other creatures that share a color with it" (Spreading Plague): with the event's object (603.10a: as it last was)
     eat(/\bthat shares? a colou?r with (?:it|that creature)\b/g, (g, o, src, ref) => { const r = ref || src; if (!r || o === r) return false; const rc = (r.def.colors || []); return colsOf(g, o).some(c => rc.includes(c)); });
+    // t326 (Crown of Convergence): "creatures you control that share a color with the top card of your library": the source's
+    // controller's library top, its printed colours (a colourless card shares none)
+    eat(/(?:\bthat )?\bshares? a colou?r with the top card of your library\b/g, (g, o, src) => { const h = (src && src.home) || g, top = h.you.library[0]; if (!top) return false;
+      const tc = (top.def.colors || []).filter(c => 'WUBRG'.includes(c)); return colsOf(g, o).some(c => tc.includes(c)); });
     // "Creatures that share a color / a creature type with equipped creature" (Konda's Banner): the source's host, as it is now
     // (itself too: it shares its own colours and types). A changeling has every creature type (702.73a).
     eat(/(?:\bthat )?\bshares? a colou?r with (?:equipped|enchanted) creature\b/g, (g, o, src) => { const h = src && src.attachedTo; if (!h || h.zone !== 'battlefield') return false;
@@ -3323,6 +3329,7 @@ function evalRd(g, rd, ctx, src) {
     case 'opp_cast_kind': return !!g.table && g.table.games.some(h => h !== g && (h.castKinds || {})[rd.kind + ':' + g.table.turnId()]);   // c5 (Lure of Prey; Game#noteFlashCast castKinds)
     case 'opp_cast_colour': return !!g.table && g.table.games.some(h => h !== g && rd.cols.some(c => (h.castKinds || {})['colour:' + c + ':' + g.table.turnId()]));     // Game#noteFlashCast keeps each player's casts by colour
     case 'control_colour': return g.bf.some(o => rd.cols.some(c => (o.def.colors || []).includes(c)));
+    case 'bid_high_me': { const B = ctx && ctx.bids; if (!B) return false; return B.by.get(g) === B.high; }   // t326 (Menacing Ogre)
     case 'tp_gy_top': { const p = ctx && ctx.tpNow, h = p && (p.self ? g : p.opp && p.opp.game); const L = h && h.you.graveyard, o = L && L[L.length - 1]; return !!(o && (rd.kind === 'creature' ? o.def.isCreature : o.def.types.has(rd.kind))); }   // t326 (Guiding Spirit): the top card of the target player's graveyard (the last one put there)
     case 'shares_colour_chosen': { const it = itOf(g, ctx, src), c = ctx && ctx.chosenPerm; if (!it || !c) return false; const CN = require('./table').colourNow, a = CN(it), b = CN(c); return a.some(x => b.includes(x)); }   // t326 (Guard Dogs)
     case 'any_ctr': { const gs = (g.table && g.table.games) || [g]; return gs.some(h => h.bf.some(o => (rd.what === 'permanent' || h.isCreature(o)) && ((o.counters || {})[rd.kind] || 0) > 0)); }   // t326 (Tenacious Hunter)

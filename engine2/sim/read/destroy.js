@@ -508,6 +508,14 @@ function classify(e, rd, w0, at, def, a, own) {
   // c5c34c (Gaze of the Gorgon): "Regenerate target creature. At this turn's next end of combat, destroy all creatures that blocked or were
   // blocked by it this turn.": at end of combat, the creatures paired in a block with the regenerated target this turn (effects.js later
   // 'aim_blocked', Game#dispatchBlocks o.blkWith); the data's condition is that timing
+  // t326 (Kill-Suit Cultist): "The next time damage would be dealt to target creature this turn, destroy that creature instead.": a one-shot
+  // replacement on the target (effects.js destroy 'dmg_kill'; Game#dealDamage o.killNext)
+  if (/^destroy that creature(?: instead)?$/.test(w) && /^the next time damage would be dealt to target creature this turn$/.test(lc(e.condition && e.condition.text).trim())) { rd.condRead = true; return set('dmg_kill', { targets: true }); }
+  // t326 (Venomous Breath: "Choose target creature. At this turn's next end of combat, destroy all creatures that blocked or were blocked by it
+  // this turn."; Glyph of Doom: "Choose target Wall creature. … destroy all creatures that were blocked by that creature this turn."): the
+  // target chosen by this effect itself as it is cast (effects.js later 'aim_self_blocked'; `wall`: a Wall, only those it blocked)
+  if (/^at this turn'?s next end of combat, destroy all creatures that blocked or were blocked by it this turn$/.test(w) && /^choose target creature\. at this turn'?s next end of combat\b/.test(at)) { rd.condRead = true; return set('later', { when: 'combat', of: 'aim_self_blocked', targets: true, wall: false }); }
+  if (/^at this turn'?s next end of combat, destroy all creatures that were blocked by that creature this turn$/.test(w) && /^choose target wall creature\. at this turn'?s next end of combat\b/.test(at)) { rd.condRead = true; return set('later', { when: 'combat', of: 'aim_self_blocked', targets: true, wall: true }); }
   if (/^at this turn'?s next end of combat, destroy all creatures that blocked or were blocked by it this turn$/.test(w) && /^regenerate target creature\. /.test(at)) { rd.condRead = true; return set('later', { when: 'combat', of: 'aim_blocked', targets: false }); }
   // (words the filter's own text holds are filter.js's to read: checked just below, not here)
   { const ft = lc(f.text).replace(/\.$/, ''); let rest = ft && !rd.dropText ? w.split(ft).join(' ') : w;

@@ -420,6 +420,10 @@ function cutOf(line) {
   // takes the cut only with both targets ours (obj.abTargetOnly, as Professor Hojo's))
   { const om = /\bthis ability costs \{(\d+)\} less to activate if it targets two creatures you control\b/i.exec(String(line || ''));
     if (om) return { n: +om[1], ownPair: true }; }
+  // t326 (Raft Security Officer): "This ability costs {1} less to activate if it targets a creature with power 3 or less": Game#activatable
+  // takes the cut when no opponent's creature is bigger, and then only such a creature may be targeted (obj.abTargetOnly)
+  { const pm = /\bthis ability costs \{(\d+)\} less to activate if it targets a creature with power (\d+) or less\b/i.exec(String(line || ''));
+    if (pm) return { n: +pm[1], aimPowLe: +pm[2] }; }
   const m = CUT.exec(String(line || '').replace(/\s*\([^()]*\)/g, ''));   // (rf1) reminder text after it: Voldaren Estate's Blood token
   if (!m) return null;
   const tail = (m[2] || '').toLowerCase();
