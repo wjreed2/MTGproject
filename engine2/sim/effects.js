@@ -139,7 +139,7 @@ function oppsFor(g, s) { return s === 'opps' || s === 'all' ? g.livingOpps() : s
 // opponent may pay to stop the effect. Returns { n } (n null when the amount is unreadable) or null.
 const TAX_UNLESS = /unless (?:that player|they|its controller|an opponent|target opponent|target player|that opponent|that spell'?s controller|that creature'?s controller|that permanent'?s controller or that player) pays? ((?:\{[^}]+\})+)/i;   // (T5: "that creature's controller", Kazuul: the attacking player, ctx.evt.opp)
 const UNLESS_M1 = /^unless (?:they|the player|that player) puts? a -1\/-1 counter on a creature they control\.?$/i;   // t326 (Tourach's Chant, Thelon's Chant): runList
-const TAX_MAY = /(?:that player|they|that opponent|the player) may pay ((?:\{[^}]+\})+)\. if (?:the player|that player|they|that opponent) (?:doesn'?t|don'?t)/i;
+const TAX_MAY = /(?:that player|they|that opponent|the player|defending player) may pay ((?:\{[^}]+\})+)\. if (?:the player|that player|they|that opponent) (?:doesn'?t|don'?t)/i;
 function oppTax(g, e, ctx) {
   const text = (e.text || '') + ' ' + ((e.condition && e.condition.text) || '');
   const m = TAX_UNLESS.exec(text) || TAX_MAY.exec(text);
@@ -3952,6 +3952,13 @@ const OPS = {
       g.note(`    exiles ${pile.length} face-up creature${pile.length === 1 ? '' : 's'} with disguise and cloaks ${made.length === 1 ? 'it' : 'them'}`);
       ctx.last = made; return made.length > 0;
     }
+    if (rd.form === 'evidence') {   // t326 (read/exile.js: "you may collect evidence N" alone): asked, then kwaction.js performs it
+      if (ctx.announcing) return false;
+      const KA = require('./kwaction'), ka = { act: 'evidence', n: rd.n, words: (rd.mayEv ? 'you may ' : '') + 'collect evidence ' + rd.n };
+      const yes = KA.can(g, ka, ctx.src) && (!rd.mayEv || (g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, ka.words) : true));
+      if (!yes || !KA.perform(g, ka, ctx.src)) { g.note(`    ${g.name} does not collect evidence ${rd.n}`); ctx.prevDid = false; return false; }
+      return true;
+    }
     if (rd.form === 'own_any') {   // e2 (Lich's Mastery; read/exile.js): one of yours: a graveyard card first, then the least wanted card in hand, then the least valuable permanent (the source last)
       if (ctx.announcing) return false;
       const val = o => (o.def.mv || 0) + (o.def.isLand ? 1 : 0);
@@ -4298,6 +4305,13 @@ const OPS = {
       const o = g.you.graveyard[g.you.graveyard.length - 1]; if (!o) return false;
       g.move(o, 'library'); const L = g.you.library; if (L[0] === o) { L.shift(); L.push(o); } else if (L.includes(o) && L[L.length - 1] !== o) { L.splice(L.indexOf(o), 1); L.push(o); }
       g.note(`    ${o.def.name}: top of the graveyard to the bottom of the library`); return true;
+    }
+    if (rd.form === 'gy_top_tp') {   // t326 (Guiding Spirit, read/tuck.js): the top card of the target player's graveyard, on top of their library
+      if (ctx.announcing) return false;
+      const p = ctx.tpNow || (ctx.tpPick && ctx.tpPick.get(e)), h = p && (p.self ? g : p.opp && p.opp.game); if (!h) return false;
+      const o = h.you.graveyard[h.you.graveyard.length - 1]; if (!o) return false;
+      h.move(o, 'library'); const L = h.you.library; if (L.includes(o) && L[0] !== o) { L.splice(L.indexOf(o), 1); L.unshift(o); }
+      h.dirty && h.dirty(); g.note(`    ${o.def.name}: top of ${h.name}'s graveyard to the top of the library`); return true;
     }
     // e3 (All Hallow's Eve; read/tuck.js): this card, still in exile, into its owner's graveyard
     if (rd.form === 'self_exile_gy') {
@@ -7429,6 +7443,10 @@ const OPS = {
     // Every wording decision is read once by read/put_counter.js (e.rd); this reads the fields only.
     const rd = RD_PC.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {};
     if (rd.unread) return skip(g, ctx, 'put_counter: ' + rd.unread);
+    // t326 (read/put_counter.js rd.cap, Clockwork Beast): no more than the cap on this creature, counting those already there
+    if (rd.cap != null && !ctx.announcing && !e._capped && ctx.src) { const room = Math.max(0, rd.cap - ((ctx.src.counters || {})[rd.kind] || 0)), n0 = F.quantity(g, e.n, ctx, 1) || 0;
+      if (room <= 0) { g.note(`    ${ctx.src.def.name} already has ${rd.cap} ${rd.kind} counters: no more`); return false; }
+      if (n0 > room) { const e2 = Object.assign({}, e, { n: { kind: 'fixed', value: room } }); Object.defineProperty(e2, '_capped', { value: true }); e2.rd = e.rd; return OPS.put_counter(g, e2, ctx); } }
     // e3e415 (Cannibalize): "put two +1/+1 counters on the other": the target the exile before it kept (ctx.otherOfTwo, set as it resolves)
     if (/^the other of those creatures$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()) && ctx.otherOfTwo !== undefined) {
       if (ctx.announcing) return false;
@@ -14462,6 +14480,15 @@ const OPS = {
     // it hits the rest; the spared one is the easiest to remove later, which transforms this)
     // trip3 (Desperate Gambit): "Choose a source you control" (read/choose.js source_pick): a permanent of yours, not a target; the AI
     // takes its creature with the most power (the doubled damage is likeliest to come from it)
+    if (rd.form === 'perm_mine_colour') {   // t326 (Guard Dogs; read/choose.js): one of your permanents, not a target; the AI takes one sharing a colour with the creature targeted beside it
+      if (ctx.announcing) return false;
+      const cands = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g);
+      if (!cands.length) { g.note('    no permanent to choose'); return false; }
+      const CN = require('./table').colourNow, tg = ctx.picked ? [...ctx.picked.values()].flat().find(o => o && o.def) : null, tc = tg ? CN(tg) : [];
+      const pick = (g.isHuman && g.pilot.chooseCards ? (g.pilot.chooseCards(g, cands, 1, null, `${cardName(ctx)}: choose a permanent you control`) || [])[0] : null) || cands.find(o => CN(o).some(x => tc.includes(x))) || cands[0];
+      ctx.chosenPerm = pick; g.note(`    chooses ${pick.def.name}`);
+      return true;
+    }
     if (rd.form === 'source_pick') {
       if (ctx.announcing) return false;
       const cands = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut);
@@ -22754,7 +22781,7 @@ function runList0(g, list, ctx) {
       if (paid == null) { const c = parseCost(otax.mana.toUpperCase()), n = c.generic + c.pips.length; paid = false;
         for (const opp of g.livingOpps()) if (g.oppPays(opp, n, { kind: 'other', src: ctx.src, effect: e, by: g })) { paid = true; break; }
         (ctx.taxOnce = ctx.taxOnce || new Map()).set(tk, paid); }
-      if (paid) { ctx.prevDid = false; continue; }
+      if (otax.pos ? !paid : paid) { ctx.prevDid = false; continue; }   // (t326 pos: "if any player pays", Rhystic Scrying)
     }
     // (T326, We Say Thee Nay!: "Counter that spell unless its controller pays {4} instead if …" is a branch holding a counter: the
     // counter's own rd.unless is its tax, not the branch's words)

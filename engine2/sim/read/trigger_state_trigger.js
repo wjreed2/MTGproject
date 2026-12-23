@@ -34,6 +34,8 @@ function readState(rec, def) {
     return { unread: 'condition: ' + cond, foreign: true };
   }
   if (AWB.unlocksRoom(rec)) return { form: 'room', hear: 'room_unlocked', condRead: true };
+  // t326 (Teferi's Imp, Shimmering Efreet, Warping Wurm, Ertai's Familiar): "whenever this creature phases in / out": Game#phaseSelf queues it
+  if (/^(?:when(?:ever)? )?this creature phases (?:in|out)$/.test(cond) && /^when(?:ever)? this creature phases (?:in|out)\b/.test(t)) return { form: 'phase_self', hear: null, condRead: true };
   // c5 (Multani's Presence): "Whenever a spell you've cast is countered, …": Table#counter emits 'my_spell_countered' on the caster (not a copy)
   if (/^whenever a spell you'?ve cast is countered, /.test(t) && (!cond || /^(?:whenever )?a spell you'?ve cast is countered$/.test(cond))) return { form: 'my_countered', hear: 'my_spell_countered', condRead: true };
   // T326 (Rohirrim Chargers): "Whenever you exert a creature, …": Game emits 'exerts' as a creature of yours is exerted (701.39; evt.obj, that creature)

@@ -190,6 +190,9 @@ function readClause(c0, quotes, e, a, def, whole) {
   // ("When an opponent casts a creature spell, if this permanent is an enchantment, it becomes a 4/4 Giant creature")
   { const tc = a && a.trigger && a.trigger.condition; const w = tc && tc.text ? 'if ' + lc(tc.text).replace(/^if /, '').replace(/[.,]+$/, '').trim() + ', ' : null;
     if (w && c.startsWith(w) && require('./branch').isRead(tc)) c = c.slice(w.length); }
+  // t326 (Opal Avenger, Lurking Jackals, Veiled Crocodile, Hidden Predators): a state trigger's head and its intervening "if" (state-triggers.js
+  // reads both and Game#stateTriggers checks them): the change is the rest
+  if (a && a.trigger && a.trigger.event === 'state_trigger') { const sm = /^if this permanent is an enchantment, (?=it becomes )/.exec(c); if (sm && require('../state-triggers').read({ a }, def)) c = c.slice(sm[0].length); }
   // T82: "As long as this creature is on the battlefield, it's a land in addition to its other types" (Awakened Skyclave): a
   // permanent's static works only on the battlefield (611.3b): the condition always holds and "it" is the permanent itself
   if (a && a.kind === 'static' && def && def.isPermanent) c = c.replace(/^as long as (?:this (?:creature|permanent|artifact|enchantment|land)|~) is on the battlefield, it is\b/, 'this permanent is');
@@ -715,7 +718,7 @@ function readAbility(a, def) {
         // (T326: "becomes a legendary 0/0 Elemental creature with haste named Vitu-Ghazi" (Awakening of Vitu-Ghazi): the name a
         // creature it becomes has, which readClause reads (sp.named; layers.js names it))
         const predN = /\bbecomes? an? [a-z0-9/ ]*\bcreature\b[^.]*? named [a-z][a-z' -]*(?=[,.]|$)/.test(pred) ? pred.replace(/ named [a-z][a-z' -]*(?=[,.]|$)/, '') : pred;
-        if (ODD.test(predN)) { firstWords = firstWords || c; continue; } }
+        if (ODD.test(a && a.trigger && a.trigger.event === 'state_trigger' ? predN.replace(/^when(?:ever)? [^,]+, if this permanent is an enchantment, (?=it becomes )/, '') : predN)) { firstWords = firstWords || c; continue; } }   // (t326 Veiled Crocodile: a state head's words are not the change's)
       let r = null;
       try { r = readClause(c, quotes, pickData(e, list), a, def, sents.length === 1 ? a.text : (/^until /i.test(sents[idx]) ? sents[idx] : "")); } catch (err) { if (process.env.RD_DEBUG) console.error(err); r = null; }
       if (!r) { firstWords = firstWords || c; continue; }
