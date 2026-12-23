@@ -33610,5 +33610,69 @@ row("Repel Intruders in answer to op's Craw Wurm: countered if {U} was spent", (
   check('Craw Wurm countered', !op.bf.some(o => o.def.name === 'Craw Wurm') && H.z('op', 'graveyard').includes('Craw Wurm'), [H.bf('op'), H.log(/counter|Wurm/i, 6), spent]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (t326 catalog slice 26759-28499, batch 140)
+console.log("Test of Faith: prevent the next 3 damage to target creature this turn; a +1/+1 counter for each 1 prevented");
+row("Test of Faith on my Gray Ogre, then op Bolts it: 3 prevented, three counters", () => {
+  const H = mk({ me: ['Test of Faith', 'Gray Ogre'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const gb = H.put('me:Gray Ogre'); H.settle();
+  H.cast('me:Test of Faith', { pool: ['W', 'C'], aim: gb, keepTurn: true }); H.settle();
+  H.cast('op:Lightning Bolt', { pool: ['R'], aim: gb, keepTurn: true }); H.settle();
+  check('the Bears live', gb.zone === 'battlefield', [gb.zone, gb.damage]);
+  check('three +1/+1 counters', (gb.counters || {})['+1/+1'] === 3, [gb.counters, H.log(/prevent|counter/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Serpentine Spike: 2, 3 and 4 damage to three target creatures; one dealt damage this way that would die is exiled");
+row("Serpentine Spike: Ogre 2, Giant 3, Wurm 4 (6/4): all three die, exiled", () => {
+  const H = mk({ me: ['Serpentine Spike'], op: ['Gray Ogre', 'Hill Giant', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const gb = H.put('op:Gray Ogre'), hg = H.put('op:Hill Giant'), cw = H.put('op:Craw Wurm'); H.settle();
+  H.cast('me:Serpentine Spike', { pool: ['R', 'R', 'C', 'C', 'C', 'C', 'C'], aim: ['op:Gray Ogre', 'op:Hill Giant', 'op:Craw Wurm'], keepTurn: true }); H.settle();
+  const ex = H.z('op', 'exile');
+  check('all three exiled', ['Gray Ogre', 'Hill Giant', 'Craw Wurm'].every(n => ex.includes(n)), [ex, gb.zone, gb.damage, H.bf('op'), H.z('op', 'graveyard'), H.log(/Spike|damage|exile/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Colossal Heroics: strive {1}{G}; any number of target creatures get +2/+2 and untap");
+row("Colossal Heroics on two tapped creatures: both +2/+2 and untapped, paying {3}{G}{G}", () => {
+  const H = mk({ me: ['Colossal Heroics', 'Grizzly Bears', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const gb = H.put('me:Grizzly Bears'), hg = H.put('me:Hill Giant'); gb.tapped = hg.tapped = true; H.settle();
+  H.cast('me:Colossal Heroics', { pool: ['G', 'G', 'C', 'C', 'C'], aim: ['me:Grizzly Bears', 'me:Hill Giant'], keepTurn: true }); H.settle();
+  check('Bears 4/4, Giant 5/5', H.pt('me:Grizzly Bears') === '4/4' && H.pt('me:Hill Giant') === '5/5', [H.pt('me:Grizzly Bears'), H.pt('me:Hill Giant'), H.log(/Heroics/, 4)]);
+  check('both untapped', !gb.tapped && !hg.tapped, [gb.tapped, hg.tapped]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Lava Runner: haste; whenever it becomes the target of a spell or ability, that one's controller sacrifices a land");
+row("op Bolts Lava Runner: op sacrifices a land", () => {
+  const H = mk({ me: ['Lava Runner'], op: ['Lightning Bolt', 'Mountain', 'Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const lr = H.put('me:Lava Runner'); H.put('op:Mountain'); H.put('op:Forest'); H.settle();
+  const l0 = op.bf.filter(o => o.def.isLand).length;
+  H.cast('op:Lightning Bolt', { pool: ['R'], aim: lr, keepTurn: true }); H.settle();
+  check('op lost a land', op.bf.filter(o => o.def.isLand).length === l0 - 1, [l0, H.bf('op'), H.log(/Lava|sacrific/i, 6)]);
+  check('haste', H.kws('me:Lava Runner').includes('haste') || lr.zone !== 'battlefield', H.kws('me:Lava Runner'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Primal Plasma: enters as your choice of a 3/3, a 2/2 flier or a 1/6 defender");
+row("Primal Plasma enters as one of the three", () => {
+  const H = mk({ me: ['Primal Plasma'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.cast('me:Primal Plasma', { pool: ['U', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  const pt = H.pt('me:Primal Plasma'), k = H.kws('me:Primal Plasma');
+  check('one of the three forms', (pt === '3/3') || (pt === '2/2' && k.includes('flying')) || (pt === '1/6' && k.includes('defender')), [pt, k, H.log(/Plasma/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+for (const [mode, pt, kw] of [[0, '3/3', null], [1, '2/2', 'flying'], [2, '1/6', 'defender']]) row(`Primal Plasma: choosing option ${mode + 1} makes a ${pt}${kw ? ' with ' + kw : ''}`, () => {
+  const H = mk({ me: ['Primal Plasma'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); g.pilot.chooseModes = () => [mode];
+  H.cast('me:Primal Plasma', { pool: ['U', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  check(pt, H.pt('me:Primal Plasma') === pt, [H.pt('me:Primal Plasma'), H.log(/Plasma/, 4)]);
+  check(kw ? kw : 'no flying / defender', kw ? H.kws('me:Primal Plasma').includes(kw) : !H.kws('me:Primal Plasma').some(k => k === 'flying' || k === 'defender'), H.kws('me:Primal Plasma'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Lava Runner: my own Giant Growth on it costs me a land", () => {
+  const H = mk({ me: ['Lava Runner', 'Giant Growth', 'Forest', 'Mountain'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const lr = H.put('me:Lava Runner'); H.put('me:Forest'); H.put('me:Mountain'); H.settle();
+  const l0 = g.bf.filter(o => o.def.isLand).length;
+  H.cast('me:Giant Growth', { pool: ['G'], aim: lr, keepTurn: true }); H.settle();
+  check('I lost a land', g.bf.filter(o => o.def.isLand).length === l0 - 1, [l0, H.bf('me'), H.log(/Lava|sacrific/i, 6)]);
+  check('Lava Runner 5/5', H.pt('me:Lava Runner') === '5/5', H.pt('me:Lava Runner'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

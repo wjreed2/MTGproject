@@ -21498,7 +21498,9 @@ function dmgAims(g, e, rd, ctx, srcs) {
   const prevG = !a.prevCtl ? null : (() => { const pe = rd.prevE; if (!pe) return null; const pp = (ctx.anyPick && ctx.anyPick.get(pe)) || (ctx.tpPick && ctx.tpPick.get(pe)), po = ctx.picked && ctx.picked.get(pe);
     if (pp && pp.self) return g; if (pp && pp.opp) return pp.opp.game || false; const ob = (pp && pp.obj) || (po && po[0]); return ob ? (ob.home || g) : false; })();
   const predOk = o => predOk0(o) && (!a.srcCtl || (!!src && src.def && (o.home || g) === (src.home || g))) && (prevG === null || (prevG !== false && (o.home || g) === prevG));
-  const taken0 = a.another ? otherDmgPicks(g, e, ctx) : null;   // T134: "another target" is none an earlier part chose
+  // T326 (Serpentine Spike): the data's later records carry no words: their "other" flag is "another target creature" / "a third target creature"
+  const anotherT = !!a.another || (!e.text && !!(a.filter && a.filter.other) && /\bdamage to target creature, \d+ damage to another target creature, and \d+ damage to a third target creature\b/i.test(String((ctx.src && ctx.src.def && ctx.src.def.text) || '')));
+  const taken0 = anotherT ? otherDmgPicks(g, e, ctx) : null;   // T134: "another target" is none an earlier part chose
   const permCands = () => (T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf).filter(o => !(taken0 && taken0.objs.has(o))).filter(o => predOk(o) && (o !== src && aimFits(g, a, o, ctx.src) && legalTarget(g, o, ctx) || (o === src && a.creature && !a.another && rd.to === 'aim' && aimFits(g, a, o, ctx.src) && legalTarget(g, o, ctx))));
   const playerCands = () => (a.player === 'opps' ? g.livingOpps().map(p => ({ opp: p })) : [{ self: true }].concat(g.livingOpps().map(p => ({ opp: p })))).filter(p => !T || playerLegal(g, p, ctx.src));   // a goldfish opponent has no game to ask
   const read = () => {
@@ -21536,7 +21538,7 @@ function dmgAims(g, e, rd, ctx, srcs) {
     // (e2: the legal permanents, w.cands, so a person is offered only those: Mutiny's "another target creature that player controls" is
     // the first target's controller's other creatures, not any opponent's)
     const p = g.pilot.chooseAnyTarget(g, ctx, { n: amount, text: '', playersOnly: !perms, who: a.player === 'opps' ? 'target_opponent' : players ? 'any' : 'creature', filter: a.filter || null, aim: a, exclude: a.another ? src : null, cands: perms ? permCands() : null });
-    const taken = a.another ? otherDmgPicks(g, e, ctx) : null;   // T134: nor a target an earlier part of the ability chose
+    const taken = anotherT ? otherDmgPicks(g, e, ctx) : null;   // T134: nor a target an earlier part of the ability chose
     if (p && p.obj && ((a.another && (p.obj === src || taken.objs.has(p.obj))) || !predOk(p.obj) || !(aimFits(g, a, p.obj, ctx.src) && legalTarget(g, p.obj, ctx)))) picks = [];
     else if (p && (p.opp || p.self) && (!(players && playerLegal(g, p, ctx.src) && (a.player !== 'opps' || p.opp)) || (taken && taken.games.has(p.self ? g : p.opp.game)))) picks = [];
     else if (p) picks = [p];
@@ -24110,6 +24112,13 @@ function runList0(g, list, ctx) {
       const sc = ctx.evt.sourceCtl, f0 = e.target && e.target.object;
       const tm = !f0 && /\b(permanents?|creatures?|lands?|artifacts?)\b/i.exec(e.text || '');
       const e2 = Object.assign({}, e, { text: String(e.text).replace(/^that source'?s controller\s+/i, ''), target: Object.assign({}, e.target, { who: 'you' }, tm ? { object: { types: [tm[1].toLowerCase().replace(/s$/, '')] } } : {}) });
+      const did = !sc.eliminated && !!fn(sc, e2, { src: ctx.src, evt: ctx.evt, trigger: true, x: ctx.x, picked: new Map() });
+      ctx.prevDid = did; any = any || did; continue;
+    }
+    // T326 (Lava Runner): "that spell or ability's controller sacrifices a land of their choice": the becomes_target event's targeting player (evt.caster)
+    if (fn && !ctx.announcing && ctx.trigger && ctx.evt && ctx.evt.caster && ctx.evt.caster.bf && e.op === 'sacrifice_forced' && e.rd && e.rd.who === 'targeter') {
+      const sc = ctx.evt.caster;
+      const e2 = Object.assign({}, e, { text: String(e.text || e.rd.words || '').replace(/^that spell or ability'?s controller\s+/i, ''), target: Object.assign({}, e.target, { who: 'you' }) });
       const did = !sc.eliminated && !!fn(sc, e2, { src: ctx.src, evt: ctx.evt, trigger: true, x: ctx.x, picked: new Map() });
       ctx.prevDid = did; any = any || did; continue;
     }

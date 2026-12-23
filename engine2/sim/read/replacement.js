@@ -565,7 +565,7 @@ function one(rec, def) {
   // vigilance, or a 0/12 creature with defender": a choice of its controller's as it enters (614.12), each option a base size on
   // itself (read/set_pt.js) and that keyword (read/grant_keyword.js plain, on itself, for as long as it stays)
   if (effs.length === 1 && effs[0].op === 'modal' && require('./set_pt').SHAPE_CHOICE.test(t) && effs[0].modes && Array.isArray(effs[0].modes.options) && effs[0].modes.options.length >= 2
-    && effs[0].modes.options.every(o => { const L = [].concat(o); return L.length === 2 && L[0] && L[0].op === 'set_pt' && L[1] && L[1].op === 'grant_keyword' && selfTgt(L[1]); }))
+    && effs[0].modes.options.every(o => { const L = [].concat(o); return L[0] && L[0].op === 'set_pt' && (L.length === 1 ? /^an? \d+\/\d+ creature$/.test(lc(L[0].text || '').trim()) : L.length === 2 && L[1] && L[1].op === 'grant_keyword' && selfTgt(L[1])); }))   // (T326 Primal Plasma: the 3/3 has no keyword)
     return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
   // T326 (Primal Clay): the same choice, each option one set_pt record carrying its size, the Wall type and the keyword (read/set_pt.js SHAPE_CHOICE2)
   if (effs.length === 1 && effs[0].op === 'modal' && require('./set_pt').SHAPE_CHOICE2.test(t) && effs[0].modes && Array.isArray(effs[0].modes.options) && effs[0].modes.options.length >= 2

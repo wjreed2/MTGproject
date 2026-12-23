@@ -17,7 +17,7 @@ const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 };
 
 const CDA = /^(?:[a-z' ,-]+? — )?(?:~|this (?:creature|card|token|permanent|vehicle))'s (power and toughness are each|power is|toughness is) equal to (.+?)(?: and its toughness is equal to that number(?: plus (\d+|[a-z]+))?)?\.?$/;
 const COIN_SHAPE = /^as (?:this creature|~) enters, flip a coin\. if the coin comes up heads, (?:this creature|~) enters as an? \d+\/\d+ creature with [a-z]+\. if it comes up tails, (?:this creature|~) enters as an? \d+\/\d+ creature with [a-z]+\.?$/;   // (T326 Molten Sentry)
-const SHAPE_CHOICE = /^as (?:this creature|~) enters, it becomes your choice of (?:an? \d+\/\d+ creature with [a-z]+, )+(?:or )?an? \d+\/\d+ creature with [a-z]+\.?$/;   // (e2 Corrupted Shapeshifter)
+const SHAPE_CHOICE = /^as (?:this creature|~) enters, it becomes your choice of (?:an? \d+\/\d+ creature(?: with [a-z]+)?, )+(?:or )?an? \d+\/\d+ creature(?: with [a-z]+)?\.?$/;   // (e2 Corrupted Shapeshifter; T326 Primal Plasma: an option with no keyword)
 // T326 (Primal Clay): "As this creature enters, it becomes your choice of a 3/3 artifact creature, a 2/2 artifact creature with flying,
 // or a 1/6 Wall artifact creature with defender in addition to its other types": each option one record (size, Wall, keyword)
 const SHAPE_OPT2 = "an? \\d+\\/\\d+ (?:wall )?artifact creature(?: with [a-z]+)?";
