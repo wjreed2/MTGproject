@@ -84,6 +84,12 @@ function read(e, a, def, clause) {
   // T326 batch K (Elfhame Sanctuary): "At the beginning of your upkeep, … If you do, you skip your draw step this turn": made in
   // your upkeep, this turn's draw step is your next one
   if (rd.unread && /^(?:if you do, )?(?:you )?skip your draw step this turn$/.test(s) && /^at the beginning of your upkeep, /.test(lc(a && a.text))) rd = { form: 'next', who: 'you', step: 'draw', n: 1 };
+  // e3e415 (Fasting): "If you would begin your draw step, you may skip that step instead. If you do, you gain 2 life.": a permanent's
+  // optional skip of each of your draw steps (def.skipStatic may; Game#skipsStep asks, then the life)
+  if (rd.unread && kind === 'replacement' && /^(?:if you would begin your draw step, )?you may skip that step instead$/.test(s)) {
+    const gm = /^if you would begin your draw step, you may skip that step instead\. if you do, you gain (\w+) life\.?$/.exec(lc(a && a.text).trim());
+    if (gm && num(gm[1]) != null) rd = { form: 'static', who: 'you', step: 'draw', may: true, gain: num(gm[1]) };
+  }
   rd.key = key;
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
   return rd;
@@ -102,6 +108,7 @@ function parse(def) {
       const own = c.own, cl = c.clause || own;
       read(e, a, def, cl && VERB.test(cl) ? cl : own);
       if (k === 'statics' && e.rd && e.rd.form === 'static') (def.skipStatic = def.skipStatic || []).push(Object.assign({ who: e.rd.who, step: e.rd.step }, e.rd.emptyHand ? { emptyHand: true } : {}));
+      if (k === 'replacements' && e.rd && e.rd.form === 'static' && e.rd.may) (def.skipStatic = def.skipStatic || []).push({ who: e.rd.who, step: e.rd.step, may: true, gain: e.rd.gain || 0 });   // e3e415 (Fasting)
       if (e.rd && e.rd.form === 'skip_extra') (def.skipStatic = def.skipStatic || []).push({ who: e.rd.who, step: 'extra_turn' });
     }
   }

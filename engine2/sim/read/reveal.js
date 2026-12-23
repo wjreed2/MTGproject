@@ -52,7 +52,7 @@ const SUBJ_RE = '(the first player|target player|target opponent|that player|eac
 // P45b: the effects that do the rest of "reveals their hand and you choose … / and discards …" (their own readers read it)
 const HAND_RIDER_OPS = new Set(['discard', 'exile', 'search_library', 'damage', 'tuck']);
 // P45b: the words of a clash (701.30), as one effect or split over several
-const CLASH = /^(?:clash with an opponent(?:[:.] .*)?|each clashing player reveals the top card of their library(?:,? then puts? (?:it|that card) on (?:top or bottom|their choice of the top or bottom)(?: of their library)?)?|each clashing player puts (?:it|that card) on (?:top or bottom|their choice of the top or bottom)(?: of their library)?)$/;
+const CLASH = /^(?:(?:you may )?clash with an opponent(?:[:.] .*)?|each clashing player reveals the top card of their library(?:,? then puts? (?:it|that card) on (?:top or bottom|their choice of the top or bottom)(?: of their library)?)?|each clashing player puts (?:it|that card) on (?:top or bottom|their choice of the top or bottom)(?: of their library)?)$/;
 
 function read(e, a, def, cl) {
   if (!e || (e.op !== 'reveal' && e.op !== 'look_at')) return null;
@@ -226,6 +226,7 @@ function classify(e, rd, w0, at, a, def) {
   const untilOwn = e.condition && /^until (?:you reveal an? [a-z ]+? card|(?:x|two|three|four|five) land cards are revealed)$/i.test(String(e.condition.text || '').trim().replace(/\.$/, '')) && lc(e.text || w0 || "").includes(lc(e.condition.text).trim().replace(/\.$/, ""));
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); if ((form === 'until' || (form === 'by' && rd.by === 'mill')) && untilOwn) rd.condRead = true; return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
+  if (/^(?:you may )?have defending player play with their hand revealed for as long as this creature remains on the battlefield$/.test(w)) return set('static', { what: 'hands_revealed', pub: true });   // e3e415 (Stromgald Spy)
   // c5 (Noxious Vapors): "Each player reveals their hand, chooses one card of each color from it, then discards all other nonland
   // cards.": each player keeps one card per colour (a card may be the one for several) and its lands; effects.js reveal 'vapors'
   // does the discard too (the discard sentence is this one's: read/discard.js 'by')
@@ -405,7 +406,7 @@ function classify(e, rd, w0, at, a, def) {
   if (/^clash with defending player$/.test(w) && a && a.trigger && a.trigger.event === 'attack') return set('clash', { pub: true, defending: true });
   if (CLASH.test(w)) {
     for (const x of listOf(a && a.effects, [])) if (x !== e && x.op !== 'branch' && x.op !== 'modal' && CLASH.test(clean(x.text, def).replace(/\.$/, '').replace(/^(?:then|and),? /, ''))) claim(x);
-    return set('clash', { pub: true });
+    return set('clash', { pub: true, may: /^you may clash\b/.test(w) });   // (e3e415 Sentry Oak: "you may clash": effects.js asks a person; the AI clashes)
   }
   // T326 (Keranos, God of Storms): "Reveal the first card you draw on each of your turns": Game#draw reveals it and runs the
   // card's "whenever you reveal a … card this way" (read/trigger_draw.js revealWay)
@@ -430,6 +431,9 @@ function classify(e, rd, w0, at, a, def) {
   if (w === 'each player may look at cards they exiled with this enchantment' && require('./replacement').SHARED_DRAW.test(String((def && def.text) || '').toLowerCase())) return set('static', { what: 'exiled', pub: false });
   if (w === 'plays with their hand revealed' && /^at the beginning of your upkeep, choose target opponent\. this turn, that player can'?t cast spells or activate abilities and plays with their hand revealed\. you may play lands and cast spells from that player'?s hand this turn\.?$/.test(String((a && a.text) || '').toLowerCase().trim())) return set('static', { what: 'hands_revealed', pub: true });
   if (/^(?:players|your opponents|each player|each opponent) plays? with (?:their|his or her) hands? revealed$/.test(w)) return set('static', { what: 'hands_revealed', pub: true });
+  // e3e415 (Stromgald Spy): "you may have defending player play with their hand revealed for as long as this creature remains on the
+  // battlefield": public information, nothing the engine plays differently (as above)
+  // (see the classify head: the line runs before any "defending player" reading)
   if (/^(?:you may )?look at (?:the )?cards? exiled with (?:this [a-z]+|~)$|^you may look at (?:it|that card|those cards|them) for as long as (?:it|they) remains? exiled$/.test(w)) return set('static', { what: 'exiled', pub: false });
   // an "if it's a <kind> card, ..." the data holds as the effect's condition (the branch reader, P33, reads it)
   if ((e.condition || !rd.own) && /^if [^,]+, (?=(?:you may )?reveal\b)/.test(w)) w = w.replace(/^if [^,]+, /, '');
@@ -575,7 +579,7 @@ function classify(e, rd, w0, at, a, def) {
     w = w0;
     // "Look at target player's hand and choose a card from it. That player discards that card." (Thrull Surgeon, Mind Warp):
     // the hand is looked at here; the choosing caster's discard / exile does the rest (its reader reads who chooses)
-    const ml = /^look at (target player's|target opponent's|that player's|each opponent's) hand and choose (?:a|one|two|three|x|up to (?:one|two|three|x)) cards?(?: [a-z ,]+?)? from it$/.exec(w);
+    const ml = /^look at (target player's|target opponent's|that player's|each opponent's) hand and choose (?:a|one|two|three|x|up to (?:one|two|three|x)) cards?(?: [a-z ,]+?)? from it(?:, where x is [^.]+)?$/.exec(w);   // (e3e415 Discordant Dirge: ", where x is the number of verse counters on this enchantment": the discard's own X)
     if (ml && nx && (nx.op === 'discard' || nx.op === 'exile' || nx.op === 'tuck')) {
       let dr = null; try { dr = nx.op === 'discard' ? require('./discard').read(nx, a, def) : null; } catch (_) { dr = null; }
       if (nx.op === 'discard' && !(dr && !dr.unread && dr.caster)) return unread(w);

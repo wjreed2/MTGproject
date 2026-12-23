@@ -1201,6 +1201,7 @@ function csFits(rd, it, g, ctx) {
     if (rd.fromGy && (it.obj.castFrom !== 'graveyard' || it.obj.isCopy)) return false;   // e3 (Laquatus's Disdain)
     if (rd.namesExiled) { const src = ctx && ctx.src, names = new Set(src ? (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === src)).map(o => o.def.name) : []); if (!String(d.name).split(' // ').concat(d.name).some(n => names.has(n))) return false; }   // c5c34c (Grimoire Thief)
     if (rd.secondTurn) { const h = it.obj.home || g, k = h.table ? h.table.turnId() : h.turnKey; if (!(it.obj.tableNthKey === k && it.obj.tableNth === 2)) return false; }   // c5c34c (Second Guess: Game#cast tableNth)
+    if (rd.exiledName) { const src = ctx && ctx.src; if (!src || !(g.table ? g.table.games : [g]).some(h => h && h.you.exile.some(x => x.exiledWith === src && x.def && (x.def.name === d.name || String(d.name).split(' // ').includes(x.def.name))))) return false; }   // e3e415: Mindreaver
     if (rd.chosenName) { const nm = ctx && ctx.src && ctx.src.chosenName; if (!nm || (d.name !== nm && !String(d.name).split(' // ').includes(nm))) return false; }   // T326: Declaration of Naught
   } else if (it.kind === 'ability') {
     const ab = rd.abilities;
@@ -15871,7 +15872,9 @@ const RD_P20 = { bounce: require('./read/bounce'), tuck: require('./read/tuck'),
 function rdP20(e, ctx) {
   const R = RD_P20[e.op];
   if (e.rd && e.rd.form) return e.rd;
-  const a = ctx && ctx.rec ? ctx.rec.a : ctx && ctx.abilityText ? { text: ctx.abilityText } : null;
+  let a = ctx && ctx.rec ? ctx.rec.a : ctx && ctx.abilityText ? { text: ctx.abilityText } : null;
+  // e3e415 (Lunar Rejection cast for its cleave cost: cards.js cleaveDef's statics, read again without their readings): the spell's own ability holding e
+  if (!a && ctx && ctx.src && ctx.src.def) { const r = (ctx.src.def.statics || []).find(x => x && x.a && (x.a.effects || []).includes(e)); if (r) a = r.a; }
   return R.read(e, a, ctx && ctx.src && ctx.src.def) || { form: 'unread', unread: String(e.text || '(no words)') };
 }
 /** A spell leaves the stack for its owner's hand (not countered): a copy ceases to exist (707.10a). */
@@ -17218,7 +17221,7 @@ function peek(g, e, ctx) {
   const rd = e.rd || RRV.read(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def) || { form: 'unread', unread: '(no reading)' };
   if (rd.form === 'unread') { if (!ctx.announcing) g.skip(cardName(ctx), e.op + ' not read: ' + String(rd.unread).slice(0, 80)); return false; }
   if (rd.form === 'static' || rd.form === 'by') return false;        // information only / done by its own part
-  if (rd.form === 'clash') { if (!ctx.announcing) { if (rd.defending) { const t = ctx.evt && ctx.evt.opp, h = t && (t.game || t.home); ctx.clashWith = h && h !== g && !h.eliminated ? h : null; } g.clash(ctx); } return !ctx.announcing; }   // P45b: Game#clash (701.30) (T326: Marvo's defending player)
+  if (rd.form === 'clash') { if (!ctx.announcing && rd.may && g.isHuman && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'clash with an opponent')) return false; if (!ctx.announcing) { if (rd.defending) { const t = ctx.evt && ctx.evt.opp, h = t && (t.game || t.home); ctx.clashWith = h && h !== g && !h.eliminated ? h : null; } g.clash(ctx); } return !ctx.announcing; }   // P45b: Game#clash (701.30) (T326: Marvo's defending player)
   if (rd.form === 'manifest_ctl') {   // T20: "Its controller manifests dread" (Unwanted Remake, Fear of Impostors)
     if (ctx.announcing) return false;
     const h = ctx.thatController || (ctx.removed ? ctx.removed.home : null) || ctx.counteredCtl || null;
@@ -20735,6 +20738,8 @@ function oppIfOk(g, s, c, ctx) {
     return (ctx.discardedBy.get(h) || []).some(o => TY.some(t => o.def.types.has(t) && mine.has(t))); }
   if (c.discMaxMv) { if (!ctx.discardedBy || !h) return null; const mx = discMaxMv(ctx); return mx != null && (ctx.discardedBy.get(h) || []).some(o => (o.def.mv || 0) === mx); }   // T326 (Scythe Specter)
   if (c.hitByName) { if (!h) return null; return !!(h.you.combatHitNames && h.you.combatHitNames.has(c.hitByName)); }   // T326 (Gollum)
+  if (c.castFoundName) { if (!h || !Array.isArray(ctx.revealed)) return null; const tid = g.table ? g.table.turnId() : g.turnKey, ct = h.castTid;   // e3e415 (Grim Reminder)
+    return !!(ct && ct.tid === tid && ctx.revealed.some(o => o && o.def && ct.names.has(String(o.def.name).toLowerCase()))); }
   if (c.notControls) { if (!h) return null; const w = c.notControls; return !h.bf.some(o => !o.phasedOut && (F.hasSub(h, o, w) || o.def.types.has(w))); }
   return null;
 }

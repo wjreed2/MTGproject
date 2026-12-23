@@ -687,6 +687,8 @@ function buildDef(entry) {
     { const sm = /(?:^|\n)this creature can'?t attack unless you sacrifice (two|three|four) ([a-z]+)s\.?(?: \(|$|\n)/i.exec(String(def.text || '')); if (sm) def.selfAtkSac = { n: { two: 2, three: 3, four: 4 }[sm[1].toLowerCase()], sub: sm[2].toLowerCase() }; }
     // e3 (Exalted Dragon): "This creature can't attack unless you sacrifice a land." (table.js: any land of its controller's)
     if (/(?:^|\n)this creature can'?t attack unless you sacrifice a land\.?(?: \(|$|\n)/i.test(String(def.text || ''))) def.selfAtkSac = { n: 1, sub: 'land' };
+    // e3e415 (Floodtide Serpent): "This creature can't attack unless you return an enchantment you control to its owner's hand.": the same cost, a return
+    { const rm = /(?:^|\n)this creature can'?t attack unless you return an? (enchantment|artifact|creature|land) you control to its owner'?s hand\.?(?: \(|$|\n)/i.exec(String(def.text || '')); if (rm) def.selfAtkSac = { n: 1, sub: rm[1].toLowerCase(), type: true, act: 'return' }; }
     def.additional = (face.costs && face.costs.additional) || [];
     // e3 (Taste of Paradise): "As an additional cost to cast this spell, you may pay {1}{G} any number of times." (Game#castable repeatN)
     { const rp = def.additional.map(ac => ac && /^as an additional cost to cast this spell, you may pay ((?:\{[0-9wubrgc]\})+) any number of times\.?$/i.exec(String(ac.text || '').trim())).find(Boolean); if (rp) def.repeatPay = rp[1].toUpperCase(); }
@@ -2651,6 +2653,8 @@ function keywordTriggers(def) {
     // bracketed word stays for the normal cast; cleaveDef drops it for the cleave cast)
     if (e && z === 'statics' && (def.alternative || []).some(x => x && x.name === 'cleave')) for (const ob of [e.target && e.target.object, e.n && e.n.of]) if (ob && typeof ob.text === 'string' && /\s*\(unless cast for its cleave cost\)$/i.test(ob.text)) ob.text = ob.text.replace(/\s*\(unless cast for its cleave cost\)$/i, '').trim();
     // c5 (Parasitic Grasp): the data's note "[Human] is removed if cleave cost was paid" on an object whose sub holds the word: the sub is the filter (cleaveDef drops it)
+    // e3e415 (Lunar Rejection): the data's note "Wolf or Werewolf restriction is removed if cast for its cleave cost" on an object whose sub holds both words: the same
+    if (e && z === 'statics' && (def.alternative || []).some(x => x && x.name === 'cleave')) { const ob = e.target && e.target.object, m = ob && typeof ob.text === 'string' && /^([a-z]+) or ([a-z]+) restriction is removed if cast for its cleave cost$/i.exec(ob.text.trim()); if (m && [m[1], m[2]].every(w => (ob.sub || []).some(x => x.toLowerCase() === w.toLowerCase()))) delete ob.text; }
     if (e && z === 'statics' && (def.alternative || []).some(x => x && x.name === 'cleave')) { const ob = e.target && e.target.object, m = ob && typeof ob.text === 'string' && /^\[([a-z]+)\] is removed if cleave cost was paid$/i.exec(ob.text.trim()); if (m && (ob.sub || []).some(x => x.toLowerCase() === m[1].toLowerCase())) delete ob.text; }
     if (e && z === 'statics' && (def.alternative || []).some(x => x && x.name === 'cleave')) for (const ob of [e.target && e.target.object, e.n && e.n.of]) {
       const B = [...String(r.a.text || '').matchAll(/\[(with [a-z]+)\]/gi)].map(m => m[1].toLowerCase());
@@ -3681,7 +3685,8 @@ function cleaveDef(d) {
     if (typeof o.text === 'string') { const t = o.text.toLowerCase(); if (B.some(b => t.startsWith(b))) delete o.text; else { const st = strip(o.text); if (st) o.text = st; else delete o.text; } }
     if (B.includes('you control') && o.controller === 'you') delete o.controller;
     if (B.some(b => /^with mana value \d+ or (?:less|greater|more)$/.test(b))) delete o.mv_cmp;
-    if (Array.isArray(o.sub) && o.sub.some(x => B.includes(String(x).toLowerCase()))) { o.sub = o.sub.filter(x => !B.includes(String(x).toLowerCase())); if (!o.sub.length) delete o.sub; }   // c5 (Parasitic Grasp: "[Human]")
+    { const BW = B.flatMap(b => b.split(/\s+or\s+/));   // (e3e415 Lunar Rejection: "[Wolf or Werewolf]": either word)
+      if (Array.isArray(o.sub) && o.sub.some(x => BW.includes(String(x).toLowerCase()))) { o.sub = o.sub.filter(x => !BW.includes(String(x).toLowerCase())); if (!o.sub.length) delete o.sub; } }   // c5 (Parasitic Grasp: "[Human]")
     return o;
   };
   const cl = (x, B) => {

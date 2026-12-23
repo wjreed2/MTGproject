@@ -1231,6 +1231,9 @@ function read(n) {
   if (Object.prototype.hasOwnProperty.call(n, 'rda')) return n.rda;
   let r = readOf(n);
   if (r && r.unread) { let m = null; try { m = moreRead(n); } catch (_) { m = null; } if (m) r = m; }   // T274
+  // e3e415 (Nimbus Champion: "the number of Warriors your team controls"): a Commander table has no teams, so your team is you (810;
+  // read/branch.js "if your team controls", filter.js)
+  if (r && r.unread && /\byour team controls?\b/i.test(String(n.formula || ''))) { let r2 = null; try { r2 = readOf(Object.assign({}, n, { formula: String(n.formula).replace(/\byour team controls?\b/gi, 'you control') })); } catch (_) { r2 = null; } if (r2 && !r2.unread) r = r2; }
   // e3 (Maelstrom Muse): "where X is this creature's power as this ability resolves": counted as it resolves anyway (608.2h), so the
   // words before "as this ability resolves" are the amount
   if (r && (r.unread || r.what === 'special') && /\s+as this ability resolves$/i.test(String(n.formula || ''))) {

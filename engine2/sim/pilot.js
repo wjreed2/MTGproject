@@ -3935,6 +3935,14 @@ function makePilot(options) {
         const info = g.castable(o, 'cleave');
         if (info && (!best || o.def.mv < best.obj.def.mv)) best = { obj: o, info };
       }
+      // e3e415 (Mindreaver): no counterspell in hand: an activated ability of a permanent that counters it ("{U}{U}, Sacrifice this
+      // creature: Counter target spell …"), its reading judged with its source (effects.js counterLands)
+      if (!best) for (const o of g.bf) for (const rec of o.def.activated || []) {
+        const ce = rec && rec.a && (rec.a.effects || []).find(e => e && e.op === 'counter_spell');
+        if (!ce || !effects.counterLands(ce, item, g, { src: o, g })) continue;
+        const info = g.activatable(o, rec);
+        if (info) return { obj: o, rec, info };
+      }
       return best;
     },
     /** Answer removal aimed at `target` (or a sweeper, target null) with a protection spell? */
@@ -4016,7 +4024,7 @@ function makePilot(options) {
           }
           return null;                                            // otherwise let it resolve
         }
-        if (top.kind === 'spell') { const c = P.chooseCounter(g, top); if (c) { g.countersCast = (g.countersCast || 0) + 1; return { obj: c.obj, info: c.info, aim: top }; } }   // (counterRisk: seen by the other seats)
+        if (top.kind === 'spell') { const c = P.chooseCounter(g, top); if (c) { g.countersCast = (g.countersCast || 0) + 1; return c.rec ? { obj: c.obj, rec: c.rec, info: c.info } : { obj: c.obj, info: c.info, aim: top }; } }   // (counterRisk: seen by the other seats)
         // An opponent's instant or sorcery worth having too: copy it (Twincast, Reverberate, Fork: "target instant or sorcery
         // spell", any player's; Game#castable refuses a copy spell that reads "you control"). Worth it when the copy does
         // something for its new controller: cards, tokens, lands, an extra turn, or removal it aims itself. Never a sweeper

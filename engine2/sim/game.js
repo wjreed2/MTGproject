@@ -2811,6 +2811,7 @@ class Game {
   regenShield(obj) { const key = this.table ? this.table.turnId() : this.turnKey; return !!(obj.regen && obj.regen.key === key && obj.regen.n > 0) || !!(obj.def.rdReps && obj.def.rdReps.regenAuto && !obj.neutered); }
   /** A regeneration shield this turn (v7 op regenerate): the next destruction taps it, removes its damage and takes it out of combat. */
   regenerate(obj) {
+    if (this.table && obj.noRegenKey === this.table.turnId()) return false;   // e3e415 (Bone Shaman; 701.19c): "can't be regenerated this turn" also on the lethal-damage path (Game#sba), as Game#destroy
     const key = this.table ? this.table.turnId() : this.turnKey;
     const shield = !!(obj.regen && obj.regen.key === key && obj.regen.n > 0);
     // Pyramids' shield (read/regenerate.js soft): the destruction is replaced by removing damage only (no tap, stays in combat)
@@ -3197,8 +3198,8 @@ class Game {
     this.note(`    clash${h ? ' with ' + h.name : ''}: ${mine ? mine.def.name + ' (' + mine.def.mv + ')' : 'nothing'}${h ? ' against ' + (theirs ? theirs.def.name + ' (' + theirs.def.mv + ')' : 'nothing') : ''} — ${won ? 'won' : 'lost'}`);
     for (const [p, o] of [[this, mine], [h, theirs]]) if (p && o && o.zone === 'library' && !p.pilot.keepOnTop(p, o)) { const L = p.you.library; L.splice(L.indexOf(o), 1); L.push(o); p.dirty(); }
     // T326 (Marvo, Deep Operative): "Whenever you win a clash, …" (read/trigger_attack.js clashWon: never heard as an attack)
-    if (won) for (const o of this.bf) if (o.zone === 'battlefield' && !o.phasedOut) for (const rec of o.def.triggers || []) if (!rec.keyword && rec.a.trigger && require('./read/trigger_attack').read(rec, o.def).clashWon)
-      this.queueDelayed(o, `${o.def.name} — ${String(rec.a.text || '').replace(/^whenever you win a clash,\s*/i, '')}`, { effects: rec.a.effects, evt: { obj: o, controller: 'you' } });
+    if (won) for (const o of this.bf) if (o.zone === 'battlefield' && !o.phasedOut) for (const rec of o.def.triggers || []) if (!rec.keyword && rec.a.trigger && (require('./read/trigger_attack').read(rec, o.def).clashWon || (rec.a.trigger.event === 'state_trigger' && require('./read/trigger_state_trigger').read(rec, o.def).form === 'clash_won')))
+      this.queueDelayed(o, `${o.def.name} — ${String(rec.a.text || '').replace(/^whenever you (?:win a clash|clash and win),\s*/i, '')}`, { effects: rec.a.effects, evt: { obj: o, controller: 'you' } });
     return won;
   }
   /** May this player play `o` from exile now (a permission an effect gave: effects playTurn)? */
@@ -6189,6 +6190,8 @@ class Game {
     if (o) { if (o.hurtKey !== key) { o.hurtKey = key; o.hurtBy = []; } if (src) o.hurtBy.push({ src, entry: src.bfEntries || 0 }); }
     if (src) src.dealtKey = key;
     if (src && o && o !== src) src.hitCrKey = key;   // "dealt damage to another creature this turn" (Wolverine)
+    // e3e415 (Bone Shaman: "Creatures dealt damage by this creature this turn can't be regenerated this turn.", the pseudo-keyword hurt_no_regen)
+    if (src && o && o !== src && this.table && src.zone === 'battlefield' && (o.home || this).isCreature(o) && (src.home || this).hasKw(src, 'hurt_no_regen')) o.noRegenKey = this.table.turnId();
   }
   /** Noncombat damage `n` to the creature `o` after the prevention that applies (prevent.js). */
   shieldCreature(o, n) { return PV.apply(this, n, null, { obj: o }, {}); }
@@ -9255,6 +9258,7 @@ class Game {
     // "each creature that convoked this spell" (Lethal Scheme): convoke's creatures, not improvise's artifacts (702.126a)
     { const cv = (info.convoke || []).filter(o => !(info.improvised || []).includes(o)); obj.convokedWith = cv.length ? cv : null; }
     this.castNames.add(d.name);
+    { const tid = this.table ? this.table.turnId() : this.turnKey; if (!this.castTid || this.castTid.tid !== tid) this.castTid = { tid, names: new Set() }; this.castTid.names.add(String(d.name).toLowerCase()); }   // e3e415: spells this seat cast this turn, whoever's turn it is (effects.js oppIfOk castFoundName)
     (this.shownDefs = this.shownDefs || []).push(d);   // every spell cast this game, public: the other seats' pilots read it (pilot.js dossier)
     // T101: "the greatest power among creatures you controlled as you cast this spell" (Lifestream's Blessing): the creatures'
     // values as the spell is cast (read/amount.js among 'castCreatures', filter.js quantity), not as it resolves
@@ -9317,7 +9321,7 @@ class Game {
             // the fewest power spent: one creature big enough alone, the smallest such; else the biggest first until it is enough
             const one = cands.filter(o => pw(o) >= ard.n).sort((a, b) => pw(a) - pw(b))[0];
             const picks = one ? [one] : []; if (!one) { let sum = 0; for (const o of cands.slice().sort((a, b) => pw(b) - pw(a))) { if (sum >= ard.n) break; picks.push(o); sum += pw(o); } }
-            for (const o of picks) o.tapped = true; this.dirty(); this.tappedNow(picks); obj.addPaid = true;
+            for (const o of picks) o.tapped = true; this.dirty(); this.tappedNow(picks); obj.addPaid = true; obj.teamworkPaid = true;   // (e3e415 Virtual Assistant: read/trigger_cast_spell.js teamwork)
             this.note(`    ${d.name}: taps ${picks.map(o => o.def.name).join(', ')} for teamwork`);
             for (const o of picks) this.emit('teamwork_tap', { obj: o, controller: 'you' });   // c5c34c (Agent Maria Hill: "becomes tapped to pay a teamwork cost", read/trigger_tap.js)
           }
@@ -13173,7 +13177,16 @@ class Game {
   skipsStep(step) {
     if (this.skipThis && this.skipThis.k === this.turnKey && this.skipThis.step === step) return true;   // e2 (Fatespinner): each instance this turn
     if (this.skipNext && this.skipNext[step] > 0) { this.skipNext[step]--; return true; }
-    for (const h of this.table ? this.table.games : [this]) for (const o of h.bf) for (const r of (!o.neutered && o.def.skipStatic) || []) if (r.step === step && (r.who === 'all' || h === this) && !(r.emptyHand && h.you.hand.length)) return true;
+    for (const h of this.table ? this.table.games : [this]) for (const o of h.bf) for (const r of (!o.neutered && o.def.skipStatic) || []) if (r.step === step && (r.who === 'all' || h === this) && !(r.emptyHand && h.you.hand.length)) {
+      // e3e415 (Fasting, read/skip_step.js may): "you may skip that step instead. If you do, you gain N life": the AI keeps its draw unless
+      // its library is nearly out or its life is low; a person is asked
+      if (r.may) {
+        const want = this.isHuman && this.pilot.chooseMay ? this.pilot.chooseMay(this, `${o.def.name}: skip your draw step and gain ${r.gain} life?`, o) === true : (this.you.library.length <= 1 || this.you.life <= 5);
+        if (!want) continue;
+        this.note(`  ${o.def.name}: skips the draw step`); if (r.gain) this.gainLife(r.gain);
+      }
+      return true;
+    }
     return false;
   }
   /** Is this combat phase skipped? (the next one, the next one this turn, or every one of this turn) */
