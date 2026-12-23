@@ -374,6 +374,7 @@ function inheritOf(at, def) {
   // abilities are not among def.activated)
   if (src === 'the chosen permanent except for loyalty abilities' && def && (require('./choose').enterChoices(def) || []).some(c => c && c.kind === 'nonland_perm')) return { zone: 'chosen', whats: null };
   if (src === 'all lands on the battlefield') return { zone: 'battlefield', whats: ['land'], whose: 'any' };   // T326 (Manascape Refractor): every player's lands (Game#inheritFrom)
+  if (src === 'all lands your opponents control except mana abilities' || src === 'lands your opponents control except mana abilities') return { zone: 'battlefield', whats: ['land'], whose: 'opp', noMana: true };   // e3e415 (Sharkey, Tyrant of the Shire: Game#manaRecs noMana)
   if (src === 'all creatures your opponents control') return { zone: 'battlefield', whats: ['creature'], whose: 'opp' };   // T190: Drana and Linvala (Game#inheritFrom: the opponents' creatures)
   if (src === 'all legendary creatures you control') return { zone: 'battlefield', whats: ['creature'], whose: 'you', legendary: true, other: true };
   return null;

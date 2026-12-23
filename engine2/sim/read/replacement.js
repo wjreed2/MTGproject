@@ -256,6 +256,8 @@ const GY = [
   // exile carries the counter (Game#move gzCounter, as Dauthi Voidwalker's)
   [/^if a creature an opponent controls would die, instead exile it and put an? ([a-z]+) counter on it$/, m => ({ what: 'creature', other: false, nontoken: false, ctl: 'opp', from: 'battlefield', to: 'exile', counter: m[1] })],
   // c5c34c (Draugr Necromancer): 'If a nontoken creature an opponent controls would die, exile that card with an ice counter on it instead': the exiled card gets the counter (Game#move gzCounter)
+  // e3e415 (Rayami, First of the Fallen): "If a nontoken creature would die, exile that card with a blood counter on it instead": any player's
+  [/^if a nontoken creature would die, exile (?:it|that card) with an? ([a-z]+) counter on it instead$/, m => ({ what: 'creature', other: false, nontoken: true, ctl: 'any', from: 'battlefield', to: 'exile', counter: m[1] })],
   [/^if a (nontoken )?creature an opponent controls would die, exile (?:it|that card) with an? ([a-z]+) counter on it instead$/, m => ({ what: 'creature', other: false, nontoken: !!m[1], ctl: 'opp', from: 'battlefield', to: 'exile', counter: m[2] })],
   // T326 (Etching of Kumano): "If a creature dealt damage this turn by a source you controlled would die, exile it instead" (Game#gyReplace hurtByYou)
   [/^if a creature dealt damage this turn by a source you controlled would die, exile it instead$/, () => ({ what: 'creature', ctl: 'any', from: 'battlefield', to: 'exile', hurtByYou: true })],
@@ -453,6 +455,10 @@ function one(rec, def) {
   // damageCreature and combat's markDamage, def.rdReps.dmgSac): no damage is dealt; its controller sacrifices that many
   if (/^if damage would be dealt to ~, sacrifice that many permanents instead$/i.test(t)) return { form: 'dmg_sac', cls: { kind: 'read_elsewhere' } };
   if (/^if damage would be dealt to ~, prevent that damage, remove that many \+1\/\+1 counters from ~, and create that many 1\/1 colorless spirit creature tokens$/i.test(t)) return { form: 'dmg_spirits', cls: { kind: 'read_elsewhere' } };
+  // e3e415 (Magma Pummeler): "If damage would be dealt to ~ while it has a +1/+1 counter on it, prevent that damage and remove that many
+  // +1/+1 counters from it. When one or more counters are removed from ~ this way, it deals that much damage to any target." (Game#damageCreature,
+  // def.rdReps.dmgPummel: the counters removed, as many as it has, and a reflexive trigger for that many)
+  if (/^if damage would be dealt to ~ while it has a \+1\/\+1 counter on it, prevent that damage and remove that many \+1\/\+1 counters from it\. when one or more counters are removed from ~ this way, it deals that much damage to any target$/i.test(t)) return { form: 'dmg_pummel', cls: { kind: 'read_elsewhere' } };
   // e2 (Undead Alchemist): "If a Zombie you control would deal combat damage to a player, instead that player mills that many cards":
   // Game's combat damage step (def.rdReps.dmgMillSub, 614.1a): no damage is dealt; its mill is this one's
   { const zm = /^if an? ([a-z]+) you control would deal combat damage to a player, instead that player mills that many cards$/i.exec(t);
@@ -825,6 +831,7 @@ function parse(def) {
     else if (rd.form === 'dmg_exile_gy') { out.dmgExileGy = true; const walk = es => { for (const e of es || []) { if (!e || typeof e !== 'object') continue; if (e.op === 'exile' || e.op === 'lose_game' || e.op === 'branch') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); walk(e.sub); } }; walk(rec.a.effects); }   // T326 (Nefarious Lich)
     else if (rd.form === 'scry_draw') { out.scryDraw = true; for (const e of rec.a.effects || []) if (e && (e.op === 'draw' || e.op === 'scry')) Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }   // T326 (Eligeth)
     else if (rd.form === 'pay_life_exile') { out.payLifeExile = true; for (const e of rec.a.effects || []) if (e && e.op === 'exile') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }   // T326 (Ashiok)
+    else if (rd.form === 'dmg_pummel') { out.dmgPummel = true; for (const e of rec.a.effects || []) if (e && (e.op === 'remove_counter' || e.op === 'damage' || e.op === 'prevent_damage')) Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }   // e3e415 (Magma Pummeler)
     else if (rd.form === 'dmg_heal') { out.dmgHeal = true; for (const e of rec.a.effects || []) if (e && e.op === 'regenerate') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }   // T326 (Wolverine)
     else if (rd.form === 'dmg_sac') { out.dmgSac = true; for (const e of rec.a.effects || []) if (e && e.op === 'sacrifice_forced') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }   // T326 (Dralnu)
     else if (rd.form === 'dmg_spirits') { out.dmgSpirits = true; for (const e of rec.a.effects || []) if (e && (e.op === 'remove_counter' || e.op === 'create_token' || e.op === 'prevent_damage')) Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }   // T326 (Sekki)
@@ -876,7 +883,7 @@ function parse(def) {
     }
   }
   if (out.toStatics) { for (const rec of out.toStatics) { def.replacements.splice(def.replacements.indexOf(rec), 1); (def.statics = def.statics || []).push(rec); } delete out.toStatics; }
-  def.rdReps = out.foundry || out.deify || out.resolveExile || out.counterExilePlay || out.enterGatherTurn || out.enterShuffleTurn || out.nonbasicCTurn || out.loseNext || out.drawPlus || out.dmgExileGy || out.dmgExileLib || out.scryDraw || out.payLifeExile || out.dmgHeal || out.dmgSpirits || out.dmgSac || out.enterUnderOpp || out.loseInstead || out.attachChoose || out.dmgToCounters || out.dmgMillSub || out.dmgCounters || out.scryPlus || out.enterSac || out.enterExileTurn || out.gy.length || out.draw.length || out.gyTurn || out.enterExile || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.dieByHost || out.spellDie ? out : null;
+  def.rdReps = out.dmgPummel || out.foundry || out.deify || out.resolveExile || out.counterExilePlay || out.enterGatherTurn || out.enterShuffleTurn || out.nonbasicCTurn || out.loseNext || out.drawPlus || out.dmgExileGy || out.dmgExileLib || out.scryDraw || out.payLifeExile || out.dmgHeal || out.dmgSpirits || out.dmgSac || out.enterUnderOpp || out.loseInstead || out.attachChoose || out.dmgToCounters || out.dmgMillSub || out.dmgCounters || out.scryPlus || out.enterSac || out.enterExileTurn || out.gy.length || out.draw.length || out.gyTurn || out.enterExile || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.dieByHost || out.spellDie ? out : null;
   return def;
 }
 /** The unread replacement abilities of a card (the lock: words:replacement). */

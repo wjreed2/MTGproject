@@ -672,7 +672,7 @@ class Table {
     const h = obj.home || g, is = t => (t === 'creature' ? h.isCreature(obj) : t === 'land' ? obj.def.isLand : obj.def.types.has(t));
     for (const { l, s, o } of ls) {
       if (l.kind === 'no_loyalty' && a && obj.def.loyaltyAbilities && obj.def.loyaltyAbilities.some(r => r.a === a)) return `${o.def.name}: ${l.words}`;   // T32 (The Immortal Sun)
-      if (l.kind === 'no_activate' && l.types.some(is) && (!l.kw || h.chars(obj).keywords.has(l.kw)) && (!l.tapCost || !!(a && a.cost && a.cost.tap))) return `${o.def.name}: activated abilities of ${l.types.map(t => t + 's').join(' and ')}${l.all ? '' : ' your opponents control'} can't be activated`;
+      if (l.kind === 'no_activate' && l.types.some(is) && !(l.nonmana && (!a || require('./cards').isManaAbility(a))) && (!l.kw || h.chars(obj).keywords.has(l.kw)) && (!l.tapCost || !!(a && a.cost && a.cost.tap))) return `${o.def.name}: activated abilities of ${l.types.map(t => t + 's').join(' and ')}${l.all ? '' : ' your opponents control'} can't be activated`;
       if (l.kind === 'no_activate_named' && o.chosenName && obj.def.name === o.chosenName && !(l.nonmana && (!a || a.kind === 'mana'))) return `${o.def.name}: activated abilities of sources named ${o.chosenName} can't be activated${l.nonmana ? ' unless they are mana abilities' : ''}`;   // P48
       if (l.kind === 'no_act_nonmana' && a && !require('./cards').isManaAbility(a) && !(l.loyaltyOk && obj.def.loyaltyAbilities && obj.def.loyaltyAbilities.some(r => r.a === a))) return `${o.def.name}: ${g.name} can't activate abilities that aren't mana abilities${l.loyaltyOk ? ' or loyalty abilities' : ''}`;   // T326 (Overwhelming Splendor)
       if (l.kind === 'own_turn' && l.acts && this.active && this.active !== g) return `${o.def.name}: you can activate abilities only during your own turn`;   // T150 (City of Solitude; mana abilities too, 605.1a)
@@ -1179,6 +1179,7 @@ class Table {
         }
         if (acted) continue;
         if (!this.stack.length) break;
+        if (effects.stackActs(this, this.stack[this.stack.length - 1])) { this.holder = null; continue; }   // e3e415 (Lightning Storm): its on-the-stack ability, then priority again
         const item = this.stack.pop();
         const was = this.resolving; this.resolving = item;   // P31f: what is resolving (Game#shuffle: "a spell or ability causes")
         this.resolveOpen = (this.resolveOpen || 0) + 1;      // 704.3: no state-based actions while it resolves (Game#sba, settle wait)
@@ -1336,6 +1337,7 @@ class Table {
     if (b.has('unleash') && ((blocker.counters || {})['+1/+1'] || 0) > 0) return false;   // unleash (702.98b)
     if (b.has('cant_block')) return false;                      // a v7 restriction (rules.js restrictionKeywords)
     if (blocker.pacified) return false;
+    if (attacker.river && attacker.river.key === this.turnId() && attacker.river.h === dg && !dg.hasKw(blocker, 'flying') && !attacker.river.ok.has(blocker)) return false;   // e3e415 (Raging River): only flying and the chosen pile
     if (this.sectorBlock != null && this.sectorBlock === this.turnId() && dg.sectorOf(blocker) !== ag.sectorOf(attacker)) return false;   // c5 (Space Beleren +1)
     if (blocker.suspected) return false;                                   // suspected: menace, and can't block
     if (blocker.coward && F.hasSub(ag, attacker, 'warrior') && ag.bf.some(o => RS.rdr(o.def).cowards)) return false;

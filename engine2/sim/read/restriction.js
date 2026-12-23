@@ -374,6 +374,9 @@ const LOCKS = [
   [/each player who has cast a nonartifact spell this turn can'?t cast additional nonartifact spells/i, () => ({ kind: 'max_one', all: true, types: ['nonartifact'] })],
   // P8: "Activated abilities of creatures/artifacts [your opponents control] can't be activated" (Linvala, Keeper of Silence, Karn,
   // the Great Creator, Collector Ouphe, Cursed Totem, Drana and Linvala). Mana abilities are activated abilities too (605.1a).
+  // e3e415 (Sharkey, Tyrant of the Shire): "… your opponents control can't be activated unless they're mana abilities": their mana abilities
+  // still can (Table#cantActivateWhy l.nonmana)
+  [/activated abilities of ((?:artifacts|creatures|enchantments|planeswalkers|lands)(?:(?:,| and| or|, and|, or) (?:artifacts|creatures|enchantments|planeswalkers|lands))*) your opponents control can'?t be activated unless they'?re mana abilities/i, m => ({ kind: 'no_activate', types: permTypes(m[1]), nonmana: true })],
   [/activated abilities of ((?:artifacts|creatures|enchantments|planeswalkers|lands)(?:(?:,| and| or|, and|, or) (?:artifacts|creatures|enchantments|planeswalkers|lands))*) your opponents control can'?t be activated/i, m => ({ kind: 'no_activate', types: permTypes(m[1]) })],
   [/(?:^|\n|\. )activated abilities of ((?:artifacts|creatures|enchantments|planeswalkers|lands)(?:(?:,| and| or|, and|, or) (?:artifacts|creatures|enchantments|planeswalkers|lands))*) can'?t be activated/i, m => ({ kind: 'no_activate', all: true, types: permTypes(m[1]) })],
   // P48: a ban on the name the permanent chose as it entered (read/choose.js; obj.chosenName): Pithing Needle, Sorcerous
@@ -1195,10 +1198,18 @@ const POISON_ONE = /^if you would get one or more poison counters, instead you g
 /** c5c34c (Melira, the Living Cure): the permanent's replacement caps its controller's poison (Game: you.poison's setter). */
 function poisonOne(def) { return !!def && (def.abilities || []).some(x => x && x.kind === 'replacement' && POISON_ONE.test(lc(x.text).trim())); }
 const MAGNET_ALL = /^if a creature with an? ([a-z]+) counter on it attacks, all creatures with \1 counters on them attack if able\.?$/;
+const RIVER = /^whenever one or more creatures you control attack, each defending player divides all creatures without flying they control into a \"left\" pile and a \"right\" pile\. then, for each attacking creature you control, choose \"left\" or \"right\.?\"\.? that creature can'?t be blocked this combat except by creatures with flying and creatures in a pile with the chosen label\.?$/i;   // e3e415 (Raging River)
+const STACK_ACT = /^discard a land card: put two charge counters on (?:~|[a-z0-9' ,-]+?)\. you may choose a new target for it\. any player may activate this ability but only if (?:~|[a-z0-9' ,-]+?) is on the stack\.?$/i;   // e3e415 (Lightning Storm)
 function read(e, a, def, where) {
   if (!e || e.op !== 'restriction') return null;
   let at = String((a && a.text) || ''), key = (e.text || '') + '|' + at + '|' + (e.restriction_kind || '') + '|' + (where || '');
   if (e.rd && e.rd.key === key) return e.rd;
+  // e3e415 (Raging River): "That creature can't be blocked this combat except by creatures with flying and creatures in a pile with the
+  // chosen label.": the river choice's (effects.js choose 'river', table.js canBlock obj.river)
+  if (RIVER.test(lc(at).trim()) && /^(?:that creature )?can'?t be blocked this combat except by creatures with flying and creatures in a pile with the chosen label\.?$/i.test(String(e.text || '').trim())) return (e.rd = { key, k: 'other', form: 'by', by: 'river', kws: null, st: { kind: 'read_elsewhere' }, binds: 'object', dur: 'once', subject: { anaphor: false, theirs: false, textTheirs: false } });
+  // e3e415 (Lightning Storm): "Any player may activate this ability but only if ~ is on the stack.": the ability is offered only then, to
+  // every player (Table#run, effects.js stackActs)
+  if (/^any player may activate this ability but only if (?:~|[a-z0-9' ,-]+?) is on the stack\.?$/i.test(String(e.text || '').trim()) && STACK_ACT.test(lc(at).trim())) return (e.rd = { key, k: 'other', form: 'by', by: 'stack_act', kws: null, st: { kind: 'read_elsewhere' }, binds: 'you', dur: 'static', subject: { anaphor: false, theirs: false, textTheirs: false } });
   if (require('./draft').isRule(a)) { e.rd = { key, k: 'other', form: 'by', by: 'draft', kws: null, st: null, binds: 'you', dur: 'once', subject: { anaphor: false, theirs: false, textTheirs: false } }; return e.rd; }   // e3e415 (Archdemon of Paliano, Agent of Acquisitions): a draft paragraph (read/draft.js)
   // c5c34c (Magnetic Web): "If a creature with a magnet counter on it attacks, all creatures with magnet counters on them attack if able.":
   // a requirement only when one of them attacks (Game#forceGoaded magnetAll), not a standing must-attack

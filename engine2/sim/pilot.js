@@ -2462,6 +2462,12 @@ function makePilot(options) {
           picks = cands.slice().sort((a, b) => cost(a) - cost(b)).slice(0, 1);
         }
       }
+      // e3e415 (Temporal Tribulation: "exile two target permanents you control"): a fixed number of targets is that many (601.2c), the
+      // least costly of the rest filling it out
+      if (info && info.exact && picks.length < Math.min(max, cands.length)) {
+        const cost = o => (o.isToken ? 1 : 2 + (o.def.mv || 0)) + (g.isCreature(o) ? Math.max(0, g.chars(o).power) : 0);
+        picks = picks.concat(cands.filter(o => !picks.includes(o)).sort((a, b) => cost(a) - cost(b)).slice(0, Math.min(max, cands.length) - picks.length));
+      }
       for (const o of picks) o.blinkKey = g.turnKey;
       return picks;
     },
@@ -2679,6 +2685,8 @@ function makePilot(options) {
       if (kind === 'full_cost') {
         // (T326, Monastery Siege: a spell that may target no opponent unless the full cost is paid)
         if (obj.targetIf && obj.targetIf.players && !g.livingOpps().some(p => obj.targetIf.players(p.game))) return 1;
+        // (e3e415, Kaervek's Torch: a spell of another player's on the stack it may not target unless the tax is paid)
+        if (obj.targetIf && obj.targetIf.tax && obj.targetIf.stack && g.table && g.table.stack.some(x => x && x.kind === 'spell' && x.obj && x.obj !== obj && x.g !== g && !obj.targetIf.stack(x))) return 1;
         const fits = obj.targetIf && obj.targetIf.fits; if (!fits) return 0;
         const cs = g.foreignBf().filter(o => g.isCreature(o));
         const best = cs.reduce((b, o) => (!b || threat(g, o) > threat(g, b) ? o : b), null);
