@@ -233,7 +233,8 @@ function lineUnread(def, word, line) {
     const rest = tgt ? [].concat(...(def.abilities || []).filter(a => a.kind === 'static' || a.kind === 'spell').map(a => a.effects || [])).filter(e => e && e !== tgt && e.op !== 'cost_increase' && e.target && e.target.object && !e.target.object.all) : [];
     // (e2, Setessan Tactics: '… each get +1/+1 and gain "{T}: This creature fights another target creature."': a granted ability on
     // "those target creatures", the pump's own targets: effects.js grant hosts priorAim)
-    const pumpOk = tgt && tgt.op === 'pump' && rest.every(e => (e.op === 'grant_keyword' && e.rd && e.rd.afterPump && !e.rd.unread) || (e.op === 'grant_ability' && /^those (?:target )?creatures$/i.test(String((e.target.object && e.target.object.text) || '').trim())));
+    const pumpOk = tgt && tgt.op === 'pump' && rest.every(e => (e.op === 'grant_keyword' && e.rd && e.rd.afterPump && !e.rd.unread) || (e.op === 'grant_ability' && /^those (?:target )?creatures$/i.test(String((e.target.object && e.target.object.text) || '').trim()))
+      || (e.op === 'untap' && (() => { let r = null; try { r = require('./untap').read(e, null, def); } catch (_) { r = null; } return !!(r && !r.unread && r.form === 'those' && r.of === 'aimed'); })()));   // t326 (Colossal Heroics: "Untap those creatures.": read/untap.js 'those' of the pump's aimed targets)
     const gaOk = tgt && tgt.op === 'grant_ability' && !rest.length && tgt.rd && tgt.rd.form === 'trigger' && tgt.rd.hostIs === 'target';
     // c5 (Phalanx Formation): "Any number of target creatures each gain double strike until end of turn": a plain grant on its own
     // targets (effects.js grant_keyword through ownTargets, which takes as many as were paid for)

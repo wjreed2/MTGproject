@@ -606,6 +606,9 @@ function classify(e, rd, w0, at, a, def) {
   // nonland card from it, then that player discards that card": the branch's own words lead it; its condition is the branch's)
   { const L = listOf(a && a.effects, []), nx = L[L.indexOf(e) + 1];
     const iw = e.condition ? null : /^if [^,]+, instead (?=that player reveals their hand, you choose\b)/.exec(w), w0 = w; if (iw && L.some(b => b && b.op === 'branch' && (b.sub || []).includes(e) && b.condition && RB0().isRead(b.condition) && lc(w).startsWith(lc(b.condition.text) + ', instead '))) w = w.slice(iw[0].length);
+    // t326 (Gruesome Discovery: "Morbid — If a creature died this turn, instead that player reveals their hand, you choose two cards from
+    // it, then that player discards those cards."): the branch's words without its condition (the data filed that apart, read)
+    if (!iw && !e.condition && /^instead that player reveals their hand, you choose\b/.test(w) && L.some(b => b && b.op === 'branch' && (b.sub || []).includes(e) && b.condition && RB0().isRead(b.condition))) w = w.slice('instead '.length);
     // e3e415 (River's Grasp: "If {B} was spent to cast this spell, target player reveals their hand, you choose …"): the branch's read
     // condition leads the words; its condition is the branch's
     { const bl = !iw && !e.condition && L.find(b => b && b.op === 'branch' && (b.sub || []).includes(e) && b.condition && RB0().isRead(b.condition) && lc(w).startsWith(lc(b.condition.text).replace(/[.,]$/, '') + ', '));

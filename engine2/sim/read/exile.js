@@ -150,7 +150,7 @@ function read(e, a, def, cl) {
   if (/^exile a permanent you control or a card from your hand or graveyard$/.test(words)) { rd.form = 'own_any'; return rd; }
   // t326 (Evidence Examiner, Surveillance Monitor): "you may collect evidence 4" as a lone exile: the keyword action (effects.js
   // kwaction.js perform, which emits collects_evidence)
-  { const ev = /^(you may )?collect evidence (\d+)$/.exec(words); if (ev && +ev[2] > 0) { rd.form = 'evidence'; rd.n = +ev[2]; rd.mayEv = !!ev[1]; return rd; } }
+  { const ev = /^(you may )?collect evidence (\d+)$/.exec(words); if (ev && +ev[2] > 0) { rd.form = 'evidence'; rd.n = +ev[2]; rd.mayEv = !!ev[1]; rd.ownQual = true; return rd;   /* (the data's "cards with total mana value N or greater" is the keyword's own: kwaction.js can/evidencePick) */ } }
   // c5c34c (Phyrexian Grimoire): "Target opponent chooses one of the top two cards of your graveyard. Exile that card and put the other one
   // into your hand.": that opponent picks, the pick is exiled and the other card goes to your hand (effects.js exile 'opp_top2'; the
   // return beside it is this reading's, rdBy)

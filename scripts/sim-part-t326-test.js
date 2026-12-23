@@ -34685,5 +34685,31 @@ row("op cracks Evolving Wilds (op's shuffle): op puts Craw Wurm (its pick of two
   check('my library untouched', g.you.library.length === n0, [n0, g.you.library.length]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Roiling Horror (23 Dec): Suspend X—{X}{B}{B}{B}, X can't be 0");
+row("three black: X would be 0, no suspend; four: suspended with X = 1, one time counter", () => {
+  const H = mk({ me: ['Gray Ogre', 'Roiling Horror'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const rh = H.put('me:Roiling Horror', 'hand');
+  g.you.pool.length = 0; g.you.pool.push('B', 'B', 'B');
+  check('three mana: X would be 0, no suspend', !g.castable(rh, 'suspend'));
+  g.you.pool.push('B');
+  const info = g.castable(rh, 'suspend');
+  check('four mana: suspend with X = 1', !!info && info.x === 1, info && info.x);
+  if (info) { g.cast(rh, info); H.settle(); }
+  check('exiled with one time counter', rh.zone === 'exile' && rh.counters.time === 1, [rh.zone, rh.counters, H.log(/Roiling|suspend/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Ertai's Familiar (23 Dec): {U}: until your next upkeep, it can't phase out");
+row("{U} activated: my next untap step it stays (no mill); the untap after, it phases out again", () => {
+  const H = mk({ me: ['Ertai\'s Familiar', 'Hill Giant x8'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), ef = H.put('me:Ertai\'s Familiar'); H.settle();
+  H.activate('me:Ertai\'s Familiar', 0, { pool: ['U'], keepTurn: true }); H.settle();
+  check('marked', !!ef.noPhaseOut && H.log(/can't phase out until/, 4).length === 1, H.log(/Familiar|phase/i, 4));
+  const gy0 = g.you.graveyard.length;
+  H.turn('op'); H.turn('me', {});
+  check('stayed in, nothing milled', ef.zone === 'battlefield' && g.you.graveyard.length === gy0, [ef.zone, g.you.graveyard.length - gy0, H.log(/Familiar|phase|mill/i, 8)]);
+  H.turn('op'); H.turn('me', {});
+  check('next untap: phased out, three milled', ef.zone === 'phased' && g.you.graveyard.length - gy0 === 3, [ef.zone, g.you.graveyard.length - gy0, H.log(/Familiar|phase|mill/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

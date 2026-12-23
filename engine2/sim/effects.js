@@ -14035,6 +14035,7 @@ const OPS = {
       g.dirty();
       g.note(`    until end of turn, ${rd.sub}s tapped for mana produce colorless mana instead`); return true; }
     // T326 (Spatial Binding, read/restriction.js 'no_phase_out'): the target can't phase out until this player's next upkeep (Game#phaseOut)
+    if (rd.form === 'no_phase_out' && rd.selfMark) { const o = ctx.src; if (ctx.announcing || !o || o.zone !== 'battlefield') return false; o.noPhaseOut = { g, seq: g.turnSeq || 0 }; g.note(`    ${o.def.name} can't phase out until ${g.name}'s next upkeep`); return true; }   // t326 (Ertai's Familiar)
     if (rd.form === 'no_phase_out') { const [o] = chosen(g, e, ctx, () => { const all = g.bf.concat(g.foreignBf ? g.foreignBf() : []).filter(x => x.zone === 'battlefield'); return g.pilot.chooseCreatures ? (g.pilot.chooseCreatures(g, all, 1, 'protect', ctx) || []).slice(0, 1) : all.slice(0, 1); });
       if (ctx.announcing || !o || o.zone !== 'battlefield') return false;
       o.noPhaseOut = { g, seq: g.turnSeq || 0 }; g.note(`    ${o.def.name} can't phase out until ${g.name}'s next upkeep`); return true; }
