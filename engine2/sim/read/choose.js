@@ -224,6 +224,7 @@ function readWords(w, e, a, def) {
     return ch.length && !ch.some(c => c.unread) ? { form: 'enters' } : { unread: (ch.find(c => c.unread) || {}).unread || at || '(no words)' };
   }
   if (e.choice === 'basic_land_type' && /\bbasic land type of your choice\b/.test(at)) return { form: 'value', kind: 'basic_land_type' };
+  if (e.choice === 'creature_type' && /(?:^|: )creatures of the creature type of your choice attack this turn if able\.?$/.test(at)) return { form: 'value', kind: 'creature_type', harm: true };   // t326 (Walking Desecration)
   // T11: "You can have a Background as a second commander." (choose a background's reminder, 702.124k): deck building, nothing in play
   if (/^you can have a background as a second commander$/.test(t)) return { form: 'deck' };
   if (/^(?:(?:~|[a-z0-9][a-z0-9 ,'-]*) )?can be your commander$/.test(t) && /\bcan be your commander\.?$/.test(at)) return { form: 'deck' };   // c5c34c (Ashaya's Enduring Bond: "~ can be your commander", a deck-building rule filed as a choice)
@@ -375,6 +376,8 @@ function readWords(w, e, a, def) {
   if (/^if target spell has only one target and that target is (?:this creature|~), change that spell's target to another creature$/.test(t.split(lc(def && def.name)).join('~'))) return { form: 'retarget', kind: 'spell', single: true, may: false, ifOnlySelf: true, toCreature: true };
   // T50: "change the target of target spell that targets only a single creature to this creature" (Muck Drubb): any spell (an
   // Aura spell too), not optional (must)
+  // t326 (Rebound): "change the target of target spell that targets only a player. the new target must be a player" (effects.js retarget plOnly)
+  if (/^change the target of target spell that targets only a player\. the new target must be a player$/.test(t)) return { form: 'retarget', kind: 'spell', single: true, may: false, plOnly: true };
   if (/^change the target of target spell that targets only a single creature to (?:this creature|~)$/.test(t.split(lc(def && def.name)).join('~'))) return { form: 'to_self', anySpell: true, must: true };
   if ((m = /^(?:\+ ?\{[^}]+\}(?:\{[^}]+\})* — )?(you may )?(?:change the targets? of|choose new targets for) target (spell or ability|spell|instant or sorcery spell|activated ability)( with a single target)?$/.exec(t))) return { form: 'retarget', kind: m[2], single: !!m[3], may: !!m[1] };   // (T11: a spree mode's "+ {1} —", Return the Favor)
   // e2 (Wyll's Reversal): "Choose target spell or ability with one or more targets." holds that item for the rows after it (hold);

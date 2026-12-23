@@ -64,7 +64,7 @@ function read(e, a, def, cl) {
   if (e.rdBy === 'reveal' && e.rd && e.rd.key === 'by:reveal') return e.rd;   // trip3 (Hostile Negotiations): a reveal step another reveal's reading claimed (claim below)   // T222: another reader's effect does this clause (read/repeat_for_each.js removed_ctl_reveal)
   // T326 (Aladdin's Lamp: read/branch.js next_draw_dig): the look is Game#draw's, in the replaced draw
   if (e.op === 'look_at' && a && lc(a.text).includes(require('./branch').DIG_WORDS) && (!lc(e.text).trim() || /^the next time you would draw a card this turn, instead look at the top x cards\b/.test(lc(e.text)))) return { form: 'by', by: 'next_draw' };
-  const own = lc(e.text).replace(/\.$/, '');
+  const own = lc(e.text).replace(/\.$/, '').replace(a && a.trigger && /^at the beginning of your upkeep, (?=you may look at the top card of your library$)/.test(lc(e.text).replace(/\.$/, '')) ? /^at the beginning of your upkeep, / : /^\b$/, '');   // (t326 Winnower Patrol: the trigger head filed in the look's words)
   const key = own + '|' + lc(a && a.text).length + '|' + ((e.target && e.target.who) || '') + '|' + (e.zone_to || '');
   // c5 (Corpse Appraiser): the look of that sentence, filed with no words of its own under the branch "If a card is put into exile
   // this way": the top N of your library (the put after it is read/reanimate.js 'looked_hand_gy')

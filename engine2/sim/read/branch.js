@@ -2336,7 +2336,7 @@ function parse(def) {
       // reveal it" reveal, the shape the other kinship cards have (Ink Dissolver)
       // (no reveal in the data at all: one is put first)
       if (e.op === 'branch' && e.condition && Array.isArray(e.sub) && e.sub.length && !(e.sub[0].op === 'reveal' && e.sub[0].text)) {
-        const km = /^(if it shares a creature type with this creature), you may reveal it\. if you do\.?$/i.exec(String(e.condition.text || '').trim());
+        const km = /^(if it shares a creature type with this creature), you may reveal it(?:\. if you do)?\.?$/i.exec(String(e.condition.text || '').trim());
         if (km) {
           e.condition.text = String(e.condition.text).trim().slice(0, km[1].length); delete e.condition.rd;
           if (e.sub[0].op === 'reveal') e.sub[0].text = 'you may reveal it'; else e.sub.unshift({ op: 'reveal', target: { who: 'you' }, text: 'you may reveal it' });

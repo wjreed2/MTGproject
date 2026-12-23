@@ -295,6 +295,8 @@ function classify(e, rd, w0, at, a, def) {
     }
     if (sm) return set('later', { when: /combat/.test(sm[1]) ? 'combat' : /cleanup/.test(sm[1]) ? 'cleanup' : 'end', of: 'self', condRead: !!cond && cond.replace(/^at /, '') === sm[1], anaphor: null, plural: false });   // (the data's condition, when it is that time: read here)
   }
+  // t326 (Erica Ortegas, Plucky Pilot): "return a land you control to its owner's hand at the beginning of the next end step": the land chosen then (effects.js own_land)
+  if (/^(?:if you do, )?return a land you control to its owner'?s hand at the beginning of the next end step$/.test(w)) return set('later', { when: 'end', of: 'own_land', condRead: false, anaphor: null, plural: false });
   let lead = null;
   { const t = /^at (end of combat|the beginning of (?:the|your) next end step), (?=(?:you may )?return\b)/.exec(w); if (t && !cond) { lead = t[1]; w = w.slice(t[0].length); } }
   { const m = /^(?:you may )?return (it|that creature|that card|that permanent|those creatures|them|that token)(?: to (?:its|their) owners?'?s? hands?| to your hand| to the command zone)?(?: at (end of combat|the beginning of (?:the|your) next end step))?$/.exec(w);

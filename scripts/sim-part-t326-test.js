@@ -33916,5 +33916,97 @@ row("Energy Storm: op's creature combat damage is not prevented", () => {
   const m0 = g.you.life; H.turn('op', { attack: [['op:Hill Giant', 'me']] });
   check('3 damage', g.you.life === m0 - 3, [m0, g.you.life]);
 });
+// (t326 catalog slice 26759-28499, batch 145)
+console.log("Winnower Patrol (kinship): an Elf or Warrior on top at upkeep, revealed: a +1/+1 counter");
+row("Winnower Patrol: Elvish Warrior on top: a counter", () => {
+  const H = mk({ me: ['Gray Ogre', 'Winnower Patrol', 'Elvish Warrior'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const wp = H.put('me:Winnower Patrol'); const ew = g.you.hand.concat(g.you.library).find(c => c.def.name === 'Elvish Warrior'); g.move(ew, 'library'); g.you.library.splice(g.you.library.indexOf(ew), 1); g.you.library.unshift(ew); H.settle();
+  H.turn('me', { attack: [] });
+  check('a +1/+1 counter', ((wp.counters || {})['+1/+1'] || 0) === 1, [wp.counters, H.log(/Winnower|reveal|kinship/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Winnower Patrol: Gray Ogre on top: no counter", () => {
+  const H = mk({ me: ['Hill Giant', 'Winnower Patrol', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const wp = H.put('me:Winnower Patrol'); const go = g.you.hand.concat(g.you.library).find(c => c.def.name === 'Gray Ogre'); g.move(go, 'library'); g.you.library.splice(g.you.library.indexOf(go), 1); g.you.library.unshift(go); H.settle();
+  H.turn('me', { attack: [] });
+  check('no counter', !((wp.counters || {})['+1/+1']), [wp.counters]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Hipparion: can't block creatures with power 3 or greater unless you pay {1}");
+row("Hipparion: blocks op's Craw Wurm with a Plains to pay; without one it can't", () => {
+  for (const land of [true, false]) {
+    const H = mk({ me: ['Gray Ogre', 'Hipparion', 'Plains'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+    const g = H.G('me'), op = H.G('op'); const hp = H.put('me:Hipparion'); if (land) H.put('me:Plains'); const cw = H.put('op:Craw Wurm'); cw.sick = false; H.settle();
+    g.pilot.chooseBlocks = (gg, atks) => new Map(atks.map(a => [a, [hp]]));
+    const T = g.table; const was = T.payBlockSelfTax.bind(T); let kept = null; T.payBlockSelfTax = (dg, ag, plan) => { const r = was(dg, ag, plan); if (dg === g) kept = r; return r; };
+    H.turn('op', { attack: [['op:Craw Wurm', 'me']] });
+    check(land ? 'blocked, paid' : 'did not block', land ? !!kept && kept.length === 1 : !kept || kept.length === 0, [land, kept && kept.length, H.log(/Hipparion|pay|block/i, 5)]);
+  }
+});
+row("Hipparion: blocks op's Gray Ogre for free", () => {
+  const H = mk({ me: ['Hill Giant', 'Hipparion'], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hp = H.put('me:Hipparion'); const go = H.put('op:Gray Ogre'); go.sick = false; H.settle();
+  const T = g.table; const was = T.payBlockSelfTax.bind(T); let kept = null; T.payBlockSelfTax = (dg, ag, plan) => { const r = was(dg, ag, plan); if (dg === g) kept = r; return r; };
+  g.pilot.chooseBlocks = (gg, atks) => new Map(atks.map(a => [a, [hp]]));
+  H.turn('op', { attack: [['op:Gray Ogre', 'me']] });
+  check('blocked', !!kept && kept.length === 1, [kept, H.log(/Hipparion|block/i, 5)]);
+});
+console.log("Combo Attack: two of my creatures each deal damage equal to their power to target creature");
+row("Combo Attack: Hill Giant and Gray Ogre kill op's Craw Wurm (3 + 2 = 5 >= 4)", () => {
+  const H = mk({ me: ['Gray Ogre', 'Combo Attack', 'Hill Giant'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant'), go = H.put('me:Gray Ogre'); const cw = H.put('op:Craw Wurm'); H.settle();
+  H.cast('me:Combo Attack', { pool: ['G', 'C', 'C'], aim: [hg, go, cw], keepTurn: true }); H.settle();
+  check('the Wurm dies', cw.zone !== 'battlefield', [cw.zone, cw.damage, H.log(/Combo|damage|Wurm/i, 6)]);
+  check('my creatures unhurt', hg.zone === 'battlefield' && go.zone === 'battlefield' && !hg.damage && !go.damage, [hg.damage, go.damage]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Erica Ortegas: haste; when tapped, a land from hand onto the battlefield, one back to hand at the next end step");
+row("Erica Ortegas: attacks, puts a Forest in, a land returns at end step", () => {
+  const H = mk({ me: ['Gray Ogre', 'Erica Ortegas, Plucky Pilot', 'Forest'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const fo = g.you.hand.concat(g.you.library).find(c => c.def.name === 'Forest'); if (fo.zone !== 'hand') g.move(fo, 'hand');
+  const er = H.put('me:Erica Ortegas, Plucky Pilot'); H.settle();
+  const lands0 = g.bf.filter(o => o.def.isLand).length;
+  let mid = null;
+  H.turn('me', { attack: [['me:Erica Ortegas, Plucky Pilot', 'op']], main2: () => { mid = g.bf.filter(o => o.def.isLand).length; } });
+  check('the Forest came in', mid === lands0 + 1, [lands0, mid, H.log(/Erica|Forest|land/i, 6)]);
+  check('a land back in hand by the end', g.bf.filter(o => o.def.isLand).length === lands0 && g.you.hand.some(c => c.def.isLand), [H.bf('me'), H.z('me', 'hand')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Walking Desecration: {B},{T}: creatures of the chosen type attack this turn if able");
+row("Walking Desecration on op's turn: op's Goblins must attack", () => {
+  const H = mk({ me: ['Gray Ogre', 'Walking Desecration'], op: ['Raging Goblin', 'Goblin Piker'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const wd = H.put('me:Walking Desecration'); wd.sick = false; const rg = H.put('op:Raging Goblin'), gp = H.put('op:Goblin Piker'); rg.sick = gp.sick = false; H.settle();
+  g.pilot.chooseCreatureType = () => 'goblin';
+  op.pilot.chooseAttackers = () => [];
+  const T = g.table; T.active = op;
+  H.activate('me:Walking Desecration', 0, { pool: ['B'], keepTurn: true }); H.settle();
+  check('the Goblins must attack', op.mustAttackNow(rg) && op.mustAttackNow(gp), [H.log(/Desecration|Goblin|attack/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Rebound: change the target of target spell that targets only a player; the new one a player");
+row("Rebound: op's Lava Spike at me goes to op", () => {
+  const H = mk({ me: ['Gray Ogre', 'Rebound'], op: ['Lava Spike'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.settle();
+  const m0 = g.you.life, o0 = op.you.life;
+  H.respondWith('me', 'Rebound', { aim: 'op:Lava Spike', pool: ['U', 'C'] });
+  H.cast('op:Lava Spike', { pool: ['R'], aim: 'player:me', keepTurn: true }); H.settle();
+  check('I take nothing', g.you.life === m0, [m0, g.you.life, H.log(/Rebound|Spike|target/i, 6)]);
+  check('another player takes 3', op.you.life === o0 - 3 || H.G('op2').you.life < 40, [op.you.life, H.G('op2').you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Walking Desecration: op's Hill Giant (not a Goblin) is not forced", () => {
+  const H = mk({ me: ['Gray Ogre', 'Walking Desecration'], op: ['Raging Goblin', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const wd = H.put('me:Walking Desecration'); wd.sick = false; const rg = H.put('op:Raging Goblin'), hg = H.put('op:Hill Giant'); H.settle();
+  g.pilot.chooseCreatureType = () => 'goblin';
+  H.activate('me:Walking Desecration', 0, { pool: ['B'], keepTurn: true }); H.settle();
+  check('the Goblin must, the Giant need not', op.mustAttackNow(rg) && !op.mustAttackNow(hg), [op.mustAttackNow(rg), op.mustAttackNow(hg)]);
+});
+row("Rebound: a Lightning Bolt at my creature is not a legal target", () => {
+  const H = mk({ me: ['Gray Ogre', 'Rebound', 'Hill Giant'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const hg = H.put('me:Hill Giant'); H.settle();
+  H.respondWith('me', 'Rebound', { aim: 'op:Lightning Bolt', pool: ['U', 'C'] });
+  H.cast('op:Lightning Bolt', { pool: ['R'], aim: hg, keepTurn: true }); H.settle();
+  check('the Giant still dies', hg.zone !== 'battlefield', [hg.zone, H.log(/Rebound|Bolt/i, 5)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

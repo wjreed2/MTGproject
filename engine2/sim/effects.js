@@ -3720,6 +3720,17 @@ const OPS = {
       g.note(`    at the beginning of the end step of ${h.name}'s next turn, those cards return to their hand`);
       return true;
     }
+    if (rd.form === 'later' && rd.of === 'own_land') {   // t326 (Erica Ortegas, read/bounce.js): a land of yours, chosen at that end step (the AI: a tapped one, a basic first)
+      if (ctx.announcing) return false;
+      later(g, ctx, rd.when, () => {
+        const lands = g.bf.filter(o => o.def.isLand && !o.phasedOut); if (!lands.length) { g.note('    no land to return'); return false; }
+        const rank = o => (o.tapped ? 0 : 2) + (o.def.supertypes && o.def.supertypes.has && o.def.supertypes.has('basic') ? 0 : 1);
+        const p = g.isHuman && g.pilot.chooseCards ? (g.pilot.chooseCards(g, lands, 1, 'hand') || [])[0] : null;
+        const o = lands.includes(p) ? p : lands.slice().sort((x, y) => rank(x) - rank(y))[0];
+        g.move(o, 'hand'); g.note(`    ${o.def.name} returns to its owner's hand`); return true;
+      });
+      return true;
+    }
     if (rd.form === 'later' || rd.form === 'revived') {
       if (ctx.announcing) return false;
       const objs = rd.of === 'revived' || rd.form === 'revived' ? (ctx.revived || []) : rd.of === 'made' ? (ctx.last || []) : rd.of === 'exiled' ? (ctx.last || []).filter(o => o && o.zone === 'exile') /* t326 (Psychic Theft) */ : rd.of === 'self' ? [ctx.src].filter(o => o && o.zone === 'battlefield') : rd.of === 'evt_and_self' ? [ctx.evt && ctx.evt.obj, ctx.src].filter(o => o && o.zone === 'battlefield') /* T326 (Contempt) */ : [ctx.evt && ctx.evt.obj].filter(Boolean);   // T97: 'self' (Rakalite, Sakashima's granted ability)
@@ -14539,7 +14550,7 @@ const OPS = {
         // e3 (Meddle, rd.crOnly): the one target is a creature, and the new one is another creature
         const isCrAim = (it, x) => !!x && !isPlayerAim(x) && x.zone === 'battlefield' && (x.home || it.g).isCreature(x);
         // (T326 Quicksilver Dragon: "to another creature", rd.toCreature)
-        const aims = it => retargetAims(g, it).map(a => rd.crOnly ? (isCrAim(it, a.was) ? Object.assign({}, a, { cands: a.cands.filter(x => isCrAim(it, x)) }) : null) : rd.toCreature ? Object.assign({}, a, { cands: a.cands.filter(o => o && o.def && o !== ctx.src && o.zone === 'battlefield' && (o.home || g).isCreature(o)) }) : a).filter(Boolean);
+        const aims = it => retargetAims(g, it).map(a => rd.plOnly ? (isPlayerAim(a.was) ? Object.assign({}, a, { cands: a.cands.filter(x => isPlayerAim(x)) }) : null) : rd.crOnly ? (isCrAim(it, a.was) ? Object.assign({}, a, { cands: a.cands.filter(x => isCrAim(it, x)) }) : null) : rd.toCreature ? Object.assign({}, a, { cands: a.cands.filter(o => o && o.def && o !== ctx.src && o.zone === 'battlefield' && (o.home || g).isCreature(o)) }) : a).filter(Boolean);
         // e2 (Wyll's Reversal, read/choose.js): "Choose target spell or ability with one or more targets": only held for the rows
         // after it (ctx.heldItem); "You may choose new targets for that spell or ability": that held item, not a new target
         if (rd.hold) {
@@ -15274,7 +15285,9 @@ function restrictionTargets(g, e, ctx, harm, anyPermanent) {
   if (f.all) {
     const mine = theirs ? [] : g.bf.filter(o => isC(o) && F.matches(g, any, o, ctx.src));
     const others = f.controller === 'you' || !g.table ? [] : g.foreignBf().filter(o => isC(o) && F.matches(g, any, o, ctx.src));
-    return harm ? others.concat(f.controller ? [] : mine) : mine.concat(f.controller === 'any' ? others : []);
+    // t326 (Walking Desecration): "Creatures of the creature type of your choice attack this turn if able": every player's of that type
+    const allChosen = !f.controller && e.restriction_kind === 'must_attack' && /^of the chosen type$/i.test(String(f.text || '').trim());
+    return harm ? others.concat(f.controller ? [] : mine) : mine.concat(f.controller === 'any' || allChosen ? others : []);
   }
   // (c5c34c Choking Vines: "X target attacking creatures": the data's n x, X as cast)
   const xN = /^x target /i.test(String(e.text || '').trim()) ? Math.max(0, +(ctx.x != null ? ctx.x : (ctx.src && ctx.src.xPaid) || 0) || 0) : null;   // (T326 Wave of Indifference: "X target creatures")

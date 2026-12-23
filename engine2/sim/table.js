@@ -847,11 +847,12 @@ class Table {
    * one, else whenever it can) or the creature does not block; what that leaves illegal is taken out too. The plan kept.
    */
   payBlockSelfTax(dg, ag, plan) {
-    const all = [...new Set([].concat(...plan.map(p => p[1])))].filter(b => RS.selfTaxOf(b.def, 'blk', b) + this.hostTaxOf(b, 'blk') > 0);
+    const vsPow = b => { const ps = plan.filter(p => p[1].includes(b)).map(p => { const h = p[0].home || ag; return h.isCreature(p[0]) ? h.chars(p[0]).power : 0; }); return ps.length ? Math.max(...ps) : null; };   // (t326 Hipparion)
+    const all = [...new Set([].concat(...plan.map(p => p[1])))].filter(b => RS.selfTaxOf(b.def, 'blk', b, vsPow(b)) + this.hostTaxOf(b, 'blk') > 0);
     if (!all.length) return plan;
     const drop = new Set();
     for (const b of all) {
-      const n = RS.selfTaxOf(b.def, 'blk', b) + this.hostTaxOf(b, 'blk'), pp = planPayment({ generic: n, pips: [] }, dg.you.pool, dg.sourcesFor(null).filter(x => x.obj !== b));
+      const n = RS.selfTaxOf(b.def, 'blk', b, vsPow(b)) + this.hostTaxOf(b, 'blk'), pp = planPayment({ generic: n, pips: [] }, dg.you.pool, dg.sourcesFor(null).filter(x => x.obj !== b));
       const want = pp && (dg.pilot.payBlockSelfTax ? dg.pilot.payBlockSelfTax(dg, b, n) !== false : true);
       if (!want) { drop.add(b); dg.note(`  ${b.def.name} does not block: {${n}} not paid (its own rule)`); continue; }
       dg.pay(pp); dg.dirty(); dg.note(`  pay {${n}} to block with ${b.def.name} (its own rule)`);

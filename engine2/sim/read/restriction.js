@@ -2564,6 +2564,9 @@ function genCard(r, def) {
   if ((m = /^spend only (white|blue|black|red|green) mana on x$/.exec(t)) && def && def.cost && def.cost.x && !def.isPermanent) return { form: 'x_colour', xColour: COLX[m[1]] };
   if ((m = /^(?:this creature|~) can'?t (attack or block|attack|block) unless you pay \{(\d+)\}( for each \+1\/\+1 counter on it)?$/.exec(selfName(def, t))) && def && def.types && def.types.has && def.types.has('creature'))
     return { form: 'self_tax', selfTax: { n: +m[2], per: m[3] ? '+1/+1' : null, atk: /attack/.test(m[1]), blk: /block/.test(m[1]) } };
+  // t326 (Hipparion): "can't block creatures with power N or greater unless you pay {M}": its own block tax, only against those attackers (Table#payBlockSelfTax)
+  if ((m = /^(?:this creature|~) can'?t block creatures with power (\d+) or greater unless you pay \{(\d+)\}$/.exec(selfName(def, t))) && def && def.types && def.types.has && def.types.has('creature'))
+    return { form: 'self_tax', selfTax: { n: +m[2], per: null, atk: false, blk: true, vsPowGe: +m[1] } };
   if ((m = /^you can'?t choose an untapped (permanent|creature) as this spell'?s target as you cast it$/.exec(t)) && def && def.isAura) return { form: 'tapped_target' };
   // T168: "X can't be greater than the number of players in the game." on a spell with {X} (Open the Way): xMaxOf caps X
   if (/^x can'?t be greater than the number of players in the game$/.test(t) && def && def.cost && def.cost.x) return { form: 'x_max', xMax: 'players' };
@@ -2592,9 +2595,10 @@ function creatureManaOf(def) { for (const r of (def && def.restrictions) || []) 
 /** T155: the colour X must be paid with ("Spend only black mana on X"), or null. */
 function xColourOf(def) { for (const r of (def && def.restrictions) || []) { const rd = cardRead(r, def); if (rd && rd.form === 'x_colour') return rd.xColour; } return null; }
 /** T155: the creature's own tax to attack (`what` 'atk') or block ('blk') on permanent `o` of game `g`: mana N, or 0. */
-function selfTaxOf(def, what, o) {
+function selfTaxOf(def, what, o, vsPow) {
   let n = 0; const seen = new Set();
   for (const r of (def && def.restrictions) || []) { const rd = cardRead(r, def); if (!rd || rd.form !== 'self_tax' || !rd.selfTax[what] || seen.has(lc(r.text))) continue; seen.add(lc(r.text));
+    if (rd.selfTax.vsPowGe != null && !(vsPow != null && vsPow >= rd.selfTax.vsPowGe)) continue;   // (t326 Hipparion: vsPow, the greatest power among the creatures it blocks)
     n += rd.selfTax.per ? rd.selfTax.n * (((o && o.counters) || {})[rd.selfTax.per] || 0) : rd.selfTax.n; }
   return n;
 }
