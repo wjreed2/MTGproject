@@ -1206,6 +1206,12 @@ function read(e, a, def, where) {
   // trip3 (Volcano Hellion): "This creature has echo {X}, where X is your life total": cards.js keywordTriggers gives the echo trigger
   if (/^this creature has echo \{x\}, where x is your life total\.?$/.test(lc(a.text || '').trim())) { for (const y of [].concat(e.sub || [])) if (y && typeof y === 'object') { try { Object.defineProperty(y, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); } catch (_) {} }
     const rd = { key, standing: false, st: null, form: 'by', by: 'echo', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
+  // T326 (Guardian Angel): "Until end of turn, you may pay {1} any time you could cast an instant. If you do, prevent the next 1 damage that
+  // would be dealt to that permanent or player this turn.": the shield's target may be shielded 1 more per {1} paid, this turn (effects.js
+  // grant_ability 'guardian_pay'; prevent.js apply pays it as damage would be dealt, which is when paying it ever matters)
+  if (/^until end of turn, you may pay \{1\} any time you could cast an instant\. if you do, prevent the next 1 damage that would be dealt to that permanent or player this turn\.?$/.test(lc(e.text || '').trim())) {
+    for (const y of [].concat(e.sub || [])) if (y && typeof y === 'object') { try { Object.defineProperty(y, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } }
+    const rd = { key, standing: false, st: null, form: 'guardian_pay', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   // c5c34c (Dreams of the Dead): 'That creature gains "Cumulative upkeep {2}."' on the creature the step before returned: the keyword
   // with its cost and its upkeep trigger (effects.js grant_ability 'kw_def': cards.js keywordTriggerRecs, while it stays; Game#move)
   { const cm = /^cumulative upkeep ((?:\{[0-9a-z]+\})+)\.?$/.exec(lc(e.text || '').trim());

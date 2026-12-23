@@ -346,7 +346,7 @@ function apply(g, n, src, rec, info) {
   if (!(n > 0)) return n;
   const peek = !!info.peek, combat = !!info.combat;
   const all = temp(g).concat(standing(g));
-  if (!all.length) return n;
+  if (!all.length && !guardians(g).length) return n;   // (T326 Guardian Angel: its {1} payments, after the shields)
   // a new event starts with no shield applied; redirected damage carries the set of the event it came from
   const done = peek ? new Set() : info.redirected && info.pvApplied ? info.pvApplied : (info.pvApplied = new Set());
   if (rec.obj && g.table && rec.obj.unprevKey != null && rec.obj.unprevKey === g.table.turnId()) { info.noPrevent = true; info.noRedirect = true; }   // T326 (Whippoorwill: "can't be prevented or dealt instead to another permanent or player")
@@ -394,8 +394,27 @@ function apply(g, n, src, rec, info) {
     rider(g, sh, take, src, rec);
     if (rec.pl && !rec.obj && rec.pl.emit) rec.pl.emit('damage_prevented', { controller: 'you', amount: take, src });   // T171: "Whenever damage that would be dealt to you is prevented" (Selfless Squire)
   }
+  // T326 (Guardian Angel): "you may pay {1} any time you could cast an instant. If you do, prevent the next 1 damage …": what is left,
+  // its payer's {1} each (the AI: to itself or its own, as much as its mana pays; a person is asked how much)
+  if (n > 0 && !unprev) for (const gd of guardians(g)) {
+    if (!(gd.toObj ? rec.obj === gd.toObj : rec.pl === gd.toPl && !rec.obj)) continue;
+    const P = gd.h, mine = affected === P, M = require('./mana');
+    const pays = k => { const c = M.parseCost('{' + k + '}'); return P.planPay(c); };
+    let k = 0;
+    if (P.isHuman && P.pilot.chooseNumber && !peek) k = Math.max(0, Math.min(n, +P.pilot.chooseNumber(P, gd.src, 0, n, `pay {1} for each damage to ${nameOf(g, rec)} to prevent (up to ${n})`) || 0));
+    else if (mine) { k = n; while (k > 0 && !pays(k)) k--; }
+    if (!(k > 0)) continue;
+    if (peek) { n -= k; continue; }
+    const plan = pays(k); if (!plan) continue;
+    P.pay(plan); n -= k;
+    g.note(`    ${P.name} pays {${k}}: ${k} damage to ${nameOf(g, rec)} is prevented${gd.src && gd.src.def ? ' (' + gd.src.def.name + ')' : ''}`);
+    if (rec.pl && !rec.obj && rec.pl.emit) rec.pl.emit('damage_prevented', { controller: 'you', amount: k, src });
+  }
   return n;
 }
+/** T326 (Guardian Angel): this turn's "pay {1}: prevent the next 1 damage to that permanent or player" records. */
+function guardians(g) { const S = store(g), k = turnOf(g); return (S.guardians || []).filter(x => x.until === k); }
+function guardian(g, x) { const S = store(g); S.guardians = guardians(g).concat([Object.assign({ h: g, until: turnOf(g) }, x)]); }
 /**
  * Is all damage from `src` to the recipient prevented by a shield that is not used up and does nothing else (a fog, Fog
  * Bank, Dolmen Gate)? Combat is worked out ahead with this (Table#duel, the AI's attacks and blocks).
@@ -464,4 +483,4 @@ function unprev(T, sg, combat, src) {
 /** A spell's "Damage can't be prevented this turn" (Skullcrack, Flaring Pain). */
 function unprevForTurn(g) { const T = g.table; if (!T) return; T.unprevTurn = { until: T.turnId(), combat: false }; }
 
-module.exports = { dmgColoursOf, unprev, unprevForTurn, apply, full, add, temp, standing, fogOf, clear, floor, fits, label };
+module.exports = { dmgColoursOf, unprev, unprevForTurn, apply, full, add, guardian, guardians, temp, standing, fogOf, clear, floor, fits, label };

@@ -10141,6 +10141,13 @@ const OPS = {
     const text = e.text || '';
     const rd = GA.of(e, (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || { text: ctx.abilityText || '' }, ctx.src && ctx.src.def);  if (process.env.DBG) console.log('DBGGA', rd.form, String(e.text).slice(0,40), ctx.rec && ctx.rec.a && ctx.rec.a.text && ctx.rec.a.text.slice(0,50));
     switch (rd.form) {
+      case 'guardian_pay': {   // T326 (Guardian Angel, read/grant_ability.js): {1} for 1 more prevention to the shield's target, this turn (prevent.js guardian)
+        if (ctx.announcing) return false;
+        const sh = ctx.lastShield; if (!sh || (!sh.toObj && !sh.toPl)) return false;
+        PV.guardian(g, { toObj: sh.toObj || null, toPl: sh.toPl || null, src: ctx.src || null });
+        g.note(`    until end of turn, ${g.name} may pay {1} to prevent the next 1 damage to ${sh.toObj ? sh.toObj.def.name : sh.toPl.name}`);
+        return true;
+      }
       case 'kw_def': {   // c5c34c (Dreams of the Dead, read/grant_ability.js): the keyword and its triggers on the creature just returned
         if (ctx.announcing) return false;
         const ts = ctx.src && ctx.src.textSwapped && ctx.src.textSwapped.rec === (ctx.rec || null) && ctx.src.textSwapped.o.zone === 'battlefield' ? ctx.src.textSwapped.o : null;

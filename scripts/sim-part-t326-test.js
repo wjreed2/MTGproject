@@ -34575,5 +34575,36 @@ row("outside combat: can't be activated", () => {
   const r = H.activate('me:Jade Statue', 0, { keepTurn: true, pool: ['C', 'C'] }); H.settle();
   check('not activated, not a creature', r !== true && !g.isCreature(js), [r, g.isCreature(js)]);
 });
+console.log("Guardian Angel: prevent the next X damage to any target this turn; until end of turn, {1}: prevent the next 1 more to it");
+row("X=1 on me; op's Lava Spike (3): 1 prevented by the shield, I pay {2} for the rest; my life unchanged", () => {
+  const H = mk({ me: ['Guardian Angel', 'Plains', 'Plains', 'Gray Ogre'], op: ['Lava Spike'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Guardian Angel', 'hand'); H.settle();
+  const r = H.cast('me:Guardian Angel', { x: 1, pool: ['W', 'C'], aim: 'player:me', keepTurn: true }); H.settle();
+  H.put('me:Plains'); H.put('me:Plains', 'battlefield'); H.settle();
+  check('cast', !!r, H.log(/Guardian|prevent/i, 6));
+  const m0 = g.you.life;
+  H.cast('op:Lava Spike', { pool: ['R'], aim: 'player:me', keepTurn: true }); H.settle();
+  check('my life unchanged', g.you.life === m0, [m0, g.you.life, H.log(/prevent|pays|Spike/i, 8)]);
+  check('I paid {2}', H.log(/pays \{2\}/, 6).length === 1, H.log(/pays/i, 4));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("X=1 on me with no spare mana: 1 prevented, 2 taken", () => {
+  const H = mk({ me: ['Guardian Angel', 'Gray Ogre'], op: ['Lava Spike'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Guardian Angel', 'hand'); H.settle();
+  H.cast('me:Guardian Angel', { x: 1, pool: ['W', 'C'], aim: 'player:me', keepTurn: true }); H.settle();
+  const m0 = g.you.life;
+  H.cast('op:Lava Spike', { pool: ['R'], aim: 'player:me', keepTurn: true }); H.settle();
+  check('took 2', g.you.life === m0 - 2, [m0, g.you.life, H.log(/prevent|pays|Spike/i, 8)]);
+});
+row("next turn: the {1} payments are over", () => {
+  const H = mk({ me: ['Guardian Angel', 'Plains', 'Plains', 'Gray Ogre'], op: ['Lava Spike'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Guardian Angel', 'hand'); H.settle();
+  H.cast('me:Guardian Angel', { x: 1, pool: ['W', 'C'], aim: 'player:me', keepTurn: true }); H.settle();
+  H.put('me:Plains'); H.put('me:Plains', 'battlefield'); H.settle();
+  H.turn('op', { noAttack: true });
+  const m0 = g.you.life;
+  H.cast('op:Lava Spike', { pool: ['R'], aim: 'player:me', keepTurn: true }); H.settle();
+  check('took 3', g.you.life === m0 - 3, [m0, g.you.life, H.log(/prevent|pays|Spike/i, 8)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
