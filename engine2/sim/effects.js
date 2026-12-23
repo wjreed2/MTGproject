@@ -4232,7 +4232,7 @@ const OPS = {
       const did = removal(g, e, ctx, (o, h) => (h || g).move(o, 'hand'));
       const ref = ctx.removed; if (!ref) return did;
       const seats = (g.table ? g.table.games : [g]).filter(h => !h.eliminated);
-      const others = seats.flatMap(h => h.bf.filter(o => o !== ref && o.zone === 'battlefield' && o.def.name === ref.def.name).map(o => [h, o]));
+      const others = seats.flatMap(h => h.bf.filter(o => o !== ref && o.zone === 'battlefield' && F.hasName(h, o, ref.def.name)).map(o => [h, o]));
       for (const [h, o] of others) h.move(o, 'hand');
       if (others.length) g.note(`    every other ${ref.def.name} returns too: ${others.length}`);
       return did || others.length > 0;
@@ -4654,7 +4654,7 @@ const OPS = {
       if (!ref || !ref.def) return did;
       const ctl = ref.home || g, nm = ref.def.name, kind = rd.sameKind;
       const seats = rd.sameName === 'ctl' ? [ctl] : (g.table ? g.table.games : [g]).filter(h => !h.eliminated);
-      const others = seats.flatMap(h => h.bf.filter(o => o !== ref && o.zone === 'battlefield' && !o.phasedOut && o.def.name === nm && (kind === 'permanent' || (kind === 'creature' ? h.isCreature(o) : o.def.types.has(kind)))).map(o => [h, o]));
+      const others = seats.flatMap(h => h.bf.filter(o => o !== ref && o.zone === 'battlefield' && !o.phasedOut && F.hasName(h, o, nm) && (kind === 'permanent' || (kind === 'creature' ? h.isCreature(o) : o.def.types.has(kind)))).map(o => [h, o]));
       for (const [h, o] of others) { h.move(o, 'exile'); (ctx.removedAll = ctx.removedAll || []).push(o); }
       if (others.length) g.note(`    every other ${nm} is exiled too: ${others.length}`);
       return did || others.length > 0;
@@ -7980,6 +7980,12 @@ const OPS = {
       g.dirty(); return targets.length > 0;
     }
     let mod;
+    // t326 (Phyrexian Splicer, read/grant_keyword.js 'splice'): the keyword the first target lost as this resolved (ctx.splicedKw)
+    if (rd.form === 'splice') {
+      const kw = ctx.splicedKw; if (!kw || !targets.length) return false;
+      for (const o of targets) (o.home || g).addMod(o, { kw, until });
+      g.note(`    ${targets.map(o => o.def.name).join(', ')} gain${targets.length === 1 ? 's' : ''} ${kw} until end of turn`); return true;
+    }
     if (rd.form === 'choice') {
       // one of the keywords, chosen as it resolves (pilot.chooseKeyword; the person: human.js)
       if (!targets.length) return false;
@@ -16205,7 +16211,7 @@ function restrictOnce(g, e, ctx, rd) {
       if (rd.chooseOne) {   // c5c34c (Walking Sponge): one of the keywords, the chooser's pick (the AI: one the creature has, the first such)
         for (const o of hit) { const h = o.home || g, has = kws.filter(k => h.hasKw(o, k));
           const pick = g.isHuman && g.pilot.chooseOption ? (g.pilot.chooseOption(g, kws, 'keyword for ' + o.def.name + ' to lose') || kws[0]) : (has[0] || kws[0]);
-          h.addMod(o, Object.assign({ loseKw: [pick], until: untilOf(e) }, regain ? { regain: true } : {})); g.note(`    ${o.def.name} loses ${pick} (chosen)`); }
+          h.addMod(o, Object.assign({ loseKw: [pick], until: untilOf(e) }, regain ? { regain: true } : {})); g.note(`    ${o.def.name} loses ${pick} (chosen)`); if (rd.splice) ctx.splicedKw = pick; }
         if (hit.length && g.table) g.table.crossDirty = true;
         return hit.length > 0;
       }

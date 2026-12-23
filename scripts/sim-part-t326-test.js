@@ -34852,5 +34852,45 @@ row("on op's turn: the top artifact is not offered", () => {
   H.t.active = op; g.phase = 'opp'; g.you.pool.push('C', 'C', 'C');
   check('not offered', !g.castFromOptions().some(x => x.obj === sr), g.castFromOptions().map(x => x.obj && x.obj.def.name));
 });
+console.log("Spy Kit (23 Dec): equipped creature gets +1/+1 and has all names of nonlegendary creature cards in addition to its own");
+row("Echoing Truth on op's Gray Ogre also returns my Spy Kit-equipped Hill Giant; a Sol Ring target does not", () => {
+  const H = mk({ me: ['Serra Angel', 'Spy Kit', 'Hill Giant', 'Echoing Truth', 'Island'], op: ['Serra Angel', 'Gray Ogre', 'Sol Ring', 'Thalia, Guardian of Thraben'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const kit = H.put('me:Spy Kit'), hg = H.put('me:Hill Giant'); const gb = H.put('op:Gray Ogre'); H.put('op:Sol Ring'); H.put('op:Thalia, Guardian of Thraben');
+  kit.attachedTo = hg; g.dirty(); H.settle();
+  const c = g.chars(hg);
+  check('Hill Giant is 4/4 with the kit', c.power === 4 && c.toughness === 4, [c.power, c.toughness]);
+  check('it keeps its own name and has all names', hg.def.name === 'Hill Giant' && !!hg.def.allNames, [hg.def.name, hg.def.allNames]);
+  const F = (() => { try { return require('../engine2/sim/filter'); } catch (_) { return require(process.cwd() + '/sim/filter'); } })();
+  check("it matches \"named Gray Ogre\" (a nonlegendary creature card)", F.hasName(g, hg, 'Gray Ogre'), null);
+  check("it does not match \"named Sol Ring\" (not a creature card)", !F.hasName(g, hg, 'Sol Ring'), null);
+  check("it does not match a legendary creature's name", !F.hasName(g, hg, 'Thalia, Guardian of Thraben'), null);
+  H.put('me:Echoing Truth', 'hand');
+  H.cast('me:Echoing Truth', { pool: ['U', 'C', 'C'], keepTurn: true }); H.ans.targets = ['op:Gray Ogre']; H.settle();
+  check('Gray Ogre returned', gb.zone === 'hand', [gb.zone, H.log(/Echoing|return/i, 8)]);
+  check('my Hill Giant (named Gray Ogre too) returned', hg.zone === 'hand', [hg.zone, H.log(/Echoing|return/i, 8)]);
+});
+row("without the kit, Echoing Truth on the Ogre leaves Hill Giant", () => {
+  const H = mk({ me: ['Serra Angel', 'Hill Giant', 'Echoing Truth', 'Island'], op: ['Serra Angel', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const hg = H.put('me:Hill Giant'); const gb = H.put('op:Gray Ogre'); H.settle();
+  H.put('me:Echoing Truth', 'hand');
+  H.cast('me:Echoing Truth', { pool: ['U', 'C'], keepTurn: true }); H.ans.targets = ['op:Gray Ogre']; H.settle();
+  check('Ogre returned, Hill Giant stays', gb.zone === 'hand' && hg.zone === 'battlefield', [gb.zone, hg.zone]);
+});
+console.log("Phyrexian Splicer (23 Dec): {2},{T}, choose flying, first strike, trample, or shadow: target creature with it loses it, another target creature gains it, until end of turn");
+row("the AI takes op's Serra Angel's flying and gives it to my Hill Giant; both back at end of turn", () => {
+  const H = mk({ me: ['Serra Angel', 'Phyrexian Splicer', 'Hill Giant'], op: ['Gray Ogre', 'Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Phyrexian Splicer'); const hg = H.put('me:Hill Giant'); const sa = H.put('op:Serra Angel'); H.settle();
+  const ra = H.activate('me:Phyrexian Splicer', 0, { pool: ['C', 'C'] }); H.settle();
+  check('Serra Angel lost flying', !op.hasKw(sa, 'flying'), [ra] || H.log(/Splicer|flying|lose|gain/i, 8));
+  check('Hill Giant has flying', g.hasKw(hg, 'flying'), H.log(/Splicer|flying|lose|gain/i, 8));
+  H.turn('op', {});
+  check('next turn: Serra Angel flies again, Hill Giant does not', op.hasKw(sa, 'flying') && !g.hasKw(hg, 'flying'), [op.hasKw(sa, 'flying'), g.hasKw(hg, 'flying')]);
+});
+row("no creature has any of the four: it can't be activated", () => {
+  const H = mk({ me: ['Serra Angel', 'Phyrexian Splicer', 'Hill Giant'], op: ['Gray Ogre', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const sp = H.put('me:Phyrexian Splicer'); H.put('me:Hill Giant'); H.put('op:Hill Giant'); H.settle();
+  const ra = H.activate('me:Phyrexian Splicer', 0, { pool: ['C', 'C'] }); H.settle();
+  check('Splicer stays untapped (no first target)', !sp.tapped, [sp.tapped, H.log(/Splicer/i, 6)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

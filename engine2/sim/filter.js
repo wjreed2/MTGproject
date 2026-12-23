@@ -760,6 +760,9 @@ function interpretText(text) {
     const none = (g, src) => { if (src) g.skip(src.def.frontName || src.def.name, 'filter: odd or even, no choice held (the chosen quality)'); return false; };   // a choice nothing made (Thanos's activated sentence): a gap, never a guess
     eat(/\bwithout mana value of (?:the chosen|that) quality(?: \(odd or even\))?/g, (g, o, src) => { const v = par(o, src); return v == null ? none(g, src) : v === false; });
     eat(/\b(?:with )?mana value of (?:the chosen|that) quality(?: \(odd or even\))?/g, (g, o, src) => { const v = par(o, src); return v == null ? none(g, src) : v === true; }); }
+  // t326 (Phyrexian Splicer): "target creature with the chosen ability" of "Choose flying, first strike, trample, or shadow": one
+  // that has one of the four (the one it loses is picked from those as it resolves: effects.js lose_kw rd.splice)
+  eat(/^with the chosen ability$/g, (g, o, src) => !!(src && src.def && /\bchoose flying, first strike, trample, or shadow: until end of turn, target creature with the chosen ability loses it\b/i.test(String(src.def.text || ''))) && ['flying', 'first strike', 'trample', 'shadow'].some(k => (o.home || g).hasKw(o, k)));
   eat(/\bwith the chosen name\b|\bwith that name\b|\bnamed the chosen name\b/g, (g, o, src) => !!(src && src.chosenName) && o.def.name === src.chosenName);   // P48: read/choose.js (obj.chosenName)
   // T172: "that share(s) a card type with the exiled card" (Semblance Anvil's imprint): a card exiled with the source (obj.exiledWith)
   // shares one of its card types; none exiled with it: no match
@@ -1145,7 +1148,7 @@ function matches(g, f, obj, src, ref, opts) {
     if (f.rdCombat === 'attacking' ? !obj.attacking : f.rdCombat === 'blocking' ? !blk : !(obj.attacking || blk)) return false;
   } else if (f.tapped != null && !!obj.tapped !== !!f.tapped) return false;
   if (f.token != null && !!obj.isToken !== !!f.token) return false;
-  if (f.named && lc(f.named) !== lc(d.name)) return false;
+  if (f.named && lc(f.named) !== lc(d.name) && !(d.allNames && creatureCardName(g, f.named))) return false;   // (t326 Spy Kit: all names of nonlegendary creature cards)
   if (f.colors && f.colors.length) {
     const cols = colsOf(g, obj);
     if (!f.colors.some(c => (c === 'C' ? cols.length === 0 : cols.includes(c)))) return false;
@@ -4666,6 +4669,14 @@ function thatOppOfPick(g, ctx) {
   const T = g.table, gs = T ? T.games : [g];
   return gs.find(h => h !== g && (h.you.hand.includes(o) || h.you.graveyard.includes(o) || h.bf.includes(o))) || (o.home && o.home !== g ? o.home : null);
 }
+/** t326 (Spy Kit, 201.2b): is `nm` the name of a nonlegendary creature card, as far as the cards at the table show it */
+function creatureCardName(g, nm) {
+  const n = lc(nm), gs = g && g.table ? g.table.games : [g];
+  for (const h of gs) { if (!h || !h.you) continue; for (const o of h.bf.concat(h.you.hand, h.you.library, h.you.graveyard, h.you.exile || [], h.you.command || [])) { const d = o && o.def && (o.shape ? o.shape.def0 : o.def); if (d && !o.isToken && lc(d.name) === n) return !!d.isCreature && !d.isLegendary; } }
+  return false;
+}
+/** t326 (Spy Kit): does `o` (on the battlefield) have the name `nm`: its own, or all names of nonlegendary creature cards */
+function hasName(g, o, nm) { return !!(o && o.def && nm) && (o.def.name === nm || (!!o.def.allNames && creatureCardName(g, nm))); }
 /** Is `o` goaded now (701.15): its own goad, an Equipment's "equipped creature is goaded", or a static goad (Game#sameNameGoader). */
 function isGoaded(g, o) { return (!!o.goad && (o.goad.whileCtr ? ((o.counters || {})[o.goad.whileCtr] || 0) > 0 : o.goad.whileCtl ? o.goad.whileCtl === (o.home || g) : (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield' && (!o.goad.auraCtl || o.goad.auraCtl.bf.includes(o.goad.aura))))) || ((o.home || g).table ? (o.home || g).table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped')) || !!((o.home || g).sameNameGoader && (o.home || g).sameNameGoader(o)); }
-module.exports = { origSet, thatOppOfPick, meldPair, colsOf, isGoaded, spellOwnTargets, hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, offBfCreature, extraSubs, subsOf, hasSub, offBfTypes, legendNow, protColors };
+module.exports = { origSet, thatOppOfPick, meldPair, colsOf, isGoaded, spellOwnTargets, hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, offBfCreature, extraSubs, subsOf, hasSub, offBfTypes, legendNow, protColors, hasName };

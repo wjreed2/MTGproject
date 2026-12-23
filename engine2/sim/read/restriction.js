@@ -885,6 +885,9 @@ function onResolution(e, at, ot, a) {
   // it resolves (effects.js lose_kw chooseOne)
   { const ch = /^loses your choice of (flying|first strike|trample|vigilance|reach|haste), (flying|first strike|trample|vigilance|reach|haste),? or (flying|first strike|trample|vigilance|reach|haste)(?: until end of turn)?\.?$/i.exec(String(t || ot || '').trim());
     if (ch) return { form: 'lose_kw', loseKw: [ch[1], ch[2], ch[3]].map(x => x.toLowerCase()), chooseOne: true }; }
+  // t326 (Phyrexian Splicer): "… target creature with the chosen ability loses it and another target creature gains it": one of the
+  // four, one the first target has (effects.js lose_kw chooseOne; ctx.splicedKw for the grant after it)
+  if (k === 'loses_abilities' && /^target creature with the chosen ability loses it$/i.test(String(t || '').trim()) && /^\{2\}, \{t\}, choose flying, first strike, trample, or shadow: until end of turn, target creature with the chosen ability loses it and another target creature gains it\.?$/i.test(String(at || '').trim())) return { form: 'lose_kw', loseKw: ['flying', 'first strike', 'trample', 'shadow'], chooseOne: true, splice: true };
   if (k === 'loses_abilities' || (k === 'other' && /^loses? /i.test(t))) {   /* (c5c34c Mist Dragon: "This creature loses flying.") */ const l = loseKws(t || ot, LOSE_RE); if (l) return { form: 'lose_kw', loseKw: l }; }
   if (k === 'must_attack' && /^attacks during its controller'?s next combat phase if able\.?$/i.test(t)) return { form: 'attack_next_combat' };
   // T18 (606.3): "You may activate the loyalty abilities of planeswalkers you control twice this turn rather than only once" (Urza
