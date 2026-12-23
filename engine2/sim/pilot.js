@@ -4196,6 +4196,15 @@ function makePilot(options) {
           const x = tryAct(o); if (x) return x;
           continue;
         }
+        // c5c34c (Mercenaries): "{3}: The next time this creature would deal damage to you this turn, prevent that damage. Any player may
+        // activate this ability.": an opponent's creature attacking us, unblocked once blocks are declared, that would hurt us
+        if (effs.length === 1 && effs[0].op === 'prevent_damage' && effs[0].rd && effs[0].rd.once && effs[0].rd.from && effs[0].rd.from.self && effs[0].rd.to && effs[0].rd.to.k === 'you') {
+          const h2 = o.home; if (!h2 || h2 === g || !o.attacking || v.top || v.step !== 'blockers' || !v.fights || !v.fights.blocks || v.fights.ag !== h2) continue;
+          const p = h2.attackPlan && h2.attackPlan.get(o); if (!p || p.game !== g || (h2.walkerPlan && h2.walkerPlan.get(o))) continue;
+          if (((v.fights.blocks.get(o) || {}).blockers || []).some(b => b.zone === 'battlefield') || !(h2.combatPower(o) > 0) || o.mercKey === key) continue;
+          const x = tryAct(o); if (x) { o.mercKey = key; return x; }
+          continue;
+        }
         const h = o.home; if (!h || h === g || !h.isCreature(o)) continue;
         const lose = effs.filter(e => e.op === 'restriction').map(e => RS.of(e, { text: r.a.text }, 'activated'));
         if (lose.length !== 1 || effs.length !== 1) continue;

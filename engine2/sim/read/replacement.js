@@ -94,6 +94,16 @@ function classify(rec) {
   }
   // "If a spell or ability an opponent controls causes you to discard this card, put it onto the battlefield instead" (Wilt-Leaf
   // Liege): read/discard.js oppDiscardOf; Game#discard applies it.
+  // c5c34c (Steamflogger Boss): "If a Rigger you control would assemble a Contraption, it assembles two Contraptions instead.": no player has
+  // a Contraption deck here (as no Attraction deck, effects.js 'attraction'), so no Contraption is ever assembled: nothing to replace
+  if (/^if a rigger you control would assemble a contraption, it assembles two contraptions instead\.?$/.test(String(a.text || '').toLowerCase().trim())) {
+    for (const x of (a.effects || [])) if (x && typeof x === 'object') Object.defineProperty(x, 'rdBy', { value: 'replacement', enumerable: false, configurable: true, writable: true });
+    return { kind: 'moot' }; }
+  // c5c34c (Illusionary Mask): the face-down creature its {X} ability cast is turned face up first (Game#maskUp: tappedNow, markDamage,
+  // the combat damage step); its effect is this line's (rdBy)
+  if (/^if the creature that spell becomes as it resolves has not been turned face up and would assign or deal damage, be dealt damage, or become tapped, instead it'?s turned face up and assigns or deals damage, is dealt damage, or becomes tapped\.?$/.test(String(a.text || '').toLowerCase().trim())) {
+    for (const x of (a.effects || [])) if (x && typeof x === 'object') Object.defineProperty(x, 'rdBy', { value: 'replacement', enumerable: false, configurable: true, writable: true });
+    return { kind: 'read_elsewhere' }; }
   if (require('./discard').oppDiscardLine(String(a.text || '').trim())) return { kind: 'read_elsewhere' };
   // c5c34c (Unpredictable Cyclone): Game#cycle replaces the cycling draw (CYCLONE); its effects are this line's (rdBy)
   if (CYCLONE.test(String(a.text || '').toLowerCase().replace(/\s+/g, ' ').trim())) { for (const x of (a.effects || [])) if (x && typeof x === 'object') Object.defineProperty(x, 'rdBy', { value: 'replacement', enumerable: false, configurable: true, writable: true }); return { kind: 'read_elsewhere' }; }

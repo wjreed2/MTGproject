@@ -47,6 +47,7 @@ const KEYWORDS_MOOT = new Set([
   'adapt', 'amass', 'populate', 'conjure', 'venture into the dungeon', 'support', 'bolster', 'connive', 'incubate', 'discover',
   'learn', 'seek', 'role token', 'the ring tempts you', 'time travel', 'suspect', 'collect evidence', 'forage', 'endure',
   'behold', 'blight', 'double', 'triple', 'heal', 'recruit',   // (K8b: recruit, read/draw.js form 'recruit')
+  'assemble',   // c5c34c (Steamflogger Boss): no Contraption deck in these games (as no Attraction deck, 701.51a): nothing is assembled (read/replacement.js)
   'open an attraction', 'roll to visit your attractions',   // trip3: the card's own effects (read/attraction.js: no Attraction deck, 701.51a / 701.52a)
   'fateseal',   // T326 (Mesmeric Sliver: read/keyword.js SPECIAL.fateseal, the look read/reveal.js reads)
   // ability words: the ability is in the card data on its own

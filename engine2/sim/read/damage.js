@@ -402,6 +402,9 @@ function sourceOf(subj, def, hd, prev) {
   if (/^that creature's controller may have it$/.test(s)) return { from: 'evt', mayEvtCtl: true, chooser: 'evt_ctl' };
   // c5c34c (Farrel's Mantle): "Whenever enchanted creature attacks and isn't blocked, its controller may have it deal damage …": the same, the
   // trigger's creature
+  // c5c34c (Gaze of Pain): "Until end of turn, whenever a creature you control attacks and isn't blocked, you may choose to have it deal
+  // damage equal to its power to a target creature": the trigger's creature, its controller (you) says yes or no
+  if (/^(?:you may )?choose to have it$/.test(s) && /\bwhenever a creature you control attacks and isn't blocked, you may choose to have it deal damage\b/i.test(String((def && def.text) || ''))) return { from: 'evt', mayEvtCtl: true, chooser: 'evt_ctl' };
   if (/^its controller may have it$/.test(s) && /\bwhenever enchanted creature attacks and isn't blocked, its controller may have it deal damage\b/i.test(String((def && def.text) || ''))) return { from: 'evt', mayEvtCtl: true, chooser: 'evt_ctl' };
   // T224: "Target opponent may have Risk Factor deal 4 damage to them. If that player doesn't, ..." : only that player may, chosen
   // as a target on the stack (effects.js chosenPlayer)

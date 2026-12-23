@@ -433,6 +433,10 @@ function classify(e, rd, w, at, def, a) {
   // the return is the next effect's (read/reanimate.js); this is "exile it"
   { const m3 = / and return [^.]*$/.exec(w), L = m3 && a ? listOf(a.effects, []) : null, nx = L ? L[L.indexOf(e) + 1] : null;
     if (m3 && nx && (nx.op === 'reanimate' || nx.op === 'return_from_gy') && /^exile (?:it|this creature) and return\b/.test(w)) w = w.slice(0, m3.index); }
+  // c5c34c (Underworld Cerberus): "exile it and each player returns all creature cards from their graveyard to their hand": the return
+  // is the next effect's (read/reanimate.js); this is "exile it"
+  { const L = a ? listOf(a.effects, []) : null, nx = L ? L[L.indexOf(e) + 1] : null;
+    if (/^exile it and each player returns all creature cards from their graveyard to their hand$/.test(w) && nx && nx.op === 'return_from_gy') w = 'exile it'; }
   // T326 (Lucius the Eternal): "exile it and choose target creature an opponent controls": the choice is the next effect's (read/choose.js)
   { const L = a ? listOf(a.effects, []) : null, nx = L ? L[L.indexOf(e) + 1] : null;
     if (/^exile it and choose target creature an opponent controls$/.test(w) && nx && nx.op === 'choose') w = 'exile it'; }

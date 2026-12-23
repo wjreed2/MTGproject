@@ -688,8 +688,13 @@ function staticOf(e, a) {
   // c5c34c (Lost in Thought): "Its controller may exile three cards from their graveyard for that player to ignore this effect until end of
   // turn.": Game#ignorePays (the enchanted creature's controller, at the start of their turn) and Game#active (the Aura's statics off)
   if (k === 'other' && /^its controller may exile (?:two|three|four|\d+) cards from their graveyard for that player to ignore this effect until end of turn\.?$/.test(at.trim())) return { kind: 'read_elsewhere' };
+  // c5c34c (Defensive Formation): the defending player divides each attacker's combat damage among its blockers (Table#duel defForm)
+  if (k === 'other' && /^(?:rather than the attacking player, you assign the combat damage of each creature attacking you|you can divide that creature's combat damage as you choose among any of the creatures blocking it)\.?$/.test(at.trim())) return { kind: 'read_elsewhere' };
   // t326 (Ground Seal): "Cards in graveyards can't be the targets of spells or abilities": effects.js gyTargetBan (chosen, legalTarget)
-  if (k === 'cant_be_targeted' && /^cards in graveyards can'?t be the targets of spells or abilities\.?$/.test(at.trim())) return { kind: 'read_elsewhere' };
+  if (k === 'cant_be_targeted' && /^cards in graveyards can'?t be the targets of spells or abilities\.?$/.test(at.trim())) {
+    // (c5c34c, Underworld Cerberus: the data's subject runs on into ", by spells or abilities"; the subject is the cards in graveyards)
+    const ob = e && e.target && e.target.object; if (ob && /^cards in graveyards, by spells or abilities$/i.test(String(ob.text || '').trim())) { ob.text = 'Cards in graveyards'; if (Object.prototype.hasOwnProperty.call(ob, 'rdq')) ob.rdq = undefined; if (e.target.who === 'any') e.target.who = 'each_player'; }
+    return { kind: 'read_elsewhere' }; }
   // c5c34c (Spellbane Centaur): "Creatures you control can't be the targets of blue spells or abilities from blue sources": effects.js cardTgtBlocks (ctlTgtBan)
   if (k === 'cant_be_targeted' && /^creatures you control can'?t be the targets of (white|blue|black|red|green) spells or abilities from \1 sources\.?$/.test(at.trim())) return { kind: 'read_elsewhere' };
   if (!k && kwsFor(e, a)) return { kind: 'kw_restriction' };   // P54j as_unblocked with no kind
@@ -1275,6 +1280,8 @@ function read(e, a, def, where) {
   // (read/damage.js noPreventX, asked with the X paid)
   // T24: "If it would leave the battlefield, exile it instead of putting it anywhere else" beside a return to the battlefield (Whip
   // of Erebos): the return's replacement (read/reanimate.js rd.leaveExile, Game#move as unearth's)
+  // c5c34c (Shaman's Trance): the ban on the other players' graveyards is the play_from_zone permission's (effects.js gy_others_turn)
+  if (!rd.form && (rd.k === 'cant_play_lands' || rd.k === 'cant_cast' || rd.form === 'cast_ban') && /^other players can't play lands or cast spells from their graveyards this turn\. you may play lands and cast spells from other players' graveyards this turn as though those cards were in your graveyard\.?$/.test(lc(at).trim()) && a && (a.effects || []).some(x => x && x.op === 'play_from_zone')) { rd.form = 'by'; rd.by = 'play_from_zone'; rd.kws = null; delete rd.unread; }
   if (e.rdBy === 'reanimate' || (/^(?:if it would leave the battlefield, )?exile it instead of putting it anywhere else\.?$/.test(lc(e.text).trim()) && sibOf(a, x => x.op === 'reanimate' && !!(require('./reanimate').readIn(x, a, def) || {}).leaveExile))) { rd.form = 'by'; rd.by = 'reanimate'; }
   // T115: "If you cast a spell this way, that <kind> enters tapped" (Edgar): the graveyard permission's rider (read/play_from_zone.js
   // st.entersTapped), read there only when the card's permission holds it
@@ -1348,6 +1355,8 @@ function read(e, a, def, where) {
   // T129: a self "can't be the target of ..." static that addCondRules made the card-level entry of (effects.js cardTgtBlocks)
   if (!rd.form && def && where === 'static' && rd.k === 'cant_be_targeted' && !e.condition && (def.restrictions || []).some(r => r.kind === 'cant_be_targeted' && lc(r.text).trim() === lc(at).trim() && (x => x && !x.unread && x.tgt)(cardRead(r, def)))) { rd.form = 'by'; rd.by = 'card_rule'; rd.kws = null; }
   // T326: Seeker of Slaanesh's "each opponent must attack with at least one creature" static: the card-level entry (rd.mustOne) holds it
+  // c5c34c (Seton's Desire): the threshold lure static, held by its card-level entry (rd.mblk.enchOnly)
+  if (!rd.form && def && where === 'static' && rd.k === 'must_block' && e.condition && (def.restrictions || []).some(r => r.kind === 'must_block' && lc(r.text).trim() === lc(at).trim() && (x => x && !x.unread && x.mblk && x.mblk.enchOnly)(cardRead(r, def)))) { rd.form = 'by'; rd.by = 'card_rule'; rd.kws = null; }
   if (!rd.form && def && where === 'static' && (rd.k === 'must_attack' || rd.k === 'must_be_blocked') && !e.condition && (def.restrictions || []).some(r => r.kind === (rd.k === 'must_be_blocked' ? 'must_block' : rd.k) && lc(r.text).trim() === lc(at).trim() && (x => x && !x.unread && (x.mustOne || (x.mblk && x.mblk.orEnchanted)))(cardRead(r, def)))) { rd.form = 'by'; rd.by = 'card_rule'; rd.kws = null; }
   // T221: "From the Future — You can't cast ~ during your first, second, or third turns of the game" (Spider-Man 2099): the data keeps
   // the card's cast_only_if / cast_timing entry also as a static cant_cast; the entry (read, its timing) is what Game#castTimingWhy holds
@@ -2275,6 +2284,9 @@ function mblkCard(r, def) {
   // Bestow (702.103): "All creatures able to block this creature or enchanted creature do so" (Noble Quarry): the creature it is,
   // or, as an Aura, the creature it enchants (Table#lures)
   if (/^all creatures able to block (?:this creature|~) or enchanted creature do so$/.test(t)) return { form: 'lure_bestow', mblk: { lure: 'all', orEnchanted: true } };
+  // c5c34c (Seton's Desire): "Threshold — As long as there are seven or more cards in your graveyard, all creatures able to block
+  // enchanted creature do so": the Aura's lure on its host, only while its controller has threshold (Table#lures rd.mblk.enchOnly)
+  if (/^as long as there are seven or more cards in your graveyard, all creatures able to block enchanted creature do so$/.test(t)) return { form: 'lure_aura', mblk: { lure: 'all', enchOnly: true, gyMin: 7 } };
   if ((m = /^all (creatures with (?:flying|reach)|walls) able to block (?:this creature|~|it) do so$/.exec(t))) { const s = specOf(m[1]); return s ? { form: 'lure_spec', mblk: { lure: 'all', spec: s } } : { unread: r.text }; }   // (e3e415 Marble Priest: walls)
   if (!new RegExp('^' + SUBJ + ' ').test(t)) return { unread: r.text };
   const body = t.replace(new RegExp('^' + SUBJ + ' '), '');
@@ -2716,11 +2728,12 @@ function addCondRules(def) {
   // creature each combat if able" (Seeker of Slaanesh, mustCard rd.mustOne, Game#forceGoaded); "All creatures able to block this
   // creature or enchanted creature do so" (Noble Quarry, mblkCard rd.mblk.orEnchanted, Table#lures)
   for (const a of def.abilities || []) {
-    const k = a && a.kind === 'static' && (a.effects || []).length === 1 && a.effects[0] && a.effects[0].op === 'restriction' && !a.effects[0].condition && a.effects[0].restriction_kind;
-    if (k !== 'must_attack' && k !== 'must_be_blocked') continue;
+    const k = a && a.kind === 'static' && (a.effects || []).length === 1 && a.effects[0] && a.effects[0].op === 'restriction' && (!a.effects[0].condition || a.effects[0].restriction_kind === 'must_block') && a.effects[0].restriction_kind;
+    const thrLure = k === 'must_block' && a.effects[0].condition && /^threshold — as long as there are seven or more cards in your graveyard, all creatures able to block enchanted creature do so\.?$/i.test(String(a.text || '').trim());   /* c5c34c (Seton's Desire) */
+    if (k !== 'must_attack' && k !== 'must_be_blocked' && !thrLure) continue;
     if ((def.restrictions || []).some(r => lc(r.text).trim() === lc(a.text).trim())) continue;
     const r = { kind: k === 'must_be_blocked' ? 'must_block' : k, text: a.text }; const rd = cardRead(r, def);
-    if (rd && !rd.unread && (rd.mustOne || (rd.mblk && rd.mblk.orEnchanted))) def.restrictions = (def.restrictions || []).concat(r);
+    if (rd && !rd.unread && (rd.mustOne || (rd.mblk && (rd.mblk.orEnchanted || rd.mblk.enchOnly)))) def.restrictions = (def.restrictions || []).concat(r);
   }
   for (const a of def.abilities || []) {
     if (a && a.kind === 'static' && ALL_DEF.test(selfName(def, a.text)) && (a.effects || []).some(x => x && x.op === 'restriction' && x.restriction_kind === 'cant_be_blocked') && !(def.restrictions || []).some(r => lc(r.text).trim() === lc(a.text).trim())) {

@@ -912,7 +912,7 @@ function thatCopyWorth(h, it) {
   const objs = [...fresh.picked.values()].flat().filter(Boolean), pls = [...(fresh.tpPick || new Map()).values()].filter(Boolean);
   if (!objs.length && !pls.length) return null;
   if (objs.some(o => o.def && !h.isForeign(o)) || pls.some(p => p.self)) return null;
-  const discards = effs.some(e => e.op === 'discard');
+  const discards = effs.some(e => e.op === 'discard' && !(e.rd && e.rd.who === 'about'));   // (c5c34c: Chain of Plasma's discard is the damaged player's own, not the target player's)
   return discards && pls.some(p => p.opp && p.opp.game && !p.opp.game.you.hand.length) ? null : fresh;
 }
 /** Copies of an ability on the stack (707.10): same source, same effects, its targets kept or chosen again (copyTargets). */
@@ -2815,6 +2815,7 @@ function discardSeats(g, e, ctx, rd) {
     case 'couldnt': return order((ctx.couldntWho || []).filter(h => rd.couldntOpps ? h !== g : true));
     case 'chosen_opp': { const p = T ? chooseOppNow(g, e, ctx) : null; return p && p.game && !p.dead ? [p.game] : []; }   // T326 day D (read/discard.js)
     case 'those': return order(attackedSeats(g, ctx).map(p => p.game));   // the players the attack was aimed at (read/discard.js: Zurzoth)
+    case 'about': { const h = aboutPayer(g, ctx); return h && !h.eliminated ? [h] : []; }   // c5c34c (read/discard.js: Chain of Plasma)
     case 'defending': { const d = ctx.evt && ctx.evt.opp; return d && d.game && !d.dead ? [d.game] : oppsFor(g, 'opp1').map(p => p.game); }
     case 'controller': {                                               // the controller of the object the ability is about
       const o = ctx.removed || (ctx.evt && ctx.evt.obj) || (ctx.aimed && ctx.aimed[0]) || null;
@@ -2880,7 +2881,7 @@ function discardNow(g, e, ctx, rd) {
     if (!hand.length || k <= 0) { if (k > 0 || rd.form === 'hand') { couldnt++; couldntWho.push(h); } by.set(h, []); continue; }
     // "you may discard …" / "each player may discard their hand": the discarding player decides (the person is asked)
     const mayAsked = !!(e.condition && e.condition.rd && e.condition.rd.k === 'may');   // ("you may discard a card" as the data's condition: runList asked)
-    if (rd.may && !mayAsked && !rd.caster && !rd.mayCaster && !(rd.upTo || rd.any) && !h.pilot.wantsDiscard(h, Math.min(k, hand.length), rd.form === 'hand' ? { hand: true } : undefined)) { by.set(h, []); continue; }
+    if (rd.may && !mayAsked && !rd.caster && !rd.mayCaster && !(rd.upTo || rd.any) && !(rd.who === 'about' && !h.isHuman && g.table ? (() => { const it = g.table.stack.find(x => x && x.obj === ctx.src) || (ctx.src ? { kind: 'spell', g, obj: ctx.src, ctx, self: true } : null); return !!(it && thatCopyWorth(h, it)); })() : h.pilot.wantsDiscard(h, Math.min(k, hand.length), rd.form === 'hand' ? { hand: true } : undefined))) { by.set(h, []); continue; }   /* c5c34c (Chain of Plasma, who 'about'): an AI discards only to buy a copy worth having, as Chain Lightning's payment */
     if (rd.mayCaster && !(g.pilot.chooseMay ? g.pilot.chooseMay(g, ctx, 'you may have ' + h.name + ' discard') : true)) { by.set(h, []); continue; }
     // e3e415 (Tainted Specter): "unless they put a card from their hand on top of their library": the discarding player's choice (a
     // person is asked; the AI keeps the card on top, its least valued one, rather than lose it), nothing discarded then
@@ -11723,6 +11724,33 @@ const OPS = {
         g.note(card ? `    until end of turn, while ${card.def.name} stays on top of the library, may play it without paying its mana cost` : `    until end of turn, may play cards from the top of the library${rd.life ? ' (spells paid with life)' : ''}`);
         return true;
       }
+      case 'gy_others_turn': {
+        // c5c34c (Shaman's Trance): this turn, this player may play lands and cast spells from the other players' graveyards; the others may
+        // not play or cast from their own (Game#gyLands, Game#castFromOptions read T.tranceBan / gyOthersTurn)
+        if (ctx.announcing) return false;
+        const key = g.table ? g.table.turnId() : g.turnKey;
+        g.gyOthersTurn = key; if (g.table) g.table.tranceBan = { key, by: g };
+        g.note("    may play lands and cast spells from other players' graveyards this turn; they can't play or cast from theirs");
+        return true;
+      }
+      case 'mask_fd': {
+        // c5c34c (Illusionary Mask): a creature card in hand whose mana cost some or all of the mana spent on {X} could pay (each coloured
+        // pip a unit of that colour, the rest any units), cast face down as a 2/2 for nothing (Game#putFaceDown 'mask', Game#maskUp)
+        if (ctx.announcing) return false;
+        const units = (ctx.actUnits || []).slice();
+        const fits = d => { if (!d || !d.isCreature) return false; const c = d.cost; if (!c || c.x || (c.phy || []).length) return false; const left = units.slice();
+          for (const p of c.pips || []) { if (!/^[WUBRGC]$/.test(p)) return false; const i = left.findIndex(u => u.includes(p)); if (i < 0) return false; left.splice(i, 1); }
+          return (c.generic || 0) <= left.length; };
+        const cands = g.you.hand.filter(o => fits(o.def));
+        if (!cands.length) { g.note(`    no creature card in hand the mana spent on {X} could pay for`); return false; }
+        const [pick] = g.pilot.chooseCards ? (g.pilot.chooseCards(g, cands, 1, 'illusionary mask', { src: ctx.src }) || []) : cands.slice().sort((x, y) => y.def.mv - x.def.mv);
+        const o = cands.includes(pick) ? pick : cands.slice().sort((x, y) => y.def.mv - x.def.mv)[0];
+        if (g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'cast ' + o.def.name + ' face down')) return false;
+        const info = g.castable(o, 'free'); if (!info) { g.note(`    can't cast ${o.def.name} now`); return false; }
+        o.castFree = true;
+        g.cast(o, Object.assign({}, info, { mode: 'facedown', morph: 'mask' }));
+        return true;
+      }
       case 'gy_turn_all': {
         // P15e: "Until end of turn, you may play lands and cast spells from your graveyard" (Yawgmoth's Will): this turn
         if (ctx.announcing) return false;
@@ -14030,7 +14058,7 @@ const OPS = {
     if (rd.form === 'no_combat_dmg') {
       if (ctx.announcing) return false;
       if (rd.ifDid && !ctx.prevDid) return false;   // (e3e415 Laccolith Warrior: "If you do")
-      const o = rd.host ? ctx.src && ctx.src.attachedTo : (ctx.evt && ctx.evt.unblockedOnceObj) || ctx.src;   // (c5 Laccolith Rig: the enchanted creature; c5c34c Delif's Cube: Game#combat unblockedOnce's creature)
+      const o = rd.host ? ctx.src && ctx.src.attachedTo : (ctx.evt && ctx.evt.unblockedOnceObj) || (ctx.src && ctx.src.emblem && ctx.evt && ctx.evt.event === 'unblocked' && ctx.evt.obj) || ctx.src;   /* (c5c34c Gaze of Pain: an emblem's trigger, its unblocked creature) */   // (c5 Laccolith Rig: the enchanted creature; c5c34c Delif's Cube: Game#combat unblockedOnce's creature)
       if (!o || o.zone !== 'battlefield') return false;
       o.noCombatDmg = g.dmgKey(); o.noCombatDmgEoc = !!rd.combat; g.note(`    ${o.def.name} assigns no combat damage this ${rd.combat ? 'combat' : 'turn'}`);
       return true;

@@ -1543,7 +1543,7 @@ class Table {
     const out = [];
     for (const r of a.def.restrictions || []) { const rd = RS.cardRead(r, a.def); if (rd && !rd.unread && rd.mblk && rd.mblk.lure) out.push({ x: rd.mblk, text: String(r.text || '').replace(/\.$/, '') }); }
     // T326 bestow (Noble Quarry): "this creature or enchanted creature": the Aura's rule binds the creature it enchants
-    for (const h of this.games) for (const o of h.bf) if (o !== a && o.attachedTo === a && !o.neutered) for (const r of o.def.restrictions || []) { const rd = RS.cardRead(r, o.def); if (rd && !rd.unread && rd.mblk && rd.mblk.orEnchanted) out.push({ x: rd.mblk, text: `${o.def.name}: ${String(r.text || '').replace(/\.$/, '')}` }); }
+    for (const h of this.games) for (const o of h.bf) if (o !== a && o.attachedTo === a && !o.neutered) for (const r of o.def.restrictions || []) { const rd = RS.cardRead(r, o.def); if (rd && !rd.unread && rd.mblk && (rd.mblk.orEnchanted || (rd.mblk.enchOnly && (!rd.mblk.gyMin || ((o.home || h).you.graveyard || []).length >= rd.mblk.gyMin)))) out.push({ x: rd.mblk, text: `${o.def.name}: ${String(r.text || '').replace(/\.$/, '')}` }); }
     // P54c: a lure granted or given by an effect (pseudo-keywords lure_all / lure_one, read/restriction.js lureKw)
     const ag = a.home || this.games.find(h => h.bf.includes(a));
     if (ag) for (const [kw, lure] of [['lure_all', 'all'], ['lure_one', 'one']]) if (ag.hasKw(a, kw) && !out.some(o => o.x.lure === lure && !o.x.spec)) {
@@ -1724,8 +1724,13 @@ class Table {
         // defending player (bandSplit: as few of theirs die as can be); with trample each still takes lethal damage before any goes
         // through (702.19c), so that order stands
         const defBand = !ak.has('trample') && live.length > 1 && (live.some(x => x.k.has('banding')) || (live.every(x => x.b.def.supertypes && x.b.def.supertypes.has('legendary')) && live.some(x => x.k.has('bands with other legendary'))) || namedBand(dg, live.map(x => x.b)));   // (e3: or legendary blockers, one with "bands with other legendary creatures")
-        const gives = defBand ? bandSplit(dg, live.map(x => x.b), power, false, live.map(x => ({ t: x.t, dmg: x.dmg, dt: ak.has('deathtouch') }))) : null;
-        if (defBand && apply && first === strikesFirst(ak)) dg.note(`    ${dg.name} divides ${att.def.name}'s ${power} damage (banding): ${live.map((x, i) => x.b.def.name + ' ' + gives[i]).join(', ')}`);
+        // c5c34c (Defensive Formation): "Rather than the attacking player, you assign the combat damage of each creature attacking you. You
+        // can divide that creature's combat damage as you choose among any of the creatures blocking it.": the defending player divides
+        // it among the blockers as banding's rule does (bandSplit); not a creature attacking a planeswalker (that is not attacking you)
+        const defForm = !defBand && !ak.has('trample') && live.length > 1 && (() => { const tg = ag.attackPlan && ag.attackPlan.get(att); if (tg && tg.def) return false;
+          return dg.bf.some(o => o.zone === 'battlefield' && !o.neutered && !o.phasedOut && (o.def.statics || []).some(r => /^rather than the attacking player, you assign the combat damage of each creature attacking you\.?$/i.test(String((r.a && r.a.text) || '').trim()))); })();
+        const gives = defBand || defForm ? bandSplit(dg, live.map(x => x.b), power, false, live.map(x => ({ t: x.t, dmg: x.dmg, dt: ak.has('deathtouch') }))) : null;
+        if ((defBand || defForm) && apply && first === strikesFirst(ak)) dg.note(`    ${dg.name} divides ${att.def.name}'s ${power} damage (${defForm ? 'Defensive Formation' : 'banding'}): ${live.map((x, i) => x.b.def.name + ' ' + gives[i]).join(', ')}`);
         live.forEach((x, i) => {
           // lethal damage (702.19c): its toughness (already lowered by counters) less the damage marked on it
           const need = ak.has('deathtouch') ? 1 : Math.max(1, x.t - x.dmg);

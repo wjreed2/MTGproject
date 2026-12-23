@@ -540,7 +540,7 @@ class Game {
         if (!filter && grd && grd.subject && grd.subject.sub) { out.push({ src, e, filter: { types: ['creature'], sub: [grd.subject.sub], controller: 'you' }, self: false, cross: false }); continue; }
         // "this creature gets…" with no filter: applies to the source itself.
         // "All creatures…" / "creatures your opponents control…" reach the other seats at a table.
-        out.push({ src, e, filter, self: !filter, cross: !!filter && (everyones(filter) || attachedAway(this, src, filter)) });
+        out.push(Object.assign({ src, e, filter, self: !filter, cross: !!filter && (everyones(filter) || attachedAway(this, src, filter)) }, grd && grd.holder ? { holder: true } : {}));   /* (c5c34c Sheltering Prayers: grd.holder) */
       }
       } finally { for (let i = n0; i < out.length; i++) out[i].rec = rec; if (COV.COV.on && out.length > n0) COV.staticListed(src, rec, this); }   // effect coverage (coverage.js)
     }
@@ -3969,6 +3969,7 @@ class Game {
   // ── events & triggers ─────────────────────────────────────────────────────
   /** "Whenever a Dwarf you control becomes tapped" (Magda): only worth emitting when such a trigger is in play. */
   tappedNow(list, extra) {
+    for (const o of [].concat(list)) if (o && o.tapped) (o.home || this).maskUp(o);   // c5c34c (Illusionary Mask): turned face up as it becomes tapped
     { const k = this.table ? this.table.turnId() : this.turnKey; for (const o of [].concat(list)) if (o && o.tapped) { if (o.tapT !== k) { o.tapT = k; o.tapN = 0; } o.tapN++; } }   // T223: each permanent's taps this turn (read/branch.js first_tap)
     if (!this.listens('becomes_tapped')) return;
     for (const o of [].concat(list)) if (o && o.zone === 'battlefield' && o.tapped) this.emit('becomes_tapped', Object.assign({ obj: o, controller: 'you' }, extra || {}));   // (T23: extra.declared, tapped as it is declared an attacker)
@@ -5111,7 +5112,7 @@ class Game {
    * ability, a copy or a change of target now aims at, on its own side. `spell` is the spell object, or null for an ability.
    */
   becameTargets(objs, spell, ctx) {
-    if (!spell && ctx && ctx.trigger && ctx.abilityText && !/\btargets?\b/i.test(ctx.abilityText.replace(/^[^,]*,/, ''))) return;
+    if (!spell && ctx && ctx.trigger && ctx.abilityText && !(ctx.triggerRec && ctx.triggerRec.idx === 'backup') && !/\btargets?\b/i.test(ctx.abilityText.replace(/^[^,]*,/, ''))) return;   // (c5c34c: the backup keyword's trigger targets, k7c.js backupRec)
     if (objs && objs.length && ctx) WARD.trigger(this, objs, ctx);
     // P31e: a crime (701.?: targeting an opponent, anything an opponent controls, or a card in an opponent's graveyard), once
     // per spell or ability, on the player whose spell or ability it is (read/trigger_commits_crime.js)
@@ -5512,6 +5513,7 @@ class Game {
   }
   markDamage(o, n, how) {
     if (!(n > 0) || !o || o.zone !== 'battlefield') return;
+    (o.home || this).maskUp(o);   // c5c34c (Illusionary Mask): turned face up, then dealt the damage
     const h = o.home || this;
     if (!(how && how.noReplace) && h.dmgSacNow(o, n)) return;   // T326 (Dralnu, Lich Lord): combat damage too
     if (o.def.rdReps && o.def.rdReps.dmgHeal && !o.neutered && (o.damage || o.deathtouched)) { o.damage = 0; o.deathtouched = false; h.note(`    ${o.def.name}: the damage already dealt to it is healed`); }   // T326 (Wolverine, Fierce Fighter)
@@ -10342,6 +10344,7 @@ class Game {
   }
   gyLands() {
     if (this.table && this.table.locked(this, 'no_gy_land')) return [];   // Tomik: "Your opponents can't play land cards from graveyards"
+    if (this.tranceBanned()) return [];   // c5c34c (Shaman's Trance)
     const r = this.rules(), out = new Set();
     if (r.landsFromGraveyard && (r.gyLandFree || this.gyLandKey !== this.turnKey)) for (const o of this.you.graveyard) if (o.def.isLand) out.add(o);
     for (const k of r.gyLandPerms || []) {
@@ -10350,6 +10353,7 @@ class Game {
       // (T326 anyGy / landSep, Coram: a land from any player's graveyard (Game#move borrows it), its once apart from the spell's)
       for (const o of (k.anyGy && this.table ? this.table.games.filter(h => !h.eliminated).flatMap(h => h.you.graveyard) : this.you.graveyard)) if (o.def.isLand && (!k.objTest || k.objTest(o, this)) && (!k.landTest || k.landTest(o.def))) out.add(o);   // (c5c34c landTest: The Eighth Doctor's historic land)
     }
+    if (this.gyOthersTurn != null && this.table && this.gyOthersTurn === this.table.turnId()) for (const h of this.table.games) if (h !== this && !h.eliminated) for (const o of h.you.graveyard) if (o.def.isLand) out.add(o);   // c5c34c (Shaman's Trance)
     if (this.gyAllLands != null && this.gyAllLands === (this.table ? this.table.turnId() : this.turnKey)) for (const o of this.you.graveyard) if (o.def.isLand) out.add(o);   // P15e: Yawgmoth's Will (trip3: gyAllLands, not Forgotten Cellar's spells-only permission)
     for (const o of this.you.graveyard) if (this.mayhemLandOk(o)) out.add(o);   // T326 (Oscorp Industries): mayhem on a land
     // P15b: "You may play that card this turn" on a land put into the graveyard (Tablet of Discovery)
@@ -11531,7 +11535,7 @@ class Game {
     if (ex && ex.hojo) { this.hojoKey = this.turnKey; this.note(`    costs {${ex.hojo.n}} less (the first ability this turn that targets a creature you control)`); }
     if (onlyNow) obj.abTargetOnly = onlyNow;
     try {
-    this._ability(obj, obj.def.name, a.effects, { src: obj, x: info.x, xChosen: !!info.xChosen, activated: true, actColours: actCols, removedCounters: info.rc && !info.rc.energy && (!info.rc.from || info.rc.oneOrMore) ? info.rc.n : undefined, abilityText: a.text || '', sacrificed: sacd, costTapped,
+    this._ability(obj, obj.def.name, a.effects, { src: obj, x: info.x, xChosen: !!info.xChosen, activated: true, actColours: actCols, actUnits: ((info.plan && info.plan.spentUnits) || []).map(x => String(x.u || '')), removedCounters: info.rc && !info.rc.energy && (!info.rc.from || info.rc.oneOrMore) ? info.rc.n : undefined, abilityText: a.text || '', sacrificed: sacd, costTapped,
       granter: (rec.granted && rec.granter) || undefined,   // T326: the permanent granting this ability (effects.js 'granter' forms: Heliod's Punishment)
       equipText: rd.equip ? (a.text || 'Equip') : null,   // P38c: an equip ability (read/activated.js rd.equip): effects.js attach reads its qualifier (rdKw.equip)
       equipHost: (ex && ex.equipHost) || info.equipHost || null, discarded: costDiscarded ? [].concat(costDiscarded) : undefined, returnedLand: costReturned, exiledWay: costExiled || (cardExiled ? [cardExiled] : undefined), costGyExiled: costGyExiled || undefined, removedAll: sacWay, sacrificedAll: sacWay, treasureMana: actTreasure, unattachedEq: costUnattached || undefined });
@@ -11675,8 +11679,18 @@ class Game {
       const info = this.castable(o, 'hand');
       if (info) out.push({ obj: o, info, mark: null });
     }
+    // c5c34c (Shaman's Trance): spells from the other players' graveyards this turn (borrowed as a T183 anyGy cast); the other players
+    // cast nothing from their own graveyards
+    if (this.gyOthersTurn != null && this.table && this.gyOthersTurn === this.table.turnId()) for (const h of this.table.games) if (h !== this && !h.eliminated) for (const o of h.you.graveyard) {
+      if (o.def.isLand || out.some(x => x.obj === o)) continue;
+      const info = this.castable(o, 'hand');
+      if (info) out.push({ obj: o, info, mark: null });
+    }
+    if (this.tranceBanned()) return out.filter(x => !this.you.graveyard.includes(x.obj));
     return out;
   }
+  /** c5c34c (Shaman's Trance): another player's "other players can't play lands or cast spells from their graveyards this turn" holds. */
+  tranceBanned() { const tb = this.table && this.table.tranceBan; return !!(tb && tb.by !== this && tb.key === this.table.turnId()); }
 
   /** T57: may this card be cast from where it is by its own "You may cast this card from your graveyard [or from exile] [if …]"? */
   castSelfOk(o) {
@@ -12965,6 +12979,8 @@ class Game {
     obj.def = as ? faceDownAsDef(as) : how === 'forest' ? faceDownForestDef() : faceDownDef(how === 'disguise' || how === 'cloak');
     this.dirty();
   }
+  /** c5c34c (Illusionary Mask): a face-down creature its ability cast that would deal or be dealt damage or become tapped is turned face up instead first. */
+  maskUp(o) { if (o && o.faceDown && o.faceDown.how === 'mask' && o.zone === 'battlefield') this.turnFaceUp(o, 'Illusionary Mask'); }
   /** Morph / megamorph / disguise on a card: { kind, cost } (the cost to turn it face up), or null. */
   morphInfo(def) { return morphOf(def); }
   /** What turning this face-down permanent face up costs: { kind, cost }, or null when it cannot be. */
@@ -13349,7 +13365,7 @@ class Game {
     if (T) for (const h of T.games) if (!h.eliminated) h.sba();
   }
   _turnSteps(extra) {
-    this.turnSeq = (this.turnSeq || 0) + 1; this.turnKey = 'y' + this.turnSeq; this.extraTurnNow = !!extra;
+    this.turnSeq = (this.turnSeq || 0) + 1; this.turnKey = 'y' + this.turnSeq; this.extraTurnNow = !!extra; if (extra) this.extraBegun = true;   // (c5c34c extraBegun: H.M.S. Bounty)
     this.turnDamage = 0; this.turnCasts = 0; this.turnMana = 0;
     for (const o of this.bf) o.untappedAtTurn = o.tapped ? null : this.turnSeq;   // ("if Rasputin started the turn untapped": read/branch.js started_untapped)
     this._phase('untap');
@@ -13722,6 +13738,8 @@ class Game {
       const twoSteps = !!this.table && combatants().some(fsk);
       if (twoSteps) this.combat.firstSet = new Set(combatants().filter(fsk));
       const damageStep = only => {
+      // c5c34c (Illusionary Mask): a face-down creature of its that would assign combat damage this step is turned face up first
+      for (const x of combatants()) if (x.faceDown && x.faceDown.how === 'mask' && (only !== 'first' || fsk(x))) (x.home || this).maskUp(x);
       const hits = [];
       this.dmgBatch(() => { for (const o of this.combat.attackers.slice()) {
         if (this.over || o.zone !== 'battlefield') continue;

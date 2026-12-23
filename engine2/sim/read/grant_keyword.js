@@ -141,6 +141,12 @@ function read(e, a, def) {
   const pq = /^protection (from .+)$/i.exec(norm(e.keyword)) && !norm(e.keyword_param) ? /^protection (from .+)$/i.exec(norm(e.keyword)) : null;
   const raw = pq ? 'protection' : norm(e.keyword).toLowerCase();
   const rd = { kw: ALIAS[raw] || raw, until: untilOf(e, a), form: 'plain' };
+  // c5c34c (Sheltering Prayers): "Basic lands each player controls have shroud as long as that player controls three or fewer lands": each
+  // land asks its own controller (Game#continuous holder: the condition is asked of the land, read/branch.js 'that player controls');
+  // the subject is the basic lands (the data's words run on into "each player controls")
+  if (a && a.kind === 'static' && /^basic lands each player controls have [a-z]+ as long as that player controls (?:\w+) or (?:fewer|more) lands\.?$/i.test(String(a.text || '').trim())) {
+    rd.holder = true; const ob = a.applies_to;
+    if (ob && /^basic lands each player controls$/i.test(String(ob.text || '').trim())) { ob.text = 'basic lands'; if (Object.prototype.hasOwnProperty.call(ob, 'rdq')) ob.rdq = undefined; } }
   // c5 (Bladecoil Serpent): "for each {R}{R} spent to cast it, it gets +1/+0 and gains trample and haste until end of turn": the keywords
   // come with the bonus, so only when at least one pair was spent (effects.js grant_keyword rd.pairSpent; read/amount.js pairSpent)
   { const m = /^when this creature enters, for each \{([wubrg])\}\{\1\} spent to cast it, it gets \+\d+\/\+\d+ and gains [a-z ,]+ until end of turn\.?$/i.exec(at); if (m) rd.pairSpent = m[1].toUpperCase(); }

@@ -441,6 +441,7 @@ const READ = [
   // c5c34c (Croakid Amphibonaut): "as long as you control a stickered permanent": no player brings a sticker sheet (read/attach.js
   // sticker), no sticker is ever put: never true (filter.js 'stickered')
   [/^(?:if|as long as) you control an? stickered permanent$/, () => ({ k: 'stickered' })],
+  [/^if you control (an? [a-z]+) and haven'?t begun an extra turn this game$/, m => ({ k: 'and', parts: [{ k: 'control', clause: m[1] }, { k: 'no_extra_begun' }] })],   // c5c34c (H.M.S. Bounty, Unlikely Timeship: filter.js, Game extraBegun)
   [/^if you (?:don'?t|do not) control both (an? [a-z]+ permanent) and (an? [a-z]+ permanent)$/, m => ({ k: 'either', parts: [{ k: 'control', clause: m[1], neg: true }, { k: 'control', clause: m[2], neg: true }] })],
   [/^if you (?:don'?t|do not) control (.+)$/, m => (/\bthat\b|same name|for each|more .* than/.test(m[1]) ? null : { k: 'control', clause: m[1], neg: true })],
   [/^if you don'?t(?! control\b)\b/, () => ({ k: 'did', neg: true, who: 'you' })],
@@ -1416,6 +1417,9 @@ const READ_TAIL = [
   // ability.": a target opponent the stat compares (Game#oppsMore; chosen at announce as ctx.chooseOpp, rechecked on resolution)
   [/^choose target opponent who (has more life|controls more creatures|has at least two more cards in hand) than you do as you activate this ability$/, m => ({ k: 'choose_opp', stat: /life/.test(m[1]) ? 'life' : /hand/.test(m[1]) ? 'hand2' : 'creatures' })],   // (t326 Keeper of the Mind: 'hand2')
   // e3 (Turf War): "if that player controls one or more lands with contested counters on them" (filter.js that_pl landCtr)
+  // c5c34c (Sheltering Prayers): "as long as that player controls three or fewer lands" in a static about each player's lands: asked of
+  // each land (Game#continuous holder), so "that player" is the land's controller: read as "you control"
+  [/^as long as that player controls ((?:\w+) or (?:fewer|more) lands)$/, m => ({ k: 'control', clause: m[1] })],
   [/^if that player controls one or more lands with ([a-z]+) counters on them$/, m => ({ k: 'that_pl', who: 'that', landCtr: m[1] })],   // T326: the target player the ability chose (The Ghoul, Gunslinger; filter.js ctx.tpLast)
   [/^if (that|defending) player controls more (lands|creatures) than (you|each other player)$/, m => ({ k: 'that_pl', who: m[1], stat: STAT[m[2]], more: m[3] === 'you' ? 'you' : 'each' })],
   [/^if defending player has more (cards in hand|life) than you$/, m => ({ k: 'that_pl', who: 'defending', stat: STAT[m[1]], more: 'you' })],   // e2 (Robber of the Rich)

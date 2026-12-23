@@ -13705,5 +13705,240 @@ row("Dr. Leonard \"Bones\" McCoy enters (nothing to return from my graveyard): i
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+const hmsStation = (H, o, by) => { const g = H.G('me'), st = o.def.activated.find(r => r.station); g.pilot.chooseTap = null; const ph = g.phase; g.phase = 'main2'; if (o.used) delete o.used['a' + st.idx]; const i = g.activatable(o, st); if (!i) { g.phase = ph; return false; } g.activate(o, st, Object.assign({}, i, { tapOther: by })); H.settle(); g.phase = ph; return true; };
+row("H.M.S. Bounty: enters and finds Colossal Whale; stationed to 8 it flies, hits op: a card and, with a Whale, an extra turn; the next hit draws but takes no second extra turn", () => {
+  const H = mk({ me: ['H.M.S. Bounty, Unlikely Timeship', 'Colossal Whale', 'Craw Wurm', 'Craw Wurm', 'Island x20'], op: ['Mountain x20'], op2: ['Plains x20'] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  H.put('me:H.M.S. Bounty, Unlikely Timeship', 'hand');
+  const r0 = H.cast('me:H.M.S. Bounty, Unlikely Timeship', { pool: ['U', 'U', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  const hb = g.bf.find(o => o.def.name === 'H.M.S. Bounty, Unlikely Timeship');
+  check('when H.M.S. Bounty enters, you may search your library for a Whale card, put it into your hand', !!r0 && !!hb && g.you.hand.some(o => o.def.name === 'Colossal Whale'), [!!r0, !!hb, g.you.hand.map(o => o.def.name)]);
+  g.move(g.you.hand.find(o => o.def.name === 'Colossal Whale'), 'battlefield'); H.settle();
+  const cw = H.put('me:Craw Wurm');
+  const s1 = hmsStation(H, hb, cw), cw2 = H.put('me:Craw Wurm'); hmsStation(H, hb, cw2);
+  check('station: 8+ charge counters, a flying creature', s1 && ((hb.counters || {}).charge || 0) >= 8 && g.isCreature(hb) && g.hasKw(hb, 'flying'), [s1, hb.counters, g.isCreature(hb), g.hasKw(hb, 'flying')]);
+  hb.sick = false; for (const o of g.bf) o.sick = false;
+  const hand0 = g.you.hand.length, seq0 = g.turnSeq || 0;
+  H.turn('me', { attack: [['me:H.M.S. Bounty, Unlikely Timeship', 'op']] });
+  check("whenever it deals combat damage to a player, draw a card; you control a Whale and haven't begun an extra turn: take an extra turn", H.log(/extra turn/i, 40).length > 0, [H.log(/extra turn|Bounty|draw/i, 10)]);
+  check('the extra turn begins', H.log(/Turn \d+ \(extra turn\)/, 40).length === 1 && g.extraBegun === true, H.log(/Turn/, 6));
+  H.turn('me', { attack: [['me:H.M.S. Bounty, Unlikely Timeship', 'op']] });
+  check('the next hit: triggers again, but an extra turn has begun this game: none', H.log(/H\.M\.S\. Bounty, Unlikely Timeship triggers \(deal_combat_damage\)/, 60).length === 2 && H.log(/you take an extra turn/, 60).length === 1, [H.log(/extra turn|triggers \(deal/, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row("Mirror-Shield Hoplite: Guardian Scalelord's backup targets my Gray Ogre; the Hoplite copies that ability once, so a second +1/+1 counter goes on a creature of mine", () => {
+  const H = mk({ me: ['Mirror-Shield Hoplite', 'Gray Ogre', 'Guardian Scalelord', 'Guardian Scalelord', 'Plains x20'], op: ['Mountain x20'], op2: ['Plains x20'] }, { ai: true, cards });
+  const g = H.G('me');
+  const hp = H.put('me:Mirror-Shield Hoplite'), ogre = H.put('me:Gray Ogre'); H.settle();
+  check('vigilance', g.hasKw(hp, 'vigilance'), g.hasKw(hp, 'vigilance'));
+  const tot = () => g.bf.reduce((s, o) => s + ((o.counters || {})['+1/+1'] || 0), 0);
+  H.put('me:Guardian Scalelord', 'hand');
+  H.cast('me:Guardian Scalelord', { pool: ['W', 'C', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  check('whenever a creature you control becomes the target of a backup ability, copy that ability: two +1/+1 counters in all', tot() === 2 && H.log(/Mirror-Shield Hoplite triggers/, 20).length === 1, [tot(), H.log(/Hoplite|backup|counter|cop/i, 10)]);
+  H.put('me:Guardian Scalelord', 'hand');
+  H.cast('me:Guardian Scalelord', { pool: ['W', 'C', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  check('this ability triggers only once each turn: the second backup is not copied', tot() === 3 && H.log(/Mirror-Shield Hoplite triggers/, 40).length === 1, [tot(), H.log(/Hoplite|backup/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row("Chain of Plasma: 3 damage to op; op may discard a card and copy it at someone else; at a creature its controller may", () => {
+  const H = mk({ me: ['Chain of Plasma', 'Chain of Plasma'], op: ['Hill Giant', 'Gray Ogre', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  H.put('op:Gray Ogre', 'hand'); H.put('op:Gray Ogre', 'hand');
+  const nh = () => H.G('op').you.hand.length;
+  H.cast('me:Chain of Plasma', { aim: 'player:op', pool: ['R', 'C'] }); H.settle();
+  check('op took 3', H.G('op').you.life === 37, [H.life(), H.log(/Chain|discard|copy/i, 10)]);
+  check('op discarded a card and copied the spell at someone else for 3', nh() === 1 && H.G('me').you.life + H.G('op2').you.life === 77, [nh(), H.life(), H.log(/Chain|discard|copy|damage/i, 14)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Chain of Plasma at Hill Giant: the Giant dies; its controller with no cards in hand cannot discard, so no copy", () => {
+  const H = mk({ me: ['Chain of Plasma'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  H.put('op:Hill Giant');
+  H.cast('me:Chain of Plasma', { aim: 'op:Hill Giant', pool: ['R', 'C'] }); H.settle();
+  check('Hill Giant dead', !H.bf('op').some(n => /Hill Giant/.test(n)), H.bf('op'));
+  check('no copy: everyone at 40', H.G('me').you.life === 40 && H.G('op').you.life === 40 && H.G('op2').you.life === 40, [H.life(), H.log(/Chain|discard|copy/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row("Gaze of Pain: my unblocked Gray Ogre deals 2 to op's (tapped) Gray Ogre instead of combat damage; op loses no life", () => {
+  const H = mk({ me: ['Gaze of Pain', 'Gray Ogre', 'Swamp x20'], op: ['Gray Ogre', 'Mountain x20'], op2: ['Plains x20'] }, { ai: true, cards });
+  const mine = H.put('me:Gray Ogre'), theirs = H.put('op:Gray Ogre'); H.settle();
+  theirs.tapped = true; mine.sick = false; mine.summoningSick = false;
+  H.put('me:Gaze of Pain', 'hand');
+  H.turn('me', { main1: () => { H.cast('me:Gaze of Pain', { pool: ['B', 'C'], keepTurn: true }); H.settle(); }, attack: [['me:Gray Ogre', 'op']] });
+  check("op's Gray Ogre took 2 and died", !H.bf('op').some(n => /Gray Ogre/.test(n)), [H.bf('op'), H.log(/Gaze|Ogre|damage/i, 14)]);
+  check('my Ogre assigned no combat damage: op still at 40', H.G('op').you.life === 40, [H.life(), H.log(/Gaze|Ogre|damage/i, 14)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Gaze of Pain only lasts the turn: next turn my unblocked Ogre deals combat damage normally", () => {
+  const H = mk({ me: ['Gaze of Pain', 'Gray Ogre', 'Swamp x20'], op: ['Gray Ogre', 'Mountain x20'], op2: ['Plains x20'] }, { ai: true, cards });
+  const mine = H.put('me:Gray Ogre'); H.settle(); mine.sick = false; mine.summoningSick = false;
+  H.put('me:Gaze of Pain', 'hand');
+  H.cast('me:Gaze of Pain', { pool: ['B', 'C'] }); H.settle();
+  H.turn('op', {}); H.turn('op2', {});
+  const theirs = H.put('op:Gray Ogre'); theirs.tapped = true;
+  H.turn('me', { attack: [['me:Gray Ogre', 'op']] });
+  check('op took 2 combat damage', H.G('op').you.life === 38, [H.life(), H.log(/Gaze|Ogre|damage/i, 14)]);
+  check("op's Ogre alive", H.bf('op').some(n => /Gray Ogre/.test(n)), H.bf('op'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+for (const thr of [true, false]) row(`Seton's Desire on my Hill Giant (5/5): ${thr ? 'with seven cards in my graveyard, op\'s Ornithopter and Gray Ogre both must block it' : 'with six cards in my graveyard, no lure: op chooses not to block'}`, () => {
+  const H = mk({ me: ["Seton's Desire", 'Hill Giant', 'Forest x7'], op: ['Ornithopter', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'); const hg = H.put('me:Hill Giant'); H.put('op:Ornithopter'); H.put('op:Gray Ogre'); H.settle(); hg.sick = false;
+  for (let i = 0; i < (thr ? 7 : 6); i++) H.put('me:Forest', 'graveyard');
+  g.pilot.chooseAuraHost = () => hg;
+  const sd = H.cast("me:Seton's Desire", { aim: 'me:Hill Giant', pool: ['G', 'C', 'C'] }); H.settle();
+  check('on Hill Giant: a 5/5', sd && sd.attachedTo === hg && g.chars(hg).power === 5 && g.chars(hg).toughness === 5, [sd && sd.zone, g.chars(hg).power]);
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  if (thr) {
+    check('both must block Hill Giant', H.log(/must block Hill Giant/, 8).length === 2, H.log(/block|Giant/i, 8));
+    check('op took no damage; both blockers died', o.you.life === 40 && !H.bf('op').some(n => /Ornithopter|Gray Ogre/.test(n)), [o.you.life, H.bf('op')]);
+  } else {
+    check('no lure: no forced block, op took 5', H.log(/must block Hill Giant/, 8).length === 0 && o.you.life === 35, [o.you.life, H.log(/block|Giant/i, 8)]);
+  }
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row("Underworld Cerberus dies: it is exiled and each player returns all creature cards from their graveyard to their hand (lands stay)", () => {
+  const H = mk({ me: ['Underworld Cerberus', 'Hill Giant', 'Forest x3'], op: ['Gray Ogre', 'Ornithopter', 'Mountain x3'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const c = H.put('me:Underworld Cerberus'); H.put('me:Hill Giant', 'graveyard'); H.put('me:Forest', 'graveyard');
+  H.put('op:Gray Ogre', 'graveyard'); H.put('op:Ornithopter', 'graveyard'); H.put('op:Mountain', 'graveyard'); H.settle();
+  g.destroy(c); H.settle();
+  check('Cerberus exiled, not in the graveyard or hand', c.zone === 'exile', c.zone);
+  check('my Hill Giant back in hand, my Forest stays', g.you.hand.some(x => x.def.name === 'Hill Giant') && g.you.graveyard.some(x => x.def.name === 'Forest') && !g.you.graveyard.some(x => x.def.name === 'Hill Giant'), [g.you.hand.map(x => x.def.name), g.you.graveyard.map(x => x.def.name)]);
+  check("op's Gray Ogre and Ornithopter back in op's hand, Mountain stays", ['Gray Ogre', 'Ornithopter'].every(n => o.you.hand.some(x => x.def.name === n)) && o.you.graveyard.length === 1 && o.you.graveyard[0].def.name === 'Mountain', [o.you.hand.map(x => x.def.name), o.you.graveyard.map(x => x.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Underworld Cerberus: can't be blocked except by three or more creatures (two blockers are not enough)", () => {
+  const H = mk({ me: ['Underworld Cerberus'], op: ['Gray Ogre', 'Ornithopter'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const c = H.put('me:Underworld Cerberus'); H.put('op:Gray Ogre'); H.put('op:Ornithopter'); H.settle(); c.sick = false;
+  H.turn('me', { attack: [['me:Underworld Cerberus', 'op']], blocks: { 'op:Gray Ogre': 'me:Underworld Cerberus', 'op:Ornithopter': 'me:Underworld Cerberus' } });
+  check('two blockers are not enough: op took 6', o.you.life === 34, [o.you.life, H.log(/block|Cerberus/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+for (const df of [true, false]) row(`Defensive Formation ${df ? 'on' : 'off'}: op's Hill Giant attacks me, blocked by my Gray Ogre and Hill Giant; ${df ? 'I divide its 3 damage (1 and 2) so neither of mine dies' : 'op assigns it: lethal to the Ogre first, so the Ogre dies'}`, () => {
+  const H = mk({ me: ['Defensive Formation', 'Gray Ogre', 'Hill Giant'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  if (df) H.put('me:Defensive Formation');
+  const ogre = H.put('me:Gray Ogre'), mg = g.bf.find(o => o.def.name === 'Hill Giant') || H.put('me:Hill Giant'); const og = H.put('op:Hill Giant'); H.settle(); og.sick = false;
+  H.turn('op', { attack: [['op:Hill Giant', 'me']], blocks: { 'me:Gray Ogre': 'op:Hill Giant', 'me:Hill Giant': 'op:Hill Giant' } });
+  check("op's Hill Giant died to the two blockers", og.zone !== 'battlefield', [og.zone, H.log(/divide|block|damage/i, 10)]);
+  if (df) check('neither of my blockers died: the defender divided the damage', ogre.zone === 'battlefield' && mg.zone === 'battlefield' && H.log(/divides Hill Giant's 3 damage \(Defensive Formation\)/, 30).length === 1, [ogre.zone, mg.zone, H.log(/divide|damage/i, 10)]);
+  else check('the attacker assigned: my Gray Ogre died', ogre.zone !== 'battlefield' && mg.zone === 'battlefield', [ogre.zone, mg.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row("Mercenaries (my 3/3) attacks op unblocked; op pays {3} (any player may activate) and prevents its damage to them", () => {
+  const H = mk({ me: ['Mercenaries'], op: ['Mountain x3'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  /* the harness scripts every AI seat's priority (H.resp): here op's real pilot answers (Pilot#respond / anyActOption), as sim-part-t158 */
+  { const base = H.sim.makePilot({ interaction: 'fire' }); o.pilot.respond = (gg, v) => base.respond.call(o.pilot, gg, v); }
+  const m = H.put('me:Mercenaries'); for (let i = 0; i < 3; i++) H.put('op:Mountain'); H.settle(); m.sick = false;
+  H.turn('me', { attack: [['me:Mercenaries', 'op']] });
+  check("op activated my Mercenaries' ability with its three Mountains", o.bf.filter(x => x.def.name === 'Mountain' && x.tapped).length === 3, [H.bf('op'), H.log(/Mercenaries|prevent/i, 10)]);
+  check('the damage to op was prevented: op still at 40', o.you.life === 40, [o.you.life, H.log(/Mercenaries|prevent|damage/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Mercenaries: op with only two lands cannot pay {3}: op takes 3", () => {
+  const H = mk({ me: ['Mercenaries'], op: ['Mountain x2'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  { const base = H.sim.makePilot({ interaction: 'fire' }); o.pilot.respond = (gg, v) => base.respond.call(o.pilot, gg, v); }
+  const m = H.put('me:Mercenaries'); for (let i = 0; i < 2; i++) H.put('op:Mountain'); H.settle(); m.sick = false;
+  H.turn('me', { attack: [['me:Mercenaries', 'op']] });
+  check('op took 3', o.you.life === 37, [o.you.life, H.log(/Mercenaries|prevent|damage/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row("Sheltering Prayers: basic lands of each player with three or fewer lands have shroud (mine: 3, op2: 2); op's (5) don't; my fourth land ends mine", () => {
+  const H = mk({ me: ['Sheltering Prayers', 'Forest x4'], op: ['Mountain x5'], op2: ['Plains x2'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  H.put('me:Sheltering Prayers'); for (let i = 0; i < 3; i++) H.put('me:Forest'); for (let i = 0; i < 5; i++) H.put('op:Mountain'); for (let i = 0; i < 2; i++) H.put('op2:Plains'); H.settle();
+  const sh = (h, n) => h.bf.filter(x => x.def.name === n).map(x => h.hasKw(x, 'shroud'));
+  check('my three Forests have shroud', sh(g, 'Forest').length === 3 && sh(g, 'Forest').every(Boolean), sh(g, 'Forest'));
+  check("op2's two Plains have shroud (as op2 and as I see them)", sh(o2, 'Plains').every(Boolean) && o2.bf.filter(x => x.def.name === 'Plains').every(x => g.chars(x).keywords.has('shroud')), sh(o2, 'Plains'));
+  check("op's five Mountains don't", sh(o, 'Mountain').length === 5 && !sh(o, 'Mountain').some(Boolean), sh(o, 'Mountain'));
+  H.put('me:Forest'); H.settle();
+  check('with a fourth land my Forests lose shroud', !sh(g, 'Forest').some(Boolean), sh(g, 'Forest'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row("Shaman's Trance: I cast op's Gray Ogre and play op2's Mountain from their graveyards this turn; op can't cast from its own graveyard", () => {
+  const H = mk({ me: ["Shaman's Trance", 'Mountain x5'], op: ['Gray Ogre', 'Mountain x3'], op2: ['Mountain'] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  for (let i = 0; i < 3; i++) H.put('me:Mountain');
+  const ogre = H.put('op:Gray Ogre', 'graveyard'), mt = H.put('op2:Mountain', 'graveyard'); H.settle();
+  H.put("me:Shaman's Trance", 'hand');
+  H.cast("me:Shaman's Trance", { pool: ['R', 'C', 'C'], keepTurn: true }); H.settle();
+  const opts = g.castFromOptions().map(x => x.obj);
+  check("op's Gray Ogre is castable by me from op's graveyard", opts.includes(ogre), opts.map(x => x.def.name));
+  check("op2's Mountain is a land I may play from op2's graveyard", g.gyLands().includes(mt), g.gyLands().map(x => x.def.name));
+  check("op can't play or cast from its own graveyard this turn", o.tranceBanned() && o.castFromOptions().every(x => x.obj !== ogre) && o.gyLands().length === 0, o.tranceBanned());
+  H.t.active = g;
+  const co = g.castFromOptions().find(x => x.obj === ogre); if (co) { g.cast(co.obj, co.info); H.settle(); }
+  const mine = g.bf.find(x => x.def.name === 'Gray Ogre');
+  check('I cast it: the Gray Ogre is on my battlefield, owned by op', !!mine && !o.you.graveyard.includes(ogre), [H.bf('me'), o.you.graveyard.map(x => x.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Shaman's Trance lasts the turn: next turn op's graveyard is closed to me again", () => {
+  const H = mk({ me: ["Shaman's Trance"], op: ['Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const ogre = H.put('op:Gray Ogre', 'graveyard'); H.settle();
+  H.put("me:Shaman's Trance", 'hand');
+  H.cast("me:Shaman's Trance", { pool: ['R', 'C', 'C'] }); H.settle();
+  H.turn('op', {});
+  check("no longer castable from op's graveyard", !g.castFromOptions().some(x => x.obj === ogre) && !o.tranceBanned(), g.castFromOptions().map(x => x.obj.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row("Illusionary Mask: X=3 paid with {R}{C}{C}: Hill Giant ({3}{R}) can't be chosen, Gray Ogre ({2}{R}) is cast face down as a 2/2 for nothing; attacking (becoming tapped) turns it face up and it deals 2 as the Gray Ogre", () => {
+  const H = mk({ me: ['Illusionary Mask', 'Gray Ogre', 'Hill Giant', 'Mountain x6'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const mk1 = H.put('me:Illusionary Mask'); H.put('me:Gray Ogre', 'hand'); H.put('me:Hill Giant', 'hand'); H.settle();
+  const rec = mk1.def.activated[0];
+  g.you.pool.push('R', 'C', 'C'); H.t.active = g; g.phase = 'main1';
+  const info = g.activatable(mk1, rec, { x: 3 });
+  check('activatable with X=3', !!info, info);
+  if (info) { g.activate(mk1, rec, Object.assign({}, info, { x: 3 })); H.settle(); }
+  g.you.pool.length = 0;
+  const fd = g.bf.find(x => x.faceDown);
+  check('a face-down 2/2 entered; the Gray Ogre left my hand, Hill Giant stayed', !!fd && fd.faceDown.def.name === 'Gray Ogre' && g.chars(fd).power === 2 && g.chars(fd).toughness === 2 && g.you.hand.some(x => x.def.name === 'Hill Giant'), [fd && fd.def.name, g.you.hand.map(x => x.def.name), H.log(/Mask|face|Ogre/i, 10)]);
+  check('it was cast for nothing (the free cast)', H.log(/cast .*face down \(mask\)/, 20).length === 1, H.log(/cast|Mask/i, 10));
+  if (fd) { fd.sick = false; H.turn('me', { attack: [['me:' + fd.def.name, 'op']] }); }
+  check('attacking (becoming tapped) turned it face up: Gray Ogre', !!fd && !fd.faceDown && fd.def.name === 'Gray Ogre' && H.log(/Gray Ogre is turned face up \(Illusionary Mask\)/, 40).length === 1, [fd && fd.def.name, H.log(/face up|Ogre/i, 10)]);
+  check('op took 2', o.you.life === 38, o.you.life);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Illusionary Mask: a face-down creature dealt damage is turned face up first (Hill Giant cast for X=4 survives 2 damage as a 3/3)", () => {
+  const H = mk({ me: ['Illusionary Mask', 'Hill Giant', 'Mountain x6'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const mk1 = H.put('me:Illusionary Mask'); H.put('me:Hill Giant', 'hand'); H.settle();
+  const rec = mk1.def.activated[0];
+  g.you.pool.push('R', 'C', 'C', 'C'); H.t.active = g; g.phase = 'main1';
+  const info = g.activatable(mk1, rec, { x: 4 }); if (info) { g.activate(mk1, rec, Object.assign({}, info, { x: 4 })); H.settle(); }
+  g.you.pool.length = 0;
+  const fd = g.bf.find(x => x.faceDown);
+  check('Hill Giant face down', !!fd && fd.faceDown.def.name === 'Hill Giant', [fd && fd.def.name, H.log(/Mask|face/i, 8)]);
+  if (fd) { g.markDamage(fd, 2); g.sba(); H.settle(); }
+  check('turned face up and survives 2 damage as a 3/3', !!fd && fd.zone === 'battlefield' && !fd.faceDown && fd.def.name === 'Hill Giant', [fd && fd.zone, fd && fd.def.name]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row("Steamflogger Boss: other Riggers I control get +1/+0 and have haste (a second Boss attacks the turn it arrives as a 4/3); no Contraption deck, so nothing is assembled", () => {
+  const H = mk({ me: ['Steamflogger Boss', 'Steamflogger Boss'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const b1 = H.put('me:Steamflogger Boss'); H.settle(); b1.sick = false;
+  check('a lone Boss is a 3/3 (only OTHER Riggers)', g.chars(b1).power === 3 && g.chars(b1).toughness === 3, [g.chars(b1).power, g.chars(b1).toughness]);
+  const b2 = g.bf.find(x => x !== b1 && x.def.name === 'Steamflogger Boss') || H.put('me:Steamflogger Boss'); H.settle();
+  check('each Boss gets +1/+0 from the other: 4/3', g.chars(b1).power === 4 && g.chars(b2).power === 4 && g.chars(b2).toughness === 3, [g.chars(b1).power, g.chars(b2).power]);
+  check('the new Boss has haste', g.hasKw(b2, 'haste'), g.hasKw(b2, 'haste'));
+  H.turn('me', { attack: [['me:Steamflogger Boss', 'op']] });
+  check('it attacks: op took 4', o.you.life === 36, [o.you.life, H.log(/Boss|attack/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

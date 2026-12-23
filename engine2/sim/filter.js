@@ -3488,6 +3488,7 @@ function evalRd(g, rd, ctx, src) {
       // ability did nothing, 608.2b), excluded too; with no such object there is nothing more to exclude
       let not = null; if (rd.notThat) { not = (ctx && ctx.last && [].concat(ctx.last).find(o => o && o.def)) || null; if (!not && ctx && ctx.picked) for (const v of ctx.picked.values()) { const x = [].concat(v || []).find(o => o && o.def); if (x) { not = x; break; } } }
       const r = controlClause(g, rd.clause, src, not); return r == null ? undefined : rd.neg ? !r : r; }
+    case 'no_extra_begun': return !g.extraBegun;   // c5c34c (H.M.S. Bounty: Game#yourTurn sets extraBegun as an extra turn of this player's begins)
     case 'and': { let all = true; for (const p of rd.parts) { const v = evalRd(g, p, ctx, src); if (v == null) return undefined; if (!v) all = false; } return all; }   // T5 (read/branch.js: a Siege mode + its own "if")
     case 'spent_gt_power': { const o = evo; if (!o || o.manaSpent == null || !src) return undefined; return o.manaSpent > (src.home || g).chars(src).power; }   // T5 (Liberator)
     case 'opp_more': { const mine = g.bf.filter(o => o.def.isLand).length;
