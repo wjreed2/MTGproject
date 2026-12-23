@@ -328,7 +328,8 @@ function rider(g, sh, take, src, rec) {
   else if (t.k === 'exile_top') { for (let i = 0; i < take && h.you.library.length; i++) h.move(h.you.library[0], 'exile'); }
 }
 // the order the AI applies them in: a standing "all" first (nothing is used up), then partial ones, then pools
-const rank = sh => (sh.rd.redirect ? 3 : 0) + (sh.rd.pool || sh.rd.once ? 2 : sh.rd.amount === 'all' && !sh.rd.then ? 0 : 1);
+/* (c5c34c Rock Hydra: a replacement that costs the creature its own counters goes after the free shields: the next-1 shield first) */
+const rank = sh => (sh.rd.redirect ? 3 : 0) + (sh.rd.then && sh.rd.then.k === 'remove_counter' && sh.rd.to && sh.rd.to.k === 'self' ? 2.5 : sh.rd.pool || sh.rd.once ? 2 : sh.rd.amount === 'all' && !sh.rd.then ? 0 : 1);
 
 /**
  * Damage `n` from `src` about to be dealt to rec.obj (a permanent) or rec.pl (a player's game): what is left after the

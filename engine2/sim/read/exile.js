@@ -125,6 +125,13 @@ function read(e, a, def, cl) {
   // (T326: not an unread reading of an effect with no words of its own: a granted ability's effects are read again with the
   // quoted words, read/grant_ability.js readGranted; Blue Mage's Cane)
   if (e.rd && (e.rd.key === key || (e.rd.form && (!own ? e.rd.form !== 'unread' : e.rd.words === own)))) return e.rd;   // a copy of a read effect keeps its reading
+  /* c5c34c (Legion's End): "Exile target creature an opponent controls with mana value 2 or less and all other creatures that player controls
+     with the same name as that creature. Then that player reveals their hand and exiles all cards with that name from their hand and
+     graveyard.": the first exile is the target's; the second does the rest (effects.js exile 'legion_rest'), the steps after it its words */
+  if (/^exile target creature an opponent controls with mana value 2 or less and all other creatures that player controls with the same name as that creature\. then that player reveals their hand and exiles all cards with that name from their hand and graveyard\.?$/.test(at.trim()) && a && Array.isArray(a.effects) && a.effects.indexOf(e) === 0) return read(e, null, def, 'exile target creature an opponent controls with mana value 2 or less');
+  if (/^exile target creature an opponent controls with mana value 2 or less and all other creatures that player controls with the same name as that creature\. then that player reveals their hand and exiles all cards with that name from their hand and graveyard\.?$/.test(at.trim()) && a && Array.isArray(a.effects) && a.effects.indexOf(e) === 1) {
+    for (const x of a.effects.slice(2)) { try { Object.defineProperty(x, 'rdBy', { value: 'exile', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } }
+    e.rd = { key, form: 'legion_rest', words: own }; return e.rd; }
   if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {   // read lazily: the ability's other exiles decide the clause
     walkAbility(a, def);
     if (e.rd && e.rd.key === key) return e.rd;

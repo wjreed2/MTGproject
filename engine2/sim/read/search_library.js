@@ -537,6 +537,11 @@ function read(e, a, def, done) {
   // c5c34c (Clarion Ultimatum): "Choose five permanents you control. For each of those permanents, you may search your library for a
   // card with the same name as that permanent. Put those cards onto the battlefield tapped, then shuffle." (effects.js search 'same_names')
   if (/^choose five permanents you control\. for each of those permanents, you may search your library for a card with the same name as that permanent\. put those cards onto the battlefield tapped, then shuffle\.?$/.test(String(at || '').trim())) return { key: 'clarion', form: 'same_names', n: 5, may: true, to: 'battlefield', tapped: true };
+  /* c5c34c (Mimeofacture): "Choose target permanent an opponent controls. Search that player's library for a card with the same name and put
+     it onto the battlefield under your control. Then that player shuffles.": the target's controller's library, its name (effects.js sameRef
+     'target' samePermOpp; whose 'controller' is the target's) */
+  if (/^choose target permanent an opponent controls\. search that player'?s library for a card with the same name and put it onto the battlefield under your control\. then that player shuffles\.?$/.test(lc(at).trim()))
+    return { key: lc(at), form: 'search', may: false, zones: ['library'], whose: 'controller', searcher: 'you', upTo: false, n: 1, find: { sameName: 'target', sameNontoken: false }, to: 'battlefield', tapped: false, toWhose: 'you', shuffle: true, sameRef: 'target', samePermOpp: true };
   // A keyword that is a search (702.29 typecycling, 702.53 transmute): its reminder text is the search.
   { const kc = /^(basic land|[a-z]+)cycling\b/.exec(at), tm = /^transmute\b/.test(at);
     if (kc && !/\bsearch\b/.test(at)) at = 'search your library for a' + (/^[aeiou]/.test(kc[1]) ? 'n ' : ' ') + kc[1] + ' card, reveal it, put it into your hand, then shuffle.';

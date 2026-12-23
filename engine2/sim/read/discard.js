@@ -249,6 +249,9 @@ function classify(e, rd, w0, at, def, a) {
   // (Cabal Therapist): the data kept the choice in the discard's words and its subject in the reveal before it
   { const m = /^choose a (nonland )?card name, then discards all cards with that name$/.exec(w);
     if (m && who0 === 'target_player' && /\bchoose a (?:nonland )?card name, then target player reveals their hand and discards all cards with that name\b/.test(lc(at))) return set('all_kind', { who: 'target_player', f: m[1] ? { chosenName: true, nonland: true } : { chosenName: true } }); }
+  /* c5c34c (Brain Pry): "Choose a nonland card name. Target player reveals their hand. That player discards a card with that name. If they
+     can't, you draw a card.": one card of the name the reveal before it chose (effects.js all_kind onlyOne; none: "if they can't") */
+  if (/^that player discards a card with that name$/.test(w) && who0 === 'target_player' && /\bchoose a nonland card name\. target player reveals their hand\. that player discards a card with that name\b/.test(lc(at))) return set('all_kind', { who: 'target_player', f: { chosenName: true, nonland: true }, onlyOne: true });
   /* c5c34c (Mind Extraction): "Target player reveals their hand and discards all cards of each of the sacrificed creature's colors.": every
      card that shares a colour with the creature sacrificed to cast it (effects.js all_kind f.sacColours; a colourless one: none) */
   if (who0 === 'target_player' && /^target player (?:reveals their hand and )?discards all cards of each of the sacrificed creature's colou?rs$/.test(w) && ((def && def.additional) || []).some(ac => /^(?:as an additional cost to cast this spell, )?sacrifice a creature\.?$/i.test(String(ac.text || '').trim()))) return set('all_kind', { who: 'target_player', f: { sacColours: true } });

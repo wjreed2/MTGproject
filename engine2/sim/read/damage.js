@@ -284,6 +284,14 @@ function walkAbility(effs, text, a, def, where) {
       if (pp && pp.op !== 'branch' && pp.target && pp.target.n_targets && ((pp.target.object && pp.target.object.types) || []).includes(tm[1] === 'permanent' ? (pp.target.object.types || [])[0] : tm[1])) { rd.player = 'aim_ctl'; Object.defineProperty(rd, 'after', { value: pp, enumerable: false, configurable: true }); }
     }
     const nx = h && dieExileNext(h[1], h[2]);
+    /* c5c34c (Flaming Gambit): "~ deals X damage to target player or planeswalker. That player or that planeswalker's controller may choose a
+       creature they control and have ~ deal that damage to it instead.": the branch is this damage's (effects.js damage wrap, rd.gambit:
+       a one-shot redirect, prevent.js) */
+    { const gb = h && h[1][h[2] + 1];
+      if (rd && rd.form === 'deal' && gb && gb.op === 'branch' && gb.condition && /^that player or that planeswalker'?s controller may choose a creature they control$/i.test(String(gb.condition.text || '').trim())
+        && Array.isArray(gb.sub) && gb.sub.length === 1 && gb.sub[0] && gb.sub[0].op === 'damage' && /^have (?:~|this spell|[a-z' ,-]+) deal that damage to it instead\.?$/i.test(String(gb.sub[0].text || '').trim())
+        && /\bdeals x damage to target player or planeswalker\.?$/i.test(String(e.text || '').trim())) {
+        rd.gambit = true; gb.rdBy = 'damage'; gb.sub[0].rdBy = 'damage'; try { gb.sub[0].rd = { key: 'by|gambit', form: 'by', by: 'damage' }; } catch (_) { /* fixed */ } } }
     if (rd && rd.form === 'deal' && nx && nx.op === 'exile' && nx.condition && DIE_EXILE.test(lc(nx.condition.text))) { rd.dieExile = true; nx.rdBy = 'damage'; }
     else if (rd && rd.form === 'deal' && nx && nx.op === 'branch' && nx.condition && Array.isArray(nx.sub) && nx.sub.length === 1 && nx.sub[0] && nx.sub[0].op === 'exile' && DIE_EXILE.test(lc(nx.condition.text))) { rd.dieExile = true; nx.rdBy = 'damage'; }   // the same as a branch holding the exile (Pillar of Flame)
     // c5 (Scorching Lava): "If this spell was kicked, that creature can't be regenerated this turn and if it would die this turn, exile it
@@ -620,6 +628,9 @@ function read(e, a, def, where, cl, bw, prev, hd) {
   // is asked then for the one coloured mana (effects.js dealDamage rd.quench)
   { const qm = /^[a-z0-9 ,'-]+? deals \d+ damage to target player or planeswalker\. it deals an additional (\d+) damage to that player or planeswalker at the beginning of your next upkeep step unless that player or that planeswalker'?s controller pays \{([wubrg])\} before that step\.?$/.exec(at.trim());
     if (qm && prev && prev.op === 'damage' && e.condition && /^at the beginning of your next upkeep step unless\b/i.test(String(e.condition.text || '').trim())) { rd.form = 'quench'; rd.n = +qm[1]; rd.pip = qm[2].toUpperCase(); rd.condRead = true; Object.defineProperty(rd, 'after', { value: prev, enumerable: false, configurable: true }); return rd; } }
+  // c5c34c (Butcher Orgg): "You may assign this creature's combat damage divided as you choose among defending player and/or any number of
+  // creatures they control.": how its combat damage goes (table.js duel divAny), not a step
+  if (a && a.kind === 'static' && /^you may assign this creature'?s combat damage divided as you choose among defending player and\/or any number of creatures they control\.?$/.test(at.trim())) { rd.form = 'by'; rd.by = 'combat'; rd.orggDivide = true; rd.condRead = true; delete rd.unread; return rd; }
   // e3e415 (Cunning Giant): "If this creature is unblocked, you may have it assign its combat damage to a creature defending player
   // controls.": not a step but how its combat damage goes (Game combat damage: unbCreature; the pilot chooses the creature or none)
   if (/^you may have it assign its combat damage to a creature defending player controls\.?$/.test(own.trim()) && /^if this creature is unblocked, you may have it assign its combat damage to a creature defending player controls\.?$/.test(at.trim()) && a && a.kind === 'static') { rd.form = 'by'; rd.by = 'combat'; rd.unbCreature = true; rd.condRead = true; return rd; }

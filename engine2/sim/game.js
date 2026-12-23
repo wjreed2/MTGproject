@@ -947,7 +947,7 @@ class Game {
         if (e.op === 'sacrifice_forced' && e.condition && /^if you cast it any time a sorcery couldn'?t have been cast$/i.test(String(e.condition.text || '').trim()) && (rec.a.effects || []).some(x => x.rd && x.rd.form === 'self_flash' && x.rd.sacLate)) continue;
         if (e.op === 'play_from_zone' && /^mayhem\b/i.test(String(rec.a.text || '').trim()) && (r => r && r.cost)(require('./read/keyword').kw(d, 'mayhem'))) continue;   // c5c34c (Carnage, Crimson Chaos): the keyword's own data line; Game#mayhemOk casts it (K6b, 702.191a)
         if (e.op === 'cost_reduction' && e.condition && /^if you paid life this way\b/i.test(String(e.condition.text || '')) && RC.defilerOf(rec.a.text || '')) continue;   // c5c34c (Defiler of Dreams / Instinct): Game#defilerOffers pays the life and takes the pip off (T32)
-        if (e.op === 'damage' && (e.rd || require('./read/damage').read(e, rec.a, d)).unbCreature) continue;   // e3e415 (Cunning Giant): the combat damage step runs it
+        if (e.op === 'damage' && (r => r.unbCreature || r.orggDivide)(e.rd || require('./read/damage').read(e, rec.a, d))) continue;   // e3e415 (Cunning Giant): the combat damage step runs it; c5c34c (Butcher Orgg): table.js duel divAny
         if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
         if (e.op === 'repeat_for_each') { const pe = PUMP.readEach(e, rec.a.text); if (pe && F.quantity(this, pe.n, { src: obj }, null) != null) continue; }
         if (e.op === 'prevent_damage') { const pr = PD.read(e, rec.a, d); if (pr.unread) this.skip(d.name, 'damage prevention not read: ' + String(pr.unread).slice(0, 80)); continue; }   // prevent.js applies the fields
@@ -4869,7 +4869,7 @@ class Game {
       const now = this.table ? this.table.turnId() : this.turnKey;
       evt.obj.gained = evt.obj.gained.filter(k => k.until == null || k.until === now || (k.until.by && (k.until.by.turnSeq || 0) === k.until.seq));
       const ctrs = evt.obj.zone === 'battlefield' ? evt.obj.counters : evt.obj.lastCounters;   // (Mathas: "for as long as it has a bounty counter on it", as it last existed)
-      for (const k of evt.obj.gained) if (k.event === event && k.entry === (evt.obj.bfEntries || 0) && !(k.ts && this.lostSince(evt.obj, k.ts)) && !(k.whileCtr && !((ctrs || {})[k.whileCtr] > 0))) this.queue.push({ src: evt.obj, rec: k.rec, evt });
+      for (const k of evt.obj.gained) if (k.event === event && !(event === 'deal_combat_damage' && GAINED_CDMG_CREATURE.test(String((k.rec && k.rec.a && k.rec.a.text) || ''))) && k.entry === (evt.obj.bfEntries || 0) && !(k.ts && this.lostSince(evt.obj, k.ts)) && !(k.whileCtr && !((ctrs || {})[k.whileCtr] > 0))) this.queue.push({ src: evt.obj, rec: k.rec, evt });
     }
     // …and one about its controller's step ('That permanent gains "At the beginning of your end step, sacrifice this
     // permanent."', Terminal Velocity): each permanent of this player's that carries one.
@@ -5743,7 +5743,7 @@ class Game {
     // creature deals damage to an opponent, …" until end of turn'). "deals combat damage" is heard by _emit (obj.gained).
     const now = this.table ? this.table.turnId() : this.turnKey;
     for (const o of this.bf) if (o.gained && o.gained.length) for (const k of o.gained) {
-      if (!isDmg(k.event) || k.event === 'deal_combat_damage' || k.entry !== (o.bfEntries || 0) || (k.ts && this.lostSince(o, k.ts))) continue;
+      if (!isDmg(k.event) || (k.event === 'deal_combat_damage' && !GAINED_CDMG_CREATURE.test(String((k.rec && k.rec.a && k.rec.a.text) || ''))) || k.entry !== (o.bfEntries || 0) || (k.ts && this.lostSince(o, k.ts))) continue;
       if (!(k.until == null || k.until === now || (k.until.by && (k.until.by.turnSeq || 0) === k.until.seq))) continue;
       for (const evt of DE.instances(this, o, k.rec, b)) { evt.event = k.event; this.queue.push({ src: o, rec: k.rec, evt }); }
     }
@@ -8585,6 +8585,13 @@ class Game {
       } else if (km) {
         const kc = parseCost(km[0]), spare = this.available(obj) - cost.generic - cost.pips.length + Math.min(this.kickedCut(obj), cost.generic + kc.generic);   /* (trip3 Vine Gecko: a kick its cut pays for) */
         // Kicker {X} (Thieving Skydiver): X as large as the best target it reaches — an opponent's artifact.
+        /* c5c34c (Emblazoned Golem, read/restriction.js kick_x_distinct): X paid with one pip each of different colours, as many as can be paid */
+        if (kc.x && RS.kickXDistinctOf(d)) {
+          const C5 = ['W', 'U', 'B', 'R', 'G'], sets = []; for (let msk = 1; msk < 32; msk++) sets.push(C5.filter((_, i) => msk & (1 << i)));
+          sets.sort((p, q) => q.length - p.length);
+          const fit = sets.find(cs => this.planPay(Object.assign({}, cost, { generic: cost.generic + kc.generic, pips: cost.pips.concat(kc.pips, cs) }), obj));
+          if (fit) { kc.pips = kc.pips.concat(fit); kc.x = 0; kickX = fit.length; } else kc.generic = Infinity;
+        } else
         if (kc.x) {
           const room = spare - kc.generic - kc.pips.length;
           const best = this.foreignBf().filter(o => o.def.types.has('artifact') && o.def.mv <= room).reduce((m, o) => Math.max(m, o.def.mv), -1);
@@ -10001,7 +10008,7 @@ class Game {
       const sneak = obj.sneakArrive; obj.sneakArrive = null;
       obj.sneakPaid = !!sneak;   // (Leonardo: "if his sneak cost was paid")
       obj.wasCast = true;                // it was cast: its enters triggers see that as it enters (a Room's cast door, 709.5h)
-      this.move(obj, 'battlefield', { x: info.x, attachTo: into, withCounters: imp ? { time: imp.n } : undefined, tapped: !!sneak });
+      this.move(obj, 'battlefield', { x: info.x || info.kickX || info.x, attachTo: into, withCounters: imp ? { time: imp.n } : undefined, tapped: !!sneak });   // (c5c34c Emblazoned Golem: a kicker's X when the spell has none; an unset X stays unset)
       obj.wasCast = true; obj.sneakPaid = !!sneak; obj.sneakKey = sneak ? sneak.key : null;   // (T326 Karai: "if her sneak cost was paid this turn")
       // Sneak: tapped and attacking (the player or planeswalker the returned creature attacked), if still in that combat
       if (sneak && obj.zone === 'battlefield' && this.combat && sneak.key === this.turnKey) { obj.attacking = true; obj.ninjutsuKey = this.turnKey; this.combat.attackers.push(obj); if (sneak.at && this.attackPlan) { this.attackPlan.set(obj, sneak.at); this.noteDefending(obj); } this.enteredAttacking(obj); }
@@ -13135,7 +13142,7 @@ class Game {
   openingHandActions(starting) {
     // T326 (Clara Oswald, read/choose.js pregame_colour): "If ~ is your commander, choose a color before the game begins": the commander's
     // colour, chosen once (pilot.chooseColor; the person is asked), kept on its object (obj.chosenColor: the change_type beside it)
-    for (const c of [this.commander, this.commander2]) if (c && c.pregameColor == null && (c.def.statics || []).some(r => r && r.a && (r.a.effects || []).some(e => e && e.op === 'choose' && (e.rd || RCHOOSE.read(e, r.a, c.def) || {}).form === 'pregame_colour'))) {
+    for (const c of [this.commander, this.commander2]) if (c && c.pregameColor == null && (c.def.statics || []).concat(c.def.replacements || []).some(r => r && r.a && (r.a.effects || []).some(e => e && e.op === 'choose' && (e.rd || RCHOOSE.read(e, r.a, c.def) || {}).form === 'pregame_colour'))) {
       const col = this.pilot && this.pilot.chooseColor ? this.pilot.chooseColor(this, c, { choice: 'color' }) : null;
       if (col) { c.chosenColor = c.pregameColor = col; this.note(`${c.def.name}: ${this.name} chooses ${({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[col] || col} before the game begins`); }
     }
@@ -14234,6 +14241,9 @@ const COMEBACK_REC = { a: { kind: 'triggered', trigger: { event: 'dies', control
     h.move(card, 'battlefield', { withCounters: { [ck]: 1 } }); } };   // it enters with the counter (122.6)
 const BUSHIDO_REC = { a: { kind: 'triggered', trigger: { event: 'block', controller_scope: 'you' }, effects: [], text: 'Bushido' }, idx: 'bushido', keyword: true,
   run: (g, ctx) => { const o = ctx.src, n = ctx.evt.n; if (!o || o.zone !== 'battlefield' || (o.home || g) !== g) return; g.addMod(o, { p: n, t: n, until: 'eot' }); g.note(`    bushido ${n}: ${o.def.name} gets +${n}/+${n}`); } };
+/* c5c34c (Simic Basilisk): a gained "whenever this creature deals combat damage to a creature" is heard over the damage batch
+   (Game#_damageTriggers, damage-events.js: the damaged creature is the event's), not by _emit, which hears hits on players only */
+const GAINED_CDMG_CREATURE = /^whenever this creature deals combat damage to a creature\b/i;
 const POISONOUS_REC = { a: { kind: 'triggered', trigger: { event: 'deal_combat_damage', controller_scope: 'you' }, effects: [], text: 'Poisonous' }, idx: 'poisonous', keyword: true,
   run: (g, ctx) => { const p = ctx.evt.opp, n = ctx.evt.n; if (!p || p.dead || !(n > 0) || (p.game && p.game.playerCounterBan('poison'))) return; p.poison = (p.poison || 0) + n; g.note(`    poisonous ${n}: ${p.game ? p.game.name : 'the opponent'} gets ${n} poison counter${n > 1 ? 's' : ''}`); g.checkOpp(p); } };
 const RAMPAGE_REC = { a: { kind: 'triggered', trigger: { event: 'becomes_blocked', controller_scope: 'you' }, effects: [], text: 'Rampage' }, idx: 'rampage', keyword: true,

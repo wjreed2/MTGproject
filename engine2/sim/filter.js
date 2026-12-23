@@ -606,6 +606,8 @@ function interpretText(text) {
   eat(/\bwith (a |an |one or more )?(?!no )([a-z0-9+\/-]+) counters? on (it|them)\b/g, null);
   { const cm = !/\bwith (?:a|one or more) counters? on (?:it|them)\b/.test(key) && /\bwith (?:a |an |one or more )?(?!no )([a-z0-9+\/-]+) counters? on (?:it|them)\b/.exec(key); if (cm) preds.push((g, o) => ((o.counters || {})[cm[1]] || 0) > 0); }
   eat(/\bwith counters on (it|them)\b/g, (g, o) => !!o.counters && Object.values(o.counters).some(v => v > 0));
+  // c5c34c (Jabari's Influence): "creature that attacked you this turn": one that attacked this player this turn (Game#combatPhase o.attackedAt)
+  eat(/\bthat attacked you this turn\b/g, (g, o, src) => { const me = (src && (src.home || src.owner || src.controller)) || g; return !!(o.attackedAt && g.table && o.attackedAt.turn === g.table.turnId() && (o.attackedAt.seats || []).includes(me.seat)); });   /* ("you": the source's controller; g may be the object's own game) */
   eat(/\bthat attacked(?: this turn)?\b/g, (g, o) => o.attackedKey === g.turnKey);
   // T326: "each land your opponents control that could produce {C}" (Obsidian Charmaw): the mana its own abilities could make
   // (106.7; Game#landProduces)

@@ -865,6 +865,10 @@ function onResolution(e, at, ot, a) {
     if (cm && /(?:^|[.:] )(?:this creature|it|~) assigns no combat damage this (?:turn|combat)\b/i.test(String(at || '')))
       return lc(cm[1]) === 'combat' ? { form: 'no_combat_dmg', combat: true } : { form: 'no_combat_dmg' }; }
   // P54d: "That permanent loses indestructible until end of turn" (Rebel Salvo: the words filed on the object, none on the effect)
+  // c5c34c (Walking Sponge): "Target creature loses your choice of flying, first strike, or trample until end of turn": one of them, chosen as
+  // it resolves (effects.js lose_kw chooseOne)
+  { const ch = /^loses your choice of (flying|first strike|trample|vigilance|reach|haste), (flying|first strike|trample|vigilance|reach|haste),? or (flying|first strike|trample|vigilance|reach|haste)(?: until end of turn)?\.?$/i.exec(String(t || ot || '').trim());
+    if (ch) return { form: 'lose_kw', loseKw: [ch[1], ch[2], ch[3]].map(x => x.toLowerCase()), chooseOne: true }; }
   if (k === 'loses_abilities' || (k === 'other' && /^loses? /i.test(t))) {   /* (c5c34c Mist Dragon: "This creature loses flying.") */ const l = loseKws(t || ot, LOSE_RE); if (l) return { form: 'lose_kw', loseKw: l }; }
   if (k === 'must_attack' && /^attacks during its controller'?s next combat phase if able\.?$/i.test(t)) return { form: 'attack_next_combat' };
   // T18 (606.3): "You may activate the loyalty abilities of planeswalkers you control twice this turn rather than only once" (Urza
@@ -2620,6 +2624,9 @@ function genCard(r, def) {
   if (/^spend only mana produced by creatures to cast this spell$/.test(t) && def && !def.isLand) return { form: 'creature_mana' };
   if (/^spend only mana produced by basic lands to cast this spell$/.test(t) && def && !def.isLand) return { form: 'basic_mana' };   // c5 (Imperiosaur): Game#sourcesFor / #poolFor   // e2 (Myr Superion): Game#sourcesFor / #poolFor
   if ((m = /^spend only (white|blue|black|red|green) mana on x$/.exec(t)) && def && def.cost && def.cost.x && !def.isPermanent) return { form: 'x_colour', xColour: COLX[m[1]] };
+  /* c5c34c (Emblazoned Golem): "Kicker {X} … Spend only colored mana on X. No more than one mana of each color may be spent this way.": the
+     kicker's X is paid with one pip each of different colours (Game#castable: as many colours as it can pay, kickXDistinctOf) */
+  if (/^spend only colou?red mana on x\. no more than one mana of each colou?r may be spent this way$/.test(t) && def && /^kicker \{x\}/im.test(String(def.text || ''))) return { form: 'kick_x_distinct' };
   if ((m = /^(?:this creature|~) can'?t (attack or block|attack|block) unless you pay \{(\d+)\}( for each \+1\/\+1 counter on it)?$/.exec(selfName(def, t))) && def && def.types && def.types.has && def.types.has('creature'))
     return { form: 'self_tax', selfTax: { n: +m[2], per: m[3] ? '+1/+1' : null, atk: /attack/.test(m[1]), blk: /block/.test(m[1]) } };
   if ((m = /^you can'?t choose an untapped (permanent|creature) as this spell'?s target as you cast it$/.exec(t)) && def && def.isAura) return { form: 'tapped_target' };
@@ -2650,6 +2657,7 @@ function xMaxOf(def, g) {
 function basicManaOf(def) { for (const r of (def && def.restrictions) || []) { const rd = cardRead(r, def); if (rd && rd.form === 'basic_mana') return true; } return false; }
 function creatureManaOf(def) { for (const r of (def && def.restrictions) || []) { const rd = cardRead(r, def); if (rd && rd.form === 'creature_mana') return true; } return false; }
 /** T155: the colour X must be paid with ("Spend only black mana on X"), or null. */
+function kickXDistinctOf(def) { for (const r of (def && def.restrictions) || []) { const rd = cardRead(r, def); if (rd && rd.form === 'kick_x_distinct') return true; } return false; }
 function xColourOf(def) { for (const r of (def && def.restrictions) || []) { const rd = cardRead(r, def); if (rd && rd.form === 'x_colour') return rd.xColour; } return null; }
 /** T155: the creature's own tax to attack (`what` 'atk') or block ('blk') on permanent `o` of game `g`: mana N, or 0. */
 function selfTaxOf(def, what, o) {
@@ -2780,4 +2788,4 @@ function notLegendTok(def) {
   const v = new RegExp('(?:^|\\n)(?:' + nm + '|this creature|~) isn\'?t legendary if it\'?s a token\\.?(?:\\n|$)', 'i').test(String(def.faceText || def.text || ''));
   Object.defineProperty(def, '_nlt', { value: v, writable: true, configurable: true, enumerable: false }); return v;
 }
-module.exports = { xMinActOf, tripleCrew, poisonOne, creatureManaOf, basicManaOf, lockChosenOf, MB_DIR, xAltMinOf, flashXOf, xMaxOf, notLegendTok, xColourOf, selfTaxOf, tappedTargetOnly, selfStaticRead, noCopyOf, selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };
+module.exports = { kickXDistinctOf, xMinActOf, tripleCrew, poisonOne, creatureManaOf, basicManaOf, lockChosenOf, MB_DIR, xAltMinOf, flashXOf, xMaxOf, notLegendTok, xColourOf, selfTaxOf, tappedTargetOnly, selfStaticRead, noCopyOf, selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };

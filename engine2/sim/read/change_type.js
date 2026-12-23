@@ -172,7 +172,7 @@ function readClause(c0, quotes, e, a, def, whole) {
   // stays a word)
   const subWord = sh => !!(e && e.becomes && [].concat(e.becomes.sub || []).some(x => lc(x) === sh));
   if (nm && !subWord(nm)) c = c.split(nm).join('~'); {   // (trip3 Coward: the whole name, a subtype the effect gives, stays a word too)
-    const sh = nm.split(/,| of the | the /)[0]; if (sh && sh.length > 3 && sh !== nm && !subWord(sh)) c = c.replace(new RegExp('\\b' + sh.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g'), '~'); }
+    const sh = nm.split(/,| of the | the /)[0]; /* (c5c34c Nog, Ambitious Cadet: a three-letter short name before a comma too) */ if (sh && (sh.length > 3 || (sh.length === 3 && nm.startsWith(sh + ','))) && sh !== nm && !subWord(sh)) c = c.replace(new RegExp('\\b' + sh.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g'), '~'); }
   const sp = {}; let still = false;
   // the cost, the trigger's head and the chapter number are not the sentence
   c = c.replace(/^(?:[ivx]+(?:, [ivx]+)* — )/, '').replace(/^[a-z' ]{3,30} — /, '');

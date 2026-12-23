@@ -476,6 +476,8 @@ function classify(e, rd, w0, at, a, def) {
   // T326 (The Raven's Warning III): "You may put a card you own from outside the game on top of your library": a Commander game has
   // no cards outside the game (as read/search_library.js 'outside'): never one (effects.js tuck 'outside')
   if (/^(?:you may )?put a card you own from outside the game on top of your library$/.test(w)) return set('outside', {});
+  // c5c34c (Research): "Shuffle up to four cards you own from outside the game into your library": the same, none (effects.js tuck 'outside')
+  if (/^shuffle up to (?:\w+) cards you own from outside the game into your library$/.test(w)) return set('outside', { outShuffle: true });
   // a permanent
   if (/\bspell\b/.test(w) || (f.types || []).includes('spell')) return unread(w);
   const anaphor = /^(?:then )?(?:you may )?(?:put|shuffle) (?:that creature|that land|that artifact|that permanent)\b/.test(w) ? 'that'

@@ -114,6 +114,8 @@ function readEvent(t, cond, def) {
   if (/^when (?:this creature|~) enters and whenever you solve a case, /.test(t) && (!cond || /^(?:whenever )?you solve a case$/.test(cond))) return { form: 'case_solved', hear: 'case_solved', condRead: true };
   // c5c34c (Curator of Sun's Creation): 'Whenever you discover, …': effects.js discover's 'discovered' (701.57c: found a card or not), evt.n its value
   if (/^whenever you discover, /.test(t)) return { form: 'discovered', hear: 'discovered', condRead: true };
+  // c5c34c (Melkotian Adjudicator): 'Whenever you face a dilemma, …' ("as you choose one or more modes for a spell or ability"): Game's 'dilemma'
+  if (/^whenever you face a dilemma, /.test(t)) return { form: 'dilemma', hear: 'dilemma', condRead: true };
   // c5c34c (Psychic Battle): "Whenever a player chooses one or more targets, …": Game#becameTargets's 'targets_chosen' (any player's)
   if (/^whenever a player chooses one or more targets, /.test(t) && (!cond || /^(?:whenever )?a player chooses one or more targets$/.test(cond))) return { form: 'targets', hear: 'targets_chosen', condRead: true };
   if (/^whenever you roll one or more dice, /.test(t)) return { form: 'dice', hear: 'die_roll', some: true, condRead: true };
@@ -200,6 +202,7 @@ function fits(g, rd, evt, src) {
   if (rd.form === 'lost_control') return evt.obj === src;   // T326 (Coffin Queen)
   if (rd.form === 'case_solved') return evt.controller !== 'opp';   // T326 (Case File Auditor): a Case of mine
   if (rd.form === 'discovered') return evt.controller !== 'opp';   // c5c34c (Curator of Sun's Creation)
+  if (rd.form === 'dilemma') return evt.controller !== 'opp';   // c5c34c (Melkotian Adjudicator)
   if (rd.form === 'targets') return !!evt.itemCtx;   // c5c34c (Psychic Battle): any player's
   if (rd.form === 'gained_control') return evt.obj === src && evt.controller !== 'opp';   // c5c34c (Risky Move)
   if (rd.form === 'opp_took') return evt.controller !== 'opp' && !!evt.taker && evt.taker !== g;   // e2 (Zidane)

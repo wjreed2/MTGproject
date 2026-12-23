@@ -140,6 +140,9 @@ function read(e, a, def, cl) {
   /* c5c34c (Tornado): "Destroy target permanent and put a velocity counter on this enchantment": the counter is the data's put_counter beside it */
   { const pq = !ownDestroys && /^(destroy target [a-z ]+?) and put an? ([a-z]+) counter on this (?:enchantment|creature|artifact|permanent)$/.exec(lc(cl || '').trim().replace(/\.$/, ''));
     if (pq && ((a && a.effects) || []).some(x => x && x !== e && x.op === 'put_counter' && x.counter_kind === pq[2] && x.target && x.target.object && x.target.object.or_self)) cl = pq[1]; }
+  /* c5c34c (Simic Basilisk): '… target creature with a +1/+1 counter on it gains "Whenever this creature deals combat damage to a creature,
+     destroy that creature at end of combat."': the granted destroy has no words of its own; the quoted ability's (classify reads them) */
+  { const gc = !ownDestroys && /\bgains "whenever this creature deals combat damage to a creature, (destroy that creature at end of combat)\.?"$/.exec(lc(cl || '').trim().replace(/\.$/, '')); if (gc) cl = gc[1]; }
   const words = (ownDestroys ? own : lc(cl || own)).replace(/\.$/, '');
   const rd = { key, own, words, form: null };
   e.rd = rd;
@@ -617,6 +620,8 @@ function classify(e, rd, w0, at, def, a, own) {
   if (/^destroy target blocking creature at end of combat$/.test(w) && /^blocking creature$/.test(lc(f.text || '').trim()) && a && a.kind === 'activated') return set('later', { when: 'combat', of: 'target', targets: true });
   // c5 (Battering Ram): "Whenever this creature becomes blocked by a Wall, destroy that Wall at end of combat": the blocker (block-events.js evt.other), later
   if (/^destroy that wall at end of combat$/.test(w) && a && a.trigger && a.trigger.event === 'becomes_blocked' && (f.sub || []).some(x => /^wall$/i.test(x))) return set('later', { when: 'combat', of: 'other', targets: false });
+  /* c5c34c (Simic Basilisk): the granted "whenever this creature deals combat damage to a creature, destroy that creature at end of combat": the damaged creature (the event's), later */
+  if (/^destroy that creature at end of combat$/.test(w) && /\bgains "whenever this creature deals combat damage to a creature, destroy that creature at end of combat\.?"\.?$/.test(at)) return set('later', { when: 'combat', of: 'event' });
   { const bz = /^at the beginning of the next end step, destroy that creature if it attacked this turn$/.exec(w);
     if (bz && /\btarget creature\b/.test(at)) return set('later', { when: 'end', of: 'target', ifAttacked: true, condRead: true }); }
   { const m = /^(?:you may )?destroy (it|that creature|that permanent|them|those creatures|this creature|this artifact|the other creature|it and this creature)(?: at (end of combat|the beginning of the next end step))?$/.exec(w);

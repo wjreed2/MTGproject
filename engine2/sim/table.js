@@ -20,6 +20,7 @@ const EMPTY = new Set();
 
 const { Game } = require('./game');
 const F = require('./filter');
+const ORGG_DIV = /\byou may assign this creature's combat damage divided as you choose among defending player and\/or any number of creatures they control\b/i;   // c5c34c (Butcher Orgg)
 const PV = require('./prevent');
 const { makeOpponent } = require('./opponent');
 const { planPayment, parseCost } = require('./mana');
@@ -1681,6 +1682,9 @@ class Table {
     // planeswalker it attacks and none to its blockers, which still deal theirs. A prediction never asks the person.
     const asUnb = ak.has('as_unblocked_must') || ak.has('as_unblocked') && (block.asUnb != null ? block.asUnb : (apply ? (block.asUnb = !!(ag.pilot && ag.pilot.chooseAsUnblocked ? ag.pilot.chooseAsUnblocked(ag, att, block) : true)) : true));
     if (asUnb && apply) ag.note(`    ${att.def.name} assigns its combat damage as though it weren't blocked`);
+    // c5c34c (Butcher Orgg, read/damage.js orgg_divide): "You may assign this creature's combat damage divided as you choose among defending
+    // player and/or any number of creatures they control": blocked, lethal damage to each blocker and the rest to the player (a legal division)
+    const divAny = !att.neutered && !att.blank && ORGG_DIV.test(String(att.def.text || ''));
     const thr = { first: 0, regular: 0 }, dealt = [];       // trample damage and damage dealt, per combat damage step (damage events)
     // Shield counters (122.1c): all damage dealt to that permanent in one combat damage step is prevented and one counter is
     // removed (as the result is applied, below).
@@ -1712,11 +1716,11 @@ class Table {
         live.forEach((x, i) => {
           // lethal damage (702.19c): its toughness (already lowered by counters) less the damage marked on it
           const need = ak.has('deathtouch') ? 1 : Math.max(1, x.t - x.dmg);
-          const give = gives ? gives[i] : i === live.length - 1 && !ak.has('trample') ? power : Math.min(power, need);
+          const give = gives ? gives[i] : i === live.length - 1 && !ak.has('trample') && !divAny ? power : Math.min(power, need);
           if (give > 0 && !x.safe && x.sh > 0) { power -= give; x.sh--; x.shUsed++; return; }   // prevented by a shield counter
           if (give > 0) { power -= give; if (!x.safe) { const n = ag.modDamage(PV.apply(ag, give, att, { obj: x.b }, { combat: true, peek: !apply }), att, { combat: true, perm: true, obj: x.b, peek: !apply }); toX.set(x, n); a.dealt += n; if (n > 0) dealt.push([ag, att, x.b, n, st]); if (ak.has('deathtouch') && n > 0) x.dt = true; } }
         });
-        if ((ak.has('trample') || asUnb) && power > 0 && !preventsCombat(this, ag, att, dg, null)) { through += power; thr[st] += power; }
+        if ((ak.has('trample') || asUnb || divAny) && power > 0 && !preventsCombat(this, ag, att, dg, null)) { if (divAny && !ak.has('trample') && !asUnb && apply) ag.note(`    ${att.def.name} assigns the rest of its combat damage (${power}) to the defending player`); through += power; thr[st] += power; }
       }
       // all of this step's damage is dealt at once, then its results apply
       for (const [x, n] of toX) { if (asCounters(ak)) { x.wc += n; x.t -= n; x.p = Math.max(0, x.p - n); } else x.dmg += n; }
