@@ -69,6 +69,11 @@ function read(e, a, def, cl) {
     if (dm) { e.rd = { key, own, words: dm[0], form: 'top', pub: false, may: false, whose: 'you', n: { two: 2, three: 3, four: 4 }[dm[1]] }; return e.rd; } }
   // c5c34c (Deal Broker): "Immediately after the draft, you may reveal a card in your card pool. …": a draft rule (CR 905), as
   // read/restriction.js DRAFT_EFF: nothing in a game (a static, never run)
+  // e3 (Illusionary Informant: "During the draft, you may turn this card face down. If you do, look at the next card drafted by a
+  // player of your choice."; Lurking Automaton: "Reveal this card as you draft it and note how many cards you've drafted this draft
+  // round, including this card."): draft rules (CR 905), nothing in a game (a static, never run)
+  if (a && a.kind === 'static' && (/^during the draft, you may turn this card face down\. if you do, look at the next card drafted by a player of your choice\.?$/.test(lc(a.text || '').trim())
+    || /^reveal this card as you draft it and note how many cards you'?ve drafted this draft round, including this card$/.test(own))) { e.rd = { key, form: 'by', by: 'draft' }; return e.rd; }
   if (/^immediately after the draft, you may reveal a card in your card pool\. each other player may offer you one card in their card pool in exchange\. you may accept any one offer$/.test(own) && a && a.kind === 'static') { e.rd = { key, form: 'by', by: 'draft' }; return e.rd; }
   // trip3 (Line Cutter, Command Performance): "roll to visit your Attractions" (701.52a): a six-sided die is rolled; no player has
   // an Attraction, so none is visited (read/attraction.js; effects.js reveal 'visit')

@@ -173,6 +173,8 @@ const READ = [
   // e3 (Soulflayer): a card the delve paid with (Game obj.delved) had that keyword (filter.js delved_kw)
   [/^if a creature card with ([a-z ]+) was exiled with (?:this creature|~)'s delve ability$/, m => ({ k: 'delved_kw', kw: m[1] })],
   [/^if it shares a colou?r with that permanent$/, () => ({ k: 'shares_colour_chosen' })],
+  [/^if it targets a creature with power \d+ or less$/, () => ({ k: 'by_sub' })],
+  [/^if you are one of those players$/, () => ({ k: 'bid_high_me' })],   // t326 (Menacing Ogre: filter.js, the highest bidders of the secret bid before (ctx.bids))   // t326 (Raft Security Officer: the cost's condition, read/activated.js aimPowLe; the tap always happens)
   [/^if the top card of target player'?s graveyard is an? (artifact|creature|land|instant|sorcery|enchantment) card$/, m => ({ k: 'tp_gy_top', kind: m[1], target: true })],   // t326 (Guiding Spirit: filter.js, the target player's graveyard; read/tuck.js 'gy_top_tp')   // t326 (Guard Dogs: filter.js, the target and ctx.chosenPerm)
   [/^if that creature shares a colou?r with the mana that land produced$/, () => ({ k: 'shares_mana_colour' })],   // c5c34c (C.A.M.P.: filter.js; the tapped_for_mana event's colour, Game#manaTapped)
   [/^if it has the same name as one of the cards exiled with this artifact$/, () => ({ k: 'helix_name' })],   // c5c34c (Spellweaver Helix: filter.js; ctx.helixOther)
@@ -529,6 +531,8 @@ const READ = [
   [/^if \{s\} was spent to cast (?:it|that spell|this spell)$/, () => ({ k: 'snow_spent', any: true })],   // Berg Strider: any snow mana
   // "unless you sacrifice two lands / return a land you control to its owner's hand / discard a land card / exile a card from your
   // graveyard" (unlessPick below): effects.js runList pays it or not before any evaluation; as a plain condition it holds (not paid)
+  // e3 (Sea Troll: "Activate only if this creature blocked or was blocked by a blue creature this turn"): its block pairs this turn
+  [/^if (?:this creature|~) blocked or was blocked by an? (white|blue|black|red|green) creature this turn$/, m => ({ k: 'blk_col', colour: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]] })],
   [/^unless you sacrifice (two|three|four) (island|swamp|forest|mountain|plain)s$/, m => ({ k: 'self_atk_sac', n: num(m[1]), sub: m[2] })],
   [/^as long as you sacrifice (two|three|four) (island|swamp|forest|mountain|plain)s$/, m => ({ k: 'self_atk_sac', n: num(m[1]), sub: m[2], pos: true })],   // (its positive form, as Game#audit asks an "unless" restriction)   // c5c34c (Leviathan "can't attack unless you sacrifice two Islands": holds while they can't be paid; Table#payAttackTax sacrifices them)
   [/^unless you (?:sacrifice|return|discard|exile|remove) /, (m, t) => (unlessPick(t) ? { k: 'unless_pick' } : null)],
@@ -947,6 +951,8 @@ const READ = [
   [/^if an? (non)?(land|creature|artifact|instant|sorcery|enchantment)? ?card is discarded this way$/, m => ({ k: 'discarded', neg: !!m[1], type: m[2] || null })],
   // c5c34c (Rowdy Crew): "If two cards that share a card type are discarded this way": the discard just before it (ctx.discarded)
   [/^if two cards that share a card type are discarded this way$/, () => ({ k: 'discarded', shareType: 2 })],
+  // e3 (All Good Things...): "If all cards exiled with this Saga share a card type": the cards this permanent exiled (obj.exiledWith)
+  [/^if all cards exiled with (?:this saga|this enchantment|this permanent|~) share a card type$/, () => ({ k: 'xw_share' })],
   // T128: "If that creature was green or white" (Gloomlance), "If that creature was blue or black" (Gloomwidow's Feast): the
   // colour of the creature the effect before it was about, as it last existed (filter.js evalRd 'is'). WORDS 10 held these as
   // read while its evaluator compared the words with subtypes / card types only (false for a colour: a silent wrong answer)
@@ -993,6 +999,9 @@ const READ = [
   [/^if there were (\w+) or more card types among the sacrificed permanents$/, m => (num(m[1]) == null ? null : { k: 'sac_was', typesN: num(m[1]) })],
   [/^if the modified creature was sacrificed$/, () => ({ k: 'sac_was', modified: true })],
   [/^if the sacrificed creature was suspected$/, () => ({ k: 'sac_was', suspected: true })],   // c5 (Agency Coroner, 701.60): suspected as it last existed (filter.js)
+  // e3 (Urza's Miter: "Whenever an artifact you control is put into a graveyard from the battlefield, if it wasn't sacrificed, …"):
+  // the event's permanent did not go there by a sacrifice (Game#sacrifice obj.sacMove)
+  [/^if it wasn'?t sacrificed$/, () => ({ k: 'not_sac' })],
   [/^if an outlaw was sacrificed this way$/, () => ({ k: 'sac_was', kind: { subs: ['assassin', 'mercenary', 'pirate', 'rogue', 'warlock'] } })],
   [/^if the sacrificed (creature|permanent|artifact) was (?:an? )?([a-z]+)$/, m => {   // (c5: "artifact", Splitting the Powerstone)
    const kind = require('./discard').cardKind(m[2]); return kind ? { k: 'sac_was', kind } : null; }],
@@ -1349,7 +1358,7 @@ const READ_TAIL = [
   [/^if you'?ve been attacked this step$/, () => ({ k: 'attacked_now' })],
   // e3e415 (Keeper of the Flame / Light / Beasts): "Choose target opponent who has more life than you do as you activate this
   // ability.": a target opponent the stat compares (Game#oppsMore; chosen at announce as ctx.chooseOpp, rechecked on resolution)
-  [/^choose target opponent who (has more life|controls more creatures) than you do as you activate this ability$/, m => ({ k: 'choose_opp', stat: /life/.test(m[1]) ? 'life' : 'creatures' })],
+  [/^choose target opponent who (has more life|controls more creatures|has at least two more cards in hand) than you do as you activate this ability$/, m => ({ k: 'choose_opp', stat: /life/.test(m[1]) ? 'life' : /hand/.test(m[1]) ? 'hand2' : 'creatures' })],   // (t326 Keeper of the Mind: 'hand2')
   // e3 (Turf War): "if that player controls one or more lands with contested counters on them" (filter.js that_pl landCtr)
   [/^if that player controls one or more lands with ([a-z]+) counters on them$/, m => ({ k: 'that_pl', who: 'that', landCtr: m[1] })],   // T326: the target player the ability chose (The Ghoul, Gunslinger; filter.js ctx.tpLast)
   [/^if (that|defending) player controls more (lands|creatures) than (you|each other player)$/, m => ({ k: 'that_pl', who: m[1], stat: STAT[m[2]], more: m[3] === 'you' ? 'you' : 'each' })],

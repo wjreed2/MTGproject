@@ -84,6 +84,11 @@ function classify(e, rd, w0, at, a, def) {
   { const pe = /^that player may choose any number of tapped (non(white|blue|black|red|green) )?creatures( without ([a-z]+))? they control and pay \{(\d+)\} for each creature chosen this way\. if the player does$/.exec(cond);
     if (pe && /^(?:if the player does, )?untap those creatures$/.test(w) && a && a.trigger) { const COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
       return set('pay_each', { n: +pe[5], nonColour: pe[2] ? COL[pe[2]] : null, without: pe[4] || null, condRead: true }); } }
+  // e3 (Thelon's Curse: "… that player may choose any number of tapped blue creatures they control and pay {U} for each creature
+  // chosen this way. If the player does, untap those creatures."): the same, creatures of that colour, that mana each
+  { const pc = /\bthat player may choose any number of tapped (white|blue|black|red|green) creatures they control and pay ((?:\{[0-9wubrgc]\})+) for each creature chosen this way\. if the player does, untap those creatures\.?$/.exec(lc(at || (a && a.text) || '').trim());
+    if (pc && /^(?:if the player does, )?untap those creatures$/.test(w) && a && a.trigger) { const COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+      return set('pay_each', { n: 0, cost: pc[2].toUpperCase(), colour: COL[pc[1]], condRead: true }); } }
   // T8: "As long as there are four or more quest counters on this enchantment, untap all creatures you control during each
   // other player's untap step" (Quest for Renewal): the step with its condition (rd.stepCond; Game#_othersUntap asks it)
   { const al = /^as long as ([^,]+), (untap .+ during (?:each other player'?s|each opponent'?s) untap steps?)$/.exec(w);

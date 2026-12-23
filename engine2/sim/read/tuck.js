@@ -140,6 +140,10 @@ function classify(e, rd, w0, at, a, def) {
   // e2 (Vendilion Clique): "look at target player's hand. You may choose a nonland card from it. If you do, that player reveals the
   // chosen card, puts it on the bottom of their library, then draws a card": you choose (none: nothing else happens); the reveal is
   // this step's, and the draw after it (rdBy) is done here only when a card went (effects.js tuck 'hand_pick')
+  // e3 (Lost Hours): "Target player reveals their hand. You choose a nonland card from it. That player puts that card into their
+  // library third from the top.": you choose (no "may"); it goes that deep (effects.js tuck 'hand_pick')
+  { const lm = /^you choose a nonland card from it\. that player puts that card into their library (second|third|fourth) from the top$/.exec(w);
+    if (lm && /^target player reveals their hand\. /.test(lc(at))) return set('hand_pick', { pos: 'nth', nth: { second: 2, third: 3, fourth: 4 }[lm[1]], must: true }); }
   if (/^puts it on the bottom of their library$/.test(w) && /\blook at target player'?s hand\. you may choose a nonland card from it\. if you do, that player reveals the chosen card, puts it on the bottom of their library, then draws a card\b/.test(lc(at))) {
     const sibs = listOf((a && a.effects) || [], []), dr = sibs.find(x => x && x.op === 'draw' && /^then draws a card\.?$/i.test(String(x.text || '').trim()));
     for (const x of [dr]) if (x) try { Object.defineProperty(x, 'rdBy', { value: 'tuck', enumerable: false, configurable: true, writable: true }); } catch (_) {}
@@ -198,6 +202,8 @@ function classify(e, rd, w0, at, a, def) {
   if (/^you may put a card an opponent owns from exile into that player'?s graveyard$/.test(w)) return set('opp_exiled_gy', { may: true });
   // c5 (Soldevi Digger): "Put the top card of your graveyard on the bottom of your library.": the last card put there (effects.js tuck 'gy_top')
   if (/^put the top card of your graveyard on the bottom of your library$/.test(w)) return set('gy_top');
+  // t326 (Crown of Convergence): "{G}{W}: Put the top card of your library on the bottom of your library." (effects.js tuck 'lib_top_bottom')
+  if (/^put the top card of your library on the bottom of your library$/.test(w)) return set('lib_top_bottom', { pos: 'bottom', n: 1 });
   // t326 (Guiding Spirit): "If the top card of target player's graveyard is a creature card, put that card on top of that player's library.":
   // the top card of the target player's graveyard (read/branch.js tp_gy_top checks it), on top of their library (effects.js tuck 'gy_top_tp')
   if (/^(?:if the top card of target player'?s graveyard is an? [a-z]+ card, )?put that card on top of that player'?s library$/.test(w) && /^if the top card of target player'?s graveyard is an? [a-z]+ card$/.test(lc(e.condition && e.condition.text))) return set('gy_top_tp', { pos: 'top' });

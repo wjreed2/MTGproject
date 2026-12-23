@@ -227,9 +227,13 @@ function classify(e, rd, w0, a) {
   // the event's object: "counter that spell", "counter it", "counter that spell or ability"
   { const u = unlessOf(w, rd); if (!u.ok) return unread(u.why);
     // T93: "counter that spell if it has the same mana value as the revealed card" (Counterbalance): checked on resolution
+    // t326 (Bazaar of Wonders): "counter it if a card with the same name is in a graveyard or a nontoken permanent with the same name is on the
+    // battlefield": checked on resolution (effects.js onlyIfWhy sameNameSeen)
+    let sameName = false; { const w1 = u.w.trim().replace(/ if a card with the same name is in a graveyard or a nontoken permanent with the same name is on the battlefield$/, ''); if (w1 !== u.w.trim()) { sameName = true; u.w = w1; } }
     let sameRev = false; { const w1 = u.w.trim().replace(/ if it has the same mana value as the revealed card$/, ''); if (w1 !== u.w.trim()) { sameRev = true; u.w = w1; } }
     const m = /^counter (that spell or ability|that spell|that ability|it|this spell)$/.exec(u.w.trim());
     if (m && sameRev) { if (m[1] !== 'that spell') return unread(w); return set('that', { spells: [spellAlt('')], abilities: null, onlyIf: { mvRevealed: true } }); }
+    if (m && sameName) { if (m[1] !== 'it' && m[1] !== 'that spell') return unread(w); rd.condRead = true; return set('that', { spells: [spellAlt('')], abilities: null, onlyIf: { sameNameSeen: true } }); }
     // T326: "When you cast this spell, any player may pay 5 life. If a player does, counter Dash Hopes." (Dash Hopes): in the spell's
     // own cast trigger, "this spell" / its name is the event's spell (effects.js csEventItem)
     const selfCast = a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'cast_spell' && /^when you cast this spell, /i.test(String(a.text || ''));
@@ -257,7 +261,8 @@ function classify(e, rd, w0, a) {
       else if (/^you control more creatures than that spell'?s controller$/.test(t)) rd.onlyIf = { moreCreatures: true };
       else if (/^its mana value is less than or equal to the greatest mana value among permanents you control$/.test(t)) rd.onlyIf = { mvLeBest: true };
       else if (/^it shares a colou?r with a creature you control$/.test(t)) rd.onlyIf = { shareYourCreature: true };
-      else if (/^it was kicked$/.test(t)) rd.onlyIf = { kicked: true };   // e3 (Ertai's Trickery: effects.js onlyIfWhy)   // trip3 (Jaded Response: effects.js onlyIfWhy)
+      else if (/^it was kicked$/.test(t)) rd.onlyIf = { kicked: true };
+      else if (/^it has the same mana value as the discarded card$/.test(t)) rd.onlyIf = { mvDiscarded: true };   // t326 (Hisoka, Minamo Sensei): the card the cost discarded (ctx.discarded; effects.js onlyIfWhy)   // e3 (Ertai's Trickery: effects.js onlyIfWhy)   // trip3 (Jaded Response: effects.js onlyIfWhy)
       else if (/^no mana was spent to cast it$/.test(t)) rd.onlyIf = { noMana: true };   // c5 (Nix: effects.js onlyIfWhy, Game#cast obj.manaSpent)
       else return unread('if ' + t);
       if (lc(e.condition && e.condition.text).trim().replace(/[.,]$/, '') === 'if ' + t) rd.condRead = true;   // T326 batch 11: the data's condition is this check (runList leaves it to onlyIf)

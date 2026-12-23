@@ -701,6 +701,8 @@ function buildDef(entry) {
     // e3 (Exalted Dragon): "This creature can't attack unless you sacrifice a land." (table.js: any land of its controller's)
     if (/(?:^|\n)this creature can'?t attack unless you sacrifice a land\.?(?: \(|$|\n)/i.test(String(def.text || ''))) def.selfAtkSac = { n: 1, sub: 'land' };
     def.additional = (face.costs && face.costs.additional) || [];
+    // e3 (Taste of Paradise): "As an additional cost to cast this spell, you may pay {1}{G} any number of times." (Game#castable repeatN)
+    { const rp = def.additional.map(ac => ac && /^as an additional cost to cast this spell, you may pay ((?:\{[0-9wubrgc]\})+) any number of times\.?$/i.exec(String(ac.text || '').trim())).find(Boolean); if (rp) def.repeatPay = rp[1].toUpperCase(); }
     def.alternative = (face.costs && face.costs.alternative) || [];
     // c5 (Champion of the Path): "As an additional cost to cast this spell, behold a(n) <Sub> and exile it." also filed as a static
     // (exile): the additional cost's copy, dropped (added as the additional cost, Game#castable ard.pay 'behold', if the data has none)
@@ -1877,6 +1879,10 @@ function finishDef(def) {
     if (a.kind === 'static' && a.applies_to && a.applies_to.text) for (const e of a.effects || []) {
       const ct = e && e.condition && String(e.condition.text || '').trim().replace(/\.$/, '').toLowerCase(), at = String(a.text || '').trim().toLowerCase();
       if (ct && ct.endsWith(' ' + String(a.applies_to.text).trim().toLowerCase()) && /^[a-z]+s$/.test(ct.split(' ')[0]) && new RegExp('^' + ct.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' (?:get|have) ').test(at)) e.condition = null; }
+    // t326 (Deadly Wanderings: "As long as you control exactly one creature, that creature gets +2/+0 and has deathtouch and lifelink.",
+    // its subject filed as "that creature, while you control exactly one creature"): the condition says it; the subject is the
+    // creature you control, as Homicidal Seclusion's data has it
+    if (a.kind === 'static' && a.applies_to && /^that creature, while you control exactly one creature$/i.test(String(a.applies_to.text || '').trim()) && /^as long as you control exactly one creature, that creature /i.test(String(a.text || '').trim())) { a.applies_to = Object.assign({}, a.applies_to); delete a.applies_to.text; }
     // T15: "At the beginning of each of your postcombat main phases, …" filed as a static (Sphinx of the Second Sun): a main
     // phase trigger (read/trigger_main_phase.js), not a static (a static would never do it)
     if (a.kind === 'static' && !a.trigger && /^at the beginning of each of your (?:(?:pre|post)combat )?main phases?, /i.test(String(a.text || '').trim())) { a.kind = 'triggered'; a.trigger = { event: 'turn_begins', controller_scope: 'you', condition: null }; }
@@ -2299,7 +2305,12 @@ function finishDef(def) {
       // e2 (Gavel of the Righteous): "Equip—Pay {3} or remove a counter from this Equipment": a choice of cost is one ability
       // per cost (the same text; Game#activatable offers each), "Pay {N}" the mana one and the rest as the data words it
       const om = a.cost && !a.cost.mana && /^pay ((?:\{[^}]+\})+) or ([a-z].+?)\.?$/i.exec(String(a.cost.other || '').trim());
-      if (om) {
+      // e3 (Pearl Shard: "{3}, {T} or {W}, {T}: …", filed as mana {3}, tap, other "or {W}, {T}"): two mana costs, each with {T}
+      const tm = a.cost && a.cost.mana && a.cost.tap && /^or ((?:\{[^}]+\})+), \{t\}$/i.exec(String(a.cost.other || '').trim());
+      if (tm) {
+        def.activated.push({ a: Object.assign({}, a, { cost: Object.assign({}, a.cost, { other: null }), orCost: 1 }), idx });
+        def.activated.push({ a: Object.assign({}, a, { cost: Object.assign({}, a.cost, { mana: tm[1].toUpperCase(), other: null }), orCost: 2 }), idx });
+      } else if (om) {
         def.activated.push({ a: Object.assign({}, a, { cost: Object.assign({}, a.cost, { mana: om[1].toUpperCase(), other: null }), orCost: 1 }), idx });
         def.activated.push({ a: Object.assign({}, a, { cost: Object.assign({}, a.cost, { other: om[2][0].toUpperCase() + om[2].slice(1) }), orCost: 2 }), idx });
       } else {
@@ -3269,6 +3280,8 @@ function tokenAbilities(text, name) {
   });
   take(/((?:\{[^}]+\}|sacrifice this (?:token|artifact))(?:, (?:\{[^}]+\}|sacrifice this (?:token|artifact)))*): you gain (\d+) life\.?/i, m => ({ kind: 'activated', cost: cost(m[1]), effects: [{ op: 'gain_life', n: { kind: 'fixed', value: +m[2] }, target: you }] }));
   take(new RegExp(CP + ': draw a card\\.?', 'i'), m => ({ kind: 'activated', cost: cost(m[1]), effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: you }] }));
+  // t326 (Skeletonize, Drudge Spell's Skeleton): "{B}: Regenerate this token.": the regenerate action on itself (read/regenerate.js, as a card's "Regenerate this creature")
+  take(new RegExp(CP + ': regenerate this (?:token|creature)\\.?', 'i'), m => ({ kind: 'activated', cost: cost(m[1]), text: m[1] + ': Regenerate this creature.', effects: [{ op: 'regenerate', text: 'Regenerate this creature.', target: { who: 'you', object: { or_self: true } } }] }));
   take(/((?:\{[^}]+\}|sacrifice this (?:token|artifact))(?:, (?:\{[^}]+\}|sacrifice this (?:token|artifact)))*): search your library for a basic land card, put it onto the battlefield tapped, then shuffle\.?/i, m => ({ kind: 'activated', cost: cost(m[1]),
     effects: [{ op: 'search_library', n: { kind: 'fixed', value: 1 }, target: { who: 'you', object: { types: ['land'], text: 'basic land card' } }, zone_from: 'library', zone_to: 'battlefield', text: 'Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.' }] }));
   // e3e415 (Valor's Reach Tag Team's Warriors): "Whenever this token and at least one other creature token attack, put a +1/+1 counter
