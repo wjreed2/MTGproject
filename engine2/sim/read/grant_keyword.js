@@ -219,6 +219,8 @@ function read(e, a, def) {
   // = [{ kw, prot? }], one picked as it resolves (pilot.chooseKeyword; the person is asked)
   // c5 (Blitzwing, Adaptive Assailant): "choose flying or indestructible at random. ~ gains that ability until end of turn.": one of
   // the two at random as it resolves (effects.js grant_keyword choice rd.random, the game's rng); the choose before it is this one's
+  // t326 (Phyrexian Splicer): "another target creature gains it": the keyword the first target lost (effects.js ctx.splicedKw)
+  if (raw === 'chosen ability' && /^\{2\}, \{t\}, choose flying, first strike, trample, or shadow: until end of turn, target creature with the chosen ability loses it and another target creature gains it\.?$/i.test(String(at || '').trim())) { rd.form = 'splice'; rd.kw = 'flying|first strike|trample|shadow'; return (e.rd = rd); }
   { const cm = /^chosen ability \(([a-z ]+) or ([a-z ]+)\)$/.exec(raw), am = cm && new RegExp('\\bchoose ' + cm[1] + ' or ' + cm[2] + ' at random\\. (?:~|this [a-z]+|it|[a-z][a-z\' -]*) gains that ability until end of turn\\b').exec(lc0(norm(String(at || ''))));
     if (cm && am && GRANT_READ.has(cm[1]) && GRANT_READ.has(cm[2])) { rd.form = 'choice'; rd.choice = [{ kw: cm[1] }, { kw: cm[2] }]; rd.kw = cm[1] + '|' + cm[2]; rd.random = true; return (e.rd = rd); } }
   if (/,|\bor\b/.test(raw) || /\byour choice of\b/i.test(text)) {

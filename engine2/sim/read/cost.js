@@ -312,6 +312,10 @@ function readAdd(ac, t, def) {
   // or one more target and 1 life (the second): Game#castable pairRep, the spell's targets obj.pairRep (effects.js), its life (repeat_for_each)
   { const pr = /^(?:as an additional cost to cast this spell, )?you may pay ((?:\{[^}]+\})+) and\/or ((?:\{[^}]+\})+) any number of times\.?$/i.exec(t.trim());
     if (pr && def && /\bfor each additional \{1\}\{r\} you paid, destroy another target artifact\. for each additional \{1\}\{g\} you paid, destroy another target artifact, and you gain 1 life\.?$/i.test(String(def.text || '').trim())) return { kind: 'pair_repeat', costs: [pr[1].toUpperCase(), pr[2].toUpperCase()], life: [0, 1] }; }
+  // t326 (Soaring Stoneglider): "exile two cards from your graveyard or pay {1}{W}": Game addlGroups makes it a choice of the two
+  // (exile_from_graveyard or pay_mana; Game#castable / #cast pay whichever it can)
+  { const em = /^(?:as an additional cost to cast this spell, )?exile (a|one|two|three|four) cards? from your graveyard or pay ((?:\{[^}]+\})+)\.?$/i.exec(t.trim());
+    if (em && ac.kind === 'other') return { kind: 'exile_gy_or_mana', n: { a: 1, one: 1, two: 2, three: 3, four: 4 }[em[1].toLowerCase()], mana: em[2].toUpperCase(), pay: 'game' }; }
   if (/\byou may\b/i.test(t)) return { unread: 'optional additional cost: ' + t };
   if (ac.alt && ac.kind === 'pay_mana') return { kind: 'pay_mana' };                            // T27: the mana way of an "or" line (Game#castable plans it)
   const p = plainAdd(ac, t, def);

@@ -3936,6 +3936,14 @@ function makePilot(options) {
       const spell = item.obj, aim = item.aim;
       // A counterspell: only the player whose spell it would stop fights back.
       let hitsMine = 0;
+      // t326 (Equinox: an Aura's "{T}: Counter target spell if it would destroy a land you control"): a counter whose whole cost is {T}
+      // costs nothing to spend, so it is spent on any spell it would counter (effects.js counterLands holds its "if …")
+      if (!g.table.uncounterable(item)) for (const o of g.bf) for (const rec of (g.grantedAbilities ? g.grantedAbilities(o) : [])) {
+        const ce = rec && rec.a && (rec.a.effects || []).find(e => e && e.op === 'counter_spell'), c = (rec && rec.a && rec.a.cost) || {};
+        if (!ce || !c.tap || Object.keys(c).some(k => k !== 'tap' && c[k])) continue;
+        if (!effects.counterLands(ce, item, g, { src: o, g })) continue;
+        const info = g.activatable(o, rec); if (info) return { obj: o, rec, info };
+      }
       if (ex('counter') && !aim && item.ctx && item.ctx.picked) for (const [e, xs] of item.ctx.picked) for (const x of xs) if (!x.kind && x.home === g && x.zone === 'battlefield' && REMOVES.has(e.op)) hitsMine = Math.max(hitsMine, threat(g, x));
       if (hitsMine < 9 && (aim ? aim.g !== g || !aim.obj || spellThreat(g, aim.obj) < 5 : spellThreat(g, spell) < 5)) return null;   // (a spell aimed at an ability on the stack: no card of ours to save)
       if (g.table.uncounterable(item)) return null;
@@ -3955,7 +3963,8 @@ function makePilot(options) {
       }
       // e3e415 (Mindreaver): no counterspell in hand: an activated ability of a permanent that counters it ("{U}{U}, Sacrifice this
       // creature: Counter target spell …"), its reading judged with its source (effects.js counterLands)
-      if (!best) for (const o of g.bf) for (const rec of o.def.activated || []) {
+      // (t326 Equinox: one an Aura gave the permanent, "Enchanted land has '{T}: Counter target spell if …'": Game#grantedAbilities)
+      if (!best) for (const o of g.bf) for (const rec of (o.def.activated || []).concat(g.grantedAbilities ? g.grantedAbilities(o).filter(r => r && r.a && (r.a.effects || []).some(e => e && e.op === 'counter_spell')) : [])) {
         const ce = rec && rec.a && (rec.a.effects || []).find(e => e && e.op === 'counter_spell');
         if (!ce || !effects.counterLands(ce, item, g, { src: o, g })) continue;
         const info = g.activatable(o, rec);

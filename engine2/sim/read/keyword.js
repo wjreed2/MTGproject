@@ -2386,6 +2386,15 @@ function kwActLines(name) {
       // T326 (Corpseberry Cultivator): "whenever you forage, …" (read/trigger_gains_ability_word_bonus.js hears 'forages') and a lone
       // "<head>, you may forage." the data files as a modal (read/modal.js 'kwact')
       if (name === 'forage' && /^whenever you forage, /.test(t)) continue;
+      // t326 (Evidence Examiner, Surveillance Monitor, Sample Collector): "whenever you collect evidence, …" (kwaction.js emits
+      // 'collects_evidence'; read/trigger_state_trigger.js 'evidence') and "<head>, you may collect evidence N." / "… N. When you do, …"
+      // whose data effect is the lone exile read/exile.js reads as form 'evidence' (effects.js asks, kwaction.js performs; the "When
+      // you do" step is the reflexive one effects.js reflexLeaf queues)
+      if (name === 'collect evidence' && /^whenever you collect evidence, /.test(t)) continue;
+      if (name === 'collect evidence') { const lm = /(?:^|, )you may collect evidence (\d+)\.(?: when you do, [^.]+\.)?(?: \([^)]*\))?$/.exec(t);
+        if (lm) { const RX = require('./exile'); let ok = false;
+          for (const z of ['triggers', 'activated']) for (const r of def[z] || []) for (const e of (r.a && r.a.effects) || []) { if (!e || e.op !== 'exile') continue; try { const rd = e.rd && e.rd.form ? e.rd : RX.read(e, r.a, def); if (rd && rd.form === 'evidence' && rd.n === +lm[1]) ok = true; } catch (_) {} }
+          if (ok) continue; } }
       if (name === 'forage' && /(?:^|, )you may forage\.?(?: \([^)]*\))?\.?$/.test(t)) { const ms = []; const w2 = effs => { for (const e of effs || []) { if (!e) continue; if (e.op === 'modal' && /^you may forage\.?$/i.test(String(e.text || '').trim())) ms.push(e); for (const k of ['sub', 'then', 'else']) if (e[k]) w2([].concat(e[k])); } }; for (const r of def.triggers || []) w2(r.a && r.a.effects); if (ms.length) continue; }
       const m = new RegExp('\\byou may (?:exile it and )?(' + word + '(?: (\\d+))?)\\. (?:if|when) you do\\b').exec(t);   // (T326: Lamplight Phoenix's "exile it and")
       if (m && !/\bevidence was collected\b|\bwhenever you (?:forage|collect evidence)\b/.test(t)) {

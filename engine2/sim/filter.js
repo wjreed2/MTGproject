@@ -234,6 +234,10 @@ function interpretText(text) {
     // c5 (Nettling Imp): "… the active player has controlled continuously since the beginning of the turn": the active player's, not
     // summoning sick (Game#untap clears o.sick for what its controller has held since its turn began; 302.6)
     eat(/\b(?:that )?the active player has controlled continuously since the beginning of the turn\b/g, (g, o) => { const act = g.table ? g.table.active : g; return (o.home || g) === act && !o.sick; });
+    // t326 (Siren's Call: "… destroy all non-Wall creatures that player controls that didn't attack this turn. Ignore this effect for each
+    // creature the player didn't control continuously since the beginning of the turn."): the active player's (it is cast only on an
+    // opponent's turn, and its end step is that turn's), not a Wall, not attacked this turn (o.attackedKey), held since the turn began (!o.sick)
+    eat(/^non-wall creatures that player controls that didn'?t attack this turn; ignore creatures not controlled continuously since the beginning of the turn$/g, (g, o) => { const act = g.table ? g.table.active : g, h = o.home || g; return h === act && !hasSub(h, o, 'wall') && !(o.attackedKey != null && o.attackedKey === h.turnKey) && !o.sick; });
     // e2 (Wall of Nets): "all creatures blocked by this creature" (at end of combat): the attackers it blocked this combat
     eat(/\b(?:that (?:are|were) )?blocked by (?:this creature|~)$/g, (g, o, src) => !!src && paired(g, o).includes(src) && !!o.attacking);
     // T326 (Archangel of Strife): "controlled by players who chose war": its controller's word as the source entered (Game#_entered
@@ -762,6 +766,9 @@ function interpretText(text) {
     const none = (g, src) => { if (src) g.skip(src.def.frontName || src.def.name, 'filter: odd or even, no choice held (the chosen quality)'); return false; };   // a choice nothing made (Thanos's activated sentence): a gap, never a guess
     eat(/\bwithout mana value of (?:the chosen|that) quality(?: \(odd or even\))?/g, (g, o, src) => { const v = par(o, src); return v == null ? none(g, src) : v === false; });
     eat(/\b(?:with )?mana value of (?:the chosen|that) quality(?: \(odd or even\))?/g, (g, o, src) => { const v = par(o, src); return v == null ? none(g, src) : v === true; }); }
+  // t326 (Phyrexian Splicer): "target creature with the chosen ability" of "Choose flying, first strike, trample, or shadow": one
+  // that has one of the four (the one it loses is picked from those as it resolves: effects.js lose_kw rd.splice)
+  eat(/^with the chosen ability$/g, (g, o, src) => !!(src && src.def && /\bchoose flying, first strike, trample, or shadow: until end of turn, target creature with the chosen ability loses it\b/i.test(String(src.def.text || ''))) && ['flying', 'first strike', 'trample', 'shadow'].some(k => (o.home || g).hasKw(o, k)));
   eat(/\bwith the chosen name\b|\bwith that name\b|\bnamed the chosen name\b/g, (g, o, src) => !!(src && src.chosenName) && o.def.name === src.chosenName);   // P48: read/choose.js (obj.chosenName)
   // T172: "that share(s) a card type with the exiled card" (Semblance Anvil's imprint): a card exiled with the source (obj.exiledWith)
   // shares one of its card types; none exiled with it: no match
@@ -1147,7 +1154,7 @@ function matches(g, f, obj, src, ref, opts) {
     if (f.rdCombat === 'attacking' ? !obj.attacking : f.rdCombat === 'blocking' ? !blk : !(obj.attacking || blk)) return false;
   } else if (f.tapped != null && !!obj.tapped !== !!f.tapped) return false;
   if (f.token != null && !!obj.isToken !== !!f.token) return false;
-  if (f.named && lc(f.named) !== lc(d.name)) return false;
+  if (f.named && lc(f.named) !== lc(d.name) && !(d.allNames && creatureCardName(g, f.named))) return false;   // (t326 Spy Kit: all names of nonlegendary creature cards)
   if (f.colors && f.colors.length) {
     const cols = colsOf(g, obj);
     if (!f.colors.some(c => (c === 'C' ? cols.length === 0 : cols.includes(c)))) return false;
@@ -3727,6 +3734,11 @@ function evalRd(g, rd, ctx, src) {
       return !o.def.isLand && (o.def.mv || 0) < n;
     }
     case 'attached_way': return !!(ctx && ctx.attachedHost && ctx.attachedHost.zone === 'battlefield');   // T326 (Thorin): the attach before it attached one
+    case 'ctl_all_three': {   // t326 (Done for the Day): the three subtypes the ability named ("if you control an Employee, a Performer, or a Robot")
+      const m = /\bif you control an? ([a-z]+), an? ([a-z]+), or an? ([a-z]+)\b/i.exec(String((ctx && (ctx.abilityText || (ctx.src && ctx.src.def.text))) || ''));
+      if (!m) return undefined;
+      return [m[1], m[2], m[3]].every(s => g.bf.some(o => o.zone === 'battlefield' && !g.isForeign(o) && hasSub(g, o, s.toLowerCase())));
+    }
     case 'sac_or_pay': return ctx ? true : undefined;   // T326 (Nimble Hobbit): effects.js runList asks and pays it before the effect; here only when it was paid
     case 'paid_times': return ctx && ctx.amount > 0 ? true : ctx ? false : undefined;   // T326 (Primal Adversary): effects.js pays it, the trigger runs with "that many"
     case 'volunteer': return true;   // T326 (Vexing Devil): the damage under it asks (read/damage.js volunteer)
@@ -4669,6 +4681,14 @@ function thatOppOfPick(g, ctx) {
   const T = g.table, gs = T ? T.games : [g];
   return gs.find(h => h !== g && (h.you.hand.includes(o) || h.you.graveyard.includes(o) || h.bf.includes(o))) || (o.home && o.home !== g ? o.home : null);
 }
+/** t326 (Spy Kit, 201.2b): is `nm` the name of a nonlegendary creature card, as far as the cards at the table show it */
+function creatureCardName(g, nm) {
+  const n = lc(nm), gs = g && g.table ? g.table.games : [g];
+  for (const h of gs) { if (!h || !h.you) continue; for (const o of h.bf.concat(h.you.hand, h.you.library, h.you.graveyard, h.you.exile || [], h.you.command || [])) { const d = o && o.def && (o.shape ? o.shape.def0 : o.def); if (d && !o.isToken && lc(d.name) === n) return !!d.isCreature && !d.isLegendary; } }
+  return false;
+}
+/** t326 (Spy Kit): does `o` (on the battlefield) have the name `nm`: its own, or all names of nonlegendary creature cards */
+function hasName(g, o, nm) { return !!(o && o.def && nm) && (o.def.name === nm || (!!o.def.allNames && creatureCardName(g, nm))); }
 /** Is `o` goaded now (701.15): its own goad, an Equipment's "equipped creature is goaded", or a static goad (Game#sameNameGoader). */
 function isGoaded(g, o) { return (!!o.goad && (o.goad.whileCtr ? ((o.counters || {})[o.goad.whileCtr] || 0) > 0 : o.goad.whileCtl ? o.goad.whileCtl === (o.home || g) : (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield' && (!o.goad.auraCtl || o.goad.auraCtl.bf.includes(o.goad.aura))))) || ((o.home || g).table ? (o.home || g).table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped')) || !!((o.home || g).sameNameGoader && (o.home || g).sameNameGoader(o)); }
-module.exports = { origSet, thatOppOfPick, meldPair, colsOf, isGoaded, spellOwnTargets, hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, offBfCreature, extraSubs, subsOf, hasSub, offBfTypes, legendNow, protColors };
+module.exports = { origSet, thatOppOfPick, meldPair, colsOf, isGoaded, spellOwnTargets, hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, offBfCreature, extraSubs, subsOf, hasSub, offBfTypes, legendNow, protColors, hasName };

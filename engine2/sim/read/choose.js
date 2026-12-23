@@ -653,7 +653,8 @@ function read(e, a, def) {
   // your choice.": the same colour-now shield, read from "by sources of the color of your choice")
   if (/^prevent all damage that (?:sources of the colou?r of your choice would deal this turn|would be dealt to .+ this turn by sources of the colou?r of your choice)\.?$/.test(w) && a && (a.effects || []).some(x => x && x !== e && x.op === 'prevent_damage')) { e.rd = { key, form: 'by', by: 'prevent_damage' }; return e.rd; }
   // e3e415 (Illusion // Reality): "Target spell or permanent becomes the color of your choice until end of turn.": the change picks the colour (read/change_type.js chosenC 'pick')
-  if (/^target [a-z ]+? becomes the colou?r of your choice until end of turn\.?$/.test(w) && e.choice === 'color' && a && (a.effects || []).some(x => x && x !== e && x.op === 'change_type' && x.becomes && Array.isArray(x.becomes.colors) && x.becomes.colors.includes('chosen color'))) { e.rd = { key, form: 'by', by: 'change_type' }; return e.rd; }
+  // (t326 Vodalian Mystic: "Target instant or sorcery spell becomes the color of your choice.", no duration: the same)
+  if (/^target [a-z ]+? becomes the colou?r of your choice(?: until end of turn)?\.?$/.test(w) && e.choice === 'color' && a && (a.effects || []).some(x => x && x !== e && x.op === 'change_type' && x.becomes && Array.isArray(x.becomes.colors) && x.becomes.colors.includes('chosen color'))) { e.rd = { key, form: 'by', by: 'change_type' }; return e.rd; }
   const rd = Object.assign(readWords(w, e, a, def), { key });
   // what the choice is for: an effect after it that harms what has the chosen quality (Sudden Demise, Kindred Dominance's
   // "aren't of": no) — the AI then names the opponents' colour or type (pilot.chooseColor / chooseCreatureType)

@@ -70,6 +70,7 @@ const KINDS = [
   [/\bchoose a colou?r\b/, () => ({ colours: 'choose', oneColour: true })],
   [/\{([wubrg])\} or (?:one mana of )?(?:the )?chosen colou?r/, m => ({ colours: 'chosen', orFixed: m[1].toUpperCase() })],
   [/\bchosen colou?r\b|colou?r of your choice from/, () => ({ colours: 'chosen' })],
+  [/\bfor each colou?red mana symbol in the milled card'?s mana cost, add one mana of that colou?r\b/, () => ({ colours: 'milled_symbols' })],   // t326 (Charmed Pendant): effects.js add_mana, the card the cost milled (Game#activate obj.costMilled)
   [/\badd mana equal to enchanted permanent'?s mana cost\b/, () => ({ colours: 'host_cost', hostCost: true })],   // trip3 (Elemental Resonance): effects.js add_mana, the host's printed cost
   [/\bin any combination of its colou?rs\b/, () => ({ colours: 'looked_card' })],   // T326 (Omnath, Locus of All): the card the ability looked at (effects.js add_mana, ctx.last)
   [/((?:\{[wubrg]\},? (?:and\/or |or )?)+\{[wubrg]\}),? in any combination|in any combination of ((?:\{[wubrg]\},? ?(?:and\/or |or )?)+)/, m => ({ colours: 'combo', once: [((m[1] || m[2]).match(/\{([wubrg])\}/g) || []).map(x => x[1].toUpperCase()).join('')] })],

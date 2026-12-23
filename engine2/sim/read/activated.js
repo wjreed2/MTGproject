@@ -98,6 +98,9 @@ function costPart(p, selfName) {
   // the ability's (Game#activatable gyPay: the AI the costliest it can afford), the card exiled as it is paid (ctx.exiledWay)
   { const gp = /^exile an? (creature|artifact|enchantment|land|planeswalker) card from your graveyard and pay its mana cost$/i.exec(String(p).trim()); if (gp) return { k: 'gy_paycost', kind: gp[1].toLowerCase() }; }
   if (/^unattach the granting permanent$/.test(String(p).trim())) return { k: 'unattach_granter' };
+  // t326 (Phyrexian Splicer): "Choose flying, first strike, trample, or shadow" in the cost: nothing paid; the keyword is the one the
+  // first target has, picked as it resolves (effects.js restriction lose_kw rd.splice, grant_keyword 'splice')
+  if (/^choose flying, first strike, trample, or shadow$/i.test(String(p).trim())) return { k: 'none' };
   // c5c34c (Merseine): "Pay enchanted creature's mana cost": that creature's mana cost added to the ability's (Game#activatable enchPay)
   if (/^pay enchanted creature's mana cost$/i.test(String(p).trim())) return { k: 'pay_ench_cost' };
   // e2 (Captain America, First Avenger): "Unattach an Equipment from <this creature>": one Equipment attached to it (Game#activatable;
