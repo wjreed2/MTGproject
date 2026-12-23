@@ -910,7 +910,7 @@ class Game {
         // T100: "This creature enters with X +1/+1 counters on it" (Hangarback Walker): Game#move puts them as it enters (the same test)
         if (e.op === 'put_counter' && (rec.a.effects || []).every(x => x.op === 'put_counter' && RPC.read(x, rec.a, d, 'static').form === 'enters_with' && !RPC.read(x, rec.a, d, 'static').unread)) continue;
         if (e.op === 'choose' && e.rdBy === 'space_sculptor') continue;   // c5 (Space Beleren): Game#assignSectors
-        if (e.op === 'choose' && (RCHOOSE.read(e, rec.a, d) || {}).by === 'deck_rule') continue;   // t326 (Jace, Multiverse Architect: "… can be your commander", read/choose.js)
+        if (e.op === 'choose' && ['deck_rule', 'draft'].includes((RCHOOSE.read(e, rec.a, d) || {}).by)) continue;   // (e3 Leovold's Operative: draft rules)   // t326 (Jace, Multiverse Architect: "… can be your commander", read/choose.js)
         if (e.op === 'add_mana' && (sp => sp && !sp.unread)(SA.read(e.text || rec.a.text))) continue;
         if (e.op === 'add_mana' && /^(?:and )?you may spend mana as though it were mana of any colou?r to cast it\.?$/i.test(String(e.text || '').trim()) && (rec.a.effects || []).some(x => x.op === 'play_from_zone' && ((RPZ_S().read(x, rec.a, d) || {}).st || {}).onceAny && ((RPZ_S().read(x, rec.a, d) || {}).st || {}).zone === 'exile_counter')) continue;   // c5c34c (Evelyn, the Covetous): the permission's anyMana
         if (e.op === 'add_mana' && /^you may spend mana from snow sources as though it were mana of any colou?r to cast those spells\.?$/i.test(String(e.text || '').trim()) && (rec.a.effects || []).some(x => x.op === 'play_from_zone' && ((RPZ_S().read(x, rec.a, d) || {}).st || {}).snowAny)) continue;   // c5c34c (Draugr Necromancer): the permission's snowAny   // T326: a "spend mana as though …" rule filed as add_mana (Nathan Drake): Game#spendAnyFor
@@ -2633,7 +2633,7 @@ class Game {
     if (!trig) { const it = this.table && this.table.resolving; if (!it || !it.trigger || it.g !== this) return false; }
     return this.bf.some(o => o.def.rdSac && o.def.rdSac.trigTokens && !o.phased && !o.neutered && !o.faceDown);
   }
-  sacrifice(obj) { if (obj.zone !== 'battlefield') return false; if (this.cantSacYours(obj)) { this.note(`    ${obj.def.name} can't be sacrificed`); return false; } if (this.endTokenSafe(obj)) { this.note(`    ${obj.def.name} can't be sacrificed (during your end step)`); return false; } if (this.trigTokenSafe(obj)) { this.note(`    ${obj.def.name} can't be sacrificed (a triggered ability you control)`); return false; } if (!this.sacTurn || this.sacTurn.key !== this.turnKey) this.sacTurn = { key: this.turnKey, words: new Set() }; for (const w of obj.def.subLc.concat([...obj.def.types])) { this.sacTurn.words.add(w); if (!obj.isToken) (this.sacTurn.nontoken = this.sacTurn.nontoken || new Set()).add(w); } this.note(`sacrifice ${obj.def.name}`); { const ctl = (this.table ? this.table.games : [this]).find(h => h.bf.includes(obj)) || this; ctl.turnLog('sac').push({ def: obj.def, token: !!obj.isToken, types: [...(this.isCreature(obj) ? new Set([...obj.def.types, 'creature']) : obj.def.types)] }); }   /* T110: 'permanents you've sacrificed this turn' (the player who controlled it; every seat's turn) */ this.move(obj, 'graveyard', { commanderChoice: true }); if (this._actSac && !this._inPay) this._actSac.n++; this.emit('sacrifice', { obj }); return true; }   // a commander: graveyard first, its owner chooses (903.9a)
+  sacrifice(obj) { if (obj.zone !== 'battlefield') return false; if (this.cantSacYours(obj)) { this.note(`    ${obj.def.name} can't be sacrificed`); return false; } if (this.endTokenSafe(obj)) { this.note(`    ${obj.def.name} can't be sacrificed (during your end step)`); return false; } if (this.trigTokenSafe(obj)) { this.note(`    ${obj.def.name} can't be sacrificed (a triggered ability you control)`); return false; } if (!this.sacTurn || this.sacTurn.key !== this.turnKey) this.sacTurn = { key: this.turnKey, words: new Set() }; for (const w of obj.def.subLc.concat([...obj.def.types])) { this.sacTurn.words.add(w); if (!obj.isToken) (this.sacTurn.nontoken = this.sacTurn.nontoken || new Set()).add(w); } this.note(`sacrifice ${obj.def.name}`); { const ctl = (this.table ? this.table.games : [this]).find(h => h.bf.includes(obj)) || this; ctl.turnLog('sac').push({ def: obj.def, token: !!obj.isToken, types: [...(this.isCreature(obj) ? new Set([...obj.def.types, 'creature']) : obj.def.types)] }); }   /* T110: 'permanents you've sacrificed this turn' (the player who controlled it; every seat's turn) */ obj.sacMove = (obj.moves || 0) + 1; /* e3 (Urza's Miter): this move is a sacrifice */ this.move(obj, 'graveyard', { commanderChoice: true }); if (this._actSac && !this._inPay) this._actSac.n++; this.emit('sacrifice', { obj }); return true; }   // a commander: graveyard first, its owner chooses (903.9a)
   /** Can't this permanent be sacrificed to an effect of `by`'s? (read/sacrifice_forced.js def.rdSac: "This artifact can't be
    * sacrificed"; "Spells and abilities your opponents control can't cause you to sacrifice permanents", Sigarda.) */
   /** T326 (Quark, Humble Proprietor; def.rdSac.yourTreasures): "You can't sacrifice Treasure tokens": a Treasure token this player
@@ -5267,6 +5267,7 @@ class Game {
     if (rd.form === 'basic_mana') return null;   // c5 (Imperiosaur): Game#sourcesFor / #poolFor keep the payment to basic lands' mana
     if (rd.unread) return `${nm}: ${String(r.text || 'a casting restriction').replace(/\.$/, '').slice(0, 80)} (the engine does not check this)`;
     if (rd.form === 'targets') return this.allTargetsLegal(obj) ? null : `${nm} needs a legal choice for every one of its targets`;
+    if (rd.form === 'no_named') return (this.table ? this.table.games : [this]).some(h => h.bf.some(o => o !== obj && o.zone === 'battlefield' && !o.faceDown && o.def.name === obj.def.name)) ? `${nm}: a permanent named ${obj.def.name} is on the battlefield` : null;   // e3 (Tidal Influence)
     if (rd.form === 'timing') return this.castTimingWhy({ rd: { timing: rd.timing } }, nm);
     if (rd.form === 'cond') {
       const v = F.condition(this, { text: rd.when.branch }, { src: obj, beforeCast: true }) === true;
@@ -8361,6 +8362,18 @@ class Game {
     // (obj.kicked), so the plan's own kick count is on obj.planKicks while it is planned: 1 as the kick is weighed, then what was chosen
     obj.planKicks = 1;
     const mk = d.keywords.has('multikicker') ? (RKW.kw(d, 'multikicker') || {}).cost : null;   // P50: read/keyword.js
+    // e3 (Taste of Paradise: "As an additional cost to cast this spell, you may pay {1}{G} any number of times.", cards.js
+    // def.repeatPay): as many times as the spare mana pays for, as multikicker (not kicked; obj.repeatPaid)
+    let repeatN = 0, repeatCost = null;
+    if (!mk && d.repeatPay && mode !== 'free') {
+      const kc = parseCost(d.repeatPay), per = kc.generic + kc.pips.length;
+      if (per > 0) {
+        repeatN = Math.max(0, Math.floor((this.available(obj) - cost.generic - cost.pips.length) / per));
+        if (repeatN > 2 && this.you.hand.some(o => o !== obj && !o.def.isLand)) repeatN = 2;
+        for (let i = 0; i < repeatN; i++) addCost(cost, kc);
+        if (repeatN) repeatCost = kc;
+      }
+    }
     if (mk && mode !== 'free') {
       const kc = parseCost(mk), per = kc.generic + kc.pips.length;
       if (per > 0) {
@@ -8496,6 +8509,7 @@ class Game {
     // Twobrid ({2/W}): each symbol its colour or {2} (107.4e); the colour while it pays, else {2} for as many as it takes.
     for (let k = 1; !plan && cost.two && k <= cost.two.length; k++) { const c2 = twoWay(cost, k), p2 = this.planPay(c2, obj); if (p2) { Object.assign(cost, c2); plan = p2; } }
     if (!plan && squadCost) { for (let i = 0; i < squad; i++) subCost(cost, squadCost); squad = 0; squadCost = null; plan = this.planPay(cost, obj); }
+    while (!plan && repeatCost && repeatN > 0) { subCost(cost, repeatCost); repeatN--; plan = this.planPay(cost, obj); }   // e3 (Taste of Paradise): fewer times
     if (!plan && offspring) { subCost(cost, offspring); offspring = null; plan = this.planPay(cost, obj); }
     if (!plan && stickerKick) { subCost(cost, stickerKick); stickerKick = null; plan = this.planPay(cost, obj); }   // trip3
     if (!plan && kickCost) { cost.generic -= kickCost.generic; for (const p of kickCost.pips) cost.pips.splice(cost.pips.indexOf(p), 1); kicks = 0; kickX = 0; kickCost = null; kickedWith = null; kickParts = null; obj.planKicks = 0; plan = this.planPay(cost, obj); }
@@ -8534,7 +8548,7 @@ class Game {
       const plan2 = this.planPay(cost2, obj);
       if (plan2) lifeOr = { ac: orMana.ac, cost: cost2, plan: plan2 };
     }
-    return { waterN, waterTap, defiler, cost, plan, x, mode, delve, delvePicks, convoke, improvised, convokePips, payKw, kicks, kickX, kickedWith, kickParts, spree, buyback: !!buyback, fullCost, entwine: !!entwine, escalate, replicate, squad, offspring: !!offspring, stickerKick: !!stickerKick, strive, lifeOr, splice, casualty, conspire, bargain, bargainPick, harmonizeTap, harmonizeCut };
+    return { waterN, waterTap, defiler, cost, plan, x, mode, delve, delvePicks, convoke, improvised, convokePips, payKw, kicks, kickX, kickedWith, kickParts, spree, buyback: !!buyback, fullCost, entwine: !!entwine, escalate, replicate, squad, offspring: !!offspring, stickerKick: !!stickerKick, strive, lifeOr, splice, casualty, conspire, bargain, bargainPick, harmonizeTap, harmonizeCut, repeatN };
   }
   /** T32: the Defilers that offer `obj` a pip cut for life (read/cost.js defilerOf): { src, colour, life } per one this player controls,
    *  for a permanent spell of its colour. */
@@ -9386,6 +9400,7 @@ class Game {
     // T183: Opal Palace's mana paid for your commander (read/add_mana.js grant 'cmd_counters'): it enters with that many more counters
     if (obj.cmdCounterMana) { const cm = obj.cmdCounterMana; obj.cmdCounterMana = null; const n = this.commander2 ? obj.cmdCasts || 0 : this.you.commanderCasts; if (n > 0) { const c = Object.assign({}, obj.castCounters && obj.castCounters.key === this.turnKey ? obj.castCounters.c : null); c[cm.counter] = (c[cm.counter] || 0) + n; obj.castCounters = { key: this.turnKey, c, src: cm.src }; } }
     if (info.kicks && !d.keywords.has('kicker') && (d.additional || []).some(ac => ac && ac.kind === 'kicker' && /^you may pay (?:\{[wubrgc0-9]\})+\.?$/i.test(String(ac.text || '').trim()))) obj.addPaid = true;   // e3 (Undergrowth: read/cost.js optPay)
+    obj.repeatPaid = d.repeatPay ? info.repeatN || 0 : 0;   // e3 (Taste of Paradise)
     obj.kicked = info.kicks || 0; obj.kickedWith = info.kicks && info.kickedWith ? info.kickedWith.slice() : undefined; obj.squadPaid = d.opt && d.opt.squad ? info.squad || 0 : 0; obj.offspringPaid = !!(info.offspring && this.optSpec(obj, 'offspring')); obj.castFromHand = castFrom === 'hand'; obj.xPaid = info.kickX || info.x || 0; if (castFrom === 'exile') obj.exileCasts = (obj.exileCasts || 0) + 1;   // ("until this card is cast from exile": effects.js mana_target)
     if (info.mode === 'facedown') this.note(`cast ${realName} face down (${info.morph}) for ${spent}`); else
     // effect coverage: "Kicker {G} (You may pay an additional {G} as you cast this spell.)" — that line is done here, when the kicker is paid

@@ -37,6 +37,8 @@ function read(e, a, def, cl) {
   const key = own + '|' + lc(a && a.text).length + '|' + ((e.target && e.target.who) || '') + '|' + (f.text || '') + '|' + (e.zone_from || '') + '|' + lc(e.condition && e.condition.text);
   // (T326: an unread reading of an effect with no words of its own is not kept for another ability's words: a granted
   // ability's effects are read again with the quoted words, read/grant_ability.js readGranted; Aethermage's Touch)
+  // (e3 Waterspout Djinn: an "unless" payment read/sacrifice_forced.js marked after this was first read)
+  if (e.rdBy === 'sacrifice_forced' && !(e.rd && e.rd.by === 'sacrifice_forced')) { e.rd = { key, form: 'by', by: e.rdBy }; return e.rd; }
   if (e.rd && (e.rd.key === key || (e.rd.form && (!own ? e.rd.form !== 'unread' : e.rd.own === own)))) return e.rd;
   if (e.rdBy === 'reveal' || e.rdBy === 'exile') { e.rd = { key, form: 'by', by: e.rdBy }; return e.rd; }   // (T326 'exile': Abstract Performance)   // P45b: read/reveal.js read these words as the reveal's
   if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {

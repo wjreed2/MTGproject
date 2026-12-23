@@ -850,6 +850,10 @@ function formOf(a, e, def) {
   // combat damage equal to its toughness rather than its power" (Bill the Pony), "can block any number of creatures" /
   // "… up to two additional creatures this turn" (Give No Ground, Yare).
   { const ks = combatKws(text); if (ks && !(gr && gr.kind !== 'static') && untilOf(e) === 'eot' && !e.condition) return Object.assign({ form: 'kw_now', kws: ks }, lastingOf(e, a)); }
+  // e3 (Prison Barricade: "If this creature was kicked, it enters with a +1/+1 counter on it and with "This creature can attack as
+  // though it didn't have defender.""): the flag on itself as it enters, for as long as it stays (the kicked condition the counter's)
+  { const ks = a && a.kind === 'replacement' && /\bit enters with [^"]* and with "/.test(lc(at)) && e.target && e.target.object && e.target.object.or_self && e.condition && require('./branch').isRead(e.condition) ? combatKws(text) : null;
+    if (ks) return { form: 'kw_now', kws: ks, lasting: true }; }
   // T52: "This creature loses <keyword> until end of turn" (Tidewater Minion, Shoal Serpent: an activated or triggered ability
   // of the permanent itself, 702.3 defender among them): the keyword is gone until the turn ends (a loseKw mod, applied after
   // every gain), the permanent's own only

@@ -701,6 +701,8 @@ function buildDef(entry) {
     // e3 (Exalted Dragon): "This creature can't attack unless you sacrifice a land." (table.js: any land of its controller's)
     if (/(?:^|\n)this creature can'?t attack unless you sacrifice a land\.?(?: \(|$|\n)/i.test(String(def.text || ''))) def.selfAtkSac = { n: 1, sub: 'land' };
     def.additional = (face.costs && face.costs.additional) || [];
+    // e3 (Taste of Paradise): "As an additional cost to cast this spell, you may pay {1}{G} any number of times." (Game#castable repeatN)
+    { const rp = def.additional.map(ac => ac && /^as an additional cost to cast this spell, you may pay ((?:\{[0-9wubrgc]\})+) any number of times\.?$/i.exec(String(ac.text || '').trim())).find(Boolean); if (rp) def.repeatPay = rp[1].toUpperCase(); }
     def.alternative = (face.costs && face.costs.alternative) || [];
     // c5 (Champion of the Path): "As an additional cost to cast this spell, behold a(n) <Sub> and exile it." also filed as a static
     // (exile): the additional cost's copy, dropped (added as the additional cost, Game#castable ard.pay 'behold', if the data has none)
@@ -2303,7 +2305,12 @@ function finishDef(def) {
       // e2 (Gavel of the Righteous): "Equip—Pay {3} or remove a counter from this Equipment": a choice of cost is one ability
       // per cost (the same text; Game#activatable offers each), "Pay {N}" the mana one and the rest as the data words it
       const om = a.cost && !a.cost.mana && /^pay ((?:\{[^}]+\})+) or ([a-z].+?)\.?$/i.exec(String(a.cost.other || '').trim());
-      if (om) {
+      // e3 (Pearl Shard: "{3}, {T} or {W}, {T}: …", filed as mana {3}, tap, other "or {W}, {T}"): two mana costs, each with {T}
+      const tm = a.cost && a.cost.mana && a.cost.tap && /^or ((?:\{[^}]+\})+), \{t\}$/i.exec(String(a.cost.other || '').trim());
+      if (tm) {
+        def.activated.push({ a: Object.assign({}, a, { cost: Object.assign({}, a.cost, { other: null }), orCost: 1 }), idx });
+        def.activated.push({ a: Object.assign({}, a, { cost: Object.assign({}, a.cost, { mana: tm[1].toUpperCase(), other: null }), orCost: 2 }), idx });
+      } else if (om) {
         def.activated.push({ a: Object.assign({}, a, { cost: Object.assign({}, a.cost, { mana: om[1].toUpperCase(), other: null }), orCost: 1 }), idx });
         def.activated.push({ a: Object.assign({}, a, { cost: Object.assign({}, a.cost, { other: om[2][0].toUpperCase() + om[2].slice(1) }), orCost: 2 }), idx });
       } else {

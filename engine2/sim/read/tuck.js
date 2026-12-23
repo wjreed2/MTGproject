@@ -140,6 +140,10 @@ function classify(e, rd, w0, at, a, def) {
   // e2 (Vendilion Clique): "look at target player's hand. You may choose a nonland card from it. If you do, that player reveals the
   // chosen card, puts it on the bottom of their library, then draws a card": you choose (none: nothing else happens); the reveal is
   // this step's, and the draw after it (rdBy) is done here only when a card went (effects.js tuck 'hand_pick')
+  // e3 (Lost Hours): "Target player reveals their hand. You choose a nonland card from it. That player puts that card into their
+  // library third from the top.": you choose (no "may"); it goes that deep (effects.js tuck 'hand_pick')
+  { const lm = /^you choose a nonland card from it\. that player puts that card into their library (second|third|fourth) from the top$/.exec(w);
+    if (lm && /^target player reveals their hand\. /.test(lc(at))) return set('hand_pick', { pos: 'nth', nth: { second: 2, third: 3, fourth: 4 }[lm[1]], must: true }); }
   if (/^puts it on the bottom of their library$/.test(w) && /\blook at target player'?s hand\. you may choose a nonland card from it\. if you do, that player reveals the chosen card, puts it on the bottom of their library, then draws a card\b/.test(lc(at))) {
     const sibs = listOf((a && a.effects) || [], []), dr = sibs.find(x => x && x.op === 'draw' && /^then draws a card\.?$/i.test(String(x.text || '').trim()));
     for (const x of [dr]) if (x) try { Object.defineProperty(x, 'rdBy', { value: 'tuck', enumerable: false, configurable: true, writable: true }); } catch (_) {}

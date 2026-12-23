@@ -555,7 +555,7 @@ function interpretText(text) {
   eat(/\bcolou?rless\b/g, (g, o) => !colsOf(g, o).length);
   eat(/\bmulticolou?red\b/g, (g, o) => colsOf(g, o).length > 1);
   // "white or black creature card" (Dreams of the Dead): either colour, not both
-  { const CW = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }, m = /\b(white|blue|black|red|green) or (white|blue|black|red|green)\b/.exec(rest);
+  { const CW = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }, m = /\b(white|blue|black|red|green) (?:and\/)?or (white|blue|black|red|green)\b/.exec(rest);   // (e3 Ignite Disorder: "white and/or blue")
     if (m) { const a = CW[m[1]], b = CW[m[2]]; eat(new RegExp(m[0], 'g'), (g, o) => colsOf(g, o).includes(a) || colsOf(g, o).includes(b)); } }
   for (const [w, c] of [['white', 'W'], ['blue', 'U'], ['black', 'B'], ['red', 'R'], ['green', 'G']]) eat(new RegExp('\\b' + w + '\\b', 'g'), (g, o) => colsOf(g, o).includes(c));
   // "Commander creatures you own" (Noble Heritage, the Backgrounds; 903.3): the commanders of the source's controller only, not every
@@ -1368,6 +1368,15 @@ function devotionOf(g, colors) {
   return bf.reduce((k, o) => k + ((o.def.cost && o.def.cost.pips) || []).filter(p => colors.some(c => p.includes(c))).length, 0) + bf.reduce((k, o) => k + (o.neutered ? 0 : devPlusOf(o.def)), 0);
 }
 function quantity(g, n, ctx, dflt) {
+  // e3 (Chaos Harlequin: "Exile the top card of your library", the data's amount the card's words): one card
+  if (n && n.kind === 'variable' && /^the top card of (?:your|their|that player'?s|its owner'?s) library$/i.test(String(n.formula || '').trim())) return 1;
+  // e3 (Taste of Paradise: "3 life plus an additional 3 life for each additional {1}{G} you paid"): the times the spell's repeatable
+  // additional cost was paid (Game#cast obj.repeatPaid)
+  { const rm = n && (n.kind === 'variable' || n.kind === 'x' || n.kind === 'count') && /^(\d+) life plus an additional (\d+) life for each additional ((?:\{[^}]+\})+) you paid$/i.exec(String(n.formula || (n.of && n.of.text) || '').trim());
+    if (rm) { const s = ctx && ctx.src; return s && s.def && s.def.repeatPay ? +rm[1] + +rm[2] * (s.repeatPaid || 0) : null; } }
+  // e3 (Lurking Automaton: "where X is the highest number you noted for cards named Lurking Automaton"): numbers noted in a draft
+  // (CR 905); a game has none, so 0
+  if (n && (n.kind === 'x' || n.kind === 'variable') && /^the highest number you noted for cards named [a-z ,'-]+$/i.test(String(n.formula || '').trim())) return 0;
   // t326 (Burden of Greed; read/amount.js readOf): a count "controlled by the target player" is "for each [tapped] <type> they control"
   if (n && n.kind === 'count' && n.of && Array.isArray(n.of.types) && n.of.types.length === 1 && !n.of.zone && /^controlled by the target player$/i.test(String(n.of.text || '').trim())) n = { kind: 'variable', formula: 'for each ' + (n.of.tapped ? 'tapped ' : '') + String(n.of.types[0]).toLowerCase() + ' they control' };
   const rda = n && typeof n === 'object' && n.kind !== 'fixed' && n.kind !== 'destroyed_way' ? require('./read/amount').read(n) : null;
@@ -2849,6 +2858,9 @@ function evalRd(g, rd, ctx, src) {
     case 'exiled_n': { if (!src) return undefined; return (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === src).length >= rd.n; }
     // c5c34c (Animate Artifact "As long as enchanted artifact isn't a creature, it's an artifact creature …"): judged on the host's own
     // printed types, not on what this effect makes it (else it would switch itself off)
+    case 'xw_share': { if (!src) return undefined; const xs = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === src)); if (!xs.length) return false; return ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'].some(t => xs.every(o => o.def.types.has(t))); }   // e3 (All Good Things...)
+    case 'not_sac': { const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !o.def) return undefined; return o.sacMove !== o.moves; }   // e3 (Urza's Miter; Game#sacrifice)
+    case 'blk_col': { if (!src || !src.blkWith || src.blkWith.key !== (g.table ? g.table.turnId() : g.turnKey)) return false; return [...src.blkWith.set].some(x => (((x.zone === 'battlefield' ? (x.home || g).chars(x).colors : null) || x.def.colors || [])).includes(rd.colour)); }   // e3 (Sea Troll)
     case 'self_atk_sac': { const h = (src && src.home) || g; const can = h.bf.filter(o => !o.phasedOut && (o.home || h) === h && hasSub(h, o, rd.sub)).length >= rd.n; return rd.pos ? can : !can; }   // c5c34c (Leviathan): the restriction holds while the cost can't be paid
     case 'host_noncr': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; const d0 = h.shape ? h.shape.def0 : h.def; return !(d0.types && d0.types.has && d0.types.has('creature')); }
     case 'host_tapped': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; return rd.neg ? !h.tapped : !!h.tapped; }
@@ -3246,6 +3258,9 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'cast_way': return !!(ctx && ctx.castWayDid) && (!rd.type || (ctx.castWayObjs || []).some(o => o.def.types.has(rd.type)));   // (T326: "a creature spell": ctx.castWayObjs)   // T301: "If you cast a spell this way" after a cast-now (read/play_from_zone.js castWayBranch)
     case 'did': if (rd.who === 'they' && ctx && ctx.taxPaid !== undefined) return rd.neg ? !ctx.taxPaid : !!ctx.taxPaid;   // (c5c34c: after an opponent's "unless … pays": they paid it)
+      // e3 (Worldheart Phoenix: "You may cast this card from your graveyard by paying {W}{U}{B}{R}{G} …. If you do, it enters with two
+      // +1/+1 counters on it."): as it enters, whether this spell was cast that way (Game#castable mode 'gyextra')
+      if (ctx && ctx.entering && ctx.prevDid === undefined && ctx.src && ctx.src.def && ctx.src.def.castSelfMana) { const did = ctx.src.castMode === 'gyextra' && ctx.src.enterFrom === 'stack'; return rd.neg ? !did : did; }
       return rd.neg ? !(ctx && ctx.prevDid) : !!(ctx && ctx.prevDid);
     case 'that_gy_empty': { const o = ((ctx && ctx.last) || [])[0]; if (!o || o.zone !== 'exile') return null; const T = g.table, h = (T ? T.games : [g]).find(x => x.you.exile.includes(o)); return h ? h.you.graveyard.length === 0 : null; }   // T326 (read/branch.js, Nezumi Graverobber)
     case 'cant_sac': return !(ctx && ((ctx.sacrificedAll && ctx.sacrificedAll.length) || ctx.sacrificed));   // T326 (read/branch.js, Xathrid Demon)
