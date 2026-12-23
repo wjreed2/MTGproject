@@ -98,7 +98,7 @@ function readFrom(s) {
   if (s === 'source of your choice that shares a color with the exiled card') return { chosen: true, imprintColour: true };   // T326 (Mourner's Shield): a colour of the card its imprint exiled (prevent.js fromFits)
   if ((m = new RegExp('^((?:' + COLRE + ')(?:(?:,? and/or |,? or |, |,? and )(?:' + COLRE + '))*) source( of your choice)?$').exec(s))) return Object.assign({ colours: colours(m[1]) }, m[2] ? { chosen: true } : {});
   if ((m = /^(artifact|creature|land|enchantment|instant or sorcery) source( of your choice)?$/.exec(s))) return Object.assign({ types: m[1].split(' or ') }, m[2] ? { chosen: true } : {});
-  if (s === 'artifact') return { types: ['artifact'] };
+  if (s === 'artifact' || s === 'artifacts') return { types: ['artifact'] };   // (e3e415 Martyrs of Korlis: "by artifacts")
   if (s === 'spell') return { spell: true };
   if (s === 'spell you control') return { spell: true, ctl: 'you' };
   if (s === 'spell that target it') return { spell: true, targetsIt: true };   // c5 (Bronze Horse): a spell aimed at the protected creature (prevent.js fits)

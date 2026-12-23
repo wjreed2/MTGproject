@@ -861,7 +861,7 @@ class Table {
    */
   payBlockSelfTax(dg, ag, plan) {
     const all = [...new Set([].concat(...plan.map(p => p[1])))].filter(b => RS.selfTaxOf(b.def, 'blk', b) + this.hostTaxOf(b, 'blk') > 0);
-    if (!all.length) return plan;
+    if (!all.length && !plan.some(p => p[1].some(b => b.def.selfAtkSac && b.def.selfAtkSac.blk))) return plan;
     const drop = new Set();
     for (const b of all) {
       const n = RS.selfTaxOf(b.def, 'blk', b) + this.hostTaxOf(b, 'blk'), pp = planPayment({ generic: n, pips: [] }, dg.you.pool, dg.sourcesFor(null).filter(x => x.obj !== b));
@@ -870,6 +870,16 @@ class Table {
       dg.pay(pp); dg.dirty(); dg.note(`  pay {${n}} to block with ${b.def.name} (its own rule)`);
     }
     let out = plan.map(([a, bl]) => [a, bl.filter(b => !drop.has(b))]).filter(([a, bl]) => bl.length && !this.blockSetWhy(ag, a, bl));
+    // e3e415 (Hollow Warrior, cards.js def.selfAtkSac blk): "can't block unless you tap an untapped creature you control not declared as a
+    // blocking creature": each such blocker taps one of the defending player's other untapped creatures that is not blocking, or does not block
+    { const bls = new Set([].concat(...out.map(p => p[1]))), tapDrop = new Set();
+      for (const b of bls) { const sa = !b.neutered && b.def.selfAtkSac; if (!sa || !sa.blk || sa.act !== 'tap') continue;
+        const ls = dg.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || dg) === dg && o !== b && !o.tapped && dg.isCreature(o) && !bls.has(o));
+        const pay = ls.length && (!dg.isHuman || !dg.pilot.chooseMay || dg.pilot.chooseMay(dg, `tap an untapped creature for ${b.def.name} to block`, b) !== false);
+        if (!pay) { tapDrop.add(b); dg.note(`  ${b.def.name} does not block: no creature tapped (its own rule)`); continue; }
+        const pk = ls.slice().sort((x, y) => (dg.chars(x).power || 0) - (dg.chars(y).power || 0))[0];
+        pk.tapped = true; dg.tappedNow(pk); dg.note(`  tap ${pk.def.name} for ${b.def.name} to block`); }
+      if (tapDrop.size) out = out.map(([a, bl]) => [a, bl.filter(b => !tapDrop.has(b))]).filter(([a, bl]) => bl.length && !this.blockSetWhy(ag, a, bl)); }
     for (let guard = 0; guard < 20; guard++) {
       const x = this.blockAllBad(dg, ag, [...new Set([].concat(...out.map(p => p[1])))]); if (!x) break;
       out = out.map(([a, bl]) => [a, bl.filter(b => b !== x.b)]).filter(([a, bl]) => bl.length && !this.blockSetWhy(ag, a, bl));
@@ -970,12 +980,13 @@ class Table {
     { const kept = [];
       for (const a of attackers) { const sa = !a.neutered && a.def.selfAtkSac; if (!sa) { kept.push(a); continue; }
         // (e3e415 Floodtide Serpent: sa.act 'return', sa.type: a permanent of that card type, returned to its owner's hand)
-        const ls = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && o !== a && (sa.sub === 'land' ? g.isLandObj(o) : sa.type ? (sa.sub === 'creature' ? g.isCreature(o) : o.def.types.has(sa.sub)) : F.hasSub(g, o, sa.sub)));
-        const verb = sa.act === 'return' ? 'return' : 'sacrifice';
+        const ls = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && o !== a && (sa.sub === 'land' ? g.isLandObj(o) : sa.type ? (sa.sub === 'creature' ? g.isCreature(o) : o.def.types.has(sa.sub)) : F.hasSub(g, o, sa.sub)) && (sa.act !== 'tap' || (!o.tapped && !attackers.includes(o))));
+        // (e3e415 Hollow Warrior: sa.act 'tap', an untapped creature of yours that is not attacking)
+        const verb = sa.act === 'return' ? 'return' : sa.act === 'tap' ? 'tap' : 'sacrifice';
         const pay = ls.length >= sa.n && (!g.isHuman || !g.pilot.chooseMay || g.pilot.chooseMay(g, `${verb} ${sa.n} ${sa.sub}s for ${a.def.name} to attack`, a) !== false);
-        if (!pay) { g.note(`  ${a.def.name} does not attack: ${sa.n} ${sa.sub}s not ${verb === 'return' ? 'returned' : 'sacrificed'}`); if (g.attackPlan) g.attackPlan.delete(a); if (g.walkerPlan) g.walkerPlan.delete(a); continue; }
+        if (!pay) { g.note(`  ${a.def.name} does not attack: ${sa.n} ${sa.sub}s not ${verb === 'return' ? 'returned' : verb === 'tap' ? 'tapped' : 'sacrificed'}`); if (g.attackPlan) g.attackPlan.delete(a); if (g.walkerPlan) g.walkerPlan.delete(a); continue; }
         const picks = (g.pilot.chooseSacrifice(g, ls, sa.n, a) || []).filter(o => ls.includes(o)).slice(0, sa.n); for (const o of ls) { if (picks.length >= sa.n) break; if (!picks.includes(o)) picks.push(o); }
-        g.note(`  ${verb} ${picks.map(o => o.def.name).join(', ')} for ${a.def.name} to attack`); for (const o of picks) { if (verb === 'return') g.move(o, 'hand'); else g.sacrifice(o); }
+        g.note(`  ${verb} ${picks.map(o => o.def.name).join(', ')} for ${a.def.name} to attack`); for (const o of picks) { if (verb === 'return') g.move(o, 'hand'); else if (verb === 'tap') { o.tapped = true; g.tappedNow(o); } else g.sacrifice(o); }
         kept.push(a); }
       attackers = kept; }
     const sacLs = this.locksOn(g).filter(x => x.l.kind === 'attack_sac');
@@ -1495,6 +1506,7 @@ class Table {
     else if (c.enchanted || c.equipped) { const sub = c.enchanted ? 'aura' : 'equipment'; v = this.games.some(h => h.bf.some(p => (p.attachedTo === o || p.pacifies === o) && (p.def.subLc || []).includes(sub))); }
     else if (c.powerLe != null) v = og.chars(o).power <= c.powerLe;
     else if (c.ctrGe) v = ((o.counters || {})[c.ctrGe.kind] || 0) >= c.ctrGe.n;   // e2 (Slumbering Dragon)
+    else if (c.pairedKw) { const mt = require('./read/keyword').pairedMate(o); v = !!mt && og.hasKw(mt, c.pairedKw); }   // e3e415 (Flowering Lumberknot)
     else return false;
     return c.on ? v : !v;
   }
@@ -1631,6 +1643,8 @@ class Table {
       // T155: a blocker's own "can't block unless you pay {N} [for each +1/+1 counter on it]" (Qal Sisma Behemoth, Myr Prototype)
       { const kept = this.payBlockSelfTax(dg, ag, plan); if (kept !== plan) { plan.length = 0; plan.push(...kept); } }
       { const kept = this.payBlockedTax(dg, ag, plan); if (kept !== plan) { plan.length = 0; plan.push(...kept); } }
+      // (e3e415 Wiitigo: o.blkSeqs, its controller's turn count as it blocks or becomes blocked; filter.js blk_since_up)
+      for (const [att, legal] of plan) if (legal.length) for (const o of [att].concat(legal)) { const ch = o.home || (o === att ? ag : dg); (o.blkSeqs = o.blkSeqs || []).push(ch.turnSeq || 0); if (o.blkSeqs.length > 8) o.blkSeqs.shift(); }
       for (const [att, legal] of plan) { out.set(att, { dg, blockers: legal }); for (const b of legal) { b.blocking = ag.turnKey; b.foughtTurn = this.turnId(); (b.blockingAtts = b.blockingAtts || []).push(att); { const tid = this.turnId(); if (!b.blockedThisTurn || b.blockedThisTurn.turn !== tid) b.blockedThisTurn = { turn: tid, atts: [] }; b.blockedThisTurn.atts.push(att); } b.blockSplit = null; }   /* (T326 Triton Tactics: what it blocked this turn, kept past combat) */ dg.dirty(); dg.note(`  block ${att.def.name} with ${legal.map(b => b.def.name).join(', ')}`); }
     }
     return out;

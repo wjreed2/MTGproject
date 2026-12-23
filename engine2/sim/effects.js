@@ -2016,6 +2016,9 @@ function ownTargets(g, e, ctx, opts) {
   // c5 (Mindbender Spores): "the creature it blocks" in a "blocks a creature" trigger: the attacker of the pair (evt.other)
   if (f && /^the creature it blocks$/i.test(String(f.text || '').trim()) && ctx.evt && ctx.evt.event === 'block') return untargeted(ctx.evt.other && ctx.evt.other.zone === 'battlefield' ? [ctx.evt.other] : []);
   if (f && /^that creature \(the blocker\)$/i.test(String(f.text || '').trim()) && ctx.evt && ctx.evt.event === 'becomes_blocked') return untargeted(ctx.evt.other && ctx.evt.other.zone === 'battlefield' ? [ctx.evt.other] : []);
+  // trip3 (Goblin Flotilla): the data's "the creature that blocks this creature" / "the creature this creature blocks" for a
+  // block trigger's "that creature": the other creature of that block pair (block-events.js evt.other)
+  if (f && /^the creature (?:that blocks this creature|this creature blocks)$/i.test(String(f.text || '').trim()) && ctx.evt && (ctx.evt.event === 'becomes_blocked' || ctx.evt.event === 'block')) return untargeted(ctx.evt.other && ctx.evt.other.zone === 'battlefield' ? [ctx.evt.other] : []);
   // "…on the creature that entered" (Tribute to the World Tree): the trigger's own creature, not a target.
   // (c5 Alex Wilder, Runaway: the data's "the entering creature", the same object)
   if (f && /^the (?:(creature|permanent|artifact|land) that entered|entering (?:creature|permanent|artifact|land))$/i.test(String(f.text || '').trim())) return untargeted(ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' ? [ctx.evt.obj] : []);
@@ -2884,6 +2887,8 @@ function discardNow(g, e, ctx, rd) {
       picks = want <= 0 ? [] : (cg.pilot.chooseFromHand ? cg.pilot.chooseFromHand(cg, h, pool, want, { may: rd.may, upTo: rd.upTo, src: ctx.src }) : pool.slice(0, want)) || [];
       picks = picks.filter(o => pool.includes(o)).slice(0, want);
       if (pool.length && !picks.length && !rd.may && !rd.upTo) picks = pool.slice(0, want);
+      // e3e415 (Talara's Bane, read/discard.js gainTough): you gain life equal to the chosen card's toughness, then it is discarded
+      if (rd.gainTough && picks.length && !ctx.announcing) { const t = picks.reduce((n, o) => n + Math.max(0, +o.def.baseToughness || 0), 0); if (t > 0) { g.gainLife(t); g.note(`    gains ${t} life`); } }
     } else if (rd.random) {
       const pool = hand.filter(fitsF(rd.f));
       for (let i = 0; i < k && pool.length; i++) picks.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
@@ -17907,6 +17912,11 @@ function peek(g, e, ctx) {
       return true;
     }
     case 'hand': {
+      // trip3 (Thought Hemorrhage, read/reveal.js chooseName): "Choose a nonland card name." before the hand is revealed
+      if (rd.chooseName && !ctx.announcing && !ctx.chosenName && seats.length) {
+        ctx.chosenName = g.pilot.chooseCardName ? g.pilot.chooseCardName(g, ctx.src, Object.assign({ harm: true, against: true }, rd.chooseName), Object.assign({}, ctx, { nameFrom: seats[0] })) : null;
+        if (ctx.chosenName) g.note(`    ${cardName(ctx)}: chooses the name ${ctx.chosenName}`);
+      }
       for (const h of seats) { show(h, h.you.hand.slice(), 'hand'); g.note(`    ${h === g ? '' : h.name + "'s "}hand ${rd.pub ? 'revealed' : 'looked at'}: ${h.you.hand.length} card${h.you.hand.length === 1 ? '' : 's'}`); }
       if (seats.length) ctx.revealedWay = seats.flatMap(h => h.you.hand.slice());   // T211: "… revealed this way" (Atemsis)
       if (!ctx.announcing) ctx.revealedHand = seats.flatMap(h => h.you.hand.slice());   // T128: "If a card with the chosen name is revealed this way" (filter.js named_way)
@@ -17980,6 +17990,10 @@ function peek(g, e, ctx) {
         if (rd.shuffleFirst) h.shuffle(h.you.library);
         const cs = h.you.library.slice(0, Math.max(0, n));
         show(h, cs, 'library'); all.push(...cs);
+        if (rd.back === 'bottom' && cs.length) {          // e3e415 (Stomping Slabs): all of them to the bottom, in the looker's order
+          const order = cs.length > 1 && g.pilot.chooseOrder ? g.pilot.chooseOrder(g, cs, 'library_bottom') || cs : cs;
+          const L = h.you.library; L.splice(0, cs.length); L.push(...[...new Set(order)].filter(o => cs.includes(o)).concat(cs.filter(o => !order.includes(o)))); h.dirty();
+        }
         if (rd.back === 'any' && cs.length > 1) {          // "then put them back in any order": the looker orders them (401.4)
           /* c5c34c (Tahngarth's Glare, read/reveal.js orderBy 'that'): the player whose library was looked at before orders yours */
           const lk = rd.orderBy === 'that' && ctx.topSeat && !ctx.topSeat.eliminated ? ctx.topSeat : g;
@@ -21530,7 +21544,9 @@ function lifeOp(g, e, ctx) {
       // (T326 rd.entering, Phyrexian Processor: the amount stays with the permanent; pilot.chooseLifeToPay names it)
       // c5 (Vizkopa Confessor, rd.forReveal): the AI pays for as many cards as the biggest opponent's hand, down to a safe life
       const vz = rd.forReveal && !g.isHuman ? Math.min(Math.max(0, ...g.livingOpps().map(p => (p.game ? p.game.you.hand.length : 0))), Math.max(0, Math.min(g.you.life - 15, Math.floor(g.you.life / 2)))) : null;
-      const k = Math.max(0, Math.min(g.lifeFrozen() ? 0 : g.you.life, Math.floor(vz != null ? vz : g.pilot.chooseLifeToPay ? g.pilot.chooseLifeToPay(g, ctx) : 0)));
+      // e3e415 (Nameless Race, rd.capCol): no more than the opponents' nontoken permanents of that colour plus their cards of it in graveyards
+      const capN = rd.capCol ? g.livingOpps().map(p => p.game).filter(Boolean).reduce((n, h) => n + h.bf.filter(o => o.zone === 'battlefield' && !o.isToken && (h.chars(o).colors || o.def.colors || []).includes(rd.capCol)).length + h.you.graveyard.filter(o => (o.def.colors || []).includes(rd.capCol)).length, 0) : Infinity;
+      const k = Math.max(0, Math.min(g.lifeFrozen() ? 0 : g.you.life, capN, Math.floor(vz != null ? vz : g.pilot.chooseLifeToPay ? g.pilot.chooseLifeToPay(g, Object.assign(Object.create(ctx), rd.capCol ? { lifeCap: capN } : {})) : 0)));
       ctx.amount = k;
       if (rd.entering && ctx.src) ctx.src.enterLifePaid = k;
       if (k <= 0) { g.note('    pays no life'); return false; }

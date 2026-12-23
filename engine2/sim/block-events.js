@@ -106,6 +106,7 @@ function readSpec(rec, def) {
   let h = DE.headOf(text.replace(/\battacks, blocks, or becomes the target of a spell\b/i, 'attacks or blocks or becomes the target of a spell'));
   if (!h) return null;
   h = h.replace(/\bthis (vehicle|token)\b/g, 'this creature');
+  h = h.replace(/^(this creature blocks or becomes blocked by a creature) this combat$/, '$1');   // (trip3 Goblin Flotilla's grant: held for that combat, read/grant_ability.js)
   // T326: "Whenever a creature blocks this creature, that creature gets -1/-1" (Extraction Integrant's grant): the same event as
   // "this creature becomes blocked by a creature" (509.3d: once for each creature blocking it), its "that creature" the blocker
   if (ev === 'becomes_blocked') h = h.replace(/^(?:a|an) creature blocks this creature\b/, 'this creature becomes blocked by a creature');

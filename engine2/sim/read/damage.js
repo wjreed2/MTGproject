@@ -525,7 +525,9 @@ function modOf(e, a, W, def) {
   let m, src, to = 'any', amt;
   // T326 (Divine Presence): "If a source would deal 4 or more damage to a permanent or player, that source deals 3 damage to that
   // permanent or player instead.": a cap (Game#modDamage capMin / capTo, applied last: the lesser, 616.1)
-  if ((m = /^if a source would deal (\w+) or more damage to (a permanent or player|a player or permanent|a creature|a player), that source deals (\w+) damage to that (?:permanent or player|player or permanent|creature|player) instead\.?$/.exec(t)) && numOf(m[1]) > 0 && numOf(m[3]) >= 0) { src = 'a source'; to = toOf(m[2]); mod.capMin = numOf(m[1]); mod.capTo = numOf(m[3]); }
+  // (e3e415 Forethought Amulet: "If an instant or sorcery source would deal 3 or more damage to you, it deals 2 damage to you instead.")
+  if ((m = /^if an instant or sorcery source would deal (\w+) or more damage to you, it deals (\w+) damage to you instead\.?$/.exec(t)) && numOf(m[1]) > 0 && numOf(m[2]) >= 0) { src = 'an instant or sorcery source'; to = 'you'; mod.capMin = numOf(m[1]); mod.capTo = numOf(m[2]); }
+  else if ((m = /^if a source would deal (\w+) or more damage to (a permanent or player|a player or permanent|a creature|a player), that source deals (\w+) damage to that (?:permanent or player|player or permanent|creature|player) instead\.?$/.exec(t)) && numOf(m[1]) > 0 && numOf(m[3]) >= 0) { src = 'a source'; to = toOf(m[2]); mod.capMin = numOf(m[1]); mod.capTo = numOf(m[3]); }
   else if ((m = /^double all (combat )?damage (?:that )?(.+?) would deal(?: this turn)?\.?$/.exec(t))) { src = m[2]; mod.mult = 2; if (m[1]) mod.combat = true; }
   else if ((m = /^if (.+?) would deal (?:an amount of |1 or more )?(combat |noncombat )?damage(?: less than [^ ]+(?: [^ ]+)*?'s power)?(?: this turn)?(?: to (.+?))?(?: this turn)?(?: while [^,]+)?, (.+?)\.?$/.exec(t))) {
     src = m[1]; if (m[2]) mod.combat = m[2] === 'combat '; to = m[3] ? toOf(m[3]) : 'any'; amt = m[4];
@@ -970,6 +972,9 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   if (rd.from === 'aim' && rd.to === 'player' && rd.player === 'evt_ctl' && /^target [a-z ]+ deals [^.]*?damage [^.]*?\bto its controller\b/.test(own)) rd.player = 'aim_ctl';
   // e3e415 (Orcish Mine): "destroy enchanted land and this Aura deals 2 damage to that land's controller": the destroyed host's controller
   // (effects.js host_ctl: the Aura's host, or the host it last had)
+  // e3e415 (Liquid Fire: "deals X damage to target creature and 5 minus X damage to that creature's controller"): the second part, the
+  // data's who 'controller', is the aimed creature's controller (aim_ctl), not the creature again
+  if (rd.to === 'aim' && who === 'controller' && /^to that creature'?s controller$/.test(own.trim()) && prev && prev.op === 'damage' && prev.rd && prev.rd.to === 'aim') { rd.to = 'player'; rd.player = 'aim_ctl'; delete rd.aim; }
   { const m = rd.to === 'player' && rd.player === 'evt_ctl' && /\bdestroy enchanted (land|creature|artifact|permanent) and this aura deals \d+ damage to that (\w+)'s controller\.?$/.exec(at); if (m && m[1] === m[2]) rd.player = 'host_ctl'; }
   // T326: "… deals 5 damage to target opponent unless that player sacrifices a creature of their choice" (Demanding Dragon), "…
   // target enchantment deals damage equal to its mana value to its controller unless that player sacrifices it" (Enchanter's

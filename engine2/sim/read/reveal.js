@@ -623,6 +623,9 @@ function classify(e, rd, w0, at, a, def) {
   // hand, seen by you (the play_from_zone beside it is read/play_from_zone.js 'opp_hand_free')
   if (e.op === 'look_at' && /\btarget opponent may draw [a-z]+ cards?\. if they do, look at that player'?s hand and you may cast a spell from their hand without paying its mana cost\b/.test(lc(at || ''))) return set('hand', { whose: 'aim', pub: false });
   if (/^look at target player's hand, the top card of that player's library, and any face-down creatures they control$/.test(w)) return set('hand', { whose: WHOSE["target player's"], pub: false, more: true });
+  // trip3 (Thought Hemorrhage): "Choose a nonland card name. Target player reveals their hand.": the name chosen first (effects.js
+  // reveal 'hand' chooseName), the damage and the search after it count and find that name
+  if ((m = /^choose (an? [a-z, ]*?card name)\. target player reveals their hand$/.exec(w))) { const ph = require('./choose').phrase(m[1]); if (ph && ph.kind === 'card_name') return set('hand', { whose: SUBJ['target player'] === 'opp' ? 'aim' : SUBJ['target player'], pub: true, chooseName: ph }); }
   // a whole hand
   if ((m = new RegExp('^(?:have )?(?:' + SUBJ_RE + ' )?(reveals?|looks? at) (?:their|his or her|your) hand$').exec(w)) || (m = /^(?:()(look at) )(target player's|target opponent's|that player's|an opponent's|each opponent's|its controller's|defending player's) hand$/.exec(w))) {
     const whose = m[3] ? WHOSE[m[3]] : m[1] ? SUBJ[m[1]] : 'you';
@@ -651,6 +654,9 @@ function classify(e, rd, w0, at, a, def) {
     if (!d || d.any) return unread(w);
     return set('from_hand', { find: { alts: d.alts }, n: 'any', whose: 'each' });
   }
+  // e3e415 (Phosphorescent Feast, chroma): "Reveal any number of cards in your hand. You gain 2 life for each green mana symbol in those
+  // cards' mana costs.": any cards, the AI's pick (pilot.chooseSearch); the count is filter.js wayPips
+  if (/^reveal any number of cards in your hand$/.test(w) && /^chroma — reveal any number of cards in your hand\. you gain \d+ life for each (?:white|blue|black|red|green) mana symbol in those cards' mana costs\.?$/.test(lc(at).trim())) return set('from_hand', { find: { any: true }, n: 'any' });
   // "you may reveal a Dinosaur card from your hand" / "reveal any number of blue cards in your hand"
   if ((m = /^reveal (a|an|one|two|three|any number of) ([a-z ,]+?) cards? (?:from|in) your hand$/.exec(w))) {
     const d = RSL.descOf(m[2]);
@@ -704,6 +710,10 @@ function classify(e, rd, w0, at, a, def) {
       /* c5c34c (Reviving Vapors): "Reveal the top three cards of your library and put one of them into your hand.": the pick is the
          ability's own bounce effect (read/search_library.js pickWords 'pick' from the revealed cards) */
       else if (whose === 'you' && /^and put one of them into your hand$/.test(tail) && listOf(a && a.effects, []).some(x => x !== e && x.op === 'bounce' && /^put one of them into your hand$/i.test(String(x.text || '').trim()))) { tail = ''; }
+      // e3e415 (Stomping Slabs): "…, then put those cards on the bottom of your library in any order" (effects.js top: back 'bottom')
+      else if (whose === 'you' && /^(?:,? ?then )?put (?:them|those cards) on the bottom of your library in any order$/.test(tail)) { extra.back = 'bottom'; tail = '';
+        // (the data's own copy of that sentence, a tuck after it: this reveal plays it)
+        for (const x of (a && a.effects) || []) if (x && x !== e && x.op === 'tuck' && /^(?:then )?put (?:them|those cards) on the bottom of your library in any order\.?$/i.test(String(x.text || '').trim())) Object.defineProperty(x, 'rdBy', { value: 'reveal', configurable: true, writable: true, enumerable: false }); }
       // P45b: the pick in the same effect: "…, then put one of them into your hand and the rest into your graveyard" (Organ
       // Hoarder), ". Put up to two of them into your hand and the rest on the bottom of your library in a random order" (The
       // Mana Rig): read/search_library.js pickWords, run after the look (rd.then)

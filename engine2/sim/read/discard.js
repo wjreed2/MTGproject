@@ -83,6 +83,7 @@ function fits(o, f, x) {
   const d = o.def, has = t => (t === 'permanent' ? !!d.isPermanent : t === 'legendary' ? !!(d.supertypes && d.supertypes.has('legendary')) : t === 'historic' ? !!((d.supertypes && d.supertypes.has('legendary')) || d.types.has('artifact') || (d.subLc || []).includes('saga')) : d.types.has(t));
   if (f.types && !f.types.some(has)) return false;
   if (f.name != null && d.name !== f.name) return false;   // T163: a chosen name, resolved by effects.js discardNow
+  if (f.nameLc != null && String(d.name || '').toLowerCase() !== f.nameLc) return false;   // e3e415 (Stomping Slabs: read/branch.js wayOf "a card named …")
   if (f.notBasic && d.supertypes && d.supertypes.has('basic')) return false;
   if (f.basic && !(d.supertypes && d.supertypes.has('basic'))) return false;
   if (f.subs && !f.subs.some(sb => (d.subLc || []).includes(sb)) && !(f.orKw && d.keywords && d.keywords.has(f.orKw))) return false;   // (c5 orKw: Shipwreck Sifters' "or a card with disturb")
@@ -319,6 +320,13 @@ function classify(e, rd, w0, at, def, a) {
       const who = /\btarget opponent reveals\b/.test(at) ? 'target_opponent' : /\btarget player reveals\b/.test(at) ? 'target_player' : /\beach opponent reveals\b/.test(at) ? 'each_opponent' : 'that_player';
       return set('n', { who, n: num(om[2] === 'a card' ? 'a' : om[2]), caster: true, may: !!om[1], revealN: rv[1] === 'a number of' || rv[1] === 'x' ? null : num(rv[1]) });
     } }
+  // e3e415 (Talara's Bane): "Target opponent reveals their hand. You choose a green or white creature card from it. You gain life equal
+  // to that creature card's toughness, then that player discards that card.": the choice, the life (rd.gainTough; the data's gain_life
+  // is this part's: rdBy) and the discard, as one (effects.js discard caster)
+  { const tb = /^you gain life equal to that creature card'?s toughness, then (?:that|the) player discards that card$/.test(w) && /\byou choose an? ([a-z ,-]+?) card from it\b/.exec(at);
+    if (tb) { const cf = cardKind(tb[1]); if (cf == null) return unread(w);
+      for (const x of (a && a.effects) || []) if (x && x !== e && x.op === 'gain_life' && /^(?:equal to )?that creature card'?s toughness$/i.test(String((x.n && x.n.formula) || (x.amount && x.amount.formula) || '').trim())) Object.defineProperty(x, 'rdBy', { value: 'discard', configurable: true, writable: true, enumerable: false });
+      return set('n', { who: /\btarget opponent reveals\b/.test(at) ? 'target_opponent' : /\btarget player reveals\b/.test(at) ? 'target_player' : 'that_player', n: 1, caster: true, cf: Object.keys(cf).length ? cf : null, gainTough: true }); } }
   // "that player discards that card" alone (the choosing was its own clause the data split off)
   if (/^(?:that|the) player discards (?:that card|those cards)$/.test(w)) {
     const pv = /\b(?:you )?(may )?choose (up to )?(an|a|one|two|three|\d+|x) ?([a-z ,-]*?) ?cards?( of that colou?r)?(?: with mana value (\d+) or less)? from (?:it|their hand)\b/.exec(at);

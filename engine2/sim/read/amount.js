@@ -49,7 +49,9 @@ function core(w) {
       .replace(/^(?:where x is )?the amount of \{e\} you have$/, 'for each energy counter you have')   // c5c34c (Razorfield Ripper: "where X is the amount of {E} you have")
       // T326: the recipient folded into the amount ('2 damage to target tapped creature for each card you've drawn this turn',
       // Niko Aris): the damage effect reads its target from its own words; the amount is the rest
-      .replace(/^(\d+) damage to (?:any target|target [a-z ,'-]+?) (?=for each )/, '$1 damage ');
+      .replace(/^(\d+) damage to (?:any target|target [a-z ,'-]+?) (?=for each )/, '$1 damage ')
+      // trip3 (Thought Hemorrhage): '3 damage to that player for each card with the chosen name revealed this way': the player is the damage's own
+      .replace(/^(\d+) damage to that player (?=for each cards? with (?:that|the chosen) name revealed this way$)/, '$1 damage ');
     if (s === s0) break;
   }
   return s.trim();
@@ -507,6 +509,8 @@ function family(s) {
   // the one its spell kept: Game object castRevealedWay, as it enters)
   // T326 (Darigaaz, the Igniter): "the number of cards of that color revealed this way": the cards the reveal before it showed (ctx.revealedWay) of the colour chosen before it (ctx.chosenColor; filter.js ownAmount)
   if (/^the number of cards of (?:that|the chosen) colou?r revealed this way$/.test(s)) return { what: 'revealedColour', words: s, t22: true };
+  // trip3 (Thought Hemorrhage): the revealed cards with the name chosen before it (ctx.chosenName; filter.js ownAmount)
+  if (/^(?:for each card|the number of cards) with (?:that|the chosen) name revealed this way$/.test(s)) return { what: 'revealedName', words: s, t22: true };
   if (/^the total mana value of all cards revealed this way$/.test(s)) return { what: 'among', agg: 'total', stat: 'mv', among: 'revealedWay', t22: true };
   if (/^the greatest mana value among (?:the )?cards revealed this way$/.test(s)) return { what: 'among', agg: 'greatest', stat: 'mv', among: 'revealedWay', t22: true };   // c5c34c (Alexander, Ship's Fool): the largest of them (filter.js)
   if ((m = /^the (greatest|total) (power|toughness|mana value) among (creature )?cards put into your graveyard this way$/.exec(s))) return { what: 'among', agg: m[1], stat: STAT[m[2]], among: 'gyWay', creature: !!m[3], t22: true };
@@ -549,6 +553,12 @@ function family(s) {
   // cost (filter.js quantity 'objPips': ctx.obj, the creature a static counts for)
   { const pm = /^for each (white|blue|black|red|green) mana symbol in its mana cost$/.exec(s); if (pm) return { what: 'objPips', col: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[pm[1]] }; }
   { const pm = /^(?:the )?number of (white|blue|black|red|green) mana symbols in (?:its|that spell'?s) mana cost$/.exec(s); if (pm) return { what: 'evtPips', col: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[pm[1]] }; }
+  // e3e415 (chroma: Fiery Bombardment "the number of red mana symbols in the sacrificed creature's mana cost"; Phosphorescent Feast "for
+  // each green mana symbol in those cards' mana costs", the cards the reveal before it showed): filter.js sacPips / wayPips
+  if (s === 'the chosen number') return { what: 'chosenNum' };   // e3e415 (Liquid Fire: the number chosen as it was cast, obj.chosenNumber)
+  { const mx = /^(\d+) minus x$/.exec(s); if (mx) return { what: 'minusX', n: +mx[1] }; }   // e3e415 (Liquid Fire: "5 minus X", never below 0; filter.js)
+  { const pm = /^(?:equal to )?(?:the )?number of (white|blue|black|red|green) mana symbols in the sacrificed (?:creature|permanent|artifact)'s mana cost$/.exec(s); if (pm) return { what: 'sacPips', col: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[pm[1]] }; }
+  { const pm = /^for each (white|blue|black|red|green) mana symbol in those cards' mana costs$/.exec(s); if (pm) return { what: 'wayPips', col: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[pm[1]] }; }
   // T69: "for each strength vote", "the number of profit votes", "each death vote" (701.38: the votes of the ability's own vote,
   // effects.js runVote ctx.votes; read/vote.js)
   if ((m = /^(?:for each|each|the number of) ([a-z][a-z' -]*?) votes?$/.exec(s)) && !/\b(?:an?|the|that|those|this)\b/.test(m[1])) return { what: 'votes', opt: m[1] };
@@ -1179,6 +1189,7 @@ const OWN = [
   r => r.what === 'votes',
   r => r.what === 'evtPips',
   r => r.what === 'objPips',
+  r => r.what === 'sacPips' || r.what === 'wayPips' || r.what === 'minusX' || r.what === 'chosenNum',   // e3e415 (Fiery Bombardment, Phosphorescent Feast)
   r => r.what === 'scryN',
   r => r.what === 'paidEach',
   r => r.what === 'unattachedEqMv',   // e2 (Elminster: "costs {X} less, where X is the number of cards looked at while scrying this way"; filter.js quantity)
