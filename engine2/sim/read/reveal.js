@@ -468,6 +468,16 @@ function classify(e, rd, w0, at, a, def) {
   // "each opponent reveals cards … until they reveal a land card, then puts those cards into their graveyard": the mill
   // filed beside it does it (effects.js mill, Consuming Aberration)
   // (T138: the data's clause may end at the comma before ", then puts those cards into their graveyard": Destroy the Evidence)
+  /* c5c34c (Thought Dissector): "Target opponent reveals cards from the top of their library until an artifact card or X cards are revealed,
+     whichever comes first. If an artifact card is revealed this way, put it onto the battlefield under your control and sacrifice this
+     artifact. Put the rest of the revealed cards into that player's graveyard.": the whole procedure (effects.js reveal 'dissector'); the
+     put, the sacrifice and the rest's mill are its words (rdBy) */
+  if (e.op === 'reveal' && /^target opponent reveals cards from the top of their library until an artifact card or x cards are revealed, whichever comes first$/.test(w)
+    && /\btarget opponent reveals cards from the top of their library until an artifact card or x cards are revealed, whichever comes first\. if an artifact card is revealed this way, put it onto the battlefield under your control and sacrifice (?:this artifact|~)\. put the rest of the revealed cards into that player'?s graveyard\.?$/.test(lc(at || '').trim())) {
+    const L = listOf(a && a.effects, []), by = x => { try { Object.defineProperty(x, 'rdBy', { value: 'reveal', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } };
+    for (const x of L) if (x && x !== e && (x.op === 'gain_control' || x.op === 'sacrifice_forced' || x.op === 'mill')) by(x);
+    return set('dissector', { kind: 'artifact' });
+  }
   if (e.op === 'reveal' && /^[a-z ]+ reveals cards from the top of their library until they reveal [a-z ]+,$/.test(w)) w = w.replace(/,$/, '');
   if (/^(?:each opponent|target player|target opponent|its controller) reveals cards from the top of their library until they reveal a land card(?:, then puts those cards into their graveyard)?$/.test(w) && listOf(a && a.effects, []).some(x => x.op === 'mill')) return set('by', { by: 'mill' });
   // T50: "… until they reveal X / four land cards" and "that player reveals …" (Mind Grind, Mirko Vosk): only when the mill

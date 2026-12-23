@@ -252,6 +252,12 @@ function read(e, a, def, where, ptext, prev, effs) {
   // trip3 (Liege of the Hollows): "each player may pay any amount of mana. Then each player creates a number of 1/1 green Squirrel creature
   // tokens equal to the amount of mana they paid this way": each player in turn pays, then makes that many (effects.js each_pay_make)
   if (tok && /\beach player may pay any amount of mana\. then each player creates a number of [0-9a-z\/ ]+ creature tokens equal to the amount of mana they paid this way\.?$/.test(aw)) { rd.form = 'each_pay_make'; return rd; }
+  /* c5c34c (Development): "Create a 3/1 red Elemental creature token unless any opponent has you draw a card. Repeat this process two more
+     times.": three times, each opponent in turn may have you draw a card instead (effects.js devPunish); the draw and the repeat are its words */
+  { const DEV = /\bcreate a 3\/1 red elemental creature token unless any opponent has you draw a card\. repeat this process two more times\.?(?:$|\n| \/\/)/;
+    if (tok && e.condition && /^unless any opponent has you draw a card$/i.test(String(e.condition.text || '').trim()) && (DEV.test(aw) || DEV.test(lc((def && def.text) || '')))) {
+      for (const x of (a && a.effects) || effs || []) if (x && x !== e && (x.op === 'draw' || x.op === 'repeat_for_each')) { try { Object.defineProperty(x, 'rdBy', { value: 'create_token', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } }
+      rd.devPunish = 3; rd.condRead = true; return rd; } }
   where = where || (a && a.kind === 'replacement' ? 'replacement' : '');
   // the sentence of the ability this effect is ("create …"), when the effect has no words of its own
   const own = t || (() => { const ss = aw.split(/(?<=[.!])\s+/); const hit = ss.filter(s => /\bcreates?\b|\bincubate\b|\bpopulate\b|\binvestigate\b|\bamass\b/.test(s)); return hit.length === 1 ? hit[0].replace(/\.$/, '') : ''; })();

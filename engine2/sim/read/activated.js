@@ -235,6 +235,8 @@ function costPart(p, selfName) {
   if ((m = new RegExp('^pay ' + N + ' life$').exec(s))) { const n = num(m[1]); if (!n || n === 'x') return null; return { k: 'life', n }; }
   if (/^pay life equal to the number of colou?rs in your commanders?'? colou?r identity$/.test(s)) return { k: 'life_identity' };
   if (/^pay 1 life for each card in your hand$/.test(s)) return { k: 'life_hand' };
+  /* c5c34c (Tornado): "Pay 3 life for each velocity counter on this enchantment" (Game#activatable life_ctr) */
+  { const lm = /^pay (\d+) life for each ([a-z]+) counter on (?:this (?:enchantment|creature|artifact|permanent)|~)$/.exec(s); if (lm) return { k: 'life_ctr', n: +lm[1], kind: lm[2] }; }
   // c5c34c (Skeleton Scavengers): "Pay {1} for each +1/+1 counter on this creature": generic mana per counter on it now (Game#activatable)
   { const m = /^pay \{(\d+)\} for each ([+\-]\d+\/[+\-]\d+|[a-z]+) counter on this creature$/.exec(s); if (m) return { k: 'mana_per_counter', n: +m[1], kind: m[2] }; }
   if ((m = /^x is the number of ([a-z+\/0-9-]+) counters on (?:this (?:aura|artifact|creature|enchantment|permanent)|~)$/.exec(s))) return { k: 'x_self_ctr', kind: m[1] };   // c5c34c (Voodoo Doll): X is set by its counters, not chosen (Game#activatable xSelfCtr)   // (t326 Chromatic Armor: this Aura)
@@ -405,6 +407,7 @@ function counterCost(spec, selfName) {
   // T324: "Remove X counters from an artifact or creature you control" (Moxite Refinery): X counters of any kinds
   if (s === 'x counters') return { x: true, kind: 'any', n: 0 };
   if ((m = /^x (\+1\/\+1|-1\/-1|[a-z]+) counters?$/.exec(s))) return { x: true, kind: m[1], n: 0 };
+  if ((m = /^x ([a-z]+)$/.exec(s)) && !/^(?:energy|counters?)$/.test(m[1])) return { x: true, kind: m[1], n: 0 };   // c5c34c (Mercadian Lift: the data's "X winch")
   if ((m = /^all (\+1\/\+1|-1\/-1|[a-z]+) counters?$/.exec(s))) return { all: true, kind: m[1], n: 0 };
   m = new RegExp('^(?:' + N + ' )?(?:([+-]\\d+\\/[+-]\\d+|[a-z]+) )?counters?$').exec(s) || new RegExp('^(?:' + N + ' )?([+-]\\d+\\/[+-]\\d+|[a-z]+)$').exec(s);   // (c5 Balduvian Hydra: any P/T counter kind, "+1/+0")
   if (!m) return { unread: 'remove ' + s };

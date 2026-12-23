@@ -661,6 +661,9 @@ function read(e, a, def, where, ptext, prev) {
     && a.effects.slice(0, Math.max(0, a.effects.indexOf(e))).some(x => x && x.op === 'search_library' && x.zone_to === 'battlefield')) rd.anaphor = 'returned';
   // trip3 (Portent Tracker; cards.js rdPrevE): the target an earlier step of the ability holds
   if (!rd.anaphor && e.rdPrevE) { rd.anaphor = 'prev'; Object.defineProperty(rd, 'prevE', { value: e.rdPrevE, enumerable: false, configurable: true }); }
+  // c5c34c (Jabari's Influence): "gain control of target … and put a -1/-0 counter on it": the permanent just taken (effects.js gain_control ctx.blinked)
+  { const L = (a && a.effects) || ((def && def.statics) || []).flatMap(x => (x && x.a && x.a.effects) || []), pv = prev || L[L.indexOf(e) - 1];
+    if (!rd.anaphor && pv && pv.op === 'gain_control' && /\band put an? [+-]?\d+\/[+-]?\d+ counter on it\.?$/i.test(String((a && a.text) || (def && def.text) || '').trim()) && e.target && e.target.object && /^it$/i.test(String(e.target.object.text || '').trim())) { rd.anaphor = 'blinked'; rd.blinkedAll = true; } }
   // ── a blink's own counter: "If it's a Spirit, put a +1/+1 counter on it" ──
   if (!obj && !rd.anaphor && /\bcounters? on (?:it|that creature|that permanent|them)\b/.test(t || lc(norm(ptext)))) rd.anaphor = 'blinked';
   // ── "distribute N counters among …" ──

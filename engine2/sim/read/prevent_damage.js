@@ -302,6 +302,8 @@ function readSentence(s0, rest) {
   /* c5c34c (Cloak of Confusion): "you may have it assign no combat damage this turn": the trigger's creature assigns none (the may is
      the effect's own, read/may.js; "If you do" follows) */
   s = s.replace(/^you may have it assign no combat damage this turn$/, 'it assigns no combat damage this turn');
+  /* c5c34c (Farrel's Mantle): "the attacking creature assigns no combat damage this turn" in an attack trigger: the trigger's creature, as "it" */
+  s = s.replace(/^the attacking creature assigns no combat damage this turn$/, 'it assigns no combat damage this turn');
   const out = { amount: 'all', pool: false, once: false, combat: null, to: { k: 'any' }, from: null, both: false, redirect: null, then: null, cond: null, dur: 'static' };
   let m;
   const turn = /\bthis turn\b/.test(s) || /^until end of turn, /.test(s);
@@ -318,6 +320,10 @@ function readSentence(s0, rest) {
   // (T326, Battletide Alchemist: "… you may prevent X of that damage, where X is the number of Clerics you control": the creatures
   // of that subtype, count 'sub:cleric'; "you may": the shield's controller chooses each time, rd.may)
   { const xm = /^(if .+?, (?:you may )?prevent x of that damage), where x is the number of (creatures|[a-z]+s) you control$/.exec(s); if (xm) { xCount = xm[2] === 'creatures' ? 'creature' : 'sub:' + xm[2].replace(/s$/, ''); s = xm[1]; } }
+  /* c5c34c (Rock Hydra): "for each 1 damage that would be dealt to ~, if it has a +1/+1 counter on it, remove a +1/+1 counter from it and
+     prevent that 1 damage": one point prevented per counter it has, that many counters removed (prevent.js count 'counter:+1/+1', then n 'that') */
+  { const rh = new RegExp('^for each 1 damage that would be dealt to ~, if it has an? ' + KIND + ' counter on it, remove an? ([+-]\\d+\\/[+-]\\d+|[a-z]+) counter from it and prevent that 1 damage$').exec(s);
+    if (rh && rh[1] === rh[2]) { xCount = 'counter:' + rh[1]; s = 'if damage would be dealt to ~, prevent x of that damage and remove that many ' + rh[1] + ' counters from it'; } }
   // e3 (Cover of Winter): "…, prevent X of that damage, where X is the number of age counters on ~": the source's counters (prevent.js count 'counter:<kind>')
   { const xm = /^(if .+?, prevent x of that damage), where x is the number of ([a-z]+) counters on ~$/.exec(s); if (xm) { xCount = 'counter:' + xm[2]; s = xm[1]; } }
   // T326 (Plated Pegasus): "if a spell would deal damage to a permanent or player, prevent 1 damage that spell would deal to that permanent
@@ -419,6 +425,7 @@ function readSentence(s0, rest) {
   if ((m = /^if (combat |noncombat )?damage would be dealt to (.+?)( while (?:it|he|she) has an? ([+-]\d+\/[+-]\d+|[a-z]+) counter on (?:it|him|her)| while you'?re the monarch)?(?: by (.+?))?, prevent ([^.]*?damage(?:, rounded (?:up|down))?)((?: and |\. |, ).+)?$/.exec(s))
     || (m = /^if ()(~|equipped creature|enchanted creature) would be dealt damage()()(), prevent ([^.]*?damage)((?: and |\. |, ).+)?$/.exec(s))) {
     out.combat = comb(m[1]); out.amount = readAmount(m[6]);
+    if (out.amount === 'x') { if (!xCount) return fail(); out.amount = { count: xCount }; }   // (c5c34c Rock Hydra: its counters)
     if (m[3]) out.cond = /monarch/.test(m[3]) ? 'monarch' : 'counter:' + m[4];   // (T326 Jared Carthalion: "while you're the monarch")
     if (out.amount === undefined || !setTo(m[2]) || !setFrom(m[5] || '') || !tail(m[7])) return fail();
     // T316: "If equipped creature would be dealt damage, prevent that damage and put that many +1/+1 counters on it" (Panther

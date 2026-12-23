@@ -572,6 +572,12 @@ function readAll(e, text, def) {
         return { form: 'run_first', modes: null, at: 'resolve', chooser: 'you' };
       }
     }
+    /* c5c34c (Worms of the Earth): "At the beginning of each upkeep, any player may sacrifice two lands of their choice or have this
+       enchantment deal 5 damage to that player. If a player does either, destroy this enchantment.": each player in turn may do one; the
+       first who does ends it (effects.js modal 'any_player_pay'; the branch after it is its words) */
+    { const wm = /^at the beginning of each upkeep, any player may sacrifice (two|three|\d+) lands of their choice or have (?:this enchantment|~) deal (\d+) damage to that player\. if a player does either, destroy (?:this enchantment|~)\.?$/.exec(lc(words || '').trim());
+      if (n === 2 && wm) { for (const o of e.modes.options) for (const x of [].concat(o)) if (x) try { Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true }); } catch (_) {}
+        return { form: 'any_player_pay', sac: { two: 2, three: 3 }[wm[1]] || +wm[1], dmg: +wm[2], modes: null, at: 'resolve', chooser: 'any' }; } }
     const part = otherPart(words);
     // modal wordings of its own the engine would play wrong (Seasons' pawprints, "modes that total N"): a gap, not a guess
     return { form: 'unread', modes: null, unread: words || '(no words)', part, parked: !/^modal: /.test(part) };

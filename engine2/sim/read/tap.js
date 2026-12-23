@@ -139,6 +139,10 @@ function classify(e, rd, w0, at, a, def) {
   // (e2: "of the chosen type" after the ability's own type choice, Turnabout's "Choose artifact, creature, or land.": filter.js
   // reads src.chosenCardType; any other "chosen" stays unread)
   const chosenOk = /\bof the chosen type\b/.test(w) && /(?:^|\. )choose (?:artifact|battle|creature|enchantment|land|planeswalker)(?:, [a-z]+)*,? or [a-z]+\./.test(at);
+  // c5c34c (Monsoon): "At the beginning of each player's end step, tap all untapped Islands that player controls and this enchantment deals X
+  // damage to the player, where X is the number of Islands tapped this way": the active player's (effects.js tap pool 'active'); the damage is
+  // the next effect's (ctx.tappedWay)
+  if (/^tap all untapped islands that player controls and this enchantment deals x damage to the player, where x is the number of islands tapped this way$/.test(w) && a && a.trigger && a.trigger.event === 'end_step' && a.trigger.controller_scope === 'any') return set('all', { whose: 'active', filter: null });
   if (/\bunless\b|\bfor each\b|\bat random\b|\bpiles?\b/.test(w) || (/\bchosen\b/.test(w) && !chosenOk) || /\bpiles?\b|\bwhere x is\b|\bactivates? a mana ability\b|\bdidn'?t attack\b(?! this turn$)|\bhas the greatest\b/.test(w)) return unread(w);
   // "you may tap N untapped <kind> you control" (no target): an optional choice of your own as it resolves
   // (T147: "another untapped Merfolk you control" / "two other untapped creatures you control", Meanders Guide, Gravelgill

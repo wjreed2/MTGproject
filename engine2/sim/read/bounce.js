@@ -141,7 +141,7 @@ function classify(e, rd, w0, at, a, def) {
   // c5 (Aether Burst): "return up to X target creatures to their owners' hands, where X is one plus the number of cards named ~ in
   // all graveyards as you cast this spell": the number of targets, counted as they are chosen (601.2c: as it is cast; the removal
   // path's xr.nX, as read/destroy.js)
-  { const mx = /^(return up to x target [^,]+), where x is ((?:one plus )?the number of cards named [a-z' ,-]+? in all graveyards)( as you cast this spell)?$/.exec(w);
+  { const mx = /^(return up to x target [^,]+), where x is ((?:one plus )?the number of cards named [a-z' ,-]+? in all graveyards|the number of [a-z]+ counters on this (?:enchantment|artifact))( as you cast this spell)?$/.exec(w);   // (c5c34c Recantation: its verse counters)
     if (mx && e.n && e.n.kind === 'x' && e.target && e.target.up_to) { const AM = require('./amount').read({ kind: 'variable', formula: mx[2] }); if (AM && !AM.unread) { rd.nX = mx[2]; w = mx[1]; } } }
   rd.may = /^(?:you may )(?:return|put)\b/.test(w);
   rd.upTo = !!(e.target && e.target.up_to) || /\bup to (?:\w+|x) (?:other )?target\b|\bany number of (?:other )?target\b/.test(w);

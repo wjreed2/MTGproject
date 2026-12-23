@@ -188,7 +188,8 @@ function classify(e, rd, w0, a, def) {
   // T326 (Moment of Truth): "Put one of those cards into your hand, one into your graveyard, and one on the bottom": the elided "put"
   if ((m = /^(one|two) into your graveyard$/.exec(w)) && new RegExp('\\bput (?:one|two) of (?:them|those cards) into your hand, ' + m[1] + ' into your graveyard\\b').test(lc(a && a.text))) return set('looked', { which: 'pick', n: num(m[1]), may: false });
   // T326: "An opponent chooses one of them. Put that card into your graveyard" (Murmurs from Beyond): the opponent picks
-  if ((m = /^an opponent chooses (one|two|three) of (?:them|those cards)\. put (?:that card|those cards) into your graveyard$/.exec(w))) return set('looked', { which: 'pick', n: num(m[1]), may: false, chooser: 'opp' });
+  if ((m = /^(?:an|target) opponent chooses (one|two|three) of (?:them|those cards)\. put (?:that card|those cards) into your graveyard$/.exec(w)))   /* (c5c34c Thran Tome: "Target opponent chooses") */
+    return set('looked', { which: 'pick', n: num(m[1]), may: false, chooser: 'opp' });
   // e3e415 (Balshan Beguiler): "that player reveals the top two cards of their library. You choose one of those cards and put it into their
   // graveyard": you pick among the cards their owner revealed (effects.js looked pick, chooser 'you')
   if ((m = /^you choose (one|two) of (?:them|those cards) and put (?:it|them) into their graveyard$/.exec(w)) && /\b(?:that player|target player|target opponent|each opponent) reveals the top (?:two|three|four|\w+) cards of their library\b/.test(lc(a && a.text))) return set('looked', { which: 'pick', n: num(m[1]), may: false, chooser: 'you' });
