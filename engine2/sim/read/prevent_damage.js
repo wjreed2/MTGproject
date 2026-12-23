@@ -90,7 +90,8 @@ function readFrom(s) {
   if (s === 'source an opponent controls' || s === 'source your opponents control' || s === "source you don't control") return { ctl: 'opp' };   // (e3 Channel Harm: "you don't control")
   if (/^source of the colou?r of your choice$/.test(s)) return { colourNow: true };   // T326 (Prismatic Strands): a colour chosen as it resolves (effects.js sh.colour)
   if (s === 'source of your choice') return { chosen: true };
-  if (s === 'source with the chosen name') return { chosenName: true };   // e3 (Gideon's Intervention): the name its permanent chose (prevent.js fromFits)
+  if (s === 'source with the chosen name') return { chosenName: true };
+  if (s === 'creature of the chosen type') return { types: ['creature'], chosenType: true };   // t326 (Circle of Solace): the creature type its permanent chose (prevent.js fromFits)   // e3 (Gideon's Intervention): the name its permanent chose (prevent.js fromFits)
   if (s === 'source of your choice of the chosen color') return { chosen: true, chosenColour: true };
   if ((m = new RegExp('^((?:' + COLRE + ')(?:(?:,? and/or |,? or |, |,? and )(?:' + COLRE + '))*) source( of your choice)?$').exec(s))) return Object.assign({ colours: colours(m[1]) }, m[2] ? { chosen: true } : {});
   if ((m = /^(artifact|creature|land|enchantment|instant or sorcery) source( of your choice)?$/.exec(s))) return Object.assign({ types: m[1].split(' or ') }, m[2] ? { chosen: true } : {});
@@ -226,6 +227,9 @@ function readThen(r) {
   // T326 (Honorable Passage): "If damage from a red source is prevented this way, ~ deals that much damage to the source's controller": the same,
   // only for a source of that colour (prevent.js rider srcColour)
   { const cm = /^if damage from an? (white|blue|black|red|green) source is prevented this way, ~ deals that much damage to (?:that|the) source's controller$/.exec(r); if (cm) return { k: 'damage', who: 'source_ctl', srcColour: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[cm[1]] }; }
+  // t326 (Samite Ministration): "Whenever damage from a black or red source is prevented this way this turn, you gain that much life.": the
+  // gain, only for a source of one of those colours (prevent.js rider srcColours)
+  { const C = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }, gm = /^whenever damage from an? (white|blue|black|red|green) or (white|blue|black|red|green) source is prevented this way this turn, you gain that much life$/.exec(r); if (gm) return { k: 'gain_life', srcColours: [C[gm[1]], C[gm[2]]] }; }
   if (/^if damage is prevented this way, you may have ~ deal that much damage to target creature$/.test(r)) return { k: 'damage', who: 'tgt_creature', may: true };   // e3 (Channel Harm: prevent.js rider, a creature chosen each time)
   // T326 (New Way Forward): "When damage is prevented this way, ~ deals that much damage to that source's controller and you draw that
   // many cards": a reflexive trigger (603.12) of the two; the data's damage and draw effects under that condition are this rider's
@@ -442,7 +446,7 @@ function sentencesOf(at, def) {
   return body.split(/(?<=\.)\s+|\s*•\s*|\n/).map(x => x.trim()).filter(Boolean).map(x => x
     .replace(/^[^:"]*?:\s+/, m => (/[{}]|^[+−-]?\d|\b(?:sacrifice|discard|pay|tap|untap|exile|remove|return|put|reveal)\b/.test(m) ? '' : m))
     .replace(/^[a-z' ]+ — /, '').replace(/^[ivx]+(?:, [ivx]+)+ — /, '')   // T221: a Saga's chapters "I, II — " (Summon: Alexander)
-    .replace(/^(?:when(?! damage is prevented this way\b)|whenever(?! damage from a creature is prevented this way\b)|at the beginning of|at end of)\b[^,]*, (?:if [^,]*, )?/, '')   // (T103: a reflexive "when damage is prevented this way" is the shield's own rider; T326 Judgment of Alexander: "whenever damage from a creature is prevented this way" too)
+    .replace(/^(?:when(?! damage is prevented this way\b)|whenever(?! damage from a creature is prevented this way\b)(?! damage from an? [a-z]+ or [a-z]+ source is prevented this way this turn\b)|at the beginning of|at end of)\b[^,]*, (?:if [^,]*, )?/, '')   // (T103: a reflexive "when damage is prevented this way" is the shield's own rider; T326 Judgment of Alexander: "whenever damage from a creature is prevented this way" too)
     .trim()).filter(Boolean);
 }
 
