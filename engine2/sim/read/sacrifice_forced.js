@@ -122,6 +122,10 @@ const SWAP = /^(?:[^:"]*:\s+)?choose target (artifact|creature|enchantment|perma
 function nm0(def) { return def && def.name ? lc(String(def.name).split(' // ')[0]) : null; }
 function read(e, a, def, cl) {
   if (!e || e.op !== 'sacrifice_forced') return null;
+  // e3 (Waterspout Djinn: "sacrifice this creature unless you return an untapped Island you control to its owner's hand"): the return
+  // filed as the step's sub is the "unless" payment, which effects.js runList offers from the condition (read/branch.js unlessPick)
+  if (e.condition && /^unless you return /i.test(String(e.condition.text || '').trim()) && require('./branch').read(e.condition).k === 'unless_pick')
+    for (const x of [].concat(e.sub || [])) if (x && x.op === 'bounce' && !String(x.text || '').trim()) try { Object.defineProperty(x, 'rdBy', { value: 'sacrifice_forced', enumerable: false, configurable: true, writable: true }); } catch (_) {}
   const own = lc(e.text).replace(/\.$/, '');
   const at = lc(a && a.text);
   const f0 = (e.target && e.target.object) || null;
