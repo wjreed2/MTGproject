@@ -63,6 +63,10 @@ function classify(e, rd, w0, at, a, def) {
   const f = (e.target && e.target.object) || {}, who = (e.target && e.target.who) || null;
   const cond = lc(e.condition && e.condition.text);
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
+  // T326 (Suppress): "Target player exiles all cards from their hand face down. At the beginning of the end step of that player's next
+  // turn, that player returns those cards to their hand.": a delayed trigger (603.7) at that player's next turn's end step for the
+  // cards this ability exiled (effects.js bounce later_tp_end)
+  if (/^at the beginning of the end step of that player'?s next turn, that player returns those cards to their hand$/.test(w) && e.zone_from === 'exile') return set('later_tp_end', {});
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   // t326 (Psychic Theft, Planeswalker's Mischief): "At the beginning of the next end step, if you haven't cast the card / it, return it to
   // its owner's hand": the card the exile before took, back from exile then; cast (gone from exile), it stays where it went (effects.js 'later' of 'exiled')
@@ -266,6 +270,9 @@ function classify(e, rd, w0, at, a, def) {
     if (n == null) return unread(w);
     return set('pick', { n, anaphor: /^(?:that card|it)$/.test(m[1]) ? 'it' : null });
   }
+  // T326 (Contempt): "When enchanted creature attacks, return it and this Aura to their owners' hands at end of combat.": a delayed
+  // trigger (603.7) for both, the attacker and the Aura (effects.js bounce later of 'evt_and_self')
+  if (/^return it and this aura to their owners'? hands at end of combat$/.test(w) && (!cond || cond === 'at end of combat') && /^when enchanted creature attacks, return it and this aura to their owners'? hands at end of combat\.?$/.test(lc(String((a && a.text) || '')).trim())) return set('later', { when: 'combat', of: 'evt_and_self', condRead: !!cond, anaphor: 'it', plural: true });
   // later: "return it / that creature to its owner's hand at the beginning of the next end step / at end of combat"
   // (Greasefang: "… at the beginning of your next end step"; Hellkite Courser: "return it to the command zone …", `to`)
   // "At the beginning of the next end step, return those creatures to their owner's hand" (Random Encounter): the time leads

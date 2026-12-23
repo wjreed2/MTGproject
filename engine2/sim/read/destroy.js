@@ -156,11 +156,21 @@ function classify(e, rd, w0, at, def, a, own) {
   { const om = /^destroy all ([a-z]+)s or all ([a-z]+)s\. ([a-z]+)s destroyed this way can'?t be regenerated\.?$/.exec(lc(String((a && a.text) || '')).trim());
     const ty = f.all && !f.controller && !f.text && (f.types || []).length === 1 ? f.types[0] : null;
     if (om && ty && (ty === om[1] || ty === om[2]) && (w === 'destroy all ' + om[1] + 's or all ' + om[2] + 's' || /^[a-z]+s destroyed this way can'?t be regenerated$/.test(w))) w = 'destroy all ' + ty + 's' + (ty === om[3] ? ". they can't be regenerated" : ''); }
+  // T326 (Essence Filter): "Destroy all enchantments or all nonwhite enchantments." filed as two modes; the first ("all") holds the
+  // whole sentence as its words: it is "destroy all enchantments" (the second mode reads its own "nonwhite" filter)
+  { const em = /^destroy all ([a-z]+)s or all non(?:white|blue|black|red|green) \1s\.?$/.exec(lc(String((a && a.text) || '')).trim());
+    if (em && f.all && !f.text && (f.types || []).length === 1 && f.types[0] === em[1] && w === lc(String(a.text)).trim().replace(/\.$/, '')) w = 'destroy all ' + em[1] + 's'; }
   // c5c34c (The Parting of the Ways III): "for each opponent, destroy up to one target artifact that player controls": up to one target
   // among each opponent's permanents, each its own choice (rd.eachOpp; effects.js removeTargets)
   if (/^for each opponent, destroy up to one target [a-z ,-]+? that player controls$/.test(w) && who === 'each_opponent' && (e.target.n_targets === 1 || (!e.target.n_targets && e.n && e.n.value === 1)) && e.target.up_to) { w = w.replace(/^for each opponent, /, ''); rd.eachOpp = true; }
   const cond = lc(e.condition && e.condition.text);
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
+  // T326 (Strip Bare): "Destroy all Auras and Equipment attached to target creature.": the creature is the target; every Aura and
+  // Equipment attached to it as it resolves is destroyed (effects.js destroy attached_to_target)
+  if (/^destroy all auras and equipment attached to target creature$/.test(w)) return set('attached_to_target', { subs: ['aura', 'equipment'] });
+  // T326 (Wei Assassins): "target opponent chooses a creature they control. Destroy that creature.": an edict that destroys, the
+  // opponent targeted, the creature theirs to choose (effects.js destroy opp_chooses, as gain_control's)
+  if (w === 'destroy that creature' && who === 'target_opponent' && lc(f.text) === 'target opponent chooses a creature they control' && /(?:^|, )target opponent chooses a creature they control\. destroy that creature\.?$/.test(lc(String((a && a.text) || '')).trim())) return set('opp_chooses', { noun: 'creature' });
   // c5 (Aggression): "… destroy that creature if it didn't attack this turn." with the trigger's own condition saying so (read/branch.js
   // it_attacked): the trailing words are that condition's
   if (/ if it didn'?t attack this turn$/.test(w) && a && a.trigger && a.trigger.condition && /^if it didn'?t attack this turn$/i.test(String(a.trigger.condition.text || '').trim())) w = w.replace(/ if it didn'?t attack this turn$/, '');
@@ -412,11 +422,17 @@ function classify(e, rd, w0, at, def, a, own) {
     // c5 (Kellan's Lightblades): "If this spell was bargained, destroy that creature instead." filed under the branch of that
     // condition (the branch decides it; runList's instead replaces the damage before it, 608.2c)
     if (w === 'destroy that creature instead' && /\bif this spell was bargained, destroy that creature instead\b/.test(lc(at))) rd.branchLead = true;
+    // T326 (Dark Temper): "If you control a black permanent, destroy the creature instead.": the same, "the creature" the damage's target
+    if (w === 'destroy the creature instead' && /\bdeals \d+ damage to target creature\. if you control an? (?:white|blue|black|red|green) permanent, destroy the creature instead\b/.test(lc(at))) { rd.branchLead = true; w = 'destroy that creature instead'; }
     if (!(e.condition || rd.branchLead) || !/^(?:instead )?(?:you may )?destroy\b/.test(w) || /\binstead\b.*\binstead\b/.test(w)) return unread(w);
     w = w.replace(/^instead /, '').replace(/ instead$/, ''); rd.instead = true;
   }
   // T134: "… unless its controller pays {N}" (Crystal Shard, Erratic Portal, Withdraw, Plague Fiend): as it resolves, each
   // object's controller may pay (effects.js removal unlessCtl); the condition is this reader's, not runList's tax
+  // T326 (Erosion): "destroy that land unless that player pays {1} or 1 life" (the upkeep of enchanted land's controller): the same
+  // tax, with life the other way to pay it (effects.js removal unlessLife)
+  { const um = / unless that player pays (\{\d+\}) or (\d+) life$/.exec(w), cm = /^unless that player pays (\{\d+\}) or (\d+) life$/.exec(cond);
+    if ((um || cm) && /^destroy that land\b/.test(w)) { if (um) w = w.slice(0, um.index); rd.unlessCtl = (um || cm)[1]; rd.unlessLife = +(um || cm)[2]; rd.condRead = true; } }
   { const um = / unless its controller pays (\{\d+\})$/.exec(w), cm = /^unless its controller pays (\{\d+\})$/.exec(cond);
     if (um || cm) { if (um) w = w.slice(0, um.index); rd.unlessCtl = (um || cm)[1]; rd.condRead = true; } }
   // c5 (Essence Vortex): "… unless its controller pays life equal to its toughness": the object's controller may pay that much life

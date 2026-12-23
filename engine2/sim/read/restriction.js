@@ -1415,8 +1415,9 @@ function read(e, a, def, where) {
   // sets vowAgainst, Game#mayAttackAt reads the counter as attacks are declared); never asked as a condition
   if (rd.form === 'vow' && e.condition && /^for as long as it has an? [a-z]+ counter on it$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
   // e3e415 (Eunuchs' Intrigues): "Target opponent chooses a creature they control. Other creatures they control can't block this turn.": the
-  // choice is that player's, made as it resolves (effects.js restriction kw: rd.keepChosen)
-  if (rd.form === 'kw' && rd.k === 'cant_block' && e.target && e.target.object && /^other than the chosen creature$/i.test(String(e.target.object.text || '').trim()) && /^target opponent chooses a creature they control\. other creatures they control can'?t block this turn\.?$/i.test(String((a && a.text) || '').trim())) rd.keepChosen = true;
+  // choice is that player's, made as it resolves (effects.js restriction kw: rd.keepChosen). T326 (Goblin War Cry): the same text
+  // read as plain {other:true} with no 'other than the chosen creature' note.
+  if (rd.form === 'kw' && rd.k === 'cant_block' && e.target && e.target.object && (/^other than the chosen creature$/i.test(String(e.target.object.text || '').trim()) || (e.target.object.other === true && !e.target.object.text)) && /^target opponent chooses a creature they control\. other creatures they control can'?t block this turn\.?$/i.test(String((a && a.text) || '').trim())) rd.keepChosen = true;
   // e3e415 (Dread Wight): "Each of those creatures doesn't untap during its controller's untap step for as long as it has a paralyzation counter
   // on it": a lasting untap lock on each, held while that creature has such a counter (effects.js restriction untap: rd.whileCtr)
   { const wc = rd.form === 'untap' && rd.lasting && e.condition && /^for as long as it has an? ([a-z]+) counter on it$/i.exec(String(e.condition.text || '').trim()); if (wc) { rd.whileCtr = wc[1].toLowerCase(); rd.condRead = true; } }
