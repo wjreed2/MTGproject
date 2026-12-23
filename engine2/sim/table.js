@@ -644,6 +644,7 @@ class Table {
       if (b.notFromHand && obj.zone === 'hand') continue;   // T326: Avatar's Wrath
       if (b.hand && obj.zone !== 'hand') continue;   // T326: Memory Vessel (from their hand only)
       if (b.name && d.name !== b.name) continue;   // T326: Reflector Mage (that name only)
+      if (b.obj && obj !== b.obj) continue;   // c5c34c (Firestorm Phoenix): that card only
       if (b.mv != null && (d.mv || 0) !== b.mv) continue;   // T326: Living Breakthrough (that mana value only)
       if (b.cap != null) { if (g.castsThisTurn() >= b.cap) return `${b.src || 'a spell'}: you can't cast more spells this turn`; continue; }   // T215 (Irencrag Feat)
       if (!b.types || !b.types.length || b.types.some(t => (t.startsWith('non') ? !d.types.has(t.slice(3)) : d.types.has(t)))) return `${b.src || 'a spell'}: you can't cast ${b.types && b.types.length ? b.types.join(' or ') + ' ' : ''}spells ${b.turn ? 'this turn' : 'now'}`;
@@ -878,6 +879,7 @@ class Table {
    *  (`what` 'atk') or block ('blk') with it, 0 for none. */
   hostTaxOf(a, what) {
     let n = 0;
+    for (const m of (a && a.mods) || []) if (m && m.grantTax) { const per = m.grantTax.per; let k = 0; for (const s of this.games) if (!s.eliminated) k += s.bf.filter(o => !o.phasedOut && F.hasSub(o.home || s, o, per)).length; n += m.grantTax.n * k; }   // c5c34c (Whipgrass Entangler: effects.js grant_ability 'tax_eot', attack and block alike)
     for (const s of this.games) if (!s.eliminated) for (const o of s.bf) if (o.attachedTo === a && !o.neutered && !o.phasedOut)
       for (const ab of (o.def.abilities || [])) if (ab && ab.kind === 'static') for (const e of ab.effects || []) if (e && e.op === 'restriction') { const rd = RS.of(e, ab, 'static'); if (rd && rd.form === 'host_tax' && rd.hostTax[what]) n += rd.hostTax.perHand ? rd.hostTax.n * s.you.hand.length : rd.hostTax.n; }
     return n;
@@ -1476,7 +1478,8 @@ class Table {
       const d = c.defCtl;
       const fits = p => (!d.type || (d.type === 'creature' ? vg.isCreature(p) : p.def.types.has(d.type))) && (!d.untapped || !p.tapped) && (!d.snow || (p.def.supertypes && p.def.supertypes.has('snow')))
         && (!d.sub || F.hasSub(vg, p, d.sub)) && (!d.colour || (p.def.colors || []).includes(d.colour)) && (!d.kw || vg.hasKw(p, d.kw))
-        && (!d.power || (d.power[0] === '>=' ? vg.chars(p).power >= d.power[1] : vg.chars(p).power <= d.power[1]));
+        && (!d.power || (d.power[0] === '>=' ? vg.chars(p).power >= d.power[1] : vg.chars(p).power <= d.power[1]))
+        && (!d.enchOrEnchanted || (vg.chars(p).types || p.def.types).has('enchantment') || this.games.some(h => h.bf.some(x => x.attachedTo === p && x.def.isAura)));   // (c5c34c Godhunter Octopus)
       v = !!vg && vg.bf.filter(fits).length >= d.n;
     }
     else if (c.defIs) { const d = c.defIs; v = !!vg && (d.poisoned ? (vg.you.poison || 0) > 0 : d.monarch ? !!vg.you.monarch : d.gy != null ? vg.you.graveyard.length >= d.gy : false); }   // P44d

@@ -448,6 +448,9 @@ function classify(e, rd, w0, at, a, def) {
   // SHARED_DRAW), information only
   if (w === 'each player may look at cards they exiled with this enchantment' && require('./replacement').SHARED_DRAW.test(String((def && def.text) || '').toLowerCase())) return set('static', { what: 'exiled', pub: false });
   if (w === 'plays with their hand revealed' && /^at the beginning of your upkeep, choose target opponent\. this turn, that player can'?t cast spells or activate abilities and plays with their hand revealed\. you may play lands and cast spells from that player'?s hand this turn\.?$/.test(String((a && a.text) || '').toLowerCase().trim())) return set('static', { what: 'hands_revealed', pub: true });
+  // c5c34c (Firestorm Phoenix): "Until that player's next turn, that player plays with that card revealed in their hand and can't play
+  // it.": information only (the ban: read/restriction.js cast_ban)
+  if (w === 'that player plays with that card revealed in their hand' && /\buntil that player'?s next turn, that player plays with that card revealed in their hand and can'?t play it\.?$/.test(String((a && a.text) || '').toLowerCase())) return set('static', { what: 'card_revealed', pub: true });
   if (/^(?:players|your opponents|each player|each opponent) plays? with (?:their|his or her) hands? revealed$/.test(w)) return set('static', { what: 'hands_revealed', pub: true });
   if (/^(?:you may )?look at (?:the )?cards? exiled with (?:this [a-z]+|~)$|^you may look at (?:it|that card|those cards|them) for as long as (?:it|they) remains? exiled$/.test(w)) return set('static', { what: 'exiled', pub: false });
   // an "if it's a <kind> card, ..." the data holds as the effect's condition (the branch reader, P33, reads it)

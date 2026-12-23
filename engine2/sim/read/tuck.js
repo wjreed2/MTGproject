@@ -174,6 +174,9 @@ function classify(e, rd, w0, at, a, def) {
   if (/^(?:then )?put that card on top of your library$/.test(w) && /\breveal up to one [a-z]+ card from among them, then put that card on top of your library\b/.test(String(at).toLowerCase())) return set('pick_top');
   // T190: "Then shuffle and put the last cards you looked at this way on top in any order." (Lim-Dûl's Vault): the cards the look
   // (and the repeat's looks, read/repeat_for_each.js 'pay_look') saw last (ctx.last): the library shuffled, then they go on top
+  // c5c34c (Sage Aven): "look at the top four cards of your library, then put them back in any order" with the putting back filed on
+  // its own: the look_at before it does it (read/reveal.js back 'any')
+  if (/^put them back in any order$/.test(lc(e.text || '').trim()) && /\blook at the top (?:\w+ )?cards? of your library, then put them back in any order\.?$/.test(lc(at || '').trim()) && (a.effects || []).some(x => x && x.op === 'look_at')) return set('by', { by: 'look_at' });
   if (/^(?:then )?shuffle and put the last cards you looked at this way on top(?: of your library)? in any order$/.test(w) && a && (a.effects || []).some(x => x && x.op === 'look_at')) return set('looked_last', { pos: 'top', order: 'any' });
   // T3 (Muse Vortex): "… into your hand and the rest on the bottom of your library in a random order" after an exile from the top of
   // the library: the cards this ability exiled still in exile (form 'exiled')

@@ -641,6 +641,7 @@ class Game {
     if (obj.mods && obj.mods.filter(m => m.sw).length % 2) { const p0 = ch.power; ch.power = ch.toughness; ch.toughness = p0; ch.sw = true; }
     const lostW = [];   // T49: walks lost (read/keyword.js dropLostWalks: the data's umbrella 'landwalk')
     if (obj.mods) for (const m of obj.mods) if (m.loseKw && !(m.whileAtt && !(m.whileAtt.zone === 'battlefield' && m.whileAtt.attachedTo === obj))) for (const k of m.loseKw) {   // (T326 Earthbind m.whileAtt: while that Aura is on it)
+      if (m.regain && obj.mods.some(m2 => m2 !== m && m2.kw === k && (m2.ts || 0) > (m.ts || 0))) continue;   /* c5c34c (Mist Dragon): a later gain of it wins (613.7, timestamps) */
       ch.keywords.delete(k); lostW.push(k); if (k === 'protection') ch.noProt = true; if (/^protection from [a-z]+$/.test(k)) (ch.noProtFrom = ch.noProtFrom || []).push(k.slice(16)); }   // (c5 Cephalid Snitch: one colour's protection lost, table.js protTexts)      // Shadowspear: lost after every gain (T18: protection, table.js protTexts)
     for (const k of [...ch.keywords]) if (/^lose:/.test(k)) { ch.keywords.delete(k); ch.keywords.delete(k.slice(5)); lostW.push(k.slice(5)); if (k === 'lose:protection') ch.noProt = true; if (/^lose:protection from [a-z]+$/.test(k)) (ch.noProtFrom = ch.noProtFrom || []).push(k.slice(21)); }      // P54d: a static's 'loses flying' (read/restriction.js lose:<kw>)
     RKW.dropLostWalks(obj.def, ch, lostW.filter(k => /walk$/.test(k)));
@@ -835,6 +836,7 @@ class Game {
           if ((GA.of(e, rec.a, d) || {}).by === 'change_type') continue;   // trip3 (Bludgeon Brawl): layers.js equipMv   // trip3 (Wicker Picker): Game#stickerKickSpec / #castable
           if ((GA.of(e, rec.a, d) || {}).by === 'evoke_grant') continue;   // T326 (Ashling, the Limitless): Game#evokeGrant
           if ((GA.of(e, rec.a, d) || {}).by === 'untap_pay') continue;
+          if ((GA.of(e, rec.a, d) || {}).by === 'restriction') continue;   // c5c34c (Wall of Diffusion): the card-level block rule (table.js canBlock blockShadow)
           if ((GA.of(e, rec.a, d) || {}).by === 'echo') continue;   // trip3 (Volcano Hellion): cards.js keywordTriggers (echo {X}, X = life)
           if ((GA.of(e, rec.a, d) || {}).by === 'gy_top_text') continue;   // c5c34c (Volrath's Shapeshifter): Game#gyTopShapes   // T326 (Bewitching Leechcraft): Game#untapStep (untapPayEnch)
           if ((GA.of(e, rec.a, d) || {}).by === 'play_from_zone' && /^if this permanent would leave the battlefield, exile it instead\b/i.test(String(e.text || '').trim())) continue;   // c5c34c (The Eighth Doctor): the permission's rider, Game#_entered castLeaveExile
@@ -1379,7 +1381,7 @@ class Game {
   gyReplace(obj, from, wasCreature, dry) {
     const zone = k => (k.to === 'exile' ? { to: 'exile', where: null } : k.to === 'hand' ? { to: 'hand', where: null } : { to: 'library', where: k.to });
     const own = obj.def.rdReps && !(from === 'battlefield' && obj.neutered) ? obj.def.rdReps.gy.filter(k => k.what === 'self' && (k.from === 'anywhere' || from === 'battlefield')) : [];
-    if (own.length) return Object.assign(zone(own[0]), { by: obj }, own[0].rider || own[0].counter ? { k: own[0], h: obj.home && obj.home.you ? obj.home : this } : {});   // (T326 Darigaaz: its counters)   // T221: its own rider (Ugin's Nexus), done by its controller
+    if (own.length) return Object.assign(zone(own[0]), { by: obj }, own[0].rider || own[0].counter || own[0].playLock ? { k: own[0], h: obj.home && obj.home.you ? obj.home : this } : {});   // (T326 Darigaaz: its counters)   // T221: its own rider (Ugin's Nexus), done by its controller
     const ctl = obj.home && obj.home.you ? obj.home : this, cands = [];
     // T2: a spell's "If a card would be put into your graveyard from anywhere this turn, exile that card instead" (Yawgmoth's
     // Will: Game#cast sets gyTurnKey as it resolves)
@@ -1638,6 +1640,7 @@ class Game {
         if (gz.k.rider === 'reflexive') gz.h.queueDelayed(gz.by, gz.k.riderText || gz.by.def.name, { effects: gz.k.riderEffects });
         else riderNow = gz;
       }
+      if (gz.to === 'hand' && gz.k && gz.k.playLock && this.table) { const T = this.table; (T.castBans || (T.castBans = [])).push({ types: [], obj, by: this, only: this, opps: false, round: T.round - 1, ends: 'start', src: obj.def.name, lands: false }); }   // c5c34c (Firestorm Phoenix): that card can't be played until its owner's next turn
       this.note(`    ${obj.def.name} is ${gz.to === 'exile' ? 'exiled' : gz.to === 'hand' ? "returned to its owner's hand" : gz.where === 'shuffle' ? "shuffled into its owner's library" : 'put on the ' + gz.where + " of its owner's library"} instead${gz.by && gz.by !== obj ? ' (' + gz.by.def.name + ')' : ''}`);
     }
     // A commander that is exiled, or that would die while something exiles it instead, IS exiled first; its owner then
@@ -3110,6 +3113,8 @@ class Game {
     for (const m of o.mods) if (gone(m) && m.undo) m.undo();
     o.mods = o.mods.filter(m => !gone(m));
   }
+  /** c5c34c (Johan; effects.js restriction 'no_atk_tap'): this turn, attacking doesn't tap this player's creatures while the source is untapped. */
+  noAtkTapNow() { const n = this.noAtkTap; return !!n && n.key === this.turnKey && !!n.src && n.src.zone === 'battlefield' && (n.src.bfEntries || 0) === n.entry && !n.src.tapped; }
   addMod(obj, mod) { if (mod && mod.ts == null) mod.ts = BLANK.stamp(this);
     // T80: "until end of combat": a turn-long mod that also ends when this combat ends (controlEnds); outside a combat it ends at once
     if (mod && mod.until === 'combat') { const T = this.table, cg = this.combat ? this : T && T.active && T.active.combat ? T.active : null, c = cg && cg.combat; mod.until = 'eot'; Object.defineProperty(mod, 'while', { value: () => !!c && cg.combat === c, enumerable: false }); } { const T = this.table || this; if (mod && T._curWhile && !mod.while) Object.defineProperty(mod, 'while', { value: T._curWhile, enumerable: false }); if (mod && T._curYourTurn && mod.kw && mod.yourTurn == null) Object.defineProperty(mod, 'yourTurn', { value: T._curYourTurn, enumerable: false }); }   // T32: a granted "During your turn, …" (effects.js static_now)   // P33b: a duration's "while" (effects.js DUR_OPS) if (mod && mod.by) Object.defineProperty(mod, 'by', { value: mod.by, enumerable: false });   // whose effect (a Game): kept off JSON (a cycle)
@@ -8883,6 +8888,12 @@ class Game {
         if (e.rd.who === 'target_own' || e.rd.who === 'target_any') continue;
       }
       const f = e.target && e.target.object;
+      // c5c34c (Resonance Technician): "copy target instant or sorcery spell you control with mana value X" while a cost's X is tried
+      // (Game tapX): one of mine whose mana value, its X included, is that X
+      if (e.op === 'copy_spell' && f && f.zone === 'stack' && this._runX != null && /\bwith mana value x\b/i.test(String(f.text || ''))) {
+        if (!this.table || !this.table.stack.some(it => it.kind === 'spell' && it.obj && it.obj !== obj && it.obj.zone === 'stack' && it.g === this && (it.obj.def.mv || 0) + (it.obj.castX || 0) === this._runX)) return false;
+        continue;
+      }
       if (!f || !e.target.n_targets || e.target.up_to || f.all || f.or_self || !/\btarget\b/i.test(String(e.text || (o2 && o2.words) || f.text || 'target'))) continue;
       const tys = f.types || [];
       if (tys.length && tys.every(t => t === 'player' || t === 'opponent' || t === 'planeswalker') && tys.some(t => t !== 'planeswalker')) continue;   // "target player or planeswalker": a player is always there
@@ -10412,7 +10423,12 @@ class Game {
         // source itself counts unless the cost says "another"/"other" or taps it with {T} as well.
         const all = this.bf.filter(o => !o.tapped && !o.phasedOut && o.zone === 'battlefield' && (o !== obj || (!p.another && !c.tap)) && RA.fits(this, F, p.f, o));
         // (P11b) "Tap X untapped artifacts you control": X chosen below (the AI: those that are no mana source; the person: up to all)
-        if (p.x) { const spare = this.isHuman ? all : all.filter(o => o !== obj && !o.def.manaAbilities.length && !o.def.tokenMana); X({ tapX: { all, cands: spare, dflt: spare.length } }); break; }
+        if (p.x) { const spare = this.isHuman ? all : all.filter(o => o !== obj && !o.def.manaAbilities.length && !o.def.tokenMana);
+          // c5c34c (Resonance Technician: "… : Copy target instant or sorcery spell you control with mana value X"): X is the most that
+          // leaves a legal target (as discard_mv_x)
+          let dflt = spare.length;
+          if (a.kind !== 'mana' && /\bwith mana value x\b/i.test(String(a.text || '').split(':').slice(1).join(':'))) { const was = this._runX; dflt = null; try { for (let k = spare.length; k >= 0; k--) { this._runX = k; if (this.targetsAvailable(a.effects || [], obj, { words: a.text || '' })) { dflt = k; break; } } } finally { this._runX = was; } if (dflt == null) return null; }
+          X({ tapX: { all, cands: spare, dflt } }); break; }
         // T326: "… with total power 10 or greater" (Mossbridge Troll): the AI taps the fewest (the strongest first) that reach it
         if (p.power) {
           const pw0 = o => (this.isCreature(o) ? Math.max(0, this.chars(o).power) : 0), pick = []; let sum = 0;
@@ -13358,7 +13374,7 @@ class Game {
     if (!attackers.length && this.atAttackers && this.atAttackers.some(x => x.key !== this.turnKey)) { if (this.table) this.table.step = 'attackers'; this.runAtAttackers(); this.flush(); }
     if (attackers.length) {
       { const aw = this.turnLog('attackedWith'); for (const o of attackers) if (!aw.includes(o)) aw.push(o); }   // T326: "for each creature you attacked with this turn" (declared attackers, 508.1; each once, gone or not)
-      for (const o of attackers) { o.attacking = true; o.attacksTurn = (o.attackedKey === this.turnKey ? o.attacksTurn || 0 : 0) + 1; o.attackedKey = this.turnKey; if (this.table) o.foughtTurn = this.table.turnId(); o.attackSeqs = (o.attackSeqs || []).concat(this.turnSeq).slice(-3); if (this.table) { const k = this.table.turnId(), pl = this.attackPlan && this.attackPlan.get(o); if (!o.attackedAt || o.attackedAt.turn !== k) o.attackedAt = { turn: k, seats: [] }; if (pl && pl.game) o.attackedAt.seats.push(pl.game.seat); } if (!this.hasKw(o, 'vigilance')) o.tapped = true; }
+      for (const o of attackers) { o.attacking = true; o.attacksTurn = (o.attackedKey === this.turnKey ? o.attacksTurn || 0 : 0) + 1; o.attackedKey = this.turnKey; if (this.table) o.foughtTurn = this.table.turnId(); o.attackSeqs = (o.attackSeqs || []).concat(this.turnSeq).slice(-3); if (this.table) { const k = this.table.turnId(), pl = this.attackPlan && this.attackPlan.get(o); if (!o.attackedAt || o.attackedAt.turn !== k) o.attackedAt = { turn: k, seats: [] }; if (pl && pl.game) o.attackedAt.seats.push(pl.game.seat); } if (!this.hasKw(o, 'vigilance') && !this.noAtkTapNow()) o.tapped = true; }
       this.tappedNow(attackers.filter(o => o.tapped), { declared: true });
       this.combat.attackers = attackers.slice(); this.combat.declared = attackers.slice();   // 506.5: tokens put onto the battlefield attacking were not declared
       this.formBands(attackers);   // trip3: banding (702.22c)

@@ -133,6 +133,9 @@ function read(e, a, def, cl) {
   { const mq = !ownDestroys && /\bif it doesn'?t have "at the beginning of your upkeep, (destroy this creature) unless you pay (?:\{\d+\})+ for each [a-z]+ counter on it,?" it gains that ability\.?$/.exec(lc(at)); if (mq && /^unless you pay /.test(lc(e.condition && e.condition.text))) cl = mq[1]; }
   // t326 (Cosmic Horror): "At the beginning of your upkeep, destroy this creature unless you pay {3}{B}{B}{B}": the payment is the effect's
   // condition (effects.js runList0 pays it); the destroy is the words before it
+  // c5c34c (Psychic Allergy): "… destroy this enchantment unless you sacrifice two Islands": the sacrifice is the effect's condition
+  // (effects.js runList unlessPick), the destroy the permanent itself
+  { const uq = !ownDestroys && /^(destroy this (?:creature|enchantment|artifact|permanent)) unless you sacrifice (?:an?|one|two|three) [a-z]+$/.exec(lc(cl || '').trim().replace(/\.$/, '')); if (uq && e.condition && require('./branch').unlessPick(e.condition.text)) cl = uq[1]; }
   { const sq = !ownDestroys && /^(destroy this creature) unless you pay (?:\{[^}]+\})+$/.exec(lc(cl || '').trim().replace(/\.$/, '')); if (sq && /^unless you pay /.test(lc(e.condition && e.condition.text))) cl = sq[1]; }
   const words = (ownDestroys ? own : lc(cl || own)).replace(/\.$/, '');
   const rd = { key, own, words, form: null };
@@ -165,6 +168,9 @@ function classify(e, rd, w0, at, def, a, own) {
   if (/^for each opponent, destroy up to one target [a-z ,-]+? that player controls$/.test(w) && who === 'each_opponent' && (e.target.n_targets === 1 || (!e.target.n_targets && e.n && e.n.value === 1)) && e.target.up_to) { w = w.replace(/^for each opponent, /, ''); rd.eachOpp = true; }
   const cond = lc(e.condition && e.condition.text);
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
+  // c5c34c (Root Greevil): "Destroy all enchantments of the color of your choice.": the color chosen as it resolves (effects.js destroy
+  // 'color_choice', as Wash Out's bounce)
+  if (/^destroy all enchantments of the colou?r of your choice$/.test(w) && f && f.all && /^of the colou?r of your choice$/.test(lc(f.text))) return set('color_choice', { types: ['enchantment'] });
   // c5c34c (Eye of Singularity): "Whenever a permanent other than a basic land enters, destroy all other permanents with that name.": the
   // entering permanent's name, every other permanent that has it (effects.js destroy 'evt_name_others')
   if (/^destroy all other permanents with that name(?:\. they can'?t be regenerated)?$/.test(w) && a && a.trigger && a.trigger.event === 'etb') return set('evt_name_others', { noRegen: /can'?t be regenerated/.test(w) || !!rd.noRegen });

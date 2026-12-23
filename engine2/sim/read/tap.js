@@ -189,6 +189,9 @@ function classify(e, rd, w0, at, a, def) {
     // T3 (Torrent Elemental: "Whenever this creature attacks, tap all creatures defending player controls."): the player the attacker
     // attacks (effects.js tap pool 'defending': the attack event's player)
     if (/^tap all creatures defending player controls$/.test(w) && a && a.trigger && a.trigger.event === 'attack') return set('all', { whose: 'defending', filter: null });
+    // c5c34c (Pretender's Claim: "Whenever enchanted creature becomes blocked, tap all lands defending player controls."): the player
+    // the enchanted creature attacks (effects.js tap pool 'defending_host': filter.js defendingGame)
+    if (/^tap all lands defending player controls$/.test(w) && a && a.trigger && a.trigger.event === 'becomes_blocked' && def && def.isAura) return set('all', { whose: 'defending_host', filter: null });
     if (/\bdefending player\b/.test(w)) return unread(w);
     // c5c34c (Feint): "Tap all creatures blocking target attacking creature": that attacker is the target (effects.js tap
     // 'blockers_of_aim': its blockers tapped, ctx.last the attacker for "that creature" after it)

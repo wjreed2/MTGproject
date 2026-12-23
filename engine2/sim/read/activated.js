@@ -687,7 +687,7 @@ function readWith(a, line, selfName) {
   // mana value (Resonance Technician: "…spell you control with mana value X") is not chosen to fit it: both unread.
   // (T342: a mana ability that adds X mana, "Tap X untapped tokens you control: Add X mana …" (Hazel), is one Game#sources option per X
   // (Game#manaVary): read; a mana ability whose amount is not that X stays unread)
-  if (rd.parts.some(p => p.k === 'tap_others' && p.x) && ((a.kind === 'mana' && !(a.effects || []).some(e => e && e.op === 'add_mana' && e.n && e.n.kind === 'x' && !e.n.formula)) || /\bwith mana value x\b/i.test(text))) bad.push('tap x untapped (x must fit ' + (a.kind === 'mana' ? 'a mana ability' : 'a target\'s mana value') + ')');
+  if (rd.parts.some(p => p.k === 'tap_others' && p.x) && ((a.kind === 'mana' && !(a.effects || []).some(e => e && e.op === 'add_mana' && e.n && e.n.kind === 'x' && !e.n.formula)) || (/\bwith mana value x\b/i.test(text) && !/: copy target instant or sorcery spell you control with mana value x\b/i.test(text)))) bad.push('tap x untapped (x must fit ' + (a.kind === 'mana' ? 'a mana ability' : 'a target\'s mana value') + ')');
   for (const p of rd.parts) if (p && p.f && p.f.namedSelf) p.f.name = nm;   // (filterWords "named this permanent")
   if (bad.length) rd.unread = bad.join('; ');
   return rd;

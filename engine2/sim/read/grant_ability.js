@@ -1192,6 +1192,16 @@ function read(e, a, def, where) {
   { const cm = /^cumulative upkeep ((?:\{[0-9a-z]+\})+)\.?$/.exec(lc(e.text || '').trim());
     if (cm && /\bthat creature gains "cumulative upkeep \{/.test(lc(a.text || ''))) { for (const y of [].concat(e.sub || [])) if (y && typeof y === 'object') { try { Object.defineProperty(y, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } }
       const rd = { key, standing: false, st: null, form: 'kw_def', kw: 'cumulative upkeep', param: cm[1].toUpperCase(), unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; } }
+  // c5c34c (Wall of Diffusion): "This creature can block creatures with shadow as though it had shadow." filed as a grant to itself: the
+  // card-level block rule (read/restriction.js rdr blockShadow, table.js canBlock)
+  if (/^this creature can block creatures with shadow as though it had shadow\.?$/.test(lc(e.text || '').trim()) && def && require('./restriction').rdr(def).blockShadow) {
+    const rd = { key, standing: false, st: null, form: 'by', by: 'restriction', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
+  // c5c34c (Whipgrass Entangler): 'Until end of turn, target creature gains "This creature can't attack or block unless its controller
+  // pays {1} for each Cleric on the battlefield."': a cost to attack or block with it this turn (effects.js 'tax_eot': a mod that
+  // Table#hostTaxOf adds, counted as each attack or block is declared), not a ban
+  { const tm = /^this creature can'?t attack or block unless its controller pays \{(\d+)\} for each ([a-z]+) on the battlefield\.?$/.exec(lc(e.text || '').trim());
+    if (tm && /^until end of turn, target creature gains "/.test(lc(a.text || '').replace(/^[^:]*:\s*/, ''))) { for (const y of [].concat(e.sub || [])) if (y && typeof y === 'object') { try { Object.defineProperty(y, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } }
+      const rd = { key, standing: false, st: null, form: 'tax_eot', n: +tm[1], per: tm[2], condRead: true, unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; } }
   // T326 (Bewitching Leechcraft): the untap rule the host gets is Game#untapStep's (read/restriction.js untapPayEnch); its quoted parts too
   if (UNTAP_PAY.test(lc(a.text || '').trim())) { for (const y of [].concat(e.sub || [])) if (y && typeof y === 'object') { try { Object.defineProperty(y, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } }
     const rd = { key, standing: false, st: null, form: 'by', by: 'untap_pay', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }

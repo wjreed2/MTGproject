@@ -65,6 +65,8 @@ function readWords(s, def, a) {
   if (/^unattach ~$/.test(s) && def && def.subLc && def.subLc.includes('equipment')) return { form: 'unattach_self' };
   // c5c34c (Carry Away): "When this Aura enters, unattach enchanted Equipment.": the Equipment it enchants comes off what it equips
   if (/^unattach enchanted equipment$/.test(s) && def && def.isAura) return { form: 'unattach_host' };
+  // c5c34c (Disarm): "Unattach all Equipment from target creature.": every Equipment attached to the target comes off (effects.js attach 'unattach_target')
+  if (/^unattach all equipment from target creature$/.test(s)) return { form: 'unattach_target' };
   // T326 (Stolen Uniform): "Attach it to the chosen creature." the Equipment the control change took (ctx.last) onto this effect's own
   // target, chosen with it; "When you lose control of that Equipment this turn, … unattach it." the control change's (read/gain_control.js)
   if (/^attach it to the chosen creature$/.test(s) && a && /^choose target creature you control and target (?:equipment|aura)\. gain control of that (?:equipment|aura) until end of turn\./.test(String(a.text || '').toLowerCase())) return { form: 'target', wearer: 'made', whose: 'you', kind: 'creature', quals: [], upTo: false, may };
