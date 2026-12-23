@@ -7556,6 +7556,277 @@ row('Meteor Storm: {2}{R}{G}, discard two cards at random (my hand: Forest, Shoc
   check('one card in hand: can\'t pay', !ok2, [ok2]);
   check('no gaps', !H.skips().length, H.skips());
 });
+row('Putrid Raptor: face down; no Zombie card in hand (only Hill Giant): no face-up option; with Gravedigger in hand: discard it, turned face up (4/4)', () => {
+  const H = mk({ me: ['Putrid Raptor', 'Gravedigger', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.settle();
+  const b = H.find('me:Putrid Raptor'); g.putFaceDown(b, 'morph'); g.move(b, 'battlefield'); b.sick = false;
+  for (const o of g.you.hand.slice()) g.move(o, 'library');
+  const hg = H.put('me:Hill Giant', 'hand');
+  check('no Zombie card: no option', !g.faceUpOptions().some(f => f.obj === b), g.faceUpOptions().map(f => f.obj.def.name));
+  const gd = H.put('me:Gravedigger', 'hand');
+  const opt = g.faceUpOptions().find(f => f.obj === b);
+  if (opt) g.payFaceUp(opt); H.settle();
+  check('Gravedigger discarded, Hill Giant kept; Raptor face up 4/4', !!opt && !b.faceDown && gd.zone === 'graveyard' && hg.zone === 'hand' && g.chars(b).power === 4, [!!opt, !!b.faceDown, gd.zone, hg.zone, g.chars(b), H.log(/Raptor|discard/i, 5)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Raven Guild Initiate: face down; return my Birds of Paradise to hand: turned face up', () => {
+  const H = mk({ me: ['Raven Guild Initiate', 'Birds of Paradise', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.settle();
+  const b = H.find('me:Raven Guild Initiate'); g.putFaceDown(b, 'morph'); g.move(b, 'battlefield'); b.sick = false;
+  const hg = H.put('me:Hill Giant');
+  check('no Bird: no option', !g.faceUpOptions().some(f => f.obj === b), g.faceUpOptions().map(f => f.obj.def.name));
+  const bp = H.put('me:Birds of Paradise');
+  const opt = g.faceUpOptions().find(f => f.obj === b);
+  if (opt) g.payFaceUp(opt); H.settle();
+  check('Birds returned to hand; Hill Giant stays; Initiate face up', !!opt && !b.faceDown && bp.zone === 'hand' && hg.zone === 'battlefield' && b.def.name === 'Raven Guild Initiate', [!!opt, !!b.faceDown, bp.zone, hg.zone, H.log(/Initiate|return/i, 5)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('River\'s Grasp: cast with {U} and {B} spent: op\'s Hill Giant returns to hand; op reveals their hand (Hill Giant, Lightning Bolt, Forest) and discards a nonland card I choose', () => {
+  const H = mk({ me: ["River's Grasp"], op: ['Hill Giant', 'Lightning Bolt', 'Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op'); const hg = H.put('op:Hill Giant'); H.settle();
+  for (const o of go.you.hand.slice()) go.move(o, 'library');
+  const lb = H.put('op:Lightning Bolt', 'hand'), fo = H.put('op:Forest', 'hand');
+  const c = H.cast("me:River's Grasp", { aim: 'op:Hill Giant', pool: ['U', 'B', 'C', 'C'] }); H.settle();
+  check('Giant off the battlefield; one of Giant/Bolt discarded; Forest kept', c && hg.zone !== 'battlefield' && [hg, lb].filter(o => o.zone === 'graveyard').length === 1 && fo.zone === 'hand' && go.you.hand.length === 2, [!!c, hg.zone, lb.zone, fo.zone, H.log(/Grasp|return|discard|reveal/i, 8)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Chariot of the Sun: {2},{T}: my Hill Giant gains flying and is 3/1 until end of turn; next turn 3/3 without flying', () => {
+  const H = mk({ me: ['Chariot of the Sun', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Chariot of the Sun'); const hg = H.put('me:Hill Giant'); H.settle();
+  const ok = H.activate('me:Chariot of the Sun', 0, { aim: 'me:Hill Giant', pool: ['C', 'C'] }); H.settle();
+  const c = g.chars(hg);
+  check('3/1 with flying', ok && c.power === 3 && c.toughness === 1 && g.hasKw(hg, 'flying'), [!!ok, c.power, c.toughness, g.hasKw(hg, 'flying'), H.log(/Chariot|Giant/i, 5)]);
+  H.turn('op', {});
+  const c2 = g.chars(hg);
+  check('after the turn: 3/3, no flying', c2.power === 3 && c2.toughness === 3 && !g.hasKw(hg, 'flying'), [c2.power, c2.toughness, g.hasKw(hg, 'flying')]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Flowstone Sculpture: {2}, discard a card: I choose flying: it has flying from then on (next turn too); again choosing the counter: a +1/+1 counter', () => {
+  const H = mk({ me: ['Flowstone Sculpture', 'Forest', 'Shock'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const fs = H.put('me:Flowstone Sculpture'); H.settle();
+  for (const n of ['Forest', 'Shock']) { const o = H.find('me:' + n); if (o.zone !== 'hand') g.move(o, 'hand'); }
+  g.pilot.chooseModes = () => [1];
+  const a1 = H.activate('me:Flowstone Sculpture', 0, { pool: ['C', 'C'] }); H.settle();
+  H.turn('op', {});
+  check('flying, still there next turn', a1 && g.hasKw(fs, 'flying'), [!!a1, g.hasKw(fs, 'flying'), H.log(/Sculpture|discard|flying/i, 6)]);
+  g.pilot.chooseModes = () => [0];
+  const p0 = g.chars(fs).power;
+  const a2 = H.activate('me:Flowstone Sculpture', 0, { pool: ['C', 'C'] }); H.settle();
+  check('+1/+1 counter', a2 && ((fs.counters || {})['+1/+1'] || 0) === 1 && g.chars(fs).power === p0 + 1, [!!a2, fs.counters, g.chars(fs).power, p0]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Eunuchs\' Intrigues: op has Grizzly Bears and Wall of Stone: op keeps one (the Wall); the Bears can\'t block this turn; op2\'s creature is untouched', () => {
+  const H = mk({ me: ["Eunuchs' Intrigues"], op: ['Grizzly Bears', 'Wall of Stone'], op2: ['Hill Giant'] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op'), g2 = H.G('op2'); const gb = H.put('op:Grizzly Bears'); const ws = H.put('op:Wall of Stone'); const hg = H.put('op2:Hill Giant'); H.settle();
+  const c = H.cast("me:Eunuchs' Intrigues", { aim: 'player:op', pool: ['R', 'C', 'C'] }); H.settle();
+  check('Bears can\'t block; the Wall and op2\'s Giant can', c && go.hasKw(gb, 'cant_block') && !go.hasKw(ws, 'cant_block') && !g2.hasKw(hg, 'cant_block'), [!!c, go.hasKw(gb, 'cant_block'), go.hasKw(ws, 'cant_block'), g2.hasKw(hg, 'cant_block'), H.log(/Intrigues|chooses|block/i, 6)]);
+  H.turn('op', {});
+  check('next turn: the Bears may block again', !go.hasKw(gb, 'cant_block'), [go.hasKw(gb, 'cant_block')]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Skizzik Surger: echo at my upkeep: with six Mountains I sacrifice two and keep it', () => {
+  const mts = Array(6).fill('Mountain');
+  const H = mk({ me: ['Skizzik Surger'].concat(mts), op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); g.pilot.playLand = () => null;
+  const ss = H.put('me:Skizzik Surger'); const ms = mts.map(() => H.put('me:Mountain')); H.settle();
+  H.turn('me', {});
+  check('paid: two Mountains gone, Surger stays', g.bf.includes(ss) && g.bf.filter(o => o.def.name === 'Mountain').length === 4, [g.bf.includes(ss), g.bf.filter(o => o.def.name === 'Mountain').length, H.log(/echo|Surger|sacrific/i, 6)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Skizzik Surger: echo with only three Mountains: not paid, it is sacrificed', () => {
+  const H = mk({ me: ['Skizzik Surger', 'Mountain', 'Mountain', 'Mountain'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); g.pilot.playLand = () => null;
+  const ss = H.put('me:Skizzik Surger'); for (let i = 0; i < 3; i++) H.put('me:Mountain'); H.settle();
+  H.turn('me', {});
+  check('Surger sacrificed; Mountains kept', !g.bf.includes(ss) && g.bf.filter(o => o.def.name === 'Mountain').length === 3, [g.bf.includes(ss), g.bf.filter(o => o.def.name === 'Mountain').length, H.log(/echo|Surger|sacrific/i, 6)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Heart Wolf: during my combat, {T}: my attacking Dwarven Trader gets +2/+0 and first strike; it is then destroyed this turn: Heart Wolf is sacrificed', () => {
+  const H = mk({ me: ['Heart Wolf', 'Dwarven Trader'], op: ['Shock'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op'); const hw = H.put('me:Heart Wolf'); const dt = H.put('me:Dwarven Trader'); H.settle();
+  let did = null, mid = null;
+  const r0 = g.pilot.respond; g.pilot.respond = function (...a) { if (g.table.step === 'attackers' && did === null) { did = !!H.activate('me:Heart Wolf', 0, { aim: 'me:Dwarven Trader', keepTurn: true }); } if (g.table.step === 'blockers' && mid === null) mid = [g.chars(dt).power, g.hasKw(dt, 'first strike'), g.bf.includes(hw)]; return r0.apply(this, a); };
+  H.turn('me', { attack: [['me:Dwarven Trader', 'op']], main2: () => { H.cast('op:Shock', { aim: 'me:Dwarven Trader', keepTurn: true }); H.settle(); } });
+  check('activated: Trader 3/1 with first strike, the Wolf still here', did && mid && mid[0] === 3 && mid[1] && mid[2], [did, mid]);
+  check('Trader died; Heart Wolf sacrificed', dt.zone !== 'battlefield' && !g.bf.includes(hw), [dt.zone, g.bf.includes(hw), H.log(/Heart Wolf|Trader|sacrific/i, 8)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Duplicity: enters: my top five exiled face down; destroyed: the cards still exiled with it go to my graveyard', () => {
+  const H = mk({ me: ['Duplicity'], op: ['Disenchant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.settle(); H.put('me:Duplicity', 'hand');
+  const lib0 = g.you.library.length;
+  const c = H.cast('me:Duplicity', { pool: ['U', 'U', 'C', 'C', 'C'] }); H.settle();
+  const ex = g.you.exile.filter(o => o.exiledWith);
+  check('five exiled face down', c && ex.length === 5 && g.you.library.length === lib0 - 5, [!!c, ex.length, lib0, g.you.library.length]);
+  const dup = g.bf.find(o => o.def.name === 'Duplicity');
+  const d = H.cast('op:Disenchant', { aim: 'me:Duplicity', keepTurn: true }); H.settle();
+  const inGy = ex.filter(o => o.zone === 'graveyard').length;
+  check('Duplicity destroyed: the five go to my graveyard', d && !g.bf.includes(dup) && inGy === 5, [!!d, g.bf.includes(dup), inGy, H.log(/Duplicity|graveyard/i, 6)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Duplicity: at my upkeep (yes to the may) my one-card hand goes face down and the five come to my hand; at my end step I discard one', () => {
+  const H = mk({ me: ['Duplicity', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.settle(); H.put('me:Duplicity', 'hand');
+  H.cast('me:Duplicity', { pool: ['U', 'U', 'C', 'C', 'C'] }); H.settle();
+  const five = g.you.exile.filter(o => o.exiledWith);
+  for (const o of g.you.hand.slice()) g.move(o, 'library');
+  const hg = H.put('me:Hill Giant', 'hand');
+  g.pilot.playLand = () => null; g.pilot.mainPhase = () => null;
+  g.pilot.chooseYesNo = () => true; g.pilot.chooseMay = () => true;
+  let mid = null; const r0 = g.pilot.respond; g.pilot.respond = function (...a) { if (mid === null && g.phase === 'main1') mid = [hg.zone, five.filter(o => o.zone === 'hand').length]; return r0.apply(this, a); };
+  H.turn('me', {});
+  check('upkeep: Giant exiled, the five in hand', mid && mid[0] === 'exile' && mid[1] === 5, [mid, H.log(/Duplicity|exile|hand/i, 8)]);
+  check('end step: one discarded', g.you.graveyard.length === 1, [g.you.graveyard.map(o => o.def.name), g.you.hand.length]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Unforge: op\'s Bonesplitter on Grizzly Bears: destroyed, and 2 damage kills the Bears; an unattached Bonesplitter: destroyed, no damage anywhere', () => {
+  const H = mk({ me: ['Unforge', 'Unforge'], op: ['Bonesplitter', 'Grizzly Bears', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op'); const bs = H.put('op:Bonesplitter'); const gb = H.put('op:Grizzly Bears'); bs.attachedTo = gb; go.dirty(); H.settle();
+  const c = H.cast('me:Unforge', { aim: 'op:Bonesplitter', pool: ['R', 'R', 'C'] }); H.settle();
+  check('Bonesplitter destroyed; Bears dead', c && bs.zone === 'graveyard' && gb.zone !== 'battlefield', [!!c, bs.zone, gb.zone, H.log(/Unforge|damage|Bears/i, 6)]);
+  const hg = H.put('op:Hill Giant'); H.put('op:Bonesplitter'); H.settle();
+  const life0 = go.you.life;
+  const c2 = H.cast('me:Unforge', { aim: 'op:Bonesplitter', pool: ['R', 'R', 'C'] }); H.settle();
+  check('unattached: destroyed; no damage to Hill Giant or op', c2 && bs.zone === 'graveyard' && !(hg.damage > 0) && go.you.life === life0, [!!c2, bs.zone, hg.damage, go.you.life, H.log(/Unforge|damage/i, 4)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Unlikely Alliance: {1}{W}: my Grizzly Bears (not in combat) gets +0/+2; op\'s attacking Hill Giant is never its target', () => {
+  const H = mk({ me: ['Unlikely Alliance', 'Grizzly Bears'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op'); H.put('me:Unlikely Alliance'); const gb = H.put('me:Grizzly Bears'); const hg = H.put('op:Hill Giant'); H.settle();
+  const ok = H.activate('me:Unlikely Alliance', 0, { aim: 'me:Grizzly Bears', pool: ['W', 'C'] }); H.settle();
+  check('Bears 2/4', ok && g.chars(gb).toughness === 4, [!!ok, g.chars(gb)]);
+  const F = require('../engine2/sim/filter'); let atk = null;
+  const r0 = g.pilot.respond; g.pilot.respond = function (...a) { if (g.table.step === 'attackers' && atk === null) { const rec = g.bf.find(o => o.def.name === 'Unlikely Alliance').def.activated[0]; const f = rec.a.effects[0].target.object; atk = [F.matches(go, f, hg, null), F.matches(g, f, gb, null)]; } return r0.apply(this, a); };
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] }, { me: { blocks: {} } });
+  check('during op\'s attack: the attacking Giant does not fit, my Bears does', atk && atk[0] === false && atk[1] === true, [atk]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Laccolith Warrior: blocked by op\'s Grizzly Bears: I have it deal 3 to op\'s Hill Giant (dies); the Warrior then assigns no combat damage, so the blocking Bears survive', () => {
+  const H = mk({ me: ['Laccolith Warrior'], op: ['Grizzly Bears', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op'); const lw = H.put('me:Laccolith Warrior'); const gb = H.put('op:Grizzly Bears'); const hg = H.put('op:Hill Giant'); H.settle();
+  H.aim(g, 'op:Hill Giant');
+  H.turn('me', { attack: [['me:Laccolith Warrior', 'op']] }, { op: { blocks: { 'op:Grizzly Bears': 'me:Laccolith Warrior' } } });
+  check('Hill Giant dead; blocking Bears alive', hg.zone !== 'battlefield' && gb.zone === 'battlefield', [hg.zone, gb.zone, H.log(/Laccolith|Bears|Giant|damage/i, 10)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Kjeldoran Guard: in my combat, {T}: my attacking Grizzly Bears gets +1/+1; op Shocks it twice... it dies this turn: the Guard is sacrificed; with a snow land on op\'s side it can\'t be activated', () => {
+  const H = mk({ me: ['Kjeldoran Guard', 'Grizzly Bears'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op'); const kg = H.put('me:Kjeldoran Guard'); const gb = H.put('me:Grizzly Bears'); H.settle();
+  let did = null, mid = null;
+  const r0 = g.pilot.respond; g.pilot.respond = function (...a) { if (g.table.step === 'attackers' && did === null) did = !!H.activate('me:Kjeldoran Guard', 0, { aim: 'me:Grizzly Bears', keepTurn: true }); if (g.table.step === 'blockers' && mid === null) mid = [g.chars(gb).power, g.chars(gb).toughness, g.bf.includes(kg)]; return r0.apply(this, a); };
+  H.turn('me', { attack: [['me:Grizzly Bears', 'op']], main2: () => { H.cast('op:Lightning Bolt', { aim: 'me:Grizzly Bears', keepTurn: true }); H.settle(); } });
+  check('Bears 3/3, Guard still here', did && mid && mid[0] === 3 && mid[1] === 3 && mid[2], [did, mid]);
+  check('Bears died: Guard sacrificed', gb.zone !== 'battlefield' && !g.bf.includes(kg), [gb.zone, g.bf.includes(kg), H.log(/Guard|Bears|sacrific/i, 8)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Kjeldoran Guard: op controls a Snow-Covered Forest: not activated during my combat', () => {
+  const H = mk({ me: ['Kjeldoran Guard', 'Grizzly Bears'], op: ['Snow-Covered Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Kjeldoran Guard'); H.put('me:Grizzly Bears'); H.put('op:Snow-Covered Forest'); H.settle();
+  let did = null;
+  const r0 = g.pilot.respond; g.pilot.respond = function (...a) { if (g.table.step === 'attackers' && did === null) did = H.activate('me:Kjeldoran Guard', 0, { aim: 'me:Grizzly Bears', keepTurn: true }); return r0.apply(this, a); };
+  H.turn('me', { attack: [['me:Grizzly Bears', 'op']] });
+  check('not activatable', did === null, [did]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Serra Bestiary on op\'s Prodigal Sorcerer: its {T} ping can\'t be activated and it can\'t attack; at my upkeep with no {W}{W} the Aura is sacrificed', () => {
+  const H = mk({ me: ['Serra Bestiary', 'Grizzly Bears'], op: ['Prodigal Sorcerer', 'Sakura-Tribe Elder'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op'); const ps = H.put('op:Prodigal Sorcerer'); H.put('me:Grizzly Bears'); H.settle();
+  const sb = H.cast('me:Serra Bestiary', { aim: 'op:Prodigal Sorcerer', pool: ['W', 'W', 'C', 'C'] }); H.settle();
+  check('attached to the Sorcerer', sb && sb.attachedTo === ps, [sb && sb.zone]);
+  const rec = ps.def.activated[0];
+  check('{T} ping can\'t be activated', !go.activatable(ps, rec) && /\{T\} in their costs/.test(String(go.table.cantActivateWhy(go, ps, rec.a))), [go.table.cantActivateWhy(go, ps, rec.a)]);
+  H.turn('op', { attack: [['op:Prodigal Sorcerer', 'me']] });
+  check('Sorcerer did not attack', !H.log(/attack with Prodigal/).length, H.log(/attack/, 4));
+  H.turn('me', {});
+  check('upkeep, no {W}{W}: Bestiary sacrificed', sb.zone !== 'battlefield', [sb.zone, H.log(/Bestiary/, 4)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Serra Bestiary on op\'s Sakura-Tribe Elder: its sacrifice ability (no {T} in the cost) can still be activated', () => {
+  const H = mk({ me: ['Serra Bestiary'], op: ['Sakura-Tribe Elder', 'Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op'); const se = H.put('op:Sakura-Tribe Elder'); H.settle();
+  const sb = H.cast('me:Serra Bestiary', { aim: 'op:Sakura-Tribe Elder', pool: ['W', 'W', 'C', 'C'] }); H.settle();
+  check('attached', sb && sb.attachedTo === se, [sb && sb.zone]);
+  check('sacrifice ability allowed', !go.table.cantActivateWhy(go, se, se.def.activated[0].a) && !!go.activatable(se, se.def.activated[0]), [go.table.cantActivateWhy(go, se, se.def.activated[0].a)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Veiled Apparition: op casts a spell: it becomes a 3/3 flying Illusion creature with an upkeep trigger; my upkeep with no {1}{U}: sacrificed', () => {
+  const H = mk({ me: ['Veiled Apparition'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const va = H.put('me:Veiled Apparition'); H.settle();
+  H.cast('op:Grizzly Bears', { pool: ['G', 'C'] }); H.settle();
+  const c = g.chars(va);
+  check('3/3 flying Illusion creature', g.isCreature(va) && c.power === 3 && c.toughness === 3 && c.keywords.has('flying'), [g.isCreature(va), c.power, c.toughness, [...c.keywords], H.log(/Apparition/, 5)]);
+  check('has the upkeep words', (va.gained || []).some(x => x.event === 'upkeep'), [(va.gained || []).map(x => x.event)]);
+  H.turn('me', {});
+  check('my upkeep, no {1}{U}: sacrificed', va.zone !== 'battlefield', [va.zone, H.log(/Apparition/, 6)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Veiled Apparition: as an enchantment (no spell cast) my upkeep does nothing; with Islands it pays {1}{U} and stays', () => {
+  const H = mk({ me: ['Veiled Apparition', 'Island', 'Plains'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const va = H.put('me:Veiled Apparition'); H.put('me:Island'); H.put('me:Plains'); H.settle();
+  g.pilot.playLand = () => null;
+  H.turn('me', {});
+  check('still an enchantment, not sacrificed', va.zone === 'battlefield' && !g.isCreature(va), [va.zone, g.isCreature(va)]);
+  H.cast('op:Grizzly Bears', { pool: ['G', 'C'] }); H.settle();
+  H.turn('me', {});
+  check('creature, paid {1}{U}: stays', va.zone === 'battlefield' && g.isCreature(va), [va.zone, H.log(/Apparition|pay/, 6)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Kjeldoran Elite Guard: not in main 1; in my combat {T}: my attacking Grizzly Bears gets +2/+2; op Murders it in main 2: the Elite Guard is sacrificed', () => {
+  const H = mk({ me: ['Kjeldoran Elite Guard', 'Grizzly Bears'], op: ['Murder'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const kg = H.put('me:Kjeldoran Elite Guard'); const gb = H.put('me:Grizzly Bears'); H.settle();
+  let pre = null, did = null, mid = null;
+  const r0 = g.pilot.respond; g.pilot.respond = function (...a) { if (g.table.step === 'attackers' && did === null) did = !!H.activate('me:Kjeldoran Elite Guard', 0, { aim: 'me:Grizzly Bears', keepTurn: true }); if (g.table.step === 'blockers' && mid === null) mid = [g.chars(gb).power, g.chars(gb).toughness]; return r0.apply(this, a); };
+  H.turn('me', { main1: () => { pre = H.activate('me:Kjeldoran Elite Guard', 0, { aim: 'me:Grizzly Bears', keepTurn: true }); }, attack: [['me:Grizzly Bears', 'op']], main2: () => { H.cast('op:Murder', { aim: 'me:Grizzly Bears', keepTurn: true, pool: ['B', 'B', 'C'] }); H.settle(); } });
+  check('main 1: not activatable', pre === null, [pre]);
+  check('combat: Bears 4/4', did && mid && mid[0] === 4 && mid[1] === 4, [did, mid]);
+  check('Bears died: Elite Guard sacrificed', gb.zone !== 'battlefield' && !g.bf.includes(kg), [gb.zone, g.bf.includes(kg), H.log(/Guard|Bears|Murder/i, 8)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+for (const [pool, kw, ctr, fly] of [['CCCG', '', 0, false], ['CCCGB', '{B}', 1, false], ['CCCGCU', '{1}{U}', 2, true], ['CCCGCUB', '{1}{U},{B}', 3, true]]) {
+  row(`Anavolver, pool ${pool}: kicked with ${kw || 'nothing'}: ${ctr} +1/+1 counters${fly ? ', flying' : ''}${/B/.test(kw) ? ', "Pay 3 life: Regenerate this creature." it can activate' : ''}`, () => {
+    const H = mk({ me: ['Anavolver'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+    const g = H.G('me'); H.settle();
+    H.cast('me:Anavolver', { pool: pool.split('') }); H.settle();
+    const o = g.bf.find(x => x.def.name === 'Anavolver');
+    check('kicked with ' + (kw || 'nothing'), !!o && (o.kickedWith || []).join() === kw, o && [o.kickedWith, o.kicked]);
+    check(ctr + ' counters', !!o && ((o.counters || {})['+1/+1'] || 0) === ctr, o && o.counters);
+    check('flying ' + fly, !!o && g.chars(o).keywords.has('flying') === fly, o && [...g.chars(o).keywords]);
+    const reg = ((o && o.gainedActs) || []).find(r => /regenerate/i.test(r.a.text));
+    check('regenerate ability ' + /B/.test(kw), !!reg === /B/.test(kw) && (!reg || !!g.activatable(o, reg)), [!!reg]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  });
+}
+row('Necravolver kicked with {W}: a +1/+1 counter and "Whenever this creature deals damage, you gain that much life": it attacks unblocked for 3, I gain 3', () => {
+  const H = mk({ me: ['Necravolver'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.settle();
+  H.cast('me:Necravolver', { pool: ['C', 'C', 'B', 'W'] }); H.settle();
+  const o = g.bf.find(x => x.def.name === 'Necravolver');
+  check('kicked {W}, one counter, no trample', !!o && (o.kickedWith || []).join() === '{W}' && o.counters['+1/+1'] === 1 && !g.chars(o).keywords.has('trample'), o && [o.kickedWith, o.counters]);
+  o.sick = false; const l = g.you.life;
+  H.turn('me', { attack: [['me:Necravolver', 'op']] });
+  check('gained 3', g.you.life - l === 3, [g.you.life - l, H.log(/Necravolver|gain/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Degavolver kicked with {1}{B} and {R}: three +1/+1 counters, first strike and "Pay 3 life: Regenerate this creature."', () => {
+  const H = mk({ me: ['Degavolver'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.settle();
+  H.cast('me:Degavolver', { pool: ['C', 'W', 'C', 'B', 'R'] }); H.settle();
+  const o = g.bf.find(x => x.def.name === 'Degavolver');
+  check('kicked both, 3 counters, first strike', !!o && (o.kickedWith || []).length === 2 && o.counters['+1/+1'] === 3 && g.chars(o).keywords.has('first strike'), o && [o.kickedWith, o.counters, [...g.chars(o).keywords]]);
+  check('regenerate ability', ((o && o.gainedActs) || []).some(r => /regenerate/i.test(r.a.text)), o && o.gainedActs);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Exalted Dragon: attacking costs a land: with a Mountain it attacks and the Mountain is sacrificed; with no land it does not attack', () => {
+  const H = mk({ me: ['Exalted Dragon', 'Mountain'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op'); const d = H.put('me:Exalted Dragon'); const m = H.put('me:Mountain'); H.settle(); d.sick = false;
+  g.pilot.playLand = () => null; const l = go.you.life;
+  H.turn('me', { attack: [['me:Exalted Dragon', 'op']] });
+  check('attacked for 5, Mountain sacrificed', l - go.you.life === 5 && m.zone !== 'battlefield', [l - go.you.life, m.zone, H.log(/Dragon|sacrific/, 5)]);
+  const l2 = go.you.life;
+  H.turn('me', { attack: [['me:Exalted Dragon', 'op']] });
+  check('no land: no attack', go.you.life === l2 && H.log(/does not attack/).length >= 1, [l2 - go.you.life, H.log(/Dragon|attack/, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

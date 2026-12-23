@@ -190,6 +190,8 @@ function classify(e, rd, w0, a, def) {
   // pile in hand; what is left of the revealed cards goes here)
   if (/^an opponent separates those cards into two piles\. put one pile into your hand and the other into your graveyard$/.test(w)) return set('looked', { which: 'rest', may: false });
   // Valakut Exploration: "put them into their owner's graveyard" about the cards exiled with this permanent
+  // e3e415 (Duplicity): "When you lose control of this enchantment, put all cards exiled with this enchantment into their owner's graveyard."
+  if (/^put all cards exiled with (?:this (?:enchantment|artifact|creature|permanent)|~) into their owners?'?s?'? graveyards?$/.test(w)) return set('exiled');
   if (e.zone_from === 'exile' && /^put (?:them|those cards) into their owners?'?s?'? graveyards?$/.test(w) && /\bexiled with (?:this \w+|~)(?!\w)/.test(lc(a && a.text))) return set('exiled');
   // T74: "put all creature cards revealed this way into your graveyard" after a reveal-until (Old Stickfingers): the cards the
   // reveal stopped on (ctx.revealHits); the rest go where the next effect says

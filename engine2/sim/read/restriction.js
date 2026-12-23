@@ -566,18 +566,22 @@ const LURE_BY = new RegExp('(?:^|[.\\n]\\s*|: |— |, and |\\band |, )(?:' + LUR
 function lureKw(t) { t = lc(t).trim(); if (!t) return null; if (LURE_ALL.test(t)) return ['lure_all']; if (LURE_ONE.test(t)) return ['lure_one']; const b = LURE_BY.exec(t), sb = b && subOf(b[1]); return sb ? ['lure_one_by:' + sb] : null; }
 const DETAIN = /\bdetain\b/;
 const ACT_BAN = /(?:^|[.,;] |\band )(?:its|their|enchanted (?:creature|permanent|artifact)'s) activated abilities can'?t be activated( this turn| until your next turn| for as long as it remains tapped)?( unless they'?re mana abilities)?(?:[.,;"]|$)/;
+const ACT_BAN_TAP = /(?:^|[.,;] |\band )(?:its|their|enchanted (?:creature|permanent|artifact)'s) activated abilities with \{t\} in their costs can'?t be activated(?:[.,;"]|$)/;
 function actBanKw(e, a) {
   const f = e.target && e.target.object, at = lc(a && a.text).trim(), et = lc(e.text).trim();
   // (T326: "detain each nonland permanent your opponents control …" (Lavinia of the Tenth): every one the filter names, whoever's)
   if (f && f.all && e.target.who === 'each_opponent' && f.controller === 'opp' && DETAIN.test(et || at)) return 'no_activate';
   if (!f || (e.target.who && e.target.who !== 'any')) return null;
   if (DETAIN.test(et || at)) return 'no_activate';
-  const m = ACT_BAN.exec(et) || ACT_BAN.exec(at);
+  // e3 (Serra Bestiary: "Enchanted creature can't attack or block, and its activated abilities with {T} in their costs can't be
+  // activated."): only those whose cost has {T} (table.js actBanWhy no_activate_tap)
+  const tm = !ACT_BAN.test(et) && !ACT_BAN.test(at) && (ACT_BAN_TAP.exec(et) || ACT_BAN_TAP.exec(at));
+  const m = tm || ACT_BAN.exec(et) || ACT_BAN.exec(at);
   if (!m) return null;
   // the words name the subject: an Aura's host, a target, "it"/"that creature" after an effect on it
   // (c5c34c, Academic Probation: "the chosen nonland permanent's activated abilities": the mode's target, chosen before it)
   if (!/^(?:its|their|that [a-z]+'s|those [a-z]+'s|enchanted [a-z]+(?:'s)?|the chosen [a-z]+ [a-z]+'s)/.test(lc(f.text).trim()) && !f.n_targets && !e.target.n_targets) return null;
-  return m[2] ? 'no_activate_nonmana' : 'no_activate';
+  return tm ? 'no_activate_tap' : m[2] ? 'no_activate_nonmana' : 'no_activate';
 }
 /** The pseudo-keyword (no_activate / no_activate_nonmana) a permanent's own static gives what it is attached to, or null. */
 function actBanOf(def) {
@@ -814,6 +818,9 @@ function onResolution(e, at, ot, a) {
   // controls this turn." (The Black Gate): the player read/choose.js 'player_most_life' chose (ctx.chosenPlayer); Table#canBlock
   if (/^can'?t be blocked by creatures that player controls this turn\.?$/i.test(t) && /\bchoose a player with the most life or tied for most life\. target creature can'?t be blocked\b/i.test(at)) return { form: 'no_block_player' };
   if (/^(?:this creature|it|~) assigns no combat damage this turn\.?$/i.test(t)) return { form: 'no_combat_dmg' };
+  // e3e415 (Laccolith Warrior): "… you may have it deal damage equal to its power to target creature. If you do, this creature assigns no
+  // combat damage this turn." filed with "If you do" in its own words: only when the damage was dealt (effects.js rd.ifDid: ctx.prevDid)
+  if (/^if you do, (?:this creature|it|~) assigns no combat damage this turn\.?$/i.test(t) && /\byou may have it deal damage equal to its power to target creature\. if you do, this creature assigns no combat damage this turn\b/i.test(String(at || ''))) return { form: 'no_combat_dmg', ifDid: true };
   // c5 (Laccolith Rig: "Whenever enchanted creature becomes blocked, you may have it deal damage equal to its power to target creature.
   // If you do, the first creature assigns no combat damage this turn."): "the first creature" is the Aura's creature (effects.js rd.host)
   if (/^the first creature assigns no combat damage this turn\.?$/i.test(t) && /^whenever enchanted creature becomes blocked, you may have it deal damage equal to its power to target creature\./i.test(String(at || '').trim())) return { form: 'no_combat_dmg', host: true };
@@ -1260,6 +1267,11 @@ function read(e, a, def, where) {
   if (!rd.form && rd.k === 'other' && a && a.kind === 'activated' && def && /^activate only during (?:any|your|each|an opponent'?s) upkeep(?: step)?\.?$/i.test(String(e.text || '').trim())) {
     const ra = require('./activated').read(a, def);
     if (ra && !ra.unread && ra.t && ra.t.step === 'upkeep') { rd.form = 'by'; rd.by = 'activated'; rd.kws = null; rd.st = null; } }
+  // e3 (Kjeldoran Elite Guard: "… Activate only during combat." filed as a cast_timing effect of the ability): read/activated.js
+  // timing reads it (rd.t.combat; Game#actTimingWhy)
+  if (!rd.form && rd.k === 'cast_timing' && a && a.kind === 'activated' && def && /^activate only during combat\.?$/i.test(String(e.text || '').trim())) {
+    const ra = require('./activated').read(a, def);
+    if (ra && !ra.unread && ra.t && ra.t.combat) { rd.form = 'by'; rd.by = 'activated'; rd.kws = null; rd.st = null; delete rd.unread; } }
   // P54k: "<you / your opponents / players> can't win the game [this turn]" filed beside the ability's cant_lose effect (Platinum
   // Angel, Angel's Grace, Abyssal Persecutor, Everybody Lives!): read/cant_lose.js reads the whole sentence (rd.noWin, Table#cantWin);
   // read here only when that effect is read and stops the same win. A granted one (Cloudsteel Kirin) stays unread there and here.
@@ -1390,6 +1402,9 @@ function read(e, a, def, where) {
   // T5 (Promise of Loyalty): "for as long as it has a vow counter on it" is the vow form's own (effects.js restriction: FLOW 5
   // sets vowAgainst, Game#mayAttackAt reads the counter as attacks are declared); never asked as a condition
   if (rd.form === 'vow' && e.condition && /^for as long as it has an? [a-z]+ counter on it$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
+  // e3e415 (Eunuchs' Intrigues): "Target opponent chooses a creature they control. Other creatures they control can't block this turn.": the
+  // choice is that player's, made as it resolves (effects.js restriction kw: rd.keepChosen)
+  if (rd.form === 'kw' && rd.k === 'cant_block' && e.target && e.target.object && /^other than the chosen creature$/i.test(String(e.target.object.text || '').trim()) && /^target opponent chooses a creature they control\. other creatures they control can'?t block this turn\.?$/i.test(String((a && a.text) || '').trim())) rd.keepChosen = true;
   // e3e415 (Dread Wight): "Each of those creatures doesn't untap during its controller's untap step for as long as it has a paralyzation counter
   // on it": a lasting untap lock on each, held while that creature has such a counter (effects.js restriction untap: rd.whileCtr)
   { const wc = rd.form === 'untap' && rd.lasting && e.condition && /^for as long as it has an? ([a-z]+) counter on it$/i.exec(String(e.condition.text || '').trim()); if (wc) { rd.whileCtr = wc[1].toLowerCase(); rd.condRead = true; } }
@@ -2108,7 +2123,10 @@ function atkCard(r, def) {
   if (!new RegExp('^' + SUBJ + ' ').test(t)) return { unread: r.text };
   const who = /^enchanted creature\b/.test(t) ? 'enchanted' : 'self';
   const body = t.replace(new RegExp('^' + SUBJ + ' '), '');
-  if (ATK_COST.test(body)) return { unread: r.text };                                 // a cost to attack (Phyrexian Marauder, Exalted Dragon)
+  // e3 (Exalted Dragon): "can't attack unless you sacrifice a land": its own cost, paid as it is declared (cards.js def.selfAtkSac,
+  // Table#declare)
+  if (who === 'self' && /^can'?t attack unless you sacrifice a land$/.test(body) && def && def.selfAtkSac && def.selfAtkSac.sub === 'land') return { form: 'by', by: 'self_atk_sac' };
+  if (ATK_COST.test(body)) return { unread: r.text };                                 // a cost to attack (Phyrexian Marauder)
   if (/^can'?t attack(?: or block)?$/.test(body)) return { form: 'never', atk: { who, never: true } };
   if (/^can'?t attack(?: or block)? alone$/.test(body)) return { form: 'alone', atk: { who, alone: true } };
   if (/^can'?t attack unless at least two other creatures attack$/.test(body)) return { form: 'others', atk: { who, others: 2 } };

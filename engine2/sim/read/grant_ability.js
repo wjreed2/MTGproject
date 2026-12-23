@@ -1101,7 +1101,9 @@ function formOf(a, e, def) {
     // e2 (Olivia, Crimson Bride): 'It gains "When you don't control a legendary Vampire, exile this creature."': a state trigger
     // the permanent carries (603.8; Game#stateTriggers reads obj.gained with state-triggers.js)
     if (gr.event === 'state_trigger' && hostIs === 'that' && require('../state-triggers').read({ a: { text: quoted(text) } }, def)) return { form: 'trigger', event: 'state_trigger', until: held, hostIs, targeted };
-    if ((gr.event === 'end_step' || gr.event === 'upkeep') && hostIs === 'that' && /^at the beginning of your (end step|upkeep), /.test(qt)) return { form: 'trigger', event: gr.event, until: held, hostIs, targeted, step: true };
+    // (e3 Veiled Apparition: "it becomes a 3/3 Illusion creature with flying and "At the beginning of your upkeep, sacrifice this
+    // creature unless you pay {1}{U}."": the source itself, hostIs 'self')
+    if ((gr.event === 'end_step' || gr.event === 'upkeep') && (hostIs === 'that' || hostIs === 'self') && /^at the beginning of your (end step|upkeep), /.test(qt)) return { form: 'trigger', event: gr.event, until: held, hostIs, targeted, step: true };
     // e3 (Musician): "{T}: Put a music counter on target creature. If it doesn't have "At the beginning of your upkeep, …," it gains that
     // ability.": "it" is the creature the counter went on (the data gave the grant a target of its own), once (effects.js onlyNew)
     if ((gr.event === 'end_step' || gr.event === 'upkeep') && hostIs === 'target' && /^at the beginning of your (end step|upkeep), /.test(qt) && /\. if it doesn'?t have "[^"]+" it gains that ability\.?$/.test(lc(at).trim()) && e.condition && /^if it doesn'?t have this ability$/i.test(String(e.condition.text || '').trim())) return { form: 'trigger', event: gr.event, until: held, hostIs: 'that', targeted: false, step: true };

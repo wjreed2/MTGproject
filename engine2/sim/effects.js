@@ -13163,6 +13163,7 @@ const OPS = {
     }
     if (rd.form === 'no_combat_dmg') {
       if (ctx.announcing) return false;
+      if (rd.ifDid && !ctx.prevDid) return false;   // (e3e415 Laccolith Warrior: "If you do")
       const o = rd.host ? ctx.src && ctx.src.attachedTo : ctx.src;   // (c5 Laccolith Rig: the enchanted creature)
       if (!o || o.zone !== 'battlefield') return false;
       o.noCombatDmg = g.dmgKey(); o.noCombatDmgEoc = !!rd.combat; g.note(`    ${o.def.name} assigns no combat damage this ${rd.combat ? 'combat' : 'turn'}`);
@@ -14717,6 +14718,14 @@ function restrictOnce(g, e, ctx, rd) {
       : rd.dealtWay ? [...new Set((ctx.dealtTo || []).filter(x => x && x.def && x.zone === 'battlefield' && (x.home || g).isCreature(x)))]   // T100: "each creature dealt damage this way"
       : pk ? ((pkey && ctx.picked.get(pkey)) || []).filter(x => x && x.zone === 'battlefield' && legalTarget(g, x, ctx)) : restrictionTargets(g, e, ctx, rd.harm || /\bthe active player has controlled continuously\b/i.test(String(f0.text || '')), (f0.types || []).some(t => t !== 'creature'));   // (c5 Nettling Imp: the active player's, on an opponent's turn: an opponent's creature)   // P54c: detain of a nonland permanent
     if (ctx.announcing) return false;
+    // e3e415 (Eunuchs' Intrigues: "Target opponent chooses a creature they control. Other creatures they control can't block this turn."):
+    // each such player keeps one of theirs out of it, their own choice (the AI keeps its biggest blocker)
+    if (rd.keepChosen) for (const h of [...new Set(hit.map(x => x.home || g))]) {
+      const mine = hit.filter(x => (x.home || g) === h); if (!mine.length) continue;
+      let keep = h.isHuman && h.pilot.chooseCards ? (h.pilot.chooseCards(h, mine, 1, null, 'Choose the creature that may still block this turn') || [])[0] : null;
+      if (!mine.includes(keep)) keep = mine.slice().sort((x, y) => h.chars(y).toughness - h.chars(x).toughness || h.chars(y).power - h.chars(x).power)[0];
+      h.note(`    ${h.name} chooses ${keep.def.name}`); hit.splice(hit.indexOf(keep), 1);
+    }
     const u0 = rd.lasting && untilOf(e) === 'eot' ? 'permanent' : untilOf(e);   // T292 rd.lasting (611.2a)
     const tw = /\bfor as long as it remains tapped\b/i.test(text);   // T326 (Braided Net): the ban ends when that permanent untaps or leaves
     for (const o of hit) for (const kw of kws) { const m = Object.assign({ kw, until: tw ? 'permanent' : u0 }, /^no_activate|^lure_/.test(kw) ? { src: cardName(ctx) } : {}, untilOf(e) === 'next_turn' ? { by: g } : {}); if (tw) { const ent = o.bfEntries || 0; Object.defineProperty(m, 'while', { value: () => o.zone === 'battlefield' && (o.bfEntries || 0) === ent && !!o.tapped, enumerable: false }); } (o.home || g).addMod(o, m); }   // P54b: 'until your next turn' is the caster's (Game#yourTurn)
@@ -21697,6 +21706,8 @@ function dealDamage(g, e, ctx) {
     case 'it': {
       // house5 (read/damage.js 'dealt'): the permanent or player the event's damage was dealt to (Ghyrson Starn)
       if (rd.it === 'dealt') { const ev = ctx.evt || {}; if (ev.to) to = ev.to.zone === 'battlefield' ? [{ pick: { obj: ev.to } }] : []; else { const pk = ev.victim && !ev.victim.eliminated && !ev.victim.dead ? pickOf(g, ev.victim) : null; to = pk ? [{ pick: pk }] : []; } break; }
+      // e3e415 (Unforge, read/damage.js left_host): the creature the destroyed target Equipment was attached to
+      if (rd.it === 'left_host') { const t = ctx.picked ? [...ctx.picked.values()].flat().find(x => x && x.def && x.def.isEquipment) : null, h = t && t.zone !== 'battlefield' ? t.leftHost : null; to = h && h.zone === 'battlefield' ? [{ pick: { obj: h } }] : []; break; }
       const objs = rd.it === 'picked' ? (ctx.picked ? [...new Set([...ctx.picked.values()].flat().filter(x => x && x.def))] : []).slice(0, 1) : rd.it === 'aim' ? ((rd.after && ctx.picked && ctx.picked.get(rd.after)) || []) : rd.it === 'host' ? [ctx.src && ctx.src.attachedTo] : rd.it === 'src' ? [ctx.src] : rd.it === 'last' ? (ctx.last || []) : [ctx.evt && ctx.evt.obj];   // (T326 'src': the ability's own source, Garruk Relentless's "to him")
       to = objs.filter(o => o && o.def && o.zone === 'battlefield').map(o => ({ pick: { obj: o } }));
       break;
