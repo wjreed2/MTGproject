@@ -343,6 +343,9 @@ function pickModes(g, e, ctx) {
     // is not the point; the first living one in turn order); the chooser's seat is asked, values from the controller's side
     let who = g, against = false;
     if (rd.chooser === 'opponent') { const o = (g.livingOpps ? g.livingOpps() : [])[0]; if (o && o.game) { who = o.game; against = true; ctx.modeChooser = o; } }
+    // e3e415 (Misfortune): the data's "target_opponent" glossed "(the choosing opponent)" is that chooser, not a target
+    if (rd.chooser === 'opponent' && ctx.modeChooser && ctx.src) ctx.src.modeChooserNow = ctx.modeChooser;
+    if (rd.chooser === 'opponent' && ctx.modeChooser) for (const op of e.modes.options) for (const x of [].concat(op)) if (x && x.target && x.target.who === 'target_opponent' && /\(the choosing opponent\)/.test(String((x.target.object && x.target.object.text) || ''))) (ctx.tpPick = ctx.tpPick || new Map()).set(x, { opp: ctx.modeChooser });
     const sub = Object.assign({}, e, { modes: Object.assign({}, e.modes, { legal, min, max, choose: max, repeat: !!rd.repeat, free: cnt.free, against, chooser: against ? who : null, upTo: min < max }) });
     const raw = against ? who.pilot.chooseModes(g, sub, Object.assign(Object.create(ctx), { modesFor: who })) : g.pilot.chooseModes(g, sub, ctx);
     picks = [].concat(raw || []).map(Number).filter(i => legal.includes(i));
@@ -1241,6 +1244,7 @@ function onlyIfWhy(rd, it, g, ctx) {
   if (c.mv && !cmpMv(d.mv || 0, c.mv.op, c.mv.n)) return `mana value ${d.mv || 0}`;
   if (c.kicked && !(it.obj.kicked > 0)) return 'not kicked';
   if (c.sameNameSeen) { const nm = d.name, gs = g.table ? g.table.games : [g]; if (!gs.some(x => x.you.graveyard.some(o => o.def.name === nm) || x.bf.some(o => !o.isToken && o.def.name === nm && o !== it.obj))) return 'no card of that name in a graveyard or on the battlefield'; }   // t326 (Bazaar of Wonders)
+  if (c.nameCostGy) { const cc = ctx && ctx.costToGy && ctx.costToGy[0]; if (!cc) return 'no card was put into a graveyard for the cost'; if (cc.def.name !== d.name) return `named ${d.name}, the card was ${cc.def.name}`; }   // e3e415 (Jester's Scepter, read/counter_spell.js)
   if (c.mvDiscarded) { const dc = ctx && ctx.discarded && ctx.discarded[ctx.discarded.length - 1], mv = (d.mv || 0) + (it.obj.castX || 0); if (!dc) return 'no card was discarded'; if (mv !== (dc.def.mv || 0)) return `mana value ${mv}, the discarded card's ${dc.def.mv || 0}`; }   // t326 (Hisoka, Minamo Sensei)
   if (c.noMana && (it.obj.manaSpent || 0) > 0) return 'mana was spent to cast it';   // c5 (Nix)   // e3 (Ertai's Trickery)
   if (c.colours && !c.colours.some(x => (d.colors || []).includes(x))) return 'not that colour';
@@ -14853,6 +14857,12 @@ const OPS = {
     const rd = e.rd || RCH.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || (ctx.spell && ctx.src && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'choice not read: ' + String(rd.unread).slice(0, 80)); }
     if (rd.form === 'name_guess') return nameGuess(g, e, ctx);   // c5c34c (Petra Sphinx)
+    if (rd.form === 'random_gy') {   // e3e415 (Search for Survivors, read/choose.js): a card of the caster's graveyard at random; the branches after it act on it
+      if (ctx.announcing) return false;
+      const gy = g.you.graveyard.filter(o => o !== ctx.src); if (!gy.length) { g.note('    the graveyard is empty: no card is chosen'); ctx.cardIt = false; return false; }
+      const rng = (g.table && g.table.rng) || g.rng || Math.random, pick = gy[Math.floor(rng() * gy.length) % gy.length];
+      g.note(`    a card is chosen at random: ${pick.def.name}`); ctx.cardIt = pick; ctx.randomGy = pick; ctx.last = [pick]; ctx.evt = Object.assign({}, ctx.evt || {}, { obj: pick }); return true;
+    }
     if (rd.form === 'by') return false;   // T50: another part's code makes this choice (change_type's 'of your choice')
     if (rd.form === 'takkle') { if (ctx.announcing) return false; return takkle(g, e, ctx); }   // c5c34c (Takklemaggot)
     if (rd.form === 'swap_blockers') { if (ctx.announcing) return false; return swapBlockers(g, e, ctx); }   // c5c34c (Sorrow's Path)
@@ -16957,7 +16967,7 @@ function exileBy(g, e, ctx, rd) {
     }
     case 'it': {
       // "Exile it": the card the trigger is about, from its graveyard; or this card, from its graveyard.
-      const ev = ctx.trigger && ctx.evt && ctx.evt.obj;
+      const ev = (ctx.trigger && ctx.evt && ctx.evt.obj) || (ctx.randomGy && ctx.randomGy.zone === 'graveyard' ? ctx.randomGy : null);   // (e3e415 Search for Survivors: the card chosen at random, choose 'random_gy')
       if (rd.it === 'event' && ev) {
         const oc = ev.zone === 'gone' && ev.ownerCard;
         // A creature of another player's that we controlled went to its owner's graveyard: that card, exiled by us (and kept as

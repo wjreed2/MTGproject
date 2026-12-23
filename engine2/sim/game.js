@@ -11325,7 +11325,7 @@ class Game {
     if (ex && ex.life) this.loseLife(ex.life, { pay: true });
     if (ex && ex.lifeHalf) { const n = Math.ceil(Math.max(0, this.you.life) / 2); this.note(`    pays half their life (${n})`); if (n) this.loseLife(n, { pay: true }); }
     // (P11b) "Exile a creature you control" / "Put a card from your hand on top of your library": the controller picks (pilot.chooseCostCards)
-    let costExiled, sacWay;
+    let costExiled, sacWay, costToGy;   // (e3e415 costToGy: the exiled card the cost put into a graveyard, Jester's Scepter)
     if (ex0 && ex0.gyExile && ex0.gyExile.oneOrMore) costExiled = costGyExiled;   // (c5 Corpseweft: "the number of cards exiled this way", ctx.exiledWay)
     if (ex && ex.exileOwn) {
       const live = ex.exileOwn.cands.filter(o => o.zone === 'battlefield' && (o.home || this) === this), n = ex.exileOwn.n;
@@ -11380,7 +11380,7 @@ class Game {
       const live = games.flatMap(h => h.you.exile.filter(o => o.zone === 'exile' && o.exiledWith === obj && !o.viaExiledWith && gyKindOk(ex.exiledToGy.kind, o)));
       const pick = ((this.pilot.chooseCostCards ? this.pilot.chooseCostCards(this, live, 1, obj, 'exiled_gy') : null) || []).find(o => live.includes(o)) || live[0];
       const h = pick && games.find(x => x.you.exile.includes(pick));
-      if (h) { this.note(`    puts ${pick.def.name} from exile into its owner's graveyard`); h.move(pick, 'graveyard'); }
+      if (h) { this.note(`    puts ${pick.def.name} from exile into its owner's graveyard`); h.move(pick, 'graveyard'); for (const x of games) for (let i = x.you.exile.length - 1; i >= 0; i--) if (x.you.exile[i] === pick || x.you.exile[i].zone !== 'exile') x.you.exile.splice(i, 1); costToGy = [pick]; }   // (e3e415: a card exiled face down from another player's library is listed in both exiles: no exile keeps a card that left)
       else this.skip(obj.def.name, 'cost not paid: no card exiled with it');
     }
     if (ex && ex.blight) this.payBlight(obj, ex.blight);
@@ -11541,7 +11541,7 @@ class Game {
     this._ability(obj, obj.def.name, a.effects, { src: obj, x: info.x, xChosen: !!info.xChosen, activated: true, actColours: actCols, removedCounters: info.rc && !info.rc.energy && (!info.rc.from || info.rc.oneOrMore) ? info.rc.n : undefined, abilityText: a.text || '', sacrificed: sacd, costTapped,
       granter: (rec.granted && rec.granter) || undefined,   // T326: the permanent granting this ability (effects.js 'granter' forms: Heliod's Punishment)
       equipText: rd.equip ? (a.text || 'Equip') : null,   // P38c: an equip ability (read/activated.js rd.equip): effects.js attach reads its qualifier (rdKw.equip)
-      equipHost: (ex && ex.equipHost) || info.equipHost || null, discarded: costDiscarded ? [].concat(costDiscarded) : undefined, returnedLand: costReturned, exiledWay: costExiled || (cardExiled ? [cardExiled] : undefined), costGyExiled: costGyExiled || undefined, removedAll: sacWay, sacrificedAll: sacWay, treasureMana: actTreasure, unattachedEq: costUnattached || undefined });
+      equipHost: (ex && ex.equipHost) || info.equipHost || null, discarded: costDiscarded ? [].concat(costDiscarded) : undefined, returnedLand: costReturned, exiledWay: costExiled || (cardExiled ? [cardExiled] : undefined), costToGy: costToGy || undefined, costGyExiled: costGyExiled || undefined, removedAll: sacWay, sacrificedAll: sacWay, treasureMana: actTreasure, unattachedEq: costUnattached || undefined });
     } finally { if (avoidNow) delete obj.abTargetAvoid; if (onlyNow) delete obj.abTargetOnly; }
     if (rec.outlast) this.emit('outlast', { obj, controller: 'you' });   // "Whenever you activate this creature's outlast ability" (K7c)
     this.flush();

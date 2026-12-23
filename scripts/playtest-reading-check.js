@@ -357,6 +357,10 @@ function notATrigger(a, abilities, oracle) {
   if (!a || a.kind !== 'triggered') return false;
   try { if (oracle && !require(path.join(ROOT, 'engine2', 'sim', 'cards')).ifTriggerJoin(abilities || [], oracle).includes(a)) return true; } catch (_) { /* flagged */ }
   try { const rd = TETB.read({ a: JSON.parse(JSON.stringify(a)) }, {}); if (rd && rd.asEnters === 'run') return true; } catch (_) { /* flagged */ }
+  // e3e415 (Tyrannical Pitlord): "As this creature enters, choose another creature you control. / The chosen creature gets +3/+3 and has flying.":
+  // read/trigger_etb.js asEnters 'chosen_buff' (Game#_entered: the choice as it enters, the buff a static while both stay). Proven:
+  // scripts/sim-part-trip3-test.js (Tyrannical Pitlord: the Bears 5/5 flying, back to 2/2 when the Pitlord leaves).
+  try { const rd = TETB.read({ a: JSON.parse(JSON.stringify(a)) }, { text: String(oracle || ''), name: '\u0000' }); if (rd && rd.asEnters === 'chosen_buff') return true; } catch (_) { /* flagged */ }
   try { const recs = k => (abilities || []).filter(b => b && b.kind === k).map(b => ({ a: b }));
     const CT = require(path.join(ROOT, 'engine2', 'sim', 'read', 'change_type'));
     if (/^if this (?:enchantment|artifact|creature|permanent|land) leaves the battlefield, this effect continues until end of turn\.?$/i.test(String(a.text || '').trim()) && CT.lingerStatics({ triggers: recs('triggered'), statics: recs('static') }).length) return true; } catch (_) { /* flagged */ }
@@ -574,6 +578,34 @@ function notATarget(e, a) {
     // e3e415 (Null Chamber): "As this enchantment enters, you and an opponent each choose a card name other than a basic land card name.":
     // the opponent chooses as it enters (a replacement: nothing targeted); read/choose.js pairs the two names, Game#_entered asks the
     // first living opponent's pilot (obj.chosenNames). Proven: scripts/sim-part-trip3-test.js (Null Chamber).
+    // e3e415 (released to e3e415 by t326 / c5c34c, 23 Dec): opponents chosen, not targeted, each proven in scripts/sim-part-trip3-test.js:
+    //  - Booby Trap: the opponent chosen as it enters (obj.chosenPlayer) reveals the cards they draw; the named card drawn: 10 damage to them
+    //  - Darigaaz, the Igniter: "that player" is the player it dealt combat damage to (the event's player)
+    //  - Wormfang Crab: "an opponent chooses a permanent you control …": the opponent chooses as it resolves
+    //  - Rogue Skycaptain: "an opponent gains control of it": chosen as it resolves
+    //  - Arachne, Psionic Weaver: "As Arachne enters, look at an opponent's hand": chosen as it enters (a replacement)
+    { const at0 = String(a.text || '').toLowerCase().trim();
+      if ((e.op === 'reveal' || e.op === 'damage') && /^(?:the chosen player reveals each card they draw|when the chosen player draws a card with the chosen name, sacrifice this artifact\. if you do, this artifact deals 10 damage to that player)\.?$/.test(at0)) return true;
+      if ((e.op === 'reveal' || e.op === 'damage') && a.kind === 'triggered' && a.trigger && a.trigger.event === 'deal_combat_damage' && /\bdeals combat damage to a player, you may pay \{2\}\{r\}\. if you do, choose a colou?r, then that player reveals their hand and [a-z ,'-]+ deals damage to the player equal to the number of cards of that colou?r revealed this way\.?$/.test(at0)) return true;
+      if (e.op === 'choose' && /^when this creature enters, an opponent chooses a permanent you control other than this creature and exiles it\.?$/.test(at0)) return true;
+      if (e.op === 'gain_control' && /\bremove all wage counters from this creature and an opponent gains control of it\.?$/.test(at0)) return true;
+      if (e.op === 'look_at' && a.kind === 'replacement' && /^as [a-z ,'-]+ enters, look at an opponent'?s hand, then choose a card type other than creature\.?$/.test(at0)) return true; }
+    // e3e415 (Search for Survivors): "Reorder your graveyard at random. An opponent chooses a card at random in your graveyard. …": a card
+    // at random (read/choose.js 'random_gy'), no target. Proven: scripts/sim-part-trip3-test.js (Search for Survivors: a creature onto the
+    // battlefield, a noncreature exiled).
+    if (e.op === 'choose' && /^reorder your graveyard at random\. an opponent chooses a card at random in your graveyard\.?$/i.test(String(e.text || '').trim())) return true;
+    // e3e415 (Cursed Rack): "As this artifact enters, choose an opponent. / The chosen player's maximum hand size is four.": the
+    // opponent chosen as it enters (obj.chosenPlayer), no target. Proven: scripts/sim-part-trip3-test.js (Cursed Rack: op's maximum
+    // hand size 4, mine and op2's 7; op discards down to 4 at its cleanup).
+    if (e.op === 'restriction' && a.kind === 'static' && /^the chosen player'?s maximum hand size is (?:four|\d+)\.?$/i.test(String(a.text || '').trim())) return true;
+    // e3e415 (Misfortune): "An opponent chooses one — … • You put a -1/-1 counter on each creature that player controls and Misfortune
+    // deals 4 damage to that player.": that player is the opponent who chose the mode (effects.js pickModes ctx.modeChooser; filter.js
+    // "(the choosing opponent)"), no target. Proven: scripts/sim-part-trip3-test.js (Misfortune: op chooses; op's Ogre 1/1, op 36, op2 untouched).
+    if ((e.op === 'put_counter' || e.op === 'damage') && /\(the choosing opponent\)/.test(String((e.target && e.target.object && e.target.object.text) || '')) && /^an opponent chooses one\b/i.test(String(a.text || '').trim())) return true;
+    // e3e415 (Fickle Efreet): "Whenever this creature attacks or blocks, flip a coin at end of combat. If you lose the flip, an opponent
+    // gains control of this creature.": an opponent chosen as the delayed trigger resolves, no target. Proven: scripts/sim-part-trip3-test.js
+    // (Fickle Efreet: won, it stays; lost, op takes it).
+    if (e.op === 'gain_control' && /^whenever (?:this creature|~) attacks or blocks, flip a coin at end of combat\. if you lose the flip, an opponent gains control of (?:this creature|~)\.?$/i.test(String(a.text || '').trim())) return true;
     if (e.op === 'choose' && a.kind === 'replacement' && /^as (?:this [a-z]+|~) enters(?: the battlefield)?, you and an opponent each choose a card name(?: other than a basic land card name)?\.?$/i.test(String(a.text || '').trim())) return true;
     // e2 (17 Dec): a static ability of an Aura with "Enchant player" about "creatures enchanted player controls" (Curse of the
     // Nightly Hunt): filter.js reads the words as the permanents of the player the Aura enchants (src.enchantsPlayer), chosen as
@@ -813,6 +845,18 @@ function whoOther(e, a, leaves) {
     // ctx.thatController after the counter; the reveal-until casts from that player's library). Proven: scripts/sim-part-trip3-test.js
     // (Spellshift: the opponent reveals down to Shock and casts it free).
     if (who === 'controller' && e.op === 'play_from_zone' && m[1] === 'that player' && /^counter target instant or sorcery spell\. its controller reveals cards from the top of their library until they reveal an instant or sorcery card\. that player may cast that card without paying its mana cost\b/.test(String(a.text || '').toLowerCase().trim())) continue;
+    // e3e415 (Swindler's Scheme): "Whenever an opponent casts a spell from their hand, you may reveal the top card of your library. If it
+    // shares a card type with that spell, counter that spell and that opponent may cast the revealed card without paying its mana cost.":
+    // that opponent is the caster (the event's player). Proven: scripts/sim-part-trip3-test.js (op's Shock countered, op casts my Bolt free).
+    if (who === 'controller' && e.op === 'play_from_zone' && m[1] === 'that opponent' && /^whenever an opponent casts a spell from their hand, you may reveal the top card of your library\. if it shares a card type with that spell, counter that spell and that opponent may cast the revealed card without paying its mana cost\.?$/.test(String(a.text || '').toLowerCase().trim())) continue;
+    // e3e415 (Land Equilibrium): "If an opponent who controls at least as many lands as you do would put a land onto the battlefield, that
+    // player instead puts that land onto the battlefield then sacrifices a land of their choice.": that player is the land's controller
+    // (the replacement's event). Proven: scripts/sim-part-trip3-test.js (Land Equilibrium: op plays a third Mountain, sacrifices one).
+    if (who === 'controller' && e.op === 'sacrifice_forced' && m[1] === 'that player' && /^if an opponent who controls at least as many lands as you do would put a land onto the battlefield, that player instead puts that land onto the battlefield then sacrifices a land of their choice\.?$/.test(String(a.text || '').toLowerCase().trim())) continue;
+    // e3e415 (Meletis Charlatan): "The controller of target instant or sorcery spell copies it. That player may choose new targets for the
+    // copy.": that player is the copying controller (read/copy_spell.js). Proven: scripts/sim-part-trip3-test.js (Meletis Charlatan: op
+    // copies its own Shock at me).
+    if (who === 'controller' && e.op === 'copy_spell' && m[1] === 'that player' && /\bthe controller of target instant or sorcery spell copies it\. that player may choose new targets for the copy\.?$/.test(String(a.text || '').toLowerCase().trim())) continue;
     // c5c34c (Bronze Bombshell): "when a player other than this creature's owner controls it, that player sacrifices it": the
     // controller is that player (a state trigger the data files as a static; read/sacrifice_forced.js 'that' of evt). Proven: scripts/sim-part-c5-test.js (three seats)
     if (who === 'controller' && e.op === 'sacrifice_forced' && m[1] === 'that player' && /^when a player other than (?:this creature|~)'s owner controls it, that player sacrifices it\b/.test(String(a.text || '').toLowerCase())) continue;
@@ -858,6 +902,10 @@ function randomFight(e, a) {
 }
 function whoChooses(e, a, leaves) {
   if (randomFight(e, a)) return null;
+  // e3e415 (Linessa, Zephyr Mage's grandeur): "Target player returns a creature they control to its owner's hand, then repeats this process
+  // for an artifact, an enchantment, and a land.": that player chooses each (read/bounce.js; the AI returns its least valuable). Proven:
+  // scripts/sim-part-trip3-test.js (Linessa: op returns its Bears, Juggernaut and Forest, keeps Serra Angel).
+  if (e.op === 'bounce' && e.target && e.target.who === 'target_player' && /\btarget player returns a creature they control to its owner'?s hand, then repeats this process for an artifact, an enchantment, and a land\.?$/i.test(String(a.text || '').trim())) return null;
   const own = String(e.text || (leaves.length === 1 ? a.text || '' : '')).toLowerCase();
   const at = String(a.text || '').toLowerCase();
   if (e.target && (e.target.object || e.target.n_targets) && !/^(?:for each (?:opponent|player)|each opponent|each player)\b/.test(own.trim()) && !/\bfor each (?:opponent|player)\b[^.]*\bthat player controls\b/.test(at) && !perOppAny(a)) {
