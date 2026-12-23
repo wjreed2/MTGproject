@@ -302,6 +302,10 @@ function read(e, a, def, where, ptext, prev, effs) {
   //  nothing, so the pick avoids it), and the duration "until your next turn" (611.2b))
   // (T326: "a second target" (Shuri, Wakandan Inventor), a first target of two types "target artifact or creature" (True
   //  Polymorph: the data counts both targets on the one effect))
+  // ── T326 (Gwyndala, the Progeny): "{2}: Each Equipment token you control becomes a copy of target Equipment you control until end of
+  //    turn.": every Equipment token of this player's copies the one target (707.2; effects.js become_each_tok) ──
+  if (/^each equipment token you control becomes a copy of target equipment you control(?: until end of turn)?\.?$/.test(t) && e.target && e.target.n_targets === 1 && (e.duration === 'eot' || / until end of turn\.?$/.test(t))) {
+    rd.form = 'become_each_tok'; rd.until = 'eot'; return rd; }
   { const bt = /^target ((?:non[a-z]+ )?[a-z]+(?: or [a-z]+)?)( you control)? becomes a copy of (another |a second )?target ((?:[a-z]+(?:, | or |, or ))*[a-z]+)( you control)?( until end of turn| until your next turn)?(?:, except (.+))?$/.exec(t);
     if (bt && e.target && (e.target.n_targets === 1 || e.target.n_targets === 2)) {
       const ty = x => x.split(/, or |, | or /), ok = x => ['artifact', 'creature', 'enchantment', 'land', 'permanent'].includes(x);

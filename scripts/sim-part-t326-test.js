@@ -34276,5 +34276,33 @@ row("{T}: take op's Hill Giant while Denizen stays; Denizen destroyed, the Giant
   const dd = g.bf.find(o => o.def.name === 'Infernal Denizen'); g.destroy(dd); H.settle();
   check('Giant back with op', op.bf.some(o => o.def.name === 'Hill Giant') && !g.bf.some(o => o.def.name === 'Hill Giant'), [op.bf.map(o => o.def.name), g.bf.map(o => o.def.name)]);
 });
+console.log("Gwyndala, the Progeny: enters with a Neuroflux Heirloom (+1/+1, equip {2}) on it; {2}: Equipment tokens become a copy of target Equipment until end of turn");
+row("cast: the Heirloom token is made and attached (+1/+1); {2} on Bonesplitter: the Heirloom is a Bonesplitter (+2/+0) until end of turn", () => {
+  const H = mk({ me: ['Gray Ogre', 'Gwyndala, the Progeny', 'Bonesplitter', 'Island x6'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const bs = H.put('me:Bonesplitter'); H.put('me:Gwyndala, the Progeny', 'hand'); H.settle();
+  H.cast('me:Gwyndala, the Progeny', { keepTurn: true, pool: ['U', 'C'] }); H.settle();
+  const gw = g.bf.find(o => o.def.name === 'Gwyndala, the Progeny'); const hl = g.bf.find(o => o.def.name === 'Neuroflux Heirloom');
+  check('Gwyndala and the Heirloom token', !!gw && !!hl && hl.isToken, [g.bf.map(o => o.def.name), H.log(/Gwyndala|Heirloom|attach/i, 8)]);
+  check('attached to Gwyndala', hl && hl.attachedTo === gw, [hl && hl.attachedTo && hl.attachedTo.def.name]);
+  const base = { p: gw.def.power != null ? +gw.def.power : null }; const c1 = g.chars(gw);
+  gw.sick = false;
+  const r = H.activate('me:Gwyndala, the Progeny', 0, { keepTurn: true, pool: ['C', 'C'], aim: bs }); H.settle();
+  check('activated', r === true, [r, H.log(/copy|Gwyndala/i, 6)]);
+  check('the Heirloom is now a Bonesplitter copy, still on Gwyndala', hl.def.name === 'Bonesplitter' && hl.attachedTo === gw, [hl.def.name, hl.attachedTo && hl.attachedTo.def.name]);
+  const c2 = g.chars(gw); check('+1/+1 became +2/+0', c2.power === c1.power + 1 && c2.toughness === c1.toughness - 1, [c1, c2]);
+  H.turn('op'); H.settle();
+  check('back to Neuroflux Heirloom after the turn', hl.def.name === 'Neuroflux Heirloom', hl.def.name);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Heirloom token: equip {2} moves it to another creature", () => {
+  const H = mk({ me: ['Gray Ogre', 'Gwyndala, the Progeny', 'Hill Giant', 'Island x6'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant'); H.put('me:Gwyndala, the Progeny', 'hand'); H.settle();
+  H.cast('me:Gwyndala, the Progeny', { keepTurn: true, pool: ['U', 'C'] }); H.settle();
+  const hl = g.bf.find(o => o.def.name === 'Neuroflux Heirloom');
+  check('the token has an equip ability', !!(hl && hl.def.activated && hl.def.activated.length), hl && hl.def.activated);
+  const r = H.activate('me:Neuroflux Heirloom', 0, { keepTurn: true, pool: ['C', 'C'], aim: hg }); H.settle();
+  check('equip activated', r === true, r);
+  check('moved to Hill Giant (3/3 to 4/4)', hl.attachedTo === hg && g.chars(hg).power === 4 && g.chars(hg).toughness === 4, [hl.attachedTo && hl.attachedTo.def.name, g.chars(hg), H.log(/equip|attach|Heirloom/i, 6)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

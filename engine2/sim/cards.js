@@ -3450,7 +3450,8 @@ function tokenAbilities(text, name) {
       effects: [{ op: 'grant_ability', target: { who: 'any', object: { types: ['creature'], text: 'equipped creature' } }, duration: 'while_condition',
         granted: Object.assign({ kind: 'activated', cost_tap: true, cost_other: m[2].replace(/^./, c => c.toUpperCase()) }, m[1] ? { cost_mana: m[1].replace(/,\s*/g, '').toUpperCase() } : {}),
         sub: [{ op: 'damage', n: { kind: 'fixed', value: +m[3] }, target: { who: 'any', n_targets: 1 } }], text: tx }] }; });
-  take(/(?:enchanted|equipped) creature gets ([+-]\d+)\/([+-]\d+)(?:\.|;)/i, m => ({ kind: 'static', applies_to: { text: 'equipped creature' }, effects: [{ op: 'pump', pump: { p: +m[1], t: +m[2] }, duration: 'permanent' }] }));
+  // (T326 Gwyndala's Neuroflux Heirloom: '"Equipped creature gets +1/+1" and equip {2}': the quoted ability before its equip)
+  take(/(?:enchanted|equipped) creature gets ([+-]\d+)\/([+-]\d+)(?:\.|;|["”](?=\s+and equip \{))/i, m => ({ kind: 'static', applies_to: { text: 'equipped creature' }, effects: [{ op: 'pump', pump: { p: +m[1], t: +m[2] }, duration: 'permanent' }] }));
   // T220: "This token gets +2/+2 as long as an artifact entered the battlefield under your control this turn." (The Prydwen's
   // Knights): the static a card's "This creature gets +N/+N as long as <state>" is (read/pump.js reads the state from its words)
   take(/this token gets ([+-]\d+)\/([+-]\d+) as long as ([^."]+)\.?/i, m => ({ kind: 'static', layer: { layer: 7, sublayer: 'c' }, text: 'This creature gets ' + m[1] + '/' + m[2] + ' as long as ' + m[3] + '.',
@@ -3461,7 +3462,7 @@ function tokenAbilities(text, name) {
     const w = m[4].toLowerCase(), type = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker'].includes(w);
     return { kind: 'static', layer: { layer: 7, sublayer: 'c' },
       effects: [{ op: 'pump', pump: { p: +m[1], t: +m[2] }, n: { kind: 'count', of: Object.assign(type ? { types: [w] } : { sub: [w.charAt(0).toUpperCase() + w.slice(1)] }, { controller: 'you' }, m[3] ? { other: true } : {}) }, duration: 'permanent' }] }; });
-  take(/equip (\{[^}]+\})\.?/i, m => ({ kind: 'activated', cost: { mana: m[1] }, effects: [{ op: 'attach', target: { who: 'you', object: { types: ['creature'], controller: 'you' }, n_targets: 1 } }] }));
+  take(/(?:^and )?equip (\{[^}]+\})\.?/i, m => ({ kind: 'activated', text: 'Equip ' + m[1], cost: { mana: m[1] }, effects: [{ op: 'attach', target: { who: 'you', object: { types: ['creature'], controller: 'you' }, n_targets: 1 } }] }));
   // Incubator: "{2}: Transform this token/artifact. It transforms into a 0/0 Phyrexian artifact creature."
   take(/(\{[^}]+\}): transform this (?:token|artifact)\.?(?: it transforms into a 0\/0 phyrexian artifact creature\.?)?/i, m => ({ kind: 'activated', cost: { mana: m[1] }, effects: [{ op: 'incubate_flip', text: 'Transform this token: a 0/0 Phyrexian artifact creature.' }] }));
   // Map (111.10l): "{1}, {T}, Sacrifice this token: Target creature you control explores. Activate only as a sorcery."

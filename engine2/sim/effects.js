@@ -18846,6 +18846,16 @@ function copyPermanent(g, e, ctx) {
     g.note(`    ${(self.frontDef || self.def).name} becomes a copy of ${orig.def.name}${untilWords(rd.until)}`);
     return true;
   }
+  if (rd.form === 'become_each_tok') {   // T326 (Gwyndala, read/copy_permanent.js): each Equipment token this player controls becomes a copy of the target Equipment
+    const isEq = o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && !!o.def.isEquipment;
+    const picks = chosen(g, e, ctx, () => { const cs = g.bf.filter(o => isEq(o) && legalTarget(g, o, ctx)); return cs.sort((x, y) => (x.isToken ? 1 : 0) - (y.isToken ? 1 : 0) || (y.def.mv || 0) - (x.def.mv || 0)).slice(0, 1); });
+    if (ctx.announcing) return false;
+    const orig = ((ctx.picked && ctx.picked.get(e)) || picks)[0];
+    if (!orig || !isEq(orig)) return false;
+    const toks = g.bf.filter(o => isEq(o) && o.isToken && o !== orig);
+    for (const tk of toks) { const was = (tk.frontDef || tk.def).name; becomeCopy(g, tk, orig, rd, ctx); g.note(`    ${was} becomes a copy of ${orig.def.name}${untilWords(rd.until)}`); }
+    return toks.length > 0;
+  }
   if (rd.form === 'become_target') {
     // T178 (Saheeli, Sublime Artificer): both targets chosen on the stack; the first becomes a copy of the second (707.2, its
     // exception 707.9b) until end of turn. Either target illegal as it resolves: no copy (608.2b).
