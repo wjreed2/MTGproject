@@ -113,6 +113,7 @@ function readFrom(s) {
   if ((m = /^(up to one )?target (.+?)$/.exec(s))) { const tw = tgtWords(m[2]); if (tw && (tw.noun === 'creature' || tw.noun === 'permanent')) return Object.assign({ target: true, what: tw.noun, adj: tw.adj }, m[1] ? { upTo: true } : {}); return undefined; }
   if (s === 'that creature') return { that: true };
   if (s === 'creature of your choice') return { chosen: true, creature: true };
+  if ((m = /^creature of your choice with (shadow|flying|horsemanship)$/.exec(s))) return { chosen: true, creature: true, kw: m[1] };   // c5c34c (Circle of Protection: Shadow): chosen among those with it (effects.js fitsS, prevent.js f.kw)
   if (s === 'unblocked creature of your choice') return { chosen: true, creature: true, unblocked: true };   // e2 (Forcefield): chosen among the unblocked attackers (effects.js fitsS)
   if (s === 'creature' || s === 'creatures') return { creature: true };
   if (s === 'creatures your opponents control' || s === 'creature an opponent controls') return { creature: true, ctl: 'opp' };
@@ -149,6 +150,7 @@ function readTo(s) {
   if (s === 'any target' || s === 'target creature or player' || s === 'target permanent or player' || s === 'target creature, planeswalker, or player') return { k: 'target', what: 'any' };   // (trip3 Martyrdom: 'target creature, planeswalker, or player')
   if (s === 'any number of targets, divided as you choose' || s === 'any number of targets') return { k: 'divided' };
   if (s === 'target player or planeswalker') return { k: 'target', what: 'player_pw' };
+  if (s === 'up to two target creatures') return { k: 'target', what: 'creature', adj: [], nMax: 2, upTo: true };   // c5 (Redeem): one shield each (effects.js t.nMax)
   // T326: "target player, planeswalker, or Sliver creature" (Cautery Sliver): a player, a planeswalker, or a creature of that subtype
   if ((m = /^target player, planeswalker, or ([a-z]+) creature$/.exec(s)) && !/^(?:attacking|blocking|tapped|untapped|legendary|token)$/.test(m[1])) return { k: 'target', what: 'player_pw', crSub: m[1] };
   if ((m = /^(another )?target (.+?)( you control| an opponent controls)?$/.exec(s))) {
@@ -426,6 +428,8 @@ function readSentence(s0, rest) {
   if ((m = /^prevent the next (\w+) damage (?:that )?(.+?) would deal(?: to (.+))?$/.exec(s))) {
     out.pool = true; out.amount = num(m[1]) != null ? num(m[1]) : m[1] === 'x' ? 'x' : undefined;
     if (out.amount === undefined || !setFrom(m[2]) || !setTo(m[3] || '')) return fail();
+    // c5c34c (Refraction Trap): "… If damage is prevented this way, ~ deals that much damage to any target.": as the "dealt to" form above
+    if (rest && /\bprevented this way\b/.test(rest)) { const t = readThen(rest.split(/(?<=\.)\s+/).find(x => /prevented this way/.test(x))); if (!t) return fail(); out.then = t; return out; }
     return noTail() ? out : null;
   }
   // ── "The next time … would deal damage [to …] this turn, prevent that damage" ──

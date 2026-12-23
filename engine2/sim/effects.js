@@ -463,7 +463,7 @@ function legalTarget(g, x, ctx) {
   const TB = require('./table'), xh = x.home || g;
   if (ctx && ctx.src && TB.protectedFrom(xh, x, ctx.src)) return false;
   if (xh.hasKw(x, 'shroud')) return false;   // P55e (702.18a): shroud is no spell's or ability's target, its controller's either
-  return !(g.isForeign(x) && ((g.hasKw(x, 'hexproof') && !(g.table && g.table.hexOk(g, x))) || g.hasKw(x, 'shroud') || (g.hasKw(x, 'protection') && !TB.protTexts(xh, x).length)));
+  return !(g.isForeign(x) && ((g.hasKw(x, 'hexproof') && !(g.table && g.table.hexOk(g, x))) || g.hasKw(x, 'shroud') || (g.hasKw(x, 'protection') && !TB.protTexts(xh, x).length && !(xh.chars(x).noProtFrom || []).length)));   // (c5 Cephalid Snitch: the known protection lost, not an unknown one)
 }
 /**
  * Hexproof from <quality> (702.11d): `x` can't be the target of spells or abilities with that quality controlled by its
@@ -1393,7 +1393,7 @@ function handCountKey(e) {
   const fm = n && n.kind === 'variable' && /^for each card in target (opponent|player)'s hand$/i.exec(String(n.formula || '').trim());     // Rousing Refrain
   if (!fm && (!of || of.zone !== 'hand')) return null;
   // (T326: an effect the data gives no words of its own, Tibalt, the Fiend-Blooded's −4: the count's own words, "target player's hand")
-  const m = fm || /\b(?:for each|equal to the number of) (?:[a-z]+ )?cards? in target (opponent|player)'s hand\b/i.exec(String(e.text || '')) || (!String(e.text || '').trim() && !(of.types || []).length && /^(?:cards? in )?target (opponent|player)'s hand$/i.exec(String(of.text || '').trim()));
+  const m = fm || /\b(?:for each|equal to the number of) (?:[a-z]+ )?cards? in target (opponent|player)'s hand\b/i.exec(String(e.text || '')) || (!String(e.text || '').trim() && !(of.types || []).length && /^(?:(?:each )?cards? in )?target (opponent|player)'s hand$/i.exec(String(of.text || '').trim()));
   if (!m) return null;
   if (!n.target) Object.defineProperty(n, 'target', { value: { who: 'target_' + m[1].toLowerCase() }, enumerable: false });
   return n;
@@ -2779,7 +2779,12 @@ function discardNow(g, e, ctx, rd) {
     if (rd.may && !mayAsked && !rd.caster && !rd.mayCaster && !(rd.upTo || rd.any) && !h.pilot.wantsDiscard(h, Math.min(k, hand.length), rd.form === 'hand' ? { hand: true } : undefined)) { by.set(h, []); continue; }
     if (rd.mayCaster && !(g.pilot.chooseMay ? g.pilot.chooseMay(g, ctx, 'you may have ' + h.name + ' discard') : true)) { by.set(h, []); continue; }
     // "… unless they pay 7 life" / "unless they pay {2}" (Tyrannize, Flay): the discarding player decides, whatever the form
-    if (rd.unless && !rd.unless.discard && h.pilot.chooseUnless && h.pilot.chooseUnless(h, ctx, { life: rd.unless.life || 0, mana: rd.unless.mana || null, discard: 0, text: 'unless ' + (rd.unless.life ? 'they pay ' + rd.unless.life + ' life' : 'they pay ' + rd.unless.mana) })) {
+    if (rd.unless && rd.unless.lifeMv) {   // c5c34c (Wand of Ith, read/discard.js): the life is the revealed card's mana value
+      const it = (ctx.last || []).find(o => o && o.zone === 'hand' && hand.includes(o)), lv = it ? Math.max(0, it.def.mv || 0) : null;
+      if (lv === 0) { by.set(h, []); continue; }
+      if (lv != null && h.you.life >= lv && h.pilot.chooseUnless && h.pilot.chooseUnless(h, ctx, { life: lv, mana: null, discard: 0, text: 'unless they pay ' + lv + ' life' })) { h.loseLife(lv); by.set(h, []); continue; }
+    }
+    if (rd.unless && !rd.unless.discard && !rd.unless.lifeMv && h.pilot.chooseUnless && h.pilot.chooseUnless(h, ctx, { life: rd.unless.life || 0, mana: rd.unless.mana || null, discard: 0, text: 'unless ' + (rd.unless.life ? 'they pay ' + rd.unless.life + ' life' : 'they pay ' + rd.unless.mana) })) {
       if (rd.unless.life && h.you.life >= rd.unless.life) { h.loseLife(rd.unless.life); by.set(h, []); continue; }
       if (rd.unless.mana) { const plan = h.planPay(parseCost(rd.unless.mana)); if (plan) { h.pay(plan); by.set(h, []); continue; } }
     }
@@ -4230,6 +4235,15 @@ const OPS = {
     return did;
   },
   tuck(g, e, ctx) {
+    if (e.rd && e.rd.form === 'linked_gy') {   // c5 (Gravegouger; read/tuck.js): the cards its enters ability exiled (607.2a), to their owners' graveyards
+      if (ctx.announcing) return false;
+      const src = ctx.src; if (!src) return false;
+      const back = (src.linkedExile || []).filter(x => x.o.zone === 'exile' && (x.o.moves || 0) === x.moves);
+      src.linkedExile = null;
+      for (const x of back) { x.h.move(x.o, 'graveyard'); g.note(`    ${x.o.def.name} returns to ${x.h.name}'s graveyard`); }
+      ctx.last = back.map(x => x.o);
+      return back.length > 0;
+    }
     if (e.rd && e.rd.form === 'guff') {
       // trip3 (Guff Rewrites History: read/tuck.js): for each player one nonenchantment, nonland permanent they control (the caster's
       // choice; the AI takes each opponent's costliest and its own cheapest), shuffled into its owner's library; each of those players
@@ -5494,6 +5508,7 @@ const OPS = {
     const picks = rd.vs === 'grantor' ? (ctx.announcing || !isCr(ctx.grantor) || ctx.grantor === mine ? [] : [ctx.grantor]) : rd.vs === 'self' ? (ctx.announcing || !ctx.src || ctx.src.zone !== 'battlefield' ? [] : [ctx.src]) : rp || chosen(g, e, ctx, () => {   // (T326 vs 'self', Hans Eriksson: this creature, no target)
       // e2 (Arena; read/fight.js vs 'opp_choice'): you choose an opponent, who chooses the target among their creatures: the AI
       // opponent takes one that survives the fight (the strongest), else its least valuable; you choose the opponent whose choice dies
+      if (rd.random) { const c = cands(); if (!c.length) return []; const o = c[Math.floor((g.rng ? g.rng() : Math.random()) * c.length) % c.length]; g.note(`    ${o.def.name} is chosen at random`); return [o]; }   // c5 (Scab-Clan Giant; read/fight.js rd.random): nobody chooses
       if (rd.vs === 'opp_choice') {
         const dt = !!ref && (ref.home || g).chars(ref).keywords.has('deathtouch');
         const theirs = P => { const c = P.bf.filter(o => isCr(o) && canAim(o)); if (!c.length) return null;
@@ -8742,6 +8757,7 @@ const OPS = {
       if (rd.zones.includes('hand')) pool = pool.concat(lib.you.hand);
       let cands = pool.filter(o => RSL.fits(rd.find, defNow(g, o), env));
       if (rd.find && rd.find.noAbil) cands = cands.filter(o => !F.hasAbilities(o.home || g, o));   // T326 (Fang-Druid Summoner)
+      if (rd.find && rd.find.nameInGy) { const nms = new Set(g.you.graveyard.map(c => String(c.def.name))); cands = cands.filter(o => nms.has(String(o.def.name))); }   // c5 (Frostpyre Arcanist): a name a card in your graveyard has
       // T326 (Evolving Door, find.sacColorsPlus): exactly the sacrificed creature's number of colors (as it is now: in the graveyard) plus N
       if (rd.find && rd.find.sacColorsPlus != null) { const so = ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor); if (!so || !so.def) { g.skip(cardName(ctx), 'search: no sacrificed creature on record'); cands = []; } else {
         const nc = o => new Set((((o.home || g).chars ? (o.home || g).chars(o).colors : null) || o.def.colors || [])).size, want = nc(so) + rd.find.sacColorsPlus; cands = cands.filter(o => nc(o) === want); } }
@@ -13616,8 +13632,9 @@ const OPS = {
         else { if (!playerLegal(g, p, ctx.src)) return false; sh.toPl = p.self ? g : p.opp.game; if (!sh.toPl) return false; }
       } else {
         const fitsT = o => { const h = o.home || g; return (what === 'permanent' || (what === 'creature' ? h.isCreature(o) : h.chars(o).types.has(what))) && pvAdj(h, o, t.adj) && !(t.other && o === ctx.src) && !(t.ctl === 'you' && h !== g) && !(t.ctl === 'opp' && h === g) && legalTarget(g, o, ctx); };
-        const [o] = chosen(g, keyOf(), ctx, () => { const all = g.bf.concat(g.foreignBf()).filter(fitsT), own = all.filter(x => (x.home || g) === g); return g.isHuman ? g.pilot.chooseCreatures(g, all, 1, 'protect', ctx).slice(0, 1) : (own.length ? g.pilot.chooseCreatures(g, own, 1, 'protect', ctx) : all).slice(0, 1); });
-        if (!ctx.announcing) { if (!o || o.zone !== 'battlefield') return false; sh.toObj = o; }
+        const nT = t.nMax || 1;   // (c5 Redeem: "up to two target creatures", one shield each below)
+        const os = chosen(g, keyOf(), ctx, () => { const all = g.bf.concat(g.foreignBf()).filter(fitsT), own = all.filter(x => (x.home || g) === g); return g.isHuman ? g.pilot.chooseCreatures(g, all, nT, 'protect', ctx).slice(0, nT) : (own.length ? g.pilot.chooseCreatures(g, own, nT, 'protect', ctx) : all).slice(0, nT); }), o = os[0];
+        if (!ctx.announcing) { if (!o || o.zone !== 'battlefield') return false; sh.toObj = o; if (nT > 1) sh.toObjs = os.filter(x => x && x.zone === 'battlefield' && legalTarget(g, x, ctx)); }
       }
     } else if (t.k === 'that') { if (!ctx.announcing) { const o = that(); if (o) sh.toObj = o; else if (ctx.tpLast && (ctx.tpLast.self || ctx.tpLast.opp)) sh.toPl = ctx.tpLast.self ? g : ctx.tpLast.opp.game; else return false; } }
     else if (t.k === 'self') sh.toObj = ctx.src;
@@ -13710,14 +13727,14 @@ const OPS = {
         p = g.pilot.chooseAnyTarget ? g.pilot.chooseAnyTarget(g, ctx, { n: null, text: '', playersOnly: false, who: 'any', filter: null, aim: { player: 'all', creature: !rd.then.pp, planeswalker: true } }) : null;
         if (ctx.announcing) { (ctx.pvPick = ctx.pvPick || new Map()).set(e.pvKeyAim, p || null); if (p && p.obj) notePick(p.obj, ctx); }
       }
-      if (!ctx.announcing && !p && rd.then.pp) { const op0 = (g.targetOpp && g.targetOpp()) || (g.livingOpps ? g.livingOpps()[0] : null); if (op0 && op0.game && !op0.game.eliminated) sh.aimTo = { pl: op0.game }; }   // c5 (Vengeful Archon): no chooser for a player or planeswalker: the AI's opponent
+      if (!ctx.announcing && !p && (rd.then.pp || !g.pilot.chooseAnyTarget)) { const op0 = (g.targetOpp && g.targetOpp()) || (g.livingOpps ? g.livingOpps()[0] : null); if (op0 && op0.game && !op0.game.eliminated) sh.aimTo = { pl: op0.game }; }   // c5 (Vengeful Archon): no chooser for a player or planeswalker: the AI's opponent (c5c34c, Refraction Trap: an AI with no any-target chooser too)
       if (!ctx.announcing && p) { if (p.obj) { if (legalTarget(g, p.obj, ctx)) sh.aimTo = { obj: p.obj }; } else if (playerLegal(g, p, ctx.src)) { const pl = p.self ? g : p.opp && p.opp.game; if (pl) sh.aimTo = { pl }; } }
     }
     if (ctx.announcing) return false;
     // "a source of your choice": chosen as this resolves (not a target)
     if (f.chosen) {
       const T = g.table;
-      const fitsS = o => !!o && !!o.def && (!f.unblocked || (o.zone === 'battlefield' && o.attacking && !((o.home || g).combat && (o.home || g).combat.blocked && (o.home || g).combat.blocked.has(o)))) && (!f.colours || f.colours.some(c => require('./table').colourNow(o).includes(c))) && (!f.creature || (o.zone === 'battlefield' ? (o.home || g).isCreature(o) : o.def.types.has('creature'))) && (!f.types || f.types.some(x => o.def.types.has(x))) && (!f.chosenColour || (ctx.src && ctx.src.chosenColor && require('./table').colourNow(o).includes(ctx.src.chosenColor)));
+      const fitsS = o => !!o && !!o.def && (!f.unblocked || (o.zone === 'battlefield' && o.attacking && !((o.home || g).combat && (o.home || g).combat.blocked && (o.home || g).combat.blocked.has(o)))) && (!f.colours || f.colours.some(c => require('./table').colourNow(o).includes(c))) && (!f.creature || (o.zone === 'battlefield' ? (o.home || g).isCreature(o) : o.def.types.has('creature'))) && (!f.types || f.types.some(x => o.def.types.has(x))) && (!f.kw || (o.zone === 'battlefield' && (o.home || g).hasKw(o, f.kw))) && (!f.chosenColour || (ctx.src && ctx.src.chosenColor && require('./table').colourNow(o).includes(ctx.src.chosenColor)));
       const cands = T.games.filter(h => !h.eliminated).flatMap(h => h.bf).concat(T.stack.map(it => it.obj || it.src).filter(Boolean)).filter((o, i, a) => a.indexOf(o) === i && fitsS(o));
       if (!cands.length) return false;
       sh.fromObj = g.pilot.chooseSource ? g.pilot.chooseSource(g, cands, ctx) : cands[0];
@@ -13725,6 +13742,12 @@ const OPS = {
     }
     if (rd.amount === 'x') { const n = e.n != null ? F.quantity(g, e.n, ctx, null) : null; sh.amt = n != null ? n : (ctx.x || 0); if (!(sh.amt > 0)) return false; }
     if (rd.pool) { sh.left = sh.amt != null ? sh.amt : rd.amount; if (!(sh.left > 0)) return false; }
+    if (t.k === 'target' && t.nMax > 1 && sh.toObjs) {   // c5 (Redeem): one shield for each target still legal
+      const os = sh.toObjs; delete sh.toObjs;
+      for (const o of os) PV.add(g, Object.assign({}, sh, { toObj: o }));
+      if (os.length) g.note(`    all damage to ${os.map(o => o.def.name).join(', ')} this turn is prevented`);
+      return os.length > 0;
+    }
     // "those permanents": one shield for each permanent of the earlier effect's group, as it stands on resolution
     if (t.k === 'those') {
       const those = t.aimed ? ((t.src && ctx.picked && ctx.picked.get(t.src)) || []).filter(o => o && o.def && o.zone === 'battlefield')   // T326 (Energy Arc): the targets of the effect before it
@@ -16023,6 +16046,7 @@ function exileBy(g, e, ctx, rd) {
       // (T326 batch E, Zethi: "up to X …, where X is the number of times Zethi was kicked": the effect's own counted X, not a spell's paid X)
       const xWhere = rd.nX && e.n && e.n.kind === 'variable' && !/^x$/i.test(String(e.n.formula || '').trim()) ? F.quantity(g, e.n, ctx, null) : null;
       const n = rd.anyNumber ? 99 : rd.thatMany ? Math.max(0, ctx.amount | 0) : rd.nX ? Math.max(0, xWhere != null ? xWhere : (ctx.x || 0)) : rd.n || 1, ff = Object.assign({}, f, { zone: null, controller: null, all: null }, rd.lastSub ? { rdLastSub: rd.lastSub } : {});   // (T326 rd.thatMany, Bloodthirsty Adversary: "up to that many target", the times paid; rd.lastSub: Tamiyo planeswalker, filter.js)
+      if (rd.gy === 'single' && ff.text && /\bfrom a single graveyard\b/i.test(ff.text)) ff.text = ff.text.replace(/\s*\bfrom a single graveyard\b/i, '').trim() || null;   // (c5 Gravegouger: the one-graveyard rule is below, not a card quality)
       const games = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).filter(h => rd.gy === 'you' ? h === g : rd.gy === 'opp' ? h !== g : true);
       const picks = chosen(g, e, ctx, () => {
         let cands = games.flatMap(h => h.you.graveyard.filter(c => c !== ctx.src && F.matches(h, ff, c, ctx.src, ctx.evt && ctx.evt.obj)));

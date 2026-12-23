@@ -593,6 +593,10 @@ function classify(e, rd, w0, at, def, a) {
     else if (om[1] === 'enchanted creature') rd.notHost = true; else rd.other = true;
     rest = rest.slice(0, om.index);
   }
+  // c5 (Exile into Darkness): "a creature of their choice with mana value 3 or less": the data's own mv_cmp (F.matches), the words
+  // only repeat it
+  { const mm = / with mana value (\d+) or (less|greater)$/.exec(rest);
+    if (mm && f0 && f0.mv_cmp && f0.mv_cmp.n === +mm[1] && f0.mv_cmp.op === (mm[2] === 'less' ? '<=' : '>=')) rest = rest.slice(0, mm.index); }
   if (/\b(?:at random|chosen|named|with the same|that shares?|that'?s blocking|blocking it|with flying|with power|with mana value|with toughness|that (?:was|were|is|are|attacked|dealt|entered))\b/.test(rest)) {
     // only the qualifiers filter.js reads on the data's own filter text
     if (!(f0 && f0.text && rest.includes(lc(f0.text).replace(/ (?:of their choice|of his or her choice)\b/, '').replace(/^(?:a|an) /, '')) && !qualifierUnread(f0))) return unread(w);   // (P30: Witch-king's "of their choice" is cut from rest above)

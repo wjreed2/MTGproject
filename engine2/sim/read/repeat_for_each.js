@@ -611,6 +611,10 @@ function readWords(s, e, a, kind, def) {
   // sorcery card in your graveyard": the spell's target pumped once for each (read/amount.js count; the branch gates the kick)
   if (/^(?:if this spell was kicked, )?that creature gets an additional [+-]\d+\/[+-]\d+ until end of turn for each [a-z ]+ cards? in your graveyard$/.test(s) && sub.length === 1 && sub0.op === 'pump' && e.n
     && (() => { let r = null; try { r = require('./amount').read(e.n); } catch (_) { r = null; } return !!(r && !r.unread); })()) return { form: 'count' };   // (the pump: read/pump.js thatAdd)
+  // c5c34c (Devouring Rage): "For each Spirit sacrificed this way, that creature gets an additional +3/+0 until end of turn": the
+  // spell's target pumped once for each the cost's sac_any sacrificed (read/cost.js noCut, filter.js obj.sacAnyDone)
+  if (/^for each [a-z]+ sacrificed this way, that creature gets an additional [+-]\d+\/[+-]\d+ until end of turn$/.test(s) && sub.length === 1 && sub0.op === 'pump' && e.n
+    && (() => { let r = null; try { r = require('./amount').read(e.n); } catch (_) { r = null; } return !!(r && !r.unread); })()) return { form: 'count' };
   // c5 (Rite of Ascension): "for each opponent you attacked this turn, create a tapped and attacking … token": the token once for each
   // opponent attacked (read/amount.js count 'players')
   if (/^for each opponent you attacked this turn, create an? tapped and attacking [^.]+ tokens? with haste$/.test(s) && sub.length === 1 && sub0.op === 'create_token' && e.n

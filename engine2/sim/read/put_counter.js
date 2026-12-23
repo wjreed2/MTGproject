@@ -629,6 +629,10 @@ function read(e, a, def, where, ptext, prev) {
   // files its "it" as "that creature": the creature the trigger is about (the event's object), never the source
   if (!rd.anaphor && !rd.evtIt && !String(e.text || '').trim() && e.target && e.target.object && /^that creature$/i.test(String(e.target.object.text || '').trim())
     && a && a.kind === 'triggered' && a.trigger && a.trigger.subject && !/\btarget\b/.test(aw) && /\bput an? [a-z+\/0-9-]+ counter on it\b/.test(aw)) rd.evtIt = true;
+  // c5c34c (Freyalise's Winds): "Whenever a permanent becomes tapped, put a wind counter on it.": the data files "it" as an untargeted
+  // permanent with those words: the permanent that became tapped (the event's object), never the source
+  if (!rd.anaphor && !rd.evtIt && !String(e.text || '').trim() && e.target && !e.target.n_targets && e.target.object && /^it$/i.test(String(e.target.object.text || '').trim())
+    && a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'becomes_tapped' && a.trigger.subject && !a.trigger.subject.or_self && !/\btarget\b/.test(aw) && /^whenever an? [a-z ]+ becomes tapped, put an? [a-z+\/0-9-]+ counter on it\.?$/.test(aw.trim()) && a.effects[0] === e) rd.evtIt = true;
   // T310: "Search your library for a basic land card, put it onto the battlefield … Put a +1/+1 counter on it …" (Emergent
   // Sequence): no target, the permanent the search put onto the battlefield (ctx.last), as anaphor 'returned' reads it
   if (!obj && !rd.anaphor && a && Array.isArray(a.effects) && /\bcounters? on it\b/.test(t) && !/\btarget\b/.test(t)

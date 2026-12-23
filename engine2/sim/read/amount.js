@@ -502,6 +502,7 @@ function family(s) {
   // T326 (Darigaaz, the Igniter): "the number of cards of that color revealed this way": the cards the reveal before it showed (ctx.revealedWay) of the colour chosen before it (ctx.chosenColor; filter.js ownAmount)
   if (/^the number of cards of (?:that|the chosen) colou?r revealed this way$/.test(s)) return { what: 'revealedColour', words: s, t22: true };
   if (/^the total mana value of all cards revealed this way$/.test(s)) return { what: 'among', agg: 'total', stat: 'mv', among: 'revealedWay', t22: true };
+  if (/^the greatest mana value among (?:the )?cards revealed this way$/.test(s)) return { what: 'among', agg: 'greatest', stat: 'mv', among: 'revealedWay', t22: true };   // c5c34c (Alexander, Ship's Fool): the largest of them (filter.js)
   if ((m = /^the (greatest|total) (power|toughness|mana value) among (creature )?cards put into your graveyard this way$/.exec(s))) return { what: 'among', agg: m[1], stat: STAT[m[2]], among: 'gyWay', creature: !!m[3], t22: true };
   // T22: 'the mana value of that spell' (Ovika: "whenever you cast a noncreature spell"): the cast event's spell
   if ((m = /^the (mana value|power|toughness) of that spell$/.exec(s))) return { what: 'stat', stat: STAT[m[1]], of: 'castSpell', t22: true };
@@ -674,6 +675,9 @@ function readOf(n) {
     // ctx.revealedWay etc.), never the permanents on the battlefield (counted the source itself: one Treasure for any reveal)
     // T224: "the number of creatures tapped this way" filed as types ['creature'] + text 'tapped this way' (Angel's Trumpet): the noun is the type
     { const fc = of.text && /^(?:discarded|tapped|revealed|exiled) this way$/i.test(String(of.text).trim()) && (of.types || []).length === 1 ? family(core('for each ' + of.types[0] + ' ' + String(of.text).trim().toLowerCase())) : null; if (fc) return Object.assign(fc, { words: of.text }); }
+    // c5c34c (Devouring Rage): "for each Spirit sacrificed this way" filed with of.sub ['Spirit'] after an optional "sacrifice any
+    // number of Spirits" cost: the cost's picks (filter.js ownAmount 'sacAnyWay': Game#cast obj.sacAnyDone), never the Spirits in play
+    if (/^[a-z]+ sacrificed this way$/i.test(String(of.text || '').trim()) && (of.sub || []).length === 1 && !(of.types || []).length && new RegExp('^' + String(of.sub[0]).toLowerCase() + ' ').test(String(of.text).trim().toLowerCase())) return { what: 'count', count: 'sacAnyWay', sub: String(of.sub[0]), words: of.text, t22: true };
     { const fc = of.text && /\bthis way$/i.test(String(of.text).trim()) ? family(core('for each ' + String(of.text).trim())) : null; if (fc) return Object.assign(fc, { words: of.text }); }
     // T6: 'creature that died this turn' filed as a count (Blood for the Blood God!: "{1} less for each creature that died this
     // turn"): the turn's own record (count 'turn', every player's creatures)
@@ -749,7 +753,9 @@ function readOf(n) {
     // T326: "for each card in target opponent's hand" (Gerrard Capashen), "equal to the number of cards in target player's hand"
     // (Tibalt, the Fiend-Blooded) filed as a count of hand cards with those words: the player is a target (effects.js handCountKey),
     // its hand counted by filter.js quantity0 (n.target)
-    if (String(of.zone || '').toLowerCase() === 'hand' && !(of.types || []).length && /^(?:cards? in )?target (?:opponent|player)'s hand$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'tpHand', zone: 'hand', words: of.text };
+    if (String(of.zone || '').toLowerCase() === 'hand' && !(of.types || []).length && /^(?:(?:each )?cards? in )?target (?:opponent|player)'s hand$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'tpHand', zone: 'hand', words: of.text };
+    // c5c34c (Descendant of Masumaro): "for each card in your hand" filed as a count of hand cards with those words: your hand's size
+    if (String(of.zone || '').toLowerCase() === 'hand' && of.controller === 'you' && !(of.types || []).length && /^(?:each )?cards? in your hand$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'pp', zone: 'hand', who: 'you', cardType: null, words: of.text, t22: true };
     const RF = require('./filter'), q = of.text ? RF.read(of) : null;
     const out = { what: 'count', count: of.zone && of.zone !== 'battlefield' ? 'cards' : 'permanents', zone: of.zone || 'battlefield', whose: of.controller || (of.all ? 'each' : 'you'), words: of.text || (of.types || []).join(' ') };
     if (q && q.unread) out.unread = of.text;

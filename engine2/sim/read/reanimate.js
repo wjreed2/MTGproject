@@ -59,7 +59,7 @@ function clausesOf(at) {
   for (let s of sents) {
     s = s.replace(/^[ivx]+(?:, [ivx]+)* — /, '').replace(/^[+−-]?\d+: /, '').replace(/^[a-z' .-]+ — /, '').trim();
     if (/^[^"]*?:\s/.test(s)) s = s.replace(/^[^"]*?:\s+/, '');
-    if (!RETURN_VERB.test(s) || !/\b(?:graveyard|battlefield|hand|library|exiled)\b/.test(s)) continue;
+    if (!RETURN_VERB.test(s) || !/\b(?:graveyards?|battlefield|hands?|library|exiled)\b/.test(s)) continue;
     // T326 (Helm of Obedience): a passive "until a creature card or X cards have been put into their graveyard this way" names
     // no return: the sentence is a mill's
     if (!RETURN_VERB.test(s.replace(/\b(?:have|has|had) been put into\b|\b(?:were|was) put into\b/g, ''))) continue;

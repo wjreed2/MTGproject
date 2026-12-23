@@ -356,6 +356,9 @@ function classify(e, rd, w0, at, def, a) {
   { const SW = { each_opponent: 'each opponent', target_opponent: 'target opponent', each_player: 'each player', target_player: 'target player' };
     const pm = SW[who0] && !e.text && /^(?:each opponent|target opponent|each player|target player)\b[^,]*? unless (?:that player|they) [a-z ,']*?\bor discards? (a|an|one|two|three) cards?$/.exec(w);
     if (pm) { w = SW[who0] + ' discards ' + pm[1] + (pm[1] === 'a' || pm[1] === 'an' || pm[1] === 'one' ? ' card' : ' cards'); rd.punisher = true; } }
+  // c5c34c (Wand of Ith): "the player discards it unless they pay life equal to its mana value": the card the reveal before it showed
+  // (form 'it'), the life its mana value (effects.js discard unless.lifeMv; 0 life may be paid, 119.4)
+  { const lm = /^(?:the|that) player discards it unless (?:they|that player) pays? life equal to its mana value$/.exec(w); if (lm) { rd.unless = { lifeMv: true }; w = 'that player discards it'; } }
   // ---- "unless …" (the discarding player decides)
   { const um = / unless (?:they|you|that player) (?:discards? (an|a|one) ([a-z ,-]+?) card|pays? (\d+) life|pays? ((?:\{[^}]+\})+))$/.exec(w)
       || (cond && /^unless (?:they|you|that player) (?:discards? (an|a|one) ([a-z ,-]+?) card|pays? (\d+) life|pays? ((?:\{[^}]+\})+))$/.exec(cond));

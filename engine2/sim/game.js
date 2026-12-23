@@ -641,8 +641,8 @@ class Game {
     if (obj.mods && obj.mods.filter(m => m.sw).length % 2) { const p0 = ch.power; ch.power = ch.toughness; ch.toughness = p0; ch.sw = true; }
     const lostW = [];   // T49: walks lost (read/keyword.js dropLostWalks: the data's umbrella 'landwalk')
     if (obj.mods) for (const m of obj.mods) if (m.loseKw && !(m.whileAtt && !(m.whileAtt.zone === 'battlefield' && m.whileAtt.attachedTo === obj))) for (const k of m.loseKw) {   // (T326 Earthbind m.whileAtt: while that Aura is on it)
-      ch.keywords.delete(k); lostW.push(k); if (k === 'protection') ch.noProt = true; }      // Shadowspear: lost after every gain (T18: protection, table.js protTexts)
-    for (const k of [...ch.keywords]) if (/^lose:/.test(k)) { ch.keywords.delete(k); ch.keywords.delete(k.slice(5)); lostW.push(k.slice(5)); if (k === 'lose:protection') ch.noProt = true; }      // P54d: a static's 'loses flying' (read/restriction.js lose:<kw>)
+      ch.keywords.delete(k); lostW.push(k); if (k === 'protection') ch.noProt = true; if (/^protection from [a-z]+$/.test(k)) (ch.noProtFrom = ch.noProtFrom || []).push(k.slice(16)); }   // (c5 Cephalid Snitch: one colour's protection lost, table.js protTexts)      // Shadowspear: lost after every gain (T18: protection, table.js protTexts)
+    for (const k of [...ch.keywords]) if (/^lose:/.test(k)) { ch.keywords.delete(k); ch.keywords.delete(k.slice(5)); lostW.push(k.slice(5)); if (k === 'lose:protection') ch.noProt = true; if (/^lose:protection from [a-z]+$/.test(k)) (ch.noProtFrom = ch.noProtFrom || []).push(k.slice(21)); }      // P54d: a static's 'loses flying' (read/restriction.js lose:<kw>)
     RKW.dropLostWalks(obj.def, ch, lostW.filter(k => /walk$/.test(k)));
     for (const ce of this.continuous()) if (ce.e.op === 'lose_gain' && ch.keywords.has(ce.e.lose) && F.matches(this, ce.filter, obj, ce.src, null, { basePT: true })) { ch.keywords.delete(ce.e.lose); ch.keywords.add(ce.e.gain); }
     // Archetype of Aggression (an opponent's): "Creatures your opponents control lose trample and can't have or gain trample."
@@ -6037,7 +6037,7 @@ class Game {
     if (late && !native && (def.statics || []).some(r => ((r.a && r.a.effects) || []).some(e => e.rd && e.rd.form === 'self_flash' && e.rd.sacLate))) obj.sacAtCleanup = now;
     this.castKinds = this.castKinds || {};
     for (const k of ['spell', def.isCreature ? 'creature' : 'noncreature'].concat([...def.types])) this.castKinds[k + ':' + now] = true;
-    for (const c of def.colors || []) this.castKinds['colour:' + c + ':' + now] = true;      // "if an opponent has cast a blue or black spell this turn" (filter.condition)
+    for (const c of def.colors || []) { this.castKinds['colour:' + c + ':' + now] = true; for (const t of def.types) this.castKinds['colour:' + c + ':' + t + ':' + now] = true; }   // (c5c34c, Refraction Trap: of a colour and a type)      // "if an opponent has cast a blue or black spell this turn" (filter.condition)
   }
   /** Cleanup step: a permanent cast "any time a sorcery couldn't have been cast" with its own flash is sacrificed (Necromancy). */
   sacLateFlash() {
@@ -11502,6 +11502,9 @@ class Game {
         if (((o.counters || {})[k] || 0) > 0) { this.addCounter(o, k, -1); this.note(`    ${o.def.name}: removes a ${k} counter to untap (${a.def.name})`); }
         else { payHeld.add(o); this.note(`    ${o.def.name} stays tapped: no ${k} counter to remove (${a.def.name})`); } }
     }
+    // c5c34c (Freyalise's Winds, read/restriction.js windUntap): a permanent with a counter of that kind loses them all instead of untapping
+    { const winds = [...new Set((this.table ? this.table.games : [this]).flatMap(h => h.bf).filter(a => !a.neutered && !a.faceDown && !a.phasedOut && RS.rdr(a.def).windUntap).map(a => RS.rdr(a.def).windUntap))];
+      if (winds.length) for (const o of this.bf) if (o.tapped && !o.frozen && !held0(o) && !kept.has(o) && !capHeld.has(o) && !payHeld.has(o)) { const k = winds.find(x => ((o.counters || {})[x] || 0) > 0); if (!k) continue; this.addCounter(o, k, -o.counters[k]); payHeld.add(o); this.note(`    ${o.def.name}: all ${k} counters removed instead of untapping`); } }
     const held = o => held0(o) || kept.has(o) || capHeld.has(o) || payHeld.has(o);
     const was = this.bf.filter(o => o.tapped && !o.frozen && !held(o));
     for (const o of this.bf) { if (o.frozen) { o.frozen = typeof o.frozen === 'number' && o.frozen > 1 ? o.frozen - 1 : false; o.exerted = false; } else if (!(o.tapped && held(o))) o.tapped = false; o.sick = false; }   // (T291: a number = untap steps left, "next two untap steps")

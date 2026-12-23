@@ -182,6 +182,9 @@ function walkAbility(effs, text, a, def, where) {
   // e2 (Avacyn, the Purifier): "When this creature transforms into Avacyn, the Purifier, it deals …": a face name with a comma
   // is one word for the head split ("~")
   for (const nm of String((def && def.name) || '').split(' // ')) if (nm.includes(',') && String(text || '').includes(nm + ', ')) text = String(text).split(nm + ', ').join('~, ');
+  // c5 (Lava Storm): "~ deals 2 damage to each attacking creature or ~ deals 2 damage to each blocking creature": two modes
+  // (read/modal.js choice), one clause each
+  if (/ deals \d+ damage to each attacking creature or [a-z' ,~-]+ deals \d+ damage to each blocking creature\.?$/i.test(String(text || ''))) text = String(text).replace(/(damage to each attacking creature) or /i, '$1. ');
   const bodyText = body(text || '', where), cl = clauses(bodyText), used = new Set();
   // effects with words of their own claim the clause those words are in; the rest take the remaining clauses in order
   let lastCl = null;
@@ -774,7 +777,7 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   const ref0 = playerRef(' ' + toW, hd), randOpp = ref0 === 'evt' && /\bchoose an opponent at random\b/.test(own + ' ' + W) && !/\btarget\b/.test(own + ' ' + W);
   // T326: "deals 5 damage to target opponent chosen at random from among your opponents" (Explosion of Riches): one living opponent
   // picked by the game's rng as it resolves (effects.js dmgPlayerRef 'random_opp'; a repeat asks afresh each time)
-  const randTgt = /^\s*to target opponent chosen at random from among your opponents\.?$/.test(toW);
+  const randTgt = /^\s*to target opponent chosen at random from among your opponents\.?$/.test(toW) || /^\s*to a random opponent(?:, where x is [^.]+)?\.?$/.test(toW);   // (c5c34c, Alexander, Ship's Fool: "to a random opponent")
   const ref = randOpp || randTgt ? 'random_opp' : ref0;
   if (randOpp && /\bto that player or a planeswalker that player controls\.?$/.test(toW)) rd.orWalker = true;
   // T326 (Curse of the Pierced Heart): the same choice for "that player" of a trigger (the enchanted / event's player): the player

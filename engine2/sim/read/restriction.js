@@ -698,7 +698,7 @@ const NO_REGEN = /^(?:it|they|that creature|those creatures|the destroyed creatu
 const NO_REGEN_TURN = /^(?:it|that creature|this creature|target creature|those creatures|a creature dealt damage this way|the creature dealt damage)? ?can'?t be regenerated this turn\b/i;
 const noRegenIn = t => /\b(?:it|they|that creature|those creatures) can'?t be regenerated\b/i.test(String(t || ''));
 const untapsNot = t => /doesn'?t untap|don'?t untap/i.test(String(t || ''));
-const LOSE_KW = '(banding and all "bands with other" abilities|hexproof|indestructible|flying|trample|shroud|vigilance|reach|lifelink|deathtouch|menace|first strike|double strike|haste|defender|ward|shadow|flanking|infect|protection|all landwalk abilities|(?:swamp|island|forest|mountain|plains|desert)walk)';   // T49: landwalks (Hammerheim's 'all landwalk abilities': every walk, read/keyword.js WALKS)   // T18: protection (every 'protection from'; table.js protTexts honours ch.noProt)
+const LOSE_KW = '(banding and all "bands with other" abilities|hexproof|indestructible|flying|trample|shroud|vigilance|reach|lifelink|deathtouch|menace|first strike|double strike|haste|defender|ward|shadow|flanking|infect|protection from (?:white|blue|black|red|green)|protection|all landwalk abilities|(?:swamp|island|forest|mountain|plains|desert)walk)';   // T49: landwalks (Hammerheim's 'all landwalk abilities': every walk, read/keyword.js WALKS)   // T18: protection (every 'protection from'; table.js protTexts honours ch.noProt)
 // P54d: 'loses' too (one creature: "That creature loses flying until end of turn", "This creature gets -2/+2 and loses flying")
 // T18: "... and can't have hexproof or shroud" (Arcane Lighthouse) after the loss: the same keywords, already kept off after every gain
 // until the loss ends (Game#chars mods loseKw), so it is the loss itself (loseKws checks the second list is within the first).
@@ -1644,6 +1644,8 @@ function printed(def) {
     untapEnchanted: !hasK('cant_untap') && /enchanted (?:creature|permanent|artifact|land) (?:[^.\n]*? and )?doesn'?t untap during its controller'?s untap step/i.test(text),
     // T326 (Bewitching Leechcraft): the enchanted creature untaps in its controller's untap step only by removing a counter of that kind (Game#untapStep)
     untapPayEnch: ((/enchanted creature has "if this creature would untap during your untap step, remove an? ([+-]\d+\/[+-]\d+) counter from it instead\. if you do, untap it\.?"/i.exec(text) || [])[1]) || undefined,   // (undefined when absent: no new field on every card)
+    // c5c34c (Freyalise's Winds): a permanent with a counter of that kind loses them all in its untap step instead of untapping (Game#untapStep)
+    windUntap: ((/if a permanent with an? ([a-z]+) counter on it would untap during its controller'?s untap step, remove all \1 counters from it instead/i.exec(text) || [])[1]) || undefined,
     vow: /enchanted creature [^.]*can'?t attack you\b/i.test(text),
     // T33: Assault Suit, "Equipped creature … can't attack you or planeswalkers you control" (Game#mayAttackAt: the Equipment's controller)
     vowEquip: /(?:^|\n)equipped creature [^.]*can'?t attack you\b/i.test(text) || undefined,
@@ -1952,6 +1954,7 @@ const QUAL_WORD = [
   [/^non-([a-z]+) creatures$/, m => ({ nonSub: subOf(m[1]) || NaN })],   // (T194: any subtype: "non-Spirit creatures", Hei Bai's token)
   [/^creature tokens$|^tokens$/, () => ({ token: true })],
   [/^legendary creatures$/, () => ({ legendary: true })],
+  [/^enchanted creatures$/, () => ({ enchanted: true })],   // c5 (Temple Thief): an Aura attached to it (fitsSpec)
   [/^(artifact|enchantment) creatures$/, m => ({ type: m[1] })],
   [/^(white|blue|black|red|green) creatures$/, m => ({ colour: COLW[m[1]] })],
   [/^(white|blue|black|red|green) creatures with power (\w+) or greater$/, m => ({ all: [{ colour: COLW[m[1]] }, { power: ['>=', numW(m[2])] }] })],
@@ -2221,6 +2224,7 @@ function fitsSpec(spec, g, o, vg, vs, by) {
     if (q.chosenColour) return !!(by && by.src && by.src.chosenColor) && (o.def.colors || []).includes(by.src.chosenColor);
     if (q.named) return g.isCreature(o) && lc(String(o.def.name || '').split(' // ')[0]) === q.named;   // T99
     if (q.ctlSrc) return !!(by && by.s) && (o.home || g) === by.s;   // T326 (Spectral Grasp)
+    if (q.enchanted) return (g.table ? g.table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && x.zone === 'battlefield' && x.def.isAura));   // c5 (Temple Thief)
     if (q.enchMine) return !!(by && by.s) && by.s.bf.some(x => x.attachedTo === o && x.def.isAura);
     if (q.kw) return ch.keywords.has(q.kw);
     if (q.colour) return (o.def.colors || []).includes(q.colour);
@@ -2272,7 +2276,7 @@ function otherCard(r, def) {
   if (require('./destroy').riderAbility(r, def)) return { form: 'by', by: 'destroy' };   // T129: the destroy's "can't be regenerated" rider
   if ((def && def.alternative || []).some(ac => lc(ac.text).trim().replace(/\.$/, '') === lc(text).trim().replace(/\.$/, ''))) return { form: 'by', by: 'cost' };
   // c5 (Sivvi's Ruse): the alternative cost's words without its condition ("If …" kept apart): the two together are this line
-  if ((def && def.alternative || []).some(ac => ac && ac.condition && ac.condition.text && (lc(ac.condition.text).trim() + ', ' + lc(ac.text).trim()).replace(/\.$/, '') === lc(text).trim().replace(/\.$/, ''))) return { form: 'by', by: 'cost' };
+  if (!/\bbegin the game with it on the battlefield\b/.test(t) && (def && def.alternative || []).some(ac => ac && ac.condition && ac.condition.text && (lc(ac.condition.text).trim() + ', ' + lc(ac.text).trim()).replace(/\.$/, '') === lc(text).trim().replace(/\.$/, ''))) return { form: 'by', by: 'cost' };   // (a Leyline's opening-hand line: the replacement's, below)
   // A keyword line ("Trample", "Madness {1}", "Escape—{3}{W}{W}, …", "Split second"): the keyword's own part.
   { const kws = def && def.keywords && def.keywords.keys ? [...def.keywords.keys()].map(k => lc(k)) : [];
     const head = /^([a-z][a-z' -]*?)(?:\s*(?:—|-)\s*|\s+\{|\s+\d|$)/.exec(t);

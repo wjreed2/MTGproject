@@ -113,6 +113,11 @@ function classify(e, rd, w0, at, a, def) {
   // this creature enters with a +1/+1 counter on it.": a choice made as it enters (614.12, read/replacement.js enters_with; Game#_entered),
   // never the entering creature itself (it is not on the battlefield yet: effects.js bounce rd.asEnters)
   if (a && a.kind === 'replacement' && /^as (?:~|this [a-z]+) enters, you may return an? (?:nonland )?permanent you control to its owner'?s hand$/.test(w)) { w = w.replace(/^as (?:~|this [a-z]+) enters, /, ''); rd.asEnters = true; }
+  // c5 (Aether Burst): "return up to X target creatures to their owners' hands, where X is one plus the number of cards named ~ in
+  // all graveyards as you cast this spell": the number of targets, counted as they are chosen (601.2c: as it is cast; the removal
+  // path's xr.nX, as read/destroy.js)
+  { const mx = /^(return up to x target [^,]+), where x is ((?:one plus )?the number of cards named [a-z' ,-]+? in all graveyards)( as you cast this spell)?$/.exec(w);
+    if (mx && e.n && e.n.kind === 'x' && e.target && e.target.up_to) { const AM = require('./amount').read({ kind: 'variable', formula: mx[2] }); if (AM && !AM.unread) { rd.nX = mx[2]; w = mx[1]; } } }
   rd.may = /^(?:you may )(?:return|put)\b/.test(w);
   rd.upTo = !!(e.target && e.target.up_to) || /\bup to (?:\w+|x) (?:other )?target\b|\bany number of (?:other )?target\b/.test(w);
   rd.anyNumber = /\bany number of (?:other )?target\b/.test(w);

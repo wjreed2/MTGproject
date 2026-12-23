@@ -123,6 +123,7 @@ function qualOf(q, find) {
   // e2 (Sovereigns of Lost Alara): "an Aura card that could enchant that creature": one the trigger's creature could wear (effects.js find.enchantEvt)
   if (eat(/\s+that could enchant that creature$/)) find.enchantEvt = true;
   if (eat(/\s+with no abilities$/)) find.noAbil = true;
+  if (eat(/\s+with the same name as a card in your graveyard$/)) find.nameInGy = true;   // c5 (Frostpyre Arcanist): effects.js search
   if ((m = eat(/\s+that'?s exactly (two|three|four|five) colou?rs$/))) find.nColors = ({ two: 2, three: 3, four: 4, five: 5 })[m[1]];   // T326 (Guildpact Paragon): fits nColors   // T326 (Fang-Druid Summoner): filter.js hasAbilities (effects.js find.noAbil)
   // T326 (Evolving Door): "count the colors of the sacrificed creature, then search your library for a creature card that's exactly
   // that many colors plus one": its color count, the sacrificed one's plus N (effects.js find.sacColorsPlus)

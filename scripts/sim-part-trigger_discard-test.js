@@ -58,12 +58,12 @@ function cycle(G, ob) {
   G.activateFromHand(ob, rec, info);
 }
 
-console.log('reader: every discard trigger of the fixture cards is read (Shipwreck Sifters: tail)');
+console.log('reader: every discard trigger of the fixture cards is read (Shipwreck Sifters: read since c5c34c, "a Spirit card or a card with disturb")');
 {
   const deck = sim.loadDeck({ name: 'x', commander: 'Grizzly Bears', cards: fx.map(c => Object.assign({}, c, { qty: 1 })) });
   const un = [];
   for (const d of deck.unique) for (const dd of [d, d.backDef].filter(Boolean)) for (const r of dd.triggers) if (TD.EVENTS.has(r.a.trigger.event) && !r.keyword) { const rd = TD.read(r, dd); if (rd.unread) un.push(d.name); }
-  check('only Shipwreck Sifters ("a Spirit card or a card with disturb") is unread', un.join() === 'Shipwreck Sifters', un);
+  check('none unread (Shipwreck Sifters: "a Spirit card or a card with disturb" read)', un.length === 0, un);
 }
 console.log('rows');
 for (const r of T.rows) {

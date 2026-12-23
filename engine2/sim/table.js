@@ -130,6 +130,7 @@ function protTexts(g, obj, opts) {
   for (const a of g.bf) if (a.attachedTo === obj && !(keepersOut && keeps(a))) for (const line of String(a.def.text || '').split('\n')) if (/^(equipped|enchanted) creature/i.test(line)) texts.push(a.chosenColor ? line.replace(/the chosen colou?r/i, COLOUR_NAME[a.chosenColor]) : line);
   const h = obj.home || g;
   if (obj.zone === 'battlefield' && h.chars) { const ch = h.chars(obj); for (let i = 0; i < (ch.prot || []).length; i++) if (!(keepersOut && ch.protSrc && ch.protSrc[i] && keeps(ch.protSrc[i]))) texts.push('protection ' + ch.prot[i]); }   // granted (static or until end of turn)
+  if (obj.zone === 'battlefield' && h.chars) { const nf = h.chars(obj).noProtFrom; if (nf && nf.length) return texts.filter(t => !nf.some(c => new RegExp('\\bprotection from ' + c + '\\s*\\.?$', 'i').test(String(t).trim()))); }   // c5 (Cephalid Snitch): loses protection from one colour (Game#chars noProtFrom)
   return texts;
 }
 // The table-wide rules a permanent's printed words set are read once by engine2/sim/read/restriction.js (def.rdr.locks).

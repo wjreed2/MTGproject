@@ -393,7 +393,7 @@ function counterCost(spec, selfName) {
   if (s === 'x counters') return { x: true, kind: 'any', n: 0 };
   if ((m = /^x (\+1\/\+1|-1\/-1|[a-z]+) counters?$/.exec(s))) return { x: true, kind: m[1], n: 0 };
   if ((m = /^all (\+1\/\+1|-1\/-1|[a-z]+) counters?$/.exec(s))) return { all: true, kind: m[1], n: 0 };
-  m = new RegExp('^(?:' + N + ' )?(?:(\\+1\\/\\+1|-1\\/-1|[a-z]+) )?counters?$').exec(s) || new RegExp('^(?:' + N + ' )?(\\+1\\/\\+1|-1\\/-1|[a-z]+)$').exec(s);
+  m = new RegExp('^(?:' + N + ' )?(?:([+-]\\d+\\/[+-]\\d+|[a-z]+) )?counters?$').exec(s) || new RegExp('^(?:' + N + ' )?([+-]\\d+\\/[+-]\\d+|[a-z]+)$').exec(s);   // (c5 Balduvian Hydra: any P/T counter kind, "+1/+0")
   if (!m) return { unread: 'remove ' + s };
   const n = m[1] ? num(m[1]) : 1;
   if (!n || n === 'x') return { unread: 'remove ' + s };
@@ -569,7 +569,7 @@ function readWith(a, line, selfName) {
   // T319: the data files the counter kind alone ("storage") where the printed cost says how many ("{1}, Remove X storage counters
   // from this land:", Fungal Reaches): the printed cost's own words, when they name that kind, are the counter cost
   let rcSpec = c.remove_counter;
-  if (rcSpec && /^(?:\+1\/\+1|-1\/-1|[a-z]+)$/i.test(String(rcSpec).trim())) {
+  if (rcSpec && /^(?:[+-]\d+\/[+-]\d+|[a-z]+)$/i.test(String(rcSpec).trim())) {   // (c5 Balduvian Hydra: any P/T counter, "+1/+0")
     const head = String(line || a.text || '').replace(/^[^—:]{1,40} — /, '').split(':')[0].toLowerCase(), kd = String(rcSpec).trim().toLowerCase();
     const wm = /(?:^|,\s*)remove ((?:x|any number of|all|an?|one|two|three|four|five|six|seven|eight|nine|ten) (\S+) counters? from (?:it|this [a-z]+|~))(?=,|$)/.exec(head);
     if (wm && wm[2] === kd) rcSpec = wm[1];
