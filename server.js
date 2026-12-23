@@ -13702,7 +13702,7 @@ async function start() {
       startPriceCronOnce();
       startFingerprintCronOnce();
       await loadFingerprintIndex();
-      // the house opponents' whole deck checks, once per engine revision (cached in the DB), before anyone asks for a table
+      // the house opponents read once (the static pass only, no games), before anyone asks for a table
       if (process.env.TABLETOP_URL && process.env.PLAYTEST_SECRET) {
         const t0 = Date.now();
         require('./lib/playtest/decks').housePoolSnapshots(db())

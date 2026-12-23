@@ -999,14 +999,14 @@ setInterval(() => {}, 1000);
     r = await post({ deckId: 'd-own', opponents: 2, bracket: 4 }, 7);
     check('…the Game Changer list unavailable: the game still starts (no list handed on)', r.status === 200 && r.body.opponents.length === 2 && chose[chose.length - 1].gameChangers === null, r.body);
     gcFail = false;
-    // the deck check: every card the engine can play, or the start is refused with each card and why
-    check('start: the deck is checked before the table (the person\'s own deck, by its id and list)', checked.some(c => c.accountId === 7 && c.deck.id === 'd-own' && !!c.snap) && !checked.some(c => c.deck.id === 'd-nocmd'));
+    // the deck check is on request only (the deck menu): a start never runs it, and never refuses a deck for its cards
+    check('start: no deck check is run to start a table', checked.length === 0, checked.length);
     deckCheck = { ok: false, cached: false, ms: 5, problems: [{ card: 'Nonesuch', reasons: ['no card data yet'] }, { card: 'Frobnicator', reasons: ["the engine can't yet do: When this creature enters, frobnicate target creature."] }] };
     const before = started.length;
     r = await post({ deckId: 'd-own' }, 7);
-    check('start: a card the engine cannot play → 422, every card listed with its reason, no table made', r.status === 422 && r.body.reason === 'cards' && r.body.problems.length === 2 && r.body.problems[1].reasons[0].includes('frobnicate') && /Nonesuch/.test(r.body.error) && started.length === before, r.body);
+    check('start: a deck the check would refuse still starts (a table is made, no "cards" refusal)', r.status === 200 && r.body.reason === undefined && started.length === before + 1 && checked.length === 0, r.body);
     const ck = await fetch(base + '/check', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-account': '7' }, body: JSON.stringify({ deckId: 'd-own', force: true }) }).then(x => x.json());
-    check('check (the deck menu): the same list, without starting a table; force is passed on', ck.ok === false && ck.problems.length === 2 && checked[checked.length - 1].force === true && started.length === before, ck);
+    check('check (the deck menu): the same list, without starting a table; force is passed on', ck.ok === false && ck.problems.length === 2 && checked[checked.length - 1].force === true && started.length === before + 1, ck);
     deckCheck = { ok: true, problems: [], cached: true, ms: 1 };
     // the judged pool: fewer approved opponents than asked → fewer AI seats, said; none → refused
     poolSize = 1;

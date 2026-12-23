@@ -61,8 +61,12 @@ The tabletop side is documented in `docs/playtest-bots.md` there.
 2. **Checks** (`POST /api/playtest/start`, signed-in owner only, 6 a minute):
    - the deck must be the caller's own (404 otherwise; another user's decks are never loaded);
    - Commander format, a commander set and known to the catalogue, a full deck of 100 cards (422 with a plain reason);
-   - **the deck check** (`lib/playtest/deck-check.js`): the rules engine must be able to process every card. A card
-     blocks the start when the catalogue does not know it, it has no semantics ("no card data yet"), or the engine
+   - **no deck check** (Will, 23 Dec: the cards are verified by the card lock, so any deck may play). A start never
+     runs `lib/playtest/deck-check.js` and never answers 422 `reason: 'cards'`; neither is a house deck or the
+     person's other decks checked to be an opponent. The check is on request only, from the deck menu (**Check for
+     Playtest vs AI**, `POST /api/playtest/check`), and its result is advice: "N cards may not play right", and the
+     table can still start. What follows describes that check. A card
+     is raised when the catalogue does not know it, it has no semantics ("no card data yet"), or the engine
      skips or cannot resolve any of its text ("the engine can't yet do: <the card's own sentence, verbatim>"). Three
      passes: a static one (everything `Game#audit` records for the card, and every effect op nothing in
      `engine2/sim/effects.js` reads); the **per-card pass** (`lib/playtest/card-pass.js`): every distinct card but the
@@ -102,14 +106,14 @@ The tabletop side is documented in `docs/playtest-bots.md` there.
 3. **Opponents.** Before the table is made, the deck menu asks how many AI opponents (1, 2 or 3; default 3) and of
    which bracket (Any, or 1–4; default Any), remembered in that browser. They are drawn at random from one pool: the
    same user's other Commander decks that are **judged** — a `playtest_deck_checks` row with `judged_at` set and
-   `list_hash` equal to the deck's current list hash, so editing a deck un-judges it — and pass the deck check (up to
+   `list_hash` equal to the deck's current list hash, so editing a deck un-judges it — (up to
    12) and the **judged** house pool: a house deck sits at a table only with an entry with a `judged` date in
    `engine2/fixtures/judged-decks.json` (`{ "version": 1, "decks": { "<fixture basename>": { "swept", "judged",
-   "round" } } }`, kept outside `engine2/fixtures/decks/`, which is read as decks) and the same whole deck check as a
-   person's deck (static, per-card pass, sweep; against every house deck the static pass reads), stored in
-   `playtest_deck_checks` under account 0 (`deck_id` `house:<basename>`) by list hash and engine revision, so it runs
-   once per engine change, warmed in the background as the server starts. The committed sim fixtures stand in only
-   when the DB gives no house deck at all, never for decks the check refused. Never is a
+   "round" } } }`, kept outside `engine2/fixtures/decks/`, which is read as decks) that the static pass reads (no games are played to
+   seat one: until 23 Dec each also needed the whole deck check, 91 decks at minutes each on the server's own thread
+   after every engine change, which froze a starting server for hours). The pool is read in the background as the
+   server starts. The committed sim fixtures stand in only
+   when the DB gives no house deck at all. Never is a
    seat filled with an un-judged deck: with fewer approved decks than asked for, the table has fewer AI players and the
    reply says so (`note`); with none, the start is refused ("No opponent decks have been checked and approved …",
    503 `reason: 'pool'`). The setup dialog shows how many approved opponents there are (`GET /api/playtest/pool`). The
@@ -380,7 +384,7 @@ Tests: `scripts/playtest-lock-test.js` (no database).
   (turn, priority, choose, yes/no, pay, X, modes, mulligan, attackers, blocks, manual / fix) and its answer; stops and
   "pass until end of turn"; pacing, pause and step; reconnect with the resume token; 4410 ends it;
 - the endpoints: signed out, someone else's deck, not Commander, no commander, link off, the cap, the tabletop failing
-  (502, the server stays up), the feature off; a deck the engine cannot play (422, every card listed, no table); the
+  (502, the server stays up), the feature off; a deck the check would refuse still starts (no check is run); the
   deck menu's check; fewer approved opponents (fewer AI seats, said) and none (refused); the pool count;
 
 `node scripts/playtest-deck-check-test.js` (in `npm test`): the list hash; a card with no semantics and an unknown card

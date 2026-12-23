@@ -52,7 +52,7 @@ async function _ptaPool(deckId) {
   } catch (_) { return null; }
 }
 
-/** The cards the engine cannot play yet, card by card (escaped), for a modal body. */
+/** The cards the deck check raised, card by card (escaped), for a modal body. Advisory: no deck is refused for them. */
 function _ptaProblemsBody(problems, lead) {
   const list = (problems || []).map(p => `<li class="pta-problem"><div class="pta-problem-card">${escapeHtml(p.card)}</div><ul class="pta-problem-reasons">${(p.reasons || []).map(r => `<li>${escapeHtml(r)}</li>`).join('')}</ul></li>`).join('');
   return `<div class="pta-problems"><p class="pta-setup-note">${escapeHtml(lead)}</p><ul class="pta-problem-list">${list}</ul></div>`;
@@ -60,8 +60,8 @@ function _ptaProblemsBody(problems, lead) {
 function _ptaShowProblems(problems) {
   const n = (problems || []).length;
   return showConfirmModal({
-    title: 'This deck cannot be playtested yet',
-    body: _ptaProblemsBody(problems, `The rules engine cannot play ${n === 1 ? 'this card' : `these ${n} cards`} yet, so a table cannot start with this deck. They have been noted for fixing.`),
+    title: n === 1 ? 'One card may not play right' : `${n} cards may not play right`,
+    body: _ptaProblemsBody(problems, `The deck check did not see ${n === 1 ? 'this card' : 'these cards'} work. You can still start a table with this deck. ${n === 1 ? 'It has' : 'They have'} been noted for fixing.`),
     okLabel: 'OK', cancelLabel: 'Close',
   });
 }

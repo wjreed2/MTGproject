@@ -193,10 +193,12 @@ function fakeDb(o) {
     const db2 = fakeDb({ checks, decks: { own1: ownList } });
     let picks = (await D.chooseOpponents(db2, 9, 'mine', human, 3, { count: 3 })).map(x => x.commander);
     check('an own deck edited after it was judged is not picked', !picks.includes(sythis.commander) && picks.length === 1, picks);
-    // judged for this very list, but the engine cannot play one of its cards → still not picked
+    // judged for this very list, but with cards the catalogue here does not know (opponentOk) → still not picked;
+    // the deck check itself is never run to seat an opponent (the insert below would show it)
     checks.get('9|own1').list_hash = DC.listHash(ownList);
     picks = (await D.chooseOpponents(db2, 9, 'mine', human, 3, { count: 3, sparring: async () => sparring })).map(x => x.commander);
-    check('an own deck judged for its list but with a card the engine cannot play is not picked either', !picks.includes(sythis.commander), picks);
+    check('an own deck judged for its list but not readable (cards the catalogue does not know) is not picked either', !picks.includes(sythis.commander), picks);
+    check('…and no deck check was run or stored for it', checks.get('9|own1').checked_at == null, checks.get('9|own1'));
     // no judged house deck at all, and an own deck judged for this very list that the engine can play: it is the one
     fs.writeFileSync(manifest, JSON.stringify({ version: 1, decks: {} }));
     D._setPaths({ manifest });
