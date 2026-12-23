@@ -498,6 +498,10 @@ function read(e, a, def, clause) {
   // effect, effects.js gain_control cx), the creatures and the exchange as it resolves (the last)
   if ([at, lc(def && def.text)].some(t => CX.test(t.replace(/\s*\([^)]*\)/g, '').trim()))) {   // (its reminder "(This effect lasts indefinitely.)" aside; the card's text when run with one sentence of it)
     const role = [/^choose any number of creatures target player controls\.?$/, /^choose the same number of creatures another target player controls\.?$/, /^those players exchange control of those creatures\.?$/].findIndex(re => re.test(lc(e.text).trim())); if (role >= 0) return { form: 'cx', role, dur: 'perm' }; }
+  // T326 (Infernal Denizen): "At the beginning of your upkeep, sacrifice two Swamps. If you can't, tap this creature, and an opponent may
+  // gain control of a creature you control of their choice for as long as this creature remains on the battlefield.": an opponent takes
+  // one of this player's creatures, that opponent's pick (effects.js gain_control 'give' of 'opp_choice_mine'; the condition the branch's)
+  if (s.trim().replace(/\.$/, '').replace(/^if you can.?t, tap this creature, and /, '') === 'an opponent may gain control of a creature you control of their choice for as long as this creature remains on the battlefield' && /\bsacrifice two swamps\. if you can.?t, tap this creature, and an opponent may gain control of a creature you control of their choice\b/.test(at)) return { form: 'give', to: 'chosen_opp', of: 'opp_choice_mine', dur: 'source_bf' };
   // c5c34c (Risky Move): "When you gain control of this enchantment from another player, choose a creature you control and an opponent.
   // Flip a coin. If you lose the flip, that opponent gains control of that creature.": the creature and the opponent chosen as it
   // resolves (not targets, 115.1), given on a lost flip (the branch's own flip; effects.js gain_control 'give' of 'chosen_mine')

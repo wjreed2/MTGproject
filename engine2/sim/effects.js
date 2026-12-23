@@ -6491,6 +6491,16 @@ const OPS = {
           return false;
         }
         if (ctx.announcing) return false;
+        if (rd.of === 'opp_choice_mine') {   // T326 (Infernal Denizen, read/gain_control.js): an opponent takes a creature of this player's, of that opponent's choice, while the source stays
+          if (!src || src.zone !== 'battlefield') { g.note(`    ${cardName(ctx)} has left the battlefield: nothing changes hands`); return false; }
+          const opps = g.livingOpps(); const p = opps.length > 1 && g.pilot.chooseNamedOpp ? g.pilot.chooseNamedOpp(g, opps, `${cardName(ctx)}: an opponent may gain control of a creature you control`) || opps[0] : opps[0];
+          const h = p && !p.dead ? p.game : null; if (!h || h.eliminated) return false;
+          const cs = g.bf.filter(x => x.zone === 'battlefield' && !x.phasedOut && g.isCreature(x)); if (!cs.length) { g.note(`    ${g.name} controls no creature`); return false; }
+          const o = cs.slice().sort((a, b) => ((b.def.mv || 0) * 2 + (g.chars(b).power || 0)) - ((a.def.mv || 0) * 2 + (g.chars(a).power || 0)))[0];
+          g.note(`    ${h.name} chooses ${o.def.name}`);
+          // (the source itself: "for as long as this creature remains on the battlefield" lasts while it does, whoever controls it; it ends as it leaves)
+          const n = o === src ? h.takeControl(o, {}) : take(h, o); if (!n) return false; if (o === src) ctx.src = n; ctx.last = [n]; T.settle(); return true;
+        }
         // P25b: "equipped creature" (the creature this Equipment is attached to), "it" (what the ability acted on)
         // c5c34c (Risky Move, read/gain_control.js of 'chosen_mine'): a creature its controller controls, chosen as it resolves (the one it
         // would most readily lose: Pilot#chooseSacrifice); none: nothing changes hands

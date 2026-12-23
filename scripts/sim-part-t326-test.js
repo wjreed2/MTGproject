@@ -34249,5 +34249,32 @@ row("X=2 with only Pacifism in hand: the AI won't put Pacifism on its own creatu
   evAct(H, es, 2, ['W', 'B', 'C', 'C']);
   check('Evershrike exiled, Pacifism still in hand', es.zone === 'exile' && pa.zone === 'hand', [es.zone, pa.zone, H.log(/Evershrike|Pacifism|exile/i, 6)]);
 });
+console.log("Infernal Denizen: upkeep, sacrifice two Swamps; if you can't, it taps and an opponent takes a creature of yours of their choice while it stays");
+row("two Swamps: both sacrificed, nothing else happens", () => {
+  const H = mk({ me: ['Gray Ogre', 'Infernal Denizen', 'Swamp x3'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const d = H.put('me:Infernal Denizen'); d.sick = false; const s1 = H.put('me:Swamp'), s2 = H.put('me:Swamp'); H.settle();
+  H.turn('me');
+  check('both Swamps sacrificed', s1.zone === 'graveyard' && s2.zone === 'graveyard', [s1.zone, s2.zone, H.log(/Denizen|sacrific/i, 8)]);
+  check('Denizen still mine', g.bf.includes(d), H.log(/Denizen|control/i, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("one Swamp: Denizen taps and op takes my best creature (Denizen itself) while it stays", () => {
+  const H = mk({ me: ['Gray Ogre', 'Infernal Denizen', 'Swamp', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const d = H.put('me:Infernal Denizen'); d.sick = false; H.put('me:Swamp'); const hg = H.put('me:Hill Giant'); H.settle();
+  H.turn('me', { upkeep: () => {} });
+  check('op chose and took a creature of mine', /op(2)? chooses/.test(H.log(/chooses/i, 3).join(' ')), H.log(/Denizen|chooses|control|tap/i, 10));
+  check('op now controls Infernal Denizen', !g.bf.some(o => o.def.name === 'Infernal Denizen') && (op.bf.concat(H.G('op2').bf)).some(o => o.def.name === 'Infernal Denizen'), [g.bf.map(o => o.def.name), H.log(/Denizen|control/i, 8)]);
+  check('Hill Giant still mine', hg.zone === 'battlefield' && g.bf.includes(hg));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("{T}: take op's Hill Giant while Denizen stays; Denizen destroyed, the Giant goes back", () => {
+  const H = mk({ me: ['Gray Ogre', 'Infernal Denizen'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const d = H.put('me:Infernal Denizen'); d.sick = false; const hg = H.put('op:Hill Giant'); H.settle();
+  const r = H.activate('me:Infernal Denizen', 0, { keepTurn: true, aim: hg }); H.settle();
+  check('activated', r === true, [r]);
+  check('I control the Giant', g.bf.some(o => o.def.name === 'Hill Giant'), [g.bf.map(o => o.def.name), H.log(/control|Giant/i, 6)]);
+  const dd = g.bf.find(o => o.def.name === 'Infernal Denizen'); g.destroy(dd); H.settle();
+  check('Giant back with op', op.bf.some(o => o.def.name === 'Hill Giant') && !g.bf.some(o => o.def.name === 'Hill Giant'), [op.bf.map(o => o.def.name), g.bf.map(o => o.def.name)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

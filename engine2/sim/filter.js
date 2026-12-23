@@ -3335,7 +3335,10 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'cast_way': return !!(ctx && ctx.castWayDid) && (!rd.type || (ctx.castWayObjs || []).some(o => o.def.types.has(rd.type)));   // (T326: "a creature spell": ctx.castWayObjs)   // T301: "If you cast a spell this way" after a cast-now (read/play_from_zone.js castWayBranch)
     case 'did': if (rd.who === 'they' && ctx && ctx.taxPaid !== undefined) return rd.neg ? !ctx.taxPaid : !!ctx.taxPaid;   // (c5c34c: after an opponent's "unless … pays": they paid it)
-      if (rd.who === 'pay') return rd.neg ? !(ctx && ctx.unlessPaid) : !!(ctx && ctx.unlessPaid);   // c5c34c (Cyclone: "If you pay", effects.js runList ctx.unlessPaid)
+      if (rd.who === 'pay') return rd.neg ? !(ctx && ctx.unlessPaid) : !!(ctx && ctx.unlessPaid);
+      // T326 (Infernal Denizen: "sacrifice two Swamps. If you can't, tap this creature, and an opponent may gain control …"): both steps of that "if you
+      // can't" ask whether the sacrifice was made (ctx.sacrificedAll), not whether the step just before them did something
+      if (rd.cant && ctx && ctx.sacrificedAll && /\bsacrifice two swamps\. if you can.?t, tap this creature, and\b/i.test(String(ctx.abilityText || ''))) { const did = ctx.sacrificedAll.length >= 2; return rd.neg ? !did : did; }   // c5c34c (Cyclone: "If you pay", effects.js runList ctx.unlessPaid)
       // e3 (Worldheart Phoenix: "You may cast this card from your graveyard by paying {W}{U}{B}{R}{G} …. If you do, it enters with two
       // +1/+1 counters on it."): as it enters, whether this spell was cast that way (Game#castable mode 'gyextra')
       if (ctx && ctx.entering && ctx.prevDid === undefined && ctx.src && ctx.src.def && ctx.src.def.castSelfMana) { const did = ctx.src.castMode === 'gyextra' && ctx.src.enterFrom === 'stack'; return rd.neg ? !did : did; }
