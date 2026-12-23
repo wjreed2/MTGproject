@@ -8,5 +8,5 @@
 {"card":"Ignoble Hierarch","variation":"person's seat: the person's lone attacker gets +1/+1","human":"me","steps":[{"put":"me:Ignoble Hierarch","tapped":true},{"put":"me:Hill Giant"},{"run":"hcombat:me:no"},{"expect":{"4 damage":"life:op:36"}}]},
 {"card":"Qasali Pridemage","variation":"the exalted creature itself attacking alone","steps":[{"put":"me:Qasali Pridemage"},{"run":"combat:me"},{"expect":{"3 damage (2/2 +1/+1)":"life:op:37","read":"kw:Qasali Pridemage:exalted:read"}}]},
 {"card":"Sublime Archangel","variation":"printed Exalted read; 'Other creatures you control have exalted' is a grant (grant_keyword), not this line","steps":[{"expect":{"read":"kw:Sublime Archangel:exalted:read","no words part":"part:Sublime Archangel:exalted:not"}}]},
-{"card":"Urza's Dark Cannonball","variation":"tail: '{TK}{TK} — Exalted, exalted' (a sticker's cost) unread","steps":[{"expect":{"unread":"kw:Urza's Dark Cannonball:exalted:unread","words part":"part:Urza's Dark Cannonball:exalted:has"}}]}
+{"card":"Urza's Dark Cannonball","variation":"a sticker sheet (cards.js stickerSheet): '{TK}{TK} — Exalted, exalted' is an ability sticker, none of its own","steps":[{"expect":{"unread":"kw:Urza's Dark Cannonball:exalted:unread","words part":"part:Urza's Dark Cannonball:exalted:not"}}]}
 ]}

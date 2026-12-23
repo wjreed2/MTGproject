@@ -189,6 +189,8 @@ function classify(e, rd, w0, at, def, a, own) {
   // T326 (Strip Bare): "Destroy all Auras and Equipment attached to target creature.": the creature is the target; every Aura and
   // Equipment attached to it as it resolves is destroyed (effects.js destroy attached_to_target)
   if (/^destroy all auras and equipment attached to target creature$/.test(w)) return set('attached_to_target', { subs: ['aura', 'equipment'] });
+  // e3e415 (Street Sweeper): "destroy all Auras attached to target land": the land is the target; every Aura on it
+  if (/^destroy all auras attached to target land$/.test(w)) return set('attached_to_target', { subs: ['aura'], onLand: true });
   // T326 (Wei Assassins): "target opponent chooses a creature they control. Destroy that creature.": an edict that destroys, the
   // opponent targeted, the creature theirs to choose (effects.js destroy opp_chooses, as gain_control's)
   if (w === 'destroy that creature' && who === 'target_opponent' && lc(f.text) === 'target opponent chooses a creature they control' && /(?:^|, )target opponent chooses a creature they control\. destroy that creature\.?$/.test(lc(String((a && a.text) || '')).trim())) return set('opp_chooses', { noun: 'creature' });

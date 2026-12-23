@@ -347,6 +347,8 @@ function inheritOf(at, def) {
   // player here brings a sticker sheet (read/attach.js, read/put_counter.js 'sticker'), so there is no ability sticker to have
   // (Game#inheritFrom 'stickers')
   if (/^(?:~|this creature) has all abilities of ability stickers on other permanents you own(?: and cards in your graveyard)?$/.test(t)) return { zone: 'stickers', whats: null };
+  // e3e415 (Pin Collection): "Equipped creature … has all abilities of ability stickers on this Equipment": as above, none (no sheet)
+  if (/^(?:equipped creature (?:gets \+\d+\/\+\d+ and )?)?has all abilities of ability stickers on this equipment$/.test(t)) return { zone: 'stickers', whats: null };
   let m = /^(?:as long as (.+?), )?(?:this (?:creature|artifact|permanent)|it|~) has all activated abilities of (.+)$/.exec(t);
   if (!m) return null;
   const cond = m[1] || null, src = m[2];
@@ -1269,6 +1271,9 @@ function read(e, a, def, where) {
       return rd; } }
   // T326 (Wonder Man, Hollywood Hero): "Each power-up ability of permanents you control can be activated an additional time.": how
   // often a power-up ability may be activated (read/activated.js powerUpMore, Game#activatable), no ability granted
+  // e3e415 (Pin Collection): "When this Equipment enters, you may put an ability sticker with ticket cost X or less on it without paying
+  // that sticker's ticket cost.": no player brings a sticker sheet (read/put_counter.js 'sticker'), so none is put (effects.js 'sticker_put')
+  if (/^you may put an? ability sticker with ticket cost x or less on it without paying that sticker'?s ticket cost\.?$/i.test(String(e.text || '').trim())) return { key, standing: false, st: null, form: 'sticker_put' };
   // trip3 (Wicker Picker): "Creature spells you cast have sticker kicker {1}. (You may pay an additional {1} as you cast a creature
   // spell. If you do, you get {TK}, then you may put a sticker on it.)": an optional additional cost those spells have (Game#stickerKickSpec,
   // Game#castable); paid, its controller gets a ticket counter; no sticker sheet in these games, so no sticker is put

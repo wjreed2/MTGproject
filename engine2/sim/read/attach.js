@@ -97,6 +97,9 @@ function readWords(s, def, a) {
   if (/^that player attaches this aura to a land of their choice$/.test(s) && def && def.isAura && a && a.kind === 'triggered' && /\bdestroy it and this aura deals \d+ damage to that land'?s controller\. that player attaches this aura\b/.test(lc(a.text || ''))) return { form: 'ctl_move', may: false };
   // reconfigure: attach to target creature you control (the unattach half is the keyword's own)
   if (/^reconfigure\b/.test(s)) return { form: 'target', wearer: 'self', whose: 'you', kind: 'creature', may };
+  // e3e415 (Kjeldoran Pride): "{2}{U}: Attach this Aura to target creature other than enchanted creature.": any creature but the one it
+  // enchants (effects.js 'target' leaves its host out); the AI moves its own Aura to one of its own creatures (friendly)
+  if (/^attach this aura to target creature other than enchanted creature\.?$/.test(s) && def && def.isAura && a && a.kind === 'activated') return { form: 'target', wearer: 'self', whose: 'any', kind: 'creature', friendly: true, may: false };
   // T326: "If you control Equipment named Helm of Kaldra, Sword of Kaldra, and Shield of Kaldra, create Kaldra, a legendary 4/4 …
   // token. Attach those Equipment to it." (Helm of Kaldra): each Equipment of yours with one of those names, onto the token made
   { const nm = /^attach those equipment to it$/.test(s) && a && /\bif you control equipment named ((?:[a-z' -]+, )+and [a-z' -]+), create [^.]*\btoken\b/.exec(lc(a.text));
@@ -273,7 +276,7 @@ function read(e, a, def, clause) {
   if (!s && a && a.kind === 'static' && /^enchant /i.test(String(a.text || '').trim())) s = lc(a.text);
   // trip3 (Command Performance): "You may put a sticker on a nonland permanent you own" (Unfinity stickers, 123.?): no player here
   // brings a sticker sheet (as no deck brings an Attraction deck, read/attraction.js), so no sticker is put (effects.js 'sticker')
-  if (/^(?:you may )?put an? (?:name |art |ability )?sticker on (?:a|target|another) [a-z ,-]+?\.?$/.test(s.trim())) return { form: 'sticker' };
+  if (/^(?:you may )?put an? (?:name |art |ability )?sticker on (?:(?:a|target|another) [a-z ,-]+?|it|~|this [a-z]+)\.?$/.test(s.trim())) return { form: 'sticker' };
   if (!s && a && a.rd && a.rd.equip) s = 'equip';
   // c5 (Nyxborn Eidolon): bestow's reminder ("If you cast this card for its bestow cost, it's an Aura spell with enchant creature. It
   // becomes a creature again if it's not attached.") filed as an attach: the keyword's own rules (702.103; Game#castable 'bestow')
