@@ -272,6 +272,9 @@ function classify(e, rd, w0, a) {
       if (!dataCond && lc(e.condition && e.condition.text).trim().replace(/[.,]$/, '') === 'if ' + t) rd.condRead = true;   // T326 batch 11: the data's condition is this check (runList leaves it to onlyIf)
       rest = rest.slice(0, c.index);
     } }
+  // c5c34c (Goblin Artisans: "counter target artifact spell you control that isn't the target of an ability from another creature named
+  // Goblin Artisans"): a spell another permanent of that name already aims an ability at can't be chosen (effects.js csFits rd.notAimedByName)
+  rest = rest.replace(/ that isn'?t the target of an ability from another creature named ([a-z' ,-]+)$/, (x, n) => { rd.notAimedByName = n; return ''; });
   // "spell that targets you / a creature / a permanent you control" (before the controller words: "… a permanent you control")
   { const t = / that targets (.+)$/.exec(rest);
     if (t) { const v = AIMS[t[1]]; if (!v) return unread(w0); rd.aimsAt = [].concat(v); rest = rest.slice(0, t.index); } }

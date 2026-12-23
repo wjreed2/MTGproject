@@ -1563,7 +1563,7 @@ class Table {
     const out = [];
     for (const r of a.def.restrictions || []) { const rd = RS.cardRead(r, a.def); if (rd && !rd.unread && rd.mblk && rd.mblk.lure) out.push({ x: rd.mblk, text: String(r.text || '').replace(/\.$/, '') }); }
     // T326 bestow (Noble Quarry): "this creature or enchanted creature": the Aura's rule binds the creature it enchants
-    for (const h of this.games) for (const o of h.bf) if (o !== a && o.attachedTo === a && !o.neutered) for (const r of o.def.restrictions || []) { const rd = RS.cardRead(r, o.def); if (rd && !rd.unread && rd.mblk && rd.mblk.orEnchanted) out.push({ x: rd.mblk, text: `${o.def.name}: ${String(r.text || '').replace(/\.$/, '')}` }); }
+    for (const h of this.games) for (const o of h.bf) if (o !== a && o.attachedTo === a && !o.neutered) for (const r of o.def.restrictions || []) { const rd = RS.cardRead(r, o.def); if (rd && !rd.unread && rd.mblk && (rd.mblk.orEnchanted || (rd.mblk.enchOnly && (!rd.mblk.gyMin || ((o.home || h).you.graveyard || []).length >= rd.mblk.gyMin)))) out.push({ x: rd.mblk, text: `${o.def.name}: ${String(r.text || '').replace(/\.$/, '')}` }); }
     // P54c: a lure granted or given by an effect (pseudo-keywords lure_all / lure_one, read/restriction.js lureKw)
     const ag = a.home || this.games.find(h => h.bf.includes(a));
     if (ag) for (const [kw, lure] of [['lure_all', 'all'], ['lure_one', 'one']]) if (ag.hasKw(a, kw) && !out.some(o => o.x.lure === lure && !o.x.spec)) {
@@ -1609,6 +1609,12 @@ class Table {
       const anyBc = this.blockChooser && this.blockChooser.any && this.blockChooser.key === this.turnId() && !this.blockChooser.by.eliminated ? this.blockChooser.by : null;   // (trip3 Master Warcraft: anyone's blocks)
       const bc = anyBc ? (anyBc === dg ? null : anyBc) : (this.blockChooser && this.blockChooser.key === this.turnId() && this.blockChooser.by === ag) || this.attackerBlocks() ? ag : null;
       const blocks = bc ? (bc.isHuman && bc.pilot.chooseBlocks ? bc.pilot.chooseBlocks(dg, atts, { attacker: ag, table: this, cmdDmg: cmd, chooser: bc }) : new Map()) : dg.pilot.chooseBlocks(dg, atts, { attacker: ag, table: this, cmdDmg: cmd });
+      // c5c34c (Melee, blockChooser.kills): an AI chooser that removes every unblocked attacker from combat has each defending creature
+      // block an attacker that kills it and survives (the defender loses creatures, the attacker none)
+      if (bc && !bc.isHuman && this.blockChooser && this.blockChooser.kills && this.blockChooser.key === this.turnId() && this.blockChooser.by === bc) {
+        for (const b of dg.bf) { if (!dg.isCreature(b) || !dg.blockReady(b) || [...blocks.values()].some(v => v.includes(b))) continue;
+          const B = dg.chars(b), a = atts.find(x => !blocks.has(x) && this.canBlock(dg, b, ag, x) && Math.max(0, ag.combatPower(x)) >= B.toughness - (b.damage || 0) && Math.max(0, dg.combatPower(b)) < ag.chars(x).toughness - (x.damage || 0));
+          if (a) blocks.set(a, [b]); } }
       if (bc) dg.note(`  ${bc.name} chooses how ${dg.name}'s creatures block`);
       let one = !!this.locked(dg, 'one_blocker');                    // Silent Arbiter: one blocker each combat, for anyone
       // c5 (Caverns of Despair): no more than N creatures block this combat (each creature counted once, whatever it blocks)
@@ -1637,6 +1643,19 @@ class Table {
           // T326 (Gorm the Great): "must be blocked by two or more creatures if able": more blockers up to x.n, idle ones first
           if (x.lure === 'one' && x.n) while ((blocks.get(a) || []).length < x.n) { const on = blocks.get(a) || [], b = able.find(y => !on.includes(y) && !used.has(y)) || able.find(y => !on.includes(y)); if (!b) break; take(b); dg.note(`  ${a.def.name} must be blocked by ${x.n} or more: ${b.def.name} blocks it`); }
         } }
+      // c5c34c (Camouflage, effects.js restriction 'camouflage'): instead of declaring blockers, the creatures the defending player
+      // chose (the AI: the ones it would block with) are dealt into one pile per attacker attacking it, and the piles are assigned to
+      // those attackers at random; each creature in a pile that can block its attacker does so (empty piles are allowed)
+      if (this.camoKey && this.camoKey === this.turnId() && atts.length) {
+        const chosen = [...new Set([].concat(...[...blocks.values()]))].filter(b => b.zone === 'battlefield' && dg.isCreature(b) && dg.blockReady(b));
+        // (the AI also adds each creature no attacker can kill: whichever attacker it gets, the block costs nothing)
+        if (!dg.isHuman) { const maxP = Math.max(0, ...atts.map(a => ag.chars(a).power || 0)); for (const b of dg.bf) if (!chosen.includes(b) && b.zone === 'battlefield' && !b.phasedOut && dg.isCreature(b) && dg.blockReady(b) && (dg.chars(b).toughness || 0) > maxP && !atts.some(a => ag.hasKw(a, 'deathtouch'))) chosen.push(b); }
+        const piles = atts.map(() => []); chosen.forEach((b, i) => piles[i % piles.length].push(b));
+        const order = atts.slice(); for (let i = order.length - 1; i > 0; i--) { const j = Math.floor((this.rng ? this.rng() : Math.random()) * (i + 1)); const t = order[i]; order[i] = order[j]; order[j] = t; }
+        blocks.clear();
+        order.forEach((a, i) => { const p = piles[i].filter(b => this.canBlock(dg, b, ag, a)); if (p.length) blocks.set(a, p); });
+        dg.note(`  Camouflage: ${dg.name} puts ${chosen.length} creature${chosen.length === 1 ? '' : 's'} into ${piles.length} pile${piles.length === 1 ? '' : 's'}, assigned at random`);
+      }
       const nBlocked = new Map(), plan = [];                        // attackers each creature blocks (Table#blockCap)
       for (const b of dg.bf) if (b.blockingAtts) b.blockingAtts = null;
       for (const [att, bl] of blocks) {
@@ -1677,7 +1696,7 @@ class Table {
       { const kept = this.payBlockLifeTax(dg, ag, plan); if (kept !== plan) { plan.length = 0; plan.push(...kept); } }
       // (e3e415 Wiitigo: o.blkSeqs, its controller's turn count as it blocks or becomes blocked; filter.js blk_since_up)
       for (const [att, legal] of plan) if (legal.length) for (const o of [att].concat(legal)) { const ch = o.home || (o === att ? ag : dg); (o.blkSeqs = o.blkSeqs || []).push(ch.turnSeq || 0); if (o.blkSeqs.length > 8) o.blkSeqs.shift(); }
-      for (const [att, legal] of plan) { out.set(att, { dg, blockers: legal }); for (const b of legal) { b.blocking = ag.turnKey; b.foughtTurn = this.turnId(); (b.blockingAtts = b.blockingAtts || []).push(att); { const tid = this.turnId(); if (!b.blockedThisTurn || b.blockedThisTurn.turn !== tid) b.blockedThisTurn = { turn: tid, atts: [] }; b.blockedThisTurn.atts.push(att); } b.blockSplit = null; }   /* (T326 Triton Tactics: what it blocked this turn, kept past combat) */ dg.dirty(); dg.note(`  block ${att.def.name} with ${legal.map(b => b.def.name).join(', ')}`); }
+      for (const [att, legal] of plan) { out.set(att, { dg, blockers: legal }); for (const b of legal) { b.blocking = ag.turnKey; b.foughtTurn = this.turnId(); b.foughtTick = this.fTick = (this.fTick || 0) + 1; (b.blockingAtts = b.blockingAtts || []).push(att); { const tid = this.turnId(); if (!b.blockedThisTurn || b.blockedThisTurn.turn !== tid) b.blockedThisTurn = { turn: tid, atts: [] }; b.blockedThisTurn.atts.push(att); } b.blockSplit = null; }   /* (T326 Triton Tactics: what it blocked this turn, kept past combat) */ dg.dirty(); dg.note(`  block ${att.def.name} with ${legal.map(b => b.def.name).join(', ')}`); }
     }
     return out;
   }
@@ -1732,8 +1751,13 @@ class Table {
         // defending player (bandSplit: as few of theirs die as can be); with trample each still takes lethal damage before any goes
         // through (702.19c), so that order stands
         const defBand = !ak.has('trample') && live.length > 1 && (live.some(x => x.k.has('banding')) || (live.every(x => x.b.def.supertypes && x.b.def.supertypes.has('legendary')) && live.some(x => x.k.has('bands with other legendary'))) || namedBand(dg, live.map(x => x.b)));   // (e3: or legendary blockers, one with "bands with other legendary creatures")
-        const gives = defBand ? bandSplit(dg, live.map(x => x.b), power, false, live.map(x => ({ t: x.t, dmg: x.dmg, dt: ak.has('deathtouch') }))) : null;
-        if (defBand && apply && first === strikesFirst(ak)) dg.note(`    ${dg.name} divides ${att.def.name}'s ${power} damage (banding): ${live.map((x, i) => x.b.def.name + ' ' + gives[i]).join(', ')}`);
+        // c5c34c (Defensive Formation): "Rather than the attacking player, you assign the combat damage of each creature attacking you. You
+        // can divide that creature's combat damage as you choose among any of the creatures blocking it.": the defending player divides
+        // it among the blockers as banding's rule does (bandSplit); not a creature attacking a planeswalker (that is not attacking you)
+        const defForm = !defBand && !ak.has('trample') && live.length > 1 && (() => { const tg = ag.attackPlan && ag.attackPlan.get(att); if (tg && tg.def) return false;
+          return dg.bf.some(o => o.zone === 'battlefield' && !o.neutered && !o.phasedOut && (o.def.statics || []).some(r => /^rather than the attacking player, you assign the combat damage of each creature attacking you\.?$/i.test(String((r.a && r.a.text) || '').trim()))); })();
+        const gives = defBand || defForm ? bandSplit(dg, live.map(x => x.b), power, false, live.map(x => ({ t: x.t, dmg: x.dmg, dt: ak.has('deathtouch') }))) : null;
+        if ((defBand || defForm) && apply && first === strikesFirst(ak)) dg.note(`    ${dg.name} divides ${att.def.name}'s ${power} damage (${defForm ? 'Defensive Formation' : 'banding'}): ${live.map((x, i) => x.b.def.name + ' ' + gives[i]).join(', ')}`);
         live.forEach((x, i) => {
           // lethal damage (702.19c): its toughness (already lowered by counters) less the damage marked on it
           const need = ak.has('deathtouch') ? 1 : Math.max(1, x.t - x.dmg);

@@ -423,7 +423,9 @@ function classify(e, rd, w0, a, def) {
   // before it) or 'that_ctl' (the controller of the permanent the effect before it targeted, as it last existed); did: "If the
   // player does, they …" (the optional action before it was done, ctx.prevDid)
   { const m = /^(if the player does,? )?(that player|that (?:permanent|creature)'s controller|they) may copy this spell$/.exec(w);
-    const did = !!(m && (m[1] || /^if the player does,? they may copy this spell\b/.test(w0) || /^if the player does$/i.test(String((e.condition && e.condition.text) || '').trim())));
+    const did = !!(m && (m[1] || /^if the player does,? they may copy this spell\b/.test(w0) || /^if the player does$/i.test(String((e.condition && e.condition.text) || '').trim())
+      /* c5c34c (Chain of Plasma): the branch around it is "If the player does", after a discard by that player */
+      || (a && (a.effects || []).some(x => x && x.op === 'branch' && (x.sub || []).includes(e) && /^if the player does$/i.test(String((x.condition && x.condition.text) || '').trim())) && /\. then that player or that permanent's controller may discard a card\. if the player does, they may copy this spell\b/.test(at))));
     if (m && (m[2] !== 'they' || did)) return set('copy', { src: 'self', what: 'spell', spells: [{ types: [], notTypes: [], colours: [] }], copier: m[2] === 'that player' ? 'that_player' : 'that_ctl', may: true, did }); }
   // T326: "exile up to one target black card from your graveyard and copy it. You may cast the copy." (Kaervek, the Punisher):
   // the exile clause (read/exile.js) holds "and copy it"; this one is the cast of that copy, paying its costs (paid)

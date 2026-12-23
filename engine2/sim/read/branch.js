@@ -441,6 +441,7 @@ const READ = [
   // c5c34c (Croakid Amphibonaut): "as long as you control a stickered permanent": no player brings a sticker sheet (read/attach.js
   // sticker), no sticker is ever put: never true (filter.js 'stickered')
   [/^(?:if|as long as) you control an? stickered permanent$/, () => ({ k: 'stickered' })],
+  [/^if you control (an? [a-z]+) and haven'?t begun an extra turn this game$/, m => ({ k: 'and', parts: [{ k: 'control', clause: m[1] }, { k: 'no_extra_begun' }] })],   // c5c34c (H.M.S. Bounty, Unlikely Timeship: filter.js, Game extraBegun)
   // e3e415 (Goblin Airbrusher): "If it's [not] an art sticker" of the sticker just placed: no sticker is ever placed here (its trigger
   // never fires, read/trigger_state_trigger.js 'sticker'); asked anyway, no art sticker (filter.js 'sticker_art')
   [/^if it'?s (not )?an art sticker(, instead)?$/, m => ({ k: 'sticker_art', neg: !!m[1], instead: !!m[2] })],   // (e3e415 Wee Champion: ", instead")
@@ -706,7 +707,8 @@ const READ = [
   [/^(?:if|as long as) you control (an? [a-z ]+?) or an? ([a-z]+) entered the battlefield under your control this turn$/, m => { const a = readText('if you control ' + m[1]), b = m[2] === 'land' ? { k: 'turn', what: 'land_entered' } : readText('if a ' + m[2] + ' entered the battlefield under your control this turn'); return a.k !== 'text' && b.k !== 'text' ? { k: 'either', parts: [a, b] } : null; }],   // Earth Rumble Wrestlers
   [/^if an aura you controlled was attached to it$/, () => ({ k: 'lki_aura_you' })],   // T326 (Dawn Evangel): as it last existed, an Aura of this ability's controller on it (603.10a; TLV.snapshot auraCtl)
   [/^if it was (enchanted|equipped)(?: or (enchanted|equipped))?$/, m => ({ k: 'lki_att', any: [m[1], m[2]].filter(Boolean) })],   // Koll, the Forgemaster: as it last existed (603.10a)
-  [/^as long as enchanted (?:artifact|permanent) isn'?t a creature$/, () => ({ k: 'host_noncr' })],   // c5c34c (Animate Artifact: filter.js, on its printed types)
+  [/^as long as enchanted (?:artifact|permanent) isn'?t a creature$/, () => ({ k: 'host_noncr' })],
+  [/^(?:as long as|if) this spacecraft isn'?t a creature$/, () => ({ k: 'self_noncr' })],   // c5c34c (Romulan Bird-of-Prey: filter.js, station counters (k7d.js) without asking Game#chars)   // c5c34c (Animate Artifact: filter.js, on its printed types)
   [/^activate only if enchanted creature is (white|blue|black|red|green) and (un)?tapped$/, m => ({ k: 'and', parts: [{ k: 'host_col', c: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]] }, { k: 'host_tapped', neg: !!m[2] }] })],   // Nature's Chosen
   [/^(?:activate only )?(?:if|as long as) you control (an? [a-z]+) or there is (an? [a-z]+) card in your graveyard$/, m => { const a = readText('if you control ' + m[1]), b = readText('if there is ' + m[2] + ' card in your graveyard'); return a && b && a.k !== 'text' && b.k !== 'text' ? { k: 'either', parts: [a, b] } : null; }],
   [/^if you control a land of each basic land type and a creature of each colou?r$/, () => ({ k: 'coalition' })],   // Coalition Victory
@@ -1425,6 +1427,9 @@ const READ_TAIL = [
   // ability.": a target opponent the stat compares (Game#oppsMore; chosen at announce as ctx.chooseOpp, rechecked on resolution)
   [/^choose target opponent who (has more life|controls more creatures|has at least two more cards in hand|has at least two fewer creature cards in their graveyard) than you do as you activate this ability$/, m => ({ k: 'choose_opp', stat: /life/.test(m[1]) ? 'life' : /hand/.test(m[1]) ? 'hand2' : /graveyard/.test(m[1]) ? 'gy_cr_fewer2' : 'creatures' })],   // (t326 Keeper of the Dead: 'gy_cr_fewer2')   // (t326 Keeper of the Mind: 'hand2')
   // e3 (Turf War): "if that player controls one or more lands with contested counters on them" (filter.js that_pl landCtr)
+  // c5c34c (Sheltering Prayers): "as long as that player controls three or fewer lands" in a static about each player's lands: asked of
+  // each land (Game#continuous holder), so "that player" is the land's controller: read as "you control"
+  [/^as long as that player controls ((?:\w+) or (?:fewer|more) lands)$/, m => ({ k: 'control', clause: m[1] })],
   [/^if that player controls one or more lands with ([a-z]+) counters on them$/, m => ({ k: 'that_pl', who: 'that', landCtr: m[1] })],   // T326: the target player the ability chose (The Ghoul, Gunslinger; filter.js ctx.tpLast)
   [/^if (that|defending) player controls more (lands|creatures) than (you|each other player)$/, m => ({ k: 'that_pl', who: m[1], stat: STAT[m[2]], more: m[3] === 'you' ? 'you' : 'each' })],
   [/^if defending player has more (cards in hand|life) than you$/, m => ({ k: 'that_pl', who: 'defending', stat: STAT[m[1]], more: 'you' })],   // e2 (Robber of the Rich)
@@ -1561,6 +1566,8 @@ const READ_TAIL = [
   // T21: "as long as it attacked this turn" (Agent Frank Horrigan: a static of its own), "if you've lost life this turn" /
   // "as long as you've lost life this turn" (Essence Channeler): the controller lost any life this turn (Game#lostThisTurn)
   [/^as long as (?:it|this creature) attacked this turn$/, () => ({ k: 'turn', what: 'self_attacked', neg: false })],
+  [/^if it attacked or blocked since your last upkeep$/, () => ({ k: 'turn', what: 'fought_since_upkeep' })],   // c5c34c (Shape of the Wiitigo: filter.js, Game upkeepTick / foughtTick)
+  [/^as long as (?:it|this creature) attacked a battle this turn$/, () => ({ k: 'turn', what: 'self_attacked_battle' })],   // c5c34c (War Historian: filter.js, Game attackedBattleAt)
   // T326 (Kytheon, Hero of Akros): "At end of combat, if Kytheon and at least two other creatures attacked this combat" (the data's
   // trigger condition holds the head): it attacked, and N others did (filter.js self_and_attacked: this combat's attackers)
   [/^(?:at end of combat, )?if (?!(?:a|an|that|target|another|no)\b)([a-z][a-z ,'-]*?) and at least (two|three|four|\d+) other creatures attacked this combat$/, (m, t, raw) => (/^(?:it|this creature)$/.test(m[1]) || nameWord(m[1].split(' ')[0], raw) ? { k: 'turn', what: 'self_and_attacked', n: num(m[2]), neg: false } : null)],

@@ -224,6 +224,10 @@ function read(e, a, def, where, ptext, prev) {
   // "a Jace token you control"): your Jace token (effects.js counterOnto 'empower')
   if (e.counter_kind && lc(e.counter_kind) === 'loyalty' && /\bempower ([a-z]+) \d+\b/.test(lc(at)) && e.target && e.target.object && e.target.object.token && (e.target.object.sub || []).map(lc).includes(/\bempower ([a-z]+) \d+\b/.exec(lc(at))[1])) {
     rd.kind = 'loyalty'; rd.onto = 'empower'; rd.empowerSub = /\bempower ([a-z]+) \d+\b/.exec(lc(at))[1]; return rd; }
+  // c5c34c (Ley Line): "At the beginning of each player's upkeep, that player may put a +1/+1 counter on target creature of their
+  // choice.": the upkeep's player chooses whether, and the target (effects.js put_counter onto 'upkeep_player')
+  if (a && a.kind === 'triggered' && /^at the beginning of each player'?s upkeep, that player may put a \+1\/\+1 counter on target creature of their choice\.?$/.test(lc(a.text || '').trim()) && e.counter_kind === '+1/+1') {
+    rd.kind = '+1/+1'; rd.onto = 'upkeep_player'; rd.ownQual = true; return rd; }
   // c5c34c (Takklemaggot): "At the beginning of the upkeep of enchanted creature's controller, put a -0/-1 counter on that creature.": the
   // creature it enchants (effects.js counterOnto 'host')
   if (a && a.kind === 'triggered' && /^at the beginning of the upkeep of enchanted creature'?s controller, put an? [^ ]+ counter on that creature\.?$/.test(lc(a.text || '').trim()) && e.target && e.target.object && /^that creature$/i.test(String(e.target.object.text || '').trim())) {
@@ -404,6 +408,10 @@ function read(e, a, def, where, ptext, prev) {
   // the Equipment named, the permanent granting the ability (ctx.granter)
   if (!rd.anaphor && obj && obj.or_self && a && a.kind === 'static' && def && def.name && /^equipped creature has "/.test(lc(at))
     && lc(at).includes('"{t}: put ' + (/^[aeiou]/.test(lc(e.counter_kind)) ? 'an ' : 'a ') + lc(e.counter_kind) + ' counter on ' + lc(def.name) + '"')) rd.anaphor = 'granter';
+  // c5c34c (Rakdos Riteknife: 'Equipped creature … has "{T}, Sacrifice a creature: Put a blood counter on Rakdos Riteknife."'; the
+  // data's object is "on Rakdos Riteknife"): the Equipment named, the permanent granting the ability (ctx.granter)
+  if (!rd.anaphor && obj && a && a.kind === 'static' && def && def.name && lc(String(obj.text || '').trim()) === 'on ' + lc(def.name)
+    && /^equipped creature\b[^"]* has "/.test(lc(at)) && lc(at).includes(' counter on ' + lc(def.name) + '."')) { rd.anaphor = 'granter'; rd.ownQual = true; }
 
   // T79: "Tap target creature defending player controls and put a stun counter on it" (Mjölnir): the data gave the counter a
   // target of its own (the AI put it on another player's creature): "it" is the one target of the effect before it

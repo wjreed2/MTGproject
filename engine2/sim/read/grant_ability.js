@@ -1069,7 +1069,7 @@ function formOf(a, e, def) {
     let m = /^(until end of turn|this turn|until your next turn|until the end of your next turn),? (whenever .+)$/i.exec(t0) || /^(whenever [^,]+?) this turn(, .+)$/i.exec(t0);
     // the duration only in the ability's words ("II, III — Until end of turn, whenever a Kraken … attacks, draw a card.", Summon:
     // Leviathan; the effect's words begin at "whenever")
-    if (!m && /^whenever /i.test(t0) && e.duration === 'eot') { const lw = new RegExp('(until end of turn|this turn|until your next turn),? ' + t0.slice(0, 40).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').exec(at); if (lw && ((SCOPE_HEAD.test(t0) && (!OBJECT_EVENTS[gr.event] || OPP_BLOCK_HEAD.test(t0))) || (gr.event === 'attack' && ATTACK_HEAD.test(t0)))) m = [t0, lw[1], t0]; }   // T30: an emblem hears attacks (Game#_emit rdA)   // T30: attack triggers are heard by an emblem (Game#_emit rdA)   // (block and combat events: Game#dispatchBlocks / damage batches, which an emblem is not heard by)
+    if (!m && /^whenever /i.test(t0) && e.duration === 'eot') { const lw = new RegExp('(until end of turn|this turn|until your next turn),? ' + t0.slice(0, 40).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').exec(at); if (lw && ((SCOPE_HEAD.test(t0) && (!OBJECT_EVENTS[gr.event] || OPP_BLOCK_HEAD.test(t0))) || (gr.event === 'attack' && ATTACK_HEAD.test(t0)) || (gr.event === 'unblocked' && /^whenever a creature you control attacks and isn't blocked, /i.test(t0)))) m = [t0, lw[1], t0]; }   /* (c5c34c, Gaze of Pain: an unblocked creature of yours) */   // T30: an emblem hears attacks (Game#_emit rdA)   // T30: attack triggers are heard by an emblem (Game#_emit rdA)   // (block and combat events: Game#dispatchBlocks / damage batches, which an emblem is not heard by)
     if (m) {
       const lead = /^whenever/i.test(m[1]) ? null : lc(m[1]), head = lead ? m[2] : m[1] + m[2];
       const hd = head.split(',')[0];
@@ -1212,6 +1212,11 @@ function read(e, a, def, where) {
   if (a.kind === 'triggered' && e.target && e.target.object && e.target.object.or_self && def && (def.restrictions || []).some(r => r.kind === 'cant_attack' && lc(r.text).trim() === lc(e.text || '').trim()) && /^this creature can'?t attack unless defending player controls an? [a-z]+\.?$/.test(lc(e.text || '').trim())) {
     for (const y of [].concat(e.sub || [])) if (y && typeof y === 'object') { try { Object.defineProperty(y, 'rdBy', { value: 'grant_ability', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ } }
     const rd = { key, standing: false, st: null, form: 'by', by: 'card_rule', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
+  // c5c34c (Deepwood Elder): "X target lands become Forests until end of turn": each is a Forest (land subtypes set, 305.7) this turn
+  // (effects.js grant_ability 'land_forests': shapeOp, X targets)
+  if (/^x target lands become (plains|islands|swamps|mountains|forests) until end of turn\.?$/.test(lc(e.text || '').trim()) && e.target && e.target.object) {
+    const ty = /become (\w+?)e?s until/.exec(lc(e.text))[1].replace(/^plain$/, 'plains');
+    const rd = { key, standing: false, st: null, form: 'land_forests', ty, unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   // trip3 (Volcano Hellion): "This creature has echo {X}, where X is your life total": cards.js keywordTriggers gives the echo trigger
   if (/^this creature has echo \{x\}, where x is your life total\.?$/.test(lc(a.text || '').trim())) { for (const y of [].concat(e.sub || [])) if (y && typeof y === 'object') { try { Object.defineProperty(y, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); } catch (_) {} }
     const rd = { key, standing: false, st: null, form: 'by', by: 'echo', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }

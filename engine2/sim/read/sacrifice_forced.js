@@ -131,6 +131,9 @@ function read(e, a, def, cl) {
   const f0 = (e.target && e.target.object) || null;
   const key = own + '|' + at.length + '|' + ((e.target && e.target.who) || '') + '|' + JSON.stringify(f0 || null).length + '|' + String((e.condition && e.condition.text) || '').length + '|' + JSON.stringify(e.n || null);
   if (e.rd && (e.rd.key === key || (e.rd.form && e.rd.own === own && own))) return e.rd;
+  // c5c34c (Demonic Hordes): one "unless you pay {B}{B}{B}" for both the tap and the sacrifice of a land an opponent chooses
+  // (effects.js sacrifice_forced 'hordes'; the tap is this one's: read/tap.js by 'hordes')
+  if (/^at the beginning of your upkeep, unless you pay \{b\}\{b\}\{b\}, tap this creature and sacrifice a land of an opponent's choice\.?$/.test(at.trim())) return (e.rd = { key, own, form: 'hordes', condRead: true });
   // T326 (Nettlevine Blight: Enchanted permanent has "At the beginning of your end step, sacrifice this permanent and attach Nettlevine
   // Blight to a creature or land you control."): the holder sacrificed, then the Aura granting it moved onto one of that player's
   // creatures or lands (chosen, not targeted: 303.4f) before it would go to the graveyard (effects.js 'self_move_grantor'; the attach

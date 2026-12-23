@@ -80,6 +80,9 @@ function readOne(e, abilityText) {
   const own = String(e.text || '').trim(), at = String(abilityText || '').trim();
   const words = own || at;
   const rd = { key: keyOf(e), p: [0, 0], t: [0, 0], amount: false, double: null, until: untilOf(e, words), onePlayer: false, targetWord: false, youControl: false, aura: null };
+  /* c5c34c (Joint Assault): "Target creature gets +2/+2 until end of turn. If it's paired with a creature, that creature also gets +2/+2 until
+     end of turn.": the target's soulbond mate (702.95), if it has one (effects.js pump rd.pairMate; the condition is this reading's) */
+  if (/^that creature also gets \+2\/\+2 until end of turn\.?$/i.test(own) && e.condition && /^if it'?s paired with a creature$/i.test(String(e.condition.text || '').trim()) && /^target creature gets \+2\/\+2 until end of turn\. if it'?s paired with a creature, that creature also gets \+2\/\+2 until end of turn\.?$/i.test(at)) { rd.p = [2, 0]; rd.t = [2, 0]; rd.pairMate = true; rd.condRead = true; return rd; }
   // T326 (Sigardian Zealot): "choose any number of creatures with different powers. Each of them gets +X/+X, where X is this creature's
   // power": chosen as it resolves, no two with the same power (effects.js pump pickDistinct, as grant_keyword pick_distinct); the
   // grant beside it ("and gains vigilance") takes the same creatures (ctx.distinctPicks)

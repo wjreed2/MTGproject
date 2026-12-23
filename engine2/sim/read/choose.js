@@ -318,6 +318,10 @@ function readWords(w, e, a, def) {
   // the choice (read/grant_keyword.js form 'choice': effects.js asks the pilot or the person); this restates it
   if ((m0 => m0 && a && Array.isArray(a.effects) && a.effects.some(x => x && x.op === 'grant_keyword' && (x.rd || require('./grant_keyword').read(x, a, def)) && x.rd.form === 'choice' && !x.rd.unread && x.rd.choice.length === m0[1].split(/,? or |, /).length && m0[1].split(/,? or |, /).every(k => x.rd.choice.some(c => c.kw === k.trim()))))(/^your choice of ([a-z, ]+?)\.?$/.exec(t))) return { form: 'by', by: 'grant_keyword' };
   // T326 (Coin of Fate): "An opponent chooses one of the exiled cards." the reanimate's choice (read/reanimate.js coin_split)
+  // c5c34c (Dr. Leonard "Bones" McCoy): "Choose up to one other target creature. When it dies this turn, return that card to the battlefield
+  // under its owner's control with a +1/+1 counter on it at the beginning of the next end step.": Melira's pick, creatures only (the
+  // reanimate after it is runList FLOW 27's delayed return)
+  if (/^choose up to one other target creature$/.test(t) && /• choose up to one other target creature\. when it dies this turn, return that card to the battlefield under its owner'?s control with a \+1\/\+1 counter on it at the beginning of the next end step\.?$/.test(at)) return { form: 'save_target', creatureOnly: true, upTo: true };
   // T326 (Arcum's Whistle): "Choose target non-Wall creature the active player has controlled continuously since the beginning of the turn.": the
   // target the rest acts on (effects.js choose 'active_pick'; the pay-or branch, read/branch.js opp_tax per 'pick_mv')
   if (/^choose target non-wall creature the active player has controlled continuously since the beginning of the turn$/.test(t) && /\{3\}, \{t\}: choose target non-wall creature the active player has controlled continuously since the beginning of the turn\. that player may pay \{x\}, where x is that creature'?s mana value\. if they don'?t pay, the creature attacks this turn if able, and at the beginning of the next end step, destroy it if it didn'?t attack this turn\./.test(at)) return { form: 'active_pick' };
@@ -385,6 +389,10 @@ function readWords(w, e, a, def) {
     const nx = a.effects[a.effects.indexOf(e) + 1];
     if (nx && nx.op === 'attach' && new RegExp('\\bchoose an? ' + m[1] + ' you control\\. attach any number of equipment you control to it\\b').test(lc(a.text || ''))) return { form: 'own_pick', targeted: false, sub: m[1], forEquip: true };
   }
+  /* c5c34c (Reflecting Mirror): "Change the target of target spell with a single target if that target is you. The new target must be a
+     player. X is twice the mana value of that spell.": a spell whose one target is you, to another player; X set by it (effects.js
+     mirrorPick: Game#activatable pays it; retarget onlyYou / toPlayer / xTwiceMv) */
+  if (/^change the target of target spell with a single target if that target is you\. the new target must be a player\. x is twice the mana value of that spell$/.test(t) && a && a.kind === 'activated') return { form: 'retarget', kind: 'spell', single: true, may: false, onlyYou: true, toPlayer: true, xTwiceMv: true };
   // T315: "you may choose new targets for any number of other spells and/or abilities" (Boltbender): every other item on the stack
   if (/^you may choose new targets for any number of other spells and\/or abilities$/.test(t)) return { form: 'retarget_all', may: true };
   if (/change the target of target instant or sorcery spell with a single target to this creature/.test(t)) return { form: 'to_self' };
@@ -472,6 +480,8 @@ function read(e, a, def) {
   if (!e || e.op !== 'choose') return null;
   const w = words(e, a), key = w + '|' + lc(a && a.text) + '|' + (e.choice || '') + '|' + ((a && a.kind) || '');
   if (w === 'for each creature tapped this way, that player chooses up to two plains' && lc(a && a.text).includes("each player may tap any number of untapped white creatures they control. for each creature tapped this way, that player chooses up to two plains. then destroy all plains that weren't chosen this way by any player")) { e.rd = { key, form: 'by', by: 'tap' }; return e.rd; }   // e3 (Raiding Party): read/tap.js 'tap_keep'
+  // c5c34c (Illusionary Mask): the card chosen is the face-down cast's (read/play_from_zone.js mask_fd: mana spent on {X} pays its cost)
+  if (/^\{x\}: you may choose a creature card in your hand whose mana cost could be paid by some amount of, or all of, the mana you spent on \{x\}\. if you do, you may cast that card face down as a 2\/2 creature spell without paying its mana cost\.?$/.test(lc(a && a.text).trim())) { e.rd = { key, form: 'by', by: 'play_from_zone' }; return e.rd; }
   if (require('./draft').isRule(a)) { e.rd = { key, form: 'by', by: 'draft' }; return e.rd; }   // e3e415 (Lore Seeker, Cogwork Librarian): a draft paragraph (read/draft.js)
   // T326 (Extirpate): "Choose target card in a graveyard other than a basic land card. Search its owner's graveyard, hand, and library
   // for all cards with the same name as that card and exile them.": Surgical Extraction's line, filed as a choice (effects.js choose
@@ -525,6 +535,16 @@ function read(e, a, def) {
       const by = x => { try { Object.defineProperty(x, 'rdBy', { value: 'choose', enumerable: false, configurable: true, writable: true }); Object.defineProperty(x, 'rd', { value: { key: 'by:choose', form: 'by', by: 'choose' }, enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } };
       by(b); for (const x of b.sub || []) by(x);
       e.rd = { key, form: 'swap_blockers' }; return e.rd; } }
+  /* c5c34c (General Jarkeld): "{T}: Choose two target blocked attacking creatures. If each of those creatures could be blocked by all
+     creatures that the other is blocked by, each creature that's blocking exactly one of those attacking creatures stops blocking it and is
+     blocking the other attacking creature. Activate only during the declare blockers step.": Sorrow's Path's swap, from the attackers' side
+     (effects.js choose 'swap_blocked'); the branch and its step are this reading's */
+  if ((!w || /^choose two target blocked attacking creatures\b/.test(w)) && a && a.kind === 'activated' && /^\{t\}: choose two target blocked attacking creatures\. if each of those creatures could be blocked by all creatures that the other is blocked by, each creature that'?s blocking exactly one of those attacking creatures stops blocking it and is blocking the other attacking creature\. activate only during the declare blockers step\.?$/.test(lc(a && a.text).trim())) {
+    const effs = (a && a.effects) || [], i = effs.indexOf(e), b = effs[i + 1];
+    if (b && b.op === 'branch' && effs.length === i + 2) {
+      const by = x => { try { Object.defineProperty(x, 'rdBy', { value: 'choose', enumerable: false, configurable: true, writable: true }); Object.defineProperty(x, 'rd', { value: { key: 'by:choose', form: 'by', by: 'choose' }, enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } };
+      by(b); for (const x of b.sub || []) by(x);
+      e.rd = { key, form: 'swap_blocked' }; return e.rd; } }
   // c5c34c (Koh, the Face Stealer): "Pay 1 life: Choose a creature card exiled with ~.": the pick (obj.chosenCard; effects.js choose
   // 'exiled_with_pick'), which read/grant_ability.js inheritOf 'chosenCard' then gives ~ the abilities of
   { const nm = lc(def && (def.frontName || def.name)).split(',')[0].trim();

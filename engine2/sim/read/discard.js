@@ -172,6 +172,9 @@ const WHO = [
   [/^an opponent (may )?discards? /, 'chosen_opp'],
   [/^(?:that player|they|the player|that opponent|the chosen player|that attacking player|that player or that planeswalker'?s controller) (may )?discards? /, 'that_player'],
   [/^defending player (may )?discards? /, 'defending'],
+  // c5c34c (Chain of Plasma): "that player or that permanent's controller may discard a card": the player the damage before it
+  // hit, or the damaged permanent's controller (effects.js discardSeats 'about', aboutPayer)
+  [/^(?:then )?that player or that permanent'?s controller (may )?discards? /, 'about'],
   [/^(?:its controller|that creature'?s controller|that spell'?s controller|enchanted creature'?s controller) (may )?discards? /, 'controller'],
   [/^(?:each player|each opponent) who can'?t (may )?discards? /, 'couldnt'],
 ];

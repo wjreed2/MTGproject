@@ -48,7 +48,8 @@ function headOf(text, def) {
 
 const WHAT = [
   [/^a spell or ability$/, 'spell_or_ability'], [/^a spell$/, 'spell'], [/^an ability$/, 'ability'],
-  [/^an activated ability$/, 'activated'], [/^an aura spell$/, 'aura'], [/^an instant or sorcery spell$/, 'instant_sorcery'],
+  [/^an activated ability$/, 'activated'], [/^a backup ability$/, 'backup'],   // (c5c34c backup: Mirror-Shield Hoplite, the backup keyword's trigger, k7c.js backupRec idx 'backup')
+  [/^an aura spell$/, 'aura'], [/^an instant or sorcery spell$/, 'instant_sorcery'],
 ];
 
 function readSubject(s, rd) {
@@ -140,6 +141,7 @@ function byFits(G, rd, evt) {
   if (rd.what === 'spell' && !sp) return false;
   if (rd.what === 'ability' && sp) return false;
   if (rd.what === 'activated' && (sp || ab !== 'activated')) return false;
+  if (rd.what === 'backup' && (sp || !(c => c && ((c.rec && c.rec.idx === 'backup') || (c.triggerRec && c.triggerRec.idx === 'backup')))(evt.itemCtx))) return false;   // c5c34c (Mirror-Shield Hoplite)
   if (rd.what === 'aura' && !(sp && sp.def && sp.def.isAura)) return false;
   if (rd.what === 'instant_sorcery' && !(sp && sp.def && (sp.def.types.has('instant') || sp.def.types.has('sorcery')))) return false;
   if (rd.cast && (!sp || evt.copy)) return false;

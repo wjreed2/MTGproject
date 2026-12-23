@@ -605,6 +605,9 @@ function grammar(rd, w) {
   // e3 (All Hallow's Eve): the branch's "if there are no more scream counters on it" and the tuck's "put it into your graveyard" (read/tuck.js
   // self_exile_gy) before the mass return in the one sentence the data filed for this effect
   s = s.replace(/^(?:if there are no more [a-z]+ counters on it, )?put it into your graveyard and (?=each player returns all creature cards from their graveyard to the battlefield$)/, '');   // T20 (Patriarch's Bidding): the spell's choice (read/choose.js spellChoice each)
+  // c5c34c (Underworld Cerberus): "When this creature dies, exile it and each player returns all creature cards from their graveyard to
+  // their hand": the exile of itself is read/exile.js's (form 'self'); this is the mass return
+  s = s.replace(/^(?:when (?:this creature|~) dies, )?exile it and (?=each player returns all creature cards from their graveyard to their hand$)/, '');
   s = s.replace(/^then (?=you |each |that )/, '');
   s = s.replace(/^[a-z][a-z' -]{1,30} — (?=(?:you may )?return\b)/, '');   // T326: an ability word or mode label ("Repair — Return …", Damage Control Crew; "Converge — …", Uncle's Musings)
   // T326: "you may return to your hand all creature cards that were put into your graveyard from the battlefield this turn" (Fell
@@ -772,6 +775,9 @@ function classify(e, rd, w, at, def, a) {
   { const sn = lc(def && def.name).split(/,| \/\/ /)[0].trim(), hm = /^(you may )?put an? ([a-z]+)(?: or ([a-z]+))? card from your hand or graveyard onto the battlefield attached to (.+)$/.exec(w);
     if (hm && sn && (hm[4] === sn || hm[4] === lc(def && def.name) || /^this (?:creature|permanent)$/.test(hm[4]))) {
       rd.form = 'hand_gy_attach'; rd.may = !!hm[1]; rd.subs = [hm[2], hm[3]].filter(Boolean); rd.to = 'battlefield'; rd.control = 'you'; return; } }
+  // c5c34c (Dr. Leonard "Bones" McCoy): "… return that card to the battlefield under its owner's control with a +1/+1 counter on it at the
+  // beginning of the next end step": the counter (filed as a put_counter of its own) is put on as it returns (effects.js withCountersOf)
+  if (/\bwhen it dies this turn, return that card to the battlefield under its owner'?s control with a \+1\/\+1 counter on it at the beginning of the next end step\b/.test(lc(at))) { rd.withCounters = true; rd.counters = { '+1/+1': 1 }; }
   // T326: "You may put a creature card with mana value less than or equal to the number of lands you control onto the battlefield
   // from your hand or graveyard with two +1/+1 counters on it." (Nissa of Shadowed Boughs): one such card from either zone, the
   // cap counted as it resolves (read/amount.js), the counters put on as it enters

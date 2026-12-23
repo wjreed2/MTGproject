@@ -699,8 +699,13 @@ function staticOf(e, a) {
   // c5c34c (Lost in Thought): "Its controller may exile three cards from their graveyard for that player to ignore this effect until end of
   // turn.": Game#ignorePays (the enchanted creature's controller, at the start of their turn) and Game#active (the Aura's statics off)
   if (k === 'other' && /^its controller may exile (?:two|three|four|\d+) cards from their graveyard for that player to ignore this effect until end of turn\.?$/.test(at.trim())) return { kind: 'read_elsewhere' };
+  // c5c34c (Defensive Formation): the defending player divides each attacker's combat damage among its blockers (Table#duel defForm)
+  if (k === 'other' && /^(?:rather than the attacking player, you assign the combat damage of each creature attacking you|you can divide that creature's combat damage as you choose among any of the creatures blocking it)\.?$/.test(at.trim())) return { kind: 'read_elsewhere' };
   // t326 (Ground Seal): "Cards in graveyards can't be the targets of spells or abilities": effects.js gyTargetBan (chosen, legalTarget)
-  if (k === 'cant_be_targeted' && /^cards in graveyards can'?t be the targets of spells or abilities\.?$/.test(at.trim())) return { kind: 'read_elsewhere' };
+  if (k === 'cant_be_targeted' && /^cards in graveyards can'?t be the targets of spells or abilities\.?$/.test(at.trim())) {
+    // (c5c34c, Underworld Cerberus: the data's subject runs on into ", by spells or abilities"; the subject is the cards in graveyards)
+    const ob = e && e.target && e.target.object; if (ob && /^cards in graveyards, by spells or abilities$/i.test(String(ob.text || '').trim())) { ob.text = 'Cards in graveyards'; if (Object.prototype.hasOwnProperty.call(ob, 'rdq')) ob.rdq = undefined; if (e.target.who === 'any') e.target.who = 'each_player'; }
+    return { kind: 'read_elsewhere' }; }
   // c5c34c (Spellbane Centaur): "Creatures you control can't be the targets of blue spells or abilities from blue sources": effects.js cardTgtBlocks (ctlTgtBan)
   if (k === 'cant_be_targeted' && /^creatures you control can'?t be the targets of (white|blue|black|red|green) spells or abilities from \1 sources\.?$/.test(at.trim())) return { kind: 'read_elsewhere' };
   if (!k && kwsFor(e, a)) return { kind: 'kw_restriction' };   // P54j as_unblocked with no kind
@@ -899,6 +904,15 @@ function onResolution(e, at, ot, a) {
   // e2 (Territorial Hellkite): "choose an opponent at random that this creature didn't attack during your last combat. This creature
   // attacks that player this combat if able": the random pick leaves out the players it attacked in its controller's last combat
   // (Game#combatPhase o.lastAtk); none left: no requirement, and the step did nothing (the "If you can't" branch after it)
+  // c5c34c (Scotty, Miracle Worker): "Scotty can't be beamed up to cast a spell this way.": the granted beam me up's return is of another
+  // creature (Game#returnAltKw part notObj)
+  if (/^scotty can'?t be beamed up to cast a spell this way\.?$/i.test(t)) return { form: 'by', by: 'grant_keyword' };
+  // c5c34c (Camouflage): "This turn, instead of declaring blockers, each defending player … divides them into … piles …": Table#blocks
+  // (T.camoKey) deals each defending player's chosen creatures into one pile per attacker, assigned at random (effects.js 'camouflage')
+  if (/^instead of declaring blockers, each defending player divides their creatures into piles\b/i.test(t) && /^this turn, instead of declaring blockers, each defending player chooses any number of creatures they control and divides them into a number of piles\b/i.test(at)) return { form: 'camouflage' };
+  // c5c34c (Wall of Dust): "Whenever this creature blocks a creature, that creature can't attack during its controller's next turn."
+  // (effects.js restriction 'no_atk_next': o.noAtkNext, Game#cantAttackWhy)
+  if (k === 'cant_attack' && /^that creature can'?t attack during its controller's next turn\.?$/i.test(t) && /^whenever this creature blocks a creature, /i.test(at)) return { form: 'no_atk_next' };
   if (k === 'must_attack' && /^(?:this creature|~) attacks that player this combat if able\.?$/i.test(t) && /\bchoose an opponent at random that (?:this creature|~) didn'?t attack during your last combat\. /i.test(at) && e.target && e.target.object && e.target.object.or_self) return { form: 'attack_at', attackAt: 'random_opp', attackCombat: true, attackSelf: true, notLast: true };
   // T302: "Target creature attacks target opponent this turn if able" (Ravener, Dulcet Sirens: the player is a second target,
   // chosen on announcement), "until the end of your next turn, target creature attacks that player each combat if able" after
@@ -975,6 +989,10 @@ const BLOCK_REQ = /^(?:you may have target (?:[a-z]+ )?creature (?:defending pla
 // the first must block the second (rd.blockReq 'tgt2'; OPS.restriction picks a blocker and an attacker).
 const BLOCK_REQ2 = /^target creature blocks target creature this turn if able\.?$/;
 function blockReqOf(e, a, at, t, def) {
+  // c5c34c (Magnetic Web): "Whenever a creature with a magnet counter on it attacks, all creatures with magnet counters on them block that
+  // creature this turn if able": each such creature of a player it attacks (effects.js block_req 'ctr_all': the trigger's attacker)
+  if (/^whenever a creature with an? ([a-z]+) counter on it attacks, all creatures with \1 counters on them block that creature this turn if able\.?$/.test(lc(at).trim()))
+    return { form: 'block_req', blockReq: 'ctr_all', ctr: /with an? ([a-z]+) counter on it/.exec(lc(at))[1], harm: false, subject: { anaphor: false, theirs: false, textTheirs: false, ftext: undefined } };
   // e3 (Crashing Boars): "Whenever this creature attacks, defending player chooses an untapped creature they control. That creature
   // blocks this creature this turn if able.": the defending player picks (not a target; effects.js def_pick); the choose is this one's
   if (/^that creature blocks this creature this turn if able\.?$/.test(lc(t).trim()) && /^whenever (?:this creature|~) attacks, defending player chooses an untapped creature they control\. that creature blocks this creature this turn if able\.?$/.test(lc(at).trim()))
@@ -1169,11 +1187,15 @@ const AA_SENT = /[;.]?\s*any player may activate(?: this ability(?: but only dur
 const POISON_ONE = /^if you would get one or more poison counters, instead you get one poison counter and you can'?t get additional poison counters this turn\.?$/;
 /** c5c34c (Melira, the Living Cure): the permanent's replacement caps its controller's poison (Game: you.poison's setter). */
 function poisonOne(def) { return !!def && (def.abilities || []).some(x => x && x.kind === 'replacement' && POISON_ONE.test(lc(x.text).trim())); }
+const MAGNET_ALL = /^if a creature with an? ([a-z]+) counter on it attacks, all creatures with \1 counters on them attack if able\.?$/;
 function read(e, a, def, where) {
   if (!e || e.op !== 'restriction') return null;
   let at = String((a && a.text) || ''), key = (e.text || '') + '|' + at + '|' + (e.restriction_kind || '') + '|' + (where || '');
   if (e.rd && e.rd.key === key) return e.rd;
   if (require('./draft').isRule(a)) { e.rd = { key, k: 'other', form: 'by', by: 'draft', kws: null, st: null, binds: 'you', dur: 'once', subject: { anaphor: false, theirs: false, textTheirs: false } }; return e.rd; }   // e3e415 (Archdemon of Paliano, Agent of Acquisitions): a draft paragraph (read/draft.js)
+  // c5c34c (Magnetic Web): "If a creature with a magnet counter on it attacks, all creatures with magnet counters on them attack if able.":
+  // a requirement only when one of them attacks (Game#forceGoaded magnetAll), not a standing must-attack
+  if (e.restriction_kind === 'must_attack' && MAGNET_ALL.test(lc(at).trim())) return (e.rd = { key, k: 'must_attack', form: 'by', by: 'attack_rule', kws: null, st: { kind: 'read_elsewhere' }, binds: 'object', dur: 'static', subject: { anaphor: false, theirs: false, textTheirs: false } });
   // T158: "Any player may activate this ability" is who may activate it (read/any_activate.js, Game#activatable), not part of
   // what the ability does: the sentence is read without it.
   if (AA_SENT.test(e.text || '') || AA_SENT.test(at)) { e = Object.assign({}, e, { text: String(e.text || '').replace(AA_SENT, '').trim() }); at = at.replace(AA_SENT, '').trim(); }
@@ -1281,6 +1303,8 @@ function read(e, a, def, where) {
   // (read/damage.js noPreventX, asked with the X paid)
   // T24: "If it would leave the battlefield, exile it instead of putting it anywhere else" beside a return to the battlefield (Whip
   // of Erebos): the return's replacement (read/reanimate.js rd.leaveExile, Game#move as unearth's)
+  // c5c34c (Shaman's Trance): the ban on the other players' graveyards is the play_from_zone permission's (effects.js gy_others_turn)
+  if (!rd.form && (rd.k === 'cant_play_lands' || rd.k === 'cant_cast' || rd.form === 'cast_ban') && /^other players can't play lands or cast spells from their graveyards this turn\. you may play lands and cast spells from other players' graveyards this turn as though those cards were in your graveyard\.?$/.test(lc(at).trim()) && a && (a.effects || []).some(x => x && x.op === 'play_from_zone')) { rd.form = 'by'; rd.by = 'play_from_zone'; rd.kws = null; delete rd.unread; }
   if (e.rdBy === 'reanimate' || (/^(?:if it would leave the battlefield, )?exile it instead of putting it anywhere else\.?$/.test(lc(e.text).trim()) && sibOf(a, x => x.op === 'reanimate' && !!(require('./reanimate').readIn(x, a, def) || {}).leaveExile))) { rd.form = 'by'; rd.by = 'reanimate'; }
   // T115: "If you cast a spell this way, that <kind> enters tapped" (Edgar): the graveyard permission's rider (read/play_from_zone.js
   // st.entersTapped), read there only when the card's permission holds it
@@ -1354,6 +1378,8 @@ function read(e, a, def, where) {
   // T129: a self "can't be the target of ..." static that addCondRules made the card-level entry of (effects.js cardTgtBlocks)
   if (!rd.form && def && where === 'static' && rd.k === 'cant_be_targeted' && !e.condition && (def.restrictions || []).some(r => r.kind === 'cant_be_targeted' && lc(r.text).trim() === lc(at).trim() && (x => x && !x.unread && x.tgt)(cardRead(r, def)))) { rd.form = 'by'; rd.by = 'card_rule'; rd.kws = null; }
   // T326: Seeker of Slaanesh's "each opponent must attack with at least one creature" static: the card-level entry (rd.mustOne) holds it
+  // c5c34c (Seton's Desire): the threshold lure static, held by its card-level entry (rd.mblk.enchOnly)
+  if (!rd.form && def && where === 'static' && rd.k === 'must_block' && e.condition && (def.restrictions || []).some(r => r.kind === 'must_block' && lc(r.text).trim() === lc(at).trim() && (x => x && !x.unread && x.mblk && x.mblk.enchOnly)(cardRead(r, def)))) { rd.form = 'by'; rd.by = 'card_rule'; rd.kws = null; }
   if (!rd.form && def && where === 'static' && (rd.k === 'must_attack' || rd.k === 'must_be_blocked') && !e.condition && (def.restrictions || []).some(r => r.kind === (rd.k === 'must_be_blocked' ? 'must_block' : rd.k) && lc(r.text).trim() === lc(at).trim() && (x => x && !x.unread && (x.mustOne || (x.mblk && x.mblk.orEnchanted)))(cardRead(r, def)))) { rd.form = 'by'; rd.by = 'card_rule'; rd.kws = null; }
   // T221: "From the Future — You can't cast ~ during your first, second, or third turns of the game" (Spider-Man 2099): the data keeps
   // the card's cast_only_if / cast_timing entry also as a static cant_cast; the entry (read, its timing) is what Game#castTimingWhy holds
@@ -2281,6 +2307,9 @@ function mblkCard(r, def) {
   // Bestow (702.103): "All creatures able to block this creature or enchanted creature do so" (Noble Quarry): the creature it is,
   // or, as an Aura, the creature it enchants (Table#lures)
   if (/^all creatures able to block (?:this creature|~) or enchanted creature do so$/.test(t)) return { form: 'lure_bestow', mblk: { lure: 'all', orEnchanted: true } };
+  // c5c34c (Seton's Desire): "Threshold — As long as there are seven or more cards in your graveyard, all creatures able to block
+  // enchanted creature do so": the Aura's lure on its host, only while its controller has threshold (Table#lures rd.mblk.enchOnly)
+  if (/^as long as there are seven or more cards in your graveyard, all creatures able to block enchanted creature do so$/.test(t)) return { form: 'lure_aura', mblk: { lure: 'all', enchOnly: true, gyMin: 7 } };
   if ((m = /^all (creatures with (?:flying|reach)|walls) able to block (?:this creature|~|it) do so$/.exec(t))) { const s = specOf(m[1]); return s ? { form: 'lure_spec', mblk: { lure: 'all', spec: s } } : { unread: r.text }; }   // (e3e415 Marble Priest: walls)
   if (!new RegExp('^' + SUBJ + ' ').test(t)) return { unread: r.text };
   const body = t.replace(new RegExp('^' + SUBJ + ' '), '');
@@ -2726,11 +2755,12 @@ function addCondRules(def) {
   // creature each combat if able" (Seeker of Slaanesh, mustCard rd.mustOne, Game#forceGoaded); "All creatures able to block this
   // creature or enchanted creature do so" (Noble Quarry, mblkCard rd.mblk.orEnchanted, Table#lures)
   for (const a of def.abilities || []) {
-    const k = a && a.kind === 'static' && (a.effects || []).length === 1 && a.effects[0] && a.effects[0].op === 'restriction' && !a.effects[0].condition && a.effects[0].restriction_kind;
-    if (k !== 'must_attack' && k !== 'must_be_blocked') continue;
+    const k = a && a.kind === 'static' && (a.effects || []).length === 1 && a.effects[0] && a.effects[0].op === 'restriction' && (!a.effects[0].condition || a.effects[0].restriction_kind === 'must_block') && a.effects[0].restriction_kind;
+    const thrLure = k === 'must_block' && a.effects[0].condition && /^threshold — as long as there are seven or more cards in your graveyard, all creatures able to block enchanted creature do so\.?$/i.test(String(a.text || '').trim());   /* c5c34c (Seton's Desire) */
+    if (k !== 'must_attack' && k !== 'must_be_blocked' && !thrLure) continue;
     if ((def.restrictions || []).some(r => lc(r.text).trim() === lc(a.text).trim())) continue;
     const r = { kind: k === 'must_be_blocked' ? 'must_block' : k, text: a.text }; const rd = cardRead(r, def);
-    if (rd && !rd.unread && (rd.mustOne || (rd.mblk && rd.mblk.orEnchanted))) def.restrictions = (def.restrictions || []).concat(r);
+    if (rd && !rd.unread && (rd.mustOne || (rd.mblk && (rd.mblk.orEnchanted || rd.mblk.enchOnly)))) def.restrictions = (def.restrictions || []).concat(r);
   }
   for (const a of def.abilities || []) {
     if (a && a.kind === 'static' && ALL_DEF.test(selfName(def, a.text)) && (a.effects || []).some(x => x && x.op === 'restriction' && x.restriction_kind === 'cant_be_blocked') && !(def.restrictions || []).some(r => lc(r.text).trim() === lc(a.text).trim())) {
@@ -2774,7 +2804,7 @@ function parse(def) {
       const ra = st && st.kind === 'grant_trigger' && st.rec && st.rec.a; if (!ra || ra.effects === e.sub) return false;
       for (const c of ra.effects) { const ct = c.text || String(ra.text || '').replace(/^when(?:ever)? [^,]+, /i, ''); if (!/if able/i.test(ct)) continue; any = true; const b = blockReqOf(c, Object.assign({ kind: 'triggered' }, ra), ra.text || '', ct, def); if (!b) all = false; }
       return true; };
-    const look = effs => { for (const e of effs || []) { if (!e) continue; if (grantReq(e)) continue; if (e.op === 'restriction' && !(e.rd && e.rd.form === 'block_chooser' && !e.rd.unread) && /if able|do so|must be blocked/i.test((e.text || '') + ' ' + ((e.rd && e.rd.key) || '')) && !(e.rd && !e.rd.unread && e.rd.kws && e.rd.kws.length && e.rd.kws.every(k => k === 'block_any') && !/if able/i.test(e.text || '')) /* (c5 Blaze of Glory: "can block any number" beside the requirement, the key holding the ability's words) */ && !(e.rd && !e.rd.unread && e.rd.kws && e.rd.kws.length && e.rd.kws.every(k => /^blim:/.test(k)) && !/if able|do so|must be blocked/i.test(e.text || '')) && !(e.rd && !e.rd.unread && e.rd.kws && e.rd.kws.length && e.rd.kws.every(k => k === 'must_attack' || k === 'cant_attack' || k === 'cant_block')) /* (t326 Boros Battleshaper: an attack requirement or a ban, read as its keyword, is no block requirement) */) {   /* (T326 Glorfindel: a block limit beside a lure mode, the key holding the ability's words, is no requirement) */ any = true; if (!(e.rd && e.rd.form === 'block_req' && !e.rd.unread) && !(e.rd && e.rd.kws && e.rd.kws.some(k => /^lure_/.test(k))) && !(e.rd && e.rd.kws && e.rd.kws.includes('must_block') && !/\bblocks? (it|that|this creature)\b|do so|must be blocked/i.test(e.rd.key)) && !(e.rd && !e.rd.unread && e.rd.kws && e.rd.kws.length === 1 && e.rd.kws[0] === 'must_block' && e._pickOf && e._pickOf.restriction_kind === 'must_attack') /* (t326 Boros Battleshaper: "attacks or blocks … if able", the attack requirement's target) */) all = false; } look(e.sub); look([].concat(e.then || [])); look([].concat(e.else || [])); if (e.modes && e.modes.options) for (const o of e.modes.options) look([].concat(o)); } };   // (T306: a mode's requirement too, You've Been Caught Stealing)
+    const look = effs => { for (const e of effs || []) { if (!e) continue; if (grantReq(e)) continue; if (e.op === 'restriction' && !(e.rd && e.rd.form === 'block_chooser' && !e.rd.unread) && /if able|do so|must be blocked/i.test((e.text || '') + ' ' + ((e.rd && e.rd.key) || '')) && !(e.rd && !e.rd.unread && e.rd.kws && e.rd.kws.length && e.rd.kws.every(k => k === 'block_any') && !/if able/i.test(e.text || '')) /* (c5 Blaze of Glory: "can block any number" beside the requirement, the key holding the ability's words) */ && !(e.rd && !e.rd.unread && e.rd.kws && e.rd.kws.length && e.rd.kws.every(k => /^blim:/.test(k)) && !/if able|do so|must be blocked/i.test(e.text || '')) && !(e.rd && !e.rd.unread && e.rd.kws && e.rd.kws.length && e.rd.kws.every(k => k === 'must_attack' || k === 'cant_attack' || k === 'cant_block')) /* (t326 Boros Battleshaper: an attack requirement or a ban, read as its keyword, is no block requirement) */ && !(e.rd && !e.rd.unread && e.rd.by === 'attack_rule') /* (c5c34c Magnetic Web: its attack requirement, Game#forceGoaded) */) {   /* (T326 Glorfindel: a block limit beside a lure mode, the key holding the ability's words, is no requirement) */ any = true; if (!(e.rd && e.rd.form === 'block_req' && !e.rd.unread) && !(e.rd && e.rd.kws && e.rd.kws.some(k => /^lure_/.test(k))) && !(e.rd && e.rd.kws && e.rd.kws.includes('must_block') && !/\bblocks? (it|that|this creature)\b|do so|must be blocked/i.test(e.rd.key)) && !(e.rd && !e.rd.unread && e.rd.kws && e.rd.kws.length === 1 && e.rd.kws[0] === 'must_block' && e._pickOf && e._pickOf.restriction_kind === 'must_attack') /* (t326 Boros Battleshaper: "attacks or blocks … if able", the attack requirement's target) */) all = false; } look(e.sub); look([].concat(e.then || [])); look([].concat(e.else || [])); if (e.modes && e.modes.options) for (const o of e.modes.options) look([].concat(o)); } };   // (T306: a mode's requirement too, You've Been Caught Stealing)
     for (const a of def.abilities || []) look(a && a.effects);
     def.rdr.blockReqRead = any && all;
     // P44d: the card's own block requirement / lure, read from its card-level entry (rd.mblk / rd.must.block; Table#declareBlocks)

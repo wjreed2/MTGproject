@@ -189,6 +189,8 @@ const VERIFIED = new Set([
   // T326: scripts/sim-part-t326-test.js (the front's enters trigger, crafted with an artifact from the battlefield or graveyard, the back face)
   'Inverted Iceberg', 'Inverted Iceberg // Iceberg Titan', 'Spring-Loaded Sawblades', 'Spring-Loaded Sawblades // Bladewheel Chariot',
   'Lodestone Needle', 'Lodestone Needle // Guidestone Compass',
+  'H.M.S. Bounty, Unlikely Timeship',   // c5c34c: scripts/sim-part-c5-test.js (the Whale search, stationed by two Craw Wurms to 8+: flying, the hit's draw and one extra turn a game)
+  'Romulan Bird-of-Prey',   // c5c34c: scripts/sim-part-c5-test.js (hexproof while not a creature, charge counters from a noncreature spell, stationed by Craw Wurm to 8: a flying creature)
   'Braided Net', 'Braided Net // Braided Quipu',   // (the net counters' tap and its activation ban, crafted, the Quipu's draw and tuck)
 ]);
 function audit(def) {

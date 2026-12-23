@@ -92,7 +92,7 @@ function readSubject(s, rd) {
   // qualifiers read/trigger_etb.js readFilter does not know: "equipped", "with a +1/+1 counter on it", "without flying"
   if ((x = /^equipped (.+)$/.exec(s))) { rd.adj.equipped = true; s = x[1]; }
   if ((x = /^enchanted (creature.*)$/.exec(s))) { rd.adj.enchanted = true; s = x[1]; }   // e2 (Mazzy, Truesword Paladin): an Aura (anyone's) is attached to it
-  if ((x = /^(.+) with (?:a|an|one or more) (?:([+-]\d\/[+-]\d) )?counters? on (?:it|them)( you control)?$/.exec(s))) { rd.adj.counter = x[2] || 'any'; s = x[1] + (x[3] || ''); }
+  if ((x = /^(.+) with (?:a|an|one or more) (?:([+-]\d\/[+-]\d|[a-z]+) )?counters? on (?:it|them)( you control)?$/.exec(s))) { rd.adj.counter = x[2] || 'any'; s = x[1] + (x[3] || ''); }   /* (c5c34c Magnetic Web: a named kind, "a magnet counter") */
   // e2 (Raggadragga, Goreguts Boss): "a creature you control with a mana ability": one of its mana abilities, granted ones included
   if ((x = /^(.+?)( you control)? with a mana ability$/.exec(s))) { rd.adj.manaAb = true; s = x[1] + (x[2] || ''); }
   if ((x = /^(.+) without (flying|trample|haste|reach|vigilance|deathtouch|lifelink|menace|defender)( you control)?$/.exec(s))) { rd.adj.notKws = [x[2]]; s = x[1] + (x[3] || ''); }
@@ -191,6 +191,9 @@ function readHead(text, def, ev, keyword) {
     rd.pair = /^enter/.test(m[2]) ? 'etb' : /^block/.test(m[2]) ? 'block' : m[2] === 'dies' ? 'dies' : 'becomes_target'; head = m[1];
   } else if ((m = /^(when(?:ever)? .+?) (?:enters?|blocks?) or (attacks?)$/.exec(head))) { rd.pair = 'etb'; head = m[1] + ' ' + m[2]; }
   // "and isn't blocked": the unblocked event (509.1h)
+  // c5c34c (Melee): "whenever a creature attacks and isn't blocked this combat": the spell's own trigger for the rest of this combat (effects.js
+  // block_chooser makes it an emblem's as the spell resolves), any player's creature
+  if ((m = /^(whenever a creature attacks and isn't blocked) this combat$/.exec(head))) { rd.thisCombat = true; head = m[1]; }
   if ((m = /^(.*\battacks?(?: [a-z ]+?)?) and (?:isn't|aren't) blocked$/.exec(head))) { rd.unblocked = true; head = m[1]; }
   // c5c34c (Nihiloor): "whenever you attack with a creature an opponent owns": once for each such attacker (the creature is the
   // event's object; "that player" its owner): a creature you control that attacks, taken from its owner (o.stolen; objOk oppOwns)
@@ -265,7 +268,8 @@ function readHead(text, def, ev, keyword) {
     // (not forwarded: only your own attackers; T180: an opponent's attackers that attack YOU are heard by the defending player,
     // Game#combat's 'unblocked' to the defender: "Whenever one or more creatures an opponent controls attack you and aren't
     // blocked", Coveted Jewel)
-    if (rd.unblocked && !(rd.whose === 'opp' && rd.at === 'you') && (rd.n !== 1 || (!rd.self && !rd.attached && rd.whose !== 'you'))) return { unread: head };
+    // (c5c34c, Melee rd.thisCombat: cast only in combat on your turn, so every attacker this combat is yours: heard on your own game)
+    if (rd.unblocked && !rd.thisCombat && !(rd.whose === 'opp' && rd.at === 'you') && (rd.n !== 1 || (!rd.self && !rd.attached && rd.whose !== 'you'))) return { unread: head };
     return rd;
   }
   return { unread: head };

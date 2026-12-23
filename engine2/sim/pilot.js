@@ -1321,7 +1321,7 @@ function makePilot(options) {
       if (info && !(reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) out.push({ obj: o, info, pr });
     }
     for (const o of g.you.graveyard) if (g.hasFlashback(o)) add(o, 'flashback');
-    for (const o of g.you.graveyard) if (RKWp.kw(o.def, 'beam me up')) add(o, 'beam me up');   // POOLA (Game#castable refuses an unread one)
+    for (const o of g.you.graveyard) if (RKWp.kw(o.def, 'beam me up') || (g.returnAltKw && g.returnAltKw(o, 'beam me up'))) add(o, 'beam me up');   // (c5c34c: or granted, Scotty, Miracle Worker)   // POOLA (Game#castable refuses an unread one)
     for (const o of g.you.hand) if ((RKWp.kw(o.def, 'web-slinging') || (g.returnAltKw && g.returnAltKw(o, 'web-slinging'))) && !out.some(x => x.obj === o)) add(o, 'web-slinging');   // (trip3: or granted, Amazing Spider-Man)
     for (const o of g.you.graveyard) if (o.def.alternative.some(a => a.name === 'escape') || (g.escapeGrant && g.escapeGrant(o))) add(o, 'escape');
     // Harmonize (K7b): from the graveyard whenever it is worth casting (the creature to tap: chooseHarmonize).
@@ -4194,6 +4194,15 @@ function makePilot(options) {
           if (effs.some(e => e.op === 'draw') && g.you.library.length <= 20) continue;
           if (!(effects.estimate(g, effs, { src: o }) > 0)) continue;
           const x = tryAct(o); if (x) return x;
+          continue;
+        }
+        // c5c34c (Mercenaries): "{3}: The next time this creature would deal damage to you this turn, prevent that damage. Any player may
+        // activate this ability.": an opponent's creature attacking us, unblocked once blocks are declared, that would hurt us
+        if (effs.length === 1 && effs[0].op === 'prevent_damage' && effs[0].rd && effs[0].rd.once && effs[0].rd.from && effs[0].rd.from.self && effs[0].rd.to && effs[0].rd.to.k === 'you') {
+          const h2 = o.home; if (!h2 || h2 === g || !o.attacking || v.top || v.step !== 'blockers' || !v.fights || !v.fights.blocks || v.fights.ag !== h2) continue;
+          const p = h2.attackPlan && h2.attackPlan.get(o); if (!p || p.game !== g || (h2.walkerPlan && h2.walkerPlan.get(o))) continue;
+          if (((v.fights.blocks.get(o) || {}).blockers || []).some(b => b.zone === 'battlefield') || !(h2.combatPower(o) > 0) || o.mercKey === key) continue;
+          const x = tryAct(o); if (x) { o.mercKey = key; return x; }
           continue;
         }
         const h = o.home; if (!h || h === g || !h.isCreature(o)) continue;

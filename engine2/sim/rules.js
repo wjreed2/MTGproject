@@ -223,6 +223,7 @@ function classifyStatic(rec, e) {
   if (e.op === 'grant_ability' && /^if this permanent would leave the battlefield, exile it instead of putting it anywhere else\.?$/i.test(String(e.text || '').trim()) && (a.effects || []).some(y => y && y.op === 'play_from_zone' && ((require('./read/play_from_zone').read(y, a, null) || {}).st || {}).leaveExile)) return { kind: 'moot' };
   if (e.op === 'grant_ability') return GA.of(e, a).st || null;   // P24: read once (read/grant_ability.js)
   // trip3 (Niv-Mizzet, Supreme): a keyword the grant gives cards in your graveyard (read/grant_keyword.js 'gy_kw'): Game#gyKw
+  if (e.op === 'grant_keyword' && require('./read/grant_keyword').read(e, a) && e.rd.form === 'gy_beam') return { kind: 'read_elsewhere' };   // c5c34c (Scotty, Miracle Worker): Game#returnAltKw
   if (e.op === 'grant_keyword' && e.rd && e.rd.form === 'gy_kw' && !e.rd.unread) return Object.assign({ kind: 'gy_kw', kw: e.rd.kw, n: null, words: e.rd.words, yourTurn: false }, e.rd.nColors ? { nColors: e.rd.nColors } : {});
   // T283: "If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost" filed as a lose_life beside the
   // permission it rides on (Valgavoth): that permission's st.life (read/play_from_zone.js; Game#exilePlayable charges the life)

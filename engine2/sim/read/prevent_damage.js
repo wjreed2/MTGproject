@@ -535,7 +535,7 @@ function read(e, a, def) {
     if (im && fm && e.target) { const r = readSentence('prevent the next ' + im[1] + ' damage ' + fm[1], '');
       if (r && !r.unread) { if (!r.form) r.form = 'shield'; r.samePick = true; r.key = key; Object.defineProperty(e, 'rd', { value: r, enumerable: false, writable: true, configurable: true }); return r; } } }
   const all = listOf((a && a.effects) || [e], []).filter(x => x.op === 'prevent_damage');
-  const ss = sentencesOf((a && a.text) || e.text || '', def);
+  const ss = sentencesOf((a && a.text) || e.text || '', def).filter(x => !/^any player may activate this ability\.?$/.test(x));   // (c5c34c, Mercenaries: who may activate it is read/any_activate.js's)
   const mine = ss.map((x, i) => ({ x, i })).filter(o => VERB.test(o.x));
   // its own words first; else the k-th prevention sentence of the ability for the k-th prevention effect
   const own = norm(e.text, def).replace(/\.$/, '');

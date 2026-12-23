@@ -286,6 +286,14 @@ function classify(e, rd, w, at, def, a) {
   // (e2: "with him", Quicksilver, Brash Blur)
   if (/begin the game with (?:it|this card|him|her|them) on the battlefield/.test(w + ' ' + at)) { rd.form = 'by'; rd.by = 'leyline'; return; }
   if (/put this card onto the battlefield from your hand(?: or the command zone)? tapped and attacking/.test(w)) { rd.form = 'by'; rd.by = 'ninjutsu'; return; }   // (T177: commander ninjutsu's "or the command zone": Game#ninjutsuOptions offers the commander)
+  // c5c34c (Shaman's Trance): "Other players can't play lands or cast spells from their graveyards this turn. You may play lands and cast
+  // spells from other players' graveyards this turn as though those cards were in your graveyard.": the ban and the permission, this
+  // turn (effects.js gy_others_turn; Game#gyLands, Game#castFromOptions: the other players' graveyards, borrowed as Coram's anyGy)
+  if (from === 'graveyard' && /^other players can't play lands or cast spells from their graveyards this turn\. you may play lands and cast spells from other players' graveyards this turn as though those cards were in your graveyard\.?$/.test(lc(at).trim())) { rd.form = 'gy_others_turn'; rd.dur = 'turn'; return; }
+  // c5c34c (Illusionary Mask): a creature card in hand whose mana cost the mana spent on {X} could pay (some or all of it: ctx.actUnits),
+  // cast face down as a 2/2 for nothing (effects.js mask_fd; Game#putFaceDown 'mask': turned face up as it would deal or be dealt
+  // damage or become tapped, Game#maskUp)
+  if (/^\{x\}: you may choose a creature card in your hand whose mana cost could be paid by some amount of, or all of, the mana you spent on \{x\}\. if you do, you may cast that card face down as a 2\/2 creature spell without paying its mana cost\.?$/.test(lc(at).trim())) { rd.form = 'mask_fd'; return; }
   // P15e: "Until end of turn, you may play lands and cast spells from your graveyard" (Yawgmoth's Will, Magus of the Will, Gaea's
   // Will): every card there this turn, lands with the land play, spells for their costs as their types allow (gy_turn_all)
   if (from === 'graveyard' && /^until end of turn, you may play lands and cast spells from your graveyard\.?$/.test(w)) { rd.form = 'gy_turn_all'; rd.dur = 'turn'; return; }
