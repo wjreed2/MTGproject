@@ -700,7 +700,9 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   const nf = hw ? hw[1] : lc(e.n && e.n.formula);
   // T326: "…deals twice that much damage instead" (Chocobo Kick, Surtland Flinger): twice what the damage it replaces would deal
   // (that one is not dealt, so it has dealt nothing to count: effects.js dmgAmount works its amount out)
-  if (/^twice that much(?: damage)?$/.test(nf) && /\binstead\.?$/.test(lc(e.text)) && prev && prev.op === 'damage' && prev.rd && prev.rd.form === 'deal') { rd.amount = 'twice_prev'; }
+  // T326 (Baki's Curse): "deals 2 damage to each creature for each Aura attached to that creature": each creature's own amount (effects.js damage 'each' per_aura)
+  if (/^(\d+) damage to each creature for each aura attached to that creature$/.test(nf) && /\bdeals? \d+ damage to each creature for each aura attached to that creature\b/.test(W)) { rd.amount = 'per_aura'; rd.n = +/^(\d+)/.exec(nf)[1]; }
+  else if (/^twice that much(?: damage)?$/.test(nf) && /\binstead\.?$/.test(lc(e.text)) && prev && prev.op === 'damage' && prev.rd && prev.rd.form === 'deal') { rd.amount = 'twice_prev'; }
   // (trip3, Harnessed Lightning: the formula "any amount of {E} you pay")
   else if (/^any amount of \{e\} (?:paid|you pay)$/.test(nf)) rd.amount = 'energy';
   // t326 (Territorial Aetherkite): "Then you may pay one or more {E}. When you do, this creature deals that much damage to …": the

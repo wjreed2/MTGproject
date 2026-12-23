@@ -81,6 +81,8 @@ function describe(words, known, caps) {
 
 /** How long: words in the clause, else the ability's kind. */
 function durationOf(c, whole, a, def, e) {
+  // T326 (Jade Statue): "{2}: This artifact becomes a 3/6 Golem artifact creature until end of combat": this combat only (layers.js live 'combat')
+  if (a && a.kind === 'activated' && /\bbecomes an? \d+\/\d+ [a-z -]*creature until end of combat\b/.test(c + ' ' + whole)) return { k: 'combat' };
   if (/\buntil end of turn\b/.test(c) || /^until end of turn\b/.test(whole)) return { k: 'eot' };
   if (/\buntil your next turn\b/.test(c) || /^until your next turn\b/.test(whole)) return { k: 'next_turn' };
   // e3 (Xenic Poltergeist): "until your next upkeep" ends as that turn begins: no player has priority in the untap step before it (502.4)

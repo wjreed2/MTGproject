@@ -16316,7 +16316,7 @@ function shapeOp(g, e, ctx, rdOver) {
   }
   if (one.pt) { const p = lock(one.pt.p), t = lock(one.pt.t); if (Number.isNaN(p) || Number.isNaN(t)) return skip(g, ctx, e.op + ': amount not read: ' + JSON.stringify(one.pt)); one = Object.assign({}, one, { pt: { p, t } }); }   // (T326: one, the description picked, sp.pickOf)
   const d = rd.dur;
-  const until = d.k === 'eot' ? 'eot' : d.k === 'next_turn' || d.k === 'ctl_next_turn' ? 'next_turn' : d.k === 'while_src' ? { k: 'while_src', src, entry: (src && src.bfEntries) || 0, home: (src && src.home) || g } : d.k === 'while_counter' ? { k: 'while_counter', kind: d.kind } : d.k === 'while_tapped' ? { k: 'while_tapped', src, entry: (src && src.bfEntries) || 0 } : d.k === 'until_cr_cast' ? { k: 'until_cr_cast', seq: (g.table || g).creatureCastSeq || 0 } : 'perm';   // (t326 Soul Sculptor)
+  const until = d.k === 'eot' ? 'eot' : d.k === 'next_turn' || d.k === 'ctl_next_turn' ? 'next_turn' : d.k === 'while_src' ? { k: 'while_src', src, entry: (src && src.bfEntries) || 0, home: (src && src.home) || g } : d.k === 'while_counter' ? { k: 'while_counter', kind: d.kind } : d.k === 'while_tapped' ? { k: 'while_tapped', src, entry: (src && src.bfEntries) || 0 } : d.k === 'until_cr_cast' ? { k: 'until_cr_cast', seq: (g.table || g).creatureCastSeq || 0 } : d.k === 'combat' ? (() => { const T = g.table, cg = g.combat ? g : T && T.active && T.active.combat ? T.active : null; return { k: 'combat', cg, c: cg && cg.combat }; })() : 'perm';   // (T326 Jade Statue: until end of combat)   // (t326 Soul Sculptor)
   if (until.k === 'while_src' && !(src && src.zone === 'battlefield')) return false;
   if (until.k === 'while_tapped' && !(src && src.zone === 'battlefield' && src.tapped)) return false;   // 611.2b: it untapped (or left) before this resolved                    // 611.2b: the source already left
   for (const o of objs) {
@@ -22367,6 +22367,7 @@ function dmgAmount(g, e, rd, ctx, src, pl) {
   return dmgAmount0(g, e, rd, ctx, src, pl);
 }
 function dmgAmount0(g, e, rd, ctx, src, pl) {
+  if (rd.amount === 'per_aura') return 0;   // T326 (Baki's Curse): each creature's own amount is its pick's (damage 'each')
   if (rd.amount === 'fixed') return rd.n;   // (T170: each source's own N, read/damage.js)
   if (rd.amount === 'words' && rd.nWords) return F.quantity(g, rd.nWords, ctx, 0);   // T326 (Dragon's Fire: read/damage.js)
   if (rd.amount === 'twice_prev') { const b = rd.after, v = b ? dmgAmount(g, b, dmgRead(b, ctx), ctx, src, pl) : null; return v == null ? null : 2 * v; }   // T326 (Chocobo Kick)
@@ -22870,7 +22871,7 @@ function dealDamage(g, e, ctx) {
         for (const h of (T ? T.games.filter(x => !x.eliminated) : [g])) {
           if ((c === 'you' && h !== g) || (c === 'opp' && h === g)) continue;
           if (only !== undefined && h !== only) continue;   // Brigid: the target player's
-          for (const o of h.bf) if (damageable(g, o) && !(ea.other && (dealt.has(o) || (tRef && o === tRef))) && F.matches(g, f, o, ctx.src, tRef || undefined)) to.push({ pick: { obj: o } });
+          for (const o of h.bf) if (damageable(g, o) && !(ea.other && (dealt.has(o) || (tRef && o === tRef))) && F.matches(g, f, o, ctx.src, tRef || undefined)) to.push(rd.amount === 'per_aura' ? { pick: { obj: o }, n: rd.n * (T ? T.games : [g]).flatMap(x => x.bf).filter(a => a.attachedTo === o && a.zone === 'battlefield' && ((a.def.subLc || []).includes('aura'))).length } : { pick: { obj: o } });   // (T326 Baki's Curse: per_aura)
         }
       }
       // (e2 onlySeats: Lim-Dûl's Hex's one player at a time, read/repeat_for_each.js unless_each)

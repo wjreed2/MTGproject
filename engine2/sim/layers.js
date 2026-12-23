@@ -31,6 +31,7 @@ function live(h, o, fx) {
   if (u && u.k === 'while_src') return !!u.src && u.src.zone === 'battlefield' && (u.src.bfEntries || 0) === u.entry && (u.src.home || h) === u.home;
   if (u && u.k === 'while_counter') return !!(o.counters && o.counters[u.kind] > 0);
   if (u && u.k === 'until_cr_cast') return ((h.table || h).creatureCastSeq || 0) === u.seq;   // t326 (Soul Sculptor): until a player casts a creature spell
+  if (u && u.k === 'combat') return fx.tid === now(h) && !!u.c && !!u.cg && u.cg.combat === u.c;   // T326 (Jade Statue): until end of combat
   if (u && u.k === 'while_tapped') return !!u.src && u.src.zone === 'battlefield' && (u.src.bfEntries || 0) === u.entry && !!u.src.tapped;   // T326: "for as long as ~ remains tapped"
   return false;
 }

@@ -34542,5 +34542,38 @@ row("on op's turn: no trigger", () => {
   H.turn('op');
   check('no piles', H.log(/piles:/i, 4).length === 0, H.log(/piles/i, 4));
 });
+// (t326: c5 split 29584-30999, read with no gaps; played here)
+console.log("Baki's Curse: 2 damage to each creature for each Aura attached to it");
+row("op's Hill Giant with Pacifism and Holy Strength takes 4; my Hill Giant with Weakness takes 2 and dies; Gray Ogre (no Aura) takes none", () => {
+  const H = mk({ me: ["Baki's Curse", 'Hill Giant', 'Weakness'], op: ['Hill Giant', 'Pacifism', 'Holy Strength', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const mh = H.put('me:Hill Giant'), wk = H.put('me:Weakness'); const oh = H.put('op:Hill Giant'), pc = H.put('op:Pacifism'), hs = H.put('op:Holy Strength'), og = H.put('op:Gray Ogre');
+  wk.attachedTo = mh; pc.attachedTo = oh; hs.attachedTo = oh; g.dirty(); op.dirty(); H.settle();
+  H.put("me:Baki's Curse", 'hand'); H.settle();
+  const r = H.cast("me:Baki's Curse", { keepTurn: true, pool: ['U', 'U', 'C', 'C', 'C'] }); H.settle();
+  check('cast', !!r, H.log(/Baki|damage/i, 8));
+  check("op's Hill Giant took 4 and lives (4/5)", oh.zone === 'battlefield' && oh.damage === 4, [oh.zone, oh.damage]);
+  check('my Hill Giant (1/2 with Weakness) died', mh.zone === 'graveyard', [mh.zone, mh.damage]);
+  check('Gray Ogre untouched', og.zone === 'battlefield' && !og.damage, [og.zone, og.damage]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Jade Statue: {2}: becomes a 3/6 Golem artifact creature until end of combat; only during combat");
+row("in combat: a 3/6 Golem creature; after combat ends, an artifact again", () => {
+  const H = mk({ me: ['Jade Statue', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const js = H.put('me:Jade Statue'); H.settle();
+  g.phase = 'combat'; g.combat = { attackers: [], blocked: false, declared: false }; H.t.step = 'attackers'; g.combatsBegun = 1;
+  const r = H.activate('me:Jade Statue', 0, { keepTurn: true, pool: ['C', 'C'] }); H.settle();
+  check('activated', r === true, [r, H.log(/Jade|Golem/i, 6)]);
+  const ch = g.chars(js);
+  check('a 3/6 Golem artifact creature', g.isCreature(js) && ch.power === 3 && ch.toughness === 6 && [...(ch.subtypes || js.def.subLc || [])].map(x => String(x).toLowerCase()).includes('golem'), [g.isCreature(js), ch.power, ch.toughness, ch.subtypes && [...ch.subtypes]]);
+  g.combat = null; g.phase = 'main2'; H.t.step = 'main2'; g.dirty();
+  check('not a creature after combat', !g.isCreature(js), g.isCreature(js));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("outside combat: can't be activated", () => {
+  const H = mk({ me: ['Jade Statue', 'Gray Ogre'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const js = H.put('me:Jade Statue'); H.settle();
+  const r = H.activate('me:Jade Statue', 0, { keepTurn: true, pool: ['C', 'C'] }); H.settle();
+  check('not activated, not a creature', r !== true && !g.isCreature(js), [r, g.isCreature(js)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
