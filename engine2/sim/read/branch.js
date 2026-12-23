@@ -529,6 +529,14 @@ const READ = [
   // "unless you sacrifice two lands / return a land you control to its owner's hand / discard a land card / exile a card from your
   // graveyard" (unlessPick below): effects.js runList pays it or not before any evaluation; as a plain condition it holds (not paid)
   // e3 (Sea Troll: "Activate only if this creature blocked or was blocked by a blue creature this turn"): its block pairs this turn
+  // e3e415 (Common Cause: "Nonartifact creatures get +2/+2 as long as they all share a color."): every creature the static names shares one
+  // colour (filter.js evalRd all_share_col reads the subject from the ability's own "<kind> creatures get")
+  [/^as long as they all share a colou?r$/, () => ({ k: 'all_share_col' })],
+  // e3e415 (Fasting: "Then destroy this enchantment if it has five or more hunger counters on it", read/destroy.js names the permanent): its own counters
+  [/^if this (?:enchantment|artifact|creature|permanent|land) has (\w+) or more ([a-z+\/0-9-]+) counters on it$/, m => (num(m[1]) == null ? null : { k: 'counters', who: 'self', kind: m[2], cmp: '>=', n: num(m[1]) })],
+  // e3e415 (Goblin Rock Sled: "doesn't untap during your untap step if it attacked during your last turn"): the source attacked during its
+  // controller's latest turn before this one (filter.js evalRd atk_last; Game#combatPhase o.attackSeqs)
+  [/^if (?:it|this creature|~) attacked during your last turn$/, () => ({ k: 'atk_last' })],
   // e3e415 (Spire Phantasm, Animus of Predation): what a draft paragraph noted (read/draft.js; CR 905): the sim drafts nothing, so never
   [/^if (?:you guessed correctly for a card named|you removed an? [a-z ]+ from the draft with cards named) [a-z ,'~-]+$/, () => ({ k: 'draft_noted' })],
   [/^if (?:this creature|~) blocked or was blocked by an? (white|blue|black|red|green) creature this turn$/, m => ({ k: 'blk_col', colour: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]] })],

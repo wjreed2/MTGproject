@@ -33,6 +33,9 @@ function readState(rec, def) {
     if (/^(?:whenever )?night becomes day$/.test(cond)) return { form: 'daynight', hear: 'daynight', to: 'day', condRead: true };
     return { unread: 'condition: ' + cond, foreign: true };
   }
+  // e3e415 (Sylvan Echoes): "Whenever you clash and win, …": Game#clash queues it after a clash its controller won (as Marvo's
+  // "whenever you win a clash", read/trigger_attack.js clashWon); never heard as an event
+  if (/^whenever you clash and win, /.test(t) && (!cond || /^(?:whenever )?you clash and win$/.test(cond))) return { form: 'clash_won', hear: null, condRead: true };
   if (AWB.unlocksRoom(rec)) return { form: 'room', hear: 'room_unlocked', condRead: true };
   // t326 (Teferi's Imp, Shimmering Efreet, Warping Wurm, Ertai's Familiar): "whenever this creature phases in / out": Game#phaseSelf queues it
   if (/^(?:when(?:ever)? )?this creature phases (?:in|out)$/.test(cond) && /^when(?:ever)? this creature phases (?:in|out)\b/.test(t)) return { form: 'phase_self', hear: null, condRead: true };

@@ -360,7 +360,7 @@ function readClause(c0, quotes, e, a, def, whole) {
   const wm = /\bwith (.+)$/.exec(rest);
   if (wm) {
     const ks = wm[1].split(/, and |, | and /).map(x => x.trim()).filter(Boolean), kws = [];
-    for (const k of ks) { if (KWS.includes(k)) kws.push(k); else if (/^q\d+$/.test(k)) sp.quoted = (sp.quoted || []).concat(quotes[+k.slice(1)]); else if (/^ward \{[^}]+\}$/.test(k)) sp.kwsOther = (sp.kwsOther || []).concat('ward'); else if (/^protection from (?:[a-z]+|each of your opponents)$/.test(k)) sp.kwsOther = (sp.kwsOther || []).concat('protection'); else { kws.length = 0; sp.kwUnread = k; break; } }
+    for (const k of ks) { if (KWS.includes(k)) kws.push(k); else if (/^q\d+$/.test(k)) sp.quoted = (sp.quoted || []).concat(quotes[+k.slice(1)]); else if (/^ward \{[^}]+\}$/.test(k)) sp.kwsOther = (sp.kwsOther || []).concat('ward'); else if (/^protection from (?:[a-z]+|each of your opponents|each of that spell'?s colou?rs)$/.test(k)) sp.kwsOther = (sp.kwsOther || []).concat('protection'); else { kws.length = 0; sp.kwUnread = k; break; } }
     if (kws.length) sp.kws = kws;
     rest = rest.replace(wm[0], ' ');
   }

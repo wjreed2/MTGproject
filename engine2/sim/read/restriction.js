@@ -706,7 +706,7 @@ const NO_REGEN = /^(?:it|they|that creature|those creatures|the destroyed creatu
 const NO_REGEN_TURN = /^(?:it|that creature|this creature|target creature|those creatures|a creature dealt damage this way|the creature dealt damage)? ?can'?t be regenerated this turn\b/i;
 const noRegenIn = t => /\b(?:it|they|that creature|those creatures) can'?t be regenerated\b/i.test(String(t || ''));
 const untapsNot = t => /doesn'?t untap|don'?t untap/i.test(String(t || ''));
-const LOSE_KW = '(banding and all "bands with other" abilities|hexproof|indestructible|flying|trample|shroud|vigilance|reach|lifelink|deathtouch|menace|first strike|double strike|haste|defender|ward|shadow|flanking|infect|protection|all landwalk abilities|(?:swamp|island|forest|mountain|plains|desert)walk)';   // T49: landwalks (Hammerheim's 'all landwalk abilities': every walk, read/keyword.js WALKS)   // T18: protection (every 'protection from'; table.js protTexts honours ch.noProt)
+const LOSE_KW = '(banding and all "bands with other" abilities|all "bands with other" abilities|hexproof|indestructible|flying|trample|shroud|vigilance|reach|lifelink|deathtouch|menace|first strike|double strike|haste|defender|ward|shadow|flanking|infect|protection|all landwalk abilities|(?:swamp|island|forest|mountain|plains|desert)walk)';   // T49: landwalks (Hammerheim's 'all landwalk abilities': every walk, read/keyword.js WALKS)   // T18: protection (every 'protection from'; table.js protTexts honours ch.noProt)
 // P54d: 'loses' too (one creature: "That creature loses flying until end of turn", "This creature gets -2/+2 and loses flying")
 // T18: "... and can't have hexproof or shroud" (Arcane Lighthouse) after the loss: the same keywords, already kept off after every gain
 // until the loss ends (Game#chars mods loseKw), so it is the loss itself (loseKws checks the second list is within the first).
@@ -718,6 +718,7 @@ function loseKws(t, re) {
   const m = re.exec(String(t || '').trim()); if (!m) return null;
   const lost = (m[1] + ' ' + (m[2] || '')).toLowerCase().match(new RegExp(LOSE_KW, 'g'));
   { const bx = lost.indexOf('banding and all "bands with other" abilities'); if (bx >= 0) lost.splice(bx, 1, 'banding', 'bands with other'); }   // trip3 (Tolaria)
+  { const bx = lost.indexOf('all "bands with other" abilities'); if (bx >= 0) lost.splice(bx, 1, 'bands with other', 'bands with other legendary'); }   // e3e415 (Shelkin Brownie; Cathedral of Serra's grant is the keyword 'bands with other legendary')
   const ix = lost.indexOf('all landwalk abilities');
   if (ix >= 0) lost.splice(ix, 1, 'swampwalk', 'islandwalk', 'forestwalk', 'mountainwalk', 'plainswalk', 'desertwalk', 'nonbasic landwalk', 'snow landwalk', 'legendary landwalk', 'landwalk');
   if (re === LOSE_RE && m[3]) { const kept = (m[3] + ' ' + (m[4] || '')).toLowerCase().match(new RegExp(LOSE_KW, 'g')); if (!kept.every(k => lost.includes(k))) return null; }
@@ -837,7 +838,7 @@ function onResolution(e, at, ot, a) {
     if (cm && /(?:^|[.:] )(?:this creature|it|~) assigns no combat damage this (?:turn|combat)\b/i.test(String(at || '')))
       return lc(cm[1]) === 'combat' ? { form: 'no_combat_dmg', combat: true } : { form: 'no_combat_dmg' }; }
   // P54d: "That permanent loses indestructible until end of turn" (Rebel Salvo: the words filed on the object, none on the effect)
-  if (k === 'loses_abilities' || (k === 'other' && /^lose /i.test(t))) { const l = loseKws(t || ot, LOSE_RE); if (l) return { form: 'lose_kw', loseKw: l }; }
+  if (k === 'loses_abilities' || (k === 'other' && /^loses? /i.test(t))) { const l = loseKws(t || ot, LOSE_RE); if (l) return { form: 'lose_kw', loseKw: l }; }
   if (k === 'must_attack' && /^attacks during its controller'?s next combat phase if able\.?$/i.test(t)) return { form: 'attack_next_combat' };
   // T18 (606.3): "You may activate the loyalty abilities of planeswalkers you control twice this turn rather than only once" (Urza
   // Assembles the Titans' chapter III): Game#loyaltyOptions reads g.pwTwiceKey. The static ("each turn", Oath of Teferi) is the
@@ -2140,6 +2141,7 @@ function atkCard(r, def) {
   // e3 (Exalted Dragon): "can't attack unless you sacrifice a land": its own cost, paid as it is declared (cards.js def.selfAtkSac,
   // Table#declare)
   if (who === 'self' && /^can'?t attack unless you sacrifice a land$/.test(body) && def && def.selfAtkSac && def.selfAtkSac.sub === 'land') return { form: 'by', by: 'self_atk_sac' };
+  if (who === 'self' && /^can'?t attack unless you return an? (?:enchantment|artifact|creature|land) you control to its owner'?s hand$/.test(body) && def && def.selfAtkSac && def.selfAtkSac.act === 'return') return { form: 'by', by: 'self_atk_sac' };   // e3e415 (Floodtide Serpent)
   if (ATK_COST.test(body)) return { unread: r.text };                                 // a cost to attack (Phyrexian Marauder)
   if (/^can'?t attack(?: or block)?$/.test(body)) return { form: 'never', atk: { who, never: true } };
   if (/^can'?t attack(?: or block)? alone$/.test(body)) return { form: 'alone', atk: { who, alone: true } };
@@ -2184,7 +2186,7 @@ function mustCard(r, def) {
     return c && c.unread ? { unread: r.text } : { form: 'each_most', must: Object.assign({ who: 'self', atMost: 'life' }, c ? { when: c } : {}) };
   }
   if ((m = /^attacks each combat if able unless (.+)$/.exec(body))) {
-    if (/\bnamed\b/.test(m[1])) return { unread: r.text };
+    if (/\bnamed\b/.test(m[1]) && !/^you control an? [a-z]+ named [a-z0-9][a-z0-9 ,'-]*$/.test(m[1])) return { unread: r.text };   // (e3e415 Marauding Maulhorn: "unless you control a creature named Advocate of the Beast": read/branch.js control, filter.js matches the name)
     const c = condOf(m[1], false);
     return c.unread ? { unread: r.text } : { form: 'each+cond', must: { who: 'self', when: c } };
   }
