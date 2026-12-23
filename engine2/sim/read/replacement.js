@@ -532,6 +532,9 @@ function one(rec, def) {
     // P22b: kicker's "it enters with N +1/+1 counters on it and with haste" (Pouncing Wurm, Faerie Squadron): the keyword
     // granted as it enters, under the same read condition as the counters (read/grant_keyword.js plain form)
     || (e.op === 'grant_keyword' && selfTgt(e) && e.condition && RB.isRead(e.condition) && effs.some(x => x.op === 'put_counter' && x.condition && x.condition.text === e.condition.text))
+    // e3 (Anavolver: "If this creature was kicked with its {B} kicker, it enters with a +1/+1 counter on it and with "Pay 3 life:
+    // Regenerate this creature.""): the quoted ability gained as it enters, under the counters' read condition (read/grant_ability.js)
+    || (e.op === 'grant_ability' && selfTgt(e) && e.condition && RB.isRead(e.condition) && effs.some(x => x.op === 'put_counter' && x.condition && x.condition.text === e.condition.text) && /\bit enters with [^"]* and with "/.test(t) && (() => { const r = require('./grant_ability').read(e, a, null); return !!r && !r.unread; })())
     // T55: "If this creature was kicked, it enters with two +1/+1 counters and a trample counter on it and with haste"
     // (Voidpouncer) filed as one branch around the counters and the keyword
     || (e.op === 'branch' && e.condition && RB.isRead(e.condition) && (e.sub || []).some(x => x && x.op === 'put_counter') && e.sub.every(x => x && ((x.op === 'put_counter' && RPC.read(x, a, null, 'replacement').form === 'enters_with') || (x.op === 'grant_keyword' && selfTgt(x) && /^~ enters with\b|\bit enters with\b/.test(t)))))))

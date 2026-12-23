@@ -328,6 +328,8 @@ function readHead(text, def) {
   // spells this turn (readNth table: nthOk)
   if ((x = /^(when|whenever) the first ([a-z ]+?) spell of (?:a|each) turn is cast$/.exec(head))) head = x[1] + ' a player casts the first ' + x[2] + ' spell of a turn';
   // T222: the passive "whenever an instant or sorcery spell is cast during your turn" (Sentinel Tower): any player casts it
+  // c5 (Saproling Infestation): "whenever a player kicks a spell": any player casts a kicked spell (702.33d: kicked as it is cast)
+  if ((x = /^(when|whenever) (a player|an opponent|you) kicks? an? spell$/.exec(head))) head = x[1] + ' ' + x[2] + (x[2] === 'you' ? ' cast' : ' casts') + ' a kicked spell';
   if ((x = /^(when|whenever) (an? [a-z ,]+?spell) is cast( during [a-z' ]+)?$/.exec(head))) head = x[1] + ' a player casts ' + x[2] + (x[3] || '');
   const m = /^(when|whenever) (.+?) (cast or copy|casts or copies|casts?) (.+)$/.exec(head);
   if (!m) return { unread: head.slice(0, 120) };

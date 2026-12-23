@@ -327,6 +327,7 @@ function interpretText(text) {
   // c5c34c (Shieldmage Advocate): "target card from an opponent's graveyard": a card in the graveyard of a player other than the source's controller
   eat(/\bfrom an opponent'?s graveyard\b/g, (g, o, src) => { const me = (src && (src.home || null)) || g; return o.zone === 'graveyard' && (o.home || g) !== me; });
   eat(/\bwith mana value equal to (?:that|the|the chosen) number\b/g, (g, o, src) => !!src && src.chosenNumber != null && (o.def.mv || 0) === src.chosenNumber);   // T326 (Void)
+  eat(/\bwith power greater than or equal to your life total\b/g, (g, o) => (o.home || g).chars(o).power >= g.you.life);   // c5 (Blazing Hope: the caster's life)
   eat(/\bwith power greater than or equal to the chosen number\b/g, (g, o, src) => !!src && src.chosenNumber != null && (o.home || g).chars(o).power >= src.chosenNumber);   // Expel the Interlopers
   // Flourishing Defenses: "-1/-1 counter placed on a creature" — the counter's kind is the trigger's own check (Game#_emit)
   eat(/(?:-1\/-1|\+1\/\+1|\b[a-z]+) counters? (?:is |are )?(?:placed|put) on (?:a|an|one or more) creatures?\b/g, (g, o) => o.zone !== 'battlefield' || (o.home || g).isCreature(o));
@@ -661,6 +662,7 @@ function interpretText(text) {
   eat(/\bwith (?:a )?cycling(?: abilit(?:y|ies))?\b/g, (g, o) => [...((o.def && o.def.keywords) || new Map()).keys()].some(k => /cycling$/.test(k)));
   // T326: "another target nonattacking creature you control" (Spider-Man, To the Rescue): not attacking (before "attacking")
   eat(/\bnon-?attacking\b/g, (g, o) => !o.attacking);
+  eat(/\bnon-?blocking\b/g, (g, o) => !(!!o.blocking && !!g.table && !!g.table.active && o.blocking === g.table.active.turnKey && !!g.table.active.combat));   // e3e415 (Unlikely Alliance: "nonattacking, nonblocking creature"; the inverse of "blocking" below)
   eat(/\battacking\b/g, (g, o) => !!o.attacking);
   // "each blocked creature" (509.1h: an attacking creature that became blocked this combat stays blocked)
   eat(/(?<!un)\bblocked\b(?! by)/g, (g, o) => { const h = o.home || g; return !!o.attacking && !!h.combat && !!h.combat.blocked && h.combat.blocked.has(o); });
@@ -2061,6 +2063,7 @@ function turnTally(g, r, ctx) {
     if (r.tally === 'attackedWith') return h.turnLog('attackedWith').length;
     if (r.tally === 'dilemma') return h.turnLog('dilemma').length;   // c5c34c (Captain Benjamin Sisko)   // T326 (Search Party Captain)
     if (r.tally === 'spells') { const n = r.kind === 'creature' ? (h.you.creatureSpellsThisTurn || 0) : r.kind === 'instant and sorcery' ? (h.you.instSorcSpellsThisTurn || 0) : r.kind === 'noncreature' ? (h.you.spellsThisTurn || 0) - (h.you.creatureSpellsThisTurn || 0) : (h.you.spellsThisTurn || 0); return n; }
+    if (r.tally === 'died' && r.nontoken) return h.turnLog('died').filter(x => !x.token).length;   // c5 (Tobias, Doomed Conqueror)
     if (r.tally === 'died' && !r.sub) return h.diedThisTurn || 0;
     if (r.tally === 'sac') return h.turnLog('sac').filter(x => nounOk(r.noun, x)).length;   // T110
     if (r.tally === 'sacTypes') return new Set([].concat(...h.turnLog('sac').map(x => x.types.filter(t => ['artifact', 'battle', 'creature', 'enchantment', 'land', 'planeswalker', 'kindred'].includes(t))))).size;
@@ -2860,6 +2863,7 @@ function evalRd(g, rd, ctx, src) {
     case 'coalition': { const ls = g.bf.filter(o => o.def.isLand || o.def.types.has('land')), cs = g.bf.filter(o => g.isCreature(o)); return ['plains', 'island', 'swamp', 'mountain', 'forest'].every(s => ls.some(o => hasSub(g, o, s))) && ['W', 'U', 'B', 'R', 'G'].every(c => cs.some(o => (g.chars(o).colors || o.def.colors || []).includes(c))); }
     case 'cycled': { const tk = g.table ? g.table.turnId() : g.turnKey; return ((g.dTurn && g.dTurn.key === tk) ? g.dTurn.cycles : 0) >= rd.n; }
     case 'nth_creature_spell': { const tk = g.table ? g.table.turnId() : g.turnKey; return (g.you.castLog || []).filter(e => e.def && e.def.isCreature && e.turn === tk).length === rd.n; }
+    case 'left_host': { const t = ctx && ctx.picked ? [...ctx.picked.values()].flat().find(x => x && x.def && x.def.isEquipment) : null, h = t && t.zone !== 'battlefield' ? t.leftHost : null; return !!h && h.zone === 'battlefield' && (h.home || g).isCreature(h); }   // e3e415 (Unforge)
     case 'share_type': { const cs = g.bf.filter(o => g.isCreature(o)), subs = new Set(cs.flatMap(o => subsOf(g, o))); return [...subs].some(s => cs.filter(o => hasSub(g, o, s)).length >= rd.n); }   // (a changeling shares every type: subsOf)
     case 'self_regen': { if (!src) return undefined; const k = g.table ? g.table.turnId() : g.turnKey; return !!(src.regenLog && src.regenLog.key === k && src.regenLog.n > 0); }   // T326 (Spiny Starfish)
     case 'self_idle': return src ? !src.attacking && !src.blocking : undefined;
@@ -3690,7 +3694,11 @@ function evalRd(g, rd, ctx, src) {
         return CMP[rd.cmp](rd.stat === 'hand' ? h.you.hand.length : h.you.life, rd.n);
       }
       const p = rd.who === 'defending' ? ((src && g.attackPlan && g.attackPlan.get(src)) || ev.opp || ev.defender) : (ev.opp || ev.player || tp);
-      const h = p ? (p.game || (p.you ? p : null)) : (rd.spells0 && myTurn(g) ? g : null);   // (P33d Impatience: "each player's end step" on your own turn is about you)
+      // e3 (Kjeldoran Guard: "Activate only during combat and only if defending player controls no snow lands"): a source that is
+      // not itself attacking: the player its controller's (or the active player's) attackers attack (defendingGame)
+      const dg0 = !p && rd.who === 'defending' ? defendingGame(g, src, ev.obj) : null;
+      if (dg0 === 'many') return undefined;
+      const h = dg0 ? dg0 : p ? (p.game || (p.you ? p : null)) : (rd.spells0 && myTurn(g) ? g : null);   // (P33d Impatience: "each player's end step" on your own turn is about you)
       if (!h) return false;                                  // no player the trigger is about: nothing to be true of
       if (rd.is === 'monarch') return !!h.you.monarch;
       // e3 (Turf War): a land of that player's with that kind of counter

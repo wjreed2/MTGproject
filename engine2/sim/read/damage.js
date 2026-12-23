@@ -877,7 +877,7 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
     // a subtype the data already holds ("target Spirit creature", Nine-Ringed Bo: object.sub) is the filter's, not a kind
     const subW = /\b(?:removed|cleave)\b/.test(lc(o.text || '')) ? [] : (o.sub || []).map(x => lc(x));
     // c5 (Parasitic Grasp): "target [Human] creature" with Human the object's sub: the bracket cleave removes
-    const kinds = aimKindsOf(subW.reduce((w, x) => w.replace(new RegExp('\\btarget ' + x + ' '), 'target '), toW.replace(/\btarget \[([a-z]+)\] /, (m0, w) => (o.sub || []).some(x => lc(x) === w) ? 'target ' : m0))) || (who === 'target_opponent' ? { player: 'opps' } : who === 'target_player' ? { player: 'all' } : null);
+    const kinds = aimKindsOf(subW.reduce((w, x) => w.replace(new RegExp('\\btarget ' + x + ' '), 'target ').replace(new RegExp('\\btarget ((?:attacking|blocking|tapped|untapped)(?: or (?:attacking|blocking))? )' + x + '$'), 'target $1creature'), toW.replace(/\btarget \[([a-z]+)\] /, (m0, w) => (o.sub || []).some(x => lc(x) === w) ? 'target ' : m0))) || (who === 'target_opponent' ? { player: 'opps' } : who === 'target_player' ? { player: 'all' } : null);
     if (kinds) {
       rd.to = 'aim';
       const aim = { player: kinds.player || null, creature: !!kinds.creature, planeswalker: !!kinds.planeswalker, battle: !!kinds.battle };
@@ -943,6 +943,9 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   { const pu = /\bdamage [^.]*?\bto (?:target opponent|target player|its controller|that player)\b[^.]*? unless that player sacrifices (a creature of their choice|it)\.?$/.exec(at.replace(/\.\s*$/, ''));
     if (pu && !rd.unread && ((rd.to === 'aim' && rd.aim && !rd.aim.creature && !rd.aim.planeswalker && !rd.aim.battle) || (rd.to === 'player' && rd.player === 'aim_ctl')))
       rd.unlessEither = { sac: { n: 1, what: pu[1] === 'it' ? 'it' : 'creature', other: false }, discard: 0, dmg: true }; }
+  // e3e415 (Unforge): "Destroy target Equipment. If that Equipment was attached to a creature, ~ deals 2 damage to that creature.": the
+  // creature it was attached to (effects.js damage it 'left_host')
+  if (rd.to === 'it' && rd.it === 'evt' && a && a.kind !== 'triggered' && /^destroy target equipment\. if that equipment was attached to a creature, [^.]+ deals \d+ damage to that creature\.?$/.test(at.trim())) rd.it = 'left_host';
   return rd;
 }
 

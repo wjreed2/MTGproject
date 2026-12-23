@@ -685,12 +685,16 @@ class Table {
     for (const s of this.games) for (const x of s.bf) if (x.chosenPerm && x !== obj && RS.lockChosenOf(x.def) && !x.neutered && !x.phasedOut && x.chosenPerm && x.chosenPerm.o === obj && (obj.moves || 0) === x.chosenPerm.moves) return `${x.def.name}: ${obj.def.name}'s activated abilities can't be activated`;
     const h = obj.home || g, kw = h.chars(obj).keywords;
     const all = kw.has('no_activate'), nm = kw.has('no_activate_nonmana');
-    if (!all && !(nm && a && !require('./cards').isManaAbility(a))) return null;
-    const want = all ? 'no_activate' : 'no_activate_nonmana';
+    // e3 (Serra Bestiary): only abilities with {T} in their costs; a mana source (no ability named) is banned when its mana
+    // abilities tap it
+    const tapA = x => !!(x && x.cost && x.cost.tap);
+    const tp = !all && kw.has('no_activate_tap') && (a ? tapA(a) : (obj.def.abilities || []).some(x => x && x.kind === 'activated' && tapA(x) && require('./cards').isManaAbility(x)));
+    if (!all && !tp && !(nm && a && !require('./cards').isManaAbility(a))) return null;
+    const want = all ? 'no_activate' : tp ? 'no_activate_tap' : 'no_activate_nonmana';
     let src = (obj.mods || []).find(m => m.kw === want && m.src);
     src = src ? src.src : null;
     if (!src) for (const s of this.games) for (const o of s.bf) if (o.attachedTo === obj && RS.actBanOf(o.def) === want) src = o.def.name;
-    return `${src || 'an effect'}: ${obj.def.name}'s activated abilities can't be activated${all ? '' : " unless they're mana abilities"}`;
+    return `${src || 'an effect'}: ${obj.def.name}'s activated abilities${tp ? ' with {T} in their costs' : ''} can't be activated${all || tp ? '' : " unless they're mana abilities"}`;
   }
   /**
    * P54b: a rule that makes a cost unpayable (118.12a-like; 101.2 "can't" wins): `what` 'life' | 'sac' (sacrificing a creature),
@@ -949,7 +953,7 @@ class Table {
     // c5c34c (Leviathan, cards.js def.selfAtkSac): "can't attack unless you sacrifice two Islands": its own cost, paid as it is declared
     { const kept = [];
       for (const a of attackers) { const sa = !a.neutered && a.def.selfAtkSac; if (!sa) { kept.push(a); continue; }
-        const ls = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && F.hasSub(g, o, sa.sub));
+        const ls = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && (sa.sub === 'land' ? g.isLandObj(o) : F.hasSub(g, o, sa.sub)));
         const pay = ls.length >= sa.n && (!g.isHuman || !g.pilot.chooseMay || g.pilot.chooseMay(g, `sacrifice ${sa.n} ${sa.sub}s for ${a.def.name} to attack`, a) !== false);
         if (!pay) { g.note(`  ${a.def.name} does not attack: ${sa.n} ${sa.sub}s not sacrificed`); if (g.attackPlan) g.attackPlan.delete(a); if (g.walkerPlan) g.walkerPlan.delete(a); continue; }
         const picks = (g.pilot.chooseSacrifice(g, ls, sa.n, a) || []).filter(o => ls.includes(o)).slice(0, sa.n); for (const o of ls) { if (picks.length >= sa.n) break; if (!picks.includes(o)) picks.push(o); }
@@ -1209,6 +1213,7 @@ class Table {
     }
     g.note(`    ${obj.def.name} is ${nc ? 'exiled' : 'countered'}`);
     if (by && !nc) by._emit('countered_spell', { obj, controller: 'you' });
+    if (!nc && !item.copy) g._emit('my_spell_countered', { obj, controller: 'you' });   // c5 (Multani's Presence): the caster hears its own spell countered
     // trip3 (Summoning Trap): "if a creature spell you cast this turn was countered by a spell or ability an opponent controlled": noted
     // on the caster, this turn (filter.js turn 'opp_countered_cr')
     if (by && !nc && by !== g && !item.copy && obj.def && obj.def.isCreature) g.oppCounteredCrKey = this.turnId();

@@ -507,6 +507,9 @@ function read(e, a, def, clause) {
   // T326 (Stolen Uniform): "Choose target creature you control and target Equipment. Gain control of that Equipment until end of turn.": the
   // Equipment is this effect's target; the creature is the attach's after it (read/attach.js "attach it to the chosen creature")
   s = s.replace(/^choose target creature you control and target (equipment|aura)\. gain control of that \1 until end of turn\.?$/, 'gain control of target $1 until end of turn');
+  // c5 (Exert Influence): "… if its power is less than or equal to the number of colors of mana spent to cast this spell": the data's
+  // condition (read/branch.js spent_cmp), checked by runList's condition gate
+  { const ct = String((e.condition && e.condition.text) || '').toLowerCase().trim().replace(/\.$/, ''); if (/^if its (?:power|mana value) is less than or equal to the number of colou?rs of mana spent to cast this spell$/.test(ct) && s.replace(/\.$/, '').endsWith(' ' + ct)) { s = s.replace(/\.$/, ''); s = s.slice(0, s.length - ct.length - 1).replace(/^converge — /, ''); } }
   // the data's own text can be shorter than the clause: prefer whichever reads
   let rd = s ? readWords(s, sub(at), def) : null;
   if (rd && !rd.unread && /^gain control of target human or artifact an opponent controls for as long as this creature remains on the battlefield$/.test(s)) Object.assign(rd, { noun: 'human or artifact', types: ['artifact'], ftext: null });   // c5c34c (Opportunistic Dragon): a Human (a subtype: nounOk hasSub) or an artifact
