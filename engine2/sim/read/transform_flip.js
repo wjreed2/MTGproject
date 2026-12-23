@@ -54,6 +54,8 @@ const RULES = [
   (m, c) => ({ form: 'face_up', may: !!m[1], scope: { k: 'target', attacking: !!m[3], yours: /you control/.test(c), upTo: !!m[2] } })],
   // T326 (Showstopping Surprise): "Choose target creature you control. Turn it face up if it's face down.": the target (any creature
   // of yours; a face-up one stays as it is), the damage after it its (aim_prev); the "if it's face down" is this step's (rdCond)
+  // e3 (Break Open): "Turn target face-down creature an opponent controls face up." (708.8; effects.js aim_opp)
+  [/^turn target face-down creature an opponent controls face up$/, (m, c, e) => (e.target && e.target.n_targets === 1 ? { form: 'face_up', may: false, scope: { k: 'aim_opp', n: 1 } } : null)],
   [/^choose target (?:creature|permanent) you control\. turn it face up if it'?s face down$/, (m, c, e) => (e.target && e.target.object ? { form: 'face_up', may: false, scope: { k: 'aim', filter: e.target.object, n: 1 } } : null)],
   // T326 day A (Ixidron): "As this creature enters, turn all other nontoken creatures face down." (every player's; 2/2 face-down
   // creatures, 708.2a; a double-faced one can't be, 708.2b)

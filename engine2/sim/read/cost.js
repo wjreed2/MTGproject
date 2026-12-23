@@ -166,6 +166,8 @@ function readAdd(ac, t, def) {
     if (cm && def && def.keywords && def.keywords.has && def.casualty && +def.casualty.n === +cm[1]) return { kind: 'casualty' }; }
   // T326: the squad reminder's "you may pay {2} any number of times" filed as a kicker (Zephyrim): the squad cost def.opt.squad
   // holds (cards.js castOptions), when it is that cost
+  // e3 (Taste of Paradise): "As an additional cost to cast this spell, you may pay {1}{G} any number of times." (cards.js def.repeatPay)
+  { const rp = /^as an additional cost to cast this spell, you may pay ((?:\{[^}]+\})+) any number of times\.?$/i.exec(t.trim()); if (rp && def && def.repeatPay && lc(def.repeatPay) === lc(rp[1])) return { kind: 'repeat_pay' }; }
   { const sq = /^you may pay ((?:\{[^}]+\})+) any number of times\.?$/i.exec(t.trim()); if (sq && def && def.opt && def.opt.squad && lc(def.opt.squad.text) === lc(sq[1])) return { kind: 'squad' }; }
   // T326 (Benevolent River Spirit): "As an additional cost to cast this spell, waterbend {N}." (Game#castable: {N} more generic, idle
   // artifacts and creatures tapped to help, each paying {1}; Game#cast taps them and it is a waterbend)

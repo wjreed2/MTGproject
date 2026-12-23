@@ -917,6 +917,10 @@ const BLOCK_REQ = /^(?:you may have target (?:[a-z]+ )?creature (?:defending pla
 // the first must block the second (rd.blockReq 'tgt2'; OPS.restriction picks a blocker and an attacker).
 const BLOCK_REQ2 = /^target creature blocks target creature this turn if able\.?$/;
 function blockReqOf(e, a, at, t, def) {
+  // e3 (Crashing Boars): "Whenever this creature attacks, defending player chooses an untapped creature they control. That creature
+  // blocks this creature this turn if able.": the defending player picks (not a target; effects.js def_pick); the choose is this one's
+  if (/^that creature blocks this creature this turn if able\.?$/.test(lc(t).trim()) && /^whenever (?:this creature|~) attacks, defending player chooses an untapped creature they control\. that creature blocks this creature this turn if able\.?$/.test(lc(at).trim()))
+    return { form: 'block_req', blockReq: 'def_pick', harm: true, subject: { anaphor: false, theirs: true, textTheirs: false, ftext: undefined } };
   // (T326 Tower Above: a granted trigger's copy with no words of its own, read in the trigger's text: its effect after the head)
   if (!e.text && t === at && /^when(?:ever)? [^,]+, /i.test(String(t).trim())) t = String(t).trim().replace(/^when(?:ever)? [^,]+, /i, '');
   const m = BLOCK_REQ.exec(lc(t).trim()), f = e.target && e.target.object;
@@ -1880,6 +1884,8 @@ function onlyIfCard(r, def) {
   let m = /^cast this spell only if (.+)$/.exec(t) || /^you can'?t cast (?:this spell|~) (unless|if) (.+)$/.exec(t) || /^you may cast a legendary sorcery only if (.+)$/.exec(t);
   if (!m) return { unread: text };
   const on = m.length === 3 ? m[1] === 'unless' : true, w = m.length === 3 ? m[2] : m[1];
+  // e3 (Tidal Influence): "Cast this spell only if no permanents named Tidal Influence are on the battlefield." (Game#castOnlyIfWhy)
+  if (on && /^no permanents named ~ are on the battlefield$/.test(w)) return { form: 'no_named' };
   if (/\bthan each opponent\b|\bnamed\b/.test(w)) return { unread: text };          // not counted by the condition reader
   const c = condOf(w, on);
   if (c.unread || !c.branch) return { unread: text };

@@ -289,7 +289,8 @@ function readWords(w, e, a, def) {
   // Lens): the change_type beside it makes the choice as it resolves (sp.chosenC / sp.chosen 'pick', effects.js shapeOp asks the
   // pilot or the person). Only when that change is read whole: a scope with words of its own ("any number of target creatures")
   // stays unread here.
-  if (/\bbecomes? the (?:colou?r|creature type) of your choice\b/.test(t || at) && a && Array.isArray(a.effects)) {
+  // (e3 Shyft: "you may have this creature become the color or colors of your choice": one colour, as Prismatic Lace, read/change_type.js)
+  if ((/\bbecomes? the (?:colou?r|creature type) of your choice\b/.test(t || at) || (/^the colou?r or colou?rs of your choice$/.test(t) && /\bbecome the colou?r or colou?rs of your choice\b/.test(at))) && a && Array.isArray(a.effects)) {
     const sib = a.effects.find(x => x && x.op === 'change_type' && x.rd && !x.rd.unread && x.rd.sp && (x.rd.sp.chosenC === 'pick' || x.rd.sp.chosen === 'pick'));
     const kindOk = sib && (/creature type/.test(t || at) ? sib.rd.sp.chosen === 'pick' : sib.rd.sp.chosenC === 'pick');
     if (kindOk && !(sib.rd.scope && sib.rd.scope.filter && sib.rd.scope.filter.text)) return { form: 'by', by: 'change_type' };
@@ -514,6 +515,13 @@ function read(e, a, def) {
   // T326 (Eye for an Eye): "a source of your choice", the next-time shield's own source, chosen as the shield is made (read/damage.js
   // 'shield' pv from.chosen; effects.js chooseSource)
   if (w === 'a source of your choice' && a && (a.effects || []).some(x => x && x !== e && x.op === 'damage' && x.condition && /^the next time a source of your choice would deal damage to you this turn$/i.test(String(x.condition.text || '').trim()))) { e.rd = { key, form: 'by', by: 'damage' }; return e.rd; }
+  // e3 (Crashing Boars): "defending player chooses an untapped creature they control" before "That creature blocks this creature this
+  // turn if able": the block requirement's own pick (read/restriction.js block_req def_pick)
+  if (w === 'defending player chooses an untapped creature they control' && a && a.kind === 'triggered' && /\. that creature blocks this creature this turn if able\.?$/.test(lc(a.text || '').trim())) { e.rd = { key, form: 'by', by: 'restriction' }; return e.rd; }
+  // e3 (Leovold's Operative): "Draft this card face up." / "As you draft a card, you may draft an additional card from that booster
+  // pack. If you do, turn this card face down, then pass the next booster pack without drafting a card from it.": draft rules (CR 905),
+  // nothing in a game (statics, never run)
+  if (a && a.kind === 'static' && (/^draft this card face up$/.test(w) || /^as you draft a card, you may draft an additional card from that booster pack\. if you do, turn this card face down, then pass the next booster pack without drafting a card from it$/.test(w))) { e.rd = { key, form: 'by', by: 'draft' }; return e.rd; }
   if (e.rdBy === 'change_type') { e.rd = { key, form: 'by', by: 'change_type' }; return e.rd; }   // trip3 (Artificial Evolution): the text change's own two types (read/change_type.js text_swap)
   // e2 (Storage Matrix): "each player chooses artifact, creature, or land during their untap step": the untap step's own choice
   // (read/restriction.js untapCaps choose, Game#_untapCapHeld)
