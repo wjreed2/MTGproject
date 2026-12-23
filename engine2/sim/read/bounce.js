@@ -59,6 +59,9 @@ function classify(e, rd, w0, at, a, def) {
   const cond = lc(e.condition && e.condition.text);
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
+  // t326 (Psychic Theft, Planeswalker's Mischief): "At the beginning of the next end step, if you haven't cast the card / it, return it to
+  // its owner's hand": the card the exile before took, back from exile then; cast (gone from exile), it stays where it went (effects.js 'later' of 'exiled')
+  if (e.zone_from === 'exile' && /^(?:you may )?return (?:it|that card) to its owner'?s hand$/.test(w) && /^at the beginning of the next end step, if you haven'?t cast (?:the card|it)$/.test(cond || '')) return set('later', { when: 'end', of: 'exiled', condRead: true, anaphor: 'it', plural: false });
   // c5 (Ignorant Bliss): "Exile all cards from your hand face down. At the beginning of the next end step, return those cards to your hand,
   // then draw a card.": the cards that exile took (runList defers this effect and the draw to the next end step: Synthetic Destiny's)
   if (e.zone_from === 'exile' && /^at the beginning of the next end step, return those cards to your hand$/.test(w) && /\bexile all cards from your hand face down\b/.test(at) && /\breturn those cards to your hand, then draw a card\b/.test(at)) return set('exiled');

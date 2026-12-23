@@ -2887,6 +2887,8 @@ function makePilot(options) {
       if (how && how.seenHand) { for (const o of how.seenHand) if (!o.def.isLand) for (const t of o.def.types) if (n.has(t)) n.set(t, n.get(t) + 1);
         for (const o of g.you.hand) if (!o.def.isLand) for (const t of o.def.types) if (n.has(t)) n.set(t, n.get(t) - 0.5);
         const b = [...n].sort((a, c) => c[1] - a[1])[0]; return b && b[1] > 0 ? b[0] : (opts.includes('instant') ? 'instant' : opts[0]); }
+      // t326 (Blood Oath): an opponent's hand it hasn't seen: lands are the card type a hand most often holds
+      if (how && how.oppHand) return opts.includes('land') ? 'land' : opts.includes('creature') ? 'creature' : opts[0];
       if (how && how.gy) { for (const o of g.you.graveyard) for (const t of o.def.types) if (n.has(t)) n.set(t, n.get(t) + 1); const b = [...n].sort((a, c) => c[1] - a[1])[0]; return b ? b[0] : opts[0]; }
       for (const o of g.foreignBf ? g.foreignBf() : []) if (!o.def.isLand) for (const t of o.def.types) if (n.has(t)) n.set(t, n.get(t) + 1);
       // T29: "destroy all permanents of the chosen type" (Season of Gathering): what it costs the opponents less what it costs us

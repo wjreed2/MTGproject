@@ -198,6 +198,8 @@ function classify(e, rd, w0, at, a, def) {
   if (/^you may put a card an opponent owns from exile into that player'?s graveyard$/.test(w)) return set('opp_exiled_gy', { may: true });
   // c5 (Soldevi Digger): "Put the top card of your graveyard on the bottom of your library.": the last card put there (effects.js tuck 'gy_top')
   if (/^put the top card of your graveyard on the bottom of your library$/.test(w)) return set('gy_top');
+  // t326 (Crown of Convergence): "{G}{W}: Put the top card of your library on the bottom of your library." (effects.js tuck 'lib_top_bottom')
+  if (/^put the top card of your library on the bottom of your library$/.test(w)) return set('lib_top_bottom', { pos: 'bottom', n: 1 });
   // t326 (Guiding Spirit): "If the top card of target player's graveyard is a creature card, put that card on top of that player's library.":
   // the top card of the target player's graveyard (read/branch.js tp_gy_top checks it), on top of their library (effects.js tuck 'gy_top_tp')
   if (/^(?:if the top card of target player'?s graveyard is an? [a-z]+ card, )?put that card on top of that player'?s library$/.test(w) && /^if the top card of target player'?s graveyard is an? [a-z]+ card$/.test(lc(e.condition && e.condition.text))) return set('gy_top_tp', { pos: 'top' });

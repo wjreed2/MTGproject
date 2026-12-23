@@ -3163,6 +3163,7 @@ class Game {
   /** e3e415 (Keeper of the Flame): the living opponents this seat may target who have more life / control more creatures than it */
   oppsMore(stat) {
     const crs = h => h.bf.filter(x => (x.home || h) === h && !x.phasedOut && h.isCreature(x)).length;
+    if (stat === 'hand2') return this.livingOpps().filter(o => o.game && !o.game.eliminated && !o.game.playerHexproof(this) && o.game.you.hand.length >= this.you.hand.length + 2);   // t326 (Keeper of the Mind): at least two more cards in hand
     const mine = stat === 'life' ? this.you.life : crs(this);
     return this.livingOpps().filter(o => o.game && !o.game.eliminated && !o.game.playerHexproof(this) && (stat === 'life' ? o.game.you.life : crs(o.game)) > mine);
   }
@@ -5334,6 +5335,7 @@ class Game {
     n = PV.apply(this, n, src, { obj: o }, info || (info = {}));
     if (!(n > 0)) return 0;
     if (this.dmgSacNow(o, n)) return 0;   // T326 (Dralnu, Lich Lord)
+    if (o.killNext && o.killNext === (this.table ? this.table.turnId() : this.turnKey)) { o.killNext = null; this.note(`    ${o.def.name}: destroyed instead of being dealt damage`); (o.home || this).destroy(o); return 0; }   // t326 (Kill-Suit Cultist: effects.js destroy 'dmg_kill')
     // T326 (Sekki, Seasons' Guide; read/replacement.js def.rdReps.dmgSpirits): the damage is prevented, that many +1/+1 counters come
     // off it (as many as it has) and its controller creates that many 1/1 colorless Spirits (615: a prevention, so not unpreventable damage)
     if (o.def.rdReps && o.def.rdReps.dmgSpirits && !o.neutered && !(info && info.noPrevent) && !(this.table && this.table.unpreventable(src && src.home, !!(info && info.combat), src))) {
@@ -10278,7 +10280,7 @@ class Game {
     if (rd.unread) { this.skip(obj.def.name, 'ability cost not modelled: ' + rd.unread); return null; }
     if (!isManaAbility(a) && !this.modesStartable(a.effects, obj, a.text)) return null;            // a modal ability with no mode that can be chosen (602.2b)
     // T326 (Cmdr. Troi, Outgoing Empath): "Target opponent whose turn it is …": a legal target only on an opponent's turn (601.2c)
-    { const km = /\bchoose target opponent who (has more life|controls more creatures) than you do as you activate this ability\b/i.exec(String(a.text || '')); if (km && !this.oppsMore(/life/i.test(km[1]) ? 'life' : 'creatures').length) return null; }   // e3e415 (Keeper of the Flame)
+    { const km = /\bchoose target opponent who (has more life|controls more creatures|has at least two more cards in hand) than you do as you activate this ability\b/i.exec(String(a.text || '')); if (km && !this.oppsMore(/life/i.test(km[1]) ? 'life' : /hand/i.test(km[1]) ? 'hand2' : 'creatures').length) return null; }   // e3e415 (Keeper of the Flame)
     if (/\btarget opponent whose turn it is\b/i.test(String(a.text || '')) && !(this.table && this.table.active && this.table.active !== this && !this.table.active.eliminated)) return null;
     // T326 (Lineprancers): "… target creature you control with a power and toughness sticker on it …": no player brings a sticker sheet
     // (read/put_counter.js 'sticker'), so no creature has a sticker: no legal target, never activated (601.2c, 602.2b)
@@ -10738,6 +10740,17 @@ class Game {
         const best = hosts.slice().sort((p, q) => this.colorCount(q) - this.colorCount(p))[0];
         X({ equipBase: cloneCost(cost), equipHosts: hosts, equipHost: best });
         cost.generic = Math.max(0, cost.generic - rd.cut.n * this.colorCount(best));
+      } else if (rd.cut.aimPowLe != null) {
+        // t326 (Raft Security Officer): {N} less "if it targets a creature with power N or less": taken when no opponent controls a
+        // bigger creature (the AI's pick would be the biggest) and such a target is there; then only those may be targeted
+        const pw = o => { const c = (o.home || this).chars(o); return Number(c.power); };
+        const small = o => this.isCreature(o) && Number.isFinite(pw(o)) && pw(o) <= rd.cut.aimPowLe;
+        const big = this.livingOpps().some(p => p.game && p.game.bf.some(o => (o.home || p.game) === p.game && p.game.isCreature(o) && !small(o)));
+        if (!big) {
+          const was = obj.abTargetOnly; let ok = false;
+          obj.abTargetOnly = small; try { ok = this.targetsAvailable(a.effects || [], obj, { words: a.text || '' }); } finally { obj.abTargetOnly = was; }
+          if (ok) { cost.generic = Math.max(0, cost.generic - rd.cut.n); X({ ownPair: { n: rd.cut.n, only: small, why: 'it targets a creature with power ' + rd.cut.aimPowLe + ' or less' } }); }
+        }
       } else if (rd.cut.ownPair) {
         // c5 (Wayta, Trainer Prodigy): {N} less "if it targets two creatures you control": taken only when both targets can be ours
         // and one of ours wants the damage (a "whenever this creature is dealt damage" trigger); then only ours may be targeted
@@ -11232,7 +11245,7 @@ class Game {
     const avoidNow = ex && ex.abTax && !ex.abTax.paid ? ex.abTax.fits : null;   // T188 (Kopala): not paid, those may not be targeted
     if (avoidNow) obj.abTargetAvoid = avoidNow;
     const onlyNow = ex && ex.hojo ? ex.hojo.only || null : ex && ex.ownPair ? ex.ownPair.only : null;
-    if (ex && ex.ownPair) this.note(`    costs {${ex.ownPair.n}} less (it targets two creatures you control)`);   // T326 (Professor Hojo): cut taken, only our creatures may be targeted
+    if (ex && ex.ownPair) this.note(`    costs {${ex.ownPair.n}} less (${ex.ownPair.why || 'it targets two creatures you control'})`);   // T326 (Professor Hojo): cut taken, only our creatures may be targeted
     if (ex && ex.hojo) { this.hojoKey = this.turnKey; this.note(`    costs {${ex.hojo.n}} less (the first ability this turn that targets a creature you control)`); }
     if (onlyNow) obj.abTargetOnly = onlyNow;
     try {
@@ -13710,7 +13723,7 @@ const K2_WRONG = {
   // ('Winter, Cursed Rider': its exhaust X (the cost's exile, -X/-X to every seat's other nonartifact creatures, once) is played by
   // scripts/sim-part-t279-test.js and its ward by sim-playtest-w1-test.js: T279)
   'Ludevic, Necrogenius': 'its graveyard-exile cost is paid for real now, but no scenario has checked the rest of this card, so it stays flagged until one does',
-  'Drudge Spell': 'its graveyard-exile cost is paid for real now, but no scenario has checked the rest of this card, so it stays flagged until one does',
+  // ('Drudge Spell': its Skeleton and the token's regeneration are played by scripts/sim-part-t326-test.js batch 104: t326)
   'Cryptwailing': 'its graveyard-exile cost is paid for real now, but no scenario has checked the rest of this card, so it stays flagged until one does',
   'Gallia, Tragic Host': 'its graveyard-exile cost is paid for real now, but no scenario has checked the rest of this card, so it stays flagged until one does',
   // Sonnet B (exile-from-graveyard / discard-hand / sacrifice costs): sentences other than the cost that the kernel does not play right
