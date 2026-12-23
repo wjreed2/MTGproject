@@ -44,6 +44,9 @@ function singular(w, known) {
 function sentences(text) {
   const quotes = [];
   let t = String(text || '').replace(/\([^)]*\)/g, ' ').replace(/[“”]/g, '"');
+  // e3e415 (Dancing Sword: "… become a 2/1 Construct artifact creature with flying and ward {1}. If you do, it isn't an Equipment."):
+  // one change, the subtype lost too, as Haunted Plate Mail's "that's no longer an Equipment" (sp.loseSubs)
+  t = t.replace(/(become an? \d+\/\d+ [a-z ]*artifact creature(?: with [^.]+)?)\. If you do, it isn't an Equipment\./i, '$1 that is no longer an equipment.');
   // (T190: a quote that ends its own sentence ("… with haste and "This creature's … you control." It's still a land.") ends the
   // outer one too: the next capitalised word starts a new sentence)
   t = t.replace(/"[^"]*"/g, q => { quotes.push(q.slice(1, -1)); return 'Q' + (quotes.length - 1) + (/[.!]$/.test(q.slice(1, -1).trim()) ? '\u0001' : ''); });
@@ -772,7 +775,7 @@ function readAbility(a, def) {
       if (r.sp.kws) for (const x of sibs) if (x.op === 'grant_keyword' && r.sp.kws.includes(lc(x.keyword))) Object.defineProperty(x, 'inShape', { value: true, enumerable: false, writable: true, configurable: true });
       // a keyword with a cost ("with ward {3}") is the grant_keyword effect's beside it, which gives it to the source until
       // end of turn: read only where that is what the sentence says (a manland); elsewhere it is not read
-      if (r.sp.kwsOther) { const ok = (r.dur.k === 'eot' || (r.dur.k === 'perm' && r.sp.kwsOther.every(k => k === 'protection'))) && r.scope.k === 'self' && r.sp.kwsOther.every(k => sibs.some(x => x.op === 'grant_keyword' && lc(x.keyword) === k && (r.dur.k === 'eot' ? x.duration === 'eot' : x.duration === 'permanent' || !x.duration))); if (!ok) { firstWords = firstWords || c; used.delete(idx); continue; } r.sp.kwsOther = null; }
+      if (r.sp.kwsOther) { const ok = (r.dur.k === 'eot' || (r.dur.k === 'perm' && r.sp.kwsOther.every(k => k === 'protection' || k === 'ward' /* e3e415 Dancing Sword */))) && r.scope.k === 'self' && r.sp.kwsOther.every(k => sibs.some(x => x.op === 'grant_keyword' && lc(x.keyword) === k && (r.dur.k === 'eot' ? x.duration === 'eot' : x.duration === 'permanent' || !x.duration))); if (!ok) { firstWords = firstWords || c; used.delete(idx); continue; } r.sp.kwsOther = null; }
       // "becomes that type / color": the choice the ability's own choose step made (a colour of mana added is not one)
       if (r.scope.filter && /aren'?t on the battlefield/i.test(String(r.scope.filter.text || '')) && (r.sp.chosen || r.sp.chosenC)) { firstWords = firstWords || c; used.delete(idx); continue; }   // the cards elsewhere too (Conspiracy, Arcane Adaptation): not read
       // "Vehicle creatures you control": a crewed Vehicle is a creature by Game#crew (crewedKey), not by a type change layers.js sees

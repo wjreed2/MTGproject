@@ -395,6 +395,9 @@ function readWords(w, e, a, def) {
   if (/^change the target of target spell with a single target if that target is you\. the new target must be a player\. x is twice the mana value of that spell$/.test(t) && a && a.kind === 'activated') return { form: 'retarget', kind: 'spell', single: true, may: false, onlyYou: true, toPlayer: true, xTwiceMv: true };
   // T315: "you may choose new targets for any number of other spells and/or abilities" (Boltbender): every other item on the stack
   if (/^you may choose new targets for any number of other spells and\/or abilities$/.test(t)) return { form: 'retarget_all', may: true };
+  // e3e415 (Captured by the Consulate): "Whenever an opponent casts a spell, if it has a single target, change the target to enchanted creature if
+  // able.": the spell cast (the event's), its one target moved to the Aura's creature when that is a legal target for it (effects.js to_host_evt)
+  if (/^change the target to enchanted creature if able$/.test(t) && a && a.trigger && a.trigger.event === 'cast_spell') return { form: 'to_host_evt' };
   if (/change the target of target instant or sorcery spell with a single target to this creature/.test(t)) return { form: 'to_self' };
   // trip3 (Torchling): "Change the target of target spell that targets only this creature": a spell whose one target is this; its new target chosen as this resolves (effects.js retarget onlySelf)
   if (/^change the target of target spell that targets only (?:this creature|~)$/.test(t.split(lc(def && def.name)).join('~'))) return { form: 'retarget', kind: 'spell', single: true, may: false, onlySelf: true };

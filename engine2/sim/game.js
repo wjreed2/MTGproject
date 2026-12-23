@@ -173,6 +173,20 @@ function grantStatic(ch, rd, src, g) {
   // T326 (Magnigoth Treefolk): a walk for each basic land type among its controller's lands
   if (rd && rd.walkAmong) { const h = (src && src.home) || g; if (h) for (const t of ['plains', 'island', 'swamp', 'mountain', 'forest']) if (h.bf.some(o => !o.phasedOut && h.isLandObj(o) && F.hasSub(h, o, t))) ch.keywords.add(t === 'plains' ? 'plainswalk' : t + 'walk'); return; }
   if (!rd || offPermanent(rd)) return;
+  // e3e415 (Rayami, read/grant_keyword.js exiledCtrKws): each listed keyword an exiled creature card with that counter on it has; protection,
+  // each quality of that card's own protection
+  if (rd.exiledCtrKws) { const X = rd.exiledCtrKws;
+    for (const h of g && g.table ? g.table.games : g ? [g] : []) for (const c of h.you.exile) if (c && c.def && c.def.isCreature && !c.faceDown && ((c.counters || {})[X.kind] || 0) > 0) {
+      const kw = c.def.keywords || new Map();
+      for (const k of X.kws) if (k !== 'protection' && kw.has(k)) ch.keywords.add(k);
+      const addQ = q => { ch.keywords.add('protection'); if (!(ch.prot || []).includes(q)) { (ch.prot = ch.prot || []).push(q); (ch.protSrc = ch.protSrc || [])[ch.prot.length - 1] = src; } };
+      if (X.kws.includes('protection') && kw.get('protection')) for (const q of String(kw.get('protection')).toLowerCase().split(/,?\s*(?:and\s+)?(?=from\s)/)) if (q.trim()) addQ(q.trim());
+      if (X.kws.includes('protection')) for (const r of c.def.statics || []) for (const e of ((r.a || r).effects || [])) if (e && e.op === 'grant_keyword' && e.rd && e.rd.form === 'protection' && !e.rd.exiledCtrKws && (!e.target || e.target.who === 'self' || e.target.who === 'it')) {
+        const t = { keywords: new Set() }; grantStatic(t, e.rd, c, h);
+        if (t.prot && t.prot.length) { ch.keywords.add('protection'); for (const q of t.prot) if (!(ch.prot || []).includes(q)) { (ch.prot = ch.prot || []).push(q); (ch.protSrc = ch.protSrc || [])[ch.prot.length - 1] = src; } }
+      }
+    }
+    return; }
   if (rd.form === 'hexproof_from') { const c = rd.hexFrom === 'chosen' ? src && src.chosenColor : rd.hexFrom; if (c) (ch.hexFrom = ch.hexFrom || []).push(c); return; }
   // T326 (Traveler's Cloak): landwalk of the land type its source chose (none chosen: nothing)
   if (rd.walkChosen) { const t = src && src.chosenLandType; if (t) ch.keywords.add(String(t).toLowerCase() + 'walk'); return; }
@@ -663,7 +677,7 @@ class Game {
       ctx.obj = obj;
       if (e.op === 'grant_keyword' && e.rd && e.rd.form === 'gy_mirror') { if (!(blk && (src.ts || 0) < blk.ts)) for (const k of [].concat(e.rd.mirror)) this.gyMirror(ch, k, src, e.rd.pool); continue; }   // T326 (Cairn Wanderer): its condition is the graveyards'
       if (e.op === 'grant_keyword' && e.rd && e.rd.form === 'gy_beam') continue;   // c5c34c (Scotty, Miracle Worker): cards in the graveyard, Game#returnAltKw
-      if (e.condition) { ctx.src = ce.holder ? obj : src; const cr = ce.holder ? F.condition(this, e.condition, { src: obj, obj }) : this._staticCond(c, e.condition, ctx); if (cr == null && e.op === 'grant_keyword') this.skip(src.def.frontName || src.def.name, 'grant_keyword: condition not read: ' + (e.condition.text || '(no words)')); if (cr !== true) continue; }
+      if (e.condition && !(e.rd && e.rd.exiledCtrKws)) { ctx.src = ce.holder ? obj : src; const cr = ce.holder ? F.condition(this, e.condition, { src: obj, obj }) : this._staticCond(c, e.condition, ctx); if (cr == null && e.op === 'grant_keyword') this.skip(src.def.frontName || src.def.name, 'grant_keyword: condition not read: ' + (e.condition.text || '(no words)')); if (cr !== true) continue; }
       ctx.src = src;
       if (COV.COV.on) COV.staticHit(src, ce.rec, this);
       if (e.op === 'grant_keyword') { if (e.keyword && !(blk && (src.ts || 0) < blk.ts) && !(e.chosenOnly && !(src.chosenKws || []).includes(String(e.keyword).toLowerCase()))) grantStatic(ch, RD_GK.read(e, ce.rec && ce.rec.a, src.def), src, this); continue; }   // (e2 chosenOnly: Greymond's chosen abilities)
@@ -951,7 +965,7 @@ class Game {
         if (e.op === 'cost_reduction' && e.condition && /^if you paid life this way\b/i.test(String(e.condition.text || '')) && RC.defilerOf(rec.a.text || '')) continue;   // c5c34c (Defiler of Dreams / Instinct): Game#defilerOffers pays the life and takes the pip off (T32)
         if (e.op === 'damage' && (r => r.unbCreature || r.orggDivide)(e.rd || require('./read/damage').read(e, rec.a, d))) continue;   // e3e415 (Cunning Giant): the combat damage step runs it; c5c34c (Butcher Orgg): table.js duel divAny
         if ((e.op === 'grant_keyword' || e.op === 'play_from_zone') && /^during your main phase, each card in your graveyard has beam me up\b/i.test(String(rec.a.text || '').trim())) continue;   // c5c34c (Scotty, Miracle Worker): the main-phase grant, Game#returnAltKw
-        if (e.condition && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
+        if (e.condition && !(e.rd && e.rd.exiledCtrKws) && F.condition(this, e.condition, { src: obj, obj }) === null) { this.skip(d.name, 'static condition: ' + e.condition.text); continue; }
         if (e.op === 'repeat_for_each') { const pe = PUMP.readEach(e, rec.a.text); if (pe && F.quantity(this, pe.n, { src: obj }, null) != null) continue; }
         if (e.op === 'prevent_damage') { const pr = PD.read(e, rec.a, d); if (pr.unread) this.skip(d.name, 'damage prevention not read: ' + String(pr.unread).slice(0, 80)); continue; }   // prevent.js applies the fields
         if (e.op === 'cant_lose') { if (e.rd && e.rd.unread) this.skip(d.name, "can't lose the game not read: " + String(e.rd.unread).slice(0, 80)); continue; }   // read/cant_lose.js: Table#cantLose / #cantWin; Worship's floor: prevent.js
@@ -3191,6 +3205,7 @@ class Game {
         const already = x.per && / you already control$/.test(x.per), at = already ? this.bf.indexOf(obj) : -1;
         if (at >= 0) this.bf.splice(at, 1);
         let q; try { q = F.quantity(this, { kind: 'variable', formula: x.per ? 'for each ' + (already ? x.per.replace(/ already control$/, ' control') : x.per) : x.equal || 'x' }, { src, obj, evt: { obj } }, 1); } finally { if (at >= 0) this.bf.splice(at, 0, obj); } if (q == null) { this.skip(src.def.name, 'entering counters: ' + (x.per || x.equal || 'X')); continue; } n = x.per ? q * (x.n === 'x' ? 1 : x.n) : q; }
+      if (x.kindsOfSrc) { if (src.zone === 'battlefield') for (const [k, v] of Object.entries(src.counters || {})) if (v > 0) out.push({ obj: src, kind: k, n: 1 }); continue; }   // e3e415 (Blue, Loyal Raptor): a counter of each kind on it
       if (x.asSub) out.push({ obj: src, kind: x.kind, n: 0, asSub: x.asSub });     // "and as a Mutant": whatever the number
       if (n > 0) out.push({ obj: src, kind: x.kind, n });
     }
@@ -5527,6 +5542,15 @@ class Game {
       const td = require('./cards').tokenDef({ name: 'Spirit', types: 'Creature — Spirit', pt: '1/1', colors: [] });
       for (let i = 0; i < n; i++) h.createToken(td);
       h.note(`    ${o.def.name}: ${n} damage prevented, ${off} +1/+1 counter${off === 1 ? '' : 's'} removed, ${n} Spirit${n === 1 ? '' : 's'} created`);
+      return 0;
+    }
+    // e3e415 (Magma Pummeler; read/replacement.js def.rdReps.dmgPummel): while it has a +1/+1 counter, the damage is prevented and that
+    // many come off it (as many as it has); then its reflexive trigger deals as much damage as counters came off to any target (603.12)
+    if (o.def.rdReps && o.def.rdReps.dmgPummel && !o.neutered && ((o.counters || {})['+1/+1'] || 0) > 0 && !(info && info.noPrevent) && !(this.table && this.table.unpreventable(src && src.home, !!(info && info.combat), src))) {
+      const h = o.home || this, have = o.counters['+1/+1'], off = Math.min(have, n);
+      o.counters['+1/+1'] = have - off; h.dirty();
+      h.note(`    ${o.def.name}: ${n} damage prevented, ${off} +1/+1 counter${off === 1 ? '' : 's'} removed`);
+      if (off > 0) h.queue.push({ src: o, rec: { a: { kind: 'triggered', trigger: { event: 'counter_removed' }, effects: [{ op: 'damage', n: { kind: 'fixed', value: off }, target: { who: 'any', n_targets: 1 }, text: `it deals ${off} damage to any target` }], text: `When one or more counters are removed from this creature this way, it deals ${off} damage to any target.` } }, evt: { obj: o, controller: 'you', event: 'counter_removed', n: off } });
       return 0;
     }
     // T326 (Lymph Sliver; 702.64): absorb N prevents N of the damage each time a source would deal damage to it (each instance its own)

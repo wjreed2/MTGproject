@@ -210,7 +210,7 @@ function costFor(g, o, reserve) {
  */
 // Cards whose ward is granted by an activated or triggered ability (grant_keyword → a mod with the cost), each played in
 // scripts/sim-playtest-w1-test.js.
-const GRANT_VERIFIED = new Set(['Hall of Storm Giants']);   // Dancing Sword: its trigger does not make it a creature (left flagged)
+const GRANT_VERIFIED = new Set(['Hall of Storm Giants', 'Dancing Sword']);   // (e3e415 Dancing Sword: its trigger now makes it a creature, read/change_type.js; sim-part-trip3-test row)
 function audit(def) {
   const out = [];
   for (const d of [def, def.backDef].filter(Boolean)) {

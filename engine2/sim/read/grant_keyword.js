@@ -136,6 +136,12 @@ function read(e, a, def) {
   if (!e.target && /^creatures you control gain [a-z ,]+ until end of turn\.?$/i.test(text)) e.target = { who: 'you', object: { types: ['creature'], controller: 'you', all: true } };
   // c5 (Phalanx Formation): "Any number of target creatures each gain double strike until end of turn." with no words of its own in the
   // data: its ability's words, so it is targeted (effects.js isTargeted) and takes as many as strive paid for (ownTargets)
+  // e3e415 (Rayami, First of the Fallen): "As long as an exiled creature card with a <kind> counter on it has flying, ~ has flying. The same is
+  // true for <keywords>.": each listed keyword some such card has (protection: its qualities), game.js grantStatic exiledCtrKws
+  { const cm = e.condition && /^as long as an exiled creature card with an? ([a-z]+) counter on it has ([a-z ]+)$/i.exec(String(e.condition.text || '').trim()),
+      sm = /\bthe same is true for ([a-z ,]+?)\.?$/i.exec(at || '');
+    if (cm && sm && kind === 'static') { const kws = [cm[2].toLowerCase(), ...sm[1].toLowerCase().split(/,\s*(?:and\s+)?|\s+and\s+/).map(x => x.trim()).filter(Boolean)];
+      return (e.rd = { kw: kws[0], until: 'permanent', form: 'plain', condRead: true, exiledCtrKws: { kind: cm[1].toLowerCase(), kws } }); } }
   if (!e.text && a && (a.effects || []).length === 1 && /^any number of target creatures each gain [a-z ]+ until end of turn\.?$/i.test(at)) e.text = a.text;
   // the data may name the quality inside the keyword ("protection from white": Strength of Lunacy): keyword + parameter
   const pq = /^protection (from .+)$/i.exec(norm(e.keyword)) && !norm(e.keyword_param) ? /^protection (from .+)$/i.exec(norm(e.keyword)) : null;

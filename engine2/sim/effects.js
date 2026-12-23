@@ -14913,6 +14913,27 @@ const OPS = {
   },
   // P23: what the sentence says is read once (read/change_type.js); this reads `rd` only. layers.js applies it.
   change_type(g, e, ctx) {
+    // e3e415 (Biblioplex Tomekeeper, read/keyword.js e.rdPrepT): "Target creature becomes prepared / unprepared" (722.3a): any creature
+    // may be the target; only one with a prepare spell becomes prepared. The AI: its own unprepared one, or an opponent's prepared one
+    if (e.rdPrepT) {
+      const on = e.rdPrepT === 'on';
+      const tg = chosen(g, e, ctx, () => {
+        const c = g.bf.concat(g.foreignBf()).filter(o => o.zone === 'battlefield' && (o.home || g).isCreature(o) && legalTarget(g, o, ctx));
+        if (!c.length) return [];
+        if (g.isHuman && g.pilot.chooseCreatures) return (g.pilot.chooseCreatures(g, c, 1, undefined, ctx, on ? 'prepare' : 'unprepare') || []).filter(o => c.includes(o)).slice(0, 1);
+        const want = c.find(o => on ? !g.isForeign(o) && o.def.prepDef && !o.prepared : g.isForeign(o) && o.prepared);
+        return [want || (on ? c.find(o => !g.isForeign(o)) : c.find(o => g.isForeign(o))) || c[0]];
+      });
+      if (ctx.announcing) return tg.length > 0;
+      let did = false;
+      for (const o of tg) {
+        if (o.zone !== 'battlefield') continue;
+        if (on) { if (!o.def.prepDef || o.prepared) { g.note(`    ${o.def.name} cannot become prepared`); continue; } o.prepared = true; }
+        else { if (!o.prepared) continue; o.prepared = false; }
+        (o.home || g).dirty(); did = true; g.note(`    ${o.def.name} becomes ${on ? '' : 'un'}prepared`);
+      }
+      return did;
+    }
     // T326 (Airtight Alibi, read/change_type.js 'unsuspect'): the Aura's creature (else the one the step before acted on) stops being suspected
     // trip3 (Tempting Licid, read/change_type.js 'licid'): the creature becomes its Aura form (cards.js licidForm); the attach after it
     // puts it on the target (an Aura on nothing goes to the graveyard, 704.5m)
@@ -15424,6 +15445,16 @@ const OPS = {
       return true;
     }
     // Hydroelectric Specimen: "you may change the target of target instant or sorcery spell with a single target to this creature".
+    if (rd.form === 'to_host_evt') {   // e3e415 (Captured by the Consulate, read/choose.js)
+      if (ctx.announcing) return false;
+      const T = g.table, host = ctx.src && ctx.src.zone === 'battlefield' ? ctx.src.attachedTo : null;
+      const sp = ctx.evt && (ctx.evt.spell || ctx.evt.obj), it = T && sp ? T.stack.find(x => x.kind === 'spell' && x.obj === sp) : null;
+      if (!host || host.zone !== 'battlefield' || !it || targetCount(it) !== 1) return false;
+      const ra = retargetAims(g, it)[0];
+      if (!ra || ra.was === host || !ra.cands.includes(host)) { g.note(`    ${sp.def.name}: its target can't be ${host.def.name}`); return false; }
+      setRetarget(g, { it, k: ra.k, was: ra.was, to: host });
+      return true;
+    }
     if (rd.form === 'to_self') {
       if (!g.table || !ctx.src || ctx.src.zone !== 'battlefield') return false;
       const me = ctx.src;
@@ -18244,7 +18275,7 @@ function removal(g, e, ctx, act) {
     const max = xTo ? xTo : e.target && e.target.n_targets ? e.target.n_targets : (ctx.src && ctx.src.striveTargets) ? Math.min(ctx.src.striveTargets, cands.length) : (e.target && e.target.up_to && e.target.n_targets == null ? cands.length : 1);   // P53c strive: as many targets as were paid for
     // (T326, The Neutrinos: "… then return it to the battlefield under your control tapped and attacking": the pick joins the attack)
     const attackBack = e.op === 'exile' && !!(ctx.next && /\breturn (?:it|that card|them) to the battlefield [^.]*\btapped and attacking\b/i.test(String(ctx.next.text || '')));
-    const picks = chosen(g, e, ctx, () => g.pilot.chooseOwnTargets(g, cands, max, { op: e.op, optional, src: ctx.src, attackBack, exact: !!xTo || (!(e.target && e.target.n_targets) && !!(ctx.src && ctx.src.striveTargets)) }));   // T280: strive: exactly as many as paid for
+    const picks = chosen(g, e, ctx, () => g.pilot.chooseOwnTargets(g, cands, max, { op: e.op, optional, src: ctx.src, attackBack, exact: !!xTo || (!(e.target && e.target.n_targets) && !!(ctx.src && ctx.src.striveTargets)) || (!optional && e.target && e.target.n_targets > 1) }));   // (e3e415: "two target permanents": exactly two, 601.2c)   // T280: strive: exactly as many as paid for
     // "Its controller creates a 3/3 Beast" (Beast Within): runList / side() follow the removed permanent's controller
     for (const o of picks) { g.note(`    ${e.op} ${g.isForeign(o) ? o.home.name + "'s " : ''}${o.def.name}`); ctx.thatController = o.home || g; ctx.removed = o; (ctx.removedAll = ctx.removedAll || []).push(o); (ctx.removedCtls = ctx.removedCtls || []).push(o.home || g); act(o, g.isForeign(o) ? o.home : undefined); }
     return picks.length > 0;
@@ -21055,9 +21086,16 @@ function castPaidNow(g, o, rd, ctx) {
   }
   const info = g.castable(o, 'hand');
   if (!info) { g.note(`    can't cast ${o.def.name} now`); return false; }
+  // e3e415 (Ogre Battlecaster, read/play_from_zone.js rd.extra): "by paying {R}{R} in addition to its other costs" (601.2f)
+  if (rd.extra && info.cost && info.mode !== 'free') {
+    const k = parseCost(rd.extra), c = Object.assign({}, info.cost, { generic: (info.cost.generic || 0) + k.generic, pips: (info.cost.pips || []).concat(k.pips) }), plan = g.planPay(c);
+    if (!plan) { g.note(`    can't pay ${rd.extra} more to cast ${o.def.name}`); return false; }
+    info.cost = c; info.plan = plan;
+  }
   if (rd.exileAfter || rd.copyAfter) info.exileAfter = true;
   if (rd.copyAfter && o.exiledWith) o.keepXw = o.exiledWith;   // c5c34c (Wizard's Spellbook): the card stays exiled with its source
   g.cast(o, info);
+  if (Array.isArray(g._castWayRec)) g._castWayRec.push(o);   // (e3e415 Ogre Battlecaster: ctx.castWayObjs, as castFreeNow's)
   return true;
 }
 /** P15d: the X of "with mana value X or less": this spell's X, the trigger's damage, or the mana value of the spell cast (Sunbird's Invocation). */
@@ -25224,6 +25262,15 @@ function runList0(g, list, ctx) {
       } }
     // "At the beginning of each player's upkeep, that player may put an artifact, creature, or land card from their hand onto the battlefield" (Braids, Conjurer Adept).
     if (e.op === 'play_from_zone' && RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def).form === 'each_put_hand') {
+      // e3e415 (Wumpus Aberration, read/play_from_zone.js rd.tpOpp): the target opponent, chosen as it goes on the stack
+      if (RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def).tpOpp) {
+        if (ctx.announcing) { const pk = chosenPlayer(g, e, ctx); ctx.prevDid = !!pk; any = any || !!pk; continue; }
+        const pk = chosenPlayer(g, e, ctx), h = pk && pk.opp && !pk.opp.dead ? pk.opp.game : null;
+        const f = Object.assign({}, e.target && e.target.object, { zone: null, controller: null });
+        const c = h && !h.eliminated ? h.you.hand.filter(o => F.matches(h, f, o, null)).sort((a, b) => (a.def.mv || 0) - (b.def.mv || 0)).pop() : null;
+        if (c) { g.note(`    ${h.name} puts ${c.def.name} onto the battlefield`); h.move(c, 'battlefield'); h.flush(); }
+        ctx.prevDid = !!c; any = any || !!c; continue;
+      }
       if (ctx.announcing) { ctx.prevDid = false; continue; }
       let tk = null; if (RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def).tucked) for (const [k, v] of ctx.picked || []) if (k && k.op === 'tuck' && v && v.length) tk = v[0];   // c5 (Metamorphose)
       const h = RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def).countered ? (ctx.countered && ctx.countered.g) || null : RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def).tucked ? (tk && tk.zone !== 'battlefield' && tk.leftCtl) || null : ctx.evt && ctx.evt.controller === 'opp' ? (ctx.evt.opp && ctx.evt.opp.game) : g;
@@ -25597,7 +25644,10 @@ function runList0(g, list, ctx) {
       // Radiance (read/radiance.js e.rdRad): the same effect on every other object of its type that shares a colour with the
       // target as it resolves, on every battlefield ("target creature and each other creature that shares a color with it")
       if (e.rdRad && !ctx.announcing && fn) {
-        const tp = ((ctx.picked && ctx.picked.get(e)) || []).find(o => o && o.def && o.zone === 'battlefield');
+        const pk = (ctx.picked && ctx.picked.get(e)) || [];
+        // (e3e415 Leave No Trace: "destroy target enchantment and each other enchantment that shares a color with it": the effect itself
+        // took the target away; its colours as it last existed, 608.2h)
+        const tp = pk.find(o => o && o.def && o.zone === 'battlefield') || (did ? pk.find(o => o && o.def) : null);
         const cols = tp ? (tp.def.colors || []) : [];
         if (tp && cols.length) {
           setThose(ctx, [tp]);

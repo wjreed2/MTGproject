@@ -78,6 +78,12 @@ function interpretText(text) {
   eat(/^\s*of that colou?r\s*$/g, (g, o, src) => !!(src && src.chosenColor) && (((o.zone === 'battlefield' ? (o.home || g).chars(o).colors : null) || o.def.colors || []).includes(src.chosenColor)));
   // c5c34c (Delirium: "Cast this spell only during an opponent's turn. Tap target creature that player controls."): the data's own
   // gloss of "that player", the active player (eaten first: "that player controls" alone is RF3's) (an opponent: the spell is cast only on their turn)
+  // e3e415 (Finishing Move: "target creature you control deals damage equal to its power to target creature you don't control"): the
+  // data's "; dealt by target creature you control" names the source, read by read/damage.js (from the aimed creature), not the recipient
+  eat(/\s*; dealt by target creature you control\s*$/g, () => true);
+  // e3e415 (Kjeldoran Pride: "attach this Aura to target creature other than enchanted creature"): any creature but the source's host
+  // (eaten before "enchanted creature" would read as the host itself)
+  eat(/^\s*other than (?:the )?enchanted creature\s*$/g, (g, o, src) => !(src && src.attachedTo && o === src.attachedTo));
   // e3e415 (Misfortune: "An opponent chooses one — … each creature that player controls"): the data's gloss: the opponent who chose the mode
   // (effects.js pickModes ctx.modeChooser, kept on the source as modeChooserNow while the modes resolve)
   eat(/\bthat player controls \(the choosing opponent\)/g, (g, o, src) => { const p = (src && src.modeChooserNow) || g.thatOpp; return !!(p && p.game) && (o.home || g) === p.game; });
@@ -1694,6 +1700,9 @@ function ownAmount(g, r, ctx) {
   // T139: the base of a wrapped player count ('1 life for each player': Benediction of Moons): the players still in the game
   if (r.what === 'count' && r.count === 'players' && /^(?:opponent|player)$/.test(r.noun || '') && !r.base) return /player/.test(r.noun) ? (g.table ? 1 + g.livingOpps().length : 1) : (g.table ? g.livingOpps().length : g.opps.filter(o => !o.dead).length);
   if (r.what === 'chosenColoursOf') { const src = ctx && ctx.src, o = (ctx && ctx.evt && ctx.evt.obj) || (ctx && ctx.spell); if (!src || !src.chosenColors || !o || !o.def) return 0; const cs = o.def.colors || []; return src.chosenColors.filter(c => cs.includes(c)).length; }   // T326 day B (Tablet of the Guilds)
+  // e3e415 (Ogre Battlecaster: "When you cast that spell, this creature gets +X/+0 …, where X is that spell's mana value"): the spell the
+  // cast-now before it cast (ctx.castWayObjs), its mana value as cast (202.3: not the additional {R}{R})
+  if (r.what === 'stat' && r.of === 'spell' && r.stat === 'mv' && ctx && ctx.castWayObjs && ctx.castWayObjs.length === 1 && ctx.castWayObjs[0].def) { const o = ctx.castWayObjs[0]; return (o.def.mv || 0) + (o.zone === 'stack' ? o.castX || 0 : 0); }
   if (r.what === 'stat' && r.of === 'target' && r.stat === 'mv') { let o = null; if (ctx && ctx.picked) for (const v of ctx.picked.values()) { const x = [].concat(v || []).find(y => y && y.def && !y.kind); if (x) { o = x; break; } } return o ? o.def.mv || 0 : null; }   // T326 (Fateful Handoff)
   if (r.what === 'enterLifePaid') return (ctx && ctx.src && ctx.src.enterLifePaid) || 0;   // T326 (Phyrexian Processor)
   if (r.what === 'lostLifeStart') { const p = ctx && ctx.evt && (ctx.evt.player || (ctx.evt.opp && ctx.evt.opp.game)); if (!p) return null; const v = p.lifeTurnStart != null ? p.lifeTurnStart : p.you && typeof p.you.life === 'number' ? p.you.life : null; return v == null ? null : Math.max(0, v); }   // (t326: no turn begun yet at this table: its life now)   // T326 day D (Sengir)
@@ -1729,6 +1738,9 @@ function ownAmount(g, r, ctx) {
       const v = r.stat === 'power' ? o.lastPower : o.lastToughness; return v != null ? Math.max(0, v) : (r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0;
     }
   }
+  // e3e415 (Blood Lust: "Otherwise, it gets +4/-X until end of turn, where X is its toughness minus 1"): on a spell with one target
+  // creature, "its" is that creature's (as 'mv' below)
+  if (r.what === 'stat' && r.of === 'it' && (r.stat === 'power' || r.stat === 'toughness') && src && !src.def.hasPT && !(src.zone === 'battlefield' && (src.home || g).isCreature(src)) && !(ctx && ctx.evt && ctx.evt.obj) && ctx && ctx.aimed && ctx.aimed.length === 1 && ctx.aimed[0] && ctx.aimed[0].def && ctx.aimed[0] !== src && ctx.aimed[0].zone === 'battlefield') { const o = ctx.aimed[0]; return Math.max(0, (o.home || g).chars(o)[r.stat] || 0); }
   // e3 (Kry Shield): "That creature gets +0/+X …, where X is its mana value" on a non-creature's ability: the creature the step before targeted
   if (r.what === 'stat' && r.of === 'it' && r.stat === 'mv' && src && !(src.zone === 'battlefield' && (src.home || g).isCreature(src)) && ctx && ctx.aimed && ctx.aimed.length === 1 && ctx.aimed[0] && ctx.aimed[0].def && ctx.aimed[0] !== src) return ctx.aimed[0].def.mv || 0;
   // T85: 'the amassed Army's power' (Surrounded by Orcs): the Army the amass before it put counters on (effects.js ctx.amassed)

@@ -2357,6 +2357,12 @@ function makePilot(options) {
           picks = cands.slice().sort((a, b) => cost(a) - cost(b)).slice(0, 1);
         }
       }
+      // e3e415 (Temporal Tribulation: "exile two target permanents you control"): a fixed number of targets is that many (601.2c), the
+      // least costly of the rest filling it out
+      if (info && info.exact && picks.length < Math.min(max, cands.length)) {
+        const cost = o => (o.isToken ? 1 : 2 + (o.def.mv || 0)) + (g.isCreature(o) ? Math.max(0, g.chars(o).power) : 0);
+        picks = picks.concat(cands.filter(o => !picks.includes(o)).sort((a, b) => cost(a) - cost(b)).slice(0, Math.min(max, cands.length) - picks.length));
+      }
       for (const o of picks) o.blinkKey = g.turnKey;
       return picks;
     },

@@ -181,6 +181,7 @@ function read(e, a, def) {
   if (!e || e.op !== 'remove_counter') return null;
   const key = lc(e.text) + '|' + lc(a && a.text).length + '|' + ((def && def.name) || '') + '|' + (e.rdMove ? 'm' : '') + (e.rdBy || '');
   if (e.rd && e.rd.key === key) return e.rd;
+  if (e.rd && e.rd.form === 'by' && e.rd.by === 'replacement') return e.rd;   // e3e415 (Magma Pummeler): a replacement's own words (read/replacement.js, read before this)
   let rd = null;
   if (e.rdMove) rd = { form: 'move' };
   else if (/^time travel(?:, then time travel)+\.?$/.test(lc(e.text || '').trim())) rd = { form: 'time_travel', n: lc(e.text).split('time travel').length - 1 };   // c5c34c (The Parting of the Ways II: effects.js remove_counter)
