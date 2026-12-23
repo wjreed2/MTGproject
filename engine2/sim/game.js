@@ -1376,8 +1376,31 @@ class Game {
   }
   /** P54d: why this player can't play lands now ("Players can't play lands": lock no_land; "Target player can't play lands this
    * turn": Table landBans), or null. */
+  /** t326 (Damping Engine, lock no_play_most): the locks binding this player now: it controls more permanents than each other
+   *  living player, and it has not sacrificed a permanent this turn to ignore that one (o.dampIgnore) */
+  mostPermsLocks() {
+    const T = this.table; if (!T) return [];
+    const lk = T.locked(this, 'no_play_most'); if (!lk) return [];
+    const n = h => h.bf.filter(o => !o.phasedOut).length, me = n(this);
+    if (!T.games.every(h => h === this || h.eliminated || me > n(h))) return [];
+    return lk.filter(x => !(x.o.dampIgnore && x.o.dampIgnore[this.seat] === T.turnId()));
+  }
+  /** t326 (Damping Engine): "That player may sacrifice a permanent of their choice for that player to ignore this effect until end of
+   *  turn": one sacrifice for each Engine binding it (the AI's least valuable permanent, pilot.chooseSacrifice) */
+  mostPermsSac() {
+    const T = this.table; let did = false;
+    for (const x of this.mostPermsLocks()) {
+      const cands = this.bf.filter(o => !o.phasedOut && !this.cantSacYours(o)); if (!cands.length) break;
+      const pick = (this.pilot.chooseSacrifice ? [].concat(this.pilot.chooseSacrifice(this, cands, 1, x.o) || []) : [cands[0]])[0] || cands[0];
+      this.note(`    ${this.name} sacrifices ${pick.def.name} to ignore ${x.o.def.name} this turn`);
+      if (!this.sacrifice(pick)) break;
+      x.o.dampIgnore = Object.assign({}, x.o.dampIgnore, { [this.seat]: T.turnId() }); did = true;
+    }
+    return did;
+  }
   landBanWhy(o) {
     const T = this.table; if (!T) return null;
+    { const mp = this.mostPermsLocks(); if (mp.length) return `${mp[0].o.def.name}: you control more permanents than each other player, so you can't play lands`; }   // t326 Damping Engine
     // c5c34c (Conjurer's Ban, effects.js cast_ban ban.lands): a land with the banned name can't be played
     if (o && o.def) { const nb = (T.castBans || []).find(b => b.lands && b.name && (o.def.name === b.name || o.def.frontName === b.name) && (!b.turn || b.turn === T.turnId()) && !(b.seats ? !b.seats.has(this.seat) : b.only ? b.only !== this : (b.opps && b.by === this))); if (nb) return `${nb.src || 'an effect'}: lands named ${nb.name} can't be played`; }
     // e3 (Null Chamber, read/restriction.js no_cast_named lands): a land with one of the chosen names can't be played
@@ -12608,7 +12631,7 @@ class Game {
     // (P11b) "Exile this card from your hand" (Glamorous Outlaw): exiled, not discarded (no discard event)
     // P15d: "{4}: Put this card from your hand onto the battlefield" (Talon Gates of Madara): it stays in hand; the effect moves it
     if (rdh.handReveal) this.note(`    reveals ${obj.def.name} from hand`);   // T15: forecast (702.57a): revealed, kept in hand
-    if (rdh.handStay) { this.actEvent(obj, null, rec.a); this._ability(obj, obj.def.name, rec.a.effects, { src: obj, x: info.x || 0, activated: true, abilityText: rec.a.text || '' }); this.flush(); return; }
+    if (rdh.handStay) { this.actEvent(obj, null, rec.a); this._ability(obj, obj.def.name, rec.a.effects, Object.assign({ src: obj, x: info.x || 0, activated: true, abilityText: rec.a.text || '' }, info.herringPick ? { herringPick: info.herringPick } : {})); this.flush(); return; }   // (t326 Red Herring: the AI's exchange, info.herringPick)
     if (rdh.handExile) { this.move(obj, 'exile'); this.actEvent(obj, null, rec.a); this._ability(obj, obj.def.name, rec.a.effects, { src: obj, x: info.x || 0, activated: true, abilityText: rec.a.text || '' }); this.flush(); return; }
     if (rdh.cycling) obj.cyclingNow = true; this.move(obj, 'graveyard'); delete obj.cyclingNow;   // (trip3: "and it wasn't cycled", Game#gyReplace)
     { const tk = this.table ? this.table.turnId() : this.turnKey; if (!this.dTurn || this.dTurn.key !== tk) this.dTurn = { key: tk, batches: 0, cycles: 0 };
