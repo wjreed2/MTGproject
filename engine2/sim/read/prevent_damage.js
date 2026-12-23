@@ -282,6 +282,9 @@ function readSentence(s0, rest) {
   if (/^prevent all combat damage that would be dealt to you this combat$/.test(s)) s = s.replace(/ this combat$/, ' this turn');
   // e3 (Plated Pegasus): "prevent 1 damage that spell would deal to that permanent or player": the same as "prevent 1 of that damage"
   s = s.replace(/^(if a spell would deal damage to a permanent or player, prevent (\w+)) damage that spell would deal to that permanent or player$/, '$1 of that damage');
+  /* c5c34c (Cloak of Confusion): "you may have it assign no combat damage this turn": the trigger's creature assigns none (the may is
+     the effect's own, read/may.js; "If you do" follows) */
+  s = s.replace(/^you may have it assign no combat damage this turn$/, 'it assigns no combat damage this turn');
   const out = { amount: 'all', pool: false, once: false, combat: null, to: { k: 'any' }, from: null, both: false, redirect: null, then: null, cond: null, dur: 'static' };
   let m;
   const turn = /\bthis turn\b/.test(s) || /^until end of turn, /.test(s);

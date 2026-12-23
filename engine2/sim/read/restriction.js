@@ -2674,6 +2674,17 @@ function addCondRules(def) {
       const r = { kind: 'cant_be_blocked', text: a.text }; const rd = cardRead(r, def); if (rd && !rd.unread && rd.att && rd.att.allDef) def.restrictions = (def.restrictions || []).concat(r);
     }
   }
+  /* c5c34c (Veiled Serpent): 'it becomes a 4/4 Serpent creature with "This creature can't attack unless defending player controls an
+     Island."' for good: that rule is the card's own while it is a creature (the card-level entry; read/grant_ability.js by 'card_rule') */
+  for (const a of def.abilities || []) {
+    if (!a || a.kind !== 'triggered' || !(a.effects || []).some(x => x && x.op === 'change_type' && x.duration === 'permanent' && x.becomes && (x.becomes.types || []).includes('creature'))) continue;
+    for (const e of a.effects) {
+      if (!e || e.op !== 'grant_ability' || !(e.target && e.target.object && e.target.object.or_self) || !(e.granted && e.granted.kind === 'static') || !/^this creature can'?t attack unless defending player controls an? (?:plains|island|swamp|mountain|forest)\.?$/.test(lc(e.text).trim())) continue;
+      if ((def.restrictions || []).some(r => lc(r.text).trim() === lc(e.text).trim())) continue;
+      const r = { kind: 'cant_attack', text: e.text }; const rd = cardRead(r, def);
+      if (rd && !rd.unread && rd.atk && rd.atk.when) def.restrictions = (def.restrictions || []).concat(r);
+    }
+  }
   for (const a of def.abilities || []) {
     if (!a || a.kind !== 'static' || !SELF_RULE.test(lc(a.text).trim())) continue;
     const e = (a.effects || []).find(x => x && x.op === 'restriction' && (x.restriction_kind === 'cant_attack' || x.restriction_kind === 'cant_block') && x.condition);

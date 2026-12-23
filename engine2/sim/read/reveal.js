@@ -676,6 +676,10 @@ function classify(e, rd, w0, at, a, def) {
   // put is the return after it (read/reanimate.js among_lib)
   { const L = (a && a.effects) || [], i = L.indexOf(e), nm = /^(reveal the top \w+ cards of your library) and put all of them with that name into your hand$/.exec(w);
     if (nm && L.slice(0, i).some(x => x && x.op === 'choose' && x.choice === 'card_name') && L.slice(i + 1).some(x => x && x.op === 'return_from_gy' && /^put all of them with that name into your hand\.?$/i.test(String(x.text || '').trim()))) w = nm[1]; }
+  /* c5c34c (Tahngarth's Glare): "Look at the top three cards of target opponent's library, then put them back in any order. That
+     player looks at the top three cards of your library, then puts them back in any order.": your top three, ordered by the player
+     whose library you looked at (effects.js top orderBy 'that': ctx.topSeat) */
+  if ((m = /^that player looks at the top (two|three|four|five) cards of your library, then puts them back in any order$/.exec(w)) && /^look at the top (\w+) cards of target opponent's library, then put them back in any order\. that player looks at the top \1 cards of your library, then puts them back in any order\.?$/.test(lc((a && a.text) || '').trim())) return set('top', { whose: 'you', n: num(m[1]), back: 'any', orderBy: 'that' });
   // the top N of a library
   { const re = new RegExp('^(?:' + SUBJ_RE + ' )?(?:(?:shuffles? (?:your|their) library, then )?)(reveals?|looks? at) the top (card|(\\w+) cards) of (your|their|target player\'s|target opponent\'s|that player\'s|that opponent\'s|each player\'s|each opponent\'s|an opponent\'s|defending player\'s|its owner\'s) library(.*)$');
     if ((m = re.exec(w))) {
@@ -696,6 +700,9 @@ function classify(e, rd, w0, at, a, def) {
       // P45b: "… then put them back in any order. You may have that player shuffle." (Portent): you decide, that player shuffles
       else if (whose !== 'you' && /^(?:,? ?then )?put them back in any order\. you may have that player shuffle(?: their library)?$/.test(tail)) { extra.back = 'any'; extra.mayShuffle = 'that'; tail = ''; }
       else if (/^and put (?:it|that card) into your hand$/.test(tail)) { extra.toHand = true; tail = ''; }
+      /* c5c34c (Reviving Vapors): "Reveal the top three cards of your library and put one of them into your hand.": the pick is the
+         ability's own bounce effect (read/search_library.js pickWords 'pick' from the revealed cards) */
+      else if (whose === 'you' && /^and put one of them into your hand$/.test(tail) && listOf(a && a.effects, []).some(x => x !== e && x.op === 'bounce' && /^put one of them into your hand$/i.test(String(x.text || '').trim()))) { tail = ''; }
       // P45b: the pick in the same effect: "…, then put one of them into your hand and the rest into your graveyard" (Organ
       // Hoarder), ". Put up to two of them into your hand and the rest on the bottom of your library in a random order" (The
       // Mana Rig): read/search_library.js pickWords, run after the look (rd.then)
@@ -706,6 +713,10 @@ function classify(e, rd, w0, at, a, def) {
         if (p && !p.unread && p.form === 'among' && p.to && p.find) { extra.then = { form: 'among', find: p.find, n: p.n, to: p.to, rest: p.rest || null, tapped: !!p.tapped, upTo: !!p.upTo, may: !!p.may, reveal: false }; tail = ''; }
       }
       if (tail) return unread(w);
+      /* c5c34c (Natural Selection): "… then put them back in any order. You may have that player shuffle." with the second sentence filed
+         as its own choose effect: Portent's mayShuffle 'that' (that choose is this reading's, read/choose.js rdBy 'reveal') */
+      if (extra.back === 'any' && !extra.mayShuffle && (whose === 'aim' || whose === 'target_player' || whose === 'that')) { const L = listOf(a && a.effects, []), nx = L[L.indexOf(e) + 1];
+        if (nx && nx.op === 'choose' && /^you may have that player shuffle(?: their library)?\.?$/i.test(String(nx.text || '').trim())) { extra.mayShuffle = 'that'; nx.rdBy = 'reveal'; } }
       if (whose !== 'you' && whose !== 'each' && extra.toHand) return unread(w);
       return set('top', Object.assign({ whose, n }, extra));
     } }

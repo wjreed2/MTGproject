@@ -1241,6 +1241,9 @@ function readIncrease(e, a, def) {
   if (a.kind === 'static' && SELF_MORE.test(trim(text || at)) && selfMore(def)) return { scope: 'by', by: 'self_more' };   // e2: Game#spellCost
   // e2 (Benevolent River Spirit): the waterbend additional cost's line, also filed as a static: the additional cost's ('waterbend', Game#castable)
   if (a.kind === 'static' && /^as an additional cost to cast this spell, waterbend \{\d+\}\.?$/i.test(trim(at || '')) && ((def && def.additional) || []).some(ac => additional(ac, def).kind === 'waterbend')) return { scope: 'by', by: 'additional' };
+  /* c5c34c (Squeaking Pie Sneak): "As an additional cost to cast this spell, reveal a Goblin card from your hand or pay {3}." also
+     filed as a static: the additional cost's ('reveal', Game revealCost) */
+  if (a.kind === 'static' && REVEAL.test(trim(at || '')) && ((def && def.additional) || []).some(ac => additional(ac, def).kind === 'reveal' && lc(String(ac.text || '')).trim().replace(/\.$/, '') === lc(trim(at || '')).replace(ADD_HEAD, '').replace(/\.$/, ''))) return { scope: 'by', by: 'additional' };
   // e2 (Carth the Lion): "Planeswalkers' loyalty abilities you activate cost an additional [+1] to activate." (606.4, 118.8): a
   // loyalty cost N becomes N+k (Game#loyMore; loyaltyOptions and activateLoyalty)
   { const q = a.kind === 'static' && /^planeswalkers'? loyalty abilities you activate cost an additional \[\+(\d+)\] to activate\.?$/i.exec(trim(at || text)); if (q) return { scope: 'loyalty_more', n: +q[1] }; }

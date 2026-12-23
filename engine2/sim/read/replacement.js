@@ -491,6 +491,13 @@ function one(rec, def) {
   // c5c34c (Bösium Strip): "If a spell cast this way would be put into a graveyard, exile it instead.": the exile after a spell its permission
   // cast from the top of the graveyard (read/play_from_zone.js gyTop: info.exileAfter)
   if (/^if a spell cast this way would be put into a graveyard, exile it instead$/.test(t) && def && (def.activated || []).some(r => r && r.a && /\buntil end of turn, you may cast instant and sorcery spells from the top of your graveyard\b/i.test(String(r.a.text || '')))) return { form: 'gy_top_exile', cls: { kind: 'read_elsewhere' } };
+  /* c5c34c (Aquamorph Entity): "As this creature enters or is turned face up, it becomes your choice of 5/1 or 1/5.": the data's two
+     records, one per event; each a choice of its controller's (614.12), each option a base size on itself (read/set_pt.js SIZE_CHOICE) */
+  if (require('./set_pt').SIZE_CHOICE.test(t) && effs.length === 1 && effs[0].op === 'modal' && effs[0].modes && Array.isArray(effs[0].modes.options) && effs[0].modes.options.length === 2 && effs[0].modes.options.every(o => { const L = [].concat(o); return L.length === 1 && L[0] && L[0].op === 'set_pt' && L[0].pump; })) {
+    const ev = rec && rec.a && rec.a.replaces ? rec.a.replaces.event : (rec && rec.replaces && rec.replaces.event);
+    if (ev === 'turned_face_up') return { form: 'face_up', cls: { kind: 'read_elsewhere' } };
+    return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
+  }
   if (/\bas (?:~|it) is turned face up\b/.test(t)) return { form: 'face_up', cls: { kind: 'read_elsewhere' } };
   // run as it enters: the hideaway exile, "enters with N counters", "enters tapped"
   if (/^hideaway \d+\b/.test(t) && effs.some(e => e.op === 'exile')) return { form: 'hideaway', simple: true, cls: { kind: 'read_elsewhere' } };

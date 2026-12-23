@@ -411,6 +411,8 @@ const READ = [
   // P25c: "if a player has more life than each other player" (Wild Dogs), "if a player controls more creatures / Wizards than
   // each other player" (Wild Mammoth, Thoughtbound Primoc): one player alone at the top
   [/^if a player (has more life|controls more ([a-z]+)) than each other player$/, m => (m[2] && m[2] !== 'creatures' && !require('./filter').isSub(m[2].replace(/s$/, '')) ? null : { k: 'unique_most', by: m[2] ? (m[2] === 'creatures' ? { type: 'creature' } : { sub: m[2].replace(/s$/, '') }) : 'life' })],
+  [/^if a player has more cards in hand than each other player$/, () => ({ k: 'unique_most', by: 'hand' })],
+  [/^if a creature dealt damage by this creature this turn died$/, () => ({ k: 'src_victims_died' })],   // c5c34c (Krovikan Vampire: Game#victimsDied)   // c5c34c (Sokenzan Renegade: filter.js unique_most)
   [/^if it'?s the first combat phase of your turn$/, () => ({ k: 'first_combat_yours' })],   // Tifa, Martial Artist
   [/^if an opponent protects it$/, () => ({ k: 'opp_protects' })],
   [/^if it was dealt noncombat damage this turn$/, () => ({ k: 'nc_hurt' })],   // e3e415 (Grisly Sigil): the one target (filter.js nc_hurt)
@@ -553,7 +555,7 @@ const READ = [
   [/^if (?:this creature|~) blocked or was blocked by an? (white|blue|black|red|green) creature this turn$/, m => ({ k: 'blk_col', colour: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]] })],
   [/^unless you sacrifice (two|three|four) (island|swamp|forest|mountain|plain)s$/, m => ({ k: 'self_atk_sac', n: num(m[1]), sub: m[2] })],
   [/^as long as you sacrifice (two|three|four) (island|swamp|forest|mountain|plain)s$/, m => ({ k: 'self_atk_sac', n: num(m[1]), sub: m[2], pos: true })],   // (its positive form, as Game#audit asks an "unless" restriction)   // c5c34c (Leviathan "can't attack unless you sacrifice two Islands": holds while they can't be paid; Table#payAttackTax sacrifices them)
-  [/^unless you (?:sacrifice|return|discard|exile|remove|put) /, (m, t) => (unlessPick(t) ? { k: 'unless_pick' } : null)],   // (c5c34c: put, Gurzigost / Anurid Scavenger: tuck_gy)
+  [/^unless you (?:sacrifice|return|discard|exile|remove|put|mill) /, (m, t) => (unlessPick(t) ? { k: 'unless_pick' } : null)],   // (c5c34c: mill, Deep Spawn)   // (c5c34c: put, Gurzigost / Anurid Scavenger: tuck_gy)
   // "sacrifice it unless {G} was spent to cast it" (Plaxmanta, Patagia Viper, the Invasion 'unless' cycle): each colour from a unit
   // of the cast's payment (Game#settleSpent obj.spentAs); neg: "unless"
   // T326 (Sundering Stroke): "if at least seven red mana was spent to cast this spell": N of that colour (filter.js colour_spent)
@@ -2486,6 +2488,8 @@ function unlessPick(text) {
   if ((m = /^unless you return an? (basic )?(land|creature|artifact|enchantment) card from your graveyard to your hand$/.exec(t))) return { act: 'gy_hand', n: 1, type: m[2], basic: !!m[1] };
   // c5 (Anurid Scavenger): "unless you put a card from your graveyard on the bottom of your library": one of yours, to the bottom
   if (/^unless you put a card from your graveyard on the bottom of your library$/.test(t)) return { act: 'tuck_gy', n: 1 };
+  // c5c34c (Deep Spawn): "sacrifice this creature unless you mill two cards": that many from the top (not more than the library holds, 701.13b)
+  if ((m = /^unless you mill (a card|two cards|three cards|four cards)$/.exec(t))) return { act: 'mill', n: ({ 'a card': 1, 'two cards': 2, 'three cards': 3, 'four cards': 4 })[m[1]] };
   if (/^unless you exile a historic card from your graveyard$/.test(t)) return { act: 'exile_gy', n: 1, historic: true };   // T326 (Urza's Tome: artifacts, legendaries and Sagas, 700.6)
   // (T326: "sacrifice ~ unless you remove a counter from a permanent you control" (Chisei, Heart of Oceans): one counter of any
   // kind from one of your permanents, this one too)

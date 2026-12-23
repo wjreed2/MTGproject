@@ -664,6 +664,8 @@ function interpretText(text) {
   // (T326: "Creatures that were blocked by that creature this combat gain trample" (Ride Down): the attackers that creature
   // blocked (table.js blockingAtts, kept as it left: its last known information)
   eat(/\b(?:that|which) (?:were|was) blocked by (?:that creature|it) this combat\b/g, (g, o, src, ref) => { const r = ref; if (!r) return false; const atts = r.blockingAtts || (r.lki && r.lki.blockingAtts) || []; return atts.includes(o); });
+  /* c5c34c (Urborg Panther): "Destroy target creature blocking it.": blocking that creature now (o.blocking, table.js blockingAtts) */
+  eat(/^blocking (?:it|this creature)$/g, (g, o, src, ref) => { const r = ref || src; return !!r && !!o.blocking && (o.blockingAtts || []).includes(r); });
   eat(/\bother attacking\b/g, (g, o, src, ref) => !!o.attacking && o !== (ref || src));
   // "attacking you or a planeswalker you control" (Soul Snare): an attacker whose controller sent it at this player.
   // T40: "each other creature that's attacking one of your opponents" (Martial Impetus): attacking a player who is your opponent
@@ -2985,6 +2987,7 @@ function evalRd(g, rd, ctx, src) {
       const own = (o.home || g).chars(o).colors || o.def.colors || [], r = own.some(c => most.includes(c));
       return rd.neg ? !r : r;
     }
+    case 'src_victims_died': return src ? g.victimsDied(src).length > 0 : undefined;   // c5c34c (Krovikan Vampire, read/branch.js; Game#victimsDied)
     case 'zone_any': {   // a graveyard / library of any player ("a single graveyard"); host: the enchanted permanent's controller's
       const live = (g.table ? g.table.games : [g]).filter(h => !h.eliminated && !h.dead);
       const hs = rd.host ? (src && src.attachedTo ? [src.attachedTo.home || g] : null) : live;
@@ -2994,7 +2997,7 @@ function evalRd(g, rd, ctx, src) {
     case 'may': return true;
     case 'unique_most': {   // P25c (read/branch.js): one living player has more life / controls more of a kind than each other
       const T = g.table, live = T ? T.games.filter(h => !h.eliminated) : [g];
-      const val = h => rd.by === 'life' ? h.you.life : h.bf.filter(x => x.zone === 'battlefield' && !x.phasedOut && (rd.by.type ? h.isCreature(x) : hasSub(h, x, rd.by.sub))).length;
+      const val = h => rd.by === 'life' ? h.you.life : rd.by === 'hand' ? h.you.hand.length : h.bf.filter(x => x.zone === 'battlefield' && !x.phasedOut && (rd.by.type ? h.isCreature(x) : hasSub(h, x, rd.by.sub))).length;
       const vs = live.map(val), top = Math.max(...vs);
       return vs.filter(v => v === top).length === 1;
     }

@@ -6212,6 +6212,13 @@ class Game {
   oppDamageThisTurn() { const k = this.dmgKey(); return this.livingOpps().reduce((s, p) => { const r = p.game ? p.game.you : p; return s + (r.hurtKey === k ? r.hurtN || 0 : 0); }, 0); }
   /** The key of "this turn" for the facts below (a Table's turn; a lone Game's own). */
   dmgKey() { return this.table ? this.table.turnId() : this.turnKey; }
+  /** c5c34c (Krovikan Vampire): the creature cards in graveyards that died this turn after `src` dealt them damage this turn (o.gyFromBf, o.hurtBy). */
+  victimsDied(src) {
+    if (!src) return [];
+    const key = this.dmgKey(), out = [];
+    for (const h of this.table ? this.table.games : [this]) for (const o of h.you.graveyard) if (o.gyFromBf === key && o.hurtKey === key && o.def.types.has('creature') && (o.hurtBy || []).some(x => x.src === src && (x.entry || 0) === (src.bfEntries || 0))) out.push(o);
+    return out;
+  }
   /**
    * `src` dealt damage to the creature `o` that got through prevention (Game#damageCreature, Table#duel). Records the facts
    * "was dealt damage this turn" (o.hurtKey), "dealt damage by <src> this turn" (o.hurtBy) and "dealt damage this
@@ -8021,6 +8028,7 @@ class Game {
           && !e.target.object.zone && !e.target.object.all && /^(?:any|opp|you)?$/.test(String(e.target.who || '')) && (e.target.object.types || []).length && e.target.object.types.every(t => /^(?:creature|artifact|enchantment|land|planeswalker|permanent)$/.test(t))
           && /\btarget\b/i.test(String(e.text || '')) && !/\bX\b|\bspells?\b|\babilit|\bplayer|\bopponent\b|\bgraveyard|\bor\b|\bany target\b/i.test(String(e.text || '') + ' ' + String(e.target.object.text || '')));
         if (plain.length && !this.targetsAvailable(plain, obj)) return null;
+        { const fb = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).filter(e => e && e.op === 'fight' && e.rd && e.rd.bothBlocking); if (fb.length && !this.targetsAvailable(fb, obj)) return null; }   // c5c34c (Dissension in the Ranks): two blocking creatures to target
         // T326 (Sudden Substitution): its spell and creature targets (read/gain_control.js exch_*; Game#targetsAvailable)
         if (obj.def.statics.some(x => x.a && require('./read/gain_control').SUBST.test(String(x.a.text || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').trim()))) {
           const T = this.table; if (!T) return null;
@@ -8389,6 +8397,12 @@ class Game {
         if (cap < Infinity) { x = Math.min(x, Math.floor((cap - (d.mv || 0)) / cost.x)); if (x < xLo) return null; } }
       // T168: "X can't be greater than the number of players in the game" (read/restriction.js xMaxOf)
       { const xm = RS.xMaxOf(d, this); if (xm < Infinity) { x = Math.min(x, xm); if (x < xLo) return null; } }
+      /* c5c34c (Spoils of War, read/amount.js): "X is the number of <types> cards in an opponent's graveyard as you cast this spell": X is
+         that count, the opponent the one with the most (the caster's choice), and it must be paid in full */
+      { const xg = /\bX is the number of ([a-z]+)(?: and\/or ([a-z]+))? cards in an opponent's graveyard as you cast this spell\b/i.exec(String(d.text || ''));
+        if (xg) { const ts = [xg[1], xg[2]].filter(Boolean).map(s => s.toLowerCase()), opps = this.livingOpps ? this.livingOpps() : [];
+          const k = opps.reduce((mx, p) => Math.max(mx, ((p.game || p).you.graveyard || []).filter(o => ts.some(tt => o.def.types.has(tt))).length), 0);
+          if (x < k || k < xLo) return null; x = k; } }
       // T326: "exile X cards from your graveyard" as an additional cost (read/cost.js cost_x manaX): no more X than cards there
       // (and "discard X cards", Abandon Hope: no more X than the other cards in hand)
       for (const ac of d.additional || []) { const r = ac && (ac.kind === 'exile_from_graveyard' || ac.kind === 'discard') ? RC.additional(ac, d) : null; if (r && r.manaX) { x = Math.min(x, this.costXCands(r, obj).length); if (x < xLo) return null; } }
@@ -8888,6 +8902,7 @@ class Game {
         const mine = this.bf.filter(o => cr(this, o)), theirs = this.foreignBf().filter(o => cr(o.home || this, o));
         if (e.rd.who === 'target_own' && !mine.length) return false;
         if ((e.rd.vs === 'opp' || e.rd.vs === 'not_yours') && !theirs.length) return false;
+        if (e.rd.bothBlocking && mine.concat(theirs).filter(o => o.blocking).length < 2) return false;   // c5c34c (Dissension in the Ranks): two blocking creatures
         if (e.rd.who === 'target_own' || e.rd.who === 'target_any') continue;
       }
       const f = e.target && e.target.object;
@@ -13456,7 +13471,7 @@ class Game {
       // blocked" (Necrite, Floral Spuzzem) triggers as blockers are declared.
       if (!this.over) for (const o of this.combat.attackers) if (o.zone === 'battlefield' && o.attacking && !(blocks && blocks.has(o))) {
         const opp = (this.attackPlan && this.attackPlan.get(o)) || undefined;
-        { const u = o.unblockedOnce; if (u && u.tid === (this.table ? this.table.turnId() : this.turnKey) && u.entry === (o.bfEntries || 0)) { o.unblockedOnce = null; this.queueDelayed(o, u.text, { effects: u.effects, evt: { obj: o, opp, controller: 'you' } }); } }   // trip3 (Delif's Cone: effects.js unblocked_once)
+        { const u = o.unblockedOnce; if (u && u.tid === (this.table ? this.table.turnId() : this.turnKey) && u.entry === (o.bfEntries || 0)) { o.unblockedOnce = null; this.queueDelayed(u.src || o, u.text, { effects: u.effects, evt: { unblockedOnceObj: o, obj: o, opp, controller: 'you' } }); } }   // trip3 (Delif's Cone: effects.js unblocked_once)
         this.emit('unblocked', { obj: o, opp });
         // T180: the defending player hears it too, as an opponent's attacker attacking them (read/trigger_attack.js whose 'opp' at
         // 'you': "Whenever one or more creatures an opponent controls attack you and aren't blocked", Coveted Jewel); not a

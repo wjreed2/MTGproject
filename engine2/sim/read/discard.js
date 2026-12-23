@@ -142,6 +142,10 @@ function read(e, a, def, cl) {
   // c5 (Nebuchadnezzar): "Then that player discards all cards with that name revealed this way.": the named cards among those the reveal
   // before it showed (effects.js discardOp 'named_revealed')
   if (/^(?:then )?that player discards all cards with that name revealed this way$/.test(own.trim()) && /\bchoose a card name\. target opponent reveals x cards at random from their hand\b/.test(at)) { rd.form = 'named_revealed'; rd.who = 'that'; return rd; }
+  /* c5c34c (Sirocco): "Target player reveals their hand. For each blue instant card revealed this way, that player discards that card
+     unless they pay 4 life.": card by card, that player pays the life or discards it (effects.js discardOp 'each_revealed_unless') */
+  { const sm = /^for each (white|blue|black|red|green) (instant|sorcery|creature|artifact|enchantment|land) card revealed this way, that player discards that card unless they pay (\d+) life$/.exec(words.trim());
+    if (sm && /^target player reveals their hand\. for each /.test(at)) { rd.form = 'each_revealed_unless'; rd.who = 'that'; rd.colour = ({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' })[sm[1]]; rd.type = sm[2]; rd.life = +sm[3]; if (e.condition && /^unless they pay \d+ life$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; return rd; } }
   // c5 (Oath of Scholars): "that player chooses target player who has more cards in hand than they do and is their opponent. The
   // first player may discard their hand and draw three cards.": the upkeep's player, if such an opponent; the draw is this one's
   // (effects.js discardOp 'oath_hand'; read/draw.js by 'oath')
@@ -244,6 +248,9 @@ function classify(e, rd, w0, at, def, a) {
   // (Cabal Therapist): the data kept the choice in the discard's words and its subject in the reveal before it
   { const m = /^choose a (nonland )?card name, then discards all cards with that name$/.exec(w);
     if (m && who0 === 'target_player' && /\bchoose a (?:nonland )?card name, then target player reveals their hand and discards all cards with that name\b/.test(lc(at))) return set('all_kind', { who: 'target_player', f: m[1] ? { chosenName: true, nonland: true } : { chosenName: true } }); }
+  /* c5c34c (Mind Extraction): "Target player reveals their hand and discards all cards of each of the sacrificed creature's colors.": every
+     card that shares a colour with the creature sacrificed to cast it (effects.js all_kind f.sacColours; a colourless one: none) */
+  if (who0 === 'target_player' && /^target player (?:reveals their hand and )?discards all cards of each of the sacrificed creature's colou?rs$/.test(w) && ((def && def.additional) || []).some(ac => /^(?:as an additional cost to cast this spell, )?sacrifice a creature\.?$/i.test(String(ac.text || '').trim()))) return set('all_kind', { who: 'target_player', f: { sacColours: true } });
   w = w.replace(/^(?:that|target) player reveals their hand,? (?:and )?(?=you (?:may )?choose\b)/, '').replace(/ also (?=discards?\b)/, ' ');
   w = w.replace(/^(?:you )?(?:mill \w+ cards?, )?(?:you )?draw (?:a|\w+) cards? and (?=each opponent|target opponent|target player)/, '');
   w = w.replace(/^(target opponent|target player|each opponent|each player|that player|they) (?:loses? \w+ life|sacrifices? [^,]+?)(?:,| and) (?=discards?\b)/, '$1 ');

@@ -680,7 +680,7 @@ function read(e, a, def, done) {
   if (/^if you search your library this way, shuffle$/.test(s) || /^if you search your library this way, shuffle$/.test(own)) { rd.form = 'shuffle'; rd.ifSearched = true; return rd; }
   // (T326: "Put a card you own from outside the game into your hand" (Mastermind's Acquisition's other mode): a Commander game has
   // no cards outside the game (no sideboard: read/draw.js lesson), so there is never one to get
-  if (/^put an? (?:[a-z]+ )?card you own from outside the game into your hand$/.test(own || s)) { rd.form = 'outside'; return rd; }
+  if (/^(?:you may )?put an? (?:[a-z]+ )?card you own from outside the game into your hand$/.test(own || s)) { rd.form = 'outside'; return rd; }   // (c5c34c Death Wish: "You may put …", the may read/optional.js)
   // e2 (Druid of the Emerald Grove): "search your library for … and reveal them, then roll a d20. 9 or less | Put those cards into
   // your hand, then shuffle. 10-19 | Put one of those cards onto the battlefield tapped and the other into your hand, then shuffle."
   // each result's step does it with the cards the search found (form 'held': ctx.revealed, still in the library); the data's

@@ -236,6 +236,9 @@ function read(e, a, def, cl) {
   // (a copy of the effect has no rdBy and the ability passed with it no effects: the ability's words then)
   if (e.rdBy === 'exile' || e.rdBy === 'reveal') return { key, form: 'by', by: e.rdBy };   // T326 (Abstract Performance: read/exile.js perf_piles)
   if (e.rdBy === 'search_library' || (/^(?:target opponent chooses|(?:and )?the rest into your)\b/.test(own) && OPP_SPLIT.test(lc(a && a.text)))) return { key, form: 'by', by: 'search_library' };
+  /* c5c34c (Deep Spawn): "sacrifice this creature unless you mill two cards": the mill is the branch's unless cost (read/branch.js
+     unlessPick 'mill'; effects.js runList mills it as the payment) */
+  if (/^unless you mill (?:a card|two cards|three cards|four cards)$/.test(own) && (listOf((a && a.effects) || [], []).some(x => x && x.op === 'branch' && x.condition && lc(x.condition.text).trim() === own) || /\bsacrifice (?:this creature|~|it) unless you mill (?:a card|two cards|three cards|four cards)\.?$/.test(lc(a && a.text).trim()))) return { key, form: 'by', by: 'unless' };
   if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {
     const m = assign(a, 'mill', /\bmills?\b|\binto (?:your|their|that player's) graveyard\b/);
     const got = m.get(e);

@@ -1248,6 +1248,9 @@ function read(n) {
   if (r && (r.unread || r.what === 'special') && /\s+as this ability resolves$/i.test(String(n.formula || ''))) {
     let r2 = null; try { r2 = readOf(Object.assign({}, n, { kind: n.kind === 'x' ? 'variable' : n.kind, formula: String(n.formula).replace(/\s+as this ability resolves$/i, '') })); } catch (_) { r2 = null; }
     if (r2 && !r2.unread && r2.what !== 'special') r = r2; }
+  /* c5c34c (Spoils of War): "X is the number of artifact and/or creature cards in an opponent's graveyard as you cast this spell." with
+     {X} in the mana cost: the X paid, which Game#castable fixes to that count (an opponent's graveyard of the caster's choice: the most) */
+  if (n.kind === 'x' && /^the number of (?:artifact|creature|land|enchantment|instant|sorcery)(?: and\/or (?:artifact|creature|land|enchantment|instant|sorcery))? cards in an opponent's graveyard as you cast this spell$/i.test(String(n.formula || '').trim())) r = { what: 'x', from: 'paid', words: String(n.formula) };
   try { Object.defineProperty(n, 'rda', { value: r, enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ }
   return r;
 }

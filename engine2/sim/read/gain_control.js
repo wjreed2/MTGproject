@@ -266,6 +266,9 @@ function readWords0(s0, at, def) {
       if (to === 'least_life' && !m[3]) return null;   // (a tie must say what happens)
       return Object.assign({ form: 'give', to, of: 'self', dur: 'perm', tie: m[3] ? 'choose' : 'none' }, m[2] ? { count: m[2] === 'creatures' ? { type: 'creature' } : { sub: m[2].replace(/s$/, '') } } : {});
     }
+    /* c5c34c (Sokenzan Renegade): "At the beginning of your upkeep, if a player has more cards in hand than each other player, the player
+       who has the most cards in hand gains control of this creature.": the one player with the most (a tie: nobody, as the condition says) */
+    if (new RegExp('^the player who has the most cards in hand gains control of ' + SELF + '$').test(s) && /\bif a player has more cards in hand than each other player\b/.test(lc(at))) return { form: 'give', to: 'most_hand', of: 'self', dur: 'perm', tie: 'none' };
     // T326 (Contested Game Ball): "Whenever you're dealt combat damage, the attacking player gains control of this artifact [and
     // untaps it]": the player whose combat it is (the untap is its own effect)
     if (new RegExp('^the attacking player gains control of ' + SELF + '(?: and untaps it)?\\.?$').test(s)) return { form: 'give', to: 'attacking', of: 'self', dur: 'perm' };
@@ -446,6 +449,9 @@ function read(e, a, def, clause) {
   let s = lc(clause != null ? clause : e.text);
   if (!s && a && (a.kind === 'static' || VERB.test(lc(a.text)))) s = lc(a.text).replace(/^[+\u2212\u2013-]?(?:\d+|x): /, '');   // an effect filed without words: its ability's (t326 Ashiok, Sculptor of Fears: less a loyalty cost)
   const at = lc(a && a.text);
+  /* c5c34c (Scarwood Bandits): "{2}{G}, {T}: Unless an opponent pays {2}, gain control of target artifact for as long as this creature
+     remains on the battlefield.": the tax is the condition's (effects.js runList oppTax: each opponent may pay); the rest is read here */
+  if (/^(?:\{[^:]*: )?unless an opponent pays \{\d+\}, gain control of target artifact for as long as this creature remains on the battlefield\.?$/.test(s.trim()) && e.condition && /^unless an opponent pays \{\d+\}; for as long as this creature remains on the battlefield$/i.test(String(e.condition.text || '').trim())) { s = s.replace(/^(?:\{[^:]*: )?unless an opponent pays \{\d+\}, /, ''); }
   // c5c34c (Shrewd Negotiation): the data's two "Exchange control: …" records of one "Exchange control of target artifact you control and
   // target artifact or creature you don't control.": the first reads the sentence (form 'exchange', both targets), the second is its
   if (/^exchange control: /.test(s.trim()) && a && Array.isArray(a.effects) && /^exchange control of target [a-z ]+ you control and target [a-z ]+ you don'?t control\.?$/.test(at.trim())) {

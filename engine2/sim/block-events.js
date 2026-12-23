@@ -257,6 +257,8 @@ const VERIFIED = new Set([
   'Brothers Yamazaki',
   // c5c34c: Bushido 1 when it blocks (scripts/sim-part-c5-test.js, Takeno's Cavalry rows)
   "Takeno's Cavalry",
+  // c5c34c: Bushido 1 when it blocks and when it becomes blocked (scripts/sim-part-c5-test.js, Sokenzan Renegade row)
+  'Sokenzan Renegade',
 ]);
 
 /** T126: the missing block half of "whenever ~ attacks or blocks" (Sapphire Dragon: the data holds only the attack trigger). A copy

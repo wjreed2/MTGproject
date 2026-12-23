@@ -2159,7 +2159,7 @@ function givePlayerOfEvt(g, ctx, rd) {
   const s = controllerSeat(g, ctx);
   return s === g ? g : s && !s.dead ? s.game : null;
 }
-const GIVE_RULE = new Set(['most_life', 'least_life', 'most_count', 'right']);
+const GIVE_RULE = new Set(['most_life', 'least_life', 'most_count', 'right', 'most_hand']);   // (c5c34c most_hand: Sokenzan Renegade)
 /** P25c: the player a rule picks (read/gain_control.js give, rd.to): the most / lowest life, who controls the most of a kind
  *  (rd.count), the player to your right (the living seat before yours in turn order: play passes to the left, 101.4).
  *  A tie: rd.tie 'choose' (the controller chooses among the tied: pilot.chooseTiedPlayer, human twin), else nobody. */
@@ -2171,7 +2171,7 @@ function givePlayerByRule(g, rd, o) {
     for (let k = 1; k < n; k++) { const h = T.games[(i - k + n) % n]; if (!h.eliminated) return h; }
     return null;
   }
-  const val = h => rd.to === 'most_count'
+  const val = h => rd.to === 'most_hand' ? h.you.hand.length : rd.to === 'most_count'
     ? h.bf.filter(x => x.zone === 'battlefield' && !x.phasedOut && (rd.count.type ? h.isCreature(x) : F.hasSub(h, x, rd.count.sub))).length
     : rd.to === 'least_life' ? -h.you.life : h.you.life;
   const best = Math.max(...live.map(val)), tied = live.filter(h => val(h) === best);
@@ -2687,6 +2687,18 @@ function discardOp(g, e, ctx) {
     if (!h) return false;
     h.discardAll(shown, { src: ctx.src }); g.note(`    ${h.name} discards ${shown.map(o => o.def.name).join(', ')}`); return true;
   }
+  if (rd && rd.form === 'each_revealed_unless') {   // c5c34c (Sirocco, read/discard.js): each revealed card of the kind, life or the card
+    if (ctx.announcing) return false;
+    const T = g.table, shown = (ctx.revealedHand || ctx.revealed || []).filter(o => o && o.zone === 'hand' && o.def && (o.def.colors || []).includes(rd.colour) && o.def.types && o.def.types.has(rd.type));
+    if (!shown.length) { g.note('    no ' + rd.type + ' of that colour revealed'); return false; }
+    let any = false;
+    for (const o of shown) {
+      const h = (T ? T.games : [g]).find(x => x.you.hand.includes(o)); if (!h || h.eliminated) continue;
+      if (h.you.life >= rd.life && h.pilot.chooseUnless && h.pilot.chooseUnless(h, ctx, { life: rd.life, mana: null, discard: 0, text: 'unless they pay ' + rd.life + ' life' })) { h.loseLife(rd.life); g.note(`    ${h.name} pays ${rd.life} life to keep ${o.def.name}`); continue; }
+      h.discardAll([o], { src: ctx.src }); g.note(`    ${h.name} discards ${o.def.name}`); any = true;
+    }
+    return any;
+  }
   if (rd && rd.form === 'oath_hand') {   // c5 (Oath of Scholars, read/discard.js): the upkeep's player may discard their hand and draw three
     if (ctx.announcing) return false;
     const h = oathUpkeeper(g, ctx); if (!h || h.eliminated) return false;
@@ -2833,6 +2845,11 @@ function discardNow(g, e, ctx, rd) {
     }
     let picks = [];
     if (rd.form === 'hand') picks = hand;
+    else if (rd.form === 'all_kind' && rd.f && rd.f.sacColours) {   // c5c34c (Mind Extraction, read/discard.js): the sacrificed creature's colours
+      const so = ctx.sacrificed || (ctx.sacrificedAll || [])[0] || (ctx.src && ctx.src.sacrificedFor) || null, cols = so && so.def ? (so.lkiColors || so.def.colors || []) : [];
+      if (!so) g.skip(cardName(ctx), 'discard: no sacrificed creature on record');
+      picks = hand.filter(o => (o.def.colors || []).some(c => cols.includes(c)));
+    }
     else if (rd.form === 'all_kind') picks = hand.filter(fitsF(rd.f)).filter(o => !rd.dupName || hand.some(x => x !== o && x.def.name === o.def.name));   // (e3e415 Hint of Insanity: rd.dupName)
     else if (rd.form === 'it') { const it = (ctx.last || []).concat(ctx.evt && ctx.evt.obj ? [ctx.evt.obj] : []).find(o => o && o.zone === 'hand' && hand.includes(o)); picks = it ? [it] : []; }
     else if (rd.form === 'rest') {
@@ -5694,7 +5711,7 @@ const OPS = {
     if (rd.who === 'target_own' || rd.who === 'target_any') {
       const ownKey = FIGHT_OWN.get(e) || (FIGHT_OWN.set(e, { op: 'fight_own' }), FIGHT_OWN.get(e));
       const f = rd.ownWords ? { text: rd.ownWords } : null;
-      const pool = () => (rd.who === 'target_any' ? all() : own).filter(o => canAim(o) && !(rd.otherOwn && o === ctx.src) && (!f || F.matches(g, f, o, ctx.src)));   // (T326 otherOwn: "another target …", Tovolar's Packleader)
+      const pool = () => (rd.who === 'target_any' ? all() : own).filter(o => canAim(o) && !(rd.otherOwn && o === ctx.src) && (!f || F.matches(g, f, o, ctx.src)) && (!rd.bothBlocking || o.blocking));   // (c5c34c bothBlocking: Dissension in the Ranks)   // (T326 otherOwn: "another target …", Tovolar's Packleader)
       const ps = chosen(g, ownKey, ctx, () => { const c = pool(); if (!c.length) return []; return g.isHuman && g.pilot.chooseOwnTargets ? (g.pilot.chooseOwnTargets(g, c, 1, { op: 'fight', src: ctx.src }) || []).filter(o => c.includes(o)).slice(0, 1) : c.slice().sort((a, b) => (rd.noShare ? (((b.home || g) === g) - ((a.home || g) === g)) : 0) || pw(b) - pw(a)).slice(0, 1); });   // (T326 noShare, Rivals' Duel: yours first)
       if (ctx.announcing) { if (ctx.picked.has(ownKey)) ctx.announced.add(ownKey); mine = (ctx.picked.get(ownKey) || [])[0] || null; }
       else mine = ctx.announced && ctx.announced.has(ownKey) ? ps[0] || null : ps[0] || null;
@@ -5715,7 +5732,7 @@ const OPS = {
       : rd.vs === 'left_opp' ? g.foreignBf().filter(o => isCr(o) && o.home === leftOpp(g))
       : rd.vs === 'other_yours' ? own.filter(o => o !== ref)
       : rd.vs === 'token' ? all().filter(o => o.isToken)
-      : rd.vs === 'other' ? all().filter(o => o !== ref) : all()).filter(canAim)
+      : rd.vs === 'other' ? all().filter(o => o !== ref && (!rd.bothBlocking || o.blocking)) : all()).filter(canAim)
       .filter(o => !rd.sameMv || (!!ref && (o.def.mv || 0) === (ref.def.mv || 0)))   // T326 batch 11 (Boxing Ring): "with the same mana value"
       .filter(o => !rd.vsSub || F.subsOf(o.home || g, o).includes(rd.vsSub))   // T326 (read/fight.js vsSub, Sawblade Slinger)
       .filter(o => !rd.notSub || !F.subsOf(o.home || g, o).includes(rd.notSub))   // T326 (Ulrich: "target non-Werewolf creature …")
@@ -10159,7 +10176,7 @@ const OPS = {
         const hosts = grantHosts(g, e, ctx, rd);
         if (ctx.announcing) return false;
         if (!hosts.length) return false;
-        for (const o of hosts) { o.unblockedOnce = { tid: g.table ? g.table.turnId() : g.turnKey, entry: o.bfEntries || 0, effects: e.sub || [], text: e.text || '' }; g.note(`    this turn, when ${o.def.name} attacks and isn't blocked: ${String(e.text || '').slice(0, 60)}`); }
+        for (const o of hosts) { o.unblockedOnce = { tid: g.table ? g.table.turnId() : g.turnKey, entry: o.bfEntries || 0, effects: e.sub || [], text: e.text || '', src: rd.srcIsGranter ? ctx.src : null };   /* (c5c34c Delif's Cube srcIsGranter: the trigger's source is the artifact) */ g.note(`    this turn, when ${o.def.name} attacks and isn't blocked: ${String(e.text || '').slice(0, 60)}`); }
         return true;
       }
       case 'ex_landfall': {   // trip3 (Cosima, God of the Voyage: read/grant_ability.js): the card it exiled now hears its controller's lands entering (Game#_emit)
@@ -13641,7 +13658,7 @@ const OPS = {
     if (rd.form === 'no_combat_dmg') {
       if (ctx.announcing) return false;
       if (rd.ifDid && !ctx.prevDid) return false;   // (e3e415 Laccolith Warrior: "If you do")
-      const o = rd.host ? ctx.src && ctx.src.attachedTo : ctx.src;   // (c5 Laccolith Rig: the enchanted creature)
+      const o = rd.host ? ctx.src && ctx.src.attachedTo : (ctx.evt && ctx.evt.unblockedOnceObj) || ctx.src;   // (c5 Laccolith Rig: the enchanted creature; c5c34c Delif's Cube: Game#combat unblockedOnce's creature)
       if (!o || o.zone !== 'battlefield') return false;
       o.noCombatDmg = g.dmgKey(); o.noCombatDmgEoc = !!rd.combat; g.note(`    ${o.def.name} assigns no combat damage this ${rd.combat ? 'combat' : 'turn'}`);
       return true;
@@ -17839,9 +17856,12 @@ function peek(g, e, ctx) {
         const cs = h.you.library.slice(0, Math.max(0, n));
         show(h, cs, 'library'); all.push(...cs);
         if (rd.back === 'any' && cs.length > 1) {          // "then put them back in any order": the looker orders them (401.4)
-          const order = g.pilot.chooseOrder ? g.pilot.chooseOrder(g, cs, 'library_top') || cs : cs;
+          /* c5c34c (Tahngarth's Glare, read/reveal.js orderBy 'that'): the player whose library was looked at before orders yours */
+          const lk = rd.orderBy === 'that' && ctx.topSeat && !ctx.topSeat.eliminated ? ctx.topSeat : g;
+          const order = lk.pilot.chooseOrder ? lk.pilot.chooseOrder(lk, cs, 'library_top') || cs : cs;
           const L = h.you.library; L.splice(0, cs.length, ...[...new Set(order)].filter(o => cs.includes(o)).concat(cs.filter(o => !order.includes(o))));
         }
+        if (h !== g) ctx.topSeat = h;
         if (rd.mayShuffle === true && h === g && g.pilot.chooseMay && g.pilot.chooseMay(g, { src: ctx.src }, 'shuffle your library')) g.shuffle(g.you.library);
         // P45b: "You may have that player shuffle" (Portent): you decide, that player's library is shuffled
         if (rd.mayShuffle === 'that' && h !== g && g.pilot.chooseMay && g.pilot.chooseMay(g, { src: ctx.src }, 'have ' + h.name + ' shuffle their library')) h.shuffle(h.you.library);
@@ -19635,7 +19655,10 @@ function gyReturn(g, e, ctx) {
       // T313 (Heart-Shaped Herb): "You may sacrifice a creature. If you do, return that card …": the card the sacrifice just before put
       // into a graveyard (a borrowed creature's own card, in its owner's graveyard)
       const sacd = !ctx.chosen && !rd.evtOnly /* T326 (Pitchstone Wall) */ && ctx.prevEff && ctx.prevEff.op === 'sacrifice_forced' && (ctx.sacrificedAll || []).length ? ctx.sacrificedAll.map(o => (o.zone === 'gone' && o.ownerCard ? o.ownerCard.card : o)) : null;
-      let its = ctx.chosen ? [ctx.chosen] : sacd ? sacd : ctx.evt && ctx.evt.obj && ctx.evt.obj.zone !== 'gone' ? [ctx.evt.obj] : ctx.evt && ctx.evt.obj && ctx.evt.obj.ownerCard ? [ctx.evt.obj.ownerCard.card] : rd.form === 'chosen' ? [] : (ctx.discarded || []).length && !ctx.milled ? ctx.discarded.slice() : lp && lp.zone === 'graveyard' ? [lp] : [].concat(ctx.milled || ctx.last || []);
+      /* c5c34c (Krovikan Vampire): "if a creature dealt damage by this creature this turn died, put that card onto the battlefield under
+         your control": each such card still in a graveyard (Game#victimsDied) */
+      const kvV = rd.condWords === 'a creature dealt damage by this creature this turn died' && ctx.src ? g.victimsDied(ctx.src) : null;
+      let its = kvV ? kvV : ctx.chosen ? [ctx.chosen] : sacd ? sacd : ctx.evt && ctx.evt.obj && ctx.evt.obj.zone !== 'gone' ? [ctx.evt.obj] : ctx.evt && ctx.evt.obj && ctx.evt.obj.ownerCard ? [ctx.evt.obj.ownerCard.card] : rd.form === 'chosen' ? [] : (ctx.discarded || []).length && !ctx.milled ? ctx.discarded.slice() : lp && lp.zone === 'graveyard' ? [lp] : [].concat(ctx.milled || ctx.last || []);
       // T326 (Hans Eriksson, Lurking Predators): "reveal the top card of your library. If it's a creature card, put it onto the
       // battlefield" (zone_from library): the card revealed, still on top of the library, not the event's
       const fromLib = e.zone_from === 'library' && !ctx.chosen;
@@ -23385,6 +23408,13 @@ function runList0(g, list, ctx) {
       }
       if (!opp && rtIt && rtIt.g === g) { g.note(`    ${cardName(ctx)}: the spell is mine; I don't pay to stop it`); }   // c5c34c (Divert aimed at my own spell: its controller is me)
       else if (!opp && e.op === 'choose' && !rtIt && (e.rd ? e.rd.form === 'retarget' : /^change the targets? of\b/i.test(String(e.text || '')))) { g.note(`    ${cardName(ctx)}: no spell to change the target of`); ctx.prevDid = false; continue; }   // c5c34c (Divert with nothing aimed)
+      /* c5c34c (Scarwood Bandits): "Unless an opponent pays {2}, …" with no opponent of its own: each opponent in turn order may pay
+         (the first who does stops it), as any_pay */
+      else if (!opp && tax.n != null && /^unless an opponent pays\b/i.test(String((e.condition && e.condition.text) || '').trim())) {
+        let paid = false; for (const o of g.livingOpps()) if (g.oppPays(o, tax.n, { kind: 'other', src: ctx.src, effect: e, by: g })) { paid = true; break; }
+        if (paid) { ctx.prevDid = false; continue; }
+        break taxBlk;
+      }
       else if (!opp) { g.skip(cardName(ctx), 'opponent may pay to stop this, but no opponent is involved here'); ctx.prevDid = false; continue; }
       if (opp) {   // (c5c34c: none when the spell retargeted is my own: below, nothing is paid)
       if (tax.per && opp.game) tax.n = tax.per === 'hand' ? opp.game.you.hand.length : opp.game.bf.filter(o => o.def.types.has(tax.per)).length;   // (read/branch.js opp_tax: counted on the paying player's side)
@@ -23635,6 +23665,11 @@ function runList0(g, list, ctx) {
           const o = ctx.src, has = !!(o && o.zone === 'battlefield' && ((o.counters || {})[up.kind] || 0) >= up.n);
           const yes = has && (g.pilot.chooseUnless ? !!g.pilot.chooseUnless(g, ctx, { pick: up, cands: [o], text: e.condition.text }) : true);
           if (yes) { o.counters = Object.assign({}, o.counters); o.counters[up.kind] -= up.n; g.note(`    removes ${up.n} ${up.kind} counter${up.n > 1 ? 's' : ''} from ${o.def.name}`); g.dirty(); ctx.prevDid = false; continue; }
+        }
+        if (up.act === 'mill') {   // c5c34c (Deep Spawn, read/branch.js unlessPick): mill that many, only with that many in the library (701.13b)
+          const has = g.you.library.length >= up.n;
+          const yes = has && (g.pilot.chooseUnless ? !!g.pilot.chooseUnless(g, ctx, { text: e.condition.text }) : true);
+          if (yes) { g.note(`    mills ${up.n}`); g.mill(up.n); g.dirty(); ctx.prevDid = false; continue; }
         }
         const fits = o => (!up.type || (up.type === 'permanent' ? true : up.type === 'creature' ? (o.zone === 'battlefield' ? g.isCreature(o) : o.def.types.has('creature')) : up.type === 'land' ? o.def.isLand : o.def.types.has(up.type)))
           && (!up.sub || (o.zone === 'battlefield' ? F.hasSub(g, o, up.sub) : (o.def.subLc || []).includes(up.sub)))

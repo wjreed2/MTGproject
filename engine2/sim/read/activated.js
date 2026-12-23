@@ -500,6 +500,9 @@ function readWith(a, line, selfName) {
   { const om = /^only your opponents may activate this ability( and only as a sorcery)?\.?$/i.exec(other);
     if (om && /\bonly your opponents may activate this ability\b/i.test(String(line || a.text || ''))) other = ''; }
   const nm = String(selfName || '').toLowerCase(), first = nm.split(',')[0].trim();
+  /* c5c34c (Urborg Panther): "Sacrifice a creature named Feral Shadow, a creature named Breathstealer, and this creature" whole in the words
+     and in the data's sacrifice: read once, from the sacrifice (the FIX5 pieces below: namedOther, sac_self) */
+  if (other && c.sacrifice && c.sacrifice.text && other.toLowerCase().trim().replace(/\.$/, '') === 'sacrifice ' + String(c.sacrifice.text).toLowerCase().trim().replace(/\.$/, '') && /,/.test(String(c.sacrifice.text))) other = '';
   if (other) {
     rd.elsewhere = elsewhereOf(a, other);
     if (!rd.elsewhere) {
