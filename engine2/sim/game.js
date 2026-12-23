@@ -10603,6 +10603,7 @@ class Game {
   activatable(obj, rec) {
     const a = rec.a; let c = a.cost || {};
     const rd = RA.read(a, obj.def);
+    if ((rd.parts || []).some(p => p.k === 'lock_only')) return null;   // t326 (Damping Engine): Game#mostPermsSac
     // T158 (602.2): another player's permanent: only an ability any player may activate (read/any_activate.js; the activating
     // player pays and controls it); "but only during their draw step": the activating player's own draw step.
     const anyAct = RAA.of(a, obj.def);
