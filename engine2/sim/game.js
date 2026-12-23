@@ -826,6 +826,7 @@ class Game {
     if ((['flanking', 'bushido', 'rampage'].some(k => d.keywords.has(k) && !(k === 'rampage' && RKW.kw(d, 'rampage')))) && !BE.VERIFIED.has(d.frontName || d.name) && !BE.VERIFIED.has(name))
       this.skip(name, 'blocks / becomes blocked: not yet verified by a kernel scenario');
     for (const rec of d.statics) {
+      if (require('./read/draft').isRule(rec.a)) continue;   // e3e415 (Archdemon of Paliano, Cogwork Librarian, …): a draft paragraph (read/draft.js; CR 905)
       for (const e of rec.a.effects || []) {
         // P24: a granted ability is read once (read/grant_ability.js): given where its fields say, or logged.
         if (e.op === 'grant_ability') {

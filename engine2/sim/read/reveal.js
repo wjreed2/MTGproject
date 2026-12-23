@@ -56,7 +56,10 @@ const CLASH = /^(?:clash with an opponent(?:[:.] .*)?|each clashing player revea
 
 function read(e, a, def, cl) {
   if (!e || (e.op !== 'reveal' && e.op !== 'look_at')) return null;
-  { const ga = require('./clauses').grantedAbility(e, a); if (ga) { a = ga; cl = undefined; } }   // T326 (Duelist's Flame): a granted quoted ability's own
+  { const ga = require('./clauses').grantedAbility(e, a); if (ga) { a = ga; cl = undefined; } }
+  // e3e415 (Cogwork Spy, Whispergear Sneak, Spire Phantasm, Smuggler Captain, Volatile Chimera, …): a draft paragraph (read/draft.js;
+  // CR 905): nothing in a game (a static, never run)
+  if (require('./draft').isRule(a)) { e.rd = { key: 'by:draft', form: 'by', by: 'draft' }; return e.rd; }   // T326 (Duelist's Flame): a granted quoted ability's own
   if (e.rdBy && e.rdBy !== 'reveal' && e.rd && e.rd.form === 'by') return e.rd;
   if (e.rdBy === 'reveal' && e.rd && e.rd.key === 'by:reveal') return e.rd;   // trip3 (Hostile Negotiations): a reveal step another reveal's reading claimed (claim below)   // T222: another reader's effect does this clause (read/repeat_for_each.js removed_ctl_reveal)
   // T326 (Aladdin's Lamp: read/branch.js next_draw_dig): the look is Game#draw's, in the replaced draw

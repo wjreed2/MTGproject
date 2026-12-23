@@ -32,6 +32,11 @@ function interpretText(text) {
   const eat = (re, fn) => { if (re.test(rest)) { rest = rest.replace(re, ' '); if (fn) preds.push(fn); return true; } return false; };
   // e3 (Frantic Inventory): "cards named Frantic Inventory [in your graveyard]": that exact name (a split card by either half)
   { const nm = /^(?:cards? )?named ([a-z0-9][a-z0-9 ,'-]*?)$/.exec(rest.trim()); if (nm && !/\b(?:the chosen|that|a card)\b/.test(nm[1]) && !/,? (?:and|or) /.test(nm[1])) { const want = nm[1].trim(); rest = ' '; preds.push((g, o) => !!(o && o.def) && lc(o.def.name).split(' // ').concat(lc(o.def.name)).includes(want)); } }
+  // e3e415 (Regicide, Paliano Vanguard, Smuggler Captain, Aether Searcher; Custodi Peacekeeper): what a draft paragraph noted
+  // (read/draft.js; CR 905): the sim drafts nothing, so no colour, type or name was noted (no card matches) and the highest number
+  // noted is 0 (as quantity's "the highest number you noted for cards named …")
+  eat(/\s*(?:that'?s one or more of the colou?rs chosen as you drafted cards named|of a type you noted for cards named|with a name (?:you noted for|noted as you drafted) cards named) [a-z0-9 ,'~-]+$/g, () => false);
+  eat(/\s*(?:with )?power less than or equal to the highest number you noted for cards named [a-z0-9 ,'~-]+$/g, (g, o) => o.zone === 'battlefield' && (o.home || g).chars(o).power <= 0);
   // trip3 (Chorale of the Void): "target creature card from defending player's graveyard": a card in the graveyard of the player
   // the source (or the creature it is on) attacks (defendingGame)
   eat(/\bfrom defending player'?s graveyard\b/g, (g, o, src, ref) => { const d = defendingGame(g, src, ref); return !!d && d !== 'many' && o.zone === 'graveyard' && (o.owner || o.home || g) === d; });
@@ -1376,7 +1381,7 @@ function quantity(g, n, ctx, dflt) {
     if (rm) { const s = ctx && ctx.src; return s && s.def && s.def.repeatPay ? +rm[1] + +rm[2] * (s.repeatPaid || 0) : null; } }
   // e3 (Lurking Automaton: "where X is the highest number you noted for cards named Lurking Automaton"): numbers noted in a draft
   // (CR 905); a game has none, so 0
-  if (n && (n.kind === 'x' || n.kind === 'variable') && /^the highest number you noted for cards named [a-z ,'-]+$/i.test(String(n.formula || '').trim())) return 0;
+  if (n && (n.kind === 'x' || n.kind === 'variable') && /^(?:the highest number you noted for|the number of cards you removed from the draft with) cards named [a-z ,'-]+$/i.test(String(n.formula || '').trim())) return 0;   // (e3e415 Cogwork Grinder: none removed)
   // t326 (Burden of Greed; read/amount.js readOf): a count "controlled by the target player" is "for each [tapped] <type> they control"
   if (n && n.kind === 'count' && n.of && Array.isArray(n.of.types) && n.of.types.length === 1 && !n.of.zone && /^controlled by the target player$/i.test(String(n.of.text || '').trim())) n = { kind: 'variable', formula: 'for each ' + (n.of.tapped ? 'tapped ' : '') + String(n.of.types[0]).toLowerCase() + ' they control' };
   const rda = n && typeof n === 'object' && n.kind !== 'fixed' && n.kind !== 'destroyed_way' ? require('./read/amount').read(n) : null;
@@ -2857,6 +2862,7 @@ function evalRd(g, rd, ctx, src) {
     // printed types, not on what this effect makes it (else it would switch itself off)
     case 'xw_share': { if (!src) return undefined; const xs = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === src)); if (!xs.length) return false; return ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'].some(t => xs.every(o => o.def.types.has(t))); }   // e3 (All Good Things...)
     case 'not_sac': { const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !o.def) return undefined; return o.sacMove !== o.moves; }   // e3 (Urza's Miter; Game#sacrifice)
+    case 'draft_noted': return false;   // e3e415 (Spire Phantasm, Animus of Predation): nothing is drafted in a game (read/draft.js)
     case 'blk_col': { if (!src || !src.blkWith || src.blkWith.key !== (g.table ? g.table.turnId() : g.turnKey)) return false; return [...src.blkWith.set].some(x => (((x.zone === 'battlefield' ? (x.home || g).chars(x).colors : null) || x.def.colors || [])).includes(rd.colour)); }   // e3 (Sea Troll)
     case 'self_atk_sac': { const h = (src && src.home) || g; const can = h.bf.filter(o => !o.phasedOut && (o.home || h) === h && hasSub(h, o, rd.sub)).length >= rd.n; return rd.pos ? can : !can; }   // c5c34c (Leviathan): the restriction holds while the cost can't be paid
     case 'host_noncr': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; const d0 = h.shape ? h.shape.def0 : h.def; return !(d0.types && d0.types.has && d0.types.has('creature')); }
