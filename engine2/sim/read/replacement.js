@@ -321,7 +321,8 @@ function read(rec, def) {
   const a = rec && rec.a;
   if (!a) return { form: 'unread', unread: '(no ability)' };
   const key = lc(a.text).length + '|' + ((def && def.name) || '');
-  if (require('./draft').isRule(a)) return { form: 'by', by: 'draft', cls: { kind: 'read_elsewhere' } };   // e3e415 (Agent of Acquisitions: "Instead of drafting a card from a booster pack, …"): a draft rule (read/draft.js), nothing in a game
+  if (require('./draft').isRule(a)) return { form: 'by', by: 'draft', cls: { kind: 'read_elsewhere' } };
+  if ((a.effects || []).some(x => x && x.op === 'skip_step' && (r => r && r.form === 'static' && r.may)(require('./skip_step').read(x, a, def)))) return { form: 'by', by: 'skip_step', cls: { kind: 'read_elsewhere' } };   // e3e415 (Fasting): Game#skipsStep (def.skipStatic may)   // e3e415 (Agent of Acquisitions: "Instead of drafting a card from a booster pack, …"): a draft rule (read/draft.js), nothing in a game
   if (def && def.isPermanent && COUNTER_EXILE.test(lc(a.text).trim().replace(/\s+/g, ' '))) return { form: 'counter_exile_play', cls: { kind: 'read_elsewhere' } };   // T326 (Guile): Table#counter counterExilePlay
   if (def && def.isPermanent === false && GATHER.test(lc(a.text).trim().replace(/\s+/g, ' '))) return { form: 'enter_gather_turn', cls: { kind: 'read_elsewhere' } };   // T326 (Gather Specimens): Game#cast enterGatherTurn
   if (def && def.isPermanent === false && DONT_BLINK.test(lc(a.text).trim().replace(/\s+/g, ' '))) return { form: 'enter_shuffle_turn', cls: { kind: 'read_elsewhere' } };   // T326 (Don't Blink): Game#cast enterShuffleTurn
@@ -459,6 +460,10 @@ function one(rec, def) {
     const n = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 }[m[1]] || +m[1];
     if (n > 0) return { form: 'gy', gy: { what: 'self', from: 'battlefield', to: 'exile', counter: m[2], counterN: n, dies: true }, cls: { kind: 'read_elsewhere' } };
   }
+  // c5c34c (Firestorm Phoenix): "If ~ would die, return it to its owner's hand instead. Until that player's next turn, that player plays
+  // with that card revealed in their hand and can't play it.": that card is banned until its owner's next turn (Game#move playLock,
+  // Table castBans obj); the reveal is information only (read/reveal.js card_revealed)
+  if (/^if ~ would die, return it to its owner'?s hand instead\. until that player'?s next turn, that player plays with that card revealed in their hand and can'?t play it$/.test(t)) return { form: 'gy', gy: { what: 'self', from: 'battlefield', to: 'hand', playLock: true }, cls: { kind: 'read_elsewhere' } };
   // T221: the same rider on the permanent itself: "If ~ would be put into a graveyard from the battlefield, instead exile it and take
   // an extra turn after this one" (Ugin's Nexus; 614.1a, done by its controller as the replacement)
   if ((m = /^if ~ would (?:die|be put into a graveyard from the battlefield), instead exile it and (create [^.]+|you gain \w+ life|take an extra turn after this one)$/.exec(t))) {

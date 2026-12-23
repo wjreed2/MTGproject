@@ -115,6 +115,7 @@ function readFrom(s) {
   if ((m = /^(up to one )?target (.+?)$/.exec(s))) { const tw = tgtWords(m[2]); if (tw && (tw.noun === 'creature' || tw.noun === 'permanent')) return Object.assign({ target: true, what: tw.noun, adj: tw.adj }, m[1] ? { upTo: true } : {}); return undefined; }
   if (s === 'that creature') return { that: true };
   if (s === 'that creature and each creature blocking it') return { that: true, andBlockers: true };   // c5c34c (Feint): one shield more per creature blocking it (effects.js)
+  if (s === 'it and each creature it is blocking') return { that: true, andBlocked: true };   // c5c34c (Sewers of Estark): one shield more per attacker it blocks (effects.js)
   if (s === 'creature of your choice') return { chosen: true, creature: true };
   if ((m = /^creature of your choice with (shadow|flying|horsemanship)$/.exec(s))) return { chosen: true, creature: true, kw: m[1] };   // c5c34c (Circle of Protection: Shadow): chosen among those with it (effects.js fitsS, prevent.js f.kw)
   if (s === 'unblocked creature of your choice') return { chosen: true, creature: true, unblocked: true };   // e2 (Forcefield): chosen among the unblocked attackers (effects.js fitsS)
@@ -405,6 +406,9 @@ function readSentence(s0, rest) {
   // source and a creature recipient that share a colour, as the damage is dealt (prevent.js from.shareColour)
   if (/^prevent all damage that would be dealt to a creature by another creature if they share a colou?r$/.test(s)) { out.to = { k: 'group', types: ['creature'] }; out.from = { creature: true, shareColour: true, notSelf: true }; return out; }
   if (/^prevent all combat damage that would be dealt except combat damage that would be dealt by enchanted creatures and enchantment creatures$/.test(s)) { out.combat = true; out.from = { notEnchCr: true }; return restThen(); }
+  // c5c34c (Sewers of Estark): "[if it's blocking, ]prevent all combat damage that would be dealt this combat by it and each creature it's
+  // blocking": the turn's shield on the target and each attacker it blocks (the condition is the branch's)
+  if ((m = /^(?:if it'?s blocking, )?(prevent all combat damage that would be dealt) this combat by it and each creature it'?s blocking$/.exec(s))) { out.dur = 'turn'; s = m[1] + ' by it and each creature it is blocking'; }
   if ((m = /^prevent all (combat |noncombat )?damage that would be dealt(?: (to and dealt by|to|by) (.+?))?(?: by (.+))?$/.exec(s))) {
     out.combat = comb(m[1]);
     if (m[2] === 'to and dealt by') { out.both = true; if (!setTo(m[3])) return fail(); }

@@ -334,6 +334,9 @@ function classify(e, rd, w0, at, a, def) {
   // existed), every other nonland permanent with its mana value
   if (f.all && f.other && /^nonland permanent with the same mana value as that permanent$/.test(lc(f.text)) && /^(?:return target nonland permanent )?(?:and )?each other nonland permanent with the same mana value as that permanent to their owners'? hands$/.test(w))
     return set('same_mv', { targets: false });
+  // c5c34c (Drake Familiar): "sacrifice it unless you return an enchantment to its owner's hand": the payment of the branch's "unless"
+  // (effects.js runList, read/branch.js unlessPick anyCtl), not a step of its own
+  if (/^return an? (enchantment|artifact|creature|land) to its owner'?s hand$/.test(w) && ((a && a.effects) || []).some(x => x && x.op === 'branch' && x.condition && lc(x.condition.text).trim() === 'unless you ' + w)) return set('by', { by: 'unless' });
   // T217: "Return all permanents of the color of your choice to their owners' hands" (Wash Out): the color is chosen as it
   // resolves (effects.js bounce rd.colorChoice)
   if (f.all && /^of the colou?r of your choice$/.test(lc(f.text)) && /^return all permanents of the colou?r of your choice to their owners'? hands$/.test(w) && (f.types || ['permanent']).join() === 'permanent' && !f.controller)

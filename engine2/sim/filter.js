@@ -37,6 +37,9 @@ function interpretText(text) {
   // noted is 0 (as quantity's "the highest number you noted for cards named …")
   eat(/\s*(?:that'?s one or more of the colou?rs chosen as you drafted cards named|of a type you noted for cards named|with a name (?:you noted for|noted as you drafted) cards named) [a-z0-9 ,'~-]+$/g, () => false);
   eat(/\s*(?:with )?power less than or equal to the highest number you noted for cards named [a-z0-9 ,'~-]+$/g, (g, o) => o.zone === 'battlefield' && (o.home || g).chars(o).power <= 0);
+  // e3e415 (Brine Hag: "When this creature dies, change the base power and toughness of all creatures that dealt damage to it this turn"):
+  // the sources Game#noteDamage kept on the source (src.hurtBy) this turn, as it last existed
+  eat(/\s*that dealt damage to it this turn$/g, (g, o, src) => !!src && src.hurtKey === g.dmgKey() && (src.hurtBy || []).some(h => h.src === o));
   // trip3 (Chorale of the Void): "target creature card from defending player's graveyard": a card in the graveyard of the player
   // the source (or the creature it is on) attacks (defendingGame)
   eat(/\bfrom defending player'?s graveyard\b/g, (g, o, src, ref) => { const d = defendingGame(g, src, ref); return !!d && d !== 'many' && o.zone === 'graveyard' && (o.owner || o.home || g) === d; });
@@ -190,6 +193,8 @@ function interpretText(text) {
     // blocked or was blocked this turn" (Heat Stroke): the block pairs Game#dispatchBlocks keeps on each creature (o.blkWith)
     const paired = (g, o) => (o.blkWith && o.blkWith.key === turnOf(g) ? [...o.blkWith.set] : []);
     const inCombat = (g, o) => !!o.attacking || (!!o.blocking && !!g.table && !!g.table.active && o.blocking === g.table.active.turnKey && !!g.table.active.combat);
+    // c5c34c (Joven's Ferrets): "creatures that blocked this creature this turn": paired with the source this turn, not an attacker
+    eat(/\b(?:that |which )?blocked (?:this creature|~) this turn$/g, (g, o, src) => !!src && !o.attacking && paired(g, o).includes(src));
     { const bm = /\b(?:that |which )?(blocking or (?:being )?blocked by|blocked or (?:was|were) blocked by) (this creature|it|~|a legendary creature|[a-z][a-z' ,-]*?)( this turn)?$/.exec(rest);
       if (bm) { const now = /^blocking/.test(bm[1]), who = bm[2];
         eat(/\b(?:that |which )?(?:blocking or (?:being )?blocked by|blocked or (?:was|were) blocked by) (?:this creature|it|~|a legendary creature|[a-z][a-z' ,-]*?)(?: this turn)?$/g, (g, o, src) => {
@@ -263,6 +268,8 @@ function interpretText(text) {
   // "creature with toxic / shadow / …": it has that keyword (layers, counters and granted abilities included); each "with"
   // its own keyword. The event's object that has left the battlefield is read as it last was there (603.10: "whenever a
   // creature with flying dies" sees flying it had been granted).
+  // c5c34c (Thraben Exorcism): "target Spirit, creature with disturb, or enchantment": any one of the three (a union, the whole text)
+  if (/^\s*spirit, creature with disturb, or enchantment\s*$/.test(rest)) { rest = ' '; preds.push((g, o) => { const h = o.home || g; return (o.zone === 'battlefield' ? hasSub(h, o, 'spirit') : (o.def.subLc || []).includes('spirit')) || (h.isCreature(o) && !!(o.def.keywords && o.def.keywords.has && o.def.keywords.has('disturb'))) || (h.chars(o).types || o.def.types).has('enchantment'); }); }
   { const KW2 = '(flying|haste|trample|menace|reach|vigilance|defender|lifelink|deathtouch|first strike|double strike|flash|infect|wither|toxic|shadow|hexproof|indestructible|skulk|fear|intimidate|horsemanship|flanking|ward|prowess|persist|undying|unleash|exalted|modular|islandwalk|swampwalk|mountainwalk|forestwalk|plainswalk)';   // P13c: landwalk (702.14)
     const re = new RegExp('\\bwith ' + KW2 + '\\b', 'g');
     let m;
@@ -1382,6 +1389,8 @@ function devotionOf(g, colors) {
   return bf.reduce((k, o) => k + ((o.def.cost && o.def.cost.pips) || []).filter(p => colors.some(c => p.includes(c))).length, 0) + bf.reduce((k, o) => k + (o.neutered ? 0 : devPlusOf(o.def)), 0);
 }
 function quantity(g, n, ctx, dflt) {
+  // e3e415 (Nimbus Champion: "the number of Warriors your team controls"): no teams at a Commander table, so your team is you (810; read/amount.js)
+  if (n && n.kind === 'variable' && /\byour team controls?\b/i.test(String(n.formula || ''))) n = Object.assign({}, n, { formula: String(n.formula).replace(/\byour team controls?\b/gi, 'you control') });
   // e3 (Chaos Harlequin: "Exile the top card of your library", the data's amount the card's words): one card
   if (n && n.kind === 'variable' && /^the top card of (?:your|their|that player'?s|its owner'?s) library$/i.test(String(n.formula || '').trim())) return 1;
   // e3 (Taste of Paradise: "3 life plus an additional 3 life for each additional {1}{G} you paid"): the times the spell's repeatable
@@ -2882,6 +2891,13 @@ function evalRd(g, rd, ctx, src) {
     // printed types, not on what this effect makes it (else it would switch itself off)
     case 'xw_share': { if (!src) return undefined; const xs = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === src)); if (!xs.length) return false; return ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'].some(t => xs.every(o => o.def.types.has(t))); }   // e3 (All Good Things...)
     case 'not_sac': { const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !o.def) return undefined; return o.sacMove !== o.moves; }   // e3 (Urza's Miter; Game#sacrifice)
+    case 'all_share_col': {   // e3e415 (Common Cause): the creatures "<[non]type> creatures get …" names, on every battlefield, share a colour
+      const ab = src && ((src.def && src.def.abilities) || []).find(x => x && /\bas long as they all share a colou?r\b/i.test(String(x.text || '')));
+      const sm = ab && /^(?:(non)?([a-z]+) )?creatures get\b/i.exec(String(ab.text || '').trim()); if (!sm) return undefined;
+      const all = (g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(o => !o.phasedOut && h.isCreature(o) && (!sm[2] || (sm[1] ? !(h.chars(o).types || o.def.types).has(sm[2].toLowerCase()) : (h.chars(o).types || o.def.types).has(sm[2].toLowerCase())))).map(o => colsOf(h, o)));
+      return all.length > 0 && ['W', 'U', 'B', 'R', 'G'].some(c => all.every(cs => cs.includes(c)));
+    }
+    case 'atk_last': { if (!src) return undefined; const h = src.home || g, T = g.table; const last = (h.turnSeq || 0) - (!T || T.active === h ? 1 : 0); return last > 0 && (src.attackSeqs || []).includes(last); }   // e3e415 (Goblin Rock Sled; as "attacked during their controller's last turn")
     case 'draft_noted': return false;   // e3e415 (Spire Phantasm, Animus of Predation): nothing is drafted in a game (read/draft.js)
     case 'blk_col': { if (!src || !src.blkWith || src.blkWith.key !== (g.table ? g.table.turnId() : g.turnKey)) return false; return [...src.blkWith.set].some(x => (((x.zone === 'battlefield' ? (x.home || g).chars(x).colors : null) || x.def.colors || [])).includes(rd.colour)); }   // e3 (Sea Troll)
     case 'self_atk_sac': { const h = (src && src.home) || g; const can = h.bf.filter(o => !o.phasedOut && (o.home || h) === h && hasSub(h, o, rd.sub)).length >= rd.n; return rd.pos ? can : !can; }   // c5c34c (Leviathan): the restriction holds while the cost can't be paid
@@ -3295,6 +3311,7 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'cast_way': return !!(ctx && ctx.castWayDid) && (!rd.type || (ctx.castWayObjs || []).some(o => o.def.types.has(rd.type)));   // (T326: "a creature spell": ctx.castWayObjs)   // T301: "If you cast a spell this way" after a cast-now (read/play_from_zone.js castWayBranch)
     case 'did': if (rd.who === 'they' && ctx && ctx.taxPaid !== undefined) return rd.neg ? !ctx.taxPaid : !!ctx.taxPaid;   // (c5c34c: after an opponent's "unless … pays": they paid it)
+      if (rd.who === 'pay') return rd.neg ? !(ctx && ctx.unlessPaid) : !!(ctx && ctx.unlessPaid);   // c5c34c (Cyclone: "If you pay", effects.js runList ctx.unlessPaid)
       // e3 (Worldheart Phoenix: "You may cast this card from your graveyard by paying {W}{U}{B}{R}{G} …. If you do, it enters with two
       // +1/+1 counters on it."): as it enters, whether this spell was cast that way (Game#castable mode 'gyextra')
       if (ctx && ctx.entering && ctx.prevDid === undefined && ctx.src && ctx.src.def && ctx.src.def.castSelfMana) { const did = ctx.src.castMode === 'gyextra' && ctx.src.enterFrom === 'stack'; return rd.neg ? !did : did; }
@@ -3923,6 +3940,7 @@ function evalRd(g, rd, ctx, src) {
       if (!it || it.zone !== 'battlefield' || s.zone !== 'battlefield') return false;
       const a = (it.home || g).chars(it).power, b = (s.home || g).chars(s).power; return rd.cmp === '>' ? a > b : a < b; }
     case 'def_pcounter': { const o = src && (src.attachedTo || src); if (!o || o.zone !== 'battlefield' || !o.attacking || !o.defending || !o.defending.game) return false; return playerCounters(o.defending.game, rd.kind) > 0; }   // c5c34c (Nightkin Ambusher)
+    case 'revealed_name_gy': { const o = ((ctx && ctx.revealed) || []).find(x => x && x.def); if (!o) return false; const h = (src && src.home) || g; return h.you.graveyard.some(c => c !== o && c.def && c.def.name === o.def.name); }   // c5c34c (Candles of Leng: read/branch.js)
     case 'atk_alone': { const o = src && (src.attachedTo || src); if (!o || o.zone !== 'battlefield') return false; const h = o.home || g, c = h.combat; return !!c && !!o.attacking && (c.declared || c.attackers).length === 1 && (c.declared || c.attackers)[0] === o; }   // c5c34c (Gutter Skulker: read/branch.js)
     case 'act_timing': return true;   // T211: words another reading enforces (activation timing: Game#activatable; crew bonus: Game#crewPower)
     case 'opp_poison': { const r = g.livingOpps().some(p => (p.poison || 0) >= rd.n); return rd.neg ? !r : r; }   // P53b corrupted

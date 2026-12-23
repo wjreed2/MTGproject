@@ -139,6 +139,8 @@ const READ = [
   [/^if an opponent controls an? multicolou?red permanent$/, () => ({ k: 'opp_multi' })],
   // c5c34c (Security Bypass): "as long as enchanted creature is attacking alone" (filter.js atk_alone: the creature it is attached to)
   [/^as long as (?:enchanted|equipped) creature is attacking alone$/, () => ({ k: 'atk_alone' })],
+  [/^if it'?s (not )?attacking$/, m => ({ k: 'state', what: 'attacking', neg: !!m[1] })],   // c5c34c (Sewers of Estark: the target, ahead of the FLOW words)
+  [/^if it has the same name as a card in your graveyard$/, () => ({ k: 'revealed_name_gy' })],   // c5c34c (Candles of Leng: the card just revealed, filter.js)
   // c5c34c (Nightkin Ambusher): "as long as defending player has a rad counter" (filter.js def_pcounter: the player this creature attacks)
   [/^as long as defending player has an? (rad|poison) counters?$/, m => ({ k: 'def_pcounter', kind: m[1] })],
   // t326 (Anoint with Affliction): "Corrupted — Exile that creature instead if its controller has three or more poison counters": the
@@ -323,6 +325,7 @@ const READ = [
   [/^(if|when) (you do|a player does|they do|that player does|an opponent does)\b/, m => ({ k: 'did', when: m[1] === 'when', who: m[2].split(' ')[0] })],
   // K5: "If the player does / doesn't / can't" (Apathy, Web of Inertia, Woebringer Demon): the player the step before named
   [/^if the player does$/, () => ({ k: 'did', when: false, who: 'that' })],
+  [/^if you pay$/, () => ({ k: 'did', when: false, who: 'pay' })],   // c5c34c (Cyclone): the "unless you pay" before it was paid (effects.js runList ctx.unlessPaid)
   [/^if (?:this creature|~) deals damage to you this way$/, () => ({ k: 'did', when: false, who: 'you' })],   // c5c34c (Minion of Leshrac: the damage step before it, not paid off by its "unless")
   // T326: "When it connives this way" (Obscura Interceptor): the reflexive trigger of the connive before it (603.12), as "when you do"
   [/^when (?:it|~|this creature|that creature) connives this way$/, () => ({ k: 'did', when: true, who: 'you' })],
@@ -480,6 +483,7 @@ const READ = [
   [/^if (this spell'?s|its) madness cost was paid$/, () => ({ k: 'paid', what: 'madness' })],
   [/^if (?:you paid the offspring cost|it was cast with its offspring cost paid)$/, () => ({ k: 'paid', what: 'offspring' })],
   [/^if (?:this spell'?s additional cost was paid|evidence was collected|this spell was cast using teamwork)$/, () => ({ k: 'paid', what: 'additional' })],
+  [/^unless this spell was cast using teamwork$/, () => ({ k: 'paid', what: 'additional', neg: true })],   // c5c34c (Timeline Inquiry: teamwork, obj.addPaid)
   [/^unless (?:her|his|its|this spell'?s) additional cost was paid$/, () => ({ k: 'paid', what: 'additional', neg: true })],   // T326 (Katara, Seeking Revenge: the permanent's spell, obj.addPaid)   // T246: an optional additional cost (Game#cast obj.addPaid; waterbend's own path in effects.js runList)
   [/^pay ((?:\{[^}]+\})+)\. if you don'?t$/, m => readText("if you don't pay " + m[1])],   // T326 Intervention Pact: a pact's upkeep line with its payment first (as Pact of Negation's "If you don't pay {3}{U}{U}")
   [/^if (?:this (?:creature|spell)'?s|its) emerge cost was paid$/, () => ({ k: 'paid', what: 'emerge' })],   // T326 Adipose Offspring (Game#cast obj.emerged)
@@ -536,6 +540,14 @@ const READ = [
   // "unless you sacrifice two lands / return a land you control to its owner's hand / discard a land card / exile a card from your
   // graveyard" (unlessPick below): effects.js runList pays it or not before any evaluation; as a plain condition it holds (not paid)
   // e3 (Sea Troll: "Activate only if this creature blocked or was blocked by a blue creature this turn"): its block pairs this turn
+  // e3e415 (Common Cause: "Nonartifact creatures get +2/+2 as long as they all share a color."): every creature the static names shares one
+  // colour (filter.js evalRd all_share_col reads the subject from the ability's own "<kind> creatures get")
+  [/^as long as they all share a colou?r$/, () => ({ k: 'all_share_col' })],
+  // e3e415 (Fasting: "Then destroy this enchantment if it has five or more hunger counters on it", read/destroy.js names the permanent): its own counters (never one an older WORDS pattern reads: Bloodchief Ascension)
+  [/^if this (?:enchantment|artifact|creature|permanent|land) has (\w+) or more ([a-z+\/0-9-]+) counters on it$/, (m, t, raw) => (oldWords(raw) || num(m[1]) == null ? null : { k: 'counters', who: 'self', kind: m[2], cmp: '>=', n: num(m[1]) })],
+  // e3e415 (Goblin Rock Sled: "doesn't untap during your untap step if it attacked during your last turn"): the source attacked during its
+  // controller's latest turn before this one (filter.js evalRd atk_last; Game#combatPhase o.attackSeqs)
+  [/^if (?:it|this creature|~) attacked during your last turn$/, () => ({ k: 'atk_last' })],
   // e3e415 (Spire Phantasm, Animus of Predation): what a draft paragraph noted (read/draft.js; CR 905): the sim drafts nothing, so never
   [/^if (?:you guessed correctly for a card named|you removed an? [a-z ]+ from the draft with cards named) [a-z ,'~-]+$/, () => ({ k: 'draft_noted' })],
   [/^if (?:this creature|~) blocked or was blocked by an? (white|blue|black|red|green) creature this turn$/, m => ({ k: 'blk_col', colour: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]] })],
@@ -2456,6 +2468,8 @@ function unlessPick(text) {
     if (m[4] && !require('./filter').isSub(m[4])) return null;
     return Object.assign({ act: 'return', n: 1, other: m[1] === 'another', untapped: !!m[2], notSub: m[4] || null }, k);
   }
+  // c5c34c (Drake Familiar): "unless you return an enchantment to its owner's hand": any player's (effects.js runList up.anyCtl)
+  if ((m = /^unless you return (a|an) (enchantment|artifact|creature|land) to its owner'?s hand$/.exec(t))) return { act: 'return', n: 1, other: false, untapped: false, notSub: null, type: m[2], anyCtl: true };
   // c5 (Ovinomancer): "sacrifice it unless you return three basic lands you control to their owner's hand": that many (basic: up.basic)
   if ((m = /^unless you return (two|three|four|five) (basic )?([a-z]+) you control to their owner'?s hand$/.exec(t))) {
     const k = kind(m[3]), n = NUM(m[1]); if (!k || !n || !(k.type || k.sub)) return null;

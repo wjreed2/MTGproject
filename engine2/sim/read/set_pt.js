@@ -46,6 +46,11 @@ function early(e, a, def) {
   // c5c34c (Warden of the Wall): "During turns other than yours, this artifact is a 2/3 Gargoyle artifact creature with flying.":
   // filter.js yourTurnCreature (Game#isCreature, Game#chars P/T, filter.js subtypes)
   if (/^during turns other than yours, this artifact is an? \d+\/\d+ [a-z]+ artifact creature with flying\.?$/.test(whole.trim()) && def && require('../filter').yourTurnCreature(def)) { put(e, { form: 'by', by: 'your_turn_creature', _t: t }); return true; }
+  // e3e415 (Brine Hag): "When this creature dies, change the base power and toughness of all creatures that dealt damage to it this turn to
+  // 0/2. (This effect lasts indefinitely.)": each creature its filter keeps (filter.js "that dealt damage to it this turn": the dead
+  // creature's hurtBy this turn), base size set for good (613.4b)
+  { const bm = /^when (?:this creature|~) dies, change the base power and toughness of all creatures that dealt damage to it this turn to (\d+)\/(\d+)\.?(?: \(this effect lasts indefinitely\.\))?$/.exec(whole.trim());
+    if (bm && (!own || own === 'base power and toughness ' + bm[1] + '/' + bm[2])) { put(e, { form: 'shape', scope: { k: 'each', filter: { types: ['creature'], text: 'that dealt damage to it this turn' }, whose: 'any', other: false }, dur: { k: 'perm' }, sp: { pt: { p: +bm[1], t: +bm[2] }, harm: true, quoted: null }, _t: t }); return true; } }
   // trip3 (The Capitoline Triad): the emblem's "Creatures you control have base power and toughness 9/9." under its grant: the emblem's
   // static (read/grant_ability.js emblem static, the copy with the quote's words read here as a shape)
   if (!own && e.pump && /\byou get an emblem with "creatures you control have base power and toughness \d+\/\d+\.?"$/.test(whole.trim())) { put(e, { form: 'by', by: 'grant_ability', _t: t }); return true; }

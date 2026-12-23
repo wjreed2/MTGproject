@@ -274,7 +274,7 @@ function readAdd(ac, t, def) {
   { const to = /^teamwork (\d+) \(optional\): tap any number of (?:untapped )?creatures you control with total power (\d+) or more\.?$/i.exec(t.trim());
     if (to && to[1] === to[2]) return { kind: 'opt_kw', act: 'teamwork', n: +to[1] }; }
   // (c5c34c, Heroic Teamwork: "Teamwork 3: you may tap any number of creatures you control with total power 3 or more")
-  { const tc = /^teamwork (\d+): you may tap any number of (?:untapped )?creatures you control with total power (\d+) or more\.?$/i.exec(t.trim());
+  { const tc = /^teamwork (\d+): you may tap any number of (?:untapped )?creatures you control with total power (\d+) or more(?: \(optional\))?\.?$/i.exec(t.trim());
     if (tc && tc[1] === tc[2]) return { kind: 'opt_kw', act: 'teamwork', n: +tc[1] }; }
   // (c5c34c, Helicarrier Strike: "Teamwork 2 (optional: tap any number of creatures you control with total power 2 or more)")
   { const tp = /^teamwork (\d+) \(optional: tap any number of (?:untapped )?creatures you control with total power (\d+) or more\)\.?$/i.exec(t.trim());
