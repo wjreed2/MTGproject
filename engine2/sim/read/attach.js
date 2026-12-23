@@ -42,6 +42,9 @@ function readWords(s, def, a) {
   s = s.replace(/^(?:create|manifest|put) [^"]*?(?:, then| and) (?=(?:you may )?attach )/, '');
   s = s.replace(/^(?:then|and) /, '').replace(/^you may /, () => { may = true; return ''; }).replace(/^then /, '').trim();
   const self = isWearable(def);
+  // c5c34c (Soul Seizer): "When this creature deals combat damage to a player, you may transform it. If you do, attach it to target
+  // creature that player controls.": the transformed Aura (Ghastly Haunting) onto a creature of the damaged player (effects.js attach 'flip_attach')
+  if (/^attach it to target creature that player controls$/.test(s) && a && a.kind === 'triggered' && (a.effects || []).some(x => x && x.op === 'transform_flip')) return { form: 'flip_attach' };
   // a Licid becomes an Aura and attaches itself (change of type and a cost to end it): not read here
   if (a && /\bloses this ability and becomes an aura\b|\bto end this effect\b/.test(lc(a.text))) {
     // trip3 (Tempting Licid): read/change_type.js reads the Licid line; the attach onto the ability's target is its (effects.js 'licid')

@@ -1617,6 +1617,19 @@ class Table {
           // T326 (Gorm the Great): "must be blocked by two or more creatures if able": more blockers up to x.n, idle ones first
           if (x.lure === 'one' && x.n) while ((blocks.get(a) || []).length < x.n) { const on = blocks.get(a) || [], b = able.find(y => !on.includes(y) && !used.has(y)) || able.find(y => !on.includes(y)); if (!b) break; take(b); dg.note(`  ${a.def.name} must be blocked by ${x.n} or more: ${b.def.name} blocks it`); }
         } }
+      // c5c34c (Camouflage, effects.js restriction 'camouflage'): instead of declaring blockers, the creatures the defending player
+      // chose (the AI: the ones it would block with) are dealt into one pile per attacker attacking it, and the piles are assigned to
+      // those attackers at random; each creature in a pile that can block its attacker does so (empty piles are allowed)
+      if (this.camoKey && this.camoKey === this.turnId() && atts.length) {
+        const chosen = [...new Set([].concat(...[...blocks.values()]))].filter(b => b.zone === 'battlefield' && dg.isCreature(b) && dg.blockReady(b));
+        // (the AI also adds each creature no attacker can kill: whichever attacker it gets, the block costs nothing)
+        if (!dg.isHuman) { const maxP = Math.max(0, ...atts.map(a => ag.chars(a).power || 0)); for (const b of dg.bf) if (!chosen.includes(b) && b.zone === 'battlefield' && !b.phasedOut && dg.isCreature(b) && dg.blockReady(b) && (dg.chars(b).toughness || 0) > maxP && !atts.some(a => ag.hasKw(a, 'deathtouch'))) chosen.push(b); }
+        const piles = atts.map(() => []); chosen.forEach((b, i) => piles[i % piles.length].push(b));
+        const order = atts.slice(); for (let i = order.length - 1; i > 0; i--) { const j = Math.floor((this.rng ? this.rng() : Math.random()) * (i + 1)); const t = order[i]; order[i] = order[j]; order[j] = t; }
+        blocks.clear();
+        order.forEach((a, i) => { const p = piles[i].filter(b => this.canBlock(dg, b, ag, a)); if (p.length) blocks.set(a, p); });
+        dg.note(`  Camouflage: ${dg.name} puts ${chosen.length} creature${chosen.length === 1 ? '' : 's'} into ${piles.length} pile${piles.length === 1 ? '' : 's'}, assigned at random`);
+      }
       const nBlocked = new Map(), plan = [];                        // attackers each creature blocks (Table#blockCap)
       for (const b of dg.bf) if (b.blockingAtts) b.blockingAtts = null;
       for (const [att, bl] of blocks) {
@@ -1656,7 +1669,7 @@ class Table {
       { const kept = this.payBlockedTax(dg, ag, plan); if (kept !== plan) { plan.length = 0; plan.push(...kept); } }
       // (e3e415 Wiitigo: o.blkSeqs, its controller's turn count as it blocks or becomes blocked; filter.js blk_since_up)
       for (const [att, legal] of plan) if (legal.length) for (const o of [att].concat(legal)) { const ch = o.home || (o === att ? ag : dg); (o.blkSeqs = o.blkSeqs || []).push(ch.turnSeq || 0); if (o.blkSeqs.length > 8) o.blkSeqs.shift(); }
-      for (const [att, legal] of plan) { out.set(att, { dg, blockers: legal }); for (const b of legal) { b.blocking = ag.turnKey; b.foughtTurn = this.turnId(); (b.blockingAtts = b.blockingAtts || []).push(att); { const tid = this.turnId(); if (!b.blockedThisTurn || b.blockedThisTurn.turn !== tid) b.blockedThisTurn = { turn: tid, atts: [] }; b.blockedThisTurn.atts.push(att); } b.blockSplit = null; }   /* (T326 Triton Tactics: what it blocked this turn, kept past combat) */ dg.dirty(); dg.note(`  block ${att.def.name} with ${legal.map(b => b.def.name).join(', ')}`); }
+      for (const [att, legal] of plan) { out.set(att, { dg, blockers: legal }); for (const b of legal) { b.blocking = ag.turnKey; b.foughtTurn = this.turnId(); b.foughtTick = this.fTick = (this.fTick || 0) + 1; (b.blockingAtts = b.blockingAtts || []).push(att); { const tid = this.turnId(); if (!b.blockedThisTurn || b.blockedThisTurn.turn !== tid) b.blockedThisTurn = { turn: tid, atts: [] }; b.blockedThisTurn.atts.push(att); } b.blockSplit = null; }   /* (T326 Triton Tactics: what it blocked this turn, kept past combat) */ dg.dirty(); dg.note(`  block ${att.def.name} with ${legal.map(b => b.def.name).join(', ')}`); }
     }
     return out;
   }

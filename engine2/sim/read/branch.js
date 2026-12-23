@@ -703,7 +703,8 @@ const READ = [
   [/^(?:if|as long as) you control (an? [a-z ]+?) or an? ([a-z]+) entered the battlefield under your control this turn$/, m => { const a = readText('if you control ' + m[1]), b = m[2] === 'land' ? { k: 'turn', what: 'land_entered' } : readText('if a ' + m[2] + ' entered the battlefield under your control this turn'); return a.k !== 'text' && b.k !== 'text' ? { k: 'either', parts: [a, b] } : null; }],   // Earth Rumble Wrestlers
   [/^if an aura you controlled was attached to it$/, () => ({ k: 'lki_aura_you' })],   // T326 (Dawn Evangel): as it last existed, an Aura of this ability's controller on it (603.10a; TLV.snapshot auraCtl)
   [/^if it was (enchanted|equipped)(?: or (enchanted|equipped))?$/, m => ({ k: 'lki_att', any: [m[1], m[2]].filter(Boolean) })],   // Koll, the Forgemaster: as it last existed (603.10a)
-  [/^as long as enchanted (?:artifact|permanent) isn'?t a creature$/, () => ({ k: 'host_noncr' })],   // c5c34c (Animate Artifact: filter.js, on its printed types)
+  [/^as long as enchanted (?:artifact|permanent) isn'?t a creature$/, () => ({ k: 'host_noncr' })],
+  [/^(?:as long as|if) this spacecraft isn'?t a creature$/, () => ({ k: 'self_noncr' })],   // c5c34c (Romulan Bird-of-Prey: filter.js, station counters (k7d.js) without asking Game#chars)   // c5c34c (Animate Artifact: filter.js, on its printed types)
   [/^activate only if enchanted creature is (white|blue|black|red|green) and (un)?tapped$/, m => ({ k: 'and', parts: [{ k: 'host_col', c: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]] }, { k: 'host_tapped', neg: !!m[2] }] })],   // Nature's Chosen
   [/^(?:activate only )?(?:if|as long as) you control (an? [a-z]+) or there is (an? [a-z]+) card in your graveyard$/, m => { const a = readText('if you control ' + m[1]), b = readText('if there is ' + m[2] + ' card in your graveyard'); return a && b && a.k !== 'text' && b.k !== 'text' ? { k: 'either', parts: [a, b] } : null; }],
   [/^if you control a land of each basic land type and a creature of each colou?r$/, () => ({ k: 'coalition' })],   // Coalition Victory
@@ -1551,6 +1552,8 @@ const READ_TAIL = [
   // T21: "as long as it attacked this turn" (Agent Frank Horrigan: a static of its own), "if you've lost life this turn" /
   // "as long as you've lost life this turn" (Essence Channeler): the controller lost any life this turn (Game#lostThisTurn)
   [/^as long as (?:it|this creature) attacked this turn$/, () => ({ k: 'turn', what: 'self_attacked', neg: false })],
+  [/^if it attacked or blocked since your last upkeep$/, () => ({ k: 'turn', what: 'fought_since_upkeep' })],   // c5c34c (Shape of the Wiitigo: filter.js, Game upkeepTick / foughtTick)
+  [/^as long as (?:it|this creature) attacked a battle this turn$/, () => ({ k: 'turn', what: 'self_attacked_battle' })],   // c5c34c (War Historian: filter.js, Game attackedBattleAt)
   // T326 (Kytheon, Hero of Akros): "At end of combat, if Kytheon and at least two other creatures attacked this combat" (the data's
   // trigger condition holds the head): it attacked, and N others did (filter.js self_and_attacked: this combat's attackers)
   [/^(?:at end of combat, )?if (?!(?:a|an|that|target|another|no)\b)([a-z][a-z ,'-]*?) and at least (two|three|four|\d+) other creatures attacked this combat$/, (m, t, raw) => (/^(?:it|this creature)$/.test(m[1]) || nameWord(m[1].split(' ')[0], raw) ? { k: 'turn', what: 'self_and_attacked', n: num(m[2]), neg: false } : null)],

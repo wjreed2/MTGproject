@@ -37,6 +37,7 @@ function read(e, a, def, cl) {
   if (e.rdBy === 'gain_control') { e.rd = { key, own, form: 'by', by: 'gain_control' }; return e.rd; }   // c5c34c (Rohgahh of Kher Keep: read/gain_control.js named_tapped)
   if (e.rdBy === 'damage') { e.rd = { key, own, form: 'by', by: 'damage' }; return e.rd; }   // trip3 (Master of the Wild Hunt): the pack's damage taps them (read/damage.js pack_hunt)
   if (e.rd && (e.rd.key === key || (e.rd.form && (!own ? e.rd.form !== 'unread' : e.rd.own === own)))) return e.rd;
+  if (/^at the beginning of your upkeep, unless you pay \{b\}\{b\}\{b\}, tap this creature and sacrifice a land of an opponent's choice\.?$/.test(lc(a && a.text).trim())) { e.rd = { key, own, form: 'by', by: 'hordes', condRead: true }; return e.rd; }   // c5c34c (Demonic Hordes: read/sacrifice_forced.js 'hordes' does it)
   // e3 (Pygmy Hippo): "you may have defending player activate a mana ability of each land they control and lose all unspent mana": each
   // of that player's untapped lands tapped for its mana, then their pool emptied (effects.js tap 'drain_lands': ctx.manaLostWay for the
   // {C} added at the next main phase; the restriction after it is "if you do")

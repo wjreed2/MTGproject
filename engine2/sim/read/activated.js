@@ -610,6 +610,9 @@ function readWith(a, line, selfName) {
     // T263: "Sacrifice one or more artifacts" (Radiant Lotus): any number from 1 (602.2b: chosen as it is paid), this one too when it is
     // of that kind; sac_x with oneOrMore (Game#activate passes them as ctx.removedAll: "for each artifact sacrificed this way")
     else if (c.sacrifice && /^one or more (artifact|creature|land|enchantment|permanent)s$/i.test(String(c.sacrifice.text || '').trim()) && !rd.parts.some(p => /^sac_(?:n|x|distinct)$/.test(p.k))) rd.parts.push({ k: 'sac_x', kind: /^one or more ([a-z]+)s$/i.exec(String(c.sacrifice.text).trim())[1].toLowerCase(), oneOrMore: true });
+    /* c5c34c (Sword of the Ages): "Sacrifice this artifact and any number of creatures you control": itself (sacSelf) and any number of
+       creatures from none up (sac_x upTo, anyPow: the AI's number, Game#activatable; "sacrificed this way": ctx.sacrificedAll) */
+    else if (c.sacrifice && c.sacrifice.or_self && /^this (?:artifact|permanent) and any number of creatures you control$/i.test(String(c.sacrifice.text || '').trim()) && !rd.parts.some(p => /^sac_(?:n|x|distinct)$/.test(p.k))) rd.parts.push({ k: 'sac_self', paidHere: true }, { k: 'sac_x', kind: 'creature', upTo: Infinity, anyPow: true });
     // t326 (Krav, the Unredeemed): "{B}, Sacrifice X creatures:" filed as the sacrifice's own text: sac_x (X chosen as it is paid,
     // Game#activatable sacX), as the same words in the cost's free text are
     else if (c.sacrifice && /^sacrifice x (artifact|creature|land|enchantment|permanent)s$/i.test(String(c.sacrifice.text || '').trim()) && !rd.parts.some(p => /^sac_(?:n|x|distinct)$/.test(p.k))) rd.parts.push({ k: 'sac_x', kind: /^sacrifice x ([a-z]+)s$/i.exec(String(c.sacrifice.text).trim())[1].toLowerCase() });
@@ -693,7 +696,7 @@ function readWith(a, line, selfName) {
   // Timing the engine has no step for (there is no end-of-combat step and no combat-damage boundary in Table): unread.
   // (T326: the end of combat step is one: Game#combatPhase opens its priority when a seat has such an ability, Game#actTimingWhy)
   // (T326: "before the combat damage step" (Angus Mackenzie) is read: Game#actTimingWhy refuses it from the combat damage step on)
-  if (rd.t.beforeEndCombat) bad.push('activate only before the end of combat step');
+  // (c5c34c: "before the end of combat step" (Dwarven Sea Clan) is read the same way: Game#actTimingWhy refuses it from the end of combat step on)
   // (P11b) "Tap X untapped …" on a mana ability (Hazel of the Rootbloom) is not a plain mana source; an X that must match a target's
   // mana value (Resonance Technician: "…spell you control with mana value X") is not chosen to fit it: both unread.
   // (T342: a mana ability that adds X mana, "Tap X untapped tokens you control: Add X mana …" (Hazel), is one Game#sources option per X

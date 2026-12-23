@@ -125,6 +125,9 @@ function read(e, a, def, cl) {
   // (T326: not an unread reading of an effect with no words of its own: a granted ability's effects are read again with the
   // quoted words, read/grant_ability.js readGranted; Blue Mage's Cane)
   if (e.rd && (e.rd.key === key || (e.rd.form && (!own ? e.rd.form !== 'unread' : e.rd.words === own)))) return e.rd;   // a copy of a read effect keeps its reading
+  /* c5c34c (Sword of the Ages): "… then exile this artifact and those creature cards": the artifact sacrificed for it and the creature cards
+     sacrificed with it, from the graveyards they went to (effects.js exile 'sac_cards': ctx.src, ctx.sacrificedAll) */
+  if (/^\{t\}, sacrifice this artifact and any number of creatures you control: this artifact deals x damage to any target, where x is the total power of the creatures sacrificed this way, then exile this artifact and those creature cards\.?$/.test(at.trim()) && e.zone_from === 'graveyard' && a && a.kind === 'activated') { e.rd = { key, form: 'sac_cards', words: own }; return e.rd; }
   /* c5c34c (Legion's End): "Exile target creature an opponent controls with mana value 2 or less and all other creatures that player controls
      with the same name as that creature. Then that player reveals their hand and exiles all cards with that name from their hand and
      graveyard.": the first exile is the target's; the second does the rest (effects.js exile 'legion_rest'), the steps after it its words */

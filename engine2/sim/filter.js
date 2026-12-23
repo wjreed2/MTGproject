@@ -2939,6 +2939,7 @@ function evalRd(g, rd, ctx, src) {
     case 'draft_noted': return false;   // e3e415 (Spire Phantasm, Animus of Predation): nothing is drafted in a game (read/draft.js)
     case 'blk_col': { if (!src || !src.blkWith || src.blkWith.key !== (g.table ? g.table.turnId() : g.turnKey)) return false; return [...src.blkWith.set].some(x => (((x.zone === 'battlefield' ? (x.home || g).chars(x).colors : null) || x.def.colors || [])).includes(rd.colour)); }   // e3 (Sea Troll)
     case 'self_atk_sac': { const h = (src && src.home) || g; const can = h.bf.filter(o => !o.phasedOut && (o.home || h) === h && hasSub(h, o, rd.sub)).length >= rd.n; return rd.pos ? can : !can; }   // c5c34c (Leviathan): the restriction holds while the cost can't be paid
+    case 'self_noncr': { if (!src || src.zone !== 'battlefield') return src ? true : undefined; return src.def.stationCreatureAt != null ? !require('./k7d').stationCreature(src) : !(src.home || g).isCreature(src); }   // c5c34c (Romulan Bird-of-Prey, read/branch.js)
     case 'host_noncr': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; const d0 = h.shape ? h.shape.def0 : h.def; return !(d0.types && d0.types.has && d0.types.has('creature')); }
     case 'host_tapped': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; return rd.neg ? !h.tapped : !!h.tapped; }
     case 'top_colour': { const c = g.you.library[0]; return !!c && (c.def.colors || []).includes(rd.c); }
@@ -3525,6 +3526,8 @@ function evalRd(g, rd, ctx, src) {
         case 'self_and_attacked': { if (!src) return undefined; const h0 = src.home || g, tk = h0.turnKey; if (src.attackedKey !== tk) return false;
           const xs = new Set(((h0.combat && h0.combat.attackers) || []).concat(h0.bf.filter(o => o.attackedKey === tk))); xs.delete(src);
           return [...xs].filter(o => o.attackedKey === tk).length >= rd.n; }
+        case 'fought_since_upkeep': { if (!src) return undefined; const it = src.attachedTo || src, h = src.home || g; return it.zone === 'battlefield' && (it.foughtTick || 0) > (h.prevUpkeepTick || 0) && (it.foughtTick || 0) < (h.upkeepTick || Infinity); }   // c5c34c (Shape of the Wiitigo: the enchanted creature; Game#_phase upkeepTick, combat foughtTick)
+        case 'self_attacked_battle': { if (!src) return undefined; const T = (src.home || g).table; return !!T && src.attackedBattleAt === T.turnId(); }   // c5c34c (War Historian: Game#declareAttackers attackedBattleAt)
         case 'self_attacked': { if (!src) return undefined; const did = src.attackedKey === (src.home || g).turnKey; return rd.neg ? !did : did; }
         case 'self_att_or_new': { if (!src) return undefined; const h = src.home || g; const did = src.attackedKey === h.turnKey || src.enteredTurn === h.turn; return rd.neg ? !did : did; }   // t326 (Mad Dog: Game#takeControl / _entered enteredTurn)
         case 'you_hurt': return g.you.hurtKey === g.dmgKey() && (g.you.hurtN || 0) >= rd.n;

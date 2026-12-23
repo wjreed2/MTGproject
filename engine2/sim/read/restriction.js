@@ -888,6 +888,15 @@ function onResolution(e, at, ot, a) {
   // e2 (Territorial Hellkite): "choose an opponent at random that this creature didn't attack during your last combat. This creature
   // attacks that player this combat if able": the random pick leaves out the players it attacked in its controller's last combat
   // (Game#combatPhase o.lastAtk); none left: no requirement, and the step did nothing (the "If you can't" branch after it)
+  // c5c34c (Scotty, Miracle Worker): "Scotty can't be beamed up to cast a spell this way.": the granted beam me up's return is of another
+  // creature (Game#returnAltKw part notObj)
+  if (/^scotty can'?t be beamed up to cast a spell this way\.?$/i.test(t)) return { form: 'by', by: 'grant_keyword' };
+  // c5c34c (Camouflage): "This turn, instead of declaring blockers, each defending player … divides them into … piles …": Table#blocks
+  // (T.camoKey) deals each defending player's chosen creatures into one pile per attacker, assigned at random (effects.js 'camouflage')
+  if (/^instead of declaring blockers, each defending player divides their creatures into piles\b/i.test(t) && /^this turn, instead of declaring blockers, each defending player chooses any number of creatures they control and divides them into a number of piles\b/i.test(at)) return { form: 'camouflage' };
+  // c5c34c (Wall of Dust): "Whenever this creature blocks a creature, that creature can't attack during its controller's next turn."
+  // (effects.js restriction 'no_atk_next': o.noAtkNext, Game#cantAttackWhy)
+  if (k === 'cant_attack' && /^that creature can'?t attack during its controller's next turn\.?$/i.test(t) && /^whenever this creature blocks a creature, /i.test(at)) return { form: 'no_atk_next' };
   if (k === 'must_attack' && /^(?:this creature|~) attacks that player this combat if able\.?$/i.test(t) && /\bchoose an opponent at random that (?:this creature|~) didn'?t attack during your last combat\. /i.test(at) && e.target && e.target.object && e.target.object.or_self) return { form: 'attack_at', attackAt: 'random_opp', attackCombat: true, attackSelf: true, notLast: true };
   // T302: "Target creature attacks target opponent this turn if able" (Ravener, Dulcet Sirens: the player is a second target,
   // chosen on announcement), "until the end of your next turn, target creature attacks that player each combat if able" after

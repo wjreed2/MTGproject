@@ -1202,6 +1202,11 @@ function read(e, a, def, where) {
   if (a.kind === 'triggered' && e.target && e.target.object && e.target.object.or_self && def && (def.restrictions || []).some(r => r.kind === 'cant_attack' && lc(r.text).trim() === lc(e.text || '').trim()) && /^this creature can'?t attack unless defending player controls an? [a-z]+\.?$/.test(lc(e.text || '').trim())) {
     for (const y of [].concat(e.sub || [])) if (y && typeof y === 'object') { try { Object.defineProperty(y, 'rdBy', { value: 'grant_ability', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ } }
     const rd = { key, standing: false, st: null, form: 'by', by: 'card_rule', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
+  // c5c34c (Deepwood Elder): "X target lands become Forests until end of turn": each is a Forest (land subtypes set, 305.7) this turn
+  // (effects.js grant_ability 'land_forests': shapeOp, X targets)
+  if (/^x target lands become (plains|islands|swamps|mountains|forests) until end of turn\.?$/.test(lc(e.text || '').trim()) && e.target && e.target.object) {
+    const ty = /become (\w+?)e?s until/.exec(lc(e.text))[1].replace(/^plain$/, 'plains');
+    const rd = { key, standing: false, st: null, form: 'land_forests', ty, unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   // trip3 (Volcano Hellion): "This creature has echo {X}, where X is your life total": cards.js keywordTriggers gives the echo trigger
   if (/^this creature has echo \{x\}, where x is your life total\.?$/.test(lc(a.text || '').trim())) { for (const y of [].concat(e.sub || [])) if (y && typeof y === 'object') { try { Object.defineProperty(y, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); } catch (_) {} }
     const rd = { key, standing: false, st: null, form: 'by', by: 'echo', unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }

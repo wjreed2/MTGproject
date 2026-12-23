@@ -300,6 +300,10 @@ function readWords(w, e, a, def) {
   // the choice (read/grant_keyword.js form 'choice': effects.js asks the pilot or the person); this restates it
   if ((m0 => m0 && a && Array.isArray(a.effects) && a.effects.some(x => x && x.op === 'grant_keyword' && (x.rd || require('./grant_keyword').read(x, a, def)) && x.rd.form === 'choice' && !x.rd.unread && x.rd.choice.length === m0[1].split(/,? or |, /).length && m0[1].split(/,? or |, /).every(k => x.rd.choice.some(c => c.kw === k.trim()))))(/^your choice of ([a-z, ]+?)\.?$/.exec(t))) return { form: 'by', by: 'grant_keyword' };
   // T326 (Coin of Fate): "An opponent chooses one of the exiled cards." the reanimate's choice (read/reanimate.js coin_split)
+  // c5c34c (Dr. Leonard "Bones" McCoy): "Choose up to one other target creature. When it dies this turn, return that card to the battlefield
+  // under its owner's control with a +1/+1 counter on it at the beginning of the next end step.": Melira's pick, creatures only (the
+  // reanimate after it is runList FLOW 27's delayed return)
+  if (/^choose up to one other target creature$/.test(t) && /• choose up to one other target creature\. when it dies this turn, return that card to the battlefield under its owner'?s control with a \+1\/\+1 counter on it at the beginning of the next end step\.?$/.test(at)) return { form: 'save_target', creatureOnly: true, upTo: true };
   if (/^choose another target creature or artifact$/.test(t) && /^exile [^:]+: choose another target creature or artifact\. when it'?s put into a graveyard this turn, return that card to the battlefield under its owner'?s control\.?$/.test(at)) return { form: 'save_target' };   // c5c34c (Melira, the Living Cure): the delayed return after it watches it (effects.js choose; runList FLOW 27)
   if (/^choose target creature an opponent controls$/.test(t) && /\bwhen [^.]* dies, exile it and choose target creature an opponent controls\. when that creature leaves the battlefield, return this card from exile to the battlefield under its owner'?s control\b/.test(at)) return { form: 'link_target' };   // T326 (Lucius the Eternal: its target is the delayed trigger's link, effects.js choose)
   // T326 (Clara Oswald): "If ~ is your commander, choose a color before the game begins. ~ is the chosen color.": the commander's colour,
@@ -364,6 +368,10 @@ function readWords(w, e, a, def) {
     const nx = a.effects[a.effects.indexOf(e) + 1];
     if (nx && nx.op === 'attach' && new RegExp('\\bchoose an? ' + m[1] + ' you control\\. attach any number of equipment you control to it\\b').test(lc(a.text || ''))) return { form: 'own_pick', targeted: false, sub: m[1], forEquip: true };
   }
+  /* c5c34c (Reflecting Mirror): "Change the target of target spell with a single target if that target is you. The new target must be a
+     player. X is twice the mana value of that spell.": a spell whose one target is you, to another player; X set by it (effects.js
+     mirrorPick: Game#activatable pays it; retarget onlyYou / toPlayer / xTwiceMv) */
+  if (/^change the target of target spell with a single target if that target is you\. the new target must be a player\. x is twice the mana value of that spell$/.test(t) && a && a.kind === 'activated') return { form: 'retarget', kind: 'spell', single: true, may: false, onlyYou: true, toPlayer: true, xTwiceMv: true };
   // T315: "you may choose new targets for any number of other spells and/or abilities" (Boltbender): every other item on the stack
   if (/^you may choose new targets for any number of other spells and\/or abilities$/.test(t)) return { form: 'retarget_all', may: true };
   if (/change the target of target instant or sorcery spell with a single target to this creature/.test(t)) return { form: 'to_self' };
@@ -500,6 +508,16 @@ function read(e, a, def) {
       const by = x => { try { Object.defineProperty(x, 'rdBy', { value: 'choose', enumerable: false, configurable: true, writable: true }); Object.defineProperty(x, 'rd', { value: { key: 'by:choose', form: 'by', by: 'choose' }, enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } };
       by(b); for (const x of b.sub || []) by(x);
       e.rd = { key, form: 'swap_blockers' }; return e.rd; } }
+  /* c5c34c (General Jarkeld): "{T}: Choose two target blocked attacking creatures. If each of those creatures could be blocked by all
+     creatures that the other is blocked by, each creature that's blocking exactly one of those attacking creatures stops blocking it and is
+     blocking the other attacking creature. Activate only during the declare blockers step.": Sorrow's Path's swap, from the attackers' side
+     (effects.js choose 'swap_blocked'); the branch and its step are this reading's */
+  if ((!w || /^choose two target blocked attacking creatures\b/.test(w)) && a && a.kind === 'activated' && /^\{t\}: choose two target blocked attacking creatures\. if each of those creatures could be blocked by all creatures that the other is blocked by, each creature that'?s blocking exactly one of those attacking creatures stops blocking it and is blocking the other attacking creature\. activate only during the declare blockers step\.?$/.test(lc(a && a.text).trim())) {
+    const effs = (a && a.effects) || [], i = effs.indexOf(e), b = effs[i + 1];
+    if (b && b.op === 'branch' && effs.length === i + 2) {
+      const by = x => { try { Object.defineProperty(x, 'rdBy', { value: 'choose', enumerable: false, configurable: true, writable: true }); Object.defineProperty(x, 'rd', { value: { key: 'by:choose', form: 'by', by: 'choose' }, enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } };
+      by(b); for (const x of b.sub || []) by(x);
+      e.rd = { key, form: 'swap_blocked' }; return e.rd; } }
   // c5c34c (Koh, the Face Stealer): "Pay 1 life: Choose a creature card exiled with ~.": the pick (obj.chosenCard; effects.js choose
   // 'exiled_with_pick'), which read/grant_ability.js inheritOf 'chosenCard' then gives ~ the abilities of
   { const nm = lc(def && (def.frontName || def.name)).split(',')[0].trim();

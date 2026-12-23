@@ -144,6 +144,19 @@ function read(e, a, def) {
   // c5 (Bladecoil Serpent): "for each {R}{R} spent to cast it, it gets +1/+0 and gains trample and haste until end of turn": the keywords
   // come with the bonus, so only when at least one pair was spent (effects.js grant_keyword rd.pairSpent; read/amount.js pairSpent)
   { const m = /^when this creature enters, for each \{([wubrg])\}\{\1\} spent to cast it, it gets \+\d+\/\+\d+ and gains [a-z ,]+ until end of turn\.?$/i.exec(at); if (m) rd.pairSpent = m[1].toUpperCase(); }
+  // c5c34c (Icatian Skirmishers): "Whenever this creature attacks, all creatures banded with it gain first strike until end of turn.":
+  // the other members of its band this combat (Game#bandOf; effects.js grant_keyword 'band_mates')
+  if (/^(?:whenever this creature attacks, )?all creatures banded with it gain [a-z ]+ until end of turn\.?$/i.test(text || at) && a && a.kind === 'triggered')
+    return (e.rd = Object.assign(rd, { form: 'band_mates', ownQual: true }));
+  // c5c34c (Scotty, Miracle Worker): "During your main phase, each card in your graveyard has beam me up. The beam me up cost is equal to
+  // that spell's mana cost.": Game#returnAltKw (instants and sorceries, this player's main phase; the reminder's permission beside it is this)
+  if (/^during your main phase, each card in your graveyard has beam me up\. the beam me up cost is equal to that spell'?s mana cost\.?$/i.test(at.trim()) && /^beam me up$/i.test(norm(e.keyword))) {
+    for (const y of (a && a.effects) || []) if (y && y !== e && y.op === 'play_from_zone') try { Object.defineProperty(y, 'rdBy', { value: 'grant_keyword', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
+    return (e.rd = Object.assign(rd, { form: 'gy_beam', kw: 'beam me up', condRead: true, until: null })); }
+  // c5c34c (Giant Slug): "At the beginning of your next upkeep, choose a basic land type. This creature gains landwalk of the chosen
+  // type until the end of that turn.": a delayed trigger at this player's next upkeep (effects.js grant_keyword 'upkeep_walk')
+  if (/^this creature gains landwalk of the chosen type until the end of that turn\.?$/i.test(text) && e.condition && /^at the beginning of your next upkeep, choose a basic land type\.?$/i.test(norm(e.condition.text)))
+    return (e.rd = Object.assign(rd, { form: 'upkeep_walk', condRead: true, until: 'eot' }));
   // T326 (Primal Adversary): "up to that many target lands you control become 3/3 Wolf creatures with haste that are still lands":
   // the keyword is part of what they become (for good; effects.js grant_keyword 'animate_lands')
   { const m = /^up to that many target lands you control become (\d+)\/(\d+) ([a-z]+) creatures with ([a-z ]+?) that are still lands$/i.exec(text);
@@ -799,7 +812,10 @@ function read(e, a, def) {
   // trip3 (Hugh, First of Many): "Artifact spells you cast have replicate {2}{U}." (702.56a): an optional additional cost those spells
   // have, paid any number of times (form 'spell_kw' with `cost`: Game#optSpec, Game#replicateSpec; a copy for each payment)
   if (rd.kw === 'replicate' && kind === 'static') { const m = /^(?:(creature|artifact|enchantment|instant|sorcery) )?spells you cast have replicate ((?:\{[0-9wubrgc]\})+)\.?$/.exec(String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim());
-    if (m) { rd.form = 'spell_kw'; rd.spell = { type: m[1] || null, non: null, from: null }; rd.cost = m[2].toUpperCase(); return (e.rd = rd); } }
+    if (m) { rd.form = 'spell_kw'; rd.spell = { type: m[1] || null, non: null, from: null }; rd.cost = m[2].toUpperCase(); return (e.rd = rd); }
+    // c5c34c (Threefold Signal): "Each spell you cast that's exactly three colors has replicate {3}." (Game#spellFits nColors)
+    const m3 = /^each spell you cast that'?s exactly (one|two|three|four|five) colou?rs? has replicate ((?:\{[0-9wubrgc]\})+)\.?$/.exec(String(at || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim());
+    if (m3) { rd.form = 'spell_kw'; rd.spell = { type: null, non: null, from: null, nColors: { one: 1, two: 2, three: 3, four: 4, five: 5 }[m3[1]] }; rd.cost = m3[2].toUpperCase(); return (e.rd = rd); } }
   // T326: "If this spell was kicked, it has split second." (Molten Disaster; 702.61a): the spell's own split second while it is on
   // the stack, when it was kicked (Table#splitSecond: obj.kicked)
   if (rd.kw === 'split second' && kind === 'static' && def && !def.isPermanent && /^if this spell was kicked, it has split second\.?$/i.test(String(at || '').replace(/\s*\([^)]*\)/g, '').trim())) {

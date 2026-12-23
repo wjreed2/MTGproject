@@ -2598,6 +2598,33 @@ function keywordTriggers(def) {
     // e3 (Thick-Skinned Goblin, read/cost.js kwcost echo zero): "You may pay {0} rather than pay the echo cost for permanents you control"
     if (what === 'echo' && cost && g.bf.some(o => !o.neutered && !o.faceDown && (o.def.statics || []).some(rec => (rec.a.effects || []).some(e => e.op === 'cost_reduction' && (() => { const rk = require('./read/cost').read(e, rec.a, o.def); return rk && rk.scope === 'kwcost' && rk.kw === 'echo' && rk.zero; })()) && g.active(o, rec)))) cost = parseCost('{0}');
     let plan = cost ? (g.livePlan ? g.livePlan(cost, null, on) : g.planPay(cost, on)) : null;
+    // c5c34c (Snowfall, read/add_mana.js cuOnly): each Island tapped for this payment also adds {U} per Snowfall ({U}{U} if that Island is
+    // snow), mana only a cumulative upkeep cost can use: Islands are tapped while they still pay part of the cost, the rest planned as usual
+    if (kind === 'cumulative' && cost && !cost.x && !g.pilot.chooseMayPay && !life) {
+      const cub = g.manaBonuses().list.filter(x => x.sp && x.sp.cuOnly && x.src.zone === 'battlefield');
+      const F = require('./filter');
+      const isl = cub.length ? g.bf.filter(o => o.zone === 'battlefield' && !o.tapped && !o.phasedOut && g.isLandObj(o) && F.hasSub(g, o, 'island')) : [];
+      if (isl.length && (cost.generic > 0 || cost.pips.includes('U'))) {
+        const snow = o => !!(o.def.supertypes && o.def.supertypes.has('snow')), worth = o => 1 + cub.length * (snow(o) ? 2 : 1);
+        const left = { generic: cost.generic, pips: cost.pips.slice() }, used = [];
+        for (const o of isl.sort((x, y) => worth(y) - worth(x))) {
+          if (!(left.generic > 0 || left.pips.includes('U'))) break;
+          let w = worth(o); used.push(o);
+          while (w > 0 && left.pips.includes('U')) { left.pips.splice(left.pips.indexOf('U'), 1); w--; }
+          while (w > 0 && left.generic > 0) { left.generic--; w--; }
+        }
+        for (const o of used) o.tapped = true;
+        const done = !left.generic && !left.pips.length, rest = done ? null : g.planPay(Object.assign({}, cost, left), on);
+        if (done || rest) {
+          g.dirty(); if (g.tappedNow) g.tappedNow(used);
+          if (rest) g.pay(rest);
+          src.cuSpent = used.map(() => 'U');
+          g.note(`    taps ${used.map(o => o.def.name).join(', ')} (Snowfall: additional {U} for cumulative upkeep)`);
+          g.note(`    pay ${what} for ${src.def.name}`); return;
+        }
+        for (const o of used) o.tapped = false;
+      }
+    }
     // Live play: the person decides whether to pay (only a live pilot has chooseMayPay).
     if (plan && g.pilot.chooseMayPay && !g.pilot.chooseMayPay(g, { src }, { mana: (cost.generic ? '{' + cost.generic + '}' : '') + cost.pips.map(p => '{' + p + '}').join('') + ' (' + what + ')' })) plan = null;
     if (plan && life && g.you.life < life) plan = null;   // (T326 batch K: mana and life together, Infernal Darkness: 119.4)

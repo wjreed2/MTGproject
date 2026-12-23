@@ -400,6 +400,13 @@ function bonusHead(t) {
 }
 function bonus(def, a) {
   const t = a.text || '', sub = (a.trigger.subject || {});
+  // c5c34c (Snowfall): "Whenever an Island is tapped for mana, its controller may add an additional {U}. If that Island is snow, its
+  // controller may add an additional {U}{U} instead. Spend this mana only to pay cumulative upkeep costs.": mana only a cumulative
+  // upkeep payment can use, so it is counted there (cards.js payOrSacrifice cuBonus), never in Game#sources (Game#manaBonusFor skips it)
+  if (/^whenever an island is tapped for mana, its controller may add an additional \{u\}\. if that island is snow, its controller may add an additional \{u\}\{u\} instead\. spend this mana only to pay cumulative upkeep costs\.?$/i.test(t.trim()))
+  { const mark = y => { if (y && typeof y === 'object') try { Object.defineProperty(y, 'rdBy', { value: 'add_mana', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ } };
+    for (const x of a.effects || []) if (x && x.op === 'branch') { mark(x); for (const y of [].concat(x.sub || [])) mark(y); }
+    return { text: t, cuOnly: true, sub: 'island', whose: 'any', kind: 'fixed', units: ['U'], snowUnits: ['U', 'U'], n: 1 }; }
   const hd = bonusHead(t);
   if (!hd) return null;
   const sp = { text: t, attached: /\benchanted (land|forest|plains|island|swamp|mountain)\b/i.test(t) || /^enchanted /i.test(sub.text || ''),
