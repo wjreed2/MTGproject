@@ -2580,6 +2580,8 @@ function makePilot(options) {
       if (kind === 'full_cost') {
         // (T326, Monastery Siege: a spell that may target no opponent unless the full cost is paid)
         if (obj.targetIf && obj.targetIf.players && !g.livingOpps().some(p => obj.targetIf.players(p.game))) return 1;
+        // (e3e415, Kaervek's Torch: a spell of another player's on the stack it may not target unless the tax is paid)
+        if (obj.targetIf && obj.targetIf.tax && obj.targetIf.stack && g.table && g.table.stack.some(x => x && x.kind === 'spell' && x.obj && x.obj !== obj && x.g !== g && !obj.targetIf.stack(x))) return 1;
         const fits = obj.targetIf && obj.targetIf.fits; if (!fits) return 0;
         const cs = g.foreignBf().filter(o => g.isCreature(o));
         const best = cs.reduce((b, o) => (!b || threat(g, o) > threat(g, b) ? o : b), null);

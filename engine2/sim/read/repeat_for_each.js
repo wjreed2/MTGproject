@@ -792,6 +792,13 @@ function read(e, a, def) {
   const key = s + '|' + ((def && def.name) || '') + '|' + (e.sub || []).map(x => x && x.op).join(',');
   if (e.rd && e.rd.key === key) return e.rd;
   if (def && require('./replacement').gyExileEnterText(lc((a && a.text) || '').trim()) && require('./replacement').gyExileEnter(def)) { const rd0 = { form: 'by', by: 'replacement', key }; Object.defineProperty(e, 'rd', { value: rd0, enumerable: false, writable: true, configurable: true }); return rd0; }   // e3 (Frankenstein's Monster): Game#_entered
+  // e3e415 (Primitive Justice, read/cost.js 'pair_repeat'): "For each additional {1}{G} you paid, destroy another target artifact[, and you gain
+  // 1 life]": the targets are the spell's own (effects.js prN, obj.pairRep); this repeat gains the life of its cost's payments (effects.js 'pair_rep')
+  { const pm = /^for each additional ((?:\{[^}]+\})+) you paid$/i.exec(String((e.n && e.n.formula) || '').trim()), pa = pm && def && (def.additional || []).map(ac => require('./cost').additional(ac, def)).find(r => r && r.kind === 'pair_repeat');
+    const idx = pa ? pa.costs.indexOf(pm[1].toUpperCase()) : -1, subs = [].concat(e.sub || []);
+    if (idx >= 0 && subs.length && subs.every(x => x && (x.op === 'destroy' || x.op === 'gain_life'))) {
+      for (const x of subs) if (x.op === 'destroy') x.rdBy = 'pair_repeat';
+      const rd0 = { form: 'pair_rep', key, idx, life: pa.life[idx] && subs.some(x => x.op === 'gain_life') ? pa.life[idx] : 0 }; Object.defineProperty(e, 'rd', { value: rd0, enumerable: false, writable: true, configurable: true }); return rd0; } }
   /* c5c34c (Tidal Flats): "For each attacking creature without flying, its controller may pay {1}. If that player doesn't, creatures you
      control blocking that creature gain first strike until end of turn.": each such attacker's controller's choice (effects.js 'tidal'); the
      grant under it is its words */

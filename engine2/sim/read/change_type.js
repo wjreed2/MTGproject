@@ -429,6 +429,10 @@ function readAbility(a, def) {
   // e3e415 (Prismatic Lace): "becomes the color or colors of your choice": one colour chosen as it resolves (the common case; a set
   // of several colours is not offered). Read before the clauses are split at "or".
   if (a && /\bbecomes the colou?r or colou?rs of your choice\b/i.test(String(a.text || ''))) a = Object.assign({}, a, { text: String(a.text).replace(/\bbecomes the colou?r or colou?rs of your choice\b/i, 'becomes the color of your choice') });
+  // e3e415 (Swirl the Mists): "All instances of color words in the text of spells and permanents are changed to the chosen color word.":
+  // every other colour word in every permanent's and spell's text becomes the one its permanent chose (text-fx.js mistsSync, Game#sba)
+  if (a.kind === 'static' && /^all instances of colou?r words in the text of spells and permanents are changed to the chosen colou?r word\.?$/.test(lc(a.text).trim())) { const ct = (a.effects || []).filter(x => x && x.op === 'change_type');
+    if (ct.length === 1) { put(ct[0], { form: 'mists', dur: { k: 'static' } }); return; } }
   if (a.kind === 'static' && EQUIP_MV.test(lc(a.text).trim())) { const ct = (a.effects || []).filter(x => x && x.op === 'change_type');
     if (ct.length === 1) { put(ct[0], { form: 'shape', scope: { k: 'each', filter: { types: ['artifact'], text: 'noncreature, non-Equipment', all: null }, other: false }, dur: { k: 'static' }, sp: { subs: { add: ['equipment'], kind: 'artifact' }, equipMv: true, harm: false, quoted: null }, _t: (a.text || '').length }); return; } }
   // c5c34c (Arcum's Weathervane): "{2}, {T}: Target snow land is no longer snow.": the target loses the snow supertype for good (layers.js

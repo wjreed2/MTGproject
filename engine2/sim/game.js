@@ -1370,7 +1370,7 @@ class Game {
     if ((!d.inherits || d.inherits.holders) && !obj.gainedMana && !hs.length) return d.manaAbilities;
     const now = this.table ? this.table.turnId() : this.turnKey;   // a grant until end of turn / your next turn ends (effects mana_group)
     const out = d.manaAbilities.concat((obj.gainedMana || []).filter(rec => !(rec.while && !rec.while())).filter(rec => rec.until == null || ((rec.until === now || (rec.until.by && (rec.until.by.turnSeq || 0) === rec.until.seq)) && rec.entry === (obj.bfEntries || 0))));
-    for (const c of d.inherits && !d.inherits.holders ? this.inheritFrom(obj) : []) for (const rec of c.def.manaAbilities) out.push(Object.assign({}, rec, { granted: true, from: c.def.name }));
+    for (const c of d.inherits && !d.inherits.holders && !d.inherits.noMana ? this.inheritFrom(obj) : []) for (const rec of c.def.manaAbilities) out.push(Object.assign({}, rec, { granted: true, from: c.def.name }));
     for (const s2 of hs) for (const c of this.inheritFrom(s2)) for (const rec of c.def.manaAbilities) out.push(Object.assign({}, rec, { granted: true, from: c.def.name }));   // T18 (Agatha's Soul Cauldron)
     return out;
   }
@@ -1787,6 +1787,7 @@ class Game {
       obj.attachedTo = null; obj.tapped = false; obj.damage = 0; obj.deathtouched = false; obj.mods = null; obj.counters = keepC; obj.attacking = false; obj.sick = false; obj.used = null; obj.suspected = false; obj.bounceUntap = false;   // (T326: Undiscovered Paradise's return is the old object's)
       if (this.combat) { const i = this.combat.attackers.indexOf(obj); if (i >= 0) this.combat.attackers.splice(i, 1); }
     }
+    if (from === 'stack' && to !== 'battlefield' && obj.counters && obj.counters.charge && (obj.def.activated || []).some(r => r && r.a && /\bonly if (?:~|[a-z0-9' ,-]+?) is on the stack\b/i.test(String(r.a.text || '')))) obj.counters = null;   // e3e415 (Lightning Storm): a spell's counters leave with it (122.2)
     if ((to === 'hand' || to === 'library') && obj.counters && RS.rdr(obj.def).keepCounters) obj.counters = null;   // T326 Skullbriar: not to a hand or a library (from any zone)
     // A face-down permanent (or spell) is revealed as it goes anywhere else; what saw it leave saw a 2/2 with no abilities.
     let fdLeft = null;
@@ -3770,7 +3771,8 @@ class Game {
     this.gyTopShapes();   // c5c34c (Volrath's Shapeshifter)
     if ((this.table || this).tappedCopies) require('./copy-fx').endUntapped(this);   // T326 (Zygon Infiltrator): a copy while that creature stays tapped
     if ((this.table || this).attachedCopies) require('./copy-fx').endUnattached(this);   // e2 (Assimilation Aegis): a copy while an Equipment stays attached
-    if ((this.table || this).textWhile) require('./text-fx').endWhile(this);   // trip3 (Exchange of Words): text boxes exchanged while the enchantment stays
+    if ((this.table || this).textWhile) require('./text-fx').endWhile(this);
+    if ((this.table || this).mistsOn || this.bf.some(o => o.chosenColor && o.def.text && /\bcolou?r words in the text of spells and permanents\b/i.test(o.def.text))) require('./text-fx').mistsSync(this);   // e3e415 (Swirl the Mists)   // trip3 (Exchange of Words): text boxes exchanged while the enchantment stays
     if (this.phased && this.phased.length) this.phaseInLeft();   // P26f: "until <source> leaves the battlefield" phasing ends
     this.stateTriggers();
     this.staticWins();
@@ -7232,6 +7234,9 @@ class Game {
     const anyWin = (!this.table || this.table.active === this) && this.phase !== 'end' && this.phase !== 'opp';
     const anyMana = this.table ? this.table.games.filter(h => h !== this && !h.eliminated).flatMap(h => h.bf.filter(o => !o.phasedOut && RAA.manaOf(o.def))) : [];
     if (anyMana.length || this.bf.some(o => RAA.manaOf(o.def))) sig += '|am' + (anyWin ? 1 : 0) + anyMana.concat(this.bf.filter(o => RAA.manaOf(o.def))).map(o => o.id + ':' + JSON.stringify(o.counters || {})).join(',');
+    // e3e415 (Piracy: effects.js add_mana 'foreign_lands_turn'): this turn the other players' untapped lands are sources too, for spells only
+    const pirate = this.table && this.foreignLandsTurn && this.foreignLandsTurn.key === this.table.turnId() ? this.table.games.filter(h => h !== this && !h.eliminated).flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && h.isLandObj(o))) : [];
+    if (pirate.length) sig += '|pir' + this.table.epoch + ':' + pirate.map(o => o.id + (o.tapped ? 't' : '')).join(',');
     if (c.sources && c.sourcesSig === sig) return c.sources;
     c.sourcesSig = sig;
     const out = c.sources = [];
@@ -7239,8 +7244,8 @@ class Game {
     // "If you tap a permanent for mana, it produces twice / three times as much" (Mana Reflection, Nyxbloom Ancient).
     const multAll = this.bf.reduce((m, o) => m * (o.def.manaMult || 1), 1);
     const multB = this.bf.reduce((m, o) => m * (o.def.manaMultBasic || 1), 1);   // basic lands only (Virtue of Strength)
-    for (const obj of anyWin && anyMana.length ? this.bf.concat(anyMana) : this.bf) {
-      const d = obj.def, foreign = !this.bf.includes(obj);
+    for (const obj of (anyWin && anyMana.length ? this.bf.concat(anyMana) : this.bf).concat(pirate)) {
+      const pir = pirate.includes(obj), d = obj.def, foreign = !pir && !this.bf.includes(obj);
       if (this.cantSacYours(obj)) continue;   // T326 (Quark): a Treasure token (its one ability sacrifices it) that can't be sacrificed makes no mana
       if (this.table && this.table.cantActivateWhy(this, obj)) continue;   // its mana abilities can't be activated either (605.1a; T119: a Treasure under Collector Ouphe too)
       if (d.tokenMana) {
@@ -7567,6 +7572,7 @@ class Game {
           if (fe) out.push(Object.assign(fe, { id: obj.id + ':flt' }));
         } }
       // Mana with a spending restriction is offered only for spells it may pay for (`sourcesFor`).
+      if (pir) { const po = spendOnly(RM.spend(this.foreignLandsTurn.only), obj); for (const o of options) if (!o.only) o.only = po; }   // e3e415 (Piracy): for spells only
       const free = choose(options.filter(o => !o.only)), limited = options.filter(o => o.only);
       if (!limited.length) {
         out.push(free);
@@ -8121,6 +8127,18 @@ class Game {
         obj._tgtCost = true;
       }
     }
+    // e3e415 (Kaervek's Torch, read/cost.js 'stack_target_tax'): a spell on the stack that taxes the spells that target it: not charged,
+    // and this spell may not target it, unless its controller pays it (the full-cost choice of targetIf, 601.2f)
+    if (this.table && !obj.payFull && /\btarget (?:[a-z]+ )*spell\b/i.test(String(d.text || '').replace(/\([^)]*\)/g, ''))) {
+      const taxOf = x => { if (!x || x.kind !== 'spell' || !x.obj || x.obj === obj || !x.obj.def) return 0; let n = 0;
+        for (const rec of x.obj.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) if (e && e.op === 'cost_increase') { const r = RC.read(e, rec.a, x.obj.def); if (r && r.scope === 'stack_target_tax') n += r.n; }
+        return n; };
+      const taxed = this.table.stack.filter(x => taxOf(x) > 0);
+      if (taxed.length) { const n = Math.max(...taxed.map(taxOf)), was = obj.targetIf, wasCut = obj.targetIfCut;
+        obj.targetIf = { fits: was && was.fits ? was.fits : () => true, perm: was ? was.perm : false, tax: true, players: was && was.players, player: was && was.player, stack: x => !taxed.includes(x) && (!was || !was.stack || was.stack(x)) };
+        obj.targetIfCut = { generic: n + ((wasCut && wasCut.generic) || 0), pips: ((wasCut && wasCut.pips) || []).slice(), life: (wasCut && wasCut.life) || 0 };
+        obj._tgtCost = true; }
+    }
     // c5c34c (Mavinda, Students' Advocate; effects.js gy_target o.gyTaxUnlessOwn): cast from the graveyard this way it costs {N} more
     // unless it targets a creature you control: the full-cost choice of targetIf (601.2f; a spell that targets no permanent pays it)
     if (obj.gyTaxUnlessOwn && obj.zone === 'graveyard' && obj.gyCastUntil === this.turnSeq) {
@@ -8562,6 +8580,16 @@ class Game {
     { const sv = striveCost(d); if (sv && mode !== 'free') { const each = sv.generic + sv.pips.length, spare = this.available(obj) - cost.generic - cost.pips.length;
       strive = Math.max(0, Math.min(this.striveCands(obj).length - 1, each ? Math.floor(spare / each) : 0));
       for (let i = 0; i < strive; i++) { cost.generic += sv.generic; cost.pips.push(...sv.pips); } } }
+    // e3e415 (Primitive Justice, read/cost.js 'pair_repeat'): each optional payment of either cost one more target (as many as there are
+    // other targets and the mana pays); the second cost's first (its extra life), then the first's
+    let pairRep = null;
+    { const pa = mode !== 'free' && (d.additional || []).map(ac => RC.additional(ac, d)).find(r => r && r.kind === 'pair_repeat');
+      if (pa) { const cs = pa.costs.map(c => parseCost(c)), max = Math.max(0, this.striveCands(obj).length - 1);
+        const withK = (a, b) => { const c2 = cloneCost(cost); for (let i = 0; i < a; i++) { c2.generic += cs[0].generic; c2.pips.push(...cs[0].pips); } for (let i = 0; i < b; i++) { c2.generic += cs[1].generic; c2.pips.push(...cs[1].pips); } return c2; };
+        let best = [0, 0];
+        for (let k = max; k > 0 && !best[0] && !best[1]; k--) for (let b = k; b >= 0; b--) if (this.planPay(withK(k - b, b), obj)) { best = [k - b, b]; break; }
+        if (best[0] || best[1]) { const c2 = withK(best[0], best[1]); cost.generic = c2.generic; cost.pips = c2.pips; }
+        pairRep = best; } }
     // Spree: each chosen mode adds its own cost. The pilot picks the modes worth their price that the mana allows.
     let spree = null;
     if ((d.keywords.has('spree') || d.keywords.has('tiered')) && mode !== 'free') {
@@ -8837,7 +8865,7 @@ class Game {
       const plan2 = this.planPay(cost2, obj);
       if (plan2) lifeOr = { ac: orMana.ac, cost: cost2, plan: plan2 };
     }
-    return { waterN, waterTap, defiler, cost, plan, x, mode, delve, delvePicks, convoke, improvised, convokePips, payKw, kicks, kickX, kickedWith, kickParts, spree, buyback: !!buyback, fullCost, entwine: !!entwine, escalate, replicate, squad, offspring: !!offspring, stickerKick: !!stickerKick, strive, lifeOr, splice, casualty, conspire, bargain, bargainPick, harmonizeTap, harmonizeCut, repeatN };
+    return { pairRep, waterN, waterTap, defiler, cost, plan, x, mode, delve, delvePicks, convoke, improvised, convokePips, payKw, kicks, kickX, kickedWith, kickParts, spree, buyback: !!buyback, fullCost, entwine: !!entwine, escalate, replicate, squad, offspring: !!offspring, stickerKick: !!stickerKick, strive, lifeOr, splice, casualty, conspire, bargain, bargainPick, harmonizeTap, harmonizeCut, repeatN };
   }
   /** T32: the Defilers that offer `obj` a pip cut for life (read/cost.js defilerOf): { src, colour, life } per one this player controls,
    *  for a permanent spell of its colour. */
@@ -9304,8 +9332,19 @@ class Game {
     return F.select(this, what, obj).filter(o => o !== obj && !o.tapped && o.zone === 'battlefield' && !this.sources().some(s => s.obj === o))
       .sort((a, b) => (this.isCreature(a) ? this.chars(a).power : 0) - (this.isCreature(b) ? this.chars(b).power : 0));
   }
+  /** e3e415 (Rhystic Cave, read/add_mana.js rd.rhystic): the plan's sources whose mana ability makes mana "unless any player pays {N}"
+   *  are activated first: each opponent in turn order may pay; one who does leaves that source tapped with no mana. Whether any did. */
+  rhysticFirst(plan) {
+    if (!plan || !(plan.tap || []).length) return false;
+    const byId = new Map(this.sources().map(s => [s.id, s]));
+    let denied = false;
+    for (const id of plan.tap) { const s = byId.get(id), o = s && s.obj; const n = o && !o.tapped ? rhysticOf(o.def) : 0; if (!n) continue;
+      for (const opp of this.livingOpps()) if (this.oppPays(opp, n, { kind: 'other', src: o, by: this })) { o.tapped = true; this.dirty(); this.note(`    ${o.def.name} makes no mana (a player paid {${n}})`); denied = true; break; } }
+    return denied;
+  }
   cast(obj, info, opts) {
     if (info.mode === 'faceup') return this.payFaceUp(info.opt);          // turning a face-down permanent up is not a spell
+    if (info.plan && this.rhysticFirst(info.plan)) { const ni = this.castable(obj, info.mode); if (!ni) { this.note(`    ${obj.def.name}: its cost can't be paid now`); return null; } info.plan = ni.plan; info.cost = ni.cost; }   // e3e415 (Rhystic Cave)
     if (this.anyTypeOne != null) this.anyTypeOne = null;   // e3e415 (North Star): "for one spell this turn": this one
     if (obj && obj.zone === 'exile' && obj.xwTopSrc && (obj.exiledWith || obj.viaExiledWith) === obj.xwTopSrc) this.shareTop(obj);   // trip3 (Share the Spoils)
     // T326 batch 12 (Hedonist's Trove): a spell cast from among the cards exiled with a permanent whose permission allows one a turn
@@ -9708,6 +9747,7 @@ class Game {
       for (const o of pick) o.tapped = true; if (pick.length) { this.dirty(); this.note(`    taps ${pick.map(o => o.def.name).join(', ')} to cast it as though it had flash`); } }
     obj.spreePicks = info.spree ? info.spree.picks : null;
     obj.striveTargets = striveCost(d) ? 1 + (info.strive || 0) : null;
+    obj.pairRep = info.pairRep || null;   // e3e415 (Primitive Justice): [payments of the first cost, of the second]
     if (obj.lifeTargets != null && (d.additional || []).some(ac => (RC.additional(ac, d) || {}).perTarget)) obj.striveTargets = obj.lifeTargets;   // trip3 (Phyrexian Purge): the targets paid for
     if (info.mode === 'retrace') { const land = this.pilot.chooseDiscard(this, 1, obj, { only: o => o.def.isLand }); for (const o of land) this.discard(o); }
     if (info.mode === 'jumpstart') { for (const o of this.pilot.chooseDiscard(this, 1, obj)) this.discard(o); info.exileAfter = true; }
@@ -11274,6 +11314,7 @@ class Game {
   /** The lands this player controls (tapped or not): what "Return a land you control to its owner's hand" can return. */
   returnLandCands() { return this.bf.filter(o => o.zone === 'battlefield' && this.isLandObj(o)); }
   activate(obj, rec, info) {
+    if (info && info.plan && this.rhysticFirst(info.plan)) { const ni = this.activatable(obj, rec); if (!ni) { this.note(`    ${obj.def.name}: that ability's cost can't be paid now`); return false; } info.plan = ni.plan; info.cost = ni.cost; }   // e3e415 (Rhystic Cave)
     const lp0 = this.lifePaidTot || 0;
     this.exercise(obj.def);
     this._actSac = { obj, n: 0 };   // T326 (Ashnod the Uncaring): the permanents its costs sacrifice (Game#sacrifice; not a mana source's, Game#pay), for actEvent
@@ -14150,6 +14191,13 @@ function spendAnyRecs(d) {
     if (sp && !sp.unread) { out.push({ rec, sp }); break; }
   }
   return out;
+}
+/** e3e415 (Rhystic Cave): the {N} any player may pay to stop this permanent's mana ability (read/add_mana.js rd.rhystic), or 0. */
+function rhysticOf(d) {
+  if (!d) return 0;
+  if (Object.prototype.hasOwnProperty.call(d, '_rhy')) return d._rhy;
+  let n = 0; for (const rec of d.manaAbilities || []) for (const e of (rec.a && rec.a.effects) || []) if (e && e.op === 'add_mana') { const r = RM.read(e, rec.a.text); if (r && r.rhystic) n = parseCost(r.rhystic).generic; }
+  Object.defineProperty(d, '_rhy', { value: n, enumerable: false, configurable: true }); return n;
 }
 function striveCost(d) {
   if (d._strive !== undefined) return d._strive;

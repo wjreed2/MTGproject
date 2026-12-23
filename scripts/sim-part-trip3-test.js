@@ -10509,6 +10509,121 @@ row('Rayami: op\'s Serra Angel and White Knight die and go to exile with a blood
   check('Rayami had none before; now flying, vigilance, first strike, protection from black; no lifelink', !kw0.some(k => ['flying', 'vigilance', 'first strike', 'protection'].includes(k)) && ['flying', 'vigilance', 'first strike', 'protection'].every(k => kws.includes(k)) && !kws.includes('lifelink') && (ch.prot || []).some(q => /black/.test(q)), [kw0, kws, ch.prot]);
   check('no gaps', !H.skips().length, H.skips());
 });
+// Kaervek's Torch: "As long as Kaervek's Torch is on the stack, spells that target it cost {2} more to cast." (read/cost.js stack_target_tax; game.js spellCost targetIf.stack; pilot full_cost)
+row('Kaervek\'s Torch: op\'s Torch (X=3) at me; my Counterspell can counter it only by paying {2} more (full cost, {U}{U}+{2}); it does, I stay 40', () => {
+  const H = mk({ me: ['Counterspell', 'Island x2'], op: ['Kaervek\'s Torch', 'Mountain x5'] }, { ai: true, cards });
+  H.respondWith('me', 'Counterspell');
+  const cs = H.find('me:Counterspell', ['hand']) || H.find('me:Counterspell');
+  const t = H.cast('op:Kaervek\'s Torch', { aim: 'player:me', x: 3, pool: ['R', 'C', 'C', 'C'] });
+  const csO = H.G('me').you.graveyard.find(o => o.def.name === 'Counterspell');
+  check('Torch countered, me 40, Counterspell cast at full cost', t && t.zone === 'graveyard' && H.life() === 'me=40 op=40 op2=40' && !!csO && H.log(/Counterspell/, 6).length > 0 && H.log(/cast Counterspell for 4$/, 6).length === 1, [t && t.zone, H.life(), csO && csO.targetIf, H.log(/Torch|Counterspell|counter/i, 8)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+row('Kaervek\'s Torch\'s tax: spellCost, Counterspell with the Torch on the stack: may not target it unless {2} more is paid (targetIfCut 2, tax)', () => {
+  const H = mk({ me: ['Counterspell', 'Island x4'], op: ['Kaervek\'s Torch', 'Gray Ogre'] }, { ai: true, cards });
+  const g = H.G('me'), cs = H.put('me:Counterspell', 'hand'), tor = H.put('op:Kaervek\'s Torch', 'hand');
+  const og = H.put('op:Gray Ogre', 'hand');
+  g.table.stack.push({ kind: 'spell', g: H.G('op'), obj: tor, ctx: {} }); g.table.stack.push({ kind: 'spell', g: H.G('op'), obj: og, ctx: {} });
+  const c0 = g.spellCost(cs);
+  const ok = c0.generic === 0 && !!cs.targetIf && cs.targetIf.tax && cs.targetIfCut.generic === 2 && !cs.targetIf.stack(g.table.stack[0]) && cs.targetIf.stack(g.table.stack[1]);
+  g.table.stack.length = 0; g.spellCost(cs);
+  check('tax 2 (not charged up front); Torch excluded, Ogre allowed; with nothing on the stack no restriction', ok && !cs.targetIf, [c0, cs.targetIf, cs.targetIfCut]);
+});
+// Piracy: "Until end of turn, you may tap lands you don't control for mana. Spend this mana only to cast spells." (read/add_mana.js foreign_lands_turn; effects.js add_mana; game.js sources)
+row('Piracy: I cast it, then cast Hill Giant with only op\'s four Mountains (they tap); before Piracy the Giant could not be cast; the Mountains pay for no ability', () => {
+  const H = mk({ me: ['Piracy', 'Hill Giant', 'Rod of Ruin'], op: ['Mountain x4'] }, { ai: true, cards });
+  const ms = []; for (let i = 0; i < 4; i++) ms.push(H.put('op:Mountain', 'battlefield'));
+  const g = H.G('me'), hg = H.put('me:Hill Giant', 'hand');
+  const before = !!g.castable(hg, 'hand');
+  H.cast('me:Piracy', { keepTurn: true, pool: ['U', 'U'] });
+  const ps = H.put('me:Rod of Ruin', 'battlefield');
+  const act = g.activatable(ps, ps.def.activated[0]);
+  const r = H.cast('me:Hill Giant', { keepTurn: true, noMana: true });
+  check('not castable before; cast after with op\'s Mountains all tapped', !before && hg.zone === 'battlefield' && ms.every(m => m.tapped), [before, hg.zone, ms.map(m => m.tapped), H.log(/Piracy|Hill Giant/, 6)]);
+  check('the Mountains\' mana does not pay for an ability', !act, [!!act]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+// Primitive Justice: "As an additional cost to cast this spell, you may pay {1}{R} and/or {1}{G} any number of times. / Destroy target artifact. For each additional {1}{R} you paid, destroy another target artifact. For each additional {1}{G} you paid, destroy another target artifact, and you gain 1 life." (read/cost.js pair_repeat; game.js castable pairRep; effects.js prN; read/repeat_for_each.js pair_rep)
+row('Primitive Justice: op has Ornithopter, Sol Ring and a second Ornithopter; with {1}{R} + {1}{G}{G} + {1}{R} I pay one of each extra: all three destroyed, I gain 1; with only {1}{R}, one destroyed and no life', () => {
+  const run = pool => {
+    const H = mk({ me: ['Primitive Justice'], op: ['Ornithopter x2', 'Sol Ring'] }, { ai: true, cards });
+    const arts = [H.put('op:Ornithopter', 'battlefield'), H.put('op:Ornithopter', 'battlefield'), H.put('op:Sol Ring', 'battlefield')];
+    const pj = H.cast('me:Primitive Justice', { pool });
+    return { H, arts, pj };
+  };
+  const a = run(['R', 'C', 'G', 'C', 'R', 'C']);
+  check('three destroyed, me 41', a.arts.every(o => o.zone === 'graveyard') && a.H.life() === 'me=41 op=40 op2=40' && JSON.stringify(a.pj.pairRep) === '[1,1]', [a.arts.map(o => o.zone), a.H.life(), a.pj.pairRep, a.H.log(/Justice|destroy|gain/i, 8)]);
+  const b = run(['R', 'C']);
+  check('one destroyed, me 40', b.arts.filter(o => o.zone === 'graveyard').length === 1 && b.H.life() === 'me=40 op=40 op2=40', [b.arts.map(o => o.zone), b.H.life(), b.pj && b.pj.pairRep]);
+  check('no gaps', !a.H.skips().length && !b.H.skips().length, a.H.skips().concat(b.H.skips()));
+});
+// Sharkey, Tyrant of the Shire: "Activated abilities of lands your opponents control can't be activated unless they're mana abilities. / Sharkey has all activated abilities of lands your opponents control except mana abilities. / Mana of any type can be spent to activate Sharkey's abilities." (read/restriction.js nonmana; table.js cantActivateWhy; read/grant_ability.js noMana; read/spend_any.js)
+row('Sharkey: op\'s Strip Mine can\'t use its sacrifice ability but still taps for {C}; Sharkey has Strip Mine\'s and Mishra\'s Factory\'s non-mana abilities (not {T}: Add {C}) and can pay the Factory\'s {1}', () => {
+  const H = mk({ me: ['Sharkey, Tyrant of the Shire'], op: ['Strip Mine', 'Mishra\'s Factory'] }, { ai: true, cards });
+  const sh = H.put('me:Sharkey, Tyrant of the Shire', 'battlefield'); sh.sick = false;
+  const sm = H.put('op:Strip Mine', 'battlefield'); H.put('op:Mishra\'s Factory', 'battlefield');
+  const g = H.G('me'), o = H.G('op'), ga = g.grantedAbilities(sh);
+  check('Strip Mine\'s sacrifice banned; its mana not', !!o.table.cantActivateWhy(o, sm, sm.def.activated[0].a) && !o.table.cantActivateWhy(o, sm) && o.sources().some(s => s.obj === sm), [o.table.cantActivateWhy(o, sm, sm.def.activated[0].a), o.table.cantActivateWhy(o, sm)]);
+  check('Sharkey has the three non-mana abilities, no mana ability', ga.length === 3 && ga.some(r => /Destroy target land/.test(r.a.text)) && ga.some(r => /becomes a 2\/2/.test(r.a.text)) && !g.manaRecs(sh).some(r => r.granted), [ga.map(r => r.a.text), g.manaRecs(sh).length]);
+  const fac = ga.find(r => /becomes a 2\/2/.test(r.a.text)); g.you.pool.push('G'); const ok = !!g.activatable(sh, fac); g.you.pool.length = 0;
+  check('the Factory\'s {1} payable', ok, [ok]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+// Lightning Storm: "~ deals X damage to any target, where X is 3 plus the number of charge counters on ~. / Discard a land card: Put two charge counters on ~. You may choose a new target for it. Any player may activate this ability but only if ~ is on the stack." (read/choose.js, read/restriction.js stack_act; effects.js stackActs; table.js run)
+row('Lightning Storm: I aim it at op; op discards a Forest (two charge counters) and moves it to me; with a Mountain in my hand I move it back, and op (no more lands) takes 7; without one I take 5', () => {
+  const run = myLand => {
+    const H = mk({ me: ['Lightning Storm', 'Mountain x2'], op: ['Forest x3'], op2: [] }, { ai: true, cards });
+    const o = H.G('op'), f = o.you.library.find(x => x.def.name === 'Forest'); o.move(f, 'hand');
+    if (myLand) { const m = H.G('me').you.library.find(x => x.def.name === 'Mountain'); H.G('me').move(m, 'hand'); }
+    const ls = H.cast('me:Lightning Storm', { aim: 'player:op', pool: ['R', 'R', 'C'] });
+    return { H, ls, f };
+  };
+  const a = run(false);
+  check('me 35, Forest discarded, no counters left on the card', a.H.life() === 'me=35 op=40 op2=40' && a.f.zone === 'graveyard' && !(a.ls.counters && a.ls.counters.charge), [a.H.life(), a.f.zone, a.ls.counters, a.H.log(/Storm|discard|targets|damage/i, 8)]);
+  const b = run(true);
+  check('op 33 after it went back and forth', b.H.life() === 'me=40 op=33 op2=40' && b.H.log(/now targets/, 6).length === 2, [b.H.life(), b.H.log(/Storm|discard|targets|damage/i, 10)]);
+  check('no gaps', !a.H.skips().length && !b.H.skips().length, a.H.skips().concat(b.H.skips()));
+});
+// Swirl the Mists: "As this enchantment enters, choose a color word. / All instances of color words in the text of spells and permanents are changed to the chosen color word." (read/choose.js color word; read/change_type.js mists; text-fx.js mistsSync; game.js sba)
+row('Swirl the Mists (green chosen): op\'s White Knight has protection from green, not black; my Doom Blade ("nongreen") destroys op\'s Black Knight; once Swirl is gone the White Knight has protection from black again', () => {
+  const H = mk({ me: ['Swirl the Mists', 'Doom Blade'], op: ['White Knight', 'Black Knight'] }, { ai: true, cards });
+  const wk = H.put('op:White Knight', 'battlefield'), bk = H.put('op:Black Knight', 'battlefield');
+  const sw = H.cast('me:Swirl the Mists', {});
+  sw.chosenColor = 'G'; H.G('me').sba();
+  const p1 = String(wk.def.keywords.get('protection'));
+  H.cast('me:Doom Blade', { aim: bk });
+  H.G('me').move(sw, 'graveyard'); H.G('me').sba();
+  const p2 = String(wk.def.keywords.get('protection'));
+  check('from green, Black Knight destroyed, then from black', p1 === 'from green' && bk.zone === 'graveyard' && p2 === 'from black', [p1, bk.zone, p2, H.log(/Swirl|Doom|destroy/i, 6)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+// Raging River: "Whenever one or more creatures you control attack, each defending player divides all creatures without flying they control into a "left" pile and a "right" pile. Then, for each attacking creature you control, choose "left" or "right." That creature can't be blocked this combat except by creatures with flying and creatures in a pile with the chosen label." (read/choose.js river; read/restriction.js; effects.js choose 'river'; table.js canBlock)
+row('Raging River: my Hill Giant attacks op (Gray Ogre, Hill Giant, Serra Angel): op splits Hill Giant | Gray Ogre, I choose the weaker pile; only that pile\'s creature and Serra Angel can block', () => {
+  const H = mk({ me: ['Raging River', 'Hill Giant'], op: ['Gray Ogre', 'Hill Giant', 'Serra Angel'], op2: [] }, { ai: true, cards });
+  H.put('me:Raging River', 'battlefield'); const hg = H.put('me:Hill Giant', 'battlefield'); hg.sick = false;
+  const og = H.put('op:Gray Ogre', 'battlefield'), ohg = H.put('op:Hill Giant', 'battlefield'), sa = H.put('op:Serra Angel', 'battlefield');
+  const T = H.G('me').table, me = H.G('me'), op = H.G('op');
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  let can = null;
+  if (hg.river) { hg.river.key = T.turnId(); for (const o of [og, ohg, sa]) { o.tapped = false; o.blocking = null; } can = { og: T.canBlock(op, og, me, hg), ohg: T.canBlock(op, ohg, me, hg), sa: T.canBlock(op, sa, me, hg) }; }
+  check('the chosen pile is Gray Ogre\'s (left: Hill Giant, right: Gray Ogre): Ogre and Angel may block, op\'s Hill Giant not', !!can && can.og === true && can.ohg === false && can.sa === true && H.log(/divides: left Hill Giant; right Gray Ogre/, 8).length === 1, [can, H.log(/divides|chooses/, 4)]);
+  check('no gaps', !H.skips().length, H.skips());
+});
+// Rhystic Cave: "{T}: Choose a color. Add one mana of that color unless any player pays {1}. Activate only as an instant." (read/add_mana.js rhystic; game.js rhysticFirst in cast / activate)
+row('Rhystic Cave: Hill Giant with three Forests and the Cave: op with an untapped Plains pays {1}, the Cave makes nothing and the Giant stays in my hand; op with no land can\'t pay and the Giant resolves', () => {
+  const run = opLands => {
+    const H = mk({ me: ['Rhystic Cave', 'Forest x3', 'Hill Giant'], op: ['Plains x2'], op2: [] }, { ai: true, cards });
+    const rc = H.put('me:Rhystic Cave', 'battlefield'); for (let i = 0; i < 3; i++) H.put('me:Forest', 'battlefield');
+    const pl = []; for (let i = 0; i < opLands; i++) pl.push(H.put('op:Plains', 'battlefield'));
+    H.cast('me:Hill Giant', { noMana: true });
+    return { H, rc, pl, hg: H.find('me:Hill Giant', ['hand', 'battlefield', 'graveyard']) || H.G('me').bf.find(o => o.def.name === 'Hill Giant') };
+  };
+  const a = run(1);
+  check('op paid (its Plains tapped), Cave tapped, Giant in hand', a.rc.tapped && a.pl[0].tapped && a.H.G('me').you.hand.some(o => o.def.name === 'Hill Giant') && a.H.log(/makes no mana/, 4).length === 1, [a.rc.tapped, a.pl[0].tapped, a.H.log(/Giant|Cave|pays/i, 6)]);
+  const b = run(0);
+  check('Giant on the battlefield', b.H.G('me').bf.some(o => o.def.name === 'Hill Giant') && b.rc.tapped, [b.H.log(/Giant|Cave|pays/i, 6)]);
+  check('no gaps', !a.H.skips().length && !b.H.skips().length, a.H.skips().concat(b.H.skips()));
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

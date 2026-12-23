@@ -29,6 +29,8 @@ function read(text) {
   // c5c34c (Sunglasses of Urza): "You may spend white mana as though it were red mana.": that colour also pays each red symbol (asCol)
   { const cm = /^you may spend (white|blue|black|red|green) mana as though it were (white|blue|black|red|green) mana$/.exec(t); const L = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
     if (cm && cm[1] !== cm[2]) return { who: 'you', anyType: false, colour: L[cm[1]], asCol: L[cm[2]], scope: { kind: 'all' } }; }
+  // e3e415 (Sharkey, Tyrant of the Shire): "Mana of any type can be spent to activate ~'s abilities.": its own abilities, the inherited ones too
+  if (/^mana of any type can be spent to activate (?:~|this (?:creature|permanent|artifact)|[a-z0-9' ,-]+?)'s abilities$/.test(t)) return { who: 'you', anyType: true, scope: { kind: 'own_abilities' } };
   if (!/\bspend mana\b/.test(t)) return null;
   const m = HEAD.exec(t);
   if (!m) return /^(you|players) (?:may|can) spend mana (as though|of any type)/.test(t) ? { unread: String(text || '') } : null;
