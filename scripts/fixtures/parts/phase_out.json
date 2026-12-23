@@ -596,10 +596,9 @@
   },
   {
    "card": "Equipoise",
-   "variation": "unread: a tail",
+   "variation": "read (c5c34c: read/phase_out.js equipoise, played in sim-part-c5-test.js)",
    "text": "",
-   "steps": [],
-   "unreadOk": true
+   "steps": []
   },
   {
    "card": "Teferi's Realm",

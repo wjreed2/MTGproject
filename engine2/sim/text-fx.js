@@ -201,4 +201,35 @@ function endWhile(g) {
   if (!any) (g.table || g).textWhile = false;
 }
 
-module.exports = { boxSwap, endWhile, plan, creatureTypes, COLORS, LANDS, LETTER, swapText, swapEntry, swapDef, wordsIn, apply, endTurn, plural };
+/**
+ * e3e415 (Swirl the Mists, read/change_type.js 'mists'): while such a permanent is on the battlefield with a colour chosen, every colour word
+ * in the text of each permanent and spell is that one (the latest of them, 613.7): its other colour words swapped to it (o.mists the chosen
+ * word; until 'mists' among o.textFx, so the other text changes stay); when none is left, each is its own text again. Game#sba.
+ */
+const isMists = d => (d.statics || []).some(r => ((r.a && r.a.effects) || []).some(e => e && e.op === 'change_type' && e.rd && e.rd.form === 'mists'));
+function mistsSync(g) {
+  const T = g.table, games = T ? T.games.filter(h => !h.eliminated) : [g];
+  const srcs = games.flatMap(h => h.bf).filter(o => o.zone === 'battlefield' && !o.phasedOut && !o.neutered && o.chosenColor && isMists(o.def)).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+  const want = srcs.length ? (FULL[srcs[srcs.length - 1].chosenColor] || String(srcs[srcs.length - 1].chosenColor).toLowerCase()) : null;
+  if (!want && !(T || g).mistsOn) return;
+  (T || g).mistsOn = !!want;
+  const objs = games.flatMap(h => h.bf.filter(o => o.zone === 'battlefield')).concat(T ? T.stack.filter(it => it && it.kind === 'spell' && it.obj).map(it => it.obj) : []);
+  for (const o of objs) {
+    if (o.textFx && o.def !== o.textDef) { o.textFx = null; o.textBase = null; o.textDef = null; o.mists = null; }
+    const has = o.mists || null;
+    if (has === want) continue;
+    const keep = (o.textFx || []).filter(x => x.until !== 'mists');
+    const base = o.textFx ? o.textBase : o.def;
+    if (want && !wordsIn({ def: base }, 'color').some(c => c !== want)) { if (has) { /* falls through to drop the old swap */ } else continue; }
+    const add = want && wordsIn({ def: base }, 'color').some(c => c !== want) ? COLORS.filter(c => c !== want).map(c => ({ kind: 'color', from: c, to: want, until: 'mists' })) : [];
+    const list = keep.concat(add);
+    const h = o.home || g;
+    if (!list.length) { o.def = base; o.textFx = null; o.textBase = null; o.textDef = null; }
+    else { const nd = swapDef(base, list); if (!nd) continue; o.textBase = base; o.textFx = list; o.textDef = nd; o.def = nd; }
+    o.mists = add.length ? want : null;
+    h.dirty(); if (h.table) h.table.crossDirty = true;
+  }
+}
+const FULL = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
+
+module.exports = { mistsSync, boxSwap, endWhile, plan, creatureTypes, COLORS, LANDS, LETTER, swapText, swapEntry, swapDef, wordsIn, apply, endTurn, plural };

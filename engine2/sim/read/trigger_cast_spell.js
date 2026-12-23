@@ -75,6 +75,10 @@ const ADJ = {
 };
 function readSpellWords(s0) {
   let s = lc(s0).replace(/\s+/g, ' ').trim();
+  // e3e415 (Rose Noble: "a Doctor spell or creature spell with doctor's companion"): the keyword is the second alternative's only
+  { const m = /^(an? [a-z]+ spell) or ([a-z]+ spell) with (doctor's companion)$/.exec(s);
+    if (m) { const L = readSpellWords(m[1]), R = readSpellWords(m[2]);
+      if (!L.unread && !R.unread && L.alts.length === 1 && R.alts.length === 1 && !Object.keys(L.adj).length && !Object.keys(R.adj).length) return { alts: [L.alts[0], Object.assign({}, R.alts[0], { adj: { kws: [m[3]] } })], adj: {} }; } }
   const out = { alts: [], adj: {} };
   // after the noun
   for (let guard = 0; guard < 6; guard++) {
@@ -440,6 +444,8 @@ function read(rec, def) {
   if (!rd.unread && !rd.condRead && tr.condition && /^if it'?s at least one of the chosen colou?rs$/i.test(String(tr.condition.text || '').trim())) { rd.adj = Object.assign({}, rd.adj, { chosenColours: true }); rd.condRead = true; }
   // T326 (Gandalf the Grey): the data filed the modal head "choose one that hasn't been chosen" as the trigger's condition (read/modal.js unchosen)
   if (!rd.unread && !rd.condRead && tr.condition && /^choose one that hasn'?t been chosen(?: this turn)?$/i.test(String(tr.condition.text || '').trim()) && /, choose one that hasn'?t been chosen(?: this turn)? —/i.test(String(rec.a.text || ''))) rd.condRead = true;
+  // e3e415 (Captured by the Consulate): "Whenever an opponent casts a spell, if it has a single target, …": the head's "with a single target" (115.7a)
+  if (!rd.unread && !rd.condRead && !rd.targets && tr.condition && /^if it has a single target$/i.test(String(tr.condition.text || '').trim())) { rd.targets = { k: 'any', single: true, only: true }; rd.condRead = true; }
   // T326 (Ink-Treader Nephilim): "…, if that spell targets only this creature, …": the intervening if is the head's "that targets only ~"
   if (!rd.unread && !rd.condRead && !rd.targets && tr.condition && /^if that spell targets only (?:this creature|~)$/i.test(String(tr.condition.text || '').trim())) { rd.targets = { k: 'self', only: true }; rd.condRead = true; }
   // e3 (Beamsplitter Mage): "…, if you control one or more other creatures that spell could target, choose one of those creatures. Copy

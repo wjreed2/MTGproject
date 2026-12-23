@@ -78,6 +78,12 @@ function interpretText(text) {
   eat(/^\s*of that colou?r\s*$/g, (g, o, src) => !!(src && src.chosenColor) && (((o.zone === 'battlefield' ? (o.home || g).chars(o).colors : null) || o.def.colors || []).includes(src.chosenColor)));
   // c5c34c (Delirium: "Cast this spell only during an opponent's turn. Tap target creature that player controls."): the data's own
   // gloss of "that player", the active player (eaten first: "that player controls" alone is RF3's) (an opponent: the spell is cast only on their turn)
+  // e3e415 (Finishing Move: "target creature you control deals damage equal to its power to target creature you don't control"): the
+  // data's "; dealt by target creature you control" names the source, read by read/damage.js (from the aimed creature), not the recipient
+  eat(/\s*; dealt by target creature you control\s*$/g, () => true);
+  // e3e415 (Kjeldoran Pride: "attach this Aura to target creature other than enchanted creature"): any creature but the source's host
+  // (eaten before "enchanted creature" would read as the host itself)
+  eat(/^\s*other than (?:the )?enchanted creature\s*$/g, (g, o, src) => !(src && src.attachedTo && o === src.attachedTo));
   // e3e415 (Misfortune: "An opponent chooses one — … each creature that player controls"): the data's gloss: the opponent who chose the mode
   // (effects.js pickModes ctx.modeChooser, kept on the source as modeChooserNow while the modes resolve)
   eat(/\bthat player controls \(the choosing opponent\)/g, (g, o, src) => { const p = (src && src.modeChooserNow) || g.thatOpp; return !!(p && p.game) && (o.home || g) === p.game; });
@@ -1656,6 +1662,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'cursesOnEnch') { const pl = src && src.enchantsPlayer; if (!pl) return 0; const all = g.table ? g.table.games.flatMap(v => v.bf) : g.bf; return all.filter(o => o.enchantsPlayer === pl && (o.def.subLc || []).includes('curse')).length; }   // T326 (Curse of Surveillance)
   if (r.what === 'craftColours') { const o = ctx && ctx.src; return o ? new Set((o.craftedWith || []).filter(c => c && c.zone === 'exile').flatMap(c => (c.def.colors || []).filter(x => 'WUBRG'.includes(x)))).size : 0; }   // c5c34c (Sunbird Effigy)
   if (r.what === 'craftMv') { const o = ctx && ctx.src; return o ? (o.craftedWith || []).filter(c => c && c.zone === 'exile').reduce((t, c) => t + (c.def.mv || 0), 0) : 0; }   // trip3 (Jadeheart Attendant)
+  if (r.what === 'exiledTotal') { const o = ctx && ctx.src, H = o ? ((o.home || g).table ? (o.home || g).table.games : [o.home || g]) : []; return H.flatMap(h => h.you.exile).filter(c => c && c.exiledWith === o).reduce((t, c) => t + (+(r.stat === 'power' ? c.def.basePower : c.def.baseToughness) || 0), 0); }   // c5c34c (Sutured Ghoul)
   if (r.what === 'craftPow') { const o = ctx && ctx.src; return o ? (o.craftedWith || []).filter(c => c && c.zone === 'exile').reduce((t, c) => t + (+c.def.basePower || 0), 0) : 0; }   // T326 (Mastercraft Raptor)
   if (r.what === 'kwAmong') return r.kws.filter(k => g.bf.some(o => o.zone === 'battlefield' && g.isCreature(o) && g.hasKw(o, k))).length;   // T326 (Odric, Blood-Cursed)
   if (r.what === 'colourPairs') { const ps = new Set(); for (const o of g.bf) { const cs = [...new Set(g.chars(o).colors || o.def.colors || [])]; if (cs.length === 2) ps.add(cs.sort().join('')); } return ps.size; }   // T326 (Niv-Mizzet, Guildpact)
@@ -1701,6 +1708,9 @@ function ownAmount(g, r, ctx) {
   // T139: the base of a wrapped player count ('1 life for each player': Benediction of Moons): the players still in the game
   if (r.what === 'count' && r.count === 'players' && /^(?:opponent|player)$/.test(r.noun || '') && !r.base) return /player/.test(r.noun) ? (g.table ? 1 + g.livingOpps().length : 1) : (g.table ? g.livingOpps().length : g.opps.filter(o => !o.dead).length);
   if (r.what === 'chosenColoursOf') { const src = ctx && ctx.src, o = (ctx && ctx.evt && ctx.evt.obj) || (ctx && ctx.spell); if (!src || !src.chosenColors || !o || !o.def) return 0; const cs = o.def.colors || []; return src.chosenColors.filter(c => cs.includes(c)).length; }   // T326 day B (Tablet of the Guilds)
+  // e3e415 (Ogre Battlecaster: "When you cast that spell, this creature gets +X/+0 …, where X is that spell's mana value"): the spell the
+  // cast-now before it cast (ctx.castWayObjs), its mana value as cast (202.3: not the additional {R}{R})
+  if (r.what === 'stat' && r.of === 'spell' && r.stat === 'mv' && ctx && ctx.castWayObjs && ctx.castWayObjs.length === 1 && ctx.castWayObjs[0].def) { const o = ctx.castWayObjs[0]; return (o.def.mv || 0) + (o.zone === 'stack' ? o.castX || 0 : 0); }
   if (r.what === 'stat' && r.of === 'target' && r.stat === 'mv') { let o = null; if (ctx && ctx.picked) for (const v of ctx.picked.values()) { const x = [].concat(v || []).find(y => y && y.def && !y.kind); if (x) { o = x; break; } } return o ? o.def.mv || 0 : null; }   // T326 (Fateful Handoff)
   if (r.what === 'enterLifePaid') return (ctx && ctx.src && ctx.src.enterLifePaid) || 0;   // T326 (Phyrexian Processor)
   if (r.what === 'lostLifeStart') { const p = ctx && ctx.evt && (ctx.evt.player || (ctx.evt.opp && ctx.evt.opp.game)); if (!p) return null; const v = p.lifeTurnStart != null ? p.lifeTurnStart : p.you && typeof p.you.life === 'number' ? p.you.life : null; return v == null ? null : Math.max(0, v); }   // (t326: no turn begun yet at this table: its life now)   // T326 day D (Sengir)
@@ -1736,6 +1746,9 @@ function ownAmount(g, r, ctx) {
       const v = r.stat === 'power' ? o.lastPower : o.lastToughness; return v != null ? Math.max(0, v) : (r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0;
     }
   }
+  // e3e415 (Blood Lust: "Otherwise, it gets +4/-X until end of turn, where X is its toughness minus 1"): on a spell with one target
+  // creature, "its" is that creature's (as 'mv' below)
+  if (r.what === 'stat' && r.of === 'it' && (r.stat === 'power' || r.stat === 'toughness') && src && !src.def.hasPT && !(src.zone === 'battlefield' && (src.home || g).isCreature(src)) && !(ctx && ctx.evt && ctx.evt.obj) && ctx && ctx.aimed && ctx.aimed.length === 1 && ctx.aimed[0] && ctx.aimed[0].def && ctx.aimed[0] !== src && ctx.aimed[0].zone === 'battlefield') { const o = ctx.aimed[0]; return Math.max(0, (o.home || g).chars(o)[r.stat] || 0); }
   // e3 (Kry Shield): "That creature gets +0/+X …, where X is its mana value" on a non-creature's ability: the creature the step before targeted
   if (r.what === 'stat' && r.of === 'it' && r.stat === 'mv' && src && !(src.zone === 'battlefield' && (src.home || g).isCreature(src)) && ctx && ctx.aimed && ctx.aimed.length === 1 && ctx.aimed[0] && ctx.aimed[0].def && ctx.aimed[0] !== src) return ctx.aimed[0].def.mv || 0;
   // T85: 'the amassed Army's power' (Surrounded by Orcs): the Army the amass before it put counters on (effects.js ctx.amassed)
@@ -4024,6 +4037,7 @@ function evalRd(g, rd, ctx, src) {
       const a = (it.home || g).chars(it).power, b = (s.home || g).chars(s).power; return rd.cmp === '>' ? a > b : a < b; }
     case 'def_pcounter': { const o = src && (src.attachedTo || src); if (!o || o.zone !== 'battlefield' || !o.attacking || !o.defending || !o.defending.game) return false; return playerCounters(o.defending.game, rd.kind) > 0; }   // c5c34c (Nightkin Ambusher)
     case 'revealed_name_gy': { const o = ((ctx && ctx.revealed) || []).find(x => x && x.def); if (!o) return false; const h = (src && src.home) || g; return h.you.graveyard.some(c => c !== o && c.def && c.def.name === o.def.name); }   // c5c34c (Candles of Leng: read/branch.js)
+    case 'host_sub_you': { const o = (ctx && ctx.obj) || (src && src.attachedTo); if (!o || o.zone !== 'battlefield' || !src) return false; return (o.home || g) === (src.home || g) && hasSub(o.home || g, o, rd.sub); }   // c5c34c (Burden of Proof, read/branch.js)
     case 'atk_alone': { const o = src && (src.attachedTo || src); if (!o || o.zone !== 'battlefield') return false; const h = o.home || g, c = h.combat; return !!c && !!o.attacking && (c.declared || c.attackers).length === 1 && (c.declared || c.attackers)[0] === o; }   // c5c34c (Gutter Skulker: read/branch.js)
     case 'act_timing': return true;   // T211: words another reading enforces (activation timing: Game#activatable; crew bonus: Game#crewPower)
     case 'opp_poison': { const r = g.livingOpps().some(p => (p.poison || 0) >= rd.n); return rd.neg ? !r : r; }   // P53b corrupted

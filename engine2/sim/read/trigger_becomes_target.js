@@ -215,4 +215,22 @@ function missingTargetHalf(a, abilities) {
   c.trigger = { event: 'becomes_target', subject: { or_self: true }, controller_scope: 'any' };
   return c;
 }
-module.exports = { missingTargetHalf, read, parse, fits, firstFits, readHead, synth };
+/** c5c34c (Bill Potts): "Whenever you cast an instant or sorcery spell that targets only Bill Potts or activate an ability that targets
+ *  only Bill Potts, copy that spell or ability. You may choose new targets for the copy. This ability triggers only once each turn.": the
+ *  data files one cast trigger. Its record becomes the spell half (its words, read/trigger_cast_spell.js "that targets only this creature");
+ *  the ability half is a becomes_target record (an activated ability of yours that targets only it, as Agrus Kos's: the event's item is
+ *  copied, read/copy_spell.js). The two share the once each turn (rec.onceWith, Game#_trigCtx). Returns the new record, or null. */
+function abilityHalf(rec, def) {
+  const a = rec && rec.a;
+  if (!a || a.kind !== 'triggered' || !a.trigger || a.trigger.event !== 'cast_spell' || !def) return null;
+  const nm = String(def.name || '').toLowerCase(), t = String(a.text || '').trim().toLowerCase().split(nm).join('~');
+  if (!/^whenever you cast an instant or sorcery spell that targets only ~ or activate an ability that targets only ~, copy that spell or ability\. you may choose new targets for the copy\. this ability triggers only once each turn\.?$/.test(t)) return null;
+  if (!(a.effects || []).length || a.effects[0].op !== 'copy_spell') return null;
+  a.text = 'Whenever you cast an instant or sorcery spell that targets only this creature, copy that spell. You may choose new targets for the copy. This ability triggers only once each turn.';
+  a.trigger = Object.assign({}, a.trigger, { subject: { types: ['spell'], text: 'instant or sorcery spell that targets only this creature' }, once_each_turn: true });
+  a.effects = [Object.assign({}, a.effects[0], { text: 'copy that spell. You may choose new targets for the copy.' })]; delete a.effects[0].rd;
+  const idx = rec.idx + ':ability';
+  rec.onceWith = idx;
+  return { a: { kind: 'triggered', trigger: { event: 'becomes_target', subject: { or_self: true }, controller_scope: 'you', once_each_turn: true }, effects: [{ op: 'copy_spell', text: 'copy that ability. You may choose new targets for the copy.' }], text: 'Whenever this creature becomes the target of an activated ability you control that targets only it, copy that ability. You may choose new targets for the copy. This ability triggers only once each turn.' }, idx, onceWith: rec.idx };
+}
+module.exports = { missingTargetHalf, abilityHalf, read, parse, fits, firstFits, readHead, synth };

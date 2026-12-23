@@ -34948,5 +34948,10 @@ row("nothing aims at my permanents: the AI keeps Red Herring in hand", () => {
   H.turn('op', { main1: () => { H.cast('op:Lightning Bolt', { pool: ['R'], keepTurn: true, aim: 'player:me' }); H.settle(); } });
   check('Red Herring stays in hand', rh.zone === 'hand', [rh.zone, H.log(/Herring|Bolt/i, 8)]);
 });
+row("Damping Engine: its \"may sacrifice … to ignore this effect\" line is never offered as an activation (only Game#mostPermsSac)", () => {
+  const H = mk({ me: ['Serra Angel', 'Damping Engine'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const de = H.put('me:Damping Engine'); H.settle();
+  check('not activatable by its controller', (de.def.activated || []).every(r => !g.activatable(de, r)), (de.def.activated || []).length);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

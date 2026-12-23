@@ -58,7 +58,7 @@ function quoted(t) {
 }
 
 /** Kernel trigger events a granted trigger can use (data event → the event the kernel emits). */
-const OBJECT_EVENTS = { etb: 'etb', dies: 'dies', ltb: 'ltb', put_into_graveyard: 'put_into_graveyard', becomes_untapped: 'becomes_untapped', counter_placed: 'counter_placed', attack: 'attack', block: 'block', becomes_blocked: 'becomes_blocked', deal_combat_damage: 'deal_combat_damage', deals_damage: 'deals_damage', dealt_damage: 'dealt_damage', becomes_tapped: 'becomes_tapped', becomes_target: 'becomes_target', sacrifice: 'sacrifice' };   // (trip3 sacrifice: Nazgûl Battle-Mace, heard as read/trigger_leave.js reads it)
+const OBJECT_EVENTS = { etb: 'etb', dies: 'dies', ltb: 'ltb', put_into_graveyard: 'put_into_graveyard', becomes_untapped: 'becomes_untapped', counter_placed: 'counter_placed', attack: 'attack', block: 'block', becomes_blocked: 'becomes_blocked', deal_combat_damage: 'deal_combat_damage', deals_damage: 'deals_damage', dealt_damage: 'dealt_damage', becomes_tapped: 'becomes_tapped', becomes_target: 'becomes_target', sacrifice: 'sacrifice', exiled: 'exiled' };   // (trip3 sacrifice: Nazgûl Battle-Mace, heard as read/trigger_leave.js reads it)
 const PLAYER_EVENTS = new Set(['upkeep', 'end_step', 'lifegain', 'turn_begins', 'begin_combat', 'draw_step']);
 
 /** Is the grant written for the permanent this Aura / Equipment is on? */
@@ -374,6 +374,7 @@ function inheritOf(at, def) {
   // abilities are not among def.activated)
   if (src === 'the chosen permanent except for loyalty abilities' && def && (require('./choose').enterChoices(def) || []).some(c => c && c.kind === 'nonland_perm')) return { zone: 'chosen', whats: null };
   if (src === 'all lands on the battlefield') return { zone: 'battlefield', whats: ['land'], whose: 'any' };   // T326 (Manascape Refractor): every player's lands (Game#inheritFrom)
+  if (src === 'all lands your opponents control except mana abilities' || src === 'lands your opponents control except mana abilities') return { zone: 'battlefield', whats: ['land'], whose: 'opp', noMana: true };   // e3e415 (Sharkey, Tyrant of the Shire: Game#manaRecs noMana)
   if (src === 'all creatures your opponents control') return { zone: 'battlefield', whats: ['creature'], whose: 'opp' };   // T190: Drana and Linvala (Game#inheritFrom: the opponents' creatures)
   if (src === 'all legendary creatures you control') return { zone: 'battlefield', whats: ['creature'], whose: 'you', legendary: true, other: true };
   return null;

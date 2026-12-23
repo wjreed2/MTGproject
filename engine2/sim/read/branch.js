@@ -545,7 +545,7 @@ const READ = [
   [/^if you didn'?t cast it from your hand$/, () => ({ k: 'cast_from', zone: 'hand', neg: true, own: true })],
   [/^if you cast it from anywhere other than your hand$/, () => ({ k: 'cast_from', zone: 'hand', neg: true, own: true, cast: true })],   // c5 (Alex Wilder, Runaway): cast, and not from hand
   [/^(?:addendum — )?if you cast (?:this spell|it) during your main phase$/, () => ({ k: 'cast_main' })],   // (K8b: "if you cast it", Sentinel's Mark's enters trigger)
-  [/^if you controlled (an? [a-z]+) as you cast this spell$/, m => ({ k: 'control', clause: m[1] })],   // Faerie Fencing: read on resolution, as the commander case is
+  [/^if you controlled (an? [a-z]+|a modified creature) as you cast this spell$/, m => ({ k: 'control', clause: m[1] })],   // (e3e415 Flame Discharge: "a modified creature", 700.9)   // Faerie Fencing: read on resolution, as the commander case is
   [/^if you control a commander(?: as you cast this spell)?$/, () => ({ k: 'commander' })],
   // "if an opponent has cast a blue or black spell this turn" (Veil of Summer); "if you control a green or blue permanent"
   // (Hungering Yeti); "if you control a permanent with flash" (Mutual Destruction)
@@ -585,6 +585,7 @@ const READ = [
   // of the cast's payment (Game#settleSpent obj.spentAs); neg: "unless"
   // T326 (Sundering Stroke): "if at least seven red mana was spent to cast this spell": N of that colour (filter.js colour_spent)
   [/^(if|unless) at least (\w+) (white|blue|black|red|green) mana was spent to cast (?:it|this spell)$/, m => (num(m[2]) ? { k: 'colour_spent', want: Array(num(m[2])).fill({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[3]]), neg: m[1] === 'unless' } : null)],
+  [/^if ((?:\{[wubrgc]\})+) wasn'?t spent to cast (?:it|this spell|this creature)$/, m => ({ k: 'colour_spent', want: m[1].match(/[wubrgc]/g).map(c => c.toUpperCase()), neg: true })],   // e3e415 (Wumpus Aberration: "if {C} wasn't spent to cast it")
   [/^(if|unless) ((?:\{[wubrgc]\})+) was spent to cast (?:it|this spell|this creature)$/, m => ({ k: 'colour_spent', want: m[2].match(/[wubrgc]/g).map(c => c.toUpperCase()), neg: m[1] === 'unless' })],
   // e3 (Sundering Stroke): "if at least seven red mana was spent to cast this spell": that many units of the colour (colour_spent)
   [/^if at least (\w+) (white|blue|black|red|green) mana was spent to cast (?:it|that spell|this spell)$/, m => (num(m[1]) ? { k: 'colour_spent', want: Array(num(m[1])).fill({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[2]]), neg: false } : null)],
@@ -637,6 +638,8 @@ const READ = [
   [/^(?:if|as long as) (?:enchanted|equipped) creature'?s (power|toughness) is (\w+) or (greater|less)$/, m => (num(m[2]) == null ? null : { k: 'pt', who: 'attached', stat: m[1], cmp: m[3] === 'greater' ? '>=' : '<=', n: num(m[2]) })],
   // e3e415 (Jett Reno, Problem Solver: "unless her power is 4 or greater" / "If her power is 4 or greater, instead"): the card's own, by its pronoun
   [/^(if|unless) (?:her|his) (power|toughness) is (\w+) or (greater|less)(?:, instead)?$/, m => { const n = num(m[3]); if (n == null) return null; const up = m[4] === 'greater'; return m[1] === 'if' ? { k: 'pt', who: 'this', stat: m[2], cmp: up ? '>=' : '<=', n } : { k: 'pt', who: 'this', stat: m[2], cmp: up ? '<=' : '>=', n: up ? n - 1 : n + 1 }; }],
+  // e3e415 (Blood Lust: "If target creature has toughness 5 or greater, it gets +4/-4 …"): the spell's own target, as "its" (P33)
+  [/^if target creature has (power|toughness) (\w+) or (greater|less)$/, m => (num(m[2]) == null ? null : { k: 'pt', who: 'it', stat: m[1], cmp: m[3] === 'greater' ? '>=' : '<=', n: num(m[2]) })],
   [/^(?:if|as long as) (its|this creature'?s|that creature'?s) (power|toughness) is (\w+) or (greater|less)$/, m => (num(m[3]) == null ? null : { k: 'pt', who: m[1] === 'its' ? 'its' : /^this/.test(m[1]) ? 'this' : 'that', stat: m[2], cmp: m[4] === 'greater' ? '>=' : '<=', n: num(m[3]) })],
   // T326: "As long as Kianne's power is even" (Kianne, Corrupted Memory): this creature, by its name or "this creature's"
   [/^(?:if|as long as) (this creature|[a-z][a-z'-]*(?: [a-z][a-z'-]*)?)'s (power|toughness) is (even|odd)$/, (m, t, raw) => ((m[1] !== 'this creature' && (/^(it|that|this|a|an|each|target|another)\b/.test(m[1]) || !nameWord(m[1].split(' ')[0], raw))) ? null : { k: 'pt', who: 'this', stat: m[2], parity: m[3] })],
@@ -1124,6 +1127,9 @@ const READ_TAIL = [
   [/^you attacked this turn$/, () => readText('if you attacked this turn')],
   // c5c34c (Gutter Skulker // Gutter Shortcut): "can't be blocked as long as it's attacking alone" (filter.js atk_alone: this creature, or the enchanted one)
   [/^as long as it'?s attacking alone$/, () => ({ k: 'atk_alone' })],
+  // c5c34c (Burden of Proof): "Enchanted creature gets +2/+2 as long as it's a Detective you control" (filter.js host_sub_you: the
+  // enchanted creature has that subtype and the Aura's controller controls it; its "Otherwise" is the negation, Game#_statics notCond)
+  [/^as long as it'?s an? ([a-z]+) you control$/, m => ({ k: 'host_sub_you', sub: m[1] })],
   // c5c34c (Bury in Books: "This spell costs {2} less to cast if it targets an attacking creature"): Game#spellCost targetIf applies
   // the cut as the targets are chosen; as the cost_reduction's condition it holds (act_timing)
   [/^if it targets an? (?:attacking|tapped) creature$/, () => ({ k: 'act_timing' })],

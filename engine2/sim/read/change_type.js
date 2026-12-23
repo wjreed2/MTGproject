@@ -44,6 +44,9 @@ function singular(w, known) {
 function sentences(text) {
   const quotes = [];
   let t = String(text || '').replace(/\([^)]*\)/g, ' ').replace(/[“”]/g, '"');
+  // e3e415 (Dancing Sword: "… become a 2/1 Construct artifact creature with flying and ward {1}. If you do, it isn't an Equipment."):
+  // one change, the subtype lost too, as Haunted Plate Mail's "that's no longer an Equipment" (sp.loseSubs)
+  t = t.replace(/(become an? \d+\/\d+ [a-z ]*artifact creature(?: with [^.]+)?)\. If you do, it isn't an Equipment\./i, '$1 that is no longer an equipment.');
   // (T190: a quote that ends its own sentence ("… with haste and "This creature's … you control." It's still a land.") ends the
   // outer one too: the next capitalised word starts a new sentence)
   t = t.replace(/"[^"]*"/g, q => { quotes.push(q.slice(1, -1)); return 'Q' + (quotes.length - 1) + (/[.!]$/.test(q.slice(1, -1).trim()) ? '\u0001' : ''); });
@@ -426,6 +429,10 @@ function readAbility(a, def) {
   // e3e415 (Prismatic Lace): "becomes the color or colors of your choice": one colour chosen as it resolves (the common case; a set
   // of several colours is not offered). Read before the clauses are split at "or".
   if (a && /\bbecomes the colou?r or colou?rs of your choice\b/i.test(String(a.text || ''))) a = Object.assign({}, a, { text: String(a.text).replace(/\bbecomes the colou?r or colou?rs of your choice\b/i, 'becomes the color of your choice') });
+  // e3e415 (Swirl the Mists): "All instances of color words in the text of spells and permanents are changed to the chosen color word.":
+  // every other colour word in every permanent's and spell's text becomes the one its permanent chose (text-fx.js mistsSync, Game#sba)
+  if (a.kind === 'static' && /^all instances of colou?r words in the text of spells and permanents are changed to the chosen colou?r word\.?$/.test(lc(a.text).trim())) { const ct = (a.effects || []).filter(x => x && x.op === 'change_type');
+    if (ct.length === 1) { put(ct[0], { form: 'mists', dur: { k: 'static' } }); return; } }
   if (a.kind === 'static' && EQUIP_MV.test(lc(a.text).trim())) { const ct = (a.effects || []).filter(x => x && x.op === 'change_type');
     if (ct.length === 1) { put(ct[0], { form: 'shape', scope: { k: 'each', filter: { types: ['artifact'], text: 'noncreature, non-Equipment', all: null }, other: false }, dur: { k: 'static' }, sp: { subs: { add: ['equipment'], kind: 'artifact' }, equipMv: true, harm: false, quoted: null }, _t: (a.text || '').length }); return; } }
   // c5c34c (Arcum's Weathervane): "{2}, {T}: Target snow land is no longer snow.": the target loses the snow supertype for good (layers.js
@@ -595,6 +602,10 @@ function readAbility(a, def) {
       // T326 (Last Voyage of the _____): "then it becomes an Aura with enchant creature. Return a creature card … and attach this Aura to
       // it": the attach (read/attach.js asAura, "this Aura") is that change; with nothing to attach to, effects.js attach's 704.5m
       if (/^(?:then )?it becomes an aura with enchant creature$/.test(own) && sib0.some(x => x.op === 'reanimate') && sib0.some(x => x.op === 'attach' && /^attach this aura to it\b/i.test(String(x.text || '').trim()))) { put(e, { form: 'by', by: 'aura_swap', _t: T0 }); continue; }
+      // c5c34c (Rageform): "When this enchantment enters, it becomes an Aura with enchant creature. Manifest the top card of your library
+      // and attach this enchantment to it.": the manifest beside it, and the attach (read/attach.js asAura; effects.js attach makes it an
+      // Aura with enchant creature, as Cloudform's) is that change
+      if (/^it becomes an aura with enchant creature$/.test(own) && a.kind === 'triggered' && sib0.some(x => x.op === 'play_from_zone' && /^manifest the top card of your library$/i.test(String(x.text || '').trim())) && sib0.some(x => x.op === 'attach' && /^attach this enchantment to it\.?$/i.test(String(x.text || '').trim()))) { put(e, { form: 'by', by: 'aura_swap', _t: T0 }); continue; }
       // T216: amass's "It's also an Orc" / "The amassed Army becomes an Orc if it isn't one" filed as its own change_type after the
       // amass's create / counters (Corsairs of Umbar, Sauron): the amass keyword action does it (701.47a, effects.js runList)
       // (T326 batch 13, Gríma Wormtongue: the amass inside a branch, "If the sacrificed creature was legendary, amass Orcs 2")
@@ -777,7 +788,7 @@ function readAbility(a, def) {
       if (r.sp.kws) for (const x of sibs) if (x.op === 'grant_keyword' && r.sp.kws.includes(lc(x.keyword))) Object.defineProperty(x, 'inShape', { value: true, enumerable: false, writable: true, configurable: true });
       // a keyword with a cost ("with ward {3}") is the grant_keyword effect's beside it, which gives it to the source until
       // end of turn: read only where that is what the sentence says (a manland); elsewhere it is not read
-      if (r.sp.kwsOther) { const ok = (r.dur.k === 'eot' || (r.dur.k === 'perm' && r.sp.kwsOther.every(k => k === 'protection'))) && r.scope.k === 'self' && r.sp.kwsOther.every(k => sibs.some(x => x.op === 'grant_keyword' && lc(x.keyword) === k && (r.dur.k === 'eot' ? x.duration === 'eot' : x.duration === 'permanent' || !x.duration))); if (!ok) { firstWords = firstWords || c; used.delete(idx); continue; } r.sp.kwsOther = null; }
+      if (r.sp.kwsOther) { const ok = (r.dur.k === 'eot' || (r.dur.k === 'perm' && r.sp.kwsOther.every(k => k === 'protection' || k === 'ward' /* e3e415 Dancing Sword */))) && r.scope.k === 'self' && r.sp.kwsOther.every(k => sibs.some(x => x.op === 'grant_keyword' && lc(x.keyword) === k && (r.dur.k === 'eot' ? x.duration === 'eot' : x.duration === 'permanent' || !x.duration))); if (!ok) { firstWords = firstWords || c; used.delete(idx); continue; } r.sp.kwsOther = null; }
       // "becomes that type / color": the choice the ability's own choose step made (a colour of mana added is not one)
       if (r.scope.filter && /aren'?t on the battlefield/i.test(String(r.scope.filter.text || '')) && (r.sp.chosen || r.sp.chosenC)) { firstWords = firstWords || c; used.delete(idx); continue; }   // the cards elsewhere too (Conspiracy, Arcane Adaptation): not read
       // "Vehicle creatures you control": a crewed Vehicle is a creature by Game#crew (crewedKey), not by a type change layers.js sees
@@ -891,12 +902,19 @@ function pickData(e, list) {
   return sib ? Object.assign({}, e, { becomes: sib.becomes, target: e.target || sib.target, condition: e.condition || sib.condition }) : e;
 }
 
+/** c5c34c (Burden of Proof): a static shape whose condition is "Otherwise" holds while the static's first condition does not (as
+ *  Game#_statics' notCond does for the other static effects); null when it is not that. */
+function otherwiseNot(c, a) {
+  if (!c || !/^otherwise$/i.test(String(c.text || '').trim())) return null;
+  const sib = ((a && a.effects) || []).map(x => x && x.condition).find(x => x && x !== c && !/^otherwise$/i.test(String(x.text || '').trim()));
+  return sib ? { text: c.text, rd: { k: 'not', of: sib, _key: String(c.text) } } : null;
+}
 function parse(def) {
   for (const d of [def, def && def.backDef].filter(Boolean)) {
     for (const k of ['statics', 'triggers', 'activated', 'replacements', 'loyaltyAbilities', 'manaAbilities', 'gyAbilities', 'handAbilities', 'cmdAbilities']) for (const r of d[k] || []) if (r && r.a) readAbility(r.a, d);
     // what stands while this permanent is on the battlefield: its static shapes (layers.js collects them)
     const st = [];
-    for (const rec of d.statics || []) for (const e of (rec.a && rec.a.effects) || []) if (OPS.has(e.op) && e.rd && e.rd.form === 'shape' && e.rd.dur.k === 'static') st.push({ rec, e, rd: e.rd, cond: e.condition || ((rec.a.effects || []).map(x => x.condition).find(Boolean)) || null });
+    for (const rec of d.statics || []) for (const e of (rec.a && rec.a.effects) || []) if (OPS.has(e.op) && e.rd && e.rd.form === 'shape' && e.rd.dur.k === 'static') st.push({ rec, e, rd: e.rd, cond: otherwiseNot(e.condition, rec.a) || e.condition || ((rec.a.effects || []).map(x => x.condition).find(Boolean)) || null });
     // P23b: "Creatures lose all abilities" (Dress Down), "Enchanted permanent loses all abilities" (Stop Cold): the restriction's loss
     for (const rec of d.statics || []) for (const e of (rec.a && rec.a.effects) || []) { const ls = e && e.op === 'restriction' ? loseShape(e, rec.a, d) : null; if (ls && !ls.part && ls.dur.k === 'static') st.push({ rec, e, rd: Object.assign({ form: 'shape' }, ls), cond: e.condition || null }); }
     { const ol = st.filter(x => x.rd.sp.offBfLands && x.rd.sp.subs && x.rd.sp.subs.add).flatMap(x => x.rd.sp.subs.add); Object.defineProperty(d, 'rdOffLands', { value: ol.length ? ol : null, enumerable: false, writable: true, configurable: true }); }

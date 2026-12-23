@@ -98,6 +98,9 @@ function costPart(p, selfName) {
   // the ability's (Game#activatable gyPay: the AI the costliest it can afford), the card exiled as it is paid (ctx.exiledWay)
   { const gp = /^exile an? (creature|artifact|enchantment|land|planeswalker) card from your graveyard and pay its mana cost$/i.exec(String(p).trim()); if (gp) return { k: 'gy_paycost', kind: gp[1].toLowerCase() }; }
   if (/^unattach the granting permanent$/.test(String(p).trim())) return { k: 'unattach_granter' };
+  // t326 (Damping Engine): "may be done only by the affected player": not an ability its controller activates; the lock's way out
+  // (read/restriction.js no_play_most, Game#mostPermsSac), never offered by Game#activatable (lock_only)
+  if (/^may be done only by the affected player$/i.test(String(p).trim())) return { k: 'lock_only' };
   // t326 (Phyrexian Splicer): "Choose flying, first strike, trample, or shadow" in the cost: nothing paid; the keyword is the one the
   // first target has, picked as it resolves (effects.js restriction lose_kw rd.splice, grant_keyword 'splice')
   if (/^choose flying, first strike, trample, or shadow$/i.test(String(p).trim())) return { k: 'none' };
@@ -284,6 +287,9 @@ function costPart(p, selfName) {
     if (!n || n === 'x' || !f || f.kw || f.token && f.nontoken) return null;
     return { k: 'tap_others', n, another: !!(m[2] && m[2].trim()) || m[1] === 'another', f };
   }
+  // c5c34c (Benthic Explorers): "Untap a tapped land an opponent controls": one of an opponent's tapped lands, chosen as the mana is used
+  // (Game#manaVary: one option per kind of mana such a land could make)
+  if (/^untap a tapped land an opponent controls$/.test(s)) return { k: 'untap_opp_land', n: 1 };
   if ((m = new RegExp('^untap ' + N + ' tapped (.+?) you control$').exec(s))) {
     const n = num(m[1]); const f = filterWords(m[2]);
     if (!n || n === 'x' || !f) return null;

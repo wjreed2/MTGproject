@@ -1865,6 +1865,10 @@ function finishDef(def) {
     const m = /^(earthbend (?:\d+|x)(?:, where x is [^.]+)?)\.$/i.exec(l0);
     if (m) { const n = /^earthbend (\d+)/i.exec(m[1]); def.abilities.push({ kind: 'static', text: m[1] + '.', effects: [{ op: 'put_counter', counter_kind: '+1/+1', n: n ? { kind: 'fixed', value: +n[1] } : { kind: 'variable', formula: m[1].replace(/^earthbend x, where x is /i, '') }, target: { who: 'any', object: { controller: 'you', types: ['land'] }, n_targets: 1 }, text: m[1] + '.' }] }); }
   }
+  // c5c34c (Sutured Ghoul, printed */*): the data dropped its CDA "Sutured Ghoul's power is equal to the total power of the exiled cards
+  // and its toughness is equal to their total toughness."; made here from the card's words (read/set_pt.js cda exiled_total)
+  { const cl = String(def.text || '').split('\n').map(x => x.trim()).find(x => /^[^.]+'s power is equal to the total power of the exiled cards and its toughness is equal to their total toughness\.?$/i.test(x));
+    if (cl && !def.abilities.some(a => a && (a.effects || []).some(e => e && e.op === 'set_pt'))) def.abilities.push({ kind: 'cda', text: cl, effects: [{ op: 'set_pt', text: cl }] }); }
   // e2 (Greymond, Avacyn's Stalwart): "As ~ enters, choose two abilities from among A, B, and C. <Subject> have each of the chosen
   // abilities." filed as a static holding a modal of grant_keyword: one grant per ability, each only while it was chosen as this
   // entered (read/choose.js 'keywords', obj.chosenKws; Game#chars)
@@ -1898,6 +1902,10 @@ function finishDef(def) {
     // (605.1a); an activated ability that uses the stack, as Radiant Lotus's
     if (a && a.kind === 'mana' && a.cost && /^[^"]*?:\s*target player adds\b/i.test(String(a.text || ''))) a.kind = 'activated';
     const rec = { a, idx };
+    // c5c34c (Circling Vultures): "You may discard this card any time you could cast an instant.": from the hand, at instant speed, a
+    // 'Discard this card' cost with no effect (read/activated.js rd.zone 'hand'); the static stays as it is (read/discard.js 'hand_ability')
+    if (a && a.kind === 'static' && /^you may discard this card any time you could cast an instant\.?$/i.test(String(a.text || '').trim()))
+      def.handAbilities.push({ a: { kind: 'activated', cost: { other: 'Discard this card' }, activation_limit: 'any_time', effects: [], text: 'Discard this card: (you may discard it any time you could cast an instant)' }, idx: 'dself' });
     // "Sacrifice this creature" filed as an unread cost (Caustic Caterpillar, Seal of Cleansing): the sacrifice-itself cost
     if (a.cost && !a.cost.sacrifice && /^sacrifice (this|~) ?(creature|enchantment|artifact|permanent|land|equipment|aura|vehicle)?$/i.test(String(a.cost.other || '').trim())) a.cost = Object.assign({}, a.cost, { sacrifice: { or_self: true }, other: null });
     const c = a.cost || {}, other = String(c.other || '').trim();
@@ -2439,6 +2447,7 @@ function finishDef(def) {
     if (!half) continue;
     e.text = 'Whenever ' + half + ', ' + m[3]; e.sub = [Object.assign({}, e.sub[0])]; delete e.sub[0].condition; delete e.rd;
   }
+  for (const rec of def.triggers.slice()) { const h = require('./read/trigger_becomes_target').abilityHalf(rec, def); if (h) def.triggers.push(h); }   // c5c34c (Bill Potts)
   for (const rec of def.triggers.slice()) { const h = require('./read/trigger_becomes_target').missingTargetHalf(rec.a, def.abilities); if (h) def.triggers.push(Object.assign({}, rec, { a: h, idx: rec.idx + ':target' })); }   // T97 (Tectonic Giant)
   for (const rec of def.triggers.slice()) { const h = require('./block-events').missingBlockHalf(rec.a, def.abilities); if (h) def.triggers.push(Object.assign({}, rec, { a: h, idx: rec.idx + ':block' })); }   // T126 (Sapphire Dragon)
   // e2 (Norin the Wary): "When a player casts a spell or a creature attacks, exile Norin. Return it …" filed as the whole ability

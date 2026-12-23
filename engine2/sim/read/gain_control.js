@@ -375,6 +375,9 @@ function readWords0(s0, at, def) {
   // T326 (Charisma): "whenever enchanted creature deals damage to a creature, gain control of the other creature …": the creature
   // the damage event was dealt to (evt.to)
   if (/^gain control of the other creature$/.test(s) && /\bdeals damage to a creature, gain control of the other creature\b/.test(lc(at))) return { form: 'it', of: 'evt_to', dur: d.dur, untap, haste, may };
+  // c5c34c (Wellspring: "At the beginning of your upkeep, untap enchanted land. You gain control of that land until end of turn."):
+  // "that land" is the enchanted land the sentence before untapped (effects.js gain_control of 'enchanted')
+  if (/^gain control of that land$/.test(s) && /\buntap enchanted land\. you gain control of that land until end of turn\b/.test(lc(at))) return { form: 'it', of: 'enchanted', dur: d.dur, untap, haste, may };
   if ((m = /^gain control of (it|that creature|that permanent|that artifact|those creatures|them|the token|equipped creature|enchanted (?:permanent|creature|land|artifact))$/.exec(s))) {
     if (m[1] === 'equipped creature') return null;
     if (/^enchanted /.test(m[1])) return { form: 'it', of: 'enchanted', dur: d.dur, untap, haste, may };   // P25b: what this Aura enchants (Frenzied Fugue)

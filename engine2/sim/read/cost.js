@@ -308,6 +308,10 @@ function readAdd(ac, t, def) {
   // e3e415 (Liquid Fire): "As an additional cost to cast this spell, choose a number between 0 and 5.": the spell's X, chosen as it is
   // cast (Game#castable chooseN; the spell's "the chosen number" is X, read/amount.js minusX for "5 minus X")
   { const cn = /^(?:as an additional cost to cast this spell, )?choose a number between (\d+) and (\d+)\.?$/i.exec(t.trim()); if (cn) return { kind: 'choose_n', min: +cn[1], max: +cn[2], pay: 'none' }; }
+  // e3e415 (Primitive Justice): "you may pay {1}{R} and/or {1}{G} any number of times": each payment one more target (the first cost)
+  // or one more target and 1 life (the second): Game#castable pairRep, the spell's targets obj.pairRep (effects.js), its life (repeat_for_each)
+  { const pr = /^(?:as an additional cost to cast this spell, )?you may pay ((?:\{[^}]+\})+) and\/or ((?:\{[^}]+\})+) any number of times\.?$/i.exec(t.trim());
+    if (pr && def && /\bfor each additional \{1\}\{r\} you paid, destroy another target artifact\. for each additional \{1\}\{g\} you paid, destroy another target artifact, and you gain 1 life\.?$/i.test(String(def.text || '').trim())) return { kind: 'pair_repeat', costs: [pr[1].toUpperCase(), pr[2].toUpperCase()], life: [0, 1] }; }
   // t326 (Soaring Stoneglider): "exile two cards from your graveyard or pay {1}{W}": Game addlGroups makes it a choice of the two
   // (exile_from_graveyard or pay_mana; Game#castable / #cast pay whichever it can)
   { const em = /^(?:as an additional cost to cast this spell, )?exile (a|one|two|three|four) cards? from your graveyard or pay ((?:\{[^}]+\})+)\.?$/i.exec(t.trim());
@@ -1181,6 +1185,10 @@ function readIncrease(e, a, def) {
     if (q && (!k || SPELL_TYPES.includes(k.replace(/^non/, ''))) && (e.duration === 'until_your_next_turn' || e.duration === 'eot') && new RegExp('(?:^|[.\\n—] *)' + (e.duration === 'eot' ? 'this turn|until end of turn' : 'until your next turn') + ', ' + trim(text).replace(/[.{}]/g, '\\$&'), 'i').test(at)) return { scope: 'timed', who: 'opp', types: k ? [k] : [], n: +q[2], until: e.duration === 'eot' ? 'eot' : 'next_turn' }; }
   let RS = null; try { RS = require('./restriction'); } catch (_) { RS = null; }
   const locks = RS ? RS.locksIn(at || text) : [];
+  // e3e415 (Kaervek's Torch): "As long as ~ is on the stack, spells that target it cost {2} more to cast.": anyone's spell that targets
+  // it pays it, or may not target it (Game#spellCost targetIf.stack, the full-cost choice of 601.2f); the condition is the scope's own
+  { const q = a.kind === 'static' && /^as long as .+? is on the stack, spells that target it cost \{(\d+)\} more to cast\.?$/i.exec(trim(at || text));
+    if (q && /^as long as .+? is on the stack$/i.test(String((e.condition && e.condition.text) || 'as long as it is on the stack').trim())) return { scope: 'stack_target_tax', n: +q[1], condRead: true }; }
   // T326 (Monastery Siege): "• Dragons — Spells your opponents cast that target you or a permanent you control cost {2} more
   // to cast.": the mode's name in front is the record's condition (read/branch.js named_mode); "you or …" adds the player as an
   // aim (aim.player: Game#spellCost targetIf.players, Game#playerHexproof while that spell is cast)
@@ -1208,7 +1216,7 @@ function readIncrease(e, a, def) {
   // T238: an ability tax in the same words is read only as a lock (act_tax, Table#actTax): Tithe Taker's second half
   if (/\babilities\b[^.]*\bmore to activate\b/i.test(at || text) && !locks.some(l => l.kind === 'act_tax')) return { unread: 'ability cost increase: ' + (at || text).slice(0, 160) };
   if (a.kind === 'static' && /^spells your opponents cast cost \{1\} more to cast for each target\.?$/i.test(trim(text || at))) return { scope: 'tgt_each', by: 'game' };   // c5c34c (Hinata): Game#tgtCostRules
-  if (locks.some(l => l.kind === 'act_sac_land')) return { scope: 'tax', by: 'restriction' };   // e3 (Brutal Suppression): Table#actSacLand
+  if (locks.some(l => l.kind === 'act_sac_land' || l.kind === 'spell_sac_swamp' || l.kind === 'act_sac_swamp')) return { scope: 'tax', by: 'restriction' };   // (c5c34c Drought)   // e3 (Brutal Suppression): Table#actSacLand
   if (locks.some(l => l.kind === 'spell_tax' || l.kind === 'act_tax' || l.kind === 'spell_floor')) return { scope: 'tax', by: 'restriction' };   // Thalia, Thorn of Amethyst: Table#spellTax (T238: Suppression Field Table#actTax, Trinisphere Table#spellFloor)
   if (locks.some(l => l.kind === 'attack_tax')) return { scope: 'attack', by: 'restriction' };      // Propaganda: Table#attackTax
   if (locks.some(l => l.kind === 'block_tax')) return { scope: 'block', by: 'restriction' };        // T28 Archangel of Tithes: Table#blockTax

@@ -144,7 +144,8 @@ function mark(def) {
     // a reader that read the subject itself (grant_keyword's spell form: "instant and sorcery spells you cast from your hand"; rd.ownQual: P25b gain_control's exchanges) keeps it
     // T326 (Torrent of Souls: "Creatures target player controls get +2/+0 and gain haste"): the words only name the data's own
     // target player (who target_player / target_opponent, all of that player's): no qualifier left (Great Oak Guardian's data has none)
-    const tpOwn = f && f.all && e.target && /^target_(?:player|opponent)$/.test(e.target.who || '') && /^(?:creatures|permanents|artifacts|lands) target (?:player|opponent) controls$/.test(lc(f.text).trim()) && (e.target.who === 'target_player') === /target player/.test(lc(f.text));
+    const tpOwn = f && f.all && e.target && /^target_(?:player|opponent)$/.test(e.target.who || '') && (/^(?:creatures|permanents|artifacts|lands) target (?:player|opponent) controls$/.test(lc(f.text).trim()) || (/^each (?:other )?(?:creature|permanent|artifact|land) target (?:player|opponent) controls$/.test(lc(f.text).trim()) && !!f.other === /^each other /.test(lc(f.text).trim()))) && (e.target.who === 'target_player') === /target player/.test(lc(f.text));
+    // e3e415 (Splinter & Leo: "each other creature target player controls"): the same, singular; "other" is the data's own f.other
     if (tpOwn) f.text = null;   // (the handler aims at that player's creatures, as with no words)
     if (e.rd && typeof e.rd === 'object' && !e.rd.unread && e.rd.form !== 'by' && !e.rd.spell && !e.rd.ownQual && f && f.text && VIA_MATCH.has(e.op)) { const q = unreadQualifier(f, def); if (q) e.rd.unread = 'qualifier: ' + q; }
     for (const k of ['sub', 'then', 'else']) if (e[k]) walkM([].concat(e[k]));

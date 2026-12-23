@@ -273,6 +273,7 @@ function family(s) {
   // T326 (Mastercraft Raptor): "the total power of the exiled cards used to craft it": the cards its craft exiled (Game#craft:
   // src.craftedWith), their printed power, while they stay in exile (filter.js craftPow)
   if (/^the total power of the exiled cards used to craft (?:it|~)$/.test(s)) return { what: 'craftPow', t22: true };
+  { const xt = /^the total (power|toughness) of the cards exiled with it$/.exec(s); if (xt) return { what: 'exiledTotal', stat: xt[1], t22: true }; }   // c5c34c (Sutured Ghoul: filter.js exiledTotal)
   // trip3 (Jadeheart Attendant): "the mana value of the exiled card used to craft it": the material's, never the crafted card's own (702.167c; filter.js craftMv)
   if (/^the (?:total )?mana values? of the exiled cards? used to craft (?:it|~|this creature)$/.test(s)) return { what: 'craftMv', t22: true };
   if (/^the number of colou?rs among the exiled cards used to craft (?:it|~|this creature)$/.test(s)) return { what: 'craftColours', t22: true };   // c5c34c (Sunbird Effigy): filter.js craftColours
@@ -370,7 +371,7 @@ function family(s) {
   // Presence: the dies event's creature), 'the power of the creature exiled this way' (Astarion's Thirst: the exile before it),
   // 'that enchantment's / artifact's mana value' (Aura Mutation, Artifact Mutation: the permanent the destroy before it took)
   if ((m = /^the (power|toughness|mana value) of the (?:creature|permanent) that died$/.exec(s))) return { what: 'stat', stat: STAT[m[1]], of: 'died', lki: true };
-  if ((m = /^the (power|toughness|mana value) of the (?:creature|card|permanent) exiled this way$/.exec(s))) return { what: 'stat', stat: STAT[m[1]], of: 'exiledWay', lki: true };
+  if ((m = /^the (power|toughness|mana value) of the (?:(?:creature|card|permanent) exiled this way|card you exiled)$/.exec(s))) return { what: 'stat', stat: STAT[m[1]], of: 'exiledWay', lki: true };   // (e3e415 Flesh // Blood: "the power of the card you exiled", the exile before it)
   // T326: 'the power of that card or creature' (Dragon's Fire): the card revealed or the creature chosen as the spell was cast (beheld)
   if ((m = /^the (power|toughness|mana value) of that card or creature$/.exec(s))) return { what: 'stat', stat: STAT[m[1]], of: 'beheld', lki: true };
   if ((m = /^(?:that|the) (enchantment|artifact|land|planeswalker)'s (power|toughness|mana value)$/.exec(s))) return { what: 'stat', stat: STAT[m[2]], of: 'thatPerm', lki: true };   // (T326 "the artifact's mana value": Viashino Heretic)

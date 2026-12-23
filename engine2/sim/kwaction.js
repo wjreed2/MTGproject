@@ -63,7 +63,7 @@ function perform(g, act, src) {
     picks = picks.filter(c => g.you.graveyard.includes(c) && c !== skip);
     if (picks.reduce((s, c) => s + (c.def.mv || 0), 0) < act.n) picks = evidencePick(g, act.n, skip);   // 701.59a: N or more
     if (not) { g.move(not, 'exile'); g.note(`    exiles ${not.def.name}`); }
-    for (const c of picks) g.move(c, 'exile');
+    for (const c of picks) { g.move(c, 'exile'); if (act.link && src && c.zone === 'exile') c.exiledWith = src; }   // c5c34c (Kylox's Voltstrider): an activated ability's cost: "cards exiled with it"
     g.note(`    collects evidence ${act.n}: exiles ${picks.map(c => c.def.name).join(', ')}`);
     g.emit('collects_evidence', { controller: 'you' });   // t326 (Surveillance Monitor, Evidence Examiner: "whenever you collect evidence")
     return true;
