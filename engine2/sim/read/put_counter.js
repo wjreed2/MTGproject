@@ -204,6 +204,11 @@ function read(e, a, def, where, ptext, prev) {
   if (e.rd && e.rd.key === key) return e.rd;
   const rd = e.rd = { key, form: 'put', kind: null };
   const t0 = lc(text).replace(/^(?:then |and |, )/, '').replace(/\.$/, '');
+  // e3 (Infinite Authority): the counter "if that creature was destroyed this way" after a later destroy of the other creature: the
+  // destroy's reading (read/destroy.js rd.counterFirst; effects.js later 'other')
+  if (e.condition && /^at the beginning of the next end step, if that creature was destroyed this way$/.test(lc(String(e.condition.text || '').trim()).replace(/[.,]$/, '')) && (() => { const L = (a && a.effects) || [], pv = prev || L[L.indexOf(e) - 1]; return !!pv && pv.op === 'destroy' && /\bdestroy the other creature at end of combat\. at the beginning of the next end step, if that creature was destroyed this way, put an? \+1\/\+1 counter on the first creature\.?$/i.test(String((a && a.text) || '').trim()); })()) {
+    rd.form = 'by'; rd.by = 'destroy'; rd.kind = lc(e.counter_kind || '+1/+1'); rd.condRead = true; return rd;
+  }
   // T326 (Giant Oyster): "… target tapped creature doesn't untap …, and at the beginning of each of your draw steps, put a -1/-1 counter on
   // that creature" under "for as long as this creature remains tapped": a mark on that creature (effects.js put_counter 'drain_draw';
   // Game#drainDraw puts the counter in each of this player's draw steps while the source stays tapped)
@@ -529,6 +534,10 @@ function read(e, a, def, where, ptext, prev) {
   // T19: "Choose a player. They put two +1/+1 counters on a creature they control." (Gluntch): the controller chooses a player
   // (not a target), that player chooses one of their creatures (not a target) and puts the counters on it.
   if (/^choose a player\. they put (?:a|an|one|two|three|four|five|x|\d+) [^ ]+ counters? on a creature they control$/.test(t)) { rd.form = 'chosen_puts'; return rd; }
+  // c5c34c (Haphazard Bombardment): "choose four nonenchantment permanents you don't control and put an aim counter on each of them": no
+  // target; that many (all, when fewer), chosen as it resolves (effects.js put_counter 'choose_each'; the AI: the costliest)
+  { const cm = /^choose (two|three|four|five) (non([a-z]+) )?permanents you don'?t control and put an? ([a-z]+) counter on each of them$/.exec(t);
+    if (cm) { rd.form = 'choose_each'; rd.n = { two: 2, three: 3, four: 4, five: 5 }[cm[1]]; rd.notType = cm[3] || null; rd.kind = cm[4]; rd.theirs = true; rd.ownQual = true; return rd; } }
   // t326 (Fraying Line): "… that player may pay {2}. If they do, they put a rope counter on a creature they control.": the player
   // the trigger is about (the one who paid: read/branch.js other_pays) puts it on a creature of theirs (effects.js rd.payer)
   if (who === 'target_player' && /^a creature they control$/.test(lc(obj && obj.text)) && /\bthat player may pay (?:\{(?:\d+|[wubrgc])\})+\. if they do, they put (?:a|an|one|two|three|\d+) [^ ]+ counters? on a creature they control\b/.test(aw)) { rd.form = 'chosen_puts'; rd.payer = true; return rd; }
@@ -578,6 +587,9 @@ function read(e, a, def, where, ptext, prev) {
     if (x && x.unread) { rd.unread = 'enters with additional counters, ' + x.unread; return rd; }
     if (x) { rd.form = 'enters_extra'; rd.extra = x; rd.kind = x.kind; return rd; }
     rd.form = 'enters_with';
+    // c5c34c (Arsenal Thresher): "As this creature enters, you may reveal any number of other artifact cards from your hand. This creature
+    // enters with a +1/+1 counter on it for each card revealed this way.": the reveal is made here, as it enters (effects.js revealHand)
+    if (/^this creature enters with an? \+1\/\+1 counter on it for each card revealed this way\.?$/.test(aw.trim()) && (!def || /\bas this creature enters, you may reveal any number of other artifact cards from your hand\./i.test(String(def.text || '')))) { rd.revealHand = 'artifact'; rd.n = { kind: 'variable', formula: 'for each card revealed this way' }; return rd; }
     // T39: "… enters with eight revival counters on it if you cast it [from your hand]" (Nine-Lives Familiar, the Myojin):
     // only when it entered as a resolving spell it was cast as (effects.js: obj.wasCast / obj.castFromHand)
     { const ic = /\benters with [^.]*? counters? on it if you cast it( from your hand)?\.?$/.exec(aw); if (ic) rd.ifCast = ic[1] ? 'hand' : 'any'; }
@@ -634,6 +646,10 @@ function read(e, a, def, where, ptext, prev) {
   // files its "it" as "that creature": the creature the trigger is about (the event's object), never the source
   if (!rd.anaphor && !rd.evtIt && !String(e.text || '').trim() && e.target && e.target.object && /^that creature$/i.test(String(e.target.object.text || '').trim())
     && a && a.kind === 'triggered' && a.trigger && a.trigger.subject && !/\btarget\b/.test(aw) && /\bput an? [a-z+\/0-9-]+ counter on it\b/.test(aw)) rd.evtIt = true;
+  // c5c34c (Freyalise's Winds): "Whenever a permanent becomes tapped, put a wind counter on it.": the data files "it" as an untargeted
+  // permanent with those words: the permanent that became tapped (the event's object), never the source
+  if (!rd.anaphor && !rd.evtIt && !String(e.text || '').trim() && e.target && !e.target.n_targets && e.target.object && /^it$/i.test(String(e.target.object.text || '').trim())
+    && a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'becomes_tapped' && a.trigger.subject && !a.trigger.subject.or_self && !/\btarget\b/.test(aw) && /^whenever an? [a-z ]+ becomes tapped, put an? [a-z+\/0-9-]+ counter on it\.?$/.test(aw.trim()) && a.effects[0] === e) rd.evtIt = true;
   // T310: "Search your library for a basic land card, put it onto the battlefield … Put a +1/+1 counter on it …" (Emergent
   // Sequence): no target, the permanent the search put onto the battlefield (ctx.last), as anaphor 'returned' reads it
   if (!obj && !rd.anaphor && a && Array.isArray(a.effects) && /\bcounters? on it\b/.test(t) && !/\btarget\b/.test(t)

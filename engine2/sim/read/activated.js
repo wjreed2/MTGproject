@@ -98,6 +98,8 @@ function costPart(p, selfName) {
   // the ability's (Game#activatable gyPay: the AI the costliest it can afford), the card exiled as it is paid (ctx.exiledWay)
   { const gp = /^exile an? (creature|artifact|enchantment|land|planeswalker) card from your graveyard and pay its mana cost$/i.exec(String(p).trim()); if (gp) return { k: 'gy_paycost', kind: gp[1].toLowerCase() }; }
   if (/^unattach the granting permanent$/.test(String(p).trim())) return { k: 'unattach_granter' };
+  // c5c34c (Merseine): "Pay enchanted creature's mana cost": that creature's mana cost added to the ability's (Game#activatable enchPay)
+  if (/^pay enchanted creature's mana cost$/i.test(String(p).trim())) return { k: 'pay_ench_cost' };
   // e2 (Captain America, First Avenger): "Unattach an Equipment from <this creature>": one Equipment attached to it (Game#activatable;
   // the effect's "that Equipment" is it: ctx.unattachedEq)
   { const um = /^unattach an equipment from (.+)$/i.exec(String(p).trim()); if (um) { const w = um[1].toLowerCase(), nm = String(selfName || '').toLowerCase(); if (w === '~' || w === 'this creature' || w === 'this permanent' || (nm && (w === nm || w === nm.split(',')[0].trim()))) return { k: 'unattach_eq' }; } }
@@ -128,6 +130,9 @@ function costPart(p, selfName) {
   // paid (602.2b, X chosen then; 0 allowed), the effect reads X (ctx.x)
   // T326 (Sasaya, Orochi Ascendant): "Reveal your hand": every card in it shown to every player (always payable, an empty hand too)
   if (/^reveal your hand$/.test(s)) return { k: 'reveal_hand' };
+  // c5 (Illuminated Folio): "Reveal two cards from your hand that share a color": two other cards in hand with a colour in common,
+  // shown (they stay in hand; Game#activate 'reveal_share')
+  if (/^reveal two cards from your hand that share a colou?r$/.test(s)) return { k: 'reveal_share', n: 2 };
   if ((m = /^reveal x (white|blue|black|red|green) cards from your hand$/.exec(s))) return { k: 'reveal_x', colour: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]] };
   // T15: "Discard a card with mana value X" (Kozilek, the Great Distortion; Knollspine Invocation): X announced, then a card of
   // that mana value discarded (the data may split it into discard: 1 and the words "a card with mana value X")
@@ -172,6 +177,8 @@ function costPart(p, selfName) {
   if ((m = /^exile the top (?:(creature|land|artifact|instant|sorcery|enchantment) )?card of your graveyard$/.exec(s))) return { k: 'gy_top', kind: m[1] || '' };
   // T326 batch 12: "Exile cards from your graveyard equal to the number of opponents you have" (Araumi): n is counted as it is
   // activated (Game#activatable gy_exile oppsN)
+  // c5c34c (Battlefield Scrounger): "Put three cards from your graveyard on the bottom of your library": as gy_exile, to the library's bottom
+  if ((m = /^put (two|three|four|five|six|\d+) cards from your graveyard on the bottom of your library$/.exec(s))) return { k: 'gy_exile', n: num(m[1]), kind: '', self: false, bottom: true };
   if (/^exile cards from your graveyard equal to the number of opponents you have$/.test(s)) return { k: 'gy_exile', n: 1, kind: '', self: false, oppsN: true };
   // c5c34c (Say Its Name): "Exile this card and two other cards named Say Its Name from your graveyard": the card and that many of its namesakes
   if ((m = /^exile this card and (two|three|four|five|six|\d+) other cards named (?:this permanent|~|this card) from your graveyard$/.exec(s))) return { k: 'gy_exile', n: num(m[1]), kind: '', self: true, named: true };
@@ -213,6 +220,8 @@ function costPart(p, selfName) {
   if (/^pay half your life,? rounded up$/.test(s)) return { k: 'life_half' };
   // (P11b) grandeur, "Discard another card named <this>" (Korlash, Baru, Oriss): a card in hand with this permanent's name
   if (/^(?:discard )?another card named this permanent$/.test(s)) return { k: 'discard_named' };
+  // c5c34c (Jandor's Ring): "Discard the last card you drew this turn": that card, still in hand (Game#lastDrawn)
+  if (s === 'discard the last card you drew this turn') return { k: 'discard_last' };
   // (P11b) "Put a card from your hand on top of your library" (Penance, Leashling, Hidden Retreat)
   if (/^put a card from your hand on top of your library$/.test(s)) return { k: 'hand_top', n: 1 };
   // (P11b) "Exile this card from your hand" (Glamorous Outlaw; Simian Spirit Guide's mana): the ability works from the hand
@@ -228,6 +237,7 @@ function costPart(p, selfName) {
   if (/^pay 1 life for each card in your hand$/.test(s)) return { k: 'life_hand' };
   // c5c34c (Skeleton Scavengers): "Pay {1} for each +1/+1 counter on this creature": generic mana per counter on it now (Game#activatable)
   { const m = /^pay \{(\d+)\} for each ([+\-]\d+\/[+\-]\d+|[a-z]+) counter on this creature$/.exec(s); if (m) return { k: 'mana_per_counter', n: +m[1], kind: m[2] }; }
+  if ((m = /^x is the number of ([a-z+\/0-9-]+) counters on (?:this (?:artifact|creature|enchantment|permanent)|~)$/.exec(s))) return { k: 'x_self_ctr', kind: m[1] };   // c5c34c (Voodoo Doll): X is set by its counters, not chosen (Game#activatable xSelfCtr)
   if (/^x is the number of cards in an opponent'?s hand$/.test(s)) return { k: 'x_opp_hand' };   // c5c34c (Bargaining Table): X is set, not chosen; the opponent is chosen (Game#activatable)   // c5c34c (Hand of Vecna's equip): the hand counted as it is paid (Game#activatable)
   if ((m = /^sacrifice x ([a-z]+?)s$/.exec(s))) return { k: 'sac_x', kind: m[1] };
   if ((m = new RegExp('^sacrifice ' + N + ' (.+)$').exec(s)) && num(m[1]) > 1) { const f = filterWords(m[2]); if (!f || f.kw) return null; return { k: 'sac_n', n: num(m[1]), f }; }
@@ -394,7 +404,7 @@ function counterCost(spec, selfName) {
   if (s === 'x counters') return { x: true, kind: 'any', n: 0 };
   if ((m = /^x (\+1\/\+1|-1\/-1|[a-z]+) counters?$/.exec(s))) return { x: true, kind: m[1], n: 0 };
   if ((m = /^all (\+1\/\+1|-1\/-1|[a-z]+) counters?$/.exec(s))) return { all: true, kind: m[1], n: 0 };
-  m = new RegExp('^(?:' + N + ' )?(?:(\\+1\\/\\+1|-1\\/-1|[a-z]+) )?counters?$').exec(s) || new RegExp('^(?:' + N + ' )?(\\+1\\/\\+1|-1\\/-1|[a-z]+)$').exec(s);
+  m = new RegExp('^(?:' + N + ' )?(?:([+-]\\d+\\/[+-]\\d+|[a-z]+) )?counters?$').exec(s) || new RegExp('^(?:' + N + ' )?([+-]\\d+\\/[+-]\\d+|[a-z]+)$').exec(s);   // (c5 Balduvian Hydra: any P/T counter kind, "+1/+0")
   if (!m) return { unread: 'remove ' + s };
   const n = m[1] ? num(m[1]) : 1;
   if (!n || n === 'x') return { unread: 'remove ' + s };
@@ -493,6 +503,9 @@ function readWith(a, line, selfName) {
   // another player controls it nobody may (Game#activatable: rd.ownerOnly)
   if (/^only (?:this creature'?s?|~'s|its) owner may activate this ability\.?$/i.test(other)) { rd.ownerOnly = true; other = ''; }
   const nm = String(selfName || '').toLowerCase(), first = nm.split(',')[0].trim();
+  /* c5c34c (Urborg Panther): "Sacrifice a creature named Feral Shadow, a creature named Breathstealer, and this creature" whole in the words
+     and in the data's sacrifice: read once, from the sacrifice (the FIX5 pieces below: namedOther, sac_self) */
+  if (other && c.sacrifice && c.sacrifice.text && other.toLowerCase().trim().replace(/\.$/, '') === 'sacrifice ' + String(c.sacrifice.text).toLowerCase().trim().replace(/\.$/, '') && /,/.test(String(c.sacrifice.text))) other = '';
   if (other) {
     rd.elsewhere = elsewhereOf(a, other);
     if (!rd.elsewhere) {
@@ -529,6 +542,9 @@ function readWith(a, line, selfName) {
         // T326 (Helm of Obedience): "X can't be 0." filed in the cost's words with a mana {X}: Game#activatable never takes X = 0
         // for a mana X (read/restriction.js 'by' activated); not a cost to pay
         if (/^x can'?t be 0\.?$/.test(p) && /\{x\}/i.test(String(c.mana || ''))) continue;
+        // c5 (Quest for the Gemblades): "Remove a quest counter from this enchantment and sacrifice it": "it" is this permanent (the
+        // data's own or_self sacrifice), after the counter cost on it
+        if (p === 'sacrifice it' && c.sacrifice && c.sacrifice.or_self && !c.sacrifice.types && !c.sacrifice.sub && rd.counter && /^remove .* from this [a-z]+ and sacrifice it$/i.test(o)) { rd.parts.push({ k: 'sac_self' }); continue; }
         // e3e415 (Viscerid Drone): the data's own sacrifice repeated whole in the words ("Sacrifice a creature and a Swamp"): read once,
         // from the data's sacrifice (the FIX5 pieces below)
         if (c.sacrifice && c.sacrifice.text && p === 'sacrifice ' + String(c.sacrifice.text).toLowerCase().trim().replace(/\.$/, '')) continue;
@@ -577,7 +593,7 @@ function readWith(a, line, selfName) {
   // T319: the data files the counter kind alone ("storage") where the printed cost says how many ("{1}, Remove X storage counters
   // from this land:", Fungal Reaches): the printed cost's own words, when they name that kind, are the counter cost
   let rcSpec = c.remove_counter;
-  if (rcSpec && /^(?:\+1\/\+1|-1\/-1|[a-z]+)$/i.test(String(rcSpec).trim())) {
+  if (rcSpec && /^(?:[+-]\d+\/[+-]\d+|[a-z]+)$/i.test(String(rcSpec).trim())) {   // (c5 Balduvian Hydra: any P/T counter, "+1/+0")
     const head = String(line || a.text || '').replace(/^[^—:]{1,40} — /, '').split(':')[0].toLowerCase(), kd = String(rcSpec).trim().toLowerCase();
     const wm = /(?:^|,\s*)remove ((?:x|any number of|all|an?|one|two|three|four|five|six|seven|eight|nine|ten) (\S+) counters? from (?:it|this [a-z]+|~))(?=,|$)/.exec(head);
     if (wm && wm[2] === kd) rcSpec = wm[1];
@@ -679,7 +695,7 @@ function readWith(a, line, selfName) {
   // mana value (Resonance Technician: "…spell you control with mana value X") is not chosen to fit it: both unread.
   // (T342: a mana ability that adds X mana, "Tap X untapped tokens you control: Add X mana …" (Hazel), is one Game#sources option per X
   // (Game#manaVary): read; a mana ability whose amount is not that X stays unread)
-  if (rd.parts.some(p => p.k === 'tap_others' && p.x) && ((a.kind === 'mana' && !(a.effects || []).some(e => e && e.op === 'add_mana' && e.n && e.n.kind === 'x' && !e.n.formula)) || /\bwith mana value x\b/i.test(text))) bad.push('tap x untapped (x must fit ' + (a.kind === 'mana' ? 'a mana ability' : 'a target\'s mana value') + ')');
+  if (rd.parts.some(p => p.k === 'tap_others' && p.x) && ((a.kind === 'mana' && !(a.effects || []).some(e => e && e.op === 'add_mana' && e.n && e.n.kind === 'x' && !e.n.formula)) || (/\bwith mana value x\b/i.test(text) && !/: copy target instant or sorcery spell you control with mana value x\b/i.test(text)))) bad.push('tap x untapped (x must fit ' + (a.kind === 'mana' ? 'a mana ability' : 'a target\'s mana value') + ')');
   for (const p of rd.parts) if (p && p.f && p.f.namedSelf) p.f.name = nm;   // (filterWords "named this permanent")
   if (bad.length) rd.unread = bad.join('; ');
   return rd;

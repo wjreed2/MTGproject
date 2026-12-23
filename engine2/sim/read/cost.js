@@ -100,6 +100,8 @@ function costX(k, body, ac, def) {
   if (!def.cost.x && /^blight x$/i.test(body)) return { kind: 'cost_x', verb: 'blight' };
   // T326 (Abandon Hope): "As an additional cost to cast this spell, discard X cards" with {X} in the mana cost: the same one X
   if (def.cost.x && k === 'discard' && /^discard x cards$/i.test(body)) return { kind: 'cost_x', verb: 'discard', random: false, manaX: true };
+  // c5c34c (Aether Tide: "discard X creature cards" with {X}; Scorched Earth: "discard X land cards", no {X}): of that card type
+  if (k === 'discard' && (m = /^discard x (creature|land) cards$/i.exec(body))) return def.cost.x ? { kind: 'cost_x', verb: 'discard', random: false, manaX: true, types: [m[1].toLowerCase()] } : { kind: 'cost_x', verb: 'discard', random: false, types: [m[1].toLowerCase()] };
   if (def.cost.x) return k === 'exile_from_graveyard' && (m = /^exile x (creature )?cards from your graveyard$/i.exec(body)) ? { kind: 'cost_x', verb: 'exile_gy', types: m[1] ? ['creature'] : null, manaX: true } : null;
   if (k === 'sacrifice' && (m = /^sacrifice x (creatures|lands|artifacts)$/i.exec(body))) return { kind: 'cost_x', verb: 'sacrifice', types: [m[1].toLowerCase().replace(/s$/, '')] };
   if (k === 'discard' && (m = /^discard x cards( at random)?$/i.exec(body))) return { kind: 'cost_x', verb: 'discard', random: !!m[1] };
@@ -115,7 +117,7 @@ function costX(k, body, ac, def) {
 const PAYS = new Set(['sacrifice', 'discard', 'pay_life', 'tap_untapped', 'exile_gy', 'return_hand', 'cost_x']);
 function payOf(ac, out, t) {
   if (out.kind === 'life_or_mana') return 'group';
-  if (out.kind === 'reveal' || out.kind === 'behold' || out.kind === 'blight' || out.kind === 'exile_bf' || out.kind === 'forage' || out.kind === 'waterbend' || out.kind === 'choose_type') return out.kind;
+  if (out.kind === 'reveal' || out.kind === 'behold' || out.kind === 'blight' || out.kind === 'exile_bf' || out.kind === 'process_opp' || out.kind === 'forage' || out.kind === 'waterbend' || out.kind === 'choose_type') return out.kind;
   if (PAYS.has(out.kind)) return out.kind;
   if (out.kind) return 'none';
   if (ac.kind === 'kicker' || /\byou may\b/i.test(t) || /^gift\b/i.test(t)) return 'none';
@@ -203,7 +205,8 @@ function readAdd(ac, t, def) {
   // T326: "artifacts and/or creatures" with a second cut for the ones sacrificed earlier this turn (Dargo, the Shipwrecker); a cut
   // written "{2} less for each …" (Awaken the Blood Avatar); a subtype with no cut, counted by the spell's own amount ("… plus 2
   // life for each Spirit sacrificed this way", Devouring Greed: noCut, Game#cast obj.sacAnyDone)
-  { const sa = /^(?:as an additional cost to cast this spell, )?you may sacrifice any number of (nonland permanents|permanents|creatures|artifacts|artifacts and\/or creatures|[a-z]+s)\.?$/i.exec(t);
+  // (c5c34c Vicious Betrayal: "sacrifice any number of creatures" with no "you may": any number is zero or more, the same choice)
+  { const sa = /^(?:as an additional cost to cast this spell, )?(?:you may )?sacrifice any number of (nonland permanents|permanents|creatures|artifacts|artifacts and\/or creatures|[a-z]+s)\.?$/i.exec(t);
     const SAC_CUT = SAC_CUT_RE;
     const noun = sa ? sa[1].toLowerCase() : '';
     const known = /^(?:nonland permanents|permanents|creatures|artifacts|artifacts and\/or creatures)$/.test(noun);
@@ -270,6 +273,9 @@ function readAdd(ac, t, def) {
   // (trip3, Go Nuts!: the data's text "Teamwork 3 (optional): tap any number of creatures you control with total power 3 or more")
   { const to = /^teamwork (\d+) \(optional\): tap any number of (?:untapped )?creatures you control with total power (\d+) or more\.?$/i.exec(t.trim());
     if (to && to[1] === to[2]) return { kind: 'opt_kw', act: 'teamwork', n: +to[1] }; }
+  // (c5c34c, Heroic Teamwork: "Teamwork 3: you may tap any number of creatures you control with total power 3 or more")
+  { const tc = /^teamwork (\d+): you may tap any number of (?:untapped )?creatures you control with total power (\d+) or more(?: \(optional\))?\.?$/i.exec(t.trim());
+    if (tc && tc[1] === tc[2]) return { kind: 'opt_kw', act: 'teamwork', n: +tc[1] }; }
   // (c5c34c, Helicarrier Strike: "Teamwork 2 (optional: tap any number of creatures you control with total power 2 or more)")
   { const tp = /^teamwork (\d+) \(optional: tap any number of (?:untapped )?creatures you control with total power (\d+) or more\)\.?$/i.exec(t.trim());
     if (tp && tp[1] === tp[2]) return { kind: 'opt_kw', act: 'teamwork', n: +tp[1] }; }
@@ -286,6 +292,9 @@ function readAdd(ac, t, def) {
   // the power kept as they go (Game#cast obj.sacAnyPower)
   { const sm = /^(?:as an additional cost to cast this spell, )?sacrifice (any number of creatures|all creatures you control)\.?$/i.exec(t.trim());
     if (sm && def && /\bthe total power of the sacrificed creatures\b/i.test(String(def.text || ''))) return { kind: 'sac_any', types: ['creature'], noCut: true, all: /^all/i.test(sm[1]) }; }
+  // c5c34c (Processor Assault): "As an additional cost to cast this spell, put a card an opponent owns from exile into that player's
+  // graveyard.": a processor's cost on a spell (Game#castable / Game#cast processOppCands; the activated one is read/activated.js process_opp)
+  if (/^(?:as an additional cost to cast this spell, )?put a card an opponent owns from exile into that player'?s graveyard\.?$/i.test(t.trim())) return { kind: 'process_opp', n: 1 };
   // T326: "As an additional cost to cast this spell, exile a creature you control." (Soul Exchange, Fear of Abduction): exiled as it
   // is cast (601.2h; Game#cast obj.exiledFor), linked to this card (607.2a: "each card exiled with it")
   { const xb = /^(?:as an additional cost to cast this spell, )?exile an? (creature|artifact|enchantment|permanent) you control\.?$/i.exec(t.trim());
@@ -353,8 +362,10 @@ function payPart(p) {
   // T135: "return a basic land you control to its owner's hand" (the Borderposts): the one supertype read here
   // T326 (the Kamigawa Shoals): "exile a red card with mana value X from your hand": X is the exiled card's mana value (Game#cast info.x)
   const mvX = kind === 'exile' && what.text && /^(?:(?:an? )?(?:white|blue|black|red|green) card )?with mana value x$/i.test(trim(what.text));
+  // c5 (Spinning Darkness: "exile the top three black cards of your graveyard"): the most recent cards of that colour there (Game#cast)
+  const top = kind === 'exile_gy' && what.text && (what.colors || []).length === 1 && new RegExp(`^the top ${['', 'one', 'two', 'three', 'four', 'five'][n] || '-'} (?:white|blue|black|red|green) cards? of your graveyard$`, 'i').test(trim(what.text));
   const basic = kind === 'return' && what.text && /^basic(?: land)?$/i.test(trim(what.text)) && (what.types || []).length === 1 && String(what.types[0]).toLowerCase() === 'land';
-  if (Object.keys(what).some(k => !['types', 'colors', 'token', 'sub', 'controller', 'other', 'zone', 'tapped'].includes(k) && !(k === 'text' && (kw || basic || mvX)))) return null;
+  if (Object.keys(what).some(k => !['types', 'colors', 'token', 'sub', 'controller', 'other', 'zone', 'tapped'].includes(k) && !(k === 'text' && (kw || basic || mvX || top)))) return null;
   if (what.controller && what.controller !== 'you') return null;
   const colours = what.colors || [];
   if (colours.length > 1 || colours.some(c => !COLOUR_LETTERS.has(c))) return null;
@@ -364,7 +375,7 @@ function payPart(p) {
   const cw = colours[0] ? Object.keys(COLOUR_WORD).find(k => COLOUR_WORD[k] === colours[0]) + ' ' : '';
   const words = kind === 'exile_gy' ? `exile ${n > 1 ? n : 'a'} ${cw}${types.join(' ') || ''}${types.length ? ' ' : ''}card${n > 1 ? 's' : ''} from your graveyard` : kind === 'life' ? `pay ${n} life` : kind === 'exile' ? `exile ${n > 1 ? n : 'a'} ${cw}card${n > 1 ? 's' : ''} from your hand`
     : `${kind === 'return' ? 'return' : kind} ${n > 1 ? n : 'a'} ${what.token === false ? 'nontoken ' : ''}${cw}${subs[0] || types.join(' ') || (kind === 'discard' ? 'other' : 'permanent')}${kind === 'discard' ? ' card' : ''}${n > 1 ? 's' : ''}${kind === 'return' ? ' to hand' : ''}`;
-  return { kind, n, colour: colours[0] || null, nontoken: what.token === false, sub: subs[0] ? String(subs[0]).toLowerCase() : null, types: types.length ? types : null, text: p.text || words, mvX: mvX || undefined, kw, basic: !!basic };
+  return { kind, n, colour: colours[0] || null, nontoken: what.token === false, sub: subs[0] ? String(subs[0]).toLowerCase() : null, types: types.length ? types : null, text: p.text || words, mvX: mvX || undefined, kw, basic: !!basic, top: top || undefined };
 }
 const RATHER = /^(?:(if [^,]+),\s*)?(?:you may\s+)?(.+?)\s+rather than pay(?:ing)? (?:this spell['’]?s|its) mana cost\.?$/i;
 // T29: "If you control a Forest, rather than pay this spell's mana cost, you may have an opponent gain 3 life." (Invigorate): the same, the clauses the other way round
@@ -769,6 +780,11 @@ function readReduction(e, a, def) {
   // during each of your turns" (read/activated.js othersCuts free; Game#activatable cost)
   if (/^you may pay \{0\} rather than pay the power-up cost of the first power-up ability you activate during each of your turns\.?$/i.test(trim(at))) return { scope: 'ability', by: 'activated', kind: 'power-up', free: true };
   if (a.kind === 'static') { const df = defilerOf(at); if (df) return df; }
+  // c5c34c (Patron of the Akki): "Goblin offering" filed as a cost_reduction holding the reminder: the keyword's (read/keyword.js offering;
+  // live/legal.js altInfo 'offering')
+  if (a.kind === 'static' && def && /^([a-z][a-z' -]*?) offering$/i.test(trim(at)) && /^you may cast this spell any time you could cast an instant by sacrificing an? [a-z' -]+ and paying the difference in mana costs between this and the sacrificed [a-z' -]+\.?$/i.test(trim(text))) {
+    let q = null; try { q = require('./keyword').offeringOf(def); } catch (_) { q = null; }
+    if (q && lc(trim(at)) === q + ' offering') return { scope: 'by', by: 'offering' }; }
   // trip3 (Heart of Kiran): "You may remove a loyalty counter from a planeswalker you control rather than pay ~'s crew cost.": its crew
   // cost paid another way (Game#crew opts.loyaltyFrom; pilot.js crew takes it when its creatures cannot crew)
   if (a.kind === 'static' && def && /^(?:you may )?remove a loyalty counter from a planeswalker you control rather than pay (?:the|its|[^.]+?'s) crew cost\.?$/i.test(trim(at)) && /\bcrew \d/i.test(String(def.text || ''))) return { scope: 'by', by: 'crew_loyalty' };
@@ -781,7 +797,8 @@ function readReduction(e, a, def) {
   { const ul = a.kind === 'static' && /^unlock costs you pay cost \{(\d+)\} less\.?$/i.exec(trim(text)); if (ul) return { scope: 'unlock', generic: +ul[1] }; }
   // T326 batch E (Catalyst Stone): "Flashback costs you pay cost {2} less.": generic mana off your spells cast by flashback only
   // (601.2f; Game#spellCost mode 'flashback'), not a cut on every spell
-  { const fb = a.kind === 'static' && /^flashback costs you pay cost \{(\d+)\} less\.?$/i.exec(trim(text)); if (fb) return { scope: 'kwcost', kw: 'flashback', who: 'you', n: +fb[1] }; }
+  // c5c34c (Warbringer): "Dash costs you pay cost {2} less (as long as this creature is on the battlefield).": the same, cast by dash
+  { const fb = a.kind === 'static' && /^(flashback|dash) costs you pay cost \{(\d+)\} less(?: \(as long as this creature is on the battlefield\))?\.?$/i.exec(trim(/^dash costs you pay$/i.test(trim(text)) ? a.text : text)); if (fb) return { scope: 'kwcost', kw: fb[1].toLowerCase(), who: 'you', n: +fb[2] }; }   // (the data cut the line short: Warbringer's ability text)
   if (a.kind === 'static' && /^you may pay \{0\} rather than pay the echo cost for permanents you control\.?$/i.test(trim(a.text || text))) return { scope: 'kwcost', kw: 'echo', who: 'you', zero: true };   // e3 (Thick-Skinned Goblin): cards.js payOrSacrifice
   // T178: "If you cast a spell this way, pay life equal to its mana value rather than pay its mana cost" beside a turn-long
   // top-of-library permission (Gwenom): that permission's (read/play_from_zone.js top_turn rd.life)
@@ -1187,6 +1204,7 @@ function readIncrease(e, a, def) {
   // T238: an ability tax in the same words is read only as a lock (act_tax, Table#actTax): Tithe Taker's second half
   if (/\babilities\b[^.]*\bmore to activate\b/i.test(at || text) && !locks.some(l => l.kind === 'act_tax')) return { unread: 'ability cost increase: ' + (at || text).slice(0, 160) };
   if (a.kind === 'static' && /^spells your opponents cast cost \{1\} more to cast for each target\.?$/i.test(trim(text || at))) return { scope: 'tgt_each', by: 'game' };   // c5c34c (Hinata): Game#tgtCostRules
+  if (locks.some(l => l.kind === 'act_sac_land')) return { scope: 'tax', by: 'restriction' };   // e3 (Brutal Suppression): Table#actSacLand
   if (locks.some(l => l.kind === 'spell_tax' || l.kind === 'act_tax' || l.kind === 'spell_floor')) return { scope: 'tax', by: 'restriction' };   // Thalia, Thorn of Amethyst: Table#spellTax (T238: Suppression Field Table#actTax, Trinisphere Table#spellFloor)
   if (locks.some(l => l.kind === 'attack_tax')) return { scope: 'attack', by: 'restriction' };      // Propaganda: Table#attackTax
   if (locks.some(l => l.kind === 'block_tax')) return { scope: 'block', by: 'restriction' };        // T28 Archangel of Tithes: Table#blockTax
@@ -1227,6 +1245,9 @@ function readIncrease(e, a, def) {
   if (a.kind === 'static' && SELF_MORE.test(trim(text || at)) && selfMore(def)) return { scope: 'by', by: 'self_more' };   // e2: Game#spellCost
   // e2 (Benevolent River Spirit): the waterbend additional cost's line, also filed as a static: the additional cost's ('waterbend', Game#castable)
   if (a.kind === 'static' && /^as an additional cost to cast this spell, waterbend \{\d+\}\.?$/i.test(trim(at || '')) && ((def && def.additional) || []).some(ac => additional(ac, def).kind === 'waterbend')) return { scope: 'by', by: 'additional' };
+  /* c5c34c (Squeaking Pie Sneak): "As an additional cost to cast this spell, reveal a Goblin card from your hand or pay {3}." also
+     filed as a static: the additional cost's ('reveal', Game revealCost) */
+  if (a.kind === 'static' && REVEAL.test(trim(at || '')) && ((def && def.additional) || []).some(ac => additional(ac, def).kind === 'reveal' && lc(String(ac.text || '')).trim().replace(/\.$/, '') === lc(trim(at || '')).replace(ADD_HEAD, '').replace(/\.$/, ''))) return { scope: 'by', by: 'additional' };
   // e2 (Carth the Lion): "Planeswalkers' loyalty abilities you activate cost an additional [+1] to activate." (606.4, 118.8): a
   // loyalty cost N becomes N+k (Game#loyMore; loyaltyOptions and activateLoyalty)
   { const q = a.kind === 'static' && /^planeswalkers'? loyalty abilities you activate cost an additional \[\+(\d+)\] to activate\.?$/i.exec(trim(at || text)); if (q) return { scope: 'loyalty_more', n: +q[1] }; }

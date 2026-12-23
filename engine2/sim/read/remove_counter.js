@@ -94,6 +94,9 @@ function readWords(s, e) {
   // T97: "remove a hit counter from a card that player owns in exile" (Mari, the Killing Quill's granted trigger): one card of that
   // player's in exile with a counter of that kind, chosen as it resolves (not a target); "that player" = the player the event names
   if ((m = new RegExp('^remove (?:a|an|one) ' + KIND + ' counter from a card that player owns in exile$').exec(s))) return { form: 'exile_card', kind: m[1], n: 1, owner: 'that', ownQual: true };
+  // c5c34c (Descendant of Masumaro): "then remove a +1/+1 counter from this creature for each card in target opponent's hand": that
+  // many from this permanent (the data's count: read/amount.js tpHand, the opponent a target: effects.js handCountKey)
+  if ((m = new RegExp('^remove (?:a|an|one) ' + KIND + ' counter from ' + SELF + " for each card in target (?:opponent|player)'s hand$").exec(s)) && e && e.n && e.n.kind === 'count') return { form: 'kind', from: 'self', kind: m[1], n: 'that' };
   if ((m = /^(target opponent|target player|each opponent) loses all (?:([a-z]+) )?counters$/.exec(s))) return { form: 'player', who: m[1].replace(/ /g, '_'), kind: m[2] || null, n: 'all' };
   // "remove all counters from target creature" / "remove up to three counters from target permanent" (no kind named)
   // (T326, Cemetery Desecrator: "remove X counters from target permanent, where X is the mana value of the exiled card": X is the
@@ -185,6 +188,7 @@ function read(e, a, def) {
   // c5c34c (Dr. McCoy, Surly Surgeon): a destroy replacement's "instead remove all +1/+1 counters from it and all damage already dealt to
   // it is healed": Game#counterSave does it (counterSaveOf below), not a remove_counter that runs
   else if (a && a.kind === 'replacement' && counterSaveOf(def)) rd = { form: 'by', by: 'counter_save' };
+  else if (a && a.kind === 'replacement' && /^if a permanent with an? ([a-z]+) counter on it would untap during its controller'?s untap step, remove all \1 counters from it instead\.?$/.test(lc(a.text || '').trim())) rd = { form: 'by', by: 'untap_step' };   // c5c34c (Freyalise's Winds): Game#untapStep (read/restriction.js windUntap)
   // T326 (Spikeshell Harrier): "reduce that opponent's speed by 1. This effect can't reduce their speed below 1." after a bounce of an
   // opponent's permanent: that player's speed (effects.js remove_counter 'speed_down'; the "if" before it is read/branch.js that_opp_speed_max)
   else if (/^reduce that opponent'?s speed by 1\. this effect can'?t reduce their speed below 1\.?$/.test(lc(e.text || '').trim())) rd = { form: 'speed_down', n: 1, min: 1, condRead: false };
@@ -200,6 +204,10 @@ function read(e, a, def) {
     if (a && a.kind === 'triggered' && a.trigger && /^(?:attack|block|attack_or_block|attacks_or_blocks)$/.test(String(a.trigger.event || '')) && a.trigger.subject && a.trigger.subject.or_self && !e.rdSelfCombat) Object.defineProperty(e, 'rdSelfCombat', { value: true, enumerable: false, configurable: true, writable: true });   // (T326 Clockwork Beetle)
     if (a && a.kind === 'triggered' && /^at the beginning of the upkeep of enchanted creature's controller, /.test(lc(a.text || '')) && !e.rdHost) Object.defineProperty(e, 'rdHost', { value: true, enumerable: false });
     let own = PD.norm(e.text || '', def).replace(/\.$/, '').trim();
+    // c5c34c (Ebon Praetor): the data gave the removal the ability's timing sentence ("Activate only during your upkeep …", read/activated.js):
+    // no words of its own, so the ability's "remove" sentence
+    if (/^activate only\b/.test(own) && a && a.kind === 'activated') own = '';
+    if (/^only the controller of the enchanted creature may activate this ability\.?$/.test(own) && a && a.kind === 'activated') own = '';   // c5c34c (Merseine: read/any_activate.js)
     // c5 (Clockwork Vorrac): the data keeps only "at end of combat" of the Beetle's sentence: the whole clause from the ability's words
     if (own === 'at end of combat' && e.rdSelfCombat) { const fm = /\b(remove an? [+-]\d\/[+-]\d counter from (?:it|~|this creature) at end of combat)\.?$/.exec(lc(a.text || '')); if (fm) own = fm[1]; }
     if (/^(?:you may )?move any number of \+1\/\+1 counters from ~$/.test(own) && e.target && e.target.object && e.target.object.or_self) rd = { form: 'move_any' };

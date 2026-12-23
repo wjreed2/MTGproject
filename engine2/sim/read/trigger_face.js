@@ -59,6 +59,13 @@ function parseHead(t, names) {
     if (!subject(m[1], rd)) return null;
     return rest(m[2]);
   }
+  // c5c34c (Projektor Inspector, Perimeter Enforcer): "Whenever [this creature or] another Detective you control enters and whenever a
+  // Detective you control is turned face up, …": the face-up half here; the data's own etb record is the entering half
+  if ((m = /^whenever (?:this creature or )?another [a-z]+ you control enters and whenever (.+?) is turned face up, (.*)$/.exec(h))) {
+    rd.hear = ['turned_face_up'];
+    if (!subject(m[1], rd)) return null;
+    return rest(m[2]);
+  }
   if ((m = /^whenever you turn a permanent face up, (.*)$/.exec(h))) { Object.assign(rd, { hear: ['turned_face_up'], who: 'any', ctrl: 'you' }); return rest(m[1]); }
   if ((m = /^when(?:ever)? (.+?) (enters or )?is turned face up, (.*)$/.exec(h))) {
     rd.hear = m[2] ? ['etb', 'turned_face_up'] : ['turned_face_up'];

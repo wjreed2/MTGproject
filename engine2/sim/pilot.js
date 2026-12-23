@@ -1056,7 +1056,8 @@ function makePilot(options) {
     if (g.syncExiledWith) g.syncExiledWith();
     let lands = (g.handPlayBanWhy && g.handPlayBanWhy() ? [] : g.you.hand).filter(o => o.def.isLand)   // (T326: Experimental Frenzy)
       .concat(g.you.exile.filter(o => o.def.isLand && g.exilePlayable(o)))
-      .filter(o => !(g.landNameBanWhy && g.landNameBanWhy(o)));   // (t326: Cornered Market)
+      .filter(o => !(g.landNameBanWhy && g.landNameBanWhy(o)))   // (t326: Cornered Market)
+      .filter(o => !(g.landBanWhy && g.landBanWhy(o)));   // (c5c34c Conjurer's Ban: a banned name)
     // Lands from the top of the library or the graveyard cost no card from hand: take those first.
     const top = g.you.library[0];
     if (top && g.topLand() === top) lands = [top];
@@ -2779,7 +2780,7 @@ function makePilot(options) {
       const ban = locks.find(l => l.kind === 'no_activate_named' || l.kind === 'no_cast_named');
       // a name chosen against one player (Memoricide: ctx.nameFrom, the searched player): that player's cards
       const opps = ctx && ctx.nameFrom && ctx.nameFrom !== g ? [ctx.nameFrom] : g.table ? g.livingOpps().map(p => p.game) : [];
-      const harm = !!(ctx && ctx.nameFrom && ctx.nameFrom !== g) || !!(rd && rd.against);   // a name for searching an opponent's zones (read/search_library.js): their card
+      const harm = !!(ctx && ctx.nameFrom && ctx.nameFrom !== g) || !!(rd && (rd.against || rd.harm));   // (c5c34c Conjurer's Ban: read/choose.js harm, a name against the others)   // a name for searching an opponent's zones (read/search_library.js): their card
       const mine = new Set(g.bf.concat(g.you.hand, g.you.command).map(o => o.def.name));
       const worth = o => (o.isCommander ? 20 : 0) + (o.def.mv || 0) + threat(g, o);
       // T326 (Cheering Fanatic): a name our own spells gain by (a cost cut): the costliest nonland card in hand, then in the library
@@ -3255,6 +3256,7 @@ function makePilot(options) {
         if (!c.length && Number.isFinite(t0) && t0 <= 0) { const w = cands.filter(o => !o.isCommander).sort((a, b) => (g.chars(a).power + g.chars(a).toughness) - (g.chars(b).power + g.chars(b).toughness))[0]; return w ? [w] : []; }
         return c; }
       if (rd.what === 'food') return cands.slice();
+      if (rd.what === 'untapped_forest') { const lands = g.bf.filter(o => o.def.isLand).length; return cands.slice(0, Math.max(Math.min(cands.length, 1), Math.min(cands.length, lands - 4))); }   // e3e415 (Wood Elemental): one at least, keeping four lands when it can
       if (rd.what === 'artifact') return cands.filter(o => o.isToken && !g.isCreature(o));
       if (rd.what === 'land') { const lands = g.bf.filter(o => o.def.isLand).length; return cands.filter(o => o.tapped).slice(0, Math.max(0, lands - 6)); }
       return [];

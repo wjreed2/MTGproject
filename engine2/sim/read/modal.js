@@ -189,9 +189,15 @@ function readChoice(e, words) {
   { const TY = '(?:artifact|battle|creature|enchantment|land|planeswalker)', m = new RegExp('^choose (' + TY + '(?:, ' + TY + ')*),? or (' + TY + ')\\.?$').exec(w);
     if (m && opts.length === 2 && opts.every(o => [].concat(o).some(x => x && /\b(?:of the chosen type|of that type)\b/i.test(String(x.text || ''))))) return { form: 'choice', chooseType: m[1].split(/,\s*/).concat([m[2]]) }; }
   if (/\byour choice of\b/.test(w) && !/\bchooses?\b/.test(w)) return { form: 'choice' };
+  // c5 (Lava Storm): "~ deals 2 damage to each attacking creature or ~ deals 2 damage to each blocking creature": one of the two
+  if (opts.length === 2 && /^([a-z' ,~-]+) deals (\d+) damage to each attacking creature or \1 deals \2 damage to each blocking creature\.?$/.test(w) && opts.every(o => [].concat(o).length === 1 && [].concat(o)[0] && [].concat(o)[0].op === 'damage')) return { form: 'choice' };
   // e2 (Ghostly Dancers): "return an enchantment card from your graveyard to your hand or unlock a locked door of a Room you control"
   if (opts.length === 2 && /\breturn an? [a-z]+ card from your graveyard to your hand or unlock a locked door of a room you control\.?$/.test(w) && [].concat(opts[0])[0] && [].concat(opts[0])[0].op === 'return_from_gy' && [].concat(opts[1])[0] && [].concat(opts[1])[0].op === 'transform_flip') return { form: 'choice' };
   if (opts.length === 2 && /\bgets? [+-](?:\d+|x)\/[+-](?:\d+|x) or [+-](?:\d+|x)\/[+-](?:\d+|x)\b/.test(w)) return { form: 'choice' };
+  // c5c34c (Nature's Blessing): "Put a +1/+1 counter on target creature or that creature gains banding, first strike, or trample.": one of
+  // the four, chosen as it resolves
+  if (opts.length === 4 && /^(?:(?:\{[^}]+\})+, discard a card: )?put a \+1\/\+1 counter on target creature or that creature gains [a-z ]+, [a-z ]+, or [a-z ]+\.?$/.test(w)
+    && [].concat(opts[0]).length === 1 && [].concat(opts[0])[0] && [].concat(opts[0])[0].op === 'put_counter' && opts.slice(1).every(o => [].concat(o).length === 1 && [].concat(o)[0] && [].concat(o)[0].op === 'grant_keyword')) return { form: 'choice' };
   if (opts.length === 2 && /\bput an? [a-z+\/0-9-]+ counter on [a-z ]+ or remove (?:one|an? [a-z+\/0-9-]+ counter) from it\b/.test(w)) return { form: 'choice' };
   if (opts.length === 2 && /\bput an? (?:[+\-0-9\/]+|loyalty) counter or an? (?:[+\-0-9\/]+|loyalty) counter on\b/.test(w)) return { form: 'choice' };   // (T185: "a +1/+1 counter or a loyalty counter on it", Elspeth Conquers Death)
   if (opts.length === 2 && /\bcreate an? [a-z]+ token or an? [a-z]+ token\b/.test(w)) return { form: 'choice' };
@@ -554,6 +560,17 @@ function readAll(e, text, def) {
     if (n === 2 && /^if you would create one or more tokens, you may instead create that many .+ or that many .+\.?$/.test(lc(words || '').trim()) && e.modes.options.every(o => [].concat(o).length === 1 && [].concat(o)[0] && [].concat(o)[0].op === 'create_token' && [].concat(o)[0].token)) {
       for (const o of e.modes.options) for (const x of [].concat(o)) try { Object.defineProperty(x, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true }); Object.defineProperty(x, 'rd', { value: { key: 'by:modal', form: 'by', by: 'modal' }, enumerable: false, writable: true, configurable: true }); } catch (_) {}
       return { form: 'by', by: 'replacement', modes: null };
+    }
+    // c5 (Quarry Hauler): "for each kind of counter on target permanent, put another counter of that kind on it or remove one from it"
+    // filed as two modes "chosen separately for each kind of counter": the first mode's put_counter is read/put_counter.js another_kind
+    // with orRemove (the add-or-remove choice per kind, effects.js anotherKind); it alone runs (form 'run_first'), the second is its words
+    if (n === 2 && /^chosen separately for each kind of counter\.?$/.test(lc(words || '').trim()) && [].concat(e.modes.options[0]).length === 1 && [].concat(e.modes.options[1]).length === 1) {
+      const a0 = [].concat(e.modes.options[0])[0], b0 = [].concat(e.modes.options[1])[0];
+      let r0 = null; try { r0 = a0 && a0.op === 'put_counter' ? require('./put_counter').read(a0, { text }, def) : null; } catch (_) { r0 = null; }
+      if (r0 && r0.form === 'another_kind' && r0.orRemove && b0 && b0.op === 'remove_counter' && /^or remove one from it\.?$/i.test(String(b0.text || '').trim())) {
+        try { Object.defineProperty(b0, 'rdBy', { value: 'modal', enumerable: false, writable: true, configurable: true }); } catch (_) {}
+        return { form: 'run_first', modes: null, at: 'resolve', chooser: 'you' };
+      }
     }
     const part = otherPart(words);
     // modal wordings of its own the engine would play wrong (Seasons' pawprints, "modes that total N"): a gap, not a guess

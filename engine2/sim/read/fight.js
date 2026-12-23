@@ -96,6 +96,9 @@ function readWords(s) {
   // T326 (Strax, Sontaran Nurse): "Choose a player at random. When you do, ~ fights another target creature that player controls."
   // (the player is chosen as it resolves, then the reflexive trigger's target among that player's creatures: effects.js)
   if (/^choose a player at random\. when you do, (?:~|this creature) fights another target creature that player controls$/.test(s)) return { who: 'self', mutual: 'fight', may: false, vs: 'random_player', upTo: false };
+  /* c5c34c (Dissension in the Ranks): "Target blocking creature fights another target blocking creature.": two creatures blocking now,
+     anyone's (effects.js fight bothBlocking) */
+  if (/^target blocking creature fights another target blocking creature$/.test(s)) return { who: 'target_any', mutual: 'fight', may: false, vs: 'other', upTo: false, bothBlocking: true };
   if (!(m = /^(.+?) fights? (.+)$/.exec(s))) return null;
   const head = m[1], v = vsOf(m[2]);
   if (!v) return null;
@@ -163,6 +166,9 @@ function read(e, a, def) {
   // player controls. If you do, that creature deals damage equal to its power to this creature.": each deals damage equal to its power
   // to the other (no fight by name, 701.14; effects.js fight mutual 'mutual'), optional
   if (/^you may have it deal damage equal to its power to target creature defending player controls\. if you do, that creature deals damage equal to its power to this creature\.?$/.test(lc(s || '').trim()) && a && a.trigger && a.trigger.event === 'attack') { const rd = { who: 'self', vs: 'defending', upTo: false, mutual: 'mutual', may: true, stat: 'power', key }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
+  // c5 (Scab-Clan Giant): "When this creature enters, it fights target creature an opponent controls chosen at random.": the target is
+  // picked at random among the legal ones (effects.js fight rd.random)
+  if (/^when this creature enters, it fights target creature an opponent controls chosen at random\.?$/.test(lc(s || '').trim()) && a && a.trigger && a.trigger.event === 'etb') { const rd = Object.assign(readWords('it fights target creature an opponent controls'), { random: true, key }); Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   const gc = /^choose target creature you control and (target creature (?:you don'?t control|an opponent controls))\. each of those creatures deals damage equal to its (toughness|power) to the other\.?$/.exec(lc(s || '').trim());
   const gcA = !e.text && /^choose target creature you control and target creature (?:you don'?t control|an opponent controls)\. each of those creatures deals damage equal to its (?:toughness|power) to the other\.?$/.test(lc(a && a.text).trim());
   const rd = gcA ? { form: 'by', by: 'fight' } : gc && vsOf(gc[1]) ? Object.assign({ who: 'target_own', mutual: 'mutual', may: false, stat: gc[2] }, vsOf(gc[1])) : /^each of those tokens fights a different one of those creatures$/.test(s || '') ? { form: 'by', by: 'repeat_for_each' } : (s && (readWords(s) || readThose(s, a))) || { unread: s || lc(a && a.text) || '(no words)' };
