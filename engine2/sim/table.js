@@ -408,6 +408,7 @@ class Table {
       const ok = og.pilot.payUnless ? og.pilot.payUnless(og, 1, Object.assign({ who: 'opp' }, info)) : undefined; const yes1 = ok !== undefined ? ok : this.policy.payTax(fake, state, 1, info);
       if (!yes1) { viewer.note(`    ${og.name} does not pay {${info.pip}}`); return false; }
       og.pay(pp); og.you.pool = pp.poolAfter; viewer.note(`    ${og.name} pays {${info.pip}}`); return true; }
+    if (info && info.pipOnly && !pipPlan) { viewer.note(`    ${og.name} cannot pay {${info.orPip}}`); return false; }   // e3e415 (Quenchable Fire): the pip only, never generic
     const mine = og.pilot.payUnless ? og.pilot.payUnless(og, nOwe, Object.assign({ who: 'opp' }, info || {})) : undefined;
     const yes = mine !== undefined ? mine : this.policy.payTax(fake, state, nOwe, info || {});
     const life = (info && info.life) || 0;   // c5 (Mundungu: "pays {1} and 1 life"): both or neither (119.4: only with that much life)

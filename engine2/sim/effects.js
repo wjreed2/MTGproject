@@ -467,8 +467,10 @@ function legalTarget(g, x, ctx) {
   // anyone's. A protection whose quality is not known stays the old rule (no opponent can target it).
   const TB = require('./table'), xh = x.home || g;
   if (ctx && ctx.src && TB.protectedFrom(xh, x, ctx.src)) return false;
-  if (xh.hasKw(x, 'shroud')) return false;   // P55e (702.18a): shroud is no spell's or ability's target, its controller's either
-  return !(g.isForeign(x) && ((g.hasKw(x, 'hexproof') && !(g.table && g.table.hexOk(g, x))) || g.hasKw(x, 'shroud') || (g.hasKw(x, 'protection') && !TB.protTexts(xh, x).length && !(xh.chars(x).noProtFrom || []).length)));   // (c5 Cephalid Snitch: the known protection lost, not an unknown one)
+  // (e3e415 Autumn Willow: "as though it didn't have shroud" for one player this turn, x.shroudOk)
+  const shOk = !!(x.shroudOk && x.shroudOk.some(r => r.by === g && r.key === (g.table ? g.table.turnId() : g.turnKey)));
+  if (xh.hasKw(x, 'shroud') && !shOk) return false;   // P55e (702.18a): shroud is no spell's or ability's target, its controller's either
+  return !(g.isForeign(x) && ((g.hasKw(x, 'hexproof') && !(g.table && g.table.hexOk(g, x))) || (g.hasKw(x, 'shroud') && !shOk) || (g.hasKw(x, 'protection') && !TB.protTexts(xh, x).length && !(xh.chars(x).noProtFrom || []).length)));   // (c5 Cephalid Snitch: the known protection lost, not an unknown one)
 }
 /**
  * Hexproof from <quality> (702.11d): `x` can't be the target of spells or abilities with that quality controlled by its
@@ -614,7 +616,7 @@ function diffCtl(g, e, ctx, p) {
   for (const x of p) { if (!x || x.kind || !x.def) { out.push(x); continue; } const h = x.home || g; if (seen.has(h)) { g.note(`    ${x.def.name} is not chosen: another target is controlled by the same player`); continue; } seen.add(h); out.push(x); }
   return out;
 }
-const otherTarget = e => !!(e && e.target && e.target.object && e.target.object.other && /\b(?:one )?other target\b|\banother target\b/i.test(String((e.rd && e.rd.words) || e.text || '')));
+const otherTarget = e => !!(e && e.target && e.target.object && e.target.object.other && (/\b(?:one )?other target\b|\banother target\b/i.test(String((e.rd && e.rd.words) || e.text || '')) || !!(e.op === 'prevent_damage' && e.rd && e.rd.from && e.rd.from.other)));   // (T326 Falling Timber: read/prevent_damage.js from.other)
 function chosen(g, e, ctx, compute0) {
   const compute = () => diffCtl(g, e, ctx, compute0());
   if (ctx.announcing) {
@@ -2825,6 +2827,16 @@ function discardNow(g, e, ctx, rd) {
     const mayAsked = !!(e.condition && e.condition.rd && e.condition.rd.k === 'may');   // ("you may discard a card" as the data's condition: runList asked)
     if (rd.may && !mayAsked && !rd.caster && !rd.mayCaster && !(rd.upTo || rd.any) && !h.pilot.wantsDiscard(h, Math.min(k, hand.length), rd.form === 'hand' ? { hand: true } : undefined)) { by.set(h, []); continue; }
     if (rd.mayCaster && !(g.pilot.chooseMay ? g.pilot.chooseMay(g, ctx, 'you may have ' + h.name + ' discard') : true)) { by.set(h, []); continue; }
+    // e3e415 (Tainted Specter): "unless they put a card from their hand on top of their library": the discarding player's choice (a
+    // person is asked; the AI keeps the card on top, its least valued one, rather than lose it), nothing discarded then
+    if (rd.unless && rd.unless.top && hand.length) {
+      const yes = h.isHuman && h.pilot.chooseMay ? !!h.pilot.chooseMay(h, ctx, 'put a card from your hand on top of your library (instead of discarding)') : true;
+      if (yes) {
+        const pk = (h.isHuman && h.pilot.chooseCards ? [].concat(h.pilot.chooseCards(h, hand.slice(), 1, null, 'put a card on top of your library') || []).find(o => hand.includes(o)) : null) || h.pilot.chooseDiscard(h, 1)[0] || hand[0];
+        h.move(pk, 'library'); const L = h.you.library; if (L[0] !== pk && L.includes(pk)) { L.splice(L.indexOf(pk), 1); L.unshift(pk); }
+        g.note(`    ${h.name} puts a card from their hand on top of their library`); by.set(h, []); continue;
+      }
+    }
     // "… unless they pay 7 life" / "unless they pay {2}" (Tyrannize, Flay): the discarding player decides, whatever the form
     if (rd.unless && rd.unless.lifeMv) {   // c5c34c (Wand of Ith, read/discard.js): the life is the revealed card's mana value
       const it = (ctx.last || []).find(o => o && o.zone === 'hand' && hand.includes(o)), lv = it ? Math.max(0, it.def.mv || 0) : null;
@@ -3724,6 +3736,26 @@ const OPS = {
       for (const x of as) (x.home || g).move(x, 'hand');
       if (as.length) g.note(`    returns ${as.map(x => x.def.name).join(', ')} to ${as.length > 1 ? 'their owners\' hands' : 'its owner\'s hand'}`);
       return as.length > 0;
+    }
+    if (rd.form === 'each_basic_type') {   // e3e415 (Planar Overlay; read/bounce.js): each player, one land of theirs per basic land type, all to hand
+      if (ctx.announcing) return false;
+      const T = g.table, all = T ? T.games.filter(h => !h.eliminated) : [g], BT = ['plains', 'island', 'swamp', 'mountain', 'forest'];
+      let any = false;
+      for (const h of all) {
+        const lands = h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && h.isLandObj(o)), picks = [];
+        const types = o => BT.filter(t => F.hasSub(h, o, t));
+        for (const t of BT) {
+          const cs = lands.filter(o => !picks.includes(o) && types(o).includes(t));
+          if (!cs.length) continue;
+          // (a person picks; the AI gives up the land with the fewest basic land types, a tapped one first)
+          const pk = h.isHuman && h.pilot.chooseCards ? [].concat(h.pilot.chooseCards(h, cs.slice(), 1, null, `${cardName(ctx)}: choose a ${t} you control`) || []).find(o => cs.includes(o)) || cs[0]
+            : cs.slice().sort((x, y) => types(x).length - types(y).length || (y.tapped ? 1 : 0) - (x.tapped ? 1 : 0))[0];
+          picks.push(pk);
+        }
+        for (const o of picks) if (o.zone === 'battlefield') { h.move(o, 'hand'); any = true; }
+        if (picks.length) g.note(`    ${h.name} returns ${picks.map(o => o.def.name).join(', ')} to hand`);
+      }
+      return any;
     }
     if (rd.form === 'exiled_rest') {   // c5c34c (Portent of Calamity; read/bounce.js): the per-type exile's cards still in exile, into your hand
       if (ctx.announcing) return false;
@@ -4768,6 +4800,28 @@ const OPS = {
       for (const o of [].concat(ctx.last || [])) { if (!o || o.zone !== 'battlefield') continue; (o.home || g).move(o, 'library', { bottom: true }); g.note(`    ${o.def.name} goes to the bottom of its owner's library`); moved++; }
       if (moved && rd.thenDraw) g.draw(1);
       return moved > 0;
+    }
+    if (rd.form === 'may_shuffle_that') {   // T326 (Visions, read/tuck.js): you may have the target player shuffle their library
+      if (ctx.announcing) return false;
+      const tp = chosenPlayer(g, e, ctx), h = tp && !(tp.opp && tp.opp.dead) ? (tp.self ? g : tp.opp.game) : null;
+      if (!h) return false;
+      const top = h.you.library.slice(0, 5), good = top.filter(o => !o.def.isLand).reduce((t, o) => t + (o.def.mv || 0), 0) >= 6;   // (the AI: an opponent's strong top shuffled away, its own weak one)
+      const yes = g.isHuman && g.pilot.chooseMay ? !!g.pilot.chooseMay(g, { src: ctx.src }, 'have ' + h.name + ' shuffle their library') : (h === g ? !good : good);
+      if (!yes) { g.note(`    ${h.name}'s library is left as it is`); return false; }
+      h.shuffle(h.you.library); g.note(`    ${h.name} shuffles their library`); return true;
+    }
+    if (rd.form === 'hand_choose') {   // T326 (Agonizing Memories, read/tuck.js): you choose N cards in that player's hand; they go on top of that player's library
+      if (ctx.announcing) return false;
+      const tp = chosenPlayer(g, e, ctx);
+      const h = tp && !(tp.opp && tp.opp.dead) ? (tp.self ? g : tp.opp.game) : null;
+      if (!h) return false;
+      const cands = h.you.hand.slice(); if (!cands.length) { g.note(`    ${h.name}'s hand is empty`); return false; }
+      const k = Math.min(rd.n, cands.length), mine = h === g, rank = o => (o.def.isLand ? -1 : (o.def.mv || 0));
+      let picks = g.isHuman && g.pilot.chooseCards ? [].concat(g.pilot.chooseCards(g, cands.slice(), k, null, `${cardName(ctx)}: choose ${k} card${k === 1 ? '' : 's'} from ${h.name}'s hand`) || []).filter(o => cands.includes(o)).slice(0, k) : [];
+      if (picks.length < k) picks = picks.concat(cands.filter(o => !picks.includes(o)).sort((x, y) => mine ? rank(x) - rank(y) : rank(y) - rank(x)).slice(0, k - picks.length));
+      for (const c of picks.slice().reverse()) h.move(c, 'library', { top: true });   // (the first chosen ends on top)
+      g.note(`    ${picks.length} card${picks.length === 1 ? '' : 's'} from ${h.name}'s hand go on top of their library`);
+      ctx.prevDid = true; return true;
     }
     if (rd.form === 'hand_pick') {   // e2 (Vendilion Clique, read/tuck.js): you choose a nonland card in the looked-at hand; that player reveals it, puts it on the bottom, then draws a card
       if (ctx.announcing) return false;   // (the look before it chose the player)
@@ -5940,6 +5994,16 @@ const OPS = {
       for (const [o, P] of moves) { if ((o.home || g) === P) { out.push(o); continue; } const x = o.zone === 'battlefield' ? P.takeControl(o, {}) : null; if (x) { out.push(x); n++; } else if (o.zone === 'battlefield') out.push(o); }
       g.note(`    ${all.length} nonland permanent${all.length === 1 ? '' : 's'} scrambled: ${n} changed control`);
       ctx.last = out; ctx.those = out;   // (the untap after it: "those permanents")
+      return true;
+    }
+    if (rd.form === 'worn_equipment') {   // T326 (Murderous Spoils, read/gain_control.js): the Equipment the destroyed creature wore
+      if (ctx.announcing) return false;
+      const gone = [...(ctx.picked || new Map()).values()].flat().find(o => o && o.def && o.zone !== 'battlefield') || (ctx.last || []).find(o => o && o.def);
+      if (!gone) return false;
+      const worn = T.games.flatMap(h => h.bf).filter(o => o.zone === 'battlefield' && o.lastHost === gone && !o.attachedTo && o.def.isEquipment);
+      if (!worn.length) { g.note('    no Equipment was attached to it'); return false; }
+      for (const o of worn) if ((o.home || g) !== g) g.takeControl(o, {});
+      g.dirty();
       return true;
     }
     if (rd.form === 'fumble') {   // c5c34c (Fumble, read/gain_control.js): the Auras and Equipment the returned creature wore, then onto another creature
@@ -8657,6 +8721,12 @@ const OPS = {
     return true;
   },
   add_mana(g, e, ctx) {
+    if (e.rd && e.rd.colours === 'land_turn') {   // e3e415 (Deep Water; read/add_mana.js): this turn your lands tapped for mana make that type only
+      if (ctx && ctx.announcing) return true;
+      g.landTypeTurn = { key: g.table ? g.table.turnId() : g.turnKey, unit: e.rd.unit }; g.dirty();
+      g.note(`    until end of turn, lands ${g.name} taps for mana produce {${e.rd.unit}}`);
+      return true;
+    }
     if (e.rd && e.rd.colours === 'by') return false;   // T326: a play permission's rider (read/add_mana.js; Black Cat, Cunning Thief)
     // trip3 (Elemental Resonance, read/add_mana.js 'host_cost'): mana equal to the enchanted permanent's mana cost: each coloured symbol its
     // colour (a hybrid one: one of them, the first for the AI; a person chooses), {C} and {S} as they are, the generic as {C}; X is 0
@@ -9023,6 +9093,9 @@ const OPS = {
           env.sameNames = new Set(); env.sameQuota = new Map();
           for (const o of who.bf) if (o.zone === 'battlefield' && !o.phasedOut && who.isCreature(o)) { const nm = (o.frontDef || o.def).name; env.sameNames.add(nm); env.sameQuota.set(nm, (env.sameQuota.get(nm) || 0) + 1); }
           if (!env.sameNames.size) { g.note(`    ${who.name} controls no creature: nothing to search for`); continue; }
+        } else if (rd.sameRef === 'mine_other') {   // T326 (Pattern Matcher): the names of the searcher's other creatures
+          env.sameNames = new Set(who.bf.filter(o => o !== ctx.src && o.zone === 'battlefield' && !o.phasedOut && who.isCreature(o)).map(o => (o.frontDef || o.def).name));
+          if (!env.sameNames.size) { g.note(`    ${who.name} controls no other creature: nothing to search for`); continue; }
         } else if (rd.sameRef === 'all') { env.sameNames = new Set(prior.filter(o => o && o.def).map(o => (o.frontDef || o.def).name)); if (!env.sameNames.size) { g.note('    nothing was exiled: nothing to search for'); continue; } }
         else {
           if (!sameRef || !sameRef.def) { g.skip(cardName(ctx), 'search: no "that card" on record for the same name'); continue; }
@@ -10448,6 +10521,35 @@ const OPS = {
     const wearer = () => rd.wearer === 'picked' ? [...(ctx.picked || new Map()).values()].flat().find(o => wearable(o) && (o.home || g) === g) || null : rd.wearer === 'evt' ? (ctx.evt && wearable(ctx.evt.obj) ? ctx.evt.obj : null) : rd.asAura ? ctx.src : (rd.wearer === 'made' || (ctx.src && !wearable(ctx.src) && rd.form !== 'self_host'))
       ? (ctx.last || []).find(wearable) || (ctx.evt && wearable(ctx.evt.obj) ? ctx.evt.obj : null)
       : ctx.src;
+    if (rd.form === 'move_auras') {
+      // e3e415 (Glamer Spinners, read/attach.js): the Auras on the target, onto one other permanent of the same controller (each only if it
+      // can enchant it). The AI sends harmful Auras to that player's weakest permanent when it is ours, their strongest when it is theirs;
+      // helpful ones the other way round (the person chooses)
+      const all = g.bf.concat(g.foreignBf());
+      const HARM = /enchanted (?:creature|permanent|land)[^.]*?(?:can'?t attack|can'?t block|loses all|doesn'?t untap|gets -|deals no)|^enchanted (?:creature|permanent|land)'s controller loses/im;
+      const aurasOn = o => all.filter(w => w.def && w.def.isAura && w.attachedTo === o && w.zone === 'battlefield');
+      // the target (chosen as the trigger goes on the stack): the AI takes a permanent of its own wearing harmful Auras, else an
+      // opponent's wearing helpful ones, each only with another permanent of that player's to take them; the person chooses
+      const pickX = () => { const cs = all.filter(o => o.zone === 'battlefield' && legalTarget(g, o, ctx)); if (!cs.length) return [];
+        if (g.isHuman) return (g.pilot.chooseEnemyTargets(g, cs, 1, 'attach', () => cs) || []).filter(x => cs.includes(x)).slice(0, 1);
+        const movable = o => aurasOn(o).length && all.some(y => y !== o && (y.home || g) === (o.home || g) && aurasOn(o).some(w => fits(w, y)));
+        const harmN = o => aurasOn(o).filter(w => HARM.test(String(w.def.text || ''))).length;
+        const good = cs.filter(o => movable(o) && ((o.home || g) === g ? harmN(o) * 2 > aurasOn(o).length : harmN(o) * 2 < aurasOn(o).length));
+        return good.slice(0, 1); };
+      if (ctx.announcing) { chosen(g, e, ctx, pickX); return true; }
+      const x = chosen(g, e, ctx, pickX).find(o => o && o.def && o.zone === 'battlefield'); if (!x) return false;
+      const ws = aurasOn(x);
+      if (!ws.length) { g.note(`    no Aura enchants ${x.def.name}`); return false; }
+      const xh = x.home || g, cands = all.filter(o => o !== x && (o.home || g) === xh && ws.some(w => fits(w, o)));
+      if (!cands.length) { g.note(`    no other permanent for the Auras on ${x.def.name}`); return false; }
+      const harm = ws.filter(w => HARM.test(String(w.def.text || ''))).length * 2 > ws.length;
+      const val = o => ((o.home || g).isCreature(o) ? 10 + (o.home || g).chars(o).power : 0) + (o.def.mv || 0) / 10, fitN = o => ws.filter(w => fits(w, o)).length;
+      const strong = harm !== (xh === g);
+      const ai = cands.slice().sort((p, q) => fitN(q) - fitN(p) || (strong ? val(q) - val(p) : val(p) - val(q)))[0];
+      const pick = g.isHuman && g.pilot.chooseCards ? ((g.pilot.chooseCards(g, cands, 1, 'the permanent to attach the Auras to') || []).find(o => cands.includes(o)) || ai) : ai;
+      let any = false; for (const w of ws) if (fits(w, pick)) any = put(w, pick) || any;
+      return any;
+    }
     if (rd.form === 'reattach_other') {
       // e3 (Aura Graft): the Aura the step before took, onto another permanent it can enchant; the AI puts a harmful one on the
       // opponents' strongest creature, any other on its own strongest (the person chooses)
@@ -13762,6 +13864,26 @@ const OPS = {
     // Bident of Thassa: "Creatures your opponents control attack this turn if able" — each of theirs now, for this turn
     // (Game#forceGoaded sends it, at whoever its controller picks, the AI's or the person's).
     if ((rd.form === 'tgt_turn' || rd.form === 'et_turn' || (rd.form === 'uncounterable' && rd.byColours !== undefined)) && rd.unread) return ctx.announcing ? false : skip(g, ctx, 'restriction not read: ' + rd.unread);   // T36
+    if (rd.form === 'land_instead') {   // e3e415 (Quarum Trench Gnomes; read/restriction.js): the target land's mana of that colour is colorless from now on
+      // (the AI aims it at an opponent's land of that type, an untapped one first; the person chooses)
+      const pick = () => { const cs = g.bf.concat(g.foreignBf()).filter(o => o.zone === 'battlefield' && (o.home || g).isLandObj(o) && F.hasSub(o.home || g, o, rd.sub) && legalTarget(g, o, ctx)); if (!cs.length) return [];
+        if (g.isHuman) return (g.pilot.chooseEnemyTargets(g, cs, 1, 'restriction', () => cs) || []).filter(x => cs.includes(x)).slice(0, 1);
+        return cs.filter(o => (o.home || g) !== g && !(o.manaInstead || []).some(m => m.from === rd.from)).sort((x, y) => (x.tapped ? 1 : 0) - (y.tapped ? 1 : 0)).slice(0, 1); };
+      if (ctx.announcing) { chosen(g, e, ctx, pick); return true; }
+      const o = chosen(g, e, ctx, pick).find(x => x && x.zone === 'battlefield'); if (!o) return false;
+      o.manaInstead = (o.manaInstead || []).concat([{ from: rd.from, to: rd.to }]); (o.home || g).dirty();
+      g.note(`    ${o.def.name}: its ${rd.from} mana is ${rd.to === 'C' ? 'colorless' : rd.to} from now on`);
+      return true;
+    }
+    if (rd.form === 'shroud_ok_tp') {   // e3e415 (Autumn Willow; read/restriction.js): its shroud doesn't stop the target player's spells and abilities this turn
+      if (ctx.announcing) return false;
+      const p = ctx.tpPick && ctx.tpPick.get(e), who = p && (p.self ? g : p.opp && p.opp.game), src = ctx.src;
+      if (!who || !src || src.zone !== 'battlefield') return false;
+      const tid = g.table ? g.table.turnId() : g.turnKey;
+      (src.shroudOk = (src.shroudOk || []).filter(r => r.key === tid)).push({ key: tid, by: who });
+      g.note(`    until end of turn, ${src.def.name} can be the target of ${who.name}'s spells and abilities as though it didn't have shroud`);
+      return true;
+    }
     if (rd.form === 'hex_ok_turn') {   // T36 (Detection Tower): hexproof does not stop your spells and abilities this turn
       if (ctx.announcing) return false;
       if (!g.table) return skip(g, ctx, 'hexproof lifted: no table');
@@ -14217,7 +14339,8 @@ const OPS = {
     if (f.chosen) {
       const T = g.table;
       const fitsS = o => !!o && !!o.def && (!f.unblocked || (o.zone === 'battlefield' && o.attacking && !((o.home || g).combat && (o.home || g).combat.blocked && (o.home || g).combat.blocked.has(o)))) && (!f.colours || f.colours.some(c => require('./table').colourNow(o).includes(c))) && (!f.creature || (o.zone === 'battlefield' ? (o.home || g).isCreature(o) : o.def.types.has('creature'))) && (!f.types || f.types.some(x => o.def.types.has(x))) && (!f.kw || (o.zone === 'battlefield' && (o.home || g).hasKw(o, f.kw))) && (!f.chosenColour || (ctx.src && ctx.src.chosenColor && require('./table').colourNow(o).includes(ctx.src.chosenColor)));
-      const cands = T.games.filter(h => !h.eliminated).flatMap(h => h.bf).concat(T.stack.map(it => it.obj || it.src).filter(Boolean)).filter((o, i, a) => a.indexOf(o) === i && fitsS(o));
+      const impC = f.imprintColour ? ((ctx.src && ctx.src.imprinted && ctx.src.imprinted.def && ctx.src.imprinted.def.colors) || []) : null;   // T326 (Mourner's Shield): a source sharing a colour with the imprinted card
+      const cands = T.games.filter(h => !h.eliminated).flatMap(h => h.bf).concat(T.stack.map(it => it.obj || it.src).filter(Boolean)).filter((o, i, a) => a.indexOf(o) === i && fitsS(o) && (!impC || impC.some(c => require('./table').colourNow(o).includes(c))));
       if (!cands.length) return false;
       sh.fromObj = g.pilot.chooseSource ? g.pilot.chooseSource(g, cands, ctx) : cands[0];
       if (!sh.fromObj) return false;
@@ -15938,7 +16061,8 @@ function pvRead(e, ctx) {
   if (!at && ctx.src && ctx.src.def) { const js = JSON.stringify(e), rec = (ctx.src.def.statics || []).find(r => r && r.a && (r.a.effects || []).some(x => x === e || JSON.stringify(x) === js)); if (rec) at = rec.a.text || ''; }
   return PD.read(e, { kind: 'activated', text: PD.VERB.test(String(e.text || '').toLowerCase()) ? e.text : at, effects: [e] }, ctx.src && ctx.src.def);
 }
-const pvAdj = (h, o, adj) => (adj || []).every(a => (a.length === 1 ? require('./table').colourNow(o).includes(a)
+const PV_COLW = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };   // (e3e415 Hazduhr the Abbot: read/prevent_damage.js tgtWords keeps the colour's word)
+const pvAdj = (h, o, adj) => (adj || []).every(a => (a.length === 1 ? require('./table').colourNow(o).includes(a) : PV_COLW[a] ? require('./table').colourNow(o).includes(PV_COLW[a])
   : a.startsWith('subs:') ? a.slice(5).split('|').some(sb => F.hasSub(h, o, sb))   // T143 (read/prevent_damage.js tgtWords)
   : a.startsWith('ctr:') ? ((o.counters || {})[a.slice(4)] || 0) > 0   // T326 (read/prevent_damage.js tgtWords: with a <kind> counter on it)
   : a.startsWith('pow>=') ? h.chars(o).power >= +a.slice(5) : a.startsWith('kw:') ? h.chars(o).keywords.has(a.slice(3))
@@ -16618,6 +16742,7 @@ function exileBy(g, e, ctx, rd) {
       ctx.last = [];
       for (const c of picks) { if (rd.bfToo && c.zone === 'battlefield') { const hb = c.home || g; hb.move(c, 'exile', { commanderExile: true }); if (c.zone === 'exile') { ctx.last.push(c); (ctx.exiled = ctx.exiled || []).push(c); g.note(`    exile ${c.def.name} from the battlefield`); } continue; }
         const h = games.find(x => x.you.graveyard.includes(c)); if (!h) continue; exileCard(h, c, rd); if (c.zone === 'exile') { ctx.last.push(c); (ctx.exiled = ctx.exiled || []).push(c); g.note(`    exile ${c.def.name} from ${h.name}'s graveyard`); } }   // T178: what this ability exiled ("the exiled card")
+      if (rd.imprint && ctx.src && ctx.last[0] && ctx.last[0].zone === 'exile') { ctx.src.imprinted = ctx.last[0]; g.dirty(); }   // T326 (Mirror Golem, read/exile.js): the imprinted card
       return ctx.last.length > 0;
     }
     case 'host_auras': {
@@ -22067,7 +22192,7 @@ function dmgPlayerRef(g, e, rd, ctx) {
       if (o && o.oppOwned && o.opp) return { opp: o.opp }; const t = thatOppOf(g, ctx); return t ? { opp: t } : ev.controller === 'you' ? { self: true } : null; }
     // aim_ctl in a delayed trigger (Searing Blood: "when that creature dies this turn"): that creature's controller
     case 'aim_ctl': { const af = rd.after, p = af && ctx.picked && (ctx.picked.get(af) || (af.rd && af.rd.to === 'it' && af.rd.it === 'aim' && af.rd.after && ctx.picked.get(af.rd.after))); const o = (p && p[0]) || (ctx.evt && ctx.evt.obj); const oh = o && (o.zone !== 'battlefield' && o.lki && o.lki.moves === o.moves && o.lki.g ? o.lki.g : o.home); return oh ? pickOf(g, oh) : null; }   // (T326: one that left, its controller as it last existed: Tuktuk Scrapper)
-    case 'host_ctl': { const h = src && src.attachedTo; return h && h.home ? pickOf(g, h.home) : null; }
+    case 'host_ctl': { const h = src && (src.attachedTo || src.lastHost); return h && h.home ? pickOf(g, h.home) : null; }   // (e3e415 Orcish Mine: the host it last had, destroyed by the same ability)
     case 'enchanted': { const p = src && src.enchantsPlayer; return p ? pickOf(g, p) : null; }
     case 'owner': { const o = ev.obj || (src && src.attachedTo); return o && o.ownerCard ? pickOf(g, o.ownerCard.h) : o && o.home ? pickOf(g, o.home) : null; }
     case 'src_ctl': { const s = ev.src || ev.source; return s && s.home ? pickOf(g, s.home) : null; }
@@ -22153,6 +22278,32 @@ function dealDamage(g, e, ctx) {
   if (rd.form === 'excess') return !!ctx.dmgDid;   // dealt by the damage effect before it (what it did is what this did)
   if (rd.form === 'part') return !!ctx.dmgDid;
   if (rd.form === 'by') return false;   // T218: another part plays these words (Game#combatPower)
+  if (rd.form === 'last_red') {   // e3e415 (Suffocation; read/damage.js): the last red instant or sorcery spell's controller that hurt you this turn
+    if (ctx.announcing) return true;
+    const r = g.you.redSpellHit, by = r && r.key === g.dmgKey() ? r.by : null;
+    if (!by || by.eliminated) return false;
+    if (by === g) return g.damageYou(rd.n, ctx.src, { damage: true }) > 0;
+    const opp = g.opps.find(p => p.game === by); if (!opp || opp.dead) return false;
+    return g.damageOpp(opp, rd.n, { src: ctx.src, damage: true }) > 0;
+  }
+  if (rd.form === 'quench') {   // e3e415 (Quenchable Fire; read/damage.js): at your next upkeep, the first damage's target again unless its player pays the pip
+    if (ctx.announcing) return true;
+    const ap = ctx.anyPick && rd.after && ctx.anyPick.get(rd.after); if (!ap) return false;
+    const walker = ap.obj && ap.obj.zone === 'battlefield' ? ap.obj : null, payer = walker ? (walker.home || g) : ap.opp ? (ap.opp.game || null) : ap.you || ap.self ? g : null;
+    if (!payer) return false;
+    const n = rd.n, src = ctx.src, pip = rd.pip;
+    const f = g.delayed(() => {
+      if (g.eliminated || g.over || payer.eliminated) return;
+      const opp = payer !== g ? g.opps.find(p => p.game === payer) : null;
+      if (opp && !opp.dead && g.oppPays(opp, 1, { kind: 'other', src, orPip: pip, pipOnly: true, by: g })) return;
+      if (walker) { if (walker.zone === 'battlefield') (walker.home || g).damagePermanent(walker, n, src); }
+      else if (opp) { if (!opp.dead) g.damageOpp(opp, n, { src, damage: true }); }
+      else g.damageYou(n, src);
+    }, src, 'At the beginning of your next upkeep');
+    (g.atUpkeep = g.atUpkeep || []).push(f);
+    g.note(`    delayed trigger: ${n} more damage to ${walker ? walker.def.name : payer.name} at the next upkeep unless {${pip}} is paid`);
+    return true;
+  }
   if (rd.form === 'pack_hunt') {
     // trip3 (Master of the Wild Hunt, read/damage.js): tap all the untapped creatures of the kind you control; each deals damage equal to
     // its power to the target creature; that creature deals damage equal to its power (as it last was, if it died) divided as its

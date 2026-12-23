@@ -137,6 +137,14 @@ function classify(e, rd, w0, at, a, def) {
   // T326 (Mirror of Fate): "Choose up to seven face-up exiled cards you own. Exile all the cards from your library, then put the
   // chosen cards on top of your library": the chosen cards were in exile before the library went there (effects.js: not ctx.exiled)
   if (/^choose up to seven face-up exiled cards you own\.\.\. put the chosen cards on top of your library$/.test(w) && /\bexile all the cards from your library, then put the chosen cards on top of your library\b/.test(lc(at))) return set('mirror', { n: 7, pos: 'top' });
+  // T326 (Visions): "Look at the top five cards of target player's library. You may then have that player shuffle that library.": you
+  // decide; that player shuffles (effects.js tuck may_shuffle_that)
+  if (/^you may then have that player shuffle that library$/.test(w) && /^look at the top (?:\w+) cards? of target player'?s library\. you may then have that player shuffle that library\.?$/.test(lc(at).trim())) return set('may_shuffle_that', {});
+  // T326 (Agonizing Memories): "Look at target player's hand and choose two cards from it. Put them on top of that player's library in
+  // any order.": you choose any two in that hand (fewer if it holds fewer); they go on top, in the order you choose (effects.js tuck hand_choose)
+  // T326 (Painful Memories): "Look at target opponent's hand and choose a card from it. Put that card on top of that player's library.": one card
+  if (/^put that card on top of that player'?s library$/.test(w) && /^look at target (?:player|opponent)'?s hand and choose a card from it\. put that card on top of that player'?s library\.?$/.test(lc(at).trim())) return set('hand_choose', { n: 1, pos: 'top' });
+  if (/^put them on top of that player'?s library in any order$/.test(w) && /^look at target player'?s hand and choose two cards from it\. put them on top of that player'?s library in any order\.?$/.test(lc(at).trim())) return set('hand_choose', { n: 2, pos: 'top' });
   // e2 (Vendilion Clique): "look at target player's hand. You may choose a nonland card from it. If you do, that player reveals the
   // chosen card, puts it on the bottom of their library, then draws a card": you choose (none: nothing else happens); the reveal is
   // this step's, and the draw after it (rdBy) is done here only when a card went (effects.js tuck 'hand_pick')
@@ -259,6 +267,8 @@ function classify(e, rd, w0, at, a, def) {
   // T326: "Put target nonland permanent into its owner's library just beneath the top X cards of that library" (Unexpectedly
   // Absent): X the spell's own (the data may give no amount: the X paid)
   else if (/ just beneath the top x cards of (?:that|its owner'?s|their) library$/.test(w) && def && def.cost && def.cost.x) { w = w.replace(/ just beneath the top x cards of [a-z' ]+$/, ''); rd.pos = 'nth'; rd.nth = 'x'; rd.nthPaid = true; }
+  // T326 (Quarry Colossus): the same words with the "where X is" in the data's amount only ("the number of Plains you control"): X that count
+  else if (/ just beneath the top x cards of (?:that|its owner'?s|their) library$/.test(w) && e.n && e.n.kind === 'x' && e.n.formula && !/^x$/i.test(String(e.n.formula).trim())) { w = w.replace(/ just beneath the top x cards of [a-z' ]+$/, ''); rd.pos = 'nth'; rd.nth = 'x'; }
   // "{5}{B}{B}: Put this card from your graveyard on top of your library" (Champion of Stray Souls)
   { const m = /^put (?:this card|~) from your graveyard on (?:the )?(top|bottom) of your library$/.exec(w); if (m) return set('self_gy', { pos: m[1] }); }
   // "Put one of them into your hand, put one of them on the bottom of your library, and exile one of them" (Expressive
@@ -275,7 +285,7 @@ function classify(e, rd, w0, at, a, def) {
   if (/^that player puts the cards in their hand on (?:the )?(?:bottom|top) of their library in any order$/.test(w) && a && a.kind === 'triggered' && STEP_EVENTS.test((a.trigger && a.trigger.event) || '')) return set('hand', { n: 'all', who: 'that' });
   // T2: "Look at the top card of target player's library. You may put that card on the bottom of that player's library" (Jace,
   // the Mind Sculptor): the card looked at, in the library it was looked at in (ctx.revealed; rd.theirs)
-  { const m = /^(?:you )?(?:may )?put that card on (?:the )?(bottom|top) of that (?:player'?s )?library$/.exec(w); if (m && (/\blook at the top card of target (?:player|opponent)'?s library\b/.test(at) || /\bfateseal 1\b/.test(at))) return set('rest', { pos: m[1], theirs: true, n: 1, order: null }); }
+  { const m = /^(?:you )?(?:may )?put that card on (?:the )?(bottom|top) of that (?:player'?s )?library$/.exec(w); if (m && (/\blook at the top card of (?:target (?:player|opponent)|defending player)'?s library\b/.test(at) || /\bfateseal 1\b/.test(at)))   /* (T326 Coral Fighters: defending player's) */ return set('rest', { pos: m[1], theirs: true, n: 1, order: null }); }
   // ea806f (Deceiver of Form): "reveal the top card of your library. … You may put that card on the bottom of your library": the card
   // revealed, still in the library (ctx.revealed); the "may" is the effect's own gate
   if (/^(?:you )?(?:may )?put that card on (?:the )?bottom of your library$/.test(w) && /\breveal the top card of your library\b/.test(at)) return set('rest', { pos: 'bottom', n: 1, order: null });

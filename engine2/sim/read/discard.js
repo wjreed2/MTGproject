@@ -380,10 +380,12 @@ function classify(e, rd, w0, at, def, a) {
       const sib = x => x && x !== e && x.op === 'damage' && x.condition && new RegExp('^if that player chooses to have ' + who + ' deal damage to them instead of discarding$').test(lc(x.condition.text || ''));
       for (const x of [].concat(e.sub || [], ((a && a.effects) || []).filter(sib))) if (x && x.op === 'damage') Object.defineProperty(x, 'rdBy', { value: 'discard', configurable: true, writable: true, enumerable: false }); } }
   // ---- "unless …" (the discarding player decides)
-  { const um = / unless (?:they|you|that player) (?:discards? (an|a|one) ([a-z ,-]+?) card|pays? (\d+) life|pays? ((?:\{[^}]+\})+))$/.exec(w)
-      || (cond && /^unless (?:they|you|that player) (?:discards? (an|a|one) ([a-z ,-]+?) card|pays? (\d+) life|pays? ((?:\{[^}]+\})+))$/.exec(cond));
+  // (e3e415 Tainted Specter: "unless they put a card from their hand on top of their library": unless.top, effects.js discardOp)
+  { const um = / unless (?:they|you|that player) (?:discards? (an|a|one) ([a-z ,-]+?) card|pays? (\d+) life|pays? ((?:\{[^}]+\})+)|(puts? a card from their hand on top of their library))$/.exec(w)
+      || (cond && /^unless (?:they|you|that player) (?:discards? (an|a|one) ([a-z ,-]+?) card|pays? (\d+) life|pays? ((?:\{[^}]+\})+)|(puts? a card from their hand on top of their library))$/.exec(cond));
     if (um) {
       if (um[2] != null) { const f = cardKind(um[2]); if (f == null) return unread(w); rd.unless = { discard: { n: num(um[1]) || 1, f } }; }
+      else if (um[5]) rd.unless = { top: true };
       else if (um[3]) rd.unless = { life: +um[3] };
       else rd.unless = { mana: um[4].toUpperCase() };
       if (um.input === cond) rd.condRead = true; else w = w.slice(0, um.index);

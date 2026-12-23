@@ -103,6 +103,9 @@ const num = v => { const n = parseInt(v, 10); return Number.isFinite(n) ? n : nu
 
 function isManaAbility(a) {
   const effs = a.effects || [];
+  // e3e415 (Deep Water): "{U}: Until end of turn, if you tap a land you control for mana, it produces {U} instead …" adds no mana (a
+  // replacement of this turn's land mana, read/add_mana.js 'land_turn'): an activated ability that uses the stack, not a mana ability (605.1a)
+  if (a.kind === 'activated' && effs.length === 1 && effs[0] && effs[0].op === 'add_mana' && (require('./read/add_mana').read(effs[0], a.text || '') || {}).colours === 'land_turn') return false;
   if (a.kind === 'mana' || (a.kind === 'activated' && effs.length > 0 && effs.every(e => e.op === 'add_mana'))) return true;
   // t326 (Animal Attendant): "{T}: Add one mana of any color. If that mana is spent to cast a non-Human creature spell, …": an add with
   // the spent-mana rider read/add_mana.js reads (its grant: Game#cast applies it) beside it is still a mana ability (605.1a)
@@ -2308,7 +2311,9 @@ function finishDef(def) {
       // per cost (the same text; Game#activatable offers each), "Pay {N}" the mana one and the rest as the data words it
       const om = a.cost && !a.cost.mana && /^pay ((?:\{[^}]+\})+) or ([a-z].+?)\.?$/i.exec(String(a.cost.other || '').trim());
       // e3 (Pearl Shard: "{3}, {T} or {W}, {T}: …", filed as mana {3}, tap, other "or {W}, {T}"): two mana costs, each with {T}
-      const tm = a.cost && a.cost.mana && a.cost.tap && /^or ((?:\{[^}]+\})+), \{t\}$/i.exec(String(a.cost.other || '').trim());
+      // (T326 Granite Shard: the data's other holds the whole "{3}, {T} or {R}, {T}", its first cost the mana one)
+      const tm = a.cost && a.cost.mana && a.cost.tap && (/^or ((?:\{[^}]+\})+), \{t\}$/i.exec(String(a.cost.other || '').trim())
+        || ((m2 => m2 && m2[1].toUpperCase() === String(a.cost.mana).toUpperCase() ? [m2[0], m2[2]] : null)(/^((?:\{[^}]+\})+), \{t\} or ((?:\{[^}]+\})+), \{t\}$/i.exec(String(a.cost.other || '').trim()))));
       if (tm) {
         def.activated.push({ a: Object.assign({}, a, { cost: Object.assign({}, a.cost, { other: null }), orCost: 1 }), idx });
         def.activated.push({ a: Object.assign({}, a, { cost: Object.assign({}, a.cost, { mana: tm[1].toUpperCase(), other: null }), orCost: 2 }), idx });

@@ -499,6 +499,9 @@ function readWith(a, line, selfName) {
   // it (read/any_activate.js oppsOnly; Game#activatable) and when (timing: "and only as a sorcery"), nothing to pay
   { const om = /^only your opponents may activate this ability( and only as a sorcery)?\.?$/i.exec(other);
     if (om && /\bonly your opponents may activate this ability\b/i.test(String(line || a.text || ''))) other = ''; }
+  // e3e415 (Personal Incarnation): "Only this creature's owner may activate this ability." filed as a cost: nothing to pay; while
+  // another player controls it nobody may (Game#activatable: rd.ownerOnly)
+  if (/^only (?:this creature'?s?|~'s|its) owner may activate this ability\.?$/i.test(other)) { rd.ownerOnly = true; other = ''; }
   const nm = String(selfName || '').toLowerCase(), first = nm.split(',')[0].trim();
   /* c5c34c (Urborg Panther): "Sacrifice a creature named Feral Shadow, a creature named Breathstealer, and this creature" whole in the words
      and in the data's sacrifice: read once, from the sacrifice (the FIX5 pieces below: namedOther, sac_self) */

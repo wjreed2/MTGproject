@@ -603,10 +603,11 @@ function classify(e, rd, w0, at, a, def) {
     // "Look at target player's hand and choose a card from it. That player discards that card." (Thrull Surgeon, Mind Warp):
     // the hand is looked at here; the choosing caster's discard / exile does the rest (its reader reads who chooses)
     const ml = /^look at (target player's|target opponent's|that player's|each opponent's) hand and choose (?:a|one|two|three|x|up to (?:one|two|three|x)) cards?(?: [a-z ,]+?)? from it(?:, where x is [^.]+)?$/.exec(w);   // (e3e415 Discordant Dirge: ", where x is the number of verse counters on this enchantment": the discard's own X)
-    if (ml && nx && (nx.op === 'discard' || nx.op === 'exile')) {
+    if (ml && nx && (nx.op === 'discard' || nx.op === 'exile' || nx.op === 'tuck')) {
       let dr = null; try { dr = nx.op === 'discard' ? require('./discard').read(nx, a, def) : null; } catch (_) { dr = null; }
       if (nx.op === 'discard' && !(dr && !dr.unread && dr.caster)) return unread(w);
       if (nx.op === 'exile' && !(nx.rd && nx.rd.form === 'hand' && nx.rd.chooser === 'you')) return unread(w);
+      if (nx.op === 'tuck') { let tr = null; try { tr = nx.rd || require('./tuck').read(nx, a, def); } catch (_) { tr = null; } if (!(tr && tr.form === 'hand_choose')) return unread(w); }   // (T326 Agonizing Memories: read/tuck.js hand_choose)
       return set('hand', { whose: WHOSE[ml[1]], pub: false, rider: nx.op });
     } }
   // T326 (Vivien, Arkbow Ranger: "You may reveal a creature card you own from outside the game and put it into your hand"): a
@@ -675,7 +676,7 @@ function classify(e, rd, w0, at, a, def) {
   // T326 (Wood Sage): "… reveal the top four cards of your library and put all of them with that name into your hand": the reveal; the
   // put is the return after it (read/reanimate.js among_lib)
   { const L = (a && a.effects) || [], i = L.indexOf(e), nm = /^(reveal the top \w+ cards of your library) and put all of them with that name into your hand$/.exec(w);
-    if (nm && L.slice(0, i).some(x => x && x.op === 'choose' && x.choice === 'card_name') && L.slice(i + 1).some(x => x && x.op === 'return_from_gy' && /^put all of them with that name into your hand\.?$/i.test(String(x.text || '').trim()))) w = nm[1]; }
+    if (nm && L.slice(0, i).some(x => x && x.op === 'choose' && x.choice === 'card_name') && L.slice(i + 1).some(x => x && (x.op === 'return_from_gy' || x.op === 'search_library') && /^put all of them with that name into your hand\.?$/i.test(String(x.text || '').trim()))) w = nm[1]; }   // (e3e415 Desperate Research: filed as a search)
   /* c5c34c (Tahngarth's Glare): "Look at the top three cards of target opponent's library, then put them back in any order. That
      player looks at the top three cards of your library, then puts them back in any order.": your top three, ordered by the player
      whose library you looked at (effects.js top orderBy 'that': ctx.topSeat) */
@@ -688,7 +689,7 @@ function classify(e, rd, w0, at, a, def) {
       else if (m[1] && m[5] === 'your') return unread(w);           // another player looks at your library (piles)
       // T326 (Goblin Guide: "Whenever this creature attacks, defending player reveals the top card of their library"): the attack's
       // player (effects.js drawSeats thatIs 'defending'), as Zara's hand above; outside an attack trigger there is none to name
-      if (!whose || whose === 'opp' || (whose === 'defending' && !(a && a.trigger && a.trigger.event === 'attack'))) return unread(w);
+      if (!whose || whose === 'opp' || (whose === 'defending' && !(a && a.trigger && /^(?:attack|unblocked)$/.test(a.trigger.event)))) return unread(w);   // (T326 Coral Fighters: "attacks and isn't blocked")
       if (/^shuffle/.test(w.replace(SUBJ_RE, '').trim()) || /\bshuffles? (?:your|their) library, then\b/.test(w)) rd.shuffleFirst = true;
       let n = m[4] ? (m[4] === 'x' ? null : num(m[4])) : 1;
       if (m[4] && n == null && m[4] !== 'x') return unread(w);

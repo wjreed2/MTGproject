@@ -153,6 +153,12 @@ function readHead1(text, def, ev) {
   l = l.replace(/^((?:when|whenever) [^,]+? (?:is|are) put into your graveyard from anywhere) while (?:this creature|~) has an? [+-]\d\/[+-]\d counter on it(?=,)/, '$1');
   // T326 day D (Mysterio, Master of Illusion): "Exile those tokens when Mysterio leaves the battlefield.": the head at the end
   for (const n of ['this [a-z]+', '~'].concat(names(def).filter(x => x.length > 3).map(esc))) l = l.replace(new RegExp('^(exile (?:those|the) tokens) (when ' + n + ' leaves the battlefield)\\.?$'), (m, a, b) => b.replace(/^when \S.*? leaves/, 'when ~ leaves') + ', ' + a + '.');
+  // T326 (Stangg): "Exile that token when Stangg leaves the battlefield. Sacrifice Stangg when that token leaves the battlefield.": the
+  // heads at the end; "that token" the one its enters trigger made (rd.srcToken below)
+  for (const n of ['this [a-z]+', '~'].concat(names(def).filter(x => x.length > 3).map(esc))) {
+    l = l.replace(new RegExp('^(exile that token) when ' + n + ' leaves the battlefield\\.?$'), 'when ~ leaves the battlefield, $1.');
+    l = l.replace(new RegExp('^sacrifice ' + n + ' when that token leaves the battlefield\\.?$'), 'when that token leaves the battlefield, sacrifice ~.');
+  }
   // e2 (Havengul Mystery): "When the creature put onto the battlefield with ~ leaves the battlefield": the one its own return put
   // there (effects.js reanimate marks it putWith; fits() asks it is this source's, from this time on the battlefield)
   { const lm = /^when(?:ever)? the creature put onto the battlefield with (.+?) leaves the battlefield\b/.exec(l); if (lm && (/^(?:~|this [a-z]+)$/.test(lm[1]) || names(def).includes(lm[1]) || lc(String((def && def.name) || '')).split(' // ').includes(lm[1]))) return { hear: ['ltb'], linked: true, n: 1, adj: {} }; }
@@ -246,6 +252,7 @@ function readHead1(text, def, ev) {
   if (subj === 'that token' && /leave/.test(verb) && !tail.trim() && def && TOKEN_LEAVE_MADE(def)) { rd.delayed = 'token'; rd.hear = ['ltb']; return rd; }
   // T326 (Dance of Many: "When this enchantment enters, create a token that's a copy of target nontoken creature. … When the token leaves
   // the battlefield, sacrifice this enchantment."): a token this permanent made while on the battlefield now (Game#createToken madeBySrc)
+  if (subj === 'that token' && /leave/.test(verb) && !tail.trim() && def && /^when [^.]+ enters, create [^.]+ token\. exile that token when /i.test(String(def.text || '').replace(new RegExp(esc(String(def.name || '~')), 'g'), '~'))) { rd.srcToken = true; rd.hear = ['ltb']; return rd; }   // T326 (Stangg)
   if (subj === 'the token' && /leave/.test(verb) && !tail.trim() && def && (def.abilities || []).some(x => x && x.trigger && x.trigger.event === 'etb' && (x.effects || []).some(y => y && (y.op === 'create_token' || y.op === 'copy_permanent')) && /\bcreate an? token\b/i.test(String(x.text || '')))) { rd.srcToken = true; rd.hear = ['ltb']; return rd; }
   // trip3 (Zenos yae Galvus): "When the chosen creature leaves the battlefield, …": the creature its enters trigger chose (read/choose.js
   // opp_keep_creature: obj.chosenPerm), that object only (400.7)

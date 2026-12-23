@@ -175,6 +175,8 @@ function qualOf(q, find) {
   // "with the same name as that creature" (Remembrance): the trigger's object (the handler's env.sameName; read() keeps
   // it only for a dies trigger)
   if (eat(/\s+with the same name as (?:that (?:card|creature|artifact|enchantment|land|permanent|spell)|the exiled card|the chosen card)(?=$| )/)) find.sameName = 'that';
+  // T326 (Pattern Matcher): "with the same name as another creature you control": a name among the searcher's creatures other than the source (effects.js sameRef 'mine_other')
+  else if (eat(/\s+with the same name as another creature you control(?=$| )/)) find.sameName = 'mine_other';
   // T138: "with the same name as target [nontoken] creature" (Pack Hunt, Mask of the Mimic, Bifurcate): a creature on the
   // battlefield the spell targets as it is cast (effects.js search_library rd.sameRef 'target'; rechecked on resolution)
   else if ((m = eat(/\s+with the same name as target (nontoken )?creature(?=$| )/))) { find.sameName = 'target'; find.sameNontoken = !!m[1]; }
@@ -556,6 +558,11 @@ function read(e, a, def, done) {
   if (require('./attraction').isOpen(own || at)) { e.rd = { key, form: 'attraction' }; return e.rd; }
   if (e.rdBy === 'reveal') { e.rd = { key, form: 'by', by: 'reveal' }; return e.rd; }   // P45b: read/reveal.js read these words as the reveal's
   if (e.rdBy === 'search_library') { e.rd = { key, form: 'part' }; return e.rd; }       // T172: an earlier search read these words (oppSplit)
+  // e3e415 (Desperate Research): "Choose a card name other than a basic land card name. Reveal the top seven cards of your library and
+  // put all of them with that name into your hand. Exile the rest.": every revealed card with the chosen name, into the hand (as Wood
+  // Sage's, read/reanimate.js among_lib); the exile after it takes the rest
+  if (/^put all of them with that name into your hand\.?$/.test(own.trim()) && /\bchoose an? (?:[a-z]+ )?card name(?: other than a basic land card name)?\. reveal the top \w+ cards of your library and put all of them with that name into your hand\b/.test(at)) {
+    e.rd = { key, form: 'among', may: false, reveal: false, upTo: false, n: 'all', find: { any: true, nameOf: 'chosen' }, to: 'hand', tapped: false, rest: null }; return e.rd; }
   // trip3 (Rootweaver Druid): "each opponent may search their library for up to three basic land cards. They each put one of those cards
   // onto the battlefield tapped under your control and the rest onto the battlefield tapped under their control. Then each player who
   // searched their library this way shuffles.": one reading (effects.js 'gift_lands'; the data's two puts are its steps: rdBy)
@@ -794,6 +801,7 @@ function read(e, a, def, done) {
     if (!rd.unread && rd.to == null && !rd.shuffle && /\. then shuffle\.?$/.test(at) && (at.match(/\bsearch\b/g) || []).length === 1) rd.shuffle = true;
     // "For each creature you control, … the same name as that creature" (Doubling Chant): one search per creature, not read
     if (!rd.unread && rd.find && rd.find.sameName && perMine) { rd.sameRef = 'mine'; rd.n = 'mine'; rd.upTo = true; }
+    if (!rd.unread && rd.find && rd.find.sameName === 'mine_other') rd.sameRef = 'mine_other';
     if (!rd.unread && rd.find && rd.find.sameName && !perExiled && !perMine && /\bfor each\b[^.]*\bsame name as that\b/.test(at)) rd.unread = 'search qualifier: the same name as each of several';
     // your graveyard, hand, and/or library: the library is always searched (the handler pools all three), so "If you search
     // your library this way, shuffle" shuffles; "attached to this creature" (Boonweaver Giant) is the attach op's, not read here
@@ -834,7 +842,7 @@ function read(e, a, def, done) {
     // T326 (March of Burgeoning Life): "Choose target creature with mana value less than X. Search your library for a creature card with the
     // same name as that creature": Pack Hunt's target (effects.js sameRef 'target'), one with mana value under X (rd.targetMvLtX)
     if (!rd.unread && rd.find && rd.find.sameName === 'that' && /^choose target creature with mana value less than x\. search your library for an? creature card with the same name as that creature\b/.test(lc(at).trim())) { rd.find.sameName = 'target'; rd.targetMvLtX = true; }
-    if (!rd.unread && rd.find && rd.find.sameName && rd.sameRef !== 'exiledNow' && rd.sameRef !== 'mine') {
+    if (!rd.unread && rd.find && rd.find.sameName && rd.sameRef !== 'exiledNow' && rd.sameRef !== 'mine' && rd.sameRef !== 'mine_other') {
       const before = all.slice(0, all.indexOf(e));
       if (rd.find.sameName === 'target') rd.sameRef = 'target';
       else if (/^whenever [^,]*\bcreature\b[^,]*\bdies\b/.test(at)) rd.sameRef = 'evt';

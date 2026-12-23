@@ -317,6 +317,9 @@ function read(e, a, def, clause) {
   // e3 (Aura Graft): "Gain control of target Aura that's attached to a permanent. Attach it to another permanent it can enchant.": the
   // Aura the step before took, moved to another permanent its enchant line allows (chosen, not targeted; effects.js reattach_other)
   if (!rd && /^attach it to another permanent it can enchant\.?$/.test(s) && /\bgain control of target aura\b/.test(lc(a && a.text))) rd = { form: 'reattach_other', may: false };
+  // e3e415 (Glamer Spinners): "attach all Auras enchanting target permanent to another permanent with the same controller": every Aura
+  // on the target moves onto one other permanent its controller controls, each that can legally enchant it (701.3b; effects.js move_auras)
+  if (!rd && /^attach all auras enchanting target permanent to another permanent with the same controller\.?$/.test(s)) rd = { form: 'move_auras', may: false };
   if (!rd && s) rd = readWords(s, def, a);
   if (!rd && !s && e.target && e.target.object && e.target.n_targets && a && /^equip\b/i.test(String(a.text || '').trim())) rd = { form: 'equip', may: false };
   if (!rd && !s && e.target && e.target.object && e.target.n_targets && a && a.kind === 'activated' && /^fortify (?:\{[^}]+\})+$/i.test(String(a.text || '').replace(/\s*\([^)]*\)/g, '').trim())) rd = { form: 'fortify', may: false };   // T326 (Darksteel Garrison)
