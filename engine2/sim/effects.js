@@ -3126,6 +3126,16 @@ const OPS = {
       const h = t.home || g; t.killNext = h.table ? h.table.turnId() : h.turnKey;
       g.note(`    the next time damage would be dealt to ${t.def.name} this turn, it is destroyed instead`); return true;
     }
+    if (rd.form === 'attached_to_target') {   // T326 (Strip Bare; read/destroy.js): the target creature's Auras and Equipment
+      const atts = t => (g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(o => o.attachedTo === t && (o.def.isAura || o.def.isEquipment || rd.subs.some(x => F.hasSub(h, o, x)))));
+      const okT = o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o) && legalTarget(g, o, ctx);
+      const [t] = chosen(g, e, ctx, () => { const cs = g.bf.concat(g.foreignBf()).filter(okT); const foe = cs.filter(o => (o.home || g) !== g && atts(o).some(a => (a.home || g) !== g)); return (foe.length ? foe : cs.filter(o => atts(o).length)).slice(0, 1); });
+      if (ctx.announcing) return !!t;
+      if (!t || !okT(t)) return false;
+      const xs = atts(t); if (!xs.length) { g.note(`    nothing is attached to ${t.def.name}`); return false; }
+      for (const o of xs) { (o.home || g).destroy(o); g.note(`    destroys ${o.def.name}`); }
+      if (g.table) g.table.settle(); return true;
+    }
     if (rd.form === 'opp_chooses') {   // T326 (Wei Assassins; read/destroy.js): the targeted opponent chooses a creature they control; it is destroyed
       const fits = h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o));
       if (ctx.announcing) { chosenPlayer(g, e, ctx, () => { const o = g.livingOpps().filter(p => fits(p.game).length && playerLegal(g, { opp: p }, ctx.src)).sort((a, b) => fits(b.game).length - fits(a.game).length)[0]; return o ? { opp: o } : null; }); return false; }
@@ -3664,6 +3674,17 @@ const OPS = {
     // "Return it to its owner's hand at the beginning of the next end step / at end of combat" (The Scarab God, Wall of Junk,
     // Kaijin): a delayed trigger (603.7) about the same object (400.7: not if it has left that zone since); "return it" about
     // what an earlier effect returned to the battlefield (Greasefang) or made
+    if (rd.form === 'later_tp_end') {   // T326 (Suppress; read/bounce.js): the cards this ability exiled, back to their owner's hand at the end step of that owner's next turn
+      if (ctx.announcing) return false;
+      const objs = [...new Set((ctx.exiled || []).filter(o => o && o.zone === 'exile'))];
+      if (!objs.length) return false;
+      const games = g.table ? g.table.games : [g], h = games.find(x => x.you.exile.includes(objs[0])) || g, A = (g.table && g.table.active) || g;
+      const back = g.delayed(() => { let k = 0; for (const o of objs) { if (o.zone !== 'exile' || !h.you.exile.includes(o)) continue; h.move(o, 'hand'); k++; } if (k) h.note(`    ${h.name} returns ${k} card${k === 1 ? '' : 's'} from exile to their hand`); return k > 0; }, ctx.src, "At the beginning of the end step of that player's next turn");
+      if (A !== h) (h.endStep = h.endStep || []).push(back);
+      else (h.atUpkeep = h.atUpkeep || []).push(() => { (h.endStep = h.endStep || []).push(back); });   // (made on that player's own turn: the next one's)
+      g.note(`    at the beginning of the end step of ${h.name}'s next turn, those cards return to their hand`);
+      return true;
+    }
     if (rd.form === 'later' || rd.form === 'revived') {
       if (ctx.announcing) return false;
       const objs = rd.of === 'revived' || rd.form === 'revived' ? (ctx.revived || []) : rd.of === 'made' ? (ctx.last || []) : rd.of === 'exiled' ? (ctx.last || []).filter(o => o && o.zone === 'exile') /* t326 (Psychic Theft) */ : rd.of === 'self' ? [ctx.src].filter(o => o && o.zone === 'battlefield') : rd.of === 'evt_and_self' ? [ctx.evt && ctx.evt.obj, ctx.src].filter(o => o && o.zone === 'battlefield') /* T326 (Contempt) */ : [ctx.evt && ctx.evt.obj].filter(Boolean);   // T97: 'self' (Rakalite, Sakashima's granted ability)
@@ -16668,6 +16689,9 @@ function removal(g, e, ctx, act) {
     act = (o, h) => { const og = (o && o.home) || h || g;
       if (!g.table) return skip(g, ctx, 'unless its controller pays: no table');
       if (g.table.payTax(g, { game: og }, n, { kind: 'other', src: ctx.src, effect: e, obj: o, by: g })) return false;
+      if (xr.unlessLife && og.you.life > xr.unlessLife && !(g.table.costBanWhy && g.table.costBanWhy(og, 'life'))) {   // T326 (Erosion): "or N life": the AI pays with 6+ life left after, a person is asked
+        const yes = og.isHuman && og.pilot.chooseMay ? !!og.pilot.chooseMay(og, ctx, 'pay ' + xr.unlessLife + ' life to keep ' + o.def.name, { life: xr.unlessLife }) : og.you.life - xr.unlessLife >= 6;
+        if (yes) { og.loseLife(xr.unlessLife, { pay: true }); og.note(`    ${og.name} pays ${xr.unlessLife} life: ${o.def.name} stays`); return false; } }
       return act0(o, h); }; }
   // e2 (Combustion Man, rd.unlessDmg): the object's controller may have the source deal it damage equal to the source's power
   // (last known, 608.2h) instead; the AI takes it when it keeps 10 or more life, a person is asked

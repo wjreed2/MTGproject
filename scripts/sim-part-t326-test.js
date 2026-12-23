@@ -33202,5 +33202,103 @@ row("Soul Strings X=1, op has an untapped Island: op pays {1}; nothing returns",
   check('both still in graveyard', ['Hill Giant', 'Craw Wurm'].every(n => g.you.graveyard.some(c => c.def.name === n)), [g.you.hand.map(c => c.def.name), H.log(/Soul Strings|pays|hand/i, 8)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (t326 catalog slice 26759-28499, batch 121: Dark Temper)
+console.log("Dark Temper: 2 damage to target creature; if you control a black permanent, destroy it instead");
+row("Dark Temper on op's Craw Wurm, no black permanent: 2 damage, the Wurm lives", () => {
+  const H = mk({ me: ['Dark Temper'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const op = H.G('op'); const cw = H.put('op:Craw Wurm'); H.settle();
+  H.cast('me:Dark Temper', { aim: 'op:Craw Wurm', keepTurn: true }); H.settle();
+  check('Wurm alive with 2 damage', op.bf.includes(cw) && cw.damage === 2, [op.bf.map(o => o.def.name), cw.damage, H.log(/Temper|damage|destroy/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Dark Temper on op's Craw Wurm with my Drudge Skeletons out: the Wurm is destroyed, no damage dealt", () => {
+  const H = mk({ me: ['Dark Temper', 'Drudge Skeletons'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const op = H.G('op'); H.put('me:Drudge Skeletons'); const cw = H.put('op:Craw Wurm'); H.settle();
+  H.cast('me:Dark Temper', { aim: 'op:Craw Wurm', keepTurn: true }); H.settle();
+  check('Wurm destroyed', !op.bf.includes(cw) && op.you.graveyard.some(c => c.def.name === 'Craw Wurm'), [op.bf.map(o => o.def.name), H.log(/Temper|damage|destroy/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 catalog slice 26759-28499, batch 122: Strip Bare)
+console.log("Strip Bare: destroy all Auras and Equipment attached to target creature");
+row("Strip Bare on op's Hill Giant wearing Holy Strength and Bonesplitter: both destroyed, the Giant stays", () => {
+  const H = mk({ me: ['Strip Bare'], op: ['Hill Giant', 'Holy Strength', 'Bonesplitter'], op2: [] }, { ai: true, cards });
+  const op = H.G('op'); const hg = H.put('op:Hill Giant'); const hs = H.put('op:Holy Strength'); hs.attachedTo = hg; const bs = H.put('op:Bonesplitter'); bs.attachedTo = hg; H.settle();
+  H.cast('me:Strip Bare', { aim: 'op:Hill Giant', keepTurn: true }); H.settle();
+  check('Holy Strength and Bonesplitter gone', !op.bf.includes(hs) && !op.bf.includes(bs) && op.you.graveyard.length === 2, [op.bf.map(o => o.def.name), op.you.graveyard.map(c => c.def.name), H.log(/Strip|destroy/i, 6)]);
+  check('Giant stays', op.bf.includes(hg));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 catalog slice 26759-28499, batch 123: Essence Filter)
+console.log("Essence Filter: destroy all enchantments or all nonwhite enchantments");
+row("Essence Filter, nonwhite mode chosen: my Holy Strength (white) stays, op's Pestilence (black) goes", () => {
+  const H = mk({ me: ['Essence Filter', 'Hill Giant', 'Holy Strength'], op: ['Pestilence'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const hg = H.put('me:Hill Giant'); const hs = H.put('me:Holy Strength'); hs.attachedTo = hg; const pe = H.put('op:Pestilence'); H.settle();
+  g.pilot.chooseModes = () => [1];
+  H.cast('me:Essence Filter', { keepTurn: true }); H.settle();
+  check('Pestilence destroyed', !op.bf.includes(pe), [op.bf.map(o => o.def.name), H.log(/Essence|destroy|mode/i, 6)]);
+  check('Holy Strength stays', g.bf.includes(hs), [g.bf.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Essence Filter, all mode: op has Holy Strength on its Craw Wurm and Pestilence: both destroyed", () => {
+  const H = mk({ me: ['Essence Filter'], op: ['Craw Wurm', 'Holy Strength', 'Pestilence'], op2: [] }, { ai: true, cards });
+  const op = H.G('op'); const cw = H.put('op:Craw Wurm'); const hs = H.put('op:Holy Strength'); hs.attachedTo = cw; const pe = H.put('op:Pestilence'); H.settle();
+  H.cast('me:Essence Filter', { keepTurn: true }); H.settle();
+  check('both enchantments gone', !op.bf.includes(pe) && !op.bf.includes(hs), [op.bf.map(o => o.def.name), H.log(/Essence|destroy|mode/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 catalog slice 26759-28499, batch 124: Temporary Insanity)
+console.log("Temporary Insanity: untap target creature with power < cards in your graveyard, gain control of it until end of turn; it gains haste");
+row("Temporary Insanity, 4 cards in my graveyard, op's tapped Hill Giant (power 3): untapped, mine this turn with haste, back at end of turn", () => {
+  const H = mk({ me: ['Temporary Insanity', 'Island', 'Island', 'Island', 'Island'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); for (const c of g.you.library.concat(g.you.hand).filter(c => c.def.name === 'Island').slice(0, 4)) g.move(c, 'graveyard');
+  const hg = H.put('op:Hill Giant'); hg.tapped = true; H.settle();
+  H.cast('me:Temporary Insanity', { aim: 'op:Hill Giant', keepTurn: true }); H.settle();
+  const mine = g.bf.find(o => o.def.name === 'Hill Giant');
+  check('4 Islands + Temporary Insanity in graveyard', g.you.graveyard.length === 5, [g.you.graveyard.length]);
+  check('I control it, untapped, with haste', !!mine && !mine.tapped && g.hasKw(mine, 'haste'), [g.bf.map(o => o.def.name), g.you.graveyard.length, H.log(/Insanity|control|untap/i, 8)]);
+  H.turn('me', {}); 
+  check('back to op after the turn', op.bf.some(o => o.def.name === 'Hill Giant'), [op.bf.map(o => o.def.name), g.bf.map(o => o.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Temporary Insanity, 2 cards in my graveyard: op's Hill Giant (power 3) is not a legal target", () => {
+  const H = mk({ me: ['Temporary Insanity', 'Island', 'Island'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); for (const c of g.you.library.concat(g.you.hand).filter(c => c.def.name === 'Island').slice(0, 2)) g.move(c, 'graveyard');
+  H.put('op:Hill Giant'); H.settle();
+  check('2 in graveyard', g.you.graveyard.length === 2, [g.you.graveyard.length]);
+  H.cast('me:Temporary Insanity', { keepTurn: true }); H.settle();
+  check('op keeps the Giant', op.bf.some(o => o.def.name === 'Hill Giant'), [op.bf.map(o => o.def.name), H.log(/Insanity|control/i, 6)]);
+});
+// (t326 catalog slice 26759-28499, batch 125: Erosion)
+console.log("Erosion: at the upkeep of enchanted land's controller, destroy that land unless that player pays {1} or 1 life");
+row("Erosion on op's only Forest, op at 40 life: op pays (mana or life); the Forest stays", () => {
+  const H = mk({ me: ['Erosion'], op: ['Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); op.pilot.playLand = () => null; const f = H.put('op:Forest'); H.settle();
+  H.cast('me:Erosion', { aim: 'op:Forest', keepTurn: true }); H.settle();
+  H.turn('op', {});
+  check('Forest still there', op.bf.includes(f), [op.bf.map(o => o.def.name), H.log(/Erosion|pays|destroy|Forest/i, 8)]);
+  check('op paid something', op.you.life === 39 || /pays \{1\}|pays 1 life/.test(H.log(/pays/i, 8).join(' ')), [op.you.life, H.log(/pays/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Erosion on op's Forest, op at 5 life: the AI does not pay life (it would drop below 6): it pays {1} or loses the Forest, its life stays 5", () => {
+  const H = mk({ me: ['Erosion'], op: ['Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); op.pilot.playLand = () => null; const f = H.put('op:Forest'); op.you.life = 5; H.settle();
+  H.cast('me:Erosion', { aim: 'op:Forest', keepTurn: true }); H.settle();
+  f.tapped = false; H.turn('op', {});
+  check('op life still 5', op.you.life === 5, [op.bf.map(o => o.def.name), op.you.life, H.log(/Erosion|pays|destroy/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 catalog slice 26759-28499, batch 126: Suppress)
+console.log("Suppress: target player exiles their hand face down; at the end step of that player's next turn they get it back");
+row("Suppress on op holding 3 cards (my turn): hand exiled; still in exile during op's upkeep; back in op's hand after op's end step", () => {
+  const H = mk({ me: ['Suppress'], op: ['Hill Giant', 'Craw Wurm', 'Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); op.pilot.playLand = () => null;
+  for (const c of [...op.you.hand]) op.move(c, 'library');
+  const cs = ['Hill Giant', 'Craw Wurm', 'Forest'].map(n => op.you.library.find(c => c.def.name === n)); for (const c of cs) op.move(c, 'hand');
+  H.cast('me:Suppress', { aim: 'player:op', keepTurn: true }); H.settle();
+  check('op hand exiled face down', cs.every(c => c.zone === 'exile') && op.you.hand.length === 0, [cs.map(c => c.zone), op.you.hand.length, H.log(/Suppress|exile/i, 6)]);
+  op.pilot.castable = () => []; H.turn('op', {});
+  check('all three back in op hand', cs.every(c => c.zone === 'hand'), [cs.map(c => c.zone), H.log(/Suppress|returns|exile/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

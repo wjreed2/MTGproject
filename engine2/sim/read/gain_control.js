@@ -517,6 +517,9 @@ function read(e, a, def, clause) {
   let rd = s ? readWords(s, sub(at), def) : null;
   if (rd && !rd.unread && /^gain control of target human or artifact an opponent controls for as long as this creature remains on the battlefield$/.test(s)) Object.assign(rd, { noun: 'human or artifact', types: ['artifact'], ftext: null });   // c5c34c (Opportunistic Dragon): a Human (a subtype: nounOk hasSub) or an artifact
   if (!rd && e.text && clause != null) { const own = sub(lc(e.text)); if (own !== s) rd = readWords(own, sub(at), def); }
+  // T326 (Temporary Insanity): "Untap target creature with power less than the number of cards in your graveyard and gain control of it
+  // until end of turn." with the target filed on the untap before it: "it" is that creature (the untap's target)
+  if ((!rd || rd.unread) && /^untap target creature with power less than the number of cards in your graveyard and gain control of it until end of turn\.?$/.test(lc(String(e.text || s || '')).trim() || s) && e.target && e.target.object && /^that creature$/i.test(String(e.target.object.text || '')) && a && Array.isArray(a.effects) && (a.effects[a.effects.indexOf(e) - 1] || {}).op === 'untap') rd = { form: 'it', of: 'that', dur: 'eot', untap: true, haste: false, may: false };
   // "Untap target creature and gain control of it" (Threaten): the data files the target on the gain_control itself
   if (rd && rd.form === 'it' && e.target && e.target.n_targets && /\buntap target ([a-z ]+?) and gain control of it\b/.test(at)) {
     let nn = /\buntap target ([a-z ]+?) and gain control of it\b/.exec(at)[1], whose = 'any';
