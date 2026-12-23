@@ -287,6 +287,9 @@ const READ = [
   [/^you may (forage|collect evidence (\d+))(?:\. (if|when) you do)?$/, m => ({ k: 'kwact', act: m[1] === 'forage' ? 'forage' : 'evidence', n: m[2] ? +m[2] : null, when: m[3] === 'when', words: 'you may ' + m[1] })],
   // T69: "If time gets more votes", "If knowledge gets more votes or the vote is tied" (701.38: the ability's own vote, ctx.votes)
   [/^if ([a-z][a-z' -]*?) gets more votes( or the vote is tied)?$/, m => ({ k: 'votes', opt: m[1], tie: !!m[2] })],
+  // T326 (Rogue Skycaptain): "You may pay {2} for each wage counter on it. If you don't": the cost once per counter of that kind
+  // on the source, asked as it resolves; true (the subs run) when not paid (filter.js pay_per_ctr_not)
+  [/^you may pay ((?:\{[^}]+\})+) for each ([a-z]+) counter on (?:it|this creature|~)\. if you don'?t$/, m => ({ k: 'pay_per_ctr_not', cost: m[1], kind: m[2] })],
   [/^(?:you may|may |then you may pay )|^may$/, () => ({ k: 'may' })],
   // P33g: "if you control the creature with the greatest power or tied for the greatest power" (Thickest in the Thicket, Triumph
   // of Cruelty): ahead of the generic "if you control <clause>" reading, which cannot count it
