@@ -7400,6 +7400,10 @@ const OPS = {
     // Every wording decision is read once by read/put_counter.js (e.rd); this reads the fields only.
     const rd = RD_PC.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {};
     if (rd.unread) return skip(g, ctx, 'put_counter: ' + rd.unread);
+    // t326 (read/put_counter.js rd.cap, Clockwork Beast): no more than the cap on this creature, counting those already there
+    if (rd.cap != null && !ctx.announcing && !e._capped && ctx.src) { const room = Math.max(0, rd.cap - ((ctx.src.counters || {})[rd.kind] || 0)), n0 = F.quantity(g, e.n, ctx, 1) || 0;
+      if (room <= 0) { g.note(`    ${ctx.src.def.name} already has ${rd.cap} ${rd.kind} counters: no more`); return false; }
+      if (n0 > room) { const e2 = Object.assign({}, e, { n: { kind: 'fixed', value: room } }); Object.defineProperty(e2, '_capped', { value: true }); e2.rd = e.rd; return OPS.put_counter(g, e2, ctx); } }
     // e3e415 (Cannibalize): "put two +1/+1 counters on the other": the target the exile before it kept (ctx.otherOfTwo, set as it resolves)
     if (/^the other of those creatures$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()) && ctx.otherOfTwo !== undefined) {
       if (ctx.announcing) return false;

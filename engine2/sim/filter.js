@@ -1358,6 +1358,8 @@ function devotionOf(g, colors) {
   return bf.reduce((k, o) => k + ((o.def.cost && o.def.cost.pips) || []).filter(p => colors.some(c => p.includes(c))).length, 0) + bf.reduce((k, o) => k + (o.neutered ? 0 : devPlusOf(o.def)), 0);
 }
 function quantity(g, n, ctx, dflt) {
+  // t326 (Burden of Greed; read/amount.js readOf): a count "controlled by the target player" is "for each [tapped] <type> they control"
+  if (n && n.kind === 'count' && n.of && Array.isArray(n.of.types) && n.of.types.length === 1 && !n.of.zone && /^controlled by the target player$/i.test(String(n.of.text || '').trim())) n = { kind: 'variable', formula: 'for each ' + (n.of.tapped ? 'tapped ' : '') + String(n.of.types[0]).toLowerCase() + ' they control' };
   const rda = n && typeof n === 'object' && n.kind !== 'fixed' && n.kind !== 'destroyed_way' ? require('./read/amount').read(n) : null;
   if (!rda || rda.what === 'probe' || (n.kind === 'count' && !rda.t6 && !rda.t274 && !rda.t22 && !rda.t26 && !rda.t47 && rda.count !== 'players' && rda.count !== 'party' && rda.count !== 'step' && rda.count !== 'chosenCards' && !(rda.what === 'carry' && rda.step === 'counters_removed') && !(rda.count === 'counters' && (rda.of === 'self' || rda.of === 'host')))) return quantity0(g, n, ctx, dflt);
   let v;
@@ -1893,6 +1895,8 @@ function ownAmount(g, r, ctx) {
     if (r.count === 'oppMaxDrawn') return Math.max(0, ...g.livingOpps().map(p => (p.game && p.game.you.drawnThisTurn) || 0));   // trip3 (Thought Sponge)
     if (r.count === 'drewWho') return ctx && ctx.drewWhoWay ? new Set(ctx.drewWhoWay.filter(h => !r.opp || h !== g)).size : 0;   // T299 (Cut a Deal)
     if (r.count === 'toGyWay') return ctx && ctx.toGyWay != null ? ctx.toGyWay : 0;
+    if (r.count === 'gyWayKind') { const rec = (ctx && (ctx.wentToGy || (ctx.died && ctx.died.filter(o => o.zone === 'graveyard')))) || []; const k = r.kind; const T = ['land', 'creature', 'artifact', 'enchantment', 'permanent'];   // t326 (Volcanic Eruption)
+      return rec.filter(o => o && o.def && o.zone === 'graveyard' && (k === 'permanent' ? true : T.includes(k) ? o.def.types.has(k) : (o.def.subLc || []).includes(k))).length; }
     if (r.count === 'batchTypes') { const ev = ctx && ctx.evt; if (!ev || !ev.obj) return null; const cs = ev.batch && ev.batch.events ? ev.batch.events.map(x => x.obj).filter(Boolean) : [ev.obj];   // T222
       return ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'].filter(t => cs.some(o => o.def && o.def.types.has(t))).length; }
     if (r.count === 'lookedLeft') return ctx && ctx.revealed ? ctx.revealed.filter(o => o.zone === 'library').length : null;   // T222

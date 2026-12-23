@@ -303,6 +303,7 @@ const READ = [
   [/^if this card is the only creature card in your graveyard$/, () => ({ k: 'self_in_gy', onlyCreature: true })],
   // T326 (Fear of Infinity: the data's trigger condition "this card is in your graveyard" with no "if": where its eerie trigger works from)
   [/^this card is in your graveyard$/, () => ({ k: 'self_in_gy', above: null })],
+  [/^functions while this card is in your graveyard$/, () => ({ k: 'self_in_gy', above: null })],   // t326 (Lingering Phantom: the data's words for a graveyard trigger)
   // T326: "This ability triggers only if Quakebringer is on the battlefield or if Quakebringer is in your graveyard and you control
   // a Giant." (Quakebringer): on the battlefield, or in your graveyard while you control a permanent of that subtype (cards.js
   // marks the trigger as heard from the graveyard too)
