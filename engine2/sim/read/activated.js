@@ -98,6 +98,9 @@ function costPart(p, selfName) {
   // the ability's (Game#activatable gyPay: the AI the costliest it can afford), the card exiled as it is paid (ctx.exiledWay)
   { const gp = /^exile an? (creature|artifact|enchantment|land|planeswalker) card from your graveyard and pay its mana cost$/i.exec(String(p).trim()); if (gp) return { k: 'gy_paycost', kind: gp[1].toLowerCase() }; }
   if (/^unattach the granting permanent$/.test(String(p).trim())) return { k: 'unattach_granter' };
+  // t326 (Damping Engine): "may be done only by the affected player": not an ability its controller activates; the lock's way out
+  // (read/restriction.js no_play_most, Game#mostPermsSac), never offered by Game#activatable (lock_only)
+  if (/^may be done only by the affected player$/i.test(String(p).trim())) return { k: 'lock_only' };
   // t326 (Phyrexian Splicer): "Choose flying, first strike, trample, or shadow" in the cost: nothing paid; the keyword is the one the
   // first target has, picked as it resolves (effects.js restriction lose_kw rd.splice, grant_keyword 'splice')
   if (/^choose flying, first strike, trample, or shadow$/i.test(String(p).trim())) return { k: 'none' };
