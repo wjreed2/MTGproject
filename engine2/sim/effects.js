@@ -166,6 +166,11 @@ function counterTax(g, e, ctx) {
   const rd = RD_CS.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def), u = rd && rd.unless;
   if (!u) return null;
   if (u.act) return { n: 0, act: u };   // T151: a discard / exile instead of mana (Game#oppActs)
+  if (u.mana === 'gy_name') {   // e3e415 (Cephalid Shrine): cards in all graveyards with the countered spell's name, counted as it resolves
+    const it = (ctx.picked && ctx.picked.get(e) && ctx.picked.get(e)[0]) || (g.table && csEventItem(g.table, ctx));
+    const nm = it && it.kind === 'spell' && it.obj ? String(it.obj.def.name) : null;
+    return { n: nm ? (g.table ? g.table.games : [g]).reduce((k, h) => k + h.you.graveyard.filter(o => o.def.name === nm).length, 0) : 0 };
+  }
   if (u.mana === 'mv') {   // T143: the countered spell's mana value (X included); an ability has none (0)
     const it = (ctx.picked && ctx.picked.get(e) && ctx.picked.get(e)[0]) || (g.table && csEventItem(g.table, ctx));
     return { n: it && it.kind === 'spell' && it.obj ? (it.obj.def.mv || 0) + (it.obj.castX || 0) : 0 };
@@ -2790,7 +2795,7 @@ function discardNow(g, e, ctx, rd) {
     }
     let picks = [];
     if (rd.form === 'hand') picks = hand;
-    else if (rd.form === 'all_kind') picks = hand.filter(fitsF(rd.f));
+    else if (rd.form === 'all_kind') picks = hand.filter(fitsF(rd.f)).filter(o => !rd.dupName || hand.some(x => x !== o && x.def.name === o.def.name));   // (e3e415 Hint of Insanity: rd.dupName)
     else if (rd.form === 'it') { const it = (ctx.last || []).concat(ctx.evt && ctx.evt.obj ? [ctx.evt.obj] : []).find(o => o && o.zone === 'hand' && hand.includes(o)); picks = it ? [it] : []; }
     else if (rd.form === 'rest') {
       const keep = rd.keep === 'x' ? Math.max(0, xNow || 0) : rd.keep === 'fewest' ? fewest : rd.keep;
@@ -3009,7 +3014,7 @@ function millOp(g, e, ctx) {
         picks = picks.filter(x => looked.includes(x)).slice(0, n);
         for (const x of best) if (picks.length < n && !picks.includes(x)) picks.push(x);
         g.note(`    ${o.name} chooses ${picks.map(x => x.def.name).join(', ') || 'nothing'}`);
-      } else if (rd.chooser === 'you' && h !== g) {   // c5 (Bamboozle): the caster picks from another player's revealed cards: a person is asked; the AI sends the best ones
+      } else if (rd.chooser === 'you' && h !== g) {   // c5 (Bamboozle), e3e415 (Balshan Beguiler): the caster picks from another player's revealed cards: a person is asked; the AI sends the best ones
         picks = g.isHuman && g.pilot.chooseCards ? (g.pilot.chooseCards(g, looked, n, null, 'Choose ' + n + ' to put into ' + h.name + "'s graveyard") || []) : ((g.pilot.ai || g.pilot).chooseCards(g, looked, looked.length, 'hand') || []).slice(0, n);
       } else picks = n && h.pilot.chooseCards ? h.pilot.chooseCards(h, looked, n, 'graveyard', 'Choose ' + n + ' to put into the graveyard') || [] : looked.slice(0, n);
       picks = [...new Set(picks)].filter(o => looked.includes(o)).slice(0, n);
@@ -3514,6 +3519,7 @@ const OPS = {
       if (rd.of === 'made') objs = (ctx.last || []).filter(o => o && o.zone === 'battlefield');
       else if (rd.of === 'target') { const v = [...((ctx.picked && ctx.picked.values()) || [])].filter(x => Array.isArray(x) && x.some(o => o && o.zone === 'battlefield')).pop(); objs = (v || []).filter(o => o && o.zone === 'battlefield'); }
       else if (rd.of === 'self') objs = ctx.src && ctx.src.zone === 'battlefield' ? [ctx.src] : [];
+      else if (rd.of === 'target_self') { const v = [...((ctx.picked && ctx.picked.values()) || [])].filter(x => Array.isArray(x) && x.some(o => o && o.zone === 'battlefield')).pop(); objs = (v || []).concat(ctx.src ? [ctx.src] : []).filter((o, i, A) => o && o.zone === 'battlefield' && A.indexOf(o) === i); }   // e3e415 (Goblin Sappers)
       else if (rd.of === 'other') { const o = ctx.evt && (ctx.evt.other || ctx.evt.obj); objs = o && o.zone === 'battlefield' ? [o] : []; }
       else if (ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield') objs = [ctx.evt.obj];
       if (!objs.length) { g.note('    nothing to destroy later: it has left the battlefield'); return false; }
@@ -3577,6 +3583,9 @@ const OPS = {
       if (!pick) return false;
       g.note(`    returns ${pick.def.name} to its owner's hand`); g.move(pick, 'hand'); return true;
     }
+    // e3e415 (Hanabi Blast: "Return Hanabi Blast to its owner's hand, then discard a card at random"): with an effect after it, the card is
+    // in its owner's hand for that effect (rd.now; 608.2c), unless it must be exiled as it leaves the stack (flashback, escape)
+    if (rd.form === 'self_spell' && rd.now && !ctx.announcing && ctx.spell && ctx.src && ctx.src.zone === 'stack' && !ctx.src.isCopy && ctx.resInfo && ctx.resInfo.mode !== 'flashback' && ctx.resInfo.mode !== 'escape' && !ctx.resInfo.exileAfter && !ctx.selfExile) { g.note(`    ${ctx.src.def.name} returns to its owner's hand`); g.move(ctx.src, 'hand'); return true; }
     if (rd.form === 'self_spell') { if (ctx.announcing) return false; if (ctx.spell && ctx.src && ctx.src.zone === 'stack') { ctx.selfHand = true; return true; } return false; }   // T326 (Research the Deep): Game#resolve
     // T326 (read/bounce.js eachKeeps, Consuming Tide): each player, in turn order, keeps one of their own of the kind, their own
     // choice (pilot.chooseSpared asked of that player); "not chosen this way" (filter.js) spares those (src.sparedNow)
@@ -13219,6 +13228,7 @@ const OPS = {
     }
     if (rd.form === 'no_combat_dmg') {
       if (ctx.announcing) return false;
+      if (rd.ifDid && !ctx.prevDid) return false;   // (e3e415 Laccolith Warrior: "If you do")
       const o = rd.host ? ctx.src && ctx.src.attachedTo : ctx.src;   // (c5 Laccolith Rig: the enchanted creature)
       if (!o || o.zone !== 'battlefield') return false;
       o.noCombatDmg = g.dmgKey(); o.noCombatDmgEoc = !!rd.combat; g.note(`    ${o.def.name} assigns no combat damage this ${rd.combat ? 'combat' : 'turn'}`);
@@ -14790,6 +14800,14 @@ function restrictOnce(g, e, ctx, rd) {
       : rd.dealtWay ? [...new Set((ctx.dealtTo || []).filter(x => x && x.def && x.zone === 'battlefield' && (x.home || g).isCreature(x)))]   // T100: "each creature dealt damage this way"
       : pk ? ((pkey && ctx.picked.get(pkey)) || []).filter(x => x && x.zone === 'battlefield' && legalTarget(g, x, ctx)) : restrictionTargets(g, e, ctx, rd.harm || /\bthe active player has controlled continuously\b/i.test(String(f0.text || '')), (f0.types || []).some(t => t !== 'creature'));   // (c5 Nettling Imp: the active player's, on an opponent's turn: an opponent's creature)   // P54c: detain of a nonland permanent
     if (ctx.announcing) return false;
+    // e3e415 (Eunuchs' Intrigues: "Target opponent chooses a creature they control. Other creatures they control can't block this turn."):
+    // each such player keeps one of theirs out of it, their own choice (the AI keeps its biggest blocker)
+    if (rd.keepChosen) for (const h of [...new Set(hit.map(x => x.home || g))]) {
+      const mine = hit.filter(x => (x.home || g) === h); if (!mine.length) continue;
+      let keep = h.isHuman && h.pilot.chooseCards ? (h.pilot.chooseCards(h, mine, 1, null, 'Choose the creature that may still block this turn') || [])[0] : null;
+      if (!mine.includes(keep)) keep = mine.slice().sort((x, y) => h.chars(y).toughness - h.chars(x).toughness || h.chars(y).power - h.chars(x).power)[0];
+      h.note(`    ${h.name} chooses ${keep.def.name}`); hit.splice(hit.indexOf(keep), 1);
+    }
     const u0 = rd.lasting && untilOf(e) === 'eot' ? 'permanent' : untilOf(e);   // T292 rd.lasting (611.2a)
     const tw = /\bfor as long as it remains tapped\b/i.test(text);   // T326 (Braided Net): the ban ends when that permanent untaps or leaves
     for (const o of hit) for (const kw of kws) { const m = Object.assign({ kw, until: tw ? 'permanent' : u0 }, /^no_activate|^lure_/.test(kw) ? { src: cardName(ctx) } : {}, untilOf(e) === 'next_turn' ? { by: g } : {}); if (tw) { const ent = o.bfEntries || 0; Object.defineProperty(m, 'while', { value: () => o.zone === 'battlefield' && (o.bfEntries || 0) === ent && !!o.tapped, enumerable: false }); } (o.home || g).addMod(o, m); }   // P54b: 'until your next turn' is the caster's (Game#yourTurn)
@@ -14807,7 +14825,8 @@ function restrictOnce(g, e, ctx, rd) {
       if (ctx.announcing) return false;
       // T291: "its controller's next two untap steps" (rd.steps): o.frozen holds how many untap steps are left (Game#untapStep)
       const steps = rd.steps || 1;
-      for (const o of hit) { if (lasting) o.untapLock = { src: ctx.src, while: (g.table || g)._curWhile || null }; else o.frozen = steps > 1 || typeof o.frozen === 'number' ? Math.max(steps, o.frozen === true ? 1 : +o.frozen || 0) : true; (o.home || g).dirty(); }   // (P33b: "for as long as ~ remains tapped")
+      for (const o of hit) { if (lasting && rd.whileCtr) o.untapLock = { src: ctx.src || o, while: () => ((o.counters || {})[rd.whileCtr] || 0) > 0 };   // e3e415 (Dread Wight)
+        else if (lasting) o.untapLock = { src: ctx.src, while: (g.table || g)._curWhile || null }; else o.frozen = steps > 1 || typeof o.frozen === 'number' ? Math.max(steps, o.frozen === true ? 1 : +o.frozen || 0) : true; (o.home || g).dirty(); }   // (P33b: "for as long as ~ remains tapped")
       if (hit.length) g.note(`    ${hit.length > 1 ? hit.length + ' permanents' : hit[0].def.name} won't untap${lasting ? ' while ' + cardName(ctx) + ' stays' : steps > 1 ? ' during the next ' + steps + ' untap steps' : ' during the next untap step'}`);
       return hit.length > 0;
     }
@@ -21772,6 +21791,8 @@ function dealDamage(g, e, ctx) {
     case 'it': {
       // house5 (read/damage.js 'dealt'): the permanent or player the event's damage was dealt to (Ghyrson Starn)
       if (rd.it === 'dealt') { const ev = ctx.evt || {}; if (ev.to) to = ev.to.zone === 'battlefield' ? [{ pick: { obj: ev.to } }] : []; else { const pk = ev.victim && !ev.victim.eliminated && !ev.victim.dead ? pickOf(g, ev.victim) : null; to = pk ? [{ pick: pk }] : []; } break; }
+      // e3e415 (Unforge, read/damage.js left_host): the creature the destroyed target Equipment was attached to
+      if (rd.it === 'left_host') { const t = ctx.picked ? [...ctx.picked.values()].flat().find(x => x && x.def && x.def.isEquipment) : null, h = t && t.zone !== 'battlefield' ? t.leftHost : null; to = h && h.zone === 'battlefield' ? [{ pick: { obj: h } }] : []; break; }
       const objs = rd.it === 'picked' ? (ctx.picked ? [...new Set([...ctx.picked.values()].flat().filter(x => x && x.def))] : []).slice(0, 1) : rd.it === 'aim' ? ((rd.after && ctx.picked && ctx.picked.get(rd.after)) || []) : rd.it === 'host' ? [ctx.src && ctx.src.attachedTo] : rd.it === 'src' ? [ctx.src] : rd.it === 'last' ? (ctx.last || []) : [ctx.evt && ctx.evt.obj];   // (T326 'src': the ability's own source, Garruk Relentless's "to him")
       to = objs.filter(o => o && o.def && o.zone === 'battlefield').map(o => ({ pick: { obj: o } }));
       break;

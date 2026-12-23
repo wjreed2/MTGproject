@@ -292,6 +292,7 @@ const ELSEWHERE = [
   [/creature cards in your graveyard have sneak|cast creature spells from your graveyard using their sneak abilities/, 'ninjutsu', 'sp'],
   [/^you may activate abilities of creatures you control as though those creatures had haste\.?$/, 'haste_abilities', 'first'],
   [/assigns combat damage equal to its toughness rather than its power|can attack as though they didn'?t have defender/, 'combat', 'first'],
+  [/^can block creatures with landwalk abilities as though they didn'?t have those abilities$/, 'walk_ignore', 'first'],   // e3e415 (Street Savvy): Table#walkIgnored, a row checks it
   [/^\s*start your engines!?\s*(start your engines!?\s*)?$|if this card is in your opening hand[^.]*you may begin the game with|enchanted permanent is a colou?rless land with|^\{t\}: add \{c\}$|as you cascade, you may put a land card|nonartifact spells you cast have improvise|choose a background|^partner with\b/, 'card', 'sp'],
 ];
 function elsewhereOf(e, a) {
@@ -1100,7 +1101,9 @@ function formOf(a, e, def) {
     // e2 (Olivia, Crimson Bride): 'It gains "When you don't control a legendary Vampire, exile this creature."': a state trigger
     // the permanent carries (603.8; Game#stateTriggers reads obj.gained with state-triggers.js)
     if (gr.event === 'state_trigger' && hostIs === 'that' && require('../state-triggers').read({ a: { text: quoted(text) } }, def)) return { form: 'trigger', event: 'state_trigger', until: held, hostIs, targeted };
-    if ((gr.event === 'end_step' || gr.event === 'upkeep') && hostIs === 'that' && /^at the beginning of your (end step|upkeep), /.test(qt)) return { form: 'trigger', event: gr.event, until: held, hostIs, targeted, step: true };
+    // (e3 Veiled Apparition: "it becomes a 3/3 Illusion creature with flying and "At the beginning of your upkeep, sacrifice this
+    // creature unless you pay {1}{U}."": the source itself, hostIs 'self')
+    if ((gr.event === 'end_step' || gr.event === 'upkeep') && (hostIs === 'that' || hostIs === 'self') && /^at the beginning of your (end step|upkeep), /.test(qt)) return { form: 'trigger', event: gr.event, until: held, hostIs, targeted, step: true };
     // e3 (Musician): "{T}: Put a music counter on target creature. If it doesn't have "At the beginning of your upkeep, …," it gains that
     // ability.": "it" is the creature the counter went on (the data gave the grant a target of its own), once (effects.js onlyNew)
     if ((gr.event === 'end_step' || gr.event === 'upkeep') && hostIs === 'target' && /^at the beginning of your (end step|upkeep), /.test(qt) && /\. if it doesn'?t have "[^"]+" it gains that ability\.?$/.test(lc(at).trim()) && e.condition && /^if it doesn'?t have this ability$/i.test(String(e.condition.text || '').trim())) return { form: 'trigger', event: gr.event, until: held, hostIs: 'that', targeted: false, step: true };
@@ -1291,7 +1294,7 @@ function read(e, a, def, where) {
   // checks. What the kernel does with them is unchanged (st / form stay); the card is not counted verified.
   // (T326 batch 12: 'Enchanted land has "Untap this land during each other player's untap step."' (Urban Burgeoning): Game#_othersUntap
   // plays it, a row checks it: not parked)
-  else if (standing ? (st.kind === 'moot' || (st.kind === 'read_elsewhere' && st.by !== 'untap_step' && st.by !== 'room_cmdr' && st.by !== 'cmdr_first' && st.by !== 'cmdr_draw')) : fm.parked) { rd.unread = String(e.text || a.text || '(no words)').slice(0, 200); rd.parked = standing ? st.kind + (st.by ? ':' + st.by : '') : fm.form; }
+  else if (standing ? (st.kind === 'moot' || (st.kind === 'read_elsewhere' && st.by !== 'untap_step' && st.by !== 'walk_ignore' && st.by !== 'room_cmdr' && st.by !== 'cmdr_first' && st.by !== 'cmdr_draw')) : fm.parked) { rd.unread = String(e.text || a.text || '(no words)').slice(0, 200); rd.parked = standing ? st.kind + (st.by ? ':' + st.by : '') : fm.form; }
   // (T247's soulbond-pair leave-grant detector is gone: T268 Game#snapLeaveGrants looks back, 603.10a; scripts/sim-part-t268-test.js)
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
   return rd;

@@ -2222,7 +2222,8 @@ class Game {
     if (obj.def._named && !obj.chosenMode) { const pick = this.pilot.chooseNamedMode ? this.pilot.chooseNamedMode(this, obj, obj.def._named) : null; obj.chosenMode = obj.def._named.includes(pick) ? pick : obj.def._named[0]; this.note(`    ${obj.def.name}: ${obj.chosenMode[0].toUpperCase() + obj.chosenMode.slice(1)} is chosen`); }
     const d = obj.def;
     // T316: what an earlier "as ~ enters" record removed counts for a later one of the same entry ("for each counter removed this way")
-    { let rc; for (const rec of d.replacements) if (this._simpleReplacement(rec)) { if (this.entersDiscardKw(obj, rec, entAdd) || this.entersStrip(obj, rec, entAdd)) continue; const c = { src: obj, x: opts.x, entering: ent }; if (rc != null) c.removedCounters = rc; effects.run(this, rec.a.effects, c); if (c.removedCounters != null) rc = c.removedCounters; } }
+    { let rc; for (const rec of d.replacements) if (this._simpleReplacement(rec) && !(RR.read(rec, null).escaped && !obj.escaped)) {   // (e3e415 Tizerus Charger: an escape-only one)
+      if (this.entersDiscardKw(obj, rec, entAdd) || this.entersStrip(obj, rec, entAdd)) continue; const c = { src: obj, x: opts.x, entering: ent }; if (rc != null) c.removedCounters = rc; effects.run(this, rec.a.effects, c); if (c.removedCounters != null) rc = c.removedCounters; } }
     // a static the data filed for "This creature enters with X counters" (read/put_counter.js): the same replacement (614.1c)
     for (const rec of d.statics) if ((rec.a.effects || []).length && rec.a.effects.every(e => e.op === 'put_counter' && RPC.read(e, rec.a, d, 'static').form === 'enters_with')) effects.run(this, rec.a.effects, { src: obj, x: opts.x, entering: ent });
     // e2 (Urborg Lhurgoyf): "As this creature enters, mill three cards for each time it was kicked." the data files as an enters
@@ -8580,7 +8581,7 @@ class Game {
       if (p.kind === 'life' && this.you.life < n) return false;
       if (p.kind === 'energy' && ((this.you.pcounters || {}).energy || 0) < n) return false;
       if (p.kind === 'sacrifice' && F.select(this, p.what, obj).filter(o => o !== obj && o.zone === 'battlefield').length < n) return false;
-      if (p.kind === 'discard' && this.you.hand.filter(o => o !== obj).length < n) return false;
+      if (p.kind === 'discard' && this.you.hand.filter(o => o !== obj && (!p.sub || F.hasSub(this, o, p.sub))).length < n) return false;   // (e3e415 p.sub: Putrid Raptor)
       if (p.kind === 'tap' && this.tapCostPicks({ what: p.what }, obj).length < n) return false;
       if (p.kind === 'return' && F.select(this, p.what, obj).filter(o => o !== obj && o.zone === 'battlefield').length < n) return false;
       if (p.kind === 'exile_perm' && F.select(this, p.what, obj).filter(o => o !== obj && o.zone === 'battlefield').length < n) return false;
@@ -8637,8 +8638,9 @@ class Game {
       else if (p.kind === 'energy') { const pc = this.you.pcounters = this.you.pcounters || {}; pc.energy = (pc.energy || 0) - p.n; this.note(`    ${label}: pays ${p.n} energy`); }
       else if (p.kind === 'sacrifice') { const c = F.select(this, p.what, obj).filter(o => o !== obj && o.zone === 'battlefield'); for (const o of (this.pilot.chooseSacrifice(this, c, p.n) || []).filter(o => c.includes(o)).slice(0, p.n)) { this.note(`    ${label}: sacrifices ${o.def.name}`); this.sacrifice(o); } }
       else if (p.kind === 'discard') {
-        const hand = this.you.hand.filter(o => o !== obj);
-        const picks = p.random ? (() => { const h = hand.slice(), out = []; for (let j = 0; j < p.n && h.length; j++) out.push(h.splice(Math.floor(this.rng() * h.length), 1)[0]); return out; })() : (this.pilot.chooseDiscard(this, p.n, obj) || []).filter(o => hand.includes(o)).slice(0, p.n);
+        const hand = this.you.hand.filter(o => o !== obj && (!p.sub || F.hasSub(this, o, p.sub)));   // (e3e415 p.sub: a card of that creature type)
+        const picks = p.random ? (() => { const h = hand.slice(), out = []; for (let j = 0; j < p.n && h.length; j++) out.push(h.splice(Math.floor(this.rng() * h.length), 1)[0]); return out; })() : (this.pilot.chooseDiscard(this, p.n, obj, p.sub ? { only: o => hand.includes(o) } : undefined) || []).filter(o => hand.includes(o)).slice(0, p.n);
+        if (p.sub) for (const o of hand) if (picks.length < p.n && !picks.includes(o)) picks.push(o);
         for (const o of picks) this.note(`    ${label}: discards ${o.def.name}${p.random ? ' at random' : ''}`);
         this.discardAll(picks);
       } else if (p.kind === 'tap') {
@@ -9746,6 +9748,7 @@ class Game {
   }
   _resolveSpell(obj, info, ctx) {
     const d = obj.def;
+    if (ctx && typeof ctx === 'object') ctx.resInfo = info;   // (e3e415: effects.js bounce self_spell now)
     // Ascend on an instant or sorcery (702.131a): as it resolves, ten or more permanents give the city's blessing, whether or
     // not the spell then asks about it (a later permanent's "if you have the city's blessing" sees it too).
     if (!d.isPermanent && RKW.kw(d, 'ascend') && !this.you.blessing && this.bf.filter(o => !o.phasedOut).length >= 10) { this.you.blessing = true; this.note(`    ${this.name} gets the city's blessing`); }
@@ -10423,7 +10426,7 @@ class Game {
       case 'discard_hand': X({ discardHand: true }); break;      // paid with any hand, an empty one too (nothing is discarded)
       // "Discard a card at random" (Amok, Pyromancy): the game's rng picks the card as the cost is paid; with no card in hand the
       // cost cannot be paid (602.2b, 118.3).
-      case 'discard_random': if (!this.you.hand.length) return null; X({ discardRandom: true }); break;
+      case 'discard_random': if (this.you.hand.filter(o => o !== obj).length < (p.n || 1)) return null; X({ discardRandom: p.n || true }); break;   // (e3e415 p.n: Meteor Storm)
       case 'discard_kind': {
         // "Discard a land card" / "Discard a creature card" / "Discard two cards" (Lluwen, Survival of the Fittest).
         const only = o => RA.cardWordsOk(p.words, o) && (!p.sameLegend || this.bf.some(x => !x.phasedOut && x.def.isLegendary && x.def.name === o.def.name));   // (T326 sameLegend: Key to the Side-Door)
@@ -10637,6 +10640,7 @@ class Game {
         X({ exileNamed: { list } });
         break;
       }
+      case 'exile_gy_any': X({ exileGyAny: { cands: this.you.graveyard.filter(o => o !== obj) } }); break;   // e3e415 (Painbringer)
       case 'exile_gy_mv': {
         // trip3 (The Capitoline Triad): graveyard cards of that kind, total mana value N or more
         const hist = o => o.def.isLegendary || o.def.types.has('artifact') || (o.def.subtypes || []).includes('Saga');
@@ -10952,7 +10956,9 @@ class Game {
       // Not a choice: the game's rng picks from the hand as the cost is paid; the card is a real discard (madness, "whenever you
       // discard") and the ability reads it (ctx.discarded: Pyromancy's mana value, Stormscale Anarch's colours).
       const hand = this.you.hand;
-      if (hand.length) { const o = hand[Math.floor(this.rng() * hand.length)]; this.note(`    ${obj.def.name}: discards ${o.def.name} at random`); this.discard(o); costDiscarded = o; }
+      const nR = ex0.discardRandom === true ? 1 : +ex0.discardRandom || 1, gone = [];   // (e3e415: "Discard two cards at random", Meteor Storm)
+      for (let j = 0; j < nR && hand.length; j++) { const o = hand[Math.floor(this.rng() * hand.length)]; this.note(`    ${obj.def.name}: discards ${o.def.name} at random`); this.discard(o); gone.push(o); }
+      if (gone.length) costDiscarded = nR === 1 ? gone[0] : gone;
     } else if (ex0 && ex0.discardN) { const ds = this.pilot.chooseDiscard(this, ex0.discardN, null, ex0.discardOnly ? { only: ex0.discardOnly } : undefined); this.discardAll(ds); costDiscarded = [].concat(ds || []); }   // P35e: "the discarded card's mana value" (ctx.discarded)
     else if (c.discard) { const ds = this.pilot.chooseDiscard(this, c.discard); this.discardAll(ds); costDiscarded = [].concat(ds || []); }
     if (info.rc) {
@@ -11190,6 +11196,14 @@ class Game {
       this.note(`    exiles ${all.map(o => o.def.name).join(', ')}`);
       for (const o of all) this.move(o, 'exile');
       costExiled = all;
+    }
+    if (ex0 && ex0.exileGyAny) {   // e3e415 (Painbringer): any number (602.2b: chosen as it is paid); the AI exiles them all
+      const live = ex0.exileGyAny.cands.filter(o => o.zone === 'graveyard');
+      let pick = (live.length && this.pilot.chooseExileFromGraveyard ? this.pilot.chooseExileFromGraveyard(this, live, live.length) : null) || live;
+      pick = pick.filter((o, i) => live.includes(o) && pick.indexOf(o) === i);
+      this.note(`    exiles ${pick.length} card${pick.length === 1 ? '' : 's'} from the graveyard${pick.length ? ': ' + pick.map(o => o.def.name).join(', ') : ''}`);
+      for (const o of pick) this.move(o, 'exile');
+      costExiled = pick; info.x = pick.length; info.xChosen = true;
     }
     if (ex0 && ex0.exileGyMv) {
       const { n } = ex0.exileGyMv, live = ex0.exileGyMv.cands.filter(o => o.zone === 'graveyard'), pick = [];

@@ -313,6 +313,7 @@ function readWords(w, e, a, def) {
   // T326 (Fell Beast's Shriek): "Each opponent chooses a creature they control. Tap and goad the chosen creatures.": the tap's
   // own reading makes the choices (read/tap.js 'opp_choice'; the goad acts on what it tapped)
   if (/^each opponent chooses a creature they control$/.test(t) && /\beach opponent chooses a creature they control\. tap and goad the chosen creatures\b/.test(at)) return { form: 'by', by: 'tap' };
+  if (/^target opponent chooses a creature they control$/.test(t) && /^target opponent chooses a creature they control\. other creatures they control can'?t block this turn\.?$/.test(at.trim())) return { form: 'by', by: 'restriction' };   // e3e415 (Eunuchs' Intrigues: read/restriction.js keepChosen)
   // T72: "You may choose new targets for it." after "Gain control of target … spell." (Commandeer): the gain_control's own
   // reading asks it (read/gain_control.js form 'spell', newTargets 'may'; effects.js stealSpell)
   if (/^you may choose new targets for it$/.test(t) && a && Array.isArray(a.effects) && /\bgain control of target (?:[a-z]+ )?spell\b/.test(at)) {

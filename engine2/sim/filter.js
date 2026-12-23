@@ -664,6 +664,7 @@ function interpretText(text) {
   eat(/\bwith (?:a )?cycling(?: abilit(?:y|ies))?\b/g, (g, o) => [...((o.def && o.def.keywords) || new Map()).keys()].some(k => /cycling$/.test(k)));
   // T326: "another target nonattacking creature you control" (Spider-Man, To the Rescue): not attacking (before "attacking")
   eat(/\bnon-?attacking\b/g, (g, o) => !o.attacking);
+  eat(/\bnon-?blocking\b/g, (g, o) => !(!!o.blocking && !!g.table && !!g.table.active && o.blocking === g.table.active.turnKey && !!g.table.active.combat));   // e3e415 (Unlikely Alliance: "nonattacking, nonblocking creature"; the inverse of "blocking" below)
   eat(/\battacking\b/g, (g, o) => !!o.attacking);
   // "each blocked creature" (509.1h: an attacking creature that became blocked this combat stays blocked)
   eat(/(?<!un)\bblocked\b(?! by)/g, (g, o) => { const h = o.home || g; return !!o.attacking && !!h.combat && !!h.combat.blocked && h.combat.blocked.has(o); });
@@ -2871,6 +2872,7 @@ function evalRd(g, rd, ctx, src) {
     case 'coalition': { const ls = g.bf.filter(o => o.def.isLand || o.def.types.has('land')), cs = g.bf.filter(o => g.isCreature(o)); return ['plains', 'island', 'swamp', 'mountain', 'forest'].every(s => ls.some(o => hasSub(g, o, s))) && ['W', 'U', 'B', 'R', 'G'].every(c => cs.some(o => (g.chars(o).colors || o.def.colors || []).includes(c))); }
     case 'cycled': { const tk = g.table ? g.table.turnId() : g.turnKey; return ((g.dTurn && g.dTurn.key === tk) ? g.dTurn.cycles : 0) >= rd.n; }
     case 'nth_creature_spell': { const tk = g.table ? g.table.turnId() : g.turnKey; return (g.you.castLog || []).filter(e => e.def && e.def.isCreature && e.turn === tk).length === rd.n; }
+    case 'left_host': { const t = ctx && ctx.picked ? [...ctx.picked.values()].flat().find(x => x && x.def && x.def.isEquipment) : null, h = t && t.zone !== 'battlefield' ? t.leftHost : null; return !!h && h.zone === 'battlefield' && (h.home || g).isCreature(h); }   // e3e415 (Unforge)
     case 'share_type': { const cs = g.bf.filter(o => g.isCreature(o)), subs = new Set(cs.flatMap(o => subsOf(g, o))); return [...subs].some(s => cs.filter(o => hasSub(g, o, s)).length >= rd.n); }   // (a changeling shares every type: subsOf)
     case 'self_regen': { if (!src) return undefined; const k = g.table ? g.table.turnId() : g.turnKey; return !!(src.regenLog && src.regenLog.key === k && src.regenLog.n > 0); }   // T326 (Spiny Starfish)
     case 'self_idle': return src ? !src.attacking && !src.blocking : undefined;
@@ -3670,6 +3672,12 @@ function evalRd(g, rd, ctx, src) {
       if (!o) return false;
       return o.enteredTid === (g.table ? g.table.turnId() : g.turnKey);
     }
+    case 'life_diff': {   // e3e415 (Psychic Transfer): the target player's life within n of yours
+      const vals = ctx && ctx.tpPick ? [...ctx.tpPick.values()].filter(Boolean) : [];
+      const p = (ctx && (ctx.tpNow || ctx.tpLast)) || vals[vals.length - 1]; if (!p) return undefined;
+      const h = p.self ? g : p.opp && p.opp.game; if (!h || h.eliminated) return false;
+      return Math.abs(g.you.life - h.you.life) <= rd.n;
+    }
     case 'aim_least_power': {   // e3e415 (Wretched Banquet): its target creature's power is the least (or tied) on the battlefield
       let o = null; if (ctx && ctx.picked) for (const xs of ctx.picked.values()) for (const x of [].concat(xs || [])) if (!o && x && x.def && x.zone === 'battlefield' && (x.home || g).isCreature(x)) o = x;
       if (!o) return false;
@@ -3702,7 +3710,11 @@ function evalRd(g, rd, ctx, src) {
         return CMP[rd.cmp](rd.stat === 'hand' ? h.you.hand.length : h.you.life, rd.n);
       }
       const p = rd.who === 'defending' ? ((src && g.attackPlan && g.attackPlan.get(src)) || ev.opp || ev.defender) : (ev.opp || ev.player || tp);
-      const h = p ? (p.game || (p.you ? p : null)) : (rd.spells0 && myTurn(g) ? g : null);   // (P33d Impatience: "each player's end step" on your own turn is about you)
+      // e3 (Kjeldoran Guard: "Activate only during combat and only if defending player controls no snow lands"): a source that is
+      // not itself attacking: the player its controller's (or the active player's) attackers attack (defendingGame)
+      const dg0 = !p && rd.who === 'defending' ? defendingGame(g, src, ev.obj) : null;
+      if (dg0 === 'many') return undefined;
+      const h = dg0 ? dg0 : p ? (p.game || (p.you ? p : null)) : (rd.spells0 && myTurn(g) ? g : null);   // (P33d Impatience: "each player's end step" on your own turn is about you)
       if (!h) return false;                                  // no player the trigger is about: nothing to be true of
       if (rd.is === 'monarch') return !!h.you.monarch;
       // e3 (Turf War): a land of that player's with that kind of counter

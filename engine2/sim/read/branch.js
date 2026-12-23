@@ -676,6 +676,8 @@ const READ = [
   [/^(?:if|as long as) you have (\w+) or more unspent mana$/, m => (num(m[1]) == null ? null : { k: 'pool', n: num(m[1]) })],
   // T211: "If target opponent controls more lands than you" (Tithe): the opponent this effect targeted (ctx.tpNow)
   [/^if target opponent controls more lands than you$/, () => ({ k: 'opp_more', what: 'lands', target: true })],
+  // e3e415 (Psychic Transfer): "If the difference between your life total and target player's life total is 5 or less": that player's
+  [/^if the difference between your life total and target player'?s life total is (\w+) or less$/, m => (num(m[1]) == null ? null : { k: 'life_diff', n: num(m[1]), target: true })],
   // T326 (Waking the Trolls): "Choose target opponent. If they control fewer lands than you, … equal to the difference" (the
   // opponent chosen as it went on the stack, ctx.tpNow; the difference: filter.js ctx.condDiff)
   [/^if they control fewer lands than you$/, () => ({ k: 'opp_more', what: 'lands', target: true, fewer: true })],
@@ -850,6 +852,7 @@ const READ = [
   [/^unless they control (\w+) or more basic lands$/, m => (num(m[1]) == null ? null : { k: 'pl_unless', basics: num(m[1]), neg: true })],   // trip3 (Furnace Punisher: the upkeep's player)   // Crimson Honor Guard (the player the trigger is about)
   [/^unless they have exactly (\w+) or exactly (\w+) cards in hand$/, m => (num(m[1]) == null || num(m[2]) == null ? null : { k: 'pl_unless', hand: [num(m[1]), num(m[2])], neg: true })],   // Skullcage
   [/^unless it'?s your turn$/, () => ({ k: 'your_turn', neg: true })],
+  [/^if it'?s an opponent'?s turn$/, () => ({ k: 'your_turn', neg: true })],   // e3e415 (Discordant Spirit): any turn but yours
   // e3e415 (Erg Raiders, on your own end step): "unless it came under your control this turn": the source has not been under your
   // control continuously since your turn began (302.6, obj.sick), read only on your own turn
   [/^unless it came under your control this turn$/, () => ({ k: 'self_new_ctl', neg: true })],
@@ -1157,6 +1160,7 @@ const READ_TAIL = [
   [/^if there are (\w+) or more counters among ((?:artifacts|creatures|enchantments|lands|planeswalkers|permanents)(?:,? (?:and|or) (?:artifacts|creatures|enchantments|lands|planeswalkers|permanents))?) you control$/, m => (num(m[1]) == null ? null : { k: 'ctr_total', n: num(m[1]), types: m[2].split(/,? (?:and|or) /).map(w => w.replace(/s$/, '')) })],   // T195: Lux Artillery (every kind of counter, each permanent once)
   [/^as long as you own a card in exile that has an adventure$/, () => ({ k: 'exile_adventure' })],   // Howling Galefang
   [/^as long as an equipment named (.+) is attached to a creature you control$/, m => ({ k: 'eq_named', name: m[1] })],   // Bride's Gown / Groom's Finery
+  [/^if that equipment was attached to a creature$/, () => ({ k: 'left_host' })],   // e3e415 (Unforge): the destroyed target's last host (Game#move obj.leftHost; filter.js)
   // c5 (Lure of Prey): "Cast this spell only if an opponent cast a creature spell this turn": a card type (Game castKinds 'creature:<turn>')
   [/^if an opponent cast an? (creature|artifact|enchantment|instant|sorcery|planeswalker) spell this turn$/, m => ({ k: 'opp_cast_kind', kind: m[1] })],
   // c5c34c (Refraction Trap): "if an opponent cast a red instant or sorcery spell this turn": a spell of that colour and one of those types (Game castKinds)

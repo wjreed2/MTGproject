@@ -687,12 +687,16 @@ class Table {
     for (const s of this.games) for (const x of s.bf) if (x.chosenPerm && x !== obj && RS.lockChosenOf(x.def) && !x.neutered && !x.phasedOut && x.chosenPerm && x.chosenPerm.o === obj && (obj.moves || 0) === x.chosenPerm.moves) return `${x.def.name}: ${obj.def.name}'s activated abilities can't be activated`;
     const h = obj.home || g, kw = h.chars(obj).keywords;
     const all = kw.has('no_activate'), nm = kw.has('no_activate_nonmana');
-    if (!all && !(nm && a && !require('./cards').isManaAbility(a))) return null;
-    const want = all ? 'no_activate' : 'no_activate_nonmana';
+    // e3 (Serra Bestiary): only abilities with {T} in their costs; a mana source (no ability named) is banned when its mana
+    // abilities tap it
+    const tapA = x => !!(x && x.cost && x.cost.tap);
+    const tp = !all && kw.has('no_activate_tap') && (a ? tapA(a) : (obj.def.abilities || []).some(x => x && x.kind === 'activated' && tapA(x) && require('./cards').isManaAbility(x)));
+    if (!all && !tp && !(nm && a && !require('./cards').isManaAbility(a))) return null;
+    const want = all ? 'no_activate' : tp ? 'no_activate_tap' : 'no_activate_nonmana';
     let src = (obj.mods || []).find(m => m.kw === want && m.src);
     src = src ? src.src : null;
     if (!src) for (const s of this.games) for (const o of s.bf) if (o.attachedTo === obj && RS.actBanOf(o.def) === want) src = o.def.name;
-    return `${src || 'an effect'}: ${obj.def.name}'s activated abilities can't be activated${all ? '' : " unless they're mana abilities"}`;
+    return `${src || 'an effect'}: ${obj.def.name}'s activated abilities${tp ? ' with {T} in their costs' : ''} can't be activated${all || tp ? '' : " unless they're mana abilities"}`;
   }
   /**
    * P54b: a rule that makes a cost unpayable (118.12a-like; 101.2 "can't" wins): `what` 'life' | 'sac' (sacrificing a creature),
@@ -951,7 +955,7 @@ class Table {
     // c5c34c (Leviathan, cards.js def.selfAtkSac): "can't attack unless you sacrifice two Islands": its own cost, paid as it is declared
     { const kept = [];
       for (const a of attackers) { const sa = !a.neutered && a.def.selfAtkSac; if (!sa) { kept.push(a); continue; }
-        const ls = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && F.hasSub(g, o, sa.sub));
+        const ls = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && (sa.sub === 'land' ? g.isLandObj(o) : F.hasSub(g, o, sa.sub)));
         const pay = ls.length >= sa.n && (!g.isHuman || !g.pilot.chooseMay || g.pilot.chooseMay(g, `sacrifice ${sa.n} ${sa.sub}s for ${a.def.name} to attack`, a) !== false);
         if (!pay) { g.note(`  ${a.def.name} does not attack: ${sa.n} ${sa.sub}s not sacrificed`); if (g.attackPlan) g.attackPlan.delete(a); if (g.walkerPlan) g.walkerPlan.delete(a); continue; }
         const picks = (g.pilot.chooseSacrifice(g, ls, sa.n, a) || []).filter(o => ls.includes(o)).slice(0, sa.n); for (const o of ls) { if (picks.length >= sa.n) break; if (!picks.includes(o)) picks.push(o); }
@@ -1318,7 +1322,7 @@ class Table {
     // Landwalk (islandwalk, desertwalk…), fear, intimidate, skulk, shadow.
     // nonbasic / snow / legendary landwalk (702.14c): a land of that kind (Trailblazer's Boots, Barbarian Guides, Livonya Silone)
     // P52: each landwalk read by read/keyword.js (walksOf: the named ones, and the data's umbrella 'landwalk' from the card's own items)
-    if (RKW.walkBlocked(dg, attacker.def, a, this.walkOk(dg))) return false;
+    if (!this.walkIgnored(dg, blocker) && RKW.walkBlocked(dg, attacker.def, a, this.walkOk(dg))) return false;
     const bc = colourNow(blocker), isArt = dg.isArtifact ? dg.isArtifact(blocker) : blocker.def.types.has('artifact');
     if (a.has('fear') && !isArt && !bc.includes('B')) return false;                          // 702.36b
     if (a.has('intimidate') && !isArt && !bc.some(x => colourNow(attacker).includes(x))) return false;   // 702.13b
@@ -1327,6 +1331,8 @@ class Table {
     return true;
   }
   /** P54j: the landwalks dg's blockers may ignore (lock walk_ok: Undertow, Staff of the Ages): a test on a walk's name, or null. */
+  /** e3e415 (Street Savvy): "Enchanted creature … can block creatures with landwalk abilities as though they didn't have those abilities": an Aura on `b` says so. */
+  walkIgnored(dg, b) { return !!b && dg.bf.some(x => x.attachedTo === b && x.zone === 'battlefield' && !x.phasedOut && !x.neutered && x.def.isAura && /\benchanted creature\b[^.]*\bcan block creatures with landwalk abilities as though they didn'?t have those abilities\b/i.test(String(x.def.text || ''))); }
   walkOk(dg) { const ls = this.locked(dg, 'walk_ok'); if (!ls) return null; const ws = new Set(ls.flatMap(x => x.l.walks || [])); return name => ws.has('*') || ws.has(name); }
   /** Why `blocker` (dg's) can't block `attacker` (ag's), for the person: ' (the plain reason)' or ''. */
   /** P54i: the "<creatures> can't block creatures you control" lock of ag's that stops `b` (dg's) blocking ag's attackers, or null. */
@@ -1353,7 +1359,7 @@ class Table {
     if (!A.has('flying')) { const w = this.onlyFliersWhy(dg, b); if (w) return ` (${w})`; }
     if (A.has('flying') && !B.has('flying') && !B.has('reach') && !(b.def.reachVs && F.hasSub(ag, a, b.def.reachVs))) return ' (it has flying)';
     for (const k of ['unblockable', 'shadow', 'horsemanship', 'fear', 'intimidate']) if (A.has(k) && (k === 'unblockable' || !this.canBlock(dg, b, ag, a))) return ` (${k === 'unblockable' ? "it can't be blocked" : k})`;
-    { const w = RKW.walkBlocked(dg, a.def, A, this.walkOk(dg)); if (w) return ` (${w})`; }
+    { const w = !this.walkIgnored(dg, b) && RKW.walkBlocked(dg, a.def, A, this.walkOk(dg)); if (w) return ` (${w})`; }
     if (b.tapped) return ' (tapped)';
     { const x = this.noBlockAll(dg, b); if (x) return ` (${x.o.def.name}: ${x.l.words})`; }
     { const x = this.noBlockYours(dg, b, ag); if (x) return ` (${x.o.def.name}: ${x.l.words})`; }
@@ -1464,6 +1470,7 @@ class Table {
     }
     else if (c.defIs) { const d = c.defIs; v = !!vg && (d.poisoned ? (vg.you.poison || 0) > 0 : d.monarch ? !!vg.you.monarch : d.gy != null ? vg.you.graveyard.length >= d.gy : false); }   // P44d
     else if (c.onBf) { const d = c.onBf; v = this.games.reduce((n, h) => n + h.bf.filter(p => (!d.other || p !== o) && (!d.sub || F.hasSub(h, p, d.sub)) && (!d.type || (d.type === 'creature' ? h.isCreature(p) : p.def.types.has(d.type)))).length, 0) >= d.n; }
+    else if (c.defShare) { const cs = vg ? vg.bf.filter(p => !p.phasedOut && vg.isCreature(p)) : [], subs = new Set(cs.flatMap(p => F.subsOf(vg, p))); v = [...subs].some(t => cs.filter(p => F.hasSub(vg, p, t)).length >= c.defShare); }   // e3e415 (Graxiplon)
     else if (c.defMost) { const n = h => h.bf.filter(p => !p.phasedOut && (c.defMost === 'creature' ? h.isCreature(p) : h.isLandObj ? h.isLandObj(p) : p.def.types.has(c.defMost))).length; v = !!vg && n(vg) >= Math.max(0, ...this.games.filter(h => !h.eliminated).map(n)); }   // T326: the most, or tied for it
     else if (c.oppHurt) v = og.oppDamagedThisTurn();
     else if (c.fought) v = o.foughtTurn === this.turnId();                         // it attacked or blocked this turn (Lurker)

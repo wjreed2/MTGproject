@@ -158,6 +158,7 @@ function costPart(p, selfName) {
   if ((m = new RegExp('^put ' + N + ' -1\\/-1 counters? on a creature you control$').exec(s))) { const n = num(m[1]); if (!n || n === 'x') return null; return { k: 'blight', n }; }
   if (s === 'discard your hand') return { k: 'discard_hand' };
   if (s === 'discard a card at random') return { k: 'discard_random' };
+  { const dm = /^discard (two|three|four) cards at random$/.exec(s); if (dm) return { k: 'discard_random', n: num(dm[1]) }; }   // e3e415 (Meteor Storm): that many, each at random (Game#activate)
   if ((m = new RegExp('^discard ' + N + ' ?((?:non)?[a-z]+(?: or [a-z]+)?)? cards?$').exec(s))) {
     const n = num(m[1]); if (!n || n === 'x') return null;
     const words = (m[2] || '').split(/\s+or\s+/).filter(Boolean);
@@ -243,6 +244,9 @@ function costPart(p, selfName) {
   if ((m = /^exile (.+?) and artifacts you control named (.+?) and (.+)$/.exec(s)) && (m[1] === '~' || m[1] === 'this artifact' || m[1] === 'this permanent' || (selfName && m[1] === String(selfName).toLowerCase()))) return { k: 'exile_named', names: [m[2], m[3]] };
   // trip3 (The Capitoline Triad): "Exile any number of historic cards from your graveyard with total mana value 30 or greater": cards of
   // the graveyard whose mana values add up to at least N (Game#activatable exileGyMv; the AI exiles the fewest, highest first)
+  // e3e415 (Painbringer): "Exile any number of cards from your graveyard": as many as its controller chooses (Game#activate: info.x and
+  // ctx.exiledWay, "X is the number of cards exiled this way")
+  if (/^exile any number of cards from your graveyard$/.test(s)) return { k: 'exile_gy_any' };
   if ((m = /^exile any number of (historic|artifact|creature|legendary) cards from your graveyard with total mana value (\d+) or greater$/.exec(s))) return { k: 'exile_gy_mv', what: m[1], n: +m[2] };
   // Tapping other permanents you control as a cost (no summoning sickness for them: 302.6 applies only to {T}/{Q}).
   if ((m = /^tap (an untapped|another untapped|another) (creature) you control$/.exec(s))) return { k: 'tap_others', n: 1, another: true, f: filterWords('creature'), station: false };
@@ -524,6 +528,9 @@ function readWith(a, line, selfName) {
         // c5 (Quest for the Gemblades): "Remove a quest counter from this enchantment and sacrifice it": "it" is this permanent (the
         // data's own or_self sacrifice), after the counter cost on it
         if (p === 'sacrifice it' && c.sacrifice && c.sacrifice.or_self && !c.sacrifice.types && !c.sacrifice.sub && rd.counter && /^remove .* from this [a-z]+ and sacrifice it$/i.test(o)) { rd.parts.push({ k: 'sac_self' }); continue; }
+        // e3e415 (Viscerid Drone): the data's own sacrifice repeated whole in the words ("Sacrifice a creature and a Swamp"): read once,
+        // from the data's sacrifice (the FIX5 pieces below)
+        if (c.sacrifice && c.sacrifice.text && p === 'sacrifice ' + String(c.sacrifice.text).toLowerCase().trim().replace(/\.$/, '')) continue;
         let r = costPart(p, selfName);
         if (r && r.k === 'sac_self' && !c.sacrifice) r = { k: 'sac_self', paidHere: true };
         if (r) rd.parts.push(r); else bad.push(p);

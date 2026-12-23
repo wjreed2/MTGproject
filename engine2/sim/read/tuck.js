@@ -188,7 +188,7 @@ function classify(e, rd, w0, at, a, def) {
   if (/^if you don'?t put it into your hand, you may put it on the bottom of your library$/.test(own0(e)) && /\blook at the top card of your library\b/.test(lc(at))) return set('rest', { pos: 'bottom', n: 1, order: null, may: true, words: 'put it on the bottom of your library' });
   // T3 (Gustha's Scepter): "When you lose control of this artifact, put all cards exiled with this artifact into their owner's
   // graveyard." (no words of its own): every card its exile marked (607.2a), each into its owner's graveyard (effects.js tuck)
-  if (!w && e.zone_from === 'exile' && /^when you lose control of this (?:artifact|creature|enchantment|permanent), put all cards exiled with this (?:artifact|creature|enchantment|permanent) into their owners?'?s?'? graveyards?\.?$/.test(lc(at).trim())) return set('exiled_with_gy');
+  if (!w && e.zone_from === 'exile' && /^when (?:you lose control of|this (?:artifact|creature|enchantment|permanent) leaves the battlefield)(?: this (?:artifact|creature|enchantment|permanent))?, put all cards exiled with (?:it|this (?:artifact|creature|enchantment|permanent)) into their owners?'?s?'? graveyards?\.?$/.test(lc(at).trim())) return set('exiled_with_gy');   // (e3e415 Knowledge Vault: "When this artifact leaves the battlefield, … exiled with it …")
   if (!w) return unread('(no words)');
   // e3 (All Hallow's Eve): "At the beginning of your upkeep, if this card is exiled with a scream counter on it, … put it into your
   // graveyard …": this card, from exile into its owner's graveyard (effects.js tuck 'self_exile_gy')
