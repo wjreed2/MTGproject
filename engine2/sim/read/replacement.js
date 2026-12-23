@@ -95,6 +95,10 @@ function classify(rec) {
   // "If a spell or ability an opponent controls causes you to discard this card, put it onto the battlefield instead" (Wilt-Leaf
   // Liege): read/discard.js oppDiscardOf; Game#discard applies it.
   if (require('./discard').oppDiscardLine(String(a.text || '').trim())) return { kind: 'read_elsewhere' };
+  // t326 (Sheltered Valley): "If this land would enter, instead sacrifice each other permanent named ~ you control, then put this land onto the battlefield": Game#_entered sacrifices them as it enters
+  if (/^if this land would enter, instead sacrifice each other permanent named (.+?) you control, then put this land onto the battlefield\.?$/i.test(String(a.text || '').trim())) return { kind: 'read_elsewhere' };
+  // T326 (Grifter's Blade): "As this Equipment enters, choose a creature you control it could be attached to. …": read/choose.js attach_host (Game#_entered)
+  if (/^as this equipment enters, choose a creature you control it could be attached to\.(?: if you do, it enters attached to that creature\.?)?$/i.test(String(a.text || '').trim())) return { kind: 'read_elsewhere' };
   // c5c34c (Unpredictable Cyclone): Game#cycle replaces the cycling draw (CYCLONE); its effects are this line's (rdBy)
   if (CYCLONE.test(String(a.text || '').toLowerCase().replace(/\s+/g, ' ').trim())) { for (const x of (a.effects || [])) if (x && typeof x === 'object') Object.defineProperty(x, 'rdBy', { value: 'replacement', enumerable: false, configurable: true, writable: true }); return { kind: 'read_elsewhere' }; }
   if (require('./restriction').poisonOne({ abilities: [a] })) return { kind: 'read_elsewhere' };
@@ -376,6 +380,7 @@ function one(rec, def) {
   }
   // T238: a land's mana replaced for every player ("If a land is tapped for two or more mana, it produces {C} instead of any other
   // type and amount", Damping Sphere): a table lock (read/restriction.js land_mana) Game#sources applies
+  if (/^if tapped for mana, [a-z]+ produce \{/.test(t) && require('./restriction').locksIn(a.text).some(l => l.kind === 'land_mana')) return { form: 'by', by: 'restriction', cls: { kind: 'read_elsewhere' } };   // t326 (Reality Twist)
   if (/^if (?:a|a basic) land(?: you control)? is tapped for (?:two or more )?mana, it produces /.test(t) && require('./restriction').locksIn(a.text).some(l => l.kind === 'land_mana')) return { form: 'by', by: 'restriction', cls: { kind: 'read_elsewhere' } };
   // K4: "~ enters prepared" (722.3a): cards.js def.entersPrepared, Game#move (keyword.js SPECIAL.prepared)
   if (/^~ enters prepared$/.test(t) && def && def.layout === 'prepare') return { form: 'by', by: 'prepared', cls: { kind: 'read_elsewhere' } };
@@ -592,12 +597,14 @@ function one(rec, def) {
   // vigilance, or a 0/12 creature with defender": a choice of its controller's as it enters (614.12), each option a base size on
   // itself (read/set_pt.js) and that keyword (read/grant_keyword.js plain, on itself, for as long as it stays)
   if (effs.length === 1 && effs[0].op === 'modal' && require('./set_pt').SHAPE_CHOICE.test(t) && effs[0].modes && Array.isArray(effs[0].modes.options) && effs[0].modes.options.length >= 2
-    && effs[0].modes.options.every(o => { const L = [].concat(o); return L.length === 2 && L[0] && L[0].op === 'set_pt' && L[1] && L[1].op === 'grant_keyword' && selfTgt(L[1]); }))
+    && effs[0].modes.options.every(o => { const L = [].concat(o); return L[0] && L[0].op === 'set_pt' && (L.length === 1 ? /^an? \d+\/\d+ creature$/.test(lc(L[0].text || '').trim()) : L.length === 2 && L[1] && L[1].op === 'grant_keyword' && selfTgt(L[1])); }))   // (T326 Primal Plasma: the 3/3 has no keyword)
     return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
   // T326 (Primal Clay): the same choice, each option one set_pt record carrying its size, the Wall type and the keyword (read/set_pt.js SHAPE_CHOICE2)
   if (effs.length === 1 && effs[0].op === 'modal' && require('./set_pt').SHAPE_CHOICE2.test(t) && effs[0].modes && Array.isArray(effs[0].modes.options) && effs[0].modes.options.length >= 2
     && effs[0].modes.options.every(o => { const L = [].concat(o); return L.length === 1 && L[0] && L[0].op === 'set_pt'; }))
     return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
+  // T326 (Heightened Awareness): "As this enchantment enters, discard your hand": done as it enters (Game#_entered; read/discard.js)
+  if (/^as ~ enters, discard your hand$/.test(t) && effs.length === 1 && effs[0].op === 'discard') return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
   // trip3 (Mimeoplasm, Revered One): "As ~ enters, exile up to X creature cards from your graveyard. It enters with three +1/+1 counters
   // on it for each creature card exiled this way": both run as it enters (614.1c, Game#_entered), the exile first (its X the spell's;
   // the cards marked exiled with it, 607.2a, for "a creature card exiled with it"), the count carried to the counters

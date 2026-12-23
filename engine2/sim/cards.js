@@ -3317,6 +3317,9 @@ function tokenAbilities(text, name) {
     return { kind: 'mana', cost: cost(m[1]), effects };
   });
   take(/((?:\{[^}]+\}|sacrifice this (?:token|artifact))(?:, (?:\{[^}]+\}|sacrifice this (?:token|artifact)))*): you gain (\d+) life\.?/i, m => ({ kind: 'activated', cost: cost(m[1]), effects: [{ op: 'gain_life', n: { kind: 'fixed', value: +m[2] }, target: you }] }));
+  // t326 (Sengir Nosferatu's Bat): "{1}{B}, Sacrifice this token: Return an exiled card named Sengir Nosferatu to the battlefield under its
+  // owner's control." (read/reanimate.js 'named_exile')
+  take(new RegExp("((?:\\{[^}]+\\})+, sacrifice this token): (return an exiled card named ([^.]+?) to the battlefield under its owner'?s control)\\.?", 'i'), m => ({ kind: 'activated', cost: cost(m[1]), text: m[0].trim(), effects: [{ op: 'reanimate', zone_from: 'exile', zone_to: 'battlefield', target: { who: 'you' }, text: m[2] + '.' }] }));
   take(new RegExp(CP + ': draw a card\\.?', 'i'), m => ({ kind: 'activated', cost: cost(m[1]), effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: you }] }));
   // t326 (Skeletonize, Drudge Spell's Skeleton): "{B}: Regenerate this token.": the regenerate action on itself (read/regenerate.js, as a card's "Regenerate this creature")
   take(new RegExp(CP + ': regenerate this (?:token|creature)\\.?', 'i'), m => ({ kind: 'activated', cost: cost(m[1]), text: m[1] + ': Regenerate this creature.', effects: [{ op: 'regenerate', text: 'Regenerate this creature.', target: { who: 'you', object: { or_self: true } } }] }));
@@ -3470,7 +3473,8 @@ function tokenAbilities(text, name) {
       effects: [{ op: 'grant_ability', target: { who: 'any', object: { types: ['creature'], text: 'equipped creature' } }, duration: 'while_condition',
         granted: Object.assign({ kind: 'activated', cost_tap: true, cost_other: m[2].replace(/^./, c => c.toUpperCase()) }, m[1] ? { cost_mana: m[1].replace(/,\s*/g, '').toUpperCase() } : {}),
         sub: [{ op: 'damage', n: { kind: 'fixed', value: +m[3] }, target: { who: 'any', n_targets: 1 } }], text: tx }] }; });
-  take(/(?:enchanted|equipped) creature gets ([+-]\d+)\/([+-]\d+)(?:\.|;)/i, m => ({ kind: 'static', applies_to: { text: 'equipped creature' }, effects: [{ op: 'pump', pump: { p: +m[1], t: +m[2] }, duration: 'permanent' }] }));
+  // (T326 Gwyndala's Neuroflux Heirloom: '"Equipped creature gets +1/+1" and equip {2}': the quoted ability before its equip)
+  take(/(?:enchanted|equipped) creature gets ([+-]\d+)\/([+-]\d+)(?:\.|;|["”](?=\s+and equip \{))/i, m => ({ kind: 'static', applies_to: { text: 'equipped creature' }, effects: [{ op: 'pump', pump: { p: +m[1], t: +m[2] }, duration: 'permanent' }] }));
   // T220: "This token gets +2/+2 as long as an artifact entered the battlefield under your control this turn." (The Prydwen's
   // Knights): the static a card's "This creature gets +N/+N as long as <state>" is (read/pump.js reads the state from its words)
   take(/this token gets ([+-]\d+)\/([+-]\d+) as long as ([^."]+)\.?/i, m => ({ kind: 'static', layer: { layer: 7, sublayer: 'c' }, text: 'This creature gets ' + m[1] + '/' + m[2] + ' as long as ' + m[3] + '.',
@@ -3481,7 +3485,7 @@ function tokenAbilities(text, name) {
     const w = m[4].toLowerCase(), type = ['artifact', 'creature', 'enchantment', 'land', 'planeswalker'].includes(w);
     return { kind: 'static', layer: { layer: 7, sublayer: 'c' },
       effects: [{ op: 'pump', pump: { p: +m[1], t: +m[2] }, n: { kind: 'count', of: Object.assign(type ? { types: [w] } : { sub: [w.charAt(0).toUpperCase() + w.slice(1)] }, { controller: 'you' }, m[3] ? { other: true } : {}) }, duration: 'permanent' }] }; });
-  take(/equip (\{[^}]+\})\.?/i, m => ({ kind: 'activated', cost: { mana: m[1] }, effects: [{ op: 'attach', target: { who: 'you', object: { types: ['creature'], controller: 'you' }, n_targets: 1 } }] }));
+  take(/(?:^and )?equip (\{[^}]+\})\.?/i, m => ({ kind: 'activated', text: 'Equip ' + m[1], cost: { mana: m[1] }, effects: [{ op: 'attach', target: { who: 'you', object: { types: ['creature'], controller: 'you' }, n_targets: 1 } }] }));
   // Incubator: "{2}: Transform this token/artifact. It transforms into a 0/0 Phyrexian artifact creature."
   take(/(\{[^}]+\}): transform this (?:token|artifact)\.?(?: it transforms into a 0\/0 phyrexian artifact creature\.?)?/i, m => ({ kind: 'activated', cost: { mana: m[1] }, effects: [{ op: 'incubate_flip', text: 'Transform this token: a 0/0 Phyrexian artifact creature.' }] }));
   // Map (111.10l): "{1}, {T}, Sacrifice this token: Target creature you control explores. Activate only as a sorcery."

@@ -304,6 +304,10 @@ function read(e, a, def, where, ptext, prev, effs) {
   //  nothing, so the pick avoids it), and the duration "until your next turn" (611.2b))
   // (T326: "a second target" (Shuri, Wakandan Inventor), a first target of two types "target artifact or creature" (True
   //  Polymorph: the data counts both targets on the one effect))
+  // ── T326 (Gwyndala, the Progeny): "{2}: Each Equipment token you control becomes a copy of target Equipment you control until end of
+  //    turn.": every Equipment token of this player's copies the one target (707.2; effects.js become_each_tok) ──
+  if (/^each equipment token you control becomes a copy of target equipment you control(?: until end of turn)?\.?$/.test(t) && e.target && e.target.n_targets === 1 && (e.duration === 'eot' || / until end of turn\.?$/.test(t))) {
+    rd.form = 'become_each_tok'; rd.until = 'eot'; return rd; }
   { const bt = /^target ((?:non[a-z]+ )?[a-z]+(?: or [a-z]+)?)( you control)? becomes a copy of (another |a second )?target ((?:[a-z]+(?:, | or |, or ))*[a-z]+)( you control)?( until end of turn| until your next turn)?(?:, except (.+))?$/.exec(t);
     if (bt && e.target && (e.target.n_targets === 1 || e.target.n_targets === 2)) {
       const ty = x => x.split(/, or |, | or /), ok = x => ['artifact', 'creature', 'enchantment', 'land', 'permanent'].includes(x);
@@ -549,6 +553,8 @@ function read(e, a, def, where, ptext, prev, effs) {
     // T326 (Lucy MacLean, Positively Armed): "you may have target player other than its controller create a token that's a copy of it":
     // a player other than the entering token's controller makes the copy (effects.js tokenCopies 'target_other'; the AI: see there)
     else if (/^you may have target player other than its controller create a token that'?s a copy of it\b/.test(t) && rd.copy.of === 'evt') { rd.who = 'target_other'; rd.may = true; }
+    // T326 (Imperial Mask): "each of your teammates creates a token that's a copy of this enchantment": a free-for-all game has no teammates (810): no one
+    else if (/^each of your teammates creates a token that'?s a copy of this (?:enchantment|artifact|creature)$/.test(t.replace(/\.$/, ''))) { rd.form = 'by'; rd.by = 'no_teammates'; return rd; }
     else if (/^(?:each opponent|target opponent|target player|each player|each of your teammates|each friend|you may have target player)\b/.test(t) && !['each_opponent', 'target_opponent', 'target_player', 'each_player'].includes(e.target && e.target.who)) return unread('who creates the copy: ' + t);
     else if (/^(?:each of your teammates|each friend|you may have target player other than)\b/.test(t) && rd.who !== 'target_other') return unread('who creates the copy: ' + t);
     // words create_token's copy reading leaves to other effects of the ability ("attached to …", "that attacks …")

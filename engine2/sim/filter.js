@@ -19,7 +19,7 @@ const diedAll = g => (g.table ? g.table.games.reduce((k, x) => k + (x.eliminated
 const lc = s => String(s || '').toLowerCase();
 const RB = require('./read/branch');   // P7: a condition's words, read once (cond.rd)
 
-const NEUTRAL = /\b(a|an|the|target|targets|card|cards|spell|spells|permanent|permanents|creature|creatures|you control|you own|your|up to (one|two|three|four|five|x|\d+)|one|two|three|another|each|all|any|number of|of|that|this|it|its|on the battlefield|from your graveyard|from a graveyard|in your graveyard|from your hand|in your library|land|lands|artifact|artifacts|enchantment|enchantments|token|tokens|player|players|planeswalker|planeswalkers|or|and|with|other|you cast|and\/or|each|among)\b/g;
+const NEUTRAL = /\b(a|an|the|third target|target|targets|card|cards|spell|spells|permanent|permanents|creature|creatures|you control|you own|your|up to (one|two|three|four|five|x|\d+)|one|two|three|another|each|all|any|number of|of|that|this|it|its|on the battlefield|from your graveyard|from a graveyard|in your graveyard|from your hand|in your library|land|lands|artifact|artifacts|enchantment|enchantments|token|tokens|player|players|planeswalker|planeswalkers|or|and|with|other|you cast|and\/or|each|among)\b/g;
 
 const SUPERTYPES = new Set(['basic', 'legendary', 'snow', 'world']);
 const KW_SUB = new Set(['flying', 'shadow', 'trample', 'haste', 'reach', 'vigilance', 'defender', 'lifelink', 'deathtouch', 'menace', 'first strike', 'double strike', 'infect', 'wither', 'toxic', 'horsemanship', 'flanking', 'fear', 'intimidate', 'skulk', 'hexproof', 'indestructible', 'flash', 'exalted', 'persist', 'undying']);
@@ -504,6 +504,8 @@ function interpretText(text) {
   eat(/\b(?:a player'?s|their|your) first spell during each opponent'?s turn\b/g, (g, o) => { const h = o.home || g, T = g.table; return !!T && T.active !== h && (h.you.spellsThisTurn || 0) === 1; });
   // T326 (The Fifth Doctor): "that didn't attack or enter this turn": neither attacked (obj.attackedKey) nor entered this turn
   eat(/\b(?:that|which) (?:didn'?t|did not) attack or enter (?:the battlefield )?this turn\b/g, (g, o) => o.attackedKey !== g.turnKey && o.enteredTurn !== g.turn);
+  // t326 (La Forge, Thoughtful as Ever): "that you've put a counter on this turn" (Game#putCounters obj.ctrPut: who, and the turn)
+  eat(/\b(?:that|which) you'?ve put (?:a|one or more) counters? on this turn\b/g, (g, o) => { const c = o.ctrPut; return !!c && c.by === g && !!g.dmgKey && c.key === g.dmgKey(); });
   // T311 (Let the Galaxy Burn): "that didn't enter this turn" (Game obj.enteredTurn, as "that entered this turn")
   eat(/\b(?:that|which) (?:didn'?t|did not) enter (?:the battlefield )?this turn\b/g, (g, o) => o.enteredTurn !== g.turn);
   // T311 (Garna, the Bloodflame): "that were put there from anywhere this turn" (a graveyard card: Game#move obj.gyKey)
@@ -1594,6 +1596,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'count' && r.count === 'youHurt') return g.you.hurtKey === g.dmgKey() ? g.you.hurtN || 0 : 0;   // trip3 (Simulacrum)
   if (r.what === 'count' && r.count === 'tpHurt') { const p = ctx && ctx.tpNow, h = p ? (p.self ? g : p.opp && p.opp.game) : null; if (!h) return null; return h.you.hurtKey === g.dmgKey() ? h.you.hurtN || 0 : 0; }   // c5 (Final Punishment)
   if (r.what === 'count' && r.count === 'oppMaxHand') return Math.max(0, ...(g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : (g.opps || []).map(p => p.game).filter(Boolean)).map(h => h.you.hand.length));   // T326 (Adamaro)
+  if (r.what === 'count' && r.count === 'lifeMinusMaxOpp') { const os = g.table ? g.table.games.filter(h => h !== g && !h.eliminated) : []; return g.you.life - (os.length ? Math.max(...os.map(h => h.you.life)) : 0); }   // t326 (Roiling Horror)
   if (r.what === 'count' && r.count === 'minusMaxLife') return r.from - Math.max(...(g.table ? g.table.games.filter(h => !h.eliminated) : [g]).map(h => h.you.life));   // T326 (Scourge of the Skyclaves)
   if (r.what === 'count' && r.count === 'allHands') return (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).reduce((k, h) => k + h.you.hand.length, 0);   // T326 (read/amount.js: Multani)
   const src = ctx && ctx.src;
@@ -3350,7 +3353,10 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'cast_way': return !!(ctx && ctx.castWayDid) && (!rd.type || (ctx.castWayObjs || []).some(o => o.def.types.has(rd.type)));   // (T326: "a creature spell": ctx.castWayObjs)   // T301: "If you cast a spell this way" after a cast-now (read/play_from_zone.js castWayBranch)
     case 'did': if (rd.who === 'they' && ctx && ctx.taxPaid !== undefined) return rd.neg ? !ctx.taxPaid : !!ctx.taxPaid;   // (c5c34c: after an opponent's "unless … pays": they paid it)
-      if (rd.who === 'pay') return rd.neg ? !(ctx && ctx.unlessPaid) : !!(ctx && ctx.unlessPaid);   // c5c34c (Cyclone: "If you pay", effects.js runList ctx.unlessPaid)
+      if (rd.who === 'pay') return rd.neg ? !(ctx && ctx.unlessPaid) : !!(ctx && ctx.unlessPaid);
+      // T326 (Infernal Denizen: "sacrifice two Swamps. If you can't, tap this creature, and an opponent may gain control …"): both steps of that "if you
+      // can't" ask whether the sacrifice was made (ctx.sacrificedAll), not whether the step just before them did something
+      if (rd.cant && ctx && ctx.sacrificedAll && /\bsacrifice two swamps\. if you can.?t, tap this creature, and\b/i.test(String(ctx.abilityText || ''))) { const did = ctx.sacrificedAll.length >= 2; return rd.neg ? !did : did; }   // c5c34c (Cyclone: "If you pay", effects.js runList ctx.unlessPaid)
       // e3 (Worldheart Phoenix: "You may cast this card from your graveyard by paying {W}{U}{B}{R}{G} …. If you do, it enters with two
       // +1/+1 counters on it."): as it enters, whether this spell was cast that way (Game#castable mode 'gyextra')
       if (ctx && ctx.entering && ctx.prevDid === undefined && ctx.src && ctx.src.def && ctx.src.def.castSelfMana) { const did = ctx.src.castMode === 'gyextra' && ctx.src.enterFrom === 'stack'; return rd.neg ? !did : did; }

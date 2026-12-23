@@ -848,7 +848,9 @@ const READ = [
   // ---- coin flips (one flip per resolution, filter.js flipCoins; "flip until you lose" stops at two wins)
   // T211: "that player flips a coin. If they lose the flip, counter that spell" (Planar Chaos): the player the event is about flips
   [/^if they (win|lose) the flip$/, m => ({ k: 'flip', win: m[1] === 'win', who: 'that' })],
-  [/^(?:flip a coin\. )?(?:if|when) you (win|lose) (?:the|a|that) (?:coin )?flip$/, m => ({ k: 'flip', win: m[1] === 'win' })],   // (e2 Breeches, the Blastmaker: "When you lose the flip", the same as "if")
+  [/^(?:flip a coin\. )?(?:if|when) you (win|lose) (?:the|a|that) (?:coin )?flip$/, m => ({ k: 'flip', win: m[1] === 'win' })],
+  // T326 (Goblin Kites): "Flip a coin at the beginning of the next end step. If you lose the flip, …": the flip then (effects.js runList delays the branch)
+  [/^flip a coin at the beginning of the next end step\. if you (win|lose) the flip$/, m => ({ k: 'flip', win: m[1] === 'win', lateEnd: true })],   // (e2 Breeches, the Blastmaker: "When you lose the flip", the same as "if")
   [/^(?:flip a coin\. )?if you win (one|two|three) or more (?:coin )?flips$/, m => ({ k: 'flip', win: true, n: num(m[1]) })],
   // T326 (Two-Headed Giant): "flip two coins. If both coins come up heads / tails": two flips, no call (filter.js ctx.coins2)
   [/^while you'?re activating a craft ability$/, () => ({ k: 'crafting' })],   // e2 (Market Gnome): exiled paying your craft cost (Game evt.crafting)
@@ -1032,6 +1034,7 @@ const READ = [
   // player's side (effects.js runList, the opponent tax: per)
   [/^(?:that player|that opponent) may pay \{1\} for each (artifact|creature|land|enchantment) they control\. if they don'?t$/, m => ({ k: 'opp_tax', per: m[1] })],
   [/^(?:that player|that opponent) may pay \{x\}, where x is the number of cards in their hand\. if they don'?t$/, () => ({ k: 'opp_tax', per: 'hand' })],
+  [/^that player may pay \{x\}, where x is that creature'?s mana value\. if they don'?t pay$/, () => ({ k: 'opp_tax', per: 'pick_mv' })],   // T326 (Arcum's Whistle: the chosen creature's controller, its mana value; effects.js runList)
   // T326: a chain spell's payment by the player it acted on (Chain Lightning "that player or that permanent's controller may pay {R}{R}",
   // String of Disappearances / Chain Stasis "that creature's controller may pay {U}{U}"): who 'about' (effects.js aboutPayer)
   [/^(?:then )?(?:that player or that permanent'?s controller|that (?:creature|permanent)'?s controller) may pay ((?:\{(?:\d+|[wubrgc])\})+)(?:\. if the player does)?$/, m => ({ k: 'other_pays', mana: m[1].toUpperCase(), life: 0, who: 'about' })],
@@ -2063,7 +2066,7 @@ const FLOW = [
   [/^when you (?:next cast an?|cast your next) ([a-z]+)(?: or ([a-z]+))? spell this turn$/i, true],   // 24 (effects.js)
   [/^at the beginning of (the|your) next (end step|upkeep)$/i, true],   // 25 (effects.js)
   [/^if that'?s another creature$/i, true],   // 26 (effects.js)
-  [/^when(?:ever)? (?:that creature|it|this creature|a creature dealt damage this way) dies(?: under your control)? this turn$|^whenever a creature dealt damage by that creature dies this turn$|^when that creature dies, if it has an? [a-z0-9+\/-]+ counter on it$|^when that token dies$|^when that creature dies$|^when it'?s put into a graveyard this turn$|^when (?:this creature|this artifact|the creature|the targeted creature|that creature) leaves the battlefield this turn$|^when that creature becomes blocked this turn$/i, true],   // 27 (t326 Phantasmal Mount: "leaves the battlefield this turn", effects.js leaveW: o.whenLeaves) (c5c34c Melira: "when it's put into a graveyard this turn", a creature or artifact it chose) (T326 The Deck of Many Things: "when that creature dies", no "this turn": whenever it dies) (T326 Tatsumasa: "when that token dies", the token it made, whenever that is) (T326 Xira: no "this turn", an intervening counter check) (effects.js; T326: "it … under your control" Desperate Measures, "this creature" Golden Guardian, "whenever a creature dealt damage this way" Ghired's Belligerence)
+  [/^when(?:ever)? (?:that creature|the creature|it|this creature|a creature dealt damage this way) dies(?: under your control)? this turn$|^whenever a creature dealt damage by that creature dies this turn$|^when that creature dies, if it has an? [a-z0-9+\/-]+ counter on it$|^when that token dies$|^when that creature dies$|^when it'?s put into a graveyard this turn$|^when (?:this creature|this artifact|the creature|the targeted creature|that creature) leaves the battlefield this turn$|^when that creature becomes blocked this turn$/i, true],   // 27 (t326 Phantasmal Mount: "leaves the battlefield this turn", effects.js leaveW: o.whenLeaves) (c5c34c Melira: "when it's put into a graveyard this turn", a creature or artifact it chose) (T326 The Deck of Many Things: "when that creature dies", no "this turn": whenever it dies) (T326 Tatsumasa: "when that token dies", the token it made, whenever that is) (T326 Xira: no "this turn", an intervening counter check) (effects.js; T326: "it … under your control" Desperate Measures, "this creature" Golden Guardian, "whenever a creature dealt damage this way" Ghired's Belligerence)
   [/^if (?:that|the|an? (?:permanent|artifact|creature|enchantment|planeswalker|battle|land|instant|sorcery)(?:(?:,|,? or) (?:artifact|creature|enchantment|planeswalker|battle|land|instant|sorcery))*) spell is countered this way$/i, true],   // 28 (effects.js; T171: "the spell", Delay)
   [/^at end of combat$/i, true],   // 29 (effects.js)
   [/^at the beginning of (the|your) next (end step|turn'?s upkeep|upkeep)$/i, true],   // 30 (effects.js)
@@ -2388,7 +2391,7 @@ function parse(def) {
       // reveal it" reveal, the shape the other kinship cards have (Ink Dissolver)
       // (no reveal in the data at all: one is put first)
       if (e.op === 'branch' && e.condition && Array.isArray(e.sub) && e.sub.length && !(e.sub[0].op === 'reveal' && e.sub[0].text)) {
-        const km = /^(if it shares a creature type with this creature), you may reveal it\. if you do\.?$/i.exec(String(e.condition.text || '').trim());
+        const km = /^(if it shares a creature type with this creature), you may reveal it(?:\. if you do)?\.?$/i.exec(String(e.condition.text || '').trim());
         if (km) {
           e.condition.text = String(e.condition.text).trim().slice(0, km[1].length); delete e.condition.rd;
           if (e.sub[0].op === 'reveal') e.sub[0].text = 'you may reveal it'; else e.sub.unshift({ op: 'reveal', target: { who: 'you' }, text: 'you may reveal it' });

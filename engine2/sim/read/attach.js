@@ -89,6 +89,9 @@ function readWords(s, def, a) {
   // choice.": the destroyed land's controller moves this Aura (still on the battlefield until state-based actions) to a land of their
   // choice, or lets it go (effects.js attach ctl_move)
   if (/^that land'?s controller may attach this aura to a land of their choice$/.test(s) && def && def.isAura && a && a.kind === 'triggered') return { form: 'ctl_move', may: true };
+  // T326 (Steam Vines): "… destroy it and this Aura deals 1 damage to that land's controller. That player attaches this Aura to a land of
+  // their choice.": the same move, not optional (with no other player's land, one of their own)
+  if (/^that player attaches this aura to a land of their choice$/.test(s) && def && def.isAura && a && a.kind === 'triggered' && /\bdestroy it and this aura deals \d+ damage to that land'?s controller\. that player attaches this aura\b/.test(lc(a.text || ''))) return { form: 'ctl_move', may: false };
   // reconfigure: attach to target creature you control (the unattach half is the keyword's own)
   if (/^reconfigure\b/.test(s)) return { form: 'target', wearer: 'self', whose: 'you', kind: 'creature', may };
   // T326: "If you control Equipment named Helm of Kaldra, Sword of Kaldra, and Shield of Kaldra, create Kaldra, a legendary 4/4 …

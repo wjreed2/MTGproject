@@ -215,7 +215,12 @@ function read(e, a, def, where, ptext, prev) {
   if (e.condition && /^at the beginning of each of your draw steps, for as long as (?:this creature|~) remains tapped$/.test(lc(String(e.condition.text || '').trim()).replace(/[.,]$/, '')) && e.counter_kind && (!t0 || /^put an? \S+ counter on that creature$/.test(t0)) && /\bat the beginning of each of your draw steps, put an? \S+ counter on that creature\b/.test(lc(at))) {
     rd.form = 'drain_draw'; rd.kind = lc(e.counter_kind); rd.condRead = true; return rd;
   }
-  // t326 (Sanctum Lurker): "empower Jace N" (the data: create a Jace planeswalker token if you don't control one, then loyalty counters on
+  // T326 (Glyph of Delusion): "Put X glyph counters on target creature that target Wall blocked this turn, where X is the power of that
+  // blocked creature.": two targets, the Wall and a creature it blocked this turn (o.blkWith); X that creature's power (effects.js
+  // put_counter 'wall_blocked')
+  if (e.counter_kind && /^put x [a-z]+ counters on target creature that target wall blocked this turn, where x is the power of that blocked creature\.?/.test(lc(at)) && e.target && e.target.object && /^that target wall blocked this turn$/i.test(String(e.target.object.text || '').trim())) {
+    rd.kind = lc(e.counter_kind); rd.form = 'wall_blocked'; return rd; }
+  // t326 (Sanctum Lurker): "empower Jace N\" (the data: create a Jace planeswalker token if you don't control one, then loyalty counters on
   // "a Jace token you control"): your Jace token (effects.js counterOnto 'empower')
   if (e.counter_kind && lc(e.counter_kind) === 'loyalty' && /\bempower ([a-z]+) \d+\b/.test(lc(at)) && e.target && e.target.object && e.target.object.token && (e.target.object.sub || []).map(lc).includes(/\bempower ([a-z]+) \d+\b/.exec(lc(at))[1])) {
     rd.kind = 'loyalty'; rd.onto = 'empower'; rd.empowerSub = /\bempower ([a-z]+) \d+\b/.exec(lc(at))[1]; return rd; }

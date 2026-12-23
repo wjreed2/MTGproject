@@ -67,6 +67,8 @@ function selector(phrase, def, role) {
   }
   if (/^your commander$/.test(p)) return { plural, test: (g, src, s) => !!s.obj && (s.obj.isCommander || !!(s.obj.stolen && s.obj.stolen.card && s.obj.stolen.card.isCommander)) && (s.ctl || g) === g };   // P30
   if (/^(enchanted|equipped) (creature|planeswalker|permanent)$/.test(p)) return { attached: true, plural, test: (g, src, s) => !!s.obj && s.obj === src.attachedTo };
+  // T326 (Circle of Affliction): "a source of the chosen color": a source of the colour its permanent chose as it entered (obj.chosenColor)
+  if (/^a source of the chosen colou?r$/.test(p)) return { plural, test: (g, src, s) => { const o = s.obj, c = src && src.chosenColor; return !!o && !!c && (o.def.colors || []).includes(String(c).length === 1 ? c : COLORS[lc(c)]); } };
   // "a source", "a red source you control", "another source you control", "a noncreature source you control", "a source an opponent controls"
   const sm = /^(?:a|an|another) ((?:(?:non-?creature|white|blue|black|red|green|colorless) )*)source(?: (you control|an opponent controls|your opponents control))?(?: other than (?:this [a-z]+|~))?$/.exec(p);
   if (sm) {

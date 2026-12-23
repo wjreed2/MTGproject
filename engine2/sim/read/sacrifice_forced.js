@@ -511,6 +511,7 @@ function classify(e, rd, w0, at, def, a) {
         [/^(?:its controller|that creature'?s controller|that permanent'?s controller|that land'?s controller|the creature'?s controller|enchanted (?:creature|permanent|land)'?s controller|the controller of [a-z' ]+?|this (?:aura|creature)'?s controller|their controller) (may )?sacrifices? /, 'controller'],
     [/^target (?:creature|permanent|artifact|land|artifact creature|nonland permanent|enchantment)'?s controller (may )?sacrifices? /, 'controller'],
     [/^that source'?s controller (may )?sacrifices? /, 'source_ctl'],
+    [/^that spell or ability'?s controller (may )?sacrifices? /, 'targeter'],   // T326 (Lava Runner): a becomes_target trigger's targeting player (evt.caster; effects.js runList)
     [/^(?:any|an) opponent (may )?sacrifices? /, 'any_opp'],
     [/^any player (may )?sacrifices? /, 'any_player'],
   ];
