@@ -580,6 +580,9 @@ function classify(e, rd, w0, at, def, a, own) {
   // creature at end of combat." (Corrosive Ooze): the other creature of the block pair (block-events.js evt.other), its Equipment
   // as the delayed trigger resolves (603.7; effects.js later 'other_equipment')
   if (/^destroy all equipment attached to that creature at end of combat$/.test(w) && f.all && (f.sub || []).some(x => /^equipment$/i.test(x)) && a && a.trigger && /^(?:block|becomes_blocked)$/.test(a.trigger.event)) return set('later', { when: 'combat', of: 'other_equipment' });
+  // e3 (Raiding Party): "Then destroy all Plains that weren't chosen this way by any player.": the Plains no player kept (read/tap.js
+  // 'tap_keep' -> ctx.keptWay; effects.js destroy 'unkept')
+  if (/^(?:then )?destroy all plains that weren't chosen this way by any player$/.test(w) && lc(a && a.text).includes("each player may tap any number of untapped white creatures they control. for each creature tapped this way, that player chooses up to two plains. then destroy all plains that weren't chosen this way by any player")) return set('unkept', { sub: 'plains', targets: false });
   // e3 (Gauntlets of Chaos): "If those permanents are exchanged this way, destroy all Auras attached to them.": the Auras on the pair
   // the exchange before it swapped (effects.js ctx.exchangedPair; nothing when it did not happen)
   if (/^destroy all auras attached to them$/.test(w) && /^if those permanents are exchanged this way$/i.test(String((e.condition && e.condition.text) || '').trim().replace(/[.,]$/, ''))) return set('exchanged_auras', { condRead: true, targets: false });

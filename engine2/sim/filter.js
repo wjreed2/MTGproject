@@ -1943,6 +1943,7 @@ function ownAmount(g, r, ctx) {
   if (r.t26 && r.count === 'markedIt') { const o = ctx && ctx.picked ? [...ctx.picked.values()].flat().find(x => x && x.def && x.zone === 'battlefield') : null; return o ? o.damage || 0 : null; }   // c5 (Whipkeeper: read/amount.js)
   if (r.t26 && r.count === 'subSpent') { const o = ctx && ctx.src; return o && o.wasCast ? (o.manaFromSub || {})[r.sub] || 0 : 0; }   // c5 (Bat Colony: read/amount.js)
   if (r.t26 && r.count === 'treasureSpent') { const o = ctx && ctx.src; return o && (o.wasCast || ctx.spell) ? o.treasureMana || 0 : 0; }   // (t326 Spoils of the Hunt: a resolving instant or sorcery, ctx.spell)   // e2 (Marut: read/amount.js)
+  if (r.t26 && r.count === 'manaLostWay') return (ctx && ctx.manaLostWay) || 0;   // e3 (Pygmy Hippo: read/amount.js)
   if (r.t26 && r.count === 'cuSpentOf') { const o = ctx && ctx.src; return o && Array.isArray(o.cuSpent) ? o.cuSpent.filter(u => [...u].some(c => r.colours.includes(c))).length : 0; }   // e3 (Balduvian Fallen: read/amount.js)
   if (r.t26 && r.count === 'snowSpent') { const o = ctx && ctx.src; return o && o.spentSnow ? o.spentSnow.length : 0; }
   // T22 (read/amount.js t22 families)
@@ -2908,6 +2909,8 @@ function evalRd(g, rd, ctx, src) {
     case 'exiled_n': { if (!src) return undefined; return (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === src).length >= rd.n; }
     // c5c34c (Animate Artifact "As long as enchanted artifact isn't a creature, it's an artifact creature …"): judged on the host's own
     // printed types, not on what this effect makes it (else it would switch itself off)
+    case 'draft_noted': return false;   // e3 (Noble Banneret): nothing is noted without a draft (read/draft.js)
+    case 'xw_none': { if (!src) return undefined; return !(g.table ? g.table.games : [g]).some(h => h.you.exile.some(o => o.exiledWith === src)); }   // e3 (Search the City)
     case 'xw_share': { if (!src) return undefined; const xs = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === src)); if (!xs.length) return false; return ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'].some(t => xs.every(o => o.def.types.has(t))); }   // e3 (All Good Things...)
     case 'not_sac': { const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !o.def) return undefined; return o.sacMove !== o.moves; }   // e3 (Urza's Miter; Game#sacrifice)
     case 'all_share_col': {   // e3e415 (Common Cause): the creatures "<[non]type> creatures get …" names, on every battlefield, share a colour

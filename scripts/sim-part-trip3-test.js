@@ -9646,6 +9646,132 @@ row("Volrath's Curse", () => {
   check('with three lands it keeps them and cannot attack', b.hit === 0 && b.lands === 3, b);
   check('no gaps', a.skips.length === 0, a.skips);
 });
+console.log("Protective Sphere: prevent all damage to you this turn from a source of your choice that shares a color with the mana spent");
+row('Protective Sphere', () => {
+  const run = pip => {
+    const H = mk({ me: ['Island', 'Protective Sphere'], op: ['Island', 'Hill Giant'], op2: [] }, { ai: true, cards });
+    const g = H.G('me');
+    H.put('me:Protective Sphere'); const hg = H.put('op:Hill Giant'); hg.summoningSick = false; hg.enteredTurn = -1; H.settle();
+    const l0 = g.you.life;
+    H.turn('op', { main1: () => { H.activate('me:Protective Sphere', 0, { pool: [pip], keepTurn: true }); }, attack: [['op:Hill Giant', 'me']] }, { me: { blocks: {} } });
+    return { lost: l0 - g.you.life, log: H.log(/Sphere|prevent|Giant/i, 6), skips: H.skips() };
+  };
+  const r = run('R'), u = run('U'), c = run('C');
+  check('paid with {R}: Hill Giant (red) is chosen and its 3 damage is prevented (1 life paid)', r.lost === 1, r);
+  check('paid with {U}: no red source shares it, the 3 damage is dealt', u.lost === 4, u);
+  check('paid with colorless mana: nothing is prevented', c.lost === 4, c);
+  check('no gaps', r.skips.length === 0, r.skips);
+});
+console.log("Pygmy Hippo: unblocked, defending player taps each land for mana and loses it; Hippo deals no combat damage; {C} for each at the next main phase");
+row('Pygmy Hippo', () => {
+  const H = mk({ me: ['Island', 'Pygmy Hippo'], op: ['Island', 'Island', 'Island'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op');
+  const ph = H.put('me:Pygmy Hippo'); ph.summoningSick = false; ph.enteredTurn = -1;
+  for (let i = 0; i < 3; i++) H.put('op:Island'); H.settle();
+  const l0 = go.you.life; let pool2 = null, tapped = null;
+  H.turn('me', { main1: () => {}, attack: [['me:Pygmy Hippo', 'op']], main2: () => { pool2 = g.you.pool.slice(); tapped = go.bf.filter(o => o.def.name === 'Island' && o.tapped).length; } }, { op: { blocks: {} } });
+  check('the defending player\'s three Islands were tapped for mana', tapped === 3, [tapped, H.log(/Hippo|taps|mana/i, 8)]);
+  check('Pygmy Hippo assigned no combat damage', go.you.life === l0, [l0, go.you.life]);
+  check('at the next main phase I add {C}{C}{C}', !!pool2 && pool2.filter(u => u === 'C').length === 3, [pool2, H.log(/add/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Torrent of Lava: X damage to each creature without flying; while it is on the stack each creature may tap to prevent 1 of it");
+row('Torrent of Lava', () => {
+  const H = mk({ me: ['Island', 'Torrent of Lava'], op: ['Island', 'Hill Giant', 'Gray Ogre', 'Wind Drake'], op2: [] }, { ai: true, cards });
+  const go = H.G('op');
+  const hg = H.put('op:Hill Giant'), gr = H.put('op:Gray Ogre'), wd = H.put('op:Wind Drake');
+  for (const o of [hg, gr, wd]) { o.summoningSick = false; o.enteredTurn = -1; }
+  H.settle();
+  let dmg = null;
+  H.turn('me', { main1: () => { H.cast('me:Torrent of Lava', { x: 3, pool: ['R', 'R', 'C', 'C', 'C'] }); dmg = { hg: hg.damage || 0, tapped: hg.tapped }; } }, {});
+  check('Hill Giant (3/3) taps and is dealt 2: it survives', hg.zone === 'battlefield' && dmg && dmg.hg === 2 && dmg.tapped, [hg.zone, dmg, H.log(/Torrent|taps|prevent|Giant/i, 8)]);
+  check('Gray Ogre (2/2) dies: one prevented would not save it', gr.zone === 'graveyard', [gr.zone]);
+  check('Wind Drake (flying) is not dealt damage', wd.zone === 'battlefield', [wd.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Search the City: playing a card named as one it exiled returns that card to hand; with none left, sacrifice it and take an extra turn");
+row('Search the City', () => {
+  const H = mk({ me: ['Island', 'Search the City', 'Mountain', 'Mountain', 'Gray Ogre', 'Gray Ogre', 'Mountain', 'Mountain', 'Mountain'], op: ['Island'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const st = H.put('me:Search the City'); H.settle();
+  const etbX = g.you.exile.filter(o => o.exiledWith === st);
+  check('as it entered it exiled the top five cards of my library', etbX.length === 5, etbX.map(o => o.def.name));
+  for (const o of etbX) { o.exiledWith = null; g.move(o, 'library'); }
+  const pick = n => g.you.library.find(o => o.def.name === n) || g.you.hand.find(o => o.def.name === n);
+  const xm = pick('Mountain'); g.move(xm, 'exile'); xm.exiledWith = st;
+  const xo = pick('Gray Ogre'); g.move(xo, 'exile'); xo.exiledWith = st;
+  const hm = pick('Mountain'); if (hm.zone !== 'hand') g.move(hm, 'hand');
+  const ho = pick('Gray Ogre'); if (ho.zone !== 'hand') g.move(ho, 'hand');
+  H.settle();
+  const t0 = g.you.extraTurns || 0;
+  H.turn('me', { main1: () => {
+    g.playLand(hm); H.settle();
+  } }, {});
+  check('playing a Mountain put the exiled Mountain into my hand', xm.zone === 'hand' && st.zone === 'battlefield', [xm.zone, st.zone, H.log(/Search|exiled|hand/i, 6)]);
+  H.turn('me', { main1: () => { H.cast('me:Gray Ogre', { pool: ['R', 'C', 'C'] }); H.settle(); } }, {});
+  check('casting Gray Ogre returned the last exiled card, then Search the City was sacrificed', xo.zone !== 'exile' && st.zone === 'graveyard', [xo.zone, st.zone, H.log(/Search|sacrific|extra/i, 8)]);
+  check('and I take an extra turn', (g.you.extraTurns || 0) === t0 + 1 || H.log(/extra turn/i, 4).length > 0, [g.you.extraTurns, H.log(/extra turn/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Skophos Maze-Warden: when a creature becomes the target of my Labyrinth of Skophos's ability, Maze-Warden may fight it; {1}: +1/-1");
+row('Skophos Maze-Warden', () => {
+  const H = mk({ me: ['Island', 'Skophos Maze-Warden', 'Labyrinth of Skophos'], op: ['Island', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op');
+  const mw = H.put('me:Skophos Maze-Warden'); mw.summoningSick = false; mw.enteredTurn = -1;
+  const lab = H.put('me:Labyrinth of Skophos'); lab.summoningSick = false;
+  const og = H.put('op:Gray Ogre'); H.settle();
+  og.attacking = true;
+  H.activate('me:Labyrinth of Skophos', 0, { aim: og, pool: ['C', 'C', 'C', 'C'], keepTurn: true });
+  check('Maze-Warden fought the targeted Gray Ogre (Ogre died)', !go.bf.includes(og), [go.bf.map(o => o.def.name), H.log(/fight|Maze|Ogre/i, 8)]);
+  check('Maze-Warden survived with 2 damage', g.bf.includes(mw) && mw.damage === 2, [mw.damage]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Skophos Maze-Warden pump', () => {
+  const H = mk({ me: ['Island', 'Skophos Maze-Warden'], op: ['Island'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const mw = H.put('me:Skophos Maze-Warden'); mw.summoningSick = false; H.settle();
+  const pt0 = H.pt('me:Skophos Maze-Warden');
+  H.activate('me:Skophos Maze-Warden', 0, { pool: ['C'], keepTurn: true });
+  const pt1 = H.pt('me:Skophos Maze-Warden');
+  check('{1}: +1/-1 (3/4 -> 4/3)', pt0 === '3/4' && pt1 === '4/3', [pt0, pt1]);
+});
+console.log("Noble Banneret: no draft, so no names were noted: the +1/+1 and lifelink never apply");
+row('Noble Banneret', () => {
+  const H = mk({ me: ['Island', 'Noble Banneret', 'Gray Ogre'], op: ['Island'], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const nb = H.put('me:Noble Banneret'); H.put('me:Gray Ogre'); H.settle();
+  check('Noble Banneret stays at its printed 3/3, Gray Ogre at 2/2', H.pt('me:Noble Banneret') === '3/3' && H.pt('me:Gray Ogre') === '2/2', [H.pt('me:Noble Banneret')]);
+  check('Noble Banneret has no lifelink', !g.chars(nb).keywords.has('lifelink'), H.kws('me:Noble Banneret'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Hedge Whisperer: {3}{G}, {T}, collect evidence 4: target land I control becomes a 5/5 green Plant Boar creature with haste while Whisperer stays tapped");
+row('Hedge Whisperer', () => {
+  const H = mk({ me: ['Island', 'Hedge Whisperer', 'Forest', 'Hill Giant'], op: ['Island'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), r = {};
+  const hw = H.put('me:Hedge Whisperer'); hw.summoningSick = false; hw.enteredTurn = -1;
+  const fo = H.put('me:Forest'); H.put('me:Hill Giant', 'graveyard'); H.settle();
+  H.turn('me', { main1: () => {
+    r.a = H.activate('me:Hedge Whisperer', 0, { aim: fo, pool: ['G', 'C', 'C', 'C'] });
+    r.pt = H.pt('me:Forest'); r.cr = g.isCreature(fo); r.land = g.isLandObj(fo); r.haste = g.chars(fo).keywords.has('haste');
+    r.gy = g.you.graveyard.length;
+    hw.tapped = false; g.dirty && g.dirty(); r.after = g.isCreature(fo);
+  } });
+  check('the Forest is a 5/5 creature land with haste; Hill Giant was exiled as evidence', r.a && r.pt === '5/5' && r.cr && r.land && r.haste && r.gy === 0, r);
+  check('once Hedge Whisperer untaps, the Forest is no creature', r.after === false, r);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Raiding Party: sacrifice an Orc: each player taps white creatures to keep two Plains apiece; every other Plains is destroyed. White spells and white sources can't target it");
+row('Raiding Party', () => {
+  const H = mk({ me: ['Island', 'Raiding Party', 'Orcish Bowmasters', 'Plains'], op: ['Island', 'Savannah Lions', 'Plains', 'Plains', 'Plains', 'Plains', 'Plains'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), go = H.G('op'), r = {};
+  H.put('me:Raiding Party'); const ob = H.put('me:Orcish Bowmasters'); const mp = H.put('me:Plains');
+  const sl = H.put('op:Savannah Lions'); for (let i = 0; i < 5; i++) H.put('op:Plains'); H.settle();
+  const orcs0 = g.bf.filter(o => [...(o.def.subtypes || [])].includes('Orc')).length;
+  r.a = H.activate('me:Raiding Party', 0, { keepTurn: true });
+  r.orc = orcs0 - g.bf.filter(o => [...(o.def.subtypes || [])].includes('Orc')).length; r.mine = g.bf.includes(mp); r.opPlains = go.bf.filter(o => o.def.name === 'Plains').length; r.lions = sl.tapped;
+  check('one Orc (the Orc Army token) was sacrificed; op tapped Savannah Lions and kept two Plains, three destroyed; my lone Plains (no white creature) destroyed', r.a && r.orc === 1 && r.lions && r.opPlains === 2 && !r.mine, [r, H.log(/taps|destroy|chooses/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

@@ -91,6 +91,7 @@ function readFrom(s) {
   if (s === 'source an opponent controls' || s === 'source your opponents control' || s === "source you don't control") return { ctl: 'opp' };   // (e3 Channel Harm: "you don't control")
   if (/^source of the colou?r of your choice$/.test(s)) return { colourNow: true };   // T326 (Prismatic Strands): a colour chosen as it resolves (effects.js sh.colour)
   if (s === 'source of your choice') return { chosen: true };
+  if (s === 'source of your choice that shares a color with the mana spent on this activation cost') return { chosen: true, spentShare: true };   // e3 (Protective Sphere): effects.js ctx.actColours
   if (s === 'source with the chosen name') return { chosenName: true };
   if (s === 'creature of the chosen type') return { types: ['creature'], chosenType: true };   // t326 (Circle of Solace): the creature type its permanent chose (prevent.js fromFits)   // e3 (Gideon's Intervention): the name its permanent chose (prevent.js fromFits)
   if (s === 'source of your choice of the chosen color') return { chosen: true, chosenColour: true };
@@ -580,6 +581,7 @@ function read(e, a, def) {
   // an effect of a spell or of an ability that resolves is for the turn only when its words say so
   // (the duration the data also filed as the effect's condition is this reading's: "for as long as this Saga remains on the battlefield")
   if (rd.dur === 'src_bf' && e.condition && /^for as long as (?:this [a-z]+|~) remains on the battlefield\.?$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;
+  if (rd.from && rd.from.spentShare && e.condition && /^by a source of your choice that shares a colou?r with the mana spent on this activation cost\.?$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;   // e3 (Protective Sphere): the data's copy of the source words
   if (rd.cond === 'host_not_ench' && e.condition && /^otherwise\b/i.test(String(e.condition.text || '').trim())) rd.condRead = true;   // c5 (Armament of Nyx)
   if (rd.cond === 'artcre_attacking' && e.condition && /^as long as an artifact creature you control is attacking\.?$/i.test(String(e.condition.text || '').trim())) rd.condRead = true;   // e2 (Sanwell, Avenger Ace)
   if (rd.form === 'shield' && rd.dur !== 'turn' && rd.dur !== 'next' && rd.dur !== 'src_bf' && !rd.pool && !rd.once) { rd.unread = (pick && pick.x) || own; rd.form = 'unread'; }

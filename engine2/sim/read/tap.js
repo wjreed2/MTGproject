@@ -37,6 +37,14 @@ function read(e, a, def, cl) {
   if (e.rdBy === 'gain_control') { e.rd = { key, own, form: 'by', by: 'gain_control' }; return e.rd; }   // c5c34c (Rohgahh of Kher Keep: read/gain_control.js named_tapped)
   if (e.rdBy === 'damage') { e.rd = { key, own, form: 'by', by: 'damage' }; return e.rd; }   // trip3 (Master of the Wild Hunt): the pack's damage taps them (read/damage.js pack_hunt)
   if (e.rd && (e.rd.key === key || (e.rd.form && (!own ? e.rd.form !== 'unread' : e.rd.own === own)))) return e.rd;
+  // e3 (Pygmy Hippo): "you may have defending player activate a mana ability of each land they control and lose all unspent mana": each
+  // of that player's untapped lands tapped for its mana, then their pool emptied (effects.js tap 'drain_lands': ctx.manaLostWay for the
+  // {C} added at the next main phase; the restriction after it is "if you do")
+  if (own === 'you may have defending player activate a mana ability of each land they control and lose all unspent mana' && lc(a && a.text).includes('you may have defending player activate a mana ability of each land they control and lose all unspent mana. if you do, this creature assigns no combat damage this turn and at the beginning of your next main phase this turn, you add an amount of {c} equal to the amount of mana that player lost this way')) { e.rd = { key, own, form: 'drain_lands', may: true }; return e.rd; }
+  // e3 (Raiding Party): "Each player may tap any number of untapped white creatures they control. For each creature tapped this way,
+  // that player chooses up to two Plains. Then destroy all Plains that weren't chosen this way by any player.": each player taps white
+  // creatures to keep two Plains apiece (effects.js tap 'tap_keep': ctx.keptWay); the choice is this one's, the destroy reads ctx.keptWay
+  if (own === 'each player may tap any number of untapped white creatures they control' && lc(a && a.text).includes("each player may tap any number of untapped white creatures they control. for each creature tapped this way, that player chooses up to two plains. then destroy all plains that weren't chosen this way by any player")) { e.rd = { key, own, form: 'tap_keep', colour: 'W', per: 2, sub: 'plains' }; return e.rd; }
   if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {
     walkAbility(a, def);
     if (e.rd && e.rd.key === key) return e.rd;

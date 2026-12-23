@@ -853,6 +853,7 @@ function onResolution(e, at, ot, a) {
   if (/^if you do, (?:this creature|it|~) assigns no combat damage this turn\.?$/i.test(t) && /\byou may have it deal damage equal to its power to target creature\. if you do, this creature assigns no combat damage this turn\b/i.test(String(at || ''))) return { form: 'no_combat_dmg', ifDid: true };
   // c5 (Laccolith Rig: "Whenever enchanted creature becomes blocked, you may have it deal damage equal to its power to target creature.
   // If you do, the first creature assigns no combat damage this turn."): "the first creature" is the Aura's creature (effects.js rd.host)
+  if (/^if you do, this creature assigns no combat damage this turn$/i.test(t.trim().replace(/\.$/, '')) && lc(at || '').includes("lose all unspent mana. if you do, this creature assigns no combat damage this turn and at the beginning of your next main phase this turn, you add an amount of {c} equal to the amount of mana that player lost this way")) return { form: 'no_combat_dmg', ifDid: true };   // e3 (Pygmy Hippo)
   if (/^the first creature assigns no combat damage this turn\.?$/i.test(t) && /^whenever enchanted creature becomes blocked, you may have it deal damage equal to its power to target creature\./i.test(String(at || '').trim())) return { form: 'no_combat_dmg', host: true };
   if (/^(?:then )?each creature you control is no longer goaded\.?$/i.test(t)) return { form: 'ungoad' };   // Serene Sleuth (effects.js)
   // T97: "This creature assigns no combat damage this combat" (Master of Cruelties; 510.1, ends with the combat phase, 511.3):
@@ -2279,8 +2280,10 @@ function tgtCard(r, def) {
   // "Shroud" / "Hexproof from white" filed as a restriction: the keyword's own part (P38b).
   if (/^shroud$/.test(t)) return kws.has('shroud') ? { form: 'by', by: 'keyword' } : { unread: r.text };
   if (/^hexproof from [a-z]+$/.test(t)) return require('./keyword').hexFrom(def).length ? { form: 'by', by: 'keyword' } : { unread: r.text };
-  if (!new RegExp('^' + SUBJ + ' ').test(t)) return { unread: r.text };
-  let body = t.replace(new RegExp('^' + SUBJ + ' '), ''), when = null;
+  // e3 (Raiding Party: "This enchantment can't be the target of white spells or abilities from white sources."): a noncreature self too
+  const SUBJ_T = '(?:' + SUBJ.slice(3, -1) + '|this (?:enchantment|artifact|land|permanent))';
+  if (!new RegExp('^' + SUBJ_T + ' ').test(t)) return { unread: r.text };
+  let body = t.replace(new RegExp('^' + SUBJ_T + ' '), ''), when = null;
   if ((m = /^(.+) unless (.+)$/.exec(body))) {
     if (/^it attacked or blocked this turn$/.test(m[2])) when = { on: false, fought: true }; else return { unread: r.text };
     body = m[1];

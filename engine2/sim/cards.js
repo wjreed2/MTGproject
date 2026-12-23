@@ -718,6 +718,13 @@ function buildDef(entry) {
     // (exile): the additional cost's copy, dropped (added as the additional cost, Game#castable ard.pay 'behold', if the data has none)
     { const BR = /^as an additional cost to cast this spell, behold an? [a-z]+(?: and exile it)?\.?$/i, bs = def.abilities.filter(a => a && a.kind === 'static' && BR.test(String(a.text || '').trim()));
       if (bs.length) { if (!def.additional.some(ac => ac && /\bbehold\b/i.test(String(ac.text || '')))) def.additional = def.additional.concat(bs.map(a => ({ kind: 'other', n: null, text: a.text }))); def.abilities = def.abilities.filter(a => !bs.includes(a)); } }
+    // e3 (Torrent of Lava): "As long as ~ is on the stack, each creature has "{T}: Prevent the next 1 damage that would be dealt to this
+    // creature by ~ this turn."": each creature's controller may tap it while the spell waits (def.stackShield; effects.js damage asks
+    // them as it resolves, the shields made before its damage, which is the same as activating in response)
+    { const nm = String(def.name || ''), esc = nm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const SS = new RegExp('^as long as ' + esc.toLowerCase() + ' is on the stack, each creature has ["\u201c]\\{t\\}: prevent the next 1 damage that would be dealt to this creature by ' + esc.toLowerCase() + ' this turn\\.["\u201d]\\.?$');
+      const ss = nm ? def.abilities.filter(a => a && a.kind === 'static' && SS.test(String(a.text || '').trim().toLowerCase())) : [];
+      if (ss.length && !def.isPermanent) { def.abilities = def.abilities.filter(a => !ss.includes(a)); def.stackShield = 1; } }
     // e3 (Volrath's Curse): "That creature's controller may sacrifice a permanent of their choice for that player to ignore this effect until
     // end of turn.": an option of the enchanted creature's controller, not an effect (def.curseIgnore; Game#curseIgnoreStep makes the
     // choice, Game#continuous drops the Aura's restrictions that turn)
