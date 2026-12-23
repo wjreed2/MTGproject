@@ -145,6 +145,9 @@ const LOCKS = [
   // loyalty abilities in Game#loyaltyOptions): "Activated abilities cost {2} more to activate unless they're mana abilities"
   // (Suppression Field: every player), Tithe Taker's "[during your turn,] … abilities your opponents activate cost {1} more …"
   [/(?:^|\n)(?:(during your turn), spells your opponents cast cost \{\d+\} more to cast and )?(activated abilities|abilities your opponents activate) cost \{(\d+)\} more to activate unless they'?re mana abilities\.?(?:$|\n)/i, m => ({ kind: 'act_tax', n: +m[3], nonmana: true, onTurn: m[1] ? 'lock' : undefined, all: /^activated/i.test(m[2]) || undefined })],
+  // e3 (Brutal Suppression): "Activated abilities of nontoken Rebels cost an additional "Sacrifice a land" to activate.": a cost
+  // added to each such ability, every player's (602.2b, 601.2f; Table#actSacLand, checked in Game#activatable, paid in Game#activate)
+  [/(?:^|\n)activated abilities of nontoken ([a-z]+?)s cost an additional ["“]sacrifice a land["”] to activate\.?(?:$|\n)/i, m => ({ kind: 'act_sac_land', sub: m[1].toLowerCase(), nontoken: true, all: true })],
   // c5 (Eidolon of Obstruction): "Loyalty abilities of planeswalkers your opponents control cost {1} more to activate.": the act_tax on
   // loyalty abilities only (Table#actTax l.loyaltyOnly; Game#loyaltyOptions pays it)
   [/(?:^|\n)loyalty abilities of planeswalkers your opponents control cost \{(\d+)\} more to activate\.?(?:$|\n)/i, m => ({ kind: 'act_tax', n: +m[1], loyaltyOnly: true })],
@@ -381,6 +384,8 @@ const LOCKS = [
   // their mana costs can't be cast". Table#cantCastWhy. A word the spec cannot read gives no lock.
   [/(?:^|\n|\. )(you|your opponents|players|each opponent|enchanted creature'?s controller) can'?t cast ((?:[a-z]+ )*?)spells\.(?:$|\n| )/i, m => castSpec(m[2], { who: m[1] })],
   [/(?:^|\n|\. )((?:[a-z]+ )*?)spells with mana value (\d+) or greater can'?t be cast\.(?:$|\n| )/i, m => castSpec(m[1], { who: 'players', mvGe: +m[2] })],
+  // e3e415 (Brisela, Voice of Nightmares): "Your opponents can't cast spells with mana value 3 or less." (X as chosen: Game#castable mvFloor)
+  [/(?:^|\n|\. )(you|your opponents|players|each opponent) can'?t cast ((?:[a-z]+ )*?)spells with mana value (\d+) or less\.(?:$|\n| )/i, m => castSpec(m[2], { who: m[1], mvLe: +m[3] })],
   // c5c34c (Aether Storm): "Creature spells can't be cast.": every player (Table#cantCastWhy)
   [/(?:^|\n|\. )((?:[a-z]+ )*?)spells can'?t be cast\.(?:$|\n| )/i, m => castSpec(m[1], { who: 'players' })],
   [/(?:^|\n|\. )((?:[a-z]+ )*?)spells with \{x\} in their mana costs can'?t be cast\.(?:$|\n| )/i, m => (l => l && Object.assign(l, { kind: 'no_cast_xcost' }))(castSpec(m[1], { who: 'players', xCost: true }))],
@@ -400,6 +405,7 @@ function castSpec(words, o) {
   }
   const who = lc(o.who), l = { kind: 'no_cast_spec', colors, types };
   if (o.mvGe) l.mvGe = o.mvGe; if (o.xCost) l.xCost = true;
+  if (o.mvLe != null) l.mvLe = o.mvLe;
   if (who === 'you') l.you = true; else if (who === 'players') l.all = true; else if (/^enchanted/.test(who)) l.enchCtl = true;
   return l;
 }
@@ -850,6 +856,7 @@ function onResolution(e, at, ot, a) {
   if (/^if you do, (?:this creature|it|~) assigns no combat damage this turn\.?$/i.test(t) && /\byou may have it deal damage equal to its power to target creature\. if you do, this creature assigns no combat damage this turn\b/i.test(String(at || ''))) return { form: 'no_combat_dmg', ifDid: true };
   // c5 (Laccolith Rig: "Whenever enchanted creature becomes blocked, you may have it deal damage equal to its power to target creature.
   // If you do, the first creature assigns no combat damage this turn."): "the first creature" is the Aura's creature (effects.js rd.host)
+  if (/^if you do, this creature assigns no combat damage this turn$/i.test(t.trim().replace(/\.$/, '')) && lc(at || '').includes("lose all unspent mana. if you do, this creature assigns no combat damage this turn and at the beginning of your next main phase this turn, you add an amount of {c} equal to the amount of mana that player lost this way")) return { form: 'no_combat_dmg', ifDid: true };   // e3 (Pygmy Hippo)
   if (/^the first creature assigns no combat damage this turn\.?$/i.test(t) && /^whenever enchanted creature becomes blocked, you may have it deal damage equal to its power to target creature\./i.test(String(at || '').trim())) return { form: 'no_combat_dmg', host: true };
   if (/^(?:then )?each creature you control is no longer goaded\.?$/i.test(t)) return { form: 'ungoad' };   // Serene Sleuth (effects.js)
   // T97: "This creature assigns no combat damage this combat" (Master of Cruelties; 510.1, ends with the combat phase, 511.3):
@@ -925,7 +932,14 @@ function onResolution(e, at, ot, a) {
   if (k === 'cant_attack' && /can'?t attack you/i.test(ot || t)) return { form: 'vow', maybe: true };   // only with a vow counter's condition (runtime)
   if (/^(you may |then |and )?goad (target|each|all|up to|that|it\b|them\b)/i.test(t)) return { form: 'goad' };
   if ((m = /^(players|your opponents|each opponent) can'?t cast ([a-z]+)(?: or ([a-z]+))? spells until the end of your next turn\.?$/i.exec(t))) return { form: 'cast_ban_next', types: [m[2], m[3]].filter(Boolean).map(lc), opps: !/^players/i.test(m[1]) };
+  // e3e415 (North Star): "For one spell this turn, you may spend mana as though it were mana of any type to pay that spell's mana cost." (effects.js
+  // restriction 'any_type_one': Game#anyTypeOne, the next spell this turn; its additional costs are still paid normally)
+  if (/^for one spell this turn, you may spend mana as though it were mana of any type to pay that spell'?s mana cost\.?$/i.test(t)) return { form: 'any_type_one' };
   if (extraLandN(t)) return { form: 'extra_land', n: extraLandN(t) };
+  // e3 (Runesword): "If the creature deals damage to a creature this turn, the creature dealt damage can't be regenerated this turn. If
+  // a creature dealt damage by the targeted creature would die this turn, exile that creature instead.": a mark on the target for the
+  // turn (effects.js 'rune_mark'; Game#noteDamage: what it hurts can't be regenerated and is exiled if it would die this turn)
+  if (/^if the creature deals damage to a creature this turn, the creature dealt damage can'?t be regenerated this turn\.?$/i.test(t.trim()) && /\bif a creature dealt damage by the targeted creature would die this turn, exile that creature instead\b/i.test(at || '')) return { form: 'rune_mark', condRead: true };
   if (NO_REGEN.test(t)) return { form: 'no_regen' };
   if (NO_REGEN_TURN.test(t)) return { form: 'no_regen_turn' };
   if (/^you may have it become no longer suspected\.?$/i.test(t)) return { form: 'unsuspect_may' };   // c5 (Deadly Complication): the creature the step before acted on; the controller may (effects.js)
@@ -2269,8 +2283,10 @@ function tgtCard(r, def) {
   // "Shroud" / "Hexproof from white" filed as a restriction: the keyword's own part (P38b).
   if (/^shroud$/.test(t)) return kws.has('shroud') ? { form: 'by', by: 'keyword' } : { unread: r.text };
   if (/^hexproof from [a-z]+$/.test(t)) return require('./keyword').hexFrom(def).length ? { form: 'by', by: 'keyword' } : { unread: r.text };
-  if (!new RegExp('^' + SUBJ + ' ').test(t)) return { unread: r.text };
-  let body = t.replace(new RegExp('^' + SUBJ + ' '), ''), when = null;
+  // e3 (Raiding Party: "This enchantment can't be the target of white spells or abilities from white sources."): a noncreature self too
+  const SUBJ_T = '(?:' + SUBJ.slice(3, -1) + '|this (?:enchantment|artifact|land|permanent))';
+  if (!new RegExp('^' + SUBJ_T + ' ').test(t)) return { unread: r.text };
+  let body = t.replace(new RegExp('^' + SUBJ_T + ' '), ''), when = null;
   if ((m = /^(.+) unless (.+)$/.exec(body))) {
     if (/^it attacked or blocked this turn$/.test(m[2])) when = { on: false, fought: true }; else return { unread: r.text };
     body = m[1];

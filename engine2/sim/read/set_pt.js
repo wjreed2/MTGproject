@@ -44,6 +44,8 @@ function early(e, a, def) {
   const PUMP = require('./pump');
   if (PUMP.doubling && PUMP.doubling(e)) { put(e, { form: 'by', by: 'pump', _t: t }); return true; }
   const own = lc(e.text || ''), whole = lc(a.text || '');
+  // e3e415 (Wood Elemental, Dracoplasm): the size from what was sacrificed as it entered (read/sacrifice_forced.js entersSacAny; Game#_entered)
+  if (require('./sacrifice_forced').entersSacAny(def) && (/\bpower and toughness are each equal to the number of forests sacrificed as it entered\b/.test(whole) || /\bpower becomes the total power of those creatures and its toughness becomes their total toughness\b/.test(whole))) { put(e, { form: 'by', by: 'enters_sac_any', _t: t }); return true; }
   // c5c34c (Warden of the Wall): "During turns other than yours, this artifact is a 2/3 Gargoyle artifact creature with flying.":
   // filter.js yourTurnCreature (Game#isCreature, Game#chars P/T, filter.js subtypes)
   if (/^during turns other than yours, this artifact is an? \d+\/\d+ [a-z]+ artifact creature with flying\.?$/.test(whole.trim()) && def && require('../filter').yourTurnCreature(def)) { put(e, { form: 'by', by: 'your_turn_creature', _t: t }); return true; }

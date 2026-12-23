@@ -676,13 +676,13 @@
   },
   {
    "card": "Binding Geist // Spectral Binding",
-   "text": "disturb face not read (never cast with disturb): an Aura that weakens the creature it enchants",
-   "variation": "unread disturb wording (a tail: words:keyword:disturb, never verified)",
+   "text": "Disturb {1}{U}: an Aura that weakens the creature it enchants (e3e415: the back face is read now)",
+   "variation": "disturb read (the Aura weakens what it enchants: scripts/sim-part-trip3-test.js plays it)",
    "steps": [
     {
      "expect": {
-      "unread": "kw:Binding Geist // Spectral Binding:disturb:unread",
-      "the lock keeps it out": "part:Binding Geist // Spectral Binding:disturb:has"
+      "read": "kw:Binding Geist // Spectral Binding:disturb:read",
+      "not words:keyword": "part:Binding Geist // Spectral Binding:disturb:not"
      }
     }
    ]

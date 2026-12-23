@@ -46,7 +46,7 @@ function preventsCombat(T, sg, src, vg, victim) {
   // a shield that prevents all of it and is not used up (prevent.js: a fog, Fog Bank, Dolmen Gate, a creature's own turn shield)
   if (PV.full(sg, src, victim ? { obj: victim } : { pl: vg }, true)) return true;
   if (!victim || T.unpreventable(sg, true, src)) return false;            // Questing Beast, Sunspine Lynx: can't be prevented
-  return protectedFrom(vg, victim, src);
+  return protectedFrom(vg, victim, src, { damage: true });
 }
 /** (kept for callers: turn shields by colour are prevent.js shields now) */
 function colourShield() { return false; }
@@ -60,7 +60,7 @@ function colourNow(src) {
 function protectedFrom(g, obj, from, opts) {
   const texts = protTexts(g, obj, opts);
   if (!texts.length || !from || !from.def) return false;
-  const fc = colourNow(from);
+  const fc = opts && opts.damage ? PV.dmgColoursOf(from) : colourNow(from);   // e3 (Ghostly Flame): a damage source's colours
   for (const t of texts) {
     const re = /protection from ([^.\n]+)/ig; let m;
     while ((m = re.exec(t))) if (m[1].toLowerCase().split(/,?\s*(?:and\s+)?from\s+/).some(q => q && protHits(g, q.trim(), from, fc, obj))) return true;
@@ -402,7 +402,7 @@ class Table {
     const fake = { actingOpp: this.active === og ? state : null, rng: this.rng };
     // An AI seat's own decision (pilot.payUnless: what it loses against the mana's best other use); else the silent policy.
     // trip3 (Thrull Wizard, read/counter_spell.js rd.unless.orPip): "{B} or {3}": the one coloured mana when it can be paid, else the generic
-    const pipPlan = info && info.orPip ? planPayment({ generic: 0, pips: [info.orPip] }, og.you.pool, og.sourcesFor(null)) : null, nOwe = pipPlan ? 1 : n, says = pipPlan ? info.orPip : String(n);
+    const pipPlan = info && info.orPip ? planPayment({ generic: 0, pips: [info.orPip] }, og.you.pool, og.sourcesFor(null)) : null, nOwe = pipPlan ? 1 : n, says = pipPlan ? info.orPip : info && info.cost && info.says ? info.says : String(n);   // (e3e415 Heroism: info.cost, a coloured cost)
     // c5c34c (Ayesha Tanaka, read/counter_spell.js rd.unless.pip): "unless … pays {W}": that one coloured mana, or nothing paid
     if (info && info.pip) { const pp = planPayment({ generic: 0, pips: [info.pip] }, og.you.pool, og.sourcesFor(null)); if (!pp) { viewer.note(`    ${og.name} cannot pay {${info.pip}}`); return false; }
       const ok = og.pilot.payUnless ? og.pilot.payUnless(og, 1, Object.assign({ who: 'opp' }, info)) : undefined; const yes1 = ok !== undefined ? ok : this.policy.payTax(fake, state, 1, info);
@@ -414,7 +414,7 @@ class Table {
     const life = (info && info.life) || 0;   // c5 (Mundungu: "pays {1} and 1 life"): both or neither (119.4: only with that much life)
     if (life && (og.you.life < life || (og.lifeFrozen && og.lifeFrozen()))) { viewer.note(`    ${og.name} cannot pay ${life} life`); return false; }
     if (!yes) { viewer.note(`    ${og.name} does not pay {${says}}${life ? ' and ' + life + ' life' : ''}`); return false; }
-    const plan = pipPlan || planPayment({ generic: n, pips: [] }, og.you.pool, og.sourcesFor(null));
+    const plan = pipPlan || planPayment(info && info.cost ? info.cost : { generic: n, pips: [] }, og.you.pool, og.sourcesFor(null));
     if (!plan) { viewer.note(`    ${og.name} cannot pay {${n}}`); return false; }
     og.pay(plan); og.you.pool = plan.poolAfter;
     if (life) og.loseLife(life, { pay: true });
@@ -604,6 +604,8 @@ class Table {
     return null;
   }
   /** T93: the highest mana value seat `g` may cast `obj` with under a mana-value lock (Lavinia: lands that player controls), or Infinity. */
+  /** e3e415 (Brisela): the lowest mana value seat `g` may cast an X spell `obj` with under a "mana value N or less" lock (N + 1), or 0. */
+  mvFloor(g, obj) { let fl = 0; for (const { l } of this.locksOn(g)) if (l.kind === 'no_cast_spec' && l.mvLe != null && typesOk(obj.def, l.types) && (!l.colors.length || l.colors.every(c => (obj.def.colors || []).includes(c)))) fl = Math.max(fl, l.mvLe + 1); return fl; }
   mvCap(g, obj) { let cap = Infinity; for (const { l } of this.locksOn(g)) { if (l.kind === 'mv_lands' && typesOk(obj.def, l.types)) cap = Math.min(cap, g.bf.filter(x => x.def && x.def.isLand).length); if (l.kind === 'no_cast_spec' && l.mvGe && typesOk(obj.def, l.types) && (!l.colors.length || l.colors.every(c => (obj.def.colors || []).includes(c)))) cap = Math.min(cap, l.mvGe - 1); } return cap; }
   /** Is seat `g` barred from casting this right now? (Grand Abolisher, Teferi, Void Winnower, Rule of Law, a split second spell.) */
   cantCast(g, obj) { return !!this.cantCastWhy(g, obj); }
@@ -632,7 +634,7 @@ class Table {
       if (l.kind === 'no_cast_named' && o.chosenName && d.name === o.chosenName) return `${o.def.name}: spells named ${o.chosenName} can't be cast`;   // P48
       if (l.kind === 'no_cast_chosen_type' && o.chosenCardType && d.types.has(o.chosenCardType)) return `${o.def.name}: ${o.chosenCardType} spells can't be cast`;   // P48b
       if (l.kind === 'no_cast_xcost' && typesOk(d, l.types) && (!l.colors.length || l.colors.every(c => (d.colors || []).includes(c))) && d.cost && d.cost.x) return `${o.def.name}: ${l.types.join(' ')}${l.types.length ? ' ' : ''}spells with {X} in their mana costs can't be cast`;   // T129 (Gaddock Teeg)
-      if (l.kind === 'no_cast_spec' && typesOk(d, l.types) && (!l.colors.length || l.colors.every(c => (d.colors || []).includes(c))) && (l.mvGe ? (d.mv || 0) >= l.mvGe : l.xCost ? !!(d.cost && d.cost.x) : true)) return `${o.def.name}: ${[l.colors.map(c => ({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[c]).join(' '), l.types.join(' ')].filter(Boolean).join(' ')}${l.colors.length || l.types.length ? ' ' : ''}spells${l.mvGe ? ' with mana value ' + l.mvGe + ' or greater' : l.xCost ? ' with {X} in their mana costs' : ''} can't be cast`;   // T129
+      if (l.kind === 'no_cast_spec' && typesOk(d, l.types) && (!l.colors.length || l.colors.every(c => (d.colors || []).includes(c))) && (l.mvLe != null ? !(d.cost && d.cost.x) && (d.mv || 0) <= l.mvLe : l.mvGe ? (d.mv || 0) >= l.mvGe : l.xCost ? !!(d.cost && d.cost.x) : true)) return `${o.def.name}: ${[l.colors.map(c => ({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[c]).join(' '), l.types.join(' ')].filter(Boolean).join(' ')}${l.colors.length || l.types.length ? ' ' : ''}spells${l.mvGe ? ' with mana value ' + l.mvGe + ' or greater' : l.xCost ? ' with {X} in their mana costs' : ''} can't be cast`;   // T129
       if (l.kind === 'no_cast_exiled_name' && this.games.some(h => h.you.exile.some(c => (c.exiledWith === o || o.imprinted === c) && c.def && c.def.name === d.name))) return `${o.def.name}: spells with the same name as a card exiled with it can't be cast`;   // T129
       if (l.kind === 'max_one' && typesOk(d, l.types) && g.castsThisTurn(x => typesOk(x, l.types)) >= (l.n || 1)) return `${o.def.name}: you can't cast more than ${l.n === 2 ? 'two' : 'one'} ${l.types.length ? l.types.join(' ').replace(/^non/, 'non') + ' ' : ''}spell${(l.n || 1) > 1 ? 's' : ''} each turn`;
     }
@@ -780,6 +782,14 @@ class Table {
       if (l.colour) { const h = (obj && obj.home) || g, c = obj && h.chars ? h.chars(obj) : null; if (!obj || !((c && c.colors) || obj.def.colors || []).includes(l.colour) || (l.ofType !== 'permanent' && !(l.ofType === 'creature' ? h.isCreature(obj) : ((c && c.types) || obj.def.types).has(l.ofType)))) continue; }   // c5 (Gloom)
       n += l.n; }
     return n;
+  }
+  /** e3 (Brutal Suppression, read/restriction.js act_sac_land): whether seat `g` must also sacrifice a land to activate an ability
+   *  of `obj` (a nontoken permanent of the named subtype). */
+  actSacLand(g, a, obj) {
+    if (!a || !obj || obj.isToken) return false;
+    const h = obj.home || g, c = h.chars ? h.chars(obj) : null, subs = [...((c && c.subtypes) || obj.def.subtypes || [])].map(x => String(x).toLowerCase());
+    for (const { l } of this.locksOn(g)) if (l.kind === 'act_sac_land' && subs.includes(l.sub)) return true;
+    return false;
   }
   /** T57: the coloured symbols spell taxes add ("White spells you cast cost {W} more to cast", the Leeches). */
   spellTaxPips(g, obj) {

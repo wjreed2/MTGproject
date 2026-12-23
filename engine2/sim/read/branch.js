@@ -126,6 +126,9 @@ const READ = [
   // c5c34c (Escaped Shapeshifter: "... a creature with protection from that color not named ~", the color of "protection from any color"):
   // one with protection from some color (the grant gives each such color: game.js grantStatic protMirrorOpp)
   [/^as long as an opponent controls a creature with protection from that colou?r( not named [a-z0-9' ,-]+)$/, m => ({ k: 'opp_control', clause: 'a creature with protection from a color' + m[1] })],
+  // e3 (Noble Banneret: "As long as you control one or more creatures with a name you noted for cards named ~"): the sim drafts
+  // nothing, so nothing was noted (read/draft.js): never true (filter.js 'draft_noted')
+  [/^(?:as long as|if|while) .*\b(?:you noted for cards named|noted as you drafted cards named|chosen as you drafted cards named)\b/, () => ({ k: 'draft_noted' })],
   // c5c34c (Jared Carthalion −6): "if that card was all
   // colors" (the card the step before returned); (Modify Memory) "if you control neither creature" (its two targets, after the exchange);
   // (Auntie Ool) "if you don't control it" (the creature the counters were put on: the trigger's object)
@@ -490,7 +493,11 @@ const READ = [
   [/^([a-z]+) (?:was |is )?chosen$/, m => ({ k: 'named_mode', mode: m[1] })],   // POOLA: a Siege's "Sultai chosen" (the data's condition on its mode's record)
   [/^if (this spell'?s|its) madness cost was paid$/, () => ({ k: 'paid', what: 'madness' })],
   [/^if (?:you paid the offspring cost|it was cast with its offspring cost paid)$/, () => ({ k: 'paid', what: 'offspring' })],
-  [/^if (?:this spell'?s additional cost was paid|evidence was collected|this spell was cast using teamwork)$/, () => ({ k: 'paid', what: 'additional' })],
+  // e3e415 (Mindblaze): the library revealed just before (effects.js reveal 'library_all': ctx.revealedLib), the chosen name and number
+  [/^if that library contains exactly the chosen number of cards with the chosen name$/, () => ({ k: 'lib_named_n' })],
+  // e3e415 (Case of the Burning Masks): "if three or more sources you controlled dealt damage this turn" (Game#noteDealt srcDealt)
+  [/^if (two|three|four|five|\d+) or more sources you controlled dealt damage this turn$/, m => ({ k: 'srcs_dealt', n: ({ two: 2, three: 3, four: 4, five: 5 })[m[1]] || +m[1] })],
+  [/^if (?:this spell'?s additional cost was paid|evidence was collected|this spell was cast using teamwork|it'?s cast using teamwork)$/, () => ({ k: 'paid', what: 'additional' })],   // (e3e415 Quantum Reduction: "if it's cast using teamwork")
   [/^unless this spell was cast using teamwork$/, () => ({ k: 'paid', what: 'additional', neg: true })],   // c5c34c (Timeline Inquiry: teamwork, obj.addPaid)
   [/^unless (?:her|his|its|this spell'?s) additional cost was paid$/, () => ({ k: 'paid', what: 'additional', neg: true })],   // T326 (Katara, Seeking Revenge: the permanent's spell, obj.addPaid)   // T246: an optional additional cost (Game#cast obj.addPaid; waterbend's own path in effects.js runList)
   [/^pay ((?:\{[^}]+\})+)\. if you don'?t$/, m => readText("if you don't pay " + m[1])],   // T326 Intervention Pact: a pact's upkeep line with its payment first (as Pact of Negation's "If you don't pay {3}{U}{U}")
@@ -622,6 +629,8 @@ const READ = [
   // t326 (Arachnus Web: "At the beginning of the end step, if enchanted creature's power is 4 or greater, destroy this Aura."): the
   // permanent this Aura / Equipment is attached to (filter.js pt who 'attached')
   [/^(?:if|as long as) (?:enchanted|equipped) creature'?s (power|toughness) is (\w+) or (greater|less)$/, m => (num(m[2]) == null ? null : { k: 'pt', who: 'attached', stat: m[1], cmp: m[3] === 'greater' ? '>=' : '<=', n: num(m[2]) })],
+  // e3e415 (Jett Reno, Problem Solver: "unless her power is 4 or greater" / "If her power is 4 or greater, instead"): the card's own, by its pronoun
+  [/^(if|unless) (?:her|his) (power|toughness) is (\w+) or (greater|less)(?:, instead)?$/, m => { const n = num(m[3]); if (n == null) return null; const up = m[4] === 'greater'; return m[1] === 'if' ? { k: 'pt', who: 'this', stat: m[2], cmp: up ? '>=' : '<=', n } : { k: 'pt', who: 'this', stat: m[2], cmp: up ? '<=' : '>=', n: up ? n - 1 : n + 1 }; }],
   [/^(?:if|as long as) (its|this creature'?s|that creature'?s) (power|toughness) is (\w+) or (greater|less)$/, m => (num(m[3]) == null ? null : { k: 'pt', who: m[1] === 'its' ? 'its' : /^this/.test(m[1]) ? 'this' : 'that', stat: m[2], cmp: m[4] === 'greater' ? '>=' : '<=', n: num(m[3]) })],
   // T326: "As long as Kianne's power is even" (Kianne, Corrupted Memory): this creature, by its name or "this creature's"
   [/^(?:if|as long as) (this creature|[a-z][a-z'-]*(?: [a-z][a-z'-]*)?)'s (power|toughness) is (even|odd)$/, (m, t, raw) => ((m[1] !== 'this creature' && (/^(it|that|this|a|an|each|target|another)\b/.test(m[1]) || !nameWord(m[1].split(' ')[0], raw))) ? null : { k: 'pt', who: 'this', stat: m[2], parity: m[3] })],
@@ -993,6 +1002,7 @@ const READ = [
   [/^if two cards that share a card type are discarded this way$/, () => ({ k: 'discarded', shareType: 2 })],
   // e3 (All Good Things...): "If all cards exiled with this Saga share a card type": the cards this permanent exiled (obj.exiledWith)
   [/^if all cards exiled with (?:this saga|this enchantment|this permanent|~) share a card type$/, () => ({ k: 'xw_share' })],
+  [/^(?:then )?if there are no cards exiled with (?:this saga|this enchantment|this permanent|this artifact|~)$/, () => ({ k: 'xw_none' })],   // e3 (Search the City): filter.js
   // T128: "If that creature was green or white" (Gloomlance), "If that creature was blue or black" (Gloomwidow's Feast): the
   // colour of the creature the effect before it was about, as it last existed (filter.js evalRd 'is'). WORDS 10 held these as
   // read while its evaluator compared the words with subtypes / card types only (false for a colour: a silent wrong answer)
@@ -2402,6 +2412,13 @@ function parse(def) {
       // grant's own record (read/grant_keyword.js sacLate, Game#noteFlashCast / sacLateFlash) plays it
       if (e.op === 'branch' && !e.rdBy && e.condition && /^if you cast it any time a sorcery couldn.?t have been cast$/i.test(String(e.condition.text || '').trim()) && Array.isArray(e.sub) && e.sub.length === 1 && e.sub[0] && e.sub[0].op === 'sacrifice_forced' && /at the beginning of the next cleanup step$/i.test(String(e.sub[0].text || '').trim()) && effs.some(x => x && x.op === 'grant_keyword' && /\bas though it had flash\b/i.test(String(x.text || '')))) {
         try { Object.defineProperty(e, 'rdBy', { value: 'grant_keyword', enumerable: false, configurable: true, writable: true }); } catch (_) {}
+        continue;
+      }
+      // e3e415 (Ogre Geargrabber): "When you lose control of that Equipment, unattach it." filed as a branch around the unattach: the
+      // control change's own (read/gain_control.js LOSE_UNATTACH, unattachOnLose)
+      if (e.op === 'branch' && !e.rdBy && e.condition && /^when you lose control of that equipment$/i.test(String(e.condition.text || '').trim()) && Array.isArray(e.sub) && e.sub.length === 1 && e.sub[0] && e.sub[0].op === 'attach' && /^unattach it\.?$/i.test(String(e.sub[0].text || '').trim())
+        && effs.some(x => x && x.op === 'gain_control') && require('./gain_control').LOSE_UNATTACH.test(String((def && def.text) || '').toLowerCase().trim())) {
+        try { Object.defineProperty(e, 'rdBy', { value: 'gain_control', enumerable: false, configurable: true, writable: true }); Object.defineProperty(e.sub[0], 'rdBy', { value: 'gain_control', enumerable: false, configurable: true, writable: true }); } catch (_) {}
         continue;
       }
       if (e.op === 'branch' && !e.rdRemain && e.condition && /^at the beginning of the next end step, if any of those cards remain exiled$/i.test(String(e.condition.text || '').trim()) && Array.isArray(e.sub) && e.sub.length && REMAIN_MOVE.test(String(e.sub[0].text || '').trim())

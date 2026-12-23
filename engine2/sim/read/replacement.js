@@ -365,6 +365,8 @@ function one(rec, def) {
   if (/^if an opponent would face a villainous choice, they face that choice an additional time$/.test(t) && effs.length && effs.every(x => x && x.op === 'extra_trigger')) return { form: 'by', by: 'extra_trigger', cls: { kind: 'villain_extra' } };
   // "You draw cards from the bottom of your library rather than the top" (River Song): read/draw.js rd.bottom, Game#draw
   if (/^you draw cards from the bottom of your library rather than the top$/.test(t) && effs.length && effs.every(x => x && x.op === 'draw')) return { form: 'by', by: 'draw', cls: { kind: 'read_elsewhere' } };
+  // e3e415 (Retriever Phoenix): "As long as this card is in your graveyard, if you would learn, you may instead return this card to the battlefield": learn's own (effects.js rummage, read/reanimate.js learnRep)
+  if (/^as long as this card is in your graveyard, if you would learn, you may instead return this card to the battlefield$/.test(t) && (a.effects || []).some(x => x && x.op === 'reanimate')) return { form: 'by', by: 'learn', cls: { kind: 'read_elsewhere' } };
   if (/^if you would flip a coin, instead flip two coins and ignore one$/.test(t) && def && def.coinThumb) return { form: 'by', by: 'flip_coin', cls: { kind: 'read_elsewhere' } };
   if (/^(?:[a-z' -]+ — )?the first time you flip one or more coins each turn, those coins come up heads and you win those flips$/.test(t) && def && def.coinFirstHeads) return { form: 'by', by: 'flip_coin', cls: { kind: 'read_elsewhere' } };   // e2 (Edgar, King of Figaro)
   if (/^if (?:a player|an opponent) would begin an extra turn, that player skips that turn instead$/.test(t) && def && (def.skipStatic || []).some(r => r.step === 'extra_turn' && r.who === (/^if a player/.test(t) ? 'all' : r.who))) return { form: 'by', by: 'skip_step', cls: { kind: 'read_elsewhere' } };
@@ -535,6 +537,8 @@ function one(rec, def) {
   if (require('./sacrifice_forced').SAC_ANY.test(t.replace(/^as ~ enters\b/, 'as ~ enters')) && effs.length === 2 && effs[0].op === 'sacrifice_forced' && effs[1].op === 'put_counter') return { form: 'enters_sac_any', simple: true, cls: { kind: 'read_elsewhere' } };
   // e3 (Overlaid Terrain): "As this enchantment enters, sacrifice all lands you control" (read/sacrifice_forced.js reads the sacrifice)
   if (/^as ~ enters, sacrifice all (?:lands|creatures|artifacts|enchantments) you control$/.test(t) && effs.length === 1 && effs[0].op === 'sacrifice_forced') return { form: 'enters_sac_all', simple: true, cls: { kind: 'read_elsewhere' } };
+  // e3e415 (Wood Elemental, Dracoplasm): "As ~ enters, sacrifice any number of untapped Forests / creatures" (Game#_entered entersSacAny; read/sacrifice_forced.js)
+  if (/^as ~ enters, sacrifice any number of (?:untapped forests|creatures)\b/.test(t) && effs.length >= 1 && effs.every(e => e.op === 'sacrifice_forced' || e.op === 'set_pt')) return { form: 'enters_sac_any', cls: { kind: 'read_elsewhere' } };
   // c5c34c (Arsenal Thresher): "As this creature enters, you may reveal any number of other artifact cards from your hand.": the reveal the
   // enters-with beside it makes (read/put_counter.js revealHand)
   if (/^as ~ enters, you may reveal any number of other artifact cards from your hand\.?$/.test(t) && effs.length === 1 && effs[0].op === 'reveal') return { form: 'enters_reveal_hand', simple: true, cls: { kind: 'read_elsewhere' } };

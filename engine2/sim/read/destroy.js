@@ -157,6 +157,12 @@ function read(e, a, def, cl) {
 function classify(e, rd, w0, at, def, a, own) {
   let w = w0;
   const f = (e.target && e.target.object) || {}, who = (e.target && e.target.who) || null;
+  // e3e415 (Giant Albatross): "for each creature that dealt damage to this creature this turn, destroy that creature unless its controller
+  // pays 2 life. A creature destroyed this way can't be regenerated.": each creature the dead source was dealt damage by this turn
+  // (Game hurtBy, as filter.js "that dealt damage to it this turn"), each spared if its controller pays the life (effects.js removal
+  // 'dealt_dead', unlessLife)
+  { const dm = /^(?:if you do, )?for each creature that dealt damage to this creature this turn, destroy that creature unless its controller pays (\d+) life$/.exec(w);
+    if (dm) { rd.form = 'dealt_dead'; rd.unlessLife = +dm[1]; rd.condRead = true; rd.noRegen = /\ba creature destroyed this way can'?t be regenerated\b/.test(lc(at || '')); return rd; } }
   // T326: "Destroy all lands or all creatures. Creatures destroyed this way can't be regenerated." (Catastrophe) filed as two
   // modes, each "all" of one type: the mode is the half of the sentence that names its type; the rider is the creatures' mode's
   { const om = /^destroy all ([a-z]+)s or all ([a-z]+)s\. ([a-z]+)s destroyed this way can'?t be regenerated\.?$/.exec(lc(String((a && a.text) || '')).trim());
@@ -586,6 +592,21 @@ function classify(e, rd, w0, at, def, a, own) {
   // creature at end of combat." (Corrosive Ooze): the other creature of the block pair (block-events.js evt.other), its Equipment
   // as the delayed trigger resolves (603.7; effects.js later 'other_equipment')
   if (/^destroy all equipment attached to that creature at end of combat$/.test(w) && f.all && (f.sub || []).some(x => /^equipment$/i.test(x)) && a && a.trigger && /^(?:block|becomes_blocked)$/.test(a.trigger.event)) return set('later', { when: 'combat', of: 'other_equipment' });
+  // e3 (Raiding Party): "Then destroy all Plains that weren't chosen this way by any player.": the Plains no player kept (read/tap.js
+  // 'tap_keep' -> ctx.keptWay; effects.js destroy 'unkept')
+  if (/^(?:then )?destroy all plains that weren't chosen this way by any player$/.test(w) && lc(a && a.text).includes("each player may tap any number of untapped white creatures they control. for each creature tapped this way, that player chooses up to two plains. then destroy all plains that weren't chosen this way by any player")) return set('unkept', { sub: 'plains', targets: false });
+  // e3 (Gauntlets of Chaos): "If those permanents are exchanged this way, destroy all Auras attached to them.": the Auras on the pair
+  // the exchange before it swapped (effects.js ctx.exchangedPair; nothing when it did not happen)
+  if (/^destroy all auras attached to them$/.test(w) && /^if those permanents are exchanged this way$/i.test(String((e.condition && e.condition.text) || '').trim().replace(/[.,]$/, ''))) return set('exchanged_auras', { condRead: true, targets: false });
+  // e3 (Infinite Authority): "Whenever enchanted creature blocks or becomes blocked by a creature with toughness 3 or less, destroy
+  // the other creature at end of combat. At the beginning of the next end step, if that creature was destroyed this way, put a +1/+1
+  // counter on the first creature.": the other creature of the block pair, later (603.7; effects.js later 'other'); the counter is
+  // this reading's (rd.counterFirst: a second delayed trigger made only if it was destroyed; read/put_counter.js form 'by')
+  if (/^destroy the other creature at end of combat$/.test(w) && a && a.trigger && /^(?:block|becomes_blocked)$/.test(a.trigger.event)) {
+    const L = a.effects || [], nx = L[L.indexOf(e) + 1];
+    const cf = !!(nx && nx.op === 'put_counter' && /^at the beginning of the next end step, if that creature was destroyed this way$/i.test(String((nx.condition && nx.condition.text) || '').trim().replace(/[.,]$/, '')));
+    return set('later', { when: 'combat', of: 'other', targets: false, condRead: true, counterFirst: cf ? { kind: String(nx.counter_kind || '+1/+1').toLowerCase(), n: 1 } : null });
+  }
   // T326: "When this creature dies, destroy all permanents at the beginning of the next end step." (Bearer of the Heavens): a
   // delayed trigger (603.7) that destroys every permanent on the battlefield as it resolves (effects.js later 'all')
   if (/^destroy all permanents at the beginning of the next end step$/.test(w) && f.all && !(f.types || []).length && !f.controller && !f.text) return set('later', { when: 'end', of: 'all' });

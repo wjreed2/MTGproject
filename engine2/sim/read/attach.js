@@ -48,7 +48,9 @@ function readWords(s, def, a) {
     const ct = (a.effects || []).find(x => x && x.op === 'change_type');
     // (T326 Dominating Licid: its change filed as transform_flip, the "you may pay {U} to end this effect" in the attach's own words)
     if (!ct && (a.effects || []).some(x => x && x.op === 'transform_flip') && require('./change_type').licidEnd(a) && /^attach it to target creature(?:\. you may pay (?:\{[0-9wubrgc]\})+ to end this effect)?$/.test(s)) return { form: 'licid' };
-    return ct && (require('./change_type').read(ct, a, def) || {}).form === 'licid' && /^attach it to target creature$/.test(s) ? { form: 'licid' } : null;
+    // (e3e415 Transmogrifying Licid: the end cost in the attach's words too, the one change_type read)
+    { const cr = ct && (require('./change_type').read(ct, a, def) || {}); const m = /^attach it to target creature(?:\. you may pay ((?:\{[0-9wubrgc]\})+) to end this effect)?$/.exec(s);
+      return cr && cr.form === 'licid' && m && (!m[1] || lc(cr.endCost || '') === m[1]) ? { form: 'licid' } : null; }
   }
   // the Aura's own enchant line
   // e3 (Next of Kin): "return this card to the battlefield attached to that creature at the beginning of the next end step", filed as
