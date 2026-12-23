@@ -51,6 +51,10 @@ function early(e, a, def) {
   // T326 (Serene Master): "Whenever this creature blocks, exchange its power and the power of target creature it's blocking until end
   // of combat.": each gets the other's power as it resolves, a base power (613.4b) until end of combat (effects.js exchangePower)
   if (/^exchange its power and the power of target creature it'?s blocking until end of combat\.?$/.test(own.trim()) && a.kind === 'triggered' && a.trigger && a.trigger.event === 'block') { put(e, { form: 'exchange_power', with: 'blocked_target', dur: 'combat', _t: t }); return true; }
+  // e3e415 (Chariot of the Sun): "{2}, {T}: Until end of turn, target creature you control gains flying and has base toughness 1.": that one
+  // side on the grant's target (scope 'it'), until end of turn (613.4b)
+  { const bm = /^has base (power|toughness) (\d+)$/.exec(own.trim());
+    if (bm && /^[^:]*: until end of turn, target creature you control gains [a-z ]+ and has base (?:power|toughness) \d+\.?$/.test(whole.trim()) && (a.effects || []).some(x => x && x !== e && x.op === 'grant_keyword' && x.target && x.target.n_targets === 1)) { put(e, { form: 'shape', scope: { k: 'it' }, dur: { k: 'eot' }, sp: { pt: bm[1] === 'power' ? { p: +bm[2], t: null } : { p: null, t: +bm[2] }, harm: false, quoted: null }, _t: t }); return true; } }
   // c5c34c (Vincent's Limit Break): a tier "Galian Beast — {0} — 3/2." of "target creature you control … has the chosen base power and
   // toughness" until end of turn: that size on the head's target (scope 'it': the grant's aimed creature), until end of turn (613.4b)
   { const tm = /^(?:•\s*)?[^—–{}]+?\s*[—–]\s*(?:\{[^}]+\})+\s*[—–]\s*(\d+)\/(\d+)\.?$/.exec(own.trim());

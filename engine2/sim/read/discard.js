@@ -436,6 +436,8 @@ function classify(e, rd, w0, at, def, a) {
   { const vm = /^all ([a-z]+ )?cards with mana value equal to (?:the|that|the chosen) number$/.exec(rest);
     if (vm && /^choose a number\. /.test(at)) { const f = vm[1] ? cardKind(vm[1].trim()) : {}; if (f == null) return unread(w); return set('all_kind', { who, f: Object.assign({}, f, { chosenMv: true }) }); } }
   if (/^all cards with that spell'?s mana value$/.test(rest) && a && a.trigger && a.trigger.event === 'cast_spell') return set('all_kind', { who, f: { evtMv: true } });
+  // e3e415 (Hint of Insanity): "discards all nonland cards with the same name as another card in their hand": rd.dupName (effects.js discardNow)
+  if ((m = /^all ([a-z ,-]+?) cards with the same name as another card in their hand$/.exec(rest))) { const f = cardKind(m[1]); if (f == null) return unread(w); return set('all_kind', { who, f, dupName: true }); }
   if ((m = /^all ([a-z ,-]+?) cards?(?: in (?:their|your) hand)?$/.exec(rest))) {
     const f = cardKind(m[1]); if (f == null || !Object.keys(f).length) return unread(w);
     return set('all_kind', { who, f });

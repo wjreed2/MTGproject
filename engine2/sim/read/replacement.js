@@ -532,6 +532,9 @@ function one(rec, def) {
     // P22b: kicker's "it enters with N +1/+1 counters on it and with haste" (Pouncing Wurm, Faerie Squadron): the keyword
     // granted as it enters, under the same read condition as the counters (read/grant_keyword.js plain form)
     || (e.op === 'grant_keyword' && selfTgt(e) && e.condition && RB.isRead(e.condition) && effs.some(x => x.op === 'put_counter' && x.condition && x.condition.text === e.condition.text))
+    // e3 (Anavolver: "If this creature was kicked with its {B} kicker, it enters with a +1/+1 counter on it and with "Pay 3 life:
+    // Regenerate this creature.""): the quoted ability gained as it enters, under the counters' read condition (read/grant_ability.js)
+    || (e.op === 'grant_ability' && selfTgt(e) && e.condition && RB.isRead(e.condition) && effs.some(x => x.op === 'put_counter' && x.condition && x.condition.text === e.condition.text) && /\bit enters with [^"]* and with "/.test(t) && (() => { const r = require('./grant_ability').read(e, a, null); return !!r && !r.unread; })())
     // T55: "If this creature was kicked, it enters with two +1/+1 counters and a trample counter on it and with haste"
     // (Voidpouncer) filed as one branch around the counters and the keyword
     || (e.op === 'branch' && e.condition && RB.isRead(e.condition) && (e.sub || []).some(x => x && x.op === 'put_counter') && e.sub.every(x => x && ((x.op === 'put_counter' && RPC.read(x, a, null, 'replacement').form === 'enters_with') || (x.op === 'grant_keyword' && selfTgt(x) && /^~ enters with\b|\bit enters with\b/.test(t)))))))
@@ -539,6 +542,11 @@ function one(rec, def) {
   // T55: "~ enters with your choice of a trample counter or a menace counter on it" (Ferocious Tigorilla), "… your choice of two
   // different counters on it from among menace, deathtouch, and lifelink" (Grimdancer): a modal of single counters on itself,
   // chosen by its controller as it enters (614.12; the modal op asks the person). Not "escapes with" (only when escaped).
+  // e3e415 (Tizerus Charger): "~ escapes with your choice of a +1/+1 counter or a flying counter on it": the same modal, only when it escaped
+  // (702.138c; Game#move: obj.escaped)
+  if (effs.length === 1 && effs[0].op === 'modal' && /^(?:~|this creature) escapes with your choice of an? [a-z+/0-9 ]+? counter or an? [a-z+/0-9 ]+? counter on it\.?$/.test(t.trim())
+    && effs[0].modes && Array.isArray(effs[0].modes.options) && effs[0].modes.options.length === 2 && effs[0].modes.options.every(o => { const L = [].concat(o); return L.length === 1 && L[0] && L[0].op === 'put_counter' && L[0].counter_kind && (!L[0].n || (L[0].n.kind === 'fixed' && L[0].n.value === 1)) && selfTgt(L[0]); }))
+    return { form: 'enters_with', simple: true, escaped: true, cls: { kind: 'read_elsewhere' } };
   if (effs.length === 1 && effs[0].op === 'modal' && /^~ enters with your choice of (?:an? [a-z+/0-9 ]+?(?:, an? [a-z+/0-9 ]+?)*,? or an? [a-z+/0-9 ]+? counter|an? [+/0-9]+, [a-z ]+, or [a-z ]+ counter|two different counters on it from among [a-z ,]+)\b/.test(t)
     && effs[0].modes && Array.isArray(effs[0].modes.options) && effs[0].modes.options.length >= 2 && effs[0].modes.options.every(o => { const L = [].concat(o); return L.length === 1 && L[0] && L[0].op === 'put_counter' && L[0].counter_kind && (!L[0].n || (L[0].n.kind === 'fixed' && L[0].n.value === 1)) && selfTgt(L[0]); }))
     return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };

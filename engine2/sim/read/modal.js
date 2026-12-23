@@ -195,6 +195,10 @@ function readChoice(e, words) {
   if (opts.length === 2 && /\bput an? [a-z+\/0-9-]+ counter on [a-z ]+ or remove (?:one|an? [a-z+\/0-9-]+ counter) from it\b/.test(w)) return { form: 'choice' };
   if (opts.length === 2 && /\bput an? (?:[+\-0-9\/]+|loyalty) counter or an? (?:[+\-0-9\/]+|loyalty) counter on\b/.test(w)) return { form: 'choice' };   // (T185: "a +1/+1 counter or a loyalty counter on it", Elspeth Conquers Death)
   if (opts.length === 2 && /\bcreate an? [a-z]+ token or an? [a-z]+ token\b/.test(w)) return { form: 'choice' };
+  // e3e415 (Flowstone Sculpture): "Put a +1/+1 counter on this creature or this creature gains flying, first strike, or trample.": one of
+  // the four, chosen as it resolves (each its own put_counter / grant_keyword)
+  { const km = /^[^:]*: put a \+1\/\+1 counter on this creature or this creature gains ([a-z ]+(?:, [a-z ]+)*),? or ([a-z ]+)\.?$/.exec(w);
+    if (km && opts.length === km[1].split(/, /).length + 2 && [].concat(opts[0]).length === 1 && [].concat(opts[0])[0].op === 'put_counter' && opts.slice(1).every(o => [].concat(o).length === 1 && [].concat(o)[0] && [].concat(o)[0].op === 'grant_keyword')) return { form: 'choice' }; }
   // T326: "then put two cards from your hand both on top of your library or both on the bottom of your library" (Dream Cache)
   if (opts.length === 2 && /\bput (?:two|three|\d+) cards from your hand both on top of your library or both on the bottom of your library\b/.test(w) && opts.every(o => [].concat(o).length === 1 && [].concat(o)[0] && [].concat(o)[0].op === 'tuck')) return { form: 'choice' };
   if (opts.length === 2 && /^(?:destroy|exile) all [a-z ]+ or all [a-z ]+\./.test(w)) return { form: 'choice' };

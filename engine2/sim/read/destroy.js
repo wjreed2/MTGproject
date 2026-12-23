@@ -542,10 +542,12 @@ function classify(e, rd, w0, at, def, a, own) {
   if (/^destroy that wall at end of combat$/.test(w) && a && a.trigger && a.trigger.event === 'becomes_blocked' && (f.sub || []).some(x => /^wall$/i.test(x))) return set('later', { when: 'combat', of: 'other', targets: false });
   { const bz = /^at the beginning of the next end step, destroy that creature if it attacked this turn$/.exec(w);
     if (bz && /\btarget creature\b/.test(at)) return set('later', { when: 'end', of: 'target', ifAttacked: true, condRead: true }); }
-  { const m = /^(?:you may )?destroy (it|that creature|that permanent|them|those creatures|this creature|this artifact|the other creature)(?: at (end of combat|the beginning of the next end step))?$/.exec(w);
+  { const m = /^(?:you may )?destroy (it|that creature|that permanent|them|those creatures|this creature|this artifact|the other creature|it and this creature)(?: at (end of combat|the beginning of the next end step))?$/.exec(w);
     const c = /^(?:at )?(end of combat|the beginning of the next end step)$/.exec(cond);
     if (m && (m[2] || c)) {
       if (m[1] === 'them' || m[1] === 'those creatures') return unread(w);
+      // e3e415 (Goblin Sappers): "Destroy it and this creature at end of combat": the ability's target and its source (effects.js later)
+      if (m[1] === 'it and this creature') { if (!/\btarget\b/.test(at.slice(0, Math.max(0, at.indexOf(w.slice(0, 12)))))) return unread(w); return set('later', { when: /combat/.test(m[2] || c[1]) ? 'combat' : 'end', of: 'target_self', condRead: !!c }); }
       // P13b: "destroy this creature / this artifact at end of combat / at the beginning of the next end step" (Arrogant
       // Bloodlord, Crazed Armodon, Rocket Launcher): the source; "destroy the other creature at end of combat" (Venom): the
       // other creature of the block pair (block-events.js evt.other). A later "destroyed this way" (Infinite Authority) is not read.
