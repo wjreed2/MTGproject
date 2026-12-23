@@ -166,6 +166,11 @@ function counterTax(g, e, ctx) {
   const rd = RD_CS.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def), u = rd && rd.unless;
   if (!u) return null;
   if (u.act) return { n: 0, act: u };   // T151: a discard / exile instead of mana (Game#oppActs)
+  if (u.mana === 'gy_name') {   // e3e415 (Cephalid Shrine): cards in all graveyards with the countered spell's name, counted as it resolves
+    const it = (ctx.picked && ctx.picked.get(e) && ctx.picked.get(e)[0]) || (g.table && csEventItem(g.table, ctx));
+    const nm = it && it.kind === 'spell' && it.obj ? String(it.obj.def.name) : null;
+    return { n: nm ? (g.table ? g.table.games : [g]).reduce((k, h) => k + h.you.graveyard.filter(o => o.def.name === nm).length, 0) : 0 };
+  }
   if (u.mana === 'mv') {   // T143: the countered spell's mana value (X included); an ability has none (0)
     const it = (ctx.picked && ctx.picked.get(e) && ctx.picked.get(e)[0]) || (g.table && csEventItem(g.table, ctx));
     return { n: it && it.kind === 'spell' && it.obj ? (it.obj.def.mv || 0) + (it.obj.castX || 0) : 0 };
@@ -2781,7 +2786,7 @@ function discardNow(g, e, ctx, rd) {
     }
     let picks = [];
     if (rd.form === 'hand') picks = hand;
-    else if (rd.form === 'all_kind') picks = hand.filter(fitsF(rd.f));
+    else if (rd.form === 'all_kind') picks = hand.filter(fitsF(rd.f)).filter(o => !rd.dupName || hand.some(x => x !== o && x.def.name === o.def.name));   // (e3e415 Hint of Insanity: rd.dupName)
     else if (rd.form === 'it') { const it = (ctx.last || []).concat(ctx.evt && ctx.evt.obj ? [ctx.evt.obj] : []).find(o => o && o.zone === 'hand' && hand.includes(o)); picks = it ? [it] : []; }
     else if (rd.form === 'rest') {
       const keep = rd.keep === 'x' ? Math.max(0, xNow || 0) : rd.keep === 'fewest' ? fewest : rd.keep;
@@ -3000,6 +3005,8 @@ function millOp(g, e, ctx) {
         picks = picks.filter(x => looked.includes(x)).slice(0, n);
         for (const x of best) if (picks.length < n && !picks.includes(x)) picks.push(x);
         g.note(`    ${o.name} chooses ${picks.map(x => x.def.name).join(', ') || 'nothing'}`);
+      } else if (rd.chooser === 'you' && h !== g) {   // e3e415 (Balshan Beguiler): you pick from another player's cards: the AI sends the card worth most to them
+        picks = g.isHuman ? (g.pilot.chooseCards(g, looked, n, null, `Choose ${n === 1 ? 'the card' : n + ' cards'} to put into ${h.name}'s graveyard`) || []) : (g.pilot.ai || g.pilot).chooseCards(h, looked, looked.length, 'hand').slice(0, n);
       } else picks = n && h.pilot.chooseCards ? h.pilot.chooseCards(h, looked, n, 'graveyard', 'Choose ' + n + ' to put into the graveyard') || [] : looked.slice(0, n);
       picks = [...new Set(picks)].filter(o => looked.includes(o)).slice(0, n);
       for (const o of looked) if (picks.length < n && !picks.includes(o)) picks.push(o);
@@ -3488,6 +3495,7 @@ const OPS = {
       if (rd.of === 'made') objs = (ctx.last || []).filter(o => o && o.zone === 'battlefield');
       else if (rd.of === 'target') { const v = [...((ctx.picked && ctx.picked.values()) || [])].filter(x => Array.isArray(x) && x.some(o => o && o.zone === 'battlefield')).pop(); objs = (v || []).filter(o => o && o.zone === 'battlefield'); }
       else if (rd.of === 'self') objs = ctx.src && ctx.src.zone === 'battlefield' ? [ctx.src] : [];
+      else if (rd.of === 'target_self') { const v = [...((ctx.picked && ctx.picked.values()) || [])].filter(x => Array.isArray(x) && x.some(o => o && o.zone === 'battlefield')).pop(); objs = (v || []).concat(ctx.src ? [ctx.src] : []).filter((o, i, A) => o && o.zone === 'battlefield' && A.indexOf(o) === i); }   // e3e415 (Goblin Sappers)
       else if (rd.of === 'other') { const o = ctx.evt && (ctx.evt.other || ctx.evt.obj); objs = o && o.zone === 'battlefield' ? [o] : []; }
       else if (ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield') objs = [ctx.evt.obj];
       if (!objs.length) { g.note('    nothing to destroy later: it has left the battlefield'); return false; }
@@ -3551,6 +3559,9 @@ const OPS = {
       if (!pick) return false;
       g.note(`    returns ${pick.def.name} to its owner's hand`); g.move(pick, 'hand'); return true;
     }
+    // e3e415 (Hanabi Blast: "Return Hanabi Blast to its owner's hand, then discard a card at random"): with an effect after it, the card is
+    // in its owner's hand for that effect (rd.now; 608.2c), unless it must be exiled as it leaves the stack (flashback, escape)
+    if (rd.form === 'self_spell' && rd.now && !ctx.announcing && ctx.spell && ctx.src && ctx.src.zone === 'stack' && !ctx.src.isCopy && ctx.resInfo && ctx.resInfo.mode !== 'flashback' && ctx.resInfo.mode !== 'escape' && !ctx.resInfo.exileAfter && !ctx.selfExile) { g.note(`    ${ctx.src.def.name} returns to its owner's hand`); g.move(ctx.src, 'hand'); return true; }
     if (rd.form === 'self_spell') { if (ctx.announcing) return false; if (ctx.spell && ctx.src && ctx.src.zone === 'stack') { ctx.selfHand = true; return true; } return false; }   // T326 (Research the Deep): Game#resolve
     // T326 (read/bounce.js eachKeeps, Consuming Tide): each player, in turn order, keeps one of their own of the kind, their own
     // choice (pilot.chooseSpared asked of that player); "not chosen this way" (filter.js) spares those (src.sparedNow)
@@ -14716,7 +14727,8 @@ function restrictOnce(g, e, ctx, rd) {
       if (ctx.announcing) return false;
       // T291: "its controller's next two untap steps" (rd.steps): o.frozen holds how many untap steps are left (Game#untapStep)
       const steps = rd.steps || 1;
-      for (const o of hit) { if (lasting) o.untapLock = { src: ctx.src, while: (g.table || g)._curWhile || null }; else o.frozen = steps > 1 || typeof o.frozen === 'number' ? Math.max(steps, o.frozen === true ? 1 : +o.frozen || 0) : true; (o.home || g).dirty(); }   // (P33b: "for as long as ~ remains tapped")
+      for (const o of hit) { if (lasting && rd.whileCtr) o.untapLock = { src: ctx.src || o, while: () => ((o.counters || {})[rd.whileCtr] || 0) > 0 };   // e3e415 (Dread Wight)
+        else if (lasting) o.untapLock = { src: ctx.src, while: (g.table || g)._curWhile || null }; else o.frozen = steps > 1 || typeof o.frozen === 'number' ? Math.max(steps, o.frozen === true ? 1 : +o.frozen || 0) : true; (o.home || g).dirty(); }   // (P33b: "for as long as ~ remains tapped")
       if (hit.length) g.note(`    ${hit.length > 1 ? hit.length + ' permanents' : hit[0].def.name} won't untap${lasting ? ' while ' + cardName(ctx) + ' stays' : steps > 1 ? ' during the next ' + steps + ' untap steps' : ' during the next untap step'}`);
       return hit.length > 0;
     }

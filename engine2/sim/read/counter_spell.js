@@ -149,6 +149,7 @@ function unlessOf(w, rd) {
   // <amount>" (Spell Rupture) and "{1} for each <noun>" (Oppressive Will, Ixidor's Will, Rites of Refusal): the
   // amount read/amount.js counts, on the counter's controller's side ("this way" = the steps before it in the ability)
   else if (/^\{x\}, where x is (?:its|that spell'?s) mana value$/.test(u)) rd.unless = { mana: 'mv', per: null };
+  else if (/^\{x\}, where x is the number of cards in all graveyards with the same name as (?:the|that) spell$/.test(u)) rd.unless = { mana: 'gy_name', per: null };   // e3e415 (Cephalid Shrine): effects.js counterTax
   else if ((mm = /^\{x\}, where x is (.+)$/.exec(u)) && !/\b(?:its|it|that spell|the spell|that player|they|their)\b/.test(mm[1]) && amountOk(mm[1])) rd.unless = { mana: 0, per: null, q: amt(mm[1]), qk: 1 };
   // (not a colour-word noun or "revealed this way": filter.js quantity has no count for those words and gives null = 0)
   // (trip3, Spell Syphon: "{1} for each blue permanent you control" is counted: read/amount.js permanents of that colour)

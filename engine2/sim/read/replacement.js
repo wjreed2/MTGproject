@@ -539,6 +539,11 @@ function one(rec, def) {
   // T55: "~ enters with your choice of a trample counter or a menace counter on it" (Ferocious Tigorilla), "… your choice of two
   // different counters on it from among menace, deathtouch, and lifelink" (Grimdancer): a modal of single counters on itself,
   // chosen by its controller as it enters (614.12; the modal op asks the person). Not "escapes with" (only when escaped).
+  // e3e415 (Tizerus Charger): "~ escapes with your choice of a +1/+1 counter or a flying counter on it": the same modal, only when it escaped
+  // (702.138c; Game#move: obj.escaped)
+  if (effs.length === 1 && effs[0].op === 'modal' && /^(?:~|this creature) escapes with your choice of an? [a-z+/0-9 ]+? counter or an? [a-z+/0-9 ]+? counter on it\.?$/.test(t.trim())
+    && effs[0].modes && Array.isArray(effs[0].modes.options) && effs[0].modes.options.length === 2 && effs[0].modes.options.every(o => { const L = [].concat(o); return L.length === 1 && L[0] && L[0].op === 'put_counter' && L[0].counter_kind && (!L[0].n || (L[0].n.kind === 'fixed' && L[0].n.value === 1)) && selfTgt(L[0]); }))
+    return { form: 'enters_with', simple: true, escaped: true, cls: { kind: 'read_elsewhere' } };
   if (effs.length === 1 && effs[0].op === 'modal' && /^~ enters with your choice of (?:an? [a-z+/0-9 ]+?(?:, an? [a-z+/0-9 ]+?)*,? or an? [a-z+/0-9 ]+? counter|an? [+/0-9]+, [a-z ]+, or [a-z ]+ counter|two different counters on it from among [a-z ,]+)\b/.test(t)
     && effs[0].modes && Array.isArray(effs[0].modes.options) && effs[0].modes.options.length >= 2 && effs[0].modes.options.every(o => { const L = [].concat(o); return L.length === 1 && L[0] && L[0].op === 'put_counter' && L[0].counter_kind && (!L[0].n || (L[0].n.kind === 'fixed' && L[0].n.value === 1)) && selfTgt(L[0]); }))
     return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };

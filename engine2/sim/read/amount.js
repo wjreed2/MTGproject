@@ -594,7 +594,7 @@ function readOf(n) {
   // is about (ctx.tpNow, its target) was dealt this turn (filter.js ownAmount tpHurt: Game hurtKey / hurtN)
   if (n.kind === 'variable' && /^(?:equal to )?the damage already dealt to that player this turn$/i.test(String(n.formula || '').trim())) return { what: 'count', count: 'tpHurt', words: n.formula, t22: true };
   // trip3 (Simulacrum): "the damage dealt to you this turn" (filter.js youHurt: Game hurtKey / hurtN, as Final Punishment's)
-  if (n.kind === 'variable' && /^(?:equal to )?the damage dealt to you this turn$/i.test(String(n.formula || '').trim())) return { what: 'count', count: 'youHurt', words: n.formula, t22: true };
+  if (n.kind === 'variable' && /^(?:equal to )?the damage dealt to you this turn$|^for each 1 damage dealt to you this turn$/i.test(String(n.formula || '').trim())) return { what: 'count', count: 'youHurt', words: n.formula, t22: true };
   // trip3 (Thought Sponge): "the greatest number of cards an opponent has drawn this turn" (filter.js oppMaxDrawn)
   if (n.kind === 'variable' && /^(?:equal to )?the greatest number of cards an opponent has drawn this turn$/i.test(String(n.formula || '').trim())) return { what: 'count', count: 'oppMaxDrawn', words: n.formula, t22: true };
   if (n.kind === 'fixed') return { what: 'fixed', value: n.value == null ? 1 : n.value };
