@@ -1363,6 +1363,9 @@ class Game {
     const T = this.table; if (!T) return null;
     // c5c34c (Conjurer's Ban, effects.js cast_ban ban.lands): a land with the banned name can't be played
     if (o && o.def) { const nb = (T.castBans || []).find(b => b.lands && b.name && (o.def.name === b.name || o.def.frontName === b.name) && (!b.turn || b.turn === T.turnId()) && !(b.seats ? !b.seats.has(this.seat) : b.only ? b.only !== this : (b.opps && b.by === this))); if (nb) return `${nb.src || 'an effect'}: lands named ${nb.name} can't be played`; }
+    // e3 (Null Chamber, read/restriction.js no_cast_named lands): a land with one of the chosen names can't be played
+    if (o && o.def) { const ol = (T.locked(this, 'no_cast_origset') || []).find(x => x.l.lands && require('./filter').origSet(x.l.set, o)); if (ol) return `${ol.o.def.name}: lands with a name originally printed in that set can't be played`; }   // e3 (City in a Bottle)
+    if (o && o.def) { const nl = (T.locked(this, 'no_cast_named') || []).find(x => x.l.lands && (x.o.chosenNames || []).includes(o.def.name)); if (nl) return `${nl.o.def.name}: lands named ${o.def.name} can't be played`; }
     const lands = h => h.bf.filter(o => o.def && o.def.isLand && !o.phasedOut).length;
     const lk = (T.locked(this, 'no_land') || []).filter(x => !x.l.moreLands || (x.s !== this && lands(this) > lands(x.s)));   // (T326 Ward of Bones: moreLands)
     if (lk.length) return `${lk[0].o.def.name}: ${lk[0].l.moreLands ? 'you control more lands than ' + lk[0].s.name + ', so you' : lk[0].l.you ? 'you' : 'players'} can't play lands`;
@@ -1516,6 +1519,17 @@ class Game {
     if (to === 'battlefield' && this.table && (from === 'library' || from === 'graveyard' || from === 'hand') && !(this.you[from] || []).includes(obj)) {
       const h = this.table.games.find(x => x !== this && (x.you[from] || []).includes(obj));
       if (h) { const p = this.borrow(h, obj, 'quiet'); return p ? this.move(p, to, opts) : false; }
+    }
+    // e3 (Frankenstein's Monster, read/replacement.js gyExileEnter): as it would enter, X creature cards are exiled from its controller's
+    // graveyard; if that can't be done it goes to its owner's graveyard instead (614.1c); the count rides on to Game#_entered (opts.gyExiled)
+    if (to === 'battlefield' && from !== 'battlefield' && opts.gyExiled == null && RR.gyExileEnter(obj.def)) {
+      const x = Math.max(0, opts.x || obj.xPaid || 0), cs = this.you.graveyard.filter(o => o !== obj && o.def.isCreature);
+      if (cs.length < x) { this.note(`    ${obj.def.name}: can't exile ${x} creature card${x === 1 ? '' : 's'} from the graveyard: into its owner's graveyard instead`); const og = obj.owner && obj.owner !== this && obj.owner.move ? obj.owner : this; return og.move(obj, 'graveyard', { replaced: true }); }
+      const picks = x === 0 ? [] : this.isHuman && this.pilot.chooseCards ? (this.pilot.chooseCards(this, cs, x, 'exile') || []).filter(o => cs.includes(o)).slice(0, x) : cs.slice().sort((p, q) => (p.def.mv || 0) - (q.def.mv || 0)).slice(0, x);
+      if (picks.length < x) for (const o of cs) { if (picks.length >= x) break; if (!picks.includes(o)) picks.push(o); }
+      for (const o of picks) { this.move(o, 'exile'); o.exiledWith = obj; }
+      if (picks.length) this.note(`    ${obj.def.name}: exiles ${picks.map(o => o.def.name).join(', ')} from the graveyard`);
+      opts = Object.assign({}, opts, { gyExiled: picks.length });
     }
     // T344: "Xantcha enters under the control of an opponent of your choice" (read/replacement.js enterUnderOpp): the player putting
     // it onto the battlefield chooses one of their opponents as it would enter (the person is asked: chooseNamedOpp); it enters on
@@ -1888,7 +1902,7 @@ class Game {
     if (obj.manaKw && obj.manaKw.length) { for (const kw of obj.manaKw) this.addMod(obj, { kw }); this.note(`    ${obj.def.name} gains ${obj.manaKw.join(', ')} (the mana spent on it)`); obj.manaKw = null; }
     // P48: "As this enters, choose a color / a creature type / a card name / a number / a card type" (614.12; read/choose.js
     // def.rdChoose): made as it enters, kept on this object while it stays (a new object chooses again, 400.7).
-    obj.chosenColor = obj.chosenType = obj.chosenName = obj.chosenNumber = obj.chosenCardType = obj.chosenLandType = obj.chosenParity = obj.chosenKws = obj.chosenColors = obj.chosenPerm = null;
+    obj.chosenColor = obj.chosenType = obj.chosenName = obj.chosenNumber = obj.chosenCardType = obj.chosenLandType = obj.chosenLandTypes = obj.chosenNames = obj.chosenParity = obj.chosenKws = obj.chosenColors = obj.chosenPerm = null;
     if (obj.castType) { const dm = (obj.moves || 0) - obj.castType.moves; if (dm >= 1 && dm <= 2) obj.chosenType = obj.castType.ty; obj.castType = null; }   // (e3 Caller of the Hunt: the type chosen as it was cast: onto the stack and from it, no other move)
     if (obj.pregameColor) obj.chosenColor = obj.pregameColor;   // T326 (Clara Oswald): chosen before the game began, for the whole game (Game#openingHandActions)
     obj.secret = null;   // T344: which of its choices are still secret (choose.js secret; read/activated.js reveal_choice shows one)
@@ -1953,7 +1967,24 @@ class Game {
       // e3 (Sarpadian Empires, Vol. VII; read/choose.js colour_type_pair): one colour and creature type from the card's list; the AI takes
       // the first pair in its deck's colours
       else if (c.kind === 'colour_type_pair') { const id = this.identity || []; const pk = c.opts.find(x => id.includes(x.color)) || c.opts[c.opts.length - 1]; obj.chosenColor = pk.color; obj.chosenType = pk.type; this.note(`    ${obj.def.name}: chooses ${pk.color} ${pk.type}`); }
+      else if (c.kind === 'card_name' && c.pair) {   // e3 (Null Chamber, read/choose.js pair): its controller names one, an opponent of theirs the other
+        const opp = (this.livingOpps().map(p => p.game).filter(Boolean))[0] || null;
+        const n1 = this.pilot.chooseCardName ? this.pilot.chooseCardName(this, obj, c) : null;
+        const n2 = opp && opp.pilot && opp.pilot.chooseCardName ? opp.pilot.chooseCardName(opp, obj, c) : null;
+        obj.chosenNames = [n1, n2].filter(Boolean); obj.chosenName = n1 || n2 || null;
+        this.note(`    ${obj.def.name}: ${this.name} names ${n1 || 'nothing'}${opp ? `, ${opp.name} names ${n2 || 'nothing'}` : ''}`);
+      }
       else if (c.kind === 'card_name') { obj.chosenName = this.pilot.chooseCardName ? this.pilot.chooseCardName(this, obj, c) : null; if (obj.chosenName) this.note(`    ${obj.def.name}: chooses the name ${obj.chosenName}`); }
+      else if (c.kind === 'basic_land_type' && c.n === 2 && c.whose === 'terrain') {   // e3 (Illusionary Terrain, read/choose.js): two types, the first's basic lands become the second
+        // (the AI: the type the opponents' basic lands have most, made a type of a colour they don't play; the person: asked twice)
+        const TY = ['plains', 'island', 'swamp', 'mountain', 'forest'], COL = { plains: 'W', island: 'U', swamp: 'B', mountain: 'R', forest: 'G' };
+        let a = null, b = null;
+        if (this.isHuman && this.pilot.chooseBasicLandType) { a = this.pilot.chooseBasicLandType(this, null, { src: obj, walk: true, opts: TY }); b = this.pilot.chooseBasicLandType(this, null, { src: obj, walk: true, opts: TY.filter(t => t !== String(a || '').toLowerCase()) }); }
+        else { const opps = this.table ? this.table.games.filter(h => h !== this && !h.eliminated) : []; const n = t => opps.reduce((s, h) => s + h.bf.filter(o => o.zone === 'battlefield' && o.def.supertypes && o.def.supertypes.has('basic') && (o.def.subLc || []).includes(t)).length, 0);
+          a = TY.slice().sort((x, y) => n(y) - n(x))[0]; const theirs = new Set(opps.flatMap(h => h.identity || [])); b = TY.filter(t => t !== a).sort((x, y) => (theirs.has(COL[x]) ? 1 : 0) - (theirs.has(COL[y]) ? 1 : 0) || n(x) - n(y))[0]; }
+        a = a ? String(a).toLowerCase() : null; b = b ? String(b).toLowerCase() : null;
+        if (a && b && a !== b) { obj.chosenLandTypes = [a, b]; obj.chosenLandType = b; this.note(`    ${obj.def.name}: chooses ${a}, then ${b}`); } else this.skip(obj.def.name, 'two basic land types as it enters: not chosen');
+      }
       else if (c.kind === 'basic_land_type') { const t = this.pilot.chooseBasicLandType ? this.pilot.chooseBasicLandType(this, c.whose === 'enchanted' ? obj.attachedTo || null : c.whose === 'walk' || c.whose === 'phase' ? null : obj, c.whose === 'walk' ? { src: obj, walk: true, opts: c.opts || null } : c.whose === 'phase' ? { src: obj, phase: true, opts: c.opts || null } : { src: obj, own: c.whose !== 'enchanted', opts: c.opts || null }) : null; obj.chosenLandType = t ? String(t).toLowerCase() : null; if (obj.chosenLandType) this.note(`    ${obj.def.name}: chooses ${obj.chosenLandType}`); else this.skip(obj.def.name, 'basic land type as it enters: none chosen'); }   // read by change_type (sp.chosenL 'src')
       // T326 day C (Dauntless Bodyguard): "As this creature enters, choose another creature you control": that object, kept with the
       // move count it had (a new object is not the chosen one, 400.7); the AI keeps its most valuable creature safe
@@ -2014,6 +2045,12 @@ class Game {
       const opps = this.livingOpps(), seats = (obj.def.choosePlayer === 'any' ? [this] : []).concat(opps);
       const p = seats.length && this.pilot.chooseDamagedPlayer ? this.pilot.chooseDamagedPlayer(this, seats, obj, RCH.enterChoices(obj.def).find(c => c.kind === 'opponent' || c.kind === 'player')) : opps[0];   // P48c: its purpose (c.prefer)
       obj.chosenPlayer = p === this ? this : p || null;
+      // e3 (Call to Arms, read/choose.js commonColour): the AI takes an opponent whose nontoken permanents have one most common
+      // colour, and names that colour (the person's own choices stand)
+      if (!this.isHuman && RCH.enterChoices(obj.def).some(c => c.kind === 'opponent' && c.commonColour)) {
+        const top1 = s => { const h = s && (s.game || s); if (!h || !h.bf) return null; const n = { W: 0, U: 0, B: 0, R: 0, G: 0 }; for (const o of h.bf) if (o.zone === 'battlefield' && !o.isToken) for (const k of new Set(h.chars(o).colors || o.def.colors || [])) if (n[k] != null) n[k]++; const t = Math.max(...Object.values(n)), ks = Object.keys(n).filter(k => n[k] === t); return t > 0 && ks.length === 1 ? ks[0] : null; };
+        const best = seats.find(s => s !== this && top1(s)); if (best) { obj.chosenPlayer = best; obj.chosenColor = top1(best); this.note(`    ${obj.def.name}: names ${obj.chosenColor}, the most common colour of ${best.game ? best.game.name : 'that opponent'}`); }
+      }
       const sec = RCH.enterChoices(obj.def).some(c => (c.kind === 'opponent' || c.kind === 'player') && c.secret);
       if (obj.chosenPlayer && sec) { obj.secret = Object.assign(obj.secret || {}, { chosenPlayer: true }); this.note(`    ${obj.def.name}: ${this.name} secretly chooses ${obj.def.choosePlayer === 'any' ? 'a player' : 'an opponent'}`); }   // T344: who is not shown until revealed
       else if (obj.chosenPlayer) this.note(`    ${obj.def.name}: chooses ${p === this ? this.name : p.game ? p.game.name : 'an opponent'}`);
@@ -2283,6 +2320,10 @@ class Game {
         const n = b === 'X' ? this.oppDamageThisTurn() : b;
         entAdd('+1/+1', n); this.note(`    bloodthirst: ${obj.def.name} enters with ${n} +1/+1 counter${n > 1 ? 's' : ''}`);
       } }
+    // e3 (Frankenstein's Monster): one counter of a chosen kind per creature card Game#move exiled for it (the AI: +1/+1)
+    if (opts.gyExiled > 0 && RR.gyExileEnter(obj.def)) { const ks = RR.gyExileEnter(obj.def).kinds;
+      for (let i = 0; i < opts.gyExiled; i++) { const k0 = this.isHuman && this.pilot.chooseNamedMode ? this.pilot.chooseNamedMode(this, obj, ks) : null; const k = ks.includes(k0) ? k0 : ks.includes('+1/+1') ? '+1/+1' : ks[0]; entAdd(k, 1); }
+      this.note(`    ${obj.def.name} enters with ${opts.gyExiled} counter${opts.gyExiled === 1 ? '' : 's'}`); }
     // "Each other creature you control … enters with an additional +1/+1 counter on it" (Metallic Mimic, Gev): read once
     // (read/put_counter.js rd.extra) and applied with the entering counters (Game#entersExtras).
     obj.echoDone = false;   // "returns with a flying counter on it"
@@ -2746,7 +2787,7 @@ class Game {
     if (!trig) { const it = this.table && this.table.resolving; if (!it || !it.trigger || it.g !== this) return false; }
     return this.bf.some(o => o.def.rdSac && o.def.rdSac.trigTokens && !o.phased && !o.neutered && !o.faceDown);
   }
-  sacrifice(obj) { if (obj.zone !== 'battlefield') return false; if (this.cantSacYours(obj)) { this.note(`    ${obj.def.name} can't be sacrificed`); return false; } if (this.endTokenSafe(obj)) { this.note(`    ${obj.def.name} can't be sacrificed (during your end step)`); return false; } if (this.trigTokenSafe(obj)) { this.note(`    ${obj.def.name} can't be sacrificed (a triggered ability you control)`); return false; } if (!this.sacTurn || this.sacTurn.key !== this.turnKey) this.sacTurn = { key: this.turnKey, words: new Set() }; for (const w of obj.def.subLc.concat([...obj.def.types])) { this.sacTurn.words.add(w); if (!obj.isToken) (this.sacTurn.nontoken = this.sacTurn.nontoken || new Set()).add(w); } this.note(`sacrifice ${obj.def.name}`); { const ctl = (this.table ? this.table.games : [this]).find(h => h.bf.includes(obj)) || this; ctl.turnLog('sac').push({ def: obj.def, token: !!obj.isToken, types: [...(this.isCreature(obj) ? new Set([...obj.def.types, 'creature']) : obj.def.types)] }); }   /* T110: 'permanents you've sacrificed this turn' (the player who controlled it; every seat's turn) */ obj.sacMove = (obj.moves || 0) + 1; /* e3 (Urza's Miter): this move is a sacrifice */ this.move(obj, 'graveyard', { commanderChoice: true }); if (this._actSac && !this._inPay) this._actSac.n++; this.emit('sacrifice', { obj }); return true; }   // a commander: graveyard first, its owner chooses (903.9a)
+  sacrifice(obj, opts) { if (obj.zone !== 'battlefield') return false; if (this.cantSacYours(obj)) { this.note(`    ${obj.def.name} can't be sacrificed`); return false; } if (this.endTokenSafe(obj)) { this.note(`    ${obj.def.name} can't be sacrificed (during your end step)`); return false; } if (this.trigTokenSafe(obj)) { this.note(`    ${obj.def.name} can't be sacrificed (a triggered ability you control)`); return false; } if (!this.sacTurn || this.sacTurn.key !== this.turnKey) this.sacTurn = { key: this.turnKey, words: new Set() }; for (const w of obj.def.subLc.concat([...obj.def.types])) { this.sacTurn.words.add(w); if (!obj.isToken) (this.sacTurn.nontoken = this.sacTurn.nontoken || new Set()).add(w); } this.note(`sacrifice ${obj.def.name}`); { const ctl = (this.table ? this.table.games : [this]).find(h => h.bf.includes(obj)) || this; ctl.turnLog('sac').push({ def: obj.def, token: !!obj.isToken, types: [...(this.isCreature(obj) ? new Set([...obj.def.types, 'creature']) : obj.def.types)] }); }   /* T110: 'permanents you've sacrificed this turn' (the player who controlled it; every seat's turn) */ obj.sacMove = (obj.moves || 0) + 1; /* e3 (Urza's Miter): this move is a sacrifice */ this.move(obj, 'graveyard', { commanderChoice: true }); if (this._actSac && !this._inPay) this._actSac.n++; this.emit('sacrifice', opts && opts.emerge ? { obj, emerge: true } : { obj }); return true; }   /* (e3, Foul Emissary: opts.emerge, the emerge cost's sacrifice: evt.emerge) */   // a commander: graveyard first, its owner chooses (903.9a)
   /** Can't this permanent be sacrificed to an effect of `by`'s? (read/sacrifice_forced.js def.rdSac: "This artifact can't be
    * sacrificed"; "Spells and abilities your opponents control can't cause you to sacrifice permanents", Sigarda.) */
   /** T326 (Quark, Humble Proprietor; def.rdSac.yourTreasures): "You can't sacrifice Treasure tokens": a Treasure token this player
@@ -7044,7 +7085,8 @@ class Game {
     if (rd.colours === 'chosen') env.chosen = obj && obj.chosenColor || null;
     // "circle two of the colors below" as the deck was made (Cryptic Spires): two of the deck's colours (its commander's identity)
     else if (rd.colours === 'circled') env.circled = (Array.isArray(this.identity) ? this.identity.join('') : String(this.identity || '')).replace(/[^WUBRG]/g, '').slice(0, 2);
-    else if (rd.colours === 'noted') env.noted = obj && obj.notedMana || null;   // T76: Jeweled Amulet's last noted type
+    else if (rd.colours === 'noted') env.noted = obj && obj.notedMana || null;
+    else if (rd.colours === 'noted_all') env.notedAll = (obj && obj.notedUnits) || [];   // e3 (Ice Cauldron)   // T76: Jeweled Amulet's last noted type
     else if (rd.colours === 'imprinted') {
       const ex = obj ? (this.table ? this.table.games : [this]).flatMap(h => h.you.exile).filter(o => o.exiledWith === obj || obj.imprinted === o) : [];
       if (obj && obj.imprinted && !ex.includes(obj.imprinted)) ex.push(obj.imprinted);
@@ -7135,7 +7177,7 @@ class Game {
     { const tid = this.table ? this.table.turnId() : this.turnKey; for (const x of (this.table || this).landManaTurn || []) if (x.key === tid) landMana.push(x.l); }   // T326 (Chaos Moon: effects.js land_mana_turn, one land type)
     { const lct = (this.table || this).landColourTurn; if (lct && lct.key === (this.table ? this.table.turnId() : this.turnKey)) landMana.push({ kind: 'land_mana', min: 1, unit: lct.unit, coloured: true }); }   // trip3 (Hall of Gemstone): coloured mana only
     { const lt = this.landTypeTurn; if (lt && lt.key === (this.table ? this.table.turnId() : this.turnKey)) landMana.push({ kind: 'land_mana', min: 1, unit: lt.unit }); }   // e3e415 (Deep Water): this seat's lands only, any type replaced
-    { const T_ = this.table || this, k = this.table ? this.table.turnId() : this.turnKey; for (const x of T_.landManaTurns || []) if (x.key === k) landMana.push({ kind: 'land_mana', min: 1, unit: x.unit, sub: x.sub }); }   // c5c34c (Chaos Moon): this turn's, one basic land type
+    { const T_ = this.table || this, k = this.table ? this.table.turnId() : this.turnKey; for (const x of T_.landManaTurns || []) if (x.key === k) landMana.push({ kind: 'land_mana', min: 1, unit: x.unit, sub: x.sub, nonbasic: !!x.nonbasic }); }   // c5c34c (Chaos Moon): this turn's, one basic land type
     { const mi = this.bf.filter(o => o.manaInstead && o.manaInstead.length); if (mi.length) sig += '|mi' + mi.map(o => o.id + ':' + o.manaInstead.length).join(','); }   // e3e415 (Quarum Trench Gnomes)
     if (landMana.length || (c.sourcesSig && /\|lm/.test(c.sourcesSig))) sig += '|lm' + landMana.map(l => l.unit + l.min + (l.amount ? 'a' : '') + (l.coloured ? 'c' : '') + (l.sub || '')).join(',');
     // T326 (Mana Cache; read/any_activate.js manaOf): a mana ability any player may activate only during their own turn before the
@@ -7450,7 +7492,7 @@ class Game {
         let o = options[i];
         if (o.noTap || !(o.units || []).length) continue;
         for (const l0 of landMana) { const sm = l0.subMap ? Object.keys(l0.subMap).find(sb => F.hasSub(this, obj, sb)) : null; if (l0.subMap && !sm) continue; const l = sm ? Object.assign({}, l0, { unit: l0.subMap[sm] }) : l0;   // (t326 Reality Twist: the unit by land type)
-          if (o.units.length >= l.min && (!l.sub || F.hasSub(this, obj, l.sub)) && (!l.basic || (obj.def.supertypes && obj.def.supertypes.has('basic')))) o = Object.assign({}, o, { units: l.amount ? [l.unit] : o.units.map(u => (l.coloured && !/^[WUBRG*]$/.test(String(u)) && !Array.isArray(u) ? u : l.unit)), perColour: undefined, oneColour: false }); }
+          if (o.units.length >= l.min && (!l.sub || F.hasSub(this, obj, l.sub)) && (!l.basic || (obj.def.supertypes && obj.def.supertypes.has('basic'))) && (!l.nonbasic || !(obj.def.supertypes && obj.def.supertypes.has('basic')))) o = Object.assign({}, o, { units: l.amount ? [l.unit] : o.units.map(u => (l.coloured && !/^[WUBRG*]$/.test(String(u)) && !Array.isArray(u) ? u : l.unit)), perColour: undefined, oneColour: false }); }
         options[i] = o;
       }
       // e3e415 (Quarum Trench Gnomes; effects.js land_instead): this land's mana of one colour is another (colorless) from now on
@@ -10078,6 +10120,7 @@ class Game {
         else ctx.dieExile = true;
       }
       if (!fizzled && d.rdReps && d.rdReps.enterGatherTurn && this.table) { this.table.enterGather = { key: this.table.turnId(), g: this, src: obj }; this.note(`    this turn, creatures that would enter under ${this.name}'s opponents' control enter under ${this.name}'s instead`); }   // T326 (Gather Specimens)
+      if (!fizzled && d.rdReps && d.rdReps.nonbasicCTurn) { const T_ = this.table || this, k = this.table ? this.table.turnId() : this.turnKey; (T_.landManaTurns = (T_.landManaTurns || []).filter(x => x.key === k)).push({ key: k, unit: 'C', nonbasic: true }); this.note('    until end of turn, nonbasic lands tapped for mana produce {C}'); }   // e3e415 (Pale Moon, read/replacement.js)
       if (!fizzled && d.rdReps && d.rdReps.enterShuffleTurn && this.table) { this.table.enterShuffleTurn = { key: this.table.turnId(), src: obj }; this.note('    this turn, creatures that would enter from exile or after being cast from exile are shuffled into their libraries instead'); }   // T326 (Don't Blink)
       if (!fizzled && d.rdReps && d.rdReps.enterExileTurn && this.table) { this.table.enterExileTurn = { key: this.table.turnId(), nontoken: d.rdReps.enterExileTurn.nontoken, src: obj }; this.note('    this turn, creatures that would enter without being cast are exiled instead'); }   // T92 (Hallowed Moonlight)
       if (!fizzled && d.rdReps && d.rdReps.loseNext && this.table) { this.loseNext = Object.assign({ key: this.table.turnId(), by: obj }, d.rdReps.loseNext); this.note(`    the next time ${this.name} would lose the game this turn, they draw ${d.rdReps.loseNext.draw} cards and their life total becomes ${d.rdReps.loseNext.life} instead`); }   // e2 (Stunning Reversal: read/replacement.js lose_next_turn)
@@ -11200,7 +11243,8 @@ class Game {
     this.turnMana += spent;
     // T76: "Note the type of mana spent to pay this activation cost" (Jeweled Amulet; read/add_mana.js notesMana): the type of the
     // mana that paid it (a unit that could be more than one colour: the first it could be), for "this artifact's last noted type"
-    if (RM.notesMana(a.text)) { const u = ((info.plan && info.plan.spentUnits) || [])[0]; const c0 = u ? [...String(u.u)].find(ch => 'WUBRGC'.includes(ch)) : null; if (c0) { obj.notedMana = c0; this.note(`    ${obj.def.name}: notes {${c0}}`); } else this.skip(obj.def.name, 'no mana type to note'); }
+    if (RM.notesMana(a.text) && /\bnote the type and amount of mana\b/i.test(a.text)) { const us = ((info.plan && info.plan.spentUnits) || []).map(u => [...String(u.u)].find(ch => 'WUBRGC'.includes(ch))).filter(Boolean); obj.notedUnits = us; obj.notedMana = us[0] || null; this.note(`    ${obj.def.name}: notes ${us.length ? us.map(c => '{' + c + '}').join('') : 'no mana'}`); }   // e3 (Ice Cauldron: every unit spent)
+    else if (RM.notesMana(a.text)) { const u = ((info.plan && info.plan.spentUnits) || [])[0]; const c0 = u ? [...String(u.u)].find(ch => 'WUBRGC'.includes(ch)) : null; if (c0) { obj.notedMana = c0; this.note(`    ${obj.def.name}: notes {${c0}}`); } else this.skip(obj.def.name, 'no mana type to note'); }
     if (c.tap) { obj.tapped = true; this.dirty(); this.tappedNow(obj); }
     if (info.extra && info.extra.untapSelf && obj.tapped) { obj.tapped = false; this.dirty(); this.untappedNow([obj]); }     // {Q}
     // (the creatures tapped to pay, and their power as they were tapped: Station's "charge counters equal to its power")
@@ -11307,7 +11351,7 @@ class Game {
     if (ex && ex.life) this.loseLife(ex.life, { pay: true });
     if (ex && ex.lifeHalf) { const n = Math.ceil(Math.max(0, this.you.life) / 2); this.note(`    pays half their life (${n})`); if (n) this.loseLife(n, { pay: true }); }
     // (P11b) "Exile a creature you control" / "Put a card from your hand on top of your library": the controller picks (pilot.chooseCostCards)
-    let costExiled, sacWay;
+    let costExiled, sacWay, costToGy;   // (e3e415 costToGy: the exiled card the cost put into a graveyard, Jester's Scepter)
     if (ex0 && ex0.gyExile && ex0.gyExile.oneOrMore) costExiled = costGyExiled;   // (c5 Corpseweft: "the number of cards exiled this way", ctx.exiledWay)
     if (ex && ex.exileOwn) {
       const live = ex.exileOwn.cands.filter(o => o.zone === 'battlefield' && (o.home || this) === this), n = ex.exileOwn.n;
@@ -11362,7 +11406,7 @@ class Game {
       const live = games.flatMap(h => h.you.exile.filter(o => o.zone === 'exile' && o.exiledWith === obj && !o.viaExiledWith && gyKindOk(ex.exiledToGy.kind, o)));
       const pick = ((this.pilot.chooseCostCards ? this.pilot.chooseCostCards(this, live, 1, obj, 'exiled_gy') : null) || []).find(o => live.includes(o)) || live[0];
       const h = pick && games.find(x => x.you.exile.includes(pick));
-      if (h) { this.note(`    puts ${pick.def.name} from exile into its owner's graveyard`); h.move(pick, 'graveyard'); }
+      if (h) { this.note(`    puts ${pick.def.name} from exile into its owner's graveyard`); h.move(pick, 'graveyard'); for (const x of games) for (let i = x.you.exile.length - 1; i >= 0; i--) if (x.you.exile[i] === pick || x.you.exile[i].zone !== 'exile') x.you.exile.splice(i, 1); costToGy = [pick]; }   // (e3e415: a card exiled face down from another player's library is listed in both exiles: no exile keeps a card that left)
       else this.skip(obj.def.name, 'cost not paid: no card exiled with it');
     }
     if (ex && ex.blight) this.payBlight(obj, ex.blight);
@@ -11523,7 +11567,7 @@ class Game {
     this._ability(obj, obj.def.name, a.effects, { src: obj, x: info.x, xChosen: !!info.xChosen, activated: true, actColours: actCols, removedCounters: info.rc && !info.rc.energy && (!info.rc.from || info.rc.oneOrMore) ? info.rc.n : undefined, abilityText: a.text || '', sacrificed: sacd, costTapped,
       granter: (rec.granted && rec.granter) || undefined,   // T326: the permanent granting this ability (effects.js 'granter' forms: Heliod's Punishment)
       equipText: rd.equip ? (a.text || 'Equip') : null,   // P38c: an equip ability (read/activated.js rd.equip): effects.js attach reads its qualifier (rdKw.equip)
-      equipHost: (ex && ex.equipHost) || info.equipHost || null, discarded: costDiscarded ? [].concat(costDiscarded) : undefined, returnedLand: costReturned, exiledWay: costExiled || (cardExiled ? [cardExiled] : undefined), costGyExiled: costGyExiled || undefined, removedAll: sacWay, sacrificedAll: sacWay, treasureMana: actTreasure, unattachedEq: costUnattached || undefined });
+      equipHost: (ex && ex.equipHost) || info.equipHost || null, discarded: costDiscarded ? [].concat(costDiscarded) : undefined, returnedLand: costReturned, exiledWay: costExiled || (cardExiled ? [cardExiled] : undefined), costToGy: costToGy || undefined, costGyExiled: costGyExiled || undefined, removedAll: sacWay, sacrificedAll: sacWay, treasureMana: actTreasure, unattachedEq: costUnattached || undefined });
     } finally { if (avoidNow) delete obj.abTargetAvoid; if (onlyNow) delete obj.abTargetOnly; }
     if (rec.outlast) this.emit('outlast', { obj, controller: 'you' });   // "Whenever you activate this creature's outlast ability" (K7c)
     this.flush();
@@ -13845,6 +13889,8 @@ function spendOnly(sp, src) {
     if (n.kw && !d.keywords.has(n.kw) && !((n.kw === 'flashback' || n.kw === 'foretell') && ((d.alternative || []).some(a => a && a.name === n.kw) || (n.kw === 'flashback' && n.__o && g.hasFlashback && g.hasFlashback(n.__o))))) return false;
     // T342: the way it is cast as the payment is planned (Game#castable / driver: obj.planMode): "pay a disturb cost" (702.146a)
     if (n.disturb && !(n.__o && n.__o.planMode === 'disturb')) return false;
+    // e3 (Ice Cauldron): "the last card exiled with this artifact": the latest card in exile linked to the mana's source
+    if (n.lastExiledWith) { const o = n.__o; if (!o || !src || o.exiledWith !== src) return false; const xs = ((o.home || g).you.exile || []).filter(x => x.exiledWith === src); if (xs[xs.length - 1] !== o) return false; }
     // T342: "pay a cost that contains {C}" (Cultivator Drone): the spell's mana cost has {C}
     if (n.cCost && !(d.cost && (d.cost.pips || []).some(p => p === 'C'))) return false;
     // T342: "your commander" (Queen's Diamond; 903.3: a commander you own)

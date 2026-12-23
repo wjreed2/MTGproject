@@ -791,6 +791,7 @@ function read(e, a, def) {
   const s = wordsOf(e, a);
   const key = s + '|' + ((def && def.name) || '') + '|' + (e.sub || []).map(x => x && x.op).join(',');
   if (e.rd && e.rd.key === key) return e.rd;
+  if (def && require('./replacement').gyExileEnterText(lc((a && a.text) || '').trim()) && require('./replacement').gyExileEnter(def)) { const rd0 = { form: 'by', by: 'replacement', key }; Object.defineProperty(e, 'rd', { value: rd0, enumerable: false, writable: true, configurable: true }); return rd0; }   // e3 (Frankenstein's Monster): Game#_entered
   /* c5c34c (Tidal Flats): "For each attacking creature without flying, its controller may pay {1}. If that player doesn't, creatures you
      control blocking that creature gain first strike until end of turn.": each such attacker's controller's choice (effects.js 'tidal'); the
      grant under it is its words */
@@ -803,6 +804,10 @@ function read(e, a, def) {
   // then holds that token and the copies ("all tokens created this way", read/sacrifice_forced.js) (effects.js 'copy_attached_made')
   // T326 (Three Dog, Galaxy News DJ): "When you sacrifice an Aura this way, for each other attacking creature you control, create a token
   // that's a copy of that Aura attached to that creature.": the Aura the sacrifice before it took (ctx.sacAura), a copy on each (effects.js)
+  // e3 (Dichotomancy): "For each tapped nonland permanent target opponent controls, search that player's library for a card with the same
+  // name as that permanent. Put those cards onto the battlefield under your control, then that player shuffles.": one card per such
+  // permanent, each found once (effects.js 'tapped_namesakes'; the search inside is this one's, read/search_library.js)
+  if (s.replace(/\.$/, '') === "for each tapped nonland permanent target opponent controls, search that player's library for a card with the same name as that permanent. put those cards onto the battlefield under your control, then that player shuffles") { const rd0 = { form: 'tapped_namesakes', key }; Object.defineProperty(e, 'rd', { value: rd0, enumerable: false, writable: true, configurable: true }); return rd0; }
   if (/^for each other attacking creature you control, create a token that'?s a copy of that aura attached to that creature$/.test(s) && SAC_AURA.test(lc((a && a.text) || ''))) {
     const rd0 = { form: 'sac_aura_each', key }; Object.defineProperty(e, 'rd', { value: rd0, enumerable: false, writable: true, configurable: true }); return rd0;
   }

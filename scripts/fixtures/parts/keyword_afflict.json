@@ -14,4 +14,4 @@
 {"card":"Khenra Eternal","variation":"the printed 'afflict' line is read","steps":[{"expect":{"read":"kw:Khenra Eternal:afflict:read","no words part":"part:Khenra Eternal:afflict:not"}}]},
 {"card":"Merciless Eternal","variation":"the printed 'afflict' line is read","steps":[{"expect":{"read":"kw:Merciless Eternal:afflict:read","no words part":"part:Merciless Eternal:afflict:not"}}]},
 {"card":"Manticore Eternal","variation":"the printed 'afflict' line is read","steps":[{"expect":{"read":"kw:Manticore Eternal:afflict:read","no words part":"part:Manticore Eternal:afflict:not"}}]},
-{"card":"Ancestral Hot Dog Minotaur","variation":"parked (TAILS): afflict behind a sticker cost ({TK}{TK} — Afflict 2)","steps":[{"expect":{"unread, words part":"part:Ancestral Hot Dog Minotaur:afflict:has"}}]}]}
+{"card":"Ancestral Hot Dog Minotaur","variation":"a sticker sheet (cards.js stickerSheet): '{TK}{TK} — Afflict 2' is an ability sticker, none of its own","steps":[{"expect":{"no words part":"part:Ancestral Hot Dog Minotaur:afflict:not"}}]}]}

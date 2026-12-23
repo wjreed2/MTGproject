@@ -152,7 +152,7 @@ function parse(def) {
     for (const x of all) if (x.op === 'sacrifice_forced' && /^unless that player sacrifices (?:a creature of their choice|it)\.?$/.test(lc(x.text || '').trim())) { try { Object.defineProperty(x, 'rdBy', { value: 'damage', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ } } }
   // "As this creature enters, choose a player / an opponent" (Stuffy Doll, Sawhorn Nemesis, The Lord of Pain, Saskia): the player
   // its damage goes to ("the chosen player"); Game#_entered asks for it (pilot.chooseDamagedPlayer)
-  { const m = /\bas (?:this|~|[a-z ,'-]+?) enters(?: the battlefield)?, (?:secretly )?choose (a player|an opponent)\b/.exec(lc(def.text || ''));   /* (T344: secretly, Guardian Archon) */ if (m) def.choosePlayer = m[1] === 'a player' ? 'any' : 'opp'; }
+  { const m = /\bas (?:this|~|[a-z ,'-]+?) enters(?: the battlefield)?, (?:secretly )?choose (?:a colou?r and )?(a player|an opponent)\b/.exec(lc(def.text || ''));   /* (e3, Call to Arms: "choose a color and an opponent") */   /* (T344: secretly, Guardian Archon) */ if (m) def.choosePlayer = m[1] === 'a player' ? 'any' : 'opp'; }
   // T326 (Bitter Feud): "As this enchantment enters, choose two players": Game#_entered keeps both (obj.chosenPlayers)
   if (/\bas (?:this|~|[a-z ,'-]+?) enters(?: the battlefield)?, choose two players\b/.test(lc(def.text || ''))) def.choosePlayer = 'two';
   // "This creature has protection from the chosen player" (True-Name Nemesis): the data files it with the choice, as a

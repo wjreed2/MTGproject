@@ -115,10 +115,14 @@ function enterChoices(def) {
   // T326 (Alhammarret, High Arbiter): "As ~ enters, each opponent reveals their hand. You choose the name of a nonland card revealed
   // this way.": a nonland name among the cards those hands showed (Game#_entered revealOpps)
   for (const line of String(def.text || '').split('\n')) if (/^as [a-z0-9 ,'~-]+? enters, each opponent reveals their hand\. you choose the name of a nonland card revealed this way\.?$/.test(lc(line).trim())) out.push({ kind: 'card_name', nonland: true, revealOpps: true });
+  // e3 (Null Chamber): "As ~ enters, you and an opponent each choose a card name other than a basic land card name.": two names,
+  // one each (Game#_entered pair: obj.chosenNames; the opponent's pilot names one of ours)
+  for (const line of String(def.text || '').split('\n')) if (/^as [a-z0-9 ,'~-]+? enters, you and an opponent each choose a card name other than a basic land card name\.?$/.test(lc(line).trim())) out.push({ kind: 'card_name', notBasicLand: true, pair: true });
   // T326 (Grifter's Blade): "As this Equipment enters, choose a creature you control it could be attached to. If you do, it enters attached
   // to that creature.": one of its controller's creatures, attached as it enters (Game#_entered attach_host)
   for (const line of String(def.text || '').split('\n')) if (/^as this equipment enters, choose a creature you control it could be attached to\. if you do, it enters attached to that creature\.?$/.test(lc(line).trim())) { out.push({ kind: 'attach_host' }); Object.defineProperty(def, 'rdChoose', { value: out, writable: true, configurable: true, enumerable: false }); return out; }
   for (const l of enterLines(def)) {
+    if (/\byou and an opponent each choose a card name other than a basic land card name\b/.test(lc(l))) continue;   // (e3 Null Chamber: above)
     const m = ENTERS.exec(l);
     const w = m ? m[1].split(/\. /)[0] : null;   // the choice ends its sentence ("… choose a creature type. This artifact enters with …": the rest is another effect's)
     let r = w ? phrase(w) : null;
@@ -126,6 +130,12 @@ function enterChoices(def) {
     // T326 (Booby Trap): "choose an opponent and a card name other than a basic land card name": the player (read/damage.js def.choosePlayer,
     // Game#_entered obj.chosenPlayer) and the name (obj.chosenName)
     if (!r && w && /^an opponent and a card name other than a basic land card name$/.test(w)) { out.push({ kind: 'opponent' }, { kind: 'card_name', notBasicLand: true }); continue; }
+    // e3 (Call to Arms): "choose a color and an opponent": the colour (obj.chosenColor; the AI: the one most common, untied, among that
+    // opponent's nontoken permanents, Game#_entered commonColour) and the player (def.choosePlayer, obj.chosenPlayer)
+    if (!r && w && /^a colou?r and an opponent$/.test(w)) { out.push({ kind: 'color', ofChosenOpp: true }, { kind: 'opponent', commonColour: true }); continue; }
+    // e3 (Illusionary Terrain): "choose two basic land types" for "Basic lands of the first chosen type are the second chosen type":
+    // obj.chosenLandTypes [first, second] (Game#_entered; obj.chosenLandType is the second, read/change_type.js terrain)
+    if (!r && w && /^two basic land types$/.test(w) && /\bbasic lands of the first chosen type are the second chosen type\b/.test(lc(def.text))) { out.push({ kind: 'basic_land_type', n: 2, whose: 'terrain' }); continue; }
     if (!r && w && /^two colou?rs$/.test(w)) { out.push({ kind: 'color', n: 2 }); continue; }   // T326 day B (Tablet of the Guilds): obj.chosenColors
     if (!r && w && namedModes(def)) r = { kind: 'named', opts: namedModes(def) };
     // e2 (Greymond, Avacyn's Stalwart): "choose two abilities from among first strike, vigilance, and lifelink" (cards.js keeps
@@ -201,6 +211,9 @@ function readWords(w, e, a, def) {
   if (a && (!a.kind || a.kind === 'static') && def && def.name && w === lc(def.name).split(' // ')[0] + ' can be your commander') return { form: 'by', by: 'deck_rule' };
   if (/^it becomes day(?: as (?:this [a-z]+|~) enters)?$/.test(w) && a && a.kind === 'replacement' && /^if it'?s neither day nor night, it becomes day as (?:this [a-z]+|~) enters\.?$/.test(String(a.text || '').toLowerCase().trim())) return { form: 'by', by: 'replacement' };
   if (def && def.prepDef && def.entersPrepared && /^(?:(?:~|this creature) )?enters prepared(?:$|:)/.test(w)) return { form: 'by', by: 'prepared' };
+  // e3e415 (Urza, Planeswalker): "You may activate the loyalty abilities of Urza twice each turn rather than only once." filed as a choice:
+  // read/restriction.js rdr pwTwiceSelf, Game#loyaltyOptions allows a second activation of this planeswalker's own each turn
+  if (a && (!a.kind || a.kind === 'static') && def && /^you may activate the loyalty abilities of .+ twice each turn rather than only once$/.test(w) && require('./restriction').rdr(def).pwTwiceSelf) return { form: 'by', by: 'restriction' };
   // T326 (Gollum, Scheming Guide): "choose land or nonland. An opponent guesses whether the top card of your library is the chosen kind.":
   // the choice and the guess (effects.js choose 'guess_kind': ctx.guessedRight; read/branch.js 'guessed_right')
   if (/^choose land or nonland\. an opponent guesses whether the top card of your library is the chosen kind\.?$/.test(w)) return { form: 'guess_kind' };
@@ -609,6 +622,8 @@ function read(e, a, def) {
   // (e2: Avacyn, Guardian Angel: "Prevent all damage that would be dealt to another target creature this turn by sources of the color of
   // your choice.": the same colour-now shield, read from "by sources of the color of your choice")
   if (/^prevent all damage that (?:sources of the colou?r of your choice would deal this turn|would be dealt to .+ this turn by sources of the colou?r of your choice)\.?$/.test(w) && a && (a.effects || []).some(x => x && x !== e && x.op === 'prevent_damage')) { e.rd = { key, form: 'by', by: 'prevent_damage' }; return e.rd; }
+  // e3e415 (Illusion // Reality): "Target spell or permanent becomes the color of your choice until end of turn.": the change picks the colour (read/change_type.js chosenC 'pick')
+  if (/^target [a-z ]+? becomes the colou?r of your choice until end of turn\.?$/.test(w) && e.choice === 'color' && a && (a.effects || []).some(x => x && x !== e && x.op === 'change_type' && x.becomes && Array.isArray(x.becomes.colors) && x.becomes.colors.includes('chosen color'))) { e.rd = { key, form: 'by', by: 'change_type' }; return e.rd; }
   const rd = Object.assign(readWords(w, e, a, def), { key });
   // what the choice is for: an effect after it that harms what has the chosen quality (Sudden Demise, Kindred Dominance's
   // "aren't of": no) — the AI then names the opponents' colour or type (pilot.chooseColor / chooseCreatureType)

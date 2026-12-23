@@ -343,6 +343,9 @@ function pickModes(g, e, ctx) {
     // is not the point; the first living one in turn order); the chooser's seat is asked, values from the controller's side
     let who = g, against = false;
     if (rd.chooser === 'opponent') { const o = (g.livingOpps ? g.livingOpps() : [])[0]; if (o && o.game) { who = o.game; against = true; ctx.modeChooser = o; } }
+    // e3e415 (Misfortune): the data's "target_opponent" glossed "(the choosing opponent)" is that chooser, not a target
+    if (rd.chooser === 'opponent' && ctx.modeChooser && ctx.src) ctx.src.modeChooserNow = ctx.modeChooser;
+    if (rd.chooser === 'opponent' && ctx.modeChooser) for (const op of e.modes.options) for (const x of [].concat(op)) if (x && x.target && x.target.who === 'target_opponent' && /\(the choosing opponent\)/.test(String((x.target.object && x.target.object.text) || ''))) (ctx.tpPick = ctx.tpPick || new Map()).set(x, { opp: ctx.modeChooser });
     const sub = Object.assign({}, e, { modes: Object.assign({}, e.modes, { legal, min, max, choose: max, repeat: !!rd.repeat, free: cnt.free, against, chooser: against ? who : null, upTo: min < max }) });
     const raw = against ? who.pilot.chooseModes(g, sub, Object.assign(Object.create(ctx), { modesFor: who })) : g.pilot.chooseModes(g, sub, ctx);
     picks = [].concat(raw || []).map(Number).filter(i => legal.includes(i));
@@ -1241,6 +1244,7 @@ function onlyIfWhy(rd, it, g, ctx) {
   if (c.mv && !cmpMv(d.mv || 0, c.mv.op, c.mv.n)) return `mana value ${d.mv || 0}`;
   if (c.kicked && !(it.obj.kicked > 0)) return 'not kicked';
   if (c.sameNameSeen) { const nm = d.name, gs = g.table ? g.table.games : [g]; if (!gs.some(x => x.you.graveyard.some(o => o.def.name === nm) || x.bf.some(o => !o.isToken && o.def.name === nm && o !== it.obj))) return 'no card of that name in a graveyard or on the battlefield'; }   // t326 (Bazaar of Wonders)
+  if (c.nameCostGy) { const cc = ctx && ctx.costToGy && ctx.costToGy[0]; if (!cc) return 'no card was put into a graveyard for the cost'; if (cc.def.name !== d.name) return `named ${d.name}, the card was ${cc.def.name}`; }   // e3e415 (Jester's Scepter, read/counter_spell.js)
   if (c.mvDiscarded) { const dc = ctx && ctx.discarded && ctx.discarded[ctx.discarded.length - 1], mv = (d.mv || 0) + (it.obj.castX || 0); if (!dc) return 'no card was discarded'; if (mv !== (dc.def.mv || 0)) return `mana value ${mv}, the discarded card's ${dc.def.mv || 0}`; }   // t326 (Hisoka, Minamo Sensei)
   if (c.noMana && (it.obj.manaSpent || 0) > 0) return 'mana was spent to cast it';   // c5 (Nix)   // e3 (Ertai's Trickery)
   if (c.colours && !c.colours.some(x => (d.colors || []).includes(x))) return 'not that colour';
@@ -1458,6 +1462,10 @@ function chosenPlayer(g, e, ctx, ai) {
     else if (who === 'target_player' && aiSelf(e, ctx)) pick = { self: true };
     else { const o = g.targetOpp(); pick = o ? { opp: o } : null; }
   } finally { g.thatOpp = was; g.tpTargeting = wasT; g.tpExclude = wasX; }
+  // e3e415 (Rix Maadi Guildmage, read/lose_life.js lostOnly): "target player who lost life this turn": only such a player (the AI: an
+  // opponent who did, never itself)
+  if (e.op === 'lose_life' && e.rd && e.rd.lostOnly) { const lost = p => !!p && (p.self ? g.lostThisTurn() > 0 : !!(p.opp && p.opp.game && p.opp.game.lostThisTurn() > 0));
+    if (!lost(pick) || (pick && pick.self)) { const o = g.livingOpps().find(q => lost({ opp: q }) && playerLegal(g, { opp: q }, ctx && ctx.src)); pick = o ? { opp: o } : null; } }
   if (pick && !playerLegal(g, pick, ctx && ctx.src)) pick = null;      // hexproof (an opponent), shroud (an opponent, or yourself): not a legal choice
   // c5c34c (Infectious Curse, Game#spellCost targetIf.player): cast for less, the spell must target the enchanted player: that one
   if (!pick && ctx && ctx.src && ctx.src.zone === 'stack' && ctx.src.targetIf && ctx.src.targetIf.player) { const o = g.livingOpps().find(p => playerLegal(g, { opp: p }, ctx.src)); pick = o ? { opp: o } : who === 'target_player' && playerLegal(g, { self: true }, ctx.src) ? { self: true } : null; }
@@ -2773,6 +2781,7 @@ function discardSeats(g, e, ctx, rd) {
     case 'each_opponent': return order(g.livingOpps().map(p => p.game));
     case 'target_players': return order(((ctx.tpMulti && ctx.tpMulti.get(e)) || []).filter(p => playerLegal(g, p, ctx.src)).map(p => (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null)));   // T75: chosen on announcement, rechecked now
     case 'couldnt': return order((ctx.couldntWho || []).filter(h => rd.couldntOpps ? h !== g : true));
+    case 'countered': { const h = ctx.countered && ctx.countered.g; return h && !h.eliminated ? [h] : []; }   // e3e415 (Minamo's Meddling, read/discard.js spliced)
     case 'chosen_opp': { const p = T ? chooseOppNow(g, e, ctx) : null; return p && p.game && !p.dead ? [p.game] : []; }   // T326 day D (read/discard.js)
     case 'those': return order(attackedSeats(g, ctx).map(p => p.game));   // the players the attack was aimed at (read/discard.js: Zurzoth)
     case 'defending': { const d = ctx.evt && ctx.evt.opp; return d && d.game && !d.dead ? [d.game] : oppsFor(g, 'opp1').map(p => p.game); }
@@ -2872,6 +2881,10 @@ function discardNow(g, e, ctx, rd) {
     }
     let picks = [];
     if (rd.form === 'hand') picks = hand;
+    else if (rd.form === 'all_kind' && rd.f && rd.f.spliced) {   // e3e415 (Minamo's Meddling, read/discard.js): names of the cards spliced onto the countered spell
+      const sp = (ctx.countered && ctx.countered.obj && ctx.countered.obj.splicedWith) || [], names = new Set(sp.map(o => o && o.def && o.def.name).filter(Boolean));
+      picks = hand.filter(o => names.has(o.def.name));
+    }
     else if (rd.form === 'all_kind' && rd.f && rd.f.sacColours) {   // c5c34c (Mind Extraction, read/discard.js): the sacrificed creature's colours
       const so = ctx.sacrificed || (ctx.sacrificedAll || [])[0] || (ctx.src && ctx.src.sacrificedFor) || null, cols = so && so.def ? (so.lkiColors || so.def.colors || []) : [];
       if (!so) g.skip(cardName(ctx), 'discard: no sacrificed creature on record');
@@ -3264,8 +3277,9 @@ const OPS = {
     }
     if (rd.form === 'attached_to_target') {   // T326 (Strip Bare; read/destroy.js): the target creature's Auras and Equipment
       const atts = t => (g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(o => o.attachedTo === t && (o.def.isAura || o.def.isEquipment || rd.subs.some(x => F.hasSub(h, o, x)))));
-      const okT = o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o) && legalTarget(g, o, ctx);
-      const [t] = chosen(g, e, ctx, () => { const cs = g.bf.concat(g.foreignBf()).filter(okT); const foe = cs.filter(o => (o.home || g) !== g && atts(o).some(a => (a.home || g) !== g)); return (foe.length ? foe : cs.filter(o => atts(o).length)).slice(0, 1); });
+      const okT = o => o && o.zone === 'battlefield' && (rd.onLand ? (o.home || g).isLandObj(o) : (o.home || g).isCreature(o)) && legalTarget(g, o, ctx);
+      // (e3e415 Street Sweeper rd.onLand: a land; the AI picks one carrying an opponent's Aura, else one with no Aura of its own on it)
+      const [t] = chosen(g, e, ctx, () => { const cs = g.bf.concat(g.foreignBf()).filter(okT); if (rd.onLand) { const hit = cs.filter(o => atts(o).some(a => (a.home || g) !== g)); return (hit.length ? hit : cs.filter(o => !atts(o).some(a => (a.home || g) === g))).slice(0, 1); } const foe = cs.filter(o => (o.home || g) !== g && atts(o).some(a => (a.home || g) !== g)); return (foe.length ? foe : cs.filter(o => atts(o).length)).slice(0, 1); });
       if (ctx.announcing) return !!t;
       if (!t || !okT(t)) return false;
       const xs = atts(t); if (!xs.length) { g.note(`    nothing is attached to ${t.def.name}`); return false; }
@@ -7387,6 +7401,7 @@ const OPS = {
     const rd = PUMP.of(e, ctx.abilityText);
     if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'pump not read: ' + String(rd.unread).slice(0, 120));
     if (rd.covered) return false;
+    if (rd.stickerNone) return false;   // e3e415 (Wolf in _____ Clothing, read/pump.js): no sticker is put, so no "when you do"
     if (rd.double) return doublePT(g, e, ctx, rd);
     if (rd.pickDistinct) {   // T326 (Sigardian Zealot, read/pump.js): any number of creatures, no two with the same power; the AI its own, attackers first then the strongest of each power
       if (ctx.announcing) return false;
@@ -10201,6 +10216,7 @@ const OPS = {
         g.note(`    until end of turn, ${g.name} may pay {1} to prevent the next 1 damage to ${sh.toObj ? sh.toObj.def.name : sh.toPl.name}`);
         return true;
       }
+      case 'sticker_put': return false;   // e3e415 (Pin Collection, read/grant_ability.js): no sticker sheet, none is put
       case 'kw_def': {   // c5c34c (Dreams of the Dead, read/grant_ability.js): the keyword and its triggers on the creature just returned
         if (ctx.announcing) return false;
         const ts = ctx.src && ctx.src.textSwapped && ctx.src.textSwapped.rec === (ctx.rec || null) && ctx.src.textSwapped.o.zone === 'battlefield' ? ctx.src.textSwapped.o : null;
@@ -10940,7 +10956,7 @@ const OPS = {
     if (rd.form === 'target') {
       // "Attach it / this Equipment to target creature [you control / an opponent controls]" (reconfigure too)
       const f = (e.target && e.target.object) || { types: ['creature'] };
-      const ff = Object.assign({}, f, { controller: null });
+      const ff = Object.assign({}, f, { controller: null }, rd.friendly ? { text: null } : {});   // (e3e415 Kjeldoran Pride: "other than enchanted creature" is the host left out below)
       const pool = rd.whose === 'you' ? g.bf : rd.whose === 'opp' ? g.foreignBf() : g.bf.concat(g.foreignBf());
       const w0 = wearer();
       const q = rd.quals || [];
@@ -10949,6 +10965,8 @@ const OPS = {
       const picks = chosen(g, e, ctx, () => {
         const c = cands.filter(o => !w0 || o !== w0.attachedTo);
         if (!c.length) return [];
+        // (e3e415 Kjeldoran Pride rd.friendly: any creature may be chosen, the AI chooses among its own)
+        if (rd.friendly) { const mine = c.filter(o => (o.home || g) === g); return mine.length ? g.pilot.chooseCreatures(g, mine, 1, 'attach', ctx).slice(0, 1) : []; }
         return rd.whose === 'you' ? g.pilot.chooseCreatures(g, c, 1, 'attach', ctx).slice(0, 1) : g.pilot.chooseEnemyTargets(g, c, 1, 'attach').slice(0, 1);
       });
       if (picks && picks.length) ctx.aimed = picks.slice();   // "…attach it to target creature you control. Untap that creature." (Galadhrim Bow: read/untap.js 'aimed')
@@ -12920,6 +12938,24 @@ const OPS = {
     // e3 (Kaboom!, read/repeat_for_each.js reveal_dmg_each): the targets are chosen as it is cast (an AI seat: each opponent; the person
     // picks players and planeswalkers); for each one still legal, cards are revealed from the top until a nonland one, that card's mana
     // value is dealt to it, and the revealed cards go to the bottom
+    if (rd.form === 'tapped_namesakes') {   // e3 (Dichotomancy, read/repeat_for_each.js): target opponent's tapped nonland permanents; a namesake of each from their library, onto our battlefield
+      const tapped = h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && o.tapped && !h.isLandObj(o));
+      if (ctx.announcing) {
+        const legal = g.livingOpps().filter(p => p.game && !p.game.eliminated && playerLegal(g, { opp: p }, ctx.src)).map(p => ({ opp: p })); if (!legal.length) return false;
+        const pk = g.isHuman && g.pilot.chooseTargetPlayers ? ((g.pilot.chooseTargetPlayers(g, legal, 1, 1, ctx, e) || [])[0] || null) : legal.slice().sort((x, y) => tapped(y.opp.game).length - tapped(x.opp.game).length)[0];
+        if (pk) { ctx.tpPick = ctx.tpPick || new Map(); ctx.tpPick.set(e, pk); g.note(`    targeting ${pk.opp.game.name}`); }
+        return false;
+      }
+      const pk = ctx.tpPick && ctx.tpPick.get(e), h = pk && pk.opp && pk.opp.game;
+      if (!h || h.eliminated || !playerLegal(g, pk, ctx.src)) { g.note('    no legal opponent: nothing found'); return false; }
+      const got = [];
+      for (const o of tapped(h)) { const c = h.you.library.find(x => x.def.name === o.def.name && !got.includes(x)); if (c) got.push(c); }
+      for (const c of got) { const q = g.borrow(h, c, 'quiet'); if (q) g.move(q, 'battlefield'); }
+      h.shuffle(h.you.library);
+      g.note(`    finds ${got.length ? got.map(c => c.def.name).join(', ') : 'nothing'} in ${h.name}'s library; ${h.name} shuffles`);
+      if (g.table) g.table.settle();
+      return got.length > 0;
+    }
     if (rd.form === 'reveal_dmg_each') {
       const src = ctx.src, games = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
       const pRef = h => (h === g ? { self: true } : { opp: g.livingOpps().find(p => p.game === h) });
@@ -16393,7 +16429,9 @@ function shapeOp(g, e, ctx, rdOver) {
   const fitsF = (o, f) => { if (!f) return true; const h = o.home || g, ff = Object.assign({}, f, { controller: null, all: null, other: null }); const nb = ff.nonbasic, nl = ff.nonland; delete ff.nonbasic; delete ff.nonland; return !(nb && o.def.supertypes.has('basic')) && !(nl && o.def.isLand) && F.matches(h, ff, o, src); };
   let objs;
   if (sc.k === 'target') {
-    const f = sc.filter || {};
+    let f = sc.filter || {};
+    // e3e415 (Illusion // Reality: "target spell or permanent"): a permanent of any kind (a spell on the stack is not offered here)
+    if (Array.isArray(f.types) && f.types.includes('spell') && f.types.includes('permanent')) f = Object.assign({}, f, { types: f.types.filter(t => t !== 'spell' && t !== 'permanent'), text: null });
     const legal = () => table().filter(o => o.zone === 'battlefield' && !(sc.other && o === src) && (f.controller === 'you' ? !g.isForeign(o) : f.controller === 'opp' ? g.isForeign(o) : true) && fitsF(o, f) && legalTarget(g, o, ctx));
     // e2 (read/change_type.js perOpp, Welcome to . . .): up to one for each opponent, the AI taking each one's best
     if (sc.perOpp) objs = chosen(g, e, ctx, () => { const c = legal(); return g.opps.filter(p => !p.dead).flatMap(p => { const theirs = c.filter(o => (o.home || g) === p.game); const pk = g.pilot.chooseShapeTargets ? g.pilot.chooseShapeTargets(g, theirs, 1, { harm: true, upTo: true, src, pt: sp.pt, animate: true }) : theirs.slice(0, 1); return (pk || []).filter(o => theirs.includes(o)).slice(0, 1); }); });

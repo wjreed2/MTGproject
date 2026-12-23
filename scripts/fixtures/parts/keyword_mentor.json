@@ -396,12 +396,12 @@
 },
 {
 "card": "Goblin Coward Parade",
-"variation": "tail: unread '{TK}{TK} \u2014 Mentor' (a sticker's cost)",
+"variation": "a sticker sheet (cards.js stickerSheet): '{TK}{TK} \u2014 Mentor' is an ability sticker, none of its own",
 "steps": [
 {
 "expect": {
 "unread": "kw:Goblin Coward Parade:mentor:unread",
-"words part": "part:Goblin Coward Parade:mentor:has"
+"words part": "part:Goblin Coward Parade:mentor:not"
 }
 }
 ]

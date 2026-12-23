@@ -63,6 +63,7 @@ const KINDS = [
   [/a colou?r of a card in your graveyard/, () => ({ colours: 'among', among: { zone: 'graveyard' } })],
   [/any (colou?r|type) that an? (basic land|land|gate) (you|an opponent) controls? could produce/, m => ({ colours: 'could_produce', what: m[1].startsWith('type') ? 'type' : 'color', of: m[2] === 'basic land' ? 'basic' : m[2], whose: m[3] === 'you' ? 'you' : 'opp' })],
   [/any type the sacrificed land could produce/, () => ({ colours: 'could_produce', what: 'type', of: 'sacrificed', whose: 'you' })],   // e2 (Squandered Resources): the land the cost sacrificed (Game#manaEnv)
+  [/\bthis (?:artifact|permanent)'s last noted type and amount of mana\b/, () => ({ colours: 'noted_all' })],   // e3 (Ice Cauldron): each unit it noted (Game#activate obj.notedUnits)
   [/\bthis (?:artifact|permanent)'s last noted type\b/, () => ({ colours: 'noted' })],   // T76: Jeweled Amulet (Game#activate notes obj.notedMana)
   [/\bany type that (?:land|permanent|creature|artifact token) produced\b/, () => ({ colours: 'type' })],
   [/enters(?: the battlefield)?, choose a colou?r[\s\S]*\bchosen colou?r\b/, () => ({ colours: 'chosen' })],             // chosen as it entered (Coldsteel Heart)
@@ -118,6 +119,9 @@ function read(e, words) {
   // c5c34c (Pulse of Llanowar): "it produces mana of a color of your choice instead of any other type": the table lock's (read/restriction.js
   // land_mana basic; Game#sources), it adds nothing itself
   if (!m && /^it produces mana of a colou?r of your choice instead of any other type\.?$/.test(w)) { rd.colours = 'by'; rd.by = 'restriction'; return rd; }
+  // e3e415 (Pale Moon): "Until end of turn, if a player taps a nonbasic land for mana, it produces colorless mana instead of any other type.":
+  // the spell's turn-long replacement (read/replacement.js nonbasic_c_turn; Game#sources), it adds nothing itself
+  if (!m && /^it produces colorless mana instead of any other type\.?$/.test(w.trim()) && /^until end of turn, if a player taps a nonbasic land for mana, it produces colorless mana instead of any other type\.?$/.test(lc(words).trim())) { rd.colours = 'by'; rd.by = 'replacement'; return rd; }
   if (!m && /^(?:(?:and )?[a-z]+ produce \{[wubrgc]\}(?:, )?)+ instead of any other type\.?$/.test(w)) { rd.colours = 'by'; rd.by = 'restriction'; return rd; }   // t326 (Reality Twist): the table lock's (read/restriction.js land_mana subMap)
   // e3e415 (Deep Water): "Until end of turn, if you tap a land you control for mana, it produces {U} instead of any other type.": a
   // replacement of this turn's land mana of yours (effects.js add_mana 'land_turn', Game#sources landTypeTurn), no mana added now
@@ -209,6 +213,7 @@ function units(rd, n, env) {
     case 'chosen': { const c = env.chosen || ''; const u = set((rd.orFixed || '') + c); if (!u) return []; once = [u]; break; }
     case 'circled': { const u = set(String(env.circled || '').replace(/C/g, '')); if (!u) return []; once = [u]; break; }
     case 'noted': { const u = set(env.noted); if (!u) return []; once = [u]; break; }   // T76
+    case 'noted_all': return (env.notedAll || []).filter(c => /^[WUBRGC]$/.test(c));   // e3 (Ice Cauldron): the units noted, one each (the data's n is that amount)
     case 'imprinted': { const u = set(env.imprinted); if (!u) return []; once = [u]; break; }
     case 'own_colours': { const u = set(String(env.own || '').replace(/C/g, '')); if (!u) return []; once = [u]; break; }
     case 'among': { const u = set(String(env.among || '').replace(/C/g, '')); if (!u) return []; once = [u]; break; }
@@ -332,7 +337,8 @@ function spend(text) {
     else if (/^activate power-up abilities$/.test(p)) sp.ability.push({ powerup: true, types: [], subs: [], notTypes: [] });
     else if ((m = /^cast (.+?)$/.exec(p))) {
       const alts = m[1].split(/,? or (?=an? |[a-z]+ spells?$)/);                // "a dragon spell or an omen spell"
-      for (const a of alts) { if (/^(?:an? )?face-down (?:creature )?spells?$/.test(a.trim())) { sp.cast.push(Object.assign(nounOf('spells'), { faceDown: true })); continue; }   // T157: cast face down (Game#castable 'facedown': planFaceDown)
+      for (const a of alts) { if (/^the last card exiled with (?:this artifact|this permanent|~)$/.test(a.trim())) { sp.cast.push(Object.assign(nounOf('spells'), { lastExiledWith: true })); continue; }   // e3 (Ice Cauldron): Game spendOnly
+        if (/^(?:an? )?face-down (?:creature )?spells?$/.test(a.trim())) { sp.cast.push(Object.assign(nounOf('spells'), { faceDown: true })); continue; }   // T157: cast face down (Game#castable 'facedown': planFaceDown)
         const n = nounOf(a.replace(/\bspells?\b(?= |$)/, 'spells').trim()); if (n) sp.cast.push(n); else sp.unread = (sp.unread ? sp.unread + '; ' : '') + 'cast ' + a; }
     } else if (/^gain a class level$/.test(p)) {
       sp.ability.push({ levelUp: true, types: [], subs: [], notTypes: [] });           // T282: a Class's level-up ability (716.2a; Sorcerer Class)
@@ -577,7 +583,7 @@ function revealHandCards(rh, hand) {
     return typed && (rh.minPower == null || (d.types.has('creature') && Number(d.basePower) >= rh.minPower)); });
 }
 /** T76: "Note the type of mana spent to pay this activation cost" (Jeweled Amulet): Game#activate keeps it as obj.notedMana. */
-const NOTES_MANA = /\bnote the type of mana spent to pay this activation cost\b/i;
+const NOTES_MANA = /\bnote the type (?:and amount )?of mana spent to pay this activation cost\b/i;   // (e3 Ice Cauldron: "type and amount", Game#activate obj.notedUnits)
 function notesMana(text) { return NOTES_MANA.test(String(text || '')); }
 // T241: "This land deals 1 damage to you." filed as lose_life (Cabal Pit): the words say damage (120.3), so it is played as the
 // damage effect a painland's own line is (Game#sources hurts; Game#pay runs it); null for any other lose_life.
@@ -637,6 +643,9 @@ function extras(a, rd) {
     // T326 (Rainbow Vale; cards.js manaDelayTail): "At the beginning of the next end step, an opponent gains control of this land.": a
     // delayed trigger the mana ability makes (effects.js runList delays it; read/gain_control.js give, chosen_opp)
     if (e.op === 'gain_control' && !e.condition && /^at the beginning of the next end step, an opponent gains control of this land\.?$/i.test(String(e.text || '').trim())) { riders.push(e); continue; }
+    // e3e415 (Witch Engine: "{T}: Add {B}{B}{B}{B}. Target opponent gains control of this creature."): the creature goes to the opponent as
+    // the mana is made (read/gain_control.js give, target_opp)
+    if (e.op === 'gain_control' && !e.condition && /^target opponent gains control of (?:this creature|~)\.?$/i.test(String(e.text || '').trim())) { riders.push(e); continue; }
     // T326 (Barbed Sextant: "Add one mana of any color. Draw a card at the beginning of the next turn's upkeep."): a delayed draw
     // set up as the mana is made (effects.js runList's delayed effect, as Mishra's Bauble's) (c5: Astrolabe's data keeps "draw a card" in the text)
     if (e.op === 'draw' && !e.condition && /^(?:draw a card )?at the beginning of the next turn'?s upkeep\.?$/i.test(String(e.text || '').trim()) && /\bdraw a card at the beginning of the next turn'?s upkeep\.?$/.test(txt)) { riders.push(e); continue; }

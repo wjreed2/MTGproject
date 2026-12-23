@@ -55,7 +55,7 @@ F('players', 'for each opponent you have', { what: 'count', count: 'players' });
 F('colours', 'for each color among permanents you control', { what: 'count', count: 'colours' });
 F('counters', 'for each burden counter on The One Ring', { what: 'count', count: 'counters' });
 F('removed', 'for each +1/+1 counter removed this way', { what: 'carry', step: 'counters_removed' });
-ck('an unread amount is marked (a word nothing counts)', !!fields('the number of name stickers on it').unread);
+ck('an unread amount is marked (a word nothing counts)', !!fields('the number of glimmering widgets on it').unread);
 ck('a spell\'s amount is locked as it resolves; a permanent\'s static keeps updating', AMT.lockOf('resolve') === 'resolve' && AMT.lockOf('static') === 'continuous');
 // 107.1b: a result below 0 is 0
 { const Fq = require('../engine2/sim/filter'); const g = { you: { hand: [1, 2], life: 40 }, bf: [], opps: [], table: null };

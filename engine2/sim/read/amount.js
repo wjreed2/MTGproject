@@ -38,7 +38,8 @@ function core(w) {
     const s0 = s;
     s = s.replace(/^x (plus|minus) (\d+|one|two|three|four|five), where x is (.+)$/, '$3 $1 $2')   /* T212: 'X plus 2, where X is …' (Invasion of Tarkir) */.replace(/^x,? (?:where x is |x is )/, '').replace(/^x, (?=the |for each )/, '').replace(/^where x is /, '').replace(/^x is /, '')
       .replace(/^\{\d+\} less to cast (?=for each )/, '').replace(/^\{\d+\} less (?=for each )/, '').replace(/^\{1\} (?=for each )/, '')   /* T223: '{1} for each experience counter you have' (Mizzix: the data cuts 'less to cast') */   /* T212: '{1} less for each …' (Fast Forward) */   // P35b: a cost reduction's "{1} less to cast for each …" (the reduction's own per)
-      .replace(/^x plus (\d+|one|two|three|four|five) life, where x is (the number of .+)$/, '$2 plus $1')   /* c5 (An-Havva Inn): 'X plus 1 life, where X is the number of green creatures on the battlefield' */
+      .replace(/^x plus (\d+|one|two|three|four|five) life, where x is (the number of .+)$/, '$2 plus $1')
+      .replace(/^x plus (\d+|one|two|three|four|five) damage to you, where x is (the number of .+)$/, '$2 plus $1')   /* e3e415 (Hellfire): 'X plus 3 damage to you, where X is the number of creatures that died this way' */   /* c5 (An-Havva Inn): 'X plus 1 life, where X is the number of green creatures on the battlefield' */
       .replace(/^an amount of (?:\{[a-z0-9/]+\})+ equal to /, '')   /* T263: 'an amount of {B} equal to the sacrificed artifact's mana value' (Priest of Yawgmoth) */
       .replace(/^(?:damage|life|counters?|cards?) equal to /, '').replace(/^equal to /, '').replace(/^a number of [a-z +/-]+? equal to /, '')
       // T267: a pump's own size filed into its amount ('+1/+1 for each experience counter you have', Kelsien; '+1/+0 for each oil
@@ -541,6 +542,7 @@ function family(s) {
   if (/^(?:(?:x, where x is )?the number of |for each )?creatures? in your party$|^in your party$/.test(s)) return { what: 'count', count: 'party', whose: 'you' };   // P35b: 700.8 (Cleric, Rogue, Warrior, Wizard: one each)
   if (/^(?:for each|the number of) (?:creatures?|permanents?) that phased out this way$/.test(s)) return { what: 'count', count: 'step', step: 'phased' };   // e2 (Out of Time): effects.js phase_out ctx.phasedWay
   { const dw = /^for each (creature|permanent|artifact|land|enchantment|planeswalker|nonland permanent) (destroyed|exiled|sacrificed) this way$/.exec(s); if (dw) return { what: 'count', count: 'step', step: 'removed', noun: dw[1], verb: dw[2] }; }
+  { const dw = /^(?:for each (creature|permanent|artifact|nonland permanent)|the number of (creature|permanent|artifact|nonland permanent)s) that died this way$/.exec(s); if (dw && dw[2]) return { what: 'count', count: 'step', step: 'removed', noun: dw[2], verb: 'died' }; }   // e3e415 (Hellfire: "X plus 3 …, where X is the number of creatures that died this way")
   { const dw = /^for each (creature|permanent|artifact|nonland permanent) that died this way$/.exec(s); if (dw) return { what: 'count', count: 'step', step: 'removed', noun: dw[1], verb: 'died' }; }   // e3 (Reign of Terror): the destroyed ones now in a graveyard (filter.js)   // P35b: what the step before it removed (ctx.removedAll)
   // P35e: what the step before it did, by its own record: discarded (ctx.discarded), tapped (ctx.tappedWay) (revealed / exiled /
   // milled this way stay unread: a reveal from the hand records nothing yet); noun: the cards / creatures of that kind (read/discard.js cardKind)
@@ -639,6 +641,8 @@ function readOf(n) {
       if (r && r.k !== 'text') return { what: 'or_if', a: +om[1], b: +om[2], cond: om[3], words: n.formula }; } }
   // T76: "Add one mana of this artifact's last noted type" (Jeweled Amulet): the data files the mana's TYPE as the amount; the words say one (read/add_mana.js colours 'noted')
   if (n.kind === 'variable' && /^this (?:artifact|permanent)'s last noted type$/i.test(String(n.formula || '').trim())) return { what: 'fixed', value: 1, typeWords: true };
+  // e3 (Ice Cauldron): "this artifact's last noted type and amount of mana": the units noted (read/add_mana.js noted_all counts them itself)
+  if (n.kind === 'variable' && /^this (?:artifact|permanent)'s last noted type and amount of mana$/i.test(String(n.formula || '').trim())) return { what: 'fixed', value: 1, typeWords: true, notedAll: true };
   // T326 (Drain Power): "you add the mana lost this way" filed as the add's amount: the units are the effect's own (read/add_mana.js
   // 'drain_lands' moves the target player's pool; nothing is counted here)
   if (n.kind === 'variable' && /^the mana lost this way\.?$/i.test(String(n.formula || '').trim())) return { what: 'fixed', value: 0, typeWords: true, drainLost: true };
@@ -1116,7 +1120,10 @@ function fam274(s) {
   if (/^(?:where x is )?the amount of \{e\} paid this way$/.test(s)) return { what: 't274', k: 'energyPaid' };   // T326 (Pia Nalaar: read/branch.js FLOW 39)
   // T326 (Last Voyage of the _____): "for each name sticker on this Aura with seven or fewer letters": no sticker sheet, none put: 0
   if (R('(?:each )?name stickers? on (?:this aura|this enchantment|~) with [a-z]+ or (?:fewer|more) letters').test(s)) return { what: 't274', k: 'stickerVowels' };
-  if (R('unique vowels? on that sticker').test(s)) return { what: 't274', k: 'stickerVowels' };   // trip3 (_____ Goblin; read/attach.js sticker): no sticker sheet, no sticker: 0
+  if (R("(?:the number of )?o'?s in name stickers? on (?:this enchantment|this creature|this artifact|~|it)").test(s)) return { what: 't274', k: 'stickerVowels' };   // e3e415 (_____ Balls of Fire): no sticker is put: 0
+  if (R('unique vowels? on that sticker').test(s)) return { what: 't274', k: 'stickerVowels' };
+  // e3e415 (_____ _____ _____ Trespasser): "for each name sticker on it": no sticker sheet, no sticker is put: 0
+  if (R('name stickers? on (?:it|~|this creature|this vehicle)(?: that begins? with the chosen letter)?').test(s)) return { what: 't274', k: 'stickerVowels' };   // (_____ _____ Rocketship: "… that begins with the chosen letter")   // trip3 (_____ Goblin; read/attach.js sticker): no sticker sheet, no sticker: 0
   if (R("attractions? you'?ve visited this turn").test(s)) return { what: 't274', k: 'attractionsVisited' };   // trip3 (Squirrel Squatters; read/attraction.js): 0
   if (R("differently named dungeons? you'?ve completed").test(s)) return { what: 't274', k: 'dungeonsNamed' };   // (dungeons.js complete: g.dungeonsCompleted)
   if (R('creatures? chosen before it').test(s)) return { what: 't274', k: 'chosenBefore' };

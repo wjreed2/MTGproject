@@ -1,4 +1,7 @@
 'use strict';
+// e3: names first printed in a set ("with a name originally printed in the <set> expansion"; engine2/sim/data/original-sets.json)
+let ORIG = null;
+function origSet(set, o) { if (!ORIG) { ORIG = {}; const d = require('./data/original-sets.json').sets; for (const k in d) ORIG[k] = new Set(d[k]); } const S = ORIG[set], d = o && o.def; if (!S || !d) return false; return S.has(d.name) || (!!d.frontName && S.has(d.frontName)) || String(d.name || '').split(' // ').some(n => S.has(n)); }
 /** T180: a player's counters of one kind (poison on the seat or a goldfish opponent; the rest Game#givePlayerCounter's pcounters). */
 function playerCounters(p, kind) { const h = p.game || (p.you ? p : null); if (kind === 'poison') return (h ? h.you.poison : p.poison) || 0; return (h && h.you.pcounters && h.you.pcounters[kind]) || 0; }
 // T15: the X of the ability being announced or resolved belongs to its controller's seat (Game#_runX); a target among another
@@ -68,10 +71,16 @@ function interpretText(text) {
   eat(/^\s*it \(the entering creature\)\s*$/g, (g, o, src, ref) => !ref || o === ref);
   // (e3 Detention Vortex: "enchanted permanent's activated abilities": the ban's subject is the enchanted permanent; read/restriction.js reads the ban)
   eat(/(?<=\benchanted (?:permanent|creature|artifact|land))'s activated abilities$/g, null);
+  // e3 (City in a Bottle, Golgothian Sylex, Apocalypse Chime): "with a name originally printed in the <set> expansion": a name first printed
+  // in that set (engine2/sim/data/original-sets.json, from the printings)
+  { const om = /\bwith a name originally printed in the (arabian nights|antiquities|homelands) expansion\b/.exec(rest); if (om) eat(/\s*with a name originally printed in the (?:arabian nights|antiquities|homelands) expansion\s*/g, (g, o) => origSet(om[1], o)); }
   // (e3 Treva, the Renewer: "each permanent of that color": the colour its ability chose as it resolved, kept on the source (effects.js choose))
   eat(/^\s*of that colou?r\s*$/g, (g, o, src) => !!(src && src.chosenColor) && (((o.zone === 'battlefield' ? (o.home || g).chars(o).colors : null) || o.def.colors || []).includes(src.chosenColor)));
   // c5c34c (Delirium: "Cast this spell only during an opponent's turn. Tap target creature that player controls."): the data's own
   // gloss of "that player", the active player (eaten first: "that player controls" alone is RF3's) (an opponent: the spell is cast only on their turn)
+  // e3e415 (Misfortune: "An opponent chooses one — … each creature that player controls"): the data's gloss: the opponent who chose the mode
+  // (effects.js pickModes ctx.modeChooser, kept on the source as modeChooserNow while the modes resolve)
+  eat(/\bthat player controls \(the choosing opponent\)/g, (g, o, src) => { const p = (src && src.modeChooserNow) || g.thatOpp; return !!(p && p.game) && (o.home || g) === p.game; });
   eat(/\bthat player controls \(the opponent whose turn it is\)/g, (g, o, src) => { const h = o.home || g, me = (src && src.home) || null; return g.table ? !!g.table.active && h === g.table.active && h !== (me || g) : g.phase === 'opp' && h !== g; });   // (matched from the object's seat: the caster is the spell's)
   // c5 (Space Beleren -1 / -5): "in the sector of your choice": the sector its source chose as the ability resolved (Game#_ability)
   // c5 (Gideon's Triumph): "that attacked or blocked this turn" (eaten before the "or" and "that attacked" rules): Game#declareAttackers / blocks set foughtTurn
@@ -3018,6 +3027,13 @@ function evalRd(g, rd, ctx, src) {
       return cs.every(c => c === cs[0]);
     }
     case 'common_colour': {   // the most common colour among all permanents, ties included (each permanent counts once per colour it has)
+      if (rd.chosen) {   // e3 (Call to Arms): the source's chosen colour, the only most common one among its chosen player's nontoken permanents
+        const p = src && src.chosenPlayer, h = p && (p.game || p); if (!src) return undefined;
+        const c = src.chosenColor, n = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+        if (h && h.bf) for (const o of h.bf) if (o.zone === 'battlefield' && !o.phasedOut && !o.isToken) for (const k of new Set(h.chars(o).colors || o.def.colors || [])) if (n[k] != null) n[k]++;
+        const top = Math.max(...Object.values(n)), only = !!c && top > 0 && n[c] === top && Object.keys(n).filter(k => n[k] === top).length === 1;
+        return rd.neg ? !only : only;
+      }
       const all = g.table ? g.table.games : [g], n = { W: 0, U: 0, B: 0, R: 0, G: 0 };
       for (const h of all) for (const o of h.bf) if (o.zone === 'battlefield' && !o.phasedOut) for (const c of new Set(h.chars(o).colors || o.def.colors || [])) if (n[c] != null) n[c]++;
       const top = Math.max(...Object.values(n)), most = Object.keys(n).filter(c => n[c] === top && top > 0);
@@ -3631,6 +3647,7 @@ function evalRd(g, rd, ctx, src) {
       return undefined;
     }
     case 'your_turn': return rd.neg ? !myTurn(g) : myTurn(g);
+    case 'sticker_art': return !!rd.neg;   // e3e415 (Goblin Airbrusher, read/branch.js): no sticker is placed, so none is an art sticker
     case 'stickered': return g.bf.some(o => (o.home || g) === g && o.zone === 'battlefield' && Array.isArray(o.stickers) && o.stickers.length > 0);   // e3e415 (Big Winner)
     case 'self_new_ctl': { const o = src || (ctx && ctx.src); if (!o || o.zone !== 'battlefield' || !myTurn(g)) return undefined; const r = !!o.sick; return rd.neg ? !r : r; }   // e3e415 (Erg Raiders)
     case 'evt_by_attacking': { const ev = ctx && ctx.evt; return !!ev && (ev.records || [ev]).some(r => r && r.src && r.src.attacking && (r.amount || 0) > 0); }   // c5c34c (Glyph of Life: damage dealt by an attacking creature)
@@ -4638,4 +4655,4 @@ function thatOppOfPick(g, ctx) {
 }
 /** Is `o` goaded now (701.15): its own goad, an Equipment's "equipped creature is goaded", or a static goad (Game#sameNameGoader). */
 function isGoaded(g, o) { return (!!o.goad && (o.goad.whileCtr ? ((o.counters || {})[o.goad.whileCtr] || 0) > 0 : o.goad.whileCtl ? o.goad.whileCtl === (o.home || g) : (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield' && (!o.goad.auraCtl || o.goad.auraCtl.bf.includes(o.goad.aura))))) || ((o.home || g).table ? (o.home || g).table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped')) || !!((o.home || g).sameNameGoader && (o.home || g).sameNameGoader(o)); }
-module.exports = { protColors, thatOppOfPick, meldPair, colsOf, isGoaded, spellOwnTargets, hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, offBfCreature, extraSubs, subsOf, hasSub, offBfTypes, legendNow };
+module.exports = { origSet, thatOppOfPick, meldPair, colsOf, isGoaded, spellOwnTargets, hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, offBfCreature, extraSubs, subsOf, hasSub, offBfTypes, legendNow, protColors };

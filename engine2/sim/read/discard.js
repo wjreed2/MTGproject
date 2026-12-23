@@ -218,6 +218,8 @@ function classify(e, rd, w0, at, def, a) {
   if (!w && /\blearn\b/.test(at) && who0 === 'you') return set('n', { who: 'you', n: 1, kw: true });
   if (!w && /^as an additional cost\b/.test(at)) return set('by', { by: 'cost' });
   if (!w) return unread('(no words)');
+  // e3e415 (Minamo's Meddling): "Counter target spell. That spell's controller reveals their hand, then discards each card with the same name as a card spliced onto that spell."
+  if (/^that spell's controller reveals their hand, then discards each card with the same name as a card spliced onto that spell$/.test(w) && /^counter target spell\. /.test(at)) return set('all_kind', { who: 'countered', f: { spliced: true } });
   if (/^discard (?:this card|~)(?!\w)/.test(w)) return set('by', { by: 'cost' });
 
   // a granted ability's quoted text (Assassin Gauntlet: Equipped creature … has "Whenever this creature deals combat damage
