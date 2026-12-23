@@ -103,6 +103,9 @@ const num = v => { const n = parseInt(v, 10); return Number.isFinite(n) ? n : nu
 
 function isManaAbility(a) {
   const effs = a.effects || [];
+  // e3e415 (Deep Water): "{U}: Until end of turn, if you tap a land you control for mana, it produces {U} instead …" adds no mana (a
+  // replacement of this turn's land mana, read/add_mana.js 'land_turn'): an activated ability that uses the stack, not a mana ability (605.1a)
+  if (a.kind === 'activated' && effs.length === 1 && effs[0] && effs[0].op === 'add_mana' && (require('./read/add_mana').read(effs[0], a.text || '') || {}).colours === 'land_turn') return false;
   if (a.kind === 'mana' || (a.kind === 'activated' && effs.length > 0 && effs.every(e => e.op === 'add_mana'))) return true;
   // t326 (Animal Attendant): "{T}: Add one mana of any color. If that mana is spent to cast a non-Human creature spell, …": an add with
   // the spent-mana rider read/add_mana.js reads (its grant: Game#cast applies it) beside it is still a mana ability (605.1a)

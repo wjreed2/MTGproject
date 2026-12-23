@@ -396,6 +396,7 @@ class Table {
     // An AI seat's own decision (pilot.payUnless: what it loses against the mana's best other use); else the silent policy.
     // trip3 (Thrull Wizard, read/counter_spell.js rd.unless.orPip): "{B} or {3}": the one coloured mana when it can be paid, else the generic
     const pipPlan = info && info.orPip ? planPayment({ generic: 0, pips: [info.orPip] }, og.you.pool, og.sourcesFor(null)) : null, nOwe = pipPlan ? 1 : n, says = pipPlan ? info.orPip : String(n);
+    if (info && info.pipOnly && !pipPlan) { viewer.note(`    ${og.name} cannot pay {${info.orPip}}`); return false; }   // e3e415 (Quenchable Fire): the pip only, never generic
     const mine = og.pilot.payUnless ? og.pilot.payUnless(og, nOwe, Object.assign({ who: 'opp' }, info || {})) : undefined;
     const yes = mine !== undefined ? mine : this.policy.payTax(fake, state, nOwe, info || {});
     const life = (info && info.life) || 0;   // c5 (Mundungu: "pays {1} and 1 life"): both or neither (119.4: only with that much life)
