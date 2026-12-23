@@ -9931,6 +9931,53 @@ row('Sticker sheets (Giant Mana Cake, Werewolf Lightning Mage): no abilities of 
   g.move(a, 'hand'); for (let i = 0; i < 6; i++) g.you.pool.push('R');
   check('a sheet in hand is not castable', !g.castable(a, 'hand'), null);
 });
+row('Urza, Planeswalker: its own loyalty abilities twice each turn rather than only once', () => {
+  const H = mk({ me: ['Urza, Planeswalker'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const u = H.put('me:Urza, Planeswalker', 'battlefield'), g = H.t.games[0];
+  u.counters.loyalty = u.counters.loyalty || 7;
+  check('options before any activation', g.loyaltyOptions(u).length > 0, null);
+  u.used = u.used || {}; const lk = g.loyKey(); u.used.pw = lk; u.used.pwN = { key: lk, n: 1 };
+  check('once activated this turn: a second activation is offered', g.loyaltyOptions(u).length > 0, null);
+  u.used.pwN = { key: lk, n: 2 };
+  check('twice activated: no third', g.loyaltyOptions(u).length === 0, g.loyaltyOptions(u).length);
+});
+row('Roxi, Publicist to the Stars: no art stickers anywhere (no sticker sheet), so power 0; its ETB distributes none', () => {
+  const H = mk({ me: ['Roxi, Publicist to the Stars', 'Hill Giant'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
+  H.put('me:Hill Giant', 'battlefield'); H.put('me:Roxi, Publicist to the Stars', 'battlefield');
+  check('power 0 (no stickered permanents or cards)', /^0\//.test(H.pt('me:Roxi, Publicist to the Stars')), H.pt('me:Roxi, Publicist to the Stars'));
+  check('Hill Giant unchanged', H.pt('me:Hill Giant') === '3/3', H.pt('me:Hill Giant'));
+  check('no read gap skipped', !H.skips().some(x => /roxi/i.test(x)), H.skips());
+});
+row('Wolf in _____ Clothing: no name sticker is put, so no -1/-1 to anything', () => {
+  const H = mk({ me: ['Wolf in _____ Clothing'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
+  H.put('op:Grizzly Bears', 'battlefield'); H.put('me:Wolf in _____ Clothing', 'battlefield');
+  check('Grizzly Bears still 2/2', H.pt('op:Grizzly Bears') === '2/2', H.pt('op:Grizzly Bears'));
+  check('wolf on the battlefield, no skip', !H.skips().some(x => /wolf|pump not read/i.test(x)), H.skips());
+});
+row('Attraction cards (Hall of Mirrors, Concession Stand, Swinging Ship): no abilities in play, never cast from a main deck', () => {
+  const H = mk({ me: ['Hall of Mirrors', 'Concession Stand', 'Swinging Ship', 'Mountain'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.t.games[0], at = ['Hall of Mirrors', 'Concession Stand', 'Swinging Ship'].map(n => H.find('me:' + n));
+  check('each is an Attraction with no abilities or keywords', at.every(o => o && o.def.attractionCard && !o.def.abilities.length && !o.def.keywords.size && (o.def.attractionAbilities || []).length > 0), at.map(o => o && [o.def.name, o.def.abilities.length]));
+  for (const o of at) g.move(o, 'hand'); for (let i = 0; i < 8; i++) g.you.pool.push('R');
+  check('none is castable from hand', at.every(o => !g.castable(o, 'hand')), at.map(o => !!g.castable(o, 'hand')));
+});
+row('Talion, the Kindly Lord: an opponent casts a spell with the chosen number as its mana value: that player loses 2 life, I draw', () => {
+  const H = mk({ me: ['Talion, the Kindly Lord', 'Island', 'Island'], op: ['Grizzly Bears', 'Forest'], op2: [] }, { ai: true, cards });
+  const t = H.put('me:Talion, the Kindly Lord', 'battlefield'); t.chosenNumber = 2;
+  const g = H.G('me'), go = H.G('op'), l0 = go.you.life, h0 = g.you.hand.length;
+  H.cast('op:Grizzly Bears', { pool: ['G', 'G'] }); H.settle();
+  check('the caster lost 2 life', go.you.life === l0 - 2, [l0, go.you.life]);
+  check('I drew a card', g.you.hand.length === h0 + 1, [h0, g.you.hand.length]);
+});
+row('Renewed Solidarity: at my end step, a copy of each token of the chosen type that entered this turn', () => {
+  const H = mk({ me: ['Renewed Solidarity', 'Raise the Alarm', 'Plains', 'Plains'], op: [], op2: [] }, { ai: true, cards });
+  const r = H.put('me:Renewed Solidarity', 'battlefield'); r.chosenType = 'soldier';
+  const g = H.G('me');
+  let n0 = -1;
+  H.turn('me', { main1: () => { H.cast('me:Raise the Alarm', { pool: ['W', 'W'], keepTurn: true }); H.settle(); n0 = g.bf.filter(o => o.def.name === 'Soldier').length; } });
+  const n1 = g.bf.filter(o => o.def.name === 'Soldier').length;
+  check('two Soldiers made, then two copies at the end step', n0 === 2 && n1 === 4, [n0, n1, H.log(/Renewed|copy/i, 6)]);
+});
 // trip3: "Artifact spells you cast have replicate {2}{U}." (read/grant_keyword.js spell_kw with cost; Game#optSpec / #replicateSpec)
 row('Hugh, First of Many: artifact spells have replicate {2}{U}; a token copy for each payment, other spells none', () => {
   const H = mk({ me: ['Hugh, First of Many', 'Ornithopter', 'Sol Ring', 'Divination'], op: [], op2: [] }, { ai: true, cards });

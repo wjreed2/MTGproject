@@ -7281,6 +7281,7 @@ const OPS = {
     const rd = PUMP.of(e, ctx.abilityText);
     if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'pump not read: ' + String(rd.unread).slice(0, 120));
     if (rd.covered) return false;
+    if (rd.stickerNone) return false;   // e3e415 (Wolf in _____ Clothing, read/pump.js): no sticker is put, so no "when you do"
     if (rd.double) return doublePT(g, e, ctx, rd);
     if (rd.pickDistinct) {   // T326 (Sigardian Zealot, read/pump.js): any number of creatures, no two with the same power; the AI its own, attackers first then the strongest of each power
       if (ctx.announcing) return false;

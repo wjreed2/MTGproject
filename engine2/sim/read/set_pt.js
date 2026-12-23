@@ -174,6 +174,9 @@ function early(e, a, def) {
       // c5c34c (Living Lore): "power and toughness are each equal to the exiled card's mana value": the card its "As this creature enters,
       // exile …" replacement exiled with it (read/exile.js marks it; read/amount.js exiledWithSrc mv)
       if (/^the exiled card'?s mana value$/.test(m[2].trim()) && def && (def.replacements || []).some(r => r && r.a && r.a.replaces && r.a.replaces.event === 'etb' && /^as (?:~|this creature) enters, exile an? [a-z ]+ card from your graveyard\.?$/.test(lc(String(r.a.text || '').replace(new RegExp(String(def.name || '~').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), '~')).trim()))) { q = { kind: 'variable', formula: 'the mana value of the card exiled with this permanent' }; plus = 0; }
+      // e3e415 (Roxi, Publicist to the Stars): "the number of permanents you control with an art sticker plus the number of cards in your
+      // graveyard with an art sticker": no sticker sheet here, no sticker is ever put (read/put_counter.js 'sticker'): none, so 0
+      if (/^the number of permanents you control with an art sticker plus the number of cards in your graveyard with an art sticker$/.test(m[2].trim())) { q = { kind: 'fixed', value: 0 }; plus = 0; }
       // an amount the game has no way to count is not read (the tail: the quantity it needs)
       if (!require('../filter').countable(q)) { put(e, { unread: 'counted amount not read: ' + String(q.formula || (q.of && q.of.text) || m[2]).slice(0, 100), _t: t }); return true; }
       const rd = { form: 'cda', p: both || pOnly ? q : null, t: both || goyf ? q : !pOnly ? q : null, plus, tPlus, _t: t };

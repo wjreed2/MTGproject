@@ -445,6 +445,9 @@ function read(e, a, def, where, ptext, prev) {
   // T326 (Clandestine Chameleon): "you may put a sticker on a nonland permanent you own": as read/attach.js's (trip3, Command
   // Performance), no player here brings a sticker sheet, so no sticker is put (effects.js 'sticker')
   if (/^(?:then )?(?:you may )?put an? (?:name |art |ability |power and toughness )?sticker on (?:(?:a|target|another) [a-z ,-]+?|it)\.?$/.test(String(t || aw).trim())) { rd.form = 'sticker'; return rd; }   // ("on it": T326 Last Voyage of the _____)
+  // e3e415 (Roxi, Publicist to the Stars): "distribute up to two art stickers among one or two nonland permanents you own": as above, no
+  // sheet, so none is put
+  if (/^distribute up to (?:one|two|three) (?:name |art |ability )?stickers among one or (?:two|three) nonland permanents you own\.?$/.test(String(t || aw).trim())) { rd.form = 'sticker'; return rd; }
   // T326 (_____-o-saurus): "Put a +1/+1 counter on it for each unique vowel on that sticker.": no sticker was put (no sheet), so none
   if (e.n && /^for each unique vowel on that sticker$/i.test(String(e.n.formula || '').trim()) && /\byou may put a name sticker on it\b/.test(lc(aw))) { rd.form = 'sticker'; return rd; }
   // (e3e415 Sword-Swallowing Seraph: a counter on a creature "with a name sticker on it" is a real counter; the qualifier is filter.js's)

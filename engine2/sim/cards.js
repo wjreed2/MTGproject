@@ -676,6 +676,11 @@ function buildDef(entry) {
     // permanent, and no sticker is put in these games (read/attach.js, read/put_counter.js 'sticker'). So it has none (the stickers'
     // abilities kept apart in def.stickerAbilities, never run: sim-part-coin-die-test.js runs Squid Fire Knight's roll effect from there).
     if (tl.types.size === 1 && tl.types.has('stickers')) { def.stickerAbilities = def.abilities; def.abilities = []; def.keywords = new Map(); def.stickerSheet = true; }
+    // e3e415 (Hall of Mirrors, Concession Stand, Ferris Wheel …: "Artifact — Attraction"): an Attraction card belongs in its owner's
+    // Attraction deck, never the main deck (717.2), and no deck here brings an Attraction deck nor does any card put one onto the
+    // battlefield (read/attraction.js), so it never plays and its "Visit —" abilities never run: it has none (kept apart in
+    // def.attractionAbilities: sim-part-extra_combat-test.js runs Swinging Ship's additional combat from there).
+    if ((tl.subtypes || []).some(x => lc(x) === 'attraction')) { def.attractionAbilities = def.abilities; def.abilities = []; def.keywords = new Map(); def.attractionCard = true; }
     // "Earthbend 4." as a spell's whole text arrives as a keyword with no effect.
     if (!def.abilities.length && def.keywords.has('earthbend') && /^\d+$/.test(def.keywords.get('earthbend') || ''))
       def.abilities = [{ kind: 'static', effects: [{ op: 'grant_ability', keyword: 'Earthbend', keyword_param: def.keywords.get('earthbend'), text: 'earthbend ' + def.keywords.get('earthbend') }], text: 'Earthbend ' + def.keywords.get('earthbend') + '.' }];

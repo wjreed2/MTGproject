@@ -199,6 +199,10 @@ function readOne(e, abilityText) {
   // T326 batch K (Prismabasher): "up to X target creatures you control get +X/+X …, where X is <an amount>": the same X is the number
   // of targets and the bonus (effects.js ownTargets nX counts e.n; the pump's amount is e.n too), when the amount reader reads it
   else if (/\bup to x (?:other )?target creatures? you control get \+x\/\+x\b/i.test(words) && !(e.target && e.target.n_targets) && e.n && e.n.kind === 'x' && (m => m && String(m[1]).toLowerCase().trim() === String(e.n.formula).toLowerCase().trim())(/\bwhere x is ([^.]+?)\.?$/i.exec(words.trim())) && (r => r && !r.unread && r.what !== 'probe')(require('./amount').read({ kind: 'variable', formula: e.n.formula }))) rd.nX = true;
+  // e3e415 (Wolf in _____ Clothing): "you may put a name sticker on it. When you do, up to X target creatures each get -1/-1 until end of
+  // turn, where X is the number of unique vowels on that sticker": no player brings a sticker sheet (read/put_counter.js 'sticker'), so
+  // no sticker is put, there is no "when you do", and X would be 0 (read/amount.js stickerVowels): nothing (effects.js pump stickerNone)
+  else if (/\byou may put a name sticker on it\. when you do, up to x target creatures each get [+\-−–]\d+\/[+\-−–]\d+ until end of turn, where x is the number of unique vowels on that sticker\.?$/i.test(String(abilityText || words).trim())) { rd.stickerNone = true; return rd; }
   else if (/\bup to x (?:other )?target\b/i.test(words) && /\bwhere x is\b/i.test(words) && !(e.target && e.target.n_targets)) { rd.unread = words; return rd; }
   // T11: "<it> and that creature each get +2/+0" (two subjects, one of them the creature an earlier effect chose): the data holds
   // one subject, the handler pumps only that one: unread, never half the words

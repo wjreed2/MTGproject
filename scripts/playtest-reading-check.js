@@ -148,6 +148,10 @@ function eventPlayer(a, e) {
   // e3 (Gloom Sower): "Whenever this creature becomes blocked by a creature, that creature's controller loses 2 life and you gain 2
   // life": the blocker's controller (effects.js drain who 'controller' of the event's creature), no target. Proven: scripts/sim-part-trip3-test.js.
   if (e && e.op === 'drain' && /^whenever this creature becomes blocked by a creature, that creature's controller loses \d+ life and you gain \d+ life\.?$/.test(String(a.text || '').toLowerCase().trim()) && a.trigger.event === 'becomes_blocked') return true;
+  // e3e415 (Shapeshifter's Marrow): "At the beginning of each opponent's upkeep, that player reveals the top card of their library. If
+  // it's a creature card, the player puts the card into their graveyard …": "the player" is the same upkeep's player (effects.js: the
+  // revealed card's owner mills it), no target. Proven: scripts/sim-part-trip3-test.js (Shapeshifter's Marrow).
+  if (e && e.op === 'mill' && a.trigger.event === 'upkeep' && /^the player puts the card into their graveyard$/.test(String(e.text || '').toLowerCase().trim()) && /^at the beginning of each opponent's upkeep, that player reveals the top card of their library\. if it's a creature card, the player puts the card into their graveyard\b/.test(String(a.text || '').toLowerCase().trim())) return true;
   const bodyOf = t => unquote(String(t || '')).toLowerCase().replace(/^[^—]*—\s*(?=when|whenever|at\b)/, '').replace(/^(?:when|whenever|at)\b[^,]*,\s*/, '');
   const body = bodyOf((e && e.text) || a.text), all = bodyOf(a.text);   // the effect's clause; the whole ability after its head
   // T202: an effect's OWN words "… to defending player" (Iron Mastiff's d20 rows: "10—19 | … to defending player", "20 | … to
@@ -567,6 +571,10 @@ function notATarget(e, a) {
     // opponents under Leyline of Sanctity: the Curse still moves)
     if (e.op === 'attach' && /^you may attach a curse attached to you to one of your opponents$/i.test(String(e.text || '').trim().replace(/\.$/, ''))) return true;
     if (e.op === 'look_at' && a.kind === 'replacement' && /^as (?:this [a-z]+|~) enters(?: the battlefield)?, look at an opponent's hand, then choose any card name\.?$/i.test(String(a.text || '').trim())) return true;
+    // e3e415 (Null Chamber): "As this enchantment enters, you and an opponent each choose a card name other than a basic land card name.":
+    // the opponent chooses as it enters (a replacement: nothing targeted); read/choose.js pairs the two names, Game#_entered asks the
+    // first living opponent's pilot (obj.chosenNames). Proven: scripts/sim-part-trip3-test.js (Null Chamber).
+    if (e.op === 'choose' && a.kind === 'replacement' && /^as (?:this [a-z]+|~) enters(?: the battlefield)?, you and an opponent each choose a card name(?: other than a basic land card name)?\.?$/i.test(String(a.text || '').trim())) return true;
     // e2 (17 Dec): a static ability of an Aura with "Enchant player" about "creatures enchanted player controls" (Curse of the
     // Nightly Hunt): filter.js reads the words as the permanents of the player the Aura enchants (src.enchantsPlayer), chosen as
     // it was attached, never a target. Proven: scripts/sim-part-e2-test.js (three seats: only that player's creature must attack).
@@ -800,6 +808,11 @@ function whoOther(e, a, leaves) {
       if (i > 0 && !/\btarget (?:player|opponent)\b/.test(at) && /\btarget (?:[a-z,'-]+ ){0,4}?(?:creature|permanent|artifact|enchantment|land|planeswalker|spell)\b/.test(pre) && /\ban opponent controls\b|\btarget [a-z ,'-]*?'s controller\b|\bits controller\b/.test(pre)) continue;
     }
     if (who === 'controller' && e.op === 'put_counter' && /^that (?:opponent|player)$|(?:^its|'s) controller$/.test(m[1]) && pcSourceCtl(e, a)) continue;
+    // e3e415 (Spellshift): "Counter target instant or sorcery spell. Its controller reveals cards … until they reveal an instant or sorcery
+    // card. That player may cast that card without paying its mana cost.": that player is the countered spell's controller (effects.js
+    // ctx.thatController after the counter; the reveal-until casts from that player's library). Proven: scripts/sim-part-trip3-test.js
+    // (Spellshift: the opponent reveals down to Shock and casts it free).
+    if (who === 'controller' && e.op === 'play_from_zone' && m[1] === 'that player' && /^counter target instant or sorcery spell\. its controller reveals cards from the top of their library until they reveal an instant or sorcery card\. that player may cast that card without paying its mana cost\b/.test(String(a.text || '').toLowerCase().trim())) continue;
     // c5c34c (Bronze Bombshell): "when a player other than this creature's owner controls it, that player sacrifices it": the
     // controller is that player (a state trigger the data files as a static; read/sacrifice_forced.js 'that' of evt). Proven: scripts/sim-part-c5-test.js (three seats)
     if (who === 'controller' && e.op === 'sacrifice_forced' && m[1] === 'that player' && /^when a player other than (?:this creature|~)'s owner controls it, that player sacrifices it\b/.test(String(a.text || '').toLowerCase())) continue;
@@ -936,6 +949,10 @@ function attackAsTapped(e, a) {
 const TATK = require('../engine2/sim/read/trigger_attack');
 function checkFace(face, oracle, kwNames) {
   const wrong = [], nofield = []; let effects = 0, worded = 0;
+  // e3e415 (23 Dec): an Unfinity sticker sheet (type line "Stickers") and an Attraction card have no abilities the engine runs (cards.js
+  // stickerSheet / attractionCard: no sticker is put, no Attraction deck is brought, 717.2), so what their data says of those abilities
+  // plays no part: nothing to compare. Proven: scripts/sim-part-trip3-test.js (sticker sheets; Attractions: no abilities, never cast).
+  { const ty = face && face.types; if (ty && ((Array.isArray(ty.card) && ty.card.length === 1 && String(ty.card[0]).toLowerCase() === 'stickers') || (Array.isArray(ty.sub) && ty.sub.some(x => String(x).toLowerCase() === 'attraction')))) return { wrong, nofield, effects, worded }; }
   let cur = null; // the effect being read: each WRONG flag carries it (non-enumerable) for scripts/semantics-backfill-reading.js
   const W = (code, detail) => { const w = { code, detail: String(detail).slice(0, 200) }; Object.defineProperty(w, 'effect', { value: cur }); wrong.push(w); };
   const NF = (code, detail) => nofield.push({ code, detail: String(detail).slice(0, 120) });

@@ -208,6 +208,9 @@ function readWords(w, e, a, def) {
   if (a && (!a.kind || a.kind === 'static') && def && def.name && w === lc(def.name).split(' // ')[0] + ' can be your commander') return { form: 'by', by: 'deck_rule' };
   if (/^it becomes day(?: as (?:this [a-z]+|~) enters)?$/.test(w) && a && a.kind === 'replacement' && /^if it'?s neither day nor night, it becomes day as (?:this [a-z]+|~) enters\.?$/.test(String(a.text || '').toLowerCase().trim())) return { form: 'by', by: 'replacement' };
   if (def && def.prepDef && def.entersPrepared && /^(?:(?:~|this creature) )?enters prepared(?:$|:)/.test(w)) return { form: 'by', by: 'prepared' };
+  // e3e415 (Urza, Planeswalker): "You may activate the loyalty abilities of Urza twice each turn rather than only once." filed as a choice:
+  // read/restriction.js rdr pwTwiceSelf, Game#loyaltyOptions allows a second activation of this planeswalker's own each turn
+  if (a && (!a.kind || a.kind === 'static') && def && /^you may activate the loyalty abilities of .+ twice each turn rather than only once$/.test(w) && require('./restriction').rdr(def).pwTwiceSelf) return { form: 'by', by: 'restriction' };
   // T326 (Gollum, Scheming Guide): "choose land or nonland. An opponent guesses whether the top card of your library is the chosen kind.":
   // the choice and the guess (effects.js choose 'guess_kind': ctx.guessedRight; read/branch.js 'guessed_right')
   if (/^choose land or nonland\. an opponent guesses whether the top card of your library is the chosen kind\.?$/.test(w)) return { form: 'guess_kind' };
