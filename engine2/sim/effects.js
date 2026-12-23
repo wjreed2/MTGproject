@@ -23542,12 +23542,14 @@ function runList0(g, list, ctx) {
         // e3 (Grinning Totem, Elkin Lair): "At the beginning of your next upkeep / the next end step, if you haven't played it, …": a
         // branch delayed by its own words, its condition checked then (read/branch.js 'unplayed')
         || (e.op === 'branch' && e.condition && (RB.read(e.condition) || {}).k === 'unplayed' && /^at the beginning of (the|your) next (end step|upkeep), /i.exec(String(e.text || '').trim()))
-        || (e.op === 'branch' && e.condition && /^at the beginning of the next end step, you may pay (?:\{[^}]+\})+\. if you don'?t\b/i.test(String(e.condition.text || '').trim()) && /^at the beginning of (the) next (end step), /i.exec(String(e.text || '').trim())));   // c5c34c (Koya: read/branch.js late_pay_not)   // "…draw up to two cards at the beginning of the next turn's upkeep" (Arcane Denial: read/draw.js)
+        || (e.op === 'branch' && e.condition && /^at the beginning of the next end step, you may pay (?:\{[^}]+\})+\. if you don'?t\b/i.test(String(e.condition.text || '').trim()) && /^at the beginning of (the) next (end step), /i.exec(String(e.text || '').trim()))
+        || (e.op === 'branch' && e.condition && /^flip a coin at the beginning of the next end step\. if you (?:win|lose) the flip$/i.test(String(e.condition.text || '').trim()) ? ['', 'the', 'end step'] : null));   // T326 (Goblin Kites: read/branch.js flip lateEnd)   // c5c34c (Koya: read/branch.js late_pay_not)   // "…draw up to two cards at the beginning of the next turn's upkeep" (Arcane Denial: read/draw.js)
       if (dl) {
         if (ctx.announcing) { ctx.prevDid = false; continue; }
         const later = Object.assign({}, e, { condition: null, duration: e.condition ? e.duration : undefined, text: String(e.text || '').trim().replace(/^at the beginning of (?:the|your) next (?:end step|turn'?s upkeep|upkeep), (\w)/i, (m0, c) => c.toUpperCase()).replace(/\s*at the beginning of (?:the|your) next (?:end step|turn'?s upkeep|upkeep)/i, '') });
         if (later.rd && later.rd.delay) later.rd = Object.assign({}, later.rd, { delay: null, leadDelay: false });   // drawn / returned then, not delayed again
         if (e.op === 'branch') later.condition = e.condition;   // (e3: the delayed branch keeps its condition)
+        { const fk = e.op === 'branch' && /^flip a coin at the beginning of the next end step\. (if you (?:win|lose) the flip)$/i.exec(String(e.condition && e.condition.text || '').trim()); if (fk) later.condition = { text: fk[1] }; }   // T326 (Goblin Kites): flipped then, not delayed again
         { const kp = e.op === 'branch' && /^(at the beginning of the next end step, you may pay (?:\{[^}]+\})+\. if you don'?t)\b/i.exec(String(e.condition && e.condition.text || '').trim()); if (kp) later.condition = Object.assign({}, e.condition, { text: kp[1] }); }   // c5c34c (Koya: read/branch.js late_pay_not, the payment asked then)
         // T326 day A (Plague Reaver): "Choose target opponent. Return this creature … under that player's control at the beginning of
         // their next upkeep": that opponent (chosen now, ctx.tpNow) is who controls it then; the delayed trigger targets nothing
@@ -23557,6 +23559,7 @@ function runList0(g, list, ctx) {
         if (tpC) { if (!tpG || tpG.eliminated) { ctx.prevDid = false; continue; } later.target = null; later.rd = Object.assign({}, later.rd, { ctlG: tpG }); }
         if (later.rd && /end step/i.test(dl[2]) && /^(?:end|yourEnd)$/.test(later.rd.when || '')) later.rd = Object.assign({}, later.rd, { when: 'now' });   // T29: sacrificed then, not at the end step after (Mardu Siegebreaker)
         const src = ctx.src, carry = carryOf(ctx), text = String(e.text || ctx.abilityText || '').trim();
+        if (e.op === 'branch' && e.condition && /^flip a coin at the beginning of the next end step\. if you (?:win|lose) the flip$/i.test(String(e.condition.text || '').trim()) && ctx.picked) carry.aimed = [...ctx.picked.values()].flat().filter(o => o && o.def && !o.kind);   // T326 (Goblin Kites): "that creature" then is the one targeted now
         const evt0 = (later.rd && later.rd.gy || e.op === 'draw' && later.rd && later.rd.who === 'that') && ctx.evt ? ctx.evt : undefined;   // (c5c34c, Horn of Plenty: "they draw" then is the event's player)
         // a graveyard return delayed by its own words takes the riders of its sentence with it ("… with an additional +1/+1 counter
         // on it at the beginning of the next end step. That creature is a black Zombie …", Grave Betrayal)

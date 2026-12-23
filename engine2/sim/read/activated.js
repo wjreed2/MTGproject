@@ -248,6 +248,8 @@ function costPart(p, selfName) {
   // Tapping other permanents you control as a cost (no summoning sickness for them: 302.6 applies only to {T}/{Q}).
   if ((m = /^tap (an untapped|another untapped|another) (creature) you control$/.exec(s))) return { k: 'tap_others', n: 1, another: true, f: filterWords('creature'), station: false };
   // trip3 (Karn, Living Legacy's emblem): "Tap an untapped artifact you control": any untapped artifact of yours (302.6: not {T}, so no summoning sickness)
+  // T326 (Impelled Giant): "Tap an untapped red creature you control other than this creature" (its power: amount.js tappedStat)
+  if ((m = /^tap an untapped (white|blue|black|red|green) creature you control other than (?:this creature|~)$/.exec(s))) return { k: 'tap_others', n: 1, another: true, f: filterWords(m[1] + ' creature'), station: false };
   if (/^tap an untapped artifact you control$/.test(s)) return { k: 'tap_others', n: 1, another: false, f: filterWords('artifact'), station: false };
   // T326 (Radiant, Serra Archangel): "Tap another untapped creature you control with flying": the same, of those with the keyword (fits f.kw)
   if ((m = /^tap (an|another) untapped creature you control with (flying|haste|defender)$/.exec(s))) return { k: 'tap_others', n: 1, another: m[1] === 'another', f: filterWords('creature with ' + m[2]) };

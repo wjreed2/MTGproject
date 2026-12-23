@@ -33674,5 +33674,79 @@ row("Lava Runner: my own Giant Growth on it costs me a land", () => {
   check('Lava Runner 5/5', H.pt('me:Lava Runner') === '5/5', H.pt('me:Lava Runner'));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (t326 catalog slice 26759-28499, batch 141)
+console.log("Goblin Kites: {R}: target creature you control with toughness 2 or less gains flying; at the next end step flip, lose: sacrifice it");
+for (const [r, lose] of [[0.9, true], [0.1, false]]) row(`Goblin Kites on Gray Ogre: flying; the end-step flip ${lose ? 'lost: the Ogre sacrificed' : 'won: the Ogre stays'}`, () => {
+  const H = mk({ me: ['Goblin Kites', 'Gray Ogre', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Goblin Kites'); const go = H.put('me:Gray Ogre'); H.put('me:Hill Giant'); H.settle();
+  H.activate('me:Goblin Kites', 0, { pool: ['R'], aim: go, keepTurn: true }); H.settle();
+  check('the Ogre flies', H.kws('me:Gray Ogre').includes('flying'), H.kws('me:Gray Ogre'));
+  g.rng = () => r;
+  H.turn('me', {});   // (the harness's next end step: a full turn of mine)
+  check(lose ? 'the Ogre sacrificed' : 'the Ogre stays', (go.zone === 'battlefield') === !lose, [go.zone, H.log(/Kites|coin|flip|sacrific|end/i, 12)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Goblin Kites: a toughness-3 creature is no target", () => {
+  const H = mk({ me: ['Goblin Kites', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Goblin Kites'); const hg = H.put('me:Hill Giant'); H.settle();
+  H.activate('me:Goblin Kites', 0, { pool: ['R'], aim: hg, keepTurn: true }); H.settle();
+  check('the Giant does not fly', !H.kws('me:Hill Giant').includes('flying'), H.kws('me:Hill Giant'));
+});
+console.log("Impelled Giant: trample; tap an untapped red creature you control other than it: +X/+0, X that creature's power");
+row("Impelled Giant taps Hill Giant: 6/3 trample", () => {
+  const H = mk({ me: ['Impelled Giant', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const ig = H.put('me:Impelled Giant'), hg = H.put('me:Hill Giant'); H.settle();
+  H.activate('me:Impelled Giant', 0, { keepTurn: true }); H.settle();
+  check('Hill Giant tapped', hg.tapped, [hg.tapped, H.log(/Impelled|tap/i, 5)]);
+  check('6/3', H.pt('me:Impelled Giant') === '6/3', H.pt('me:Impelled Giant'));
+  check('trample', H.kws('me:Impelled Giant').includes('trample'), H.kws('me:Impelled Giant'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Impelled Giant: a green creature can't pay the cost", () => {
+  const H = mk({ me: ['Impelled Giant', 'Craw Wurm'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Impelled Giant'); const cw = H.put('me:Craw Wurm'); H.settle();
+  try { H.activate('me:Impelled Giant', 0, { keepTurn: true }); } catch (_) {}
+  H.settle();
+  check('still 3/3, the Wurm untapped', H.pt('me:Impelled Giant') === '3/3' && !cw.tapped, [H.pt('me:Impelled Giant'), cw.tapped]);
+});
+console.log("Linessa, Zephyr Mage: {X}{U}{U}, {T}: return target creature with mana value X to its owner's hand");
+row("Linessa: X=4 bounces op's Hill Giant", () => {
+  const H = mk({ me: ['Linessa, Zephyr Mage'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const ln = H.put('me:Linessa, Zephyr Mage'); ln.sick = false; const hg = H.put('op:Hill Giant'); H.settle();
+  H.activate('me:Linessa, Zephyr Mage', 0, { pool: ['U', 'U', 'C', 'C', 'C', 'C'], x: 4, aim: hg, keepTurn: true }); H.settle();
+  check("the Giant in op's hand", op.you.hand.some(c => c.def.name === 'Hill Giant') && !op.bf.some(o => o.def.name === 'Hill Giant'), [H.bf('op'), op.you.hand.map(c => c.def.name), H.log(/Linessa|return/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Circle of Affliction: choose a colour; a source of it deals damage to you: you may pay {1}: target player loses 1, you gain 1");
+row("Circle of Affliction (red): op's Bolt hits me, I pay {1}: op loses 1, I gain 1", () => {
+  const H = mk({ me: ['Circle of Affliction', 'Plains'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); g.pilot.chooseColor = () => 'R'; H.put('me:Plains'); H.put('me:Circle of Affliction', 'hand'); H.settle();
+  H.cast('me:Circle of Affliction', { pool: ['B', 'C'], keepTurn: true }); H.settle();
+  const m0 = g.you.life, o0 = op.you.life;
+  H.cast('op:Lightning Bolt', { pool: ['R'], aim: 'player:me', keepTurn: true }); H.settle();
+  check('I lost 3, gained 1', g.you.life === m0 - 2, [m0, g.you.life, H.log(/Circle|life|pay/i, 8)]);
+  check('op lost 1', op.you.life === o0 - 1, [o0, op.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Circle of Affliction (blue): a red Bolt does nothing more", () => {
+  const H = mk({ me: ['Circle of Affliction', 'Plains'], op: ['Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); g.pilot.chooseColor = () => 'U'; H.put('me:Plains'); H.put('me:Circle of Affliction', 'hand'); H.settle();
+  H.cast('me:Circle of Affliction', { pool: ['B', 'C'], keepTurn: true }); H.settle();
+  const m0 = g.you.life, o0 = op.you.life;
+  H.cast('op:Lightning Bolt', { pool: ['R'], aim: 'player:me', keepTurn: true }); H.settle();
+  check('I lost 3', g.you.life === m0 - 3, [m0, g.you.life]);
+  check('op unchanged', op.you.life === o0, [o0, op.you.life]);
+});
+row("Linessa grandeur: discard another Linessa; op returns a creature, an artifact, an enchantment and a land", () => {
+  const H = mk({ me: ['Linessa, Zephyr Mage', 'Linessa, Zephyr Mage'], op: ['Hill Giant', 'Sol Ring', 'Circle of Affliction', 'Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const ln = H.put('me:Linessa, Zephyr Mage'); ln.sick = false;
+  if (!g.you.hand.some(c => c.def.name === 'Linessa, Zephyr Mage')) H.put('me:Linessa, Zephyr Mage', 'hand');
+  for (const n of ['Hill Giant', 'Sol Ring', 'Circle of Affliction', 'Forest']) H.put('op:' + n); H.settle();
+  H.activate('me:Linessa, Zephyr Mage', 1, { aim: 'player:op', keepTurn: true }); H.settle();
+  const hand = op.you.hand.map(c => c.def.name);
+  check('all four back in op\'s hand', ['Hill Giant', 'Sol Ring', 'Circle of Affliction', 'Forest'].every(n => hand.includes(n)), [hand, H.bf('op'), H.log(/Linessa|return|discard/i, 8)]);
+  check('the other Linessa discarded', H.z('me', 'graveyard').includes('Linessa, Zephyr Mage'), H.z('me', 'graveyard'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
