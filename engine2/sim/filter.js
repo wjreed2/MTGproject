@@ -327,6 +327,7 @@ function interpretText(text) {
   // c5c34c (Shieldmage Advocate): "target card from an opponent's graveyard": a card in the graveyard of a player other than the source's controller
   eat(/\bfrom an opponent'?s graveyard\b/g, (g, o, src) => { const me = (src && (src.home || null)) || g; return o.zone === 'graveyard' && (o.home || g) !== me; });
   eat(/\bwith mana value equal to (?:that|the|the chosen) number\b/g, (g, o, src) => !!src && src.chosenNumber != null && (o.def.mv || 0) === src.chosenNumber);   // T326 (Void)
+  eat(/\bwith power greater than or equal to your life total\b/g, (g, o) => (o.home || g).chars(o).power >= g.you.life);   // c5 (Blazing Hope: the caster's life)
   eat(/\bwith power greater than or equal to the chosen number\b/g, (g, o, src) => !!src && src.chosenNumber != null && (o.home || g).chars(o).power >= src.chosenNumber);   // Expel the Interlopers
   // Flourishing Defenses: "-1/-1 counter placed on a creature" — the counter's kind is the trigger's own check (Game#_emit)
   eat(/(?:-1\/-1|\+1\/\+1|\b[a-z]+) counters? (?:is |are )?(?:placed|put) on (?:a|an|one or more) creatures?\b/g, (g, o) => o.zone !== 'battlefield' || (o.home || g).isCreature(o));
@@ -2060,6 +2061,7 @@ function turnTally(g, r, ctx) {
     if (r.tally === 'attackedWith') return h.turnLog('attackedWith').length;
     if (r.tally === 'dilemma') return h.turnLog('dilemma').length;   // c5c34c (Captain Benjamin Sisko)   // T326 (Search Party Captain)
     if (r.tally === 'spells') { const n = r.kind === 'creature' ? (h.you.creatureSpellsThisTurn || 0) : r.kind === 'instant and sorcery' ? (h.you.instSorcSpellsThisTurn || 0) : r.kind === 'noncreature' ? (h.you.spellsThisTurn || 0) - (h.you.creatureSpellsThisTurn || 0) : (h.you.spellsThisTurn || 0); return n; }
+    if (r.tally === 'died' && r.nontoken) return h.turnLog('died').filter(x => !x.token).length;   // c5 (Tobias, Doomed Conqueror)
     if (r.tally === 'died' && !r.sub) return h.diedThisTurn || 0;
     if (r.tally === 'sac') return h.turnLog('sac').filter(x => nounOk(r.noun, x)).length;   // T110
     if (r.tally === 'sacTypes') return new Set([].concat(...h.turnLog('sac').map(x => x.types.filter(t => ['artifact', 'battle', 'creature', 'enchantment', 'land', 'planeswalker', 'kindred'].includes(t))))).size;

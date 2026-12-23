@@ -871,7 +871,7 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
     // a subtype the data already holds ("target Spirit creature", Nine-Ringed Bo: object.sub) is the filter's, not a kind
     const subW = /\b(?:removed|cleave)\b/.test(lc(o.text || '')) ? [] : (o.sub || []).map(x => lc(x));
     // c5 (Parasitic Grasp): "target [Human] creature" with Human the object's sub: the bracket cleave removes
-    const kinds = aimKindsOf(subW.reduce((w, x) => w.replace(new RegExp('\\btarget ' + x + ' '), 'target '), toW.replace(/\btarget \[([a-z]+)\] /, (m0, w) => (o.sub || []).some(x => lc(x) === w) ? 'target ' : m0))) || (who === 'target_opponent' ? { player: 'opps' } : who === 'target_player' ? { player: 'all' } : null);
+    const kinds = aimKindsOf(subW.reduce((w, x) => w.replace(new RegExp('\\btarget ' + x + ' '), 'target ').replace(new RegExp('\\btarget ((?:attacking|blocking|tapped|untapped)(?: or (?:attacking|blocking))? )' + x + '$'), 'target $1creature'), toW.replace(/\btarget \[([a-z]+)\] /, (m0, w) => (o.sub || []).some(x => lc(x) === w) ? 'target ' : m0))) || (who === 'target_opponent' ? { player: 'opps' } : who === 'target_player' ? { player: 'all' } : null);
     if (kinds) {
       rd.to = 'aim';
       const aim = { player: kinds.player || null, creature: !!kinds.creature, planeswalker: !!kinds.planeswalker, battle: !!kinds.battle };

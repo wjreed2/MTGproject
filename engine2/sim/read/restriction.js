@@ -541,6 +541,8 @@ function kwsFor(e, a) {
       return null;
     // The IR keeps only the tail of "Equipped creature can't be blocked except by Walls." (Prowler's Helm): the ability text.
     case 'loses_abilities': { const l = loseKws(t, LOSE_ST); return l && !/\buntil\b|\bthis turn\b/.test(t) ? l.map(x => 'lose:' + x) : null; }
+    // c5 (Short Circuit): "… it gets -3/-0 and loses flying" filed as kind 'other' with the words "loses flying" on a static: the same keyword loss
+    case 'other': { if (!/^loses /i.test(t) || e.duration !== 'while_condition') return null; const l = loseKws(t, LOSE_ST); return l && !/\buntil\b|\bthis turn\b/.test(t) ? l.map(x => 'lose:' + x) : null; }
     case 'blocked_only_by': { const b = blockLimit(t) || (a && a.text && !/"[^"]*can'?t be blocked/i.test(a.text) ? blockLimit(a.text) : null); return b ? [b] : null; }
     default: return null;
   }

@@ -156,6 +156,7 @@ function turnTally(s) {
   // c5 (Storm Entity): "for each other spell cast this turn": every player's spells this turn (no "you"), less the source when it is one
   if ((m = /^(?:for each|the number of) (other )?spells? cast this turn$/.exec(s))) return { what: 'count', count: 'turn', tally: 'spells', kind: null, other: !!m[1], whose: 'each' };
   if ((m = /^(?:for each|the number of) (creatures?|[a-z]+) that died (under your control )?this turn$/.exec(s)) && (/^creature/.test(m[1]) || subWordOk(m[1]))) return { what: 'count', count: 'turn', tally: 'died', sub: /^creature/.test(m[1]) ? null : m[1], whose: m[2] ? 'you' : 'each' };
+  if (/^(?:for each|the number of) nontoken creatures? you controlled that died this turn$/.test(s)) return { what: 'count', count: 'turn', tally: 'died', sub: null, whose: 'you', nontoken: true };   // c5 (Tobias, Doomed Conqueror: filter.js turn tally)
   if (/^(?:for each|the number of) dilemmas? you(?:'ve)? faced this turn$/.test(s)) return { what: 'count', count: 'turn', tally: 'dilemma', whose: 'you' };   // c5c34c (Captain Benjamin Sisko: Game#faceDilemma turnLog 'dilemma')
   if (/^(?:for each|the number of) creatures? you(?:'ve)? attacked with this turn$/.test(s)) return { what: 'count', count: 'turn', tally: 'attackedWith', whose: 'you' };   // T326 (Search Party Captain: Game turnLog 'attackedWith')
   if ((m = new RegExp('^(?:for each|the number of) cards? ' + TP_WHO + ' (?:have |has |had )?(?:cycled or )?discarded this turn$').exec(s))) return { what: 'count', count: 'turn', tally: 'discarded', whose: whoTurn(m[1]) };   // (T326 Hollow One: "cycled or discarded" is the discards: cycling discards the card as its cost, 702.29a)   // P35e (Game#discard: turnLog 'discarded')
@@ -678,6 +679,8 @@ function readOf(n) {
     // turn"): the turn's own record (count 'turn', every player's creatures)
     // T110: 'died under your control this turn' filed with types ['creature'] (Body Count): the type is the noun of the words
     { const t1 = of.text && (of.types || []).length === 1 && /^(?:died|left the battlefield|sacrificed)\b.*\bthis turn$/i.test(String(of.text).trim()) ? turnTally(core('for each ' + of.types[0] + ' that ' + String(of.text).trim().toLowerCase())) : null; if (t1 && (t1.whose !== 'you' || of.controller === 'you')) return Object.assign(t1, { words: of.text, t6: true }); }
+    // c5 (Tobias, Doomed Conqueror): 'nontoken creature you controlled that died this turn' filed as a count of creatures
+    if (/^nontoken creatures? you controlled that died this turn$/i.test(String(of.text || '').trim()) && of.controller === 'you') { const t1 = turnTally('for each nontoken creature you controlled that died this turn'); return Object.assign(t1, { words: of.text, t6: true }); }
     // T310: '<type> that died this turn' filed with the type in its words as well (Sautekh Immortal: "for each creature that died
     // this turn"): the turn's own record, as the block above (trip3, Nevinyrral: "each creature that died this turn")
     { const dm = of.text && (of.types || []).length === 1 && new RegExp('^(?:each )?' + String(of.types[0]).toLowerCase() + 's? (that (?:died|left the battlefield)\\b.*\\bthis turn)$').exec(String(of.text).trim().toLowerCase());

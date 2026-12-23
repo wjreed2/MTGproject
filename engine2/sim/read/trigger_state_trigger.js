@@ -34,6 +34,8 @@ function readState(rec, def) {
     return { unread: 'condition: ' + cond, foreign: true };
   }
   if (AWB.unlocksRoom(rec)) return { form: 'room', hear: 'room_unlocked', condRead: true };
+  // c5 (Multani's Presence): "Whenever a spell you've cast is countered, …": Table#counter emits 'my_spell_countered' on the caster (not a copy)
+  if (/^whenever a spell you'?ve cast is countered, /.test(t) && (!cond || /^(?:whenever )?a spell you'?ve cast is countered$/.test(cond))) return { form: 'my_countered', hear: 'my_spell_countered', condRead: true };
   // T326 (Rohirrim Chargers): "Whenever you exert a creature, …": Game emits 'exerts' as a creature of yours is exerted (701.39; evt.obj, that creature)
   if (/^whenever you exert a creature, /.test(t) && (!cond || /^(?:whenever )?you exert a creature$/.test(cond))) return { form: 'exerts', hear: 'exerts', condRead: true };
   // T326 (Neyith of the Dire Hunt: "Whenever one or more creatures you control fight or become blocked, …"): the fight half (effects.js fight
@@ -160,6 +162,7 @@ function fits(g, rd, evt, src) {
   if (rd.form === 'crewed') return !!evt && evt.obj === src;
   if (rd.form === 'fights') return !!evt && evt.controller !== 'opp';   // (T326 Neyith)
   if (rd.form === 'exerts') return !!evt && evt.controller !== 'opp' && !!evt.obj;   // (T326 Rohirrim Chargers)
+  if (rd.form === 'my_countered') return !!evt && evt.controller !== 'opp' && !!evt.obj;   // (c5 Multani's Presence)
   if (!evt) return false;
   if (rd.form === 'monarch') {
     if (rd.who === 'you' ? evt.controller === 'opp' : rd.who === 'opp' ? evt.controller !== 'opp' : false) return false;

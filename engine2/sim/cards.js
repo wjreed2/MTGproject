@@ -3188,7 +3188,7 @@ function keywordTriggers(def) {
 
 const TOKEN_KEYWORDS = ['changeling', 'decayed', 'hexproof', 'shroud', 'firebending', 'flying', 'haste', 'double strike', 'vigilance', 'defender', 'lifelink', 'infect', 'indestructible',
   'trample', 'menace', 'reach', 'first strike', 'deathtouch', 'prowess', 'battle cry', 'mentor', 'training',
-  'islandwalk', 'swampwalk', 'mountainwalk', 'forestwalk', 'plainswalk'];   // landwalk (702.14): Chasm Skulker's Squids
+  'islandwalk', 'swampwalk', 'mountainwalk', 'forestwalk', 'plainswalk', 'banding'];   // (c5 Errand of Duty: banding, Game#formBands)   // landwalk (702.14): Chasm Skulker's Squids
 const tokenCache = new Map();
 
 // The abilities a token is created with, read from its text into the same shape card abilities have.

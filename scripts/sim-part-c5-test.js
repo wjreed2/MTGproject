@@ -9261,5 +9261,284 @@ row("Triumph of Cruelty: with my Craw Wurm the biggest, op discards at my upkeep
   }
 });
 
+console.log("Nix (c5c34c catalog: \"counter target spell if no mana was spent to cast it\")");
+row("Nix: op's Hill Giant cast for its mana cost is not countered; one cast with no mana spent is", () => {
+  for (const free of [false, true]) {
+    const H = mk({ me: ['Hill Giant', 'Nix', 'Island x30'], op: ['Hill Giant', 'Forest x20'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    H.settle(); c5me5(H, H.G('op'));
+    H.t.running = true; const s = H.cast('op:Hill Giant', { keepTurn: true, hold: true, pool: ['R', 'C', 'C', 'C'] });
+    if (free) s.manaSpent = 0;
+    H.cast('me:Nix', { keepTurn: true, hold: true, aim: s, pool: ['U'] }); H.t.running = false; H.settle();
+    check(free ? 'free: countered' : 'paid: resolves', free ? s.zone === 'graveyard' : s.zone === 'battlefield', [s && s.zone, H.log(/Nix|Hill Giant/i, 6)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
+console.log("Silent Assassin, Battering Ram (c5c34c catalog: destroy a blocker at end of combat)");
+row("Silent Assassin: op's Wall of Wood blocks my Gray Ogre; in the blockers step I target it; it dies at end of combat", () => {
+  const H = mk({ me: ['Hill Giant', 'Silent Assassin', 'Gray Ogre', 'Swamp x30'], op: ['Wall of Wood', 'Forest x10'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const sa = H.put('me:Silent Assassin'), go = H.put('me:Gray Ogre'), ww = H.put('op:Wall of Wood'); H.settle(); go.sick = false; go.summoningSick = false;
+  let used = false, wasAlive = null;
+  H.resp.me = (gg, v) => { if (used || gg !== g || v.step !== 'blockers' || H.t.stack.length) return null; const rec = sa.def.activated[0]; H.aim(gg, ww); for (const m of ['B', 'C', 'C', 'C']) gg.you.pool.push(m); const info = g.activatable(sa, rec); if (!info) return null; used = true; return { obj: sa, rec, info }; };
+  const T = H.t, ec = T.endCombat ? T.endCombat.bind(T) : null;
+  H.turn('me', { attack: [['me:Gray Ogre', 'op']] }, { op: { blocks: { 'op:Wall of Wood': 'me:Gray Ogre' } } });
+  check('activated in the blockers step; the Wall destroyed', used && ww.zone === 'graveyard', [used, ww.zone, H.log(/Assassin|Wall of Wood/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Battering Ram: blocked by op's Wall of Wood, the Wall is destroyed at end of combat", () => {
+  const H = mk({ me: ['Hill Giant', 'Battering Ram', 'Forest x30'], op: ['Wall of Wood', 'Forest x10'], op2: [] }, { ai: true, cards });
+  const br = H.put('me:Battering Ram'), ww = H.put('op:Wall of Wood'); H.settle(); br.sick = false; br.summoningSick = false;
+  H.turn('me', { attack: [['me:Battering Ram', 'op']] }, { op: { blocks: { 'op:Wall of Wood': 'me:Battering Ram' } } });
+  check('Wall of Wood destroyed; the Ram lives', ww.zone === 'graveyard' && br.zone === 'battlefield', [ww.zone, br.zone, H.log(/Ram|Wall/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Silent Assassin in my main phase, with op's Wall of Wood not blocking: no legal target, nothing destroyed", () => {
+  const H = mk({ me: ['Hill Giant', 'Silent Assassin', 'Swamp x30'], op: ['Wall of Wood', 'Forest x10'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  H.put('me:Silent Assassin'); const ww = H.put('op:Wall of Wood'); H.settle(); c5me5(H, g);
+  H.activate('me:Silent Assassin', 0, { pool: ['B', 'C', 'C', 'C'], keepTurn: true, aim: ww }); H.settle();
+  check('Wall of Wood lives', ww.zone === 'battlefield', [ww.zone, H.log(/Assassin/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Blazing Hope (c5c34c catalog: \"with power greater than or equal to your life total\")");
+row("Blazing Hope at 5 life: exiles op's Craw Wurm (power 6); at 20 life it can't", () => {
+  for (const life of [5, 20]) {
+    const H = mk({ me: ['Hill Giant', 'Blazing Hope', 'Plains x30'], op: ['Craw Wurm', 'Forest x10'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    const cw = H.put('op:Craw Wurm'); H.settle(); c5me5(H, g); g.you.life = life;
+    H.cast('me:Blazing Hope', { pool: ['W', 'C'], keepTurn: true, aim: cw }); H.settle();
+    check(life === 5 ? 'at 5: exiled' : 'at 20: still there', life === 5 ? cw.zone === 'exile' : cw.zone === 'battlefield', [cw.zone, H.log(/Blazing/i, 4)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
+console.log("Short Circuit (c5c34c catalog: \"as long as enchanted permanent is a creature, it gets -3/-0 and loses flying\")");
+row("Short Circuit on op's Wind Drake (2/2 flier): -3/-0 and no flying", () => {
+  const H = mk({ me: ['Hill Giant', 'Short Circuit', 'Island x30'], op: ['Wind Drake', 'Forest x10'], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+  const wd = H.put('op:Wind Drake'); H.settle(); c5me5(H, g);
+  const fly0 = op.hasKw(wd, 'flying');
+  H.cast('me:Short Circuit', { pool: ['U', 'U', 'C'], keepTurn: true, aim: wd }); H.settle();
+  const ch = op.chars(wd);
+  check('flew before; now power -1 and no flying', fly0 && ch.power === -1 && !op.hasKw(wd, 'flying'), [fly0, ch.power, op.hasKw(wd, 'flying'), H.log(/Short Circuit/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Void Stalker (c5c34c catalog: \"then those players shuffle their libraries\")");
+row("Void Stalker: it and op's Craw Wurm go into their owners' libraries (shuffled in)", () => {
+  const H = mk({ me: ['Hill Giant', 'Void Stalker', 'Island x30'], op: ['Craw Wurm', 'Forest x20'], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+  const vs = H.put('me:Void Stalker'), cw = H.put('op:Craw Wurm'); H.settle(); vs.sick = false; vs.summoningSick = false; c5me5(H, g);
+  H.activate('me:Void Stalker', 0, { pool: ['U', 'C', 'C'], keepTurn: true, aim: cw }); H.settle();
+  check('both in their libraries', vs.zone === 'library' && cw.zone === 'library' && g.you.library.includes(vs) && op.you.library.includes(cw), [vs.zone, cw.zone, H.log(/Void Stalker|shuffle/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Tobias, Doomed Conqueror (c5c34c catalog: \"for each nontoken creature you controlled that died this turn\")");
+row("Tobias: Gray Ogre and a Goblin token of mine died this turn; Tobias dies: two Zombies (Ogre and Tobias; the token not counted)", () => {
+  const H = mk({ me: ['Hill Giant', 'Tobias, Doomed Conqueror', 'Gray Ogre', 'Swamp x30'], op: ['Forest x10'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const tb = H.put('me:Tobias, Doomed Conqueror'), go = H.put('me:Gray Ogre'); H.settle(); c5me5(H, g);
+  g.createToken(require('../engine2/sim/cards').tokenDef({ name: 'Goblin', types: 'Creature — Goblin', pt: '1/1', colors: ['R'] })); H.settle();
+  const tok = g.bf.find(o => o.isToken);
+  g.destroy(go); if (tok) g.destroy(tok); H.settle(); g.destroy(tb); H.settle();
+  const z = g.bf.filter(o => /Zombie/.test(o.def.name || ''));
+  check('two Zombies', !!tok && z.length === 2, [!!tok, z.length, H.log(/Tobias|Zombie/i, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Exert Influence (c5c34c catalog: converge \"if its power is less than or equal to the number of colors of mana spent\")");
+row("Exert Influence at op's Hill Giant (power 3): with one colour spent it stays; with three colours I take it", () => {
+  for (const three of [false, true]) {
+    const H = mk({ me: ['Gray Ogre', 'Exert Influence', 'Island x30'], op: ['Hill Giant', 'Forest x10'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    const hg = H.put('op:Hill Giant'); H.settle(); c5me5(H, g);
+    H.cast('me:Exert Influence', { pool: three ? ['U', 'G', 'R', 'C', 'C'] : ['U', 'C', 'C', 'C', 'C'], keepTurn: true, aim: hg }); H.settle();
+    const mine = g.bf.some(o => o.def.name === 'Hill Giant') && !H.G('op').bf.some(o => o.def.name === 'Hill Giant');
+    check(three ? 'three colours: mine' : 'one colour: still op\'s', three ? mine : !mine, [mine, H.log(/Exert|control/i, 5)]);
+    check('no gaps', H.skips().length === 0, H.skips());
+  }
+});
+
+console.log("Vengeful Archon (c5c34c catalog: \"prevent the next X damage that would be dealt to you this turn\")");
+row("Vengeful Archon: X=2, then op's Shock at me is prevented and the Archon deals 2 to op", () => {
+  const H = mk({ me: ['Hill Giant', 'Vengeful Archon', 'Plains x30'], op: ['Shock', 'Mountain x10'], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+  const va = H.put('me:Vengeful Archon'); H.settle(); c5me5(H, g);
+  const l0 = g.you.life, o0 = op.you.life;
+  H.activate('me:Vengeful Archon', 0, { pool: ['C', 'C'], x: 2, keepTurn: true }); H.settle();
+  H.cast('op:Shock', { pool: ['R'], keepTurn: true, aim: 'player:me' }); H.settle();
+  check('I lost nothing; op lost 2', g.you.life === l0 && op.you.life === o0 - 2, [l0, g.you.life, o0, op.you.life, H.log(/Archon|Shock|prevent/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Rite of Ascension (c5c34c catalog: \"for each opponent you attacked this turn, create a tapped and attacking … token\")");
+row("Rite of Ascension: I attack op and op2 with Gray Ogre and Craw Wurm: two attacking 2/1 Klingon Warriors", () => {
+  const H = mk({ me: ['Hill Giant', 'Rite of Ascension', 'Gray Ogre', 'Craw Wurm', 'Mountain x30'], op: ['Forest x10'], op2: ['Forest x10'] }, { ai: true, cards }); const g = H.G('me');
+  H.put('me:Rite of Ascension'); const a = H.put('me:Gray Ogre'), b = H.put('me:Craw Wurm'); H.settle(); for (const o of [a, b]) { o.sick = false; o.summoningSick = false; }
+  H.turn('me', { attack: [['me:Gray Ogre', 'op'], ['me:Craw Wurm', 'op2']] });
+  const k = g.bf.filter(o => /Klingon/.test(o.def.name || ''));
+  check('two Klingon Warriors made', k.length === 2, [k.length, H.log(/Rite|Klingon/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Rite of Ascension: both attack op only: one Klingon Warrior", () => {
+  const H = mk({ me: ['Hill Giant', 'Rite of Ascension', 'Gray Ogre', 'Craw Wurm', 'Mountain x30'], op: ['Forest x10'], op2: ['Forest x10'] }, { ai: true, cards }); const g = H.G('me');
+  H.put('me:Rite of Ascension'); const a = H.put('me:Gray Ogre'), b = H.put('me:Craw Wurm'); H.settle(); for (const o of [a, b]) { o.sick = false; o.summoningSick = false; }
+  H.turn('me', { attack: [['me:Gray Ogre', 'op'], ['me:Craw Wurm', 'op']] });
+  const k = g.bf.filter(o => /Klingon/.test(o.def.name || ''));
+  check('one Klingon Warrior', k.length === 1, [k.length, H.log(/Rite|Klingon/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Takeno's Cavalry (c5c34c catalog: \"target attacking or blocking Spirit\")");
+row("Takeno's Cavalry: op attacks with Kami of Ancient Law (2/2 Spirit) and Gray Ogre; in the blockers step it pings the Kami (Gray Ogre no legal target)", () => {
+  const H = mk({ me: ['Hill Giant', "Takeno's Cavalry", 'Plains x30'], op: ['Kami of Ancient Law', 'Gray Ogre', 'Forest x10'], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+  const tc = H.put("me:Takeno's Cavalry"), ka = H.put('op:Kami of Ancient Law'), go = H.put('op:Gray Ogre'); H.settle(); for (const o of [tc, ka, go]) { o.sick = false; o.summoningSick = false; }
+  let used = false, legalOgre = null;
+  H.resp.me = (gg, v) => { if (used || gg !== g || v.step !== 'blockers' || H.t.stack.length) return null; const rec = tc.def.activated[0]; H.aim(gg, ka); const info = g.activatable(tc, rec); if (!info) return null; used = true; return { obj: tc, rec, info }; };
+  c5me5(H, op);
+  H.turn('op', { attack: [['op:Kami of Ancient Law', 'me'], ['op:Gray Ogre', 'me']] }, { me: { blocks: {} } });
+  check('activated; the Kami took 1', used && (ka.damage === 1 || ka.damageMarked === 1 || H.log(/1 damage to op's Kami/).length > 0), [used, ka.damage, H.log(/Takeno|Kami/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Takeno's Cavalry (1/1, bushido 1) blocks op's Gray Ogre: 2/2 while blocking, so the Ogre dies", () => {
+  const H = mk({ me: ['Hill Giant', "Takeno's Cavalry", 'Plains x30'], op: ['Gray Ogre', 'Forest x10'], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+  const tc = H.put("me:Takeno's Cavalry"), go = H.put('op:Gray Ogre'); H.settle(); go.sick = false; go.summoningSick = false;
+  c5me5(H, op);
+  H.turn('op', { attack: [['op:Gray Ogre', 'me']] }, { me: { blocks: { "me:Takeno's Cavalry": 'op:Gray Ogre' } } });
+  check('Gray Ogre died', go.zone === 'graveyard', [go.zone, tc.zone, H.log(/Takeno|Ogre|bushido/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Perilous Predicament (c5c34c catalog: an artifact creature and a nonartifact creature)");
+row("Perilous Predicament: op (Ornithopter, Gray Ogre, Craw Wurm) sacrifices Ornithopter and one nonartifact creature; one stays", () => {
+  const H = mk({ me: ['Hill Giant', 'Perilous Predicament', 'Swamp x30'], op: ['Ornithopter', 'Gray Ogre', 'Craw Wurm', 'Forest x10'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const orn = H.put('op:Ornithopter'), go = H.put('op:Gray Ogre'), cw = H.put('op:Craw Wurm'); H.settle(); c5me5(H, g);
+  H.cast('me:Perilous Predicament', { pool: ['B', 'C', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  const left = [go, cw].filter(o => o.zone === 'battlefield').length;
+  check('Ornithopter gone; one of Gray Ogre / Craw Wurm gone', orn.zone === 'graveyard' && left === 1, [orn.zone, go.zone, cw.zone, H.log(/Predicament|sacrifice/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Perilous Predicament: op with only Gray Ogre and Craw Wurm sacrifices just one (no artifact creature)", () => {
+  const H = mk({ me: ['Hill Giant', 'Perilous Predicament', 'Swamp x30'], op: ['Gray Ogre', 'Craw Wurm', 'Forest x10'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const go = H.put('op:Gray Ogre'), cw = H.put('op:Craw Wurm'); H.settle(); c5me5(H, g);
+  H.cast('me:Perilous Predicament', { pool: ['B', 'C', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  check('one left', [go, cw].filter(o => o.zone === 'battlefield').length === 1, [go.zone, cw.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Multani's Presence (c5c34c catalog: \"whenever a spell you've cast is countered, draw a card\")");
+row("Multani's Presence: op Counterspells my Hill Giant: I draw a card", () => {
+  const H = mk({ me: ['Gray Ogre', "Multani's Presence", 'Hill Giant', 'Forest x30'], op: ['Counterspell', 'Island x10'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  H.put("me:Multani's Presence"); H.settle(); c5me5(H, g);
+  const h0 = g.you.hand.length;
+  H.t.running = true; const s = H.cast('me:Hill Giant', { keepTurn: true, hold: true, pool: ['R', 'C', 'C', 'C'] });
+  const h1 = g.you.hand.length;
+  H.cast('op:Counterspell', { keepTurn: true, hold: true, aim: s, pool: ['U', 'U'] }); H.t.running = false; H.settle();
+  check('countered; I drew one', s.zone === 'graveyard' && g.you.hand.length === h1 + 1, [s.zone, h0, h1, g.you.hand.length, H.log(/Multani|countered|draw/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Ignorant Bliss (c5c34c catalog: the cards back at the next end step, then the draw)");
+row("Ignorant Bliss: my three-card hand goes to exile face down; at the next end step all three come back and I draw one more", () => {
+  const H = mk({ me: ['Hill Giant', 'Ignorant Bliss', 'Mountain x30'], op: ['Forest x10'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const hand = [H.put('me:Mountain', 'hand'), H.put('me:Mountain', 'hand'), H.put('me:Mountain', 'hand')]; H.settle(); c5me5(H, g);
+  H.cast('me:Ignorant Bliss', { pool: ['R', 'C'], keepTurn: true }); H.settle();
+  const mid = g.you.hand.length, ex = hand.every(o => o.zone === 'exile');
+  const drew = []; const d0 = g.draw.bind(g); g.draw = (n, ...r) => { drew.push(n); return d0(n, ...r); };
+  H.turn('me', {});
+  check('hand empty after the spell, all three exiled', mid === 0 && ex, [mid, hand.map(o => o.zone)]);
+  check('all three back in hand; the extra draw happened (draw step + Bliss)', hand.every(o => o.zone === 'hand') && drew.length >= 2, [hand.map(o => o.zone), drew, H.log(/Ignorant|return|draw/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Errand of Duty (c5c34c catalog: a Knight token with banding)");
+row("Errand of Duty: a 1/1 white Knight token with banding", () => {
+  const H = mk({ me: ['Hill Giant', 'Errand of Duty', 'Plains x30'], op: ['Forest x10'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  H.settle(); c5me5(H, g);
+  H.cast('me:Errand of Duty', { pool: ['W', 'C'], keepTurn: true }); H.settle();
+  const k = g.bf.find(o => o.isToken && /Knight/.test(o.def.name || ''));
+  check('a Knight with banding', !!k && g.hasKw(k, 'banding') && g.chars(k).power === 1, [!!k, k && [...g.chars(k).keywords]]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Grime Gorger (c5c34c catalog: \"up to one card of each card type from defending player's graveyard\")");
+row("Grime Gorger attacks op: of op's graveyard (Forest, Hill Giant, Gray Ogre, Shock) three are exiled (one land, one creature, one instant); three +1/+1 counters", () => {
+  const H = mk({ me: ['Hill Giant', 'Grime Gorger', 'Swamp x30'], op: ['Forest', 'Hill Giant', 'Gray Ogre', 'Shock', 'Forest x10'], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+  const gg = H.put('me:Grime Gorger'); H.settle(); gg.sick = false; gg.summoningSick = false;
+  for (const n of ['Forest', 'Hill Giant', 'Gray Ogre', 'Shock']) { const o = H.put('op:' + n); op.move(o, 'graveyard'); }
+  H.settle();
+  H.turn('me', { attack: [['me:Grime Gorger', 'op']] });
+  const left = op.you.graveyard.map(o => o.def.name);
+  check('three exiled, one creature left; three counters', left.length === 1 && /Hill Giant|Gray Ogre/.test(left[0]) && (gg.counters || {})['+1/+1'] === 3, [left, gg.counters, H.log(/Gorger|exile/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Bamboozle (c5c34c catalog: \"You choose two of those cards and put them into that player's graveyard\")");
+row("I cast Bamboozle on op: op reveals four (Hill Giant, Gray Ogre, Forest, Forest); I choose two for the graveyard; the other two stay on top", () => {
+  const H = mk({ me: ['Hill Giant', 'Bamboozle', 'Island x30'], op: ['Gray Ogre', 'Hill Giant', 'Grizzly Bears', 'Forest x10'], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+  for (const n of ['Forest', 'Forest', 'Gray Ogre', 'Hill Giant']) { const o = H.put('op:' + n); op.move(o, 'library'); const L = op.you.library; L.splice(L.indexOf(o), 1); L.unshift(o); }
+  const top4 = op.you.library.slice(0, 4); const before = op.you.library.length;
+  H.cast('me:Bamboozle', { aim: 'player:op' });
+  const gy = op.you.graveyard.filter(o => top4.includes(o));
+  const top2 = op.you.library.slice(0, 2);
+  check('two of the four in the graveyard, the other two on top', gy.length === 2 && op.you.library.length === before - 2 && top2.every(o => top4.includes(o) && !gy.includes(o)), [gy.map(o => o.def.name), top2.map(o => o.def.name), H.log(/Bamboozle|graveyard|reveal/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Saproling Infestation (c5c34c catalog: \"Whenever a player kicks a spell\")");
+function sapInf(kicked, seat) {
+  const H = mk({ me: ['Hill Giant', 'Saproling Infestation', 'Burst Lightning', 'Mountain x30'], op: ['Gray Ogre', 'Burst Lightning', 'Mountain x30'], op2: [] }, { ai: true, cards }); const g = H.G('me'), op = H.G('op');
+  H.put('me:Saproling Infestation'); H.settle();
+  if (seat === 'op') { H.t.active = op; for (const x of H.t.games) x.phase = x === op ? 'main1' : 'opp'; }
+  H.cast(seat + ':Burst Lightning', { pool: kicked ? ['R', 'C', 'C', 'C', 'C'] : ['R'], aim: 'player:' + (seat === 'me' ? 'op' : 'me'), kicked });
+  return { H, saps: g.you.battlefield.filter(o => o.def.name === 'Saproling').length };
+}
+row("I cast Burst Lightning kicked: Saproling Infestation makes me a Saproling", () => {
+  const { H, saps } = sapInf(true, 'me');
+  check('one Saproling', saps === 1, [saps, H.log(/Saproling|Burst/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op casts Burst Lightning kicked: I still get a Saproling (a player kicks a spell)", () => {
+  const { H, saps } = sapInf(true, 'op');
+  check('one Saproling', saps === 1, [saps, H.log(/Saproling|Burst/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("I cast Burst Lightning unkicked: no Saproling", () => {
+  const { H, saps } = sapInf(false, 'me');
+  check('no Saproling', saps === 0, [saps, H.log(/Saproling|Burst/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Ancient Vendetta (c5c34c catalog: \"Search target opponent's graveyard, hand, and library for up to four cards with that name and exile them\")");
+row("named Lightning Bolt: of op's five (two in hand, one in the graveyard, two in the library) four are exiled", () => {
+  const H = mk({ me: ['Hill Giant', 'Ancient Vendetta', 'Swamp x30'], op: ['Lightning Bolt', 'Lightning Bolt', 'Lightning Bolt', 'Lightning Bolt', 'Lightning Bolt', 'Mountain x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op');
+  const bolts = og.you.library.concat(og.you.hand, og.you.graveyard, og.you.command).filter(o => o.def.name === 'Lightning Bolt');
+  og.move(bolts[0], 'hand'); og.move(bolts[1], 'hand'); og.move(bolts[2], 'graveyard'); for (const b of bolts.slice(3)) if (b.zone !== 'library') og.move(b, 'library');
+  g.pilot.chooseCardName = () => 'Lightning Bolt'; H.t.active = g; for (const x of H.t.games) x.phase = x === g ? 'main1' : 'opp';
+  H.cast('me:Ancient Vendetta', { pool: ['B', 'C', 'C', 'C'], aim: 'player:op' }); H.settle();
+  const ex = bolts.filter(o => o.zone === 'exile').length;
+  check('five bolts, four exiled', bolts.length === 5 && ex === 4, [bolts.map(o => o.zone), H.log(/Vendetta|exile|name/i, 10)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+console.log("Scent of Brine (c5c34c catalog: \"Counter target spell unless its controller pays {1} for each card revealed this way\")");
+function sob(lands) {
+  const H = mk({ me: ['Hill Giant', 'Scent of Brine', 'Wind Drake', 'Counterspell', 'Island x20'], op: ['Gray Ogre', 'Hill Giant', 'Mountain x20'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const hg = H.put('op:Hill Giant', 'hand'); H.put('me:Scent of Brine', 'hand'); H.put('me:Wind Drake', 'hand'); H.put('me:Counterspell', 'hand');
+  for (let i = 0; i < lands; i++) H.put('op:Mountain');
+  H.t.active = op; for (const x of H.t.games) x.phase = x === op ? 'main1' : 'opp';
+  H.t.running = true; H.cast('op:Hill Giant', { pool: ['R', 'C', 'C', 'C'], hold: true, keepTurn: true });
+  H.cast('me:Scent of Brine', { pool: ['U', 'C', 'C'], aim: hg, hold: true, keepTurn: true });
+  H.t.running = false; H.settle();
+  return { H, hg };
+}
+row("Scent of Brine on op's Hill Giant, two blue cards revealed (Wind Drake, Counterspell); op has one untapped Mountain: countered", () => {
+  const { H, hg } = sob(1);
+  check('Hill Giant in the graveyard', hg.zone === 'graveyard', [hg.zone, H.log(/Scent|counter|reveal|pay/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Scent of Brine on op's Hill Giant, two revealed; op has three untapped Mountains: op pays {2} and Hill Giant resolves", () => {
+  const { H, hg } = sob(3);
+  check('Hill Giant on the battlefield', hg.zone === 'battlefield', [hg.zone, H.log(/Scent|counter|reveal|pay/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
