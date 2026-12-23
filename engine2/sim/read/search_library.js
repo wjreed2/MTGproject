@@ -170,6 +170,8 @@ function qualOf(q, find) {
   // "with the same name as that creature" (Remembrance): the trigger's object (the handler's env.sameName; read() keeps
   // it only for a dies trigger)
   if (eat(/\s+with the same name as (?:that (?:card|creature|artifact|enchantment|land|permanent|spell)|the exiled card|the chosen card)(?=$| )/)) find.sameName = 'that';
+  // T326 (Pattern Matcher): "with the same name as another creature you control": a name among the searcher's creatures other than the source (effects.js sameRef 'mine_other')
+  else if (eat(/\s+with the same name as another creature you control(?=$| )/)) find.sameName = 'mine_other';
   // T138: "with the same name as target [nontoken] creature" (Pack Hunt, Mask of the Mimic, Bifurcate): a creature on the
   // battlefield the spell targets as it is cast (effects.js search_library rd.sameRef 'target'; rechecked on resolution)
   else if ((m = eat(/\s+with the same name as target (nontoken )?creature(?=$| )/))) { find.sameName = 'target'; find.sameNontoken = !!m[1]; }
@@ -781,6 +783,7 @@ function read(e, a, def, done) {
     if (!rd.unread && rd.to == null && !rd.shuffle && /\. then shuffle\.?$/.test(at) && (at.match(/\bsearch\b/g) || []).length === 1) rd.shuffle = true;
     // "For each creature you control, … the same name as that creature" (Doubling Chant): one search per creature, not read
     if (!rd.unread && rd.find && rd.find.sameName && perMine) { rd.sameRef = 'mine'; rd.n = 'mine'; rd.upTo = true; }
+    if (!rd.unread && rd.find && rd.find.sameName === 'mine_other') rd.sameRef = 'mine_other';
     if (!rd.unread && rd.find && rd.find.sameName && !perExiled && !perMine && /\bfor each\b[^.]*\bsame name as that\b/.test(at)) rd.unread = 'search qualifier: the same name as each of several';
     // your graveyard, hand, and/or library: the library is always searched (the handler pools all three), so "If you search
     // your library this way, shuffle" shuffles; "attached to this creature" (Boonweaver Giant) is the attach op's, not read here
@@ -815,7 +818,7 @@ function read(e, a, def, done) {
     // T326 (March of Burgeoning Life): "Choose target creature with mana value less than X. Search your library for a creature card with the
     // same name as that creature": Pack Hunt's target (effects.js sameRef 'target'), one with mana value under X (rd.targetMvLtX)
     if (!rd.unread && rd.find && rd.find.sameName === 'that' && /^choose target creature with mana value less than x\. search your library for an? creature card with the same name as that creature\b/.test(lc(at).trim())) { rd.find.sameName = 'target'; rd.targetMvLtX = true; }
-    if (!rd.unread && rd.find && rd.find.sameName && rd.sameRef !== 'exiledNow' && rd.sameRef !== 'mine') {
+    if (!rd.unread && rd.find && rd.find.sameName && rd.sameRef !== 'exiledNow' && rd.sameRef !== 'mine' && rd.sameRef !== 'mine_other') {
       const before = all.slice(0, all.indexOf(e));
       if (rd.find.sameName === 'target') rd.sameRef = 'target';
       else if (/^whenever [^,]*\bcreature\b[^,]*\bdies\b/.test(at)) rd.sameRef = 'evt';

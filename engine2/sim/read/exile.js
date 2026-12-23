@@ -416,6 +416,9 @@ function classify(e, rd, w, at, def, a) {
   // beside this exile (read/bounce.js self); this step is the exile of the card that died
   { const L = a ? listOf(a.effects, []) : [];
     if (/^exile it and return this (?:enchantment|artifact|creature|permanent) to its owner'?s hand$/.test(w) && a && a.trigger && /^(?:dies|leaves_battlefield|ltb)$/.test(String(a.trigger.event || '')) && L.some(x => x !== e && x.op === 'bounce')) w = 'exile it'; }
+  // T326 (Bogardan Phoenix): "exile it if it had a death counter on it" filed under the branch of that condition (read/branch.js counters
+  // had): the branch decides it; this step is "exile it"
+  if (/^exile it if it had an? [a-z+\/0-9-]+ counter on it$/.test(w) && f.or_self && from === 'graveyard') w = 'exile it';
   if (/^(?:you may )?exile (?:it|that card|that creature)(?: from (?:your|its owner'?s|their) graveyard)?$/.test(w) && from !== 'library' && from !== 'hand' && from !== 'stack') {
     if (f.or_self) return set('it', { it: 'self', alsoBattlefield: true });
     // T189: a trigger about this permanent alone ("When this permanent is put into a graveyard from the battlefield, exile it"):

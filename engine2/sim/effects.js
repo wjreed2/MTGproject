@@ -4637,6 +4637,19 @@ const OPS = {
       if (moved && rd.thenDraw) g.draw(1);
       return moved > 0;
     }
+    if (rd.form === 'hand_choose') {   // T326 (Agonizing Memories, read/tuck.js): you choose N cards in that player's hand; they go on top of that player's library
+      if (ctx.announcing) return false;
+      const tp = chosenPlayer(g, e, ctx);
+      const h = tp && !(tp.opp && tp.opp.dead) ? (tp.self ? g : tp.opp.game) : null;
+      if (!h) return false;
+      const cands = h.you.hand.slice(); if (!cands.length) { g.note(`    ${h.name}'s hand is empty`); return false; }
+      const k = Math.min(rd.n, cands.length), mine = h === g, rank = o => (o.def.isLand ? -1 : (o.def.mv || 0));
+      let picks = g.isHuman && g.pilot.chooseCards ? [].concat(g.pilot.chooseCards(g, cands.slice(), k, null, `${cardName(ctx)}: choose ${k} card${k === 1 ? '' : 's'} from ${h.name}'s hand`) || []).filter(o => cands.includes(o)).slice(0, k) : [];
+      if (picks.length < k) picks = picks.concat(cands.filter(o => !picks.includes(o)).sort((x, y) => mine ? rank(x) - rank(y) : rank(y) - rank(x)).slice(0, k - picks.length));
+      for (const c of picks.slice().reverse()) h.move(c, 'library', { top: true });   // (the first chosen ends on top)
+      g.note(`    ${picks.length} card${picks.length === 1 ? '' : 's'} from ${h.name}'s hand go on top of their library`);
+      ctx.prevDid = true; return true;
+    }
     if (rd.form === 'hand_pick') {   // e2 (Vendilion Clique, read/tuck.js): you choose a nonland card in the looked-at hand; that player reveals it, puts it on the bottom, then draws a card
       if (ctx.announcing) return false;   // (the look before it chose the player)
       const tp = chosenPlayer(g, e, ctx);
@@ -8802,6 +8815,9 @@ const OPS = {
           env.sameNames = new Set(); env.sameQuota = new Map();
           for (const o of who.bf) if (o.zone === 'battlefield' && !o.phasedOut && who.isCreature(o)) { const nm = (o.frontDef || o.def).name; env.sameNames.add(nm); env.sameQuota.set(nm, (env.sameQuota.get(nm) || 0) + 1); }
           if (!env.sameNames.size) { g.note(`    ${who.name} controls no creature: nothing to search for`); continue; }
+        } else if (rd.sameRef === 'mine_other') {   // T326 (Pattern Matcher): the names of the searcher's other creatures
+          env.sameNames = new Set(who.bf.filter(o => o !== ctx.src && o.zone === 'battlefield' && !o.phasedOut && who.isCreature(o)).map(o => (o.frontDef || o.def).name));
+          if (!env.sameNames.size) { g.note(`    ${who.name} controls no other creature: nothing to search for`); continue; }
         } else if (rd.sameRef === 'all') { env.sameNames = new Set(prior.filter(o => o && o.def).map(o => (o.frontDef || o.def).name)); if (!env.sameNames.size) { g.note('    nothing was exiled: nothing to search for'); continue; } }
         else {
           if (!sameRef || !sameRef.def) { g.skip(cardName(ctx), 'search: no "that card" on record for the same name'); continue; }

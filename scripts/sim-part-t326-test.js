@@ -33300,5 +33300,90 @@ row("Suppress on op holding 3 cards (my turn): hand exiled; still in exile durin
   check('all three back in op hand', cs.every(c => c.zone === 'hand'), [cs.map(c => c.zone), H.log(/Suppress|returns|exile/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (t326 catalog slice 26759-28499, batch 127: Sanguine Praetor)
+console.log("Sanguine Praetor: {B}, sacrifice a creature: destroy each creature with the same mana value as the sacrificed creature");
+row("Sanguine Praetor sacrifices my Gray Ogre (MV 3): op's Hill Giant (MV 4) lives, op's Gray Ogre (MV 3) dies", () => {
+  const H = mk({ me: ['Sanguine Praetor', 'Gray Ogre', 'Swamp'], op: ['Gray Ogre', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const sp = H.put('me:Sanguine Praetor'); sp.sick = false; const mo = H.put('me:Gray Ogre'); H.put('me:Swamp');
+  const oo = H.put('op:Gray Ogre'); const hg = H.put('op:Hill Giant'); H.settle();
+  g.pilot.chooseSacrifice = (h, cs) => [cs.find(o => o === mo) || cs[0]];
+  H.activate('me:Sanguine Praetor', 0, { keepTurn: true }); H.settle();
+  check('my Gray Ogre sacrificed', !g.bf.includes(mo), [g.bf.map(o => o.def.name), H.log(/Praetor|sacrific|destroy/i, 8)]);
+  check("op's Gray Ogre destroyed, Hill Giant lives", !op.bf.includes(oo) && op.bf.includes(hg), [op.bf.map(o => o.def.name)]);
+  check('Praetor (MV 7) lives', g.bf.includes(sp));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 catalog slice 26759-28499, batch 128: Granite Shard)
+console.log("Granite Shard: {3}, {T} or {R}, {T}: 1 damage to any target (two costs, one ability each)");
+row("Granite Shard: two activated abilities, {3} and {R}, each with {T}", () => {
+  const H = mk({ me: ['Granite Shard'], op: [], op2: [] }, { ai: true, cards });
+  const s = H.put('me:Granite Shard');
+  check('two abilities', s.def.activated.length === 2 && s.def.activated.map(r => r.a.cost.mana).join() === '{3},{R}' && s.def.activated.every(r => r.a.cost.tap), [s.def.activated.map(r => r.a.cost)]);
+});
+row("Granite Shard {R}, {T} with a Mountain: 1 damage to op's Llanowar Elves", () => {
+  const H = mk({ me: ['Granite Shard', 'Mountain'], op: ['Llanowar Elves'], op2: [] }, { ai: true, cards });
+  const op = H.G('op'); H.put('me:Granite Shard'); H.put('me:Mountain'); const el = H.put('op:Llanowar Elves'); H.settle();
+  H.activate('me:Granite Shard', 1, { aim: 'op:Llanowar Elves', keepTurn: true }); H.settle();
+  check('Elves dead', !op.bf.includes(el), [op.bf.map(o => o.def.name), H.log(/Granite|damage/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 catalog slice 26759-28499, batch 129: Bogardan Phoenix)
+console.log("Bogardan Phoenix: dies with no death counter: returns with one; dies with one: exiled");
+row("Bogardan Phoenix destroyed: back on the battlefield with a death counter; destroyed again: exiled", () => {
+  const H = mk({ me: ['Bogardan Phoenix'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const p = H.put('me:Bogardan Phoenix'); H.settle();
+  g.destroy(p); g.sba(); H.settle();
+  const p2 = g.bf.find(o => o.def.name === 'Bogardan Phoenix');
+  check('back with a death counter', !!p2 && (p2.counters || {}).death === 1, [g.bf.map(o => o.def.name), p2 && p2.counters, H.log(/Phoenix|death|return/i, 8)]);
+  g.destroy(p2); g.sba(); H.settle();
+  check('exiled', !g.bf.some(o => o.def.name === 'Bogardan Phoenix') && g.you.exile.some(c => c.def.name === 'Bogardan Phoenix'), [g.bf.map(o => o.def.name), g.you.exile.map(c => c.def.name), g.you.graveyard.map(c => c.def.name), H.log(/Phoenix|exile/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 catalog slice 26759-28499, batch 130: Agonizing Memories)
+console.log("Agonizing Memories: look at target player's hand, choose two cards, put them on top of that player's library");
+row("Agonizing Memories on op holding Craw Wurm, Hill Giant, Forest: the two spells go on top of op's library, the Forest stays in hand", () => {
+  const H = mk({ me: ['Agonizing Memories'], op: ['Craw Wurm', 'Hill Giant', 'Forest'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  for (const c of [...op.you.hand]) op.move(c, 'library');
+  const cs = ['Craw Wurm', 'Hill Giant', 'Forest'].map(n => op.you.library.find(c => c.def.name === n)); for (const c of cs) op.move(c, 'hand');
+  H.cast('me:Agonizing Memories', { aim: 'player:op', keepTurn: true }); H.settle();
+  const top2 = op.you.library.slice(0, 2).map(c => c.def.name).sort().join();
+  check('Craw Wurm and Hill Giant on top', top2 === 'Craw Wurm,Hill Giant', [op.you.library.slice(0, 3).map(c => c.def.name), H.log(/Agonizing|top|hand/i, 6)]);
+  check('Forest still in hand', op.you.hand.length === 1 && op.you.hand[0].def.name === 'Forest', [op.you.hand.map(c => c.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 catalog slice 26759-28499, batch 131: Coral Fighters)
+console.log("Coral Fighters: attacks and isn't blocked: look at the top card of defending player's library; you may put it on the bottom");
+row("Coral Fighters unblocked vs op with Craw Wurm on top: the Wurm goes to the bottom of op's library", () => {
+  const H = mk({ me: ['Coral Fighters'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const cf = H.put('me:Coral Fighters'); cf.sick = false;
+  const w = op.you.library.find(c => c.def.name === 'Craw Wurm') || op.you.hand.find(c => c.def.name === 'Craw Wurm'); if (w.zone !== 'library') op.move(w, 'library'); op.you.library.splice(op.you.library.indexOf(w), 1); op.you.library.unshift(w); H.settle();
+  g.pilot.chooseMay = () => true;
+  H.turn('me', { attack: [['me:Coral Fighters', 'op']] });
+  check('Craw Wurm at the bottom', op.you.library[op.you.library.length - 1] === w && op.you.library[0] !== w, [op.you.library.indexOf(w), op.you.library.length, H.log(/Coral|look|bottom/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 catalog slice 26759-28499, batch 132: Pattern Matcher)
+console.log("Pattern Matcher: ETB, you may search for a card with the same name as another creature you control, to hand");
+row("Pattern Matcher enters with my Hill Giant out: a Hill Giant from my library goes to my hand", () => {
+  const H = mk({ me: ['Pattern Matcher', 'Hill Giant', 'Hill Giant', 'Craw Wurm'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  for (const c of [g.you.library, g.you.hand].flat().filter(c => ['Hill Giant', 'Craw Wurm'].includes(c.def.name))) if (c.zone !== 'library') g.move(c, 'library');
+  H.put('me:Hill Giant'); H.settle();
+  g.pilot.chooseMay = () => true;
+  const h0 = g.you.hand.filter(c => c.def.name === 'Hill Giant').length;
+  H.cast('me:Pattern Matcher', { keepTurn: true }); H.settle();
+  check('a Hill Giant now in hand', g.you.hand.filter(c => c.def.name === 'Hill Giant').length === h0 + 1, [g.you.hand.map(c => c.def.name), H.log(/Pattern|search|Hill Giant/i, 8)]);
+  check('Craw Wurm not fetched', !g.you.hand.some(c => c.def.name === 'Craw Wurm'));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Pattern Matcher enters with no other creature: nothing found", () => {
+  const H = mk({ me: ['Pattern Matcher', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); for (const c of [g.you.library, g.you.hand].flat().filter(c => c.def.name === 'Hill Giant')) if (c.zone !== 'library') g.move(c, 'library'); H.settle();
+  g.pilot.chooseMay = () => true;
+  H.cast('me:Pattern Matcher', { keepTurn: true }); H.settle();
+  check('no Hill Giant in hand', !g.you.hand.some(c => c.def.name === 'Hill Giant'), [g.you.hand.map(c => c.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

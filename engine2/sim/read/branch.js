@@ -1135,7 +1135,7 @@ const READ_TAIL = [
   [/^(?:if|as long as) (this [a-z]+|the card) has no ([a-z+\/0-9-]+) counters on it$/, m => ({ k: 'counters', who: m[1] === 'the card' ? 'it' : 'self', kind: m[2], cmp: '=', n: 0 })],
   [/^(?:then )?if (?:there are (\w+) or more ([a-z+\/0-9-]+) counters on (?:it|this [a-z]+)|(that creature|it) (has|had) (exactly )?(\w+)(?: or more)? ([a-z+\/0-9-]+) counters? on it)$/, m => {
     if (m[1]) return num(m[1]) == null ? null : { k: 'counters', who: 'self', kind: m[2], cmp: '>=', n: num(m[1]) };
-    const n = num(m[6]); if (n == null || m[7] === 'more') return null;
+    const n = /^an?$/.test(m[6]) ? 1 : num(m[6]); if (n == null || m[7] === 'more') return null;   // (T326 Bogardan Phoenix: "a death counter")
     return { k: 'counters', who: 'it', kind: m[7], cmp: m[5] ? '=' : '>=', n, had: m[4] === 'had' };
   }],
   // "as long as Captain America has a shield counter on him": the permanent named by its own name (a capitalised name, so

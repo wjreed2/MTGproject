@@ -573,10 +573,11 @@ function classify(e, rd, w0, at, a, def) {
     // "Look at target player's hand and choose a card from it. That player discards that card." (Thrull Surgeon, Mind Warp):
     // the hand is looked at here; the choosing caster's discard / exile does the rest (its reader reads who chooses)
     const ml = /^look at (target player's|target opponent's|that player's|each opponent's) hand and choose (?:a|one|two|three|x|up to (?:one|two|three|x)) cards?(?: [a-z ,]+?)? from it$/.exec(w);
-    if (ml && nx && (nx.op === 'discard' || nx.op === 'exile')) {
+    if (ml && nx && (nx.op === 'discard' || nx.op === 'exile' || nx.op === 'tuck')) {
       let dr = null; try { dr = nx.op === 'discard' ? require('./discard').read(nx, a, def) : null; } catch (_) { dr = null; }
       if (nx.op === 'discard' && !(dr && !dr.unread && dr.caster)) return unread(w);
       if (nx.op === 'exile' && !(nx.rd && nx.rd.form === 'hand' && nx.rd.chooser === 'you')) return unread(w);
+      if (nx.op === 'tuck') { let tr = null; try { tr = nx.rd || require('./tuck').read(nx, a, def); } catch (_) { tr = null; } if (!(tr && tr.form === 'hand_choose')) return unread(w); }   // (T326 Agonizing Memories: read/tuck.js hand_choose)
       return set('hand', { whose: WHOSE[ml[1]], pub: false, rider: nx.op });
     } }
   // T326 (Vivien, Arkbow Ranger: "You may reveal a creature card you own from outside the game and put it into your hand"): a
@@ -652,7 +653,7 @@ function classify(e, rd, w0, at, a, def) {
       else if (m[1] && m[5] === 'your') return unread(w);           // another player looks at your library (piles)
       // T326 (Goblin Guide: "Whenever this creature attacks, defending player reveals the top card of their library"): the attack's
       // player (effects.js drawSeats thatIs 'defending'), as Zara's hand above; outside an attack trigger there is none to name
-      if (!whose || whose === 'opp' || (whose === 'defending' && !(a && a.trigger && a.trigger.event === 'attack'))) return unread(w);
+      if (!whose || whose === 'opp' || (whose === 'defending' && !(a && a.trigger && /^(?:attack|unblocked)$/.test(a.trigger.event)))) return unread(w);   // (T326 Coral Fighters: "attacks and isn't blocked")
       if (/^shuffle/.test(w.replace(SUBJ_RE, '').trim()) || /\bshuffles? (?:your|their) library, then\b/.test(w)) rd.shuffleFirst = true;
       let n = m[4] ? (m[4] === 'x' ? null : num(m[4])) : 1;
       if (m[4] && n == null && m[4] !== 'x') return unread(w);

@@ -718,6 +718,8 @@ function interpretText(text) {
   // (X still to be paid — effects announce, "you may pay {X}. If you do, … with mana value X": g._xOpen, any card X could be)
   // "with mana value X or less" / "with mana value X": X of the spell or ability resolving (or the kicker X its source was cast with).
   eat(/\b(?:with )?(power|toughness) x or less\b(?!,? where)/g, (g, o, src) => { const x = g._runX != null ? g._runX : (src && src.xPaid != null ? src.xPaid : src && src.paidX != null ? src.paidX : null); if (x == null) return false; const w = /toughness x or less/.test(key) ? 'toughness' : 'power'; return (g.chars ? g.chars(o)[w] : o.def[w]) <= x; });   // Zero Point Ballad
+  // T326 (Sanguine Praetor): "each creature with the same mana value as the sacrificed creature": the creature its cost sacrificed (last known)
+  eat(/\bwith the same mana value as the sacrificed creature\b/g, (g, o, src) => { const c = (g.table || g).runCtx, sc = (c && (c.sacrificed || (c.src && c.src.sacrificedFor))) || (src && src.sacrificedFor) || null; return !!sc && !!sc.def && (o.def.mv || 0) === (sc.def.mv || 0); });
   // "with mana value X plus 1" (Sidisi, Regent of the Mire: X the sacrificed creature's mana value)
   eat(/\bwith mana value x (plus|minus) (\d+)\b/g, (g, o, src) => { const m = /\bwith mana value x (plus|minus) (\d+)\b/.exec(key), d = m[1] === "plus" ? +m[2] : -m[2]; if (g._xOpen != null) return o.def.mv <= g._xOpen + d; const x = g._runX != null ? g._runX : (src && src.xPaid != null ? src.xPaid : srcRunX(g, src)); if (x == null) return false; return o.def.mv === x + d; });
   // trip3 (Ent-Draught Basin): "target creature with power X": X paid (the same X as "mana value X")
