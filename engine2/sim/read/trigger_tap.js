@@ -122,7 +122,8 @@ function readHead(text, def, ev) {
   }
   // c5 (Haunting Wind): "Whenever an artifact becomes tapped or a player activates an artifact's ability without {T} in its activation
   // cost, …": the data files the activation half as its own activates_ability record (read/trigger_activates.js); this one is the tap half
-  if (ev === 'becomes_tapped' && (x = /^(an? [a-z]+) becomes tapped or a player activates an? [a-z]+'s ability without \{t\} in its activation cost$/.exec(r)) && def && (def.triggers || []).some(t => t && t.a && t.a.trigger && t.a.trigger.event === 'activates_ability' && lc(t.a.text) === lc(text))) r = x[1] + ' becomes tapped';
+  // (T326, from c5c34c: Artifact Possession's "Whenever enchanted artifact becomes tapped or a player activates an ability of enchanted artifact …")
+  if (ev === 'becomes_tapped' && (x = /^(an? [a-z]+|enchanted artifact) becomes tapped or a player activates (?:an? [a-z]+'s ability|an ability of enchanted artifact) without \{t\} in its activation cost$/.exec(r)) && def && (def.triggers || []).some(t => t && t.a && t.a.trigger && t.a.trigger.event === 'activates_ability' && lc(t.a.text) === lc(text))) r = x[1] + ' becomes tapped';
   if ((x = / during your (turn|untap step)$/.exec(r))) { rd.during = x[1] === 'turn' ? 'your_turn' : 'untap_step'; r = r.slice(0, x.index); }
   if (ev === 'tapped_for_mana') {
     if ((x = /^(you|an opponent|a player) taps? (.+) for mana$/.exec(r))) {

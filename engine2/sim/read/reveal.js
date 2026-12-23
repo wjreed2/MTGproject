@@ -59,6 +59,9 @@ function read(e, a, def, cl) {
   { const ga = require('./clauses').grantedAbility(e, a); if (ga) { a = ga; cl = undefined; } }
   // e3e415 (Cogwork Spy, Whispergear Sneak, Spire Phantasm, Smuggler Captain, Volatile Chimera, …): a draft paragraph (read/draft.js;
   // CR 905): nothing in a game (a static, never run)
+  // T326 (Friendly Fire): the target creature's controller reveals a card at random; the spell deals damage equal to its mana value to that
+  // creature and that player (effects.js reveal 'ff'; the two damage steps are this one's, read/damage.js)
+  if (a && /^target creature'?s controller reveals a card at random from their hand\. (?:friendly fire|~|this spell) deals damage to that creature and that player equal to the revealed card'?s mana value\.?$/.test(lc(a.text || '').trim()) && /^target creature'?s controller reveals a card at random from their hand\.?$/.test(lc(e.text || '').trim() || "target creature's controller reveals a card at random from their hand")) { e.rd = { key: 'ff|' + lc(a.text).length, form: 'ff' }; return e.rd; }
   if (require('./draft').isRule(a)) { e.rd = { key: 'by:draft', form: 'by', by: 'draft' }; return e.rd; }   // T326 (Duelist's Flame): a granted quoted ability's own
   if (e.rdBy && e.rdBy !== 'reveal' && e.rd && e.rd.form === 'by') return e.rd;
   if (e.rdBy === 'reveal' && e.rd && e.rd.key === 'by:reveal') return e.rd;   // trip3 (Hostile Negotiations): a reveal step another reveal's reading claimed (claim below)   // T222: another reader's effect does this clause (read/repeat_for_each.js removed_ctl_reveal)

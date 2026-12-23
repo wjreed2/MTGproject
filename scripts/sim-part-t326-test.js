@@ -34352,5 +34352,44 @@ row("no Wall blocked anything this turn: no counters go anywhere", () => {
   H.cast('me:Glyph of Delusion', { keepTurn: true, pool: ['U'] }); H.settle();
   check('no glyph counters, no grants', !((hg.counters || {}).glyph) && !((w.counters || {}).glyph) && !hg.ctrNoUntap && !w.ctrNoUntap, [hg.counters, w.counters]);
 });
+console.log("Friendly Fire: the target creature's controller reveals a card at random; that much damage (its mana value) to the creature and to them");
+row("op's only card in hand is Hill Giant (mana value 4): 4 to op's Hill Giant on the battlefield and 4 to op", () => {
+  const H = mk({ me: ['Gray Ogre', 'Friendly Fire'], op: ['Hill Giant x2'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const hg = H.put('op:Hill Giant'); const inHand = H.put('op:Hill Giant', 'hand'); H.put('me:Friendly Fire', 'hand'); H.settle();
+  const l0 = op.you.life;
+  const r = H.cast('me:Friendly Fire', { keepTurn: true, pool: ['R', 'C', 'C', 'C'] }); H.settle();
+  check('cast', !!r, [typeof r, H.log(/Friendly|reveals|damage/i, 8)]);
+  check('op revealed Hill Giant (still in hand)', inHand.zone === 'hand' && /reveals Hill Giant/.test(H.log(/reveals/i, 2).join(' ')), H.log(/reveals/i, 2));
+  check("op's Hill Giant (3/3) died", hg.zone === 'graveyard', [hg.zone]);
+  check('op took 4', op.you.life === l0 - 4, [l0, op.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op's hand is empty: nothing is revealed, no damage", () => {
+  const H = mk({ me: ['Gray Ogre', 'Friendly Fire'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const op = H.G('op'); const hg = H.put('op:Hill Giant'); op.you.hand.length = 0; H.put('me:Friendly Fire', 'hand'); H.settle(); const l0 = op.you.life;
+  H.cast('me:Friendly Fire', { keepTurn: true, pool: ['R', 'C', 'C', 'C'], aim: hg }); H.settle();
+  check('Giant alive, op unhurt', hg.zone === 'battlefield' && op.you.life === l0, [hg.zone, op.you.life, H.log(/Friendly|reveal/i, 4)]);
+});
+console.log("Artifact Possession: 2 damage to the enchanted artifact's controller whenever it becomes tapped or an ability of it without {T} is activated");
+row("op's enchanted Mind Stone becomes tapped: op takes 2", () => {
+  const H = mk({ me: ['Gray Ogre', 'Artifact Possession'], op: ['Mind Stone'], op2: [] }, { ai: true, cards });
+  const op = H.G('op'); const ms = H.put('op:Mind Stone'); const ap = H.put('me:Artifact Possession'); ap.attachedTo = ms; H.settle(); const l0 = op.you.life;
+  ms.tapped = true; op.tappedNow(ms); H.settle();
+  check('op took 2', op.you.life === l0 - 2, [l0, op.you.life, H.log(/Possession|damage/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("op activates enchanted Bonesplitter's equip (no {T}): op takes 2", () => {
+  const H = mk({ me: ['Gray Ogre', 'Artifact Possession'], op: ['Bonesplitter', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const op = H.G('op'); const bs = H.put('op:Bonesplitter'); const hg = H.put('op:Hill Giant'); const ap = H.put('me:Artifact Possession'); ap.attachedTo = bs; H.settle(); const l0 = op.you.life;
+  const r = H.activate('op:Bonesplitter', 0, { pool: ['C'], aim: hg }); H.settle();
+  check('equip activated', r === true, [r, H.log(/Bonesplitter|Possession/i, 6)]);
+  check('op took 2', op.you.life === l0 - 2, [l0, op.you.life, H.log(/Possession|damage/i, 6)]);
+});
+row("an unenchanted artifact tapping does nothing", () => {
+  const H = mk({ me: ['Gray Ogre', 'Artifact Possession'], op: ['Mind Stone x2'], op2: [] }, { ai: true, cards });
+  const op = H.G('op'); const m1 = H.put('op:Mind Stone'), m2 = H.put('op:Mind Stone'); const ap = H.put('me:Artifact Possession'); ap.attachedTo = m1; H.settle(); const l0 = op.you.life;
+  m2.tapped = true; op.tappedNow(m2); H.settle();
+  check('op unhurt', op.you.life === l0, [l0, op.you.life]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

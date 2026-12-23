@@ -564,6 +564,7 @@ function read(e, a, def, where, cl, bw, prev, hd) {
   e.rd = rd;
   if (e.rdBy === 'flip_coin') { rd.form = 'by'; return rd; }
   if (e.rdBy === 'damage') { rd.form = 'by'; rd.by = 'damage'; return rd; }   // trip3: another damage effect's own step (pack_hunt)
+  if (/^target creature'?s controller reveals a card at random from their hand\. (?:friendly fire|~|this spell) deals damage to that creature and that player equal to the revealed card'?s mana value\.?$/.test(at.trim())) { rd.form = 'by'; rd.by = 'reveal'; return rd; }   // T326 (Friendly Fire): the reveal's own damage (effects.js reveal 'ff')
   // trip3 (Master of the Wild Hunt): "Tap all untapped Wolf creatures you control. Each Wolf tapped this way deals damage equal to its
   // power to target creature. That creature deals damage equal to its power divided as its controller chooses among any number of
   // those Wolves.": one reading of the three (effects.js 'pack_hunt': the tap, each one's damage, the creature's back)

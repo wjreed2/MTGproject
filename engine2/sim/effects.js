@@ -9361,6 +9361,19 @@ const OPS = {
     if (e.rd && e.rd.shuffleFirst && !ctx.announcing) { g.shuffle(g.you.library); g.note('    shuffles their library'); }   // e2 (Unexpected Results; read/reveal.js)
     if (e.rd && e.rd.form === 'by' && e.rd.by === 'tuck') return !ctx.announcing;   // e2 (Vendilion Clique: read/tuck.js hand_pick reveals the chosen card; the may's first step, so the steps after it run)
     if (e.rd && e.rd.form === 'bid') return bidOp(g, ctx);
+    if (e.rd && e.rd.form === 'ff') {   // T326 (Friendly Fire, read/reveal.js): target creature; its controller reveals a card at random; damage = its mana value to both
+      const dmgE = (ctx.rec && ctx.rec.a && (ctx.rec.a.effects || []).find(x => x && x.op === 'damage' && x.target && x.target.n_targets)) || e;
+      const [t] = chosen(g, dmgE, ctx, () => { const cs = g.bf.concat(g.foreignBf()).filter(o => o.zone === 'battlefield' && (o.home || g).isCreature(o) && legalTarget(g, o, ctx)); const th = cs.filter(o => (o.home || g) !== g && (o.home || g).you.hand.length);
+        return (th.length ? th : cs.filter(o => (o.home || g) !== g)).sort((x, y) => (o2 => (o2.home || g).you.hand.length)(y) - (o2 => (o2.home || g).you.hand.length)(x)).slice(0, 1); });
+      if (ctx.announcing) return !!t;
+      if (!t || t.zone !== 'battlefield' || !legalTarget(g, t, ctx)) { g.note('    the target is gone: nothing happens'); return false; }
+      const h = t.home || g, hand = h.you.hand;
+      if (!hand.length) { g.note(`    ${h.name} has no card to reveal`); return false; }
+      const c = randomPick(g, hand, 1)[0], n = c.def.mv || 0;
+      g.note(`    ${h.name} reveals ${c.def.name} at random (mana value ${n})`);
+      if (n > 0) { h.damageCreature(t, n, ctx.src, {}); if (h === g) g.damageYou(n, ctx.src, { damage: true, src: ctx.src }); else { const p = g.livingOpps().find(x => x.game === h); if (p) g.damageOpp(p, n, { damage: true, src: ctx.src }); } g.note(`    ${n} damage to ${t.def.name} and to ${h.name}`); if (g.table) g.table.settle(); }
+      return true;
+    }
     if (e.rd && e.rd.form === 'vapors') {   // c5 (Noxious Vapors; read/reveal.js)
       if (ctx.announcing) return false;
       const T = g.table, gs = T ? T.games.filter(h => !h.eliminated) : [g];
