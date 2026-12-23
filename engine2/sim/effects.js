@@ -10576,6 +10576,7 @@ const OPS = {
     const rd = RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def);
     if (rd.ifDidnt && !ctx.announcing && ctx.prevDid) return false;   // T326 (Spark of Creativity: "If you don't" after the may-damage)
     if (rd.form === 'outside') { if (!ctx.announcing) g.note('    no card outside the game to cast'); return false; }   // (T326: read/play_from_zone.js)
+    if (rd.form === 'by' && rd.by === 'draft') return false;   // e3e415 (Aether Searcher): the search found nothing (read/play_from_zone.js)
     if (rd.form === 'opp_hand_free') {   // t326 (Kuroki, Thief of Talents, read/play_from_zone.js): a spell from the target opponent's hand, cast by you free
       if (ctx.announcing) return false;
       const tp = ctx.tpNow || [...((ctx.tpPick && ctx.tpPick.values()) || [])].find(x => x && x.opp && !x.self) || null;   // (the draw's target opponent: "that player")

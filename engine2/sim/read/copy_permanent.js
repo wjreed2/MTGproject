@@ -158,6 +158,9 @@ function read(e, a, def, where, ptext, prev, effs) {
   const key = e.op + '|' + text + '|' + at.length + '|' + ((e.target && e.target.who) || '');
   if (e.rd && e.rd.key === key) return e.rd;
   const rd = e.rd = { key, form: null };
+  // e3e415 (Volatile Chimera: "Choose a card at random you exiled with cards named ~. This creature becomes a copy of that card, …"):
+  // that exile is the draft paragraph's (read/draft.js); the sim drafts nothing, so no card was exiled and nothing is copied
+  if (require('./draft').noted(e.text || (a && a.text))) { rd.form = 'by'; rd.by = 'draft'; return rd; }
   let t = lc(text).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().replace(/^(?:then |and )/, '').replace(/\.$/, '');
   const aw = lc(at).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
   // T326 (Jace, Cunning Castaway): the data's words hold only the exception ("except they're not legendary") of the ability's one
