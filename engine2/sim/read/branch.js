@@ -968,6 +968,7 @@ const READ = [
   [/^if two cards that share a card type are discarded this way$/, () => ({ k: 'discarded', shareType: 2 })],
   // e3 (All Good Things...): "If all cards exiled with this Saga share a card type": the cards this permanent exiled (obj.exiledWith)
   [/^if all cards exiled with (?:this saga|this enchantment|this permanent|~) share a card type$/, () => ({ k: 'xw_share' })],
+  [/^(?:then )?if there are no cards exiled with (?:this saga|this enchantment|this permanent|this artifact|~)$/, () => ({ k: 'xw_none' })],   // e3 (Search the City): filter.js
   // T128: "If that creature was green or white" (Gloomlance), "If that creature was blue or black" (Gloomwidow's Feast): the
   // colour of the creature the effect before it was about, as it last existed (filter.js evalRd 'is'). WORDS 10 held these as
   // read while its evaluator compared the words with subtypes / card types only (false for a colour: a silent wrong answer)

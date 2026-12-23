@@ -451,6 +451,7 @@ function family(s) {
   if (/^for each \{s\} spent to cast this spell$/.test(s)) return { what: 'count', count: 'snowSpent', t26: true };
   // e2 (Marut): "create a Treasure token for each mana from a Treasure spent to cast it": its own payment's Treasure mana
   // (Game#cast obj.treasureMana; filter.js treasureSpent)
+  if (/^the amount of mana that player lost this way$/.test(s)) return { what: 'count', count: 'manaLostWay', t26: true };   // e3 (Pygmy Hippo): effects.js tap 'drain_lands' ctx.manaLostWay
   // e3 (Balduvian Fallen): "for each {B} or {R} spent this way" (its cumulative upkeep payment, cards.js obj.cuSpent): a unit that
   // could be either colour counts (the payer picks)
   { const m = /^for each \{([wubrg])\} or \{([wubrg])\} spent this way$/.exec(s); if (m) return { what: 'count', count: 'cuSpentOf', colours: (m[1] + m[2]).toUpperCase(), t26: true }; }

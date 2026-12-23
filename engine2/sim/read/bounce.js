@@ -43,7 +43,10 @@ function read(e, a, def, cl) {
   // return two Forests you control to avoid the sacrifice" is the branch's "unless" payment (read/branch.js unless_pick; effects.js offers it)
   if (/^optional: return [^.]+ to avoid the sacrifice\.?$/.test(own) && a && (a.effects || []).some(x => x && x !== e && x.op === 'branch' && x.condition && /^unless you return /i.test(String(x.condition.text || '').trim()) && require('./branch').read(x.condition).k === 'unless_pick')) { e.rd = { key, form: 'by', by: 'sacrifice_forced' }; return e.rd; }
   if (e.rd && (e.rd.key === key || (e.rd.form && (!own ? e.rd.form !== 'unread' : e.rd.own === own)))) return e.rd;
-  if (e.rdBy === 'reveal' || e.rdBy === 'exile') { e.rd = { key, form: 'by', by: e.rdBy }; return e.rd; }   // (T326 'exile': Abstract Performance)   // P45b: read/reveal.js read these words as the reveal's
+  if (e.rdBy === 'reveal' || e.rdBy === 'exile') { e.rd = { key, form: 'by', by: e.rdBy }; return e.rd; }
+  // e3 (Search the City): "you may put one of those cards with that name into its owner's hand": one card exiled with this permanent
+  // named as the card the trigger's player played (effects.js bounce 'xw_named')
+  if ((own === "you may put one of those cards with that name into its owner's hand" || (!own && /, you may put one of those cards with that name into its owner's hand\./i.test(String((a && a.text) || '')))) && a && a.trigger && /^whenever you play a card with the same name as one of the exiled cards, /i.test(String(a.text || '').trim())) { e.rd = { key, own, form: 'xw_named', may: true }; return e.rd; }   // (T326 'exile': Abstract Performance)   // P45b: read/reveal.js read these words as the reveal's
   if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {
     walkAbility(a, def);
     if (e.rd && e.rd.key === key) return e.rd;

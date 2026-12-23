@@ -145,6 +145,8 @@ function read(e, words) {
   // "At the beginning of your next main phase, add …" (Mana Drain): a delayed trigger made as the spell resolves.
   rd.delay = /^at the beginning of your next (?:precombat )?main phase\b/.test(lc(e && e.condition && e.condition.text).trim()) ? 'next_main' : null;
   if (rd.delay) rd.condRead = true;
+  // e3 (Pygmy Hippo): "… and at the beginning of your next main phase this turn, you add …" in the effect's own words: the same delay (this turn's postcombat main)
+  if (!rd.delay && !(e && e.condition) && /^(?:and )?at the beginning of your next main phase this turn, you add\b/.test(lc(e && e.text).trim())) rd.delay = 'next_main';
   // T5: the data filed the ability's spend restriction as the add's condition ("Spend this mana only to cast a creature spell.",
   // Mudflat Village): it is the ability's (ability() reads it from the ability's words; Game#sources does not ask it)
   if (e && e.condition && isSpendOnly(e.condition.text) && /^(?:spend this mana only|this mana can'?t be spent)\b[^.]*\.?$/i.test(String(e.condition.text).trim())) rd.condRead = true;   // (T5: the condition IS the delay; effects.js runList's next_main path runs it and never asks it)

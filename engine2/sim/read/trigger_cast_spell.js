@@ -304,6 +304,9 @@ function readHead(text, def) {
   // reads the land played): this half is any spell you cast
   // c5 (Prowl, Stoic Strategist): "Whenever a player plays a card exiled with ~": any player casts it, or plays it as a land
   // (Game#playLand 'play_card'), straight from among the cards this permanent exiled (Game#move obj.leftXw)
+  // e3 (Search the City): "Whenever you play a card with the same name as one of the exiled cards": a spell you cast or a land you play
+  // (Game#playLand 'play_card') named as a card still exiled with ~ (rd.sameNameXw)
+  if (/^whenever you play a card with the same name as one of the exiled cards$/.test(head)) { const f = readSpellWords('a spell'); if (f.unread) return { unread: head }; Object.assign(rd, { who: 'you', alts: f.alts, playCard: true, sameNameXw: true }); Object.assign(rd.adj, f.adj); return rd; }
   if (/^whenever a player plays a card exiled with ~$/.test(head)) { Object.assign(rd, { xwSrc: true, playCard: true }); return rd; }
   if (/^when(?:ever)? you play a card$/.test(head)) {   // (t326 Juju Bubble: "When you play a card")
     const f = readSpellWords('a spell'); if (f.unread) return { unread: head }; Object.assign(rd, { who: 'you', alts: f.alts }); Object.assign(rd.adj, f.adj); return rd; }
@@ -426,7 +429,8 @@ function read(rec, def) {
   if (tr.rdCopyWatch) rd = { copyWatch: true, adj: {} };
   else rd = readHead(rec.a.text, def);
   if (!rd.unread) rd.condRead = condRestated(rd, tr.condition, headOf(rec.a.text, def));
-  if (rd.whileCtl) rd.condRead = false;   // trip3 (Social Snub): the condition is tested (Game#_triggerCtx, filter.js condition)
+  if (rd.whileCtl) rd.condRead = false;
+  if (!rd.unread && !rd.condRead && rd.sameNameXw && tr.condition && /^whenever you play a card \(casting a spell or playing a land\)$/i.test(String(tr.condition.text || '').trim())) rd.condRead = true;   // e3 (Search the City): the data's gloss of the head   // trip3 (Social Snub): the condition is tested (Game#_triggerCtx, filter.js condition)
   // T326 day B (Tablet of the Guilds): "Whenever you cast a spell, if it's at least one of the chosen colors, …": the spell shares a
   // color with the source's two chosen colors (Game#_entered obj.chosenColors); checked as it triggers and as it resolves alike
   if (!rd.unread && !rd.condRead && tr.condition && /^if it'?s at least one of the chosen colou?rs$/i.test(String(tr.condition.text || '').trim())) { rd.adj = Object.assign({}, rd.adj, { chosenColours: true }); rd.condRead = true; }
@@ -576,6 +580,7 @@ function fits(g, rd, evt, src, F) {
   if (rd.minTypes && ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'].filter(t => o.def.types && o.def.types.has(t)).length < rd.minTypes) return false;   // Rendmaw
   if (evt.event === 'play_card' && !rd.playCard) return false;
   if (rd.xwSrc && !(o.leftXw && o.leftXw === src)) return false;   // c5 (Prowl)
+  if (rd.sameNameXw && !(g.table ? g.table.games : [g]).some(h => h.you.exile.some(x => x.exiledWith === src && x !== o && x.def.name === o.def.name))) return false;   // e3 (Search the City)
   if (rd.srcAttacking && !(src && src.zone === 'battlefield' && src.attacking)) return false;   // T23
   if (rd.ctlCommander && !g.bf.some(x => x.isCommander && (x.owner || g) === g)) return false;   // T326 batch 11 (903.3: your commander, on the battlefield under your control)
   if (rd.srcCtr && !(src && src.zone === 'battlefield' && ((src.counters && src.counters[rd.srcCtr.kind]) || 0) >= rd.srcCtr.n)) return false;   // T326 batch 11

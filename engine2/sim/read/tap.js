@@ -36,6 +36,10 @@ function read(e, a, def, cl) {
   // quoted words, read/grant_ability.js readGranted; Pathway Arrows)
   if (e.rdBy === 'damage') { e.rd = { key, own, form: 'by', by: 'damage' }; return e.rd; }   // trip3 (Master of the Wild Hunt): the pack's damage taps them (read/damage.js pack_hunt)
   if (e.rd && (e.rd.key === key || (e.rd.form && (!own ? e.rd.form !== 'unread' : e.rd.own === own)))) return e.rd;
+  // e3 (Pygmy Hippo): "you may have defending player activate a mana ability of each land they control and lose all unspent mana": each
+  // of that player's untapped lands tapped for its mana, then their pool emptied (effects.js tap 'drain_lands': ctx.manaLostWay for the
+  // {C} added at the next main phase; the restriction after it is "if you do")
+  if (own === 'you may have defending player activate a mana ability of each land they control and lose all unspent mana' && lc(a && a.text).includes('you may have defending player activate a mana ability of each land they control and lose all unspent mana. if you do, this creature assigns no combat damage this turn and at the beginning of your next main phase this turn, you add an amount of {c} equal to the amount of mana that player lost this way')) { e.rd = { key, own, form: 'drain_lands', may: true }; return e.rd; }
   if (cl === undefined && a && Array.isArray(a.effects) && listOf(a.effects, []).includes(e)) {
     walkAbility(a, def);
     if (e.rd && e.rd.key === key) return e.rd;

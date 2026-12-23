@@ -3097,6 +3097,22 @@ const OPS = {
   mill(g, e, ctx) { return millOp(g, e, ctx); },
   /** Damage an effect deals (P6): read/damage.js has read the words into e.rd; this reads only those fields (dealDamage). */
   damage(g, e, ctx) {
+    // e3 (Torrent of Lava, cards.js def.stackShield): before the spell's damage, each creature's controller may tap it to prevent the next
+    // 1 damage this spell would deal it (the AI: an untapped creature that can pay {T} and that the shield saves)
+    if (!ctx.announcing && ctx.src && ctx.src.def && ctx.src.def.stackShield && !ctx.stackShieldDone) {
+      ctx.stackShieldDone = true;
+      const X = ctx.x || 0, srcO = ctx.src;
+      const rdS = require('./read/prevent_damage').readLine('Prevent the next 1 damage that would be dealt to this creature by ~ this turn.', srcO.def);
+      for (const h of (g.table ? g.table.games.filter(x => !x.eliminated) : [g])) for (const o of h.bf.slice()) {
+        if (o.zone !== 'battlefield' || o.phasedOut || o.tapped || !h.isCreature(o) || (o.summoningSick && !h.hasKw(o, 'haste'))) continue;
+        const left = (h.chars(o).toughness || 0) - (o.damage || 0), hit = !h.hasKw(o, 'flying');
+        const yes = h.isHuman && h.pilot.chooseMay ? h.pilot.chooseMay(h, ctx, `tap ${o.def.name}: prevent the next 1 damage ${srcO.def.name} would deal it`) : hit && X >= left && X - 1 < left && !h.hasKw(o, 'indestructible');
+        if (!yes) continue;
+        o.tapped = true; h.dirty(); if (h.tappedNow) h.tappedNow([o]);
+        PV.add(g, { rd: rdS, h, obj: o, toObj: o, fromObj: srcO, amt: 1, left: 1 });
+        h.note(`    ${o.def.name} taps: the next 1 damage ${srcO.def.name} would deal it is prevented`);
+      }
+    }
     // e3e415 (Refuse // Cooperate: "Refuse deals damage to target spell's controller equal to that spell's mana value"): the target is a
     // spell on the stack (chosen as it is cast, a stand-in key in ctx.picked the mana value reads); its controller is dealt the damage
     const sk = spellCtlKey(e);
@@ -3578,6 +3594,14 @@ const OPS = {
     const rd = rdP20(e, ctx);
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'bounce: ' + rd.unread); }
     if (rd.form === 'by') return false;                                     // another part's code does it (Hellkite Courser: play_from_zone)
+    if (rd.form === 'xw_named') {   // e3 (Search the City, read/bounce.js): one card exiled with this permanent, named as the card just played, to its owner's hand
+      if (ctx.announcing) return false;
+      const pl = ctx.evt && ctx.evt.obj, src = ctx.src; if (!pl || !src) return false;
+      const c = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(x => x.exiledWith === src && x !== pl && x.def.name === pl.def.name))[0];
+      if (!c) return false;
+      if (rd.may && g.isHuman && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `put ${c.def.name} into its owner's hand`)) return false;
+      (c.home || g).move(c, 'hand'); g.note(`    ${c.def.name} (exiled with ${src.def.name}) goes to its owner's hand`); return true;
+    }
     // e3 (Imbraham, Dean of Theory; read/bounce.js): one card of yours in exile with that counter, into your hand (the AI: the costliest
     // nonland card, else a land when it has no land drop in hand)
     // e3e415 (Venser's Diffusion, read/bounce.js): a nonland permanent or a suspended card, to its owner's hand (the AI: an opponent's
@@ -6560,6 +6584,19 @@ const OPS = {
     const rd = rdP20(e, ctx);
     if (rd.form === 'by') { if (rd.by === 'add_mana' && ctx.announcing && playerWho(e)) { const p = chosenPlayer(g, e, ctx); if (p) { ctx.tpPick = ctx.tpPick || new Map(); ctx.tpPick.set(e, p); ctx.drainPl = e; } } else if (rd.by === 'add_mana' && !ctx.announcing) ctx.drainPl = e; return false; }   // T326 (Drain Power): its player is chosen as it goes on the stack, for the add_mana after it
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'tap: ' + rd.unread); }
+    if (rd.form === 'drain_lands') {   // e3 (Pygmy Hippo, read/tap.js): the defending player's untapped lands tapped for mana, then their unspent mana lost
+      if (ctx.announcing) return false;
+      const dp = thatOppOf(g, ctx), h = dp && dp.game; if (!h || h.eliminated) return false;
+      const srcs = h.sources().filter(s => s.obj && s.obj.zone === 'battlefield' && s.obj.def.isLand && !s.obj.tapped && (s.units || []).length);
+      const yes = g.pilot.chooseMay ? g.pilot.chooseMay(g, ctx, 'have defending player tap their lands for mana and lose it') !== false && srcs.length >= 2 : srcs.length >= 2;   // (the AI: when it costs them two mana or more)
+      if (!yes) { g.note('    does not: no mana drained'); return false; }
+      let n = h.you.pool.length; const tapped = [];
+      for (const s of srcs) { if (s.obj.tapped) continue; s.obj.tapped = true; tapped.push(s.obj); n += s.units.length; }
+      h.dirty(); if (tapped.length && h.tappedNow) h.tappedNow(tapped, { tapper: g });
+      h.you.pool.length = 0; ctx.manaLostWay = n;
+      g.note(`    ${h.name} taps ${tapped.length} land${tapped.length === 1 ? '' : 's'} for mana and loses ${n} mana`);
+      return true;
+    }
     // T326 (Midnight Crusader Shuttle, read/tap.js taken_attack): the creature just taken (ctx.last), tapped, attacking that player (506.3:
     // put onto combat attacking, never declared: no attack trigger); nothing taken (the other choice): nothing
     if (rd.form === 'given') {   // T326 (Jon Irenicus, read/tap.js): the creature the control change before it handed over
@@ -13916,8 +13953,9 @@ const OPS = {
     if (f.chosen) {
       const T = g.table;
       const fitsS = o => !!o && !!o.def && (!f.unblocked || (o.zone === 'battlefield' && o.attacking && !((o.home || g).combat && (o.home || g).combat.blocked && (o.home || g).combat.blocked.has(o)))) && (!f.colours || f.colours.some(c => require('./table').colourNow(o).includes(c))) && (!f.creature || (o.zone === 'battlefield' ? (o.home || g).isCreature(o) : o.def.types.has('creature'))) && (!f.types || f.types.some(x => o.def.types.has(x))) && (!f.chosenColour || (ctx.src && ctx.src.chosenColor && require('./table').colourNow(o).includes(ctx.src.chosenColor)));
-      const cands = T.games.filter(h => !h.eliminated).flatMap(h => h.bf).concat(T.stack.map(it => it.obj || it.src).filter(Boolean)).filter((o, i, a) => a.indexOf(o) === i && fitsS(o));
-      if (!cands.length) return false;
+      const spentOk = o => !f.spentShare || (ctx.actColours || []).some(c => require('./table').colourNow(o).includes(c));   // e3 (Protective Sphere): colorless mana prevents no damage
+      const cands = T.games.filter(h => !h.eliminated).flatMap(h => h.bf).concat(T.stack.map(it => it.obj || it.src).filter(Boolean)).filter((o, i, a) => a.indexOf(o) === i && fitsS(o) && spentOk(o));
+      if (!cands.length) { if (f.spentShare) g.note('    no source shares a color with the mana spent: nothing is prevented'); return false; }
       sh.fromObj = g.pilot.chooseSource ? g.pilot.chooseSource(g, cands, ctx) : cands[0];
       if (!sh.fromObj) return false;
     }
