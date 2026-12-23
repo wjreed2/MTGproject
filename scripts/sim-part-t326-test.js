@@ -34130,5 +34130,23 @@ row("Heat Wave: op at 5 life won't pay; the Ogre doesn't block, the Giant hits",
   H.turn('me', { attack: [['me:Hill Giant', 'op']] });
   check('op at 2 (3 combat damage), the Ogre alive', op.you.life === 2 && go.zone === 'battlefield', [op.you.life, go.zone]);
 });
+// (t326 catalog slice 26759-28499, batch 150)
+console.log("Soul Sculptor: {1}{W},{T}: target creature becomes an enchantment and loses all abilities until a player casts a creature spell");
+row("Soul Sculptor on op's Serra Angel: an enchantment with no flying; back to a creature when op casts Gray Ogre", () => {
+  const H = mk({ me: ['Gray Ogre', 'Soul Sculptor'], op: ['Serra Angel', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const ss = H.put('me:Soul Sculptor'); ss.sick = false; const sa = H.put('op:Serra Angel'); H.settle();
+  H.activate('me:Soul Sculptor', 0, { pool: ['W', 'C'], aim: sa, keepTurn: true }); H.settle();
+  check('on the battlefield, not a creature, no flying', sa.zone === 'battlefield' && !op.isCreature(sa) && !op.hasKw(sa, 'flying'), [sa.zone, op.isCreature(sa), op.hasKw(sa, 'flying')]);
+  H.cast('op:Hill Giant', { pool: ['R', 'R', 'C', 'C'], keepTurn: true }); H.settle();
+  check('a creature with flying again', op.isCreature(sa) && op.hasKw(sa, 'flying'), [op.isCreature(sa), op.hasKw(sa, 'flying')]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Soul Sculptor: a noncreature spell does not end it", () => {
+  const H = mk({ me: ['Gray Ogre', 'Soul Sculptor', 'Lightning Bolt'], op: ['Serra Angel'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const ss = H.put('me:Soul Sculptor'); ss.sick = false; const sa = H.put('op:Serra Angel'); H.settle();
+  H.activate('me:Soul Sculptor', 0, { pool: ['W', 'C'], aim: sa, keepTurn: true }); H.settle();
+  H.cast('me:Lightning Bolt', { pool: ['R'], aim: 'player:op', keepTurn: true }); H.settle();
+  check('still not a creature', !op.isCreature(sa), op.isCreature(sa));
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
