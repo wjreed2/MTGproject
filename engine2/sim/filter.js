@@ -1916,7 +1916,7 @@ function ownAmount(g, r, ctx) {
   if (r.t26 && r.count === 'pairSpent') { const o = ctx && ctx.src; return o && o.wasCast && Array.isArray(o.spentAs) ? Math.floor(o.spentAs.filter(c => c === r.colour).length / 2) : 0; }   // c5 (Bladecoil Serpent: read/amount.js)
   if (r.t26 && r.count === 'markedIt') { const o = ctx && ctx.picked ? [...ctx.picked.values()].flat().find(x => x && x.def && x.zone === 'battlefield') : null; return o ? o.damage || 0 : null; }   // c5 (Whipkeeper: read/amount.js)
   if (r.t26 && r.count === 'subSpent') { const o = ctx && ctx.src; return o && o.wasCast ? (o.manaFromSub || {})[r.sub] || 0 : 0; }   // c5 (Bat Colony: read/amount.js)
-  if (r.t26 && r.count === 'treasureSpent') { const o = ctx && ctx.src; return o && o.wasCast ? o.treasureMana || 0 : 0; }   // e2 (Marut: read/amount.js)
+  if (r.t26 && r.count === 'treasureSpent') { const o = ctx && ctx.src; return o && (o.wasCast || ctx.spell) ? o.treasureMana || 0 : 0; }   // (t326 Spoils of the Hunt: a resolving instant or sorcery, ctx.spell)   // e2 (Marut: read/amount.js)
   if (r.t26 && r.count === 'snowSpent') { const o = ctx && ctx.src; return o && o.spentSnow ? o.spentSnow.length : 0; }
   // T22 (read/amount.js t22 families)
   if (r.t22) {
@@ -2939,6 +2939,15 @@ function evalRd(g, rd, ctx, src) {
       const yes = !!plan && (g.pilot.chooseMayPay ? !!g.pilot.chooseMayPay(g, ctx, { mana: String(rd.cost).toUpperCase(), life: 0 }) : true);
       if (yes) { g.pay(g.livePlan ? g.livePlan(cost, plan) : plan); g.note(`    pays ${String(rd.cost).toUpperCase()}`); } else g.note(`    ${plan ? 'does not pay' : "can't pay"} ${String(rd.cost).toUpperCase()}`);
       memo.set(rd.cost, yes); return !yes; }
+    case 'pay_per_ctr_not': {   // T326 (Rogue Skycaptain; read/branch.js): "you may pay {2} for each wage counter on it. If you don't": true when not paid
+      if (!ctx) return undefined;
+      const so = src || ctx.src, n = so && so.counters ? (so.counters[rd.kind] || 0) : 0;
+      const memo = ctx.latePaid = ctx.latePaid || new Map(), key = 'per:' + rd.cost + ':' + rd.kind; if (memo.has(key)) return !memo.get(key);
+      if (!n) { memo.set(key, true); return false; }   // nothing to pay: paid
+      const all = String(rd.cost).toUpperCase().repeat(n), cost = require('./mana').parseCost(all), plan = g.planPay ? g.planPay(cost) : null;
+      const yes = !!plan && (g.pilot.chooseMayPay ? !!g.pilot.chooseMayPay(g, ctx, { mana: all, life: 0 }) : true);
+      if (yes) { g.pay(g.livePlan ? g.livePlan(cost, plan) : plan); g.note(`    pays ${all}`); } else g.note(`    ${plan ? 'does not pay' : "can't pay"} ${all}`);
+      memo.set(key, yes); return !yes; }
     case 'named_bf': { const hs = g.table ? g.table.games.filter(x => !x.eliminated) : [g]; return hs.some(h => h.bf.some(o => !o.phasedOut && h.isCreature(o) && lc(String((h.chars(o).name) || o.def.name)) === rd.name)); }   // c5 (Pious Kitsune)
     case 'meld_pair': return !!meldPair(g, src || (ctx && ctx.src), rd);   // trip3 (meld, 701.42: read/branch.js)
     case 'self_alias': {   // T46: the card's own name as the subject: asked as "this creature" when the source is that card

@@ -427,7 +427,8 @@ function fromOf(s, e) {
 function objectOf(rd, o) {
   let m;
   if ((m = /^(?:this card|this creature|this permanent|this artifact|this enchantment|this land|this aura|this vehicle|this saga|~)$/.exec(o))) { rd.obj = 'self'; return true; }
-  if (/^the first card$/.test(o)) { rd.obj = 'that'; return true; }   // T326 batch 11 (Lifeline): "the first card" is the creature that died, the event's card
+  if (/^the first card$/.test(o)) { rd.obj = 'that'; return true; }
+  if (/^the discarded card$/.test(o)) { rd.obj = 'that'; rd.evtOnly = true; return true; }   // T326 (Pitchstone Wall): the discard trigger's card, the event's (not a sacrifice's: effects.js gyReturn)   // T326 batch 11 (Lifeline): "the first card" is the creature that died, the event's card
   if (/^(?:it|them|the card|each of them|her|him)$/.test(o) || !/^that many /.test(o) && /^(?:that|those) (?:[a-z-]+ )*(?:card|cards|creature|creatures|permanent|permanents|land|lands|artifact|artifacts|aura|enchantment|vampire|spirit)$/.test(o)) { rd.obj = 'that'; return true; }
   if (/^(?:one|two) of (?:them|those cards)(?: with mana value \d+ or less)?$/.test(o)) { rd.obj = 'pick'; rd.n = num(o.split(' ')[0]); rd.milled = true; return fil(rd, o.replace(/^\w+ of (?:them|those cards) ?/, '')); }
   if (/^(?:the exiled card|the exiled cards|the exiled permanent|that exiled card|each card exiled with (?:it|this [a-z]+)|all cards exiled with (?:it|this [a-z]+)|the card exiled with (?:it|this [a-z]+)|each other card exiled with this [a-z]+|all (?:other )?cards exiled with [a-z ,'-]+)$/.test(o)) { rd.obj = 'exiled'; return true; }
@@ -685,6 +686,8 @@ function grammar(rd, w) {
   // T326 (Aether Rift): "return it from your graveyard to the battlefield unless any player pays 5 life": each player in turn order may
   // pay (effects.js reanimate rd.anyLife, pilot.payToStopReturn); one who does stops the return
   { const m = /^unless any player pays (\d+|one|two|three|four|five|six|seven|eight|nine|ten) life$/.exec(after); if (m && num(m[1])) { rd.anyLife = num(m[1]); after = ''; } }
+  // T326 (Soul Strings): "… to your hand unless any player pays {X}": the data's condition, run as any_pay (effects.js runList, the spell's X)
+  if (/^unless any player pays \{x\}$/.test(after) && rd.to === 'hand') after = '';
   if (/^or unlock a locked door of a room you control$/.test(after)) after = '';
   // c5 (Fossil Find): ", then reorder your graveyard as you choose": any order is the player's own choice (404.2), the order kept is one
   if (/^,?\s*(?:then )?reorder your graveyard as you choose$/.test(after)) after = '';
