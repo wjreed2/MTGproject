@@ -101,7 +101,10 @@ function read(rec) {
   if (tr.rdAct && tr.rdAct.key === key) return tr.rdAct;
   const h = headOf(rec.a.text);
   // e2 (Mighty Servant of Leuk-o): "whenever this Vehicle becomes crewed …" filed here: read/keyword.js crewedTriggers files the record that runs on becomes_crewed (Game#crew)
-  const rd = require('./keyword').BECOMES_CREWED.test(String(rec.a.text || '').trim()) ? { hear: 'becomes_crewed', refiled: true } : readHead(h);
+  // e3e415 (Jett Reno, Problem Solver): "Whenever you face a dilemma, …" filed here: Game#faceDilemma's event (as read/trigger_cast_spell.js dilemma)
+  const dil = /^whenever you face a dilemma,/i.test(String(rec.a.text || '').trim());
+  const rd = dil ? { hear: 'dilemma', who: 'you', dilemma: true } : require('./keyword').BECOMES_CREWED.test(String(rec.a.text || '').trim()) ? { hear: 'becomes_crewed', refiled: true } : readHead(h);
+  if (dil && tr.condition && /^whenever you face a dilemma(?: \(as you choose one or more modes for a spell or ability\))?$/i.test(String(tr.condition.text || '').trim())) { rd.condRead = true; Object.defineProperty(rd, 'key', { value: key, enumerable: false, configurable: true }); Object.defineProperty(tr, 'rdAct', { value: rd, enumerable: false, configurable: true, writable: true }); return rd; }
   const c = lc(tr.condition && tr.condition.text).trim().replace(/[.,]$/, '').replace(/^(?:whenever|when) /, '');
   if (!rd.unread && c) {
     if (c === "if it isn't a mana ability") { rd.noMana = true; rd.condRead = true; }
@@ -122,6 +125,7 @@ function parse(def) { for (const rec of (def && def.triggers) || []) if (rec.a &
 function fits(G, rd, evt, src, F, event) {
   if (event !== rd.hear) return false;
   const mine = evt.controller !== 'opp';
+  if (rd.dilemma) return mine;
   if (rd.who === 'you' ? !mine : rd.who === 'opp' ? mine : false) return false;
   if (rd.hear === 'discard') { if (!evt.cycled) return false; return rd.self ? evt.obj === src && mine : true; }
   if (rd.kinds && !rd.kinds.includes(evt.kind)) return false;

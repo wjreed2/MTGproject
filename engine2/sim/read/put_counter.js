@@ -245,6 +245,10 @@ function read(e, a, def, where, ptext, prev) {
   // while scrying this way": one counter each, X the number of targets (the triggering scry's; effects.js put_counter rd.nTargets)
   { const m = /^put an? ([a-z0-9+/\-]+) counter on each of up to x target creatures, where x is the number of cards looked at while scrying this way$/.exec(t0);
     if (m) { rd.form = 'targets_x'; rd.kind = m[1]; rd.n = { kind: 'fixed', value: 1 }; rd.nTargets = { kind: 'variable', formula: 'the number of cards looked at while scrying this way' }; return rd; } }
+  // e3e415 (Martok, Hero of the Empire: battlefront): "… on each of up to X target creatures you control, where X is the number of opponents
+  // you attacked this turn": the same, X counted as it resolves (filter.js quantity: Game#attackedByTurn)
+  { const m = /(?:^|, )put an? ([a-z0-9+/\-]+) counter on each of up to x target creatures you control, where x is (the number of opponents you attacked this turn)$/.exec(t0 || lc(at).replace(/\.$/, ''));   // (the data keeps the words on the ability only)
+    if (m) { rd.form = 'targets_x'; rd.kind = m[1]; rd.n = { kind: 'fixed', value: 1 }; rd.nTargets = { kind: 'variable', formula: m[2] }; return rd; } }
   // T326 (lock hole, Dust of Moments): "Put two time counters on each permanent with a time counter on it and each suspended
   // card": the suspended cards too (every player's, in exile); the permanents alone were read before
   { const m = /^put (one|two|three|four|five|a|an|\d+) time counters? on each permanent with a time counter on it and each suspended card$/.exec(t0);

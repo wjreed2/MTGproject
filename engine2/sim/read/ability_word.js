@@ -96,7 +96,10 @@ function lineUnread(def, word, line) {
   if (word === 'radiance') return require('./radiance').unread(def);   // POOLA
   // POOLA battlefront: the amount is read (filter.js quantity: Game#attackedByTurn); a target COUNT of X ("up to X target
   // creatures, where X is …", Martok: a filter gap in play) and a mana ability's amount (The Beacon of Kahless) are not
-  if (word === 'battlefront' && (/\bup to x target\b/i.test(line) || /:\s*(?:choose a colou?r\. )?add\b/i.test(line))) return 'battlefront: ' + line.slice(0, 80);
+  // (e3e415: two forms are read: Martok's "put a +1/+1 counter on each of up to X target creatures you control, where X is …" (read/put_counter.js
+  // targets_x) and The Beacon of Kahless's "{T}: Choose a color. Add an amount of mana of that color equal to …" (the mana ability's amount))
+  const bfRead = /\bput an? [a-z0-9+/-]+ counter on each of up to x target creatures you control, where x is the number of opponents you attacked this turn\.?$/i.test(line) || /:\s*choose a colou?r\. add an amount of mana of that colou?r equal to the number of opponents you attacked this turn\.?$/i.test(line);
+  if (word === 'battlefront' && !bfRead && (/\bup to x target\b/i.test(line) || /:\s*(?:choose a colou?r\. )?add\b/i.test(line))) return 'battlefront: ' + line.slice(0, 80);
   if (word === 'seek') return lineUnread(def, 'seek out', line);
   if (word === 'jump') {
     if (/^jump-start$/i.test(line)) return require('./keyword').kw(def, 'jump-start') ? null : 'jump-start unread';

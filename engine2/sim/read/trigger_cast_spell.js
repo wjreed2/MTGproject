@@ -405,7 +405,7 @@ function read(rec, def) {
   // T326 (The Ruinous Powers): "When you cast a spell this way, …" after the ability's play permission (effects.js grant
   // o.permitSrc): Game#cast queues it for the card that permission let you cast (rd.castWay); never heard as a cast
   // c5c34c (Obsidian Order Operative, Elim Garak): "Whenever you face a dilemma, …": Game#faceDilemma's event (Game#_emit queues it), never a cast
-  if (/^whenever you face a dilemma,/i.test(String(rec.a.text || '').trim()) && (!tr.condition || /^whenever you face a dilemma$/i.test(String(tr.condition.text || '').trim()))) {
+  if (/^whenever you face a dilemma,/i.test(String(rec.a.text || '').trim()) && (!tr.condition || /^whenever you face a dilemma(?: \(as you choose one or more modes for a spell or ability\))?$/i.test(String(tr.condition.text || '').trim()))) {   // (e3e415 Jett Reno: the reminder kept in the data's condition)
     rd = { dilemma: true, who: 'you', adj: {}, condRead: !!tr.condition };
     Object.defineProperty(rd, 'key', { value: key, enumerable: false, configurable: true });
     Object.defineProperty(tr, 'rdCast', { value: rd, enumerable: false, configurable: true, writable: true });

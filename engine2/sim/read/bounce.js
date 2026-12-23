@@ -244,6 +244,9 @@ function classify(e, rd, w0, at, a, def) {
   if (/^(?:the next time you would draw a card this turn, instead )?put the top card of the exiled pile into its owner'?s hand$/.test(w) && /\bexile them in a face-down pile\b/.test(lc((def && def.text) || ''))) { rd.by = 'branch'; return set('by'); }
   // e3 (Imbraham, Dean of Theory): "Then you may put a card you own in exile with a study counter on it into your hand." (effects.js bounce 'exile_ctr_pick')
   { const m = e.zone_from === 'exile' && /^(?:then )?you may put a card you own in exile with an? ([a-z]+) counter on it into your hand$/.exec(w); if (m) { rd.kind = m[1]; rd.may = true; return set('exile_ctr_pick'); } }
+  // e3e415 (Venser's Diffusion): "Return target nonland permanent or suspended card to its owner's hand.": one target, a nonland permanent or
+  // a suspended card in any exile (702.62b; effects.js bounce 'perm_or_susp')
+  if (/^return target nonland permanent or suspended card to its owner'?s hand$/.test(w)) return set('perm_or_susp');
   // e3 (Kianne, Dean of Substance): "Exile the top card of your library. If it's a land card, put it into your hand.": the card just exiled
   if (e.zone_from === 'exile' && /^put it into your hand$/.test(w) && /^(?:\{[^}]+\}(?:, )?)*: exile the top card of your library\. if it'?s an? [a-z]+ card, put it into your hand\./.test(at)) return set('exiled');
   if (e.zone_from === 'exile' && /^put the exiled card into your hand if it wasn'?t cast this way$/.test(w) && /\byou may cast the exiled card\b/.test(at)) return set('exiled');

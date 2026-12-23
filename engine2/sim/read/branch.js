@@ -606,6 +606,8 @@ const READ = [
   // t326 (Arachnus Web: "At the beginning of the end step, if enchanted creature's power is 4 or greater, destroy this Aura."): the
   // permanent this Aura / Equipment is attached to (filter.js pt who 'attached')
   [/^(?:if|as long as) (?:enchanted|equipped) creature'?s (power|toughness) is (\w+) or (greater|less)$/, m => (num(m[2]) == null ? null : { k: 'pt', who: 'attached', stat: m[1], cmp: m[3] === 'greater' ? '>=' : '<=', n: num(m[2]) })],
+  // e3e415 (Jett Reno, Problem Solver: "unless her power is 4 or greater" / "If her power is 4 or greater, instead"): the card's own, by its pronoun
+  [/^(if|unless) (?:her|his) (power|toughness) is (\w+) or (greater|less)(?:, instead)?$/, m => { const n = num(m[3]); if (n == null) return null; const up = m[4] === 'greater'; return m[1] === 'if' ? { k: 'pt', who: 'this', stat: m[2], cmp: up ? '>=' : '<=', n } : { k: 'pt', who: 'this', stat: m[2], cmp: up ? '<=' : '>=', n: up ? n - 1 : n + 1 }; }],
   [/^(?:if|as long as) (its|this creature'?s|that creature'?s) (power|toughness) is (\w+) or (greater|less)$/, m => (num(m[3]) == null ? null : { k: 'pt', who: m[1] === 'its' ? 'its' : /^this/.test(m[1]) ? 'this' : 'that', stat: m[2], cmp: m[4] === 'greater' ? '>=' : '<=', n: num(m[3]) })],
   // T326: "As long as Kianne's power is even" (Kianne, Corrupted Memory): this creature, by its name or "this creature's"
   [/^(?:if|as long as) (this creature|[a-z][a-z'-]*(?: [a-z][a-z'-]*)?)'s (power|toughness) is (even|odd)$/, (m, t, raw) => ((m[1] !== 'this creature' && (/^(it|that|this|a|an|each|target|another)\b/.test(m[1]) || !nameWord(m[1].split(' ')[0], raw))) ? null : { k: 'pt', who: 'this', stat: m[2], parity: m[3] })],
