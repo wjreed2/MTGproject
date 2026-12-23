@@ -1483,6 +1483,10 @@ function makeHumanPilot(D) {
       const i = D.pickOne({ card: src, text: `${src.def.name}: which keyword for ${(targets || []).map(o => o.def.name).join(', ')}?`, options: opts.slice(), dflt: Math.max(0, opts.indexOf(dflt)) });
       return opts[i] || dflt;
     },
+    chooseLabel(g, src, text, labels, dflt) {   // c5c34c (Rite of Ruin): one of these, by its label
+      const i = D.pickOne({ card: src, text, options: labels.slice(), dflt: Math.max(0, dflt | 0) });
+      return labels[i] != null ? i : dflt;
+    },
     choosePwType(g, obj, opts) {   // c5c34c (Deification): a planeswalker type, the deck's own first
       if (opts.length < 2) return opts[0];
       const i = D.pickOne({ card: obj, text: `${obj.def.name}: choose a planeswalker type`, options: opts.map(t => t.charAt(0).toUpperCase() + t.slice(1)), dflt: 0 });

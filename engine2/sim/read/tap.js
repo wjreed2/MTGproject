@@ -34,6 +34,7 @@ function read(e, a, def, cl) {
   const key = own + '|' + lc(a && a.text).length + '|' + ((e.target && e.target.who) || '') + '|' + (f.text || '') + '|' + (e.target && e.target.n_targets || '');
   // (T326: not an unread reading of an effect with no words of its own: a granted ability's effects are read again with the
   // quoted words, read/grant_ability.js readGranted; Pathway Arrows)
+  if (e.rdBy === 'gain_control') { e.rd = { key, own, form: 'by', by: 'gain_control' }; return e.rd; }   // c5c34c (Rohgahh of Kher Keep: read/gain_control.js named_tapped)
   if (e.rdBy === 'damage') { e.rd = { key, own, form: 'by', by: 'damage' }; return e.rd; }   // trip3 (Master of the Wild Hunt): the pack's damage taps them (read/damage.js pack_hunt)
   if (e.rd && (e.rd.key === key || (e.rd.form && (!own ? e.rd.form !== 'unread' : e.rd.own === own)))) return e.rd;
   // e3 (Pygmy Hippo): "you may have defending player activate a mana ability of each land they control and lose all unspent mana": each
@@ -192,7 +193,13 @@ function classify(e, rd, w0, at, a, def) {
     // T3 (Torrent Elemental: "Whenever this creature attacks, tap all creatures defending player controls."): the player the attacker
     // attacks (effects.js tap pool 'defending': the attack event's player)
     if (/^tap all creatures defending player controls$/.test(w) && a && a.trigger && a.trigger.event === 'attack') return set('all', { whose: 'defending', filter: null });
+    // c5c34c (Pretender's Claim: "Whenever enchanted creature becomes blocked, tap all lands defending player controls."): the player
+    // the enchanted creature attacks (effects.js tap pool 'defending_host': filter.js defendingGame)
+    if (/^tap all lands defending player controls$/.test(w) && a && a.trigger && a.trigger.event === 'becomes_blocked' && def && def.isAura) return set('all', { whose: 'defending_host', filter: null });
     if (/\bdefending player\b/.test(w)) return unread(w);
+    // c5c34c (Feint): "Tap all creatures blocking target attacking creature": that attacker is the target (effects.js tap
+    // 'blockers_of_aim': its blockers tapped, ctx.last the attacker for "that creature" after it)
+    if (/^tap all creatures blocking target attacking creature$/.test(w)) return set('blockers_of_aim', { whose: 'any', filter: null });
     return set('all', { whose, filter: f.types || f.sub || f.text || f.colors ? null : allNoun(w) });
   }
   // targets
@@ -215,6 +222,7 @@ function allNoun(w) {
 }
 
 // effects inside a mode of a modal ("Choose one — tap …; or untap …", Twiddle): the modal chooses tap or untap, not the effect
+const TOGGLE_THAT = /^(?:you may )?tap or untap (?:it|that creature|that permanent)$/;
 function inModes(effs, out, inside) {
   for (const e of effs || []) { if (!e || typeof e !== 'object') continue; if (inside) out.add(e); inModes(e.sub, out, inside); inModes([].concat(e.then || []), out, inside); inModes([].concat(e.else || []), out, inside); if (e.modes && e.modes.options) for (const o of e.modes.options) inModes([].concat(o), out, true); }
   return out;
@@ -224,7 +232,10 @@ function walkAbility(a, def) {
   const map = assign(a, 'tap', VERB);
   const list = listOf(a.effects, []);
   const moded = inModes(a.effects, new Set(), false);
-  for (const [e, { clause }] of map) {
+  for (const [e, { clause: cl0 }] of map) {
+    // c5 (Vedalken Anatomist): "You may tap or untap that creature." filed as a modal of a tap and an untap: the mode's own verb
+    // on the creature named before (the modal picks which, 701.26)
+    const clause = moded.has(e) && TOGGLE_THAT.test(lc(cl0 || e.text || '').replace(/\.$/, '')) ? lc(cl0 || e.text || '').replace(/\.$/, '').replace('tap or untap', 'tap') : cl0;
     read(e, a, def, clause);
     const rd = e.rd, nx = list[list.indexOf(e) + 1];
     if (!rd) continue;
@@ -246,4 +257,4 @@ function qualifierUnread(f, words) {
   return require('./filter').qualifierUnread(f);   // P34: one reader for qualifiers
 }
 
-module.exports = { qualifierUnread, parse, read, FREEZE, VERB, inModes };
+module.exports = { TOGGLE_THAT, qualifierUnread, parse, read, FREEZE, VERB, inModes };

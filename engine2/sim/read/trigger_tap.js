@@ -37,6 +37,8 @@ function headOf(text, def) {
     if (c) return c[1].trim();
     const sd = /\bwhenever ((?:this creature|~) becomes saddled for the first time each turn),/.exec(l);   // trip3 (Stubborn Burrowfiend)
     if (sd) return sd[1].trim();
+    const ao = /\bwhenever (an? (?:[a-z]+(?: permanent)?, )+(?:or )?[a-z]+(?: permanent)? becomes tapped),/.exec(l);   // c5 (Royal Decree: a list with commas; readPerm anyOf)
+    if (ao) return ao[1].trim();
     const m = /\bwhen(?:ever)? ([^,.]*?\b(?:become?s? (?:un)?tapped|is tapped for mana|taps? [^,.]* for mana)[^,.]*|you tap (?:an?|one or more) untapped [^,.]*|you untap one or more permanents during your untap step)/.exec(l);   // (T326 The Millennium Calendar: the last)
     if (m) return m[1].trim();
   }
@@ -49,6 +51,11 @@ function readPerm(s) {
   let ctr = null; { const cm = /^(.+?) with an? ([a-z+/0-9-]+) counter on it$/.exec(s); if (cm) { ctr = cm[2]; s = cm[1]; } }
   // e3 (Roots of Life): "a land of the chosen type an opponent controls": of the basic land type its source chose as it entered (p.chosenLand)
   let chosenLand = false; { const cm = /^(an? land) of the chosen type( you control| an opponent controls)?$/.exec(s); if (cm) { chosenLand = true; s = cm[1] + (cm[2] || ''); } }
+  // c5 (Royal Decree): "a Swamp, Mountain, black permanent, or red permanent": any of those land types or colours (p.anyOf)
+  { const am = /^an? ((?:[a-z]+(?: permanent)?, )+(?:or )?[a-z]+(?: permanent)?)$/.exec(s);
+    if (am && / permanent\b/.test(am[1])) { const COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }, any = { subs: [], colours: [] };
+      for (const w of am[1].replace(/^or |, or |, /g, ',').split(',').map(x => x.trim()).filter(Boolean)) { const cm = /^(white|blue|black|red|green) permanent$/.exec(w); if (cm) any.colours.push(COL[cm[1]]); else if (SUBS.has(w)) any.subs.push(w); else return null; }
+      if (any.colours.length && any.subs.length) return { types: [], subs: [], whose: 'any', anyOf: any }; } }
   const m = /^(another |an? )([a-z -]+?)( you control| an opponent controls)?$/.exec(s);
   if (!m) return null;
   const p = { types: [], subs: [], whose: m[3] ? (/you/.test(m[3]) ? 'you' : 'opp') : 'any' };
@@ -113,6 +120,9 @@ function readHead(text, def, ev) {
     Object.defineProperty(rd, 'head', { value: h, enumerable: false, configurable: true });
     return rd;
   }
+  // c5 (Haunting Wind): "Whenever an artifact becomes tapped or a player activates an artifact's ability without {T} in its activation
+  // cost, …": the data files the activation half as its own activates_ability record (read/trigger_activates.js); this one is the tap half
+  if (ev === 'becomes_tapped' && (x = /^(an? [a-z]+) becomes tapped or a player activates an? [a-z]+'s ability without \{t\} in its activation cost$/.exec(r)) && def && (def.triggers || []).some(t => t && t.a && t.a.trigger && t.a.trigger.event === 'activates_ability' && lc(t.a.text) === lc(text))) r = x[1] + ' becomes tapped';
   if ((x = / during your (turn|untap step)$/.exec(r))) { rd.during = x[1] === 'turn' ? 'your_turn' : 'untap_step'; r = r.slice(0, x.index); }
   if (ev === 'tapped_for_mana') {
     if ((x = /^(you|an opponent|a player) taps? (.+) for mana$/.exec(r))) {
@@ -203,6 +213,7 @@ function objFits(G, rd, o, src, F) {
   if (p.whose === 'you' && !mine) return false;
   if (p.whose === 'opp' && mine) return false;
   if (p.other && o === src) return false;
+  if (p.anyOf && !(p.anyOf.subs.some(s => F.hasSub(H, o, s)) || p.anyOf.colours.some(c => ((H.chars(o).colors) || d.colors || []).includes(c)))) return false;   // (c5 Royal Decree)
   if (p.types.length && !p.types.some(t => t === 'permanent' || (d.types && d.types.has(t)) || (t === 'creature' && H.isCreature && H.isCreature(o)))) return false;
   if (p.subs.length && !p.subs.some(s => F.hasSub(H, o, s))) return false;
   if (p.nonbasic && d.supertypes && d.supertypes.has('basic')) return false;

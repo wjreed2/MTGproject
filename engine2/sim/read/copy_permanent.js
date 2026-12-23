@@ -281,6 +281,11 @@ function read(e, a, def, where, ptext, prev, effs) {
           return unread((bw && bw.unread) || 'becomes a copy, except: ' + x); } } }
       return rd;
     } }
+  // ── c5c34c (Cytoshape): "Choose a nonlegendary creature on the battlefield. Target creature becomes a copy of that creature until end
+  //    of turn.": the target chosen on the stack, the creature it copies chosen as it resolves (no target; 707.2) (effects.js
+  //    become_chosen) ──
+  if (/^(?:choose a nonlegendary creature on the battlefield\. )?target creature becomes a copy of that creature until end of turn\.?$/.test(t) && /^choose a nonlegendary creature on the battlefield\. target creature becomes a copy of that creature until end of turn\.?$/.test(lc(at || text || '').trim()) && e.target && e.target.n_targets === 1) {
+    rd.form = 'become_chosen'; rd.until = 'eot'; rd.nonlegendary = true; return rd; }
   // ── c5c34c (The Myriad Pools): "Whenever you cast a permanent spell using mana produced by The Myriad Pools, up to one other target
   //    permanent you control becomes a copy of that spell until end of turn.": the spell's copiable values (707.2, 707.10: a copy of a
   //    permanent spell becomes a copy of that card) on the target until end of turn (effects.js become_spell) ──
@@ -456,6 +461,11 @@ function read(e, a, def, where, ptext, prev, effs) {
   { const m = /^for each (creature|artifact|permanent) target (player|opponent) controls, create a token that[’']?s a copy of that \1$/.exec(t);
     if (m) { if ((e.target && e.target.who) !== 'target_' + m[2]) return unread('token copy for each: ' + t);
       rd.form = 'each'; rd.each = { type: m[1], tp: true }; return rd; } }
+  // c5c34c (Mirror Universe Intrusion): "If this spell was kicked, instead for each creature target opponent controls, create a token that's
+  // a copy of that creature, except it has menace.": the kicked branch (read/branch.js paid), each with the exception (effects.js exceptDef)
+  { const m = /^instead for each creature target opponent controls, create a token that[’']?s a copy of that creature, except (.+)$/.exec(t);
+    if (m) { const ex = require('./create_token').exceptOf(m[1]); if (!ex || ex.unread) return unread('token copy for each: ' + t);
+      rd.form = 'each'; rd.each = { type: 'creature', tp: true, except: ex }; return rd; } }
   // ── "a copy of one of them" (Twilight Diviner) ──
   if (/\bcreate a token that'?s a copy of one of them\.?$/.test(t)) { rd.form = 'one_of_them'; return rd; }
   // ── "choose an artifact or creature you control. create a token that's a copy of it" (Season of Weaving): chosen as it

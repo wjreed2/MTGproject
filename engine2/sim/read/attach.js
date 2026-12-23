@@ -65,6 +65,10 @@ function readWords(s, def, a) {
   if (/^reconfigure: unattach$/.test(s)) return { form: 'unattach_self' };
   // c5c34c (Elbrus, the Binding Blade): "When equipped creature deals combat damage to a player, unattach Elbrus, then transform it."
   if (/^unattach ~$/.test(s) && def && def.subLc && def.subLc.includes('equipment')) return { form: 'unattach_self' };
+  // c5c34c (Carry Away): "When this Aura enters, unattach enchanted Equipment.": the Equipment it enchants comes off what it equips
+  if (/^unattach enchanted equipment$/.test(s) && def && def.isAura) return { form: 'unattach_host' };
+  // c5c34c (Disarm): "Unattach all Equipment from target creature.": every Equipment attached to the target comes off (effects.js attach 'unattach_target')
+  if (/^unattach all equipment from target creature$/.test(s)) return { form: 'unattach_target' };
   // T326 (Stolen Uniform): "Attach it to the chosen creature." the Equipment the control change took (ctx.last) onto this effect's own
   // target, chosen with it; "When you lose control of that Equipment this turn, … unattach it." the control change's (read/gain_control.js)
   if (/^attach it to the chosen creature$/.test(s) && a && /^choose target creature you control and target (?:equipment|aura)\. gain control of that (?:equipment|aura) until end of turn\./.test(String(a.text || '').toLowerCase())) return { form: 'target', wearer: 'made', whose: 'you', kind: 'creature', quals: [], upTo: false, may };
@@ -81,6 +85,10 @@ function readWords(s, def, a) {
   // c5 (Crown of the Ages): "Attach target Aura attached to a creature to another creature.": any Aura on a creature, targeted; the new
   // creature is not targeted, one the Aura could enchant (effects.js 'aura_move')
   if (/^attach target aura attached to a creature to another creature$/.test(s)) return { form: 'aura_move', may: false };
+  // c5c34c (Kudzu): "When enchanted land becomes tapped, destroy it. That land's controller may attach this Aura to a land of their
+  // choice.": the destroyed land's controller moves this Aura (still on the battlefield until state-based actions) to a land of their
+  // choice, or lets it go (effects.js attach ctl_move)
+  if (/^that land'?s controller may attach this aura to a land of their choice$/.test(s) && def && def.isAura && a && a.kind === 'triggered') return { form: 'ctl_move', may: true };
   // reconfigure: attach to target creature you control (the unattach half is the keyword's own)
   if (/^reconfigure\b/.test(s)) return { form: 'target', wearer: 'self', whose: 'you', kind: 'creature', may };
   // T326: "If you control Equipment named Helm of Kaldra, Sword of Kaldra, and Shield of Kaldra, create Kaldra, a legendary 4/4 …
@@ -261,6 +269,9 @@ function read(e, a, def, clause) {
   // brings a sticker sheet (as no deck brings an Attraction deck, read/attraction.js), so no sticker is put (effects.js 'sticker')
   if (/^(?:you may )?put an? (?:name |art |ability )?sticker on (?:a|target|another) [a-z ,-]+?\.?$/.test(s.trim())) return { form: 'sticker' };
   if (!s && a && a.rd && a.rd.equip) s = 'equip';
+  // c5 (Nyxborn Eidolon): bestow's reminder ("If you cast this card for its bestow cost, it's an Aura spell with enchant creature. It
+  // becomes a creature again if it's not attached.") filed as an attach: the keyword's own rules (702.103; Game#castable 'bestow')
+  if (/^it'?s an aura spell with enchant creature\. it becomes a creature again if it'?s not attached\.?$/.test(s.trim()) && e.condition && /^if you cast this card for its bestow cost$/i.test(String(e.condition.text || '').trim()) && def && def.keywords && def.keywords.has('bestow')) return { form: 'by', by: 'bestow' };
   // T326: 'Noncreature, non-Equipment artifacts you control are Equipment in addition to their other types and have "Equipped
   // creature gets +1/+0" and equip {1}.' (Dan Lewis): the data's granted equip ability has no words of its own; the static's are these
   if (!s && a && a.kind === 'static' && /^[a-z ,-]+ you control are equipment in addition to their other types and have "[^"]+" and equip \{\d+\}\.?$/.test(lc(a.text).trim())) s = 'equip';

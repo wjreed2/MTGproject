@@ -78,6 +78,8 @@ function preStrip(s, rd) {
   if ((m = /^goaded ([a-z].*)$/.exec(s))) { adj.goaded = true; s = m[1]; }
   if ((m = /^(.*?)\battacking or blocking ([a-z].*)$/.exec(s))) { adj.inCombat = true; s = (m[1] + m[2]).trim(); }
   if ((m = /^(.*?)\battacking ([a-z].*)$/.exec(s)) && !/\bnon/.test(m[1])) { adj.attacking = true; s = (m[1] + m[2]).trim(); }
+  // c5c34c (Baneclaw Marauder): "a creature blocking this creature": blocking the trigger's source as it died (view blockedAtts)
+  if ((m = /\s+blocking (?:this creature|~)$/.exec(s))) { adj.blockingSelf = true; s = s.slice(0, m.index); }
   if ((m = /^(.*?)\bblocking ([a-z].*)$/.exec(s))) { adj.blocking = true; s = (m[1] + m[2]).trim(); }
   // "creature card", "land cards", "another card": a card (a token is not one)
   if ((m = /^(.*?)\s*\bcards?$/.exec(s))) { adj.card = true; s = m[1].trim(); }
@@ -151,6 +153,12 @@ function readHead1(text, def, ev) {
   l = l.replace(/^((?:when|whenever) [^,]+? (?:is|are) put into your graveyard from anywhere) while (?:this creature|~) has an? [+-]\d\/[+-]\d counter on it(?=,)/, '$1');
   // T326 day D (Mysterio, Master of Illusion): "Exile those tokens when Mysterio leaves the battlefield.": the head at the end
   for (const n of ['this [a-z]+', '~'].concat(names(def).filter(x => x.length > 3).map(esc))) l = l.replace(new RegExp('^(exile (?:those|the) tokens) (when ' + n + ' leaves the battlefield)\\.?$'), (m, a, b) => b.replace(/^when \S.*? leaves/, 'when ~ leaves') + ', ' + a + '.');
+  // T326 (Stangg): "Exile that token when Stangg leaves the battlefield. Sacrifice Stangg when that token leaves the battlefield.": the
+  // heads at the end; "that token" the one its enters trigger made (rd.srcToken below)
+  for (const n of ['this [a-z]+', '~'].concat(names(def).filter(x => x.length > 3).map(esc))) {
+    l = l.replace(new RegExp('^(exile that token) when ' + n + ' leaves the battlefield\\.?$'), 'when ~ leaves the battlefield, $1.');
+    l = l.replace(new RegExp('^sacrifice ' + n + ' when that token leaves the battlefield\\.?$'), 'when that token leaves the battlefield, sacrifice ~.');
+  }
   // e2 (Havengul Mystery): "When the creature put onto the battlefield with ~ leaves the battlefield": the one its own return put
   // there (effects.js reanimate marks it putWith; fits() asks it is this source's, from this time on the battlefield)
   { const lm = /^when(?:ever)? the creature put onto the battlefield with (.+?) leaves the battlefield\b/.exec(l); if (lm && (/^(?:~|this [a-z]+)$/.test(lm[1]) || names(def).includes(lm[1]) || lc(String((def && def.name) || '')).split(' // ').includes(lm[1]))) return { hear: ['ltb'], linked: true, n: 1, adj: {} }; }
@@ -244,6 +252,7 @@ function readHead1(text, def, ev) {
   if (subj === 'that token' && /leave/.test(verb) && !tail.trim() && def && TOKEN_LEAVE_MADE(def)) { rd.delayed = 'token'; rd.hear = ['ltb']; return rd; }
   // T326 (Dance of Many: "When this enchantment enters, create a token that's a copy of target nontoken creature. … When the token leaves
   // the battlefield, sacrifice this enchantment."): a token this permanent made while on the battlefield now (Game#createToken madeBySrc)
+  if (subj === 'that token' && /leave/.test(verb) && !tail.trim() && def && /^when [^.]+ enters, create [^.]+ token\. exile that token when /i.test(String(def.text || '').replace(new RegExp(esc(String(def.name || '~')), 'g'), '~'))) { rd.srcToken = true; rd.hear = ['ltb']; return rd; }   // T326 (Stangg)
   if (subj === 'the token' && /leave/.test(verb) && !tail.trim() && def && (def.abilities || []).some(x => x && x.trigger && x.trigger.event === 'etb' && (x.effects || []).some(y => y && (y.op === 'create_token' || y.op === 'copy_permanent')) && /\bcreate an? token\b/i.test(String(x.text || '')))) { rd.srcToken = true; rd.hear = ['ltb']; return rd; }
   // trip3 (Zenos yae Galvus): "When the chosen creature leaves the battlefield, …": the creature its enters trigger chose (read/choose.js
   // opp_keep_creature: obj.chosenPerm), that object only (400.7)
@@ -334,6 +343,7 @@ function snapshot(g, o, F) {
     sup: new Set(d.supertypes || []), token: !!o.isToken, colours: (ch && ch.colors) || d.colors || [], kws: new Set((ch && ch.keywords) || []),
     power: ch ? ch.power : d.basePower, toughness: ch ? ch.toughness : d.baseToughness, counters: Object.assign({}, o.counters || {}),
     faceDown: !!o.faceDown, commander: !!o.isCommander, attacking: !!o.attacking, blocking: !!o.blocking, tapped: !!o.tapped, mv: d.mv || 0,
+    blockedAtts: o.blocking ? (g.table ? g.table.games : [g]).flatMap(h => (h.combat && h.combat.blockPairs) || []).filter(p => p.b === o).map(p => p.att) : null,   // (c5c34c Baneclaw Marauder)
     goaded: (() => { try { return !!(F.isGoaded && F.isGoaded(g, o)); } catch (_) { return false; } })(),
     hurtKey: o.hurtKey, hurtBy: o.hurtBy ? o.hurtBy.slice() : null,
     ...(() => { const on = (g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(x => x.attachedTo === o).map(x => [h, x]));
@@ -351,7 +361,7 @@ function viewOf(g, o, F) {
 }
 const CARD_TYPES = new Set(['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'battle', 'permanent', 'kindred', 'tribal', 'instant', 'sorcery']);
 // T39: every qualifier lkiFits tests (keep in step with it)
-const LKI_ADJ = new Set(['greatestPow', 'token', 'card', 'legendary', 'snow', 'basic', 'historic', 'outlaw', 'commander', 'named', 'untapped', 'tapped', 'colours', 'notColours', 'colourless', 'multicolour', 'notTypes', 'notSubs', 'kws', 'notKws', 'mv', 'power', 'toughness', 'pt', 'tGtP', 'pEqT', 'powOrTough', 'basePT', 'basePower', 'counter', 'attacking', 'blocking', 'goaded', 'inCombat', 'state', 'dealtBy', 'faceDown', 'chosenType']);
+const LKI_ADJ = new Set(['blockingSelf', 'greatestPow', 'token', 'card', 'legendary', 'snow', 'basic', 'historic', 'outlaw', 'commander', 'named', 'untapped', 'tapped', 'colours', 'notColours', 'colourless', 'multicolour', 'notTypes', 'notSubs', 'kws', 'notKws', 'mv', 'power', 'toughness', 'pt', 'tGtP', 'pEqT', 'powOrTough', 'basePT', 'basePower', 'counter', 'attacking', 'blocking', 'goaded', 'inCombat', 'state', 'dealtBy', 'faceDown', 'chosenType']);
 // T253: a head of two alternatives joined by "or", each with its own controller and qualifiers (603.2: it triggers when either
 // happens): "an attacking creature you control or a blocking creature an opponent controls dies" (one verb, two subjects) and
 // "a creature dies or a creature card is put into a graveyard from a library" (two clauses). Each half is read as a head of its
@@ -436,6 +446,7 @@ function lkiFits(v, a, alts, src, g) {
   if (a.state === 'enchanted' && !v.enchanted) return false;
   if (a.state === 'modified' && !(v.equipped || v.ownAura || Object.values(v.counters || {}).some(n => n > 0))) return false;
   if (a.blocking && !v.blocking) return false;
+  if (a.blockingSelf && !(src && (v.blockedAtts || []).includes(src))) return false;   // c5c34c (Baneclaw Marauder)
   if (a.goaded && !v.goaded) return false;
   if (a.inCombat && !(v.attacking || v.blocking)) return false;
   if (a.dealtBy && typeof a.dealtBy === 'object') {   // e2 (a string's .sub is String.prototype.sub): a source of that subtype you controlled as it dealt the damage (hurtBy keeps it)

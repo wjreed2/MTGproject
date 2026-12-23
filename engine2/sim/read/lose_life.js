@@ -35,6 +35,9 @@ function read(e, a, def, where) {
   if (/^the player who revealed the fewest items then loses half their life, rounded up\. if two or more players are tied for fewest, each loses half their life, rounded up\.?$/.test(lc(e.text || '').trim()) && (!e.condition || /^the player who revealed the fewest items \(or all tied for fewest\)$/i.test(String(e.condition.text || '').trim()))) { rd.form = 'items_fewest'; rd.who = 'each'; rd.condRead = true; return rd; }
   if (/^you and target spell'?s controller bid life\. you start the bidding with a bid of 1\. in turn order, each player may top the high bid\. the bidding ends if the high bid stands\. the high bidder loses life equal to the high bid\.?$/.test(lc(e.text || '').trim())) { rd.form = 'bid_life'; return rd; }
   if (/^any player may pay half their life, rounded up\.?$/.test(lc(e.text).trim())) { rd.form = 'any_pay_half'; rd.who = 'any'; return rd; }
+  // t326 (Menacing Ogre): "each player secretly chooses a number. Then those numbers are revealed. Each player with the highest number loses
+  // that much life.": a secret bid (effects.js bidOp, ctx.bids), then each highest bidder loses their number (effects.js lifeOp 'bid_high')
+  if (/^each player secretly chooses a number\. then those numbers are revealed\. each player with the highest number loses that much life\.?$/.test(lc(e.text).trim())) { rd.form = 'bid_high'; rd.who = 'all'; return rd; }
   // e2 (Yurlok of Scorch Thrash): "A player losing unspent mana causes that player to lose that much life." (a standing rule: Game#manaLost,
   // as steps and phases end and as an effect empties a pool, Power Sink)
   if (/^a player losing unspent mana causes that player to lose that much life\.?$/.test(lc(at || '').trim())) { rd.form = 'mana_loss'; rd.who = 'that'; rd.condRead = true; return rd; }

@@ -59,6 +59,9 @@ function readHead(h) {
   // "whenever you cast an instant or sorcery spell or activate an ability" (Unbound Flourishing): the cast half is the data's
   // cast_spell record of the same words (read/trigger_cast_spell.js pair)
   { const cm = /^whenever you cast (?:an? )?[a-z ]*?spells? or activate (an ability)$/.exec(h); if (cm) h = 'whenever you activate ' + cm[1]; }
+  // c5c34c (Marvel Boy, Noh-Varr): "whenever another creature you control enters and whenever you activate a power-up ability": the
+  // enters half is the data's etb record of the same words (read/trigger_etb.js)
+  h = h.replace(/^whenever another creature you control enters and (?=whenever you activate )/, '');
   // e3e415 (Kai Winn, Faithless Leader): "whenever an opponent casts a spell with the chosen name or activates an ability of a source with
   // the chosen name": the activation half (the cast half is the data's cast_spell record: read/trigger_cast_spell.js)
   { const kw = /^whenever an opponent casts a spell with the chosen name or (activates an ability of a source with the chosen name)$/.exec(h); if (kw) h = 'whenever an opponent ' + kw[1]; }
@@ -70,7 +73,7 @@ function readHead(h) {
   if ((y = / by spending (one|two|three|four|five|six|seven|eight|\d+) or more mana to activate it$/.exec(s))) { rd.minSpent = NUMW[y[1]] || +y[1]; s = s.slice(0, y.index); }
   if ((y = / that isn't a mana ability$/.exec(s))) { rd.noMana = true; s = s.slice(0, y.index); }
   if ((y = / without \{t\} in its activation cost$/.exec(s))) { rd.noTap = true; s = s.slice(0, y.index); }
-  if ((y = /^(?:a|an) (exhaust|boast|ninjutsu|loyalty|eternalize or embalm) ability$/.exec(s))) { rd.kinds = y[1] === 'eternalize or embalm' ? ['eternalize', 'embalm'] : [y[1]]; return rd; }
+  if ((y = /^(?:a|an) (exhaust|boast|ninjutsu|loyalty|power-up|eternalize or embalm) ability$/.exec(s))) { rd.kinds = y[1] === 'eternalize or embalm' ? ['eternalize', 'embalm'] : [y[1]]; return rd; }
   if ((y = / with \{x\} in its activation cost$/.exec(s))) { rd.xCost = true; s = s.slice(0, y.index); }   // (Magus Lucea Kane's delayed trigger: Game#actEvent evt.xCost)
   // e2 (Ertha Jo, Frontier Mentor): "an ability that targets a creature or player": an ability whose targets are of those kinds
   // (read from its words: the trigger is heard as the ability is activated, Game#actEvent evt.abilText)

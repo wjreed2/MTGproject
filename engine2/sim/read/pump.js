@@ -92,6 +92,8 @@ function readOne(e, abilityText) {
     if (wm) { const n = x => +String(x).replace(/[−–]/, '-'); rd.watchAttack = { p: n(wm[1]), t: n(wm[2]) }; if (e.condition && /^whenever a creature an opponent controls attacks$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; return rd; } }
   rd.onePlayer = (e.target && e.target.who === 'target_opponent') || /defending player|target (opponent|player) controls/i.test(own + ' ' + at);
   rd.targetWord = /\btarget creature\b/i.test(words);
+  // c5c34c (Tribute to Urborg): "that creature gets an additional -1/-1 …" with no target of its own: the creature an earlier pump of the spell aimed at (effects.js)
+  if (!e.target && /^that creature gets an additional [+-]\d+\/[+-]\d+ until end of turn$/i.test(String(e.text || '').trim())) rd.thatAdd = true;
   // T303 (Jazal Goldmane: "Attacking creatures you control get +X/+X …", filed with no 'all'): a plural subject with no "target"
   // in the words is every creature it names (effects.js pump: as an 'all' object), never one creature chosen
   if (e.target && e.target.object && !e.target.object.all && !e.target.object.or_self && !/\btargets?\b/i.test(own)

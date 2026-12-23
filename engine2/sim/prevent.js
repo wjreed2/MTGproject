@@ -67,6 +67,7 @@ function condOk(sh) {
   const c = sh.rd.cond, o = sh.obj, h = sh.h;
   if (!c) return true;
   if (c === 'untapped') return !!o && !o.tapped;
+  if (c === 'self_attacking') return !!o && !!o.attacking && o.zone === 'battlefield';   // c5c34c (Camel)
   if (c === 'monarch') return !!h.you.monarch;
   if (c === 'party') return F.partySize(h) === 4;   // T221: "as long as you have a full party" (Multiclass Baldric, 700.8)
   if (c === 'creature') return h.bf.some(x => h.isCreature(x));
@@ -87,6 +88,7 @@ function toFits(g, sh, rec) {
     case 'any': return true;
     case 'you': return !!pl && pl === h;
     case 'self': return !!o && o === sh.obj;
+    case 'self_band': { if (!o || !sh.obj) return false; if (o === sh.obj) return true; const b = (sh.obj.home || h).bandOf ? (sh.obj.home || h).bandOf(sh.obj) : null; return !!b && b.includes(o); }   // c5c34c (Camel: it and creatures banded with it)
     case 'host': return !!sh.obj && (o ? o === sh.obj.attachedTo : !!sh.obj.enchantsPlayer && pl === (sh.obj.enchantsPlayer.game || sh.obj.enchantsPlayer));
     case 'players': return !!pl;
     case 'group': {
@@ -125,7 +127,9 @@ function fromFits(g, sh, src) {
   if (f.colours && !f.colours.some(c => coloursOf(src).includes(c))) return false;
   if (f.colourNow && !(sh.colour && coloursOf(src).includes(sh.colour))) return false;   // T326 (Prismatic Strands: the colour chosen as it resolved)
   if (f.chosenName && !(sh.obj && sh.obj.chosenName && (src.def.name === sh.obj.chosenName || src.def.frontName === sh.obj.chosenName))) return false;   // e3 (Gideon's Intervention)
+  if (f.chosenType && !(sh.obj && sh.obj.chosenType && require('./filter').hasSub(sc, src, String(sh.obj.chosenType).toLowerCase()))) return false;   // t326 (Circle of Solace)
   if (f.chosenColour && !(sh.obj && sh.obj.chosenColor && coloursOf(src).includes(sh.obj.chosenColor))) return false;
+  if (f.imprintColour && !(sh.obj && sh.obj.imprinted && sh.obj.imprinted.def && (sh.obj.imprinted.def.colors || []).some(c => coloursOf(src).includes(c)))) return false;   // T326 (Mourner's Shield)
   if (f.types && !f.types.some(t => hasType(sc, src, t))) return false;
   if (f.creature && !hasType(sc, src, 'creature')) return false;
   if (f.attacking && !src.attacking) return false;
@@ -230,6 +234,7 @@ function rider(g, sh, take, src, rec) {
   if (!t) return;
   const n = t.n === 1 ? 1 : take;
   if (!(n > 0)) return;
+  if (t.srcColours) { const cs = src ? (((src.zone === 'battlefield' && (src.home || g).chars) ? (src.home || g).chars(src).colors : null) || (src.def && src.def.colors) || []) : []; if (!t.srcColours.some(c => cs.includes(c))) return; }   // t326 (Samite Ministration)
   if (t.srcColour) { const cs = src ? (((src.zone === 'battlefield' && (src.home || g).chars) ? (src.home || g).chars(src).colors : null) || (src.def && src.def.colors) || []) : []; if (!cs.includes(t.srcColour)) return; }   // T326 (Honorable Passage: only a red source's)
   if (t.k === 'remove_counter') { if (o && o.zone === 'battlefield' && o.counters && o.counters[t.kind] > 0) { const had = o.counters[t.kind]; o.counters[t.kind] = Math.max(0, had - n); const gone = had - o.counters[t.kind]; ctlOf(g, o).dirty(); g.note(`    ${o.def.name} loses ${n === 1 ? 'a' : n} ${t.kind} counter${n === 1 ? '' : 's'}`);
     // e2 (Bloatfly Swarm): then each player gets a rad counter for each counter removed this way
@@ -310,6 +315,10 @@ function rider(g, sh, take, src, rec) {
     const hc = ctlOf(g, on); hc.move(on, 'library');
     const lh = (g.table ? g.table.games : [g]).find(x => x.you.library.includes(on)); if (lh) lh.shuffle(lh.you.library);
     g.note(`    ${on.def.name} is shuffled into its owner's library`);
+  }
+  else if (t.k === 'counters_on') {   // c5c34c (Temper, Brace for Impact): that many counters on the creature the shield protects
+    const on = sh.toObj || rec.obj; if (!on || on.zone !== 'battlefield' || !(take > 0)) return;
+    const hc = ctlOf(g, on) || g; hc.addCounter(on, t.kind, take); hc.note(`    ${on.def.name} gets ${take} ${t.kind} counter${take === 1 ? '' : 's'} (${sh.obj && sh.obj.def ? sh.obj.def.name : 'prevention'})`);
   }
   else if (t.k === 'exile_gy') {   // T326 (Immortal Coil): a card from its controller's graveyard per 1 prevented, as many as there are; the person picks, the AI the cheapest
     const gy = h.you.graveyard, k = Math.min(take, gy.length); if (k > 0) {
