@@ -156,6 +156,9 @@ function classify(e, rd, w0, at, a, def) {
   }
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   if (e.rdBy) return set('by', { by: e.rdBy });
+  // e3e415 (Grim Reminder): "Search your library for a nonland card and reveal it. Each opponent who … loses 6 life. Then shuffle.":
+  // the search's own shuffle (read/search_library.js shuffle), not a step of its own
+  if (/^then shuffle\.?$/.test(own0(e)) && /^search your library\b/.test(w) && sibling(a, e, 'search_library')) return set('by', { by: 'search' });
   // c5 (Anurid Scavenger): "sacrifice this creature unless you put a card from your graveyard on the bottom of your library": the
   // payment of the sacrifice's "unless" (its condition; effects.js runList pays it, read/branch.js unlessPick tuck_gy), not a step
   { const um = /^sacrifice [^.]+? (unless you put a card from your graveyard on the bottom of your library)$/.exec(w);

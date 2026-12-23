@@ -201,6 +201,9 @@ function read(e, a, def, where) {
     // T326 (Creeping Dread): "Each opponent who discarded a card that shares a card type with the card you discarded loses 3 life":
     // the discard before it records ctx.discardedBy (your card and theirs)
     else if (/\beach opponent who discarded a card that shares a card type with the card you discarded loses\b/.test(w)) rd.oppIf = { discShareYours: true };
+    // e3e415 (Grim Reminder): "Search your library for a nonland card and reveal it. Each opponent who cast a spell this turn with the
+    // same name as that card loses 6 life.": the card the search revealed (ctx.revealed), a spell of that name cast this turn (Game castTid)
+    else if (/\beach opponent who cast a spell this turn with the same name as that card\b/.test(w) || /^each opponent who cast a spell this turn with the same name as that card\.?$/.test(lc(e.condition && e.condition.text).trim())) rd.oppIf = { castFoundName: true };
     if (rd.oppIf) { rd.condRead = true; return rd; }   // the effect's own condition is this one (lifeOp judges it per player)
   }
   // "each opponent who doesn't loses 2 life", "the attacking player loses 1 life", "high bidder", "they each"

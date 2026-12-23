@@ -248,6 +248,9 @@ function classify(e, rd, w, at, def, a) {
     if (form === 'graveyard' && rd.whose === 'you' && /\bdefending player'?s graveyard\b/.test(w)) { rd.form = 'unread'; rd.unread = w; }
     return rd; };
 
+  // e3e415 (Quash): the exile filed with the whole sentence "Search its controller's graveyard, hand, and library for all cards with the same
+  // name as that spell and exile them. Then that player shuffles.": the search beside it exiles them (as Counterbore's)
+  if (/^search its controller'?s graveyard, hand, and library for all cards with the same name as that spell and exile them\. then that player shuffles$/.test(w) && a && (a.effects || []).some(x => x && x !== e && x.op === 'search_library' && (r => r && !r.unread)(require('./search_library').read(x, a, def)))) return set('by', { by: 'search_library' });
   // another part's reader does this clause with its own effect (Suplex's "if that creature would die this turn, exile it
   // instead": read/damage.js dieExile)
   if (e.rdBy) return set('by', { by: e.rdBy });
