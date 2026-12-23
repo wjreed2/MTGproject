@@ -290,7 +290,7 @@ function readWords(w, e, a, def) {
   // pilot or the person). Only when that change is read whole: a scope with words of its own ("any number of target creatures")
   // stays unread here.
   // (e3 Shyft: "you may have this creature become the color or colors of your choice": one colour, as Prismatic Lace, read/change_type.js)
-  if ((/\bbecomes? the (?:colou?r|creature type) of your choice\b/.test(t || at) || (/^the colou?r or colou?rs of your choice$/.test(t) && /\bbecome the colou?r or colou?rs of your choice\b/.test(at))) && a && Array.isArray(a.effects)) {
+  if ((/\bbecomes? the (?:colou?r|creature type) of your choice\b/.test(t || at) || (/^the colou?r or colou?rs of your choice$/.test(t) && /\bbecomes? the colou?r or colou?rs of your choice\b/.test(at))) && a && Array.isArray(a.effects)) {
     const sib = a.effects.find(x => x && x.op === 'change_type' && x.rd && !x.rd.unread && x.rd.sp && (x.rd.sp.chosenC === 'pick' || x.rd.sp.chosen === 'pick'));
     const kindOk = sib && (/creature type/.test(t || at) ? sib.rd.sp.chosen === 'pick' : sib.rd.sp.chosenC === 'pick');
     if (kindOk && !(sib.rd.scope && sib.rd.scope.filter && sib.rd.scope.filter.text)) return { form: 'by', by: 'change_type' };

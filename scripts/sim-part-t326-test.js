@@ -33748,5 +33748,51 @@ row("Linessa grandeur: discard another Linessa; op returns a creature, an artifa
   check('the other Linessa discarded', H.z('me', 'graveyard').includes('Linessa, Zephyr Mage'), H.z('me', 'graveyard'));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (t326 catalog slice 26759-28499, batch 142)
+console.log("Memory Theft: target opponent reveals their hand; you choose a nonland card; they discard it (the Adventure clause: none in exile)");
+row("Memory Theft: op discards Craw Wurm, keeps the Island", () => {
+  const H = mk({ me: ['Memory Theft'], op: ['Craw Wurm', 'Island'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('op:Craw Wurm', 'hand'); H.put('op:Island', 'hand'); H.settle();
+  H.cast('me:Memory Theft', { pool: ['B', 'C', 'C'], aim: 'player:op', keepTurn: true }); H.settle();
+  check('Craw Wurm discarded', H.z('op', 'graveyard').includes('Craw Wurm'), [H.z('op', 'graveyard'), H.log(/Memory|discard|reveal/i, 6)]);
+  check('the Island kept', op.you.hand.some(c => c.def.name === 'Island'), op.you.hand.map(c => c.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Memory Theft: op's Bonecrusher Giant on an adventure goes to op's graveyard", () => {
+  const H = mk({ me: ['Memory Theft'], op: ['Craw Wurm', 'Bonecrusher Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('op:Craw Wurm', 'hand'); const bg = H.put('op:Bonecrusher Giant', 'hand'); op.move(bg, 'exile'); bg.onAdventure = true; H.settle();
+  g.pilot.chooseMay = () => true; g.pilot.wantsOptional = () => true;
+  H.cast('me:Memory Theft', { pool: ['B', 'C', 'C'], aim: 'player:op', keepTurn: true }); H.settle();
+  check("Bonecrusher Giant in op's graveyard", H.z('op', 'graveyard').some(n => /^Bonecrusher Giant/.test(n)), [H.z('op', 'graveyard'), H.z('op', 'exile'), H.log(/adventure|exile|Memory/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("North Wind Avatar: flying; enters if cast: a card from outside the game (none in Commander)");
+row("North Wind Avatar: a 6/6 flier, nothing from outside the game", () => {
+  const H = mk({ me: ['North Wind Avatar'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const h0 = g.you.hand.length;
+  H.cast('me:North Wind Avatar', { pool: ['U', 'U', 'R', 'C', 'C'], keepTurn: true }); H.settle();
+  check('on the battlefield, flying', H.kws('me:North Wind Avatar').includes('flying'), [H.bf('me'), H.kws('me:North Wind Avatar')]);
+  check('no card added', g.you.hand.length <= h0, [h0, g.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Time and Tide: phased-out creatures phase in, creatures with phasing phase out");
+row("Time and Tide: my phased-out Hill Giant phases in", () => {
+  const H = mk({ me: ['Time and Tide', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant'); g.phaseOutWith([hg]); H.settle();
+  check('the Giant phased out first', hg.zone === 'phased', hg.zone);
+  H.cast('me:Time and Tide', { pool: ['U', 'U'], keepTurn: true }); H.settle();
+  check('the Giant phased in', hg.zone === 'battlefield', [hg.zone, H.log(/phase/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Dream Coat: {0}: enchanted creature becomes the colours of your choice, once each turn");
+row("Dream Coat on Hill Giant: it becomes blue", () => {
+  const H = mk({ me: ['Dream Coat', 'Hill Giant'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant'); const dc = H.put('me:Dream Coat'); dc.attachedTo = hg; H.settle();
+  g.pilot.chooseColor = () => 'U'; g.pilot.chooseColors = () => ['U'];
+  H.activate('me:Dream Coat', 0, { keepTurn: true }); H.settle();
+  const cs = require('../engine2/sim/table').colourNow(hg);
+  check('blue only', JSON.stringify(cs) === JSON.stringify(['U']), [cs, H.log(/Dream|becomes|colou?r/i, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

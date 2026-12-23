@@ -4865,6 +4865,15 @@ const OPS = {
   phase_out(g, e, ctx) {
     const rd = e.rd || require('./read/phase_out').read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText }, ctx.src && ctx.src.def) || {};
     if (rd.unread) { if (ctx.announcing) return false; return skip(g, ctx, 'phase_out: ' + String(rd.unread).slice(0, 80)); }
+    if (rd.what === 'swap') {   // T326 (Time and Tide, read/phase_out.js): the phased-out creatures phase in, and at the same time the creatures with phasing phase out
+      if (ctx.announcing) return false;
+      const hs = g.table ? g.table.games.filter(x => !x.eliminated) : [g];
+      const ins = hs.map(h => [h, (h.phased || []).filter(o => o.zone === 'phased' && o.def && o.def.isCreature)]);
+      const outs = hs.map(h => [h, h.bf.filter(o => o.zone === 'battlefield' && h.isCreature(o) && h.hasKw(o, 'phasing'))]);
+      for (const [h, os] of outs) if (os.length) h.phaseOutWith(os);
+      for (const [h, os] of ins) for (const o of os) h.phaseIn(o);
+      g.dirty(); return true;
+    }
     if (rd.what === 'unchosen') {   // T326 (Disciple of Caelus Nin, read/phase_out.js): all but this permanent and the ones each player kept
       if (ctx.announcing) return false;
       const kept = ctx.keptChosen || new Set();
@@ -10693,6 +10702,13 @@ const OPS = {
     const rd = RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def);
     if (rd.ifDidnt && !ctx.announcing && ctx.prevDid) return false;   // T326 (Spark of Creativity: "If you don't" after the may-damage)
     if (rd.form === 'outside') { if (!ctx.announcing) g.note('    no card outside the game to cast'); return false; }   // (T326: read/play_from_zone.js)
+    if (rd.form === 'adv_to_gy') {   // T326 (Memory Theft, read/play_from_zone.js): that player's card on an adventure, to their graveyard
+      if (ctx.announcing) return false;
+      const tp = [...((ctx.tpPick && ctx.tpPick.values()) || [])].find(p => p && p.opp), h = tp ? (tp.opp.game || tp.opp) : null;
+      const c = h && h.you ? h.you.exile.find(o => o.onAdventure && o.def && o.def.layout === 'adventure') : null;
+      if (!c) { g.note('    no card on an adventure'); return false; }
+      h.move(c, 'graveyard'); g.note(`    ${c.def.name} goes from exile to its owner's graveyard`); return true;
+    }
     if (rd.form === 'by' && rd.by === 'draft') return false;   // e3e415 (Aether Searcher): the search found nothing (read/play_from_zone.js)
     if (rd.form === 'opp_hand_free') {   // t326 (Kuroki, Thief of Talents, read/play_from_zone.js): a spell from the target opponent's hand, cast by you free
       if (ctx.announcing) return false;

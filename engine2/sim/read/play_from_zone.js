@@ -165,6 +165,9 @@ function classify(e, rd, w, at, def, a) {
   if (from === 'exile' && to === 'hand' && /\bsearch your library for a card, exile it, then shuffle\. any opponent may have you put that card into your hand\./.test(lc(at || ''))) { rd.form = 'exiled_to_hand'; rd.from = from; rd.to = to; return; }
   // T326 (Mirror-Mad Phantasm): "The player puts that card onto the battlefield" after its reveal until a card named it: the reveal's (read/reveal.js until_named_self)
   if (/^the player puts that card onto the battlefield$/.test(lc(w || '').trim()) && /\bshuffles it into their library\. if that player does, they reveal cards from the top of that library until a card named ([a-z0-9' ,-]+|~) is revealed\. the player puts that card onto the battlefield and all other cards revealed this way into their graveyard\b/.test(lc(at || ''))) { rd.form = 'by'; rd.by = 'reveal'; return; }
+  // T326 (Memory Theft): "You may put a card that has an Adventure that player owns from exile into that player's graveyard": one of
+  // that player's cards on an adventure, into their graveyard (effects.js play_from_zone 'adv_to_gy'; the AI does when there is one)
+  if (/^you may put a card that has an adventure that player owns from exile into that player'?s graveyard$/.test(lc(w || '').trim())) { rd.form = 'adv_to_gy'; return; }
   const who = (e.target && e.target.who) || null;
   const f = (e.target && e.target.object) || {};
   rd.from = from; rd.to = to;
