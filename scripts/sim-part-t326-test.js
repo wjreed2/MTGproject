@@ -34892,5 +34892,61 @@ row("no creature has any of the four: it can't be activated", () => {
   const ra = H.activate('me:Phyrexian Splicer', 0, { pool: ['C', 'C'] }); H.settle();
   check('Splicer stays untapped (no first target)', !sp.tapped, [sp.tapped, H.log(/Splicer/i, 6)]);
 });
+console.log("Damping Engine (23 Dec): a player with more permanents than each other player can't play lands or cast artifact, creature or enchantment spells; they may sacrifice a permanent to ignore it this turn");
+row("I control the most permanents: no land, no creature spell, an instant is fine; op (fewer) is free", () => {
+  const H = mk({ me: ['Serra Angel', 'Damping Engine', 'Hill Giant', 'Forest', 'Lightning Bolt', 'Gray Ogre'], op: ['Serra Angel', 'Gray Ogre', 'Mountain'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Damping Engine'); H.put('me:Hill Giant'); H.put('op:Gray Ogre'); H.settle();
+  const fo = H.put('me:Forest', 'hand'), hg2 = H.put('me:Gray Ogre', 'hand'), lb = H.put('me:Lightning Bolt', 'hand'), mt = H.put('op:Mountain', 'hand');
+  check('I can\'t play the Forest', !!g.landBanWhy(fo), g.landBanWhy(fo));
+  check('I can\'t cast Gray Ogre', !!g.table.cantCastWhy(g, hg2), g.table.cantCastWhy(g, hg2));
+  check('Lightning Bolt is not barred', !g.table.cantCastWhy(g, lb), g.table.cantCastWhy(g, lb));
+  check('op (fewer permanents) may play a land', !op.landBanWhy(mt), op.landBanWhy(mt));
+});
+row("tied for most: nobody is bound", () => {
+  const H = mk({ me: ['Serra Angel', 'Damping Engine', 'Forest'], op: ['Serra Angel', 'Gray Ogre', 'Mountain'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); H.put('me:Damping Engine'); H.put('op:Gray Ogre'); H.settle();
+  const fo = H.put('me:Forest', 'hand');
+  check('one each: I may play a land', !g.landBanWhy(fo), g.landBanWhy(fo));
+});
+row("the AI, bound with a land in hand, sacrifices its least valuable permanent and plays the land", () => {
+  const H = mk({ me: ['Serra Angel', 'Damping Engine', 'Hill Giant', 'Forest'], op: ['Serra Angel', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const de = H.put('me:Damping Engine'); const hg = H.put('me:Hill Giant'); H.put('op:Gray Ogre'); H.settle();
+  const fo = H.put('me:Forest', 'hand');
+  H.turn('me', { main1: () => { H.sim.makePilot({ interaction: 'fire' }).mainPhase(g); } });
+  check('it sacrificed a permanent to ignore the Engine', H.log(/to ignore Damping Engine/, 60).length === 1, H.log(/sacrific|Damping/i, 8));
+  check('it played the Forest', fo.zone === 'battlefield', [fo.zone, H.log(/Forest|land/i, 6)]);
+});
+console.log("Red Herring (23 Dec): {1}{U} from hand: exchange it with a permanent or spell you control; a target on that permanent or spell moves to Red Herring");
+row("op Bolts my Hill Giant: the AI exchanges Red Herring for it; Hill Giant goes to hand, the Bolt hits Red Herring", () => {
+  const H = mk({ me: ['Serra Angel', 'Red Herring', 'Hill Giant', 'Island', 'Mountain'], op: ['Serra Angel', 'Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const hg = H.put('me:Hill Giant'); H.put('me:Island'); H.put('me:Mountain'); const rh = H.put('me:Red Herring', 'hand'); H.settle();
+  check('Red Herring is a hand ability', (rh.def.handAbilities || []).length === 1, (rh.def.handAbilities || []).length);
+  const P = H.sim.makePilot({ interaction: 'fire' });
+  H.resp.me = (gg, v) => P.respond(gg, v);
+  H.put('op:Lightning Bolt', 'hand');
+  H.turn('op', { main1: () => { H.cast('op:Lightning Bolt', { pool: ['R'], keepTurn: true, aim: 'me:Hill Giant' }); H.settle(); } });
+  check('Hill Giant went back to my hand', hg.zone === 'hand', [hg.zone, H.log(/Herring|Bolt|Giant/i, 10)]);
+  check('the Bolt hit Red Herring (a 1/1): it died', rh.zone === 'graveyard', [rh.zone, H.log(/Herring|Bolt/i, 10)]);
+  check('the log says the target moved', H.log(/now targets Red Herring/, 40).length === 1, H.log(/Herring/i, 10));
+});
+row("a creature spell of mine on the stack: exchanged, Red Herring resolves as the creature and Hill Giant is back in hand", () => {
+  const H = mk({ me: ['Serra Angel', 'Red Herring', 'Hill Giant', 'Island', 'Mountain'], op: ['Serra Angel'], op2: [] }, { ai: false, cards });
+  const g = H.G('me'); H.put('me:Island'); H.put('me:Mountain'); const rh = H.put('me:Red Herring', 'hand'); const hg = H.put('me:Hill Giant', 'hand'); H.settle();
+  let tried = false, onStack = null, canAct = null;
+  H.resp.me = (gg, v) => { if (tried || !v.top || v.top.obj !== hg) return null; tried = true; onStack = hg.zone; const rec = rh.def.handAbilities[0]; for (const m of 'UC') gg.you.pool.push(m); const info = gg.handActivatable(rh, rec); canAct = !!info; return info ? { obj: rh, rec, info: Object.assign(info, { herringPick: hg }), hand: true } : null; };
+  H.cast('me:Hill Giant', { pool: ['R', 'R', 'C', 'C'] });
+  check('Hill Giant was on the stack and the exchange could be activated', onStack === 'stack' && canAct === true, [onStack, canAct]);
+  H.settle();
+  check('Hill Giant back in hand', hg.zone === 'hand', [hg.zone, H.log(/Herring|Giant/i, 8)]);
+  check('Red Herring resolved onto the battlefield', rh.zone === 'battlefield', [rh.zone, H.log(/Herring/i, 8)]);
+});
+row("nothing aims at my permanents: the AI keeps Red Herring in hand", () => {
+  const H = mk({ me: ['Serra Angel', 'Red Herring', 'Hill Giant', 'Island', 'Mountain'], op: ['Serra Angel', 'Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Hill Giant'); H.put('me:Island'); H.put('me:Mountain'); const rh = H.put('me:Red Herring', 'hand'); H.settle();
+  const P = H.sim.makePilot({ interaction: 'fire' }); H.resp.me = (gg, v) => P.respond(gg, v);
+  H.put('op:Lightning Bolt', 'hand');
+  H.turn('op', { main1: () => { H.cast('op:Lightning Bolt', { pool: ['R'], keepTurn: true, aim: 'player:me' }); H.settle(); } });
+  check('Red Herring stays in hand', rh.zone === 'hand', [rh.zone, H.log(/Herring|Bolt/i, 8)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

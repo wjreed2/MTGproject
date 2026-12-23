@@ -1050,6 +1050,13 @@ function makePilot(options) {
     return o => { const cols = new Set([...have, ...landColours(o)]); let n = 0; for (const w of wanted) if (payable(w, cols) && !payable(w, have)) n++; return n; };
   }
   function playLand(g) {
+    // t326 (Damping Engine, Game#mostPermsSac): bound by it with a land to play or an artifact, creature or enchantment spell it can
+    // pay for: give up its least valuable permanent first (one more permanent than every other player, a land is worth it)
+    if (g.mostPermsLocks && g.mostPermsLocks().length && !g.isHuman) {
+      const mana = g.bf.filter(o => o.def.isLand && !o.tapped).length + (g.you.pool || []).length;
+      const wants = (g.you.landsPlayed === 0 && g.you.hand.some(o => o.def.isLand)) || g.you.hand.some(o => !o.def.isLand && ['artifact', 'creature', 'enchantment'].some(t => o.def.types.has(t)) && (o.def.mv || 0) <= mana - 1);
+      if (wants) g.mostPermsSac();
+    }
     if (g.you.landsPlayed >= g.landPlays()) return false;
     if (g.you.library.length <= 30 && landsInPlay(g) >= 4 && wouldDeck(g, 0)) return false;   // a landfall engine would draw the library out
     const rules = g.rules();
@@ -4042,6 +4049,13 @@ function makePilot(options) {
             if (info) return { obj: o, info };
           }
           return null;                                            // otherwise let it resolve
+        }
+        // t326 (Red Herring, effects.js herringSwap): an opponent's spell or ability aims at a permanent or spell of ours: exchange
+        // Red Herring from hand with it (the target moves to Red Herring)
+        for (const o of g.you.hand) for (const rec of (g.handAbilitiesOf ? g.handAbilitiesOf(o) : o.def.handAbilities) || []) {
+          if (!(rec.a.effects || []).some(e => e && e.op === 'bounce' && e.rd && e.rd.form === 'herring')) continue;
+          const pick = effects.herringAimed(g, o); if (!pick) continue;
+          const info = g.handActivatable(o, rec); if (info) return { obj: o, rec, info: Object.assign(info, { herringPick: pick }), hand: true };
         }
         if (top.kind === 'spell') { const c = P.chooseCounter(g, top); if (c) { g.countersCast = (g.countersCast || 0) + 1; return c.rec ? { obj: c.obj, rec: c.rec, info: c.info } : { obj: c.obj, info: c.info, aim: top }; } }   // (counterRisk: seen by the other seats)
         // An opponent's instant or sorcery worth having too: copy it (Twincast, Reverberate, Fork: "target instant or sorcery

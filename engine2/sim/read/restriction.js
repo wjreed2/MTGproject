@@ -326,6 +326,10 @@ const LOCKS = [
   // artifacts and enchantments." (Table#cantCastWhy: each kind on its own, counted as the spell is cast)
   [/(?:^|\n|\. )each opponent who controls more lands than you can'?t play lands\.?(?:$|\n)/i, () => ({ kind: 'no_land', moreLands: true })],
   [/(?:^|\n|\. )each opponent who controls more creatures than you can'?t cast creature spells\.(?: |\n)the same is true for artifacts and enchantments\.?(?:$|\n)/i, () => ({ kind: 'no_cast_more', types: ['creature', 'artifact', 'enchantment'] })],
+  // t326 (Damping Engine): "A player who controls more permanents than each other player can't play lands or cast artifact, creature,
+  // or enchantment spells. That player may sacrifice a permanent of their choice for that player to ignore this effect until end of
+  // turn." (Game#landBanWhy, Table#cantCastWhy: counted as they would play it; Game#mostPermsSac: the sacrifice, o.dampIgnore)
+  [/(?:^|\n|\. )a player who controls more permanents than each other player can'?t play lands or cast artifact, creature, or enchantment spells\.?(?:$|\n| )/i, () => ({ kind: 'no_play_most', all: true, types: ['artifact', 'creature', 'enchantment'] })],
   [/(?:^|\n|\. )you can'?t play lands\.?(?:$|\n)/i, () => ({ kind: 'no_land', you: true })],
   // "You can't play lands or cast spells from your hand." (Experimental Frenzy): Table#cantCastWhy for a spell in hand,
   // Game#handPlayBanWhy for a land in hand (pilot playLand, live legal.js)
@@ -1457,6 +1461,9 @@ function read(e, a, def, where) {
     if (m) { delete rd.unread; rd.form = 'blocked_tax'; rd.n = +m[2]; rd.who = /^enchanted/.test(m[1]) ? 'enchanted' : /^equipped/.test(m[1]) ? 'equipped' : 'self'; rd.kws = null; rd.st = null; rd.condRead = true; } }
   // T326 (Flooded Woodlands): the colour's attack cost in sacrificed lands is the card's table lock attack_sac (Table#payAttackTax)
   if (where === 'static' && def && locksIn(at).some(l => l.kind === 'attack_sac') && (rdr(def).locks || []).some(l => l.kind === 'attack_sac')) { delete rd.unread; rd.form = 'by'; rd.by = 'attack_sac'; rd.kws = null; rd.st = null; rd.condRead = true; }
+  // t326 (Damping Engine): "That player may sacrifice a permanent of their choice for that player to ignore this effect until end of
+  // turn." filed as its own ability: the lock no_play_most's way out (Game#mostPermsSac, o.dampIgnore)
+  if (rd.k === 'other' && def && /^that player may sacrifice a permanent of their choice for that player to ignore this effect until end of turn\.?$/.test(at.trim()) && (rdr(def).locks || []).some(l => l.kind === 'no_play_most')) { delete rd.unread; rd.form = 'by'; rd.by = 'no_play_most'; rd.kws = null; rd.st = null; rd.condRead = true; }
   // T326 (Oppressive Rays): "Enchanted creature can't attack or block unless its controller pays {3}": a cost to attack (508.1d)
   // or block (509.1d) with that creature, not a ban: rd.hostTax, charged by Table#hostTaxOf at Table#payAttackTax / payBlockSelfTax
   if (where === 'static' && /^cant_(?:attack|block|attack_or_block)$/.test(rd.k || '')) { const m = /^enchanted creature can'?t (attack or block|attack|block) unless its controller pays \{(\d+)\}( for each card in your hand)?\.?$/.exec(lc(at).trim());   // (c5 Cowed by Wisdom: "{1} for each card in your hand", the Aura's controller's hand as it is paid: Table#hostTaxOf perHand)
