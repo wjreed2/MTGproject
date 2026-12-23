@@ -212,6 +212,8 @@ function classify(e, rd, w0, at, def, a, own) {
   // them at random." (Capricious Efreet): the targets, then one of those still legal at random (effects.js destroy rand_of)
   { const m = /^choose target (nonland )?permanent you control and up to (\w+) target (nonland )?permanents you don'?t control; one of them at random$/.exec(lc(f.text || '').trim());
     if (m && w === 'destroy one of them at random' && num(m[2])) return set('rand_of', { targets: true, randOf: { mineNonland: !!m[1], n: num(m[2]), theirsNonland: !!m[3] } }); }
+  // c5 (Wild Swing): "Choose three target nonenchantment permanents. Destroy one of them at random." (effects.js destroy rand_of anyN)
+  if (w === 'destroy one of them at random' && e.target && e.target.n_targets === 3 && /^nonenchantment$/.test(lc(f.text || '').trim()) && /^choose three target nonenchantment permanents\. destroy one of them at random\.?$/.test(lc(String(a && a.text || '')).trim())) return set('rand_of', { targets: true, randOf: { anyN: 3, notType: 'enchantment' } });
   // e2 (Quag Feast): "Choose target creature, planeswalker, or Vehicle. Mill two cards, then destroy the chosen permanent if …":
   // the chosen permanent is the spell's one target (the data's object: those kinds), checked again as it resolves
   if (w === 'destroy the chosen permanent' && /^choose target [a-z]+(?:, [a-z]+)*,? or [a-z]+\. /i.test(String((a && a.text) || '').trim()) && e.target && e.target.n_targets === 1 && /^the chosen permanent\b/.test(lc(f.text || ''))) w = 'destroy target permanent';   // (the target's own words stay: filter.js reads them)

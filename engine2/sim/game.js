@@ -573,8 +573,10 @@ class Game {
       const cd = d.rdCda, cx = { src: obj, obj };
       c.chars.set(obj.id, ch);                                   // guards recursion from a count that looks at this object
       const vp = cd.p ? F.quantity(this, cd.p, cx, null) : null, vt = cd.t ? (cd.t === cd.p ? vp : F.quantity(this, cd.t, cx, null)) : null;
-      if (cd.p) { if (vp == null || !Number.isFinite(vp)) this.skip(d.frontName || d.name, 'set_pt: amount not read: ' + (cd.p.formula || JSON.stringify(cd.p))); else ch.power = vp + (cd.plus || 0); }
-      if (cd.t) { if (vt == null || !Number.isFinite(vt)) { if (cd.t !== cd.p) this.skip(d.frontName || d.name, 'set_pt: amount not read: ' + (cd.t.formula || JSON.stringify(cd.t))); } else ch.toughness = vt + (cd.tPlus || 0) + (cd.t === cd.p ? (cd.plus || 0) : (cd.plusT || 0)); }
+      // c5c34c (Gaea's Liege): while it attacks, the defending player's permanents of that subtype
+      if (cd.atkDefending && obj.attacking && obj.zone === 'battlefield') { const dg = obj.defending && obj.defending.game; const n = dg ? dg.bf.filter(x => !x.phasedOut && F.hasSub(x.home || dg, x, cd.atkDefending.toLowerCase())).length : 0; ch.power = n; ch.toughness = n; }
+      else if (cd.p) { if (vp == null || !Number.isFinite(vp)) this.skip(d.frontName || d.name, 'set_pt: amount not read: ' + (cd.p.formula || JSON.stringify(cd.p))); else ch.power = vp + (cd.plus || 0); }
+      if (cd.t && !(cd.atkDefending && obj.attacking && obj.zone === 'battlefield')) { if (vt == null || !Number.isFinite(vt)) { if (cd.t !== cd.p) this.skip(d.frontName || d.name, 'set_pt: amount not read: ' + (cd.t.formula || JSON.stringify(cd.t))); } else ch.toughness = vt + (cd.tPlus || 0) + (cd.t === cd.p ? (cd.plus || 0) : (cd.plusT || 0)); }
       c.chars.delete(obj.id);
       if (COV.COV.on && obj.zone === 'battlefield') COV.staticHit(obj, cd.rec, this);
     }
@@ -9377,6 +9379,8 @@ class Game {
     this.note(`cast ${d.name}${info.x ? ' (X=' + info.x + ')' : ''}${info.kicks ? ' (kicked ' + info.kicks + '×)' : ''}${info.buyback ? ' with buyback (' + d.opt.buyback.text + ')' : ''}${info.entwine ? ' entwined (' + d.opt.entwine.text + ': all modes)' : ''}${info.replicate ? ' paying its replicate cost ' + info.replicate + '×' : ''}${obj.offspringPaid ? ' paying its offspring cost' : ''}${obj.squadPaid ? ' paying its squad cost ' + obj.squadPaid + '×' : ''}${obj.splicedWith ? ' with ' + obj.splicedWith.map(o => o.def.name).join(' and ') + ' spliced onto it' : ''}${obj.casualtyPaid ? ' (casualty paid)' : ''}${info.mode === 'fuse' ? ' fused (both halves)' : info.mode === 'awaken' ? ' for its awaken cost' : info.mode === 'cleave' ? ' for its cleave cost (the words in square brackets removed)' : info.mode === 'free' ? (obj.paidAs ? '' : ' without paying its mana cost') : info.mode === 'overload' ? ' with overload' : info.mode === 'bestow' ? ' for its bestow cost (an Aura spell)' : info.mode === 'prototype' ? ' prototyped (' + d.basePower + '/' + d.baseToughness + ')' : info.mode === 'disturb' ? ' with disturb, from the graveyard (transformed)' : info.mode === 'mtmte' ? ' converted, for its more than meets the eye cost' : info.mode === 'gyextra' ? ' from the graveyard (paying its extra costs)' : info.mode !== 'hand' && info.mode !== 'back' ? ' from ' + info.mode : ''} for ${spent}`);
     this.turnCasts++; this.turnMana += spent; this.you.spellsThisTurn++; this.you.spellsThisGame = (this.you.spellsThisGame || 0) + 1;   // (T225: "the first spell you've cast this game", Once Upon a Time)
     if (d.isCreature) this.you.creatureSpellsThisTurn = (this.you.creatureSpellsThisTurn || 0) + 1;
+    // c5c34c (Second Guess "target spell that's the second spell cast this turn"): its place among every player's spells this turn
+    { const T = this.table, k = T ? T.turnId() : this.turnKey, o = T || this; if (!o.castNthTurn || o.castNthTurn.key !== k) o.castNthTurn = { key: k, n: 0 }; obj.tableNth = ++o.castNthTurn.n; obj.tableNthKey = k; }
     if (d.types.has('instant') || d.types.has('sorcery')) this.you.instSorcSpellsThisTurn = (this.you.instSorcSpellsThisTurn || 0) + 1;
     // this turn's spells, in order ("the first multicolored spell each turn", "the first instant spell … you've cast this turn")
     { const cn = this.you.castNames = this.you.castNames || {}, k = String(d.name).toLowerCase(); cn[k] = (cn[k] || 0) + 1; }   // T2: spells cast this game by name (never reset; "you've cast another spell named … this game")
@@ -11386,9 +11390,12 @@ class Game {
     for (const h of this.table ? this.table.games.filter(x => !x.eliminated) : [this]) for (const src of h.bf) {
       if (src.neutered || src.faceDown) continue;
       for (const r of src.def.restrictions || []) if (r.kind === 'cant_untap') { const rd = RS.cardRead(r, src.def); if (rd.untap) card.push({ src, h, x: rd.untap }); }
+      // c5 (Temporal Distortion): "Each permanent with an hourglass counter on it doesn't untap during its controller's untap step"
+      for (const a of src.def.abilities || []) { const m = a && a.kind === 'static' && /^each permanent with an? ([a-z]+) counter on it doesn'?t untap during its controller'?s untap step\.?$/i.exec(String(a.text || '').trim()); if (m) card.push({ src, h, x: { who: 'all', kinds: ['permanent'], ctr: m[1].toLowerCase() } }); }
     }
     const cardHeld = o => card.some(({ src, h, x }) => {
       if (x.who === 'self' ? o !== src : x.who === 'enchanted' ? src.attachedTo !== o : !((x.kinds || []).some(k => k === 'permanent' || (k === 'creature' ? this.isCreature(o) : k === 'land' ? o.def.isLand : o.def.types.has(k))) && (!x.colour || (o.def.colors || []).includes(x.colour)))) return false;
+      if (x.ctr && !(((o.counters || {})[x.ctr] || 0) > 0)) return false;
       const c = x.when; if (!c) return true;
       const v = c.counter ? ((src.counters || {})[c.counter] || 0) > 0 : F.condition(h, { text: c.branch }, { src }) === true;
       return c.on ? v : !v;

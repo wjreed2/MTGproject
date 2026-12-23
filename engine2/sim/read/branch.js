@@ -439,6 +439,7 @@ const READ = [
   [/^if no ([a-z]+) cards (?:were|are) revealed this way$/, m => { const r = wayOf(m[1] + ' card', 'revealed'); return r && r.k === 'way' ? Object.assign(r, { none: true }) : null; }],   // T326 (Haunting Imitation)
   [/^(?:then )?(?:if|when) (?:at least one |one or more |an? )?([a-z0-9 ,-]+?) (?:is|was|are|were) (put into (?:a|your|their) graveyard|put into exile|exiled|revealed|sacrificed|dealt damage) this way$/, m => wayOf(m[1], m[2])],
   [/^if an? ([a-z ,-]+?) dies this way$/, m => wayOf(m[1], 'died')],
+  [/^if (?:it|this creature|~) deals damage to you this way$/, () => ({ k: 'way', v: 'damaged', player: true })],   // c5c34c (Mishra's War Machine: the damage before it, ctx.dealtTo)
   // T326 (Check for Traps): "If an instant card or a card with flash is exiled this way": either (filter.js way orFlash)
   [/^if an instant card or a card with flash is exiled this way$/, () => Object.assign(wayOf('instant card', 'exiled'), { orFlash: true })],
   [/^if you revealed (?:it|that card) this way$/, () => ({ k: 'revealed_you' })],
@@ -520,6 +521,8 @@ const READ = [
   [/^if \{s\} was spent to cast (?:it|that spell|this spell)$/, () => ({ k: 'snow_spent', any: true })],   // Berg Strider: any snow mana
   // "unless you sacrifice two lands / return a land you control to its owner's hand / discard a land card / exile a card from your
   // graveyard" (unlessPick below): effects.js runList pays it or not before any evaluation; as a plain condition it holds (not paid)
+  [/^unless you sacrifice (two|three|four) (island|swamp|forest|mountain|plain)s$/, m => ({ k: 'self_atk_sac', n: num(m[1]), sub: m[2] })],
+  [/^as long as you sacrifice (two|three|four) (island|swamp|forest|mountain|plain)s$/, m => ({ k: 'self_atk_sac', n: num(m[1]), sub: m[2], pos: true })],   // (its positive form, as Game#audit asks an "unless" restriction)   // c5c34c (Leviathan "can't attack unless you sacrifice two Islands": holds while they can't be paid; Table#payAttackTax sacrifices them)
   [/^unless you (?:sacrifice|return|discard|exile|remove) /, (m, t) => (unlessPick(t) ? { k: 'unless_pick' } : null)],
   // "sacrifice it unless {G} was spent to cast it" (Plaxmanta, Patagia Viper, the Invasion 'unless' cycle): each colour from a unit
   // of the cast's payment (Game#settleSpent obj.spentAs); neg: "unless"
@@ -1018,6 +1021,7 @@ const READ = [
 function wayOf(subj, verb) {
   const v = /graveyard/.test(verb) ? 'gy' : /exile/.test(verb) ? 'exiled' : verb === 'dealt damage' ? 'damaged' : verb;
   if (subj === 'player') return v === 'damaged' ? { k: 'way', v, player: true } : null;
+  { const nm = /^non(white|blue|black|red|green) permanent$/.exec(subj); if (nm) return { k: 'way', v, kind: { types: ['permanent'], notColour: nm[1] }, card: false }; }   // c5c34c (Redcap Melee: read/discard.js fits notColour)
   const kind = require('./discard').cardKind(subj);
   if (!kind) return null;
   return { k: 'way', v, kind, card: /\bcards?$/.test(subj) };
@@ -1536,6 +1540,7 @@ const READ_TAIL = [
   // "if your team controls another Warrior" (Bull-Rush Bruiser): no teams at a Commander table, so your team is you (810 is
   // Two-Headed Giant only); "if this card is in your graveyard with a creature card directly above it" (Death Spark)
   [/^if your team controls (.+)$/, m => (/\bthat\b|same name|for each|more .* than/.test(m[1]) ? null : { k: 'control', clause: m[1] })],
+  [/^if (\w+) or more (creature )?cards are above this card$/, m => (num(m[1]) == null ? null : { k: 'self_in_gy', above: num(m[1]), aboveKind: m[2] ? 'creature' : null })],   // c5c34c (Ashen Ghoul: its graveyard activation)
   [/^if this card is in your graveyard with a creature card directly above it$/, () => ({ k: 'self_in_gy', directly: true })],
   // "if the amount of mana spent to cast it was less than its mana value" (Ancient Cellarspawn: the spell cast)
   [/^if the amount of mana spent to cast it was less than its mana value$/, () => ({ k: 'spent_lt_mv' })],

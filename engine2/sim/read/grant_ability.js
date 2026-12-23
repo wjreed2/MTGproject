@@ -127,6 +127,9 @@ const outward = x => (x.op === 'pump' || x.op === 'grant_keyword') && !!x.target
 function structured(a, e, f, def) {
   const gr = e.granted, sub = e.sub || [];
   if (!gr || !gr.kind) return null;
+  // c5c34c (Skygames: '"{T}: Target creature gains flying until end of turn. Activate only as a sorcery."'): the granted ability's timing
+  // words filed again as a restriction step: the ability's own (read/activated.js timing reads them from its text)
+  if (gr.kind === 'activated') for (const x of sub) if (x && x.op === 'restriction' && x.restriction_kind === 'cast_timing' && /^activate only (?:as a sorcery|once each turn|during your turn)\.?$/i.test(String(x.text || '').trim()) && lc(String(e.text || '')).includes(lc(String(x.text).trim()).replace(/\.$/, ''))) try { Object.defineProperty(x, 'rdBy', { value: 'grant_ability', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
   const before = lc(String(a.text || '').split('"')[0]);
   const attached = ATTACHED.test(before) || /\b(enchanted|equipped) (creature|land|permanent|artifact)\b/.test(lc(f.text));
   const filter = attached ? null : (Object.keys(f).length ? f : null);

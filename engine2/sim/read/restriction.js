@@ -791,6 +791,9 @@ function onResolution(e, at, ot, a) {
   // T158 (509.1h, 506.4): "Target unblocked attacking creature becomes blocked" / "Attacking creatures become blocked" (Curtain of
   // Light, Trap Runner, Fog Patch): Game#combatPhase's block map gets an entry with no blocker; it deals no combat damage unless
   // it has trample (Table#duel). The data may keep only "becomes blocked" on the effect: the ability's first sentence decides.
+  // c5c34c (Fearsome Temper: granted "{2}{R}: Target creature can't block this creature this turn."): the target may not block the
+  // ability's source this turn (effects.js o.noBlockOf; Table#canBlock)
+  if (k === 'cant_block' && /^can'?t block this creature$/i.test(String(t || '').trim()) && /:\s*target creature can'?t block this creature this turn\.?$/i.test(String(at || '').trim())) return { form: 'cant_block_src' };
   if (k === 'other' && /\bbecomes? blocked\b/i.test(t || at)) {
     const s1 = String(at || t || '').replace(/\([^)]*\)/g, '').split(/(?<=\.)\s+|\n/).map(x => x.trim()).filter(Boolean).map(x => x.replace(/^\{T\}:\s*/, ''));
     const hit = s1.filter(x => /\bbecomes? blocked\b/i.test(x));
@@ -1036,6 +1039,8 @@ function onceOf(e, a, at, t, def) {
     // T18: "that player / they can't gain life for the rest of the game" (Stigma Lasher: the event's player; Screaming Nemesis: the
     // player its damage was dealt to, ctx.dealtTo): Table lifeBans with turn 'game' (Game#noGain)
     case 'cant_gain_life': if (/^(?:that player|they) can'?t gain life for the rest of the game\.?$/i.test(t.trim())) return { form: 'life_ban', game: true, that: true };
+      // c5 (Flames of the Blood Hand): "If that player or that planeswalker's controller would gain life this turn, that player gains no life instead": the player the damage was dealt to (or the planeswalker's controller), this turn
+      if ((!lc(t).trim() || t === at) && /\bif that player or that planeswalker'?s controller would gain life this turn, that player gains no life instead\.?$/.test(lc(at).trim()) && e.duration === 'eot') return { form: 'life_ban', that: true };
       return (/\bcan'?t gain life\b/i.test(t || at) || (!(t || at).trim() && e.duration === 'eot')) && (!e.duration || e.duration === 'eot' || /this turn/i.test(t || at)) ? { form: 'life_ban' } : null;
     // "You can't lose life this turn" (Courageous Resolve), "Players can't lose life this turn" (Everybody Lives!): Table lossBans
     // with no words in hand (a spell's ability read without its text) the data's kind and duration say it
@@ -1404,6 +1409,7 @@ function readByPrinted(e, a, def) {
   if (r) {
     if (r.locks.length && locksCover(a, e.restriction_kind)) return true;
     if (r.cantBlockSelf && /can'?t block\b/.test(t)) return true;
+    if (def.isAura && /^can'?t be enchanted by other auras\.?$/.test(lc(e.text).trim()) && require('./attach').read && /^enchanted [a-z]+ [^.]*?\bcan't be enchanted by other auras\b/.test(at.replace(/’/g, "'"))) return true;   // c5c34c (Anti-Magic Aura, Consecrate Land: read/attach.js shield, Game#enchantOk)
     if (r.mayNotUntap && /may choose not to untap\b[^.]* during your untap step/.test(t)) return true;
     if (r.unblockableSelf && /can'?t be blocked/.test(t)) return true;
     if (r.blockedPowerLe != null && /can'?t be blocked by creatures with power \d+ or less/.test(t)) return true;
