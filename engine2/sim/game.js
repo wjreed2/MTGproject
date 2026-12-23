@@ -6239,6 +6239,7 @@ class Game {
     if (!T || !T.locked || !vg) return '';
     if (w && w.def && w.def.types.has('battle')) return '';   // T113: attacking a battle it protects is not attacking that player or a planeswalker of theirs
     for (const x of T.locked(this, 'no_attack_cast') || []) if (x.s !== this && this.castsThisTurn() >= 1) return `${x.o.def.name}: you cast a spell this turn, so you can't attack with creatures`;   // T326 (Angelic Arbiter)
+    for (const x of T.locked(this, 'no_attack_all') || []) if (!x.o.phasedOut && RS.fitsSpec(x.l.spec, this, o, null, null, { src: x.o, s: x.s })) return `${x.o.def.name}: ${x.l.words}`;   // c5c34c (Katabatic Winds)
     for (const x of T.locked(this, 'no_attack_you') || []) {
       if (x.s !== vg || (w && !x.l.pw) || (x.l.monarch && !(x.s.you && x.s.you.monarch))) continue;
       if (RS.fitsSpec(x.l.spec, this, o, null, null, { src: x.o, s: x.s })) return `${x.o.def.name}: ${x.l.words}`;
@@ -6386,6 +6387,7 @@ class Game {
       this.attackPair = this.attackPair.filter(x => !x.until.dead && (x.until.turnSeq || 0) === x.seq);
       for (const x of this.attackPair) { const p = this.livingOpps().find(q => q.game === x.game); if (p && this.mayAttackAt(o, p)) return p; }
     }
+    if (T && o && this.attackYouNext && this.attackYouNext.length && this.isCreature(o) && T.active === this) for (const x of this.attackYouNext) if (x.seq === (this.turnSeq || 0)) { const p = this.livingOpps().find(q => q.game === x.game); if (p && this.mayAttackAt(o, p)) return p; }   // c5c34c (Taunt)
     if (!a || !T) return null;
     if (a.until) { const u = a.until, n = u.turnSeq || 0; if (u.dead || n > a.endSeq || (n === a.endSeq && T.active !== u)) return null; }   // T302: until the end of u's next turn
     else if (a.key !== T.turnId() || (a.combat != null && (this.combatsBegun || 0) !== a.combat)) return null;
@@ -6420,7 +6422,7 @@ class Game {
     if (T && (T.mustAttackRules || []).some(x => x.key === T.turnId() && x.seats.has(this.seat))) return true;
     // 701.15b: goaded, it attacks each combat if able, even goaded by its own controller (Besmirch); only whom it attacks
     // depends on the goading player (Game#forceGoaded)
-    if (o.goad && (o.goad.whileCtr ? ((o.counters || {})[o.goad.whileCtr] || 0) > 0 : o.goad.whileCtl ? o.goad.whileCtl === (o.home || this) : (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield'))) return true;   // (T326 whileCtl: Vislor Turlough)
+    if (o.goad && (o.goad.whileCtr ? ((o.counters || {})[o.goad.whileCtr] || 0) > 0 : o.goad.whileCtl ? o.goad.whileCtl === (o.home || this) : (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield' && (!o.goad.auraCtl || o.goad.auraCtl.bf.includes(o.goad.aura))))) return true;   // (T326 whileCtl: Vislor Turlough)
     // "Equipped creature … is goaded" (read/goad.js host form): goaded by the Equipment's controller while it is attached
     if (T && T.games.some(h => h !== this && h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped'))) return true;
     if (this.sameNameGoader(o)) return true;                                   // T326 Mocking Doppelganger
@@ -7287,7 +7289,7 @@ class Game {
       if (landMana.length && this.isLandObj(obj)) for (let i = 0; i < options.length; i++) {
         let o = options[i];
         if (o.noTap || !(o.units || []).length) continue;
-        for (const l of landMana) if (o.units.length >= l.min && (!l.sub || F.hasSub(this, obj, l.sub))) o = Object.assign({}, o, { units: l.amount ? [l.unit] : o.units.map(u => (l.coloured && !/^[WUBRG*]$/.test(String(u)) && !Array.isArray(u) ? u : l.unit)), perColour: undefined, oneColour: false });
+        for (const l of landMana) if (o.units.length >= l.min && (!l.sub || F.hasSub(this, obj, l.sub)) && (!l.basic || (obj.def.supertypes && obj.def.supertypes.has('basic')))) o = Object.assign({}, o, { units: l.amount ? [l.unit] : o.units.map(u => (l.coloured && !/^[WUBRG*]$/.test(String(u)) && !Array.isArray(u) ? u : l.unit)), perColour: undefined, oneColour: false });
         options[i] = o;
       }
       // T157 (Ramos artifacts): "{T}: Add one mana of any color" and "Sacrifice this artifact: Add {R}" are two abilities, and the
@@ -8738,6 +8740,16 @@ class Game {
       if (ls.length < 2 || !ls.some(o => this.chars(o).keywords.has('bands with other legendary'))) continue;
       this.combat.bands.push(ls);
       this.note(`  ${ls.map(o => o.def.name).join(', ')} attack in a band (bands with other legendary creatures)`);
+    }
+    // c5c34c ("bands with other creatures named Wolves of the Hunt", 702.22c): every creature of that name attacking that player, when
+    // one of them has it, in one band
+    for (const o of attackers) {
+      const nm = this.isCreature(o) && !inBand(o) && at(o) && !walker(o) ? require('./table').bandNamed(this.chars(o).keywords) : null;
+      if (!nm) continue;
+      const ns = attackers.filter(x => this.isCreature(x) && !inBand(x) && at(x) === at(o) && !walker(x) && String(x.def.name).toLowerCase() === nm);
+      if (ns.length < 2 || !ns.includes(o)) continue;
+      this.combat.bands.push(ns);
+      this.note(`  ${ns.map(x => x.def.name).join(', ')} attack in a band (bands with other creatures named ${ns[0].def.name})`);
     }
   }
   /** trip3 (banding): the band `o` attacks in this combat, or null. */
@@ -11255,7 +11267,7 @@ class Game {
       this.flush();
       return;
     }
-    this.actEvent(obj, rd.exhaust ? 'exhaust' : rd.boast ? 'boast' : null, a, info.plan && info.plan.paidAbil, spent, (this.lifePaidTot || 0) - lp0);
+    this.actEvent(obj, rd.exhaust ? 'exhaust' : rd.boast ? 'boast' : rd.powerup ? 'power-up' : null, a, info.plan && info.plan.paidAbil, spent, (this.lifePaidTot || 0) - lp0);
     if (rd.exhaust) this.emit('exhaust_activated', { obj, controller: 'you' });   // c5c34c (Rangers' Aetherhive: "whenever you activate an exhaust ability")   // P31f: "whenever you activate an ability" (602.2i: after the costs are paid)
     const avoidNow = ex && ex.abTax && !ex.abTax.paid ? ex.abTax.fits : null;   // T188 (Kopala): not paid, those may not be targeted
     if (avoidNow) obj.abTargetAvoid = avoidNow;

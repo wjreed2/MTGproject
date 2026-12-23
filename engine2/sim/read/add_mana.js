@@ -110,6 +110,9 @@ function read(e, words) {
   // T326 (Omnath, Locus of All): "If you would lose unspent mana, that mana becomes black instead." filed as an add: the
   // replacement's own (read/replacement.js mana_persists into; Game rules().manaInto), it adds nothing itself
   if (!m && /^that mana becomes (?:colorless|white|blue|black|red|green) instead\.?$/.test(w)) { rd.colours = 'by'; rd.by = 'replacement'; return rd; }
+  // c5c34c (Pulse of Llanowar): "it produces mana of a color of your choice instead of any other type": the table lock's (read/restriction.js
+  // land_mana basic; Game#sources), it adds nothing itself
+  if (!m && /^it produces mana of a colou?r of your choice instead of any other type\.?$/.test(w)) { rd.colours = 'by'; rd.by = 'restriction'; return rd; }
   if (m && (FIXED.test(m) || /^[wubrgc]+$/.test(m)) && !/in any combination/.test(w)) { rd.colours = 'fixed'; rd.once = fixedOnce(e.mana); }
   else {
     let hit = null;

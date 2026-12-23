@@ -155,6 +155,9 @@ const LOCKS = [
   // colorless mana instead of any other type [and amount]" (Damping Sphere, Contamination, Infernal Darkness, Ritual of
   // Subdual): Game#sources, on each way the land is tapped for mana (before any multiplier: the land's controller orders them)
   [/(?:^|\n)if a land is tapped for (two or more )?mana, it produces (\{[wubrgc]\}|colorless mana) instead of any other type( and amount)?\.?(?:$|\n)/i, m => ({ kind: 'land_mana', min: m[1] ? 2 : 1, unit: /colorless/i.test(m[2]) ? 'C' : m[2][1].toUpperCase(), amount: !!m[3], all: true })],
+  // c5c34c (Pulse of Llanowar): "If a basic land you control is tapped for mana, it produces mana of a color of your choice instead of
+  // any other type.": its controller's basic lands only, one mana of any colour for each it would make (Game#sources land_mana basic)
+  [/(?:^|\n)if a basic land you control is tapped for mana, it produces mana of a colou?r of your choice instead of any other type\.?(?:$|\n)/i, () => ({ kind: 'land_mana', min: 1, unit: 'WUBRG', basic: true, you: true })],
   // T238: "Each spell a player casts costs {1} more to cast for each other spell that player has cast this turn." (Damping
   // Sphere): every player's, counted on the caster (Game#castsThisTurn; Table#spellTax)
   [/(?:^|\n)each spell a player casts costs \{(\d+)\} more to cast for each other spell that player has cast this turn\.?(?:$|\n)/i, m => ({ kind: 'spell_tax', n: 0, per: +m[1], perOther: true, types: [], all: true })],
@@ -279,6 +282,11 @@ const LOCKS = [
   // T32 (606.3): "Players can't activate planeswalkers' loyalty abilities." (The Immortal Sun: every player's, its controller's
   // too). Game#loyaltyOptions asks Table#cantActivateWhy; legal.js offers none.
   [/(?:^|\n|\. )players can'?t activate (?:planeswalkers'? )?loyalty abilities(?: of planeswalkers)?\./i, m => ({ kind: 'no_loyalty', all: true, words: m[0].replace(/^(?:\n|\. )/, '').trim() })],
+  // c5c34c (Katabatic Winds): "Creatures with flying can't attack or block, and their activated abilities with {T} in their costs can't
+  // be activated.": every player's fliers (Game#lockAttackWhy no_attack_all, Table#noBlockAll, Table#cantActivateWhy kw + tap)
+  [/(?:^|\n|\. )creatures with flying can'?t attack or block, and their activated abilities with \{t\} in their costs can'?t be activated\./i, m => ({ kind: 'no_attack_all', all: true, spec: { any: [{ kw: 'flying' }] }, words: "creatures with flying can't attack" })],
+  [/(?:^|\n|\. )creatures with flying can'?t attack or block, and their activated abilities with \{t\} in their costs can'?t be activated\./i, m => ({ kind: 'no_block_all', all: true, spec: { any: [{ kw: 'flying' }] }, words: "creatures with flying can't block" })],
+  [/(?:^|\n|\. )creatures with flying can'?t attack or block, and their activated abilities with \{t\} in their costs can'?t be activated\./i, m => ({ kind: 'no_activate', all: true, types: ['creature'], kw: 'flying', tapCost: true })],
   // T49 (509.1b): "Creatures with flying can block only creatures with flying." (Dense Canopy, Chaosphere): every player's fliers
   // (Table#canBlock / cantBlockWhy)
   [/(?:^|\n|\. )creatures with flying can block only creatures with flying\./i, m => ({ kind: 'fly_block_fly', all: true, words: m[0].replace(/^(?:\n|\. )/, '').trim() })],
@@ -1319,6 +1327,9 @@ function read(e, a, def, where) {
   { const nm = lc(String((def && def.name) || '').split(' // ')[0]);
     const wm = /^during target opponent'?s next turn, creatures that player controls attack (.+?) if able\.?$/i.exec(lc(e.text || '').trim());
     if (!rd.form && rd.k === 'must_attack' && wm && (wm[1] === nm || wm[1] === 'this planeswalker') && def && def.isPlaneswalker && e.target && e.target.who === 'target_opponent') { rd.form = 'attack_walker_next'; delete rd.unread; } }
+  // c5c34c (Taunt): "During target player's next turn, creatures that player controls attack you if able.": each of their creatures that can
+  // attack you does, in each combat of their next turn (effects.js attack_you_next; Game#attackAtNow attackYouNext)
+  if (!rd.form && rd.k === 'must_attack' && /^during target player'?s next turn, creatures that player controls attack you if able\.?$/i.test(String(a && a.text || '').trim()) && e.target && e.target.who === 'target_player') { rd.form = 'attack_you_next'; delete rd.unread; rd.condRead = true; }
   // T326 (Gideon, Battle-Forged +2): "Up to one target creature an opponent controls attacks Gideon during its controller's next turn
   // if able" (508.1d): that one creature, in each combat of its controller's next turn (Game#walkerReqNow, the entry's obj)
   { const fn = String((def && def.name) || '').split(' // ').map(x => lc(x).trim()).filter(Boolean), ns = fn.concat(fn.map(x => x.split(', ')[0]));

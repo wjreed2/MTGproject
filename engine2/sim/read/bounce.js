@@ -69,6 +69,9 @@ function classify(e, rd, w0, at, a, def) {
   if (e.zone_from === 'exile' && /^at the beginning of the next end step, return those cards to your hand$/.test(w) && /\bexile all cards from your hand face down\b/.test(at) && /\breturn those cards to your hand, then draw a card\b/.test(at)) return set('exiled');
   // c5c34c (Portent of Calamity): "Then put the rest of the exiled cards into your hand.": the cards its per-type exile took that are
   // still in exile (the one cast is gone; effects.js bounce 'exiled_rest')
+  // c5c34c (Scarab of the Unseen): "Return all Auras attached to target permanent you own to their owners' hands": the target is the
+  // permanent (yours by ownership, whoever controls it); every Aura on it as it resolves goes (effects.js bounce 'auras_on_owned')
+  if (/^return all auras attached to target permanent you own to their owners'? hands$/.test(w)) return set('auras_on_owned');
   if (/^(?:then )?put the rest of the exiled cards into your hand$/.test(w) && /\bfor each card type, you may exile a card of that type from among them\b/.test(at)) return set('exiled_rest');
   if (/^if that spell is countered this way\b/.test(cond) || / instead of into (?:that player'?s|its owner'?s|their|his or her) graveyard$/.test(w)) return set('countered');   // a countered spell's "instead" destination (runList)
   // e2 (Soulfire Grand Master): "The next time you cast an instant or sorcery spell from your hand this turn, put that card into your
@@ -153,6 +156,9 @@ function classify(e, rd, w0, at, a, def) {
   // (the controller's payment, effects.js removal unlessCtl: the one who has it now; owner and controller differ only for a stolen Spirit)
   { const fe = /^for each ([a-z]+), return it to its owner'?s hand unless that player pays (\{\d+\})$/.exec(w);
     if (fe && (!cond || cond === 'unless that player pays ' + fe[2])) { w = 'return each ' + fe[1] + ' to its owner\'s hand unless its controller pays ' + fe[2]; } }
+  // c5c34c (Barrin's Unmaking): "… if that permanent shares a color with the most common color …": the data's condition
+  // (read/branch.js common_colour it), checked as it resolves (runList)
+  if (/^if that permanent shares a colou?r with the most common colou?r among all permanents or a colou?r tied for most common$/.test(cond) && w.endsWith(' ' + cond)) w = w.slice(0, -cond.length - 1);
   { const um = / unless its controller pays (\{\d+\})$/.exec(w), cm = /^unless its controller pays (\{\d+\})$/.exec(cond);
     if (um || cm) { if (um) w = w.slice(0, um.index); rd.unlessCtl = (um || cm)[1]; rd.condRead = true; } }
   // trip3 (Magmatic Sprinter): "return this creature to its owner's hand unless you remove two oil counters from it": the condition

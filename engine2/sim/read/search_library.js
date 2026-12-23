@@ -259,6 +259,9 @@ function searchWords(s, rd, e) {
   // "a card named Alpine Watchdog and/or a card named Igneous Cur" (Alpine Houndmaster): one of each name (each: { name })
   if (!each) { const nm = /^for a card named ([a-z0-9 ,'-]+?) and(\/or)? a card named ([a-z0-9 ,'-]+?)(?=,|\.|$| reveal\b| and put\b)/.exec(rest);   // (c5 Agency Outfitter: "… and put them onto the battlefield")
     if (nm) { each = [{ name: nm[1].trim() }, { name: nm[3].trim() }]; rest = 'for ' + (nm[2] ? 'up to ' : '') + 'two cards' + rest.slice(nm[0].length); } }
+  // c5c34c (Journey for the Elixir): "a basic land card and a card named Jiang Yanggu": one of each (a kind, a name)
+  if (!each) { const kn = /^for (?:a|an) ([a-z' -]+?) card and a card named ([a-z0-9 ,'-]+?)(?=,|\.|$| reveal\b)/.exec(rest);
+    const d1 = kn && descOf(kn[1]); if (d1 && !d1.any) { each = [d1.alts, { name: kn[2].trim() }]; rest = 'for two cards' + rest.slice(kn[0].length); } }
   // three or more: "a white card, a blue card, a black card, a red card, and a green card" (Conflux), "an Island card, a Swamp
   // card, and a Mountain card" (Gem of Becoming): one of each
   if (!each) { const lm = /^for ((?:(?:a|an) [a-z' -]+? card, )+)and (?:a|an) ([a-z' -]+?) card\b/.exec(rest);
@@ -608,7 +611,7 @@ function read(e, a, def, done) {
   // that holds them starts with the search
   if (i < 0 && !own) i = ss.findIndex(x => /\bfrom among (?:them|those cards)\b|\brevealed this way\b/.test(x));
   // a text-less piece of "search … for a white card, a blue card, …, and a green card" (Conflux): the first piece reads the list
-  if (i < 0 && !own && ss.some(x => /\bsearch your library for (?:(?:a|an) [a-z' -]+? card, ){2,}and (?:a|an) [a-z' -]+? card\b|\bsearch your library for a card named [^,.]+? and(?:\/or)? a card named\b/.test(x)) && (a && a.effects || []).filter(x => x && x.op === 'search_library' && x.text).length <= 1) { rd.form = 'part'; return rd; }
+  if (i < 0 && !own && ss.some(x => /\bsearch your library for (?:(?:a|an) [a-z' -]+? card, ){2,}and (?:a|an) [a-z' -]+? card\b|\bsearch your library for a card named [^,.]+? and(?:\/or)? a card named\b|\bsearch your library and graveyard for (?:a|an) [a-z' -]+? card and a card named\b/.test(x)) && (a && a.effects || []).filter(x => x && x.op === 'search_library' && x.text).length <= 1) { rd.form = 'part'; return rd; }
   // a second text-less piece of "search … for a basic land card and a Shrine card" (Aang's Journey's kicked branch): the
   // text-less search before it in the same list read both (find.each), so this one is that search's
   if (i < 0 && !own) {

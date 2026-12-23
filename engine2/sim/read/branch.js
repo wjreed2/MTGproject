@@ -186,6 +186,7 @@ const READ = [
   [/^if target spell has only one target and that target is a creature$/, () => ({ k: 'retarget_cr' })],
   [/^if it doesn'?t have this ability$/, () => ({ k: 'grant_new' })],   // e3 (Musician: effects.js grant_ability 'trigger' onlyNew skips a host that has it)   // e3 (Meddle: read/choose.js retarget crOnly checks it, the step's own target)   // c5c34c (Mavinda, Students' Advocate: read/play_from_zone.js taxUnlessOwn; never true as the ability resolves)
   // (here, not in READ_TAIL: WORDS 49 "if you exiled a … card this way" matches it and would keep it from the tail)
+  [/^if you draw (\w+) or more cards this way$/, m => (num(m[1]) == null ? null : { k: 'drawn_way_n', n: num(m[1]) })],   // c5c34c (Sarek, Federation Ambassador: ctx.drawnWay, effects.js drawOp)
   [/^if you exiled (\w+) or more cards this way$/, m => (num(m[1]) == null ? null : { k: 'exiled_way_n', n: num(m[1]) })],   // c5c34c (Portent of Calamity: ctx.exiledWayN, effects.js exile 'per_type')
   // trip3 (Path of the Enigma): "Starting with you, each player votes for planeswalk or chaos. If planeswalk gets more votes, planeswalk. If
   // chaos gets more votes or the vote is tied, chaos ensues." filed as one branch with no steps: the votes are cast (effects.js voteAt), and
@@ -699,6 +700,12 @@ const READ = [
   [/^if you attacked with (?:a|one or more) tokens? this turn$/, () => ({ k: 'turn', what: 'attacked_token' })],
   // T326 batch 12: "during any turn you attacked with three or more creatures" (Boros Strike-Captain): this turn's declared attackers
   // of yours (Game turnLog attackedWith)
+  // c5c34c (Creepy Puppeteer): "if you attacked with exactly one other creature this combat": the creatures declared as attackers
+  // this combat (Game#declare combat.declared, 506.5) number exactly that many and this one
+  // c5c34c (Goblin Researcher): "during any turn you attacked with this creature": the source among this turn's declared attackers of
+  // yours (Game turnLog attackedWith)
+  [/^if you attacked with this creature this turn$/, () => ({ k: 'turn', what: 'attacked_src' })],
+  [/^if you attacked with exactly (one|two|three) other creatures? this combat$/, m => ({ k: 'turn', what: 'atk_exact_combat', n: num(m[1]) + 1 })],
   [/^if you attacked with (two|three|four|five) or more creatures this turn$/, m => ({ k: 'turn', what: 'attacked_n', n: num(m[1]) })],
   [/^(unless|if) you attacked(?: with (?:a|one or more) creatures?)? this turn$/, m => ({ k: 'turn', what: 'attacked', neg: m[1] === 'unless' })],
   // Insubordination: "unless that creature attacked this turn", on an Aura or Equipment: the permanent it is attached to
@@ -1022,6 +1029,10 @@ const READ = [
   // (Heroic Defiance: "it" is the enchanted creature). Counted over every permanent on the battlefield (colourless ones add none)
   [/^(?:as long as )?(white|blue|black|red|green) is the most common colou?r among all permanents or is tied for most common$/, m => ({ k: 'common_colour', c: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]] })],
   [/^unless (?:it|enchanted creature) shares a colou?r with the most common colou?r among all permanents or a colou?r tied for most common$/, () => ({ k: 'common_colour', host: true, neg: true })],
+  // c5c34c (Barrin's Unmaking): "if that permanent shares a color with the most common color ..." : the target (filter.js itOf)
+  [/^if that permanent shares a colou?r with the most common colou?r among all permanents or a colou?r tied for most common$/, () => ({ k: 'common_colour', host: true, it: true })],
+  // c5c34c (Dead Ringers): "unless either one is a color the other isn't": the two targets' colours differ (filter.js picked)
+  [/^unless either one is a colou?r the other isn'?t$/, () => ({ k: 'targets_same_colours' })],
   // "as long as a Warrior card is in your graveyard" (Vengeful Firebrand), "as long as an artifact card is in your graveyard"
   [/^as long as an? ([a-z]+) card is in your graveyard$/, m => ({ k: 'gy_count', n: 1, words: [m[1]], or: true })],
   // graveyards and libraries of any player: "as long as there are ten or more cards in a single graveyard" (Swimmer in
@@ -2008,7 +2019,7 @@ const FLOW = [
   [/^when you (?:next cast an?|cast your next) ([a-z]+)(?: or ([a-z]+))? spell this turn$/i, true],   // 24 (effects.js)
   [/^at the beginning of (the|your) next (end step|upkeep)$/i, true],   // 25 (effects.js)
   [/^if that'?s another creature$/i, true],   // 26 (effects.js)
-  [/^when(?:ever)? (?:that creature|it|this creature|a creature dealt damage this way) dies(?: under your control)? this turn$|^whenever a creature dealt damage by that creature dies this turn$|^when that creature dies, if it has an? [a-z0-9+\/-]+ counter on it$|^when that token dies$|^when that creature dies$|^when it'?s put into a graveyard this turn$|^when (?:this creature|the creature|the targeted creature|that creature) leaves the battlefield this turn$|^when that creature becomes blocked this turn$/i, true],   // 27 (t326 Phantasmal Mount: "leaves the battlefield this turn", effects.js leaveW: o.whenLeaves) (c5c34c Melira: "when it's put into a graveyard this turn", a creature or artifact it chose) (T326 The Deck of Many Things: "when that creature dies", no "this turn": whenever it dies) (T326 Tatsumasa: "when that token dies", the token it made, whenever that is) (T326 Xira: no "this turn", an intervening counter check) (effects.js; T326: "it … under your control" Desperate Measures, "this creature" Golden Guardian, "whenever a creature dealt damage this way" Ghired's Belligerence)
+  [/^when(?:ever)? (?:that creature|it|this creature|a creature dealt damage this way) dies(?: under your control)? this turn$|^whenever a creature dealt damage by that creature dies this turn$|^when that creature dies, if it has an? [a-z0-9+\/-]+ counter on it$|^when that token dies$|^when that creature dies$|^when it'?s put into a graveyard this turn$|^when (?:this creature|this artifact|the creature|the targeted creature|that creature) leaves the battlefield this turn$|^when that creature becomes blocked this turn$/i, true],   // 27 (t326 Phantasmal Mount: "leaves the battlefield this turn", effects.js leaveW: o.whenLeaves) (c5c34c Melira: "when it's put into a graveyard this turn", a creature or artifact it chose) (T326 The Deck of Many Things: "when that creature dies", no "this turn": whenever it dies) (T326 Tatsumasa: "when that token dies", the token it made, whenever that is) (T326 Xira: no "this turn", an intervening counter check) (effects.js; T326: "it … under your control" Desperate Measures, "this creature" Golden Guardian, "whenever a creature dealt damage this way" Ghired's Belligerence)
   [/^if (?:that|the|an? (?:permanent|artifact|creature|enchantment|planeswalker|battle|land|instant|sorcery)(?:(?:,|,? or) (?:artifact|creature|enchantment|planeswalker|battle|land|instant|sorcery))*) spell is countered this way$/i, true],   // 28 (effects.js; T171: "the spell", Delay)
   [/^at end of combat$/i, true],   // 29 (effects.js)
   [/^at the beginning of (the|your) next (end step|turn'?s upkeep|upkeep)$/i, true],   // 30 (effects.js)

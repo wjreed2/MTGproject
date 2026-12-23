@@ -297,6 +297,10 @@ function walkAbility(effs, text, a, def, where) {
     // holding it has the volunteer words as its condition (the handler asks each player: rdCond); what follows "if a player
     // does" is conditional on someone taking it (ctx.prevDid)
     // T326: the volunteer words filed as the damage effect's own condition (Breaking Point): the handler asks each player
+    // c5c34c (Errant Minion): "that player may pay any amount of mana. This Aura deals 2 damage to that player. Prevent X of that damage,
+    // where X is the amount of mana that player paid this way.": that player pays first; X of the damage is prevented (effects.js
+    // payPrevent; the prevention beside it is this reading's, read/prevent_damage.js)
+    if (rd && rd.form === 'deal' && /^that player may pay any amount of mana\. this aura deals \d+ damage to that player\.?$/.test(lc(e.text).trim()) && holders.some(([x]) => x && x.op === 'prevent_damage' && /^prevent x of that damage\.?$/i.test(String(x.text || '').trim()))) rd.payPrevent = true;
     if (rd && rd.volunteer && e.condition && /\bmay have\b[^.]*\bdeal\b[^.]*\bdamage to them\.?$/i.test(String(e.condition.text || ''))) rd.condRead = true;
     if (rd && rd.volunteer) {
       const par = holders.find(x => x[0].op === 'branch' && (x[0].sub === h[1] || (Array.isArray(x[0].sub) && x[0].sub.includes(e))));

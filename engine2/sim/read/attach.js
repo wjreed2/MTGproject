@@ -79,6 +79,10 @@ function readWords(s, def, a) {
   // c5 (Crown of the Ages): "Attach target Aura attached to a creature to another creature.": any Aura on a creature, targeted; the new
   // creature is not targeted, one the Aura could enchant (effects.js 'aura_move')
   if (/^attach target aura attached to a creature to another creature$/.test(s)) return { form: 'aura_move', may: false };
+  // c5c34c (Kudzu): "When enchanted land becomes tapped, destroy it. That land's controller may attach this Aura to a land of their
+  // choice.": the destroyed land's controller moves this Aura (still on the battlefield until state-based actions) to a land of their
+  // choice, or lets it go (effects.js attach ctl_move)
+  if (/^that land'?s controller may attach this aura to a land of their choice$/.test(s) && def && def.isAura && a && a.kind === 'triggered') return { form: 'ctl_move', may: true };
   // reconfigure: attach to target creature you control (the unattach half is the keyword's own)
   if (/^reconfigure\b/.test(s)) return { form: 'target', wearer: 'self', whose: 'you', kind: 'creature', may };
   // T326: "If you control Equipment named Helm of Kaldra, Sword of Kaldra, and Shield of Kaldra, create Kaldra, a legendary 4/4 …

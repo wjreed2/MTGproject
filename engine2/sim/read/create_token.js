@@ -366,6 +366,8 @@ function read(e, a, def, where, ptext, prev, effs) {
   // T139: "tapped" held only in the amount's words ("Create a tapped Powerstone token." on its own line, Gix's Caress: n.formula
   // 'a tapped Powerstone token', no sentence of its own): it entered untapped
   else if (e.n && e.n.kind === 'variable' && /^(?:a|an|one|two|three|four|five|x|\d+) tapped (?!and attacking\b)[a-z][a-z' -]* tokens?$/i.test(String(e.n.formula || '').trim())) rd.tapped = true;   // T87: the data's token words say it ("enters tapped": From Under the Floorboards' madness tokens)
+  // c5c34c (Gemini Engine): "… token named Twin that's attacking": attacking (whom the source attacks), untapped
+  if (!rd.attacking && /\btoken (?:named [a-z' -]+ )?that'?s attacking\b/.test(lc(sentence))) rd.attacking = 'src';
   // ── copies (707.2) ──
   // "If this spell was kicked, create five of those tokens instead" (Rite of Replication): more of the copies just made
   if (/\bthose tokens\b/.test(t) && /^copy$/.test(name)) { rd.form = 'copy'; rd.copy = { of: 'those', except: null }; return rd; }

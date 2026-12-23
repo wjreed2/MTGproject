@@ -238,6 +238,8 @@ function readWords0(s0, at, def) {
   // T326 (Custody Battle's granted trigger): "target opponent gains control of this creature unless you sacrifice a land": the
   // "unless" is the effect's condition (paid by the generic unless-cost step)
   if (/^target opponent gains control of this creature unless you sacrifice a land$/.test(s)) return { form: 'give', to: 'target_opp', dur: 'perm' };
+  // c5c34c (Sky Swallower): "When this creature enters, target opponent gains control of all other permanents you control." (effects.js give all_other)
+  if (/^target opponent gains control of all other permanents you control$/.test(s)) return { form: 'give', to: 'target_opp', of: 'all_other', dur: 'perm' };
   // (T326 Vislor Turlough: "you may have an opponent gain control of it": the same, "you may" read above)
   if ((m = /^(?:have (?=an opponent gain ))?(an opponent|target opponent|an opponent of your choice) gains? control of (?:it|this (?:creature|permanent|artifact|enchantment|equipment|land)|~)$/.exec(s))) return { form: 'give', to: m[1] === 'target opponent' ? 'target_opp' : 'chosen_opp', dur: 'perm' };
   // T326 (Oft-Nabbed Goat: "{1}: Draw a card. Gain control of this creature and put a -1/-1 counter on it. Only your opponents may
@@ -440,6 +442,13 @@ function read(e, a, def, clause) {
   let s = lc(clause != null ? clause : e.text);
   if (!s && a && (a.kind === 'static' || VERB.test(lc(a.text)))) s = lc(a.text).replace(/^[+\u2212\u2013-]?(?:\d+|x): /, '');   // an effect filed without words: its ability's (t326 Ashiok, Sculptor of Fears: less a loyalty cost)
   const at = lc(a && a.text);
+  // c5c34c (Shrewd Negotiation): the data's two "Exchange control: …" records of one "Exchange control of target artifact you control and
+  // target artifact or creature you don't control.": the first reads the sentence (form 'exchange', both targets), the second is its
+  if (/^exchange control: /.test(s.trim()) && a && Array.isArray(a.effects) && /^exchange control of target [a-z ]+ you control and target [a-z ]+ you don'?t control\.?$/.test(at.trim())) {
+    const L = a.effects.filter(x => x && x.op === 'gain_control');
+    if (L.length === 2 && L.every(x => /^exchange control: /i.test(String(x.text || '').trim()))) {
+      if (L[1] === e) { const r = { form: 'by', by: 'gain_control', key: 'exch2|' + at.length }; Object.defineProperty(e, 'rd', { value: r, enumerable: false, writable: true, configurable: true }); return r; }
+      s = at.trim().replace(/\.$/, ''); } }
   // c5c34c (Juxtapose): "You and target player exchange control of the creature you each control with the greatest mana value. Then
   // exchange control of artifacts the same way. …": each kind in turn, the greatest of each side (a tie: its controller chooses);
   // the first record does both (effects.js gain_control 'juxtapose'), the second is its

@@ -300,6 +300,10 @@ function rider(g, sh, take, src, rec) {
     const lh = (g.table ? g.table.games : [g]).find(x => x.you.library.includes(on)); if (lh) lh.shuffle(lh.you.library);
     g.note(`    ${on.def.name} is shuffled into its owner's library`);
   }
+  else if (t.k === 'counters_on') {   // c5c34c (Temper, Brace for Impact): that many counters on the creature the shield protects
+    const on = sh.toObj || rec.obj; if (!on || on.zone !== 'battlefield' || !(take > 0)) return;
+    const hc = ctlOf(g, on) || g; hc.addCounter(on, t.kind, take); hc.note(`    ${on.def.name} gets ${take} ${t.kind} counter${take === 1 ? '' : 's'} (${sh.obj && sh.obj.def ? sh.obj.def.name : 'prevention'})`);
+  }
   else if (t.k === 'exile_gy') {   // T326 (Immortal Coil): a card from its controller's graveyard per 1 prevented, as many as there are; the person picks, the AI the cheapest
     const gy = h.you.graveyard, k = Math.min(take, gy.length); if (k > 0) {
       let ps = h.isHuman && h.pilot.chooseCards ? (h.pilot.chooseCards(h, gy.slice(), k, 'exile', `${(o && o.def && o.def.name) || 'Prevention'}: choose ${k === 1 ? 'a card' : k + ' cards'} in your graveyard to exile`) || []).filter(x => gy.includes(x)) : [];

@@ -509,6 +509,9 @@ function classify(e, rd, w, at, def, a) {
   // their hand without paying its mana cost.": one spell of the target opponent's hand, cast by you free (effects.js 'opp_hand_free': the
   // card through a stand-in, Game#borrow)
   if (from === 'hand' && /^you may cast a spell from their hand without paying its mana cost$/.test(w) && /\btarget opponent may draw [a-z]+ cards?\. if they do, look at that player'?s hand and you may cast a spell from their hand without paying its mana cost\b/.test(lc(at))) { rd.form = 'opp_hand_free'; return; }
+  // c5c34c (Fold into Aether): "Counter target spell. If that spell is countered this way, its controller may put a creature card from
+  // their hand onto the battlefield.": the countered spell's controller (effects.js runList each_put_hand, ctx.countered.g)
+  if (from === 'hand' && to === 'battlefield' && /^its controller may put an? [a-z]+ card from their hand onto the battlefield$/.test(w) && /^counter target spell\. if that spell is countered this way, its controller may put an? [a-z]+ card from their hand onto the battlefield\.?$/.test(lc(at).trim())) { rd.form = 'each_put_hand'; rd.countered = true; return; }
   if (who && !['you', 'any'].includes(who) && !(who === 'target_player' && /^you\b/.test(w))) { rd.form = 'unread'; rd.unread = 'another player plays: ' + w; return; }
   // ── the command zone ──
   if (from === 'command' && f.or_self) { rd.form = 'self_command'; return; }
@@ -1106,9 +1109,10 @@ function classify(e, rd, w, at, def, a) {
       if (dm && !rd.dur) { const RB = require('./branch'), c = RB.read({ text: 'if you attacked with a ' + dm[1] + ' this turn' }); if (c && !c.unread && c.k !== 'text') { rd.dur = 'exiled'; rd.when = { text: 'if you attacked with a ' + dm[1] + ' this turn' }; if (e.condition && lc(e.condition.text).trim().replace(/\.$/, '') === 'during any turn you attacked with a ' + dm[1]) rd.condRead = true; return; } } }
     // e2 (Robber of the Rich): "During any turn you attacked with a Rogue, you may cast that card and you may spend mana as though it
     // were mana of any color to cast that spell.": the data split the "during" off as the condition; the same as Neyali's (rd.when)
-    { const ct = e.condition && /^during any turn you attacked with an? ([a-z]+)\.?$/.exec(lc(e.condition.text).trim());
+    // (c5c34c Goblin Researcher: "during any turn you attacked with this creature": the source among this turn's attackers)
+    { const ct = e.condition && /^during any turn you attacked with (?:an? ([a-z]+)|this creature)\.?$/.exec(lc(e.condition.text).trim());
       if (ct && !rd.dur && /^you may (?:play|cast) (?:that card|it)(?: and you may spend mana as though it were mana of any (?:colou?r|type) to cast that spell)?$/.test(w)) {
-        const wt = 'if you attacked with a ' + ct[1] + ' this turn', c = require('./branch').read({ text: wt });
+        const wt = ct[1] ? 'if you attacked with a ' + ct[1] + ' this turn' : 'if you attacked with this creature this turn', c = require('./branch').read({ text: wt });
         if (c && !c.unread && c.k !== 'text') { rd.dur = 'exiled'; rd.when = { text: wt }; rd.condRead = true; return; } } }
     // T326 batch 12: "During any turn you attacked with three or more creatures, you may play that card." (Boros Strike-Captain): the
     // same, the count of this turn's attackers (read/branch.js attacked_n); the data's restated condition is this one (condRead)

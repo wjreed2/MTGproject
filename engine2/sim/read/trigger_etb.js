@@ -93,6 +93,7 @@ function readFilter(s0) {
     else if ((m = /\s+with base power and toughness (\d+)\/(\d+)$/.exec(s))) out.adj.basePT = [+m[1], +m[2]];
     else if ((m = /\s+with base power (\d+)$/.exec(s))) out.adj.basePower = +m[1];
     else if ((m = /\s+of the chosen type$/.exec(s))) out.adj.chosenType = true;
+    else if ((m = /\s+other than an? basic land$/.exec(s))) out.adj.notBasicLand = true;   // c5c34c (Eye of Singularity)
     else if ((m = /\s+named ([^,]+)$/.exec(s))) out.adj.named = m[1];
     else if ((m = /\s+with ([a-z ]+?)$/.exec(s)) && m[1].split(/ or | and /).every(k => KWS.has(k))) out.adj.kws = m[1].split(/ or | and /);
     else if ((m = /\s+with ([a-z ]+(?:, [a-z ]+)+)$/.exec(s)) && m[1].split(/,? (?:or|and) |, /).every(k => KWS.has(k))) out.adj.kws = m[1].split(/,? (?:or|and) |, /);   // T326 (Path of Mettle): "with first strike, double strike, vigilance, or haste": any of them
@@ -342,6 +343,7 @@ function objFits1(G, rd, o, src, F) {
   if (a.legendary != null && sup.has('legendary') !== a.legendary) return false;
   if (a.snow && !sup.has('snow')) return false;
   if (a.basic != null && sup.has('basic') !== a.basic) return false;
+  if (a.notBasicLand && sup.has('basic') && d.types && d.types.has('land')) return false;   // c5c34c (Eye of Singularity)
   if (a.historic && !(sup.has('legendary') || d.types.has('artifact') || (d.subLc || []).includes('saga'))) return false;
   if (a.outlaw && !['assassin', 'mercenary', 'pirate', 'rogue', 'warlock'].some(isSub)) return false;
   if (a.faceDown && !o.faceDown) return false;

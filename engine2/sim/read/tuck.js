@@ -239,6 +239,9 @@ function classify(e, rd, w0, at, a, def) {
   // T326 (Duelist's Flame): "exile up to one nonland card from among them and put the rest on the bottom …": the exile is the
   // sibling exile's own; this is the rest
   if (/^exile up to one [a-z ]+? from among them and put the rest on the bottom of your library in a random order$/.test(w) && sibling(a, e, 'exile')) w = w.replace(/^exile up to one [a-z ]+? from among them and /, '');
+  // c5c34c (Sealed Fate): "exile one of those cards and put the rest back on top of that player's library in any order": the exile is the
+  // sibling exile's own; this is the rest
+  if (/^exile one of (?:those cards|them) and put the rest back on top of (?:that player'?s|their|your) library in any order$/.test(w) && sibling(a, e, 'exile')) w = w.replace(/^exile one of (?:those cards|them) and /, '').replace(/ back on top of (?:that player'?s|their) library/, ' back on top of your library');
   rd.words = w;
   // "… into its owner's library just beneath the top X cards of that library, where X is the result" (Underdark Rift): X + 1
   // from the top, X the effect's number (F.quantity: the die's result)

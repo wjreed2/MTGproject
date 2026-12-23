@@ -140,6 +140,12 @@ function read(e, a, def, cl) {
     if (m && a && Array.isArray(a.effects) && def && lc(def.name) === m[1].trim()) {
       for (const x of a.effects) if (x && x !== e && x.op === 'attach') try { Object.defineProperty(x, 'rdBy', { value: 'sacrifice_forced', enumerable: false, configurable: true, writable: true }); } catch (_) {}
       e.rd = { key, own, words: w0, form: 'self_move_grantor', onto: m[2].split(' or ') }; return e.rd; } }
+  // c5c34c (Rite of Ruin): "Choose an order for artifacts, creatures, and lands. Each player sacrifices one permanent of their choice of
+  // the first type, sacrifices two of their choice of the second type, then sacrifices three of their choice of the third type.": the
+  // first effect does it all (effects.js sacrifice_forced 'rite_order'); the data's other two are its own
+  if (/^choose an order for artifacts, creatures, and lands\. each player sacrifices one permanent of their choice of the first type, sacrifices two of their choice of the second type, then sacrifices three of their choice of the third type\.?$/.test(at.trim()) && a && Array.isArray(a.effects)) {
+    const L = a.effects.filter(x => x && x.op === 'sacrifice_forced');
+    e.rd = L[0] === e ? { key, own, words: own, form: 'rite_order', n: [1, 2, 3], types: ['artifact', 'creature', 'land'] } : { key, own, words: own, form: 'by', by: 'sacrifice_forced' }; return e.rd; }
   // T82: words another part's reader plays (read/copy_permanent.js: the quoted ability of a token copy's exception, Electroduplicate)
   if (e.rdBy) { e.rd = { key, own, words: own, form: 'by', by: e.rdBy }; return e.rd; }
   // e2 (Whims of the Fates): "Starting with you, each player separates all permanents they control into three piles. Then each player
@@ -199,6 +205,9 @@ function read(e, a, def, cl) {
 const own0 = e => /\bsacrific/.test(lc(e.text));
 function classify(e, rd, w0, at, def, a) {
   let w = w0;
+  // c5c34c (Nim Devourer): "Return this card from your graveyard to the battlefield, then sacrifice a creature.": the return is the
+  // reanimate beside it (read/reanimate.js thenSacBeside); this is the sacrifice
+  { const nm = /^return this card from your graveyard to the battlefield, then (sacrifice an? (?:creature|artifact|land|permanent))$/.exec(w); if (nm && a && (a.effects || []).some(x => x && x !== e && x.op === 'reanimate')) w = nm[1]; }
   // e3 (Lord of Tresserhorn): "you lose 2 life, you sacrifice two creatures, and target opponent draws two cards": a list of clauses,
   // each its own effect's (lose_life, draw): this one is the sacrifice
   { const wb = w.replace(/^when [^,]+ enters, /, ''), parts = /^[^,]+(?:, [^,]+)+$/.test(wb) ? wb.split(/, (?:and )?/) : null, sp = parts && parts.filter(x => /\bsacrific/.test(x));
@@ -420,7 +429,7 @@ function classify(e, rd, w0, at, def, a) {
     const t = (tm && tm[1]) || (tc && tc[1]);
     if (t) {
       rd.when = /combat/.test(t) ? 'combat' : /cleanup/.test(t) ? 'cleanup' : /upkeep/.test(t) ? (/your/.test(t) ? 'yourUpkeep' : 'upkeep') : /your next/.test(t) ? 'yourEnd' : 'end';
-      if (tc && !tm) rd.condRead = true;
+      if (tc && (!tm || tm[1] === tc[1])) rd.condRead = true;   // (c5c34c Gemini Engine: the words and the data's condition both say the timing)
       if (tm) w = (tm.index === 0 ? w.slice(tm[0].length) : w.slice(0, tm.index)).trim();
     } else if (e.duration === 'eot' && /\bnext end step\b/.test(at) && !/\bat the beginning of\b/.test(w)) rd.when = 'end';
   }

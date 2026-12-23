@@ -334,6 +334,9 @@ function interpretText(text) {
   eat(/\bfrom an opponent'?s graveyard\b/g, (g, o, src) => { const me = (src && (src.home || null)) || g; return o.zone === 'graveyard' && (o.home || g) !== me; });
   eat(/\bwith mana value equal to (?:that|the|the chosen) number\b/g, (g, o, src) => !!src && src.chosenNumber != null && (o.def.mv || 0) === src.chosenNumber);   // T326 (Void)
   eat(/\bwith the same name as a card in your graveyard\b/g, (g, o, src) => { const h = (src && src.home) || g; const nm = String(o.def.name); return h.you.graveyard.some(c => c !== o && String(c.def.name) === nm); });   // c5 (Frostpyre Arcanist)
+  // c5c34c (Keldon Twilight): "that player's choice of a creature they controlled since the beginning of the turn": one its controller has
+  // had continuously since their turn began (the summoning-sickness clock, 302.6: o.sick); the choice words name no quality
+  eat(/^that player'?s choice of an? creature (?:that )?they(?:'ve)? controlled (?:continuously )?since the beginning of the turn$/g, (g, o) => !o.sick);
   eat(/\bwith toughness less than (?:this creature|~)'?s power\b/g, (g, o, src) => !!src && !!src.def && (o.home || g).chars(o).toughness < (src.home || g).chars(src).power);   // c5 (Stone Giant)
   eat(/\bwith power greater than or equal to your life total\b/g, (g, o) => (o.home || g).chars(o).power >= g.you.life);   // c5 (Blazing Hope: the caster's life)
   eat(/\bwith power greater than or equal to the chosen number\b/g, (g, o, src) => !!src && src.chosenNumber != null && (o.home || g).chars(o).power >= src.chosenNumber);   // Expel the Interlopers
@@ -444,6 +447,9 @@ function interpretText(text) {
   // (c5c34c Staff of Eden, Vault's Key: a name with a comma in it, "not named Staff of Eden, Vault's Key")
   { const nm = /\bnot named ([a-z' ,-]+?)(?= that\b|$)/.exec(rest); if (nm) { const name = nm[1].trim(); preds.push((g, o) => lc(o.def.name).split(',')[0] !== name && lc(o.def.name) !== name); rest = rest.replace(nm[0], ' '); } }
   eat(/\bthat (each )?have different names\b/g, null);
+  // c5c34c (Eye of Singularity): "with the same name as another permanent, except for basic lands": another permanent on any battlefield
+  // shares its name; never a basic land
+  eat(/\bwith the same name as another permanent, except for basic lands\b/g, (g, o) => !((o.def.supertypes && o.def.supertypes.has && o.def.supertypes.has('basic')) && o.def.types.has('land')) && (g.table ? g.table.games : [g]).some(h => h.bf.some(x => x !== o && x.zone === 'battlefield' && !x.phasedOut && x.def.name === o.def.name)));
   eat(/\bthat (doesn'?t|don'?t) have the same name as another (permanent|creature) you control\b/g, (g, o) => !g.bf.some(x => x !== o && x.def.name === o.def.name));
   eat(/\bthat (aren'?t|isn'?t) legendary\b/g, (g, o) => !legendNow(o));
   // "Modified": it has a counter, or an Equipment or Aura its controller controls is attached to it (Signature Slam, Goro-Goro).
@@ -1487,7 +1493,7 @@ function amount274(g, r, ctx) {
       // part all off, its printed cap {5} being all of it); any other use of the count with a changeling present is a gap)
       // picard (Starfleet Academy, "among non-Borg creatures you control"): a changeling has the excepted type too, so it is not among them
       if (!r.except && me.bf.some(o => o.def.changeling && me.isCreature(o))) return r.changelingAll ? Number.MAX_SAFE_INTEGER : null;
-      for (const o of me.bf) { if (!me.isCreature(o)) continue; if (r.except && o.def.changeling) continue; const ss = subsOf(me, o); if (r.except && ss.includes(r.except)) continue; for (const t of ss) ts.add(t); } return ts.size; }
+      for (const o of me.bf) { if (!me.isCreature(o)) continue; if (r.except && o.def.changeling) continue; const ss = subsOf(me, o); if (r.except && ss.includes(r.except)) continue; for (const t of ss) ts.add(t); } return r.every ? Math.floor(ts.size / r.every) : ts.size; }   // (c5c34c Sarek: "for every five")
     case 'lowLife': return opps.filter(h => h.you.life * 2 < 40).length;
     case 'transformed': return me.bf.filter(o => ppFits(me, o, r.nn, src) && !!o.frontDef && o.def === o.frontDef.backDef).length;
     case 'oppPctr': return opps.reduce((k, h) => k + playerCounters(h, r.kind), 0);
@@ -2664,6 +2670,10 @@ function yourTurnCreature(d) {
     d._ytc = null;
     const m = /(during your turn, as long as [^,]+ has one or more loyalty counters on (?:him|her|it)), (?:he|she|it)'?s an? (\d+)\/(\d+) ([a-z]+) creature/i.exec(d.text || '');
     if (m && d.isPlaneswalker) d._ytc = { cond: { text: m[1] }, p: +m[2], t: +m[3], sub: m[4].toLowerCase() };
+    // c5c34c (Warden of the Wall): "During turns other than yours, this artifact is a 2/3 Gargoyle artifact creature with flying."
+    // (the flying is the data's grant_keyword under the same condition)
+    const w = !m && /(?:^|\n)(during turns other than yours), this artifact is an? (\d+)\/(\d+) ([a-z]+) artifact creature with flying\.?(?:$|\n)/i.exec(d.text || '');
+    if (w && d.types && d.types.has('artifact') && !d.isCreature) d._ytc = { cond: { text: w[1] }, p: +w[2], t: +w[3], sub: w[4].toLowerCase() };
   }
   return d._ytc;
 }
@@ -2854,6 +2864,7 @@ function evalRd(g, rd, ctx, src) {
       ctx.oppVolHand = !!who; ctx.prevDid = !!who; ctx.volunteered = who;
       return !!who;
     }   // e3 (Musician): the grant's own check (effects.js grant_ability onlyNew)   // e3 (Meddle): the retarget step's own (effects.js crOnly: only such a spell, only to a creature)   // c5c34c (Mavinda: the rider is the cast's, Game#spellCost gyTaxUnlessOwn)
+    case 'drawn_way_n': return !!ctx && (ctx.drawnWay || 0) >= rd.n;   // c5c34c (Sarek, Federation Ambassador)
     case 'exiled_way_n': return !!ctx && (ctx.exiledWayN || 0) >= rd.n;   // c5c34c (Portent of Calamity)
     case 'exiled_n': { if (!src) return undefined; return (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === src).length >= rd.n; }
     // c5c34c (Animate Artifact "As long as enchanted artifact isn't a creature, it's an artifact creature …"): judged on the host's own
@@ -2923,12 +2934,17 @@ function evalRd(g, rd, ctx, src) {
       const r = condition(g, rd.cond, ctx); return r == null ? undefined : r;
     }
     case 'not': { const r = condition(g, rd.of, ctx); return r == null ? undefined : !r; }   // game.js notCond: a static's "Otherwise"
+    case 'targets_same_colours': {   // c5c34c (Dead Ringers): the targets, each read as it is now; true when no target has a colour another lacks
+      const os = ctx && ctx.picked ? [...new Set([...ctx.picked.values()].flat().filter(o => o && o.def))] : []; if (os.length < 2) return true;   // (one target left: no colour the other lacks)
+      const cs = os.map(o => [...new Set((o.home || g).chars(o).colors || o.def.colors || [])].sort().join(''));
+      return cs.every(c => c === cs[0]);
+    }
     case 'common_colour': {   // the most common colour among all permanents, ties included (each permanent counts once per colour it has)
       const all = g.table ? g.table.games : [g], n = { W: 0, U: 0, B: 0, R: 0, G: 0 };
       for (const h of all) for (const o of h.bf) if (o.zone === 'battlefield' && !o.phasedOut) for (const c of new Set(h.chars(o).colors || o.def.colors || [])) if (n[c] != null) n[c]++;
       const top = Math.max(...Object.values(n)), most = Object.keys(n).filter(c => n[c] === top && top > 0);
       if (!rd.host) return most.includes(rd.c);
-      const o = src && src.attachedTo; if (!o) return src ? !!rd.neg : undefined;   // (no enchanted creature: the Aura's effect has nothing to apply to)
+      const o = rd.it ? itOf(g, ctx, src) : src && src.attachedTo; if (!o) return src ? !!rd.neg : undefined;   // (no enchanted creature: the Aura's effect has nothing to apply to; rd.it: the target, Barrin's Unmaking)
       const own = (o.home || g).chars(o).colors || o.def.colors || [], r = own.some(c => most.includes(c));
       return rd.neg ? !r : r;
     }
@@ -3420,6 +3436,8 @@ function evalRd(g, rd, ctx, src) {
     case 'turn': {
       switch (rd.what) {
         case 'attacked': { const did = !!g.attackedThisTurn; return rd.neg ? !did : did; }
+        case 'attacked_src': return !!src && g.turnLog('attackedWith').includes(src);   // c5c34c (Goblin Researcher)
+        case 'atk_exact_combat': return !!(g.combat && g.combat.declared) && g.combat.declared.length === rd.n;   // c5c34c (Creepy Puppeteer)
         case 'attacked_n': return g.turnLog('attackedWith').length >= rd.n;   // T326 batch 12 (Boros Strike-Captain)
         case 'attacked_token': return !!g.attackedThisTurn && g.attackedTokenKey === g.turnKey && (!g.table || g.table.active === g);   // T20 (Neyali)
         // P33c: the active player is the only one who attacks; each seat's counters are reset at every turn (Table)
@@ -4529,5 +4547,5 @@ function thatOppOfPick(g, ctx) {
   return gs.find(h => h !== g && (h.you.hand.includes(o) || h.you.graveyard.includes(o) || h.bf.includes(o))) || (o.home && o.home !== g ? o.home : null);
 }
 /** Is `o` goaded now (701.15): its own goad, an Equipment's "equipped creature is goaded", or a static goad (Game#sameNameGoader). */
-function isGoaded(g, o) { return (!!o.goad && (o.goad.whileCtr ? ((o.counters || {})[o.goad.whileCtr] || 0) > 0 : o.goad.whileCtl ? o.goad.whileCtl === (o.home || g) : (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield'))) || ((o.home || g).table ? (o.home || g).table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped')) || !!((o.home || g).sameNameGoader && (o.home || g).sameNameGoader(o)); }
+function isGoaded(g, o) { return (!!o.goad && (o.goad.whileCtr ? ((o.counters || {})[o.goad.whileCtr] || 0) > 0 : o.goad.whileCtl ? o.goad.whileCtl === (o.home || g) : (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield' && (!o.goad.auraCtl || o.goad.auraCtl.bf.includes(o.goad.aura))))) || ((o.home || g).table ? (o.home || g).table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped')) || !!((o.home || g).sameNameGoader && (o.home || g).sameNameGoader(o)); }
 module.exports = { thatOppOfPick, meldPair, colsOf, isGoaded, spellOwnTargets, hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, offBfCreature, extraSubs, subsOf, hasSub, offBfTypes, legendNow };
