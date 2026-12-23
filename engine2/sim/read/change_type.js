@@ -595,6 +595,10 @@ function readAbility(a, def) {
       // T326 (Last Voyage of the _____): "then it becomes an Aura with enchant creature. Return a creature card … and attach this Aura to
       // it": the attach (read/attach.js asAura, "this Aura") is that change; with nothing to attach to, effects.js attach's 704.5m
       if (/^(?:then )?it becomes an aura with enchant creature$/.test(own) && sib0.some(x => x.op === 'reanimate') && sib0.some(x => x.op === 'attach' && /^attach this aura to it\b/i.test(String(x.text || '').trim()))) { put(e, { form: 'by', by: 'aura_swap', _t: T0 }); continue; }
+      // c5c34c (Rageform): "When this enchantment enters, it becomes an Aura with enchant creature. Manifest the top card of your library
+      // and attach this enchantment to it.": the manifest beside it, and the attach (read/attach.js asAura; effects.js attach makes it an
+      // Aura with enchant creature, as Cloudform's) is that change
+      if (/^it becomes an aura with enchant creature$/.test(own) && a.kind === 'triggered' && sib0.some(x => x.op === 'play_from_zone' && /^manifest the top card of your library$/i.test(String(x.text || '').trim())) && sib0.some(x => x.op === 'attach' && /^attach this enchantment to it\.?$/i.test(String(x.text || '').trim()))) { put(e, { form: 'by', by: 'aura_swap', _t: T0 }); continue; }
       // T216: amass's "It's also an Orc" / "The amassed Army becomes an Orc if it isn't one" filed as its own change_type after the
       // amass's create / counters (Corsairs of Umbar, Sauron): the amass keyword action does it (701.47a, effects.js runList)
       // (T326 batch 13, Gríma Wormtongue: the amass inside a branch, "If the sacrificed creature was legendary, amass Orcs 2")
@@ -886,12 +890,19 @@ function pickData(e, list) {
   return sib ? Object.assign({}, e, { becomes: sib.becomes, target: e.target || sib.target, condition: e.condition || sib.condition }) : e;
 }
 
+/** c5c34c (Burden of Proof): a static shape whose condition is "Otherwise" holds while the static's first condition does not (as
+ *  Game#_statics' notCond does for the other static effects); null when it is not that. */
+function otherwiseNot(c, a) {
+  if (!c || !/^otherwise$/i.test(String(c.text || '').trim())) return null;
+  const sib = ((a && a.effects) || []).map(x => x && x.condition).find(x => x && x !== c && !/^otherwise$/i.test(String(x.text || '').trim()));
+  return sib ? { text: c.text, rd: { k: 'not', of: sib, _key: String(c.text) } } : null;
+}
 function parse(def) {
   for (const d of [def, def && def.backDef].filter(Boolean)) {
     for (const k of ['statics', 'triggers', 'activated', 'replacements', 'loyaltyAbilities', 'manaAbilities', 'gyAbilities', 'handAbilities', 'cmdAbilities']) for (const r of d[k] || []) if (r && r.a) readAbility(r.a, d);
     // what stands while this permanent is on the battlefield: its static shapes (layers.js collects them)
     const st = [];
-    for (const rec of d.statics || []) for (const e of (rec.a && rec.a.effects) || []) if (OPS.has(e.op) && e.rd && e.rd.form === 'shape' && e.rd.dur.k === 'static') st.push({ rec, e, rd: e.rd, cond: e.condition || ((rec.a.effects || []).map(x => x.condition).find(Boolean)) || null });
+    for (const rec of d.statics || []) for (const e of (rec.a && rec.a.effects) || []) if (OPS.has(e.op) && e.rd && e.rd.form === 'shape' && e.rd.dur.k === 'static') st.push({ rec, e, rd: e.rd, cond: otherwiseNot(e.condition, rec.a) || e.condition || ((rec.a.effects || []).map(x => x.condition).find(Boolean)) || null });
     // P23b: "Creatures lose all abilities" (Dress Down), "Enchanted permanent loses all abilities" (Stop Cold): the restriction's loss
     for (const rec of d.statics || []) for (const e of (rec.a && rec.a.effects) || []) { const ls = e && e.op === 'restriction' ? loseShape(e, rec.a, d) : null; if (ls && !ls.part && ls.dur.k === 'static') st.push({ rec, e, rd: Object.assign({ form: 'shape' }, ls), cond: e.condition || null }); }
     { const ol = st.filter(x => x.rd.sp.offBfLands && x.rd.sp.subs && x.rd.sp.subs.add).flatMap(x => x.rd.sp.subs.add); Object.defineProperty(d, 'rdOffLands', { value: ol.length ? ol : null, enumerable: false, writable: true, configurable: true }); }

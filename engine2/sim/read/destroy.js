@@ -110,6 +110,7 @@ function read(e, a, def, cl) {
   if (!e || e.op !== 'destroy') return null;
   const own = lc(e.text).replace(/\.$/, '');
   const at = lc(a && a.text);
+  if (/^return to your hand all enchantments you both own and control, all auras you own attached to permanents you control, and all auras you own attached to attacking creatures your opponents control\. then destroy all other enchantments you control, all other auras attached to permanents you control, and all other auras attached to attacking creatures your opponents control\.?$/.test(at.trim())) { e.rd = { form: 'none', by: 'remove_ench' }; return e.rd; }   // c5c34c (Remove Enchantments: effects.js bounce 'remove_ench' destroys them)
   // T326: "Destroy all creatures target opponent controls" (Angrath, Minotaur Pirate's −11): the data filed one target creature
   // of an opponent's; the words are Overwhelming Forces' (target opponent, all of their creatures: P13c tpWhose below)
   { const t0 = e.target, o0 = t0 && t0.object;

@@ -273,6 +273,7 @@ function family(s) {
   // T326 (Mastercraft Raptor): "the total power of the exiled cards used to craft it": the cards its craft exiled (Game#craft:
   // src.craftedWith), their printed power, while they stay in exile (filter.js craftPow)
   if (/^the total power of the exiled cards used to craft (?:it|~)$/.test(s)) return { what: 'craftPow', t22: true };
+  { const xt = /^the total (power|toughness) of the cards exiled with it$/.exec(s); if (xt) return { what: 'exiledTotal', stat: xt[1], t22: true }; }   // c5c34c (Sutured Ghoul: filter.js exiledTotal)
   // trip3 (Jadeheart Attendant): "the mana value of the exiled card used to craft it": the material's, never the crafted card's own (702.167c; filter.js craftMv)
   if (/^the (?:total )?mana values? of the exiled cards? used to craft (?:it|~|this creature)$/.test(s)) return { what: 'craftMv', t22: true };
   if (/^the number of colou?rs among the exiled cards used to craft (?:it|~|this creature)$/.test(s)) return { what: 'craftColours', t22: true };   // c5c34c (Sunbird Effigy): filter.js craftColours

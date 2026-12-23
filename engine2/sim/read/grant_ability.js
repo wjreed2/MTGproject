@@ -58,7 +58,7 @@ function quoted(t) {
 }
 
 /** Kernel trigger events a granted trigger can use (data event → the event the kernel emits). */
-const OBJECT_EVENTS = { etb: 'etb', dies: 'dies', ltb: 'ltb', put_into_graveyard: 'put_into_graveyard', becomes_untapped: 'becomes_untapped', counter_placed: 'counter_placed', attack: 'attack', block: 'block', becomes_blocked: 'becomes_blocked', deal_combat_damage: 'deal_combat_damage', deals_damage: 'deals_damage', dealt_damage: 'dealt_damage', becomes_tapped: 'becomes_tapped', becomes_target: 'becomes_target', sacrifice: 'sacrifice' };   // (trip3 sacrifice: Nazgûl Battle-Mace, heard as read/trigger_leave.js reads it)
+const OBJECT_EVENTS = { etb: 'etb', dies: 'dies', ltb: 'ltb', put_into_graveyard: 'put_into_graveyard', becomes_untapped: 'becomes_untapped', counter_placed: 'counter_placed', attack: 'attack', block: 'block', becomes_blocked: 'becomes_blocked', deal_combat_damage: 'deal_combat_damage', deals_damage: 'deals_damage', dealt_damage: 'dealt_damage', becomes_tapped: 'becomes_tapped', becomes_target: 'becomes_target', sacrifice: 'sacrifice', exiled: 'exiled' };   // (trip3 sacrifice: Nazgûl Battle-Mace, heard as read/trigger_leave.js reads it)
 const PLAYER_EVENTS = new Set(['upkeep', 'end_step', 'lifegain', 'turn_begins', 'begin_combat', 'draw_step']);
 
 /** Is the grant written for the permanent this Aura / Equipment is on? */

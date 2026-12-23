@@ -1123,6 +1123,9 @@ const READ_TAIL = [
   [/^you attacked this turn$/, () => readText('if you attacked this turn')],
   // c5c34c (Gutter Skulker // Gutter Shortcut): "can't be blocked as long as it's attacking alone" (filter.js atk_alone: this creature, or the enchanted one)
   [/^as long as it'?s attacking alone$/, () => ({ k: 'atk_alone' })],
+  // c5c34c (Burden of Proof): "Enchanted creature gets +2/+2 as long as it's a Detective you control" (filter.js host_sub_you: the
+  // enchanted creature has that subtype and the Aura's controller controls it; its "Otherwise" is the negation, Game#_statics notCond)
+  [/^as long as it'?s an? ([a-z]+) you control$/, m => ({ k: 'host_sub_you', sub: m[1] })],
   // c5c34c (Bury in Books: "This spell costs {2} less to cast if it targets an attacking creature"): Game#spellCost targetIf applies
   // the cut as the targets are chosen; as the cost_reduction's condition it holds (act_timing)
   [/^if it targets an? (?:attacking|tapped) creature$/, () => ({ k: 'act_timing' })],

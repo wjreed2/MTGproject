@@ -142,6 +142,14 @@ function readWords(e, s, def, a) {
 
 function read(e, a, def) {
   if (!e || e.op !== 'phase_out') return null;
+  // c5c34c (Equipoise): the whole sentence, lands then artifacts then creatures, is one process (effects.js phase_out 'equipoise'); the
+  // data's second effect ("Repeat this process …") is the first's
+  { const eqA = a && /^at the beginning of your upkeep, for each land target player controls in excess of the number you control, choose a land that player controls, then the chosen permanents phase out\. repeat this process for artifacts and creatures\.?$/i.test(String(a.text || '').trim());
+    const eqE = e.target && /^target_(?:player|opponent)$/.test(e.target.who || '') && (/^for each land target player controls in excess of the number you control$/i.test(String((e.n && e.n.formula) || '').trim()) || (/^repeat this process for artifacts and creatures\.?$/i.test(String(e.text || '').trim()) && JSON.stringify((e.target.object || {}).types) === '["artifact","creature"]'));
+  if (eqA || eqE) {
+    const rq = /^for each land target player controls in excess of the number you control$/i.test(String((e.n && e.n.formula) || '').trim()) && e.target && /^target_(?:player|opponent)$/.test(e.target.who || '') ? { what: 'equipoise', key: 'equipoise' }
+      : /^repeat this process for artifacts and creatures\.?$/i.test(String(e.text || '').trim()) ? { what: 'by', key: 'equipoise' } : null;
+    if (rq) { Object.defineProperty(e, 'rd', { value: rq, enumerable: false, writable: true, configurable: true }); return rq; } } }
   let s = sentenceOf(e, a);
   const f = (e.target && e.target.object) || null;
   // no words: the data's fields say it (this permanent / a target / all you control)

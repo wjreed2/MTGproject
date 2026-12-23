@@ -43,6 +43,9 @@ function read0(e, a, def, cl) {
   const words = (VERB.test(own1) ? own1 : lc(cl || own1)).replace(/\.$/, '');
   const rd = { key, own, words, form: null };
   e.rd = rd;
+  // c5c34c (Kylox's Voltstrider): "… you may cast an instant or sorcery spell from among cards exiled with it. If that spell would be put
+  // into a graveyard, put it on the bottom of its owner's library instead.": the cast's rider (read/play_from_zone.js bottomAfter)
+  if (/^(?:if that spell would be put into a graveyard, )?put it on the bottom of its owner'?s library instead$/.test(own) && /\byou may cast an instant or sorcery spell from among cards exiled with it\. if that spell would be put into a graveyard, put it on the bottom of its owner'?s library instead\b/.test(lc(a && a.text))) { rd.form = 'by'; rd.by = 'play_from_zone'; return rd; }
   // e2 (Quintorius, Loremaster): "If that spell would be put into a graveyard, put it on the bottom of its owner's library instead."
   // after "You may cast that card this turn without paying its mana cost": the permission's rider (read/play_from_zone.js rd.bottomAfter;
   // Game#move from the stack)

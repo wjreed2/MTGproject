@@ -1540,6 +1540,15 @@ function readCore(e, a, def, nested) {
   // trip3: "open an Attraction" / "open two Attractions" and their reminder "put the top card of your Attraction deck onto the
   // battlefield" (701.51a): no player has an Attraction deck, so nothing is opened (read/attraction.js; effects.js 'attraction')
   if (require('./attraction').isOpen(own)) { rd.form = 'attraction'; return rd; }
+  // c5c34c (Kylox's Voltstrider): "Whenever this Vehicle attacks, you may cast an instant or sorcery spell from among cards exiled with it.
+  // If that spell would be put into a graveyard, put it on the bottom of its owner's library instead.": one of the cards its collect
+  // evidence exiled (kwaction.js link), now, paid; the rider sends the spell to the library's bottom (effects.js castPaidNow bottomAfter)
+  if (own === 'you may cast an instant or sorcery spell from among cards exiled with it' && /^whenever this vehicle attacks, you may cast an instant or sorcery spell from among cards exiled with it\. if that spell would be put into a graveyard, put it on the bottom of its owner'?s library instead\.?$/.test(at.trim())) {
+    Object.assign(rd, { form: 'cast_now', pool: 'exiled_with', free: false, max: 1, types: ['instant', 'sorcery'], bottomAfter: true }); return rd; }
+  // c5c34c (Dimensional Breach): "Exile all permanents. For as long as any of those cards remain exiled, at the beginning of each player's
+  // upkeep, that player returns one of the exiled cards they own to the battlefield.": a standing upkeep job over the cards the exile
+  // beside it moved (effects.js play_from_zone 'breach', Game#breachUpkeep)
+  if (/^for as long as any of those cards remain exiled, at the beginning of each player'?s upkeep, that player returns one of the exiled cards they own to the battlefield$/.test(own) && /^exile all permanents\. /.test(at)) { rd.form = 'breach'; return rd; }
   // T326 (Evershrike): "{X}{W/B}{W/B}: Return this card from your graveyard to the battlefield. You may put an Aura card with mana value X
   // or less from your hand onto the battlefield attached to it. If you don't, exile this creature.": an Aura of the hand onto the card
   // just returned, not cast (effects.js play_from_zone 'aura_x_self'; the exile after it is "if you don't")
