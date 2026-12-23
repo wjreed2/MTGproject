@@ -106,7 +106,13 @@ function early(e, a, def) {
   // base power becomes twice that card's power and its base toughness becomes twice that card's toughness.": the card the reveal found
   // (effects.js set_pt 'twice_hit': ctx.revealHit), a base P/T (613.4b) until its controller's next turn
   if (/^this creature'?s base power becomes twice that card'?s power and its base toughness becomes twice that card'?s toughness\.?$/.test(own.trim()) && /\breveal cards from the top of your library until you reveal a creature card\. until your next turn, this creature'?s base power becomes twice that card'?s power\b/.test(whole)) { put(e, { form: 'twice_hit', _t: t }); return true; }
-  if (/\bsticker\b/.test(own) || /^(\{[^}]+\})+ — \d+\/\d+$/.test(whole.trim())) { put(e, { form: 'by', by: 'sticker', _t: t }); return true; }
+  // c5c34c (Burden of Proof): "Enchanted creature gets +2/+2 as long as it's a Detective you control. Otherwise, it has base power and
+  // toughness 1/1 and can't block Detectives.": the host's base P/T, while the first condition does not hold (Game#_statics notCond)
+  { const bm = /^enchanted creature gets \+\d+\/\+\d+ as long as it'?s an? [a-z]+ you control\. otherwise, it has base power and toughness (\d+)\/(\d+) and can'?t block [a-z]+\.?$/.exec(whole.trim());
+    if (bm && /^(?:otherwise, )?it has base power and toughness \d+\/\d+$/.test(own.trim()) && /^otherwise$/i.test(String((e.condition && e.condition.text) || '').trim())) { put(e, { form: 'shape', scope: { k: 'host' }, dur: { k: 'static' }, sp: { pt: { p: +bm[1], t: +bm[2] }, harm: true, quoted: null }, _t: t }); return true; } }
+  // (c5c34c Ambassador Blorpityblorpboop: "you may have this creature's base power become equal to the total power of all stickers on
+  // permanents you control …": no sticker sheet, no sticker is put (read/attach.js 'sticker'): the total is 0, and the "may" is declined)
+  if (/\bstickers?\b/.test(own) || /^(\{[^}]+\})+ — \d+\/\d+$/.test(whole.trim())) { put(e, { form: 'by', by: 'sticker', _t: t }); return true; }
   // T326 (Evra, Halcyon Witness): "Exchange your life total with ~'s power" is the gain_life beside it (read/gain_life.js
   // exchange_stat sets the power too)
   if (/^exchange (?:your|target opponent'?s) life total with [^.]+'s (?:power|toughness)\.?$/.test(own) && (a.effects || []).some(x => x && x !== e && x.op === 'gain_life')) { put(e, { form: 'by', by: 'gain_life', _t: t }); return true; }
@@ -164,6 +170,10 @@ function early(e, a, def) {
       // its enters / upkeep choices keep on it (effects.js choose keep; filter.js quantity 'the last chosen number'), none yet: 0
       if (/^(?:~|this creature)'s power is equal to the last chosen number and its toughness is equal to 7 minus that number\.?$/.test(c) && !e.condition) {
         put(e, { form: 'cda', p: { kind: 'variable', formula: 'the last chosen number' }, t: { kind: 'variable', formula: '7 minus the last chosen number' }, plus: 0, tPlus: 0, _t: t }); return true; }
+      // c5c34c (Sutured Ghoul): "~'s power is equal to the total power of the exiled cards and its toughness is equal to their total toughness":
+      // the cards its enters replacement exiled (marked exiled with it, read/exile.js marks), their printed size (filter.js exiledTotal)
+      if (/^~'s power is equal to the total power of the exiled cards and its toughness is equal to their total toughness\.?$/.test(c) && !e.condition) {
+        put(e, { form: 'cda', p: { kind: 'variable', formula: 'the total power of the cards exiled with it' }, t: { kind: 'variable', formula: 'the total toughness of the cards exiled with it' }, plus: 0, tPlus: 0, _t: t }); return true; }
       const m = CDA.exec(c);
       if (!m) continue;
       if (e.condition || /\bas long as\b|\bduring\b/.test(c)) break;

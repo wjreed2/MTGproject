@@ -224,6 +224,10 @@ function classify(e, rd, w0, at, def, a) {
   // c5c34c (Nim Devourer): "Return this card from your graveyard to the battlefield, then sacrifice a creature.": the return is the
   // reanimate beside it (read/reanimate.js thenSacBeside); this is the sacrifice
   { const nm = /^return this card from your graveyard to the battlefield, then (sacrifice an? (?:creature|artifact|land|permanent))$/.exec(w); if (nm && a && (a.effects || []).some(x => x && x !== e && x.op === 'reanimate')) w = nm[1]; }
+  // c5c34c (Soul Echo): "sacrifice this enchantment if there are no echo counters on it": the "if" is the branch's condition around it
+  // (read/branch.js counters); this is the sacrifice of the source
+  { const sm = /^(?:at the beginning of your upkeep, )?(sacrifice this (?:enchantment|creature|artifact|permanent)) if there are no ([a-z]+) counters on it$/.exec(w);
+    if (sm && lc(e.condition && e.condition.text).trim() === '' && new RegExp('^at the beginning of your upkeep, sacrifice this [a-z]+ if there are no ' + sm[2] + ' counters on it\\. otherwise, ').test(lc(at).trim())) w = sm[1]; }
   // e3 (Lord of Tresserhorn): "you lose 2 life, you sacrifice two creatures, and target opponent draws two cards": a list of clauses,
   // each its own effect's (lose_life, draw): this one is the sacrifice
   { const wb = w.replace(/^when [^,]+ enters, /, ''), parts = /^[^,]+(?:, [^,]+)+$/.test(wb) ? wb.split(/, (?:and )?/) : null, sp = parts && parts.filter(x => /\bsacrific/.test(x));

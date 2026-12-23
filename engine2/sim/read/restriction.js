@@ -148,6 +148,11 @@ const LOCKS = [
   // e3 (Brutal Suppression): "Activated abilities of nontoken Rebels cost an additional "Sacrifice a land" to activate.": a cost
   // added to each such ability, every player's (602.2b, 601.2f; Table#actSacLand, checked in Game#activatable, paid in Game#activate)
   [/(?:^|\n)activated abilities of nontoken ([a-z]+?)s cost an additional ["“]sacrifice a land["”] to activate\.?(?:$|\n)/i, m => ({ kind: 'act_sac_land', sub: m[1].toLowerCase(), nontoken: true, all: true })],
+  // c5c34c (Drought): "Spells cost an additional "Sacrifice a Swamp" to cast for each black mana symbol in their mana costs." / "Activated
+  // abilities cost an additional "Sacrifice a Swamp" to activate for each black mana symbol in their activation costs.": every player's
+  // (Table#spellSacSwamps / #actSacSwamps; Game#castable / #activatable check them, Game#cast / #activate pay them)
+  [/(?:^|\n)spells cost an additional ["“]sacrifice a swamp["”] to cast for each black mana symbol in their mana costs\.?(?:$|\n)/i, () => ({ kind: 'spell_sac_swamp', all: true })],
+  [/(?:^|\n)activated abilities cost an additional ["“]sacrifice a swamp["”] to activate for each black mana symbol in their activation costs\.?(?:$|\n)/i, () => ({ kind: 'act_sac_swamp', all: true })],
   // c5 (Eidolon of Obstruction): "Loyalty abilities of planeswalkers your opponents control cost {1} more to activate.": the act_tax on
   // loyalty abilities only (Table#actTax l.loyaltyOnly; Game#loyaltyOptions pays it)
   [/(?:^|\n)loyalty abilities of planeswalkers your opponents control cost \{(\d+)\} more to activate\.?(?:$|\n)/i, m => ({ kind: 'act_tax', n: +m[1], loyaltyOnly: true })],
@@ -974,6 +979,9 @@ function onResolution(e, at, ot, a) {
   // e3e415 (North Star): "For one spell this turn, you may spend mana as though it were mana of any type to pay that spell's mana cost." (effects.js
   // restriction 'any_type_one': Game#anyTypeOne, the next spell this turn; its additional costs are still paid normally)
   if (/^for one spell this turn, you may spend mana as though it were mana of any type to pay that spell'?s mana cost\.?$/i.test(t)) return { form: 'any_type_one' };
+  // c5c34c (False Dawn: "Until end of turn, you may spend white mana as though it were mana of any color."): that colour pays any coloured
+  // symbol of this player's costs for the rest of the turn (effects.js restriction 'spend_any_eot', Game#spendAnyFor spendAnyEot)
+  if ((m = /^you may spend (white|blue|black|red|green) mana as though it were mana of any colou?r\.?$/i.exec(t)) && e.duration === 'eot' && new RegExp('\\buntil end of turn, you may spend ' + m[1].toLowerCase() + ' mana as though it were mana of any colou?r\\b', 'i').test(at || '')) return { form: 'spend_any_eot', colour: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1].toLowerCase()] };
   if (extraLandN(t)) return { form: 'extra_land', n: extraLandN(t) };
   // e3 (Runesword): "If the creature deals damage to a creature this turn, the creature dealt damage can't be regenerated this turn. If
   // a creature dealt damage by the targeted creature would die this turn, exile that creature instead.": a mark on the target for the
@@ -1214,6 +1222,15 @@ function read(e, a, def, where) {
   // c5c34c (Magnetic Web): "If a creature with a magnet counter on it attacks, all creatures with magnet counters on them attack if able.":
   // a requirement only when one of them attacks (Game#forceGoaded magnetAll), not a standing must-attack
   if (e.restriction_kind === 'must_attack' && MAGNET_ALL.test(lc(at).trim())) return (e.rd = { key, k: 'must_attack', form: 'by', by: 'attack_rule', kws: null, st: { kind: 'read_elsewhere' }, binds: 'object', dur: 'static', subject: { anaphor: false, theirs: false, textTheirs: false } });
+  // c5c34c (Balduvian Warlord, False Orders): "Remove target blocking creature [creature defending player controls] from combat. Creatures it
+  // was blocking that hadn't become blocked by another creature [had become blocked by only that creature] this combat become unblocked,
+  // then it blocks [You may have it block] an attacking creature of your choice.": the first effect does all of it (effects.js restriction
+  // 'reblock'), the others are its words
+  { const lat = lc(at).trim();
+    if (/^(?:\{t\}: )?remove target (?:blocking creature|creature defending player controls) from combat\. creatures it was blocking that (?:hadn'?t become blocked by another creature|had become blocked by only that creature) this combat become unblocked(?:, then it blocks|\. you may have it block) an attacking creature of your choice\.(?: activate only during the declare blockers step\.?)?$/.test(lat)) {
+      const first = /^remove target\b/i.test(String(e.text || '').trim()) && !!(e.target && e.target.n_targets === 1);
+      return (e.rd = { key, k: e.restriction_kind || 'other', form: first ? 'reblock' : 'by', by: 'reblock', may: /you may have it block/.test(lat), theirs: /defending player controls/.test(lat), kws: null, st: null, binds: 'object', dur: 'once', subject: { anaphor: false, theirs: false, textTheirs: false } });
+    } }
   // T158: "Any player may activate this ability" is who may activate it (read/any_activate.js, Game#activatable), not part of
   // what the ability does: the sentence is read without it.
   if (AA_SENT.test(e.text || '') || AA_SENT.test(at)) { e = Object.assign({}, e, { text: String(e.text || '').replace(AA_SENT, '').trim() }); at = at.replace(AA_SENT, '').trim(); }
@@ -1505,6 +1522,9 @@ function read(e, a, def, where) {
   if (rd.unread && (e.restriction_kind === 'cant_be_sacrificed' || (e.restriction_kind === 'other' && /\bcan'?t cause you to discard cards or sacrifice permanents\b/.test(lc(e.text || at)))) && (require('./sacrifice_forced').protectLine(e.text || at, def) || (at && require('./sacrifice_forced').protectLine(at, def)))) { delete rd.unread; rd.form = 'by'; rd.by = 'sacrifice_forced'; }   // T36: the data's paraphrase ('these tokens'), then the printed line
   // "Players may spend mana as though it were mana of any color" (Mycosynth Lattice), "You can spend mana of any type to cast
   // creature spells" (Vizier of the Menagerie): read/spend_any.js, Game#spendAnyFor
+  // c5c34c (Guardian Beast): "… noncreature artifacts you control can't be enchanted, …, and other players can't gain control of them": while
+  // it is untapped (Game#guardianCovers: Game#enchantOk for new Auras only, Game#takeControl)
+  if (rd.unread && where === 'static' && /^(?:can'?t be enchanted|other players can'?t gain control of them)\.?$/.test(lc(e.text || '').trim()) && /\bas long as this creature is untapped, noncreature artifacts you control can'?t be enchanted, they have indestructible, and other players can'?t gain control of them\b/.test(lc(at))) { delete rd.unread; rd.form = 'by'; rd.by = 'guardian'; }
   if (rd.unread && where === 'static') { let sp = require('./spend_any').read(e.text || at); if ((!sp || sp.unread) && at && e.text) sp = require('./spend_any').read(at);   // (T326 Manascape Refractor: the data's words drop "you", the ability's keep it)
     if (sp && !sp.unread) { delete rd.unread; rd.form = 'spend_any'; Object.defineProperty(rd, 'spend', { value: sp, enumerable: false, writable: true, configurable: true }); } }
   // c5 (Blaze of Glory): "Target creature defending player controls can block any number of creatures this turn. It blocks each
@@ -1558,6 +1578,7 @@ function readByPrinted(e, a, def) {
     if (r.blockShadow && /can block creatures with shadow as though (?:they didn'?t have shadow|it had shadow)/.test(t)) return true;   // (e3 Heartwood Dryad: "as though it had shadow", the same blocks)   // c5 (Aetherflame Wall: Table#canBlock)
     if (r.blockOnlyFliersEnch && /^can block only creatures with flying$/.test(lc(e.text).trim()) && /^enchanted creature can block only creatures with flying\.?$/.test(at.trim())) return true;
     if (r.enchBlk && /^enchanted creature can'?t block creatures you control\.?$/i.test(at.trim())) return true;
+    if (r.burdenBlk && /^can'?t block [a-z]+s$/.test(lc(e.text).trim()) && /^enchanted creature gets \+\d+\/\+\d+ as long as it'?s an? [a-z]+ you control\. otherwise, it has base power and toughness \d+\/\d+ and can'?t block [a-z]+s\.?$/.test(at.trim())) return true;   // c5c34c (Burden of Proof: Table#cardRules)
     if (r.enchBlkPow && /^enchanted creature can'?t block creatures with power equal to or greater than the enchanted creature'?s toughness\.?$/i.test(at.trim())) return true;   // e3e415 (Ironclaw Curse: Table#cardRules)   // T326 (Spectral Grasp: Table#cardRules)
     if (r.enchAtk && /^enchanted creature\b/.test(at.trim()) && (r.enchAtk.onlyAlone ? /^can only attack alone$/ : /^can'?t attack alone$/).test(lc(e.text).trim())) return true;
     if ((r.uncounterable || (r.spellsUncounterable && !r.spellsUncounterable.unread)) && /can'?t be countered/.test(t)) return true;
@@ -1752,6 +1773,10 @@ function printed(def) {
     // declaration (Table#cardRules 'atk', Game#attackAllBad)
     // T326: "Enchanted creature can't block creatures you control." (Spectral Grasp): the Aura's controller's attackers (fitsSpec ctlSrc)
     enchBlkPow: (m => (m ? { who: 'enchanted', not: { any: [{ powerGeTough: true }] }, text: m[0].trim() } : undefined))(/(?:^|\n)enchanted creature can'?t block creatures with power equal to or greater than the enchanted creature'?s toughness\.?(?=\n|$)/i.exec(face)),
+    // c5c34c (Burden of Proof): "Enchanted creature gets +2/+2 as long as it's a Detective you control. Otherwise, it has base power and
+    // toughness 1/1 and can't block Detectives.": no blocking a creature of that subtype, while the host is not one the Aura's controller
+    // controls (Table#cardRules: hostSubYou)
+    burdenBlk: (m => (m ? { who: 'enchanted', not: { any: [{ sub: m[2].toLowerCase() }] }, hostSubYou: m[1].toLowerCase(), text: "can't block " + m[2] + 's' } : undefined))(/(?:^|\n)enchanted creature gets \+\d+\/\+\d+ as long as it'?s an? ([a-z]+) you control\. otherwise, it has base power and toughness \d+\/\d+ and can'?t block ([a-z]+?)s\.?(?=\n|$)/i.exec(face)),
     enchBlk: (m => (m ? { who: 'enchanted', not: { any: [{ ctlSrc: true }] }, text: m[0].trim() } : undefined))(/(?:^|\n)enchanted creature can'?t block creatures you control\.?(?=\n|$)/i.exec(face)),
     enchAtk: (m => (m ? (m[1] ? { who: 'enchanted', onlyAlone: true, text: m[0].trim() } : { who: 'enchanted', alone: true, text: m[0].trim() }) : undefined))(/(?:^|\n)enchanted creature (?:gets [+-]\d+\/[+-]\d+ and )?(?:(can only attack alone)|can'?t attack alone)\.?(?=\n|$)/i.exec(face)),
     // T129 (509.1a): "This creature can block any number of creatures." held only as a card entry (Guardian of the Gateless,
@@ -2698,6 +2723,9 @@ function genCard(r, def) {
   if (/^spend only mana produced by creatures to cast this spell$/.test(t) && def && !def.isLand) return { form: 'creature_mana' };
   if (/^spend only mana produced by basic lands to cast this spell$/.test(t) && def && !def.isLand) return { form: 'basic_mana' };   // c5 (Imperiosaur): Game#sourcesFor / #poolFor   // e2 (Myr Superion): Game#sourcesFor / #poolFor
   if ((m = /^spend only (white|blue|black|red|green) mana on x$/.exec(t)) && def && def.cost && def.cost.x && !def.isPermanent) return { form: 'x_colour', xColour: COLX[m[1]] };
+  // c5c34c (Soul Burn): "Spend only black and/or red mana on X.": X paid with hybrid pips of the two (mana.js 'BR'); Game#cast records the {B}
+  // among them (obj.xColourSpent) for its life gain cap (read/gain_life.js 'victim_xb')
+  if ((m = /^spend only (white|blue|black|red|green) and\/or (white|blue|black|red|green) mana on x$/.exec(t)) && def && def.cost && def.cost.x && !def.isPermanent) return { form: 'x_colour', xColour: COLX[m[1]] + COLX[m[2]] };
   /* c5c34c (Emblazoned Golem): "Kicker {X} … Spend only colored mana on X. No more than one mana of each color may be spent this way.": the
      kicker's X is paid with one pip each of different colours (Game#castable: as many colours as it can pay, kickXDistinctOf) */
   if (/^spend only colou?red mana on x\. no more than one mana of each colou?r may be spent this way$/.test(t) && def && /^kicker \{x\}/im.test(String(def.text || ''))) return { form: 'kick_x_distinct' };

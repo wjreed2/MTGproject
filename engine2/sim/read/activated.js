@@ -287,6 +287,9 @@ function costPart(p, selfName) {
     if (!n || n === 'x' || !f || f.kw || f.token && f.nontoken) return null;
     return { k: 'tap_others', n, another: !!(m[2] && m[2].trim()) || m[1] === 'another', f };
   }
+  // c5c34c (Benthic Explorers): "Untap a tapped land an opponent controls": one of an opponent's tapped lands, chosen as the mana is used
+  // (Game#manaVary: one option per kind of mana such a land could make)
+  if (/^untap a tapped land an opponent controls$/.test(s)) return { k: 'untap_opp_land', n: 1 };
   if ((m = new RegExp('^untap ' + N + ' tapped (.+?) you control$').exec(s))) {
     const n = num(m[1]); const f = filterWords(m[2]);
     if (!n || n === 'x' || !f) return null;

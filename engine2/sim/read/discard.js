@@ -137,6 +137,10 @@ function read(e, a, def, cl) {
   const words = (/\bdiscard/.test(own) ? own : lc(cl || own)).replace(/\.$/, '');
   const rd = { key, own, words, form: null };
   e.rd = rd;
+  if (own === 'puts the rest into their graveyard' && /\bthat player exiles a card from it, then you exile a card from it\. repeat this process until all cards in that hand have been exiled\. that player returns the cards they exiled this way to their hand and puts the rest into their graveyard\b/.test(at)) { rd.form = 'by'; rd.by = 'exile'; return rd; }   // c5c34c (Struggle for Sanity: effects.js exile 'struggle')
+  // c5c34c (Circling Vultures: "You may discard this card any time you could cast an instant."): the static's permission is a hand
+  // ability cards.js makes ('Discard this card:' with no effect, Game#handAbilitiesOf); the static itself does nothing
+  if (a && a.kind === 'static' && /^you may discard this card any time you could cast an instant\.?$/.test(at.trim())) { rd.form = 'by'; rd.by = 'hand_ability'; return rd; }
   // T326 (Phantasmagorian: "When you cast this spell, any player may discard three cards. If a player does, counter Phantasmagorian."):
   // each player in turn order may discard N; one who does makes the "if a player does" after it true (effects.js 'any_may')
   { const m = /^any player may discard (\w+) cards$/.exec(words.trim()); if (m && num(m[1])) { rd.form = 'any_may'; rd.n = num(m[1]); return rd; } }

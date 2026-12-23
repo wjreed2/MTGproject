@@ -186,6 +186,10 @@ function read(e, a, def) {
   if (e.rdMove) rd = { form: 'move' };
   else if (/^time travel(?:, then time travel)+\.?$/.test(lc(e.text || '').trim())) rd = { form: 'time_travel', n: lc(e.text).split('time travel').length - 1 };   // c5c34c (The Parting of the Ways II: effects.js remove_counter)
   else if (e.rdBy) rd = { form: 'by', by: e.rdBy };
+  // c5c34c (Soul Echo): "Otherwise, target opponent may choose that for each 1 damage that would be dealt to you until your next upkeep,
+  // you remove an echo counter from this enchantment instead.": a replacement on this player's damage until their next turn (effects.js
+  // remove_counter 'dmg_ctr_instead', Game#dmgCtrInstead)
+  else if (/^for each 1 damage that would be dealt to you until your next upkeep, you remove an? ([a-z]+) counter from (?:this enchantment|~) instead\.?$/.test(lc(e.text || '').trim())) rd = { form: 'dmg_ctr_instead', kind: /remove an? ([a-z]+) counter/.exec(lc(e.text))[1] };
   /* c5c34c (Cyclopean Tomb): "When this artifact is put into a graveyard from the battlefield, at the beginning of each of your upkeeps for
      the rest of the game, remove all mire counters from a land that a mire counter was put onto with this artifact but that a mire counter has
      not been removed from with this artifact.": a standing upkeep job of its controller's (effects.js remove_counter 'tomb_upkeep',

@@ -795,6 +795,15 @@ class Table {
     for (const { l } of this.locksOn(g)) if (l.kind === 'act_sac_land' && subs.includes(l.sub)) return true;
     return false;
   }
+  /** c5c34c (Drought, read/restriction.js spell_sac_swamp / act_sac_swamp): how many Swamps seat `g` must also sacrifice: one for each black
+   *  mana symbol (hybrid and Phyrexian ones too) in the spell's mana cost / the ability's activation cost, for each such lock. */
+  sacSwampsFor(g, kind, costStr) {
+    const k = this.locksOn(g).filter(({ l }) => l.kind === kind).length; if (!k) return 0;
+    const pips = require('./mana').parseCost(String(costStr || '')).pips.concat(require('./mana').parseCost(String(costStr || '')).phy || []);
+    return k * pips.filter(p => String(p).includes('B')).length;
+  }
+  spellSacSwamps(g, obj) { return obj && obj.def ? this.sacSwampsFor(g, 'spell_sac_swamp', obj.def.cost && obj.def.cost.raw) : 0; }
+  actSacSwamps(g, a) { return a && a.cost ? this.sacSwampsFor(g, 'act_sac_swamp', a.cost.mana) : 0; }
   /** T57: the coloured symbols spell taxes add ("White spells you cast cost {W} more to cast", the Leeches). */
   spellTaxPips(g, obj) {
     const out = [];
@@ -1513,7 +1522,7 @@ class Table {
     take(o, 'self');
     for (const g of this.games) for (const a of g.bf) if (a !== o && (a.attachedTo === o || a.pacifies === o)) take(a, 'enchanted');
     // T49: an Aura's printed "enchanted creature can only attack alone / can't attack alone" with no card rule in the data (Errantry)
-    if (side === 'blk') for (const g of this.games) for (const a of g.bf) if (a !== o && a.attachedTo === o && !a.neutered) { const rr = RS.rdr(a.def); for (const x of [rr.enchBlk, rr.enchBlkPow]) if (x) out.push({ x, src: a, text: x.text.replace(/\.$/, '') }); }   // T326 (Spectral Grasp); e3e415 (Ironclaw Curse)
+    if (side === 'blk') for (const g of this.games) for (const a of g.bf) if (a !== o && a.attachedTo === o && !a.neutered) { const rr = RS.rdr(a.def); for (const x of [rr.enchBlk, rr.enchBlkPow]) if (x) out.push({ x, src: a, text: x.text.replace(/\.$/, '') }); const bb = rr.burdenBlk; if (bb && !((o.home || a.home) === a.home && F.hasSub(o.home || a.home, o, bb.hostSubYou))) out.push({ x: bb, src: a, text: a.def.name + ': ' + bb.text }); }   // (c5c34c Burden of Proof: off while the host is a Detective the Aura's controller controls)   // T326 (Spectral Grasp); e3e415 (Ironclaw Curse)
     if (side === 'atk') for (const g of this.games) for (const a of g.bf) if (a !== o && a.attachedTo === o && !a.neutered) { const x = RS.rdr(a.def).enchAtk; if (x) out.push({ x, src: a, text: x.text.replace(/\.$/, '') }); }
     return out;
   }

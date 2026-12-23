@@ -62,7 +62,8 @@ const KINDS = [
   [/choose a colou?r of a permanent you control/, () => ({ colours: 'among', among: { zone: 'battlefield' } })],
   [/a colou?r of a card in your graveyard/, () => ({ colours: 'among', among: { zone: 'graveyard' } })],
   [/any (colou?r|type) that an? (basic land|land|gate) (you|an opponent) controls? could produce/, m => ({ colours: 'could_produce', what: m[1].startsWith('type') ? 'type' : 'color', of: m[2] === 'basic land' ? 'basic' : m[2], whose: m[3] === 'you' ? 'you' : 'opp' })],
-  [/any type the sacrificed land could produce/, () => ({ colours: 'could_produce', what: 'type', of: 'sacrificed', whose: 'you' })],   // e2 (Squandered Resources): the land the cost sacrificed (Game#manaEnv)
+  [/any type the sacrificed land could produce/, () => ({ colours: 'could_produce', what: 'type', of: 'sacrificed', whose: 'you' })],
+  [/any type that land could produce/, () => ({ colours: 'could_produce', what: 'type', of: 'untapped', whose: 'opp' })],   // c5c34c (Benthic Explorers): the opponent's land the cost untapped (Game#manaEnv)   // e2 (Squandered Resources): the land the cost sacrificed (Game#manaEnv)
   [/\bthis (?:artifact|permanent)'s last noted type and amount of mana\b/, () => ({ colours: 'noted_all' })],   // e3 (Ice Cauldron): each unit it noted (Game#activate obj.notedUnits)
   [/\bthis (?:artifact|permanent)'s last noted type\b/, () => ({ colours: 'noted' })],   // T76: Jeweled Amulet (Game#activate notes obj.notedMana)
   [/\bany type that (?:land|permanent|creature|artifact token) produced\b/, () => ({ colours: 'type' })],
@@ -132,6 +133,9 @@ function read(e, words) {
   // replacement of this turn's land mana of yours (effects.js add_mana 'land_turn', Game#sources landTypeTurn), no mana added now
   { const lm = /^it produces \{([wubrgc])\} instead of any other type\.?$/.exec(w.trim());
     if (lm && /^if you tap a land you control for mana$/.test(lc(e && e.condition && e.condition.text).trim().replace(/[.,]$/, '')) && /\buntil end of turn, if you tap a land you control for mana, it produces \{[wubrgc]\} instead of any other type\b/.test(lc(words))) { rd.colours = 'land_turn'; rd.unit = lm[1].toUpperCase(); rd.condRead = true; return rd; } }
+  // c5c34c (Harvest Mage: "Until end of turn, if you tap a land for mana, it produces one mana of a color of your choice instead of any
+  // other type and amount."): Deep Water's replacement, one mana of any colour (effects.js add_mana 'land_turn' amount, Game#sources)
+  if (/^if you tap a land for mana, it produces one mana of a colou?r of your choice instead of any other type and amount\.?$/.test(w.trim()) && /\buntil end of turn, if you tap a land for mana, it produces one mana of a colou?r of your choice instead of any other type and amount\b/.test(lc(words))) { rd.colours = 'land_turn'; rd.unit = 'WUBRG'; rd.amount = true; return rd; }
   if (m && (FIXED.test(m) || /^[wubrgc]+$/.test(m)) && !/in any combination/.test(w)) { rd.colours = 'fixed'; rd.once = fixedOnce(e.mana); }
   else {
     let hit = null;

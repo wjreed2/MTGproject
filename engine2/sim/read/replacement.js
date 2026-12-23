@@ -642,6 +642,10 @@ function one(rec, def) {
   if (/^as ~ enters, exile up to x creature cards from your graveyard\. it enters with (?:a|one|two|three) \+1\/\+1 counters? on it for each creature card exiled this way$/.test(t) && effs.length === 2
     && effs[0].op === 'exile' && effs[0].n && effs[0].n.kind === 'x' && effs[1].op === 'put_counter' && RPC.read(effs[1], a, null, 'replacement').form === 'enters_with')
     return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
+  // c5c34c (Sutured Ghoul): "As this creature enters, exile any number of creature cards from your graveyard.": run as it enters (614.1c,
+  // Game#_entered), the cards marked exiled with it (607.2a) for its "total power of the exiled cards" (read/amount.js)
+  if (/^as (?:~|this creature) enters, exile any number of creature cards from your graveyard$/.test(t) && effs.length === 1 && effs[0].op === 'exile' && effs[0].zone_from === 'graveyard' && effs[0].n && /^any number$/i.test(String(effs[0].n.formula || '')))
+    return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
   // T316: "As ~ enters, remove all counters from all permanents. ~ enters with a +1/+1 counter on it for each counter removed
   // this way" (Thief of Blood): the data files the two sentences as two records of the same line; both run as it enters (614.1c,
   // Game#_entered), the removal first, and the count carries to the second (ctx.removedCounters)

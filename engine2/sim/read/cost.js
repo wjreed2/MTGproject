@@ -1216,7 +1216,7 @@ function readIncrease(e, a, def) {
   // T238: an ability tax in the same words is read only as a lock (act_tax, Table#actTax): Tithe Taker's second half
   if (/\babilities\b[^.]*\bmore to activate\b/i.test(at || text) && !locks.some(l => l.kind === 'act_tax')) return { unread: 'ability cost increase: ' + (at || text).slice(0, 160) };
   if (a.kind === 'static' && /^spells your opponents cast cost \{1\} more to cast for each target\.?$/i.test(trim(text || at))) return { scope: 'tgt_each', by: 'game' };   // c5c34c (Hinata): Game#tgtCostRules
-  if (locks.some(l => l.kind === 'act_sac_land')) return { scope: 'tax', by: 'restriction' };   // e3 (Brutal Suppression): Table#actSacLand
+  if (locks.some(l => l.kind === 'act_sac_land' || l.kind === 'spell_sac_swamp' || l.kind === 'act_sac_swamp')) return { scope: 'tax', by: 'restriction' };   // (c5c34c Drought)   // e3 (Brutal Suppression): Table#actSacLand
   if (locks.some(l => l.kind === 'spell_tax' || l.kind === 'act_tax' || l.kind === 'spell_floor')) return { scope: 'tax', by: 'restriction' };   // Thalia, Thorn of Amethyst: Table#spellTax (T238: Suppression Field Table#actTax, Trinisphere Table#spellFloor)
   if (locks.some(l => l.kind === 'attack_tax')) return { scope: 'attack', by: 'restriction' };      // Propaganda: Table#attackTax
   if (locks.some(l => l.kind === 'block_tax')) return { scope: 'block', by: 'restriction' };        // T28 Archangel of Tithes: Table#blockTax
