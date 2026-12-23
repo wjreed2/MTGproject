@@ -181,13 +181,17 @@ row('detectors', () => {
   // detector stays proven on a cost Game#sources still leaves out: Benthic Explorers' "Untap a tapped land an opponent controls" (c5c34c: Jetfire's
   // "Target player adds …" is an activated ability now, not a mana ability); T326: Lion's Eye Diamond's "Discard your hand" is now a source, Game#manaExtra discard_hand;
   // T326: Oasis Ritualist's "Exert this creature" is paid as the mana is used now)
+  // (c5c34c: Benthic Explorers is read now, Game#manaVary untap_opp_land; no real card is left with such a cost, so the sentinel is its
+  // ability with the cost turned to "Untap a tapped artifact an opponent controls", a cost no reader reads)
   const JF = 'Benthic Explorers';
+  const fake = d => Object.assign(Object.create(Object.getPrototypeOf(d)), d, { manaAbilities: d.manaAbilities.map(r => Object.assign({}, r, { a: Object.assign({}, r.a, { cost: Object.assign({}, r.a.cost, { other: 'Untap a tapped artifact an opponent controls' }), text: String(r.a.text).replace('tapped land', 'tapped artifact') }) })) });
   const H = mk({ me: ['Molten Slagheap', 'Dreadship Reef', 'Izzet Signet', 'Gilded Goose', 'Coat of Arms', JF], op: [], op2: [] }, { ai: true, cards });
-  { const u = L.useGaps(H.def(JF)); check("Benthic Explorers: words:add_mana (untap an opponent's land)", u.some(x => x.part === 'words:add_mana' && /extra cost/.test(x.reason)), u); }
+  { const u = L.useGaps(H.def(JF)); check('Benthic Explorers itself: no use gap (read)', !u.length, u); }
+  { const u = L.useGaps(fake(H.def(JF))); check("the artifact-untap variant: words:add_mana (an extra cost no reader reads)", u.some(x => x.part === 'words:add_mana' && /extra cost/.test(x.reason)), u); }
   for (const n of ['Molten Slagheap', 'Dreadship Reef', 'Izzet Signet', 'Gilded Goose', 'Coat of Arms']) { const u = L.useGaps(H.def(n)); check(n + ': no use gap', !u.length, u); }
   const H2 = mk({ me: [JF], op: [], op2: [] }, { ai: true, cards });
-  H2.put('me:' + JF).sick = false; H2.G('me').sources();
-  check("Benthic Explorers: play records the same gap", H2.skips().some(x => /mana ability with an extra cost/.test(x)), H2.skips());
+  { const o = H2.put('me:' + JF); o.sick = false; o.def = fake(o.def); } H2.G('me').sources();
+  check("the artifact-untap variant: play records the same gap", H2.skips().some(x => /mana ability with an extra cost/.test(x)), H2.skips());
   const H3 = mk({ me: ['Molten Slagheap'], op: [], op2: [] }, { ai: true, cards });
   const ms = H3.put('me:Molten Slagheap'); ms.counters = { storage: 2 };
   const src = H3.G('me').sources().filter(x => x.obj === ms);
