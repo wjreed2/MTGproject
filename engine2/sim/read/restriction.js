@@ -154,6 +154,8 @@ const LOCKS = [
   // T238: a land's mana replaced for every player (106.12b, 616): "If a land is tapped for [two or more] mana, it produces {C} / {B} /
   // colorless mana instead of any other type [and amount]" (Damping Sphere, Contamination, Infernal Darkness, Ritual of
   // Subdual): Game#sources, on each way the land is tapped for mana (before any multiplier: the land's controller orders them)
+  // t326 (Reality Twist): "If tapped for mana, Plains produce {R}, Swamps produce {G}, … instead of any other type": each land of those types, everyone's (subMap)
+  [/(?:^|\n)if tapped for mana, ((?:(?:and )?[a-z]+ produce \{[wubrgc]\}(?:, )?)+) instead of any other type\.?(?:$|\n)/i, m => { const subMap = {}; for (const x of m[1].matchAll(/([a-z]+) produce \{([wubrgc])\}/gi)) { const w = x[1].toLowerCase(); subMap[w === 'plains' ? 'plains' : w.replace(/(?:e)?s$/, '').replace(/^swamp$/, 'swamp')] = x[2].toUpperCase(); } return { kind: 'land_mana', min: 1, unit: null, subMap, all: true }; }],
   [/(?:^|\n)if a land is tapped for (two or more )?mana, it produces (\{[wubrgc]\}|colorless mana) instead of any other type( and amount)?\.?(?:$|\n)/i, m => ({ kind: 'land_mana', min: m[1] ? 2 : 1, unit: /colorless/i.test(m[2]) ? 'C' : m[2][1].toUpperCase(), amount: !!m[3], all: true })],
   // c5c34c (Pulse of Llanowar): "If a basic land you control is tapped for mana, it produces mana of a color of your choice instead of
   // any other type.": its controller's basic lands only, one mana of any colour for each it would make (Game#sources land_mana basic)

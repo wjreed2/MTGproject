@@ -34148,5 +34148,26 @@ row("Soul Sculptor: a noncreature spell does not end it", () => {
   H.cast('me:Lightning Bolt', { pool: ['R'], aim: 'player:op', keepTurn: true }); H.settle();
   check('still not a creature', !op.isCreature(sa), op.isCreature(sa));
 });
+// (t326 catalog slice 26759-28499, batch 151)
+console.log("Reality Twist: Plains make {R}, Swamps {G}, Mountains {W}, Forests {B}, for every player");
+row("Reality Twist: my Plains {R}, Forest {B}, Island still {U}; op's Mountain {W}", () => {
+  const H = mk({ me: ['Gray Ogre', 'Reality Twist', 'Plains', 'Forest', 'Island'], op: ['Mountain'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Reality Twist'); const pl = H.put('me:Plains'), fo = H.put('me:Forest'), is = H.put('me:Island'); const mo = H.put('op:Mountain'); H.settle();
+  const u = (h, o) => h.sources().filter(x => x.obj === o).map(x => x.units.join(''));
+  check('Plains {R}', u(g, pl).length > 0 && u(g, pl).every(x => x === 'R'), u(g, pl));
+  check('Forest {B}', u(g, fo).length > 0 && u(g, fo).every(x => x === 'B'), u(g, fo));
+  check('Island {U}', u(g, is).length > 0 && u(g, is).every(x => x === 'U'), u(g, is));
+  check("op's Mountain {W}", u(op, mo).length > 0 && u(op, mo).every(x => x === 'W'), u(op, mo));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Galvanizing Tenor: menace; battlefront: attacking, goad up to X target creatures, X = opponents attacked this turn");
+row("Galvanizing Tenor attacks op: goads one of op2's creatures (X = 1)", () => {
+  const H = mk({ me: ['Gray Ogre', 'Galvanizing Tenor'], op: [], op2: ['Hill Giant', 'Craw Wurm'] }, { ai: true, cards });
+  const g = H.G('me'), op2 = H.G('op2'); const gt = H.put('me:Galvanizing Tenor'); gt.sick = false; const hg = H.put('op2:Hill Giant'), cw = H.put('op2:Craw Wurm'); H.settle();
+  H.turn('me', { attack: [['me:Galvanizing Tenor', 'op']] });
+  const n = [hg, cw].filter(o => o.goad).length;
+  check('exactly one goaded', n === 1, [n, H.log(/Tenor|goad/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -96,6 +96,8 @@ function lineUnread(def, word, line) {
   if (word === 'radiance') return require('./radiance').unread(def);   // POOLA
   // POOLA battlefront: the amount is read (filter.js quantity: Game#attackedByTurn); a target COUNT of X ("up to X target
   // creatures, where X is …", Martok: a filter gap in play) and a mana ability's amount (The Beacon of Kahless) are not
+  // (t326 Galvanizing Tenor: "goad up to X target creatures, where X is the number of opponents you attacked this turn" is read/goad.js's, read)
+  if (word === 'battlefront' && /\bgoad up to x target creatures, where x is the number of opponents you attacked this turn\.?$/i.test(line)) return null;
   if (word === 'battlefront' && (/\bup to x target\b/i.test(line) || /:\s*(?:choose a colou?r\. )?add\b/i.test(line))) return 'battlefront: ' + line.slice(0, 80);
   if (word === 'seek') return lineUnread(def, 'seek out', line);
   if (word === 'jump') {

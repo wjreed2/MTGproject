@@ -14444,7 +14444,7 @@ const OPS = {
     const whoseOk = (o, who) => rd.whose === 'opp' ? (o.home || g) !== g : rd.whose === 'that_player' || rd.whose === 'defending' ? !!who && o.home === who : rd.whose === 'target_player' ? !!who && (o.home || g) === who : true;
     let hit = [];
     if (rd.form === 'target' || rd.form === 'per_opp') {
-      const n = rd.n === 'x' ? Math.max(0, ctx.x || 0) : rd.n || 1;
+      const n = rd.n === 'x' ? Math.max(0, ctx.x || 0) : rd.n === 'opps_attacked' ? (g.table ? g.livingOpps() : []).filter(p => p.game && p.game.attackedByTurn && p.game.attackedByTurn[g.seat] === g.turnSeq).length : rd.n || 1;   // (t326 Galvanizing Tenor: the opponents attacked this turn)
       const who = rd.whose === 'that_player' ? thatP() : rd.whose === 'defending' ? dfd() : null;
       const pickFrom = (c, k) => {
         if (!c.length || !k) return [];
