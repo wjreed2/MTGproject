@@ -71,6 +71,10 @@ function readWords(s, xOk) {
   // stays (goad.whileCtr), and bound to you (o.duty: Game#lockAttackWhy, Table#noBlockYours) for as long
   if ((m = /^for as long as that creature has an? ([a-z]+) counter on it, it is goaded, can'?t attack you or a permanent you control, and can'?t block creatures you control$/.exec(s))) return { form: 'it', whose: 'any', may: false, forever: false, whileCtr: m[1], duty: true, condRead: true };
   if (/^(?:if you do, )?it'?s goaded for as long as they control it$/.test(s)) return { form: 'it', whose: 'any', forever: false, whileCtl: true, condRead: true };
+  // c5c34c (Kang, Suspicious Captain): "When ~ enters, choose target creature an opponent controls. ~ and that creature are goaded for as
+  // long as you control ~.": the target and this creature, while this creature stays on the battlefield under your control
+  // (effects.js goad alsoSelf / whileYouSrc: goad.aura + goad.auraCtl)
+  if (/^~ and that creature are goaded for as long as you control ~$/.test(s)) return { form: 'target', whose: 'opp', n: 1, upTo: false, may: false, forever: false, alsoSelf: true, whileYouSrc: true, condRead: true };
   if ((m = /^for each opponent, goad (up to one )?target creature that (?:player|opponent) controls$/.exec(s))) return { form: 'per_opp', whose: 'that_player', upTo: !!m[1], n: 1, may, forever };
   if ((m = /^goad (?:(up to) (one|two|three|four|five|x|\d+) )?target creatures?(?: (.+))?$/.exec(s))) {
     const whose = whoseOf(m[3] || ''); if (!whose || whose === 'target_player') return null;

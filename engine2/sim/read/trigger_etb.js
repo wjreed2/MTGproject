@@ -93,6 +93,7 @@ function readFilter(s0) {
     else if ((m = /\s+with base power and toughness (\d+)\/(\d+)$/.exec(s))) out.adj.basePT = [+m[1], +m[2]];
     else if ((m = /\s+with base power (\d+)$/.exec(s))) out.adj.basePower = +m[1];
     else if ((m = /\s+of the chosen type$/.exec(s))) out.adj.chosenType = true;
+    else if ((m = /\s+other than an? basic land$/.exec(s))) out.adj.notBasicLand = true;   // c5c34c (Eye of Singularity)
     else if ((m = /\s+named ([^,]+)$/.exec(s))) out.adj.named = m[1];
     else if ((m = /\s+with ([a-z ]+?)$/.exec(s)) && m[1].split(/ or | and /).every(k => KWS.has(k))) out.adj.kws = m[1].split(/ or | and /);
     else if ((m = /\s+with ([a-z ]+(?:, [a-z ]+)+)$/.exec(s)) && m[1].split(/,? (?:or|and) |, /).every(k => KWS.has(k))) out.adj.kws = m[1].split(/,? (?:or|and) |, /);   // T326 (Path of Mettle): "with first strike, double strike, vigilance, or haste": any of them
@@ -264,6 +265,9 @@ function read(rec, def) {
   // e2 (Urborg Lhurgoyf): "As this creature enters, mill three cards for each time it was kicked." — done as it enters (614.12,
   // Game#_enter runs it with the entering counters), never a trigger
   else if (/^as (?:this [a-z]+|~) enters, mill (?:a|one|two|three|four|five|\d+) cards?(?: for each time it was kicked)?\.?$/i.test(String(rec.a.text || '').trim()) && (rec.a.effects || []).length === 1 && rec.a.effects[0] && rec.a.effects[0].op === 'mill' && !tr.condition) rd = { asEnters: 'run', self: true, n: 1, adj: {} };
+  // c5 (Monstrous War-Leech): "As this creature enters, if it was kicked, mill four cards.": the same, only when it was kicked
+  // (obj.kicked, 702.33d); Game#_enter checks rd.kicked
+  else if (/^as (?:this [a-z]+|~) enters, if it was kicked, mill (?:a|one|two|three|four|five|\d+) cards?\.?$/i.test(String(rec.a.text || '').trim()) && (rec.a.effects || []).length === 1 && rec.a.effects[0] && rec.a.effects[0].op === 'mill' && tr.condition && /^if it was kicked$/i.test(String(tr.condition.text || '').trim())) rd = { asEnters: 'run', kicked: true, self: true, n: 1, adj: {} };
   // c5 (Tyrannical Pitlord): "As this creature enters, choose another creature you control." with the card's next line "The chosen
   // creature gets +3/+3 and has flying." glued on, filed as an enters trigger: the choice is Game#_entered's (read/choose.js
   // enterChoices own_creature, obj.chosenPerm, 614.12) and the line a static on that creature while both stay (Game#_entered
@@ -339,6 +343,7 @@ function objFits1(G, rd, o, src, F) {
   if (a.legendary != null && sup.has('legendary') !== a.legendary) return false;
   if (a.snow && !sup.has('snow')) return false;
   if (a.basic != null && sup.has('basic') !== a.basic) return false;
+  if (a.notBasicLand && sup.has('basic') && d.types && d.types.has('land')) return false;   // c5c34c (Eye of Singularity)
   if (a.historic && !(sup.has('legendary') || d.types.has('artifact') || (d.subLc || []).includes('saga'))) return false;
   if (a.outlaw && !['assassin', 'mercenary', 'pirate', 'rogue', 'warlock'].some(isSub)) return false;
   if (a.faceDown && !o.faceDown) return false;

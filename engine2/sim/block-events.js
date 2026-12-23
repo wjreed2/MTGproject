@@ -106,6 +106,7 @@ function readSpec(rec, def) {
   let h = DE.headOf(text.replace(/\battacks, blocks, or becomes the target of a spell\b/i, 'attacks or blocks or becomes the target of a spell'));
   if (!h) return null;
   h = h.replace(/\bthis (vehicle|token)\b/g, 'this creature');
+  h = h.replace(/^(this creature blocks or becomes blocked by a creature) this combat$/, '$1');   // (trip3 Goblin Flotilla's grant: held for that combat, read/grant_ability.js)
   // T326: "Whenever a creature blocks this creature, that creature gets -1/-1" (Extraction Integrant's grant): the same event as
   // "this creature becomes blocked by a creature" (509.3d: once for each creature blocking it), its "that creature" the blocker
   if (ev === 'becomes_blocked') h = h.replace(/^(?:a|an) creature blocks this creature\b/, 'this creature becomes blocked by a creature');
@@ -127,7 +128,10 @@ function readSpec(rec, def) {
   if (!subj || subj.player) return null;
   const verb = m[2], rest = (m[3] || '').trim();
   const out = { head: h, subj, block: null, blocked: null };
-  if (/^attacks? or block/.test(verb)) { if (rest) return null; out.block = { per: 'once' }; return ev === 'block' ? out : null; }
+  if (/^attacks? or block/.test(verb)) {
+    // c5c34c (Burning Sun Cavalry): "attacks or blocks while you control a Dinosaur": an intervening condition (read/branch.js), checked as it triggers
+    let wc = null; if (rest) { const w = /^while (.+)$/.exec(rest); if (!w || !require('./read/branch').isRead({ text: 'if ' + w[1] })) return null; wc = 'if ' + w[1]; }
+    out.block = { per: 'once' }; if (wc) out.whileCond = wc; return ev === 'block' ? out : null; }
   if (verb === 'blocks' || verb === 'block') { const r = readOther(rest); if (!r) return null; out.block = r; }
   else if (verb === 'becomes blocked' || verb === 'become blocked') {
     if (verb === 'become blocked' && !subj.plural) return null;
@@ -169,6 +173,7 @@ function condRead(rec) {
 function instances(g, src, rec, info) {
   const sp = spec(rec, src.def);
   if (!sp) return [];
+  if (sp.whileCond) { if (!F) F = require('./filter'); if (F.condition(g, { text: sp.whileCond }, { src }) !== true) return []; }   // (c5c34c Burning Sun Cavalry)
   const out = [];
   for (const side of ['block', 'blocked']) {
     const r = sp[side];
@@ -227,6 +232,7 @@ function synth(g, src, rec) {
 const VERIFIED = new Set([
   // c5c34c: flanking on a blocker (it dies as a 1/1), its regeneration replacement, and the opponents-only {2}: scripts/sim-part-c5-test.js
   'Knight of the Holy Nimbus',
+  'Zhalfirin Crusader',   // c5c34c: flanking on a 2/1 blocker (it dies as a 1/0): scripts/sim-part-c5-test.js
   'Wall of Frost', 'Jareth, Leonine Titan', 'Ichorclaw Myr', 'Engulfing Slagwurm', 'Infiltration Lens', 'Grazilaxx, Illithid Scholar',
   'Goblin Cadets', 'Gorgon Recluse', 'Elder Gargaroth', 'Liberty Prime, Recharged', 'Wand of Orcus', "Smuggler's Copter", 'Tide of War',
   'Mana-Charged Dragon',
@@ -252,6 +258,8 @@ const VERIFIED = new Set([
   'Brothers Yamazaki',
   // c5c34c: Bushido 1 when it blocks (scripts/sim-part-c5-test.js, Takeno's Cavalry rows)
   "Takeno's Cavalry",
+  // c5c34c: Bushido 1 when it blocks and when it becomes blocked (scripts/sim-part-c5-test.js, Sokenzan Renegade row)
+  'Sokenzan Renegade',
 ]);
 
 /** T126: the missing block half of "whenever ~ attacks or blocks" (Sapphire Dragon: the data holds only the attack trigger). A copy

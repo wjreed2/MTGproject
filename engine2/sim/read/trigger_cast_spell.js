@@ -95,6 +95,8 @@ function readSpellWords(s0) {
     // T223 (Mizzix of the Izmagnus): "with mana value greater than the number of experience counters you have": the caster's counters
     else if ((m = /\s+with mana value greater than the number of ([a-z]+) counters you have$/.exec(s))) out.adj.mvGtPctr = m[1];
     else if ((m = /\s+(?:with|that has) the same name as a card in (?:their|your|that player'?s) graveyard$/.exec(s))) out.adj.nameInGy = true;   // (T326 batch 11: "that has", Pyromancer Ascension)
+    // c5c34c (Circle of Confinement): "with the same name as a card exiled with this enchantment": the source's exile (exiledWith / exileUntil) as it is cast
+    else if ((m = /\s+with the same name as a card exiled with (?:this [a-z]+|~)$/.exec(s))) out.adj.nameExiledSrc = true;
     else if ((m = /\s+with a mana cost that contains \{x\}$/.exec(s))) out.adj.xCost = true;
     else if ((m = /\s+(?:with|that has) ([a-z]+)$/.exec(s)) && SPELL_KWS.has(m[1])) (out.adj.kws = out.adj.kws || []).push(m[1]);
     else if ((m = /\s+that has an adventure$/.exec(s))) out.adj.hasAdventure = true;   // T148: a card with an Adventure (715.1; Edgewall Innkeeper)
@@ -287,6 +289,9 @@ function readHead(text, def) {
   // T326 (Vazi, Keen Negotiator): "whenever an opponent casts a spell or activates an ability": one record (the data's cast_spell); the
   // activation half is heard from an opponent's activates_ability event (Game#_emit rd.oppAct)
   if ((x = /^(whenever an opponent casts a spell) or activates an ability$/.exec(head))) { rd.oppAct = true; head = x[1]; }
+  // e3e415 (Kai Winn, Faithless Leader): "… casts a spell with the chosen name or activates an ability of a source with the chosen name":
+  // the activation half is the data's activates_ability record of the same words (read/trigger_activates_ability.js)
+  if ((x = /^(whenever an opponent casts a spell with the chosen name) or activates an ability of a source with the chosen name$/.exec(head))) { rd.pair = 'activates_ability'; head = x[1]; }
   // c5c34c (Urianger Augurelt "whenever you play a land from exile or cast a spell from exile"): both halves are Game's
   // play_from_exile (a land played from exile, a spell cast from exile), one record
   if (/^whenever you play a land from exile or cast a spell from exile$/.test(head)) return { alias: 'play_from_exile', adj: {} };
@@ -304,6 +309,8 @@ function readHead(text, def) {
   if (/^whenever a player plays a card exiled with ~$/.test(head)) { Object.assign(rd, { xwSrc: true, playCard: true }); return rd; }
   if (/^when(?:ever)? you play a card$/.test(head)) {   // (t326 Juju Bubble: "When you play a card")
     const f = readSpellWords('a spell'); if (f.unread) return { unread: head }; Object.assign(rd, { who: 'you', alts: f.alts }); Object.assign(rd.adj, f.adj); return rd; }
+  // c5c34c (Voltaic Visionary): "When you play a card exiled with this creature": the same, its controller only
+  if (/^when(?:ever)? you play a card exiled with (?:~|this creature)$/.test(head)) { Object.assign(rd, { xwSrc: true, playCard: true, who: 'you' }); return rd; }
   if (/^whenever you play a card with two or more card types$/.test(head)) { const f = readSpellWords('a spell'); if (f.unread) return { unread: head }; Object.assign(rd, { who: 'you', alts: f.alts, playCard: true, minTypes: 2 }); Object.assign(rd.adj, f.adj); return rd; }
   if (/^whenever you roll one or more dice$/.test(head)) return { alias: 'die_roll', adj: {} };
   // "Whenever you expend 4": as you spend your fourth total mana to cast spells during a turn (Game#cast evt.expend)
@@ -497,6 +504,7 @@ function adjFits(a, o, src, G) {
   if (a.mvGtPctr && !(G && mv > ((G.you.pcounters && G.you.pcounters[a.mvGtPctr]) || 0))) return false;   // T223 (Mizzix)
   if (a.mvSrcCtr != null && !(src && src.zone === 'battlefield' && mv === ((src.counters && src.counters[a.mvSrcCtr]) || 0))) return false;   // T223
   if (a.nameInGy && !(G && G.you.graveyard.some(x => x.def.name === d.name || (x.def.frontName && x.def.frontName === (d.frontName || d.name))))) return false;   // T223
+  if (a.nameExiledSrc && !(src && G && (G.table ? G.table.games : [G]).some(h => h.you.exile.some(y => (y.exiledWith === src || (src.exileUntil || []).some(u => (u.o || u) === y)) && y.def.name === d.name)))) return false;   // c5c34c (Circle of Confinement)
   if (a.kws && !a.kws.some(k => d.keywords && d.keywords.has(k))) return false;
   if (a.chosenColour && !(src && src.chosenColor && cols.includes(String(src.chosenColor)[0] === 'b' && /blue/i.test(src.chosenColor) ? 'U' : (COLOURS[lc(src.chosenColor)] || src.chosenColor)))) return false;
   if (a.chosenType && !(src && src.chosenType && subs.includes(lc(src.chosenType)))) return false;

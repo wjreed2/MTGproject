@@ -645,10 +645,9 @@
   },
   {
    "card": "Temporal Firestorm",
-   "variation": "unread: a tail",
+   "variation": "c5c34c: up to X chosen, X the times it was kicked; play row in sim-part-c5-test.js",
    "text": "",
-   "steps": [],
-   "unreadOk": true
+   "steps": []
   }
  ]
 }

@@ -290,7 +290,8 @@ console.log('D8: who chooses, and whose (who_chooses)');
     check('RF3d: "whenever you attack a player ... that player controls" (the attacked player, evt.opp) is not who_chooses (Seifer)', !codes(sf('attack', SF), SF).split(',').includes('who_chooses'), codes(sf('attack', SF), SF));
     const SA = 'Whenever this creature attacks, goad target creature that player controls.';
     check('…an attack trigger that names no attacked player still is', codes(sf('attack', SA), SA).split(',').includes('who_chooses')); }
-  { const WK = 'Whenever one or more creatures you control that entered this turn attack a player, target creature that player controls can\'t block this turn.';
+  // (c5c34c: "that entered this turn" is read now, Pick Up the Pace: a subject read/trigger_attack.js still leaves unread)
+  { const WK = 'Whenever one or more creatures you control that entered from a graveyard this turn attack a player, target creature that player controls can\'t block this turn.';
     const wk = [ab(WK, [{ op: 'restriction', target: { who: 'any', object: { types: ['creature'], text: 'that player controls' }, n_targets: 1 } }], 'triggered', { trigger: { event: 'attack', subject: { types: ['creature'], controller: 'you' } } })];
     check('RF3d: an attack trigger read/trigger_attack.js leaves unread is trigger_unread (it never triggers in play)', codes(wk, WK).split(',').includes('trigger_unread'), codes(wk, WK));
     const SF2 = 'Whenever you attack a player, goad target creature that player controls.';

@@ -91,6 +91,7 @@ function protHits(g, w, from, fc, obj) {
   if (/^the colou?rs of permanents you control$/.test(w)) return !!obj && ctl(obj).bf.some(o => colourNow(o).some(c => fc.includes(c)));
   { const m = /^(odd|even) mana values$/.exec(w); if (m) return ((from.def.mv || 0) % 2 === 1) === (m[1] === 'odd'); }
   if (/^each mana value other than the chosen number$/.test(w)) return !!obj && obj.chosenNumber != null && (from.def.mv || 0) !== obj.chosenNumber;   // T326 (Haktos the Unscarred)
+  if (/^each mana value of the chosen quality$/.test(w)) return !!obj && !!obj.chosenParity && ((from.def.mv || 0) % 2 === 1) === (obj.chosenParity === 'odd');   // c5c34c (Lavabrink Venturer: zero is even)
   if (/^each mana value among artifacts you control$/.test(w)) return !!obj && ctl(obj).bf.some(o => o.def.types.has('artifact') && (o.def.mv || 0) === (from.def.mv || 0));
   // P52: "from legendary creatures" (Tsabo Tavoc), "from God creatures" (Sigrid): a creature with that supertype / subtype
   if (/^legendary creatures$/.test(w)) return !!from.def.isCreature && !!(from.def.supertypes && from.def.supertypes.has('legendary'));
@@ -129,6 +130,7 @@ function protTexts(g, obj, opts) {
   for (const a of g.bf) if (a.attachedTo === obj && !(keepersOut && keeps(a))) for (const line of String(a.def.text || '').split('\n')) if (/^(equipped|enchanted) creature/i.test(line)) texts.push(a.chosenColor ? line.replace(/the chosen colou?r/i, COLOUR_NAME[a.chosenColor]) : line);
   const h = obj.home || g;
   if (obj.zone === 'battlefield' && h.chars) { const ch = h.chars(obj); for (let i = 0; i < (ch.prot || []).length; i++) if (!(keepersOut && ch.protSrc && ch.protSrc[i] && keeps(ch.protSrc[i]))) texts.push('protection ' + ch.prot[i]); }   // granted (static or until end of turn)
+  if (obj.zone === 'battlefield' && h.chars) { const nf = h.chars(obj).noProtFrom; if (nf && nf.length) return texts.filter(t => !nf.some(c => new RegExp('\\bprotection from ' + c + '\\s*\\.?$', 'i').test(String(t).trim()))); }   // c5 (Cephalid Snitch): loses protection from one colour (Game#chars noProtFrom)
   return texts;
 }
 // The table-wide rules a permanent's printed words set are read once by engine2/sim/read/restriction.js (def.rdr.locks).
@@ -172,6 +174,11 @@ function taxFits(l, obj) {
   const cs = d.colors || [];
   return l.groups.some(gr => (!gr.colors.length || gr.colors.some(c => cs.includes(c))) && (!gr.types.length || gr.types.some(t => (t.startsWith('non') ? !d.types.has(t.slice(3)) : d.types.has(t)))));
 }
+// c5c34c ("bands with other creatures named Wolves of the Hunt", 702.22c): these creatures all bear the name one of them bands with
+// (the keyword 'bands with other named:<name>', cards.js token def)
+function bandNamed(ks) { for (const k of ks || []) if (String(k).startsWith('bands with other named:')) return String(k).slice(23); return null; }
+function namedBand(h, xs) { return xs.length > 1 && xs.some(a => { const n = bandNamed(h.chars(a).keywords); return !!n && xs.every(b => String(b.def.name).toLowerCase() === n); }); }
+
 class Table {
   /** seats: [{ deck, pilot, name }] in turn order. opts: { rng, maxTurns, trace }. */
   constructor(seats, opts) {
@@ -396,6 +403,11 @@ class Table {
     // An AI seat's own decision (pilot.payUnless: what it loses against the mana's best other use); else the silent policy.
     // trip3 (Thrull Wizard, read/counter_spell.js rd.unless.orPip): "{B} or {3}": the one coloured mana when it can be paid, else the generic
     const pipPlan = info && info.orPip ? planPayment({ generic: 0, pips: [info.orPip] }, og.you.pool, og.sourcesFor(null)) : null, nOwe = pipPlan ? 1 : n, says = pipPlan ? info.orPip : String(n);
+    // c5c34c (Ayesha Tanaka, read/counter_spell.js rd.unless.pip): "unless … pays {W}": that one coloured mana, or nothing paid
+    if (info && info.pip) { const pp = planPayment({ generic: 0, pips: [info.pip] }, og.you.pool, og.sourcesFor(null)); if (!pp) { viewer.note(`    ${og.name} cannot pay {${info.pip}}`); return false; }
+      const ok = og.pilot.payUnless ? og.pilot.payUnless(og, 1, Object.assign({ who: 'opp' }, info)) : undefined; const yes1 = ok !== undefined ? ok : this.policy.payTax(fake, state, 1, info);
+      if (!yes1) { viewer.note(`    ${og.name} does not pay {${info.pip}}`); return false; }
+      og.pay(pp); og.you.pool = pp.poolAfter; viewer.note(`    ${og.name} pays {${info.pip}}`); return true; }
     if (info && info.pipOnly && !pipPlan) { viewer.note(`    ${og.name} cannot pay {${info.orPip}}`); return false; }   // e3e415 (Quenchable Fire): the pip only, never generic
     const mine = og.pilot.payUnless ? og.pilot.payUnless(og, nOwe, Object.assign({ who: 'opp' }, info || {})) : undefined;
     const yes = mine !== undefined ? mine : this.policy.payTax(fake, state, nOwe, info || {});
@@ -633,6 +645,7 @@ class Table {
       if (b.notFromHand && obj.zone === 'hand') continue;   // T326: Avatar's Wrath
       if (b.hand && obj.zone !== 'hand') continue;   // T326: Memory Vessel (from their hand only)
       if (b.name && d.name !== b.name) continue;   // T326: Reflector Mage (that name only)
+      if (b.obj && obj !== b.obj) continue;   // c5c34c (Firestorm Phoenix): that card only
       if (b.mv != null && (d.mv || 0) !== b.mv) continue;   // T326: Living Breakthrough (that mana value only)
       if (b.cap != null) { if (g.castsThisTurn() >= b.cap) return `${b.src || 'a spell'}: you can't cast more spells this turn`; continue; }   // T215 (Irencrag Feat)
       if (!b.types || !b.types.length || b.types.some(t => (t.startsWith('non') ? !d.types.has(t.slice(3)) : d.types.has(t)))) return `${b.src || 'a spell'}: you can't cast ${b.types && b.types.length ? b.types.join(' or ') + ' ' : ''}spells ${b.turn ? 'this turn' : 'now'}`;
@@ -653,7 +666,7 @@ class Table {
     const h = obj.home || g, is = t => (t === 'creature' ? h.isCreature(obj) : t === 'land' ? obj.def.isLand : obj.def.types.has(t));
     for (const { l, s, o } of ls) {
       if (l.kind === 'no_loyalty' && a && obj.def.loyaltyAbilities && obj.def.loyaltyAbilities.some(r => r.a === a)) return `${o.def.name}: ${l.words}`;   // T32 (The Immortal Sun)
-      if (l.kind === 'no_activate' && l.types.some(is)) return `${o.def.name}: activated abilities of ${l.types.map(t => t + 's').join(' and ')}${l.all ? '' : ' your opponents control'} can't be activated`;
+      if (l.kind === 'no_activate' && l.types.some(is) && (!l.kw || h.chars(obj).keywords.has(l.kw)) && (!l.tapCost || !!(a && a.cost && a.cost.tap))) return `${o.def.name}: activated abilities of ${l.types.map(t => t + 's').join(' and ')}${l.all ? '' : ' your opponents control'} can't be activated`;
       if (l.kind === 'no_activate_named' && o.chosenName && obj.def.name === o.chosenName && !(l.nonmana && (!a || a.kind === 'mana'))) return `${o.def.name}: activated abilities of sources named ${o.chosenName} can't be activated${l.nonmana ? ' unless they are mana abilities' : ''}`;   // P48
       if (l.kind === 'no_act_nonmana' && a && !require('./cards').isManaAbility(a) && !(l.loyaltyOk && obj.def.loyaltyAbilities && obj.def.loyaltyAbilities.some(r => r.a === a))) return `${o.def.name}: ${g.name} can't activate abilities that aren't mana abilities${l.loyaltyOk ? ' or loyalty abilities' : ''}`;   // T326 (Overwhelming Splendor)
       if (l.kind === 'own_turn' && l.acts && this.active && this.active !== g) return `${o.def.name}: you can activate abilities only during your own turn`;   // T150 (City of Solitude; mana abilities too, 605.1a)
@@ -849,7 +862,7 @@ class Table {
   payBlockSelfTax(dg, ag, plan) {
     const vsPow = b => { const ps = plan.filter(p => p[1].includes(b)).map(p => { const h = p[0].home || ag; return h.isCreature(p[0]) ? h.chars(p[0]).power : 0; }); return ps.length ? Math.max(...ps) : null; };   // (t326 Hipparion)
     const all = [...new Set([].concat(...plan.map(p => p[1])))].filter(b => RS.selfTaxOf(b.def, 'blk', b, vsPow(b)) + this.hostTaxOf(b, 'blk') > 0);
-    if (!all.length) return plan;
+    if (!all.length && !plan.some(p => p[1].some(b => b.def.selfAtkSac && b.def.selfAtkSac.blk))) return plan;
     const drop = new Set();
     for (const b of all) {
       const n = RS.selfTaxOf(b.def, 'blk', b, vsPow(b)) + this.hostTaxOf(b, 'blk'), pp = planPayment({ generic: n, pips: [] }, dg.you.pool, dg.sourcesFor(null).filter(x => x.obj !== b));
@@ -858,6 +871,16 @@ class Table {
       dg.pay(pp); dg.dirty(); dg.note(`  pay {${n}} to block with ${b.def.name} (its own rule)`);
     }
     let out = plan.map(([a, bl]) => [a, bl.filter(b => !drop.has(b))]).filter(([a, bl]) => bl.length && !this.blockSetWhy(ag, a, bl));
+    // e3e415 (Hollow Warrior, cards.js def.selfAtkSac blk): "can't block unless you tap an untapped creature you control not declared as a
+    // blocking creature": each such blocker taps one of the defending player's other untapped creatures that is not blocking, or does not block
+    { const bls = new Set([].concat(...out.map(p => p[1]))), tapDrop = new Set();
+      for (const b of bls) { const sa = !b.neutered && b.def.selfAtkSac; if (!sa || !sa.blk || sa.act !== 'tap') continue;
+        const ls = dg.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || dg) === dg && o !== b && !o.tapped && dg.isCreature(o) && !bls.has(o));
+        const pay = ls.length && (!dg.isHuman || !dg.pilot.chooseMay || dg.pilot.chooseMay(dg, `tap an untapped creature for ${b.def.name} to block`, b) !== false);
+        if (!pay) { tapDrop.add(b); dg.note(`  ${b.def.name} does not block: no creature tapped (its own rule)`); continue; }
+        const pk = ls.slice().sort((x, y) => (dg.chars(x).power || 0) - (dg.chars(y).power || 0))[0];
+        pk.tapped = true; dg.tappedNow(pk); dg.note(`  tap ${pk.def.name} for ${b.def.name} to block`); }
+      if (tapDrop.size) out = out.map(([a, bl]) => [a, bl.filter(b => !tapDrop.has(b))]).filter(([a, bl]) => bl.length && !this.blockSetWhy(ag, a, bl)); }
     for (let guard = 0; guard < 20; guard++) {
       const x = this.blockAllBad(dg, ag, [...new Set([].concat(...out.map(p => p[1])))]); if (!x) break;
       out = out.map(([a, bl]) => [a, bl.filter(b => b !== x.b)]).filter(([a, bl]) => bl.length && !this.blockSetWhy(ag, a, bl));
@@ -868,6 +891,7 @@ class Table {
    *  (`what` 'atk') or block ('blk') with it, 0 for none. */
   hostTaxOf(a, what) {
     let n = 0;
+    for (const m of (a && a.mods) || []) if (m && m.grantTax) { const per = m.grantTax.per; let k = 0; for (const s of this.games) if (!s.eliminated) k += s.bf.filter(o => !o.phasedOut && F.hasSub(o.home || s, o, per)).length; n += m.grantTax.n * k; }   // c5c34c (Whipgrass Entangler: effects.js grant_ability 'tax_eot', attack and block alike)
     for (const s of this.games) if (!s.eliminated) for (const o of s.bf) if (o.attachedTo === a && !o.neutered && !o.phasedOut)
       for (const ab of (o.def.abilities || [])) if (ab && ab.kind === 'static') for (const e of ab.effects || []) if (e && e.op === 'restriction') { const rd = RS.of(e, ab, 'static'); if (rd && rd.form === 'host_tax' && rd.hostTax[what]) n += rd.hostTax.perHand ? rd.hostTax.n * s.you.hand.length : rd.hostTax.n; }
     return n;
@@ -974,12 +998,13 @@ class Table {
     { const kept = [];
       for (const a of attackers) { const sa = !a.neutered && a.def.selfAtkSac; if (!sa) { kept.push(a); continue; }
         // (e3e415 Floodtide Serpent: sa.act 'return', sa.type: a permanent of that card type, returned to its owner's hand)
-        const ls = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && o !== a && (sa.sub === 'land' ? g.isLandObj(o) : sa.type ? (sa.sub === 'creature' ? g.isCreature(o) : o.def.types.has(sa.sub)) : F.hasSub(g, o, sa.sub)));
-        const verb = sa.act === 'return' ? 'return' : 'sacrifice';
+        const ls = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && o !== a && (sa.sub === 'land' ? g.isLandObj(o) : sa.type ? (sa.sub === 'creature' ? g.isCreature(o) : o.def.types.has(sa.sub)) : F.hasSub(g, o, sa.sub)) && (sa.act !== 'tap' || (!o.tapped && !attackers.includes(o))));
+        // (e3e415 Hollow Warrior: sa.act 'tap', an untapped creature of yours that is not attacking)
+        const verb = sa.act === 'return' ? 'return' : sa.act === 'tap' ? 'tap' : 'sacrifice';
         const pay = ls.length >= sa.n && (!g.isHuman || !g.pilot.chooseMay || g.pilot.chooseMay(g, `${verb} ${sa.n} ${sa.sub}s for ${a.def.name} to attack`, a) !== false);
-        if (!pay) { g.note(`  ${a.def.name} does not attack: ${sa.n} ${sa.sub}s not ${verb === 'return' ? 'returned' : 'sacrificed'}`); if (g.attackPlan) g.attackPlan.delete(a); if (g.walkerPlan) g.walkerPlan.delete(a); continue; }
+        if (!pay) { g.note(`  ${a.def.name} does not attack: ${sa.n} ${sa.sub}s not ${verb === 'return' ? 'returned' : verb === 'tap' ? 'tapped' : 'sacrificed'}`); if (g.attackPlan) g.attackPlan.delete(a); if (g.walkerPlan) g.walkerPlan.delete(a); continue; }
         const picks = (g.pilot.chooseSacrifice(g, ls, sa.n, a) || []).filter(o => ls.includes(o)).slice(0, sa.n); for (const o of ls) { if (picks.length >= sa.n) break; if (!picks.includes(o)) picks.push(o); }
-        g.note(`  ${verb} ${picks.map(o => o.def.name).join(', ')} for ${a.def.name} to attack`); for (const o of picks) { if (verb === 'return') g.move(o, 'hand'); else g.sacrifice(o); }
+        g.note(`  ${verb} ${picks.map(o => o.def.name).join(', ')} for ${a.def.name} to attack`); for (const o of picks) { if (verb === 'return') g.move(o, 'hand'); else if (verb === 'tap') { o.tapped = true; g.tappedNow(o); } else g.sacrifice(o); }
         kept.push(a); }
       attackers = kept; }
     const sacLs = this.locksOn(g).filter(x => x.l.kind === 'attack_sac');
@@ -1417,7 +1442,7 @@ class Table {
     // trip3 (banding, 702.22k): blocking a creature with banding, its damage is divided by the attacking player (bandSplit: as few
     // of theirs die as can be)
     const ag = this.games.find(h => h.bf.includes(atts[0]));
-    const legBand = ag && atts.length > 1 && atts.every(a => a.def.supertypes && a.def.supertypes.has('legendary')) && atts.some(a => ag.chars(a).keywords.has('bands with other legendary'));   // (e3: bands with other legendary creatures)
+    const legBand = ag && atts.length > 1 && ((atts.every(a => a.def.supertypes && a.def.supertypes.has('legendary')) && atts.some(a => ag.chars(a).keywords.has('bands with other legendary'))) || namedBand(ag, atts));   // (c5c34c namedBand: Wolves of the Hunt)   // (e3: bands with other legendary creatures)
     if (ag && (legBand || atts.some(a => ag.chars(a).keywords.has('banding')))) {
       const parts = bandSplit(ag, atts, power, true);
       const map = new Map(atts.map((a, i) => [a, parts[i]]));
@@ -1485,7 +1510,8 @@ class Table {
       const d = c.defCtl;
       const fits = p => (!d.type || (d.type === 'creature' ? vg.isCreature(p) : p.def.types.has(d.type))) && (!d.untapped || !p.tapped) && (!d.snow || (p.def.supertypes && p.def.supertypes.has('snow')))
         && (!d.sub || F.hasSub(vg, p, d.sub)) && (!d.colour || (p.def.colors || []).includes(d.colour)) && (!d.kw || vg.hasKw(p, d.kw))
-        && (!d.power || (d.power[0] === '>=' ? vg.chars(p).power >= d.power[1] : vg.chars(p).power <= d.power[1]));
+        && (!d.power || (d.power[0] === '>=' ? vg.chars(p).power >= d.power[1] : vg.chars(p).power <= d.power[1]))
+        && (!d.enchOrEnchanted || (vg.chars(p).types || p.def.types).has('enchantment') || this.games.some(h => h.bf.some(x => x.attachedTo === p && x.def.isAura)));   // (c5c34c Godhunter Octopus)
       v = !!vg && vg.bf.filter(fits).length >= d.n;
     }
     else if (c.defIs) { const d = c.defIs; v = !!vg && (d.poisoned ? (vg.you.poison || 0) > 0 : d.monarch ? !!vg.you.monarch : d.gy != null ? vg.you.graveyard.length >= d.gy : false); }   // P44d
@@ -1498,6 +1524,7 @@ class Table {
     else if (c.enchanted || c.equipped) { const sub = c.enchanted ? 'aura' : 'equipment'; v = this.games.some(h => h.bf.some(p => (p.attachedTo === o || p.pacifies === o) && (p.def.subLc || []).includes(sub))); }
     else if (c.powerLe != null) v = og.chars(o).power <= c.powerLe;
     else if (c.ctrGe) v = ((o.counters || {})[c.ctrGe.kind] || 0) >= c.ctrGe.n;   // e2 (Slumbering Dragon)
+    else if (c.pairedKw) { const mt = require('./read/keyword').pairedMate(o); v = !!mt && og.hasKw(mt, c.pairedKw); }   // e3e415 (Flowering Lumberknot)
     else return false;
     return c.on ? v : !v;
   }
@@ -1635,6 +1662,8 @@ class Table {
       { const kept = this.payBlockSelfTax(dg, ag, plan); if (kept !== plan) { plan.length = 0; plan.push(...kept); } }
       { const kept = this.payBlockedTax(dg, ag, plan); if (kept !== plan) { plan.length = 0; plan.push(...kept); } }
       { const kept = this.payBlockLifeTax(dg, ag, plan); if (kept !== plan) { plan.length = 0; plan.push(...kept); } }
+      // (e3e415 Wiitigo: o.blkSeqs, its controller's turn count as it blocks or becomes blocked; filter.js blk_since_up)
+      for (const [att, legal] of plan) if (legal.length) for (const o of [att].concat(legal)) { const ch = o.home || (o === att ? ag : dg); (o.blkSeqs = o.blkSeqs || []).push(ch.turnSeq || 0); if (o.blkSeqs.length > 8) o.blkSeqs.shift(); }
       for (const [att, legal] of plan) { out.set(att, { dg, blockers: legal }); for (const b of legal) { b.blocking = ag.turnKey; b.foughtTurn = this.turnId(); (b.blockingAtts = b.blockingAtts || []).push(att); { const tid = this.turnId(); if (!b.blockedThisTurn || b.blockedThisTurn.turn !== tid) b.blockedThisTurn = { turn: tid, atts: [] }; b.blockedThisTurn.atts.push(att); } b.blockSplit = null; }   /* (T326 Triton Tactics: what it blocked this turn, kept past combat) */ dg.dirty(); dg.note(`  block ${att.def.name} with ${legal.map(b => b.def.name).join(', ')}`); }
     }
     return out;
@@ -1686,7 +1715,7 @@ class Table {
         // trip3 (banding, 702.22j): blocked by a creature with banding, the attacker's damage is divided among its blockers by the
         // defending player (bandSplit: as few of theirs die as can be); with trample each still takes lethal damage before any goes
         // through (702.19c), so that order stands
-        const defBand = !ak.has('trample') && live.length > 1 && (live.some(x => x.k.has('banding')) || (live.every(x => x.b.def.supertypes && x.b.def.supertypes.has('legendary')) && live.some(x => x.k.has('bands with other legendary'))));   // (e3: or legendary blockers, one with "bands with other legendary creatures")
+        const defBand = !ak.has('trample') && live.length > 1 && (live.some(x => x.k.has('banding')) || (live.every(x => x.b.def.supertypes && x.b.def.supertypes.has('legendary')) && live.some(x => x.k.has('bands with other legendary'))) || namedBand(dg, live.map(x => x.b)));   // (e3: or legendary blockers, one with "bands with other legendary creatures")
         const gives = defBand ? bandSplit(dg, live.map(x => x.b), power, false, live.map(x => ({ t: x.t, dmg: x.dmg, dt: ak.has('deathtouch') }))) : null;
         if (defBand && apply && first === strikesFirst(ak)) dg.note(`    ${dg.name} divides ${att.def.name}'s ${power} damage (banding): ${live.map((x, i) => x.b.def.name + ' ' + gives[i]).join(', ')}`);
         live.forEach((x, i) => {
@@ -1869,4 +1898,4 @@ function splitLethal(dg, atts, power) {
 }
 /** "This creature / <its name> can block only creatures with flying." on the card's own text. */
 
-module.exports = { typesOk, protHits, colourNow, Table, preventsCombat, lockKinds, protectedFrom, protTexts, colourShield };
+module.exports = { bandNamed, typesOk, protHits, colourNow, Table, preventsCombat, lockKinds, protectedFrom, protTexts, colourShield };

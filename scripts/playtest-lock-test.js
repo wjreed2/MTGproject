@@ -684,7 +684,10 @@ console.log('reading check');
   // played in scripts/sim-part-t326-test.js Corruption of Towashi; "this creature enters transformed" alone is still not)
   check('"transforms or enters transformed" (the same subject twice) is read', st('transforms', 'Whenever a permanent you control transforms or a permanent you control enters transformed, draw a card.') === 'draw,trigger:transforms');
   check('"this creature enters transformed" adds words:trigger:transforms', st('transforms', 'Whenever this creature enters transformed, draw a card.') === 'draw,trigger:transforms,words:trigger:transforms');
-  check('two heads joined by "and whenever" add words:trigger:turned_face_up', st('turned_face_up', 'Whenever another Detective you control enters and whenever a Detective you control is turned face up, draw a card.') === 'draw,trigger:turned_face_up,words:trigger:turned_face_up');
+  // (c5: "another <sub> you control enters and whenever … is turned face up" is read: read/trigger_face.js hears both, played in
+  // scripts/sim-part-c5-test.js Projektor Inspector; another first head is still not)
+  check('"enters and whenever … is turned face up" is read', st('turned_face_up', 'Whenever another Detective you control enters and whenever a Detective you control is turned face up, draw a card.') === 'draw,trigger:turned_face_up');
+  check('two heads joined by "and whenever" (an attack first) add words:trigger:turned_face_up', st('turned_face_up', 'Whenever a creature you control attacks and whenever a Detective you control is turned face up, draw a card.') === 'draw,trigger:turned_face_up,words:trigger:turned_face_up');
 }
 {
   console.log('P49: a predefined-token keyword (treasure, food, investigate, amass, incubate) with a sentence read/keyword.js leaves unread gives words:keyword:<name>');

@@ -36,6 +36,9 @@ function readState(rec, def) {
   // e3e415 (Sylvan Echoes): "Whenever you clash and win, …": Game#clash queues it after a clash its controller won (as Marvo's
   // "whenever you win a clash", read/trigger_attack.js clashWon); never heard as an event
   if (/^whenever you clash and win, /.test(t) && (!cond || /^(?:whenever )?you clash and win$/.test(cond))) return { form: 'clash_won', hear: null, condRead: true };
+  // e3e415 (Entangling Trap, Rebellion of the Flamekin): "Whenever you clash, …": Game#clash queues it for each clashing player's
+  // permanents after the clash, evt.clashWon whether that player won (read/branch.js "if you won": clash_won_evt)
+  if (/^whenever you clash, /.test(t) && (!cond || /^(?:whenever )?you clash$/.test(cond))) return { form: 'clash_any', hear: null, condRead: true };
   // e3e415 (Orcish Mine): "When the last <kind> counter is removed from this Aura, …": hears Game's counter_removed on its source as
   // the last of that kind leaves it (fits: none of that kind left)
   { const m = /^when the last ([a-z]+) counter is removed from this (?:aura|creature|artifact|enchantment|permanent|land), /.exec(t);

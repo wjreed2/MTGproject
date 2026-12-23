@@ -59,7 +59,7 @@ function clausesOf(at) {
   for (let s of sents) {
     s = s.replace(/^[ivx]+(?:, [ivx]+)* — /, '').replace(/^[+−-]?\d+: /, '').replace(/^[a-z' .-]+ — /, '').trim();
     if (/^[^"]*?:\s/.test(s)) s = s.replace(/^[^"]*?:\s+/, '');
-    if (!RETURN_VERB.test(s) || !/\b(?:graveyard|battlefield|hand|library|exiled)\b/.test(s)) continue;
+    if (!RETURN_VERB.test(s) || !/\b(?:graveyards?|battlefield|hands?|library|exiled)\b/.test(s)) continue;
     // T326 (Helm of Obedience): a passive "until a creature card or X cards have been put into their graveyard this way" names
     // no return: the sentence is a mill's
     if (!RETURN_VERB.test(s.replace(/\b(?:have|has|had) been put into\b|\b(?:were|was) put into\b/g, ''))) continue;
@@ -102,6 +102,7 @@ function read(e, a, def, cl) {
   // c5c34c (Audacious Swap): "If it's a land card, they put it onto the battlefield": the card the owner's exile took, onto that owner's battlefield (effects.js runList)
   if (/^they put it onto the battlefield\.?$/.test(lc(e.text).trim()) && require('./play_from_zone').SWAP_TOP.test(lc((a && a.text) || (def && def.text) || ''))) { e.rd = { key, form: 'by', by: 'owner_swap' }; return e.rd; }
   if (e.rd && e.rd.key === key) return e.rd;
+  if (e.op === 'return_from_gy' && e.rdBy === 'exile') return (e.rd = { key, form: 'by', by: 'exile' });   // c5c34c (Phyrexian Grimoire: read/exile.js opp_top2)
   // c5 (Corpse Appraiser): "If a card is put into exile this way, look at the top three cards of your library, then put one of those
   // cards into your hand and the rest into your graveyard.": one of the cards looked at into your hand, the rest into your graveyard
   // (effects.js gyReturn 'looked_hand_gy'; the look before it is read/reveal.js 'top')
@@ -362,6 +363,8 @@ const MODS = [
   [/^attached to you\b/, rd => { rd.attachYou = true; }],
   [/^attached to target opponent\b/, rd => { rd.attachOpp = true; }],   // trip3 (Radiant Grace): its Curse face back on the battlefield, enchanting an opponent of this ability's controller (effects.js gyReturn 'self' ctx.attachPlayer, auraPick player)   // T326 (Lynde, Cheerful Tormentor): a Curse back on the battlefield, enchanting this ability's controller (effects.js auraPick player)
   [/^(?:they'?re|it'?s) (?:an? )?(artifact|enchantment)s? in addition to (?:their|its) other types\b/, (rd, m) => { rd.addType = m[1]; }],
+  // c5 (Eagle's Rescue): "attached to target creature you control with power 1 or less": one of yours with that power or less, targeted as the ability goes on the stack (effects.js gyReturn 'self' target creature)
+  [/^attached to target creature you control with power (\d+) or less\b/, (rd, m) => { rd.attached = true; rd.attachedTo = 'target creature'; rd.attachYours = true; rd.attachPowMax = +m[1]; }],
   [/^attached to (it|that creature|that token|this creature|a creature you control|target creature you control|target creature)\b/, (rd, m) => { rd.attached = true; rd.attachedTo = m[1]; }],
   // c5 (Reins of the Vinesteed): "… attached to a creature that shares a creature type with that creature": the creature that died (its
   // last known types), any player's, its controller's choice, not a target (effects.js putBack 'shares_type')
@@ -693,6 +696,9 @@ function grammar(rd, w) {
   // T326 (Soul Strings): "… to your hand unless any player pays {X}": the data's condition, run as any_pay (effects.js runList, the spell's X)
   if (/^unless any player pays \{x\}$/.test(after) && rd.to === 'hand') after = '';
   if (/^or unlock a locked door of a room you control$/.test(after)) after = '';
+  // c5 (Fossil Find): ", then reorder your graveyard as you choose": any order is the player's own choice (404.2), the order kept is one
+  if (/^,?\s*(?:then )?reorder your graveyard as you choose$/.test(after)) after = '';
+  if (/^,?\s*then sacrifice an? (?:creature|artifact|land|permanent)$/.test(after) && rd.obj === 'self') { rd.thenSacBeside = true; after = ''; }   // c5c34c (Nim Devourer): the sacrifice_forced beside it (checked in read())
   if (/^(?:and )?it loses all abilities$/.test(after) ) { rd.losesAllBeside = true; after = ''; }   // c5 (Retched Wretch): the change_type beside it (read/change_type.js; checked in read())   // e2 (Ghostly Dancers): the other option of the choice (read/modal.js choice)
   if (after) return 'after: ' + after;
   if (rd.controlUnread) return 'after: under their control';
@@ -796,6 +802,7 @@ function classify(e, rd, w, at, def, a) {
   let why = grammar(rd, w);
   // e2 (Lae'zel's Acrobatics): "Return those cards to the battlefield …, then exile them again.": the data files the exile as the
   // effect after it (an exile of "them", the cards this returned); the return itself is the words before it
+  if (!why && rd.thenSacBeside && !(a && listOf(a.effects, []).some(x => x && x.op === 'sacrifice_forced'))) why = 'after: then sacrifice';   // (c5c34c Nim Devourer: only with that sacrifice)
   if (!why && rd.losesAllBeside && !(a && listOf(a.effects, []).some(x => x && x.op === 'change_type' && x.becomes && x.becomes.loses_abilities))) why = 'after: it loses all abilities';   // (c5 Retched Wretch: only with that change_type)
   if (why === 'after: then exile them again' && a) { const L = listOf(a.effects, []), x = L[L.indexOf(e) + 1]; if (x && x.op === 'exile' && /^then exile them again\.?$/.test(lc(x.text))) why = null; }
   // T313 (Deathmist Raptor): the data cut "you may" off the effect's own words ("… you may return this card from your graveyard …"):

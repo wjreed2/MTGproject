@@ -136,6 +136,7 @@ function classify(rec) {
   // T326 (Archelos, Lagoon Mystic): "As long as Archelos is untapped, other permanents enter untapped": an enter_untapped lock (Game#_entered)
   if (effs.length && effs.every(x => x.op === 'restriction') && RS.lockKinds(a.text || '').includes('enter_untapped')) return { kind: 'read_elsewhere' };
   if (ev === 'etb' && scope && (scope.types || []).map(lc).join() === 'land' && /lands you control enter untapped/.test(text)) return { kind: 'lands_untapped' };
+  if (effs.length && effs.every(x => x.op === 'remove_counter') && /^if a permanent with an? ([a-z]+) counter on it would untap during its controller'?s untap step, remove all \1 counters from it instead\.?$/.test(lc(a.text || '').trim())) return { kind: 'read_elsewhere' };   // c5c34c (Freyalise's Winds): Game#untapStep (read/restriction.js windUntap)
   if (/^if you would proliferate, proliferate twice instead/.test(lc(a.text))) return { kind: 'proliferate_mult', k: 2 };
   // T190 (Abundance): "If you would draw a card, you may instead choose land or nonland and reveal cards from the top of your library
   // until you reveal a card of the chosen kind. Put that card into your hand and put all other cards revealed this way on the bottom
@@ -206,6 +207,9 @@ function classify(rec) {
   }
   // Underrealm Lich: "If you would draw a card, instead look at the top three cards of your library, then put one into your hand and the rest into your graveyard."
   { const dg = /^if you would draw a card, instead look at the top (two|three|four|five|\d+) cards of your library, then put one into your hand and the rest into your graveyard\.?$/.exec(lc(a.text).trim()); if (ev === 'draw' && dg) return { kind: 'draw_dig', n: WORD_NUM[dg[1]] || +dg[1] }; }
+  // c5c34c (Sages of the Anima): "If you would draw a card, instead reveal the top three cards of your library. Put all creature cards
+  // revealed this way into your hand and the rest on the bottom of your library in any order." (Game#draw rules().drawSages)
+  { const sg = /^if you would draw a card, instead reveal the top (two|three|four|five|\d+) cards of your library\. put all creature cards revealed this way into your hand and the rest on the bottom of your library in any order\.?$/.exec(lc(a.text).trim()); if (ev === 'draw' && sg) return { kind: 'draw_sages', n: WORD_NUM[sg[1]] || +sg[1] }; }
   if (ev === 'draw' && e.op === 'win_game' && /library has no cards/.test(text + ' ' + lc(e.condition && e.condition.text))) return { kind: 'labman' };
   return null;
 }
@@ -374,7 +378,7 @@ function one(rec, def) {
   }
   // T238: a land's mana replaced for every player ("If a land is tapped for two or more mana, it produces {C} instead of any other
   // type and amount", Damping Sphere): a table lock (read/restriction.js land_mana) Game#sources applies
-  if (/^if a land is tapped for (?:two or more )?mana, it produces /.test(t) && require('./restriction').locksIn(a.text).some(l => l.kind === 'land_mana')) return { form: 'by', by: 'restriction', cls: { kind: 'read_elsewhere' } };
+  if (/^if (?:a|a basic) land(?: you control)? is tapped for (?:two or more )?mana, it produces /.test(t) && require('./restriction').locksIn(a.text).some(l => l.kind === 'land_mana')) return { form: 'by', by: 'restriction', cls: { kind: 'read_elsewhere' } };
   // K4: "~ enters prepared" (722.3a): cards.js def.entersPrepared, Game#move (keyword.js SPECIAL.prepared)
   if (/^~ enters prepared$/.test(t) && def && def.layout === 'prepare') return { form: 'by', by: 'prepared', cls: { kind: 'read_elsewhere' } };
   // T39: "As this creature transforms into <this face>, you get an emblem with "…"" (Super Nova): Game#transform runs the
@@ -460,6 +464,10 @@ function one(rec, def) {
     const n = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 }[m[1]] || +m[1];
     if (n > 0) return { form: 'gy', gy: { what: 'self', from: 'battlefield', to: 'exile', counter: m[2], counterN: n, dies: true }, cls: { kind: 'read_elsewhere' } };
   }
+  // c5c34c (Firestorm Phoenix): "If ~ would die, return it to its owner's hand instead. Until that player's next turn, that player plays
+  // with that card revealed in their hand and can't play it.": that card is banned until its owner's next turn (Game#move playLock,
+  // Table castBans obj); the reveal is information only (read/reveal.js card_revealed)
+  if (/^if ~ would die, return it to its owner'?s hand instead\. until that player'?s next turn, that player plays with that card revealed in their hand and can'?t play it$/.test(t)) return { form: 'gy', gy: { what: 'self', from: 'battlefield', to: 'hand', playLock: true }, cls: { kind: 'read_elsewhere' } };
   // T221: the same rider on the permanent itself: "If ~ would be put into a graveyard from the battlefield, instead exile it and take
   // an extra turn after this one" (Ugin's Nexus; 614.1a, done by its controller as the replacement)
   if ((m = /^if ~ would (?:die|be put into a graveyard from the battlefield), instead exile it and (create [^.]+|you gain \w+ life|take an extra turn after this one)$/.exec(t))) {
@@ -473,7 +481,9 @@ function one(rec, def) {
   // T147: "that creature or planeswalker" (Blitz of the Thunder-Raptor, Bouncer's Beatdown), "a permanent dealt damage this way"
   // (Underworld Fires), a spell's "a permanent dealt damage by ~" (Torch the Tower: the spell's own damage, as "this way"); only
   // creatures and planeswalkers can be dealt lethal damage, and effects.js dealOne marks both
-  if ((m = /^if (a creature|a creature an opponent controls|that creature|that creature or planeswalker|a (?:creature|permanent) dealt damage this way|a creature dealt damage by ~ this turn|a permanent dealt damage by ~) would die( this turn)?, exile it instead$/.exec(t))) {
+  if ((m = /^if (a creature|a creature an opponent controls|that creature|that creature or planeswalker|a (?:creature|permanent) dealt damage this way|a creature dealt damage by ~ this turn|a creature dealt damage by enchanted creature this turn|a permanent dealt damage by ~) would die( this turn)?, exile it instead$/.exec(t))) {
+    // (e3e415 Kumano's Blessing: 'by_host', the Aura's host as the source: Game#move dieByHost)
+    if (/by enchanted creature/.test(m[1])) return !m[2] && def && def.isAura ? { form: 'die_exile', dieExile: { who: 'by_host' }, cls: { kind: 'read_elsewhere' } } : null;
     const spell = !!def && def.isPermanent === false, who = /by ~/.test(m[1]) ? (spell && m[2] ? 'this_way' : /^a permanent/.test(m[1]) ? null : 'by_self') : /this way/.test(m[1]) ? 'this_way' : /^that/.test(m[1]) ? 'that' : 'all';
     if (who === 'by_self' ? !m[2] && !spell : m[2] && spell) return { form: 'die_exile', dieExile: Object.assign({ who }, / an opponent controls$/.test(m[1]) ? { opp: true } : {}), cls: { kind: 'read_elsewhere' } };
   }
@@ -487,6 +497,13 @@ function one(rec, def) {
   // c5c34c (Bösium Strip): "If a spell cast this way would be put into a graveyard, exile it instead.": the exile after a spell its permission
   // cast from the top of the graveyard (read/play_from_zone.js gyTop: info.exileAfter)
   if (/^if a spell cast this way would be put into a graveyard, exile it instead$/.test(t) && def && (def.activated || []).some(r => r && r.a && /\buntil end of turn, you may cast instant and sorcery spells from the top of your graveyard\b/i.test(String(r.a.text || '')))) return { form: 'gy_top_exile', cls: { kind: 'read_elsewhere' } };
+  /* c5c34c (Aquamorph Entity): "As this creature enters or is turned face up, it becomes your choice of 5/1 or 1/5.": the data's two
+     records, one per event; each a choice of its controller's (614.12), each option a base size on itself (read/set_pt.js SIZE_CHOICE) */
+  if (require('./set_pt').SIZE_CHOICE.test(t) && effs.length === 1 && effs[0].op === 'modal' && effs[0].modes && Array.isArray(effs[0].modes.options) && effs[0].modes.options.length === 2 && effs[0].modes.options.every(o => { const L = [].concat(o); return L.length === 1 && L[0] && L[0].op === 'set_pt' && L[0].pump; })) {
+    const ev = rec && rec.a && rec.a.replaces ? rec.a.replaces.event : (rec && rec.replaces && rec.replaces.event);
+    if (ev === 'turned_face_up') return { form: 'face_up', cls: { kind: 'read_elsewhere' } };
+    return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
+  }
   if (/\bas (?:~|it) is turned face up\b/.test(t)) return { form: 'face_up', cls: { kind: 'read_elsewhere' } };
   // run as it enters: the hideaway exile, "enters with N counters", "enters tapped"
   if (/^hideaway \d+\b/.test(t) && effs.some(e => e.op === 'exile')) return { form: 'hideaway', simple: true, cls: { kind: 'read_elsewhere' } };
@@ -509,7 +526,8 @@ function one(rec, def) {
   if (/^as ~ enters, remove all counters from any number of artifacts, creatures, and enchantments\. ~ enters with x \+1\/\+1 counters on it, where x is twice the number of counters removed this way\.?$/.test(t) && effs.length === 2 && effs.every(x => x && (x.op === 'remove_counter' || x.op === 'put_counter'))) {
     for (const y of effs) Object.defineProperty(y, 'rdBy', { value: 'replacement', configurable: true, writable: true, enumerable: false });
     return { form: 'enters_strip', mult: 2, types: ['artifact', 'creature', 'enchantment'], simple: true, cls: { kind: 'read_elsewhere' } }; }
-  if (/^as ~ enters, pay any amount of life\.?$/.test(t) && effs.length === 1 && effs[0].op === 'lose_life') return { form: 'enters_pay_life', simple: true, cls: { kind: 'read_elsewhere' } };
+  if (/^as ~ enters, pay any amount of life\.?(?: the amount you pay can'?t be more than the total number of (white|blue|black|red|green) nontoken permanents your opponents control plus the total number of \1 cards in their graveyards\.?)?$/.test(t) && effs.length === 1 && effs[0].op === 'lose_life')   // (e3e415 Nameless Race: the cap, read/lose_life.js capCol)
+    return { form: 'enters_pay_life', simple: true, cls: { kind: 'read_elsewhere' } };
   // T326 (Lich): "As ~ enters, you lose life equal to your life total." (read/lose_life.js lose_all), run as it enters
   // trip3 (Deadpool, Trading Card): "As ~ enters, you may exchange his text box and another creature's." (614.12, done as it enters:
   // read/change_type.js 'text_box_swap' self; effects.js; text-fx.js boxSwap, for good)
@@ -517,8 +535,13 @@ function one(rec, def) {
   // e3 (Land Equilibrium): "If an opponent who controls at least as many lands as you do would put a land onto the battlefield, that
   // player instead puts that land onto the battlefield then sacrifices a land of their choice." (Game#_entered landEquilibrium)
   if (LAND_EQ.test(t)) return { form: 'land_equilibrium', cls: { kind: 'read_elsewhere' } };
+  // c5c34c (Devouring Hellion, Shimatsu the Bloodcloaked): the sacrifice and the counters, as it enters (Game#_entered sacAnyEnter)
+  if (require('./sacrifice_forced').SAC_ANY.test(t.replace(/^as ~ enters\b/, 'as ~ enters')) && effs.length === 2 && effs[0].op === 'sacrifice_forced' && effs[1].op === 'put_counter') return { form: 'enters_sac_any', simple: true, cls: { kind: 'read_elsewhere' } };
   // e3 (Overlaid Terrain): "As this enchantment enters, sacrifice all lands you control" (read/sacrifice_forced.js reads the sacrifice)
   if (/^as ~ enters, sacrifice all (?:lands|creatures|artifacts|enchantments) you control$/.test(t) && effs.length === 1 && effs[0].op === 'sacrifice_forced') return { form: 'enters_sac_all', simple: true, cls: { kind: 'read_elsewhere' } };
+  // c5c34c (Arsenal Thresher): "As this creature enters, you may reveal any number of other artifact cards from your hand.": the reveal the
+  // enters-with beside it makes (read/put_counter.js revealHand)
+  if (/^as ~ enters, you may reveal any number of other artifact cards from your hand\.?$/.test(t) && effs.length === 1 && effs[0].op === 'reveal') return { form: 'enters_reveal_hand', simple: true, cls: { kind: 'read_elsewhere' } };
   if (/^as ~ enters, you lose life equal to your life total\.?$/.test(t) && effs.length === 1 && effs[0].op === 'lose_life') return { form: 'enters_lose_all', simple: true, cls: { kind: 'read_elsewhere' } };
   if (effs.length > 0 && (/etb|enter/.test(ev) || effs.some(e => e.op === 'put_counter' || (e.op === 'branch' && (e.sub || []).some(x => x && x.op === 'put_counter')))) && effs.every(e => (e.op === 'put_counter' && /^enters_(?:with|on)$/.test(RPC.read(e, a, null, 'replacement').form)) || e.op === 'tap'
     // P53 (raid, revolt, morbid): "enters with … counters on it if <condition>" filed as a branch around the enters-with; the branch part reads the condition
@@ -741,7 +764,7 @@ function parse(def) {
       if (rd.draw.effect === 'discard_draw') for (const x of rec.a.effects || []) if (x && ['discard', 'draw', 'mill'].includes(x.op)) Object.defineProperty(x, 'rd', { value: { key: x.rd && x.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true });   // T326 (Chains of Mephistopheles)
       if (rd.draw.effect === 'exile_top' || rd.draw.effect === 'reanimate_or_lose') { const walk = es => { for (const x of es || []) { if (!x || typeof x !== 'object') continue; if (['exile', 'play_from_zone', 'reanimate', 'lose_game'].includes(x.op)) Object.defineProperty(x, 'rd', { value: { key: x.rd && x.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); for (const k of ['sub', 'then', 'else']) if (x[k]) walk([].concat(x[k])); } }; walk(rec.a.effects); } }
     else if (rd.form === 'die_exile') {
-      if (rd.dieExile.who === 'by_self') out.dieBySelf = true; else (out.spellDie = out.spellDie || []).push(rd.dieExile);
+      if (rd.dieExile.who === 'by_self') out.dieBySelf = true; else if (rd.dieExile.who === 'by_host') out.dieByHost = true; else (out.spellDie = out.spellDie || []).push(rd.dieExile);
       for (const e of rec.a.effects || []) if (e && e.op === 'exile' && (!e.rd || e.rd.unread || e.rd.form !== 'by')) Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true });
     }
     else if (rd.form === 'regen_auto') out.regenAuto = true;
@@ -815,7 +838,7 @@ function parse(def) {
     }
   }
   if (out.toStatics) { for (const rec of out.toStatics) { def.replacements.splice(def.replacements.indexOf(rec), 1); (def.statics = def.statics || []).push(rec); } delete out.toStatics; }
-  def.rdReps = out.foundry || out.deify || out.resolveExile || out.counterExilePlay || out.enterGatherTurn || out.enterShuffleTurn || out.loseNext || out.drawPlus || out.dmgExileGy || out.dmgExileLib || out.scryDraw || out.payLifeExile || out.dmgHeal || out.dmgSpirits || out.dmgSac || out.enterUnderOpp || out.loseInstead || out.attachChoose || out.dmgToCounters || out.dmgMillSub || out.dmgCounters || out.scryPlus || out.enterSac || out.enterExileTurn || out.gy.length || out.draw.length || out.gyTurn || out.enterExile || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.spellDie ? out : null;
+  def.rdReps = out.foundry || out.deify || out.resolveExile || out.counterExilePlay || out.enterGatherTurn || out.enterShuffleTurn || out.loseNext || out.drawPlus || out.dmgExileGy || out.dmgExileLib || out.scryDraw || out.payLifeExile || out.dmgHeal || out.dmgSpirits || out.dmgSac || out.enterUnderOpp || out.loseInstead || out.attachChoose || out.dmgToCounters || out.dmgMillSub || out.dmgCounters || out.scryPlus || out.enterSac || out.enterExileTurn || out.gy.length || out.draw.length || out.gyTurn || out.enterExile || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.dieByHost || out.spellDie ? out : null;
   return def;
 }
 /** The unread replacement abilities of a card (the lock: words:replacement). */

@@ -617,7 +617,7 @@ function delayedGrant(a) {
   return ch ? Object.assign({}, a, { effects }) : null;
 }
 const BACK_INDICATOR = { 'Avacyn, the Purifier': ['R'], 'Ajani, Nacatl Avenger': ['R', 'W'], 'Seafaring Werewolf': ['G', 'U'], 'Moonrage Brute': ['R'],
-  'Ephara, Ever-Sheltering': ['W', 'U'], 'Insidious Mist': ['U'], 'Incited Rabble': ['R'], 'Unholy Fiend': ['B'] };   // c5c34c (Archangel Avacyn, Suspicious Stowaway, Brutal Cathar, Invasion of Theros, Elusive Tormentor, Town Gossipmonger, Cloistered Youth): see buildDef
+  'Ephara, Ever-Sheltering': ['W', 'U'], 'Insidious Mist': ['U'], 'Incited Rabble': ['R'], 'Unholy Fiend': ['B'], 'Homicidal Brute': ['R'] };   // c5c34c (Archangel Avacyn, Suspicious Stowaway, Brutal Cathar, Invasion of Theros, Elusive Tormentor, Town Gossipmonger, Cloistered Youth, Civilized Scholar): see buildDef
 function buildDef(entry) {
   const ir = entry.ir || null, row = entry.row || {};
   const face = ir && ir.faces && ir.faces[0];
@@ -679,6 +679,19 @@ function buildDef(entry) {
     // Chimera) is the card's lure, as Elvish Bard's is filed (read/restriction.js selfLureStatic; Table#lures)
     { const RSL = require('./read/restriction'), lu = def.abilities.filter(a => RSL.selfLureStatic(a));
       if (lu.length) { def.abilities = def.abilities.filter(a => !lu.includes(a)); def.restrictions = def.restrictions.concat(lu.map(a => ({ kind: 'must_block', text: a.text }))); } }
+    // c5c34c (The Wrath of Khan I): "At the beginning of the next combat this turn, gain control of that creature until end of turn. Untap
+    // it. It gains haste until end of turn." filed as three effects, the first with the delay as its condition: one delayed trigger
+    // (603.7), a branch on that condition holding all three (read/branch.js next_combat thisTurn; effects.js runList)
+    for (const a of def.abilities) {
+      if (!a || !Array.isArray(a.effects) || !/at the beginning of the next combat this turn, gain control of that creature until end of turn\. untap it\. it gains haste until end of turn\.$/i.test(String(a.text || '').trim())) continue;
+      const i = a.effects.findIndex(e => e && e.op === 'gain_control' && e.condition && /^at the beginning of the next combat this turn$/i.test(String(e.condition.text || '').trim()));
+      if (i < 0 || a.effects.length !== i + 3) continue;
+      const sub = a.effects.slice(i).map((e, j) => (j ? e : Object.assign({}, e, { condition: undefined })));
+      a.effects = a.effects.slice(0, i).concat([{ op: 'branch', condition: a.effects[i].condition, sub, text: 'At the beginning of the next combat this turn, gain control of that creature until end of turn. Untap it. It gains haste until end of turn.' }]);
+    }
+    // c5c34c (Aethertow): a triggered "Conspire" filed beside the keyword (copy it "when two untapped creatures were tapped to conspire"):
+    // the keyword's own copy (Game#cast obj.conspired) is the one; the data's restatement dropped, or it copies with nothing tapped
+    if (def.keywords.has('conspire')) def.abilities = def.abilities.filter(a => !(a && a.kind === 'triggered' && /^conspire$/i.test(String(a.text || '').trim()) && a.trigger && a.trigger.event === 'cast_spell'));
     // c5c34c (Bloodcrazed Hoplite: heroic): the data's trigger condition "spell targets this creature" repeats the subject's "that targets
     // this creature", which the cast reader reads (read/trigger_cast_spell.js): the copy dropped
     for (const a of def.abilities) { const tr = a && a.kind === 'triggered' && a.trigger; if (tr && tr.event === 'cast_spell' && tr.condition && /^spell targets this creature$/i.test(String(tr.condition.text || '').trim()) && tr.subject && /\bthat targets this creature\b/i.test(String(tr.subject.text || ''))) tr.condition = null; }
@@ -692,6 +705,11 @@ function buildDef(entry) {
     if (/(?:^|\n)this creature can'?t attack unless you sacrifice a land\.?(?: \(|$|\n)/i.test(String(def.text || ''))) def.selfAtkSac = { n: 1, sub: 'land' };
     // e3e415 (Floodtide Serpent): "This creature can't attack unless you return an enchantment you control to its owner's hand.": the same cost, a return
     { const rm = /(?:^|\n)this creature can'?t attack unless you return an? (enchantment|artifact|creature|land) you control to its owner'?s hand\.?(?: \(|$|\n)/i.exec(String(def.text || '')); if (rm) def.selfAtkSac = { n: 1, sub: rm[1].toLowerCase(), type: true, act: 'return' }; }
+    // e3e415 (Hollow Warrior): "This creature can't attack or block unless you tap an untapped creature you control not declared as an
+    // attacking or blocking creature this combat.": the same cost, a tap, as attackers (Table#payAttackTax) or blockers (payBlockSelfTax) are declared
+    if (/(?:^|\n)this creature can'?t attack or block unless you tap an untapped creature you control not declared as an attacking or blocking creature this combat\.?(?: \(|$|\n)/i.test(String(def.text || ''))) def.selfAtkSac = { n: 1, sub: 'creature', type: true, act: 'tap', blk: true };
+    // e3e415 (Rock Jockey): "You can't play lands if this creature was cast this turn." (Game#landBanWhy: it, cast this turn, castLog)
+    if ((face.restrictions || []).some(r => r && r.kind === 'players_cant' && /^you can'?t play lands if this creature was cast this turn\.?$/i.test(String(r.text || '').replace(new RegExp(String(def.name || '~').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), 'this creature').trim()))) def.noLandCastTurn = true;
     def.additional = (face.costs && face.costs.additional) || [];
     // e3 (Taste of Paradise): "As an additional cost to cast this spell, you may pay {1}{G} any number of times." (Game#castable repeatN)
     { const rp = def.additional.map(ac => ac && /^as an additional cost to cast this spell, you may pay ((?:\{[0-9wubrgc]\})+) any number of times\.?$/i.exec(String(ac.text || '').trim())).find(Boolean); if (rp) def.repeatPay = rp[1].toUpperCase(); }
@@ -966,6 +984,7 @@ function parseOptCost(raw, opts) {
     // e3e415 (Putrid Raptor: "Morph—Discard a Zombie card"; Raven Guild Initiate: "Morph—Return a Bird you control to its owner's hand"):
     // a card of that creature type (Game#optPartsOk / #payOptParts p.sub)
     if ((m = /^discard (a|an|one) ([a-z]+) card$/i.exec(p)) && SUBTYPES_LC.has(lc(m[2]))) { out.parts.push({ kind: 'discard', n: 1, sub: lc(m[2]) }); continue; }
+    if ((m = /^discard (a|an|one) (creature|artifact|land|enchantment|instant|sorcery) card$/i.exec(p))) { out.parts.push({ kind: 'discard', n: 1, type: lc(m[2]) }); continue; }   // e3e415 (Dralnu's Pet's kicker: a card of that type)
     if ((m = /^return (a|an|one) ([a-z]+) you control to its owner'?s hand$/i.exec(p)) && SUBTYPES_LC.has(lc(m[2])) && !/^(?:creature|artifact|land|permanent|enchantment|plains|island|swamp|mountain|forest)$/i.test(m[2])) { out.parts.push({ kind: 'return', n: 1, what: { sub: [m[2][0].toUpperCase() + lc(m[2]).slice(1)], controller: 'you' } }); continue; }
     // T326: "Sacrifice an artifact or creature" (Vayne's Treachery's kicker): one permanent of either type
     // e2 (Gift of Doom: "Morph—Sacrifice another creature."): one other than the permanent paying it (Game#optPartsOk / #payOptParts skip obj)
@@ -3489,7 +3508,7 @@ const PREDEF_TOKENS = {
 // "Flanking, protection from white, haste" -> "flanking"): '' when every item is a keyword the token has. Protection from a
 // quality is the token's text (table.js protTexts reads it); toxic / firebending N are kwParams'; ward {N} only when read.
 function kwRest(text, def) {
-  const items = TOKEN_KEYWORDS.map(k => k.replace(/ /g, '\\s+')).concat(['protection from (?:white|blue|black|red|green|everything|artifacts|creatures)(?:,? (?:and )?from (?:white|blue|black|red|green|artifacts|creatures))*', 'toxic \\d+', 'firebending \\d+'], def.keywords.has('vanishing') ? ['vanishing \\d+'] : [], def.keywords.has('crew') ? ['crew \\d+'] : [], def.keywords.has('ward') ? ['ward \\{[^}]+\\}'] : [], def.keywords.has('devour') ? ['devour \\d+'] : []);
+  const items = TOKEN_KEYWORDS.map(k => k.replace(/ /g, '\\s+')).concat(['protection from (?:white|blue|black|red|green|everything|artifacts|creatures)(?:,? (?:and )?from (?:white|blue|black|red|green|artifacts|creatures))*', 'toxic \\d+', 'cumulative upkeep (?:\\{[^}]+\\})+', 'firebending \\d+'], def.keywords.has('vanishing') ? ['vanishing \\d+'] : [], def.keywords.has('crew') ? ['crew \\d+'] : [], def.keywords.has('ward') ? ['ward \\{[^}]+\\}'] : [], def.keywords.has('devour') ? ['devour \\d+'] : []);
   const re = new RegExp('(^|[.;,\\n]\\s*|\\band\\s+)(?:it has |has |with )?(?:' + items.join('|') + ')(?=\\s*(?:[.;,\\n]|\\band\\b|$))', 'gi');
   // (an Aura's / Equipment's "gets +1/+1 and has trample" and a copy's "with vigilance and menace" keep their keywords: whole)
   if (/\b(?:enchanted|equipped) creature\b|^copy of\b/i.test(String(text || '').trim())) return String(text).trim();
@@ -3605,6 +3624,9 @@ function tokenDef(spec) {
   }
   // T88: keywords with other words: the words without the keyword items are built the same way, or are the token's
   // unbuilt text (Game#audit skips it as the token is made; the card lock's tokenTextGaps)
+  // c5c34c (Splintering Wind's Splinter): "Cumulative upkeep {G}" among a token's keywords: the keyword with its cost (finishDef's
+  // upkeep trigger, 702.24a); kwRest takes the words out
+  { const cu = /\bcumulative upkeep ((?:\{[^}]+\})+)/i.exec(String(spec.abilities_text || '')); if (cu && !def.keywords.has('cumulative upkeep')) def.keywords.set('cumulative upkeep', cu[1]); }
   let kwUnbuilt = null;
   if (!tokAbs && spec.abilities_text && !spec._predefAbilities) {
     const rem = kwRest(spec.abilities_text, def);
@@ -3614,6 +3636,11 @@ function tokenDef(spec) {
       if (!ab && !/\n/.test(rem)) { const kwFree = selfName(rem.replace(/^["“]|["”]\.?$/g, '').trim(), spec.name), cg = require('./rules').compileGranted(kwFree);
         if (cg && cg.trigger) ab = [{ kind: 'triggered', trigger: Object.assign({}, cg.trigger, cg.holder ? {} : { subject: { or_self: true } }), effects: cg.effects, text: kwFree }];
         else if (cg && cg.cost) ab = [{ kind: 'activated', cost: cg.cost, effects: cg.effects, text: kwFree }]; }
+      // c5c34c (Splintering Wind's Splinter): "When it leaves the battlefield, it deals 1 damage to you and each creature you control.":
+      // a leaves-the-battlefield trigger of the token, filed as Sorrow's Path's two damage effects (read/damage.js: you, then each creature)
+      { const lm = !ab && /^["\u201c]?when it leaves the battlefield, it deals (\d+) damage to you and each creature you control\.?["\u201d]?$/i.exec(String(rem).trim());
+        if (lm) { const n = { kind: 'fixed', value: +lm[1] };
+          ab = [{ kind: 'triggered', trigger: { event: 'ltb', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'damage', n, target: { who: 'you' } }, { op: 'damage', n, target: { who: 'you', object: { types: ['creature'], controller: 'you', all: true } } }], text: 'When this creature leaves the battlefield, it deals ' + lm[1] + ' damage to you and each creature you control.' }]; } }
       if (!ab) ab = oppCastUncreature(rem);   // (T326, Blink's Alien Angel)
       if (ab) tokAbs = ab; else kwUnbuilt = rem;
     }
@@ -3646,6 +3673,13 @@ function tokenDef(spec) {
   // Tarmogoyf, "*/1+*"; T326: Consuming Blob's Ooze, "*/*+1"): the same count with N more toughness (Game#chars: def.starTPlus)
   { const nm = String(spec.name || '').toLowerCase(), gm = /^(.+?)'s power is equal to (the number of [^."]+?) and its toughness is equal to that number plus (\d+)\.?$/i.exec(String(spec.abilities_text || '').trim());
     if (gm && (gm[1].toLowerCase() === nm || /^this (?:token|creature)$/i.test(gm[1])) && (!spec.pt || /^\*\/(?:\d+\+)?\*(?:\+\d+)?$/.test(String(spec.pt).trim()))) { def.starPT = gm[2]; def.starTPlus = +gm[3]; def.hasPT = true; tokAbs = tokAbs || []; } }
+  // c5c34c (Gemini Engine's Twin): "Its power is equal to this creature's power and its toughness is equal to this creature's toughness.":
+  // the creator's, set as the token is made (effects.js makeTokens ptOfSrc; the words are the effect's, not a quoted ability: 608.2h)
+  if (!tokAbs && /^its power is equal to this creature'?s power and its toughness is equal to this creature'?s toughness\.?$/i.test(String(spec.abilities_text || '').trim())) { def.ptOfSrc = true; def.hasPT = true; tokAbs = []; kwUnbuilt = null; }
+  // c5c34c (Master of the Hunt's Wolves of the Hunt): "bands with other creatures named Wolves of the Hunt" (702.22c): the keyword
+  // 'bands with other named:<name>' (Game#formBands, Table#blockShare / combat damage: banding among creatures of that name)
+  { const bm = !tokAbs && /^["\u201c]?bands with other creatures named ([^."\u201d]+)\.?["\u201d]?$/i.exec(String(spec.abilities_text || '').trim());
+    if (bm) { def.keywords.set('bands with other named:' + bm[1].trim().toLowerCase(), true); tokAbs = []; kwUnbuilt = null; } }
   finishDef(def);
   // c5c34c (The Girl in the Fireplace's Human Noble): a token's own static prevention ("Prevent all damage that would be dealt to this
   // token."): read like a card's (def.rdPrev, prevent.js standing)

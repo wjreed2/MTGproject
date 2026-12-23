@@ -49,7 +49,9 @@ function core(w) {
       .replace(/^(?:where x is )?the amount of \{e\} you have$/, 'for each energy counter you have')   // c5c34c (Razorfield Ripper: "where X is the amount of {E} you have")
       // T326: the recipient folded into the amount ('2 damage to target tapped creature for each card you've drawn this turn',
       // Niko Aris): the damage effect reads its target from its own words; the amount is the rest
-      .replace(/^(\d+) damage to (?:any target|target [a-z ,'-]+?) (?=for each )/, '$1 damage ');
+      .replace(/^(\d+) damage to (?:any target|target [a-z ,'-]+?) (?=for each )/, '$1 damage ')
+      // trip3 (Thought Hemorrhage): '3 damage to that player for each card with the chosen name revealed this way': the player is the damage's own
+      .replace(/^(\d+) damage to that player (?=for each cards? with (?:that|the chosen) name revealed this way$)/, '$1 damage ');
     if (s === s0) break;
   }
   return s.trim();
@@ -507,7 +509,10 @@ function family(s) {
   // the one its spell kept: Game object castRevealedWay, as it enters)
   // T326 (Darigaaz, the Igniter): "the number of cards of that color revealed this way": the cards the reveal before it showed (ctx.revealedWay) of the colour chosen before it (ctx.chosenColor; filter.js ownAmount)
   if (/^the number of cards of (?:that|the chosen) colou?r revealed this way$/.test(s)) return { what: 'revealedColour', words: s, t22: true };
+  // trip3 (Thought Hemorrhage): the revealed cards with the name chosen before it (ctx.chosenName; filter.js ownAmount)
+  if (/^(?:for each card|the number of cards) with (?:that|the chosen) name revealed this way$/.test(s)) return { what: 'revealedName', words: s, t22: true };
   if (/^the total mana value of all cards revealed this way$/.test(s)) return { what: 'among', agg: 'total', stat: 'mv', among: 'revealedWay', t22: true };
+  if (/^the greatest mana value among (?:the )?cards revealed this way$/.test(s)) return { what: 'among', agg: 'greatest', stat: 'mv', among: 'revealedWay', t22: true };   // c5c34c (Alexander, Ship's Fool): the largest of them (filter.js)
   if ((m = /^the (greatest|total) (power|toughness|mana value) among (creature )?cards put into your graveyard this way$/.exec(s))) return { what: 'among', agg: m[1], stat: STAT[m[2]], among: 'gyWay', creature: !!m[3], t22: true };
   // T22: 'the mana value of that spell' (Ovika: "whenever you cast a noncreature spell"): the cast event's spell
   if ((m = /^the (mana value|power|toughness) of that spell$/.exec(s))) return { what: 'stat', stat: STAT[m[1]], of: 'castSpell', t22: true };
@@ -548,6 +553,12 @@ function family(s) {
   // cost (filter.js quantity 'objPips': ctx.obj, the creature a static counts for)
   { const pm = /^for each (white|blue|black|red|green) mana symbol in its mana cost$/.exec(s); if (pm) return { what: 'objPips', col: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[pm[1]] }; }
   { const pm = /^(?:the )?number of (white|blue|black|red|green) mana symbols in (?:its|that spell'?s) mana cost$/.exec(s); if (pm) return { what: 'evtPips', col: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[pm[1]] }; }
+  // e3e415 (chroma: Fiery Bombardment "the number of red mana symbols in the sacrificed creature's mana cost"; Phosphorescent Feast "for
+  // each green mana symbol in those cards' mana costs", the cards the reveal before it showed): filter.js sacPips / wayPips
+  if (s === 'the chosen number') return { what: 'chosenNum' };   // e3e415 (Liquid Fire: the number chosen as it was cast, obj.chosenNumber)
+  { const mx = /^(\d+) minus x$/.exec(s); if (mx) return { what: 'minusX', n: +mx[1] }; }   // e3e415 (Liquid Fire: "5 minus X", never below 0; filter.js)
+  { const pm = /^(?:equal to )?(?:the )?number of (white|blue|black|red|green) mana symbols in the sacrificed (?:creature|permanent|artifact)'s mana cost$/.exec(s); if (pm) return { what: 'sacPips', col: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[pm[1]] }; }
+  { const pm = /^for each (white|blue|black|red|green) mana symbol in those cards' mana costs$/.exec(s); if (pm) return { what: 'wayPips', col: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[pm[1]] }; }
   // T69: "for each strength vote", "the number of profit votes", "each death vote" (701.38: the votes of the ability's own vote,
   // effects.js runVote ctx.votes; read/vote.js)
   if ((m = /^(?:for each|each|the number of) ([a-z][a-z' -]*?) votes?$/.exec(s)) && !/\b(?:an?|the|that|those|this)\b/.test(m[1])) return { what: 'votes', opt: m[1] };
@@ -684,6 +695,9 @@ function readOf(n) {
     // ctx.revealedWay etc.), never the permanents on the battlefield (counted the source itself: one Treasure for any reveal)
     // T224: "the number of creatures tapped this way" filed as types ['creature'] + text 'tapped this way' (Angel's Trumpet): the noun is the type
     { const fc = of.text && /^(?:discarded|tapped|revealed|exiled) this way$/i.test(String(of.text).trim()) && (of.types || []).length === 1 ? family(core('for each ' + of.types[0] + ' ' + String(of.text).trim().toLowerCase())) : null; if (fc) return Object.assign(fc, { words: of.text }); }
+    // c5c34c (Devouring Rage): "for each Spirit sacrificed this way" filed with of.sub ['Spirit'] after an optional "sacrifice any
+    // number of Spirits" cost: the cost's picks (filter.js ownAmount 'sacAnyWay': Game#cast obj.sacAnyDone), never the Spirits in play
+    if (/^[a-z]+ sacrificed this way$/i.test(String(of.text || '').trim()) && (of.sub || []).length === 1 && !(of.types || []).length && new RegExp('^' + String(of.sub[0]).toLowerCase() + ' ').test(String(of.text).trim().toLowerCase())) return { what: 'count', count: 'sacAnyWay', sub: String(of.sub[0]), words: of.text, t22: true };
     { const fc = of.text && /\bthis way$/i.test(String(of.text).trim()) ? family(core('for each ' + String(of.text).trim())) : null; if (fc) return Object.assign(fc, { words: of.text }); }
     // T6: 'creature that died this turn' filed as a count (Blood for the Blood God!: "{1} less for each creature that died this
     // turn"): the turn's own record (count 'turn', every player's creatures)
@@ -759,7 +773,9 @@ function readOf(n) {
     // T326: "for each card in target opponent's hand" (Gerrard Capashen), "equal to the number of cards in target player's hand"
     // (Tibalt, the Fiend-Blooded) filed as a count of hand cards with those words: the player is a target (effects.js handCountKey),
     // its hand counted by filter.js quantity0 (n.target)
-    if (String(of.zone || '').toLowerCase() === 'hand' && !(of.types || []).length && /^(?:cards? in )?target (?:opponent|player)'s hand$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'tpHand', zone: 'hand', words: of.text };
+    if (String(of.zone || '').toLowerCase() === 'hand' && !(of.types || []).length && /^(?:(?:each )?cards? in )?target (?:opponent|player)'s hand$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'tpHand', zone: 'hand', words: of.text };
+    // c5c34c (Descendant of Masumaro): "for each card in your hand" filed as a count of hand cards with those words: your hand's size
+    if (String(of.zone || '').toLowerCase() === 'hand' && of.controller === 'you' && !(of.types || []).length && /^(?:each )?cards? in your hand$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'pp', zone: 'hand', who: 'you', cardType: null, words: of.text, t22: true };
     const RF = require('./filter'), q = of.text ? RF.read(of) : null;
     const out = { what: 'count', count: of.zone && of.zone !== 'battlefield' ? 'cards' : 'permanents', zone: of.zone || 'battlefield', whose: of.controller || (of.all ? 'each' : 'you'), words: of.text || (of.types || []).join(' ') };
     if (q && q.unread) out.unread = of.text;
@@ -1077,6 +1093,9 @@ function fam274(s) {
   if (R('supertypes?, card types?,? and subtypes? it has').test(s)) return { what: 't274', k: 'typeCount' };
   if (R('other creatures? on the battlefield that shares? at least one creature type with it').test(s)) return { what: 't274', k: 'shareType' };
   if ((m = /^the number of creature types among (?:non-?([a-z]+) )?creatures you control$/.exec(s))) return { what: 't274', k: 'crTypes', except: m[1] || null };
+  // c5c34c (Sarek, Federation Ambassador): "a card for every five creature types among non-Borg creatures you control": one for each
+  // full five (filter.js crTypes every)
+  if ((m = /^(?:an? [a-z]+ |one )?for every (two|three|four|five) creature types among (?:non-?([a-z]+) )?creatures you control$/.exec(s))) return { what: 't274', k: 'crTypes', except: m[2] || null, every: num(m[1]) };
   if (R('opponents? whose life total is less than half their starting life total').test(s)) return { what: 't274', k: 'lowLife' };
   if ((m = R('transformed (permanents?|creatures?) you control').exec(s))) return { what: 't274', k: 'transformed', nn: ppNoun(m[1]) };
   if (R("times? you'?ve cast (?:a|your) commander from the command zone this game").test(s)) return { what: 'cmdCasts', t274: true };
@@ -1172,6 +1191,7 @@ const OWN = [
   r => r.what === 'votes',
   r => r.what === 'evtPips',
   r => r.what === 'objPips',
+  r => r.what === 'sacPips' || r.what === 'wayPips' || r.what === 'minusX' || r.what === 'chosenNum',   // e3e415 (Fiery Bombardment, Phosphorescent Feast)
   r => r.what === 'scryN',
   r => r.what === 'paidEach',
   r => r.what === 'unattachedEqMv',   // e2 (Elminster: "costs {X} less, where X is the number of cards looked at while scrying this way"; filter.js quantity)
@@ -1241,6 +1261,9 @@ function read(n) {
   if (r && (r.unread || r.what === 'special') && /\s+as this ability resolves$/i.test(String(n.formula || ''))) {
     let r2 = null; try { r2 = readOf(Object.assign({}, n, { kind: n.kind === 'x' ? 'variable' : n.kind, formula: String(n.formula).replace(/\s+as this ability resolves$/i, '') })); } catch (_) { r2 = null; }
     if (r2 && !r2.unread && r2.what !== 'special') r = r2; }
+  /* c5c34c (Spoils of War): "X is the number of artifact and/or creature cards in an opponent's graveyard as you cast this spell." with
+     {X} in the mana cost: the X paid, which Game#castable fixes to that count (an opponent's graveyard of the caster's choice: the most) */
+  if (n.kind === 'x' && /^the number of (?:artifact|creature|land|enchantment|instant|sorcery)(?: and\/or (?:artifact|creature|land|enchantment|instant|sorcery))? cards in an opponent's graveyard as you cast this spell$/i.test(String(n.formula || '').trim())) r = { what: 'x', from: 'paid', words: String(n.formula) };
   try { Object.defineProperty(n, 'rda', { value: r, enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ }
   return r;
 }

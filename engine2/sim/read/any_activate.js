@@ -13,8 +13,15 @@ const acts = def => [].concat(def && def.abilities || []).map(a => a && (a.a || 
 // trip3 (Capricopian): "Only the player this creature is attacking may activate this ability and only during the declare attackers
 // step.": { attacked } (Game#activatable: the player it attacks, not a planeswalker's or battle's, in the declare attackers step)
 const ATT = /\bonly the player this creature is attacking may activate this ability and only during the declare attackers step\b/i;
+// c5c34c (Merseine): "Only the controller of the enchanted creature may activate this ability.": { enchCtl } (Game#activatable: whoever
+// controls the creature this Aura enchants, not the Aura's controller unless that is the same player)
+const ENCH = /\bonly the controller of the enchanted creature may activate this ability\b/i;
 function readDef(def) {
   if (!def) return null;
+  if (ENCH.test(String(def.text || '')) && !SENT.test(String(def.text || '')) && !OPPS.test(String(def.text || ''))) {
+    const xs = acts(def), own = xs.filter(a => ENCH.test(a.text || '')); const a = own.length === 1 ? own[0] : !own.length && xs.length === 1 ? xs[0] : null;
+    return a ? { a, enchCtl: true } : null;
+  }
   if (ATT.test(String(def.text || '')) && !SENT.test(String(def.text || '')) && !OPPS.test(String(def.text || ''))) {
     const xs = acts(def), own = xs.filter(a => ATT.test(a.text || '')); const a = own.length === 1 ? own[0] : !own.length && xs.length === 1 ? xs[0] : null;
     return a ? { a, attacked: true } : null;
