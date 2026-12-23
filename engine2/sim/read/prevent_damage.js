@@ -93,6 +93,7 @@ function readFrom(s) {
   if (s === 'source with the chosen name') return { chosenName: true };
   if (s === 'creature of the chosen type') return { types: ['creature'], chosenType: true };   // t326 (Circle of Solace): the creature type its permanent chose (prevent.js fromFits)   // e3 (Gideon's Intervention): the name its permanent chose (prevent.js fromFits)
   if (s === 'source of your choice of the chosen color') return { chosen: true, chosenColour: true };
+  if (s === 'source of your choice that shares a color with the exiled card') return { chosen: true, imprintColour: true };   // T326 (Mourner's Shield): a colour of the card its imprint exiled (prevent.js fromFits)
   if ((m = new RegExp('^((?:' + COLRE + ')(?:(?:,? and/or |,? or |, |,? and )(?:' + COLRE + '))*) source( of your choice)?$').exec(s))) return Object.assign({ colours: colours(m[1]) }, m[2] ? { chosen: true } : {});
   if ((m = /^(artifact|creature|land|enchantment|instant or sorcery) source( of your choice)?$/.exec(s))) return Object.assign({ types: m[1].split(' or ') }, m[2] ? { chosen: true } : {});
   if (s === 'artifact') return { types: ['artifact'] };

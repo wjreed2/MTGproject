@@ -134,6 +134,9 @@ function classify(e, rd, w0, at, a, def) {
   // T326 (Mirror of Fate): "Choose up to seven face-up exiled cards you own. Exile all the cards from your library, then put the
   // chosen cards on top of your library": the chosen cards were in exile before the library went there (effects.js: not ctx.exiled)
   if (/^choose up to seven face-up exiled cards you own\.\.\. put the chosen cards on top of your library$/.test(w) && /\bexile all the cards from your library, then put the chosen cards on top of your library\b/.test(lc(at))) return set('mirror', { n: 7, pos: 'top' });
+  // T326 (Visions): "Look at the top five cards of target player's library. You may then have that player shuffle that library.": you
+  // decide; that player shuffles (effects.js tuck may_shuffle_that)
+  if (/^you may then have that player shuffle that library$/.test(w) && /^look at the top (?:\w+) cards? of target player'?s library\. you may then have that player shuffle that library\.?$/.test(lc(at).trim())) return set('may_shuffle_that', {});
   // T326 (Agonizing Memories): "Look at target player's hand and choose two cards from it. Put them on top of that player's library in
   // any order.": you choose any two in that hand (fewer if it holds fewer); they go on top, in the order you choose (effects.js tuck hand_choose)
   if (/^put them on top of that player'?s library in any order$/.test(w) && /^look at target player'?s hand and choose two cards from it\. put them on top of that player'?s library in any order\.?$/.test(lc(at).trim())) return set('hand_choose', { n: 2, pos: 'top' });
@@ -246,6 +249,8 @@ function classify(e, rd, w0, at, a, def) {
   // T326: "Put target nonland permanent into its owner's library just beneath the top X cards of that library" (Unexpectedly
   // Absent): X the spell's own (the data may give no amount: the X paid)
   else if (/ just beneath the top x cards of (?:that|its owner'?s|their) library$/.test(w) && def && def.cost && def.cost.x) { w = w.replace(/ just beneath the top x cards of [a-z' ]+$/, ''); rd.pos = 'nth'; rd.nth = 'x'; rd.nthPaid = true; }
+  // T326 (Quarry Colossus): the same words with the "where X is" in the data's amount only ("the number of Plains you control"): X that count
+  else if (/ just beneath the top x cards of (?:that|its owner'?s|their) library$/.test(w) && e.n && e.n.kind === 'x' && e.n.formula && !/^x$/i.test(String(e.n.formula).trim())) { w = w.replace(/ just beneath the top x cards of [a-z' ]+$/, ''); rd.pos = 'nth'; rd.nth = 'x'; }
   // "{5}{B}{B}: Put this card from your graveyard on top of your library" (Champion of Stray Souls)
   { const m = /^put (?:this card|~) from your graveyard on (?:the )?(top|bottom) of your library$/.exec(w); if (m) return set('self_gy', { pos: m[1] }); }
   // "Put one of them into your hand, put one of them on the bottom of your library, and exile one of them" (Expressive

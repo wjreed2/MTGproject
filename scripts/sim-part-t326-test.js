@@ -33385,5 +33385,72 @@ row("Pattern Matcher enters with no other creature: nothing found", () => {
   check('no Hill Giant in hand', !g.you.hand.some(c => c.def.name === 'Hill Giant'), [g.you.hand.map(c => c.def.name)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+// (t326 catalog slice 26759-28499, batch 133: Visions)
+console.log("Visions: look at the top five of target player's library; you may have that player shuffle it");
+row("Visions on op with five big spells on top: I have op shuffle", () => {
+  const H = mk({ me: ['Visions'], op: ['Craw Wurm', 'Craw Wurm', 'Hill Giant', 'Hill Giant', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const big = op.you.library.concat(op.you.hand).filter(c => /Craw Wurm|Hill Giant/.test(c.def.name)); for (const c of big) { if (c.zone !== 'library') op.move(c, 'library'); op.you.library.splice(op.you.library.indexOf(c), 1); op.you.library.unshift(c); }
+  H.cast('me:Visions', { aim: 'player:op', keepTurn: true }); H.settle();
+  check('op shuffled', /op shuffles their library/.test(H.log(/shuffle/i, 4).join(' ')), [H.log(/Visions|shuffle|look/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Visions on myself with five big spells on top: I keep it as it is (no shuffle)", () => {
+  const H = mk({ me: ['Visions', 'Craw Wurm', 'Craw Wurm', 'Hill Giant', 'Hill Giant', 'Craw Wurm'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const big = g.you.library.concat(g.you.hand).filter(c => /Craw Wurm|Hill Giant/.test(c.def.name)); for (const c of big) { if (c.zone !== 'library') g.move(c, 'library'); g.you.library.splice(g.you.library.indexOf(c), 1); g.you.library.unshift(c); }
+  H.cast('me:Visions', { aim: 'player:me', keepTurn: true }); H.settle();
+  check('not shuffled', /left as it is/.test(H.log(/./, 6).join(' ')), [H.log(/Visions|shuffle|left/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 catalog slice 26759-28499, batch 134: Quarry Colossus)
+console.log("Quarry Colossus: ETB, put target creature into its owner's library just beneath the top X cards, X = Plains you control");
+row("Quarry Colossus with 2 Plains: op's Craw Wurm goes third from the top of op's library", () => {
+  const H = mk({ me: ['Quarry Colossus', 'Plains', 'Plains'], op: ['Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Plains'); H.put('me:Plains'); const cw = H.put('op:Craw Wurm'); H.settle();
+  H.cast('me:Quarry Colossus', { aim: 'op:Craw Wurm', keepTurn: true }); H.settle();
+  check('Craw Wurm third from the top', op.you.library.indexOf(cw) === 2, [op.you.library.indexOf(cw), cw.zone, H.log(/Quarry|library|Craw/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 catalog slice 26759-28499, batch 135: Mirror Golem)
+console.log("Mirror Golem: imprint, exile target card from a graveyard; protection from each of that card's card types");
+row("Mirror Golem imprints op's Lightning Bolt: protection from instants", () => {
+  const H = mk({ me: ['Mirror Golem'], op: ['Lightning Bolt', 'Lightning Bolt'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const bolts = op.you.library.concat(op.you.hand).filter(c => c.def.name === 'Lightning Bolt'); op.move(bolts[0], 'graveyard'); if (bolts[1].zone !== 'hand') op.move(bolts[1], 'hand');
+  g.pilot.chooseMay = () => true;
+  H.cast('me:Mirror Golem', { aim: 'op:Lightning Bolt', keepTurn: true }); H.settle();
+  const mg = g.bf.find(o => o.def.name === 'Mirror Golem');
+  check('the Bolt exiled and imprinted', bolts[0].zone === 'exile' && mg && mg.imprinted === bolts[0], [bolts[0].zone, mg && mg.imprinted && mg.imprinted.def.name, H.log(/Mirror|exile|imprint/i, 6)]);
+  check('protection from instants', mg && (g.chars(mg).prot || []).includes('from instants'), [mg && g.chars(mg).prot]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Mirror Golem imprints an artifact creature card: protection from artifacts and from creatures", () => {
+  const H = mk({ me: ['Mirror Golem', 'Ornithopter'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const orn = H.find('me:Ornithopter'); g.move(orn, 'graveyard');
+  g.pilot.chooseMay = () => true;
+  H.cast('me:Mirror Golem', { aim: 'me:Ornithopter', keepTurn: true }); H.settle();
+  const mg = g.bf.find(o => o.def.name === 'Mirror Golem'), pr = mg ? (g.chars(mg).prot || []) : [];
+  check('from artifacts and creatures', pr.includes('from artifacts') && pr.includes('from creatures'), [pr, orn.zone, H.log(/Mirror|exile/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+// (t326 catalog slice 26759-28499, batch 136: Mourner's Shield)
+console.log("Mourner's Shield: imprint a card from a graveyard; {2},{T}: prevent all damage this turn by a source of your choice sharing a colour with it");
+row("Mourner's Shield imprints a red card; op's Hill Giant (red) attacks; activated on op's turn after blocks: no damage from the Giant", () => {
+  const H = mk({ me: ["Mourner's Shield", 'Island', 'Island'], op: ['Lightning Bolt', 'Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op');
+  const bolt = op.you.library.concat(op.you.hand).find(c => c.def.name === 'Lightning Bolt'); op.move(bolt, 'graveyard');
+  H.put('me:Island'); H.put('me:Island'); const hg = H.put('op:Hill Giant'); hg.sick = false;
+  g.pilot.chooseMay = () => true;
+  H.cast("me:Mourner's Shield", { aim: 'op:Lightning Bolt', pool: ['C', 'C', 'C', 'C'], keepTurn: true }); H.settle();
+  const ms = g.bf.find(o => o.def.name === "Mourner's Shield");
+  check('imprinted the Bolt', ms && ms.imprinted === bolt, [ms && ms.imprinted && ms.imprinted.def.name, H.log(/Mourner|exile/i, 6)]);
+  const l0 = g.you.life; let done = false;
+  op.pilot.ninjutsu = () => { if (!done) { done = true; H.activate("me:Mourner's Shield", 0, { keepTurn: true }); } return null; };
+  H.turn('op', { attack: [['op:Hill Giant', 'me']] });
+  check('the Giant chosen', /all damage from Hill Giant this turn is prevented/.test(H.log(/prevented/i, 12).join(' ')), [H.log(/Mourner|prevent/i, 6)]);
+  check('no damage taken', g.you.life === l0, [l0, g.you.life, H.log(/prevent|Hill Giant|damage/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -182,6 +182,8 @@ function grantStatic(ch, rd, src, g) {
     const cp = rd.protChosenPlayer && src && src.chosenPlayer, cpName = cp ? (cp.game ? cp.game.name : cp.name) : null;
     const q = rd.protChosenPlayer ? (cpName ? 'from seat:' + cpName : null) : rd.protChosenCreatureType ? (src && src.chosenType ? 'from ' + plural(String(src.chosenType).toLowerCase()) : null) : rd.protChosenType ? (src && src.chosenCardType ? 'from ' + TYPE_PLURAL[src.chosenCardType] : null) : rd.protChoose ? (src && src.chosenColor ? 'from ' + ({ W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' })[src.chosenColor] : null) : rd.prot;
     if (q) { (ch.prot = ch.prot || []).push(q); (ch.protSrc = ch.protSrc || [])[ch.prot.length - 1] = src; }
+    // T326 (Mirror Golem, read/grant_keyword.js protImprintTypes): from each card type of the card its imprint exiled (none: nothing)
+    if (rd.protImprintTypes && src && src.imprinted && src.imprinted.def) for (const t of src.imprinted.def.types || []) { const tp = TYPE_PLURAL[t]; if (tp) { (ch.prot = ch.prot || []).push('from ' + tp); (ch.protSrc = ch.protSrc || [])[ch.prot.length - 1] = src; } }
   }
   // the number of a granted annihilator / crew / mobilize instance (Game#kwParamList)
   if (rd.n != null || rd.mobilize != null) { const kp = ch.kwParam || (ch.kwParam = {}); (kp[rd.kw] = kp[rd.kw] || []).push(rd.mobilize != null ? rd.mobilize : rd.n); }

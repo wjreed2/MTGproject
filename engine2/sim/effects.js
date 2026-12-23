@@ -4637,6 +4637,15 @@ const OPS = {
       if (moved && rd.thenDraw) g.draw(1);
       return moved > 0;
     }
+    if (rd.form === 'may_shuffle_that') {   // T326 (Visions, read/tuck.js): you may have the target player shuffle their library
+      if (ctx.announcing) return false;
+      const tp = chosenPlayer(g, e, ctx), h = tp && !(tp.opp && tp.opp.dead) ? (tp.self ? g : tp.opp.game) : null;
+      if (!h) return false;
+      const top = h.you.library.slice(0, 5), good = top.filter(o => !o.def.isLand).reduce((t, o) => t + (o.def.mv || 0), 0) >= 6;   // (the AI: an opponent's strong top shuffled away, its own weak one)
+      const yes = g.isHuman && g.pilot.chooseMay ? !!g.pilot.chooseMay(g, { src: ctx.src }, 'have ' + h.name + ' shuffle their library') : (h === g ? !good : good);
+      if (!yes) { g.note(`    ${h.name}'s library is left as it is`); return false; }
+      h.shuffle(h.you.library); g.note(`    ${h.name} shuffles their library`); return true;
+    }
     if (rd.form === 'hand_choose') {   // T326 (Agonizing Memories, read/tuck.js): you choose N cards in that player's hand; they go on top of that player's library
       if (ctx.announcing) return false;
       const tp = chosenPlayer(g, e, ctx);
@@ -13859,7 +13868,8 @@ const OPS = {
     if (f.chosen) {
       const T = g.table;
       const fitsS = o => !!o && !!o.def && (!f.unblocked || (o.zone === 'battlefield' && o.attacking && !((o.home || g).combat && (o.home || g).combat.blocked && (o.home || g).combat.blocked.has(o)))) && (!f.colours || f.colours.some(c => require('./table').colourNow(o).includes(c))) && (!f.creature || (o.zone === 'battlefield' ? (o.home || g).isCreature(o) : o.def.types.has('creature'))) && (!f.types || f.types.some(x => o.def.types.has(x))) && (!f.chosenColour || (ctx.src && ctx.src.chosenColor && require('./table').colourNow(o).includes(ctx.src.chosenColor)));
-      const cands = T.games.filter(h => !h.eliminated).flatMap(h => h.bf).concat(T.stack.map(it => it.obj || it.src).filter(Boolean)).filter((o, i, a) => a.indexOf(o) === i && fitsS(o));
+      const impC = f.imprintColour ? ((ctx.src && ctx.src.imprinted && ctx.src.imprinted.def && ctx.src.imprinted.def.colors) || []) : null;   // T326 (Mourner's Shield): a source sharing a colour with the imprinted card
+      const cands = T.games.filter(h => !h.eliminated).flatMap(h => h.bf).concat(T.stack.map(it => it.obj || it.src).filter(Boolean)).filter((o, i, a) => a.indexOf(o) === i && fitsS(o) && (!impC || impC.some(c => require('./table').colourNow(o).includes(c))));
       if (!cands.length) return false;
       sh.fromObj = g.pilot.chooseSource ? g.pilot.chooseSource(g, cands, ctx) : cands[0];
       if (!sh.fromObj) return false;
@@ -16212,6 +16222,7 @@ function exileBy(g, e, ctx, rd) {
       ctx.last = [];
       for (const c of picks) { if (rd.bfToo && c.zone === 'battlefield') { const hb = c.home || g; hb.move(c, 'exile', { commanderExile: true }); if (c.zone === 'exile') { ctx.last.push(c); (ctx.exiled = ctx.exiled || []).push(c); g.note(`    exile ${c.def.name} from the battlefield`); } continue; }
         const h = games.find(x => x.you.graveyard.includes(c)); if (!h) continue; exileCard(h, c, rd); if (c.zone === 'exile') { ctx.last.push(c); (ctx.exiled = ctx.exiled || []).push(c); g.note(`    exile ${c.def.name} from ${h.name}'s graveyard`); } }   // T178: what this ability exiled ("the exiled card")
+      if (rd.imprint && ctx.src && ctx.last[0] && ctx.last[0].zone === 'exile') { ctx.src.imprinted = ctx.last[0]; g.dirty(); }   // T326 (Mirror Golem, read/exile.js): the imprinted card
       return ctx.last.length > 0;
     }
     case 'host_auras': {
