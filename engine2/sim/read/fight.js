@@ -96,6 +96,9 @@ function readWords(s) {
   // T326 (Strax, Sontaran Nurse): "Choose a player at random. When you do, ~ fights another target creature that player controls."
   // (the player is chosen as it resolves, then the reflexive trigger's target among that player's creatures: effects.js)
   if (/^choose a player at random\. when you do, (?:~|this creature) fights another target creature that player controls$/.test(s)) return { who: 'self', mutual: 'fight', may: false, vs: 'random_player', upTo: false };
+  /* c5c34c (Dissension in the Ranks): "Target blocking creature fights another target blocking creature.": two creatures blocking now,
+     anyone's (effects.js fight bothBlocking) */
+  if (/^target blocking creature fights another target blocking creature$/.test(s)) return { who: 'target_any', mutual: 'fight', may: false, vs: 'other', upTo: false, bothBlocking: true };
   if (!(m = /^(.+?) fights? (.+)$/.exec(s))) return null;
   const head = m[1], v = vsOf(m[2]);
   if (!v) return null;

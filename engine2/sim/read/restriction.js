@@ -771,6 +771,13 @@ function onResolution(e, at, ot, a) {
   // Familiar): a mark on the target for this turn; the next adapt's "no +1/+1 counters" test is true once (effects.js runList)
   // T36: "Until end of turn, your opponents and creatures your opponents control with hexproof can be the targets of spells and
   // abilities you control as though they didn't have hexproof." (Detection Tower): Table#hexOkTurn for the rest of the turn
+  // e3e415 (Quarum Trench Gnomes): "{T}: If target Plains is tapped for mana, it produces colorless mana instead of white mana.": that land
+  // from now on (no duration: 611.2a's "for as long as" absent, it lasts), its white mana colorless (effects.js 'land_instead', Game#sources)
+  { const qm = /^if target (plains|island|swamp|mountain|forest) is tapped for mana, it produces colorless mana instead of (white|blue|black|red|green) mana\.?$/i.exec(String(t || '').trim());
+    if (qm) return { form: 'land_instead', sub: qm[1].toLowerCase(), from: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[qm[2].toLowerCase()], to: 'C' }; }
+  // e3e415 (Autumn Willow): "{G}: Until end of turn, Autumn Willow can be the target of spells and abilities controlled by target player
+  // as though it didn't have shroud.": this permanent, for that player's spells and abilities this turn (effects.js 'shroud_ok_tp', legalTarget)
+  if (/^(?:~|it|this creature|[a-z][a-z ,'-]*?) can be the target of spells and abilities controlled by target player as though it didn'?t have shroud\.?$/i.test(t) && /^until end of turn, (?:~|this creature|[a-z][a-z ,'-]*?) can be the target of spells and abilities controlled by target player as though it didn'?t have shroud\.?$/.test(String(at || '').toLowerCase().replace(/^[^:]*:\s*/, '').trim())) return { form: 'shroud_ok_tp' };
   if (/^can be the targets of spells and abilities you control as though they didn'?t have hexproof\.?$/i.test(t)) {
     const w = String(at || '').toLowerCase().replace(/^[^:]*:\s*/, '').trim();
     return /^until end of turn, your opponents and creatures your opponents control with hexproof can be the targets of spells and abilities you control as though they didn'?t have hexproof\.?$/.test(w) ? { form: 'hex_ok_turn' } : null;
@@ -1918,6 +1925,8 @@ function onlyIfCard(r, def) {
   const on = m.length === 3 ? m[1] === 'unless' : true, w = m.length === 3 ? m[2] : m[1];
   // e3 (Tidal Influence): "Cast this spell only if no permanents named Tidal Influence are on the battlefield." (Game#castOnlyIfWhy)
   if (on && /^no permanents named ~ are on the battlefield$/.test(w)) return { form: 'no_named' };
+  // T326 (Even the Odds): "you control fewer creatures than each opponent": fewer than every living opponent (game.js castOnlyIfWhy)
+  { const fm = /^you control fewer (creatures|lands|artifacts|enchantments) than each opponent$/.exec(w); if (on && fm) return { form: 'fewer_each', kind: fm[1].replace(/s$/, '') }; }
   if (/\bthan each opponent\b|\bnamed\b/.test(w)) return { unread: text };          // not counted by the condition reader
   const c = condOf(w, on);
   if (c.unread || !c.branch) return { unread: text };
@@ -1968,6 +1977,8 @@ function untapCard(r, def) {
 // Table sees it; a lock under a condition ("as long as this Equipment is attached", "as long as this creature is attacking")
 // or a kind LOCKS has no rule for (playing lands, paying life to cast, casting from graveyards) is unread.
 function lockCard(r, def) {
+  // e3e415 (Rock Jockey): "You can't play lands if this creature was cast this turn.": Game#landBanWhy (cards.js def.noLandCastTurn)
+  if (/^you can'?t play lands if (?:this creature|~) was cast this turn\.?$/i.test(String(r.text || '').trim()) && def && def.noLandCastTurn) return { form: 'by', by: 'land_ban_cast' };
   // T73: "As long as this Equipment is attached to a creature, …": the lock after it, held with `attached` (rdr locks)
   if (ATTACHED_LOCK.test(String(r.text || '').trim())) {
     const rest = String(r.text).trim().replace(ATTACHED_LOCK, ''), ls = locksIn(rest), have = (rdr(def).locks || []).filter(l => l.attached).map(l => l.kind);
@@ -2052,6 +2063,7 @@ function condOf(w, on) {
   if ((m = /^you control more (creatures|lands) than (?:attacking|defending) player$/.exec(w))) return { on, more: m[1].replace(/s$/, '') };
   if (/^(?:it'?s|it is) enchanted$/.test(w)) return { on, enchanted: true };
   if (/^(?:it'?s|it is) equipped$/.test(w)) return { on, equipped: true };
+  if ((m = /^(?:it'?s|it is) paired with a creature with (soulbond)$/.exec(w))) return { on, pairedKw: m[1] };   // e3e415 (Flowering Lumberknot): Table#ruleOn
   // e2 (Slumbering Dragon: "can't attack or block unless it has five or more +1/+1 counters on it"): its own counters
   if ((m = /^it has (\w+) or more ([a-z0-9+\/-]+) counters on it$/.exec(w)) && !Number.isNaN(numW(m[1]))) return { on, ctrGe: { kind: m[2], n: numW(m[1]) } };
   if ((m = /^(?:her|his|its) power is (\w+) or less$/.exec(w)) && !Number.isNaN(numW(m[1]))) return { on, powerLe: numW(m[1]) };
@@ -2087,6 +2099,7 @@ function blkCard(r, def) {
   if ((m = /^can block only (creatures with flying)$/.exec(body))) return { form: 'only', blk: { who, only: specOf(m[1]) } };
   if ((m = /^can'?t block or be blocked by (.+)$/.exec(body))) { const s = specOf(m[1]); return s ? { form: 'not', blk: { who, not: s } } : { unread: r.text }; }
   if ((m = /^can'?t (?:attack or )?block alone$/.exec(body))) return { form: 'alone', blk: { who, alone: true } };
+  if (who === 'self' && /^can'?t attack or block unless you tap an untapped creature you control not declared as an attacking or blocking creature this combat$/.test(body) && def && def.selfAtkSac && def.selfAtkSac.blk) return { form: 'by', by: 'self_atk_sac' };   // e3e415 (Hollow Warrior: Table#payBlockSelfTax)
   if (/^can'?t block unless at least two other creatures block$/.test(body)) return { form: 'others', blk: { who, others: 2 } };
   if (/^can'?t block unless a creature with greater power also blocks$/.test(body)) return { form: 'greater', blk: { who, greater: true } };
   if ((m = /^can'?t (?:attack or )?block (unless|if) (.+)$/.exec(body))) {
@@ -2171,9 +2184,13 @@ function atkCard(r, def) {
   // Table#declare)
   if (who === 'self' && /^can'?t attack unless you sacrifice a land$/.test(body) && def && def.selfAtkSac && def.selfAtkSac.sub === 'land') return { form: 'by', by: 'self_atk_sac' };
   if (who === 'self' && /^can'?t attack unless you return an? (?:enchantment|artifact|creature|land) you control to its owner'?s hand$/.test(body) && def && def.selfAtkSac && def.selfAtkSac.act === 'return') return { form: 'by', by: 'self_atk_sac' };   // e3e415 (Floodtide Serpent)
+  if (who === 'self' && /^can'?t attack or block unless you tap an untapped creature you control not declared as an attacking or blocking creature this combat$/.test(body) && def && def.selfAtkSac && def.selfAtkSac.act === 'tap') return { form: 'by', by: 'self_atk_sac' };   // e3e415 (Hollow Warrior)
   if (ATK_COST.test(body)) return { unread: r.text };                                 // a cost to attack (Phyrexian Marauder)
   if (/^can'?t attack(?: or block)?$/.test(body)) return { form: 'never', atk: { who, never: true } };
   if (/^can'?t attack(?: or block)? alone$/.test(body)) return { form: 'alone', atk: { who, alone: true } };
+  // T326 (Pipsqueak, Rebel Strongarm): "can't attack alone unless he has a +1/+1 counter on him": off while it has one (Table#ruleOn ctrGe)
+  { const cm = /^can'?t attack alone unless (?:it|he|she|they) ha(?:s|ve) an? ([+-]\d+\/[+-]\d+|[a-z]+) counter on (?:it|him|her|them)$/.exec(body);
+    if (cm && who === 'self') return { form: 'alone', atk: { who, alone: true, when: { ctrGe: { kind: cm[1], n: 1 }, on: false } } }; }
   if (/^can'?t attack unless at least two other creatures attack$/.test(body)) return { form: 'others', atk: { who, others: 2 } };
   if (/^can'?t attack unless a creature with greater power also attacks$/.test(body)) return { form: 'greater', atk: { who, greater: true } };
   if ((m = /^can'?t attack unless an? (white|blue|black|red|green) or (white|blue|black|red|green) creature also attacks$/.exec(body))) return { form: 'also', atk: { who, also: { any: [{ colour: COLW[m[1]] }, { colour: COLW[m[2]] }] } } };
@@ -2672,6 +2689,17 @@ function addCondRules(def) {
   for (const a of def.abilities || []) {
     if (a && a.kind === 'static' && ALL_DEF.test(selfName(def, a.text)) && (a.effects || []).some(x => x && x.op === 'restriction' && x.restriction_kind === 'cant_be_blocked') && !(def.restrictions || []).some(r => lc(r.text).trim() === lc(a.text).trim())) {
       const r = { kind: 'cant_be_blocked', text: a.text }; const rd = cardRead(r, def); if (rd && !rd.unread && rd.att && rd.att.allDef) def.restrictions = (def.restrictions || []).concat(r);
+    }
+  }
+  /* c5c34c (Veiled Serpent): 'it becomes a 4/4 Serpent creature with "This creature can't attack unless defending player controls an
+     Island."' for good: that rule is the card's own while it is a creature (the card-level entry; read/grant_ability.js by 'card_rule') */
+  for (const a of def.abilities || []) {
+    if (!a || a.kind !== 'triggered' || !(a.effects || []).some(x => x && x.op === 'change_type' && x.duration === 'permanent' && x.becomes && (x.becomes.types || []).includes('creature'))) continue;
+    for (const e of a.effects) {
+      if (!e || e.op !== 'grant_ability' || !(e.target && e.target.object && e.target.object.or_self) || !(e.granted && e.granted.kind === 'static') || !/^this creature can'?t attack unless defending player controls an? (?:plains|island|swamp|mountain|forest)\.?$/.test(lc(e.text).trim())) continue;
+      if ((def.restrictions || []).some(r => lc(r.text).trim() === lc(e.text).trim())) continue;
+      const r = { kind: 'cant_attack', text: e.text }; const rd = cardRead(r, def);
+      if (rd && !rd.unread && rd.atk && rd.atk.when) def.restrictions = (def.restrictions || []).concat(r);
     }
   }
   for (const a of def.abilities || []) {

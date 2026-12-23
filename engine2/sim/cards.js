@@ -103,6 +103,9 @@ const num = v => { const n = parseInt(v, 10); return Number.isFinite(n) ? n : nu
 
 function isManaAbility(a) {
   const effs = a.effects || [];
+  // e3e415 (Deep Water): "{U}: Until end of turn, if you tap a land you control for mana, it produces {U} instead …" adds no mana (a
+  // replacement of this turn's land mana, read/add_mana.js 'land_turn'): an activated ability that uses the stack, not a mana ability (605.1a)
+  if (a.kind === 'activated' && effs.length === 1 && effs[0] && effs[0].op === 'add_mana' && (require('./read/add_mana').read(effs[0], a.text || '') || {}).colours === 'land_turn') return false;
   if (a.kind === 'mana' || (a.kind === 'activated' && effs.length > 0 && effs.every(e => e.op === 'add_mana'))) return true;
   // t326 (Animal Attendant): "{T}: Add one mana of any color. If that mana is spent to cast a non-Human creature spell, …": an add with
   // the spent-mana rider read/add_mana.js reads (its grant: Game#cast applies it) beside it is still a mana ability (605.1a)
@@ -702,6 +705,11 @@ function buildDef(entry) {
     if (/(?:^|\n)this creature can'?t attack unless you sacrifice a land\.?(?: \(|$|\n)/i.test(String(def.text || ''))) def.selfAtkSac = { n: 1, sub: 'land' };
     // e3e415 (Floodtide Serpent): "This creature can't attack unless you return an enchantment you control to its owner's hand.": the same cost, a return
     { const rm = /(?:^|\n)this creature can'?t attack unless you return an? (enchantment|artifact|creature|land) you control to its owner'?s hand\.?(?: \(|$|\n)/i.exec(String(def.text || '')); if (rm) def.selfAtkSac = { n: 1, sub: rm[1].toLowerCase(), type: true, act: 'return' }; }
+    // e3e415 (Hollow Warrior): "This creature can't attack or block unless you tap an untapped creature you control not declared as an
+    // attacking or blocking creature this combat.": the same cost, a tap, as attackers (Table#payAttackTax) or blockers (payBlockSelfTax) are declared
+    if (/(?:^|\n)this creature can'?t attack or block unless you tap an untapped creature you control not declared as an attacking or blocking creature this combat\.?(?: \(|$|\n)/i.test(String(def.text || ''))) def.selfAtkSac = { n: 1, sub: 'creature', type: true, act: 'tap', blk: true };
+    // e3e415 (Rock Jockey): "You can't play lands if this creature was cast this turn." (Game#landBanWhy: it, cast this turn, castLog)
+    if ((face.restrictions || []).some(r => r && r.kind === 'players_cant' && /^you can'?t play lands if this creature was cast this turn\.?$/i.test(String(r.text || '').replace(new RegExp(String(def.name || '~').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), 'this creature').trim()))) def.noLandCastTurn = true;
     def.additional = (face.costs && face.costs.additional) || [];
     // e3 (Taste of Paradise): "As an additional cost to cast this spell, you may pay {1}{G} any number of times." (Game#castable repeatN)
     { const rp = def.additional.map(ac => ac && /^as an additional cost to cast this spell, you may pay ((?:\{[0-9wubrgc]\})+) any number of times\.?$/i.exec(String(ac.text || '').trim())).find(Boolean); if (rp) def.repeatPay = rp[1].toUpperCase(); }
@@ -976,6 +984,7 @@ function parseOptCost(raw, opts) {
     // e3e415 (Putrid Raptor: "Morph—Discard a Zombie card"; Raven Guild Initiate: "Morph—Return a Bird you control to its owner's hand"):
     // a card of that creature type (Game#optPartsOk / #payOptParts p.sub)
     if ((m = /^discard (a|an|one) ([a-z]+) card$/i.exec(p)) && SUBTYPES_LC.has(lc(m[2]))) { out.parts.push({ kind: 'discard', n: 1, sub: lc(m[2]) }); continue; }
+    if ((m = /^discard (a|an|one) (creature|artifact|land|enchantment|instant|sorcery) card$/i.exec(p))) { out.parts.push({ kind: 'discard', n: 1, type: lc(m[2]) }); continue; }   // e3e415 (Dralnu's Pet's kicker: a card of that type)
     if ((m = /^return (a|an|one) ([a-z]+) you control to its owner'?s hand$/i.exec(p)) && SUBTYPES_LC.has(lc(m[2])) && !/^(?:creature|artifact|land|permanent|enchantment|plains|island|swamp|mountain|forest)$/i.test(m[2])) { out.parts.push({ kind: 'return', n: 1, what: { sub: [m[2][0].toUpperCase() + lc(m[2]).slice(1)], controller: 'you' } }); continue; }
     // T326: "Sacrifice an artifact or creature" (Vayne's Treachery's kicker): one permanent of either type
     // e2 (Gift of Doom: "Morph—Sacrifice another creature."): one other than the permanent paying it (Game#optPartsOk / #payOptParts skip obj)
@@ -2308,7 +2317,9 @@ function finishDef(def) {
       // per cost (the same text; Game#activatable offers each), "Pay {N}" the mana one and the rest as the data words it
       const om = a.cost && !a.cost.mana && /^pay ((?:\{[^}]+\})+) or ([a-z].+?)\.?$/i.exec(String(a.cost.other || '').trim());
       // e3 (Pearl Shard: "{3}, {T} or {W}, {T}: …", filed as mana {3}, tap, other "or {W}, {T}"): two mana costs, each with {T}
-      const tm = a.cost && a.cost.mana && a.cost.tap && /^or ((?:\{[^}]+\})+), \{t\}$/i.exec(String(a.cost.other || '').trim());
+      // (T326 Granite Shard: the data's other holds the whole "{3}, {T} or {R}, {T}", its first cost the mana one)
+      const tm = a.cost && a.cost.mana && a.cost.tap && (/^or ((?:\{[^}]+\})+), \{t\}$/i.exec(String(a.cost.other || '').trim())
+        || ((m2 => m2 && m2[1].toUpperCase() === String(a.cost.mana).toUpperCase() ? [m2[0], m2[2]] : null)(/^((?:\{[^}]+\})+), \{t\} or ((?:\{[^}]+\})+), \{t\}$/i.exec(String(a.cost.other || '').trim()))));
       if (tm) {
         def.activated.push({ a: Object.assign({}, a, { cost: Object.assign({}, a.cost, { other: null }), orCost: 1 }), idx });
         def.activated.push({ a: Object.assign({}, a, { cost: Object.assign({}, a.cost, { mana: tm[1].toUpperCase(), other: null }), orCost: 2 }), idx });

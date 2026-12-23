@@ -83,6 +83,7 @@ function fits(o, f, x) {
   const d = o.def, has = t => (t === 'permanent' ? !!d.isPermanent : t === 'legendary' ? !!(d.supertypes && d.supertypes.has('legendary')) : t === 'historic' ? !!((d.supertypes && d.supertypes.has('legendary')) || d.types.has('artifact') || (d.subLc || []).includes('saga')) : d.types.has(t));
   if (f.types && !f.types.some(has)) return false;
   if (f.name != null && d.name !== f.name) return false;   // T163: a chosen name, resolved by effects.js discardNow
+  if (f.nameLc != null && String(d.name || '').toLowerCase() !== f.nameLc) return false;   // e3e415 (Stomping Slabs: read/branch.js wayOf "a card named …")
   if (f.notBasic && d.supertypes && d.supertypes.has('basic')) return false;
   if (f.basic && !(d.supertypes && d.supertypes.has('basic'))) return false;
   if (f.subs && !f.subs.some(sb => (d.subLc || []).includes(sb)) && !(f.orKw && d.keywords && d.keywords.has(f.orKw))) return false;   // (c5 orKw: Shipwreck Sifters' "or a card with disturb")
@@ -142,6 +143,10 @@ function read(e, a, def, cl) {
   // c5 (Nebuchadnezzar): "Then that player discards all cards with that name revealed this way.": the named cards among those the reveal
   // before it showed (effects.js discardOp 'named_revealed')
   if (/^(?:then )?that player discards all cards with that name revealed this way$/.test(own.trim()) && /\bchoose a card name\. target opponent reveals x cards at random from their hand\b/.test(at)) { rd.form = 'named_revealed'; rd.who = 'that'; return rd; }
+  /* c5c34c (Sirocco): "Target player reveals their hand. For each blue instant card revealed this way, that player discards that card
+     unless they pay 4 life.": card by card, that player pays the life or discards it (effects.js discardOp 'each_revealed_unless') */
+  { const sm = /^for each (white|blue|black|red|green) (instant|sorcery|creature|artifact|enchantment|land) card revealed this way, that player discards that card unless they pay (\d+) life$/.exec(words.trim());
+    if (sm && /^target player reveals their hand\. for each /.test(at)) { rd.form = 'each_revealed_unless'; rd.who = 'that'; rd.colour = ({ white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' })[sm[1]]; rd.type = sm[2]; rd.life = +sm[3]; if (e.condition && /^unless they pay \d+ life$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; return rd; } }
   // c5 (Oath of Scholars): "that player chooses target player who has more cards in hand than they do and is their opponent. The
   // first player may discard their hand and draw three cards.": the upkeep's player, if such an opponent; the draw is this one's
   // (effects.js discardOp 'oath_hand'; read/draw.js by 'oath')
@@ -244,6 +249,9 @@ function classify(e, rd, w0, at, def, a) {
   // (Cabal Therapist): the data kept the choice in the discard's words and its subject in the reveal before it
   { const m = /^choose a (nonland )?card name, then discards all cards with that name$/.exec(w);
     if (m && who0 === 'target_player' && /\bchoose a (?:nonland )?card name, then target player reveals their hand and discards all cards with that name\b/.test(lc(at))) return set('all_kind', { who: 'target_player', f: m[1] ? { chosenName: true, nonland: true } : { chosenName: true } }); }
+  /* c5c34c (Mind Extraction): "Target player reveals their hand and discards all cards of each of the sacrificed creature's colors.": every
+     card that shares a colour with the creature sacrificed to cast it (effects.js all_kind f.sacColours; a colourless one: none) */
+  if (who0 === 'target_player' && /^target player (?:reveals their hand and )?discards all cards of each of the sacrificed creature's colou?rs$/.test(w) && ((def && def.additional) || []).some(ac => /^(?:as an additional cost to cast this spell, )?sacrifice a creature\.?$/i.test(String(ac.text || '').trim()))) return set('all_kind', { who: 'target_player', f: { sacColours: true } });
   w = w.replace(/^(?:that|target) player reveals their hand,? (?:and )?(?=you (?:may )?choose\b)/, '').replace(/ also (?=discards?\b)/, ' ');
   w = w.replace(/^(?:you )?(?:mill \w+ cards?, )?(?:you )?draw (?:a|\w+) cards? and (?=each opponent|target opponent|target player)/, '');
   w = w.replace(/^(target opponent|target player|each opponent|each player|that player|they) (?:loses? \w+ life|sacrifices? [^,]+?)(?:,| and) (?=discards?\b)/, '$1 ');
@@ -312,6 +320,13 @@ function classify(e, rd, w0, at, def, a) {
       const who = /\btarget opponent reveals\b/.test(at) ? 'target_opponent' : /\btarget player reveals\b/.test(at) ? 'target_player' : /\beach opponent reveals\b/.test(at) ? 'each_opponent' : 'that_player';
       return set('n', { who, n: num(om[2] === 'a card' ? 'a' : om[2]), caster: true, may: !!om[1], revealN: rv[1] === 'a number of' || rv[1] === 'x' ? null : num(rv[1]) });
     } }
+  // e3e415 (Talara's Bane): "Target opponent reveals their hand. You choose a green or white creature card from it. You gain life equal
+  // to that creature card's toughness, then that player discards that card.": the choice, the life (rd.gainTough; the data's gain_life
+  // is this part's: rdBy) and the discard, as one (effects.js discard caster)
+  { const tb = /^you gain life equal to that creature card'?s toughness, then (?:that|the) player discards that card$/.test(w) && /\byou choose an? ([a-z ,-]+?) card from it\b/.exec(at);
+    if (tb) { const cf = cardKind(tb[1]); if (cf == null) return unread(w);
+      for (const x of (a && a.effects) || []) if (x && x !== e && x.op === 'gain_life' && /^(?:equal to )?that creature card'?s toughness$/i.test(String((x.n && x.n.formula) || (x.amount && x.amount.formula) || '').trim())) Object.defineProperty(x, 'rdBy', { value: 'discard', configurable: true, writable: true, enumerable: false });
+      return set('n', { who: /\btarget opponent reveals\b/.test(at) ? 'target_opponent' : /\btarget player reveals\b/.test(at) ? 'target_player' : 'that_player', n: 1, caster: true, cf: Object.keys(cf).length ? cf : null, gainTough: true }); } }
   // "that player discards that card" alone (the choosing was its own clause the data split off)
   if (/^(?:that|the) player discards (?:that card|those cards)$/.test(w)) {
     const pv = /\b(?:you )?(may )?choose (up to )?(an|a|one|two|three|\d+|x) ?([a-z ,-]*?) ?cards?( of that colou?r)?(?: with mana value (\d+) or less)? from (?:it|their hand)\b/.exec(at);
@@ -373,10 +388,12 @@ function classify(e, rd, w0, at, def, a) {
       const sib = x => x && x !== e && x.op === 'damage' && x.condition && new RegExp('^if that player chooses to have ' + who + ' deal damage to them instead of discarding$').test(lc(x.condition.text || ''));
       for (const x of [].concat(e.sub || [], ((a && a.effects) || []).filter(sib))) if (x && x.op === 'damage') Object.defineProperty(x, 'rdBy', { value: 'discard', configurable: true, writable: true, enumerable: false }); } }
   // ---- "unless …" (the discarding player decides)
-  { const um = / unless (?:they|you|that player) (?:discards? (an|a|one) ([a-z ,-]+?) card|pays? (\d+) life|pays? ((?:\{[^}]+\})+))$/.exec(w)
-      || (cond && /^unless (?:they|you|that player) (?:discards? (an|a|one) ([a-z ,-]+?) card|pays? (\d+) life|pays? ((?:\{[^}]+\})+))$/.exec(cond));
+  // (e3e415 Tainted Specter: "unless they put a card from their hand on top of their library": unless.top, effects.js discardOp)
+  { const um = / unless (?:they|you|that player) (?:discards? (an|a|one) ([a-z ,-]+?) card|pays? (\d+) life|pays? ((?:\{[^}]+\})+)|(puts? a card from their hand on top of their library))$/.exec(w)
+      || (cond && /^unless (?:they|you|that player) (?:discards? (an|a|one) ([a-z ,-]+?) card|pays? (\d+) life|pays? ((?:\{[^}]+\})+)|(puts? a card from their hand on top of their library))$/.exec(cond));
     if (um) {
       if (um[2] != null) { const f = cardKind(um[2]); if (f == null) return unread(w); rd.unless = { discard: { n: num(um[1]) || 1, f } }; }
+      else if (um[5]) rd.unless = { top: true };
       else if (um[3]) rd.unless = { life: +um[3] };
       else rd.unless = { mana: um[4].toUpperCase() };
       if (um.input === cond) rd.condRead = true; else w = w.slice(0, um.index);

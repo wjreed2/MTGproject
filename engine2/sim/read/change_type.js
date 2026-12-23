@@ -296,7 +296,7 @@ function readClause(c0, quotes, e, a, def, whole) {
     // (T326 Goddric, Cloaked Reveler: "… with base power and toughness 4/4, flying, and "…"": the same list after a comma)
     rest = /^with /.test(m[0]) && /^\s*and (?!it\b|has\b|have\b|is\b|loses?\b|gains?\b)/.test(rest.slice(rest.indexOf(m[0]) + m[0].length)) ? rest.replace(m[0] + ' and ', ' with ')
       : /^with /.test(m[0]) && /^, (?!it\b|has\b|have\b|is\b|loses?\b|gains?\b|and\b)[a-z][^,]*,? and /.test(rest.slice(rest.indexOf(m[0]) + m[0].length)) ? rest.replace(m[0] + ', ', ' with ') : rest.replace(m[0], ' '); }
-  else if ((m = /\b(?:with|has|have|and) (?:base )?power and (?:base )?toughness each equal to (its mana value|the number of [^,.]+?|x plus \d+)(?= until| in addition|,| and (?:has|have|gains?|loses?|is|it)\b|$)/.exec(rest))) { sp.pt = { p: { q: m[1] }, t: { q: m[1] } }; touched = true; rest = rest.replace(m[0], ' '); }
+  else if ((m = /\b(?:with|has|have|and) (?:base )?power and (?:base )?toughness each equal to (its mana value|that spell's mana value|the number of [^,.]+?|x plus \d+)(?= until| in addition|,| and (?:has|have|gains?|loses?|is|it)\b|$)/.exec(rest))) { sp.pt = { p: { q: m[1] }, t: { q: m[1] } }; touched = true; rest = rest.replace(m[0], ' '); }
   // (T326: "… a Treefolk creature with haste and base power and toughness equal to this creature's power and toughness" (Woodcaller
   // Automaton): the source's size as it resolves (608.2h))
   else if ((m = /^(?:has|have) base power and toughness equal to that creature's power and toughness(?= until|,|$)/.exec(rest))) { sp.pt = { p: { q: "that creature's power" }, t: { q: "that creature's toughness" } }; touched = true; rest = rest.replace(m[0], ' '); }
@@ -425,6 +425,10 @@ function readAbility(a, def) {
   if (a && /\bbecomes the colou?r or colou?rs of your choice\b/i.test(String(a.text || ''))) a = Object.assign({}, a, { text: String(a.text).replace(/\bbecomes the colou?r or colou?rs of your choice\b/i, 'becomes the color of your choice') });
   if (a.kind === 'static' && EQUIP_MV.test(lc(a.text).trim())) { const ct = (a.effects || []).filter(x => x && x.op === 'change_type');
     if (ct.length === 1) { put(ct[0], { form: 'shape', scope: { k: 'each', filter: { types: ['artifact'], text: 'noncreature, non-Equipment', all: null }, other: false }, dur: { k: 'static' }, sp: { subs: { add: ['equipment'], kind: 'artifact' }, equipMv: true, harm: false, quoted: null }, _t: (a.text || '').length }); return; } }
+  // c5c34c (Arcum's Weathervane): "{2}, {T}: Target snow land is no longer snow.": the target loses the snow supertype for good (layers.js
+  // sp.supers lose), as Melting's
+  if (a.kind === 'activated' && /^[^:]+: target snow land is no longer snow\.?$/.test(lc(a.text).trim())) { const ct = (a.effects || []).filter(x => x && x.op === 'change_type');
+    if (ct.length === 1 && ct[0].target && ct[0].target.object) { put(ct[0], { form: 'shape', scope: { k: 'target', filter: { types: ['land'], text: 'snow' }, n: 1, upTo: false, other: false }, dur: { k: 'perm' }, sp: { supers: { lose: ['snow'] }, harm: false, quoted: null }, _t: (a.text || '').length }); return; } }
   // e3 (Melting): "All lands are no longer snow." a static shape on every land: the snow supertype lost (layers.js sp.supers lose)
   if (a.kind === 'static' && /^all lands are no longer snow\.?(?: \(the snow supertype is removed\.?\))?$/.test(lc(a.text).trim())) { const ct = (a.effects || []).filter(x => x && x.op === 'change_type');
     if (ct.length === 1) { put(ct[0], { form: 'shape', scope: { k: 'each', filter: { types: ['land'], all: null }, other: false }, dur: { k: 'static' }, sp: { supers: { lose: ['snow'] }, harm: false, quoted: null }, _t: (a.text || '').length }); return; } }
@@ -715,16 +719,19 @@ function readAbility(a, def) {
       // (T326: "each equal to the number of cards exiled this way": what the step before it did, Trench Gorger, read/amount.js step)
       // an odd word in what the sentence DOES is not ours; in whom it is about (the filter, the card data's) or in "where X is …" it is
       // (e3, The Blackstaff of Waterdeep: "… for as long as <source> remains tapped" is the duration (durOf while_tapped), not an odd word)
-      { const lcC = lc(c).replace(/q\d+/g, ' ').replace(a && a.kind === 'triggered' ? /^when(?:ever)? [^,]+, (?=target |each |all |it |~ |this )/ : /^\u0000/, '').replace(/^[a-z' ]{3,30} — /, '').replace(e.condition ? /^as long as [^,]+, / : /^\u0000/, '').replace(/, where x is [^.]+/, ' ').replace(/power and (?:base )?toughness each equal to its mana value/, 'power and toughness each equal to that').replace(/power and (?:base )?toughness each equal to the number of cards (?:exiled|milled|revealed|discarded) this way/, 'power and toughness each equal to that').replace(/ named [^,.]+\.?$/, ' ').replace(/ for as long as (?:~|this [a-z]+|[a-z][a-z' ,-]*?) remains tapped\.?$/, ' '), vm = / (?:becomes?|is|are|has|have|loses?|gains?)\b/.exec(lcC.replace(/ that (?:isn't|aren't|is not|are not) an? [a-z]+/, ''));
+      { const lcC = lc(c).replace(/q\d+/g, ' ').replace(a && a.kind === 'triggered' ? /^when(?:ever)? [^,]+, (?=target |each |all |it |~ |this )/ : /^\u0000/, '').replace(/^[a-z' ]{3,30} — /, '').replace(e.condition ? /^as long as [^,]+, / : /^\u0000/, '').replace(/, where x is [^.]+/, ' ').replace(/power and (?:base )?toughness each equal to (?:its|that spell's) mana value/, 'power and toughness each equal to that').replace(/power and (?:base )?toughness each equal to the number of cards (?:exiled|milled|revealed|discarded) this way/, 'power and toughness each equal to that').replace(/ named [^,.]+\.?$/, ' ').replace(/ for as long as (?:~|this [a-z]+|[a-z][a-z' ,-]*?) remains tapped\.?$/, ' '), vm = / (?:becomes?|is|are|has|have|loses?|gains?)\b/.exec(lcC.replace(/ that (?:isn't|aren't|is not|are not) an? [a-z]+/, ''));
         const pred = vm && /\b(target|each|all|creatures|lands|permanents|artifacts)\b/.test(lcC.slice(0, vm.index)) ? lcC.slice(lcC.indexOf(vm[0])) : lcC;
         // (T326: "becomes a legendary 0/0 Elemental creature with haste named Vitu-Ghazi" (Awakening of Vitu-Ghazi): the name a
         // creature it becomes has, which readClause reads (sp.named; layers.js names it))
         const predN = /\bbecomes? an? [a-z0-9/ ]*\bcreature\b[^.]*? named [a-z][a-z' -]*(?=[,.]|$)/.test(pred) ? pred.replace(/ named [a-z][a-z' -]*(?=[,.]|$)/, '') : pred;
-        if (ODD.test(a && a.trigger && a.trigger.event === 'state_trigger' ? predN.replace(/^when(?:ever)? [^,]+, if this permanent is an enchantment, (?=it becomes )/, '') : predN)) { firstWords = firstWords || c; continue; } }   // (t326 Veiled Crocodile: a state head's words are not the change's)
+        if (ODD.test(a && a.trigger && (a.trigger.event === 'state_trigger' || /^if this permanent is an enchantment$/i.test(String((a.trigger.condition && a.trigger.condition.text) || '').trim())) ? predN.replace(/^when(?:ever)? [^,]+, if this permanent is an enchantment, (?=it becomes )/, '') : predN)) { firstWords = firstWords || c; continue; } }   // (t326 Veiled Crocodile: a state head's words are not the change's; c5c34c Veiled Sentry: a cast trigger's with that intervening if)
       let r = null;
       try { r = readClause(c, quotes, pickData(e, list), a, def, sents.length === 1 ? a.text : (/^until /i.test(sents[idx]) ? sents[idx] : "")); } catch (err) { if (process.env.RD_DEBUG) console.error(err); r = null; }
       if (!r) { firstWords = firstWords || c; continue; }
       if (oneAim) r.scope = { k: 'it' };
+      /* c5c34c (Veiled Sentry): "When an opponent casts a spell, if this permanent is an enchantment, it becomes …": "it" is this permanent,
+         not the spell the trigger names */
+      if (r.scope && r.scope.k === 'it' && a && a.trigger && a.trigger.event === 'cast_spell' && /^if this permanent is an enchantment$/i.test(String((a.trigger.condition && a.trigger.condition.text) || '').trim())) r.scope = { k: 'self' };
       used.set(idx, e);
       // T190: a quoted characteristic-defining P/T ("becomes a creature with haste and "This creature's power and toughness are
       // each equal to the number of lands you control."", Druid Class): the size of what it becomes (layers.js counts it as it

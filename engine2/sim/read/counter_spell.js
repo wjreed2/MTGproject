@@ -253,8 +253,10 @@ function classify(e, rd, w0, a) {
   // "… if its mana value is 2 or less" / "if it's blue": checked as it resolves
   { const c = /\s+if (.+)$/.exec(rest);
     if (c) {
-      const t = c[1]; let mm;
-      if ((mm = /^its mana value is (\d+) or (less|greater)$/.exec(t))) rd.onlyIf = { mv: { op: mm[2] === 'less' ? '<=' : '>=', n: +mm[1] } };
+      const t = c[1]; let mm, dataCond = false;
+      // T326 (Repel Intruders): "if {U} was spent to cast this spell": the data's own condition (runList checks colour_spent): nothing here
+      if (/^\{[wubrgc]\} was spent to cast this spell$/.test(t) && e.condition && e.condition.rd && e.condition.rd.k === 'colour_spent' && lc(e.condition.text).trim().replace(/[.,]$/, '') === 'if ' + t) dataCond = true;
+      else if ((mm = /^its mana value is (\d+) or (less|greater)$/.exec(t))) rd.onlyIf = { mv: { op: mm[2] === 'less' ? '<=' : '>=', n: +mm[1] } };
       else if ((mm = /^it'?s (white|blue|black|red|green)$/.exec(t))) rd.onlyIf = { colours: [COLOURS[mm[1]]] };
       else if (/^its mana value is x$/.test(t)) rd.onlyIf = { mvX: true };   // e2 (Disrupting Shoal): the X paid or pitched (effects.js onlyIfWhy)
       // T326 batch 11: Corrupted Resolve, Unified Will, Dispersal Shield (effects.js onlyIfWhy)
@@ -266,7 +268,7 @@ function classify(e, rd, w0, a) {
       else if (/^it has the same mana value as the discarded card$/.test(t)) rd.onlyIf = { mvDiscarded: true };   // t326 (Hisoka, Minamo Sensei): the card the cost discarded (ctx.discarded; effects.js onlyIfWhy)   // e3 (Ertai's Trickery: effects.js onlyIfWhy)   // trip3 (Jaded Response: effects.js onlyIfWhy)
       else if (/^no mana was spent to cast it$/.test(t)) rd.onlyIf = { noMana: true };   // c5 (Nix: effects.js onlyIfWhy, Game#cast obj.manaSpent)
       else return unread('if ' + t);
-      if (lc(e.condition && e.condition.text).trim().replace(/[.,]$/, '') === 'if ' + t) rd.condRead = true;   // T326 batch 11: the data's condition is this check (runList leaves it to onlyIf)
+      if (!dataCond && lc(e.condition && e.condition.text).trim().replace(/[.,]$/, '') === 'if ' + t) rd.condRead = true;   // T326 batch 11: the data's condition is this check (runList leaves it to onlyIf)
       rest = rest.slice(0, c.index);
     } }
   // "spell that targets you / a creature / a permanent you control" (before the controller words: "… a permanent you control")

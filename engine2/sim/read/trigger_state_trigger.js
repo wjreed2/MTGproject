@@ -36,6 +36,13 @@ function readState(rec, def) {
   // e3e415 (Sylvan Echoes): "Whenever you clash and win, …": Game#clash queues it after a clash its controller won (as Marvo's
   // "whenever you win a clash", read/trigger_attack.js clashWon); never heard as an event
   if (/^whenever you clash and win, /.test(t) && (!cond || /^(?:whenever )?you clash and win$/.test(cond))) return { form: 'clash_won', hear: null, condRead: true };
+  // e3e415 (Entangling Trap, Rebellion of the Flamekin): "Whenever you clash, …": Game#clash queues it for each clashing player's
+  // permanents after the clash, evt.clashWon whether that player won (read/branch.js "if you won": clash_won_evt)
+  if (/^whenever you clash, /.test(t) && (!cond || /^(?:whenever )?you clash$/.test(cond))) return { form: 'clash_any', hear: null, condRead: true };
+  // e3e415 (Orcish Mine): "When the last <kind> counter is removed from this Aura, …": hears Game's counter_removed on its source as
+  // the last of that kind leaves it (fits: none of that kind left)
+  { const m = /^when the last ([a-z]+) counter is removed from this (?:aura|creature|artifact|enchantment|permanent|land), /.exec(t);
+    if (m && (!cond || cond === 'when the last ' + m[1] + ' counter is removed from this ' + /from this ([a-z]+)/.exec(t)[1])) return { form: 'last_ctr', kind: m[1], hear: 'counter_removed', condRead: true }; }
   if (AWB.unlocksRoom(rec)) return { form: 'room', hear: 'room_unlocked', condRead: true };
   // t326 (Teferi's Imp, Shimmering Efreet, Warping Wurm, Ertai's Familiar): "whenever this creature phases in / out": Game#phaseSelf queues it
   if (/^(?:when(?:ever)? )?this creature phases (?:in|out)$/.test(cond) && /^when(?:ever)? this creature phases (?:in|out)\b/.test(t)) return { form: 'phase_self', hear: null, condRead: true };
@@ -165,6 +172,7 @@ function fits(g, rd, evt, src) {
   if (rd.form === 'daynight') return !rd.to || (evt && evt.to === rd.to);
   if (rd.form === 'room') return !!evt && evt.controller !== 'opp';
   if (rd.form === 'crewed') return !!evt && evt.obj === src;
+  if (rd.form === 'last_ctr') return !!evt && evt.obj === src && evt.kind === rd.kind && !((src.counters || {})[rd.kind] > 0);   // (e3e415 Orcish Mine)
   if (rd.form === 'fights') return !!evt && evt.controller !== 'opp';   // (T326 Neyith)
   if (rd.form === 'exerts') return !!evt && evt.controller !== 'opp' && !!evt.obj;   // (T326 Rohirrim Chargers)
   if (rd.form === 'my_countered') return !!evt && evt.controller !== 'opp' && !!evt.obj;   // (c5 Multani's Presence)

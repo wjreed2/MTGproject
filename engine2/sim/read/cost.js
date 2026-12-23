@@ -305,6 +305,9 @@ function readAdd(ac, t, def) {
     if (sc) return { kind: 'opt_kw', act: 'sac', type: sc[1].toLowerCase() === 'permanent' ? null : sc[1].toLowerCase(), n: 1 }; }
   // e3 (Caller of the Hunt): "As an additional cost to cast this spell, choose a creature type.": chosen as it is cast (Game#cast obj.chosenType)
   if (/^(?:as an additional cost to cast this spell, )?choose a creature type\.?$/i.test(t.trim())) return { kind: 'choose_type' };
+  // e3e415 (Liquid Fire): "As an additional cost to cast this spell, choose a number between 0 and 5.": the spell's X, chosen as it is
+  // cast (Game#castable chooseN; the spell's "the chosen number" is X, read/amount.js minusX for "5 minus X")
+  { const cn = /^(?:as an additional cost to cast this spell, )?choose a number between (\d+) and (\d+)\.?$/i.exec(t.trim()); if (cn) return { kind: 'choose_n', min: +cn[1], max: +cn[2], pay: 'none' }; }
   if (/\byou may\b/i.test(t)) return { unread: 'optional additional cost: ' + t };
   if (ac.alt && ac.kind === 'pay_mana') return { kind: 'pay_mana' };                            // T27: the mana way of an "or" line (Game#castable plans it)
   const p = plainAdd(ac, t, def);
@@ -1241,6 +1244,9 @@ function readIncrease(e, a, def) {
   if (a.kind === 'static' && SELF_MORE.test(trim(text || at)) && selfMore(def)) return { scope: 'by', by: 'self_more' };   // e2: Game#spellCost
   // e2 (Benevolent River Spirit): the waterbend additional cost's line, also filed as a static: the additional cost's ('waterbend', Game#castable)
   if (a.kind === 'static' && /^as an additional cost to cast this spell, waterbend \{\d+\}\.?$/i.test(trim(at || '')) && ((def && def.additional) || []).some(ac => additional(ac, def).kind === 'waterbend')) return { scope: 'by', by: 'additional' };
+  /* c5c34c (Squeaking Pie Sneak): "As an additional cost to cast this spell, reveal a Goblin card from your hand or pay {3}." also
+     filed as a static: the additional cost's ('reveal', Game revealCost) */
+  if (a.kind === 'static' && REVEAL.test(trim(at || '')) && ((def && def.additional) || []).some(ac => additional(ac, def).kind === 'reveal' && lc(String(ac.text || '')).trim().replace(/\.$/, '') === lc(trim(at || '')).replace(ADD_HEAD, '').replace(/\.$/, ''))) return { scope: 'by', by: 'additional' };
   // e2 (Carth the Lion): "Planeswalkers' loyalty abilities you activate cost an additional [+1] to activate." (606.4, 118.8): a
   // loyalty cost N becomes N+k (Game#loyMore; loyaltyOptions and activateLoyalty)
   { const q = a.kind === 'static' && /^planeswalkers'? loyalty abilities you activate cost an additional \[\+(\d+)\] to activate\.?$/i.exec(trim(at || text)); if (q) return { scope: 'loyalty_more', n: +q[1] }; }

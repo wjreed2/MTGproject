@@ -51,6 +51,10 @@ function read(e, a, def, where) {
     // T326 (Phyrexian Processor): "As this artifact enters, pay any amount of life.": its controller names it as it enters (614.12),
     // effects.js any_amount keeps it on the permanent (obj.enterLifePaid, read/amount.js enterLifePaid); read/replacement.js runs it
     if (/^as (?:this (?:artifact|creature|permanent)|~) enters, pay any amount of life\.?$/.test(lc(at).trim())) { rd.form = 'any_amount'; rd.entering = true; return rd; }
+    // e3e415 (Nameless Race): "… pay any amount of life. The amount you pay can't be more than the total number of white nontoken permanents
+    // your opponents control plus the total number of white cards in their graveyards.": the same, at most that many (effects.js capCol)
+    { const cm = /^as (?:this (?:artifact|creature|permanent)|~) enters, pay any amount of life\. the amount you pay can'?t be more than the total number of (white|blue|black|red|green) nontoken permanents your opponents control plus the total number of \1 cards in their graveyards\.?$/.exec(lc(at).trim());
+      if (cm) { rd.form = 'any_amount'; rd.entering = true; rd.capCol = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[cm[1]]; return rd; } }
     // T326 (Lich): "As this enchantment enters, you lose life equal to your life total.": run as it enters (read/replacement.js
     // enters_lose_all); effects.js lose_all takes the whole total (nothing when it is 0 or less: 107.1b)
     if (/^as (?:this (?:enchantment|artifact|creature|permanent)|~) enters, you lose life equal to your life total\.?$/.test(lc(at).trim())) { rd.form = 'lose_all'; rd.entering = true; return rd; }

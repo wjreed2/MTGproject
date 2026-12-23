@@ -477,7 +477,9 @@ function one(rec, def) {
   // T147: "that creature or planeswalker" (Blitz of the Thunder-Raptor, Bouncer's Beatdown), "a permanent dealt damage this way"
   // (Underworld Fires), a spell's "a permanent dealt damage by ~" (Torch the Tower: the spell's own damage, as "this way"); only
   // creatures and planeswalkers can be dealt lethal damage, and effects.js dealOne marks both
-  if ((m = /^if (a creature|a creature an opponent controls|that creature|that creature or planeswalker|a (?:creature|permanent) dealt damage this way|a creature dealt damage by ~ this turn|a permanent dealt damage by ~) would die( this turn)?, exile it instead$/.exec(t))) {
+  if ((m = /^if (a creature|a creature an opponent controls|that creature|that creature or planeswalker|a (?:creature|permanent) dealt damage this way|a creature dealt damage by ~ this turn|a creature dealt damage by enchanted creature this turn|a permanent dealt damage by ~) would die( this turn)?, exile it instead$/.exec(t))) {
+    // (e3e415 Kumano's Blessing: 'by_host', the Aura's host as the source: Game#move dieByHost)
+    if (/by enchanted creature/.test(m[1])) return !m[2] && def && def.isAura ? { form: 'die_exile', dieExile: { who: 'by_host' }, cls: { kind: 'read_elsewhere' } } : null;
     const spell = !!def && def.isPermanent === false, who = /by ~/.test(m[1]) ? (spell && m[2] ? 'this_way' : /^a permanent/.test(m[1]) ? null : 'by_self') : /this way/.test(m[1]) ? 'this_way' : /^that/.test(m[1]) ? 'that' : 'all';
     if (who === 'by_self' ? !m[2] && !spell : m[2] && spell) return { form: 'die_exile', dieExile: Object.assign({ who }, / an opponent controls$/.test(m[1]) ? { opp: true } : {}), cls: { kind: 'read_elsewhere' } };
   }
@@ -491,6 +493,13 @@ function one(rec, def) {
   // c5c34c (Bösium Strip): "If a spell cast this way would be put into a graveyard, exile it instead.": the exile after a spell its permission
   // cast from the top of the graveyard (read/play_from_zone.js gyTop: info.exileAfter)
   if (/^if a spell cast this way would be put into a graveyard, exile it instead$/.test(t) && def && (def.activated || []).some(r => r && r.a && /\buntil end of turn, you may cast instant and sorcery spells from the top of your graveyard\b/i.test(String(r.a.text || '')))) return { form: 'gy_top_exile', cls: { kind: 'read_elsewhere' } };
+  /* c5c34c (Aquamorph Entity): "As this creature enters or is turned face up, it becomes your choice of 5/1 or 1/5.": the data's two
+     records, one per event; each a choice of its controller's (614.12), each option a base size on itself (read/set_pt.js SIZE_CHOICE) */
+  if (require('./set_pt').SIZE_CHOICE.test(t) && effs.length === 1 && effs[0].op === 'modal' && effs[0].modes && Array.isArray(effs[0].modes.options) && effs[0].modes.options.length === 2 && effs[0].modes.options.every(o => { const L = [].concat(o); return L.length === 1 && L[0] && L[0].op === 'set_pt' && L[0].pump; })) {
+    const ev = rec && rec.a && rec.a.replaces ? rec.a.replaces.event : (rec && rec.replaces && rec.replaces.event);
+    if (ev === 'turned_face_up') return { form: 'face_up', cls: { kind: 'read_elsewhere' } };
+    return { form: 'enters_with', simple: true, cls: { kind: 'read_elsewhere' } };
+  }
   if (/\bas (?:~|it) is turned face up\b/.test(t)) return { form: 'face_up', cls: { kind: 'read_elsewhere' } };
   // run as it enters: the hideaway exile, "enters with N counters", "enters tapped"
   if (/^hideaway \d+\b/.test(t) && effs.some(e => e.op === 'exile')) return { form: 'hideaway', simple: true, cls: { kind: 'read_elsewhere' } };
@@ -513,7 +522,8 @@ function one(rec, def) {
   if (/^as ~ enters, remove all counters from any number of artifacts, creatures, and enchantments\. ~ enters with x \+1\/\+1 counters on it, where x is twice the number of counters removed this way\.?$/.test(t) && effs.length === 2 && effs.every(x => x && (x.op === 'remove_counter' || x.op === 'put_counter'))) {
     for (const y of effs) Object.defineProperty(y, 'rdBy', { value: 'replacement', configurable: true, writable: true, enumerable: false });
     return { form: 'enters_strip', mult: 2, types: ['artifact', 'creature', 'enchantment'], simple: true, cls: { kind: 'read_elsewhere' } }; }
-  if (/^as ~ enters, pay any amount of life\.?$/.test(t) && effs.length === 1 && effs[0].op === 'lose_life') return { form: 'enters_pay_life', simple: true, cls: { kind: 'read_elsewhere' } };
+  if (/^as ~ enters, pay any amount of life\.?(?: the amount you pay can'?t be more than the total number of (white|blue|black|red|green) nontoken permanents your opponents control plus the total number of \1 cards in their graveyards\.?)?$/.test(t) && effs.length === 1 && effs[0].op === 'lose_life')   // (e3e415 Nameless Race: the cap, read/lose_life.js capCol)
+    return { form: 'enters_pay_life', simple: true, cls: { kind: 'read_elsewhere' } };
   // T326 (Lich): "As ~ enters, you lose life equal to your life total." (read/lose_life.js lose_all), run as it enters
   // trip3 (Deadpool, Trading Card): "As ~ enters, you may exchange his text box and another creature's." (614.12, done as it enters:
   // read/change_type.js 'text_box_swap' self; effects.js; text-fx.js boxSwap, for good)
@@ -748,7 +758,7 @@ function parse(def) {
       if (rd.draw.effect === 'discard_draw') for (const x of rec.a.effects || []) if (x && ['discard', 'draw', 'mill'].includes(x.op)) Object.defineProperty(x, 'rd', { value: { key: x.rd && x.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true });   // T326 (Chains of Mephistopheles)
       if (rd.draw.effect === 'exile_top' || rd.draw.effect === 'reanimate_or_lose') { const walk = es => { for (const x of es || []) { if (!x || typeof x !== 'object') continue; if (['exile', 'play_from_zone', 'reanimate', 'lose_game'].includes(x.op)) Object.defineProperty(x, 'rd', { value: { key: x.rd && x.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); for (const k of ['sub', 'then', 'else']) if (x[k]) walk([].concat(x[k])); } }; walk(rec.a.effects); } }
     else if (rd.form === 'die_exile') {
-      if (rd.dieExile.who === 'by_self') out.dieBySelf = true; else (out.spellDie = out.spellDie || []).push(rd.dieExile);
+      if (rd.dieExile.who === 'by_self') out.dieBySelf = true; else if (rd.dieExile.who === 'by_host') out.dieByHost = true; else (out.spellDie = out.spellDie || []).push(rd.dieExile);
       for (const e of rec.a.effects || []) if (e && e.op === 'exile' && (!e.rd || e.rd.unread || e.rd.form !== 'by')) Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true });
     }
     else if (rd.form === 'regen_auto') out.regenAuto = true;
@@ -822,7 +832,7 @@ function parse(def) {
     }
   }
   if (out.toStatics) { for (const rec of out.toStatics) { def.replacements.splice(def.replacements.indexOf(rec), 1); (def.statics = def.statics || []).push(rec); } delete out.toStatics; }
-  def.rdReps = out.foundry || out.deify || out.resolveExile || out.counterExilePlay || out.enterGatherTurn || out.enterShuffleTurn || out.loseNext || out.drawPlus || out.dmgExileGy || out.dmgExileLib || out.scryDraw || out.payLifeExile || out.dmgHeal || out.dmgSpirits || out.dmgSac || out.enterUnderOpp || out.loseInstead || out.attachChoose || out.dmgToCounters || out.dmgMillSub || out.dmgCounters || out.scryPlus || out.enterSac || out.enterExileTurn || out.gy.length || out.draw.length || out.gyTurn || out.enterExile || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.spellDie ? out : null;
+  def.rdReps = out.foundry || out.deify || out.resolveExile || out.counterExilePlay || out.enterGatherTurn || out.enterShuffleTurn || out.loseNext || out.drawPlus || out.dmgExileGy || out.dmgExileLib || out.scryDraw || out.payLifeExile || out.dmgHeal || out.dmgSpirits || out.dmgSac || out.enterUnderOpp || out.loseInstead || out.attachChoose || out.dmgToCounters || out.dmgMillSub || out.dmgCounters || out.scryPlus || out.enterSac || out.enterExileTurn || out.gy.length || out.draw.length || out.gyTurn || out.enterExile || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.dieByHost || out.spellDie ? out : null;
   return def;
 }
 /** The unread replacement abilities of a card (the lock: words:replacement). */

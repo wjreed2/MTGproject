@@ -2050,6 +2050,14 @@ function makePilot(options) {
       const kills = (block.blockers || []).filter(b => b.zone === 'battlefield' && dg && p >= Math.max(1, dg.chars(b).toughness - (b.damage || 0)) && (b.def.mv || 0) >= 3);
       return !kills.length;
     },
+    /** e3e415 (Cunning Giant): unblocked, assign its combat damage to one of the defending player's creatures? The one of mana value 3
+     *  or more it kills (the costliest), unless the player is within reach of it; otherwise none (the player takes it). */
+    chooseUnbCreature(g, att, cands, dmg, opp) {
+      const life = opp && opp.game ? opp.game.you.life : 99;
+      if (dmg >= life) return null;
+      const kills = cands.filter(c => { const h = c.home || g; return !h.hasKw(c, 'indestructible') && dmg >= Math.max(1, h.chars(c).toughness - (c.damage || 0)) && (c.def.mv || 0) >= 3; });
+      return kills.sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0))[0] || null;
+    },
     /** T123: "can't untap more than N <kind>" (Static Orb, Smoke): which N untap. Lands first (mana), then the biggest creatures. */
     chooseUntapCapped(g, cands, n) {
       const v = o => (o.def.isLand ? 100 : 0) + (g.isCreature(o) ? 10 + Math.max(0, g.chars(o).power) : 0) + ((o.def.activated || []).length ? 5 : 0);

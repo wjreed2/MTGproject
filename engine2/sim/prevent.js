@@ -119,6 +119,7 @@ function fromFits(g, sh, src) {
   if (f.chosenName && !(sh.obj && sh.obj.chosenName && (src.def.name === sh.obj.chosenName || src.def.frontName === sh.obj.chosenName))) return false;   // e3 (Gideon's Intervention)
   if (f.chosenType && !(sh.obj && sh.obj.chosenType && require('./filter').hasSub(sc, src, String(sh.obj.chosenType).toLowerCase()))) return false;   // t326 (Circle of Solace)
   if (f.chosenColour && !(sh.obj && sh.obj.chosenColor && coloursOf(src).includes(sh.obj.chosenColor))) return false;
+  if (f.imprintColour && !(sh.obj && sh.obj.imprinted && sh.obj.imprinted.def && (sh.obj.imprinted.def.colors || []).some(c => coloursOf(src).includes(c)))) return false;   // T326 (Mourner's Shield)
   if (f.types && !f.types.some(t => hasType(sc, src, t))) return false;
   if (f.creature && !hasType(sc, src, 'creature')) return false;
   if (f.attacking && !src.attacking) return false;
@@ -197,6 +198,7 @@ function redirectTo(g, sh, src, rec) {
   if (r === 'source_ctl') return src ? { pl: ctlOf(g, src) } : null;
   if (r === 'source') return src && src.zone === 'battlefield' ? { obj: src } : null;   // c5c34c (Shield Dancer): to the source itself
   if (r === 'host_ctl') { const c = rec.obj || (o && o.attachedTo); return c ? { pl: ctlOf(g, c) } : null; }
+  if (r === 'host_owner') { const c = rec.obj || o; return c ? { pl: (c.ownerCard && c.ownerCard.h) || (c.stolen && c.stolen.from) || c.owner || ctlOf(g, c) } : null; }   // e3e415 (Personal Incarnation): its owner (effects.js ownerSeat's)
   if (r === 'target' || r === 'chosen') { const t = sh.redirectObj || (o && o.chosenPermanent); return t && t.zone === 'battlefield' ? { obj: t } : sh.redirectPl ? { pl: sh.redirectPl } : null; }
   return null;
 }

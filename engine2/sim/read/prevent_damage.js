@@ -76,9 +76,10 @@ function norm(text, def) {
   }
   for (const n of [...new Set(names)].filter(Boolean).sort((a, b) => b.length - a.length)) t = t.split(n).join('~');
   // A legendary card is called by its first name ("Rasputin" for Rasputin Dreamweaver), when that word is none of its own types.
-  const w1 = def && def.name && /^([A-Z][a-z]+) [A-Z]/.exec(String(def.name).split(',')[0]);
+  const w1 = def && def.name && /^([A-Z][a-z]+) (?:the )?[A-Z]/.exec(String(def.name).split(',')[0]);   // (e3e415: "Hazduhr" for Hazduhr the Abbot too)
   if (w1 && def.isLegendary && !(def.subLc || []).includes(lc(w1[1]))) t = t.replace(new RegExp('\\b' + w1[1] + '\\b', 'g'), '~');
-  return lc(t).replace(/\bthis (?:creature|permanent|artifact|enchantment|land|aura|equipment|vehicle|planeswalker|token)\b/g, '~');
+  // (e3e415 Hazduhr the Abbot: "the next X damage that would be dealt this turn to target white creature …": "this turn" after the noun)
+  return lc(t).replace(/\bthis (?:creature|permanent|artifact|enchantment|land|aura|equipment|vehicle|planeswalker|token)\b/g, '~').replace(/ that would be dealt this turn to ([^.]+?) is dealt to /g, ' that would be dealt to $1 this turn is dealt to ');
 }
 
 /** Which sources: a spec, or undefined when the words are not understood. */
@@ -94,9 +95,10 @@ function readFrom(s) {
   if (s === 'creature of the chosen type') return { types: ['creature'], chosenType: true };   // t326 (Circle of Solace): the creature type its permanent chose (prevent.js fromFits)   // e3 (Gideon's Intervention): the name its permanent chose (prevent.js fromFits)
   if (s === 'source of your choice of the chosen color') return { chosen: true, chosenColour: true };
   if (/^source of the chosen colou?r$/.test(s)) return { chosenColour: true };   // c5 (Prismatic Ward): any source of the colour its permanent chose as it entered (prevent.js fromFits sh.obj.chosenColor)
+  if (s === 'source of your choice that shares a color with the exiled card') return { chosen: true, imprintColour: true };   // T326 (Mourner's Shield): a colour of the card its imprint exiled (prevent.js fromFits)
   if ((m = new RegExp('^((?:' + COLRE + ')(?:(?:,? and/or |,? or |, |,? and )(?:' + COLRE + '))*) source( of your choice)?$').exec(s))) return Object.assign({ colours: colours(m[1]) }, m[2] ? { chosen: true } : {});
   if ((m = /^(artifact|creature|land|enchantment|instant or sorcery) source( of your choice)?$/.exec(s))) return Object.assign({ types: m[1].split(' or ') }, m[2] ? { chosen: true } : {});
-  if (s === 'artifact') return { types: ['artifact'] };
+  if (s === 'artifact' || s === 'artifacts') return { types: ['artifact'] };   // (e3e415 Martyrs of Korlis: "by artifacts")
   if (s === 'spell') return { spell: true };
   if (s === 'spell you control') return { spell: true, ctl: 'you' };
   if (s === 'spell that target it') return { spell: true, targetsIt: true };   // c5 (Bronze Horse): a spell aimed at the protected creature (prevent.js fits)
@@ -111,7 +113,8 @@ function readFrom(s) {
   // (T326 Old Fat Spider Can't See Me: "up to one target creature": none chosen, nothing prevented)
   if (s === 'x target creatures') return { target: true, what: 'creature', adj: [], xN: true };   // e3 (Serene Sunset): X of them, one shield each (effects.js)
   if (s === 'one or two target creatures') return { target: true, what: 'creature', adj: [], xN: true, nMax: 2 };   // e3 (Soul Parry): up to two of them, one shield each
-  if (s === 'target creature you control') return { target: true, what: 'creature', adj: [], ctl: 'you' };   // e3 (Kry Shield): your own creature (effects.js f.ctl)
+  if (s === 'target creature you control') return { target: true, what: 'creature', adj: [], ctl: 'you' };
+  if (s === 'another target creature') return { target: true, what: 'creature', adj: [], other: true };   // T326 (Falling Timber kicked): the spell's second target (e.target.object.other)   // e3 (Kry Shield): your own creature (effects.js f.ctl)
   if ((m = /^(up to one )?target (.+?)$/.exec(s))) { const tw = tgtWords(m[2]); if (tw && (tw.noun === 'creature' || tw.noun === 'permanent')) return Object.assign({ target: true, what: tw.noun, adj: tw.adj }, m[1] ? { upTo: true } : {}); return undefined; }
   if (s === 'that creature') return { that: true };
   if (s === 'that creature and each creature blocking it') return { that: true, andBlockers: true };   // c5c34c (Feint): one shield more per creature blocking it (effects.js)
@@ -198,6 +201,7 @@ function readRedirect(s) {
   if (s === 'you') return 'you';
   if (s === "that source's controller" || s === "the source's controller") return 'source_ctl';
   if (s === 'its controller' || s === "that creature's controller") return 'host_ctl';
+  if (s === 'its owner') return 'host_owner';   // e3e415 (Personal Incarnation): the protected creature's owner (prevent.js)
   if (/^target creature(?: you control)?$/.test(s)) return 'target';
   if (s === 'target attacking creature') return 'target';   // c5c34c (Turn the Tables): the target's qualifier is on the effect's own target (e.target)
   if (s === 'another target creature') return 'target';
@@ -219,6 +223,8 @@ function readThen(r) {
   if ((m = new RegExp('^put that many ' + KIND + ' counters on (~|it|him|her|that creature)$').exec(r))) return { k: 'put_counter', kind: m[1], n: 'that', on: m[2] === 'that creature' ? 'that' : 'self' };
   if ((m = new RegExp('^put an? ' + KIND + ' counter on (~|it|him|her)$').exec(r))) return { k: 'put_counter', kind: m[1], n: 1, on: 'self' };
   if (/^you gain life equal to the damage prevented this way$/.test(r) || /^you gain that much life$/.test(r)) return { k: 'gain_life' };
+  // e3e415 (Shadowbane): "If damage from a black source is prevented this way, you gain that much life": only from a source of that colour
+  { const cm = /^if damage from an? (white|blue|black|red|green) source is prevented this way, you gain that much life$/.exec(r); if (cm) return { k: 'gain_life', srcColour: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[cm[1]] }; }
   if (/^the source's controller draws cards equal to the damage prevented this way$/.test(r)) return { k: 'draw', who: 'source_ctl' };
   if (/^that creature's owner shuffles it into their library$/.test(r)) return { k: 'shuffle_that', n: 1 };
   // trip3 (Khârn the Betrayer): "If damage would be dealt to ~, prevent that damage and an opponent of your choice gains control of it"
@@ -282,6 +288,9 @@ function readSentence(s0, rest) {
   if (/^prevent all combat damage that would be dealt to you this combat$/.test(s)) s = s.replace(/ this combat$/, ' this turn');
   // e3 (Plated Pegasus): "prevent 1 damage that spell would deal to that permanent or player": the same as "prevent 1 of that damage"
   s = s.replace(/^(if a spell would deal damage to a permanent or player, prevent (\w+)) damage that spell would deal to that permanent or player$/, '$1 of that damage');
+  /* c5c34c (Cloak of Confusion): "you may have it assign no combat damage this turn": the trigger's creature assigns none (the may is
+     the effect's own, read/may.js; "If you do" follows) */
+  s = s.replace(/^you may have it assign no combat damage this turn$/, 'it assigns no combat damage this turn');
   const out = { amount: 'all', pool: false, once: false, combat: null, to: { k: 'any' }, from: null, both: false, redirect: null, then: null, cond: null, dur: 'static' };
   let m;
   const turn = /\bthis turn\b/.test(s) || /^until end of turn, /.test(s);
@@ -356,6 +365,13 @@ function readSentence(s0, rest) {
   if ((m = /^the next (\w+) damage that (a source of your choice) would deal to (.+?) is dealt to any target instead$/.exec(s))) {
     out.pool = true; out.amount = num(m[1]) != null ? num(m[1]) : m[1] === 'x' ? 'x' : undefined; out.redirect = 'target'; out.redirectAny = true;
     if (out.amount === undefined || !setFrom(m[2]) || !setTo(m[3])) return fail();
+    return noTail() ? out : null;
+  }
+  // e3e415 (Mirrorwood Treefolk): "The next time damage would be dealt to this creature this turn, that damage is dealt to any target
+  // instead": one damage event (once), sent where Shining Shoal's goes (effects.js redirectAny)
+  if ((m = /^the next time damage would be dealt to (.+?), that damage is dealt to any target instead$/.exec(s))) {
+    out.once = true; out.redirect = 'target'; out.redirectAny = true;
+    if (!setTo(m[1])) return fail();
     return noTail() ? out : null;
   }
   if ((m = /^the next (\w+) damage that would be dealt to (.+?) is dealt to (.+?) instead$/.exec(s))) {

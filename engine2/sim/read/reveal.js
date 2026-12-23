@@ -603,10 +603,11 @@ function classify(e, rd, w0, at, a, def) {
     // "Look at target player's hand and choose a card from it. That player discards that card." (Thrull Surgeon, Mind Warp):
     // the hand is looked at here; the choosing caster's discard / exile does the rest (its reader reads who chooses)
     const ml = /^look at (target player's|target opponent's|that player's|each opponent's) hand and choose (?:a|one|two|three|x|up to (?:one|two|three|x)) cards?(?: [a-z ,]+?)? from it(?:, where x is [^.]+)?$/.exec(w);   // (e3e415 Discordant Dirge: ", where x is the number of verse counters on this enchantment": the discard's own X)
-    if (ml && nx && (nx.op === 'discard' || nx.op === 'exile')) {
+    if (ml && nx && (nx.op === 'discard' || nx.op === 'exile' || nx.op === 'tuck')) {
       let dr = null; try { dr = nx.op === 'discard' ? require('./discard').read(nx, a, def) : null; } catch (_) { dr = null; }
       if (nx.op === 'discard' && !(dr && !dr.unread && dr.caster)) return unread(w);
       if (nx.op === 'exile' && !(nx.rd && nx.rd.form === 'hand' && nx.rd.chooser === 'you')) return unread(w);
+      if (nx.op === 'tuck') { let tr = null; try { tr = nx.rd || require('./tuck').read(nx, a, def); } catch (_) { tr = null; } if (!(tr && tr.form === 'hand_choose')) return unread(w); }   // (T326 Agonizing Memories: read/tuck.js hand_choose)
       return set('hand', { whose: WHOSE[ml[1]], pub: false, rider: nx.op });
     } }
   // T326 (Vivien, Arkbow Ranger: "You may reveal a creature card you own from outside the game and put it into your hand"): a
@@ -622,6 +623,9 @@ function classify(e, rd, w0, at, a, def) {
   // hand, seen by you (the play_from_zone beside it is read/play_from_zone.js 'opp_hand_free')
   if (e.op === 'look_at' && /\btarget opponent may draw [a-z]+ cards?\. if they do, look at that player'?s hand and you may cast a spell from their hand without paying its mana cost\b/.test(lc(at || ''))) return set('hand', { whose: 'aim', pub: false });
   if (/^look at target player's hand, the top card of that player's library, and any face-down creatures they control$/.test(w)) return set('hand', { whose: WHOSE["target player's"], pub: false, more: true });
+  // trip3 (Thought Hemorrhage): "Choose a nonland card name. Target player reveals their hand.": the name chosen first (effects.js
+  // reveal 'hand' chooseName), the damage and the search after it count and find that name
+  if ((m = /^choose (an? [a-z, ]*?card name)\. target player reveals their hand$/.exec(w))) { const ph = require('./choose').phrase(m[1]); if (ph && ph.kind === 'card_name') return set('hand', { whose: SUBJ['target player'] === 'opp' ? 'aim' : SUBJ['target player'], pub: true, chooseName: ph }); }
   // a whole hand
   if ((m = new RegExp('^(?:have )?(?:' + SUBJ_RE + ' )?(reveals?|looks? at) (?:their|his or her|your) hand$').exec(w)) || (m = /^(?:()(look at) )(target player's|target opponent's|that player's|an opponent's|each opponent's|its controller's|defending player's) hand$/.exec(w))) {
     const whose = m[3] ? WHOSE[m[3]] : m[1] ? SUBJ[m[1]] : 'you';
@@ -650,6 +654,9 @@ function classify(e, rd, w0, at, a, def) {
     if (!d || d.any) return unread(w);
     return set('from_hand', { find: { alts: d.alts }, n: 'any', whose: 'each' });
   }
+  // e3e415 (Phosphorescent Feast, chroma): "Reveal any number of cards in your hand. You gain 2 life for each green mana symbol in those
+  // cards' mana costs.": any cards, the AI's pick (pilot.chooseSearch); the count is filter.js wayPips
+  if (/^reveal any number of cards in your hand$/.test(w) && /^chroma — reveal any number of cards in your hand\. you gain \d+ life for each (?:white|blue|black|red|green) mana symbol in those cards' mana costs\.?$/.test(lc(at).trim())) return set('from_hand', { find: { any: true }, n: 'any' });
   // "you may reveal a Dinosaur card from your hand" / "reveal any number of blue cards in your hand"
   if ((m = /^reveal (a|an|one|two|three|any number of) ([a-z ,]+?) cards? (?:from|in) your hand$/.exec(w))) {
     const d = RSL.descOf(m[2]);
@@ -675,7 +682,11 @@ function classify(e, rd, w0, at, a, def) {
   // T326 (Wood Sage): "… reveal the top four cards of your library and put all of them with that name into your hand": the reveal; the
   // put is the return after it (read/reanimate.js among_lib)
   { const L = (a && a.effects) || [], i = L.indexOf(e), nm = /^(reveal the top \w+ cards of your library) and put all of them with that name into your hand$/.exec(w);
-    if (nm && L.slice(0, i).some(x => x && x.op === 'choose' && x.choice === 'card_name') && L.slice(i + 1).some(x => x && x.op === 'return_from_gy' && /^put all of them with that name into your hand\.?$/i.test(String(x.text || '').trim()))) w = nm[1]; }
+    if (nm && L.slice(0, i).some(x => x && x.op === 'choose' && x.choice === 'card_name') && L.slice(i + 1).some(x => x && (x.op === 'return_from_gy' || x.op === 'search_library') && /^put all of them with that name into your hand\.?$/i.test(String(x.text || '').trim()))) w = nm[1]; }   // (e3e415 Desperate Research: filed as a search)
+  /* c5c34c (Tahngarth's Glare): "Look at the top three cards of target opponent's library, then put them back in any order. That
+     player looks at the top three cards of your library, then puts them back in any order.": your top three, ordered by the player
+     whose library you looked at (effects.js top orderBy 'that': ctx.topSeat) */
+  if ((m = /^that player looks at the top (two|three|four|five) cards of your library, then puts them back in any order$/.exec(w)) && /^look at the top (\w+) cards of target opponent's library, then put them back in any order\. that player looks at the top \1 cards of your library, then puts them back in any order\.?$/.test(lc((a && a.text) || '').trim())) return set('top', { whose: 'you', n: num(m[1]), back: 'any', orderBy: 'that' });
   // the top N of a library
   { const re = new RegExp('^(?:' + SUBJ_RE + ' )?(?:(?:shuffles? (?:your|their) library, then )?)(reveals?|looks? at) the top (card|(\\w+) cards) of (your|their|target player\'s|target opponent\'s|that player\'s|that opponent\'s|each player\'s|each opponent\'s|an opponent\'s|defending player\'s|its owner\'s) library(.*)$');
     if ((m = re.exec(w))) {
@@ -684,7 +695,7 @@ function classify(e, rd, w0, at, a, def) {
       else if (m[1] && m[5] === 'your') return unread(w);           // another player looks at your library (piles)
       // T326 (Goblin Guide: "Whenever this creature attacks, defending player reveals the top card of their library"): the attack's
       // player (effects.js drawSeats thatIs 'defending'), as Zara's hand above; outside an attack trigger there is none to name
-      if (!whose || whose === 'opp' || (whose === 'defending' && !(a && a.trigger && a.trigger.event === 'attack'))) return unread(w);
+      if (!whose || whose === 'opp' || (whose === 'defending' && !(a && a.trigger && /^(?:attack|unblocked)$/.test(a.trigger.event)))) return unread(w);   // (T326 Coral Fighters: "attacks and isn't blocked")
       if (/^shuffle/.test(w.replace(SUBJ_RE, '').trim()) || /\bshuffles? (?:your|their) library, then\b/.test(w)) rd.shuffleFirst = true;
       let n = m[4] ? (m[4] === 'x' ? null : num(m[4])) : 1;
       if (m[4] && n == null && m[4] !== 'x') return unread(w);
@@ -696,6 +707,13 @@ function classify(e, rd, w0, at, a, def) {
       // P45b: "… then put them back in any order. You may have that player shuffle." (Portent): you decide, that player shuffles
       else if (whose !== 'you' && /^(?:,? ?then )?put them back in any order\. you may have that player shuffle(?: their library)?$/.test(tail)) { extra.back = 'any'; extra.mayShuffle = 'that'; tail = ''; }
       else if (/^and put (?:it|that card) into your hand$/.test(tail)) { extra.toHand = true; tail = ''; }
+      /* c5c34c (Reviving Vapors): "Reveal the top three cards of your library and put one of them into your hand.": the pick is the
+         ability's own bounce effect (read/search_library.js pickWords 'pick' from the revealed cards) */
+      else if (whose === 'you' && /^and put one of them into your hand$/.test(tail) && listOf(a && a.effects, []).some(x => x !== e && x.op === 'bounce' && /^put one of them into your hand$/i.test(String(x.text || '').trim()))) { tail = ''; }
+      // e3e415 (Stomping Slabs): "…, then put those cards on the bottom of your library in any order" (effects.js top: back 'bottom')
+      else if (whose === 'you' && /^(?:,? ?then )?put (?:them|those cards) on the bottom of your library in any order$/.test(tail)) { extra.back = 'bottom'; tail = '';
+        // (the data's own copy of that sentence, a tuck after it: this reveal plays it)
+        for (const x of (a && a.effects) || []) if (x && x !== e && x.op === 'tuck' && /^(?:then )?put (?:them|those cards) on the bottom of your library in any order\.?$/i.test(String(x.text || '').trim())) Object.defineProperty(x, 'rdBy', { value: 'reveal', configurable: true, writable: true, enumerable: false }); }
       // P45b: the pick in the same effect: "…, then put one of them into your hand and the rest into your graveyard" (Organ
       // Hoarder), ". Put up to two of them into your hand and the rest on the bottom of your library in a random order" (The
       // Mana Rig): read/search_library.js pickWords, run after the look (rd.then)
@@ -706,6 +724,10 @@ function classify(e, rd, w0, at, a, def) {
         if (p && !p.unread && p.form === 'among' && p.to && p.find) { extra.then = { form: 'among', find: p.find, n: p.n, to: p.to, rest: p.rest || null, tapped: !!p.tapped, upTo: !!p.upTo, may: !!p.may, reveal: false }; tail = ''; }
       }
       if (tail) return unread(w);
+      /* c5c34c (Natural Selection): "… then put them back in any order. You may have that player shuffle." with the second sentence filed
+         as its own choose effect: Portent's mayShuffle 'that' (that choose is this reading's, read/choose.js rdBy 'reveal') */
+      if (extra.back === 'any' && !extra.mayShuffle && (whose === 'aim' || whose === 'target_player' || whose === 'that')) { const L = listOf(a && a.effects, []), nx = L[L.indexOf(e) + 1];
+        if (nx && nx.op === 'choose' && /^you may have that player shuffle(?: their library)?\.?$/i.test(String(nx.text || '').trim())) { extra.mayShuffle = 'that'; nx.rdBy = 'reveal'; } }
       if (whose !== 'you' && whose !== 'each' && extra.toHand) return unread(w);
       return set('top', Object.assign({ whose, n }, extra));
     } }

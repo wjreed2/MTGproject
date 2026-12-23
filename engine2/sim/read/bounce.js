@@ -79,6 +79,10 @@ function classify(e, rd, w0, at, a, def) {
   // c5c34c (Scarab of the Unseen): "Return all Auras attached to target permanent you own to their owners' hands": the target is the
   // permanent (yours by ownership, whoever controls it); every Aura on it as it resolves goes (effects.js bounce 'auras_on_owned')
   if (/^return all auras attached to target permanent you own to their owners'? hands$/.test(w)) return set('auras_on_owned');
+  // e3e415 (Planar Overlay): "Each player chooses a land they control of each basic land type. Return those lands to their owners'
+  // hands.": each player, for each basic land type, one land of theirs with it (a different one each; their choice), all returned
+  // (effects.js bounce 'each_basic_type')
+  if (/^return those lands to their owners'? hands$/.test(w) && /^each player chooses a land they control of each basic land type\. return those lands to their owners'? hands\.?$/.test(at.trim())) return set('each_basic_type');
   if (/^(?:then )?put the rest of the exiled cards into your hand$/.test(w) && /\bfor each card type, you may exile a card of that type from among them\b/.test(at)) return set('exiled_rest');
   if (/^if that spell is countered this way\b/.test(cond) || / instead of into (?:that player'?s|its owner'?s|their|his or her) graveyard$/.test(w)) return set('countered');   // a countered spell's "instead" destination (runList)
   // e2 (Soulfire Grand Master): "The next time you cast an instant or sorcery spell from your hand this turn, put that card into your

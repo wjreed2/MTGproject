@@ -349,6 +349,9 @@ const MODS = [
     if (m[1] !== 'x') c[m[2]] = NUM[m[1]] || +m[1];
     if (m[3]) c[m[4]] = NUM[m[3]] || +m[3];
     if (Object.keys(c).length) rd.counters = c; }],
+  // T326 (Bogardan Phoenix): "… return it to the battlefield under your control and put a death counter on it" with no put_counter op
+  // filed: the counter, on it as it is returned (rd.counters; nothing sees the difference from "enters with" for a death counter)
+  [/^put (a|an|one|two|three) (death) counters? on it\b/, (rd, m) => { rd.withCounters = true; rd.counters = Object.assign({}, rd.counters, { [m[2]]: { a: 1, an: 1, one: 1, two: 2, three: 3 }[m[1]] }); }],
   // "…, then return this card to the battlefield transformed under your control" (Journey to Eternity): the Aura itself after
   [/^then return this card to the battlefield transformed under your control\b/, rd => { rd.thenSelfTransformed = true; }],
   // Harold and Bob: "It's an Aura enchantment with enchant Forest you control and "Enchanted Forest has '{T}: Add three mana
@@ -643,6 +646,10 @@ function grammar(rd, w) {
   // c5 (Oath of Ghouls): "The first player may return a creature card from their graveyard to their hand.": the upkeep's player
   // (the event's, rd.from 'that'), their own graveyard
   if (/^the first player may return an? [a-z]+ card from their graveyard to their hand$/.test(s)) { s = s.replace(/^the first player may /, 'you may '); rd.firstPlayer = true; }
+  // e3e415 (Mangara's Blessing): "When a spell or ability an opponent controls causes you to discard this card, you gain 2 life, and you
+  // return this card from your graveyard to your hand at the beginning of the next end step": the trigger's head and the gain before it
+  // (their own effects) are not this return's words
+  s = s.replace(/^(?:when a spell or ability an opponent controls causes you to discard this card, )?you gain \w+ life, and you (?=return this card from your graveyard to your hand at the beginning of the next end step$)/, '');
   const m = SENTENCE.exec(s);
   if (!m) return 'no return sentence';
   if (m[1]) rd.may = true;

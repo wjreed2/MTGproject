@@ -17,6 +17,7 @@ const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7 };
 
 const CDA = /^(?:[a-z' ,-]+? — )?(?:~|this (?:creature|card|token|permanent|vehicle))'s (power and toughness are each|power is|toughness is) equal to (.+?)(?: and its toughness is equal to that number(?: plus (\d+|[a-z]+))?)?\.?$/;
 const COIN_SHAPE = /^as (?:this creature|~) enters, flip a coin\. if the coin comes up heads, (?:this creature|~) enters as an? \d+\/\d+ creature with [a-z]+\. if it comes up tails, (?:this creature|~) enters as an? \d+\/\d+ creature with [a-z]+\.?$/;   // (T326 Molten Sentry)
+const SIZE_CHOICE = /^as (?:this creature|~) enters or is turned face up, it becomes your choice of \d+\/\d+ or \d+\/\d+\.?$/;   // (c5c34c Aquamorph Entity)
 const SHAPE_CHOICE = /^as (?:this creature|~) enters, it becomes your choice of (?:an? \d+\/\d+ creature with [a-z]+, )+(?:or )?an? \d+\/\d+ creature with [a-z]+\.?$/;   // (e2 Corrupted Shapeshifter)
 // T326 (Primal Clay): "As this creature enters, it becomes your choice of a 3/3 artifact creature, a 2/2 artifact creature with flying,
 // or a 1/6 Wall artifact creature with defender in addition to its other types": each option one record (size, Wall, keyword)
@@ -119,6 +120,9 @@ function early(e, a, def) {
   // haste. If it comes up tails, …": each branch's size, as Corrupted Shapeshifter's (read/replacement.js COIN_SHAPE; the branch the flip's)
   { const pm = /^enters as an? (\d+)\/(\d+) creature$/.exec(own.trim());
     if (pm && a.kind === 'replacement' && COIN_SHAPE.test(whole.trim())) { put(e, { form: 'shape', scope: { k: 'self' }, dur: { k: 'perm' }, sp: { pt: { p: +pm[1], t: +pm[2] }, harm: false, quoted: null }, _t: t }); return true; } }
+  // c5c34c (Aquamorph Entity): each option a bare size, as the data's pump holds it (read/replacement.js runs the choice as it enters or
+  // is turned face up)
+  if (!own && e.pump && Number.isFinite(e.pump.p) && Number.isFinite(e.pump.t) && a.kind === 'replacement' && SIZE_CHOICE.test(whole.trim())) { put(e, { form: 'shape', scope: { k: 'self' }, dur: { k: 'perm' }, sp: { pt: { p: e.pump.p, t: e.pump.t }, harm: false, quoted: null }, _t: t }); return true; }
   { const pm = /^an? (\d+)\/(\d+) creature$/.exec(own.trim());
     if (pm && a.kind === 'replacement' && SHAPE_CHOICE.test(whole.trim())) { put(e, { form: 'shape', scope: { k: 'self' }, dur: { k: 'perm' }, sp: { pt: { p: +pm[1], t: +pm[2] }, harm: false, quoted: null }, _t: t }); return true; } }
   { const pm = /^an? (\d+)\/(\d+) (wall )?artifact creature(?: with ([a-z]+))?(?: in addition to its other types)?$/.exec(own.trim());
@@ -191,4 +195,4 @@ function parse(def) {
 }
 function read(e, a, def) { return require('./change_type').read(e, a, def); }
 
-module.exports = { COIN_SHAPE, SHAPE_CHOICE, SHAPE_CHOICE2, parse, read, of: read, early, CDA };
+module.exports = { COIN_SHAPE, SHAPE_CHOICE, SHAPE_CHOICE2, SIZE_CHOICE, parse, read, of: read, early, CDA };

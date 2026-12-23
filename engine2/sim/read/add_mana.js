@@ -83,7 +83,12 @@ function fixedOnce(mana) {
   const groups = s.split(/\s*,\s*(?:or\s+)?|\s+or\s+/).map(x => (x.match(/\{([WUBRGC])\}/gi) || []).map(t => t[1].toUpperCase()));
   if (groups.length > 1 && groups.some(gr => gr.length > 1)) {
     const k = groups[0].length, cs = [...new Set([].concat(...groups))];
-    if (!groups.every(gr => gr.length === k)) return null;
+    // e3e415 (Adarkar Unicorn): "{U} or {C}{U}": groups of different sizes where one holds every other (as a multiset) is that one
+    // (more mana of the same kinds is never worse: unspent mana just empties, 500.4); any other mix of sizes is not read
+    if (!groups.every(gr => gr.length === k)) {
+      const big = groups.slice().sort((x, y) => y.length - x.length)[0], has = (sup, sub) => { const r = sup.slice(); return sub.every(c => { const i = r.indexOf(c); if (i < 0) return false; r.splice(i, 1); return true; }); };
+      return groups.every(gr => has(big, gr)) ? big : null;
+    }
     const key = gr => gr.slice().sort().join(''), have = new Set(groups.map(key));
     const mixes = n => (n === 0 ? [[]] : [].concat(...cs.map((c, i) => mixes(n - 1).filter(m => !m.length || cs.indexOf(m[0]) >= i).map(m => [c].concat(m)))));
     const all = new Set(mixes(k).map(key));
@@ -113,6 +118,10 @@ function read(e, words) {
   // c5c34c (Pulse of Llanowar): "it produces mana of a color of your choice instead of any other type": the table lock's (read/restriction.js
   // land_mana basic; Game#sources), it adds nothing itself
   if (!m && /^it produces mana of a colou?r of your choice instead of any other type\.?$/.test(w)) { rd.colours = 'by'; rd.by = 'restriction'; return rd; }
+  // e3e415 (Deep Water): "Until end of turn, if you tap a land you control for mana, it produces {U} instead of any other type.": a
+  // replacement of this turn's land mana of yours (effects.js add_mana 'land_turn', Game#sources landTypeTurn), no mana added now
+  { const lm = /^it produces \{([wubrgc])\} instead of any other type\.?$/.exec(w.trim());
+    if (lm && /^if you tap a land you control for mana$/.test(lc(e && e.condition && e.condition.text).trim().replace(/[.,]$/, '')) && /\buntil end of turn, if you tap a land you control for mana, it produces \{[wubrgc]\} instead of any other type\b/.test(lc(words))) { rd.colours = 'land_turn'; rd.unit = lm[1].toUpperCase(); rd.condRead = true; return rd; } }
   if (m && (FIXED.test(m) || /^[wubrgc]+$/.test(m)) && !/in any combination/.test(w)) { rd.colours = 'fixed'; rd.once = fixedOnce(e.mana); }
   else {
     let hit = null;
