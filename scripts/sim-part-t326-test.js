@@ -34817,5 +34817,40 @@ row("no Employee, Performer or Robot: nothing", () => {
   check('no Treasure, no ticket', !g.bf.some(o => o.isToken && o.def.name === 'Treasure') && !((g.you.pcounters || {}).ticket > 0), [H.bf('me'), g.you.pcounters]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+console.log("Siren's Call (23 Dec): on op's turn before attackers: op's creatures attack if able; at the end step op's non-Wall creatures that didn't attack (held since the turn began) are destroyed");
+row("cast in op's main phase: Bears attack and live; tapped Hill Giant dies; Wall of Wood and the just-cast Craw Wurm stay", () => {
+  const H = mk({ me: ["Siren's Call", 'Island'], op: ['Grizzly Bears', 'Hill Giant', 'Wall of Wood', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put("me:Siren's Call", 'hand');
+  const gb = H.put('op:Grizzly Bears'), hg = H.put('op:Hill Giant'), ww = H.put('op:Wall of Wood'); H.settle();
+  let cw = null, cast = false;
+  H.turn('op', { main1: () => { if (cast) return; cast = true; hg.tapped = true; cw = H.put('op:Craw Wurm'); cw.sick = true; H.cast("me:Siren's Call", { pool: ['U'], keepTurn: true }); H.settle(); }, attack: [['op:Grizzly Bears', 'me']] });
+  check("Siren's Call cast", cast && H.log(/cast Siren's Call/, 30).length === 1, H.log(/Siren|cast/i, 8));
+  check('the Bears attacked and live', gb.zone === 'battlefield' && gb.attackedKey != null, [gb.zone, gb.attackedKey, H.log(/Bears|attack/i, 6)]);
+  check('the tapped Hill Giant (did not attack) is destroyed', hg.zone === 'graveyard', [hg.zone, H.log(/destroy|Siren/i, 8)]);
+  check('Wall of Wood stays', ww.zone === 'battlefield', ww.zone);
+  check('Craw Wurm (not held since the turn began) stays', cw && cw.zone === 'battlefield', cw && cw.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+console.log("Zefram Cochrane, Warp Pioneer (23 Dec): once during each of my turns I may cast an artifact spell from the top of my library");
+row("Sol Ring on top: cast from the library on my turn; a second artifact the same turn: no", () => {
+  const H = mk({ me: ['Zefram Cochrane, Warp Pioneer', 'Sol Ring', 'Mind Stone'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Zefram Cochrane, Warp Pioneer'); const sr = H.find('me:Sol Ring'), ms = H.find('me:Mind Stone');
+  for (const o of [ms, sr]) { if (o.zone !== 'library') g.move(o, 'library'); g.you.library.splice(g.you.library.indexOf(o), 1); g.you.library.unshift(o); } H.settle();
+  g.you.pool.push('C', 'C', 'C');
+  const opt = g.castFromOptions().find(x => x.obj === sr);
+  check('Sol Ring (top) castable from the library', !!opt, g.castFromOptions().map(x => x.obj && x.obj.def.name));
+  if (opt) { if (opt.mark) opt.mark(); g.cast(opt.obj, opt.info); H.settle(); }
+  g.you.pool.push('C', 'C', 'C');
+  check('Sol Ring on the battlefield', sr.zone === 'battlefield', [sr.zone, H.log(/Sol Ring|Zefram/i, 4)]);
+  check('Mind Stone (now on top) not castable again this turn', g.you.library[0] === ms && !g.castFromOptions().some(x => x.obj === ms), [g.you.library[0] && g.you.library[0].def.name, g.castFromOptions().map(x => x.obj && x.obj.def.name)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("on op's turn: the top artifact is not offered", () => {
+  const H = mk({ me: ['Zefram Cochrane, Warp Pioneer', 'Sol Ring'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Zefram Cochrane, Warp Pioneer'); const sr = H.find('me:Sol Ring');
+  if (sr.zone !== 'library') g.move(sr, 'library'); g.you.library.splice(g.you.library.indexOf(sr), 1); g.you.library.unshift(sr); H.settle();
+  H.t.active = op; g.phase = 'opp'; g.you.pool.push('C', 'C', 'C');
+  check('not offered', !g.castFromOptions().some(x => x.obj === sr), g.castFromOptions().map(x => x.obj && x.obj.def.name));
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

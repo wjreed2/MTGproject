@@ -228,6 +228,10 @@ function interpretText(text) {
     // c5 (Nettling Imp): "… the active player has controlled continuously since the beginning of the turn": the active player's, not
     // summoning sick (Game#untap clears o.sick for what its controller has held since its turn began; 302.6)
     eat(/\b(?:that )?the active player has controlled continuously since the beginning of the turn\b/g, (g, o) => { const act = g.table ? g.table.active : g; return (o.home || g) === act && !o.sick; });
+    // t326 (Siren's Call: "… destroy all non-Wall creatures that player controls that didn't attack this turn. Ignore this effect for each
+    // creature the player didn't control continuously since the beginning of the turn."): the active player's (it is cast only on an
+    // opponent's turn, and its end step is that turn's), not a Wall, not attacked this turn (o.attackedKey), held since the turn began (!o.sick)
+    eat(/^non-wall creatures that player controls that didn'?t attack this turn; ignore creatures not controlled continuously since the beginning of the turn$/g, (g, o) => { const act = g.table ? g.table.active : g, h = o.home || g; return h === act && !hasSub(h, o, 'wall') && !(o.attackedKey != null && o.attackedKey === h.turnKey) && !o.sick; });
     // e2 (Wall of Nets): "all creatures blocked by this creature" (at end of combat): the attackers it blocked this combat
     eat(/\b(?:that (?:are|were) )?blocked by (?:this creature|~)$/g, (g, o, src) => !!src && paired(g, o).includes(src) && !!o.attacking);
     // T326 (Archangel of Strife): "controlled by players who chose war": its controller's word as the source entered (Game#_entered

@@ -1178,7 +1178,7 @@ function classify(e, rd, w, at, def, a) {
 // source's chosen creature type), landWords (which lands), once. A rider on the spells cast this way ("If you cast a
 // creature spell this way, it gains haste") is another sentence: the caller refuses it (rider).
 function topQualified(t, at) {
-  const s = String(t || '').replace(/\.$/, '').replace(/^you may look at the top card of your library any time, and /, '');
+  let s = String(t || '').replace(/\.$/, '').replace(/^you may look at the top card of your library any time, and /, '');
   if (/^(?:you may )?play lands from the top of your library$/.test(s)) return { kind: 'lands_from_top' };
   // "Once each turn, you may cast a spell from the top of your library if it shares a card type with a card exiled with this
   // creature" (Cemetery Illuminator): st.sharesExiled (rules.js objTest: the cards exiled with the source, 607.2a)
@@ -1196,6 +1196,9 @@ function topQualified(t, at) {
       if (ol[1]) st.landWords = [ol[1].trim()];
       if (wt) st.whenToken = wt[1].charAt(0).toUpperCase() + wt[1].slice(1);
       return st; } }
+  // t326 (Zefram Cochrane, Warp Pioneer): "Once during each of your turns, you may cast an artifact spell from the top of your library.":
+  // once each turn, and only during its controller's turns (st.yourTurn: Game#castFromOptions)
+  const yt = /^once during each of your turns, /.test(s); if (yt) s = s.replace(/^once during each of your turns, /, 'once each turn, ');
   const m = /^(once each turn, )?you may (play (historic |snow )?lands and )?cast (?:an? )?([a-z, /]*?)\s*spells?((?: with [a-z0-9 ]+?| of the chosen type)?) from the top of your library$/.exec(s);
   if (!m) return null;
   // T8: "If you cast a creature spell this way, it gains haste until end of turn" (Thundermane Dragon): st.hasteEot (Game#castFromOptions)
@@ -1214,6 +1217,7 @@ function topQualified(t, at) {
   if (hasteEot) st.hasteEot = true;
   if (flashRider) st.flashRider = true;
   if (m[1]) st.once = true;
+  if (yt) st.yourTurn = true;
   if (m[3]) st.landWords = [m[3].trim()];   // (T130: 'snow' lands, Isu: a supertype)
   const q = m[5].trim();
   let c;
@@ -1289,6 +1293,8 @@ function staticOf(w, at, dt, def) {
   // T214: "As long as ~ is on the battlefield, you may cast Knight spells from your graveyard" (Haakon): a static of the permanent
   // holds only while it is there; the clause adds nothing
   { const AL = /^as long as (?!(?:an?|another|one|two|each|no|any) )(?:~|this [a-z]+|[a-z ,'-]+?) is on the battlefield, (?=you may )/; if (AL.test(w || '') || (!w && AL.test(at || ''))) { w = (w || '').replace(AL, ''); at = (at || '').replace(AL, ''); } }
+  // t326 (Zefram Cochrane): the data kept only the head "Once during each of your turns" as the effect's words: the ability's sentence
+  if (/^once during each of your turns\.?$/.test(String(w || '').trim()) && /^once during each of your turns, you may cast /.test(String(at || '').trim())) w = null;
   const t = w || at;
   let m;
   // e2 (Falco Spara, Pactweaver): "You may cast spells from the top of your library by removing a counter from a creature you control

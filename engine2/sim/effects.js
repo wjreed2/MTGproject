@@ -23656,6 +23656,10 @@ function thatAllBound(g, list, e, ctx) {
     if (p.opp) return p.opp; if (p.self) return { game: g, self: true };
     if (p.obj) { const h = p.obj.home || (g.table ? g.table.games.find(x => x.bf.includes(p.obj)) : null); return h ? (h === g ? { game: g, self: true } : g.opps.find(q => q.game === h) || { game: h }) : null; }
   }
+  // t326 (Siren's Call: "Creatures the active player controls attack this turn if able. At the beginning of the next end step, destroy all
+  // non-Wall creatures that player controls …"): "that player" is the active player the sentence before named (no target, no choice)
+  { const at = (String(ctx.abilityText || '') + ' ' + String((ctx.src && ctx.src.def && ctx.src.def.text) || '')).toLowerCase();   // (a delayed trigger's ctx.abilityText is 'delayed trigger': the card's words)
+    if (/\bcreatures the active player controls\b/.test(at) && !/\btarget (?:player|opponent)\b/.test(at)) { const act = g.table ? g.table.active : g; if (act) return act === g ? { game: g, self: true } : (g.opps.find(q => q.game === act) || { game: act }); } }
   return (ctx.tpLast && (ctx.tpLast.opp || (ctx.tpLast.self ? { game: g, self: true } : null))) || g.thatOpp || null;
 }
 function runList0(g, list, ctx) {
