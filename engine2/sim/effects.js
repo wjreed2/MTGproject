@@ -1245,6 +1245,9 @@ function csFits(rd, it, g, ctx) {
     if (rd.notFromHand && it.obj.castFrom === 'hand' && !it.obj.isCopy) return false;
     if (rd.fromGy && (it.obj.castFrom !== 'graveyard' || it.obj.isCopy)) return false;   // e3 (Laquatus's Disdain)
     if (rd.namesExiled) { const src = ctx && ctx.src, names = new Set(src ? (g.table ? g.table.games : [g]).flatMap(h => h.you.exile.filter(o => o.exiledWith === src)).map(o => o.def.name) : []); if (!String(d.name).split(' // ').concat(d.name).some(n => names.has(n))) return false; }   // c5c34c (Grimoire Thief)
+    if (rd.notAimedByName) { const src = ctx && ctx.src, T = g.table;   // c5c34c (Goblin Artisans): not a spell another permanent of that name aims an ability at
+      if (T && T.stack.some(s => s && s !== it && s.kind !== 'spell' && s.ctx && s.ctx.src && s.ctx.src !== src && String(s.ctx.src.def && s.ctx.src.def.name).toLowerCase() === rd.notAimedByName
+        && [...(s.ctx.picked || new Map()).values()].some(v => [].concat(v || []).includes(it)))) return false; }
     if (rd.secondTurn) { const h = it.obj.home || g, k = h.table ? h.table.turnId() : h.turnKey; if (!(it.obj.tableNthKey === k && it.obj.tableNth === 2)) return false; }   // c5c34c (Second Guess: Game#cast tableNth)
     if (rd.exiledName) { const src = ctx && ctx.src; if (!src || !(g.table ? g.table.games : [g]).some(h => h && h.you.exile.some(x => x.exiledWith === src && x.def && (x.def.name === d.name || String(d.name).split(' // ').includes(x.def.name))))) return false; }   // e3e415: Mindreaver
     if (rd.chosenName) { const nm = ctx && ctx.src && ctx.src.chosenName; if (!nm || (d.name !== nm && !String(d.name).split(' // ').includes(nm))) return false; }   // T326: Declaration of Naught

@@ -408,6 +408,10 @@ function read(e, a, def, where, ptext, prev) {
   // the Equipment named, the permanent granting the ability (ctx.granter)
   if (!rd.anaphor && obj && obj.or_self && a && a.kind === 'static' && def && def.name && /^equipped creature has "/.test(lc(at))
     && lc(at).includes('"{t}: put ' + (/^[aeiou]/.test(lc(e.counter_kind)) ? 'an ' : 'a ') + lc(e.counter_kind) + ' counter on ' + lc(def.name) + '"')) rd.anaphor = 'granter';
+  // c5c34c (Rakdos Riteknife: 'Equipped creature … has "{T}, Sacrifice a creature: Put a blood counter on Rakdos Riteknife."'; the
+  // data's object is "on Rakdos Riteknife"): the Equipment named, the permanent granting the ability (ctx.granter)
+  if (!rd.anaphor && obj && a && a.kind === 'static' && def && def.name && lc(String(obj.text || '').trim()) === 'on ' + lc(def.name)
+    && /^equipped creature\b[^"]* has "/.test(lc(at)) && lc(at).includes(' counter on ' + lc(def.name) + '."')) { rd.anaphor = 'granter'; rd.ownQual = true; }
 
   // T79: "Tap target creature defending player controls and put a stun counter on it" (Mjölnir): the data gave the counter a
   // target of its own (the AI put it on another player's creature): "it" is the one target of the effect before it

@@ -13986,5 +13986,64 @@ row("Magnetic Web {1}, {T}: a magnet counter on target creature (op's Gray Ogre)
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
+row("Rakdos Riteknife on Hill Giant: {T}, sacrifice a Gray Ogre: a blood counter on the Riteknife, the Giant gets +1/+0; {B}{R}, sacrifice the Riteknife: op sacrifices one permanent", () => {
+  const H = mk({ me: ['Rakdos Riteknife', 'Hill Giant', 'Gray Ogre'], op: ['Grizzly Bears', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), o = H.G('op');
+  const rk = H.put('me:Rakdos Riteknife', 'battlefield'), hg = H.put('me:Hill Giant', 'battlefield'), go = H.put('me:Gray Ogre', 'battlefield'); hg.sick = false;
+  H.put('op:Grizzly Bears', 'battlefield'); H.put('op:Craw Wurm', 'battlefield');
+  rk.attachedTo = hg; g.dirty(); H.settle();
+  const p0 = +H.pt('me:Hill Giant').split('/')[0];
+  const rec = g.grantedAbilities(hg).find(r => /blood counter/i.test((r.a && r.a.text) || ''));
+  check('Hill Giant has the granted ability', !!rec);
+  H.t.active = g;
+  const info = rec && g.activatable(hg, rec);
+  check('activatable', !!info);
+  if (info) { g.activate(hg, rec, info); H.settle(); }
+  check('the Giant is tapped, the Gray Ogre sacrificed, a blood counter on the Riteknife (not the Giant)', hg.tapped && go.zone === 'graveyard' && ((rk.counters || {}).blood || 0) === 1 && !((hg.counters || {}).blood), [hg.tapped, go.zone, rk.counters, hg.counters, H.log(/blood|sacrific/i, 6)]);
+  g.dirty(); H.settle();
+  const p1 = +H.pt('me:Hill Giant').split('/')[0];
+  check('the Giant gets +1/+0 per blood counter', p1 === p0 + 1, [p0, p1]);
+  const n0 = o.bf.length;
+  H.aim(g, 'op'); g.you.pool.push('B', 'R');
+  const rec2 = rk.def.activated.find(r => /Target player sacrifices/i.test((r.a && r.a.text) || r.text || '')), info2 = rec2 && g.activatable(rk, rec2);
+  check('the sacrifice ability is activatable', !!info2, [!!rec2, rk.def.activated.map(r => r.text || (r.a && r.a.text)), rk.zone, g.you.pool]);
+  if (info2) { g.activate(rk, rec2, info2); H.settle(); } g.you.pool.length = 0;
+  const n1 = o.bf.length;
+  check('the Riteknife is gone and op sacrificed one permanent (one blood counter)', rk.zone === 'graveyard' && n1 === n0 - 1, [rk.zone, n0, n1, H.log(/sacrific/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+for (const win of [true, false]) row(`Goblin Artisans: I cast Ornithopter and tap the Artisans in response; the flip is ${win ? 'won: I draw a card, the Ornithopter resolves' : 'lost: my Ornithopter is countered'}`, () => {
+  const H = mk({ me: ['Goblin Artisans', 'Ornithopter', 'Hill Giant x10'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const ga = H.put('me:Goblin Artisans', 'battlefield'); ga.sick = false; H.put('me:Ornithopter', 'hand'); H.settle();
+  const rec = ga.def.activated[0];
+  let used = false;
+  H.resp.me = (gg, v) => { if (used || gg !== g || !v.top || !v.top.obj || v.top.obj.def.name !== 'Ornithopter') return null; const info = g.activatable(ga, rec); if (!info) return null; used = true; g.rng = () => win ? 0.1 : 0.9; return { obj: ga, rec, info }; };
+  const hand0 = g.you.hand.length;
+  H.cast('me:Ornithopter', { pool: ['C'] }); H.settle(); H.resp.me = null;
+  const orn = H.find('me:Ornithopter', ['battlefield', 'graveyard']);
+  check('the Artisans were activated in response (tapped)', used && ga.tapped, [used, ga.tapped, H.log(/Artisans|Ornithopter|coin/i, 8)]);
+  if (win) check('won: a card drawn, the Ornithopter on the battlefield', H.log(/coin flip: won/).length === 1 && g.you.hand.length === hand0 && orn && orn.zone === 'battlefield', [g.you.hand.length, hand0, orn && orn.zone, H.log(/coin|draw|Ornithopter/i, 8)]);
+  else check('lost: the Ornithopter countered, into my graveyard; no card drawn', H.log(/coin flip: lost/).length === 1 && g.you.hand.length === hand0 - 1 && orn && orn.zone === 'graveyard', [g.you.hand.length, hand0, orn && orn.zone, H.log(/coin|counter|Ornithopter/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
+row("Goblin Artisans x2: the first aims its ability at my Ornithopter; the second can't target that spell (another creature named Goblin Artisans aims at it)", () => {
+  const H = mk({ me: ['Goblin Artisans', 'Goblin Artisans', 'Ornithopter', 'Hill Giant x10'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me');
+  const a1 = H.put('me:Goblin Artisans', 'battlefield'), a2 = g.bf.find(x => x.def.name === 'Goblin Artisans' && x !== a1) || H.put('me:Goblin Artisans', 'battlefield'); a1.sick = false; a2.sick = false;
+  H.put('me:Ornithopter', 'hand'); H.settle(); g.rng = () => 0.1;
+  const rec = a1.def.activated[0]; let u1 = false, tried2 = null;
+  H.resp.me = (gg, v) => { if (gg !== g || !v.top || !v.top.obj) return null;
+    if (!u1 && v.top.obj.def.name === 'Ornithopter') { const info = g.activatable(a1, rec); if (!info) return null; u1 = true; return { obj: a1, rec, info }; }
+    if (u1 && tried2 === null && v.top.obj === a1) { const info = g.activatable(a2, rec); tried2 = !!info; return info ? { obj: a2, rec, info } : null; }
+    return null; };
+  H.cast('me:Ornithopter', { pool: ['C'] }); H.settle(); H.resp.me = null;
+  check('the first Artisans activated, aimed at the Ornithopter', u1 && a1.tapped, [u1, a1.tapped, H.log(/Artisans|coin/i, 8)]);
+  check('the second Artisans had no legal target: not activated (untapped), one flip only', !a2.tapped && H.log(/coin flip/).length === 1, [tried2, a2.tapped, H.log(/Artisans|coin|target/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
