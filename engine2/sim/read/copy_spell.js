@@ -50,6 +50,7 @@ function read(e, a, def, cl) {
   const f = (e.target && e.target.object) || {};
   const key = own + '|' + lc(a && a.text).length + '|' + (f.text || '') + '|' + (f.types || []).join(',') + '|' + lc(e.condition && e.condition.text) + '|' + (e.rdBy || '') + '|' + (a && a.kind || '') + '|' + JSON.stringify(e.n || null);
   if (e.rd && (e.rd.key === key || (!a && e.rd.form))) return e.rd;
+  if (require('./draft').noted(own || lc(a && a.text))) { e.rd = { key, form: 'by', by: 'draft' }; return e.rd; }   // e3e415 (Arcane Savant: "copy a card you exiled with cards named ~"): no card was exiled in a draft (read/draft.js)
   // e3e415 (Meletis Charlatan): "The controller of target instant or sorcery spell copies it. That player may choose new targets for
   // the copy.": the plain target copy ("copy target … spell. you may choose new targets …"), its copier the spell's controller
   // (copier 'caster': effects.js copy_spell, the player whose spell it is)

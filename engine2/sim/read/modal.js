@@ -194,6 +194,10 @@ function readChoice(e, words) {
   // e2 (Ghostly Dancers): "return an enchantment card from your graveyard to your hand or unlock a locked door of a Room you control"
   if (opts.length === 2 && /\breturn an? [a-z]+ card from your graveyard to your hand or unlock a locked door of a room you control\.?$/.test(w) && [].concat(opts[0])[0] && [].concat(opts[0])[0].op === 'return_from_gy' && [].concat(opts[1])[0] && [].concat(opts[1])[0].op === 'transform_flip') return { form: 'choice' };
   if (opts.length === 2 && /\bgets? [+-](?:\d+|x)\/[+-](?:\d+|x) or [+-](?:\d+|x)\/[+-](?:\d+|x)\b/.test(w)) return { form: 'choice' };
+  // c5c34c (Nature's Blessing): "Put a +1/+1 counter on target creature or that creature gains banding, first strike, or trample.": one of
+  // the four, chosen as it resolves
+  if (opts.length === 4 && /^(?:(?:\{[^}]+\})+, discard a card: )?put a \+1\/\+1 counter on target creature or that creature gains [a-z ]+, [a-z ]+, or [a-z ]+\.?$/.test(w)
+    && [].concat(opts[0]).length === 1 && [].concat(opts[0])[0] && [].concat(opts[0])[0].op === 'put_counter' && opts.slice(1).every(o => [].concat(o).length === 1 && [].concat(o)[0] && [].concat(o)[0].op === 'grant_keyword')) return { form: 'choice' };
   if (opts.length === 2 && /\bput an? [a-z+\/0-9-]+ counter on [a-z ]+ or remove (?:one|an? [a-z+\/0-9-]+ counter) from it\b/.test(w)) return { form: 'choice' };
   if (opts.length === 2 && /\bput an? (?:[+\-0-9\/]+|loyalty) counter or an? (?:[+\-0-9\/]+|loyalty) counter on\b/.test(w)) return { form: 'choice' };   // (T185: "a +1/+1 counter or a loyalty counter on it", Elspeth Conquers Death)
   if (opts.length === 2 && /\bcreate an? [a-z]+ token or an? [a-z]+ token\b/.test(w)) return { form: 'choice' };

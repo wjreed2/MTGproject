@@ -3490,7 +3490,7 @@ const PREDEF_TOKENS = {
 // "Flanking, protection from white, haste" -> "flanking"): '' when every item is a keyword the token has. Protection from a
 // quality is the token's text (table.js protTexts reads it); toxic / firebending N are kwParams'; ward {N} only when read.
 function kwRest(text, def) {
-  const items = TOKEN_KEYWORDS.map(k => k.replace(/ /g, '\\s+')).concat(['protection from (?:white|blue|black|red|green|everything|artifacts|creatures)(?:,? (?:and )?from (?:white|blue|black|red|green|artifacts|creatures))*', 'toxic \\d+', 'firebending \\d+'], def.keywords.has('vanishing') ? ['vanishing \\d+'] : [], def.keywords.has('crew') ? ['crew \\d+'] : [], def.keywords.has('ward') ? ['ward \\{[^}]+\\}'] : [], def.keywords.has('devour') ? ['devour \\d+'] : []);
+  const items = TOKEN_KEYWORDS.map(k => k.replace(/ /g, '\\s+')).concat(['protection from (?:white|blue|black|red|green|everything|artifacts|creatures)(?:,? (?:and )?from (?:white|blue|black|red|green|artifacts|creatures))*', 'toxic \\d+', 'cumulative upkeep (?:\\{[^}]+\\})+', 'firebending \\d+'], def.keywords.has('vanishing') ? ['vanishing \\d+'] : [], def.keywords.has('crew') ? ['crew \\d+'] : [], def.keywords.has('ward') ? ['ward \\{[^}]+\\}'] : [], def.keywords.has('devour') ? ['devour \\d+'] : []);
   const re = new RegExp('(^|[.;,\\n]\\s*|\\band\\s+)(?:it has |has |with )?(?:' + items.join('|') + ')(?=\\s*(?:[.;,\\n]|\\band\\b|$))', 'gi');
   // (an Aura's / Equipment's "gets +1/+1 and has trample" and a copy's "with vigilance and menace" keep their keywords: whole)
   if (/\b(?:enchanted|equipped) creature\b|^copy of\b/i.test(String(text || '').trim())) return String(text).trim();
@@ -3606,6 +3606,9 @@ function tokenDef(spec) {
   }
   // T88: keywords with other words: the words without the keyword items are built the same way, or are the token's
   // unbuilt text (Game#audit skips it as the token is made; the card lock's tokenTextGaps)
+  // c5c34c (Splintering Wind's Splinter): "Cumulative upkeep {G}" among a token's keywords: the keyword with its cost (finishDef's
+  // upkeep trigger, 702.24a); kwRest takes the words out
+  { const cu = /\bcumulative upkeep ((?:\{[^}]+\})+)/i.exec(String(spec.abilities_text || '')); if (cu && !def.keywords.has('cumulative upkeep')) def.keywords.set('cumulative upkeep', cu[1]); }
   let kwUnbuilt = null;
   if (!tokAbs && spec.abilities_text && !spec._predefAbilities) {
     const rem = kwRest(spec.abilities_text, def);
@@ -3615,6 +3618,11 @@ function tokenDef(spec) {
       if (!ab && !/\n/.test(rem)) { const kwFree = selfName(rem.replace(/^["“]|["”]\.?$/g, '').trim(), spec.name), cg = require('./rules').compileGranted(kwFree);
         if (cg && cg.trigger) ab = [{ kind: 'triggered', trigger: Object.assign({}, cg.trigger, cg.holder ? {} : { subject: { or_self: true } }), effects: cg.effects, text: kwFree }];
         else if (cg && cg.cost) ab = [{ kind: 'activated', cost: cg.cost, effects: cg.effects, text: kwFree }]; }
+      // c5c34c (Splintering Wind's Splinter): "When it leaves the battlefield, it deals 1 damage to you and each creature you control.":
+      // a leaves-the-battlefield trigger of the token, filed as Sorrow's Path's two damage effects (read/damage.js: you, then each creature)
+      { const lm = !ab && /^["\u201c]?when it leaves the battlefield, it deals (\d+) damage to you and each creature you control\.?["\u201d]?$/i.exec(String(rem).trim());
+        if (lm) { const n = { kind: 'fixed', value: +lm[1] };
+          ab = [{ kind: 'triggered', trigger: { event: 'ltb', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'damage', n, target: { who: 'you' } }, { op: 'damage', n, target: { who: 'you', object: { types: ['creature'], controller: 'you', all: true } } }], text: 'When this creature leaves the battlefield, it deals ' + lm[1] + ' damage to you and each creature you control.' }]; } }
       if (!ab) ab = oppCastUncreature(rem);   // (T326, Blink's Alien Angel)
       if (ab) tokAbs = ab; else kwUnbuilt = rem;
     }
@@ -3647,6 +3655,13 @@ function tokenDef(spec) {
   // Tarmogoyf, "*/1+*"; T326: Consuming Blob's Ooze, "*/*+1"): the same count with N more toughness (Game#chars: def.starTPlus)
   { const nm = String(spec.name || '').toLowerCase(), gm = /^(.+?)'s power is equal to (the number of [^."]+?) and its toughness is equal to that number plus (\d+)\.?$/i.exec(String(spec.abilities_text || '').trim());
     if (gm && (gm[1].toLowerCase() === nm || /^this (?:token|creature)$/i.test(gm[1])) && (!spec.pt || /^\*\/(?:\d+\+)?\*(?:\+\d+)?$/.test(String(spec.pt).trim()))) { def.starPT = gm[2]; def.starTPlus = +gm[3]; def.hasPT = true; tokAbs = tokAbs || []; } }
+  // c5c34c (Gemini Engine's Twin): "Its power is equal to this creature's power and its toughness is equal to this creature's toughness.":
+  // the creator's, set as the token is made (effects.js makeTokens ptOfSrc; the words are the effect's, not a quoted ability: 608.2h)
+  if (!tokAbs && /^its power is equal to this creature'?s power and its toughness is equal to this creature'?s toughness\.?$/i.test(String(spec.abilities_text || '').trim())) { def.ptOfSrc = true; def.hasPT = true; tokAbs = []; kwUnbuilt = null; }
+  // c5c34c (Master of the Hunt's Wolves of the Hunt): "bands with other creatures named Wolves of the Hunt" (702.22c): the keyword
+  // 'bands with other named:<name>' (Game#formBands, Table#blockShare / combat damage: banding among creatures of that name)
+  { const bm = !tokAbs && /^["\u201c]?bands with other creatures named ([^."\u201d]+)\.?["\u201d]?$/i.exec(String(spec.abilities_text || '').trim());
+    if (bm) { def.keywords.set('bands with other named:' + bm[1].trim().toLowerCase(), true); tokAbs = []; kwUnbuilt = null; } }
   finishDef(def);
   // c5c34c (The Girl in the Fireplace's Human Noble): a token's own static prevention ("Prevent all damage that would be dealt to this
   // token."): read like a card's (def.rdPrev, prevent.js standing)

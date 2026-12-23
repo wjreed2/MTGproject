@@ -212,6 +212,10 @@ function readWords(s, e, a, kind, def) {
     const pv = bs[bs.length - 2];
     if (/^if you do\b/i.test(String(e.text || '').trim()) && pv && pv.op === 'exile' && pv.zone_from === 'graveyard' && pv.n && pv.n.kind === 'fixed') { try { Object.defineProperty(pv, 'rfeAllOrNone', { value: true, enumerable: false, configurable: true }); } catch (_) {} }
     if (bs.length && bs[bs.length - 1] === e && !top.includes(e)) { const r = { form: 'whole_again', ifDo: /^if you do\b/i.test(String(e.text || '').trim()) }; Object.defineProperty(r, 'prior', { value: top, enumerable: false }); return r; } }
+  // c5c34c (Forbidden Ritual): "<steps>. You may repeat this process any number of times.": the steps before it in the ability, again
+  // as often as its controller chooses (effects.js 'may_again'; the pilot's chooseRepeatProcess, no by default; MAX_REPEAT caps it)
+  if (/^you may repeat this process any number of times$/.test(lc(e.text).replace(/\.$/, '').trim()) && !sub.length && a && Array.isArray(a.effects) && a.effects.includes(e) && a.effects.indexOf(e) > 0) {
+    const r = { form: 'may_again' }; Object.defineProperty(r, 'prior', { value: a.effects.slice(0, a.effects.indexOf(e)), enumerable: false }); return r; }
   // e2 (Calamity, Galloping Inferno): "<steps>. Repeat this process once.": the steps before it in the ability, once more (the data's
   // sub is a copy of them, words dropped: those subs are this one's); effects.js 'prior_once'
   if (/^repeat this process once$/.test(lc(e.text).replace(/\.$/, '').trim()) && a && Array.isArray(a.effects) && a.effects.includes(e)) {

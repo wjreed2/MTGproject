@@ -57,6 +57,7 @@ function condOk(sh) {
   const c = sh.rd.cond, o = sh.obj, h = sh.h;
   if (!c) return true;
   if (c === 'untapped') return !!o && !o.tapped;
+  if (c === 'self_attacking') return !!o && !!o.attacking && o.zone === 'battlefield';   // c5c34c (Camel)
   if (c === 'monarch') return !!h.you.monarch;
   if (c === 'party') return F.partySize(h) === 4;   // T221: "as long as you have a full party" (Multiclass Baldric, 700.8)
   if (c === 'creature') return h.bf.some(x => h.isCreature(x));
@@ -77,6 +78,7 @@ function toFits(g, sh, rec) {
     case 'any': return true;
     case 'you': return !!pl && pl === h;
     case 'self': return !!o && o === sh.obj;
+    case 'self_band': { if (!o || !sh.obj) return false; if (o === sh.obj) return true; const b = (sh.obj.home || h).bandOf ? (sh.obj.home || h).bandOf(sh.obj) : null; return !!b && b.includes(o); }   // c5c34c (Camel: it and creatures banded with it)
     case 'host': return !!sh.obj && (o ? o === sh.obj.attachedTo : !!sh.obj.enchantsPlayer && pl === (sh.obj.enchantsPlayer.game || sh.obj.enchantsPlayer));
     case 'players': return !!pl;
     case 'group': {
@@ -301,6 +303,10 @@ function rider(g, sh, take, src, rec) {
     const hc = ctlOf(g, on); hc.move(on, 'library');
     const lh = (g.table ? g.table.games : [g]).find(x => x.you.library.includes(on)); if (lh) lh.shuffle(lh.you.library);
     g.note(`    ${on.def.name} is shuffled into its owner's library`);
+  }
+  else if (t.k === 'counters_on') {   // c5c34c (Temper, Brace for Impact): that many counters on the creature the shield protects
+    const on = sh.toObj || rec.obj; if (!on || on.zone !== 'battlefield' || !(take > 0)) return;
+    const hc = ctlOf(g, on) || g; hc.addCounter(on, t.kind, take); hc.note(`    ${on.def.name} gets ${take} ${t.kind} counter${take === 1 ? '' : 's'} (${sh.obj && sh.obj.def ? sh.obj.def.name : 'prevention'})`);
   }
   else if (t.k === 'exile_gy') {   // T326 (Immortal Coil): a card from its controller's graveyard per 1 prevented, as many as there are; the person picks, the AI the cheapest
     const gy = h.you.graveyard, k = Math.min(take, gy.length); if (k > 0) {

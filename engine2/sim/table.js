@@ -174,6 +174,11 @@ function taxFits(l, obj) {
   const cs = d.colors || [];
   return l.groups.some(gr => (!gr.colors.length || gr.colors.some(c => cs.includes(c))) && (!gr.types.length || gr.types.some(t => (t.startsWith('non') ? !d.types.has(t.slice(3)) : d.types.has(t)))));
 }
+// c5c34c ("bands with other creatures named Wolves of the Hunt", 702.22c): these creatures all bear the name one of them bands with
+// (the keyword 'bands with other named:<name>', cards.js token def)
+function bandNamed(ks) { for (const k of ks || []) if (String(k).startsWith('bands with other named:')) return String(k).slice(23); return null; }
+function namedBand(h, xs) { return xs.length > 1 && xs.some(a => { const n = bandNamed(h.chars(a).keywords); return !!n && xs.every(b => String(b.def.name).toLowerCase() === n); }); }
+
 class Table {
   /** seats: [{ deck, pilot, name }] in turn order. opts: { rng, maxTurns, trace }. */
   constructor(seats, opts) {
@@ -398,6 +403,11 @@ class Table {
     // An AI seat's own decision (pilot.payUnless: what it loses against the mana's best other use); else the silent policy.
     // trip3 (Thrull Wizard, read/counter_spell.js rd.unless.orPip): "{B} or {3}": the one coloured mana when it can be paid, else the generic
     const pipPlan = info && info.orPip ? planPayment({ generic: 0, pips: [info.orPip] }, og.you.pool, og.sourcesFor(null)) : null, nOwe = pipPlan ? 1 : n, says = pipPlan ? info.orPip : String(n);
+    // c5c34c (Ayesha Tanaka, read/counter_spell.js rd.unless.pip): "unless … pays {W}": that one coloured mana, or nothing paid
+    if (info && info.pip) { const pp = planPayment({ generic: 0, pips: [info.pip] }, og.you.pool, og.sourcesFor(null)); if (!pp) { viewer.note(`    ${og.name} cannot pay {${info.pip}}`); return false; }
+      const ok = og.pilot.payUnless ? og.pilot.payUnless(og, 1, Object.assign({ who: 'opp' }, info)) : undefined; const yes1 = ok !== undefined ? ok : this.policy.payTax(fake, state, 1, info);
+      if (!yes1) { viewer.note(`    ${og.name} does not pay {${info.pip}}`); return false; }
+      og.pay(pp); og.you.pool = pp.poolAfter; viewer.note(`    ${og.name} pays {${info.pip}}`); return true; }
     const mine = og.pilot.payUnless ? og.pilot.payUnless(og, nOwe, Object.assign({ who: 'opp' }, info || {})) : undefined;
     const yes = mine !== undefined ? mine : this.policy.payTax(fake, state, nOwe, info || {});
     const life = (info && info.life) || 0;   // c5 (Mundungu: "pays {1} and 1 life"): both or neither (119.4: only with that much life)
@@ -654,7 +664,7 @@ class Table {
     const h = obj.home || g, is = t => (t === 'creature' ? h.isCreature(obj) : t === 'land' ? obj.def.isLand : obj.def.types.has(t));
     for (const { l, s, o } of ls) {
       if (l.kind === 'no_loyalty' && a && obj.def.loyaltyAbilities && obj.def.loyaltyAbilities.some(r => r.a === a)) return `${o.def.name}: ${l.words}`;   // T32 (The Immortal Sun)
-      if (l.kind === 'no_activate' && l.types.some(is)) return `${o.def.name}: activated abilities of ${l.types.map(t => t + 's').join(' and ')}${l.all ? '' : ' your opponents control'} can't be activated`;
+      if (l.kind === 'no_activate' && l.types.some(is) && (!l.kw || h.chars(obj).keywords.has(l.kw)) && (!l.tapCost || !!(a && a.cost && a.cost.tap))) return `${o.def.name}: activated abilities of ${l.types.map(t => t + 's').join(' and ')}${l.all ? '' : ' your opponents control'} can't be activated`;
       if (l.kind === 'no_activate_named' && o.chosenName && obj.def.name === o.chosenName && !(l.nonmana && (!a || a.kind === 'mana'))) return `${o.def.name}: activated abilities of sources named ${o.chosenName} can't be activated${l.nonmana ? ' unless they are mana abilities' : ''}`;   // P48
       if (l.kind === 'no_act_nonmana' && a && !require('./cards').isManaAbility(a) && !(l.loyaltyOk && obj.def.loyaltyAbilities && obj.def.loyaltyAbilities.some(r => r.a === a))) return `${o.def.name}: ${g.name} can't activate abilities that aren't mana abilities${l.loyaltyOk ? ' or loyalty abilities' : ''}`;   // T326 (Overwhelming Splendor)
       if (l.kind === 'own_turn' && l.acts && this.active && this.active !== g) return `${o.def.name}: you can activate abilities only during your own turn`;   // T150 (City of Solitude; mana abilities too, 605.1a)
@@ -1398,7 +1408,7 @@ class Table {
     // trip3 (banding, 702.22k): blocking a creature with banding, its damage is divided by the attacking player (bandSplit: as few
     // of theirs die as can be)
     const ag = this.games.find(h => h.bf.includes(atts[0]));
-    const legBand = ag && atts.length > 1 && atts.every(a => a.def.supertypes && a.def.supertypes.has('legendary')) && atts.some(a => ag.chars(a).keywords.has('bands with other legendary'));   // (e3: bands with other legendary creatures)
+    const legBand = ag && atts.length > 1 && ((atts.every(a => a.def.supertypes && a.def.supertypes.has('legendary')) && atts.some(a => ag.chars(a).keywords.has('bands with other legendary'))) || namedBand(ag, atts));   // (c5c34c namedBand: Wolves of the Hunt)   // (e3: bands with other legendary creatures)
     if (ag && (legBand || atts.some(a => ag.chars(a).keywords.has('banding')))) {
       const parts = bandSplit(ag, atts, power, true);
       const map = new Map(atts.map((a, i) => [a, parts[i]]));
@@ -1666,7 +1676,7 @@ class Table {
         // trip3 (banding, 702.22j): blocked by a creature with banding, the attacker's damage is divided among its blockers by the
         // defending player (bandSplit: as few of theirs die as can be); with trample each still takes lethal damage before any goes
         // through (702.19c), so that order stands
-        const defBand = !ak.has('trample') && live.length > 1 && (live.some(x => x.k.has('banding')) || (live.every(x => x.b.def.supertypes && x.b.def.supertypes.has('legendary')) && live.some(x => x.k.has('bands with other legendary'))));   // (e3: or legendary blockers, one with "bands with other legendary creatures")
+        const defBand = !ak.has('trample') && live.length > 1 && (live.some(x => x.k.has('banding')) || (live.every(x => x.b.def.supertypes && x.b.def.supertypes.has('legendary')) && live.some(x => x.k.has('bands with other legendary'))) || namedBand(dg, live.map(x => x.b)));   // (e3: or legendary blockers, one with "bands with other legendary creatures")
         const gives = defBand ? bandSplit(dg, live.map(x => x.b), power, false, live.map(x => ({ t: x.t, dmg: x.dmg, dt: ak.has('deathtouch') }))) : null;
         if (defBand && apply && first === strikesFirst(ak)) dg.note(`    ${dg.name} divides ${att.def.name}'s ${power} damage (banding): ${live.map((x, i) => x.b.def.name + ' ' + gives[i]).join(', ')}`);
         live.forEach((x, i) => {
@@ -1849,4 +1859,4 @@ function splitLethal(dg, atts, power) {
 }
 /** "This creature / <its name> can block only creatures with flying." on the card's own text. */
 
-module.exports = { typesOk, protHits, colourNow, Table, preventsCombat, lockKinds, protectedFrom, protTexts, colourShield };
+module.exports = { bandNamed, typesOk, protHits, colourNow, Table, preventsCombat, lockKinds, protectedFrom, protTexts, colourShield };

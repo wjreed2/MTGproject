@@ -114,6 +114,7 @@ const STORM_RUN = /^whenever a player casts a spell from their hand, that player
 function read(e, a, def, cl) {
   if (!e || e.op !== 'exile') return null;
   { const ga = require('./clauses').grantedAbility(e, a); if (ga) { a = ga; cl = undefined; } }   // T326 (Duelist's Flame): a granted quoted ability's own
+  if (require('./draft').isRule(a)) { e.rd = { key: 'by:draft', form: 'by', by: 'draft' }; return e.rd; }   // e3e415 (Volatile Chimera, Arcane Savant: "Before you shuffle your deck to start the game, … exile … you drafted …"): a draft paragraph (read/draft.js)
   // T195 (Everything Comes to Dust): "Exile all creatures except those that share a creature type with a creature that convoked
   // this spell": the exception the data left in the words only goes on the filter (filter.js reads it with the spell's
   // convokedWith; read/keyword.js convoke counts the line read)
@@ -140,6 +141,12 @@ function read(e, a, def, cl) {
   // t326 (Evidence Examiner, Surveillance Monitor): "you may collect evidence 4" as a lone exile: the keyword action (effects.js
   // kwaction.js perform, which emits collects_evidence)
   { const ev = /^(you may )?collect evidence (\d+)$/.exec(words); if (ev && +ev[2] > 0) { rd.form = 'evidence'; rd.n = +ev[2]; rd.mayEv = !!ev[1]; return rd; } }
+  // c5c34c (Phyrexian Grimoire): "Target opponent chooses one of the top two cards of your graveyard. Exile that card and put the other one
+  // into your hand.": that opponent picks, the pick is exiled and the other card goes to your hand (effects.js exile 'opp_top2'; the
+  // return beside it is this reading's, rdBy)
+  if (/^target opponent chooses one of the top two cards of your graveyard\. exile that card$/.test(words) && /\. exile that card and put the other one into your hand\.?$/.test(at)) {
+    for (const x of listOf(a.effects, [])) if (x && x !== e && x.op === 'return_from_gy') try { Object.defineProperty(x, 'rdBy', { value: 'exile', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
+    rd.form = 'opp_top2'; return rd; }
   // e3e415 (Cannibalize): "Choose two target creatures controlled by the same player. Exile one of those creatures and put two +1/+1
   // counters on the other.": two targets of one controller; the caster picks which is exiled as it resolves (effects.js 'cannibalize';
   // the counters' "the other of those creatures" is ctx.otherOfTwo)
@@ -250,6 +257,12 @@ function classify(e, rd, w, at, def, a) {
   // another part's reader does this clause with its own effect (Suplex's "if that creature would die this turn, exile it
   // instead": read/damage.js dieExile)
   if (e.rdBy) return set('by', { by: e.rdBy });
+  // c5c34c (Rally the Horde): "Exile the top card of your library. [×3] If the last card exiled isn't a land card, repeat this process.":
+  // three at a time until the third of a round is a land (or the library runs out) (effects.js exile 'library' rally); the branch
+  // holding "repeat this process" is this reading's
+  if (/^exile the top card of your library\. exile the top card of your library\. exile the top card of your library$/.test(w) && /\bexile the top card of your library\. if the last card exiled isn'?t a land card, repeat this process\./.test(lc(a && a.text))) {
+    for (const x of (a && a.effects) || []) if (x && x !== e && x.op === 'branch' && x.condition && /^if the last card exiled isn'?t a land card$/i.test(String(x.condition.text || '').trim())) try { Object.defineProperty(x, 'rdBy', { value: 'exile', enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
+    return set('library', { whose: 'you', rally: true, untilNonland: false }); }
   // trip3 (Rona, Tolarian Obliterator): "Whenever a source deals damage to Rona, that source's controller exiles a card from their
   // hand at random.": the damage's source's controller (effects.js exile 'src_hand_random'; another player's card is borrowed, ctx.last)
   if (/^that source'?s controller exiles a card from their hand at random$/.test(w) && a && a.trigger && a.trigger.event === 'dealt_damage') return set('src_hand_random');

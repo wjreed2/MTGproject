@@ -509,6 +509,19 @@ function classify(e, rd, w, at, def, a) {
   // their hand without paying its mana cost.": one spell of the target opponent's hand, cast by you free (effects.js 'opp_hand_free': the
   // card through a stand-in, Game#borrow)
   if (from === 'hand' && /^you may cast a spell from their hand without paying its mana cost$/.test(w) && /\btarget opponent may draw [a-z]+ cards?\. if they do, look at that player'?s hand and you may cast a spell from their hand without paying its mana cost\b/.test(lc(at))) { rd.form = 'opp_hand_free'; return; }
+  // c5c34c (Fold into Aether): "Counter target spell. If that spell is countered this way, its controller may put a creature card from
+  // their hand onto the battlefield.": the countered spell's controller (effects.js runList each_put_hand, ctx.countered.g)
+  if (from === 'hand' && to === 'battlefield' && /^its controller may put an? [a-z]+ card from their hand onto the battlefield$/.test(w) && /^counter target spell\. if that spell is countered this way, its controller may put an? [a-z]+ card from their hand onto the battlefield\.?$/.test(lc(at).trim())) { rd.form = 'each_put_hand'; rd.countered = true; return; }
+  // c5c34c (Dubious Challenge): "… exile up to two creature cards from among them, then shuffle. Target opponent may choose one of the
+  // exiled cards and put it onto the battlefield under their control. Put the rest onto the battlefield under your control.": the target
+  // opponent's pick (effects.js 'opp_pick_exiled'), then the rest under yours ('rest_exiled_bf')
+  if (from === 'exile' && to === 'battlefield' && /\bexile up to two creature cards from among them, then shuffle\. target opponent may choose one of the exiled cards and put it onto the battlefield under their control\. put the rest onto the battlefield under your control\.?$/.test(lc(at).trim())) {
+    if (/^target opponent may choose one of the exiled cards and put it onto the battlefield under their control$/.test(w) && who === 'target_opponent') { rd.form = 'opp_pick_exiled'; return; }
+    if (/^put the rest onto the battlefield under your control$/.test(w)) { rd.form = 'rest_exiled_bf'; return; } }
+  // c5c34c (Game Preserve): "each player reveals the top card of their library. If all cards revealed this way are creature cards, put
+  // those cards onto the battlefield under their owners' control.": the top cards just shown, all or none (effects.js 'all_top_creatures';
+  // the condition is its own)
+  if (from === 'library' && to === 'battlefield' && who === 'each_player' && /^put those cards onto the battlefield under their owners'? control$/.test(w) && e.condition && /^if all cards revealed this way are creature cards$/i.test(String(e.condition.text || '').trim()) && /\beach player reveals the top card of their library\. if all cards revealed this way are creature cards, put those cards onto the battlefield under their owners'? control\.?$/.test(lc(at).trim())) { rd.form = 'all_top_creatures'; rd.condRead = true; return; }
   if (who && !['you', 'any'].includes(who) && !(who === 'target_player' && /^you\b/.test(w))) { rd.form = 'unread'; rd.unread = 'another player plays: ' + w; return; }
   // ── the command zone ──
   if (from === 'command' && f.or_self) { rd.form = 'self_command'; return; }
@@ -1106,9 +1119,10 @@ function classify(e, rd, w, at, def, a) {
       if (dm && !rd.dur) { const RB = require('./branch'), c = RB.read({ text: 'if you attacked with a ' + dm[1] + ' this turn' }); if (c && !c.unread && c.k !== 'text') { rd.dur = 'exiled'; rd.when = { text: 'if you attacked with a ' + dm[1] + ' this turn' }; if (e.condition && lc(e.condition.text).trim().replace(/\.$/, '') === 'during any turn you attacked with a ' + dm[1]) rd.condRead = true; return; } } }
     // e2 (Robber of the Rich): "During any turn you attacked with a Rogue, you may cast that card and you may spend mana as though it
     // were mana of any color to cast that spell.": the data split the "during" off as the condition; the same as Neyali's (rd.when)
-    { const ct = e.condition && /^during any turn you attacked with an? ([a-z]+)\.?$/.exec(lc(e.condition.text).trim());
+    // (c5c34c Goblin Researcher: "during any turn you attacked with this creature": the source among this turn's attackers)
+    { const ct = e.condition && /^during any turn you attacked with (?:an? ([a-z]+)|this creature)\.?$/.exec(lc(e.condition.text).trim());
       if (ct && !rd.dur && /^you may (?:play|cast) (?:that card|it)(?: and you may spend mana as though it were mana of any (?:colou?r|type) to cast that spell)?$/.test(w)) {
-        const wt = 'if you attacked with a ' + ct[1] + ' this turn', c = require('./branch').read({ text: wt });
+        const wt = ct[1] ? 'if you attacked with a ' + ct[1] + ' this turn' : 'if you attacked with this creature this turn', c = require('./branch').read({ text: wt });
         if (c && !c.unread && c.k !== 'text') { rd.dur = 'exiled'; rd.when = { text: wt }; rd.condRead = true; return; } } }
     // T326 batch 12: "During any turn you attacked with three or more creatures, you may play that card." (Boros Strike-Captain): the
     // same, the count of this turn's attackers (read/branch.js attacked_n); the data's restated condition is this one (condRead)
@@ -1463,6 +1477,12 @@ function staticOf(w, at, dt, def) {
   // permanent without paying its mana cost.": one land or spell a turn in all (onceAny: Game#exilePlayable / cast / playLand), free
   if (/^once during each of your turns, you may play a land or cast a spell from among the cards exiled with (?:this permanent|~) without paying its mana cost\.?$/.test(at2.trim()))
     return { kind: 'cast_from', zone: 'exile_with', yourTurn: true, lands: true, words: null, anyMana: false, life: false, free: true, onceAny: true };
+  // c5c34c (Pick Up the Pace): "You may play cards exiled with this enchantment as long as you attacked this turn.": the condition
+  // after the permission (when, read as "if ..."; Game#exilePlayable)
+  if ((m = /^you may play cards exiled with (?:this [a-z]+|~) as long as ([^.,]+)\.?$/.exec(at2.trim()))) {
+    const RB = require('./branch'), ct = 'if ' + m[1], c = RB.read({ text: ct });
+    if (c && c.k !== 'text' && !c.unread) return { kind: 'cast_from', zone: 'exile_with', yourTurn: false, lands: true, words: null, anyMana: false, life: false, when: { text: ct } };
+  }
   if ((m = /^(during your turn, )?(?:(if|as long as) ([^,]+), )?you may (play lands and cast spells from among cards|play cards|cast spells from among cards|play lands from among cards) exiled with (?:this [a-z]+|~|[^.,]+?)(?:,? and you may spend mana as though it were mana of any colou?r to cast (?:those|that|them|these) spells?)?\.?$/.exec(at2.replace(/^[^—]*— /, '').split(/\.(?: |$)/)[0] + '.'))
     && !/\b(?:as long as|rather than|in addition|if you cast a spell this way, pay)\b/.test(m[3] ? at2.replace(m[2] + ' ' + m[3] + ',', '') : at2)) {
     let when = null;
@@ -1480,7 +1500,10 @@ function staticOf(w, at, dt, def) {
 const WORD_CMD = /^look at target opponent's hand and choose a card from it\. you control that player until .+? finishes resolving\. the player plays that card if able\. while doing so, the player can activate mana abilities only if they're from lands that player controls and only if mana they produce is spent to activate other mana abilities of lands the player controls and\/or to play that card\. if the chosen card is cast as a spell, you control the player while that spell is resolving\.?$/;
 function read(e, a, def, nested) {
   if (e && e.rdBy === 'roll_die' && e.rd && e.rd.form === 'by') return e.rd;   // T326 (Priority Boarding: read/roll_die.js dieRevealPlay)
-  if (e && e.rdBy === 'search_library') return (e.rd = { form: 'by', by: 'search_library' });   // trip3 (Rootweaver Druid): the search's own puts (read/search_library.js gift_lands)
+  if (e && e.rdBy === 'search_library') return (e.rd = { form: 'by', by: 'search_library' });
+  // e3e415 (Aether Searcher): "You may cast it without paying its mana cost. …" after a search for a card with a name noted in a draft:
+  // no name was noted (read/draft.js; read/search_library.js find.draftNoted), so the search finds nothing and there is nothing to cast
+  if (e && e.op === 'play_from_zone' && /^you may cast it without paying its mana cost\b/i.test(String(e.text || '').trim()) && a && (a.effects || []).some(x => x && x.op === 'search_library' && require('./draft').noted(x.text))) return (e.rd = { form: 'by', by: 'draft' });   // trip3 (Rootweaver Druid): the search's own puts (read/search_library.js gift_lands)
   // trip3 (Xanathar, Guild Kingpin): "… choose target opponent. Until end of turn, … you may play the top card of their library, and you may
   // spend mana as though it were mana of any color to cast spells this way.": this turn, that player's top card, played as this player's
   // (Game#oppTopPlay: castFromOptions, playLand, the pilot's land and cast choices; live/legal.js)

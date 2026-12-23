@@ -289,8 +289,11 @@ function classify(e, rd, w0, at, def, a) {
     if (cm && cm[10]) cm = [cm[0], cm[10], cm[11], cm[12], cm[13], cm[14], cm[15], cm[16], cm[17]];
     if (cm) { const mvN = cm[5] || cm[7], mvW = cm[6] || cm[8]; cm = [cm[0], cm[1], cm[2], cm[3], cm[4], mvN, mvW]; }
     if (cm) {
-      if (/ for each /.test(w)) return unread(w);
-      const k = cm[3] === 'x' ? null : num(cm[3]);
+      // c5c34c (Last Rites): "you choose a nonland card from it for each card discarded this way": as many as the discard before it
+      // took (the data's amount, ctx.discarded)
+      const perDisc = / for each card discarded this way\b/.test(w) && e.n && e.n.kind === 'variable' && /^for each card discarded this way$/i.test(String(e.n.formula || '').trim()) && (cm[3] === 'a' || cm[3] === 'an');
+      if (/ for each /.test(w) && !perDisc) return unread(w);
+      const k = cm[3] === 'x' || perDisc ? null : num(cm[3]);
       const cf = cardKind((cm[4] || '').trim());
       if (cf == null) return unread(w);
       if (cm[5]) { const lim = cm[5] === 'x' ? 'x' : +cm[5]; if (cm[6] === 'less') cf.mvMax = lim; else cf.mvMin = lim; }
@@ -360,6 +363,15 @@ function classify(e, rd, w0, at, def, a) {
   // c5c34c (Wand of Ith): "the player discards it unless they pay life equal to its mana value": the card the reveal before it showed
   // (form 'it'), the life its mana value (effects.js discard unless.lifeMv; 0 life may be paid, 119.4)
   { const lm = /^(?:the|that) player discards it unless (?:they|that player) pays? life equal to its mana value$/.exec(w); if (lm) { rd.unless = { lifeMv: true }; w = 'that player discards it'; } }
+  // c5c34c (Skullscorch): "target player discards two cards at random unless that player has ~ deal 4 damage to them": the
+  // discarding player may take the damage from the source instead (effects.js discard unless.dmg); the damage the data files
+  // beside it ("if that player chooses to have ~ deal damage to them instead of discarding") is this reading's
+  { const nm = def ? lc(String(def.name).split(' // ')[0]).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : '~', who = '(?:~|this creature|' + nm + ')';
+    const re = new RegExp('unless (?:they|that player) (?:has|have) ' + who + ' deal (\\d+) damage to them$');
+    const dw = new RegExp(' ' + re.source).exec(w), dc = cond && new RegExp('^' + re.source).exec(cond);
+    if (dw || dc) { if (dw) w = w.slice(0, dw.index); rd.unless = { dmg: +(dw || dc)[1] }; if (dc) rd.condRead = true;
+      const sib = x => x && x !== e && x.op === 'damage' && x.condition && new RegExp('^if that player chooses to have ' + who + ' deal damage to them instead of discarding$').test(lc(x.condition.text || ''));
+      for (const x of [].concat(e.sub || [], ((a && a.effects) || []).filter(sib))) if (x && x.op === 'damage') Object.defineProperty(x, 'rdBy', { value: 'discard', configurable: true, writable: true, enumerable: false }); } }
   // ---- "unless …" (the discarding player decides)
   { const um = / unless (?:they|you|that player) (?:discards? (an|a|one) ([a-z ,-]+?) card|pays? (\d+) life|pays? ((?:\{[^}]+\})+))$/.exec(w)
       || (cond && /^unless (?:they|you|that player) (?:discards? (an|a|one) ([a-z ,-]+?) card|pays? (\d+) life|pays? ((?:\{[^}]+\})+))$/.exec(cond));

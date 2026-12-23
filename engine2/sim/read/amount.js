@@ -1080,6 +1080,9 @@ function fam274(s) {
   if (R('supertypes?, card types?,? and subtypes? it has').test(s)) return { what: 't274', k: 'typeCount' };
   if (R('other creatures? on the battlefield that shares? at least one creature type with it').test(s)) return { what: 't274', k: 'shareType' };
   if ((m = /^the number of creature types among (?:non-?([a-z]+) )?creatures you control$/.exec(s))) return { what: 't274', k: 'crTypes', except: m[1] || null };
+  // c5c34c (Sarek, Federation Ambassador): "a card for every five creature types among non-Borg creatures you control": one for each
+  // full five (filter.js crTypes every)
+  if ((m = /^(?:an? [a-z]+ |one )?for every (two|three|four|five) creature types among (?:non-?([a-z]+) )?creatures you control$/.exec(s))) return { what: 't274', k: 'crTypes', except: m[2] || null, every: num(m[1]) };
   if (R('opponents? whose life total is less than half their starting life total').test(s)) return { what: 't274', k: 'lowLife' };
   if ((m = R('transformed (permanents?|creatures?) you control').exec(s))) return { what: 't274', k: 'transformed', nn: ppNoun(m[1]) };
   if (R("times? you'?ve cast (?:a|your) commander from the command zone this game").test(s)) return { what: 'cmdCasts', t274: true };

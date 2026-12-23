@@ -161,6 +161,9 @@ function classify(e, rd, w0, at, def, a, own) {
   if (/^for each opponent, destroy up to one target [a-z ,-]+? that player controls$/.test(w) && who === 'each_opponent' && (e.target.n_targets === 1 || (!e.target.n_targets && e.n && e.n.value === 1)) && e.target.up_to) { w = w.replace(/^for each opponent, /, ''); rd.eachOpp = true; }
   const cond = lc(e.condition && e.condition.text);
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
+  // c5c34c (Eye of Singularity): "Whenever a permanent other than a basic land enters, destroy all other permanents with that name.": the
+  // entering permanent's name, every other permanent that has it (effects.js destroy 'evt_name_others')
+  if (/^destroy all other permanents with that name(?:\. they can'?t be regenerated)?$/.test(w) && a && a.trigger && a.trigger.event === 'etb') return set('evt_name_others', { noRegen: /can'?t be regenerated/.test(w) || !!rd.noRegen });
   // c5 (Aggression): "… destroy that creature if it didn't attack this turn." with the trigger's own condition saying so (read/branch.js
   // it_attacked): the trailing words are that condition's
   if (/ if it didn'?t attack this turn$/.test(w) && a && a.trigger && a.trigger.condition && /^if it didn'?t attack this turn$/i.test(String(a.trigger.condition.text || '').trim())) w = w.replace(/ if it didn'?t attack this turn$/, '');
@@ -185,6 +188,8 @@ function classify(e, rd, w0, at, def, a, own) {
   rd.may = /^(?:then )?you may (?:\w+ )?destroy\b/.test(w) || /^(?:then )?you may destroy\b/.test(own);
   rd.upTo = !!(e.target && e.target.up_to) || /\bup to (?:\w+|x) (?:other )?target\b|\bany number of (?:other )?target\b/.test(w);
   rd.noRegen = !!e.noRegenCard || NO_REGEN.test(w) || RIDER_ONLY.test(own) || /;? ?(?:it|they|that creature)? ?can'?t be regenerated$/.test(lc(f.text));
+  // (c5c34c War Barge: "… destroy that creature. A creature destroyed this way can't be regenerated.": the restriction after it is this one's)
+  if (/^destroy that creature$/.test(w) && /\bdestroy that creature\. a creature destroyed this way can'?t be regenerated\b/.test(lc(at || ''))) rd.noRegen = true;
   rd.youOwn = /\b(?:creatures?|permanents?|artifacts?|enchantments?|lands?|planeswalkers?) you own\b/.test(w);
   rd.theirs = f.controller === 'opp' || /\bopponent|you don'?t control\b/.test(lc(f.text));
   rd.targets = /\btarget\b/.test(at);
@@ -309,6 +314,13 @@ function classify(e, rd, w0, at, def, a, own) {
   // else its own least)
   { const oc = /^(?:and )?(?:destroy )?target (nonbasic land|land|creature|artifact|enchantment|nonland permanent|permanent) of an opponent'?s choice you don'?t control$/.exec(w);
     if (oc) return set('opp_choice', { kind: oc[1].replace(/^non(?:basic|land) /, ''), nonbasic: /^nonbasic /.test(oc[1]), nonland: /^nonland /.test(oc[1]), targets: true }); }
+  // c5c34c (Imperial Edict): "Target opponent chooses a creature they control. Destroy that creature.": the target is the opponent;
+  // as it resolves they choose one of their creatures, no target (effects.js destroy 'tp_own_choice'; the AI: its least valuable)
+  if (/^destroy that creature$/.test(w) && /^target opponent chooses a creature they control\. destroy that creature\.?$/.test(lc(at || '').trim()) && e.target && e.target.who === 'target_opponent') return set('tp_own_choice', { targets: false });
+  // c5c34c (Haphazard Bombardment): "destroy one of those permanents at random" after "if two or more permanents you don't control have an
+  // aim counter on them": one of the permanents you don't control with that counter, at random (effects.js destroy 'ctr_random')
+  { const hm = /^at the beginning of your end step, if two or more permanents you don'?t control have an? ([a-z]+) counter on them, destroy one of those permanents at random\.?$/.exec(lc(at || '').trim());
+    if (hm && /^destroy one of those permanents at random$/.test(w)) return set('ctr_random', { kind: hm[1], targets: false }); }
   if (/^destroy target nonland permanent of that player'?s choice that one of your opponents controls$/.test(w) && a && a.trigger && a.trigger.event === 'deal_combat_damage') return set('that_choice', { nonland: true });
   // T326 (Total War): "Whenever a player attacks with one or more creatures, destroy all untapped non-Wall creatures that player
   // controls that didn't attack, except for creatures the player hasn't controlled continuously since the beginning of the turn":
@@ -411,6 +423,9 @@ function classify(e, rd, w0, at, def, a, own) {
     if (!(e.condition || rd.branchLead) || !/^(?:instead )?(?:you may )?destroy\b/.test(w) || /\binstead\b.*\binstead\b/.test(w)) return unread(w);
     w = w.replace(/^instead /, '').replace(/ instead$/, ''); rd.instead = true;
   }
+  // c5c34c (Dead Ringers): "… unless either one is a color the other isn't": the data's condition (read/branch.js
+  // targets_same_colours), checked as it resolves (runList)
+  if (cond === "unless either one is a color the other isn't" && w.endsWith(' ' + cond)) w = w.slice(0, -cond.length - 1);
   // T134: "… unless its controller pays {N}" (Crystal Shard, Erratic Portal, Withdraw, Plague Fiend): as it resolves, each
   // object's controller may pay (effects.js removal unlessCtl); the condition is this reader's, not runList's tax
   { const um = / unless its controller pays (\{\d+\})$/.exec(w), cm = /^unless its controller pays (\{\d+\})$/.exec(cond);

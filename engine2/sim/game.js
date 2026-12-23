@@ -824,6 +824,7 @@ class Game {
     if ((['flanking', 'bushido', 'rampage'].some(k => d.keywords.has(k) && !(k === 'rampage' && RKW.kw(d, 'rampage')))) && !BE.VERIFIED.has(d.frontName || d.name) && !BE.VERIFIED.has(name))
       this.skip(name, 'blocks / becomes blocked: not yet verified by a kernel scenario');
     for (const rec of d.statics) {
+      if (require('./read/draft').isRule(rec.a)) continue;   // e3e415 (Archdemon of Paliano, Cogwork Librarian, …): a draft paragraph (read/draft.js; CR 905)
       for (const e of rec.a.effects || []) {
         // P24: a granted ability is read once (read/grant_ability.js): given where its fields say, or logged.
         if (e.op === 'grant_ability') {
@@ -951,6 +952,7 @@ class Game {
         else if (k.kind === 'damage_mod') { if ((!k.maxSpeed || (this.speed || 0) >= 4) && !k.turn) r.damageMods.push(Object.assign({ obj }, k)); }
         else if (k.kind === 'labman') r.labman = d.name;
         else if (k.kind === 'draw_dig') r.drawDig = Math.max(r.drawDig || 0, k.n);
+        else if (k.kind === 'draw_sages') r.drawSages = Math.max(r.drawSages || 0, k.n);   // c5c34c (Sages of the Anima)
         else if (k.kind === 'draw_kind') { if (!r.drawKind) { r.drawKind = obj; r.drawKindRandom = !!k.random; } }   // T190: Abundance (e3 Pavel Chekov, First Posting: the rest in a random order)
         else if (k.kind === 'draw_instead') { if (k.maxSpeed && (this.speed || 0) < 4) continue; if (k.firstEachTurn) r.drawFirst.push({ obj, n: k.n }); else if (k.all) r.drawMultAll *= k.n; else r.drawMult *= k.n; }
         else if (k.kind === 'token_set') r.tokenSets.push(k);
@@ -1706,6 +1708,7 @@ class Game {
     if ((to === 'hand' || to === 'library') && obj.counters && RS.rdr(obj.def).keepCounters) obj.counters = null;   // T326 Skullbriar: not to a hand or a library (from any zone)
     // A face-down permanent (or spell) is revealed as it goes anywhere else; what saw it leave saw a 2/2 with no abilities.
     let fdLeft = null;
+    if (obj.gainDefBase && from === 'battlefield' && to !== 'battlefield') { obj.def = obj.gainDefBase; obj.gainDefBase = null; }   // c5c34c (Dreams of the Dead: a gained keyword's def, effects.js grant_ability 'kw_def')
     if (obj.faceDown && to !== 'battlefield' && to !== 'stack') { if (from === 'battlefield') fdLeft = obj.def; obj.def = obj.faceDown.def; obj.faceDown = null; }
     this.dirty();
     if (obj.isToken && to !== 'battlefield') {
@@ -2292,6 +2295,22 @@ class Game {
         if (done.length) { this.note(`    ${d.name} devours ${done.length}`); entAdd('+1/+1', k * done.length); }
       }
     }
+    // c5c34c (Devouring Hellion, Shimatsu the Bloodcloaked, read/replacement.js enters_sac_any): as it enters, any number of the other
+    // creatures and/or planeswalkers (permanents) its controller controls are sacrificed; [twice] that many +1/+1 counters. The AI
+    // as for devour (chooseDevour: tokens that cost nothing, the weakest one when it would die as a 0/0); a person is asked
+    if (!obj.neutered && (d.replacements || []).some(r => r && r.a && require('./read/sacrifice_forced').SAC_ANY.test(String(r.a.text || '').toLowerCase().replace(new RegExp('\\b' + String(d.name).split(',')[0].toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g'), '~').trim()))) {
+      const rr = d.replacements.find(r => r && r.a && /sacrifice any number of/i.test(String(r.a.text || ''))), tx = String(rr.a.text).toLowerCase();
+      const all = /any number of permanents/.test(tx), per = /twice that many/.test(tx) ? 2 : 1;
+      const fits = o => all || this.isCreature(o) || (this.chars(o).types || o.def.types).has('planeswalker');
+      const cands = this.bf.filter(o => o !== obj && o.zone === 'battlefield' && fits(o));
+      let pick = [];
+      if (cands.length && this.isHuman && this.pilot.chooseCards) pick = [].concat(this.pilot.chooseCards(this, cands.slice(), cands.length, null, `${d.name}: sacrifice any number of ${all ? 'permanents' : 'creatures and/or planeswalkers'}`, { min: 0 }) || []);
+      else if (cands.length) { const cr = cands.filter(o => this.isCreature(o)); pick = (this.pilot.chooseDevour ? this.pilot.chooseDevour(this, cr, { src: obj, rd: { what: 'creature', param: per } }) : []) || [];
+        if (all) pick = pick.concat(cands.filter(o => o.isToken && !this.isCreature(o) && !(o.def.manaAbilities || []).length && !o.def.tokenMana)); }
+      const done = [];
+      for (const o of pick.filter(o => cands.includes(o))) { const was = o.zone; this.sacrifice(o); if (o.zone !== was) done.push(o); }
+      if (done.length) { this.note(`    ${d.name}: sacrifices ${done.length} as it enters`); entAdd('+1/+1', per * done.length); }
+    }
     // e2 (Displaced Dinosaurs, read/change_type.js enteringBecomes): "As a historic permanent you control enters, it becomes a 7/7
     // Dinosaur creature in addition to its other types" (614.1c, a lasting change from then on, layers.js add)
     for (const src of this.bf) { if (src === obj || src.neutered || src.zone !== 'battlefield') continue; const eb = require('./read/change_type').enteringBecomes(src.def.text);
@@ -2484,6 +2503,16 @@ class Game {
         for (const o of top) if (o !== pick && o.zone === 'library') this.move(o, 'graveyard');
         continue;   // not a draw: no "whenever you draw" triggers
       }
+      // c5c34c (Sages of the Anima): reveal the top N, the creature cards to hand, the rest on the bottom (not a draw)
+      const sages = this.phase !== 'setup' && !(opts && opts.silent) && this.you.library.length && this.rules().drawSages;
+      if (sages) {
+        const top = this.you.library.slice(0, sages), cr = top.filter(o => o.def.types.has('creature')), rest = top.filter(o => !cr.includes(o));
+        this.revealed && this.revealed(top, 'library');
+        this.note(`    instead of a draw: reveals ${top.map(o => o.def.name).join(', ')}; ${cr.length} creature card${cr.length === 1 ? '' : 's'} to hand`);
+        for (const o of cr) this.move(o, 'hand');
+        for (const o of rest) if (o.zone === 'library') { this.you.library.splice(this.you.library.indexOf(o), 1); this.you.library.push(o); }
+        continue;
+      }
       // T190 (Abundance): instead choose land or nonland, reveal until one of that kind; it to hand, the rest on the bottom in any
       // order (not a draw: no "whenever you draw" triggers). An empty library: nothing revealed, nothing to hand.
       { const ab = this.phase !== 'setup' && !(opts && opts.silent) && this.you.library.length ? this.rules().drawKind : null;
@@ -2519,6 +2548,7 @@ class Game {
       }
       this.move(c, 'hand');
       c.drawnTid = this.table ? this.table.turnId() : this.turnKey;   // T115: "cards in your hand drawn this turn" (effects.js modal 'pay_or_top')
+      this.lastDrawn = { obj: c, key: this.turnKey };   // c5c34c (Jandor's Ring: "the last card you drew this turn")
       if (!(opts && opts.silent)) this.emit('draw', { obj: c, index: ++this.you.drawnThisTurn, drawStep: !!(opts && opts.drawStep) && i === 0 });
       // c5c34c (Breathstealer's Crypt, read/draw.js cryptOf): "If a player would draw a card, instead they draw a card and reveal it. If it's a
       // creature card, that player discards it unless they pay 3 life.": each such permanent on the table, the card revealed as it is drawn
@@ -6244,6 +6274,7 @@ class Game {
     if (!T || !T.locked || !vg) return '';
     if (w && w.def && w.def.types.has('battle')) return '';   // T113: attacking a battle it protects is not attacking that player or a planeswalker of theirs
     for (const x of T.locked(this, 'no_attack_cast') || []) if (x.s !== this && this.castsThisTurn() >= 1) return `${x.o.def.name}: you cast a spell this turn, so you can't attack with creatures`;   // T326 (Angelic Arbiter)
+    for (const x of T.locked(this, 'no_attack_all') || []) if (!x.o.phasedOut && RS.fitsSpec(x.l.spec, this, o, null, null, { src: x.o, s: x.s })) return `${x.o.def.name}: ${x.l.words}`;   // c5c34c (Katabatic Winds)
     for (const x of T.locked(this, 'no_attack_you') || []) {
       if (x.s !== vg || (w && !x.l.pw) || (x.l.monarch && !(x.s.you && x.s.you.monarch))) continue;
       if (RS.fitsSpec(x.l.spec, this, o, null, null, { src: x.o, s: x.s })) return `${x.o.def.name}: ${x.l.words}`;
@@ -6391,6 +6422,7 @@ class Game {
       this.attackPair = this.attackPair.filter(x => !x.until.dead && (x.until.turnSeq || 0) === x.seq);
       for (const x of this.attackPair) { const p = this.livingOpps().find(q => q.game === x.game); if (p && this.mayAttackAt(o, p)) return p; }
     }
+    if (T && o && this.attackYouNext && this.attackYouNext.length && this.isCreature(o) && T.active === this) for (const x of this.attackYouNext) if (x.seq === (this.turnSeq || 0)) { const p = this.livingOpps().find(q => q.game === x.game); if (p && this.mayAttackAt(o, p)) return p; }   // c5c34c (Taunt)
     if (!a || !T) return null;
     if (a.until) { const u = a.until, n = u.turnSeq || 0; if (u.dead || n > a.endSeq || (n === a.endSeq && T.active !== u)) return null; }   // T302: until the end of u's next turn
     else if (a.key !== T.turnId() || (a.combat != null && (this.combatsBegun || 0) !== a.combat)) return null;
@@ -6425,7 +6457,7 @@ class Game {
     if (T && (T.mustAttackRules || []).some(x => x.key === T.turnId() && x.seats.has(this.seat))) return true;
     // 701.15b: goaded, it attacks each combat if able, even goaded by its own controller (Besmirch); only whom it attacks
     // depends on the goading player (Game#forceGoaded)
-    if (o.goad && (o.goad.whileCtr ? ((o.counters || {})[o.goad.whileCtr] || 0) > 0 : o.goad.whileCtl ? o.goad.whileCtl === (o.home || this) : (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield'))) return true;   // (T326 whileCtl: Vislor Turlough)
+    if (o.goad && (o.goad.whileCtr ? ((o.counters || {})[o.goad.whileCtr] || 0) > 0 : o.goad.whileCtl ? o.goad.whileCtl === (o.home || this) : (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield' && (!o.goad.auraCtl || o.goad.auraCtl.bf.includes(o.goad.aura))))) return true;   // (T326 whileCtl: Vislor Turlough)
     // "Equipped creature … is goaded" (read/goad.js host form): goaded by the Equipment's controller while it is attached
     if (T && T.games.some(h => h !== this && h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped'))) return true;
     if (this.sameNameGoader(o)) return true;                                   // T326 Mocking Doppelganger
@@ -7292,7 +7324,7 @@ class Game {
       if (landMana.length && this.isLandObj(obj)) for (let i = 0; i < options.length; i++) {
         let o = options[i];
         if (o.noTap || !(o.units || []).length) continue;
-        for (const l of landMana) if (o.units.length >= l.min && (!l.sub || F.hasSub(this, obj, l.sub))) o = Object.assign({}, o, { units: l.amount ? [l.unit] : o.units.map(u => (l.coloured && !/^[WUBRG*]$/.test(String(u)) && !Array.isArray(u) ? u : l.unit)), perColour: undefined, oneColour: false });
+        for (const l of landMana) if (o.units.length >= l.min && (!l.sub || F.hasSub(this, obj, l.sub)) && (!l.basic || (obj.def.supertypes && obj.def.supertypes.has('basic')))) o = Object.assign({}, o, { units: l.amount ? [l.unit] : o.units.map(u => (l.coloured && !/^[WUBRG*]$/.test(String(u)) && !Array.isArray(u) ? u : l.unit)), perColour: undefined, oneColour: false });
         options[i] = o;
       }
       // T157 (Ramos artifacts): "{T}: Add one mana of any color" and "Sacrifice this artifact: Add {R}" are two abilities, and the
@@ -8743,6 +8775,16 @@ class Game {
       if (ls.length < 2 || !ls.some(o => this.chars(o).keywords.has('bands with other legendary'))) continue;
       this.combat.bands.push(ls);
       this.note(`  ${ls.map(o => o.def.name).join(', ')} attack in a band (bands with other legendary creatures)`);
+    }
+    // c5c34c ("bands with other creatures named Wolves of the Hunt", 702.22c): every creature of that name attacking that player, when
+    // one of them has it, in one band
+    for (const o of attackers) {
+      const nm = this.isCreature(o) && !inBand(o) && at(o) && !walker(o) ? require('./table').bandNamed(this.chars(o).keywords) : null;
+      if (!nm) continue;
+      const ns = attackers.filter(x => this.isCreature(x) && !inBand(x) && at(x) === at(o) && !walker(x) && String(x.def.name).toLowerCase() === nm);
+      if (ns.length < 2 || !ns.includes(o)) continue;
+      this.combat.bands.push(ns);
+      this.note(`  ${ns.map(x => x.def.name).join(', ')} attack in a band (bands with other creatures named ${ns[0].def.name})`);
     }
   }
   /** trip3 (banding): the band `o` attacks in this combat, or null. */
@@ -10534,6 +10576,7 @@ class Game {
         X({ lifeHalf: true }); break;
       }
       // (P11b) grandeur: "Discard another card named <this>" (a card in hand with this permanent's name)
+      case 'discard_last': { const ld = this.lastDrawn, only = o => !!ld && ld.key === this.turnKey && o === ld.obj; if (!this.you.hand.some(only)) return null; X({ discardN: 1, discardOnly: only }); break; }   // c5c34c (Jandor's Ring)
       case 'discard_named': { const only = o => o !== obj && o.def.name === obj.def.name; if (!this.you.hand.some(only)) return null; X({ discardN: 1, discardOnly: only }); break; }
       // (P11b) "Put a card from your hand on top of your library": any card in hand
       case 'hand_top': if (this.you.hand.length < p.n || (!this.isHuman && this.pilot.wantsDiscard && !this.pilot.wantsDiscard(this, p.n))) return null; X({ handTop: p.n }); break;
@@ -11261,7 +11304,7 @@ class Game {
       this.flush();
       return;
     }
-    this.actEvent(obj, rd.exhaust ? 'exhaust' : rd.boast ? 'boast' : null, a, info.plan && info.plan.paidAbil, spent, (this.lifePaidTot || 0) - lp0);
+    this.actEvent(obj, rd.exhaust ? 'exhaust' : rd.boast ? 'boast' : rd.powerup ? 'power-up' : null, a, info.plan && info.plan.paidAbil, spent, (this.lifePaidTot || 0) - lp0);
     if (rd.exhaust) this.emit('exhaust_activated', { obj, controller: 'you' });   // c5c34c (Rangers' Aetherhive: "whenever you activate an exhaust ability")   // P31f: "whenever you activate an ability" (602.2i: after the costs are paid)
     const avoidNow = ex && ex.abTax && !ex.abTax.paid ? ex.abTax.fits : null;   // T188 (Kopala): not paid, those may not be targeted
     if (avoidNow) obj.abTargetAvoid = avoidNow;

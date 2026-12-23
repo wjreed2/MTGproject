@@ -77,6 +77,8 @@ function readSubject(s, rd) {
   if ((x = /^(.+?) other than ~$/.exec(s))) { rd.other = true; s = x[1]; }
   // trip3 (Balthier and Fran): "a Vehicle crewed by ~ this turn": a Vehicle this creature crewed this turn (Game#crew crewersTurn)
   if ((x = /^(.+?) crewed by ~ this turn$/.exec(s))) { rd.crewedBySrc = true; s = x[1]; }
+  // c5c34c (Pick Up the Pace): "a creature you control that entered this turn"
+  if ((x = /^(.+?) that entered this turn$/.exec(s))) { rd.adj.enteredTurn = true; s = x[1]; }
   if ((x = /^goaded (.+)$/.exec(s))) { rd.adj.goaded = true; s = x[1]; }
   if ((x = /^modified (.+)$/.exec(s))) { rd.adj.modified = true; s = x[1]; }
   if ((x = /^suspected (.+)$/.exec(s))) { rd.adj.suspected = true; s = x[1]; }
@@ -336,6 +338,7 @@ function objOk(G, rd, o, src, F) {
   if (a.equipped && !(G.bf || []).some(x => x.attachedTo === o && x.def.isEquipment)) return false;
   if (a.manaAb && !(G.manaRecs ? G.manaRecs(o) : o.def.manaAbilities || []).length) return false;   // e2 (Raggadragga)
   if (a.enchanted && !(G.table ? G.table.games.flatMap(h => h.bf) : G.bf || []).some(x => x.attachedTo === o && x.def.isAura)) return false;   // e2
+  if (a.enteredTurn && !(o.enteredTid != null && o.enteredTid === (G.table ? G.table.turnId() : G.turnKey))) return false;   // c5c34c (Pick Up the Pace)
   if (a.suspected && !o.suspected) return false;   // c5c34c (Clandestine Meddler)
   if (a.saddled && !((o.home || G).isSaddled ? (o.home || G).isSaddled(o) : false)) return false;   // t326 (Jandor)
   if (a.goaded && !(o.goad && o.goad.by !== G && (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield'))) return false;   // K5

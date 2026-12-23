@@ -203,6 +203,9 @@ function classify(rec) {
   }
   // Underrealm Lich: "If you would draw a card, instead look at the top three cards of your library, then put one into your hand and the rest into your graveyard."
   { const dg = /^if you would draw a card, instead look at the top (two|three|four|five|\d+) cards of your library, then put one into your hand and the rest into your graveyard\.?$/.exec(lc(a.text).trim()); if (ev === 'draw' && dg) return { kind: 'draw_dig', n: WORD_NUM[dg[1]] || +dg[1] }; }
+  // c5c34c (Sages of the Anima): "If you would draw a card, instead reveal the top three cards of your library. Put all creature cards
+  // revealed this way into your hand and the rest on the bottom of your library in any order." (Game#draw rules().drawSages)
+  { const sg = /^if you would draw a card, instead reveal the top (two|three|four|five|\d+) cards of your library\. put all creature cards revealed this way into your hand and the rest on the bottom of your library in any order\.?$/.exec(lc(a.text).trim()); if (ev === 'draw' && sg) return { kind: 'draw_sages', n: WORD_NUM[sg[1]] || +sg[1] }; }
   if (ev === 'draw' && e.op === 'win_game' && /library has no cards/.test(text + ' ' + lc(e.condition && e.condition.text))) return { kind: 'labman' };
   return null;
 }
@@ -318,6 +321,7 @@ function read(rec, def) {
   const a = rec && rec.a;
   if (!a) return { form: 'unread', unread: '(no ability)' };
   const key = lc(a.text).length + '|' + ((def && def.name) || '');
+  if (require('./draft').isRule(a)) return { form: 'by', by: 'draft', cls: { kind: 'read_elsewhere' } };   // e3e415 (Agent of Acquisitions: "Instead of drafting a card from a booster pack, …"): a draft rule (read/draft.js), nothing in a game
   if (def && def.isPermanent && COUNTER_EXILE.test(lc(a.text).trim().replace(/\s+/g, ' '))) return { form: 'counter_exile_play', cls: { kind: 'read_elsewhere' } };   // T326 (Guile): Table#counter counterExilePlay
   if (def && def.isPermanent === false && GATHER.test(lc(a.text).trim().replace(/\s+/g, ' '))) return { form: 'enter_gather_turn', cls: { kind: 'read_elsewhere' } };   // T326 (Gather Specimens): Game#cast enterGatherTurn
   if (def && def.isPermanent === false && DONT_BLINK.test(lc(a.text).trim().replace(/\s+/g, ' '))) return { form: 'enter_shuffle_turn', cls: { kind: 'read_elsewhere' } };   // T326 (Don't Blink): Game#cast enterShuffleTurn
@@ -369,7 +373,7 @@ function one(rec, def) {
   }
   // T238: a land's mana replaced for every player ("If a land is tapped for two or more mana, it produces {C} instead of any other
   // type and amount", Damping Sphere): a table lock (read/restriction.js land_mana) Game#sources applies
-  if (/^if a land is tapped for (?:two or more )?mana, it produces /.test(t) && require('./restriction').locksIn(a.text).some(l => l.kind === 'land_mana')) return { form: 'by', by: 'restriction', cls: { kind: 'read_elsewhere' } };
+  if (/^if (?:a|a basic) land(?: you control)? is tapped for (?:two or more )?mana, it produces /.test(t) && require('./restriction').locksIn(a.text).some(l => l.kind === 'land_mana')) return { form: 'by', by: 'restriction', cls: { kind: 'read_elsewhere' } };
   // K4: "~ enters prepared" (722.3a): cards.js def.entersPrepared, Game#move (keyword.js SPECIAL.prepared)
   if (/^~ enters prepared$/.test(t) && def && def.layout === 'prepare') return { form: 'by', by: 'prepared', cls: { kind: 'read_elsewhere' } };
   // T39: "As this creature transforms into <this face>, you get an emblem with "…"" (Super Nova): Game#transform runs the
@@ -512,8 +516,13 @@ function one(rec, def) {
   // e3 (Land Equilibrium): "If an opponent who controls at least as many lands as you do would put a land onto the battlefield, that
   // player instead puts that land onto the battlefield then sacrifices a land of their choice." (Game#_entered landEquilibrium)
   if (LAND_EQ.test(t)) return { form: 'land_equilibrium', cls: { kind: 'read_elsewhere' } };
+  // c5c34c (Devouring Hellion, Shimatsu the Bloodcloaked): the sacrifice and the counters, as it enters (Game#_entered sacAnyEnter)
+  if (require('./sacrifice_forced').SAC_ANY.test(t.replace(/^as ~ enters\b/, 'as ~ enters')) && effs.length === 2 && effs[0].op === 'sacrifice_forced' && effs[1].op === 'put_counter') return { form: 'enters_sac_any', simple: true, cls: { kind: 'read_elsewhere' } };
   // e3 (Overlaid Terrain): "As this enchantment enters, sacrifice all lands you control" (read/sacrifice_forced.js reads the sacrifice)
   if (/^as ~ enters, sacrifice all (?:lands|creatures|artifacts|enchantments) you control$/.test(t) && effs.length === 1 && effs[0].op === 'sacrifice_forced') return { form: 'enters_sac_all', simple: true, cls: { kind: 'read_elsewhere' } };
+  // c5c34c (Arsenal Thresher): "As this creature enters, you may reveal any number of other artifact cards from your hand.": the reveal the
+  // enters-with beside it makes (read/put_counter.js revealHand)
+  if (/^as ~ enters, you may reveal any number of other artifact cards from your hand\.?$/.test(t) && effs.length === 1 && effs[0].op === 'reveal') return { form: 'enters_reveal_hand', simple: true, cls: { kind: 'read_elsewhere' } };
   if (/^as ~ enters, you lose life equal to your life total\.?$/.test(t) && effs.length === 1 && effs[0].op === 'lose_life') return { form: 'enters_lose_all', simple: true, cls: { kind: 'read_elsewhere' } };
   if (effs.length > 0 && (/etb|enter/.test(ev) || effs.some(e => e.op === 'put_counter' || (e.op === 'branch' && (e.sub || []).some(x => x && x.op === 'put_counter')))) && effs.every(e => (e.op === 'put_counter' && /^enters_(?:with|on)$/.test(RPC.read(e, a, null, 'replacement').form)) || e.op === 'tap'
     // P53 (raid, revolt, morbid): "enters with … counters on it if <condition>" filed as a branch around the enters-with; the branch part reads the condition

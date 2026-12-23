@@ -155,6 +155,9 @@ function classify(e, rd, w0, at, a, def) {
   // T147: "At the beginning of each player's upkeep, that player untaps a land they control" (Hokori, Rising Waters): one of the
   // active player's lands, that player's choice (rd.byActive; effects.js tapPicks 'some')
   if (/^that player untaps a land they control$/.test(w) && /^at the beginning of each player'?s upkeep, /.test(at)) return set('some', { n: 1, upTo: false, kind: KIND.land, byActive: true });
+  // c5c34c (Mist of Stagnation): "that player chooses a permanent for each card in their graveyard, then untaps those permanents": the
+  // active player's choice, as many as cards in their graveyard (effects.js tapPicks 'some' n 'gy'; their own tapped permanents)
+  if (/^that player chooses a permanent for each card in their graveyard, then untaps those permanents$/.test(w) && /^at the beginning of each player'?s upkeep, /.test(at)) return set('some', { n: 'gy', upTo: false, kind: KIND.permanent, byActive: true });
   // T145: "untap this creature / target attacking creature … and remove it from combat" (Shakedown Heavy, Thaumatic Compass;
   // T147/T164: "you may untap it / ~", the Gustcloaks):
   // the data's restriction effect read as remove_combat is the removal; this one untaps

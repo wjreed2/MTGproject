@@ -304,6 +304,8 @@ function readHead(text, def) {
   if (/^whenever a player plays a card exiled with ~$/.test(head)) { Object.assign(rd, { xwSrc: true, playCard: true }); return rd; }
   if (/^when(?:ever)? you play a card$/.test(head)) {   // (t326 Juju Bubble: "When you play a card")
     const f = readSpellWords('a spell'); if (f.unread) return { unread: head }; Object.assign(rd, { who: 'you', alts: f.alts }); Object.assign(rd.adj, f.adj); return rd; }
+  // c5c34c (Voltaic Visionary): "When you play a card exiled with this creature": the same, its controller only
+  if (/^when(?:ever)? you play a card exiled with (?:~|this creature)$/.test(head)) { Object.assign(rd, { xwSrc: true, playCard: true, who: 'you' }); return rd; }
   if (/^whenever you play a card with two or more card types$/.test(head)) { const f = readSpellWords('a spell'); if (f.unread) return { unread: head }; Object.assign(rd, { who: 'you', alts: f.alts, playCard: true, minTypes: 2 }); Object.assign(rd.adj, f.adj); return rd; }
   if (/^whenever you roll one or more dice$/.test(head)) return { alias: 'die_roll', adj: {} };
   // "Whenever you expend 4": as you spend your fourth total mana to cast spells during a turn (Game#cast evt.expend)

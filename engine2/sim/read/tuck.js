@@ -230,6 +230,10 @@ function classify(e, rd, w0, at, a, def) {
   // the bottom in a random order.)" filed as a replacement, Windbrisk Heights: it runs as the permanent enters (Game#_entered,
   // K8b), so its rest is the cards looked at)
   if (a && a.kind === 'replacement' && require('./discard').LENG.test(String(at || '').toLowerCase().trim())) return set('by', { by: 'replacement' });   // e2 (Library of Leng): Game#discard (read/discard.js lengOf)
+  // c5c34c (Gurzigost): the data files the "unless" payment twice, as this tuck and as the branch's condition: the branch pays it
+  // (read/branch.js unlessPick tuck_gy; effects.js runList)
+  if (/^you may put (?:a card|two cards|three cards) from your graveyard on the bottom of your library$/.test(w) && a && (a.effects || []).some(x => x && x !== e && x.op === 'branch' && x.condition && /^unless you put (?:a card|two cards|three cards) from your graveyard on the bottom of your library$/i.test(String(x.condition.text || '').trim()))) return set('by', { by: 'branch' });
+  if (a && a.kind === 'replacement' && /^if you would draw a card, instead reveal the top (two|three|four|five|\d+) cards of your library\. put all creature cards revealed this way into your hand and the rest on the bottom of your library in any order\.?$/.test(lc(at).trim())) return set('by', { by: 'replacement' });   // c5c34c (Sages of the Anima): Game#draw (read/replacement.js draw_sages)
   if (a && a.kind === 'replacement' && !/^hideaway \d+ \(/.test(at)) return unread('replacement: ' + w);
   // e2 (Spirit Water Revival): "Draw two cards. If this spell's additional cost was paid, instead shuffle your graveyard into your
   // library, draw seven cards, …": the first step of the branch that replaces the draw before it (effects.js runList, RB.insteadOf)
@@ -239,6 +243,9 @@ function classify(e, rd, w0, at, a, def) {
   // T326 (Duelist's Flame): "exile up to one nonland card from among them and put the rest on the bottom …": the exile is the
   // sibling exile's own; this is the rest
   if (/^exile up to one [a-z ]+? from among them and put the rest on the bottom of your library in a random order$/.test(w) && sibling(a, e, 'exile')) w = w.replace(/^exile up to one [a-z ]+? from among them and /, '');
+  // c5c34c (Sealed Fate): "exile one of those cards and put the rest back on top of that player's library in any order": the exile is the
+  // sibling exile's own; this is the rest
+  if (/^exile one of (?:those cards|them) and put the rest back on top of (?:that player'?s|their|your) library in any order$/.test(w) && sibling(a, e, 'exile')) w = w.replace(/^exile one of (?:those cards|them) and /, '').replace(/ back on top of (?:that player'?s|their) library/, ' back on top of your library');
   rd.words = w;
   // "… into its owner's library just beneath the top X cards of that library, where X is the result" (Underdark Rift): X + 1
   // from the top, X the effect's number (F.quantity: the die's result)

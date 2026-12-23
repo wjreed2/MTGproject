@@ -103,6 +103,7 @@ function stepsBefore(a, e) { const flat = []; const walk = es => { for (const x 
 function branchCond(a, e) { let hit = null; const walk = es => { for (const x of es || []) { if (!x || typeof x !== 'object' || hit) continue; if (x.op === 'branch' && (x.sub || []).includes(e) && x.condition && typeof x.condition.text === 'string') hit = lc(x.condition.text).replace(/\.$/, ''); walk(x.sub); } }; walk(a && a.effects); return hit; }
 function readOne(e, a, def) {
   const t = (a.text || '').length;
+  if (require('./draft').isRule(a)) return { form: 'by', by: 'draft', _t: t };   // e3e415 (Archdemon of Paliano: "… After you draft three cards this way, turn this card face down."): a draft paragraph (read/draft.js)
   const own = norm(e.text || '', def), whole = lc(a.text || '');
   // T326 (Dominating Licid): a Licid's "loses this ability and becomes an Aura enchantment with enchant creature" filed as a transform:
   // read/change_type.js's 'licid' (effects.js transform_flip hands it to change_type's licid)

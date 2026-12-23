@@ -124,6 +124,9 @@ function qualOf(q, find) {
   if (eat(/\s+that could enchant that creature$/)) find.enchantEvt = true;
   if (eat(/\s+with no abilities$/)) find.noAbil = true;
   if (eat(/\s+with the same name as a card in your graveyard$/)) find.nameInGy = true;   // c5 (Frostpyre Arcanist): effects.js search
+  // e3e415 (Smuggler Captain: "a card with a name you noted for cards named ~"; Aether Searcher: "… noted as you drafted cards named …"):
+  // the sim drafts nothing, so no name was noted and no card fits (read/draft.js)
+  if (eat(/\s+with a name (?:you noted for|noted as you drafted) cards named [a-z0-9 ,'~-]+$/)) find.draftNoted = true;
   if ((m = eat(/\s+that'?s exactly (two|three|four|five) colou?rs$/))) find.nColors = ({ two: 2, three: 3, four: 4, five: 5 })[m[1]];   // T326 (Guildpact Paragon): fits nColors   // T326 (Fang-Druid Summoner): filter.js hasAbilities (effects.js find.noAbil)
   // T326 (Evolving Door): "count the colors of the sacrificed creature, then search your library for a creature card that's exactly
   // that many colors plus one": its color count, the sacrificed one's plus N (effects.js find.sacColorsPlus)
@@ -195,7 +198,7 @@ function qualOf(q, find) {
 
 // ---------------------------------------------------------------------------------------------------- the search sentence
 const WHO_RE = /^(?:then )?(?:(you|target players|each player|each opponent|each other player|target player|target opponent|that player|its controller|its owner|their controller|that creature's controller|that land's controller|they|he or she) )?(may )?(?:search|searches) /;
-const ZONE_RE = /^(your|their|his or her|its controller's|its owner's|target player's|target opponent's|that player's|an opponent's|each player's|each opponent's) (library and\/or graveyard|graveyard and\/or library|library and graveyard|library|graveyard, hand, and library|graveyard, hand, and\/or library|hand and library|graveyard and library|graveyard|hand)\b/;
+const ZONE_RE = /^(your|their|his or her|its controller's|its owner's|target player's|target opponent's|that player's|an opponent's|each player's|each opponent's) (library and\/or graveyard|graveyard and\/or library|library and graveyard|library|graveyard, hand, and library|graveyard, hand, and\/or library|hand and library|graveyard and library|hand and\/or library|library and\/or hand|graveyard|hand)\b/;
 const COUNT = '(up to )?(a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|x|any number of|all|that many|\\d+)';
 const FIND_RE = new RegExp('^for ' + COUNT + ' (?:(.*?) )??(cards?)(.*?)(?=(?:,|\\.)? (?:and )?(?:then )?(?:reveal|put|puts|exile|exiles|shuffle|shuffles|cast(?! this spell\\b)|attach)\\b|, then|\\.|$)');   // ("…spent to cast this spell": converge's amount, Bring to Light)
 
@@ -228,6 +231,7 @@ function searchWords(s, rd, e) {
   // another player's graveyard, hand, and library for cards with a name (Memoricide, Surgical Extraction, Splinter): read
   // only with a name to find (checked after the qualifier, below)
   else if (/^graveyard, hand,? and library$/.test(zoneW)) { rd.zones = ['library', 'graveyard', 'hand']; rd._byNameOnly = true; }
+  else if (whoseW === 'your' && /^(?:hand and\/or library|library and\/or hand)$/.test(zoneW)) rd.zones = ['library', 'hand'];   // e3e415 (Aether Searcher: "your hand and/or library")
   else { rd.unread = 'search zones: ' + zoneW; return rd; }
   // whose library, and who searches it
   if (whoseW === 'your') { rd.whose = subj === 'you' ? 'you' : null; rd.searcher = 'owner'; }
@@ -259,6 +263,9 @@ function searchWords(s, rd, e) {
   // "a card named Alpine Watchdog and/or a card named Igneous Cur" (Alpine Houndmaster): one of each name (each: { name })
   if (!each) { const nm = /^for a card named ([a-z0-9 ,'-]+?) and(\/or)? a card named ([a-z0-9 ,'-]+?)(?=,|\.|$| reveal\b| and put\b)/.exec(rest);   // (c5 Agency Outfitter: "… and put them onto the battlefield")
     if (nm) { each = [{ name: nm[1].trim() }, { name: nm[3].trim() }]; rest = 'for ' + (nm[2] ? 'up to ' : '') + 'two cards' + rest.slice(nm[0].length); } }
+  // c5c34c (Journey for the Elixir): "a basic land card and a card named Jiang Yanggu": one of each (a kind, a name)
+  if (!each) { const kn = /^for (?:a|an) ([a-z' -]+?) card and a card named ([a-z0-9 ,'-]+?)(?=,|\.|$| reveal\b)/.exec(rest);
+    const d1 = kn && descOf(kn[1]); if (d1 && !d1.any) { each = [d1.alts, { name: kn[2].trim() }]; rest = 'for two cards' + rest.slice(kn[0].length); } }
   // three or more: "a white card, a blue card, a black card, a red card, and a green card" (Conflux), "an Island card, a Swamp
   // card, and a Mountain card" (Gem of Becoming): one of each
   if (!each) { const lm = /^for ((?:(?:a|an) [a-z' -]+? card, )+)and (?:a|an) ([a-z' -]+?) card\b/.exec(rest);
@@ -608,7 +615,7 @@ function read(e, a, def, done) {
   // that holds them starts with the search
   if (i < 0 && !own) i = ss.findIndex(x => /\bfrom among (?:them|those cards)\b|\brevealed this way\b/.test(x));
   // a text-less piece of "search … for a white card, a blue card, …, and a green card" (Conflux): the first piece reads the list
-  if (i < 0 && !own && ss.some(x => /\bsearch your library for (?:(?:a|an) [a-z' -]+? card, ){2,}and (?:a|an) [a-z' -]+? card\b|\bsearch your library for a card named [^,.]+? and(?:\/or)? a card named\b/.test(x)) && (a && a.effects || []).filter(x => x && x.op === 'search_library' && x.text).length <= 1) { rd.form = 'part'; return rd; }
+  if (i < 0 && !own && ss.some(x => /\bsearch your library for (?:(?:a|an) [a-z' -]+? card, ){2,}and (?:a|an) [a-z' -]+? card\b|\bsearch your library for a card named [^,.]+? and(?:\/or)? a card named\b|\bsearch your library and graveyard for (?:a|an) [a-z' -]+? card and a card named\b/.test(x)) && (a && a.effects || []).filter(x => x && x.op === 'search_library' && x.text).length <= 1) { rd.form = 'part'; return rd; }
   // a second text-less piece of "search … for a basic land card and a Shrine card" (Aang's Journey's kicked branch): the
   // text-less search before it in the same list read both (find.each), so this one is that search's
   if (i < 0 && !own) {
@@ -1007,6 +1014,7 @@ function parse(def) {
 // ---------------------------------------------------------------------------------------------------- matching (for the handler)
 /** Does card definition `d` fit `find`? env: { mv (the number a ref / X resolved to), selfName, notNames: Set }. */
 function fits(find, d, env) {
+  if (find && find.draftNoted) return false;   // e3e415 (Smuggler Captain, Aether Searcher): no name was noted in a draft (read/draft.js)
   if (find && find.nColors != null && (d.colors || []).filter(c => 'WUBRG'.includes(c)).length !== find.nColors) return false;   // T326 (Guildpact Paragon): "a card that's exactly two colors" (105.2)
   if (!find || (find.any && !find.kw)) return true;   // (c5 Coralhelm Chronicler: "a card with a kicker ability", any card with that keyword)
   const hasKw = k => { const [n, p] = k.split(':'); const kws = d.keywords || new Map(); return p ? kws.has(n) && lc(kws.get(n)) === p : kws.has(n); };

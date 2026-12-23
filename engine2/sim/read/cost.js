@@ -770,6 +770,11 @@ function readReduction(e, a, def) {
   // during each of your turns" (read/activated.js othersCuts free; Game#activatable cost)
   if (/^you may pay \{0\} rather than pay the power-up cost of the first power-up ability you activate during each of your turns\.?$/i.test(trim(at))) return { scope: 'ability', by: 'activated', kind: 'power-up', free: true };
   if (a.kind === 'static') { const df = defilerOf(at); if (df) return df; }
+  // c5c34c (Patron of the Akki): "Goblin offering" filed as a cost_reduction holding the reminder: the keyword's (read/keyword.js offering;
+  // live/legal.js altInfo 'offering')
+  if (a.kind === 'static' && def && /^([a-z][a-z' -]*?) offering$/i.test(trim(at)) && /^you may cast this spell any time you could cast an instant by sacrificing an? [a-z' -]+ and paying the difference in mana costs between this and the sacrificed [a-z' -]+\.?$/i.test(trim(text))) {
+    let q = null; try { q = require('./keyword').offeringOf(def); } catch (_) { q = null; }
+    if (q && lc(trim(at)) === q + ' offering') return { scope: 'by', by: 'offering' }; }
   // trip3 (Heart of Kiran): "You may remove a loyalty counter from a planeswalker you control rather than pay ~'s crew cost.": its crew
   // cost paid another way (Game#crew opts.loyaltyFrom; pilot.js crew takes it when its creatures cannot crew)
   if (a.kind === 'static' && def && /^(?:you may )?remove a loyalty counter from a planeswalker you control rather than pay (?:the|its|[^.]+?'s) crew cost\.?$/i.test(trim(at)) && /\bcrew \d/i.test(String(def.text || ''))) return { scope: 'by', by: 'crew_loyalty' };

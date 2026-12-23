@@ -131,13 +131,14 @@ function unlessOf(w, rd) {
   // T326 (Parnesse, the Subtle Brush): "… unless that player pays 4 life": rd.unless { act: 'life', n } (Table#unlessAct)
   { const lm = /\s*unless (?:its controller|that player|they|that spell'?s controller) pays? (\d+) life$/.exec(w);
     if (lm) { rd.unless = { act: 'life', n: +lm[1] }; return { w: w.slice(0, lm.index), ok: true }; } }
-  const m = /\s*unless (?:its controller|that player|they|that spell'?s controller|its owner) pays? (.+)$/.exec(w);
+  const m = /\s*unless (?:its controller|that player|they|that spell'?s controller|that ability'?s controller|its owner) pays? (.+)$/.exec(w);   // (c5c34c, Ayesha Tanaka: "that ability's controller")
   if (!m) return { w, ok: true };
   const rest = w.slice(0, m.index), u = m[1].replace(/\.$/, '').trim();
   let mm;
   if ((mm = /^\{(\d+)\}(?: instead)?$/.exec(u))) rd.unless = { mana: +mm[1], per: null };
   else if ((mm = /^\{(\d+)\} and (\d+) life$/.exec(u))) rd.unless = { mana: +mm[1], per: null, life: +mm[2] };   // c5 (Mundungu): the mana and the life together (Table#payTax info.life)
   else if (/^\{x\}$/.test(u)) rd.unless = { mana: 'x', per: null };
+  else if ((mm = /^\{([wubrg])\}$/.exec(u))) rd.unless = { mana: 1, per: null, pip: mm[1].toUpperCase() };   // c5c34c (Ayesha Tanaka): one mana of that colour (Table#payTax info.pip)
   else if ((mm = /^\{([wubrg])\} or \{(\d+)\}$/.exec(u))) rd.unless = { mana: +mm[2], per: null, orPip: mm[1].toUpperCase() };   // trip3 (Thrull Wizard): "{B} or {3}", either (Table#payTax info.orPip)
   else if (/^twice \{x\}$/.test(u)) rd.unless = { mana: 'x', per: null, times: 2 };   // T151: Thassa's Intervention
   // T151: "{X}, where X is your devotion to <colour>" (Thassa's Rebuff): read/amount.js calls devotion 'special', filter.js counts it

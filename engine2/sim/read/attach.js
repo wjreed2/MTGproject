@@ -63,6 +63,8 @@ function readWords(s, def, a) {
   if (/^reconfigure: unattach$/.test(s)) return { form: 'unattach_self' };
   // c5c34c (Elbrus, the Binding Blade): "When equipped creature deals combat damage to a player, unattach Elbrus, then transform it."
   if (/^unattach ~$/.test(s) && def && def.subLc && def.subLc.includes('equipment')) return { form: 'unattach_self' };
+  // c5c34c (Carry Away): "When this Aura enters, unattach enchanted Equipment.": the Equipment it enchants comes off what it equips
+  if (/^unattach enchanted equipment$/.test(s) && def && def.isAura) return { form: 'unattach_host' };
   // T326 (Stolen Uniform): "Attach it to the chosen creature." the Equipment the control change took (ctx.last) onto this effect's own
   // target, chosen with it; "When you lose control of that Equipment this turn, … unattach it." the control change's (read/gain_control.js)
   if (/^attach it to the chosen creature$/.test(s) && a && /^choose target creature you control and target (?:equipment|aura)\. gain control of that (?:equipment|aura) until end of turn\./.test(String(a.text || '').toLowerCase())) return { form: 'target', wearer: 'made', whose: 'you', kind: 'creature', quals: [], upTo: false, may };
@@ -79,6 +81,10 @@ function readWords(s, def, a) {
   // c5 (Crown of the Ages): "Attach target Aura attached to a creature to another creature.": any Aura on a creature, targeted; the new
   // creature is not targeted, one the Aura could enchant (effects.js 'aura_move')
   if (/^attach target aura attached to a creature to another creature$/.test(s)) return { form: 'aura_move', may: false };
+  // c5c34c (Kudzu): "When enchanted land becomes tapped, destroy it. That land's controller may attach this Aura to a land of their
+  // choice.": the destroyed land's controller moves this Aura (still on the battlefield until state-based actions) to a land of their
+  // choice, or lets it go (effects.js attach ctl_move)
+  if (/^that land'?s controller may attach this aura to a land of their choice$/.test(s) && def && def.isAura && a && a.kind === 'triggered') return { form: 'ctl_move', may: true };
   // reconfigure: attach to target creature you control (the unattach half is the keyword's own)
   if (/^reconfigure\b/.test(s)) return { form: 'target', wearer: 'self', whose: 'you', kind: 'creature', may };
   // T326: "If you control Equipment named Helm of Kaldra, Sword of Kaldra, and Shield of Kaldra, create Kaldra, a legendary 4/4 …

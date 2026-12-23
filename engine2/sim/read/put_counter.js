@@ -524,6 +524,10 @@ function read(e, a, def, where, ptext, prev) {
   // T19: "Choose a player. They put two +1/+1 counters on a creature they control." (Gluntch): the controller chooses a player
   // (not a target), that player chooses one of their creatures (not a target) and puts the counters on it.
   if (/^choose a player\. they put (?:a|an|one|two|three|four|five|x|\d+) [^ ]+ counters? on a creature they control$/.test(t)) { rd.form = 'chosen_puts'; return rd; }
+  // c5c34c (Haphazard Bombardment): "choose four nonenchantment permanents you don't control and put an aim counter on each of them": no
+  // target; that many (all, when fewer), chosen as it resolves (effects.js put_counter 'choose_each'; the AI: the costliest)
+  { const cm = /^choose (two|three|four|five) (non([a-z]+) )?permanents you don'?t control and put an? ([a-z]+) counter on each of them$/.exec(t);
+    if (cm) { rd.form = 'choose_each'; rd.n = { two: 2, three: 3, four: 4, five: 5 }[cm[1]]; rd.notType = cm[3] || null; rd.kind = cm[4]; rd.theirs = true; rd.ownQual = true; return rd; } }
   // t326 (Fraying Line): "… that player may pay {2}. If they do, they put a rope counter on a creature they control.": the player
   // the trigger is about (the one who paid: read/branch.js other_pays) puts it on a creature of theirs (effects.js rd.payer)
   if (who === 'target_player' && /^a creature they control$/.test(lc(obj && obj.text)) && /\bthat player may pay (?:\{(?:\d+|[wubrgc])\})+\. if they do, they put (?:a|an|one|two|three|\d+) [^ ]+ counters? on a creature they control\b/.test(aw)) { rd.form = 'chosen_puts'; rd.payer = true; return rd; }
@@ -573,6 +577,9 @@ function read(e, a, def, where, ptext, prev) {
     if (x && x.unread) { rd.unread = 'enters with additional counters, ' + x.unread; return rd; }
     if (x) { rd.form = 'enters_extra'; rd.extra = x; rd.kind = x.kind; return rd; }
     rd.form = 'enters_with';
+    // c5c34c (Arsenal Thresher): "As this creature enters, you may reveal any number of other artifact cards from your hand. This creature
+    // enters with a +1/+1 counter on it for each card revealed this way.": the reveal is made here, as it enters (effects.js revealHand)
+    if (/^this creature enters with an? \+1\/\+1 counter on it for each card revealed this way\.?$/.test(aw.trim()) && (!def || /\bas this creature enters, you may reveal any number of other artifact cards from your hand\./i.test(String(def.text || '')))) { rd.revealHand = 'artifact'; rd.n = { kind: 'variable', formula: 'for each card revealed this way' }; return rd; }
     // T39: "… enters with eight revival counters on it if you cast it [from your hand]" (Nine-Lives Familiar, the Myojin):
     // only when it entered as a resolving spell it was cast as (effects.js: obj.wasCast / obj.castFromHand)
     { const ic = /\benters with [^.]*? counters? on it if you cast it( from your hand)?\.?$/.exec(aw); if (ic) rd.ifCast = ic[1] ? 'hand' : 'any'; }
