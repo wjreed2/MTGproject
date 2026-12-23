@@ -409,6 +409,11 @@ const READ = [
   [/^if this creature is suspected$/, () => ({ k: 'self_suspected' })],    // Frantic Scapegoat
   // T291: "If you don't control a Human, you lose life equal to that creature's toughness" (Dire Tactics) is a control check, not
   // "if you don't [do it]" (it was read as an unanswered "you may" and never lost the life): "unless you control", below
+  // e3e415 (Big Winner, Scared Stiff, Sanguine Sipper): "as long as you control a stickered permanent": no player brings a sticker
+  // sheet here (filter.js stickerVowels), so no permanent has a sticker (obj.stickers, should one ever be put)
+  [/^(?:if|as long as) you control a stickered permanent$/, () => ({ k: 'stickered' })],
+  // e3e415 (Rampaging Cyclops): "as long as two or more creatures are blocking it": that many blockers on it now
+  [/^(?:if|as long as) (two|three|four) or more creatures are blocking (?:it|this creature)$/, m => ({ k: 'state', who: 'self', what: 'blockers_n', n: num(m[1]) })],
   // e3e415 (Necra Sanctuary): "if you don't control both a green permanent and a white permanent": either one missing
   [/^if you (?:don'?t|do not) control both (an? [a-z]+ permanent) and (an? [a-z]+ permanent)$/, m => ({ k: 'either', parts: [{ k: 'control', clause: m[1], neg: true }, { k: 'control', clause: m[2], neg: true }] })],
   [/^if you (?:don'?t|do not) control (.+)$/, m => (/\bthat\b|same name|for each|more .* than/.test(m[1]) ? null : { k: 'control', clause: m[1], neg: true })],
@@ -581,6 +586,8 @@ const READ = [
   // T5: "If the sacrificed creature's toughness was 4 or greater" (Witch's Oven): the creature sacrificed to pay the cost, as it last existed
   [/^if the sacrificed creature'?s (power|toughness) was (\w+) or (greater|less)$/, m => (num(m[2]) == null ? null : { k: 'sac_pt', stat: m[1], cmp: m[3] === 'greater' ? '>=' : '<=', n: num(m[2]) })],
   // T5: "If there are four or more chorus counters on Malcolm" (Malcolm, Alluring Scoundrel): this permanent's own counters
+  // e3e415 (Homarid): "as long as there is exactly one tide counter on this creature" / "there are exactly three": that many, no more
+  [/^(?:if|as long as) there (?:is|are) exactly (\w+) ([a-z+\/0-9-]+) counters? on this (?:creature|permanent|artifact|enchantment)$/, m => (num(m[1]) == null ? null : { k: 'self_ctr', kind: m[2], n: num(m[1]), exact: true })],
   [/^if there are (\w+) or more ([a-z+\/0-9-]+) counters on (this (?:creature|permanent|artifact|enchantment)|[a-z][a-z'-]*(?: [a-z][a-z'-]*)?)$/, (m, t, raw) => (num(m[1]) == null || (!/^this /.test(m[3]) && (/^(it|that|each|target|another|a|an)\b/.test(m[3]) || !nameWord(m[3].split(' ')[0], raw))) ? null : { k: 'self_ctr', kind: m[2], n: num(m[1]) })],
   [/^if (it|that creature) has (power|toughness) (\w+) or (greater|less)$/, m => (num(m[3]) == null ? null : { k: 'pt', who: 'that', stat: m[2], cmp: m[4] === 'greater' ? '>=' : '<=', n: num(m[3]) })],
   // ---- counts: graveyard, hand, what you control
@@ -835,6 +842,9 @@ const READ = [
   [/^unless they control (\w+) or more basic lands$/, m => (num(m[1]) == null ? null : { k: 'pl_unless', basics: num(m[1]), neg: true })],   // trip3 (Furnace Punisher: the upkeep's player)   // Crimson Honor Guard (the player the trigger is about)
   [/^unless they have exactly (\w+) or exactly (\w+) cards in hand$/, m => (num(m[1]) == null || num(m[2]) == null ? null : { k: 'pl_unless', hand: [num(m[1]), num(m[2])], neg: true })],   // Skullcage
   [/^unless it'?s your turn$/, () => ({ k: 'your_turn', neg: true })],
+  // e3e415 (Erg Raiders, on your own end step): "unless it came under your control this turn": the source has not been under your
+  // control continuously since your turn began (302.6, obj.sick), read only on your own turn
+  [/^unless it came under your control this turn$/, () => ({ k: 'self_new_ctl', neg: true })],
   // T326: "This spell costs {2} less to cast during your end step" (Closing Statement): your turn, its end step (filter.js)
   [/^during your end step$/, () => ({ k: 'your_step', step: 'end' })],
   [/^if (?:a creature|one or more creatures) (?:is|are) attacking you$/, () => ({ k: 'attacked_you' })],   // Heroic Return's cost: an attacker sent at you (planeswalkers aside)
@@ -958,6 +968,8 @@ const READ = [
   [/^(?:then )?(?:that player or that permanent'?s controller|that (?:creature|permanent)'?s controller) may pay ((?:\{(?:\d+|[wubrgc])\})+)(?:\. if the player does)?$/, m => ({ k: 'other_pays', mana: m[1].toUpperCase(), life: 0, who: 'about' })],
   [/^(?:that player|they) may pay ((?:\{(?:\d+|[wubrgc])\})+)(?: or (\d+) life)?\. if (?:the player does|they do)$/, m => ({ k: 'other_pays', mana: m[1].toUpperCase(), life: m[2] ? +m[2] : 0 })],   // ("{R}{R} or 2 life": Emberwilde Djinn)
   [/^(?:that player|they) may pay \{(\d+)\}\. if (?:the player|they) (?:doesn'?t|don'?t)$/, m => ({ k: 'tax_may', n: +m[1] })],
+  // e3e415 (Mtenda Lion): "Whenever this creature attacks, defending player may pay {U}. If that player does, …": the player it attacks
+  [/^defending player may pay ((?:\{(?:\d+|[wubrgc])\})+)\. if that player does$/, m => ({ k: 'other_pays', mana: m[1].toUpperCase(), life: 0, who: 'defending' })],
   // P33h: "If the sacrificed creature was a Human" (Falkenrath Aristocrat), "was legendary" (Nasty End), "If the sacrificed
   // permanent was an artifact" (Foundry Helix): the permanent sacrificed to pay for this (an activation's cost: ctx.sacrificed;
   // a spell's additional cost: the spell's sacrificedFor), as it last existed on the battlefield (its card's types)
@@ -1286,6 +1298,7 @@ const READ_TAIL = [
   // T23: "Tromokratis has hexproof unless it's attacking or blocking": the permanent itself, negated
   [/^unless (?:it'?s|it is|this creature is) (attacking or blocking|attacking|blocking)$/, m => ({ k: 'state', who: 'self', what: m[1] === 'attacking or blocking' ? 'in_combat' : m[1], neg: true })],
   [/^if this creature is blocked$/, () => ({ k: 'state', who: 'self', what: 'blocked' })],
+  [/^if at least one creature is blocking this creature$/, () => ({ k: 'state', who: 'self', what: 'has_blockers' })],   // e3e415 (Grizzled Wolverine): a blocker still there
   // "if this card is suspended" (Greater Gargadon, 702.62b), "if you own a card in exile" (Dreadlight Monstrosity)
   [/^if this card is suspended$/, () => ({ k: 'self_suspended' })],
   [/^if you own a card in exile$/, () => ({ k: 'own_exile' })],
@@ -1313,6 +1326,10 @@ const READ_TAIL = [
   // e3e415 (Wretched Banquet): "Destroy target creature if it has the least power or is tied for least power among creatures on the
   // battlefield": its target's power against every creature's on the battlefield, as it resolves
   [/^if it has the least power or is tied for least power among creatures on the battlefield$/, () => ({ k: 'aim_least_power' })],
+  // e3e415 (Winnow): "Destroy target nonland permanent if another permanent with the same name is on the battlefield": its target's name
+  [/^if another permanent with the same name is on the battlefield$/, () => ({ k: 'aim_same_name' })],
+  // e3e415 (Kongming's Contraptions): "Activate only during the declare attackers step and only if you've been attacked this step"
+  [/^if you'?ve been attacked this step$/, () => ({ k: 'attacked_now' })],
   // e3e415 (Keeper of the Flame / Light / Beasts): "Choose target opponent who has more life than you do as you activate this
   // ability.": a target opponent the stat compares (Game#oppsMore; chosen at announce as ctx.chooseOpp, rechecked on resolution)
   [/^choose target opponent who (has more life|controls more creatures) than you do as you activate this ability$/, m => ({ k: 'choose_opp', stat: /life/.test(m[1]) ? 'life' : 'creatures' })],
@@ -1995,6 +2012,8 @@ function readText(text) {
       for (const [re, mk] of READ_TAIL) { const m = re.exec(t); if (!m) continue; rd = mk(m, t, text); if (rd) break; }
     // P33b: "Activate only if <condition>" (602.5b): the condition's own words, read as they are read anywhere else, when no
     // pattern above (and no WORDS / FLOW pattern but the generic "activate only" one, FLOW 31) knows the whole sentence
+    // e3e415 (Goblin Ski Patrol): "Activate only once and only if you control a snow Mountain." (the once: read/activated.js onceOnly)
+    if (!rd && /^activate only once and only if /.test(t)) { const r1 = readText('if ' + String(text).trim().replace(/^activate only once and only if /i, '').replace(/\.$/, '')); if (r1.k !== 'text') rd = r1; }
     if (!rd && /^activate only (?:if|as long as) /.test(t) && !WORDS.some(re => re.test(lt)) && !FLOW.some(([re, trim], i) => i !== 31 && re.test(trim ? raw.trim() : raw))) {
       const it = String(text).trim().replace(/^activate only /i, ''), inner = readText(it);
       if (inner.k !== 'text' || words({ text: it }).some(Boolean)) rd = { k: 'inner', text: it };
@@ -2385,6 +2404,7 @@ function unlessPick(text) {
     return Object.assign({ act: 'return', n, other: false, untapped: false, notSub: null, basic: !!m[2] }, k);
   }
   if ((m = /^unless you discard (a|an) (land|creature|artifact|instant|sorcery|enchantment) card$/.exec(t))) return { act: 'discard', n: 1, type: m[2] };
+  if ((m = /^unless you discard a non(land|creature|artifact|instant|sorcery|enchantment) card$/.exec(t))) return { act: 'discard', n: 1, notType: m[1] };   // e3e415 (Drekavac)
   if (/^unless you exile a card from your graveyard$/.test(t)) return { act: 'exile_gy', n: 1 };
   // t326 (Harvest Wurm): "sacrifice it unless you return a basic land card from your graveyard to your hand": one of yours, to your hand
   if ((m = /^unless you return an? (basic )?(land|creature|artifact|enchantment) card from your graveyard to your hand$/.exec(t))) return { act: 'gy_hand', n: 1, type: m[2], basic: !!m[1] };

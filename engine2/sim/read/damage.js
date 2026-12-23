@@ -241,7 +241,7 @@ function walkAbility(effs, text, a, def, where) {
     // after "each creature without flying" (Magmaquake) is read on its own)
     const tw = e.target && e.target.who, tt = ((e.target && e.target.object && e.target.object.types) || []);
     const covered = ld && ld.each && ((/^each_(?:player|opponent)$/.test(tw || '') && !!ld.each.players && !tt.length) || (tt.length && ld.each.perms && tt.every(x => (ld.each.perms.types || []).includes(x))));
-    if (!c && covered && ld.form === 'deal' && ld.to === 'each' && !/\bdeals?\b/.test(own) && ld.key && (!own || ld.key.split('|')[1].includes(own))) { e.rd = { key: rd ? rd.key : own, form: 'part', of: ld.key }; continue; }
+    if (!c && covered && ld.form === 'deal' && ld.to === 'each' && !/\bdeals?\b/.test(own) && ld.key && (!own || ld.key.split('|')[1].includes(own))) { e.rd = { key: rd ? rd.key : own, form: 'part', of: ld.key }; if (ld.each.players === 'ctl_colour' && e.condition && /^each player who controls an? (?:white|blue|black|red|green) creature$/i.test(String(e.condition.text || '').trim())) e.rd.condRead = true; continue; }
     // the rest of the same clause with a recipient of its own ("…to you and target creature. The damage can't be prevented.")
     if (!c && ld && ld.noPrevent && rd && rd.form === 'deal') rd.noPrevent = true;
     // a clause of its own leads; so does the first effect of another list with no words of its own (Breath of Darigaaz's
@@ -728,6 +728,9 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   // player": its damage to a creature only (effects.js dealOne: noPrevent and noRedirect; prevent.js)
   if (/(?:^|\n|\. )if (?:~|this spell|[a-z' -]+?) would deal damage to a creature, that damage can'?t be prevented or dealt instead to another permanent or player\b/.test(lc(def && def.text).replace(new RegExp(lc(def && def.name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), '~'))) rd.unprevCreature = true;
   if (/\b(?:the|this) damage can'?t be prevented\b/.test(W) || (cl && /^(?:the|this) damage can'?t be prevented\b/.test(cl.next))) rd.noPrevent = true;
+  // e3e415 (Pinpoint Avalanche): the data files "The damage can't be prevented." apart, as a card restriction, after a one-sentence
+  // spell that deals damage: that damage's (read/restriction.js cardRead 'by damage')
+  if (!rd.noPrevent && def && ((def.restrictions || []).some(r => r && /^the damage can'?t be prevented\.?$/i.test(String(r.text || '').trim()))) && /^[^.]*\bdeals? \d+ damage to [^.]+\.\s*the damage can'?t be prevented\.?$/i.test(String(def.text || '').trim())) rd.noPrevent = true;
   // T24: "If X is 5 or more, … the damage can't be prevented" (Banefire): only with that X (effects dealOne)
   { const bx = !rd.noPrevent && /\bdeals x damage\b/.test(at) && /\bif x is (\d+) or more, [^.]*\bthe damage can'?t be prevented\b/.exec(lc(def && def.text)); if (bx) rd.noPreventX = +bx[1]; }
   // T326: "Hellbent — If you have no cards in hand, this spell can't be countered and the damage can't be prevented." (Demonfire): only
@@ -801,6 +804,9 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   // T326 (Spiteful Repossession): "…deals damage to each opponent who controls more lands than you equal to the difference": each
   // such opponent, the amount its lands minus yours (effects.js 'land_diff', per player)
   else if (/\bto each opponent who controls more lands than you(?: equal to the difference)?$/.test(toW.trim()) && /^(?:equal to )?the difference$/.test(nf)) { rd.to = 'each'; rd.each = { perms: null, players: 'opps_more_lands' }; rd.amount = 'land_diff'; if (e.condition && /^(?:each opponent )?who controls more lands than you$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; }
+  // e3e415 (Disorder): "…deals 2 damage to each white creature and each player who controls a white creature": those creatures and
+  // the players controlling one as it resolves (effects.js 'ctl_colour'; the data's second effect, "each player who controls …", is part of it)
+  else if (/\bto each (white|blue|black|red|green) creature and each player who controls an? \1 creature$/.test(toW.trim())) { const cw = /\bto each (white|blue|black|red|green) creature/.exec(toW.trim())[1], C = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[cw]; rd.to = 'each'; rd.each = { perms: { types: ['creature'], colors: [C], all: true }, players: 'ctl_colour', colour: C }; }
   else if (/\bto each player who (?:doesn't|does not) have max speed$/.test(toW.trim())) { rd.to = 'each'; rd.each = { perms: null, players: 'not_max_speed' }; if (e.condition && /^each player who (?:doesn't|does not) have max speed$/i.test(String(e.condition.text || '').trim())) rd.condRead = true; }
   else if (/\bto each player who chose that number$/.test(toW.trim()) && /\bdeterm\w* the highest and lowest numbers\b/.test(at)) { rd.to = 'each'; rd.each = { perms: null, players: 'bid_high' }; rd.ownQual = true; }
   // c5c34c (Sorrow's Path): "it deals 2 damage to you and each creature you control" filed as two effects, the second "to you" with each

@@ -136,6 +136,10 @@ function classify(e, rd, w0, at, a, def) {
   w = w.replace(/^instead /, '').replace(/ instead$/, '');
   // T134: "… unless its controller pays {N}" (Crystal Shard, Erratic Portal, Withdraw, Plague Fiend): as it resolves, each
   // object's controller may pay (effects.js removal unlessCtl); the condition is this reader's, not runList's tax
+  // e3e415 (Cut the Tethers): "For each Spirit, return it to its owner's hand unless that player pays {3}": each one, its owner asked
+  // (the controller's payment, effects.js removal unlessCtl: the one who has it now; owner and controller differ only for a stolen Spirit)
+  { const fe = /^for each ([a-z]+), return it to its owner'?s hand unless that player pays (\{\d+\})$/.exec(w);
+    if (fe && (!cond || cond === 'unless that player pays ' + fe[2])) { w = 'return each ' + fe[1] + ' to its owner\'s hand unless its controller pays ' + fe[2]; } }
   { const um = / unless its controller pays (\{\d+\})$/.exec(w), cm = /^unless its controller pays (\{\d+\})$/.exec(cond);
     if (um || cm) { if (um) w = w.slice(0, um.index); rd.unlessCtl = (um || cm)[1]; rd.condRead = true; } }
   // trip3 (Magmatic Sprinter): "return this creature to its owner's hand unless you remove two oil counters from it": the condition
