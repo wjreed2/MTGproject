@@ -12151,19 +12151,20 @@ class Game {
 
   // ── sacrifice outlets ─────────────────────────────────────────────────────
   /** Abilities, mana or not, whose cost is sacrificing a creature other than the source ("Sacrifice a creature: add {C}{C}"). */
-  sacOutlets() {
-    const out = [];
+  sacOutlets(opts) {
+    const out = [], artifacts = !!(opts && opts.artifacts);
     for (const obj of this.bf) for (const rec of obj.def.manaAbilities.concat(obj.def.activated)) {
       const c = rec.a.cost || {}, f = c.sacrifice;
       if (!f || c.other || c.discard || c.remove_counter || c.untap_symbol || c.life || !this.active(obj, rec)) continue;
       const rd = RA.read(rec.a, obj.def);
       if (rd.unread || rd.sacSelf || rd.t.sorcery || rd.t.onceTurn || rd.t.conds.length || this.actTimingWhy(obj, rec, rd)) continue;
       const types = (f.types || []).map(t => String(t).toLowerCase());
-      if (types.length && !types.includes('creature') && !types.includes('permanent')) continue;
+      // "Sacrifice an artifact" (Arcbound Ravager) takes an artifact creature: only for a caller that picks fodder by the outlet's own filter.
+      if (types.length && !types.includes('creature') && !types.includes('permanent') && !(artifacts && types.includes('artifact'))) continue;
       if (c.tap && !this.canTapForCost(obj)) continue;
       const cost = parseCost(c.mana);
       if (cost.x) continue;
-      out.push({ obj, rec, cost, mana: obj.def.manaAbilities.includes(rec), filter: f });
+      out.push({ obj, rec, cost, mana: obj.def.manaAbilities.includes(rec), filter: f, many: !!rd.sacN });   // many: "Sacrifice ten nonland permanents" (Bolas's Citadel)
     }
     return out;
   }

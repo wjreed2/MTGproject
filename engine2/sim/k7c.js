@@ -139,6 +139,7 @@ const MOBILIZE_REC = { a: { kind: 'triggered', trigger: { event: 'attack', contr
       if (p && !p.dead && p !== g.attackPlan.get(o)) { g.attackPlan.set(o, p); if (g.noteDefending) g.noteDefending(o); }
     }
     if (!made.length) return;
+    for (const o of made) o.endSac = true;   // the pilot may spend a token that is sacrificed at the end step anyway
     E.later(g, { src: s }, 'end', () => { for (const o of made) if (o.zone === 'battlefield' && (o.home || g) === g) g.sacrifice(o); else if (o.zone === 'battlefield') (o.home).sacrifice(o); });
   } };
 
