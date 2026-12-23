@@ -968,11 +968,13 @@ class Table {
     // c5c34c (Leviathan, cards.js def.selfAtkSac): "can't attack unless you sacrifice two Islands": its own cost, paid as it is declared
     { const kept = [];
       for (const a of attackers) { const sa = !a.neutered && a.def.selfAtkSac; if (!sa) { kept.push(a); continue; }
-        const ls = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && (sa.sub === 'land' ? g.isLandObj(o) : F.hasSub(g, o, sa.sub)));
-        const pay = ls.length >= sa.n && (!g.isHuman || !g.pilot.chooseMay || g.pilot.chooseMay(g, `sacrifice ${sa.n} ${sa.sub}s for ${a.def.name} to attack`, a) !== false);
-        if (!pay) { g.note(`  ${a.def.name} does not attack: ${sa.n} ${sa.sub}s not sacrificed`); if (g.attackPlan) g.attackPlan.delete(a); if (g.walkerPlan) g.walkerPlan.delete(a); continue; }
+        // (e3e415 Floodtide Serpent: sa.act 'return', sa.type: a permanent of that card type, returned to its owner's hand)
+        const ls = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && o !== a && (sa.sub === 'land' ? g.isLandObj(o) : sa.type ? (sa.sub === 'creature' ? g.isCreature(o) : o.def.types.has(sa.sub)) : F.hasSub(g, o, sa.sub)));
+        const verb = sa.act === 'return' ? 'return' : 'sacrifice';
+        const pay = ls.length >= sa.n && (!g.isHuman || !g.pilot.chooseMay || g.pilot.chooseMay(g, `${verb} ${sa.n} ${sa.sub}s for ${a.def.name} to attack`, a) !== false);
+        if (!pay) { g.note(`  ${a.def.name} does not attack: ${sa.n} ${sa.sub}s not ${verb === 'return' ? 'returned' : 'sacrificed'}`); if (g.attackPlan) g.attackPlan.delete(a); if (g.walkerPlan) g.walkerPlan.delete(a); continue; }
         const picks = (g.pilot.chooseSacrifice(g, ls, sa.n, a) || []).filter(o => ls.includes(o)).slice(0, sa.n); for (const o of ls) { if (picks.length >= sa.n) break; if (!picks.includes(o)) picks.push(o); }
-        g.note(`  sacrifice ${picks.map(o => o.def.name).join(', ')} for ${a.def.name} to attack`); for (const o of picks) g.sacrifice(o);
+        g.note(`  ${verb} ${picks.map(o => o.def.name).join(', ')} for ${a.def.name} to attack`); for (const o of picks) { if (verb === 'return') g.move(o, 'hand'); else g.sacrifice(o); }
         kept.push(a); }
       attackers = kept; }
     const sacLs = this.locksOn(g).filter(x => x.l.kind === 'attack_sac');

@@ -428,6 +428,10 @@ function classify(e, rd, w0, at, def, a, own) {
   { const cm = /^(destroy target creature) if it shares a colou?r with the most common colou?r among all permanents or a colou?r tied for most common$/.exec(w);
     const ct = e.condition ? lc(e.condition.text).trim().replace(/\.$/, '') : '';
     if (cm && ct === w.slice(cm[1].length + 1) && !f.text && !f.all) { rd.ifCommon = true; rd.condRead = true; w = cm[1]; if (/\ba creature destroyed this way can'?t be regenerated\b/.test(lc(at || ''))) rd.noRegen = true; } }
+  // e3e415 (Fasting): "Then destroy this enchantment if it has five or more hunger counters on it": "it" is the permanent the sentence
+  // names (not an event's object): the data's condition, read as "if this enchantment has …" (read/branch.js counters, self)
+  { const fm = /^destroy (this (?:enchantment|artifact|creature|permanent|land)) if it has (\w+ or more [a-z+\/0-9-]+ counters on it)$/.exec(w); const ct = e.condition ? lc(e.condition.text).trim().replace(/\.$/, '') : '';
+    if (fm && ct === 'if it has ' + fm[2]) { e.condition = Object.assign({}, e.condition, { text: 'if ' + fm[1] + ' has ' + fm[2] }); delete e.condition.rd; w = 'destroy ' + fm[1]; } }
   // e3e415 (Winnow): "Destroy target nonland permanent if another permanent with the same name is on the battlefield": the data's
   // condition is these words (read/branch.js aim_same_name, checked by runList as it resolves)
   { const sn = / if another permanent with the same name is on the battlefield$/; const ct = e.condition ? lc(e.condition.text).trim().replace(/\.$/, '') : '';

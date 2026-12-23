@@ -648,6 +648,7 @@ function combatKws(text) {
     if (/^can attack (this turn )?as though it didn'?t have defender$/.test(c)) out.push('defender_ok');
     else if (/^assigns combat damage equal to its toughness rather than its power( this turn)?$/.test(c)) out.push('by_toughness');
     else if (/^can block any number of creatures( this turn| each combat)?$/.test(c)) out.push('block_any');
+    else if (/^creatures dealt damage by this creature this turn can'?t be regenerated this turn$/.test(c)) out.push('hurt_no_regen');   // e3e415 (Bone Shaman): Game#noteDamage
     else if (/^you may have (?:this|that) creature assign its combat damage as though it weren'?t blocked$/.test(c)) out.push('as_unblocked');   // P54j (Proud Wildbonder); T99 "For each non-Human creature you control, you may have that creature …" (Zilortha: the grant's filter names the creatures)
     else if ((m = /^can block (?:up to )?(an|one|two|three|four|five|six|seven|ninety-nine) additional creatures?( this turn| each combat)?$/.exec(c))) out.push('extra_block:' + BLOCK_N[m[1]]);
     else return null;

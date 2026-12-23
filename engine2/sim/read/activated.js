@@ -631,7 +631,9 @@ function readWith(a, line, selfName) {
         const out = [];
         for (const l of ls) {
           if (l.self) { out.push({ k: 'sac_self', paidHere: true }); continue; }
-          const f = /\bnamed\b/.test(l.words) && !/^[a-z]+ named this permanent$/.test(l.words) ? null : filterWords(l.words);   // ("six creatures named Shadowborn Apostle": filterWords namedSelf)
+          let f = /\bnamed\b/.test(l.words) && !/^[a-z]+ named this permanent$/.test(l.words) ? null : filterWords(l.words);   // ("six creatures named Shadowborn Apostle": filterWords namedSelf)
+          // e3e415 (Kyscu Drake: "Sacrifice this creature and a creature named Spitting Drake"): another card's name (f.namedOther; fits)
+          { const on = !f && /^([a-z]+) named ([a-z0-9][a-z0-9 ,'-]*)$/.exec(l.words); if (on && on[2] !== 'this permanent') { f = filterWords(on[1]); if (f) f.namedOther = on[2].trim(); } }
           if (!f || f.kw) { bad.push('sacrifice ' + w); out.length = 0; break; }
           if (/^other\b/.test(l.words) || ls.some(x => x.self)) f.other = true;   // "other": not this permanent
           out.push({ k: 'sac_n', n: l.n, f });
@@ -732,6 +734,7 @@ function fits(g, F, f, o) {
   if (f.token && !o.isToken) return false;
   if (f.legendary && !o.def.isLegendary) return false;
   if (f.namedSelf && (!f.name || ![o.def.name, o.def.frontName].some(x => x && String(x).toLowerCase() === f.name))) return false;
+  if (f.namedOther && ![o.def.name, o.def.frontName].some(x => x && String(x).toLowerCase() === f.namedOther)) return false;   // e3e415 (Kyscu Drake: "a creature named Spitting Drake")
   if (f.attacking && !o.attacking) return false;
   if (f.snow && !(o.def.supertypes && (o.def.supertypes.has ? o.def.supertypes.has('snow') : o.def.supertypes.includes('snow')))) return false;
   if (f.kw && !g.hasKw(o, f.kw)) return false;

@@ -70,7 +70,7 @@ const esc = x => x.replace(/[.*+?^${}()|[\]\\!]/g, '\\$&');
 const ADJ = {
   legendary: a => { a.legendary = true; }, nonlegendary: a => { a.legendary = false; }, historic: a => { a.historic = true; }, modal: a => { a.modal = true; },
   outlaw: a => { a.outlaw = true; }, colorless: a => { a.colourless = true; }, multicolored: a => { a.multicolour = true; },
-  monocolored: a => { a.mono = true; }, kicked: a => { a.kicked = true; }, permanent: a => { a.permanent = true; }, snow: a => { a.snow = true; },
+  monocolored: a => { a.mono = true; }, kicked: a => { a.kicked = true; }, teamwork: a => { a.teamwork = true; }, permanent: a => { a.permanent = true; }, snow: a => { a.snow = true; },
   another: a => { a.other = true; }, other: a => { a.other = true; }, adventure: a => { a.adventure = true; },
 };
 function readSpellWords(s0) {
@@ -85,6 +85,8 @@ function readSpellWords(s0) {
     else if ((m = /\s+with power (\d+) or (greater|less)$/.exec(s))) out.adj.power = { op: m[2] === 'greater' ? '>=' : '<=', n: +m[1] };
     else if ((m = /\s+with power (\d+)$/.exec(s))) out.adj.power = { op: '=', n: +m[1] };
     else if ((m = /\s+with \{x\} in its mana cost$/.exec(s))) out.adj.xCost = true;
+    // e3e415 (Rage Extractor: "with {H} in its mana cost"; {H} is the oracle's generic Phyrexian symbol): one or more Phyrexian pips (d.cost.phy)
+    else if ((m = /\s+with \{h\} in its mana cost$/.exec(s))) out.adj.phyPip = true;
     // T326 day D (Namor the Sub-Mariner): "with one or more blue mana symbols in its mana cost" (hybrid / Phyrexian of that colour count)
     else if ((m = /\s+with one or more (white|blue|black|red|green) mana symbols in its mana cost$/.exec(s))) out.adj.pipCol = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]];
     // T223 (Chalice of the Void): "with mana value equal to the number of charge counters on this artifact": the source's counters now
@@ -334,6 +336,8 @@ function readHead(text, def) {
   if ((x = /^(when|whenever) the first ([a-z ]+?) spell of (?:a|each) turn is cast$/.exec(head))) head = x[1] + ' a player casts the first ' + x[2] + ' spell of a turn';
   // T222: the passive "whenever an instant or sorcery spell is cast during your turn" (Sentinel Tower): any player casts it
   // c5 (Saproling Infestation): "whenever a player kicks a spell": any player casts a kicked spell (702.33d: kicked as it is cast)
+  // e3e415 (Virtual Assistant): "whenever you cast a spell using teamwork": a teamwork spell (paid as it was cast)
+  if ((x = /^(when|whenever) (a player|an opponent|you) casts? an? spell using teamwork$/.exec(head))) head = x[1] + ' ' + x[2] + (x[2] === 'you' ? ' cast' : ' casts') + ' a teamwork spell';
   if ((x = /^(when|whenever) (a player|an opponent|you) kicks? an? spell$/.exec(head))) head = x[1] + ' ' + x[2] + (x[2] === 'you' ? ' cast' : ' casts') + ' a kicked spell';
   if ((x = /^(when|whenever) (an? [a-z ,]+?spell) is cast( during [a-z' ]+)?$/.exec(head))) head = x[1] + ' a player casts ' + x[2] + (x[3] || '');
   const m = /^(when|whenever) (.+?) (cast or copy|casts or copies|casts?) (.+)$/.exec(head);
@@ -476,6 +480,8 @@ function adjFits(a, o, src, G) {
   if (a.adventure && !subs.includes('adventure')) return false;
   if (a.hasAdventure && d.layout !== 'adventure') return false;
   if (a.kicked && !o.kicked) return false;
+  if (a.teamwork && !o.teamworkPaid) return false;   // e3e415 (Virtual Assistant): cast paying its teamwork (Game#cast obj.teamworkPaid)
+  if (a.phyPip && !((d.cost && d.cost.phy) || []).length) return false;   // e3e415 (Rage Extractor)
   if (a.colours && !a.colours.some(c => cols.includes(c))) return false;
   if (a.both && !a.both.every(c => cols.includes(c))) return false;
   if (a.notColours && a.notColours.some(c => cols.includes(c))) return false;
