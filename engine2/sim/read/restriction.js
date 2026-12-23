@@ -302,6 +302,10 @@ const LOCKS = [
   // P54d: "Players can't play lands." (Worms of the Earth, Territorial Dispute), "You can't play lands." (Aggressive Mining):
   // Game#landBanWhy (no land play; the person is refused with the card's name).
   [/(?:^|\n|\. )players can'?t play lands\.?(?:$|\n)/i, () => ({ kind: 'no_land', all: true })],
+  // t326 (Cornered Market): "Players can't cast spells with the same name as a nontoken permanent." (Table#cantCastWhy) / "Players can't play
+  // nonbasic lands with the same name as a nontoken permanent." (Game#landNameBanWhy): any player's nontoken permanent of that name
+  [/(?:^|\n|\. )players can'?t cast spells with the same name as a nontoken permanent\.?(?:$|\n)/i, () => ({ kind: 'no_cast_perm_name', all: true })],
+  [/(?:^|\n|\. )players can'?t play nonbasic lands with the same name as a nontoken permanent\.?(?:$|\n)/i, () => ({ kind: 'no_land_perm_name', all: true })],
   // T326 (Mana Maze): "Players can't cast spells that share a color with the spell most recently cast this turn." (Table#lastCast)
   [/(?:^|\n|\. )players can'?t cast spells that share a colou?r with the spell most recently cast this turn\.?(?:$|\n)/i, () => ({ kind: 'no_cast_recent_colour', all: true })],
   // T326 (Ward of Bones): "Each opponent who controls more lands than you can't play lands." (Game#landBanWhy: counted as they
