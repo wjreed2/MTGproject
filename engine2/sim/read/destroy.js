@@ -186,6 +186,11 @@ function classify(e, rd, w0, at, def, a, own) {
   // T326 (Wei Assassins): "target opponent chooses a creature they control. Destroy that creature.": an edict that destroys, the
   // opponent targeted, the creature theirs to choose (effects.js destroy opp_chooses, as gain_control's)
   if (w === 'destroy that creature' && who === 'target_opponent' && lc(f.text) === 'target opponent chooses a creature they control' && /(?:^|, )target opponent chooses a creature they control\. destroy that creature\.?$/.test(lc(String((a && a.text) || '')).trim())) return set('opp_chooses', { noun: 'creature' });
+  // T326 (Glyph of Reincarnation): "Destroy all creatures that were blocked by target Wall this turn. They can't be regenerated. For
+  // each creature that died this way, put a creature card from the graveyard of the player who controlled that creature … onto the
+  // battlefield under its owner's control.": the Wall is the target; this destroy does the returns too (effects.js destroy
+  // wall_blocked_all; read/reanimate.js by 'destroy')
+  if (/^destroy all creatures that were blocked by target wall this turn\. they can'?t be regenerated$/.test(w)) return set('wall_blocked_all', { noRegen: true });
   // T326 (Grenzo's Rebuttal): "Starting with you, each player chooses an artifact, a creature, and a land from among the permanents
   // controlled by the player to their left. Destroy each permanent chosen this way.": no target, each seat's picks from the next seat
   // (effects.js destroy left_pick)

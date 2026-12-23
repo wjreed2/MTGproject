@@ -34492,5 +34492,55 @@ row("not a legal target: Forest (not a white enchantment)", () => {
   check('Forest text untouched', !/Forest: every/.test(H.log(/every/i, 4).join(' ')), H.log(/every/i, 4));
   check('nothing gains cumulative upkeep', !g.bf.some(o => o.def.keywords && o.def.keywords.has('cumulative upkeep')), H.log(/cumulative/i, 4));
 });
+// (t326: UNVERIFIED-2026-12-22.json, read with no gaps; played here)
+console.log("Glyph of Reincarnation: after combat, destroy all creatures target Wall blocked this turn (no regeneration); a creature card per one that died returns from its controller's graveyard");
+row("op's Wall of Stone blocked my Gray Ogre: the Ogre is destroyed; my Craw Wurm returns from my graveyard", () => {
+  const H = mk({ me: ['Gray Ogre', 'Glyph of Reincarnation', 'Craw Wurm'], op: ['Wall of Stone'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const w = H.put('op:Wall of Stone'); const go = H.put('me:Gray Ogre'); const cw = H.put('me:Craw Wurm', 'graveyard'); H.put('me:Glyph of Reincarnation', 'hand'); H.settle();
+  w.blkWith = { key: H.t.turnId(), set: new Set([go]) };
+  g.phase = 'main2'; H.t.step = 'main2'; g.combatsBegun = 1;
+  const r = H.cast('me:Glyph of Reincarnation', { keepTurn: true, pool: ['G'] }); H.settle();
+  check('cast', !!r, [r && r.why, H.log(/./, 8)]);
+  check('my Ogre destroyed', go.zone === 'graveyard', go.zone);
+  check('Craw Wurm returned under my control', cw.zone === 'battlefield' && g.bf.includes(cw), [cw.zone]);
+  check('the Wall stays', w.zone === 'battlefield', w.zone);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("my Wall of Stone blocked op's Hill Giant: the Giant dies; op's weakest creature card (Gray Ogre over Craw Wurm) returns to op", () => {
+  const H = mk({ me: ['Glyph of Reincarnation', 'Wall of Stone'], op: ['Hill Giant', 'Gray Ogre', 'Craw Wurm'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); const w = H.put('me:Wall of Stone'); const hg = H.put('op:Hill Giant'); const og = H.put('op:Gray Ogre', 'graveyard'); const cw = H.put('op:Craw Wurm', 'graveyard'); H.put('me:Glyph of Reincarnation', 'hand'); H.settle();
+  w.blkWith = { key: H.t.turnId(), set: new Set([hg]) };
+  g.phase = 'main2'; H.t.step = 'main2'; g.combatsBegun = 1;
+  const r = H.cast('me:Glyph of Reincarnation', { keepTurn: true, pool: ['G'] }); H.settle();
+  check('cast', !!r, [r && r.why, H.log(/./, 8)]);
+  check('Hill Giant destroyed', hg.zone === 'graveyard', hg.zone);
+  check("Gray Ogre back under op's control, Craw Wurm stays", og.zone === 'battlefield' && op.bf.includes(og) && cw.zone === 'graveyard', [og.zone, cw.zone]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("no Wall blocked this turn: not cast (no target)", () => {
+  const H = mk({ me: ['Glyph of Reincarnation', 'Wall of Stone'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); const w = H.put('me:Wall of Stone'); const hg = H.put('op:Hill Giant'); H.put('me:Glyph of Reincarnation', 'hand'); H.settle();
+  g.phase = 'main2'; H.t.step = 'main2'; g.combatsBegun = 1;
+  H.cast('me:Glyph of Reincarnation', { keepTurn: true, pool: ['G'] }); H.settle();
+  check('Hill Giant untouched', hg.zone === 'battlefield', hg.zone);
+});
+// (t326: UNVERIFIED-2026-12-22.json, read with no gaps; played here)
+console.log("Stand or Fall: at the beginning of combat on my turn, I split each defending player's creatures into two piles; they choose one; only those can block");
+row("op's Hill Giant and Gray Ogre split; only op's chosen pile can block this turn", () => {
+  const H = mk({ me: ['Stand or Fall', 'Craw Wurm'], op: ['Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Stand or Fall'); const cw = H.put('me:Craw Wurm'); cw.sick = false; const hg = H.put('op:Hill Giant'), og = H.put('op:Gray Ogre'); H.settle();
+  H.turn('me', { attack: [['me:Craw Wurm', 'op']] });
+  const lines = H.log(/piles:/i, 4);
+  check('piles made for op', lines.length >= 1, H.log(/Stand or Fall|piles/i, 6));
+  const kept = /op keeps Hill Giant able/.test(lines.join(' ')) ? hg : og, out = kept === hg ? og : hg;
+  check('the other pile did not block', !H.log(new RegExp(out.def.name + ' blocks', 'i'), 6).length, [out.def.name, H.log(/block/i, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("on op's turn: no trigger", () => {
+  const H = mk({ me: ['Stand or Fall', 'Craw Wurm'], op: ['Hill Giant', 'Gray Ogre'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'), op = H.G('op'); H.put('me:Stand or Fall'); H.put('me:Craw Wurm'); H.put('op:Hill Giant'); H.put('op:Gray Ogre'); H.settle();
+  H.turn('op');
+  check('no piles', H.log(/piles:/i, 4).length === 0, H.log(/piles/i, 4));
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

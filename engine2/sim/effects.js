@@ -3272,6 +3272,34 @@ const OPS = {
       for (const o of xs) { (o.home || g).destroy(o); g.note(`    destroys ${o.def.name}`); }
       if (g.table) g.table.settle(); return true;
     }
+    if (rd.form === 'wall_blocked_all') {   // T326 (Glyph of Reincarnation; read/destroy.js): every creature target Wall blocked this turn, then a creature card per one that died
+      const tk = h => (h.table ? h.table.turnId() : h.turnKey);
+      const isWall = o => o && o.zone === 'battlefield' && (o.home || g).isCreature(o) && ((o.home || g).chars(o).subtypes || o.def.subLc || []).some(x => String(x).toLowerCase() === 'wall');
+      const blocked = w => (w.blkWith && w.blkWith.key === tk(w.home || g) ? [...w.blkWith.set] : []).filter(x => x && x.zone === 'battlefield' && (x.home || g).isCreature(x));
+      const val = w => blocked(w).reduce((s, x) => s + ((x.home || g) === g ? -1 : 1) * (1 + (x.def.mv || 0)), 0);
+      const picks = chosen(g, e, ctx, () => { const ws = g.bf.concat(g.foreignBf()).filter(o => isWall(o) && legalTarget(g, o, ctx) && blocked(o).length).sort((p, q) => val(q) - val(p)); return ws.length ? [ws[0]] : []; });
+      if (ctx.announcing) return picks.length === 1;
+      const w = ((ctx.picked && ctx.picked.get(e)) || picks)[0];
+      if (!isWall(w)) { g.note('    the target is no longer legal: nothing happens'); return false; }
+      const vs = blocked(w), ctls = new Map(vs.map(o => [o, o.home || g]));
+      for (const o of vs) (o.home || g).destroy(o, { src: ctx.src, noRegen: true });
+      if (g.table) g.table.settle();
+      const died = vs.filter(o => o.zone !== 'battlefield' && (o.zone === 'graveyard' || o.zone === 'exile' || o.zone === 'hand' || o.zone === 'library' || o.zone === 'gone'));
+      ctx.last = vs;
+      const took = new Set();
+      for (const o of died) {   // the caster picks: the best for itself, the least for an opponent (a person is asked)
+        const h = ctls.get(o), cs = h.you.graveyard.filter(c => !took.has(c) && c.def && c.def.types && c.def.types.has('creature'));
+        if (!cs.length) { g.note(`    no creature card in ${h.name}'s graveyard`); continue; }
+        const sc = c => (c.def.mv || 0) * 2 + (c.def.basePower || 0) + (c.def.baseToughness || 0);
+        let c = null;
+        if (g.isHuman && g.pilot.chooseCards) c = (g.pilot.chooseCards(g, cs, 1, 'reanimate', `${cardName(ctx)}: a creature card from ${h.name}'s graveyard`) || []).find(x => cs.includes(x)) || null;
+        if (!c) c = cs.slice().sort((p, q) => (h === g ? sc(q) - sc(p) : sc(p) - sc(q)))[0];
+        took.add(c); h.move(c, 'battlefield', { from: 'graveyard' });
+        g.note(`    ${c.def.name} onto the battlefield under ${h.name}'s control`);
+      }
+      if (g.table) g.table.settle();
+      return vs.length > 0;
+    }
     if (rd.form === 'left_pick') {   // T326 (Grenzo's Rebuttal; read/destroy.js): each player, starting with this one, picks from the player to their left
       if (ctx.announcing) return true;
       const gs = g.table ? g.table.games : [g], i0 = gs.indexOf(g), picks = [];
@@ -14902,6 +14930,25 @@ const OPS = {
       if (g.table) g.table.crossDirty = true;
       g.note(`    ${h.name} chooses ${pick.map(o => o.def.name).join(', ') || 'no creatures'}: during their next turn only those can attack, and they must`);
       return true;
+    }
+    if (rd.form === 'pile_block') {   // T326 (Stand or Fall; read/choose.js PILE_BLOCK): each defending player's creatures, as pile_attack's; the other pile can't block this turn
+      if (ctx.announcing) return false;
+      const T = g.table; if (!T || T.active !== g) return false;
+      let any = false;
+      for (const h of T.games.filter(x => x !== g && !x.eliminated && !x.lost)) {
+        const cs = h.bf.filter(o => h.isCreature(o) && !o.phasedOut);
+        if (!cs.length) continue;
+        const big = cs.length > 14, byPow = () => cs.slice().sort((x, y) => h.chars(y).power - h.chars(x).power).filter((_, i) => i % 2 === 0);
+        pileMark(g, ctx); const sp = (g.isHuman && g.pilot.chooseSeparatePiles ? g.pilot.chooseSeparatePiles(g, cs.slice(), h, ctx.src) : null) || (big ? byPow() : pileSplit(h, cs));
+        const a0 = (sp || []).filter(o => cs.includes(o)), b0 = cs.filter(o => !a0.includes(o));
+        const pick = h.pilot.choosePile ? h.pilot.choosePile(h, a0, b0, ctx.src, 'block') : (pileValue(h, b0) > pileValue(h, a0) ? 1 : 0);
+        const keep = pick === 1 ? b0 : a0, out = pick === 1 ? a0 : b0;
+        for (const o of out) h.addMod(o, { kw: 'cant_block', until: 'eot' });
+        g.note(`    piles: ${a0.map(o => o.def.name).join(', ') || '(none)'} / ${b0.map(o => o.def.name).join(', ') || '(none)'}; ${h.name} keeps ${keep.map(o => o.def.name).join(', ') || 'the empty pile'} able to block`);
+        any = true;
+      }
+      if (any) T.crossDirty = true;
+      return any;
     }
     if (rd.form === 'pile_attack') {
       if (ctx.announcing) return false;

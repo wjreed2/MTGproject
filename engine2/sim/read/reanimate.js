@@ -102,6 +102,7 @@ function read(e, a, def, cl) {
   // c5c34c (Audacious Swap): "If it's a land card, they put it onto the battlefield": the card the owner's exile took, onto that owner's battlefield (effects.js runList)
   if (/^they put it onto the battlefield\.?$/.test(lc(e.text).trim()) && require('./play_from_zone').SWAP_TOP.test(lc((a && a.text) || (def && def.text) || ''))) { e.rd = { key, form: 'by', by: 'owner_swap' }; return e.rd; }
   if (e.rd && e.rd.key === key) return e.rd;
+  if (e.op === 'reanimate' && /\bfor each creature that died this way, put a creature card from the graveyard of the player who controlled that creature the last time it became blocked by that wall onto the battlefield under its owner'?s control\b/.test(lc((a && a.text) || (def && def.text) || ''))) { e.rd = { key, form: 'by', by: 'destroy' }; return e.rd; }   // T326 (Glyph of Reincarnation: read/destroy.js wall_blocked_all)
   if (e.op === 'return_from_gy' && e.rdBy === 'exile') return (e.rd = { key, form: 'by', by: 'exile' });   // c5c34c (Phyrexian Grimoire: read/exile.js opp_top2)
   // c5 (Corpse Appraiser): "If a card is put into exile this way, look at the top three cards of your library, then put one of those
   // cards into your hand and the rest into your graveyard.": one of the cards looked at into your hand, the rest into your graveyard
