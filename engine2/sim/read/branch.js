@@ -538,6 +538,9 @@ const READ = [
   // e3e415 (Suffocation: "Cast this spell only if you were dealt damage this turn by a red instant or sorcery spell"): Game damageYou /
   // damageOpp record the last such spell's hit this turn (you.redSpellHit; filter.js evalRd red_spell_hurt)
   [/^if you were dealt damage this turn by a red instant or sorcery spell$/, () => ({ k: 'red_spell_hurt' })],
+  [/^if you won$/, () => ({ k: 'clash_won_evt' })],   // e3e415 (Entangling Trap: after "Whenever you clash", Game#clash evt.clashWon; filter.js evalRd)
+  // e3e415 (Wiitigo): its controller's turn count each time it blocked or was blocked (Table#declareBlocks: o.blkSeqs; filter.js evalRd)
+  [/^if (?:it|this creature) has blocked or been blocked since your last upkeep$/, () => ({ k: 'blk_since_up' })],
   // e3e415 (Spire Phantasm, Animus of Predation): what a draft paragraph noted (read/draft.js; CR 905): the sim drafts nothing, so never
   [/^if (?:you guessed correctly for a card named|you removed an? [a-z ]+ from the draft with cards named) [a-z ,'~-]+$/, () => ({ k: 'draft_noted' })],
   [/^if (?:this creature|~) blocked or was blocked by an? (white|blue|black|red|green) creature this turn$/, m => ({ k: 'blk_col', colour: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]] })],
@@ -1047,6 +1050,7 @@ function wayOf(subj, verb) {
   const v = /graveyard/.test(verb) ? 'gy' : /exile/.test(verb) ? 'exiled' : verb === 'dealt damage' ? 'damaged' : verb;
   if (subj === 'player') return v === 'damaged' ? { k: 'way', v, player: true } : null;
   { const nm = /^non(white|blue|black|red|green) permanent$/.exec(subj); if (nm) return { k: 'way', v, kind: { types: ['permanent'], notColour: nm[1] }, card: false }; }   // c5c34c (Redcap Melee: read/discard.js fits notColour)
+  { const nn = /^card named ([a-z0-9][a-z0-9 ,'-]*)$/.exec(subj); if (nn) return { k: 'way', v, kind: { nameLc: nn[1] }, card: true }; }   // e3e415 (Stomping Slabs: read/discard.js fits nameLc)
   const kind = require('./discard').cardKind(subj);
   if (!kind) return null;
   return { k: 'way', v, kind, card: /\bcards?$/.test(subj) };
@@ -1275,7 +1279,7 @@ const READ_TAIL = [
   [/^(?:if|as long as) (?:it|this creature) devoured an? (creature|artifact|land|[a-z]+)$/, m => ({ k: 'turn', what: 'devoured', kind: m[1] })],   // c5 (Hellkite Hatchling): what it devoured as it entered (Game obj.devoured, 702.82b)
   [/^unless this spell was cast for its cleave cost$/, () => ({ k: 'turn', what: 'not_cleaved' })],   // c5 (Inspired Idea): the cleaved spell (cards.js cleaveDef) drops the effect; true on the uncleaved one
   [/^if (it|that creature) (was|wasn'?t) dealt damage this turn$/, m => ({ k: 'turn', what: 'hurt', neg: m[2] !== 'was' })],
-  [/^if you played a land this turn$/, () => ({ k: 'turn', what: 'land_played' })],
+  [/^if you(?:'ve| have)? played a land this turn$/, () => ({ k: 'turn', what: 'land_played' })],   // (e3e415 Rock Jockey: "if you've played")
   // T107: another player's tally this turn (each seat's own counters, reset at every turn): "if an opponent has drawn four or more
   // cards this turn" (Even the Score, Runeflare Trap), "if an opponent cast two or more spells this turn" (Ertai's Scorn)
   [/^if an opponent (?:has drawn|drew) (\w+) or more cards this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'opp_drawn', n: num(m[1]) })],
@@ -2390,7 +2394,11 @@ function parse(def) {
         if (e.op === 'branch' && e.condition.text && !e.text && !insteadOf(e) && insteadInSentence(e)) INSTEAD.set(e, true);
         // A branch whose condition no reader understands: e.rd.unread, so the card lock keeps the card out of "verified"
         // (part words:branch). Non-enumerable, so effect matching / JSON never see it.
-        if (e.op === 'branch' && e.condition.text && !isRead(e.condition) && !(e.rd && e.rd.unread)) {
+        // e3e415 (Goblin Flotilla: "At the beginning of each combat, unless you pay {R}, whenever this creature blocks or becomes blocked …,
+        // that creature gains first strike …" filed as a branch of two grants, one per event): a mana "unless" over plain effects is
+        // asked once for the whole branch (effects.js runList: paid, the branch is skipped; else its effects run)
+        if (e.op === 'branch' && !e.rdCond && /^unless you pay (?:\{[^}]+\})+$/i.test(String(e.condition.text || '').trim()) && Array.isArray(e.sub) && e.sub.length > 1 && e.sub.every(x => x && x.op && x.op !== 'branch' && !x.condition)) { try { Object.defineProperty(e, 'rdCond', { value: 'unless_pay_all', enumerable: false, configurable: true, writable: true }); } catch (_) {} }
+        if (e.op === 'branch' && e.condition.text && !isRead(e.condition) && !(e.rd && e.rd.unread) && e.rdCond !== 'unless_pay_all') {
           if (!e.rd) { try { Object.defineProperty(e, 'rd', { value: { unread: true }, enumerable: false, configurable: true }); } catch (_) {} } else e.rd.unread = true;
         }
       }

@@ -844,7 +844,7 @@ function read(e, a, def, done) {
     }
     // "Choose a nonland card name. Search …" with no choose step of its own in the data (Memoricide): the search chooses it
     if (!rd.unread && rd.find && rd.find.nameOf === 'chosen' && !all.some(x => x.op === 'choose' && x.choice === 'card_name') && !all.some(x => x.op === 'choose' && /^choose a land you control$/i.test(String(x.text || '').trim()) && /\bsame name as the chosen land\b/.test(at))) {   // (e2 Canoptek Wraith: choose 'land_name' names it)
-      const cm = /\bchoose (an? [a-z, ]*?card name)\. (?:then )?search\b/.exec(at);
+      const cm = /\bchoose (an? [a-z, ]*?card name)\. (?:then )?search\b/.exec(at) || /\bchoose (an? [a-z, ]*?card name)\. target player reveals their hand\. [^.]*\. search\b/.exec(at);   // (trip3 Thought Hemorrhage: the reveal chose it, read/reveal.js)
       const ph = cm && require('./choose').phrase(cm[1]);
       if (ph && ph.kind === 'card_name') rd.chooseName = ph; else rd.unread = 'search qualifier: with that name (no name chosen)';
     }

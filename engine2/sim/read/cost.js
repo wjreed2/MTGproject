@@ -296,6 +296,9 @@ function readAdd(ac, t, def) {
     if (sc) return { kind: 'opt_kw', act: 'sac', type: sc[1].toLowerCase() === 'permanent' ? null : sc[1].toLowerCase(), n: 1 }; }
   // e3 (Caller of the Hunt): "As an additional cost to cast this spell, choose a creature type.": chosen as it is cast (Game#cast obj.chosenType)
   if (/^(?:as an additional cost to cast this spell, )?choose a creature type\.?$/i.test(t.trim())) return { kind: 'choose_type' };
+  // e3e415 (Liquid Fire): "As an additional cost to cast this spell, choose a number between 0 and 5.": the spell's X, chosen as it is
+  // cast (Game#castable chooseN; the spell's "the chosen number" is X, read/amount.js minusX for "5 minus X")
+  { const cn = /^(?:as an additional cost to cast this spell, )?choose a number between (\d+) and (\d+)\.?$/i.exec(t.trim()); if (cn) return { kind: 'choose_n', min: +cn[1], max: +cn[2], pay: 'none' }; }
   if (/\byou may\b/i.test(t)) return { unread: 'optional additional cost: ' + t };
   if (ac.alt && ac.kind === 'pay_mana') return { kind: 'pay_mana' };                            // T27: the mana way of an "or" line (Game#castable plans it)
   const p = plainAdd(ac, t, def);

@@ -37,6 +37,9 @@ function interpretText(text) {
   // noted is 0 (as quantity's "the highest number you noted for cards named …")
   eat(/\s*(?:that'?s one or more of the colou?rs chosen as you drafted cards named|of a type you noted for cards named|with a name (?:you noted for|noted as you drafted) cards named) [a-z0-9 ,'~-]+$/g, () => false);
   eat(/\s*(?:with )?power less than or equal to the highest number you noted for cards named [a-z0-9 ,'~-]+$/g, (g, o) => o.zone === 'battlefield' && (o.home || g).chars(o).power <= 0);
+  // e3e415 (Kumano's Blessing): "a creature dealt damage by enchanted creature this turn": by the Aura's host (before "enchanted creature"
+  // is eaten as the host itself; Game#noteDamage hurtBy)
+  eat(/\b(?:was |were )?dealt damage by (?:enchanted|equipped) creature this turn\b/g, (g, o, src) => { const hs = src && src.attachedTo; return !!hs && o.hurtKey === (g.table ? g.table.turnId() : g.turnKey) && (o.hurtBy || []).some(h => h.src === hs && h.entry === (hs.bfEntries || 0)); });
   // e3e415 (Brine Hag: "When this creature dies, change the base power and toughness of all creatures that dealt damage to it this turn"):
   // the sources Game#noteDamage kept on the source (src.hurtBy) this turn, as it last existed
   eat(/\s*that dealt damage to it this turn$/g, (g, o, src) => !!src && src.hurtKey === g.dmgKey() && (src.hurtBy || []).some(h => h.src === o));
@@ -121,6 +124,7 @@ function interpretText(text) {
   { const turnOf = g => (g.table ? g.table.turnId() : g.turnKey);
     // "that dealt damage to you this turn" (Spear of Heliod, Retaliate, Giltspire Avenger): any damage, to the source's
     // controller, this turn (Game#noteDealt keeps o.dmgTo; combat damage too, 120.1)
+    eat(/\btapped this turn to pay for (?:its|this creature's) abilities\b/g, (g, o, src) => !!(src && src.tapPaid && src.tapPaid.key === turnOf(src.home || g) && src.tapPaid.objs.includes(o)));   // trip3 (Vodalian War Machine: Game#activate obj.tapPaid)
     eat(/\b(?:that |which )?dealt damage to you this turn\b/g, (g, o, src) => { const me = src && (src.home || g); return !!(me && o.dmgTo && o.dmgTo.key === turnOf(g) && o.dmgTo.to.has(me)); });
     // P13c: "Curses attached to you" (Witchbane Orb): an Aura enchanting the source's controller (Game obj.enchantsPlayer, 303.4)
     // T181: "nonland permanents you own and control" (Yorion, Sky Nomad): controlled by the source's controller AND owned by
@@ -1642,6 +1646,10 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'enterLifePaid') return (ctx && ctx.src && ctx.src.enterLifePaid) || 0;   // T326 (Phyrexian Processor)
   if (r.what === 'lostLifeStart') { const p = ctx && ctx.evt && (ctx.evt.player || (ctx.evt.opp && ctx.evt.opp.game)); if (!p) return null; const v = p.lifeTurnStart != null ? p.lifeTurnStart : p.you && typeof p.you.life === 'number' ? p.you.life : null; return v == null ? null : Math.max(0, v); }   // (t326: no turn begun yet at this table: its life now)   // T326 day D (Sengir)
   if (r.what === 'objPips') { const o = ctx && ctx.obj, c = o && o.def && o.def.cost; if (!o || !o.def) return null; return c ? [].concat(c.pips || [], c.phy || []).filter(p => String(p).includes(r.col)).length : 0; }   // c5c34c (read/amount.js, Light from Within)
+  if (r.what === 'chosenNum') { const s = src || (ctx && ctx.src); return s && s.chosenNumber != null ? s.chosenNumber : null; }   // e3e415 (Liquid Fire; Game#cast)
+  if (r.what === 'minusX') { const x = ctx && ctx.x; return x == null ? null : Math.max(0, r.n - x); }   // e3e415 (Liquid Fire)
+  if (r.what === 'sacPips') { const o = ctx && (ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor)), c = o && o.def && o.def.cost; if (!o || !o.def) return null; return c ? [].concat(c.pips || [], c.phy || []).filter(p => String(p).includes(r.col)).length : 0; }   // e3e415 (Fiery Bombardment)
+  if (r.what === 'wayPips') { const L = ctx && ctx.revealedWay; if (!L) return null; return L.reduce((k, o) => { const c = o && o.def && o.def.cost; return k + (c ? [].concat(c.pips || [], c.phy || []).filter(p => String(p).includes(r.col)).length : 0); }, 0); }   // e3e415 (Phosphorescent Feast)
   if (r.what === 'evtPips') { const sp = ctx && ctx.evt && ctx.evt.obj, c = sp && sp.def && sp.def.cost; if (!c) return null; return [].concat(c.pips || [], c.phy || []).filter(p => String(p).includes(r.col)).length; }   // T326 day D (read/amount.js, Namor)
   if (r.what === 'votes') { const V = ctx && ctx.votes; return V ? (V.counts[r.opt] || 0) : null; }   // T69: the ability's own vote (effects.js runVote)   // P35b: 700.8
   // P35b: "for each creature destroyed this way": what the step before it really removed (ctx.removedAll), of that noun
@@ -1674,7 +1682,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'stat' && r.of === 'amassed') { const o = ctx && ctx.amassed; if (!o) return null; if (o.zone !== 'battlefield') return r.stat === 'power' ? (o.lastPower || 0) : (o.lastToughness || 0); const ch = (o.home || g).chars(o); return Math.max(0, ch[r.stat] || 0); }
   // P35e: 'the discarded card's mana value', 'the sacrificed artifact's mana value' (as it last existed, 608.2h)
   if (r.what === 'stat' && (r.of === 'discarded' || r.of === 'sacrificed')) {
-    const o = r.of === 'discarded' ? (ctx && ctx.discarded && ctx.discarded[ctx.discarded.length - 1]) || (ctx && ctx.evt && ctx.evt.event === 'discard' && ctx.evt.obj) : ctx && (ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor));
+    const o = r.of === 'discarded' ? (ctx && ctx.discarded && ctx.discarded[ctx.discarded.length - 1]) || (ctx && ctx.evt && ctx.evt.event === 'discard' && ctx.evt.obj) || (ctx && ctx.src && ctx.src.costDiscarded && ctx.src.costDiscarded[ctx.src.costDiscarded.length - 1]) : ctx && (ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor));
     // T326: the sacrifice before it took nothing (effects.js ctx.sacrificedAll []): no sacrificed creature, 0 (Xathrid Demon)
     if (!o && r.of === 'sacrificed' && ctx && Array.isArray(ctx.sacrificedAll) && !ctx.sacrificedAll.length) return 0;
     if (!o) return null;
@@ -1958,6 +1966,7 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'dealtWay') return new Set(((ctx && ctx.dealtTo) || []).filter(x => x && x.def && (x.def.isCreature || (x.lki && x.lki.types && x.lki.types.includes && x.lki.types.includes('creature'))))).size;   // T326 (Shellshock)
   if (r.what === 'storedMode') { const o = (ctx && (ctx.obj || ctx.src)) || null; const ds = (o && o.storedDice) || []; const c = new Map(); for (const d of ds) c.set(d, (c.get(d) || 0) + 1); return ds.length ? Math.max(...c.values()) : 0; }   // T326 (Centaur of Attention)
   if (r.what === 'notedMax') { const o = (ctx && (ctx.obj || ctx.src)) || null; const k = g.table && g.table.turnId ? g.table.turnId() : g.turnKey; return o && o.noted && o.noted.k === k ? o.noted.max : 0; }   // T326 (Bell Borca: Game#noteExiled)
+  if (r.what === 'revealedName') { const nm = ctx && ctx.chosenName; if (!nm || !ctx.revealedWay) return null; return ctx.revealedWay.filter(o => o && o.def && (o.def.name === nm || String(o.def.name || '').split(' // ')[0] === nm)).length; }   // trip3 (Thought Hemorrhage)
   if (r.what === 'revealedColour') { const c = ctx && ctx.chosenColor; if (!c || !ctx.revealedWay) return null; return ctx.revealedWay.filter(o => o && o.def && (o.def.colors || []).includes(c)).length; }   // T326 (Darigaaz, the Igniter)
   if (r.what === 'colorsIt') { const o = ctx && ctx.obj; return o && o.def ? new Set(((o.home || g).chars(o).colors || o.def.colors || [])).size : 0; }   // T326 (Jared Carthalion)
   if (r.what === 'castModN') { const sp = [ctx && ctx.src, ctx && ctx.spell].find(x => x && x.castModN != null); return sp ? sp.castModN : 0; }   // e3e415 (Lethal Exploit; Game#cast)
@@ -2869,6 +2878,9 @@ function evalRd(g, rd, ctx, src) {
       return all.length > 0 && ['W', 'U', 'B', 'R', 'G'].some(c => all.every(cs => cs.includes(c)));
     }
     case 'red_spell_hurt': { const r = g.you.redSpellHit; return !!(r && r.key === g.dmgKey()); }   // e3e415 (Suffocation; Game#noteRedSpellHit)
+    case 'clash_won_evt': { const ev = ctx && ctx.evt; return !!(ev && ev.clashWon); }   // (no clash of this trigger's: not won)   // e3e415 (Entangling Trap)
+    // e3e415 (Wiitigo): a block of or by it during its controller's turn count since the last upkeep they had (as atk_last)
+    case 'blk_since_up': { if (!src) return undefined; const h = src.home || g, T = g.table; const last = (h.turnSeq || 0) - (!T || T.active === h ? 1 : 0); return (src.blkSeqs || []).some(s => s >= last); }
     case 'atk_last': { if (!src) return undefined; const h = src.home || g, T = g.table; const last = (h.turnSeq || 0) - (!T || T.active === h ? 1 : 0); return last > 0 && (src.attackSeqs || []).includes(last); }   // e3e415 (Goblin Rock Sled; as "attacked during their controller's last turn")
     case 'draft_noted': return false;   // e3e415 (Spire Phantasm, Animus of Predation): nothing is drafted in a game (read/draft.js)
     case 'blk_col': { if (!src || !src.blkWith || src.blkWith.key !== (g.table ? g.table.turnId() : g.turnKey)) return false; return [...src.blkWith.set].some(x => (((x.zone === 'battlefield' ? (x.home || g).chars(x).colors : null) || x.def.colors || [])).includes(rd.colour)); }   // e3 (Sea Troll)
@@ -3290,7 +3302,7 @@ function evalRd(g, rd, ctx, src) {
       if (!ctx) return undefined;
       const rec = rd.v === 'gy' ? ctx.wentToGy || (ctx.died && ctx.died.filter(o => o.zone === 'graveyard')) : rd.v === 'died' ? ctx.died
         : rd.v === 'exiled' ? (ctx.exiled || ctx.removedAll ? (ctx.exiled || []).concat((ctx.removedAll || []).filter(o => o.zone === 'exile' && !(ctx.exiled || []).includes(o))) : ctx.exiledWay && ctx.exiledWay.length ? ctx.exiledWay : null)   // (T18: an exile form that records only exiledWay, Agatha's Soul Cauldron's target card from a graveyard)
-        : rd.v === 'revealed' ? ctx.revealed : rd.v === 'sacrificed' ? ctx.sacrificedAll : rd.v === 'damaged' ? ctx.dealtTo
+        : rd.v === 'revealed' ? ctx.revealed || ctx.revealedWay : rd.v === 'sacrificed' ? ctx.sacrificedAll : rd.v === 'damaged' ? ctx.dealtTo
         : rd.v === 'countered_ab' ? ctx.counteredAb : rd.v === 'entered' ? ctx.enteredWay
         : rd.v === 'returned' ? (ctx.removedAll || ctx.last ? [...new Set([].concat(ctx.removedAll || [], ctx.last || []))].filter(o => o && o.def && o.zone === 'hand' && !(rd.other && o === (src || ctx.src))) : null)   // T171 (Arid Archway)
         : rd.v === 'put' ? (ctx.enteredWay || ctx.putWay || ctx.last ? [].concat(ctx.enteredWay || ctx.putWay || ctx.last).filter(o => o && o.def && o.zone === 'battlefield') : null) : null;   // T97: "is put onto the battlefield this way"    // P33h: the permanents whose abilities the counter before countered

@@ -1944,6 +1944,8 @@ function untapCard(r, def) {
 // Table sees it; a lock under a condition ("as long as this Equipment is attached", "as long as this creature is attacking")
 // or a kind LOCKS has no rule for (playing lands, paying life to cast, casting from graveyards) is unread.
 function lockCard(r, def) {
+  // e3e415 (Rock Jockey): "You can't play lands if this creature was cast this turn.": Game#landBanWhy (cards.js def.noLandCastTurn)
+  if (/^you can'?t play lands if (?:this creature|~) was cast this turn\.?$/i.test(String(r.text || '').trim()) && def && def.noLandCastTurn) return { form: 'by', by: 'land_ban_cast' };
   // T73: "As long as this Equipment is attached to a creature, …": the lock after it, held with `attached` (rdr locks)
   if (ATTACHED_LOCK.test(String(r.text || '').trim())) {
     const rest = String(r.text).trim().replace(ATTACHED_LOCK, ''), ls = locksIn(rest), have = (rdr(def).locks || []).filter(l => l.attached).map(l => l.kind);
@@ -2026,6 +2028,7 @@ function condOf(w, on) {
   if ((m = /^you control more (creatures|lands) than (?:attacking|defending) player$/.exec(w))) return { on, more: m[1].replace(/s$/, '') };
   if (/^(?:it'?s|it is) enchanted$/.test(w)) return { on, enchanted: true };
   if (/^(?:it'?s|it is) equipped$/.test(w)) return { on, equipped: true };
+  if ((m = /^(?:it'?s|it is) paired with a creature with (soulbond)$/.exec(w))) return { on, pairedKw: m[1] };   // e3e415 (Flowering Lumberknot): Table#ruleOn
   // e2 (Slumbering Dragon: "can't attack or block unless it has five or more +1/+1 counters on it"): its own counters
   if ((m = /^it has (\w+) or more ([a-z0-9+\/-]+) counters on it$/.exec(w)) && !Number.isNaN(numW(m[1]))) return { on, ctrGe: { kind: m[2], n: numW(m[1]) } };
   if ((m = /^(?:her|his|its) power is (\w+) or less$/.exec(w)) && !Number.isNaN(numW(m[1]))) return { on, powerLe: numW(m[1]) };
@@ -2061,6 +2064,7 @@ function blkCard(r, def) {
   if ((m = /^can block only (creatures with flying)$/.exec(body))) return { form: 'only', blk: { who, only: specOf(m[1]) } };
   if ((m = /^can'?t block or be blocked by (.+)$/.exec(body))) { const s = specOf(m[1]); return s ? { form: 'not', blk: { who, not: s } } : { unread: r.text }; }
   if ((m = /^can'?t (?:attack or )?block alone$/.exec(body))) return { form: 'alone', blk: { who, alone: true } };
+  if (who === 'self' && /^can'?t attack or block unless you tap an untapped creature you control not declared as an attacking or blocking creature this combat$/.test(body) && def && def.selfAtkSac && def.selfAtkSac.blk) return { form: 'by', by: 'self_atk_sac' };   // e3e415 (Hollow Warrior: Table#payBlockSelfTax)
   if (/^can'?t block unless at least two other creatures block$/.test(body)) return { form: 'others', blk: { who, others: 2 } };
   if (/^can'?t block unless a creature with greater power also blocks$/.test(body)) return { form: 'greater', blk: { who, greater: true } };
   if ((m = /^can'?t (?:attack or )?block (unless|if) (.+)$/.exec(body))) {
@@ -2145,6 +2149,7 @@ function atkCard(r, def) {
   // Table#declare)
   if (who === 'self' && /^can'?t attack unless you sacrifice a land$/.test(body) && def && def.selfAtkSac && def.selfAtkSac.sub === 'land') return { form: 'by', by: 'self_atk_sac' };
   if (who === 'self' && /^can'?t attack unless you return an? (?:enchantment|artifact|creature|land) you control to its owner'?s hand$/.test(body) && def && def.selfAtkSac && def.selfAtkSac.act === 'return') return { form: 'by', by: 'self_atk_sac' };   // e3e415 (Floodtide Serpent)
+  if (who === 'self' && /^can'?t attack or block unless you tap an untapped creature you control not declared as an attacking or blocking creature this combat$/.test(body) && def && def.selfAtkSac && def.selfAtkSac.act === 'tap') return { form: 'by', by: 'self_atk_sac' };   // e3e415 (Hollow Warrior)
   if (ATK_COST.test(body)) return { unread: r.text };                                 // a cost to attack (Phyrexian Marauder)
   if (/^can'?t attack(?: or block)?$/.test(body)) return { form: 'never', atk: { who, never: true } };
   if (/^can'?t attack(?: or block)? alone$/.test(body)) return { form: 'alone', atk: { who, alone: true } };
