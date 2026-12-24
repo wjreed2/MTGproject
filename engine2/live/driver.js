@@ -1474,7 +1474,9 @@ function makeDriver(c, port, hs) {
       if (what === 'push') {
         const si = D.stackInfo(item);
         const targets = si.targets.map(t => ({ key: t.key, name: t.name }));
-        S.push({ type: kind, seat: item.g.seat, card, targets, text: `${S.who(item.g.seat)}: ${si.label}${si.targets.length ? ' targeting ' + si.targets.map(t => t.label).join(', ') : ''} goes on the stack`, weight: 1 });
+        // (`ability`: the ability's own words, for a table that shows what is on the stack)
+        const words = String((item.q && item.q.rec && item.q.rec.a && item.q.rec.a.text) || (item.ctx && (item.ctx.abilityText || (item.ctx.rec && item.ctx.rec.a && item.ctx.rec.a.text))) || '').trim();
+        S.push({ type: kind, seat: item.g.seat, card, targets, ...(words ? { ability: words } : {}), text: `${S.who(item.g.seat)}: ${si.label}${si.targets.length ? ' targeting ' + si.targets.map(t => t.label).join(', ') : ''} goes on the stack`, weight: 1 });
       } else S.push({ type: 'resolve', seat: item.g.seat, item: kind, card, text: `${card ? card.name : item.label} ${kind} resolves`, weight: 0.5 });
       S.flush();
     },
