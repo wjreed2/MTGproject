@@ -19548,7 +19548,7 @@ function exceptDef(d, ex, orig, g) {
   const key = '_ex:' + JSON.stringify(ex) + (ex.half && orig ? ':' + orig.id : '');
   if (!ex.half && d[key]) return d[key];
   const nd = Object.create(d);
-  if (ex.name) nd.name = ex.name;
+  if (ex.name) { nd.name = ex.name; if (d.name && d.name !== ex.name) nd.copyName = d.name; }   // (mix10 Sarkhan, Soul Aflame as Thrakkus: the copied words name it by the card's name, read/trigger_*.js names)
   if (ex.notLegendary) { nd.isLegendary = false; nd.supertypes = new Set([...(d.supertypes || [])].filter(s => s !== 'legendary')); }
   if (ex.legendary) { nd.isLegendary = true; nd.supertypes = new Set([...(d.supertypes || []), 'legendary']); }
   if (ex.loyalty != null) nd.loyalty = String(ex.loyalty);   // (e2 Jace, Mirror Mage: "its starting loyalty is 1")
@@ -20094,7 +20094,7 @@ function copyPermanent(g, e, ctx) {
     let base = base0;
     if (ownRecs.length) { base = Object.create(base0); for (const [k, r] of ownRecs) base[k] = (base[k] || []).concat([r]); }
     let nd = Object.create(base);
-    if (rd.keepName) nd.name = own.name;
+    if (rd.keepName) { nd.name = own.name; if (orig.def && orig.def.name && orig.def.name !== own.name) nd.copyName = orig.def.name; }   // (mix10 Sarkhan, Soul Aflame as Thrakkus: read/trigger_*.js names)
     if (rd.keepColor) nd.colors = (own.colors || []).slice();   // ea806f (Vesuvan Doppelganger): "it doesn't copy that creature's color"
     if (rd.thisAbility) { const own0 = r => ['triggers', 'activated', 'statics'].some(k => (own[k] || []).includes(r)), rec = (ctx.reflexOf && !own0(ctx.rec || ctx.triggerRec) && own0(ctx.reflexOf) ? ctx.reflexOf : null) /* T240: a reflexive trigger's "this ability" is the ability that made it (Aurora Shifter) */ || ctx.rec || ctx.triggerRec || (ctx.activated ? (own.activated || []).find(r => r && r.a && r.a.text === ctx.abilityText) : null); const kind = (rec && rec.a && rec.a.kind === 'activated') || (ctx.activated && !ctx.rec && !ctx.triggerRec) ? 'activated' : 'triggers'; if (rec) nd[kind] = (base[kind] || []).concat([rec]); else return skip(g, ctx, 'becomes a copy: "this ability" not found on ' + own.name); }
     // (T326 rd.until 'tapped': for as long as that creature remains tapped, copy-fx.js endUntapped)

@@ -9,7 +9,7 @@ const lc = s => String(s || '').toLowerCase();
 const EVENTS = new Set(['becomes_monstrous']);
 function names(def) {
   const out = new Set();
-  for (const n of [def && def.name, def && def.frontName].concat(String((def && def.name) || '').split(' // '))) { if (!n) continue; const l = lc(n).trim(); out.add(l); out.add(l.split(',')[0].trim()); out.add(l.split(' the ')[0].trim()); }
+  for (const n of [def && def.name, def && def.frontName, def && def.copyName].concat(String((def && def.name) || '').split(' // '))) { if (!n) continue; const l = lc(n).trim(); out.add(l); out.add(l.split(',')[0].trim()); out.add(l.split(' the ')[0].trim()); }
   return [...out].filter(x => x.length > 2);
 }
 function read(rec, def) {

@@ -60,7 +60,7 @@ function selector(phrase, def, role) {
   // Rebuke): the player whose spell gave the holder this trigger (the grant's `by`, effects.js grant_ability 'trigger')
   if (/^player who cast [a-z0-9 ,'-]+$/.test(p)) return pl((g, src, x) => (src.gained || []).some(k => k.by === x && /\bthe player who cast\b/i.test(String((k.rec && k.rec.a && k.rec.a.text) || ''))));
   if (/^enchanted player$/.test(p)) return pl((g, src, x) => !!src.enchantsPlayer && x === src.enchantsPlayer);
-  const faces = [def.name, def.frontName].filter(Boolean).flatMap(n => String(n).split(' // '));   // P30: either face's name
+  const faces = [def.name, def.frontName, def.copyName].filter(Boolean).flatMap(n => String(n).split(' // '));   // P30: either face's name
   const names = faces.concat(faces.map(n => n.split(',')[0])).filter(Boolean).map(lc).map(n => n.replace(/^the /, ''));
   if (/^(this (creature|permanent|artifact|enchantment|land|vehicle)|it|~)$/.test(p) || names.includes(p) || names.some(n => n.split(/[ ,]/)[0] === p && p.length > 3) || names.some(n => n.startsWith(p + ' ') && p.length > 5)) {
     return { self: true, plural, test: (g, src, s) => s.obj === src };

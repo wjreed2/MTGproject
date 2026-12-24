@@ -927,5 +927,42 @@ row('Frontline Heroism', () => {
   check('two Soldiers, one of them grown, no gap', sol.length === 2 && big === 1 && H.skips().filter(s => /Frontline/.test(s)).length === 0, [sol.length, big, H.skips()]);
 });
 
+console.log("Sarkhan, Soul Aflame as a copy of Thrakkus: \"Whenever Thrakkus attacks\" is its own attack (online mix10)");
+row('Sarkhan, Soul Aflame', () => {
+  const H = pod({ me: ['Sarkhan, Soul Aflame', 'Thrakkus the Butcher', 'Mountain x8', 'Forest x8'] }); const g = H.G('me');
+  const sk = H.put('me:Sarkhan, Soul Aflame'); sk.sick = false; lands(H, 3, 'Mountain'); lands(H, 3, 'Forest');
+  H.cast('me:Thrakkus the Butcher', { keepTurn: true }); H.settle();
+  const copied = /Dragon/i.test((sk.def.subtypes || []).join(' ')) && sk.def.name === 'Sarkhan, Soul Aflame';
+  H.turn('me', { attack: [['me:Sarkhan, Soul Aflame', 'op']] });
+  check('a copy named Sarkhan, and its attack raises no gap', copied && H.skips().filter(s => /Sarkhan|Thrakkus/.test(s)).length === 0, [copied, sk.def.name, H.skips()]);
+});
+
+console.log("Aggressive Biomancy: each copy fights up to one creature we don't control as it enters (online mix10)");
+row('Aggressive Biomancy', () => {
+  const H = pod({ me: ['Aggressive Biomancy', 'Hill Giant', 'Forest x8', 'Island x8'], op: ['Grizzly Bears', 'Island x8'] }); const g = H.G('me');
+  const hg = H.put('me:Hill Giant'); const gb = H.put('op:Grizzly Bears'); lands(H, 4, 'Forest'); lands(H, 2, 'Island');
+  H.cast('me:Aggressive Biomancy', { aim: hg, keepTurn: true, x: 1 }); H.settle();
+  const toks = g.bf.filter(o => o.isToken && nm(o) === 'Hill Giant').length;
+  check('a token Hill Giant, the Bears dead, no gap', toks >= 1 && gb.zone !== 'battlefield' && H.skips().filter(s => /Biomancy|Hill Giant/.test(s)).length === 0, [toks, gb.zone, H.skips()]);
+});
+
+console.log("Blacksmith's Talent: level 2 attaches the Sword at the beginning of combat (online mix10)");
+row("Blacksmith's Talent", () => {
+  const H = pod({ me: ["Blacksmith's Talent", 'Grizzly Bears', 'Mountain x8'] }); const g = H.G('me');
+  const bt = H.put("me:Blacksmith's Talent"); H.settle(); bt.level = 2; const gb = H.put('me:Grizzly Bears'); gb.sick = false;
+  H.turn('me', {});
+  const sw = g.bf.find(o => o.isToken && nm(o) === 'Sword');
+  check('the Sword on the Bears, no gap', !!sw && sw.attachedTo === gb && H.skips().filter(s => /Blacksmith/.test(s)).length === 0, [!!sw, sw && sw.attachedTo && nm(sw.attachedTo), H.skips()]);
+});
+
+console.log("Coin of Mastery: a creature cast with artifact mana enters with that many more +1/+1 counters (online mix10)");
+row('Coin of Mastery', () => {
+  const H = pod({ me: ['Coin of Mastery', 'Sol Ring', 'Hill Giant', 'Mountain x8'] }); const g = H.G('me');
+  H.put('me:Coin of Mastery'); H.put('me:Sol Ring'); lands(H, 2, 'Mountain');
+  H.cast('me:Hill Giant', { keepTurn: true, noMana: true }); H.settle();
+  const hg = g.bf.find(o => nm(o) === 'Hill Giant'); const c = hg && (hg.counters || {})['+1/+1'] || 0;
+  check('two +1/+1 counters from the Sol Ring mana, no gap', !!hg && c === 2 && H.skips().filter(s => /Coin of Mastery/.test(s)).length === 0, [!!hg, c, hg && JSON.stringify(hg.spentKinds), H.skips()]);
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

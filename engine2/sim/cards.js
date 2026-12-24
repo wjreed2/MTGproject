@@ -3468,6 +3468,10 @@ function tokenAbilities(text, name) {
   take(/when this token enters, if it'?s a creature, it fights up to one target creature you don'?t control\.?/i, m => ({ kind: 'triggered',
     trigger: { event: 'etb', subject: { or_self: true }, controller_scope: 'you', condition: null },
     effects: [{ op: 'branch', condition: { text: "if it's a creature" }, sub: [{ op: 'fight', target: { who: 'any', object: { types: ['creature'], controller: 'opp' }, up_to: true, n_targets: 1 }, text: "it fights up to one target creature you don't control." }] }], text: m[0] }));
+  // mix10 (Aggressive Biomancy's copies): "When this token (creature) enters, it fights up to one target creature you don't control."
+  take(/when this (?:token|creature) enters, it fights up to one target creature you don'?t control\.?/i, m => ({ kind: 'triggered',
+    trigger: { event: 'etb', subject: { or_self: true }, controller_scope: 'you', condition: null },
+    effects: [{ op: 'fight', target: { who: 'any', object: { types: ['creature'], controller: 'opp' }, up_to: true, n_targets: 1 }, text: "it fights up to one target creature you don't control." }], text: m[0] }));
   // T87: Junk (111.10s): "{T}, Sacrifice this token: Exile the top card of your library. You may play that card this turn. Activate only as a sorcery."
   take(new RegExp(CP + ': exile the top card of your library\\. you may play that card this turn\\.(?: activate only as a sorcery\\.?)?', 'i'), m => ({ kind: 'activated', cost: cost(m[1]),
     effects: [{ op: 'exile', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, zone_from: 'library', zone_to: 'exile', text: 'Exile the top card of your library.' }, { op: 'play_from_zone', zone_from: 'exile', text: 'You may play that card this turn.' }] }));

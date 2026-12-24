@@ -923,6 +923,7 @@ const READ = [
   // T23 (Blacksmith's Talent): "During your turn; Class is level 3" — a Class level's static (Game#active gates it by
   // rec.minLevel) with its own condition: the level as well (the permanent's level now), then the condition's own words
   [/^level (\d+) or higher$/, m => ({ k: 'class_level', n: +m[1] })],
+  [/^class is level (\d+)(?: or higher)?$/, m => ({ k: 'class_level', n: +m[1] })],   // mix10 (Blacksmith's Talent): a level line's trigger, its whole condition
   // online 24 Dec (Gossip's Talent: "Class is level 2 or higher; whenever you attack", "Class is level 3; deals combat damage to a
   // player"): the level, then words that only restate the trigger's own head (the trigger reader heard that already)
   [/^class is level (\d+)(?: or higher)?; (?:(?:whenever|when) [a-z ,']+|deals? (?:combat )?damage to (?:a player|an opponent|one or more players))$/, m => ({ k: 'class_level', n: +m[1] })],   // T215: a Class level's own line (Bard Class): the source's level

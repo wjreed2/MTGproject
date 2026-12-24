@@ -21,7 +21,7 @@ const ORD = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seve
 
 function names(def) {
   const out = new Set();
-  for (const n of [def && def.name, def && def.frontName]) if (n) for (const p of String(n).split(' // ')) { out.add(lc(p)); out.add(lc(p.split(',')[0])); }
+  for (const n of [def && def.name, def && def.frontName, def && def.copyName]) if (n) for (const p of String(n).split(' // ')) { out.add(lc(p)); out.add(lc(p.split(',')[0])); }
   return [...out].filter(Boolean).sort((a, b) => b.length - a.length);
 }
 function headOf(text, def) {

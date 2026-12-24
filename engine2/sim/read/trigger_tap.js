@@ -26,7 +26,7 @@ const EVENTS = new Set(['becomes_tapped', 'becomes_untapped', 'tapped_for_mana']
 
 function names(def) {
   const out = new Set();
-  for (const n of [def && def.name, def && def.frontName, def && def.backDef && def.backDef.name]) if (n) for (const p of String(n).split(' // ')) { out.add(lc(p)); out.add(lc(p.split(',')[0])); }
+  for (const n of [def && def.name, def && def.frontName, def && def.backDef && def.backDef.name, def && def.copyName]) if (n) for (const p of String(n).split(' // ')) { out.add(lc(p)); out.add(lc(p.split(',')[0])); }
   return [...out].filter(n => n && n.length > 2).sort((a, b) => b.length - a.length);
 }
 function headOf(text, def) {

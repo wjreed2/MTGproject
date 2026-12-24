@@ -39,7 +39,7 @@ const KW = ['soulshift', 'afterlife', 'modular', 'recover', 'haunt', 'persist', 
 const TOKEN_LEAVE_MADE = def => [].concat(def.abilities || []).some(a => a && a.kind !== 'triggered' && /\bcreate (?:a|an|one) [^.]*\btoken\b[^.]*\.\s*when that token leaves the battlefield, /i.test(String(a.text || '')));
 function names(def) {
   const out = new Set();
-  for (const n of [def && def.name, def && def.frontName, def && def.faceName].concat(String((def && def.name) || '').split(' // '))) {
+  for (const n of [def && def.name, def && def.frontName, def && def.faceName, def && def.copyName].concat(String((def && def.name) || '').split(' // '))) {
     if (!n) continue; const l = lc(n).trim(); if (!l) continue;
     out.add(l); out.add(l.split(',')[0].trim()); out.add(l.split(' of ')[0].trim()); out.add(l.split(' the ')[0].trim());
     // e2 (Zurgo Helmsmasher): a two-word name the card's own text shortens to its first word ("dealt damage by Zurgo this turn")
