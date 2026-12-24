@@ -1810,6 +1810,15 @@ class EveryType extends Array {
   includes(x) { return Array.prototype.includes.call(this, x) || (typeof x === 'string' && !NON_CREATURE_SUBS.has(x)); }
   some(fn) { return Array.prototype.some.call(this, fn); }
 }
+// "<This card> is every creature type" (Mistform Ultimus) said of the card itself: the sentence's subject is the card (its name, ~,
+// "this creature / card / token"). Not reminder text ("… token with changeling. (It is every creature type.)": Black Market
+// Connections, Maskwood Nexus, Birthing Boughs counted as Demons, Dwarves, …) and not another permanent's ("Equipped creature
+// is every creature type": Amorphous Axe, Runed Stalactite, Arachnoform, Omo). House playtest 23 Dec, A7 / A57.
+function selfEveryType(def) {
+  const text = String(def.text || '').replace(/\([^)]*\)/g, ' ');
+  const nm = String(def.name || '').split(' // ')[0].toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp('(?:^|\\n|\\. )(?:this (?:creature|card|token|permanent|spell)|~|' + nm + '|' + nm.split(',')[0] + ') is every creature type\\b', 'i').test(text);
+}
 function everyType(subs) { const a = new EveryType(); for (const s of subs) a.push(s); return a; }
 
 function finishDef(def) {
@@ -1826,7 +1835,7 @@ function finishDef(def) {
   def.isEquipment = def.subtypes.includes('Equipment');
   def.subLc = def.subtypes.map(lc);
   // P51: changeling (702.73a) and devoid (702.114a) from read/keyword.js (rdKw); "is every creature type" is a static of its own
-  if ((def.keywords.has('changeling') && require('./read/keyword').kw1(def, 'changeling')) || /\b(this (creature|card|token) )?is every creature type\b/i.test(def.text || '')) { def.subLc = everyType(def.subLc); def.changeling = true; }
+  if ((def.keywords.has('changeling') && require('./read/keyword').kw1(def, 'changeling')) || selfEveryType(def)) { def.subLc = everyType(def.subLc); def.changeling = true; }
   if (def.keywords.has('devoid') && require('./read/keyword').kw1(def, 'devoid')) def.colors = [];
   enterChoiceStatic(def);                       // e2 (Umori): before the abilities are sorted by kind
   castOrCycle(def);                             // e2 (Drownyard Lurker): "When you cast or cycle ~" is two triggers

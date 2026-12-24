@@ -88,12 +88,14 @@ console.log('the reader, wording by wording');
 console.log('mana costs: generic, coloured, X and hybrid');
 {
   for (const [name, idx, need, kind] of [['Shivan Dragon', 0, 1, 'Mountain'], ['Vexing Shusher', 0, 1, 'Forest'], ['Rhys the Redeemed', 0, 3, 'Forest'], ['Rhys the Redeemed', 1, 6, 'Forest'], ['Steel Hellkite', 0, 2, 'Forest']]) {
-    const { g, put, lands } = pod([name]);
+    const { t, g, put, lands } = pod([name]);
     const o = put(name); const rec = recOf(o, idx);
+    const aimAt = () => { if (!/\btarget spell\b/i.test(rec.a.text || '')) return; const sp = g.you.library.find(x => !x.def.types.has('land')) || g.you.library[0]; if (sp.zone !== 'stack') g.move(sp, 'stack'); t.stack.length = 0; t.stack.push({ kind: 'spell', obj: sp, g, effs: [], ctx: {}, label: sp.def.name, resolve() {} }); };   // (a spell to aim at: an ability with no legal target is not activated, 602.2b)
     const ls = lands(need - 1, kind);
+    aimAt();
     check(`${name} (${rec.a.cost.mana}): not with ${need - 1} land${need - 1 === 1 ? '' : 's'}`, !can(g, o, rec));
     check(`  the seat says it is the mana`, /mana|\{/.test(why(g, o, rec)), why(g, o, rec));
-    ls.push(put(kind));
+    t.stack.length = 0; ls.push(put(kind)); aimAt();
     check(`  and yes with ${need}`, can(g, o, rec));
   }
   for (const [name, idx] of [['Mirror Entity', 0], ['Kessig Wolf Run', 1], ['Fiend Artisan', 1], ['Treasure Vault', 1]]) {

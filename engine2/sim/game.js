@@ -261,6 +261,15 @@ function ignoreGyOf(d) {
   try { Object.defineProperty(d, '_ignoreGy', { value: v, enumerable: false, configurable: true, writable: true }); } catch (_) { /* frozen */ }
   return v;
 }
+// House playtest 23 Dec (A91): how many targets a targeted step must have ("two target creature cards", "six target
+// creatures"): the data's n_targets when the spell's words write that number before "target", else one.
+const TARGET_NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
+function targetsNeeded(e, words) {
+  const n = +(e && e.target && e.target.n_targets) || 1;
+  if (n <= 1) return 1;
+  const w = Object.keys(TARGET_NUM).find(k => TARGET_NUM[k] === n);
+  return w && new RegExp('\\b' + w + ' (?:other |another )?target\\b', 'i').test(String((e && e.text) || words || '')) ? n : 1;
+}
 class Game {
   // CR 722 (T42): "You control target player during that player's next turn" (Mindslaver). While this seat's turn is controlled
   // (Table#_ctlTurn sets turnCtl = { by }), every decision the engine hands this seat's pilot is made by the controller's
@@ -8317,6 +8326,11 @@ class Game {
           && !e.target.object.zone && !e.target.object.all && /^(?:any|opp|you)?$/.test(String(e.target.who || '')) && (e.target.object.types || []).length && e.target.object.types.every(t => /^(?:creature|artifact|enchantment|land|planeswalker|permanent)$/.test(t))
           && /\btarget\b/i.test(String(e.text || '')) && !/\bX\b|\bspells?\b|\babilit|\bplayer|\bopponent\b|\bgraveyard|\bor\b|\bany target\b/i.test(String(e.text || '') + ' ' + String(e.target.object.text || '')));
         if (plain.length && !this.targetsAvailable(plain, obj)) return null;
+        // House playtest 23 Dec (A8 / A32 / A75 / A91): every target the spell's own words require is asked (601.2c), whatever
+        // the card data did with it (read/cast_targets.js): a second target the data left in the words (Ram Through's "target
+        // creature you control"), one filed under a later step (Victimize's two cards under "If you do"), a number of targets
+        // (Hex's six). A phrase the reader does not fully read asks nothing, as before.
+        if (!this.wordTargetsOk(obj.def.text, obj)) return null;
         { const fb = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).filter(e => e && e.op === 'fight' && e.rd && e.rd.bothBlocking); if (fb.length && !this.targetsAvailable(fb, obj)) return null; }   // c5c34c (Dissension in the Ranks): two blocking creatures to target
         // T326 (Sudden Substitution): its spell and creature targets (read/gain_control.js exch_*; Game#targetsAvailable)
         if (obj.def.statics.some(x => x.a && require('./read/gain_control').SUBST.test(String(x.a.text || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').trim()))) {
@@ -9162,6 +9176,40 @@ class Game {
     return m.modes.options.every(opt => this.targetsAvailable(opt, obj));
   }
   /** Has every targeted effect in this list at least one legal target now (permanents on the battlefield, cards in graveyards; players always)? `o2.notSelf`: `obj` itself is not one ("another target"). */
+  /**
+   * House playtest 23 Dec: can every target these words require be chosen now (601.2c, 602.2b)? read/cast_targets.js gives the
+   * phrases it reads whole ("target creature you control", "two target creature cards in your graveyard", "target noncreature
+   * spell"); each needs that many legal targets, and "another target" one more.
+   */
+  wordTargetsOk(words, obj) {
+    let ps; try { ps = require('./read/cast_targets').read(words); } catch (_) { return true; }
+    if (!ps || !ps.length) return true;
+    const games = this.table ? this.table.games.filter(h => !h.eliminated) : [this];
+    const need = new Map();
+    for (const p of ps) { const k = JSON.stringify([p.zone, p.whose, p.types, p.not, p.subs, p.flags, p.cols, p.notCols]); const r = need.get(k) || { p, n: 0 }; r.n = p.other ? r.n + p.n : Math.max(r.n, p.n); need.set(k, r); }   // (the same words twice may be the same object, 115.3: Agony Warp; "another target" may not)
+    for (const { p, n } of need.values()) {
+      const tyOk = (o, h, onBf) => (!p.types.length || p.types.some(t => (t === 'permanent' ? (onBf || o.def.isPermanent) : t === 'creature' && onBf ? h.isCreature(o) : o.def.types.has(t))))
+        && !p.not.some(t => (t === 'creature' && onBf ? h.isCreature(o) : o.def.types.has(t)))
+        && (!p.subs.length || p.subs.some(sb => (onBf ? F.hasSub(h, o, sb) : (o.def.subLc || []).includes(sb))))
+        && (!p.cols.length || p.cols.some(c => (o.def.colors || []).includes(c))) && !p.notCols.some(c => (o.def.colors || []).includes(c));
+      let k = 0;
+      if (p.zone === 'stack') {
+        if (!this.table) continue;
+        k = this.table.stack.filter(it => it.kind === 'spell' && it.obj && it.obj !== obj && it.obj.zone === 'stack' && !(p.whose === 'you' && it.g !== this) && !((p.whose === 'opp' || p.whose === 'notyou') && it.g === this) && tyOk(it.obj, it.g, false)).length;
+      } else if (p.zone === 'graveyard') {
+        const gys = p.whose === 'yourgy' ? [this] : p.whose === 'oppgy' ? games.filter(h => h !== this) : games;
+        k = gys.reduce((a, h) => a + h.you.graveyard.filter(o => o !== obj && tyOk(o, h, false)).length, 0);
+      } else {
+        const pool = p.whose === 'you' ? this.bf : p.whose === 'opp' || p.whose === 'notyou' ? this.foreignBf() : this.bf.concat(this.foreignBf());
+        k = pool.filter(o => { const h = o.home || this; if (o.zone !== 'battlefield' || o.phasedOut || !tyOk(o, h, true)) return false;
+          if ((p.flags.attacking && !o.attacking) || (p.flags.blocking && !o.blocking) || (p.flags.tapped && !o.tapped) || (p.flags.untapped && o.tapped) || (p.flags.token && !o.isToken) || (p.flags.nontoken && o.isToken)) return false;
+          if ((p.flags.legendary && !o.def.isLegendary) || (p.flags.basic && !(o.def.supertypes && o.def.supertypes.has('basic'))) || (p.flags.nonbasic && o.def.supertypes && o.def.supertypes.has('basic'))) return false;
+          try { return !!effects.legalTarget(this, o, { src: obj }); } catch (_) { return true; } }).length;
+      }
+      if (k < n) return false;
+    }
+    return true;
+  }
   targetsAvailable(list, obj, o2) {
     for (const e of list || []) {
       // RF3: an effect whose own condition is "When you do" begins a reflexive trigger (603.12): its targets (and those of the
@@ -9240,7 +9288,8 @@ class Game {
       if (f.zone === 'graveyard' || e.zone_from === 'graveyard') {
         const gys = own ? [this.you.graveyard] : [this.you.graveyard].concat(this.table ? this.livingOpps().map(p => p.game.you.graveyard) : []);
         const mvX = e.op === 'play_from_zone' && this._runX != null && /\bcard with mana value x from a graveyard\b/i.test(String(e.text || '')) ? this._runX : null;   // (T326 day A: Halo Forager, read/play_from_zone.js mvX)
-        if (!gys.flat().some(o => o !== obj && (mvX == null || (o.def.mv || 0) === mvX) && (() => { try { return F.matches(this, Object.assign({}, any, { zone: null }), o, obj); } catch (_) { return false; } })())) return false;
+        const gyFit = gys.flat().filter(o => o !== obj && (mvX == null || (o.def.mv || 0) === mvX) && (() => { try { return F.matches(this, Object.assign({}, any, { zone: null }), o, obj); } catch (_) { return false; } })());
+        if (gyFit.length < (o2 && o2.count ? targetsNeeded(e, o2.words) : 1)) return false;
         continue;
       }
       // "target spell" (Hullbreaker Horror's "return target spell you don't control"): a spell on the stack other than this
@@ -9253,11 +9302,12 @@ class Game {
       }
       if (f.zone && f.zone !== 'battlefield') continue;
       const pool = own ? this.bf : theirs ? this.foreignBf() : this.bf.concat(this.foreignBf());
-      const ok = pool.some(o => { if (o2 && o2.notSelf && o === obj) return false; const h = o.home || this;      // notSelf: "another target …"
+      const fitT = o => { if (o2 && o2.notSelf && o === obj) return false; const h = o.home || this;      // notSelf: "another target …"
         // T116: protection from the spell's / source's quality stops it, its controller's own too (702.16b); one whose quality is not known: opponents'
         const TB = require('./table'), pq = obj && obj.def ? TB.protTexts(h, o).length > 0 : false;
         if (pq && TB.protectedFrom(h, o, obj)) return false;
-        if (h.hasKw(o, 'shroud') || (h !== this && ((h.hasKw(o, 'hexproof') && !(this.table && this.table.hexOk(this, o))) || (h.hasKw(o, 'protection') && !pq)))) return false; try { return F.matches(this, any, o, obj); } catch (_) { return false; } });
+        if (h.hasKw(o, 'shroud') || (h !== this && ((h.hasKw(o, 'hexproof') && !(this.table && this.table.hexOk(this, o))) || (h.hasKw(o, 'protection') && !pq)))) return false; try { return F.matches(this, any, o, obj); } catch (_) { return false; } };
+      const ok = o2 && o2.count ? pool.filter(fitT).length >= targetsNeeded(e, o2.words) : pool.some(fitT);
       if (!ok) return false;
     }
     return true;
@@ -11138,11 +11188,16 @@ class Game {
     }
     // "Activate only if you have no cards in hand" / "…if you created a token this turn" (the condition reader, read/branch.js).
     if (this.activationCondition(obj, a) === false) return null;
+    // House playtest 23 Dec (A8, Goblin Welder activated six times with no artifact card in any graveyard): every target the
+    // ability's own words require must be there (602.2b; read/cast_targets.js, Game#wordTargetsOk)
+    if (a.kind !== 'mana' && /\btarget\b/i.test(String(a.text || '')) && !this.wordTargetsOk(String(a.text || '').split(':').slice(1).join(':'), obj)) return null;
     // A free ability: once a turn for the AI (a loop guard, not a rule); one with a real cost (a -1/-1 counter: Devoted Druid) as often as it is paid.
     const empty = !c.mana && !c.tap && !c.sacrifice && !c.discard && !c.life && !c.remove_counter && !rd.counter && !tapOther && !(extra && Object.keys(extra).length) && !(rd.parts || []).some(p => p && p.k === 'mana_per_counter' && ((obj.counters && obj.counters[p.kind]) || 0) > 0);   // (c5c34c Skeleton Scavengers: a paid cost)
     obj.used = obj.used || {};
     if (empty && !this.isHuman && obj.used['a' + rec.idx] === this.turnKey) return null;
-    if ((obj.used['n' + rec.idx + ':' + this.turnKey] || 0) >= 40) return null;
+    // (a loop guard, not a rule: 40 uses a turn. An ability paid for with this permanent's own counters runs out by itself, so
+    // it is as many as the counters allow: Walking Ballista with 71 counters stopped at 40 shots, house playtest 23 Dec)
+    if ((obj.used['n' + rec.idx + ':' + this.turnKey] || 0) >= (((c.remove_counter && !rd.parts.some(p => p.fromRc)) || rd.counter) && !c.tap ? 1000 : 40)) return null;
     if (c.tap && !this.canTapForCost(obj)) return null;
     let x = 0;
     // Remove counters (rd.counter): from this permanent; X / "any number of" chosen as it is activated.

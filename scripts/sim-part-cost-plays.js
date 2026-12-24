@@ -47,8 +47,8 @@ module.exports = function plays({ pod, check, logOf, costStr, L }) {
     check(`${card}: exiles Hill Giant from the graveyard as it is cast, not the instant`, i && hg.zone === 'exile' && named(g, 'Brainstorm').zone === 'graveyard' && sp.zone === 'battlefield', [cost(i), hg.zone, sp.zone, sk(g)]);
   }
   {
-    const { g, putIn, lands } = pod(['Bone Shards', 'Hill Giant', 'Llanowar Elves'], ['Hill Giant']);
-    lands(g, 'Swamp', 1);
+    const { g, op, putIn, lands } = pod(['Bone Shards', 'Hill Giant', 'Llanowar Elves'], ['Hill Giant']);
+    lands(g, 'Swamp', 1); putIn(op, 'Hill Giant');   // (a creature to aim at: a spell with no legal target is not cast, 601.2c)
     const sp = putIn(g, 'Bone Shards', 'hand');
     check('Bone Shards ("sacrifice a creature or discard a card"): neither possible, no cast', !g.castable(sp, 'hand'));
     const hg = putIn(g, 'Hill Giant', 'hand'); g.dirty();
@@ -260,8 +260,8 @@ module.exports = function plays({ pod, check, logOf, costStr, L }) {
 
   console.log('Phyrexian mana, hybrid and twobrid, X');
   {
-    const { g, putIn, lands } = pod(['Dismember', 'Gitaxian Probe', 'Mutagenic Growth'], ['Hill Giant']);
-    lands(g, 'Wastes', 1);
+    const { g, op, putIn, lands } = pod(['Dismember', 'Gitaxian Probe', 'Mutagenic Growth'], ['Hill Giant']);
+    lands(g, 'Wastes', 1); putIn(op, 'Hill Giant');   // (a creature to aim at, 601.2c)
     const dm = putIn(g, 'Dismember', 'hand');
     let asked = null; g.pilot.choosePhyrexian = (gg, o, c, ks) => { asked = ks.slice(); return ks[0]; };
     const i = g.castable(dm, 'hand');

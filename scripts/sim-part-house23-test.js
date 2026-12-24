@@ -88,5 +88,69 @@ row('Waiting in the Weeds', () => {
   check('each player gets a Cat for each of their own untapped Forests', count(H, 'op', 'Cat') === 3 && count(H, 'op2', 'Cat') === 0 && count(H, 'me', 'Cat') === mine, [count(H, 'me', 'Cat'), mine, count(H, 'op', 'Cat'), count(H, 'op2', 'Cat')]);
 });
 
+console.log('Black Market Connections and Maskwood Nexus are not every creature type themselves (reminder text is not a rule)');
+row("Liliana's Contract", () => {
+  const H = T({ me: ["Liliana's Contract", 'Bloodgift Demon', 'Rakdos, Patron of Chaos', 'Black Market Connections', 'Maskwood Nexus', 'Mistform Ultimus', 'Hill Giant'] });
+  const F = require('../engine2/sim/filter');
+  for (const c of ['Black Market Connections', 'Bloodgift Demon', 'Rakdos, Patron of Chaos', "Liliana's Contract"]) H.put('me:' + c);
+  const g = H.G('me'), lc = g.bf.find(o => nm(o) === "Liliana's Contract"), cond = lc.def.triggers.map(r => (r.a || r).trigger.condition).find(Boolean);
+  check('two Demons and Black Market Connections are not four Demons', F.condition(g, cond, { src: lc }) === false, F.condition(g, cond, { src: lc }));
+  check('Black Market Connections is no Demon', !F.hasSub(g, g.bf.find(o => nm(o) === 'Black Market Connections'), 'demon'));
+  H.put('me:Maskwood Nexus'); H.put('me:Hill Giant'); H.put('me:Mistform Ultimus');
+  check('Maskwood Nexus is no Dwarf itself', !F.hasSub(g, g.bf.find(o => nm(o) === 'Maskwood Nexus'), 'dwarf'));
+  check('… and makes Hill Giant one', F.hasSub(g, g.bf.find(o => nm(o) === 'Hill Giant'), 'dwarf'));
+  check('Mistform Ultimus is every creature type', F.hasSub(g, g.bf.find(o => nm(o) === 'Mistform Ultimus'), 'dwarf'));
+});
+
+console.log('A spell or ability is cast or activated only when every target its words require is there (601.2c, 602.2b)');
+const castable = (H, name) => { const g = H.G('me'); const o = H.find('me:' + name, ['hand']) || H.put('me:' + name, 'hand'); for (const c of 'WUBRG') for (let i = 0; i < 6; i++) g.you.pool.push(c); const r = g.castable(o, 'hand'); g.you.pool.length = 0; return !!r; };
+row('a second target the data left in the words', () => {
+  for (const c of ['Ram Through', 'Rabid Bite']) {
+    const H = T({ me: [c, 'Gray Ogre'], op: ['Hill Giant'] }); H.put('op:Hill Giant');
+    check(c + ': not with no creature of your own', !castable(H, c));
+    H.put('me:Gray Ogre');
+    check(c + ': yes with one', castable(H, c));
+  }
+});
+row('a number of targets', () => {
+  let H = T({ me: ['Victimize', 'Runeclaw Bear', 'Gray Ogre', 'Hill Giant'] }); H.put('me:Hill Giant'); toGy(H, 'me:Runeclaw Bear');
+  check('Victimize: not with one creature card in the graveyard', !castable(H, 'Victimize'));
+  toGy(H, 'me:Gray Ogre');
+  check('Victimize: yes with two', castable(H, 'Victimize'));
+  H = T({ me: ['Hex', 'Hill Giant x3'], op: ['Gray Ogre x3'] }); for (let i = 0; i < 3; i++) H.put('me:Hill Giant'); for (let i = 0; i < 2; i++) H.put('op:Gray Ogre');
+  check('Hex: not with five creatures (its commander aside)', !castable(H, 'Hex'));
+  H.put('op:Gray Ogre');
+  check('Hex: yes with six', castable(H, 'Hex'));
+  H = T({ me: ['Agony Warp'], op: ['Gray Ogre'] }); H.put('op:Gray Ogre');
+  check('Agony Warp: its two targets may be one creature', castable(H, 'Agony Warp'));
+});
+row('a target with nothing to choose', () => {
+  let H = T({ me: ['Galvanic Discharge', "Dreadmaw's Ire", 'Doom Blade', 'Giant Growth', 'Dread Return', 'Hill Giant'] });
+  for (const c of ['Galvanic Discharge', "Dreadmaw's Ire", 'Doom Blade', 'Giant Growth', 'Dread Return']) check(c + ': not on an empty table', !castable(H, c));
+  H.put('me:Hill Giant');
+  check("Dreadmaw's Ire: not while nothing attacks", !castable(H, "Dreadmaw's Ire"));
+  check('Giant Growth, Galvanic Discharge: yes with a creature', castable(H, 'Giant Growth') && castable(H, 'Galvanic Discharge'));
+  H.G('me').bf.find(o => nm(o) === 'Hill Giant').attacking = true;
+  check("Dreadmaw's Ire: yes on an attacker", castable(H, "Dreadmaw's Ire"));
+});
+row('Goblin Welder', () => {
+  const H = T({ me: ['Goblin Welder', 'Sol Ring x2'] }); H.put('me:Goblin Welder'); H.put('me:Sol Ring');
+  const g = H.G('me'), w = g.bf.find(o => nm(o) === 'Goblin Welder'); w.sick = false;
+  const rec = w.def.activated[0];
+  check('not with no artifact card in a graveyard', !g.activatable(w, rec));
+  toGy(H, 'me:Sol Ring');
+  check('yes with one', !!g.activatable(w, rec));
+});
+
+console.log("An ability paid for with its permanent's own counters is not cut off at forty uses");
+row('Walking Ballista', () => {
+  const H = T({ me: ['Walking Ballista', 'Forest x10'] }); const g = H.G('me');
+  H.cast('me:Walking Ballista', { x: 60 }); const b = g.bf.find(o => nm(o) === 'Walking Ballista'); b.sick = false;
+  const real = require('../engine2/sim/pilot.js').makePilot(); for (const k of Object.keys(real)) if (k !== 'respond') g.pilot[k] = real[k];
+  H.G('op').you.life = 25; H.G('op2').you.life = 25;
+  H.turn('me', {});
+  check('sixty counters finish two players at 25', lifeOf(H, 'op') <= 0 && lifeOf(H, 'op2') <= 0, H.life());
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
