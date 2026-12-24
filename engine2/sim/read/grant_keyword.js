@@ -321,7 +321,7 @@ function read(e, a, def) {
   if (rd.kw === 'regenerate') { rd.form = 'regenerate'; rd.anyPermanent = !!(f && (f.types || []).length && !f.types.some(x => /^creature$/i.test(x))); return (e.rd = rd); }
   // T39: "Target creature becomes prepared." (Skycoach Waypoint): the designation on the chosen creature (effects.js; 722.3a:
   // one with no prepare spell stays as it is)
-  if (rd.kw === 'prepared') { rd.form = 'prepared'; if (/^target creature becomes prepared\.?$/i.test(text) && f && (f.types || []).includes('creature') && e.target.n_targets === 1) rd.target = true; return (e.rd = rd); }
+  if (rd.kw === 'prepared') { rd.form = 'prepared'; if ((/^target creature becomes prepared\.?$/i.test(text) || (/^becomes prepared\.?$/i.test(text) && /^\{[^:]*: target creature (?:that attacked this turn )?becomes prepared\b/i.test(at))) && f && (f.types || []).includes('creature') && e.target.n_targets === 1) rd.target = true; return (e.rd = rd); }   // (twin a5 Hexhaven Dueling Arena: the data's words only "becomes prepared")
   if (rd.kw === 'protection' && /from everything/i.test(param || text) && (/\byou gain\b/i.test(text) || (!text && who === 'you' && !f))) { rd.form = 'player_protection'; return (e.rd = rd); }
   // T294: "[As long as …,] all damage is dealt to you as though its source had infect." (Phyrexian Unlife): damage to this player
   // is poison counters (120.3b; Game#damageYou / #damageOpp through Game#playerStatic, which checks the condition)

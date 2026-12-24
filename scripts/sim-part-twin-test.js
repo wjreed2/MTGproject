@@ -10,6 +10,7 @@ const cards = require(path.join(__dirname, 'fixtures/parts/twin-cards.json')).ca
 
 let passed = 0, failed = 0;
 const F = require('../engine2/sim/filter');
+const ER = require('../engine2/sim/effects');
 const check = (label, ok, detail) => { if (ok) passed++; else { failed++; console.log(`  ✗ ${label}${detail !== undefined ? ' — ' + JSON.stringify(detail) : ''}`); } };
 const row = (label, f) => { try { f(); } catch (e) { check(label + ': ran', false, e.stack.split('\n').slice(0, 3).join(' ')); } };
 const table = (me, op, op2) => mk({ me, op: op || ['Plains x8'], op2: op2 || ['Plains x8'] }, { ai: true, cards });
@@ -276,6 +277,31 @@ row('Everquill Phoenix mutated over Neriv: "Whenever Neriv attacks" still trigge
   g.pilot.chooseMutateOnTop = () => true; p.mutateOnto = n; g.mutate(p); H.settle();
   H.turn('me', { attack: [['me:Everquill Phoenix', 'op']] });
   check('the attack trigger exiles two cards (Goblin and Feather tokens); no gap', H.log(/exile \w+, \w+$/).length === 1 && !H.skips().length, [H.log(/exile|Neriv/), H.skips()]);
+});
+
+console.log('"prepared spell", "each creature you control becomes prepared", "that attacked this turn becomes prepared", "it becomes unprepared" (a5)');
+row('Codie, Ravenous Codex', () => {
+  const H = mk({ me: ['Codie, Ravenous Codex', 'Joined Researchers', 'Plains x30'], op: ['Plains x30'], op2: ['Plains x30'] }, { ai: true, cards }); const g = H.G('me');
+  const c = H.put('me:Codie, Ravenous Codex'); const j = H.put('me:Joined Researchers'); H.settle(); c.sick = false;
+  H.activate('me:Codie, Ravenous Codex', 0, { pool: ['W', 'U', 'B', 'R', 'G'] }); H.settle();
+  check('"{W}{U}{B}{R}{G}, {T}: Each creature you control becomes prepared"', j.prepared === true && !H.skips().length, [j.prepared, H.skips()]);
+  const h0 = g.you.hand.length; H.t.active = g; g.phase = 'main1'; g.you.pool.push('W', 'W', 'W', 'C'); g.castPrepared(j); H.settle();
+  check('the prepared spell is copied: Secret Rendezvous twice', g.you.hand.length - h0 === 6 && H.log(/copy Joined Researchers/).length === 1, [g.you.hand.length - h0, H.log(/copy|draws/)]);
+});
+row('Hexhaven Dueling Arena', () => {
+  const H = mk({ me: ['Hexhaven Dueling Arena', 'Joined Researchers', 'Plains x30'], op: ['Plains x30'], op2: ['Plains x30'] }, { ai: true, cards }); const g = H.G('me');
+  const j = H.put('me:Joined Researchers'); const a = H.put('me:Hexhaven Dueling Arena'); H.settle(); H.t.active = g; g.phase = 'main1';
+  H.activate('me:Hexhaven Dueling Arena', 1, { pool: ['C', 'C', 'C', 'C'] }); H.settle();
+  check('"{4}, {T}: Target creature becomes prepared"; no gap', j.prepared === true && !H.skips().length, [j.prepared, H.skips()]);
+  const H2 = mk({ me: ['Hexhaven Dueling Arena', 'Joined Researchers', 'Plains x30'], op: ['Plains x30'], op2: ['Plains x30'] }, { ai: true, cards }); const g2 = H2.G('me');
+  const j2 = H2.put('me:Joined Researchers'); H2.put('me:Hexhaven Dueling Arena'); H2.settle();
+  check('"target creature that attacked this turn": none attacked, the AI does not use it', ER.estimate(g2, g2.bf.find(o => o.def.name === 'Hexhaven Dueling Arena').def.activated[0].a.effects, {}) < 0, null);
+});
+row('Infinite Coursework', () => {
+  const H = mk({ me: ['Infinite Coursework', 'Joined Researchers', 'Plains x30'], op: ['Plains x30'], op2: ['Plains x30'] }, { ai: true, cards }); const g = H.G('me');
+  const j = H.put('me:Joined Researchers'); H.settle(); j.prepared = true;
+  H.put('me:Infinite Coursework', 'hand'); H.aim(g, 'me:Joined Researchers'); H.cast('me:Infinite Coursework'); H.settle();
+  check('"tap enchanted creature. It becomes unprepared."; no gap', j.tapped && j.prepared === false && !H.skips().length, [j.tapped, j.prepared, H.skips()]);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

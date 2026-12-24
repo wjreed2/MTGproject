@@ -70,7 +70,7 @@ const esc = x => x.replace(/[.*+?^${}()|[\]\\!]/g, '\\$&');
 const ADJ = {
   legendary: a => { a.legendary = true; }, nonlegendary: a => { a.legendary = false; }, historic: a => { a.historic = true; }, modal: a => { a.modal = true; },
   outlaw: a => { a.outlaw = true; }, colorless: a => { a.colourless = true; }, multicolored: a => { a.multicolour = true; },
-  monocolored: a => { a.mono = true; }, kicked: a => { a.kicked = true; }, teamwork: a => { a.teamwork = true; }, permanent: a => { a.permanent = true; }, snow: a => { a.snow = true; },
+  monocolored: a => { a.mono = true; }, kicked: a => { a.kicked = true; }, prepared: a => { a.prepared = true; }, teamwork: a => { a.teamwork = true; }, permanent: a => { a.permanent = true; }, snow: a => { a.snow = true; },
   another: a => { a.other = true; }, other: a => { a.other = true; }, adventure: a => { a.adventure = true; },
 };
 function readSpellWords(s0) {
@@ -517,6 +517,7 @@ function adjFits(a, o, src, G) {
   if (a.adventure && !subs.includes('adventure')) return false;
   if (a.hasAdventure && d.layout !== 'adventure') return false;
   if (a.kicked && !o.kicked) return false;
+  if (a.prepared && !o.preparedOn) return false;   // twin a5 (Codie, Ravenous Codex): a copy cast from a prepared creature (Game castPrepared cp.preparedOn)
   if (a.teamwork && !o.teamworkPaid) return false;   // e3e415 (Virtual Assistant): cast paying its teamwork (Game#cast obj.teamworkPaid)
   if (a.phyPip && !((d.cost && d.cost.phy) || []).length) return false;   // e3e415 (Rage Extractor)
   if (a.colours && !a.colours.some(c => cols.includes(c))) return false;
