@@ -635,6 +635,9 @@ function readAbility(a, def) {
         if (/^during turns other than yours, this vehicle is an artifact creature\.?$/i.test(at.trim()) && a.kind === 'static') { put(e, { form: 'by', by: 'veh_off_turn', condRead: true, _t: (a.text || '').length }); continue; } }
       if ((/^\d+\+ \|/.test(at) || /^station$/i.test(at)) && !own && def && def.keywords && def.keywords.has('station') && bt.includes('creature') && e.becomes.in_addition)   // T22: or filed under the bare keyword line (the reminder's "It's an artifact creature at N+")
       { put(e, { form: 'by', by: 'station', _t: (a.text || '').length }); continue; } }
+    // b25 (The Mind Stone, The Soul Stone): "Harness <this>. (Once harnessed, its ∞ ability is active.)": a status of the permanent
+    // (effects.js shapeBy 'harness'; filter.js its ∞ condition)
+    if (a.kind === 'activated' && /^harness (?:~|this [a-z]+|the [a-z' -]+?)\b/.test(own)) { put(e, { form: 'by', by: 'harness', _t: (a.text || '').length }); continue; }
     const by = BY.find(([re]) => re.test(own));
     const byWhole = BY.find(([re]) => re.test(lc(a.text)));
     // (house replay 24 Dec, Unnatural Moonrise: "It becomes night": which one, effects.js shapeBy sets it)

@@ -1299,5 +1299,40 @@ row('Twinned Vision: "If this spell wasn\'t cast from your hand, draw two cards 
     check(fb ? 'flashback: discard one, draw two' : 'from hand: draw one', g.you.hand.length - h0 === (fb ? 1 : 0) && !H.skips().length, [g.you.hand.length - h0, H.skips()]);
   }
 });
+row('Harness (The Mind Stone, The Soul Stone): the pilot harnesses, and only then the ∞ ability works (online b25)', () => {
+  const r = turn(['The Mind Stone', 'Plains x14'], ['Plains x8'], (H, g) => { lands(H, 7, 'Plains'); H.put('me:The Mind Stone').sick = false; });
+  check('seven lands: The Mind Stone is harnessed, its end step trigger heard', did(r.log, /The Mind Stone is harnessed/) && did(r.log, /The Mind Stone triggers \(end_step\)/) && !r.H.skips().length, [r.log.filter(l => /Mind Stone/.test(l)), r.H.skips()]);
+  for (const harn of [true, false]) {
+    const H = mk({ me: ['The Soul Stone', 'Hill Giant', 'Swamp x10'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    const s = H.put('me:The Soul Stone'); s.sick = false; const gi = g.you.library.find(o => nm(o) === 'Hill Giant'); g.move(gi, 'graveyard'); H.settle();
+    if (harn) { const ef = s.def.activated.find(x => /Harness/.test(x.a.text)); require('../engine2/sim/effects').run(g, ef.a.effects, { src: s, rec: ef, ability: ef.a, abilityText: ef.a.text }); H.settle(); }
+    H.turn('me', {});
+    check(harn ? 'harnessed: the upkeep returns the Giant' : 'not harnessed: it stays', gi.zone === (harn ? 'battlefield' : 'graveyard') && !H.skips().length, [gi.zone, H.skips()]);
+  }
+});
+row("K't'inga-Class Battle Cruiser (station, online b28)", () => {
+  const H = mk({ me: ["K't'inga-Class Battle Cruiser", 'Craw Wurm', 'Island x6'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.t.active = g; g.phase = 'main1';
+  const kc = H.put("me:K't'inga-Class Battle Cruiser"); H.settle();
+  const m = H.put('me:Craw Wurm'); m.sick = true; const sr = kc.def.activated.find(r => r.station), info = sr && g.activatable(kc, sr); if (info) { g.activate(kc, sr, Object.assign({}, info, { tapOther: m })); H.settle(); }
+  check('stationed by the Wurm: six charge, a 5/5 flying artifact creature, no gap', !!info && (kc.counters || {}).charge === 6 && g.isCreature(kc) && g.hasKw(kc, 'flying') && g.chars(kc).power === 5 && !H.skips().length, [kc.counters, g.isCreature(kc), H.skips()]);
+});
+row('Yuriko, Blade of the Mighty: "a creature you control attacks a player alone" gains double strike (online b28)', () => {
+  for (const two of [false, true]) {
+    const H = mk({ me: ['Yuriko, Blade of the Mighty', 'Gray Ogre', 'Craw Wurm', 'Island x8'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me'), o = H.G('op');
+    H.put('me:Yuriko, Blade of the Mighty'); const a = H.put('me:Gray Ogre'); a.sick = false; const w = H.put('me:Craw Wurm'); w.sick = false; H.settle();
+    g.pilot.ninjutsu = () => {};
+    const l0 = o.you.life;
+    H.turn('me', { attack: two ? [['me:Gray Ogre', 'op'], ['me:Craw Wurm', 'op']] : [['me:Gray Ogre', 'op']] });
+    check(two ? 'two attackers: none doubled (2 + 6)' : 'the Ogre alone: double strike (2 + 2)', l0 - o.you.life === (two ? 8 : 4) && !H.skips().length, [l0 - o.you.life, H.skips()]);
+  }
+});
+row('Brad Boimler, Eager Ensign: tapped, "that many plus one of each of those kinds" for the turn (online b27)', () => {
+  const H = mk({ me: ['Brad Boimler, Eager Ensign', 'Hill Giant', 'Island x8'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const b = H.put('me:Brad Boimler, Eager Ensign'); const hg = H.put('me:Hill Giant'); H.settle(); g.phase = 'main1';
+  b.tapped = true; g.tappedNow([b]); H.settle();
+  g.putCounters(hg, { '+1/+1': 1, charge: 2 }, g); H.settle();
+  check('one +1/+1 and two charge become two and three', (hg.counters || {})['+1/+1'] === 2 && (hg.counters || {}).charge === 3 && !H.skips().length, [hg.counters, H.skips()]);
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

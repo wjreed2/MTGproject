@@ -261,6 +261,7 @@ function readHead(text, def, ev, keyword) {
     if (m[2] === 'attack' && !(rd.n !== 1 || rd.others || (rd.self && /&| and /.test(lc(def && def.name))))) return { unread: head };   // a plural verb: a plural subject only
     if (rest === 'different players' && rd.self && rd.others && rd.others.n === 1) rd.diffPlayers = true;   // c5c34c (Canal Courier)
     else if (rest === 'alone') { if (rd.n !== 1) return { unread: head }; rd.alone = true; }
+    else if ((x0 = /^(a player|an opponent) alone$/.exec(rest))) { if (rd.n !== 1) return { unread: head }; rd.alone = true; rd.at = atOf(x0[1]); }   // b28 (Yuriko, Blade of the Mighty): the only attacker, attacking a player
     else if ((x0 = /^(?:a player|an opponent) who controls (\w+) or more (lands|creatures|artifacts|enchantments)$/.exec(rest)) && num(x0[1])) { rd.at = 'ctrlN'; rd.atN = num(x0[1]); rd.atType = x0[2].slice(0, -1); }   // T228 (Owlbear Cub): what the attacked player controls, as declared
     else if (rest) { const at = atOf(rest); if (!at) return { unread: head }; rd.at = at; if (at === 'yourOpp' && /\bor a planeswalker\b/.test(rest)) rd.pwToo = true; }
     rd.hear = [rd.unblocked ? 'unblocked' : 'attack'];

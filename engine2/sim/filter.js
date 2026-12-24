@@ -4776,6 +4776,7 @@ function condition(g, cond, ctx) {
   { const pm = W(179);
     if (pm && src && src.zone === 'battlefield') { const n = WORD_NUM[pm[2]] != null ? WORD_NUM[pm[2]] : parseInt(pm[2], 10); if (Number.isFinite(n)) { const ch = (src.home || g).chars(src), v = pm[1] === 'power' ? ch.power : ch.toughness; return pm[3] === 'greater' ? v >= n : v <= n; } } }
   // T326 (The Biblioplex): "Activate only if you have exactly zero or seven cards in hand"
+  if (W(195)) return !!(src && src.harnessed);   // b25 (The Mind Stone): its ∞ ability, once harnessed
   if (W(194)) return g.loyaltyKey === g.turnKey;   // b23 (Kiora of Salt and Sand): a loyalty ability of yours activated this turn
   { const em = W(193); if (em) { const N = x => ({ zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 })[x] != null ? ({ zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 })[x] : parseInt(x, 10); const k = g.you.hand.length; return k === N(em[1]) || k === N(em[2]); } }
   // Temple of the Dead: "Activate only if a player has one or fewer cards in hand" (any player in the game).

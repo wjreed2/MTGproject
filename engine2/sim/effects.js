@@ -8358,7 +8358,7 @@ const OPS = {
       if (ctx.announcing) return false;
       const now = g.table ? g.table.turnId() : g.turnKey;
       (g.tempCounterMods = (g.tempCounterMods || []).filter(x => x.turn === now)).push({ turn: now, obj: ctx.src, mod: rd.mod });
-      g.note(`    until end of turn: ${g.name}'s +1/+1 counters on its creatures are that many plus one`); return true;
+      { const m = rd.mod || {}, kinds = m.kinds && m.kinds.length ? m.kinds.join(' / ') + ' counters' : 'counters', on = m.perm && m.perm.types && m.perm.types.length ? m.perm.types.join(' / ') + 's' : 'permanents'; g.note(`    until end of turn: ${kinds} put on ${g.name}'s ${on} are that many plus ${m.k || 1}`); } return true;
     }
     if (rd.form === 'died_ctrs') {   // T326 (Dismantle, read/put_counter.js): that many counters, one of the two kinds, on an artifact of yours
       if (ctx.announcing) return false;
@@ -17121,6 +17121,7 @@ function shapeOp(g, e, ctx, rdOver) {
 /** A change that is another part's or a keyword's (read/change_type.js form 'by'): done where that part does it. */
 function shapeBy(g, e, ctx, rd) {
   if (rd.by === 'daynight' && g.table && rd.day != null) { g.table.setDayNight(rd.day ? 'day' : 'night'); return true; }
+  if (rd.by === 'harness') { const o = ctx.src; if (ctx.announcing || !o || o.zone !== 'battlefield') return false; const was = !!o.harnessed; o.harnessed = true; if (!was) g.note(`    ${o.def.name} is harnessed`); return !was; }   // b25 (read/change_type.js)
   if (rd.by === 'sticker') { g.note(`    ${g.name} has no sticker sheet: no stickers, nothing changes`); return false; }   // c5c34c (Ambassador Blorpityblorpboop: read/set_pt.js; the "may" of a total of 0 is declined)
   if (rd.by === 'aura_swap') return true;                                   // Animate Dead: the return and the attach beside it are that change
   if (rd.by === 'crew' || rd.by === 'station') return true;                  // P23b: Game#crew; k7d.js (Game#isCreature at N+)
@@ -26215,6 +26216,7 @@ function estimate(g, list, ctx) {
       v += ps.length ? 1.5 : -3; continue;
     }
     if (e.op === 'modal' && e.rd && e.rd.form === 'room_door') { v += g.bf.some(o => o.zone === 'battlefield' && isRoomObj(o) && !o.unlocked && !g.isForeign(o)) ? 3 : 0; continue; }   // trip3 (Marina Vendrell): a locked door of our Room unlocked for free
+    if (e.op === 'change_type' && e.rd && e.rd.form === 'by' && e.rd.by === 'harness') { const o = ctx && ctx.src; v += o && !o.harnessed ? 6 : -5; continue; }   // b25 (The Mind Stone): turns its ∞ ability on, once
     if (e.op === 'incubate_flip') { const o = ctx && ctx.src; v += o && !g.isCreature(o) && o.counters && o.counters['+1/+1'] > 0 ? 3 : -5; continue; }
     // house C9 (Tree of Perdition): "exchange target opponent's life total with this creature's toughness" is worth it only
     // while an opponent has more life than that

@@ -2056,6 +2056,7 @@ const WORDS = [
   /^if (?:it|that creature) had (no|a|an|one or more|two or more|three or more) ([a-z0-9+\/-]+) counters? on it$/,   // 192 (P27: the counters it had as it last existed, 603.10a)
   /^(?:activate only )?if you have exactly (zero|one|two|three|four|five|six|seven|eight|\d+) or (zero|one|two|three|four|five|six|seven|eight|\d+) cards in hand$/,   // 193 (T326 The Biblioplex)
   /^if you'?ve activated a loyalty ability (?:of a planeswalker )?this turn$/,   // 194 (b23 Kiora of Salt and Sand; 99's opposite)
+  /^∞ — (?:active only once|only while) (?:~|this [a-z]+|the [a-z' -]+?) is harnessed$/,   // 195 (b25 The Mind Stone, The Soul Stone: read/change_type.js harness)
 ];
 const legacyNorm = t => lc(t).trim().replace(/[.,]$/, '');
 /** Every WORDS pattern's match on this condition's words, read once (cond.rd.w). */
