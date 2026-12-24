@@ -449,6 +449,10 @@ function classify(e, rd, w0, at, def, a) {
   // (and "sacrifices a creature and a planeswalker of their choice": one of each kind, effects.js eachKinds)
   { const ek = /\bsacrifices? an? ([a-z]+) and an? ([a-z]+) of their choice$/.exec(w); if (ek && ek[1] !== ek[2] && TYPES.includes(ek[1]) && TYPES.includes(ek[2])) rd.eachKinds = [ek[1], ek[2]]; }
   if (/^if [^,]+, (?:you may )?(?:[a-z' ]+ )?sacrific/.test(w)) { w = w.replace(/^if [^,]+, /, ''); rd.branchLead = true; }
+  // b70 (Eye of Jace: "… sacrifice this artifact, it deals 2 damage to each opponent, and you gain 2 life"): the clause after the
+  // sacrifice is the data's next step (a damage); the sacrifice is the words before it
+  { const dm = /^(sacrifice (?:this (?:artifact|creature|enchantment|permanent|land)|~)), (?:then )?it deals \d+ damage to .+$/.exec(w);
+    if (dm && a && Array.isArray(a.effects) && a.effects.flatMap(y => [y].concat((y && y.sub) || [])).some(y => y && y !== e && y.op === 'damage')) w = dm[1]; }
   // a trigger head left in the clause ("at the beginning of your upkeep, sacrifice this creature")
   w = w.replace(/^(?:when|whenever|at the beginning of(?! (?:the|your) next (?:end step|upkeep|cleanup step), )|at end of)\b[^,]*, (?:if [^,]*, )?(?=(?:you may |then )?(?:sacrific\w*|each|target|that|its|any|defending|you|enchanted)\b)/, '');
   // T326: "Sacrifice it at the beginning of the next end step if it has mana value 3 or less" (Angrath, the Flame-Chained):

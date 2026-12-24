@@ -8464,6 +8464,13 @@ class Game {
           && !e.target.object.zone && !e.target.object.all && /^(?:any|opp|you)?$/.test(String(e.target.who || '')) && (e.target.object.types || []).length && e.target.object.types.every(t => /^(?:creature|artifact|enchantment|land|planeswalker|permanent)$/.test(t))
           && /\btarget\b/i.test(String(e.text || '')) && !/\bX\b|\bspells?\b|\babilit|\bplayer|\bopponent\b|\bgraveyard|\bor\b|\bany target\b/i.test(String(e.text || '') + ' ' + String(e.target.object.text || '')));
         if (plain.length && !this.targetsAvailable(plain, obj)) return null;
+        // b70 (Too Evil to Stay Dead, "Choose target creature card in your graveyard …", cast on turn three with an empty graveyard):
+        // a required target card in a graveyard, the spell's first step: none there, no cast (601.2c)
+        { const gyT = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).filter(e => e && e.op === 'reanimate' && !e.condition && e.target && e.target.n_targets && !e.target.up_to && e.target.object && e.target.object.zone === 'graveyard' && effects.isTargeted(e));
+          const allRe = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).flatMap(e => [e].concat((e && e.sub) || [])).filter(e => e && e.op === 'reanimate');
+          // (Too Evil's teamwork: another reading of the target, "instead choose target creature card": the first one's mana value limit is not binding)
+          const t0 = gyT[0] && (allRe.length === 1 ? gyT[0] : Object.assign({}, gyT[0], { target: Object.assign({}, gyT[0].target, { object: Object.assign({}, gyT[0].target.object, { mv_cmp: null }) }) }));
+          if (t0 && !(obj.def.cost && obj.def.cost.x) && !/\bX\b/.test(String(gyT[0].target.object.text || '')) && !this.targetsAvailable([t0], obj)) return null; }   // (an X the target reads, Postmortem Lunge: X not chosen yet)
         // House playtest 23 Dec (A8 / A32 / A75 / A91): every target the spell's own words require is asked (601.2c), whatever
         // the card data did with it (read/cast_targets.js): a second target the data left in the words (Ram Through's "target
         // creature you control"), one filed under a later step (Victimize's two cards under "If you do"), a number of targets

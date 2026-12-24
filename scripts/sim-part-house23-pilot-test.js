@@ -1802,5 +1802,39 @@ row("Hoard-Smelter Dragon: not activated at an indestructible artifact (nothing 
   check('Sol Ring destroyed', b.log.some(l => /destroy op's Sol Ring/.test(l)), b.log.filter(l => /Hoard|destroy/.test(l)));
   check('no gaps', a.H.skips().length === 0 && b.H.skips().length === 0, [a.H.skips(), b.H.skips()]);
 });
+row("Counterbalance with an empty library: nothing revealed, nothing countered, no gap (house19, Glarb)", () => {
+  const H = mk({ me: ['Counterbalance', 'Island x8'], op: ['Hill Giant', 'Mountain x8'], op2: ['Plains x8'] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Counterbalance'); H.settle();
+  for (const o of g.you.library.slice()) g.move(o, 'exile');
+  H.cast('op:Hill Giant', { pool: ['R', '1', '1', '1'] }); H.settle();
+  check('Hill Giant resolves', H.G('op').bf.some(o => o.def.name === 'Hill Giant'), H.G('op').bf.map(nm));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Rise of the Dark Realms: not cast with no creature card in any graveyard; cast with two there (online b68)", () => {
+  const a = turn(['Rise of the Dark Realms', 'Swamp x12'], ['Plains x8'], (H, g) => { lands(H, 9, 'Swamp'); g.move(H.find('me:Rise of the Dark Realms'), 'hand'); });
+  check('not cast for nothing', !a.log.some(l => /cast Rise of the Dark Realms/.test(l)), a.log.filter(l => /cast/.test(l)));
+  const b = turn(['Rise of the Dark Realms', 'Swamp x12'], ['Craw Wurm', 'Serra Angel', 'Plains x8'], (H, g) => { lands(H, 9, 'Swamp'); g.move(H.find('me:Rise of the Dark Realms'), 'hand'); for (const n of ['Craw Wurm', 'Serra Angel']) { const o = H.put('op:' + n); H.G('op').move(o, 'graveyard'); } });
+  check('cast, both return under my control', ['Craw Wurm', 'Serra Angel'].every(n => b.g.bf.some(o => o.def.name === n)), b.log.filter(l => /cast|return/.test(l)));
+  check('no gaps', a.H.skips().length === 0 && b.H.skips().length === 0, [a.H.skips(), b.H.skips()]);
+});
+row("Too Evil to Stay Dead: not castable with no creature card in the graveyard (601.2c); castable and returns one when there is (online b70)", () => {
+  const H = mk({ me: ['Too Evil to Stay Dead', 'Craw Wurm', 'Hill Giant', 'Swamp x8'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Craw Wurm'); lands(H, 3, 'Swamp'); H.settle(); const o = H.find('me:Too Evil to Stay Dead'); g.move(o, 'hand');
+  check('empty graveyard: not castable', !g.castable(o, 'hand'), null);
+  const hg = H.find('me:Hill Giant'); g.you.library.splice(g.you.library.indexOf(hg), 1); g.you.graveyard.push(hg); hg.zone = 'graveyard';
+  check('a Hill Giant there: castable', !!g.castable(o, 'hand'), null);
+  H.cast('me:Too Evil to Stay Dead', { pool: ['B', '1', '1'], aim: 'me:Hill Giant' }); H.settle();
+  check('Hill Giant returns', hg.zone === 'battlefield' || g.bf.some(x => x.def.name === 'Hill Giant'), [hg.zone, H.log(/return|Too Evil/, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Eye of Jace: seven cards in the graveyard at upkeep: sacrificed, 2 damage to each opponent, I gain 2, no gap (online b70)", () => {
+  const H = mk({ me: ['Eye of Jace', 'Island x20'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards });
+  const g = H.G('me'); const ej = H.put('me:Eye of Jace'); H.settle();
+  for (let i = 0; i < 7; i++) g.move(g.you.library[0], 'graveyard');
+  const l = H.G('op').you.life, m = g.you.life; H.turn('me', {});
+  check('sacrificed', ej.zone === 'graveyard', ej.zone);
+  check('op loses 2, I gain 2', H.G('op').you.life === l - 2 && g.you.life === m + 2, [l, H.G('op').you.life, m, g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

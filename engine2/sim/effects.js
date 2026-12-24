@@ -6187,7 +6187,7 @@ const OPS = {
       const it = csEventItem(T, ctx) || ctx.thatSpellItem || ((ctx.picked && ctx.picked.get(e)) || [])[0] || [...(ctx.picked || new Map())].filter(([k]) => k && k.op === 'gain_control' && k.rd && k.rd.form === 'spell').map(([, v]) => (v || [])[0])[0] || null;   // (T326 thatSpellItem: the target spell an earlier step named, Mages' Contest; picked: the counter it replaces chose it, We Say Thee Nay!)
       if (!it || !T.stack.includes(it)) return false;
       // T93: "if it has the same mana value as the revealed card" (Counterbalance; X counts on the stack, 202.3e)
-      if (rd.onlyIf && rd.onlyIf.mvRevealed) { const rv = (ctx.revealed || [])[0]; if (!rv) return skip(g, ctx, 'counter: no card was revealed'); if (it.kind !== 'spell' || !it.obj) return false; const mv = (it.obj.def.mv || 0) + (it.obj.castX || 0); if (mv !== (rv.def.mv || 0)) { g.note(`    ${it.obj.def.name} is not countered (mana value ${mv}, ${rv.def.name} ${rv.def.mv || 0})`); return false; } }
+      if (rd.onlyIf && rd.onlyIf.mvRevealed) { const rv = (ctx.revealed || [])[0]; if (!rv && (ctx.prevDid === false || ctx.revealNone)) return false; if (!rv) return skip(g, ctx, 'counter: no card was revealed');   /* house19 (Counterbalance with Glarb's library empty): nothing revealed (ctx.revealNone), or the "you may reveal" declined: nothing countered */ if (it.kind !== 'spell' || !it.obj) return false; const mv = (it.obj.def.mv || 0) + (it.obj.castX || 0); if (mv !== (rv.def.mv || 0)) { g.note(`    ${it.obj.def.name} is not countered (mana value ${mv}, ${rv.def.name} ${rv.def.mv || 0})`); return false; } }
       if (rd.onlyIf && rd.onlyIf.sameNameSeen && it.kind === 'spell' && it.obj) { const why = onlyIfWhy(rd, it, g, ctx); if (why) { g.note(`    ${it.obj.def.name} is not countered (${why})`); return false; } }   // t326 (Bazaar of Wonders)
       if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'counter ' + (it.obj ? it.obj.def.name : it.label || 'that ability'))) return false;
       // e3 (Ice Cave): each other player, in turn order, may pay the spell's mana cost (the AI: when it can and the spell costs 2 or
@@ -26358,6 +26358,15 @@ function estimate(g, list, ctx) {
         // Its controller may search …" weighed as our own search, +3): the search of the removed permanent's controller, after a
         // removal aimed at an opponent's permanent, is that opponent's gain
         if (e.op === 'search_library' && e.target && (e.target.who === 'controller' || e.target.who === 'owner') && (list || []).slice(0, (list || []).indexOf(e)).some(x => x && REMOVAL_EST.has(x.op) && x.target && x.target.object && x.target.object.controller === 'opp')) { v -= 1; break; }
+        // b68 (Rise of the Dark Realms, nine mana, cast with no creature card in any graveyard): "all <cards> from all graveyards / your
+        // graveyard" is worth the cards there, nothing with none
+        if (e.op === 'reanimate' && e.rd && e.rd.gy && e.rd.all && g.you && g.you.graveyard) {
+          const of = e.n && e.n.of && typeof e.n.of === 'object' ? Object.assign({}, e.n.of, { zone: null, controller: null, all: null }) : null;
+          const pool = e.rd.from === 'you' || !g.table ? g.you.graveyard : g.table.games.filter(h => !h.eliminated).flatMap(h => h.you.graveyard);
+          let k = 0; for (const o of pool) { let hit = true; try { hit = of ? F.matches(g, of, o, ctx && ctx.src) : !!(o.def.types && o.def.types.has('creature')); } catch (_) { hit = true; } if (hit) k++; }
+          if (!k) break;
+          v += 3 + Math.min(k, 10); break;
+        }
         const f = e.op !== 'search_library' && e.target && e.target.n_targets && (e.zone_from || 'graveyard') === 'graveyard' ? e.target.object : null;
         if (f && g.you && g.you.graveyard) {
           const mine = e.target.who === 'you' || f.controller === 'you', pool = mine || !g.table ? g.you.graveyard : g.table.games.filter(h => !h.eliminated).flatMap(h => h.you.graveyard);
