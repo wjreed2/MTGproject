@@ -24,7 +24,7 @@ deck menu → POST /api/playtest/start {deckId}
                            ◀─ { code, aiKey, ctlKey, url } ───────────────────────
                            three TableClients (WebSocket, hello with aiKey) ─────▶  three "… (AI)" players sit, import decklists
                            one more (hello with ctlKey) ─────────────────────────▶  "Rules engine": never sits, plays seat 0's cards
-  ← { url } to the browser; the new tab opens the url ─────────────────────────────▶  the person sits; their deck comes in through
+  ← { url } to the browser; the page shows the url in an overlay (an iframe) ──────▶  the person sits; their deck comes in through
                                                                                     the archive share link (/d/<token>)
   engine2/live runLive (worker)                                                      
      ops ─▶ lib/playtest/tabletop-adapter.js ─▶ ordinary intents + playtest.say ───▶  everyone sees cards move, a caption, a log
@@ -57,7 +57,10 @@ The tabletop side is documented in `docs/playtest-bots.md` there.
 ## From the click to game over
 
 1. **Click.** The deck menu's Playtest section shows **Playtest vs AI** (only when `/api/playtest/status` says the
-   feature is on). The click opens a new tab at once, so no popup blocker stops it, and shows "Preparing your table".
+   feature is on). After the setup's **Start**, the table opens inside the Archive's own page: a full-screen overlay (`js/playtest-ai.js`,
+   `.pta-table`) with a slim bar (**Back to deck**, the deck and its opponents) over an iframe of the table, and
+   "Preparing your table" until the table's page says it is ready (`postMessage` `{ source: 'tabletop-lite', type: 'ready' }`).
+   No new tab. **Back to deck** asks first, then removes the iframe: the person has left, so the game ends.
 2. **Checks** (`POST /api/playtest/start`, signed-in owner only, 6 a minute):
    - the deck must be the caller's own (404 otherwise; another user's decks are never loaded);
    - Commander format, a commander set and known to the catalogue, a full deck of 100 cards (422 with a plain reason);
@@ -127,8 +130,14 @@ The tabletop side is documented in `docs/playtest-bots.md` there.
    so it is a floor. With a bracket, decks of it come first, then the nearest brackets when there are too few; if the
    Game Changer list cannot be fetched, the opponents are of any bracket. Picked by `engine2/live/opponents.js` with a
    random seed. No deck list is committed or sent anywhere but the table.
-4. **The table.** The archive makes a long table of two to four seats (the person and one seat per opponent), the bots join, sit and load their decks (decklist
-   text), and the tab is sent to the table's URL. The person's seat is 0 (near left). Their deck comes in through the
+4. **The table.** The archive asks the tabletop for its **lite table** (`lite: true` in the room request; see the
+   tabletop's `docs/playtest-bots.md`, "The lite table"): the Archive's look, far fewer controls, an Arena-like stack
+   and combat, and no lobby (the page joins and sits at once under the archive's name for the person, so the name,
+   colour and backup-email form described below is skipped). Two to four seats (the person and one seat per
+   opponent): three or four players sit one to a side, two face each other. The reply's `seats` (where each seat is)
+   goes to the adapter as `frames`, so cards are placed right on either table shape. The bots join, sit and load
+   their decks (decklist text), and the overlay is sent to the table's URL. The person's seat is 0 (nearest the
+   screen). `new Session({ lite: false })` still makes the full table (a long one, with the lobby form). Their deck comes in through the
    share link, imported by the tabletop page itself. The table's URL opens the tabletop's own lobby in its playtest
    form first (`&playtest=1`): the person's name (prefilled with their archive display name, else username), their
    colour (the tabletop's colour picker), and, when the tabletop has emailed backups on, the same optional backup email
@@ -137,8 +146,13 @@ The tabletop side is documented in `docs/playtest-bots.md` there.
    name to prefill. No AI player wears the person's colour (the tabletop moves it), and AI captions that mention the
    person use the name they chose ("Krenko attacks: Goblin 1/1 → Ana"), coloured as their seat.
 5. **The game.** Once the person sits with their deck on the table, the engine starts. Their controller shuffles their
-   library and deals their opening hand where they see it; the mulligan is asked in the strip. The person's engine seat
-   is never first, so an AI player opens. Every action, the person's own included, happens on the table through the
+   library and deals their opening hand where they see it; the mulligan is asked in the strip. **Who goes first is
+   rolled for** (`Session.rollForFirst`): a d20 for every player lies in the middle of the table, the person throws
+   them all (the strip's **Roll**, Space, or by hand; real physics on their page, and the table itself decides each
+   number as the die comes to rest, `fairDice`), highest goes first, those tied for highest roll again, and a person
+   who does not throw within 90 seconds gets the table's own roll. The winner becomes the engine's seat 0 (so the
+   person may go first) and the AI players keep their chairs. Without the roll (the full table, a tabletop that
+   does not say where its seats are, or `roll: false`) the person's engine seat is never first. Every action, the person's own included, happens on the table through the
    tabletop's own moves (a card played, drawn, moved to a pile, a pile shuffled, a card tapped or flipped, a dial
    turned), followed by one caption line with a ring round the cards it is about.
 6. **Game over.** When one player is left (or it is called after 40 rounds) the result is said. If the person is out
@@ -302,7 +316,8 @@ Without `TABLETOP_URL` or a 16+ character `PLAYTEST_SECRET`, every `/api/playtes
 `enabled: false`) and the menu entry stays hidden.
 
 **Tabletop:** `PLAYTEST_SECRET` (the same value), `PUBLIC_URL` (the page the person is sent to),
-`ARCHIVE_HOSTS` (hosts the tabletop may fetch deck links from: include the archive's host). See its
+`ARCHIVE_HOSTS` (hosts the tabletop may fetch deck links from, and the only origins allowed to show the tabletop in
+a frame: include the archive's host, or the table will not appear inside the Archive's page). See its
 `docs/playtest-bots.md`.
 
 ## Running it locally

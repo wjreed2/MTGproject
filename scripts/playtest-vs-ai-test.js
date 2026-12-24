@@ -1130,6 +1130,64 @@ setInterval(() => {}, 1000);
     }
   }
 
+  console.log('sessions: the lite table, and the roll for who goes first');
+  {
+    const { Session } = require('../lib/playtest/session');
+    let body = null;
+    const mk = o => new Session(Object.assign({ id: 'r', accountId: 1, seed: 5, tabletopUrl: 'http://t', secret: 's', paceScale: 0.01,
+      opponents: ['A', 'B', 'C'].map(c => ({ commander: c + ', the Opponent', cards: [] })),
+      fetch: async (url, init) => { body = JSON.parse(init.body); return { ok: false, status: 500 }; } }, o));
+    await mk({}).start().catch(() => null);
+    check('the table asked for is the lite one (shown inside the archive page), its shape left to the tabletop', body.lite === true && body.tableShape === undefined && body.seatCount === 4, body);
+    await mk({ lite: false }).start().catch(() => null);
+    check('lite: false asks for the full long table', body.lite === undefined && body.tableShape === 'long', body);
+    check('no roll without the lite table or the seats\' places', !mk({}).rolls() && !Object.assign(mk({ lite: false }), { frames: [] }).rolls());
+
+    // a table of four on a stub: seat t's die shows rolls[round][t] once the person throws
+    const play = async rolls => {
+      const s = mk({});
+      s.frames = [0, 1, 2, 3].map(k => ({ x: 0, z: 0, facing: k * Math.PI / 2 }));
+      const objs = {}, said = [], waits = [], spawned = [], waiters = [];
+      let n = 0, round = 0;
+      const obs = {
+        view: { objects: objs }, objects: () => Object.values(objs),
+        send(m) {
+          if (m.t === 'die.spawn') { const id = 'die' + (++n); objs[id] = { id, kind: 'die', sides: m.sides, value: 1, rollSeq: 0, color: m.color, x: m.x, z: m.z }; spawned.push(objs[id]); }
+          else if (m.t === 'obj.remove') for (const id of m.ids) delete objs[id];
+          else if (m.t === 'playtest.say') said.push(m.text);
+          return true;
+        },
+        sync: async () => true,
+        on: () => new Promise(r => waiters.push(r)),
+      };
+      s.ctl = { send(m) {
+        const w = m.m.state.wait; waits.push(w);
+        if (!w) return;
+        const mine = rolls[round++];
+        setTimeout(() => { for (const id of w.dice) { const t = spawned.findIndex(d => d.id === id); objs[id].value = mine[t]; objs[id].rollSeq++; } for (const r of waiters.splice(0)) r({ t: 'patch' }); }, 5);
+      } };
+      // engine seats before the roll: the bots as start() seats them
+      const eng = [0, 1, 2, 3].filter(e => e !== s.h);
+      eng.forEach((e, k) => s.bots.set(e, { seat: s.tabOf(e), snap: s.o.opponents[k] }));
+      const chairs = new Map([...s.bots.values()].map(b => [b.seat, b.snap.commander]));
+      await s.rollForFirst(obs, t => said.push(t));
+      for (const t of s.timers) clearTimeout(t);
+      return { s, said, waits, spawned, objs, chairs };
+    };
+    {
+      const { s, said, waits, spawned, objs, chairs } = await play([[4, 17, 9, 2]]);
+      check('a d20 for every seat, in its colour, each a little toward its player from the middle', spawned.length === 4 && spawned.every(d => d.sides === 20) && new Set(spawned.map(d => d.color)).size === 4 && Math.abs(spawned[0].z - 0.16) < 1e-9 && Math.abs(spawned[1].x - 0.16) < 1e-9, spawned);
+      check('the person is asked to roll them all, and the question closes', waits.length === 2 && waits[0].kind === 'roll' && waits[0].dice.length === 4 && waits[1] === null, waits);
+      check('highest goes first: table seat 1 becomes the engine\'s seat 0, the person follows the turn round', s.h === 1 && s.engOf(1) === 0 && s.tabOf(s.h) === 0 && /A goes first|B goes first|C goes first/.test(said.join(' ')) && /You 4/.test(said.join(' ')), { h: s.h, said });
+      check('the AI players keep their chairs, and the decks are handed to the engine in its seat order', [...s.bots].every(([e, b]) => s.tabOf(e) === b.seat && chairs.get(b.seat) === b.snap.commander) && [0, 1, 2, 3].filter(e => e !== s.h).every((e, k) => s.o.opponents[k] === s.bots.get(e).snap), [...s.bots.keys()]);
+      check('the dice are cleared away', Object.keys(objs).length === 0, objs);
+    }
+    {
+      const { s, said, waits } = await play([[12, 3, 12, 5], [15, 0, 6, 0]]);
+      check('a tie for highest is rolled again by those tied only; the person can win and go first', waits.filter(Boolean).length === 2 && waits.filter(Boolean)[1].dice.length === 2 && s.h === 0 && s.engOf(0) === 0 && /You go first/.test(said.join(' ')), { h: s.h, said, waits });
+    }
+  }
+
   // ── the not-read list is handed on once per game, however it ends ──
   {
     const { Session, recordUnread } = require('../lib/playtest/session');
