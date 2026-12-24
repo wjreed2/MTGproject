@@ -2319,6 +2319,9 @@ function turnTally(g, r, ctx) {
 function carried(ctx, g0) {
   if (ctx && ctx.amount != null) return ctx.amount;
   if (ctx && ctx.evt && ctx.evt.amount != null) return ctx.evt.amount;
+  // mix21 (The Astonishing Ant-Man: "{2}{G}, {T}, Remove any number of +1/+1 counters from ~: Create that many 1/1 … Insect tokens"): with no
+  // earlier step's number, the counters the activation's cost removed (Game#activate ctx.removedCounters)
+  if (ctx && ctx.activated && ctx.removedCounters != null && !ctx.evt) return ctx.removedCounters;
   // c5c34c (Ingenious Artillerist "whenever one or more artifacts you control enter, … that much damage"; Screeching Scorchbeast
   // "whenever one or more nonland cards are milled, … that many"): the objects of the event's batch the head names (one, alone)
   const ev = ctx && ctx.evt, rec = ctx && ctx.triggerRec, tr = rec && rec.a && rec.a.trigger;

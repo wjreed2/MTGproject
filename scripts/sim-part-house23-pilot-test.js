@@ -1836,5 +1836,18 @@ row("Eye of Jace: seven cards in the graveyard at upkeep: sacrificed, 2 damage t
   check('op loses 2, I gain 2', H.G('op').you.life === l - 2 && g.you.life === m + 2, [l, H.G('op').you.life, m, g.you.life]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+row("The Astonishing Ant-Man: remove three +1/+1 counters as the cost, create that many (three) Insects (online mix21)", () => {
+  const H = mk({ me: ['The Astonishing Ant-Man', 'Forest x10'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards });
+  const g = H.G('me'); const am = H.put('me:The Astonishing Ant-Man'); am.sick = false; am.counters = { '+1/+1': 3 }; H.settle();
+  H.activate('me:The Astonishing Ant-Man', 0, { pool: ['G', '1', '1'] }); H.settle();
+  check('three Insect tokens', g.bf.filter(o => o.isToken && /Insect/.test(o.def.name)).length === 3, [g.bf.map(nm), H.log(/create|removes/, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Joined Researchers: at the end step, with an opponent holding more cards, it becomes prepared; the reminder's \"While it's prepared\" is no condition (online mix21)", () => {
+  let jr;
+  const { H, log } = turn(['Joined Researchers', 'Plains x8'], ['Plains x8', 'Island x6'], (H, g) => { jr = H.put('me:Joined Researchers'); jr.sick = false; lands(H, 4, 'Plains'); const o = H.G('op'); o.you.library.slice(0, 3).forEach(c => o.move(c, 'hand')); });
+  check('prepared', jr.prepared === true, log.filter(s => /Joined/.test(s)));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

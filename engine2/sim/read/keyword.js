@@ -2251,7 +2251,10 @@ SPECIAL.prepared = (def, lines) => {
     // the data's other spellings of "this creature becomes prepared": a copy_spell holding the reminder (read/copy_spell.js
     // 'by' prepared) or a grant_ability "it becomes prepared": marked e.rdPrep, effects.js prepares the source
     let cr = null; if (e.op === 'copy_spell') { try { cr = e.rd || require('./copy_spell').read(e, r.a || r, def); } catch (_) { cr = null; } }
-    if ((cr && cr.form === 'by' && cr.by === 'prepared' && def.prepDef) || (e.op === 'grant_ability' && /^prepared$/i.test(String(e.keyword || '')) && /^(?:it|this creature|~) becomes prepared\.?$/i.test(String(e.text || '').trim()))) { e.rdPrep = true; self++; }
+    if ((cr && cr.form === 'by' && cr.by === 'prepared' && def.prepDef) || (e.op === 'grant_ability' && /^prepared$/i.test(String(e.keyword || '')) && /^(?:it|this creature|~) becomes prepared\.?$/i.test(String(e.text || '').trim()))) { e.rdPrep = true; self++;
+      // mix21 (Joined Researchers: "… this creature becomes prepared. (While it's prepared, you may cast a copy of its spell. …)"): the
+      // data's condition "While it's prepared" is the reminder's, not the effect's: the source becomes prepared regardless
+      if (e.op === 'copy_spell' && e.condition && /^while it'?s prepared$/i.test(String(e.condition.text || '').trim())) delete e.condition; }
     // T8: a transform_flip "this creature becomes prepared[. While it's prepared, … / (reminder)]" (Grave Researcher, Scheming
     // Silvertongue, Stensian Sanguinist): the same, read/transform_flip.js files it 'by' keyword
     else if (e.op === 'transform_flip' && def.prepDef && /^(?:it|this creature|~) becomes prepared(?:\.?$|\. while it'?s prepared, you may cast a copy of its spell\. doing so unprepares it\.?$| \(while prepared, you may cast a copy of its spell; doing so unprepares it\)\.?$)/i.test(String(e.text || '').trim())) { e.rdPrep = true; self++; }
