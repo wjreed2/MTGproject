@@ -4139,7 +4139,9 @@ function makePilot(options) {
       if (!mine) return false;
       const cur = w.attachedTo;
       if (!cur || !cur.def || cur.zone !== 'battlefield' || (cur.home || g) !== g || !(cur.home || g).isCreature(cur)) return true;
-      const val = o => (o.isCommander ? 50 : 0) + Math.max(0, (o.home || g).chars(o).power) + Math.max(0, (o.home || g).chars(o).toughness) / 2;
+      // (each creature as it is without this Aura: printed size and +1/+1 counters, so the Aura's own bonus does not hold it where it is)
+      const num = x => (x == null || isNaN(+x) ? 0 : +x), ctr = o => num((o.counters || {})['+1/+1']) - num((o.counters || {})['-1/-1']);
+      const val = o => (o.isCommander ? 50 : 0) + Math.max(0, num(o.def.basePower != null ? o.def.basePower : o.def.power) + ctr(o)) + Math.max(0, num(o.def.baseToughness != null ? o.def.baseToughness : o.def.toughness) + ctr(o)) / 2;
       return val(host) > val(cur);
     },
     chooseAuraHost(g, aura) {

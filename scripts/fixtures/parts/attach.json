@@ -1099,18 +1099,18 @@
   },
   {
    "card": "Ajani's Chosen",
-   "variation": "host \"the token\": the Aura that entered is attached to the Cat token just made",
+   "variation": "host \"the token\": the Aura that entered is attached to the Cat token just made (from an Ornithopter: the AI moves an Aura only to a better creature, house C57)",
    "text": "Whenever an enchantment you control enters, create a 2/2 white Cat creature token. If that enchantment is an Aura, you may attach it to the token.",
    "steps": [
     {
-     "put": "me:Hill Giant"
+     "put": "me:Ornithopter"
     },
     {
      "put": "me:Ajani's Chosen"
     },
     {
      "put": "me:Rancor",
-     "attach": "me:Hill Giant"
+     "attach": "me:Ornithopter"
     },
     {
      "fire": "me:Ajani's Chosen",
