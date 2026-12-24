@@ -1094,7 +1094,7 @@ function announce(g, list, ctx) {
           (ctx.modePicks = ctx.modePicks || new Map()).set(e, picks);
           const lists = (ctx.modeLists && ctx.modeLists.get(e)) || modeLists(e, picks);
           (ctx.modeLists = ctx.modeLists || new Map()).set(e, lists);
-          if (g.opts.trace && e.modes.options.length > 1) g.note(`    choosing mode${picks.length > 1 ? 's' : ''} ${picks.map(i => i + 1).join(' and ')} of ${e.modes.options.length}`);
+          if (g.opts.trace && e.modes.options.length > 1 && picks.length) g.note(`    choosing mode${picks.length > 1 ? 's' : ''} ${picks.map(i => i + 1).join(' and ')} of ${e.modes.options.length}`);   // (house D2/D9: no mode chosen, no line)
           // "An opponent chooses one — … creatures that player controls": that player is the one who chose (thatOppOf)
           { const tw = g.thatOpp; if (ctx.modeChooser) g.thatOpp = ctx.modeChooser;
             // "Each mode must target a different player": the players earlier modes target are not offered to the next (ctx.tpExclude)
@@ -8167,6 +8167,13 @@ const OPS = {
       for (const o of ts) { const m = { kw, until: 'permanent' }; Object.defineProperty(m, 'while', { value: () => !!(o.counters && o.counters[k] > 0), enumerable: false }); (o.home || g).addMod(o, m); }
       if (ts.length) g.note(`    ${ts.map(o => o.def.name).join(', ')} gain${ts.length === 1 ? 's' : ''} ${kw} for as long as ${ts.length === 1 ? 'it has' : 'they have'} a ${k} counter`);
       return ts.length > 0; }
+    // house D3 (Dominus of Fealty: "you may gain control of target permanent until end of turn. If you do, untap it and it gains haste"):
+    // the control change itself gives that permanent haste (read/gain_control.js haste); the data files "it" as a permanent of
+    // yours, and one of your own was chosen and given haste as well. Nothing more to do here.
+    if (rd.lastRef && rd.anaphor && kw === 'haste' && e.target && e.target.who === 'you' && !e.target.n_targets) {
+      const effs = ((ctx.triggerRec || ctx.rec || {}).a || {}).effects || [], gc = effs.find(y => y && y.op === 'gain_control');
+      if (gc && effs.indexOf(gc) < effs.indexOf(e) && gc.rd && gc.rd.haste && gc.rd.form === 'target') return false;
+    }
     const made = rd.lastRef && (noAim || !(rd.anaphor && ctx.aimed && ctx.aimed.length)) && ctx.last && ctx.last.length;
     // T288: "suspect target creature" (701.60, a drawback: it can't block; Nelly Borca then goads every suspected creature): the
     // AI aims at another player's best creature (ownTargets offers the AI only its own); none: its own as before
@@ -9402,7 +9409,9 @@ const OPS = {
     // T263: "Target player adds three mana …" (Radiant Lotus: not a mana ability, it targets, 605.1a): the player chosen as it went on
     // the stack (ctx.tpPick), still a legal target, gets it; before, it went to the controller's pool whoever was targeted
     let to = thatPl || g;
-    if (to !== g) { g.note(`    ${to.name} adds ${units.map(u => '{' + String(u) + '}').join('')}`); to.dirty(); }
+    // (house D7, Blinkmoth Urn: no blank "adds " line for a player who gets none; the controller's own share is said too)
+    if (to !== g) { if (units.length) g.note(`    ${to.name} adds ${units.map(u => '{' + String(u) + '}').join('')}`); to.dirty(); }
+    else if (thatPl && units.length && !ctx.announcing) g.note(`    ${g.name} adds ${units.map(u => '{' + String(u) + '}').join('')}`);
     // (only when the words say that player adds it: "for each card in target opponent's hand" (Rousing Refrain) only counts theirs)
     const addsWords = String((ctx && (ctx.abilityText || (ctx.ability && ctx.ability.text))) || e.text || (ctx && ctx.src && ctx.src.def && ctx.src.def.text) || '');
     if (playerWho(e) && g.table && /\btarget (?:player|opponent) adds\b/i.test(addsWords)) {
@@ -17545,6 +17554,9 @@ function tapPicks(g, e, ctx, rd, verb) {
         // the AI taps down an opponent's untapped permanents; the person may choose any legal target
         const foe = all.filter(o => g.isForeign(o) && !o.tapped);
         if (rd.whose === 'you') return g.pilot.chooseOwnTargets(g, all, n, { op: 'tap', optional: !!rd.upTo, src: ctx.src }).slice(0, n);
+        // house C47 (Archipelagore): no untapped permanent of an opponent's to tap: "up to" chooses none, and a required
+        // target is an opponent's tapped one before one of its own
+        if (!foe.length && !g.isHuman) { if (rd.upTo) return []; const theirs = all.filter(o => g.isForeign(o)); if (theirs.length) return g.pilot.chooseEnemyTargets(g, theirs, n, 'tap', legal, false, false).slice(0, n); }
         return g.pilot.chooseEnemyTargets(g, foe.length ? foe : all, n, 'tap', legal, false, !!rd.upTo).slice(0, n);
       });
     }
@@ -19415,7 +19427,7 @@ function makeTokens(g, def, n, rd, ctx, base) {
   if (nxIf) rd = Object.assign({}, rd, { tapped: true, attacking: 'src' });
   const attacking = rd.attacking && g.combat ? rd.attacking : null;
   const last = ctx.last = ctx.last || [];
-  if (n > 0) g.note(`    create ${n > 1 ? n + '× ' : ''}${def.name}${def.hasPT ? ` ${def.basePower}/${def.baseToughness}` : ''} token${n > 1 ? 's' : ''}${rd.tapped ? (attacking ? ', tapped and attacking' : ', tapped') : ''}`);
+  if (n > 0) g.note(`    create ${n > 1 ? n + '× ' : ''}${def.name}${def.hasPT && def.basePower != null && def.baseToughness != null ? ` ${def.basePower}/${def.baseToughness}` : ''} token${n > 1 ? 's' : ''}${rd.tapped ? (attacking ? ', tapped and attacking' : ', tapped') : ''}`);
   let made = 0;
   if (def.ptOfSrc && ctx && ctx.src) { const s = ctx.src, c = s.zone === 'battlefield' ? (s.home || g).chars(s) : { power: s.lastPower, toughness: s.lastToughness }; def = Object.assign({}, def, { basePower: c.power || 0, baseToughness: c.toughness || 0, hasPT: true, ptUnknown: false }); }   // c5c34c (Gemini Engine): the creator's P/T now
   for (let i = 0; i < n; i++) {
@@ -21182,7 +21194,14 @@ function gyReturn(g, e, ctx) {
         if (ok.length >= Math.min(k, 1) && ok.length) cs = ok;
       }
     }
-    const up = rd.upTo || rd.any ? (ch.pilot.chooseUpTo || ch.pilot.chooseCards).call(ch.pilot, ch, cs, k, where) : ch.pilot.chooseCards(ch, cs, k, where);
+    // house C51 (Noxious Revival on an opponent's best card): a card returned to its owner's hand or the top of its owner's
+    // library is that player's gain: the AI takes its own cards when the graveyards offer any, and of "up to" none of theirs
+    if (!ch.isHuman && ch === g && (e.zone_to === 'hand' || (e.zone_to === 'library' && e.library_position === 'top')) && cs.some(o => !g.you.graveyard.includes(o))) {
+      const own = cs.filter(o => g.you.graveyard.includes(o));
+      if (own.length || rd.upTo || rd.any) cs = own;
+      if (!cs.length) return [];
+    }
+    const up = rd.upTo || rd.any ? (ch.pilot.chooseUpTo || ch.pilot.chooseCards).call(ch.pilot, ch, cs, Math.min(k, cs.length), where) : ch.pilot.chooseCards(ch, cs, Math.min(k, cs.length), where);
     // T245 rd.min ("one, two, or three target ..."): at least that many when there are (read/reanimate.js)
     if (rd.min && (up || []).length < Math.min(rd.min, cs.length)) return (up || []).concat(ch.pilot.chooseCards(ch, cs.filter(o => !(up || []).includes(o)), Math.min(rd.min, cs.length) - (up || []).length, where));
     return up;
@@ -22807,8 +22826,11 @@ function lifeOp(g, e, ctx) {
       // this creature's toughness" (Tree of Perdition); "… with Evra's power"
       const o = ctx.src;
       if (!o || o.zone !== 'battlefield' || !g.isCreature(o)) return false;
-      const s = rd.who === 'you' ? g : oppsFor(g, 'opp1')[0];
+      let s = rd.who === 'you' ? g : oppsFor(g, 'opp1')[0];
       if (!s) return false;
+      // house C9 (Tree of Perdition, toughness 36, exchanged with an opponent at 13): the AI names the opponent the exchange costs
+      // the most life (the opponent with the most), when no opponent was fixed for it
+      if (rd.who !== 'you' && !g.isHuman && !g.tpTargeting && !(g.thatOpp && !g.thatOpp.dead)) { const st0 = rd.stat === 'power' ? g.chars(o).power : g.chars(o).toughness; const top = g.livingOpps().filter(p => !(p.game && p.game.playerHexproof && p.game.playerHexproof(g))).sort((x, y) => y.life - x.life)[0]; if (top && s.life <= st0 && top.life > s.life) s = top; }
       const ch = g.chars(o), stat = rd.stat === 'power' ? ch.power : ch.toughness, life = lifeOf(g, s);
       if (stat === life || !lifeCan(g, s, stat > life)) return false;
       if (rd.stat === 'power') o.setP = life; else o.setT = life;
@@ -26112,6 +26134,13 @@ function drawPunish(g, n) {
 
 function estimate(g, list, ctx) {
   let v = 0;
+  // house C17 (Daretti, Scrap Savant's "−2: Sacrifice an artifact. If you do, return target artifact card …" with no artifact):
+  // a first step that sacrifices a permanent of ours we do not have, with the rest hanging on "if you do", does nothing
+  { const a0 = (list || [])[0], a1 = (list || [])[1], f0 = a0 && a0.target && a0.target.object;
+    if (a0 && a1 && a0.op === 'sacrifice_forced' && a0.target.who === 'you' && f0 && !f0.all && g.bf && /^if you do\b/i.test(String((a1.condition && a1.condition.text) || ''))) {
+      let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && F.matches(g, Object.assign({}, f0, { controller: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
+      if (!any) return -5;
+    } }
   for (const e of list || []) {
     const s = side(e, ctx || {}, null);
     // Hideaway: playing the hidden card is worth that card, and only when its condition holds now.
@@ -26129,13 +26158,16 @@ function estimate(g, list, ctx) {
     }
     if (e.op === 'modal' && e.rd && e.rd.form === 'room_door') { v += g.bf.some(o => o.zone === 'battlefield' && isRoomObj(o) && !o.unlocked && !g.isForeign(o)) ? 3 : 0; continue; }   // trip3 (Marina Vendrell): a locked door of our Room unlocked for free
     if (e.op === 'incubate_flip') { const o = ctx && ctx.src; v += o && !g.isCreature(o) && o.counters && o.counters['+1/+1'] > 0 ? 3 : -5; continue; }
+    // house C9 (Tree of Perdition): "exchange target opponent's life total with this creature's toughness" is worth it only
+    // while an opponent has more life than that
+    if (e.op === 'lose_life' && e.rd && e.rd.form === 'exchange_stat' && e.rd.who === 'aim') { const o = ctx && ctx.src; const st = o && o.zone === 'battlefield' && g.isCreature(o) ? (e.rd.stat === 'power' ? g.chars(o).power : g.chars(o).toughness) : null; v += st != null && g.livingOpps && g.livingOpps().some(p => p.life > st) ? 3 : -5; continue; }
     if (e.op === 'gain_life' && e.rd && e.rd.form === 'exchange_stat' && e.rd.who === 'you') { const o = ctx && ctx.src; v += o && o.zone === 'battlefield' && g.isCreature(o) && (e.rd.stat === 'power' ? g.chars(o).power : g.chars(o).toughness) > g.you.life ? 3 : -5; continue; }   // (T326: Evra's power)
     switch (e.op) {
       case 'create_token': if (s !== 'opps' && s !== 'opp1' && !(ctx && ctx.phantomList)) v += 3; break;
       case 'copy_permanent': v += 3; break;
       case 'remove_counter': if (/\btime counters? from target permanent or suspended card\b/i.test(String(e.text || '')) && g.you.exile.some(o => g.suspendedNow(o))) v += 2; break;   // T326 (Shivan Sand-Mage): our suspended card sooner   // T326 (Shivan Sand-Mage): our suspended card sooner
       case 'gain_control': if (e.rd && e.rd.form === 'opp_chooses' && g.livingOpps().some(p => p.game && p.game.bf.some(o => p.game.isCreature(o)))) v += 4; break;   // T326 (Sakashima's Will): a creature for good
-      case 'draw': if (s == null || s === 'you' || s === 'all') {
+      case 'draw': if (s == null || s === 'you' || s === 'all' || (e.target && e.target.who === 'target_player' && !(ctx && ctx.tpPick))) {   // (house C4: "target player draws": the AI names itself)
         // house5: a draw that would empty the library loses the game at the next check (704.5b): never worth it (Season of
         // Gathering's "draw cards equal to the greatest power" with Ygra at 132)
         let n = null; if (g.you && g.you.library) try { n = F.quantity(g, e.n || { kind: 'fixed', value: 1 }, Object.assign(Object.create(ctx || {}), { announcing: true }), 1); } catch (_) { n = null; }
@@ -26199,7 +26231,12 @@ function graveyardReady(g, list, ctx, min) {
     // c5c34c (Behold the Sinister Six! "with different names", Seasons Past "with different mana values"): a rule of the pick (the effect
     // picks them so), not a quality of one card: whether one card is there to pick
     if (f.text && /\bdifferent (?:names|mana values)\b/i.test(f.text)) f.text = String(f.text).replace(/,?\s*(?:with )?different (?:names|mana values)\b/ig, '').trim() || null;
+    // house C4 (Dance of the Manse: "each with mana value X or less"): X is the spell's own, known only as it is cast: the X the
+    // asker would pay (ctx.x) when it says one, else any card
+    let xCap = null;
+    if (f.text && /\b(?:each )?with mana value X or less\b/i.test(f.text)) { xCap = ctx && typeof ctx.x === 'number' ? ctx.x : Infinity; f.text = String(f.text).replace(/,?\s*(?:each )?with mana value X or less\b/ig, '').trim() || null; }
     if (e.op === 'reanimate' && !(f.types && f.types.length) && !f.sub) f.types = ['creature'];
+    if (xCap != null) return g.you.graveyard.some(c => c !== src && (c.def.mv || 0) <= xCap && F.matches(g, f, c, src));
     // Only your own graveyard is reachable here; a reanimation spell also wants something worth the card (`min` mana value).
     return g.you.graveyard.some(c => c !== src && F.matches(g, f, c, src) && (!min || e.op !== 'reanimate' || c.def.mv >= min));
   });

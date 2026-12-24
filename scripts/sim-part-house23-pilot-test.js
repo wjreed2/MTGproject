@@ -1,0 +1,192 @@
+#!/usr/bin/env node
+'use strict';
+// House-deck playtest of 23 Dec 2026, the pilot's side: plays the logs showed the AI make that no player would. Each row sets a
+// board on the three-seat table of scripts/sim-seat-harness.js and lets the real pilot (engine2/sim/pilot.js makePilot) play its
+// own main phases; the check is what it did or left alone. Card rows + IR: scripts/fixtures/parts/house23-pilot-cards.json.
+const path = require('path');
+const { mk } = require('./sim-seat-harness');
+const { makePilot } = require('../engine2/sim/pilot');
+const cards = require(path.join(__dirname, 'fixtures/parts/house23-pilot-cards.json')).cards.filter(c => c && c.row);
+
+let passed = 0, failed = 0;
+const check = (label, ok, detail) => { if (ok) passed++; else { failed++; console.log(`  ✗ ${label}${detail !== undefined ? ' — ' + JSON.stringify(detail) : ''}`); } };
+const row = (label, f) => { try { f(); } catch (e) { check(label + ': ran', false, e.stack.split('\n').slice(0, 3).join(' ')); } };
+const nm = o => o.def.name;
+/** One turn of seat `me` played by the real pilot. Returns { H, g, log } (log: the lines of that turn). */
+function turn(me, op, setup) {
+  const H = mk({ me, op, op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));   // (no opening hand, no commander: only what the row sets)
+  setup(H, g);
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  const n0 = H.log(/./, 99999).length;
+  H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+  const log = H.log(/./, 99999).slice(n0).map(s => s.trim());
+  return { H, g, log };
+}
+const lands = (H, n, name) => { for (let i = 0; i < n; i++) H.put('me:' + name); };
+const did = (log, re) => log.some(s => re.test(s));
+
+console.log('An activation that changes nothing is not repeated (C3)');
+row('Sage of Hours', () => {
+  const { log } = turn(['Sage of Hours', 'Island x10'], ['Plains x8'], (H, g) => { lands(H, 6, 'Island'); H.put('me:Sage of Hours'); });
+  check('at most one activation with no counters', log.filter(s => /activate Sage of Hours/.test(s)).length <= 1, log.filter(s => /activate/.test(s)).length);
+});
+
+console.log('Life paid for a mode is counted (C13, C36)');
+row('Black Market Connections', () => {
+  for (const [life, least] of [[9, 8], [3, 2]]) {
+    const { g } = turn(['Black Market Connections', 'Swamp x10'], ['Hill Giant', 'Plains x8'], (H, g) => { H.put('me:Black Market Connections'); H.put('op:Hill Giant'); g.you.life = life; });
+    check(`at ${life} life at most 1 life is paid`, g.you.life >= least, g.you.life);
+  }
+});
+
+console.log('A spell with nothing to do is not cast (C2, C20, C48, C69, C72)');
+row('zero counts, no object, no combat', () => {
+  let r = turn(['Harvest Season', 'Hill Giant', 'Forest x10'], ['Plains x8'], (H, g) => { lands(H, 5, 'Forest'); H.put('me:Harvest Season', 'hand'); });
+  check('Harvest Season with no tapped creature', !did(r.log, /cast Harvest Season/), r.log);
+  r = turn(['Twinflame', 'Mountain x10'], ['Plains x8'], (H, g) => { lands(H, 5, 'Mountain'); H.put('me:Twinflame', 'hand'); });
+  check('Twinflame with no creature', !did(r.log, /cast Twinflame/), r.log);
+  r = turn(['Twinflame', 'Hill Giant', 'Mountain x10'], ['Plains x8'], (H, g) => { lands(H, 5, 'Mountain'); H.put('me:Hill Giant'); H.put('me:Twinflame', 'hand'); });
+  check('Twinflame with a creature is cast', did(r.log, /cast Twinflame/), r.log);
+  r = turn(['Comeuppance', 'Plains x10'], ['Hill Giant', 'Plains x8'], (H, g) => { lands(H, 5, 'Plains'); H.put('op:Hill Giant'); g.you.life = 6; H.put('me:Comeuppance', 'hand'); });
+  check('Comeuppance in its own main phase', !did(r.log, /cast Comeuppance/), r.log);
+  r = turn(['Aetherize', 'Island x10'], ['Hill Giant', 'Plains x8'], (H, g) => { lands(H, 5, 'Island'); H.put('op:Hill Giant'); H.put('me:Aetherize', 'hand'); });
+  check('Aetherize with no combat', !did(r.log, /cast Aetherize/), r.log);
+});
+
+console.log('"Any number of target opponents" names them all when each one pays off (C38)');
+row('Communal Brewing', () => {
+  const { g } = turn(['Communal Brewing', 'Forest x10'], ['Plains x8'], (H, g) => { lands(H, 4, 'Forest'); H.put('me:Communal Brewing', 'hand'); });
+  const b = g.bf.find(o => nm(o) === 'Communal Brewing');
+  check('three ingredient counters with two opponents', !!b && (b.counters || {}).ingredient === 3, b && b.counters);
+});
+
+console.log('A fight that kills nothing is not picked (C53)');
+row('Prey Upon, Clash of the Eikons', () => {
+  let r = turn(['Prey Upon', 'Hill Giant', 'Forest x10'], ['Craw Wurm', 'Plains x8'], (H, g) => { lands(H, 5, 'Forest'); H.put('me:Hill Giant'); H.put('op:Craw Wurm'); H.put('me:Prey Upon', 'hand'); });
+  check('a 3/3 is not sent to fight a 6/4', !did(r.log, /cast Prey Upon/), r.log);
+  r = turn(['Prey Upon', 'Craw Wurm', 'Forest x10'], ['Hill Giant', 'Plains x8'], (H, g) => { lands(H, 5, 'Forest'); H.put('me:Craw Wurm'); H.put('op:Hill Giant'); H.put('me:Prey Upon', 'hand'); });
+  check('a 6/4 fights a 3/3', did(r.log, /Craw Wurm fights/), r.log);
+  r = turn(['Clash of the Eikons', 'Scholar of New Horizons', 'Forest x10'], ['Wall of Omens', 'Plains x8'], (H, g) => { lands(H, 5, 'Forest'); H.put('me:Scholar of New Horizons'); H.put('op:Wall of Omens'); H.put('me:Clash of the Eikons', 'hand'); });
+  check('Clash of the Eikons with only a losing fight to choose', !did(r.log, /cast Clash of the Eikons/), r.log);
+});
+
+console.log("A card returned to its owner's hand or library top is the AI's own (C51)");
+row('Noxious Revival', () => {
+  const r = turn(['Noxious Revival', 'Raise the Alarm', 'Forest x10'], ['Shivan Dragon', 'Plains x8'], (H, g) => { lands(H, 5, 'Forest'); H.put('op:Shivan Dragon', 'graveyard'); H.put('me:Raise the Alarm', 'graveyard'); H.put('me:Noxious Revival', 'hand'); });
+  check("never the opponent's Shivan Dragon", !did(r.log, /targeting op's Shivan Dragon/) && r.H.G('op').you.graveyard.some(o => nm(o) === 'Shivan Dragon'), r.log);
+  const r2 = turn(['Noxious Revival', 'Forest x10'], ['Shivan Dragon', 'Plains x8'], (H, g) => { lands(H, 5, 'Forest'); H.put('op:Shivan Dragon', 'graveyard'); H.put('me:Noxious Revival', 'hand'); });
+  check('held when only an opponent has a card', !did(r2.log, /cast Noxious Revival/), r2.log);
+});
+
+console.log('A mana rock that sacrifices itself for cards is cashed in late, with an empty hand (C5)');
+row('Mind Stone, Hedron Archive', () => {
+  for (const rock of ['Mind Stone', "Commander's Sphere", 'Hedron Archive']) {
+    let r = turn([rock, 'Forest x20'], ['Plains x8'], (H, g) => { lands(H, 9, 'Forest'); H.put('me:' + rock); });
+    check(`${rock}: nine lands, empty hand: sacrificed`, did(r.log, new RegExp('sacrifice ' + rock)), r.log);
+    r = turn([rock, 'Forest x20'], ['Plains x8'], (H, g) => { lands(H, 4, 'Forest'); H.put('me:' + rock); });
+    check(`${rock}: five lands: kept`, !did(r.log, new RegExp('sacrifice ' + rock)), r.log);
+  }
+});
+
+console.log('A card in exile that can only be cast this turn goes first (C50)');
+row('an exiled Gelectrode before the hand', () => {
+  const r = turn(["Jeska's Will", 'Gelectrode', 'Goblin Sharpshooter', 'Shivan Dragon', 'Mountain x12', 'Island x4'], ['Plains x8'], (H, g) => { lands(H, 4, 'Mountain'); lands(H, 2, 'Island'); H.put('me:Gelectrode', 'exile'); g.you.exile.find(x => nm(x) === 'Gelectrode').playableUntil = g.turnSeq + 1; H.put('me:Goblin Sharpshooter', 'hand'); H.put('me:Shivan Dragon', 'hand'); });
+  const casts = r.log.filter(s => /^\[1\] cast /.test(s));
+  check('Gelectrode is the first spell cast', /cast Gelectrode from exile/.test(casts[0] || ''), casts);
+});
+
+console.log("A modal sweeper weighs every mode and its own board (C40)");
+row('Austere Command', () => {
+  const their = ['Shivan Dragon', 'Craw Wurm', 'Sol Ring', 'Mind Stone', 'Hedron Archive'];
+  let r = turn(['Austere Command', 'Grizzly Bears', 'Runeclaw Bear', 'Plains x12'], their.concat(['Plains x8']), (H, g) => { lands(H, 7, 'Plains'); H.put('me:Grizzly Bears'); H.put('me:Runeclaw Bear'); for (const n of their) H.put('op:' + n); H.put('me:Austere Command', 'hand'); });
+  check('artifacts and the big creatures go, its own small ones stay', r.g.bf.filter(o => !o.def.isLand).length === 2 && r.H.G('op').bf.filter(o => !o.def.isLand).length === 0, [r.g.bf.filter(o => !o.def.isLand).map(nm), r.H.bf('op')]);
+  const mine = ['Grizzly Bears', 'Runeclaw Bear', 'Serra Angel', 'Craw Wurm'], th2 = ['Shivan Dragon', 'Craw Wurm', 'Grizzly Bears', 'Runeclaw Bear', 'Sol Ring', 'Mind Stone'];
+  r = turn(['Austere Command'].concat(mine, ['Plains x12']), th2.concat(['Plains x8']), (H, g) => { lands(H, 7, 'Plains'); for (const n of mine) H.put('me:' + n); for (const n of th2) H.put('op:' + n); H.put('me:Austere Command', 'hand'); });
+  check('even boards: its own four creatures are not swept', r.g.bf.filter(o => !o.def.isLand).length === 4, r.log);
+});
+
+console.log('A spell with {X} is judged at a real X (C4)');
+row("Blue Sun's Zenith, Dance of the Manse", () => {
+  let r = turn(["Blue Sun's Zenith", 'Island x30'], ['Plains x8'], (H, g) => { lands(H, 8, 'Island'); H.put("me:Blue Sun's Zenith", 'hand'); });
+  check("Blue Sun's Zenith is cast", did(r.log, /cast Blue Sun's Zenith \(X=\d+\)/), r.log);
+  r = turn(['Dance of the Manse', 'Sol Ring', 'Mind Stone', 'Plains x10', 'Island x10'], ['Plains x8'], (H, g) => { lands(H, 4, 'Plains'); lands(H, 4, 'Island'); H.put('me:Sol Ring', 'graveyard'); H.put('me:Mind Stone', 'graveyard'); H.put('me:Dance of the Manse', 'hand'); });
+  check('Dance of the Manse returns both artifacts', did(r.log, /cast Dance of the Manse/) && did(r.log, /return Mind Stone, Sol Ring → battlefield/), r.log);
+});
+
+console.log('No more X than the search can use (C63)');
+row('Chord of Calling', () => {
+  const r = turn(['Chord of Calling', 'Hill Giant x3', 'Grizzly Bears x3', 'Forest x20'], ['Plains x8'], (H, g) => { lands(H, 10, 'Forest'); H.put('me:Chord of Calling', 'hand'); });
+  check('X is 4 for a library whose dearest creature costs 4', did(r.log, /cast Chord of Calling \(X=4\)/), r.log.filter(s => /Chord/.test(s)));
+});
+
+console.log('An exchange of life with toughness is made only when it costs the opponent life (C9)');
+row('Tree of Perdition', () => {
+  let r = turn(['Tree of Perdition', 'Swamp x12'], ['Plains x8'], (H, g) => { lands(H, 4, 'Swamp'); H.put('me:Tree of Perdition'); });
+  check('toughness 13 against 40 life: exchanged', r.g.opps.some(p => p.life === 13), r.H.life());
+  r = turn(['Tree of Perdition', 'Swamp x12'], ['Plains x8'], (H, g) => { lands(H, 4, 'Swamp'); const o = H.put('me:Tree of Perdition'); o.setT = 36; g.dirty(); for (const p of g.opps) p.life = 13; });
+  check('toughness 36 against 13 life: left alone', r.g.opps.every(p => p.life === 13), r.H.life());
+});
+
+console.log('A Pact is cast only when its upkeep cost can be paid (C11)');
+row('Pact of the Titan', () => {
+  let r = turn(['Pact of the Titan', 'Mountain x14'], ['Plains x8'], (H, g) => { lands(H, 3, 'Mountain'); H.put('me:Pact of the Titan', 'hand'); });
+  check('four lands: held', !did(r.log, /cast Pact of the Titan/), r.log);
+  r = turn(['Pact of the Titan', 'Mountain x14'], ['Plains x8'], (H, g) => { lands(H, 6, 'Mountain'); H.put('me:Pact of the Titan', 'hand'); });
+  check('seven lands: cast', did(r.log, /cast Pact of the Titan/), r.log);
+});
+
+console.log('"Sacrifice X. If you do, …" with nothing to sacrifice is not used (C17)');
+row('Daretti, Scrap Savant', () => {
+  const r = turn(['Daretti, Scrap Savant', 'Hedron Archive', 'Mountain x14'], ['Plains x8'], (H, g) => { lands(H, 4, 'Mountain'); const d = H.put('me:Daretti, Scrap Savant'); d.counters = Object.assign(d.counters || {}, { loyalty: 3 }); H.put('me:Hedron Archive', 'graveyard'); });
+  const d = r.g.bf.find(o => /Daretti/.test(nm(o)));
+  check('no loyalty spent on the -2', !!d && (d.counters || {}).loyalty >= 3, d && d.counters);
+});
+
+console.log('A land search with no land left to find is not made (C68)');
+row("Rampant Growth, Nature's Lore, Evolving Wilds", () => {
+  const r = turn(['Rampant Growth', 'Evolving Wilds', "Nature's Lore", 'Hill Giant x20', 'Forest x8'], ['Plains x8'], (H, g) => {
+    lands(H, 4, 'Forest'); for (const o of g.you.library.slice()) if (o.def.isLand && nm(o) !== 'Evolving Wilds') g.move(o, 'exile');
+    H.put('me:Evolving Wilds'); H.put('me:Rampant Growth', 'hand'); H.put("me:Nature's Lore", 'hand'); });
+  check('nothing cast, nothing sacrificed', !did(r.log, /cast (?:Rampant Growth|Nature's Lore)|sacrifice Evolving Wilds/), r.log);
+});
+
+console.log("A draw that puts its own source back on top is not taken (C15); a keyword counter is bought once (C32); tokens pay for a tutor (C14)");
+row("Sensei's Divining Top, Tekuthal, Magda", () => {
+  let r = turn(["Sensei's Divining Top", 'Hill Giant x10', 'Forest x12'], ['Plains x8'], (H, g) => { lands(H, 4, 'Forest'); H.put("me:Sensei's Divining Top"); });
+  check('the Top stays on the battlefield', r.g.bf.some(o => /Top/.test(nm(o))), r.log);
+  r = turn(['Tekuthal, Inquiry Dominus', 'Everflowing Chalice', 'Island x16'], ['Plains x8'], (H, g) => { lands(H, 6, 'Island'); H.put('me:Tekuthal, Inquiry Dominus'); H.put('me:Everflowing Chalice').counters = { charge: 9 }; });
+  const tk = r.g.bf.find(o => /Tekuthal/.test(nm(o)));
+  check('one indestructible counter, not three', !!tk && (tk.counters || {}).indestructible === 1, tk && tk.counters);
+  r = turn(['Magda, Brazen Outlaw', 'Shivan Dragon', 'Mountain x16'], ['Plains x8'], (H, g) => { lands(H, 3, 'Mountain'); H.put('me:Magda, Brazen Outlaw');
+    require('../engine2/sim/effects').run(g, [{ op: 'create_token', n: { kind: 'fixed', value: 6 }, token: { name: 'Treasure', types: 'Artifact — Treasure' }, text: 'Create six Treasure tokens.' }], { src: g.bf[0] }); H.settle(); });
+  check('Magda sacrifices five Treasures for Shivan Dragon', r.g.bf.some(o => nm(o) === 'Shivan Dragon'), r.log);
+});
+
+console.log('An evoke paid with a card needs something to answer (C45)');
+row('Endurance', () => {
+  const r = turn(['Endurance', 'Seedborn Muse', 'Forest x20'], ['Plains x8'], (H, g) => { H.put('me:Forest', 'graveyard'); H.put('me:Endurance', 'hand'); H.put('me:Seedborn Muse', 'hand'); });
+  check('Seedborn Muse is not exiled to evoke it', r.g.you.hand.some(o => nm(o) === 'Seedborn Muse') && !did(r.log, /cast Endurance/), r.log);
+});
+
+console.log('"Tap up to two target creatures" is not turned on its own side (C47)');
+row('Frost Breath', () => {
+  const H = mk({ me: ['Frost Breath', 'Hill Giant', 'Island x12'], op: ['Craw Wurm', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  lands(H, 4, 'Island'); const hg = H.put('me:Hill Giant'); H.put('op:Craw Wurm').tapped = true; H.put('me:Frost Breath', 'hand');
+  H.cast('me:Frost Breath', { keepTurn: true }); H.settle();
+  check('its own Hill Giant stays untapped', !hg.tapped, H.log(/./, 6));
+});
+
+console.log('Two triggers of one kind do not take the same permanent (C18)');
+row('two Silverback Elders', () => {
+  const H = mk({ me: ['Silverback Elder', 'Silverback Elder', 'Runeclaw Bear', 'Forest x14'], op: ['Sol Ring', 'Mind Stone', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  lands(H, 6, 'Forest'); for (const o of g.you.library.concat(g.you.hand).filter(o => nm(o) === 'Silverback Elder')) g.move(o, 'battlefield');
+  H.put('op:Sol Ring'); H.put('op:Mind Stone'); H.put('me:Runeclaw Bear', 'hand');
+  H.cast('me:Runeclaw Bear', { keepTurn: true }); H.settle();
+  check('both artifacts are destroyed', !H.G('op').bf.some(o => /Sol Ring|Mind Stone/.test(nm(o))), H.bf('op'));
+});
+
+console.log(`${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

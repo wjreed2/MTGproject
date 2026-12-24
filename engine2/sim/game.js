@@ -8783,6 +8783,17 @@ class Game {
       // "Sacrifice X Zombies, then …" (Empty the Laboratory): no more X than there are of them to sacrifice.
       { const sx = (d.abilities || []).flatMap(a => a.effects || []).find(e => e && e.op === 'sacrifice_forced' && e.n && e.n.kind === 'x' && e.target && e.target.who === 'you' && e.target.object);
         if (sx && !this.isHuman) { x = Math.min(x, F.select(this, sx.target.object, obj).length); if (x < xLo) return null; } }
+      // house C63 (Chord of Calling paid X=16 to fetch a card of mana value 3): "search your library for a … card with mana value X
+      // or less" (read/search_library.js find.mv): the AI pays no more X than the dearest card in its library the search can find
+      // (it knows its own deck list); none to find: not cast
+      if (!this.isHuman) { const RSL = require('./read/search_library');
+        const sx = (d.statics || []).flatMap(r => (r.a && r.a.effects) || []).find(e => e && e.op === 'search_library');
+        let rdS = null; if (sx) try { rdS = sx.rd || RSL.read(sx, null, null); } catch (_) { rdS = null; }
+        if (rdS && rdS.whose === 'you' && rdS.find && rdS.find.mv && rdS.find.mv.n === 'x' && rdS.find.mv.op === '<=' && !d.isPermanent) {
+          let top = -1; for (const c of this.you.library) { const cd = c.frontDef || c.def, mv = cd.mv || 0; if (mv <= x && mv > top && RSL.fits(Object.assign({}, rdS.find, { mv: null }), cd, { selfName: d.name })) top = mv; }
+          if (top < 0) return null;
+          x = Math.max(xLo, Math.min(x, top));
+        } }
       // T93: a mana-value cap (Lavinia's mv_lands lock) counts X as chosen (202.3e): no more X than keeps the spell under it.
       { const cap = this.table && this.table.mvCap ? this.table.mvCap(this, obj) : Infinity;
         if (cap < Infinity) { x = Math.min(x, Math.floor((cap - (d.mv || 0)) / cost.x)); if (x < xLo) return null; } }
@@ -9956,10 +9967,10 @@ class Game {
     if (info.kicks && !d.keywords.has('kicker') && (d.additional || []).some(ac => ac && ac.kind === 'kicker' && /^you may pay (?:\{[wubrgc0-9]\})+\.?$/i.test(String(ac.text || '').trim()))) obj.addPaid = true;   // e3 (Undergrowth: read/cost.js optPay)
     obj.repeatPaid = d.repeatPay ? info.repeatN || 0 : 0;   // e3 (Taste of Paradise)
     obj.kicked = info.kicks || 0; obj.kickedWith = info.kicks && info.kickedWith ? info.kickedWith.slice() : undefined; obj.squadPaid = d.opt && d.opt.squad ? info.squad || 0 : 0; obj.offspringPaid = !!(info.offspring && this.optSpec(obj, 'offspring')); obj.castFromHand = castFrom === 'hand'; obj.xPaid = info.kickX || info.x || 0; if (castFrom === 'exile') obj.exileCasts = (obj.exileCasts || 0) + 1;   // ("until this card is cast from exile": effects.js mana_target)
-    if (info.mode === 'facedown') this.note(`cast ${realName} face down (${info.morph}) for ${spent}`); else
+    if (info.mode === 'facedown') this.note(`cast ${realName} face down (${info.morph}) for ${spent}`);   // (house D4: one line for one spell; the plain line below is for the other casts)
     // effect coverage: "Kicker {G} (You may pay an additional {G} as you cast this spell.)" — that line is done here, when the kicker is paid
     if (COV.COV.on && info.kicks > 0) for (const rec of d.statics) if (/^kicker\b/i.test(String(rec.a.text || '').trim())) for (const e of rec.a.effects || []) if (e.op === 'cost_increase') COV.paid(e, this);
-    this.note(`cast ${d.name}${info.x ? ' (X=' + info.x + ')' : ''}${info.kicks ? ' (kicked ' + info.kicks + '×)' : ''}${info.buyback ? ' with buyback (' + d.opt.buyback.text + ')' : ''}${info.entwine ? ' entwined (' + d.opt.entwine.text + ': all modes)' : ''}${info.replicate ? ' paying its replicate cost ' + info.replicate + '×' : ''}${obj.offspringPaid ? ' paying its offspring cost' : ''}${obj.squadPaid ? ' paying its squad cost ' + obj.squadPaid + '×' : ''}${obj.splicedWith ? ' with ' + obj.splicedWith.map(o => o.def.name).join(' and ') + ' spliced onto it' : ''}${obj.casualtyPaid ? ' (casualty paid)' : ''}${info.mode === 'fuse' ? ' fused (both halves)' : info.mode === 'awaken' ? ' for its awaken cost' : info.mode === 'cleave' ? ' for its cleave cost (the words in square brackets removed)' : info.mode === 'free' ? (obj.paidAs ? '' : ' without paying its mana cost') : info.mode === 'overload' ? ' with overload' : info.mode === 'bestow' ? ' for its bestow cost (an Aura spell)' : info.mode === 'prototype' ? ' prototyped (' + d.basePower + '/' + d.baseToughness + ')' : info.mode === 'disturb' ? ' with disturb, from the graveyard (transformed)' : info.mode === 'mtmte' ? ' converted, for its more than meets the eye cost' : info.mode === 'gyextra' ? ' from the graveyard (paying its extra costs)' : info.mode !== 'hand' && info.mode !== 'back' ? ' from ' + info.mode : ''} for ${spent}`);
+    if (info.mode !== 'facedown') this.note(`cast ${d.name}${info.x ? ' (X=' + info.x + ')' : ''}${info.kicks ? ' (kicked ' + info.kicks + '×)' : ''}${info.buyback ? ' with buyback (' + d.opt.buyback.text + ')' : ''}${info.entwine ? ' entwined (' + d.opt.entwine.text + ': all modes)' : ''}${info.replicate ? ' paying its replicate cost ' + info.replicate + '×' : ''}${obj.offspringPaid ? ' paying its offspring cost' : ''}${obj.squadPaid ? ' paying its squad cost ' + obj.squadPaid + '×' : ''}${obj.splicedWith ? ' with ' + obj.splicedWith.map(o => o.def.name).join(' and ') + ' spliced onto it' : ''}${obj.casualtyPaid ? ' (casualty paid)' : ''}${info.mode === 'fuse' ? ' fused (both halves)' : info.mode === 'awaken' ? ' for its awaken cost' : info.mode === 'cleave' ? ' for its cleave cost (the words in square brackets removed)' : info.mode === 'free' ? (obj.paidAs ? '' : ' without paying its mana cost') : info.mode === 'overload' ? ' with overload' : info.mode === 'bestow' ? ' for its bestow cost (an Aura spell)' : info.mode === 'prototype' ? ' prototyped (' + d.basePower + '/' + d.baseToughness + ')' : info.mode === 'disturb' ? ' with disturb, from the graveyard (transformed)' : info.mode === 'mtmte' ? ' converted, for its more than meets the eye cost' : info.mode === 'gyextra' ? ' from the graveyard (paying its extra costs)' : info.mode !== 'hand' && info.mode !== 'back' ? ' from ' + info.mode : ''} for ${spent}`);
     this.turnCasts++; this.turnMana += spent; this.you.spellsThisTurn++; this.you.spellsThisGame = (this.you.spellsThisGame || 0) + 1;   // (T225: "the first spell you've cast this game", Once Upon a Time)
     if (d.isCreature) this.you.creatureSpellsThisTurn = (this.you.creatureSpellsThisTurn || 0) + 1;
     if (d.isCreature) { const T_ = this.table || this; T_.creatureCastSeq = (T_.creatureCastSeq || 0) + 1; }   // t326 (Soul Sculptor: "until a player casts a creature spell", layers.js live)
@@ -13957,6 +13968,10 @@ class Game {
     this.combat = { attackers: [], index };
     // (an additional combat untaps nothing by itself: the cards that give one say what they untap, e.g. Combat
     // Celebrant "untap all other creatures you control", and that is in their effects)
+    // house C35 (Kotori, Pilot Prodigy: "At the beginning of combat on your turn, target artifact creature you control gains …"): the AI
+    // crews before the step when one of its own beginning-of-combat triggers has a target to find (still its main phase); the
+    // usual crewing, after those triggers, stays below
+    if (!this.isHuman && this.pilot.crew && this.bf.some(o => o.def.isVehicle) && this.bf.some(o => (o.def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'begin_combat' && (r.a.effects || []).some(e => e && e.target && e.target.n_targets && e.target.object && (e.target.object.types || []).some(t => t === 'creature' || t === 'artifact' || t === 'vehicle'))))) this.pilot.crew(this);
     this.emit('begin_combat'); this.flush();
     // A89 (effects.js extra_combat / untap): "At the beginning of that combat, untap …": the effects waiting for this added combat
     if (this.thatCombat && this.thatCombat.length) { const live = this.thatCombat.filter(s => s.turn === this.turnKey), now = live.filter(s => s.left <= 0); this.thatCombat = live.filter(s => s.left > 0); for (const s of this.thatCombat) s.left--; for (const s of now) for (const f of s.waits) { f(); this.flush(); } }
