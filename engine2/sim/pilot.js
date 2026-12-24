@@ -360,7 +360,13 @@ function makePilot(options) {
     if (isInstant(d) && !d.isPermanent) {
       // v7: "can't be destroyed" / "can't be the target …" restrictions read as the keywords they amount to.
       const asKw = e => { const k = e.op === 'restriction' ? RULES.restrictionKeywords(e, { text: d.text }) : null; return k && PROTECT_KW.test(k[0]) ? Object.assign({}, e, { op: 'grant_keyword', keyword: k[0] }) : e; };
-      const es = spellEffects(d).map(asKw).filter(e => e.op === 'grant_keyword' && PROTECT_KW.test(e.keyword || '') && e.target && e.target.object && e.target.object.controller === 'you');
+      // twin a4 (Restoration Magic: tiered, every mode "target permanent gains hexproof and indestructible" or "permanents you
+      // control gain …", cast on its own turn on a Plains): a modal spell each of whose modes protects is protection; and an aimed
+      // grant of a protective keyword to "target permanent" (no controller in the words) is one the AI gives its own
+      const ours = e => e.target && e.target.object && (e.target.object.controller === 'you' || (e.target.who === 'any' && e.target.n_targets && !e.target.object.controller));
+      const prot = e => e.op === 'grant_keyword' && PROTECT_KW.test(e.keyword || '') && ours(e);
+      const flatModes = xs => xs.flatMap(e => e.op === 'modal' && e.modes && (e.modes.options || []).length && e.modes.options.every(o => [].concat(o).map(asKw).some(prot)) ? e.modes.options.flatMap(o => [].concat(o)) : [e]);
+      const es = flatModes(spellEffects(d)).map(asKw).filter(prot);
       if (es.length) out = { mass: es.every(e => e.target.object.all), kws: new Set(es.map(e => String(e.keyword).toLowerCase())), types: (es[0].target.object.types || []).map(t => String(t).toLowerCase()) };
       // "Target creature gains 'When this creature dies, return it to the battlefield …'" (Undying Malice, Not Dead After All):
       // it still dies, and comes back — an answer to destroy and damage, kept as 'returns'.
@@ -662,6 +668,9 @@ function makePilot(options) {
       if (ex('edict') && e.op === 'sacrifice_forced' && (who === 'each_opponent' || who === 'target_opponent' || who === 'target_player' || who === 'each_player')) {
         // "… with the greatest mana value among creatures and planeswalkers they control" (Flare of Malice): their best one goes, not
         // their least (the words are the choice, not a filter: read as one, they matched nothing and the edict was worth 0).
+        // twin a2 (Urborg Justice, "… sacrifices a creature of their choice for each creature put into your graveyard from the
+        // battlefield this turn", none yet): an edict of a counted number that counts nothing now takes nothing
+        if (e.n && e.n.kind !== 'fixed') { let n = null; try { n = F.quantity(g, e.n, { src: null, announcing: true }, 1); } catch (_) { n = null; } if (n === 0) continue; }
         const sup = ex('edictmax') && /\bwith the (?:greatest|highest) (?:mana value|power)\b/i.test((e.target.object && e.target.object.text) || '');
         const f = Object.assign({ types: ['creature'] }, e.target.object, { controller: null }, sup ? { text: null } : {});
         const per = g.livingOpps().map(p => { const cs = p.game.bf.filter(o => F.matches(p.game, f, o, null)); return cs.length ? (sup ? Math.max(...cs.map(o => threat(g, o))) : Math.min(...cs.map(o => threat(g, o)))) + 2 : 0; });
@@ -2650,6 +2659,11 @@ function makePilot(options) {
       // land is worth a cheap creature while lands are few, and still something once there are plenty)
       // (one permanent given up at a time: where a mass sacrifice keeps only a few, Balancing Act, a creature is kept over a spare land)
       function landWorth(o) { return n === 1 && g.isLandObj && g.isLandObj(o) ? (g.landCount() <= 6 ? 45 : 18) : 0; }
+      // mix23 (Morbid Curiosity: "draw cards equal to the mana value of the sacrificed permanent", paid with a Treasure; Tend the Pests
+      // with a Birds of Paradise): a spell that counts its sacrificed permanent's stat gives up the one with the most of it, a
+      // commander last (Game#sacStatOf)
+      const st = n === 1 && src && src.zone !== 'battlefield' && g.sacStatOf ? g.sacStatOf(src.def) : null;
+      if (st) { const sv = o => g.sacStatVal(o, st); return cands.slice().sort((a, b) => ((a.isCommander ? 1 : 0) - (b.isCommander ? 1 : 0)) || (sv(b) - sv(a)) || (worth(a) - worth(b))).slice(0, n); }
       return cands.slice().sort((a, b) => worth(a) - worth(b)).slice(0, n);
     },
     /** "Put any number of / up to N … cards": the AI takes as many as chooseCards would (none is allowed; human.js asks). */

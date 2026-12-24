@@ -150,6 +150,9 @@ function readHead1(text, def, ev) {
   l = l.replace(/^((?:when|whenever) [^,]+? dies) while this card is in your graveyard(?=,)/, '$1');
   // T326 (Moonshadow): "whenever one or more permanent cards are put into your graveyard from anywhere while this creature has a -1/-1
   // counter on it": the "while" is the trigger's condition (the data's, read/branch.js; cards.js checks it as the event happens)
+  // twin (Padishah Emperor Shaddam IV): "whenever another nontoken creature dies while you're the monarch": the "while" is the
+  // trigger's condition (the data's, read/branch.js monarch; checked as the event happens), not part of the head's subject
+  l = l.replace(/^((?:when|whenever) [^,]+? (?:dies|die)) while (?:you're|you are) the monarch(?=,)/, '$1');
   l = l.replace(/^((?:when|whenever) [^,]+? (?:is|are) put into your graveyard from anywhere) while (?:this creature|~) has an? [+-]\d\/[+-]\d counter on it(?=,)/, '$1');
   // T326 day D (Mysterio, Master of Illusion): "Exile those tokens when Mysterio leaves the battlefield.": the head at the end
   for (const n of ['this [a-z]+', '~'].concat(names(def).filter(x => x.length > 3).map(esc))) l = l.replace(new RegExp('^(exile (?:those|the) tokens) (when ' + n + ' leaves the battlefield)\\.?$'), (m, a, b) => b.replace(/^when \S.*? leaves/, 'when ~ leaves') + ', ' + a + '.');

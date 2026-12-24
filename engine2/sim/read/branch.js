@@ -614,6 +614,8 @@ const READ = [
   [/^if it'?s an? (creature|land|artifact|enchantment|permanent) card, you may put it onto the battlefield\.?$/, m => ({ k: 'card_type', type: m[1], neg: false })],   // c5 (Skyclave Invader: the put's own words carried in its condition)
   [/^(?:if )?it'?s an? (creature|planeswalker)$/, m => ({ k: 'it_now_type', type: m[1] })],   // mix15 (Teyo, Lightshield Expert: "Put a +1/+1 counter on it if it's a creature"): the object the step before acted on, now (filter.js)
   [/^if (it'?s|it was|that card is|it is) an? (non)?(creature|planeswalker|land|artifact|enchantment|instant|sorcery|permanent)( card)?$/, m => (!m[4] && m[1] !== 'it was' ? null : { k: 'card_type', type: m[3], neg: !!m[2] })],
+  // twin (Scrying Sheets: "If that card is snow"; Instrument of the Bards: "If that card is legendary"): a supertype of the card just handled
+  [/^if that card is (snow|legendary|basic)$/, m => ({ k: 'card_type', sup: m[1] })],
   [/^if (?:it'?s|it was|that card is|it is) an? ([a-z]+) card$/, m => ({ k: 'card_type', sub: m[1] })],
   // T326 (Kellan, Daring Traveler: "If it's a creature card with mana value 3 or less"): the card type and its mana value (filter.js card_type mv)
   [/^if (?:it'?s|that card is|it is) an? (creature|planeswalker|land|artifact|enchantment|instant|sorcery|permanent) card with mana value (\w+) or (less|greater)$/, m => (num(m[2]) == null ? null : { k: 'card_type', type: m[1], neg: false, mv: { n: num(m[2]), cmp: m[3] === 'less' ? 'le' : 'ge' } })],
@@ -629,6 +631,8 @@ const READ = [
   [/^if (?:it'?s|that card is|it is) a non(creature|planeswalker|land|artifact|enchantment|instant|sorcery), non(creature|planeswalker|land|artifact|enchantment|instant|sorcery) card$/, m => ({ k: 'and', parts: [{ k: 'card_type', type: m[1], neg: true }, { k: 'card_type', type: m[2], neg: true }] })],   // Oathkeeper, Takeno's Daisho: "if it's a Samurai card" (a subtype; the card types above)
   // b48 (Princess Yue: "When Princess Yue dies, if she was a nonland creature, return this card …"): as it last existed (filter.js)
   [/^if (?:he|she|it|they) (?:was|were) an? nonland creature$/, () => ({ k: 'lki_nonland_creature' })],
+  // twin (Stingerquill Voxmancer: "At the beginning of your upkeep, if this creature isn't prepared, it becomes prepared.")
+  [/^if (?:this creature|it) (isn'?t|is not|is) prepared$/, m => ({ k: 'self_prepared', neg: m[1] !== 'is' })],
   [/^if it had (?:a counter|counters|one or more counters) on it$/, () => ({ k: 'lki_ctr' })],   // Leader's Talent: as it last existed
   // e2 (Fang, Roku's Companion: "When Fang dies, if he wasn't a Spirit, …"): a subtype it had, as it last existed (filter.js)
   [/^if (?:he|she|it|they) (?:wasn'?t|was not|weren'?t) an? ([a-z]+)$/, m => (require('./filter').isSub(m[1]) ? { k: 'lki_not_sub', sub: m[1] } : null)],
@@ -1603,10 +1607,13 @@ const READ_TAIL = [
   [/^if you didn'?t attack with a creature this turn$/, () => ({ k: 'turn', what: 'attacked', neg: true })],
   [/^if no creatures attacked this turn$/, () => ({ k: 'turn', what: 'any_attacked', neg: true })],
   [/^if this creature (did|didn'?t) attack this turn$/, m => ({ k: 'turn', what: 'self_attacked', neg: m[1] !== 'did' })],
+  // twin (Instill Furor's granted "sacrifice this creature unless it attacked this turn"): the creature that has the ability
+  [/^unless (?:it|this creature) attacked this turn$/, () => ({ k: 'turn', what: 'self_attacked', neg: true })],
   [/^if this creature didn'?t attack or come under your control this turn$/, () => ({ k: 'turn', what: 'self_att_or_new', neg: true })],   // t326 (Mad Dog: filter.js, entered or taken this turn too)
   // T21: "as long as it attacked this turn" (Agent Frank Horrigan: a static of its own), "if you've lost life this turn" /
   // "as long as you've lost life this turn" (Essence Channeler): the controller lost any life this turn (Game#lostThisTurn)
   [/^as long as (?:it|this creature) attacked this turn$/, () => ({ k: 'turn', what: 'self_attacked', neg: false })],
+  [/^as long as (?:it|they|this creature|~) (?:hasn'?t|haven'?t) dealt combat damage yet$/, () => ({ k: 'turn', what: 'self_cmb_ever', neg: true })],   // twin a5 (Ruric Thar, Magecrusher)
   [/^if it attacked or blocked since your last upkeep$/, () => ({ k: 'turn', what: 'fought_since_upkeep' })],   // c5c34c (Shape of the Wiitigo: filter.js, Game upkeepTick / foughtTick)
   [/^as long as (?:it|this creature) attacked a battle this turn$/, () => ({ k: 'turn', what: 'self_attacked_battle' })],   // c5c34c (War Historian: filter.js, Game attackedBattleAt)
   // T326 (Kytheon, Hero of Akros): "At end of combat, if Kytheon and at least two other creatures attacked this combat" (the data's

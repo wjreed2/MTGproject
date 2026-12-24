@@ -44,6 +44,9 @@ function enterOf(text, def) {
   // T326 (Superior Spider-Man): "… enter as a copy of any creature card in a graveyard, except …. When you do, exile that card.": the
   // card copied is exiled once it has entered (Game#_entered rd.exileCopied)
   s = s.replace(/\. when you do, exile that card$/, () => { rd.exileCopied = true; return ''; });
+  // twin (Dominion Saboteur): "… If you do, it enters with additional counters on it equal to the same number and kinds of counters the
+  // copied permanent has on it": the copied permanent's counters as it enters (Game#_entered rd.sameCounters)
+  s = s.replace(/\. if you do, it enters with additional counters on it equal to the same number and kinds of counters the copied permanent has on it$/, () => { rd.sameCounters = true; return ''; });
   let m = /^(?:you may have )?(?:this [a-z]+|~|it|[a-z0-9' ,.-]+?) enters?( tapped)? as a copy of (.+)$/.exec(s.replace(/^you may have /, ''))
     || /^as (?:this [a-z]+|~|it|[a-z0-9' ,.-]+?) enters(?: the battlefield)?, you may have it become a copy of (.+)$/.exec(s);
   if (!m) return { form: 'enter', unread: 'enter as a copy: ' + s.slice(0, 100) };

@@ -1908,5 +1908,32 @@ row("Roar of Jukai: \"each blocked creature gets +2/+2\" is not cast in a main p
   const a = turn(['Roar of Jukai', 'Callidus Assassin', 'Forest x8'], ['Plains x8'], (H, g) => { lands(H, 4, 'Forest'); const c = g.you.library.find(o => o.def.name === 'Roar of Jukai'); g.move(c, 'hand'); const b = H.put('me:Callidus Assassin'); b.sick = false; });
   check('not cast', !did(a.log, /cast Roar of Jukai/), a.log.filter(s => /Roar/.test(s)));
 });
+row("Semester's End: \"exile any number of target creatures and/or planeswalkers you control\" is not cast with nothing of ours to pick (house20)", () => {
+  const H = mk({ me: ["Semester's End", 'Plains x8'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards });
+  const g = H.G('me'); for (let i = 0; i < 6; i++) H.put('me:Plains'); H.settle();
+  const se = g.you.library.find(o => o.def.name === "Semester's End"); g.move(se, 'hand');
+  const i1 = g.castable(se); const r1 = i1 && g.cast(se, i1); H.settle();
+  check('not cast', r1 === false && se.zone === 'hand', [r1, se.zone, H.log(/./, 3)]);
+});
+row("Thickest in the Thicket: X +1/+1 counters on its target, X that creature's power (not the enchantment's own) (online b75)", () => {
+  const H = mk({ me: ['Thickest in the Thicket', 'Callidus Assassin', 'Forest x8'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards });
+  const g = H.G('me'); const b = H.put('me:Callidus Assassin'); H.settle();
+  H.cast('me:Thickest in the Thicket', { pool: ['G', 'G', '1', '1', '1'] }); H.settle();
+  check('three counters on the 3/3', (b.counters || {})['+1/+1'] === 3, [b.counters, H.log(/./, 4)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Tend the Pests / Morbid Curiosity: a sacrifice the spell counts is the one with the most of that stat; with only a 0 to give, not cast (online mix23)", () => {
+  const H = mk({ me: ['Tend the Pests', 'Morbid Curiosity', 'Birds of Paradise', 'Serra Angel', 'Swamp x8', 'Forest x4'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards });
+  const g = H.G('me'); const bi = H.put('me:Birds of Paradise'); H.settle();
+  const tp = g.you.library.find(o => o.def.name === 'Tend the Pests'); g.move(tp, 'hand'); for (let i = 0; i < 6; i++) H.put('me:Swamp');
+  const i1 = g.castable(tp); const r1 = i1 && g.cast(tp, i1); H.settle();
+  check('only the Birds: not cast', r1 === false && tp.zone === 'hand' && bi.zone === 'battlefield', [r1, tp.zone, bi.zone]);
+  const sa = H.put('me:Serra Angel'); H.settle();
+  const i2 = g.castable(tp); g.cast(tp, i2); H.settle();
+  check('the Angel sacrificed, four Pests', sa.zone !== 'battlefield' && bi.zone === 'battlefield' && g.bf.filter(o => o.isToken).length === 4, [g.bf.map(nm), H.log(/./, 3)]);
+  const mc = g.you.library.find(o => o.def.name === 'Morbid Curiosity'); g.move(mc, 'hand');
+  const i3 = g.castable(mc); const r3 = i3 && g.cast(mc, i3); H.settle();
+  check('Morbid Curiosity with only the Birds (mana value 1) is cast and draws one', mc.zone === 'graveyard' && bi.zone !== 'battlefield', [r3, mc.zone, H.log(/./, 3)]);
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
