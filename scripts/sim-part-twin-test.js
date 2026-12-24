@@ -366,5 +366,15 @@ row('Lethal Throwdown: "If the modified creature was sacrificed, draw a card" (a
   check('a modified commander sacrificed, then to the command zone: a card; no gap', cmd.zone === 'command' && g.you.hand.length === 1 && !H.skips().length, [cmd.zone, g.you.hand.length, H.skips()]);
 });
 
+row('Naya Soulbeast: "… X +1/+1 counters, where X is the total mana value of all cards revealed this way" (a9: reanimated, never cast)', () => {
+  let H = table(['Naya Soulbeast', 'Reanimate', 'Forest x30'], ['Hill Giant x30'], ['Hill Giant x30']); let g = H.G('me');
+  const n = H.put('me:Naya Soulbeast', 'graveyard'); H.put('me:Reanimate', 'hand'); H.t.active = g; g.phase = 'main1'; H.aim(g, n); H.cast('me:Reanimate', { pool: ['B'] }); H.settle();
+  check('not cast: nothing revealed, X is 0 (it dies); no gap', n.zone === 'graveyard' && !H.skips().length, [n.zone, H.skips()]);
+  H = table(['Naya Soulbeast', 'Forest x30'], ['Hill Giant x30'], ['Hill Giant x30']); g = H.G('me');
+  for (const s of ['op', 'op2']) { const h = H.G(s); const i = h.you.library.findIndex(o => o.def.name === 'Hill Giant'); h.you.library.unshift(h.you.library.splice(i, 1)[0]); }
+  const m = H.put('me:Naya Soulbeast', 'hand'); H.t.active = g; g.phase = 'main1'; H.cast('me:Naya Soulbeast', { pool: ['G', 'G', 'C', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+  check('cast: a Forest and two Hill Giants revealed, 8 counters', m.zone === 'battlefield' && m.counters['+1/+1'] === 8, [m.zone, m.counters]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
