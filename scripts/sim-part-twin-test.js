@@ -384,5 +384,17 @@ row('Intrude on the Mind: "… a +1/+1 counter on it for each card put into your
   check('the Thopter lives with one counter per card of the other pile; no gap', t && n > 0 && t.counters['+1/+1'] === n && !H.skips().length, [t && t.counters, n, H.skips()]);
 });
 
+row('Tomb of Annihilation, Sandfall Cell: "Each player loses 2 life unless they sacrifice a creature, artifact, or land of their choice" (a9)', () => {
+  const DG = require('../engine2/sim/dungeons.js');
+  const H = table(['Island x30'], ['Plains x30', 'Savannah Lions'], ['Plains x30']); const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  H.t.active = g; g.phase = 'main1'; for (let i = 0; i < 4; i++) { H.put('op:Plains'); H.put('me:Island'); H.put('op2:Plains'); }
+  const tk = H.put('op:Savannah Lions'); tk.isToken = true; H.settle();
+  const D = DG.defs(), rooms = D['Tomb of Annihilation'].rooms;
+  g.dungeon = { name: 'Tomb of Annihilation', room: rooms.findIndex(r => r.name === 'Veils of Fear'), obj: g.newObj(D['Tomb of Annihilation'].def, 'command') };
+  DG.venture(g, null, { src: null }); H.settle();
+  const lands = h => h.bf.filter(x => x.def.types.has('land')).length;
+  check('the token creature is sacrificed, no land; the others lose 2; no gap', tk.zone !== 'battlefield' && o.you.life === 40 && g.you.life === 38 && o2.you.life === 38 && lands(g) === 4 && lands(o) === 4 && !H.skips().length, [tk.zone, g.you.life, o.you.life, o2.you.life, lands(g), lands(o), H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
