@@ -10892,7 +10892,7 @@ row('op reveals Hill Giant, op2 Gray Ogre, me a Forest: two 1/1 flying Spirit co
   const g = H.G('me'); topH(H.G('op'), ['Hill Giant']); topH(H.G('op2'), ['Gray Ogre']); topH(g, ['Forest']);
   H.cast('me:Haunting Imitation', { pool: ['U', 'U', 'C'] }); H.settle();
   const toks = g.bf.filter(o => o.isToken);
-  check('two tokens: Hill Giant and Gray Ogre, each 1/1, flying, Spirit', toks.length === 2 && toks.map(o => o.def.name).sort().join() === 'Gray Ogre,Hill Giant' && toks.every(o => g.chars(o).power === 1 && g.chars(o).toughness === 1 && g.hasKw(o, 'flying') && require('/Users/Will/dev/MTGproject-playtest-t326/engine2/sim/filter').hasSub(g, o, 'spirit')), [toks.map(o => o.def.name + ' ' + H.pt('me:' + o.def.name)), H.log(/Haunting|token|reveal/i, 8)]);
+  check('two tokens: Hill Giant and Gray Ogre, each 1/1, flying, Spirit', toks.length === 2 && toks.map(o => o.def.name).sort().join() === 'Gray Ogre,Hill Giant' && toks.every(o => g.chars(o).power === 1 && g.chars(o).toughness === 1 && g.hasKw(o, 'flying') && require('../engine2/sim/filter').hasSub(g, o, 'spirit')), [toks.map(o => o.def.name + ' ' + H.pt('me:' + o.def.name)), H.log(/Haunting|token|reveal/i, 8)]);
   check('Haunting Imitation in the graveyard', g.you.graveyard.some(o => o.def.name === 'Haunting Imitation'), g.you.graveyard.map(o => o.def.name));
   check('no gaps', H.skips().length === 0, H.skips());
 });
@@ -31812,7 +31812,7 @@ row("The Fantastic Four: casting Centaur Courser (toughness 3, power 3, mv 3): n
 console.log("Mascot Interception: {3} less if it targets a creature token; gain control of target creature until end of turn, untap it, +2/+0 and haste");
 row("Mascot Interception for {R} at op's 2/2 Soldier token: mine until end of turn, no gaps", () => {
   const H = mk({ me: ['Mascot Interception'], op: [], op2: [] }, { ai: true, cards });
-  const g = H.G('me'), op = H.G('op'); const { tokenDef } = require('/Users/Will/dev/MTGproject-playtest-t326/engine2/sim/cards');
+  const g = H.G('me'), op = H.G('op'); const { tokenDef } = require('../engine2/sim/cards');
   op.createToken(tokenDef({ name: 'Soldier', types: 'Creature — Soldier', pt: '2/2', colors: ['W'] })); const tk = op.bf.find(o => o.isToken);
   const ob = H.cast('me:Mascot Interception', { pool: ['R'], aim: 'op:Soldier', keepTurn: true });
   check('cast with one R; the token is mine', !!ob && g.bf.some(o => o.isToken && o.def.name === 'Soldier'), [!!ob, g.bf.map(o => o.def.name), H.log(/Mascot|control/i, 6)]);
