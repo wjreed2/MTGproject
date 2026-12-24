@@ -880,5 +880,23 @@ row('Tomik, Orzhov Lawmage', () => {
   check('two at Chandra break the cap, one does not, no gap', /no more than 1 creature can attack/.test(why2) && why1 === '' && H.skips().filter(s => /Tomik/.test(s)).length === 0, [why2, why1, bs.length, H.skips()]);
 });
 
+console.log("Gadwick, the Wizened: put onto the battlefield without being cast, X is 0 (online mix9)");
+row('Gadwick, the Wizened', () => {
+  const H = pod({ me: ['Gadwick, the Wizened', 'Island x8'] }); const g = H.G('me');
+  const gw = g.you.library.find(o => nm(o) === 'Gadwick, the Wizened'); const h0 = g.you.hand.length;
+  g.move(gw, 'battlefield'); H.settle();
+  check('on the battlefield, no card drawn, no gap', gw.zone === 'battlefield' && g.you.hand.length === h0 && H.skips().filter(s => /Gadwick/.test(s)).length === 0, [gw.zone, g.you.hand.length - h0, H.skips()]);
+});
+
+console.log("Hofri Ghostforge: the Spirit copy leaving returns the exiled card to the graveyard (online mix9)");
+row('Hofri Ghostforge', () => {
+  const H = pod({ me: ['Hofri Ghostforge', 'Ao, the Dawn Sky', 'Plains x8'], op: ['Murder', 'Swamp x8'] }); const g = H.G('me');
+  H.put('me:Hofri Ghostforge'); const ao = H.put('me:Ao, the Dawn Sky');
+  g.destroy ? g.destroy(ao) : g.move(ao, 'graveyard'); H.settle();
+  const tok = g.bf.find(o => o.isToken && /Ao, the Dawn Sky/.test(nm(o)));
+  const ex = ao.zone; if (tok) { g.move(tok, 'graveyard'); H.settle(); }
+  check('card exiled, a token copy made, then the card back in the graveyard; no gap', ex === 'exile' && !!tok && ao.zone === 'graveyard' && H.skips().filter(s => /token copy|Hofri/.test(s)).length === 0, [ex, !!tok, ao.zone, H.skips()]);
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

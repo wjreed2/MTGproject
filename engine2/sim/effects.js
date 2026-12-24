@@ -19676,6 +19676,7 @@ function tokenCopies(g, e, rd, ctx) {
         if (!o) break;
         if (pick) { h._auraLand(o, pick); h.dirty(); }
         if (c.except && c.except.haste) o.sick = false;
+        if (c.except && c.except.leaveReturnExiled && orig.zone === 'exile') (o.exileUntil = o.exileUntil || []).push({ o: orig, h: orig.owner || orig.home || g, to: 'graveyard' });   // mix9 (Hofri Ghostforge; read/create_token.js)
         if (opp && h.combat && c.eachOpp === 'attacking') { o.attacking = true; h.combat.attackers.push(o); if (h.attackPlan) { h.attackPlan.set(o, opp); if (h.noteDefending) h.noteDefending(o); } if (h.enteredAttacking) h.enteredAttacking(o); }
         else if (opp) { (o.mustAttack = o.mustAttack || []).push({ who: opp, turn: h.table ? h.table.turnId() : h.turnKey }); }
         else if (rd.attacking && h.combat && o.zone === 'battlefield') attackAs(h, o, rd.attacking === 'each_opp' ? i : null, ctx);

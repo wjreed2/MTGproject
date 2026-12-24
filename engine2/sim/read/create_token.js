@@ -132,6 +132,9 @@ function exceptOf(x) {
     }
     out.unread = 'except: ' + quoted(p).slice(0, 100); return out;
   }
+  // mix9 (Hofri Ghostforge): 'it has "When this token leaves the battlefield, return the exiled card to its owner's graveyard."': the
+  // card it was copied from goes back as the token leaves (effects.js token copy: Game#move exileUntil, to the graveyard)
+  if (out.abilities) { const keep = out.abilities.filter(t => !/^when this token leaves the battlefield, return the exiled card to its owner'?s graveyard\.?$/i.test(String(t).trim())); if (keep.length < out.abilities.length) { out.leaveReturnExiled = true; if (keep.length) out.abilities = keep; else delete out.abilities; } }
   return out;
 }
 

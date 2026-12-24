@@ -1852,7 +1852,7 @@ class Game {
     if ((to === 'hand' || to === 'library') && obj.counters && RS.rdr(obj.def).keepCounters) obj.counters = null;   // T326 Skullbriar: not to a hand or a library (from any zone)
     // house playtest A81 (400.7, 107.3m): a permanent that enters without being cast has X = 0, whatever X it was once cast with (Wan Shi
     // Tong returned from Palace Jailer's exile with its 52 again; Walking Ballista blinked kept its counters)
-    if (to === 'battlefield' && from !== 'stack' && (obj.paidX || obj.castX)) { obj.paidX = 0; obj.castX = 0; }
+    if (to === 'battlefield' && from !== 'stack' && (obj.paidX || obj.castX || (obj.def && obj.def.cost && obj.def.cost.x))) { obj.paidX = 0; obj.castX = 0; }   // (mix9 Gadwick, the Wizened: put onto the battlefield uncast, its X is 0, 107.3m)
     // house playtest A64 (400.7): a card that leaves exile, a graveyard, a hand, a library or the command zone is a new object: the
     // counters it had there do not come along (Suspend's time counters on a commander moved to the command zone and recast; a croak
     // counter on a card cast from exile). Skullbriar's own rule above is the one exception.
