@@ -223,6 +223,9 @@ function read(e, a, def) {
     if (/^(?:you may )?move any number of \+1\/\+1 counters from ~$/.test(own) && e.target && e.target.object && e.target.object.or_self) rd = { form: 'move_any' };
     let words = own;
     if (words && !readWords(words, e)) { const ss = PD.sentencesOf(e.text || '', def).flatMap(x => x.split(/,? then |\. if you do, /)).map(x => x.replace(/\.$/, '').replace(/^(?:then )?if [^,]*, /, '').replace(TAIL, '').trim()).filter(x => readWords(x, e)); if (ss.length === 1) words = ss[0]; }
+    // b29 (Mabel, Bitter Recluse): the data cut the sentence short ("remove up to three counters"): the ability's sentence that begins
+    // with those words ("… from another target creature or planeswalker"), when exactly one does and it reads
+    if (words && !readWords(words, e) && a && a.text) { const ss = PD.sentencesOf(a.text, def).map(x => shortNorm(x.replace(/\.$/, '').replace(/^(?:when|whenever|at) [^,]+, /, ''), def).replace(TAIL, '').trim()).filter(x => x.startsWith(words + ' ') && readWords(x, e)); if (ss.length === 1) words = ss[0]; }
     if (!words) {
       // no words of its own: the ability's one "remove" sentence (several: the effect's place among this op's effects)
       const ss = PD.sentencesOf((a && a.text) || '', def).flatMap(x => x.split(/,? then |\. if you do, /)).map(x => shortNorm(x.replace(/\.$/, '').replace(/^(?:then )?if [^,]*, /, '').replace(/^otherwise, /, ''), def).replace(TAIL, '').trim()).flatMap(orHalves);

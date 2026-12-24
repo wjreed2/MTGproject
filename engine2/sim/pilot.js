@@ -993,7 +993,12 @@ function makePilot(options) {
     if (e.op === 'untap') { if (!f || !f.all) return false;
       let any = true; try { any = all.some(h => h.bf.some(o => o.zone === 'battlefield' && (o.tapped || (o.def.manaAbilities || []).length || g.isLandObj(o)) && quietMatch(g, Object.assign({}, f, { all: null }), o, ctx && ctx.src))); } catch (_) { any = true; }
       return !any; }
-    if (e.op === 'branch') { const rb = e.condition && e.condition.text ? require('./read/branch').readText(String(e.condition.text)) : null; return !!(rb && rb.k === 'paid' && ctx && ctx.src && ctx.src.castMode !== rb.what); }
+    if (e.op === 'branch') { const rb = e.condition && e.condition.text ? require('./read/branch').readText(String(e.condition.text)) : null; if (rb && rb.k === 'paid' && ctx && ctx.src && ctx.src.castMode !== rb.what) return true;
+      // b29 (Gift of Estates, "If an opponent controls more lands than you, search …" with no opponent ahead): a branch on the board as
+      // it stands that does not hold now, and nothing after it (not one on how the spell is cast or paid, or on what it does first)
+      const ct = String((e.condition && e.condition.text) || '').toLowerCase();
+      if (/^if (?:an opponent|you|each opponent|no opponent) (?:controls?|control) /.test(ct) && !/\b(?:this spell|this way|cast|kicked|paid|spent|x\b|gift|bargain|it|that|those|they)\b/.test(ct.replace(/^if [a-z ]+? controls? /, ''))) { let c = null; try { c = F.condition(g, e.condition, live); } catch (_) { c = null; } return c === false; }
+      return false; }
     return false;
   }
   function deadNow(g, list, ctx) { const xs = (list || []).filter(Boolean); let prev = false; for (const e of xs) { prev = deadStep(g, e, ctx, prev); if (!prev) return false; } return xs.length > 0; }

@@ -1334,5 +1334,17 @@ row('Brad Boimler, Eager Ensign: tapped, "that many plus one of each of those ki
   g.putCounters(hg, { '+1/+1': 1, charge: 2 }, g); H.settle();
   check('one +1/+1 and two charge become two and three', (hg.counters || {})['+1/+1'] === 2 && (hg.counters || {}).charge === 3 && !H.skips().length, [hg.counters, H.skips()]);
 });
+row('Mabel, Bitter Recluse: "remove up to three counters from another target creature or planeswalker" (online b29)', () => {
+  const H = mk({ me: ['Mabel, Bitter Recluse', 'Swamp x8'], op: ['Hill Giant'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const hg = H.put('op:Hill Giant'); hg.counters = { '+1/+1': 4 }; H.settle(); g.phase = 'main1';
+  const mb = g.you.library.find(o => nm(o) === 'Mabel, Bitter Recluse'); g.move(mb, 'hand');
+  H.cast('me:Mabel, Bitter Recluse', { pool: ['B', 'B', 'C', 'C'], aim: hg }); H.settle();
+  check('three of the four counters removed', (hg.counters || {})['+1/+1'] === 1 && !H.skips().length, [hg.counters, H.skips()]);
+});
+row('Gift of Estates is held when no opponent controls more lands (online b29)', () => {
+  const run = ahead => turn(['Gift of Estates', 'Plains x14'], ['Plains x14'], (H, g) => { lands(H, 3, 'Plains'); for (let i = 0; i < (ahead ? 5 : 2); i++) H.put('op:Plains'); H.put('me:Gift of Estates', 'hand'); });
+  const a = run(false), b = run(true);
+  check('behind on lands: cast and searched; ahead: held', !did(a.log, /cast Gift of Estates/) && did(b.log, /cast Gift of Estates/) && did(b.log, /searches library/), [a.log.filter(l => /Gift/.test(l)), b.log.filter(l => /Gift|search/.test(l))]);
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
