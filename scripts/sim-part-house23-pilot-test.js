@@ -1779,5 +1779,13 @@ row("Kathril, Aspect Warper: a counter of each keyword its graveyard's creature 
   check('Kathril gets four +1/+1 counters', !!k && (k.counters || {})['+1/+1'] === 4, k && k.counters);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+row("Assassin's Trophy: not cast into a board Avacyn makes indestructible (no target worth it, mana kept); cast at a Serra Angel (online b63)", () => {
+  const a = turn(["Assassin's Trophy", 'Swamp x8'], ['Hill Giant', 'Avacyn, Angel of Hope', 'Plains x8'], (H, g) => { lands(H, 3, 'Swamp'); H.put('op:Hill Giant'); H.put('op:Avacyn, Angel of Hope'); g.move(H.find("me:Assassin's Trophy"), 'hand'); });
+  check('not cast into indestructible permanents', !a.log.some(l => /cast Assassin's Trophy/.test(l)), a.log.filter(l => /cast|destroy/.test(l)));
+  check('still in hand', a.g.you.hand.some(o => o.def.name === "Assassin's Trophy"), a.g.you.hand.map(nm));
+  const b = turn(["Assassin's Trophy", 'Swamp x8'], ['Serra Angel', 'Plains x8'], (H, g) => { lands(H, 3, 'Swamp'); H.put('op:Serra Angel'); g.move(H.find("me:Assassin's Trophy"), 'hand'); });
+  check('cast at Serra Angel', b.log.some(l => /destroy op's Serra Angel/.test(l)), b.log.filter(l => /cast|destroy|target/.test(l)));
+  check('no gaps', a.H.skips().length === 0 && b.H.skips().length === 0, [a.H.skips(), b.H.skips()]);
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

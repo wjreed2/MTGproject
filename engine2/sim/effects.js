@@ -26293,6 +26293,7 @@ function drawPunish(g, n) {
   return loss;
 }
 
+const REMOVAL_EST = new Set(['destroy', 'exile', 'bounce', 'tuck']);
 function estimate(g, list, ctx) {
   let v = 0;
   // house C17 (Daretti, Scrap Savant's "−2: Sacrifice an artifact. If you do, return target artifact card …" with no artifact):
@@ -26353,6 +26354,10 @@ function estimate(g, list, ctx) {
         // reanimation; the creature comes back to whoever had it (worth something only when it is surely one of ours)
         if (e.op === 'reanimate' && e.zone_from === 'exile' && !e.target) { const ex = (list || []).slice(0, (list || []).indexOf(e)).find(x => x && x.op === 'exile' && x.target && x.target.n_targets);
           if (ex) { const xf = ex.target.object || {}; v += ex.target.who === 'you' || xf.controller === 'you' ? 3 : 0.5; break; } }
+        // b63 (Assassin's Trophy into an Avacyn board, every permanent indestructible: "Destroy target permanent an opponent controls.
+        // Its controller may search …" weighed as our own search, +3): the search of the removed permanent's controller, after a
+        // removal aimed at an opponent's permanent, is that opponent's gain
+        if (e.op === 'search_library' && e.target && (e.target.who === 'controller' || e.target.who === 'owner') && (list || []).slice(0, (list || []).indexOf(e)).some(x => x && REMOVAL_EST.has(x.op) && x.target && x.target.object && x.target.object.controller === 'opp')) { v -= 1; break; }
         const f = e.op !== 'search_library' && e.target && e.target.n_targets && (e.zone_from || 'graveyard') === 'graveyard' ? e.target.object : null;
         if (f && g.you && g.you.graveyard) {
           const mine = e.target.who === 'you' || f.controller === 'you', pool = mine || !g.table ? g.you.graveyard : g.table.games.filter(h => !h.eliminated).flatMap(h => h.you.graveyard);

@@ -9740,6 +9740,18 @@ class Game {
       const targets = pre.picked.get(exileEffect) || [];
       if (targets.length !== n || new Set(targets).size !== n) return false;
     }
+    // b63 (Assassin's Trophy into an Avacyn board, every permanent there indestructible): an AI spell whose required "destroy target
+    // … an opponent controls" finds nothing it would destroy (effects.js leaves indestructible ones out) is not cast: no target, no
+    // spell (601.2c), and the mana stays (targets come before costs, 601.2h)
+    if (!pre && this.table && !this.isHuman && !d.isPermanent && !obj.isCopy && !obj.castCopy) {
+      const rem = (d.statics || []).flatMap(r => (r.a && r.a.effects) || []).find(e => e && e.op === 'destroy' && e.target && e.target.n_targets && !e.target.up_to && e.target.object && e.target.object.controller === 'opp' && !e.target.object.all);
+      if (rem) {
+        pre = { src: obj, x: info.x, spell: true, want: opts?.target || null, aim: opts?.aim || null };
+        this.wantTarget = pre.want;
+        try { for (const rec of d.statics) effects.announce(this, rec.a.effects, pre); } finally { this.wantTarget = null; }
+        if (!([].concat((pre.picked && pre.picked.get(rem)) || []).length)) return false;
+      }
+    }
     // c5c34c (Hinata, Battlefield Thaumaturge): the targets chosen now, before paying (601.2c, 601.2f): the cost by their number,
     // planned again when it differs from the count castable made
     if (obj._tgtCost2 && this.table && info.mode !== 'free' && info.plan && info.cost && !obj.castCopy && !d.isPermanent && info.mode !== 'overload') {
