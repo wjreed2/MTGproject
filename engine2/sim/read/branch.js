@@ -840,6 +840,9 @@ const READ = [
   // card against the permanent the trigger's event is about
   [/^if it shares a card type with that (?:permanent|creature|card)$/, () => ({ k: 'shares_evt_top' })],   // Cemetery Gatekeeper, Cemetery Protector: the card its enters ability exiled (read/exile.js marks: exiledWith)
   [/^if you had a land enter the battlefield under your control this turn$/, () => ({ k: 'turn', what: 'land_entered' })],
+  // online 24 Dec (Zimone, All-Questioning): "if a land entered the battlefield under your control this turn and you control a prime
+  // number of lands"
+  [/^if a land entered the battlefield under your control this turn and you control a prime number of lands$/, () => ({ k: 'and', parts: [{ k: 'turn', what: 'land_entered' }, { k: 'prime_lands' }] })],
   // T31: "as long as an artifact entered the battlefield under your control this turn" (Sentinel Sarah Lyons), "if you had a creature
   // enter …": Game#move enteredLog ("another creature": the P33 'entered' reading below, Saddled Rimestag)
   [/^(?:if|as long as) you had (an?) (creature|artifact) enter the battlefield under your control this turn$/, m => ({ k: 'turn', what: 'entered_kind', type: m[2], other: false })],

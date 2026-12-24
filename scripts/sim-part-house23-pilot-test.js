@@ -644,5 +644,24 @@ row("Gossip's Talent", () => {
   }
 });
 
+console.log("Zimone, All-Questioning: a land entered this turn and a prime number of lands (online b5)");
+row('Zimone, All-Questioning', () => {
+  for (const [n, prime] of [[4, false], [5, true]]) {
+    const H = pod({ me: ['Zimone, All-Questioning', 'Forest x10'] }); const g = H.G('me');
+    H.put('me:Zimone, All-Questioning'); for (let i = 0; i < n - 1; i++) H.put('me:Forest');
+    H.turn('me', { main1: () => { const f = g.you.hand.find(o => nm(o) === 'Forest') || H.find('me:Forest'); g.move(f, 'battlefield'); } });
+    const primo = g.bf.find(o => /Primo/.test(nm(o)));
+    check(`${n} lands, one entered this turn: ${prime ? 'Primo with ' + n + ' counters' : 'no Primo'}`, prime ? !!primo && ((primo.counters || {})['+1/+1'] || 0) === n : !primo, [primo && primo.counters, H.skips(), g.bf.filter(o => g.isLandObj(o)).length]);
+  }
+});
+
+console.log("Scavenging Ooze is not used on our own noncreature cards (online decks)");
+row('Scavenging Ooze', () => {
+  for (const crea of [false, true]) {
+    const { log } = turn(['Scavenging Ooze', 'Rampant Growth', 'Hill Giant', 'Forest x10'], ['Plains x8'], (H, g) => { lands(H, 4, 'Forest'); H.put('me:Scavenging Ooze'); H.put('me:Rampant Growth', 'graveyard'); if (crea) H.put('me:Hill Giant', 'graveyard'); });
+    check(crea ? 'Hill Giant in our graveyard: Ooze used' : 'only Rampant Growth: Ooze not used', did(log, /activate Scavenging Ooze/) === crea, log.filter(s => /Ooze|targeting|exile/.test(s)));
+  }
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

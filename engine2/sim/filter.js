@@ -3155,6 +3155,7 @@ function evalRd(g, rd, ctx, src) {
       const others = g.livingOpps().map(p => p.game).filter(x => x && x !== h);
       return others.some(x => h.you.life > x.you.life);
     }
+    case 'prime_lands': { const n = g.bf.filter(o => o.zone === 'battlefield' && !g.isForeign(o) && g.isLandObj(o)).length; if (n < 2) return false; for (let i = 2; i * i <= n; i++) if (n % i === 0) return false; return true; }   // online 24 Dec (Zimone)
     case 'attacked_most_life': {   // online 24 Dec (Guild Artisan): no opponent of this player's has more life than the attacked player
       const ev = (ctx && ctx.evt) || {}, h = ev.controller === 'you' ? ev.opp && ev.opp.game : ev.victim;
       if (!h || h === g) return h === g ? false : undefined;

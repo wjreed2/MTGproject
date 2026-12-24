@@ -1725,6 +1725,12 @@ function makePilot(options) {
         // online decks 24 Dec (Faerie Mastermind's "{3}{U}: Each player draws a card" at every spare mana): a draw for every
         // player is a card for each opponent too: only with our "whenever an opponent draws" permanents to pay for it (estimate)
         if (g.table && effs.length && effs.every(e => e.op === 'draw' && e.target && e.target.who === 'each_player') && effects.estimate(g, effs, { src: obj }) <= 0) continue;
+        // online decks 24 Dec (Scavenging Ooze exiled our own Rampant Growth, Kodama's Reach): "exile target card from a graveyard. If
+        // it was a creature card, …" only at a creature card, or a card of an opponent's
+        if (effs[0] && effs[0].op === 'exile' && effs[0].target && effs[0].target.object && effs[0].target.object.zone === 'graveyard' && /\bif it was a creature card\b/i.test(String(a.text || ''))) {
+          const gys = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]);
+          if (!gys.some(h => h.you.graveyard.some(o => o.def.isCreature || h !== g))) continue;
+        }
         // Not when drawing or milling yourself would run the library out.
         if (drawsOwn(effs) && (g.you.library.length <= 20 || wouldDeck(g, 2) || (effs.every(e => e.op !== 'mill') && g.you.hand.length >= 10))) continue;   // (house C62: a draw inside a branch counts, Thrasios; C70: no more cards drawn into a hand of ten)
         // A discard cost (Anje, rummaging): only with cards to spare — madness cards we can then cast, extra lands.
