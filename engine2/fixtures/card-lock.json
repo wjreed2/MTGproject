@@ -1766,10 +1766,6 @@
     "Spurnmage Advocate": [
      "the deck check never saw this work: {T}: Return two target cards from an opponent's graveyard to their hand."
     ],
-    "Trade Secrets": [
-     "the deck check never saw this work: That opponent may repeat this process as many times as they choose.",
-     "the engine can't yet do: That opponent may repeat this process as many times as they choose."
-    ],
     "Whirlpool Whelm": [
      "the deck check never saw this work: If you win, you may put that creature on top of its owner's library instead."
     ]
@@ -1999,19 +1995,12 @@
     "Commandeer": [
      "the deck check never saw this work: Gain control of target noncreature spell."
     ],
-    "Ink-Eyes, Servant of Oni": [
-     "the deck check never saw this work: Whenever Ink-Eyes deals combat damage to a player, you may put target creature card from that player's graveyard onto the battlefield under your control.",
-     "the engine can't yet do: Whenever Ink-Eyes deals combat damage to a player, you may put target creature card from that player's graveyard onto the battlefield under your control."
-    ],
     "Kaito, Bane of Nightmares": [
      "the deck check never saw this work: +1: You get an emblem with \"Ninjas you control get +1/+1.\"",
      "the deck check never saw this work: Then draw a card for each opponent who lost life this turn."
     ],
     "Lim-Dûl's Vault": [
      "the deck check never saw this work: As many times as you choose, you may pay 1 life, put those cards on the bottom of your library in any order, then look at the top five cards of your library."
-    ],
-    "Skullsnatcher": [
-     "the deck check never saw this work: Whenever this creature deals combat damage to a player, exile up to two target cards from that player's graveyard."
     ],
     "Smoke Shroud": [
      "the deck check never saw this work: When a Ninja you control enters, you may return this card from your graveyard to the battlefield attached to that creature."
