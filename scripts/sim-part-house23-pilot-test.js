@@ -1210,5 +1210,26 @@ row('Whiplash, Vengeful Engineer: "the number of Equipment attached to him" (onl
   H.turn('me', { attack: [['me:Whiplash, Vengeful Engineer', 'op']] });
   check('equipped once, it attacks: each opponent loses 1 more, I gain 1; no gap', g.you.life === l0 + 1 && H.skips().length === 0, [l0, g.you.life, o0, o.you.life, H.skips()]);
 });
+row('The Pride of Hull Clade: the granted "draw cards equal to its toughness" draws (online mix13)', () => {
+  const H = mk({ me: ['The Pride of Hull Clade', 'Craw Wurm', 'Island x8'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  H.put('me:The Pride of Hull Clade'); const w = H.put('me:Craw Wurm'); w.sick = false; H.settle();
+  g.pilot.ninjutsu = () => {};
+  const h0 = g.you.hand.length;
+  H.turn('me', { main1: () => { g.phase = 'main1'; H.activate('me:The Pride of Hull Clade', 0, { pool: ['U', 'U', 'C', 'C'], aim: w }); H.settle(); }, attack: [['me:Craw Wurm', 'op']] });
+  check('drew 1 + 4', g.you.hand.length === h0 + 5, g.you.hand.length - h0);
+  check('no toughness gap', !H.skips().some(s => /toughness/.test(s)), H.skips());
+});
+row('The Indomitable: cast from the graveyard with three tapped Pirates and/or Vehicles, not with them untapped (online mix13)', () => {
+  for (const tap of [true, false]) {
+    const H = mk({ me: ['The Indomitable', "Cultivator's Caravan x3", 'Island x6'], op: [], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    const vs = g.you.library.filter(o => nm(o) === "Cultivator's Caravan").slice(0, 3); vs.forEach(v => g.move(v, 'battlefield'));
+    const ind = g.you.library.find(o => nm(o) === 'The Indomitable'); g.move(ind, 'graveyard');
+    lands(H, 4, 'Island'); H.settle();
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    H.turn('me', { main1: () => { vs.forEach(v => { v.tapped = tap; }); real.mainPhase(g); } });
+    check(tap ? 'three tapped Vehicles: cast from the graveyard' : 'untapped: stays in the graveyard', ind.zone === (tap ? 'battlefield' : 'graveyard') && !H.skips().length, [ind.zone, H.skips()]);
+  }
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

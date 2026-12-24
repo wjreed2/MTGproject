@@ -1352,7 +1352,11 @@ function controlClause(g, clause, src, not) {
     // "no nonartifact, nonwhite creatures" (Angelic Voices): a run of non- words describes one kind, not alternatives
     t = t.replace(/^(?:non-?[a-z]+, )+(?=non-?[a-z]+ )/, s => s.replace(/, /g, ' '));
     // Alternatives: "a Swamp or a Mountain", "a Demon or Devil".
-    const alts = t.split(/\s+or\s+(?:an? )?|,\s*(?:or\s+)?(?:an? )?/).map(w => w.trim()).filter(Boolean);
+    const alts = t.split(/\s+(?:and\/)?or\s+(?:an? )?|,\s*(?:(?:and\/)?or\s+)?(?:an? )?/).map(w => w.trim()).filter(Boolean);
+    // mix13 (The Indomitable: "three or more tapped Pirates and/or Vehicles"): an adjective before the first kind is the others' too
+    { const ADJ = /^(?:basic|nonbasic|legendary|snow|nontoken|attacking|untapped|tapped|modified|enchanted|equipped|colorless|multicolored|monocolored|white|blue|black|red|green)$/;
+      const head = alts.length > 1 ? alts[0].split(/\s+/) : [];
+      if (head.length > 1 && head.slice(0, -1).every(w => ADJ.test(w)) && alts.slice(1).every(a => !/\s/.test(a) && !ADJ.test(a))) for (let i = 1; i < alts.length; i++) alts[i] = head.slice(0, -1).join(' ') + ' ' + alts[i]; }
     const tests = [];
     for (const a of alts) {
       const words = a.split(/\s+/);
@@ -1485,8 +1489,11 @@ function devotionOf(g, colors) {
 function quantity(g, n, ctx, dflt) {
   // e3e415 (Nimbus Champion: "the number of Warriors your team controls"): no teams at a Commander table, so your team is you (810; read/amount.js)
   if (n && n.kind === 'variable' && /\byour team controls?\b/i.test(String(n.formula || ''))) n = Object.assign({}, n, { formula: String(n.formula).replace(/\byour team controls?\b/gi, 'you control') });
+  // mix13 (The Pride of Hull Clade's granted "draw cards equal to its toughness": the data's formula "equal to its toughness"): the words
+  // after "equal to" are the amount ("its toughness"); not for read/amount.js's probe, whose own readings of these words come first
+  if (n && (n.kind === 'variable' || n.kind === 'x') && !(n.rda && n.rda.what === 'probe') && /^(?:cards |life |damage )?equal to (?=its (?:power|toughness|mana value)$)/i.test(String(n.formula || '').trim())) n = Object.assign({}, n, { formula: String(n.formula).trim().replace(/^(?:cards |life |damage )?equal to /i, '') });
   // b22 (Whiplash, Vengeful Engineer: "the number of Equipment attached to him"): a character card's own pronoun is "it" (read/amount.js)
-  if (n && (n.kind === 'variable' || n.kind === 'x') && /\b(?:him|her|his)\b/i.test(String(n.formula || ''))) n = Object.assign({}, n, { formula: String(n.formula).replace(/\bhis\b/gi, 'its').replace(/\bher (?=power|toughness|mana value|controller|owner)/gi, 'its ').replace(/\b(?:him|her)\b/gi, 'it') });
+  if (n && (n.kind === 'variable' || n.kind === 'x') && /\b(?:him|her|his)\b/i.test(String(n.formula || '')) && !/\b(?:his|her) (?:power|toughness)\b/i.test(String(n.formula || ''))) n = Object.assign({}, n, { formula: String(n.formula).replace(/\bhis\b/gi, 'its').replace(/\bher (?=power|toughness|mana value|controller|owner)/gi, 'its ').replace(/\b(?:him|her)\b/gi, 'it') });
   // e3 (Chaos Harlequin: "Exile the top card of your library", the data's amount the card's words): one card
   if (n && n.kind === 'variable' && /^the top card of (?:your|their|that player'?s|its owner'?s) library$/i.test(String(n.formula || '').trim())) return 1;
   // e3 (Taste of Paradise: "3 life plus an additional 3 life for each additional {1}{G} you paid"): the times the spell's repeatable

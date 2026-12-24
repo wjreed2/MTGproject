@@ -1282,7 +1282,7 @@ function read(n) {
   if (r && r.unread && /\byour team controls?\b/i.test(String(n.formula || ''))) { let r2 = null; try { r2 = readOf(Object.assign({}, n, { formula: String(n.formula).replace(/\byour team controls?\b/gi, 'you control') })); } catch (_) { r2 = null; } if (r2 && !r2.unread) r = r2; }
   // b22 (Whiplash, Vengeful Engineer: "the number of Equipment attached to him"): a character card's own pronoun for itself is the "it"
   // of other cards ("his" / "her power": its)
-  if (r && r.unread && /\b(?:him|her|his)\b/i.test(String(n.formula || ''))) { let r2 = null; try { r2 = readOf(Object.assign({}, n, { formula: String(n.formula).replace(/\bhis\b/gi, 'its').replace(/\bher (?=power|toughness|mana value|controller|owner)/gi, 'its ').replace(/\b(?:him|her)\b/gi, 'it') })); } catch (_) { r2 = null; } if (r2 && !r2.unread) r = r2; }
+  if (r && r.unread && /\b(?:him|her|his)\b/i.test(String(n.formula || '')) && !/\b(?:his|her) (?:power|toughness)\b/i.test(String(n.formula || ''))) { let r2 = null; try { r2 = readOf(Object.assign({}, n, { formula: String(n.formula).replace(/\bhis\b/gi, 'its').replace(/\bher (?=power|toughness|mana value|controller|owner)/gi, 'its ').replace(/\b(?:him|her)\b/gi, 'it') })); } catch (_) { r2 = null; } if (r2 && !r2.unread && r2.what !== 'special') r = r2; }
   // e3 (Maelstrom Muse): "where X is this creature's power as this ability resolves": counted as it resolves anyway (608.2h), so the
   // words before "as this ability resolves" are the amount
   if (r && (r.unread || r.what === 'special') && /\s+as this ability resolves$/i.test(String(n.formula || ''))) {
