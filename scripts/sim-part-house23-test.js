@@ -1,0 +1,92 @@
+#!/usr/bin/env node
+'use strict';
+// House-deck playtest of 23 Dec 2026 (93 four-player games, every house deck in four): the faults the logs showed, each
+// played on the three-seat table of scripts/sim-seat-harness.js with the real cards and the exact outcome the rules give.
+// Every row is a class of cards, shown on the cards that were seen. Card rows + IR: scripts/fixtures/parts/house23-cards.json.
+const path = require('path');
+const { mk } = require('./sim-seat-harness');
+const cards = require(path.join(__dirname, 'fixtures/parts/house23-cards.json')).cards;
+
+let passed = 0, failed = 0;
+const check = (label, ok, detail) => { if (ok) passed++; else { failed++; console.log(`  ✗ ${label}${detail !== undefined ? ' — ' + JSON.stringify(detail) : ''}`); } };
+const row = (label, f) => { try { f(); } catch (e) { check(label + ': ran', false, e.stack.split('\n').slice(0, 3).join(' ')); } };
+const nm = o => o.def.name;
+const T = (decks, o) => mk(Object.assign({ me: [], op: [], op2: [] }, decks), Object.assign({ ai: true, cards }, o || {}));
+const toGy = (H, s) => { const g = H.G(s.split(':')[0]); const o = H.find(s); g.move(o, 'graveyard'); return o; };
+const count = (H, seat, name) => H.G(seat).bf.filter(o => nm(o) === name).length;
+const lifeOf = (H, seat) => H.G(seat).you.life;
+
+console.log('A card type the data filed as a supertype is still a card type (28 cards)');
+row('Summon: Yojimbo is an enchantment', () => {
+  const H = T({ me: ["Historian's Boon", 'Summon: Yojimbo', 'Nyxborn Hydra'] });
+  H.put("me:Historian's Boon"); const s0 = count(H, 'me', 'Soldier');
+  H.cast('me:Summon: Yojimbo', {});
+  const y = H.G('me').bf.find(o => nm(o) === 'Summon: Yojimbo');
+  check('Yojimbo is an enchantment creature', !!y && y.def.types.has('enchantment') && y.def.types.has('creature'), y && [...y.def.types]);
+  check("Historian's Boon makes a Soldier for it", count(H, 'me', 'Soldier') === s0 + 1, [s0, count(H, 'me', 'Soldier')]);
+  const h = H.find('me:Nyxborn Hydra');
+  check('Nyxborn Hydra is an enchantment creature', h.def.types.has('enchantment') && h.def.types.has('creature') && !h.def.supertypes.has('enchantment'), [...h.def.types]);
+});
+
+console.log('Card types among cards in a graveyard are counted as types, not cards');
+row('Ursine Monstrosity, Nethergoyf', () => {
+  const H = T({ me: ['Ursine Monstrosity', 'Nethergoyf', 'Shock', 'Lightning Bolt', 'Gray Ogre', 'Hill Giant'] });
+  for (const c of ['Shock', 'Lightning Bolt', 'Gray Ogre', 'Hill Giant']) toGy(H, 'me:' + c);
+  H.put('me:Nethergoyf');
+  check('Nethergoyf is 2/3 with instants and creatures in the graveyard (four cards)', H.pt('me:Nethergoyf') === '2/3', H.pt('me:Nethergoyf'));
+  H.put('me:Ursine Monstrosity');
+  let pt = '?', types = 0;
+  H.turn('me', { main2: () => { pt = H.pt('me:Ursine Monstrosity'); types = new Set(H.G('me').you.graveyard.flatMap(o => [...o.def.types])).size; } });
+  check('Ursine Monstrosity gets +1/+1 for each card type', pt === (3 + types) + '/' + (3 + types), [pt, types, H.G('me').you.graveyard.length]);
+});
+
+console.log("A graveyard count is of the graveyard the words name: target player's, that player's, all");
+row('Corpse Augur: creature cards in target player\'s graveyard', () => {
+  const H = T({ me: ['Corpse Augur'], op: ['Hill Giant x3'], op2: ['Hill Giant'] });
+  for (let i = 0; i < 3; i++) toGy(H, 'op:Hill Giant');
+  H.put('me:Corpse Augur'); const g = H.G('me'); const h0 = g.you.hand.length, l0 = g.you.life;
+  g.pilot.chooseTargetPlayer = () => ({ opp: g.opps.find(p => p.game === H.G('op')) });
+  g.move(g.bf.find(o => nm(o) === 'Corpse Augur'), 'graveyard'); H.settle();
+  check('draws 3 and loses 3 (the opponent\'s three creature cards, not its own one)', g.you.hand.length - h0 === 3 && l0 - g.you.life === 3, [g.you.hand.length - h0, l0 - g.you.life, H.log(/Augur|draw|life/, 5)]);
+});
+row('The Mouth of Sauron: instants and sorceries in that player\'s graveyard', () => {
+  const H = T({ me: ['The Mouth of Sauron', 'Shock x3'], op: ['Shock', 'Forest x6'], op2: [] });
+  for (let i = 0; i < 3; i++) toGy(H, 'me:Shock'); toGy(H, 'op:Shock');
+  const g = H.G('me'), og = H.G('op');
+  og.you.library.sort((a, b) => (nm(a) === 'Forest' ? 0 : 1) - (nm(b) === 'Forest' ? 0 : 1)); og.you.library.reverse();
+  g.pilot.chooseTargetPlayer = () => ({ opp: g.opps.find(p => p.game === og) });
+  H.cast('me:The Mouth of Sauron', {});
+  const army = g.bf.find(o => (o.def.subLc || []).includes('army'));
+  const want = og.you.graveyard.filter(o => o.def.types.has('instant') || o.def.types.has('sorcery')).length;
+  check('the Army gets one counter for each in the milled player\'s graveyard', !!army && ((army.counters || {})['+1/+1'] || 0) === want && want < 3, [army && army.counters, want, og.you.graveyard.map(nm)]);
+});
+row('Nighthowler, Bonehoard: creature cards in all graveyards', () => {
+  const H = T({ me: ['Nighthowler', 'Bonehoard', 'Hill Giant'], op: ['Hill Giant x2'], op2: ['Gray Ogre'] });
+  toGy(H, 'me:Hill Giant'); toGy(H, 'op:Hill Giant'); toGy(H, 'op:Hill Giant'); toGy(H, 'op2:Gray Ogre');
+  H.put('me:Nighthowler');
+  check('Nighthowler is 4/4 with four creature cards across three graveyards', H.pt('me:Nighthowler') === '4/4', H.pt('me:Nighthowler'));
+  H.put('me:Bonehoard');
+  const germ = H.G('me').bf.find(o => /Germ/.test(nm(o)));
+  check('Bonehoard\'s Germ is 4/4', !!germ && H.G('me').chars(germ).power === 4 && H.G('me').chars(germ).toughness === 4, germ && [H.G('me').chars(germ).power, H.G('me').chars(germ).toughness]);
+});
+
+console.log('"For each … they control" is each player\'s own count');
+row('Stern Judge', () => {
+  const H = T({ me: ['Stern Judge', 'Swamp x2'], op: ['Swamp x4'], op2: [] });
+  H.put('me:Stern Judge'); H.put('me:Swamp'); for (let i = 0; i < 3; i++) H.put('op:Swamp');
+  const g = H.G('me'); g.bf.forEach(o => { o.sick = false; });
+  const l = ['me', 'op', 'op2'].map(s => lifeOf(H, s));
+  H.activate('me:Stern Judge', 0, {});
+  const d = ['me', 'op', 'op2'].map((s, i) => l[i] - lifeOf(H, s));
+  check('I lose 1, the player with three Swamps loses 3, the third player none', d.join() === '1,3,0', d);
+});
+row('Waiting in the Weeds', () => {
+  const H = T({ me: ['Waiting in the Weeds', 'Forest x4'], op: ['Forest x6'], op2: [] });
+  for (let i = 0; i < 3; i++) H.put('op:Forest');
+  H.cast('me:Waiting in the Weeds', {});
+  const mine = H.G('me').bf.filter(o => nm(o) === 'Forest' && !o.tapped).length;
+  check('each player gets a Cat for each of their own untapped Forests', count(H, 'op', 'Cat') === 3 && count(H, 'op2', 'Cat') === 0 && count(H, 'me', 'Cat') === mine, [count(H, 'me', 'Cat'), mine, count(H, 'op', 'Cat'), count(H, 'op2', 'Cat')]);
+});
+
+console.log(`${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

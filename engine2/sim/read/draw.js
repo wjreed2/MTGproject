@@ -395,6 +395,10 @@ function read(e, a, def, where, cl, bw, effs) {
   // is the Aura's controller, not whoever activates it (effects.js: ctx.granter's controller)
   { const nm = String((def && def.name) || '').toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     if (nm && /^this (?:aura|equipment)'s controller draws\b/.test(lc(text).trim()) && new RegExp('(?:^|: )' + nm + "'s controller sacrifices it,? (?:and|then) draws\\b").test(lc(at))) w = { who: 'granter_ctl' }; }
+  // house playtest 23 Dec (Corpse Augur: "you draw X cards and you lose X life, where X is the number of creature cards in target
+  // player's graveyard"): the subject is "you"; the data's target player is named only in the amount, so it is the amount's
+  // (read/gy_whose.js, effects.js handCountKey), not the one who draws (before: that player drew)
+  if (/^target_/.test(dataWho || '') && /\byou\s*$/.test(lc(pre).trim()) && !/\btarget (?:player|opponent)\b/.test(lc(pre)) && /\b(?:where x is|equal to|for each)\b[^.]*\btarget (?:player|opponent)'s (?:graveyard|hand|library)\b/.test(lc(at))) w = { who: 'you' };
   if (w === undefined) { rd.unread = 'who draws: ' + (pre + ' ' + words).trim().slice(0, 100); return rd; }
   rd.who = (w && w.who) || (dataWho === 'any' ? 'you' : dataWho);
   for (const k of ['whoDid', 'also', 'count', 'of', 'fewest', 'upToOne', 'other', 'distinct']) if (w && w[k] != null) rd[k] = w[k];

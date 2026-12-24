@@ -2350,6 +2350,18 @@ function quantity0(g, n, ctx, dflt) {
       if (dk && ctx && ctx.discarded) { const RDI = require('./read/discard'), f = dk[1] ? RDI.cardKind(dk[1].toLowerCase()) : null; if (!dk[1] || f) return ctx.discarded.filter(o => !f || RDI.fits(o, f)).length; } }
     if (/^(?:each )?opponent who can'?t discard a card$/i.test(of.text || '')) return ctx && ctx.couldntDiscardWho ? ctx.couldntDiscardWho.filter(h => h !== g).length : (ctx && ctx.couldntDiscard) || 0;   // Cruel Grimnarch
     { const cm = /^([a-z+/0-9-]+) counters? on (?:this|it) ?([a-z]*)$/i.exec(String(of.text || '').trim()); if (cm && ctx && ctx.src) { const on = ctx.staticSrc && cm[2] && !/creature/i.test(cm[2]) ? ctx.staticSrc : ctx.src; return ((on.counters || {})[cm[1].toLowerCase()]) || 0; } }
+    // read/gy_whose.js (n.gyOf): the graveyard(s) the words name, not the controller's own: every player's ("in all
+    // graveyards"), the opponents', or the targeted / named player's ("in target player's graveyard", "in that player's
+    // graveyard": the player this step targets, else the one an earlier step of the ability did; none: nothing counted)
+    if (of.zone === 'graveyard' && n.gyOf) {
+      const fits = o => (!of.types || !of.types.length || of.types.some(t => o.def.types.has(String(t).toLowerCase()))) && (!of.sub || !of.sub.length || of.sub.some(s => (o.def.subLc || []).includes(String(s).toLowerCase())));
+      let hs;
+      if (n.gyOf === 'all') hs = g.table ? g.table.games : [g];
+      else if (n.gyOf === 'opps') hs = g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : [];
+      else { let p = ctx && ctx.tpPick && ctx.tpPick.has(n) ? ctx.tpPick.get(n) : ctx && ctx.tpNow; if (!p && ctx && ctx.tpPick) for (const v of ctx.tpPick.values()) if (v && (v.self || v.opp)) p = v;
+        const h = p ? (p.self ? g : p.opp && p.opp.game) : null; hs = h ? [h] : []; }
+      return hs.reduce((k, h) => k + h.you.graveyard.filter(fits).length, 0);
+    }
     // c5c34c (Death's Approach): "creature cards in its controller's graveyard": the enchanted creature's controller's graveyard
     if (of.zone === 'graveyard' && /^(?:([a-z]+) )?cards? in its controller'?s graveyard$/i.test(String(of.text || '').trim())) { const s0 = (ctx && (ctx.staticSrc || ctx.src)) || null, host = s0 && s0.attachedTo, h = host ? (host.home || g) : (s0 && s0.home) || g;
       return h.you.graveyard.filter(o => !of.types || !of.types.length || of.types.some(t => o.def.types.has(String(t).toLowerCase()))).length; }
@@ -2425,13 +2437,13 @@ function quantity0(g, n, ctx, dflt) {
   // Moraug: "+1/+0 for each time it has attacked this turn" — the creature being pumped.
   if (/for each time it has attacked this turn$/.test(f.trim())) { const o = (ctx && ctx.obj) || null; return o ? (o.attackedKey === g.turnKey ? o.attacksTurn || 0 : 0) : 0; }
   // Tarmogoyf, Nighthawk Scavenger: the card types among the cards in every / each opponent's graveyard
-  { const tm = /card types among cards in (all|your opponents'?) graveyards/.exec(f); if (tm) { const gs = (g.table ? g.table.games : [g]).filter(h => tm[1] === 'all' || h !== g); return new Set(gs.flatMap(h => h.you.graveyard).flatMap(o => [...o.def.types])).size; } }
+  { const tm = /card types? among cards in (all|your opponents'?) graveyards/.exec(f); if (tm) { const gs = (g.table ? g.table.games : [g]).filter(h => tm[1] === 'all' || h !== g); return new Set(gs.flatMap(h => h.you.graveyard).flatMap(o => [...o.def.types])).size; } }
   // trip3 (Command Chair): "X is the greatest mana value among commanders you control": commanders on the battlefield under your
   // control (none: 0)
   if (/^(?:x,? where x is )?the greatest mana value among commanders you control$/.test(f.trim().replace(/\.$/, ''))) { const h = (src && src.home) || g; return Math.max(0, ...h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && o.isCommander && (o.home || h) === h).map(o => o.def.mv || 0)); }
   // "the greatest mana value among your commanders" (Cactus Preserve, Majestic Genesis): the commanders you own, wherever they are
   if (/^(?:x, where x is )?the greatest mana value among your commanders$/.test(f.trim().replace(/\.$/, ''))) { const h = (src && src.home) || g; return Math.max(0, ...[h.commander, h.commander2].filter(Boolean).map(o => { const d = o.frontDef || (o.shape ? o.shape.def0 : o.def); return d.mv || 0; })); }
-  if (/card types among cards in your graveyard/.test(f)) return new Set(g.you.graveyard.flatMap(o => [...o.def.types])).size;
+  if (/card types? among cards in your graveyard/.test(f)) return new Set(g.you.graveyard.flatMap(o => [...o.def.types])).size;   // ("for each card type among …": Ursine Monstrosity, singular)
   // RF3 (Wick's Patrol, Kraven's Last Hunt, Carrion Grub): "the greatest mana value / power among [creature] cards in your
   // graveyard" is the largest value, not the number of cards (the line below); 0 with none
   { const gm = /^(?:x, where x is )?(?:equal to )?(?:the )?greatest (mana value|power|toughness) among (?:(creature|artifact|land|instant|sorcery|enchantment|permanent) )?cards in your graveyard$/.exec(f.trim().replace(/\.$/, ''));

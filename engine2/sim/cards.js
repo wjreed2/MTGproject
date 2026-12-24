@@ -636,8 +636,23 @@ function delayedGrant(a) {
 }
 const BACK_INDICATOR = { 'Avacyn, the Purifier': ['R'], 'Ajani, Nacatl Avenger': ['R', 'W'], 'Seafaring Werewolf': ['G', 'U'], 'Moonrage Brute': ['R'],
   'Ephara, Ever-Sheltering': ['W', 'U'], 'Insidious Mist': ['U'], 'Incited Rabble': ['R'], 'Unholy Fiend': ['B'], 'Homicidal Brute': ['R'] };   // c5c34c (Archangel Avacyn, Suspicious Stowaway, Brutal Cathar, Invasion of Theros, Elusive Tormentor, Town Gossipmonger, Cloistered Youth, Civilized Scholar): see buildDef
+// A card type the card data filed among the supertypes ("Enchantment" on an enchantment creature, "Kindred" on a kindred
+// spell: 28 catalogue cards, Summon: Yojimbo, Nyxborn Hydra, Bitterblossom) is a card type all the same: without it the
+// permanent is no enchantment for Historian's Boon, constellation or Sythis. Moved to the card types once, as the
+// definition is built, so every reader of face.types sees it.
+function cardTypesFromSupertypes(ir) {
+  for (const f of (ir && ir.faces) || []) {
+    const t = f && f.types; if (!t || !Array.isArray(t.super)) continue;
+    const moved = t.super.filter(x => CARD_TYPES.includes(lc(x)));
+    if (!moved.length) continue;
+    const have = new Set((t.card || []).map(lc));
+    t.card = moved.filter(x => !have.has(lc(x))).concat(t.card || []);
+    t.super = t.super.filter(x => !CARD_TYPES.includes(lc(x)));
+  }
+}
 function buildDef(entry) {
   const ir = entry.ir || null, row = entry.row || {};
+  cardTypesFromSupertypes(ir);
   const face = ir && ir.faces && ir.faces[0];
   const def = {
     name: entry.name, oracleId: row.oracle_id || null, qty: entry.qty || 1, ir, noIR: !face, isToken: false, layout: (ir && ir.layout) || row.layout || 'normal',
@@ -918,6 +933,7 @@ function buildDef(entry) {
   require('./read/keyword').manifestDreadEffects(def);   // P47: "Manifest dread." as the keyword's own effect (the data's spelled-out or missing steps)
   require('./read/keyword').soulbondStatics(def);   // K5: the soulbond pair's statics get the pair as their subject (before the readers)
   require('./read/keyword').actions(def);      // K3: bolster / support written onto their put_counter from the printed sentence (before the effect readers)
+  require('./read/gy_whose').parse(def);        // house playtest 23 Dec: whose graveyard a graveyard count means (n.gyOf)
   require('./read/filter').parse(def);          // P34: every target filter's free-text qualifiers, read once (f.rdq)
   require('./read/vote').parse(def);            // T344: "For each player who chose <opt>" branches of a choice round (e.rd chose_each)
   require('./read/branch').parse(def);          // P7: every condition's words, read once (cond.rd); a branch's "those creatures" (before the readers of its effects)

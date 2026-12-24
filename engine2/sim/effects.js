@@ -1464,6 +1464,9 @@ function tokenSize(g, e, rd, ctx, n, exiled) {
 const asCastTargets = e => /\bup to x target\b[^.]*\bwhere x is the number of [a-z ,-]+? target (?:player|opponent) controls as you cast this spell\.?$/i.test(String(e && e.text || '').trim());
 function handCountKey(e) {
   const n = e && e.n, of = n && n.kind === 'count' && n.of;
+  // read/gy_whose.js: "the number of creature cards in target player's graveyard" in an ability no step of which targets a
+  // player: that player is a target of the amount's own (115.1), chosen as it goes on the stack
+  if (of && n.gyTarget) { if (!n.target) Object.defineProperty(n, 'target', { value: { who: n.gyTarget }, enumerable: false }); return n; }
   // T6: "draw cards equal to the damage dealt to target opponent this turn" (Knollspine Dragon): that opponent is a target too
   if (of && /^target opponent, damage dealt this turn$/i.test(String(of.text || '').trim())) { if (!n.target) Object.defineProperty(n, 'target', { value: { who: 'target_opponent' }, enumerable: false }); return n; }
   // T22: "the number of creatures target player controls" (Will of the Mardu): that player is a target of its own (T310: also
@@ -7564,10 +7567,15 @@ const OPS = {
     { const nx = rd.n || e.n; if (n == null && nx && nx.kind === 'x' && !nx.formula && !rd.tpStrive && !rd.tpAmount) n = 0; }   // X when it was not cast: 0 (107.3m; T326: Farmer Cotton returned by Teshar)
     if (rd.perOpp && n != null) n *= g.livingOpps().length;              // one for each opponent (Adeline)
     if (n == null && rd.die) n = 1 + Math.floor(g.rng() * rd.die);      // "equal to the result" with no roll before it: roll it
+    // house playtest 23 Dec (Waiting in the Weeds: "Each player creates a 1/1 … Cat … for each untapped Forest they control"): a
+    // number that is each player's own (read/amount.js perPlayer) is counted for the player making the tokens, not once for
+    // the spell's controller (before: nobody got a token unless the controller's own count was positive, and then all got that)
+    const ppAmt = sd !== 'you' && !rd.tpStrive && !rd.tpAmount && !rd.pt && (() => { const nx = rd.n || e.n; if (!nx || typeof nx !== 'object') return false; try { const r = require('./read/amount').read(nx); return !!(r && r.perPlayer && !r.unread); } catch (_) { return false; } })();
+    const ppN = who => F.quantity(g, rd.n || e.n, Object.assign(Object.create(ctx), { tpNow: who }), 0);
     if (sd !== 'you') {
       // "Each player creates…" / "each opponent / target opponent creates…": the other players get theirs on their own
       // battlefields, under their own replacement effects (their doublers, 616.1).
-      if (!g.table || ((n == null || !Number.isFinite(n) || n <= 0) && !rd.pt)) return false;
+      if (!g.table || (!ppAmt && (n == null || !Number.isFinite(n) || n <= 0) && !rd.pt)) return false;
       const td = tokenDef(tok);
       for (const p of oppsFor(g, sd)) {
         const h = p.game; if (!h || h.eliminated) continue;
@@ -7575,7 +7583,7 @@ const OPS = {
         if (rd.eachMay) { const yes = h.pilot && h.pilot.chooseMay ? !!h.pilot.chooseMay(h, ctx, rd.eachMay) : true; (ctx.madeBy = ctx.madeBy || new Map()).set(h, yes); if (!yes) { g.note(`    ${h.name} declines to ${rd.eachMay}`); continue; } }   // e2 (Wernog): each opponent's choice
         // T47 (Inscription of Insight: "target player creates an X/X … token, where X is the number of cards in their hand"): the
         // X/X is sized for that player (ctx.tpNow), one token unless a number is written; it used to make X tokens of 0/0
-        let d2 = td, n2 = n;
+        let d2 = td, n2 = ppAmt ? ppN({ opp: p }) : n;
         if (rd.pt) { const sz = tokenSize(g, e, rd, Object.assign(Object.create(ctx), { tpNow: { opp: p } }), n, null); if (sz.skip) return skip(g, ctx, sz.skip); d2 = Object.assign(Object.create(td), { basePower: sz.X, baseToughness: sz.X, hasPT: true }); n2 = sz.n; }
         if (n2 == null || !Number.isFinite(n2) || n2 <= 0) continue;
         const made = makeTokens(h, d2, n2, rd, ctx, n2);
@@ -7583,6 +7591,7 @@ const OPS = {
       }
       if (sd !== 'all') return true;
       if (rd.holdTypes && !holdsType(g, rd.holdTypes)) return true;
+      if (ppAmt) { n = ppN({ self: true }); if (n != null && n <= 0) return true; }
     }
     let def = rd.everyBasic ? tokenDef({ name: rd.everyBasic.name, types: 'Land — Plains Island Swamp Mountain Forest', colors: [] }) : tokenDef(tok);
     if (rd.pt) {

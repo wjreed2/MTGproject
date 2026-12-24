@@ -785,6 +785,13 @@ function readOf(n) {
     if (String(of.zone || '').toLowerCase() === 'hand' && !(of.types || []).length && /^(?:(?:each )?cards? in )?target (?:opponent|player)'s hand$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'tpHand', zone: 'hand', words: of.text };
     // c5c34c (Descendant of Masumaro): "for each card in your hand" filed as a count of hand cards with those words: your hand's size
     if (String(of.zone || '').toLowerCase() === 'hand' && of.controller === 'you' && !(of.types || []).length && /^(?:each )?cards? in your hand$/i.test(String(of.text || '').trim())) return { what: 'count', count: 'pp', zone: 'hand', who: 'you', cardType: null, words: of.text, t22: true };
+    // house playtest 23 Dec (Stern Judge "1 life for each Swamp they control", Waiting in the Weeds "for each untapped Forest they
+    // control"): a count whose words end "they control" / "that player controls" is each player's own, as the same words
+    // filed as a formula are (ppFamily: count 'pp', perPlayer); before, it counted the controller's permanents for everyone
+    if ((!of.zone || of.zone === 'battlefield') && (!of.controller || of.controller === 'you') && /^(?:each )?[a-z][a-z ,'-]*? (?:they control|that player controls)$/i.test(String(of.text || '').trim())) {
+      const pv = read({ kind: 'variable', formula: 'for each ' + String(of.text).trim().replace(/^each /i, '') });
+      if (pv && pv.what === 'count' && pv.count === 'pp' && pv.perPlayer && !pv.unread) return Object.assign({}, pv, { words: of.text, t22: true });
+    }
     const RF = require('./filter'), q = of.text ? RF.read(of) : null;
     const out = { what: 'count', count: of.zone && of.zone !== 'battlefield' ? 'cards' : 'permanents', zone: of.zone || 'battlefield', whose: of.controller || (of.all ? 'each' : 'you'), words: of.text || (of.types || []).join(' ') };
     if (q && q.unread) out.unread = of.text;
