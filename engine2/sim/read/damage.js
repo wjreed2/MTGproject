@@ -981,6 +981,12 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
 
   // "…If the creature you control has trample, excess damage is dealt to that creature's controller instead"
   if (rd.to === 'aim' && rd.aim && rd.aim.creature && !rd.aim.player && /\bdeals damage equal to [^.]* to target creature\. if excess damage would be dealt to that creature this way, instead that damage is dealt to that creature'?s controller\b/.test(at)) rd.excess = 'controller';   // c5 (Megatron)
+  // twin a5 (Grisly Sigil: "Choose target creature or planeswalker. If it was dealt noncombat damage this turn, ~ deals 3 damage to it
+  // …. Otherwise, ~ deals 1 damage to it …", each branch's damage filed with the target): "it" is that chosen target, not an event's
+  if (rd.to === 'it' && rd.it === 'evt' && (!a || a.kind !== 'triggered') && e.target && e.target.n_targets && /^choose target [a-z ]+?\. /.test(lc((a && a.text) || ''))) {
+    const kinds = aimKindsOf('target ' + /^choose target ([a-z ]+?)\. /.exec(lc(a.text))[1]);
+    if (kinds) { rd.to = 'aim'; delete rd.it; rd.aim = { player: null, creature: !!kinds.creature, planeswalker: !!kinds.planeswalker, battle: !!kinds.battle, n: 1, min: 1 }; }
+  }
   if (/\bexcess damage is dealt to (?:that creature'?s|its) controller instead\b/.test(bw)) { rd.excess = 'controller'; if (/\bif the creature you control has trample\b/.test(bw)) rd.excessIf = 'trample'; }
   if (rd.from === 'aim_own' && rd.fromAim && o.controller === 'you' && rd.to === 'aim' && !rd.aim) delete rd.fromAim.filter;
   // t326 (Lightmine Field): "Whenever one or more creatures attack, ~ deals damage to each of those creatures …": the attacking creatures

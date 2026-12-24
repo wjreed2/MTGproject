@@ -203,6 +203,8 @@ const rdOf = (e, words) => { kindOf(e, words); return (e && e.rd && e.rd.colours
 function oneColour(e, words) { return !!rdOf(e, words).oneColour; }
 /** The unit an "any colour" effect makes ('WUBRG'), or null for every other kind. */
 function anyUnit(e, words) { return kindOf(e, words) === 'any' ? ANY : null; }
+/** twin (Open the Omenpaths): "Add two mana of any one color and two mana of any other color": how many of the other colour (0: none). */
+function andOther(e) { const m = /^(?:one|two|three|four) mana of any one color and (one|two|three|four) mana of any other color\.?$/.exec(lc(e && e.mana).trim()); return m ? { one: 1, two: 2, three: 3, four: 4 }[m[1]] : 0; }
 /** The amount to make when the data gives none: the number the words spell, else 1. */
 function count(e, words) { return rdOf(e, words).n || 1; }
 
@@ -441,8 +443,12 @@ function bonus(def, a) {
   // mana of any type that land produced. Then that land deals 1 damage to that player."): only while its source is tapped (srcTapped),
   // and the land's damage to the player who tapped it (pain: Game#manaBonusFor, the tap's pain)
   const srcTapped = /^if (?:this creature|~) is tapped$/.test(lc((a.trigger.condition && a.trigger.condition.text) || '').trim().replace(/[.,]$/, ''));
-  let pain = 0;
-  const effs = (a.effects || []).filter(x => { if (x && x.op === 'damage' && x.n && x.n.kind === 'fixed' && /^then that land deals \d+ damage to that player\.?$/i.test(String(x.text || '').trim())) { pain = +x.n.value; return false; } return true; });
+  let pain = 0, painSelf = false;
+  // twin / online mix23 (Overabundance: "… that player adds one mana of any type that land produced, and this enchantment deals 1 damage
+  // to the player."): the same pain, dealt by this permanent itself (painSelf: Game#manaBonusFor painSrc)
+  const selfPain = /, and (?:this (?:enchantment|artifact|creature)|~) deals (\d+) damage to (?:the|that) player\.?$/i.exec(t.trim());
+  const effs = (a.effects || []).filter(x => { if (x && x.op === 'damage' && x.n && x.n.kind === 'fixed' && /^then that land deals \d+ damage to that player\.?$/i.test(String(x.text || '').trim())) { pain = +x.n.value; return false; }
+    if (x && x.op === 'damage' && x.n && x.n.kind === 'fixed' && !x.text && selfPain && +selfPain[1] === +x.n.value) { pain = +x.n.value; painSelf = true; return false; } return true; });
   // Vorinclex's other half: "that land doesn't untap during its controller's next untap step".
   if (effs.length && effs.every(e => e.op !== 'add_mana') && /doesn'?t untap during its controller'?s next untap step/i.test(t)) { sp.freeze = true; return sp; }
   const e = effs.length === 1 && effs[0].op === 'add_mana' ? effs[0] : null;
@@ -466,6 +472,7 @@ function bonus(def, a) {
   if (sp.attached) sp.whose = 'any';
   if (srcTapped) sp.srcTapped = true;
   if (pain) sp.pain = pain;
+  if (painSelf) sp.painSelf = true;
   return sp;
 }
 /** "If you tap a permanent for mana, it produces twice / three times as much of that mana instead": the factor (1 = none). */
@@ -714,4 +721,4 @@ function parse(def) {
   }
 }
 
-module.exports = { FREEZE_SELF, bonusHead, ANY, COL, read, colours, kindOf, anyUnit, oneColour, count, units, produced, perRep, anyish, spend, isSpendOnly, spendSentence, persists, bonus, mult, multBasic, isMultLine, isLandSameLine, addsMana, ability, parse, revealHand, revealHandCards, notesMana, painDamage };
+module.exports = { andOther, FREEZE_SELF, bonusHead, ANY, COL, read, colours, kindOf, anyUnit, oneColour, count, units, produced, perRep, anyish, spend, isSpendOnly, spendSentence, persists, bonus, mult, multBasic, isMultLine, isLandSameLine, addsMana, ability, parse, revealHand, revealHandCards, notesMana, painDamage };

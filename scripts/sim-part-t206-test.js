@@ -112,6 +112,39 @@ console.log('1b. an eliminated opponent is never offered as the target');
   check('asked with seats 1 and 3 only', asked.length >= 1 && asked.every(k => k === 'player:1,player:3'), asked);
 }
 
+console.log('2a. END TURN in the first main phase ends the turn: the second main phase is not asked (24 Dec)');
+{
+  // The tabletop sends two things for END TURN: the answer to the open question (pass until end of turn) and a settings
+  // event. They arrive in either order; with the settings event second it used to hand the second main phase back.
+  const run = (late, main) => {
+    const asked = []; let queued = null;
+    const A = scripted({ turn(ctx) {
+      if (ctx.kind !== 'turn' || ctx.round !== 1) return null;
+      asked.push(ctx.phase);
+      if (ctx.phase !== 'main1') return null;
+      if (late) queued = [{ type: 'settings', passUntil: 'end_of_turn', ...(main ? { main: true } : {}) }];
+      return { type: 'pass', until: 'end_of_turn' };
+    } });
+    A.poll = () => { const q = queued; queued = null; return q || []; };
+    playDirect({ human: deckOf(['bear'], 'Forest'), opponents: [deckOf(['bear'], 'Forest'), deckOf(['bear'], 'Forest'), deckOf(['bear'], 'Forest')], seed: 11, humanSeat: 0, maxTurns: 1 }, A);
+    return asked;
+  };
+  check('the answer alone: main 1 asked, main 2 not', run(false, false).join() === 'main1', run(false, false));
+  check('the settings event after the answer (as the tabletop sends it): main 2 still not asked', run(true, true).join() === 'main1', run(true, true));
+  check('an older table\'s settings event (no `main`) after the answer: main 2 still not asked', run(true, false).join() === 'main1', run(true, false));
+  // END TURN pressed while nothing is asked, early in the person's own turn: neither main phase is asked
+  const idle = main => {
+    const asked = []; let T = null, sent = false;
+    const A = scripted({ turn(ctx) { if (ctx.kind === 'turn' && ctx.round === 1) asked.push(ctx.phase); return null; } });
+    A.poll = () => { if (sent || !T || !T.active || T.active.seat !== 0) return []; sent = true; return [{ type: 'settings', passUntil: 'end_of_turn', ...(main ? { main: true } : {}) }]; };
+    playDirect({ human: deckOf(['bear'], 'Forest'), opponents: [deckOf(['bear'], 'Forest'), deckOf(['bear'], 'Forest'), deckOf(['bear'], 'Forest')], seed: 11, humanSeat: 0, maxTurns: 1, onTable: t => { T = t; } }, A);
+    return { asked, sent };
+  };
+  const yes = idle(true), no = idle(false);
+  check('END TURN before the main phase (`main`): no main phase asked', yes.sent && yes.asked.length === 0, yes);
+  check('pass-until-end-of-turn without `main` (from a window): the main phases are still theirs', no.sent && no.asked.join() === 'main1,main2', no);
+}
+
 console.log('2. Pass turn: a priority question reached after Pass turn was pressed is passed until end of turn');
 {
   const { TabletopAdapter } = require('../lib/playtest/tabletop-adapter');

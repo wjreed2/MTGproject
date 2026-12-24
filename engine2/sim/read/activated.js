@@ -570,6 +570,14 @@ function readWith(a, line, selfName) {
       if (bad.length) { const whole = costPart(o, selfName); if (whole) { rd.parts = [whole]; bad.length = 0; } }
     }
   }
+  // twin (Trade Routes: "{1}, Discard a land card: Draw a card."): the data holds discard: 1 and no words for the card's kind: the
+  // kind is the printed cost's (the words before the colon), read as the same discard_kind part
+  if (typeof c.discard === 'number' && c.discard > 0 && !other && !rd.parts.some(x => /^discard_/.test(x.k))) {
+    const ln = String(line || a.text || ''), at = ln.indexOf(':');
+    const dm = at > 0 && /(?:^|, )(discard (?:an?|one|two|three) (?:non)?[a-z]+(?: or [a-z]+)? cards?)(?=,|$)/i.exec(ln.slice(0, at).trim());
+    const r = dm ? costPart(dm[1].toLowerCase(), selfName) : null;
+    if (r && r.k === 'discard_kind' && r.words.length && r.n === c.discard) rd.parts.push(r);
+  }
   if (c.untap_symbol) rd.parts.push({ k: 'untap_self' });
   // Where the ability works from (cards.js files it there): the hand ("Discard this card", cycling, channel), the graveyard
   // ("Exile this card from your graveyard", "Return this card from your graveyard …"), the command zone (Derevi: an effect

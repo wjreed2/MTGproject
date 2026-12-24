@@ -742,6 +742,9 @@ function read(e, a, def, where, ptext, prev) {
   // T326 (Nils, Discipline Enforcer): "for each player, put a +1/+1 counter on up to one target creature that player controls": one
   // target among each player's creatures, each its own choice, yours too (115.1; effects.js put_counter 'per_player_target')
   if (who === 'each_player' && obj && e.target.up_to && /^for each player, up to one target creature that player controls$/.test(lc(obj.text || '')) && /(?:^|, )for each player, put an? [^ ]+ counter on up to one target creature that player controls\.?$/.test(lc(at).trim())) { rd.form = 'per_player_target'; rd.upTo = true; rd.ownQual = true; rd.n = 1; return rd; }
+  // twin (Hapatra, the Desert Fang): "for each opponent, put X -1/-1 counters on up to one target creature that player controls, where X
+  // is …": one target among each opponent's creatures (the same form, rd.oppsOnly; the amount is the data's)
+  if (who === 'each_opponent' && obj && e.target.up_to && /^for each opponent, up to one target creature that player controls$/.test(lc(obj.text || '')) && /(?:^|, )for each opponent, put (?:an?|x|\w+) [^ ]+ counters? on up to one target creature that player controls(?:, where x is [^.]+)?\.?$/.test(lc(at).trim())) { rd.form = 'per_player_target'; rd.oppsOnly = true; rd.upTo = true; rd.ownQual = true; rd.n = 1; return rd; }
   // e3 (Turf War): "for each player, put a contested counter on target land that player controls": one target land of each player's,
   // yours too (the same form, rd.land)
   if (who === 'each_player' && /^for each player, put an? [a-z+\/0-9-]+ counter on target land that player controls$/.test(t)) { rd.form = 'per_player_target'; rd.land = true; rd.ownQual = true; rd.n = 1; return rd; }

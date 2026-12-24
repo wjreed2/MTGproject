@@ -291,7 +291,9 @@ function makeDriver(c, port, hs) {
           if (ev.ownStack !== undefined) c.ownStack = !!ev.ownStack;
           if (ev.autoPass !== undefined) c.autoPass = !!ev.autoPass;
           if (ev.respond === 'able' || ev.respond === 'stops') c.respond = ev.respond;
-          if (ev.passUntil === 'end_of_turn') { D.passUntil = D.turnId(); D.passMain = false; }
+          // `main`: the person passed the turn itself (END TURN), so their own main phases go by too. A turn already
+          // passed that way stays so: this event and the answer to the open question arrive in either order.
+          if (ev.passUntil === 'end_of_turn') { const all = D.passing() && D.passMain; D.passUntil = D.turnId(); D.passMain = all || !!ev.main; }
           if (ev.passUntil === null) D.passUntil = null;
           return true;
         case 'concede': D.concede(); return true;
@@ -303,6 +305,7 @@ function makeDriver(c, port, hs) {
     /** A main phase: the person's intents until they pass (to combat from main 1, to the end step from main 2) or attack. */
     mainPhase(g) {
       const T = D.T;
+      D.drainEscapes();                                                  // (an END TURN still on its way in is read before the phase asks anything)
       if (D.passing() && D.passMain && !D.queue.length) return;          // "pass until end of turn" from a main phase covers the second one too
       for (let guard = 0; guard < 1000 && !g.over && !T.over && !g.eliminated; guard++) {
         const legal = L.legalActions(g);
@@ -1035,7 +1038,7 @@ function makeDriver(c, port, hs) {
         const ans = D.ask(D.priorityPrompt(g, v, window, legal));
         const ev = D.normalizeAnswer(ans);
         if (!ev || ev.type === 'pass') {
-          if (ev && (ev.until === 'end_of_turn' || ev.rest)) { D.passUntil = D.turnId(); D.passMain = false; }   // from a window: their own main phases are still theirs
+          if (ev && (ev.until === 'end_of_turn' || ev.rest)) { const all = D.passing() && D.passMain; D.passUntil = D.turnId(); D.passMain = all; }   // from a window: their own main phases are still theirs (unless they ended the turn itself)
           if (window.sig) D.passedTrig.set(window.sig, D.turnId());
           return null;
         }

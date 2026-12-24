@@ -307,8 +307,9 @@ function classify(e, rd, w0, at, def, a) {
   { const bm = /\btarget (opponent|player) reveals their hand\. you may choose (an?|one) ([a-z -]+?) card from it\. if you do, they discard it\b/.exec(at);
     if (bm && /^(?:if you do, )?they discard it$/.test(w)) { const cf = cardKind(bm[3].trim()); if (cf != null) return set('n', { who: 'target_' + bm[1], n: 1, caster: true, cf: Object.keys(cf).length ? cf : null, may: false }); } }
   // ---- the caster looks at / sees the hand and chooses ("You choose a nonland card from it. That player discards that card.")
+  // (twin a5, Stinging Vitriol: "… They discard that card.")
   { const MV = '(?: with mana value (\\d+|x) or (less|greater))?';
-    const cmre = new RegExp('^(?:you )?(may )?choose (up to )?(an|a|one|two|three|\\d+|x) ?([a-z ,-]*?) ?cards?' + MV + ' from (?:it|their hand)' + MV + '(?: for each [^.]+)?(?:\\.|,)? (?:if you do, |and |then )?(?:that|the) player discards (?:that card|those cards|it|them)$|^(?:you )?(may )?choose (up to )?(an|a|one|two|three|\\d+|x) ?([a-z ,-]*?) ?cards?' + MV + ' from (?:it|their hand)' + MV + '(?:,? and they discard that card)?$');
+    const cmre = new RegExp('^(?:you )?(may )?choose (up to )?(an|a|one|two|three|\\d+|x) ?([a-z ,-]*?) ?cards?' + MV + ' from (?:it|their hand)' + MV + '(?: for each [^.]+)?(?:\\.|,)? (?:if you do, |and |then )?(?:(?:that|the) player discards|they discard) (?:that card|those cards|it|them)$|^(?:you )?(may )?choose (up to )?(an|a|one|two|three|\\d+|x) ?([a-z ,-]*?) ?cards?' + MV + ' from (?:it|their hand)' + MV + '(?:,? and they discard that card)?$');
     let cm = cmre.exec(w);
     if (cm && cm[10]) cm = [cm[0], cm[10], cm[11], cm[12], cm[13], cm[14], cm[15], cm[16], cm[17]];
     if (cm) { const mvN = cm[5] || cm[7], mvW = cm[6] || cm[8]; cm = [cm[0], cm[1], cm[2], cm[3], cm[4], mvN, mvW]; }

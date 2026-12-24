@@ -366,6 +366,7 @@ function family(s) {
   if (/^the greatest power among creature cards exiled this way$/.test(s)) return { what: 'wayAmt', k: 'exiledMaxPow' };   // T198 (filter.js)
   if (/^for each card of the chosen colou?r exiled this way$/.test(s)) return { what: 'wayAmt', k: 'exiledChosen' };
   if (/^the total mana value of permanents destroyed this way$/.test(s)) return { what: 'wayAmt', k: 'destroyedMv' };
+  if (/^the number of players who controlled a permanent destroyed this way$/.test(s)) return { what: 'wayAmt', k: 'destroyedCtls' };   // twin (Shai-Hulud)
   if (/^for each (?:spell and ability|spell) countered this way$/.test(s)) return { what: 'wayAmt', k: 'counteredN' };   // (c5 Swift Silence: "for each spell countered this way")
   // T255: "for each creature it devoured" (702.82b: the permanents sacrificed for its devour; Game#_entered obj.devoured, Skullmulcher)
   if ((m = /^for each (creature|artifact|permanent)s? (?:it|this creature|~) devoured$/.exec(s))) return { what: 'count', count: 'devoured', kind: m[1] };

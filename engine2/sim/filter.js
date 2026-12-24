@@ -49,6 +49,10 @@ function interpretText(text) {
   let rest = key;
   const preds = [];
   const eat = (re, fn) => { if (re.test(rest)) { rest = rest.replace(re, ' '); if (fn) preds.push(fn); return true; } return false; };
+  // twin (Padishah Emperor Shaddam IV: "target creature with the greatest power among creatures your opponents control"): the
+  // greatest (or tied for it) among the creatures of the source's controller's opponents
+  eat(/^with the greatest power among creatures (?:your opponents|an opponent) controls?$/g, (g, o, src) => { const h = o.home || g, me = (src && src.home) || g; if (h === me || !h.isCreature(o)) return false; const p = h.chars(o).power;
+    return (h.table ? h.table.games.filter(x => !x.eliminated && x !== me) : [h]).every(x => x.bf.filter(y => (y.home || x) === x && x.isCreature(y)).every(y => x.chars(y).power <= p)); });
   // b56 (The Muckslinger Gang: "Creature spells you control and creature cards you own in any zone other than the battlefield or the
   // stack get +3/+3"): never a permanent (the battlefield's are its other line's)
   eat(/^creature spells you control and creature cards you own in any zone other than the battlefield or the stack$/g, (g, o) => o.zone !== 'battlefield');
@@ -176,6 +180,7 @@ function interpretText(text) {
     // "that dealt damage to you this turn" (Spear of Heliod, Retaliate, Giltspire Avenger): any damage, to the source's
     // controller, this turn (Game#noteDealt keeps o.dmgTo; combat damage too, 120.1)
     eat(/\btapped this turn to pay for (?:its|this creature's) abilities\b/g, (g, o, src) => !!(src && src.tapPaid && src.tapPaid.key === turnOf(src.home || g) && src.tapPaid.objs.includes(o)));   // trip3 (Vodalian War Machine: Game#activate obj.tapPaid)
+    eat(/\bthat dealt combat damage to a player this turn\b/g, (g, o) => o.cmbPlKey != null && o.cmbPlKey === (o.home || g).dmgKey());   // twin a5 (Indulge // Excess: Game#dealDamage cmbPlKey)
     eat(/\b(?:that |which )?dealt damage to you this turn\b/g, (g, o, src) => { const me = src && (src.home || g); return !!(me && o.dmgTo && o.dmgTo.key === turnOf(g) && o.dmgTo.to.has(me)); });
     // P13c: "Curses attached to you" (Witchbane Orb): an Aura enchanting the source's controller (Game obj.enchantsPlayer, 303.4)
     // T181: "nonland permanents you own and control" (Yorion, Sky Nomad): controlled by the source's controller AND owned by
@@ -920,7 +925,8 @@ function interpretText(text) {
   // c5c34c (Soundwave, Sonic Spy): "… card with mana value equal to the damage dealt": the damage of the combat damage event the
   // ability's trigger heard (evt.amount), as its targets are chosen and as it resolves (runCtx)
   // T326 (Skyfire Kirin): "target creature with that spell's mana value": the spell the cast trigger heard (runCtx.evt.obj)
-  eat(/\bwith that spell'?s mana value\b/g, (g, o, src) => { const T = g.table || g, rc = T.runCtx; const sp = rc && rc.evt && rc.evt.obj; return !!(sp && sp.def) && (o.def.mv || 0) === mvNow(sp); });
+  // twin a5 (Krile Baldesion: "target creature card with mana value equal to that spell's mana value"): the same, spelled out
+  eat(/\b(?:with that spell'?s mana value|(?:with )?mana value equal to that spell'?s mana value)\b/g, (g, o, src, ref) => { const T = g.table || g, rc = T.runCtx; const sp = (rc && rc.evt && rc.evt.obj) || (ref && ref.def && ref.zone === 'stack' ? ref : null); return !!(sp && sp.def) && (o.def.mv || 0) === mvNow(sp); });   // (twin a5: announced, no run yet: the spell the trigger heard, as ref)
   // t326 (Bane, Lord of Darkness): "a creature card with equal or lesser toughness": than the creature whose death set it off (its
   // last known toughness, Game#move obj.lastToughness); a card's printed toughness
   // b54 (Angelic Harold: "… with three or more words in its name"): its name's words (a name's hyphenated or comma'd parts as written)
@@ -2006,6 +2012,7 @@ function ownAmount(g, r, ctx) {
     if (r.k === 'exiledMaxPow') return Math.max(0, ...exL().filter(o => o.def.types.has('creature')).map(o => o.def.basePower || 0));
     if (r.k === 'exiledChosen') { const c = (ctx && ctx.chosenColor) || (src && src.chosenColor); return c ? exL().filter(o => (o.def.colors || []).includes(c)).length : 0; }
     if (r.k === 'destroyedMv') { const L = [...new Set((ctx && ctx.removedAll) || [])]; return L.filter(o => o && o.zone !== 'battlefield').reduce((n, o) => n + ((card(o).def && card(o).def.mv) || 0), 0); }
+    if (r.k === 'destroyedCtls') return ctx && ctx.diedCtl ? new Set(ctx.diedCtl.values()).size : 0;   // twin (Shai-Hulud): who controlled each as it was destroyed (603.10a)
     if (r.k === 'counteredN') return (ctx && ctx.counteredN) || 0;
     if (r.k === 'destroyedPow') { const L = [...new Set((ctx && ctx.removedAll) || [])]; return L.filter(o => o && o.zone !== 'battlefield' && o.def && o.def.types.has('creature')).reduce((n, o) => n + Math.max(0, o.lastPower != null ? o.lastPower : o.def.basePower || 0), 0); }   // T326 (Angrath: as they last existed)
     return null;
@@ -2650,6 +2657,10 @@ function quantity0(g, n, ctx, dflt) {
   }
   // "the number of counters among creatures target player controls": you are the player with the counters.
   // T299: "target player" is the player chosen on announce (effects.js handCountKey ctrAmong; before: always you, silently)
+  // twin (Cruel Calculations; effects.js handCountKey libGy): the cards put into the chosen player's graveyard from their library this turn
+  if (n && n.libGy) { const p = ctx && ctx.tpPick && ctx.tpPick.get(n), h = p && (p.self ? g : p.opp && !p.opp.dead && p.opp.game);
+    if (!h || (p.opp && h.playerHexproof && h.playerHexproof())) return 0;
+    return h.libGyKey === (h.table ? h.table.turnId() : h.turnKey) ? h.libGyN || 0 : 0; }
   if (n && n.ctrAmong) { const p = ctx && ctx.tpPick && ctx.tpPick.get(n), h = p && (p.self ? g : p.opp && !p.opp.dead && p.opp.game);
     if (!h || (p.opp && h.playerHexproof && h.playerHexproof())) return 0;
     return h.bf.filter(o => h.isCreature(o)).reduce((k, o) => k + Object.values(o.counters || {}).reduce((a, b) => a + (b > 0 ? b : 0), 0), 0); }
@@ -3416,7 +3427,8 @@ function evalRd(g, rd, ctx, src) {
       if (rd.leSub) return r <= g.bf.filter(o => !o.phasedOut && hasSub(g, o, rd.leSub)).length;   // t326 (Clowning Around: Robots you control)   // T326 (Captain Rex Nebula)
       return rd.op === '=' ? r === rd.n : rd.op === '<=' ? r <= rd.n : r >= rd.n; }   // effects.js roll_die (rd.mod)
     case 'roll_reflex': return !!ctx && !ctx.announcing && ctx.dieResult != null;   // trip3 (Slight Malfunction): rolled as the step came up (effects.js)
-    case 'nc_hurt': { const xs = ctx && ctx.picked ? [...new Set([...ctx.picked.values()].flat().filter(o => o && o.def))] : []; if (xs.length !== 1) return undefined; return xs[0].ncHurtKey === g.dmgKey(); }   // e3e415 (Grisly Sigil; game.js damageCreature ncHurtKey)
+    case 'nc_hurt': { const xs = [...new Set([...(ctx && ctx.picked ? [...ctx.picked.values()].flat() : []), ...(ctx && ctx.anyPick ? [...ctx.anyPick.values()].map(p => p && p.obj) : [])].filter(o => o && o.def))];   // (twin a5: a damage's creature-or-planeswalker target is kept in anyPick)
+      if (xs.length !== 1) return undefined; return xs[0].ncHurtKey === g.dmgKey(); }   // e3e415 (Grisly Sigil; game.js damageCreature ncHurtKey)
     case 'opp_protects': { let xs = ctx && ctx.picked ? [...new Set([...ctx.picked.values()].flat().filter(o => o && o.def))] : []; if (!xs.length) xs = (g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && o.def.types.has('battle'))); if (!xs.length) return false; if (xs.length !== 1) return undefined; const p = xs[0].protector; return !!p && p !== g && !p.eliminated && (g.livingOpps ? g.livingOpps().some(q => q.game === p) : true); }   // trip3 (Portent Tracker; 310.8)
     case 'target_suspected': { const xs = ctx && ctx.picked ? [...ctx.picked.values()][0] : null; return xs && xs.length ? xs.some(o => o && o.suspected) : undefined; }
     case 'self_suspected': return !!(src && src.suspected);
@@ -3448,6 +3460,7 @@ function evalRd(g, rd, ctx, src) {
     case 'loy_removed': { const ev = ctx && ctx.evt; if (!ev || !ev.loyalty) return undefined; return (ev.loyRemoved || 0) >= rd.n; }   // mix22 (Way of the Mind Sculptor; Game#activateLoyalty)
     case 'kw_repeat': return true;   // b63 (Kathril): the branch itself checks each keyword (effects.js branch kw_repeat)
     case 'lki_nonland_creature': { const o = evo || itOf(g, ctx, src); if (!o || !o.def) return undefined; if (o.zone === 'battlefield') { const h = o.home || g; return !!h.isCreature(o) && !((h.chars(o).types || o.def.types).has('land')); } const v = o.lki; if (!v) return undefined; return !!v.creature && !v.land; }   // b48 (Princess Yue)
+    case 'self_prepared': { if (!src || src.zone !== 'battlefield') return false; return rd.neg ? !src.prepared : !!src.prepared; }   // twin (722.3)
     case 'lki_ctr': { const o = evo || itOf(g, ctx, src); if (!o || !o.def) return undefined; const v = o.zone === 'battlefield' ? null : o.lki; if (!v) return undefined; return Object.values(v.counters || {}).some(n => n > 0); }   // TLV.snapshot
     case 'lki_pow_diff': { const o = evo || itOf(g, ctx, src); if (!o || !o.def) return undefined; const v = o.zone === 'battlefield' ? null : o.lki; if (!v) { if (o.zone === 'battlefield') return (o.home || g).chars(o).power !== o.def.basePower; return o.lastPower != null ? o.lastPower !== o.def.basePower : false; } return v.power !== o.def.basePower; }   // (c5c34c Jason Bright: no last-known record (it never was changed on the battlefield): its printed power)   // TLV.snapshot
     case 'lost_last_turn': return g.table ? (rd.opp ? g.livingOpps().some(p => p.game && (p.game.lostLastTurn || 0) > 0) : (g.lostLastTurn || 0) > 0) : undefined;   // P33d (Table#_beginTurn)
@@ -3755,6 +3768,7 @@ function evalRd(g, rd, ctx, src) {
           return [...xs].filter(o => o.attackedKey === tk).length >= rd.n; }
         case 'fought_since_upkeep': { if (!src) return undefined; const it = src.attachedTo || src, h = src.home || g; return it.zone === 'battlefield' && (it.foughtTick || 0) > (h.prevUpkeepTick || 0) && (it.foughtTick || 0) < (h.upkeepTick || Infinity); }   // c5c34c (Shape of the Wiitigo: the enchanted creature; Game#_phase upkeepTick, combat foughtTick)
         case 'self_attacked_battle': { if (!src) return undefined; const T = (src.home || g).table; return !!T && src.attackedBattleAt === T.turnId(); }   // c5c34c (War Historian: Game#declareAttackers attackedBattleAt)
+        case 'self_cmb_ever': { if (!src) return undefined; const did = !!src.cmbEver; return rd.neg ? !did : did; }   // twin a5 (Ruric Thar: this object has dealt combat damage, since it entered)
         case 'self_attacked': { if (!src) return undefined; const did = src.attackedKey === (src.home || g).turnKey; return rd.neg ? !did : did; }
         case 'self_att_or_new': { if (!src) return undefined; const h = src.home || g; const did = src.attackedKey === h.turnKey || enteredNow(h, src) || (src.ctrlTid != null && src.ctrlTid === (h.table ? h.table.turnId() : h.turnKey)); return rd.neg ? !did : did; }   // t326 (Mad Dog: Game#takeControl / _entered enteredTurn)
         case 'you_hurt': return g.you.hurtKey === g.dmgKey() && (g.you.hurtN || 0) >= rd.n;
@@ -3979,7 +3993,7 @@ function evalRd(g, rd, ctx, src) {
     case 'it_now_type': { const o = itOf(g, ctx, src); if (!o) return undefined; const h = o.home || g; return rd.type === 'creature' ? (o.zone === 'battlefield' ? h.isCreature(o) : !!o.def.isCreature) : (o.zone === 'battlefield' && h.chars(o).types && h.chars(o).types.has ? h.chars(o).types.has(rd.type) : o.def.types.has(rd.type)); }   // mix15 (Teyo; read/branch.js)
     case 'card_type': {
       // the card just handled; with cards revealed, the one revealed (the reveal is what "it" is)
-      const has0 = o => (rd.sub ? (o.def.subLc || []).includes(rd.sub) || [...(o.def.subtypes || [])].some(x => String(x).toLowerCase() === rd.sub) : rd.type === 'permanent' ? o.def.isPermanent : o.def.types.has(rd.type));
+      const has0 = o => (rd.sup ? !!(o.def.supertypes && o.def.supertypes.has(rd.sup)) : rd.sub ? (o.def.subLc || []).includes(rd.sub) || [...(o.def.subtypes || [])].some(x => String(x).toLowerCase() === rd.sub) : rd.type === 'permanent' ? o.def.isPermanent : o.def.types.has(rd.type));
       const has = o => has0(o) && (!rd.mv || (rd.mv.cmp === 'le' ? (o.def.mv || 0) <= rd.mv.n : (o.def.mv || 0) >= rd.mv.n));   // T326 (Kellan: "with mana value 3 or less")
       // e2 (Grenzo): "with power less than or equal to <this creature>'s power": the card's printed power (a card in a graveyard or a
       // library) against this creature's now; with this creature gone, its last known power (608.2h)
@@ -3987,6 +4001,8 @@ function evalRd(g, rd, ctx, src) {
       const hasP = rd.powLeSelf ? (o => { const p = Number(o.def.basePower), sp = selfPow(); return has(o) && Number.isFinite(p) && sp != null && p <= sp; }) : has;
       // (T74: ctx.cardIt, the card a one-card move named for the rest of its ability: a token made in between is not "it")
       if (ctx && ctx.cardIt === false) return false;   // (that move found no card: there is no "it")
+      // twin ("If that card is snow / legendary"): only a card a step of this ability handled, never the source itself
+      if (rd.sup) { const c = (ctx && ctx.cardIt) || (ctx && ctx.last && ctx.last[0]) || (ctx && ctx.revealed && ctx.revealed.length === 1 && ctx.revealed[0]) || null; return c && c.def ? has0(c) : false; }
       const it = (ctx && ctx.cardIt) || (ctx && ctx.last && ctx.last[0]) || (ctx && ctx.obj) || evo || src;
       if (it && !(ctx && ctx.revealed && ctx.revealed.length)) return rd.neg ? !hasP(it) : hasP(it);
       const last = (ctx && ctx.last && ctx.last[0]) || (ctx && ctx.revealed && ctx.revealed.length === 1 && ctx.revealed[0]) || null;

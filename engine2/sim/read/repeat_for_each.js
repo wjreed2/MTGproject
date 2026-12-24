@@ -47,7 +47,9 @@ function wordsOf(e, a) {
     .map(s => s.replace(/^[^:"]*?:\s+/, m => (/[{}]|^[+−-]?\d|\b(?:sacrifice|discard|pay|tap|untap|exile|remove)\b/.test(m) ? '' : m))
       .replace(/^[a-z' ]+ — /, '').replace(/^(?:when|whenever|at the beginning of)\b[^,]*, (?:if [^,]*, )?/, '').trim())
     ;
-  const fe = ss.filter(s => /\bfor each\b|\btimes\b|\brepeat\b/.test(s));
+  // twin (Furygale Flocking cast in a game: the spell's words are the whole card): a cost line ("This spell costs {1} less to cast for
+  // each instant and sorcery card in your graveyard") is no repeat's sentence
+  const fe = ss.filter(s => /\bfor each\b|\btimes\b|\brepeat\b/.test(s) && !/^this spell costs (?:\{[^}]+\})+ (?:less|more) to cast for each\b/.test(s));
   if (fe.length) return fe.length === 1 ? fe[0] : '';
   // no "for each" sentence: the one sentence with "each" ("Each creature you control that's a Wolf … deals damage equal to its power", Moonlight Hunt)
   const ea = ss.filter(s => /\beach\b/.test(s));

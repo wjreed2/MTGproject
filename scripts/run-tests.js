@@ -710,6 +710,7 @@ const TESTS = [
   "sim-part-trip3-test.js",
   "sim-part-house23-test.js",
   "sim-part-house23-pilot-test.js",
+  "sim-part-twin-test.js",
 ];
 
 // Started first, so the longest scripts overlap with everything else instead of running last.
@@ -764,7 +765,9 @@ function run(test) {
   if (failed.length) {
     console.log("\nFAILED " + failed.length + " of " + results.length + " test scripts" + tail);
     for (const r of failed) console.log("  " + r.test);
-    process.exit(1);
+    // exitCode, not exit(): exit() drops whatever a pipe has not taken yet, which cut CI's log off before the failing lines
+    process.exitCode = 1;
+    return;
   }
   console.log("PASSED all " + results.length + " test scripts" + tail);
 })();
