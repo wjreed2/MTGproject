@@ -2302,6 +2302,7 @@ class Game {
       // ea806f (Lazotep Convert): "a 4/4 black Zombie in addition to its other colors and types": the colours added (707.9b)
       if (k.addColors) { const d0 = obj.def, key = '_plusC' + k.addColors.join(''); obj.def = d0[key] || (d0[key] = Object.assign(Object.create(d0), { colors: [...new Set((d0.colors || []).concat(k.addColors))] })); }
       if (k.keepColor) { const d0 = obj.def, cs = obj.frontDef.colors || [], key = '_ownC' + cs.join(''); obj.def = d0[key] || (d0[key] = Object.assign(Object.create(d0), { colors: cs.slice() })); }   // ea806f (Vesuvan Doppelganger): "it doesn't copy that creature's color"
+      if (k.copyCounters && orig.counters) { const pc = Object.assign({}, opts.putCounters || {}); for (const [kd, n] of Object.entries(orig.counters)) if (n > 0) pc[kd] = (pc[kd] || 0) + n; opts = Object.assign({}, opts, { putCounters: pc }); }   // mix24 (Dominion Saboteur)
       if (k.hasteEot) this.addMod(obj, { kw: 'haste', until: 'eot' });   // ea806f (The Fourteenth Doctor): "If you do, it gains haste until end of turn"
       if (k.untilEot) obj.cloneUntil = true;                     // back to itself in the cleanup step (Table / Game end of turn)
       this.note(`    ${obj.frontDef.name} enters as a copy of ${base.name}${k.untilEot ? ' until end of turn' : ''}`);

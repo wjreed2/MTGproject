@@ -41,6 +41,9 @@ function enterOf(text, def) {
   // ea806f (The Fourteenth Doctor): "… enter as a copy of <what>. If you do, it gains haste until end of turn": haste for this turn
   // only (Game#_entered: an until-end-of-turn mod), and only when it did copy something
   s = s.replace(/\. if you do, it gains haste until end of turn$/, () => { rd.hasteEot = true; return ''; });
+  // mix24 (Dominion Saboteur): "If you do, it enters with additional counters on it equal to the same number and kinds of counters the
+  // copied permanent has on it" (Game#_entered: the original's counters as it enters)
+  s = s.replace(/\. if you do, it enters with additional counters on it equal to the same number and kinds of counters the copied permanent has on it$/, () => { rd.copyCounters = true; return ''; });
   // T326 (Superior Spider-Man): "… enter as a copy of any creature card in a graveyard, except …. When you do, exile that card.": the
   // card copied is exiled once it has entered (Game#_entered rd.exileCopied)
   s = s.replace(/\. when you do, exile that card$/, () => { rd.exileCopied = true; return ''; });

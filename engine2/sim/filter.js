@@ -3422,7 +3422,7 @@ function evalRd(g, rd, ctx, src) {
     case 'self_suspected': return !!(src && src.suspected);
     case 'first_combat_yours': return !!g.combat && g.combat.index === 0 && (g.table ? g.table.active === g : true);
     case 'opp_highest': return ctx && ctx.oppHighest ? ctx.oppHighest.length > 0 : undefined;                                   // effects.js roll_die 'each'
-    case 'no_suspend': { const o = [].concat((ctx && ctx.last) || [], (ctx && ctx.exiled) || []).find(x => x && x.zone === 'exile'); return o ? !(o.home || g).hasSuspend(o) : undefined; }
+    case 'no_suspend': { const o = [].concat((ctx && ctx.last) || [], (ctx && ctx.exiled) || []).find(x => x && x.zone === 'exile'); if (!o && ctx && (ctx.prevDid === false || ctx.tookNone || (Array.isArray(ctx.last) && !ctx.last.length))) return false; return o ? !(o.home || g).hasSuspend(o) : undefined; }   // (mix24 Doom's Time Platform: no card exiled, no "it")
     case 'cr_entered_last': return g.table ? (g.crEnteredLast || []).some(o => !rd.other || o !== src) : undefined;   // Table#_beginTurn
     case 'had_to_atk': { const o = evo || itOf(g, ctx, src); if (!o || !o.def) return undefined; const h = o.home || g; return !!h.mustAttackNow(o); }
     // (T326, Thaumaton Torpedo: a changeling has every creature type only (702.73a), not an artifact type such as Spacecraft or Vehicle)

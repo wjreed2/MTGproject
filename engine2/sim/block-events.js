@@ -234,6 +234,7 @@ const VERIFIED = new Set([
   'Knight of the Holy Nimbus',
   'Zhalfirin Crusader',   // c5c34c: flanking on a 2/1 blocker (it dies as a 1/0): scripts/sim-part-c5-test.js
   'Bogardan Lancer',   // b76: flanking makes its Hill Giant blocker a 2/2: scripts/sim-part-house23-pilot-test.js
+  'Sokenzan Spellblade',   // mix24: bushido 1 makes it a 3/4 that kills its Hill Giant blocker and lives: scripts/sim-part-house23-pilot-test.js
   'Wall of Frost', 'Jareth, Leonine Titan', 'Ichorclaw Myr', 'Engulfing Slagwurm', 'Infiltration Lens', 'Grazilaxx, Illithid Scholar',
   'Goblin Cadets', 'Gorgon Recluse', 'Elder Gargaroth', 'Liberty Prime, Recharged', 'Wand of Orcus', "Smuggler's Copter", 'Tide of War',
   'Mana-Charged Dragon',

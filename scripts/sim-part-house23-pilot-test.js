@@ -1969,5 +1969,34 @@ row("Sarcophagus, Ship of the Dead: station counts the pumped power, a death add
   check('a death while it is a creature: no counter', s.counters.charge === 11, s.counters);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+row("Way of the Pyromancer: its Jace token's two loyalty lines run together in the data (\"[−1]: Surveil 1 [−3]: Draw a card.\") are both built, no gap (online mix24)", () => {
+  const H = mk({ me: ['Way of the Pyromancer', 'Island x10'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Way of the Pyromancer'); H.settle();
+  const j = g.bf.find(o => /Jace/.test(o.def.name));
+  check('-1 and -3 abilities', j && j.def.loyaltyAbilities.map(r => r.loyalty).join() === '-1,-3', j && j.def.loyaltyAbilities.map(r => r.a.text));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Dominion Saboteur: a copy of a Serra Angel with two +1/+1 counters enters with two more of its own, no gap (online mix24)", () => {
+  const H = mk({ me: ['Dominion Saboteur', 'Island x10'], op: ['Plains x8', 'Serra Angel'], op2: ['Plains x8'] }, { ai: true, cards });
+  const g = H.G('me'); const sa = H.put('op:Serra Angel'); sa.counters = { '+1/+1': 2 }; H.settle();
+  H.cast('me:Dominion Saboteur', { pool: ['U', 'U', '1', '1', '1', '1', '1'] }); H.settle();
+  const c = g.bf.find(o => o.def.name === 'Serra Angel');
+  check('two +1/+1 counters', c && (c.counters || {})['+1/+1'] === 2, [c && c.counters, H.log(/./, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Doom's Time Platform: \"If it doesn't have suspend\" after an exile that took nothing is false, not unread (online mix24)", () => {
+  const H = mk({ me: ["Doom's Time Platform", 'Swamp x8'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards });
+  const g = H.G('me'); const tp = H.put("me:Doom's Time Platform"); H.settle();
+  const F = require('../engine2/sim/filter.js');
+  const r = F.condition(g, { text: "If it doesn't have suspend" }, { src: tp, last: [], prevDid: false });
+  check('false', r === false, r);
+});
+row("Sokenzan Spellblade: blocked by a Hill Giant, bushido 1 makes it a 3/4: the Giant dies, it lives, no gap (online mix24)", () => {
+  const H = mk({ me: ['Sokenzan Spellblade', 'Mountain x8'], op: ['Plains x8', 'Hill Giant'], op2: ['Plains x8'] }, { ai: true, cards });
+  const g = H.G('me'); const sb = H.put('me:Sokenzan Spellblade'); sb.sick = false; const hg = H.put('op:Hill Giant'); H.settle();
+  H.turn('me', { attack: [['me:Sokenzan Spellblade', 'op']] }, { op: { blocks: { 'op:Hill Giant': 'me:Sokenzan Spellblade' } } });
+  check('Giant dead, Spellblade alive', hg.zone === 'graveyard' && sb.zone === 'battlefield', [hg.zone, sb.zone, H.log(/./, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
