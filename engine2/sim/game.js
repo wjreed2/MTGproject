@@ -9759,6 +9759,12 @@ class Game {
         if (!([].concat((pre.picked && pre.picked.get(rem)) || []).length)) return false;
       }
     }
+    // mix23 (Tend the Pests with only a Birds of Paradise, Morbid Curiosity with only a Treasure): an AI spell that sacrifices as its
+    // additional cost and counts that permanent's stat is not cast while the best it could give up counts 0
+    if (this.table && !this.isHuman && !d.isPermanent && !obj.isCopy && !obj.castCopy && this.sacStatOf(d)) {
+      const ac = (d.additional || []).find(a => a && a.kind === 'sacrifice' && (a.n == null || a.n === 1) && a.what && !a.what.all);
+      if (ac) { const st = this.sacStatOf(d); const cs = F.select(this, ac.what, obj).filter(o => o !== obj && o.zone === 'battlefield'); if (cs.length && !cs.some(o => this.sacStatVal(o, st) > 0)) return false; }
+    }
     // house20 (Semester's End) / mix22 (Paradoxical Outcome): an AI spell whose first step is "exile / return any number of target …
     // you control", the rest working on those, with nothing of ours the AI would pick, is not cast (an empty choice does nothing)
     if (!pre && this.table && !this.isHuman && !d.isPermanent && !obj.isCopy && !obj.castCopy) {
@@ -10010,7 +10016,7 @@ class Game {
       if (ard.pay === 'return_hand') { const cands = this.returnCostCands(ard, obj), pick = cands.length > 1 && this.pilot.chooseReturnLand ? this.pilot.chooseReturnLand(this, cands, obj) : cands[0]; if (pick) { this.note(`    ${d.name}: returns ${pick.def.name} to hand as its additional cost`); this.move(pick, 'hand'); } continue; }
       if (ard.pay === 'sacrifice' && ard.all) { const ps = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || this) === this); if (ps.length) this.note(`    ${d.name}: sacrifices ${ps.map(o => o.def.name).join(', ')} as its additional cost`); for (const o of ps) this.sacrifice(o); continue; }   // (c5 Kaervek's Spite)
       if (ard.pay === 'discard' && ard.hand) { const hs = this.you.hand.filter(o => o !== obj); if (hs.length) this.discardAll(hs); continue; }
-      if (ard.pay === 'sacrifice') for (const o of this.pilot.chooseSacrifice(this, F.select(this, ard.mvX ? Object.assign({}, ac.what || {}, { text: undefined }) : ac.what || {}, obj).filter(o => o !== obj), n)) { obj.sacrificedFor = o; if (ard.mvX) { info.x = o.def.mv || 0; this.note(`    ${d.name}: X is ${info.x}, ${o.def.name}'s mana value`); } this.sacrifice(o); }   // (T326 Nahiri's Sacrifice: mvX)
+      if (ard.pay === 'sacrifice') for (const o of this.pilot.chooseSacrifice(this, F.select(this, ard.mvX ? Object.assign({}, ac.what || {}, { text: undefined }) : ac.what || {}, obj).filter(o => o !== obj), n, obj)) { obj.sacrificedFor = o; if (ard.mvX) { info.x = o.def.mv || 0; this.note(`    ${d.name}: X is ${info.x}, ${o.def.name}'s mana value`); } this.sacrifice(o); }   // (T326 Nahiri's Sacrifice: mvX)
       else if (ard.pay === 'discard' && ard.random) { obj.discardedFor = []; const h = this.you.hand.filter(o => o !== obj); for (let j = 0; j < n && h.length; j++) { const o = h.splice(Math.floor(this.rng() * h.length), 1)[0]; this.note(`    ${d.name}: discards ${o.def.name} at random as its additional cost`); this.discard(o); obj.discardedFor.push(o); } }   // T135
       else if (ard.pay === 'discard') { obj.discardedFor = []; for (const o of this.pilot.chooseDiscard(this, n, obj, ard.only ? { only: o => addlDiscardOk(ard, o) } : undefined)) { this.discard(o); obj.discardedFor.push(o); } }
       else if (ard.pay === 'cost_x') this.payCostX(ard, obj, info);
@@ -10952,6 +10958,18 @@ class Game {
     return null;
   }
   /** Can this ability be activated now? Returns { plan, x } or null. Every cost and timing word is read in read/activated.js (rd). */
+  /** mix23: the stat ('mv' / 'power' / 'toughness') a spell's own effects count of "the sacrificed permanent / creature" (read/amount.js of 'sacrificed'), or null. */
+  sacStatOf(d) {
+    if (!d) return null; if (d._sacStat !== undefined) return d._sacStat;
+    const A = require('./read/amount'); let st = null;
+    const walk = v => { if (st || !v || typeof v !== 'object') return; if (Array.isArray(v)) { v.forEach(walk); return; }
+      if (v.kind === 'variable' && typeof v.formula === 'string') { try { const r = A.read(v); if (r && r.what === 'stat' && r.of === 'sacrificed' && /^(?:mv|power|toughness)$/.test(r.stat)) st = r.stat; } catch (_) { /* unread */ } }
+      for (const k of Object.keys(v)) if (k !== 'rd' && k !== 'token') walk(v[k]); };
+    for (const r of d.statics || []) walk((r.a && r.a.effects) || []);
+    try { Object.defineProperty(d, '_sacStat', { value: st, configurable: true }); } catch (_) { /* frozen */ }
+    return st;
+  }
+  sacStatVal(o, st) { return Math.max(0, st === 'mv' ? (o.def.mv || 0) : this.isCreature(o) ? this.chars(o)[st] || 0 : 0); }
   /** house19 / b63: the AI's required "destroy target …" (not its own) has an opponent's permanent it would destroy. */
   aiRemovalAim(effs, obj) {
     const rem = (effs || []).find(e => e && e.op === 'destroy' && e.target && e.target.who === 'any' && e.target.n_targets && !e.target.up_to && e.target.object && !e.target.object.all && e.target.object.controller !== 'you' && !e.target.object.zone && effects.isTargeted(e));

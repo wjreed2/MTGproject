@@ -1897,7 +1897,9 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'stat' && r.of === 'that' && r.stat === 'mv' && ctx && ctx.discarded && ctx.discarded.length && !ctx.removed && !(ctx.removedAll && ctx.removedAll.length) && /\bthat card'?s\b/.test(String(r.words || '')) && /\bwhen you discard a card this way\b/i.test(String((ctx.src && ctx.src.def && ctx.src.def.text) || ''))) { const o = ctx.discarded[ctx.discarded.length - 1]; return (o && o.def && o.def.mv) || 0; }
   // c5c34c (Energy Tap): "Tap target untapped creature you control. If you do, add … equal to that creature's mana value": the one
   // object the ability targeted, when no step since took or made another (no trigger event object either)
-  if (r.what === 'stat' && r.of === 'that' && !thatEvt && ctx && !(ctx.evt && ctx.evt.obj) && ctx.picked && ctx.picked.size && !ctx.removed && !(ctx.removedAll && ctx.removedAll.length) && !(ctx.last && ctx.last.length) && /\bthat creature'?s\b/.test(String(r.words || ''))) {
+  // b75 (Thickest in the Thicket: "When this enchantment enters, put X +1/+1 counters on target creature, where X is that creature's
+  // power"): the event's object is the source itself, no creature, so "that creature" is still the one it targeted
+  if (r.what === 'stat' && r.of === 'that' && !thatEvt && ctx && !(ctx.evt && ctx.evt.obj && !(ctx.evt.obj === ctx.src && ctx.src.def && !ctx.src.def.types.has('creature'))) && ctx.picked && ctx.picked.size && !ctx.removed && !(ctx.removedAll && ctx.removedAll.length) && !(ctx.last && ctx.last.length) && /\bthat creature'?s\b/.test(String(r.words || ''))) {
     const pk = [...new Set([...ctx.picked.values()].flat().filter(x => x && x.def))];
     if (pk.length === 1) { const o = pk[0]; if (r.stat === 'mv') return mvNow(o); if (o.zone === 'battlefield') return Math.max(0, (o.home || g).chars(o)[r.stat]); return Math.max(0, (r.stat === 'power' ? (o.lastPower != null ? o.lastPower : o.def.basePower) : (o.lastToughness != null ? o.lastToughness : o.def.baseToughness)) || 0); } }
   // b66 (Reanimate into Grafdigger's Cage: "Put target creature card from a graveyard onto the battlefield under your control. You lose

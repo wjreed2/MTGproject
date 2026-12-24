@@ -2650,6 +2650,11 @@ function makePilot(options) {
       // land is worth a cheap creature while lands are few, and still something once there are plenty)
       // (one permanent given up at a time: where a mass sacrifice keeps only a few, Balancing Act, a creature is kept over a spare land)
       function landWorth(o) { return n === 1 && g.isLandObj && g.isLandObj(o) ? (g.landCount() <= 6 ? 45 : 18) : 0; }
+      // mix23 (Morbid Curiosity: "draw cards equal to the mana value of the sacrificed permanent", paid with a Treasure; Tend the Pests
+      // with a Birds of Paradise): a spell that counts its sacrificed permanent's stat gives up the one with the most of it, a
+      // commander last (Game#sacStatOf)
+      const st = n === 1 && src && src.zone !== 'battlefield' && g.sacStatOf ? g.sacStatOf(src.def) : null;
+      if (st) { const sv = o => g.sacStatVal(o, st); return cands.slice().sort((a, b) => ((a.isCommander ? 1 : 0) - (b.isCommander ? 1 : 0)) || (sv(b) - sv(a)) || (worth(a) - worth(b))).slice(0, n); }
       return cands.slice().sort((a, b) => worth(a) - worth(b)).slice(0, n);
     },
     /** "Put any number of / up to N … cards": the AI takes as many as chooseCards would (none is allowed; human.js asks). */
