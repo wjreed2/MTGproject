@@ -54,6 +54,8 @@ function instances(g, src, rec, batch) {
     if (sp.min != null && amount < sp.min) continue;
     if (sp.exact != null && amount !== sp.exact) continue;
     if (sp.eqTough && !(rs[0].to && rs[0].tough != null && amount === rs[0].tough)) continue;
+    // b26 (Matoc, Lavamancer): "if at least one permanent or player was dealt exactly 2 of that damage": one recipient's share
+    if (sp.anyExact != null) { const per = new Map(); for (const r of rs) per.set(keyTo(r), (per.get(keyTo(r)) || 0) + r.amount); if (![...per.values()].some(v => v === sp.anyExact)) continue; }
     if (sp.anyBy && !rs.some(r => sp.anyBy.test(g, src, srcSide(r)))) continue;   // T281: "if any of that damage was dealt by <a source>"
     const r0 = rs[0];
     // "it" / "that creature": the other object for a trigger about its own source ("whenever this creature deals damage

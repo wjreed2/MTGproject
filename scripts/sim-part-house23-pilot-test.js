@@ -1279,5 +1279,25 @@ row('Clockspinning is not cast for a suspended card it cannot target (house12)',
   const r = turn(['Clockspinning', 'Sol Talisman', 'Island x10'], ['Island x8'], (H, g) => { lands(H, 2, 'Island'); const t = g.you.library.find(o => nm(o) === 'Sol Talisman'); g.move(t, 'exile'); t.suspended = true; t.counters = { time: 3 }; H.put('me:Clockspinning', 'hand'); });
   check('held', !r.log.some(l => /cast Clockspinning/.test(l)), r.log.filter(l => /Clock/.test(l)));
 });
+row('Matoc, Lavamancer: "if at least one permanent or player was dealt exactly 2 of that damage": Shock, not Bolt (online b26)', () => {
+  for (const sp of ['Shock', 'Lightning Bolt']) {
+    const H = mk({ me: ['Matoc, Lavamancer', sp, 'Mountain x8'], op: ['Hill Giant'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    H.put('me:Matoc, Lavamancer'); const hg = H.put('op:Hill Giant'); H.settle(); g.phase = 'main1';
+    const e0 = g.you.exile.length;
+    H.cast('me:' + sp, { pool: ['R'], aim: hg }); H.settle();
+    check(sp + (sp === 'Shock' ? ': a card exiled to play' : ': none'), g.you.exile.length - e0 === (sp === 'Shock' ? 1 : 0) && !H.skips().length, [g.you.exile.length - e0, H.skips()]);
+  }
+});
+row('Twinned Vision: "If this spell wasn\'t cast from your hand, draw two cards instead" (online b26)', () => {
+  for (const fb of [false, true]) {
+    const H = mk({ me: ['Twinned Vision', 'Island x8', 'Mountain x4'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    H.settle(); g.phase = 'main1';
+    const tv = g.you.library.find(o => nm(o) === 'Twinned Vision'); g.move(tv, fb ? 'graveyard' : 'hand');
+    if (fb) H.put('me:Island', 'hand');
+    const h0 = g.you.hand.length;
+    H.cast('me:Twinned Vision', fb ? { pool: ['U', 'R', 'C'], mode: 'flashback', from: 'graveyard' } : { pool: ['U', 'R'] }); H.settle();
+    check(fb ? 'flashback: discard one, draw two' : 'from hand: draw one', g.you.hand.length - h0 === (fb ? 1 : 0) && !H.skips().length, [g.you.hand.length - h0, H.skips()]);
+  }
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -255,6 +255,11 @@ function readRd(rec, def) {
   { const c = lc(rec.a.trigger && rec.a.trigger.condition && rec.a.trigger.condition.text).trim().replace(/[.,]$/, '');
     const m = /^if any of that damage was dealt by (.+)$/.exec(c);
     if (m && sp.form === 'recipient' && !sp.from) { const s = anySelector(m[1], def, 'from'); if (!s || s.player) return { unread: 'if any of that damage was dealt by ' + m[1] }; sp.anyBy = s; sp.condRead = true; return sp; } }
+  // b26 (Matoc, Lavamancer): "Whenever a source you control deals damage, if at least one permanent or player was dealt exactly 2 of
+  // that damage": a recipient dealt exactly that much of the instance (damage-events.js anyExact)
+  { const c = lc(rec.a.trigger && rec.a.trigger.condition && rec.a.trigger.condition.text).trim().replace(/[.,]$/, '');
+    const m = /^if at least one (?:permanent or player|player or permanent) was dealt exactly (\w+) of that damage$/.exec(c);
+    if (m && sp.form === 'source' && num(m[1]) != null) { sp.anyExact = num(m[1]); sp.condRead = true; return sp; } }
   if (condRead(rec, sp) || (sp.later && /\bthis (?:turn|combat)$/.test(lc(rec.a.trigger && rec.a.trigger.condition && rec.a.trigger.condition.text).trim().replace(/[.,]$/, '')))) sp.condRead = true;     // otherwise a real condition ("if you have no cards in hand"): the condition part's
   return sp;
 }

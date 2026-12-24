@@ -544,7 +544,7 @@ const READ = [
   [/^if this spell was cast from your hand$/, () => ({ k: 'cast_from', zone: 'hand' })],
   [/^(?:then )?if a creature named ([a-z0-9 ,'-]+) is on the battlefield$/, m => ({ k: 'named_bf', name: m[1].trim() })],   // c5 (Pious Kitsune: Eight-and-a-Half-Tails, anyone's; filter.js)
   [/^if this spell was cast from your hand and you'?ve cast another spell named ([a-z0-9 ,'-]+) this game$/, m => ({ k: 'cast_from', zone: 'hand', named: m[1] })],   // T2: Approach of the Second Sun (Game#cast keeps castNames for the game)
-  [/^if this spell was cast from anywhere other than your hand$/, () => ({ k: 'cast_from', zone: 'hand', neg: true })],
+  [/^if this spell was cast from anywhere other than your hand$|^if (?:this spell|it) (?:wasn'?t|was not) cast from your hand$/, () => ({ k: 'cast_from', zone: 'hand', neg: true })],   // (b26 Twinned Vision: "wasn't")
   // T16: "if the gift was promised and that creature isn't legendary" (Coiling Rebirth): a fact of how the spell was cast and a
   // condition of its own, both read (an unread second half leaves the whole unread)
   // t326 (Happily Ever After): "if A, B, and C" where each part reads on its own: all three
