@@ -2579,7 +2579,7 @@ function makePilot(options) {
         if (purpose === 'power_floor') { const p = (o.home || g).chars(o).power; return g.foreignBf().filter(x => (x.home || g).isCreature(x) && (x.home || g).chars(x).power > p).length - 1.5 * g.bf.filter(x => g.isCreature(x) && g.chars(x).power > p).length; }
         // house C7 / C25 (Extravagant Replication on its own commander three upkeeps running; Aurora Shifter becoming a second Satya):
         // a copy of a legendary permanent we control dies to the legend rule at once, unless the copy isn't legendary: last choice
-        if (purpose === 'copy' && o.def.isLegendary && !g.isForeign(o) && !/\bisn'?t legendary\b/i.test(String((ctx && (ctx.abilityText || (ctx.rec && ctx.rec.a && ctx.rec.a.text))) || '') + ' ' + String((ctx && ctx.src && ctx.src.def.text) || ''))) return -900 + profile(g, o.def).value;
+        if (purpose === 'copy' && o.def.isLegendary && !g.isForeign(o) && !/\bisn'?t legendary\b/i.test(String((ctx && (ctx.abilityText || (ctx.rec && ctx.rec.a && ctx.rec.a.text))) || '') + ' ' + String((ctx && ctx.src && ctx.src.def.text) || ''))) return -1000;   // (house C25 again: with only its own legend to copy, a "may" copy is not made)
         if (purpose === 'copy' || purpose === 'populate') return o.def.triggers.reduce((s, r) => s + (r.a.trigger.event === 'etb' ? effects.estimate(g, r.a.effects, {}) * 3 : 0), 0) + profile(g, o.def).value;
         // "Whenever you cast a spell that targets only this creature, copy it for each other creature" (Zada): aim there.
         const fanOut = /spell that targets only /i.test(o.def.text || '') ? 500 : 0;
@@ -3038,7 +3038,14 @@ function makePilot(options) {
       // A mode that sweeps (modalTolls): worth what it costs the opponents against what it costs us, not estimate()'s flat -50.
       const src = ctx && ctx.src && ctx.src.def && !ctx.src.def.isPermanent ? ctx.src.def : null;
       const toll = o => { if (!src || !ex('sweepmode') || !g.table) return null; const t = sweepToll(g, src, [].concat(o)); return t ? (t.theirs - 2 * t.mine) / 2 : null; };
-      const opts = M.options.map((o, i) => { const t = toll(o); return { i, v: lostFight(o) ? -1 : t != null ? sign * t : sign * (effects.estimate(g, o, ctx) + tie(o)) + (hits(o) ? 1 : 0) }; }).filter(o => legal.includes(o.i)).sort((a, b) => b.v - a.v || a.i - b.i);
+      // house C34 (Rankle with Tergrid on its side took only the draw mode): "each player / each opponent discards / sacrifices" is
+      // worth more with a permanent of ours that profits when an opponent sacrifices or discards (Tergrid takes the card)
+      const profits = kind => g.bf.some(x => (x.def.triggers || []).some(r => { const t = r.a && r.a.trigger; if (!t || (t.subject || {}).controller !== 'opp') return false;
+        return t.event === kind || (kind === 'discard' && t.event === 'sacrifice' && /\bor discards\b/i.test(r.a.text || '')); }));
+      const feeds = o => { if (M.against || !g.table) return 0; let v = 0; for (const x of [].concat(o)) { const w = x && x.target && x.target.who; if (!x || (w !== 'each_player' && w !== 'each_opponent')) continue;
+        if (x.op === 'sacrifice_forced' && profits('sacrifice')) v += 2 * g.livingOpps().filter(p => p.game.bf.some(c => p.game.isCreature(c))).length;
+        if (x.op === 'discard' && profits('discard')) v += 1.5 * g.livingOpps().filter(p => p.game.you.hand.length).length; } return v; };
+      const opts = M.options.map((o, i) => { const t = toll(o); return { i, v: lostFight(o) ? -1 : t != null ? sign * t : sign * (effects.estimate(g, o, ctx) + tie(o)) + (hits(o) ? 1 : 0) + feeds(o) }; }).filter(o => legal.includes(o.i)).sort((a, b) => b.v - a.v || a.i - b.i);
       const max = M.max != null ? M.max : Math.max(1, M.choose || 1), min = M.min != null ? Math.min(M.min, max) : max;
       const picks = [];
       if (M.repeat) { const best = opts[0]; while (best && picks.length < max && (best.v > 0 || picks.length < min)) picks.push(best); }
@@ -4143,6 +4150,30 @@ function makePilot(options) {
       const num = x => (x == null || isNaN(+x) ? 0 : +x), ctr = o => num((o.counters || {})['+1/+1']) - num((o.counters || {})['-1/-1']);
       const val = o => (o.isCommander ? 50 : 0) + Math.max(0, num(o.def.basePower != null ? o.def.basePower : o.def.power) + ctr(o)) + Math.max(0, num(o.def.baseToughness != null ? o.def.baseToughness : o.def.toughness) + ctr(o)) / 2;
       return val(host) > val(cur);
+    },
+    /** house C49: "each player may put counters on a creature they control. For each opponent who does, you gain protection from
+     *  that player": the counters are taken unless the caster is the only opponent left (no attack could then reach anyone). */
+    /** house C25 (Aurora Shifter paid {E}{E} to become a copy of Satya, its own commander, and died to the legend rule): a "you may
+     *  pay … When you do / If you do, <copy target creature you control>" is paid only when there is a creature worth copying. */
+    wantsPayFor(g, ctx, list) {
+      const walk = es => (es || []).flatMap(e => (e && typeof e === 'object' ? [e].concat(walk([].concat(e.sub || [], e.then || [], e.else || []))) : []));
+      const cp = walk(list).find(e => (e.op === 'copy_permanent' || e.op === 'clone') && e.target && e.target.object && e.target.object.controller === 'you');
+      if (!cp) return true;
+      const src = ctx && ctx.src, cands = g.bf.filter(o => o !== src && o.zone === 'battlefield' && g.isCreature(o) && !o.phasedOut);
+      return (this.chooseCreatures(g, cands, 1, 'copy', ctx) || []).length > 0;
+    },
+    /** house C67: return our own blocked creature to hand only to save it: a card (a token returned ceases to exist) that its
+     *  blockers would kill. */
+    wantsBounceOwn(g, o) {
+      if (!o || o.isToken || !g.isCreature(o)) return false;
+      const C = g.chars(o), bl = g.blockersOf ? g.blockersOf(o) : [];
+      if (C.keywords.has('indestructible')) return false;
+      const dmg = bl.reduce((n, b) => n + Math.max(0, (b.home || g).chars(b).power), 0), dt = bl.some(b => (b.home || g).chars(b).keywords.has('deathtouch') && (b.home || g).chars(b).power > 0);
+      return dt || dmg >= C.toughness - (o.damage || 0);
+    },
+    wantsVow(g, caster, info) {
+      if (!info || !info.protects) return true;
+      return g.livingOpps().some(p => p.game !== caster);
     },
     chooseAuraHost(g, aura) {
       // A bestowed Aura: on our own creature that gains most from it, the commander first.

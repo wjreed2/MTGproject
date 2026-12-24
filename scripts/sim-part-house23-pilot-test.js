@@ -338,5 +338,70 @@ row('Ashiok, Dream Render with Consuming Aberration', () => {
   }
 });
 
+console.log("Noble Heritage's counters refused by the last opponent (C49)");
+row('Noble Heritage', () => {
+  for (const alone of [false, true]) {
+    const H = mk({ me: ['Hill Giant', 'Forest x8'], op: ['Noble Heritage', 'Plains x8'], op2: ['Hill Giant', 'Plains x8'] }, { ai: true, cards }); const g = H.G('me'), o = H.G('op');
+    H.put('me:Hill Giant'); H.put('op2:Hill Giant'); o.move(o.you.command.find(c => c.isCommander), 'battlefield'); H.put('op:Noble Heritage'); H.settle();
+    if (alone) H.G('op2').eliminated = true;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 9999).length; H.turn('op', {}); const log = H.log(/./, 9999).slice(n0);
+    check(alone ? 'the only opponent left: no counters' : 'two opponents: counters taken', did(log, /me puts 2 \+1\/\+1 counters/) === !alone, log.filter(s => /counter|protection/.test(s)));
+  }
+});
+
+console.log("Shadrix Silverquill: the best mode for its controller, the least for an opponent (C43)");
+row('Shadrix Silverquill', () => {
+  const H = mk({ me: ['Shadrix Silverquill', 'Hill Giant x5', 'Plains x8'], op: ['Hill Giant', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  for (const s of ['me', 'op', 'op2']) { const x = H.G(s); x.you.command.slice().forEach(c => x.move(c, 'exile')); }
+  H.put('me:Shadrix Silverquill'); for (let i = 0; i < 4; i++) H.put('me:Hill Giant'); H.put('op:Hill Giant');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  H.turn('me', {});
+  const mine = g.bf.filter(o => o.counters && o.counters['+1/+1']).length, theirs = H.G('op').bf.filter(o => o.counters && o.counters['+1/+1']).length;
+  check('the +1/+1 counters are ours', mine >= 4 && theirs === 0, [mine, theirs]);
+});
+
+console.log('A copy of its own legend is not paid for (C25)');
+row('Aurora Shifter', () => {
+  const H = mk({ me: ['Aurora Shifter', 'Isamaru, Hound of Konda', 'Island x8'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  for (const s of ['me', 'op', 'op2']) { const x = H.G(s); x.you.command.slice().forEach(c => x.move(c, 'exile')); }
+  H.put('me:Aurora Shifter'); H.put('me:Isamaru, Hound of Konda'); g.you.pcounters = Object.assign(g.you.pcounters || {}, { energy: 4 });
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  const n0 = H.log(/./, 9999).length; H.turn('me', {}); const log = H.log(/./, 9999).slice(n0);
+  check('no energy paid, no copy, both creatures kept', !did(log, /pays 2 energy|becomes a copy|legend rule/) && g.bf.some(o => nm(o) === 'Aurora Shifter'), log.filter(s => /energy|copy|legend/.test(s)));
+});
+
+console.log("Grazilaxx returns a blocked creature only to save it (C67)");
+row('Grazilaxx, Illithid Scholar', () => {
+  for (const [blk, back] of [['Llanowar Elves', false], ['Colossal Dreadmaw', true]]) {
+    const H = mk({ me: ['Grazilaxx, Illithid Scholar', 'Hill Giant', 'Island x8'], op: [blk, 'Forest x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    H.put('me:Grazilaxx, Illithid Scholar'); H.put('me:Hill Giant'); H.put('op:' + blk);
+    g.pilot.wantsBounceOwn = makePilot().wantsBounceOwn;
+    H.turn('me', { attack: [['me:Hill Giant', 'op']] }, { op: { blocks: { ['op:' + blk]: 'me:Hill Giant' } } });
+    check(`blocked by ${blk}: ${back ? 'returned to hand' : 'kept in the fight'}`, g.you.hand.some(o => nm(o) === 'Hill Giant') === back, H.log(/bounce|keeps/, 2));
+  }
+});
+
+console.log("Hullbreaker Horror's bounce leaves the target of our own spell (C67)");
+row('Hullbreaker Horror, Pongify', () => {
+  const { log, H } = turn3(['Hullbreaker Horror', 'Pongify', 'Island x8'], ['Serra Angel', 'Hill Giant', 'Plains x8'], ['Plains x8'], (H, g) => {
+    for (const o of g.bf.slice()) if (o.def.isLand) g.move(o, 'library'); for (let i = 0; i < 3; i++) H.put('me:Island');
+    H.put('me:Hullbreaker Horror'); H.put('op:Serra Angel'); H.put('op:Hill Giant'); H.put('me:Pongify', 'hand'); });
+  check('Pongify resolves', did(log, /cast Pongify/) && !did(log, /Pongify fizzles/), log.filter(s => /Pongify|bounce|destroy/.test(s)));
+});
+
+console.log('Symmetric discard and sacrifice modes taken with Tergrid on our side (C34)');
+row('Rankle, Master of Pranks, Tergrid', () => {
+  for (const ter of [true, false]) {
+    const H = mk({ me: ['Rankle, Master of Pranks', "Tergrid, God of Fright // Tergrid's Lantern", 'Hill Giant', 'Swamp x8'], op: ['Serra Angel', 'Divination', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (const s of ['me', 'op', 'op2']) { const x = H.G(s); x.you.command.slice().forEach(c => x.move(c, 'exile')); }
+    H.put('me:Rankle, Master of Pranks'); H.put('me:Hill Giant'); if (ter) H.put('me:Tergrid, God of Fright'); H.put('op:Serra Angel'); H.put('op:Divination', 'hand');
+    g.pilot.chooseModes = makePilot().chooseModes;
+    H.turn('me', { attack: [['me:Rankle, Master of Pranks', 'op2']] });
+    const m = (H.log(/choosing mode/, 2)[0] || '');
+    check(`Tergrid ${ter ? 'out: all three modes' : 'absent: the draw alone'}`, ter ? /modes 1 and 2 and 3/.test(m) : /mode 2 of 3/.test(m), m);
+  }
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -1101,7 +1101,10 @@ function announce(g, list, ctx) {
           { const tw = g.thatOpp; if (ctx.modeChooser) g.thatOpp = ctx.modeChooser;
             // "Each mode must target a different player": the players earlier modes target are not offered to the next (ctx.tpExclude)
             const xw = ctx.tpExclude;
-            try { lists.forEach((l, j) => { const before = new Set(ctx.tpPick ? ctx.tpPick.keys() : []);
+            // house C43 (Shadrix Silverquill took the draw and gave "+1/+1 counter on each creature" to an opponent): the modes take
+            // their players in the order of what each is worth to the caster, so the best one is ours and the least goes to another
+            const order = rd.diffPlayer && lists.length > 1 && !g.isHuman ? lists.map((l, j) => { let v = 0; try { v = estimate(g, l, Object.assign(Object.create(ctx), { tpPick: null })); } catch (_) { v = 0; } return { l, j, v }; }).sort((x, y) => y.v - x.v) : lists.map((l, j) => ({ l, j }));
+            try { order.forEach(({ l, j }) => { const before = new Set(ctx.tpPick ? ctx.tpPick.keys() : []);
               // a mode that names "target player / opponent" of its own targets afresh: not the player an earlier mode targeted
               if (/\btarget (?:player|opponent)\b/i.test(RMODAL.wordsOf(e, picks[j]))) ctx.tpLast = undefined;
               walk(l, depth + 1);
@@ -1604,7 +1607,8 @@ function chooseOppNow(g, e, ctx) {
 }
 /** The AI's "target player": itself when the effect (and those after it about the same player, ctx.tpChain) only helps. */
 // e2 (Invoke Justice): +1/+1 counters distributed among a target player's creatures: the AI's own
-const selfCounters = (e, ctx) => !!(e && e.op === 'put_counter' && (r => r && r.form === 'distribute_player' && (r.kind || '+1/+1') === '+1/+1')(RD_PC.read(e, ctx && ctx.rec ? ctx.rec.a : null, ctx && ctx.src && ctx.src.def)));
+const selfCounters = (e, ctx) => !!(e && e.op === 'put_counter' && (((e.counter_kind || '+1/+1') === '+1/+1' && e.target && e.target.object && e.target.object.all && (e.target.object.types || []).includes('creature'))   // (house C43: "target player puts a +1/+1 counter on each creature they control", Shadrix Silverquill)
+  || (r => r && r.form === 'distribute_player' && (r.kind || '+1/+1') === '+1/+1')(RD_PC.read(e, ctx && ctx.rec ? ctx.rec.a : null, ctx && ctx.src && ctx.src.def))));
 // T326 (Torrent of Souls: "Creatures target player controls get +2/+0 and gain haste"; Great Oak Guardian): a pump that only adds,
 // or a keyword that only helps, for all of one target player's creatures: the AI's own
 const HELP_KW = /^(?:haste|flying|trample|vigilance|lifelink|deathtouch|first strike|double strike|menace|reach|hexproof|indestructible|shroud)$/i;
@@ -4381,6 +4385,10 @@ const OPS = {
     }
     // "You may return …": its controller decides as it resolves (the targets were chosen as it was put on the stack)
     if (rd.may && !ctx.announcing && g.pilot.chooseMay && ctx.mayAsked !== e && !g.pilot.chooseMay(g, ctx, rd.words || 'return it to its owner\'s hand')) return false;
+    // house C67 (Grazilaxx's "whenever a creature you control becomes blocked, you may return it" used on 8/8 and 16/16 Kraken tokens
+    // blocked by 1/1s): the AI returns its blocked creature only to save it (pilot.wantsBounceOwn)
+    { const ev = ctx.triggerRec && ctx.triggerRec.a && ctx.triggerRec.a.trigger && ctx.triggerRec.a.trigger.event, it = ctx.evt && ctx.evt.obj;
+      if (rd.may && !ctx.announcing && !g.isHuman && g.pilot.wantsBounceOwn && ev === 'becomes_blocked' && it && it.zone === 'battlefield' && (it.home || g) === g && !g.pilot.wantsBounceOwn(g, it)) { g.note(`    ${g.name} keeps ${it.def.name} in the fight`); return false; } }
     // to its OWNER's hand (a permanent another player controls goes to that player's hand, 400.3); a token there ceases to
     // exist (704.5d, Game#move); a commander's owner may put it into the command zone instead (903.9b, Game#move)
     // T217: "Return all permanents of the color of your choice" (Wash Out): the color chosen as it resolves (the person is
@@ -8599,10 +8607,17 @@ const OPS = {
         if (!cs.length) continue;
         // T184 (rd.may, Agitator Ant): each player chooses whether to, as it resolves (608.2d)
         if (rd.may && h.pilot.chooseMay && h.pilot.chooseMay(h, ctx, 'put ' + (F.quantity(g, e.n, ctx, 1) || 1) + ' ' + kind + ' counter(s) on a creature you control') === false) { g.note(`    ${h.name} does not put counters`); continue; }
+        // house C49 (Noble Heritage: the last opponent took the counters every upkeep and so could never attack its player): the AI
+        // weighs what the vow gives the caster (pilot.wantsVow): protection from it, read from the ability's own effects
+        if (rd.may && h !== g && !h.isHuman && h.pilot.wantsVow) {
+          const ab = (ctx.ability) || (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || null, prot = (ab ? (ab.effects || []).concat(...(ab.effects || []).map(x => (x && x.sub) || [])) : []).concat(ctx.next ? [ctx.next] : []).some(x => { if (!x || x.op !== 'grant_keyword') return false; try { const r = RD_GK.read(x, ab, ctx.src && ctx.src.def); return !!r && r.form === 'player_prot_vowed'; } catch (_) { return false; } });
+          if (!h.pilot.wantsVow(h, g, { protects: prot })) { g.note(`    ${h.name} does not put counters`); continue; }
+        }
         const keep = rd.may ? ((h.pilot.chooseCreatures(h, cs, 1, 'counter', ctx) || []).find(o => cs.includes(o)) || cs[0]) : h.pilot.chooseKeep ? h.pilot.chooseKeep(h, cs, ctx.src) : cs[0];
         if (!keep) continue;
-        h.addCounter(keep, kind, F.quantity(g, e.n, ctx, 1) || 1, { by: h }); ctx.vowed.push(keep);
-        g.note(`    ${h.name} puts a ${kind} counter on ${keep.def.name}`);
+        const nv = F.quantity(g, e.n, ctx, 1) || 1;
+        h.addCounter(keep, kind, nv, { by: h }); ctx.vowed.push(keep);
+        g.note(`    ${h.name} puts ${nv === 1 ? 'a' : nv} ${kind} counter${nv === 1 ? '' : 's'} on ${keep.def.name}`);   // (house: two counters were logged as one)
       }
       g.table.crossDirty = true;
       if (rd.may) ctx.last = ctx.vowed.slice();   // T184: "goad each creature that had counters put on it this way" (read/goad.js 'it')
@@ -22924,7 +22939,7 @@ function mayPay(g, ctx, list) {
   // data): only energy, nothing else pays it: paid here from the player's counters (107.14), when there is enough
   if (/^(?:\{E\})+$/i.test(m[1] || '') && !life && !m[3] && !(list || []).some(e => e && e.op === 'remove_counter')) {
     const n = m[1].length / 3, pc = g.you.pcounters = g.you.pcounters || {}, can = (pc.energy || 0) >= n;
-    const yes = can && (g.pilot.chooseMayPay ? !!g.pilot.chooseMayPay(g, ctx, { mana: null, life: 0, energy: n }) : true);
+    const yes = can && (g.pilot.chooseMayPay ? !!g.pilot.chooseMayPay(g, ctx, { mana: null, life: 0, energy: n }) : !g.pilot.wantsPayFor || g.pilot.wantsPayFor(g, ctx, list));   // (house C25: the AI weighs what the payment buys)
     if (!yes) { g.note(`    ${can ? 'does not pay' : "can't pay"} ${n} energy`); return out; }
     pc.energy -= n; g.note(`    pays ${n} energy`); out.paid = true; return out; }
   if (/\{E\}/i.test(m[1] || '')) return null;   // energy (107.14) is a player's counters: the remove_counter effect pays it (read/remove_counter.js form 'energy')
@@ -24412,7 +24427,7 @@ function runList0(g, list, ctx) {
       const rp = reflexPayOf(e);
       if (rp && rp.energy) {   // "you may pay {E}{E}. When you do" (Riddle Gate Gargoyle): from the player's energy
         const pc = g.you.pcounters = g.you.pcounters || {}, have = pc.energy || 0;
-        did = have >= rp.energy && (g.pilot.chooseMayPay ? !!g.pilot.chooseMayPay(g, ctx, { mana: '{E}'.repeat(rp.energy), life: 0 }) : true);
+        did = have >= rp.energy && (g.pilot.chooseMayPay ? !!g.pilot.chooseMayPay(g, ctx, { mana: '{E}'.repeat(rp.energy), life: 0 }) : !g.pilot.wantsPayFor || g.pilot.wantsPayFor(g, ctx, e.sub || [e]));   // (house C25)
         if (did) { pc.energy = have - rp.energy; g.note(`    pays ${rp.energy} energy`); }
       } else if (rp && rp.x) {   // "you may pay {X}. When you do" (Electro): X chosen now, the reflexive trigger's X
         let max = 0; while (max < 60 && g.planPay(parseCost('{' + (max + 1) + '}'))) max++;
@@ -26209,7 +26224,10 @@ function estimate(g, list, ctx) {
         break; }
       case 'lose_life': case 'drain': if (s !== 'you') v += 1.5; break;
       case 'grant_keyword': if (/^(haste|double strike|infect)$/i.test(e.keyword || '')) v += 1; break;
-      case 'pump': case 'put_counter': case 'extra_combat': v += 1; break;
+      case 'pump': case 'put_counter': case 'extra_combat': {
+        // house C43: a +1/+1 counter on each creature a player controls is worth as many creatures as ours
+        const f = e.target && e.target.object, each = e.op === 'put_counter' && f && f.all && (f.types || []).includes('creature') && (e.counter_kind || '+1/+1') === '+1/+1';
+        v += each && g.bf && (s == null || s === 'you' || (e.target && e.target.who === 'target_player')) ? Math.max(1, 0.75 * g.bf.filter(o => g.isCreature(o)).length) : 1; break; }
       case 'add_mana': case 'untap': case 'play_from_zone': case 'proliferate': v += 1; break;
       case 'extra_turn': v += 6; break;
       case 'monstrosity': { const o = ctx && ctx.src;          // nothing once monstrous; else the counters, plus what becoming monstrous does
