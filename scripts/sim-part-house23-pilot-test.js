@@ -1908,5 +1908,12 @@ row("Roar of Jukai: \"each blocked creature gets +2/+2\" is not cast in a main p
   const a = turn(['Roar of Jukai', 'Callidus Assassin', 'Forest x8'], ['Plains x8'], (H, g) => { lands(H, 4, 'Forest'); const c = g.you.library.find(o => o.def.name === 'Roar of Jukai'); g.move(c, 'hand'); const b = H.put('me:Callidus Assassin'); b.sick = false; });
   check('not cast', !did(a.log, /cast Roar of Jukai/), a.log.filter(s => /Roar/.test(s)));
 });
+row("Semester's End: \"exile any number of target creatures and/or planeswalkers you control\" is not cast with nothing of ours to pick (house20)", () => {
+  const H = mk({ me: ["Semester's End", 'Plains x8'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards });
+  const g = H.G('me'); for (let i = 0; i < 6; i++) H.put('me:Plains'); H.settle();
+  const se = g.you.library.find(o => o.def.name === "Semester's End"); g.move(se, 'hand');
+  const i1 = g.castable(se); const r1 = i1 && g.cast(se, i1); H.settle();
+  check('not cast', r1 === false && se.zone === 'hand', [r1, se.zone, H.log(/./, 3)]);
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

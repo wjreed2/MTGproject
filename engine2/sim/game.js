@@ -9759,6 +9759,17 @@ class Game {
         if (!([].concat((pre.picked && pre.picked.get(rem)) || []).length)) return false;
       }
     }
+    // house20 (Semester's End) / mix22 (Paradoxical Outcome): an AI spell whose first step is "exile / return any number of target …
+    // you control", the rest working on those, with nothing of ours the AI would pick, is not cast (an empty choice does nothing)
+    if (!pre && this.table && !this.isHuman && !d.isPermanent && !obj.isCopy && !obj.castCopy) {
+      const e0 = ((d.statics || [])[0] && d.statics[0].a && d.statics[0].a.effects || [])[0];
+      if (e0 && (e0.op === 'exile' || e0.op === 'bounce') && e0.target && e0.target.up_to && !e0.target.n_targets && e0.target.object && e0.target.object.controller === 'you' && !e0.target.object.all && !e0.target.object.zone && !e0.condition && effects.isTargeted(e0)) {
+        pre = { src: obj, x: info.x, spell: true, want: opts?.target || null, aim: opts?.aim || null };
+        this.wantTarget = pre.want;
+        try { for (const rec of d.statics) effects.announce(this, rec.a.effects, pre); } finally { this.wantTarget = null; }
+        if (!([].concat((pre.picked && pre.picked.get(e0)) || []).length)) return false;
+      }
+    }
     // c5c34c (Hinata, Battlefield Thaumaturge): the targets chosen now, before paying (601.2c, 601.2f): the cost by their number,
     // planned again when it differs from the count castable made
     if (obj._tgtCost2 && this.table && info.mode !== 'free' && info.plan && info.cost && !obj.castCopy && !d.isPermanent && info.mode !== 'overload') {
