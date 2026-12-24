@@ -203,6 +203,8 @@ const rdOf = (e, words) => { kindOf(e, words); return (e && e.rd && e.rd.colours
 function oneColour(e, words) { return !!rdOf(e, words).oneColour; }
 /** The unit an "any colour" effect makes ('WUBRG'), or null for every other kind. */
 function anyUnit(e, words) { return kindOf(e, words) === 'any' ? ANY : null; }
+/** twin (Open the Omenpaths): "Add two mana of any one color and two mana of any other color": how many of the other colour (0: none). */
+function andOther(e) { const m = /^(?:one|two|three|four) mana of any one color and (one|two|three|four) mana of any other color\.?$/.exec(lc(e && e.mana).trim()); return m ? { one: 1, two: 2, three: 3, four: 4 }[m[1]] : 0; }
 /** The amount to make when the data gives none: the number the words spell, else 1. */
 function count(e, words) { return rdOf(e, words).n || 1; }
 
@@ -714,4 +716,4 @@ function parse(def) {
   }
 }
 
-module.exports = { FREEZE_SELF, bonusHead, ANY, COL, read, colours, kindOf, anyUnit, oneColour, count, units, produced, perRep, anyish, spend, isSpendOnly, spendSentence, persists, bonus, mult, multBasic, isMultLine, isLandSameLine, addsMana, ability, parse, revealHand, revealHandCards, notesMana, painDamage };
+module.exports = { andOther, FREEZE_SELF, bonusHead, ANY, COL, read, colours, kindOf, anyUnit, oneColour, count, units, produced, perRep, anyish, spend, isSpendOnly, spendSentence, persists, bonus, mult, multBasic, isMultLine, isLandSameLine, addsMana, ability, parse, revealHand, revealHandCards, notesMana, painDamage };

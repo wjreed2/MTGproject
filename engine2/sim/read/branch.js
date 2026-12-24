@@ -1607,6 +1607,8 @@ const READ_TAIL = [
   [/^if you didn'?t attack with a creature this turn$/, () => ({ k: 'turn', what: 'attacked', neg: true })],
   [/^if no creatures attacked this turn$/, () => ({ k: 'turn', what: 'any_attacked', neg: true })],
   [/^if this creature (did|didn'?t) attack this turn$/, m => ({ k: 'turn', what: 'self_attacked', neg: m[1] !== 'did' })],
+  // twin (Instill Furor's granted "sacrifice this creature unless it attacked this turn"): the creature that has the ability
+  [/^unless (?:it|this creature) attacked this turn$/, () => ({ k: 'turn', what: 'self_attacked', neg: true })],
   [/^if this creature didn'?t attack or come under your control this turn$/, () => ({ k: 'turn', what: 'self_att_or_new', neg: true })],   // t326 (Mad Dog: filter.js, entered or taken this turn too)
   // T21: "as long as it attacked this turn" (Agent Frank Horrigan: a static of its own), "if you've lost life this turn" /
   // "as long as you've lost life this turn" (Essence Channeler): the controller lost any life this turn (Game#lostThisTurn)

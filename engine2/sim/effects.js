@@ -23,6 +23,14 @@ function poolRec(g, e, ctx) {
   let rm = null; try { rm = a2 ? RM.ability(a2) : null; } catch (_) { rm = null; }
   let sp = rm && rm.only;
   if (!sp && e && RM.isSpendOnly(e.text) && RM.spendSentence(e.text)) sp = RM.spend(RM.spendSentence(e.text));
+  // twin (Open the Omenpaths): a mode's add with its spend-only rider beside it in that mode ("• Add …. Spend this mana only to cast
+  // creature or enchantment spells."): the rider's own words, for this mode's mana only
+  if (!sp && e && src && src.def) for (const x of src.def.abilities || []) for (const y of (x && x.effects) || []) if (y && y.op === 'modal' && y.modes) for (const opt of y.modes.options || []) {
+    const L = [].concat(opt); if (!L.includes(e)) continue;
+    const r = L.find(z => z && z.op === 'restriction' && z.restriction_kind === 'spend_only');
+    const t = r && [r.text, r.target && r.target.object && r.target.object.text].find(w => w && RM.isSpendOnly(w) && RM.spendSentence(w));
+    if (t) sp = RM.spend(RM.spendSentence(t));
+  }
   let only = null;
   if (sp) {
     if (sp.unread) { g.skip(src && src.def ? src.def.name : 'mana', 'spend restriction not read: ' + sp.unread); only = () => false; }
@@ -1182,6 +1190,11 @@ function announce(g, list, ctx) {
           const ctrOf = h => h.bf.filter(o => h.isCreature(o)).reduce((k, o) => k + Object.values(o.counters || {}).reduce((a, b) => a + (b > 0 ? b : 0), 0), 0);
           const byCtr = hk && hk.ctrAmong ? () => { const os = g.livingOpps().filter(p => playerLegal(g, { opp: p })).sort((a, b) => ctrOf(b.game) - ctrOf(a.game)); const self = hk.target.who === 'target_player' && playerLegal(g, { self: true });
             if (self && (!os.length || ctrOf(g) >= ctrOf(os[0].game))) return { self: true }; return os.length ? { opp: os[0] } : null; } : null;
+          // twin (Cruel Calculations, hk.libGy): the player with the most cards put into their graveyard from their library this turn, you included
+          const libOf = h => (h.libGyKey === (h.table ? h.table.turnId() : h.turnKey) ? h.libGyN || 0 : 0);
+          const byLib = hk && hk.libGy ? () => { const os = g.livingOpps().filter(p => playerLegal(g, { opp: p })).sort((a, b) => libOf(b.game) - libOf(a.game)); const self = hk.target.who === 'target_player' && playerLegal(g, { self: true });
+            if (self && (!os.length || libOf(g) >= libOf(os[0].game))) return { self: true }; return os.length ? { opp: os[0] } : null; } : null;
+          if (hk && byLib && !(ctx.tpPick && ctx.tpPick.has(hk))) { chosenPlayer(g, hk, ctx, byLib); } else
           if (hk && byCtr && !(ctx.tpPick && ctx.tpPick.has(hk))) { chosenPlayer(g, hk, ctx, byCtr); } else
           if (hk && hk.another && !(ctx.tpPick && ctx.tpPick.has(hk))) {   // T326: "another target player": not one picked before in this ability
             const x0 = ctx.tpExclude; ctx.tpExclude = (x0 || []).concat([...(ctx.tpPick || new Map()).values()].filter(Boolean));
@@ -1507,6 +1520,10 @@ function handCountKey(e) {
   // (filter.js quantity n.tpCount), the player chosen as a target on the stack
   { const tm = of && !of.text && of.controller === 'opp' && e.target && /^target_(opponent|player)$/.test(e.target.who || '') && /\bwhere x is the number of [a-z ]+? target (opponent|player) controls\.?$/i.exec(String(e.text || '').trim());
     if (tm) { if (!n.target) Object.defineProperty(n, 'target', { value: { who: 'target_' + tm[1].toLowerCase() }, enumerable: false }); if (!n.tpCount) Object.defineProperty(n, 'tpCount', { value: true, enumerable: false }); return n; } }
+  // twin (Cruel Calculations): "the number of cards that were put into target player's graveyard from their library this turn": that
+  // player is a target of the amount's own (n.libGy; filter.js quantity, Game#move libGyN)
+  { const lm = n && n.kind === 'variable' && /^the number of cards that were put into target (opponent|player)'s graveyard from their library this turn$/i.exec(String(n.formula || '').trim());
+    if (lm) { if (!n.target) Object.defineProperty(n, 'target', { value: { who: 'target_' + lm[1].toLowerCase() }, enumerable: false }); if (!n.libGy) Object.defineProperty(n, 'libGy', { value: true, enumerable: false }); return n; } }
   // T299: "the number of counters among creatures target player controls" (Ferrafor, Young Yew): that player is a target of its own
   { const cm = n && n.kind === 'variable' && /^the number of counters among creatures target (opponent|player) controls$/i.exec(String(n.formula || '').trim());
     if (cm) { if (!n.target) Object.defineProperty(n, 'target', { value: { who: 'target_' + cm[1].toLowerCase() }, enumerable: false }); if (!n.ctrAmong) Object.defineProperty(n, 'ctrAmong', { value: true, enumerable: false }); return n; } }
@@ -8469,7 +8486,8 @@ const OPS = {
     // T326 (Nils, Discipline Enforcer; read/put_counter.js 'per_player_target'): up to one target creature of each player's, chosen as
     // it goes on the stack, each player's its own choice; the AI: its own best creature, each opponent's smallest (the counter is the tax)
     if (rd.form === 'per_player_target') {
-      const games = g.table ? [g].concat(g.livingOpps().map(p => p.game)).filter(h => h && !h.eliminated) : [g];
+      const games = (g.table ? [g].concat(g.livingOpps().map(p => p.game)).filter(h => h && !h.eliminated) : [g]).filter(h => !rd.oppsOnly || h !== g);   // (twin oppsOnly: Hapatra, the Desert Fang)
+      const hurts = /^-/.test(kind);   // a -1/-1 counter: the AI takes each opponent's best creature, not its smallest
       const ts = chosen(g, e, ctx, () => {
         const out = [];
         for (const h of games) {
@@ -8480,14 +8498,14 @@ const OPS = {
           if (rd.land && g.isHuman) { out.push(...[].concat(g.pilot.chooseEnemyTargets ? g.pilot.chooseEnemyTargets(g, c, 1, 'counters', () => c, false, true) || [] : [c[0]]).filter(o => c.includes(o)).slice(0, 1)); continue; }
           const pk = h === g ? g.pilot.chooseCreatures(g, c, 1, 'counters', ctx)
             : g.isHuman ? g.pilot.chooseEnemyTargets(g, c, 1, 'counters', () => c, false, true)
-            : [c.slice().sort((x, y) => (h.chars(x).power || 0) - (h.chars(y).power || 0))[0]];
+            : [c.slice().sort((x, y) => ((h.chars(x).power || 0) - (h.chars(y).power || 0)) * (hurts ? -1 : 1))[0]];
           out.push(...[].concat(pk || []).filter(o => c.includes(o)).slice(0, 1));
         }
         return out;
       });
       if (ctx.announcing) return false;
-      const n = F.quantity(g, e.n, ctx, 1) || 1, hit = [];
-      for (const o of ts) { if (o.zone !== 'battlefield' || !legalTarget(g, o, ctx)) continue; (o.home || g).addCounter(o, kind, n); hit.push(o); g.note(`    ${n} ${kind} counter${n > 1 ? 's' : ''} on ${o.def.name}`); }
+      const q = F.quantity(g, e.n, ctx, 1), n = rd.oppsOnly ? Math.max(0, q || 0) : q || 1, hit = [];
+      for (const o of ts) { if (o.zone !== 'battlefield' || !legalTarget(g, o, ctx)) continue; if (n > 0) (o.home || g).addCounter(o, kind, n); hit.push(o); g.note(`    ${n} ${kind} counter${n > 1 ? 's' : ''} on ${o.def.name}`); }
       ctx.last = hit; return hit.length > 0;
     }
     // e2 (Elrond): one counter on each of up to X targets, X counted now (the scry event): the same effect with that many targets
@@ -9457,6 +9475,15 @@ const OPS = {
       for (let i = 0; i < units.length; i++) units[i] = c;
       g.note(`    ${units.length} mana of one colour: {${c}}`);
     }
+    // twin (Open the Omenpaths): "… and two mana of any other color": that many more of a second colour, chosen now (it added only the first)
+    { const more = RM.andOther(e);
+      if (more && units.length && units.every(u => u === units[0]) && units[0].length === 1 && 'WUBRG'.includes(units[0])) {
+        const rest = 'WUBRG'.replace(units[0], '');
+        let c2 = g.pilot.chooseManaColour ? g.pilot.chooseManaColour(g, ctx.src, rest, more) : null;
+        if (!c2 || !rest.includes(c2)) c2 = rest[0];
+        for (let i = 0; i < more; i++) units.push(c2);
+        g.note(`    ${more} mana of another colour: {${c2}}`);
+      } }
     // T122: the mana keeps its spending restriction ("Spend this mana only to cast spells", Klauth; "This mana can't be spent to
     // cast nonartifact spells", Karn, Legacy Reforged) and whether a snow permanent made it (107.4h) in the pool (mana.js tagUnit)
     { const rec = poolRec(g, e, ctx); if (rec) for (let i = 0; i < units.length; i++) units[i] = tagUnit(units[i], rec); if (rec && rec.only && ctx) ctx.manaOnly = true; }

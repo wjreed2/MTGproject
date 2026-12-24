@@ -126,5 +126,50 @@ row('Furygale Flocking', () => {
   check('two Elementals for each of the two opponents, each with haste; the Lions get none', els.length === 4 && els.every(o => g.hasKw(o, 'haste')) && !g.hasKw(L, 'haste') && H.skips().length === 0, [els.length, H.skips()]);
 });
 
+console.log('"for each opponent, put X -1/-1 counters on up to one target creature that player controls" (a4: Hapatra, the Desert Fang)');
+row('Hapatra, the Desert Fang', () => {
+  for (const gy of [true, false]) {
+    const H = table(['Hapatra, the Desert Fang', 'Hill Giant', 'Savannah Lions', 'Swamp x12'], ['Savannah Lions', 'Craw Wurm', 'Plains x20'], ['Hill Giant', 'Forest x20']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    puts(H, 'me', 'Swamp', 5); H.put('me:Savannah Lions'); if (gy) H.put('me:Hill Giant', 'graveyard'); H.put('op:Savannah Lions'); H.put('op:Craw Wurm'); H.put('op2:Hill Giant');
+    H.cast('me:Hapatra, the Desert Fang');
+    if (gy) check('X = 4: each opponent\'s best creature gets four -1/-1 counters and dies; its own creature gets none', H.bf('op').join() === 'Savannah Lions' && H.bf('op2').length === 0 && H.bf('me').includes('Savannah Lions') && H.skips().length === 0, [H.bf('op'), H.bf('op2'), H.skips()]);
+    else check('an empty graveyard: X = 0, no counter', H.bf('op').length === 2 && H.bf('op2').length === 1 && H.G('op').bf.every(o => !o.counters || !o.counters['-1/-1']) && H.skips().length === 0, [H.bf('op'), H.skips()]);
+  }
+});
+
+console.log('A granted "sacrifice this creature unless it attacked this turn" (a4: Instill Furor)');
+row('Instill Furor', () => {
+  for (const attacks of [false, true]) {
+    const H = table(['Instill Furor', 'Mountain x12'], ['Savannah Lions', 'Plains x20']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    puts(H, 'me', 'Mountain', 3); H.put('op:Savannah Lions');
+    H.cast('me:Instill Furor', { aim: 'op:Savannah Lions' });
+    H.turn('op', attacks ? { attack: [['op:Savannah Lions', 'me']] } : {});
+    check(`attacked ${attacks}: ${attacks ? 'kept' : 'sacrificed at its controller\'s end step'}`, H.bf('op').some(n => /Savannah Lions/.test(n)) === attacks && H.skips().length === 0, [H.bf('op'), H.skips()]);
+  }
+});
+
+console.log('"the number of cards that were put into target player\'s graveyard from their library this turn" (a4: Cruel Calculations)');
+row('Cruel Calculations', () => {
+  const H = table(['Cruel Calculations', 'Glimpse the Unthinkable', 'Island x30'], ['Plains x30'], ['Forest x30']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  puts(H, 'me', 'Island', 6); H.put('me:Glimpse the Unthinkable', 'hand'); H.put('me:Cruel Calculations', 'hand');
+  H.cast('me:Glimpse the Unthinkable');
+  const milled = Math.max(H.z('op', 'graveyard').length, H.z('op2', 'graveyard').length);
+  H.cast('me:Cruel Calculations');
+  check('ten cards milled from one opponent: ten cards drawn, counting that player', milled === 10 && g.you.hand.length === 10 && H.skips().length === 0, [milled, g.you.hand.length, H.skips()]);
+});
+
+console.log('"Add two mana of any one color and two mana of any other color. Spend this mana only to cast creature or enchantment spells." (a4)');
+row('Open the Omenpaths', () => {
+  const H = table(['Open the Omenpaths', 'Mountain x30']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  puts(H, 'me', 'Mountain', 3); H.put('me:Open the Omenpaths', 'hand');
+  H.cast('me:Open the Omenpaths', { keepPool: true, modes: [0] });
+  const us = g.you.pool.slice(-4), cols = [...new Set(us.map(String))];
+  check('four mana of two colours, two of each, every unit restricted', H.log(/mana of another colour/, 3).length === 1 && us.length === 4 && cols.length === 2 && cols.every(c => us.filter(u => String(u) === c).length === 2) && us.every(u => typeof u === 'object' && typeof u.only === 'function') && H.skips().length === 0, [us.map(String), H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
