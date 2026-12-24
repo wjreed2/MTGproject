@@ -1955,5 +1955,19 @@ row("Bogardan Lancer: blocked by a Hill Giant, flanking makes it a 2/2 until end
   check('flanking -1/-1 on the blocker', H.log(/flanking: Hill Giant gets -1\/-1/, 3).length > 0, H.log(/./, 6));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+row("Sarcophagus, Ship of the Dead: station counts the pumped power, a death adds a counter only while it is no creature, at 10+ a flier, no gap (online b76)", () => {
+  const H = mk({ me: ['Sarcophagus, Ship of the Dead', 'Serra Angel x3', 'Swamp x8'], op: ['Plains x8', 'Hill Giant x2'], op2: ['Plains x8'] }, { ai: true, cards });
+  const g = H.G('me'); const s = H.put('me:Sarcophagus, Ship of the Dead'); const a1 = H.put('me:Serra Angel'); const a2 = H.put('me:Serra Angel'); H.settle();
+  const st = s.def.activated.find(r => r.station); g.pilot.chooseTap = null; g.table.active = g; g.table.step = 'main2'; g.phase = 'main2';
+  g.activate(s, st, Object.assign({}, g.activatable(s, st), { tapOther: a1 })); g.flush();
+  check('five charge counters (Serra Angel 4 +1/+0)', (s.counters || {}).charge === 5 && !g.isCreature(s), s.counters);
+  const op = H.G('op'); op.destroy(H.put('op:Hill Giant')); H.settle();
+  check('a death: one more', s.counters.charge === 6, s.counters);
+  s.used = {}; g.activate(s, st, Object.assign({}, g.activatable(s, st), { tapOther: a2 })); g.flush();
+  check('at 11: a creature with flying', g.isCreature(s) && g.hasKw(s, 'flying'), [s.counters, g.chars(s)]);
+  op.destroy(H.put('op:Hill Giant')); H.settle();
+  check('a death while it is a creature: no counter', s.counters.charge === 11, s.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
