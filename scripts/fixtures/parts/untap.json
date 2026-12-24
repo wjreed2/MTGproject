@@ -1525,6 +1525,9 @@
    "text": "You may tap or untap target permanent, then you may tap or untap another target permanent.",
    "steps": [
     {
+     "put": "me:Forest"
+    },
+    {
      "put": "me:Hill Giant"
     },
     {

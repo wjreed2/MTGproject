@@ -22542,7 +22542,7 @@ function lifeOp(g, e, ctx) {
       }
       if (!seats.length) said = lifeAmount(g, e, ctx, Object.assign({}, rd, { amount: rd.amount === 'half' || rd.amount === 'third' || rd.amount === 'life' ? null : rd.amount }), g) || 0;
       // "you gain 1 life": the amount, once; "you gain life equal to the life lost this way" / "that much": what was really lost
-      const k = rd.gain === 'lost' ? lost : said;
+      const k = rd.gain === 'lost' ? lost : rd.ifDo && !seats.length ? 0 : said;
       ctx.amount = lost; ctx.lifeLost = lost;
       if (k > 0) g.gainLife(k);
       return lost > 0 || k > 0;
@@ -23922,7 +23922,7 @@ function payEither(g, ctx, ways, must) {
   if (g.table) g.table.settle(); else if (g.sba) g.sba();
   return k;
 }
-function runList(g, list, ctx) { const tb = g.thatBound; try { return runList0(g, list, ctx); } finally { g.thatBound = tb; } }
+function runList(g, list, ctx) { const tb = g.thatBound, tg = g.thatGone; try { return runList0(g, list, ctx); } finally { g.thatBound = tb; g.thatGone = tg; } }
 function thatAllBound(g, list, e, ctx) {
   for (let i = list.indexOf(e) - 1; i >= 0; i--) { const k = list[i];
     const p = (ctx.tpPick && ctx.tpPick.get(k)) || (ctx.anyPick && ctx.anyPick.get(k)) || (ctx.tpFollow && ctx.tpFollow.get(k)) || ((ctx.picked && ctx.picked.get(k)) || []).map(o => ({ obj: o }))[0];
@@ -25454,6 +25454,8 @@ function runList0(g, list, ctx) {
         ctx.mayAsked = e; ctx.mayAskedRd = e.rd || null; ctx.mayYesFor = e; ctx.mayYesSeat = g; } }
     // "That player" / "target player" on an Aura that enchants a player (a curse) is the enchanted player.
     g.thatOpp = pinOpp || thatOppOf(g, ctx);
+    // house playtest A13: "that player" who has left the game: nobody stands in (Game#targetOpp; read/that_player.js)
+    g.thatGone = !!(g.thatOpp && g.thatOpp.dead && require('./read/that_player').says(e, ctx.triggerRec && ctx.triggerRec.a));
     g.thatBound = g.thatOpp;   // RF3: the one player "that player controls" means (filter.js), restored as runList ends
     // T83: "… and each creature that player [or that planeswalker's controller] controls" (read/filter.js thatAll): the player
     // (or the planeswalker's controller) an earlier effect of this list targeted

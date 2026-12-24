@@ -429,6 +429,29 @@ function makePilot(options) {
     return best;
   }
   const COMBAT_KW = new Set(['first strike', 'double strike', 'deathtouch', 'indestructible', 'trample', 'lifelink']);
+  /**
+   * A spell all of whose targets it only helps ("Put two +1/+1 counters on target creature. It gains … until end of turn",
+   * Angelfire Ignition; any "target creature gets +N/+N"): worth a card only on a creature of our own. (Reported 23 Dec: the
+   * Feather deck, with no creature out, cast Angelfire Ignition on an opponent's commander — the engine rightly offers every
+   * legal target of a spell that is cast, so the choice not to cast is the pilot's.)
+   */
+  const HARM_KW = new Set(['defender', 'cant_block', 'cant_attack', 'goaded', 'decayed']);
+  function helpsItsTarget(d) {
+    if (d._helps !== undefined) return d._helps;
+    let out = false;
+    if (!d.isPermanent && !d.isLand) {
+      const es = spellEffects(d).filter(e => !effects.isPhantom(e));
+      const aimed = es.filter(e => e.target && e.target.n_targets && e.target.object);
+      const good = e => { const f = e.target.object;
+        if (f.controller === 'opp' || f.all || !(f.types || []).includes('creature')) return false;
+        if (e.op === 'pump') return !!e.pump && !e.n && e.pump.p >= 0 && e.pump.t >= 0 && e.pump.p + e.pump.t > 0;
+        if (e.op === 'put_counter') return (e.counter_kind || '+1/+1') === '+1/+1';
+        if (e.op === 'grant_keyword') return !HARM_KW.has(String(e.keyword || '').toLowerCase());
+        return false; };
+      out = aimed.length > 0 && aimed.every(good) && es.every(e => aimed.includes(e) || !(e.target && /^(?:target_|each_opp|opp)/.test(String(e.target.who || ''))));
+    }
+    return (d._helps = out);
+  }
   /** { p, t, kws } when the card is an instant that makes one creature of yours better in a fight, else null. */
   function trickOf(d) {
     if (d._trick !== undefined) return d._trick;
@@ -926,6 +949,8 @@ function makePilot(options) {
         if (made <= d.mv || !wants) return -1;
       }
     }
+    // A spell that only helps its target, with no creature of our own it could target: held (never a gift to an opponent).
+    if (g.table && helpsItsTarget(d) && !g.bf.some(o => (o.home || g) === g && g.isCreature(o) && effects.legalTarget(g, o, { src: obj }))) return -1;
     // Kalamax copies the first instant each turn only while tapped: instants wait until it has attacked.
     if (g.table && g.phase === 'main1' && d.types.has('instant') && g.bf.some(o => !o.tapped && !o.sick && g.isCreature(o) && o.def.triggers.some(r => /your first instant spell each turn, if [^.]* is tapped/i.test(r.a.text || '')))) return -1;
     // A pump spell with a "copy it for each other creature" host out (Zada): cast it on the host before combat.

@@ -1471,6 +1471,9 @@
      "put": "me:Bonesplitter"
     },
     {
+     "put": "me:Hill Giant"
+    },
+    {
      "cast": "me:Magnetic Theft",
      "aims": [
       "me:Bonesplitter",

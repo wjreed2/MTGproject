@@ -18,6 +18,9 @@ function read(e, a, def, where) {
   const key = [e.text || '', f, e.target && e.target.who, at.length, where || ''].join('|');
   if (e.rd && e.rd.key === key) return e.rd;
   const rd = { key, dw: e.target ? e.target.who : undefined, form: 'drain', amount: null, gain: 'n' };
+  // house playtest A13 (Bloodchief Ascension: "you may have that player lose 2 life. If you do, you gain 2 life."): the gain
+  // hangs on the loss; with no player to lose it (that player has left the game) nothing is gained
+  if (/\bif you do, you gain\b/i.test(String(e.text || ''))) rd.ifDo = true;
   // "Exchange life totals with target opponent" filed as a drain (Magus of the Mirror)
   if (/\bexchange (?:your )?life totals? with\b/.test(w + ' ' + lc(at))) return G.gainWords(e, a, def, Object.assign(rd, { form: 'gain', gain: undefined }), w + ' ' + lc(at).split('\n').find(l => /exchange/.test(l)), f, at);
   // who loses: the subject of "loses" (the words), else the data

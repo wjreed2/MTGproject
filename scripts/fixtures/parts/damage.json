@@ -293,7 +293,15 @@
    "card": "Flame Slash",
    "variation": "target creature: a player is not a legal choice",
    "text": "Flame Slash deals 4 damage to target creature.",
+   "decks": {
+    "op": [
+     "Craw Wurm"
+    ]
+   },
    "steps": [
+    {
+     "put": "op:Craw Wurm"
+    },
     {
      "mark": "op:life"
     },

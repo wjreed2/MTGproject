@@ -394,7 +394,9 @@
    "variation": "escape {3}{B}{B} (702.138a): cast from the graveyard for its escape cost (exact mana), exiling 5 other cards from the graveyard",
    "steps": [
     {
-     "put": "me:Hill Giant"
+     "graveyard": [
+      "op:Hill Giant"
+     ]
     },
     {
      "expect": {
@@ -431,7 +433,7 @@
       "B",
       "B"
      ],
-     "aim": "me:Hill Giant"
+     "aim": "op:Hill Giant"
     },
     {
      "count": {

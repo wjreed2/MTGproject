@@ -243,7 +243,8 @@ function walkAbility(effs, text, a, def, where) {
     // (only what the first one's reading deals: players it names, permanents of the types it names; "…and each planeswalker"
     // after "each creature without flying" (Magmaquake) is read on its own)
     const tw = e.target && e.target.who, tt = ((e.target && e.target.object && e.target.object.types) || []);
-    const covered = ld && ld.each && ((/^each_(?:player|opponent)$/.test(tw || '') && !!ld.each.players && !tt.length) || (tt.length && ld.each.perms && tt.every(x => (ld.each.perms.types || []).includes(x))));
+    const covered = ld && ld.each && ((/^each_(?:player|opponent)$/.test(tw || '') && !!ld.each.players && !tt.length) || (tt.length && ld.each.perms && tt.every(x => (ld.each.perms.types || []).includes(x))
+      && !(e.target.object.controller && e.target.object.controller !== 'any' && e.target.object.controller !== ld.each.perms.controller)));   // (house playtest A12, Hail Storm: "each attacking creature" does not cover "each creature you control")
     if (!c && covered && ld.form === 'deal' && ld.to === 'each' && !/\bdeals?\b/.test(own) && ld.key && (!own || ld.key.split('|')[1].includes(own))) { e.rd = { key: rd ? rd.key : own, form: 'part', of: ld.key }; if (ld.each.players === 'ctl_colour' && e.condition && /^each player who controls an? (?:white|blue|black|red|green) creature$/i.test(String(e.condition.text || '').trim())) e.rd.condRead = true; continue; }
     // the rest of the same clause with a recipient of its own ("…to you and target creature. The damage can't be prevented.")
     if (!c && ld && ld.noPrevent && rd && rd.form === 'deal') rd.noPrevent = true;
@@ -1007,6 +1008,20 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   // e3e415 (Unforge): "Destroy target Equipment. If that Equipment was attached to a creature, ~ deals 2 damage to that creature.": the
   // creature it was attached to (effects.js damage it 'left_host')
   if (rd.to === 'it' && rd.it === 'evt' && a && a.kind !== 'triggered' && /^destroy target equipment\. if that equipment was attached to a creature, [^.]+ deals \d+ damage to that creature\.?$/.test(at.trim())) rd.it = 'left_host';
+  // House playtest 23 Dec (A12): one sentence the data filed as two damage effects, the players named in both.
+  //  "deals 1 damage to each opponent" + "and each creature and planeswalker they control" (End the Festivities): the second
+  //  half is those players' permanents only, the players were dealt theirs by the first (they took it twice)
+  //  "deals 2 damage to each creature and each player." filed twice with the same words (Volcanic Fallout), once with the
+  //  creatures and once with the players: the first reads the whole sentence, the second repeats its players
+  if (!rd.unread && rd.to === 'each' && rd.each && rd.each.players && prev && prev.op === 'damage' && prev.rd && !prev.rd.unread && prev.rd.to === 'each' && prev.rd.each && prev.rd.each.players === rd.each.players && (rd.each.players === 'opps' || rd.each.players === 'all')) {
+    const mine = lc(e.text).trim(), theirs = lc(prev.text).trim();
+    if (rd.each.perms && !prev.rd.each.perms && (!mine || /^and each [a-z ,]+? (?:they control|that player controls|your opponents control)\.?$/.test(mine)) && (e.target && e.target.who) === (prev.target && prev.target.who)) rd.each = Object.assign({}, rd.each, { players: null, perms: Object.assign({}, rd.each.perms, rd.each.players === 'opps' ? { controller: 'opp' } : {}) });
+    else if (!rd.each.perms && prev.rd.each.perms && mine && (mine === theirs || (at.match(/\beach (?:player|opponent)\b/g) || []).length === 1 && /\band each (?:player|opponent)\b/.test(at) && /\bdeals? (?:\d+|x) damage to each (?:player|opponent)\.?$/.test(mine))) rd.each = { perms: null, players: null, said: true };   // (Plague Spitter: "it deals 1 damage to each creature" + "it deals 1 damage to each player", the first already read with the players)
+  }
+  //  "deals 3 damage to that player and 1 damage to each creature they control" after "Choose target opponent" (The Fall of
+  //  Kroog), the creatures filed as every opponent's: that player's only (as Chandra's Flame Wave's "that player controls")
+  if (!rd.unread && rd.to === 'each' && rd.each && rd.each.perms && !rd.each.players && rd.each.perms.controller === 'opp' && !rd.each.perms.text && /^target_(?:opponent|player)$/.test(String(who || '')) && prev && prev.op === 'damage' && prev.rd && prev.rd.to === 'player'
+    && /\bdamage to that player and (?:\d+|x) damage to each creature (?:they control|that player controls)\b/.test(at)) rd.each = Object.assign({}, rd.each, { perms: Object.assign({}, rd.each.perms, { controller: undefined, all: true, text: 'each creature that player controls', thatCtl: 'all' }) });
   return rd;
 }
 

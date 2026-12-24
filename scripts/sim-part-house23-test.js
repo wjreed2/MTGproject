@@ -186,5 +186,52 @@ row('Sanguine Bond + Exquisite Blood still ends the game', () => {
   check('both opponents out', lifeOf(H, 'op') <= 0 && lifeOf(H, 'op2') <= 0, H.life());
 });
 
+console.log('One sentence of damage the data filed as two effects deals to each player once');
+row('End the Festivities, Volcanic Fallout, Khan, The Fall of Kroog, Hail Storm, Plague Spitter', () => {
+  const play = (c, f) => { const H = T({ me: [c, 'Craw Wurm', 'Island x10'], op: ['Craw Wurm', 'Island x10'], op2: ['Craw Wurm', 'Island x10'] });
+    for (const s of ['me', 'op', 'op2']) H.put(s + ':Craw Wurm'); H.put('op:Island');
+    const g = H.G('me'); g.pilot.chooseTargetPlayer = () => ({ opp: g.opps.find(p => p.game === H.G('op')) });
+    f(H); H.settle();
+    const dm = s => { const o = H.G(s).bf.find(x => nm(x) === 'Craw Wurm'); return o ? o.damage || 0 : 'gone'; };
+    return [lifeOf(H, 'me'), lifeOf(H, 'op'), lifeOf(H, 'op2'), dm('me'), dm('op'), dm('op2')].join(' '); };
+  const cast = c => H => H.cast('me:' + c, { aim: 'op' });
+  check('End the Festivities: 1 to each opponent and to their creatures', play('End the Festivities', cast('End the Festivities')) === '40 39 39 0 1 1', play('End the Festivities', cast('End the Festivities')));
+  check('Volcanic Fallout: 2 to each creature and each player', play('Volcanic Fallout', cast('Volcanic Fallout')) === '38 38 38 2 2 2', play('Volcanic Fallout', cast('Volcanic Fallout')));
+  check('Khan: 1 to each opponent and their creatures', play('Khan, Despot by Design', cast('Khan, Despot by Design')) === '40 39 39 0 1 1', play('Khan, Despot by Design', cast('Khan, Despot by Design')));
+  check('The Fall of Kroog: 3 to that player, 1 to that player\'s creatures only', play('The Fall of Kroog', cast('The Fall of Kroog')) === '40 37 40 0 1 0', play('The Fall of Kroog', cast('The Fall of Kroog')));
+  check('Hail Storm: 1 to you and to each creature you control', play('Hail Storm', cast('Hail Storm')) === '39 40 40 1 0 0', play('Hail Storm', cast('Hail Storm')));
+  const sp = play('Plague Spitter', H => { const o = H.put('me:Plague Spitter'); H.G('me').sacrifice(o); });
+  check('Plague Spitter dies: 1 to each creature and each player', sp === '39 39 39 1 1 1', sp);
+});
+
+const realPilot = g => { const real = require('../engine2/sim/pilot.js').makePilot(); for (const k of Object.keys(real)) if (k !== 'respond') g.pilot[k] = real[k]; };
+console.log('A player who has left the game: nobody takes their place');
+row('double strike: the second strike does not go to a player who was not attacked', () => {
+  const H = T({ me: ['Fencing Ace', 'Island x10'], op: ['Island x10'], op2: ['Island x10'] });
+  H.put('me:Fencing Ace'); H.G('op').you.life = 1; realPilot(H.G('me'));
+  H.turn('me', {});
+  check('op is out, op2 untouched', lifeOf(H, 'op') <= 0 && lifeOf(H, 'op2') === 40, H.life());
+});
+row('Bloodchief Ascension: triggers for a player who just died take nothing from anyone else', () => {
+  const H = T({ me: ['Bloodchief Ascension', 'Tome Scour', 'Island x10'], op: ['Island x30'], op2: ['Island x30'] });
+  const b = H.put('me:Bloodchief Ascension'); b.counters = { quest: 3 }; H.G('op').you.life = 2;
+  const g = H.G('me'); g.pilot.chooseTargetPlayer = () => ({ opp: g.opps.find(p => p.game === H.G('op')) });
+  H.cast('me:Tome Scour', { aim: 'op' }); H.settle();
+  check('op out, op2 at 40, I gained 2 once', lifeOf(H, 'op') <= 0 && lifeOf(H, 'op2') === 40 && lifeOf(H, 'me') === 42, H.life());
+});
+
+console.log('Pilot: a spell that only helps its target is not cast on an opponent\'s creature (reported 23 Dec, Angelfire Ignition)');
+row('Angelfire Ignition', () => {
+  const set = own => { const H = T({ me: ['Angelfire Ignition', 'Feather, the Redeemed', 'Plains x5', 'Mountain x5'], op: ['Craw Wurm', 'Island x10'], op2: ['Island x10'] });
+    const g = H.G('me'); realPilot(g); g.move(g.commander, 'exile');
+    if (own) H.put('me:Feather, the Redeemed'); H.put('op:Craw Wurm'); for (let i = 0; i < 3; i++) { H.put('me:Plains'); H.put('me:Mountain'); }
+    g.you.hand.slice().forEach(o => g.move(o, 'library', { bottom: true })); g.move(H.find('me:Angelfire Ignition', ['library', 'hand']), 'hand');
+    H.turn('me', {}); return H; };
+  let H = set(false);
+  check('no creature of its own: held', H.log(/cast Angelfire Ignition/, 200).length === 0 && !(H.G('op').bf.find(o => nm(o) === 'Craw Wurm').counters || {})['+1/+1'], H.log(/Angelfire|targeting/, 4));
+  H = set(true);
+  check('with Feather out: cast on Feather', H.log(/targeting Feather/, 200).length > 0, H.log(/Angelfire|targeting/, 4));
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

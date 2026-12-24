@@ -3475,6 +3475,7 @@ class Game {
     return !!o.playableUntil && o.playableUntil >= this.turnSeq && (!o.playTurn || !this.table || o.playTurn === this.table.turnId());
   }
   targetOpp() {
+    if (this.thatGone) return null;   // the step's words mean a player who has left the game (effects.js runList): no other opponent in their place
     // T42 (CR 722): the person controls this seat's turn: "target opponent" is theirs to say (live/driver.js chooseOpponent)
     { const c = this.turnCtl; if (c && !c.by.eliminated && c.by.live && !(this.thatOpp && !this.thatOpp.dead)) return c.by.live.chooseOpponent(this); }
     // While a target is being chosen (effects.chosenPlayer sets tpTargeting): only an opponent who can be targeted (702.11b).
@@ -6637,6 +6638,10 @@ class Game {
   }
   /** The opponent an attacker attacks: the pilot's pick, unless that player is one it can't attack this combat (Chaos Dragon, o.attackBan). */
   defenderFor(o, dmg) {
+    // House playtest 23 Dec (A13): an attacker attacks the player it was declared attacking and no one else. That player out
+    // of the game (the first strike of a double striker killed them): it is removed from combat and deals no more combat
+    // damage (506.4c, 800.4a) — before, the pilot was asked again and the second strike went to a player never attacked.
+    { const pl = this.table && this.combat && o.attacking && this.attackPlan && this.attackPlan.get(o); if (pl && (pl.dead || (pl.game && pl.game.eliminated))) return null; }
     const d = this.pilot.chooseDefender(this, o, dmg), ban = this.attackBansOf(o);
     if (!ban || !d || !ban.includes(d.game || d)) return d;
     return this.livingOpps().find(x => !ban.includes(x.game || x)) || d;
@@ -13975,7 +13980,7 @@ class Game {
       if (!this.table && this.pilot.ninjutsu && !this.over) this.pilot.ninjutsu(this);
       // Damage. The pilot points each attacker at an opponent; at a real table that player may block.
       const hits = [];
-      const assign = this.table ? this.combat.attackers.filter(o => o.zone === 'battlefield').map(o => [o, this.defenderFor(o, Math.max(0, this.combatPower(o)))]) : null;
+      const assign = this.table ? this.combat.attackers.filter(o => o.zone === 'battlefield').map(o => [o, this.defenderFor(o, Math.max(0, this.combatPower(o)))]).filter(x => x[1]) : null;   // (no player left to attack: out of combat)
       const blocks = this.table ? this.table.declareBlocks(this, assign) : null;
       // 509.1h / 509.2: each attacking creature no creature blocks is unblocked — "whenever this creature attacks and isn't
       // blocked" (Necrite, Floral Spuzzem) triggers as blockers are declared.
