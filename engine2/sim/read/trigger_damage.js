@@ -174,6 +174,9 @@ function readSpec(h, def) {
   // e2 (Taii Wakeen): "deals noncombat damage to a creature equal to that creature's toughness": the amount is its toughness then
   if (/ to an? creature equal to that creature's toughness$/.test(h)) { out.eqTough = true; h = h.replace(/ equal to that creature's toughness$/, ''); }
   if (/ for the first time each turn$/.test(h)) { out.firstTime = true; h = h.replace(/ for the first time each turn$/, ''); }
+  // online replay (Fblthp, Impossibly Lost: "When one or more of your opponents are dealt combat damage during your turn"): the
+  // recipient form during your turn too (damage-events.js sp.yourTurn)
+  if (/ are dealt (?:(?:non)?combat )?damage during your turn$/.test(h)) { out.yourTurn = true; h = h.replace(/ during your turn$/, ''); }
   // "is dealt excess [noncombat] damage" (120.4a; Game#noteDealt r.excess): the recipient form, on the records with excess
   if (/\bexcess\b/.test(h)) { const x = h.replace(/\bdealt excess /, 'dealt '); if (x === h) return null; out.excess = true; h = x; }
   // T326 batch 11: "Whenever a creature you control fights" (Foe-Razer Regent): the damage a fight deals (Game#noteDealt r.fight), by that creature

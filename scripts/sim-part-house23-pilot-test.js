@@ -752,5 +752,24 @@ row("Abdel Adrian, Gorion's Ward", () => {
   check('no Soldiers, no gap', sold === 0 && H.skips().length === 0, [sold, H.skips()]);
 });
 
+console.log("Fblthp, Impossibly Lost: one or more opponents dealt combat damage during your turn (online replay)");
+row('Fblthp, Impossibly Lost', () => {
+  const H = pod({ me: ['Fblthp, Impossibly Lost', 'Hill Giant', 'Island x12'] }); const g = H.G('me');
+  H.put('me:Fblthp, Impossibly Lost'); H.put('me:Hill Giant');
+  const h0 = g.you.hand.length;
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  const fb = H.find('me:Fblthp, Impossibly Lost', ['library']);
+  check('drew two (plus the draw step), Fblthp shuffled into the library, no gap', g.you.hand.length >= h0 + 3 && !!fb && H.skips().length === 0, [h0, g.you.hand.length, !!fb, H.skips(), H.log(/Fblthp/, 6)]);
+});
+
+console.log("Bolas's Citadel: a cost of ten sacrifices is never offered one fodder (online mix)");
+row("Bolas's Citadel (sac outlet)", () => {
+  const H = pod({ me: ["Bolas's Citadel", 'Hill Giant', 'Swamp x8'] }); const g = H.G('me');
+  H.put("me:Bolas's Citadel"); const hg = H.put('me:Hill Giant');
+  const outs = g.sacOutlets().filter(o => nm(o.obj) === "Bolas's Citadel");
+  const used = outs.some(o => g.useSacOutlet(o, hg));
+  check('listed as many, not used with one creature, no gap', outs.length === 1 && outs[0].many && !used && hg.zone === 'battlefield' && H.skips().length === 0, [outs.length, outs[0] && outs[0].many, used, hg.zone, H.skips()]);
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

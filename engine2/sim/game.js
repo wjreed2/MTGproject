@@ -12494,6 +12494,7 @@ class Game {
   }
   useSacOutlet(o, fodder) {
     const { obj, rec } = o, c = rec.a.cost || {};
+    if (o.many) return false;   // online mix (Bolas's Citadel, "Sacrifice ten nonland permanents"): one fodder never pays a cost of several
     if (fodder.zone !== 'battlefield' || obj.zone !== 'battlefield' || !F.matches(this, Object.assign({}, o.filter, { controller: null }), fodder, obj)) return false;
     const plan = o.cost.mv ? this.planPay(o.cost, { abilityOf: obj, rec }) : null;   // T122: an ability's cost
     if (o.cost.mv && !plan) return false;

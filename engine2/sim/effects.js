@@ -11124,7 +11124,7 @@ const OPS = {
       // "This Saga gains '{T}: Add {C}.'" / "…gains '{2}, {T}: Create …'" (Urza's Saga): the permanent itself keeps the ability
       // for as long as it stays on the battlefield.
       case 'self_ability': {
-        if (!ctx.src || ctx.src.zone !== 'battlefield') break;
+        if (!ctx.src || ctx.src.zone !== 'battlefield') { if (ctx.src && !ctx.announcing) return false; break; }   // online replay (Urza's Saga sacrificed with chapter I on the stack): it is gone, nothing gains anything (no gap)
         if (ctx.announcing) return false;
         const o = ctx.src, mana = rd.mana;
         const rec = { a: { kind: mana ? 'mana' : 'activated', cost: rd.a.cost, effects: e.sub, text }, idx: 'gained:' + (mana ? 'mana' : 'act') + ':' + text, granted: true, entry: o.bfEntries || 0 };
