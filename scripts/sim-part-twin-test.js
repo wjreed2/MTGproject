@@ -376,5 +376,13 @@ row('Naya Soulbeast: "… X +1/+1 counters, where X is the total mana value of a
   check('cast: a Forest and two Hill Giants revealed, 8 counters', m.zone === 'battlefield' && m.counters['+1/+1'] === 8, [m.zone, m.counters]);
 });
 
+row('Intrude on the Mind: "… a +1/+1 counter on it for each card put into your graveyard this way" (a9: a 0/0 Thopter)', () => {
+  const H = table(['Intrude on the Mind', 'Island x30'], ['Plains x30'], ['Plains x30']); const g = H.G('me');
+  H.t.active = g; g.phase = 'main1'; H.put('me:Intrude on the Mind', 'hand'); const y0 = g.you.graveyard.length;
+  H.cast('me:Intrude on the Mind', { pool: ['U', 'U', 'C', 'C', 'C'] }); H.settle();
+  const t = g.bf.find(o => /Thopter/.test(o.def.name)), n = g.you.graveyard.length - y0 - 1;
+  check('the Thopter lives with one counter per card of the other pile; no gap', t && n > 0 && t.counters['+1/+1'] === n && !H.skips().length, [t && t.counters, n, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
