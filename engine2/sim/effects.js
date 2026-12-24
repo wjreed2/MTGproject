@@ -16778,7 +16778,7 @@ function restrictionTargets(g, e, ctx, harm, anyPermanent) {
   if (/^the creature blocked by (?:equipped|enchanted) creature$/i.test(String(f.text || '').trim()) && ctx.evt && ctx.evt.event === 'block') return ctx.evt.other && ctx.evt.other.zone === 'battlefield' ? [ctx.evt.other] : [];
   // trip3 (Fear of Falling): "target creature defending player controls gets -2/-0 and loses flying": the data's second step names
   // "the same target creature …": the one the step before targeted (its pick, else ctx.aimed), still on the battlefield
-  if (/^the same target (?:creature|permanent)\b/i.test(String(f.text || '').trim())) { if (ctx.announcing) return []; const pv = ctx.prevEff && ctx.picked && ctx.picked.get(ctx.prevEff); return (pv && pv.length ? pv : ctx.aimed || []).filter(o => o && o.def && o.zone === 'battlefield'); }
+  if (/^the same target (?:creatures?|permanents?)\b/i.test(String(f.text || '').trim())) { if (ctx.announcing) return []; const pv = ctx.prevEff && ctx.picked && ctx.picked.get(ctx.prevEff); return (pv && pv.length ? pv : ctx.aimed || []).filter(o => o && o.def && o.zone === 'battlefield'); }
   // e3e415 (Cannibalize): "the other of those creatures": the one of the two targets the exile before it kept
   if (/^the other of those creatures$/i.test(String(f.text || '').trim()) && ctx.otherOfTwo !== undefined) return ctx.announcing ? [] : [ctx.otherOfTwo].filter(o => o && o.zone === 'battlefield');
   // e3e415 (Supper for Spiders): "the creature cards put onto the battlefield this way": what the return before it put there

@@ -396,5 +396,12 @@ row('Tomb of Annihilation, Sandfall Cell: "Each player loses 2 life unless they 
   check('the token creature is sacrificed, no land; the others lose 2; no gap', tk.zone !== 'battlefield' && o.you.life === 40 && g.you.life === 38 && o2.you.life === 38 && lands(g) === 4 && lands(o) === 4 && !H.skips().length, [tk.zone, g.you.life, o.you.life, o2.you.life, lands(g), lands(o), H.skips()]);
 });
 
+row('Agility Bobblehead: "Up to X target creatures … each gain haste … and can\'t be blocked this turn except by creatures with haste" (a9: "the same target creatures")', () => {
+  const H = table(['Agility Bobblehead', 'Savannah Lions', 'Island x30'], ['Grizzly Bears', 'Plains x30'], ['Plains x30']); const g = H.G('me');
+  H.t.active = g; g.phase = 'main1'; H.put('me:Agility Bobblehead'); const l = H.put('me:Savannah Lions'); H.put('op:Grizzly Bears'); H.settle();
+  H.aim(g, l); H.activate('me:Agility Bobblehead', 0, { pool: ['C', 'C', 'C'] }); H.settle();
+  check('the same creature gets the block limit; no gap', did(H.log(/./, 20), /Savannah Lions: blim:except haste/) && !H.skips().length, [H.log(/./, 6), H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
