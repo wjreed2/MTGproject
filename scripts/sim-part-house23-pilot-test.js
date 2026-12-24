@@ -1177,5 +1177,31 @@ row('Unleash Fury with only their creature to aim at (mix12)', () => {
   const r = { furyNone: c('Unleash Fury', H => { H.put('op:Hill Giant'); }), furyBears: c('Unleash Fury', H => { const b = H.put('me:Grizzly Bears'); b.sick = false; }) };
   check('not cast with only their Hill Giant to aim at; cast with our Bears', !r.furyNone && r.furyBears, r);
 });
+row("U.S.S. Reliant, From Hell's Heart (station; a name with full stops)", () => {
+  const H = mk({ me: ["U.S.S. Reliant, From Hell's Heart", 'Grizzly Bears', 'Craw Wurm x2', 'Island x6'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.t.active = g; g.phase = 'main1'; const gb = H.put('me:Grizzly Bears', 'graveyard'); H.put("me:U.S.S. Reliant, From Hell's Heart", 'hand');
+  H.cast("me:U.S.S. Reliant, From Hell's Heart", { pool: ['B', 'B', 'C', 'C'], aim: gb }); H.settle();
+  const sh = g.bf.find(o => o.def.name === "U.S.S. Reliant, From Hell's Heart");
+  const back = gb.zone === 'battlefield' && ((gb.counters || {}).finality || 0) === 1;
+  const st = by => { const m = H.put('me:' + by); m.sick = true; const sr = sh.def.activated.find(r => r.station), info = sr && g.activatable(sh, sr); if (info) { g.activate(sh, sr, Object.assign({}, info, { tapOther: m })); H.settle(); } return !!info; };
+  st('Craw Wurm'); const six = g.isCreature(sh);
+  H.turn('me', { main1: () => { g.phase = 'main1'; st('Craw Wurm'); } }); H.settle();
+  check('enters: the Bears back with a finality counter; 6 not a creature, 12 a flying one; no gap', !!sh && back && !six && g.isCreature(sh) && g.hasKw(sh, 'flying') && H.skips().length === 0, [!!sh, gb.zone, gb.counters, six, sh && sh.counters, H.skips()]);
+});
+row("Black Sun's Zenith is a sweep (mix12: a Hapatra deck cast it into ten of its own creatures)", () => {
+  const a = turn(["Black Sun's Zenith", 'Gray Ogre x6', 'Swamp x10'], ['Hill Giant', 'Island x8'], (H, g) => { lands(H, 6, 'Swamp'); for (let i = 0; i < 5; i++) H.put('me:Gray Ogre'); H.put('op:Hill Giant'); H.put("me:Black Sun's Zenith", 'hand'); });
+  const b = turn(["Black Sun's Zenith", 'Swamp x10'], ['Hill Giant', 'Craw Wurm', 'Serra Angel', 'Island x8'], (H, g) => { lands(H, 6, 'Swamp'); H.put('op:Hill Giant'); H.put('op:Craw Wurm'); H.put('op:Serra Angel'); H.put("me:Black Sun's Zenith", 'hand'); });
+  check('held with five Ogres of ours against one Giant; cast into three creatures of theirs with none of ours', !a.log.some(l => /cast Black Sun/.test(l)) && b.log.some(l => /cast Black Sun/.test(l)), [a.log.filter(l => /Black Sun/.test(l)), b.log.filter(l => /Black Sun/.test(l))]);
+});
+row("G'raha Tia, Scion Reborn without the life to pay (house replay 20261233)", () => {
+  const H = mk({ me: ["G'raha Tia, Scion Reborn", 'Sol Ring', 'Mind Stone', 'Island x6'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  H.t.active = g; g.phase = 'main1'; H.put("me:G'raha Tia, Scion Reborn"); g.pilot.chooseMay = () => true;
+  const tokens = () => g.bf.filter(o => o.isToken).length;
+  g.you.life = 3; H.put('me:Sol Ring', 'hand'); H.cast('me:Sol Ring', { pool: ['C'] }); H.settle(); const a = tokens();
+  check("Sol Ring (1) paid at 3 life: a Hero with a counter", a === 1 && g.you.life === 2, [a, g.you.life, H.log(/Hero|pay|life/i, 6)]);
+  H.turn('op'); H.t.active = g; g.phase = 'main1';
+  g.you.life = 1; H.put('me:Mind Stone', 'hand'); H.cast('me:Mind Stone', { pool: ['C', 'C'] }); H.settle();
+  check("Mind Stone (2) at 1 life: can't pay, no Hero; no gap", tokens() === 1 && g.you.life === 1 && H.skips().length === 0, [tokens(), g.you.life, H.skips(), H.log(/Hero|pay|life/i, 6)]);
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

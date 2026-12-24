@@ -141,7 +141,7 @@ const VERIFIED = new Set([
   // two Robots (itself and Alela multicolored), 12 a flying creature, its attack draws two)
   'Kavaron, Memorial World', 'Larval Scoutlander', 'Infinite Guideline Station',
   'U.S.S. Farragut, Bold Explorer',   // trip3: scripts/sim-part-trip3-test.js (station by Craw Wurm then Gray Ogre: 6, then 8, a 4/4 flying creature; the landfall put, end-step bottom and draw)
-  'Enterprise NX-01', "I.K.S. Negh'Var, Imperial Flagship", 'U.S.S. Enterprise-D, Galaxy-Class',   // online b19: scripts/sim-part-house23-pilot-test.js (the enter tap and stun counter; station by Craw Wurm to 6, flying and vigilance; Negh'Var 6 and 8 not a creature, 10 a flying creature; mix12 Enterprise-D: each turn's first charge counters exile the top card, 8 a flying creature)
+  'Enterprise NX-01', "I.K.S. Negh'Var, Imperial Flagship", 'U.S.S. Enterprise-D, Galaxy-Class', "U.S.S. Reliant, From Hell's Heart",   // online b19: scripts/sim-part-house23-pilot-test.js (the enter tap and stun counter; station by Craw Wurm to 6, flying and vigilance; Negh'Var 6 and 8 not a creature, 10 a flying creature; mix12 Enterprise-D: each turn's first charge counters exile the top card, 8 a flying creature; U.S.S. Reliant: its enter return with a finality counter, 6 not a creature, 12 a flying one)
   'U.S.S. Enterprise-A, Free Spirit', 'Rescue Skiff',   // picard: scripts/sim-part-picard-test.js (station by tapping, the 6+ / 10+ creature, flying, lifelink)
   'Wedgelight Rammer', 'Lumen-Class Frigate', 'Galvanizing Sawship', 'Uthros Scanship', 'Suurok-Class Science Vessel', 'Atmospheric Greenhouse',
   'Pinnacle Kill-Ship', 'Warmaker Gunship', 'Extinguisher Battleship', 'Class-4 Tactical Cube', 'Debris Field Crusher', 'Sledge-Class Seedship',

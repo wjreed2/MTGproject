@@ -2045,6 +2045,11 @@ function finishDef(def) {
     // c5c34c (Curator of Sun's Creation): 'Whenever you discover, …' filed under another event: discovering (read/trigger_state_trigger.js
     // 'discovered' hears effects.js discover's 'discovered'), its once-each-turn kept
     if (a.kind === 'triggered' && /^whenever you discover, /i.test(String(a.text || '').trim()) && !(a.trigger && a.trigger.event === 'state_trigger')) a.trigger = { event: 'state_trigger', subject: null, condition: null, once_each_turn: /\bthis ability triggers only once each turn\.?$/i.test(String(a.text || '').trim()) || undefined };
+    // house replay 20261233 (G'raha Tia, Scion Reborn at 4 life: "can't pay 6 life", then the Hero token made anyway): "you may pay X
+    // life … If you do, create … and put X +1/+1 counters on it" filed as one branch on the may-pay, its payment the first step: the
+    // steps after the payment hang on it ("If you do": a branch read 'did', ctx.prevDid of the payment)
+    for (const x of a.effects || []) if (x && x.op === 'branch' && /^if you do\b/i.test(String(x.text || '').trim()) && /^you may pay\b[^.]*\blife\b/i.test(String((x.condition && x.condition.text) || '').trim()) && (x.sub || []).length > 1 && x.sub[0] && x.sub[0].op === 'lose_life' && !(x.sub[1] && x.sub[1].op === 'branch' && x.sub[1].condition && /^if you do$/i.test(String(x.sub[1].condition.text || ''))))
+      x.sub = [x.sub[0], { op: 'branch', condition: { text: 'If you do' }, sub: x.sub.slice(1), text: x.text }];
     // T326 (Setzer, Wandering Gambler): "…, flip a coin." filed as a branch on the words "flip a coin" with nothing under it: the flip
     // itself (read/flip_coin.js 'one'; what a won flip does is another trigger's, "whenever you win a coin flip")
     if (a.effects && a.effects.length === 1 && a.effects[0] && a.effects[0].op === 'branch' && !(a.effects[0].sub || []).length && /^(?:you may )?flip a coin\.?$/i.test(String((a.effects[0].condition && a.effects[0].condition.text) || '').trim())) a.effects = [{ op: 'flip_coin', text: String(a.effects[0].condition.text).trim() }];
