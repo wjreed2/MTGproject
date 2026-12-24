@@ -1503,6 +1503,7 @@ const READ_TAIL = [
   // Vikya, Scorching Stalwart: a planeswalker's excess does not count)
   [/^if excess damage was dealt to (?:that|a) creature this way$/, () => ({ k: 'excess_way', cr: true })],
   [/^if excess damage would be dealt to that creature this way$/, () => ({ k: 'excess_way', would: true })],   // c5 (Megatron): the damage before it sent it to the controller (effects.js ctx.excessWould)
+  [/^if excess damage was dealt to that permanent this way$/, () => ({ k: 'excess_way' })],   // twin a5 (Violent Echoes: the creature or planeswalker it targeted)
   [/^if excess damage was dealt(?: to a permanent)? this way$/, () => ({ k: 'excess_way' })],   // (T300: Orbital Plunge, one creature dealt damage: "to a permanent" left out)
   // T16: "if three or more mana from creatures was spent to cast it" (Inga and Esika): the units the spell was paid with, by
   // what made each (Game#settleSpent obj.spentKinds)

@@ -254,5 +254,12 @@ row('Grisly Sigil: "Choose target creature or planeswalker. If it was dealt nonc
   check('a creature dealt noncombat damage this turn: 3 damage, 3 life', h.zone === 'graveyard' && H.G('me').you.life === 43 && !H.skips().length, [h.zone, H.G('me').you.life, H.skips()]);
 });
 
+row('Violent Echoes: "If excess damage was dealt to that permanent this way, empower Jace X"', () => {
+  const H = table(['Violent Echoes', 'Mountain x20'], ['Savannah Lions', 'Plains x8']);
+  const l = H.put('op:Savannah Lions'); H.put('me:Violent Echoes', 'hand'); H.cast('me:Violent Echoes', { aim: l }); H.settle();
+  const j = H.G('me').bf.find(o => o.def.name === 'Jace');
+  check('6 damage to a 2/1: a Jace token with 5 loyalty; no gap', l.zone === 'graveyard' && !!j && j.counters.loyalty === 5 && !H.skips().length, [l.zone, j && j.counters, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
