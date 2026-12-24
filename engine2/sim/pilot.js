@@ -970,8 +970,9 @@ function makePilot(options) {
     if (theirs >= 2 * mine + P.sweep) return now;
     // Under the gun: an opponent's board can take most of our life and the sweep costs them clearly more than us.
     if (ex('sweep2') && theirs >= mine + 8 && g.opps.some(x => !x.dead && boardPower(x.game) * 5 >= g.you.life * 3)) return now - 2;
-    // Or to stay alive: one opponent's board kills us through our blockers next turn.
-    if (ex('sweep')) {
+    // Or to stay alive: one opponent's board kills us through our blockers next turn (house5/6, mix9: a sweep that takes
+    // nothing of theirs saves no one: Aetherize with no creature attacking, cast in our own main phase)
+    if (ex('sweep') && theirs > 0) {
       const walls = g.bf.filter(o => g.isCreature(o)).length;
       for (const x of g.opps) { if (x.dead) continue; const ps = x.game.bf.filter(o => x.game.isCreature(o)).map(o => Math.max(0, x.game.chars(o).power)).sort((a, b) => b - a); if (ps.length > walls + 1 && ps.slice(walls).reduce((n, v) => n + v, 0) >= g.you.life && boardPower(x.game) > mine) return 80; }
     }

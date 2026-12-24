@@ -26291,7 +26291,14 @@ function estimate(g, list, ctx) {
       case 'win_game': v += 100; break;
       case 'scry': case 'surveil': case 'gain_life': case 'mill': case 'attach': v += 0.25; break;
       case 'modal': v += Math.max(0, ...((e.modes && e.modes.options) || []).map(o => estimate(g, o, ctx))); break;
-      case 'branch': case 'repeat_for_each': v += estimate(g, e.sub, ctx); break;
+      case 'branch': v += estimate(g, e.sub, ctx); break;
+      case 'repeat_for_each': {
+        // b13 (Second Harvest: "For each token you control, create a token that's a copy of it" with no token): a count of
+        // permanents that is 0 now repeats nothing; otherwise the step is worth what it was
+        let n = null; if (e.n && e.n.kind === 'count' && e.n.of && typeof e.n.of === 'object' && !e.n.of.text) { try { n = F.quantity(g, e.n, Object.assign({}, ctx || {}, { announcing: true }), 1); } catch (_) { n = null; } }
+        if (n === 0) break;
+        v += estimate(g, e.sub, ctx); break;
+      }
       default: break;
     }
   }

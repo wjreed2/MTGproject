@@ -972,5 +972,20 @@ row('Kefka, Dancing Mad', () => {
   check('no life lost, no gap', o.you.life === l0 && H.skips().filter(s => /Kefka/.test(s)).length === 0, [l0 - o.you.life, H.skips()]);
 });
 
+console.log("Second Harvest: not cast with no token to copy, cast with tokens (online b13)");
+row('Second Harvest', () => {
+  const none = turn(['Second Harvest', 'Forest x8'], ['Grizzly Bears', 'Forest x8'], (H, g) => { lands(H, 4, 'Forest'); H.put('me:Second Harvest', 'hand'); });
+  const some = turn(['Second Harvest', 'Forest x8'], ['Grizzly Bears', 'Forest x8'], (H, g) => { lands(H, 4, 'Forest'); H.put('me:Second Harvest', 'hand');
+    require('../engine2/sim/effects').run(g, [{ op: 'create_token', n: { kind: 'fixed', value: 2 }, token: { name: 'Soldier', types: 'Creature — Soldier', colors: ['W'], pt: '1/1' }, target: { who: 'you' }, text: 'Create two 1/1 white Soldier creature tokens.' }], { src: g.bf[0] }); });
+  const a = did(none.log, /cast Second Harvest/), b = did(some.log, /cast Second Harvest/);
+  check('none: kept; two Soldiers: cast', !a && b, [a, b]);
+});
+
+console.log("Aetherize is not cast in our own main phase to survive a big board: it returns nothing with no one attacking (house5/6, mix9)");
+row('Aetherize', () => {
+  const { log } = turn(['Aetherize', 'Island x8'], ['Craw Wurm', 'Hill Giant', 'Grizzly Bears', 'Forest x8'], (H, g) => { H.put('op:Craw Wurm'); H.put('op:Hill Giant'); H.put('op:Grizzly Bears'); g.you.life = 8; lands(H, 4, 'Island'); H.put('me:Aetherize', 'hand'); });
+  check('held, not cast', !did(log, /cast Aetherize/), log.filter(x => /cast /.test(x)));
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
