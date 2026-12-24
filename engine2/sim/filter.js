@@ -1519,7 +1519,8 @@ function quantity(g, n, ctx, dflt) {
   else if (rda.what === 't274' && rda.k === 'aimCtlPerms') { const a0 = ctx && ctx.anyPick ? [...ctx.anyPick.values()].find(x => x && (x.opp || x.obj)) : null;
     const h = !a0 ? null : a0.opp ? (a0.opp.dead ? null : a0.opp.game) : (a0.obj.zone === 'battlefield' ? a0.obj.home : null); v = !h || !h.bf ? 0 : h.bf.filter(o => ppFits(h, o, rda.nn, ctx && ctx.src)).length; }
   else if (it && it.what === 'carry' && it.t6) v = carried(ctx);   // T6: 'that many' filed as a count (Elder Brain)
-  else if (rda.what === 'carry' && rda.step === 'counters_removed') v = ctx && ctx.removedCounters != null ? ctx.removedCounters : null;
+  // (house replay 20261232: Mutated Cultist's trigger copied by Ulalek, its removal step never run on that copy: nothing removed this way, 0)
+  else if (rda.what === 'carry' && rda.step === 'counters_removed') v = ctx && ctx.removedCounters != null ? ctx.removedCounters : ctx && !ctx.announcing && ctx.rec ? 0 : null;
   // c5 (Jetfire, Ingenious Scientist): "Remove one or more +1/+1 counters from among artifacts you control: Target player adds that much
   // {C}": nothing before it in the ability; "that much" is the counters its cost removed (Game#activate ctx.removedCounters)
   else if (rda.what === 'carry' && !rda.step && ctx && ctx.activated && ctx.amount == null && ctx.removedCounters != null && /^remove one or more [^:]*\bcounters\b[^:]*:[^.]*\bthat much\b/i.test(String(ctx.abilityText || ''))) v = ctx.removedCounters;   // (T263: with a wrapper too, "an additional {B} for each …" plus 1)

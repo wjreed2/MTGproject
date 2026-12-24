@@ -1113,5 +1113,43 @@ row('Ginger, Queen of Sweets', () => {
   const a1 = t ? H.activate('me:Gingerbrute', 0, { pool: ['W'] }) : null; H.settle(); const life = g.you.life; t.tapped = false; t.sick = false; const a2 = t ? H.activate('me:Gingerbrute', 1, { pool: ['W', 'W'] }) : null; H.settle();
   check("the Gingerbrute token has both abilities (mix11): the evasion activates, the sacrifice gains 3; no gap", acts.length === 2 && a1 === true && a2 === true && g.you.life === life + 3 && t.zone !== 'battlefield' && H.skips().length === 0, [acts.map(r => r.a.text), a1, a2, life, g.you.life, H.skips()]);
 });
+row('One with the Machine', () => {
+  const a = turn(['One with the Machine', 'Island x10'], ['Island x8'], (H, g) => { lands(H, 4, 'Island'); H.put('me:One with the Machine', 'hand'); });
+  const b = turn(['One with the Machine', 'Sol Ring', 'Island x10'], ['Island x8'], (H, g) => { lands(H, 4, 'Island'); H.put('me:Sol Ring'); H.put('me:One with the Machine', 'hand'); });
+  check('not cast with no artifact (draws 0, mix11); cast with Sol Ring', !a.log.some(l => /cast One with the Machine/.test(l)) && b.log.some(l => /cast One with the Machine/.test(l)), [a.log.filter(l => /One with/.test(l)), b.log.filter(l => /One with/.test(l))]);
+});
+row('Enterprise NX-01 and I.K.S. Negh\'Var (station, online b19)', () => {
+  const H = mk({ me: ['Enterprise NX-01', "I.K.S. Negh'Var, Imperial Flagship", 'Craw Wurm x2', 'Gray Ogre x2'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.t.active = g; g.phase = 'main1';
+  const gb = H.put('op:Grizzly Bears'); H.put('me:Enterprise NX-01', 'hand');
+  H.cast('me:Enterprise NX-01', { pool: ['W', 'U', 'C', 'C', 'C', 'C'], aim: gb });
+  const en = g.bf.find(o => o.def.name === 'Enterprise NX-01');
+  check('Enterprise enters: the Bears tapped with a stun counter', !!en && gb.tapped && ((gb.counters || {}).stun || 0) === 1, [!!en, gb.tapped, gb.counters, H.log(/Enterprise|stun|tap/i, 5)]);
+  const st = (sh, by) => { const m = H.put('me:' + by); m.sick = true; const sr = sh.def.activated.find(r => r.station), info = sr && g.activatable(sh, sr); if (info) { g.activate(sh, sr, Object.assign({}, info, { tapOther: m })); H.settle(); } return !!info; };
+  st(en, 'Craw Wurm');
+  check('Enterprise at six: a flying, vigilant artifact creature', (en.counters || {}).charge === 6 && g.isCreature(en) && g.hasKw(en, 'flying') && g.hasKw(en, 'vigilance'), [en.counters, g.isCreature(en)]);
+  const ng = H.put("me:I.K.S. Negh'Var, Imperial Flagship"); st(ng, 'Craw Wurm'); const six = g.isCreature(ng);
+  H.turn('me', { main1: () => { g.phase = 'main1'; st(ng, 'Gray Ogre'); } }); H.settle();
+  check("Negh'Var: six not a creature; eight not yet", !six && (ng.counters || {}).charge === 8 && !g.isCreature(ng), [six, ng.counters, g.isCreature(ng), H.skips()]);
+  H.turn('me', { main1: () => { g.phase = 'main1'; st(ng, 'Gray Ogre'); } }); H.settle();
+  check("Negh'Var at ten: a flying creature", (ng.counters || {}).charge >= 10 && g.isCreature(ng) && g.hasKw(ng, 'flying') && H.skips().length === 0, [ng.counters, g.isCreature(ng), H.skips()]);
+});
+row('A text change on a permanent whose def is a wrapper (Deadpool with Kinnan, house replay 20261232; Trait Doctoring, mix11)', () => {
+  const H = mk({ me: ['Trait Doctoring', 'Island x4'], op: ['The World Tree'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const w = H.put('op:The World Tree'); H.settle(); w.def = Object.assign(Object.create(w.def), { colors: ['G'] });
+  const ok = require('../engine2/sim/text-fx').apply(g, w, { kind: 'land', from: 'forest', to: 'island' }, 'eot');
+  check('the card under the wrapper is found and rebuilt', ok === true && w.def.name === 'The World Tree', [ok, w.def.name]);
+});
+row("Agadeem's Awakening (house replay 20261232)", () => {
+  const A = "Agadeem's Awakening // Agadeem, the Undercrypt";
+  const { H } = turn([A, 'Grizzly Bears', 'Hill Giant', 'Swamp x10'], ['Island x8'], (H, g) => { lands(H, 5, 'Swamp'); H.put('me:Grizzly Bears', 'graveyard'); H.put('me:Hill Giant', 'graveyard'); H.put('me:' + A, 'hand'); });
+  check('the pilot judges it with no filter gap', H.skips().filter(s => /Agadeem/.test(s)).length === 0, H.skips());
+});
+row("Mutated Cultist's cost cut when its removal step never ran (a copy by Ulalek, house replay 20261232)", () => {
+  const H = mk({ me: ['Mutated Cultist', 'Swamp x4'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const mc = H.put('me:Mutated Cultist'), rec = mc.def.triggers[0];
+  require('../engine2/sim/effects').run(g, [rec.a.effects[1]], { src: mc, rec, trigger: true });
+  check('nothing removed this way: a cut of 0, no gap', H.skips().length === 0, H.skips());
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

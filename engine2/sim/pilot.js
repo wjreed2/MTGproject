@@ -947,29 +947,32 @@ function makePilot(options) {
     const zero = n => { if (!n || !(n.kind === 'count' || n.kind === 'variable') || (n.of && typeof n.of === 'object' && n.of.text)) return false; let v = null; try { v = F.quantity(g, n, live, 1); } catch (_) { v = null; } return v === 0; };
     if (prevDead && e.n && /\bthat (?:creature|permanent|card)'?s?\b|\bthis way\b|\bthe sacrificed\b/i.test(String(e.n.formula || ''))) return true;
     const f = e.target && e.target.object;
+    // (house replay 20261232: a probe with words the filter cannot read logged Agadeem's Awakening's "that each have a different mana
+    // value X or less" as a gap 16 times; a filter with words is never judged here, so it never counts as dead)
+    const quietMatch = (h, ff, o, src) => (ff && ff.text ? true : F.matches(h, ff, o, src));
     if (f && /\b(?:attacking|blocking)\b/i.test(String(f.text || '')) && !all.some(h => h.bf.some(o => o.attacking || o.blocking))) return true;
     // b16 (Defile, "Target creature gets -1/-1 until end of turn for each Swamp you control", cast after Massacre Girl left only
     // its own creature): a step that only shrinks or burns one target creature, with no creature of an opponent's it may target
     { const neg = x => x && ((x.op === 'pump' && x.pump && (+x.pump.t < 0 || +x.pump.p < 0) && !(+x.pump.t > 0)) || (x.op === 'damage' && !x.target));
       if (f && e.target.n_targets && !f.all && !f.zone && f.controller !== 'you' && (f.types || []).length === 1 && f.types[0] === 'creature'
         && (neg(e) || (e.op === 'repeat_for_each' && (e.sub || []).length && e.sub.every(neg)) || (e.op === 'damage' && e.target.who === 'any'))) {
-        let any = true; try { any = all.some(h => h !== g && h.bf.some(o => o.zone === 'battlefield' && h.isCreature(o) && F.matches(h, Object.assign({}, f, { controller: null }), o, ctx && ctx.src))); } catch (_) { any = true; }
+        let any = true; try { any = all.some(h => h !== g && h.bf.some(o => o.zone === 'battlefield' && h.isCreature(o) && quietMatch(h, Object.assign({}, f, { controller: null }), o, ctx && ctx.src))); } catch (_) { any = true; }
         if (!any) return true;
       } }
     if (e.op === 'repeat_for_each' || e.op === 'create_token') return zero(e.n);
     // house8 (seed 20261231): Goblin War Strike with no Goblin, Battle Hymn with no creature: an amount counted now that is 0
-    if (DEAD_MAG.has(e.op) && e.n && e.n.kind === 'count' && zero(e.n)) return true;
+    if (DEAD_MAG.has(e.op) && e.n && (e.n.kind === 'count' || (e.n.kind === 'variable' && /\b(?:greatest|highest|total|number of)\b/i.test(String(e.n.formula || '')) && !/\bx\b/i.test(String(e.n.formula || '')))) && zero(e.n)) return true;   // (mix11 One with the Machine with no artifact: a counted formula, never X)
     // Overrun / Haze of Rage with no creature of ours: a pump, keyword or counter on each permanent we control, and none there
     if ((e.op === 'pump' || e.op === 'grant_keyword' || e.op === 'put_counter') && f && f.all && f.controller === 'you' && !f.zone) {
-      let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && F.matches(g, Object.assign({}, f, { all: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
+      let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && quietMatch(g, Object.assign({}, f, { all: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
       if (!any) return true; }
     // a return from our own graveyard with no card there it could take (Mythos of Brokkos's second half on an empty graveyard)
     if ((e.op === 'return_from_gy' || e.op === 'reanimate') && f && f.zone === 'graveyard' && e.target.who === 'you' && (e.zone_from || 'graveyard') === 'graveyard' && g.you && g.you.graveyard) {
-      let any = true; try { any = g.you.graveyard.some(o => F.matches(g, Object.assign({}, f, { zone: null, controller: null, all: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
+      let any = true; try { any = g.you.graveyard.some(o => quietMatch(g, Object.assign({}, f, { zone: null, controller: null, all: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
       if (!any) return true; }
     // Tip the Scales with no creature: "Sacrifice a creature." with none of ours to sacrifice (and the step that counts it after)
     if (e.op === 'sacrifice_forced' && e.target && e.target.who === 'you' && f && !f.all) {
-      let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && F.matches(g, Object.assign({}, f, { controller: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
+      let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && quietMatch(g, Object.assign({}, f, { controller: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
       if (!any) return true; }
     // Clockspinning on turn 1: "Choose a counter on target permanent or suspended card. Remove that counter … or put another of
     // those counters on it" with no counter on any permanent or card in exile
@@ -977,7 +980,7 @@ function makePilot(options) {
       const has = o => Object.values(o.counters || {}).some(v => +v > 0);
       if (!all.some(h => h.bf.some(has) || ((h.you && h.you.exile) || []).some(has))) return true; }
     if (e.op === 'untap') { if (!f || !f.all) return false;
-      let any = true; try { any = all.some(h => h.bf.some(o => o.zone === 'battlefield' && (o.tapped || (o.def.manaAbilities || []).length || g.isLandObj(o)) && F.matches(g, Object.assign({}, f, { all: null }), o, ctx && ctx.src))); } catch (_) { any = true; }
+      let any = true; try { any = all.some(h => h.bf.some(o => o.zone === 'battlefield' && (o.tapped || (o.def.manaAbilities || []).length || g.isLandObj(o)) && quietMatch(g, Object.assign({}, f, { all: null }), o, ctx && ctx.src))); } catch (_) { any = true; }
       return !any; }
     if (e.op === 'branch') { const rb = e.condition && e.condition.text ? require('./read/branch').readText(String(e.condition.text)) : null; return !!(rb && rb.k === 'paid' && ctx && ctx.src && ctx.src.castMode !== rb.what); }
     return false;

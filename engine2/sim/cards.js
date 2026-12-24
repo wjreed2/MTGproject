@@ -1031,7 +1031,9 @@ function buildDef(entry) {
 }
 const ENTRY = new WeakMap();
 /** The card data a def was built from (a face: its card's), or null. */
-const entryOf = d => (d && (ENTRY.get(d) || (d.formBase && ENTRY.get(d.formBase)))) || null;
+// (house replay 20261232, mix11: Deadpool's text box exchange with Kinnan and Trait Doctoring on The World Tree found no entry: their
+// def was a wrapper made with Object.create(def) over the card's own (a type or colour change kept on the def); the card under it counts)
+const entryOf = d => { for (let x = d, i = 0; x && typeof x === 'object' && i < 6; x = Object.getPrototypeOf(x), i++) { const e = ENTRY.get(x) || (Object.prototype.hasOwnProperty.call(x, 'formBase') && x.formBase && ENTRY.get(x.formBase)); if (e) return e; } return null; };
 
 const NUMW = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
 const COLOUR_LETTER = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
