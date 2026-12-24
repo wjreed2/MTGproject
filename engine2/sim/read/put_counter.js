@@ -236,6 +236,12 @@ function read(e, a, def, where, ptext, prev) {
   // creature it enchants (effects.js counterOnto 'host')
   if (a && a.kind === 'triggered' && /^at the beginning of the upkeep of enchanted creature'?s controller, put an? [^ ]+ counter on that creature\.?$/.test(lc(a.text || '').trim()) && e.target && e.target.object && /^that creature$/i.test(String(e.target.object.text || '').trim())) {
     rd.kind = lc(e.counter_kind || ''); rd.onto = 'host'; return rd; }
+  // house playtest A26 (Tarrian's Soulcleaver: "Whenever another artifact or creature is put into a graveyard from the battlefield, put
+  // a +1/+1 counter on equipped creature."): the data names no object; the words do, the creature this is attached to. Unattached,
+  // there is none and nothing is done (it was a creature of the pilot's choice).
+  if (a && a.kind !== 'static' && !(e.target && (e.target.n_targets || e.target.object)) && (a.effects || []).filter(x => x && x.op === 'put_counter').length === 1
+    && /\bput (?:an?|one|two|three|four|five|x|\d+) [a-z0-9+\/-]+ counters? on (?:equipped|enchanted) (?:creature|permanent|artifact|land)\.?$/.test(lc(e.text || a.text || '').replace(/\s*\([^)]*\)/g, '').trim())) {
+    rd.kind = lc(e.counter_kind || ''); rd.onto = 'host'; rd.hostA26 = true; return rd; }
   // c5c34c (Chief Montgomery Scott): "You may put a creature or Spacecraft card from your hand onto the battlefield. It enters with X
   // additional +1/+1 counters on it if it's a creature and X additional charge counters on it if it's a Spacecraft": the card put
   // (ctx.last), each kind only for its type (rd.lastType; the data's condition is that type: read here)
@@ -267,6 +273,10 @@ function read(e, a, def, where, ptext, prev) {
   // you attacked this turn": the same, X counted as it resolves (filter.js quantity: Game#attackedByTurn)
   { const m = /(?:^|, )put an? ([a-z0-9+/\-]+) counter on each of up to x target creatures you control, where x is (the number of opponents you attacked this turn)$/.exec(t0 || lc(at).replace(/\.$/, ''));   // (the data keeps the words on the ability only)
     if (m) { rd.form = 'targets_x'; rd.kind = m[1]; rd.n = { kind: 'fixed', value: 1 }; rd.nTargets = { kind: 'variable', formula: m[2] }; return rd; } }
+  // house playtest A23 (The Wise Mothman): "… on each of up to X target creatures, where X is the number of nonland cards milled this
+  // way": the same, X the cards of the triggering mill (filter.js quantity: the event's whole batch)
+  { const m = /(?:^|, )put an? ([a-z0-9+/\-]+) counter on each of up to x target creatures, where x is (the number of (?:non-?land )?cards milled this way)$/.exec(t0 || lc(at).replace(/\.$/, ''));
+    if (m && a && a.kind === 'triggered') { rd.form = 'targets_x'; rd.kind = m[1]; rd.n = { kind: 'fixed', value: 1 }; rd.nTargets = { kind: 'variable', formula: m[2] }; return rd; } }
   // T326 (lock hole, Dust of Moments): "Put two time counters on each permanent with a time counter on it and each suspended
   // card": the suspended cards too (every player's, in exile); the permanents alone were read before
   { const m = /^put (one|two|three|four|five|a|an|\d+) time counters? on each permanent with a time counter on it and each suspended card$/.exec(t0);

@@ -320,5 +320,103 @@ row('Syr Konrad', () => {
   check('a creature card leaves an opponent\'s graveyard: nothing', d('op') === 3, H.life());
 });
 
+console.log('"That entered this turn" is this player\'s turn, not the round (about 50 cards)');
+row('Octomancer', () => {
+  const H = T({ me: ['Dragon Fodder', 'Mountain x10'], op: ['Mountain x10'], op2: ['Octomancer', 'Mountain x10'] }); H.put('op2:Octomancer'); H.put('me:Dragon Fodder', 'hand');
+  const toks = () => H.G('op2').bf.filter(o => o.isToken).length;
+  H.turn('me', { main1: () => H.cast('me:Dragon Fodder', { keepTurn: true }) });
+  const a = toks(); H.t.round--; H.turn('op', {}); const b = toks();   // (the round number is shared by the seats of a real game)
+  check('a token that entered on this turn is copied at its end step', a === 1, a);
+  check('at the next player\'s end step nothing entered this turn: no copy', b === a, [a, b]);
+});
+
+console.log('"Put a counter on equipped creature" with nothing equipped does nothing');
+row("Tarrian's Soulcleaver", () => {
+  const H = T({ me: ["Tarrian's Soulcleaver", 'Hill Giant', 'Goblin Piker', 'Craw Wurm'] }); for (const n of ["Tarrian's Soulcleaver", 'Hill Giant', 'Goblin Piker', 'Craw Wurm']) H.put('me:' + n);
+  const g = H.G('me'), by = n => g.bf.find(o => nm(o) === n), cs = n => ((by(n).counters || {})['+1/+1'] || 0);
+  g.move(by('Goblin Piker'), 'graveyard'); H.settle();
+  check('unattached: no creature gets the counter', cs('Hill Giant') === 0 && cs('Craw Wurm') === 0, [cs('Hill Giant'), cs('Craw Wurm')]);
+  by("Tarrian's Soulcleaver").attachedTo = by('Craw Wurm'); g.dirty();
+  g.move(by('Hill Giant'), 'graveyard'); H.settle();
+  check('attached: the equipped creature gets it', cs('Craw Wurm') === 1, cs('Craw Wurm'));
+});
+
+console.log('A keyword given to a whole group reaches every creature of it (21 cards)');
+row('End-Raze Forerunners', () => {
+  const H = T({ me: ['End-Raze Forerunners', 'Hill Giant', 'Craw Wurm'] }); H.put('me:Hill Giant'); H.put('me:Craw Wurm'); H.cast('me:End-Raze Forerunners'); H.settle();
+  const k = ['Hill Giant', 'Craw Wurm'].map(n => ['vigilance', 'trample'].every(x => H.kws('me:' + n).includes(x)));
+  check('both other creatures are 2 bigger with vigilance and trample', k[0] && k[1] && H.pt('me:Hill Giant') === '5/5' && H.pt('me:Craw Wurm') === '8/6', [k, H.pt('me:Hill Giant'), H.pt('me:Craw Wurm')]);
+});
+
+console.log('"If you put a Cave onto the battlefield this way"');
+row('Spelunking', () => {
+  for (const [land, gain] of [['Mountain', 0], ['Pit of Offerings', 4]]) {
+    const H = T({ me: ['Spelunking', land, 'Hill Giant x20'] }); H.put('me:' + land, 'hand'); H.cast('me:Spelunking'); H.settle();
+    check('Spelunking putting in ' + land + ': ' + gain + ' life', lifeOf(H, 'me') === 40 + gain && H.bf('me').includes(land), [H.life(), H.bf('me')]);
+  }
+});
+
+console.log('An overloaded spell\'s "each creature that had a counter put on it this way" is every creature it reached');
+row('Spectacular Showdown', () => {
+  const H = T({ me: ['Hill Giant', 'Goblin Piker'], op: ['Spectacular Showdown', 'Craw Wurm x2'], op2: ['Craw Wurm x2'] });
+  for (const c of ['me:Hill Giant', 'me:Goblin Piker', 'op:Craw Wurm', 'op2:Craw Wurm']) H.put(c);
+  const r = H.cast('op:Spectacular Showdown', { mode: 'overload' }); H.settle();
+  const all = ['me', 'op', 'op2'].flatMap(x => H.G(x).bf.filter(o => H.G(x).isCreature(o)));
+  check('overloaded: every creature has the counter and is goaded', !!r && all.length === 4 && all.every(o => (o.counters || {})['double strike'] === 1 && !!o.goad), all.map(o => [nm(o), o.counters, !!o.goad]));
+});
+
+console.log('"Whenever one or more nonland cards are milled … up to X target creatures": X is the whole mill, one trigger');
+row('The Wise Mothman', () => {
+  for (const [spell, opt] of [['Glimpse the Unthinkable', { aim: 'op' }], ['Maddening Cacophony', { noKick: true }]]) {
+    const mine = ['The Wise Mothman', 'Hill Giant', 'Craw Wurm', 'Goblin Piker'];
+    const H = T({ me: mine.concat([spell]), op: ['Hill Giant x60'], op2: ['Hill Giant x60'] }); for (const c of mine) H.put('me:' + c);
+    for (const x of ['op', 'op2']) { const y = H.G(x).you; y.library = y.library.filter(o => nm(o) === 'Hill Giant'); }
+    H.cast('me:' + spell, opt); H.settle();
+    const cs = H.G('me').bf.filter(o => mine.includes(nm(o))).map(o => (o.counters || {})['+1/+1'] || 0);
+    check(spell + ': one counter on each of the four creatures', JSON.stringify(cs) === '[1,1,1,1]', cs);
+  }
+});
+
+console.log('"Triggers an additional time" doubles keyword attack triggers too (Isshin, Two Heavens as One)');
+row('Isshin', () => {
+  for (const withI of [false, true]) {
+    const H = T({ me: ['Isshin, Two Heavens as One', 'Voice of Victory', 'Goblin Wardriver', 'Hill Giant'] }); if (withI) H.put('me:Isshin, Two Heavens as One');
+    for (const c of ['Voice of Victory', 'Goblin Wardriver', 'Hill Giant']) H.put('me:' + c);
+    H.turn('me', { attack: [['me:Voice of Victory', 'op'], ['me:Goblin Wardriver', 'op'], ['me:Hill Giant', 'op']] });
+    // Voice 1 + Wardriver 2 + Giant 3 = 6; each mobilize 2 makes 2 Warriors (1 each); each battle cry gives +1/+0 to the two other
+    // declared attackers (it resolves before the Warriors arrive: the controller's order)
+    const k = withI ? 2 : 1, want = 40 - (6 + 2 * k + 2 * k);
+    check((withI ? 'with' : 'without') + ' Isshin: mobilize and battle cry ' + (withI ? 'twice' : 'once'), lifeOf(H, 'op') === want, [H.life(), want]);
+  }
+});
+
+console.log('"Each player creates … The tokens are goaded": its controller\'s own token too (Rendmaw, Creaking Nest)');
+row('Rendmaw', () => {
+  const H = T({ me: ['Rendmaw, Creaking Nest'] }); H.cast('me:Rendmaw, Creaking Nest'); H.settle();
+  const birds = ['me', 'op', 'op2'].map(x => H.G(x).bf.filter(o => o.isToken));
+  check('three Birds, each goaded', birds.every(b => b.length === 1 && !!b[0].goad), birds.map(b => b.map(o => [nm(o), !!o.goad])));
+});
+
+console.log('"Those tokens plus that many Squirrels": token copies count too (Chatterfang, Squirrel General)');
+row('Chatterfang', () => {
+  const H = T({ me: ['Chatterfang, Squirrel General', 'Hill Giant', 'Quasiduplicate'] }); H.put('me:Chatterfang, Squirrel General'); H.put('me:Hill Giant');
+  H.cast('me:Quasiduplicate', { aim: 'me:Hill Giant' }); H.settle();
+  const tk = H.G('me').bf.filter(o => o.isToken).map(nm).sort();
+  check('Quasiduplicate under Chatterfang: the copy and a Squirrel', JSON.stringify(tk) === '["Hill Giant","Squirrel"]', tk);
+});
+
+console.log('"That creature" inside an "if" arm is the ability\'s one target (27 cards)');
+row('Vines of Vastwood', () => {
+  const H = T({ me: ['Vines of Vastwood', 'Hill Giant', 'Craw Wurm'] }); H.put('me:Hill Giant'); H.put('me:Craw Wurm');
+  H.cast('me:Vines of Vastwood', { aim: 'me:Hill Giant', kicked: true }); H.settle();
+  check('kicked: the targeted creature gets +4/+4, the other nothing', H.pt('me:Hill Giant') === '7/7' && H.pt('me:Craw Wurm') === '6/4', [H.pt('me:Hill Giant'), H.pt('me:Craw Wurm')]);
+});
+row('Fear of Immobility', () => {
+  const H = T({ me: ['Fear of Immobility'], op: ['Colossal Dreadmaw'] }); H.put('op:Colossal Dreadmaw');
+  H.cast('me:Fear of Immobility', { aim: 'op:Colossal Dreadmaw' }); H.settle();
+  const o = H.G('op').bf.find(x => nm(x) === 'Colossal Dreadmaw');
+  check('an opponent\'s creature is tapped and gets the stun counter', !!o && o.tapped && (o.counters || {}).stun === 1, o && [o.tapped, o.counters]);
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

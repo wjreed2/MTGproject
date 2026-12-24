@@ -151,7 +151,7 @@ const OFFSPRING_REC = { a: { kind: 'triggered', trigger: { event: 'etb', control
     const base = copyFace(s.frontDef || require('./layers').own(s));
     const td = base._offspring1 || (base._offspring1 = Object.assign(Object.create(base), { basePower: 1, baseToughness: 1, hasPT: true }));
     const k = Math.min(g.tokenMultFor(td), 40);
-    const make = () => { for (let i = 0; i < k; i++) if (!g.createToken(td, {})) break; };   // T209: together (603.6a)
+    const make = () => { for (let i = 0; i < k; i++) if (!g.createToken(td, {})) break; require('./effects').plusTokens(g, 1); };   // T209: together (603.6a)
     if (g.enterTogether) g.enterTogether(make); else make();
     g.note(`    offspring: a 1/1 token copy of ${base.name}`);
   } };
@@ -164,7 +164,7 @@ const SQUAD_REC = { a: { kind: 'triggered', trigger: { event: 'etb', controller_
     const td = copyFace(s.frontDef || require('./layers').own(s));
     const k = Math.min(n * g.tokenMultFor(td), 40);
     // T209: one event (603.6a): the copies enter together and each sees the others enter (Game#enterTogether)
-    const make = () => { for (let i = 0; i < k; i++) if (!g.createToken(td, {})) break; };
+    const make = () => { for (let i = 0; i < k; i++) if (!g.createToken(td, {})) break; require('./effects').plusTokens(g, n); };
     if (g.enterTogether) g.enterTogether(make); else make();
     g.note(`    squad: ${n} token cop${n === 1 ? 'y' : 'ies'} of ${td.name}`);
   } };
@@ -186,11 +186,11 @@ function entered(g, obj) {
 /** Game#combatPhase: each declared attacker's "whenever this creature attacks" keyword triggers. */
 function attacks(g, o) {
   const d = o.def;
-  if (d.mobilize && !o.neutered && g.hasKw(o, 'mobilize')) g.queue.push({ src: o, rec: MOBILIZE_REC, evt: { obj: o, controller: 'you', event: 'attack', mobilize: d.mobilize } });
+  if (d.mobilize && !o.neutered && g.hasKw(o, 'mobilize')) g.atkKw({ src: o, rec: MOBILIZE_REC, evt: { obj: o, controller: 'you', event: 'attack', mobilize: d.mobilize } });
   // granted instances (Infantry Shield's "mobilize X, where X is its power": read/grant_keyword.js rd.mobilize), one trigger each
   if (g.hasKw(o, 'mobilize')) for (const v of ((g.chars(o).kwParam || {}).mobilize || [])) {   // (statics' rd.mobilize and grant mods' n)
     const m = v === 'power' ? { formula: 'its power' } : { n: v };
-    g.queue.push({ src: o, rec: MOBILIZE_REC, evt: { obj: o, controller: 'you', event: 'attack', mobilize: m } });
+    g.atkKw({ src: o, rec: MOBILIZE_REC, evt: { obj: o, controller: 'you', event: 'attack', mobilize: m } });
   }
 }
 

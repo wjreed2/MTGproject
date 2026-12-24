@@ -1,6 +1,15 @@
 'use strict';
 // e3: names first printed in a set ("with a name originally printed in the <set> expansion"; engine2/sim/data/original-sets.json)
 let ORIG = null;
+/** Did o enter the battlefield during the turn now being played? (house playtest A25: Game#turn is the round, shared by every
+ *  seat, so "entered this turn" took in everything that entered on another player's turn of the same round; the table's turn id
+ *  is one player's one turn. A change of control is not an entry: Game#takeControl keeps the id.) */
+function enteredNow(g, o) {
+  if (!o) return false; const h = o.home || g;
+  if (o.enteredTid != null) return o.enteredTid === (h.table ? h.table.turnId() : h.turnKey);
+  return o.enteredTurn === h.turn;
+}
+
 function origSet(set, o) { if (!ORIG) { ORIG = {}; const d = require('./data/original-sets.json').sets; for (const k in d) ORIG[k] = new Set(d[k]); } const S = ORIG[set], d = o && o.def; if (!S || !d) return false; return S.has(d.name) || (!!d.frontName && S.has(d.frontName)) || String(d.name || '').split(' // ').some(n => S.has(n)); }
 /** T180: a player's counters of one kind (poison on the seat or a goldfish opponent; the rest Game#givePlayerCounter's pcounters). */
 function playerCounters(p, kind) { const h = p.game || (p.you ? p : null); if (kind === 'poison') return (h ? h.you.poison : p.poison) || 0; return (h && h.you.pcounters && h.you.pcounters[kind]) || 0; }
@@ -522,11 +531,11 @@ function interpretText(text) {
   eat(/\b(?:a player'?s|their|your) second spell each turn\b/g, (g, o) => ((o.home || g).you.spellsThisTurn || 0) === 2);
   eat(/\b(?:a player'?s|their|your) first spell during each opponent'?s turn\b/g, (g, o) => { const h = o.home || g, T = g.table; return !!T && T.active !== h && (h.you.spellsThisTurn || 0) === 1; });
   // T326 (The Fifth Doctor): "that didn't attack or enter this turn": neither attacked (obj.attackedKey) nor entered this turn
-  eat(/\b(?:that|which) (?:didn'?t|did not) attack or enter (?:the battlefield )?this turn\b/g, (g, o) => o.attackedKey !== g.turnKey && o.enteredTurn !== g.turn);
+  eat(/\b(?:that|which) (?:didn'?t|did not) attack or enter (?:the battlefield )?this turn\b/g, (g, o) => o.attackedKey !== g.turnKey && !enteredNow(g, o));
   // t326 (La Forge, Thoughtful as Ever): "that you've put a counter on this turn" (Game#putCounters obj.ctrPut: who, and the turn)
   eat(/\b(?:that|which) you'?ve put (?:a|one or more) counters? on this turn\b/g, (g, o) => { const c = o.ctrPut; return !!c && c.by === g && !!g.dmgKey && c.key === g.dmgKey(); });
   // T311 (Let the Galaxy Burn): "that didn't enter this turn" (Game obj.enteredTurn, as "that entered this turn")
-  eat(/\b(?:that|which) (?:didn'?t|did not) enter (?:the battlefield )?this turn\b/g, (g, o) => o.enteredTurn !== g.turn);
+  eat(/\b(?:that|which) (?:didn'?t|did not) enter (?:the battlefield )?this turn\b/g, (g, o) => !enteredNow(g, o));
   // T311 (Garna, the Bloodflame): "that were put there from anywhere this turn" (a graveyard card: Game#move obj.gyKey)
   // c5c34c (Breaker of Armies: its lure static, filed as must_be_blocked with the sentence as its object's words; the lure itself is the
   // pseudo-keyword lure_all, Table#lures): the words name no other object
@@ -565,7 +574,7 @@ function interpretText(text) {
   eat(/\bnon-?commanders?\b/g, (g, o) => !o.isCommander);
   eat(/\bnon-?walls?\b/g, (g, o) => !hasSub(o.home || g, o, 'wall'));   // T326 (Maddening Imp: "Non-Wall creatures")
   eat(/\bthe active player controls\b/g, (g, o) => { const T = g.table; return !T || !T.active || (o.home || g) === T.active; });   // T326 (Maddening Imp)   // T217: "each noncommander creature" (Subjugate the Hobbits; 903.3)
-  eat(/\bthat entered (the battlefield )?this turn\b/g, (g, o) => o.enteredTurn === g.turn);
+  eat(/\bthat entered (the battlefield )?this turn\b/g, (g, o) => enteredNow(g, o));
   eat(/\b(a card )?played from exile\b/g, (g, o) => o.castFrom === 'exile' || o.zone === 'exile');           // Prosper (lands: the play_from_exile event)
   eat(/\bfrom anywhere other than (their|your) hand\b/g, (g, o) => !!castZone(o) && castZone(o) !== 'hand');   // Ghostly Pilferer
   eat(/\b(?:that )?(has|have|with) an adventure\b/g, (g, o) => o.def.layout === 'adventure');   // (T326: "Permanent spells you cast that have an Adventure", Beluna Grandsquall)
@@ -970,8 +979,8 @@ function interpretText(text) {
   eat(/\bwith \{x\} in (?:its|their) mana costs?\b/g, (g, o) => /\{x\}/i.test(String((o.def.cost && o.def.cost.raw) || '')));   // 107.3
   // T310: "each creature that entered the battlefield under your control this turn" (Shaile, Dean of Radiance): entered this turn
   // under the seat that controls it now (Game#move obj.enteredBy; one that changed control since does not count)
-  eat(/\b(?:that )?entered (?:the battlefield )?under your control this turn\b/g, (g, o) => o.enteredTurn === g.turn && (o.enteredBy == null || o.enteredBy === g.seat));
-  eat(/\b(?:that )?entered (?:the battlefield )?this turn\b/g, (g, o) => o.enteredTurn === g.turn);
+  eat(/\b(?:that )?entered (?:the battlefield )?under your control this turn\b/g, (g, o) => enteredNow(g, o) && (o.enteredBy == null || o.enteredBy === g.seat));
+  eat(/\b(?:that )?entered (?:the battlefield )?this turn\b/g, (g, o) => enteredNow(g, o));
   // "with lesser power than Gyrus" / "with greater power than Shadowfax": against the source's power now
   { const pm = /\bwith (lesser|greater) power than (?:this creature|~|[a-z][a-z' ,-]*)$/.exec(rest);
     if (pm) { const less = pm[1] === 'lesser'; eat(/\bwith (?:lesser|greater) power than (?:this creature|~|[a-z][a-z' ,-]*)$/g, (g, o, src) => { if (!src || src.zone !== 'battlefield') return false; const a = (o.home || g).chars(o).power, b = (src.home || g).chars(src).power; return less ? a < b : a > b; }); } }
@@ -2557,7 +2566,12 @@ function quantity0(g, n, ctx, dflt) {
   // Mutate: "the number of times this creature has mutated".
   if (/^(?:x is )?the number of times (?:this creature|it|~) has mutated$/.test(f.trim())) { const o = ctx && ctx.src; return o && o.merged ? o.merged.length : 0; }
   // "the number of nonland cards milled this way" on a mill trigger: each card is its own event.
-  if (/^(?:x is )?the number of (non-?land )?cards milled this way$/.test(f.trim()) && ctx && ctx.evt && ctx.evt.event === 'mill' && ctx.evt.obj) return /non-?land/.test(f) && ctx.evt.obj.def.isLand ? 0 : 1;
+  if (/^(?:x is )?the number of (non-?land )?cards milled this way$/.test(f.trim()) && ctx && ctx.evt && ctx.evt.event === 'mill' && ctx.evt.obj) {
+    // (house A23, The Wise Mothman: "whenever one or more nonland cards are milled" is one trigger for the whole mill, and for the
+    // other mills of the same moment: Game#emit evt.more) the cards of those batches; a per-card trigger counts its one card
+    const rec = ctx.triggerRec || ctx.rec, some = !!(rec && rec.a && /^(?:[^—]*— )?whenever one or more\b/i.test(String(rec.a.text || '')));
+    const evs = some && ctx.evt.batch && ctx.evt.batch.events ? [ctx.evt.batch].concat(ctx.evt.more || []).flatMap(b => b.events || []) : [{ obj: ctx.evt.obj }];
+    return evs.filter(x => x && x.obj && x.obj.def && !(/non-?land/.test(f) && x.obj.def.isLand)).length; }
   if (/^all( of them)?$/.test(f.trim())) return Infinity;
   if (ctx && ctx.itsPower != null && /^its power$/.test(f.trim())) return ctx.itsPower;   // each of several creatures' own power, summed (repeat_for_each)
   // Station: "Tap another creature you control: put charge counters equal to its power on this Planet": "its" is the
@@ -3584,7 +3598,7 @@ function evalRd(g, rd, ctx, src) {
         case 'fought_since_upkeep': { if (!src) return undefined; const it = src.attachedTo || src, h = src.home || g; return it.zone === 'battlefield' && (it.foughtTick || 0) > (h.prevUpkeepTick || 0) && (it.foughtTick || 0) < (h.upkeepTick || Infinity); }   // c5c34c (Shape of the Wiitigo: the enchanted creature; Game#_phase upkeepTick, combat foughtTick)
         case 'self_attacked_battle': { if (!src) return undefined; const T = (src.home || g).table; return !!T && src.attackedBattleAt === T.turnId(); }   // c5c34c (War Historian: Game#declareAttackers attackedBattleAt)
         case 'self_attacked': { if (!src) return undefined; const did = src.attackedKey === (src.home || g).turnKey; return rd.neg ? !did : did; }
-        case 'self_att_or_new': { if (!src) return undefined; const h = src.home || g; const did = src.attackedKey === h.turnKey || src.enteredTurn === h.turn; return rd.neg ? !did : did; }   // t326 (Mad Dog: Game#takeControl / _entered enteredTurn)
+        case 'self_att_or_new': { if (!src) return undefined; const h = src.home || g; const did = src.attackedKey === h.turnKey || enteredNow(h, src) || (src.ctrlTid != null && src.ctrlTid === (h.table ? h.table.turnId() : h.turnKey)); return rd.neg ? !did : did; }   // t326 (Mad Dog: Game#takeControl / _entered enteredTurn)
         case 'you_hurt': return g.you.hurtKey === g.dmgKey() && (g.you.hurtN || 0) >= rd.n;
         case 'you_hurt_cr': return g.you.hurtKey === g.dmgKey() && !!g.you.hurtByCr && g.you.hurtByCr.size >= rd.n;   // c5c34c (Inferno Trap)
         case 'pl_cmb': { const k = g.dmgKey(), ps = g.table ? g.table.games.map(h => h.you) : [g.you]; return ps.some(r => r.cmbKey === k && (r.cmbN || 0) >= rd.n); }   // Sidequest: Play Blitzball
@@ -4618,7 +4632,7 @@ function condition(g, cond, ctx) {
       if (g.table) return g.table.games.every(h => h === g || h.eliminated || h.bf.every(o => !h.isCreature(o) || h.chars(o).power <= best));
       return best >= (g.livingOpps().some(o => o.creatures > 0) ? 2 : 0);
     }
-    if (!!W(174)) return !!(ctx && ctx.src && ctx.src.enteredTurn === g.turn) || g.bf.some(o => o.def.isLand && o.def.supertypes.has('basic'));
+    if (!!W(174)) return !!(ctx && ctx.src && enteredNow(g, ctx.src)) || g.bf.some(o => o.def.isLand && o.def.supertypes.has('basic'));
     const st = W(175);                                  // Station: "12+ | …" needs that many charge counters
     if (st && ctx && ctx.src) return ((ctx.src.counters || {}).charge || 0) >= +st[1];
   }
@@ -4705,4 +4719,4 @@ function creatureCardName(g, nm) {
 function hasName(g, o, nm) { return !!(o && o.def && nm) && (o.def.name === nm || (!!o.def.allNames && creatureCardName(g, nm))); }
 /** Is `o` goaded now (701.15): its own goad, an Equipment's "equipped creature is goaded", or a static goad (Game#sameNameGoader). */
 function isGoaded(g, o) { return (!!o.goad && (o.goad.whileCtr ? ((o.counters || {})[o.goad.whileCtr] || 0) > 0 : o.goad.whileCtl ? o.goad.whileCtl === (o.home || g) : (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield' && (!o.goad.auraCtl || o.goad.auraCtl.bf.includes(o.goad.aura))))) || ((o.home || g).table ? (o.home || g).table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped')) || !!((o.home || g).sameNameGoader && (o.home || g).sameNameGoader(o)); }
-module.exports = { origSet, thatOppOfPick, meldPair, colsOf, isGoaded, spellOwnTargets, hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, offBfCreature, extraSubs, subsOf, hasSub, offBfTypes, legendNow, protColors, hasName };
+module.exports = { enteredNow, origSet, thatOppOfPick, meldPair, colsOf, isGoaded, spellOwnTargets, hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, offBfCreature, extraSubs, subsOf, hasSub, offBfTypes, legendNow, protColors, hasName };

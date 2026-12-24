@@ -934,7 +934,7 @@ function buildDef(entry) {
   require('./read/keyword').manifestDreadEffects(def);   // P47: "Manifest dread." as the keyword's own effect (the data's spelled-out or missing steps)
   require('./read/keyword').soulbondStatics(def);   // K5: the soulbond pair's statics get the pair as their subject (before the readers)
   require('./read/keyword').actions(def);      // K3: bolster / support written onto their put_counter from the printed sentence (before the effect readers)
-  require('./read/gy_whose').parse(def); require('./read/self_subject').parse(def); require('./read/those_attackers').parse(def);        // house playtest 23 Dec: whose graveyard a graveyard count means (n.gyOf)
+  require('./read/gy_whose').parse(def); require('./read/self_subject').parse(def); require('./read/those_attackers').parse(def); require('./read/group_all').parse(def);        // house playtest 23 Dec: whose graveyard a graveyard count means (n.gyOf)
   require('./read/filter').parse(def);          // P34: every target filter's free-text qualifiers, read once (f.rdq)
   require('./read/vote').parse(def);            // T344: "For each player who chose <opt>" branches of a choice round (e.rd chose_each)
   require('./read/branch').parse(def);          // P7: every condition's words, read once (cond.rd); a branch's "those creatures" (before the readers of its effects)

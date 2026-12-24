@@ -2119,6 +2119,21 @@ function ownTargets(g, e, ctx, opts) {
   // an explicit list (f.among: 'those creatures', radiance's sharers) may hold other players' permanents: those, wherever they are
   const pool = () => (f && f.among ? f.among.filter(o => o.zone === 'battlefield') : g.bf).filter(o => (!creatureOnly || (o.home || g).isCreature(o)));
   const untargeted = list => (ctx.announcing ? [] : list);
+  // house playtest A31 (Vines of Vastwood: "Target creature can't be the target … If this spell was kicked, that creature gets +4/+4";
+  // Jet's Brainwashing; Fear of Immobility): "that creature" of a step inside an "if" arm, when the ability's own steps name exactly
+  // one single target: that target, not a second pick (it was the pilot's free choice, and that choice passed over shroud)
+  if (f && !(e.target && e.target.n_targets) && /^(?:that (?:creature|permanent|artifact|land|enchantment|planeswalker)|it)$/i.test(String(f.text || '').trim())) {
+    const A = (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || (ctx.src && ctx.src.def && (ctx.src.def.abilities || []).map(r => r.a || r).find(a => (a.effects || []).some(x => x && x.op === 'branch' && (x.sub || []).includes(e)))) || null;
+    const top = A && Array.isArray(A.effects) ? A.effects : null;
+    if (top && !top.includes(e) && top.some(x => x && x.op === 'branch' && (x.sub || []).includes(e))) {
+      const aimed = top.filter(x => x && x.target && x.target.n_targets === 1 && x.target.object);
+      if (aimed.length === 1 && top.indexOf(aimed[0]) < top.findIndex(x => x && x.op === 'branch' && (x.sub || []).includes(e))) {
+        const pk = ctx.picked && ctx.picked.get(aimed[0]);
+        if (ctx.announcing) return [];
+        if (pk) return pk.filter(o => o && o.def && o.zone === 'battlefield');
+      }
+    }
+  }
   // T326 day D (read/trigger_attack.js attackersAtOpps, Frenzied Gorespawn): "those creatures" of a "one or more creatures attack
   // one of your opponents" trigger: the attackers at your opponents, whoever controls them
   { const tr = ctx.rec || ctx.triggerRec;
@@ -7487,6 +7502,7 @@ const OPS = {
         const k = Math.min(g.tokenMultFor(d), MAX_TOKENS_PER_EFFECT);
         ctx.last = [];
         for (let i = 0; i < k; i++) { const o = g.createToken(d, {}); if (!o) break; if (n > 0) g.addCounter(o, '+1/+1', n); ctx.last.push(o); }
+        plusTokens(g, 1);
         if (ctx.last.length) g.note(`    incubate ${n}`);
         return ctx.last.length > 0;
       }
@@ -10693,7 +10709,7 @@ const OPS = {
       case 'goaded': {
         if (!g.table || ctx.announcing) return false;
         const f = Object.assign({}, (e.target && e.target.object) || {}, { controller: null, all: null });
-        const hit = g.foreignBf().filter(o => (o.home || g).isCreature(o) && !o.goad && o.enteredTurn === g.turn && F.matches(g, f, o, ctx.src));
+        const hit = g.foreignBf().filter(o => (o.home || g).isCreature(o) && !o.goad && F.enteredNow(g, o) && F.matches(g, f, o, ctx.src));
         for (const o of hit) o.home.goad(o, g, rd.forGood);
         if (hit.length) g.note(`    goads ${hit.length} creature${hit.length > 1 ? 's' : ''}`);
         return hit.length > 0;
@@ -15229,13 +15245,14 @@ const OPS = {
         // what an earlier effect acted on (ctx.last), else the event's creature (another player's), else the targets the ability's earlier effects chose
         const picked = [...((ctx.picked && ctx.picked.entries()) || [])].filter(([k]) => k !== e).flatMap(([, v]) => v || []).filter(o => o && o.def);
         hit = [].concat(ctx.last || []).filter(isCr);
+        if (rd.counterWay && ctx.counterPut && ctx.counterPut.length) hit = ctx.counterPut.filter(isCr);   // house A22 (Spectacular Showdown overloaded: each creature the counters went on)
         if (!hit.length && ctx.evt && ctx.evt.obj && isCr(ctx.evt.obj) && g.isForeign(ctx.evt.obj)) hit = [ctx.evt.obj];
         if (!hit.length) hit = picked.filter(isCr);
       }
       else if (rd.form === 'tokens') {
         // "the tokens": every token the ability just made, at every seat (made this turn, of the kind the data names)
         const f = Object.assign({}, (e.target && e.target.object) || {}, { controller: null, text: null, all: null });
-        hit = [].concat(ctx.last || []).concat(all().filter(o => o.isToken && o.enteredTurn === g.turn && !o.goad && F.matches(g, f, o, ctx.src))).filter(o => isCr(o) && o.isToken && (rd.whileSrc || g.isForeign(o)));   // (T326 The War Games: each player's tokens)
+        hit = [].concat(ctx.last || []).concat(all().filter(o => o.isToken && F.enteredNow(g, o) && !o.goad && F.matches(g, f, o, ctx.src))).filter((o, i, l) => l.indexOf(o) === i && isCr(o) && o.isToken && (rd.whileSrc || g.isForeign(o) || (ctx.last || []).includes(o)));   // (T326 The War Games: each player's tokens)   // (house A29, Rendmaw: its controller's own token of this ability too)
       }
       else if (rd.form === 'named') {
         // (the name is the choose step's before it, ctx.chosenName: read/choose.js card_name; asked here only when none was)
@@ -19332,13 +19349,20 @@ function makeTokens(g, def, n, rd, ctx, base) {
     }
   }
   // "…those tokens plus that many Squirrels / plus a Mutagen token are created instead."
-  if (base > 0) for (const x of rules.tokenExtra) {
-    const xd = tokenDef(x.token);
-    const k = Math.min(MAX_TOKENS_PER_EFFECT, (x.per ? base : x.n) * g.tokenMultFor(xd));
-    g.note(`    …plus ${k > 1 ? k + '× ' : ''}${xd.name} token${k > 1 ? 's' : ''}`);
-    for (let i = 0; i < k; i++) if (!g.createToken(xd, {})) break;
-  }
+  plusTokens(g, base);
   return made;
+}
+/** "…those tokens plus that many Squirrels / plus a Mutagen token are created instead" (Chatterfang, Jolene): the extra tokens for
+ *  `base` tokens that player `h` is creating. Every way a token is created comes here: the tokens an effect names, and token
+ *  copies, populate, incubate, offspring and squad too (house playtest A30: a token copy under Chatterfang brought no Squirrel). */
+function plusTokens(h, base) {
+  if (!(base > 0)) return;
+  for (const x of h.rules().tokenExtra || []) {
+    const xd = tokenDef(x.token);
+    const k = Math.min(MAX_TOKENS_PER_EFFECT, (x.per ? base : x.n) * h.tokenMultFor(xd));
+    h.note(`    …plus ${k > 1 ? k + '× ' : ''}${xd.name} token${k > 1 ? 's' : ''}`);
+    for (let i = 0; i < k; i++) if (!h.createToken(xd, {})) break;
+  }
 }
 /** A token put onto the battlefield attacking (508.4): attacking the player its source attacks (or the attacked player of the
  * event); `each` (an index) = one per living opponent, attacking that player. */
@@ -19497,6 +19521,7 @@ function tokenCopies(g, e, rd, ctx) {
     const reps = c.eachOpp ? h.livingOpps().filter(p => !(c.notDefending && ctx.evt && ctx.evt.opp === p)) : [null];
     for (const opp of reps) {
       const k = Math.min(n * h.tokenMultFor(def), capOf(h, 'tokenCopies', 40));
+      plusTokens(h, n);
       for (let i = 0; i < k; i++) {
         let pick = null;
         if (def.isAura) {
@@ -19557,7 +19582,7 @@ function copyPermanent(g, e, ctx) {
     }
     if (ctx.announcing) return false;
     const made = [];
-    for (const { h, o } of srcs.slice(0, capOf(g, 'tokenCopies', 40))) { const d = rd.each.except ? exceptDef(copiableOf(o), rd.each.except, o, g) : copiableOf(o);   /* (c5c34c Mirror Universe Intrusion: each.except) */ for (let i = 0; i < h.tokenMultFor(d); i++) { const tk = h.createToken(d, {}); if (tk) { if (rd.haste) h.addMod(tk, { kw: 'haste', until: 'eot' }); made.push(tk); } } }
+    for (const { h, o } of srcs.slice(0, capOf(g, 'tokenCopies', 40))) { const d = rd.each.except ? exceptDef(copiableOf(o), rd.each.except, o, g) : copiableOf(o);   /* (c5c34c Mirror Universe Intrusion: each.except) */ plusTokens(h, 1); for (let i = 0; i < h.tokenMultFor(d); i++) { const tk = h.createToken(d, {}); if (tk) { if (rd.haste) h.addMod(tk, { kw: 'haste', until: 'eot' }); made.push(tk); } } }
     if (made.length && rd.leave) later(g, ctx, rd.leave.when, () => { for (const tk of made) if (tk.zone === 'battlefield') (tk.home || g).move(tk, 'exile'); });
     if (made.length) g.note(`    ${made.length} token copies of ${tpH && tpH !== g ? tpH.name + "'s" : 'your'} ${k}s`);
     ctx.last = made; ctx.copyTokens = made.slice();
@@ -19954,6 +19979,7 @@ function populate(g, ctx) {
   const d = copiableOf(pick);
   ctx.last = [];
   for (let i = 0; i < Math.min(g.tokenMultFor(d), capOf(g, 'tokenCopies', 40)); i++) { const t = g.createToken(d, {}); if (!t) break; ctx.last.push(t); }
+  plusTokens(g, 1);
   if (ctx.last.length) g.note(`    populate: a token copy of ${pick.def.name}`);
   return ctx.last.length > 0;
 }
@@ -21875,6 +21901,7 @@ function putOf(g, e, ctx, rd, f) {
       const picks = (g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, cands, k, 'battlefield') : g.pilot.chooseCards(g, cands, k, 'battlefield') || []).filter((o, i, l) => cands.includes(o) && l.indexOf(o) === i).slice(0, k);
       for (const o of picks) { g.note(`    put ${o.def.name} onto the battlefield from ${o.zone === 'hand' ? 'hand' : 'the graveyard'}`); g.move(o, 'battlefield', { tapped }); }
       if (picks.length) ctx.last = picks.slice();
+      ctx.putWay = picks.filter(o => o.zone === 'battlefield');
       return picks.length > 0;
     }
     if (rd.may && rd.kinds && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'put a card onto the battlefield')) return false;
@@ -21892,6 +21919,7 @@ function putOf(g, e, ctx, rd, f) {
     g.move(pick, 'battlefield', { tapped });
     if (aura && pick.zone === 'battlefield') { g._auraLand(pick, aura); g.dirty(); }
     if (rd.kinds) ctx.last = pick.zone === 'battlefield' ? [pick] : [];
+    ctx.putWay = pick.zone === 'battlefield' ? [pick] : [];   // (house A21, Spelunking: "If you put a Cave onto the battlefield this way")
     return true;
   }
   if (rd.pool === 'defending_hand') {   // T326 (Zara, Renegade Recruiter): a creature card from the attacked player's hand, under your control
@@ -26619,4 +26647,4 @@ function gambitSwap(g, ctx, to, n) {
     return r;
   };
 }
-module.exports = { stackActs, herringAimed, mirrorPick, otherOppAimsOf, castFreeNow, copiableOf, handCountKey, targetCount, aimKindsOf: aimKinds, laterChosenText: t => LATER_CHOSEN.test(String(t || '')), laterNextText: t => LATER_NEXT.test(String(t || '')), pileSplit, pileValue, rollDiceN, carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, copyStackAbility, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp };
+module.exports = { plusTokens, stackActs, herringAimed, mirrorPick, otherOppAimsOf, castFreeNow, copiableOf, handCountKey, targetCount, aimKindsOf: aimKinds, laterChosenText: t => LATER_CHOSEN.test(String(t || '')), laterNextText: t => LATER_NEXT.test(String(t || '')), pileSplit, pileValue, rollDiceN, carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, copyStackAbility, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp };

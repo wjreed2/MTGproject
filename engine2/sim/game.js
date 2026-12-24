@@ -1176,7 +1176,7 @@ class Game {
     if (sp.anyOf ? !(colourOk && sp.colors || typeOk && sp.types || subOk && sp.subs) : !(colourOk && typeOk && subOk)) return false;
     if (sp.odd && !((d.mv || 0) % 2 === 1)) return false;
     if (sp.counters && !Object.values(src.counters || {}).some(v => v > 0)) return false;
-    if (sp.entered && !(onBf && src.enteredTurn === sh.turn && (!this.table || sh.turnSeq === (src.enteredSeq != null ? src.enteredSeq : sh.turnSeq)))) return false;
+    if (sp.entered && !(onBf && F.enteredNow(sh, src))) return false;
     if (sp.chosenType) { const t = m.obj && (m.obj.chosenType || h.chosenType); if (!t || !F.hasSub(sh, src, String(t).toLowerCase())) return false; }
     return true;
   }
@@ -2813,6 +2813,13 @@ class Game {
       } });
     }
     return true;
+  }
+  /** A keyword's attack trigger (battle cry, mentor, myriad, training, exalted, firebending, enlist, mobilize) goes on the queue,
+   *  and again for each "triggers an additional time" in play (house playtest A24: Isshin, Two Heavens as One doubled the cards'
+   *  printed attack triggers, Game#emit, but not these). */
+  atkKw(q) {
+    const r = this.rules(), src = q.src, mine = !src || (src.home || this) === this;
+    for (let i = 1 + (mine ? (r.attackTrigExtra || 0) + (r.attackTrigExtraAny || 0) : 0); i > 0; i--) this.queue.push(i === 1 ? q : Object.assign({}, q));
   }
   /**
    * Mill n (701.17a): the top n cards of this player's library into their graveyard, as ONE event (fewer when the library is
@@ -4804,7 +4811,11 @@ class Game {
           if (rdM.colour && !((evt.obj.def && evt.obj.def.colors) || []).includes(rdM.colour)) continue;   // T219 (read/trigger_mill.js colour: Compost)
           if (rdM.during === 'your_turn' && this.table && this.table.active !== this) continue;   // T14: "during your turn" (Crawling Infestation)
           if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
-          if (rdM.some) { const b = (rdM.hear === 'to_graveyard' && rdM.from === 'any' ? evt.anyBatch : evt.batch) || evt; src.used = src.used || {}; if (src.used['mb' + rec.idx] === b) continue; src.used['mb' + rec.idx] = b; }
+          if (rdM.some) { const b = (rdM.hear === 'to_graveyard' && rdM.from === 'any' ? evt.anyBatch : evt.batch) || evt; src.used = src.used || {}; if (src.used['mb' + rec.idx] === b) continue; src.used['mb' + rec.idx] = b;
+            // (house A23: several players milling at once, "each opponent mills", is one event for "one or more": a trigger of this
+            // ability still waiting to go on the stack takes the other mill's cards too)
+            const pend = b && b.mill && this.queue.find(q => q.src === src && q.rec === rec && q.evt && q.evt.batch && q.evt.batch.mill && q.evt.batch !== b);
+            if (pend) { (pend.evt.more = pend.evt.more || []).push(b); continue; } }
         }
         const rdSc = tr.event === 'scry_or_surveil' && !rec.keyword ? RSCT.trigger(rec) : null;
         if (rdSc) {
@@ -6387,7 +6398,7 @@ class Game {
         used.add(c); c.tapped = true; this.tappedNow([c]); this.dirty();
         o.enlistedKey = this.turnKey + ':' + (this.combat ? this.combat.index : 0);   // (Aradesh: "if it enlisted a creature this combat")
         this.note(`    ${o.def.name} enlists ${c.def.name} (tapped)`);
-        this.queue.push({ src: o, rec: ENLIST_REC, evt: { obj: o, controller: 'you', event: 'attack', enlisted: c } });
+        this.atkKw({ src: o, rec: ENLIST_REC, evt: { obj: o, controller: 'you', event: 'attack', enlisted: c } });
         // T326 (Guardian of New Benalia, read/trigger_attack.js enlistsSelf): "Whenever this creature enlists a creature, …"
         for (const rec of o.def.triggers || []) if (!rec.keyword && rec.a.trigger && require('./read/trigger_attack').read(rec, o.def).enlistsSelf)
           this.queueDelayed(o, `${o.def.name} — ${String(rec.a.text || '').replace(/^whenever (?:this creature|~) enlists a creature,\s*/i, '')}`, { effects: rec.a.effects, evt: { obj: o, controller: 'you', enlisted: c } });
@@ -8077,7 +8088,7 @@ class Game {
       if (rd.nth && (this.you.spellsThisTurn || 0) !== rd.nth - 1) continue;   // "the second spell you cast each turn" (read/cost.js nth)
       if (rd.firstSpell && !this.spellFits(obj, rd.firstSpell, obj.zone)) continue;   // picard (Momo): the first spell of that description this turn (read/cost.js firstSpell)
       if (rd.firstX && (!(d.cost && d.cost.x) || (this.you.castLog || []).some(c => c.obj !== obj && c.def && c.def.cost && c.def.cost.x))) continue;   // T326 (Zimone): the first spell with {X} each turn
-      if (rd.hadEnter && !this.bf.some(o => o !== src && o.enteredTurn === this.turn && (!this.table || this.table.active === this) && this.isCreature(o) && F.hasSub(this, o, rd.hadEnter))) continue;
+      if (rd.hadEnter && !this.bf.some(o => o !== src && F.enteredNow(this, o) && this.isCreature(o) && F.hasSub(this, o, rd.hadEnter))) continue;
       if (!F.matches(this, rd.filter, obj, src)) continue;
       ctx.src = src;
       // "…cost {U} less" / "{1}{U} less": the coloured part comes off the coloured requirement (601.2f), never the generic.
@@ -12214,7 +12225,7 @@ class Game {
     const reattach = (from, to) => { for (const hh of this.table ? this.table.games : [h, this]) for (const x of hh.bf) { if (x.attachedTo === from) { x.attachedTo = to; hh.dirty(); } if (x.pacifies === from) { x.pacifies = to; hh.dirty(); } if (x.goads === from) { x.goads = to; hh.dirty(); } }
       if (from.pacified) { to.pacified = from.pacified; from.pacified = null; } if (from.neutered) { to.neutered = from.neutered; from.neutered = null; } };
     n.stolen = { from: h, card: o }; n.isToken = o.isToken; n.counters = o.counters ? Object.assign({}, o.counters) : null;
-    n.damage = o.damage; n.tapped = opts.untap ? false : o.tapped; n.sick = !opts.haste; n.enteredTurn = this.turn;
+    n.damage = o.damage; n.tapped = opts.untap ? false : o.tapped; n.sick = !opts.haste; n.enteredTurn = this.turn; n.enteredTid = o.enteredTid != null ? o.enteredTid : 'before'; n.ctrlTid = this.table ? this.table.turnId() : this.turnKey;   // (A25: a change of control is not an entry)
     if (o.goad) n.goad = o.goad;   // 701.15: a goad is on the permanent; a change of control keeps it
     n.enteredBy = o.enteredBy != null ? o.enteredBy : h.seat;   // T310: it entered under its earlier controller (a change of control is no entering)
     if (opts.haste) n.mods = (n.mods || []).concat({ kw: 'haste', until: 'eot' });
@@ -13945,13 +13956,13 @@ class Game {
       // tokens, put onto the battlefield attacking, get battle cry's +1/+0).
       for (const o of this.combat.declared) {
         if (o.zone !== 'battlefield') continue;
-        for (let i = this.kwInstances(o, 'battle cry'); i > 0; i--) this.queue.push({ src: o, rec: BATTLE_CRY_REC, evt: { obj: o, controller: 'you', event: 'attack' } });
-        for (let i = this.kwInstances(o, 'mentor'); i > 0; i--) this.queue.push({ src: o, rec: MENTOR_REC, evt: { obj: o, controller: 'you', event: 'attack' } });
-        if (this.table && this.attackPlan) for (let i = this.kwInstances(o, 'myriad'); i > 0; i--) this.queue.push({ src: o, rec: MYRIAD_REC, evt: { obj: o, controller: 'you', event: 'attack', opp: this.attackPlan.get(o) } });
+        for (let i = this.kwInstances(o, 'battle cry'); i > 0; i--) this.atkKw({ src: o, rec: BATTLE_CRY_REC, evt: { obj: o, controller: 'you', event: 'attack' } });
+        for (let i = this.kwInstances(o, 'mentor'); i > 0; i--) this.atkKw({ src: o, rec: MENTOR_REC, evt: { obj: o, controller: 'you', event: 'attack' } });
+        if (this.table && this.attackPlan) for (let i = this.kwInstances(o, 'myriad'); i > 0; i--) this.atkKw({ src: o, rec: MYRIAD_REC, evt: { obj: o, controller: 'you', event: 'attack', opp: this.attackPlan.get(o) } });
         K7C.attacks(this, o);                                                    // mobilize (k7c.js)
         // training: "whenever this creature and at least one other creature with power greater than this creature's power attack"
         if (this.combat.declared.some(x => x !== o && x.zone === 'battlefield' && this.chars(x).power > this.chars(o).power))
-          for (let i = this.kwInstances(o, 'training'); i > 0; i--) this.queue.push({ src: o, rec: TRAINING_REC, evt: { obj: o, controller: 'you', event: 'attack' } });
+          for (let i = this.kwInstances(o, 'training'); i > 0; i--) this.atkKw({ src: o, rec: TRAINING_REC, evt: { obj: o, controller: 'you', event: 'attack' } });
       }
       // 508.4: only the creatures declared as attackers "attack" (not myriad's tokens, put onto the battlefield attacking)
       // T326: the players each creature attacked this turn ("each player this creature attacked this turn": Angel of Destiny, read/lose_game.js)
@@ -13962,7 +13973,7 @@ class Game {
       // Exalted (702.83a/b): "Whenever a creature you control attacks alone, that creature gets +1/+1 until end of turn",
       // once for each instance of exalted among the permanents you control.
       if (this.combat.declared.length === 1) { const lone = this.combat.declared[0];
-        for (const o of this.bf) for (let i = this.kwInstances(o, 'exalted'); i > 0; i--) this.queue.push({ src: o, rec: EXALTED_REC, evt: { obj: lone, controller: 'you', event: 'attack' } }); }
+        for (const o of this.bf) for (let i = this.kwInstances(o, 'exalted'); i > 0; i--) this.atkKw({ src: o, rec: EXALTED_REC, evt: { obj: lone, controller: 'you', event: 'attack' } }); }
       // The Ring, level 2: whenever your Ring-bearer attacks, draw a card, then discard a card.
       if (this.ringLevel >= 2 && this.ringBearer && attackers.includes(this.ringBearer)) { this.note('    the Ring: draw, then discard'); this.draw(1); for (const o of this.pilot.chooseDiscard(this, 1, null)) this.discard(o); }
       // Firebending N: whenever this creature attacks, add N {R} that lasts until end of combat. Each instance, printed or
@@ -13970,7 +13981,7 @@ class Game {
       for (const o of attackers) {
         if (!this.hasKw(o, 'firebending')) continue;
         // K4: a triggered ability (702.189a): one trigger per instance on the stack; the mana is added as it resolves
-        for (const n of this.kwParams(o, 'firebending')) this.queue.push({ src: o, rec: FIREBEND_REC, evt: { obj: o, n, controller: 'you', event: 'attack' } });
+        for (const n of this.kwParams(o, 'firebending')) this.atkKw({ src: o, rec: FIREBEND_REC, evt: { obj: o, n, controller: 'you', event: 'attack' } });
       }
       this.emit('you_attack', { amount: attackers.length, attackers: attackers.slice() });   // (attackers: "those creatures", Game#armLater)
       this.emit('player_attacks', { amount: attackers.length, controller: 'you' });
