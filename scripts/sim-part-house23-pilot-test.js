@@ -1513,5 +1513,26 @@ row('Changing Loyalty replicated: each Aura copy enchants a creature, the copies
   const auras = g.bf.filter(x => nm(x) === 'Changing Loyalty'), hosts = new Set(auras.map(x => x.attachedTo));
   check('three Auras, both creatures enchanted, no gap', auras.length === 3 && hosts.has(a) && hosts.has(b) && !H.skips().length, [auras.length, [...hosts].map(x => x && nm(x)), H.skips()]);
 });
+row('Doctor\'s companion (Graham O\'Brien, Nyssa of Traken): the deck-building line records no gap (online b44, mix17)', () => {
+  for (const n of ["Graham O'Brien", 'Nyssa of Traken']) {
+    const H = mk({ me: [n, 'Island x8'], op: [], op2: [] }, { ai: true, cards }); H.put('me:' + n); H.settle();
+    check(n + ': no gap', !H.skips().length, H.skips());
+  }
+});
+row('Beckett Mariner, Impetuous Ensign: "remove those counters and she deals 2 damage to each opponent" at three promotion counters (online b44)', () => {
+  const H = mk({ me: ['Beckett Mariner, Impetuous Ensign', 'Island x8'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me'), o = H.G('op');
+  const b = H.put('me:Beckett Mariner, Impetuous Ensign'); b.counters = { promotion: 2 }; H.settle(); const l0 = o.you.life;
+  b.tapped = true; g.tappedNow([b]); H.settle();
+  check('the third counter: all removed, 2 damage to the opponent', !((b.counters || {}).promotion > 0) && l0 - o.you.life === 2 && !H.skips().length, [b.counters, l0 - o.you.life, H.skips()]);
+});
+row('Tomik, Distinguished Advokist: lands can\'t be the targets of its controller\'s opponents\' spells (online b38-b47)', () => {
+  for (const tomik of [true, false]) {
+    const H = mk({ me: ['Stone Rain', 'Mountain x8'], op: ['Tomik, Distinguished Advokist', 'Forest x8'], op2: [] }, { ai: true, cards }); const g = H.G('me'), o = H.G('op');
+    if (tomik) H.put('op:Tomik, Distinguished Advokist'); const f = H.put('op:Forest'); H.settle(); g.phase = 'main1';
+    g.move(g.you.library.find(x => nm(x) === 'Stone Rain'), 'hand');
+    H.cast('me:Stone Rain', { pool: ['R', 'C', 'C'], aim: f }); H.settle();
+    check(tomik ? 'with Tomik: the Forest stays' : 'without: the Forest is destroyed', (f.zone === 'battlefield') === tomik && !H.skips().length, [f.zone, H.skips()]);
+  }
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

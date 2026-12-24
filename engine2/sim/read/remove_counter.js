@@ -30,7 +30,7 @@ const IT = '(?:it|that creature|that permanent|the creature|enchanted creature)'
 // the rest of the sentence another op of the same ability does ("remove them all and that player loses the game": lose_game)
 // (T322: "remove those counters and untap it", Prize Pig; "remove all +1/+1 counters from ~, and it deals that much damage to …",
 // Ashling the Pilgrim: the untap and the damage are the data's next effects)
-const TAIL = /(?:,? and|,) (?:(?:transform|create|destroy|sacrifice|exile|put|return|untap) |(?:it|~) deals (?:that much|\d+) damage\b|(?:that player|target player|you) (?:loses|wins) the game$).*$/;
+const TAIL = /(?:,? and|,) (?:(?:transform|create|destroy|sacrifice|exile|put|return|untap) |(?:it|~|she|he|they) deals (?:that much|\d+) damage\b|(?:that player|target player|you) (?:loses|wins) the game$).*$/;
 // T322: a legendary card named by its short name before " the " ("Ashling" for Ashling the Pilgrim) is ~ (as read/replacement.js)
 function shortNorm(t, def) {
   const n = def && def.name && def.isLegendary && / the /.test(def.name) && !/,/.test(def.name) ? lc(def.name.split(' the ')[0]) : null;
@@ -241,7 +241,7 @@ function read(e, a, def) {
       const may = /^(?:then )?you may /.test(words);
       // T326 day C (Cursed Recording): "Then if there are seven or more time counters on it, remove those counters and it deals 20
       // damage to you": "those counters" are the kind the condition names (the data gave no counter_kind)
-      const ck = !e.counter_kind && /\b(?:there are|it has) [a-z0-9]+ or more ([a-z+\/0-9-]+) counters on (?:it|this [a-z]+|~), remove (?:those counters|them all|all of them)\b/.exec(lc(a && a.text));
+      const ck = !e.counter_kind && /\b(?:there are|it has) [a-z0-9]+ or more ([a-z+\/0-9-]+) counters on (?:it|her|him|them|this [a-z]+|~), remove (?:those counters|them all|all of them)\b/.exec(lc(a && a.text));
       rd = readWords(words, ck ? Object.assign({}, e, { counter_kind: ck[1] }) : e);
       // "if it has ten or more point counters on it, remove them all": "them" are the counters the condition names
       if (rd) { if (may && rd.from !== 'each_any') rd.may = true; }   // (each_any: choosing none is the "may")

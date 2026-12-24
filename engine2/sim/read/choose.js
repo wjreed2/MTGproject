@@ -210,6 +210,8 @@ function readWords(w, e, a, def) {
   // t326 (Jace, Multiverse Architect): "<name> can be your commander." filed as a choice: a deck-building rule, nothing in play (as
   // read/restriction.js DECK_RULE)
   if (a && (!a.kind || a.kind === 'static') && def && def.name && w === lc(def.name).split(' // ')[0] + ' can be your commander') return { form: 'by', by: 'deck_rule' };
+  // online b44 / mix17 (Graham O'Brien, Nyssa of Traken): the data's words for Doctor's companion (702.124m: a deck-building rule; run.js pairs them)
+  if (a && (!a.kind || a.kind === 'static') && def && def.keywords && def.keywords.has && def.keywords.has("doctor's companion") && /^(?:you can have two commanders if the other is the doctor|doctor'?s companion: may be a second commander alongside a time lord doctor)\.?$/.test(w)) return { form: 'by', by: 'deck_rule' };
   if (/^it becomes day(?: as (?:this [a-z]+|~) enters)?$/.test(w) && a && a.kind === 'replacement' && /^if it'?s neither day nor night, it becomes day as (?:this [a-z]+|~) enters\.?$/.test(String(a.text || '').toLowerCase().trim())) return { form: 'by', by: 'replacement' };
   if (def && def.prepDef && def.entersPrepared && /^(?:(?:~|this creature) )?enters prepared(?:$|:)/.test(w)) return { form: 'by', by: 'prepared' };
   // e3e415 (Urza, Planeswalker): "You may activate the loyalty abilities of Urza twice each turn rather than only once." filed as a choice:

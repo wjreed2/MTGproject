@@ -716,6 +716,12 @@ function staticOf(e, a) {
   if (k === 'other' && /^its controller may exile (?:two|three|four|\d+) cards from their graveyard for that player to ignore this effect until end of turn\.?$/.test(at.trim())) return { kind: 'read_elsewhere' };
   // c5c34c (Defensive Formation): the defending player divides each attacker's combat damage among its blockers (Table#duel defForm)
   if (k === 'other' && /^(?:rather than the attacking player, you assign the combat damage of each creature attacking you|you can divide that creature's combat damage as you choose among any of the creatures blocking it)\.?$/.test(at.trim())) return { kind: 'read_elsewhere' };
+  // online b38-b47 (Tomik, Distinguished Advokist): lands on the battlefield and land cards in graveyards are no targets for its
+  // controller's opponents (effects.js landTgtBan, from landTgtBanDef)
+  if (k === 'cant_be_targeted' && LAND_TGT_BAN.test(at.trim())) {
+    // (the data's subject runs on into "; by spells or abilities your opponents control"; the subject is the lands)
+    const ob = e && e.target && e.target.object; if (ob && /; by spells or abilities your opponents control$/i.test(String(ob.text || '').trim())) { ob.text = 'Lands'; if (Object.prototype.hasOwnProperty.call(ob, 'rdq')) ob.rdq = undefined; }
+    return { kind: 'read_elsewhere' }; }
   // t326 (Ground Seal): "Cards in graveyards can't be the targets of spells or abilities": effects.js gyTargetBan (chosen, legalTarget)
   if (k === 'cant_be_targeted' && /^cards in graveyards can'?t be the targets of spells or abilities\.?$/.test(at.trim())) {
     // (c5c34c, Underworld Cerberus: the data's subject runs on into ", by spells or abilities"; the subject is the cards in graveyards)
@@ -2900,4 +2906,7 @@ function notLegendTok(def) {
   const v = new RegExp('(?:^|\\n)(?:' + nm + '|this creature|~) isn\'?t legendary if it\'?s a token\\.?(?:\\n|$)', 'i').test(String(def.faceText || def.text || ''));
   Object.defineProperty(def, '_nlt', { value: v, writable: true, configurable: true, enumerable: false }); return v;
 }
-module.exports = { kickXDistinctOf, xMinActOf, tripleCrew, poisonOne, creatureManaOf, basicManaOf, lockChosenOf, MB_DIR, xAltMinOf, flashXOf, xMaxOf, notLegendTok, xColourOf, selfTaxOf, tappedTargetOnly, selfStaticRead, noCopyOf, selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };
+const LAND_TGT_BAN = /^lands on the battlefield and land cards in graveyards can'?t be the targets of spells or abilities your opponents control\.?$/i;
+/** Tomik: does this card say its controller's lands-and-graveyard-lands target ban? (cached on the def) */
+function landTgtBanDef(def) { if (!def) return false; if (def._landTgtBan === undefined) def._landTgtBan = [].concat(def.statics || [], def.restrictionRecs || []).some(r => LAND_TGT_BAN.test(String((r && r.a && r.a.text) || '').trim())) || String(def.text || '').split('\n').some(l => LAND_TGT_BAN.test(l.trim())); return def._landTgtBan; }
+module.exports = { landTgtBanDef, kickXDistinctOf, xMinActOf, tripleCrew, poisonOne, creatureManaOf, basicManaOf, lockChosenOf, MB_DIR, xAltMinOf, flashXOf, xMaxOf, notLegendTok, xColourOf, selfTaxOf, tappedTargetOnly, selfStaticRead, noCopyOf, selfLureStatic, xMinOf, attackerSpec, blimWords, blimFits, blockerSpec, actBanKw,actBanOf, cardRead, CARD_READ, fitsSpec, specOf, condOf, blockMore, uncSpec, parse, read, of, rdr, extraLandN, noRegenIn, untapsNot, blockLimit, blimOf, kwsFor, staticOf, manaPersists, locksIn, lockKinds, LOCKS, printed, entersTappedForm, timingOf, emblemNoMax, spellTypes, NO_REGEN };

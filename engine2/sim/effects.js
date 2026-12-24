@@ -533,7 +533,7 @@ function hexBars(g, o) { return (o.home || g).hasKw(o, 'hexproof') && !(g.table 
 function legalTarget(g, x, ctx) {
   if (x && x.kind) return !!g.table && g.table.stack.indexOf(x) >= 0;                // a spell on the stack
   if (ctx && ctx.pickMoves && ctx.pickMoves.has(x) && (x.moves || 0) !== ctx.pickMoves.get(x)) return false;                            // it changed zones since it was chosen (400.7)
-  if (x && PICK_ZONE.has(x) && x.zone !== 'battlefield') return x.zone === PICK_ZONE.get(x) && !(x.zone === 'graveyard' && gyTargetBan(g));   // a card in a graveyard: still there (t326: and no Ground Seal)
+  if (x && PICK_ZONE.has(x) && x.zone !== 'battlefield') return x.zone === PICK_ZONE.get(x) && !(x.zone === 'graveyard' && (gyTargetBan(g) || landTgtBan(g, x)));   // a card in a graveyard: still there (t326: and no Ground Seal)
   if (!x || x.zone !== 'battlefield') return false;
   if (ctx && ctx.flashYours && g.isForeign(x)) return false;   // e2 (Flash Photography): cast at instant speed only by targeting a permanent you control
   if (ctx && hexFromBlocks(g, x, ctx.src)) return false;
@@ -577,6 +577,7 @@ function cardTgtBlocks(g, x, src) {
     for (const p of xh1.bf) { if (p.neutered || p.phasedOut || p.zone !== 'battlefield') continue;
       const c = p.def._ctlTgtBan !== undefined ? p.def._ctlTgtBan : (p.def._ctlTgtBan = (() => { const m = /(?:^|\n)creatures you control can'?t be the targets of (white|blue|black|red|green) spells or abilities from \1 sources\.?(?:\n|$)/i.exec(String(p.def.text || '')); return m ? { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1].toLowerCase()] : null; })());
       if (c && xh1.isCreature(x) && require('./table').colourNow(src).includes(c)) return true; } }
+  if (x && src && src.def && x.zone === 'battlefield' && landTgtBan(g, x)) return true;   // (Tomik)
   if (!x || !src || !src.def || x.zone !== 'battlefield' || x.neutered || !(x.def.restrictions || []).length) return false;
   const RS = require('./read/restriction'), xh = x.home || g, spell = src.zone === 'stack';
   for (const r of x.def.restrictions) {
@@ -644,6 +645,15 @@ const PICK_ZONE = new WeakMap();     // a card chosen in a graveyard (or another
 // 400.7: an object that changes zones is a new object. A target remembers how many zone changes it had been through when it
 // was chosen (ctx.pickMoves); one that has left (and maybe come back: blinked in response) since is not that target any more.
 /** t326 (Ground Seal): "Cards in graveyards can't be the targets of spells or abilities": a permanent with it on the battlefield. */
+/** b38-b47 (Tomik, Distinguished Advokist; read/restriction.js landTgtBanDef): a land on the battlefield or land card in a graveyard,
+ *  and an opponent of a player whose permanent bans it, is no target for `g`'s spells and abilities */
+function landTgtBan(g, x) {
+  if (!x || !x.def || x.kind) return false;
+  const land = x.zone === 'battlefield' ? ((x.home || g).chars(x).types || x.def.types).has('land') : x.zone === 'graveyard' && !!(x.def.types && x.def.types.has('land'));
+  if (!land) return false;
+  const RS = require('./read/restriction');
+  return (g.table ? g.table.games : [g]).some(h => h !== g && !h.eliminated && h.bf.some(o => o.zone === 'battlefield' && !o.neutered && !o.phasedOut && RS.landTgtBanDef(o.def)));
+}
 function gyTargetBan(g) {
   return (g.table ? g.table.games : [g]).some(h => !h.eliminated && h.bf.some(o => o.zone === 'battlefield' && !o.neutered && !o.phasedOut
     && (o.def.statics || []).some(r => /^cards in graveyards can'?t be the targets of spells or abilities\.?$/i.test(String(r.a && r.a.text || '').trim()))));
@@ -744,6 +754,7 @@ function chosen(g, e, ctx, compute0) {
       }
     }
     // t326 (Ground Seal): a card in a graveyard is no target while "cards in graveyards can't be the targets …" holds
+    if (p && p.length && isTargeted(e) && p.some(x => x && !x.kind && x.zone === 'graveyard' && landTgtBan(g, x))) { for (const x of p.filter(x => x && !x.kind && x.zone === 'graveyard' && landTgtBan(g, x))) g.note(`    ${x.def.name} can't be the target of ${ctx.src ? ctx.src.def.name : 'that'} (Tomik)`); p = p.filter(x => !(x && !x.kind && x.zone === 'graveyard' && landTgtBan(g, x))); }
     if (p && p.length && isTargeted(e) && p.some(x => x && !x.kind && x.zone === 'graveyard') && gyTargetBan(g)) { for (const x of p.filter(x => x && !x.kind && x.zone === 'graveyard')) g.note(`    ${x.def.name} can't be the target of ${ctx.src ? ctx.src.def.name : 'that'} (a card in a graveyard)`); p = p.filter(x => !(x && !x.kind && x.zone === 'graveyard')); }
     if (p && p.length) { ctx.picked.set(e, p); for (const x of p) notePick(x, ctx); } return []; }
   if (ctx.picked && ctx.announced && ctx.announced.has(e)) { const nt = !isTargeted(e) && noTargetWords(ctx);   // (A61: a choice that is no target is not held to shroud or hexproof, only to still being there)
