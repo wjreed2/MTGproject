@@ -110,9 +110,6 @@
     "Cybership": [
      "the deck check never saw this work: Whenever this Vehicle deals combat damage to a player, put the top two cards of that player's library onto the battlefield face down under your control."
     ],
-    "Losheel, Clockwork Scholar": [
-     "the engine can't yet do: Whenever one or more artifact creatures you control enter, draw a card."
-    ],
     "N'Yami-Class Mother Ship": [
      "the deck check never saw this work: If you don't put it onto the battlefield, put it into your hand."
     ],
@@ -338,10 +335,6 @@
    "problems": {
     "Chimil, the Inner Sun": [
      "the deck check never saw this work: Spells you control can't be countered. At the beginning of your end step, discover 5."
-    ],
-    "Koma, Cosmos Serpent": [
-     "the deck check never saw this work: Sacrifice another Serpent: Choose one —",
-     "the engine can't yet do: Its activated abilities can't be activated this turn."
     ]
    }
   },
@@ -478,10 +471,7 @@
    "hash": "87eec50c34d56cfc1db427d8da4db30ce58f242e",
    "problems": {
     "Berserker's Frenzy": [
-     "the deck check never saw this work: 15—20 | You choose which creatures block this turn and how those creatures block.",
-     "the deck check never saw this work: Roll two d20 and ignore the lower roll.",
-     "the deck check never saw this work: They block this turn if able.",
-     "the engine can't yet do: 1—14 | Choose any number of creatures."
+     "the deck check never saw this work: 15—20 | You choose which creatures block this turn and how those creatures block."
     ],
     "Celebr-8000": [
      "the deck check never saw this work: If you rolled doubles, it also gains double strike until end of turn.",
@@ -1320,9 +1310,7 @@
      "the deck check never saw this work: When this creature is turned face up, you may search your library for a Dragon card, reveal it, put it into your hand, then shuffle."
     ],
     "Kaust, Eyes of the Glade": [
-     "the deck check never saw this work: Whenever a creature you control that was turned face up this turn deals combat damage to a player, draw a card.",
-     "the deck check never saw this work: {T}: Turn target face-down attacking creature you control face up.",
-     "the engine can't yet do: Whenever a creature you control that was turned face up this turn deals combat damage to a player, draw a card."
+     "the deck check never saw this work: {T}: Turn target face-down attacking creature you control face up."
     ],
     "Master of Pearls": [
      "the deck check never saw this work: When this creature is turned face up, creatures you control get +2/+2 until end of turn."
@@ -1417,10 +1405,6 @@
     "Glorious Protector": [
      "the deck check never saw this work: When this creature enters, you may exile any number of non-Angel creatures you control until this creature leaves the battlefield."
     ],
-    "Grim Hireling": [
-     "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn.",
-     "the engine can't yet do: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
-    ],
     "Jazal Goldmane": [
      "the deck check never saw this work: {3}{W}{W}: Attacking creatures you control get +X/+X until end of turn, where X is the number of attacking creatures."
     ],
@@ -1453,8 +1437,7 @@
      "the deck check never saw this work: Return target creature card from an opponent's graveyard to the battlefield under their control with a duty counter on it."
     ],
     "Kazuul, Tyrant of the Cliffs": [
-     "the deck check never saw this work: Whenever a creature an opponent controls attacks, if you're the defending player, create a 3/3 red Ogre creature token unless that creature's controller pays {3}.",
-     "the engine can't yet do: Whenever a creature an opponent controls attacks, if you're the defending player, create a 3/3 red Ogre creature token unless that creature's controller pays {3}."
+     "the deck check never saw this work: Whenever a creature an opponent controls attacks, if you're the defending player, create a 3/3 red Ogre creature token unless that creature's controller pays {3}."
     ],
     "Labyrinth of Skophos": [
      "the deck check never saw this work: {4}, {T}: Remove target attacking or blocking creature from combat."
@@ -1880,8 +1863,7 @@
    "hash": "c4d65f8405aecfbfba93f098f26182c1ba50cba2",
    "problems": {
     "Brainstealer Dragon": [
-     "the deck check never saw this work: If you cast a spell this way, you may spend mana as though it were mana of any color to cast it.",
-     "the engine can't yet do: Whenever a nonland permanent an opponent owns enters the battlefield under your control, they lose life equal to its mana value."
+     "the deck check never saw this work: If you cast a spell this way, you may spend mana as though it were mana of any color to cast it."
     ],
     "Grim Hireling": [
      "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
