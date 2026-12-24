@@ -24,6 +24,17 @@ const F = require('./filter');
  *  it can take: worth taking (effects.estimate scores targeted removal 0, so "choose one or more" (Casualties of War) and spree
  *  (Requisition Raid) left those modes out with targets in front of them). */
 const REMOVAL_OPS = new Set(['destroy', 'exile', 'bounce', 'tuck']);
+/** Online decks 24 Dec (Saw in Half on an opponent's Talrand: they kept a 1/1 Talrand): removal whose target's controller
+ *  gets copies of it back is aimed at a creature of our own, one worth copying. */
+const COPIES_BACK = /\bits controller creates (?:a|an|two|three|\d+) tokens? that (?:are|is a|'s a) cop(?:y|ies) of that creature\b/i;
+const copiesBack = d => !!d && COPIES_BACK.test(String(d.text || ''));
+/** Our creature for such a spell: not a token or a legend (the copies would die to the legend rule), with an enters or dies
+ *  trigger worth having twice; null when there is none. `cands` null: any of ours. */
+function copyBackPick(g, cands) {
+  const worth = o => (o.def.triggers || []).reduce((s, r) => s + (r.a && r.a.trigger && /^(?:etb|dies)$/.test(r.a.trigger.event || '') ? Math.max(0, effects.estimate(g, r.a.effects || [], {})) : 0), 0);
+  const own = (cands || g.bf).filter(o => o.zone === 'battlefield' && !g.isForeign(o) && g.isCreature(o) && !o.isToken && !o.def.isLegendary && !g.hasKw(o, 'shroud') && !g.hasKw(o, 'indestructible') && worth(o) > 0);
+  return own.sort((a, b) => worth(b) - worth(a))[0] || null;
+}
 function removalHits(g, o, src) {
   if (!g.foreignBf || !Array.isArray(o) || !o.length) return false;
   // T326 (Sawblade Slinger): "this creature fights target <kind> an opponent controls": worth it when the source kills one of
@@ -984,6 +995,7 @@ function makePilot(options) {
     // house C21 (Minds Aglow cast on turn 1 with nothing left to pay: a card and a mana for no draw): join forces (Game#joinForces)
     // pays what is left after the spell, so it is cast with at least two mana to spare
     if (!d.isPermanent && /(?:^|\n)join forces\b/i.test(String(d.text || '')) && g.available() - (d.mv || 0) < 2) return -1;
+    if (!d.isPermanent && copiesBack(d) && !copyBackPick(g, null)) return -1;
     // house C11 (Pact of the Titan cast free with four lands out: {4}{R} could not be paid next upkeep and the game was lost from a
     // winning board): "at the beginning of your next upkeep, pay <cost>. If you don't, you lose the game" is cast only when our
     // lands and mana permanents can pay that cost
@@ -1702,6 +1714,9 @@ function makePilot(options) {
         const drawSac = selfSac && !g.isCreature(obj) && g.phase === 'main2' && effs.length > 0 && effs.every(e => e.op === 'draw' && (!e.target || e.target.who === 'you' || e.target.who === 'controller'))
           && (obj.def.manaAbilities || []).length > 0 && landsInPlay(g) >= 8 && g.you.hand.length <= 1;
         if (c.sacrifice && !fetch && !rampSac && !answerSac && !comboSac && !tokenSac && !cashTok && !drawSac && !tokTutor) continue;
+        // online decks 24 Dec (Faerie Mastermind's "{3}{U}: Each player draws a card" at every spare mana): a draw for every
+        // player is a card for each opponent too: only with our "whenever an opponent draws" permanents to pay for it (estimate)
+        if (g.table && effs.length && effs.every(e => e.op === 'draw' && e.target && e.target.who === 'each_player') && effects.estimate(g, effs, { src: obj }) <= 0) continue;
         // Not when drawing or milling yourself would run the library out.
         if (drawsOwn(effs) && (g.you.library.length <= 20 || wouldDeck(g, 2) || (effs.every(e => e.op !== 'mill') && g.you.hand.length >= 10))) continue;   // (house C62: a draw inside a branch counts, Thrasios; C70: no more cards drawn into a hand of ten)
         // A discard cost (Anje, rummaging): only with cards to spare — madness cards we can then cast, extra lands.
@@ -4450,8 +4465,11 @@ function makePilot(options) {
       return best;
     },
     /** Removal: the most dangerous thing an opponent controls. */
-    chooseEnemyTargets(g, cands, n, op) {
+    chooseEnemyTargets(g, cands, n, op, legal, _exact, _opt, src) {
       const want = g.wantTarget;                                // cast at instant speed with one thing in mind
+      if ((op === 'destroy' || op === 'exile') && typeof legal === 'function' && src && src.def && copiesBack(src.def)) {
+        const own = copyBackPick(g, legal()); if (own) return [own];
+      }
       let lead = null;
       if (ex('target') && g.table) { const ps = g.livingOpps(); lead = ps.length > 1 ? ps.slice().sort((a, b) => playerThreat(g, b) - playerThreat(g, a))[0].game : null; }
       // Ward (702.21): a permanent whose ward we could not pay is a wasted target (last); one we can pay costs that much

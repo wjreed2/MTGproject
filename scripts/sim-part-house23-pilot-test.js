@@ -439,5 +439,24 @@ row('Reality Acid', () => {
   check('on an opponent\'s permanent', !!host && (host.home || g) !== g, host && nm(host));
 });
 
+console.log("Removal that gives its target's controller copies of it goes on our own creature, or is not cast");
+row('Saw in Half', () => {
+  for (const own of [true, false]) {
+    const { g, log } = turn(['Saw in Half', 'Mulldrifter', 'Swamp x8'], ['Serra Angel', 'Talrand, Sky Summoner', 'Plains x8'], H => {
+      for (let i = 0; i < 4; i++) H.put('me:Swamp'); if (own) H.put('me:Mulldrifter'); H.put('op:Serra Angel'); H.put('op:Talrand, Sky Summoner'); H.put('me:Saw in Half', 'hand'); });
+    if (own) check('on Mulldrifter', did(log, /targeting Mulldrifter/) && !did(log, /copies of (?:Talrand|Serra)/), log.filter(s => /Saw in Half|targeting|copies/.test(s)));
+    else check('not cast with nothing of ours worth copying', !did(log, /cast Saw in Half/) && g.you.hand.some(o => nm(o) === 'Saw in Half'), log.filter(s => /Saw in Half|targeting/.test(s)));
+  }
+});
+
+console.log("\"Each player draws a card\" is activated only with a payoff for the opponents' draws");
+row('Faerie Mastermind, Smothering Tithe', () => {
+  for (const tithe of [false, true]) {
+    const { log } = turn(['Faerie Mastermind', 'Smothering Tithe', 'Island x8'], ['Plains x8'], H => { for (let i = 0; i < 5; i++) H.put('me:Island'); H.put('me:Faerie Mastermind'); if (tithe) H.put('me:Smothering Tithe'); });
+    const n = log.filter(s => /activate Faerie Mastermind/.test(s)).length;
+    check(tithe ? 'with Smothering Tithe: activated' : 'alone: not activated', tithe ? n > 0 : n === 0, n);
+  }
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

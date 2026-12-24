@@ -18721,7 +18721,7 @@ function removal(g, e, ctx, act) {
     const exact = !opt && !xT && nT > 1 && !!(e.target && e.target.n_targets === nT);
     // T280: strive ("any number of target …" paid for per target): the person picks exactly the number paid for (601.2c)
     const striveN = g.isHuman && !xT && !(e.target && e.target.n_targets) && !!(ctx.src && ctx.src.striveTargets) && nT > 1;
-    const got = g.pilot.chooseEnemyTargets(g, cands, nT, e.op, legal, (exact || striveN || prT > 1) && g.isHuman, opt && !striveN && !prT);   // "any number of target …": as many as the chooser likes
+    const got = g.pilot.chooseEnemyTargets(g, cands, nT, e.op, legal, (exact || striveN || prT > 1) && g.isHuman, opt && !striveN && !prT, ctx.src);   // (ctx.src: the spell, for pilot copiesBack)   // "any number of target …": as many as the chooser likes
     // T326 (V.A.T.S.): "any number of target creatures with equal toughness": the AI keeps its largest group (then the most power);
     // a person's picks keep the toughness of the first one chosen
     // e2 (Kairi, the Swirling Sky): "any number of target … with total mana value N or less": the chosen ones kept in the order chosen
@@ -26209,7 +26209,13 @@ function estimate(g, list, ctx) {
         // an opponent's "whenever an opponent draws a card, … damage to them / they lose life" (Razorkin Needlehead, Sheoldred):
         // the life each card costs; a draw that would kill is never worth it, one that leaves little life is not worth it either
         const k = typeof n === 'number' && Number.isFinite(n) ? n : 1, loss = drawPunish(g, k), life = g.you && g.you.life;
-        v += !loss || typeof life !== 'number' ? 2 : loss >= life ? -100 : 2 - loss * (life - loss <= 5 ? 3 : 0.25); } break;
+        v += !loss || typeof life !== 'number' ? 2 : loss >= life ? -100 : 2 - loss * (life - loss <= 5 ? 3 : 0.25);
+        // online decks 24 Dec (Faerie Mastermind's "{3}{U}: Each player draws a card"): each opponent's card weighs against ours,
+        // less what our own "whenever an opponent draws a card" permanents make of it (Smothering Tithe, Nekusar, Bowmasters)
+        if (s === 'all' && g.table && g.livingOpps && (!e.n || e.n.kind === 'fixed')) {   // (a count everyone adds to, join forces: not here)
+          const opps = g.livingOpps().length, pay = g.bf.filter(o => o.zone === 'battlefield' && (o.def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'draw' && !r.a.trigger.once_each_turn && (r.a.trigger.controller_scope === 'opponent' || (r.a.trigger.subject && r.a.trigger.subject.controller === 'opp')))).length;
+          v += opps * (Math.min(2, pay) - 1.5);
+        } } break;
       case 'search_library': case 'reanimate': case 'return_from_gy': v += 3; break;
       case 'damage': { const f = e.target && e.target.object; const w = e.target && e.target.who;
         if (f && f.all && f.controller !== 'opp' && (f.types || []).includes('creature')) v -= 50;      // sweeper: wrecks your own board
