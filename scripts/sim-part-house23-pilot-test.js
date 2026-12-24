@@ -1700,5 +1700,17 @@ row('The Muckslinger Gang: "Each other creature you control gets +3/+3 as long a
   check('attacking Hill Giant 3/3, idle Grizzly Bears 5/5', g.chars(a).power === 3 && g.chars(b).power === 5 && !H.skips().length, [g.chars(a).power, g.chars(b).power, H.skips()]);
   a.attacking = false;
 });
+row("Hot Pursuit: two players lost, nothing goaded or suspected: 'They gain haste' has nothing to read, no gap", () => {
+  const H = mk({ me: ['Hot Pursuit', 'Hill Giant'], op: ['Hill Giant'], op2: [] }, { ai: true, cards });
+  const F = require('../engine2/sim/filter.js'); const cond0 = F.condition;
+  F.condition = function (g, c, ctx) { if (c && /two or more players have lost/.test(c.text || '')) return true; return cond0.apply(this, arguments); };
+  try {
+    H.put('me:Hot Pursuit'); H.put('op:Hill Giant'); const mine = H.put('me:Hill Giant'); H.settle();
+    H.turn('me', {});
+    check('Hill Giant still op\'s (not goaded or suspected)', H.G('op').bf.some(o => o.def.name === 'Hill Giant'), H.G('op').bf.map(o => o.def.name));
+    check('my own Hill Giant gains no haste', !H.G('me').hasKw(mine, 'haste'), mine.kw);
+    check('no gaps', H.skips().length === 0, H.skips());
+  } finally { F.condition = cond0; }
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -8203,6 +8203,7 @@ const OPS = {
       const effs = ((ctx.triggerRec || ctx.rec || {}).a || {}).effects || [], gc = effs.find(y => y && y.op === 'gain_control');
       if (gc && effs.indexOf(gc) < effs.indexOf(e) && gc.rd && gc.rd.haste && gc.rd.form === 'target') return false;
     }
+    if (rd.lastRef && !rd.anaphor && !ctx.announcing && e.target && !e.target.n_targets && e.target.object && e.target.object.all && !(ctx.last && ctx.last.length)) return false;   // (house17 Hot Pursuit: "They gain haste" after a gain-control that took none: nothing, not the data's filter)
     const made = rd.lastRef && (noAim || !(rd.anaphor && ctx.aimed && ctx.aimed.length)) && ctx.last && ctx.last.length;
     // T288: "suspect target creature" (701.60, a drawback: it can't block; Nelly Borca then goads every suspected creature): the
     // AI aims at another player's best creature (ownTargets offers the AI only its own); none: its own as before
