@@ -19573,6 +19573,7 @@ function tokenCopies(g, e, rd, ctx) {
     const ev = ctx.evt && ctx.evt.obj;
     orig = c.of === 'self' ? ctx.src
       : c.of === 'fixedObj' ? (c.obj && c.obj.zone === 'battlefield' ? c.obj : null)
+      : c.of === 'spell_target' ? ((ctx.evt && ctx.evt.targets) || []).find(o => o && o.def && !o.kind && o.zone === 'battlefield') || null   // house (Vesuvan Duplimancy, read/copy_permanent.js): the one permanent the spell cast targets
       : c.of === 'evt' ? (ctx.eachIt && ctx.eachIt.def ? ctx.eachIt : null) || (ev && ev !== ctx.src ? ev : null) || lastPick(ctx) || (ctx.last || [])[0] || ev || null
       : c.of === 'last' ? (ctx.last || []).find(o => o && (o.zone === 'exile' || o.zone === 'graveyard')) || (ctx.exiled || [])[0] || (ev && ev.zone !== 'battlefield' ? ev : null) || (ctx.exiledWay || []).find(o => o && o.zone === 'exile') || null
       : c.of === 'equipped' || c.of === 'enchanted' ? ctx.src && ctx.src.attachedTo && ctx.src.attachedTo.zone === 'battlefield' ? ctx.src.attachedTo : null
@@ -26234,6 +26235,8 @@ function graveyardReady(g, list, ctx, min) {
     // house C4 (Dance of the Manse: "each with mana value X or less"): X is the spell's own, known only as it is cast: the X the
     // asker would pay (ctx.x) when it says one, else any card
     let xCap = null;
+    // ("any number of target creature cards that each have a different mana value X or less", Agadeem's Awakening: the same X)
+    if (f.text && /\bthat each have a different mana value X or less\b/i.test(f.text)) { xCap = ctx && typeof ctx.x === 'number' ? ctx.x : Infinity; f.text = String(f.text).replace(/,?\s*that each have a different mana value X or less\b/ig, '').replace(/^any number of target\s+/i, '').trim() || null; }
     if (f.text && /\b(?:each )?with mana value X or less\b/i.test(f.text)) { xCap = ctx && typeof ctx.x === 'number' ? ctx.x : Infinity; f.text = String(f.text).replace(/,?\s*(?:each )?with mana value X or less\b/ig, '').trim() || null; }
     if (e.op === 'reanimate' && !(f.types && f.types.length) && !f.sub) f.types = ['creature'];
     if (xCap != null) return g.you.graveyard.some(c => c !== src && (c.def.mv || 0) <= xCap && F.matches(g, f, c, src));

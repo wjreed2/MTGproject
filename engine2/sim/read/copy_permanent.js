@@ -546,6 +546,10 @@ function read(e, a, def, where, ptext, prev, effs) {
     // e2 (Springheart Nantuko): "you may pay {1}{G} if this permanent is attached to a creature you control. If you do, create a token
     // that's a copy of that creature": the creature this Aura enchants (a landfall's land is not "that creature")
     if (rd.copy.of === 'evt' && /\bcopy of that creature$/.test(t) && /\bif this permanent is attached to a creature you control\. if you do\b/.test(lc((a && a.text) || ''))) rd.copy = Object.assign({}, rd.copy, { of: 'enchanted' });
+    // house (Vesuvan Duplimancy: "Whenever you cast a spell that targets only a single artifact or creature you control, create a
+    // token that's a copy of that artifact or creature"): "that <permanent>" is the one permanent the spell targets, never the
+    // spell (the token was a copy of Giant Growth)
+    if (rd.copy.of === 'evt' && a && a.trigger && a.trigger.event === 'cast_spell' && /\bcopy of that (?:artifact or creature|creature or artifact|creature|artifact|permanent)\b/.test(t) && /\bwhenever you cast (?:a|an) [a-z, ]*spell that targets only (?:a single |one )?/.test(lc((a && a.text) || ''))) rd.copy = Object.assign({}, rd.copy, { of: 'spell_target' });
     rd.tapped = !!r.tapped || /\bcreate (?:a|\w+) tapped (?:and attacking )?token\b/.test(t); rd.attacking = r.attacking || null;
     if (/\btapped and attacking\b/.test(t) && !rd.attacking) { rd.tapped = true; rd.attacking = 'src'; }
     // who creates them

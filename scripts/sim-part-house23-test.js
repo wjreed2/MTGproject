@@ -929,5 +929,34 @@ row('Sylvan Primordial', () => {
   check('two Forests come for the two permanents destroyed', count(H, 'me', 'Forest') - f0 === 2 && !H.skips().length, [count(H, 'me', 'Forest') - f0, H.skips()]);
 });
 
+console.log('"A spell that targets only a single artifact or creature you control … a copy of that artifact or creature": the target, not the spell');
+row('Vesuvan Duplimancy', () => {
+  const H = T({ me: ['Vesuvan Duplimancy', 'Giant Growth', 'Hill Giant', 'Forest x10'] }); const g = H.G('me');
+  H.put('me:Vesuvan Duplimancy'); const hg = H.put('me:Hill Giant'); H.put('me:Giant Growth', 'hand');
+  H.cast('me:Giant Growth', { aim: hg, keepTurn: true }); H.settle();
+  check('a token Hill Giant, no token Giant Growth', g.bf.filter(o => nm(o) === 'Hill Giant').length === 2 && g.bf.some(o => nm(o) === 'Hill Giant' && o.isToken) && !g.bf.some(o => nm(o) === 'Giant Growth'), H.bf('me'));
+  check('no gap recorded', !H.skips().length, H.skips());
+});
+
+console.log('"A spell cast from hand" is read where the pilot weighs a cast (Sunbird\'s Invocation)');
+row("Sunbird's Invocation", () => {
+  const H = T({ me: ["Sunbird's Invocation", 'Hill Giant', 'Mountain x10'] }); const g = H.G('me');
+  H.put("me:Sunbird's Invocation"); const hg = H.put('me:Hill Giant', 'hand');
+  const sub = g.bf.find(o => nm(o) === "Sunbird's Invocation").def.triggers[0].a.trigger.subject;
+  check('a card in hand fits its trigger, no gap', require('../engine2/sim/filter').matches(g, sub, hg, g.bf[0], hg) === true && !H.skips().length, H.skips());
+});
+
+console.log('"Card with foretell" is read (Niko Defies Destiny); a look at an empty library answers "if it\'s a creature card of the chosen type" (Herald\'s Horn)');
+row('Niko Defies Destiny, Herald\'s Horn', () => {
+  const H = T({ me: ['Niko Defies Destiny', 'Saw It Coming', 'Hill Giant', "Herald's Horn", 'Island x10'] }); const g = H.G('me'), F = require('../engine2/sim/filter');
+  const niko = H.put('me:Niko Defies Destiny', 'hand'), saw = H.put('me:Saw It Coming', 'graveyard'), hg = H.put('me:Hill Giant', 'graveyard');
+  check('Saw It Coming is a card with foretell, Hill Giant is not', F.matches(g, { text: 'card with foretell' }, saw, niko) === true && F.matches(g, { text: 'card with foretell' }, hg, niko) === false && !H.skips().length, H.skips());
+  const horn = H.put("me:Herald's Horn"); horn.chosenType = 'giant';
+  g.you.library.slice().forEach(o => g.move(o, 'exile')); H.settle();
+  const rec = horn.def.triggers.find(r => r.a.trigger && r.a.trigger.event === 'upkeep');
+  require('../engine2/sim/effects').run(g, rec.a.effects, { src: horn, rec, trigger: true, abilityText: rec.a.text }); H.settle();
+  check('the Horn over an empty library records no gap', !H.skips().length, H.skips());
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

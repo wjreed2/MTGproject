@@ -488,6 +488,7 @@ function interpretText(text) {
   // in now; its castFrom is its last cast's, or none (the cut of "spells you cast from anywhere other than your hand" never held)
   const castZone = o => (/^(?:hand|graveyard|exile|library|command)$/.test(o.zone || '') ? o.zone : o.castFrom);
   eat(/\b(?:(?<!\byou )cast )?from anywhere other than (their|your) hand\b/g, (g, o) => !!castZone(o) && castZone(o) !== 'hand');   // Ghostly Pilferer (T311: "cast from anywhere …", Fortune Teller's Talent)
+  eat(/\bcast from (?:your |their )?hand\b/g, (g, o) => (castZone(o) ? castZone(o) === 'hand' : o.zone === 'hand'));   // house (Sunbird's Invocation: "spell cast from hand"; a card still in hand, asked by the pilot, would be)
   eat(/\bcast from your graveyard or from exile\b/g, (g, o) => castZone(o) === 'graveyard' || castZone(o) === 'exile');   // house A35 (Doc Aurlock)
   eat(/\bcast from exile\b/g, (g, o) => castZone(o) === 'exile');
   eat(/\bcast from (?:your|their|a) graveyard\b/g, (g, o) => castZone(o) === 'graveyard');
@@ -741,6 +742,7 @@ function interpretText(text) {
   eat(/\bunblocked\b/g, (g, o) => { const h = o.home || g; return !!o.attacking && !(h.combat && h.combat.blocked && h.combat.blocked.has(o)); });
   // trip3 (Sacred Excavation): "cards with cycling": any cycling keyword (typecycling and landcycling count, 702.29)
   // trip3 (Halimar Tidecaller): "card with awaken"
+  eat(/\bwith foretell\b/g, (g, o) => !!(o.def && ((o.def.alternative || []).some(x => x && x.name === 'foretell') || (o.def.keywords && o.def.keywords.has && o.def.keywords.has('foretell')))));   // house (Niko Defies Destiny: "target card with foretell from your graveyard")
   eat(/\bwith awaken\b/g, (g, o) => !!(o.def && o.def.keywords && o.def.keywords.has('awaken')));
   eat(/\bwith fading\b/g, (g, o) => !!(o.def && o.def.keywords && o.def.keywords.has && o.def.keywords.has('fading')));   // e3e415 (Parallax Inhibitor: "each permanent with fading you control")
   eat(/\bwith (?:a )?cycling(?: abilit(?:y|ies))?\b/g, (g, o) => [...((o.def && o.def.keywords) || new Map()).keys()].some(k => /cycling$/.test(k)));
@@ -3976,6 +3978,7 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'last_chosen': {   // T5 (Gathering Stone): the card just looked at or revealed is of the chosen creature type (changeling: any)
       const o = (ctx && ctx.last && ctx.last[0]) || (ctx && ctx.revealed && ctx.revealed[0]) || null, t = src && src.chosenType;
+      if (!o && t && g.you && g.you.library && !g.you.library.length) return false;   // house (Herald's Horn over an empty library): no card was looked at, so none is of the type
       if (!o || !o.def || !t) return undefined;
       if (rd.creature && !(o.def.types && o.def.types.has('creature'))) return false;   // T152 (Herald's Horn): "a creature card of the chosen type"
       return (o.def.subLc || []).includes(t) || !!(o.def.keywords && o.def.keywords.has('changeling'));
