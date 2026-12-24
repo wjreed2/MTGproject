@@ -1192,7 +1192,7 @@ function durOf(e, a) {
 function subjectOf(e) {
   const f = (e.target && e.target.object) || null, ft = (f && f.text) || '', text = (e.text || '') + ' ' + ft;
   return {
-    anaphor: /\b(it|that creature|those creatures|that permanent|that token|those tokens)\b/i.test(text) && !/\btarget\b/i.test(e.text || ''),
+    anaphor: (/\b(it|that creature|those creatures|that permanent|that token|those tokens)\b/i.test(text) && !/\btarget\b/i.test(e.text || '')) || /^its activated abilities\b/i.test(ft.trim()),   // (house lock, Koma: "Tap target permanent. Its activated abilities can't be activated this turn": the tapped one)
     theirs: /\b(you don'?t control|your opponents control|an opponent controls|defending player controls)\b/i.test(ft),
     textTheirs: /\b(you don'?t control|your opponents control|an opponent controls)\b/i.test(ft),
     // P54d: the object's words with the restriction itself filed on them ("That permanent loses indestructible": Rebel Salvo)

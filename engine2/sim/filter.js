@@ -146,6 +146,11 @@ function interpretText(text) {
   // put on top (effects.js runVote ctx.votes.top), as the effect resolves
   eat(/\b(?:with )?(?:the )?most votes or tied for (?:the )?most votes\b/g, (g, o) => { const rc = (g.table || g).runCtx; return !!(rc && rc.votes && rc.votes.top && rc.votes.top.includes(o)); });
   eat(/\b(?:that's|that is|that are) one or more colou?rs\b/g, (g, o) => colsOf(g, o).length > 0);
+  // house lock: "one or more artifact creatures" (Losheel, a batch trigger's subject: the count is the trigger's), "any number of chosen
+  // creatures" (Berserker's Frenzy: the choice is the effect's): quantity words, no quality of the object
+  eat(/^\s*(?:one or more|any number of(?: chosen)?)\b/g, () => true);
+  // house lock (Brainstealer Dragon): "a nonland permanent an opponent owns [enters under your control]": its owner is an opponent of the source's controller
+  eat(/\s*an opponent owns\b/g, (g, o, src) => { const own = (o.stolen && o.stolen.from) || (o.ownerCard && o.ownerCard.h) || o.owner || o.home || g, me = (src && src.home) || g; return own !== me && !!own; });
   eat(/\bwhose power and toughness (?:aren'?t|are not) equal\b/g, (g, o) => { const ch = (o.home || g).chars(o); return ch.power !== ch.toughness; });   // T326 (Gilt-Leaf Winnower)
   eat(/\b(?:that|which) (?:isn'?t|is not|aren'?t|are not) all colou?rs\b/g, (g, o) => colsOf(g, o).length < 5);   // T306 (Iridian Maelstrom)
   // T145: "enchanted permanent, as long as it is a creature" / "enchanted creature, as long as it is blue" (Rune of Might,
@@ -4023,8 +4028,8 @@ function evalRd(g, rd, ctx, src) {
     }
     case 'you_defending': {   // T5 (Kazuul): an attack trigger's attacking creature attacks you (or a planeswalker / battle of yours)
       const ev = (ctx && ctx.evt) || {}, o = ev.obj; if (!o || ev.controller !== 'opp') return false;   // your own attack: you are not defending
-      const ag = ev.opp && ev.opp.game, p = ag && ag.attackPlan && ag.attackPlan.get(o), D = ev.victim || (p && p.game) || null;
-      return D ? D === g : undefined;
+      const ag = (ev.opp && ev.opp.game) || o.home, p = ag && ag.attackPlan && ag.attackPlan.get(o), D = ev.victim || (p && p.game) || (o.defending && o.defending.game) || null;   // (house lock: an event with no plan, the attacker's own defending record)
+      return D ? D === g : (o.attacking ? undefined : false);   // (a creature not attacking has no defending player)
     }
     case 'that_opp_hand': {   // T5 (Fevered Visions): the trigger's player is an opponent of yours (each player's end step) with N+ cards in hand
       const ev = (ctx && ctx.evt) || {}, p = ev.opp || ev.player, h = p ? (p.game || (p.you ? p : null)) : null;

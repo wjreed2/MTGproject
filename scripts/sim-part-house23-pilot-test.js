@@ -1014,5 +1014,62 @@ row('Entrapment Maneuver', () => {
   check('held, not cast', !did(log, /cast Entrapment Maneuver/), log.filter(x => /cast /.test(x)));
 });
 
+console.log("House card-lock gaps: Losheel, Brainstealer Dragon, Grim Hireling, Kazuul, Koma, Berserker's Frenzy");
+row('Losheel, Clockwork Scholar', () => {
+  const H = pod({ me: ['Losheel, Clockwork Scholar', 'Ornithopter', 'Plains x8'] }); const g = H.G('me');
+  H.put('me:Losheel, Clockwork Scholar'); H.settle(); const h0 = g.you.hand.length;
+  H.cast('me:Ornithopter', { keepTurn: true }); H.settle();
+  const lo = g.bf.find(x => nm(x) === 'Losheel, Clockwork Scholar'), orn = g.bf.find(x => nm(x) === 'Ornithopter'), tr = lo.def.triggers.find(r => r.a.trigger.event === 'etb');
+  const fits = require('../engine2/sim/filter').matches(g, tr.a.trigger.subject, orn, lo);   // (the card lock's exerciser matches the subject as written)
+  check('an artifact creature enters: a card drawn, its subject fits, no gap', g.you.hand.length === h0 + 1 && fits === true && H.skips().filter(s => /Losheel/.test(s)).length === 0, [g.you.hand.length - h0, fits, H.skips()]);
+});
+row('Brainstealer Dragon', () => {
+  const H = pod({ me: ['Brainstealer Dragon', 'Swamp x8'], op: ['Hill Giant', 'Mountain x8'] }); const g = H.G('me'), o = H.G('op');
+  H.put('me:Brainstealer Dragon'); H.settle(); const hg = H.put('op:Hill Giant', 'graveyard'); const l0 = o.you.life;
+  const b = g.borrow(o, hg, 'quiet'); if (b) g.move(b, 'battlefield'); H.settle();
+  const bd = g.bf.find(x => nm(x) === 'Brainstealer Dragon'), tr = bd.def.triggers.find(r => r.a.trigger.event === 'etb' && r.a.trigger.subject && r.a.trigger.subject.text);
+  const fits = require('../engine2/sim/filter').matches(g, tr.a.trigger.subject, b, bd);
+  check("the opponent's Hill Giant enters under our control: they lose 4, its subject fits, no gap", fits === true && o.you.life === l0 - 4 && H.skips().filter(s => /Brainstealer/.test(s)).length === 0, [!!b, l0 - o.you.life, H.skips()]);
+});
+row('Grim Hireling', () => {
+  const H = pod({ me: ['Grim Hireling', 'Swamp x8'], op: ['Hill Giant', 'Mountain x8'] }); const g = H.G('me');
+  const gh = H.put('me:Grim Hireling'); lands(H, 1, 'Swamp'); const hg = H.put('op:Hill Giant');
+  require('../engine2/sim/effects').run(g, [{ op: 'create_token', n: { kind: 'fixed', value: 3 }, token: { name: 'Treasure', types: 'Artifact — Treasure', predefined: true }, target: { who: 'you' }, text: 'Create three Treasure tokens.' }], { src: gh });
+  const rec = gh.def.activated.find(r => /Treasures/.test(r.a.text || '')); const info = g.activatable(gh, rec);
+  if (info) { g.pilot.chooseEnemyTargets = (g2, c, n) => c.filter(x => x === hg).slice(0, n); g.activate(gh, rec, info); H.settle(); }
+  check('activatable, the Treasures paid as X, the Giant dead, no gap', !!info && hg.zone !== 'battlefield' && H.skips().filter(s => /Grim Hireling/.test(s)).length === 0, [!!info, hg.zone, H.skips()]);
+});
+row('Kazuul, Tyrant of the Cliffs', () => {
+  const H = pod({ me: ['Kazuul, Tyrant of the Cliffs', 'Mountain x8'], op: ['Grizzly Bears', 'Forest x8'] }); const g = H.G('me'), o = H.G('op');
+  H.put('me:Kazuul, Tyrant of the Cliffs'); const gb = H.put('op:Grizzly Bears'); gb.sick = false;
+  H.turn('op', { attack: [['op:Grizzly Bears', 'op2']] }); const og0 = g.bf.filter(x => x.isToken && /ogre/i.test(nm(x))).length;
+  H.turn('op', { attack: [['op:Grizzly Bears', 'me']] });
+  const og = g.bf.filter(x => x.isToken && /ogre/i.test(nm(x))).length;
+  const kz = g.bf.find(x => nm(x) === 'Kazuul, Tyrant of the Cliffs'), cond = kz.def.triggers.find(r => r.a.trigger.event === 'attack').a.trigger.condition;
+  gb.attacking = true; gb.defending = { game: g }; const c1 = require('../engine2/sim/filter').condition(g, cond, { src: kz, evt: { obj: gb, controller: 'opp' } }); gb.attacking = false; gb.defending = null;
+  check('the Bears attack another player: nothing; attack us: an Ogre (no {3} paid); the condition reads true; no gap', c1 === true && og0 === 0 && og === 1 && H.skips().filter(s => /Kazuul/.test(s)).length === 0, [c1, og0, og, H.skips()]);
+});
+row('Koma, Cosmos Serpent', () => {
+  const H = pod({ me: ['Koma, Cosmos Serpent', 'Island x8'], op: ['Prodigal Sorcerer', 'Island x8'] }); const g = H.G('me'), o = H.G('op');
+  const k = H.put('me:Koma, Cosmos Serpent'); H.settle(); const ps = H.put('op:Prodigal Sorcerer'); ps.sick = false;
+  require('../engine2/sim/effects').run(g, [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, token: { name: "Koma's Coil", types: 'Creature — Serpent', colors: ['U'], pt: '3/3' }, target: { who: 'you' }, text: "Create a 3/3 blue Serpent creature token named Koma's Coil." }], { src: k });
+  g.pilot.chooseModes = () => [0]; g.pilot.chooseEnemyTargets = (g2, c, n) => c.filter(x => x === ps).slice(0, n);
+  const rec = k.def.activated.find(r => /Serpent/.test(r.a.text || '')); const info = g.activatable(k, rec); if (info) { g.activate(k, rec, info); H.settle(); }
+  ps.tapped = false; const can = !!o.activatable(ps, ps.def.activated[0]);
+  check("the Sorcerer tapped, and even untapped its ability can't be activated this turn; no gap", !!info && !can && H.skips().filter(s => /Koma/.test(s)).length === 0, [!!info, can, H.skips()]);
+});
+row("Berserker's Frenzy", () => {
+  const H = pod({ me: ["Berserker's Frenzy", 'Mountain x8'], op: ['Grizzly Bears', 'Forest x8'] }); const g = H.G('me');
+  H.put('op:Grizzly Bears'); lands(H, 4, 'Mountain'); g.pilot.rollDie = null;
+  for (let i = 0; i < 6 && !H.skips().length; i++) { H.cast("me:Berserker's Frenzy", { keepTurn: true }); H.settle(); }
+  check('cast six times, no filter gap', H.skips().filter(s => /chosen creatures/.test(s)).length === 0, H.skips());
+});
+
+row('Kaust, Eyes of the Glade', () => {
+  const H = pod({ me: ['Kaust, Eyes of the Glade', 'Island x8'] }); const g = H.G('me'); const k = H.put('me:Kaust, Eyes of the Glade');
+  const rec = k.def.triggers.find(r => /turned face up/.test(r.a.text || '')); const b = require('../engine2/sim/damage-events').synth(g, k, rec);
+  check("the card lock can make a damage event by a creature turned face up this turn (a stand-in), no gap", !!b && H.skips().length === 0, [!!b, H.skips()]);
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

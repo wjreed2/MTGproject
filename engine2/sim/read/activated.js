@@ -618,6 +618,9 @@ function readWith(a, line, selfName) {
   // T324: "Pay X {E}" filed as remove_counter "X energy" (Sphinx of the Revelation): the energy_x piece (X chosen as it is paid)
   if (c.remove_counter && !rd.counter && /^x (?:\{e\}|energy(?: counters?)?)$/i.test(String(c.remove_counter).trim()) && !rd.parts.some(p => p.k === 'energy_x')) rd.parts.push({ k: 'energy_x', fromRc: true });
   else if (c.remove_counter && !rd.counter) { rd.counter = counterCost(rcSpec, selfName); if (rd.counter.unread) bad.push(rd.counter.unread); }
+  // house lock (Grim Hireling: "{B}, Sacrifice X Treasures: Target creature gets -X/-X"): the X in the sacrifice's own text, sac_x of that kind
+  { const xm = c.sacrifice && /^x ([a-z]+?)s$/i.exec(String(c.sacrifice.text || '').trim());
+    if (xm && !rd.parts.some(p => /^sac_(?:n|x|distinct)$/.test(p.k))) rd.parts.push({ k: 'sac_x', kind: xm[1].toLowerCase() }); }
   // "Sacrifice three artifact tokens with different names" (Transmutation Font) is in the sacrifice's own text.
   { const dn = c.sacrifice && /^(two|three|four|five) (artifact |creature )?tokens with different names$/i.exec(String(c.sacrifice.text || '').trim());
     if (dn) rd.parts.push({ k: 'sac_distinct', n: num(dn[1]), type: dn[2] ? dn[2].trim().toLowerCase() : null });

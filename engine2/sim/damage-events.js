@@ -117,7 +117,7 @@ function synthTry(g, src, rec, sp, wide) {
     // c5c34c: a stand-in source of the kinds heads name (never on the battlefield, like the Shock): a colorless 2/2 artifact creature
     // Vampire Ally Spider Pirate Vehicle with deathtouch and skulk, renowned, its controller's commander
     { const sd = tokenDef({ name: 'Stand-in', types: 'Artifact Creature — Vampire Ally Spider Pirate Vehicle', pt: '2/2', colors: [], abilities_text: 'Deathtouch' }); if (sd.keywords && !sd.keywords.has('skulk')) sd.keywords.set('skulk', null);   // (a token's words give no skulk)
-      for (const h of games) sources.push([{ id: 'synth-standin-' + h.seat, home: h, zone: 'battlefield', def: sd, counters: null, isCommander: true, renowned: true, standIn: true }, h]); }
+      for (const h of games) sources.push([{ id: 'synth-standin-' + h.seat, home: h, zone: 'battlefield', def: sd, counters: null, isCommander: true, renowned: true, turnedUpKey: h.turnKey, standIn: true }, h]); }   /* (house lock, Kaust: "that was turned face up this turn") */
     for (const h of games) for (const o of h.you.library) if (o.def.isCreature) sources.push([o, h]);
   }
   // (c5c34c, Hoard Hauler "deals combat damage to a player, create a Treasure token for each artifact they control": an opponent
