@@ -1900,6 +1900,11 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'stat' && r.of === 'that' && !thatEvt && ctx && !(ctx.evt && ctx.evt.obj) && ctx.picked && ctx.picked.size && !ctx.removed && !(ctx.removedAll && ctx.removedAll.length) && !(ctx.last && ctx.last.length) && /\bthat creature'?s\b/.test(String(r.words || ''))) {
     const pk = [...new Set([...ctx.picked.values()].flat().filter(x => x && x.def))];
     if (pk.length === 1) { const o = pk[0]; if (r.stat === 'mv') return mvNow(o); if (o.zone === 'battlefield') return Math.max(0, (o.home || g).chars(o)[r.stat]); return Math.max(0, (r.stat === 'power' ? (o.lastPower != null ? o.lastPower : o.def.basePower) : (o.lastToughness != null ? o.lastToughness : o.def.baseToughness)) || 0); } }
+  // b66 (Reanimate into Grafdigger's Cage: "Put target creature card from a graveyard onto the battlefield under your control. You lose
+  // life equal to its mana value."): the card stayed where it was; the life is still lost, by the one card the spell targeted
+  if (r.what === 'stat' && r.of === 'that' && r.stat === 'mv' && !thatEvt && ctx && ctx.picked && ctx.picked.size && !ctx.removed && !(ctx.removedAll && ctx.removedAll.length) && !(ctx.last && ctx.last.length) && /\bthat card'?s\b/.test(String(r.words || ''))) {
+    const pk = [...new Set([...ctx.picked.values()].flat().filter(x => x && x.def))];
+    if (pk.length === 1) return mvNow(pk[0]); }
   if (r.what === 'stat' && (['died', 'exiledWay', 'thatPerm', 'beheld'].includes(r.of) || thatEvt)) {
     let o = null;
     if (r.of === 'beheld') o = ctx && ctx.src && (ctx.src.revealed || ctx.src.beheld);

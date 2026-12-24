@@ -1787,5 +1787,20 @@ row("Assassin's Trophy: not cast into a board Avacyn makes indestructible (no ta
   check('cast at Serra Angel', b.log.some(l => /destroy op's Serra Angel/.test(l)), b.log.filter(l => /cast|destroy|target/.test(l)));
   check('no gaps', a.H.skips().length === 0 && b.H.skips().length === 0, [a.H.skips(), b.H.skips()]);
 });
+row("Reanimate into Grafdigger's Cage: the card stays, the life is still lost by its mana value, no gap (online b66)", () => {
+  const H = mk({ me: ['Reanimate', 'Craw Wurm', 'Swamp x8'], op: ["Grafdigger's Cage", 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards });
+  const g = H.G('me'); H.put("op:Grafdigger's Cage"); const cw = H.find('me:Craw Wurm'); g.you.library.splice(g.you.library.indexOf(cw), 1); g.you.graveyard.push(cw); cw.zone = 'graveyard'; H.settle(); const l0 = g.you.life;
+  H.cast('me:Reanimate', { pool: ['B'], aim: 'me:Craw Wurm' }); H.settle();
+  check('Craw Wurm stays in the graveyard', cw.zone === 'graveyard', cw.zone);
+  check('I lose 6', g.you.life === l0 - 6, [l0, g.you.life]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Hoard-Smelter Dragon: not activated at an indestructible artifact (nothing to destroy, the pump read nothing); activated at a Sol Ring (house19)", () => {
+  const a = turn(['Hoard-Smelter Dragon', 'Mountain x8'], ['Darksteel Ingot', 'Plains x8'], (H, g) => { lands(H, 4, 'Mountain'); H.put('me:Hoard-Smelter Dragon').sick = false; H.put('op:Darksteel Ingot'); });
+  check('not activated', !a.log.some(l => /activate Hoard-Smelter/.test(l)), a.log.filter(l => /Hoard|destroy/.test(l)));
+  const b = turn(['Hoard-Smelter Dragon', 'Mountain x8'], ['Sol Ring', 'Plains x8'], (H, g) => { lands(H, 4, 'Mountain'); H.put('me:Hoard-Smelter Dragon').sick = false; H.put('op:Sol Ring'); });
+  check('Sol Ring destroyed', b.log.some(l => /destroy op's Sol Ring/.test(l)), b.log.filter(l => /Hoard|destroy/.test(l)));
+  check('no gaps', a.H.skips().length === 0 && b.H.skips().length === 0, [a.H.skips(), b.H.skips()]);
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

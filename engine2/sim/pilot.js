@@ -1881,6 +1881,8 @@ function makePilot(options) {
         if (effs.every(e => e.op === 'pump' || e.op === 'grant_keyword') && !g.bf.some(o => g.isCreature(o) && canAttack(g, o))) continue;
         const info = g.activatable(obj, rec);
         if (!info) continue;
+        // house19 (Hoard-Smelter Dragon activated with no artifact of an opponent's it could destroy: no target, its pump read nothing)
+        if (g.aiRemovalAim && !g.aiRemovalAim(effs, obj)) continue;
         // Exiling from the graveyard: only cards it can spare (and never the last one under Immortal Coil).
         if (info.extra && info.extra.gyExile && !info.extra.gyExile.x && gySpare(g, info.extra.gyExile.cands).length < info.extra.gyExile.n + (gyLossGuard(g) ? 1 : 0)) continue;
         // Discarding the hand: only a hand with nothing in it worth keeping.

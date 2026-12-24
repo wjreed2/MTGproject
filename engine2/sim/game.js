@@ -9744,7 +9744,7 @@ class Game {
     // … an opponent controls" finds nothing it would destroy (effects.js leaves indestructible ones out) is not cast: no target, no
     // spell (601.2c), and the mana stays (targets come before costs, 601.2h)
     if (!pre && this.table && !this.isHuman && !d.isPermanent && !obj.isCopy && !obj.castCopy) {
-      const rem = (d.statics || []).flatMap(r => (r.a && r.a.effects) || []).find(e => e && e.op === 'destroy' && e.target && e.target.n_targets && !e.target.up_to && e.target.object && e.target.object.controller === 'opp' && !e.target.object.all);
+      const rem = (d.statics || []).flatMap(r => (r.a && r.a.effects) || []).find(e => e && e.op === 'destroy' && e.target && e.target.who === 'any' && e.target.n_targets && !e.target.up_to && e.target.object && e.target.object.controller === 'opp' && !e.target.object.all && effects.isTargeted(e));
       if (rem) {
         pre = { src: obj, x: info.x, spell: true, want: opts?.target || null, aim: opts?.aim || null };
         this.wantTarget = pre.want;
@@ -10934,6 +10934,13 @@ class Game {
     return null;
   }
   /** Can this ability be activated now? Returns { plan, x } or null. Every cost and timing word is read in read/activated.js (rd). */
+  /** house19 / b63: the AI's required "destroy target …" (not its own) has an opponent's permanent it would destroy. */
+  aiRemovalAim(effs, obj) {
+    const rem = (effs || []).find(e => e && e.op === 'destroy' && e.target && e.target.who === 'any' && e.target.n_targets && !e.target.up_to && e.target.object && !e.target.object.all && e.target.object.controller !== 'you' && !e.target.object.zone && effects.isTargeted(e));
+    if (!rem) return true;
+    const f = Object.assign({}, rem.target.object, { controller: null });
+    return this.foreignBf().some(x => { const h = x.home || this; if (x.zone !== 'battlefield' || x.phasedOut || h.hasKw(x, 'indestructible')) return false; try { return F.matches(this, f, x, obj) && effects.legalTarget(this, x, { src: obj }); } catch (_) { return true; } });
+  }
   activatable(obj, rec) {
     const a = rec.a; let c = a.cost || {};
     const rd = RA.read(a, obj.def);
