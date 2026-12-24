@@ -403,5 +403,41 @@ row('Rankle, Master of Pranks, Tergrid', () => {
   }
 });
 
+// Online-deck games of 24 Dec 2026 (EDHREC average decks, run with the house harness)
+console.log('A loyalty ability waits for a creature that will copy it after combat damage (C66)');
+row("Jaya's Phoenix, Chandra", () => {
+  const { log } = turn(["Jaya's Phoenix", 'Chandra, Torch of Defiance', 'Mountain x8'], ['Plains x8'], H => { H.put("me:Jaya's Phoenix"); H.put('me:Chandra, Torch of Defiance'); });
+  const atk = log.findIndex(s => /attack with Jaya's Phoenix/.test(s)), pw = log.findIndex(s => /^\[1\] Chandra, Torch of Defiance \(loyalty/.test(s));
+  check('Chandra activates after the attack', atk >= 0 && pw > atk, log.filter(s => /Chandra|attack|copy/.test(s)));
+  check('the emblem copies the ability', did(log, /copy Chandra, Torch of Defiance's ability/), log.filter(s => /copy/.test(s)));
+});
+
+console.log("Kellan, the Kid: the free spell's cap is the mana value of the spell that set off the trigger");
+row('Kellan, the Kid', () => {
+  const H = mk({ me: ['Kellan, the Kid', 'Think Twice', 'Mind Stone', 'Hill Giant', 'Island x8'], op: ['Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  for (const s of ['me', 'op']) { const x = H.G(s); x.you.hand.slice().forEach(c => x.move(c, 'library')); }
+  H.put('me:Kellan, the Kid'); H.put('me:Hill Giant', 'hand'); H.put('me:Mind Stone', 'hand'); H.put('me:Think Twice', 'graveyard');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  H.cast('me:Think Twice', { from: 'graveyard', mode: 'flashback' });
+  check('Mind Stone (2) cast free, Hill Giant (4) left in hand', g.bf.some(o => nm(o) === 'Mind Stone') && g.you.hand.some(o => nm(o) === 'Hill Giant'), { bf: g.bf.map(nm), hand: g.you.hand.map(nm) });
+});
+
+console.log('A blink that targets a creature we control skips one with shroud');
+row('Teleportation Circle, Cloudblazer, Lightning Greaves', () => {
+  const { log } = turn(['Teleportation Circle', 'Cloudblazer', 'Lightning Greaves', 'Island x8'], ['Island x8'], (H, g) => {
+    H.put('me:Teleportation Circle'); const cb = H.put('me:Cloudblazer'), gr = H.put('me:Lightning Greaves'); if (g.attach) g.attach(gr, cb); else gr.attachedTo = cb; });
+  check('no target, no fizzle', !did(log, /targeting Cloudblazer/) && !did(log, /fizzles/), log.filter(s => /Circle|targeting/.test(s)));
+});
+
+console.log("An Aura that sacrifices its host goes on an opponent's permanent");
+row('Reality Acid', () => {
+  const H = mk({ me: ['Reality Acid', 'Island x8'], op: ['Hill Giant', 'Forest x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  for (const s of ['me', 'op']) { const x = H.G(s); x.you.hand.slice().forEach(c => x.move(c, 'library')); }
+  H.put('me:Island'); H.put('op:Forest'); H.put('op:Hill Giant');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  const ra = H.cast('me:Reality Acid'); const host = ra && ra.attachedTo;
+  check('on an opponent\'s permanent', !!host && (host.home || g) !== g, host && nm(host));
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

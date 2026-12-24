@@ -1137,7 +1137,12 @@ function makePilot(options) {
       // (house C22: Minimus Containment, "Enchanted permanent is a Treasure artifact with '{T}, Sacrifice …' and it loses all other
       // abilities", was put on its own Burnished Hart; Kenrith's Transformation, "loses all abilities and is a green Elk")
       || /\benchanted (?:creature|permanent)\b[^.]*?\bloses all (?:other )?abilities\b/i.test(tx)
-      || /\benchanted (?:creature|permanent) is an? (?:treasure|food|clue) artifact\b/i.test(tx);
+      || /\benchanted (?:creature|permanent) is an? (?:treasure|food|clue) artifact\b/i.test(tx)
+      // (online decks 24 Dec: Brago put Reality Acid, "When Reality Acid leaves the battlefield, enchanted permanent's controller
+      // sacrifices it", on its own Skycloud Expanse): an Aura that destroys, exiles or sacrifices its host, or makes its
+      // controller lose life
+      || /\b(?:destroy|exile|sacrifice) enchanted (?:creature|permanent|land|artifact|enchantment|planeswalker)\b/i.test(tx)
+      || /\benchanted (?:creature|permanent|land|artifact|enchantment|planeswalker)'s controller (?:sacrifices (?:it|that)|loses \d+ life)\b/i.test(tx);
   };
   const landAuraHosts = (g, d) => g.bf.filter(o => g.isLandObj(o) && (d.enchantLand === 'land' || (d.enchantLand === 'basic land' ? o.def.supertypes.has('basic') : o.def.subLc.includes(d.enchantLand))) && !g.hasKw(o, 'shroud'));
   /**
@@ -1814,6 +1819,13 @@ function makePilot(options) {
   const canAttack = (g, o) => !o.tapped && (!o.sick || g.hasKw(o, 'haste')) && (!g.hasKw(o, 'defender') || g.defenderMayAttack(o)) && !o.def.cantAttack && !o.pacified && !g.hasKw(o, 'cant_attack') && !(g.cardAttackWhy && g.cardAttackWhy(o));   // P44d: printed rules
 
   // Planeswalkers: the most useful loyalty ability that does not throw the walker away for little.
+  /** house C66: a creature of ours that could attack now whose combat damage copies a planeswalker's next ability (Jaya's Phoenix,
+   *  Leori, Sparktouched Hunter), with a planeswalker of ours to copy. */
+  function copiesWalkerLater(g) {
+    if (!g.bf.some(o => o.def.loyaltyAbilities && o.def.loyaltyAbilities.length)) return false;
+    return g.bf.some(o => g.isCreature(o) && canAttack(g, o) && (o.def.triggers || []).some(r => r.a && r.a.trigger && /^deal_combat_damage|deals_damage$/.test(r.a.trigger.event || '')
+      && /\bcopy the next loyalty ability\b|\bactivate an ability of a planeswalker\b[^.]*\bcopy\b|\bloyalty abilit(?:y|ies)\b[^.]*\bcopy\b/i.test(r.a.text || '')));
+  }
   function loyaltyOption(g) {
     let best = null;
     for (const obj of g.bf) {
@@ -2224,7 +2236,9 @@ function makePilot(options) {
         if (first) { if (first.mark) first.mark(); g.cast(first.obj, first.info); continue; }
       }
       if (playLand(g)) continue;
-      const pw = loyaltyOption(g);
+      // house C66 (Jaya's Phoenix / Leori: every turn the walkers were used first, and the combat trigger that copies their next
+      // ability had nothing to copy): before combat, with such a creature able to attack, the loyalty abilities wait for main 2
+      const pw = g.phase === 'main1' && copiesWalkerLater(g) ? null : loyaltyOption(g);
       if (pw) { g.activateLoyalty(pw.obj, pw.rec); continue; }
       const casts = castOptions(g);
       // house C56 (Crown of Gondor equipped to Éowyn after she had attacked): before combat, an Equipment lying unattached is
@@ -2579,7 +2593,7 @@ function makePilot(options) {
         if (purpose === 'power_floor') { const p = (o.home || g).chars(o).power; return g.foreignBf().filter(x => (x.home || g).isCreature(x) && (x.home || g).chars(x).power > p).length - 1.5 * g.bf.filter(x => g.isCreature(x) && g.chars(x).power > p).length; }
         // house C7 / C25 (Extravagant Replication on its own commander three upkeeps running; Aurora Shifter becoming a second Satya):
         // a copy of a legendary permanent we control dies to the legend rule at once, unless the copy isn't legendary: last choice
-        if (purpose === 'copy' && o.def.isLegendary && !g.isForeign(o) && !/\bisn'?t legendary\b/i.test(String((ctx && (ctx.abilityText || (ctx.rec && ctx.rec.a && ctx.rec.a.text))) || '') + ' ' + String((ctx && ctx.src && ctx.src.def.text) || ''))) return -1000;   // (house C25 again: with only its own legend to copy, a "may" copy is not made)
+        if (purpose === 'copy' && o.def.isLegendary && !g.isForeign(o) && !/\bisn'?t legendary\b/i.test(String((ctx && (ctx.abilityText || (ctx.rec && ctx.rec.a && ctx.rec.a.text))) || '') + ' ' + String((ctx && ctx.src && ctx.src.def.text) || ''))) return -900 + profile(g, o.def).value;
         if (purpose === 'copy' || purpose === 'populate') return o.def.triggers.reduce((s, r) => s + (r.a.trigger.event === 'etb' ? effects.estimate(g, r.a.effects, {}) * 3 : 0), 0) + profile(g, o.def).value;
         // "Whenever you cast a spell that targets only this creature, copy it for each other creature" (Zada): aim there.
         const fanOut = /spell that targets only /i.test(o.def.text || '') ? 500 : 0;
@@ -3033,7 +3047,7 @@ function makePilot(options) {
       const sign = M.against ? -1 : 1;
       // T120: a mode that destroys / exiles / bounces ONE target permanent is worth it when an opponent has one it can take
       // (estimate scores targeted removal 0, so "choose one or more" (Casualties of War) took a single mode and left the rest)
-      const hits = o => !M.against && removalHits(g, o, ctx && ctx.src);
+      const hits = o => !M.against && removalHits(g, o, ctx && ctx.src);   // (worth 2: Collective Effort's "destroy target enchantment" on Rhystic Study over counters on two creatures)
       const lostFight = o => { const xs = [].concat(o); return !M.against && xs.length === 1 && xs[0] && xs[0].op === 'fight' && !fightKills(g, xs[0], ctx && ctx.src && ctx.src.def); };   // (house C53: a fight that kills nothing is no mode to add)
       // A mode that sweeps (modalTolls): worth what it costs the opponents against what it costs us, not estimate()'s flat -50.
       const src = ctx && ctx.src && ctx.src.def && !ctx.src.def.isPermanent ? ctx.src.def : null;
@@ -3045,7 +3059,7 @@ function makePilot(options) {
       const feeds = o => { if (M.against || !g.table) return 0; let v = 0; for (const x of [].concat(o)) { const w = x && x.target && x.target.who; if (!x || (w !== 'each_player' && w !== 'each_opponent')) continue;
         if (x.op === 'sacrifice_forced' && profits('sacrifice')) v += 2 * g.livingOpps().filter(p => p.game.bf.some(c => p.game.isCreature(c))).length;
         if (x.op === 'discard' && profits('discard')) v += 1.5 * g.livingOpps().filter(p => p.game.you.hand.length).length; } return v; };
-      const opts = M.options.map((o, i) => { const t = toll(o); return { i, v: lostFight(o) ? -1 : t != null ? sign * t : sign * (effects.estimate(g, o, ctx) + tie(o)) + (hits(o) ? 1 : 0) + feeds(o) }; }).filter(o => legal.includes(o.i)).sort((a, b) => b.v - a.v || a.i - b.i);
+      const opts = M.options.map((o, i) => { const t = toll(o); return { i, v: lostFight(o) ? -1 : t != null ? sign * t : sign * (effects.estimate(g, o, ctx) + tie(o)) + (hits(o) ? 2 : 0) + feeds(o) }; }).filter(o => legal.includes(o.i)).sort((a, b) => b.v - a.v || a.i - b.i);
       const max = M.max != null ? M.max : Math.max(1, M.choose || 1), min = M.min != null ? Math.min(M.min, max) : max;
       const picks = [];
       if (M.repeat) { const best = opts[0]; while (best && picks.length < max && (best.v > 0 || picks.length < min)) picks.push(best); }
@@ -4159,7 +4173,8 @@ function makePilot(options) {
       const walk = es => (es || []).flatMap(e => (e && typeof e === 'object' ? [e].concat(walk([].concat(e.sub || [], e.then || [], e.else || []))) : []));
       const cp = walk(list).find(e => (e.op === 'copy_permanent' || e.op === 'clone') && e.target && e.target.object && e.target.object.controller === 'you');
       if (!cp) return true;
-      const src = ctx && ctx.src, cands = g.bf.filter(o => o !== src && o.zone === 'battlefield' && g.isCreature(o) && !o.phasedOut);
+      // (a copy of a legend of ours dies to the legend rule at once: not worth paying for)
+      const src = ctx && ctx.src, cands = g.bf.filter(o => o !== src && o.zone === 'battlefield' && g.isCreature(o) && !o.phasedOut && !(o.def.isLegendary && !g.isForeign(o)));
       return (this.chooseCreatures(g, cands, 1, 'copy', ctx) || []).length > 0;
     },
     /** house C67: return our own blocked creature to hand only to save it: a card (a token returned ceases to exist) that its

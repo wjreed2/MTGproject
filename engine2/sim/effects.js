@@ -4388,7 +4388,7 @@ const OPS = {
     // house C67 (Grazilaxx's "whenever a creature you control becomes blocked, you may return it" used on 8/8 and 16/16 Kraken tokens
     // blocked by 1/1s): the AI returns its blocked creature only to save it (pilot.wantsBounceOwn)
     { const ev = ctx.triggerRec && ctx.triggerRec.a && ctx.triggerRec.a.trigger && ctx.triggerRec.a.trigger.event, it = ctx.evt && ctx.evt.obj;
-      if (rd.may && !ctx.announcing && !g.isHuman && g.pilot.wantsBounceOwn && ev === 'becomes_blocked' && it && it.zone === 'battlefield' && (it.home || g) === g && !g.pilot.wantsBounceOwn(g, it)) { g.note(`    ${g.name} keeps ${it.def.name} in the fight`); return false; } }
+      if (rd.may && !ctx.announcing && !g.isHuman && !g.pilot.chooseMay && g.pilot.wantsBounceOwn && ev === 'becomes_blocked' && it && it.zone === 'battlefield' && (it.home || g) === g && !g.pilot.wantsBounceOwn(g, it)) { g.note(`    ${g.name} keeps ${it.def.name} in the fight`); return false; } }
     // to its OWNER's hand (a permanent another player controls goes to that player's hand, 400.3); a token there ceases to
     // exist (704.5d, Game#move); a commander's owner may put it into the command zone instead (903.9b, Game#move)
     // T217: "Return all permanents of the color of your choice" (Wash Out): the color chosen as it resolves (the person is
@@ -10601,7 +10601,7 @@ const OPS = {
         g.note(`    this turn, each ${ct[1]} spell cast gains "${String(e.text || '').slice(0, 60)}"`); return true;
       } }
     const text = e.text || '';
-    const rd = GA.of(e, (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || { text: ctx.abilityText || '' }, ctx.src && ctx.src.def);  if (process.env.DBG) console.log('DBGGA', rd.form, String(e.text).slice(0,40), ctx.rec && ctx.rec.a && ctx.rec.a.text && ctx.rec.a.text.slice(0,50));
+    const rd = GA.of(e, (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || { text: ctx.abilityText || '' }, ctx.src && ctx.src.def);
     switch (rd.form) {
       case 'guardian_pay': {   // T326 (Guardian Angel, read/grant_ability.js): {1} for 1 more prevention to the shield's target, this turn (prevent.js guardian)
         if (ctx.announcing) return false;
@@ -18685,7 +18685,9 @@ function removal(g, e, ctx, act) {
     const cands0 = !youOwn ? g.bf.filter(o => o !== it && shares(o) && F.matches(g, f1, o, ctx.src, ev))
       : g.bf.filter(o => !o.stolen).concat(T ? g.foreignBf().filter(o => o.stolen && o.stolen.from === g && !hexBars(g, o) && !g.hasKw(o, 'shroud')) : [])
         .filter(o => o !== it && F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src, ctx.evt && ctx.evt.obj));
-    const cands = cands0;
+    // (online decks 24 Dec: Teleportation Circle took Brago's Cloudblazer, shrouded by Lightning Greaves, three end steps
+    // running and fizzled each time): a target must be one it can target (702.18a), its controller's own included
+    const cands = e.target && e.target.n_targets ? cands0.filter(o => legalTarget(g, o, ctx)) : cands0;
     const optional = !!(e.target && e.target.up_to) || (xr ? !!(xr.upTo || xr.may) : /\b(you may|up to)\b/i.test(e.text || ''));
     const xTo = e.n && e.n.kind === 'x' && xr && xr.xTargets ? Math.min(Math.max(1, ctx.x || 0), cands.length) : 0;   // e2 (Waterbender's Restoration): "exile X target creatures you control": X of them
     const max = xTo ? xTo : e.target && e.target.n_targets ? e.target.n_targets : (ctx.src && ctx.src.striveTargets) ? Math.min(ctx.src.striveTargets, cands.length) : (e.target && e.target.up_to && e.target.n_targets == null ? cands.length : 1);   // P53c strive: as many targets as were paid for
@@ -21548,8 +21550,10 @@ function mvCapOf(rd, ctx, g) {
   if (rd.mvCap === 'amt') { const n = g ? F.quantity(g, { kind: 'variable', formula: rd.mvAmt }, ctx, null) : null; return n == null || !Number.isFinite(n) ? null : n; }   // T214: "less than or equal to <amount>" (read/amount.js)   // T39: "if that spell's mana value is 4 or less" (Beseech the Mirror)
   if (rd.mvCap === 'x') return ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid != null ? ctx.src.xPaid : null;
   if (rd.mvCap === 'damage') return ctx.evt && ctx.evt.amount != null ? ctx.evt.amount : null;
-  if (rd.mvCap === 'last_mv') { const o = [].concat(ctx.removedAll || [], ctx.last || []).find(x => x && x.def); return o ? o.def.mv || 0 : null; }   // T249 (Press the Enemy)
-  if (rd.mvCap === 'evt_mv') { const o = ctx.evt && (ctx.evt.spell || ctx.evt.obj); return o && o.def ? (o.def.mv || 0) + (o.xPaid || 0) * ((o.def.cost && o.def.cost.x) || 0) : null; }
+  if (rd.mvCap === 'last_mv') { const o = [].concat(ctx.removedAll || [], ctx.last || []).find(x => x && x.def); if (o) return o.def.mv || 0; }   // T249 (Press the Enemy)
+  // online decks 24 Dec (Kellan, the Kid: "whenever you cast a spell from anywhere other than your hand, you may cast a spell
+  // with equal or lesser mana value"): with no step before it, the cap is the spell that set off the trigger
+  if (rd.mvCap === 'last_mv' || rd.mvCap === 'evt_mv') { const o = ctx.evt && (ctx.evt.spell || ctx.evt.obj); return o && o.def ? (o.def.mv || 0) + (o.xPaid || 0) * ((o.def.cost && o.def.cost.x) || 0) : null; }
   return rd.mvMax != null ? rd.mvMax : null;
 }
 /** Cast a card now paying life / energy equal to its mana value, or discarding a card, instead of its mana cost (Bismuth
