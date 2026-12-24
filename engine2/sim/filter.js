@@ -148,7 +148,7 @@ function interpretText(text) {
   eat(/\b(?:that's|that is|that are) one or more colou?rs\b/g, (g, o) => colsOf(g, o).length > 0);
   // house lock: "one or more artifact creatures" (Losheel, a batch trigger's subject: the count is the trigger's), "any number of chosen
   // creatures" (Berserker's Frenzy: the choice is the effect's): quantity words, no quality of the object
-  eat(/^\s*(?:one or more|any number of(?: chosen)?)\b/g, () => true);
+  eat(/^\s*(?:one or more|any number of(?: chosen)?)\b(?! colou?rs\b)/g, () => true);   // (not "one or more colors": Ugin, Eye of the Storms, read below)
   // house lock (Brainstealer Dragon): "a nonland permanent an opponent owns [enters under your control]": its owner is an opponent of the source's controller
   eat(/\s*an opponent owns\b/g, (g, o, src) => { const own = (o.stolen && o.stolen.from) || (o.ownerCard && o.ownerCard.h) || o.owner || o.home || g, me = (src && src.home) || g; return own !== me && !!own; });
   eat(/\bwhose power and toughness (?:aren'?t|are not) equal\b/g, (g, o) => { const ch = (o.home || g).chars(o); return ch.power !== ch.toughness; });   // T326 (Gilt-Leaf Winnower)

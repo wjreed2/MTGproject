@@ -1269,5 +1269,11 @@ row('Kiora of Salt and Sand: "if you\'ve activated a loyalty ability this turn" 
     check(act ? 'a loyalty ability activated: the attacker untapped' : 'none: it stays tapped', a.tapped === !act && !H.skips().length, [a.tapped, H.skips()]);
   }
 });
+row('Ugin, Eye of the Storms: the cast trigger exiles "target permanent that\'s one or more colors" (card lock, 24 Dec)', () => {
+  const H = mk({ me: ['Ugin, Eye of the Storms', 'Island x8'], op: ['Hill Giant'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const hg = H.put('op:Hill Giant'); H.settle(); g.phase = 'main1';
+  H.cast('me:Ugin, Eye of the Storms', { pool: ['C', 'C', 'C', 'C', 'C', 'C', 'C'], aim: hg }); H.settle();
+  check('the Giant is exiled', hg.zone === 'exile' && !H.skips().length, [hg.zone, H.skips()]);
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
