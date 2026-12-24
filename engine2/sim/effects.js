@@ -1096,7 +1096,7 @@ function announce(g, list, ctx) {
           (ctx.modePicks = ctx.modePicks || new Map()).set(e, picks);
           const lists = (ctx.modeLists && ctx.modeLists.get(e)) || modeLists(e, picks);
           (ctx.modeLists = ctx.modeLists || new Map()).set(e, lists);
-          if (g.opts.trace && e.modes.options.length > 1 && picks.length) g.note(`    choosing mode${picks.length > 1 ? 's' : ''} ${picks.map(i => i + 1).join(' and ')} of ${e.modes.options.length}`);   // (house D2/D9: no mode chosen, no line)
+          if (g.opts.trace && !ctx.quiet && e.modes.options.length > 1 && picks.length) g.note(`    choosing mode${picks.length > 1 ? 's' : ''} ${picks.map(i => i + 1).join(' and ')} of ${e.modes.options.length}`);   // (house D2/D9: no mode chosen, no line)
           // "An opponent chooses one — … creatures that player controls": that player is the one who chose (thatOppOf)
           { const tw = g.thatOpp; if (ctx.modeChooser) g.thatOpp = ctx.modeChooser;
             // "Each mode must target a different player": the players earlier modes target are not offered to the next (ctx.tpExclude)
@@ -1214,7 +1214,7 @@ function announce(g, list, ctx) {
     };
     walk(list, 0);
   } finally { g.announceDepth--; ctx.announcing = false; g._runDef = defWas; g._runX = xWas; g.announcingSrc = srcWas; g.thatBound = thatWas; (g.table || g)._runDiscard = discWas; (g.table || g)._runRemoved = remWas; (g.table || g)._annCtx = annWas; }
-  if (ctx.picked.size && g.opts.trace) {
+  if (ctx.picked.size && g.opts.trace && !ctx.quiet) {
     const names = [];
     for (const [e, xs] of ctx.picked) if (!ctx.told || !ctx.told.has(e)) { (ctx.told = ctx.told || new Set()).add(e); for (const x of xs) names.push(x.kind ? `${x.g.name}'s ${x.obj ? x.obj.def.name : (x.label || (x.src && x.src.def.name) || 'ability') + ' ability'}` : (x.home && x.home !== g ? `${x.home.name}'s ` : '') + x.def.name); }
     if (names.length) g.note(`    targeting ${[...new Set(names)].join(', ')}`);

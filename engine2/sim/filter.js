@@ -876,7 +876,8 @@ function interpretText(text) {
         if (!(who === 'this creature' || who === nm || who === short || who === '~')) return false;
         return (o.home || g).chars(o).power <= (src.home || g).chars(src).power; }); } }
   // Yasova Dragonclaw: "…with power less than Yasova Dragonclaw's power" — the creature's power against the source's, now.
-  eat(/\b(?:with )?power less than (?!or equal)[a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && (o.home || g).chars(o).power < g.chars(src).power);
+  // (online 24 Dec, Mirko, Obsessive Theorist: "with power less than Mirko's", the word power left off at the end)
+  eat(/\b(?:with )?power less than (?!or equal)[a-z' ,-]+?'s(?: power\b|$)/g, (g, o, src) => !!src && src.zone === 'battlefield' && (o.home || g).chars(o).power < g.chars(src).power);
   eat(/\bwith mana value less than (?!or equal)[a-z' ,-]+?'s power\b/g, (g, o, src) => !!src && src.zone === 'battlefield' && o.def.mv < g.chars(src).power);
   // T326 (Simic Manipulator): "…with power less than or equal to the number of +1/+1 counters removed this way": the counters the
   // ability's cost removed (ctx.removedCounters), as its targets are chosen (effects.js announce: _runRemoved, the cost is paid
@@ -3153,6 +3154,11 @@ function evalRd(g, rd, ctx, src) {
       if (!h || h === g) return h === g ? false : undefined;
       const others = g.livingOpps().map(p => p.game).filter(x => x && x !== h);
       return others.some(x => h.you.life > x.you.life);
+    }
+    case 'attacked_most_life': {   // online 24 Dec (Guild Artisan): no opponent of this player's has more life than the attacked player
+      const ev = (ctx && ctx.evt) || {}, h = ev.controller === 'you' ? ev.opp && ev.opp.game : ev.victim;
+      if (!h || h === g) return h === g ? false : undefined;
+      return g.livingOpps().map(p => p.game).filter(Boolean).every(x => x.you.life <= h.you.life);
     }
     case 'evt_x_cost': { const ev = ctx && ctx.evt; if (!ev) return null; return ev.xCost != null ? !!ev.xCost : !!(ev.obj && ev.obj.def && ev.obj.def.cost && ev.obj.def.cost.x); }   // e2 (Unbound Flourishing)
     // e2 (the Cases, 719): "Solved" (the Case's own designation: Game#caseSolve), and three solve conditions

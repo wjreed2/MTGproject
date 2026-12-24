@@ -6118,7 +6118,7 @@ class Game {
       const es = (d.statics || []).flatMap(r => (r.a && r.a.effects) || []).filter(e => e && e.target && /\btarget\b/i.test(String(e.text || '')));
       return { est: { n: es.reduce((k, e) => k + ((e.target && e.target.n_targets) || 1), 0), c: es.filter(e => { const ts = (e.target.object && e.target.object.types) || []; return ts.includes('creature') || effects.aimKindsOf(e).creatures; }).reduce((k, e) => k + ((e.target && e.target.n_targets) || 1), 0) } };
     }
-    const pre = { src: obj, x: 0, spell: true, want: null, aim: null };
+    const pre = { src: obj, x: 0, spell: true, want: null, aim: null, quiet: true };   // (quiet, online 24 Dec: a cost probe under Hinata, no "targeting" line in the log)
     const sv = this.wantTarget; this.wantTarget = null;
     try { for (const rec of d.statics || []) effects.announce(this, rec.a.effects, pre); } catch (_) { /* counted as none */ } finally { this.wantTarget = sv; }
     return pre;

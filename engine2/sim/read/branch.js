@@ -913,7 +913,10 @@ const READ = [
   [/^the first spell you cast each turn that mana from a treasure was spent to cast$/, () => ({ k: 'first_spell_scope', treasure: true })],   // T180 (Rain of Riches: spell.treasureFirst)
   // T23 (Blacksmith's Talent): "During your turn; Class is level 3" — a Class level's static (Game#active gates it by
   // rec.minLevel) with its own condition: the level as well (the permanent's level now), then the condition's own words
-  [/^level (\d+) or higher$/, m => ({ k: 'class_level', n: +m[1] })],   // T215: a Class level's own line (Bard Class): the source's level
+  [/^level (\d+) or higher$/, m => ({ k: 'class_level', n: +m[1] })],
+  // online 24 Dec (Gossip's Talent: "Class is level 2 or higher; whenever you attack", "Class is level 3; deals combat damage to a
+  // player"): the level, then words that only restate the trigger's own head (the trigger reader heard that already)
+  [/^class is level (\d+)(?: or higher)?; (?:(?:whenever|when) [a-z ,']+|deals? (?:combat )?damage to (?:a player|an opponent|one or more players))$/, m => ({ k: 'class_level', n: +m[1] })],   // T215: a Class level's own line (Bard Class): the source's level
   [/^(.+); class is level (\d+)(?: or higher)?$/, m => (readText(m[1]).k === 'text' ? null : { k: 'with_level', text: m[1], n: +m[2] })],
   [/^(?:during|as long as it'?s|if it'?s) your turn$/, () => ({ k: 'your_turn' })],
   [/^dealt damage by an attacking creature$/, () => ({ k: 'evt_by_attacking' })],   // c5c34c (Glyph of Life: the granted "is dealt damage" trigger's event, filter.js)
@@ -1480,6 +1483,9 @@ const READ_TAIL = [
   // T16: "if that opponent has more life than another of your opponents" (Breena, the Demagogue): the opponent the attack is
   // about (the attacked player) against the others
   [/^if that opponent has more life than another of your opponents$/, () => ({ k: 'attacked_more_life' })],
+  // online 24 Dec (Guild Artisan's granted "Whenever this creature attacks a player, if no opponent has more life than that player"):
+  // the attacked player has the most life among your opponents, or is tied for it
+  [/^if no opponent has more life than that player$/, () => ({ k: 'attacked_most_life' })],
   // e2 (Squall, Gunblade Duelist): "if any of those creatures have power or toughness equal to the chosen number": the attackers at
   // that opponent, against the source's number chosen as it entered (filter.js 'those_pt_chosen')
   [/^if any of those creatures have power or toughness equal to the chosen number$/, () => ({ k: 'those_pt_chosen' })],

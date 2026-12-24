@@ -606,5 +606,43 @@ row('Voracious Bibliophile', () => {
   check('a spell with no targets: no trigger draw (Thoughtcast draws its own two)', g.you.hand.length === n + 2, g.you.hand.length - n);
 });
 
+console.log('Hinata, Dawn-Crowned: a cost probe of a spell left in hand writes no "targeting" line (online b3 game 11)');
+row('Hinata, Dawn-Crowned', () => {
+  const { log } = turn(['Terminate', 'Swamp x5', 'Mountain x5'], ['Hinata, Dawn-Crowned', 'Hill Giant', 'Plains x8'], (H, g) => { lands(H, 1, 'Swamp'); lands(H, 1, 'Mountain'); H.put('op:Hinata, Dawn-Crowned'); H.put('op:Hill Giant'); H.put('me:Terminate', 'hand'); });
+  const tg = log.filter(s => /\btargeting\b/.test(s)).length, casts = log.filter(s => /\bcast Terminate\b/.test(s)).length;
+  check('a "targeting" line only for a Terminate really cast (the cost probes under Hinata write none)', tg === casts, log.filter(s => /targeting|Terminate/.test(s)));
+});
+
+console.log("Guild Artisan's granted attack trigger: only when no opponent has more life than the attacked player (online b4 game 8)");
+row('Guild Artisan', () => {
+  for (const low of [false, true]) {
+    const H = pod({ me: ['Guild Artisan', 'Island x8'] }); const g = H.G('me');
+    H.put('me:Guild Artisan'); const c = g.you.command[0]; g.move(c, 'battlefield'); c.sick = false; H.settle();
+    if (low) H.G('op').you.life = 30;
+    H.turn('me', { attack: [[`me:${nm(c)}`, 'op']] });
+    const tr = g.bf.filter(o => o.isToken && /treasure/i.test(nm(o))).length;
+    check(low ? 'op at 30, op2 at 40: no Treasures' : 'op tied for most life: two Treasures', tr === (low ? 0 : 2) && H.skips().length === 0, [tr, H.skips()]);
+  }
+});
+console.log("Mirko, Obsessive Theorist: \"power less than Mirko's\" (online b4)");
+row('Mirko, Obsessive Theorist', () => {
+  const H = pod({ me: ['Mirko, Obsessive Theorist', 'Hill Giant', 'Craw Wurm', 'Island x8'] }); const g = H.G('me');
+  H.put('me:Mirko, Obsessive Theorist').counters = { '+1/+1': 3 }; H.put('me:Craw Wurm', 'graveyard'); H.put('me:Hill Giant', 'graveyard');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  H.turn('me', {});
+  check('end step: the 3/3 comes back (Mirko 1/3 with three counters), the 6/4 stays', H.bf('me').includes('Hill Giant') && !H.bf('me').includes('Craw Wurm') && H.skips().length === 0, [H.bf('me'), H.skips()]);
+});
+
+console.log("Gossip's Talent: a Class level's trigger whose data condition is its level, then its own head (online b4 game 9)");
+row("Gossip's Talent", () => {
+  for (const lvl of [1, 2]) {
+    const H = pod({ me: ["Gossip's Talent", 'Hill Giant', 'Island x8'] }); const g = H.G('me');
+    H.put("me:Gossip's Talent").level = lvl; H.put('me:Hill Giant');
+    H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+    const fired = H.log(/Gossip's Talent triggers \(you_attack\)/, 20).length;
+    check(`level ${lvl}: the attack trigger ${lvl >= 2 ? 'fires' : 'does not fire'}, no gap`, (fired > 0) === (lvl >= 2) && H.skips().length === 0, [fired, H.skips()]);
+  }
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
