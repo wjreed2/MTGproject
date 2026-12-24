@@ -169,6 +169,17 @@ row('Endurance', () => {
   check('Seedborn Muse is not exiled to evoke it', r.g.you.hand.some(o => nm(o) === 'Seedborn Muse') && !did(r.log, /cast Endurance/), r.log);
 });
 
+console.log('Before combat: attackers are not tapped for mana (C71), Equipment is put on (C56), a Ninja waits for the swap (C39)');
+row('Cryptolith Rite, Bonesplitter, Ninja of the Deep Hours', () => {
+  let r = turn(['Cryptolith Rite', 'Hill Giant', 'Craw Wurm', 'Divination', 'Forest x10', 'Island x10'], ['Plains x8'], (H, g) => { H.put('me:Forest'); lands(H, 2, 'Island'); H.put('me:Cryptolith Rite'); H.put('me:Hill Giant'); H.put('me:Craw Wurm'); H.put('me:Divination', 'hand'); });
+  check('Divination is paid with lands and both creatures attack', did(r.log, /cast Divination/) && did(r.log, /attack with (?:Craw Wurm, Hill Giant|Hill Giant, Craw Wurm)/), r.log);
+  r = turn(['Bonesplitter', 'Hill Giant', 'Runeclaw Bear', 'Forest x12'], ['Plains x8'], (H, g) => { lands(H, 3, 'Forest'); H.put('me:Bonesplitter'); H.put('me:Hill Giant'); H.put('me:Runeclaw Bear', 'hand'); });
+  const eq = r.log.findIndex(s => /attach Bonesplitter to Hill Giant/.test(s)), at = r.log.findIndex(s => /attack with/.test(s));
+  check('Bonesplitter is on the Giant before the attack, the Bear still cast', eq >= 0 && at > eq && did(r.log, /cast Runeclaw Bear/), r.log);
+  r = turn(['Ninja of the Deep Hours', 'Storm Crow', 'Island x14'], ['Plains x8'], (H, g) => { lands(H, 4, 'Island'); H.put('me:Storm Crow'); H.put('me:Ninja of the Deep Hours', 'hand'); });
+  check('the Ninja comes in by ninjutsu, not for four mana', did(r.log, /ninjutsu: Ninja of the Deep Hours/) && !did(r.log, /cast Ninja of the Deep Hours/), r.log);
+});
+
 console.log('"Tap up to two target creatures" is not turned on its own side (C47)');
 row('Frost Breath', () => {
   const H = mk({ me: ['Frost Breath', 'Hill Giant', 'Island x12'], op: ['Craw Wurm', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');

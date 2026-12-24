@@ -23,7 +23,7 @@
   { "card": "Lifeblood", "v": "a Mountain an opponent controls", "put": ["me:Lifeblood", "op:Mountain", "op:Forest", "me:Mountain"], "act": "tap", "on": ["op:Mountain", "op:Forest", "me:Mountain"], "n": 1 },
   { "card": "Lifetap", "v": "a Forest an opponent controls", "put": ["me:Lifetap", "op:Mountain", "op:Forest", "me:Forest"], "act": "tap", "on": ["op:Mountain", "op:Forest", "me:Forest"], "n": 1 },
   { "card": "Thoughtleech", "v": "an Island an opponent controls", "put": ["me:Thoughtleech", "op:Island", "me:Island"], "act": "tap", "on": ["op:Island", "me:Island"], "n": 1 },
-  { "card": "Champions of the Shoal", "v": "pair head: enters", "put": [], "act": "enter", "on": ["me:Champions of the Shoal"], "n": 1 },
+  { "card": "Champions of the Shoal", "v": "pair head: enters with no other creature (its \"up to one target\" names none: it no longer taps itself, so no tap trigger follows)", "put": [], "act": "enter", "on": ["me:Champions of the Shoal"], "n": 0 },
   { "card": "Champions of the Shoal", "v": "pair head: becomes tapped", "put": ["me:Champions of the Shoal"], "act": "tap", "on": ["me:Champions of the Shoal"], "n": 1 },
   { "card": "Interface Ace", "v": "during your turn: yours", "put": ["me:Interface Ace"], "act": "tap", "on": ["me:Interface Ace"], "n": 1 },
   { "card": "Interface Ace", "v": "during your turn: not an opponent's", "put": ["me:Interface Ace"], "active": "op", "act": "tap", "on": ["me:Interface Ace"], "n": 0 },

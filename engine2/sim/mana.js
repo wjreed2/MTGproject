@@ -123,6 +123,7 @@ function planOnce(cost, pool, sources, poolOk) {
   // Flat unit list: pool first, then sources ordered so cheap/narrow ones are used first.
   const order = sources.slice().sort((a, b) =>
     (a.oneShot ? 1 : 0) - (b.oneShot ? 1 : 0) ||
+    (a.late || 0) - (b.late || 0) ||   // (house C71: a creature that could still attack this turn, Game#sources)
     (a.life || 0) - (b.life || 0) ||
     ((a.input || 0) + (a.inputPips || []).length) - ((b.input || 0) + (b.inputPips || []).length) ||
     Math.max(...a.units.map(flex), 0) - Math.max(...b.units.map(flex), 0) ||

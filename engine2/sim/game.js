@@ -7731,6 +7731,14 @@ class Game {
       const c = s.linked.most || s.linked.colours.split('').sort((a, b) => have(a) - have(b))[0];
       out[i] = Object.assign({}, s, { units: s.linked.build(c) });
     }
+    // house C71 (Elven Chorus, Cryptolith Rite: ready attackers tapped for mana in the first main phase, the attack missed): for
+    // the AI before its combat, a creature that could attack this turn is a source used after the others (mana.js planOnce: late)
+    if (!this.isHuman && this.table && this.table.active === this && this.phase === 'main1') for (const s of out) {
+      const o = s && s.obj;
+      if (!o || s.noTap || s.handCard || o.zone !== 'battlefield' || o.tapped || !this.isCreature(o)) continue;
+      if ((o.sick && !this.hasKw(o, 'haste')) || this.hasKw(o, 'defender') || !(this.chars(o).power > 0)) continue;
+      s.late = 1;
+    }
     return out;
   }
   /** A source whose tap is one colour of a choice (see `linked` in sources()) made of colour `c`, or itself. */
@@ -8785,14 +8793,13 @@ class Game {
         if (sx && !this.isHuman) { x = Math.min(x, F.select(this, sx.target.object, obj).length); if (x < xLo) return null; } }
       // house C63 (Chord of Calling paid X=16 to fetch a card of mana value 3): "search your library for a … card with mana value X
       // or less" (read/search_library.js find.mv): the AI pays no more X than the dearest card in its library the search can find
-      // (it knows its own deck list); none to find: not cast
-      if (!this.isHuman) { const RSL = require('./read/search_library');
+      // (it knows its own deck list)
+      if (!this.isHuman && this._xCapAsk) { const RSL = require('./read/search_library');   // (asked by the pilot's own cast: pilot.js handCast; a rules question keeps the most X the mana pays)
         const sx = (d.statics || []).flatMap(r => (r.a && r.a.effects) || []).find(e => e && e.op === 'search_library');
         let rdS = null; if (sx) try { rdS = sx.rd || RSL.read(sx, null, null); } catch (_) { rdS = null; }
         if (rdS && rdS.whose === 'you' && rdS.find && rdS.find.mv && rdS.find.mv.n === 'x' && rdS.find.mv.op === '<=' && !d.isPermanent) {
           let top = -1; for (const c of this.you.library) { const cd = c.frontDef || c.def, mv = cd.mv || 0; if (mv <= x && mv > top && RSL.fits(Object.assign({}, rdS.find, { mv: null }), cd, { selfName: d.name })) top = mv; }
-          if (top < 0) return null;
-          x = Math.max(xLo, Math.min(x, top));
+          if (top >= 0) x = Math.max(xLo, Math.min(x, top));
         } }
       // T93: a mana-value cap (Lavinia's mv_lands lock) counts X as chosen (202.3e): no more X than keeps the spell under it.
       { const cap = this.table && this.table.mvCap ? this.table.mvCap(this, obj) : Infinity;

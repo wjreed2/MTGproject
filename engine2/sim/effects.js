@@ -2294,7 +2294,7 @@ function ownTargets(g, e, ctx, opts) {
     const abT = ctx.abilityText || (((ctx.src && ctx.src.def && ctx.src.def.abilities) || []).find(a => (a.effects || []).includes(e)) || {}).text || '';
     const words = e.text || (((abT.match(/\btarget\b/gi) || []).length === 1) ? abT : '');
     const lo = !isTargeted(e) ? null : (tc || require('./read/target_count').range(words) || (e.target && e.target.up_to ? { min: 0 } : null) || {}).min;
-    return (ctx.aimed = g.pilot.chooseCreatures(g, cands, n, e.op, ctx, undefined, sv ? { min: sv } : kk ? { min: kk } : lo != null ? { min: Math.min(lo, n) } : null));
+    return (ctx.aimed = g.pilot.chooseCreatures(g, cands, n, e.op, ctx, e.op === 'grant_keyword' && e.keyword ? String(e.keyword).toLowerCase() : undefined, sv ? { min: sv } : kk ? { min: kk } : lo != null ? { min: Math.min(lo, n) } : null));
   });
 }
 
@@ -17554,9 +17554,9 @@ function tapPicks(g, e, ctx, rd, verb) {
         // the AI taps down an opponent's untapped permanents; the person may choose any legal target
         const foe = all.filter(o => g.isForeign(o) && !o.tapped);
         if (rd.whose === 'you') return g.pilot.chooseOwnTargets(g, all, n, { op: 'tap', optional: !!rd.upTo, src: ctx.src }).slice(0, n);
-        // house C47 (Archipelagore): no untapped permanent of an opponent's to tap: "up to" chooses none, and a required
-        // target is an opponent's tapped one before one of its own
-        if (!foe.length && !g.isHuman) { if (rd.upTo) return []; const theirs = all.filter(o => g.isForeign(o)); if (theirs.length) return g.pilot.chooseEnemyTargets(g, theirs, n, 'tap', legal, false, false).slice(0, n); }
+        // house C47 (Archipelagore): no untapped permanent of an opponent's to tap: an opponent's tapped one before one of its
+        // own, and "up to" chooses none of its own
+        if (!foe.length && !g.isHuman) { const theirs = all.filter(o => g.isForeign(o)); if (theirs.length) return g.pilot.chooseEnemyTargets(g, theirs, n, 'tap', legal, false, false).slice(0, n); if (rd.upTo) return []; }   // (a tapped one of theirs still takes the rider: a stun counter, "doesn't untap")
         return g.pilot.chooseEnemyTargets(g, foe.length ? foe : all, n, 'tap', legal, false, !!rd.upTo).slice(0, n);
       });
     }

@@ -126,7 +126,7 @@ function keepVal(g, o) {
  */
 function handCast(g, o) {
   if (o && o.zone === 'hand' && o.def && (o.def.alternative || []).some(a => a.name === 'free_condition')) { const free = g.castable(o, 'free_condition'); if (free) return free; }
-  const paid = g.castable(o, 'hand');
+  let paid; { const was = g._xCapAsk; g._xCapAsk = true; try { paid = g.castable(o, 'hand'); } finally { g._xCapAsk = was; } }   // (house C63: the AI's own cast pays no more X than a search can use, Game#castable)
   // T37: an alternative cost a permanent of ours gives (Fist of Suns, Demon of Fate's Design: Game#grantedAlts): taken when
   // the mana cost can't be paid, or when it is the cheaper (mana) / the life leaves a margin
   const gr = o && o.zone === 'hand' && g.grantedAlts && g.grantedAlts(o).length ? g.castable(o, 'granted') : null;
@@ -149,10 +149,10 @@ function pitchCast(g, o) {
   if (!sb) return null;
   // house C45 (Endurance evoked on turn 1 by exiling Seedborn Muse, to put one land of its own back in the library): an evoke
   // paid with a card from hand spends two cards on the enters-effect: only for one that removes, damages or counters
-  // something, with a nonland permanent of an opponent's worth it (a commander, or mana value 4 or more) in play
+  // something, with a nonland permanent of an opponent's in play
   if (o.def.isPermanent && (o.def.alternative || []).some(a => a.name === 'evoke' && /\bexile an? [^.]*\bcard from your hand\b/i.test(String(a.cost || a.text || '')))) {
     const etb = (o.def.triggers || []).filter(r => r.a.trigger && r.a.trigger.event === 'etb').flatMap(r => r.a.effects || []);
-    if (!(g.foreignBf && etb.some(e => REMOVAL_OPS.has(e.op) || e.op === 'damage' || e.op === 'counter_spell') && g.foreignBf().some(x => x.zone === 'battlefield' && !x.def.isLand && (x.isCommander || (x.def.mv || 0) >= 4)))) return null;
+    if (!(g.foreignBf && etb.some(e => REMOVAL_OPS.has(e.op) || e.op === 'damage' || e.op === 'counter_spell') && g.foreignBf().some(x => x.zone === 'battlefield' && !x.def.isLand))) return null;
   }
   const life = sb.parts.filter(p => p.kind === 'life').reduce((n, p) => n + p.n, 0);
   if (life && g.you.life - life <= 5) return null;
@@ -893,7 +893,7 @@ function makePilot(options) {
     return out;
   }
 
-  const phasesAll = d => !d.isPermanent && /all permanents you control phase out/i.test(d.text || '');
+  const phasesAll = d => !d.isPermanent && /all permanents you control phase out|any number of permanents you control [^.]*\. those permanents phase out/i.test(d.text || '');   // (house C16: Ripples of Potential is held the same way)
   // Per-card lessons (from the judge, scripts/sim-judge.js): { 'Card Name': { cast: +/-n, activate: false } }.
   // `cast` shifts how eagerly a card that is worth casting gets cast; `activate: false` leaves its abilities alone.
   const CARDS = P.cards || null;
@@ -1332,6 +1332,9 @@ function makePilot(options) {
       const pr = priority(g, obj); if (pr <= 0) return;
       if (pr < 85 && !obj.isCommander && overextending(g, obj.def)) return;   // the dossier: kept to rebuild after their sweeper
       if (auraWaits(g, obj.def)) return;                                         // open removal mana: the Aura waits
+      // house C39 (Yuriko's deck paying 4, 5 and 7 for its Ninjas in the first main phase with an attacker ready): a card with
+      // ninjutsu waits for combat while a creature of ours can attack (the second main phase casts it if no swap happened)
+      if (mode === 'hand' && obj.def.ninjutsu && g.table && g.phase === 'main1' && g.bf.some(o => g.isCreature(o) && canAttack(g, o))) return;
       // house5: an alternative cost that sacrifices a land (Lava Dart's "Flashback—Sacrifice a Mountain") is not worth a land
       // while the mana base is still short
       if (mode !== 'hand' && landsInPlay(g) < 6 && (obj.def.alternative || []).some(a => a.name === mode && /\bsacrifice (?:a|an|one|two|three|\d+) (?:[a-z]+ )?(?:lands?|plains|islands?|swamps?|mountains?|forests?)\b/i.test(a.text || ''))) return;
@@ -1651,6 +1654,10 @@ function makePilot(options) {
         // phase), a Food when the life is wanted (20 or less). A Treasure is mana (Game#sources), not an ability here.
         const cashTok = obj.isToken && c.sacrifice && c.sacrifice.or_self && g.phase === 'main2'
           && (F.hasSub(g, obj, 'clue') || (F.hasSub(g, obj, 'food') && g.you.life <= 20));
+        // house C12 (The Odd Acorn Gang: every Squirrel tapped to give another +2/+2 and trample, then no attack, two turns running):
+        // a creature that could attack is not tapped in our own main phase for a pump or keyword that lasts the turn: the
+        // attacker is worth more than the bonus on another
+        if (c.tap && g.isCreature(obj) && g.table && g.table.active === g && (g.phase === 'main1' || g.phase === 'main2') && effs.length > 0 && effs.every(e => e.op === 'pump' || e.op === 'grant_keyword') && (g.phase === 'main2' || canAttack(g, obj))) continue;
         // house C15 (Sensei's Divining Top: "{T}: Draw a card, then put this artifact on top of its owner's library", drawn back and
         // recast every turn, five turns running): a draw that puts its own source on top of the library is the same card back
         // next draw step: nothing gained, a mana and the draw step lost
@@ -2195,6 +2202,14 @@ function makePilot(options) {
       const pw = loyaltyOption(g);
       if (pw) { g.activateLoyalty(pw.obj, pw.rec); continue; }
       const casts = castOptions(g);
+      // house C56 (Crown of Gondor equipped to Éowyn after she had attacked): before combat, an Equipment lying unattached is
+      // equipped ahead of the turn's spells when a creature of ours can attack and the best spell still fits in the mana left
+      if (g.table && g.phase === 'main1' && g.bf.some(o => g.isCreature(o) && canAttack(g, o))) {
+        const eqs = abilityOptions(g).filter(x => x.obj.def.isEquipment && !x.obj.attachedTo && (x.rec.a.effects || []).some(e => e.op === 'attach') && !(g._dudActs && g._dudActs.key === g.turnKey && g._dudActs.list.some(d => d.obj === x.obj && d.rec === x.rec)));
+        const top = casts.slice().sort((x, y) => y.pr - x.pr)[0], paidOf = c => c.info.cost.generic + c.info.cost.pips.length;
+        const eq = eqs.sort((x, y) => paidOf(x) - paidOf(y))[0];
+        if (eq && (!top || paidOf(eq) + paidOf(top) <= g.available())) { const sig0 = boardSig(g, eq.obj); g.activate(eq.obj, eq.rec, eq.info); if (!g.over && boardSig(g, eq.obj) === sig0) { if (!g._dudActs || g._dudActs.key !== g.turnKey) g._dudActs = { key: g.turnKey, list: [] }; g._dudActs.list.push({ obj: eq.obj, rec: eq.rec }); } continue; }
+      }
       if (casts.length) {
         casts.sort((a, b) => b.pr - a.pr || b.obj.def.mv - a.obj.def.mv);
         let pick = casts[0];
@@ -2479,7 +2494,8 @@ function makePilot(options) {
       const worth = o => (o === src ? 1000 : 0) + (comboPlan(g) && comboWanted(g, o.def) ? -1000 : 0) + (o.isCommander ? 500 : 0) + (o.isToken ? 0 : 50) + o.def.mv * 5 + (g.isCreature(o) ? g.chars(o).power : 0) + grown(o) + doomed(o) + landWorth(o);
       // (house C23, Korvold: a land costs nothing to cast and was the first thing given up, turn after turn, until none were left: a
       // land is worth a cheap creature while lands are few, and still something once there are plenty)
-      function landWorth(o) { return g.isLandObj && g.isLandObj(o) ? (g.landCount() <= 6 ? 45 : 18) : 0; }
+      // (one permanent given up at a time: where a mass sacrifice keeps only a few, Balancing Act, a creature is kept over a spare land)
+      function landWorth(o) { return n === 1 && g.isLandObj && g.isLandObj(o) ? (g.landCount() <= 6 ? 45 : 18) : 0; }
       return cands.slice().sort((a, b) => worth(a) - worth(b)).slice(0, n);
     },
     /** "Put any number of / up to N … cards": the AI takes as many as chooseCards would (none is allowed; human.js asks). */
@@ -2501,6 +2517,13 @@ function makePilot(options) {
       // "Return up to one target nonland permanent" (Psychic Pickpocket) with nothing of an opponent's to take: none (it may
       // choose no target), never a permanent of its own
       if (purpose === 'permanent_optional' && /^(bounce|exile|destroy|sacrifice|tuck|put_library)$/.test(op || '')) return cands.filter(o => g.isForeign(o)).slice(0, n);
+      // house C16 (Ripples of Potential in its own main phase: its four largest creatures phased out with nothing aimed at them,
+      // and the opponent attacked into what was left): "any number of permanents you control … phase out" saves them from
+      // something: chosen only on another player's turn or with an opponent's spell or ability on the stack; else none
+      if (purpose === 'permanent_optional' && op === 'phase_out' && g.table) {
+        const threat0 = g.table.active !== g || (g.table.stack || []).some(it => it && it.g && it.g !== g);
+        return threat0 ? cands.filter(o => !g.isForeign(o)).slice(0, n) : [];
+      }
       // Backup (702.165, K7c): on our turn before combat, another creature of ours that can attack now — the one with the
       // most power (it gets the counters and the abilities) — else the creature with backup itself (the counters stay).
       if (purpose === 'backup') {
@@ -2538,6 +2561,12 @@ function makePilot(options) {
         if (purpose === 'attach' && ctx && ctx.src && grantsHaste(ctx.src.def) && comboPlan(g) && isHost(g, o.def) && o.sick) return 2000;
         // Skullclamp: on a creature it kills at once (a spare token), for the cards.
         if (purpose === 'attach' && ctx && ctx.src && ex('clamp') && clampHosts(g, ctx.src).includes(o)) return 3000 - keepVal(g, o);
+        // house C41 / C63 (Rev's deathtouch and Théoden's double strike given to a creature at home while others attacked): once
+        // attackers are declared, a bonus for the turn goes to a creature in the combat. house C24 (Surrak's haste given to a
+        // creature that could attack anyway): haste goes to a creature that came this turn and has none
+        const inCombat = !!(g.combat && (g.combat.attackers || []).length && g.table && g.table.active === g);
+        if (inCombat && (purpose === 'grant_keyword' || purpose === 'pump')) return fanOut + (o.attacking ? 150 : 0) + (o.isCommander ? 20 : 0) + g.chars(o).power + (o.isToken ? 0 : 2);
+        if (purpose === 'grant_keyword' && op === 'haste' && !g.isForeign(o) && g.isCreature(o)) return fanOut + (o.sick && !o.tapped && !g.hasKw(o, 'haste') ? 200 : 0) + (o.isCommander ? 20 : 0) + g.chars(o).power + (o.isToken ? 0 : 2);
         return fanOut + (canAttack(g, o) ? 100 : 0) + (o.isCommander ? 20 : 0) + g.chars(o).power + (o.isToken ? 0 : 2);
       };
       return cands.slice().sort((a, b) => score(b) - score(a)).filter(o => score(o) > -1000).slice(0, n);
