@@ -26295,7 +26295,7 @@ function drawPunish(g, n) {
 
 const REMOVAL_EST = new Set(['destroy', 'exile', 'bounce', 'tuck']);
 function estimate(g, list, ctx) {
-  let v = 0;
+  let v = 0; let dmgNone = false;
   // house C17 (Daretti, Scrap Savant's "−2: Sacrifice an artifact. If you do, return target artifact card …" with no artifact):
   // a first step that sacrifices a permanent of ours we do not have, with the rest hanging on "if you do", does nothing
   { const a0 = (list || [])[0], a1 = (list || [])[1], f0 = a0 && a0.target && a0.target.object;
@@ -26326,7 +26326,8 @@ function estimate(g, list, ctx) {
     if (e.op === 'lose_life' && e.rd && e.rd.form === 'exchange_stat' && e.rd.who === 'aim') { const o = ctx && ctx.src; const st = o && o.zone === 'battlefield' && g.isCreature(o) ? (e.rd.stat === 'power' ? g.chars(o).power : g.chars(o).toughness) : null; v += st != null && g.livingOpps && g.livingOpps().some(p => p.life > st) ? 3 : -5; continue; }
     if (e.op === 'gain_life' && e.rd && e.rd.form === 'exchange_stat' && e.rd.who === 'you') { const o = ctx && ctx.src; v += o && o.zone === 'battlefield' && g.isCreature(o) && (e.rd.stat === 'power' ? g.chars(o).power : g.chars(o).toughness) > g.you.life ? 3 : -5; continue; }   // (T326: Evra's power)
     switch (e.op) {
-      case 'create_token': if ((s !== 'opps' && s !== 'opp1' && !(ctx && ctx.phantomList)) || (e.rd && e.rd.youMake)) v += 3; break;   // (online b10, Officious Interrogation: targets players, the Clues are yours: read/create_token.js youMake)
+      case 'create_token': if (dmgNone && e.n && e.n.kind === 'variable' && (() => { try { return require('./read/amount').read(e.n).what === 'dealtWay'; } catch (_) { return false; } })()) break;   // (mix22 Shellshock: no creature dealt damage this way)
+        if ((s !== 'opps' && s !== 'opp1' && !(ctx && ctx.phantomList)) || (e.rd && e.rd.youMake)) v += 3; break;   // (online b10, Officious Interrogation: targets players, the Clues are yours: read/create_token.js youMake)
       case 'copy_permanent': v += 3; break;
       case 'remove_counter': if (/\btime counters? from target permanent or suspended card\b/i.test(String(e.text || '')) && g.you.exile.some(o => g.suspendedNow(o))) v += 2; break;   // T326 (Shivan Sand-Mage): our suspended card sooner   // T326 (Shivan Sand-Mage): our suspended card sooner
       case 'gain_control': if (e.rd && e.rd.form === 'opp_chooses' && g.livingOpps().some(p => p.game && p.game.bf.some(o => p.game.isCreature(o)))) v += 4; break;   // T326 (Sakashima's Will): a creature for good
@@ -26376,6 +26377,10 @@ function estimate(g, list, ctx) {
         v += 3; break; }
       case 'damage': { const f = e.target && e.target.object; const w = e.target && e.target.who;
         if (f && f.all && f.controller !== 'opp' && (f.types || []).includes('creature')) v -= 50;      // sweeper: wrecks your own board
+        // mix22 (Shellshock: "For each opponent, choose up to one target creature that player controls …", cast with no creature
+        // anywhere): damage aimed only at opponents' creatures is worth nothing while none is there (and "dealt damage this way" counts none)
+        else if (f && !f.all && (w === 'each_opponent' || w === 'target_opponent') && (f.types || []).length && f.types.every(t => t === 'creature')
+          && g.livingOpps && !g.livingOpps().some(p => p.game && p.game.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && p.game.isCreature(o) && legalTarget(g, o, { src: ctx && ctx.src })))) dmgNone = true;
         else if (w === 'each_opponent' || w === 'target_opponent' || w === 'target_player' || !f || /player|any target/i.test((f.text || '') + (e.text || '')) || !(f.types || []).length) v += 1.5; break; }
       case 'destroy': case 'exile': case 'bounce': case 'tuck': case 'sacrifice_forced': { const f = e.target && e.target.object;
         if (f && f.all && f.controller !== 'opp' && !f.zone && (!e.zone_from || e.zone_from === 'battlefield')) v -= 50;
@@ -26394,6 +26399,12 @@ function estimate(g, list, ctx) {
       case 'pump': case 'put_counter': case 'extra_combat': {
         // house C43: a +1/+1 counter on each creature a player controls is worth as many creatures as ours
         const f = e.target && e.target.object, each = e.op === 'put_counter' && f && f.all && (f.types || []).includes('creature') && (e.counter_kind || '+1/+1') === '+1/+1';
+        // mix22 (Roar of Jukai: "each blocked creature gets +2/+2", cast in a main phase): a pump of a group no creature is in is worth nothing
+        if (e.op === 'pump' && f && f.all && !f.zone && (f.types || []).length && f.types.every(t => t === 'creature') && g.bf) {
+          const gs = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
+          let some = true; try { some = gs.some(h => h.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o) && F.matches(h, f, o, ctx && ctx.src))); } catch (_) { some = true; }
+          if (!some) break;
+        }
         v += each && g.bf && (s == null || s === 'you' || (e.target && e.target.who === 'target_player')) ? Math.max(1, 0.75 * g.bf.filter(o => g.isCreature(o)).length) : 1; break; }
       case 'add_mana': case 'untap': case 'play_from_zone': case 'proliferate': v += 1; break;
       case 'extra_turn': v += 6; break;

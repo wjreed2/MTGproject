@@ -1891,5 +1891,22 @@ row("Callidus Assassin: with no creature to copy it enters untapped as itself, n
   check('untapped as itself', ca && !ca.tapped, g.bf.map(o => nm(o) + (o.tapped ? '(T)' : '')));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+row("Persist: not cast with no creature card in the graveyard (data with no effect words); cast when one is there (online mix22)", () => {
+  const setup = withGy => (H, g) => { lands(H, 3, 'Swamp'); const c = g.you.library.find(o => o.def.name === 'Persist'); g.move(c, 'hand'); if (withGy) { const b = g.you.library.find(o => o.def.name === 'Callidus Assassin'); g.move(b, 'graveyard'); } };
+  const a = turn(['Persist', 'Callidus Assassin', 'Swamp x8'], ['Plains x8'], setup(false));
+  check('not cast', !did(a.log, /cast Persist/), a.log.filter(s => /Persist/.test(s)));
+  const b = turn(['Persist', 'Callidus Assassin', 'Swamp x8'], ['Plains x8'], setup(true));
+  check('cast with a creature card there', did(b.log, /cast Persist/) && b.g.bf.some(o => o.def.name === 'Callidus Assassin'), b.log.filter(s => /Persist|Callidus/.test(s)));
+});
+row("Shellshock: not cast with no opponent's creature to aim at (its Mutagens count creatures dealt damage); cast at a Serra Angel (online mix22)", () => {
+  const a = turn(['Shellshock', 'Mountain x8'], ['Plains x8'], (H, g) => { lands(H, 3, 'Mountain'); const c = g.you.library.find(o => o.def.name === 'Shellshock'); g.move(c, 'hand'); });
+  check('not cast', !did(a.log, /cast Shellshock/), a.log.filter(s => /Shellshock/.test(s)));
+  const b = turn(['Shellshock', 'Mountain x8'], ['Plains x8', 'Serra Angel'], (H, g) => { lands(H, 5, 'Mountain'); const c = g.you.library.find(o => o.def.name === 'Shellshock'); g.move(c, 'hand'); H.put('op:Serra Angel'); });
+  check('cast at the Angel', did(b.log, /damage to op's Serra Angel/), b.log.filter(s => /Shellshock|Serra|Mutagen/.test(s)));
+});
+row("Roar of Jukai: \"each blocked creature gets +2/+2\" is not cast in a main phase with no blocked creature (online mix22)", () => {
+  const a = turn(['Roar of Jukai', 'Callidus Assassin', 'Forest x8'], ['Plains x8'], (H, g) => { lands(H, 4, 'Forest'); const c = g.you.library.find(o => o.def.name === 'Roar of Jukai'); g.move(c, 'hand'); const b = H.put('me:Callidus Assassin'); b.sick = false; });
+  check('not cast', !did(a.log, /cast Roar of Jukai/), a.log.filter(s => /Roar/.test(s)));
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
