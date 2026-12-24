@@ -367,6 +367,19 @@ function readHead(text, def) {
   for (let guard = 0; guard < 4; guard++) { let hit = false; for (const [re, f] of TAILS) { const mm = re.exec(s); if (mm) { f(rd, mm); s = s.slice(0, mm.index).trim(); hit = true; } } if (!hit) break; }
   // T223 (Geralf, the Fleshwright): "a spell during your turn other than your first spell that turn": the count is of that turn
   { const gm = /^(.+?) during your turn other than your first spell that turn$/.exec(s); if (gm) { rd.during = 'your_turn'; s = gm[1] + ' other than your first spell each turn'; } }
+  // b33 (Danitha, Sword of Hope): "an equipment spell or a spell that targets a creature you control": either one fits, each
+  // read as a head of its own (fits: rd.orRd)
+  { const om = /^(an? [a-z ]+?spells?) or (an? (?:[a-z]+ )?spell (?:that targets|with a single target|with \w+ or more targets).*)$/.exec(s);
+    if (om && !/\btargets?\b/.test(om[1])) {
+      const r2 = finishHead(Object.assign({}, rd, { adj: Object.assign({}, rd.adj) }), om[2], head); if (r2.unread) return r2;
+      const r1 = finishHead(rd, om[1], head); if (r1.unread) return r1;
+      r1.orRd = r2; return r1;
+    } }
+  return finishHead(rd, s, head);
+}
+
+/** readHead's last words: the "that targets …" tail, the count and the spell's own words (s) into rd. */
+function finishHead(rd, s, head) {
   // "that targets …", "with a single target"
   { const tm = /^(.*?spells?|.*?card|an? [a-z ]+?) ((?:that targets|with a single target|with \w+ or more targets).*)$/.exec(s); if (tm) { const tg = readTargets(tm[2]); if (!tg) return { unread: head.slice(0, 120) }; rd.targets = tg; s = tm[1]; } }
   const nt = readNth(s);
@@ -569,6 +582,7 @@ function nthOk(G, rd, evt, src, F) {
  * evt.opp) set off this trigger of src? g is the trigger's controller.
  */
 function fits(g, rd, evt, src, F) {
+  if (rd.orRd && fits(g, rd.orRd, evt, src, F)) return true;   // b33: "an equipment spell or a spell that targets …"
   const o = evt.obj; if (!o) return false;
   if (rd.copyWatch) return false;                                  // queued by copyStackSpell, never by a cast
   if (rd.castWay || rd.opening || rd.dilemma) return false;   // (c5c34c rd.dilemma: heard on 'dilemma', Game#_emit)                     // T326: queued by Game#cast (the permission's source), never heard (e2: rd.opening, Chancellor of the Annex, the same)

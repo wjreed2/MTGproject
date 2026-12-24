@@ -607,7 +607,7 @@ function classify(e, rd, w0, at, def, a) {
   if ((m = /^(?:all|each) (other )?(.+)$/.exec(rest))) { all = true; rest = m[2]; if (m[1]) rd.other = true; }
   else if ((m = /^any number of (.+)$/.exec(rest))) { any = true; rest = m[1]; }
   else if ((m = /^up to (one|two|three|four|five|\d+) (.+)$/.exec(rest)) && who === 'you') { any = true; rd.upTo = num(m[1]); rest = m[2]; }   // T217: "you may sacrifice up to three Zombies" (Ravenous Rotbelly): any number up to N
-  else if ((m = /^half (?:the|of the)? ?(.+?)(?:,)? rounded (up|down)$/.exec(rest)) || (m = /^half (?:the|of the)? ?(.+?)$/.exec(rest))) { half = m[2] || 'down'; rest = m[1].replace(/,? rounded (?:up|down)$/, ''); }
+  else if ((m = /^half (?:the|of the)? ?(.+?)(?:,)? rounded (up|down)$/.exec(rest)) || (m = /^half (?:the|of the)? ?(.+?)$/.exec(rest))) { half = m[2] || (/\bround (?:each |all halves )?up\b|\bround up each time\b/.test(at) ? 'up' : 'down'); rest = m[1].replace(/,? rounded (?:up|down)$/, ''); }   // (b35 Fraying Omnipotence: "Round up each time." a sentence of its own)
   else if ((m = /^(a|an|one|another|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|\d+|x|that many) (.+)$/.exec(rest))) {
     n = m[1] === 'x' || m[1] === 'that many' ? null : num(m[1]); rest = m[2]; if (m[1] === 'another') rd.other = true;
     // "… a permanent of their choice for each soot counter on this artifact" (Smokestack): the data split the count off this

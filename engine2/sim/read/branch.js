@@ -853,6 +853,9 @@ const READ = [
   // T31: "as long as an artifact entered the battlefield under your control this turn" (Sentinel Sarah Lyons), "if you had a creature
   // enter …": Game#move enteredLog ("another creature": the P33 'entered' reading below, Saddled Rimestag)
   [/^(?:if|as long as) you had (an?) (creature|artifact) enter the battlefield under your control this turn$/, m => ({ k: 'turn', what: 'entered_kind', type: m[2], other: false })],
+  // online b35 (Nimble Trapfinder): "if you had another Cleric, Rogue, Warrior, or Wizard enter the battlefield under your control this
+  // turn": a creature of one of those types, not this one (Game#move enteredLog subs, as it entered)
+  [/^(?:if|as long as) you had (another|an?) ((?:[a-z]+, )*[a-z]+,? (?:or|and\/or) [a-z]+|[a-z]+) enter the battlefield under your control this turn$/, m => { const subs = m[2].split(/,? (?:or|and\/or) |, /).map(s => s.trim()).filter(Boolean); const RF = require('./filter'); if (!subs.every(s => RF.isSub(s))) return null; return { k: 'turn', what: 'entered_kind', type: 'creature', subs, other: m[1] === 'another' }; }],
   // trip3 (Summoning Trap): its alternative cost's condition (Table#counter oppCounteredCrKey)
   [/^if a creature spell you cast this turn was countered by a spell or ability an opponent controlled$/, () => ({ k: 'turn', what: 'opp_countered_cr' })],
   // trip3 (Cobra Trap): its alternative cost's condition (Game#destroy oppDestroyedNcKey)

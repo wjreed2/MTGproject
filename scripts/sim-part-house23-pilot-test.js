@@ -1383,5 +1383,30 @@ row('Identity Echo: the creature your reveal-until finds enters, the rest go to 
   H.activate('me:Identity Echo', 0, { pool: ['R', 'C', 'C', 'C'], aim: og }); H.settle();
   check('the Ogre exiled, the Wurm in play, the two cards above it at the bottom', og.zone === 'exile' && cw.zone === 'battlefield' && two.every(o => L.indexOf(o) >= L.length - 2) && !H.skips().length, [og.zone, cw.zone, two.map(o => L.indexOf(o)), L.length, H.skips()]);
 });
+row('Danitha, Sword of Hope: "an Equipment spell or a spell that targets a creature you control" draws on either (online b33)', () => {
+  for (const sp of ['Bonesplitter', 'Giant Growth']) {
+    const H = mk({ me: ['Danitha, Sword of Hope', sp, 'Plains x12'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    const d = H.put('me:Danitha, Sword of Hope'); H.settle(); g.phase = 'main1';
+    g.move(g.you.library.find(o => nm(o) === sp), 'hand'); const h0 = g.you.hand.length;
+    H.cast('me:' + sp, sp === 'Giant Growth' ? { pool: ['G'], aim: d } : { pool: ['C'] }); H.settle();
+    check(sp + ': one card drawn', g.you.hand.length === h0 && !H.skips().length, [h0, g.you.hand.length, H.skips()]);
+  }
+});
+row('Nimble Trapfinder: "can\'t be blocked if you had another Cleric, Rogue, Warrior, or Wizard enter … this turn" (online b35)', () => {
+  for (const wiz of [true, false]) {
+    const H = mk({ me: ['Nimble Trapfinder', 'Prodigal Sorcerer', 'Hill Giant', 'Island x8'], op: ['Hill Giant'], op2: [] }, { ai: true, cards }); const g = H.G('me'), o = H.G('op');
+    const n = H.put('me:Nimble Trapfinder'); H.put(wiz ? 'me:Prodigal Sorcerer' : 'me:Hill Giant'); const b = H.put('op:Hill Giant'); H.settle();
+    const ok = H.t.canBlock(o, b, g, n);
+    check(wiz ? 'a Wizard entered: unblockable' : 'a Giant entered: blockable', ok === !wiz && !H.skips().length, [ok, H.skips()]);
+  }
+});
+row('Fraying Omnipotence: "sacrifices half the creatures they control … Round up each time." (online b35)', () => {
+  const H = mk({ me: ['Fraying Omnipotence', 'Hill Giant x3', 'Swamp x8'], op: ['Gray Ogre x3'], op2: [] }, { ai: true, cards }); const g = H.G('me'), o = H.G('op');
+  ['Hill Giant', 'Hill Giant', 'Hill Giant'].forEach(n => H.put('me:' + n)); ['Gray Ogre', 'Gray Ogre', 'Gray Ogre'].forEach(n => H.put('op:' + n)); H.settle(); g.phase = 'main1';
+  g.move(g.you.library.find(x => nm(x) === 'Fraying Omnipotence'), 'hand');
+  H.cast('me:Fraying Omnipotence', { pool: ['B', 'B', 'C', 'C', 'C'] }); H.settle();
+  const mine = g.bf.filter(x => nm(x) === 'Hill Giant').length, theirs = o.bf.filter(x => nm(x) === 'Gray Ogre').length;
+  check('three creatures each: two sacrificed, one left', mine === 1 && theirs === 1 && !H.skips().length, [mine, theirs, H.skips()]);
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

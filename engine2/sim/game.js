@@ -2314,7 +2314,7 @@ class Game {
     if (obj.def.isLand) this.landEnteredKey = this.table ? this.table.turnId() : this.turnKey;
     // T31: what entered under this player's control this turn ("as long as you had another creature enter the battlefield under
     // your control this turn", Saddled Rimestag; "as long as an artifact entered …", Sentinel Sarah Lyons): read/branch.js turn entered
-    { const k = this.table ? this.table.turnId() : this.turnKey; if (!this.enteredLog || this.enteredLog.key !== k) this.enteredLog = { key: k, list: [] }; this.enteredLog.list.push({ o: obj, types: [...obj.def.types], fd: !!obj.faceDown, fly: !!this.hasKw(obj, 'flying') }); }   /* (t326 Flying Drone: fly, as it entered) */   // "if you had a land enter the battlefield under your control this turn"
+    { const k = this.table ? this.table.turnId() : this.turnKey; if (!this.enteredLog || this.enteredLog.key !== k) this.enteredLog = { key: k, list: [] }; this.enteredLog.list.push({ o: obj, types: [...obj.def.types], fd: !!obj.faceDown, fly: !!this.hasKw(obj, 'flying'), subs: obj.def.subLc || [], ch: !!obj.def.changeling }); }   /* (t326 Flying Drone: fly, as it entered) */   // "if you had a land enter the battlefield under your control this turn"
     obj.sick = true; obj.enteredTurn = this.turn; obj.enteredBy = this.seat; obj.enteredTid = this.table ? this.table.turnId() : this.turnKey;
     obj.enteredN = this.table ? (this.table._entN = (this.table._entN || 0) + 1) : (this._entN = (this._entN || 0) + 1);
     // "Lands you control enter untapped" (Spelunking) is a replacement its controller applies last (616.1), over the land's own

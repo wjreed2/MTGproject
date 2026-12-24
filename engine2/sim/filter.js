@@ -3780,7 +3780,7 @@ function evalRd(g, rd, ctx, src) {
         case 'land_entered': return g.landEnteredKey === (g.table ? g.table.turnId() : g.turnKey);   // Game#move
         case 'opp_countered_cr': return g.oppCounteredCrKey === (g.table ? g.table.turnId() : g.turnKey);   // trip3 (Summoning Trap): Table#counter
         case 'opp_destroyed_nc': return g.oppDestroyedNcKey === (g.table ? g.table.turnId() : g.turnKey);   // trip3 (Cobra Trap): Game#destroy
-        case 'entered_kind': { const hit = h => { const L = h.enteredLog; return !!L && L.key === (h.table ? h.table.turnId() : h.turnKey) && L.list.some(x => (rd.faceDown ? x.fd : x.types.includes(rd.type)) && (!rd.other || x.o !== src) && (!rd.fly || x.fly)); };   /* (t326 Flying Drone rd.fly: it had flying as it entered) */   // (trip3 Tunnel Tipster rd.faceDown: a face-down creature, whatever its card)
+        case 'entered_kind': { const hit = h => { const L = h.enteredLog; return !!L && L.key === (h.table ? h.table.turnId() : h.turnKey) && L.list.some(x => (rd.faceDown ? x.fd : x.types.includes(rd.type)) && (!rd.other || x.o !== src) && (!rd.fly || x.fly) && (!rd.subs || x.ch || rd.subs.some(s => (x.subs || []).includes(s)))); };   /* (t326 Flying Drone rd.fly: it had flying as it entered) */   // (trip3 Tunnel Tipster rd.faceDown: a face-down creature, whatever its card)
           return rd.opp ? (g.livingOpps ? g.livingOpps() : []).some(p => p.game && hit(p.game)) : hit(g); }   // (T326 Baloth Cage Trap: rd.opp, an opponent's)   // T31: Game#move enteredLog   // Game#move
         // ---- P33d (new turn memory)
         case 'descended': return g.turnLog('gyPerm').length > 0;
