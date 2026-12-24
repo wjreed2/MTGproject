@@ -307,7 +307,7 @@ for (const promise of [true, false]) {
   check("your end step: a token copy of the opponent's Octopus (a token that entered this turn) for you", mine.length === 1 && mine[0].def.name === 'Octopus' && pt(mine[0]) === '8/8' && mine[0].def.colors.join('') === 'U', mine.map(o => o.def.name));
   check('…the target was chosen on the stack', logOf(me).some(l => /targeting P3's Octopus|targeting .*Octopus/.test(l)));
   endStep(t, op);
-  check("an opponent's end step (the same turn): it triggers too — another copy (my own copy also entered this turn)", tokens(me).length === 2, tokens(me).length);
+  check("an opponent's end step is another turn: it triggers, and no token entered this turn — no copy", tokens(me).length === 1, tokens(me).length);   // (house playtest A25: "this turn" is one player's turn, not the round)
   for (const x of t.games) { x.turn = 2; x.turnSeq = 2; x.turnKey = 'y2'; }
   const n0 = tokens(me).length;
   const kr = put(me, 'Krenko, Mob Boss');

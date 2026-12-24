@@ -1107,6 +1107,14 @@ function readReduction(e, a, def) {
   // trip3 (Vine Gecko): "The first kicked spell you cast each turn costs {1} less to cast.": a cut once the kick is chosen (601.2f, the
   // total cost), while no kicked spell of yours was cast before it this turn (Game#castable kickedCut; castLog kicked)
   { const km = a.kind === 'static' && /^the first kicked spell you cast each turn costs \{(\d+)\} less to cast\.?$/i.exec(trim(at || text)); if (km) return { scope: 'kicked_first', n: +km[1] }; }
+  // house playtest A35 (Doc Aurlock, Grizzled Genius): "Plotting cards from your hand costs {2} less.": a cut of the plot cost, no spell's
+  // (it was taken off every spell cast from the hand; Game#_castable plot_exile)
+  { const pm = a.kind === 'static' && /^plotting cards from your hand costs \{(\d+)\} less\.?$/i.exec(trim(text || at)); if (pm) return { scope: 'plot_cut', n: +pm[1] }; }
+  // house playtest A35 (Emet-Selch of the Third Seat, Doc Aurlock, Gravebreaker Lamia): "Spells you cast from your graveyard [or from
+  // exile] cost {N} less": the data files the zone as where the spell is (filter.zone, which a spell being cast never matches or
+  // always does); the words name where it is cast from (filter.js "cast from your graveyard" / "cast from exile")
+  { const zm = filter && !e.condition && /^spells you cast from (your graveyard or (?:from )?exile|your graveyard|exile) cost\b/i.exec(trim(text || at));
+    if (zm && !/\bcast from\b/i.test(String(filter.text || ''))) { filter = Object.assign({}, filter, { text: /or/.test(zm[1]) ? 'cast from your graveyard or from exile' : /exile/.test(zm[1]) ? 'cast from exile' : 'cast from your graveyard' }); delete filter.zone; } }
   if (!filter) return { unread: 'cost reduction with no readable scope: ' + (text || at).slice(0, 160) };
   const out = { scope: 'spells', filter };
   // picard (Momo, Friendly Flier): "The first non-Lemur creature spell with flying you cast during each of your turns costs {1}

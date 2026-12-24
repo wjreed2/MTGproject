@@ -888,7 +888,7 @@ function copyStackSpell(g, item, n, why, opts) {
     const auraCopy = d.isPermanent && d.isAura && T && g.auraCopyTarget && !tokenDef;
     if (auraCopy) g.auraCopyTarget(item, shadow, cctx, spread);
     const runIt = auraCopy ? () => { g.auraCopyResolve(shadow, cctx); }
-      : d.isPermanent ? () => { g.note(`    the copy of ${d.name} becomes a token`); const t = g.createToken(tokenDef ? tokenDef(d) : d, {}); if (t && opts.gains) copyGains(g, t, opts.gains); }
+      : d.isPermanent ? () => { g.note(`    the copy of ${d.name} becomes a token`); const t = g.createToken(tokenDef ? tokenDef(d) : d, { spellCopy: true }); if (t && opts.gains) copyGains(g, t, opts.gains); }
       : () => { if (fizzles(g, cctx)) { g.note(`    the copy of ${d.name} fizzles (no legal target)`); return; } for (const rec of d.statics) run(g, rec.a.effects, cctx); };
     if (T) {
       if (!d.isPermanent) {
@@ -4399,6 +4399,14 @@ const OPS = {
       const keep = c === g ? false : c.isHuman && c.pilot.chooseMay ? !!c.pilot.chooseMay(c, ctx, `have ${g.name} draw a card to keep ${o.def.name}`) : (o.isToken || (o.def.mv || 0) >= 3);
       if (keep) { g.note(`    ${c.name} has ${g.name} draw a card: ${o.def.name} stays`); g.draw(rd.ctlDraw); return; }
       c.move(o, 'hand'); });
+    // house playtest A38 (Grazilaxx, Illithid Scholar: "Whenever a creature you control becomes blocked, you may return it to its owner's
+    // hand"): "it" is the creature of the event when that creature is the source itself too (the choice fell to another creature,
+    // an unblocked one; the source stayed and died)
+    { const tr = ctx.triggerRec && ctx.triggerRec.a && ctx.triggerRec.a.trigger, o = ctx.evt && ctx.evt.obj;
+      if (rd.anaphor === 'it' && !rd.targets && ctx.trigger && tr && tr.subject && !tr.subject.or_self && o && o.def && o === ctx.src && !/\btarget\b/i.test(String(ctx.abilityText || ''))) {
+        if (ctx.announcing) return false;
+        if (o.zone !== 'battlefield') return false;
+        g.note(`    bounce ${o.def.name}`); (o.home || g).move(o, 'hand'); return true; } }
     return removal(g, e, ctx, (o, h) => (h || g).move(o, 'hand'));
   },
   exile(g, e, ctx) {
@@ -8403,6 +8411,19 @@ const OPS = {
       ctx.last = hit; return hit.length > 0;
     }
     // e2 (Elrond): one counter on each of up to X targets, X counted now (the scry event): the same effect with that many targets
+    // house A34 (read/put_counter.js 'gy_energy', Jolted Awake): up to one target card of those kinds in your graveyard (the AI: the
+    // dearest one the energy it will have can pay for); you get the energy; the card is "that card" of the steps after it
+    if (rd.form === 'gy_energy') {
+      const n = F.quantity(g, rd.n, ctx, 0) || 0;
+      const pk = chosen(g, e, ctx, () => { const c = g.you.graveyard.filter(o => rd.types.some(t => o.def.types.has(t))); if (!c.length) return [];
+        if (g.isHuman && g.pilot.chooseGraveyardTargets) return (g.pilot.chooseGraveyardTargets(g, c, 1, ctx.src, { upTo: true }) || []).filter(o => c.includes(o)).slice(0, 1);
+        const have = ((g.you.pcounters || {}).energy || 0) + n; return c.filter(o => (o.def.mv || 0) <= have).sort((x, y) => (y.def.mv || 0) - (x.def.mv || 0)).slice(0, 1); });
+      if (ctx.announcing) return false;
+      g.you.pcounters = g.you.pcounters || {}; g.you.pcounters.energy = (g.you.pcounters.energy || 0) + n;
+      g.note(`    ${g.name} gets ${n} energy (${g.you.pcounters.energy})`);
+      ctx.energyCard = (pk || []).find(o => o && o.zone === 'graveyard') || null; ctx.last = ctx.energyCard ? [ctx.energyCard] : [];
+      return true;
+    }
     if (rd.form === 'targets_x') {
       let x = X_TARGETS.get(e); if (!x) X_TARGETS.set(e, x = { op: 'put_counter', counter_kind: e.counter_kind, n: { kind: 'fixed', value: 1 }, text: 'put a ' + rd.kind + ' counter on each of up to X target creatures', target: Object.assign({}, e.target, e.target && e.target.object && /\bwhere x is\b/i.test(e.target.object.text || '') ? { object: Object.assign({}, e.target.object, { text: null }) } : {}) });   // (e3e415 Martok: the data's "up to X target creatures, where X is …" words are the count, not a filter)
       x.target.n_targets = Math.max(0, F.quantity(g, rd.nTargets, ctx, 0) || 0);
@@ -17954,7 +17975,7 @@ function exileBy(g, e, ctx, rd) {
         return did > 0;
       }
       for (const h of hs) {
-        const cands = h.you.graveyard.filter(c => F.matches(h, ff, c, null));
+        const cands = h.you.graveyard.filter(c => F.matches(h, ff, c, null) && (!rd.kinds || rd.kinds.some(k => c.def.types.has(k))));   // (house A37 rd.kinds: Wildfire Devils)
         // RF3: "target player exiles a card from their graveyard": that player chooses (read/exile.js chooser 'owner')
         if (rd.random) { takeFrom(h, randomPick(g, cands, Math.min(count, cands.length))); continue; }   // T26: at random (Kefka: from each opponent's)
         if (rd.mayThat && h.pilot && h.pilot.chooseMay && !h.pilot.chooseMay(h, ctx, rd.words || 'exile a card from your graveyard')) { g.note(`    ${h.name} does not exile`); (ctx.declinedBy = ctx.declinedBy || []).push(h); continue; }   // e2 (Web of Inertia): that player's choice
@@ -21808,7 +21829,10 @@ function castNow(g, e, ctx, rd, ff) {
       const that = rd.mvCap === 'countered_mv' ? ((ctx.countered && ctx.countered.obj) || (ctx.picked ? [...ctx.picked.values()].flat().find(x => x && x.def && x.zone === 'stack') : null)) : null;
       const cap = that && that.def ? that.def.mv || 0 : null;
       if (rd.mvCap === 'countered_mv' && cap == null) { g.note('    nothing was countered: no free cast'); return false; }
-      const cands = g.you.graveyard.filter(o => F.matches(g, ff, o, ctx.src) && (pw == null || o.def.mv <= pw) && (cap == null || (o.def.mv || 0) <= cap));
+      let cands = g.you.graveyard.filter(o => F.matches(g, ff, o, ctx.src) && (pw == null || o.def.mv <= pw) && (cap == null || (o.def.mv || 0) <= cap));
+      // house A39 (read/play_from_zone.js amongMilled, Summons of Saruman): the cards this ability milled, of those kinds, mana value ≤ X
+      if (rd.amongMilled) { const xv = Math.max(0, ctx.x != null ? ctx.x : (ctx.src && ctx.src.xPaid) || 0), ml = [].concat(ctx.milled || []);
+        cands = g.you.graveyard.filter(o => ml.includes(o) && rd.amongMilled.types.some(t => o.def.types.has(t)) && (!rd.amongMilled.mvX || (o.def.mv || 0) <= xv)); }
       if (rd.paidPick) {   // e2 (Bilbo, Thief in the Night; read/play_from_zone.js): one of those types, chosen now, cast for its cost
         const ok = g.you.graveyard.filter(o => !o.def.isLand && (rd.types || []).some(t => o.def.types.has(t)) && g.castable(o, 'hand')).sort((x, y) => g.pilot.priority(g, y) - g.pilot.priority(g, x));
         const o = ok.find(x => g.pilot.priority(g, x) > 0);

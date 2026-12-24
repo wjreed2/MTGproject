@@ -303,6 +303,7 @@ const READ = [
   // on the source, asked as it resolves; true (the subs run) when not paid (filter.js pay_per_ctr_not)
   [/^you may pay ((?:\{[^}]+\})+) for each ([a-z]+) counter on (?:it|this creature|~)\. if you don'?t$/, m => ({ k: 'pay_per_ctr_not', cost: m[1], kind: m[2] })],
   [/^you may discard a card or pay ((?:\{[^}]+\})+)\. when you do$/, m => ({ k: 'sac_or_pay', discard: true, cost: m[1] })],   // T326 (Anthropede: "you may discard a card or pay {2}. When you do, …": effects.js runList asks and pays it, then the effect)
+  [/^then you may pay an amount of \{e\} equal to that card'?s mana value\. if you do,?$/, () => ({ k: 'pay_energy_mv' })],   // house A34 (Jolted Awake: effects.js put_counter 'gy_energy' ctx.energyCard)
   [/^(?:you may|may |then you may pay )|^may$/, () => ({ k: 'may' })],
   // P33g: "if you control the creature with the greatest power or tied for the greatest power" (Thickest in the Thicket, Triumph
   // of Cruelty): ahead of the generic "if you control <clause>" reading, which cannot count it

@@ -800,7 +800,11 @@ function classify(e, rd, w, at, def, a) {
     if (/\bfrom among (?:the )?cards milled this way$|\bcards? put into graveyards this way$/.test(w)) return set('graveyard', { whose: 'milled', whole: false });
     // T202: "choose a player at random. That player exiles an instant or sorcery card from their graveyard." (Wildfire Devils): a
     // player (you included) chosen at random as it resolves (effects.js exilePlayers0 'random_player'), who chooses the card
-    if (/^choose a player at random\. that player exiles (?:a|an|one) [^.]*?\bfrom their graveyard$/.test(w)) return set('graveyard', { whose: 'random_player', whole: false, chooser: 'owner' });
+    { const rm = /^choose a player at random\. that player exiles (?:a|an|one) ([^.]*?)\bfrom their graveyard$/.exec(w);
+      // (house playtest A37: the kind of card the words name, "an instant or sorcery card": the data has no object and any card was exiled)
+      if (rm) { const km = /^((?:instant|sorcery|creature|artifact|enchantment|land|planeswalker)(?: or (?:instant|sorcery|creature|artifact|enchantment|land|planeswalker))*) card $/.exec(rm[1]);
+        if (!km && rm[1].trim() !== 'card') return { form: 'unread', unread: 'exile from a random player\'s graveyard: ' + rm[1].trim() };
+        return set('graveyard', Object.assign({ whose: 'random_player', whole: false, chooser: 'owner' }, km ? { kinds: km[1].split(' or ') } : {})); } }
     // P35f (detector): "up to one card of each card type" (Grime Gorger): the per-type choice is not read: a gap, not one card
     if (/\bcards? of each (?:card )?type\b/.test(w)) { rd.unread = w; return set('unread'); }
     const whole = !!f.all || /^exile (?:target player'?s|target opponent'?s|that player'?s|their|each opponent'?s|all|your) graveyards?$/.test(w) || /^each player exiles all\b/.test(w) || /^exile all\b/.test(w);

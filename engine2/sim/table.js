@@ -1877,8 +1877,28 @@ class Table {
     this._endCtl();                                          // (a turn before it, with no cleanup between: own extra turns)
     if (on) { h.turnCtl = on; this.ctlNow = h; h.note(`${on.by.name} controls ${h.name} during this turn`); }
     h.yourTurn(extra);
+    if (h.eliminated && !this.over) this._turnWithoutPlayer(h);
     // "After that turn, that player takes an extra turn" (500.7: taken right after it, Table#seatTurn's extraOrder)
     for (const x of mine) if (x.afterExtra > 0 && !h.eliminated) { h.you.extraTurns += x.afterExtra; for (let i = 0; i < x.afterExtra; i++) (this.extraOrder = this.extraOrder || []).push(h); h.note(`${h.name} takes an extra turn after this one`); }
+  }
+  /**
+   * house playtest A36: the active player left the game during their own turn. The turn goes on without an active player (800.4i):
+   * its end step still begins, so the other players' "at the beginning of each end step" abilities trigger and what waits for
+   * "the next end step" happens (the turn used to stop where the player died: Bloodchief Ascension and Y'shtola got no end step).
+   */
+  _turnWithoutPlayer(h) {
+    if (this._twp === this.turnId()) return; this._twp = this.turnId();
+    for (const v of this.games) { if (v.eliminated) continue; v.note(`  ${h.name} has left the game: the turn goes on to its end step`); break; }
+    for (const v of this.games) {
+      if (v.eliminated || this.over) continue;
+      v.emit('end_step', { controller: 'opp', opp: v.opps.find(p => p.game === h), fwd: true });
+      v.flush();
+    }
+    if (!this.over && h.endStep && h.endStep.length) {
+      for (const fn of h.endStep.splice(0)) { const d = fn.delayedBy; if (d && d.g && d.g.eliminated) continue; if (d && d.src) d.g.queueDelayed(d.src, d.text, { run: () => fn() }); else if (!d || !d.g.eliminated) fn(); }
+      for (const v of this.games) if (!v.eliminated && !this.over) v.flush();
+    }
+    if (!this.over) this.settle();
   }
   /** The controlled turn is over (its cleanup step done, or another turn begins): the seat's own pilot decides again. */
   _endCtl() {

@@ -228,6 +228,12 @@ function read(e, a, def, where, ptext, prev) {
   // "a Jace token you control"): your Jace token (effects.js counterOnto 'empower')
   if (e.counter_kind && lc(e.counter_kind) === 'loyalty' && /\bempower ([a-z]+) \d+\b/.test(lc(at)) && e.target && e.target.object && e.target.object.token && (e.target.object.sub || []).map(lc).includes(/\bempower ([a-z]+) \d+\b/.exec(lc(at))[1])) {
     rd.kind = 'loyalty'; rd.onto = 'empower'; rd.empowerSub = /\bempower ([a-z]+) \d+\b/.exec(lc(at))[1]; return rd; }
+  // house playtest A34 (Jolted Awake): "Choose up to one target artifact or creature card in your graveyard. You get {E}{E}. Then you
+  // may pay an amount of {E} equal to that card's mana value. If you do, return it …": the player gets the energy (it went onto a
+  // creature in play); the target is the graveyard card the later steps are about (effects.js put_counter 'gy_energy';
+  // read/branch.js pay_energy_mv)
+  { const jm = lc(e.counter_kind) === 'energy' && /^choose up to one target ((?:artifact|creature|enchantment|land|planeswalker)(?: or (?:artifact|creature|enchantment|land|planeswalker))*) card in your graveyard\. you get ((?:\{e\})+)\.?$/.exec(lc(e.text || '').replace(/\s*\([^)]*\)/g, '').trim());
+    if (jm) { rd.form = 'gy_energy'; rd.kind = 'energy'; rd.types = jm[1].split(' or '); rd.n = { kind: 'fixed', value: jm[2].length / 3 }; return rd; } }
   // c5c34c (Ley Line): "At the beginning of each player's upkeep, that player may put a +1/+1 counter on target creature of their
   // choice.": the upkeep's player chooses whether, and the target (effects.js put_counter onto 'upkeep_player')
   if (a && a.kind === 'triggered' && /^at the beginning of each player'?s upkeep, that player may put a \+1\/\+1 counter on target creature of their choice\.?$/.test(lc(a.text || '').trim()) && e.counter_kind === '+1/+1') {
@@ -490,6 +496,11 @@ function read(e, a, def, where, ptext, prev) {
   if (kind === 'level' && /^level (\d+)$/.test(t)) { rd.form = 'class_level'; rd.level = +/(\d+)/.exec(t)[1]; return rd; }
   // ── keyword actions whose own code puts the counters ──
   for (const [k, re] of KEYWORD_ACTIONS) if (re.test(t)) { rd.form = 'keyword'; rd.keyword = k; return rd; }
+  // house playtest A45 (Chrome Host Seedshark, Eyes of Gitaxias, Incubation Triformer, Marauding Dreadship, Sculpted Perfection):
+  // incubate filed as "create an Incubator token" then "put N +1/+1 counters" under other words ("with X +1/+1 counters on it", "on the
+  // created Incubator token"): the counter step is the incubate's own (read/create_token.js 'incubate' puts them), not a second put
+  { const l = (a && a.effects) || [], i = l.indexOf(e), pv = prev || (i > 0 ? l[i - 1] : null);
+    if (pv && pv.op === 'create_token' && pv.token && /^incubator$/i.test(String(pv.token.name || '')) && /\bincubates?\b/i.test(String((a && a.text) || '')) && lc(e.counter_kind) === '+1/+1' && !(e.target && (e.target.n_targets || (e.target.object && (e.target.object.types || e.target.object.or_self))))) { rd.form = 'keyword'; rd.keyword = 'incubate'; return rd; } }
   // ── "double the number of …" ──
   // P55c: or of one named kind ("double the number of time counters on …", The Millennium Calendar; growth, Paradox Zone)
   { const DBL = /^double the number of (each kind of counter|\+1\/\+1 counters|[a-z][a-z-]* counters)\b/i, d = DBL.exec(formula) || DBL.exec(t);

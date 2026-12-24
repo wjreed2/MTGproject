@@ -418,5 +418,112 @@ row('Fear of Immobility', () => {
   check('an opponent\'s creature is tapped and gets the stun counter', !!o && o.tapped && (o.counters || {}).stun === 1, o && [o.tapped, o.counters]);
 });
 
+console.log('"Spells you cast from your graveyard cost {2} less": only those, not spells from the hand');
+row('Emet-Selch, Doc Aurlock', () => {
+  const costs = helper => {
+    const H = T({ me: [helper || 'Hill Giant', 'Think Twice', 'Divination', 'Island x20'] }); if (helper) H.put('me:' + helper); H.put('me:Think Twice', 'graveyard'); H.put('me:Divination', 'hand');
+    for (let i = 0; i < 6; i++) H.put('me:Island');
+    const g = H.G('me'); g.phase = 'main1';
+    const c = n => { const o = g.you.graveyard.concat(g.you.hand).find(x => nm(x) === n), r = o && g.castable(o); return r ? r.cost.generic + r.cost.pips.length : null; };
+    return [c('Think Twice'), c('Divination')];
+  };
+  const base = costs(null);
+  for (const helper of ['Emet-Selch of the Third Seat', 'Doc Aurlock, Grizzled Genius']) {
+    const got = costs(helper);
+    check(helper + ': the flashback costs less, the spell in hand the same', got[0] != null && got[0] < base[0] && got[1] === base[1], [base, got]);
+  }
+});
+
+console.log('The copy of a clone spell enters as a copy of something too (Volo, Guide to Monsters)');
+row('Clever Impersonator copied by Volo', () => {
+  const H = T({ me: ['Volo, Guide to Monsters', 'Hill Giant', 'Clever Impersonator'], op: ['Solemn Simulacrum'] }); H.put('me:Volo, Guide to Monsters'); H.put('me:Hill Giant'); H.put('op:Solemn Simulacrum');
+  H.cast('me:Clever Impersonator'); H.settle();
+  const bf = H.G('me').bf, tok = bf.filter(o => o.isToken);
+  check('the token copy is on the battlefield as a copy of a permanent, not a 0/0 that died', tok.length === 1 && nm(tok[0]) !== 'Clever Impersonator' && !H.z('me', 'graveyard').includes('Clever Impersonator'), [bf.map(o => nm(o) + (o.isToken ? '(token)' : '')), H.z('me', 'graveyard')]);
+});
+
+console.log('Single cards the logs showed wrong');
+row('Jolted Awake', () => {
+  for (const [card, back] of [['Goblin Piker', true], ['Solemn Simulacrum', false]]) {
+    const H = T({ me: ['Jolted Awake', card, 'Hill Giant'] }); H.put('me:Hill Giant'); H.put('me:' + card, 'graveyard');
+    H.cast('me:Jolted Awake'); H.settle();
+    const g = H.G('me'), en = (g.you.pcounters || {}).energy || 0, hg = g.bf.find(o => nm(o) === 'Hill Giant');
+    check('Jolted Awake with ' + card + ': the player gets the energy, ' + (back ? 'pays 2 and it returns' : 'keeps it (cannot pay 4)'), !(hg.counters || {}).energy && en === (back ? 0 : 2) && H.bf('me').includes(card) === back, [en, hg.counters, H.bf('me')]);
+  }
+});
+row('Wildfire Devils', () => {
+  const d = ['Forest x10', 'Divination'], H = T({ me: ['Wildfire Devils'].concat(d), op: d, op2: d });
+  for (const x of ['me', 'op', 'op2']) { H.put(x + ':Forest', 'graveyard'); H.put(x + ':Divination', 'graveyard'); }
+  H.cast('me:Wildfire Devils'); H.settle();
+  const ex = ['me', 'op', 'op2'].flatMap(x => H.z(x, 'exile')), gy = ['me', 'op', 'op2'].flatMap(x => H.z(x, 'graveyard'));
+  check('only an instant or sorcery card is exiled; every Forest stays', JSON.stringify(ex) === '["Divination"]' && gy.filter(n => n === 'Forest').length === 3, [ex, gy]);
+  check('its copy is cast: two cards drawn', H.z('me', 'hand').length === 2, H.z('me', 'hand'));
+});
+row('Grazilaxx, Illithid Scholar', () => {
+  const H = T({ me: ['Grazilaxx, Illithid Scholar', 'Hill Giant'], op: ['Colossal Dreadmaw'] }); H.put('me:Grazilaxx, Illithid Scholar'); H.put('me:Hill Giant'); H.put('op:Colossal Dreadmaw');
+  H.turn('op', {}); H.turn('op2', {});
+  H.turn('me', { attack: [['me:Grazilaxx, Illithid Scholar', 'op'], ['me:Hill Giant', 'op']], blocks: { 'op:Colossal Dreadmaw': 'me:Grazilaxx, Illithid Scholar' } });
+  check('blocked itself, it returns itself; the unblocked attacker stays', H.z('me', 'hand').includes('Grazilaxx, Illithid Scholar') && H.G('me').bf.some(o => nm(o) === 'Hill Giant'), [H.z('me', 'hand'), H.bf('me')]);
+});
+row('Summons of Saruman', () => {
+  const H = T({ me: ['Summons of Saruman', 'Colossal Dreadmaw', 'Opt x30'] }); H.put('me:Colossal Dreadmaw', 'graveyard');
+  const g = H.G('me'); g.you.library = g.you.library.filter(o => nm(o) === 'Opt' || nm(o) === 'Summons of Saruman');
+  const r = H.cast('me:Summons of Saruman', { x: 2 }); H.settle();
+  check('a creature already in the graveyard is not cast', !!r && !H.bf('me').includes('Colossal Dreadmaw') && H.z('me', 'graveyard').includes('Colossal Dreadmaw'), [H.bf('me'), H.z('me', 'graveyard')]);
+  check('a milled instant within X is cast free (Opt draws a card)', H.z('me', 'hand').length === 1 && H.z('me', 'graveyard').filter(n => n === 'Opt').length === 2, [H.z('me', 'hand'), H.z('me', 'graveyard')]);
+});
+row('One Ring to Rule Them All', () => {
+  const H = T({ me: ['One Ring to Rule Them All', 'Craw Wurm', 'Forest x30'], op: ['Forest x30'], op2: ['Forest x30'] }); H.put('me:Craw Wurm');
+  H.cast('me:One Ring to Rule Them All'); H.settle();
+  const n = ['me', 'op', 'op2'].map(x => H.z(x, 'graveyard').length);
+  check('chapter I: each player mills the Ring-bearer\'s power (6)', JSON.stringify(n) === '[6,6,6]', n);
+});
+
+console.log('A player who dies on their own turn: the turn still has its end step, and their lost life still counts');
+row('Bloodchief Ascension', () => {
+  const H = T({ me: ['Hill Giant'], op: ['Bloodchief Ascension'] }); H.put('op:Bloodchief Ascension');
+  const g = H.G('me'); H.turn('me', { main1: () => { g.loseLife(40); g.table.settle(); } });
+  const o = H.G('op').bf.find(x => nm(x) === 'Bloodchief Ascension');
+  check('the end step happens and sees the life the departed player lost', g.eliminated && (o.counters || {}).quest === 1, [g.eliminated, o.counters]);
+});
+
+console.log('A spell\'s mana value counts its X while it is on the stack');
+row('Saruman, the White Hand', () => {
+  for (const [n, opt, want] of [['Divination', {}, 3], ['Blaze', { x: 4, aim: 'player:op' }, 5]]) {
+    const H = T({ me: ['Saruman, the White Hand', n] }); H.put('me:Saruman, the White Hand'); H.cast('me:' + n, opt); H.settle();
+    const a = H.G('me').bf.find(o => /Army/.test(nm(o)));
+    check(`${n}${opt.x ? ' with X=' + opt.x : ''}: amass ${want}`, !!a && ((a.counters || {})['+1/+1'] || 0) === want, a && a.counters);
+  }
+});
+row("Y'shtola, Night's Blessed", () => {
+  for (const [x, want] of [[1, 0], [2, 1]]) {
+    const H = T({ me: ["Y'shtola, Night's Blessed", 'Blaze'] }); H.put("me:Y'shtola, Night's Blessed"); H.cast('me:Blaze', { x, aim: 'player:op' }); H.settle();
+    check(`Blaze X=${x} is mana value ${x + 1}: ${want ? 'a' : 'no'} trigger`, H.log(/Y'shtola.* triggers \(cast_spell\)/, 5).length === want, H.log(/Y'shtola/, 5));
+  }
+});
+
+console.log('Incubate N: one Incubator with N counters; nothing lands on the source');
+row('Eyes of Gitaxias', () => {
+  const H = T({ me: ['Eyes of Gitaxias'] }); H.cast('me:Eyes of Gitaxias'); H.settle();
+  const inc = H.G('me').bf.filter(o => /Incubator/.test(nm(o)));
+  check('incubate 3: one Incubator token with three +1/+1 counters', inc.length === 1 && (inc[0].counters || {})['+1/+1'] === 3, inc.map(o => o.counters));
+});
+row('Converter Beast', () => {
+  const H = T({ me: ['Converter Beast'] }); H.put('me:Converter Beast');
+  const g = H.G('me'), b = g.bf.find(o => nm(o) === 'Converter Beast'), inc = g.bf.filter(o => /Incubator/.test(nm(o)));
+  check('incubate 5: the Incubator has five counters, the Beast none', inc.length === 1 && (inc[0].counters || {})['+1/+1'] === 5 && !((b.counters || {})['+1/+1']), [inc.map(o => o.counters), b.counters]);
+});
+
+console.log('A dice spell that is only being weighed rolls nothing');
+row('Reckless Endeavor', () => {
+  const { makePilot } = require('../engine2/sim/pilot.js');
+  const H = T({ me: ['Reckless Endeavor', 'Mountain x6'] }); H.put('me:Mountain'); H.put('me:Mountain');
+  const g = H.G('me'), c = g.you.library.find(c => nm(c) === 'Reckless Endeavor'); g.you.library.splice(g.you.library.indexOf(c), 1); g.you.hand.push(c);
+  const real = makePilot(); H.turn('me', { main1: () => real.mainPhase(g) });
+  check('in hand and not castable: no die is rolled', H.log(/rolled/, 50).length === 0 && H.z('me', 'hand').includes('Reckless Endeavor'), H.log(/rolled/, 5));
+  const H2 = T({ me: ['Reckless Endeavor'], op: ['Hill Giant'] }); H2.put('op:Hill Giant'); H2.cast('me:Reckless Endeavor'); H2.settle();
+  check('cast, it rolls its two dice', H2.log(/rolled/, 50).length >= 1, H2.log(/Reckless|rolled/, 6));
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

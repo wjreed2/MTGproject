@@ -2168,7 +2168,9 @@ class Game {
       this.note(`    ${obj.frontDef.name} exiles ${orig.def.name} and ${other.def.name}: enters as a copy of ${orig.def.name} with ${n} additional +1/+1 counter${n === 1 ? '' : 's'}`);
       break;
     }
-    if ((!obj.frontDef || (obj.def.isBack && !obj.cloneOf)) && !obj.isToken) for (const rec of obj.def.replacements) {
+    // (house playtest A33: a token that is the copy of a clone SPELL enters as a copy of something too, 707.10f / 614.1c: opts.spellCopy;
+    // it was a bare 0/0. A token copy of a permanent has that permanent's copiable values and makes no choice.)
+    if ((!obj.frontDef || (obj.def.isBack && !obj.cloneOf)) && (!obj.isToken || opts.spellCopy)) for (const rec of obj.def.replacements) {
       const k = R.classifyReplacement(rec);
       if (!k || k.kind !== 'clone') continue;
       if (k.raid && !this.attackedThisTurn) continue;   // T326 (Protean Raider): raid
@@ -8438,6 +8440,8 @@ class Game {
       if ((obj.zone !== 'hand' || !obj.def.plot) && !top) return null;
       if (!this.sorceryOk()) return null;
       const cost = top && !(obj.zone === 'hand') ? cloneCost(obj.def.cost) : parseCost(obj.def.plot);
+      // house A35 (Doc Aurlock: read/cost.js scope 'plot_cut'): "Plotting cards from your hand costs {2} less", generic mana only
+      if (obj.zone === 'hand') { const cut = this.bf.reduce((u, o) => u + (o.neutered || o.phasedOut || (o.home || this) !== this ? 0 : (o.def.statics || []).reduce((v, r) => v + ((r.a && r.a.effects) || []).reduce((w, e) => { if (!e || e.op !== 'cost_reduction') return w; const rk = RC.read(e, r.a, o.def); return w + (rk && rk.scope === 'plot_cut' ? rk.n : 0); }, 0), 0)), 0); if (cut > 0) cost.generic = Math.max(0, (cost.generic || 0) - cut); }
       const plan = this.planPay(cost);
       return plan ? { cost, plan, x: 0, mode, delve: 0, convoke: [], kicks: 0, spree: null, buyback: false } : null;
     }
@@ -10118,8 +10122,8 @@ class Game {
     }
     this.flush();
     if (this.over) return;
-    if (obj.casualtyPaid) { if (d.isPermanent) this.createToken((d.casualty || {}).obx ? casualtyXDef(copyFace(d), obj.casualtyX) : copyFace(d), {}); else { const sh = this.newObj(copyFace(d), 'gone'); sh.isCopy = true; for (const rec of d.statics) effects.run(this, rec.a.effects, { src: sh, x: info.x, spell: true }); } }
-    if (info.replicate > 0) for (let i = 0; i < info.replicate && !this.over; i++) { if (d.isPermanent) { this.createToken(copyFace(d), {}); continue; } const sh = this.newObj(copyFace(d), 'gone'); sh.isCopy = true; for (const rec of d.statics) effects.run(this, rec.a.effects, { src: sh, x: info.x, spell: true }); }
+    if (obj.casualtyPaid) { if (d.isPermanent) this.createToken((d.casualty || {}).obx ? casualtyXDef(copyFace(d), obj.casualtyX) : copyFace(d), { spellCopy: true }); else { const sh = this.newObj(copyFace(d), 'gone'); sh.isCopy = true; for (const rec of d.statics) effects.run(this, rec.a.effects, { src: sh, x: info.x, spell: true }); } }
+    if (info.replicate > 0) for (let i = 0; i < info.replicate && !this.over; i++) { if (d.isPermanent) { this.createToken(copyFace(d), { spellCopy: true }); continue; } const sh = this.newObj(copyFace(d), 'gone'); sh.isCopy = true; for (const rec of d.statics) effects.run(this, rec.a.effects, { src: sh, x: info.x, spell: true }); }
     this._resolveSpell(obj, info, { src: obj, x: info.x, spell: true });
     this.flush();
   }

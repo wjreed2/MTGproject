@@ -1,13 +1,20 @@
 'use strict';
 // e3: names first printed in a set ("with a name originally printed in the <set> expansion"; engine2/sim/data/original-sets.json)
 let ORIG = null;
+/** An object's mana value where it is: a spell on the stack counts the X chosen for it (202.3e; house playtest A44: "X is that
+ *  spell's mana value" read Blaze with X=4 as 1). Game#cast sets obj.castX. */
+const mvNow = o => (o.def.mv || 0) + (o.zone === 'stack' ? o.castX || 0 : 0);
+
+/** Is a spell or ability resolving now? (a table game: Table#run; with no table every call is a resolution) */
+const resolvingNow = g => !g.table || (g.table.resolveOpen || 0) > 0;
+
 /** Did o enter the battlefield during the turn now being played? (house playtest A25: Game#turn is the round, shared by every
  *  seat, so "entered this turn" took in everything that entered on another player's turn of the same round; the table's turn id
  *  is one player's one turn. A change of control is not an entry: Game#takeControl keeps the id.) */
 function enteredNow(g, o) {
   if (!o) return false; const h = o.home || g;
-  if (o.enteredTid != null) return o.enteredTid === (h.table ? h.table.turnId() : h.turnKey);
-  return o.enteredTurn === h.turn;
+  if (o.enteredTurn !== h.turn) return false;
+  return o.enteredTid == null || o.enteredTid === (h.table ? h.table.turnId() : h.turnKey);
 }
 
 function origSet(set, o) { if (!ORIG) { ORIG = {}; const d = require('./data/original-sets.json').sets; for (const k in d) ORIG[k] = new Set(d[k]); } const S = ORIG[set], d = o && o.def; if (!S || !d) return false; return S.has(d.name) || (!!d.frontName && S.has(d.frontName)) || String(d.name || '').split(' // ').some(n => S.has(n)); }
@@ -429,7 +436,7 @@ function interpretText(text) {
   // T326 (Saruman of Many Colors): "… card with equal or lesser mana value than that spell": the spell the trigger is about
   eat(/\bwith equal or lesser mana value than that spell\b/g, (g, o, src, ref) => !!ref && !!ref.def && (o.def.mv || 0) <= (ref.def.mv || 0));
   // c5 (Celestial Kirin): "destroy all permanents with that spell's mana value": the spell the trigger is about
-  eat(/\bwith that spell'?s mana value\b/g, (g, o, src, ref) => !!ref && !!ref.def && (o.def.mv || 0) === (ref.def.mv || 0));
+  eat(/\bwith that spell'?s mana value\b/g, (g, o, src, ref) => !!ref && !!ref.def && (o.def.mv || 0) === mvNow(ref));
   // trip3 (Jailbreak: "… return up to one target permanent card with equal or lesser mana value …"): than the trigger's permanent
   eat(/\bwith equal or lesser mana value(?: than that (?:permanent|creature))?\b/g, (g, o, src, ref) => !!ref && !!ref.def && o !== ref && (o.def.mv || 0) <= (ref.def.mv || 0));
   // Jackdaw Savior: "…another target creature card with lesser mana value [than the creature that died]": the event's creature.
@@ -478,6 +485,8 @@ function interpretText(text) {
   // in now; its castFrom is its last cast's, or none (the cut of "spells you cast from anywhere other than your hand" never held)
   const castZone = o => (/^(?:hand|graveyard|exile|library|command)$/.test(o.zone || '') ? o.zone : o.castFrom);
   eat(/\b(?:(?<!\byou )cast )?from anywhere other than (their|your) hand\b/g, (g, o) => !!castZone(o) && castZone(o) !== 'hand');   // Ghostly Pilferer (T311: "cast from anywhere …", Fortune Teller's Talent)
+  eat(/\bcast from your graveyard or from exile\b/g, (g, o) => castZone(o) === 'graveyard' || castZone(o) === 'exile');   // house A35 (Doc Aurlock)
+  eat(/\bcast from exile\b/g, (g, o) => castZone(o) === 'exile');
   eat(/\bcast from (?:your|their|a) graveyard\b/g, (g, o) => castZone(o) === 'graveyard');
   // c5c34c (Sevinne, the Chronoclasm): "your first instant or sorcery spell from your graveyard each turn": this turn's castLog holds one
   // instant or sorcery cast from the graveyard, and it is this one
@@ -870,7 +879,7 @@ function interpretText(text) {
   // c5c34c (Soundwave, Sonic Spy): "… card with mana value equal to the damage dealt": the damage of the combat damage event the
   // ability's trigger heard (evt.amount), as its targets are chosen and as it resolves (runCtx)
   // T326 (Skyfire Kirin): "target creature with that spell's mana value": the spell the cast trigger heard (runCtx.evt.obj)
-  eat(/\bwith that spell'?s mana value\b/g, (g, o, src) => { const T = g.table || g, rc = T.runCtx; const sp = rc && rc.evt && rc.evt.obj; return !!(sp && sp.def) && (o.def.mv || 0) === (sp.def.mv || 0); });
+  eat(/\bwith that spell'?s mana value\b/g, (g, o, src) => { const T = g.table || g, rc = T.runCtx; const sp = rc && rc.evt && rc.evt.obj; return !!(sp && sp.def) && (o.def.mv || 0) === mvNow(sp); });
   // t326 (Bane, Lord of Darkness): "a creature card with equal or lesser toughness": than the creature whose death set it off (its
   // last known toughness, Game#move obj.lastToughness); a card's printed toughness
   eat(/\bwith equal or lesser toughness\b/g, (g, o) => { const T = g.table || g, rc = T.runCtx, d = rc && rc.evt && rc.evt.obj; const t = d && (d.lastToughness != null ? d.lastToughness : d.def && d.def.baseToughness); return t != null && o.def.baseToughness != null && o.def.baseToughness <= t; });
@@ -1518,7 +1527,7 @@ function amount274(g, r, ctx) {
   const pickedObj = () => { if (ctx && ctx.picked) for (const v of ctx.picked.values()) { const x = [].concat(v || []).find(y => y && y.def); if (x) return x; } return null; };
   const ctlOf = o => (!o ? null : o.zone === 'battlefield' ? (o.home || g) : (o.lki && o.lki.g) || o.home || null);
   const cardFit = (o, t) => !t || o.def.types.has(t);
-  const stat = (o, k, pw) => { if (!o || !o.def) return null; if (k === 'mv') return o.def.mv || 0; if (o.zone === 'battlefield') return Math.max(0, (o.home || g).chars(o)[k] || 0);
+  const stat = (o, k, pw) => { if (!o || !o.def) return null; if (k === 'mv') return mvNow(o); if (o.zone === 'battlefield') return Math.max(0, (o.home || g).chars(o)[k] || 0);
     const v = k === 'power' ? (pw != null ? pw : o.lastPower != null ? o.lastPower : o.def.basePower) : (o.lastToughness != null ? o.lastToughness : o.def.baseToughness); return Math.max(0, v || 0); };
   // the card its source exiled and still holds: exiled with it (Game#exile marks), imprinted, or exiled until it leaves (src.exileUntil)
   const exiledBy = x => { if (!x) return null; for (const h of (T ? T.games : [g])) { const c = h.you.exile.find(y => y.exiledWith === x || x.imprinted === y || (x.exileUntil || []).some(u => (u.o || u) === y)); if (c) return c; } return null; };
@@ -1768,7 +1777,7 @@ function ownAmount(g, r, ctx) {
     // T326: the sacrifice before it took nothing (effects.js ctx.sacrificedAll []): no sacrificed creature, 0 (Xathrid Demon)
     if (!o && r.of === 'sacrificed' && ctx && Array.isArray(ctx.sacrificedAll) && !ctx.sacrificedAll.length) return 0;
     if (!o) return null;
-    if (r.stat === 'mv') return o.def.mv || 0;
+    if (r.stat === 'mv') return mvNow(o);
     if (r.stat === 'power') return o.lastPower != null ? o.lastPower : o.def.basePower || 0;
     return o.lastToughness != null ? o.lastToughness : o.def.baseToughness || 0;
   }
@@ -1780,7 +1789,7 @@ function ownAmount(g, r, ctx) {
     if (!h) return null;
     const o = ((ctx.exiled || ctx.last) || []).find(x => x && x.def && x.lki && x.lki.g === h);
     if (!o) return 0;
-    if (r.stat === 'mv') return o.def.mv || 0;
+    if (r.stat === 'mv') return mvNow(o);
     return Math.max(0, (r.stat === 'power' ? (o.lastPower != null ? o.lastPower : o.def.basePower) : (o.lastToughness != null ? o.lastToughness : o.def.baseToughness)) || 0);
   }
   // T253: "where X is that creature's power" in a trigger whose ability has no earlier object (no target, nothing removed or made
@@ -1793,12 +1802,12 @@ function ownAmount(g, r, ctx) {
   // c5c34c (Calibrated Blast): "damage equal to that card's mana value" after "reveal cards … until you reveal a nonland card": the card
   // it found (effects.js ctx.revealHit), when nothing later took its place
   if (r.what === 'stat' && r.of === 'that' && !thatEvt && ctx && ctx.revealHit && ctx.revealHit.def && !ctx.removed && !(ctx.last && ctx.last.length) && /\bthat card'?s\b/.test(String(r.words || ''))) {
-    const o = ctx.revealHit; if (r.stat === 'mv') return o.def.mv || 0;
+    const o = ctx.revealHit; if (r.stat === 'mv') return mvNow(o);
     return Math.max(0, (r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0); }
   // c5c34c (Industrial Advancement "you may sacrifice a creature. If you do, look at the top X cards of your library, where X is that
   // creature's mana value"): the creature the sacrifice took (effects.js runList ctx.sacrificed)
   if (r.what === 'stat' && r.of === 'that' && ctx && ctx.sacrificed && ctx.sacrificed.def && !ctx.removed && !(ctx.last && ctx.last.length) && /\bthat creature'?s\b/.test(String(r.words || '')) && /\byou may sacrifice an? [a-z ]+?\. if you do\b/i.test(String((ctx.src && ctx.src.def && ctx.src.def.text) || ''))) { const o = ctx.sacrificed;   // (Altar of the Wretched: "where X is that creature's power", as it last existed)
-    if (r.stat === 'mv') return o.def.mv || 0; if (r.stat === 'power' || r.stat === 'toughness') { const v = r.stat === 'power' ? (o.lastPower != null ? o.lastPower : o.def.basePower) : (o.lastToughness != null ? o.lastToughness : o.def.baseToughness); return Math.max(0, +v || 0); } }
+    if (r.stat === 'mv') return mvNow(o); if (r.stat === 'power' || r.stat === 'toughness') { const v = r.stat === 'power' ? (o.lastPower != null ? o.lastPower : o.def.basePower) : (o.lastToughness != null ? o.lastToughness : o.def.baseToughness); return Math.max(0, +v || 0); } }
   // c5c34c (Summon: Kujata III "Discard a card, then draw two cards. When you discard a card this way, this creature deals damage equal
   // to that card's mana value to each opponent"): the card the discard discarded (ctx.discarded), the draw between taking none
   if (r.what === 'stat' && r.of === 'that' && r.stat === 'mv' && ctx && ctx.discarded && ctx.discarded.length && !ctx.removed && !(ctx.removedAll && ctx.removedAll.length) && /\bthat card'?s\b/.test(String(r.words || '')) && /\bwhen you discard a card this way\b/i.test(String((ctx.src && ctx.src.def && ctx.src.def.text) || ''))) { const o = ctx.discarded[ctx.discarded.length - 1]; return (o && o.def && o.def.mv) || 0; }
@@ -1806,7 +1815,7 @@ function ownAmount(g, r, ctx) {
   // object the ability targeted, when no step since took or made another (no trigger event object either)
   if (r.what === 'stat' && r.of === 'that' && !thatEvt && ctx && !(ctx.evt && ctx.evt.obj) && ctx.picked && ctx.picked.size && !ctx.removed && !(ctx.removedAll && ctx.removedAll.length) && !(ctx.last && ctx.last.length) && /\bthat creature'?s\b/.test(String(r.words || ''))) {
     const pk = [...new Set([...ctx.picked.values()].flat().filter(x => x && x.def))];
-    if (pk.length === 1) { const o = pk[0]; if (r.stat === 'mv') return o.def.mv || 0; if (o.zone === 'battlefield') return Math.max(0, (o.home || g).chars(o)[r.stat]); return Math.max(0, (r.stat === 'power' ? (o.lastPower != null ? o.lastPower : o.def.basePower) : (o.lastToughness != null ? o.lastToughness : o.def.baseToughness)) || 0); } }
+    if (pk.length === 1) { const o = pk[0]; if (r.stat === 'mv') return mvNow(o); if (o.zone === 'battlefield') return Math.max(0, (o.home || g).chars(o)[r.stat]); return Math.max(0, (r.stat === 'power' ? (o.lastPower != null ? o.lastPower : o.def.basePower) : (o.lastToughness != null ? o.lastToughness : o.def.baseToughness)) || 0); } }
   if (r.what === 'stat' && (['died', 'exiledWay', 'thatPerm', 'beheld'].includes(r.of) || thatEvt)) {
     let o = null;
     if (r.of === 'beheld') o = ctx && ctx.src && (ctx.src.revealed || ctx.src.beheld);
@@ -1815,7 +1824,7 @@ function ownAmount(g, r, ctx) {
     else { o = ctx && (ctx.removed || (ctx.removedAll && ctx.removedAll[ctx.removedAll.length - 1]) || (ctx.last && ctx.last[0]));
       if (!o && ctx && ctx.picked) for (const v of ctx.picked.values()) { const x = [].concat(v || [])[0]; if (x && x.def) { o = x; break; } } }
     if (!o || !o.def) return null;
-    if (r.stat === 'mv') return o.def.mv || 0;
+    if (r.stat === 'mv') return mvNow(o);
     if (o.zone === 'battlefield') { const ch = (o.home || g).chars(o); return Math.max(0, ch[r.stat]); }
     const v = r.stat === 'power' ? (o.lastPower != null ? o.lastPower : o.def.basePower) : (o.lastToughness != null ? o.lastToughness : o.def.baseToughness);
     return Math.max(0, v || 0);
@@ -1827,7 +1836,7 @@ function ownAmount(g, r, ctx) {
   { const cx = ctx && [].concat(ctx.exiledWay || [], ctx.costGyExiled || []).filter(o => o && o.def);
   if (r.what === 'stat' && r.of === 'card' && !r.stepStat && /\bexiled\b/.test(String(r.words || '')) && cx && cx.length && !(ctx.exiled && ctx.exiled.length)) {
     const o = cx[cx.length - 1];
-    if (r.stat === 'mv') return o.def.mv || 0;
+    if (r.stat === 'mv') return mvNow(o);
     return Math.max(0, (r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0);
   } }
   if (r.what === 'stat' && r.stepStat) {
@@ -1836,7 +1845,7 @@ function ownAmount(g, r, ctx) {
       : (c.last && c.last[0]) || (c.revealed && c.revealed[0]) || end(c.milled) || end(c.exiled) || end(c.discarded) || c.removed || end(c.removedAll);
     if ((!o || !o.def) && c.tookNone) return 0;   // e2: the step before took no card (O-Kagachi's empty choice): X is 0
     if (!o || !o.def) return null;
-    if (r.stat === 'mv') return o.def.mv || 0;
+    if (r.stat === 'mv') return mvNow(o);
     if (o.zone === 'battlefield') return Math.max(0, (o.home || g).chars(o)[r.stat] || 0);
     const v = r.stat === 'power' ? (o.lastPower != null ? o.lastPower : o.def.basePower) : (o.lastToughness != null ? o.lastToughness : o.def.baseToughness);
     return Math.max(0, v || 0);
@@ -1870,6 +1879,7 @@ function ownAmount(g, r, ctx) {
   // e2 (Pair o' Dice Lost): the dice rolled once as it resolves (effects.js rollDiceN: roll triggers), their total
   if (r.what === 'diceSum') {
     if (!ctx || ctx.announcing) return null;
+    if (!resolvingNow(g)) return r.n * (r.sides + 1) / 2;   // (house A47: no die is rolled while a card is only being weighed)
     let base = ctx; while (Object.getPrototypeOf(base) && Object.getPrototypeOf(base) !== Object.prototype) base = Object.getPrototypeOf(base);
     if (base.diceSum == null) { const pre = Array.isArray(ctx.dice) && ctx.dice.length === r.n ? ctx.dice : null; const rs = pre || require('./effects').rollDiceN(g, r.n, r.sides, ctx); base.diceSum = rs.reduce((k, v) => k + v, 0); if (!pre) g.note(`    rolled ${rs.join(' and ')}: ${base.diceSum}`); }   // (the ability's own roll before it, ctx.dice, when there is one)
     return base.diceSum;
@@ -1883,6 +1893,10 @@ function ownAmount(g, r, ctx) {
   }
   if (r.what === 'endeavor') {
     if (!ctx || ctx.announcing) return null;
+    // house playtest A47 (Reckless Endeavor in hand): the pilot weighing the uncast card worked this amount out, and the two d12 were
+    // really rolled each time ("whenever you roll" triggers made Mr. House 42 Robots from a spell never cast). Dice are rolled
+    // only while a spell or ability is resolving (Table#run resolveOpen); a card being weighed gets the average
+    if (!resolvingNow(g)) return (r.sides + 1) / 2;
     let base = ctx; while (Object.getPrototypeOf(base) && Object.getPrototypeOf(base) !== Object.prototype) base = Object.getPrototypeOf(base);   // (the resolution's own ctx: the amount may be worked out on a child of it)
     if (!base.endeavor) {
       const [a, b] = require('./effects').rollDiceN(g, 2, r.sides, ctx);
@@ -2029,7 +2043,7 @@ function ownAmount(g, r, ctx) {
     if (r.count === 'oppsMoreHand') return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).filter(h => h.you.hand.length > g.you.hand.length).length;   // T326 (Consuming Tide)
     if (r.count === 'oppsLessLife') return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).filter(h => h.you.life < g.you.life).length;   // T222
     if (r.count === 'oppsMoreHand') return (g.table ? g.livingOpps().map(p => p.game).filter(Boolean) : []).filter(h => h.you.hand.length > g.you.hand.length).length;
-    if (r.what === 'stat' && r.of === 'castSpell') { const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !o.def) return null; if (r.stat === 'mv') return o.def.mv || 0; const ch = (o.home || g).chars ? (o.home || g).chars(o) : null; return Math.max(0, (ch ? ch[r.stat] : r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0); }
+    if (r.what === 'stat' && r.of === 'castSpell') { const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !o.def) return null; if (r.stat === 'mv') return mvNow(o); const ch = (o.home || g).chars ? (o.home || g).chars(o) : null; return Math.max(0, (ch ? ch[r.stat] : r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0); }
     if (r.what === 'among' && r.among === 'milledThisWay') { const L = (ctx && ctx.milled) || []; const vals = L.map(o => r.stat === 'mv' ? (o.def.mv || 0) : Math.max(0, (r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0)); return r.agg === 'total' ? vals.reduce((a, b) => a + b, 0) : vals.reduce((a, b) => Math.max(a, b), 0); }   // c5 (Heretic's Punishment)
     if (r.what === 'among' && r.among === 'exiledThisWay') { const L = ((ctx && ctx.exiled) || []).filter(o => o && o.zone === 'exile'); const vals = L.map(o => r.stat === 'mv' ? (o.def.mv || 0) : Math.max(0, (r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0)); return r.agg === 'total' ? vals.reduce((a, b) => a + b, 0) : vals.length ? Math.max(...vals) : 0; }   // T222
     if (r.what === 'exiledWithSrc') { const sc = ctx && ctx.src; return sc ? all.reduce((k, h) => k + h.you.exile.filter(o => o.exiledWith === sc && (!r.kind || o.def.types.has(r.kind))).reduce((n, o) => n + (r.mv ? (o.def.mv || 0) : 1), 0), 0) : 0; }   // (c5c34c r.mv, Living Lore: their mana value)   // T222 (T326 day C: r.kind, of one card type)
@@ -2522,11 +2536,11 @@ function quantity0(g, n, ctx, dflt) {
   // T326 (Jagged Poppet: "that player discards cards equal to the damage"): the damage the trigger heard
   if (/\bthat (many|much)\b|damage dealt this way|the damage dealt|\bequal to the damage$/.test(f) && ctx && ctx.evt && ctx.evt.amount != null) return ctx.evt.amount;
   // (T326: "the spell's mana value", Dovescape: the same spell, the cast event's)
-  if (/^(?:that|the) spell'?s mana value$/.test(f.trim()) && ctx && ctx.evt && ctx.evt.obj) return ctx.evt.obj.def.mv || 0;
+  if (/^(?:that|the) spell'?s mana value$/.test(f.trim()) && ctx && ctx.evt && ctx.evt.obj) return mvNow(ctx.evt.obj);   // (house A44: with the X chosen for it)
   // T100: a spell's "target spell … that spell's mana value" (Imp's Mischief): the one spell this ability targeted (ctx.picked)
   if (/^(?:that|the) spell'?s mana value$/.test(f.trim()) && ctx && ctx.picked) {
     const sp = [...ctx.picked.entries()].filter(([k]) => k && k.target && k.target.object && (k.target.object.types || []).includes('spell')).flatMap(([, v]) => v || []).map(o => (o && !o.def && o.obj && o.obj.def ? o.obj : o)).filter(o => o && o.def);   // (a stack item: its card)
-    if (sp.length === 1) return sp[0].def.mv || 0;
+    if (sp.length === 1) return mvNow(sp[0]);
   }
   // "the number of counters among creatures target player controls": you are the player with the counters.
   // T299: "target player" is the player chosen on announce (effects.js handCountKey ctrAmong; before: always you, silently)
@@ -2565,6 +2579,9 @@ function quantity0(g, n, ctx, dflt) {
   if (/(that card'?s|its|the revealed card'?s|the exiled card'?s) mana value/.test(f) && ctx && ctx.last && ctx.last[0]) return ctx.last[0].def.mv;
   // Mutate: "the number of times this creature has mutated".
   if (/^(?:x is )?the number of times (?:this creature|it|~) has mutated$/.test(f.trim())) { const o = ctx && ctx.src; return o && o.merged ? o.merged.length : 0; }
+  // house playtest A40 (One Ring to Rule Them All: "each player mills cards equal to your Ring-bearer's power"): the creature chosen as
+  // your Ring-bearer, as it is now; none: 0
+  if (/^your ring-bearer'?s power$/.test(f.trim())) { const rb = g.ringBearer; return rb && rb.zone === 'battlefield' ? Math.max(0, (rb.home || g).chars(rb).power || 0) : 0; }
   // "the number of nonland cards milled this way" on a mill trigger: each card is its own event.
   if (/^(?:x is )?the number of (non-?land )?cards milled this way$/.test(f.trim()) && ctx && ctx.evt && ctx.evt.event === 'mill' && ctx.evt.obj) {
     // (house A23, The Wise Mothman: "whenever one or more nonland cards are milled" is one trigger for the whole mill, and for the
@@ -2712,7 +2729,7 @@ function quantity0(g, n, ctx, dflt) {
     if (/^the result of a d20 roll$/.test(ft)) return 1 + Math.floor(g.rng() * 20);
     // "As this creature enters, roll X d6. It enters with … counters equal to the total of those results" (Neverwinter Hydra): X as
     // paid (not cast: 0, 107.3m), rolled once through rollDiceN (advantage, roll triggers), kept in ctx.dice
-    { const td = /^(?:the )?total of (x|\d+) d(\d+) rolled$/.exec(ft); if (td) { const k = td[1] === 'x' ? (ctx && ctx.x != null ? ctx.x : src && src.paidX != null ? src.paidX : 0) : +td[1]; if (!(k > 0)) return 0; if (ctx && ctx.announcing) return k * (+td[2] + 1) / 2; const rs = require('./effects').rollDiceN(g, k, +td[2], ctx || {}); if (ctx) ctx.dice = rs; return rs.reduce((a, b) => a + b, 0); } }
+    { const td = /^(?:the )?total of (x|\d+) d(\d+) rolled$/.exec(ft); if (td) { const k = td[1] === 'x' ? (ctx && ctx.x != null ? ctx.x : src && src.paidX != null ? src.paidX : 0) : +td[1]; if (!(k > 0)) return 0; if ((ctx && ctx.announcing) || !resolvingNow(g)) return k * (+td[2] + 1) / 2; const rs = require('./effects').rollDiceN(g, k, +td[2], ctx || {}); if (ctx) ctx.dice = rs; return rs.reduce((a, b) => a + b, 0); } }
     // "Roll a d20. You create a number of … equal to the result" (Ancient Gold Dragon): the roll just made (rollDiceN keeps it).
     if (/^(?:a number of [^,]*?)?(?:equal to )?the result(?: of (?:that|the) roll)?$/.test(ft) && ctx && ctx.dice && ctx.dice.length) return ctx.dice.reduce((a, b) => Math.max(a, b), 0);
     { const eo = /^for each (even|odd) result$/.exec(ft); if (eo) return ctx && ctx.dice ? ctx.dice.filter(r => (r % 2 === 0) === (eo[1] === 'even')).length : 0; }
@@ -3516,6 +3533,12 @@ function evalRd(g, rd, ctx, src) {
     // T326 (Promising Stairs): the names of the unlocked doors of the Rooms this player controls (709.5): a fully unlocked Room's
     // two halves; else the door it was cast as (its def)
     case 'energy_paid': return ctx && ctx.energyPaid != null ? ctx.energyPaid >= rd.n : undefined;   // T326 (Wheel of Potential)
+    // house A34 (Jolted Awake): "you may pay an amount of {E} equal to that card's mana value. If you do": the card the step before chose,
+    // still in the graveyard; paid when the player has that much and says yes
+    case 'pay_energy_mv': { const c = ctx && ctx.energyCard; if (!c || c.zone !== 'graveyard') return false; const need = c.def.mv || 0, pc = g.you.pcounters || {};
+      if ((pc.energy || 0) < need) return false;
+      if (g.pilot && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'pay ' + need + ' energy to return ' + c.def.name)) return false;
+      pc.energy -= need; g.note(`    pays ${need} energy`); ctx.energyPaid = need; ctx.last = [c]; return true; }
     case 'no_votes': return ctx && ctx.votes ? ctx.votes.top.length === 0 : undefined;   // T326 (Vault 11)
     case 'exiled_with_mvs': { const o = src || (ctx && ctx.src); if (!o) return undefined; const mvs = new Set();   // T326 (Azor's Gateway)
       for (const h of (g.table ? g.table.games : [g])) for (const x of h.you.exile) if (x.exiledWith === o) mvs.add((x.def && x.def.mv) || 0);
@@ -3615,9 +3638,9 @@ function evalRd(g, rd, ctx, src) {
         case 'opp_gained': return g.livingOpps().some(p => p.game && (p.game.lifeGainTurn || 0) >= rd.n);   // T326 (Needlebite Trap)
         case 'opp_lost':                                      // from any source (Game#markLoss); with no table, what this seat dealt
           if (!g.table && rd.n === 1 && (g.oppLossTurn || 0) > 0) return true;
-          return g.livingOpps().some(p => (p.game ? p.game.lostThisTurn() : (p.lostKey === g.turnKey ? p.lostTurn : 0)) >= rd.n);
+          return (g.table ? g.opps : g.livingOpps()).some(p => (p.game ? p.game.lostThisTurn() : (p.lostKey === g.turnKey ? p.lostTurn : 0)) >= rd.n);   // (house A36: one who left the game this turn too)
         case 'player_lost':                                   // any player, you included
-          return g.table ? [g].concat(g.livingOpps().map(p => p.game).filter(Boolean)).some(x => x.lostThisTurn() >= rd.n) : (g.lostThisTurn() >= rd.n || g.opps.some(o => (o.lostKey === g.turnKey ? o.lostTurn : 0) >= rd.n));
+          return g.table ? g.table.games.some(x => x.lostThisTurn() >= rd.n)   /* (house A36: a player who has left the game lost that life too) */ : (g.lostThisTurn() >= rd.n || g.opps.some(o => (o.lostKey === g.turnKey ? o.lostTurn : 0) >= rd.n));
         case 'lost_none': return g.lostThisTurn() === 0;
         case 'you_lost': return g.lostThisTurn() >= (rd.n || 1);   // T21 (Essence Channeler)
         case 'no_spell': return g.you.spellsThisTurn === 0;

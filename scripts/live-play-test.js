@@ -3544,8 +3544,10 @@ for (const yes of [true, false]) {
         if (p.kind === 'choose' && p.what === 'targets' && p.options.some(x => x.name === 'Octopus')) { tq = p; const o = p.options.find(x => x.name === 'Octopus'); return { choose: [o.key] }; }
         if (p.kind === 'priority') return { type: 'pass' }; return null; } }, { maxTurns: 1 });
   const g = T.games[0], op = T.games[1];
-  check('Octomancer (the person\'s): asked about the gift; promised, the opponent creates an 8/8 Octopus; at the end step they choose the token to copy: an Octopus for them',
-    !!gq && op.bf.some(o => o.isToken && o.def.name === 'Octopus') && !!tq && g.bf.some(o => o.isToken && o.def.name === 'Octopus'),
+  // The Octopus is the one token that entered this turn, so it is the one legal target (nothing to ask); at the opponent's end step
+  // (another turn) no token has entered, so there is no second copy.
+  check('Octomancer (the person\'s): asked about the gift; promised, the opponent creates an 8/8 Octopus; at their end step the one token that entered this turn is copied: an Octopus for them, and none at the opponent\'s end step',
+    !!gq && op.bf.some(o => o.isToken && o.def.name === 'Octopus') && !tq && g.bf.filter(o => o.isToken && o.def.name === 'Octopus').length === 1,
     { g: !!gq, t: tq && tq.options.map(x => x.name), mine: g.bf.filter(o => o.isToken).map(o => o.def.name), theirs: op.bf.filter(o => o.isToken).map(o => o.def.name), refused: refusals(A) });
 }
 

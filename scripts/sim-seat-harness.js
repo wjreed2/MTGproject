@@ -74,28 +74,31 @@ function mk(decks, opts) {
     P.chooseDamageTargets = (gg, ctx, spec) => { const hit = o && spec.n === 1 && (spec.cands || []).find(p => p.obj === o); return hit ? [hit] : P._dmgT0 ? P._dmgT0.call(P, gg, ctx, spec) : []; };
     P.chooseOwnTargets = (gg, c) => one(c); P.chooseEnemyTargets = (gg, c, n, why, legal) => one(legal ? legal() : c); P.chooseCreatures = (gg, c, n) => (o && c.includes(o) ? [o] : c.slice(0, n || 1));
   };
+  // The acting seat is made the active one for the action and the first put back after it: to the harness this is all one turn, so
+  // what entered "this turn" under the one turn id carries to the other ("entered this turn" compares the table's turn id).
+  const turnOf = to => { const a = t.turnId(); t.active = to; const b = t.turnId(); if (a !== b) for (const h of t.games) for (const x of h.bf) if (x.enteredTid === a) x.enteredTid = b; };
   H.cast = (s, o) => {
     o = o || {}; const g = G(s.split(':')[0]); aimPilot(g, o.aim);
     if (o.modes) g.pilot.chooseModes = () => o.modes.slice();
     const ob = (o.from ? H.find(s, [o.from]) : null) || H.find(s, ['hand']) || H.put(s, 'hand');
-    const was = t.active; if (!o.keepTurn) t.active = g;
+    const was = t.active; if (!o.keepTurn) turnOf(g);
     const pool = o.pool || 'WUBRG'.split('').flatMap(c => Array(6).fill(c)).concat(['C', 'C']);
     if (!o.noMana) for (const m of pool) g.you.pool.push(m);
     const info = g.castable(ob, o.mode || 'hand');
-    if (!info) { g.you.pool.length = 0; t.active = was; return null; }
+    if (!info) { g.you.pool.length = 0; turnOf(was); return null; }
     if (o.x != null) info.x = o.x; if (o.kicked) info.kicks = 1;
     if (o.kickedWith) { info.kicks = o.kickedWith.length; info.kickedWith = o.kickedWith; }   // two kicker costs: which (read/keyword.js costs)
-    g.cast(ob, info); if (!o.keepPool) g.you.pool.length = 0; if (!o.hold) settle(); if (!o.keepTurn) t.active = was; return ob;
+    g.cast(ob, info); if (!o.keepPool) g.you.pool.length = 0; if (!o.hold) settle(); if (!o.keepTurn) turnOf(was); return ob;
   };
   H.activate = (s, k, o) => {
     o = o || {}; const { g, o: ob } = ref(s); if (!ob) return 'not on battlefield'; aimPilot(g, o.aim);
-    const was = t.active; if (!o.keepTurn) t.active = g;
-    if (o.loyalty) { const r = g.activateLoyalty(ob, ob.def.loyaltyAbilities[k || 0]); settle(); t.active = was; return r === false ? null : true; }
+    const was = t.active; if (!o.keepTurn) turnOf(g);
+    if (o.loyalty) { const r = g.activateLoyalty(ob, ob.def.loyaltyAbilities[k || 0]); settle(); turnOf(was); return r === false ? null : true; }
     for (const m of (o.pool || [])) g.you.pool.push(m);
     const rec = ob.def.activated[k || 0]; const info = g.activatable(ob, rec, o.x);
-    if (!info) { t.active = was; return null; }
+    if (!info) { turnOf(was); return null; }
     if (o.x != null) info.x = o.x;
-    g.activate(ob, rec, info); if (!o.keepPool) g.you.pool.length = 0; if (!o.hold) settle(); t.active = was; return true;
+    g.activate(ob, rec, info); if (!o.keepPool) g.you.pool.length = 0; if (!o.hold) settle(); turnOf(was); return true;
   };
   // a full real turn for one seat: untap, upkeep, draw, main1 (script), combat (script), main2, end, cleanup
   H.turn = (seat, script, others) => { H.scripts = Object.assign({ [seat]: Object.assign({}, script) }, others || {}); t.round++; t.seatTurn(G(seat)); settle(); H.scripts = {}; };
