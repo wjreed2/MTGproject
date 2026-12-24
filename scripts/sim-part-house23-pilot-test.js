@@ -458,5 +458,45 @@ row('Faerie Mastermind, Smothering Tithe', () => {
   }
 });
 
+console.log("Curse of Echoes: only the enchanted player's spells are copied, by each other player");
+row('Curse of Echoes', () => {
+  for (const who of ['op', 'op2']) {
+    const H = mk({ me: ['Curse of Echoes', 'Island x8'], op: ['Divination', 'Island x8'], op2: ['Divination', 'Island x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (const s of ['me', 'op', 'op2']) { const x = H.G(s); x.you.hand.slice().forEach(c => x.move(c, 'library')); }
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const cu = H.cast('me:Curse of Echoes'); const on = cu && cu.enchantsPlayer && cu.enchantsPlayer.name;
+    const h0 = g.you.hand.length; H.cast(who + ':Divination');
+    check(`curse on ${on}; ${who} casts: ${who === on ? 'I copy it' : 'nothing'}`, who === on ? g.you.hand.length - h0 === 2 : g.you.hand.length === h0, { on, drew: g.you.hand.length - h0 });
+  }
+});
+
+console.log('A blink skips a creature whose graveyard return has nothing to return');
+row('Teleportation Circle, Archaeomancer, Mulldrifter', () => {
+  for (const gy of [false, true]) {
+    const { log } = turn(['Teleportation Circle', 'Archaeomancer', 'Mulldrifter', 'Lightning Bolt', 'Island x8'], ['Island x8'], H => {
+      H.put('me:Teleportation Circle'); H.put('me:Archaeomancer'); H.put('me:Mulldrifter'); if (gy) H.put('me:Lightning Bolt', 'graveyard'); });
+    check(gy ? 'a Bolt in the graveyard: Archaeomancer' : 'empty graveyard: Mulldrifter', did(log, gy ? /exile Archaeomancer/ : /exile Mulldrifter/), log.filter(s => /exile|targeting/.test(s)));
+  }
+});
+
+console.log("Sakashima of a Thousand Faces copies a legend of ours: its own words switch the legend rule off");
+row('Sakashima of a Thousand Faces, Gyruda, Heartless Summoning', () => {
+  const H = mk({ me: ['Gyruda, Doom of Depths', 'Sakashima of a Thousand Faces', 'Heartless Summoning', 'Reanimate', 'Swamp x8'], op: ['Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  for (const s of ['me', 'op']) { const x = H.G(s); x.you.hand.slice().forEach(c => x.move(c, 'library')); x.you.command.slice().forEach(c => x.move(c, 'exile')); }
+  H.put('me:Gyruda, Doom of Depths'); H.put('me:Heartless Summoning'); H.put('me:Sakashima of a Thousand Faces', 'graveyard');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  H.cast('me:Reanimate');
+  const gy = g.bf.filter(o => nm(o) === 'Gyruda, Doom of Depths');
+  check('two Gyrudas on the battlefield (the copy survives Heartless Summoning and the legend rule)', gy.length === 2, g.bf.map(nm));
+});
+
+console.log("Notorious Throng: X is the damage dealt to opponents this turn");
+row('Notorious Throng', () => {
+  const H = mk({ me: ['Notorious Throng', 'Lightning Bolt', 'Island x8'], op: ['Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  for (const s of ['me', 'op']) { const x = H.G(s); x.you.hand.slice().forEach(c => x.move(c, 'library')); }
+  H.cast('me:Lightning Bolt', { aim: H.G('op') }); H.cast('me:Notorious Throng');
+  check('three Faerie Rogues after Lightning Bolt to an opponent', g.bf.filter(o => o.isToken).length === 3, g.bf.map(nm));
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

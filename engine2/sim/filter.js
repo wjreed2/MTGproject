@@ -188,6 +188,9 @@ function interpretText(text) {
     // T194: "creatures enchanted player controls" (Curse of Death's Hold, Overwhelming Splendor): controlled by the player the
     // source Aura enchants (Game obj.enchantsPlayer, 303.4); an Aura enchanting no player matches nothing
     eat(/\benchanted player controls\b/g, (g, o, src) => !!(src && src.enchantsPlayer) && (o.home || g) === src.enchantsPlayer);
+    // online decks 24 Dec (Curse of Echoes: "Whenever enchanted player casts an instant or sorcery spell"): a spell its caster is
+    // the player the source Aura enchants
+    eat(/\benchanted player casts\b/g, (g, o, src) => !!(src && src.enchantsPlayer) && (o.home || g) === src.enchantsPlayer);
     eat(/\battached to you\b/g, (g, o, src) => { const me = (src && src.home) || g; return !!o.enchantsPlayer && o.enchantsPlayer === me; });
     // T326: "Artifact creatures and Heroes you control" (Cid, Timeless Artificer): either one, a union (an artifact creature, or a
     // creature of that subtype); the plural's singular is a known subtype
@@ -2228,6 +2231,7 @@ function turnTally(g, r, ctx) {
   if (r.tally === 'playersLost') return all.filter(h => h.lostThisTurn() > 0).length;   // T110
   if (r.tally === 'piles') { const T = g.table || g, k = g.table ? g.table.turnId() : g.turnKey; return T.pileTurn && T.pileTurn.k === k ? T.pileTurn.ids.size : 0; }   // trip3 (The Celestial Toymaker: effects.js pileMark)
   if (r.tally === 'oppsNcDmg') return g.oppNcDamageThisTurn ? g.oppNcDamageThisTurn() : 0;   // T6 (Chandra's Incinerator)
+  if (r.tally === 'oppsDmg') return g.oppDamageThisTurn ? g.oppDamageThisTurn() : 0;   // (Notorious Throng)
   if (r.tally === 'oppsDrew') return opps.filter(h => (h.you.drawnThisTurn || 0) >= r.min).length;   // T6 (Smuggler's Share)
   if (r.tally === 'oppsLands') return opps.filter(h => h.turnLog('perm').filter(x => x.def.isLand).length >= r.min).length;   // T6
   let v = hs.reduce((a, h) => a + per(h), 0);

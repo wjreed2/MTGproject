@@ -179,6 +179,9 @@ function turnTally(s) {
   if (/^for each 1 life (?:you|they|that player) (?:lost|gained)$/.test(s)) return { what: 'evtDmg', t22: true };
   // T6: "the total amount of noncombat damage dealt to your opponents this turn" (Chandra's Incinerator; Game#damageOpp ncHurtN)
   if (/^(?:x is )?the total amount of noncombat damage dealt to your opponents this turn$/.test(s)) return { what: 'count', count: 'turn', tally: 'oppsNcDmg', whose: 'opps' };
+  // online decks 24 Dec (Notorious Throng: "where X is the damage dealt to your opponents this turn"): all of it, combat too
+  // (Game#oppDamageThisTurn, what bloodthirst X counts)
+  if (/^(?:x is )?(?:the (?:total )?(?:amount of )?)?damage dealt to your opponents this turn$/.test(s)) return { what: 'count', count: 'turn', tally: 'oppsDmg', whose: 'opps' };
   // T6: "for each opponent who drew two or more cards this turn", "… who had two or more lands enter the battlefield under their
   // control this turn" (Smuggler's Share): the opponents whose own tally this turn is that high (drawnThisTurn; turnLog 'perm')
   if ((m = /^for each opponent who drew (one|two|three|four|five|\d+) or more cards this turn$/.exec(s))) return { what: 'count', count: 'turn', tally: 'oppsDrew', min: num(m[1]), whose: 'opps' };

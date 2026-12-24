@@ -751,7 +751,9 @@ class Game {
     if (!this.hasKw(obj, kw)) return 0;
     let n = obj.def.keywords.has(kw) && !obj.neutered ? 1 : 0;
     // K3: myriad / mentor: the printed instances read/keyword.js counts ("Myriad, myriad": two); an unread wording none (a gap)
-    if (n && KW_COUNTED.has(kw)) { const r = RKW.kw(obj.def, kw); if (r) n = r.n || 0; else { n = 0; const u = obj.def.rdKw && obj.def.rdKw[kw]; this.skip(obj.def.name, kw + ' not read: ' + ((u && u.unread) || '')); } }
+    // (online decks 24 Dec: Auton Soldier entered as a copy of Gyruda "except it has myriad": the keyword the copy was given has no
+    // printed line, one instance, 707.9b)
+    if (n && KW_COUNTED.has(kw)) { const r = RKW.kw(obj.def, kw); if (r) n = r.n || 0; else { const u = obj.def.rdKw && obj.def.rdKw[kw]; if (obj.cloneOf && u && u.unread === '(no printed line)') n = 1; else { n = 0; this.skip(obj.def.name, kw + ' not read: ' + ((u && u.unread) || '')); } } }
     for (const ce of this.continuous()) {
       const e = ce.e;
       if (e.op !== 'grant_keyword' || String(e.keyword || '').toLowerCase() !== kw) continue;
@@ -2214,7 +2216,11 @@ class Game {
         : k.gy ? (k.gy === 'you' || !this.table ? this.you.graveyard : [].concat(...[this].concat(this.table.games.filter(h => h !== this && !h.eliminated)).map(h => h.you.graveyard)))   // T178: "any land card in a graveyard" (Echoing Deeps)
         : k.whose === 'opp' ? this.foreignBf() : k.whose === 'any' ? this.bf.concat(this.foreignBf()) : this.bf;
       const landsToo = (k.filter.types || []).includes('land');   // Copy Land: a land is what it copies (P25b)
-      const fit = o => o !== obj && nonOk(o) && (landsToo || !o.def.isLand) && !o.oppOwned && F.matches(o.home || this, Object.assign({}, k.filter, { controller: null, other: false }), o, obj) && (k.notLegendary || k.vehicleCrew || !o.def.isLegendary || (o.zone !== 'battlefield' && !this.bf.some(x => x !== obj && x.def.name === o.def.name)));   // (ea806f: a legendary CARD in a graveyard or exile meets no legend rule unless you control one of that name: The Fourteenth Doctor)
+      // (online decks 24 Dec: Sakashima of a Thousand Faces, "The 'legend rule' doesn't apply to permanents you control", copied
+      // nothing and died to Heartless Summoning as a 3/1): with the legend rule off for this player's permanents (its own words,
+      // or Mirror Box's), a legendary creature of ours is a copy that stays
+      const lrOff = [obj].concat(this.bf).some(x => { const r = x && (x === obj || (!x.neutered && !x.faceDown && x.zone === 'battlefield')) && RS.rdr(x === obj ? (obj.frontDef || obj.def) : x.def).noLegendRule; return !!r && (r.scope === 'permanents' || r.scope === 'creatures'); });
+      const fit = o => o !== obj && nonOk(o) && (landsToo || !o.def.isLand) && !o.oppOwned && F.matches(o.home || this, Object.assign({}, k.filter, { controller: null, other: false }), o, obj) && (k.notLegendary || k.vehicleCrew || lrOff || !o.def.isLegendary || (o.zone !== 'battlefield' && !this.bf.some(x => x !== obj && x.def.name === o.def.name)));   // (ea806f: a legendary CARD in a graveyard or exile meets no legend rule unless you control one of that name: The Fourteenth Doctor)
       // The rules' choice ("any creature on the battlefield": a land creature, a legendary one, a token — no target, so
       // hexproof does not matter): the person is offered them all; the AI keeps its own (it never copies a legendary
       // creature it would then lose to the legend rule, but takes an opponent's when nothing else is there).
@@ -2257,7 +2263,7 @@ class Game {
       // (cards.js keywordTriggerRecs) and its N time counters as it enters (702.63a), only when the copy lacks vanishing
       if (k.kwIfNot && !obj.def.keywords.has(k.kwIfNot.kw)) { const d0 = obj.def, w = k.kwIfNot, nd = Object.create(d0); nd.keywords = new Map([...d0.keywords, [w.kw, String(w.n)]]); nd.triggers = (d0.triggers || []).concat(keywordTriggerRecs(w.kw, w.n).map((r, i) => Object.assign({}, r, { idx: 'kwx' + i }))); nd.entersWith = Object.assign({}, d0.entersWith || {}, { time: ((d0.entersWith || {}).time || 0) + w.n }); obj.def = nd; }
       // "except it has Sakashima's other abilities": the copier's own abilities other than this replacement stay (707.9b)
-      if (k.keepOwn) { const me0 = obj.frontDef, d0 = obj.def, nd = Object.create(d0); for (const f of ['triggers', 'activated', 'statics']) nd[f] = (d0[f] || []).concat(me0[f] || []); nd.replacements = (d0.replacements || []).concat((me0.replacements || []).filter(r => r !== rec)); nd.keywords = new Map([...d0.keywords, ...me0.keywords]); obj.def = nd; }
+      if (k.keepOwn) { const me0 = obj.frontDef, d0 = obj.def, nd = Object.create(d0); nd.keptOwn = me0; for (const f of ['triggers', 'activated', 'statics']) nd[f] = (d0[f] || []).concat(me0[f] || []); nd.replacements = (d0.replacements || []).concat((me0.replacements || []).filter(r => r !== rec)); nd.keywords = new Map([...d0.keywords, ...me0.keywords]); obj.def = nd; }
       const kpt = k.ptOwn && obj.frontDef.basePower != null ? [obj.frontDef.basePower, obj.frontDef.baseToughness] : k.pt;   // ea806f (Hulking Metamorph): this creature's P/T as cast (its prototype's when prototyped)
       if (kpt) { const d0 = obj.def, key = '_pt' + kpt.join('/'); obj.def = d0[key] || (d0[key] = Object.assign(Object.create(d0), { basePower: kpt[0], baseToughness: kpt[1], hasPT: true, starPT: null })); }   // "except it's 7/7"
       // the quoted ability of "except it has "…"" when the card data holds it only inside this replacement (Phantasmal Image,
@@ -4037,7 +4043,7 @@ class Game {
       let seen = null;
       // "The 'legend rule' doesn't apply to permanents you control" (Mirror Box, Mirror Gallery's mine-only cousin).
       // P54k: rdr.noLegendRule = { all (every player's: Mirror Gallery), scope, sub }: what fits is exempt (704.5j).
-      const lrs = []; for (const s of (this.table ? this.table.games : [this])) if (!s.eliminated) for (const x of s.bf) { const r = !x.neutered && !x.faceDown && RS.rdr(x.def).noLegendRule; if (r && (r.all || s === this)) lrs.push(r); }
+      const lrs = []; for (const s of (this.table ? this.table.games : [this])) if (!s.eliminated) for (const x of s.bf) { const r = !x.neutered && !x.faceDown && (RS.rdr(x.def).noLegendRule || (x.def.keptOwn && RS.rdr(x.def.keptOwn).noLegendRule)); if (r && (r.all || s === this)) lrs.push(r); }   // (keptOwn: a copy that keeps its own other abilities, Sakashima)
       const lrFree = o => lrs.some(r => r.scope === 'permanents' || (r.scope === 'tokens' && o.isToken) || (r.scope === 'creatures' && this.isCreature(o)) || (r.scope === 'creature_tokens' && o.isToken && this.isCreature(o)) || (r.scope === 'sub' && F.hasSub(this, o, r.sub)));
       if (ROLES.anyMade() && ROLES.sba(this)) changed = true;
       if (BLANK.sync(this)) changed = true; if (LAY.settle(this)) changed = true;                         // "loses all abilities and is a 1/1 Frog" Auras and what they are on, kept in step      // 704.5y: only the newest Role a player controls stays on a permanent

@@ -2697,7 +2697,11 @@ function makePilot(options) {
         if (!picks.length && !info.optional) picks = cands.slice(0, 1);
       } else {
         // a blink also sets off your own "whenever a creature is exiled" (Soulherder's counter)
-        const fed = o => (info.op === 'exile' ? g.bf.reduce((n, s) => n + s.def.triggers.filter(r => r.a.trigger.event === 'exiled' && (!r.a.trigger.subject || wholeExileEvent(r.a.trigger.subject) || F.matches(g, r.a.trigger.subject, o, s, o))).length, 0) : 0);
+        // (online decks 24 Dec: Hero of Bretagard's "… or a spell or ability you control exiles one or more permanents from the
+        // battlefield" was tested as a filter and logged as a gap on every blink pick): the exiled trigger's own reading decides
+        const TEXL = require('./read/trigger_exiled');
+        const hears = (r, s, o) => { const rd = TEXL.read(r, s.def); if (!rd || rd.unread || rd.dup) return false; try { return !!TEXL.fits(g, rd, { obj: o, from: 'battlefield', by: g, controller: 'you', event: 'exiled' }, s, F); } catch (_) { return false; } };
+        const fed = o => (info.op === 'exile' ? g.bf.reduce((n, s) => n + s.def.triggers.filter(r => r.a.trigger.event === 'exiled' && !r.keyword && hears(r, s, o)).length, 0) : 0);
         // (T326: returned tapped and attacking (The Neutrinos): a creature not attacking yet adds its power to the attack)
         const joins = o => (info.attackBack && g.isCreature(o) && !o.attacking && !o.tapped && o !== info.src ? Math.max(0, g.chars(o).power) : 0);
         // (T326 The Master, Formed Anew: exiled with the counter its own "enter as a copy of a creature card in exile with a <kind> counter"
@@ -5091,9 +5095,5 @@ function drawsOwn(effs) {
   return walk(effs);
 }
 
-// house B4 (Ranar the Ever-Watchful): a trigger subject the data kept as the whole event sentence ("one or more cards are put into
-// exile from your hand or a spell or ability you control exiles one or more permanents from the battlefield") is no description of
-// one permanent: the weighing of a blink counts it as fed and never asks the filter (which recorded a gap for words it cannot read)
-function wholeExileEvent(subject) { return !subject.types && !subject.sub && /\b(?:(?:is|are) put into exile|exiles one or more)\b/i.test(String(subject.text || '')); }
 
 module.exports = { makePilot, PARAM_DEFAULTS, PARAM_CANDIDATES, pitchCast, handCast };

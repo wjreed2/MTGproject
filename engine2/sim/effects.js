@@ -26216,7 +26216,16 @@ function estimate(g, list, ctx) {
           const opps = g.livingOpps().length, pay = g.bf.filter(o => o.zone === 'battlefield' && (o.def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'draw' && !r.a.trigger.once_each_turn && (r.a.trigger.controller_scope === 'opponent' || (r.a.trigger.subject && r.a.trigger.subject.controller === 'opp')))).length;
           v += opps * (Math.min(2, pay) - 1.5);
         } } break;
-      case 'search_library': case 'reanimate': case 'return_from_gy': v += 3; break;
+      case 'search_library': case 'reanimate': case 'return_from_gy': {
+        // online decks 24 Dec (Brago blinking Archaeomancer with no instant or sorcery card in its graveyard): a targeted return
+        // from a graveyard is worth nothing with no card there it could take
+        const f = e.op !== 'search_library' && e.target && e.target.n_targets && (e.zone_from || 'graveyard') === 'graveyard' ? e.target.object : null;
+        if (f && g.you && g.you.graveyard) {
+          const mine = e.target.who === 'you' || f.controller === 'you', pool = mine || !g.table ? g.you.graveyard : g.table.games.filter(h => !h.eliminated).flatMap(h => h.you.graveyard);
+          let any = true; try { any = pool.some(o => F.matches(g, Object.assign({}, f, { zone: null, controller: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
+          if (!any) break;
+        }
+        v += 3; break; }
       case 'damage': { const f = e.target && e.target.object; const w = e.target && e.target.who;
         if (f && f.all && f.controller !== 'opp' && (f.types || []).includes('creature')) v -= 50;      // sweeper: wrecks your own board
         else if (w === 'each_opponent' || w === 'target_opponent' || w === 'target_player' || !f || /player|any target/i.test((f.text || '') + (e.text || '')) || !(f.types || []).length) v += 1.5; break; }
