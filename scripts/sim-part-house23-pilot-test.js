@@ -964,5 +964,13 @@ row('Coin of Mastery', () => {
   check('two +1/+1 counters from the Sol Ring mana, no gap', !!hg && c === 2 && H.skips().filter(s => /Coin of Mastery/.test(s)).length === 0, [!!hg, c, hg && JSON.stringify(hg.spentKinds), H.skips()]);
 });
 
+console.log("Kefka, Dancing Mad: every opponent's graveyard empty, nothing cast, no one loses life, and no gap (house6)");
+row('Kefka, Dancing Mad', () => {
+  const H = pod({ me: ['Kefka, Dancing Mad', 'Mountain x8'] }); const g = H.G('me'), o = H.G('op');
+  H.put('me:Kefka, Dancing Mad'); const l0 = o.you.life;
+  H.turn('me', {});
+  check('no life lost, no gap', o.you.life === l0 && H.skips().filter(s => /Kefka/.test(s)).length === 0, [l0 - o.you.life, H.skips()]);
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

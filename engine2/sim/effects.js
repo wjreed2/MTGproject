@@ -21775,6 +21775,7 @@ function castNow(g, e, ctx, rd, ff) {
       return castFreeNow(g, seen.filter(o => !o.def.isLand && (rd.mvCap === 'evt_mv' || F.matches(g, ff, o, ctx.src)) && (pw == null || o.def.mv <= pw) && (cap == null || (rd.mvEq ? (o.def.mv || 0) === cap : o.def.mv <= cap))), max) > 0;   // (T174 mvEq: the same mana value)
     }
     case 'last': {
+      ctx.castWay = [];   // (house6 Kefka, Dancing Mad: none cast this way when it stops before casting)
       let cands = (ctx.last || []).filter(o => o && (o.zone === 'exile' || o.zone === 'library'));
       // (T326, Rashmi and Ragavan: "… and create a Treasure token. Then you may cast the exiled card": a step between made something
       // else "last"; the card is what this ability exiled)
