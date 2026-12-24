@@ -998,7 +998,10 @@ class Table {
   capAttackers(g, attackers) {
     const caps = (this.locked(g, 'attack_cap') || []).concat(this.locked(g, 'one_attacker') || []).map(x => x.l.kind === 'one_attacker' ? { s: x.s, o: x.o, l: { n: 1, all: true } } : x);
     if (!caps.length || !attackers.length) return attackers;
-    let out = attackers.slice().sort((a, b) => g.chars(b).power - g.chars(a).power);
+    // house playtest A73 (508.1d): under a cap the declaration obeys as many "attacks if able" requirements as it can, so a creature
+    // that must attack (Toski, Juggernaut, a goaded one: Game#forceGoaded) is the last to stay home, whatever the pilot chose
+    const forced = g._forcedAtk || new Set();
+    let out = attackers.slice().sort((a, b) => (forced.has(b) ? 1 : 0) - (forced.has(a) ? 1 : 0) || g.chars(b).power - g.chars(a).power);
     const plan = () => new Map(out.map(o => [o, g.attackPlan && g.attackPlan.get(o)]));
     for (let guard = 0; guard < 40 && this.attackCapWhy(g, plan()); guard++) {
       // T179: too many at a capped planeswalker: the extra one attacks its controller instead

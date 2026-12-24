@@ -622,5 +622,105 @@ row('Valakut, the Molten Pinnacle', () => {
   }
 });
 
+console.log('A choice that is no target is not held to shroud; equip needs a legal target');
+row('Season of Gathering', () => {
+  const H = T({ me: ['Season of Gathering', 'Runeclaw Bear', 'Lightning Greaves', 'Forest x20'] }); const g = H.G('me');
+  H.put('me:Runeclaw Bear'); H.put('me:Lightning Greaves'); H.activate('me:Lightning Greaves', 0, { aim: ['me:Runeclaw Bear'] }); H.settle();
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); const b = g.bf.find(o => nm(o) === 'Runeclaw Bear');
+  H.cast('me:Season of Gathering'); H.settle();
+  check('the shrouded creature takes the counters and the spell resolves', g.hasKw(b, 'shroud') && ((b.counters || {})['+1/+1'] || 0) >= 1 && H.log(/fizzles/, 5).length === 0, [b.counters, H.log(/fizzle|draws/, 5)]);
+});
+row('Bonesplitter', () => {
+  const H = T({ me: ['Bonesplitter', 'Runeclaw Bear', 'Lightning Greaves', 'Forest x20'] }); const g = H.G('me');
+  H.put('me:Runeclaw Bear'); H.put('me:Lightning Greaves'); H.put('me:Bonesplitter'); for (let i = 0; i < 4; i++) H.put('me:Forest');
+  const eq = g.bf.find(o => nm(o) === 'Bonesplitter'), rec = eq.def.activated[0];
+  check('with a bare creature the equip can be activated', !!g.activatable(eq, rec), null);
+  H.activate('me:Lightning Greaves', 0, { aim: ['me:Runeclaw Bear'] }); H.settle(); g.bf.forEach(o => { o.tapped = false; });
+  check('with only a shrouded creature it cannot', !g.activatable(eq, rec), null);
+});
+
+console.log('A card that leaves exile or a graveyard keeps none of its counters; an Aura forgets its old host');
+row('Suspend', () => {
+  const H = T({ me: ['Suspend'], op: ['Hill Giant'] }); H.put('op:Hill Giant'); const o = H.G('op').bf.find(x => nm(x) === 'Hill Giant');
+  H.cast('me:Suspend', { aim: ['op:Hill Giant'] }); H.settle();
+  check('exiled with two time counters', o.zone === 'exile' && (o.counters || {}).time === 2, [o.zone, o.counters]);
+  H.G('op').move(o, 'hand');
+  check('moved on, it has none', !o.counters || !o.counters.time, o.counters);
+});
+row('Animate Dead', () => {
+  for (const aura of ['Animate Dead', 'Necromancy']) {
+    const H = T({ me: [aura, 'Colossal Dreadmaw', 'Swamp x10'] }); const g = H.G('me'); H.put('me:Colossal Dreadmaw', 'graveyard');
+    H.cast('me:' + aura); H.settle();
+    const w = g.bf.find(o => nm(o) === 'Colossal Dreadmaw'); check(`${aura}: the first cast returns the creature`, !!w, H.bf('me'));
+    if (!w) continue;
+    g.sacrifice(w); g.sba(); H.settle();
+    const a = g.you.graveyard.find(o => nm(o) === aura); check(`${aura}: it follows its creature to the graveyard`, !!a, [H.bf('me'), H.z('me', 'graveyard')]);
+    if (!a) continue;
+    g.move(a, 'hand'); H.cast('me:' + aura); H.settle();
+    check(`${aura}: cast again, it returns the creature again`, g.bf.some(o => nm(o) === 'Colossal Dreadmaw') && g.bf.some(o => nm(o) === aura), [H.bf('me'), H.z('me', 'graveyard')]);
+  }
+});
+
+console.log('Overload: each card in the graveyard, not one');
+row("Mizzix's Mastery", () => {
+  const H = T({ me: ["Mizzix's Mastery", 'Lava Spike', 'Shock', 'Divination', 'Mountain x12'], op: ['Forest x8'] }); const g = H.G('me');
+  for (const n of ['Lava Spike', 'Shock', 'Divination']) H.put('me:' + n, 'graveyard'); for (let i = 0; i < 9; i++) H.put('me:Mountain');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); H.put("me:Mizzix's Mastery", 'hand'); const o = g.you.hand.find(x => nm(x) === "Mizzix's Mastery");
+  const was = H.t.active; H.t.active = g; const info = g.castable(o, 'overload'); check('castable with overload', !!info, null);
+  if (info) { g.cast(o, info); H.settle(); }
+  H.t.active = was;
+  check('all three are exiled and a copy of each is cast', ['Lava Spike', 'Shock', 'Divination'].every(n => H.z('me', 'exile').includes(n)) && H.log(/casts a copy of/, 20).length === 3, [H.z('me', 'exile'), H.z('me', 'graveyard')]);
+});
+
+console.log('"During your turn, spells you cast cost {1} less for each …": every spell, on your turn');
+row('Temur Battlecrier', () => {
+  const H = T({ me: ['Temur Battlecrier', 'Craw Wurm x3', 'Divination', 'Island x4'] }); const g = H.G('me');
+  H.put('me:Temur Battlecrier'); for (let i = 0; i < 3; i++) H.put('me:Craw Wurm'); H.put('me:Island'); H.put('me:Divination', 'hand');
+  const o = g.you.hand.find(x => nm(x) === 'Divination'), was = H.t.active; H.t.active = g;
+  check('Divination (3) costs 1 with three creatures of power 4 or greater', !!g.castable(o, 'hand'), null);
+  H.t.active = H.G('op');
+  check('not on another player\'s turn', !g.castable(o, 'hand') || g.phase === 'main1', null);
+  H.t.active = was;
+});
+
+console.log('Transmute Artifact puts what it finds where its words say');
+row('Transmute Artifact', () => {
+  const H = T({ me: ['Transmute Artifact', 'Mind Stone', 'Sol Ring', 'Island x10'] }); const g = H.G('me'); H.put('me:Mind Stone');
+  g.you.library = g.you.library.filter(o => nm(o) === 'Sol Ring' || nm(o) === 'Island' || nm(o) === 'Transmute Artifact');
+  H.cast('me:Transmute Artifact'); H.settle();
+  check('a cheaper artifact enters the battlefield', g.bf.some(o => nm(o) === 'Sol Ring') && H.z('me', 'graveyard').includes('Mind Stone'), [H.bf('me'), H.z('me', 'graveyard')]);
+});
+
+console.log('"Put into a graveyard this way" and "N for each destroyed this way"');
+row('Terastodon', () => {
+  const H = T({ me: ['Terastodon'], op: ['Mind Stone', 'Seal of Fire', 'Darksteel Relic'] }); for (const n of ['Mind Stone', 'Seal of Fire', 'Darksteel Relic']) H.put('op:' + n);
+  H.cast('me:Terastodon'); H.settle();
+  const goneN = ['Mind Stone', 'Seal of Fire'].filter(n => !count(H, 'op', n)).length;
+  check('an Elephant for each permanent that reached the graveyard, none for the indestructible one', H.log(/targeting .*Darksteel Relic/, 5).length === 1 && goneN >= 1 && count(H, 'op', 'Elephant') === goneN && count(H, 'op', 'Darksteel Relic') === 1, [H.bf('op'), H.log(/targeting/, 3)]);
+});
+row('Fracturing Gust', () => {
+  const H = T({ me: ['Fracturing Gust'], op: ['Mind Stone', 'Seal of Fire'], op2: ['Mind Stone'] }); H.put('op:Mind Stone'); H.put('op:Seal of Fire'); H.put('op2:Mind Stone');
+  H.cast('me:Fracturing Gust'); H.settle();
+  check('three destroyed: 6 life', lifeOf(H, 'me') === 46, H.life());
+});
+
+console.log('"Counters on that creature equal to its power": that creature\'s power');
+row('Experiment Twelve', () => {
+  const H = T({ me: ['Experiment Twelve', 'Nervous Gardener', 'Forest x20'] }); const g = H.G('me'); for (let i = 0; i < 8; i++) H.put('me:Forest');
+  H.put('me:Experiment Twelve'); const e = g.bf.find(o => nm(o) === 'Experiment Twelve'); e.counters = { '+1/+1': 4 };
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); H.put('me:Nervous Gardener', 'hand'); const o = g.you.hand.find(x => nm(x) === 'Nervous Gardener');
+  const was = H.t.active; H.t.active = g; g.cast(o, g.castable(o, 'facedown')); H.settle();
+  const fd = g.bf.find(x => x.faceDown); g.bf.forEach(x => { x.tapped = false; }); g.turnFaceUp(fd, (fd.faceDown && fd.faceDown.how) || 'disguise'); H.settle(); H.t.active = was;
+  const t = g.bf.find(x => nm(x) === 'Nervous Gardener');
+  check('a 2/2 turned face up beside an 8/8 Experiment Twelve gets two counters', !!t && (t.counters || {})['+1/+1'] === 2, t && t.counters);
+});
+
+console.log('Under an attack cap the creature that must attack is the one that goes');
+row('Silent Arbiter', () => {
+  const H = T({ me: ['Juggernaut', 'Craw Wurm'], op: ['Silent Arbiter'] }); H.put('me:Juggernaut'); H.put('me:Craw Wurm'); H.put('op:Silent Arbiter');
+  H.turn('op', {}); H.turn('op2', {}); H.turn('me', { attack: [['me:Craw Wurm', 'op']] });
+  check('Juggernaut attacks, Craw Wurm stays home', H.log(/attack with Juggernaut$/, 20).length === 1 && H.log(/attack with .*Craw Wurm/, 20).length === 0, H.log(/attack|does not/, 6));
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -695,7 +695,8 @@ function readWords(s, e, a, kind, def) {
   // it onto the battlefield tapped. Then each player who searched their library this way shuffles.": per land each player
   // sacrificed (ctx.sacrificedBy), that player's search (effects.js runList sac_ctl_search)
   if (/^for each land sacrificed this way, its controller may search their library for a basic land card and put it onto the battlefield tapped\. then each player who searched their library this way shuffles$/.test(s) && sub.length === 1 && sub0.op === 'search_library') return { form: 'sac_ctl_search', kind: 'land' };
-  if (/^for each (?:creature|permanent) (?:exiled|destroyed|put into a graveyard|that died) this way, its controller creates\b/.test(s) && sub0 && sub0.op === 'create_token') return { form: 'removed_ctl_token' };
+  // (house playtest A68, Terastodon: "put into a graveyard this way" is only what got there, not an indestructible target: rd.died)
+  if (/^for each (?:creature|permanent) (?:exiled|destroyed|put into a graveyard|that died) this way, its controller creates\b/.test(s) && sub0 && sub0.op === 'create_token') return /(?:put into a graveyard|that died) this way/.test(s) ? { form: 'removed_ctl_token', died: true } : { form: 'removed_ctl_token' };
   // T326 (From the Ashes): "For each land destroyed this way, its controller may search their library for a basic land card and put it
   // onto the battlefield. Then each player who searched their library this way shuffles": one search per land, by the player who
   // controlled it (ctx.removedAll), each its own "may" (effects.js runList; the search shuffles that library)

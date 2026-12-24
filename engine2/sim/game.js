@@ -1823,6 +1823,10 @@ class Game {
     }
     if (from === 'stack' && to !== 'battlefield' && obj.counters && obj.counters.charge && (obj.def.activated || []).some(r => r && r.a && /\bonly if (?:~|[a-z0-9' ,-]+?) is on the stack\b/i.test(String(r.a.text || '')))) obj.counters = null;   // e3e415 (Lightning Storm): a spell's counters leave with it (122.2)
     if ((to === 'hand' || to === 'library') && obj.counters && RS.rdr(obj.def).keepCounters) obj.counters = null;   // T326 Skullbriar: not to a hand or a library (from any zone)
+    // house playtest A64 (400.7): a card that leaves exile, a graveyard, a hand, a library or the command zone is a new object: the
+    // counters it had there do not come along (Suspend's time counters on a commander moved to the command zone and recast; a croak
+    // counter on a card cast from exile). Skullbriar's own rule above is the one exception.
+    if (from !== to && (from === 'exile' || from === 'graveyard' || from === 'hand' || from === 'library' || from === 'command') && obj.counters && !(RS.rdr(obj.def).keepCounters && to !== 'hand' && to !== 'library')) obj.counters = null;
     // A face-down permanent (or spell) is revealed as it goes anywhere else; what saw it leave saw a 2/2 with no abilities.
     let fdLeft = null;
     if (obj.gainDefBase && from === 'battlefield' && to !== 'battlefield') { obj.def = obj.gainDefBase; obj.gainDefBase = null; }   // c5c34c (Dreams of the Dead: a gained keyword's def, effects.js grant_ability 'kw_def')
@@ -1957,6 +1961,7 @@ class Game {
     obj.chosenColor = obj.chosenType = obj.chosenName = obj.chosenNumber = obj.chosenCardType = obj.chosenLandType = obj.chosenLandTypes = obj.chosenNames = obj.chosenParity = obj.chosenKws = obj.chosenColors = obj.chosenPerm = null;
     if (obj.castType) { const dm = (obj.moves || 0) - obj.castType.moves; if (dm >= 1 && dm <= 2) obj.chosenType = obj.castType.ty; obj.castType = null; }   // (e3 Caller of the Hunt: the type chosen as it was cast: onto the stack and from it, no other move)
     if (obj.pregameColor) obj.chosenColor = obj.pregameColor;   // T326 (Clara Oswald): chosen before the game began, for the whole game (Game#openingHandActions)
+    obj.lastHost = null; obj.lastHostKey = null;   // house playtest A70 (400.7): what it was attached to the last time it was on the battlefield is not this object's (Animate Dead cast a second time went to the graveyard before its trigger, 704.5m's 'its host left')
     obj.secret = null;   // T344: which of its choices are still secret (choose.js secret; read/activated.js reveal_choice shows one)
     // (house playtest A58: one closure, run again below once this permanent has become a copy: the copy makes the choices the
     // original's "as this enters, choose …" asks for, 614.12 / 707.9 — Sculpting Steel as Herald's Horn, Clone as Metallic Mimic)
@@ -6800,6 +6805,7 @@ class Game {
     const able = o => this.isCreature(o) && !o.tapped
       && (!o.sick || this.hasKw(o, 'haste')) && (!this.hasKw(o, 'defender') || this.defenderMayAttack(o)) && !o.pacified && !this.hasKw(o, 'cant_attack') && !this.cardAttackWhy(o) && !(this.table && this.cantAttackWhy(o));   // P54h: a lock on every player beats the requirement (101.2)
     const goaded = this.bf.filter(o => (this.mustAttackNow(o) || must(o) || nextCombat(o)) && able(o));
+    this._forcedAtk = new Set(goaded);   // house playtest A73: Table#capAttackers keeps these first under an attack cap (508.1d)
     // 508.1d: "Each opponent must attack with at least one creature each combat if able" (Seeker of Slaanesh, rd.mustOne): with
     // nothing declared or required, one creature that can attack does; which one is this player's choice.
     if (!attackers.length && !goaded.length) {
@@ -10865,7 +10871,8 @@ class Game {
     if (rd.equip && (a.effects || []).some(e => e.op === 'attach')) {
       const q = RKW.equipQualOf(obj.def, a.text);
       if (!q) return null;
-      if (!this.bf.some(o => o !== obj && o !== obj.attachedTo && RKW.equipHost(this, q, o))) return null;
+      // (house playtest A62: equip targets, 702.6a: a creature with shroud is no host; it was activated and paid for with nothing to equip)
+      if (!this.bf.some(o => o !== obj && o !== obj.attachedTo && RKW.equipHost(this, q, o) && effects.legalTarget(this, o, { src: obj }))) return null;
     }
     // "Counter target noncreature spell" / "…target red instant or sorcery spell": no such spell on the stack, no activation.
     { const cs = (a.effects || []).find(e => e.op === 'counter_spell' && e.rd && e.rd.form === 'target' && e.rd.spells && !e.rd.abilities);   // (read/counter_spell.js: a counter of spells only needs a spell to aim at)

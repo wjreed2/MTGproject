@@ -720,8 +720,10 @@ function walkAbility(a, def) {
     for (const nx2 of list.slice(list.indexOf(e) + 1)) {
       const t = lc(nx2.text || (nx2.n && nx2.n.kind === 'variable' && nx2.op === 'damage' ? nx2.n.formula : '')), m = /\b(?:for each|the number of) (nontoken )?([a-z]+?)s? (you controlled |they controlled )?(?:that (?:were|was) )?(?:destroyed|put into a graveyard) this way\b/.exec(t);
       if (!m || !nx2.n || nx2.op === 'destroy' || nx2.op === 'repeat_for_each') continue;
-      if (m[3] === 'they controlled ') { nx2.n = { kind: 'destroyed_way', perPlayer: true, noun: m[2] }; continue; }   // Deadly Tempest: each player's own (c5 Builder's Bane: the damage's formula, the data giving it no words)
-      nx2.n = { kind: 'destroyed_way', yours: !!m[3], nontoken: !!m[1], noun: m[2] };
+      // house playtest A69 (Fracturing Gust: "You gain 2 life for each permanent destroyed this way"): N for each, not one
+      const WN = { two: 2, three: 3, four: 4, five: 5, six: 6 }, mm = /\b(\d+|two|three|four|five|six) (?:life|damage|cards?|[a-z+\/0-9-]+ counters?) (?:on [a-z~ ]+? )?for each\b/.exec(t), mult = mm ? (WN[mm[1]] || +mm[1]) : 1;
+      if (m[3] === 'they controlled ') { nx2.n = Object.assign({ kind: 'destroyed_way', perPlayer: true, noun: m[2] }, mult > 1 ? { mult } : {}); continue; }   // Deadly Tempest: each player's own (c5 Builder's Bane: the damage's formula, the data giving it no words)
+      nx2.n = Object.assign({ kind: 'destroyed_way', yours: !!m[3], nontoken: !!m[1], noun: m[2] }, mult > 1 ? { mult } : {});
     }
     // "Each player chooses …": the choose before a 'rest' destroy is that destroy's (it chooses what is kept)
     const pv = list[list.indexOf(e) - 1];

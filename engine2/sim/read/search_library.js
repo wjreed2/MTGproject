@@ -528,6 +528,12 @@ function read(e, a, def, done) {
   const unbr = t => (t == null ? t : String(t).replace(/[[\]]/g, ''));
   let own = strip(clean(unbr(e.text), def));
   let at = clean(unbr(a && a.text), def);
+  // house playtest A67 (Transmute Artifact): "search your library for an artifact card. If that card's mana value is less than or equal
+  // to the sacrificed artifact's mana value, put it onto the battlefield. If it's greater, you may pay {X}, where X is the difference.
+  // If you do, put it onto the battlefield. If you don't, put it into its owner's graveyard. Then shuffle.": the found card's place
+  // depends on the artifact the step before sacrificed (effects.js search 'transmute'; it found the card and put it nowhere)
+  if (/\bsearch your library for an artifact card\. if that card'?s mana value is less than or equal to the sacrificed artifact'?s mana value, put it onto the battlefield\. if it'?s greater, you may pay \{x\}, where x is the difference\. if you do, put it onto the battlefield\. if you don'?t, put it into its owner'?s graveyard\. then shuffle\.?$/.test(lc(at || '')) && /^search your library for an artifact card\b/.test(lc(own || '')))
+    return { form: 'transmute', type: 'artifact' };
   if (/^search that player'?s library for a card with the same name as that permanent\b/.test(lc(own || '')) && lc(at || '').includes("for each tapped nonland permanent target opponent controls, search that player's library for a card with the same name as that permanent. put those cards onto the battlefield under your control, then that player shuffles")) { e.rd = { key: 'by:tapped_namesakes', form: 'by', by: 'repeat_for_each' }; return e.rd; }   // e3 (Dichotomancy, read/repeat_for_each.js tapped_namesakes)
   // c5c34c (Invasive Surgery): "search the graveyard, hand, and library of that spell's controller for any number of cards with the same
   // name as that spell, exile those cards, then that player shuffles": Counterbore's search, in other words (the searcher exiles every one)

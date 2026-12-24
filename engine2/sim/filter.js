@@ -2265,8 +2265,9 @@ function quantity0(g, n, ctx, dflt) {
     const L = (ctx && ctx.died) || [];
     // (c5 Builder's Bane: a damage to each player, that player's as ctx.tpNow names them, effects.js dmgAmount0)
     const forG = ctx && (ctx.diedFor || (ctx.tpNow ? (ctx.tpNow.self ? g : ctx.tpNow.opp && ctx.tpNow.opp.game) : null));
-    if (n.perPlayer) return forG ? L.filter(o => ctx.diedCtl && ctx.diedCtl.get(o) === forG).length : null;
-    return L.filter(o => (!n.nontoken || !o.isToken) && (n.noun === 'permanent' || n.noun === 'creature' ? (n.noun === 'permanent' || o.def.isCreature || (o.def.types && o.def.types.has('creature'))) : true) && (!n.yours || (ctx.diedCtl && ctx.diedCtl.get(o)) === g)).length;
+    const K = n.mult || 1;   // (house playtest A69: "2 life for each …", read/destroy.js mult)
+    if (n.perPlayer) return forG ? K * L.filter(o => ctx.diedCtl && ctx.diedCtl.get(o) === forG).length : null;
+    return K * L.filter(o => (!n.nontoken || !o.isToken) && (n.noun === 'permanent' || n.noun === 'creature' ? (n.noun === 'permanent' || o.def.isCreature || (o.def.types && o.def.types.has('creature'))) : true) && (!n.yours || (ctx.diedCtl && ctx.diedCtl.get(o)) === g)).length;
   }
   if (!n) return dflt === undefined ? 1 : dflt;
   // trip3 (Civic Saber, Blessing of the Nephilim): "for each of its colors": the colours of the creature it is attached to (the pumped one)

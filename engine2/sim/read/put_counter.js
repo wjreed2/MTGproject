@@ -317,6 +317,10 @@ function read(e, a, def, where, ptext, prev) {
   const who = (e.target && e.target.who) || null;
   if (e.n && /^the number of colors it is$/i.test(String((e.n.of && e.n.of.text) || e.n.formula || '').trim())) rd.perObj = true;   // T326: each target's own (Jared Carthalion)
   // c5c34c (Canopy Gargantuan): "on each other creature you control equal to that creature's toughness": each one's own
+  // house playtest A72 (Experiment Twelve: "Whenever this creature or another creature you control is turned face up, put +1/+1 counters
+  // on that creature equal to its power"): "its" is that creature, the one the counters go on, not the card with the ability
+  { const ob0 = e.target && e.target.object, pm = e.n && !(e.target && e.target.n_targets) && ob0 && /^that creature$/i.test(String(ob0.text || '').trim()) && /^(?:equal to )?its (power|toughness)$/i.exec(String(e.n.formula || '').trim());
+    if (pm) { rd.perObj = true; rd.nPer = { kind: 'variable', formula: "that creature's " + pm[1].toLowerCase() }; } }
   if (e.n && e.target && e.target.object && e.target.object.all && /^that creature'?s (?:power|toughness)$/i.test(String((e.n.of && e.n.of.text) || e.n.formula || '').trim())) rd.perObj = true;
   let obj = (e.target && e.target.object) || null;
   // T326: "Choose target creature, then choose another target creature for each time this spell was kicked" (Strength of the

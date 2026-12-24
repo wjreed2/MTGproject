@@ -1096,7 +1096,11 @@ function readReduction(e, a, def) {
   // and its words name the card types: those types (either), the words after them the rest of the scope
   { const tm = filter && filter.text && (filter.types || []).join() === 'spell' && /^(instant|sorcery|creature|artifact|enchantment|planeswalker) (?:and|or|and\/or) (instant|sorcery|creature|artifact|enchantment|planeswalker) (spells?\b.*)$/i.exec(String(filter.text).trim());
     if (tm) filter = Object.assign({}, filter, { types: [lc(tm[1]), lc(tm[2])], text: tm[3] }); }
-  if (!filter) { const sc = scopeFromText(text || at); if (sc) filter = sc.filter; }
+  // house playtest A66 (Temur Battlecrier: "During your turn, spells you cast cost {1} less …"): the opening words the data holds as
+  // the effect's condition are that condition, not a kind of spell (they were read as the subtype "during")
+  if (!filter) { let tx = String(text || at || ''); const ct = e.condition && typeof e.condition.text === 'string' ? e.condition.text.trim().replace(/[.,]$/, '') : '';
+    if (ct && lc(tx).startsWith(lc(ct) + ', ')) { tx = tx.slice(ct.length + 2); tx = tx.charAt(0).toLowerCase() + tx.slice(1); }
+    const sc = scopeFromText(tx); if (sc) filter = sc.filter; }
   if (!filter && a.kind === 'static' && /^spells you cast cost \{w\}\{u\}\{b\}\{r\}\{g\} less to cast\.?$/i.test(trim(at || text))) filter = {};   // trip3 (Aang, Master of Elements): every spell of yours; the cut is the coloured symbols (cutSymbols; a pip the spell lacks takes nothing, 601.2f)
   // c5 (Memory Crystal): "Buyback costs cost {2} less.": every player's buyback (Game#castable buybackCut; never below its coloured part)
   if (a.kind === 'static' && /^buyback costs cost \{(\d+)\} less\.?$/i.test(trim(at || text))) return { scope: 'buyback_cut', n: +/\{(\d+)\}/.exec(at || text)[1] };
