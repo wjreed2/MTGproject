@@ -24665,7 +24665,15 @@ function runList0(g, list, ctx) {
       ctx.prevDid = true; any = true; continue;
     }
     // Clash: read by read/reveal.js (form 'clash', its other sentences claimed: rdBy); OPS.reveal runs Game#clash once.
-    if (e.op === 'branch' && /\bat the beginning of your next main phase, you may add\b/i.test(e.text || '') && !ctx.announcing) { if (F.condition(g, e.condition, ctx)) skip(g, ctx, 'mana added at the beginning of your next main phase'); ctx.prevDid = false; continue; }   // Scattering Stroke: no delayed mana
+    if (e.op === 'branch' && /\bat the beginning of your next main phase, you may add\b/i.test(e.text || '') && !ctx.announcing) { if (F.condition(g, e.condition, ctx)) {   // Scattering Stroke (house replay 24 Dec): won, the mana comes at the next main phase (Mana Drain's way: g.atMain)
+        let made = false;
+        for (const x of e.sub || []) { if (!x || x.op !== 'add_mana') continue;
+          const n = F.quantity(g, x.n, ctx, null), units = n != null && Number.isFinite(n) ? g.manaUnits(ctx.src, x, Math.min(Math.max(0, n), 500), ctx.abilityText) : null;
+          if (!units) { skip(g, ctx, 'mana added at the beginning of your next main phase'); continue; }
+          (g.atMain = g.atMain || []).push({ key: g.turnKey, f: g.delayed(() => { for (const u of units) g.you.pool.push(u); g.dirty(); g.note(`    ${cardName(ctx)}: add ${units.map(u => '{' + u + '}').join('')}`); }, ctx.src || null, 'At the beginning of your next main phase') });
+          g.note(`    at the beginning of your next main phase: ${units.length} mana`); made = true; }
+        ctx.prevDid = made; continue;
+      } ctx.prevDid = false; continue; }
     // "At the beginning of the next end step, return that card to the battlefield under its owner's control. If it entered
     // under your control, …" (Phelia): the return and everything after it is one delayed trigger, run then with this ctx.
     if (!ctx.announcing && e.op === 'reanimate' && rdGy(e, ctx).leadDelay && list.indexOf(e) < list.length - 1) {

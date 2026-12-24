@@ -637,7 +637,8 @@ function readAbility(a, def) {
       { put(e, { form: 'by', by: 'station', _t: (a.text || '').length }); continue; } }
     const by = BY.find(([re]) => re.test(own));
     const byWhole = BY.find(([re]) => re.test(lc(a.text)));
-    if (by && !/\b(becomes? an?|is an?|are) [a-z0-9/ ]*\b(creature|artifact|land|enchantment)\b/.test(own)) { put(e, { form: 'by', by: by[1], _t: (a.text || '').length }); continue; }
+    // (house replay 24 Dec, Unnatural Moonrise: "It becomes night": which one, effects.js shapeBy sets it)
+    if (by && !/\b(becomes? an?|is an?|are) [a-z0-9/ ]*\b(creature|artifact|land|enchantment)\b/.test(own)) { const dn = by[1] === 'daynight' ? /\bit becomes (day|night)\b/.exec(own) : null; put(e, Object.assign({ form: 'by', by: by[1], _t: (a.text || '').length }, dn ? { day: dn[1] === 'day' } : {})); continue; }
     // the sentence this effect is: the one holding its own words, else the first one not yet read that reads as a shape
     const T = (a.text || '').length, sibs = []; walk(a.effects, x => sibs.push(x));
     const ownS = /^(it|they|that)('s|'re| is| are) still\b/.test(own) ? '' : own;

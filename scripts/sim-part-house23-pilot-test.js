@@ -676,5 +676,25 @@ row('Rendmaw, Creaking Nest', () => {
   check('a creature spell: no Birds; an artifact creature spell: a Bird each; an artifact land played: a Bird each; a Swamp: none', b1 === b0 && b2 === b1 + 3 && b3 === b2 + 3 && b4 === b3 && H.skips().length === 0, [b0, b1, b2, b3, b4, H.skips()]);
 });
 
+console.log("Scattering Stroke: clash won, {C} equal to the countered spell's mana value at the next main phase (house replay 24 Dec)");
+row('Scattering Stroke', () => {
+  const H = pod({ me: ['Scattering Stroke', 'Craw Wurm', 'Island x8'], op: ['Craw Wurm', 'Island x8'] }); const g = H.G('me'), op = H.G('op'), t = H.t;
+  const mine = H.find('me:Craw Wurm'); g.you.library.splice(g.you.library.indexOf(mine), 1); g.you.library.unshift(mine);   // my clash card: mana value 6
+  const sp = H.find('op:Craw Wurm'); op.move(sp, 'stack');
+  const item = { kind: 'spell', g: op, obj: sp, label: 'Craw Wurm', ctx: {}, resolve: () => { op.move(sp, 'battlefield'); } }; t.stack.push(item);
+  const o = H.find('me:Scattering Stroke'); if (o.zone !== 'hand') g.move(o, 'hand');
+  for (let i = 0; i < 6; i++) g.you.pool.push('U'); t.active = g; const info = g.castable(o, 'hand'); g.cast(o, info, { aim: item }); g.you.pool.length = 0; H.settle();
+  check('countered, clash won: 6 mana promised', sp.zone === 'graveyard' && H.log(/next main phase: 6 mana/, 10).length === 1 && H.skips().length === 0, [sp.zone, H.log(null, 8), H.skips()]);
+  H.turn('me', {});
+  check('…added at my next main phase', H.log(/Scattering Stroke: add \{C\}\{C\}\{C\}\{C\}\{C\}\{C\}/, 30).length === 1, H.log(/Scattering|add/, 6));
+});
+
+console.log("Unnatural Moonrise: it becomes night (house replay 24 Dec)");
+row('Unnatural Moonrise', () => {
+  const H = pod({ me: ['Unnatural Moonrise', 'Hill Giant', 'Forest x8'] });
+  H.put('me:Hill Giant'); H.cast('me:Unnatural Moonrise', { aim: 'me:Hill Giant' });
+  check('night, no gap', H.t.dayNight === 'night' && H.skips().length === 0, [H.t.dayNight, H.skips()]);
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
