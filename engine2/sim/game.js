@@ -2299,6 +2299,8 @@ class Game {
         if (k.setTypes) { nd.types = new Set(k.setTypes); nd.isCreature = k.setTypes.includes('creature'); nd.isArtifact = k.setTypes.includes('artifact'); nd.isPermanent = true; if (!nd.isCreature) { nd.subtypes = []; nd.subLc = []; nd.hasPT = false; } }   // (205.1a: no creature types once it isn't a creature)
         return nd; })()); }
       if (k.xCounters && (obj.paidX || 0) > 0) opts = Object.assign({}, opts, { putCounters: Object.assign({}, opts.putCounters || {}, { [k.xCounters]: ((opts.putCounters || {})[k.xCounters] || 0) + obj.paidX }) });
+      // twin (Dominion Saboteur): "it enters with additional counters on it equal to the same number and kinds of counters the copied permanent has on it"
+      if (k.sameCounters && orig && orig.zone === 'battlefield' && orig.counters) { const pc = Object.assign({}, opts.putCounters || {}); for (const [kind, n] of Object.entries(orig.counters)) if (n > 0) pc[kind] = (pc[kind] || 0) + n; opts = Object.assign({}, opts, { putCounters: pc }); }
       // ea806f (Lazotep Convert): "a 4/4 black Zombie in addition to its other colors and types": the colours added (707.9b)
       if (k.addColors) { const d0 = obj.def, key = '_plusC' + k.addColors.join(''); obj.def = d0[key] || (d0[key] = Object.assign(Object.create(d0), { colors: [...new Set((d0.colors || []).concat(k.addColors))] })); }
       if (k.keepColor) { const d0 = obj.def, cs = obj.frontDef.colors || [], key = '_ownC' + cs.join(''); obj.def = d0[key] || (d0[key] = Object.assign(Object.create(d0), { colors: cs.slice() })); }   // ea806f (Vesuvan Doppelganger): "it doesn't copy that creature's color"

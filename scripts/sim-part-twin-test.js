@@ -63,5 +63,68 @@ row('Krav, the Unredeemed', () => {
   check('X = 3: three creatures sacrificed, three cards, 3 life, three +1/+1 counters', !H.bf('me').some(n => /Savannah Lions/.test(n)) && g.you.hand.length === hand + 3 && g.you.life === life + 3 && krav && (krav.counters || {})['+1/+1'] === 3, [H.bf('me'), g.you.hand.length - hand, g.you.life - life, krav && krav.counters]);
 });
 
+console.log('"If that card is snow / legendary": a supertype of the card just handled (a3)');
+row('Scrying Sheets', () => {
+  for (const [top, want] of [['Snow-Covered Island', true], ['Hill Giant', false]]) {
+    const H = table(['Scrying Sheets', 'Snow-Covered Island x3', 'Hill Giant', 'Savannah Lions']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    H.put('me:Scrying Sheets'); H.put('me:Snow-Covered Island'); H.put('me:Snow-Covered Island');
+    const o = g.you.library.find(x => x.def.name === top); g.you.library.splice(g.you.library.indexOf(o), 1); g.you.library.unshift(o);
+    H.activate('me:Scrying Sheets', 0);
+    check(`top ${top}: ${want ? 'put into hand' : 'stays on top'}`, want ? H.z('me', 'hand').join() === top : H.z('me', 'hand').length === 0 && g.you.library[0] === o, H.z('me', 'hand'));
+    check(`top ${top}: no gap`, H.skips().length === 0, H.skips());
+  }
+});
+row('Instrument of the Bards', () => {
+  for (const [n, card, treasure] of [[1, 'Isamaru, Hound of Konda', true], [4, 'Hill Giant', false], [5, null, false]]) {
+    const H = table(['Instrument of the Bards', 'Forest x6', 'Isamaru, Hound of Konda', 'Hill Giant']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    puts(H, 'me', 'Forest', 4); const I = H.put('me:Instrument of the Bards'); I.counters = { harmony: n };
+    H.activate('me:Instrument of the Bards', 0);
+    check(`${n} harmony counters: ${card || 'nothing'} found, ${treasure ? 'a' : 'no'} Treasure`, H.z('me', 'hand').join() === (card || '') && H.bf('me').includes('Treasure') === treasure && H.skips().length === 0, [H.z('me', 'hand'), H.bf('me'), H.skips()]);
+  }
+});
+
+console.log('"At the beginning of your upkeep, if this creature isn\'t prepared, it becomes prepared." (a3)');
+row('Stingerquill Voxmancer', () => {
+  const H = table(['Stingerquill Voxmancer', 'Swamp x20']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  const S = H.put('me:Stingerquill Voxmancer'); let at = null;
+  H.turn('me', { main1: () => { at = !!S.prepared; } });
+  check('prepared by its upkeep trigger, no gap', at === true && H.skips().length === 0, [at, H.skips()]);
+  const n = H.log(/becomes prepared/, 99).length;
+  H.turn('me', {});
+  check('already prepared: the trigger does not fire again', H.log(/becomes prepared/, 99).length === n && S.prepared === true, H.log(/prepared/, 9));
+});
+
+console.log('A clone that enters with the copied permanent\'s counters (a3: Dominion Saboteur)');
+row('Dominion Saboteur', () => {
+  const H = table(['Dominion Saboteur', 'Island x20'], ['Isamaru, Hound of Konda', 'Plains x20']); const g = H.G('me');
+  puts(H, 'me', 'Island', 5); const I = H.put('op:Isamaru, Hound of Konda'); I.counters = { '+1/+1': 2, shield: 1 };
+  H.cast('me:Dominion Saboteur');
+  const c = g.bf.find(o => o.def.name === 'Isamaru, Hound of Konda');
+  check('a nonlegendary Isamaru with two +1/+1 counters and a shield counter', !!c && !c.def.isLegendary && (c.counters || {})['+1/+1'] === 2 && c.counters.shield === 1 && g.chars(c).power === 4 && H.skips().length === 0, [c && c.counters, H.skips()]);
+});
+
+console.log('"For each player who controlled a permanent destroyed this way, search your library for a basic land card or a Desert card" (a3)');
+row('Shai-Hulud', () => {
+  const H = table(['Shai-Hulud', 'Forest x12', 'Sol Ring'], ['Glorious Anthem', 'Sol Ring', 'Plains x20'], ['Darksteel Ingot', 'Forest x20']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  puts(H, 'me', 'Forest', 9); H.put('me:Sol Ring'); H.put('op:Glorious Anthem'); H.put('op:Sol Ring'); H.put('op2:Darksteel Ingot');
+  H.cast('me:Shai-Hulud');
+  check('artifacts and enchantments destroyed, the indestructible one stays', H.bf('op').length === 0 && H.bf('op2').join() === 'Darksteel Ingot' && !H.bf('me').some(n => /Sol Ring/.test(n)), [H.bf('op'), H.bf('op2')]);
+  check('two players had a permanent destroyed: two lands enter tapped', H.bf('me').filter(n => n === 'Forest(T)').length === 2 && H.bf('me').filter(n => /^Forest/.test(n)).length === 11 && H.skips().length === 0, [H.bf('me'), H.skips()]);
+});
+
+console.log('"For each opponent, create two … tokens … They gain haste": the tokens made (a3 game 66)');
+row('Furygale Flocking', () => {
+  const H = table(['Furygale Flocking', 'Mountain x12', 'Savannah Lions']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  puts(H, 'me', 'Mountain', 10); const L = H.put('me:Savannah Lions'); L.sick = true;
+  H.cast('me:Furygale Flocking');
+  const els = g.bf.filter(o => o.def.name === 'Elemental');
+  check('two Elementals for each of the two opponents, each with haste; the Lions get none', els.length === 4 && els.every(o => g.hasKw(o, 'haste')) && !g.hasKw(L, 'haste') && H.skips().length === 0, [els.length, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

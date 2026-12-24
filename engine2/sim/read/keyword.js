@@ -2257,7 +2257,7 @@ SPECIAL.prepared = (def, lines) => {
       if (e.op === 'copy_spell' && e.condition && /^while it'?s prepared$/i.test(String(e.condition.text || '').trim())) delete e.condition; }
     // T8: a transform_flip "this creature becomes prepared[. While it's prepared, … / (reminder)]" (Grave Researcher, Scheming
     // Silvertongue, Stensian Sanguinist): the same, read/transform_flip.js files it 'by' keyword
-    else if (e.op === 'transform_flip' && def.prepDef && /^(?:it|this creature|~) becomes prepared(?:\.?$|\. while it'?s prepared, you may cast a copy of its spell\. doing so unprepares it\.?$| \(while prepared, you may cast a copy of its spell; doing so unprepares it\)\.?$)/i.test(String(e.text || '').trim())) { e.rdPrep = true; self++; }
+    else if (e.op === 'transform_flip' && def.prepDef && /^(?:it|this creature|~) becomes prepared(?:\.?$|\. while it'?s prepared, you may cast a copy of its spell\. doing so unprepares it\.?$| \(while prepared, you may cast a copy of its spell; doing so unprepares it\)\.?$|; while it'?s prepared, you may cast a copy of its spell, and doing so unprepares it\.?$)/i.test(String(e.text || '').trim())) { e.rdPrep = true; self++; }   // (twin Stingerquill Voxmancer: the reminder after a semicolon)
   }
   let need = 0;
   for (const l0 of ls) {

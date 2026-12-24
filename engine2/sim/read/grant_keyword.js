@@ -247,6 +247,9 @@ function read(e, a, def) {
   if (!text && f && /^the created tokens?$/i.test(norm(f.text))) rd.lastRef = true;
   // T260: "Create X tokens that are copies of … . They gain haste." (Rionya, Orthion): the tokens it made, not the source
   if (/^they gain\b/i.test(text.trim()) && /\bcreate\b[^.]*\btokens?\b[^.]*\.\s*they gain\b/i.test(at)) rd.lastRef = true;
+  // twin (Furygale Flocking: "… create two 3/3 … tokens … that attack that opponent this turn if able. They gain haste until end of
+  // turn.", the data's target words only "they"): the tokens it made, and none while none is made yet (rd.madeRef: never the data's filter)
+  if ((/^they gain\b/i.test(text.trim()) || (!text.trim() && f && /^they$/i.test(norm(f.text)))) && /\bcreate\b[^.]*\btokens?\b[^.]*\.\s*they gain\b/i.test(at)) { rd.lastRef = true; rd.madeRef = true; }
   // T326 (Hot Pursuit): "gain control of all … creatures until end of turn. Untap them. They gain haste until end of turn.": the creatures
   // the control change took (ctx.last, carried by the untap between)
   if ((/^they gain\b/i.test(text.trim()) || (!text.trim() && f && /^they$/i.test(norm(f.text)))) && /\bgain control of all [^.]+\. untap them\. they gain\b/i.test(at)) { rd.lastRef = true; rd.groupRef = true; }   // groupRef: the group taken, none when it took none (house17)

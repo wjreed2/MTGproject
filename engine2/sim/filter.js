@@ -2010,6 +2010,7 @@ function ownAmount(g, r, ctx) {
     if (r.k === 'exiledMaxPow') return Math.max(0, ...exL().filter(o => o.def.types.has('creature')).map(o => o.def.basePower || 0));
     if (r.k === 'exiledChosen') { const c = (ctx && ctx.chosenColor) || (src && src.chosenColor); return c ? exL().filter(o => (o.def.colors || []).includes(c)).length : 0; }
     if (r.k === 'destroyedMv') { const L = [...new Set((ctx && ctx.removedAll) || [])]; return L.filter(o => o && o.zone !== 'battlefield').reduce((n, o) => n + ((card(o).def && card(o).def.mv) || 0), 0); }
+    if (r.k === 'destroyedCtls') return ctx && ctx.diedCtl ? new Set(ctx.diedCtl.values()).size : 0;   // twin (Shai-Hulud): who controlled each as it was destroyed (603.10a)
     if (r.k === 'counteredN') return (ctx && ctx.counteredN) || 0;
     if (r.k === 'destroyedPow') { const L = [...new Set((ctx && ctx.removedAll) || [])]; return L.filter(o => o && o.zone !== 'battlefield' && o.def && o.def.types.has('creature')).reduce((n, o) => n + Math.max(0, o.lastPower != null ? o.lastPower : o.def.basePower || 0), 0); }   // T326 (Angrath: as they last existed)
     return null;
@@ -3452,6 +3453,7 @@ function evalRd(g, rd, ctx, src) {
     case 'loy_removed': { const ev = ctx && ctx.evt; if (!ev || !ev.loyalty) return undefined; return (ev.loyRemoved || 0) >= rd.n; }   // mix22 (Way of the Mind Sculptor; Game#activateLoyalty)
     case 'kw_repeat': return true;   // b63 (Kathril): the branch itself checks each keyword (effects.js branch kw_repeat)
     case 'lki_nonland_creature': { const o = evo || itOf(g, ctx, src); if (!o || !o.def) return undefined; if (o.zone === 'battlefield') { const h = o.home || g; return !!h.isCreature(o) && !((h.chars(o).types || o.def.types).has('land')); } const v = o.lki; if (!v) return undefined; return !!v.creature && !v.land; }   // b48 (Princess Yue)
+    case 'self_prepared': { if (!src || src.zone !== 'battlefield') return false; return rd.neg ? !src.prepared : !!src.prepared; }   // twin (722.3)
     case 'lki_ctr': { const o = evo || itOf(g, ctx, src); if (!o || !o.def) return undefined; const v = o.zone === 'battlefield' ? null : o.lki; if (!v) return undefined; return Object.values(v.counters || {}).some(n => n > 0); }   // TLV.snapshot
     case 'lki_pow_diff': { const o = evo || itOf(g, ctx, src); if (!o || !o.def) return undefined; const v = o.zone === 'battlefield' ? null : o.lki; if (!v) { if (o.zone === 'battlefield') return (o.home || g).chars(o).power !== o.def.basePower; return o.lastPower != null ? o.lastPower !== o.def.basePower : false; } return v.power !== o.def.basePower; }   // (c5c34c Jason Bright: no last-known record (it never was changed on the battlefield): its printed power)   // TLV.snapshot
     case 'lost_last_turn': return g.table ? (rd.opp ? g.livingOpps().some(p => p.game && (p.game.lostLastTurn || 0) > 0) : (g.lostLastTurn || 0) > 0) : undefined;   // P33d (Table#_beginTurn)
@@ -3983,7 +3985,7 @@ function evalRd(g, rd, ctx, src) {
     case 'it_now_type': { const o = itOf(g, ctx, src); if (!o) return undefined; const h = o.home || g; return rd.type === 'creature' ? (o.zone === 'battlefield' ? h.isCreature(o) : !!o.def.isCreature) : (o.zone === 'battlefield' && h.chars(o).types && h.chars(o).types.has ? h.chars(o).types.has(rd.type) : o.def.types.has(rd.type)); }   // mix15 (Teyo; read/branch.js)
     case 'card_type': {
       // the card just handled; with cards revealed, the one revealed (the reveal is what "it" is)
-      const has0 = o => (rd.sub ? (o.def.subLc || []).includes(rd.sub) || [...(o.def.subtypes || [])].some(x => String(x).toLowerCase() === rd.sub) : rd.type === 'permanent' ? o.def.isPermanent : o.def.types.has(rd.type));
+      const has0 = o => (rd.sup ? !!(o.def.supertypes && o.def.supertypes.has(rd.sup)) : rd.sub ? (o.def.subLc || []).includes(rd.sub) || [...(o.def.subtypes || [])].some(x => String(x).toLowerCase() === rd.sub) : rd.type === 'permanent' ? o.def.isPermanent : o.def.types.has(rd.type));
       const has = o => has0(o) && (!rd.mv || (rd.mv.cmp === 'le' ? (o.def.mv || 0) <= rd.mv.n : (o.def.mv || 0) >= rd.mv.n));   // T326 (Kellan: "with mana value 3 or less")
       // e2 (Grenzo): "with power less than or equal to <this creature>'s power": the card's printed power (a card in a graveyard or a
       // library) against this creature's now; with this creature gone, its last known power (608.2h)
@@ -3991,6 +3993,8 @@ function evalRd(g, rd, ctx, src) {
       const hasP = rd.powLeSelf ? (o => { const p = Number(o.def.basePower), sp = selfPow(); return has(o) && Number.isFinite(p) && sp != null && p <= sp; }) : has;
       // (T74: ctx.cardIt, the card a one-card move named for the rest of its ability: a token made in between is not "it")
       if (ctx && ctx.cardIt === false) return false;   // (that move found no card: there is no "it")
+      // twin ("If that card is snow / legendary"): only a card a step of this ability handled, never the source itself
+      if (rd.sup) { const c = (ctx && ctx.cardIt) || (ctx && ctx.last && ctx.last[0]) || (ctx && ctx.revealed && ctx.revealed.length === 1 && ctx.revealed[0]) || null; return c && c.def ? has0(c) : false; }
       const it = (ctx && ctx.cardIt) || (ctx && ctx.last && ctx.last[0]) || (ctx && ctx.obj) || evo || src;
       if (it && !(ctx && ctx.revealed && ctx.revealed.length)) return rd.neg ? !hasP(it) : hasP(it);
       const last = (ctx && ctx.last && ctx.last[0]) || (ctx && ctx.revealed && ctx.revealed.length === 1 && ctx.revealed[0]) || null;
