@@ -339,6 +339,9 @@ function interpretText(text) {
     const t = m && (TY.includes(m[1]) ? m[1] : ALL_SUBS.has(m[1]) ? m[1] : ALL_SUBS.has(m[1].replace(/s$/, '')) ? m[1].replace(/s$/, '') : null);
     if (t) eat(/\blegendary or ([a-z]+) cards?\b/g, (g, o) => { const h = o.home || g;
       return !!o.def.isLegendary || (TY.includes(t) ? [...(h.chars(o).types || o.def.types || [])].includes(t) : hasSub(h, o, t)); }); }
+  // house replay 24 Dec (Rendmaw, Creaking Nest: "whenever you play a card with two or more card types"): two or more card types
+  eat(/\b(?:an? )?card with two or more card types\b/g, (g, o) => { const TY = ['artifact', 'creature', 'enchantment', 'instant', 'land', 'planeswalker', 'sorcery', 'battle', 'kindred'];
+    const ts = [...(((o.home || g).chars ? (o.home || g).chars(o).types : null) || o.def.types || [])]; return ts.filter(t => TY.includes(t)).length >= 2; });
   // T326 (Nahiri, the Unforgiving): "creature or Equipment card": a card type or a subtype (at least one a subtype; two card types are
   // the type list's own words)
   { const TY = ['artifact', 'creature', 'enchantment', 'instant', 'land', 'planeswalker', 'sorcery', 'battle', 'kindred'];

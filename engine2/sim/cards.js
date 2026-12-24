@@ -2457,6 +2457,14 @@ function finishDef(def) {
     const tw = def.triggers.find(r => r !== rec && r.a && r.a.trigger && r.a.trigger.event === 'etb' && String(r.a.text || '').trim() !== tx && String(r.a.text || '').trim().startsWith(tx.replace(/\.$/, '')));
     if (tw) { const ai = (def.abilities || []).indexOf(a); rec.a = Object.assign({}, a, { text: tw.a.text, effects: tw.a.effects }); if (ai >= 0) def.abilities[ai] = rec.a; }
   }
+  // house replay 24 Dec (Rendmaw, Creaking Nest: "When Rendmaw enters and whenever you play a card with two or more card types, …"):
+  // the data's cast trigger carries its own note "(play: includes lands)" in its subject: the note off (read/trigger_cast_spell.js
+  // reads the land played, rd.playCard)
+  for (const rec of def.triggers.slice()) { const a = rec.a, tr = a && a.trigger;
+    if (!tr || tr.event !== 'cast_spell' || !tr.subject || !/\s*\(play: includes lands\)$/i.test(String(tr.subject.text || ''))) continue;
+    const sw = String(tr.subject.text).replace(/\s*\(play: includes lands\)$/i, '');
+    const ai = (def.abilities || []).indexOf(a); rec.a = Object.assign({}, a, { trigger: Object.assign({}, tr, { subject: Object.assign({}, tr.subject, { text: sw }) }) }); if (ai >= 0) def.abilities[ai] = rec.a;
+  }
   // e2 (Desert Warfare): "Whenever you sacrifice a Desert and whenever a Desert card is put into your graveyard from your hand or library,
   // <effect>": two triggers with the one effect, the sacrifice (read/trigger_sacrifice.js) and the zone change (read/trigger_mill.js)
   for (const rec of def.triggers.slice()) { const tx = String((rec.a && rec.a.text) || '').trim(), m = /^Whenever you sacrifice (an? [A-Za-z]+) and whenever (an? [A-Za-z]+ card is put into your graveyard from your hand or library), (.+)$/.exec(tx);

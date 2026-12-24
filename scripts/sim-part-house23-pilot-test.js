@@ -663,5 +663,18 @@ row('Scavenging Ooze', () => {
   }
 });
 
+console.log("Rendmaw, Creaking Nest: a card with two or more card types played, a land too (house replay 24 Dec)");
+row('Rendmaw, Creaking Nest', () => {
+  const H = pod({ me: ['Rendmaw, Creaking Nest', 'Ornithopter', 'Hill Giant', 'Seat of the Synod', 'Swamp x8'] }); const g = H.G('me');
+  H.put('me:Rendmaw, Creaking Nest');
+  const birds = () => (g.table ? g.table.games : [g]).reduce((n, h) => n + h.bf.filter(o => o.isToken && /bird/i.test(nm(o))).length, 0);
+  const b0 = birds();
+  H.cast('me:Hill Giant'); const b1 = birds();
+  H.cast('me:Ornithopter'); const b2 = birds();
+  g.playLand(H.find('me:Seat of the Synod')); H.settle(); const b3 = birds();
+  g.playLand(H.find('me:Swamp')); H.settle(); const b4 = birds();
+  check('a creature spell: no Birds; an artifact creature spell: a Bird each; an artifact land played: a Bird each; a Swamp: none', b1 === b0 && b2 === b1 + 3 && b3 === b2 + 3 && b4 === b3 && H.skips().length === 0, [b0, b1, b2, b3, b4, H.skips()]);
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
