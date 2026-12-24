@@ -567,9 +567,6 @@
     "Insatiable Hemophage": [
      "the deck check never saw this work: Whenever this creature mutates, each opponent loses X life and you gain X life, where X is the number of times this creature has mutated."
     ],
-    "Ivy, Gleeful Spellthief": [
-     "the engine can't yet do: Whenever a player casts a spell that targets only a single creature other than Ivy, you may copy that spell."
-    ],
     "Mysterious Egg": [
      "the deck check never saw this work: Whenever this creature mutates, put a +1/+1 counter on it."
     ],
@@ -870,10 +867,6 @@
     "Ulrich of the Krallenhorde": [
      "the deck check never saw this work: At the beginning of each upkeep, if a player cast two or more spells last turn, transform Ulrich.",
      "the deck check never saw this work: At the beginning of each upkeep, if no spells were cast last turn, transform Ulrich of the Krallenhorde."
-    ],
-    "Unnatural Moonrise": [
-     "the deck check never saw this work: It becomes night.",
-     "the engine can't yet do: It becomes night."
     ],
     "Volatile Arsonist": [
      "the deck check never saw this work: Whenever this creature attacks, it deals 2 damage to each of up to one target creature, up to one target player, and/or up to one target planeswalker."
