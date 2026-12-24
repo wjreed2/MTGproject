@@ -3932,6 +3932,7 @@ function evalRd(g, rd, ctx, src) {
       if (rd.kind) { const o = ctx.discarded[ctx.discarded.length - 1]; return !!o && require('./read/discard').fits(o, rd.kind); }   // T326 ("the discarded card was a Zombie card")
       return ctx.discarded.some(o => !rd.type || (rd.neg ? !o.def.types.has(rd.type) : o.def.types.has(rd.type)));
     }
+    case 'it_now_type': { const o = itOf(g, ctx, src); if (!o) return undefined; const h = o.home || g; return rd.type === 'creature' ? (o.zone === 'battlefield' ? h.isCreature(o) : !!o.def.isCreature) : (o.zone === 'battlefield' && h.chars(o).types && h.chars(o).types.has ? h.chars(o).types.has(rd.type) : o.def.types.has(rd.type)); }   // mix15 (Teyo; read/branch.js)
     case 'card_type': {
       // the card just handled; with cards revealed, the one revealed (the reveal is what "it" is)
       const has0 = o => (rd.sub ? (o.def.subLc || []).includes(rd.sub) || [...(o.def.subtypes || [])].some(x => String(x).toLowerCase() === rd.sub) : rd.type === 'permanent' ? o.def.isPermanent : o.def.types.has(rd.type));

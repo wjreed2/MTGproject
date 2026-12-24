@@ -1365,5 +1365,23 @@ row('Glava, Five-Advents Mage: a permanent spell with {X} has X become 5, once e
   H.cast('me:Endless One', { pool: ['C'], x: 1 }); H.settle();
   check('the first X=2 enters with 5 counters; the second X=1 with 1', !!a && (a.counters || {})['+1/+1'] === 5 && b.zone === 'battlefield' && (b.counters || {})['+1/+1'] === 1 && !H.skips().length, [a && a.counters, b.zone, b.counters, H.skips()]);
 });
+row('Teyo, Lightshield Expert: "+1/+1 counter on it if it\'s a creature … loyalty counter if it\'s a planeswalker" (online mix15)', () => {
+  for (const who of ['Hill Giant', 'Liliana of the Veil']) {
+    const H = mk({ me: ['Teyo, Lightshield Expert', who, 'Island x8'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    const t = H.put('me:' + who); const l0 = (t.counters || {}).loyalty || 0; H.settle(); g.phase = 'main1';
+    const ty = g.you.library.find(o => nm(o) === 'Teyo, Lightshield Expert'); g.move(ty, 'hand');
+    H.cast('me:Teyo, Lightshield Expert', { pool: ['W', 'C'], aim: t }); H.settle();
+    const c = t.counters || {};
+    check(who + (who === 'Hill Giant' ? ': a +1/+1 counter' : ': a loyalty counter'), (who === 'Hill Giant' ? c['+1/+1'] === 1 && !c.loyalty : c.loyalty === l0 + 1 && !c['+1/+1']) && !H.skips().length, [c, H.skips()]);
+  }
+});
+row('Identity Echo: the creature your reveal-until finds enters, the rest go to the bottom (online mix15)', () => {
+  const H = mk({ me: ['Identity Echo', 'Gray Ogre', 'Craw Wurm', 'Mountain x12'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  H.put('me:Identity Echo'); const og = H.put('me:Gray Ogre'); H.settle(); g.phase = 'main1';
+  const L = g.you.library, cw = L.find(o => nm(o) === 'Craw Wurm'); L.splice(L.indexOf(cw), 1); L.splice(2, 0, cw);
+  const two = L.slice(0, 2);
+  H.activate('me:Identity Echo', 0, { pool: ['R', 'C', 'C', 'C'], aim: og }); H.settle();
+  check('the Ogre exiled, the Wurm in play, the two cards above it at the bottom', og.zone === 'exile' && cw.zone === 'battlefield' && two.every(o => L.indexOf(o) >= L.length - 2) && !H.skips().length, [og.zone, cw.zone, two.map(o => L.indexOf(o)), L.length, H.skips()]);
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

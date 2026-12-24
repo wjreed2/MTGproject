@@ -10368,6 +10368,12 @@ const OPS = {
     return gyReturn(g, e, ctx);
   },
   reanimate(g, e, ctx) {
+    // mix15 (Identity Echo; read/reanimate.js restBottom): "Put that card onto the battlefield and the rest on the bottom of your library in a
+    // random order": the put, then the other cards the reveal showed that are still in the library, to the bottom at random
+    if (!ctx.announcing && ctx._rbIn !== e) { const r0 = rdGy(e, ctx);
+      if (r0 && r0.restBottom) { const rev = (ctx.revealed || []).slice(); ctx._rbIn = e; let did; try { did = OPS.reanimate(g, e, ctx); } finally { ctx._rbIn = null; }
+        const L = g.you.library, rest = rev.filter(o => L.includes(o)); if (rest.length) { g.shuffle(rest); for (const o of rest) L.splice(L.indexOf(o), 1); L.push(...rest); g.dirty(); g.note(`    ${g.name} puts the rest (${rest.length}) on the bottom of their library in a random order`); }
+        return did; } }
     // T326 (read/reanimate.js whenFight: Back for More): "When you do, it fights up to one target creature you don't control": the
     // data's fight under this return, run when a card was returned (a reflexive trigger's choice, as it resolves), on that card (ctx.last)
     if (!ctx.announcing && ctx._rfIn !== e && (e.sub || []).some(x => x && x.op === 'fight')) { const r0 = rdGy(e, ctx);
@@ -10396,7 +10402,7 @@ const OPS = {
     // battlefield under your control (a stand-in, as a search of another library does); no card found: nothing
     if (rd && rd.form === 'reveal_hit') {
       if (ctx.announcing) return false;
-      const o = ctx.revealHit, h = o && ctx.revealOwner;
+      const o = ctx.revealHit, h = o && (ctx.revealOwner || (g.you.library.includes(o) ? g : null));   // (mix15 Identity Echo: your own reveal-until)
       if (!o || !h || o.zone !== 'library' || !h.you.library.includes(o) || !o.def.isPermanent) return false;
       const q = h === g ? o : g.borrow(h, o, 'quiet'); if (!q) return false;
       g.move(q, 'battlefield'); ctx.last = [q]; ctx.revealHit = null; ctx.revealed = (ctx.revealed || []).filter(x => x !== o && x.zone === 'library');

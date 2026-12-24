@@ -724,6 +724,7 @@ function grammar(rd, w) {
   if (/^,?\s*(?:then )?reorder your graveyard as you choose$/.test(after)) after = '';
   if (/^,?\s*then sacrifice an? (?:creature|artifact|land|permanent)$/.test(after) && rd.obj === 'self') { rd.thenSacBeside = true; after = ''; }   // c5c34c (Nim Devourer): the sacrifice_forced beside it (checked in read())
   if (/^(?:and )?it loses all abilities$/.test(after) ) { rd.losesAllBeside = true; after = ''; }   // c5 (Retched Wretch): the change_type beside it (read/change_type.js; checked in read())   // e2 (Ghostly Dancers): the other option of the choice (read/modal.js choice)
+  if (/^(?:and )?the rest on the bottom of your library in a random order$/.test(after)) { rd.restBottom = true; after = ''; }   // mix15 (Identity Echo): the revealed rest (effects.js reanimate restBottom)
   if (after) return 'after: ' + after;
   if (rd.controlUnread) return 'after: under their control';
   if (rd.orderUnread) return 'after: in any order';
@@ -1015,6 +1016,12 @@ function classify(e, rd, w, at, def, a) {
   if (anaph && /^put that card onto the battlefield under your control$/.test(w)) {
     const L = listOf(a && a.effects, []), i = L.indexOf(e), p = i > 0 ? L[i - 1] : null;
     if (p && p.op === 'reveal' && /^(?:that|defending) player reveals cards from the top of their library until they reveal an? [a-z ]+ card$/.test(lc(p.text).replace(/\.$/, ''))) { rd.form = 'reveal_hit'; rd.control = 'you'; return; }
+  }
+  // mix15 (Identity Echo): "Reveal cards from the top of your library until you reveal a creature or planeswalker card. Put that card onto
+  // the battlefield and the rest on the bottom of your library in a random order.": the card your own reveal found (rd.restBottom: the rest)
+  if (anaph && /^put that card onto the battlefield(?: and the rest on the bottom of your library in a random order)?$/.test(w)) {
+    const L = listOf(a && a.effects, []), i = L.indexOf(e), p = i > 0 ? L[i - 1] : null;
+    if (p && p.op === 'reveal' && /^reveal cards from the top of your library until you reveal an? [a-z ]+ card$/.test(lc(p.text).replace(/\.$/, ''))) { rd.form = 'reveal_hit'; rd.restBottom = /\bthe rest\b/.test(w); return; }
   }
   // e2 (O-Kagachi Made Manifest): "defending player chooses a nonland card in your graveyard. Return that card to your hand.": the
   // card that player picked (effects.js gyReturn 'opp_choice'), not the event's object
