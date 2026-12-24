@@ -12321,6 +12321,9 @@ const OPS = {
         // dead card, in this player's graveyard, its Adventure half (Game#castFromOptions casts it as 'back'); ends when it leaves
         if (ctx.announcing) return false;
         const o = ctx.src;
+        // twin (Hildibrand Manderville as a commander): the card went on to another zone before this resolved (its owner put the
+        // commander into the command zone, 903.9a; an exile or a shuffle answered the trigger): nothing to cast, and no gap
+        if (o && o.zone !== 'graveyard' && o.zone !== 'battlefield') { g.note(`    ${o.def.name} is no longer in the graveyard: nothing to cast as an Adventure`); return false; }
         if (!o || o.zone !== 'graveyard' || !g.you.graveyard.includes(o)) return skip(g, ctx, 'cast it from the graveyard as an Adventure: the card is not in your graveyard');
         o.gyAdvUntil = (g.turnSeq || 0) + 1;
         g.note(`    may cast ${o.def.name} from the graveyard as an Adventure until the end of your next turn`);

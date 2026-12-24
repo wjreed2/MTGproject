@@ -12562,6 +12562,7 @@ class Game {
       if (c.tap && !this.canTapForCost(obj)) continue;
       const cost = parseCost(c.mana);
       if (cost.x) continue;
+      if ((rd.parts || []).some(p => p.k === 'sac_x')) continue;   // twin (Krav, the Unredeemed: "Sacrifice X creatures"): X of them, never a one-fodder outlet
       out.push({ obj, rec, cost, mana: obj.def.manaAbilities.includes(rec), filter: f, many: !!rd.sacN });   // many: "Sacrifice ten nonland permanents" (Bolas's Citadel)
     }
     return out;

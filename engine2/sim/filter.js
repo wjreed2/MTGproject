@@ -49,6 +49,10 @@ function interpretText(text) {
   let rest = key;
   const preds = [];
   const eat = (re, fn) => { if (re.test(rest)) { rest = rest.replace(re, ' '); if (fn) preds.push(fn); return true; } return false; };
+  // twin (Padishah Emperor Shaddam IV: "target creature with the greatest power among creatures your opponents control"): the
+  // greatest (or tied for it) among the creatures of the source's controller's opponents
+  eat(/^with the greatest power among creatures (?:your opponents|an opponent) controls?$/g, (g, o, src) => { const h = o.home || g, me = (src && src.home) || g; if (h === me || !h.isCreature(o)) return false; const p = h.chars(o).power;
+    return (h.table ? h.table.games.filter(x => !x.eliminated && x !== me) : [h]).every(x => x.bf.filter(y => (y.home || x) === x && x.isCreature(y)).every(y => x.chars(y).power <= p)); });
   // b56 (The Muckslinger Gang: "Creature spells you control and creature cards you own in any zone other than the battlefield or the
   // stack get +3/+3"): never a permanent (the battlefield's are its other line's)
   eat(/^creature spells you control and creature cards you own in any zone other than the battlefield or the stack$/g, (g, o) => o.zone !== 'battlefield');
