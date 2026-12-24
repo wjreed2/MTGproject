@@ -4845,7 +4845,8 @@ class Game {
         }
         // P28: an attack trigger decides from its reading only (read/trigger_attack.js): who attacked, what, whom, alone, how many,
         // once per combat for "one or more" and player heads, each attacked player on its own.
-        const rdA0 = TATK.EVENTS.has(tr.event) && !rec.keyword ? TATK.read(rec, src.def) : null, rdA = rdA0 && !rdA0.kw && !rdA0.legacy ? rdA0 : null;
+        const rdA0 = TATK.EVENTS.has(tr.event) && !rec.keyword ? TATK.read(rec, (src.def.mutatedFrom || []).find(d => (d.triggers || []).includes(rec)) || src.def) : null,   // (twin a6: a mutated creature's "whenever Neriv attacks" is read against the card it came from: Everquill Phoenix over Neriv)
+        rdA = rdA0 && !rdA0.kw && !rdA0.legacy ? rdA0 : null;
         if (rdA) {
           if (rdA.unread) { if (event === tr.event) this.skip(src.def.frontName || src.def.name, 'attack trigger not read: ' + rdA.unread); continue; }
           if (!rdA.hear.includes(event)) continue;

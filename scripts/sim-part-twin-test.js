@@ -270,5 +270,13 @@ row('AI no-ops (a6): Protection Magic with no creature; Tip the Scales with noth
   check('Tip the Scales: no creature to sacrifice, not cast', !did(r.log, /cast Tip the Scales/), r.log);
 });
 
+row('Everquill Phoenix mutated over Neriv: "Whenever Neriv attacks" still triggers (a6)', () => {
+  const H = table(['Neriv, Crackling Vanguard', 'Everquill Phoenix', 'Mountain x20']); const g = H.G('me');
+  const n = H.put('me:Neriv, Crackling Vanguard'); H.settle(); n.sick = false; const p = H.put('me:Everquill Phoenix', 'hand');
+  g.pilot.chooseMutateOnTop = () => true; p.mutateOnto = n; g.mutate(p); H.settle();
+  H.turn('me', { attack: [['me:Everquill Phoenix', 'op']] });
+  check('the attack trigger exiles two cards (Goblin and Feather tokens); no gap', H.log(/exile \w+, \w+$/).length === 1 && !H.skips().length, [H.log(/exile|Neriv/), H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
