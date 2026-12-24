@@ -96,8 +96,9 @@
  *   move        { card: CardRef, from: Zone, to: Zone, fromSeat, toSeat, tapped? }   a card changes zone (and maybe seat)
  *   cast        { card: CardRef, from: Zone, to: 'stack', fromSeat, toSeat, targets: (CardRef|{key:'player:s', player, name})[] }
  *               a spell goes on the stack (with what it points at) — before anyone gets priority
- *   trigger     { card: CardRef|null, targets }             a triggered ability goes on the stack (seat = its controller)
- *   ability     { card: CardRef|null, targets }             an activated ability goes on the stack
+ *   trigger     { card: CardRef|null, targets, ability? }   a triggered ability goes on the stack (seat = its controller;
+ *                                                         `ability`: its own rules text, when the card's record has it)
+ *   ability     { card: CardRef|null, targets, ability? }           an activated ability goes on the stack
  *   resolve     { item: 'trigger'|'ability', card }         …and comes off it (a spell's resolution is its `move` off the stack)
  *   token       { cards: TokenCard[] }                      tokens created on `seat`'s battlefield
  *   tap         { keys: string[], tapped: boolean, names: string[] }

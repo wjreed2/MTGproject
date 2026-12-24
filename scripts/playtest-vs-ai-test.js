@@ -272,6 +272,13 @@ setInterval(() => {}, 1000);
     await sleep(20);
     stk = lastShow('stack');
     check('…and comes off as it resolves', stk.length === 1 && stk[0].name === 'Lightning Bolt', stk);
+    // the engine sends the ability's own rules text (`ability`): that is what the stack says, not "X trigger"
+    await A.emit({ type: 'trigger', seat: 2, card: { key: '2:100', name: 'Commander 2' }, targets: [], ability: 'Whenever you cast an instant or sorcery spell, create a 1/1 red Elemental creature token.', text: 'Bot 2: Commander 2 trigger goes on the stack', weight: 1 });
+    await sleep(20);
+    stk = lastShow('stack');
+    check('…a trigger shows the ability\'s own words', stk.length === 2 && stk[0].text === 'Whenever you cast an instant or sorcery spell, create a 1/1 red Elemental creature token.', stk);
+    await A.emit({ type: 'resolve', seat: 2, item: 'trigger', card: { key: '2:100', name: 'Commander 2' }, text: 'Commander 2 trigger resolves', weight: 0.5 });
+    await sleep(20);
     await A.emit({ type: 'move', seat: 0, card: { key: '0:5', name: 'Lightning Bolt' }, cards: [{ key: '0:5', name: 'Lightning Bolt' }], from: 'stack', to: 'graveyard', fromSeat: 0, toSeat: 0, text: 'Lightning Bolt resolves', weight: 2 });
     await sleep(20);
     check('…a spell comes off as it leaves the stack', lastShow('stack').length === 0, lastShow('stack'));
@@ -1144,9 +1151,9 @@ setInterval(() => {}, 1000);
     check('no roll without the lite table or the seats\' places', !mk({}).rolls() && !Object.assign(mk({ lite: false }), { frames: [] }).rolls());
 
     // a table of four on a stub: seat t's die shows rolls[round][t] once the person throws
-    const play = async rolls => {
+    const play = async (rolls, frames) => {
       const s = mk({});
-      s.frames = [0, 1, 2, 3].map(k => ({ x: 0, z: 0, facing: k * Math.PI / 2 }));
+      s.frames = frames || [0, 1, 2, 3].map(k => ({ x: 0, z: 0, facing: k * Math.PI / 2 }));
       const objs = {}, said = [], waits = [], spawned = [], waiters = [];
       let n = 0, round = 0;
       const obs = {
@@ -1177,6 +1184,14 @@ setInterval(() => {}, 1000);
     {
       const { s, said, waits, spawned, objs, chairs } = await play([[4, 17, 9, 2]]);
       check('a d20 for every seat, in its colour, each a little toward its player from the middle', spawned.length === 4 && spawned.every(d => d.sides === 20) && new Set(spawned.map(d => d.color)).size === 4 && Math.abs(spawned[0].z - 0.16) < 1e-9 && Math.abs(spawned[1].x - 0.16) < 1e-9, spawned);
+      {
+        // four players sit two facing two (a long table): the two of a row face the same way, so each die goes
+        // toward its player's own place
+        const long = [{ x: -0.5, z: 0.6, facing: 0 }, { x: 0.5, z: 0.6, facing: 0 }, { x: 0.5, z: -0.6, facing: Math.PI }, { x: -0.5, z: -0.6, facing: Math.PI }];
+        const r = await play([[4, 17, 9, 2]], long);
+        const at = r.spawned.map(d => `${Math.sign(d.x)},${Math.sign(d.z)}`);
+        check('two facing two: every die lies toward its own player, none on another', at.join(' ') === '-1,1 1,1 1,-1 -1,-1' && r.spawned.every(d => Math.abs(Math.hypot(d.x, d.z) - 0.16) < 1e-9), r.spawned);
+      }
       check('the person is asked to roll them all, and the question closes', waits.length === 2 && waits[0].kind === 'roll' && waits[0].dice.length === 4 && waits[1] === null, waits);
       check('highest goes first: table seat 1 becomes the engine\'s seat 0, the person follows the turn round', s.h === 1 && s.engOf(1) === 0 && s.tabOf(s.h) === 0 && /A goes first|B goes first|C goes first/.test(said.join(' ')) && /You 4/.test(said.join(' ')), { h: s.h, said });
       check('the AI players keep their chairs, and the decks are handed to the engine in its seat order', [...s.bots].every(([e, b]) => s.tabOf(e) === b.seat && chairs.get(b.seat) === b.snap.commander) && [0, 1, 2, 3].filter(e => e !== s.h).every((e, k) => s.o.opponents[k] === s.bots.get(e).snap), [...s.bots.keys()]);

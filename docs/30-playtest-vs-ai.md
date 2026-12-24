@@ -134,9 +134,13 @@ The tabletop side is documented in `docs/playtest-bots.md` there.
    tabletop's `docs/playtest-bots.md`, "The lite table"): the Archive's look, far fewer controls, an Arena-like stack
    and combat, and no lobby (the page joins and sits at once under the archive's name for the person, so the name,
    colour and backup-email form described below is skipped). Two to four seats (the person and one seat per
-   opponent): three or four players sit one to a side, two face each other. The reply's `seats` (where each seat is)
+   opponent): four players sit two facing two, three sit one to a side, two face each other. The reply's `seats` (where each seat is)
    goes to the adapter as `frames`, so cards are placed right on either table shape. The bots join, sit and load
-   their decks (decklist text), and the overlay is sent to the table's URL. The person's seat is 0 (nearest the
+   their decks (decklist text), and the overlay is sent to the table's URL. **Printings:** the person's deck, and an
+   opponent that is one of their own decks, is dealt in the printings the deck holds. The share link's decklist is
+   asked for with `?ids=1`, which ends each line with `^sf:<Scryfall card id>^` (`lib/deck-decklist-text.js`), and
+   `decklistText` writes the same for an own-deck opponent from `loadDeck`'s `printings`; the tabletop looks those
+   cards up by id. A house deck has no printings and gets the tabletop's pick. The person's seat is 0 (nearest the
    screen). `new Session({ lite: false })` still makes the full table (a long one, with the lobby form). Their deck comes in through the
    share link, imported by the tabletop page itself. The table's URL opens the tabletop's own lobby in its playtest
    form first (`&playtest=1`): the person's name (prefilled with their archive display name, else username), their
@@ -224,7 +228,7 @@ seats act through their bot; the person's seat and table-wide things through the
 | `control` | the card moved to its new controller's side |
 | `life`, `cmd_damage` | the life / commander-damage dial turned; a life change is also a number rising off the dial (red down, green up) |
 | `poison`, `player_counters`, `designations` | the panel's Game section, per seat (the tabletop has no poison dial): poison, player counters, the monarch, the initiative, the Ring's level ("the Ring (2 of 4)"), the city's blessing; day or night for the table ("It is night") |
-| `trigger`, `ability`, `resolve` | a line, with its source and targets ringed; `cast`, `trigger`, `ability`, `resolve` and moves off the stack also keep `playtest.show {stack}` (top first: spell or ability, controller, its text, targets), which the table draws as a stack panel and arrows from the top item to its targets |
+| `trigger`, `ability`, `resolve` | a line, with its source and targets ringed; `cast`, `trigger`, `ability`, `resolve` and moves off the stack also keep `playtest.show {stack}` (top first: spell or ability, controller, its text, targets; an ability's text is its own rules text, the op's `ability`, which the driver takes from the card's record, else what the log line says of it), which the table draws as a stack panel and arrows from the top item to its targets |
 | `attack`, `blocks`, `combat_damage` | no move: the attackers, blockers, defending planeswalker or life dial are ringed and the line says who goes at whom. The combat is also the table's `playtest.show {combat}` (kept by engine key in `trackShow`, so a card that reaches the table later still shows; a creature leaving the battlefield drops out): an arrow from each attacker to what it attacks and a link from each blocker, and the combat panel with every card in the fight as its picture, for every seat to read. It is cleared when combat's steps end (and at a new turn). `combat_damage` marks each creature or planeswalker hit with its number |
 | `eliminated`, `game_over`, `say` | a line only. Engine lines another op already shows are dropped |
 | `pt`, `damage` | nothing on the table (the line, when it has weight) |
