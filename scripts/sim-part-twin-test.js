@@ -334,5 +334,16 @@ row('Anax and Cymede & Kynaios and Tiro: "… then each opponent who didn\'t dra
   check('op put its land down and drew nothing; op2 (no land) drew; no gap', o.you.hand.length === 0 && o2.you.hand.length === 1 && !H.skips().length, [g.you.hand.length, o.you.hand.length, o2.you.hand.length, H.skips()]);
 });
 
+row('Increasing Confusion: "If this spell was cast from a graveyard, that player mills twice that many cards instead." (a8)', () => {
+  const got = [];
+  for (const fromGy of [false, true]) {
+    const H = table(['Increasing Confusion', 'Island x30'], ['Plains x30']); const g = H.G('me'), o = H.G('op');
+    H.t.active = g; g.phase = 'main1'; H.put('me:Increasing Confusion', fromGy ? 'graveyard' : 'hand'); const l0 = o.you.library.length;
+    H.cast('me:Increasing Confusion', { aim: 'op', x: 3, pool: ['U', 'C', 'C', 'C', 'U', 'C', 'C', 'C'], from: fromGy ? 'graveyard' : undefined, mode: fromGy ? 'flashback' : undefined }); H.settle();
+    got.push(l0 - o.you.library.length, H.skips().length);
+  }
+  check('X=3: 3 from hand, 6 by flashback; no gap', got.join() === '3,0,6,0', got);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

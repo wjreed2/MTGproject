@@ -3326,7 +3326,7 @@ function millOp(g, e, ctx) {
       // graveyard (it counted yours for every player)
       const theirGy = RML.theirGy(e, rd.words);   // (read/mill.js; house B1, Keening Stone: "… in that player's graveyard")
       if (theirGy && !h) return skip(g, ctx, 'mill amount: their graveyard (no table seat)');
-      let n = theirGy ? h.you.graveyard.length : rd.half ? (rd.half === 'up' ? Math.ceil(libN / 2) : Math.floor(libN / 2)) : F.quantity(g, e.n, Object.assign(Object.create(ctx), h && h !== g ? { tpNow: { opp: s } } : {}), 1);
+      let n = rd.twiceX ? 2 * (F.quantity(g, { kind: 'x' }, ctx, 0) || 0) : theirGy ? h.you.graveyard.length : rd.half ? (rd.half === 'up' ? Math.ceil(libN / 2) : Math.floor(libN / 2)) : F.quantity(g, e.n, Object.assign(Object.create(ctx), h && h !== g ? { tpNow: { opp: s } } : {}), 1);
       // c5c34c (Dreamborn Muse: "that player mills X cards, where X is the number of cards in their hand" on my own upkeep): the
       // milling player is this seat itself
       if (n == null && h === g && !theirGy && !rd.half) n = F.quantity(g, e.n, Object.assign(Object.create(ctx), { tpNow: { self: true } }), 1);
