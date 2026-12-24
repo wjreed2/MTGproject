@@ -498,5 +498,86 @@ row('Notorious Throng', () => {
   check('three Faerie Rogues after Lightning Bolt to an opponent', g.bf.filter(o => o.isToken).length === 3, g.bf.map(nm));
 });
 
+
+// ── Card-lock witnesses (24 Dec): cards the pilot changes above left unplayed in the lock's sparring games, each played here by
+// name so the lock's "never saw this work" is answered (engine2/fixtures/card-lock-proven.json).
+const pod = (decks) => { const H = mk(Object.assign({ op: ['Island x8'], op2: ['Plains x8'] }, decks), { ai: true, cards }); for (const s of ['me', 'op', 'op2']) { const x = H.G(s); x.you.hand.slice().forEach(c => x.move(c, 'library')); } return H; };
+console.log('Card-lock witnesses');
+row('Crash the Party', () => {
+  const H = pod({ me: ['Crash the Party', 'Grizzly Bears', 'Hill Giant', 'Forest x8'] }); const g = H.G('me');
+  H.put('me:Grizzly Bears').tapped = true; H.put('me:Hill Giant').tapped = true;
+  H.cast('me:Crash the Party');
+  const rh = g.bf.filter(o => o.isToken && /rhino/i.test((o.def.subLc || []).join(' ')));
+  check('two tapped creatures: two tapped 4/4 Rhino Warriors', rh.length === 2 && rh.every(o => o.tapped), H.bf('me'));
+});
+row('Dune Chanter', () => {
+  const H = pod({ me: ['Dune Chanter', 'Forest x8'] });
+  H.put('me:Dune Chanter'); const n = H.G('me').you.library.length;
+  H.activate('me:Dune Chanter', 0);
+  check('{T}: mill two cards', H.G('me').you.library.length === n - 2 && H.z('me', 'graveyard').length === 2, H.z('me', 'graveyard'));
+});
+row('Waxing Moon', () => {
+  const H = pod({ me: ['Waxing Moon', 'Kruin Outlaw', 'Forest x8'] }); const g = H.G('me');
+  const k = H.put('me:Kruin Outlaw');
+  H.cast('me:Waxing Moon', { aim: k });
+  check('the Werewolf is transformed (Terror of Kruin Pass, 3/3)', H.log(/transforms into Terror of Kruin Pass/, 6).length === 1 && g.chars(k).power === 3, [ g.chars(k).power, H.log(null, 4)]);
+  check('creatures of mine gain trample', g.chars(k).keywords.has('trample'), [...g.chars(k).keywords]);
+});
+row("Bolas's Citadel", () => {
+  const H = pod({ me: ["Bolas's Citadel", 'Ornithopter x10', 'Swamp x8'] }); const g = H.G('me');
+  H.put("me:Bolas's Citadel"); for (let i = 0; i < 10; i++) { const o = H.find('me:Ornithopter', ['library', 'hand']); g.move(o, 'battlefield'); o.sick = false; } H.settle();
+  const k = H.def("Bolas's Citadel").activated.findIndex(r => /Sacrifice ten/i.test(r.a.text || ''));
+  const r = H.activate("me:Bolas's Citadel", k);
+  check('{T}, sacrifice ten nonland permanents: each opponent loses 10 life', r === true && H.G('op').you.life === 30 && H.G('op2').you.life === 30, [r, H.life(), H.bf('me').length]);
+});
+row('Raubahn, Bull of Ala Mhigo', () => {
+  const H = pod({ me: ['Raubahn, Bull of Ala Mhigo', 'Bonesplitter', 'Hill Giant', 'Mountain x8'] }); const g = H.G('me');
+  H.put('me:Raubahn, Bull of Ala Mhigo'); H.put('me:Bonesplitter'); H.put('me:Hill Giant');
+  H.turn('me', { attack: [['me:Raubahn, Bull of Ala Mhigo', 'op'], ['me:Hill Giant', 'op']] });
+  const b = g.bf.find(o => nm(o) === 'Bonesplitter');
+  check('attacks: the Equipment is attached to an attacking creature', !!b && !!b.attachedTo && ['Raubahn, Bull of Ala Mhigo', 'Hill Giant'].includes(nm(b.attachedTo)), [b && b.attachedTo && nm(b.attachedTo), H.log(/Raubahn|Bonesplitter|attach/, 8)]);
+});
+row('MacCready, Lamplight Mayor', () => {
+  const H = pod({ me: ['MacCready, Lamplight Mayor', 'Plains x8'], op: ['Craw Wurm', 'Island x8'] });
+  H.put('me:MacCready, Lamplight Mayor'); H.put('op:Craw Wurm');
+  H.turn('op', { attack: [['op:Craw Wurm', 'me']] });
+  check('a 6/4 attacks me: its controller loses 2 life and I gain 2', H.G('op').you.life === 38 && H.G('me').you.life === 40 - 6 + 2, H.life());
+});
+row('Thunderhawk Gunship', () => {
+  const H = pod({ me: ['Thunderhawk Gunship', 'Grizzly Bears', 'Hill Giant', 'Plains x8'] }); const g = H.G('me');
+  const gun = H.put('me:Thunderhawk Gunship'); H.put('me:Grizzly Bears'); let fly = null;
+  H.turn('me', { main1: () => { gun.crewedKey = g.turnKey; }, attack: [['me:Thunderhawk Gunship', 'op'], ['me:Grizzly Bears', 'op']] });
+  fly = H.log(/flying/, 6);
+  check('attacks: attacking creatures gain flying', H.log(/Thunderhawk Gunship/, 10).length > 0 && fly.length > 0, H.log(/Thunderhawk|flying/, 8));
+});
+row("Liliana's Contract wins", () => {
+  const H = pod({ me: ["Liliana's Contract", 'Bloodgift Demon', 'Rakdos, Patron of Chaos', 'Lord of the Pit', 'Archfiend of Ifnir', 'Swamp x8'] }); const g = H.G('me');
+  for (const c of ['Bloodgift Demon', 'Rakdos, Patron of Chaos', 'Lord of the Pit', 'Archfiend of Ifnir', "Liliana's Contract"]) H.put('me:' + c);
+  H.turn('me', {});
+  check('four Demons with different names at my upkeep: I win', H.G('op').you.lost === true || H.G('op').lost === true || g.won === true, [H.G('op').lost, H.G('op').you.lost, g.won, H.log(/win|lose|Contract/, 6)]);
+});
+row('Blight Titan', () => {
+  const H = pod({ me: ['Blight Titan', 'Craw Wurm', 'Hill Giant', 'Swamp x8'] }); const g = H.G('me');
+  for (const c of ['Craw Wurm', 'Hill Giant']) { const o = H.find('me:' + c); g.you.library.splice(g.you.library.indexOf(o), 1); g.you.library.unshift(o); }
+  const top2 = g.you.library.slice(0, 2).map(nm);
+  H.cast('me:Blight Titan');
+  const inc = g.bf.find(o => o.isToken && /incubator/i.test(nm(o) + (o.def.subLc || []).join(' ')));
+  const want = g.you.graveyard.filter(o => o.def.types.has('creature')).length;
+  check('enters: mills two, then an Incubator with X counters (X = creature cards in my graveyard)', !!inc && ((inc.counters || {})['+1/+1'] || 0) === want && want >= 1, [top2, H.z('me', 'graveyard'), inc && inc.counters, H.bf('me')]);
+});
+row('Forge of Heroes', () => {
+  const H = pod({ me: ['Forge of Heroes', 'Forest x8'] }); const g = H.G('me');
+  H.put('me:Forge of Heroes'); const cmd = g.you.command[0];
+  if (cmd) { g.move(cmd, 'battlefield'); cmd.sick = false; H.settle(); }
+  const r = H.activate('me:Forge of Heroes', H.def('Forge of Heroes').activated.findIndex(x => /commander/i.test(x.a.text || '')), { aim: cmd });
+  check('{T}: my commander that entered this turn gets a +1/+1 counter', r === true && cmd && ((cmd.counters || {})['+1/+1'] || 0) === 1, [r, cmd && nm(cmd), cmd && cmd.counters]);
+});
+row('Bloodchief Ascension', () => {
+  const H = pod({ me: ['Bloodchief Ascension', 'Thought Scour', 'Swamp x8'] }); const g = H.G('me');
+  const a = H.put('me:Bloodchief Ascension'); a.counters = { quest: 3 };
+  H.cast('me:Thought Scour', { aim: 'player:op' });
+  check('three quest counters, two cards to an opponent\'s graveyard: 2 life twice', H.G('op').you.life === 36 && g.you.life === 44, [H.life(), H.z('op', 'graveyard')]);
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
