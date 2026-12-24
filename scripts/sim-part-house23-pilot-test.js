@@ -1712,5 +1712,31 @@ row("Hot Pursuit: two players lost, nothing goaded or suspected: 'They gain hast
     check('no gaps', H.skips().length === 0, H.skips());
   } finally { F.condition = cond0; }
 });
+row("Ballad of the Black Flag chapter I: mills three and may put the historic card among them into hand, no gap (online b58)", () => {
+  const H = mk({ me: ['Ballad of the Black Flag', 'Sol Ring', 'Hill Giant', 'Craw Wurm'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  for (const c of ['Craw Wurm', 'Sol Ring', 'Hill Giant']) { const o = H.find('me:' + c); g.you.library.splice(g.you.library.indexOf(o), 1); g.you.library.unshift(o); }
+  H.cast('me:Ballad of the Black Flag', { pool: ['U', 'U', '1', '1'] }); H.settle();
+  check('Sol Ring to hand', g.you.hand.some(o => o.def.name === 'Sol Ring'), [g.you.hand.map(o => o.def.name), H.log(/mill|hand|Ballad/i, 6)]);
+  check('Hill Giant and Craw Wurm milled', ['Hill Giant', 'Craw Wurm'].every(n => g.you.graveyard.some(o => o.def.name === n)), g.you.graveyard.map(o => o.def.name));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Azra Oddsmaker: discards a spare land, chooses its own creature able to attack (not a summoning-sick one), draws two when it connects (open item)", () => {
+  const H = mk({ me: ['Azra Oddsmaker', 'Hill Giant', 'Craw Wurm', 'Forest x14'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Azra Oddsmaker'); const hg = H.put('me:Hill Giant'); lands(H, 7, 'Forest'); H.settle();
+  for (let i = 0; i < 4; i++) { const f = g.you.library.find(o => o.def.name === 'Forest'); g.you.library.splice(g.you.library.indexOf(f), 1); g.you.hand.push(f); f.zone = 'hand'; }
+  const h0 = g.you.hand.length;
+  H.turn('me', { main1: () => { const cw = H.put('me:Craw Wurm'); cw.sick = true; H.settle(); }, attack: [['me:Hill Giant', 'op'], ['me:Azra Oddsmaker', 'op']] });
+  check('a card discarded', H.log(/discards/, 3).length > 0, H.log(/Azra|discard/i, 6));
+  check('Craw Wurm (summoning sick) not chosen', !H.log(/chooses Craw Wurm/, 3).length, H.log(/chooses/, 3));
+  check('drew two on combat damage', g.you.hand.length === h0 + 1 - 1 + 2, [h0, g.you.hand.length, H.log(/draws|chooses/, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Reins of Power: the AI aims at the opponent with creatures to take, not the one with the least life and none (house18)", () => {
+  const H = mk({ me: ['Reins of Power', 'Island x8'], op: ['Plains x8'], op2: ['Craw Wurm', 'Plains x8'] }, { ai: true, cards });
+  const g = H.G('me'); H.put('op2:Craw Wurm'); H.settle(); H.G('op').you.life = 10;
+  H.cast('me:Reins of Power', { pool: ['U', 'U', '1', '1'] }); H.settle();
+  check('Craw Wurm taken', g.bf.some(o => o.def.name === 'Craw Wurm'), [g.bf.map(o => o.def.name), H.log(/./, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -249,7 +249,7 @@ function read(e, a, def) {
   if (/^they gain\b/i.test(text.trim()) && /\bcreate\b[^.]*\btokens?\b[^.]*\.\s*they gain\b/i.test(at)) rd.lastRef = true;
   // T326 (Hot Pursuit): "gain control of all … creatures until end of turn. Untap them. They gain haste until end of turn.": the creatures
   // the control change took (ctx.last, carried by the untap between)
-  if ((/^they gain\b/i.test(text.trim()) || (!text.trim() && f && /^they$/i.test(norm(f.text)))) && /\bgain control of all [^.]+\. untap them\. they gain\b/i.test(at)) rd.lastRef = true;
+  if ((/^they gain\b/i.test(text.trim()) || (!text.trim() && f && /^they$/i.test(norm(f.text)))) && /\bgain control of all [^.]+\. untap them\. they gain\b/i.test(at)) { rd.lastRef = true; rd.groupRef = true; }   // groupRef: the group taken, none when it took none (house17)
   // T300 (Aven Mimeomancer): "… has flying for as long as it has a feather counter on it" (611.2b): the grant lasts while the
   // object has that counter (effects.js grant_keyword: the mod's while, Game#_refresh expires it); the data's condition is these words
   { const wc = /^for as long as (?:it|that creature) has an? ([a-z0-9+\/-]+) counter on it$/i.exec(String((e.condition && e.condition.text) || '').trim());

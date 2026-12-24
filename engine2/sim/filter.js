@@ -187,7 +187,8 @@ function interpretText(text) {
     eat(/^planeswalkers? that (?:was|were) activated this turn or tapped creatures?$/, (g, o) => { const h = o.home || g; return o.def.isPlaneswalker && o.zone === 'battlefield' ? !!(o.used && o.used.pw && o.used.pw === h.loyKey()) : !!o.tapped && h.isCreature(o); });   // (T326: "with different controllers", Cloud's Limit Break)
     // T326: "a creature card from among them" (Aethermage's Touch): the pool the effect chooses from (the revealed / looked-at
     // cards: effects.js play_from_zone pool 'revealed'), not a qualifier of each card
-    eat(/\bfrom among (?:them|those cards)$/g, () => true);
+    // b58 (Ballad of the Black Flag: "You may put a historic card from among them", filed as "historic card among them"): the same pool
+    eat(/\b(?:from )?among (?:them|those cards)$/g, () => true);
     eat(/\byou (?:both )?own and control\b/g, (g, o, src) => { const me = (src && src.home) || g; return (o.home || g) === me && !o.stolen; });
     // e2 (Coveted Falcon): "target permanent you own but don't control": another player controls it, taken from the source's
     // controller (Game#takeControl marks o.stolen.from; Game#ownerSeat)
@@ -520,6 +521,8 @@ function interpretText(text) {
   eat(/\byour first instant or sorcery spell from your graveyard each turn\b/g, (g, o) => { if (!(o.def.types.has('instant') || o.def.types.has('sorcery')) || castZone(o) !== 'graveyard') return false; const L = ((o.home || g).you.castLog || []).filter(c => c.from === 'graveyard' && ((c.types || []).includes('instant') || (c.types || []).includes('sorcery'))); return L.length === 1 && (!L[0].obj || L[0].obj === o); });   // T326 (Patrician Geist: "spells you cast from your graveyard")
   eat(/\b(destroyed|exiled|sacrificed) this way\b/g, null);
   // trip3 (Zenos yae Galvus): "creatures other than ~ and the chosen creature": the creature its choice kept (obj.chosenPerm) too
+  // online b5x (Azra Oddsmaker: "choose a creature. Whenever that creature …"): the creature chosen as it resolved (effects.js choose any_creature: src.chosenPerm)
+  eat(/^(?:the )?chosen creature$/g, (g, o, src) => !!(src && src.chosenPerm && src.chosenPerm.o === o));
   eat(/\bother than (?:this creature|~) and the chosen creature$/g, (g, o, src) => o !== src && !(src && src.chosenPerm && src.chosenPerm.o === o));
   eat(/\bother than [a-z' ,-]+$/g, (g, o, src) => o !== src);
   // T326: "Equipment named Sword of Kaldra, Shield of Kaldra, and Helm of Kaldra" (Shield of Kaldra): any one of the names listed

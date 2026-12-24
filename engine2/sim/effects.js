@@ -1551,6 +1551,13 @@ function nameGuess(g, e, ctx) {
   if (h === g) g.damageYou(n, ctx.src, { damage: true, src: ctx.src }); else { const p = g.livingOpps().find(x => x.game === h); if (p) g.damageOpp(p, n, { damage: true, src: ctx.src }); }
   return true;
 }
+// house18 (Reins of Power): the ability gains control of creatures or permanents "target opponent" controls (read as gain_control
+// aimed at target_opponent): the AI's opponent is the one with the most to take
+function takesFromOpp(e, ctx) {
+  const effs = [].concat((((ctx && (ctx.rec || ctx.triggerRec)) || {}).a || {}).effects || [], e ? [e] : []);
+  if (!effs.some(x => x && x.op === 'gain_control')) { const d = ctx && ctx.src && ctx.src.def; if (d && d.types && (d.types.has('instant') || d.types.has('sorcery'))) for (const r of d.statics || []) for (const x of (r.a && r.a.effects) || []) effs.push(x); }
+  return effs.some(x => x && x.op === 'gain_control' && x.target && x.target.who === 'target_opponent');
+}
 function chosenPlayer(g, e, ctx, ai) {
   if (ctx.tpPick && ctx.tpPick.has(e)) return ctx.tpPick.get(e);
   if (!g.table || !ctx.announcing) return undefined;
@@ -1570,6 +1577,14 @@ function chosenPlayer(g, e, ctx, ai) {
     if (who === 'target_player' && g.pilot.chooseTargetPlayer) pick = g.pilot.chooseTargetPlayer(g, ctx, e, { self: aiSelf(e, ctx), exclude: ctx.tpExclude }) || null;
     else if (ai && !(who === 'target_opponent' && g.pilot.chooseTargetPlayer)) pick = ai() || null;
     else if (who === 'target_player' && aiSelf(e, ctx)) pick = { self: true };
+    else if (who === 'target_opponent' && !g.isHuman && !g.turnCtl && !(g.thatOpp && !g.thatOpp.dead) && takesFromOpp(e, ctx)) {
+      // house18 (Reins of Power: "… You and that opponent each gain control of all creatures the other controls until end of turn"):
+      // the AI aimed it at the opponent with the least life, who had no creature, and took nothing: the opponent whose creatures
+      // are worth most (power and toughness), among those it may target
+      const worth = o => { const h = o.game; return h ? h.bf.filter(x => !x.phasedOut && h.isCreature(x)).reduce((n, x) => { const c = h.chars(x); return n + Math.max(0, c.power) + Math.max(0, c.toughness) / 2; }, 0) : 0; };
+      const os = g.livingOpps().filter(o => !o.game.playerHexproof(g) && playerLegal(g, { opp: o }, ctx && ctx.src)).sort((a, b) => worth(b) - worth(a));
+      pick = os.length ? { opp: os[0] } : null;
+    }
     else { const o = g.targetOpp(); pick = o ? { opp: o } : null; }
   } finally { g.thatOpp = was; g.tpTargeting = wasT; g.tpExclude = wasX; }
   // e3e415 (Rix Maadi Guildmage, read/lose_life.js lostOnly): "target player who lost life this turn": only such a player (the AI: an
@@ -8203,7 +8218,7 @@ const OPS = {
       const effs = ((ctx.triggerRec || ctx.rec || {}).a || {}).effects || [], gc = effs.find(y => y && y.op === 'gain_control');
       if (gc && effs.indexOf(gc) < effs.indexOf(e) && gc.rd && gc.rd.haste && gc.rd.form === 'target') return false;
     }
-    if (rd.lastRef && !rd.anaphor && !ctx.announcing && e.target && !e.target.n_targets && e.target.object && e.target.object.all && !(ctx.last && ctx.last.length)) return false;   // (house17 Hot Pursuit: "They gain haste" after a gain-control that took none: nothing, not the data's filter)
+    if (rd.groupRef && !ctx.announcing && !(ctx.last && ctx.last.length)) return false;   // (house17 Hot Pursuit: "They gain haste" after a gain-control that took none: nothing, not the data's filter)
     const made = rd.lastRef && (noAim || !(rd.anaphor && ctx.aimed && ctx.aimed.length)) && ctx.last && ctx.last.length;
     // T288: "suspect target creature" (701.60, a drawback: it can't block; Nelly Borca then goads every suspected creature): the
     // AI aims at another player's best creature (ownTargets offers the AI only its own); none: its own as before
@@ -16243,6 +16258,16 @@ const OPS = {
       const handNext = !libNext && ((ctx.rec && ctx.rec.a && ctx.rec.a.effects) || ((ctx.src && ctx.src.def && ctx.src.def.abilities || []).find(a => (a.effects || []).includes(e)) || {}).effects || []).some(x => x && x.op === 'reveal' && x.target && /^target_(?:opponent|player)$/.test(x.target.who || '') && x.target.object && x.target.object.zone === 'hand');
       keep('chosenCardType', g.pilot.chooseCardType ? g.pilot.chooseCardType(g, src, rd.opts, null, libNext ? { lib: true } : handNext ? { oppHand: true } : undefined) : rd.opts[0]);
       g.note(`    ${cardName(ctx)}: chooses ${ctx.chosenCardType}`);
+      return true;
+    }
+    if (rd.kind === 'any_creature') {   // online b5x (Azra Oddsmaker: "choose a creature. Whenever that creature deals combat damage to a player this turn, …"): a creature on any battlefield, chosen as it resolves (608.2d); the AI: its own one able to attack and most likely to connect (evasion, then power); the person is asked
+      const cands = g.bf.concat(g.table ? g.foreignBf() : []).filter(o => !o.phasedOut && (o.home || g).isCreature(o));
+      if (!cands.length) { g.note(`    ${cardName(ctx)}: no creature to choose`); return false; }
+      const mine = cands.filter(o => (o.home || g) === g), score = o => { const h = o.home || g, c = h.chars(o); return (o.tapped || (h === g && h.cantAttackWhy && h.cantAttackWhy(o)) ? -50 : 0) + (h.hasKw(o, 'flying') || h.hasKw(o, 'menace') || h.hasKw(o, 'trample') || h.hasKw(o, 'unblockable') ? 10 : 0) + c.power; };
+      const pick = g.isHuman && g.pilot.chooseCreatures ? ([].concat(g.pilot.chooseCreatures(g, cands, 1, 'choose', { src }) || []).find(o => cands.includes(o)) || null) : (mine.length ? mine : cands).slice().sort((a, b) => score(b) - score(a))[0];
+      if (!pick) return false;
+      keep('chosenPerm', { o: pick, moves: pick.moves || 0 }); ctx.last = [pick];
+      g.note(`    ${cardName(ctx)}: chooses ${pick.def.name}`);
       return true;
     }
     return skip(g, ctx, 'choice not modelled (' + rd.kind + '): ' + (e.text || ctx.abilityText || '').slice(0, 60));
