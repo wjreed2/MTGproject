@@ -7310,7 +7310,7 @@ class Game {
   /** The mana the rules add when `obj` is tapped for `units` (triggered mana abilities: straight into the pool), and whether it is kept from untapping. */
   manaBonusFor(obj, units) {
     const out = [], from = [];
-    let same = 0, painN = 0;
+    let same = 0, painN = 0, painSrc = null;
     let freeze = false;
     const land = this.isLandObj(obj), basic = obj.def.supertypes && obj.def.supertypes.has('basic');
     for (const { src, home, sp } of this.manaBonuses().list) {
@@ -7330,7 +7330,7 @@ class Game {
         if (sp.whose === 'you' ? home !== this : sp.whose === 'opp' ? home === this : false) continue;
       }
       if (sp.srcTapped && !src.tapped) continue;                            // online b11 (Barbflare Gremlin): "if this creature is tapped"
-      if (sp.pain) painN += sp.pain;                                        // (…"Then that land deals 1 damage to that player": the tap's pain)
+      if (sp.pain) { painN += sp.pain; if (sp.painSelf) painSrc = src; }                                        // (…"Then that land deals 1 damage to that player": the tap's pain)
       if (sp.monarch && !home.you.monarch) continue;                       // Regal Behemoth: "while you're the monarch"
       if (sp.forC && !units.some(u => u === 'C')) continue;                 // Forsaken Monument: "for {C}
       if (sp.sameName && !(src.imprinted && src.imprinted.def.name === obj.def.name)) continue;     // Extraplanar Lens
@@ -7344,7 +7344,7 @@ class Game {
       else add = sp.units.slice();
       out.push(...add); from.push(src.def.name);
     }
-    return { units: out, same, from, freeze, pain: painN };
+    return { units: out, same, from, freeze, pain: painN, painSrc };   // (twin painSrc: Overabundance deals the damage itself)
   }
   sources() {
     if (this._landSrcOnly) { this._landSrcOnly = false; try { return this.sources().filter(x => x.obj && x.obj.zone === 'battlefield' && this.isLandObj(x.obj)); } finally { this._landSrcOnly = true; } }   // trip3 (Word of Command: Game#wordCommand): its lands' mana only
@@ -7666,7 +7666,7 @@ class Game {
           const base = pick.units.find(u => u.length > 1);
           if (base && pick.units.filter(u => u === base).length > 1) { const all = pick.units.slice(); linked = { colours: base, build: c => all.map(u => (u === base ? c : u)) }; pick = Object.assign({}, pick, { units: linked.build(base[0]) }); }
         }
-        const entry = { id: obj.id, obj, units: pick.units, input: pick.input, inputPips: pick.inputPips || [], life: (pick.life || 0) + ((bonus && bonus.pain) || 0), pain: (pick.painOpts ? pick.life : pick.pain || 0) + ((bonus && bonus.pain) || 0), hurts: bonus && bonus.pain ? [].concat(pick.hurts || [], [{ op: 'damage', n: { kind: 'fixed', value: bonus.pain }, target: { who: 'you' }, text: 'That land deals ' + bonus.pain + ' damage to you.' }]) : pick.hurts || null, painOpts: pick.painOpts || null, freeColours: pick.freeColours || '', oneShot: !!pick.sac, extra: pick.extra || null, noTap: !!pick.noTap, gainedRec: pick.gainedRec || null,
+        const entry = { id: obj.id, obj, units: pick.units, input: pick.input, inputPips: pick.inputPips || [], life: (pick.life || 0) + ((bonus && bonus.pain) || 0), pain: (pick.painOpts ? pick.life : pick.pain || 0) + ((bonus && bonus.pain) || 0), hurts: bonus && bonus.pain && !bonus.painSrc ? [].concat(pick.hurts || [], [{ op: 'damage', n: { kind: 'fixed', value: bonus.pain }, target: { who: 'you' }, text: 'That land deals ' + bonus.pain + ' damage to you.' }]) : pick.hurts || null, hurts2: bonus && bonus.pain && bonus.painSrc ? { e: [{ op: 'damage', n: { kind: 'fixed', value: bonus.pain }, target: { who: 'you' }, text: bonus.painSrc.def.name + ' deals ' + bonus.pain + ' damage to you.' }], src: bonus.painSrc } : null, painOpts: pick.painOpts || null, freeColours: pick.freeColours || '', oneShot: !!pick.sac, extra: pick.extra || null, noTap: !!pick.noTap, gainedRec: pick.gainedRec || null,
           bonusFrom: bonus && bonus.from.length ? bonus.from : null, freeze: !!(bonus && bonus.freeze) || !!pick.freeze, mult: mult > 1 && !pick.input && !pick.sac && !pick.noTap ? mult : 1, linked, riders: pick.riders || null, only: pick.only || null, grant: pick.grant || null, doublePool: !!pick.doublePool, abilText: pick.abilText || null };   // T342: doublePool; T122: the restriction / rider its mana carries (mana.js tagUnit)
         // (P9c) The permanent's other mana abilities, one per tap like this one (605.1a: each is its own ability): offered as
         // alternatives (`alts`) the payment planner tries when the first does not pay (Game#_planPay, legal.js payPlan), each
@@ -7960,7 +7960,7 @@ class Game {
     this._payObjs = new Set(order.map(id => (byId.get(id) || {}).obj).filter(Boolean));
     // T342: which mana ability of which permanent made the mana spent (a trigger split from one of them: trigger.spentFrom)
     plan.paidAbil = order.map(id => byId.get(id)).filter(s => s && s.obj).map(s => ({ obj: s.obj, text: s.abilText || null })).concat((plan._float || []).filter(f => f && f.obj).map(f => ({ obj: f.obj, text: f.text || null })));   // T342: the sources this payment uses (a "tap X untapped tokens" cost leaves them)
-    for (const id of order) { const s = byId.get(id); if (!s) continue; life += (s.life || 0) - (s.pain || 0); if (s.hurts) hurt.push({ e: s.hurts, src: s.obj });
+    for (const id of order) { const s = byId.get(id); if (!s) continue; life += (s.life || 0) - (s.pain || 0); if (s.hurts) hurt.push({ e: s.hurts, src: s.obj }); if (s.hurts2) hurt.push(s.hurts2);
       if (s.painOpts) {
         // what the one unit it made paid: generic (or a colour a painless ability makes) takes no damage
         const sp = (plan.spentUnits || []).filter(u => u.src === s.id), pip = sp.length ? sp[0].pip : null;

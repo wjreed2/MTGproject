@@ -171,5 +171,16 @@ row('Open the Omenpaths', () => {
   check('four mana of two colours, two of each, every unit restricted', H.log(/mana of another colour/, 3).length === 1 && us.length === 4 && cols.length === 2 && cols.every(c => us.filter(u => String(u) === c).length === 2) && us.every(u => typeof u === 'object' && typeof u.only === 'function') && H.skips().length === 0, [us.map(String), H.skips()]);
 });
 
+console.log('"that player adds one mana of any type that land produced, and this enchantment deals 1 damage to the player" (online mix23: Overabundance)');
+row('Overabundance', () => {
+  const H = table(['Overabundance', 'Hill Giant', 'Mountain x30'], ['Savannah Lions', 'Plains x30']); const g = H.G('me'), o = H.G('op');
+  g.you.hand.slice().forEach(x => g.move(x, 'library'));
+  puts(H, 'me', 'Mountain', 2); H.put('me:Overabundance'); H.put('me:Hill Giant', 'hand');
+  H.cast('me:Hill Giant', { noMana: true });
+  check('two Mountains pay for a four-mana spell; 1 damage for each land tapped', H.bf('me').includes('Hill Giant') && g.you.life === 38 && H.skips().length === 0, [H.bf('me'), g.you.life, H.skips()]);
+  H.put('op:Plains'); H.put('op:Savannah Lions', 'hand'); H.cast('op:Savannah Lions', { noMana: true });
+  check('another player\'s land: that player takes the damage', H.bf('op').includes('Savannah Lions') && o.you.life === 39 && g.you.life === 38, [o.you.life, g.you.life]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
