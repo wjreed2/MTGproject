@@ -3422,6 +3422,10 @@ function tokenAbilities(text, name) {
     if (m[3]) effects.push({ op: 'restriction', text: /nonartifact/i.test(m[3]) ? 'Spend this mana only to cast artifact spells.' : m[3].trim() });
     return { kind: 'mana', cost: cost(m[1]), effects };
   });
+  // mix11 (Ginger, Queen of Sweets's Gingerbrute): "{1}: This token can't be blocked this turn except by creatures with haste": the
+  // printed Gingerbrute's own shape (restriction blocked_only_by on itself until end of turn)
+  take(new RegExp('((?:\\{[^}]+\\})+): ' + me + " can'?t be blocked this turn except by creatures with ([a-z ]+?)\\.?(?=[;\\s]|$)", 'i'), m => ({ kind: 'activated', cost: cost(m[1]),
+    effects: [{ op: 'restriction', restriction_kind: 'blocked_only_by', target: { who: 'you', object: { or_self: true } }, duration: 'eot', text: "can't be blocked this turn except by creatures with " + m[2].toLowerCase() }] }));
   take(/((?:\{[^}]+\}|sacrifice this (?:token|artifact))(?:, (?:\{[^}]+\}|sacrifice this (?:token|artifact)))*): you gain (\d+) life\.?/i, m => ({ kind: 'activated', cost: cost(m[1]), effects: [{ op: 'gain_life', n: { kind: 'fixed', value: +m[2] }, target: you }] }));
   // t326 (Sengir Nosferatu's Bat): "{1}{B}, Sacrifice this token: Return an exiled card named Sengir Nosferatu to the battlefield under its
   // owner's control." (read/reanimate.js 'named_exile')
@@ -3625,7 +3629,7 @@ function tokenAbilities(text, name) {
   take(/\bfirebending \d+\b/i, () => null);                                                  // T87: the keyword (Game#kwParams reads its N)
   take(/^(?:enters )?tapped(?: and attacking(?: that (?:player|opponent))?)?\.?$/i, () => null);   // T87: read/create_token.js rd.tapped / rd.attacking
   if (out.length) rest = rest.replace(/^[\s"“”]*and[\s"“”]*$/i, '');   // (T326: two quoted abilities, '"…" and "…"': the joiner)
-  rest = rest.replace(/[\s."“”]+/g, '');
+  rest = rest.replace(/[\s.;"“”]+/g, '');   // (mix11 Gingerbrute: the "; " between a predefined token's abilities)
   return rest ? null : out;
 }
 

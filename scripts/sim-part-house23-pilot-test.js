@@ -1097,5 +1097,21 @@ row("Teferi's Honor Guard", () => {
   const z = t.zone; const a = H.activate("me:Teferi's Honor Guard", 0, { pool: ['U', 'U'] }); H.settle();
   check('flanking: the blocking Bears 1/1, they die and the Guard lives; {U}{U} phases it out; no gap (online b18)', String(pt) === '1/1' && gb.zone !== 'battlefield' && z === 'battlefield' && a === true && t.zone === 'phased' && H.skips().length === 0, [pt, gb.zone, z, a, t.zone, H.skips()]);
 });
+row('Spells that count or touch what is not there are held (house8)', () => {
+  const cast = (spell, mine, op, n) => turn([spell].concat(mine.length ? mine : []).concat(['Mountain x10', 'Forest x6', 'Swamp x6', 'Island x6']), ['Hill Giant', 'Island x8'], (H, g) => { lands(H, n, 'Mountain'); lands(H, 3, 'Forest'); lands(H, 3, 'Swamp'); lands(H, 2, 'Island'); for (const m of mine) H.put('me:' + m); if (op) H.put('op:Hill Giant'); H.put('me:' + spell, 'hand'); }).log.some(l => new RegExp('cast ' + spell).test(l));
+  const r = { strikeNone: cast('Goblin War Strike', [], false, 2), strikeOne: cast('Goblin War Strike', ['Goblin Piker'], false, 2),
+    hymnNone: cast('Battle Hymn', [], false, 2), overrunNone: cast('Overrun', [], false, 3), hazeNone: cast('Haze of Rage', [], false, 2),
+    tipNone: cast('Tip the Scales', [], true, 3), clockNone: cast('Clockspinning', [], false, 2) };
+  r.tipOne = cast('Tip the Scales', ['Hill Giant'], true, 3); r.clockOne = cast('Clockspinning', ['Hill Giant'], false, 2);
+  check('none cast on an empty board; Goblin War Strike cast with a Goblin', !r.strikeNone && r.strikeOne && !r.hymnNone && !r.overrunNone && !r.hazeNone && !r.tipNone && !r.clockNone, r);
+});
+row('Ginger, Queen of Sweets', () => {
+  const H = mk({ me: ['Ginger, Queen of Sweets', 'Plains x4'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const gq = H.put('me:Ginger, Queen of Sweets'); H.settle(); const rec = gq.def.triggers.find(r => r.a.trigger.event === 'upkeep');
+  require('../engine2/sim/effects').run(g, rec.a.effects, { src: gq }); H.settle();
+  const t = g.bf.find(o => o.isToken), acts = t ? t.def.activated : [];
+  const a1 = t ? H.activate('me:Gingerbrute', 0, { pool: ['W'] }) : null; H.settle(); const life = g.you.life; t.tapped = false; t.sick = false; const a2 = t ? H.activate('me:Gingerbrute', 1, { pool: ['W', 'W'] }) : null; H.settle();
+  check("the Gingerbrute token has both abilities (mix11): the evasion activates, the sacrifice gains 3; no gap", acts.length === 2 && a1 === true && a2 === true && g.you.life === life + 3 && t.zone !== 'battlefield' && H.skips().length === 0, [acts.map(r => r.a.text), a1, a2, life, g.you.life, H.skips()]);
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

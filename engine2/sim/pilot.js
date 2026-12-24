@@ -940,11 +940,12 @@ function makePilot(options) {
    * opponents this turn" at 0 and its "If this spell's prowl cost was paid" cast from hand; house7 Entrapment Maneuver "Target
    * player sacrifices an attacking creature" with no creature attacking, and the step after it that counts "that creature".
    */
+  const DEAD_MAG = new Set(['damage', 'draw', 'gain_life', 'lose_life', 'drain', 'mill', 'add_mana']);
   function deadStep(g, e, ctx, prevDead) {
     if (!e || !g || !g.bf) return false;
     const live = Object.assign({}, ctx || {}, { announcing: true }), all = g.table ? g.table.games : [g];
     const zero = n => { if (!n || !(n.kind === 'count' || n.kind === 'variable') || (n.of && typeof n.of === 'object' && n.of.text)) return false; let v = null; try { v = F.quantity(g, n, live, 1); } catch (_) { v = null; } return v === 0; };
-    if (prevDead && e.n && /\bthat (?:creature|permanent|card)'?s?\b|\bthis way\b/i.test(String(e.n.formula || ''))) return true;
+    if (prevDead && e.n && /\bthat (?:creature|permanent|card)'?s?\b|\bthis way\b|\bthe sacrificed\b/i.test(String(e.n.formula || ''))) return true;
     const f = e.target && e.target.object;
     if (f && /\b(?:attacking|blocking)\b/i.test(String(f.text || '')) && !all.some(h => h.bf.some(o => o.attacking || o.blocking))) return true;
     // b16 (Defile, "Target creature gets -1/-1 until end of turn for each Swamp you control", cast after Massacre Girl left only
@@ -956,6 +957,25 @@ function makePilot(options) {
         if (!any) return true;
       } }
     if (e.op === 'repeat_for_each' || e.op === 'create_token') return zero(e.n);
+    // house8 (seed 20261231): Goblin War Strike with no Goblin, Battle Hymn with no creature: an amount counted now that is 0
+    if (DEAD_MAG.has(e.op) && e.n && e.n.kind === 'count' && zero(e.n)) return true;
+    // Overrun / Haze of Rage with no creature of ours: a pump, keyword or counter on each permanent we control, and none there
+    if ((e.op === 'pump' || e.op === 'grant_keyword' || e.op === 'put_counter') && f && f.all && f.controller === 'you' && !f.zone) {
+      let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && F.matches(g, Object.assign({}, f, { all: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
+      if (!any) return true; }
+    // a return from our own graveyard with no card there it could take (Mythos of Brokkos's second half on an empty graveyard)
+    if ((e.op === 'return_from_gy' || e.op === 'reanimate') && f && f.zone === 'graveyard' && e.target.who === 'you' && (e.zone_from || 'graveyard') === 'graveyard' && g.you && g.you.graveyard) {
+      let any = true; try { any = g.you.graveyard.some(o => F.matches(g, Object.assign({}, f, { zone: null, controller: null, all: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
+      if (!any) return true; }
+    // Tip the Scales with no creature: "Sacrifice a creature." with none of ours to sacrifice (and the step that counts it after)
+    if (e.op === 'sacrifice_forced' && e.target && e.target.who === 'you' && f && !f.all) {
+      let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && F.matches(g, Object.assign({}, f, { controller: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
+      if (!any) return true; }
+    // Clockspinning on turn 1: "Choose a counter on target permanent or suspended card. Remove that counter … or put another of
+    // those counters on it" with no counter on any permanent or card in exile
+    if ((e.op === 'put_counter' && e.counter_kind === 'chosen' && e.target && e.target.n_targets) || e.op === 'modal' && ((e.modes && e.modes.options) || []).length && e.modes.options.every(os => (os || []).length === 1 && os[0] && (os[0].op === 'remove_counter' || os[0].op === 'put_counter') && /\b(?:that|those) counters?\b/i.test(String(os[0].text || '')))) {
+      const has = o => Object.values(o.counters || {}).some(v => +v > 0);
+      if (!all.some(h => h.bf.some(has) || ((h.you && h.you.exile) || []).some(has))) return true; }
     if (e.op === 'untap') { if (!f || !f.all) return false;
       let any = true; try { any = all.some(h => h.bf.some(o => o.zone === 'battlefield' && (o.tapped || (o.def.manaAbilities || []).length || g.isLandObj(o)) && F.matches(g, Object.assign({}, f, { all: null }), o, ctx && ctx.src))); } catch (_) { any = true; }
       return !any; }
