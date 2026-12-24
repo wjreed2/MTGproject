@@ -1260,5 +1260,14 @@ row('Nibelheim Aflame: "Choose target creature you control. It deals damage equa
   H.cast('me:Nibelheim Aflame', { pool: ['R', 'R', 'C', 'C'], aim: w }); H.settle();
   check('the Wurm deals 6 to the Giant, none to itself', hg.zone === 'graveyard' && w.zone === 'battlefield' && !w.damage && !H.skips().length, [hg.zone, w.zone, w.damage, H.skips()]);
 });
+row('Kiora of Salt and Sand: "if you\'ve activated a loyalty ability this turn" untaps the attacker only then (online b23)', () => {
+  for (const act of [true, false]) {
+    const H = mk({ me: ['Kiora of Salt and Sand', 'Liliana of the Veil', 'Gray Ogre', 'Swamp x8'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    H.put('me:Kiora of Salt and Sand'); H.put('me:Liliana of the Veil'); const a = H.put('me:Gray Ogre'); a.sick = false; H.settle();
+    g.pilot.ninjutsu = () => {};
+    H.turn('me', { main1: () => { g.phase = 'main1'; if (act) g.loyaltyKey = g.turnKey; }, attack: [['me:Gray Ogre', 'op']] });   // (what a loyalty activation records: game.js)
+    check(act ? 'a loyalty ability activated: the attacker untapped' : 'none: it stays tapped', a.tapped === !act && !H.skips().length, [a.tapped, H.skips()]);
+  }
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
