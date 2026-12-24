@@ -262,5 +262,81 @@ row('controlled turn', () => {
   check('no land, spell or attack made for the controlled player', did(log, /me controls op/) && !did(log, /play Forest|cast Grizzly Bears|attack with/), log.filter(s => /control|cast|play|attack/.test(s)));
 });
 
+/** A board for seat `me` with the real pilot's choices (main phases still scripted: the caller casts). */
+function board(me, op, setup) {
+  const H = mk({ me, op, op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  for (const s of ['me', 'op', 'op2']) { const x = H.G(s); x.you.hand.slice().forEach(c => x.move(c, 'library')); x.you.command.slice().forEach(c => x.move(c, 'exile')); }
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  if (setup) setup(H, g);
+  return { H, g, real };
+}
+const hostOf = (H, g, name) => { const o = g.bf.concat(H.G('op').bf).find(x => nm(x) === name); return o && o.attachedTo ? nm(o.attachedTo) + (o.attachedTo.isToken ? ' token' : '') + '@' + ((o.attachedTo.home || g) === g ? 'me' : 'op') : 'none'; };
+
+console.log('A "may attach" move goes only to a better host on the right side (C57, C42)');
+row("Ajani's Chosen", () => {
+  const { H, g } = board(["Ajani's Chosen", 'Hill Giant', 'Rancor', 'Pacifism', 'Forest x8'], ['Hill Giant', 'Plains x8'], H => { H.put("me:Ajani's Chosen"); H.put('me:Hill Giant'); H.put('op:Hill Giant'); });
+  H.cast('me:Rancor', { keepTurn: true }); H.settle(); H.cast('me:Pacifism', { keepTurn: true }); H.settle();
+  check('Rancor stays off the Cat token', !/token/.test(hostOf(H, g, 'Rancor')), hostOf(H, g, 'Rancor'));
+  check("Pacifism stays on the opponent's creature", hostOf(H, g, 'Pacifism') === 'Hill Giant@op', hostOf(H, g, 'Pacifism'));
+});
+row('Mantle of the Ancients', () => {
+  const { H, g } = board(['Mantle of the Ancients', 'Hill Giant', 'Reprobation', 'Holy Strength', 'Plains x8'], ['Plains x8'], H => { H.put('me:Hill Giant'); H.put('me:Reprobation', 'graveyard'); H.put('me:Holy Strength', 'graveyard'); });
+  H.cast('me:Mantle of the Ancients', { keepTurn: true }); H.settle();
+  const on = g.bf.filter(o => o.attachedTo && nm(o.attachedTo) === 'Hill Giant').map(nm);
+  check('Holy Strength returns onto its creature, Reprobation stays in the graveyard', on.includes('Holy Strength') && !on.includes('Reprobation'), on);
+});
+
+console.log('Ability-stripping effects aimed at the right creature (C22)');
+row('Minimus Containment', () => {
+  const { H, g } = board(['Burnished Hart', 'Minimus Containment', 'Plains x8'], ['Llanowar Elves', 'Plains x8'], H => { H.put('me:Burnished Hart'); H.put('op:Llanowar Elves'); });
+  H.cast('me:Minimus Containment', { keepTurn: true }); H.settle();
+  check("on the opponent's creature", hostOf(H, g, 'Minimus Containment') === 'Llanowar Elves@op', hostOf(H, g, 'Minimus Containment'));
+});
+row('Abigale, Eloquent First-Year', () => {
+  const { H } = board(['Hill Giant', 'Abigale, Eloquent First-Year', 'Plains x8'], ['Hill Giant', 'Serra Angel', 'Plains x8'], H => { H.put('me:Hill Giant'); H.put('op:Hill Giant'); H.put('op:Serra Angel'); });
+  H.cast('me:Abigale, Eloquent First-Year', { keepTurn: true }); H.settle();
+  check('its keyword counters go to our own vanilla creature', H.log(/loses all abilities/, 3).some(s => /\] {5}Hill Giant loses/.test(s) && !/op's/.test(s)), H.log(/loses all|counter on/, 4));
+});
+
+console.log('Join forces and tax payments (C21)');
+row('Minds Aglow', () => {
+  for (const [n, cast] of [[1, false], [4, true]]) {
+    const { H, g, real } = board(['Minds Aglow', 'Island x10'], ['Plains x8'], (H, g) => { for (const o of g.bf.slice()) if (o.def.isLand) g.move(o, 'library'); for (let i = 0; i < n; i++) H.put('me:Island'); H.put('me:Minds Aglow', 'hand'); });
+    const v = real.priority(g, H.find('me:Minds Aglow', ['hand']));
+    check(`with ${n} Island(s): ${cast ? 'cast' : 'held'}`, (v > 0) === cast, v);
+  }
+});
+row('Mystic Remora, Rhystic Study', () => {
+  for (const [tax, pays] of [['Mystic Remora', false], ['Rhystic Study', true]]) {
+    const { H, g } = board(['Divination', 'Island x10'], [tax, 'Plains x8'], (H, g) => { for (const o of g.bf.slice()) if (o.def.isLand) g.move(o, 'library'); for (let i = 0; i < 7; i++) H.put('me:Island'); H.put('op:' + tax); });
+    g.phase = 'main2'; H.put('me:Divination', 'hand'); H.cast('me:Divination', { keepTurn: true, noMana: true }); H.settle();
+    check(`${tax}: ${pays ? 'paid' : 'not paid'}`, H.log(/me pays \{/, 3).length > 0 === pays, H.log(/pays|pay \{/, 3));
+  }
+});
+
+console.log('Feeding an opponent\'s Desecration Demon on our own turn (C29)');
+row('Desecration Demon', () => {
+  const { log } = turn3(['Llanowar Elves', 'Hill Giant', 'Forest x8'], ['Desecration Demon', 'Swamp x8'], ['Plains x8'], H => { H.put('me:Llanowar Elves'); H.put('me:Hill Giant'); H.put('op:Desecration Demon'); });
+  check('Llanowar Elves is not sacrificed', !did(log, /sacrifice Llanowar Elves/), log.filter(s => /sacrific|Demon/.test(s)));
+});
+
+console.log("An optional discard an opponent's permanent punishes (C27)");
+row('Sauron, the Dark Lord under Bloodchief Ascension', () => {
+  const OPT = require('../engine2/sim/read/optional');
+  const { H, g, real } = board(['Sauron, the Dark Lord', 'Divination', 'Lightning Bolt', 'Hill Giant', 'Swamp x8'], ['Bloodchief Ascension', 'Plains x8']);
+  const asc = H.put('op:Bloodchief Ascension'); H.put('me:Sauron, the Dark Lord'); for (const n of ['Divination', 'Lightning Bolt', 'Hill Giant']) H.put('me:' + n, 'hand'); g.you.life = 29;
+  const sau = g.bf.find(x => nm(x).startsWith('Sauron')), tr = sau.def.triggers.find(r => r.a.trigger.event === 'counter_placed'), br = tr.a.effects[0], M = OPT.of(br, tr.a, sau.def);
+  for (const [q, yes] of [[0, true], [3, false]]) { asc.counters = Object.assign(asc.counters || {}, { quest: q }); check(`${q} quest counters: discard the hand ${yes}`, real.chooseOptional(g, { src: sau, rec: tr }, M, br.sub[0]) === yes); }
+});
+
+console.log("Exiling the graveyards its own creature counts (C37)");
+row('Ashiok, Dream Render with Consuming Aberration', () => {
+  for (const ab of [true, false]) {
+    const { log } = turn3(['Ashiok, Dream Render', 'Consuming Aberration', 'Island x8'], ['Hill Giant x10', 'Plains x8'], ['Plains x8'], H => {
+      H.put('me:Ashiok, Dream Render'); for (let i = 0; i < 6; i++) { const c = H.G('op').you.library.find(o => nm(o) === 'Hill Giant'); if (c) H.G('op').move(c, 'graveyard'); } if (ab) H.put('me:Consuming Aberration'); });
+    check(`Consuming Aberration ${ab ? 'out: the -1 held' : 'absent: the -1 used'}`, did(log, /Ashiok, Dream Render \(loyalty/) === !ab, log.filter(s => /Ashiok/.test(s)));
+  }
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

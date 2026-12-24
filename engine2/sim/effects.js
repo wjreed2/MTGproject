@@ -33,6 +33,8 @@ function poolRec(g, e, ctx) {
   return only || snow || (rm && rm.grant) ? { only, snow, grant: (rm && rm.grant) || null, from: src || null } : null;
 }
 const { tokenDef, copyFace } = require('./cards');
+// keyword counters (122.1b): house C22, Abigale's "loses all abilities. Put a flying counter … on that creature"
+const KW_COUNTERS = new Set(['flying', 'first strike', 'double strike', 'deathtouch', 'decayed', 'exalted', 'haste', 'hexproof', 'indestructible', 'lifelink', 'menace', 'reach', 'shadow', 'trample', 'vigilance']);
 const R = require('./rules');
 const RS = require('./read/restriction');   // P8: restriction wordings read once (e.rd)
 const GA = require('./read/grant_ability');
@@ -11365,6 +11367,7 @@ const OPS = {
       const w = wearer(), host = (picks || []).find(o => cands.includes(o));
       if (!w || !host || !fits(w, host)) return false;
       if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Attach ${w.def.name} to ${host.def.name}`)) return false;
+      if (rd.may && !g.isHuman && g.pilot.wantsAttach && !g.pilot.wantsAttach(g, w, host)) return false;   // (house C57: a "may" move the AI weighs)
       return put(w, host);
     }
     if (rd.form === 'equip_to' && rd.gen) {
@@ -11397,6 +11400,7 @@ const OPS = {
       const wear = ((ctx.picked && ctx.picked.get(wk)) || ws || []).filter(o => o && legal.includes(o) && o !== host && fits(o, host));
       if (!wear.length) return false;
       if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Attach ${wear.map(o => o.def.name).join(', ')} to ${host.def.name}`)) return false;
+      if (rd.may && !g.isHuman && g.pilot.wantsAttach && !wear.every(w => g.pilot.wantsAttach(g, w, host))) return false;   // (house C57)
       let any = false; for (const w of wear) any = put(w, host) || any;
       if (any) ctx.attachedHost = host;   // T326 (Thorin, Mountain-king): "When one or more Equipment become attached to that creature this way"
       return any;
@@ -11551,6 +11555,7 @@ const OPS = {
       const w = (ctx.last || []).find(wearable) || (ctx.evt && wearable(ctx.evt.obj) ? ctx.evt.obj : null), h = rd.hostWorn ? ctx.src && ctx.src.attachedTo : ctx.src;   // (T326 hostWorn: what the source is attached to, Holy Avenger)
       if (!w || !h || h.zone !== 'battlefield' || !fits(w, h)) return false;
       if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Attach ${w.def.name} to ${h.def.name}`)) return false;
+      if (rd.may && !g.isHuman && g.pilot.wantsAttach && !g.pilot.wantsAttach(g, w, h)) return false;   // (house C57)
       return put(w, h);
     }
     if (rd.form === 'host') {
@@ -11574,6 +11579,7 @@ const OPS = {
         g.note(`    ${w.def.name} became an Aura with nothing to enchant: into its owner's graveyard (704.5m)`); (w.home || g).move(w, 'graveyard'); return false; }
       if (!host || !fits(w, host)) return false;
       if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Attach ${w.def.name} to ${host.def.name}`)) return false;
+      if (rd.may && !g.isHuman && g.pilot.wantsAttach && !g.pilot.wantsAttach(g, w, host)) return false;   // (house C57: a "may" move the AI weighs)
       return put(w, host);
     }
     if (rd.form === 'all_from_that') {   // trip3 (Rhuk, Hexgold Nabber; read/attach.js)
@@ -11745,6 +11751,7 @@ const OPS = {
       const w = eqs.filter(o => !o.attachedTo)[0] || eqs[0];
       if (!host || !w || !fits(w, host)) return false;
       if (rd.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, `Attach ${w.def.name} to ${host.def.name}`)) return false;
+      if (rd.may && !g.isHuman && g.pilot.wantsAttach && !g.pilot.wantsAttach(g, w, host)) return false;   // (house C57: a "may" move the AI weighs)
       const did = put(w, host);
       // T326 batch E (Unexpected Request): "If you do, unattach it at the beginning of the next end step." (read/attach.js unattachEnd)
       if (did && rd.unattachEnd) later(g, ctx, 'end', () => { if (w.zone === 'battlefield' && w.attachedTo === host) { w.attachedTo = null; g.dirty(); g.note(`    ${w.def.name} is unattached`); } });
@@ -16984,7 +16991,7 @@ function shapeOp(g, e, ctx, rdOver) {
     const legal = () => table().filter(o => o.zone === 'battlefield' && !(sc.other && o === src) && (f.controller === 'you' ? !g.isForeign(o) : f.controller === 'opp' ? g.isForeign(o) : true) && fitsF(o, f) && legalTarget(g, o, ctx));
     // e2 (read/change_type.js perOpp, Welcome to . . .): up to one for each opponent, the AI taking each one's best
     if (sc.perOpp) objs = chosen(g, e, ctx, () => { const c = legal(); return g.opps.filter(p => !p.dead).flatMap(p => { const theirs = c.filter(o => (o.home || g) === p.game); const pk = g.pilot.chooseShapeTargets ? g.pilot.chooseShapeTargets(g, theirs, 1, { harm: true, upTo: true, src, pt: sp.pt, animate: true }) : theirs.slice(0, 1); return (pk || []).filter(o => theirs.includes(o)).slice(0, 1); }); });
-    else objs = chosen(g, e, ctx, () => { const c = legal(); if (ctx.want && (sc.n || 1) === 1 && c.includes(ctx.want)) return (ctx.aimed = [ctx.want]); if (sp.chosenLand && g.pilot.chooseLandToChange) { const l = g.pilot.chooseLandToChange(g, ctx); return l && c.includes(l) ? [l] : []; } return (g.pilot.chooseShapeTargets ? g.pilot.chooseShapeTargets(g, c, sc.n || 1, { harm: sp.harm && f.controller !== 'you', upTo: sc.upTo, src, pt: sp.pt, onlyPT: !!sp.pt && !sp.types && !sp.subs && !sp.loseAbilities && !sp.colors, animate: !!(sp.types && (sp.types.add || sp.types.set || []).includes('creature')) && !sp.loseAbilities }) : c.slice(0, sc.n || 1)).filter(o => c.includes(o)).slice(0, sc.n || 1); });
+    else objs = chosen(g, e, ctx, () => { const c = legal(); if (ctx.want && (sc.n || 1) === 1 && c.includes(ctx.want)) return (ctx.aimed = [ctx.want]); if (sp.chosenLand && g.pilot.chooseLandToChange) { const l = g.pilot.chooseLandToChange(g, ctx); return l && c.includes(l) ? [l] : []; } return (g.pilot.chooseShapeTargets ? g.pilot.chooseShapeTargets(g, c, sc.n || 1, { harm: sp.harm && f.controller !== 'you', upTo: sc.upTo, src, pt: sp.pt, loseAbi: !!sp.loseAbilities, givesKw: !!sp.loseAbilities && !!((((ctx.ability) || (ctx.rec && ctx.rec.a) || (src && src.def && (src.def.abilities || []).find(x => (x.effects || []).includes(e))) || { effects: [] }).effects || []).some(x => x && x.op === 'put_counter' && KW_COUNTERS.has(String(x.counter_kind || '')))), onlyPT: !!sp.pt && !sp.types && !sp.subs && !sp.loseAbilities && !sp.colors, animate: !!(sp.types && (sp.types.add || sp.types.set || []).includes('creature')) && !sp.loseAbilities }) : c.slice(0, sc.n || 1)).filter(o => c.includes(o)).slice(0, sc.n || 1); });
     if (ctx.announcing) { const pk = ctx.picked && ctx.picked.get(e); if (pk && pk.length) ctx.aimed = pk.slice(); return false; }
   } else {
     if (ctx.announcing) return false;
@@ -21201,6 +21208,12 @@ function gyReturn(g, e, ctx) {
       const own = cs.filter(o => g.you.graveyard.includes(o));
       if (own.length || rd.upTo || rd.any) cs = own;
       if (!cs.length) return [];
+    }
+    // house C42 (Mantle of the Ancients brought Reprobation back onto its own Light-Paws): an Aura returned attached to our own
+    // creature is one that helps it (pilot.wantsAttach); a hostile one stays in the graveyard
+    if (!ch.isHuman && ch.pilot.wantsAttach && (rd.upTo || rd.any) && (rd.attachHost || rd.attachedTo === 'that creature' || rd.attachedTo === 'a creature you control')) {
+      const host = rd.attachHost ? ctx.src && ctx.src.attachedTo : rd.attachedTo === 'that creature' ? ctx.returnedCreature : ch.bf.find(x => ch.isCreature(x));
+      if (host && host.zone === 'battlefield') { cs = cs.filter(o => !o.def.isAura || ch.pilot.wantsAttach(ch, o, host)); if (!cs.length) return []; }
     }
     const up = rd.upTo || rd.any ? (ch.pilot.chooseUpTo || ch.pilot.chooseCards).call(ch.pilot, ch, cs, Math.min(k, cs.length), where) : ch.pilot.chooseCards(ch, cs, Math.min(k, cs.length), where);
     // T245 rd.min ("one, two, or three target ..."): at least that many when there are (read/reanimate.js)
@@ -26183,7 +26196,17 @@ function estimate(g, list, ctx) {
         if (f && f.all && f.controller !== 'opp' && (f.types || []).includes('creature')) v -= 50;      // sweeper: wrecks your own board
         else if (w === 'each_opponent' || w === 'target_opponent' || w === 'target_player' || !f || /player|any target/i.test((f.text || '') + (e.text || '')) || !(f.types || []).length) v += 1.5; break; }
       case 'destroy': case 'exile': case 'bounce': case 'tuck': case 'sacrifice_forced': { const f = e.target && e.target.object;
-        if (f && f.all && f.controller !== 'opp' && !f.zone && (!e.zone_from || e.zone_from === 'battlefield')) v -= 50; break; }
+        if (f && f.all && f.controller !== 'opp' && !f.zone && (!e.zone_from || e.zone_from === 'battlefield')) v -= 50;
+        // house C37 (Ashiok's −1, "exile each opponent's graveyard", with its own Consuming Aberration at 128/128 counting those
+        // cards: it died): emptying graveyards our own creature's power and toughness count (its set_pt counts graveyard cards)
+        // costs that creature
+        if (e.op === 'exile' && f && f.all && f.zone === 'graveyard') for (const o of g.bf) {
+          if (!g.isCreature(o)) continue;
+          const counts = (o.def.statics || []).some(r => (r.a.effects || []).some(x => x && x.op === 'set_pt' && x.n && x.n.kind === 'count' && x.n.of && x.n.of.zone === 'graveyard'
+            && (!x.n.of.controller || !f.controller || x.n.of.controller === f.controller)));
+          if (counts) v -= 10 + (o.isCommander ? 10 : 0);
+        }
+        break; }
       case 'lose_life': case 'drain': if (s !== 'you') v += 1.5; break;
       case 'grant_keyword': if (/^(haste|double strike|infect)$/i.test(e.keyword || '')) v += 1; break;
       case 'pump': case 'put_counter': case 'extra_combat': v += 1; break;

@@ -981,6 +981,9 @@ function makePilot(options) {
       const toll = sweepToll(g, d);
       if (toll && toll.theirs >= 2 * toll.mine + 9) return 97;
     }
+    // house C21 (Minds Aglow cast on turn 1 with nothing left to pay: a card and a mana for no draw): join forces (Game#joinForces)
+    // pays what is left after the spell, so it is cast with at least two mana to spare
+    if (!d.isPermanent && /(?:^|\n)join forces\b/i.test(String(d.text || '')) && g.available() - (d.mv || 0) < 2) return -1;
     // house C11 (Pact of the Titan cast free with four lands out: {4}{R} could not be paid next upkeep and the game was lost from a
     // winning board): "at the beginning of your next upkeep, pay <cost>. If you don't, you lose the game" is cast only when our
     // lands and mana permanents can pay that cost
@@ -1098,6 +1101,21 @@ function makePilot(options) {
     if (s > 0 && links) { if (links.has('amplifier')) s += 10; if (links.has('converter')) s += 8; if (links.has('fuel')) s += 4; if (links.has('critical')) s += 6; }
     return s;
   }
+  /** house C27: the life an opponent's permanent takes from us for each card put into our graveyard ("whenever a card is put into
+   *  an opponent's graveyard from anywhere, … that player loses 2 life", Bloodchief Ascension, once its condition holds). */
+  function gyToll(g) {
+    if (!g.table) return 0;
+    let n = 0;
+    for (const h of g.table.games) { if (h === g || h.eliminated) continue;
+      for (const o of h.bf) for (const r of o.def.triggers || []) {
+        const t = r.a && r.a.trigger; if (!t || !/^(?:mill|put_into_graveyard|card_to_graveyard)$/.test(t.event || '') || ((t.subject || {}).controller !== 'opp')) continue;
+        const loss = (r.a.effects || []).find(x => x && (x.op === 'drain' || x.op === 'lose_life') && x.n && x.n.kind === 'fixed');
+        if (!loss) continue;
+        let ok = true; try { ok = !t.condition || F.condition(h, t.condition, { src: o }) !== false; } catch (_) { ok = true; }
+        if (ok) n += +loss.n.value || 0;
+      } }
+    return n;
+  }
   const enCreature = d => { const en = RKWp.enchantOf(d); return !!(en && en.alts && en.alts.some(a => a.type === 'creature')); };
   const shutsDown = d => d.isAura && enCreature(d) && (/enchanted creature [^.]*?(can'?t attack(?! you\b)|can'?t block|loses all (other )?abilities|doesn'?t untap)/i.test(d.text || '') || /enchanted permanent is a colou?rless land [^.]*loses all other card types and abilities/i.test(d.text || ''));   // not the Vows: "can't attack you"
   /**
@@ -1115,7 +1133,11 @@ function makePilot(options) {
     if (pt && +pt[1] + +pt[2] < 0 && !/\benchanted (?:creature|permanent) (?:gets [^.]*?\+\d|has|gains) /i.test(tx.replace(pt[0], ''))) return true;
     return /\btap enchanted (?:creature|permanent)\b/i.test(tx)
       || /\benchanted (?:creature|permanent|artifact)[^.]*?(?:can'?t attack(?! you\b)|can'?t block|activated abilities can'?t be activated|doesn'?t untap)/i.test(tx)
-      || /\benchanted (?:creature|permanent) is a colou?rless [a-z]+ land\b/i.test(tx);
+      || /\benchanted (?:creature|permanent) is a colou?rless [a-z]+ land\b/i.test(tx)
+      // (house C22: Minimus Containment, "Enchanted permanent is a Treasure artifact with '{T}, Sacrifice …' and it loses all other
+      // abilities", was put on its own Burnished Hart; Kenrith's Transformation, "loses all abilities and is a green Elk")
+      || /\benchanted (?:creature|permanent)\b[^.]*?\bloses all (?:other )?abilities\b/i.test(tx)
+      || /\benchanted (?:creature|permanent) is an? (?:treasure|food|clue) artifact\b/i.test(tx);
   };
   const landAuraHosts = (g, d) => g.bf.filter(o => g.isLandObj(o) && (d.enchantLand === 'land' || (d.enchantLand === 'basic land' ? o.def.supertypes.has('basic') : o.def.subLc.includes(d.enchantLand))) && !g.hasKw(o, 'shroud'));
   /**
@@ -2298,7 +2320,7 @@ function makePilot(options) {
     comboWatch(g);
   }
 
-  return {
+  const api = {
     mainPhase,
     keepHand(g, hand, mulligans) {
       const lands = hand.filter(o => o.def.isLand).length;
@@ -2726,7 +2748,7 @@ function makePilot(options) {
      *  Vehicle is marked crewed and the crew tapped, the attackers are chosen, and everything is put back. A Vehicle that would
      *  stay home (a blocker kills it for free) is not crewed: the crew stays untapped to block. */
     crewAttacks(g, v, crew) {
-      if (!g.table || g._loopTurn === g.turnKey) return true;
+      if (!g.table || g._loopTurn === g.turnKey || !(this.chooseAttackers && this.chooseAttackers.own)) return true;
       const was = crew.map(o => o.tapped), key = v.crewedKey, plan = g.attackPlan, pulled = g._pulled, rng = g.rng;
       let ok = true;
       try {
@@ -3397,7 +3419,10 @@ function makePilot(options) {
       if (!ex('unless')) return undefined;          // a plain pilot: the table's silent policy (opponent.js), or pay when able
       if (!(n > 0)) return true;
       if (g.available() < n) return false;
-      return unlessLoss(g, info || {}) > manaAlt(g, n);
+      // house C21 (Mystic Remora: {4} paid to deny one draw, then nothing left for the next two): mana spent to keep an opponent
+      // from a card or token is worth at least 0.4 a mana, used or not (Rhystic Study's {1} and Smothering Tithe's {2} paid)
+      const op = info && info.effect && info.effect.op, gift = info && info.who !== 'self' && (op === 'draw' || op === 'create_token');
+      return unlessLoss(g, info || {}) > Math.max(manaAlt(g, n), gift ? 0.4 * n : 0);
     },
     /**
      * Ward (702.21): our spell or ability targeted a permanent with ward; `payable` are the ways to pay that we can afford
@@ -3561,6 +3586,14 @@ function makePilot(options) {
       // trip3 (Elektra, Femme Fatale: "you may have her deal 2 damage to you. When you do, …"): a fixed damage to this seat is paid
       // only with life to spare (more than it plus 5), even when something rides on it
       if (e && e.op === 'damage' && e.rd && e.rd.to === 'you' && e.n && e.n.kind === 'fixed' && !(g.you.life > e.n.value + 5)) return false;
+      // house C27 (Sauron's "you may discard your hand. If you do, draw four" taken three times under an opponent's Bloodchief
+      // Ascension, 2 life a card: 29 life to dead in two turns): a discard or mill of our own that an opponent's permanent punishes
+      // card by card is declined when the toll is 6 life or more, or leaves us at 5 or less
+      if (e && may && may.ifDo && (e.op === 'discard' || e.op === 'mill')) {
+        const toll = gyToll(g);
+        if (toll > 0) { const k = e.op === 'discard' ? (f0 => (f0 && f0.all) ? g.you.hand.length : e.n && e.n.kind === 'fixed' ? +e.n.value : 1)(e.target && e.target.object) : e.n && e.n.kind === 'fixed' ? +e.n.value : 1;
+          if (toll * k >= 6 || g.you.life - toll * k <= 5) return false; }
+      }
       if (!e || (may && may.ifDo)) return true;
       const E = require('./effects');
       // T81: one choice over the whole ability (read/optional.js span 'all': "you may have it deal damage equal to its power to
@@ -3644,6 +3677,10 @@ function makePilot(options) {
       const why = info && info.why;
       // T19: and when 2 life would kill it, the least valuable permanent rather than losing the game
       if (why === 'braids_answer') return cands.find(o => o.isToken) || (g.you.life <= 2 && cands.length ? cands.slice().sort((a, b) => (a.def.cmc || 0) - (b.def.cmc || 0))[0] : null);
+      // house C29 (Desecration Demon: Mother of Runes sacrificed on its own turn so a 2/2 could attack): "any opponent may sacrifice
+      // a creature. If a player does, tap ~": on its controller's turn that stops an attack; on our own it only clears a blocker,
+      // worth a small token at most
+      if (why === 'edict_may' && g.table && g.table.active === g) return cands.find(o => o !== src && o.isToken && g.isCreature(o) && g.chars(o).power <= 1) || null;
       const lands = g.bf.filter(o => o.def.isLand).length;
       const worth = o => (o.isToken ? 0 : g.isCreature(o) && o.def.mv <= 2 ? 1 + o.def.mv : o.def.isLand && lands >= 9 && o.def.supertypes.has('basic') ? 4 : null);
       return cands.filter(o => o !== src && !o.isCommander && worth(o) != null).sort((x, y) => worth(x) - worth(y))[0] || null;
@@ -3924,6 +3961,15 @@ function makePilot(options) {
      */
     chooseShapeTargets(g, cands, n, info) {
       const foreign = o => !!(o.home && o.home !== g);
+      // house C22 (Abigale aimed at an opponent's vanilla creature): "loses all abilities" takes nothing from a creature with none.
+      // With keyword counters after it, one of our own creatures with no abilities gains them; else an opponent's creature that
+      // has abilities to lose; else none (an "up to" target)
+      if (info && info.loseAbi) {
+        const bare = o => { const d = o.def; return !(d.triggers || []).length && !(d.activated || []).length && !(d.statics || []).length && !(d.manaAbilities || []).length && !((o.home || g).chars(o).keywords || new Set()).size; };
+        const own = info.givesKw ? cands.filter(o => !foreign(o) && g.isCreature(o) && bare(o)).sort((a, b) => g.chars(b).power - g.chars(a).power) : [];
+        if (own.length) return own.slice(0, n);
+        if (info.harm && !info.pt) { const t = cands.filter(o => foreign(o) && !bare(o)).sort((a, b) => threat(g, b) - threat(g, a)); if (t.length || info.upTo) return t.slice(0, n); }
+      }
       if (info && info.harm) {
         const size = o => { const ch = (o.home || g).chars(o); return (ch.power || 0) + (ch.toughness || 0); };
         const theirs = cands.filter(foreign).sort((a, b) => (threat(g, b) - threat(g, a)) || (size(b) - size(a)));
@@ -4082,6 +4128,19 @@ function makePilot(options) {
         if (o) { picks.push(o.i); cost.generic += o.c.generic; cost.pips.push(...o.c.pips); }
       }
       return { picks: picks.sort((a, b) => a - b), cost };
+    },
+    /** house C57, C42: a "you may attach it to …" move. A hostile Aura (it shuts its creature down or hurts it) goes only onto an
+     *  opponent's creature; a helpful Aura or an Equipment only onto our own, and off one of our creatures only onto a better one
+     *  (Ajani's Chosen moved Rancor off a 69/69 onto its 2/2 Cat token). */
+    wantsAttach(g, w, host) {
+      if (!w || !host || !w.def) return true;
+      const mine = (host.home || g) === g;
+      if (w.def.isAura && (hurtsHost(w.def) || shutsDown(w.def))) return !mine;
+      if (!mine) return false;
+      const cur = w.attachedTo;
+      if (!cur || !cur.def || cur.zone !== 'battlefield' || (cur.home || g) !== g || !(cur.home || g).isCreature(cur)) return true;
+      const val = o => (o.isCommander ? 50 : 0) + Math.max(0, (o.home || g).chars(o).power) + Math.max(0, (o.home || g).chars(o).toughness) / 2;
+      return val(host) > val(cur);
     },
     chooseAuraHost(g, aura) {
       // A bestowed Aura: on our own creature that gains most from it, the commander first.
@@ -4937,6 +4996,8 @@ function makePilot(options) {
     },
     priority,
   };
+  api.chooseAttackers.own = true;   // (house C55: crewAttacks tries the crew only with this pilot's own attack choice, not a scripted one)
+  return api;
 }
 
 // What an activation could have changed, as one string (mainPhase: an ability that leaves it the same did nothing): every seat's life,
