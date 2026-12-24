@@ -687,6 +687,9 @@ function interpretText(text) {
   // c5c34c (Invasion Tactics "one or more Allies you control"): the plural's "-s" taken off "Allies" ("allie"); (Aragorn, Hornburg Hero)
   // "a renowned creature" (702.112: Game obj.renowned)
   // c5c34c (Urianger Augurelt "whenever you play a land from exile or cast a spell from exile", the cast part): a spell cast from exile
+  // online 24 Dec (Rocco, Street Chef: "Whenever a player plays a land from exile or casts a spell from exile"): a spell cast from exile,
+  // or a land that entered from exile (read/trigger_cast_spell.js pairs the land half with landfall)
+  eat(/^\s*a player plays a land from exile or casts a spell from exile\s*$/g, (g, o) => o.castFrom === 'exile' || (!!o.def.isLand && o.zone === 'battlefield' && o.enteredFrom === 'exile'));
   eat(/^\s*a land you play or a spell you cast from exile\s*$/g, (g, o) => o.castFrom === 'exile' || (!!o.def.isLand && o.zone === 'battlefield'));   // (the land: Game#playLand's play_from_exile, read/trigger_cast_spell.js alias)
   // c5c34c (Body Launderer "when this creature dies, return another target non-Rogue creature card with equal or lesser power"): the card's
   // power at most the source's, as it last existed (a card in a graveyard: its printed power)
@@ -815,6 +818,8 @@ function interpretText(text) {
   eat(/\bwith mana value x (plus|minus) (\d+)\b/g, (g, o, src) => { const m = /\bwith mana value x (plus|minus) (\d+)\b/.exec(key), d = m[1] === "plus" ? +m[2] : -m[2]; if (g._xOpen != null) return o.def.mv <= g._xOpen + d; const x = g._runX != null ? g._runX : (src && src.xPaid != null ? src.xPaid : srcRunX(g, src)); if (x == null) return false; return o.def.mv === x + d; });
   // trip3 (Ent-Draught Basin): "target creature with power X": X paid (the same X as "mana value X")
   eat(/\bwith power x\b(?! or)/g, (g, o, src) => { if (g._xOpen != null) return (o.zone === 'battlefield' ? (o.home || g).chars(o).power : +o.def.power) <= g._xOpen; const x = g._runX != null ? g._runX : (src && src.xPaid != null ? src.xPaid : srcRunX(g, src)); if (x == null) return false; return (o.zone === 'battlefield' ? (o.home || g).chars(o).power : +o.def.power) === x; });
+  // online 24 Dec (Scrap Welder: "Return target artifact card with mana value less than X", X the sacrificed artifact's mana value): Game's sac_mv_x tries each X
+  eat(/\bwith mana value less than x\b/g, (g, o, src) => { if (g._xOpen != null) return o.def.mv < g._xOpen; const x = g._runX != null ? g._runX : (src && src.xPaid != null ? src.xPaid : srcRunX(g, src)); if (x == null) return false; return (o.def.mv || 0) < x; });
   eat(/\b(?:each )?with mana value x( or less)?\b|\bmana value x( or less)?\b/g, (g, o, src) => { if (g._xOpen != null) return o.def.mv <= g._xOpen; const x = g._runX != null ? g._runX : (src && src.xPaid != null ? src.xPaid : srcRunX(g, src)); if (x == null) return false; return /or less/.test(key) ? o.def.mv <= x : o.def.mv === x; });
   // T8: "with mana value X or less …, where X is this creature's power" (Guardian Scalelord, Julian Bashir, Unforgiving One):
   // X is counted by the effect's reader (read/reanimate.js rd.xAmt -> effects.js g._runX); the clause itself filters nothing

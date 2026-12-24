@@ -14896,6 +14896,7 @@ function aliasOf(rec) {
   else if (/^whenever you (water|earth|fire|air)bend\b/.test(t.trim())) a = 'bend';
   else if (/^(whenever )?a player attacks with (\w+) or more creatures$/.test(t.trim())) a = 'player_attacks';      // Aurelia, the Law Above
   else if (/whenever you play a (card|land) from exile\b/i.test(String(rec.a.text || ''))) a = 'play_from_exile';
+  else if (rec.a.trigger.event === 'cast_spell' && (CS.read(rec) || {}).alias === 'play_from_exile') a = 'play_from_exile';   // online b8 (Rocco, Street Chef: "a player plays a land from exile or casts …")
   else if (rec.a.trigger.event === 'cast_spell' && /^whenever you roll one or more dice\b/i.test(String(rec.a.text || ''))) a = 'die_roll';    // Brazen Dwarf (the data files it as a cast trigger; read/trigger_cast_spell.js alias)
   else if (/^a spell or ability you control counters a spell$/.test(t.trim()) || (rec.a.trigger.event === 'cast_spell' && /^a spell or ability you control that counters a spell$/i.test(String((rec.a.trigger.subject && rec.a.trigger.subject.text) || '').trim()))) a = 'countered_spell';   // Prosper: lands count too   // (c5c34c Lullmage Mentor: the words filed as the subject)   // Prosper: lands count too
   else if (/put into your graveyard from anywhere/i.test(String((rec.a.trigger.subject && rec.a.trigger.subject.text) || '') + ' ' + t)) a = 'to_graveyard';

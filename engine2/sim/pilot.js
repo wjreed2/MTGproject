@@ -314,6 +314,10 @@ function makePilot(options) {
       // (trip3 Lady Loki: "your first instant, sorcery, or Villain spell each turn": the count is of that kind, rd.nth.f; the pilot only
       // asks whether casting this one may set it off: the first of the kind, when no spell was cast yet this turn)
       if (sub && sub.text && /\b(?:first|second|third|fourth|fifth) [a-z, ]+ spell each turn\b/i.test(String(sub.text))) { const rc = require('./read/trigger_cast_spell').read(rec, src.def); if (rc && !rc.unread && rc.nth && rc.nth.f && !rc.nth.not && !rc.nth.table) { if (rc.nth.n === 1 && !(g.you.spellsThisTurn || 0)) return true; continue; } }
+      // online b9 (Riku of Many Paths "a modal spell"; b7 Sewer Nemesis "the chosen player casts a spell"): subject words the filter
+      // has no word for but the cast reader reads: judged by the reader's spellFits, as the game hears the cast (a modal spell not yet
+      // cast: one with modes, as if a mode were chosen)
+      if (sub && sub.text) { const t = sub.rdq || F.interpretText(sub.textHead || sub.text); if (t.words.length && t.words.some(w => !F.subWord(g, w))) { const RC = require('./read/trigger_cast_spell'), rc = RC.read(rec, src.def); if (rc && !rc.unread) { const o2 = rc.adj && rc.adj.modal && !(obj.castModes > 0) && spellEffects(obj.def).some(e => e.op === 'modal' && e.modes) ? Object.assign(Object.create(obj), { castModes: 1 }) : obj; if (RC.spellFits(g, rc, o2, src, F)) return true; continue; } } }
       if (!sub || F.matches(g, sub, obj, src, obj)) return true;
     }
     return false;

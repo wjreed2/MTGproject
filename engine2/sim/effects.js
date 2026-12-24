@@ -18695,6 +18695,7 @@ function removal(g, e, ctx, act) {
     // (T326, The Neutrinos: "… then return it to the battlefield under your control tapped and attacking": the pick joins the attack)
     const attackBack = e.op === 'exile' && !!(ctx.next && /\breturn (?:it|that card|them) to the battlefield [^.]*\btapped and attacking\b/i.test(String(ctx.next.text || '')));
     const picks = chosen(g, e, ctx, () => g.pilot.chooseOwnTargets(g, cands, max, { op: e.op, optional, src: ctx.src, attackBack, exact: !!xTo || (!(e.target && e.target.n_targets) && !!(ctx.src && ctx.src.striveTargets)) || (!optional && e.target && e.target.n_targets > 1) }));   // (e3e415: "two target permanents": exactly two, 601.2c)   // T280: strive: exactly as many as paid for
+    if (!picks.length) ctx.removedAll = ctx.removedAll || [];   // online b9 (Abdel Adrian: none exiled: "a token for each permanent exiled this way" is 0, not unknown)
     // "Its controller creates a 3/3 Beast" (Beast Within): runList / side() follow the removed permanent's controller
     for (const o of picks) { g.note(`    ${e.op} ${g.isForeign(o) ? o.home.name + "'s " : ''}${o.def.name}`); ctx.thatController = o.home || g; ctx.removed = o; (ctx.removedAll = ctx.removedAll || []).push(o); (ctx.removedCtls = ctx.removedCtls || []).push(o.home || g); act(o, g.isForeign(o) ? o.home : undefined); }
     return picks.length > 0;

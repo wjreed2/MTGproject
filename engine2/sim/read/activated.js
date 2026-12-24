@@ -636,7 +636,8 @@ function readWith(a, line, selfName) {
     // Game#activate passes them as ctx.sacrificedAll)
     else if (c.sacrifice && /^up to (two|three|four|five) (artifact|creature|land|enchantment|permanent)s$/i.test(String(c.sacrifice.text || '').trim()) && !rd.parts.some(p => /^sac_(?:n|x|distinct)$/.test(p.k))) { const um = /^up to (\w+) ([a-z]+)s$/i.exec(String(c.sacrifice.text).trim()); rd.parts.push({ k: 'sac_x', kind: um[2].toLowerCase(), upTo: num(um[1]) }); }
     // "Sacrifice a creature you control with mana value X other than Sidisi" (Sidisi, Regent of the Mire): one permanent, X its mana value
-    else if (c.sacrifice && /^with mana value x(?: other than [a-z0-9 ,'-]+)?$/i.test(String(c.sacrifice.text || '').trim()) && !rd.parts.some(p => /^sac_(?:n|x|distinct|mv_x)$/.test(p.k))) rd.parts.push({ k: 'sac_mv_x' });
+    // (online 24 Dec, Scrap Welder: the data may keep the noun, "an artifact with mana value X")
+    else if (c.sacrifice && /^(?:an? (?:artifact|creature|enchantment|land|permanent) (?:you control )?)?with mana value x(?: other than [a-z0-9 ,'-]+)?$/i.test(String(c.sacrifice.text || '').trim()) && !rd.parts.some(p => /^sac_(?:n|x|distinct|mv_x)$/.test(p.k))) rd.parts.push({ k: 'sac_mv_x' });
     // FIX5 (D17): a count or several permanents in the sacrifice's own words ("two other creatures": Priest of Forgotten Gods;
     // "a Swamp and a Forest": Jarad; "this creature and another green creature": Magus of the Order; "a red creature, a green
     // creature, and a white creature": Behemoth's Herald): one sac_n part per piece, each paid with a different permanent

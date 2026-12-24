@@ -719,5 +719,38 @@ row('Sewer Nemesis', () => {
   check('chose the opponent; the pilot casts its own spell (mills nobody); theirs mills them one; no gap', pg === op && cast && gyM === gy0 && gy1 === gy0 + 1 && H.skips().length === 0, [!!pg, pg === op, cast, gy0, gyM, gy1, H.skips()]);
 });
 
+console.log("Rocco, Street Chef: a land played from exile or a spell cast from exile, by any player (online b8)");
+row('Rocco, Street Chef', () => {
+  const H = pod({ me: ['Rocco, Street Chef', 'Hill Giant', 'Forest x8'], op: ['Mountain x8'] }); const g = H.G('me'), op = H.G('op');
+  H.put('me:Rocco, Street Chef');
+  const food = () => g.bf.filter(o => o.isToken && /food/i.test(nm(o))).length;
+  g.playLand(H.find('me:Forest')); H.settle(); const f1 = food();
+  const m = H.find('op:Mountain'); op.move(m, 'exile'); op.playLand(m); H.settle(); const f2 = food();
+  check('a land from hand: no Food; an opponent plays a land from exile: a Food; no gap', f1 === 0 && f2 === 1 && H.skips().length === 0, [f1, f2, H.skips()]);
+});
+
+console.log("Scrap Welder: sacrifice an artifact with mana value X, return one with mana value less than X (online b8)");
+row('Scrap Welder', () => {
+  const H = pod({ me: ['Scrap Welder', 'Sol Ring', 'Mind Stone', 'Thran Dynamo', 'Island x8'] }); const g = H.G('me');
+  H.put('me:Scrap Welder'); H.put('me:Mind Stone'); H.put('me:Sol Ring', 'graveyard'); H.put('me:Thran Dynamo', 'graveyard');
+  H.activate('me:Scrap Welder', 0, { pool: [] });
+  const back = g.bf.filter(o => nm(o) === 'Sol Ring').length, dyn = g.bf.filter(o => nm(o) === 'Thran Dynamo').length, ms = g.bf.filter(o => nm(o) === 'Mind Stone').length;
+  check('Mind Stone (X=2) sacrificed, Sol Ring (1) back, Thran Dynamo (4) not; no gap', back === 1 && dyn === 0 && ms === 0 && H.skips().length === 0, [back, dyn, ms, H.skips(), H.log(null, 6)]);
+});
+
+console.log("Riku of Many Paths: the pilot weighs 'whenever you cast a modal spell' by the cast reader (online b9)");
+row('Riku of Many Paths', () => {
+  const { H, log } = turn(['Riku of Many Paths', 'Fiery Confluence', 'Mountain x10'], ['Plains x8'], (H, g) => { lands(H, 4, 'Mountain'); H.put('me:Riku of Many Paths'); g.move(H.find('me:Fiery Confluence'), 'hand'); });
+  check('Fiery Confluence cast, Riku triggers, no gap', did(log, /cast Fiery Confluence/) && did(log, /Riku of Many Paths triggers/) && H.skips().length === 0, [log.filter(s => /Riku|Confluence/.test(s)).slice(0, 6), H.skips()]);
+});
+
+console.log("Abdel Adrian, Gorion's Ward: nothing exiled, no Soldiers and no gap (online b9)");
+row("Abdel Adrian, Gorion's Ward", () => {
+  const H = pod({ me: ["Abdel Adrian, Gorion's Ward", 'Plains x8'] }); const g = H.G('me');
+  H.cast("me:Abdel Adrian, Gorion's Ward");
+  const sold = g.bf.filter(o => o.isToken && /soldier/i.test(nm(o))).length;
+  check('no Soldiers, no gap', sold === 0 && H.skips().length === 0, [sold, H.skips()]);
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
