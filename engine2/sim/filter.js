@@ -1485,6 +1485,8 @@ function devotionOf(g, colors) {
 function quantity(g, n, ctx, dflt) {
   // e3e415 (Nimbus Champion: "the number of Warriors your team controls"): no teams at a Commander table, so your team is you (810; read/amount.js)
   if (n && n.kind === 'variable' && /\byour team controls?\b/i.test(String(n.formula || ''))) n = Object.assign({}, n, { formula: String(n.formula).replace(/\byour team controls?\b/gi, 'you control') });
+  // b22 (Whiplash, Vengeful Engineer: "the number of Equipment attached to him"): a character card's own pronoun is "it" (read/amount.js)
+  if (n && (n.kind === 'variable' || n.kind === 'x') && /\b(?:him|her|his)\b/i.test(String(n.formula || ''))) n = Object.assign({}, n, { formula: String(n.formula).replace(/\bhis\b/gi, 'its').replace(/\bher (?=power|toughness|mana value|controller|owner)/gi, 'its ').replace(/\b(?:him|her)\b/gi, 'it') });
   // e3 (Chaos Harlequin: "Exile the top card of your library", the data's amount the card's words): one card
   if (n && n.kind === 'variable' && /^the top card of (?:your|their|that player'?s|its owner'?s) library$/i.test(String(n.formula || '').trim())) return 1;
   // e3 (Taste of Paradise: "3 life plus an additional 3 life for each additional {1}{G} you paid"): the times the spell's repeatable

@@ -1203,5 +1203,12 @@ row("G'raha Tia, Scion Reborn without the life to pay (house replay 20261233)", 
   g.you.life = 1; H.put('me:Mind Stone', 'hand'); H.cast('me:Mind Stone', { pool: ['C', 'C'] }); H.settle();
   check("Mind Stone (2) at 1 life: can't pay, no Hero; no gap", tokens() === 1 && g.you.life === 1 && H.skips().length === 0, [tokens(), g.you.life, H.skips(), H.log(/Hero|pay|life/i, 6)]);
 });
+row('Whiplash, Vengeful Engineer: "the number of Equipment attached to him" (online b22)', () => {
+  const H = mk({ me: ['Whiplash, Vengeful Engineer', 'Bonesplitter'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me'), o = H.G('op');
+  const w = H.put('me:Whiplash, Vengeful Engineer'); w.sick = false; w.tapped = false; const b = H.put('me:Bonesplitter'); b.attachedTo = w; H.settle();
+  const l0 = g.you.life, o0 = o.you.life;
+  H.turn('me', { attack: [['me:Whiplash, Vengeful Engineer', 'op']] });
+  check('equipped once, it attacks: each opponent loses 1 more, I gain 1; no gap', g.you.life === l0 + 1 && H.skips().length === 0, [l0, g.you.life, o0, o.you.life, H.skips()]);
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
