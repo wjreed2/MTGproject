@@ -1556,7 +1556,7 @@ function nameGuess(g, e, ctx) {
 function takesFromOpp(e, ctx) {
   const effs = [].concat((((ctx && (ctx.rec || ctx.triggerRec)) || {}).a || {}).effects || [], e ? [e] : []);
   if (!effs.some(x => x && x.op === 'gain_control')) { const d = ctx && ctx.src && ctx.src.def; if (d && d.types && (d.types.has('instant') || d.types.has('sorcery'))) for (const r of d.statics || []) for (const x of (r.a && r.a.effects) || []) effs.push(x); }
-  return effs.some(x => x && x.op === 'gain_control' && x.target && x.target.who === 'target_opponent');
+  return effs.some(x => x && x.op === 'gain_control' && x.target && x.target.who === 'target_opponent' && x.target.object && x.target.object.all && (x.target.object.types || []).some(t => t === 'creature' || t === 'permanent'));
 }
 function chosenPlayer(g, e, ctx, ai) {
   if (ctx.tpPick && ctx.tpPick.has(e)) return ctx.tpPick.get(e);
@@ -1579,11 +1579,12 @@ function chosenPlayer(g, e, ctx, ai) {
     else if (who === 'target_player' && aiSelf(e, ctx)) pick = { self: true };
     else if (who === 'target_opponent' && !g.isHuman && !g.turnCtl && !(g.thatOpp && !g.thatOpp.dead) && takesFromOpp(e, ctx)) {
       // house18 (Reins of Power: "… You and that opponent each gain control of all creatures the other controls until end of turn"):
-      // the AI aimed it at the opponent with the least life, who had no creature, and took nothing: the opponent whose creatures
-      // are worth most (power and toughness), among those it may target
-      const worth = o => { const h = o.game; return h ? h.bf.filter(x => !x.phasedOut && h.isCreature(x)).reduce((n, x) => { const c = h.chars(x); return n + Math.max(0, c.power) + Math.max(0, c.toughness) / 2; }, 0) : 0; };
-      const os = g.livingOpps().filter(o => !o.game.playerHexproof(g) && playerLegal(g, { opp: o }, ctx && ctx.src)).sort((a, b) => worth(b) - worth(a));
-      pick = os.length ? { opp: os[0] } : null;
+      // the AI aimed it at the opponent with the least life, who had no creature, and took nothing: with nothing to take from that
+      // one, the opponent whose creatures are worth most (power and toughness), among those it may target
+      const worth = o => { const h = o.game; return h ? h.bf.filter(x => !x.phasedOut && h.isCreature(x)).reduce((n, x) => { const c = h.chars(x); return n + Math.max(0, c.power) + Math.max(0, c.toughness) / 2 + 0.5; }, 0) : 0; };
+      const o0 = g.targetOpp();
+      const os = o0 && worth(o0) > 0 ? [] : g.livingOpps().filter(o => worth(o) > 0 && !o.game.playerHexproof(g) && playerLegal(g, { opp: o }, ctx && ctx.src)).sort((a, b) => worth(b) - worth(a));
+      pick = os.length ? { opp: os[0] } : o0 ? { opp: o0 } : null;
     }
     else { const o = g.targetOpp(); pick = o ? { opp: o } : null; }
   } finally { g.thatOpp = was; g.tpTargeting = wasT; g.tpExclude = wasX; }

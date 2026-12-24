@@ -729,6 +729,8 @@ function interpretText(text) {
   eat(/^\s*at least one of the chosen colou?rs\s*$/g, (g, o, src) => !!(src && src.chosenColors) && ((o.home || g).chars(o).colors || o.def.colors || []).some(c => src.chosenColors.includes(c)));
   eat(/\brenowned\b/g, (g, o) => !!o.renowned);
   eat(/\bcolorles\b/g, (g, o) => !!o.faceDown || !((o.home || g).chars(o).colors || o.def.colors || []).length);
+  // b61 ("The Ignoble Serpent": "target sea monster creature card"): Krakens, Leviathans, Octopuses, Serpents and Whales are sea monsters
+  eat(/\bsea monsters?\b/g, (g, o) => ['kraken', 'leviathan', 'octopus', 'serpent', 'whale'].some(t => hasSub(g, o, t)));
   eat(/\bhistoric\b/g, (g, o) => legendNow(o) || o.def.types.has('artifact') || o.def.subtypes.includes('Saga'));
   // T96: "goaded creatures" (Bothersome Quasit): goaded now (Game#goad o.goad; an Aura's goad while it is attached; "equipped creature is goaded")
   eat(/\bgoaded\b/g, (g, o) => isGoaded(g, o));

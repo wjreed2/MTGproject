@@ -1738,5 +1738,22 @@ row("Reins of Power: the AI aims at the opponent with creatures to take, not the
   check('Craw Wurm taken', g.bf.some(o => o.def.name === 'Craw Wurm'), [g.bf.map(o => o.def.name), H.log(/./, 5)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+row("Yume, Chronicler of Valor: assist is moot (no other seat pays) and the assisted-spell draw never triggers, no gap (online b60)", () => {
+  const H = mk({ me: ['Yume, Chronicler of Valor', 'Hill Giant', 'Mountain x10'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Yume, Chronicler of Valor'); H.settle(); const h0 = g.you.hand.length;
+  H.cast('me:Hill Giant', { pool: ['R', '1', '1', '1'] }); H.settle();
+  check('Hill Giant cast and resolved', g.bf.some(o => o.def.name === 'Hill Giant'), g.bf.map(o => o.def.name));
+  check('no one draws', g.you.hand.length === h0, [h0, g.you.hand.length]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("\"The Ignoble Serpent\": at my end step returns the sea monster (a Serpent), not the Wurm or the Shark (online b61)", () => {
+  const H = mk({ me: ['"The Ignoble Serpent"', 'Sea Serpent', 'Craw Wurm', 'Spined Megalodon', 'Island x10'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:"The Ignoble Serpent"'); lands(H, 2, 'Island'); H.settle();
+  for (const n of ['Sea Serpent', 'Craw Wurm', 'Spined Megalodon']) { const o = H.find('me:' + n); g.you.library.splice(g.you.library.indexOf(o), 1); g.you.graveyard.push(o); o.zone = 'graveyard'; }
+  H.turn('me', {});
+  check('Sea Serpent returned', g.bf.some(o => o.def.name === 'Sea Serpent'), [g.bf.filter(o => !o.def.isLand).map(o => o.def.name), H.log(/return|Serpent/, 5)]);
+  check('Craw Wurm and Spined Megalodon stay', ['Craw Wurm', 'Spined Megalodon'].every(n => g.you.graveyard.some(o => o.def.name === n)), g.you.graveyard.map(o => o.def.name));
+  check('no gaps', H.skips().filter(s => !/first upkeep/.test(s)).length === 0, H.skips());
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

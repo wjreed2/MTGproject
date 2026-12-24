@@ -451,6 +451,13 @@ function read(rec, def) {
     Object.defineProperty(rd, 'key', { value: key, enumerable: false, configurable: true });
     Object.defineProperty(tr, 'rdCast', { value: rd, enumerable: false, configurable: true, writable: true });
     return rd; }
+  // b60 (Yume, Chronicler of Valor): "When you cast that spell, if another player spent mana to cast it, …": only assist lets another
+  // player spend mana on your spell, and no other seat ever helps (read/grant_keyword.js assist): it never triggers (Game: rd.never)
+  if (/^when you cast that spell, if another player spent mana to cast it,/i.test(String(rec.a.text || '').trim()) || /(?:^|\. )when you cast that spell, if another player spent mana to cast it,/i.test(String(rec.a.text || ''))) {
+    rd = { never: true, who: 'you', adj: {}, condRead: true };
+    Object.defineProperty(rd, 'key', { value: key, enumerable: false, configurable: true });
+    Object.defineProperty(tr, 'rdCast', { value: rd, enumerable: false, configurable: true, writable: true });
+    return rd; }
   if (tr.rdCopyWatch) rd = { copyWatch: true, adj: {} };
   else rd = readHead(rec.a.text, def);
   if (!rd.unread) rd.condRead = condRestated(rd, tr.condition, headOf(rec.a.text, def));

@@ -4620,6 +4620,7 @@ class Game {
         if (rdC) {
           if (!(event === 'cast_spell' || (event === 'play_card' && rdC.playCard)) || !evt.obj) continue;
           if (rdC.unread) { this.skip(src.def.frontName || src.def.name, 'cast trigger not read: ' + rdC.unread); continue; }
+          if (rdC.never) continue;   // (read/trigger_cast_spell.js: a cast nothing in this game can make, Yume's assisted spell)
           // off the battlefield: only the spell's own casting, eminence from the command zone, a graveyard ability from there
           if (!onBf && !(rdC.self && evt.obj === src) && !(src.zone === 'command' && isEminence(rec)) && !(rec.gy && src.zone === 'graveyard')) continue;
           if (!CS.fits(this, rdC, evt, src, F)) continue;
