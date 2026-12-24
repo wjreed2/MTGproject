@@ -2807,6 +2807,14 @@ function keywordTriggers(def) {
     // sentence (as Contest of Claws holds it), read by read/damage.js
     if (e && e.op === 'damage' && !e.text && e.target && e.target.object && /^another target creature; source is target creature you control$/i.test(String(e.target.object.text || '').trim()) && r.a && /^(?:[+\u2212\u2013-]?\d+: )?target creature you control deals damage equal to its power to another target creature\.?$/i.test(String(r.a.text || '').trim())) {
       e.target = Object.assign({}, e.target, { object: Object.assign({}, e.target.object) }); delete e.target.object.text; e.text = String(r.a.text).trim().replace(/^[+\u2212\u2013-]?\d+: /, ''); } }
+  for (const z of ['statics', 'triggers', 'activated', 'gyAbilities', 'loyaltyAbilities', 'handAbilities']) for (const r of def[z] || []) for (const e of (r.a && r.a.effects) || []) {
+  // mix18 (Naga Fleshcrafter: "Put a +1/+1 counter on target nonlegendary creature you control"): the data's target dropped the
+  // word, and a legendary creature was picked (every other creature became a copy of Princess Yue): the target's filter keeps it
+  if (e && e.target && e.target.object && e.target.n_targets && !e.target.object.all && !e.target.object.text && !(e.target.object.sub || []).length) {
+    const ob = e.target.object, m = /\btarget (nonlegendary|legendary) (creature|permanent|artifact)s?\b/i.exec(String(e.text || ''));
+    if (m && (ob.types || []).map(x => String(x).toLowerCase()).includes(m[2].toLowerCase())) { e.target = Object.assign({}, e.target, { object: Object.assign({}, ob, { text: m[1].toLowerCase() }) }); }
+  }
+  }
   for (const z of ['statics', 'triggers', 'activated']) for (const r of def[z] || []) for (const e of (r.a && r.a.effects) || []) {
     // T326: a cleave card's bracketed "with <keyword>" the data dropped from what it counts or aims at (Winged Portent: "for each
     // creature you control [with flying]" filed as every creature): the printed spell's words keep it (cleaveDef removes it)

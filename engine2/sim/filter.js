@@ -1627,6 +1627,7 @@ function amount274(g, r, ctx) {
       const types = ch && ch.types ? [...ch.types] : [...o.def.types]; return (o.def.supertypes ? o.def.supertypes.size : 0) + types.filter(t => ['artifact', 'battle', 'creature', 'enchantment', 'instant', 'kindred', 'land', 'planeswalker', 'sorcery'].includes(t)).length + subsOf(h, o).length; }
     case 'shareType': { const o = obj; if (!o || o.zone !== 'battlefield') return null; const h = o.home || g, mine = new Set(subsOf(h, o)); if (!mine.size) return 0;
       return games.reduce((k, x) => k + x.bf.filter(c => c !== o && x.isCreature(c) && subsOf(x, c).some(t => mine.has(t))).length, 0); }
+    case 'pwTypes': { const ts = new Set(); for (const o of me.bf) if (o.zone === 'battlefield' && !o.phasedOut && (me.chars(o).types || o.def.types).has('planeswalker')) for (const t of subsOf(me, o)) ts.add(String(t).toLowerCase()); return ts.size; }   // b51 (Tam, the Possibility: "planeswalker types among planeswalkers you control")
     case 'crTypes': { const ts = new Set();
       // (T308: a changeling is every creature type, 702.73a, more types than any spell has generic mana: changelingAll is set only
       // on a cost reduction's "{1} less … for each creature type among creatures you control" (Valiant Changeling: its generic

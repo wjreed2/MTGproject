@@ -46,7 +46,7 @@ function readList(es, text) {
   // last in the list: that effect gets the sentence (read/change_type.js reads "that land" as ctx.last, the land earthbent)
   let t2 = t;
   { const m = /\s*that land becomes (an? [a-z]+) in addition to its other types\.?$/i.exec(t), last = (es || [])[(es || []).length - 1];
-    if (m && last && last.op === 'change_type' && !String(last.text || '').trim() && (es || []).length > 1) {
+    if (m && last && last.op === 'change_type' && (!String(last.text || '').trim() || String(last.text).trim() === 'That land becomes ' + m[1] + ' in addition to its other types.') && (es || []).length > 1) {   // (mix18: a second read finds the sentence it filed already)
       last.text = 'That land becomes ' + m[1] + ' in addition to its other types.'; if (last.rd) delete last.rd; t2 = t.slice(0, m.index); } }
   const t2w = t2; t2 = t2.replace(/\s*then each creature you control with power less than or equal to that land's power gains [a-z ,]+? until end of turn\.?/i, ' '); const landKw = t2 !== t2w;   // e2 (Earthshape): filter.js reads that land (ctx.earthLand)
   if (/\bthat land becomes\b|\bthat land's power\b|\bwhen that creature dies\b|\bchoose up to x\b/i.test(t2)) return [{ unread: t.slice(0, 120) }];

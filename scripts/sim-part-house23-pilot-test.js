@@ -1601,5 +1601,41 @@ row('Miles O\'Brien, Transporter Ops: "if a permanent was returned to your hand 
     check(bounce ? 'a bounce this turn: the end step draws (2 in all)' : 'nothing bounced: the draw step only', drawn === (bounce ? 2 : 1) && !H.skips().length, [drawn, H.skips()]);
   }
 });
+row('Waterbender\'s Restoration: the AI\'s X counts no token, and its targets take no token (online mix18: X=18 exiled five Ally tokens)', () => {
+  const { H, g, log } = turn(["Waterbender's Restoration", 'Mulldrifter', 'Raise the Alarm', 'Island x12'], ['Plains x8'], (H, g) => {
+    lands(H, 10, 'Island'); H.put('me:Mulldrifter'); H.put('me:Raise the Alarm', 'graveyard');
+    const rta = g.you.graveyard.find(o => nm(o) === 'Raise the Alarm'); g.move(rta, 'hand'); H.cast('me:Raise the Alarm', { pool: ['W', 'C'] }); H.settle();
+    H.put("me:Waterbender's Restoration", 'hand'); });
+  const toks = g.bf.filter(o => o.isToken && nm(o) === 'Soldier').length, cast = did(log, /cast Waterbender's Restoration/);
+  check('cast; both Soldier tokens still here', toks === 2 && !did(log, /exile Soldier/), [cast, toks, log.filter(s => /Waterbender|exile/.test(s)).slice(0, 6)]);
+});
+row('Naga Fleshcrafter\'s renew: "target nonlegendary creature you control" takes no legendary one (online mix18: everything became Princess Yue)', () => {
+  const H = mk({ me: ['Naga Fleshcrafter', 'Kenrith, the Returned King', 'Hill Giant', 'Island x10'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const k = H.put('me:Kenrith, the Returned King'); const hg = H.put('me:Hill Giant'); H.put('me:Naga Fleshcrafter', 'graveyard'); H.settle();
+  const nf = g.you.graveyard.find(o => nm(o) === 'Naga Fleshcrafter'), F = require('../engine2/sim/filter');
+  const e = (nf.def.gyAbilities || []).concat(nf.def.activated).flatMap(r => r.a.effects).find(x => x.op === 'put_counter');
+  const ok = !F.matches(g, e.target.object, k, nf, null) && F.matches(g, e.target.object, hg, nf, null);
+  check('Kenrith no, Hill Giant yes', ok && !H.skips().length, [ok, H.skips()]);
+});
+row('Rise of the Deathbringer: "You lose life equal to the number of cards drawn this way" (online b51)', () => {
+  const H = mk({ me: ['Rise of the Deathbringer', 'Hill Giant', 'Swamp x12'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  H.put('me:Hill Giant'); H.settle(); g.phase = 'main1';
+  g.move(g.you.library.find(o => nm(o) === 'Rise of the Deathbringer'), 'hand'); const h0 = g.you.hand.length, l0 = g.you.life;
+  H.ans.mode = 0; H.cast('me:Rise of the Deathbringer', { pool: ['B', 'B', 'C', 'C', 'C'] }); H.settle();
+  check('3 drawn, 3 life lost', g.you.hand.length - (h0 - 1) === 3 && l0 - g.you.life === 3 && !H.skips().length, [g.you.hand.length - (h0 - 1), l0 - g.you.life, H.skips()]);
+});
+row('Tam, the Possibility: "Proliferate X times, where X is the number of planeswalker types among planeswalkers you control" (online b51)', () => {
+  const H = mk({ me: ['Tam, the Possibility', 'Jace Beleren', 'Chandra, Torch of Defiance', 'Island x10'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  H.put('me:Tam, the Possibility'); const j = H.put('me:Jace Beleren'); const c = H.put('me:Chandra, Torch of Defiance'); H.settle(); g.phase = 'main1';
+  const j0 = j.counters.loyalty, c0 = c.counters.loyalty;
+  H.activate('me:Tam, the Possibility', 0, { pool: ['W', 'U', 'B', 'R', 'G'] });
+  check('Jace and Chandra: two types, +2 loyalty each', j.counters.loyalty - j0 === 2 && c.counters.loyalty - c0 === 2 && !H.skips().length, [j.counters.loyalty - j0, c.counters.loyalty - c0, H.skips()]);
+});
+row('The Legend of Kyoshi II: "Earthbend X, where X is the number of cards in your hand. That land becomes an Island" reads on every pass (online mix18)', () => {
+  const RE = require('../engine2/sim/read/earthbend');
+  const H = mk({ me: ['The Legend of Kyoshi', 'Island x10'], op: [], op2: [] }, { ai: true, cards });
+  const o = H.find('me:The Legend of Kyoshi'), a = RE.ofDef(o.def), b = RE.ofDef(o.def);
+  check('read twice, X both times', [a, b].every(r => r.length === 1 && !r[0].unread && r[0].x === 'the number of cards in your hand'), [a, b]);
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

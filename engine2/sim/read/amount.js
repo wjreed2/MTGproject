@@ -446,7 +446,7 @@ function family(s) {
   // ("other attacking creatures": T22's reading below, other than the source)
   if ((m = /^the (greatest|highest|least|lowest|total) (power|toughness) among ()attacking creatures$/.exec(s))) return { what: 'among', agg: /greatest|highest/.test(m[1]) ? 'greatest' : /least|lowest/.test(m[1]) ? 'least' : 'total', stat: STAT[m[2]], among: 'attacking creatures', attacking: true };
   // T6: 'for each card drawn this way' (Struggle for Project Purity, Ancient Excavation): the cards the draw before it drew (ctx.drawnWay)
-  if (/^(?:for )?each cards? drawn this way$/.test(s)) return { what: 'count', count: 'step', step: 'drawn' };
+  if (/^(?:for )?each cards? drawn this way$/.test(s) || /^the number of cards drawn this way$/.test(s)) return { what: 'count', count: 'step', step: 'drawn' };   // (b51 Rise of the Deathbringer: "the number of cards drawn this way")
   if (/^(?:equal to )?the number of cards (?:they|that player|you) drew this way$/.test(s)) return { what: 'count', count: 'step', step: 'drawn' };   // t326 (Malignant Growth)
   // e2 (Coveted Falcon): "for each one they gained control of this way": the permanents the give before it handed over (ctx.givenWay)
   if (/^(?:for )?each one they gained control of this way$/.test(s)) return { what: 'count', count: 'step', step: 'given' };   // (T326: "each card drawn this way", Messenger Jays' discard)
@@ -1114,6 +1114,7 @@ function fam274(s) {
   if (R('supertypes?, card types?,? and subtypes? it has').test(s)) return { what: 't274', k: 'typeCount' };
   if (R('other creatures? on the battlefield that shares? at least one creature type with it').test(s)) return { what: 't274', k: 'shareType' };
   if ((m = /^the number of creature types among (?:non-?([a-z]+) )?creatures you control$/.exec(s))) return { what: 't274', k: 'crTypes', except: m[1] || null };
+  if (/^the number of planeswalker types among planeswalkers you control$/.test(s)) return { what: 't274', k: 'pwTypes' };   // b51 (Tam, the Possibility)
   // c5c34c (Sarek, Federation Ambassador): "a card for every five creature types among non-Borg creatures you control": one for each
   // full five (filter.js crTypes every)
   if ((m = /^(?:an? [a-z]+ |one )?for every (two|three|four|five) creature types among (?:non-?([a-z]+) )?creatures you control$/.exec(s))) return { what: 't274', k: 'crTypes', except: m[2] || null, every: num(m[1]) };

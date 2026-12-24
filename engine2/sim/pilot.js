@@ -2818,7 +2818,8 @@ function makePilot(options) {
       // e3e415 (Temporal Tribulation: "exile two target permanents you control"): a fixed number of targets is that many (601.2c), the
       // least costly of the rest filling it out
       if (info && info.exact && picks.length < Math.min(max, cands.length)) {
-        const cost = o => (o.isToken ? 1 : 2 + (o.def.mv || 0)) + (g.isCreature(o) ? Math.max(0, g.chars(o).power) : 0);
+        // (mix18 Waterbender's Restoration X=18 filled out with five Ally tokens: a token exiled or bounced is gone, so it is the last one taken)
+        const cost = o => (o.isToken ? (info.op === 'exile' || info.op === 'bounce' ? 60 : 1) : 2 + (o.def.mv || 0)) + (g.isCreature(o) ? Math.max(0, g.chars(o).power) : 0);
         picks = picks.concat(cands.filter(o => !picks.includes(o)).sort((a, b) => cost(a) - cost(b)).slice(0, Math.min(max, cands.length) - picks.length));
       }
       for (const o of picks) o.blinkKey = g.turnKey;
