@@ -292,7 +292,13 @@ function goOffAltar(g, plan) {
   g.comboKill = { name: plan.recur.name + ' loop', by: drainObjs[0].def.name };
   for (let i = 0; i < reps && !g.over; i++) {
     if (!(g.livingOpps ? g.livingOpps() : []).length) break;
-    for (const d of drainObjs) { if (d.zone !== 'battlefield') continue; const rec = d.def.triggers.find(r => r.a.trigger && r.a.trigger.event === 'dies'); if (rec) g._ability(d, d.def.name, rec.a.effects, { src: d, quiet: true }); }
+    // (online mix, Sephiroth, Fabled SOLDIER: transformed on the fourth drain, its emblem "Whenever a creature dies, target opponent
+    // loses 1 life …" drains from then on: an emblem's dies trigger about any creature, or one of yours, is a drain of the lap too)
+    const emb = (g.emblems || []).map(x => x && x.obj).filter(o => o && (o.def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'dies' && !(r.a.trigger.subject && r.a.trigger.subject.controller === 'opp')));
+    let fired = 0;
+    for (const d of drainObjs.concat(emb)) { if (d.zone !== 'battlefield' && !d.emblem) continue; const rec = d.def.triggers.find(r => r.a.trigger && r.a.trigger.event === 'dies'); if (rec) { fired++; const rk = 'r' + rec.idx + ':' + g.turnKey; d.used = d.used || {}; const n = d.used[rk] = (d.used[rk] || 0) + 1; g._ability(d, d.def.name, rec.a.effects, { src: d, quiet: true, resolveCount: n }); } }   // (online mix, Sephiroth, Fabled SOLDIER: "the fourth time this ability has resolved this turn": counted as Game#_resolveTrigger counts it)
+    if (!fired) break;
+    g.flush();   // (online mix: each lap's triggers resolve before the next is announced: piled up, all aimed at one opponent, they fizzled once that player was out)
     if (g.table) g.table.settle && g.table.settle();
   }
   g.flush();
@@ -385,6 +391,7 @@ function goOffAlarm(g, plan) {
   for (let i = 0; i < reps && !g.over; i++) {
     if (!(g.livingOpps ? g.livingOpps() : []).length) break;
     g._ability(kill.obj, kill.m.from.name, kill.m.rec.a.effects, { src: kill.obj, activated: true, abilityText: kill.m.rec.a.text || '', quiet: true });
+    g.flush();   // (online mix: each lap's triggers resolve before the next is announced: piled up, all aimed at one opponent, they fizzled once that player was out)
     if (g.table) g.table.settle && g.table.settle();
   }
   g.flush();
@@ -442,6 +449,7 @@ function goOff(g, plan) {
   for (let i = 0; i < reps && !g.over; i++) {
     if (!(g.livingOpps ? g.livingOpps() : []).length) break;
     g._ability(host, plan.sol.kill.from.name, effs, { src: host, activated: true, abilityText: plan.sol.kill.rec.a.text || '', quiet: true });
+    g.flush();   // (online mix: each lap's triggers resolve before the next is announced: piled up, all aimed at one opponent, they fizzled once that player was out)
     if (g.table) g.table.settle && g.table.settle();
   }
   g.flush();

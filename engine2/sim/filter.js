@@ -71,7 +71,8 @@ function interpretText(text) {
   // player the source attacks (defendingGame)
   // trip3 (Fire Nation Salvagers: "… deal combat damage to a player, put target creature or Vehicle card from that player's graveyard onto
   // the battlefield under your control"): "that player" is the one dealt damage, an opponent: a card in another player's graveyard
-  eat(/\s*from that player'?s graveyard$/g, (g, o, src) => o.zone === 'graveyard' && (o.owner || o.home || g) !== ((src && src.home) || g));
+  // (house replay 24 Dec, Ink-Eyes, Servant of Oni: the data's "in that player's graveyard; enters under your control": the reanimate puts it under yours)
+  eat(/\s*(?:from|in) that player'?s graveyard(?:; enters under your control)?$/g, (g, o, src) => o.zone === 'graveyard' && (o.owner || o.home || g) !== ((src && src.home) || g));
   // t326 (Psychic Theft): "an instant or sorcery card you choose from it" (the revealed hand: the exile's form 'hand' takes the zone; the chooser is rd.chooser)
   eat(/\s+you choose from it$/g, () => true);
   eat(/,? controlled by defending player$/g, (g, o, src, ref) => { const d = defendingGame(g, src, ref); return !!d && d !== 'many' && (o.home || g) === d; });
@@ -3171,6 +3172,7 @@ function evalRd(g, rd, ctx, src) {
       if (!h || h === g) return h === g ? false : undefined;
       return g.livingOpps().map(p => p.game).filter(Boolean).every(x => x.you.life <= h.you.life);
     }
+    case 'it_attached': { const o = itOf(g, ctx, src); if (!o) return undefined; const all = g.bf.concat(g.table ? g.foreignBf() : []); return all.some(x => x.attachedTo === o && (rd.kind === 'equipped' ? !!x.def.isEquipment : !!x.def.isAura)); }   // online b10 (Éowyn, Lady of Rohan)
     case 'evt_all_colors': { const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !o.def) return null; const h = o.home || g, cs = (h.chars ? h.chars(o).colors : null) || o.def.colors || []; return ['W', 'U', 'B', 'R', 'G'].every(c => [...cs].includes(c)); }   // online 24 Dec (Jenson Carthalion)
     case 'evt_x_cost': { const ev = ctx && ctx.evt; if (!ev) return null; return ev.xCost != null ? !!ev.xCost : !!(ev.obj && ev.obj.def && ev.obj.def.cost && ev.obj.def.cost.x); }   // e2 (Unbound Flourishing)
     // e2 (the Cases, 719): "Solved" (the Case's own designation: Game#caseSolve), and three solve conditions

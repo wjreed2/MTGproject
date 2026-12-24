@@ -771,5 +771,29 @@ row("Bolas's Citadel (sac outlet)", () => {
   check('listed as many, not used with one creature, no gap', outs.length === 1 && outs[0].many && !used && hg.zone === 'battlefield' && H.skips().length === 0, [outs.length, outs[0] && outs[0].many, used, hg.zone, H.skips()]);
 });
 
+console.log("Ink-Eyes, Servant of Oni: a creature card from the damaged player's graveyard, under your control (house replay 24 Dec)");
+row('Ink-Eyes, Servant of Oni', () => {
+  const H = pod({ me: ['Ink-Eyes, Servant of Oni', 'Swamp x8'], op: ['Hill Giant', 'Mountain x8'] }); const g = H.G('me');
+  H.put('me:Ink-Eyes, Servant of Oni'); H.put('op:Hill Giant', 'graveyard');
+  H.turn('me', { attack: [['me:Ink-Eyes, Servant of Oni', 'op']] });
+  const got = g.bf.some(o => nm(o) === 'Hill Giant');
+  check('Hill Giant now mine, no gap', got && H.skips().length === 0, [got, H.skips(), H.log(/Ink-Eyes|Hill Giant/, 6)]);
+});
+
+console.log("Éowyn, Lady of Rohan: an equipped target gains first strike and vigilance (online b10)");
+row('Éowyn, Lady of Rohan', () => {
+  const H = pod({ me: ['Éowyn, Lady of Rohan', 'Bonesplitter', 'Plains x8'] }); const g = H.G('me');
+  const ew = H.put('me:Éowyn, Lady of Rohan'); const bs = H.put('me:Bonesplitter'); bs.attachedTo = ew; g.dirty();
+  let fs = null, vg = null;
+  H.turn('me', { main2: () => { fs = g.hasKw(ew, 'first strike'); vg = g.hasKw(ew, 'vigilance'); } });
+  check('Éowyn (equipped, her only target) has first strike and vigilance; no gap', fs === true && vg === true && H.skips().length === 0, [fs, vg, H.skips(), H.log(/Éowyn|strike|vigilance/, 6)]);
+});
+
+console.log("Officious Interrogation: a count over the players it targets is not priced before they are chosen (online b10)");
+row('Officious Interrogation', () => {
+  const { H, log } = turn(['Officious Interrogation', 'Island x5', 'Plains x5'], ['Hill Giant x3', 'Mountain x8'], (H, g) => { lands(H, 2, 'Island'); lands(H, 2, 'Plains'); for (let i = 0; i < 3; i++) H.put('op:Hill Giant'); g.move(H.find('me:Officious Interrogation'), 'hand'); });
+  check('cast, Clues made, no gap from the pilot', did(log, /cast Officious Interrogation/) && H.skips().length === 0, [log.filter(s => /Officious|Clue/.test(s)).slice(0, 4), H.skips()]);
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

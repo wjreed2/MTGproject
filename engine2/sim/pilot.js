@@ -1015,7 +1015,8 @@ function makePilot(options) {
     if (!d.isPermanent && !/\{X\}/i.test(String(d.manaCost || d.mana_cost || '')) && !(d.cost && d.cost.x)) {
       const es = spellEffects(d).filter(e => e && e.op !== 'cost_increase' && e.op !== 'cost_reduction');
       const COUNTED = new Set(['search_library', 'create_token', 'add_mana', 'draw', 'gain_life', 'put_counter']);
-      if (es.length && es.every(e => COUNTED.has(e.op) && e.n && (e.n.kind === 'count' || (e.n.kind === 'variable' && /\bthe number of\b/i.test(String(e.n.formula || '')))))) {
+      // (online b10, Officious Interrogation: "creatures those players control", a count over the players it targets: not known before them)
+      if (es.length && es.every(e => COUNTED.has(e.op) && !(e.target && /^target_/.test(String(e.target.who || ''))) && e.n && (e.n.kind === 'count' || (e.n.kind === 'variable' && /\bthe number of\b/i.test(String(e.n.formula || '')))))) {
         let all0 = true; for (const e of es) { let q = null; try { q = F.quantity(g, e.n, { src: obj }, null); } catch (_) { q = null; } if (q == null || q > 0) { all0 = false; break; } }
         if (all0) return -1;
       }

@@ -2894,6 +2894,17 @@ console.log('two-card loops: detected from semantics (Sanguine Bond + Exquisite 
   check('ready: the Crawler, the Altar, the Captain (and so a Zombie) in play', COMBO.pairState(g, plan).ready);
   const went = COMBO.goOffAltar(g, plan);
   check('goes off: one real sacrifice drains, then the loop is shortcut to a kill', went && (h.eliminated || h.you.life <= 0), [h.you.life]);
+  // online mix 24 Dec: three seats, the first opponent low: each lap's drain resolves before the next is aimed, so once that
+  // player is out the rest go to the other (piled up, every one was aimed at the first and fizzled)
+  const seats3 = [0, 1, 2].map(i => ({ deck: sim.loadDeck(fx), name: 'Q' + (i + 1), pilot: sim.makePilot({}) }));
+  const t3 = new Table(seats3, { rng: sim.mulberry32(5), trace: true });
+  const [g3, h3, k3] = t3.games;
+  for (const x of t3.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
+  t3.active = g3; h3.you.life = 3;
+  for (const n of ['Test Altar', 'Test Captain', 'Test Crawler']) { const o = g3.you.library.find(c => c.def.name === n); g3.move(o, 'battlefield'); o.sick = false; }
+  g3.move(g3.you.library.find(c => c.def.name === 'Swamp'), 'battlefield');
+  const went3 = COMBO.goOffAltar(g3, COMBO.detectPairs(g3.deckRef).find(p => p.kind === 'altar'));
+  check('three seats: the loop kills both opponents, the low one first', went3 && (h3.eliminated || h3.you.life <= 0) && (k3.eliminated || k3.you.life <= 0), [h3.you.life, k3.you.life]);
 }
 
 console.log('vocab v7 structured effects: restriction kinds, prevent_damage, change_type, goad, monarch/initiative/venture, regenerate, extra_trigger, choose, dice/coins, granted abilities, mana riders');

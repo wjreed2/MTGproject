@@ -135,6 +135,9 @@ const READ = [
   [/^if that card was all colou?rs$/, () => ({ k: 'that_all_colors' })],
   // c5c34c (Eshki, Temur's Roar "if that spell's power is 4 or greater"): the cast spell's power; (Wakka, Devoted Guardian) "if a counter
   // was put on Wakka this turn" (Game#putCounters obj.ctrPutKey)
+  // online b10 (Éowyn, Lady of Rohan: "If that creature is equipped, it gains double strike instead"): the creature the ability aimed at
+  // has an Equipment (or an Aura: "enchanted") attached
+  [/^if that creature is (equipped|enchanted)$/, m => ({ k: 'it_attached', kind: m[1] })],
   // online 24 Dec (Jenson Carthalion, Druid Exile): "If that spell was all colors": the cast spell is white, blue, black, red and green (in READ, not
   // READ_TAIL: WORDS /colou?r/ keeps the tail from reading it)
   [/^if that spell (?:was|is) all colors$/, () => ({ k: 'evt_all_colors' })],
