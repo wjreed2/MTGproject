@@ -1008,5 +1008,11 @@ row('Notorious Throng', () => {
   check('Throng kept; Second Harvest kept with no token, cast after two', !did(log, /cast Notorious Throng/) && first === true && second === false, [log.filter(x => /cast /.test(x)), first, second]);
 });
 
+console.log("Entrapment Maneuver: not cast in our own main phase with no creature attacking (house7)");
+row('Entrapment Maneuver', () => {
+  const { log } = turn(['Entrapment Maneuver', 'Plains x8'], ['Grizzly Bears', 'Forest x8'], (H, g) => { H.put('op:Grizzly Bears'); lands(H, 4, 'Plains'); H.put('me:Entrapment Maneuver', 'hand'); });
+  check('held, not cast', !did(log, /cast Entrapment Maneuver/), log.filter(x => /cast /.test(x)));
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

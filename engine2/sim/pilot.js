@@ -933,6 +933,28 @@ function makePilot(options) {
     }
     return best;
   }
+  /**
+   * A spell step that does nothing on the board as it stands (live, in priority0; never the cached profile, which is the card's
+   * worth on any board): b13 Second Harvest "for each token you control" with no token, mix9 Vitalize "untap all creatures you
+   * control" with none tapped and no mana creature to tap first, Notorious Throng's "X, where X is the damage dealt to your
+   * opponents this turn" at 0 and its "If this spell's prowl cost was paid" cast from hand; house7 Entrapment Maneuver "Target
+   * player sacrifices an attacking creature" with no creature attacking, and the step after it that counts "that creature".
+   */
+  function deadStep(g, e, ctx, prevDead) {
+    if (!e || !g || !g.bf) return false;
+    const live = Object.assign({}, ctx || {}, { announcing: true }), all = g.table ? g.table.games : [g];
+    const zero = n => { if (!n || !(n.kind === 'count' || n.kind === 'variable') || (n.of && typeof n.of === 'object' && n.of.text)) return false; let v = null; try { v = F.quantity(g, n, live, 1); } catch (_) { v = null; } return v === 0; };
+    if (prevDead && e.n && /\bthat (?:creature|permanent|card)'?s?\b|\bthis way\b/i.test(String(e.n.formula || ''))) return true;
+    const f = e.target && e.target.object;
+    if (f && /\b(?:attacking|blocking)\b/i.test(String(f.text || '')) && !all.some(h => h.bf.some(o => o.attacking || o.blocking))) return true;
+    if (e.op === 'repeat_for_each' || e.op === 'create_token') return zero(e.n);
+    if (e.op === 'untap') { if (!f || !f.all) return false;
+      let any = true; try { any = all.some(h => h.bf.some(o => o.zone === 'battlefield' && (o.tapped || (o.def.manaAbilities || []).length || g.isLandObj(o)) && F.matches(g, Object.assign({}, f, { all: null }), o, ctx && ctx.src))); } catch (_) { any = true; }
+      return !any; }
+    if (e.op === 'branch') { const rb = e.condition && e.condition.text ? require('./read/branch').readText(String(e.condition.text)) : null; return !!(rb && rb.k === 'paid' && ctx && ctx.src && ctx.src.castMode !== rb.what); }
+    return false;
+  }
+  function deadNow(g, list, ctx) { const xs = (list || []).filter(Boolean); let prev = false; for (const e of xs) { prev = deadStep(g, e, ctx, prev); if (!prev) return false; } return xs.length > 0; }
   function priority(g, obj) {
     if (comboPlan(g)) {
       const st = comboState(g);
@@ -1043,8 +1065,8 @@ function makePilot(options) {
       // house C48 (Comeuppance at 6 life in its own main phase) / C69 (Aetherize with no combat): an instant that only prevents
       // damage, or that acts on attacking or blocking creatures, does nothing in our own main phase
       // b13 / mix9 (Second Harvest with no token, Vitalize with nothing to untap, Notorious Throng before any damage): a spell
-      // every step of which does nothing on this board (effects.js deadNow; live, never the cached profile)
-      if (!d.isPermanent && g.you && effects.deadNow(g, spellEffects(d), { src: obj })) return -1;
+      // every step of which does nothing on this board (deadNow; live, never the cached profile)
+      if (!d.isPermanent && g.you && deadNow(g, spellEffects(d), { src: obj })) return -1;
       if (!d.isPermanent && isInstant(d)) { const es = spellEffects(d);
         if (es.length && es[0].op === 'prevent_damage' && es.slice(1).every(e => e.op === 'prevent_damage' || /prevented this way/i.test(String((e.condition && e.condition.text) || e.text || '')))) return -1;
         if (es.length && es.every(e => e.target && e.target.object && /\b(?:attacking|blocking)\b/i.test(String(e.target.object.text || '') + ' ' + String(e.text || '')))) return -1; }

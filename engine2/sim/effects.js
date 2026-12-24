@@ -26190,25 +26190,6 @@ function drawPunish(g, n) {
   return loss;
 }
 
-/**
- * A spell step that does nothing on the board as it stands (the pilot's live check, pilot.js priority0; never the cached
- * profile, which is the card's worth on any board): b13 Second Harvest "for each token you control" with no token, mix9
- * Vitalize "untap all creatures you control" with none tapped and no mana creature to tap first, Notorious Throng's "X, where X
- * is the damage dealt to your opponents this turn" at 0 and its "If this spell's prowl cost was paid" when it is cast from hand.
- */
-function deadStep(g, e, ctx) {
-  if (!e || !g || !g.bf) return false;
-  const live = Object.assign({}, ctx || {}, { announcing: true });
-  const zero = n => { if (!n || !(n.kind === 'count' || n.kind === 'variable') || (n.of && typeof n.of === 'object' && n.of.text)) return false; let v = null; try { v = F.quantity(g, n, live, 1); } catch (_) { v = null; } return v === 0; };
-  if (e.op === 'repeat_for_each') return zero(e.n);
-  if (e.op === 'create_token') return zero(e.n);
-  if (e.op === 'untap') { const f = e.target && e.target.object; if (!f || !f.all) return false;
-    let any = true; try { any = (g.table ? g.table.games : [g]).some(h => h.bf.some(o => o.zone === 'battlefield' && (o.tapped || (o.def.manaAbilities || []).length || g.isLandObj(o)) && F.matches(g, Object.assign({}, f, { all: null }), o, ctx && ctx.src))); } catch (_) { any = true; }
-    return !any; }
-  if (e.op === 'branch') { const rb = e.condition && e.condition.text ? require('./read/branch').readText(String(e.condition.text)) : null; return !!(rb && rb.k === 'paid' && ctx && ctx.src && ctx.src.castMode !== rb.what); }
-  return false;
-}
-function deadNow(g, list, ctx) { const xs = (list || []).filter(Boolean); return xs.length > 0 && xs.every(e => deadStep(g, e, ctx)); }
 function estimate(g, list, ctx) {
   let v = 0;
   // house C17 (Daretti, Scrap Savant's "−2: Sacrifice an artifact. If you do, return target artifact card …" with no artifact):
@@ -26892,4 +26873,4 @@ function gambitSwap(g, ctx, to, n) {
     return r;
   };
 }
-module.exports = { deadNow, plusTokens, stackActs, herringAimed, mirrorPick, otherOppAimsOf, castFreeNow, copiableOf, handCountKey, targetCount, aimKindsOf: aimKinds, laterChosenText: t => LATER_CHOSEN.test(String(t || '')), laterNextText: t => LATER_NEXT.test(String(t || '')), pileSplit, pileValue, rollDiceN, carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, copyStackAbility, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp };
+module.exports = { plusTokens, stackActs, herringAimed, mirrorPick, otherOppAimsOf, castFreeNow, copiableOf, handCountKey, targetCount, aimKindsOf: aimKinds, laterChosenText: t => LATER_CHOSEN.test(String(t || '')), laterNextText: t => LATER_NEXT.test(String(t || '')), pileSplit, pileValue, rollDiceN, carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, copyStackAbility, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp };
