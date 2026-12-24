@@ -1849,5 +1849,47 @@ row("Joined Researchers: at the end step, with an opponent holding more cards, i
   check('prepared', jr.prepared === true, log.filter(s => /Joined/.test(s)));
   check('no gaps', H.skips().length === 0, H.skips());
 });
+row("Twists and Turns: its creature explores after a scry 1, it transforms at seven lands, Mycoid Maze takes a creature from the top four (online b74)", () => {
+  const H = mk({ me: ['Twists and Turns', 'Joined Researchers', 'The Astonishing Ant-Man x6', 'Forest x10'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Joined Researchers'); H.settle();
+  H.cast('me:Twists and Turns', { pool: ['G'] }); H.settle();
+  const l1 = H.log(/./, 6);
+  check('scry 1, then the creature explores', l1.some(s => /scry 1/.test(s)) && l1.some(s => /Joined Researchers explores/.test(s)), l1);
+  for (let i = 0; i < 7; i++) H.put('me:Forest'); H.settle();
+  check('transformed', g.bf.some(o => o.def.name === 'Mycoid Maze'), g.bf.map(nm));
+  const L = g.you.library; const b = L.find(o => o.def.name === 'The Astonishing Ant-Man'); L.splice(L.indexOf(b), 1); L.unshift(b);
+  H.activate('me:Mycoid Maze', 0, { pool: ['G', '1', '1', '1'] }); H.settle();
+  check('creature to hand', g.you.hand.includes(b), [g.you.hand.map(nm), H.log(/./, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Way of the Mind Sculptor: a loyalty ability that removed three counters draws a card, one that removed one does not (online mix22)", () => {
+  const H = mk({ me: ['Way of the Mind Sculptor', 'Island x10'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Way of the Mind Sculptor'); H.settle();
+  const j = g.bf.find(o => /Jace/.test(o.def.name));
+  check('Jace token with five loyalty', j && j.counters.loyalty === 5, [g.bf.map(nm), j && j.counters]);
+  const recs = g.loyaltyAbilitiesOf(j), r3 = recs.find(r => r.loyalty === -3), r1 = recs.find(r => r.loyalty === -1);
+  let h0 = g.you.hand.length; g.activateLoyalty(j, r3); H.settle();
+  check('-3: the ability draws one and the Way draws one', g.you.hand.length - h0 === 2, [g.you.hand.length - h0, H.log(/./, 6)]);
+  j.used = {}; h0 = g.you.hand.length; g.activateLoyalty(j, r1); H.settle();
+  check('-1: no card from the Way', g.you.hand.length - h0 === 0, [g.you.hand.length - h0, H.log(/./, 6)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Callidus Assassin: \"Polymorphine — You may have this creature enter tapped as a copy\" is the clone's choice: a tapped copy that destroys the original, no gap (online mix22)", () => {
+  const H = mk({ me: ['Callidus Assassin', 'Island x10'], op: ['Plains x8', 'Serra Angel'], op2: ['Plains x8'] }, { ai: true, cards });
+  const g = H.G('me'); const sa = H.put('op:Serra Angel'); H.settle();
+  H.cast('me:Callidus Assassin', { pool: ['U', 'B', '1', '1', '1', '1'] }); H.settle();
+  const me = g.bf.find(o => o.def.name === 'Serra Angel');
+  check('a tapped copy', me && me.tapped, g.bf.map(nm));
+  check('the original destroyed', sa.zone !== 'battlefield', H.log(/./, 5));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Callidus Assassin: with no creature to copy it enters untapped as itself, no gap (online mix22)", () => {
+  const H = mk({ me: ['Callidus Assassin', 'Island x10'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards });
+  const g = H.G('me'); H.settle();
+  H.cast('me:Callidus Assassin', { pool: ['U', 'B', '1', '1', '1', '1'] }); H.settle();
+  const ca = g.bf.find(o => o.def.name === 'Callidus Assassin');
+  check('untapped as itself', ca && !ca.tapped, g.bf.map(o => nm(o) + (o.tapped ? '(T)' : '')));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -2204,6 +2204,10 @@ function read(cond) {
   // controller's graveyard has it (effects.js branch kw_repeat; "counters put on a creature this way": ctx.kwPutWay)
   { const km = rd.k === 'text' && /^if a creature card in your graveyard has ([a-z ]+)\. repeat this process for ((?:[a-z ]+, )+(?:and )?[a-z ]+)$/i.exec(key.trim());
     if (km) rd = { k: 'kw_repeat', kws: [km[1]].concat(km[2].split(/, (?:and )?/)).map(w => w.trim().toLowerCase()).filter(Boolean), instead: false }; }
+  // mix22 (Way of the Mind Sculptor: "Whenever you activate a loyalty ability, if you removed two or more loyalty counters to activate
+  // it, draw a card"): the loyalty the activation's cost removed (Game#activateLoyalty evt.loyRemoved; filter.js loy_removed)
+  { const lm = rd.k === 'text' && /^if you removed (one|two|three|four|five|\d+) or more loyalty counters to activate it$/i.exec(key.trim());
+    if (lm) rd = { k: 'loy_removed', n: { one: 1, two: 2, three: 3, four: 4, five: 5 }[lm[1].toLowerCase()] || +lm[1], instead: false }; }
   try { Object.defineProperty(rd, '_key', { value: key, enumerable: false }); cond.rd = rd; } catch (_) { /* frozen: read again next time */ }
   return rd;
 }

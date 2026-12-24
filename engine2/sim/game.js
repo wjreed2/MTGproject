@@ -12716,7 +12716,8 @@ class Game {
     // a +N cost puts loyalty counters as a cost (counter replacements that say "an effect" do not apply: Doubling Season);
     // a -N cost removes them
     // e2 (Carth the Lion): "cost an additional [+1]": the cost paid is the printed one plus that (Game#loyMore)
-    { const more = Number.isFinite(rec.loyalty) || xLoy != null ? this.loyMore() : 0, cost = (Number.isFinite(rec.loyalty) ? rec.loyalty : 0) + more;
+    let loyRemoved = xLoy != null ? xLoy : 0;   // (mix22 Way of the Mind Sculptor: the counters the cost removed, on the activation's event)
+    { const more = Number.isFinite(rec.loyalty) || xLoy != null ? this.loyMore() : 0, cost = (Number.isFinite(rec.loyalty) ? rec.loyalty : 0) + more; if (cost < 0) loyRemoved += -cost;
       if (more) this.note(`    loyalty cost ${cost >= 0 ? '+' : ''}${cost} (an additional +${more})`);
       if (!more) { if (rec.loyalty > 0) this.putCounters(obj, { loyalty: rec.loyalty }, { cost: true, by: this }); else c.loyalty = (c.loyalty || 0) + rec.loyalty; }
       else if (cost > 0) this.putCounters(obj, { loyalty: cost }, { cost: true, by: this }); else c.loyalty = (c.loyalty || 0) + cost; }
@@ -12725,7 +12726,7 @@ class Game {
     // "Whenever you activate a loyalty ability" (Ajani Unrelenting): it triggers as the ability is activated
     // (T321: it waits until the ability is on the stack, 602.2i / 603.3: the flush after _ability puts it above the ability, so
     // "copy that ability" (Jaya's Phoenix) finds it there)
-    this.emit('activates_ability', { obj, loyalty: true, kind: 'loyalty', controller: 'you' });
+    this.emit('activates_ability', { obj, loyalty: true, kind: 'loyalty', controller: 'you', loyRemoved });
     const ctx = { src: obj, activated: true, loyalty: true, abilityText: rec.a.text || '' };
     if (xLoy != null) { ctx.x = xLoy; ctx.xChosen = true; this.note(`    X = ${xLoy}`); }
     if (rec.a.cost && rec.a.cost.sacrifice) {
@@ -14835,6 +14836,7 @@ const ACTION_VERIFIED = new Set(['Lodestone Needle // Guidestone Compass' /* t32
   'Seeker of Sunlight', 'River Herald Scout', 'Pathfinding Axejaw', "Ixalli's Diviner", "Queen's Agent", "Tishana's Wayfinder", 'Siren Lookout',
   "Seekers' Squire", "Kinjalli's Dawnrunner", 'River Herald Guide', 'Brazen Buccaneers', 'Sunrise Seeker', 'Emissary of Sunrise', 'Cenote Scout',
   'Dire Fleet Interloper', 'Seasoned Dungeoneer',   // (T63: scripts/fixtures/parts/explore.json, the targeted creature explores)
+  'Twists and Turns',   // (b74: scripts/sim-part-house23-pilot-test.js, the enters explore, its scry-1 replacement, the seven-land transform, Mycoid Maze's look)
   'Silumgar Butcher', 'Sidisi, Undead Vizier', 'Vulturous Aven', 'Skull Skaab', 'Rakshasa Gravecaller', 'Colonel Autumn', 'Henry Wu, InGen Geneticist',
   'Qarsi Sadist', 'Fell Stinger', 'Minister of Pain', 'Stitched Assistant', "Sidisi's Faithful", 'Loathsome Curator', 'Rot-Tide Gargantua', 'Repository Skaab',
   'Archivist of Oghma', 'Wan Shi Tong, Librarian', 'Ob Nixilis, Unshackled',
