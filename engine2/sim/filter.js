@@ -3209,6 +3209,7 @@ function evalRd(g, rd, ctx, src) {
     case 'chose_all': { const by = ctx && ctx.votes && ctx.votes.byVoter; return !!(by && by.length && by.every(x => x.vote === rd.opt)); }   // T344 (no round: false)
     case 'chosen_didnt_attack': { const p = ctx && ctx.chosenOpp; if (!p || !p.game) return undefined; return !g.attackedMeLast(p); }   // T16 (Faramir)
     case 'spent_from': {   // T16 (read/branch.js): the spell, the event's (a cast trigger) or this one
+      if (ctx && ctx.evt && ctx.evt.event === 'cast_spell' && ctx.evt.obj && !Array.isArray(ctx.evt.obj.spentKinds)) return false;   // (online mix, Inga and Esika: a spell cast without paying mana (no record of it): none from creatures)
       const sp = (ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj.spentKinds) ? ctx.evt.obj : ctx && ctx.src; if (!sp || !Array.isArray(sp.spentKinds)) return undefined;
       return sp.spentKinds.filter(x => x && x[rd.kind]).length >= rd.n;
     }   // T16: a delayed trigger effects.js runList makes; asked anywhere else it is not a true/false

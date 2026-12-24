@@ -795,5 +795,32 @@ row('Officious Interrogation', () => {
   check('cast, Clues made, no gap from the pilot', did(log, /cast Officious Interrogation/) && H.skips().length === 0, [log.filter(s => /Officious|Clue/.test(s)).slice(0, 4), H.skips()]);
 });
 
+console.log("Throne of Eldraine: its draw ability is paid only with mana of the chosen colour (online mix)");
+row('Throne of Eldraine', () => {
+  const H = pod({ me: ['Throne of Eldraine', 'Island x8'] }); const g = H.G('me');
+  const th = H.put('me:Throne of Eldraine'); th.chosenColor = 'W';
+  const k = th.def.activated.findIndex(r => /draw two cards/i.test(r.a.text || ''));
+  const blue = H.activate('me:Throne of Eldraine', k, { pool: ['U', 'U', 'U'] }); const h1 = g.you.hand.length;
+  const white = H.activate('me:Throne of Eldraine', k, { pool: ['W', 'W', 'W'] }); const h2 = g.you.hand.length;
+  check('blue mana: not activated; white: two cards; no gap', !blue && white === true && h2 === h1 + 2 && H.skips().length === 0, [blue, white, h1, h2, H.skips()]);
+});
+
+console.log("Trade Secrets: the opponent draws two, you up to four; the opponent may repeat it (an AI seat does not) (house replay 24 Dec)");
+row('Trade Secrets', () => {
+  const H = pod({ me: ['Trade Secrets', 'Island x12'], op: ['Mountain x12'] }); const g = H.G('me'), op = H.G('op');
+  const m0 = g.you.hand.length, o0 = op.you.hand.length;
+  H.cast('me:Trade Secrets', { aim: 'player:op' });
+  const dm = g.you.hand.length - m0, dop = op.you.hand.length - o0;
+  check('op +2, me +4, no gap', dop === 2 && dm === 4 && H.skips().length === 0, [dop, dm, H.skips(), H.log(null, 6)]);
+});
+
+console.log("Inga and Esika: a creature spell cast without paying mana spent none from creatures (online mix)");
+row('Inga and Esika', () => {
+  const H = pod({ me: ['Inga and Esika', 'Hill Giant', 'Forest x8'] }); const g = H.G('me'), F = require('../engine2/sim/filter');
+  const ie = H.put('me:Inga and Esika'); const hg = H.find('me:Hill Giant');
+  const v = F.condition(g, { text: 'if three or more mana from creatures was spent to cast it' }, { src: ie, evt: { event: 'cast_spell', obj: hg, controller: 'you' } });
+  check('false, not unknown', v === false, [v]);
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

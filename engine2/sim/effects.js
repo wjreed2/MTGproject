@@ -13768,6 +13768,18 @@ const OPS = {
       g.note('    repeat this process once');
       return run(g, rd.prior, c) || true;
     }
+    if (rd.form === 'opp_may_again') {                                           // house replay (Trade Secrets): again while the targeted opponent chooses (their seat's chooseRepeatProcess; an AI seat says no)
+      if (ctx.announcing) return false;
+      const p = ctx.tpLast || [...((ctx.tpPick && ctx.tpPick.values()) || [])].find(x => x && x.opp), og = p && p.opp && !p.opp.dead ? p.opp.game : null;
+      let n = 0;
+      while (og && !og.eliminated && og.pilot && og.pilot.chooseRepeatProcess && og.pilot.chooseRepeatProcess(og, ctx.src, n)) {
+        if (n >= MAX_REPEAT) return skip(g, ctx, 'repeat this process: capped at ' + MAX_REPEAT);
+        n++; g.note(`    ${og.name} repeats the process (${n})`);
+        const c = Object.create(ctx); c.picked = new Map(); c.announced = new Set(); c.last = []; c.prevDid = false;
+        run(g, rd.prior, c);
+      }
+      return true;
+    }
     if (rd.form === 'may_again') {                                               // c5c34c (Forbidden Ritual): the steps before it, again while its controller chooses
       if (ctx.announcing) return false;
       let n = 0;
@@ -16596,6 +16608,7 @@ function restrictOnce(g, e, ctx, rd) {
       // T122: the add before it put the mana into the pool with this restriction (OPS.add_mana poolRec: ctx.manaOnly)
       if (ctx.announcing) return false;
       if (ctx.manaOnly) return true;
+      if (ctx.activated && ctx.src && ctx.abilityText && ctx.src.def && (ctx.src.def.activated || []).some(r => r.a && r.a.text === ctx.abilityText && r.a.rd && r.a.rd.chosenColourCost)) return true;   // (online mix, Throne of Eldraine: paid in the chosen colour, Game#activationCost)
       return skip(g, ctx, 'spend-only rider on mana a spell or ability adds: the mana is not restricted');
     case 'lose_kw': {
       // "Permanents your opponents control lose hexproof and indestructible until end of turn" (Shadowspear): named keywords only

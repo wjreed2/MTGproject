@@ -728,6 +728,9 @@ function read(a, def) {
   if (a.rd && a.rd._k === String(a.text || '') + '|' + JSON.stringify(a.cost || {})) return a.rd;
   const rd = readWith(a, printedLine(a, def), def && (def.frontName || def.name));
   rd._k = String(a.text || '') + '|' + JSON.stringify(a.cost || {});
+  // online mix (Throne of Eldraine: "{3}, {T}: Draw two cards. Spend only mana of the chosen color to activate this ability.", filed as
+  // a spend_only restriction among the effects): the cost is paid in that colour (Game#activationCost: its generic as the colour's pips)
+  if ((a.effects || []).some(e => e && e.op === 'restriction' && e.restriction_kind === 'spend_only' && /^spend only mana of the chosen colou?r to activate this ability\.?$/i.test(String(e.text || '').trim()))) rd.chosenColourCost = true;
   try { Object.defineProperty(a, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); } catch (_) { a.rd = rd; }
   return rd;
 }

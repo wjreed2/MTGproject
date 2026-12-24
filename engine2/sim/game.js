@@ -11495,6 +11495,8 @@ class Game {
       }
     }
     else if (gyX) { x = gyX.cands.length; if (this.pilot.chooseGyX) { x = this.pilot.chooseGyX(this, obj, a, x, gyX); if (!(x >= 1)) return null; } }
+    // online mix (Throne of Eldraine, read/activated.js chosenColourCost): "Spend only mana of the chosen color to activate this ability"
+    if (rd.chosenColourCost) { const col = /^[WUBRG]$/.test(obj.chosenColor || '') ? obj.chosenColor : null; if (!col) return null; cost.pips = cost.pips.concat(Array(cost.generic || 0).fill(col)); cost.generic = 0; }
     // (P11b) "Tap X untapped …": with an {X} in the mana cost too (Necron Overlord) the same X, no more than there are to tap
     { const tx = extra && extra.tapX;
       if (tx) {

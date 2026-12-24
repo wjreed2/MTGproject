@@ -216,6 +216,10 @@ function readWords(s, e, a, kind, def) {
   // as often as its controller chooses (effects.js 'may_again'; the pilot's chooseRepeatProcess, no by default; MAX_REPEAT caps it)
   if (/^you may repeat this process any number of times$/.test(lc(e.text).replace(/\.$/, '').trim()) && !sub.length && a && Array.isArray(a.effects) && a.effects.includes(e) && a.effects.indexOf(e) > 0) {
     const r = { form: 'may_again' }; Object.defineProperty(r, 'prior', { value: a.effects.slice(0, a.effects.indexOf(e)), enumerable: false }); return r; }
+  // house replay 24 Dec (Trade Secrets: "Target opponent draws two cards, then you draw up to four cards. That opponent may repeat this
+  // process as many times as they choose."): the steps before it again while that opponent chooses (effects.js 'opp_may_again')
+  if (/^that opponent may repeat this process as many times as they choose$/.test(lc(e.text).replace(/\.$/, '').trim()) && !sub.length && a && Array.isArray(a.effects) && a.effects.includes(e) && a.effects.indexOf(e) > 0) {
+    const r = { form: 'opp_may_again' }; Object.defineProperty(r, 'prior', { value: a.effects.slice(0, a.effects.indexOf(e)), enumerable: false }); return r; }
   // e2 (Calamity, Galloping Inferno): "<steps>. Repeat this process once.": the steps before it in the ability, once more (the data's
   // sub is a copy of them, words dropped: those subs are this one's); effects.js 'prior_once'
   if (/^repeat this process once$/.test(lc(e.text).replace(/\.$/, '').trim()) && a && Array.isArray(a.effects) && a.effects.includes(e)) {
