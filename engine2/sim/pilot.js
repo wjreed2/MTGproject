@@ -993,8 +993,9 @@ function makePilot(options) {
     if ((e.op === 'put_counter' && e.counter_kind === 'chosen' && e.target && e.target.n_targets) || e.op === 'modal' && ((e.modes && e.modes.options) || []).length && e.modes.options.every(os => (os || []).length === 1 && os[0] && (os[0].op === 'remove_counter' || os[0].op === 'put_counter') && /\b(?:that|those) counters?\b/i.test(String(os[0].text || '')))) {
       const has = o => Object.values(o.counters || {}).some(v => +v > 0);
       if (!all.some(h => h.bf.some(o => o.zone === 'battlefield' && has(o)))) return true; }
+    // (house14: Dramatic Reversal "untap all nonland permanents you control" with only lands out: a land is no untap for it)
     if (e.op === 'untap') { if (!f || !f.all) return false;
-      let any = true; try { any = all.some(h => h.bf.some(o => o.zone === 'battlefield' && (o.tapped || (o.def.manaAbilities || []).length || g.isLandObj(o)) && quietMatch(g, Object.assign({}, f, { all: null }), o, ctx && ctx.src))); } catch (_) { any = true; }
+      let any = true; try { const nonland = /\bnonland\b/i.test(String(f.text || '')); any = all.some(h => h.bf.some(o => o.zone === 'battlefield' && (o.tapped || (o.def.manaAbilities || []).length || g.isLandObj(o)) && !(nonland && g.isLandObj(o)) && quietMatch(g, Object.assign({}, f, { all: null }), o, ctx && ctx.src))); } catch (_) { any = true; }
       return !any; }
     if (e.op === 'branch') { const rb = e.condition && e.condition.text ? require('./read/branch').readText(String(e.condition.text)) : null; if (rb && rb.k === 'paid' && ctx && ctx.src && ctx.src.castMode !== rb.what) return true;
       // b29 (Gift of Estates, "If an opponent controls more lands than you, search …" with no opponent ahead): a branch on the board as

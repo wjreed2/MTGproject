@@ -97,6 +97,9 @@ function classify(e, rd, w0, a, def) {
   // T326 (Morality Shift): "Exchange your graveyard and library." filed as a mill and a return: the return does the exchange (read/reanimate.js 'exchange_zones')
   if (/^exchange your (?:hand|graveyard|library) and (?:hand|graveyard|library)\.?$/.test(String(e.text || '').toLowerCase().trim()) && a && (a.effects || []).some(x => x && x !== e && x.op === 'return_from_gy' && /^exchange your\b/i.test(String(x.text || '').trim()))) return set('by', { by: 'exchange_zones' });
   if (!w) return unread('(no words)');
+  // b35 (Broken Ambitions "If you win, that spell's controller mills four cards."): the sub of a branch whose clause still starts
+  // with the branch's own condition (read/branch.js reads it)
+  { const pm = /^(if [^,]+), /.exec(w); if (pm && (underBranch(a, e) || (!String(e.text || '').trim() && !(a && a.effects)) || listOf((a && a.effects) || [], []).some(x => x && x.op === 'branch' && x.condition && String(x.condition.text || '').toLowerCase().trim() === pm[1]))) w = w.slice(pm[0].length); }   // (a copy of the sub: runList clones it)
   // T326 (Three Wishes): "At the beginning of your next upkeep, put any of those cards you didn't play into your graveyard." filed as a
   // mill from exile: the cards this ability exiled that are still in exile then (effects.js millOp exiled_later)
   // (the delay itself is the runner's: effects.js runList holds an effect whose condition is "at the beginning of your next upkeep")

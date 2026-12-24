@@ -1427,5 +1427,23 @@ row('Phytohydra: "If damage would be dealt to this creature, put that many +1/+1
     H.turn('me', { attack: [['me:Hill Giant', 'op']] }, { op: { blocks: { 'op:Phytohydra': 'me:Hill Giant' } } });
     check('blocking a Hill Giant: three +1/+1 counters, alive', q.zone === 'battlefield' && (q.counters || {})['+1/+1'] === 3 && !H.skips().length, [q.zone, q.counters, H.skips()]); }
 });
+row('Broken Ambitions: "Clash with an opponent. If you win, that spell\'s controller mills four cards." (online b35)', () => {
+  const H = mk({ me: ['Broken Ambitions', 'Craw Wurm', 'Island x8'], op: ['Hill Giant', 'Mountain x8'], op2: [] }, { ai: true, cards }); const g = H.G('me'), o = H.G('op'), t = H.t;
+  g.move(g.you.library.find(x => nm(x) === 'Broken Ambitions'), 'hand');
+  const L = g.you.library, cw = L.find(x => nm(x) === 'Craw Wurm'); L.splice(L.indexOf(cw), 1); L.unshift(cw);
+  const OL = o.you.library, mt = OL.find(x => nm(x) === 'Mountain'); OL.splice(OL.indexOf(mt), 1); OL.unshift(mt);
+  const hg = OL.find(x => nm(x) === 'Hill Giant'); o.move(hg, 'stack'); t.stack.push({ kind: 'spell', g: o, obj: hg, label: 'Hill Giant', ctx: {}, resolve: () => { o.move(hg, 'battlefield'); } });
+  const gy0 = o.you.graveyard.length; g.phase = 'main1';
+  H.cast('me:Broken Ambitions', { pool: ['U', 'C', 'C', 'C', 'C', 'C', 'C', 'C', 'C'], x: 8, aim: hg }); H.settle();
+  check('the Wurm beats the Mountain: the Giant countered, its controller mills four', !H.skips().length && hg.zone === 'graveyard' && o.you.graveyard.length - gy0 >= 5, [H.log(/clash|mill|counter|reveal/i, 8), H.skips(), hg.zone, o.you.graveyard.length - gy0]);
+});
+row('Dramatic Reversal: not cast with only lands out; cast with a tapped mana rock (house replay 20261244)', () => {
+  for (const rock of [false, true]) {
+    const { log } = turn(['Dramatic Reversal', 'Sol Ring', 'Island x10'], ['Plains x8'], (H, g) => { lands(H, 3, 'Island');
+      g.move(g.you.library.find(o => nm(o) === 'Dramatic Reversal'), 'hand');
+      if (rock) { const s = H.put('me:Sol Ring'); s.tapped = true; } });
+    check(rock ? 'a tapped Sol Ring: cast' : 'only lands: not cast', did(log, /cast Dramatic Reversal/) === rock, log.filter(s => /cast|untap/.test(s)).slice(0, 4));
+  }
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
