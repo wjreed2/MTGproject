@@ -218,6 +218,7 @@
     "Lapis Orb of Dragonkind": { "test": "scripts/sim-part-t146-test.js", "why": "T146: played by name at three seats (its mana spent on Shivan Dragon: scry 2; on Hill Giant: no scry)" },
     "Malcolm, Alluring Scoundrel": { "test": "scripts/sim-part-t146-test.js", "why": "T146: played by name at three seats (third chorus counter: loot only; fourth: the discarded Divination is cast free)" },
     "Tishana's Tidebinder": { "test": "scripts/sim-part-t146-test.js", "why": "T146: played by name at three seats (counters an opponent's Prodigal Pyromancer ability; the Pyromancer loses its abilities while the Tidebinder stays)" },
-    "Velomachus Lorehold": { "test": "scripts/sim-part-t146-test.js", "why": "T146: played by name at three seats (attack trigger: Divination from the top seven cast free)" }
+    "Velomachus Lorehold": { "test": "scripts/sim-part-t146-test.js", "why": "T146: played by name at three seats (attack trigger: Divination from the top seven cast free)" },
+    "Syr Konrad, the Grim": { "test": "scripts/sim-part-house23-test.js", "why": "house playtest: played by name at three seats (a creature of mine dies, an opponent's dies, a creature card leaves my graveyard, one is put there from hand: 1 damage to each opponent each time; a noncreature card: none)" }
   }
 }

@@ -958,5 +958,21 @@ row('Niko Defies Destiny, Herald\'s Horn', () => {
   check('the Horn over an empty library records no gap', !H.skips().length, H.skips());
 });
 
+console.log('Three events in one trigger each fire once (Syr Konrad, the Grim: played by name for the card lock)');
+row('Syr Konrad, the Grim', () => {
+  const H = T({ me: ['Syr Konrad, the Grim', 'Hill Giant', 'Murder', 'Raise Dead', 'Swamp x10'], op: ['Hill Giant', 'Plains x8'] }); const g = H.G('me');
+  H.put('me:Syr Konrad, the Grim'); const hg = H.put('me:Hill Giant'), og = H.put('op:Hill Giant'); const l0 = lifeOf(H, 'op');
+  g.move(hg, 'graveyard'); H.settle();
+  check('another creature of mine dies: 1 to each opponent', lifeOf(H, 'op') === l0 - 1 && lifeOf(H, 'op2') === l0 - 1, H.life());
+  H.G('op').move(og, 'graveyard'); H.settle();
+  check("an opponent's creature dies: 1 more", lifeOf(H, 'op') === l0 - 2, H.life());
+  H.put('me:Raise Dead', 'hand'); H.cast('me:Raise Dead', { keepTurn: true }); H.settle();
+  check('a creature card leaves my graveyard: 1 more', lifeOf(H, 'op') === l0 - 3, H.life());
+  g.move(H.find('me:Murder'), 'graveyard'); H.settle();
+  check('a noncreature card put into the graveyard: nothing', lifeOf(H, 'op') === l0 - 3, H.life());
+  const back = g.you.hand.find(o => nm(o) === 'Hill Giant'); if (back) { g.move(back, 'graveyard'); H.settle(); }
+  check('a creature card put into the graveyard from hand: 1 more', !!back && lifeOf(H, 'op') === l0 - 4 && !H.skips().length, [H.life(), H.skips()]);
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
