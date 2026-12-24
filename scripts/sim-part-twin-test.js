@@ -345,5 +345,11 @@ row('Increasing Confusion: "If this spell was cast from a graveyard, that player
   check('X=3: 3 from hand, 6 by flashback; no gap', got.join() === '3,0,6,0', got);
 });
 
+row('estimate: a sacrifice step with no target object, then "if you do" (a9 crash)', () => {
+  const H = table(['Plains x30']); const g = H.G('me');
+  let v = null; try { v = ER.estimate(g, [{ op: 'sacrifice_forced', n: { kind: 'fixed', value: 1 } }, { op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, condition: { text: 'If you do' } }], {}); } catch (err) { v = err.message; }
+  check('no crash', typeof v === 'number', v);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
