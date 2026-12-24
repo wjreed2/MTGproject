@@ -1089,7 +1089,18 @@ function makePilot(options) {
     if (!d.isPermanent && spellEffects(d).some(e => e && e.op === 'lose_game')) { const m = /\bat the beginning of your next upkeep, pay ((?:\{[^}]+\})+)\. if you don'?t, you lose the game\b/i.exec(String(d.text || ''));
       if (m) { const c = parseCost(m[1].toUpperCase()), need = (c.generic || 0) + (c.pips || []).length;
         const srcs = g.bf.filter(o => o.zone === 'battlefield' && !o.isToken && (o.def.isLand || (o.def.manaAbilities || []).length > 0)).length;
-        if (srcs < need) return -1; } }
+        if (srcs < need) return -1; }
+      // twin a7 (Final Fortune cast on turn 1: "Take an extra turn after this one. At the beginning of that turn's end step, you lose
+      // the game."): a loss with no way out is cast only when the creatures we have can take every opponent's life in that turn
+      else if (spellEffects(d).some(e => e && e.op === 'lose_game' && (!e.target || e.target.who === 'you')) && !/\bunless\b|\bif you don'?t\b/i.test(String(d.text || ''))) {
+        const power = g.bf.filter(o => o.zone === 'battlefield' && g.isCreature(o) && !g.hasKw(o, 'defender')).reduce((t, o) => t + Math.max(0, g.chars(o).power), 0);
+        const life = (g.livingOpps ? g.livingOpps() : []).reduce((t, p) => t + Math.max(0, (p.game ? p.game.you.life : p.life) || 0), 0);
+        if (!life || power < life) return -1; } }
+    // twin a7 (Toxic Deluge cast for X=0, "pay X life" with the life cushion leaving nothing to pay): Game#cast pays the life that kills
+    // the largest opposing creature it can, keeping 8; when that is none, the spell would do nothing
+    if (!d.isPermanent && g.table && /additional cost[^.]*pay x life/i.test(d.text || '')) {
+      const cap = Math.max(0, g.you.life - 8), ts = g.foreignBf().filter(o => o.home.isCreature(o)).map(o => o.home.chars(o).toughness - (o.damage || 0));
+      if (!ts.some(t => t > 0 && t <= cap)) return -1; }
     // house C68: a spell that only searches our library for lands, with no such land left in it, finds nothing
     if (!d.isPermanent) { const ss = spellEffects(d).filter(e => e && e.op === 'search_library'); if (ss.length && ss.every(searchFindsLand) && spellEffects(d).every(e => e.op === 'search_library' || e.op === 'shuffle') && !ss.some(e => landLeftFor(g, e, obj))) return -1; }
     // house C2 / C20 / C72 (Harvest Season with no tapped creature, Crash the Party before attacking, Twinflame with no creature of

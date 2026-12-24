@@ -304,5 +304,14 @@ row('Infinite Coursework', () => {
   check('"tap enchanted creature. It becomes unprepared."; no gap', j.tapped && j.prepared === false && !H.skips().length, [j.tapped, j.prepared, H.skips()]);
 });
 
+row('AI (a7): Final Fortune only with lethal on board; Toxic Deluge not for X=0', () => {
+  let r = turn(['Final Fortune', 'Mountain x20'], null, (H, g) => { puts(H, 'me', 'Mountain', 3); H.put('me:Final Fortune', 'hand'); });
+  check('Final Fortune with no creature: not cast (it would lose the game)', !did(r.log, /cast Final Fortune/), r.log);
+  r = turn(['Toxic Deluge', 'Swamp x20'], null, (H, g) => { puts(H, 'me', 'Swamp', 3); H.put('me:Toxic Deluge', 'hand'); });
+  check('Toxic Deluge with no opposing creature: not cast', !did(r.log, /cast Toxic Deluge/), r.log);
+  r = turn(['Toxic Deluge', 'Swamp x20'], ['Hill Giant x2', 'Savannah Lions', 'Plains x8'], (H, g) => { puts(H, 'me', 'Swamp', 3); H.put('op:Hill Giant'); H.put('op:Hill Giant'); H.put('op:Savannah Lions'); H.put('me:Toxic Deluge', 'hand'); }, ['Hill Giant', 'Grizzly Bears', 'Plains x8']);
+  check('Toxic Deluge into a board: cast, X paid', did(r.log, /cast Toxic Deluge/) && did(r.log, /pays \d+ life/), r.log.filter(s => /Deluge|pays/.test(s)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
