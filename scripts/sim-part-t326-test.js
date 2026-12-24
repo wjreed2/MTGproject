@@ -1663,11 +1663,11 @@ for (const ai of [true, false]) row(`op Counterspells my Grizzly Bears: I draw; 
   check('Bears countered', !g.bf.some(x => x.def.name === 'Grizzly Bears') && H.log(/Grizzly Bears is countered/, 20).length > 0, [H.log(/Counterspell|Surrak|countered/i, 6)]);
   check('drew one for the creature spell (Bears left the hand: net 0)', g.you.hand.length === h0, [h0, g.you.hand.length, H.log(/Surrak|draws/i, 6)]);
   h0 = g.you.hand.length;
-  H.cast('op:Lightning Bolt', { pool: ['R'], aim: su }); H.settle();
-  check('drew one for Surrak targeted', g.you.hand.length === h0 + 1, [h0, g.you.hand.length, H.log(/Bolt|Surrak|draws/i, 6)]);
-  h0 = g.you.hand.length;
   H.cast('me:Giant Growth', { pool: ['G'], aim: su }); H.settle();
   check('my own spell: no draw (Giant Growth left the hand)', g.you.hand.length === h0 - 1, [h0, g.you.hand.length]);
+  h0 = g.you.hand.length;
+  H.cast('op:Lightning Bolt', { pool: ['R'], aim: su }); H.settle();
+  check('drew one for Surrak targeted', g.you.hand.length === h0 + 1, [h0, g.you.hand.length, H.log(/Bolt|Surrak|draws/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
@@ -13642,10 +13642,10 @@ row('Urban Burgeoning', () => { const H = mk({ me: ['Urban Burgeoning', 'Forest'
   check('no gaps', H.skips().length === 0, H.skips());
 });
 
-row('Maelstrom Artisan', () => { const H = mk({ me: ['Maelstrom Artisan // Rocket Volley', 'Hill Giant'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
+row('Maelstrom Artisan', () => { const H = mk({ me: ['Maelstrom Artisan // Rocket Volley', 'Hill Giant'], op: ['Grizzly Bears', 'Command Tower'], op2: [] }, { ai: true, cards });
   const g = H.G('me'), o = H.G('op');
   const ma = H.put('me:Maelstrom Artisan // Rocket Volley');
-  H.put('op:Grizzly Bears');
+  H.put('op:Grizzly Bears'); H.put('op:Command Tower');   // (a nonbasic land for Rocket Volley to aim at, 601.2c)
   check('Maelstrom Artisan: enters prepared', ma.prepared === true, ma.prepared);
   for (const m of ['R', 'R']) g.you.pool.push(m);
   g.castPrepared(ma); H.settle();

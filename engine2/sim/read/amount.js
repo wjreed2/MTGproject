@@ -790,7 +790,9 @@ function readOf(n) {
     // filed as a formula are (ppFamily: count 'pp', perPlayer); before, it counted the controller's permanents for everyone
     if ((!of.zone || of.zone === 'battlefield') && (!of.controller || of.controller === 'you') && /^(?:each )?[a-z][a-z ,'-]*? (?:they control|that player controls)$/i.test(String(of.text || '').trim())) {
       const pv = read({ kind: 'variable', formula: 'for each ' + String(of.text).trim().replace(/^each /i, '') });
-      if (pv && pv.what === 'count' && pv.count === 'pp' && pv.perPlayer && !pv.unread) return Object.assign({}, pv, { words: of.text, t22: true });
+      // (only when those words name the thing counted themselves: a count built from an adjective, "nonbasic that player controls" of lands, is read by its own filter)
+      const named = [].concat(of.types || [], of.sub || []).map(x => String(x).toLowerCase()), nw = ((pv && pv.nn && pv.nn.words) || []).map(x => String(x).toLowerCase());
+      if (pv && pv.what === 'count' && pv.count === 'pp' && pv.perPlayer && !pv.unread && (!named.length || named.some(x => nw.includes(x)))) return Object.assign({}, pv, { words: of.text, t22: true });
     }
     const RF = require('./filter'), q = of.text ? RF.read(of) : null;
     const out = { what: 'count', count: of.zone && of.zone !== 'battlefield' ? 'cards' : 'permanents', zone: of.zone || 'battlefield', whose: of.controller || (of.all ? 'each' : 'you'), words: of.text || (of.types || []).join(' ') };

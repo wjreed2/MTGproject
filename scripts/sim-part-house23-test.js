@@ -133,6 +133,15 @@ row('a target with nothing to choose', () => {
   H.G('me').bf.find(o => nm(o) === 'Hill Giant').attacking = true;
   check("Dreadmaw's Ire: yes on an attacker", castable(H, "Dreadmaw's Ire"));
 });
+row('Dread Return flashback: what its cost sacrifices is no target for it', () => {
+  const H = T({ me: ['Dread Return', 'Hill Giant x4'] }); const g = H.G('me');
+  for (let i = 0; i < 3; i++) H.put('me:Hill Giant');
+  const inGy = H.find('me:Hill Giant', ['library', 'hand']); g.move(inGy, 'graveyard');
+  const dr = H.find('me:Dread Return', ['library', 'hand']); g.move(dr, 'graveyard');
+  const i = g.castable(dr, 'flashback'); check('castable with a creature card in the graveyard', !!i);
+  if (i) { g.cast(dr, i); H.settle(); }
+  check('the card that was in the graveyard comes back', inGy.zone === 'battlefield' && g.bf.filter(o => nm(o) === 'Hill Giant').length === 1, [inGy.zone, g.bf.map(nm)]);
+});
 row('Goblin Welder', () => {
   const H = T({ me: ['Goblin Welder', 'Sol Ring x2'] }); H.put('me:Goblin Welder'); H.put('me:Sol Ring');
   const g = H.G('me'), w = g.bf.find(o => nm(o) === 'Goblin Welder'); w.sick = false;
@@ -150,6 +159,31 @@ row('Walking Ballista', () => {
   H.G('op').you.life = 25; H.G('op2').you.life = 25;
   H.turn('me', {});
   check('sixty counters finish two players at 25', lifeOf(H, 'op') <= 0 && lifeOf(H, 'op2') <= 0, H.life());
+});
+
+console.log('"This creature gets +1/+0" filed as a chosen creature is the creature itself (5 cards)');
+row('Scourge of Valkas, Torpid Moloch', () => {
+  const H = T({ me: ['Scourge of Valkas', 'Hill Giant', 'Mountain x2'] });
+  H.put('me:Hill Giant'); H.put('me:Scourge of Valkas'); H.put('me:Mountain');
+  const r = H.activate('me:Scourge of Valkas');
+  check('Scourge of Valkas pumps itself, not the Giant', !!r && H.pt('me:Scourge of Valkas') === '5/4' && H.pt('me:Hill Giant') === '3/3', [r, H.pt('me:Scourge of Valkas'), H.pt('me:Hill Giant')]);
+  const RS = require('../engine2/sim/read/self_subject');
+  check('reader: the subject alone', RS.selfAlone('This creature loses defender until end of turn.', 'Torpid Moloch') && !RS.selfAlone('This creature and target creature each get +1/+1.', 'X') && !RS.selfAlone('This creature or another Dragon gets +1/+0.', 'X'));
+});
+
+console.log('A fixed row of triggers is not an endless loop; a true loop reaches the players it reaches');
+row('Xyris + Impact Tremors', () => {
+  const H = T({ me: ['Prosperity', 'Xyris, the Writhing Storm', 'Impact Tremors', 'Island x20'], op: ['Island x30'], op2: ['Island x30'] });
+  H.put('me:Xyris, the Writhing Storm'); H.put('me:Impact Tremors');
+  const r = H.cast('me:Prosperity', { x: 4 });
+  check('each opponent draws 4: eight Snakes, 8 life each, nobody out', !!r && lifeOf(H, 'op') === 32 && lifeOf(H, 'op2') === 32, H.life());
+  check('not called a loop', H.log(/loop:/, 200).length === 0, H.log(/loop:/, 3));
+});
+row('Sanguine Bond + Exquisite Blood still ends the game', () => {
+  const H = T({ me: ['Sanguine Bond', 'Exquisite Blood', 'Lightning Bolt', 'Mountain'], op: ['Island x10'], op2: ['Island x10'] });
+  H.put('me:Sanguine Bond'); H.put('me:Exquisite Blood'); H.put('me:Mountain');
+  H.cast('me:Lightning Bolt', { aim: 'op' }); H.settle();
+  check('both opponents out', lifeOf(H, 'op') <= 0 && lifeOf(H, 'op2') <= 0, H.life());
 });
 
 console.log(`${passed} passed, ${failed} failed`);

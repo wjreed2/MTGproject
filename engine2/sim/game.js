@@ -8330,7 +8330,7 @@ class Game {
         // the card data did with it (read/cast_targets.js): a second target the data left in the words (Ram Through's "target
         // creature you control"), one filed under a later step (Victimize's two cards under "If you do"), a number of targets
         // (Hex's six). A phrase the reader does not fully read asks nothing, as before.
-        if (!this.wordTargetsOk(obj.def.text, obj)) return null;
+        if (mode !== 'foretell_exile' && mode !== 'plot_exile' && mode !== 'suspend' && mode !== 'cleave' && !this.wordTargetsOk(obj.def.text, obj)) return null;   // (putting a card away is no cast; cleave takes words out)
         { const fb = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).filter(e => e && e.op === 'fight' && e.rd && e.rd.bothBlocking); if (fb.length && !this.targetsAvailable(fb, obj)) return null; }   // c5c34c (Dissension in the Ranks): two blocking creatures to target
         // T326 (Sudden Substitution): its spell and creature targets (read/gain_control.js exch_*; Game#targetsAvailable)
         if (obj.def.statics.some(x => x.a && require('./read/gain_control').SUBST.test(String(x.a.text || '').toLowerCase().replace(/\s*\([^)]*\)/g, '').trim()))) {
@@ -9186,11 +9186,12 @@ class Game {
     if (!ps || !ps.length) return true;
     const games = this.table ? this.table.games.filter(h => !h.eliminated) : [this];
     const need = new Map();
-    for (const p of ps) { const k = JSON.stringify([p.zone, p.whose, p.types, p.not, p.subs, p.flags, p.cols, p.notCols]); const r = need.get(k) || { p, n: 0 }; r.n = p.other ? r.n + p.n : Math.max(r.n, p.n); need.set(k, r); }   // (the same words twice may be the same object, 115.3: Agony Warp; "another target" may not)
+    for (const p of ps) { const k = JSON.stringify([p.zone, p.whose, p.types, p.not, p.subs, p.flags, p.cols, p.notCols, p.either]); const r = need.get(k) || { p, n: 0 }; r.n = p.other ? r.n + p.n : Math.max(r.n, p.n); need.set(k, r); }   // (the same words twice may be the same object, 115.3: Agony Warp; "another target" may not)
     for (const { p, n } of need.values()) {
-      const tyOk = (o, h, onBf) => (!p.types.length || p.types.some(t => (t === 'permanent' ? (onBf || o.def.isPermanent) : t === 'creature' && onBf ? h.isCreature(o) : o.def.types.has(t))))
+      const tyOk = (o, h, onBf) => ((ty, sb) => (p.either ? ty || sb : (!p.types.length || ty) && (!p.subs.length || sb)))(
+        p.types.some(t => (t === 'permanent' ? (onBf || o.def.isPermanent) : t === 'creature' && onBf ? h.isCreature(o) : o.def.types.has(t))),
+        p.subs.some(sb => (onBf ? F.hasSub(h, o, sb) : (o.def.subLc || []).includes(sb))))
         && !p.not.some(t => (t === 'creature' && onBf ? h.isCreature(o) : o.def.types.has(t)))
-        && (!p.subs.length || p.subs.some(sb => (onBf ? F.hasSub(h, o, sb) : (o.def.subLc || []).includes(sb))))
         && (!p.cols.length || p.cols.some(c => (o.def.colors || []).includes(c))) && !p.notCols.some(c => (o.def.colors || []).includes(c));
       let k = 0;
       if (p.zone === 'stack') {
@@ -9202,7 +9203,7 @@ class Game {
       } else {
         const pool = p.whose === 'you' ? this.bf : p.whose === 'opp' || p.whose === 'notyou' ? this.foreignBf() : this.bf.concat(this.foreignBf());
         k = pool.filter(o => { const h = o.home || this; if (o.zone !== 'battlefield' || o.phasedOut || !tyOk(o, h, true)) return false;
-          if ((p.flags.attacking && !o.attacking) || (p.flags.blocking && !o.blocking) || (p.flags.tapped && !o.tapped) || (p.flags.untapped && o.tapped) || (p.flags.token && !o.isToken) || (p.flags.nontoken && o.isToken)) return false;
+          if ((p.flags.attacking && p.flags.blocking ? !o.attacking && !o.blocking : (p.flags.attacking && !o.attacking) || (p.flags.blocking && !o.blocking)) || (p.flags.tapped && !o.tapped) || (p.flags.untapped && o.tapped) || (p.flags.token && !o.isToken) || (p.flags.nontoken && o.isToken)) return false;
           if ((p.flags.legendary && !o.def.isLegendary) || (p.flags.basic && !(o.def.supertypes && o.def.supertypes.has('basic'))) || (p.flags.nonbasic && o.def.supertypes && o.def.supertypes.has('basic'))) return false;
           try { return !!effects.legalTarget(this, o, { src: obj }); } catch (_) { return true; } }).length;
       }
@@ -9567,6 +9568,9 @@ class Game {
         if (!addlPick) this.skip(d.name, 'additional cost with a mana way, cast without paying its mana cost: the mana way not paid');
       } }
     let pre = null;
+    // House playtest A71 (Dread Return's flashback): targets are chosen before costs are paid (601.2c, 601.2h), so a card a
+    // cost of this spell puts into a graveyard is no target for it. The graveyards as they are now, before any cost:
+    const gyAtCast = this.table && !d.isPermanent && !obj.isCopy ? new Map(this.table.games.map(h => [h, new Set(h.you.graveyard)])) : null;
     const exileEffect = this.table && effects.creatureExileEffect(d);
     if (exileEffect) {
       pre = { src: obj, x: info.x, spell: true, want: opts?.target || null, aim: opts?.aim || null };
@@ -9921,7 +9925,10 @@ class Game {
           // e2 (Flash Photography): cast at instant speed only because it targets a permanent you control: then only one of yours
           { const T = this.table, slow = T && !(T.active === this && (this.phase === 'main1' || this.phase === 'main2') && !T.stack.length && !this.combat);
             if (slow && !d.types.has('instant') && !RKW.hasFlash(d) && (d.restrictions || []).some(r => r.kind === 'cast_timing' && (RS.cardRead(r, d) || {}).flashTarget === 'yours') && !(this.flashTurn || []).some(f => (f.seq != null ? f.seq === (this.turnSeq || 0) : f.key === T.turnId()))) pre.flashYours = true; }
-          this.wantTarget = pre.want; for (const rec of d.statics) effects.announce(this, rec.a.effects, pre); this.wantTarget = null; }
+          // (A71) the cards its own costs put into a graveyard are out of sight while its targets are chosen
+          const hid = []; if (gyAtCast) for (const [h, was] of gyAtCast) { const gy = h.you.graveyard; if (gy.some(o => o !== obj && !was.has(o))) { hid.push([gy, gy.slice()]); const keep = gy.filter(o => o === obj || was.has(o)); gy.length = 0; gy.push(...keep); } }
+          try { this.wantTarget = pre.want; for (const rec of d.statics) effects.announce(this, rec.a.effects, pre); this.wantTarget = null; }
+          finally { for (const [gy, full] of hid) { gy.length = 0; gy.push(...full); } } }
         // An Aura spell targets what it will enchant: a permanent, a player, or a card in a graveyard.
         else if (d.isAura) {
           // T175: cast as though it had flash only because it targets a commander (Timely Ward): then only a commander

@@ -190,8 +190,8 @@ const tapped = (g, n) => g.bf.filter(o => o.def.name === n && o.tapped).length;
 }
 {
   // Murderous Cut {4}{B}: delve 4 with a Swamp; destroys an opponent's creature
-  const { t, g } = pod(['Murderous Cut', 'Opt', 'Lightning Bolt', 'Divination', 'Thoughtcast']);
-  put(g, 'Swamp');
+  const { t, g } = pod(['Murderous Cut', 'Opt', 'Lightning Bolt', 'Divination', 'Thoughtcast', 'Hill Giant']);
+  put(g, 'Swamp', 'Hill Giant');   // (a creature to aim at: with no legal target it is not cast, 601.2c)
   toGy(g, 'Opt', 'Lightning Bolt', 'Divination', 'Thoughtcast');
   const op = t.games[1], hg = op.you.library.find(o => o.def.isLand) && null; void hg;
   const mc = hand(g, 'Murderous Cut'), i = g.castable(mc, 'hand');

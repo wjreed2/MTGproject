@@ -1086,7 +1086,7 @@ class Table {
   // player" follow it (101.4); left and right do not change)
   nextLiving(g) { const n = this.games.length, d = this.dir || 1; for (let k = 1; k < n; k++) { const v = this.games[(((g.seat + d * k) % n) + n) % n]; if (!v.eliminated) return v; } return null; }
   orderFrom(g) { const n = this.games.length, s = g ? g.seat : 0, d = this.dir || 1, out = []; for (let k = 0; k < n; k++) { const v = this.games[(((s + d * k) % n) + n) % n]; if (!v.eliminated) out.push(v); } return out; }
-  push(item) { this.stack.push(item); this.holder = item.g; this.stackPut(item); }
+  push(item) { this.stack.push(item); this.holder = item.g; this._lastQ = null; this.stackPut(item); }   // (_lastQ: loopShortcut's cause of the next triggers: a spell or ability put on the stack is no trigger)
   /** T326 (Grip of Chaos; read/trigger_stack_put.js): a spell or ability was put onto the stack, its targets chosen: every living
    *  seat hears stack_put (controller 'you' for the item's own seat). Only while some permanent listens for it (none: no cost). */
   stackPut(item) {
@@ -1104,6 +1104,7 @@ class Table {
         if (g.queue.length > 1 && g.pilot.orderTriggers) g.pilot.orderTriggers(g, g.queue);      // live play: the person orders their own triggers
         while (g.queue.length && !this.over) {
           const q = g.queue.shift();
+          if (q && q._cause === undefined) q._cause = this._lastQ || null;
           if (++this.triggers > MAX_TRIGGERS) { for (const x of this.games) x.queue.length = 0; g.skip('(kernel)', 'trigger cap reached — possible infinite loop'); this.note('  (stopped: more than ' + MAX_TRIGGERS + ' triggers without a pause — a loop the sim does not resolve)'); break; }
           const ctx = g._triggerCtx(q);
           if (!ctx) continue;
@@ -1123,13 +1124,15 @@ class Table {
   }
   /**
    * Triggers that set each other off with no end (Sanguine Bond and Exquisite Blood): when the same short cycle of
-   * triggers has come round six times in a row and every lap took life from the controller's opponents while the
-   * controller lost none, the loop is a kill — taken as a player would ("I repeat this"), not run trigger by trigger.
+   * triggers has come round six times in a row, each trigger of it set off by the resolution of one of the cycle's own
+   * (a row of triggers from one event, eight Snakes under Impact Tremors, is a fixed number and is not a loop), and every
+   * lap took life from an opponent while the controller lost none, the loop is a kill of the opponents it reaches —
+   * taken as a player would ("I repeat this"), not run trigger by trigger. (House playtest 23 Dec, A10: the cause was
+   * never checked, and a loop that reached one opponent took out all of them.)
    */
   loopShortcut(g, q) {
-    const opp = () => g.livingOpps().reduce((n, p) => n + Math.max(0, p.life), 0);
     const sig = (this._loop = this._loop || []);
-    sig.push({ k: g.seat + ':' + q.src.id + ':' + q.rec.idx, opp: opp(), me: g.you.life, g });
+    sig.push({ k: g.seat + ':' + q.src.id + ':' + q.rec.idx, lives: new Map(g.livingOpps().map(p => [p, Math.max(0, p.life)])), me: g.you.life, g, q, cause: q._cause || null });
     if (sig.length > 64) sig.splice(0, sig.length - 64);
     for (let p = 1; p <= 4; p++) {
       const laps = 6, w = p * laps;
@@ -1139,9 +1142,16 @@ class Table {
       let periodic = true;
       for (let i = p; i < w; i++) if (tail[i].k !== tail[i - p].k) { periodic = false; break; }
       if (!periodic) continue;
-      let falling = true;
-      for (let l = 1; l < laps; l++) if (!(tail[l * p].opp < tail[(l - 1) * p].opp) || tail[l * p].me < tail[(l - 1) * p].me) { falling = false; break; }
-      if (!falling) continue;
+      // each trigger came from the resolution of one of the lap before it: the cycle feeds itself
+      let fed = true;
+      for (let i = p; i < w; i++) { const c = tail[i].cause; if (!c || !tail.slice(i - p, i).some(x => x.q === c)) { fed = false; break; } }
+      if (!fed) continue;
+      let held = true;
+      for (let l = 1; l < laps; l++) if (tail[l * p].me < tail[(l - 1) * p].me) { held = false; break; }
+      if (!held) continue;
+      // the opponents whose life fell on every lap
+      const hit = g.livingOpps().filter(o => { for (let l = 1; l < laps; l++) { const a = tail[(l - 1) * p].lives.get(o), b = tail[l * p].lives.get(o); if (a === undefined || b === undefined || !(b < a)) return false; } return true; });
+      if (!hit.length) continue;
       const names = [...new Set(tail.slice(0, p).map(x => x.k))].map(k => { const id = +k.split(':')[1]; const o = g.bf.find(b => b.id === id); return o ? o.def.name : '?'; });
       // Live play: the person's own loop is theirs to shortcut (or to keep resolving one trigger at a time).
       if (g.pilot.confirmLoop) {
@@ -1149,12 +1159,13 @@ class Table {
         if (this._loopDeclined === lk) return false;
         if (!g.pilot.confirmLoop(g, names)) { this._loopDeclined = lk; return false; }
       }
-      this.note(`[${this.games.indexOf(g) + 1}] loop: ${names.join(' and ')} trigger each other with no end — repeated until each opponent is out`);
-      g.comboKill = { name: names.join(' + '), by: 'loop' };
-      for (const p2 of g.livingOpps()) g.loseLifeOpp(p2, Math.max(0, p2.life));
-      for (const x of this.games) x.queue.length = 0;
-      this.stack.length = 0; this._loop = [];
-      return true;
+      const all = hit.length === g.livingOpps().length;
+      this.note(`[${this.games.indexOf(g) + 1}] loop: ${names.join(' and ')} trigger each other with no end — repeated until ${all ? 'each opponent is' : hit.map(o => o.game ? o.game.name : 'that opponent').join(' and ') + (hit.length > 1 ? ' are' : ' is')} out`);
+      if (all) g.comboKill = { name: names.join(' + '), by: 'loop' };
+      for (const p2 of hit) g.loseLifeOpp(p2, Math.max(0, p2.life));
+      if (all) { for (const x of this.games) x.queue.length = 0; this.stack.length = 0; }
+      this._loop = [];
+      return all;   // (some opponent is still in: this trigger goes on the stack as usual, and the loop goes on at them)
     }
     return false;
   }
@@ -1192,7 +1203,7 @@ class Table {
         const item = this.stack.pop();
         const was = this.resolving; this.resolving = item;   // P31f: what is resolving (Game#shuffle: "a spell or ability causes")
         this.resolveOpen = (this.resolveOpen || 0) + 1;      // 704.3: no state-based actions while it resolves (Game#sba, settle wait)
-        try { item.resolve(); } finally { this.resolving = was; this.resolveOpen--; }
+        try { item.resolve(); } finally { this.resolving = was; this.resolveOpen--; this._lastQ = (item.trigger && item.q) || null; }   // (the trigger that just resolved: what the triggers found next came from, loopShortcut)
         // "End the turn" (723.1, OPS.skip_step 'end_turn'): out of the turn's steps to its cleanup (Game#yourTurn catches it)
         if (this.endTurnReq && !this.resolveOpen) {
           const r = this.endTurnReq; this.endTurnReq = null; const err = Object.assign(new Error('end the turn'), { endTurn: r, item });
