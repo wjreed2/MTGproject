@@ -985,10 +985,11 @@ function makePilot(options) {
       let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && quietMatch(g, Object.assign({}, f, { controller: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
       if (!any) return true; }
     // Clockspinning on turn 1: "Choose a counter on target permanent or suspended card. Remove that counter … or put another of
-    // those counters on it" with no counter on any permanent or card in exile
+    // those counters on it" with no counter on any permanent (house12: its targets are permanents; a suspended card in exile is not
+    // offered as one, so a time counter there is no reason to cast it)
     if ((e.op === 'put_counter' && e.counter_kind === 'chosen' && e.target && e.target.n_targets) || e.op === 'modal' && ((e.modes && e.modes.options) || []).length && e.modes.options.every(os => (os || []).length === 1 && os[0] && (os[0].op === 'remove_counter' || os[0].op === 'put_counter') && /\b(?:that|those) counters?\b/i.test(String(os[0].text || '')))) {
       const has = o => Object.values(o.counters || {}).some(v => +v > 0);
-      if (!all.some(h => h.bf.some(has) || ((h.you && h.you.exile) || []).some(has))) return true; }
+      if (!all.some(h => h.bf.some(o => o.zone === 'battlefield' && has(o)))) return true; }
     if (e.op === 'untap') { if (!f || !f.all) return false;
       let any = true; try { any = all.some(h => h.bf.some(o => o.zone === 'battlefield' && (o.tapped || (o.def.manaAbilities || []).length || g.isLandObj(o)) && quietMatch(g, Object.assign({}, f, { all: null }), o, ctx && ctx.src))); } catch (_) { any = true; }
       return !any; }

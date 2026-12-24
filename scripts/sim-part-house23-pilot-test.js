@@ -1275,5 +1275,9 @@ row('Ugin, Eye of the Storms: the cast trigger exiles "target permanent that\'s 
   H.cast('me:Ugin, Eye of the Storms', { pool: ['C', 'C', 'C', 'C', 'C', 'C', 'C'], aim: hg }); H.settle();
   check('the Giant is exiled', hg.zone === 'exile' && !H.skips().length, [hg.zone, H.skips()]);
 });
+row('Clockspinning is not cast for a suspended card it cannot target (house12)', () => {
+  const r = turn(['Clockspinning', 'Sol Talisman', 'Island x10'], ['Island x8'], (H, g) => { lands(H, 2, 'Island'); const t = g.you.library.find(o => nm(o) === 'Sol Talisman'); g.move(t, 'exile'); t.suspended = true; t.counters = { time: 3 }; H.put('me:Clockspinning', 'hand'); });
+  check('held', !r.log.some(l => /cast Clockspinning/.test(l)), r.log.filter(l => /Clock/.test(l)));
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
