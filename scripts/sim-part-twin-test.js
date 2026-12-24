@@ -9,6 +9,7 @@ const { makePilot } = require('../engine2/sim/pilot');
 const cards = require(path.join(__dirname, 'fixtures/parts/twin-cards.json')).cards.filter(c => c && c.row);
 
 let passed = 0, failed = 0;
+const F = require('../engine2/sim/filter');
 const check = (label, ok, detail) => { if (ok) passed++; else { failed++; console.log(`  ✗ ${label}${detail !== undefined ? ' — ' + JSON.stringify(detail) : ''}`); } };
 const row = (label, f) => { try { f(); } catch (e) { check(label + ': ran', false, e.stack.split('\n').slice(0, 3).join(' ')); } };
 const table = (me, op, op2) => mk({ me, op: op || ['Plains x8'], op2: op2 || ['Plains x8'] }, { ai: true, cards });
@@ -201,6 +202,56 @@ row('Restoration Magic', () => {
   puts(H, 'me', 'Plains', 3); const y = H.put('me:Hill Giant'); H.put('me:Restoration Magic', 'hand'); H.put('op:Murder', 'hand');
   H.cast('op:Murder', { pool: ['B', 'B', 'C'], aim: y }); H.settle();
   check('cast in answer to Murder: the Giant lives', y.zone === 'battlefield' && g.you.graveyard.some(x => x.def.name === 'Restoration Magic'), [y.zone, H.log(/./, 99).slice(-6)]);
+});
+
+console.log('"Whenever one or more Elves you control attack, they gain deathtouch"; "mana value equal to that spell\'s mana value" (a5)');
+row('Tyvar the Bellicose', () => {
+  const H = table(['Tyvar the Bellicose', 'Elvish Warrior x2', 'Savannah Lions', 'Forest x20']); const g = H.G('me');
+  H.put('me:Tyvar the Bellicose'); const a = H.put('me:Elvish Warrior'), b = H.put('me:Elvish Warrior'), l = H.put('me:Savannah Lions');
+  H.turn('me', { attack: [['me:Elvish Warrior', 'op'], ['me:Savannah Lions', 'op']] });
+  check('the attacking Elf has deathtouch, the staying Elf and the attacking Lions do not', H.log(/gains? deathtouch/).length === 1 && H.log(/Elvish Warrior gains deathtouch/).length === 1 && H.skips().filter(s => /Tyvar/.test(s)).length === 0, [H.log(/deathtouch|Tyvar/), H.skips()]);
+});
+row('Krile Baldesion', () => {
+  const H = table(['Krile Baldesion', 'Divination', 'Savannah Lions', 'Hill Giant', 'Island x20']); const g = H.G('me');
+  H.put('me:Krile Baldesion'); H.put('me:Savannah Lions', 'graveyard'); H.put('me:Hill Giant', 'graveyard'); H.put('me:Divination', 'hand');
+  H.cast('me:Divination'); H.settle();
+  check('a 3-mana spell returns no creature card of another mana value; no gap', H.z('me', 'graveyard').includes('Savannah Lions') && H.z('me', 'graveyard').includes('Hill Giant') && !H.skips().some(s => /Krile/.test(s)), [H.z('me', 'graveyard'), H.skips()]);
+  const H2 = table(['Krile Baldesion', 'Divination', 'Centaur Courser', 'Hill Giant', 'Island x20']); const g2 = H2.G('me');
+  H2.put('me:Krile Baldesion'); H2.put('me:Centaur Courser', 'graveyard'); H2.put('me:Hill Giant', 'graveyard'); H2.put('me:Divination', 'hand');
+  H2.cast('me:Divination'); H2.settle();
+  check('the 3-mana creature card comes back, the 4-mana one stays', H2.z('me', 'hand').includes('Centaur Courser') && H2.z('me', 'graveyard').includes('Hill Giant'), [H2.z('me', 'hand'), H2.z('me', 'graveyard'), H2.log(/Krile|return/)]);
+});
+
+row('Ruric Thar, Magecrusher: "hexproof as long as they haven\'t dealt combat damage yet"', () => {
+  const H = table(['Ruric Thar, Magecrusher', 'Forest x20']); const g = H.G('me');
+  const r = H.put('me:Ruric Thar, Magecrusher'); H.settle(); r.sick = false;
+  const before = g.hasKw(r, 'hexproof');
+  H.turn('me', { attack: [['me:Ruric Thar, Magecrusher', 'op']] });
+  check('hexproof until it hits, then not; no gap', before && !g.hasKw(r, 'hexproof') && !H.skips().length, [before, g.hasKw(r, 'hexproof'), H.skips()]);
+});
+
+row('Stinging Vitriol: "You choose a nonland card from it. They discard that card."', () => {
+  const H = table(['Stinging Vitriol', 'Swamp x20'], ['Hill Giant', 'Savannah Lions', 'Plains x8']); const o = H.G('op');
+  o.you.hand.slice().forEach(x => o.move(x, 'library')); H.put('op:Plains', 'hand'); H.put('op:Hill Giant', 'hand'); H.put('op:Savannah Lions', 'hand');
+  H.put('me:Stinging Vitriol', 'hand'); H.cast('me:Stinging Vitriol', { aim: 'op' }); H.settle();
+  check('2 damage and a nonland card discarded; the land stays; no gap', o.you.life === 38 && H.z('op', 'hand').length === 2 && H.z('op', 'hand').includes('Plains') && !H.skips().length, [o.you.life, H.z('op', 'hand'), H.skips()]);
+});
+row('Indulge // Excess: "each creature you controlled that dealt combat damage to a player this turn"', () => {
+  const H = table(['Savannah Lions', 'Grizzly Bears', 'Plains x20']); const g = H.G('me');
+  const l = H.put('me:Savannah Lions'), b = H.put('me:Grizzly Bears'); l.sick = b.sick = false;
+  const f = { kind: 'count', of: { controller: 'you', types: ['creature'], text: 'that dealt combat damage to a player this turn' } };
+  let n = null; H.turn('me', { attack: [['me:Savannah Lions', 'op']], main2: () => { n = F.quantity(g, f, { src: l }, 0); } });
+  check('the attacker that hit counts, the one that stayed home does not', n === 1, [n]);
+});
+
+row('Grisly Sigil: "Choose target creature or planeswalker. If it was dealt noncombat damage this turn, … 3 damage to it … Otherwise, … 1"', () => {
+  let H = table(['Grisly Sigil', 'Swamp x20'], ['Savannah Lions', 'Plains x8']);
+  const l = H.put('op:Savannah Lions'); H.put('me:Grisly Sigil', 'hand'); H.cast('me:Grisly Sigil'); H.settle();
+  check('an unhurt target: 1 damage, 1 life; no gap', l.zone === 'graveyard' && H.G('me').you.life === 41 && !H.skips().length, [l.zone, H.G('me').you.life, H.skips()]);
+  H = table(['Grisly Sigil', 'Swamp x20'], ['Savannah Lions', 'Hill Giant', 'Plains x8']); const o = H.G('op');
+  H.put('op:Savannah Lions'); const h = H.put('op:Hill Giant'); o.damageCreature(h, 1, null, {});
+  H.put('me:Grisly Sigil', 'hand'); H.cast('me:Grisly Sigil'); H.settle();
+  check('a creature dealt noncombat damage this turn: 3 damage, 3 life', h.zone === 'graveyard' && H.G('me').you.life === 43 && !H.skips().length, [h.zone, H.G('me').you.life, H.skips()]);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

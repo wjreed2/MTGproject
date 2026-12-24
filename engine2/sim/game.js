@@ -1910,7 +1910,7 @@ class Game {
     // A permanent that returns is a new object: what was attached to it before no longer sees it (Kaya's Ghostform returned it once).
     if (to === 'battlefield' && opts.attachTo) obj.attachedTo = opts.attachTo;                  // an Aura or Equipment put onto the battlefield attached
     if (to === 'battlefield') obj.ncHurtKey = null;   // (e3e415: a new object, 400.7)
-    if (to === 'battlefield') { obj.bfEntries = (obj.bfEntries || 0) + 1; obj.hurtKey = obj.hurtBy = obj.dmgByKey = obj.dmgAmtKey = obj.excessKey = obj.dealtKey = obj.dealtAmtKey = obj.hitCrKey = obj.defending = obj.dmgTo = obj.blkWith = obj.ctrPut = null;   /* a new object (400.7): no damage history */ this._entered(obj, Object.assign({}, opts, { from })); }
+    if (to === 'battlefield') { obj.bfEntries = (obj.bfEntries || 0) + 1; obj.hurtKey = obj.hurtBy = obj.dmgByKey = obj.dmgAmtKey = obj.excessKey = obj.dealtKey = obj.dealtAmtKey = obj.hitCrKey = obj.cmbEver = obj.defending = obj.dmgTo = obj.blkWith = obj.ctrPut = null;   /* a new object (400.7): no damage history */ this._entered(obj, Object.assign({}, opts, { from })); }
     // 701.66a: "When it dies or is put into exile, return it to the battlefield tapped under your control": a trigger of the
     // earthbender's (K4: on the stack); the card must still be where it went (400.7)
     if (quake && obj.zone === to) {
@@ -5831,6 +5831,8 @@ class Game {
     if (combat && !to && pl) { const rr = pl.game ? pl.game.you : pl.you ? pl.you : pl, k = this.dmgKey(); if (rr && typeof rr === 'object') { if (rr.cmbKey !== k) { rr.cmbKey = k; rr.cmbN = 0; rr.cmbSrcs = []; } rr.cmbN += amount; if (src && src.def) (rr.cmbSrcs = rr.cmbSrcs || []).push({ obj: src, subs: src.zone === 'battlefield' ? F.subsOf(src.home || this, src) : (src.def.subLc || []) }); } }   /* (t326 Estinien Varlineau: the sources, filter.js oppsCmbBy) */
     /* t326 (Thirsting Axe): "dealt combat damage to a creature this turn": per source object, this turn */
     if (combat && src && to && to !== src && to.def && (to.home || this).isCreature(to)) src.cmbCrKey = this.dmgKey();
+    if (combat && src && src.def && !to && pl) src.cmbPlKey = this.dmgKey();   // twin a5 (Excess: "each creature you controlled that dealt combat damage to a player this turn")
+    if (combat && src && src.def) src.cmbEver = true;   // twin a5 (Ruric Thar, Magecrusher: "as long as they haven't dealt combat damage yet"): this object, ever
     // e3e415 (Case of the Burning Masks): "three or more sources you controlled dealt damage this turn": each controller's sources this turn
     if (src && src.def && srcCtl && srcCtl.you) { const k = this.dmgKey(); if (srcCtl.srcDealtKey !== k) { srcCtl.srcDealtKey = k; srcCtl.srcDealt = new Set(); } srcCtl.srcDealt.add((src.stolen && src.stolen.card) || src); }
     // T326 (Chandra, Fire of Kaladesh): "if Chandra has dealt 3 or more damage this turn": what this object dealt this turn

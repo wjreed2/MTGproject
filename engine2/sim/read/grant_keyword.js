@@ -250,6 +250,9 @@ function read(e, a, def) {
   // twin (Furygale Flocking: "… create two 3/3 … tokens … that attack that opponent this turn if able. They gain haste until end of
   // turn.", the data's target words only "they"): the tokens it made, and none while none is made yet (rd.madeRef: never the data's filter)
   if ((/^they gain\b/i.test(text.trim()) || (!text.trim() && f && /^they$/i.test(norm(f.text)))) && /\bcreate\b[^.]*\btokens?\b[^.]*\.\s*they gain\b/i.test(at)) { rd.lastRef = true; rd.madeRef = true; }
+  // twin a5 (Tyvar the Bellicose: "Whenever one or more Elves you control attack, they gain deathtouch until end of turn.", the data's
+  // words only "they"): the attackers of that kind (rd.attackersRef), not every Elf, never a filter of the word "they"
+  if ((/^they gain\b/i.test(text.trim()) || (!text.trim() && f && /^they$/i.test(norm(f.text)))) && /^whenever one or more [a-z ]+ attack, they gain\b/i.test(at.trim())) { rd.lastRef = true; rd.attackersRef = true; }
   // T326 (Hot Pursuit): "gain control of all … creatures until end of turn. Untap them. They gain haste until end of turn.": the creatures
   // the control change took (ctx.last, carried by the untap between)
   if ((/^they gain\b/i.test(text.trim()) || (!text.trim() && f && /^they$/i.test(norm(f.text)))) && /\bgain control of all [^.]+\. untap them\. they gain\b/i.test(at)) { rd.lastRef = true; rd.groupRef = true; }   // groupRef: the group taken, none when it took none (house17)

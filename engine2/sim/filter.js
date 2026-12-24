@@ -180,6 +180,7 @@ function interpretText(text) {
     // "that dealt damage to you this turn" (Spear of Heliod, Retaliate, Giltspire Avenger): any damage, to the source's
     // controller, this turn (Game#noteDealt keeps o.dmgTo; combat damage too, 120.1)
     eat(/\btapped this turn to pay for (?:its|this creature's) abilities\b/g, (g, o, src) => !!(src && src.tapPaid && src.tapPaid.key === turnOf(src.home || g) && src.tapPaid.objs.includes(o)));   // trip3 (Vodalian War Machine: Game#activate obj.tapPaid)
+    eat(/\bthat dealt combat damage to a player this turn\b/g, (g, o) => o.cmbPlKey != null && o.cmbPlKey === (o.home || g).dmgKey());   // twin a5 (Indulge // Excess: Game#dealDamage cmbPlKey)
     eat(/\b(?:that |which )?dealt damage to you this turn\b/g, (g, o, src) => { const me = src && (src.home || g); return !!(me && o.dmgTo && o.dmgTo.key === turnOf(g) && o.dmgTo.to.has(me)); });
     // P13c: "Curses attached to you" (Witchbane Orb): an Aura enchanting the source's controller (Game obj.enchantsPlayer, 303.4)
     // T181: "nonland permanents you own and control" (Yorion, Sky Nomad): controlled by the source's controller AND owned by
@@ -924,7 +925,8 @@ function interpretText(text) {
   // c5c34c (Soundwave, Sonic Spy): "… card with mana value equal to the damage dealt": the damage of the combat damage event the
   // ability's trigger heard (evt.amount), as its targets are chosen and as it resolves (runCtx)
   // T326 (Skyfire Kirin): "target creature with that spell's mana value": the spell the cast trigger heard (runCtx.evt.obj)
-  eat(/\bwith that spell'?s mana value\b/g, (g, o, src) => { const T = g.table || g, rc = T.runCtx; const sp = rc && rc.evt && rc.evt.obj; return !!(sp && sp.def) && (o.def.mv || 0) === mvNow(sp); });
+  // twin a5 (Krile Baldesion: "target creature card with mana value equal to that spell's mana value"): the same, spelled out
+  eat(/\b(?:with that spell'?s mana value|(?:with )?mana value equal to that spell'?s mana value)\b/g, (g, o, src, ref) => { const T = g.table || g, rc = T.runCtx; const sp = (rc && rc.evt && rc.evt.obj) || (ref && ref.def && ref.zone === 'stack' ? ref : null); return !!(sp && sp.def) && (o.def.mv || 0) === mvNow(sp); });   // (twin a5: announced, no run yet: the spell the trigger heard, as ref)
   // t326 (Bane, Lord of Darkness): "a creature card with equal or lesser toughness": than the creature whose death set it off (its
   // last known toughness, Game#move obj.lastToughness); a card's printed toughness
   // b54 (Angelic Harold: "… with three or more words in its name"): its name's words (a name's hyphenated or comma'd parts as written)
@@ -3425,7 +3427,8 @@ function evalRd(g, rd, ctx, src) {
       if (rd.leSub) return r <= g.bf.filter(o => !o.phasedOut && hasSub(g, o, rd.leSub)).length;   // t326 (Clowning Around: Robots you control)   // T326 (Captain Rex Nebula)
       return rd.op === '=' ? r === rd.n : rd.op === '<=' ? r <= rd.n : r >= rd.n; }   // effects.js roll_die (rd.mod)
     case 'roll_reflex': return !!ctx && !ctx.announcing && ctx.dieResult != null;   // trip3 (Slight Malfunction): rolled as the step came up (effects.js)
-    case 'nc_hurt': { const xs = ctx && ctx.picked ? [...new Set([...ctx.picked.values()].flat().filter(o => o && o.def))] : []; if (xs.length !== 1) return undefined; return xs[0].ncHurtKey === g.dmgKey(); }   // e3e415 (Grisly Sigil; game.js damageCreature ncHurtKey)
+    case 'nc_hurt': { const xs = [...new Set([...(ctx && ctx.picked ? [...ctx.picked.values()].flat() : []), ...(ctx && ctx.anyPick ? [...ctx.anyPick.values()].map(p => p && p.obj) : [])].filter(o => o && o.def))];   // (twin a5: a damage's creature-or-planeswalker target is kept in anyPick)
+      if (xs.length !== 1) return undefined; return xs[0].ncHurtKey === g.dmgKey(); }   // e3e415 (Grisly Sigil; game.js damageCreature ncHurtKey)
     case 'opp_protects': { let xs = ctx && ctx.picked ? [...new Set([...ctx.picked.values()].flat().filter(o => o && o.def))] : []; if (!xs.length) xs = (g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && o.def.types.has('battle'))); if (!xs.length) return false; if (xs.length !== 1) return undefined; const p = xs[0].protector; return !!p && p !== g && !p.eliminated && (g.livingOpps ? g.livingOpps().some(q => q.game === p) : true); }   // trip3 (Portent Tracker; 310.8)
     case 'target_suspected': { const xs = ctx && ctx.picked ? [...ctx.picked.values()][0] : null; return xs && xs.length ? xs.some(o => o && o.suspected) : undefined; }
     case 'self_suspected': return !!(src && src.suspected);
@@ -3765,6 +3768,7 @@ function evalRd(g, rd, ctx, src) {
           return [...xs].filter(o => o.attackedKey === tk).length >= rd.n; }
         case 'fought_since_upkeep': { if (!src) return undefined; const it = src.attachedTo || src, h = src.home || g; return it.zone === 'battlefield' && (it.foughtTick || 0) > (h.prevUpkeepTick || 0) && (it.foughtTick || 0) < (h.upkeepTick || Infinity); }   // c5c34c (Shape of the Wiitigo: the enchanted creature; Game#_phase upkeepTick, combat foughtTick)
         case 'self_attacked_battle': { if (!src) return undefined; const T = (src.home || g).table; return !!T && src.attackedBattleAt === T.turnId(); }   // c5c34c (War Historian: Game#declareAttackers attackedBattleAt)
+        case 'self_cmb_ever': { if (!src) return undefined; const did = !!src.cmbEver; return rd.neg ? !did : did; }   // twin a5 (Ruric Thar: this object has dealt combat damage, since it entered)
         case 'self_attacked': { if (!src) return undefined; const did = src.attackedKey === (src.home || g).turnKey; return rd.neg ? !did : did; }
         case 'self_att_or_new': { if (!src) return undefined; const h = src.home || g; const did = src.attackedKey === h.turnKey || enteredNow(h, src) || (src.ctrlTid != null && src.ctrlTid === (h.table ? h.table.turnId() : h.turnKey)); return rd.neg ? !did : did; }   // t326 (Mad Dog: Game#takeControl / _entered enteredTurn)
         case 'you_hurt': return g.you.hurtKey === g.dmgKey() && (g.you.hurtN || 0) >= rd.n;
