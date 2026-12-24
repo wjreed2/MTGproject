@@ -1042,6 +1042,9 @@ function makePilot(options) {
       if (!d.isPermanent && /prevent all combat damage that would be dealt/i.test(d.text || '')) return -1;
       // house C48 (Comeuppance at 6 life in its own main phase) / C69 (Aetherize with no combat): an instant that only prevents
       // damage, or that acts on attacking or blocking creatures, does nothing in our own main phase
+      // b13 / mix9 (Second Harvest with no token, Vitalize with nothing to untap, Notorious Throng before any damage): a spell
+      // every step of which does nothing on this board (effects.js deadNow; live, never the cached profile)
+      if (!d.isPermanent && g.you && effects.deadNow(g, spellEffects(d), { src: obj })) return -1;
       if (!d.isPermanent && isInstant(d)) { const es = spellEffects(d);
         if (es.length && es[0].op === 'prevent_damage' && es.slice(1).every(e => e.op === 'prevent_damage' || /prevented this way/i.test(String((e.condition && e.condition.text) || e.text || '')))) return -1;
         if (es.length && es.every(e => e.target && e.target.object && /\b(?:attacking|blocking)\b/i.test(String(e.target.object.text || '') + ' ' + String(e.text || '')))) return -1; }

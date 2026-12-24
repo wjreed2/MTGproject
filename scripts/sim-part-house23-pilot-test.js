@@ -987,5 +987,26 @@ row('Aetherize', () => {
   check('held, not cast', !did(log, /cast Aetherize/), log.filter(x => /cast /.test(x)));
 });
 
+console.log("Vitalize: not cast with nothing to untap; cast when a mana creature can be tapped first (online mix9)");
+row('Vitalize', () => {
+  const a = turn(['Vitalize', 'Forest x8'], ['Grizzly Bears', 'Forest x8'], (H, g) => { lands(H, 1, 'Forest'); H.put('me:Vitalize', 'hand'); });
+  const b = turn(['Vitalize', 'Llanowar Elves', 'Forest x8'], ['Grizzly Bears', 'Forest x8'], (H, g) => { lands(H, 1, 'Forest'); H.put('me:Llanowar Elves').sick = false; H.put('me:Vitalize', 'hand'); });
+  check('kept with nothing to untap, cast beside a mana Elf', !did(a.log, /cast Vitalize/) && did(b.log, /cast Vitalize/), [a.log.filter(x => /cast /.test(x)), b.log.filter(x => /cast /.test(x))]);
+});
+
+console.log("Notorious Throng: not cast before any damage this turn; Second Harvest judged with no token, then cast once tokens arrive in the same game (online mix9)");
+row('Notorious Throng', () => {
+  const { log } = turn(['Notorious Throng', 'Island x8'], ['Grizzly Bears', 'Forest x8'], (H, g) => { lands(H, 4, 'Island'); H.put('me:Notorious Throng', 'hand'); });
+  const H = mk({ me: ['Second Harvest', 'Forest x8'], op: ['Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  lands(H, 4, 'Forest'); H.put('me:Second Harvest', 'hand');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  let first = null, second = null;
+  H.turn('me', { main1: () => { real.mainPhase(g); first = g.you.hand.some(o => nm(o) === 'Second Harvest');
+    require('../engine2/sim/effects').run(g, [{ op: 'create_token', n: { kind: 'fixed', value: 2 }, token: { name: 'Soldier', types: 'Creature — Soldier', colors: ['W'], pt: '1/1' }, target: { who: 'you' }, text: 'Create two 1/1 white Soldier creature tokens.' }], { src: g.bf[0] });
+    real.mainPhase(g); second = g.you.hand.some(o => nm(o) === 'Second Harvest'); } });
+  check('Throng kept; Second Harvest kept with no token, cast after two', !did(log, /cast Notorious Throng/) && first === true && second === false, [log.filter(x => /cast /.test(x)), first, second]);
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
