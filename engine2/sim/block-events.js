@@ -233,6 +233,7 @@ const VERIFIED = new Set([
   // c5c34c: flanking on a blocker (it dies as a 1/1), its regeneration replacement, and the opponents-only {2}: scripts/sim-part-c5-test.js
   'Knight of the Holy Nimbus',
   'Zhalfirin Crusader',   // c5c34c: flanking on a 2/1 blocker (it dies as a 1/0): scripts/sim-part-c5-test.js
+  'Bogardan Lancer',   // b76: flanking makes its Hill Giant blocker a 2/2: scripts/sim-part-house23-pilot-test.js
   'Wall of Frost', 'Jareth, Leonine Titan', 'Ichorclaw Myr', 'Engulfing Slagwurm', 'Infiltration Lens', 'Grazilaxx, Illithid Scholar',
   'Goblin Cadets', 'Gorgon Recluse', 'Elder Gargaroth', 'Liberty Prime, Recharged', 'Wand of Orcus', "Smuggler's Copter", 'Tide of War',
   'Mana-Charged Dragon',

@@ -604,7 +604,8 @@ function makePilot(options) {
   // its own creatures for three tokens of theirs: -1/-1 counters on each creature are a mass shrink like -X/-X)
   const ctrShrink = x => x.op === 'put_counter' && x.counter_kind === '-1/-1' && !!x.n && (x.n.kind === 'x' || (x.n.kind === 'fixed' && +x.n.value >= 1)) && !(x.target && x.target.object && x.target.object.text);   // (not Misfortune's "each creature that player controls", one mode of an opponent's choice with its own damage)
   const sweepShape = d => spellEffects(d).some(x => (/^(destroy|exile|sacrifice_forced)$/.test(x.op) || ctrShrink(x) || (x.op === 'pump' && ((x.pump && x.pump.t <= -2 && x.pump.p <= 0) || (!x.pump && /-X\/-X/i.test(x.text || ''))))) && x.target && x.target.object && x.target.object.all
-    && x.target.object.controller !== 'you' && (x.target.object.controller !== 'opp' || ex('wrath1')) && (x.target.object.types || []).some(t => /creature|permanent/i.test(t)));
+    && x.target.object.controller !== 'you' && (x.target.object.controller !== 'opp' || ex('wrath1')) && (x.target.object.types || []).some(t => /creature|permanent/i.test(t))
+    && (!x.target.object.zone || x.target.object.zone === 'battlefield') && (!x.zone_from || x.zone_from === 'battlefield'));   // (mix23 Crypt Incursion: "exile all creature cards from target player's graveyard" is no sweeper)
   // Power a sweeper removes from our board and from the opponents', reading its filter and (for damage) its size.
   function sweepToll(g, d, only) {
     // A spell's own effects, or (Massacre Wurm) what a permanent does as it enters; `only`: one mode's effects (modalTolls).

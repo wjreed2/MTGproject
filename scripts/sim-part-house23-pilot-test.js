@@ -1935,5 +1935,25 @@ row("Tend the Pests / Morbid Curiosity: a sacrifice the spell counts is the one 
   const i3 = g.castable(mc); const r3 = i3 && g.cast(mc, i3); H.settle();
   check('Morbid Curiosity with only the Birds (mana value 1) is cast and draws one', mc.zone === 'graveyard' && bi.zone !== 'battlefield', [r3, mc.zone, H.log(/./, 3)]);
 });
+row("Crypt Incursion: \"exile all creature cards from target player's graveyard\" is no sweeper: not cast at empty graveyards while an opponent has creatures out (online mix23)", () => {
+  const a = turn(['Crypt Incursion', 'Swamp x8'], ['Plains x8', 'Serra Angel x3'], (H, g) => { lands(H, 3, 'Swamp'); const c = g.you.library.find(o => o.def.name === 'Crypt Incursion'); g.move(c, 'hand'); for (let i = 0; i < 3; i++) H.put('op:Serra Angel'); });
+  check('not cast', !did(a.log, /cast Crypt Incursion/), a.log.filter(s => /Crypt/.test(s)));
+});
+row("Glava, Five-Advents Mage: an ability with {X} activated for 1 becomes X=5; one with no {X} does not trigger, no gap (online mix23)", () => {
+  const H = mk({ me: ['Glava, Five-Advents Mage', 'Helix Pinnacle', 'Mind Stone', 'Island x10'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Glava, Five-Advents Mage'); const hp = H.put('me:Helix Pinnacle'); H.put('me:Mind Stone'); H.settle();
+  H.activate('me:Mind Stone', 0, { pool: ['1'] }); H.settle();
+  check('no trigger for Mind Stone', !H.log(/./, 3).some(s => /Glava.*triggers/.test(s)), H.log(/./, 3));
+  H.activate('me:Helix Pinnacle', 0, { pool: ['1'], x: 1 }); H.settle();
+  check('five tower counters', (hp.counters || {}).tower === 5, [hp.counters, H.log(/./, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Bogardan Lancer: blocked by a Hill Giant, flanking makes it a 2/2 until end of turn, no gap (online b76)", () => {
+  const H = mk({ me: ['Bogardan Lancer', 'Mountain x8'], op: ['Plains x8', 'Hill Giant'], op2: ['Plains x8'] }, { ai: true, cards });
+  const g = H.G('me'); const bl = H.put('me:Bogardan Lancer'); bl.sick = false; H.put('op:Hill Giant'); H.settle();
+  H.turn('me', { attack: [['me:Bogardan Lancer', 'op']] }, { op: { blocks: { 'op:Hill Giant': 'me:Bogardan Lancer' } } });
+  check('flanking -1/-1 on the blocker', H.log(/flanking: Hill Giant gets -1\/-1/, 3).length > 0, H.log(/./, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
