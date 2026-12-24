@@ -406,6 +406,9 @@ function interpretText(text) {
   eat(/\b(?:from )?among the (?:cards milled this way|milled cards)\b/g, null);   // (c5c34c T'Chaka: "from among the milled cards")
   eat(/\bput into a graveyard this way\b/g, null);
   // c5c34c (Shieldmage Advocate): "target card from an opponent's graveyard": a card in the graveyard of a player other than the source's controller
+  // mix13 (Realmbreaker: "Put a land card from their graveyard onto the battlefield" after "target opponent mills"): whose graveyard
+  // is the structured filter's (zone graveyard, controller); the words add nothing
+  eat(/\bfrom their graveyards?\b/g, null);
   eat(/\bfrom an opponent'?s graveyard\b/g, (g, o, src) => { const me = (src && (src.home || null)) || g; return o.zone === 'graveyard' && (o.home || g) !== me; });
   eat(/\bwith mana value equal to (?:that|the|the chosen) number\b/g, (g, o, src) => !!src && src.chosenNumber != null && (o.def.mv || 0) === src.chosenNumber);   // T326 (Void)
   eat(/\bwith the same name as a card in your graveyard\b/g, (g, o, src) => { const h = (src && src.home) || g; const nm = String(o.def.name); return h.you.graveyard.some(c => c !== o && String(c.def.name) === nm); });   // c5 (Frostpyre Arcanist)
@@ -1347,6 +1350,9 @@ function controlClause(g, clause, src, not) {
     // Troll), "a creature with three or more level counters on it" (Champion's Drake): counters of that kind
     else if ((m = / with (an?|\w+ or more) ([a-z+\/0-9-]+) counters? on it$/.exec(t)) && (/^an?$/.test(m[1]) || num(m[1].split(' ')[0]) != null)) { ctr = { kind: m[2], n: /^an?$/.test(m[1]) ? 1 : num(m[1].split(' ')[0]) }; t = t.slice(0, m.index); }
     if ((m = / with (flying|haste|trample|deathtouch|lifelink|defender|vigilance|menace|reach|decayed|first strike|double strike)$/.exec(t))) { kw = m[1]; t = t.slice(0, m.index); }
+    // mix13 (Combadge's granted "while you control another creature with a Communicator attached to it"): an Aura / Equipment of
+    // that kind (or subtype) attached to it, anyone's
+    let attK = null; if ((m = / with an? ([a-z]+) attached to it$/.exec(t))) { attK = m[1]; t = t.slice(0, m.index); }
     // c5c34c (Escaped Shapeshifter): "a creature with protection from a color": one with protection from white, blue, black, red or green
     let protCol = false; if ((m = / with protection from a colou?r$/.exec(t))) { protCol = true; t = t.slice(0, m.index); }
     // "no nonartifact, nonwhite creatures" (Angelic Voices): a run of non- words describes one kind, not alternatives
@@ -1398,6 +1404,7 @@ function controlClause(g, clause, src, not) {
     if (pw) objs = objs.filter(o => g.isCreature(o) && cmp(g.chars(o)[pw.stat || 'power'], pw));
     if (kw) objs = objs.filter(o => g.hasKw(o, kw));
     if (protCol) objs = objs.filter(o => protColors(g, o).length > 0);
+    if (attK) objs = objs.filter(o => (g.table ? g.table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && (attK === 'aura' ? x.def.isAura : attK === 'equipment' ? x.def.isEquipment : x.def.subLc.includes(attK)))));
     if (ctr) objs = objs.filter(o => ctr === true ? Object.values(o.counters || {}).some(v => v > 0) : ((o.counters || {})[ctr.kind] || 0) >= ctr.n);
     if (atk) objs = objs.filter(o => o.attackedKey === g.turnKey);
     if (notOwn) objs = objs.filter(o => !!o.stolen);
@@ -1486,12 +1493,16 @@ function devotionOf(g, colors) {
   const bf = (g.bf || []).filter(o => o.zone === 'battlefield' && !o.phasedOut);
   return bf.reduce((k, o) => k + ((o.def.cost && o.def.cost.pips) || []).filter(p => colors.some(c => p.includes(c))).length, 0) + bf.reduce((k, o) => k + (o.neutered ? 0 : devPlusOf(o.def)), 0);
 }
+const EQ_RETRY = new Set();   // (quantity: the amounts being read as they are before "equal to" is taken off)
 function quantity(g, n, ctx, dflt) {
   // e3e415 (Nimbus Champion: "the number of Warriors your team controls"): no teams at a Commander table, so your team is you (810; read/amount.js)
   if (n && n.kind === 'variable' && /\byour team controls?\b/i.test(String(n.formula || ''))) n = Object.assign({}, n, { formula: String(n.formula).replace(/\byour team controls?\b/gi, 'you control') });
-  // mix13 (The Pride of Hull Clade's granted "draw cards equal to its toughness": the data's formula "equal to its toughness"): the words
-  // after "equal to" are the amount ("its toughness"); not for read/amount.js's probe, whose own readings of these words come first
-  if (n && (n.kind === 'variable' || n.kind === 'x') && !(n.rda && n.rda.what === 'probe') && /^(?:cards |life |damage )?equal to (?=its (?:power|toughness|mana value)$)/i.test(String(n.formula || '').trim())) n = Object.assign({}, n, { formula: String(n.formula).trim().replace(/^(?:cards |life |damage )?equal to /i, '') });
+  // mix13 (The Pride of Hull Clade's granted "draw cards equal to its toughness": the data's formula "equal to its toughness"): when the
+  // words as they are come to nothing, the words after "equal to" are the amount ("its toughness"); not for read/amount.js's probe,
+  // whose own readings come first (Felothar's "discard cards equal to its power" is the sacrificed creature's, read as it is)
+  if (n && (n.kind === 'variable' || n.kind === 'x') && !EQ_RETRY.has(n) && !(n.rda && n.rda.what === 'probe') && /^(?:cards |life |damage )?equal to (?=its (?:power|toughness|mana value)$)/i.test(String(n.formula || '').trim())) {
+    let v; EQ_RETRY.add(n); try { v = quantity(g, n, ctx, null); } finally { EQ_RETRY.delete(n); } if (v != null) return v;
+    n = Object.assign({}, n, { formula: String(n.formula).trim().replace(/^(?:cards |life |damage )?equal to /i, '') }); }
   // b22 (Whiplash, Vengeful Engineer: "the number of Equipment attached to him"): a character card's own pronoun is "it" (read/amount.js)
   if (n && (n.kind === 'variable' || n.kind === 'x') && /\b(?:him|her|his)\b/i.test(String(n.formula || '')) && !/\b(?:his|her) (?:power|toughness)\b/i.test(String(n.formula || ''))) n = Object.assign({}, n, { formula: String(n.formula).replace(/\bhis\b/gi, 'its').replace(/\bher (?=power|toughness|mana value|controller|owner)/gi, 'its ').replace(/\b(?:him|her)\b/gi, 'it') });
   // e3 (Chaos Harlequin: "Exile the top card of your library", the data's amount the card's words): one card
@@ -4300,8 +4311,9 @@ function condition(g, cond, ctx) {
   { const dn = /^(?:(if|unless|activate only if) )?you control (\w+) or more differently named lands$/.exec(lc(String(cond.text || '').trim()).replace(/\.$/, ''));
     const k = dn && ({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 })[dn[2]];
     if (k) { const have = new Set(g.bf.filter(o => o.zone === 'battlefield' && g.isLandObj(o)).map(o => o.def.name)).size >= k; return dn[1] === 'unless' ? !have : have; } }
-  // trip3 (Social Snub): "When you cast this spell while you control a creature": the same test as its "if"
-  { const wc = /^while (you control an? [a-z]+)$/.exec(lc(String(cond.text || '').trim()).replace(/\.$/, ''));
+  // trip3 (Social Snub): "When you cast this spell while you control a creature": the same test as its "if" (mix13: any "you
+  // control" words, Combadge's "while you control another creature with a Communicator attached to it")
+  { const wc = /^while (you control (?:an?|another|two or more|three or more) [a-z][a-z ]*)$/.exec(lc(String(cond.text || '').trim()).replace(/\.$/, ''));
     if (wc) return condition(g, { text: 'if ' + wc[1] }, ctx); }
   // c5c34c (Exterminator Magmarch): "if another opponent controls one or more nonland permanents that spell could target" (effects.js
   // otherOppAimsOf: the cast spell's single target's controller excepted)

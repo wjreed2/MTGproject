@@ -704,8 +704,13 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
   // "… then draws that many cards minus one, or this creature deals damage …" (Sycorax Commander's villainous choice): the
   // second choice's own subject after ", or "
   if (cl && cl.subj && /, or (?:this (?:creature|permanent|artifact|enchantment)|~)$/.test(cl.subj) && /\bvillainous choice\b/.test(at)) cl.subj = cl.subj.replace(/^.*, or /, '');
-  const src = sourceOf(cl ? cl.subj : '', def, hd, prev);
+  // mix13 (Nibelheim Aflame): "Choose target creature you control. It deals damage equal to its power to each other creature": "it" is
+  // that target, as Chandra's Ignition's "Target creature you control deals …" (not the spell)
+  { const ct = cl && /^it$/.test(String(cl.subj || '').trim()) && /^choose (target (?:[a-z]+ )?creature you control)\. it deals\b/.exec(own.trim());
+    if (ct) { const s2 = sourceOf(ct[1], def, hd, prev); if (s2 && s2.from === 'aim_own') { Object.assign(rd, s2); cl = Object.assign({}, cl, { subj: ct[1] }); } } }
+  const src = rd.from === 'aim_own' ? null : sourceOf(cl ? cl.subj : '', def, hd, prev);
   if (src) Object.assign(rd, src);
+  else if (rd.from === 'aim_own') { /* (Nibelheim Aflame, above) */ }
   else if (cl && cl.subj) { rd.unread = 'source: ' + cl.subj.slice(0, 60); return rd; }
   else rd.from = 'self';
   // the source of Chandra's Ignition's other halves: the creature that dealt the first

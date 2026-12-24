@@ -1231,5 +1231,34 @@ row('The Indomitable: cast from the graveyard with three tapped Pirates and/or V
     check(tap ? 'three tapped Vehicles: cast from the graveyard' : 'untapped: stays in the graveyard', ind.zone === (tap ? 'battlefield' : 'graveyard') && !H.skips().length, [ind.zone, H.skips()]);
   }
 });
+row('Realmbreaker: a land card from the milled opponent\'s graveyard comes to us, and is exiled when it leaves (online mix13)', () => {
+  const H = mk({ me: ['Realmbreaker, the Invasion Tree', 'Island x8'], op: ['Forest x10'], op2: [] }, { ai: true, cards }); const g = H.G('me'), o = H.G('op');
+  const r = H.put('me:Realmbreaker, the Invasion Tree'); r.sick = false; H.settle();
+  o.you.hand.slice().forEach(x => o.move(x, 'library'));
+  g.phase = 'main1';
+  H.activate('me:Realmbreaker, the Invasion Tree', 0, { pool: ['C', 'C'], aim: 'op' }); H.settle();
+  const land = g.bf.find(x => x.def.name === 'Forest');
+  check('a Forest of theirs is ours', !!land && land.zone === 'battlefield' && !H.skips().length, [land && land.zone, H.skips()]);
+  if (land) { g.move(land, 'graveyard'); H.settle(); check('leaving, it is exiled', !o.you.graveyard.includes(land) && !g.you.graveyard.includes(land), [o.you.exile.length, land.zone]); }
+});
+row('Combadge: "attacks while you control another creature with a Communicator attached to it": unblockable only then (online mix13)', () => {
+  for (const two of [true, false]) {
+    const H = mk({ me: ['Combadge x2', 'Gray Ogre', 'Craw Wurm', 'Island x8'], op: ['Hill Giant'], op2: [] }, { ai: true, cards }); const g = H.G('me'), o = H.G('op');
+    const a = H.put('me:Gray Ogre'), b = H.put('me:Craw Wurm'); a.sick = false;
+    const bs = g.you.library.filter(x => nm(x) === 'Combadge'); bs.forEach(x => g.move(x, 'battlefield'));
+    bs[0].attachedTo = a; if (two) bs[1].attachedTo = b;
+    H.put('op:Hill Giant'); H.settle();
+    const l0 = o.you.life;
+    H.turn('me', { attack: [['me:Gray Ogre', 'op']] }, { op: { blocks: { 'op:Hill Giant': 'me:Gray Ogre' } } });
+    check(two ? 'another Communicator-equipped creature: unblocked' : 'alone: blocked', (two ? l0 - o.you.life === 2 : a.zone === 'graveyard') && !H.skips().length, [l0 - o.you.life, a.zone, H.skips()]);
+  }
+});
+row('Nibelheim Aflame: "Choose target creature you control. It deals damage equal to its power to each other creature" (online mix13)', () => {
+  const H = mk({ me: ['Nibelheim Aflame', 'Craw Wurm', 'Mountain x8'], op: ['Hill Giant'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const w = H.put('me:Craw Wurm'); const hg = H.put('op:Hill Giant'); H.settle();
+  g.phase = 'main1';
+  H.cast('me:Nibelheim Aflame', { pool: ['R', 'R', 'C', 'C'], aim: w }); H.settle();
+  check('the Wurm deals 6 to the Giant, none to itself', hg.zone === 'graveyard' && w.zone === 'battlefield' && !w.damage && !H.skips().length, [hg.zone, w.zone, w.damage, H.skips()]);
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
