@@ -182,6 +182,9 @@ function interpretText(text) {
     // taken by another player (o.stolen.from)
     eat(/\byou own or control\b/g, (g, o, src) => { const me = (src && src.home) || g; return (o.home || g) === me || (!!o.stolen && o.stolen.from === me); });
     eat(/\byou own but don'?t control\b/g, (g, o, src) => { const me = (src && src.home) || g; return (o.home || g) !== me && !!o.stolen && o.stolen.from === me; });
+    // A92 (Zedruu the Greathearted: "permanents you own that your opponents control"): on another player's battlefield, one this
+    // player owns is one taken or given from them (o.stolen.from); anywhere else "you own" stays neutral
+    eat(/(?<!commanders? (?:creatures? )?)\b(?:that )?you own\b(?! (?:and|or|but) )/g, (g, o, src) => { const me = (src && src.home) || g; return !(o.zone === 'battlefield' && o.home && o.home !== me) || (!!o.stolen && o.stolen.from === me); });
     // T194: "creatures enchanted player controls" (Curse of Death's Hold, Overwhelming Splendor): controlled by the player the
     // source Aura enchants (Game obj.enchantsPlayer, 303.4); an Aura enchanting no player matches nothing
     eat(/\benchanted player controls\b/g, (g, o, src) => !!(src && src.enchantsPlayer) && (o.home || g) === src.enchantsPlayer);
@@ -629,7 +632,7 @@ function interpretText(text) {
   for (const [w, c] of [['white', 'W'], ['blue', 'U'], ['black', 'B'], ['red', 'R'], ['green', 'G']]) eat(new RegExp('\\b' + w + '\\b', 'g'), (g, o) => colsOf(g, o).includes(c));
   // "Commander creatures you own" (Noble Heritage, the Backgrounds; 903.3): the commanders of the source's controller only, not every
   // player's ("you own" alone stays neutral above)
-  eat(/\bcommanders? (?:creatures? )?you own\b/g, (g, o, src) => { const me = (src && src.home) || g; return !!o.isCommander && (o === me.commander || o === me.commander2); });
+  eat(/\bcommanders? (?:creatures? )?you own\b/g, (g, o, src) => { const me = (src && src.home) || g; const c = o.stolen && o.stolen.card && o.stolen.from === me ? o.stolen.card : o; return !!c.isCommander && (c === me.commander || c === me.commander2); });   // (A82: still theirs under another player's control)
   eat(/\bcommanders?\b/g, (g, o) => !!o.isCommander);
   eat(/^\s*one or more\b(?=[a-z\s-]*\bcards?\s*$)/g, null);                     // "whenever one or more nonland cards are milled": each card's event
   // "Each other creature you control without a +1/+1 counter on it" (Arcus Acolyte); "without counters on it": none of any kind
@@ -1748,7 +1751,8 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'count' && r.count === 'turn') return turnTally(g, r, ctx);   // P35d
   // P35e: what the step before it did (its own record; none: the step did not run, null = a gap)
   if (r.what === 'count' && r.count === 'step' && r.kindF) {
-    const L = !ctx ? null : r.step === 'revealed' ? ctx.revealedWay || ctx.revealed : r.step === 'exiled' ? ctx.exiledWay || ctx.exiled : r.step === 'discarded' ? ctx.discarded : r.step === 'milled' ? ctx.milled : r.step === 'tapped' ? ctx.tappedWay || (ctx.src && ctx.src.sacAnyTapped) : null;   // (T326: the spell's own cost taps, Burn at the Stake: Game#cast obj.sacAnyTapped)
+    const L0 = !ctx ? null : r.step === 'revealed' ? ctx.revealedWay || ctx.revealed : r.step === 'exiled' ? ctx.exiledWay || ctx.exiled : r.step === 'discarded' ? ctx.discarded : r.step === 'milled' ? ctx.milled : r.step === 'tapped' ? ctx.tappedWay || (ctx.src && ctx.src.sacAnyTapped) : null;   // (T326: the spell's own cost taps, Burn at the Stake: Game#cast obj.sacAnyTapped)
+    const L = L0 ? [...new Set(L0)] : L0;   // house playtest A79 (Pako, Arcane Retriever): one card is counted once, however many lists of the step name it
     if (!L) return r.step === 'tapped' || r.step === 'discarded' ? 0 : null;
     const f = r.kindF; if (r.step === 'tapped') return L.filter(o => (f.sub ? (o.def.subtypes || []).some(x => String(x).toLowerCase() === f.sub) : f.types[0] === 'permanent') || (o.home || g).isCreature(o) && f.types[0] === 'creature' || (f.types[0] !== 'creature' && o.def.types.has(f.types[0]))).length;
     if (f.chosenCardType) { const ty = (ctx && ctx.chosenCardType) || (src && src.chosenCardType); return ty ? L.filter(o => o.def.types.has(String(ty).toLowerCase())).length : 0; }   // trip3 (Fertile Imagination)
@@ -1760,6 +1764,15 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'stat' && r.of === 'it' && (r.stat === 'power' || r.stat === 'toughness') && src && !src.def.hasPT && !(src.zone === 'battlefield' && (src.home || g).isCreature(src))) {
     const o = ctx && ctx.evt && ctx.evt.obj;
     if (o && o !== src && o.def && (o.def.isCreature || o.lastPower != null)) {
+      if (o.zone === 'battlefield') return Math.max(0, (o.home || g).chars(o)[r.stat] || 0);
+      const v = r.stat === 'power' ? o.lastPower : o.lastToughness; return v != null ? Math.max(0, v) : (r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0;
+    }
+  }
+  // A93 (Wolverine Riders: "Whenever another Elf you control enters, you gain life equal to its toughness"): a creature's trigger
+  // about ANOTHER permanent: "its" is that permanent's, never the source's own
+  if (r.what === 'stat' && r.of === 'it' && (r.stat === 'power' || r.stat === 'toughness') && src && ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj !== src && ctx.evt.obj.def) {
+    const tr = (ctx.triggerRec && ctx.triggerRec.a && ctx.triggerRec.a.trigger) || (ctx.rec && ctx.rec.a && ctx.rec.a.trigger), o = ctx.evt.obj;
+    if (tr && tr.subject && tr.subject.other === true && !tr.subject.or_self && (o.def.isCreature || o.lastPower != null || (o.zone === 'battlefield' && (o.home || g).isCreature(o)))) {
       if (o.zone === 'battlefield') return Math.max(0, (o.home || g).chars(o)[r.stat] || 0);
       const v = r.stat === 'power' ? o.lastPower : o.lastToughness; return v != null ? Math.max(0, v) : (r.stat === 'power' ? o.def.basePower : o.def.baseToughness) || 0;
     }
@@ -3463,6 +3476,7 @@ function evalRd(g, rd, ctx, src) {
         : rd.v === 'revealed' ? ctx.revealed || ctx.revealedWay : rd.v === 'sacrificed' ? ctx.sacrificedAll : rd.v === 'damaged' ? ctx.dealtTo
         : rd.v === 'countered_ab' ? ctx.counteredAb : rd.v === 'entered' ? ctx.enteredWay
         : rd.v === 'returned' ? (ctx.removedAll || ctx.last ? [...new Set([].concat(ctx.removedAll || [], ctx.last || []))].filter(o => o && o.def && o.zone === 'hand' && !(rd.other && o === (src || ctx.src))) : null)   // T171 (Arid Archway)
+        : rd.v === 'tohand' ? (ctx.last ? [].concat(ctx.last).filter(o => o && o.def && o.zone === 'hand') : null)   // A80 (Town Greeter)
         : rd.v === 'put' ? (ctx.enteredWay || ctx.putWay || ctx.last ? [].concat(ctx.enteredWay || ctx.putWay || ctx.last).filter(o => o && o.def && o.zone === 'battlefield') : null) : null;   // T97: "is put onto the battlefield this way"    // P33h: the permanents whose abilities the counter before countered
       if (!rec) return ctx.prevDid === false ? false : undefined;   // the step did nothing; no record at all: unread at use
       const RDI = require('./read/discard');

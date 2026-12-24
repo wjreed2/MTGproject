@@ -33,8 +33,11 @@ const COLOUR_W = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 /** T24: 'If X is N or more, … the damage can't be prevented' (Banefire): read/damage.js noPreventX. */
 const XUNPREV = /\bif x is (\d+) or more, [^.]*\bthe damage can'?t be prevented\b/;
 let _UCT = null; const UNC_CT = () => _UCT || (_UCT = new Set(require('../data/creature-types.json').map(s => String(s).toLowerCase())));
-function uncSpec(q) {
+function uncSpec(q, m) {
   const out = { types: [], colours: [] };
+  if (m && m[2]) out.flash = true;
+  if (m && m[3]) out[lc(m[3]) === 'power' ? 'pow' : 'mv'] = { op: lc(m[5]) === 'greater' ? '>=' : '<=', n: +m[4] };
+  if (/,/.test(q)) out.anyOf = true;   // a comma list names kinds side by side: any one of them (types or creature types)
   for (const w of lc(q).split(/[\s,]+/).filter(x => x && x !== 'and' && x !== 'or')) {
     if (COLOUR_W[w]) out.colours.push(COLOUR_W[w]);
     else if (/^(non)?(creature|artifact|enchantment|instant|sorcery|planeswalker)$/.test(w)) out.types.push(w);
@@ -1737,7 +1740,9 @@ function printed(def) {
   const text = String(def.text || ''), face = String(def.faceText || def.text || ''), noQuotes = text.replace(/["“][^"”]*["”]/g, '');
   const noRem = text.replace(/\([^)]*\)/g, '');
   const name = String(def.name || '').split(' // ')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const ucm = /((?:[a-z]+(?:,? (?:and|or) [a-z]+)* )?)spells you control can'?t be countered/i.exec(text);
+  // (A86: a list with commas "Instant, sorcery, and Dragon spells" (Taigam); the spells picked out by flash, mana value or power
+  // (Cunning Nightbonder, Thryx, Spellbreaker Behemoth); "… you cast … cost {1} less to cast and can't be countered")
+  const ucm = /((?:[a-z]+(?:(?:, (?:and |or )?| and | or )[a-z]+)* )?)spells (with flash )?you (?:control|cast)(?: with (mana value|power) (\d+) or (greater|less))?(?: cost \{\d+\} less to cast and)? can'?t be countered/i.exec(text);
   const glob = /(?:^|\n|\. )((?:non[a-z]+ )?(?:creatures|artifacts|lands|permanents)(?: and (?:creatures|artifacts|lands))?(?: with(?:out)? [a-z]+)?) don'?t untap during their controllers'? untap steps?/i.exec(text);   // (t326 Energy Storm: "creatures with flying")   // (e2: "creatures without flying", Mudslide: Game#_untapLocks)
   const pw = /\bthis creature can'?t be blocked by creatures with power (\d+) or less\b/i.exec(face);
   // P54d: "You may choose not to untap this artifact / <name> during your untap step" (Game#untapStep asks pilot.chooseKeepTapped)
@@ -1791,7 +1796,7 @@ function printed(def) {
     // "This spell can't be countered." / "<its name> can't be countered." — the card itself (Hexing Squelcher has both this and the next).
     // (or only in the data's restriction: Howlpack Piper's front-face line is missing from its text)
     uncounterable: new RegExp("(?:^|\\n|\\. )(?:this spell|" + name + ") can'?t be countered", 'i').test(text) || (def.restrictions || []).some(r => r.kind === 'cant_be_countered' && /^this spell can'?t be countered\.?(?:\s*\([^)]*\))?$/i.test(String(r.text || '').trim())),
-    spellsUncounterable: ucm ? uncSpec(ucm[1]) : null,
+    spellsUncounterable: ucm ? uncSpec(ucm[1], ucm) : null,
     // T326: "Hellbent — If you have no cards in hand, this spell can't be countered and the damage can't be prevented." (Demonfire):
     // the condition (read/branch.js), asked as a counter tries it (Table#uncounterable); the damage's half is read/damage.js noPreventIf
     uncounterableIf: (m => { if (!m) return undefined; const c = { text: 'if ' + m[1].toLowerCase() }, B = require('./branch'); return B.isRead(c) && B.read(c).k !== 'text' ? c.text : undefined; })(/(?:^|\n)(?:[a-z ]+ — )?if ([^,.]+), this spell can'?t be countered(?: and the damage can'?t be prevented)?\.?(?=\n|$)/i.exec(text)),

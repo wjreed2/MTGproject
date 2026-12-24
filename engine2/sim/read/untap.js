@@ -36,6 +36,9 @@ function read(e, a, def, cl) {
   { const qm = !VERB.test(own) && /"(?:\{[^}]+\})+: (untap (?:this creature|~))\.?"/.exec(words); if (qm) words = qm[1]; }
   const rd = { key, own, words, form: null };
   e.rd = rd;
+  // A89 ("… there's an additional combat phase after this phase. At the beginning of that combat, untap all creatures you control",
+  // Moraug, World at War): the time is the added combat's beginning, not the resolution (effects.js untap waits for it)
+  { const tc = /^at the beginning of that combat(?: phase)?, /.exec(words); if (tc) { words = words.slice(tc[0].length); rd.words = words; rd.atThatCombat = true; } }
   classify(e, rd, words, lc(a && a.text), a, def);
   return rd;
 }
@@ -210,9 +213,10 @@ function classify(e, rd, w0, at, a, def) {
     if (/\bthat attacked this turn\b|\bthat player\b|\bchosen\b|\beach opponent attacking\b/.test(w) && !/\b(?:target player|that player) controls\b/.test(w)) {
       if (!/\bthat attacked this turn\b/.test(w)) return unread(w);
     }
-    const whose = /\byour opponents control\b|\ban opponent controls\b/.test(w) || f.controller === 'opp' ? 'opp'
+    // (A94, Reins of Power: "all creatures target opponent controls" is that one opponent's, though the data says controller 'opp')
+    const whose = /\byour opponents control\b|\ban opponent controls\b/.test(w) ? 'opp'
       : /\b(?:target player|that player|target opponent|chosen player) controls\b/.test(w) || who === 'target_player' || who === 'target_opponent' ? 'player'
-        : f.controller === 'you' || /\byou control\b/.test(w) ? 'you' : 'any';
+        : f.controller === 'opp' ? 'opp' : f.controller === 'you' || /\byou control\b/.test(w) ? 'you' : 'any';
     return set('all', { whose, filter: f.types || f.sub || f.text || f.colors ? null : allNoun(w) });
   }
   // T3: "untap it and all Samurai you control" (Godo, Bandit Warlord): this permanent and every permanent you control of that

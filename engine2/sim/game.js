@@ -567,6 +567,10 @@ class Game {
       }
       } finally { for (let i = n0; i < out.length; i++) out[i].rec = rec; if (COV.COV.on && out.length > n0) COV.staticListed(src, rec, this); }   // effect coverage (coverage.js)
     }
+    // A82 ("Commander creatures you own", the Backgrounds): ownership, not control: it still covers a commander another player
+    // has gained control of (that seat reads it as a cross effect)
+    if (this.table && this.table.games.some(h => h !== this && h.bf.some(o => o.stolen && o.stolen.from === this && o.stolen.card && o.stolen.card.isCommander)))
+      for (const ce of out) if (!ce.cross && ce.filter && /\bcommanders? (?:creatures? )?you own\b/i.test(String(ce.filter.text || ''))) { ce.cross = true; if (ce.filter.controller === 'you') ce.filter = Object.assign({}, ce.filter, { controller: undefined, all: true }); }
     return out;
   }
   /** How many colours a permanent is (W, U, B, R, G among its card's colours). */
@@ -1823,6 +1827,9 @@ class Game {
     }
     if (from === 'stack' && to !== 'battlefield' && obj.counters && obj.counters.charge && (obj.def.activated || []).some(r => r && r.a && /\bonly if (?:~|[a-z0-9' ,-]+?) is on the stack\b/i.test(String(r.a.text || '')))) obj.counters = null;   // e3e415 (Lightning Storm): a spell's counters leave with it (122.2)
     if ((to === 'hand' || to === 'library') && obj.counters && RS.rdr(obj.def).keepCounters) obj.counters = null;   // T326 Skullbriar: not to a hand or a library (from any zone)
+    // house playtest A81 (400.7, 107.3m): a permanent that enters without being cast has X = 0, whatever X it was once cast with (Wan Shi
+    // Tong returned from Palace Jailer's exile with its 52 again; Walking Ballista blinked kept its counters)
+    if (to === 'battlefield' && from !== 'stack' && (obj.paidX || obj.castX)) { obj.paidX = 0; obj.castX = 0; }
     // house playtest A64 (400.7): a card that leaves exile, a graveyard, a hand, a library or the command zone is a new object: the
     // counters it had there do not come along (Suspend's time counters on a commander moved to the command zone and recast; a croak
     // counter on a card cast from exile). Skullbriar's own rule above is the one exception.
@@ -4945,7 +4952,7 @@ class Game {
         if (event === 'deal_combat_damage' && onBf && evt.opp && evt.obj) for (let i = (evt.controller !== 'opp' ? this.rules().cdmgTrigExtra || 0 : 0) + (this.rules().cdmgTrigExtraAny || 0); i > 0; i--) this.queue.push({ src, rec, evt });   // T191: Felix Five-Boots (read/extra_trigger.js cdmg_trigger_extra)
         if (onBf && this.rules().eventTrigExtra && this.rules().eventTrigExtra[event]) for (let i = this.rules().eventTrigExtra[event]; i > 0; i--) this.queue.push({ src, rec, evt });
         if (onBf && this.bf.includes(src) && (!evt || evt.controller !== 'opp') && this.rules().eventTrigExtra && this.rules().eventTrigExtra[event + ':you']) for (let i = this.rules().eventTrigExtra[event + ':you']; i > 0; i--) this.queue.push({ src, rec, evt });   // t326 (Dr. Beverly Crusher): your own life gain   // T326 (read/extra_trigger.js event_trigger_extra)
-        if ((event === 'attack' || event === 'you_attack') && onBf) for (let i = (evt.controller !== 'opp' ? this.rules().attackTrigExtra || 0 : 0) + (this.rules().attackTrigExtraAny || 0); i > 0; i--) this.queue.push({ src, rec, evt });
+        if ((event === 'attack' || event === 'you_attack' || event === 'player_attacks' || event === 'player_attacked') && onBf) for (let i = (evt.controller !== 'opp' ? this.rules().attackTrigExtra || 0 : 0) + (this.rules().attackTrigExtraAny || 0); i > 0; i--) this.queue.push({ src, rec, evt });
         // trip3 (Aboleth Spawn, read/trigger_etb.js watch 'opp_etb_trigger'): an enters trigger of a creature its own entering caused:
         // each opponent's watcher triggers once for each instance (evt.watch: that creature and record; copy_spell src 'evt' finds it)
         if (event === 'etb' && onBf && evt.obj === src && evt.controller !== 'opp' && !evt.watch && this.table && this.isCreature(src)) {
@@ -12275,6 +12282,9 @@ class Game {
     n.damage = o.damage; n.tapped = opts.untap ? false : o.tapped; n.sick = !opts.haste; n.enteredTurn = this.turn; n.enteredTid = o.enteredTid != null ? o.enteredTid : 'before'; n.ctrlTid = this.table ? this.table.turnId() : this.turnKey;   // (A25: a change of control is not an entry)
     if (o.goad) n.goad = o.goad;   // 701.15: a goad is on the permanent; a change of control keeps it
     n.enteredBy = o.enteredBy != null ? o.enteredBy : h.seat;   // T310: it entered under its earlier controller (a change of control is no entering)
+    // A83: effects with a duration already on it ("gets +3/+3 until end of turn", "gains indestructible until your next turn")
+    // stay on it: the same permanent (they go back with it, too)
+    if (o.mods && o.mods.length) { n.mods = o.mods.slice(); o.mods = []; }
     if (opts.haste) n.mods = (n.mods || []).concat({ kw: 'haste', until: 'eot' });
     // (T326, Stolen Uniform: an Aura or Equipment that changes control stays attached where it is: 301.5c, 303.4e)
     if (o.attachedTo && o.attachedTo.zone === 'battlefield' && (o.def.isEquipment || o.def.isAura)) n.attachedTo = o.attachedTo;
@@ -12295,7 +12305,7 @@ class Game {
       if (n.zone !== 'battlefield' || !n.stolen) return;
       if (n.encoded && !h.eliminated) { o.zone = 'battlefield'; recode(n, o); o.zone = 'limbo'; }
       this._remove(n); n.zone = 'gone'; n.stolen = null; this.dirty();
-      if (!h.eliminated) { if (n.whenLeaves) { o.whenLeaves = n.whenLeaves; n.whenLeaves = null; } if (n.whenDies) { o.whenDies = n.whenDies; n.whenDies = null; } o.zone = 'battlefield'; o.tapped = n.tapped; o.damage = n.damage || 0; o.counters = n.counters; o.goad = n.goad || null; o.sick = true; o.enteredTurn = h.turn; o.attachedTo = n.attachedTo && n.attachedTo.zone === 'battlefield' && (o.def.isEquipment || o.def.isAura) ? n.attachedTo : null; h.you.battlefield.push(o); h.dirty(); reattach(n, o); this.note(`${o.def.name} goes back to ${h.name}`); }
+      if (!h.eliminated) { if (n.whenLeaves) { o.whenLeaves = n.whenLeaves; n.whenLeaves = null; } if (n.whenDies) { o.whenDies = n.whenDies; n.whenDies = null; } o.zone = 'battlefield'; o.tapped = n.tapped; o.damage = n.damage || 0; if (n.mods && n.mods.length) { o.mods = (o.mods || []).concat(n.mods); n.mods = []; } o.counters = n.counters; o.goad = n.goad || null; o.sick = true; o.enteredTurn = h.turn; o.attachedTo = n.attachedTo && n.attachedTo.zone === 'battlefield' && (o.def.isEquipment || o.def.isAura) ? n.attachedTo : null; h.you.battlefield.push(o); h.dirty(); reattach(n, o); this.note(`${o.def.name} goes back to ${h.name}`); }
       else for (const hh of this.table ? this.table.games : [this]) for (const x of hh.bf) if (x.attachedTo === n) { x.attachedTo = null; hh.dirty(); }
       if (this.table) this.table.crossDirty = true;
     };
@@ -13945,6 +13955,8 @@ class Game {
     // (an additional combat untaps nothing by itself: the cards that give one say what they untap, e.g. Combat
     // Celebrant "untap all other creatures you control", and that is in their effects)
     this.emit('begin_combat'); this.flush();
+    // A89 (effects.js extra_combat / untap): "At the beginning of that combat, untap …": the effects waiting for this added combat
+    if (this.thatCombat && this.thatCombat.length) { const live = this.thatCombat.filter(s => s.turn === this.turnKey), now = live.filter(s => s.left <= 0); this.thatCombat = live.filter(s => s.left > 0); for (const s of this.thatCombat) s.left--; for (const s of now) for (const f of s.waits) { f(); this.flush(); } }
     // T326 (Legion's Initiative): "At the beginning of the next combat, …": once, at the first beginning of combat after it was made
     { const T = this.table, L = T ? T.nextCombat : this.nextCombat; if (L && L.length) { const now = L.splice(0); for (const x of now) { x.run(); x.g.flush && x.g.flush(); } this.flush(); } }
     // Full Throttle: "At the beginning of each combat this turn, untap all creatures that attacked this turn" — a delayed
@@ -14525,7 +14537,7 @@ function revealCost(ac) {
 const cascadeCount = d => {
   if (d._cascade != null) return d._cascade;
   const line = String(d.text || '').split('\n').find(l => /^cascade\b/i.test(l.trim()));
-  return (d._cascade = line ? (line.match(/\bcascade\b/gi) || []).length : d.keywords.has('cascade') ? 1 : 0);
+  return (d._cascade = line ? (line.replace(/\([^)]*\)/g, '').match(/\bcascade\b/gi) || []).length   /* (A84: not the reminder text's "instances of cascade") */ : d.keywords.has('cascade') ? 1 : 0);
 };
 const isColourless = d => !d.isLand && !(d.cost && d.cost.pips && d.cost.pips.some(p => /[WUBRG]/.test(String(p))));
 function konrad(rec, event) {

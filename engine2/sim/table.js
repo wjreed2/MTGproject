@@ -1242,10 +1242,7 @@ class Table {
     for (const o of item.g.bf) {
       const ts = RS.rdr(o.def).spellsUncounterable;
       if (!ts || ts.unread || o.neutered || o.faceDown) continue;
-      const ty = !ts.types.length || ts.types.some(t => (t.startsWith('non') ? !d.types.has(t.slice(3)) : d.types.has(t)));
-      const co = !ts.colours.length || ts.colours.some(c => (d.colors || []).includes(c));
-      const sb = !ts.subs || ts.subs.some(t => (d.subLc || []).includes(t) || !!d.changeling);   // c5c34c (Goldbug): a creature type
-      if (ty && co && sb) return true;
+      if (uncFits(ts, d, item)) return true;
     }
     // "Creature spells can't be countered" (Leyline of Lifeforce): any player's permanent, any player's spell (P44).
     for (const h of this.games) {
@@ -1253,10 +1250,7 @@ class Table {
       for (const o of h.bf) {
         const ts = RS.rdr(o.def).spellsUncounterableAll;
         if (!ts || ts.unread || o.neutered || o.faceDown) continue;
-        const ty = !ts.types.length || ts.types.some(t => (t.startsWith('non') ? !d.types.has(t.slice(3)) : d.types.has(t)));
-        const co = !ts.colours.length || ts.colours.some(c => (d.colors || []).includes(c));
-        const sb = !ts.subs || ts.subs.some(t => (d.subLc || []).includes(t) || !!d.changeling);
-        if (ty && co && sb) return true;
+        if (uncFits(ts, d, item)) return true;
       }
     }
     return false;
@@ -1985,3 +1979,18 @@ function splitLethal(dg, atts, power) {
 /** "This creature / <its name> can block only creatures with flying." on the card's own text. */
 
 module.exports = { bandNamed, typesOk, protHits, colourNow, Table, preventsCombat, lockKinds, protectedFrom, protTexts, colourShield };
+// Whether a spell is one a "<kind> spells … can't be countered" static names (read/restriction.js uncSpec): its types, colours and
+// creature types (c5c34c, Goldbug); A86: a comma list is any one of its kinds (Taigam), and the spell may be picked out by flash,
+// mana value or power (Cunning Nightbonder, Thryx, Spellbreaker Behemoth).
+function uncFits(ts, d, item) {
+  const tyHit = ts.types.some(t => (t.startsWith('non') ? !d.types.has(t.slice(3)) : d.types.has(t)));
+  const sbHit = !!ts.subs && ts.subs.some(t => (d.subLc || []).includes(t) || !!d.changeling);
+  const co = !ts.colours.length || ts.colours.some(c => (d.colors || []).includes(c));
+  const kind = ts.anyOf ? (tyHit || sbHit) : ((!ts.types.length || tyHit) && (!ts.subs || sbHit));
+  if (!kind || !co) return false;
+  if (ts.flash && !d.keywords.has('flash')) return false;
+  const cmp = (c, v) => (c.op === '>=' ? v >= c.n : v <= c.n);
+  if (ts.mv) { const v = (d.mv || 0) + (item.obj.castX || 0); if (!Number.isFinite(v) || !cmp(ts.mv, v)) return false; }
+  if (ts.pow) { const v = +d.basePower; if (!Number.isFinite(v) || !cmp(ts.pow, v)) return false; }
+  return true;
+}

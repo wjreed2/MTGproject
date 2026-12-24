@@ -722,5 +722,152 @@ row('Silent Arbiter', () => {
   check('Juggernaut attacks, Craw Wurm stays home', H.log(/attack with Juggernaut$/, 20).length === 1 && H.log(/attack with .*Craw Wurm/, 20).length === 0, H.log(/attack|does not/, 6));
 });
 
+console.log('A borrowed card exiled "this way" is counted once (A79)');
+row('Pako, Arcane Retriever', () => {
+  const H = T({ me: ['Pako, Arcane Retriever', 'Runeclaw Bear x3', 'Lightning Bolt x3', 'Forest x10'], op: ['Runeclaw Bear x3', 'Lightning Bolt x3', 'Forest x8'], op2: ['Runeclaw Bear x3', 'Lightning Bolt x3', 'Forest x8'] });
+  H.put('me:Pako, Arcane Retriever'); const tops = ['Runeclaw Bear', 'Lightning Bolt', 'Lightning Bolt'];
+  ['me', 'op', 'op2'].forEach((s, i) => { const lib = H.G(s).you.library; const k = lib.findIndex(o => nm(o) === tops[i]); const [c] = lib.splice(k, 1); lib.unshift(c); });
+  { const lib = H.G('me').you.library; const k = lib.findIndex((o, i) => i > 0 && nm(o) === tops[0]); const [c] = lib.splice(k, 1); lib.splice(1, 0, c); }
+  H.turn('me', { attack: [['me:Pako, Arcane Retriever', 'op']] });
+  const p = H.G('me').bf.find(o => /Pako/.test(nm(o)));
+  check('two noncreature cards among the three: two counters', ((p.counters || {})['+1/+1'] || 0) === 2, p.counters);
+});
+
+console.log('"If you put a <kind> card into your hand this way": only then (A80)');
+row('Town Greeter', () => {
+  const H = T({ me: ['Town Greeter', 'Forest x30'] }); const lib = H.G('me').you.library; lib.splice(0, lib.length, ...lib.filter(o => /Forest|Town Greeter/.test(nm(o))));
+  const l0 = lifeOf(H, 'me'); H.cast('me:Town Greeter', {}); H.settle();
+  check('a Forest is no Town card: no life', lifeOf(H, 'me') === l0, lifeOf(H, 'me') - l0);
+});
+
+console.log('The X a permanent was cast with is gone once it re-enters (A81)');
+row('Endless One blinked', () => {
+  const H = T({ me: ['Endless One', 'Ephemerate', 'Island x30'] }); const g = H.G('me');
+  H.cast('me:Endless One', { x: 3 }); H.settle(); const o = g.bf.find(x => nm(x) === 'Endless One');
+  check('cast with X=3: three counters', !!o && (o.counters || {})['+1/+1'] === 3, o && o.counters);
+  H.cast('me:Ephemerate', { aim: 'me:Endless One' }); H.settle();
+  check('after Ephemerate it re-enters with X=0 and dies', !g.bf.some(x => nm(x) === 'Endless One'), H.bf('me'));
+});
+
+console.log('"Commander creatures you own": still yours under another player\'s control (A82)');
+for (const [bg, p, t] of [['Cultist of the Absolute', 5, 5], ['Raised by Giants', 10, 10]]) row(bg, () => {
+  const H = T({ me: [bg, 'Swamp x20'], op: ['Act of Treason', 'Mountain x8'] }); const g = H.G('me'), og = H.G('op');
+  H.put('me:' + bg); const cmd = g.you.command.find(o => nm(o) === 'Grizzly Bears'); g.move(cmd, 'battlefield'); H.settle();
+  H.cast('op:Act of Treason', { aim: cmd, keepTurn: true }); H.settle();
+  const n = og.bf.find(o => nm(o) === 'Grizzly Bears'), c = n && og.chars(n);
+  check(`${bg}: the stolen commander is still ${p}/${t}`, !!c && c.power === p && c.toughness === t, c && [c.power, c.toughness]);
+  if (bg === 'Cultist of the Absolute') check('and keeps flying and deathtouch', !!c && c.keywords.has('flying') && c.keywords.has('deathtouch'), c && [...c.keywords]);
+});
+
+console.log('Effects with a duration stay on a permanent that changes controller (A83)');
+row('Giant Growth, then Act of Treason', () => {
+  const H = T({ me: ['Act of Treason', 'Mountain x8'], op: ['Runeclaw Bear', 'Giant Growth', 'Forest x8'] }); const g = H.G('me'), og = H.G('op');
+  H.put('op:Runeclaw Bear'); H.cast('op:Giant Growth', { aim: 'op:Runeclaw Bear', keepTurn: true }); H.settle();
+  check('5/5 before', H.pt('op:Runeclaw Bear') === '5/5', H.pt('op:Runeclaw Bear'));
+  H.cast('me:Act of Treason', { aim: 'op:Runeclaw Bear', keepTurn: true }); H.settle();
+  const n = g.bf.find(o => nm(o) === 'Runeclaw Bear'), c = n && g.chars(n);
+  check('5/5 with haste under its new controller', !!c && c.power === 5 && c.toughness === 5 && c.keywords.has('haste'), c && [c.power, c.toughness, [...c.keywords]]);
+});
+
+console.log('Cascade is counted on the keyword line, not its reminder text (A84)');
+for (const [card, want] of [['Apex Devastator', 4], ['Maelstrom Wanderer', 2]]) row(card, () => {
+  const H = T({ me: [card, 'Runeclaw Bear x12'] }); const g = H.G('me'); g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  const lib = g.you.library, c = lib.find(o => nm(o) === card); lib.splice(0, lib.length, c, ...lib.filter(o => nm(o) === 'Runeclaw Bear'));
+  H.cast('me:' + card, {}); H.settle();
+  check(`${card} cascades ${want} times`, H.log(/cascade:/, 99).length === want, H.log(/cascade:/, 99).length);
+});
+
+console.log('A delayed phase-out keeps the targets chosen as it was activated (A85)');
+row('Vronos, Masked Inquisitor', () => {
+  const H = T({ me: ['Vronos, Masked Inquisitor', 'Jace Beleren', 'Chandra, Torch of Defiance', 'Island x20'] }); const g = H.G('me');
+  H.put('me:Vronos, Masked Inquisitor'); H.put('me:Jace Beleren');
+  H.turn('me', { main1: () => { const v = g.bf.find(o => nm(o) === 'Vronos, Masked Inquisitor'); if (!v || g._a85) return; g._a85 = true; g.activateLoyalty(v, v.def.loyaltyAbilities[0]); H.settle(); H.put('me:Chandra, Torch of Defiance'); } });
+  check('Jace phases out, the Chandra that came later stays', !g.bf.some(o => nm(o) === 'Jace Beleren') && g.bf.some(o => nm(o) === 'Chandra, Torch of Defiance'), H.bf('me'));
+});
+
+console.log('"<kind> spells you cast/control can\'t be countered": by size, by flash, by a three-part list (A86)');
+{ const counter = (label, want, setup, spell) => row(label, () => {
+    const H = T({ me: [...new Set([...setup, spell])].concat(['Forest x10']), op: ['Counterspell x2', 'Island x6'] });
+    for (const s of setup) H.put('me:' + s); H.put('op:Counterspell', 'hand'); H.respondWith('op', 'Counterspell');
+    H.cast('me:' + spell, {}); H.settle();
+    check(label, H.log(/is countered/, 30).length === (want ? 1 : 0), H.log(/counter/i, 4));
+  });
+  counter('no static: Colossal Dreadmaw is countered', true, [], 'Colossal Dreadmaw');
+  counter('Thryx: mana value 6 resolves', false, ['Thryx, the Sudden Storm'], 'Colossal Dreadmaw');
+  counter('Thryx: mana value 2 is countered', true, ['Thryx, the Sudden Storm'], 'Runeclaw Bear');
+  counter('Spellbreaker Behemoth: power 6 resolves', false, ['Spellbreaker Behemoth'], 'Colossal Dreadmaw');
+  counter('Spellbreaker Behemoth: power 2 is countered', true, ['Spellbreaker Behemoth'], 'Runeclaw Bear');
+  counter('Taigam: a sorcery resolves', false, ['Taigam, Ojutai Master'], 'Divination');
+  counter('Taigam: a Dragon resolves', false, ['Taigam, Ojutai Master'], 'Shivan Dragon');
+  counter('Taigam: another creature is countered', true, ['Taigam, Ojutai Master'], 'Colossal Dreadmaw');
+  counter('Cunning Nightbonder: a spell with flash resolves', false, ['Cunning Nightbonder'], 'Brineborn Cutthroat');
+  counter('Cunning Nightbonder: one without flash is countered', true, ['Cunning Nightbonder'], 'Colossal Dreadmaw');
+}
+
+console.log('Isshin doubles triggers worded by the attacking player too (A87)');
+for (const [card, who] of [['Breena, the Demagogue', 'me'], ['Karazikar, the Eye Tyrant', 'me'], ['Karazikar, the Eye Tyrant', 'op']]) for (const iss of [false, true]) row(card, () => {
+  const H = T({ me: [card, 'Isshin, Two Heavens as One', 'Hill Giant x6', 'Plains x10'], op: ['Hill Giant x6', 'Forest x8'] });
+  H.put('me:' + card); if (iss) H.put('me:Isshin, Two Heavens as One'); H.put(who + ':Hill Giant'); H.G(who).bf.forEach(o => { o.sick = false; });
+  H.G(who === 'me' ? 'op2' : 'me').you.life = 30; if (who !== 'me') H.G('op').you.life = 20;
+  const n0 = H.log(/./, 9999).length; H.turn(who, { main1: () => {}, attack: [[who + ':Hill Giant', who === 'me' ? 'op' : 'op2']] });
+  const re = new RegExp(card.split(',')[0] + '.*triggers \\((?!delayed)'), k = H.log(/./, 9999).slice(n0).filter(s => re.test(s)).length;
+  check(`${card}, ${who} attacks${iss ? ', with Isshin' : ''}: ${iss ? 2 : 1}`, k === (iss ? 2 : 1), k);
+});
+
+console.log('"At the beginning of that combat, untap …": at the added combat, not as the ability resolves (A89)');
+{ const run = (label, bf, deck, act) => row(label, () => {
+    const H = T({ me: [...bf, ...deck, 'Hill Giant x4', 'Mountain x14'] }); const g = H.G('me');
+    for (const c of bf) H.put('me:' + c); for (let i = 0; i < 3; i++) H.put('me:Hill Giant'); for (let i = 0; i < 8; i++) H.put('me:Mountain'); g.bf.forEach(o => { o.sick = false; o.tapped = false; });
+    const calls = []; let k = 0, done = false;
+    g.pilot.chooseAttackers = gg => { k++; const cs = g.bf.filter(o => o.def.types.has('creature')), a = cs.filter(o => !o.tapped); calls.push(a.length + '/' + cs.length); gg.attackPlan = new Map(a.map(o => [o, gg.opps[0]])); return k > 4 ? [] : a; };
+    g.pilot.chooseDefender = gg => gg.opps[0];
+    H.turn('me', { main1: () => { if (!done) { done = true; act(H, g); } } });
+    const all = bf.length ? '4/4' : '3/3';
+    check(label + ': two combats, every creature untapped in each', calls.length === 2 && calls[0] === all && calls[1] === all, calls);
+  });
+  run('Moraug, a land in the first main phase', ['Moraug, Fury of Akoum'], [], (H, g) => { const l = g.you.hand.find(o => nm(o) === 'Mountain') || g.you.library.find(o => nm(o) === 'Mountain'); g.playLand(l); H.settle(); });
+  run('World at War in the first main phase', [], ['World at War'], H => { H.cast('me:World at War', { keepTurn: true }); });
+}
+
+console.log('"Put a +1/+1 counter on it": the creature that entered, and nothing once it is gone (A90)');
+row('The Great Henge', () => {
+  const H = T({ me: ['The Great Henge', 'Marauding Raptor', 'Otepec Huntmaster', 'Colossal Dreadmaw', 'Forest x12'] }); const g = H.G('me');
+  H.put('me:The Great Henge'); H.put('me:Marauding Raptor'); const henge = g.bf.find(o => nm(o) === 'The Great Henge'); henge.counters = null;
+  H.cast('me:Otepec Huntmaster', {}); H.settle();
+  check('the Huntmaster died to the Raptor', g.you.graveyard.some(o => nm(o) === 'Otepec Huntmaster'), H.z('me', 'graveyard'));
+  check('no counter on the Henge', !((henge.counters || {})['+1/+1'] > 0), henge.counters);
+  H.cast('me:Colossal Dreadmaw', {}); H.settle(); const d = g.bf.find(o => nm(o) === 'Colossal Dreadmaw');
+  check('a creature that stays gets its counter', !!d && (d.counters || {})['+1/+1'] === 1, d && d.counters);
+});
+
+console.log('"Permanents you own that your opponents control" (A92)');
+row('Zedruu the Greathearted', () => {
+  for (const give of [false, true]) {
+    const H = T({ me: ['Zedruu the Greathearted', 'Hill Giant x3', 'Harmless Offering x2', 'Island x12'], op: ['Runeclaw Bear x6', 'Forest x8'] }); const g = H.G('me');
+    H.put('me:Zedruu the Greathearted'); for (let i = 0; i < 3; i++) H.put('op:Runeclaw Bear');
+    if (give) { H.put('me:Hill Giant'); const hg = g.bf.find(o => nm(o) === 'Hill Giant'); H.G('op').takeControl(hg, {}); H.settle(); }
+    const l0 = g.you.life; H.turn('me', { main1: () => {}, attack: [] });
+    check(give ? 'one Hill Giant given away: 1 life' : 'nothing given away: no life', g.you.life - l0 === (give ? 1 : 0), g.you.life - l0);
+  }
+});
+
+console.log('"Whenever another … enters, … its toughness": the other creature\'s (A93)');
+for (const [enter, want] of [['Llanowar Elves', 1], ['Elvish Archdruid', 2], ['Hill Giant', 0]]) row('Wolverine Riders', () => {
+  const H = T({ me: ['Wolverine Riders', enter, 'Forest x12'] }); const g = H.G('me'); H.put('me:Wolverine Riders'); const l0 = g.you.life;
+  H.cast('me:' + enter, {}); H.settle();
+  check(`Wolverine Riders, ${enter} enters: ${want} life`, g.you.life - l0 === want, g.you.life - l0);
+});
+
+console.log('"All creatures target opponent controls": that opponent\'s only (A94)');
+row('Reins of Power', () => {
+  const H = T({ me: ['Reins of Power', 'Hill Giant x2', 'Island x8'], op: ['Runeclaw Bear x3', 'Forest x8'], op2: ['Colossal Dreadmaw x2', 'Forest x8'] }); const g = H.G('me'), og = H.G('op'), o2 = H.G('op2');
+  H.put('me:Hill Giant'); H.put('op:Runeclaw Bear'); H.put('op2:Colossal Dreadmaw');
+  for (const gg of [g, og, o2]) gg.bf.filter(o => o.def.types.has('creature')).forEach(o => { o.tapped = true; });
+  H.cast('me:Reins of Power', { aim: 'player:op', keepTurn: true }); H.settle();
+  const tapped = (gg, n) => gg.bf.filter(o => nm(o) === n).map(o => !!o.tapped);
+  check('the third player\'s Dreadmaw stays tapped', tapped(o2, 'Colossal Dreadmaw')[0] === true, tapped(o2, 'Colossal Dreadmaw'));
+  check('the swapped creatures are untapped', tapped(g, 'Runeclaw Bear')[0] === false && tapped(og, 'Hill Giant')[0] === false, [H.bf('me'), H.bf('op')]);
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

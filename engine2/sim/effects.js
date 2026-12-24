@@ -7406,6 +7406,12 @@ const OPS = {
     // P20: every wording decision is read/untap.js's (e.rd); this reads fields only. Untapping (701.26b): only a tapped
     // permanent becomes untapped (a stun counter stops it: Game#untappedNow).
     const rd = rdP20(e, ctx);
+    // A89 (read/untap.js atThatCombat): "At the beginning of that combat, untap …": waits for the combat the same ability added
+    // (extra_combat's slot, Game#combatPhase runs it); with no such combat ahead (a turn driven outside the phase list) it is done now
+    if (rd.atThatCombat && !ctx.thatCombatNow && !ctx.announcing && ctx.addedCombat && ctx.addedCombat.waits) {
+      ctx.addedCombat.waits.push(() => OPS.untap(g, e, Object.assign({}, ctx, { thatCombatNow: true, addedCombat: null })));
+      return true;
+    }
     if (rd.form === 'step') return false;                                            // Game#_othersUntap (a static rule)
     if (rd.form === 'by') return false;                                              // T326 (Jet's Brainwashing): another part does it
     if (rd.form === 'chosen_split') {   // T326 (Teferi, Who Slows the Sunset +1; read/untap.js): up to one target of each kind; untap mine, tap the rest
@@ -12321,7 +12327,19 @@ const OPS = {
     for (let i = 0; i < k; i++) ph.push('combat');
     if (rd.main) ph.push('main');
     ag.extraCombats = (ag.extraCombats || 0) + k;          // (a turn driven combat by combat, outside Game#yourTurn, counts these)
-    if (ag.phaseQ) ag.addPhases(ph, rd.where);
+    if (ag.phaseQ) {
+      // A89: "that combat" for a later effect of this ability: the first combat added here, counted in combats still to begin
+      // (ag.thatCombat, Game#combatPhase); a combat added in front of an earlier slot moves that slot back
+      const q0 = ag.phaseQ.slice();
+      if (ag.addPhases(ph, rd.where)) {
+        const q1 = ag.phaseQ; let at = 0; while (at < q0.length && q0[at] === q1[at]) at++;
+        const before = q1.slice(0, at).filter(p => p === 'combat').length;
+        for (const s of ag.thatCombat || []) if (s.left >= before) s.left += k;
+        const slot = { left: before, waits: [], turn: ag.turnKey };
+        (ag.thatCombat = (ag.thatCombat || []).filter(s => s.turn === ag.turnKey)).push(slot);
+        ctx.addedCombat = slot;
+      }
+    }
     ag.note(`    ${k > 1 ? k + ' additional combat phases' : 'an additional combat phase'}${rd.main ? ' and a main phase' : ''}${rd.where === 'after_main2' ? ' after the second main phase' : rd.where === 'after_first_combat' ? ' after the first combat' : ' after this phase'}`);
     return true;
   },
@@ -25353,6 +25371,13 @@ function runList0(g, list, ctx) {
     // (T80: an exile read as 'later' is OPS.exile's own delayed trigger, about what this ability made or brought back: the copy
     // made here would lose its reading and exile nothing — Puppeteer Clique, Coalstoke Gearhulk)
     const exLater = e.op === 'exile' && (RD_EX.read(e, ctx.rec ? ctx.rec.a : null, ctx.src && ctx.src.def) || {}).form === 'later';
+    // house A85 (Vronos, Masked Inquisitor: "Up to two other target planeswalkers you control phase out at the beginning of the next
+    // end step"): the targets are chosen as the ability is activated; the op itself waits for the end step with them (read/phase_out.js
+    // later 'end'). The flow below would make a delayed trigger that chose its targets again at the end step.
+    if (e.op === 'phase_out' && e.condition && e.target && e.target.n_targets && !ctx.carried && ((e.rd || require('./read/phase_out').read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText }, ctx.src && ctx.src.def) || {}).later === 'end')) {
+      if (ctx.announcing) { ctx.prevDid = false; continue; }
+      const did = !!OPS.phase_out(g, e, ctx); ctx.prevDid = did; if (did) any = true; continue;
+    }
     { const dl = exLater ? null : ((e.condition && !(e.op === 'destroy' && rdDestroy(e, ctx).form === 'later') && !(e.op === 'bounce' && rdP20(e, ctx).form === 'later') && !(e.op === 'discard' && e.rd && e.rd.condRead) && RB.flow(e.condition, 30))
         || (!e.condition && !ctx.laterNext && e.op !== 'branch' && e.op !== 'modal' && !(e.op === 'bounce' && rdP20(e, ctx).form === 'later') && !(e.rd && e.rd.gy) && /^at the beginning of (the|your) next (end step|turn'?s upkeep|upkeep), /i.exec(String(e.text || '').trim()))
         || ((e.op === 'reanimate' || e.op === 'return_from_gy') && !e.condition && /^(?:end|yourEnd)$/.test(rdGy(e, ctx).delay || '') && rdGy(e, ctx).form !== 'blink' ? ['', rdGy(e, ctx).delay === 'yourEnd' ? 'your' : 'the', 'end step'] : null)
@@ -26279,7 +26304,9 @@ function spellGains(g, ctx, kw, n, both) {
     if (ctx.announcing) return exile1.call(this, g, e, ctx);
     const seats = g.table ? g.table.games : [g], before = new Set(seats.flatMap(h => h.you.exile));
     const r = exile1.call(this, g, e, ctx);
-    ctx.exiledWay = seats.flatMap(h => h.you.exile).filter(o => !before.has(o));
+    // (house playtest A79, Pako: another player's card exiled this way has a stand-in in this player's exile too, Game#borrow:
+    // the stand-in is not a second card)
+    { const got = seats.flatMap(h => h.you.exile).filter(o => !before.has(o)); ctx.exiledWay = got.filter(o => !(o.stolen && o.stolen.held && o.stolen.card && got.includes(o.stolen.card))); }
     return r;
   }; }
 

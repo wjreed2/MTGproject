@@ -696,6 +696,11 @@ function read(e, a, def, where, ptext, prev) {
   // object), never a pick among them (all six counters of a squad went on one token)
   if (!rd.anaphor && e.target && e.target.n_targets === 1 && a && a.kind === 'triggered' && a.trigger && (a.trigger.event === 'token_created' || a.trigger.event === 'etb') && a.trigger.subject
     && !/\btarget\b/.test(aw) && /^put (?:a|an|one|two|three|\d+) [^.]*?counters? on it(?: for each [^.]+)?$/.test(t) && Array.isArray(a.effects) && a.effects[0] === e) { try { delete e.target.n_targets; } catch (_) {} rd.evtIt = true; }
+  // A90 (The Great Henge: "Whenever a nontoken creature you control enters, put a +1/+1 counter on it and draw a card."): the data
+  // gives the put no target at all; "it" is the creature that entered, and nothing when that creature is gone (the counter went
+  // on the Henge itself)
+  if (!rd.anaphor && !rd.evtIt && !e.target && a && a.kind === 'triggered' && a.trigger && (a.trigger.event === 'token_created' || a.trigger.event === 'etb') && a.trigger.subject && !a.trigger.subject.or_self
+    && !/\btarget\b/.test(aw) && /^put (?:a|an|one|two|three|\d+) [^.]*?counters? on it(?: for each [^.]+)?$/.test(t) && Array.isArray(a.effects) && a.effects[0] === e) rd.evtIt = true;
   // T242: "Whenever a creature you control deals combat damage to a player, draw a card if that creature has a +1/+1 counter on it.
   // If it doesn't, put a +1/+1 counter on it." (Marcus, Mutant Mayor): the data gives the branch's put no words of its own and
   // files its "it" as "that creature": the creature the trigger is about (the event's object), never the source
