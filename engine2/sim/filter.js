@@ -789,6 +789,8 @@ function interpretText(text) {
     if (src && src.chosenLandType && !src.chosenType && o.def.isLand) return hasSub(o.home || g, o, src.chosenLandType);   // P48b: a card type chosen as it entered (Cloud Key, Archon of Valor's Reach, Stenn)
     const t = (src && src.chosenType) || g.chosenType; return !!t && (o.zone === 'battlefield' ? hasSub(g, o, t) : o.def.subLc.includes(t) || !!o.def.changeling); });   // P48: a changeling is every type (702.73a)
   // P48b: "… the chosen opponent controls" (Canker Abomination, Call to Arms, Skyshroud War Beast): the player its source chose as it entered (obj.chosenPlayer)
+  // online 24 Dec (Sewer Nemesis: "Whenever the chosen player casts a spell"): a spell of the player its source chose as it entered
+  eat(/^the chosen player casts a spell$/g, (g, o, src) => { const P = src && src.chosenPlayer, pg = P && (P.game || P); return !!pg && (o.home || g) === pg; });
   eat(/\b(?:that |which )?the chosen (?:opponent|player) controls\b/g, (g, o, src) => { const P = src && src.chosenPlayer, pg = P && (P.game || P); return !!pg && (o.home || g) === pg; });
   // P48c: "with / without mana value of the chosen quality" (Ashling's Prerogative, Gollum), "with mana value of that quality (odd or even)" (Twins of Discord): src.chosenParity; none held: nothing fits
   { const par = (o, src) => { const q = src && src.chosenParity; return q ? ((o.def.mv || 0) % 2 === 1) === (q === 'odd') : null; };
@@ -3164,6 +3166,7 @@ function evalRd(g, rd, ctx, src) {
       if (!h || h === g) return h === g ? false : undefined;
       return g.livingOpps().map(p => p.game).filter(Boolean).every(x => x.you.life <= h.you.life);
     }
+    case 'evt_all_colors': { const o = ctx && ctx.evt && ctx.evt.obj; if (!o || !o.def) return null; const h = o.home || g, cs = (h.chars ? h.chars(o).colors : null) || o.def.colors || []; return ['W', 'U', 'B', 'R', 'G'].every(c => [...cs].includes(c)); }   // online 24 Dec (Jenson Carthalion)
     case 'evt_x_cost': { const ev = ctx && ctx.evt; if (!ev) return null; return ev.xCost != null ? !!ev.xCost : !!(ev.obj && ev.obj.def && ev.obj.def.cost && ev.obj.def.cost.x); }   // e2 (Unbound Flourishing)
     // e2 (the Cases, 719): "Solved" (the Case's own designation: Game#caseSolve), and three solve conditions
     case 'case_solved': return src ? !!src.solved : null;

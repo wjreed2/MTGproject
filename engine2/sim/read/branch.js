@@ -135,6 +135,9 @@ const READ = [
   [/^if that card was all colou?rs$/, () => ({ k: 'that_all_colors' })],
   // c5c34c (Eshki, Temur's Roar "if that spell's power is 4 or greater"): the cast spell's power; (Wakka, Devoted Guardian) "if a counter
   // was put on Wakka this turn" (Game#putCounters obj.ctrPutKey)
+  // online 24 Dec (Jenson Carthalion, Druid Exile): "If that spell was all colors": the cast spell is white, blue, black, red and green (in READ, not
+  // READ_TAIL: WORDS /colou?r/ keeps the tail from reading it)
+  [/^if that spell (?:was|is) all colors$/, () => ({ k: 'evt_all_colors' })],
   [/^if that spell'?s power is (\d+) or (greater|less)$/, m => ({ k: 'evt_spell_pow', cmp: m[2] === 'greater' ? '>=' : '<=', n: +m[1] })],
   [/^if (?:a|one or more) counters? (?:was|were) put on (~|this creature|it|[a-z][a-z ,'-]*?) this turn$/, (m, t, raw) => (/^(?:~|this creature|it)$/.test(m[1]) || nameWord(m[1].split(' ')[0], raw) ? { k: 'ctr_put_self' } : null)],
   [/^if you control neither creature$/, () => ({ k: 'ctl_neither_tgt' })],

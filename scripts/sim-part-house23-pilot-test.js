@@ -696,5 +696,28 @@ row('Unnatural Moonrise', () => {
   check('night, no gap', H.t.dayNight === 'night' && H.skips().length === 0, [H.t.dayNight, H.skips()]);
 });
 
+console.log("Jenson Carthalion, Druid Exile: an Angel only for an all-colors spell (online 24 Dec)");
+row('Jenson Carthalion, Druid Exile', () => {
+  const H = pod({ me: ['Jenson Carthalion, Druid Exile', 'Child of Alara', 'Kitchen Finks', 'Forest x8'] }); const g = H.G('me');
+  H.put('me:Jenson Carthalion, Druid Exile');
+  const angels = () => g.bf.filter(o => o.isToken && /angel/i.test(nm(o))).length;
+  H.cast('me:Kitchen Finks'); const a1 = angels();
+  H.cast('me:Child of Alara'); const a2 = angels();
+  check('two-color spell: no Angel; five-color spell: an Angel; no gap', a1 === 0 && a2 === 1 && H.skips().length === 0, [a1, a2, H.skips()]);
+});
+
+console.log("Sewer Nemesis: the chosen player casts a spell, that player mills a card (online 24 Dec)");
+row('Sewer Nemesis', () => {
+  let pg, gy0;
+  const { H, log } = turn(['Sewer Nemesis', 'Divination', 'Island x8'], ['Hill Giant', 'Mountain x8'], (H, g) => {
+    const op = H.G('op'); H.put('op:Mountain', 'graveyard'); H.put('op:Mountain', 'graveyard');
+    H.cast('me:Sewer Nemesis'); const nem = g.bf.find(o => nm(o) === 'Sewer Nemesis'); const P = nem.chosenPlayer; pg = P && (P.game || P);
+    lands(H, 3, 'Island'); g.move(H.find('me:Divination'), 'hand'); gy0 = op.you.graveyard.length;
+  });
+  const op = H.G('op'), gyM = op.you.graveyard.length, cast = did(log, /cast Divination/);
+  H.cast('op:Hill Giant'); const gy1 = op.you.graveyard.length;
+  check('chose the opponent; the pilot casts its own spell (mills nobody); theirs mills them one; no gap', pg === op && cast && gyM === gy0 && gy1 === gy0 + 1 && H.skips().length === 0, [!!pg, pg === op, cast, gy0, gyM, gy1, H.skips()]);
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
