@@ -320,5 +320,88 @@ row('Nearby Planet: "Rangeling (This card is every land type …)" (a7)', () => 
   check('every basic land type: one mana of any colour; no gap', n.zone === 'battlefield' && /W/.test(u) && /U/.test(u) && /B/.test(u) && /R/.test(u) && /G/.test(u) && !H.skips().length, [n.zone, u, H.skips()]);
 });
 
+row('Rupture: "Sacrifice a creature. … damage equal to that creature\'s power to each creature without flying and each player." (a8)', () => {
+  const H = table(['Rupture', 'Hill Giant', 'Mountain x30'], ['Savannah Lions', 'Serra Angel', 'Plains x30']); const g = H.G('me');
+  H.put('me:Hill Giant'); const l = H.put('op:Savannah Lions'), a = H.put('op:Serra Angel'); H.settle(); H.put('me:Rupture', 'hand'); H.cast('me:Rupture'); H.settle();
+  check('3 (the Giant\'s power) to the Lions and to each player; the Angel flies; no gap', l.zone === 'graveyard' && a.zone === 'battlefield' && g.you.life === 37 && H.G('op').you.life === 37 && H.G('op2').you.life === 37 && !H.skips().length, [l.zone, a.zone, g.you.life, H.G('op').you.life, H.G('op2').you.life, H.skips()]);
+});
+
+row('Anax and Cymede & Kynaios and Tiro: "… then each opponent who didn\'t draws a card" (a8)', () => {
+  const H = table(['Anax and Cymede & Kynaios and Tiro', 'Giant Growth', 'Forest x30'], ['Plains x30'], ['Plains x30']); const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  const a = H.put('me:Anax and Cymede & Kynaios and Tiro'); H.settle(); H.t.active = g; g.phase = 'main1';
+  o.you.hand.slice().forEach(x => o.move(x, 'library')); o2.you.hand.slice().forEach(x => o2.move(x, 'library')); g.you.hand.slice().forEach(x => g.move(x, 'library')); H.put('op:Plains', 'hand');
+  H.put('me:Giant Growth', 'hand'); H.aim(g, a); H.cast('me:Giant Growth', { pool: ['G'] }); H.settle();
+  check('op put its land down and drew nothing; op2 (no land) drew; no gap', o.you.hand.length === 0 && o2.you.hand.length === 1 && !H.skips().length, [g.you.hand.length, o.you.hand.length, o2.you.hand.length, H.skips()]);
+});
+
+row('Increasing Confusion: "If this spell was cast from a graveyard, that player mills twice that many cards instead." (a8)', () => {
+  const got = [];
+  for (const fromGy of [false, true]) {
+    const H = table(['Increasing Confusion', 'Island x30'], ['Plains x30']); const g = H.G('me'), o = H.G('op');
+    H.t.active = g; g.phase = 'main1'; H.put('me:Increasing Confusion', fromGy ? 'graveyard' : 'hand'); const l0 = o.you.library.length;
+    H.cast('me:Increasing Confusion', { aim: 'op', x: 3, pool: ['U', 'C', 'C', 'C', 'U', 'C', 'C', 'C'], from: fromGy ? 'graveyard' : undefined, mode: fromGy ? 'flashback' : undefined }); H.settle();
+    got.push(l0 - o.you.library.length, H.skips().length);
+  }
+  check('X=3: 3 from hand, 6 by flashback; no gap', got.join() === '3,0,6,0', got);
+});
+
+row('estimate: a sacrifice step with no target object, then "if you do" (a9 crash)', () => {
+  const H = table(['Plains x30']); const g = H.G('me');
+  let v = null; try { v = ER.estimate(g, [{ op: 'sacrifice_forced', n: { kind: 'fixed', value: 1 } }, { op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, condition: { text: 'If you do' } }], {}); } catch (err) { v = err.message; }
+  check('no crash', typeof v === 'number', v);
+});
+
+row('Lethal Throwdown: "If the modified creature was sacrificed, draw a card" (a9: a commander sacrificed)', () => {
+  const got = [];
+  for (const mod of [false, true]) {
+    const H = table(['Lethal Throwdown', 'Savannah Lions', 'Swamp x30'], ['Hill Giant', 'Plains x30']); const g = H.G('me');
+    const l = H.put('me:Savannah Lions'); if (mod) l.counters = { '+1/+1': 1 }; const h = H.put('op:Hill Giant'); H.settle(); H.t.active = g; g.phase = 'main1';
+    g.you.hand.slice().forEach(x => g.move(x, 'library')); H.put('me:Lethal Throwdown', 'hand'); H.aim(g, h); H.cast('me:Lethal Throwdown', { pool: ['B'] }); H.settle();
+    got.push(h.zone, g.you.hand.length, H.skips().length);
+  }
+  check('unmodified: no card; with a counter: a card', got.join() === 'graveyard,0,0,graveyard,1,0', got);
+  const H = table(['Lethal Throwdown', 'Swamp x30'], ['Hill Giant', 'Plains x30']); const g = H.G('me');
+  const cmd = g.you.command[0]; g.move(cmd, 'battlefield'); cmd.counters = { '+1/+1': 1 }; const h = H.put('op:Hill Giant'); H.settle(); H.t.active = g; g.phase = 'main1';
+  g.you.hand.slice().forEach(x => g.move(x, 'library')); H.put('me:Lethal Throwdown', 'hand'); H.aim(g, h); H.cast('me:Lethal Throwdown', { pool: ['B'] }); H.settle();
+  check('a modified commander sacrificed, then to the command zone: a card; no gap', cmd.zone === 'command' && g.you.hand.length === 1 && !H.skips().length, [cmd.zone, g.you.hand.length, H.skips()]);
+});
+
+row('Naya Soulbeast: "… X +1/+1 counters, where X is the total mana value of all cards revealed this way" (a9: reanimated, never cast)', () => {
+  let H = table(['Naya Soulbeast', 'Reanimate', 'Forest x30'], ['Hill Giant x30'], ['Hill Giant x30']); let g = H.G('me');
+  const n = H.put('me:Naya Soulbeast', 'graveyard'); H.put('me:Reanimate', 'hand'); H.t.active = g; g.phase = 'main1'; H.aim(g, n); H.cast('me:Reanimate', { pool: ['B'] }); H.settle();
+  check('not cast: nothing revealed, X is 0 (it dies); no gap', n.zone === 'graveyard' && !H.skips().length, [n.zone, H.skips()]);
+  H = table(['Naya Soulbeast', 'Forest x30'], ['Hill Giant x30'], ['Hill Giant x30']); g = H.G('me');
+  for (const s of ['op', 'op2']) { const h = H.G(s); const i = h.you.library.findIndex(o => o.def.name === 'Hill Giant'); h.you.library.unshift(h.you.library.splice(i, 1)[0]); }
+  const m = H.put('me:Naya Soulbeast', 'hand'); H.t.active = g; g.phase = 'main1'; H.cast('me:Naya Soulbeast', { pool: ['G', 'G', 'C', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+  check('cast: a Forest and two Hill Giants revealed, 8 counters', m.zone === 'battlefield' && m.counters['+1/+1'] === 8, [m.zone, m.counters]);
+});
+
+row('Intrude on the Mind: "… a +1/+1 counter on it for each card put into your graveyard this way" (a9: a 0/0 Thopter)', () => {
+  const H = table(['Intrude on the Mind', 'Island x30'], ['Plains x30'], ['Plains x30']); const g = H.G('me');
+  H.t.active = g; g.phase = 'main1'; H.put('me:Intrude on the Mind', 'hand'); const y0 = g.you.graveyard.length;
+  H.cast('me:Intrude on the Mind', { pool: ['U', 'U', 'C', 'C', 'C'] }); H.settle();
+  const t = g.bf.find(o => /Thopter/.test(o.def.name)), n = g.you.graveyard.length - y0 - 1;
+  check('the Thopter lives with one counter per card of the other pile; no gap', t && n > 0 && t.counters['+1/+1'] === n && !H.skips().length, [t && t.counters, n, H.skips()]);
+});
+
+row('Tomb of Annihilation, Sandfall Cell: "Each player loses 2 life unless they sacrifice a creature, artifact, or land of their choice" (a9)', () => {
+  const DG = require('../engine2/sim/dungeons.js');
+  const H = table(['Island x30'], ['Plains x30', 'Savannah Lions'], ['Plains x30']); const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  H.t.active = g; g.phase = 'main1'; for (let i = 0; i < 4; i++) { H.put('op:Plains'); H.put('me:Island'); H.put('op2:Plains'); }
+  const tk = H.put('op:Savannah Lions'); tk.isToken = true; H.settle();
+  const D = DG.defs(), rooms = D['Tomb of Annihilation'].rooms;
+  g.dungeon = { name: 'Tomb of Annihilation', room: rooms.findIndex(r => r.name === 'Veils of Fear'), obj: g.newObj(D['Tomb of Annihilation'].def, 'command') };
+  DG.venture(g, null, { src: null }); H.settle();
+  const lands = h => h.bf.filter(x => x.def.types.has('land')).length;
+  check('the token creature is sacrificed, no land; the others lose 2; no gap', tk.zone !== 'battlefield' && o.you.life === 40 && g.you.life === 38 && o2.you.life === 38 && lands(g) === 4 && lands(o) === 4 && !H.skips().length, [tk.zone, g.you.life, o.you.life, o2.you.life, lands(g), lands(o), H.skips()]);
+});
+
+row('Agility Bobblehead: "Up to X target creatures … each gain haste … and can\'t be blocked this turn except by creatures with haste" (a9: "the same target creatures")', () => {
+  const H = table(['Agility Bobblehead', 'Savannah Lions', 'Island x30'], ['Grizzly Bears', 'Plains x30'], ['Plains x30']); const g = H.G('me');
+  H.t.active = g; g.phase = 'main1'; H.put('me:Agility Bobblehead'); const l = H.put('me:Savannah Lions'); H.put('op:Grizzly Bears'); H.settle();
+  H.aim(g, l); H.activate('me:Agility Bobblehead', 0, { pool: ['C', 'C', 'C'] }); H.settle();
+  check('the same creature gets the block limit; no gap', did(H.log(/./, 20), /Savannah Lions: blim:except haste/) && !H.skips().length, [H.log(/./, 6), H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

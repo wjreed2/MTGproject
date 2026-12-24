@@ -630,6 +630,9 @@ function readOf(n) {
   // trip3 (Thought Sponge): "the greatest number of cards an opponent has drawn this turn" (filter.js oppMaxDrawn)
   if (n.kind === 'variable' && /^(?:equal to )?the greatest number of cards an opponent has drawn this turn$/i.test(String(n.formula || '').trim())) return { what: 'count', count: 'oppMaxDrawn', words: n.formula, t22: true };
   if (n.kind === 'fixed') return { what: 'fixed', value: n.value == null ? 1 : n.value };
+  // tw (Intrude on the Mind): "a +1/+1 counter on it for each card put into your graveyard this way" filed as a count of "cards put
+  // into your graveyard this way": what the step before it put there (the other pile; effects.js mill ctx.toGyWay)
+  if (n.kind === 'count' && n.of && /^cards put into your graveyard this way$/i.test(String(n.of.text || '').trim())) return { what: 'count', count: 'toGyWay', t22: true };
   // e2 (Marut): "for each mana from a Treasure spent to cast it" filed as a count of those words (filter.js treasureSpent)
   // t326 (Burden of Greed: "for each tapped artifact they control" filed as a count "controlled by the target player"): those words again
   if (n.kind === 'count' && n.of && Array.isArray(n.of.types) && n.of.types.length === 1 && !n.of.zone && /^controlled by the target player$/i.test(String(n.of.text || '').trim())) return read({ kind: 'variable', formula: 'for each ' + (n.of.tapped ? 'tapped ' : '') + String(n.of.types[0]).toLowerCase() + ' they control' });

@@ -457,11 +457,14 @@ class Table {
     const og = opp.game;
     if (!og || og.eliminated || !(n > 0)) return false;
     const kind = String(what || 'permanent').replace(/^nontoken /, ''), nonTok = /^nontoken /.test(String(what || ''));   // (T326: "a nontoken creature", Bellowing Mauler)
-    const cands = og.bf.filter(o => !o.phasedOut && !(excl && excl.includes(o)) && !(nonTok && o.isToken) && (kind === 'permanent' || (kind === 'creature' ? og.isCreature(o) : o.def.types.has(kind))));
+    const fitsK = (o, k) => k === 'permanent' || (k === 'creature' ? og.isCreature(o) : o.def.types.has(k));   // (tw: 'creature|artifact|land', Sandfall Cell: any of them)
+    const cands = og.bf.filter(o => !o.phasedOut && !(excl && excl.includes(o)) && !(nonTok && o.isToken) && kind.split('|').some(k => fitsK(o, k)));
     if (cands.length < n) return false;
-    const spare = cands.filter(o => !o.isCommander && (o.isToken || (o.def.mv <= 2 && (!og.isCreature(o) || og.chars(o).power <= 1))));
+    // (tw: a land is mana value 0 but no spare one, to keep a few life, unless there are eight or more: Sandfall Cell had every seat sacrifice one at 40 life)
+    const nLands = og.bf.filter(o => o.def.types.has('land')).length;
+    const spare = cands.filter(o => !o.isCommander && (o.isToken || (o.def.mv <= 2 && (!og.isCreature(o) || og.chars(o).power <= 1))) && (!o.def.types.has('land') || o.isToken || og.isCreature(o) || nLands >= 8));
     const src = ctx && ctx.src;
-    const yes = og.isHuman ? (og.pilot.chooseMay ? og.pilot.chooseMay(og, { src }, `you may sacrifice ${n} ${kind}${n > 1 ? 's' : ''} instead of losing ${life} life`) : false)
+    const yes = og.isHuman ? (og.pilot.chooseMay ? og.pilot.chooseMay(og, { src }, `you may sacrifice ${n} ${kind.split('|').join(' or ')}${n > 1 ? 's' : ''} instead of losing ${life} life`) : false)
       : (og.you.life <= life || spare.length >= n);
     if (!yes) return false;
     const picks = og.pilot.chooseSacrifice(og, (spare.length >= n && !og.isHuman ? spare : cands), n).slice(0, n);
@@ -488,7 +491,9 @@ class Table {
     if (ways.length === 1) return false;
     // the AI: a spare permanent (a token, a cheap one), else a card when the table's policy would discard, else the life
     // unless it is lethal (then any way out)
-    const spare = cands.filter(o => !o.isCommander && (o.isToken || (o.def.mv <= 2 && (!og.isCreature(o) || og.chars(o).power <= 1))));
+    // (tw: a land is mana value 0 but no spare one, to keep a few life, unless there are eight or more: Sandfall Cell had every seat sacrifice one at 40 life)
+    const nLands = og.bf.filter(o => o.def.types.has('land')).length;
+    const spare = cands.filter(o => !o.isCommander && (o.isToken || (o.def.mv <= 2 && (!og.isCreature(o) || og.chars(o).power <= 1))) && (!o.def.types.has('land') || o.isToken || og.isCreature(o) || nLands >= 8));
     const disc = ways.includes('discard') && !!this.policy.discardInstead(null, { hand: og.you.hand.length, life: og.you.life }, p.discard, life);
     const dflt = ways.includes('sacrifice') && spare.length ? 'sacrifice' : disc ? 'discard' : og.you.life <= life ? ways[ways.length - 1] : 'life';
     const pick = og.pilot.choosePunish ? og.pilot.choosePunish(og, ways, { life, sac: p.sac && p.sac.only ? p.sac.only.def.name : kind, it: !!(p.sac && p.sac.only), dmg: !!p.dmg, other: !!(p.sac && p.sac.other), discard: p.discard, src }, dflt) : dflt;

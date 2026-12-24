@@ -237,6 +237,10 @@ function walkAbility(effs, text, a, def, where) {
     // T324: "Sacrifice a creature. ~ deals damage equal to that creature's power to any target." (Grab the Reins): the step just
     // before it in its own list is the sacrifice, so "that creature" is the one sacrificed (as it last existed, 608.2h)
     if (rd && rd.amount === 'stat' && rd.statOf === 'evt' && h && h[2] > 0 && h[1][h[2] - 1] && h[1][h[2] - 1].op === 'sacrifice_forced') rd.statOf = 'sac';
+    // twin a8 (Rupture: "Sacrifice a creature. ~ deals damage equal to that creature's power to each creature without flying and each
+    // player.", the clause split in two): with only damage steps of the same amount between, it is still the sacrificed one
+    if (rd && rd.amount === 'stat' && rd.statOf === 'evt' && h && h[2] > 1) { let i = h[2] - 1; while (i > 0 && h[1][i] && h[1][i].op === 'damage' && String((h[1][i].n && h[1][i].n.formula) || '') === String((e.n && e.n.formula) || '')) i--;
+      if (i < h[2] - 1 && h[1][i] && h[1][i].op === 'sacrifice_forced') rd.statOf = 'sac'; }
     // "…to each creature without flying and each player" split in two effects (Earthquake): the first reads the whole clause
     // and deals all of it at once (one damage event, 120.3); the "and each player" half is part of it and does nothing alone
     const own = lc(e.text).replace(/\.$/, '').replace(/^(?:and|to) /, ''), ld = lead && lead.rd;
