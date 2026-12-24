@@ -947,6 +947,14 @@ function makePilot(options) {
     if (prevDead && e.n && /\bthat (?:creature|permanent|card)'?s?\b|\bthis way\b/i.test(String(e.n.formula || ''))) return true;
     const f = e.target && e.target.object;
     if (f && /\b(?:attacking|blocking)\b/i.test(String(f.text || '')) && !all.some(h => h.bf.some(o => o.attacking || o.blocking))) return true;
+    // b16 (Defile, "Target creature gets -1/-1 until end of turn for each Swamp you control", cast after Massacre Girl left only
+    // its own creature): a step that only shrinks or burns one target creature, with no creature of an opponent's it may target
+    { const neg = x => x && ((x.op === 'pump' && x.pump && (+x.pump.t < 0 || +x.pump.p < 0) && !(+x.pump.t > 0)) || (x.op === 'damage' && !x.target));
+      if (f && e.target.n_targets && !f.all && !f.zone && f.controller !== 'you' && (f.types || []).length === 1 && f.types[0] === 'creature'
+        && (neg(e) || (e.op === 'repeat_for_each' && (e.sub || []).length && e.sub.every(neg)) || (e.op === 'damage' && e.target.who === 'any'))) {
+        let any = true; try { any = all.some(h => h !== g && h.bf.some(o => o.zone === 'battlefield' && h.isCreature(o) && F.matches(h, Object.assign({}, f, { controller: null }), o, ctx && ctx.src))); } catch (_) { any = true; }
+        if (!any) return true;
+      } }
     if (e.op === 'repeat_for_each' || e.op === 'create_token') return zero(e.n);
     if (e.op === 'untap') { if (!f || !f.all) return false;
       let any = true; try { any = all.some(h => h.bf.some(o => o.zone === 'battlefield' && (o.tapped || (o.def.manaAbilities || []).length || g.isLandObj(o)) && F.matches(g, Object.assign({}, f, { all: null }), o, ctx && ctx.src))); } catch (_) { any = true; }

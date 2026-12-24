@@ -240,6 +240,8 @@ const VERIFIED = new Set([
   'Sidar Kondo of Jamuraa',
   // t326: flanking on an attacker blocked by Hill Giant, then {1}{W} once each turn on that blocker (a second activation refused): scripts/sim-part-t326-test.js
   'Knight of Valor',
+  // online b18: flanking on an attacker blocked by Grizzly Bears (1/1, dies), then {U}{U} phases it out: scripts/sim-part-house23-pilot-test.js
+  "Teferi's Honor Guard",
   // trip3: scripts/sim-part-trip3-test.js (bushido 2 as it blocks; {2}: regenerate target Samurai / bushido 1 blocking, flash /
   // bushido 2 blocked, attacks each combat)
   'Isao, Enlightened Bushi', 'Silverstorm Samurai', 'Battle-Mad Ronin',

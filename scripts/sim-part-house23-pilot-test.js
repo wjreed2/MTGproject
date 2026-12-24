@@ -1084,5 +1084,18 @@ row('Getaway Glamer', () => {
   let w, b; const { log, H } = turn(['Getaway Glamer', 'Plains x10'], ['Craw Wurm', 'Grizzly Bears', 'Forest x8'], (H, g) => { w = H.put('op:Craw Wurm'); b = H.put('op:Grizzly Bears'); lands(H, 6, 'Plains'); H.put('me:Getaway Glamer', 'hand'); });
   check('only the destroy mode, on the biggest creature (no blink of it first); no gap', log.some(l => /choosing mode 2 of 2/.test(l)) && w.zone === 'graveyard' && b.zone === 'battlefield' && H.skips().length === 0, [log.filter(l => /Glamer|choosing|exile|destroy/.test(l)), w.zone, H.skips()]);
 });
+row('Defile', () => {
+  const a = turn(['Defile', 'Massacre Girl', 'Swamp x10'], ['Island x8'], (H, g) => { H.put('me:Massacre Girl'); lands(H, 4, 'Swamp'); H.put('me:Defile', 'hand'); });
+  let gb; const b = turn(['Defile', 'Massacre Girl', 'Swamp x10'], ['Grizzly Bears', 'Island x8'], (H, g) => { H.put('me:Massacre Girl'); gb = H.put('op:Grizzly Bears'); lands(H, 4, 'Swamp'); H.put('me:Defile', 'hand'); });
+  check('not cast with only our own creature to shrink (online b16); cast on theirs, the Bears die', !a.log.some(l => /cast Defile/.test(l)) && b.log.some(l => /cast Defile/.test(l)) && gb.zone !== 'battlefield', [a.log.filter(l => /Defile/.test(l)), b.log.filter(l => /Defile/.test(l)), gb.zone]);
+});
+row("Teferi's Honor Guard", () => {
+  const H = mk({ me: ["Teferi's Honor Guard", 'Island x4'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
+  const t = H.put("me:Teferi's Honor Guard"); t.sick = false; const gb = H.put('op:Grizzly Bears'); H.settle();
+  let pt = null; const g = H.G('me'); g.pilot.ninjutsu = () => { pt = H.pt('op:Grizzly Bears'); };
+  H.turn('me', { attack: [["me:Teferi's Honor Guard", 'op']] }, { op: { blocks: { 'op:Grizzly Bears': "me:Teferi's Honor Guard" } } });
+  const z = t.zone; const a = H.activate("me:Teferi's Honor Guard", 0, { pool: ['U', 'U'] }); H.settle();
+  check('flanking: the blocking Bears 1/1, they die and the Guard lives; {U}{U} phases it out; no gap (online b18)', String(pt) === '1/1' && gb.zone !== 'battlefield' && z === 'battlefield' && a === true && t.zone === 'phased' && H.skips().length === 0, [pt, gb.zone, z, a, t.zone, H.skips()]);
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
