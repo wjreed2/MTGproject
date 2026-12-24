@@ -5636,6 +5636,8 @@ class Game {
     if (!(n > 0)) return 0;
     if (this.dmgSacNow(o, n)) return 0;   // T326 (Dralnu, Lich Lord)
     if (o.killNext && o.killNext === (this.table ? this.table.turnId() : this.turnKey)) { o.killNext = null; this.note(`    ${o.def.name}: destroyed instead of being dealt damage`); (o.home || this).destroy(o); return 0; }   // t326 (Kill-Suit Cultist: effects.js destroy 'dmg_kill')
+    // b25 (Phytohydra; read/replacement.js def.rdReps.dmgOwnCounters): that many counters of its kind on it instead of the damage
+    if (o.def.rdReps && o.def.rdReps.dmgOwnCounters && !o.neutered) { const h = o.home || this, k = o.def.rdReps.dmgOwnCounters; h.putCounters(o, { [k]: n }, { by: h }); h.note(`    ${o.def.name}: ${n} ${k} counter${n === 1 ? '' : 's'} instead of ${n} damage`); return 0; }
     // T326 (Sekki, Seasons' Guide; read/replacement.js def.rdReps.dmgSpirits): the damage is prevented, that many +1/+1 counters come
     // off it (as many as it has) and its controller creates that many 1/1 colorless Spirits (615: a prevention, so not unpreventable damage)
     if (o.def.rdReps && o.def.rdReps.dmgSpirits && !o.neutered && !(info && info.noPrevent) && !(this.table && this.table.unpreventable(src && src.home, !!(info && info.combat), src))) {
@@ -5694,6 +5696,7 @@ class Game {
     (o.home || this).maskUp(o);   // c5c34c (Illusionary Mask): turned face up, then dealt the damage
     const h = o.home || this;
     if (!(how && how.noReplace) && h.dmgSacNow(o, n)) return;   // T326 (Dralnu, Lich Lord): combat damage too
+    if (!(how && how.noReplace) && o.def.rdReps && o.def.rdReps.dmgOwnCounters && !o.neutered) { const k = o.def.rdReps.dmgOwnCounters; h.putCounters(o, { [k]: n }, { by: h }); h.note(`    ${o.def.name}: ${n} ${k} counter${n === 1 ? '' : 's'} instead of ${n} damage`); return; }   // b25 (Phytohydra): combat damage too
     if (o.def.rdReps && o.def.rdReps.dmgHeal && !o.neutered && (o.damage || o.deathtouched)) { o.damage = 0; o.deathtouched = false; h.note(`    ${o.def.name}: the damage already dealt to it is healed`); }   // T326 (Wolverine, Fierce Fighter)
     if (how && how.counters) h.addCounter(o, '-1/-1', n, { by: how.by || this }); else   // 122.6a: the source's controller puts them (Nest of Scarabs)
     o.damage = (o.damage || 0) + n;

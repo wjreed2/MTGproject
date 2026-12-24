@@ -1408,5 +1408,24 @@ row('Fraying Omnipotence: "sacrifices half the creatures they control … Round 
   const mine = g.bf.filter(x => nm(x) === 'Hill Giant').length, theirs = o.bf.filter(x => nm(x) === 'Gray Ogre').length;
   check('three creatures each: two sacrificed, one left', mine === 1 && theirs === 1 && !H.skips().length, [mine, theirs, H.skips()]);
 });
+row('All of History, All at Once: time travel with nothing suspended is not cast; with a suspended card it is (house replay 20261244)', () => {
+  for (const sus of [false, true]) {
+    const { log } = turn(['All of History, All at Once', 'Rift Bolt', 'Island x10'], ['Plains x8'], (H, g) => { lands(H, 5, 'Island');
+      g.move(g.you.library.find(o => nm(o) === 'All of History, All at Once'), 'hand');
+      if (sus) { const rb = g.you.library.find(o => nm(o) === 'Rift Bolt'); g.move(rb, 'exile'); rb.counters = { time: 2 }; } });
+    check(sus ? 'a suspended Rift Bolt: cast' : 'nothing suspended: not cast', did(log, /cast All of History/) === sus, log.filter(s => /cast|time counter/.test(s)).slice(0, 4));
+  }
+});
+row('Phytohydra: "If damage would be dealt to this creature, put that many +1/+1 counters on it instead" (online b25, b33, b37)', () => {
+  const H = mk({ me: ['Phytohydra', 'Shock', 'Mountain x8'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const p = H.put('me:Phytohydra'); H.settle(); g.phase = 'main1';
+  g.move(g.you.library.find(o => nm(o) === 'Shock'), 'hand');
+  H.cast('me:Shock', { pool: ['R'], aim: p }); H.settle();
+  check('Shock: two +1/+1 counters, no damage, alive as a 3/3', p.zone === 'battlefield' && (p.counters || {})['+1/+1'] === 2 && !(p.damage > 0) && !H.skips().length, [p.zone, p.counters, p.damage, H.skips()]);
+  { const H = mk({ me: ['Hill Giant', 'Mountain x8'], op: ['Phytohydra'], op2: [] }, { ai: true, cards });
+    const a = H.put('me:Hill Giant'); a.sick = false; const q = H.put('op:Phytohydra'); H.settle();
+    H.turn('me', { attack: [['me:Hill Giant', 'op']] }, { op: { blocks: { 'op:Phytohydra': 'me:Hill Giant' } } });
+    check('blocking a Hill Giant: three +1/+1 counters, alive', q.zone === 'battlefield' && (q.counters || {})['+1/+1'] === 3 && !H.skips().length, [q.zone, q.counters, H.skips()]); }
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

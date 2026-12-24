@@ -962,6 +962,9 @@ function makePilot(options) {
         let any = true; try { any = all.some(h => h !== g && h.bf.some(o => o.zone === 'battlefield' && h.isCreature(o) && quietMatch(h, Object.assign({}, f, { controller: null }), o, ctx && ctx.src))); } catch (_) { any = true; }
         if (!any) return true;
       } }
+    // house14 (All of History, All at Once cast before its Suspend): time travel with no suspended card and no time counter of ours
+    if (e.op === 'proliferate') { let rd = null; try { rd = e.rd || require('./read/proliferate').read(e, (ctx && ctx.rec && ctx.rec.a) || { text: (ctx && ctx.abilityText) || '' }, ctx && ctx.src && ctx.src.def); } catch (_) { rd = null; }
+      if (rd && rd.form === 'time_travel' && !g.you.exile.some(o => g.suspendedNow(o)) && !g.bf.some(o => (o.home || g) === g && ((o.counters || {}).time || 0) > 0)) return true; }
     if (e.op === 'repeat_for_each' || e.op === 'create_token') return zero(e.n);
     // house8 (seed 20261231): Goblin War Strike with no Goblin, Battle Hymn with no creature: an amount counted now that is 0
     if (DEAD_MAG.has(e.op) && e.n && (e.n.kind === 'count' || (e.n.kind === 'variable' && /\b(?:greatest|highest|total|number of)\b/i.test(String(e.n.formula || '')) && !/\bx\b/i.test(String(e.n.formula || '')))) && zero(e.n)) return true;   // (mix11 One with the Machine with no artifact: a counted formula, never X)
