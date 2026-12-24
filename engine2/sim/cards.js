@@ -3751,7 +3751,7 @@ function tokenDef(spec) {
     if (!rem) tokAbs = [];
     else if (def.keywords.size) {
       let ab = tokenAbilities(rem, spec.name);
-      if (!ab && !/\n/.test(rem)) { const kwFree = selfName(rem.replace(/^["“]|["”]\.?$/g, '').trim(), spec.name), cg = require('./rules').compileGranted(kwFree);
+      if (!ab && !/\n/.test(rem)) { const kwFree = selfName(rem.replace(/^["“]|["”]\.?$/g, '').replace(/^['‘](?=\{|when|whenever|at )/i, '').replace(/['’]$/, '').trim() /* house B7 (Nesting Dragon's Dragon): a quote inside a quote is single */, spec.name), cg = require('./rules').compileGranted(kwFree);
         if (cg && cg.trigger) ab = [{ kind: 'triggered', trigger: Object.assign({}, cg.trigger, cg.holder ? {} : { subject: { or_self: true } }), effects: cg.effects, text: kwFree }];
         else if (cg && cg.cost) ab = [{ kind: 'activated', cost: cg.cost, effects: cg.effects, text: kwFree }]; }
       // c5c34c (Splintering Wind's Splinter): "When it leaves the battlefield, it deals 1 damage to you and each creature you control.":

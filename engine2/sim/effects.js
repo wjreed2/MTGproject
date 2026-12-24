@@ -3266,7 +3266,7 @@ function millOp(g, e, ctx) {
       const libN = h ? h.you.library.length : (s.library || 0);
       // T71: "each mill cards equal to the number of cards in their graveyard" (Riverchurn Monument): each player's own
       // graveyard (it counted yours for every player)
-      const theirGy = /\bequal to the number of cards in their graveyards?\b/.test(rd.words || '') && e.n && e.n.kind === 'count' && e.n.of && e.n.of.zone === 'graveyard';
+      const theirGy = RML.theirGy(e, rd.words);   // (read/mill.js; house B1, Keening Stone: "… in that player's graveyard")
       if (theirGy && !h) return skip(g, ctx, 'mill amount: their graveyard (no table seat)');
       let n = theirGy ? h.you.graveyard.length : rd.half ? (rd.half === 'up' ? Math.ceil(libN / 2) : Math.floor(libN / 2)) : F.quantity(g, e.n, Object.assign(Object.create(ctx), h && h !== g ? { tpNow: { opp: s } } : {}), 1);
       // c5c34c (Dreamborn Muse: "that player mills X cards, where X is the number of cards in their hand" on my own upkeep): the
@@ -4842,7 +4842,7 @@ const OPS = {
       if (!ref || !ref.def) return did;
       const ctl = ref.home || g, nm = ref.def.name, kind = rd.sameKind;
       const seats = rd.sameName === 'ctl' ? [ctl] : (g.table ? g.table.games : [g]).filter(h => !h.eliminated);
-      const others = seats.flatMap(h => h.bf.filter(o => o !== ref && o.zone === 'battlefield' && !o.phasedOut && F.hasName(h, o, nm) && (kind === 'permanent' || (kind === 'creature' ? h.isCreature(o) : o.def.types.has(kind)))).map(o => [h, o]));
+      const others = seats.flatMap(h => h.bf.filter(o => o !== ref && o.zone === 'battlefield' && !o.phasedOut && F.hasName(h, o, nm) && (kind === 'permanent' || (kind === 'token' ? !!o.isToken : kind === 'creature' ? h.isCreature(o) : o.def.types.has(kind)))).map(o => [h, o]));
       for (const [h, o] of others) { h.move(o, 'exile'); (ctx.removedAll = ctx.removedAll || []).push(o); }
       if (others.length) g.note(`    every other ${nm} is exiled too: ${others.length}`);
       return did || others.length > 0;
@@ -18565,7 +18565,7 @@ function removal(g, e, ctx, act) {
   if (xr && xr.mvLe) { const k = F.quantity(g, { kind: 'variable', formula: xr.mvLe }, ctx, null); f = Object.assign({}, f, { pred: (gg, o) => k != null && (o.def.mv || 0) <= k }); }
   const T = g.table, theirsOnly = f.controller === 'opp' || (xr ? !!xr.theirs : /opponent|you don'?t control/i.test(f.text || ''));
   if (theirsOnly && !T) return false;
-  const anyone = Object.assign({}, f, { controller: null }, xr && xr.totalMv != null ? { text: xr.tmText || null } : {}, xr && xr.eachOpp && f.text ? { text: String(f.text).replace(/^for each opponent, up to one target /i, '').replace(/ that player controls$/i, '') } : {});   // (T326: the per-opponent words, read/exile.js eachOpp)
+  const anyone = Object.assign({}, f, { controller: null }, xr && xr.totalMv != null ? { text: xr.tmText || null } : {}, xr && xr.eachOpp && xr.eachOppText !== undefined ? { text: xr.eachOppText } : xr && xr.eachOpp && f.text ? { text: String(f.text).replace(/^for each opponent, up to one target /i, '').replace(/ that player controls$/i, '') } : {});   // (T326: the per-opponent words, read/exile.js eachOpp)
   if (e.op === 'destroy' && xr && xr.form === 'dealt_dead') {   // e3e415 (Giant Albatross, read/destroy.js): each creature that dealt damage to the source this turn
     if (ctx.announcing) return false;
     const src = ctx.src;
@@ -21096,7 +21096,8 @@ function gyReturn(g, e, ctx) {
   const ff = Object.assign({}, f, { text: rd.form === 'this_way' || (rd.thisWay && rd.yours && ctx.carried && Array.isArray(ctx.wentToGy)) || rd.form === 'aura' || rd.perSeat || rd.greatest || (rd.milled && /^one of the [a-z]+ cards put into that graveyard this way$/i.test(String(f.text || '').trim())) ? null : (f.text || (e.n && e.n.of && e.n.of.text) || null) });   // (T326 Helm of Obedience: the words are rd.milled's)
   // T326 (Long Rest): "with different mana values" is the pick's rule (rd.differentMv below), not a quality of each card
   if (rd.ofChosen && !/\bchosen type\b/i.test(String(ff.text || ''))) ff.text = ((ff.text ? ff.text + ' ' : '') + 'of the chosen type').trim();   // T326 (Creeping Renaissance)
-  if (rd.differentMv && ff.text) ff.text = String(ff.text).replace(/,?\s*(?:(?:with )?different mana values|that each have a different mana value)\b/i, '').trim() || null;
+  // (house B2, Agadeem's Awakening: "that each have a different mana value X or less": the size limit stays each card's own)
+  if (rd.differentMv && ff.text) ff.text = String(ff.text).replace(/,?\s*that each have a different mana value (x|\d+) or less\b/i, ' with mana value $1 or less').replace(/,?\s*(?:(?:with )?different mana values|that each have a different mana value)\b/i, '').trim() || null;
   if (rd.random && ff.text) { ff.text = String(ff.text).replace(/\s*\bat random\b/i, '').replace(/^an? card$/i, '').trim() || null; ff.rdq = null; }   // c5 (Fossil Find: "a card at random"): the random pick is randomPick's, not a quality
   if (rd.differentNames && ff.text) ff.text = String(ff.text).replace(/,?\s*(?:with )?different names\b/i, '').trim() || null;   // c5c34c (Behold the Sinister Six!): the same, its names
   // trip3 (Fire Lord Sozin): "any number of target creature cards with total mana value X or less from that player's graveyard": the

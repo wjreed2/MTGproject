@@ -179,6 +179,11 @@ function classify(e, rd, w0, at, def, a, own) {
   // c5c34c (The Parting of the Ways III): "for each opponent, destroy up to one target artifact that player controls": up to one target
   // among each opponent's permanents, each its own choice (rd.eachOpp; effects.js removeTargets)
   if (/^for each opponent, destroy up to one target [a-z ,-]+? that player controls$/.test(w) && who === 'each_opponent' && (e.target.n_targets === 1 || (!e.target.n_targets && e.n && e.n.value === 1)) && e.target.up_to) { w = w.replace(/^for each opponent, /, ''); rd.eachOpp = true; }
+  // house B9 (Sylvan Primordial): "for each opponent, destroy target noncreature permanent that player controls": one target among
+  // each opponent's permanents (not optional); the data keeps the per-opponent words in the filter ("noncreature; for each opponent,
+  // one that player controls"), so the kind is read here (rd.eachOppText)
+  { const sp = /^for each opponent, destroy target ((?:non)?[a-z]+(?: [a-z]+)*?) that player controls$/.exec(w);
+    if (sp && e.target && !e.target.up_to && f.controller === 'opp' && /\bfor each opponent\b/.test(lc(f.text))) { const kind = sp[1].replace(/\s*permanent$/, '').trim(); w = 'destroy target ' + sp[1]; rd.eachOpp = true; rd.eachOppText = kind || null; rd.eachOppMust = true; } }
   const cond = lc(e.condition && e.condition.text);
   const set = (form, extra) => { rd.form = form; Object.assign(rd, extra || {}); return rd; };
   // c5c34c (Root Greevil): "Destroy all enchantments of the color of your choice.": the color chosen as it resolves (effects.js destroy
@@ -693,7 +698,7 @@ function classify(e, rd, w0, at, def, a, own) {
   if (/^destroy each of the chosen creatures that didn'?t attack this turn$/.test(w) && a && require('./choose').PLEDGE.test(lc(a.text || '').trim())) return set('by', { by: 'choose' });
   // (e3 Twinstrike: "those creatures" of the branch's instead are the damage's targets: the same picks, runList's instead)
   if (rd.instead && rd.branchLead && w === 'destroy those creatures' && /^those creatures$/.test(lc(f.text).trim())) { rd.dropText = true; rd.samePick = true; rd.anaphor = 'that'; return set('permanent', { anaphor: 'that' }); }
-  if (f.text && !rd.dropText) { const q = qualifierUnread(f); if (q) return unread('qualifier: ' + q); }
+  if (f.text && !rd.dropText) { const q = qualifierUnread(rd.eachOppText !== undefined ? Object.assign({}, f, { text: rd.eachOppText }) : f); if (q) return unread('qualifier: ' + q); }
   const anaphor = /^(?:then )?(?:you may )?destroy (?:that creature|that land|that artifact|that enchantment|that permanent|that planeswalker)\b/.test(w) ? 'that'
     : /^(?:then )?(?:you may )?destroy (?:it|them)\b/.test(w) ? 'it' : null;
   if (f.types || f.or_self || f.all || f.sub || f.controller || f.text || who === 'any' || anaphor

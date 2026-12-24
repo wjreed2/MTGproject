@@ -327,4 +327,12 @@ function kindFits(kind, o) {
   return false;
 }
 
-module.exports = { read, parse, plain, whoOf, clauseOf, underBranch, trigger, kindFits };
+// T71: "each mill cards equal to the number of cards in their graveyard" (Riverchurn Monument): each milling player's own graveyard.
+// House B1 (Keening Stone: "Target player mills X cards, where X is the number of cards in that player's graveyard"): the same count,
+// filed as a formula.
+function theirGy(e, words) {
+  const n = e && e.n; if (!n) return false;
+  if (/\bequal to the number of cards in their graveyards?\b/.test(words || '') && n.kind === 'count' && n.of && n.of.zone === 'graveyard') return true;
+  return n.kind === 'variable' && /^the number of cards in (?:that player'?s|their) graveyards?$/i.test(String(n.formula || '').trim());
+}
+module.exports = { read, parse, plain, whoOf, clauseOf, underBranch, trigger, kindFits, theirGy };

@@ -558,7 +558,7 @@ function interpretText(text) {
   eat(/^\s*(?:cards? in (?:a graveyard|graveyards) )?that (?:was|were) discarded or put there from a library this turn\s*$/g, (g, o) => { const h = o.home || g, tk = h.table ? h.table.turnId() : h.turnKey; return o.zone === 'graveyard' && (o.discardKey === tk || (!!o.fromLibTurn && o.fromLibTurn === tk)); });
   eat(/\b(?:in your graveyard )?that you cycled or discarded this turn\b/g, (g, o) => { const h = o.home || g; return o.zone === 'graveyard' && o.discardKey != null && o.discardKey === (h.table ? h.table.turnId() : h.turnKey); });
   // c5c34c (The Master, Transcendent): "creature card in a graveyard that was milled this turn" (Game#mill obj.milledKey)
-  eat(/\b(?:that|which) (?:were|was) milled this turn\b/g, (g, o) => { const h = o.home || g; return o.zone === 'graveyard' && o.milledKey != null && o.milledKey === h.turnKey; });
+  eat(/\b(?:(?:that|which) (?:were|was) )?milled this turn\b/g, (g, o) => {   /* (house B3, Tato Farmer: the data keeps only "milled this turn") */ const h = o.home || g; return o.zone === 'graveyard' && o.milledKey != null && o.milledKey === h.turnKey; });
   // t326 (Storrev, Devkarin Lich): "that wasn't put there this combat": not put into the graveyard during this combat (Game#move obj.gyCombat)
   eat(/\b(?:that|which) (?:wasn'?t|was not|weren'?t) put there this combat\b/g, (g, o) => { const h = o.home || g, ag = h.table ? h.table.active : h, cb = ag && ag.combat; return o.zone === 'graveyard' && !(cb && o.gyCombat === cb); });
   eat(/\b(?:that|which) (?:were|was) put there (?:from anywhere )?this turn\b/g, (g, o) => { const h = o.home || g; return o.zone === 'graveyard' && o.gyKey != null && o.gyKey === (h.table ? h.table.turnId() : h.turnKey); });

@@ -869,5 +869,65 @@ row('Reins of Power', () => {
   check('the swapped creatures are untapped', tapped(g, 'Runeclaw Bear')[0] === false && tapped(og, 'Hill Giant')[0] === false, [H.bf('me'), H.bf('op')]);
 });
 
+console.log('"… mills X cards, where X is the number of cards in that player\'s graveyard" (B1)');
+row('Keening Stone', () => {
+  const H = T({ me: ['Keening Stone', 'Island x10'], op: ['Forest x20'] }); const g = H.G('me'), og = H.G('op');
+  H.put('me:Keening Stone'); for (let i = 0; i < 5; i++) H.put('me:Island'); og.you.library.slice(0, 3).forEach(o => og.move(o, 'graveyard'));
+  const r = H.activate('me:Keening Stone', 0, { aim: 'player:op' }); H.settle();
+  check('three cards in the graveyard: three more milled', !!r && og.you.graveyard.length === 6, [r, og.you.graveyard.length, H.skips()]);
+});
+
+console.log('"Any number of target creature cards that each have a different mana value X or less" (B2)');
+row("Agadeem's Awakening", () => {
+  const H = T({ me: ["Agadeem's Awakening", 'Llanowar Elves', 'Elvish Mystic', 'Runeclaw Bear', 'Hill Giant', 'Colossal Dreadmaw', 'Swamp x10'] }); const g = H.G('me');
+  for (const n of ['Llanowar Elves', 'Elvish Mystic', 'Runeclaw Bear', 'Hill Giant', 'Colossal Dreadmaw']) g.move(H.find('me:' + n), 'graveyard');
+  H.cast("me:Agadeem's Awakening", { x: 4 }); H.settle();
+  const b = g.bf.map(nm), elves = b.filter(n => n === 'Llanowar Elves' || n === 'Elvish Mystic').length;
+  check('X=4: one one-drop, the Bear and the Giant return; the Dreadmaw does not', elves === 1 && b.includes('Runeclaw Bear') && b.includes('Hill Giant') && !b.includes('Colossal Dreadmaw') && !H.skips().length, [b, H.skips()]);
+});
+
+console.log('"Land card in a graveyard that was milled this turn" (B3)');
+for (const milled of [true, false]) row('Tato Farmer', () => {
+  const H = T({ me: ['Tato Farmer', 'Swamp x10'], op: ['Plains x8', 'Evolving Wilds x4'] }); const g = H.G('me'), og = H.G('op'); let r = 'not run';
+  H.put('me:Tato Farmer'); g.bf.forEach(o => { o.sick = false; });
+  H.turn('me', { main1: () => { if (g._d) return; g._d = true; const lib = og.you.library, k = lib.findIndex(o => nm(o) === 'Evolving Wilds'), [c] = lib.splice(k, 1); lib.unshift(c);
+    if (milled) og.mill(1); else og.move(c, 'graveyard'); H.settle(); r = H.activate('me:Tato Farmer', 0, {}); H.settle(); } });
+  check(milled ? 'a land milled this turn comes over tapped' : 'a land put there another way is no target', milled ? count(H, 'me', 'Evolving Wilds') === 1 : !r && count(H, 'me', 'Evolving Wilds') === 0, [r, H.bf('me'), H.skips()]);
+});
+
+console.log('"… and all tokens that player controls with the same name as that permanent" (B5)');
+row('Legions to Ashes', () => {
+  const H = T({ me: ['Legions to Ashes', 'Raise the Alarm', 'Plains x10'], op: ['Raise the Alarm x2', 'Dragon Fodder', 'Plains x8'], op2: ['Raise the Alarm', 'Plains x8'] });
+  for (const s of ['op:Raise the Alarm', 'op:Raise the Alarm', 'op:Dragon Fodder', 'op2:Raise the Alarm', 'me:Raise the Alarm']) { H.cast(s, { keepTurn: true }); H.settle(); }
+  H.cast('me:Legions to Ashes', { aim: H.G('op').bf.find(o => nm(o) === 'Soldier'), keepTurn: true }); H.settle();
+  check('that player\'s four Soldiers go; their Goblins and the other players\' Soldiers stay', count(H, 'op', 'Soldier') === 0 && count(H, 'op', 'Goblin') === 2 && count(H, 'op2', 'Soldier') === 2 && count(H, 'me', 'Soldier') === 2 && !H.skips().length, [H.bf('op'), H.bf('op2'), H.bf('me'), H.skips()]);
+});
+
+console.log('An additional cost read as the spell\'s cost records no gap as a static (B6)');
+row('Hierophant Bio-Titan', () => {
+  const H = T({ me: ['Hierophant Bio-Titan', 'Hill Giant', 'Forest x30'] }); H.put('me:Hill Giant'); H.cast('me:Hierophant Bio-Titan', {}); H.settle(); H.turn('me', {});
+  check('on the battlefield, nothing skipped', count(H, 'me', 'Hierophant Bio-Titan') === 1 && !H.skips().length, H.skips());
+});
+
+console.log('A token made by a token keeps its quoted ability (B7)');
+row('Nesting Dragon', () => {
+  const H = T({ me: ['Nesting Dragon', 'Mountain x30'] }); const g = H.G('me'); H.put('me:Nesting Dragon'); for (let i = 0; i < 4; i++) H.put('me:Mountain');
+  H.turn('me', { main1: () => { if (g._d) return; g._d = true; g.playLand(g.you.hand.find(o => nm(o) === 'Mountain') || g.you.library.find(o => nm(o) === 'Mountain')); H.settle();
+    const egg = g.bf.find(o => nm(o) === 'Dragon Egg'); check('landfall makes a Dragon Egg', !!egg); if (!egg) return; g.move(egg, 'graveyard'); H.settle();
+    const dr = g.bf.find(o => nm(o) === 'Dragon'); check('the Egg dying makes a 2/2 flying Dragon', !!dr && g.chars(dr).power === 2 && g.chars(dr).keywords.has('flying')); if (!dr) return;
+    g.bf.forEach(o => { o.tapped = false; }); const rec = dr.def.activated[0], c = rec && g.activatable(dr, rec); if (c) { g.activate(dr, rec, c); H.settle(); }
+    check('{R}: the Dragon gets +1/+0', !!c && g.chars(dr).power === 3, [dr.def.activated.length, g.chars(dr).power]); } });
+  check('no gap recorded', !H.skips().length, H.skips());
+});
+
+console.log('"For each opponent, destroy target noncreature permanent that player controls" (B9)');
+row('Sylvan Primordial', () => {
+  const H = T({ me: ['Sylvan Primordial', 'Forest x30'], op: ['Sol Ring', 'Hill Giant', 'Plains x8'], op2: ['Sol Ring', 'Hill Giant', 'Plains x8'] }); const g = H.G('me');
+  for (const s of ['op', 'op2']) { H.put(s + ':Sol Ring'); H.put(s + ':Hill Giant'); } const f0 = count(H, 'me', 'Forest');
+  H.cast('me:Sylvan Primordial', {}); H.settle();
+  check('each opponent loses a Sol Ring and keeps the Giant', count(H, 'op', 'Sol Ring') === 0 && count(H, 'op2', 'Sol Ring') === 0 && count(H, 'op', 'Hill Giant') === 1 && count(H, 'op2', 'Hill Giant') === 1, [H.bf('op'), H.bf('op2')]);
+  check('two Forests come for the two permanents destroyed', count(H, 'me', 'Forest') - f0 === 2 && !H.skips().length, [count(H, 'me', 'Forest') - f0, H.skips()]);
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

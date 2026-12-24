@@ -883,6 +883,11 @@ function classify(e, rd, w, at, def, a) {
     { const DEP = /\bexile target nonland permanent an opponent controls and all other nonland permanents that player controls with the same name as that permanent until (?:this creature|~) leaves the battlefield\b/;
       if (w === 'exile target nonland permanent an opponent controls' && DEP.test(at) && !f.all) { rd.until = 'leaves'; return set('permanent', { blinkWords: false, anaphor: null, targets: true, theirs: true, thatPlayer: false, xTargets: false, sameName: 'that_ctl', sameKind: 'nonland' }); }
       if (/^and all other nonland permanents that player controls with the same name as that permanent until (?:this creature|~) leaves the battlefield$/.test(w) && DEP.test(at)) return set('by', { by: 'exile' }); }
+    // house B5 (Legions to Ashes): "Exile target nonland permanent an opponent controls and all tokens that player controls with the
+    // same name as that permanent", filed as two effects: the first does it all (that player's tokens of its name); the tail is its
+    { const LTA = /\bexile target nonland permanent an opponent controls and all tokens that player controls with the same name as that permanent\b/;
+      if (w === 'exile target nonland permanent an opponent controls' && LTA.test(at) && !f.all) return set('permanent', { blinkWords: false, anaphor: null, targets: true, theirs: true, thatPlayer: false, xTargets: false, sameName: 'ctl', sameKind: 'token' });
+      if (/^and all tokens that player controls with the same name as that permanent$/.test(w) && LTA.test(at)) return set('by', { by: 'exile' }); }
     if (/^(?:you may )?exile target [^.]* and all other\b/.test(w)) { rd.unread = w; return set('unread'); } }
   // T323: "Exile enchanted creature and all Auras attached to it" (Flickerform): the host of this Aura and every Aura on it,
   // this one too (effects.js exile 'host_auras'); ctx.last = the host ("that card"), ctx.exiled = every card exiled this way
