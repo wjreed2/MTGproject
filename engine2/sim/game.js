@@ -4773,7 +4773,7 @@ class Game {
           const ev0 = P31F[tr.event] ? tr.event : 'state_trigger', R = P31F[ev0];
           const hear = ev0 === 'turn_ends' ? 'end_combat' : (ev0 === 'activates_ability' || ev0 === 'state_trigger') ? rdX.hear : (rdX.hearAs || ev0);   // (T326: hearAs, a head of this event's reader heard as another event: Dream Devourer's foretold)   // P31g: a state_trigger head's own event (a 603.8 state: hear null, Game#stateTriggers)
           if (rdX.unread) { if (event === ev0 && evt.controller !== 'opp') this.skip(src.def.frontName || src.def.name, ev0 + ' trigger not read: ' + rdX.unread); continue; }
-          if (event !== hear && !(ev0 === 'exiled' && rdX.phased && event === 'phased_out')) continue;   // (trip3 The War Doctor: its phasing batches too)
+          if ((Array.isArray(hear) ? !hear.includes(event) : event !== hear) && !(ev0 === 'exiled' && rdX.phased && event === 'phased_out')) continue;   // (trip3 The War Doctor: its phasing batches too)
           const own = evt.obj === src && evt.controller !== 'opp';
           if (!onBf && !(own && ((ev0 === 'exiled' && rdX.form === 'obj') || (ev0 === 'state_trigger' && rdX.left && evt.left) || (ev0 === 'activates_ability' && rdX.self) || (ev0 === 'counter_removed' && rdX.zone === 'exile'))) && !((ev0 === 'state_trigger' || ev0 === 'activates_ability') && rec.gy && src.zone === 'graveyard') && !(src.emblem && src.zone === 'command')) continue;   // (T321: an emblem's / a delayed trigger's: from the command zone, Jaya's Phoenix)
           if (ev0 === 'turn_ends') { if (!R.fought(rdX, evt, src, this)) continue; }

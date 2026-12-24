@@ -129,6 +129,16 @@ function readEvent(t, cond, def) {
   if (/^whenever you face a dilemma, /.test(t)) return { form: 'dilemma', hear: 'dilemma', condRead: true };
   // c5c34c (Psychic Battle): "Whenever a player chooses one or more targets, …": Game#becameTargets's 'targets_chosen' (any player's)
   if (/^whenever a player chooses one or more targets, /.test(t) && (!cond || /^(?:whenever )?a player chooses one or more targets$/.test(cond))) return { form: 'targets', hear: 'targets_chosen', condRead: true };
+  // b16 (Chira, All In): "Whenever you discard one or more cards at random, select one or more targets at random, choose one or more
+  // modes at random, flip one or more coins, or roll one or more dice, …": a list of chance events, each heard once per batch
+  // (a random discard: Game#discard's random flag; a coin, a roll). Random targets and modes have no event here, so they set off nothing.
+  if ((m = /^whenever you ((?:(?:discard one or more cards at random|select one or more targets at random|choose one or more modes at random|flip one or more coins|roll one or more dice)(?:, (?:or )?| or ))+)/.exec(t)) && (m[1].match(/one or more/g) || []).length > 1) {
+    const L = m[1], hear = [];
+    if (/discard one or more cards at random/.test(L)) hear.push('discard');
+    if (/flip one or more coins/.test(L)) hear.push('coin_flip');
+    if (/roll one or more dice/.test(L)) hear.push('die_roll');
+    if (hear.length) return { form: 'chance', hear, condRead: true };
+  }
   if (/^whenever you roll one or more dice, /.test(t)) return { form: 'dice', hear: 'die_roll', some: true, condRead: true };
   if (/^whenever you roll to visit your attractions, /.test(t)) return { form: 'dice', hear: 'die_roll', visit: true, condRead: true };   // trip3 ("Lifetime" Pass Holder: only a roll to visit, 701.52a; effects.js evt.visit)
   if ((m = /^whenever you roll your (second|third|fourth|fifth) die each turn,? /.exec(t + ' '))) return { form: 'dice', hear: 'die_roll', nth: { second: 2, third: 3, fourth: 4, fifth: 5 }[m[1]], condRead: true };   // T326 (Resolute Veggiesaur: effects.js rollDiceN evt.nth)
@@ -211,6 +221,12 @@ function fits(g, rd, evt, src) {
     const b = evt.batch; if (!b) return true;                                                // one or more dice: once per roll (706.2)
     b.heard = b.heard || []; if (b.heard.some(([s, r]) => s === src && r === rd)) return false; b.heard.push([src, rd]); return true;
   }
+  if (rd.form === 'chance') {
+    if (!evt || evt.controller === 'opp') return false;
+    if (evt.obj && evt.random === false) return false;   // a discard that was not at random
+    const b = evt.dBatch || evt.batch; if (!b) return true;
+    b.heard = b.heard || []; if (b.heard.some(([s, r]) => s === src && r === rd)) return false; b.heard.push([src, rd]); return true;
+  }
   if (rd.form === 'lost_control') return evt.obj === src;   // T326 (Coffin Queen)
   if (rd.form === 'case_solved') return evt.controller !== 'opp';   // T326 (Case File Auditor): a Case of mine
   if (rd.form === 'discovered') return evt.controller !== 'opp';   // c5c34c (Curator of Sun's Creation)
@@ -231,6 +247,7 @@ function synth(g, src, rec) {
   if (rd.form === 'monarch') { const o = g.opps && g.opps.find(p => p.game && !p.game.eliminated); return rd.who === 'opp' ? (o ? { h: g, ev: 'becomes_monarch', payload: { controller: 'opp', opp: o } } : null) : { h: g, ev: 'becomes_monarch', payload: { controller: 'you' } }; }
   if (rd.form === 'ring') { const c = g.bf.find(o => o !== src && g.isCreature(o)) || (g.isCreature(src) && !rd.other ? src : null); return rd.bearer && !c ? null : { h: g, ev: 'ring_tempts', payload: { obj: c || undefined, controller: 'you' } }; }
   if (rd.form === 'dice') return { h: g, ev: 'die_roll', payload: { amount: 6, sides: 6, controller: 'you', batch: { rolls: [6], sum: 6, sides: 6 } } };
+  if (rd.form === 'chance') return { h: g, ev: 'die_roll', payload: { amount: 3, sides: 6, controller: 'you', batch: { rolls: [3], sum: 3, sides: 6 } } };
   if (rd.form === 'coin') return { h: g, ev: 'coin_flip', payload: { won: !rd.lost, controller: 'you' } };
   if (rd.form === 'dungeon') return { h: g, ev: 'dungeon_completed', payload: { controller: 'you' } };
   if (rd.form === 'targets') return { h: g, ev: 'targets_chosen', payload: { controller: 'you', chooser: g, itemCtx: {} } };

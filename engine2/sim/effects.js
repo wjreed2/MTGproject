@@ -26244,6 +26244,11 @@ function estimate(g, list, ctx) {
       case 'search_library': case 'reanimate': case 'return_from_gy': {
         // online decks 24 Dec (Brago blinking Archaeomancer with no instant or sorcery card in its graveyard): a targeted return
         // from a graveyard is worth nothing with no card there it could take
+        // online b17 (Getaway Glamer's "Exile target nontoken creature. Return it … at the beginning of the next end step." chosen beside
+        // its destroy mode, on the same creature): the return of a card an earlier step of this list exiled is the end of a blink, not a
+        // reanimation; the creature comes back to whoever had it (worth something only when it is surely one of ours)
+        if (e.op === 'reanimate' && e.zone_from === 'exile' && !e.target) { const ex = (list || []).slice(0, (list || []).indexOf(e)).find(x => x && x.op === 'exile' && x.target && x.target.n_targets);
+          if (ex) { const xf = ex.target.object || {}; v += ex.target.who === 'you' || xf.controller === 'you' ? 3 : 0.5; break; } }
         const f = e.op !== 'search_library' && e.target && e.target.n_targets && (e.zone_from || 'graveyard') === 'graveyard' ? e.target.object : null;
         if (f && g.you && g.you.graveyard) {
           const mine = e.target.who === 'you' || f.controller === 'you', pool = mine || !g.table ? g.you.graveyard : g.table.games.filter(h => !h.eliminated).flatMap(h => h.you.graveyard);

@@ -1071,5 +1071,18 @@ row('Kaust, Eyes of the Glade', () => {
   check("the card lock can make a damage event by a creature turned face up this turn (a stand-in), no gap", !!b && H.skips().length === 0, [!!b, H.skips()]);
 });
 
+row('Chira, All In', () => {
+  const H = pod({ me: ['Chira, All In', 'Lightning Bolt x3', 'Mountain x8'] }); const g = H.G('me'); const c = H.put('me:Chira, All In'); H.settle();
+  const ctr = () => (c.counters || {})['+1/+1'] || 0, tr = () => g.bf.filter(x => x.isToken && /treasure/i.test(nm(x))).length;
+  const hand = [H.put('me:Lightning Bolt', 'hand'), H.put('me:Lightning Bolt', 'hand')];
+  g.discard(hand[0]); H.settle(); const a = [ctr(), tr()];
+  g.discard(hand[1], { random: true }); H.settle(); const b = [ctr(), tr()];
+  g.emit('die_roll', { amount: 4, sides: 6, controller: 'you', batch: { rolls: [4, 2] } }); H.settle(); const d = [ctr(), tr()];
+  check('a chosen discard: nothing; a random discard: a counter and a Treasure; a roll: another; no gap', a.join() === '0,0' && b.join() === '1,1' && d.join() === '2,2' && H.skips().filter(s => /Chira/.test(s)).length === 0, [a, b, d, H.skips()]);
+});
+row('Getaway Glamer', () => {
+  let w, b; const { log, H } = turn(['Getaway Glamer', 'Plains x10'], ['Craw Wurm', 'Grizzly Bears', 'Forest x8'], (H, g) => { w = H.put('op:Craw Wurm'); b = H.put('op:Grizzly Bears'); lands(H, 6, 'Plains'); H.put('me:Getaway Glamer', 'hand'); });
+  check('only the destroy mode, on the biggest creature (no blink of it first); no gap', log.some(l => /choosing mode 2 of 2/.test(l)) && w.zone === 'graveyard' && b.zone === 'battlefield' && H.skips().length === 0, [log.filter(l => /Glamer|choosing|exile|destroy/.test(l)), w.zone, H.skips()]);
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
