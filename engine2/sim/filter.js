@@ -3971,7 +3971,7 @@ function evalRd(g, rd, ctx, src) {
       const o = ctx && (ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor)) || (src && src.sacrificedFor) || null;
       if (!o || !o.def) return undefined;
       if (rd.suspected) { const lk = o.lki && o.lki.moves === o.moves ? o.lki : null; return o.zone === 'battlefield' ? !!o.suspected : lk ? !!lk.suspected : !!o.suspected; }   // c5 (Agency Coroner)
-      if (rd.modified) { const lk = o.lki && o.lki.moves === o.moves ? o.lki : null; if (!lk) return undefined; return Object.values(lk.counters || {}).some(v => v > 0) || !!lk.equipped || !!lk.ownAura; }   // T326 (Lethal Throwdown, 700.9)
+      if (rd.modified) { const lk = o.lki && (o.lki.moves === o.moves || o.zone !== 'battlefield') ? o.lki : null; if (!lk) return undefined;   /* (twin a9: a sacrificed commander then put into the command zone: its last snapshot on the battlefield) */ return Object.values(lk.counters || {}).some(v => v > 0) || !!lk.equipped || !!lk.ownAura; }   // T326 (Lethal Throwdown, 700.9)
       return require('./read/discard').fits(o, rd.kind);
     }
     case 'not_sac_sub': { const o = ctx && ctx.sacrificed; return !(o && o.def && ((o.def.subLc || []).includes(rd.word) || o.def.types.has(rd.word))); }   // c5c34c (Gargantuan Gorilla)

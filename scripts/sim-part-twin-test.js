@@ -351,5 +351,20 @@ row('estimate: a sacrifice step with no target object, then "if you do" (a9 cras
   check('no crash', typeof v === 'number', v);
 });
 
+row('Lethal Throwdown: "If the modified creature was sacrificed, draw a card" (a9: a commander sacrificed)', () => {
+  const got = [];
+  for (const mod of [false, true]) {
+    const H = table(['Lethal Throwdown', 'Savannah Lions', 'Swamp x30'], ['Hill Giant', 'Plains x30']); const g = H.G('me');
+    const l = H.put('me:Savannah Lions'); if (mod) l.counters = { '+1/+1': 1 }; const h = H.put('op:Hill Giant'); H.settle(); H.t.active = g; g.phase = 'main1';
+    g.you.hand.slice().forEach(x => g.move(x, 'library')); H.put('me:Lethal Throwdown', 'hand'); H.aim(g, h); H.cast('me:Lethal Throwdown', { pool: ['B'] }); H.settle();
+    got.push(h.zone, g.you.hand.length, H.skips().length);
+  }
+  check('unmodified: no card; with a counter: a card', got.join() === 'graveyard,0,0,graveyard,1,0', got);
+  const H = table(['Lethal Throwdown', 'Swamp x30'], ['Hill Giant', 'Plains x30']); const g = H.G('me');
+  const cmd = g.you.command[0]; g.move(cmd, 'battlefield'); cmd.counters = { '+1/+1': 1 }; const h = H.put('op:Hill Giant'); H.settle(); H.t.active = g; g.phase = 'main1';
+  g.you.hand.slice().forEach(x => g.move(x, 'library')); H.put('me:Lethal Throwdown', 'hand'); H.aim(g, h); H.cast('me:Lethal Throwdown', { pool: ['B'] }); H.settle();
+  check('a modified commander sacrificed, then to the command zone: a card; no gap', cmd.zone === 'command' && g.you.hand.length === 1 && !H.skips().length, [cmd.zone, g.you.hand.length, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
