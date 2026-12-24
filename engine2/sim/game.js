@@ -7347,6 +7347,7 @@ class Game {
     const revealsHand = d => { if (!Object.prototype.hasOwnProperty.call(d, '_rvh')) Object.defineProperty(d, '_rvh', { value: (d.manaAbilities || []).some(r => r && r.a && !!(RM.ability(r.a) || {}).revealHand), enumerable: false, configurable: true }); return d._rvh; };
     LAY.fresh(this);
     const c = this._refresh();
+    const sacUse = new Map();   // (mix19: two Gilded Geese planned on the one Food: a sacrifice-fodder kind feeds no more sources than it has fodder)
     const mb = this.manaBonuses();
     // An ability that reads another player's lands (Exotic Orchard: rd.whose 'opp') is read again when any seat's board changes.
     // T342: an ability that doubles the pool (read/add_mana.js 'double_pool') is rebuilt when the pool changes
@@ -7496,6 +7497,7 @@ class Game {
           const sacF = Object.assign({}, sac, { controller: null });   // (house playtest A19: `sac` is cleared below; read through it, the list was every permanent and the Goose sacrificed a Treasure)
           const fod = () => this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && F.matches(this, sacF, o, obj) && (this.isHuman || (o !== obj && !o.isCommander)));
           if (!fod().length) continue;
+          { const sk = JSON.stringify(sacF); const used = sacUse.get(sk) || 0; if (used >= fod().length) continue; sacUse.set(sk, used + 1); }
           const kind = String(sac.text || [].concat(sac.sub || [], sac.types || []).join(' ')).replace(/^an? /i, '');
           // T263: "Add an amount of {B} equal to the sacrificed artifact's mana value" (Priest of Yawgmoth): one option per mana value
           // among the permanents it may sacrifice, each sacrificing its own (ctx.sacrificed)

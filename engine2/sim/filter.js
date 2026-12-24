@@ -915,6 +915,9 @@ function interpretText(text) {
   eat(/\bwith that spell'?s mana value\b/g, (g, o, src) => { const T = g.table || g, rc = T.runCtx; const sp = rc && rc.evt && rc.evt.obj; return !!(sp && sp.def) && (o.def.mv || 0) === mvNow(sp); });
   // t326 (Bane, Lord of Darkness): "a creature card with equal or lesser toughness": than the creature whose death set it off (its
   // last known toughness, Game#move obj.lastToughness); a card's printed toughness
+  // b54 (Angelic Harold: "… with three or more words in its name"): its name's words (a name's hyphenated or comma'd parts as written)
+  { const wm = /\bwith (\w+) or more words in (?:its|their) names?\b/.exec(rest), wn = wm ? num(wm[1]) : null;
+    if (wn != null) eat(/\bwith \w+ or more words in (?:its|their) names?\b/g, (g, o) => String((o.def && o.def.name) || '').split(' // ')[0].trim().split(/\s+/).filter(Boolean).length >= wn); }
   // b53 (Storm, Windrider: "Whenever you cast a spell that targets one or more creatures, those creatures gain flying"): the cast
   // spell's targets, as announced (evt.targets)
   eat(/^those creatures targeted by the spell$/g, (g, o) => { const T = g.table || g, rc = T.runCtx, ev = rc && rc.evt; return !!(ev && ev.obj && (ev.targets || []).includes(o)); });

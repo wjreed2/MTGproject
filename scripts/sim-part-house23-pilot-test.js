@@ -1653,5 +1653,27 @@ row('Storm, Windrider: "Whenever you cast a spell that targets one or more creat
   H.cast('me:Giant Growth', { pool: ['G'], aim: c }); H.settle();
   check('our Hill Giant flies, theirs does not', g.chars(c).keywords.has('flying') && !H.G('op').chars(oc).keywords.has('flying') && !H.skips().length, [[...g.chars(c).keywords], H.skips()]);
 });
+row('Two Gilded Geese and one Food make one mana, not two: a Hill Giant was cast for three (online mix19)', () => {
+  for (const nFood of [1, 2]) {
+    const H = mk({ me: ['Gilded Goose x2', 'Hill Giant', 'Forest x8'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    H.put('me:Gilded Goose'); H.put('me:Gilded Goose'); H.settle(); g.phase = 'main1';
+    for (const f of g.bf.filter(o => nm(o) === 'Food').slice(nFood)) g.sacrifice(f); H.settle();
+    g.move(g.you.library.find(o => nm(o) === 'Hill Giant'), 'hand'); H.put('me:Forest'); H.put('me:Forest');
+    const info = g.castable(g.you.hand.find(o => nm(o) === 'Hill Giant'), 'hand');
+    check(nFood + ' Food: Hill Giant ' + (nFood === 2 ? 'castable' : 'not castable'), !!info === (nFood === 2) && !H.skips().length, [!!info, H.skips()]);
+  }
+});
+row('Angelic Harold: "Each creature you control with three or more words in its name gets +1/+1" (online b54)', () => {
+  const H = mk({ me: ['Angelic Harold', 'Kenrith, the Returned King', 'Hill Giant', 'Plains x8'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  H.put('me:Angelic Harold'); const k = H.put('me:Kenrith, the Returned King'); const hg = H.put('me:Hill Giant'); H.settle();
+  check('Kenrith, the Returned King 6/6 (base 5/5), Hill Giant 3/3', g.chars(k).power === 6 && g.chars(hg).power === 3 && !H.skips().some(s => /words in its name/.test(s)), [g.chars(k).power, g.chars(hg).power, H.skips()]);
+});
+row('Guardian of Faith in its own main phase phases out none of our creatures (online mix19: five phased out for nothing)', () => {
+  const H = mk({ me: ['Guardian of Faith', 'Hill Giant', 'Grizzly Bears', 'Plains x10'], op: ['Hill Giant'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const a = H.put('me:Hill Giant'); H.put('op:Hill Giant'); H.settle(); g.phase = 'main1';
+  g.move(g.you.library.find(o => nm(o) === 'Guardian of Faith'), 'hand');
+  H.cast('me:Guardian of Faith', { pool: ['W', 'W', 'C'] }); H.settle();
+  check('Hill Giant still on the battlefield', a.zone === 'battlefield' && !a.phasedOut && !H.skips().length, [a.zone, a.phasedOut, H.skips()]);
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

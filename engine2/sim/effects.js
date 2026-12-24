@@ -5540,7 +5540,7 @@ const OPS = {
       const own = g.bf.filter(o => onBf(o) && ok(o)), foe = g.foreignBf().filter(o => onBf(o) && ok(o) && legalTarget(g, o, ctx));
       const picks = chosen(g, e, ctx, () => {
         if (!n) return [];
-        if (ctl === 'you') return g.wantTarget && own.includes(g.wantTarget) ? [g.wantTarget] : g.pilot.chooseCreatures(g, own, n, rd.upTo ? 'permanent_optional' : 'protect', ctx);
+        if (ctl === 'you') return g.wantTarget && own.includes(g.wantTarget) ? [g.wantTarget] : g.pilot.chooseCreatures(g, own, n, rd.upTo || rd.n === 'any' ? 'permanent_optional' : 'protect', ctx, rd.later ? undefined : 'phase_out');   // (rd.later: Vronos's end-step phasing is the protection itself; mix19 Guardian of Faith: "any number of other target creatures you control" in its own main phase, five phased out for nothing: pilot.js keeps them unless something threatens)
         // the AI aims at another player's permanent (or its own, when it cast this to save one: g.wantTarget); every legal one may be chosen (the person)
         const cands = foe.concat(g.wantTarget && own.includes(g.wantTarget) ? [g.wantTarget] : []);
         return g.pilot.chooseEnemyTargets(g, cands, n, 'phase_out', () => own.concat(foe), false, !!rd.upTo);
