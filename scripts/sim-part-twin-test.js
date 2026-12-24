@@ -320,5 +320,19 @@ row('Nearby Planet: "Rangeling (This card is every land type …)" (a7)', () => 
   check('every basic land type: one mana of any colour; no gap', n.zone === 'battlefield' && /W/.test(u) && /U/.test(u) && /B/.test(u) && /R/.test(u) && /G/.test(u) && !H.skips().length, [n.zone, u, H.skips()]);
 });
 
+row('Rupture: "Sacrifice a creature. … damage equal to that creature\'s power to each creature without flying and each player." (a8)', () => {
+  const H = table(['Rupture', 'Hill Giant', 'Mountain x30'], ['Savannah Lions', 'Serra Angel', 'Plains x30']); const g = H.G('me');
+  H.put('me:Hill Giant'); const l = H.put('op:Savannah Lions'), a = H.put('op:Serra Angel'); H.settle(); H.put('me:Rupture', 'hand'); H.cast('me:Rupture'); H.settle();
+  check('3 (the Giant\'s power) to the Lions and to each player; the Angel flies; no gap', l.zone === 'graveyard' && a.zone === 'battlefield' && g.you.life === 37 && H.G('op').you.life === 37 && H.G('op2').you.life === 37 && !H.skips().length, [l.zone, a.zone, g.you.life, H.G('op').you.life, H.G('op2').you.life, H.skips()]);
+});
+
+row('Anax and Cymede & Kynaios and Tiro: "… then each opponent who didn\'t draws a card" (a8)', () => {
+  const H = table(['Anax and Cymede & Kynaios and Tiro', 'Giant Growth', 'Forest x30'], ['Plains x30'], ['Plains x30']); const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  const a = H.put('me:Anax and Cymede & Kynaios and Tiro'); H.settle(); H.t.active = g; g.phase = 'main1';
+  o.you.hand.slice().forEach(x => o.move(x, 'library')); o2.you.hand.slice().forEach(x => o2.move(x, 'library')); g.you.hand.slice().forEach(x => g.move(x, 'library')); H.put('op:Plains', 'hand');
+  H.put('me:Giant Growth', 'hand'); H.aim(g, a); H.cast('me:Giant Growth', { pool: ['G'] }); H.settle();
+  check('op put its land down and drew nothing; op2 (no land) drew; no gap', o.you.hand.length === 0 && o2.you.hand.length === 1 && !H.skips().length, [g.you.hand.length, o.you.hand.length, o2.you.hand.length, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
