@@ -26304,7 +26304,7 @@ function drawPunish(g, n) {
 
 const REMOVAL_EST = new Set(['destroy', 'exile', 'bounce', 'tuck']);
 function estimate(g, list, ctx) {
-  let v = 0; let dmgNone = false, exNone = false;
+  let v = 0; let dmgNone = false, exNone = false, sacNone = false, noOwnTgt = false;
   // house C17 (Daretti, Scrap Savant's "−2: Sacrifice an artifact. If you do, return target artifact card …" with no artifact):
   // a first step that sacrifices a permanent of ours we do not have, with the rest hanging on "if you do", does nothing
   { const a0 = (list || [])[0], a1 = (list || [])[1], f0 = a0 && a0.target && a0.target.object;
@@ -26334,6 +26334,18 @@ function estimate(g, list, ctx) {
     // while an opponent has more life than that
     if (e.op === 'lose_life' && e.rd && e.rd.form === 'exchange_stat' && e.rd.who === 'aim') { const o = ctx && ctx.src; const st = o && o.zone === 'battlefield' && g.isCreature(o) ? (e.rd.stat === 'power' ? g.chars(o).power : g.chars(o).toughness) : null; v += st != null && g.livingOpps && g.livingOpps().some(p => p.life > st) ? 3 : -5; continue; }
     if (e.op === 'gain_life' && e.rd && e.rd.form === 'exchange_stat' && e.rd.who === 'you') { const o = ctx && ctx.src; v += o && o.zone === 'battlefield' && g.isCreature(o) && (e.rd.stat === 'power' ? g.chars(o).power : g.chars(o).toughness) > g.you.life ? 3 : -5; continue; }   // (T326: Evra's power)
+    // house21 (Vines of Vastwood cast on turn three with no creature of ours: "target creature … If this spell was kicked, it gets +4/+4"):
+    // a pump, keyword or protection for one target creature that is not an opponent's is worth nothing while we control no creature
+    if ((e.op === 'pump' || e.op === 'restriction' || e.op === 'grant_keyword') && e.target && e.target.n_targets === 1 && e.target.object && !e.target.object.all && e.target.object.controller !== 'opp'
+      && (e.target.object.types || []).length === 1 && e.target.object.types[0] === 'creature' && g.bf && !g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o) && (o.home || g) === g)) { noOwnTgt = true; continue; }
+    if (noOwnTgt && e.op === 'branch') continue;   // (its kicker rider on the same creature)
+    // mix24 (Pitiless Carnage: "Sacrifice any number of permanents you control, then draw that many cards", cast with nothing the AI
+    // gives up): the AI's own choice (pilot chooseSacAny) of none is worth nothing, and "that many" after it counts none
+    if (e.op === 'sacrifice_forced' && e.rd && e.rd.any && e.rd.who === 'you' && e.rd.f && g.bf && g.pilot && g.pilot.chooseSacAny) {
+      let ps = [1]; try { const cs = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && F.matches(g, e.rd.f, o, ctx && ctx.src)); ps = g.pilot.chooseSacAny(g, cs, ctx && ctx.src) || []; } catch (_) { ps = [1]; }
+      if (!ps.length) { sacNone = true; continue; }
+    }
+    if (sacNone && e.n && e.n.kind === 'variable' && (() => { try { return require('./read/amount').read(e.n).what === 'carry'; } catch (_) { return false; } })()) continue;
     // mix23 (Crypt Incursion: "Exile all creature cards from target player's graveyard. You gain 3 life for each card exiled this way",
     // cast on turn three with every graveyard empty): exiling all of a kind from graveyards none of which holds one does nothing
     if (e.op === 'exile' && e.target && e.target.object && e.target.object.all && e.target.object.zone === 'graveyard' && (e.target.object.types || []).length) {

@@ -201,7 +201,11 @@ function makePilot(options) {
 
   // What a card does for a goldfish, computed once per card.
   function profile(g, def) {
-    if (def._prof) return def._prof;
+    // (mix22-24 / house21: a spell's value reads the board now (estimate: no creature to aim at, nothing in the graveyards, nothing the
+    // AI would sacrifice): it is worked out again when the turn or what is on the battlefields and in the graveyards changes)
+    const gs = g.table ? g.table.games : [g], key = (g.table ? g.table.turnId() : g.turnKey) + ':' + gs.reduce((n, h) => n + h.bf.length * 1000 + h.you.graveyard.length, 0);
+    if (def._prof && (def.isPermanent || def._profKey === key)) return def._prof;
+    if (!def.isPermanent) { try { Object.defineProperty(def, '_profKey', { value: key, writable: true, configurable: true }); } catch (_) { /* frozen */ } }
     const p = { ramp: false, value: 0, sweeper: false, engine: false };
     if (def.isLand) return (def._prof = p);
     p.ramp = RAMP_ROLES.some(r => def.roles.has(r)) || def.axes.has('mana.ramp_land') || (def.isPermanent && (def.manaAbilities.length > 0 || (def.manaBonus || []).some(sp => !sp.freeze) || def.manaMult > 1));

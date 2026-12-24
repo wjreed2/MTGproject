@@ -1998,5 +1998,20 @@ row("Sokenzan Spellblade: blocked by a Hill Giant, bushido 1 makes it a 3/4: the
   check('Giant dead, Spellblade alive', hg.zone === 'graveyard' && sb.zone === 'battlefield', [hg.zone, sb.zone, H.log(/./, 5)]);
   check('no gaps', H.skips().length === 0, H.skips());
 });
+row("Pitiless Carnage: \"sacrifice any number of permanents you control, then draw that many\" is not cast with nothing the AI would give up (online mix24)", () => {
+  const a = turn(['Pitiless Carnage', 'Serra Angel', 'Swamp x8'], ['Plains x8'], (H, g) => { lands(H, 4, 'Swamp'); const c = g.you.library.find(o => o.def.name === 'Pitiless Carnage'); g.move(c, 'hand'); H.put('me:Serra Angel'); });
+  check('not cast', !did(a.log, /cast Pitiless Carnage/), a.log.filter(s => /Pitiless/.test(s)));
+});
+row("A spell's value follows the board in one game: Shellshock held with no opposing creature, cast the turn one arrives (the pilot's profile is not frozen at first sight) (house21)", () => {
+  const H = mk({ me: ['Shellshock', 'Mountain x8'], op: ['Plains x8', 'Serra Angel'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  lands(H, 5, 'Mountain'); const c = g.you.library.find(o => o.def.name === 'Shellshock'); g.move(c, 'hand');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+  check('held at first', c.zone === 'hand', H.log(/Shellshock/, 3));
+  H.put('op:Serra Angel'); H.settle();
+  H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+  check('cast once the Angel is there', c.zone !== 'hand' && H.log(/damage to op's Serra Angel/, 5).length > 0, H.log(/Shellshock|Serra/, 5));
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
