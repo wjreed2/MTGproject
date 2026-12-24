@@ -180,6 +180,7 @@ function interpretText(text) {
     // "that dealt damage to you this turn" (Spear of Heliod, Retaliate, Giltspire Avenger): any damage, to the source's
     // controller, this turn (Game#noteDealt keeps o.dmgTo; combat damage too, 120.1)
     eat(/\btapped this turn to pay for (?:its|this creature's) abilities\b/g, (g, o, src) => !!(src && src.tapPaid && src.tapPaid.key === turnOf(src.home || g) && src.tapPaid.objs.includes(o)));   // trip3 (Vodalian War Machine: Game#activate obj.tapPaid)
+    eat(/;?\s*only creatures with prepare spells can become prepared\b/g, null);   // twin a5 (Hexhaven Dueling Arena): the reminder (722.3a), effects.js checks it
     eat(/\bthat dealt combat damage to a player this turn\b/g, (g, o) => o.cmbPlKey != null && o.cmbPlKey === (o.home || g).dmgKey());   // twin a5 (Indulge // Excess: Game#dealDamage cmbPlKey)
     eat(/\b(?:that |which )?dealt damage to you this turn\b/g, (g, o, src) => { const me = src && (src.home || g); return !!(me && o.dmgTo && o.dmgTo.key === turnOf(g) && o.dmgTo.to.has(me)); });
     // P13c: "Curses attached to you" (Witchbane Orb): an Aura enchanting the source's controller (Game obj.enchantsPlayer, 303.4)

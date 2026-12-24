@@ -1844,6 +1844,12 @@ function finishDef(def) {
   // P51: changeling (702.73a) and devoid (702.114a) from read/keyword.js (rdKw); "is every creature type" is a static of its own
   if ((def.keywords.has('changeling') && require('./read/keyword').kw1(def, 'changeling')) || selfEveryType(def)) { def.subLc = everyType(def.subLc); def.changeling = true; }
   if (def.keywords.has('devoid') && require('./read/keyword').kw1(def, 'devoid')) def.colors = [];
+  // twin a7 (Nearby Planet: "Rangeling (This card is every land type, …)"): a land with every land type (a characteristic, in every zone),
+  // so the basic types' mana abilities (305.6, layers.js intrinsicMana); the data's static change_type is these words
+  if (def.types.has('land') && /^rangeling\b/im.test(String(def.text || ''))) {
+    const LT = ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest', 'Desert', 'Gate', 'Lair', 'Locus', 'Cave', 'Sphere', 'Town', 'Urza\'s', 'Mine', 'Power-Plant', 'Tower'];
+    def.subtypes = [...new Set([...(def.subtypes || []), ...LT])]; def.subLc = [...new Set([...(def.subLc || []), ...LT.map(x => x.toLowerCase())])];
+    def.rangeling = true; }
   enterChoiceStatic(def);                       // e2 (Umori): before the abilities are sorted by kind
   castOrCycle(def);                             // e2 (Drownyard Lurker): "When you cast or cycle ~" is two triggers
   phasesInTrigger(def);                         // e2 (King of the Oathbreakers): a phase-in trigger filed as an enters trigger

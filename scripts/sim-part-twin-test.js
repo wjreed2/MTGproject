@@ -10,6 +10,7 @@ const cards = require(path.join(__dirname, 'fixtures/parts/twin-cards.json')).ca
 
 let passed = 0, failed = 0;
 const F = require('../engine2/sim/filter');
+const ER = require('../engine2/sim/effects');
 const check = (label, ok, detail) => { if (ok) passed++; else { failed++; console.log(`  ✗ ${label}${detail !== undefined ? ' — ' + JSON.stringify(detail) : ''}`); } };
 const row = (label, f) => { try { f(); } catch (e) { check(label + ': ran', false, e.stack.split('\n').slice(0, 3).join(' ')); } };
 const table = (me, op, op2) => mk({ me, op: op || ['Plains x8'], op2: op2 || ['Plains x8'] }, { ai: true, cards });
@@ -252,6 +253,71 @@ row('Grisly Sigil: "Choose target creature or planeswalker. If it was dealt nonc
   H.put('op:Savannah Lions'); const h = H.put('op:Hill Giant'); o.damageCreature(h, 1, null, {});
   H.put('me:Grisly Sigil', 'hand'); H.cast('me:Grisly Sigil'); H.settle();
   check('a creature dealt noncombat damage this turn: 3 damage, 3 life', h.zone === 'graveyard' && H.G('me').you.life === 43 && !H.skips().length, [h.zone, H.G('me').you.life, H.skips()]);
+});
+
+row('Violent Echoes: "If excess damage was dealt to that permanent this way, empower Jace X"', () => {
+  const H = table(['Violent Echoes', 'Mountain x20'], ['Savannah Lions', 'Plains x8']);
+  const l = H.put('op:Savannah Lions'); H.put('me:Violent Echoes', 'hand'); H.cast('me:Violent Echoes', { aim: l }); H.settle();
+  const j = H.G('me').bf.find(o => o.def.name === 'Jace');
+  check('6 damage to a 2/1: a Jace token with 5 loyalty; no gap', l.zone === 'graveyard' && !!j && j.counters.loyalty === 5 && !H.skips().length, [l.zone, j && j.counters, H.skips()]);
+});
+
+row('AI no-ops (a6): Protection Magic with no creature; Tip the Scales with nothing to sacrifice', () => {
+  let r = turn(['Protection Magic', 'Plains x20'], null, (H, g) => { puts(H, 'me', 'Plains', 3); H.put('me:Protection Magic', 'hand'); });
+  check('Protection Magic: no creature, not cast', !did(r.log, /cast Protection Magic/), r.log);
+  r = turn(['Protection Magic', 'Savannah Lions', 'Plains x20'], null, (H, g) => { puts(H, 'me', 'Plains', 3); H.put('me:Savannah Lions'); H.put('me:Protection Magic', 'hand'); });
+  check('Protection Magic: a creature of ours, cast', did(r.log, /cast Protection Magic/), r.log);
+  r = turn(['Tip the Scales', 'Swamp x20'], ['Hill Giant', 'Plains x8'], (H, g) => { puts(H, 'me', 'Swamp', 3); H.put('op:Hill Giant'); H.put('me:Tip the Scales', 'hand'); });
+  check('Tip the Scales: no creature to sacrifice, not cast', !did(r.log, /cast Tip the Scales/), r.log);
+});
+
+row('Everquill Phoenix mutated over Neriv: "Whenever Neriv attacks" still triggers (a6)', () => {
+  const H = table(['Neriv, Crackling Vanguard', 'Everquill Phoenix', 'Mountain x20']); const g = H.G('me');
+  const n = H.put('me:Neriv, Crackling Vanguard'); H.settle(); n.sick = false; const p = H.put('me:Everquill Phoenix', 'hand');
+  g.pilot.chooseMutateOnTop = () => true; p.mutateOnto = n; g.mutate(p); H.settle();
+  H.turn('me', { attack: [['me:Everquill Phoenix', 'op']] });
+  check('the attack trigger exiles two cards (Goblin and Feather tokens); no gap', H.log(/exile \w+, \w+$/).length === 1 && !H.skips().length, [H.log(/exile|Neriv/), H.skips()]);
+});
+
+console.log('"prepared spell", "each creature you control becomes prepared", "that attacked this turn becomes prepared", "it becomes unprepared" (a5)');
+row('Codie, Ravenous Codex', () => {
+  const H = mk({ me: ['Codie, Ravenous Codex', 'Joined Researchers', 'Plains x30'], op: ['Plains x30'], op2: ['Plains x30'] }, { ai: true, cards }); const g = H.G('me');
+  const c = H.put('me:Codie, Ravenous Codex'); const j = H.put('me:Joined Researchers'); H.settle(); c.sick = false;
+  H.activate('me:Codie, Ravenous Codex', 0, { pool: ['W', 'U', 'B', 'R', 'G'] }); H.settle();
+  check('"{W}{U}{B}{R}{G}, {T}: Each creature you control becomes prepared"', j.prepared === true && !H.skips().length, [j.prepared, H.skips()]);
+  const h0 = g.you.hand.length; H.t.active = g; g.phase = 'main1'; g.you.pool.push('W', 'W', 'W', 'C'); g.castPrepared(j); H.settle();
+  check('the prepared spell is copied: Secret Rendezvous twice', g.you.hand.length - h0 === 6 && H.log(/copy Joined Researchers/).length === 1, [g.you.hand.length - h0, H.log(/copy|draws/)]);
+});
+row('Hexhaven Dueling Arena', () => {
+  const H = mk({ me: ['Hexhaven Dueling Arena', 'Joined Researchers', 'Plains x30'], op: ['Plains x30'], op2: ['Plains x30'] }, { ai: true, cards }); const g = H.G('me');
+  const j = H.put('me:Joined Researchers'); const a = H.put('me:Hexhaven Dueling Arena'); H.settle(); H.t.active = g; g.phase = 'main1';
+  H.activate('me:Hexhaven Dueling Arena', 1, { pool: ['C', 'C', 'C', 'C'] }); H.settle();
+  check('"{4}, {T}: Target creature becomes prepared"; no gap', j.prepared === true && !H.skips().length, [j.prepared, H.skips()]);
+  const H2 = mk({ me: ['Hexhaven Dueling Arena', 'Joined Researchers', 'Plains x30'], op: ['Plains x30'], op2: ['Plains x30'] }, { ai: true, cards }); const g2 = H2.G('me');
+  const j2 = H2.put('me:Joined Researchers'); H2.put('me:Hexhaven Dueling Arena'); H2.settle();
+  check('"target creature that attacked this turn": none attacked, the AI does not use it', ER.estimate(g2, g2.bf.find(o => o.def.name === 'Hexhaven Dueling Arena').def.activated[0].a.effects, {}) < 0, null);
+});
+row('Infinite Coursework', () => {
+  const H = mk({ me: ['Infinite Coursework', 'Joined Researchers', 'Plains x30'], op: ['Plains x30'], op2: ['Plains x30'] }, { ai: true, cards }); const g = H.G('me');
+  const j = H.put('me:Joined Researchers'); H.settle(); j.prepared = true;
+  H.put('me:Infinite Coursework', 'hand'); H.aim(g, 'me:Joined Researchers'); H.cast('me:Infinite Coursework'); H.settle();
+  check('"tap enchanted creature. It becomes unprepared."; no gap', j.tapped && j.prepared === false && !H.skips().length, [j.tapped, j.prepared, H.skips()]);
+});
+
+row('AI (a7): Final Fortune only with lethal on board; Toxic Deluge not for X=0', () => {
+  let r = turn(['Final Fortune', 'Mountain x20'], null, (H, g) => { puts(H, 'me', 'Mountain', 3); H.put('me:Final Fortune', 'hand'); });
+  check('Final Fortune with no creature: not cast (it would lose the game)', !did(r.log, /cast Final Fortune/), r.log);
+  r = turn(['Toxic Deluge', 'Swamp x20'], null, (H, g) => { puts(H, 'me', 'Swamp', 3); H.put('me:Toxic Deluge', 'hand'); });
+  check('Toxic Deluge with no opposing creature: not cast', !did(r.log, /cast Toxic Deluge/), r.log);
+  r = turn(['Toxic Deluge', 'Swamp x20'], ['Hill Giant x2', 'Savannah Lions', 'Plains x8'], (H, g) => { puts(H, 'me', 'Swamp', 3); H.put('op:Hill Giant'); H.put('op:Hill Giant'); H.put('op:Savannah Lions'); H.put('me:Toxic Deluge', 'hand'); }, ['Hill Giant', 'Grizzly Bears', 'Plains x8']);
+  check('Toxic Deluge into a board: cast, X paid', did(r.log, /cast Toxic Deluge/) && did(r.log, /pays \d+ life/), r.log.filter(s => /Deluge|pays/.test(s)));
+});
+
+row('Nearby Planet: "Rangeling (This card is every land type …)" (a7)', () => {
+  const H = table(['Nearby Planet', 'Plains x30']); const g = H.G('me');
+  H.put('me:Plains'); const n = H.put('me:Nearby Planet'); H.settle(); n.tapped = false;
+  const u = g.sources().filter(s => s.obj === n).map(s => JSON.stringify(s.units || s.u || s.mana)).join();
+  check('every basic land type: one mana of any colour; no gap', n.zone === 'battlefield' && /W/.test(u) && /U/.test(u) && /B/.test(u) && /R/.test(u) && /G/.test(u) && !H.skips().length, [n.zone, u, H.skips()]);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

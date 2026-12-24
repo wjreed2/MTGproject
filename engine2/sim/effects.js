@@ -10663,6 +10663,8 @@ const OPS = {
   },
   // P24: what is given, to what and for how long is read once (read/grant_ability.js); this reads `rd` only.
   grant_ability(g, e, ctx) {
+    if (e.rdPrepAll) { if (ctx.announcing) return false;   // twin a5 (Codie): each creature of ours with a prepare spell, not prepared yet (722.3a)
+      const os = g.bf.filter(o => o.zone === 'battlefield' && g.isCreature(o) && o.def.prepDef && !o.prepared); for (const o of os) { o.prepared = true; g.note(`    ${o.def.name} becomes prepared`); } if (os.length) g.dirty(); return os.length > 0; }
     if (e.rdPrep) return prepareSelf(g, ctx);   // K4: "it becomes prepared" (read/keyword.js SPECIAL.prepared)
     // e3e415 (Cherished Hatchling): '… and whenever you cast a Dinosaur spell this turn, it gains "When this creature enters, …"': a
     // turn-long watch on this player's casts (g.castGainTurn); each such spell carries the trigger onto the battlefield (Game#cast
@@ -15393,6 +15395,8 @@ const OPS = {
   },
   // P23: what the sentence says is read once (read/change_type.js); this reads `rd` only. layers.js applies it.
   change_type(g, e, ctx) {
+    if (e.rdPrepHost) { if (ctx.announcing) return false;   // twin a5 (Infinite Coursework): "It becomes unprepared": the enchanted creature
+      const o = ctx.src && ctx.src.attachedTo; if (!o || o.zone !== 'battlefield' || !o.prepared) return false; o.prepared = false; (o.home || g).dirty(); g.note(`    ${o.def.name} becomes unprepared`); return true; }
     // e3e415 (Biblioplex Tomekeeper, read/keyword.js e.rdPrepT): "Target creature becomes prepared / unprepared" (722.3a): any creature
     // may be the target; only one with a prepare spell becomes prepared. The AI: its own unprepared one, or an opponent's prepared one
     if (e.rdPrepT) {
@@ -26343,7 +26347,7 @@ function estimate(g, list, ctx) {
   // house C17 (Daretti, Scrap Savant's "−2: Sacrifice an artifact. If you do, return target artifact card …" with no artifact):
   // a first step that sacrifices a permanent of ours we do not have, with the rest hanging on "if you do", does nothing
   { const a0 = (list || [])[0], a1 = (list || [])[1], f0 = a0 && a0.target && a0.target.object;
-    if (a0 && a1 && a0.op === 'sacrifice_forced' && a0.target.who === 'you' && f0 && !f0.all && g.bf && /^if you do\b/i.test(String((a1.condition && a1.condition.text) || ''))) {
+    if (a0 && a1 && a0.op === 'sacrifice_forced' && a0.target.who === 'you' && f0 && !f0.all && g.bf && (/^if you do\b/i.test(String((a1.condition && a1.condition.text) || '')) || /^when you do\b/i.test(String(a1.text || '')))) {   // (twin a6 Tip the Scales: "Sacrifice a creature. When you do, …" with none)
       let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && F.matches(g, Object.assign({}, f0, { controller: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
       if (!any) return -5;
     } }
@@ -26364,6 +26368,10 @@ function estimate(g, list, ctx) {
     }
     if (e.op === 'modal' && e.rd && e.rd.form === 'room_door') { v += g.bf.some(o => o.zone === 'battlefield' && isRoomObj(o) && !o.unlocked && !g.isForeign(o)) ? 3 : 0; continue; }   // trip3 (Marina Vendrell): a locked door of our Room unlocked for free
     if (e.op === 'change_type' && e.rd && e.rd.form === 'by' && e.rd.by === 'harness') { const o = ctx && ctx.src; v += o && !o.harnessed ? 6 : -5; continue; }   // b25 (The Mind Stone): turns its ∞ ability on, once
+    // twin a5 (Codie, Hexhaven Dueling Arena): making creatures of ours prepared is worth it only with one that has a prepare spell and is not
+    if (e.rdPrepAll || (e.op === 'grant_keyword' && /^prepared$/i.test(String(e.keyword || '')) && e.target && e.target.n_targets)) {
+      const n = g.bf.filter(o => o.zone === 'battlefield' && g.isCreature(o) && o.def.prepDef && !o.prepared && (!e.target || !e.target.object || !/\battacked this turn\b/i.test(String(e.target.object.text || '')) || o.attackedKey === g.turnKey)).length;
+      v += n ? 2 * (e.rdPrepAll ? n : 1) : -5; continue; }
     if (e.op === 'incubate_flip') { const o = ctx && ctx.src; v += o && !g.isCreature(o) && o.counters && o.counters['+1/+1'] > 0 ? 3 : -5; continue; }
     // house C9 (Tree of Perdition): "exchange target opponent's life total with this creature's toughness" is worth it only
     // while an opponent has more life than that
@@ -26463,6 +26471,9 @@ function estimate(g, list, ctx) {
       case 'lose_life': case 'drain': if (s !== 'you') v += 1.5; break;
       case 'grant_keyword': if (/^(haste|double strike|infect)$/i.test(e.keyword || '')) v += 1; break;
       case 'pump': case 'put_counter': case 'extra_combat': {
+        // twin a6 (Protection Magic, turn 2: "Put a shield counter on each of up to three target creatures" with no creature anywhere of
+        // ours): an aimed counter or pump for our own creatures with none of ours is worth nothing
+        { const f = e.target && e.target.object; if (f && !f.all && e.target.n_targets && (f.types || []).length && f.types.every(t => t === 'creature') && f.controller !== 'opp' && g.bf && !(e.counter_kind && /^-|^(?:stun|m1m1)/i.test(e.counter_kind)) && !(e.op === 'pump' && e.n && e.n.kind === 'fixed' && e.n.value < 0) && !g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o))) break; }
         // house C43: a +1/+1 counter on each creature a player controls is worth as many creatures as ours
         const f = e.target && e.target.object, each = e.op === 'put_counter' && f && f.all && (f.types || []).includes('creature') && (e.counter_kind || '+1/+1') === '+1/+1';
         // mix22 (Roar of Jukai: "each blocked creature gets +2/+2", cast in a main phase): a pump of a group no creature is in is worth nothing

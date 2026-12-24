@@ -2234,7 +2234,7 @@ SPECIAL.recover = (def, lines) => {
   return rc ? { param: null, restriction: null, cost: c, recover: rc, n: 1 } : { unread: ls[0] };
 };
 SPECIAL.prepared = (def, lines) => {
-  const ls0 = lines.map(l => l.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim()).filter((l, i, a) => /\bprepared\b/i.test(l) && a.indexOf(l) === i);
+  const ls0 = lines.map(l => l.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim()).filter((l, i, a) => /\b(?:un)?prepared\b/i.test(l) && a.indexOf(l) === i);   // (twin a5 Infinite Coursework: "unprepared" only)
   // T8: a line that is two printed lines run together (Stensian Sanguinist's data) is not a second "becomes prepared"
   const ls = ls0.filter(l => !ls0.some(x => x !== l && x.length < l.length && l.endsWith(x)));
   let self = 0;
@@ -2245,6 +2245,10 @@ SPECIAL.prepared = (def, lines) => {
     if (!e) continue;
     // e3e415 (Biblioplex Tomekeeper: "• Target creature becomes prepared." / "• Target creature becomes unprepared."): another creature's
     // designation, filed as change_type: e.rdPrepT (effects.js change_type: only a creature with a prepare spell becomes prepared, 722.3a)
+    // twin a5 (Infinite Coursework: "When this Aura enters, tap enchanted creature. It becomes unprepared."): the enchanted creature
+    if (e.op === 'change_type' && /^it becomes unprepared\.?$/i.test(String(e.text || '').trim()) && /^enchanted creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim())) { e.rdPrepHost = 'off'; tgtPrep++; continue; }
+    // twin a5 (Codie, Ravenous Codex: "{W}{U}{B}{R}{G}, {T}: Each creature you control becomes prepared."): each of ours that can
+    if (e.op === 'grant_ability' && /^each creature you control becomes prepared\.?$/i.test(String(e.text || '').trim())) { e.rdPrepAll = true; tgtPrep++; continue; }
     { const pm = e.op === 'change_type' && e.target && e.target.n_targets === 1 && ((e.target.object && e.target.object.types) || []).join() === 'creature' && /^target creature becomes (un)?prepared\.?(?: \(choose up to one\))?$/i.exec(String(e.text || '').trim());
       if (pm) { e.rdPrepT = pm[1] ? 'off' : 'on'; tgtPrep++; continue; } }
     if (e.op === 'grant_keyword' && /prepared/i.test(String(e.keyword || ''))) { let rd = e.rd; try { rd = rd || require('./grant_keyword').read(e, r.a || r, def); } catch (_) { rd = null; } if (rd && rd.form === 'prepared' && !/\btarget\b/i.test(String(e.text || ''))) self++; continue; }
@@ -2263,9 +2267,11 @@ SPECIAL.prepared = (def, lines) => {
   for (const l0 of ls) {
     const l = l0.replace(/\. activate only as a sorcery\.?$/i, '.');   // (T326 Lluwen: the activated ability's timing is read/activated.js's)
     // T39: "Target creature becomes prepared." read by read/grant_keyword.js (rd.target; effects.js prepares the target)
-    if (/^(?:\{[^}]+\}(?:, )?)+: target creature becomes prepared\.?$/i.test(l) && recs.some(r => ((r.a || r).effects || []).some(e => e && e.op === 'grant_keyword' && (() => { try { const x = e.rd || require('./grant_keyword').read(e, r.a || r, def); return x && x.form === 'prepared' && x.target; } catch (_) { return false; } })()))) continue;
+    if (/^(?:\{[^}]+\}(?:, )?)+: target creature (?:that attacked this turn )?becomes prepared\.?$/i.test(l) && recs.some(r => ((r.a || r).effects || []).some(e => e && e.op === 'grant_keyword' && (() => { try { const x = e.rd || require('./grant_keyword').read(e, r.a || r, def); return x && x.form === 'prepared' && x.target; } catch (_) { return false; } })()))) continue;
     if (tgtPrep && /^(?:• )?target creature becomes (?:un)?prepared\.?$/i.test(l)) continue;   // (e3e415: e.rdPrepT above)
     if (tgtPrep && /^when this creature enters, choose up to one —$/i.test(l)) continue;
+    if (tgtPrep && /^(?:when this aura enters, tap enchanted creature\. it becomes unprepared|(?:\{[^}]+\}(?:, )?)+: each creature you control becomes prepared)\.?$/i.test(l)) continue;   // (twin a5: e.rdPrepHost / e.rdPrepAll above)
+    if (/^whenever you cast a prepared spell, /i.test(l) && recs.some(r => (r.a || r).trigger && (r.a || r).trigger.event === 'cast_spell' && /\bprepared spell\b/i.test(String(((r.a || r).trigger.subject || {}).text || '')))) continue;   // (twin a5 Codie: read/trigger_cast_spell.js adj prepared)
     if (/\btarget creature becomes (?:un)?prepared\b|\bunprepared\b/i.test(l)) return { unread: l };
     if (/\benters prepared\.?$/i.test(l) && def.prepDef && def.entersPrepared) continue;
     if (/\bbecomes prepared\.?$/i.test(l) && def.prepDef) { need++; continue; }
