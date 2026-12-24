@@ -2183,7 +2183,10 @@ function makePilot(options) {
   const lc = x => String(x).toLowerCase();
   const LAND_STUB = { isLand: true, isPermanent: true, types: new Set(['land']), subLc: [], text: '' };
 
+  /** house C46: this seat's turn is controlled by another seat's AI (Table#_ctlTurn): its turn is played to waste it. */
+  const ctlWaste = g => !!(g.turnCtl && g.turnCtl.by !== g && !g.turnCtl.by.eliminated && !g.turnCtl.by._person);
   function mainPhase(g) {
+    if (ctlWaste(g)) return;
     g.comboPieces = comboNames; g.comboNear = name => comboBonus(g, name) >= 60;
     for (let guard = 0; guard < 1500 && !g.over; guard++) {
       comboWatch(g);
@@ -2716,8 +2719,23 @@ function makePilot(options) {
         if (pwPay) { const gain0 = Math.max(0, g.chars(v).power); if (gain0 > 0) g.crew(v, [], { loyaltyFrom: pwPay }); continue; }
         if (sum < g.crewOf(v)) continue;
         const gain = Math.max(0, g.chars(v).power) + (v.def.triggers.some(r => r.a.trigger.event === 'attack' && effects.estimate(g, r.a.effects, {}) > 0) ? 2 : 0);
-        if (gain > lost) g.crew(v, crew);
+        if (gain > lost && this.crewAttacks(g, v, crew)) g.crew(v, crew);
       }
+    },
+    /** house C55: would the attack chooser send this Vehicle if it were crewed by these creatures? Tried without paying: the
+     *  Vehicle is marked crewed and the crew tapped, the attackers are chosen, and everything is put back. A Vehicle that would
+     *  stay home (a blocker kills it for free) is not crewed: the crew stays untapped to block. */
+    crewAttacks(g, v, crew) {
+      if (!g.table || g._loopTurn === g.turnKey) return true;
+      const was = crew.map(o => o.tapped), key = v.crewedKey, plan = g.attackPlan, pulled = g._pulled, rng = g.rng;
+      let ok = true;
+      try {
+        v.crewedKey = g.turnKey; for (const o of crew) o.tapped = true; g.rng = () => 0.5; g.dirty();
+        ok = (this.chooseAttackers(g) || []).includes(v);
+      } catch (e) { ok = true; } finally {
+        v.crewedKey = key; crew.forEach((o, i) => { o.tapped = was[i]; }); g.rng = rng; g.attackPlan = plan; g._pulled = pulled; g.dirty();
+      }
+      return ok;
     },
     /** End of the first main phase: saddle a Mount that will attack when it has a "while saddled" ability, tapping only
      *  creatures that could not attack anyway (summoning sick, defender, …). */
@@ -4836,6 +4854,7 @@ function makePilot(options) {
       return out;
     },
     chooseAttackers(g) {
+      if (ctlWaste(g)) return [];
       if (g.table && comboPlan(g)) {
         // a loop ran this turn (combo.js engine / alarmwide): its shortcut makes every attacker lethal now
         if (g._loopTurn === g.turnKey && g._loopKit && g._loopPumped !== g.turnKey) { g._loopPumped = g.turnKey; COMBO.pumpAttackers(g, g._loopKit); }

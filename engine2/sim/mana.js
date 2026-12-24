@@ -122,7 +122,9 @@ function planOnce(cost, pool, sources, poolOk) {
 
   // Flat unit list: pool first, then sources ordered so cheap/narrow ones are used first.
   const order = sources.slice().sort((a, b) =>
+    (a.punish || 0) - (b.punish || 0) ||   // (house C44: an opponent's permanent punishes this sacrifice, Game#sources)
     (a.oneShot ? 1 : 0) - (b.oneShot ? 1 : 0) ||
+    (a.worth || 0) - (b.worth || 0) ||     // (house C52: a sacrificed token before a sacrificed card)
     (a.late || 0) - (b.late || 0) ||   // (house C71: a creature that could still attack this turn, Game#sources)
     (a.life || 0) - (b.life || 0) ||
     ((a.input || 0) + (a.inputPips || []).length) - ((b.input || 0) + (b.inputPips || []).length) ||

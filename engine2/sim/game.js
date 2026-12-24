@@ -270,12 +270,29 @@ function targetsNeeded(e, words) {
   const w = Object.keys(TARGET_NUM).find(k => TARGET_NUM[k] === n);
   return w && new RegExp('\\b' + w + ' (?:other |another )?target\\b', 'i').test(String((e && e.text) || words || '')) ? n : 1;
 }
+/** house C46: the controller's AI pilot as it plays another player's turn (Game#pilot): the choices that would help that player are
+ *  declined; every other question goes to the controller's pilot. One wrapper per pilot. */
+const CTL_PILOTS = new WeakMap();
+function ctlPilot(p) {
+  if (!p || typeof p !== 'object') return p;
+  let w = CTL_PILOTS.get(p);
+  if (!w) {
+    const no = { crew: () => {}, saddle: () => {}, ninjutsu: () => {}, respond: () => null,
+      mayCast: () => false, wouldCast: () => false, priority: () => 0, wantsOptional: () => false, wantsDredge: () => false, exertWanted: () => false, castSuspended: () => false };
+    w = new Proxy(p, { get: (t, k) => (Object.prototype.hasOwnProperty.call(no, k) && typeof t[k] === 'function' ? no[k] : t[k]) });
+    CTL_PILOTS.set(p, w);
+  }
+  return w;
+}
 class Game {
   // CR 722 (T42): "You control target player during that player's next turn" (Mindslaver). While this seat's turn is controlled
   // (Table#_ctlTurn sets turnCtl = { by }), every decision the engine hands this seat's pilot is made by the controller's
   // pilot (the person's prompts when the controller is the person's seat), still for this seat's own cards and resources
   // (CR 722). It ends with that turn, or when the controller leaves the game (800.4a).
-  get pilot() { const c = this.turnCtl; return c && !c.by.eliminated ? c.by._pilot : this._pilot; }
+  // house C46 (Emrakul, the Promised End gave Kozilek's player Glarb's turn; the turn recast Glarb's commander, played its lands and
+  // cast three spells for Glarb): the AI controller plays the turn to waste it: no spell, land or activation of the controlled
+  // player's own choosing, no attack, no optional "may", no response. What the rules make it do still happens (triggers, draws).
+  get pilot() { const c = this.turnCtl; if (!c || c.by.eliminated) return this._pilot; return c.by._person ? c.by._pilot : ctlPilot(c.by._pilot); }
   set pilot(v) { this._pilot = v; }
   /** Are this seat's decisions the person's right now (their own seat, or a seat the person controls this turn)? */
   get isHuman() { const c = this.turnCtl; return !!(c && !c.by.eliminated ? c.by._person : this._person); }
@@ -7031,13 +7048,14 @@ class Game {
       if (rd.counter.x || rd.counter.any || rd.counter.from) return null;  // "Remove X storage counters: Add X mana": not a plain source
       const rc = this.counterPay(obj, rd.counter);
       if (!rc) return false;
-      pays.push(rc.energy ? () => { this.you.pcounters.energy -= rc.energy; } : () => { obj.counters[rc.kind] -= rc.n; this.dirty(); });
+      pays.push(rc.energy ? () => { this.you.pcounters.energy -= rc.energy; this.note(`    pay ${rc.energy} energy for ${obj.def.name}'s mana`); } :   // (house C26: logged)
+      () => { obj.counters[rc.kind] -= rc.n; this.dirty(); });
     }
     for (const p of rd.parts) {
       if (p.k === 'none') continue;
       // "{T}, Mill a card: Add {C}" (Millikin): while the library is deep enough.
       if (p.k === 'mill') { if (this.you.library.length < 15) return false; pays.push(() => { for (const c of this.you.library.slice(0, p.n)) this.move(c, 'graveyard'); }); continue; }
-      if (p.k === 'energy') { if (((this.you.pcounters || {}).energy || 0) < p.n) return false; pays.push(() => { this.you.pcounters.energy -= p.n; }); continue; }
+      if (p.k === 'energy') { if (((this.you.pcounters || {}).energy || 0) < p.n) return false; pays.push(() => { this.you.pcounters.energy -= p.n; this.note(`    pay ${p.n} energy for ${obj.def.name}'s mana`); }); continue; }
       // T326: "Discard your hand, Sacrifice this artifact: Add three mana of any one color" (Lion's Eye Diamond): planned only with
       // no other card in hand (the spell being paid for may still be there as costs are planned; on the stack it is not discarded,
       // 601.2g); the hand at that moment is discarded as the mana is used
@@ -7739,6 +7757,20 @@ class Game {
       if ((o.sick && !this.hasKw(o, 'haste')) || this.hasKw(o, 'defender') || !(this.chars(o).power > 0)) continue;
       s.late = 1;
     }
+    // house C44, C52 (mana.js planOnce): a source that is sacrificed as it is used costs what is lost. A token goes before a card,
+    // a noncreature card before a creature card (Ygra's Foods under Ninja Pizza: real creatures were sacrificed with Food tokens
+    // left). A sacrifice an opponent's permanent punishes ("whenever an opponent sacrifices a noncreature token, that player gets two
+    // poison counters", Bloodroot Apothecary) goes after every other source.
+    const punish = this.table && out.some(s => s && s.oneShot) ? this.table.games.filter(h => h !== this && !h.eliminated).flatMap(h => h.bf.flatMap(src => (src.def.triggers || [])
+      .filter(r => r.a && r.a.trigger && r.a.trigger.event === 'sacrifice' && (r.a.trigger.controller_scope === 'opponent' || (r.a.trigger.subject || {}).controller === 'opp')
+        && (r.a.effects || []).some(e => e && (e.op === 'lose_life' || e.op === 'damage' || (e.op === 'put_counter' && e.counter_kind === 'poison'))))
+      .map(r => ({ h, src, r })))) : [];
+    for (const s of out) {
+      const o = s && s.obj;
+      if (!s || !s.oneShot || !o || o.zone !== 'battlefield') continue;
+      s.worth = o.isToken ? 0 : this.isCreature(o) ? 2 : 1;
+      if (punish.some(p => { try { return F.matches(p.h, Object.assign({}, p.r.a.trigger.subject, { controller: null }), o, p.src); } catch (e) { return false; } })) s.punish = 1;
+    }
     return out;
   }
   /** A source whose tap is one colour of a choice (see `linked` in sources()) made of colour `c`, or itself. */
@@ -7800,6 +7832,13 @@ class Game {
   }
   _planPay(cost, spendOn) {
     const src = this.sourcesFor(spendOn || null);
+    // house C26 (Conversion Apparatus: "{T}, Pay {E}{E}{E}: Add three mana" is the source's first ability, as it makes the most):
+    // a payment its free ability ("{T}: Add {C}") covers is made with that one, the energy or counters kept
+    const frugal = src.map(s => (s && s.extra && !s.oneShot && s.alts ? s.alts.find(a => a && !a.extra && !a.oneShot && !a.life && !a.input) || s : s));
+    if (frugal.some((s, i) => s !== src[i])) {
+      const q = this._planLinked(cost, frugal, spendOn);
+      if (q) { q.alt = new Map(src.map((s, i) => [s, frugal[i]]).filter(([s, a]) => s !== a && (q.tap || []).includes(s.id)).map(([s, a]) => [s.id, a])); return Game.planUsed(q, src); }
+    }
     return Game.planUsed(this._planLinked(cost, src, spendOn) || this.planAlts(cost, src, s2 => this._planLinked(cost, s2, spendOn)), src);
   }
   /** T157: the sources a plan was made from that differ from Game#sources' own entry (sourcesFor's restricted-mana pick: Throne of

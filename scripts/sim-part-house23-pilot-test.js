@@ -199,5 +199,68 @@ row('two Silverback Elders', () => {
   check('both artifacts are destroyed', !H.G('op').bf.some(o => /Sol Ring|Mind Stone/.test(nm(o))), H.bf('op'));
 });
 
+/** One turn of seat `me` played by the real pilot, with both opponents' decks given (turn() above fixes the second one). */
+function turn3(me, op, op2, setup) {
+  const H = mk({ me, op, op2 }, { ai: true, cards }); const g = H.G('me');
+  for (const s of ['me', 'op', 'op2']) { const x = H.G(s); x.you.hand.slice().forEach(o => x.move(o, 'library')); x.you.command.slice().forEach(o => x.move(o, 'exile')); }
+  setup(H, g);
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  const n0 = H.log(/./, 99999).length;
+  H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+  return { H, g, log: H.log(/./, 99999).slice(n0).map(s => s.trim()) };
+}
+
+console.log('A Vehicle is crewed only when it will attack (C55)');
+row("Cultivator's Caravan", () => {
+  for (const [theirs, attacks] of [['Colossal Dreadmaw', false], ['Wind Drake', true]]) {
+    const { log } = turn3(["Cultivator's Caravan", 'Hill Giant', 'Mountain x10'], [theirs, 'Forest x8'], [theirs, 'Plains x8'], H => {
+      H.put("me:Cultivator's Caravan"); H.put('me:Hill Giant'); H.put('op:' + theirs); H.put('op2:' + theirs);
+    });
+    const crewed = did(log, /crew Cultivator's Caravan/), att = did(log, /attack with .*Cultivator's Caravan/);
+    check(`against ${theirs}: crewed only to attack`, crewed === att && att === attacks, log.filter(s => /crew|attack/.test(s)));
+  }
+});
+
+console.log('A sacrificed mana source: a token before a card, an opponent-punished sacrifice last (C52, C44)');
+row('Ygra, Ninja Pizza', () => {
+  const { tokenDef } = require('../engine2/sim/cards');
+  const H = mk({ me: ['Ygra, Eater of All', 'Ninja Pizza', 'Hill Giant', 'Runeclaw Bear', 'Divination', 'Island x5'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  for (const o of g.bf.slice()) if (o.def.isLand) g.move(o, 'library');
+  H.put('me:Ygra, Eater of All'); H.put('me:Ninja Pizza'); H.put('me:Hill Giant'); H.put('me:Runeclaw Bear');
+  for (let i = 0; i < 3; i++) g.createToken(tokenDef({ name: 'Food', types: 'Artifact', predefined: true }));
+  g.phase = 'main2'; H.put('me:Divination', 'hand');
+  const r = H.cast('me:Divination', { keepTurn: true, noMana: true });
+  check('Divination paid with the three Food tokens, the creatures kept', !!r && g.bf.some(o => nm(o) === 'Hill Giant') && g.bf.some(o => nm(o) === 'Runeclaw Bear') && !g.bf.some(o => nm(o) === 'Food'), H.bf('me'));
+});
+row('Bloodroot Apothecary', () => {
+  const { tokenDef } = require('../engine2/sim/cards');
+  const H = mk({ me: ['Plains x8'], op: ['Bloodroot Apothecary', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  H.put('op:Bloodroot Apothecary'); g.createToken(tokenDef({ name: 'Treasure', types: 'Artifact', predefined: true })); g.createToken(tokenDef({ name: 'Food', types: 'Artifact', predefined: true }));
+  const t = g.sources().filter(s => s.obj && s.obj.isToken);
+  check('a Treasure is a punished source under an opponent\'s Bloodroot Apothecary', t.length >= 1 && t.every(s => s.punish === 1), t.map(s => s.obj.def.name + ':' + s.punish));
+});
+
+console.log('Energy is paid for mana only when the free ability does not cover the cost (C26)');
+row('Conversion Apparatus', () => {
+  for (const [spell, lands, keeps] of [['Divination', 2, 3], ['Wind Drake', 1, 0]]) {
+    const H = mk({ me: ['Conversion Apparatus', spell, 'Island x5'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (const o of g.bf.slice()) if (o.def.isLand) g.move(o, 'library');
+    H.put('me:Conversion Apparatus'); for (let i = 0; i < lands; i++) H.put('me:Island'); g.you.pcounters = Object.assign(g.you.pcounters || {}, { energy: 3 });
+    H.put('me:' + spell, 'hand'); const r = H.cast('me:' + spell, { keepTurn: true, noMana: true });
+    check(`${spell} with ${lands} Island(s): cast, ${keeps} energy left`, !!r && g.you.pcounters.energy === keeps && (keeps ? true : H.log(/pay 3 energy/, 5).length > 0), [!!r, g.you.pcounters.energy, H.log(/energy|cast/, 3)]);
+  }
+});
+
+console.log('A turn the AI controls for another player is wasted, not played for that player (C46)');
+row('controlled turn', () => {
+  const H = mk({ me: ['Hill Giant', 'Mountain x10'], op: ['Grizzly Bears', 'Hill Giant', 'Forest x10'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me'), o = H.G('op');
+  for (const s of ['me', 'op', 'op2']) { const x = H.G(s); x.you.hand.slice().forEach(c => x.move(c, 'library')); x.you.command.slice().forEach(c => x.move(c, 'exile')); }
+  for (let i = 0; i < 3; i++) H.put('op:Forest'); H.put('op:Hill Giant'); H.put('op:Grizzly Bears', 'hand'); H.put('op:Forest', 'hand');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+  H.t.controlNextTurn(o, g); const n0 = H.log(/./, 9999).length; H.turn('op', {});
+  const log = H.log(/./, 9999).slice(n0);
+  check('no land, spell or attack made for the controlled player', did(log, /me controls op/) && !did(log, /play Forest|cast Grizzly Bears|attack with/), log.filter(s => /control|cast|play|attack/.test(s)));
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
