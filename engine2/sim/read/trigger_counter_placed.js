@@ -32,8 +32,11 @@ function nameForms(def) {
   }
   return [...out].filter(x => x.length > 2);
 }
-function headOf(text) {
-  const l0 = String(text || '').split('\n')[0];
+function headOf(text, def) {
+  let l0 = String(text || '').split('\n')[0];
+  // (mix12 U.S.S. Enterprise-D, Galaxy-Class: "are put on U.S.S. Enterprise-D for the first time each turn": a name with full stops
+  // in it is the card itself (~), or the head would end at its first stop)
+  for (const n of [def && def.name, def && def.frontName, def && def.copyName].filter(x => x && x.includes('.'))) for (const f of [n, n.split(',')[0].trim()]) if (f.includes('.')) l0 = l0.split(f).join('~');
   // (T243: a reminder in parentheses inside the head, "whenever you get one or more {E} (energy counters)", Fabrication Module,
   // is not part of it)
   const l = lc(l0).trim().replace(/^[^—]*—\s*/, (m) => (/\bwhen(?:ever)?\b/.test(m) ? m : '')).replace(/\s*\([^)]*\)/g, '');
@@ -92,7 +95,7 @@ function read(rec, def) {
   if (!tr) return { unread: '(no trigger)' };
   const key = String(rec.a.text || '') + '\u0001' + ((tr.condition && tr.condition.text) || '') + '\u0001' + lc(def && def.name);
   if (tr.rdCtr && tr.rdCtr.key === key) return tr.rdCtr;
-  const h = headOf(rec.a.text);
+  const h = headOf(rec.a.text, def);
   // T8: a 603.8 state trigger the data files under counter_placed ("When Dark Depths has no ice counters on it", "When this
   // artifact has twenty or more charge counters on it"): state-triggers.js reads the state, Game#stateTriggers checks it
   // after every state-based-action check; never heard as a counter event (hear null)

@@ -140,6 +140,8 @@ function read(e, a, def, cl) {
   // trip3 (Vivien's Talent): 'Enchanted planeswalker has "[+1]: Look at the top four cards …"': the granted loyalty ability's own words
   // (read/grant_ability.js grants it; this is the step inside it)
   words = words.replace(/^(?:enchanted|equipped) (?:planeswalker|creature|permanent) (?:has|gains) "\[[+\u2212-]?\d+\]: (?=look at the top )/, '');
+  // mix12 (V'Ger, the Intruder's mode "Look at target opponent's hand, then draw a card."): the draw is the data's next step of the mode
+  if (e.op === 'look_at' && a && /^look at (?:target (?:player|opponent)|that player)'s hand, then draw (?:a|one|two|three) cards?$/.test(words) && JSON.stringify(a.effects || []).includes('"op":"draw"')) words = words.replace(/, then draw (?:a|one|two|three) cards?$/, '');
   // e2 (Unexpected Results): "Shuffle your library, then reveal the top card." the reveal after the shuffle (rd.shuffleFirst, effects.js)
   let shuffleFirst = false;
   if (e.op === 'reveal' && /^shuffle your library, then reveal the top card$/.test(words)) { words = 'reveal the top card of your library'; shuffleFirst = true; }

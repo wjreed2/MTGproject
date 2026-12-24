@@ -1151,5 +1151,31 @@ row("Mutated Cultist's cost cut when its removal step never ran (a copy by Ulale
   require('../engine2/sim/effects').run(g, [rec.a.effects[1]], { src: mc, rec, trigger: true });
   check('nothing removed this way: a cut of 0, no gap', H.skips().length === 0, H.skips());
 });
+row("Trickster's Elk bestowed (online b20)", () => {
+  const H = mk({ me: ["Trickster's Elk", 'Forest x4'], op: ['Serra Angel'], op2: [] }, { ai: true, cards }); const g = H.G('me'), o = H.G('op');
+  H.t.active = g; g.phase = 'main1'; const sa = H.put('op:Serra Angel'); H.put("me:Trickster's Elk", 'hand');
+  H.cast("me:Trickster's Elk", { mode: 'bestow', pool: ['G', 'C'] }); H.settle();
+  const el = g.bf.find(x => x.def.name === "Trickster's Elk"), c = o.chars(sa), col = require('../engine2/sim/table').colourNow(sa);
+  check("on their Serra Angel: a green Elk 3/3 without flying or vigilance; no gap", !!el && el.attachedTo === sa && c.power === 3 && c.toughness === 3 && !o.hasKw(sa, 'flying') && !o.hasKw(sa, 'vigilance') && col.join() === 'G' && require('../engine2/sim/filter').subsOf(o, sa).join() === 'elk' && H.skips().length === 0, [el && el.attachedTo && el.attachedTo.def.name, c, col, H.skips()]);
+});
+row('U.S.S. Enterprise-D, Galaxy-Class (station, a name with full stops, mix12)', () => {
+  const H = mk({ me: ['U.S.S. Enterprise-D, Galaxy-Class', 'Craw Wurm x2', 'Gray Ogre x2', 'Island x6'], op: [], op2: [] }, { ai: true, cards });
+  const g = H.G('me'); H.t.active = g; g.phase = 'main1'; const sh = H.put('me:U.S.S. Enterprise-D, Galaxy-Class');
+  const st = by => { const m = H.put('me:' + by); m.sick = true; const sr = sh.def.activated.find(r => r.station), info = sr && g.activatable(sh, sr); if (info) { g.activate(sh, sr, Object.assign({}, info, { tapOther: m })); H.settle(); } return !!info; };
+  const ex0 = g.you.exile.length; st('Craw Wurm'); const ex1 = g.you.exile.length; const six = g.isCreature(sh);
+  H.turn('me', { main1: () => { g.phase = 'main1'; st('Gray Ogre'); } }); H.settle();
+  check('each turn its first charge counters exile the top card; 6 not a creature, 8 a flying vigilant one; no gap', ex1 === ex0 + 1 && g.you.exile.length >= ex1 + 1 && !six && g.isCreature(sh) && g.hasKw(sh, 'flying') && g.hasKw(sh, 'vigilance') && H.skips().length === 0, [ex0, ex1, g.you.exile.length, six, g.isCreature(sh), H.skips()]);
+});
+row("V'Ger, the Intruder's look-and-draw mode (mix12)", () => {
+  const H = mk({ me: ["V'Ger, the Intruder", 'Island x8'], op: ['Grizzly Bears', 'Island x4'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  H.t.active = g; g.phase = 'main1'; H.put("me:V'Ger, the Intruder", 'hand'); g.pilot.chooseModes = () => [0];
+  const h0 = g.you.hand.length; H.cast("me:V'Ger, the Intruder", { pool: ['U', 'U', 'C', 'C', 'C', 'C', 'C', 'C'] }); H.settle();
+  check('looks at the hand and draws a card; no gap', g.you.hand.length === h0 && H.skips().filter(s => /V'Ger/.test(s)).length === 0, [h0, g.you.hand.length, H.skips(), H.log(/V'Ger|look|draw/i, 6)]);
+});
+row('Unleash Fury with only their creature to aim at (mix12)', () => {
+  const c = (spell, setup) => turn([spell, 'Grizzly Bears', 'Mountain x10', 'Plains x8', 'Swamp x4'], ['Hill Giant x2', 'Island x8'], (H, g) => { lands(H, 4, 'Mountain'); lands(H, 2, 'Plains'); lands(H, 2, 'Swamp'); setup(H, g); H.put('me:' + spell, 'hand'); }).log.some(l => new RegExp('cast ' + spell).test(l));
+  const r = { furyNone: c('Unleash Fury', H => { H.put('op:Hill Giant'); }), furyBears: c('Unleash Fury', H => { const b = H.put('me:Grizzly Bears'); b.sick = false; }) };
+  check('not cast with only their Hill Giant to aim at; cast with our Bears', !r.furyNone && r.furyBears, r);
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

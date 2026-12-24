@@ -970,6 +970,13 @@ function makePilot(options) {
     if ((e.op === 'return_from_gy' || e.op === 'reanimate') && f && f.zone === 'graveyard' && e.target.who === 'you' && (e.zone_from || 'graveyard') === 'graveyard' && g.you && g.you.graveyard) {
       let any = true; try { any = g.you.graveyard.some(o => quietMatch(g, Object.assign({}, f, { zone: null, controller: null, all: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
       if (!any) return true; }
+    // mix12 (Unleash Fury, "Double the power of target creature", cast with only an opponent's creature out: the pilot would not aim
+    // it there, so it did nothing): a step that targets a creature with none it could target (601.2c), and a pump that helps (no
+    // negative number) with none of ours
+    if (f && e.target.n_targets && !e.target.up_to && !f.all && !f.zone && !f.text && (f.types || []).length === 1 && f.types[0] === 'creature') {
+      const helps = e.op === 'pump' && !(e.pump && (+e.pump.p < 0 || +e.pump.t < 0));
+      let any = true; try { any = all.some(h => (!helps || h === g) && h.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o) && F.matches(h, Object.assign({}, f, { controller: f.controller === 'you' ? null : f.controller === 'opp' ? null : f.controller }), o, ctx && ctx.src) && (f.controller !== 'you' || h === g) && (f.controller !== 'opp' || h !== g))); } catch (_) { any = true; }
+      if (!any) return true; }
     // Tip the Scales with no creature: "Sacrifice a creature." with none of ours to sacrifice (and the step that counts it after)
     if (e.op === 'sacrifice_forced' && e.target && e.target.who === 'you' && f && !f.all) {
       let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && quietMatch(g, Object.assign({}, f, { controller: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
@@ -1224,7 +1231,9 @@ function makePilot(options) {
    * Aura that takes control of what it enchants ("You control enchanted creature": def.rdSteal, Hypnotic Siren) goes on an
    * opponent's creature instead.
    */
-  const bestowWanted = (g, aura) => g.bestowHosts(aura).filter(o => ((o.home || g) === g) === !aura.def.rdSteal);
+  // b20 (Trickster's Elk bestowed: "Enchanted creature loses all abilities and is a green Elk creature with base power and toughness
+  // 3/3"): a bestow Aura that shuts its creature down or hurts it goes on a creature of theirs, as a stealing one does
+  const bestowWanted = (g, aura) => { const foe = !!aura.def.rdSteal || shutsDown(aura.def) || hurtsHost(aura.def); return g.bestowHosts(aura).filter(o => ((o.home || g) === g) === !foe); };
   const bestowPick = (g, aura) => { const v = o => { const h = o.home || g; return (o.isCommander ? 50 : 0) + (h.hasKw(o, 'flying') || h.hasKw(o, 'trample') ? 2 : 0) + h.chars(o).power; }; return bestowWanted(g, aura).sort((a, b) => v(b) - v(a))[0] || null; };
   const wantsHost = d => enCreature(d) && !d.roles.has('spot_removal') && !d.roles.has('stax');
 

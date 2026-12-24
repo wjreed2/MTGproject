@@ -851,9 +851,9 @@ class Game {
       if (new RegExp('(?:^|\\n)\\s*•\\s*' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' —', 'i').test(d.text || '')) continue;   // a mode's name ("• Pray for Protection — …"): the mode is in the data
       this.skip(name, 'keyword: ' + k);
     }
-    // Trickster's Elk bestowed: "enchanted creature loses all abilities and is a green Elk creature with base power and
-    // toughness 3/3" — the colour and creature type it sets are not modelled.
-    if (d.keywords.has('bestow') && /enchanted creature loses all abilities and is an? [a-z]+ [a-z]+ creature/i.test(d.text || '')) this.skip(name, 'bestow Aura that sets the colour and creature type of what it enchants: not modelled');
+    // (b20: Trickster's Elk bestowed, "enchanted creature loses all abilities and is a green Elk creature with base power and
+    // toughness 3/3", is the layer 4/5/7b static every such Aura has (Kenrith's Transformation): colourNow green, an Elk, 3/3, no
+    // abilities; the pilot puts it on a creature of theirs. scripts/sim-part-house23-pilot-test.js)
     // Springheart Nantuko: a payment offered only while attached, a copy of "that creature", else an Insect — not read.
     // (e2: Springheart Nantuko's "you may pay … if this permanent is attached to a creature you control" is read: effects.js MAY_PAY m[3], read/copy_permanent.js 'enchanted')
     if (d.keywords.has('disturb') && disturbUnread(d.backDef)) this.skip(name, disturbUnread(d.backDef));
