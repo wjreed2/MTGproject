@@ -2785,6 +2785,10 @@ function keywordTriggers(def) {
     // (filed as the other kicker lines are: the cost_increase of the "Kicker—…" line, which the kicker keyword reads)
     if (kr && !kr.unread && (kr.parts || []).length) r.a.effects = r.a.effects.map(e => (e && /^optional kicker cost:/i.test(String(e.text || '')) ? { op: 'cost_increase', target: { who: 'you' }, text: r.a.text } : e));
   }
+  // mix18 (Savage Offensive): the "Kicker {G}" line's cost_increase carries the line itself as its condition: the keyword's own
+  // words restated, no condition of their own (the kicker keyword reads the cost)
+  if (def.keywords && def.keywords.has && def.keywords.has('kicker')) for (const r of def.statics || []) if (r.a && /^kicker\b/i.test(String(r.a.text || '').trim()) && Array.isArray(r.a.effects))
+    for (const e of r.a.effects) if (e && e.op === 'cost_increase' && e.condition && String(e.condition.text || '').trim().toLowerCase() === String(r.a.text || '').trim().toLowerCase()) e.condition = null;
   // T326 (Crimson Fleet Commodore): "you become the monarch" filed as a grant_ability with keyword 'monarch': the action (724,
   // read/become_monarch.js)
   // T326 (Kytheon, Hero of Akros): "exile Kytheon, then return him to the battlefield transformed under his owner's control" filed as

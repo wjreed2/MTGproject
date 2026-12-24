@@ -198,6 +198,9 @@ function readTargets(s) {
   { const os = /^(that targets .+?) other than (?:~|this creature)$/.exec(s); if (os) { const r = readTargets(os[1]); return r && r.k !== 'self' ? Object.assign(r, { notSelf: true }) : null; } }
   // T326 (Reparations): "that targets you or a creature you control": a creature of yours, or you as a target player (rd.you)
   if ((m = /^that targets you or an? (creature|permanent|planeswalker|artifact|enchantment) you control$/.exec(s))) return { k: 'own', types: [m[1]], you: true, only: false, single: false };
+  // b48 (Danitha, Spear of Agony): "that targets an opponent or a creature an opponent controls": a creature of theirs, or an
+  // opponent as a target player (rd.oppP)
+  if ((m = /^that targets an opponent or an? (creature|permanent|planeswalker|artifact|enchantment) an opponent controls$/.exec(s))) return { k: 'not_own', types: [m[1]], oppP: true, only: false, single: false };
   // "that targets [only] [a single | one or more | N or more] <nouns> [you control | you don't control | an opponent controls]"
   if (!(m = /^that targets (only )?(a single |one or more |an? |(\w+) or more )?(.+?)( you control| you don'?t control| an opponent controls?)?$/.exec(s))) return null;
   if (m[3] && !num(m[3])) return null;
@@ -639,6 +642,9 @@ function fits(g, rd, evt, src, F) {
     if (!hits.length && tk.you && evt.castCtx) { const pc = evt.castCtx, cg = caster || (evt.obj && evt.obj.home);
       const isMe = p => p && !p.obj && ((p.self && cg === g) || (p.opp && p.opp.game === g));
       if ([...((pc.tpPick && pc.tpPick.values()) || [])].some(isMe) || [...((pc.anyPick && pc.anyPick.values()) || [])].some(isMe)) return true; }
+    // (b48 Danitha, Spear of Agony, tk.oppP: the caster's player picks name one of the caster's opponents)
+    if (!hits.length && tk.oppP && evt.castCtx) { const pc = evt.castCtx, isOpp = p => p && !p.obj && !!p.opp;
+      if ([...((pc.tpPick && pc.tpPick.values()) || [])].some(isOpp) || [...((pc.anyPick && pc.anyPick.values()) || [])].some(isOpp)) return true; }
     if (!hits.length) return false;
     if (tk.min && hits.length < tk.min) return false;
     if (tk.only && hits.length !== tg.length) return false;

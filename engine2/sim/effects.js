@@ -902,7 +902,7 @@ function copyStackSpell(g, item, n, why, opts) {
     const auraCopy = d.isPermanent && d.isAura && T && g.auraCopyTarget && !tokenDef;
     if (auraCopy) g.auraCopyTarget(item, shadow, cctx, spread);
     const runIt = auraCopy ? () => { g.auraCopyResolve(shadow, cctx); }
-      : d.isPermanent ? () => { g.note(`    the copy of ${d.name} becomes a token`); const t = g.createToken(tokenDef ? tokenDef(d) : d, { spellCopy: true }); if (t && opts.gains) copyGains(g, t, opts.gains); }
+      : d.isPermanent ? () => { g.note(`    the copy of ${d.name} becomes a token`); const t = g.createToken(tokenDef ? tokenDef(d) : d, { spellCopy: true }); if (t && !tokenDef) for (const k of ['paidX', 'castX', 'xPaid', 'kicked', 'kickedWith']) if (shadow[k] != null) t[k] = shadow[k]; if (t && opts.gains) copyGains(g, t, opts.gains); }   // (mix18 Gadwick, the Wizened copied by Archmage of Echoes: the copy's X is the spell's, 707.10; its enters trigger draws that many)
       : () => { if (fizzles(g, cctx)) { g.note(`    the copy of ${d.name} fizzles (no legal target)`); return; } for (const rec of d.statics) run(g, rec.a.effects, cctx); };
     if (T) {
       if (!d.isPermanent) {
@@ -8557,7 +8557,7 @@ const OPS = {
         }
         return any;
       }
-      if (exIt) return false;   // nothing exiled: no "it"
+      if (exIt || (rd.kind === 'time' && rd.form === 'put' && e.target && e.target.object && e.target.object.zone === 'exile')) return false;   // nothing exiled: no "it" (mix18 Doom's Time Platform: time counters "on it" in exile, never on the source)
       if (rd.form === 'with_return' && !ctx.announcing) return false;   // T326: "exile … with N time counters on it" exiled nothing (a "may" declined): no counters
     }
     // A Class's "Level N" (716.2a), resolving: the Class becomes level N if it is still on the battlefield ("When this Class

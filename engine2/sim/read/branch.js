@@ -627,6 +627,8 @@ const READ = [
   [/^if (?:it'?s|it is) an? (vehicle|equipment|aura|saga|class|shrine|cartouche|curse|fortification|treasure|clue|food|gate|cave|desert)$/, m => ({ k: 'card_type', sub: m[1] })],
   // T326: "If it's a noncreature, nonland card" (Narset Transcendent): neither card type
   [/^if (?:it'?s|that card is|it is) a non(creature|planeswalker|land|artifact|enchantment|instant|sorcery), non(creature|planeswalker|land|artifact|enchantment|instant|sorcery) card$/, m => ({ k: 'and', parts: [{ k: 'card_type', type: m[1], neg: true }, { k: 'card_type', type: m[2], neg: true }] })],   // Oathkeeper, Takeno's Daisho: "if it's a Samurai card" (a subtype; the card types above)
+  // b48 (Princess Yue: "When Princess Yue dies, if she was a nonland creature, return this card …"): as it last existed (filter.js)
+  [/^if (?:he|she|it|they) (?:was|were) an? nonland creature$/, () => ({ k: 'lki_nonland_creature' })],
   [/^if it had (?:a counter|counters|one or more counters) on it$/, () => ({ k: 'lki_ctr' })],   // Leader's Talent: as it last existed
   // e2 (Fang, Roku's Companion: "When Fang dies, if he wasn't a Spirit, …"): a subtype it had, as it last existed (filter.js)
   [/^if (?:he|she|it|they) (?:wasn'?t|was not|weren'?t) an? ([a-z]+)$/, m => (require('./filter').isSub(m[1]) ? { k: 'lki_not_sub', sub: m[1] } : null)],
@@ -1380,6 +1382,9 @@ const READ_TAIL = [
   // T223: "if it's the first time that creature has become tapped this turn" (Captain America, Living Legend: Game#tappedNow keeps
   // each permanent's taps this turn, o.tapN / o.tapT); "if you sacrificed three or more Clues this turn" (Havengul Laboratory:
   // turnLog 'sac', a subtype or card type)
+  // mix18 (Tale of Katara and Toph: "Whenever this creature becomes tapped for the first time during each of your turns"): the
+  // data's condition; on a becomes-tapped trigger only (filter.js first_tap_yours: no answer on any other event)
+  [/^for the first time during each of your turns$/, () => ({ k: 'first_tap_yours' })],
   [/^if it'?s the first time (?:that creature|that permanent|it) has become tapped this turn$/, () => ({ k: 'turn', what: 'first_tap' })],
   [/^if you(?:'ve)? sacrificed (\w+) or more ([a-z]+?)s? this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'sac_n', n: num(m[1]), noun: m[2] })],
   [/^if you'?ve discarded a card this turn$/, () => ({ k: 'turn', what: 'you_discarded' })],
@@ -1959,7 +1964,7 @@ const WORDS = [
   /^(your|their) (second|third) spell each turn$/,   // 88
   /^if two or more of those creatures are attacking you(?: and\/or planeswalkers you control)?$/,   // 89
   /^if it(?:'?s not| isn'?t) (?:their|that player'?s) turn$/,   // 90
-  /^if a permanent was put into your hand from the battlefield this turn$/,   // 91
+  /^if a permanent was (?:put into|returned to) your hand from the battlefield this turn$/,   // 91 (mix18 Miles O'Brien, Transporter Ops: "returned to")
   /^(?:if )?there are (\w+) or more (permanent )?cards in your graveyard$/,   // 92
   /^mana value \d+ or less$/,   // 93
   /^attacks for the first time each turn$/,   // 94

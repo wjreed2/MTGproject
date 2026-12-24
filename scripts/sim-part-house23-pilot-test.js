@@ -1534,5 +1534,72 @@ row('Tomik, Distinguished Advokist: lands can\'t be the targets of its controlle
     check(tomik ? 'with Tomik: the Forest stays' : 'without: the Forest is destroyed', (f.zone === 'battlefield') === tomik && !H.skips().length, [f.zone, H.skips()]);
   }
 });
+row('Danitha, Spear of Agony: "a spell that targets an opponent or a creature an opponent controls" (online b48)', () => {
+  for (const [sp, at, want] of [['Lightning Bolt', 'player:op', 1], ['Lightning Bolt', 'op:Hill Giant', 1], ['Giant Growth', 'me', 0]]) {
+    const H = mk({ me: ['Danitha, Spear of Agony', sp, 'Swamp x12'], op: ['Hill Giant'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    const d = H.put('me:Danitha, Spear of Agony'); H.put('op:Hill Giant'); H.settle(); g.phase = 'main1';
+    g.move(g.you.library.find(o => nm(o) === sp), 'hand');
+    H.cast('me:' + sp, { pool: [sp === 'Giant Growth' ? 'G' : 'R'], aim: at === 'me' ? d : at }); H.settle();
+    const n = (d.counters || {})['+1/+1'] || 0;
+    check(sp + ' at ' + at + ': ' + want + ' counter', n === want && !H.skips().length, [n, H.skips()]);
+  }
+});
+row('Princess Yue: "When Princess Yue dies, if she was a nonland creature, return this card … a land named Moon" (online b48)', () => {
+  const H = mk({ me: ['Princess Yue', 'Island x8'], op: ['Murder', 'Swamp x8'], op2: [] }, { ai: true, cards }); const g = H.G('me'), o = H.G('op');
+  const y = H.put('me:Princess Yue'); H.settle(); o.phase = 'main1';
+  o.move(o.you.library.find(x => nm(x) === 'Murder'), 'hand');
+  H.cast('op:Murder', { pool: ['B', 'B', 'C'], aim: y }); H.settle();
+  const back = y.zone === 'battlefield' ? y : null;
+  check('back as a tapped land, not a creature', !!back && back.tapped && !g.isCreature(back) && !H.skips().length, [back && back.zone, back && back.tapped, back && g.isCreature(back), H.skips()]);
+});
+row('Tale of Katara and Toph: granted "becomes tapped for the first time during each of your turns" counter, once (online mix18)', () => {
+  const H = mk({ me: ['Tale of Katara and Toph', 'Hill Giant', 'Forest x8'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  H.put('me:Tale of Katara and Toph'); const c = H.put('me:Hill Giant'); H.settle(); g.phase = 'main1';
+  c.tapped = true; g.tappedNow([c]); H.settle(); c.tapped = false; c.tapped = true; g.tappedNow([c]); H.settle();
+  const n = (c.counters || {})['+1/+1'] || 0;
+  check('two taps this turn: one counter', n === 1 && !H.skips().length, [n, H.skips()]);
+});
+row('Savage Offensive kicked: the "Kicker {G}" line carries no condition of its own (online mix18)', () => {
+  const H = mk({ me: ['Savage Offensive', 'Hill Giant', 'Mountain x8'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const c = H.put('me:Hill Giant'); H.settle(); g.phase = 'main1';
+  g.move(g.you.library.find(o => nm(o) === 'Savage Offensive'), 'hand');
+  H.cast('me:Savage Offensive', { pool: ['R', 'C', 'G'], kicked: true }); H.settle();
+  const ch = g.chars(c);
+  check('first strike and +1/+1', ch.keywords.has('first strike') && ch.power === 4 && !H.skips().length, [[...ch.keywords], ch.power, H.skips()]);
+});
+row('Doom\'s Time Platform: "exile target nonland card … with two time counters on it": none to exile, no counters on the Platform (online mix18)', () => {
+  for (const gy of [false, true]) {
+    const H = mk({ me: ["Doom's Time Platform", 'Hill Giant', 'Divination', 'Island x8'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    const p = H.put("me:Doom's Time Platform"); H.put('me:Hill Giant'); H.settle();
+    if (gy) g.move(g.you.library.find(o => nm(o) === 'Divination'), 'graveyard');
+    H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+    const dv = [...g.you.exile, ...g.you.graveyard, ...g.you.library].find(o => nm(o) === 'Divination');
+    const ok = !((p.counters || {}).time) && (gy ? dv.zone === 'exile' && (dv.counters || {}).time === 2 && !!dv.gainedSuspend : true);
+    check(gy ? 'Divination exiled with 2 time counters and suspend' : 'empty graveyard: nothing happens', ok && !H.skips().length, [p.counters, dv.zone, dv.counters, H.skips()]);
+  }
+});
+row('Gadwick, the Wizened: a copy from Archmage of Echoes draws X too; the AI pays no X that draws its library out (online mix18)', () => {
+  { const H = mk({ me: ['Gadwick, the Wizened', 'Archmage of Echoes', 'Island x30'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    H.put('me:Archmage of Echoes'); H.settle(); g.phase = 'main1';
+    g.move(g.you.library.find(o => nm(o) === 'Gadwick, the Wizened'), 'hand'); const h0 = g.you.hand.length;
+    H.cast('me:Gadwick, the Wizened', { pool: ['U', 'U', 'U', 'C', 'C', 'C'], x: 3 }); H.settle();
+    check('X=3, two Gadwicks enter: 6 cards drawn', g.you.hand.length - (h0 - 1) === 6 && !H.skips().length, [g.you.hand.length - (h0 - 1), H.skips()]); }
+  { const H = mk({ me: ['Gadwick, the Wizened', 'Island x12'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    lands(H, 12, 'Island'); H.settle(); g.phase = 'main1';
+    g.move(g.you.library.find(o => nm(o) === 'Gadwick, the Wizened'), 'hand');
+    while (g.you.library.length > 14) g.move(g.you.library[0], 'exile');
+    const lib = g.you.library.length; const was = g._xCapAsk; g._xCapAsk = true; let c; try { c = g.castable(g.you.hand.find(o => nm(o) === 'Gadwick, the Wizened'), 'hand'); } finally { g._xCapAsk = was; }
+    check('library ' + lib + ': X at most library - 10', !!c && c.x <= lib - 10 && c.x >= 1, [lib, c && c.x]); }
+});
+row('Miles O\'Brien, Transporter Ops: "if a permanent was returned to your hand from the battlefield this turn, draw a card" (online mix18)', () => {
+  for (const bounce of [true, false]) {
+    const H = mk({ me: ["Miles O'Brien, Transporter Ops", 'Hill Giant', 'Island x10'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    H.put("me:Miles O'Brien, Transporter Ops"); H.put('me:Hill Giant'); H.settle();
+    const l0 = g.you.library.length;
+    H.turn('me', { main1: () => { if (bounce) g.move(g.bf.find(o => nm(o) === 'Hill Giant'), 'hand'); } });
+    const drawn = l0 - g.you.library.length;
+    check(bounce ? 'a bounce this turn: the end step draws (2 in all)' : 'nothing bounced: the draw step only', drawn === (bounce ? 2 : 1) && !H.skips().length, [drawn, H.skips()]);
+  }
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
