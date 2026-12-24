@@ -917,6 +917,10 @@ function interpretText(text) {
   // last known toughness, Game#move obj.lastToughness); a card's printed toughness
   eat(/\bwith equal or lesser toughness\b/g, (g, o) => { const T = g.table || g, rc = T.runCtx, d = rc && rc.evt && rc.evt.obj; const t = d && (d.lastToughness != null ? d.lastToughness : d.def && d.def.baseToughness); return t != null && o.def.baseToughness != null && o.def.baseToughness <= t; });
   eat(/\bwith mana value equal to the damage dealt\b/g, (g, o, src) => { const T = g.table || g, rc = T.runCtx; const n = rc && rc.evt && rc.evt.amount; return n != null && (o.def.mv || 0) === n; });
+  // online b43 (Covert Technician "an artifact card with mana value less than or equal to that damage"): the same event's damage, as a bound
+  { const dmgN = g => { const T = g.table || g, rc = T.runCtx; return rc && rc.evt && rc.evt.amount; };
+    eat(/\bwith mana value less than or equal to (?:that damage|the damage dealt)\b/g, (g, o) => { const n = dmgN(g); return n != null && (o.def.mv || 0) <= n; });
+    eat(/\bwith mana value greater than or equal to (?:that damage|the damage dealt)\b/g, (g, o) => { const n = dmgN(g); return n != null && (o.def.mv || 0) >= n; }); }
   // Loot, Exuberant Explorer: "…with mana value less than or equal to the number of lands you control"
   // T326 (Profaner of the Dead): "with toughness less than the exploited creature's toughness": its last known stat on the
   // 'exploits' event the resolving trigger is about (Game EXPLOIT_REC otherPower / otherToughness; effects.js run: holder.runCtx)
@@ -3311,6 +3315,12 @@ function evalRd(g, rd, ctx, src) {
       const o = (ctx && ctx.evt && ctx.evt.obj) || src; if (!o) return undefined;
       const p = o.zone === 'battlefield' ? (o.home || g).chars(o).power : o.lastPower; if (p == null) return undefined;
       return rd.op === '<=' ? p <= rd.n : p >= rd.n; }
+    case 'lk_attacking': {   // b41: the object the ability is about (the event's, else the one it acted on), as it last existed
+      let o = ctx && ctx.evt && ctx.evt.obj; if (!o && ctx && ctx.picked) for (const v of ctx.picked.values()) { const x = [].concat(v || []).find(y => y && y.def); if (x) { o = x; break; } }
+      if (!o && ctx) o = [].concat(ctx.last || []).find(y => y && y.def); if (!o) return null;
+      const at = o.zone === 'battlefield' ? !!o.attacking : !!o.lastAttacking;
+      return rd.neg ? !at : at;
+    }
     case 'lk_blocking': {   // the object as it last existed on the battlefield (603.10a: a dies trigger's creature)
       const o = (ctx && ctx.evt && ctx.evt.obj) || src; if (!o) return false;
       const b = o.zone === 'battlefield' ? !!o.blocking : !!(o.lki && o.lki.blocking);

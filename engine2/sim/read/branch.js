@@ -1165,6 +1165,9 @@ const READ_TAIL = [
   [/^if (it|this creature) was blocked this turn$/, m => ({ k: 'turn', what: 'was_blocked', who: m[1] === 'it' ? 'it' : 'self' })],
   [/^if this creature attacked or blocked this turn$/, () => ({ k: 'turn', what: 'fought', who: 'self' })],
   [/^if it (was|wasn'?t) blocking$/, m => ({ k: 'lk_blocking', neg: m[1] !== 'was' })],
+  // online b41 (Prophesied End "Destroy target creature. If it wasn't attacking, its controller draws a card."): the creature as it
+  // last existed (Game#move lastAttacking)
+  [/^if it (was|wasn'?t) attacking$/, m => ({ k: 'lk_attacking', neg: m[1] !== 'was' })],
   // P33g: the spells you cast this turn (castLog): "if you've cast another blue spell this turn" (Dream Thief), "if it was the
   // second spell you cast this turn" (Codespell Cleric)
   [/^if you'?ve cast another (white|blue|black|red|green) spell this turn$/, m => ({ k: 'turn', what: 'colour_spell', colour: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[m[1]], other: true })],

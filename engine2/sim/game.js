@@ -867,7 +867,6 @@ class Game {
     }
     for (const r of [].concat(d.optUnread || [], (d.backDef && d.backDef.optUnread) || [], d.formBase && d.formBase.optUnread || [])) this.skip(name, r);
     // Replicate on a permanent spell: a copy of an Aura spell would need its own target to enchant (not modelled).
-    if (d.opt && d.opt.replicate && d.isAura) this.skip(name, 'replicate on an Aura spell: the copies\' Aura targets are not modelled');
     if (d.otherFaces.length && !d.backDef && !d.prepDef && !d.flipDef) this.skip(name, 'other face not played (' + d.layout + ')');
     if (d.ptFallback || (d.backDef && d.backDef.ptFallback)) this.skip(name, 'power/toughness from the hand-kept fallback (engine2/sim/face-pt.json): the catalog row has no face stats — run scripts/backfill-face-stats.js');
     // (T326: a Vehicle printed with no crew ability at all, Weatherlight Compleated, is never crewed by rule: no gap)

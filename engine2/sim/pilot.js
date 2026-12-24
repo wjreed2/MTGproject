@@ -4309,6 +4309,16 @@ function makePilot(options) {
       return g.livingOpps().some(p => p.game !== caster);
     },
     chooseAuraHost(g, aura) {
+      const r = this.chooseAuraHost1(g, aura);
+      // (mix16 Changing Loyalty replicated: copies of an Aura spell each go to a host the others are not aimed at, on the same side,
+      // while there is one, Game#auraCopyTarget g.spreadTargets)
+      if (r && g.spreadTargets && g.spreadTargets.has(r) && g.enchantHosts && !aura.def.bestowed) {
+        const side = (r.home || g) === g, val = o => ((o.home || g).isCreature(o) ? (o.home || g).chars(o).power : 1) + (o.isCommander ? 50 : 0);
+        const alt = g.enchantHosts(aura).filter(o => o.zone === 'battlefield' && !g.spreadTargets.has(o) && ((o.home || g) === g) === side).sort((a, b) => val(b) - val(a))[0];
+        if (alt) return alt; }
+      return r;
+    },
+    chooseAuraHost1(g, aura) {
       // A bestowed Aura: on our own creature that gains most from it, the commander first.
       if (aura.def.bestowed) return bestowPick(g, aura);
       // P38c: only what its enchant line allows (read/keyword.js rdKw.enchant; targeted when cast, Game#enchantHosts)

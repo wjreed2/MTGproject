@@ -531,7 +531,7 @@ function read(e, a, def, where, ptext, prev, effs) {
       const home = (function find(es) { for (const x of es || []) { if (x === e) return es; const r = x && typeof x === 'object' && (find(x.sub) || find(x.else)); if (r) return r; } return null; })((effs && effs.includes(e)) ? effs : (a && a.effects) || []);
       if (xm && home) { const later = home.slice(home.indexOf(e) + 1), sib = [];
         for (const x of later) { const xt = lc((x && x.text) || '').trim(); if (x && /^(?:set_pt|grant_keyword|change_type)$/.test(x.op) && xt && xm[1].includes(xt.replace(/^except /, ''))) sib.push(x); else break; }
-        if (sib.length) { sh.text = t + ', except ' + xm[1]; exRest = sib; } } }
+        if (sib.some(x => x.op === 'set_pt' || x.op === 'change_type')) { sh.text = t + ', except ' + xm[1]; exRest = sib; } } }   // (a keyword alone, Kiki-Jiki's "except it has haste", was read before)
     let r = null;
     try { r = CT.read(sh, a, def, where, ptext, prev, (effs || []).map(x => (x === e ? sh : x))); } catch (err) { return unread('token copy: ' + err.message); }
     if (!r) return unread('token copy: ' + (t || aw));

@@ -1487,5 +1487,31 @@ row('Saheeli, Radiant Creator: a token copy "except it\'s a 5/5 artifact creatur
   H.turn('me', { main1: () => {}, main2: () => { const tk = g.bf.find(o => nm(o) === 'Sol Ring' && o.isToken); seen = tk && [g.chars(tk).power, g.chars(tk).toughness, g.isCreature(tk), g.hasKw(tk, 'haste')]; } });
   check('the Sol Ring token is a 5/5 creature with haste', JSON.stringify(seen) === '[5,5,true,true]' && !H.skips().length, [seen, H.skips()]);
 });
+row('Prophesied End: "Destroy target creature. If it wasn\'t attacking, its controller draws a card." (online b41)', () => {
+  const H = mk({ me: ['Prophesied End', 'Plains x8'], op: ['Hill Giant', 'Mountain x8'], op2: [] }, { ai: true, cards }); const g = H.G('me'), o = H.G('op');
+  const hg = H.put('op:Hill Giant'); H.settle(); g.phase = 'main1';
+  g.move(g.you.library.find(x => nm(x) === 'Prophesied End'), 'hand'); const h0 = o.you.hand.length;
+  H.cast('me:Prophesied End', { pool: ['W', 'C', 'C'], aim: hg }); H.settle();
+  check('a Giant that was not attacking: destroyed, its controller draws one', hg.zone === 'graveyard' && o.you.hand.length === h0 + 1 && !H.skips().length, [hg.zone, o.you.hand.length - h0, H.skips()]);
+});
+row('Way of the Healer: a granted "[−2]: … Surveil 1." reads (the closing quote is not part of the words) (online mix17)', () => {
+  const H = mk({ me: ['Way of the Healer', 'Island x8'], op: [], op2: [] }, { ai: true, cards });
+  const w = H.put('me:Way of the Healer'); H.settle();
+  check('no keyword gap', !H.skips().length && !require('../engine2/sim/read/keyword').unreadOf(w.def).length, [H.skips()]);
+});
+row('Covert Technician: "an artifact card with mana value less than or equal to that damage" from hand onto the battlefield (online b43)', () => {
+  const H = mk({ me: ['Covert Technician', 'Sol Ring', 'Island x8'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me'), o = H.G('op');
+  const ct = H.put('me:Covert Technician'); ct.sick = false; const sr = g.you.library.find(x => nm(x) === 'Sol Ring'); g.move(sr, 'hand'); H.settle();
+  H.turn('me', { attack: [['me:Covert Technician', 'op']] });
+  check('Sol Ring (1) put in after the combat damage', sr.zone === 'battlefield' && !H.skips().length, [sr.zone, H.skips(), H.log(/Covert|Sol Ring/, 5)]);
+});
+row('Changing Loyalty replicated: each Aura copy enchants a creature, the copies spread over the hosts (online mix14-17)', () => {
+  const H = mk({ me: ['Changing Loyalty', 'Island x12'], op: ['Hill Giant', 'Gray Ogre', 'Mountain x8'], op2: [] }, { ai: true, cards }); const g = H.G('me'), o = H.G('op');
+  const a = H.put('op:Hill Giant'), b = H.put('op:Gray Ogre'); H.settle(); g.phase = 'main1';
+  g.move(g.you.library.find(x => nm(x) === 'Changing Loyalty'), 'hand');
+  H.cast('me:Changing Loyalty', { pool: ['B', 'C', 'C', 'C', 'C', 'C'], aim: a, replicate: 1 }); H.settle();
+  const auras = g.bf.filter(x => nm(x) === 'Changing Loyalty'), hosts = new Set(auras.map(x => x.attachedTo));
+  check('three Auras, both creatures enchanted, no gap', auras.length === 3 && hosts.has(a) && hosts.has(b) && !H.skips().length, [auras.length, [...hosts].map(x => x && nm(x)), H.skips()]);
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

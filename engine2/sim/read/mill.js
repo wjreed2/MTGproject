@@ -249,7 +249,7 @@ function read(e, a, def, cl) {
     const cs = require('./clauses').clausesOf(a.text, /\bmills?\b/);
     cl = cs.length === 1 ? cs[0] : null;
   }
-  const words = (VERB.test(own) ? own : lc(cl || own)).replace(/\.$/, '').replace(/,$/, '');   // (T326, Flotsam // Jetsam: the data cut the sentence at its comma)
+  const words = (VERB.test(own) ? own : lc(cl || own)).replace(/\.$/, '').replace(/,$/, '').replace(/^([^"]*)\.?"$/, '$1');   // (mix17: a quoted grant's last clause keeps its closing quote)   // (T326, Flotsam // Jetsam: the data cut the sentence at its comma)
   const rd = { key, words, form: null };
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
   // (T326, Binding Negotiation: a copy of the effect with no words of its own (runList clones the branch's sub): its sentence in the ability's text)
