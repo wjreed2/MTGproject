@@ -1369,6 +1369,7 @@ function counterItem(g, T, it, rd, ctx) {
     ctx.counteredN = (ctx.counteredN || 0) + 1;   // T198: "for each spell and ability countered this way" (Glen Elendra's Answer)
     return true;
   }
+  if (it.obj) ctx.counterAim = it.obj;   // online 24 Dec (Tibalt's Trickery): "that spell" by name, a copy too, or one that can't be countered
   if (it.g) ctx.counteredCtl = it.g;   // T20: "Its controller manifests dread" (Fear of Impostors): its controller, whoever that is
   if (it.g && it.g !== g) { ctx.thatController = it.g; ctx.removed = it.obj; }      // "its controller creates a 2/2 Bird" (Swan Song)
   const miss = !!(rd.destIf && it.obj && !require('./read/counter_spell').destFits(rd, it.obj.def));   // T326: Thranduil's Decree
@@ -17027,8 +17028,8 @@ function shapeOp(g, e, ctx, rdOver) {
     } else objs = [];
   }
   if (sp.unlessIs) objs = objs.filter(o => !(o.def.types.has(sp.unlessIs) || F.hasSub(o.home || g, o, sp.unlessIs)));
+  if (((sp.types || {}).add || (sp.types || {}).set || []).includes('creature')) ctx.becameCreature = objs.slice();   // T247: "each artifact that became a creature this way" (Rise and Shine: put_counter below; none, online 24 Dec: nothing for it)
   if (!objs.length) return false;
-  if (((sp.types || {}).add || (sp.types || {}).set || []).includes('creature')) ctx.becameCreature = objs.slice();   // T247: "each artifact that became a creature this way" (Rise and Shine: put_counter below)
   if (sp.may && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, e.text || ctx.abilityText || 'you may have it change')) return false;
   // the numbers an effect locks in as it resolves (608.2h): X, and "where X is …"
   const lock = v => {
@@ -19223,7 +19224,7 @@ function peek(g, e, ctx) {
 function exileUntilTheirs(g, e, rd, ctx) {
   const h = rd.whose === 'countered_ctl' ? ctx.counteredCtl : null;
   if (!h || h.eliminated) return skip(g, ctx, 'exile until: whose library');
-  const ref = ctx.countered && ctx.countered.obj;
+  const ref = (ctx.countered && ctx.countered.obj) || ctx.counterAim;
   if (rd.diffName && !ref) return skip(g, ctx, 'exile until: no spell to compare the name with');
   const lib = h.you.library, took = [];
   let hit = null;

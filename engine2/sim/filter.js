@@ -1507,7 +1507,7 @@ function quantity(g, n, ctx, dflt) {
   else if ((v = ownAmount(g, rda.base ? require('./read/amount').read({ kind: 'variable', formula: rda.base }) : rda, ctx)) !== undefined) { /* worked out from the fields */ }
   else if (rda.base === 'x') v = ctx && ctx.x != null ? ctx.x : ctx && ctx.src && ctx.src.paidX != null ? ctx.src.paidX : ctx && ctx.src && ctx.src.zone === 'battlefield' ? 0 : null;   // "half X", "twice X": X as paid (a permanent not cast: 0, 107.3m)
   else v = quantity0(g, rda.base ?Object.assign({}, n, { kind: 'variable', formula: rda.base }) : n, ctx, rda.base ? null : dflt);   // the wrapped words alone
-  if (v == null && rda.what === 'carry') v = carried(ctx);
+  if (v == null && rda.what === 'carry') v = carried(ctx, g);
   // c5c34c (Arcee, Acrobatic Coupe): "Whenever you cast a spell that targets one or more creatures or Vehicles you control, put that many
   // +1/+1 counters on ~": that many = the spell's targets the head names, as announced (read/trigger_cast_spell.js targetHits)
   if (v == null && rda.what === 'carry' && ctx && ctx.evt && ctx.triggerRec && ctx.triggerRec.a && ctx.triggerRec.a.trigger && ctx.triggerRec.a.trigger.event === 'cast_spell') {
@@ -2241,7 +2241,7 @@ function turnTally(g, r, ctx) {
   if (r.tally === 'spells' && r.lessFirst) v -= 1;   // T326 (Outlaw Stitcher): "… other than the first"
   return Math.max(0, v);
 }
-function carried(ctx) {
+function carried(ctx, g0) {
   if (ctx && ctx.amount != null) return ctx.amount;
   if (ctx && ctx.evt && ctx.evt.amount != null) return ctx.evt.amount;
   // c5c34c (Ingenious Artillerist "whenever one or more artifacts you control enter, … that much damage"; Screeching Scorchbeast
@@ -2261,6 +2261,12 @@ function carried(ctx) {
     const f = Object.assign({}, tr.subject || {}, { text: null, controller: null, all: null });
     const at = ((g.combat.declared || g.combat.attackers) || []).filter(o => o.zone === 'battlefield' && o.attacking && (o.home || g) === g && matches(g, f, o, ctx.src));
     return Math.max(at.length, 1);
+  }
+  // online 24 Dec (Voracious Bibliophile: "Whenever you cast a spell with one or more targets, draw that many cards"): the cast
+  // spell's targets, as it was announced (each object or player once)
+  if (g0 && ev && ev.obj && tr && tr.event === 'cast_spell' && /\bwith one or more targets\b/i.test(String(rec.a.text || ''))) {
+    const it = (g0.casting && g0.casting.obj === ev.obj && g0.casting) || (g0.table ? g0.table.stack : []).find(x => x && x.obj === ev.obj);
+    return it ? new Set(stackTargets(it).filter(Boolean)).size : null;
   }
   return null;
 }
@@ -4237,6 +4243,11 @@ function condition(g, cond, ctx) {
   if (mm && !(RB.read(cond) && (RB.read(cond).k === 'poison' || RB.read(cond).k === 'that_pl' || RB.read(cond).k === 'any_gy' || RB.read(cond).k === 'zone_any' || RB.read(cond).k === 'room_door_names'))) {   // (T117 zone_any: "if a graveyard has twenty or more cards in it" is any player's)   // (T79: the metric counts the caster's own hand / life; 'that player has …' is another player's (Davriel, Misers' Cage))
     const v = metricValue(g, mm[1], src, ctx); if (v != null) return cmp(v, { op: mm[2] === '==' ? '=' : mm[2], n: +mm[3] }); }
   { const rd = RB.read(cond); if (rd && rd.k !== 'text') { const r = evalRd(g, rd, ctx, src); if (r !== undefined) return r; } }
+  // online 24 Dec (Snake Umbra's granted "Whenever this creature deals damage to an opponent, you may draw a card"): the data files
+  // the damage trigger's own head (and the "you may" the effect's reading carries, rd.may) as the effect's condition: the trigger
+  // (read/trigger_damage.js, its head) heard exactly that already
+  { const t0 = lc(String(cond.text || '').trim()).replace(/[.,]$/, '').replace(/;\s*you may$/, ''), tr = ctx && ctx.triggerRec, TDMG = require('./read/trigger_damage');
+    if (tr && tr.a && tr.a.trigger && TDMG.EVENTS.has(tr.a.trigger.event) && /^deals? (?:combat )?damage to [a-z ]+$/.test(t0)) { const h = TDMG.headOf(String(tr.a.text || '')); if (h && h.endsWith(t0)) return true; } }
   // T326 (Moonshadow): a trigger's "while this creature has a -1/-1 counter on it" (read/trigger_leave.js): the same test as its "if"
   { const wc = /^while ((?:this creature|~) has an? [+-]\d\/[+-]\d counter on it)$/.exec(lc(String(cond.text || '').trim()).replace(/\.$/, ''));
     if (wc) return condition(g, { text: 'if ' + wc[1] }, ctx); }

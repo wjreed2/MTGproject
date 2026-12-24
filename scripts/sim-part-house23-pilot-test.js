@@ -579,5 +579,32 @@ row('Bloodchief Ascension', () => {
   check('three quest counters, two cards to an opponent\'s graveyard: 2 life twice', H.G('op').you.life === 36 && g.you.life === 44, [H.life(), H.z('op', 'graveyard')]);
 });
 
+console.log("A granted damage trigger whose data condition restates its head (Snake Umbra)");
+row('Snake Umbra', () => {
+  const H = pod({ me: ['Snake Umbra', 'Hill Giant', 'Forest x8'] }); const g = H.G('me');
+  H.put('me:Hill Giant'); H.cast('me:Snake Umbra', { aim: 'me:Hill Giant' });
+  g.you.hand.slice().forEach(c => g.move(c, 'library'));
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  check('the enchanted creature deals damage to an opponent: I draw a card (besides the draw step)', g.you.hand.length === 2 && H.skips().length === 0, [g.you.hand.length, H.skips(), H.life()]);
+});
+
+console.log("An overload on our own permanents (Rise and Shine) only with two or more of them (online mix2 game 60)");
+row('Rise and Shine', () => {
+  for (const mine of [0, 2]) {
+    const { log } = turn(['Rise and Shine', 'Sol Ring', 'Mind Stone', 'Island x10'], ['Sol Ring', 'Plains x8'], (H, g) => { lands(H, 7, 'Island'); H.put('op:Sol Ring'); if (mine) { H.put('me:Sol Ring'); H.put('me:Mind Stone'); } H.put('me:Rise and Shine', 'hand'); });
+    check(mine ? 'two artifacts of ours: overloaded, each a 4/4' : 'no artifact of ours: not cast', mine ? did(log, /cast Rise and Shine with overload/) && log.filter(s => /4 \+1\/\+1 counters on/.test(s)).length === 2 : !did(log, /cast Rise and Shine/), log.filter(s => /Rise and Shine|creature|counters/.test(s)));
+  }
+});
+
+console.log("Voracious Bibliophile: draw as many cards as the cast spell has targets (online b3 game 16)");
+row('Voracious Bibliophile', () => {
+  const H = pod({ me: ['Voracious Bibliophile', 'Lightning Bolt', 'Thoughtcast', 'Island x8'] }); const g = H.G('me');
+  H.put('me:Voracious Bibliophile');
+  let n = g.you.hand.length; H.cast('me:Lightning Bolt', { aim: 'player:op' });
+  check('a one-target spell: one card', g.you.hand.length === n + 1 && H.skips().length === 0, [g.you.hand.length - n, H.skips()]);
+  n = g.you.hand.length; H.cast('me:Thoughtcast');
+  check('a spell with no targets: no trigger draw (Thoughtcast draws its own two)', g.you.hand.length === n + 2, g.you.hand.length - n);
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

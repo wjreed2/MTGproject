@@ -908,7 +908,7 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
     rd.to = 'aim'; rd.aim = { player: null, creature: !!kinds.creature, planeswalker: !!kinds.planeswalker, battle: !!kinds.battle, n: 1, min: 1 };
     // the data's object narrows it as for any target ("Choose target attacking or blocking creature", Practiced Tactics)
     const f = Object.assign({}, o); delete f.types; delete f.text; const ot = lc(o.text || '').trim();
-    if (ot && !/^(?:player or planeswalker|creature or planeswalker|creature or player|opponent or planeswalker|any target)$/.test(ot)) f.text = ot;
+    if (ot && !/^(?:target )?(?:player or planeswalker|creature or planeswalker|creature or player|opponent or planeswalker|any target)$/.test(ot)) f.text = ot;
     if (Object.keys(f).length) rd.aim.filter = f;
   } else if (/^\s*to enchanted creature\b/.test(toW)) { rd.to = 'it'; rd.it = 'host'; }   // Tilonalli's Crown, Fatal Attraction
   // house5: "Whenever another source you control deals exactly 1 damage to a permanent or player, ~ deals 2 damage to that
@@ -942,7 +942,7 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
       if (Object.keys(f).length) aim.filter = f;
       // (the division is not a quality of the target: "divided as you choose among …" is read above)
       const ot = lc(o.text || '').replace(/\bdivided (?:as you choose|evenly)(?: among (?:them|those targets))?(?: instead)?\b/, '').replace(/;\s*any number of targets,?\s*damage\s*$/, '').trim();   // (Hail of Arrows: the data's count words after "attacking")
-      if (ot && !/^(?:player or planeswalker|creature or planeswalker|creature or player|opponent or planeswalker|any target)$/.test(ot)) aim.filter = Object.assign({}, aim.filter || {}, { text: ot });
+      if (ot && !/^(?:target )?(?:player or planeswalker|creature or planeswalker|creature or player|opponent or planeswalker|any target)$/.test(ot)) aim.filter = Object.assign({}, aim.filter || {}, { text: ot });
       // the data's own object types narrow "target creature" ("target creature with flying") but never widen the words
       Object.assign(aim, countOf(/\beach of them\b/.test(toW) && /\bchoose any target, then choose another target\b/.test(lc(e.text)) ? lc(e.text) : toW, t));   // Comet Storm: the targets are chosen in the sentence before
       if (/\banother target\b|\bother target\b|\ba third target\b/.test(toW)) aim.another = true;   // (T134: Cone of Flame's "a third target")

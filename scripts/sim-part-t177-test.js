@@ -99,6 +99,15 @@ check("Tibalt's Trickery: the random count is not fixed (more than one of 1, 2, 
   check("same name passed over: the second Hill Giant is exiled and goes to op's library bottom, Craw Wurm is cast by op", sp.zone === 'graveyard' && g2.zone === 'library' && op.you.library.slice(-4).includes(g2) && wurm.zone === 'battlefield' && op.bf.includes(wurm), { sp: sp.zone, g2: g2.zone, wurm: wurm.zone });
   check('…no gap', !gaps(me, "Tibalt's Trickery").length, gaps(me, "Tibalt's Trickery"));
 }
+{ // online 24 Dec: the countered spell is a copy (Kalamax's copy of Hunting Pack): its name is still the one passed over
+  const { g, t, settle, put, top } = pod([["Tibalt's Trickery"], ['Hill Giant', 'Hill Giant'], []], { active: 1 });
+  const me = g[0], op = g[1];
+  const { item } = stackOf(t, op, put, 'Hill Giant'); item.copy = true;
+  const wurm = top(op, 'Craw Wurm'), g2 = top(op, 'Hill Giant'); ['Swamp', 'Mountain', 'Forest'].map(n => top(op, n));
+  trick(t, me, put, item); settle();
+  check("a copy countered: the Hill Giant on op's library is passed over, Craw Wurm is cast by op", g2.zone === 'library' && wurm.zone === 'battlefield' && op.bf.includes(wurm), { g2: g2.zone, wurm: wurm.zone });
+  check('…no gap', !gaps(me, "Tibalt's Trickery").length, gaps(me, "Tibalt's Trickery"));
+}
 for (const yes of [true, false]) { // the person's spell is countered: the person is asked whether to cast the card found
   const { g, t, settle, put, top, asked } = pod([['Divination'], ["Tibalt's Trickery"], []], { active: 0, human: { may_cast: yes } });
   const me = g[0], op = g[1];

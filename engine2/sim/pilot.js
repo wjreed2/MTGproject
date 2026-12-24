@@ -1401,6 +1401,14 @@ function makePilot(options) {
     for (const o of g.you.hand) {
       if (!overloads(o)) continue;
       const info = g.castable(o, 'overload');
+      // online 24 Dec (Rise and Shine, "target noncreature artifact you control"): an overload on our own permanents is worth it
+      // only with two or more of them; with fewer, the single-target spell (priority: none of ours, not cast)
+      { const lf = (spellEffects(o.def).find(e => e && e.target && e.target.object) || {}).target, f = lf && lf.object;
+        if (f && f.controller === 'you') {
+          let n = 0; try { n = g.bf.filter(q => q.zone === 'battlefield' && !q.phasedOut && F.matches(g, Object.assign({}, f, { text: null }), q, o)).length; } catch (_) { n = 0; }
+          if (info && n >= 2 && !(reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) out.push({ obj: o, info, pr: 30 }); else add(o, 'hand');
+          continue;
+        } }
       const theirs = g.opps.filter(x => !x.dead).reduce((n, x) => n + x.game.bf.filter(q => !q.def.isLand).reduce((m, q) => m + 2 + (x.game.isCreature(q) ? Math.max(0, x.game.chars(q).power) : 0), 0), 0);
       if (info) { if (theirs >= 24 && !(reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) out.push({ obj: o, info, pr: 99 }); }
       else if (landsInPlay(g) < 5) add(o, 'hand');
