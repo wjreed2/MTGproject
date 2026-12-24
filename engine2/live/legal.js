@@ -573,6 +573,11 @@ function legalActions(g, opts) {
       out.push({ id: 'act:' + abilityId(obj, rec), type: 'activate', card: card(obj), ability: abilityId(obj, rec), label: `${obj.def.name}: ${text.slice(0, 80)}`, cost: costText(info.cost), speed: slow ? 'sorcery' : 'instant',
         x: info.extra && info.extra.gyExile && info.extra.gyExile.x ? { min: 0, max: info.x || 0 } : info.x ? { min: 1, max: info.x } : undefined, _: { kind: 'ability', obj, rec, info } });
     }
+    // (live 24 Dec, Ashnod's Altar: "Sacrifice a creature: Add {C}{C}."): a mana ability whose cost sacrifices a creature, artifact
+    // or permanent is no source Game#sources lists; offered here, tapForMana asks what to sacrifice
+    if (!anyForeign.includes(obj) && g.sacOutlets) { const outs = quietly(g, () => g.sacOutlets({ artifacts: true })).filter(x => x.obj === obj && x.mana && !x.many);
+      outs.forEach((o, i) => { const fod = g.bf.some(x => x.zone === 'battlefield' && !x.phasedOut && F.matches(g, Object.assign({}, o.filter, { controller: null }), x, obj));
+        if (fod) out.push({ id: 'act:' + keyOf(obj) + '#sacmana:' + i, type: 'activate', card: card(obj), ability: 'sacmana:' + i, label: `${obj.def.name}: ${String(o.rec.a.text || '').slice(0, 80)}`, cost: String(o.rec.a.text || 'Sacrifice').split(':')[0].trim(), speed: 'instant', _: { kind: 'sac_mana', obj, i } }); }); }
     // Loyalty abilities: one per turn, at sorcery speed.
     if ((sorcery || (g.instantLoyalty && g.instantLoyalty(obj))) && obj.def.loyaltyAbilities.length) for (const rec of quietly(g, () => g.loyaltyOptions(obj))) {   // T18: Teferi's emblem, instant speed
       const li = g.loyaltyAbilitiesOf ? g.loyaltyAbilitiesOf(obj).indexOf(rec) : obj.def.loyaltyAbilities.indexOf(rec);   // (T133: an Aura's granted ones after the printed)
@@ -904,6 +909,21 @@ function payPlan(g, cost, spendOn, srcFilter) {
 /** Tap one mana source into the pool ahead of paying for something. Returns null, or the reason it can't. */
 function tapForMana(g, obj, colour, ability) {
   let s = g.sources().find(x => x.obj === obj) || null;
+  // (live 24 Dec, Ashnod's Altar: "Sacrifice a creature: Add {C}{C}." is no source Game#sources lists (a creature or permanent
+  // outlet is the sacrifice engine's, Game#sacOutlets), so the person could never use it): the person picks what to sacrifice
+  if (!s && obj.zone === 'battlefield' && g.sacOutlets) {
+    const outs = g.sacOutlets({ artifacts: true }).filter(x => x.obj === obj && x.mana && !x.many);
+    if (outs.length) {
+      const o = outs[ability != null && outs[+ability] ? +ability : 0];
+      const fod = g.bf.filter(x => x.zone === 'battlefield' && !x.phasedOut && F.matches(g, Object.assign({}, o.filter, { controller: null }), x, obj) && !(g.cantSacYours && g.cantSacYours(x)));
+      if (!fod.length) return `${obj.def.name}: you have nothing it can sacrifice`;
+      const [pick] = (fod.length === 1 && !g.isHuman ? fod : g.pilot.chooseSacrifice(g, fod, 1, obj)) || [];
+      if (!pick || !fod.includes(pick)) return `${obj.def.name}: nothing sacrificed, no mana`;
+      if (!g.useSacOutlet(o, pick)) return `${obj.def.name}: its mana ability can't be used now`;
+      g.dirty();
+      return null;
+    }
+  }
   if (!s || obj.zone !== 'battlefield') return `${obj.def.name} is not a mana source you can tap now`;
   // (P9c) A permanent with more than one mana ability (Game#sources `alts`): the person names one by its number (0 = the
   // first offered), or by a colour only another of them makes (Vivid Creek's "remove a charge counter: any color").

@@ -1637,5 +1637,21 @@ row('The Legend of Kyoshi II: "Earthbend X, where X is the number of cards in yo
   const o = H.find('me:The Legend of Kyoshi'), a = RE.ofDef(o.def), b = RE.ofDef(o.def);
   check('read twice, X both times', [a, b].every(r => r.length === 1 && !r[0].unread && r[0].x === 'the number of cards in your hand'), [a, b]);
 });
+row('Cult of the Waxing Moon: "transforms into a non-Human creature" makes a Wolf, with no gap (house16)', () => {
+  for (const [dfc, front, want] of [['Thing in the Ice // Awoken Horror', 'Thing in the Ice', 1], ['Delver of Secrets // Insectile Aberration', 'Delver of Secrets', 0]]) {
+    const H = mk({ me: ['Cult of the Waxing Moon', dfc, 'Forest x8'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    H.put('me:Cult of the Waxing Moon'); const d = H.put('me:' + front); H.settle();
+    const w0 = g.bf.filter(o => nm(o) === 'Wolf').length; g.transform(d); H.settle();
+    const w1 = g.bf.filter(o => nm(o) === 'Wolf').length;
+    check(front + ' transforms: ' + want + ' Wolf' + (want === 1 ? '' : ' (Insectile Aberration is a Human Insect)'), w1 - w0 === want && !H.skips().length, [w1 - w0, H.skips()]);
+  }
+});
+row('Storm, Windrider: "Whenever you cast a spell that targets one or more creatures, those creatures gain flying" (online b53)', () => {
+  const H = mk({ me: ['Storm, Windrider', 'Giant Growth', 'Hill Giant', 'Forest x10'], op: ['Hill Giant'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  H.put('me:Storm, Windrider'); const c = H.put('me:Hill Giant'); const oc = H.put('op:Hill Giant'); H.settle(); g.phase = 'main1';
+  g.move(g.you.library.find(o => nm(o) === 'Giant Growth'), 'hand');
+  H.cast('me:Giant Growth', { pool: ['G'], aim: c }); H.settle();
+  check('our Hill Giant flies, theirs does not', g.chars(c).keywords.has('flying') && !H.G('op').chars(oc).keywords.has('flying') && !H.skips().length, [[...g.chars(c).keywords], H.skips()]);
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -915,6 +915,9 @@ function interpretText(text) {
   eat(/\bwith that spell'?s mana value\b/g, (g, o, src) => { const T = g.table || g, rc = T.runCtx; const sp = rc && rc.evt && rc.evt.obj; return !!(sp && sp.def) && (o.def.mv || 0) === mvNow(sp); });
   // t326 (Bane, Lord of Darkness): "a creature card with equal or lesser toughness": than the creature whose death set it off (its
   // last known toughness, Game#move obj.lastToughness); a card's printed toughness
+  // b53 (Storm, Windrider: "Whenever you cast a spell that targets one or more creatures, those creatures gain flying"): the cast
+  // spell's targets, as announced (evt.targets)
+  eat(/^those creatures targeted by the spell$/g, (g, o) => { const T = g.table || g, rc = T.runCtx, ev = rc && rc.evt; return !!(ev && ev.obj && (ev.targets || []).includes(o)); });
   eat(/\bwith equal or lesser toughness\b/g, (g, o) => { const T = g.table || g, rc = T.runCtx, d = rc && rc.evt && rc.evt.obj; const t = d && (d.lastToughness != null ? d.lastToughness : d.def && d.def.baseToughness); return t != null && o.def.baseToughness != null && o.def.baseToughness <= t; });
   eat(/\bwith mana value equal to the damage dealt\b/g, (g, o, src) => { const T = g.table || g, rc = T.runCtx; const n = rc && rc.evt && rc.evt.amount; return n != null && (o.def.mv || 0) === n; });
   // online b43 (Covert Technician "an artifact card with mana value less than or equal to that damage"): the same event's damage, as a bound

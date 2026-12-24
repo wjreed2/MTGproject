@@ -873,6 +873,8 @@ function makeDriver(c, port, hs) {
     activateIntent(g, ev, action) {
       const a = action._, obj = a.obj;
       let run;
+      // (live 24 Dec, Ashnod's Altar): a mana ability that sacrifices a creature or artifact: mana now, no stack (605.3a)
+      if (a.kind === 'sac_mana') { const why = L.tapForMana(g, obj, null, a.i); if (why) D.refuse(why, ev); D.T.run(); return null; }
       switch (a.kind) {
         case 'ability': {
           const rec = a.rec, info = Object.assign({}, a.info), c = rec.a.cost || {}, rd = RA.read(rec.a, obj.def);

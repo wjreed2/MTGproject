@@ -126,5 +126,22 @@ console.log("Cautery Sliver for the person: \"prevent the next 1 damage that wou
   check('Muscle Sliver offered; Gray Ogre not', names.includes('Muscle Sliver') && !names.includes('Gray Ogre'), names);
 }
 
+console.log("Ashnod's Altar for the person (live 24 Dec): \"Sacrifice a creature: Add {C}{C}.\" is offered, asks which creature, and the mana pays for a spell");
+{
+  const asks = [], acts = [];
+  const { T } = scenario(deckOf(["Ashnod's Altar", 'bear', 'red', 'Gray Ogre'], 'Mountain'), [opp(), opp()],
+    { 0: { battlefield: ["Ashnod's Altar", 'Test Bear', 'Test Red', 'Mountain'], hand: ['Gray Ogre'] }, 1: {}, 2: {} },
+    { turn: (ctx, A) => { if (ctx.kind !== 'turn' || ctx.round !== 1 || ctx.phase !== 'main1') return null;
+        if (!A.sac) { A.sac = true; const act = (ctx.actions || ctx.legal || []).find(a => a.card && a.card.name === "Ashnod's Altar"); if (act) acts.push(act.label + '|' + act.cost); return act ? { type: 'activate', id: act.id } : null; }
+        if (!A.cast) { A.cast = true; return { type: 'cast', card: { name: 'Gray Ogre' } }; }
+        return null; },
+      ask(p) { asks.push(p); if (p.what === 'sacrifice') { const o = (p.options || []).find(x => x.name === 'Test Bear'); return o ? { choose: [o.key] } : null; } return null; } }, { maxTurns: 1 });
+  const g0 = T.games[0];
+  check('offered as an action', acts.length === 1 && /Sacrifice a creature/.test(acts[0]), acts);
+  check('asked which creature to sacrifice', asks.some(p => p.what === 'sacrifice'), asks.map(p => p.kind + ':' + p.what));
+  check('Test Bear sacrificed (Test Red kept); Gray Ogre cast with {C}{C} and the Mountain', g0.you.graveyard.some(o => o.def.name === 'Test Bear') && g0.bf.some(o => o.def.name === 'Test Red') && g0.bf.some(o => o.def.name === 'Gray Ogre'),
+    { gy: g0.you.graveyard.map(o => o.def.name), bf: g0.bf.map(o => o.def.name) });
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
