@@ -291,10 +291,6 @@
      "the deck check never saw this work: Then they put the exiled cards on the bottom of their library in a random order.",
      "the deck check never saw this work: They may cast that card without paying its mana cost."
     ],
-    "Tide of War": [
-     "the deck check never saw this work: If you lose the flip, each blocked creature is sacrificed by its controller.",
-     "the deck check never saw this work: Whenever one or more creatures block, flip a coin."
-    ],
     "Wheel of Misfortune": [
      "the deck check never saw this work: Each player secretly chooses a number 0 or greater, then all players reveal those numbers simultaneously and determine the highest and lowest numbers revealed this way.",
      "the deck check never saw this work: Each player who didn't choose the lowest number discards their hand, then draws seven cards."
@@ -330,9 +326,6 @@
    "problems": {
     "Proft's Eidetic Memory": [
      "the deck check never saw this work: At the beginning of combat on your turn, if you've drawn more than one card this turn, put X +1/+1 counters on target creature you control, where X is the number of cards you've drawn this turn minus one."
-    ],
-    "Rise and Shine": [
-     "the engine can't yet do: Put four +1/+1 counters on each artifact that became a creature this way."
     ],
     "Sage of Hours": [
      "the deck check never saw this work: Heroic — Whenever you cast a spell that targets this creature, put a +1/+1 counter on it.",
@@ -466,9 +459,6 @@
   "edhrec-mothman-rad": {
    "hash": "8fa82d0cfd9bcedbda0a7074750c976d293ba144",
    "problems": {
-    "Bloodchief Ascension": [
-     "the deck check never saw this work: Whenever a card is put into an opponent's graveyard from anywhere, if this enchantment has three or more quest counters on it, you may have that player lose 2 life."
-    ],
     "Infesting Radroach": [
      "the deck check never saw this work: Whenever an opponent mills a nonland card, if this creature is in your graveyard, you may return it to your hand."
     ],
@@ -476,8 +466,7 @@
      "the deck check never saw this work: • Enclave — Whenever a player attacks you with one or more creatures, that player gets twice that many rad counters."
     ],
     "Tato Farmer": [
-     "the deck check never saw this work: {T}: Put target land card in a graveyard that was milled this turn onto the battlefield under your control tapped.",
-     "the engine can't yet do: {T}: Put target land card in a graveyard that was milled this turn onto the battlefield under your control tapped."
+     "the deck check never saw this work: {T}: Put target land card in a graveyard that was milled this turn onto the battlefield under your control tapped."
     ],
     "Vexing Radgull": [
      "the deck check never saw this work: Otherwise, proliferate.",
@@ -682,14 +671,8 @@
     "Mount Doom": [
      "the deck check never saw this work: {5}{B}{R}, {T}, Sacrifice Mount Doom and a legendary artifact: Choose up to two creatures, then destroy the rest."
     ],
-    "One Ring to Rule Them All": [
-     "the deck check never saw this work: I — The Ring tempts you, then each player mills cards equal to your Ring-bearer's power."
-    ],
     "Palantír of Orthanc": [
      "the deck check never saw this work: Then target opponent may have you draw a card."
-    ],
-    "Sauron, Lord of the Rings": [
-     "the deck check never saw this work: Whenever a commander an opponent controls dies, the Ring tempts you."
     ],
     "Sauron, the Necromancer": [
      "the deck check never saw this work: At the beginning of the next end step, exile that token unless Sauron is your Ring-bearer."
@@ -704,7 +687,8 @@
    "problems": {
     "Deadpool, Trading Card": [
      "the deck check never saw this work: At the beginning of your upkeep, you lose 3 life.",
-     "the deck check never saw this work: {3}, Sacrifice this creature: Each other player draws a card."
+     "the deck check never saw this work: {3}, Sacrifice this creature: Each other player draws a card.",
+     "the engine can't yet do: As Deadpool enters, you may exchange his text box and another creature's. At the beginning of your upkeep, you lose 3 life. {3}, Sacrifice this creature: Each other player draws a card."
     ],
     "Emiel the Blessed": [
      "the deck check never saw this work: If it's a Unicorn, put two +1/+1 counters on it instead.",
@@ -746,13 +730,10 @@
     ],
     "Jugan Defends the Temple": [
      "the deck check never saw this work: As long as you control five or more modified creatures, this creature gets +5/+5 and has trample.",
-     "the deck check never saw this work: Whenever another creature you control enters, you may pay {X}."
+     "the deck check never saw this work: When you do, put X +1/+1 counters on that creature."
     ],
     "Narci, Fable Singer": [
      "the deck check never saw this work: Whenever the final chapter ability of a Saga you control resolves, each opponent loses X life and you gain X life, where X is that Saga's mana value."
-    ],
-    "One Ring to Rule Them All": [
-     "the deck check never saw this work: I — The Ring tempts you, then each player mills cards equal to your Ring-bearer's power."
     ],
     "Satsuki, the Living Lore": [
      "the deck check never saw this work: • Return target Saga card from your graveyard to your hand."
@@ -761,7 +742,6 @@
      "the deck check never saw this work: If an opponent controls more lands than you, you may put that card onto the battlefield tapped."
     ],
     "Scroll of Isildur": [
-     "the deck check never saw this work: II — Tap up to two target creatures.",
      "the deck check never saw this work: The Ring tempts you."
     ],
     "Sigurd, Jarl of Ravensthorpe": [
@@ -949,9 +929,6 @@
     "Archaeomancer's Map": [
      "the deck check never saw this work: Whenever a land an opponent controls enters, if that player controls more lands than you, you may put a land card from your hand onto the battlefield."
     ],
-    "Bolas's Citadel": [
-     "the deck check never saw this work: {T}, Sacrifice ten nonland permanents: Each opponent loses 10 life."
-    ],
     "Helm of the Ghastlord": [
      "the deck check never saw this work: As long as enchanted creature is black, it gets +1/+1 and has \"Whenever this creature deals damage to an opponent, that player discards a card.\""
     ],
@@ -995,9 +972,6 @@
     "Chandra, Torch of Defiance": [
      "the deck check never saw this work: +1: Exile the top card of your library.",
      "the deck check never saw this work: If you don't, Chandra deals 2 damage to each opponent."
-    ],
-    "Forge of Heroes": [
-     "the deck check never saw this work: Put a +1/+1 counter on it if it's a creature and a loyalty counter on it if it's a planeswalker."
     ],
     "Guff Rewrites History": [
      "the deck check never saw this work: Each player may cast the nonland card they exiled without paying its mana cost.",
@@ -1168,7 +1142,8 @@
      "the deck check never saw this work: {3}{B}{B}, Exile this card from your graveyard: Return up to three target creature cards from your graveyard to your hand."
     ],
     "Wildfire Devils": [
-     "the deck check never saw this work: Copy that card."
+     "the deck check never saw this work: Copy that card.",
+     "the deck check never saw this work: You may cast the copy without paying its mana cost."
     ]
    }
   },
@@ -1192,9 +1167,6 @@
   "precon-bumbleflower-grouphug": {
    "hash": "09e31a193bb7c4145bcf07b123635fc5061af12c",
    "problems": {
-    "Communal Brewing": [
-     "the deck check never saw this work: When this enchantment enters, any number of target opponents each draw a card."
-    ],
     "Hoofprints of the Stag": [
      "the deck check never saw this work: {2}{W}, Remove four hoofprint counters from this enchantment: Create a 4/4 white Elemental creature token with flying."
     ],
@@ -1488,7 +1460,8 @@
      "the deck check never saw this work: Return target creature card from an opponent's graveyard to the battlefield under their control with a duty counter on it."
     ],
     "Kazuul, Tyrant of the Cliffs": [
-     "the deck check never saw this work: Whenever a creature an opponent controls attacks, if you're the defending player, create a 3/3 red Ogre creature token unless that creature's controller pays {3}."
+     "the deck check never saw this work: Whenever a creature an opponent controls attacks, if you're the defending player, create a 3/3 red Ogre creature token unless that creature's controller pays {3}.",
+     "the engine can't yet do: Whenever a creature an opponent controls attacks, if you're the defending player, create a 3/3 red Ogre creature token unless that creature's controller pays {3}."
     ],
     "Labyrinth of Skophos": [
      "the deck check never saw this work: {4}, {T}: Remove target attacking or blocking creature from combat."
@@ -1526,9 +1499,6 @@
      "the deck check never saw this work: If a creature card is exiled this way, that player creates a token that's a copy of that card.",
      "the deck check never saw this work: When this creature leaves the battlefield, exile all tokens created with it at the beginning of the next end step."
     ],
-    "Brago, King Eternal": [
-     "the deck check never saw this work: Whenever Brago deals combat damage to a player, exile any number of target nonland permanents you control, then return those cards to the battlefield under their owner's control."
-    ],
     "Day of the Dragons": [
      "the deck check never saw this work: Then return the exiled cards to the battlefield under your control."
     ],
@@ -1542,12 +1512,7 @@
      "the deck check never saw this work: Whenever one or more cards are put into exile from your hand or a spell or ability you control exiles one or more permanents from the battlefield, put that many +1/+1 counters on this creature."
     ],
     "Niko Defies Destiny": [
-     "the deck check never saw this work: I — You gain 2 life for each foretold card you own in exile.",
-     "the deck check never saw this work: III — Return target card with foretell from your graveyard to your hand.",
-     "the engine can't yet do: III — Return target card with foretell from your graveyard to your hand."
-    ],
-    "Ranar the Ever-Watchful": [
-     "the engine can't yet do: Whenever one or more cards are put into exile from your hand or a spell or ability you control exiles one or more permanents from the battlefield, create a 1/1 white Spirit creature token with flying."
+     "the deck check never saw this work: I — You gain 2 life for each foretold card you own in exile."
     ],
     "Replicating Ring": [
      "the deck check never saw this work: Then if it has eight or more night counters on it, remove all of them and create eight colorless snow artifact tokens named Replicated Ring with \"{T}: Add one mana of any color.\""
@@ -1603,9 +1568,6 @@
    "problems": {
     "Genestealer Locus": [
      "the deck check never saw this work: Neurotraumal Rod — Whenever a creature attacks you, it gets -1/-0 until end of turn."
-    ],
-    "Hierophant Bio-Titan": [
-     "the engine can't yet do: Frenzied Metabolism — As an additional cost to cast this spell, you may remove any number of +1/+1 counters from among creatures you control."
     ],
     "Lictor": [
      "the deck check never saw this work: Pheromone Trail — When this creature enters, if a creature entered the battlefield under an opponent's control this turn, create a 3/3 green Tyranid Warrior creature token with trample."
@@ -1849,6 +1811,7 @@
    "hash": "396d0209a61bac2da42213b5a29277f299326eba",
    "problems": {
     "Halvar, God of Battle": [
+     "the deck check never saw this work: At the beginning of each combat, you may attach target Aura or Equipment attached to a creature you control to target creature you control.",
      "the deck check never saw this work: Creatures you control that are enchanted or equipped have double strike.",
      "the deck check never saw this work: Equip {1}{W}",
      "the deck check never saw this work: Whenever equipped creature dies, return it to its owner's hand."
@@ -1881,10 +1844,6 @@
   "weak-gornog-warriors": {
    "hash": "23efee069ec66fa4e9b3f4ef7ef86180714c5bcd",
    "problems": {
-    "Gornog, the Red Reaper": [
-     "the deck check never saw this work: Whenever one or more Warriors you control attack a player, target creature that player controls becomes a Coward.",
-     "the engine can't yet do: Whenever one or more Warriors you control attack a player, target creature that player controls becomes a Coward."
-    ],
     "Star Athlete": [
      "the deck check never saw this work: If they don't, this creature deals 5 damage to that player.",
      "the deck check never saw this work: Whenever this creature attacks, choose up to one target nonland permanent."
@@ -1932,10 +1891,8 @@
    "hash": "c4d65f8405aecfbfba93f098f26182c1ba50cba2",
    "problems": {
     "Brainstealer Dragon": [
-     "the deck check never saw this work: If you cast a spell this way, you may spend mana as though it were mana of any color to cast it."
-    ],
-    "Dauthi Voidwalker": [
-     "the deck check never saw this work: {T}, Sacrifice this creature: Choose an exiled card an opponent owns with a void counter on it."
+     "the deck check never saw this work: If you cast a spell this way, you may spend mana as though it were mana of any color to cast it.",
+     "the engine can't yet do: Whenever a nonland permanent an opponent owns enters the battlefield under your control, they lose life equal to its mana value."
     ],
     "Grim Hireling": [
      "the deck check never saw this work: {B}, Sacrifice X Treasures: Target creature gets -X/-X until end of turn."
@@ -2046,18 +2003,12 @@
   "yuriko-ninjas": {
    "hash": "783ef01ebb03beeec2e15116b5ec900e5e86f598",
    "problems": {
-    "Agadeem's Awakening": [
-     "the deck check never saw this work: Return from your graveyard to the battlefield any number of target creature cards that each have a different mana value X or less.",
-     "the engine can't yet do: Return from your graveyard to the battlefield any number of target creature cards that each have a different mana value X or less."
-    ],
-    "Brainstorm": [
-     "the deck check never saw this work: Draw three cards, then put two cards from your hand on top of your library in any order."
-    ],
     "Commandeer": [
      "the deck check never saw this work: Gain control of target noncreature spell."
     ],
     "Ink-Eyes, Servant of Oni": [
-     "the deck check never saw this work: Whenever Ink-Eyes deals combat damage to a player, you may put target creature card from that player's graveyard onto the battlefield under your control."
+     "the deck check never saw this work: Whenever Ink-Eyes deals combat damage to a player, you may put target creature card from that player's graveyard onto the battlefield under your control.",
+     "the engine can't yet do: Whenever Ink-Eyes deals combat damage to a player, you may put target creature card from that player's graveyard onto the battlefield under your control."
     ],
     "Kaito, Bane of Nightmares": [
      "the deck check never saw this work: +1: You get an emblem with \"Ninjas you control get +1/+1.\"",
