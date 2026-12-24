@@ -1232,6 +1232,10 @@ function read(e, a, def, where) {
   { const cm = /^cumulative upkeep ((?:\{[0-9a-z]+\})+)\.?$/.exec(lc(e.text || '').trim());
     if (cm && /\bthat (?:creature|enchantment) gains "cumulative upkeep \{/.test(lc(a.text || ''))) {   // (t326 Balduvian Shaman: that enchantment, read/change_type.js lastHost) for (const y of [].concat(e.sub || [])) if (y && typeof y === 'object') { try { Object.defineProperty(y, 'rdBy', { value: 'grant_ability', enumerable: false, writable: true, configurable: true }); } catch (_) { /* frozen */ } }
       const rd = { key, standing: false, st: null, form: 'kw_def', kw: 'cumulative upkeep', param: cm[1].toUpperCase(), unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; } }
+  // b13 (Tomik, Orzhov Lawmage): 'Planeswalkers you control have "No more than one creature can attack this planeswalker each
+  // combat."': each such planeswalker carries the cap of one at itself (table.js locksOn walkerCap, Table#attackCapWhy atSelf)
+  if (/^no more than one creature can attack this planeswalker each combat\.?$/.test(lc(e.text || '').trim()) && /^planeswalkers you control have "/.test(lc(a.text || '').trim())) {
+    const rd = { key, standing: false, st: null, form: 'by', by: 'walker_cap', n: 1, unread: null }; Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true }); return rd; }
   // c5c34c (Wall of Diffusion): "This creature can block creatures with shadow as though it had shadow." filed as a grant to itself: the
   // card-level block rule (read/restriction.js rdr blockShadow, table.js canBlock)
   if (/^this creature can block creatures with shadow as though it had shadow\.?$/.test(lc(e.text || '').trim()) && def && require('./restriction').rdr(def).blockShadow) {

@@ -1121,6 +1121,10 @@ function readReduction(e, a, def) {
     if (zm && !/\bcast from\b/i.test(String(filter.text || ''))) { filter = Object.assign({}, filter, { text: /or/.test(zm[1]) ? 'cast from your graveyard or from exile' : /exile/.test(zm[1]) ? 'cast from exile' : 'cast from your graveyard' }); delete filter.zone; } }
   if (!filter) return { unread: 'cost reduction with no readable scope: ' + (text || at).slice(0, 160) };
   const out = { scope: 'spells', filter };
+  // b12 (Kadena, Slinking Sorcerer): "The first face-down creature spell you cast each turn costs {3} less": a face-down cast
+  // (Game#faceDownCut) while no face-down spell was cast yet this turn (castLog faceDown)
+  if (/^the first face-down (?:creature )?spell you cast each turn$/i.test(String((e.condition && e.condition.text) || '').trim())) {
+    const o = { scope: 'spells', filter: { text: 'face-down' }, firstFaceDown: true }; const cs0 = cutSymbols(e, at); if (cs0) o.cut = cs0; return o; }
   // picard (Momo, Friendly Flier): "The first non-Lemur creature spell with flying you cast during each of your turns costs {1}
   // less": the first spell this turn that fits the whole description (not of the subtype, with the keyword; Game#spellFits
   // firstKind), on your own turn when it says so. Only these wider wordings: "the first creature spell you cast each turn" is below.

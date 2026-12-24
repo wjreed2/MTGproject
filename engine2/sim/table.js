@@ -141,6 +141,12 @@ const RKW = require('./read/keyword');   // P52: landwalks, protection (walkBloc
 const lockKinds = RS.lockKinds;
 /** Does a card (def) fit lock words ['noncreature'], ['nonartifact'], ['nonphyrexian'], ['creature'] ([] = every spell)? */
 function typesOk(d, types) { return !types || !types.length || types.every(t => { const neg = t.startsWith('non'), w = neg ? t.slice(3) : t; const has = w === 'permanent' ? !!d.isPermanent : (d.types && d.types.has(w)) || (d.subLc || []).includes(w);  /* c5c34c (Codie: permanent spells) */ return neg ? !has : has; }); }
+const WCAP = new WeakMap();
+function walkerCapOf(def) {   // b13 (Tomik): the cap a static grant_ability gives its controller's planeswalkers, or 0
+  if (!def || !def.statics || !def.statics.length) return 0; if (WCAP.has(def)) return WCAP.get(def);
+  let n = 0; const GA = require('./read/grant_ability'); for (const rec of def.statics) for (const e of (rec.a && rec.a.effects) || []) if (e.op === 'grant_ability') { const r = GA.of(e, rec.a, def); if (r && r.by === 'walker_cap') n = r.n; }
+  WCAP.set(def, n); return n;
+}
 function locksOf(def) { return def.isPermanent && !def.isToken ? RS.rdr(def).locks : []; }
 
 // What a reviewer needs to judge a turn (trace only): what the player still held and could pay for,
@@ -548,6 +554,8 @@ class Table {
       if (s.eliminated) continue;
       // T244: an emblem's cast ban (114.4; read/grant_ability.js how 'lock'): its owner's opponents, or every player for `all`
       for (const em of s.emblems || []) for (const l of em.locks || []) if (em.obj && (l.you ? s === g : l.all || s !== g)) out.push({ l, s, o: em.obj });
+      // b13 (Tomik, Orzhov Lawmage; read/grant_ability.js by 'walker_cap'): its planeswalkers each have the cap of one at themselves
+      for (const o of s.bf) { if (o.neutered || o.faceDown || o.phasedOut || s === g) continue; const n = walkerCapOf(o.def); if (n) for (const w of s.bf) if (w.def.types.has('planeswalker') && !w.phasedOut && (w.home || s) === s) out.push({ l: { kind: 'attack_cap', n, atSelf: true, all: false }, s, o: w }); }
       for (const o of s.bf) for (const l of locksOf(o.def)) {
         if (o.neutered || o.faceDown) continue;
         if (l.enchanted) { if (o.enchantsPlayer === g) out.push({ l, s, o }); continue; }   // a Curse: only the enchanted player

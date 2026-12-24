@@ -924,7 +924,8 @@ class Game {
           if ((GA.of(e, rec.a, d) || {}).by === 'change_type') continue;   // trip3 (Bludgeon Brawl): layers.js equipMv   // trip3 (Wicker Picker): Game#stickerKickSpec / #castable
           if ((GA.of(e, rec.a, d) || {}).by === 'evoke_grant') continue;   // T326 (Ashling, the Limitless): Game#evokeGrant
           if ((GA.of(e, rec.a, d) || {}).by === 'untap_pay') continue;
-          if ((GA.of(e, rec.a, d) || {}).by === 'restriction') continue;   // c5c34c (Wall of Diffusion): the card-level block rule (table.js canBlock blockShadow)
+          if ((GA.of(e, rec.a, d) || {}).by === 'restriction') continue;
+          if ((GA.of(e, rec.a, d) || {}).by === 'walker_cap') continue;   // b13 (Tomik): table.js locksOn walkerCap   // c5c34c (Wall of Diffusion): the card-level block rule (table.js canBlock blockShadow)
           if ((GA.of(e, rec.a, d) || {}).by === 'echo') continue;   // trip3 (Volcano Hellion): cards.js keywordTriggers (echo {X}, X = life)
           if ((GA.of(e, rec.a, d) || {}).by === 'gy_top_text') continue;   // c5c34c (Volrath's Shapeshifter): Game#gyTopShapes   // T326 (Bewitching Leechcraft): Game#untapStep (untapPayEnch)
           if ((GA.of(e, rec.a, d) || {}).by === 'play_from_zone' && /^if this permanent would leave the battlefield, exile it instead\b/i.test(String(e.text || '').trim())) continue;   // c5c34c (The Eighth Doctor): the permission's rider, Game#_entered castLeaveExile
@@ -8108,6 +8109,7 @@ class Game {
       const rd = RC.read(e, rec.a, src.def);
       if (!rd || rd.unread || rd.scope !== 'spells' || !rd.filter || rd.nth || rd.firstSpell || rd.firstX || rd.hadEnter || rd.cutEach || !this.active(src, rec)) continue;
       if (rd.cond && F.condition(this, rd.cond, { src }) !== true) continue;
+      if (rd.firstFaceDown && (this.you.castLog || []).some(c => c.faceDown)) continue;   // b12 (Kadena): only the first face-down spell each turn
       const fdWords = /^face-down(?: creature)?(?: spells?)?$/i.test(String(rd.filter.text || '').trim());
       let fits = false; try { fits = F.matches(this, fdWords ? Object.assign({}, rd.filter, { text: null }) : rd.filter, fd, src) === true; } catch (_) { fits = false; }
       if (!fits) continue;
@@ -8194,6 +8196,7 @@ class Game {
       if (!this.active(src, rec)) continue;
       if (rd.unread) { if (/^(?:cost reduction|coloured|first|reduction by)/.test(rd.unread)) this.skip(src.def.name, rd.unread); continue; }
       if (rd.cond) { ctx.src = src; const r = F.condition(this, rd.cond, ctx); if (r !== true) { if (r === null) this.skip(src.def.name, 'cost reduction condition: ' + String(rd.cond.text).slice(0, 80)); continue; } }
+      if (rd.firstFaceDown) continue;   // b12 (Kadena): a face-down cast only (Game#faceDownCut)
       if (rd.nth && (this.you.spellsThisTurn || 0) !== rd.nth - 1) continue;   // "the second spell you cast each turn" (read/cost.js nth)
       if (rd.firstSpell && !this.spellFits(obj, rd.firstSpell, obj.zone)) continue;   // picard (Momo): the first spell of that description this turn (read/cost.js firstSpell)
       if (rd.firstX && (!(d.cost && d.cost.x) || (this.you.castLog || []).some(c => c.obj !== obj && c.def && c.def.cost && c.def.cost.x))) continue;   // T326 (Zimone): the first spell with {X} each turn
@@ -10037,7 +10040,7 @@ class Game {
     { const cn = this.you.castNames = this.you.castNames || {}, k = String(d.name).toLowerCase(); cn[k] = (cn[k] || 0) + 1; }   // T2: spells cast this game by name (never reset; "you've cast another spell named … this game")
     (this.you.castLog = this.you.castLog || []).push({ name: d.name, types: [...d.types], legendary: !!d.isLegendary, colors: (d.colors || []).length, subs: (d.subLc || []).slice(), from: castFrom,
       mv: (d.mv || 0) + (d.cost && d.cost.x ? d.cost.x * (info.x || 0) : 0) });   // T6: its mana value on the stack (202.3e: X as chosen) and the spell ("the total mana value of other spells you've cast this turn")
-    { const L = this.you.castLog, e = L[L.length - 1]; Object.defineProperty(e, 'def', { value: d, enumerable: false }); Object.defineProperty(e, 'obj', { value: obj, enumerable: false }); e.kicked = obj.kicked || 0; e.castX = obj.castX || 0; e.turn = this.table ? this.table.turnId() : this.turnKey; e.seq = this.table ? (this.table.castSeq = (this.table.castSeq || 0) + 1) : L.length; }   /* T222: the table's cast order (Sentinel Tower) */   // P29: "your first … spell each turn" fits the spell itself (read/trigger_cast_spell.js)
+    { const L = this.you.castLog, e = L[L.length - 1]; Object.defineProperty(e, 'def', { value: d, enumerable: false }); Object.defineProperty(e, 'obj', { value: obj, enumerable: false }); e.kicked = obj.kicked || 0; e.castX = obj.castX || 0; if (info.mode === 'facedown') e.faceDown = true; e.turn = this.table ? this.table.turnId() : this.turnKey; e.seq = this.table ? (this.table.castSeq = (this.table.castSeq || 0) + 1) : L.length; }   /* T222: the table's cast order (Sentinel Tower) */   // P29: "your first … spell each turn" fits the spell itself (read/trigger_cast_spell.js)
     // every turn's spells, whoever's turn it is ("can't cast more than one spell each turn": Rule of Law, Table#cantCastWhy)
     { const k = this.table ? this.table.turnId() : this.turnKey; if (!this.turnCastLog || this.turnCastLog.key !== k) this.turnCastLog = { key: k, list: [] }; this.turnCastLog.list.push(d); }
     if (this.table) this.table.lastCast = { key: this.table.turnId(), colors: [...(d.colors || [])] };   // T326 (Mana Maze): the spell most recently cast this turn, any player's

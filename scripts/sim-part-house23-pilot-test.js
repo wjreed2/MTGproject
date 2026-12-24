@@ -861,5 +861,24 @@ row('Riders of the Mark', () => {
   check('in hand, 4 Soldiers, no gap', r.zone === 'hand' && n === 4 && H.skips().length === 0, [r.zone, n, H.skips()]);
 });
 
+console.log("Kadena, Slinking Sorcerer: the first face-down creature spell each turn costs {3} less (online b12)");
+row('Kadena, Slinking Sorcerer', () => {
+  const H = pod({ me: ['Kadena, Slinking Sorcerer', 'Willbender', 'Pine Walker', 'Island x8'] }); const g = H.G('me');
+  H.put('me:Kadena, Slinking Sorcerer'); const wb = H.put('me:Willbender', 'hand'), pw = H.put('me:Pine Walker', 'hand'); lands(H, 3, 'Island');
+  const c1 = g.castable(wb, 'facedown'), n1 = c1 && c1.cost.generic;
+  g.you.castLog = [{ name: 'x', faceDown: true, turn: g.turnKey }];
+  const c2 = g.castable(pw, 'facedown'), n2 = c2 && c2.cost.generic;
+  check('first face-down costs 0, the second 3, no gap', n1 === 0 && n2 === 3 && H.skips().filter(s => /Kadena/.test(s)).length === 0, [n1, n2, H.skips()]);
+});
+
+console.log("Tomik, Orzhov Lawmage: no more than one creature can attack each of its controller's planeswalkers (online b13)");
+row('Tomik, Orzhov Lawmage', () => {
+  const H = pod({ me: ['Grizzly Bears', 'Llanowar Elves', 'Forest x8'], op: ['Tomik, Orzhov Lawmage', 'Chandra, Torch of Defiance', 'Plains x8'] }); const g = H.G('me'), o = H.G('op');
+  H.put('op:Tomik, Orzhov Lawmage'); const ch = H.put('op:Chandra, Torch of Defiance'); const bs = [H.put('me:Grizzly Bears'), H.put('me:Llanowar Elves')];
+  const opp = g.livingOpps().find(q => q.game === o); const plan = new Map(bs.map(b => [b, opp])), wk = new Map(bs.map(b => [b, ch]));
+  const why2 = g.table.attackCapWhy(g, plan, wk), why1 = g.table.attackCapWhy(g, new Map([[bs[0], opp]]), new Map([[bs[0], ch]]));
+  check('two at Chandra break the cap, one does not, no gap', /no more than 1 creature can attack/.test(why2) && why1 === '' && H.skips().filter(s => /Tomik/.test(s)).length === 0, [why2, why1, bs.length, H.skips()]);
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
