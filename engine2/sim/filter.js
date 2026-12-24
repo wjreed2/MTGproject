@@ -146,6 +146,9 @@ function interpretText(text) {
   // put on top (effects.js runVote ctx.votes.top), as the effect resolves
   eat(/\b(?:with )?(?:the )?most votes or tied for (?:the )?most votes\b/g, (g, o) => { const rc = (g.table || g).runCtx; return !!(rc && rc.votes && rc.votes.top && rc.votes.top.includes(o)); });
   eat(/\b(?:that's|that is|that are) one or more colou?rs\b/g, (g, o) => colsOf(g, o).length > 0);
+  // house replay 20261236 (Desdemona, Freedom's Edge): "creature card … that's an artifact or that has mana value 3 or less": either
+  { const ao = /\bthat'?s an? (artifact|enchantment|land|legendary|colorless) or that has mana value (\d+) or (less|greater)\b/.exec(rest);
+    if (ao) { const ty = ao[1], k = +ao[2], le = ao[3] === 'less'; eat(/\bthat'?s an? (?:artifact|enchantment|land|legendary|colorless) or that has mana value \d+ or (?:less|greater)\b/g, (g, o) => (ty === 'legendary' ? !!o.def.isLegendary : ty === 'colorless' ? !(o.def.colors || []).length : o.def.types.has(ty)) || (le ? (o.def.mv || 0) <= k : (o.def.mv || 0) >= k)); } }
   // house lock: "one or more artifact creatures" (Losheel, a batch trigger's subject: the count is the trigger's), "any number of chosen
   // creatures" (Berserker's Frenzy: the choice is the effect's): quantity words, no quality of the object
   eat(/^\s*(?:one or more|any number of(?: chosen)?)\b(?! colou?rs\b)/g, () => true);   // (not "one or more colors": Ugin, Eye of the Storms, read below)

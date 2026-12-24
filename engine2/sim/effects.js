@@ -16347,6 +16347,15 @@ const OPS = {
   // filed as a cost reduction in a spell: the free cast, as the play permission reads it.
   cost_reduction(g, e, ctx) {
     { const r0 = e.rd && e.rd.by ? e.rd : RC_READ(e, ctx);   // (RC_READ re-reads with a stand-in that has no effects: Ignite's play_free would be lost)
+      if (r0 && r0.by === 'x_becomes') {   // b32 (Glava, Five-Advents Mage; read/cost.js): the triggering spell's X becomes N, if that is more
+        const sp = ctx.evt && ctx.evt.obj, it = sp && g.table ? g.table.stack.find(x => x.kind === 'spell' && x.obj === sp) : null;
+        if (ctx.announcing || !it || sp.zone !== 'stack') return false;
+        const cur = it.info && it.info.x != null ? it.info.x : (sp.paidX || 0), src = ctx.src, key = 'xb' + (g.table ? g.table.turnId() : g.turnKey);
+        if (cur >= r0.n || (r0.once && src && src.used && src.used.xBecomes === key)) return false;
+        if (src && r0.once) { src.used = src.used || {}; src.used.xBecomes = key; }
+        if (it.info) it.info.x = r0.n; if (it.ctx) it.ctx.x = r0.n; sp.paidX = r0.n; sp.castX = r0.n;
+        g.note(`    ${sp.def.name}'s X becomes ${r0.n}`); return true;
+      }
       if (r0 && r0.by === 'foretold_cut') {   // e2 (Ethereal Valkyrie; read/cost.js): the card exiled face down this way is foretold, for its mana cost less {n}
         if (ctx.announcing) return false;
         const os = (ctx.last || []).filter(o => o && o.zone === 'exile' && o.exiledFaceDown && !o.stolen);

@@ -1346,5 +1346,24 @@ row('Gift of Estates is held when no opponent controls more lands (online b29)',
   const a = run(false), b = run(true);
   check('behind on lands: cast and searched; ahead: held', !did(a.log, /cast Gift of Estates/) && did(b.log, /cast Gift of Estates/) && did(b.log, /searches library/), [a.log.filter(l => /Gift/.test(l)), b.log.filter(l => /Gift|search/.test(l))]);
 });
+row('Desdemona, Freedom\'s Edge: "creature card … that\'s an artifact or that has mana value 3 or less" (house replay 20261236)', () => {
+  for (const ogre of [true, false]) {
+    const H = mk({ me: ["Desdemona, Freedom's Edge", 'Gray Ogre', 'Craw Wurm', 'Swamp x8'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    const d = H.put("me:Desdemona, Freedom's Edge"); d.sick = false;
+    const og = g.you.library.find(o => nm(o) === 'Gray Ogre'), cw = g.you.library.find(o => nm(o) === 'Craw Wurm'); if (ogre) g.move(og, 'graveyard'); g.move(cw, 'graveyard'); H.settle();
+    g.pilot.ninjutsu = () => {};
+    H.turn('me', { attack: [["me:Desdemona, Freedom's Edge", 'op']] });
+    check(ogre ? 'the Ogre (3) gains escape' : 'the Wurm (6) alone: no legal target', (ogre ? did(H.log(/./, 40), /Gray Ogre gains escape/) : !did(H.log(/./, 40), /gains escape/)) && !H.skips().length, [H.log(/Desdemona|escape/, 4), H.skips()]);
+  }
+});
+row('Glava, Five-Advents Mage: a permanent spell with {X} has X become 5, once each turn (online b32)', () => {
+  const H = mk({ me: ['Glava, Five-Advents Mage', 'Endless One x2', 'Island x8'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  H.put('me:Glava, Five-Advents Mage'); H.settle(); g.phase = 'main1';
+  const es = g.you.library.filter(o => nm(o) === 'Endless One'); es.forEach(o => g.move(o, 'hand'));
+  H.cast('me:Endless One', { pool: ['C', 'C'], x: 2 }); H.settle();
+  const a = es.find(o => o.zone === 'battlefield'); const b = es.find(o => o !== a);
+  H.cast('me:Endless One', { pool: ['C'], x: 1 }); H.settle();
+  check('the first X=2 enters with 5 counters; the second X=1 with 1', !!a && (a.counters || {})['+1/+1'] === 5 && b.zone === 'battlefield' && (b.counters || {})['+1/+1'] === 1 && !H.skips().length, [a && a.counters, b.zone, b.counters, H.skips()]);
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

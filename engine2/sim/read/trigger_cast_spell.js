@@ -287,7 +287,7 @@ function readHead(text, def) {
   // "whenever you play a land or cast a spell", "whenever a player plays a land from exile or casts a spell from exile"
   // "whenever you cast an instant or sorcery spell or activate an ability" (Unbound Flourishing): the activation half is the data's
   // activates_ability record of the same words (read/trigger_activates_ability.js)
-  if ((x = /^(whenever you cast .+?) or activate an ability$/.exec(head))) { rd.pair = 'activates_ability'; head = x[1]; }
+  if ((x = /^(whenever you cast .+?) or activate an ability(?: with \{x\} in its activation cost(?: that isn'?t a mana ability)?)?$/.exec(head))) { rd.pair = 'activates_ability'; head = x[1]; }   // (b32 Glava, Five-Advents Mage: "… with {X} in its activation cost that isn't a mana ability")
   // T326 (Neerdiv, Devious Diver): "… or activate an ability of a card in your graveyard": that half is heard from Game#actEvent (rd.gyAct)
   if ((x = /^(whenever you cast a spell from your graveyard) or activate an ability of a card in your graveyard$/.exec(head))) { rd.gyAct = true; head = x[1]; }
   // T326 (Vazi, Keen Negotiator): "whenever an opponent casts a spell or activates an ability": one record (the data's cast_spell); the

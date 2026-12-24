@@ -849,6 +849,9 @@ function readReduction(e, a, def) {
     const pz = []; const walk = l => { for (const x of l || []) { if (!x) continue; if (x.op === 'play_from_zone') pz.push(x); if (x.sub) walk(x.sub); } }; walk(a.effects);
     if (pz.some(x => x.rd && x.rd.costLess && !x.rd.unread)) return { scope: 'by', by: 'play_from_zone' };
   }
+  // b32 (Glava, Five-Advents Mage): "you may have the value of X become 5. Do this only once each turn." after a cast (or activation)
+  // trigger on a spell with {X}: that spell's X, once each turn (effects.js cost_reduction 'x_becomes')
+  { const xb = /^you may have the value of x become (\d+)\.(?: do this only once each turn\.?)?$/i.exec(trim(text)); if (xb) return { scope: 'by', by: 'x_becomes', n: +xb[1], once: /only once each turn/i.test(text) }; }
   // e2 (Ethereal Valkyrie): "… exile a card from your hand face down. It becomes foretold. Its foretell cost is its mana cost reduced by
   // {2}.": the card the exile step put face down becomes foretold, castable on a later turn for that (effects.js cost_reduction
   // 'foretold_cut': obj.foretold, obj.foretoldCut; Game#spellCost)
