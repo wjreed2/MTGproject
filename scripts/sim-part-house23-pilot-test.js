@@ -1755,5 +1755,29 @@ row("\"The Ignoble Serpent\": at my end step returns the sea monster (a Serpent)
   check('Craw Wurm and Spined Megalodon stay', ['Craw Wurm', 'Spined Megalodon'].every(n => g.you.graveyard.some(o => o.def.name === n)), g.you.graveyard.map(o => o.def.name));
   check('no gaps', H.skips().filter(s => !/first upkeep/.test(s)).length === 0, H.skips());
 });
+row("Noctis, Heir Apparent: Warp-Strike exiles it and returns it tapped and attacking at my next declare attackers step (online b60)", () => {
+  const H = mk({ me: ['Noctis, Heir Apparent', 'Grizzly Bears', 'Island x10'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'); const n = H.put('me:Noctis, Heir Apparent'); H.settle(); const l0 = og.you.life;
+  H.activate('me:Noctis, Heir Apparent', 0, { pool: ['1', '1', '1'] }); H.settle();
+  check('exiled', n.zone === 'exile' || g.you.exile.some(o => o.def.name === 'Noctis, Heir Apparent'), n.zone);
+  const gb = H.put('me:Grizzly Bears'); gb.sick = false;
+  H.turn('me', { attack: [['me:Grizzly Bears', 'op']] });
+  const n2 = g.bf.find(o => o.def.name === 'Noctis, Heir Apparent');
+  const p = n2 ? g.chars(n2).power : 0;
+  check('back tapped, and it dealt combat damage with the Bears', !!n2 && n2.tapped && og.you.life === l0 - 2 - p, [!!n2, n2 && n2.tapped, l0 - og.you.life, p, H.log(/Noctis|attack/, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Kathril, Aspect Warper: a counter of each keyword its graveyard's creature cards have (flying, vigilance; deathtouch, lifelink), then a +1/+1 counter on it for each (online b63)", () => {
+  const H = mk({ me: ['Kathril, Aspect Warper', 'Serra Angel', 'Vampire Nighthawk', 'Hill Giant', 'Swamp x10'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards });
+  const g = H.G('me'); const hg = H.put('me:Hill Giant'); H.settle();
+  for (const n of ['Serra Angel', 'Vampire Nighthawk']) { const o = H.find('me:' + n); g.you.library.splice(g.you.library.indexOf(o), 1); g.you.graveyard.push(o); o.zone = 'graveyard'; }
+  H.cast('me:Kathril, Aspect Warper', { pool: ['W', 'B', 'G', '1', '1'] }); H.settle();
+  const k = g.bf.find(o => o.def.name === 'Kathril, Aspect Warper');
+  const kws = ['flying', 'vigilance', 'deathtouch', 'lifelink'], on = o => kws.filter(w => o && o.counters && o.counters[w]);
+  check('four keyword counters among my creatures', on(hg).length + on(k).length === 4, [hg.counters, k && k.counters]);
+  check('no first strike / trample counter (no such card)', !g.bf.some(o => o.counters && (o.counters['first strike'] || o.counters.trample)), g.bf.map(o => o.counters));
+  check('Kathril gets four +1/+1 counters', !!k && (k.counters || {})['+1/+1'] === 4, k && k.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

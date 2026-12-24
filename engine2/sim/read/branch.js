@@ -2199,6 +2199,11 @@ function read(cond) {
   let rd = readText(key);
   // T326 (Chaos Moon): "count the number of permanents. If the number is odd / even": the data's metric names the count: "if the number of permanents is odd" (filter.js perm_parity)
   { const pm = rd.k === 'text' && /^if the number is (odd|even)$/i.exec(key.trim()); if (pm && cond.metric === 'permanent_count_' + pm[1].toLowerCase()) rd = { k: 'perm_parity', parity: pm[1].toLowerCase(), instead: false }; }
+  // b63 (Kathril, Aspect Warper): "put a flying counter on any creature you control if a creature card in your graveyard has flying.
+  // Repeat this process for first strike, double strike, …, and vigilance": once per keyword, each when a creature card in its
+  // controller's graveyard has it (effects.js branch kw_repeat; "counters put on a creature this way": ctx.kwPutWay)
+  { const km = rd.k === 'text' && /^if a creature card in your graveyard has ([a-z ]+)\. repeat this process for ((?:[a-z ]+, )+(?:and )?[a-z ]+)$/i.exec(key.trim());
+    if (km) rd = { k: 'kw_repeat', kws: [km[1]].concat(km[2].split(/, (?:and )?/)).map(w => w.trim().toLowerCase()).filter(Boolean), instead: false }; }
   try { Object.defineProperty(rd, '_key', { value: key, enumerable: false }); cond.rd = rd; } catch (_) { /* frozen: read again next time */ }
   return rd;
 }

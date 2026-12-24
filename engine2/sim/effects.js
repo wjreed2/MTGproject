@@ -13364,6 +13364,26 @@ const OPS = {
     return did;
   },
   branch(g, e, ctx) {
+    // b63 (Kathril, Aspect Warper; read/branch.js kw_repeat): the counter step once per keyword a creature card in this player's
+    // graveyard has, each a counter of that keyword on a creature it controls (not a target: chosen as it resolves; the AI: the
+    // creature without it with the most power); ctx.kwPutWay counts them for "each counter put on a creature this way"
+    { const cr = e.condition ? RB.read(e.condition) : null;
+      if (cr && cr.k === 'kw_repeat') {
+        if (ctx.announcing) return false;
+        const gy = g.you.graveyard.filter(o => o.def.types && o.def.types.has('creature'));
+        let put = 0;
+        for (const kw of cr.kws) {
+          if (!gy.some(o => o.def.keywords && o.def.keywords.has(kw))) continue;
+          const mine = g.bf.filter(o => !o.phasedOut && (o.home || g) === g && g.isCreature(o));
+          if (!mine.length) break;
+          const pick = g.isHuman && g.pilot.chooseCreatures ? ([].concat(g.pilot.chooseCreatures(g, mine, 1, 'counter', { src: ctx.src, kind: kw }) || []).find(o => mine.includes(o)) || mine[0])
+            : mine.slice().sort((a, b) => ((g.hasKw(a, kw) ? 1 : 0) - (g.hasKw(b, kw) ? 1 : 0)) || (g.chars(b).power - g.chars(a).power))[0];
+          const got = g.putCounters(pick, { [kw]: 1 }, { by: g });
+          if (got && got[kw]) { put += got[kw]; g.note(`    puts a ${kw} counter on ${pick.def.name}`); }
+        }
+        ctx.kwPutWay = put;
+        return put > 0;
+      } }
     // c5c34c (Soundwave, Sonic Spy; read/copy_spell.js castMay): "You may cast the copy without paying its mana cost. If you do, …" after
     // the copy_spell that cast it (and asked): the effect when the copy was cast, not a second question
     if (ctx.castMayDid !== undefined && /^you may cast the copy without paying its mana cost\. if you do, /i.test(String(e.text || ''))) {

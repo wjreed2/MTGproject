@@ -2187,6 +2187,7 @@ function ownAmount(g, r, ctx) {
   }
   // T6: 'for each card drawn this way': what the draw before it drew (effects.js drawOp ctx.drawnWay); no draw ran: none
   if (r.what === 'count' && r.count === 'step' && r.step === 'drawn') return ctx && ctx.drawnWay != null ? ctx.drawnWay : 0;
+  if (r.what === 'count' && r.count === 'step' && r.step === 'kw_put') return ctx && ctx.kwPutWay != null ? ctx.kwPutWay : 0;   // b63 (Kathril)
   if (r.what === 'count' && r.count === 'step' && r.step === 'given') return ctx && ctx.givenWay != null ? ctx.givenWay : 0;   // e2 (Coveted Falcon)
   if (r.what === 'count' && r.count === 'step' && r.step === 'phased') return ctx && ctx.phasedWay ? ctx.phasedWay.length : 0;   // e2 (Out of Time)
   // T326 (Glamdring: "cost {X} less, where X is equipped creature's power"): the source's host as it is (as it last existed if
@@ -3434,6 +3435,7 @@ function evalRd(g, rd, ctx, src) {
     case 'lki_not_sub': { const o = evo || itOf(g, ctx, src); if (!o || !o.def) return undefined; const subs = o.zone === 'battlefield' ? subsOf(o.home || g, o) : (o.lki && o.lki.subs); if (!subs) return undefined; return !subs.map(x => String(x).toLowerCase()).includes(rd.sub); }   // e2 (Fang)
     case 'first_tap_yours': { const r = ctx && (ctx.triggerRec || ctx.rec), ev = r && r.a && r.a.trigger && r.a.trigger.event, o = ctx && ctx.evt && ctx.evt.obj;
       if (ev !== 'becomes_tapped' || !o) return undefined; const T = g.table, k = T ? T.turnId() : g.turnKey; return myTurn(g) && o.tapT === k && o.tapN === 1; }   // mix18 (Tale of Katara and Toph)
+    case 'kw_repeat': return true;   // b63 (Kathril): the branch itself checks each keyword (effects.js branch kw_repeat)
     case 'lki_nonland_creature': { const o = evo || itOf(g, ctx, src); if (!o || !o.def) return undefined; if (o.zone === 'battlefield') { const h = o.home || g; return !!h.isCreature(o) && !((h.chars(o).types || o.def.types).has('land')); } const v = o.lki; if (!v) return undefined; return !!v.creature && !v.land; }   // b48 (Princess Yue)
     case 'lki_ctr': { const o = evo || itOf(g, ctx, src); if (!o || !o.def) return undefined; const v = o.zone === 'battlefield' ? null : o.lki; if (!v) return undefined; return Object.values(v.counters || {}).some(n => n > 0); }   // TLV.snapshot
     case 'lki_pow_diff': { const o = evo || itOf(g, ctx, src); if (!o || !o.def) return undefined; const v = o.zone === 'battlefield' ? null : o.lki; if (!v) { if (o.zone === 'battlefield') return (o.home || g).chars(o).power !== o.def.basePower; return o.lastPower != null ? o.lastPower !== o.def.basePower : false; } return v.power !== o.def.basePower; }   // (c5c34c Jason Bright: no last-known record (it never was changed on the battlefield): its printed power)   // TLV.snapshot

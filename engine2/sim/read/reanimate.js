@@ -342,6 +342,9 @@ const MODS = [
   // T3 (Meandering Towershell): "… tapped and attacking at the beginning of the declare attackers step on your next turn": a delayed
   // return as this player's next declare attackers step begins (effects.js later 'yourAttackers'; Game#runAtAttackers)
   [/^at the beginning of the declare attackers step on your next turn\b/, rd => { rd.delay = 'yourAttackers'; }],
+  // b60 (Noctis, Heir Apparent's Warp-Strike: "Exile Noctis. Return it … under its owner's control tapped and attacking at the beginning of
+  // that player's next declare attackers step"): the owner's, who activated it (the same delayed return)
+  [/^at the beginning of that player'?s next declare attackers step\b/, rd => { if (rd.control === 'owner') rd.delay = 'yourAttackers'; else rd.controlUnread = true; }],
   [/^under that player'?s control\b/, rd => { if (rd.tpChoose) rd.control = 'tp'; else rd.controlUnread = true; }],   // T326 day A (Plague Reaver)
   [/^at the beginning of their next upkeep\b/, rd => { if (rd.control === 'owner') rd.delay = 'ownerUpkeep'; else if (rd.control === 'tp') rd.delay = 'tpUpkeep'; else rd.controlUnread = true; }],   // T219: the owner's (Phytotitan); T326 day A: the chosen opponent's   // T219: the owner's (Phytotitan)
   [/^under (?:her|his) owner'?s control\b/, rd => { rd.control = 'owner'; }],   // Hellcat

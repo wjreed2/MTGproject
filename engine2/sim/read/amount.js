@@ -449,6 +449,7 @@ function family(s) {
   if (/^(?:for )?each cards? drawn this way$/.test(s) || /^the number of cards drawn this way$/.test(s)) return { what: 'count', count: 'step', step: 'drawn' };   // (b51 Rise of the Deathbringer: "the number of cards drawn this way")
   if (/^(?:equal to )?the number of cards (?:they|that player|you) drew this way$/.test(s)) return { what: 'count', count: 'step', step: 'drawn' };   // t326 (Malignant Growth)
   // e2 (Coveted Falcon): "for each one they gained control of this way": the permanents the give before it handed over (ctx.givenWay)
+  if (/^(?:for )?each counters? put on a creature this way$/.test(s) || /^counters put on a creature this way$/.test(s)) return { what: 'count', count: 'step', step: 'kw_put' };   // b63 (Kathril, Aspect Warper: effects.js branch kw_repeat ctx.kwPutWay)
   if (/^(?:for )?each one they gained control of this way$/.test(s)) return { what: 'count', count: 'step', step: 'given' };   // (T326: "each card drawn this way", Messenger Jays' discard)
   // T26: 'the number of cards in your library' (Enter the Infinite, Thassa's Oracle): counted as the effect resolves
   if (/^the number of cards in your library$/.test(s)) return { what: 'count', count: 'libYou', t26: true };
