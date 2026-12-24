@@ -261,5 +261,14 @@ row('Violent Echoes: "If excess damage was dealt to that permanent this way, emp
   check('6 damage to a 2/1: a Jace token with 5 loyalty; no gap', l.zone === 'graveyard' && !!j && j.counters.loyalty === 5 && !H.skips().length, [l.zone, j && j.counters, H.skips()]);
 });
 
+row('AI no-ops (a6): Protection Magic with no creature; Tip the Scales with nothing to sacrifice', () => {
+  let r = turn(['Protection Magic', 'Plains x20'], null, (H, g) => { puts(H, 'me', 'Plains', 3); H.put('me:Protection Magic', 'hand'); });
+  check('Protection Magic: no creature, not cast', !did(r.log, /cast Protection Magic/), r.log);
+  r = turn(['Protection Magic', 'Savannah Lions', 'Plains x20'], null, (H, g) => { puts(H, 'me', 'Plains', 3); H.put('me:Savannah Lions'); H.put('me:Protection Magic', 'hand'); });
+  check('Protection Magic: a creature of ours, cast', did(r.log, /cast Protection Magic/), r.log);
+  r = turn(['Tip the Scales', 'Swamp x20'], ['Hill Giant', 'Plains x8'], (H, g) => { puts(H, 'me', 'Swamp', 3); H.put('op:Hill Giant'); H.put('me:Tip the Scales', 'hand'); });
+  check('Tip the Scales: no creature to sacrifice, not cast', !did(r.log, /cast Tip the Scales/), r.log);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
