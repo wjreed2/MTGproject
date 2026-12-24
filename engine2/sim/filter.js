@@ -960,7 +960,8 @@ function interpretText(text) {
   // T326: "artifacts without mana abilities" (Midnight Arsonist): none of its mana abilities, granted and inherited ones included
   // T326: "target land with an activated ability that isn't a mana ability" (Ravager Wurm): one of its own printed activated
   // abilities (def.activated holds no mana ability), not lost (blanked); or one another permanent grants it
-  if (/\bwith an activated ability that isn'?t a mana ability\b/.test(rest)) { preds.push((g, o) => { const h = o.home || g; if ((o.def.activated || []).length && !o.neutered && !(h.lostSince && h.lostSince(o, 0))) return true; try { return (h.grantedAbilities(o) || []).some(x => x && (x.kind === 'activated' || (x.a && x.a.kind === 'activated'))); } catch (_) { return false; } }); rest = rest.replace(/\bwith an activated ability that isn'?t a mana ability\b/, ' '); }
+  // (online b11, Tazri, Stalwart Survivor: the plural, "creature cards with activated abilities that aren't mana abilities")
+  if (/\bwith (?:an activated ability that isn'?t a mana ability|activated abilities that aren'?t mana abilities)\b/.test(rest)) { preds.push((g, o) => { const h = o.home || g; if ((o.def.activated || []).length && !o.neutered && !(h.lostSince && h.lostSince(o, 0))) return true; try { return (h.grantedAbilities(o) || []).some(x => x && (x.kind === 'activated' || (x.a && x.a.kind === 'activated'))); } catch (_) { return false; } }); rest = rest.replace(/\bwith (?:an activated ability that isn'?t a mana ability|activated abilities that aren'?t mana abilities)\b/, ' '); }
   // e2 (Raggadragga, Goreguts Boss): "creature you control with a mana ability": one of its mana abilities, granted ones included
   if (/\bwith (?:a|one or more) mana abilit(?:y|ies)\b/.test(rest)) { preds.push((g, o) => !!(g.manaRecs ? g.manaRecs(o) : o.def.manaAbilities || []).length); rest = rest.replace(/\bwith (?:a|one or more) mana abilit(?:y|ies)\b/, ' '); }
   // T326 (Bohn, Beguiling Balladeer): "nonland card without foretell": no foretell of its own (printed, or its alternative cost)
@@ -1778,6 +1779,9 @@ function ownAmount(g, r, ctx) {
   // T85: "its power / toughness" on a trigger of an Aura, Equipment or other non-creature about a creature ("when enchanted
   // creature dies, … where X is its toughness": Fruit of the First Tree; Mask of Griselbrand): the event's creature, as it
   // last existed when it has left (608.2h). (The older branch read the source's own power: 0, or nothing.)
+  // online b11 (Riders of the Mark: "return it to its owner's hand. If you do, create … tokens equal to its toughness"): the source itself,
+  // gone from the battlefield (not the event's other object): its power / toughness as it last existed there (608.2h)
+  if (r.what === 'stat' && r.of === 'it' && r.lki && (r.stat === 'power' || r.stat === 'toughness') && src && src.def.hasPT && src.zone !== 'battlefield' && src.zone !== 'stack' && !(ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj !== src) && (r.stat === 'power' ? src.lastPower : src.lastToughness) != null) return Math.max(0, r.stat === 'power' ? src.lastPower : src.lastToughness);
   if (r.what === 'stat' && r.of === 'it' && (r.stat === 'power' || r.stat === 'toughness') && src && !src.def.hasPT && !(src.zone === 'battlefield' && (src.home || g).isCreature(src))) {
     const o = ctx && ctx.evt && ctx.evt.obj;
     if (o && o !== src && o.def && (o.def.isCreature || o.lastPower != null)) {

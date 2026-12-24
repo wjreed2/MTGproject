@@ -762,6 +762,10 @@ function buildDef(entry) {
     // e3 (Taste of Paradise): "As an additional cost to cast this spell, you may pay {1}{G} any number of times." (Game#castable repeatN)
     { const rp = def.additional.map(ac => ac && /^as an additional cost to cast this spell, you may pay ((?:\{[0-9wubrgc]\})+) any number of times\.?$/i.exec(String(ac.text || '').trim())).find(Boolean); if (rp) def.repeatPay = rp[1].toUpperCase(); }
     def.alternative = (face.costs && face.costs.alternative) || [];
+    // online b11 (Asmoranomardicadaistinaculdacar: no mana cost; "As long as you've discarded a card this turn, you may pay {B/R} to cast
+    // this spell"): a mana cost of its own while the condition holds (Game#castable / #spellCost condAlt), commander tax still owed
+    if (def.noCost) { const ca = def.alternative.find(x => x && x.name === 'other' && /^(?:\{[0-9wubrgcs\/p]+\})+$/i.test(String(x.cost || '').trim()) && x.condition && /^as long as /i.test(String(x.condition.text || '').trim()));
+      if (ca) def.condAlt = { cost: String(ca.cost).trim(), cond: 'If ' + String(ca.condition.text).trim().replace(/^as long as /i, '') }; }
     // c5 (Champion of the Path): "As an additional cost to cast this spell, behold a(n) <Sub> and exile it." also filed as a static
     // (exile): the additional cost's copy, dropped (added as the additional cost, Game#castable ard.pay 'behold', if the data has none)
     { const BR = /^as an additional cost to cast this spell, behold an? [a-z]+(?: and exile it)?\.?$/i, bs = def.abilities.filter(a => a && a.kind === 'static' && BR.test(String(a.text || '').trim()));

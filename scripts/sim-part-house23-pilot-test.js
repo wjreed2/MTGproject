@@ -822,5 +822,44 @@ row('Inga and Esika', () => {
   check('false, not unknown', v === false, [v]);
 });
 
+console.log("Asmoranomardicadaistinaculdacar: no mana cost; {B/R} once you've discarded a card this turn (online b11)");
+row('Asmoranomardicadaistinaculdacar', () => {
+  const H = pod({ me: ['Asmoranomardicadaistinaculdacar', 'Hill Giant', 'Swamp x8'] }); const g = H.G('me');
+  const a = H.find('me:Asmoranomardicadaistinaculdacar'); g.move(a, 'hand'); H.t.active = g;
+  g.you.pool.push('B', 'B');
+  const before = !!g.castable(a, 'hand');
+  const hg = H.find('me:Hill Giant'); g.move(hg, 'hand'); g.discard(hg);
+  const info = g.castable(a, 'hand'); g.you.pool.length = 0;
+  const pay = info && info.cost ? (info.cost.generic || 0) + (info.cost.pips || []).length : null;
+  check('not castable before a discard; one mana after, no gap', !before && !!info && pay === 1 && H.skips().filter(s => /Asmoran/.test(s)).length === 0, [before, !!info, pay, H.skips()]);
+});
+
+console.log("Tazri, Stalwart Survivor: creature cards with activated abilities that aren't mana abilities (online b11)");
+row('Tazri, Stalwart Survivor', () => {
+  const H = pod({ me: ['Tazri, Stalwart Survivor', 'Llanowar Elves', 'Prodigal Sorcerer', 'Forest x8'] }); const g = H.G('me'), F = require('../engine2/sim/filter');
+  const tz = H.put('me:Tazri, Stalwart Survivor'); const el = H.put('me:Llanowar Elves', 'graveyard'), ps = H.put('me:Prodigal Sorcerer', 'graveyard');
+  const f = { types: ['creature'], text: "with activated abilities that aren't mana abilities from among the milled cards" };
+  const a = F.matches(g, f, ps, tz), b = F.matches(g, f, el, tz);
+  check('Prodigal Sorcerer fits, Llanowar Elves does not, no gap', a === true && b === false && H.skips().length === 0, [a, b, H.skips()]);
+});
+
+console.log("Barbflare Gremlin: an extra mana from each land only while it is tapped, and the land's 1 damage (online b11)");
+row('Barbflare Gremlin', () => {
+  const H = pod({ me: ['Forest x8'], op: ['Barbflare Gremlin', 'Mountain x8'] }); const g = H.G('me');
+  const gr = H.put('op:Barbflare Gremlin'); const fo = H.put('me:Forest');
+  const ent = () => { g.dirty && g.dirty(); const e = g.sources().find(x => x.obj === fo); return e ? [e.units.length, e.pain || 0] : null; };
+  const un = ent(); gr.tapped = true; const tp = ent();
+  check('untapped: one mana, no pain; tapped: two mana, 1 pain; no gap', JSON.stringify(un) === '[1,0]' && JSON.stringify(tp) === '[2,1]' && H.skips().filter(s => /Barbflare/.test(s)).length === 0, [un, tp, H.skips()]);
+});
+
+console.log("Riders of the Mark: returned to hand, Soldiers equal to its toughness as it last existed (online b11)");
+row('Riders of the Mark', () => {
+  const H = pod({ me: ['Riders of the Mark', 'Plains x8'] }); const g = H.G('me');
+  const r = H.put('me:Riders of the Mark');
+  H.turn('me', { attack: [['me:Riders of the Mark', 'op']] });
+  const n = g.bf.filter(o => o.isToken && /soldier/i.test(nm(o))).length;
+  check('in hand, 4 Soldiers, no gap', r.zone === 'hand' && n === 4 && H.skips().length === 0, [r.zone, n, H.skips()]);
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

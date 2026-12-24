@@ -7302,7 +7302,7 @@ class Game {
   /** The mana the rules add when `obj` is tapped for `units` (triggered mana abilities: straight into the pool), and whether it is kept from untapping. */
   manaBonusFor(obj, units) {
     const out = [], from = [];
-    let same = 0;
+    let same = 0, painN = 0;
     let freeze = false;
     const land = this.isLandObj(obj), basic = obj.def.supertypes && obj.def.supertypes.has('basic');
     for (const { src, home, sp } of this.manaBonuses().list) {
@@ -7321,6 +7321,8 @@ class Game {
         if (sp.basic && !basic) continue;
         if (sp.whose === 'you' ? home !== this : sp.whose === 'opp' ? home === this : false) continue;
       }
+      if (sp.srcTapped && !src.tapped) continue;                            // online b11 (Barbflare Gremlin): "if this creature is tapped"
+      if (sp.pain) painN += sp.pain;                                        // (…"Then that land deals 1 damage to that player": the tap's pain)
       if (sp.monarch && !home.you.monarch) continue;                       // Regal Behemoth: "while you're the monarch"
       if (sp.forC && !units.some(u => u === 'C')) continue;                 // Forsaken Monument: "for {C}
       if (sp.sameName && !(src.imprinted && src.imprinted.def.name === obj.def.name)) continue;     // Extraplanar Lens
@@ -7334,7 +7336,7 @@ class Game {
       else add = sp.units.slice();
       out.push(...add); from.push(src.def.name);
     }
-    return { units: out, same, from, freeze };
+    return { units: out, same, from, freeze, pain: painN };
   }
   sources() {
     if (this._landSrcOnly) { this._landSrcOnly = false; try { return this.sources().filter(x => x.obj && x.obj.zone === 'battlefield' && this.isLandObj(x.obj)); } finally { this._landSrcOnly = true; } }   // trip3 (Word of Command: Game#wordCommand): its lands' mana only
@@ -7654,7 +7656,7 @@ class Game {
           const base = pick.units.find(u => u.length > 1);
           if (base && pick.units.filter(u => u === base).length > 1) { const all = pick.units.slice(); linked = { colours: base, build: c => all.map(u => (u === base ? c : u)) }; pick = Object.assign({}, pick, { units: linked.build(base[0]) }); }
         }
-        const entry = { id: obj.id, obj, units: pick.units, input: pick.input, inputPips: pick.inputPips || [], life: pick.life, pain: pick.painOpts ? pick.life : pick.pain || 0, hurts: pick.hurts || null, painOpts: pick.painOpts || null, freeColours: pick.freeColours || '', oneShot: !!pick.sac, extra: pick.extra || null, noTap: !!pick.noTap, gainedRec: pick.gainedRec || null,
+        const entry = { id: obj.id, obj, units: pick.units, input: pick.input, inputPips: pick.inputPips || [], life: (pick.life || 0) + ((bonus && bonus.pain) || 0), pain: (pick.painOpts ? pick.life : pick.pain || 0) + ((bonus && bonus.pain) || 0), hurts: bonus && bonus.pain ? [].concat(pick.hurts || [], [{ op: 'damage', n: { kind: 'fixed', value: bonus.pain }, target: { who: 'you' }, text: 'That land deals ' + bonus.pain + ' damage to you.' }]) : pick.hurts || null, painOpts: pick.painOpts || null, freeColours: pick.freeColours || '', oneShot: !!pick.sac, extra: pick.extra || null, noTap: !!pick.noTap, gainedRec: pick.gainedRec || null,
           bonusFrom: bonus && bonus.from.length ? bonus.from : null, freeze: !!(bonus && bonus.freeze) || !!pick.freeze, mult: mult > 1 && !pick.input && !pick.sac && !pick.noTap ? mult : 1, linked, riders: pick.riders || null, only: pick.only || null, grant: pick.grant || null, doublePool: !!pick.doublePool, abilText: pick.abilText || null };   // T342: doublePool; T122: the restriction / rider its mana carries (mana.js tagUnit)
         // (P9c) The permanent's other mana abilities, one per tap like this one (605.1a: each is its own ability): offered as
         // alternatives (`alts`) the payment planner tries when the first does not pay (Game#_planPay, legal.js payPlan), each
@@ -8135,6 +8137,7 @@ class Game {
     if (mode === 'mayhem') { const rm = RKW.kw(d, 'mayhem'); base = rm && rm.cost ? parseCost(rm.cost) : this.grantedMayhem() ? cloneCost(d.cost) : parseCost(rm && rm.cost); }   // T67: granted (Green Goblin): its mana cost
     if (RETURN_ALT.has(mode)) { const rr = this.returnAltKw(obj, mode); base = parseCost(rr && !rr.unread && rr.cost); }   // POOLA   // K6b: the cost read/keyword.js reads
     if (mode === 'gyextra' && d.castSelfMana) base = parseCost(d.castSelfMana);   // T326: paid rather than its mana cost (Scourge of Nel Toth)
+    if ((mode === 'hand' || mode === 'command') && d.noCost && d.condAlt) base = parseCost(d.condAlt.cost);   // online b11 (Asmoranomardicadaistinaculdacar: its own "you may pay {B/R}" while the condition holds, Game#castable)
     if (mode === 'free') base = obj.paidAs || parseCost('');                    // a cost the game names (a prepared spell, sneak): taxes and reductions below still apply
     if (mode === 'harmonize' || mode === 'freerunning') base = mode === 'harmonize' && !d.harmonize && this.hasHarmonize(obj) ? JSON.parse(JSON.stringify(d.cost)) : parseCost((mode === 'freerunning' ? this.freerunCost(obj) : d[mode]) || '');      // K7b: paid rather than its mana cost (T326 batch 12: a granted one, its mana cost)
     if (mode === 'impending') base = parseCost((d.impending && d.impending.cost) || '');
@@ -8639,7 +8642,8 @@ class Game {
       const css = [], walkC = es => { for (const e of es || []) if (e) { if ((e.op === 'counter_spell' && !(e.rd && e.rd.form === 'that')) || (e.op === 'gain_control' && e.rd && e.rd.form === 'spell')) css.push(e); else if (e.op === 'branch') walkC(e.sub); } };
       for (const r of d.statics) walkC(r.a.effects);
       if (css.length && !css.some(e => this.targetsAvailable([e], obj))) return null; }
-    if (d.noCost && mode !== 'flashback' && mode !== 'suspend' && mode !== 'free') { if (!d.alternative.some(a => a.name === 'suspend') && !d.splice) this.skip(d.name, 'no mana cost (special cast only) — never cast'); return null; }
+    const condAltOk = !!(d.noCost && d.condAlt && (mode === 'hand' || mode === 'command') && F.condition(this, { text: d.condAlt.cond }, { src: obj }) === true);   // online b11 (Asmoranomardicadaistinaculdacar: cards.js condAlt)
+    if (d.noCost && !condAltOk && mode !== 'flashback' && mode !== 'suspend' && mode !== 'free') { if (!d.alternative.some(a => a.name === 'suspend') && !d.splice && !d.condAlt) this.skip(d.name, 'no mana cost (special cast only) — never cast'); return null; }
     if (d.isPermanent && d.isLegendary && this.bf.some(o => o.def.name === d.name)) return null;
     for (const r of d.restrictions) if (r.kind === 'cast_only_if' && this.castOnlyIfWhy(r, obj)) return null;   // P44c: read/restriction.js onlyIfCard
     for (const r of d.restrictions) if (r.kind === 'cast_timing' && !this.castTimingOk(r)) return null;

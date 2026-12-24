@@ -437,7 +437,12 @@ function bonus(def, a) {
   if (hd.subs) sp.subs = hd.subs;   // (e2: any of these, Game#manaBonusFor)
   if (/^whenever you tap\b|^whenever a land'?s ability causes you\b/i.test(t) || a.trigger.controller_scope === 'you' && !sp.attached) sp.whose = 'you';
   else if (/^whenever an opponent taps\b/i.test(t) || a.trigger.controller_scope === 'opponent') sp.whose = 'opp';
-  const effs = a.effects || [];
+  // online b11 (Barbflare Gremlin: "Whenever a player taps a land for mana, if this creature is tapped, that player adds an additional one
+  // mana of any type that land produced. Then that land deals 1 damage to that player."): only while its source is tapped (srcTapped),
+  // and the land's damage to the player who tapped it (pain: Game#manaBonusFor, the tap's pain)
+  const srcTapped = /^if (?:this creature|~) is tapped$/.test(lc((a.trigger.condition && a.trigger.condition.text) || '').trim().replace(/[.,]$/, ''));
+  let pain = 0;
+  const effs = (a.effects || []).filter(x => { if (x && x.op === 'damage' && x.n && x.n.kind === 'fixed' && /^then that land deals \d+ damage to that player\.?$/i.test(String(x.text || '').trim())) { pain = +x.n.value; return false; } return true; });
   // Vorinclex's other half: "that land doesn't untap during its controller's next untap step".
   if (effs.length && effs.every(e => e.op !== 'add_mana') && /doesn'?t untap during its controller'?s next untap step/i.test(t)) { sp.freeze = true; return sp; }
   const e = effs.length === 1 && effs[0].op === 'add_mana' ? effs[0] : null;
@@ -459,6 +464,8 @@ function bonus(def, a) {
   Object.assign(sp, { what: hd.what, attached: !!hd.attached, sub: hd.sub || null, basic: !!hd.basic, snow: !!hd.snow, whose: hd.whose, monarch: !!hd.monarch, forC: !!hd.forC,
     ofChosen: !!hd.ofChosen || sp.ofChosen, sameName: !!hd.sameName, permanent: hd.what !== 'land' });
   if (sp.attached) sp.whose = 'any';
+  if (srcTapped) sp.srcTapped = true;
+  if (pain) sp.pain = pain;
   return sp;
 }
 /** "If you tap a permanent for mana, it produces twice / three times as much of that mana instead": the factor (1 = none). */
