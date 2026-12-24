@@ -72,7 +72,8 @@ function interpretText(text) {
   // trip3 (Fire Nation Salvagers: "… deal combat damage to a player, put target creature or Vehicle card from that player's graveyard onto
   // the battlefield under your control"): "that player" is the one dealt damage, an opponent: a card in another player's graveyard
   // (house replay 24 Dec, Ink-Eyes, Servant of Oni: the data's "in that player's graveyard; enters under your control": the reanimate puts it under yours)
-  eat(/\s*(?:from|in) that player'?s graveyard(?:; enters under your control)?$/g, (g, o, src) => o.zone === 'graveyard' && (o.owner || o.home || g) !== ((src && src.home) || g));
+  eat(/\s*(?:(?:from|in) )?that player'?s graveyard(?:; enters under your control)?$/g,   // (house5 Skullsnatcher: the bare words)
+      (g, o, src) => o.zone === 'graveyard' && (o.owner || o.home || g) !== ((src && src.home) || g));
   // t326 (Psychic Theft): "an instant or sorcery card you choose from it" (the revealed hand: the exile's form 'hand' takes the zone; the chooser is rd.chooser)
   eat(/\s+you choose from it$/g, () => true);
   eat(/,? controlled by defending player$/g, (g, o, src, ref) => { const d = defendingGame(g, src, ref); return !!d && d !== 'many' && (o.home || g) === d; });

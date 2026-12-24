@@ -12904,7 +12904,7 @@ const OPS = {
     } else n = rd.n.of === 'x' ? Math.max(0, ctx.x || 0) : F.quantity(g, e.n, ctx, 1);
     if (rd.ctlEach) n = rd.ctlEach.filter(w => cp.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || cp) === cp && (w === 'creature' ? cp.isCreature(o) : o.def.types.has(w)))).length;   // T326 (Banish into Fable: read/copy_spell.js)
     // T321: "The copy targets that token" (Frontline Heroism, rd.aimLast): the token the step before made is the copy's target
-    if (rd.aimLast) { const tok = (ctx.last || []).filter(o => o && o.def && o.zone === 'battlefield'); if (tok.length !== 1) { g.skip(cardName(ctx), 'copy: no token for "the copy targets that token"'); return false; } aims = [tok[0]]; n = 1; }
+    if (rd.aimLast) { const tok = (ctx.last || []).filter(o => o && o.def && o.zone === 'battlefield'); if (!tok.length) { g.note('    no token was made: the copy has no target'); return false; } aims = [tok[0]]; n = 1; }   // (house5 Frontline Heroism: none made at the permanent cap; with a token doubler, one of them)
     // e2 (Ivy, Gleeful Spellthief): "The copy targets ~": this permanent, if the copy could target it (707.10c: else as it was)
     if (rd.aimSelf) { const s0 = ctx.src; const it0 = items[0]; if (s0 && s0.zone === 'battlefield' && it0 && legalTarget(cp, s0, Object.assign({}, it0.ctx || {}, { pickMoves: null }))) { aims = [s0]; n = 1; } }
     // c5c34c (Radiate, Radiant Performer: read/copy_spell.js perOtherAim): one copy for each other permanent or player the spell or ability

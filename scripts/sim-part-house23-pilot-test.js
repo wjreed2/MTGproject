@@ -898,5 +898,34 @@ row('Hofri Ghostforge', () => {
   check('card exiled, a token copy made, then the card back in the graveyard; no gap', ex === 'exile' && !!tok && ao.zone === 'graveyard' && H.skips().filter(s => /token copy|Hofri/.test(s)).length === 0, [ex, !!tok, ao.zone, H.skips()]);
 });
 
+console.log("Deadpool, Trading Card: a swapped-in text box that names its old creature works on Deadpool (house5)");
+row('Deadpool, Trading Card', () => {
+  const H = pod({ me: ['Deadpool, Trading Card', 'Mountain x8'], op: ['Harold and Bob, First Numens', 'Island x8'] }); const g = H.G('me');
+  const hb = H.put('op:Harold and Bob, First Numens'); lands(H, 6, 'Mountain'); H.cast('me:Deadpool, Trading Card'); H.settle();
+  const dp = g.bf.find(o => /^Deadpool/.test(o.def.name));
+  const sw = dp && dp.def.textBox === 'Harold and Bob, First Numens';
+  H.G('op').move(hb, 'graveyard'); H.settle(); if (dp) { g.move(dp, 'graveyard'); H.settle(); }
+  check('swapped, and dying raises no gap', !!sw && H.skips().filter(s => /Deadpool|Harold/.test(s)).length === 0, [!!dp, sw, H.skips()]);
+});
+
+console.log("Skullsnatcher: the bare words \"that player's graveyard\" (house5)");
+row('Skullsnatcher', () => {
+  const H = pod({ me: ['Skullsnatcher', 'Grizzly Bears', 'Island x8'], op: ['Llanowar Elves', 'Forest x8'] }); const g = H.G('me'), F = require('../engine2/sim/filter');
+  const sk = H.put('me:Skullsnatcher'); const mine = H.put('me:Grizzly Bears', 'graveyard'), theirs = H.put('op:Llanowar Elves', 'graveyard');
+  const f = { zone: 'graveyard', text: "that player's graveyard" };
+  const a = F.matches(g, f, theirs, sk), b = F.matches(g, f, mine, sk);
+  check("the opponent's card fits, our own does not, no gap", a === true && b === false && H.skips().length === 0, [a, b, H.skips()]);
+});
+
+console.log("Frontline Heroism: with a token doubler the copy targets one of the Soldiers (house5)");
+row('Frontline Heroism', () => {
+  const H = pod({ me: ['Frontline Heroism', 'Parallel Lives', 'Grizzly Bears', 'Giant Growth', 'Forest x8'] }); const g = H.G('me');
+  H.put('me:Frontline Heroism'); H.put('me:Parallel Lives'); const gb = H.put('me:Grizzly Bears'); lands(H, 2, 'Forest'); H.settle(); const pre = new Set(g.bf);
+  H.cast('me:Giant Growth', { aim: gb, keepTurn: true }); H.settle();
+  const sol = g.bf.filter(o => !pre.has(o) && o.isToken && /soldier/i.test(nm(o)));
+  const big = sol.filter(o => g.chars(o).power >= 4).length;
+  check('two Soldiers, one of them grown, no gap', sol.length === 2 && big === 1 && H.skips().filter(s => /Frontline/.test(s)).length === 0, [sol.length, big, H.skips()]);
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

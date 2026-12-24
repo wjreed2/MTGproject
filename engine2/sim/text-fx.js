@@ -174,11 +174,15 @@ function boxSwap(g, a, b, src, perm) {
   if (!ea || !eb) return false;
   const faceOf = (e, d) => (e.ir.faces || []).find(f => f.face_name === d.name) || e.ir.faces[0];
   const fa = faceOf(ea, a.def), fb = faceOf(eb, b.def);
-  const clone = x => (x == null ? x : JSON.parse(JSON.stringify(x)));
+  // house5 (Deadpool, Trading Card and Harold and Bob, First Numens): the text names its own object (201.4b: "Harold and Bob" in the
+  // text box means the creature that has it), so the moved words name the other one: its full name and its short name (before the comma)
+  const esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), short = n => String(n || '').split(',')[0].trim();
+  const rename = (str, from, to) => { let t = String(str); if (from && to && from !== to) { t = t.split(from).join(to); const sf = short(from), st = short(to); if (sf && sf !== from) t = t.replace(new RegExp('\\b' + esc(sf) + '\\b', 'g'), st); } return t; };
+  const clone = (x, from, to) => (x == null ? x : JSON.parse(rename(JSON.stringify(x), from, to)));
   const textOf = (e, d) => String(d.faceText || d.text || (e.row || {}).oracle_text || '');
   const make = (e, f, d, f2, d2, e2) => {
-    const nf = Object.assign({}, f, { abilities: clone(f2.abilities) || [], keywords: clone(f2.keywords) || [], restrictions: clone(f2.restrictions) || [] });
-    const ne = Object.assign({}, e, { row: Object.assign({}, e.row, { oracle_text: textOf(e2, d2), faces_json: null }), ir: Object.assign({}, e.ir, { faces: e.ir.faces.map(x => (x === f ? nf : x)) }) });
+    const nf = Object.assign({}, f, { abilities: clone(f2.abilities, d2.name, d.name) || [], keywords: clone(f2.keywords) || [], restrictions: clone(f2.restrictions, d2.name, d.name) || [] });
+    const ne = Object.assign({}, e, { row: Object.assign({}, e.row, { oracle_text: rename(textOf(e2, d2), d2.name, d.name), faces_json: null }), ir: Object.assign({}, e.ir, { faces: e.ir.faces.map(x => (x === f ? nf : x)) }) });
     const full = C.buildDef(ne), nd = [full, full.backDef].filter(Boolean).find(x => x.name === d.name) || full;
     nd.formBase = d.formBase || d; nd.textBox = d2.name;
     return nd;
