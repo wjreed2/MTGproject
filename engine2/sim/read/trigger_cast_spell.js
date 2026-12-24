@@ -688,4 +688,9 @@ function hearsCopy(rec, def) {
   return !rd.unread && !!rd.copy;
 }
 
-module.exports = { read, readHead, parse, fits, targetHits, hearsCopy, spellFits, readSpellWords, extraOf, extraFits, EXTRA_RE };
+/** b-mix19 (Medomai's Prophecy III: "When you cast a spell with the chosen name for the first time this turn, draw two cards."): the
+ *  data files the delayed head as the effect's condition; true for that condition (effects.js makes the delayed trigger, 603.7) */
+function delayedChosenName(e) { return !!(e && e.condition && /^when you cast a spell with the chosen name for the first time this turn$/i.test(String(e.condition.text || '').trim().replace(/\.$/, ''))); }
+/** …and its words after the delayed head ("draw two cards."), from the ability's text */
+function delayedChosenTail(text) { const m = /\bwhen you cast a spell with the chosen name for the first time this turn, (.+)$/i.exec(String(text || '').trim()); return m ? m[1] : ''; }
+module.exports = { delayedChosenName, delayedChosenTail, read, readHead, parse, fits, targetHits, hearsCopy, spellFits, readSpellWords, extraOf, extraFits, EXTRA_RE };

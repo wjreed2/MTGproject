@@ -49,6 +49,9 @@ function interpretText(text) {
   let rest = key;
   const preds = [];
   const eat = (re, fn) => { if (re.test(rest)) { rest = rest.replace(re, ' '); if (fn) preds.push(fn); return true; } return false; };
+  // b56 (The Muckslinger Gang: "Creature spells you control and creature cards you own in any zone other than the battlefield or the
+  // stack get +3/+3"): never a permanent (the battlefield's are its other line's)
+  eat(/^creature spells you control and creature cards you own in any zone other than the battlefield or the stack$/g, (g, o) => o.zone !== 'battlefield');
   // e3 (Frantic Inventory): "cards named Frantic Inventory [in your graveyard]": that exact name (a split card by either half)
   { const nm = /^(?:cards? )?named ([a-z0-9][a-z0-9 ,'-]*?)$/.exec(rest.trim()); if (nm && !/\b(?:the chosen|that|a card)\b/.test(nm[1]) && !/,? (?:and|or) /.test(nm[1])) { const want = nm[1].trim(); rest = ' '; preds.push((g, o) => !!(o && o.def) && lc(o.def.name).split(' // ').concat(lc(o.def.name)).includes(want)); } }
   // e3e415 (Regicide, Paliano Vanguard, Smuggler Captain, Aether Searcher; Custodi Peacekeeper): what a draft paragraph noted

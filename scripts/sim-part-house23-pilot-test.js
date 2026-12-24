@@ -1675,5 +1675,30 @@ row('Guardian of Faith in its own main phase phases out none of our creatures (o
   H.cast('me:Guardian of Faith', { pool: ['W', 'W', 'C'] }); H.settle();
   check('Hill Giant still on the battlefield', a.zone === 'battlefield' && !a.phasedOut && !H.skips().length, [a.zone, a.phasedOut, H.skips()]);
 });
+row('Medomai\'s Prophecy III: "When you cast a spell with the chosen name for the first time this turn, draw two cards" (online mix19)', () => {
+  const H = mk({ me: ["Medomai's Prophecy", 'Hill Giant x2', 'Grizzly Bears', 'Mountain x10'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const m = H.put("me:Medomai's Prophecy"); H.settle(); m.chosenName = 'Hill Giant';
+  const r3 = m.def.triggers.find(r => /^III/.test(r.a.text));
+  require('../engine2/sim/effects').run(g, r3.a.effects, { src: m, rec: r3, abilityText: r3.a.text }); H.settle(); g.phase = 'main1';
+  const draws = () => g.you.library.length;
+  for (const [card, pool, want] of [['Grizzly Bears', ['G', 'C'], 0], ['Hill Giant', ['R', 'C', 'C', 'C'], 2], ['Hill Giant', ['R', 'C', 'C', 'C'], 0]]) {
+    { const c = g.you.library.find(o => nm(o) === card); if (c) g.move(c, 'hand'); } const l0 = draws();
+    H.cast('me:' + card, { pool }); H.settle();
+    check(card + ': ' + want + ' drawn', l0 - draws() === want && !H.skips().length, [l0 - draws(), H.skips()]);
+  }
+});
+row('Lichenthrope: "If damage would be dealt to this creature, put that many -1/-1 counters on it instead" (online b56)', () => {
+  const H = mk({ me: ['Shock', 'Mountain x8'], op: ['Lichenthrope'], op2: [] }, { ai: true, cards }); const g = H.G('me'), o = H.G('op');
+  const l = H.put('op:Lichenthrope'); H.settle(); g.phase = 'main1';
+  g.move(g.you.library.find(x => nm(x) === 'Shock'), 'hand'); H.cast('me:Shock', { pool: ['R'], aim: l }); H.settle();
+  check('two -1/-1 counters, no damage', ((l.counters || {})['-1/-1'] || 0) === 2 && !(l.damage > 0) && !H.skips().length, [l.counters, l.damage, H.skips()]);
+});
+row('The Muckslinger Gang: "Each other creature you control gets +3/+3 as long as it\'s not attacking or blocking" (online b56)', () => {
+  const H = mk({ me: ['The Muckslinger Gang', 'Hill Giant', 'Grizzly Bears', 'Forest x8'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  H.put('me:The Muckslinger Gang'); const a = H.put('me:Hill Giant'); const b = H.put('me:Grizzly Bears'); H.settle();
+  a.attacking = true; g.dirty();
+  check('attacking Hill Giant 3/3, idle Grizzly Bears 5/5', g.chars(a).power === 3 && g.chars(b).power === 5 && !H.skips().length, [g.chars(a).power, g.chars(b).power, H.skips()]);
+  a.attacking = false;
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

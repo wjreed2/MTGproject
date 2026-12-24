@@ -5540,7 +5540,7 @@ const OPS = {
       const own = g.bf.filter(o => onBf(o) && ok(o)), foe = g.foreignBf().filter(o => onBf(o) && ok(o) && legalTarget(g, o, ctx));
       const picks = chosen(g, e, ctx, () => {
         if (!n) return [];
-        if (ctl === 'you') return g.wantTarget && own.includes(g.wantTarget) ? [g.wantTarget] : g.pilot.chooseCreatures(g, own, n, rd.upTo || rd.n === 'any' ? 'permanent_optional' : 'protect', ctx, rd.later ? undefined : 'phase_out');   // (rd.later: Vronos's end-step phasing is the protection itself; mix19 Guardian of Faith: "any number of other target creatures you control" in its own main phase, five phased out for nothing: pilot.js keeps them unless something threatens)
+        if (ctl === 'you') return g.wantTarget && own.includes(g.wantTarget) ? [g.wantTarget] : g.pilot.chooseCreatures(g, own, n, rd.upTo || rd.n === 'any' ? 'permanent_optional' : 'protect', ctx, rd.later || rd.what !== 'target' ? undefined : 'phase_out');   // (rd.later: Vronos's end-step phasing is the protection itself; mix19 Guardian of Faith: "any number of other target creatures you control" in its own main phase, five phased out for nothing: pilot.js keeps them unless something threatens)
         // the AI aims at another player's permanent (or its own, when it cast this to save one: g.wantTarget); every legal one may be chosen (the person)
         const cands = foe.concat(g.wantTarget && own.includes(g.wantTarget) ? [g.wantTarget] : []);
         return g.pilot.chooseEnemyTargets(g, cands, n, 'phase_out', () => own.concat(foe), false, !!rd.upTo);
@@ -24026,6 +24026,26 @@ function run(g, list, ctx) {
       rec.carry = carryOf(ctx); rec.once = true; if (ctx.src && !ctx.src.emblem) rec.maker = ctx.src;
       g.note('    when you next cast a spell this turn: ' + later.map(e => String(e.text || '').trim()).join(' ').slice(0, 90));
       return did || true;
+    }
+  }
+  // mix19 (Medomai's Prophecy III): "When you cast a spell with the chosen name for the first time this turn, <effects>": a delayed
+  // trigger of this turn (603.7), heard once, its name the source's chosen one (read/trigger_cast_spell.js delayedChosenName)
+  if (!ctx.carried && !ctx.announcing && !ctx.chosenNameSplit) {
+    const RCS = require('./read/trigger_cast_spell'), i = list.findIndex(e => RCS.delayedChosenName(e));
+    if (i >= 0) {
+      const nm = ctx.src && ctx.src.chosenName;
+      const did = i > 0 ? run(g, list.slice(0, i), Object.assign(ctx, { chosenNameSplit: true })) : false;
+      if (!nm) return skip(g, ctx, 'when you cast a spell with the chosen name: no name chosen') || did;
+      const later = list.slice(i).map((e, j) => (j ? e : Object.assign({}, e, { condition: null })));
+      const tail = RCS.delayedChosenTail(ctx.abilityText || (ctx.rec && ctx.rec.a && ctx.rec.a.text)) || later.map(e => String(e.text || '').trim()).filter(Boolean).join(' ');
+      const text = 'Whenever you cast a spell with the chosen name, ' + tail;
+      const em = g.addEmblem({ text, from: cardName(ctx), effects: later, until: 'eot', bound: null,
+        trigger: { a: { kind: 'triggered', trigger: { event: 'cast_spell', subject: { types: ['spell'], controller: 'you' }, controller_scope: 'you' }, effects: later, text } } }, null);
+      const rec = em && em.obj && em.obj.def.triggers[0];
+      if (!rec) return skip(g, ctx, 'when you cast a spell with the chosen name: no delayed trigger');
+      em.obj.chosenName = nm; rec.carry = carryOf(ctx); rec.once = true; if (ctx.src && !ctx.src.emblem) rec.maker = ctx.src;
+      g.note(`    when you cast ${nm} for the first time this turn: ${tail.slice(0, 80)}`);
+      return true;
     }
   }
   const was = g._runX, holder = g.table || g, srcWas = holder.runSrc, defWas = g._runDef, ctxWas = holder.runCtx;

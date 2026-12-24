@@ -119,6 +119,9 @@ function read(rec, def) {
   let rd = parseHead(t, names);
   if (rd && rd.orDies && !((def && def.triggers) || []).some(x => x && x.a && x.a.trigger && x.a.trigger.event === 'dies' && String(x.a.text || '').trim() === t)) rd = { unread: t.slice(0, 100), needs: 'the dies half of "transforms … or dies" (no dies record)' };
   if (!rd) { const n = NEEDS.find(([re]) => re.test(lc(t))); rd = { unread: t.slice(0, 100), needs: n ? n[1] : 'its head' }; }
+  // house16 (Cult of the Waxing Moon): the data's condition "transforms into a non-Human creature" restates the head's (fits checks it)
+  if (!rd.unread && (rd.notSub || rd.sub)) { const m = /^transforms into an? (non-)?([a-z]+)(?: creature)?$/i.exec(String((tr.condition && tr.condition.text) || '').trim().replace(/\.$/, ''));
+    if (m && m[2].toLowerCase() === String(m[1] ? rd.notSub : rd.sub).toLowerCase()) rd.condRestated = true; }
   try { Object.defineProperty(rd, '_k', { value: t, enumerable: false }); tr.rdFace = rd; } catch (_) { /* frozen */ }
   return rd;
 }
