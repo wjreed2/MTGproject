@@ -638,6 +638,9 @@ function readAbility(a, def) {
     // b25 (The Mind Stone, The Soul Stone): "Harness <this>. (Once harnessed, its ∞ ability is active.)": a status of the permanent
     // (effects.js shapeBy 'harness'; filter.js its ∞ condition)
     if (a.kind === 'activated' && /^harness (?:~|this [a-z]+|the [a-z' -]+?)\b/.test(own)) { put(e, { form: 'by', by: 'harness', _t: (a.text || '').length }); continue; }
+    // mix16 (Kolodin, Triumph Caster): "Whenever a Mount you control enters, it becomes saddled until end of turn." (702.171b: the
+    // entering Mount, effects.js shapeBy 'saddle_it')
+    if (a.kind === 'triggered' && /^it becomes saddled until end of turn$/.test(own) && a.trigger && /^(?:etb|enters|enter_battlefield|attack)/.test(String(a.trigger.event || ''))) { put(e, { form: 'by', by: 'saddle_it', _t: (a.text || '').length }); continue; }
     const by = BY.find(([re]) => re.test(own));
     const byWhole = BY.find(([re]) => re.test(lc(a.text)));
     // (house replay 24 Dec, Unnatural Moonrise: "It becomes night": which one, effects.js shapeBy sets it)

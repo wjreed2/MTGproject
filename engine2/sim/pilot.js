@@ -988,11 +988,11 @@ function makePilot(options) {
       let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && quietMatch(g, Object.assign({}, f, { controller: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
       if (!any) return true; }
     // Clockspinning on turn 1: "Choose a counter on target permanent or suspended card. Remove that counter … or put another of
-    // those counters on it" with no counter on any permanent (house12: its targets are permanents; a suspended card in exile is not
-    // offered as one, so a time counter there is no reason to cast it)
+    // those counters on it" with no counter on any permanent and no suspended card (house12)
     if ((e.op === 'put_counter' && e.counter_kind === 'chosen' && e.target && e.target.n_targets) || e.op === 'modal' && ((e.modes && e.modes.options) || []).length && e.modes.options.every(os => (os || []).length === 1 && os[0] && (os[0].op === 'remove_counter' || os[0].op === 'put_counter') && /\b(?:that|those) counters?\b/i.test(String(os[0].text || '')))) {
       const has = o => Object.values(o.counters || {}).some(v => +v > 0);
-      if (!all.some(h => h.bf.some(o => o.zone === 'battlefield' && has(o)))) return true; }
+      const susp = !!(e.target && e.target.object && e.target.object.orSusp) && all.some(h => h.you && h.you.exile.some(o => h.suspendedNow(o)));   // (now a target: effects.js anotherKind orSusp)
+      if (!susp && !all.some(h => h.bf.some(o => o.zone === 'battlefield' && has(o)))) return true; }
     // (house14: Dramatic Reversal "untap all nonland permanents you control" with only lands out: a land is no untap for it)
     if (e.op === 'untap') { if (!f || !f.all) return false;
       let any = true; try { const nonland = /\bnonland\b/i.test(String(f.text || '')); any = all.some(h => h.bf.some(o => o.zone === 'battlefield' && (o.tapped || (o.def.manaAbilities || []).length || g.isLandObj(o)) && !(nonland && g.isLandObj(o)) && quietMatch(g, Object.assign({}, f, { all: null }), o, ctx && ctx.src))); } catch (_) { any = true; }
@@ -3956,7 +3956,8 @@ function makePilot(options) {
      * permanent with good counters will do too (one is removed). Returns a permanent or a Game (a player).
      */
     chooseCounterTarget(g, perms, players, src, orRemove) {
-      const score = o => { const mine = (o.home || g) === g; let v = 0; for (const [k, c] of Object.entries(o.counters || {})) if (c > 0) v += (mine ? !COUNTERS_BAD.has(k) : COUNTERS_BAD.has(k) || !!orRemove) ? 1 : -1; return v; };
+      const score = o => { if (o.zone === 'exile') return 1; const mine = (o.home || g) === g; let v = 0;   // (a suspended card: off its owner's, on an opponent's)
+ for (const [k, c] of Object.entries(o.counters || {})) if (c > 0) v += (mine ? !COUNTERS_BAD.has(k) : COUNTERS_BAD.has(k) || !!orRemove) ? 1 : -1; return v; };
       const best = perms.slice().sort((a, b) => score(b) - score(a))[0];
       if (best && score(best) > 0) return best;
       if (players.includes(g) && Object.entries(g.you.pcounters || {}).some(([k, v]) => v > 0 && k !== 'rad')) return g;
@@ -3964,7 +3965,7 @@ function makePilot(options) {
       return foe || best || players[0] || null;
     },
     /** "Put another counter of that kind on it or remove one from it" (Quarry Hauler): add good kinds on its own permanents and harmful ones on an opponent's. */
-    chooseAddOrRemove(g, o, kind, src) { const mine = (o.home || g) === g; return mine === !COUNTERS_BAD.has(kind) ? 'add' : 'remove'; },
+    chooseAddOrRemove(g, o, kind, src) { if (o.zone === 'exile') return g.you.exile.includes(o) ? 'remove' : 'add'; const mine = (o.home || g) === g; return mine === !COUNTERS_BAD.has(kind) ? 'add' : 'remove'; },
     /** Read ahead (702.155): the chapter to start at — the first, unless a later one is worth more on its own (here: the first). */
     chooseReadAhead(g, saga, last) { return 1; },
     /**

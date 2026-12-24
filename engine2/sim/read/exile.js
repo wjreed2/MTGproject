@@ -511,6 +511,9 @@ function classify(e, rd, w, at, def, a) {
   // cards, each counted for a card type no other one is (205.2a; effects.js exile 'gy_each_type')
   { const m = /^exile up to one card of each card type from (defending player's|your) graveyard$/.exec(w);
     if (m) return set('gy_each_type', { whose: m[1] === 'your' ? 'you' : 'defending', ownQual: true }); }   // (c5: the filter's words are this reading's)
+  // b23 (Grave Consequences): "each player may exile any number of cards from their graveyard": each player's own choice of their
+  // own cards (effects.js exile 'graveyard' eachChooses: a person picks; the AI exiles them all, as each player loses life for the rest)
+  if (/^each player may exile any number of cards from their graveyard$/.test(w)) return set('graveyard', { whose: 'each_player', whole: true, eachChooses: true, ownQual: true, qual: null });
   // a whole kind of card from a graveyard
   { const m = /^exile all ([a-z ,]+ )?cards from (target player's|target opponent's|that player's|your|each opponent's|all) graveyards?$/.exec(w);
     if (m) return set('graveyard', { whose: /^target/.test(m[2]) ? 'target' : m[2] === "that player's" ? 'that' : m[2] === 'your' ? 'you' : m[2] === 'all' ? 'each_player' : 'each_opponent', whole: true }); }

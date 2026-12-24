@@ -97,9 +97,6 @@ function classify(e, rd, w0, a, def) {
   // T326 (Morality Shift): "Exchange your graveyard and library." filed as a mill and a return: the return does the exchange (read/reanimate.js 'exchange_zones')
   if (/^exchange your (?:hand|graveyard|library) and (?:hand|graveyard|library)\.?$/.test(String(e.text || '').toLowerCase().trim()) && a && (a.effects || []).some(x => x && x !== e && x.op === 'return_from_gy' && /^exchange your\b/i.test(String(x.text || '').trim()))) return set('by', { by: 'exchange_zones' });
   if (!w) return unread('(no words)');
-  // b35 (Broken Ambitions "If you win, that spell's controller mills four cards."): the sub of a branch whose clause still starts
-  // with the branch's own condition (read/branch.js reads it)
-  { const pm = /^(if [^,]+), /.exec(w); if (pm && (underBranch(a, e) || (!String(e.text || '').trim() && !(a && a.effects)) || listOf((a && a.effects) || [], []).some(x => x && x.op === 'branch' && x.condition && String(x.condition.text || '').toLowerCase().trim() === pm[1]))) w = w.slice(pm[0].length); }   // (a copy of the sub: runList clones it)
   // T326 (Three Wishes): "At the beginning of your next upkeep, put any of those cards you didn't play into your graveyard." filed as a
   // mill from exile: the cards this ability exiled that are still in exile then (effects.js millOp exiled_later)
   // (the delay itself is the runner's: effects.js runList holds an effect whose condition is "at the beginning of your next upkeep")
@@ -264,6 +261,11 @@ function read(e, a, def, cl) {
     Object.assign(rd, { form: 'unread', unread: '(no words)' }); return rd;
   }
   classify(e, rd, words, a, def);
+  // b35 (Broken Ambitions "If you win, that spell's controller mills four cards."): a branch's sub whose clause still starts with the
+  // branch's own condition (read/branch.js reads it): read again without it, when not read with it
+  { const pm = rd.form === 'unread' && /^(if [^,]+), (?!instead\b)(.+)$/.exec(words);
+    if (pm && !/\binstead$/.test(pm[2]) && (underBranch(a, e) || (!own && !(a && a.effects)) || listOf((a && a.effects) || [], []).some(x => x && x.op === 'branch' && x.condition && lc(x.condition.text).trim() === pm[1]))) {
+      for (const k of Object.keys(rd)) if (k !== 'key') delete rd[k]; rd.words = pm[2]; rd.form = null; classify(e, rd, pm[2], a, def); } }
   return rd;
 }
 

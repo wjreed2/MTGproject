@@ -2873,11 +2873,15 @@ function keywordTriggers(def) {
     // becomes blocked by a creature with deathtouch", block-events.js), "that creature" the other creature of the pair (evt.other)
     { const mm = e && e.op === 'grant_ability' && e.granted && /^(?:block|becomes_blocked)$/.test(e.granted.event || '') && /^"?whenever a creature (with [a-z ]+) blocks or becomes blocked by this creature, destroy that creature\.?"?$/i.exec(String(e.text || '').trim());
       if (mm && (e.sub || []).length === 1 && e.sub[0].op === 'destroy') { e.text = 'Whenever this creature blocks or becomes blocked by a creature ' + mm[1].toLowerCase() + ', destroy that creature.'; e.sub = [{ op: 'destroy', target: { who: 'any', object: { types: ['creature'], text: 'that creature (the other creature)' } } }]; } }
+    // mix16 (Mana Cache "put a charge counter on this enchantment for each untapped land that player controls"): a count the data
+    // filed with no words of its own while the effect's words say whose: those words (read/amount.js: each player's own, perPlayer)
+    { const n = e && e.n, pm = n && n.kind === 'count' && n.of && !n.of.text && !n.of.zone && /\bfor each ([a-z ,'-]+? (?:that player|they) controls?)\.?$/i.exec(String(e.text || '').trim());
+      if (pm) n.of = Object.assign({}, n.of, { text: pm[1].replace(/ they controls$/i, ' they control') }); }
     // e2 (Clockspinning): "Choose a counter on target permanent or suspended card. Remove that counter from that permanent or card or put
     // another of those counters on it." filed as two modes: one step (read/put_counter.js another_kind orRemove; the kind and add or
     // remove chosen as it resolves)
     if (e && e.op === 'modal' && e.modes && (e.modes.options || []).length === 2 && /^choose a counter on target permanent(?: or suspended card)?\. remove that counter from that permanent(?: or card)? or put another of those counters on it\.?$/i.test(String(e.text || '').trim())) {
-      const t = e.text, tg = { who: 'any', object: { types: ['permanent'] }, n_targets: 1 }; for (const k of Object.keys(e)) delete e[k]; Object.assign(e, { op: 'put_counter', counter_kind: 'chosen', n: { kind: 'fixed', value: 1 }, target: tg, text: t }); }
+      const t = e.text, tg = { who: 'any', object: Object.assign({ types: ['permanent'] }, /\bor suspended card\b/i.test(t) ? { orSusp: true } : {}), n_targets: 1 }; for (const k of Object.keys(e)) delete e[k]; Object.assign(e, { op: 'put_counter', counter_kind: 'chosen', n: { kind: 'fixed', value: 1 }, target: tg, text: t }); }
     // e2 (Arcade Gannon): "Once during each of your turns, you may cast an artifact or Human spell from your graveyard with mana value
     // less than or equal to …" filed as a modal of one permission per kind: the one standing permission (read/play_from_zone.js)
     if (e && e.op === 'modal' && e.modes && (e.modes.options || []).length && e.modes.options.every(o => [].concat(o).every(x => x && x.op === 'play_from_zone')) && /^(?:[a-z' ]+ — )?once during each of your turns, you may cast an? [a-z]+(?: or [a-z]+)+ spell from your graveyard with mana value less than or equal to [^.]+\.?$/i.test(String(r.a.text || '').trim())) {

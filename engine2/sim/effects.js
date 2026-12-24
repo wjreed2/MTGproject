@@ -2003,7 +2003,10 @@ function anotherKind(g, e, ctx, rd, by) {
   if (rd.scope === 'one' || rd.scope === 'each') {
     // the target: a permanent with a counter on it, or (rd.players) a player with one
     const any = Object.assign({}, f, { controller: null, up_to: null, text: null });
-    const perms = () => g.bf.concat(g.foreignBf()).filter(o => (!f.types || F.matches(o.home || g, any, o, ctx.src)) && (f.controller !== 'you' || !g.isForeign(o)) && legalTarget(g, o, ctx) && kindsOn(o).length);
+    const seats = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
+    // (house12 Clockspinning "target permanent or suspended card", f.orSusp: a suspended card in any exile, 702.62b)
+    const susp = () => (f.orSusp ? seats.flatMap(h => h.you.exile.filter(o => h.suspendedNow(o))) : []);
+    const perms = () => g.bf.concat(g.foreignBf()).filter(o => (!f.types || F.matches(o.home || g, any, o, ctx.src)) && (f.controller !== 'you' || !g.isForeign(o)) && legalTarget(g, o, ctx) && kindsOn(o).length).concat(susp());
     if (ctx.announcing) {
       const ps = perms(), pl = rd.players && g.table ? g.table.games.filter(h => !h.eliminated && pKinds(h).length) : [];
       if (!ps.length && !pl.length) return false;
@@ -2022,6 +2025,10 @@ function anotherKind(g, e, ctx, rd, by) {
     }
     const o = chosen(g, e, ctx, () => perms().slice(0, 1))[0];
     if (!o) return false;
+    if (o.zone === 'exile') {   // a suspended card: a time counter off (its owner's) or on (an opponent's), the controller choosing
+      const ow = seats.find(h => h.you.exile.includes(o)); if (!ow || !ow.suspendedNow(o)) return false;
+      const c = g.pilot.chooseAddOrRemove ? g.pilot.chooseAddOrRemove(g, o, 'time', ctx.src) : (ow === g ? 'remove' : 'add');
+      const ok = timeStep(ow, o, c); if (ok) ow.dirty(); return ok; }
     const ks = kindsOn(o); if (!ks.length) return false;
     const pickK = rd.scope === 'each' ? ks : [g.pilot.chooseCounterKind ? g.pilot.chooseCounterKind(g, o, ks, 'another') : ks[0]];
     const h = o.home || g, b = {};
@@ -17136,6 +17143,7 @@ function shapeOp(g, e, ctx, rdOver) {
 /** A change that is another part's or a keyword's (read/change_type.js form 'by'): done where that part does it. */
 function shapeBy(g, e, ctx, rd) {
   if (rd.by === 'daynight' && g.table && rd.day != null) { g.table.setDayNight(rd.day ? 'day' : 'night'); return true; }
+  if (rd.by === 'saddle_it') { const o = ctx.evt && ctx.evt.obj; if (ctx.announcing || !o || o.zone !== 'battlefield') return false; const h = o.home || g; if (h.isSaddled(o)) return false; o.saddledKey = h.turnKeyOf(); o.saddledMoves = o.moves || 0; o.saddledBy = []; h.dirty(); g.note(`    ${o.def.name} becomes saddled until end of turn`); return true; }   // mix16 (Kolodin; read/change_type.js)
   if (rd.by === 'harness') { const o = ctx.src; if (ctx.announcing || !o || o.zone !== 'battlefield') return false; const was = !!o.harnessed; o.harnessed = true; if (!was) g.note(`    ${o.def.name} is harnessed`); return !was; }   // b25 (read/change_type.js)
   if (rd.by === 'sticker') { g.note(`    ${g.name} has no sticker sheet: no stickers, nothing changes`); return false; }   // c5c34c (Ambassador Blorpityblorpboop: read/set_pt.js; the "may" of a total of 0 is declined)
   if (rd.by === 'aura_swap') return true;                                   // Animate Dead: the return and the attach beside it are that change
@@ -18111,6 +18119,7 @@ function exileBy(g, e, ctx, rd) {
         if (rd.random) { takeFrom(h, randomPick(g, cands, Math.min(count, cands.length))); continue; }   // T26: at random (Kefka: from each opponent's)
         if (rd.mayThat && h.pilot && h.pilot.chooseMay && !h.pilot.chooseMay(h, ctx, rd.words || 'exile a card from your graveyard')) { g.note(`    ${h.name} does not exile`); (ctx.declinedBy = ctx.declinedBy || []).push(h); continue; }   // e2 (Web of Inertia): that player's choice
         if (rd.chooser === 'owner' && !rd.whole) { const k = Math.min(count, cands.length); takeFrom(h, (h.pilot.chooseExileFromGraveyard(h, cands, k) || []).filter(c => cands.includes(c)).slice(0, k)); continue; }
+        if (rd.eachChooses && h.isHuman && h.pilot && h.pilot.chooseUpTo) { takeFrom(h, (h.pilot.chooseUpTo(h, cands, cands.length, null) || []).filter(c => cands.includes(c))); continue; }   // b23 (Grave Consequences): each player's own pick
         takeFrom(h, rd.whole ? cands : choose(cands, count));
       }
       return did > 0;

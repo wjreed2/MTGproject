@@ -2016,6 +2016,9 @@ function ownAmount(g, r, ctx) {
     } else if (r.who === 'all') { const hs = g.table ? g.table.games.filter(x => !x.eliminated) : [g]; if (r.zone === 'graveyard') return hs.reduce((k, x) => k + x.you.graveyard.filter(o => ppFits(x, o, r.nn, src)).length, 0); return hs.reduce((k, x) => k + x.bf.filter(o => !(r.other && o === src) && ppFits(x, o, r.nn, src)).length, 0); }
     else if (r.who === 'you') h = g;
     else { const p = ctx && ctx.tpNow; h = p ? (p.self ? g : p.opp && p.opp.game) : ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game;
+      // mix16 (Mana Cache "at the beginning of each player's end step … that player controls" on its controller's own end step): the
+      // event's player is the controller (an event of its own: no evt.opp)
+      if (!h && !p && ctx && ctx.evt && !ctx.evt.opp && ctx.evt.controller === 'you' && ctx.trigger) h = g;
       // T326: no player of its own and no event: the one target player the ability picked ("Target player reveals their hand.
       // You gain life equal to the number of cards in that player's hand", Search Warrant)
       if (!h && !p && ctx && !ctx.evt && !ctx.announcing && ctx.tpPick && ctx.tpPick.size) { const ps = [...new Set(ctx.tpPick.values())]; if (ps.length === 1) h = ps[0].self ? g : ps[0].opp && !ps[0].opp.dead ? ps[0].opp.game : null; } }
@@ -4293,8 +4296,11 @@ function whileFn(g, kind, src) {
   if (kind === 'src_bf') return on;
   return () => false;
 }
+const AW_COND = new WeakMap();
 function condition(g, cond, ctx) {
   if (!cond) return true;
+  // mix16 (Mendicant Core, Guidelight "Max speed — as long as you have max speed"): an ability word before the condition's own words
+  if (cond.text && /^(?!addendum\b)[a-z][a-z' -]*? — (?=(?:if|as long as|unless|while) )/i.test(String(cond.text))) { let c2 = AW_COND.get(cond); if (!c2) { c2 = Object.assign({}, cond, { text: String(cond.text).replace(/^[a-z][a-z' -]*? — /i, '') }); AW_COND.set(cond, c2); } cond = c2; }   // (one copy per condition: lookups keyed by it stay stable)
   const src = ctx && ctx.src;
   const metric = lc(cond.metric).replace(/\s+/g, '');
   const mm = /^([a-z0-9_+\/]+)(>=|<=|==|=|>|<)(\d+)$/.exec(metric);

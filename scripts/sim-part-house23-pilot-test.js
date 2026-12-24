@@ -1275,9 +1275,10 @@ row('Ugin, Eye of the Storms: the cast trigger exiles "target permanent that\'s 
   H.cast('me:Ugin, Eye of the Storms', { pool: ['C', 'C', 'C', 'C', 'C', 'C', 'C'], aim: hg }); H.settle();
   check('the Giant is exiled', hg.zone === 'exile' && !H.skips().length, [hg.zone, H.skips()]);
 });
-row('Clockspinning is not cast for a suspended card it cannot target (house12)', () => {
-  const r = turn(['Clockspinning', 'Sol Talisman', 'Island x10'], ['Island x8'], (H, g) => { lands(H, 2, 'Island'); const t = g.you.library.find(o => nm(o) === 'Sol Talisman'); g.move(t, 'exile'); t.suspended = true; t.counters = { time: 3 }; H.put('me:Clockspinning', 'hand'); });
-  check('held', !r.log.some(l => /cast Clockspinning/.test(l)), r.log.filter(l => /Clock/.test(l)));
+row('Clockspinning takes a time counter off our suspended card (house12; "target permanent or suspended card")', () => {
+  let t;
+  const r = turn(['Clockspinning', 'Sol Talisman', 'Island x10'], ['Island x8'], (H, g) => { lands(H, 2, 'Island'); t = g.you.library.find(o => nm(o) === 'Sol Talisman'); g.move(t, 'exile'); t.suspended = true; t.counters = { time: 3 }; H.put('me:Clockspinning', 'hand'); });
+  check('cast at the Talisman: a time counter off (3, then 2 after the upkeep and Clockspinning)', r.log.some(l => /cast Clockspinning/.test(l)) && r.log.filter(l => /Sol Talisman: a time counter is removed/.test(l)).length === 2, r.log.filter(l => /Clock|Talisman/.test(l)));
 });
 row('Matoc, Lavamancer: "if at least one permanent or player was dealt exactly 2 of that damage": Shock, not Bolt (online b26)', () => {
   for (const sp of ['Shock', 'Lightning Bolt']) {
@@ -1443,6 +1444,40 @@ row('Dramatic Reversal: not cast with only lands out; cast with a tapped mana ro
       g.move(g.you.library.find(o => nm(o) === 'Dramatic Reversal'), 'hand');
       if (rock) { const s = H.put('me:Sol Ring'); s.tapped = true; } });
     check(rock ? 'a tapped Sol Ring: cast' : 'only lands: not cast', did(log, /cast Dramatic Reversal/) === rock, log.filter(s => /cast|untap/.test(s)).slice(0, 4));
+  }
+});
+row('Grave Consequences: "Each player may exile any number of cards from their graveyard" before losing life for the rest (online b23)', () => {
+  const H = mk({ me: ['Grave Consequences', 'Hill Giant x3', 'Swamp x8'], op: ['Gray Ogre x3', 'Mountain x8'], op2: [] }, { ai: true, cards }); const g = H.G('me'), o = H.G('op');
+  for (let i = 0; i < 2; i++) g.move(g.you.library.find(x => nm(x) === 'Hill Giant'), 'graveyard');
+  for (let i = 0; i < 3; i++) o.move(o.you.library.find(x => nm(x) === 'Gray Ogre'), 'graveyard');
+  g.move(g.you.library.find(x => nm(x) === 'Grave Consequences'), 'hand'); g.phase = 'main1'; const l0 = [g.you.life, o.you.life];
+  H.cast('me:Grave Consequences', { pool: ['B', 'C'] }); H.settle();
+  check('each AI player exiles its graveyard and loses no life', !g.you.graveyard.some(x => nm(x) === 'Hill Giant') && !o.you.graveyard.length && g.you.life === l0[0] && o.you.life === l0[1] && !H.skips().length, [g.you.graveyard.map(nm), o.you.graveyard.map(nm), g.you.life, o.you.life, H.skips()]);
+});
+row('Mana Cache: "for each untapped land that player controls" at each player\'s end step, its controller\'s own included (online mix16)', () => {
+  for (const whose of ['me', 'op']) {
+    const H = mk({ me: ['Mana Cache', 'Island x8'], op: ['Mountain x8'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    const m = H.put('me:Mana Cache'); for (let i = 0; i < 3; i++) H.put('me:Island'); H.put('op:Mountain'); H.settle();
+    H.turn(whose, { main1: () => {}, main2: () => {} });
+    const want = whose === 'me' ? 3 : 1 + (H.G('op').bf.filter(x => nm(x) === 'Mountain' && !x.tapped).length - 1);
+    check(whose === 'me' ? 'its own end step: three Islands, three counters' : 'the opponent\'s: their untapped Mountains', ((m.counters || {}).charge || 0) === want && !H.skips().length, [m.counters, want, H.skips()]);
+  }
+});
+row('Kolodin, Triumph Caster: "Whenever a Mount you control enters, it becomes saddled until end of turn" (online mix16)', () => {
+  const H = mk({ me: ['Kolodin, Triumph Caster', 'Bulwark Ox', 'Plains x8'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  H.put('me:Kolodin, Triumph Caster'); H.settle(); g.phase = 'main1';
+  const ox = g.you.library.find(o => nm(o) === 'Bulwark Ox'); g.move(ox, 'hand');
+  H.cast('me:Bulwark Ox', { pool: ['W', 'C'] }); H.settle();
+  check('the Ox enters saddled', ox.zone === 'battlefield' && g.isSaddled(ox) && !H.skips().length, [ox.zone, g.isSaddled(ox), H.skips()]);
+});
+row('Mendicant Core, Guidelight: "Max speed — Whenever you cast an artifact spell, you may pay {1}. If you do, copy it." (online mix16)', () => {
+  for (const sp of [4, 2]) {
+    const H = mk({ me: ['Mendicant Core, Guidelight', 'Sol Ring', 'Island x8'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    H.put('me:Mendicant Core, Guidelight'); H.settle(); g.speed = sp; g.phase = 'main1';
+    g.move(g.you.library.find(o => nm(o) === 'Sol Ring'), 'hand');
+    H.cast('me:Sol Ring', { pool: ['C', 'C'] }); H.settle();
+    const rings = g.bf.filter(o => nm(o) === 'Sol Ring').length;
+    check(sp === 4 ? 'max speed: the Ring copied' : 'speed 2: one Ring', rings === (sp === 4 ? 2 : 1) && !H.skips().length, [rings, H.skips()]);
   }
 });
 console.log(`${passed} passed, ${failed} failed`);
