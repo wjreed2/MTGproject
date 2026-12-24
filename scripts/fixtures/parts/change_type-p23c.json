@@ -1,0 +1,31 @@
+{
+ "part": "change_type",
+ "rows": [
+  {"card": "Siege Modification", "variation": "as long as enchanted permanent is X, it's a creature in addition to its other types (static on the host, its own condition)", "text": "As long as enchanted permanent is a Vehicle, it's a creature in addition to its other types.",
+   "steps": [{"put": "me:Smuggler's Copter"}, {"put": "me:Hill Giant"},
+    {"is": {"me:Smuggler's Copter": {"creature": false}}},
+    {"put": "me:Siege Modification", "attach": "me:Smuggler's Copter"},
+    {"is": {"me:Smuggler's Copter": {"creature": true, "types": ["artifact", "creature"], "subs": ["vehicle"], "pt": "6/3", "kws": ["first strike", "flying"]}, "me:Hill Giant": {"pt": "3/3", "notKws": ["first strike"]}}},
+    {"cleanup": true}, {"turnOf": "op"},
+    {"is": {"me:Smuggler's Copter": {"creature": true, "pt": "6/3"}}}]},
+  {"card": "Siege Modification", "variation": "as long as enchanted permanent is X: false for a creature that is not one (no type change, the rest applies)", "text": "As long as enchanted permanent is a Vehicle, it's a creature in addition to its other types.",
+   "steps": [{"put": "me:Hill Giant"}, {"put": "me:Siege Modification", "attach": "me:Hill Giant"},
+    {"is": {"me:Hill Giant": {"creature": true, "types": ["creature"], "notTypes": ["artifact"], "pt": "6/3", "kws": ["first strike"]}}}]},
+  {"card": "Aerial Modification", "variation": "as long as enchanted permanent is X, it's a creature in addition to its other types (static on the host, its own condition)", "text": "As long as enchanted permanent is a Vehicle, it's a creature in addition to its other types.",
+   "steps": [{"put": "me:Smuggler's Copter"},
+    {"put": "me:Aerial Modification", "attach": "me:Smuggler's Copter"},
+    {"is": {"me:Smuggler's Copter": {"creature": true, "types": ["artifact", "creature"], "pt": "5/5", "kws": ["flying"]}}}]},
+  {"card": "Awakened Awareness", "variation": "as long as enchanted permanent is X, it has base power and toughness N/N (613.4b, counters on top in 7d)", "text": "As long as enchanted permanent is a creature, it has base power and toughness 1/1.",
+   "steps": [{"put": "me:Hill Giant"}, {"put": "me:Smuggler's Copter"},
+    {"put": "me:Awakened Awareness", "attach": "me:Hill Giant", "quiet": true},
+    {"is": {"me:Hill Giant": {"pt": "1/1"}}},
+    {"addCounters": {"me:Hill Giant": {"+1/+1": 2}}},
+    {"is": {"me:Hill Giant": {"pt": "3/3"}}}]},
+  {"card": "Awakened Awareness", "variation": "as long as enchanted permanent is X: false while the artifact is not a creature, true once crewed", "text": "As long as enchanted permanent is a creature, it has base power and toughness 1/1.",
+   "steps": [{"put": "me:Smuggler's Copter"}, {"put": "me:Hill Giant"},
+    {"put": "me:Awakened Awareness", "attach": "me:Smuggler's Copter", "quiet": true},
+    {"is": {"me:Smuggler's Copter": {"creature": false}}},
+    {"crew": {"me:Smuggler's Copter": ["me:Hill Giant"]}},
+    {"is": {"me:Smuggler's Copter": {"creature": true, "pt": "1/1"}}}]}
+ ]
+}

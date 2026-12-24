@@ -96,14 +96,17 @@
  *   move        { card: CardRef, from: Zone, to: Zone, fromSeat, toSeat, tapped? }   a card changes zone (and maybe seat)
  *   cast        { card: CardRef, from: Zone, to: 'stack', fromSeat, toSeat, targets: (CardRef|{key:'player:s', player, name})[] }
  *               a spell goes on the stack (with what it points at) — before anyone gets priority
- *   trigger     { card: CardRef|null, targets }             a triggered ability goes on the stack (seat = its controller)
- *   ability     { card: CardRef|null, targets }             an activated ability goes on the stack
+ *   trigger     { card: CardRef|null, targets, ability? }   a triggered ability goes on the stack (seat = its controller;
+ *                                                         `ability`: its own rules text, when the card's record has it)
+ *   ability     { card: CardRef|null, targets, ability? }           an activated ability goes on the stack
  *   resolve     { item: 'trigger'|'ability', card }         …and comes off it (a spell's resolution is its `move` off the stack)
  *   token       { cards: TokenCard[] }                      tokens created on `seat`'s battlefield
  *   tap         { keys: string[], tapped: boolean, names: string[] }
  *   counters    { card: CardRef, counters: {kind: n} }      absolute: the card's counters are now exactly these (loyalty too)
  *   pt          { card: CardRef, power, toughness }         a creature's current power / toughness (weight 0 when it first appears)
  *   damage      { card: CardRef, damage, delta }            damage marked on a creature now (0 at cleanup)
+ *   keywords    { card: CardRef, keywords: string[], granted: string[], lost: string[] }   a creature's keywords changed on the battlefield (current
+ *               list; granted = not printed, lost = printed but gone); a face-down creature's never
  *   status      { card: CardRef, status: string[] }         absolute: what the rules say of a permanent beyond its counters
  *                                                            ('goaded', 'exerted', "doesn't untap", 'no abilities', 'ring-bearer',
  *                                                            'damage prevented' — a fog this turn, 'bestowed' — an Aura cast
@@ -149,7 +152,7 @@
  *   choose    { what: 'targets'|'bottom'|'discard'|'sacrifice'|'aura_host'|…, purpose?: 'damage'|'player'|'counter_spell'|…,
  *               source?: CardRef, min, max, options: (CardOpt | { key: 'player:s', kind: 'player', seat, name, life })[] }
  *             → { choose: [key | ext | name] }                                                    default: the AI's pick
- *   yesno     { what: 'may'|'pay'|'attack_tax'|'dredge'|'echo'|…, card?, amount? }  → { yes: boolean }   default: per prompt
+ *   yesno     { what: 'may'|'pay'|'attack_tax'|'block_tax'|'dredge'|'echo'|…, card?, amount? }  → { yes: boolean }   default: per prompt
  *   x         { what: 'x', card, min, max }               → { value }                              default: max
  *   number    { what, card, min, max }                    → { value }                              default: the AI's pick
  *   modes     { card, min, max, options: [{ index, text }] }   → { modes: [index] }                default: the AI's pick
@@ -178,7 +181,7 @@
  *
  * Intents (checked by the rules; refused with a private `refused` op and its reason if not legal now):
  *   play_land     { id? | card, back? }
- *   cast          { id? | card, mode?, targets?: [key | 'player:s' | { name }], x?, kick?, buyback?, entwine?, replicate?: n, offspring?: bool, squad?: n, splice?: [card], casualty?: card | false, modes?: [index], tap?: [card] }
+ *   cast          { id? | card, mode?, targets?: [key | 'player:s' | { name }], x?, kick?, buyback?, fullCost?: bool, entwine?, replicate?: n, offspring?: bool, squad?: n, splice?: [card], casualty?: card | false, modes?: [index], tap?: [card] }
  *                 targets / modes / x named here are used when the spell asks for them; the rest are prompts
  *   activate      { id? | card, ability?, text?, targets?, x? }    abilities, loyalty, crew, cycling, unlock, …
  *   tap_mana      { card | cards, color? }       tap a mana source into the pool ahead of a payment
@@ -188,7 +191,8 @@
  *   concede       { }
  * Settings (any time):
  *   settings      { stops?: Stops | step[], stop?: { step, whose: 'mine'|'theirs', on: boolean }, ownStack?, autoPass?, passUntil?: 'end_of_turn'|null,
- *                   respond?: 'able'|'stops' }   'stops': auto-pass except at stops; a play sent unasked is taken at the next window
+ *                   main?: boolean, respond?: 'able'|'stops' }   'stops': auto-pass except at stops; a play sent unasked is taken at the next window
+ *                 `main` with passUntil 'end_of_turn': the person ended the turn itself (END TURN), so their own main phases are passed too
  * The escape hatch (by-hand corrections; each is recorded in the not-read list; its ops come back as echoes):
  *   board         { life?, poison?, hand?: n, library?: n, battlefield?: BoardCard[], graveyard?: BoardCard[], exile?: BoardCard[], command?: BoardCard[], quiet? }
  *                 the person's zones as they now are (only the zones given are reconciled).
@@ -290,7 +294,7 @@ function applyOp(m, op) {
       break;
     }
     case 'game_over': m.over = true; break;
-    default: break;      // say, step, attack, blocks, trigger, ability, resolve, combat_damage, pt, damage, status, refused, drawn, hand: shown, not tracked here
+    default: break;      // reveal, say, step, attack, blocks, trigger, ability, resolve, combat_damage, pt, damage, status, refused, drawn, hand: shown, not tracked here
   }
   return m;
 }

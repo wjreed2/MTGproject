@@ -1,0 +1,1177 @@
+{
+ "part": "amount",
+ "ops": [],
+ "cards": "fixtures/parts/p35-cards.json",
+ "rows": [
+  {
+   "card": "Pull from Tomorrow",
+   "variation": "X as paid (draw)",
+   "text": "Draw X cards, then discard a card.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "cast": "me:Pull from Tomorrow",
+     "x": 3
+    },
+    {
+     "count": {
+      "me:hand": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Secure the Wastes",
+   "variation": "X as paid (token)",
+   "text": "Create X 1/1 white Warrior creature tokens.",
+   "steps": [
+    {
+     "cast": "me:Secure the Wastes",
+     "x": 3
+    },
+    {
+     "count": {
+      "me:Warrior Token": 3
+     }
+    }
+   ]
+  },
+  {
+   "card": "Exsanguinate",
+   "variation": "X as paid (life; you gain the life lost this way)",
+   "text": "Each opponent loses X life. You gain life equal to the life lost this way.",
+   "steps": [
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Exsanguinate",
+     "x": 3
+    },
+    {
+     "count": {
+      "op:life": "-3",
+      "me:life": "+3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Light Up the Night",
+   "variation": "X as paid, X plus 1 (damage)",
+   "text": "deals X damage to any target. It deals X plus 1 damage instead if that target is a creature",
+   "steps": [
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Light Up the Night",
+     "x": 3,
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Pull from Tomorrow",
+   "variation": "X is 0 when cast for free",
+   "text": "Draw X cards, then discard a card.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "cast": "me:Pull from Tomorrow",
+     "mode": "free"
+    },
+    {
+     "count": {
+      "me:hand": "-1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Secure the Wastes",
+   "variation": "X is 0 when cast for free",
+   "text": "Create X 1/1 white Warrior creature tokens.",
+   "steps": [
+    {
+     "cast": "me:Secure the Wastes",
+     "mode": "free"
+    },
+    {
+     "count": {
+      "me:Warrior Token": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Exsanguinate",
+   "variation": "X is 0 when cast for free",
+   "text": "Each opponent loses X life.",
+   "steps": [
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "cast": "me:Exsanguinate",
+     "mode": "free"
+    },
+    {
+     "count": {
+      "op:life": "+0",
+      "me:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Gray Merchant of Asphodel",
+   "variation": "X from the trigger's own words (devotion)",
+   "text": "each opponent loses X life, where X is your devotion to black. You gain life equal to the life lost this way.",
+   "steps": [
+    {
+     "mark": [
+      "me:life",
+      "op:life"
+     ]
+    },
+    {
+     "put": "me:Gray Merchant of Asphodel"
+    },
+    {
+     "count": {
+      "op:life": "-2",
+      "me:life": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Chasm Skulker",
+   "variation": "X from the trigger's own words, counters as it last existed",
+   "text": "When this creature dies, create X 1/1 blue Squid creature tokens with islandwalk, where X is the number of +1/+1 counters on this creature.",
+   "steps": [
+    {
+     "put": "me:Chasm Skulker",
+     "counters": {
+      "+1/+1": 3
+     }
+    },
+    {
+     "leave": "me:Chasm Skulker"
+    },
+    {
+     "count": {
+      "me:Squid Token": 3
+     }
+    }
+   ]
+  },
+  {
+   "card": "Elenda, the Dusk Rose",
+   "variation": "X from the trigger's own words, its power as it last existed",
+   "text": "When Elenda dies, create X 1/1 white Vampire creature tokens with lifelink, where X is Elenda's power.",
+   "steps": [
+    {
+     "put": "me:Elenda, the Dusk Rose",
+     "counters": {
+      "+1/+1": 2
+     }
+    },
+    {
+     "leave": "me:Elenda, the Dusk Rose"
+    },
+    {
+     "count": {
+      "me:Vampire Token": 3
+     }
+    }
+   ]
+  },
+  {
+   "card": "Overwhelming Stampede",
+   "variation": "locked as it resolves (608.2h)",
+   "text": "creatures you control get +X/+X, where X is the greatest power among creatures you control",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Overwhelming Stampede"
+    },
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "expect": {
+      "Elves 4/4 (X was 3, a bigger creature after does not change it)": "elves44",
+      "Craw Wurm 6/4 (not there as it resolved)": "wurm64"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Craterhoof Behemoth",
+   "variation": "locked as it resolves (608.2h)",
+   "text": "get +X/+X until end of turn, where X is the number of creatures you control",
+   "steps": [
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Craterhoof Behemoth"
+    },
+    {
+     "put": "me:Goblin Piker"
+    },
+    {
+     "expect": {
+      "Elves 4/4 (three creatures as it resolved)": "elves44"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Rishkar's Expertise",
+   "variation": "locked as it resolves (608.2h)",
+   "text": "Draw cards equal to the greatest power among creatures you control.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "cast": "me:Rishkar's Expertise",
+     "decline": true
+    },
+    {
+     "count": {
+      "me:hand": "+3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Psychosis Crawler",
+   "variation": "a static amount keeps updating (611.3a), cards in a zone",
+   "text": "power and toughness are each equal to the number of cards in your hand",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant",
+       "Craw Wurm"
+      ]
+     }
+    },
+    {
+     "put": "me:Psychosis Crawler"
+    },
+    {
+     "expect": {
+      "2/2 with two cards": "crawler2"
+     }
+    },
+    {
+     "handCards": {
+      "me": [
+       "Goblin Piker"
+      ]
+     }
+    },
+    {
+     "expect": {
+      "3/3 with three cards": "crawler3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Faeburrow Elder",
+   "variation": "a static amount keeps updating (611.3a), colours",
+   "text": "gets +1/+1 for each color among permanents you control",
+   "steps": [
+    {
+     "put": "me:Faeburrow Elder"
+    },
+    {
+     "expect": {
+      "2/2 (green, white)": "fae2"
+     }
+    },
+    {
+     "put": "me:Goblin Piker"
+    },
+    {
+     "expect": {
+      "3/3 (and red)": "fae3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Blackblade Reforged",
+   "variation": "a static amount keeps updating (611.3a), permanents",
+   "text": "Equipped creature gets +1/+1 for each land you control.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Blackblade Reforged",
+     "attach": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "4/4 with one land": "giant44"
+     }
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "expect": {
+      "5/5 with two": "giant55"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Avenger of Zendikar",
+   "variation": "for each permanent",
+   "text": "create a 0/1 green Plant creature token for each land you control",
+   "steps": [
+    {
+     "put": "me:Forest"
+    },
+    {
+     "put": "me:Plains"
+    },
+    {
+     "put": "me:Island"
+    },
+    {
+     "put": "op:Forest"
+    },
+    {
+     "put": "me:Avenger of Zendikar"
+    },
+    {
+     "count": {
+      "me:Plant Token": 3
+     }
+    }
+   ]
+  },
+  {
+   "card": "Shamanic Revelation",
+   "variation": "for each permanent",
+   "text": "Draw a card for each creature you control.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Shamanic Revelation"
+    },
+    {
+     "count": {
+      "me:hand": "+2",
+      "me:life": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Jarad, Golgari Lich Lord",
+   "variation": "for each card in a zone (a static: keeps updating)",
+   "text": "Jarad gets +1/+1 for each creature card in your graveyard.",
+   "steps": [
+    {
+     "put": "me:Jarad, Golgari Lich Lord"
+    },
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "me:Craw Wurm",
+      "me:Forest"
+     ]
+    },
+    {
+     "expect": {
+      "4/4 with two creature cards": "jarad44"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ivory Tower",
+   "variation": "cards in a zone, minus 4; below 0 counts as 0 (107.1b)",
+   "text": "you gain X life, where X is the number of cards in your hand minus 4",
+   "steps": [
+    {
+     "put": "me:Ivory Tower"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant",
+       "Craw Wurm"
+      ]
+     }
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "fire": "me:Ivory Tower"
+    },
+    {
+     "count": {
+      "me:life": "+0"
+     }
+    },
+    {
+     "handCards": {
+      "me": [
+       "Goblin Piker",
+       "Llanowar Elves",
+       "Lightning Bolt",
+       "Fling"
+      ]
+     }
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "fire": "me:Ivory Tower"
+    },
+    {
+     "count": {
+      "me:life": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "The One Ring",
+   "variation": "for each counter",
+   "text": "you lose 1 life for each burden counter on The One Ring",
+   "steps": [
+    {
+     "put": "me:The One Ring",
+     "counters": {
+      "burden": 3
+     }
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "fire": "me:The One Ring",
+     "k": 1
+    },
+    {
+     "count": {
+      "me:life": "-3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Arterial Alchemy",
+   "variation": "for each player (opponent)",
+   "text": "create a Blood token for each opponent you have",
+   "steps": [
+    {
+     "put": "me:Arterial Alchemy"
+    },
+    {
+     "count": {
+      "me:Blood Token": 2
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Blazing Sunsteel",
+   "variation": "for each player (opponent; a static)",
+   "text": "Equipped creature gets +1/+0 for each opponent you have.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Blazing Sunsteel",
+     "attach": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "5/3 with two opponents": "giant53"
+     }
+    }
+   ],
+   "seats": 3
+  },
+  {
+   "card": "Chromatic Orrery",
+   "variation": "for each colour (draw)",
+   "text": "{5}, {T}: Draw a card for each color among permanents you control.",
+   "steps": [
+    {
+     "put": "me:Chromatic Orrery"
+    },
+    {
+     "put": "me:Goblin Piker"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "activate": "me:Chromatic Orrery",
+     "k": 0,
+     "pool": 12
+    },
+    {
+     "count": {
+      "me:hand": "+2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Conqueror's Flail",
+   "variation": "for each colour (a static)",
+   "text": "Equipped creature gets +1/+1 for each color among permanents you control.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Goblin Piker"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "me:Conqueror's Flail",
+     "attach": "me:Hill Giant"
+    },
+    {
+     "expect": {
+      "5/5 (red, green)": "giant55"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Assemble the Legion",
+   "variation": "for each counter (after the earlier step put one)",
+   "text": "put a muster counter on this enchantment. Then create a 1/1 Soldier token for each muster counter",
+   "steps": [
+    {
+     "put": "me:Assemble the Legion",
+     "counters": {
+      "muster": 2
+     }
+    },
+    {
+     "fire": "me:Assemble the Legion"
+    },
+    {
+     "count": {
+      "me:Soldier Token": 3
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mycoloth",
+   "variation": "for each counter",
+   "text": "create a 1/1 green Saproling creature token for each +1/+1 counter on this creature",
+   "steps": [
+    {
+     "put": "me:Mycoloth",
+     "counters": {
+      "+1/+1": 2
+     }
+    },
+    {
+     "fire": "me:Mycoloth"
+    },
+    {
+     "count": {
+      "me:Saproling Token": 2
+     }
+    }
+   ]
+  },
+  {
+   "card": "Swords to Plowshares",
+   "variation": "equal to its power, the creature gone (LKI)",
+   "text": "Exile target creature. Its controller gains life equal to its power.",
+   "steps": [
+    {
+     "put": "op:Hill Giant",
+     "counters": {
+      "+1/+1": 2
+     }
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Swords to Plowshares",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "count": {
+      "op:life": "+5"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fling",
+   "variation": "the sacrificed creature's power (damage)",
+   "text": "deals damage equal to the sacrificed creature's power to any target",
+   "steps": [
+    {
+     "put": "me:Hill Giant",
+     "counters": {
+      "+1/+1": 1
+     }
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Fling",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Greater Good",
+   "variation": "the sacrificed creature's power (draw)",
+   "text": "Sacrifice a creature: Draw cards equal to the sacrificed creature's power, then discard three cards.",
+   "steps": [
+    {
+     "put": "me:Greater Good"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Llanowar Elves",
+       "Goblin Piker",
+       "Craw Wurm"
+      ]
+     }
+    },
+    {
+     "mark": "me:hand"
+    },
+    {
+     "activate": "me:Greater Good"
+    },
+    {
+     "count": {
+      "me:hand": "+0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tend the Pests",
+   "variation": "the sacrificed creature's power (token)",
+   "text": "Create X 1/1 Pest tokens, where X is the sacrificed creature's power.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Tend the Pests"
+    },
+    {
+     "count": {
+      "me:Pest Token": 3
+     }
+    }
+   ]
+  },
+  {
+   "card": "Ichor Explosion",
+   "variation": "the sacrificed creature's power (pump)",
+   "text": "All creatures get -X/-X until end of turn, where X is the sacrificed creature's power.",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Craw Wurm"
+    },
+    {
+     "cast": "me:Ichor Explosion"
+    },
+    {
+     "expect": {
+      "Craw Wurm 3/1": "wurm31"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Jarad, Golgari Lich Lord",
+   "variation": "the sacrificed creature's power (life)",
+   "text": "Sacrifice another creature: Each opponent loses life equal to the sacrificed creature's power.",
+   "steps": [
+    {
+     "put": "me:Jarad, Golgari Lich Lord"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "activate": "me:Jarad, Golgari Lich Lord",
+     "pickCard": "Hill Giant"
+    },
+    {
+     "count": {
+      "op:life": "-3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Vish Kal, Blood Arbiter",
+   "variation": "the sacrificed creature's power (counters)",
+   "text": "Sacrifice a creature: Put X +1/+1 counters on Vish Kal, where X is the sacrificed creature's power.",
+   "steps": [
+    {
+     "put": "me:Vish Kal, Blood Arbiter"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "activate": "me:Vish Kal, Blood Arbiter",
+     "pickCard": "Hill Giant"
+    },
+    {
+     "counters": {
+      "me:Vish Kal, Blood Arbiter": {
+       "+1/+1": 3
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Huatli, Warrior Poet",
+   "variation": "the greatest power among creatures you control (life)",
+   "text": "+2: You gain life equal to the greatest power among creatures you control.",
+   "steps": [
+    {
+     "put": "me:Huatli, Warrior Poet"
+    },
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "mark": "me:life"
+    },
+    {
+     "activate": "me:Huatli, Warrior Poet",
+     "loyalty": 0
+    },
+    {
+     "count": {
+      "me:life": "+6"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fungal Sprouting",
+   "variation": "the greatest power among creatures you control (token)",
+   "text": "Create X 1/1 green Saproling creature tokens, where X is the greatest power among creatures you control.",
+   "steps": [
+    {
+     "put": "me:Craw Wurm"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Fungal Sprouting"
+    },
+    {
+     "count": {
+      "me:Saproling Token": 6
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sanguine Bond",
+   "variation": "that much: the life the event gained",
+   "text": "Whenever you gain life, target opponent loses that much life.",
+   "steps": [
+    {
+     "put": "me:Sanguine Bond"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Exsanguinate",
+     "x": 2
+    },
+    {
+     "count": {
+      "op:life": "-4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Prize Pig",
+   "variation": "that many: the life the event gained",
+   "text": "Whenever you gain life, put that many ribbon counters on this creature.",
+   "steps": [
+    {
+     "put": "me:Prize Pig"
+    },
+    {
+     "cast": "me:Exsanguinate",
+     "x": 2
+    },
+    {
+     "counters": {
+      "me:Prize Pig": {
+       "ribbon": 2
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Boros Reckoner",
+   "variation": "that much: the damage dealt",
+   "text": "Whenever this creature is dealt damage, it deals that much damage to any target.",
+   "steps": [
+    {
+     "put": "me:Boros Reckoner"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "me:Boros Reckoner"
+    },
+    {
+     "count": {
+      "op:life": "-3"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Tolarian Winds",
+   "variation": "that many: the cards the earlier step discarded",
+   "text": "Discard all the cards in your hand, then draw that many cards.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant",
+       "Craw Wurm",
+       "Goblin Piker"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Tolarian Winds"
+    },
+    {
+     "count": {
+      "me:hand": "+0",
+      "me:graveyard": "+4"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Jaya Ballard",
+   "variation": "that many when the earlier step did less than it said",
+   "text": "+1: Discard up to three cards, then draw that many cards.",
+   "steps": [
+    {
+     "put": "me:Jaya Ballard"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "run": "discardAll"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "activate": "me:Jaya Ballard",
+     "loyalty": 1
+    },
+    {
+     "count": {
+      "me:hand": "+0",
+      "me:graveyard": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Daretti, Scrap Savant",
+   "variation": "that many when the earlier step did less than it said",
+   "text": "+2: Discard up to two cards, then draw that many cards.",
+   "steps": [
+    {
+     "put": "me:Daretti, Scrap Savant"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "run": "discardAll"
+    },
+    {
+     "mark": [
+      "me:hand",
+      "me:graveyard"
+     ]
+    },
+    {
+     "activate": "me:Daretti, Scrap Savant",
+     "loyalty": 0
+    },
+    {
+     "count": {
+      "me:hand": "+0",
+      "me:graveyard": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dark Deal",
+   "variation": "that many minus one; a player with none draws 0, not -1 (107.1b)",
+   "text": "Each player discards all the cards in their hand, then draws that many cards minus one.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant",
+       "Craw Wurm",
+       "Goblin Piker"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand"
+     ]
+    },
+    {
+     "cast": "me:Dark Deal"
+    },
+    {
+     "count": {
+      "me:hand": 2,
+      "op:hand": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Pest Infestation",
+   "variation": "twice X",
+   "text": "Create twice X 1/1 black and green Pest creature tokens",
+   "steps": [
+    {
+     "cast": "me:Pest Infestation",
+     "x": 2
+    },
+    {
+     "count": {
+      "me:Pest Token": 4
+     }
+    }
+   ]
+  },
+  {
+   "card": "Wan Shi Tong, Librarian",
+   "variation": "half X, rounded down",
+   "text": "put X +1/+1 counters on him. Then draw half X cards, rounded down.",
+   "steps": [
+    {
+     "mark": "me:hand"
+    },
+    {
+     "cast": "me:Wan Shi Tong, Librarian",
+     "x": 3
+    },
+    {
+     "counters": {
+      "me:Wan Shi Tong, Librarian": {
+       "+1/+1": 3
+      }
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Twinflame Tyrant",
+   "variation": "double that damage",
+   "text": "it deals double that damage instead",
+   "steps": [
+    {
+     "put": "me:Twinflame Tyrant"
+    },
+    {
+     "mark": "op:life"
+    },
+    {
+     "cast": "me:Lightning Bolt",
+     "aim": "player:op"
+    },
+    {
+     "count": {
+      "op:life": "-6"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Hardened Scales",
+   "variation": "that many plus one",
+   "text": "that many plus one +1/+1 counters are put on it instead",
+   "steps": [
+    {
+     "put": "me:Hardened Scales"
+    },
+    {
+     "put": "me:Vish Kal, Blood Arbiter"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "activate": "me:Vish Kal, Blood Arbiter",
+     "pickCard": "Hill Giant"
+    },
+    {
+     "counters": {
+      "me:Vish Kal, Blood Arbiter": {
+       "+1/+1": 4
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

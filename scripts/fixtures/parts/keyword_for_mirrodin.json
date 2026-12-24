@@ -1,0 +1,9 @@
+{"part": "keyword:for mirrodin! (702.163)", "ops": [], "cards": "fixtures/parts/keyword-k8-cards.json", "note": "read/keyword.js SPECIAL 'for mirrodin!' (a line that is exactly 'For Mirrodin!'): 'When this Equipment enters, create a 2/2 red Rebel creature token, then attach this Equipment to it.' (Game#enter)",
+"rows":[
+{"card": "Barbed Batterfist", "variation": "a 2/2 Rebel carrying it: 3/1", "steps": [{"put": "me:Barbed Batterfist"}, {"expect": {"one Rebel": "tokens:me:Rebel:1", "attached": "attached:me:Barbed Batterfist:Rebel", "3/1": "pt:me:Rebel:3:1"}}]},
+{"card": "Goldwarden's Helm", "variation": "2/3", "steps": [{"put": "me:Goldwarden's Helm"}, {"expect": {"one Rebel": "tokens:me:Rebel:1", "2/3": "pt:me:Rebel:2:3"}}]},
+{"card": "Vulshok Splitter", "variation": "4/2", "steps": [{"put": "me:Vulshok Splitter"}, {"expect": {"4/2": "pt:me:Rebel:4:2", "attached": "attached:me:Vulshok Splitter:Rebel"}}]},
+{"card": "Mirran Bardiche", "variation": "4/3 with vigilance", "steps": [{"put": "me:Mirran Bardiche"}, {"expect": {"4/3": "pt:me:Rebel:4:3", "vigilance": "kws:me:Rebel:vigilance:yes"}}]},
+{"card": "Glimmer Lens", "variation": "no enters trigger in its data: the keyword's own Rebel, one", "steps": [{"put": "me:Glimmer Lens"}, {"expect": {"one Rebel": "tokens:me:Rebel:1", "attached": "attached:me:Glimmer Lens:Rebel", "2/2": "pt:me:Rebel:2:2"}}]},
+{"card": "Dragonwing Glider", "variation": "who: seat 3's Rebel, flying 4/4; no Rebel for the others", "seats": 3, "steps": [{"put": "op2:Dragonwing Glider"}, {"expect": {"op2 Rebel": "tokens:op2:Rebel:1", "4/4": "pt:op2:Rebel:4:4", "flying": "kws:op2:Rebel:flying:yes", "me none": "tokens:me:Rebel:0", "op none": "tokens:op:Rebel:0"}}]}
+]}

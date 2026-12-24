@@ -1,0 +1,12 @@
+{"part":"words:branch + words:condition: the data's spelled-out cumulative upkeep","cards":"fixtures/parts/keyword-k5-cards.json","ops":[],"rows":[
+{"card":"Flow of Maggots","variation":"my upkeep: an age counter; paid {1} with a land (702.24a)","steps":[{"put":"me:Flow of Maggots"},{"put":"me:Forest"},{"run":"upkeep:me"},{"counters":{"me:Flow of Maggots":{"age":1}}},{"where":{"me:Flow of Maggots":"battlefield"}}]},
+{"card":"Elephant Grass","variation":"no mana: not paid, sacrificed","steps":[{"put":"me:Elephant Grass"},{"run":"upkeep:me"},{"where":{"me:Elephant Grass":"graveyard"}}]},
+{"card":"Gallowbraid","variation":"a life cost: 1 life per age counter","steps":[{"put":"me:Gallowbraid"},{"run":"upkeep:me"},{"counters":{"me:Gallowbraid":{"age":1}}},{"expect":{"me 39":"life:me:39"}}]},
+{"card":"Flow of Maggots","variation":"WHO: an opponent's upkeep adds no age counter (3 seats)","seats":3,"steps":[{"put":"me:Flow of Maggots"},{"run":"upkeep:op2"},{"counters":{"me:Flow of Maggots":{"age":0}}}]},
+{"card":"Elephant Grass","variation":"the data's spelled-out copy is the keyword's: no words:condition","steps":[{"expect":{"no words:condition":"nocond:Elephant Grass"}}]},
+{"card":"Mind Harness","variation":"the data's spelled-out copy is the keyword's: no words:condition","steps":[{"expect":{"no words:condition":"nocond:Mind Harness"}}]},
+{"card":"Dystopia","variation":"the data's spelled-out copy is the keyword's: no words:condition","steps":[{"expect":{"no words:condition":"nocond:Dystopia"}}]},
+{"card":"Brand of Ill Omen","variation":"the data's spelled-out copy is the keyword's: no words:condition","steps":[{"expect":{"no words:condition":"nocond:Brand of Ill Omen"}}]},
+{"card":"Phyrexian Etchings","variation":"the data's spelled-out copy is the keyword's: no words:condition","steps":[{"expect":{"no words:condition":"nocond:Phyrexian Etchings"}}]},
+{"card":"Gallowbraid","variation":"the data's spelled-out copy is the keyword's: no words:condition","steps":[{"expect":{"no words:condition":"nocond:Gallowbraid"}}]},
+{"card":"Flow of Maggots","variation":"the data's spelled-out copy is the keyword's: no words:condition","steps":[{"expect":{"no words:condition":"nocond:Flow of Maggots"}}]}]}

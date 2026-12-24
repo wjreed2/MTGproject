@@ -106,6 +106,19 @@ function readSpec(rec, def) {
   let h = DE.headOf(text.replace(/\battacks, blocks, or becomes the target of a spell\b/i, 'attacks or blocks or becomes the target of a spell'));
   if (!h) return null;
   h = h.replace(/\bthis (vehicle|token)\b/g, 'this creature');
+  h = h.replace(/^(this creature blocks or becomes blocked by a creature) this combat$/, '$1');   // (trip3 Goblin Flotilla's grant: held for that combat, read/grant_ability.js)
+  // T326: "Whenever a creature blocks this creature, that creature gets -1/-1" (Extraction Integrant's grant): the same event as
+  // "this creature becomes blocked by a creature" (509.3d: once for each creature blocking it), its "that creature" the blocker
+  if (ev === 'becomes_blocked') h = h.replace(/^(?:a|an) creature blocks this creature\b/, 'this creature becomes blocked by a creature');
+  // T326 (Neyith of the Dire Hunt: "Whenever one or more creatures you control fight or become blocked"): the blocked half here; the data's
+  // state_trigger record of the same words is the fight half (read/trigger_state_trigger.js 'fights')
+  if (ev === 'becomes_blocked') h = h.replace(/^one or more creatures you control fight or become blocked\b/, 'one or more creatures you control become blocked');
+  // the damage head runs on to its 'deals' (Giggling Skitterspike: "…becomes the target of a spell, it deals damage …"): the head ends at the comma
+  h = h.replace(/^(.+? (?:attacks or blocks or becomes the target of a spell|attacks or blocks|blocks or becomes blocked)), (?:it|this creature|[a-z]+) (?:deals?|dealt)\b.*$/, '$1');
+  // T148: any block head whose effect says "deal" / "dealt" (headOf runs on to it: "this creature becomes blocked by a creature,
+  // it deals 2 damage to that creature", "…becomes blocked, you may have it deal …", "…blocks, prevent all combat damage that
+  // would be dealt …"): the head ends at its first comma (a head with its own comma was rewritten above)
+  if (/, .*\bdeal/.test(h)) h = h.replace(/^([^,]*? (?:blocks or becomes blocked|becomes blocked|become blocked|blocks|block|attacks or blocks)(?: [^,]+)?), .*$/, '$1');
   const m = /^(.+?) (attacks or blocks or becomes the target of a spell|attacks or blocks|attack or block|blocks or becomes blocked|becomes blocked|become blocked|blocks|block)(?: (.+))?$/.exec(h);
   if (!m) return null;
   // the card's name, or the start of it ("Jedit Ojanen" for Jedit Ojanen of Efrava)
@@ -115,7 +128,10 @@ function readSpec(rec, def) {
   if (!subj || subj.player) return null;
   const verb = m[2], rest = (m[3] || '').trim();
   const out = { head: h, subj, block: null, blocked: null };
-  if (/^attacks? or block/.test(verb)) { if (rest) return null; out.block = { per: 'once' }; return ev === 'block' ? out : null; }
+  if (/^attacks? or block/.test(verb)) {
+    // c5c34c (Burning Sun Cavalry): "attacks or blocks while you control a Dinosaur": an intervening condition (read/branch.js), checked as it triggers
+    let wc = null; if (rest) { const w = /^while (.+)$/.exec(rest); if (!w || !require('./read/branch').isRead({ text: 'if ' + w[1] })) return null; wc = 'if ' + w[1]; }
+    out.block = { per: 'once' }; if (wc) out.whileCond = wc; return ev === 'block' ? out : null; }
   if (verb === 'blocks' || verb === 'block') { const r = readOther(rest); if (!r) return null; out.block = r; }
   else if (verb === 'becomes blocked' || verb === 'become blocked') {
     if (verb === 'become blocked' && !subj.plural) return null;
@@ -157,6 +173,7 @@ function condRead(rec) {
 function instances(g, src, rec, info) {
   const sp = spec(rec, src.def);
   if (!sp) return [];
+  if (sp.whileCond) { if (!F) F = require('./filter'); if (F.condition(g, { text: sp.whileCond }, { src }) !== true) return []; }   // (c5c34c Burning Sun Cavalry)
   const out = [];
   for (const side of ['block', 'blocked']) {
     const r = sp[side];
@@ -169,7 +186,7 @@ function instances(g, src, rec, info) {
     for (const { s, ctl } of subjects) {
       if (!sp.subj.test(g, src, { obj: s, ctl })) continue;
       const others = info.pairs.filter(p => (side === 'block' ? p.b === s : p.att === s)).map(p => (side === 'block' ? p.att : p.b));
-      const base = { subj: s, side, controller: ctl === g ? 'you' : 'opp', ag: info.ag, dg: side === 'block' ? ctl : info.pairs.find(p => p.att === s).dg,
+      const base = { subj: s, side, controller: ctl === g ? 'you' : 'opp', opp: ctl === g ? undefined : (g.opps || []).find(p => p.game === ctl), ag: info.ag, dg: side === 'block' ? ctl : info.pairs.find(p => p.att === s).dg,
         blockers: side === 'blocked' ? others : undefined, blocked: side === 'block' ? others : undefined };
       const selfish = sp.subj.self || sp.subj.attached;
       if (r.per === 'once') out.push(Object.assign({ obj: s, others }, base));
@@ -213,14 +230,49 @@ function synth(g, src, rec) {
 
 // Cards whose block abilities a kernel scenario has played sentence by sentence (scripts/sim-playtest-ev2-test.js).
 const VERIFIED = new Set([
+  // c5c34c: flanking on a blocker (it dies as a 1/1), its regeneration replacement, and the opponents-only {2}: scripts/sim-part-c5-test.js
+  'Knight of the Holy Nimbus',
+  'Zhalfirin Crusader',   // c5c34c: flanking on a 2/1 blocker (it dies as a 1/0): scripts/sim-part-c5-test.js
   'Wall of Frost', 'Jareth, Leonine Titan', 'Ichorclaw Myr', 'Engulfing Slagwurm', 'Infiltration Lens', 'Grazilaxx, Illithid Scholar',
   'Goblin Cadets', 'Gorgon Recluse', 'Elder Gargaroth', 'Liberty Prime, Recharged', 'Wand of Orcus', "Smuggler's Copter", 'Tide of War',
   'Mana-Charged Dragon',
+  // c5c34c (rescan-0930): flanking on a reach blocker (Giant Spider, -1/-1), and its no-flying-or-reach can't-block on power 2 or less: scripts/sim-part-c5-test.js
+  'Sidar Kondo of Jamuraa',
+  // t326: flanking on an attacker blocked by Hill Giant, then {1}{W} once each turn on that blocker (a second activation refused): scripts/sim-part-t326-test.js
+  'Knight of Valor',
+  // online b18: flanking on an attacker blocked by Grizzly Bears (1/1, dies), then {U}{U} phases it out: scripts/sim-part-house23-pilot-test.js
+  "Teferi's Honor Guard",
+  // trip3: scripts/sim-part-trip3-test.js (bushido 2 as it blocks; {2}: regenerate target Samurai / bushido 1 blocking, flash /
+  // bushido 2 blocked, attacks each combat)
+  'Isao, Enlightened Bushi', 'Silverstorm Samurai', 'Battle-Mad Ronin',
+  // trip3: scripts/sim-part-trip3-test.js (flanking on a flier blocked by Ornithopter / bushido 1 blocking, its enter tap)
+  'Knight of Sursi', 'Sensei Golden-Tail', 'Konda, Lord of Eiganjo', 'Samurai of the Pale Curtain', 'Outrider en-Kor', 'Kitsune Dawnblade', "Kuro's Taken", 'Ronin Cliffrider', 'Iizuka the Ruthless', 'Indebted Samurai', "Konda's Hatamoto", 'Pentarch Paladin', "Opal-Eye, Konda's Yojimbo", 'Nagao, Bound by Honor',
   // vanilla flanking / bushido / rampage creatures (every keyword of each)
   'Benalish Cavalry', 'Mtenda Herder', 'Shadow Rider', "Suq'Ata Lancer", 'Nezumi Ronin', 'Jade Avenger', 'Kitsune Blademaster',
   'Mothrider Samurai', 'Devoted Retainer', 'Ronin Cavekeeper', 'Ronin Houndmaster', 'Samurai Enforcers', 'Araba Mothrider',
   'Hand of Cruelty', 'Inner-Chamber Guard', 'Hand of Honor', 'Craw Giant', 'Balduvian War-Makers', 'Frost Giant', 'Aerathi Berserker',
   'Horrible Hordes', 'Marhault Elsdragon', 'Wolverine Pack', 'Hunding Gjornersen',
+  // T279: Bushido 2 when it blocks, and its other-Samurai bonus (scripts/sim-part-t279-test.js)
+  'Takeno, Samurai General',
+  // T326: Bushido 1 when it blocks (scripts/sim-part-t326-test.js, Kentaro row)
+  'Kentaro, the Smiling Cat',
+  // T326: Bushido 1 when it blocks and when it becomes blocked (scripts/sim-part-t326-test.js, Brothers Yamazaki rows)
+  'Brothers Yamazaki',
+  // c5c34c: Bushido 1 when it blocks (scripts/sim-part-c5-test.js, Takeno's Cavalry rows)
+  "Takeno's Cavalry",
+  // c5c34c: Bushido 1 when it blocks and when it becomes blocked (scripts/sim-part-c5-test.js, Sokenzan Renegade row)
+  'Sokenzan Renegade',
 ]);
 
-module.exports = { VERIFIED, spec, instances, condRead, synth, otherFilter };
+/** T126: the missing block half of "whenever ~ attacks or blocks" (Sapphire Dragon: the data holds only the attack trigger). A copy
+ *  of the attack record on the 'block' event; readSpec reads its head ("attacks or blocks": once per block, 509.3). */
+function missingBlockHalf(a, abilities) {
+  if (!a || a.kind !== 'triggered' || !a.trigger || a.trigger.event !== 'attack' || !(a.trigger.subject && a.trigger.subject.or_self)) return null;
+  const t = String(a.text || '').replace(/^[^—,]*— (?=whenever\b)/i, '').trim().toLowerCase();
+  if (!/^whenever (?:this creature|~|this vehicle) attacks or blocks, /.test(t)) return null;
+  if ((abilities || []).some(b => b && b !== a && b.kind === 'triggered' && b.trigger && b.trigger.event === 'block' && String(b.text || '').trim() === String(a.text || '').trim())) return null;
+  const c = JSON.parse(JSON.stringify(a));
+  c.trigger = { event: 'block', subject: { or_self: true }, controller_scope: 'you' };
+  return c;
+}
+module.exports = { missingBlockHalf, VERIFIED, spec, instances, condRead, synth, otherFilter };

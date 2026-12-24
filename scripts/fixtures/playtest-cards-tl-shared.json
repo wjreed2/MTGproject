@@ -1,0 +1,1030 @@
+{
+  "cards": [
+    {
+      "name": "Talrand, Sky Summoner",
+      "qty": 1,
+      "commander": true,
+      "row": {
+        "oracle_id": "ea1eb902-a23c-44ff-9169-19baf71de238",
+        "name": "Talrand, Sky Summoner",
+        "type_line": "Legendary Creature — Merfolk Wizard",
+        "oracle_text": "Whenever you cast an instant or sorcery spell, create a 2/2 blue Drake creature token with flying.",
+        "mana_cost": "{2}{U}{U}",
+        "cmc": 4,
+        "power": 2,
+        "toughness": 2,
+        "loyalty": null,
+        "keywords_json": [],
+        "layout": "normal",
+        "produced_mana_json": [],
+        "color_identity_json": [
+          "U"
+        ],
+        "faces_json": null
+      },
+      "ir": {
+        "ir_version": 1,
+        "vocab_version": 1,
+        "oracle_id": "ea1eb902-a23c-44ff-9169-19baf71de238",
+        "name": "Talrand, Sky Summoner",
+        "layout": "normal",
+        "faces": [
+          {
+            "face_name": "Talrand, Sky Summoner",
+            "types": {
+              "super": [
+                "Legendary"
+              ],
+              "card": [
+                "Creature"
+              ],
+              "sub": [
+                "Merfolk",
+                "Wizard"
+              ]
+            },
+            "mana_cost": "{2}{U}{U}",
+            "mana_value": 4,
+            "colors": [
+              "U"
+            ],
+            "pt": {
+              "power": "2",
+              "toughness": "2"
+            },
+            "loyalty": null,
+            "defense": null,
+            "costs": {
+              "additional": [],
+              "alternative": []
+            },
+            "keywords": [],
+            "abilities": [
+              {
+                "kind": "triggered",
+                "trigger": {
+                  "event": "cast_spell",
+                  "subject": {
+                    "types": [
+                      "instant",
+                      "sorcery"
+                    ]
+                  },
+                  "controller_scope": "you",
+                  "condition": null,
+                  "once_each_turn": false
+                },
+                "effects": [
+                  {
+                    "op": "create_token",
+                    "n": {
+                      "kind": "fixed",
+                      "value": 1
+                    },
+                    "token": {
+                      "name": "Drake",
+                      "types": "Creature — Drake",
+                      "pt": "2/2",
+                      "colors": [
+                        "U"
+                      ],
+                      "abilities_text": "Flying"
+                    },
+                    "target": {
+                      "who": "you"
+                    }
+                  }
+                ],
+                "text": "Whenever you cast an instant or sorcery spell, create a 2/2 blue Drake creature token with flying."
+              }
+            ],
+            "restrictions": [],
+            "cdf": null
+          }
+        ],
+        "provides": [
+          {
+            "axis": "token.creature",
+            "param": null,
+            "rate": "repeatable",
+            "weight": 4
+          },
+          {
+            "axis": "trigger.cast_payoff",
+            "param": "instant_sorcery",
+            "rate": "repeatable",
+            "weight": 5
+          }
+        ],
+        "needs": [
+          {
+            "axis": "cast.instant_sorcery_volume",
+            "param": null,
+            "criticality": "requires",
+            "weight": 5
+          }
+        ],
+        "roles": [
+          "token_maker"
+        ],
+        "anti": [],
+        "wincon": null,
+        "tribal": {
+          "types": [
+            "Merfolk",
+            "Wizard"
+          ],
+          "lord_of": []
+        },
+        "power_level_hint": 3,
+        "confidence": 0.97
+      }
+    },
+    {
+      "name": "Hullbreaker Horror",
+      "qty": 1,
+      "row": {
+        "oracle_id": "d4a84e78-d9b9-4c67-8a4b-4329e65f0f15",
+        "name": "Hullbreaker Horror",
+        "type_line": "Creature — Kraken Horror",
+        "oracle_text": "Flash\nThis spell can't be countered.\nWhenever you cast a spell, choose up to one —\n• Return target spell you don't control to its owner's hand.\n• Return target nonland permanent to its owner's hand.",
+        "mana_cost": "{5}{U}{U}",
+        "cmc": 7,
+        "power": 7,
+        "toughness": 8,
+        "loyalty": null,
+        "keywords_json": [
+          "Flash"
+        ],
+        "layout": "normal",
+        "produced_mana_json": [],
+        "color_identity_json": [
+          "U"
+        ],
+        "faces_json": null
+      },
+      "ir": {
+        "ir_version": 1,
+        "vocab_version": 1,
+        "oracle_id": "d4a84e78-d9b9-4c67-8a4b-4329e65f0f15",
+        "name": "Hullbreaker Horror",
+        "layout": "normal",
+        "faces": [
+          {
+            "face_name": "Hullbreaker Horror",
+            "types": {
+              "super": [],
+              "card": [
+                "Creature"
+              ],
+              "sub": [
+                "Kraken",
+                "Horror"
+              ]
+            },
+            "mana_cost": "{5}{U}{U}",
+            "mana_value": 7,
+            "colors": [
+              "U"
+            ],
+            "pt": {
+              "power": "7",
+              "toughness": "8"
+            },
+            "loyalty": null,
+            "defense": null,
+            "costs": {
+              "additional": [],
+              "alternative": []
+            },
+            "keywords": [
+              {
+                "name": "Flash",
+                "param": null
+              }
+            ],
+            "abilities": [
+              {
+                "kind": "triggered",
+                "trigger": {
+                  "event": "cast_spell",
+                  "subject": {
+                    "types": [
+                      "spell"
+                    ],
+                    "controller": "you"
+                  },
+                  "controller_scope": "you",
+                  "condition": null,
+                  "once_each_turn": false
+                },
+                "effects": [
+                  {
+                    "op": "modal",
+                    "modes": {
+                      "choose": 1,
+                      "options": [
+                        [
+                          {
+                            "op": "bounce",
+                            "target": {
+                              "who": "any",
+                              "object": {
+                                "types": [
+                                  "spell"
+                                ],
+                                "controller": "opp"
+                              },
+                              "n_targets": 1
+                            },
+                            "zone_to": "hand",
+                            "text": "Return target spell you don't control to its owner's hand."
+                          }
+                        ],
+                        [
+                          {
+                            "op": "bounce",
+                            "target": {
+                              "who": "any",
+                              "object": {
+                                "types": [
+                                  "permanent"
+                                ],
+                                "text": "nonland"
+                              },
+                              "n_targets": 1
+                            },
+                            "zone_to": "hand",
+                            "text": "Return target nonland permanent to its owner's hand."
+                          }
+                        ]
+                      ]
+                    },
+                    "text": "choose up to one —\n• Return target spell you don't control to its owner's hand.\n• Return target nonland permanent to its owner's hand."
+                  }
+                ],
+                "text": "Whenever you cast a spell, choose up to one —\n• Return target spell you don't control to its owner's hand.\n• Return target nonland permanent to its owner's hand."
+              }
+            ],
+            "restrictions": [
+              {
+                "kind": "cant_be_countered",
+                "text": "This spell can't be countered."
+              }
+            ],
+            "cdf": null
+          }
+        ],
+        "provides": [
+          {
+            "axis": "removal.spot",
+            "param": "bounce",
+            "rate": "repeatable",
+            "weight": 4
+          },
+          {
+            "axis": "trigger.cast_payoff",
+            "param": null,
+            "rate": "repeatable",
+            "weight": 3
+          },
+          {
+            "axis": "protection.single",
+            "param": null,
+            "rate": "static",
+            "weight": 1
+          },
+          {
+            "axis": "body.big",
+            "param": null,
+            "rate": "static",
+            "weight": 3
+          }
+        ],
+        "needs": [
+          {
+            "axis": "cast.instant_sorcery_volume",
+            "param": null,
+            "criticality": "wants",
+            "weight": 3
+          }
+        ],
+        "roles": [
+          "spot_removal",
+          "utility"
+        ],
+        "anti": [],
+        "wincon": {
+          "kind": "combat",
+          "detail": "7/8 flash body that repeatedly bounces threats or spells whenever you cast a spell"
+        },
+        "tribal": {
+          "types": [
+            "Kraken",
+            "Horror"
+          ],
+          "lord_of": []
+        },
+        "power_level_hint": 4,
+        "confidence": 0.95,
+        "power_tier": 7
+      }
+    },
+    {
+      "name": "Ertai Resurrected",
+      "qty": 1,
+      "row": {
+        "oracle_id": "3d038f7c-95fa-4b71-8f74-b9b4dd45cde0",
+        "name": "Ertai Resurrected",
+        "type_line": "Legendary Creature — Phyrexian Human Wizard",
+        "oracle_text": "Flash\nWhen Ertai Resurrected enters, choose up to one —\n• Counter target spell, activated ability, or triggered ability. Its controller draws a card.\n• Destroy another target creature or planeswalker. Its controller draws a card.",
+        "mana_cost": "{2}{U}{B}",
+        "cmc": 4,
+        "power": 3,
+        "toughness": 2,
+        "loyalty": null,
+        "keywords_json": [
+          "Flash"
+        ],
+        "layout": "normal",
+        "produced_mana_json": [],
+        "color_identity_json": [
+          "B",
+          "U"
+        ],
+        "faces_json": null
+      },
+      "ir": {
+        "ir_version": 1,
+        "vocab_version": 1,
+        "oracle_id": "3d038f7c-95fa-4b71-8f74-b9b4dd45cde0",
+        "name": "Ertai Resurrected",
+        "layout": "normal",
+        "faces": [
+          {
+            "face_name": "Ertai Resurrected",
+            "types": {
+              "super": [
+                "Legendary"
+              ],
+              "card": [
+                "Creature"
+              ],
+              "sub": [
+                "Phyrexian",
+                "Human",
+                "Wizard"
+              ]
+            },
+            "mana_cost": "{2}{U}{B}",
+            "mana_value": 4,
+            "colors": [
+              "B",
+              "U"
+            ],
+            "pt": {
+              "power": "3",
+              "toughness": "2"
+            },
+            "loyalty": null,
+            "defense": null,
+            "costs": {
+              "additional": [],
+              "alternative": []
+            },
+            "keywords": [
+              {
+                "name": "Flash",
+                "param": null
+              }
+            ],
+            "abilities": [
+              {
+                "kind": "triggered",
+                "trigger": {
+                  "event": "etb",
+                  "subject": {
+                    "or_self": true
+                  },
+                  "controller_scope": "you",
+                  "condition": null,
+                  "once_each_turn": false
+                },
+                "effects": [
+                  {
+                    "op": "modal",
+                    "modes": {
+                      "choose": 1,
+                      "options": [
+                        [
+                          {
+                            "op": "counter_spell",
+                            "target": {
+                              "who": "any",
+                              "object": {
+                                "types": [
+                                  "spell"
+                                ]
+                              },
+                              "n_targets": 1
+                            },
+                            "text": "Counter target spell, activated ability, or triggered ability."
+                          },
+                          {
+                            "op": "draw",
+                            "n": {
+                              "kind": "fixed",
+                              "value": 1
+                            },
+                            "target": {
+                              "who": "controller"
+                            },
+                            "text": "Its controller draws a card."
+                          }
+                        ],
+                        [
+                          {
+                            "op": "destroy",
+                            "target": {
+                              "who": "any",
+                              "object": {
+                                "types": [
+                                  "creature",
+                                  "planeswalker"
+                                ],
+                                "other": true
+                              },
+                              "n_targets": 1
+                            },
+                            "text": "Destroy another target creature or planeswalker."
+                          },
+                          {
+                            "op": "draw",
+                            "n": {
+                              "kind": "fixed",
+                              "value": 1
+                            },
+                            "target": {
+                              "who": "controller"
+                            },
+                            "text": "Its controller draws a card."
+                          }
+                        ]
+                      ]
+                    },
+                    "text": "choose up to one — Counter target spell, activated ability, or triggered ability. Its controller draws a card. / Destroy another target creature or planeswalker. Its controller draws a card."
+                  }
+                ],
+                "text": "When Ertai Resurrected enters, choose up to one —\n• Counter target spell, activated ability, or triggered ability. Its controller draws a card.\n• Destroy another target creature or planeswalker. Its controller draws a card."
+              }
+            ],
+            "restrictions": [],
+            "cdf": null
+          }
+        ],
+        "provides": [
+          {
+            "axis": "control.counter",
+            "param": null,
+            "rate": "once",
+            "weight": 4
+          },
+          {
+            "axis": "removal.spot",
+            "param": "destroy",
+            "rate": "once",
+            "weight": 4
+          },
+          {
+            "axis": "etb_value",
+            "param": null,
+            "rate": "once",
+            "weight": 3
+          }
+        ],
+        "needs": [],
+        "roles": [
+          "counterspell",
+          "spot_removal"
+        ],
+        "anti": [],
+        "wincon": null,
+        "tribal": {
+          "types": [
+            "Phyrexian",
+            "Human",
+            "Wizard"
+          ],
+          "lord_of": []
+        },
+        "power_level_hint": 4,
+        "confidence": 0.95
+      }
+    },
+    {
+      "name": "Satsuki, the Living Lore",
+      "qty": 1,
+      "row": {
+        "oracle_id": "e41be9ad-3717-4f25-a8e0-c9947a2a0227",
+        "name": "Satsuki, the Living Lore",
+        "type_line": "Legendary Creature — Human Druid",
+        "oracle_text": "{T}: Put a lore counter on each Saga you control. Activate only as a sorcery.\nWhen Satsuki dies, choose up to one —\n• Return target Saga or enchantment creature you control to its owner's hand.\n• Return target Saga card from your graveyard to your hand.",
+        "mana_cost": "{G}{W}",
+        "cmc": 2,
+        "power": 1,
+        "toughness": 3,
+        "loyalty": null,
+        "keywords_json": [],
+        "layout": "normal",
+        "produced_mana_json": [],
+        "color_identity_json": [
+          "G",
+          "W"
+        ],
+        "faces_json": null
+      },
+      "ir": {
+        "ir_version": 1,
+        "vocab_version": 1,
+        "oracle_id": "e41be9ad-3717-4f25-a8e0-c9947a2a0227",
+        "name": "Satsuki, the Living Lore",
+        "layout": "normal",
+        "faces": [
+          {
+            "face_name": "Satsuki, the Living Lore",
+            "types": {
+              "super": [
+                "Legendary"
+              ],
+              "card": [
+                "Creature"
+              ],
+              "sub": [
+                "Human",
+                "Druid"
+              ]
+            },
+            "mana_cost": "{G}{W}",
+            "mana_value": 2,
+            "colors": [
+              "G",
+              "W"
+            ],
+            "pt": {
+              "power": "1",
+              "toughness": "3"
+            },
+            "loyalty": null,
+            "defense": null,
+            "costs": {
+              "additional": [],
+              "alternative": []
+            },
+            "keywords": [],
+            "abilities": [
+              {
+                "kind": "activated",
+                "cost": {
+                  "tap": true
+                },
+                "activation_limit": "sorcery_only",
+                "effects": [
+                  {
+                    "op": "put_counter",
+                    "counter_kind": "lore",
+                    "n": {
+                      "kind": "fixed",
+                      "value": 1
+                    },
+                    "target": {
+                      "who": "you",
+                      "object": {
+                        "sub": [
+                          "Saga"
+                        ],
+                        "controller": "you",
+                        "all": true
+                      }
+                    },
+                    "text": "Put a lore counter on each Saga you control."
+                  }
+                ],
+                "text": "{T}: Put a lore counter on each Saga you control. Activate only as a sorcery."
+              },
+              {
+                "kind": "triggered",
+                "trigger": {
+                  "event": "dies",
+                  "subject": {
+                    "or_self": true
+                  },
+                  "controller_scope": "you",
+                  "condition": null
+                },
+                "effects": [
+                  {
+                    "op": "modal",
+                    "modes": {
+                      "choose": 1,
+                      "options": [
+                        [
+                          {
+                            "op": "bounce",
+                            "target": {
+                              "who": "you",
+                              "object": {
+                                "types": [
+                                  "enchantment"
+                                ],
+                                "controller": "you"
+                              },
+                              "n_targets": 1
+                            },
+                            "zone_to": "hand",
+                            "text": "Return target Saga or enchantment creature you control to its owner's hand."
+                          }
+                        ],
+                        [
+                          {
+                            "op": "return_from_gy",
+                            "target": {
+                              "who": "you",
+                              "object": {
+                                "sub": [
+                                  "Saga"
+                                ],
+                                "zone": "graveyard"
+                              },
+                              "n_targets": 1
+                            },
+                            "zone_from": "graveyard",
+                            "zone_to": "hand",
+                            "text": "Return target Saga card from your graveyard to your hand."
+                          }
+                        ]
+                      ]
+                    },
+                    "text": "choose up to one —"
+                  }
+                ],
+                "text": "When Satsuki dies, choose up to one —\n• Return target Saga or enchantment creature you control to its owner's hand.\n• Return target Saga card from your graveyard to your hand."
+              }
+            ],
+            "restrictions": [],
+            "cdf": null
+          }
+        ],
+        "provides": [
+          {
+            "axis": "enchantments.matter",
+            "param": "Saga",
+            "rate": "repeatable",
+            "weight": 3
+          },
+          {
+            "axis": "protection.single",
+            "param": null,
+            "rate": "once",
+            "weight": 2
+          },
+          {
+            "axis": "gy.recursion",
+            "param": "Saga",
+            "rate": "once",
+            "weight": 2
+          }
+        ],
+        "needs": [
+          {
+            "axis": "enchantments.matter",
+            "param": "Saga",
+            "criticality": "requires",
+            "weight": 4
+          }
+        ],
+        "roles": [
+          "utility",
+          "protection",
+          "recursion"
+        ],
+        "anti": [],
+        "wincon": null,
+        "tribal": {
+          "types": [
+            "Human",
+            "Druid"
+          ],
+          "lord_of": []
+        },
+        "power_level_hint": 3,
+        "confidence": 0.85
+      }
+    },
+    {
+      "name": "The First Iroan Games",
+      "qty": 1,
+      "row": {
+        "oracle_id": "58934f6d-1aa2-414c-85c6-955a1e26d675",
+        "name": "The First Iroan Games",
+        "type_line": "Enchantment — Saga",
+        "oracle_text": "(As this Saga enters and after your draw step, add a lore counter. Sacrifice after IV.)\nI — Create a 1/1 white Human Soldier creature token.\nII — Put three +1/+1 counters on target creature you control.\nIII — If you control a creature with power 4 or greater, draw two cards.\nIV — Create a Gold token. (It's an artifact with \"Sacrifice this token: Add one mana of any color.\")",
+        "mana_cost": "{2}{G}",
+        "cmc": 3,
+        "power": null,
+        "toughness": null,
+        "loyalty": null,
+        "keywords_json": [],
+        "layout": "saga",
+        "produced_mana_json": [
+          "B",
+          "G",
+          "R",
+          "U",
+          "W"
+        ],
+        "color_identity_json": [
+          "G"
+        ],
+        "faces_json": null
+      },
+      "ir": {
+        "ir_version": 1,
+        "vocab_version": 3,
+        "oracle_id": "58934f6d-1aa2-414c-85c6-955a1e26d675",
+        "name": "The First Iroan Games",
+        "layout": "saga",
+        "faces": [
+          {
+            "face_name": "The First Iroan Games",
+            "types": {
+              "super": [],
+              "card": [
+                "Enchantment"
+              ],
+              "sub": [
+                "Saga"
+              ]
+            },
+            "mana_cost": "{2}{G}",
+            "mana_value": 3,
+            "colors": [
+              "G"
+            ],
+            "pt": null,
+            "loyalty": null,
+            "defense": null,
+            "costs": {
+              "additional": [],
+              "alternative": []
+            },
+            "keywords": [],
+            "abilities": [
+              {
+                "kind": "triggered",
+                "trigger": {
+                  "event": "saga_chapter",
+                  "controller_scope": "you"
+                },
+                "effects": [
+                  {
+                    "op": "create_token",
+                    "token": {
+                      "name": "Human Soldier",
+                      "types": "Creature",
+                      "colors": [
+                        "W"
+                      ],
+                      "pt": "1/1"
+                    },
+                    "target": {
+                      "who": "you"
+                    }
+                  }
+                ],
+                "text": "I — Create a 1/1 white Human Soldier creature token."
+              },
+              {
+                "kind": "triggered",
+                "trigger": {
+                  "event": "saga_chapter",
+                  "controller_scope": "you"
+                },
+                "effects": [
+                  {
+                    "op": "put_counter",
+                    "counter_kind": "+1/+1",
+                    "n": {
+                      "kind": "fixed",
+                      "value": 3
+                    },
+                    "target": {
+                      "who": "any",
+                      "object": {
+                        "types": [
+                          "creature"
+                        ],
+                        "controller": "you"
+                      },
+                      "n_targets": 1
+                    }
+                  }
+                ],
+                "text": "II — Put three +1/+1 counters on target creature you control."
+              },
+              {
+                "kind": "triggered",
+                "trigger": {
+                  "event": "saga_chapter",
+                  "controller_scope": "you"
+                },
+                "effects": [
+                  {
+                    "op": "branch",
+                    "condition": {
+                      "text": "If you control a creature with power 4 or greater"
+                    },
+                    "sub": [
+                      {
+                        "op": "draw",
+                        "n": {
+                          "kind": "fixed",
+                          "value": 2
+                        },
+                        "target": {
+                          "who": "you"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "text": "III — If you control a creature with power 4 or greater, draw two cards."
+              },
+              {
+                "kind": "triggered",
+                "trigger": {
+                  "event": "saga_chapter",
+                  "controller_scope": "you"
+                },
+                "effects": [
+                  {
+                    "op": "create_token",
+                    "token": {
+                      "name": "Gold",
+                      "types": "Artifact",
+                      "colors": [],
+                      "abilities_text": "Sacrifice this token: Add one mana of any color."
+                    },
+                    "target": {
+                      "who": "you"
+                    }
+                  }
+                ],
+                "text": "IV — Create a Gold token. (It's an artifact with \"Sacrifice this token: Add one mana of any color.\")"
+              }
+            ],
+            "restrictions": [],
+            "cdf": null
+          }
+        ],
+        "provides": [
+          {
+            "axis": "token.creature",
+            "param": "Human Soldier",
+            "rate": "once",
+            "weight": 2
+          },
+          {
+            "axis": "counters.plus1",
+            "param": null,
+            "rate": "once",
+            "weight": 3
+          },
+          {
+            "axis": "card_advantage.draw",
+            "param": null,
+            "rate": "once",
+            "weight": 2
+          },
+          {
+            "axis": "artifacts.source",
+            "param": null,
+            "rate": "once",
+            "weight": 1
+          },
+          {
+            "axis": "mana.color_fix",
+            "param": null,
+            "rate": "once",
+            "weight": 1
+          },
+          {
+            "axis": "pump.single",
+            "weight": 2,
+            "rate": "once"
+          }
+        ],
+        "needs": [
+          {
+            "axis": "body.big",
+            "param": null,
+            "criticality": "helps",
+            "weight": 1
+          }
+        ],
+        "roles": [
+          "token_maker",
+          "card_draw",
+          "utility"
+        ],
+        "anti": [],
+        "wincon": null,
+        "tribal": {
+          "types": [],
+          "lord_of": []
+        },
+        "power_level_hint": 2,
+        "confidence": 0.92
+      }
+    },
+    {
+      "name": "Hill Giant",
+      "qty": 1,
+      "row": {
+        "oracle_id": "342199e0-15b6-4824-83da-25caef2592b3",
+        "name": "Hill Giant",
+        "type_line": "Creature — Giant",
+        "oracle_text": null,
+        "mana_cost": "{3}{R}",
+        "cmc": 4,
+        "power": 3,
+        "toughness": 3,
+        "loyalty": null,
+        "keywords_json": [],
+        "layout": "normal",
+        "produced_mana_json": [],
+        "color_identity_json": [
+          "R"
+        ],
+        "faces_json": null
+      },
+      "ir": {
+        "ir_version": 1,
+        "vocab_version": 6,
+        "oracle_id": "342199e0-15b6-4824-83da-25caef2592b3",
+        "name": "Hill Giant",
+        "layout": "normal",
+        "faces": [
+          {
+            "face_name": "Hill Giant",
+            "types": {
+              "super": [],
+              "card": [
+                "Creature"
+              ],
+              "sub": [
+                "Giant"
+              ]
+            },
+            "mana_cost": "{3}{R}",
+            "mana_value": 4,
+            "colors": [
+              "R"
+            ],
+            "pt": {
+              "power": "3",
+              "toughness": "3"
+            },
+            "loyalty": null,
+            "defense": null,
+            "costs": {
+              "additional": [],
+              "alternative": []
+            },
+            "keywords": [],
+            "abilities": [],
+            "restrictions": [],
+            "cdf": null
+          }
+        ],
+        "provides": [],
+        "needs": [],
+        "roles": [],
+        "anti": [],
+        "wincon": null,
+        "tribal": {
+          "types": [
+            "Giant"
+          ],
+          "lord_of": []
+        },
+        "power_level_hint": 1,
+        "power_tier": {
+          "b2": 1,
+          "b3": 1,
+          "b4": 1
+        },
+        "confidence": 0.99
+      }
+    }
+  ]
+}

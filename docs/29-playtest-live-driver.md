@@ -377,7 +377,7 @@ Prompts are answered inline. Enter takes the default. Piped stdin works, and the
 
 ## Tests
 
-`node scripts/live-play-test.js` runs as part of `npm test`. `LIVE_GAMES` (default 200), `LIVE_REASONABLE`, `LIVE_SCRAMBLE` and `LIVE_POOL` set the sizes and the deck pool. It checks the following.
+`node scripts/live-play-test.js` runs as part of `npm test`. `LIVE_GAMES` (default 200), `LIVE_REASONABLE`, `LIVE_SCRAMBLE` and `LIVE_POOL` set the sizes and the deck pool. The whole games are played in `LIVE_SHARDS` child processes (default: one per CPU, at most 6) while the main process runs the rules cases; `LIVE_SHARDS=1` keeps everything in one process. It checks the following.
 
 - **Random games.** A legal random person plays against three AI seats.
   - Every game plays to the end without throwing.

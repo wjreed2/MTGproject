@@ -1,8 +1,8 @@
 // Playtest vs AI — deck menu entry (docs/30-playtest-vs-ai.md).
 // Asks how many AI opponents (1–3) and of which bracket (any, or 1–4), then opens the open deck at
 // a table on the tabletop app with them. The server (POST /api/playtest/start) makes the table,
-// seats the AI players and answers with the table's URL. The new tab is opened on the Start click
-// itself (so no popup blocker stops it), shows progress, and is sent to the table once it is ready.
+// seats the AI players and answers with the table's URL. The table is the tabletop's lite view, shown here, inside
+// this page, in a full-screen overlay (an iframe under a slim bar with the way back to the deck): no new tab.
 // The entry is shown only when the server has the feature switched on (GET /api/playtest/status).
 // Before a table, the server checks that the rules engine can play every card of the deck (cached per deck version;
 // a few seconds when it runs): a deck it cannot is listed card by card with the reason. The same check runs on its own
@@ -52,7 +52,7 @@ async function _ptaPool(deckId) {
   } catch (_) { return null; }
 }
 
-/** The cards the engine cannot play yet, card by card (escaped), for a modal body. */
+/** The cards the deck check raised, card by card (escaped), for a modal body. Advisory: no deck is refused for them. */
 function _ptaProblemsBody(problems, lead) {
   const list = (problems || []).map(p => `<li class="pta-problem"><div class="pta-problem-card">${escapeHtml(p.card)}</div><ul class="pta-problem-reasons">${(p.reasons || []).map(r => `<li>${escapeHtml(r)}</li>`).join('')}</ul></li>`).join('');
   return `<div class="pta-problems"><p class="pta-setup-note">${escapeHtml(lead)}</p><ul class="pta-problem-list">${list}</ul></div>`;
@@ -60,22 +60,15 @@ function _ptaProblemsBody(problems, lead) {
 function _ptaShowProblems(problems) {
   const n = (problems || []).length;
   return showConfirmModal({
-    title: 'This deck cannot be playtested yet',
-    body: _ptaProblemsBody(problems, `The rules engine cannot play ${n === 1 ? 'this card' : `these ${n} cards`} yet, so a table cannot start with this deck. They have been noted for fixing.`),
+    title: n === 1 ? 'One card may not play right' : `${n} cards may not play right`,
+    body: _ptaProblemsBody(problems, `The deck check did not see ${n === 1 ? 'this card' : 'these cards'} work. You can still start a table with this deck. ${n === 1 ? 'It has' : 'They have'} been noted for fixing.`),
     okLabel: 'OK', cancelLabel: 'Close',
   });
 }
 
-/** The setup modal: resolves { opponents, bracket } or null. Opens the table's tab on the Start click itself (`win`). */
+/** The setup modal: resolves { opponents, bracket } or null. */
 async function _ptaAskSetup(deckName, deckId) {
   const prefs = _ptaPrefs();
-  const ok = document.getElementById('confirmModalOk');
-  const out = { win: null };
-  // window.open must run inside the click, not after the modal's promise settles, or a popup blocker stops it.
-  // Capture phase: the button's inline onclick settles the modal, and the continuation below (run as a microtask
-  // between listeners) removes this listener, so a plain listener would never fire.
-  const grab = () => { try { out.win = window.open('', '_blank'); } catch (_) { out.win = null; } };
-  if (ok) ok.addEventListener('click', grab, { once: true, capture: true });
   const pending = showConfirmModal({ title: `Playtest ${deckName} vs AI`, body: _ptaSetupBody(prefs, null), okLabel: 'Start' });
   const body = document.getElementById('confirmModalBody');
   _ptaPool(deckId).then(pool => {
@@ -92,10 +85,9 @@ async function _ptaAskSetup(deckName, deckId) {
   if (body) body.addEventListener('click', onPick);
   const go = await pending;
   if (body) body.removeEventListener('click', onPick);
-  if (ok) ok.removeEventListener('click', grab, { capture: true });
-  if (!go) { if (out.win) try { out.win.close(); } catch (_) { /* gone */ } return null; }
+  if (!go) return null;
   _ptaSavePrefs(prefs);
-  return { opponents: prefs.opponents, bracket: prefs.bracket ? +prefs.bracket : null, win: out.win };
+  return { opponents: prefs.opponents, bracket: prefs.bracket ? +prefs.bracket : null };
 }
 
 async function refreshPlaytestVsAiEntry() {
@@ -111,27 +103,89 @@ async function refreshPlaytestVsAiEntry() {
   } catch (_) { /* stays hidden */ }
 }
 
-function _ptaProgressPage(win, deckName, count) {
-  try {
-    win.document.open();
-    win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Preparing your table</title>
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<style>
-  html,body{margin:0;height:100%;background:#0d1222;color:#e8ecf6;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-  main{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center}
-  h1{font-size:1.15rem;font-weight:700;margin:0}
-  p{margin:0;color:#9aa6c4}
-  .bar{width:220px;height:3px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:8px}
-  .bar i{display:block;width:40%;height:100%;background:#7aa2ff;animation:s 1.4s cubic-bezier(0.4,0,0.2,1) infinite}
-  @keyframes s{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
-</style></head><body><main>
-  <h1>Preparing your table</h1>
-  <p id="m">${escapeHtml(deckName)} against ${count === 1 ? 'one AI player' : count === 2 ? 'two AI players' : 'three AI players'}</p>
-  <p id="s">Checking that the rules engine can play every card in your deck&hellip;</p>
-  <div class="bar"><i></i></div>
-</main></body></html>`);
-    win.document.close();
-  } catch (_) { /* the tab went elsewhere */ }
+// ── the table, inside this page ────────────────────────────────────────────
+// One overlay at a time: a slim bar (back to the deck, what is being played) over the tabletop's lite table in an
+// iframe. While the server sets the table up, and until the table's page says it is ready, a "Preparing" panel
+// covers it. The table's page talks to this one with postMessage ({ source: 'tabletop-lite', type }).
+let _ptaTable = null;   // { el, origin, onMsg, onKey }
+
+const _PTA_BACK_SVG = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>';
+
+function _ptaOpenTable(deckName, count) {
+  _ptaCloseTable();
+  const el = document.createElement('div');
+  el.className = 'pta-table';
+  el.id = 'ptaTable';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-modal', 'true');
+  el.setAttribute('aria-label', 'Playtest vs AI');
+  el.innerHTML = `<div class="pta-table-bar">
+      <button type="button" class="btn btn-ghost btn-sm pta-table-back" data-pta-act="leave">${_PTA_BACK_SVG}<span>Back to deck</span></button>
+      <div class="pta-table-title"><strong>${escapeHtml(deckName)}</strong><span class="pta-table-vs" id="ptaTableVs">vs AI</span></div>
+    </div>
+    <div class="pta-table-stage">
+      <div class="pta-table-wait" id="ptaTableWait">
+        <h2>Preparing your table</h2>
+        <p>${escapeHtml(deckName)} against ${count === 1 ? 'one AI player' : count === 2 ? 'two AI players' : 'three AI players'}</p>
+        <p id="ptaTableStep">Seating the AI players and loading their decks&hellip;</p>
+        <div class="pta-table-progress"><i></i></div>
+      </div>
+    </div>`;
+  el.addEventListener('click', e => { if (e.target.closest('[data-pta-act="leave"]')) _ptaLeaveTable(); });
+  document.body.appendChild(el);
+  document.body.classList.add('pta-table-open');
+  _ptaTable = { el, origin: null, onMsg: null, started: false };
+  return el;
+}
+
+/** Put the table's page into the overlay; the "Preparing" panel lifts when it says it is ready (or after a while). */
+function _ptaShowTable(url, opponents) {
+  const t = _ptaTable;
+  if (!t) return false;
+  let origin;
+  try { const u = new URL(url); if (u.protocol !== 'https:' && u.protocol !== 'http:') return false; origin = u.origin; } catch (_) { return false; }
+  const vs = t.el.querySelector('#ptaTableVs');
+  if (vs && opponents && opponents.length) vs.textContent = 'vs ' + opponents.map(o => o.short).join(', ');
+  const step = t.el.querySelector('#ptaTableStep');
+  if (step) step.textContent = 'Opening the table…';
+  const frame = document.createElement('iframe');
+  frame.className = 'pta-table-frame';
+  frame.title = 'Playtest table';
+  frame.setAttribute('allow', 'fullscreen; autoplay; clipboard-write');
+  frame.src = url;
+  t.el.querySelector('.pta-table-stage').appendChild(frame);
+  t.origin = origin; t.started = true;
+  const lift = () => { const w = t.el.querySelector('#ptaTableWait'); if (w) w.remove(); try { frame.focus(); } catch (_) { /* fine */ } };
+  t.onMsg = e => {
+    if (e.origin !== origin || e.source !== frame.contentWindow) return;
+    const d = e.data;
+    if (!d || d.source !== 'tabletop-lite') return;
+    if (d.type === 'ready') lift();
+    else if (d.type === 'closed') { _ptaCloseTable(); showNotif('The table has closed'); }
+  };
+  window.addEventListener('message', t.onMsg);
+  setTimeout(lift, 20000);
+  return true;
+}
+
+function _ptaCloseTable() {
+  const t = _ptaTable;
+  if (!t) return;
+  _ptaTable = null;
+  if (t.onMsg) window.removeEventListener('message', t.onMsg);
+  t.el.remove();
+  document.body.classList.remove('pta-table-open');
+}
+
+/** Back to the deck: a game in progress is asked about first (leaving ends it). */
+async function _ptaLeaveTable() {
+  const t = _ptaTable;
+  if (!t) return;
+  if (t.started) {
+    const go = await showConfirmModal({ title: 'Leave this game?', body: '<p>The game ends when you leave the table.</p>', okLabel: 'Leave', cancelLabel: 'Keep playing' });
+    if (!go || _ptaTable !== t) return;
+  }
+  _ptaCloseTable();
 }
 
 async function openPlaytestVsAi() {
@@ -141,13 +195,10 @@ async function openPlaytestVsAi() {
   _ptaBusy = true;
   const btn = document.getElementById('deckPlaytestAiBtn');
   if (btn) btn.disabled = true;
-  let win = null;
   try {
     const setup = await _ptaAskSetup(deck.name || 'your deck', deck.id);
     if (!setup) return;
-    win = setup.win;
-    if (win) _ptaProgressPage(win, deck.name || 'Your deck', setup.opponents);
-    else showNotif('Preparing your table…');
+    const table = _ptaOpenTable(deck.name || 'Your deck', setup.opponents);
     const res = await fetch('/api/playtest/start', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -165,19 +216,11 @@ async function openPlaytestVsAi() {
       throw err;
     }
     if (j.note) showNotif(j.note);
-    if (win && !win.closed) {
-      win.location.href = j.url;
-    } else {
-      // The popup was blocked: one more click opens it.
-      const go = await showConfirmModal({
-        title: 'Your table is ready',
-        body: `<p>${escapeHtml(deck.name || 'Your deck')} against ${escapeHtml((j.opponents || []).map(o => o.short).join(', '))}.</p>`,
-        okLabel: 'Open the table',
-      });
-      if (go) window.open(j.url, '_blank');
-    }
+    // (the person went back to the deck while the table was being set up: nothing to show; the table closes unused)
+    if (!_ptaTable || _ptaTable.el !== table) return;
+    if (!_ptaShowTable(j.url, j.opponents)) throw new Error('Could not open the table. Try again in a moment.');
   } catch (e) {
-    if (win && !win.closed) win.close();
+    _ptaCloseTable();
     // A deck that cannot be playtested yet gets the reason in full; anything else is a toast.
     if (e.rate) _ptaShowRate(e.message);
     else if (e.problems && e.problems.length) _ptaShowProblems(e.problems);

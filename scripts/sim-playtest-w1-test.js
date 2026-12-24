@@ -141,8 +141,9 @@ console.log('An ability is countered too (Prodigal Sorcerer at a ward {2} creatu
 {
   const { t, g, put } = pod([['Prodigal Sorcerer'], ['Kitesail Larcenist']]);
   const me = g[0], op = g[1];
-  const ps = put(me, 'Prodigal Sorcerer');
+  // (the Larcenist first: its enters trigger would make the Sorcerer a Treasure, cd068d070)
   const k = put(op, 'Kitesail Larcenist');
+  const ps = put(me, 'Prodigal Sorcerer');
   me.pilot.chooseEnemyTargets = (gg, c, n) => c.filter(o => o === k).slice(0, n);
   me.pilot.chooseTargets = me.pilot.chooseEnemyTargets;
   const rec = ps.def.activated[0];
@@ -418,7 +419,10 @@ console.log('Typed costs: Saruman (discard an enchantment, instant, or sorcery c
   const me = g[0], op = g[1];
   lands(me, put, 'Plains', 2);
   const yg = put(op, 'Ygra, Eater of All');
-  check('Ygra stays flagged for its other sentence (other creatures are Food: not modelled)', skipsOf(op, 'Ygra, Eater of All').some(r => /Food artifacts/.test(r)), skipsOf(op, 'Ygra, Eater of All'));
+  // "Other creatures are Food artifacts in addition to their other types" (read/change_type.js, layers.js): anyone's, not Ygra
+  { const hg0 = put(me, 'Hill Giant'); me.dirty();
+    check('Ygra: other creatures are Food artifacts in addition to their other types (still Giant creatures); Ygra is not', hg0.def.types.has('artifact') && hg0.def.types.has('creature') && hg0.def.subLc.includes('food') && hg0.def.subLc.includes('giant') && !yg.def.types.has('artifact') && !skipsOf(op, 'Ygra, Eater of All').length, { types: [...hg0.def.types], subs: hg0.def.subLc, skips: skipsOf(op, 'Ygra, Eater of All') });
+    me.move(hg0, 'library'); me.flush(); }
   castAt(me, put, 'Swords to Plowshares', yg);
   check('no Food: Swords countered', alive(yg), yg.zone);
   const { tokenDef } = require('../engine2/sim/cards');
@@ -511,8 +515,8 @@ console.log('Printed on a back face (Moonrage Brute: Ward—Pay 3 life); the dec
   const { buildDef } = require('../engine2/sim/cards');
   const d = buildDef(row('Brutal Cathar // Moonrage Brute'));
   check('front: no ward; back: Ward—Pay 3 life', !W.printed(d).length && d.backDef && W.printed(d.backDef).map(w => w.text).join() === 'Pay 3 life');
-  check('Nowhere to Run: "Ward abilities of those creatures don\'t trigger" recorded', W.audit(buildDef(row('Nowhere to Run'))).some(r => /not read/.test(r)));
-  check('Shay Cormac: losing ward recorded', W.audit(buildDef(row('Shay Cormac'))).some(r => /not read/.test(r)));
+  check('Nowhere to Run: "Ward abilities of those creatures don\'t trigger" read (no_ward, ward.js trigger; c5 rescan-0930 row)', !W.audit(buildDef(row('Nowhere to Run'))).length, W.audit(buildDef(row('Nowhere to Run'))));
+  check('Shay Cormac: losing ward read (lose:ward, instances() finds none; c5 rescan-0930 row)', !W.audit(buildDef(row('Shay Cormac'))).length, W.audit(buildDef(row('Shay Cormac'))));
 }
 
 console.log('The AI weighs ward when it chooses a target');
@@ -529,7 +533,7 @@ console.log('The AI weighs ward when it chooses a target');
   check('with no mana to spare for ward {2}, Swords goes at Craw Wurm, not Cactusfolk Sureshot', got[0] === cw, got.map(o => o.def.name));
 }
 
-console.log('Ward granted by an ability: Hall of Storm Giants (until end of turn), Dancing Sword (flagged); a token with ward (Fugitive of the Judoon); a face-down creature (disguise: ward {2})');
+console.log('Ward granted by an ability: Hall of Storm Giants (until end of turn), Dancing Sword (verified); a token with ward (Fugitive of the Judoon); a face-down creature (disguise: ward {2})');
 {
   const { t, g, put } = pod([['Hall of Storm Giants', 'Island'], ['Swords to Plowshares']]);
   const me = g[0], op = g[1];
@@ -548,8 +552,8 @@ console.log('Ward granted by an ability: Hall of Storm Giants (until end of turn
   const hg = put(me, 'Hill Giant'), ds = put(me, 'Dancing Sword'); ds.attachedTo = hg; me.dirty();
   me.pilot.chooseMay = () => true;
   me.destroy(hg); me.flush(); t.settle(); me.flush();
-  // The trigger does not make the Sword a creature (an engine gap): the card stays flagged by the ward audit.
-  check('Dancing Sword: not a creature after the trigger, so it stays flagged (ward granted by an ability, not verified)', !me.isCreature(ds) && W.audit(ds.def).some(r => /not verified/.test(r)), W.audit(ds.def));
+  // e3e415 (band71): the trigger makes the Sword a 1/1 Construct creature with ward {1} that is no longer an Equipment; the grant is verified (ward.js GRANT_VERIFIED)
+  check('Dancing Sword: a creature with ward after the trigger, and its ward grant verified', me.isCreature(ds) && me.hasKw(ds, 'ward') && !W.audit(ds.def).some(r => /not verified/.test(r)), [me.isCreature(ds), me.hasKw(ds, 'ward'), W.audit(ds.def)]);
 }
 {
   const { tokenDef } = require('../engine2/sim/cards');
@@ -680,9 +684,11 @@ const settleAll = (t, me) => { me.flush(); t.settle(); me.flush(); };
 }
 {
   // The deck check: the Role sentences the kernel does not read are recorded, not passed.
-  const aud = n => ROLESM.audit(require('../engine2/sim/cards').buildDef(row(n))), flagged = n => aud(n).some(x => /^Role token: not read/.test(x));
-  check('Role audit: "for each" Roles (Asinine Antics, Become Brutes, Twisted Sewer-Witch) and Giant Inheritance\'s granted attack trigger are flagged',
-    ['Asinine Antics', 'Become Brutes', 'Twisted Sewer-Witch', 'Giant Inheritance'].every(flagged), ['Asinine Antics', 'Giant Inheritance'].map(aud));
+  const aud = n => require('../engine2/sim/read/keyword').unreadOf(require('../engine2/sim/cards').buildDef(row(n))), flagged = n => aud(n).some(x => x[0] === 'role token');   // P40b: read/keyword.js rdKw['role token']
+  check('Role audit: Become Brutes\' "for each of those creatures" Roles are read (T326; played in sim-part-t326-test.js)', !flagged('Become Brutes'), aud('Become Brutes'));
+  check('…Giant Inheritance\'s Role on target attacking creature is read (e2; played in sim-part-e2-test.js)', !flagged('Giant Inheritance'), aud('Giant Inheritance'));
+  check('…Asinine Antics\' "for each creature your opponents control" Roles are read (e2; played in sim-part-e2-test.js)', !flagged('Asinine Antics'), aud('Asinine Antics'));
+  check('…Twisted Sewer-Witch\'s "for each Rat you control" Roles are read (T222; played at three seats in sim-part-t222-test.js)', !flagged('Twisted Sewer-Witch'), aud('Twisted Sewer-Witch'));
   check('…Unassuming Sage ("If you do, create … attached to it") and Curse of the Werefox are read', !flagged('Unassuming Sage') && !flagged('Curse of the Werefox'));
 }
 

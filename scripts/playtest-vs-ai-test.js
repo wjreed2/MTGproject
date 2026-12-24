@@ -151,6 +151,7 @@ class FakeRoom {
         this.objects[c.id] = { id: c.id, kind: 'card', owner: seat, faceUp: m.faceUp !== false, face: c.face, tapped: false, x: m.x, z: m.z, rot: m.rot || 0, order: 1 };
         break;
       }
+      case 'card.toPile': { for (const c of this.lift(m.ids)) { const lib = this.libs[m.pileId]; const x = { id: nid('c'), face: c.face, wasUp: c.faceUp }; if (m.position === 'bottom') lib.push(x); else lib.unshift(x); } break; }
       case 'card.flip': for (const id of m.ids) { const o = this.objects[id]; if (o && o.kind === 'card') o.faceUp = m.faceUp == null ? !o.faceUp : !!m.faceUp; } break;
       case 'card.tap': for (const id of m.ids) if (this.objects[id]) this.objects[id].tapped = !!m.tapped; break;
       case 'tracker.adjust': { const t = this.objects[m.id]; if (t) t.values[m.index] += m.delta; break; }
@@ -271,9 +272,47 @@ setInterval(() => {}, 1000);
     await sleep(20);
     stk = lastShow('stack');
     check('…and comes off as it resolves', stk.length === 1 && stk[0].name === 'Lightning Bolt', stk);
+    // the engine sends the ability's own rules text (`ability`): that is what the stack says, not "X trigger"
+    await A.emit({ type: 'trigger', seat: 2, card: { key: '2:100', name: 'Commander 2' }, targets: [], ability: 'Whenever you cast an instant or sorcery spell, create a 1/1 red Elemental creature token.', text: 'Bot 2: Commander 2 trigger goes on the stack', weight: 1 });
+    await sleep(20);
+    stk = lastShow('stack');
+    check('…a trigger shows the ability\'s own words', stk.length === 2 && stk[0].text === 'Whenever you cast an instant or sorcery spell, create a 1/1 red Elemental creature token.', stk);
+    await A.emit({ type: 'resolve', seat: 2, item: 'trigger', card: { key: '2:100', name: 'Commander 2' }, text: 'Commander 2 trigger resolves', weight: 0.5 });
+    await sleep(20);
     await A.emit({ type: 'move', seat: 0, card: { key: '0:5', name: 'Lightning Bolt' }, cards: [{ key: '0:5', name: 'Lightning Bolt' }], from: 'stack', to: 'graveyard', fromSeat: 0, toSeat: 0, text: 'Lightning Bolt resolves', weight: 2 });
     await sleep(20);
     check('…a spell comes off as it leaves the stack', lastShow('stack').length === 0, lastShow('stack'));
+    // a permanent's power / toughness now (counters, lords, a back face): the table's marks, by its card on the table
+    {
+      const ptOp = (pw, tg) => ({ type: 'pt', seat: 0, card: { key: '0:100', name: 'Commander 0' }, power: pw, toughness: tg, weight: 0, text: 'Bot 0\'s Commander 0 is ' + pw + '/' + tg });
+      const marksShown = () => room.shows.filter(x => x.marks).length;
+      const n0 = marksShown();
+      await A.emit(ptOp(5, 4));
+      await sleep(20);
+      let mk = lastShow('marks');
+      check('power / toughness: what the rules say it is now goes to the table as that card\'s mark', marksShown() === n0 + 1 && mk && mk[cmd[0].id] && mk[cmd[0].id].p === 5 && mk[cmd[0].id].t === 4 && mk[cmd[0].id].dmg === 0, mk);
+      await A.emit(ptOp(5, 4));
+      await sleep(20);
+      check('…the same numbers are not sent twice', marksShown() === n0 + 1, marksShown() - n0);
+      await A.emit(ptOp(6, 5));
+      await sleep(20);
+      mk = lastShow('marks');
+      check('…a change is sent', marksShown() === n0 + 2 && mk[cmd[0].id].p === 6 && mk[cmd[0].id].t === 5, mk);
+      // T239: a keyword from a static effect (Eldrazi Monument's flying) is said to the table with the card rung, and rides on its mark
+      const nSay = says(room).length;
+      await A.emit({ type: 'keywords', seat: 0, card: { key: '0:100', name: 'Commander 0' }, keywords: ['flying', 'indestructible'], granted: ['flying', 'indestructible'], lost: [], weight: 0.5, text: 'Bot 0\'s Commander 0 has flying, indestructible' });
+      await sleep(20);
+      mk = lastShow('marks'); const sayKw = says(room).slice(nSay).find(s => /has flying, indestructible/.test(s.text));
+      check('keywords: a granted keyword is said at the table, ringing the card, and its mark carries it (numbers kept)', !!sayKw && (sayKw.ids || []).includes(cmd[0].id) && mk[cmd[0].id] && mk[cmd[0].id].p === 6 && JSON.stringify(mk[cmd[0].id].kw) === '["flying","indestructible"]', { mk, says: says(room).slice(nSay) });
+      await A.emit(ptOp(7, 6));
+      await sleep(20);
+      mk = lastShow('marks');
+      check('…a later power / toughness change keeps the keywords on the mark', marksShown() === n0 + 4 && mk[cmd[0].id].p === 7 && JSON.stringify(mk[cmd[0].id].kw) === '["flying","indestructible"]', mk);
+      A.ptClear({ type: 'move', from: 'battlefield', to: 'graveyard', fromSeat: 0, cards: [{ key: '0:100', name: 'Commander 0' }] });
+      await sleep(20);
+      mk = lastShow('marks');
+      check('…and the mark is taken off when the permanent leaves the battlefield', marksShown() === n0 + 5 && cmd[0].id in mk && mk[cmd[0].id] === null, mk);
+    }
     await A.emit({ type: 'attack', seat: 0, attackers: [{ card: { key: '0:100', name: 'Commander 0' }, defender: 2, target: { kind: 'player', seat: 2, key: 'player:2', name: 'Bot 2' }, power: 2, toughness: 2, keywords: [] }], text: 'Bot 0 attacks', weight: 3 });
     await sleep(20);
     let cb = lastShow('combat');
@@ -445,6 +484,25 @@ setInterval(() => {}, 1000);
   await sleep(400);
   check('no echo: the adapter\'s own moves come back as nothing from the person', sent.length === 0, sent);
 
+  console.log('adapter: a reveal is shown face up, then goes back on top');
+  {
+    const { room, A } = await pod();
+    const t0 = 1, lib = room.pileOf(t0, 'library'), shown = [];
+    const name = room.libs[lib.id][2].face.name, n0 = room.libs[lib.id].length;
+    const was = room.handle.bind(room);
+    room.handle = (ws, m) => { was(ws, m); if (m.t === 'obj.move' || m.t === 'card.flip') for (const o of Object.values(room.objects)) if (o.kind === 'card' && o.face && o.face.name === name && o.faceUp) shown.push(o.id); };
+    const s0 = says(room).length;
+    await A.emit({ type: 'reveal', seat: 0, from: 'library', cards: [{ key: '0:90', name }], text: 'Bot 0 reveals ' + name, weight: 1 });
+    await A.emit({ type: 'say', seat: 0, raw: 'x', text: 'Bot 0 reveals ' + name, weight: 1 });
+    await sleep(30);
+    check('reveal: the card comes off the library face up on the table', shown.length > 0, { name });
+    check('…then back on top of the library, face down, and off the table', room.libs[lib.id].length === n0 && room.libs[lib.id][0].face.name === name && room.libs[lib.id][0].wasUp === false && !Object.values(room.objects).some(o => o.kind === 'card' && o.face && o.face.name === name),
+      { top: room.libs[lib.id][0] && room.libs[lib.id][0].face.name, n: room.libs[lib.id].length, n0 });
+    const said = says(room).slice(s0).map(i => i.text);
+    check('…said once (the engine\'s own "reveals" line is not said again)', said.filter(t => t.includes('reveals ' + name)).length === 1, said);
+    A.stop && A.stop();
+  }
+
   console.log('adapter: the person\'s seat, played by their controller');
   {
     n = room.intents.length;
@@ -551,7 +609,7 @@ setInterval(() => {}, 1000);
       }
       if (pickLand === null) {
         act(person, { kind: 'unplay' });
-        await until(() => room.hands[0].some(c => c.face.name === 'Giant Growth'), 3000);
+        await until(() => room.hands[0].some(c => c.face.name === 'Giant Growth') && !(engine.filter(m => m.k === 'state').slice(-1)[0].state.how), 15000);
         check('…"put back": the card returns to the hand and the main phase still waits', !ret && room.hands[0].some(c => c.face.name === 'Giant Growth') && !engine.filter(m => m.k === 'state').slice(-1)[0].state.how, ret);
         const w2 = engine.filter(m => m.k === 'state').slice(-1)[0].state.wait;
         act(person, { kind: 'reply', id: w2.id, answer: { pass: true } });
@@ -766,6 +824,8 @@ setInterval(() => {}, 1000);
     // one trigger again and again (Shared Animosity per attacker): every op, but quick, and one line for the run
     await A.emit({ type: 'step', seat: 0, step: 'attackers', round: 1, text: 'attackers', weight: 0.2 });
     const trig = { type: 'trigger', seat: 0, card: { key: '0:300', name: 'Shared Animosity' }, targets: [], text: 'Bot 0: Shared Animosity trigger goes on the stack', weight: 1 };
+    // the earlier ops ("b") are said first, so a late line under load is not counted as part of the run
+    await until(() => says(room).some(x => x.text === 'b'), 15000);
     const s0 = says(room).length;
     for (let i = 0; i < 6; i++) await A.emit(Object.assign({}, trig));
     await sleep(30);
@@ -774,7 +834,7 @@ setInterval(() => {}, 1000);
     check('…its repeats wait a fraction of the usual pause', REPEAT_PACE < 0.2 && A.pauseMs(trig) > 0);
     A.o.paceScale = 0;
     await A.emit({ type: 'resolve', seat: 0, item: 'trigger', card: trig.card, text: 'Shared Animosity trigger resolves', weight: 0.5 });
-    await sleep(30);
+    await until(() => says(room).slice(s0).some(x => /×6/.test(x.text)), 15000);
     const sum = says(room).slice(s0).map(x => x.text);
     check('…and when it ends, one line says how many', sum.length === 2 && /Shared Animosity trigger ×6 on the stack/.test(sum[1]), sum);
     await A.emit({ type: 'step', seat: 0, step: 'blockers', round: 1, text: 'blockers', weight: 0.2 });
@@ -946,14 +1006,14 @@ setInterval(() => {}, 1000);
     r = await post({ deckId: 'd-own', opponents: 2, bracket: 4 }, 7);
     check('…the Game Changer list unavailable: the game still starts (no list handed on)', r.status === 200 && r.body.opponents.length === 2 && chose[chose.length - 1].gameChangers === null, r.body);
     gcFail = false;
-    // the deck check: every card the engine can play, or the start is refused with each card and why
-    check('start: the deck is checked before the table (the person\'s own deck, by its id and list)', checked.some(c => c.accountId === 7 && c.deck.id === 'd-own' && !!c.snap) && !checked.some(c => c.deck.id === 'd-nocmd'));
+    // the deck check is on request only (the deck menu): a start never runs it, and never refuses a deck for its cards
+    check('start: no deck check is run to start a table', checked.length === 0, checked.length);
     deckCheck = { ok: false, cached: false, ms: 5, problems: [{ card: 'Nonesuch', reasons: ['no card data yet'] }, { card: 'Frobnicator', reasons: ["the engine can't yet do: When this creature enters, frobnicate target creature."] }] };
     const before = started.length;
     r = await post({ deckId: 'd-own' }, 7);
-    check('start: a card the engine cannot play → 422, every card listed with its reason, no table made', r.status === 422 && r.body.reason === 'cards' && r.body.problems.length === 2 && r.body.problems[1].reasons[0].includes('frobnicate') && /Nonesuch/.test(r.body.error) && started.length === before, r.body);
+    check('start: a deck the check would refuse still starts (a table is made, no "cards" refusal)', r.status === 200 && r.body.reason === undefined && started.length === before + 1 && checked.length === 0, r.body);
     const ck = await fetch(base + '/check', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-account': '7' }, body: JSON.stringify({ deckId: 'd-own', force: true }) }).then(x => x.json());
-    check('check (the deck menu): the same list, without starting a table; force is passed on', ck.ok === false && ck.problems.length === 2 && checked[checked.length - 1].force === true && started.length === before, ck);
+    check('check (the deck menu): the same list, without starting a table; force is passed on', ck.ok === false && ck.problems.length === 2 && checked[checked.length - 1].force === true && started.length === before + 1, ck);
     deckCheck = { ok: true, problems: [], cached: true, ms: 1 };
     // the judged pool: fewer approved opponents than asked → fewer AI seats, said; none → refused
     poolSize = 1;
@@ -1074,6 +1134,72 @@ setInterval(() => {}, 1000);
       }
       check(`${n} opponent${n > 1 ? 's' : ''}: a ${n + 1}-seat table; the person never first, at table seat 0; engine and table seats map one to one`,
         shapes.every(x => x.seats === n + 1 && x.h >= 1 && x.h <= n && x.tabs === [...Array(n + 1).keys()].join(',') && x.back && x.mine === 0), shapes);
+    }
+  }
+
+  console.log('sessions: the lite table, and the roll for who goes first');
+  {
+    const { Session } = require('../lib/playtest/session');
+    let body = null;
+    const mk = o => new Session(Object.assign({ id: 'r', accountId: 1, seed: 5, tabletopUrl: 'http://t', secret: 's', paceScale: 0.01,
+      opponents: ['A', 'B', 'C'].map(c => ({ commander: c + ', the Opponent', cards: [] })),
+      fetch: async (url, init) => { body = JSON.parse(init.body); return { ok: false, status: 500 }; } }, o));
+    await mk({}).start().catch(() => null);
+    check('the table asked for is the lite one (shown inside the archive page), its shape left to the tabletop', body.lite === true && body.tableShape === undefined && body.seatCount === 4, body);
+    await mk({ lite: false }).start().catch(() => null);
+    check('lite: false asks for the full long table', body.lite === undefined && body.tableShape === 'long', body);
+    check('no roll without the lite table or the seats\' places', !mk({}).rolls() && !Object.assign(mk({ lite: false }), { frames: [] }).rolls());
+
+    // a table of four on a stub: seat t's die shows rolls[round][t] once the person throws
+    const play = async (rolls, frames) => {
+      const s = mk({});
+      s.frames = frames || [0, 1, 2, 3].map(k => ({ x: 0, z: 0, facing: k * Math.PI / 2 }));
+      const objs = {}, said = [], waits = [], spawned = [], waiters = [];
+      let n = 0, round = 0;
+      const obs = {
+        view: { objects: objs }, objects: () => Object.values(objs),
+        send(m) {
+          if (m.t === 'die.spawn') { const id = 'die' + (++n); objs[id] = { id, kind: 'die', sides: m.sides, value: 1, rollSeq: 0, color: m.color, x: m.x, z: m.z }; spawned.push(objs[id]); }
+          else if (m.t === 'obj.remove') for (const id of m.ids) delete objs[id];
+          else if (m.t === 'playtest.say') said.push(m.text);
+          return true;
+        },
+        sync: async () => true,
+        on: () => new Promise(r => waiters.push(r)),
+      };
+      s.ctl = { send(m) {
+        const w = m.m.state.wait; waits.push(w);
+        if (!w) return;
+        const mine = rolls[round++];
+        setTimeout(() => { for (const id of w.dice) { const t = spawned.findIndex(d => d.id === id); objs[id].value = mine[t]; objs[id].rollSeq++; } for (const r of waiters.splice(0)) r({ t: 'patch' }); }, 5);
+      } };
+      // engine seats before the roll: the bots as start() seats them
+      const eng = [0, 1, 2, 3].filter(e => e !== s.h);
+      eng.forEach((e, k) => s.bots.set(e, { seat: s.tabOf(e), snap: s.o.opponents[k] }));
+      const chairs = new Map([...s.bots.values()].map(b => [b.seat, b.snap.commander]));
+      await s.rollForFirst(obs, t => said.push(t));
+      for (const t of s.timers) clearTimeout(t);
+      return { s, said, waits, spawned, objs, chairs };
+    };
+    {
+      const { s, said, waits, spawned, objs, chairs } = await play([[4, 17, 9, 2]]);
+      check('a d20 for every seat, in its colour, each a little toward its player from the middle', spawned.length === 4 && spawned.every(d => d.sides === 20) && new Set(spawned.map(d => d.color)).size === 4 && Math.abs(spawned[0].z - 0.16) < 1e-9 && Math.abs(spawned[1].x - 0.16) < 1e-9, spawned);
+      {
+        // four players sit two facing two (a long table): the two of a row face the same way, so each die goes
+        // toward its player's own place
+        const long = [{ x: -0.5, z: 0.6, facing: 0 }, { x: 0.5, z: 0.6, facing: 0 }, { x: 0.5, z: -0.6, facing: Math.PI }, { x: -0.5, z: -0.6, facing: Math.PI }];
+        const r = await play([[4, 17, 9, 2]], long);
+        const at = r.spawned.map(d => `${Math.sign(d.x)},${Math.sign(d.z)}`);
+        check('two facing two: every die lies toward its own player, none on another', at.join(' ') === '-1,1 1,1 1,-1 -1,-1' && r.spawned.every(d => Math.abs(Math.hypot(d.x, d.z) - 0.16) < 1e-9), r.spawned);
+      }
+      check('the person is asked to roll them all, and the question closes', waits.length === 2 && waits[0].kind === 'roll' && waits[0].dice.length === 4 && waits[1] === null, waits);
+      check('highest goes first: table seat 1 becomes the engine\'s seat 0, the person follows the turn round', s.h === 1 && s.engOf(1) === 0 && s.tabOf(s.h) === 0 && /A goes first|B goes first|C goes first/.test(said.join(' ')) && /You 4/.test(said.join(' ')), { h: s.h, said });
+      check('the AI players keep their chairs, and the decks are handed to the engine in its seat order', [...s.bots].every(([e, b]) => s.tabOf(e) === b.seat && chairs.get(b.seat) === b.snap.commander) && [0, 1, 2, 3].filter(e => e !== s.h).every((e, k) => s.o.opponents[k] === s.bots.get(e).snap), [...s.bots.keys()]);
+      check('the dice are cleared away', Object.keys(objs).length === 0, objs);
+    }
+    {
+      const { s, said, waits } = await play([[12, 3, 12, 5], [15, 0, 6, 0]]);
+      check('a tie for highest is rolled again by those tied only; the person can win and go first', waits.filter(Boolean).length === 2 && waits.filter(Boolean)[1].dice.length === 2 && s.h === 0 && s.engOf(0) === 0 && /You go first/.test(said.join(' ')), { h: s.h, said, waits });
     }
   }
 

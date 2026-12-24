@@ -438,7 +438,8 @@ console.log('\nflagged, not played wrong: events the kernel never emits, flankin
     check('Metropolis Reformer ("is dealt damage"): not flagged; dealt 2, its controller gains 2', !skipsOf(me, 'Metropolis Reformer').length && me.you.life === l0 + 2, { sk: skipsOf(me, 'Metropolis Reformer'), d: me.you.life - l0 }); }
   // EV2: flanking is modelled; Cavalry Master ("other creatures you control with flanking have flanking") is not yet verified.
   check('Cavalry Master: still flagged (EV2: not yet verified by a kernel scenario)', skipsOf(me, 'Cavalry Master').some(r => /not yet verified/.test(r)), skipsOf(me, 'Cavalry Master'));
-  check('Madame Vastra: "must be blocked if able" is flagged', skipsOf(me, 'Madame Vastra').some(r => /block requirement/.test(r)), skipsOf(me, 'Madame Vastra'));
+  // P54: her "must be blocked if able" is read (read/restriction.js otherCard -> rd.mblk lure; Table#lures), no longer a gap.
+  check('Madame Vastra: "must be blocked if able" is read, not flagged', !skipsOf(me, 'Madame Vastra').some(r => /block requirement/.test(r)), skipsOf(me, 'Madame Vastra'));
   check('Hill Giant: nothing flagged', !skipsOf(me, 'Hill Giant').length, skipsOf(me, 'Hill Giant'));
 }
 {

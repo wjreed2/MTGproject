@@ -1,0 +1,23 @@
+{ "part": "trigger:leaves_graveyard",
+  "note": "batches: each a list of [whose, card, to]; the cards of one batch leave together (one settle), batches apart; whose me / op; card Hill Giant (creature) / Ornithopter (artifact creature) / Forest (land); active: op = during the opponent's turn",
+  "rows": [
+  { "card": "Tormod, the Desecrator", "v": "one or more cards leave your graveyard: once per batch", "batches": [[["me", "Hill Giant", "exile"], ["me", "Forest", "hand"]]], "n": 1 },
+  { "card": "Tormod, the Desecrator", "v": "two batches: twice", "batches": [[["me", "Forest", "exile"]], [["me", "Hill Giant", "hand"]]], "n": 2 },
+  { "card": "Teval, the Balanced Scale", "v": "not an opponent's graveyard", "batches": [[["op", "Hill Giant", "exile"]], [["me", "Forest", "library"]]], "n": 1 },
+  { "card": "Spirit Mascot", "v": "one or more cards", "batches": [[["me", "Forest", "exile"], ["me", "Forest", "exile"]]], "n": 1 },
+  { "card": "Owlin Historian", "v": "one or more cards", "batches": [[["me", "Hill Giant", "battlefield"]]], "n": 1 },
+  { "card": "Desecrated Tomb", "v": "one or more creature cards: a land is not", "batches": [[["me", "Forest", "exile"]], [["me", "Hill Giant", "battlefield"], ["me", "Ornithopter", "exile"]]], "n": 1 },
+  { "card": "Insidious Roots", "v": "one or more creature cards", "batches": [[["me", "Hill Giant", "hand"]]], "n": 1 },
+  { "card": "Skeleton Crew", "v": "one or more creature cards", "batches": [[["me", "Forest", "hand"]], [["me", "Ornithopter", "hand"]]], "n": 1 },
+  { "card": "Imotekh the Stormlord", "v": "one or more artifact cards", "batches": [[["me", "Hill Giant", "exile"]], [["me", "Ornithopter", "exile"]]], "n": 1 },
+  { "card": "Hologram Stalker", "v": "a card leaves your graveyard: each card, but the card says only once each turn", "batches": [[["me", "Hill Giant", "exile"], ["me", "Forest", "exile"]]], "n": 1 },
+  { "card": "Vash, Freelance Archaeologist", "v": "a card, only once each turn", "batches": [[["me", "Hill Giant", "exile"], ["me", "Forest", "exile"]], [["me", "Ornithopter", "exile"]]], "n": 1 },
+  { "card": "Erebos's Titan", "gy": true, "v": "a creature card leaves an opponent's graveyard (from your graveyard: its ability works there)", "batches": [[["op", "Hill Giant", "exile"], ["op", "Forest", "exile"], ["me", "Ornithopter", "exile"]]], "n": 1 },
+  { "card": "Kheru Goldkeeper", "v": "during your turn", "batches": [[["me", "Forest", "exile"]]], "n": 1 },
+  { "card": "Kheru Goldkeeper", "v": "not during an opponent's turn", "active": "op", "batches": [[["me", "Forest", "exile"]]], "n": 0 },
+  { "card": "Attuned Hunter", "v": "during your turn", "batches": [[["me", "Hill Giant", "hand"]]], "n": 1 },
+  { "card": "Attuned Hunter", "v": "not during an opponent's turn", "active": "op", "batches": [[["me", "Hill Giant", "hand"]]], "n": 0 },
+  { "card": "Rakshasa Vizier", "v": "one or more cards put into exile from your graveyard: not returned to hand", "batches": [[["me", "Hill Giant", "hand"]], [["me", "Forest", "exile"], ["me", "Ornithopter", "exile"]]], "n": 1 },
+  { "card": "Chalk Outline", "v": "one or more creature cards", "batches": [[["me", "Ornithopter", "library"]]], "n": 1 }
+  ]
+}

@@ -52,4 +52,20 @@ t('newlines in a name cannot inject lines; empty deck is empty text', () => {
   assert.strictEqual(buildDecklistText({}, []), '');
 });
 
+t('ids: every line with a Scryfall id names its exact printing, set and number or not; off by default', () => {
+  const id = '45c6871c-0b6a-4ae1-a2b6-e1049b2225ea';
+  const cards = [{ name: 'Sol Ring', qty: 1, set: 'c21', number: '263', scryfallId: id.toUpperCase() }, { name: 'Giant-Man', qty: 1, set: 'msc', scryfallId: id }, { name: 'Island', qty: 3, scryfallId: 'nope' }];
+  assert.strictEqual(buildDecklistText({}, cards, { ids: true }), `Deck\n1 Sol Ring (C21) 263 ^sf:${id}^\n1 Giant-Man ^sf:${id}^\n3 Island`);
+  assert.ok(!buildDecklistText({}, cards).includes('^'));
+});
+
+t('an opponent that is somebody\'s deck is dealt that deck\'s printings; a house deck is names only', () => {
+  const { decklistText } = require('../lib/playtest/decks');
+  const id = '45c6871c-0b6a-4ae1-a2b6-e1049b2225ea', id2 = '026c499d-3d5b-4f65-a824-f78f146b82ef';
+  const cards = [{ name: 'Gisela', commander: true, qty: 1 }, { name: 'Plains', qty: 5 }, { name: 'Bears', qty: 1 }];
+  const printings = { Gisela: [{ qty: 1, set: 'avr', number: '209', scryfallId: id }], Plains: [{ qty: 2, set: 'znr', number: '266', scryfallId: id2 }, { qty: 2, set: 'neo' }] };
+  assert.strictEqual(decklistText({ cards, printings }), `Commander\n1 Gisela (AVR) 209 ^sf:${id}^\n\nDeck\n2 Plains (ZNR) 266 ^sf:${id2}^\n2 Plains\n1 Plains\n1 Bears`);
+  assert.strictEqual(decklistText({ cards }), 'Commander\n1 Gisela\n\nDeck\n5 Plains\n1 Bears');
+});
+
 console.log(`deck-decklist-text: ${n} passed`);

@@ -352,8 +352,11 @@ console.log('deck cards');
   const n0 = lib.length;
   op.pilot._blocks = (dg, atts) => new Map(atts.map(a => [a, [mm]]));
   attackWith(t, me, [[nm, op]]);
-  // NOT verified: "becomes a copy of that card until end of turn" is not modelled; the card stays blocking with that reason.
-  check('Nascent Metamorph: its trigger is heard on attack, and the copy it cannot make is recorded (the card stays blocking)', SK(me, 'Nascent Metamorph').some(r => /clone not modelled/.test(r)), SK(me, 'Nascent Metamorph'));
+  // T326: read (read/reveal.js until + read/copy_permanent.js of 'revealHit' + read/tuck.js all revealed to the bottom)
+  const was = t.log.map(l => l.text).filter(x => /becomes a copy of Engulfing Slagwurm until end of turn/.test(x)).length;
+  check('Nascent Metamorph: on attack it becomes a copy of the Slagwurm the opponent revealed', was === 1, t.log.map(l => l.text).filter(x => /Metamorph|Slagwurm|reveal/.test(x)).slice(-6));
+  check('Nascent Metamorph: the three revealed cards go to the bottom of that library', lib.length === n0 && isl.concat(sw).every(o => o.zone === 'library' && lib.indexOf(o) >= n0 - 3), isl.concat(sw).map(o => lib.indexOf(o)));
+  check('Nascent Metamorph: no gaps', SK(me, 'Nascent Metamorph').length === 0, SK(me, 'Nascent Metamorph'));
 }
 
 {
@@ -499,8 +502,8 @@ for (const [name, other, what, keep] of [['Covetous Dragon', 'Ornithopter', 'art
   const pd = put(me, 'Phyrexian Devourer');
   const lib = me.you.library, hg = lib.find(o => o.def.name === 'Hill Giant'), sw = lib.find(o => o.def.name === 'Engulfing Slagwurm');
   lib.splice(lib.indexOf(hg), 1); lib.splice(lib.indexOf(sw), 1); lib.unshift(hg, sw);
-  // NOT verified: the cost "Exile the top card of your library" is not read (the card stays blocking). The state trigger alone:
-  check('Phyrexian Devourer: its activated ability (cost "exile the top card of your library") cannot be activated: not verified', !me.activatable(pd, recOf(pd, 'Exile the top card')));
+  // The cost "Exile the top card of your library" is read since P11 (read/activated.js exile_top): the ability can be activated.
+  check('Phyrexian Devourer: its activated ability (cost "exile the top card of your library") can be activated (P11)', !!me.activatable(pd, recOf(pd, 'Exile the top card')));
   me.addCounter(pd, '+1/+1', 5); me.sba(); me.flush();
   check('Phyrexian Devourer (state trigger only): 6/6: nothing', pd.zone === 'battlefield', pd.zone);
   me.addCounter(pd, '+1/+1', 1); me.sba(); me.flush();

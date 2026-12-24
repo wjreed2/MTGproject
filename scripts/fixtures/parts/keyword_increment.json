@@ -1,0 +1,10 @@
+{"part":"keyword:increment (702.190a)","cards":"fixtures/parts/keyword-poola-cards.json","ops":[],"note":"cards.js keyword trigger 'Increment' on cast_spell; the spell's mana spent (Game#cast obj.manaSpent) against this creature's power or toughness.","rows":[
+{"card":"Cuboid Colony","variation":"a 4-mana spell (more than 1): a +1/+1 counter","steps":[{"put":"me:Cuboid Colony"},{"cast":"me:Hill Giant"},{"counters":{"me:Cuboid Colony":{"+1/+1":1}}}]},
+{"card":"Cuboid Colony","variation":"a 1-mana spell (not more than 1/1): no counter","steps":[{"put":"me:Cuboid Colony"},{"cast":"me:Raging Goblin"},{"counters":{"me:Cuboid Colony":{"+1/+1":0}}}]},
+{"card":"Cuboid Colony","variation":"WHO: an opponent's 4-mana spell: no counter (3 seats)","seats":3,"steps":[{"put":"me:Cuboid Colony"},{"cast":"op:Hill Giant","offTurn":true},{"cast":"op2:Hill Giant","offTurn":true},{"counters":{"me:Cuboid Colony":{"+1/+1":0}}}]},
+{"card":"Hungry Graffalon","variation":"3/4: a 4-mana spell is more than its power: a counter","steps":[{"put":"me:Hungry Graffalon"},{"cast":"me:Hill Giant"},{"counters":{"me:Hungry Graffalon":{"+1/+1":1}}}]},
+{"card":"Hungry Graffalon","variation":"a 2-mana spell: no counter","steps":[{"put":"me:Hungry Graffalon"},{"cast":"me:Silvergill Adept"},{"counters":{"me:Hungry Graffalon":{"+1/+1":0}}}]},
+{"card":"Topiary Lecturer","variation":"1/2: a 2-mana spell is more than its power: a counter","steps":[{"put":"me:Topiary Lecturer"},{"cast":"me:Silvergill Adept"},{"counters":{"me:Topiary Lecturer":{"+1/+1":1}}}]},
+{"card":"Tester of the Tangential","variation":"two spells, two counters (each checked as it is cast)","steps":[{"put":"me:Tester of the Tangential"},{"cast":"me:Silvergill Adept"},{"cast":"me:Hill Giant"},{"counters":{"me:Tester of the Tangential":{"+1/+1":2}}}]},
+{"card":"Berta, Wise Extrapolator","variation":"the printed increment line is read","steps":[{"expect":{"read":"kw:Berta, Wise Extrapolator:increment:read","no words part":"part:Berta, Wise Extrapolator:increment:not"}}]}
+]}

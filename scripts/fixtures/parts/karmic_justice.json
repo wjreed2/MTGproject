@@ -1,0 +1,176 @@
+{
+ "part": "destroy",
+ "rows": [
+  {
+   "card": "Karmic Justice",
+   "variation": "an opponent's spell destroys a noncreature permanent you control: destroy target permanent THAT opponent controls (WHO: the destroyer's, never the third seat's)",
+   "text": "Whenever a spell or ability an opponent controls destroys a noncreature permanent you control, you may destroy target permanent that opponent controls.",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Karmic Justice"
+    },
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "op:Mind Stone"
+    },
+    {
+     "put": "op2:Arcane Signet"
+    },
+    {
+     "cast": "op:Disenchant",
+     "aim": "me:Sol Ring"
+    },
+    {
+     "where": {
+      "me:Sol Ring": "graveyard",
+      "op:Mind Stone": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op2:Arcane Signet": 1,
+      "me:Karmic Justice": 1
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Karmic Justice",
+   "variation": "an opponent's spell destroys a noncreature permanent you control: destroy target permanent THAT opponent controls (WHO: the destroyer's, never the third seat's)",
+   "text": "Whenever a spell or ability an opponent controls destroys a noncreature permanent you control, you may destroy target permanent that opponent controls.",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Karmic Justice"
+    },
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "op:Mind Stone"
+    },
+    {
+     "put": "op2:Arcane Signet"
+    },
+    {
+     "cast": "op2:Disenchant",
+     "aim": "me:Sol Ring"
+    },
+    {
+     "where": {
+      "me:Sol Ring": "graveyard",
+      "op2:Arcane Signet": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:Mind Stone": 1
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Karmic Justice",
+   "variation": "not heard: a creature destroyed, or your own spell destroying your permanent",
+   "text": "Whenever a spell or ability an opponent controls destroys a noncreature permanent you control, you may destroy target permanent that opponent controls.",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Karmic Justice"
+    },
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Mind Stone"
+    },
+    {
+     "cast": "op:Doom Blade",
+     "aim": "me:Llanowar Elves"
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:Mind Stone": 1
+     }
+    },
+    {
+     "cast": "me:Disenchant",
+     "aim": "me:Sol Ring"
+    },
+    {
+     "where": {
+      "me:Sol Ring": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op:Mind Stone": 1
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Karmic Justice",
+   "variation": "the person's seat: asked whether to destroy, and which of that opponent's permanents",
+   "text": "Whenever a spell or ability an opponent controls destroys a noncreature permanent you control, you may destroy target permanent that opponent controls.",
+   "seats": 3,
+   "human": "me",
+   "answers": {},
+   "steps": [
+    {
+     "put": "me:Karmic Justice"
+    },
+    {
+     "put": "me:Sol Ring"
+    },
+    {
+     "put": "op:Mind Stone"
+    },
+    {
+     "put": "op2:Arcane Signet"
+    },
+    {
+     "cast": "op:Disenchant",
+     "aim": "me:Sol Ring"
+    },
+    {
+     "askedAny": true
+    },
+    {
+     "where": {
+      "me:Sol Ring": "graveyard",
+      "op:Mind Stone": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "op2:Arcane Signet": 1
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  }
+ ]
+}

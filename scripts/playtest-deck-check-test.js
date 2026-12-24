@@ -85,7 +85,7 @@ function fakeDb(o) {
     check('plain reasons: a keyword is quoted from its line of the card', DC.plainReason('keyword: sneak', 'Sneak {1}{R}{R} (You may cast this…)\nFlying') === "the engine can't yet do: Sneak {1}{R}{R}");
     // steady: the same deck version gets the same verdict, every time and in every process
     const seedFrom = DC.listHash({ commander: cmd.name, cards: noIr.cards });
-    const a = DC.checkSnapshot(odd, sparring, { games: 6, seedFrom }), b = DC.checkSnapshot(odd, sparring.slice().reverse(), { games: 6, seedFrom });
+    const a = DC.checkSnapshot(odd, sparring, { games: 6, seedFrom, budgetMs: Infinity }), b = DC.checkSnapshot(odd, sparring.slice().reverse(), { games: 6, seedFrom, budgetMs: Infinity });
     check('steady: the same deck and list hash give the same verdict (sparring order does not matter)', JSON.stringify(a.problems) === JSON.stringify(b.problems) && a.games === 6 && b.games === 6, [a.problems, b.problems]);
     // truthful: the engine's own safety caps never block, a loop still does
     check('a safety cap is not a card the engine cannot do: mana, permanents, multipliers, repeat counts', ['mana from one source capped at 60', 'permanent cap reached', 'damage multiplier capped at 64', 'repeat count capped at 50: x', 'token/counter/proliferate multiplier capped (64/64/8)'].every(r => DC.plainReason(r, 'Some text.') === null));
@@ -105,9 +105,9 @@ function fakeDb(o) {
     check('every "can\'t yet do" reason in these checks is a sentence of the card (ends like one)', every.length > 0 && every.every(x => /[.!?)"]$|^the engine can't yet do: [A-Z][^:]*\S$/.test(x)), every);
   }
 
-  console.log('Scute Swarm: the token-copy cap is a safety cap');
+  console.log('Scute Swarm: no cap on token copies that trigger themselves (Will, 10 Dec)');
   {
-    // The engine still stops at 64 token copies that trigger themselves (Game#createToken) …
+    // Game#createToken makes every copy (only the general permanent cap remains) …
     const sim = require('../engine2/sim'), pc = require('./fixtures/playtest-cards.json').cards;
     const scute = pc.find(c => c.name === 'Scute Swarm'), isl = pc.find(c => c.name === 'Island');
     const snap = { name: 'Scute', commander: cmd.name, cards: [cmd, Object.assign({}, scute, { qty: 1 }), Object.assign({}, isl, { qty: 98 })] };
@@ -115,10 +115,10 @@ function fakeDb(o) {
     const sw = g.you.library.find(o => o.def.name === 'Scute Swarm'); g.move(sw, 'battlefield');
     let made = 0; for (let i = 0; i < 70; i++) if (g.createToken(sw.def)) made++;
     const recs = [...(g.skips.get('Scute Swarm') || [])];
-    check('the engine still caps Scute Swarm copies at 64 and records it', made === 64 && recs.includes('token copies with triggers capped at 64'), { made, recs });
-    // … and the gate reads that record as a cap: logged as a note, the deck is not blocked.
+    check('the engine makes all 70 Scute Swarm copies and records no cap', made === 70 && !recs.length, { made, recs });
+    // … and the deck passes with no note about it.
     const r = DC.problemsOf(snap, [g.skips]);
-    check('…a deck with Scute Swarm passes: the cap is a note, not a problem', r.problems.length === 0 && r.notes.some(n => /Scute Swarm: token copies with triggers capped at 64/.test(n)), r);
+    check('…a deck with Scute Swarm passes, with no Scute Swarm note', r.problems.length === 0 && !r.notes.some(n => /Scute Swarm/.test(n)), r);
     check('…only that cap: a token-copy gap that is not the cap still blocks', !!DC.plainReason('token copies with triggers not modelled', '') && !!DC.plainReason('token copies with triggers capped at 64 (and something else)', ''));
     const odd = Object.assign({}, snap, { cards: snap.cards.concat([{ name: 'Test Frobnicator', qty: 1, row: { oracle_id: 'test-frob', name: 'Test Frobnicator', oracle_text: 'When this creature enters, frobnicate target creature.' }, ir: {} }]) });
     const r2 = DC.problemsOf(odd, [g.skips, new Map([['Test Frobnicator', new Set(['frobnicate not modelled'])]])]);
@@ -193,10 +193,12 @@ function fakeDb(o) {
     const db2 = fakeDb({ checks, decks: { own1: ownList } });
     let picks = (await D.chooseOpponents(db2, 9, 'mine', human, 3, { count: 3 })).map(x => x.commander);
     check('an own deck edited after it was judged is not picked', !picks.includes(sythis.commander) && picks.length === 1, picks);
-    // judged for this very list, but the engine cannot play one of its cards → still not picked
+    // judged for this very list, but with cards the catalogue here does not know (opponentOk) → still not picked;
+    // the deck check itself is never run to seat an opponent (the insert below would show it)
     checks.get('9|own1').list_hash = DC.listHash(ownList);
     picks = (await D.chooseOpponents(db2, 9, 'mine', human, 3, { count: 3, sparring: async () => sparring })).map(x => x.commander);
-    check('an own deck judged for its list but with a card the engine cannot play is not picked either', !picks.includes(sythis.commander), picks);
+    check('an own deck judged for its list but not readable (cards the catalogue does not know) is not picked either', !picks.includes(sythis.commander), picks);
+    check('…and no deck check was run or stored for it', checks.get('9|own1').checked_at == null, checks.get('9|own1'));
     // no judged house deck at all, and an own deck judged for this very list that the engine can play: it is the one
     fs.writeFileSync(manifest, JSON.stringify({ version: 1, decks: {} }));
     D._setPaths({ manifest });
@@ -221,6 +223,24 @@ function fakeDb(o) {
       const snap = await snapshotDeck(db, { name: 'x', commander: 'Savage Lands', cards: [{ name: 'Savage Lands', qty: 1 }] });
       check(`a front_card theme card never stands in for the real card of its name (${order ? 'real row first' : 'theme row first'})`, snap.cards[0].row && snap.cards[0].row.type_line === 'Land', snap.cards[0].row && snap.cards[0].row.type_line);
     }
+  }
+
+  {
+    console.log('\nA card proven by a play test (card-lock-proven.json) is not blocked by "never saw this work"; other reasons still block');
+    const PV = require('../lib/playtest/proven'), pv = PV.proven();
+    const card = 'Temur Sabertooth', test = pv.get(card);
+    check('Temur Sabertooth is proven (by a test in npm test that names it)', !!test, test);
+    const unseen = 'the deck check never saw this work: {1}{G}: You may return another creature you control to its owner\'s hand.';
+    const probs = [{ card, reasons: [unseen] }, { card: 'Not Proven Card', reasons: [unseen] }];
+    const a = DC.waiveProven(probs, pv);
+    check('the proven card is waived, naming its test', !a.all.some(p => p.card === card) && a.provenWaived.some(w => w.card === card && w.worksIn.includes(test)), a);
+    check('an unproven card with the same reason still blocks', a.all.some(p => p.card === 'Not Proven Card'), a.all);
+    const b = DC.waiveProven([{ card, reasons: [unseen, 'the engine stopped in a test game with this deck: boom'] }], pv);
+    check('a proven card with another kind of problem still blocks, on that reason only', b.all.length === 1 && b.all[0].reasons.length === 1 && /engine stopped/.test(b.all[0].reasons[0]), b.all);
+    const f = path.join(os.tmpdir(), 'proven-' + process.pid + '.json');
+    fs.writeFileSync(f, JSON.stringify({ cards: { [card]: { test: 'scripts/not-in-npm-test.js', why: 'x' }, 'Gray Ogre': { test: 'scripts/sim-part-house5-test.js', why: 'x' }, 'Nowhere Card': { test: 'scripts/sim-part-house5-test.js', why: 'x' } } }));
+    const c = PV.provenCards(f); fs.unlinkSync(f);
+    check('a proof whose test is not in npm test, or whose test never names the card, does not count', c.has('Gray Ogre') && !c.has(card) && !c.has('Nowhere Card'), [...c]);
   }
 
   console.log(`\n${pass} passed, ${fail} failed`);

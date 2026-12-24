@@ -24,7 +24,7 @@ deck menu → POST /api/playtest/start {deckId}
                            ◀─ { code, aiKey, ctlKey, url } ───────────────────────
                            three TableClients (WebSocket, hello with aiKey) ─────▶  three "… (AI)" players sit, import decklists
                            one more (hello with ctlKey) ─────────────────────────▶  "Rules engine": never sits, plays seat 0's cards
-  ← { url } to the browser; the new tab opens the url ─────────────────────────────▶  the person sits; their deck comes in through
+  ← { url } to the browser; the page shows the url in an overlay (an iframe) ──────▶  the person sits; their deck comes in through
                                                                                     the archive share link (/d/<token>)
   engine2/live runLive (worker)                                                      
      ops ─▶ lib/playtest/tabletop-adapter.js ─▶ ordinary intents + playtest.say ───▶  everyone sees cards move, a caption, a log
@@ -57,12 +57,19 @@ The tabletop side is documented in `docs/playtest-bots.md` there.
 ## From the click to game over
 
 1. **Click.** The deck menu's Playtest section shows **Playtest vs AI** (only when `/api/playtest/status` says the
-   feature is on). The click opens a new tab at once, so no popup blocker stops it, and shows "Preparing your table".
+   feature is on). After the setup's **Start**, the table opens inside the Archive's own page: a full-screen overlay (`js/playtest-ai.js`,
+   `.pta-table`) with a slim bar (**Back to deck**, the deck and its opponents) over an iframe of the table, and
+   "Preparing your table" until the table's page says it is ready (`postMessage` `{ source: 'tabletop-lite', type: 'ready' }`).
+   No new tab. **Back to deck** asks first, then removes the iframe: the person has left, so the game ends.
 2. **Checks** (`POST /api/playtest/start`, signed-in owner only, 6 a minute):
    - the deck must be the caller's own (404 otherwise; another user's decks are never loaded);
    - Commander format, a commander set and known to the catalogue, a full deck of 100 cards (422 with a plain reason);
-   - **the deck check** (`lib/playtest/deck-check.js`): the rules engine must be able to process every card. A card
-     blocks the start when the catalogue does not know it, it has no semantics ("no card data yet"), or the engine
+   - **no deck check** (Will, 23 Dec: the cards are verified by the card lock, so any deck may play). A start never
+     runs `lib/playtest/deck-check.js` and never answers 422 `reason: 'cards'`; neither is a house deck or the
+     person's other decks checked to be an opponent. The check is on request only, from the deck menu (**Check for
+     Playtest vs AI**, `POST /api/playtest/check`), and its result is advice: "N cards may not play right", and the
+     table can still start. What follows describes that check. A card
+     is raised when the catalogue does not know it, it has no semantics ("no card data yet"), or the engine
      skips or cannot resolve any of its text ("the engine can't yet do: <the card's own sentence, verbatim>"). Three
      passes: a static one (everything `Game#audit` records for the card, and every effect op nothing in
      `engine2/sim/effects.js` reads); the **per-card pass** (`lib/playtest/card-pass.js`): every distinct card but the
@@ -78,13 +85,16 @@ The tabletop side is documented in `docs/playtest-bots.md` there.
      guard only stops a runaway, with a log line), so one deck version always gets the same verdict. Approximations
      made on purpose (token and copy caps, a halved pile), the kept P/T table, and the engine's own safety caps (mana
      from one source, the permanent count, multipliers, repeat counts) do not block; a cap is logged as a note. A
-     trigger loop still blocks. Every "can't yet do" reason is a whole sentence of the card's oracle text (a double-
+     trigger loop still blocks. A card whose only record is "the deck check never saw this work" does not block when it
+     works in another deck (its pass again in a sparring deck with the card added) or is proven by a play test
+     (`engine2/fixtures/card-lock-proven.json`, read through `lib/playtest/proven.js` as the card lock reads it: a test in
+     `npm test` that names the card); the result lists it as waived. Every "can't yet do" reason is a whole sentence of the card's oracle text (a double-
      faced card's from its faces): an engine record's fragment gives the sentence that holds it, and a record with no
      matching sentence gives the card's whole text, never an engine label. 422 `{ reason: 'cards', problems:
      [{ card, reasons }] }`; the deck menu lists every card with its reasons. Each blocking record also goes to the
      not-read worklist (`lib/sim-unread.js`, source `playtest`). The result is kept in `playtest_deck_checks` per
      (account, deck) with the deck's list hash (`listHash`: sha1 of its sorted "qty name" lines and commander) and the
-     engine revision (`engineRev`: a hash of `engine2/sim`, `engine2/live`, `deck-check.js` and `card-pass.js`), so it
+     engine revision (`engineRev`: a hash of `engine2/sim`, `engine2/live`, `deck-check.js`, `card-pass.js`, `proven.js` and the proven list), so it
      runs once per deck version and again after an engine change: about 3–4 s for a 100-card deck (the per-card pass
      about 1–1.7 s of it, the sweep about 1.4–2.5 s). The sweep stays: it finds what only happens over whole games
      (combat between many creatures, long turn sequences, loops) that one card on a stocked table does not. The same check runs alone from the deck menu,
@@ -99,14 +109,14 @@ The tabletop side is documented in `docs/playtest-bots.md` there.
 3. **Opponents.** Before the table is made, the deck menu asks how many AI opponents (1, 2 or 3; default 3) and of
    which bracket (Any, or 1–4; default Any), remembered in that browser. They are drawn at random from one pool: the
    same user's other Commander decks that are **judged** — a `playtest_deck_checks` row with `judged_at` set and
-   `list_hash` equal to the deck's current list hash, so editing a deck un-judges it — and pass the deck check (up to
+   `list_hash` equal to the deck's current list hash, so editing a deck un-judges it — (up to
    12) and the **judged** house pool: a house deck sits at a table only with an entry with a `judged` date in
    `engine2/fixtures/judged-decks.json` (`{ "version": 1, "decks": { "<fixture basename>": { "swept", "judged",
-   "round" } } }`, kept outside `engine2/fixtures/decks/`, which is read as decks) and the same whole deck check as a
-   person's deck (static, per-card pass, sweep; against every house deck the static pass reads), stored in
-   `playtest_deck_checks` under account 0 (`deck_id` `house:<basename>`) by list hash and engine revision, so it runs
-   once per engine change, warmed in the background as the server starts. The committed sim fixtures stand in only
-   when the DB gives no house deck at all, never for decks the check refused. Never is a
+   "round" } } }`, kept outside `engine2/fixtures/decks/`, which is read as decks) that the static pass reads (no games are played to
+   seat one: until 23 Dec each also needed the whole deck check, 91 decks at minutes each on the server's own thread
+   after every engine change, which froze a starting server for hours). The pool is read in the background as the
+   server starts. The committed sim fixtures stand in only
+   when the DB gives no house deck at all. Never is a
    seat filled with an un-judged deck: with fewer approved decks than asked for, the table has fewer AI players and the
    reply says so (`note`); with none, the start is refused ("No opponent decks have been checked and approved …",
    503 `reason: 'pool'`). The setup dialog shows how many approved opponents there are (`GET /api/playtest/pool`). The
@@ -120,8 +130,18 @@ The tabletop side is documented in `docs/playtest-bots.md` there.
    so it is a floor. With a bracket, decks of it come first, then the nearest brackets when there are too few; if the
    Game Changer list cannot be fetched, the opponents are of any bracket. Picked by `engine2/live/opponents.js` with a
    random seed. No deck list is committed or sent anywhere but the table.
-4. **The table.** The archive makes a long table of two to four seats (the person and one seat per opponent), the bots join, sit and load their decks (decklist
-   text), and the tab is sent to the table's URL. The person's seat is 0 (near left). Their deck comes in through the
+4. **The table.** The archive asks the tabletop for its **lite table** (`lite: true` in the room request; see the
+   tabletop's `docs/playtest-bots.md`, "The lite table"): the Archive's look, far fewer controls, an Arena-like stack
+   and combat, and no lobby (the page joins and sits at once under the archive's name for the person, so the name,
+   colour and backup-email form described below is skipped). Two to four seats (the person and one seat per
+   opponent): four players sit two facing two, three sit one to a side, two face each other. The reply's `seats` (where each seat is)
+   goes to the adapter as `frames`, so cards are placed right on either table shape. The bots join, sit and load
+   their decks (decklist text), and the overlay is sent to the table's URL. **Printings:** the person's deck, and an
+   opponent that is one of their own decks, is dealt in the printings the deck holds. The share link's decklist is
+   asked for with `?ids=1`, which ends each line with `^sf:<Scryfall card id>^` (`lib/deck-decklist-text.js`), and
+   `decklistText` writes the same for an own-deck opponent from `loadDeck`'s `printings`; the tabletop looks those
+   cards up by id. A house deck has no printings and gets the tabletop's pick. The person's seat is 0 (nearest the
+   screen). `new Session({ lite: false })` still makes the full table (a long one, with the lobby form). Their deck comes in through the
    share link, imported by the tabletop page itself. The table's URL opens the tabletop's own lobby in its playtest
    form first (`&playtest=1`): the person's name (prefilled with their archive display name, else username), their
    colour (the tabletop's colour picker), and, when the tabletop has emailed backups on, the same optional backup email
@@ -130,8 +150,13 @@ The tabletop side is documented in `docs/playtest-bots.md` there.
    name to prefill. No AI player wears the person's colour (the tabletop moves it), and AI captions that mention the
    person use the name they chose ("Krenko attacks: Goblin 1/1 → Ana"), coloured as their seat.
 5. **The game.** Once the person sits with their deck on the table, the engine starts. Their controller shuffles their
-   library and deals their opening hand where they see it; the mulligan is asked in the strip. The person's engine seat
-   is never first, so an AI player opens. Every action, the person's own included, happens on the table through the
+   library and deals their opening hand where they see it; the mulligan is asked in the strip. **Who goes first is
+   rolled for** (`Session.rollForFirst`): a d20 for every player lies in the middle of the table, the person throws
+   them all (the strip's **Roll**, Space, or by hand; real physics on their page, and the table itself decides each
+   number as the die comes to rest, `fairDice`), highest goes first, those tied for highest roll again, and a person
+   who does not throw within 90 seconds gets the table's own roll. The winner becomes the engine's seat 0 (so the
+   person may go first) and the AI players keep their chairs. Without the roll (the full table, a tabletop that
+   does not say where its seats are, or `roll: false`) the person's engine seat is never first. Every action, the person's own included, happens on the table through the
    tabletop's own moves (a card played, drawn, moved to a pile, a pile shuffled, a card tapped or flipped, a dial
    turned), followed by one caption line with a ring round the cards it is about.
 6. **Game over.** When one player is left (or it is called after 40 rounds) the result is said. If the person is out
@@ -203,7 +228,7 @@ seats act through their bot; the person's seat and table-wide things through the
 | `control` | the card moved to its new controller's side |
 | `life`, `cmd_damage` | the life / commander-damage dial turned; a life change is also a number rising off the dial (red down, green up) |
 | `poison`, `player_counters`, `designations` | the panel's Game section, per seat (the tabletop has no poison dial): poison, player counters, the monarch, the initiative, the Ring's level ("the Ring (2 of 4)"), the city's blessing; day or night for the table ("It is night") |
-| `trigger`, `ability`, `resolve` | a line, with its source and targets ringed; `cast`, `trigger`, `ability`, `resolve` and moves off the stack also keep `playtest.show {stack}` (top first: spell or ability, controller, its text, targets), which the table draws as a stack panel and arrows from the top item to its targets |
+| `trigger`, `ability`, `resolve` | a line, with its source and targets ringed; `cast`, `trigger`, `ability`, `resolve` and moves off the stack also keep `playtest.show {stack}` (top first: spell or ability, controller, its text, targets; an ability's text is its own rules text, the op's `ability`, which the driver takes from the card's record, else what the log line says of it), which the table draws as a stack panel and arrows from the top item to its targets |
 | `attack`, `blocks`, `combat_damage` | no move: the attackers, blockers, defending planeswalker or life dial are ringed and the line says who goes at whom. The combat is also the table's `playtest.show {combat}` (kept by engine key in `trackShow`, so a card that reaches the table later still shows; a creature leaving the battlefield drops out): an arrow from each attacker to what it attacks and a link from each blocker, and the combat panel with every card in the fight as its picture, for every seat to read. It is cleared when combat's steps end (and at a new turn). `combat_damage` marks each creature or planeswalker hit with its number |
 | `eliminated`, `game_over`, `say` | a line only. Engine lines another op already shows are dropped |
 | `pt`, `damage` | nothing on the table (the line, when it has weight) |
@@ -295,7 +320,8 @@ Without `TABLETOP_URL` or a 16+ character `PLAYTEST_SECRET`, every `/api/playtes
 `enabled: false`) and the menu entry stays hidden.
 
 **Tabletop:** `PLAYTEST_SECRET` (the same value), `PUBLIC_URL` (the page the person is sent to),
-`ARCHIVE_HOSTS` (hosts the tabletop may fetch deck links from: include the archive's host). See its
+`ARCHIVE_HOSTS` (hosts the tabletop may fetch deck links from, and the only origins allowed to show the tabletop in
+a frame: include the archive's host, or the table will not appear inside the Archive's page). See its
 `docs/playtest-bots.md`.
 
 ## Running it locally
@@ -322,6 +348,50 @@ open its menu, **Playtest vs AI**.
   `lib/sim-snapshot.js` stay (the driver and the snapshot script use them).
 - **Remove (tabletop):** `docs/playtest-bots.md` ends with how to remove the playtest module there.
 
+## Card lock, parts and "verified" (2026-12-09)
+
+A deck check that passes says every part of every card did something in a test. It does not say the card did the right
+thing, and it only holds for the engine it ran on: a later change to shared engine code can turn a clean card unclean
+without anyone seeing it. Two scripts make both visible.
+
+**The card lock** (`scripts/playtest-card-lock.js`, `npm run playtest:lock`). For every house deck it runs the deck
+check's static pass, card pass and effect coverage card by card (no sweep games, so the result does not depend on what a
+game draws) and compares with the committed baseline `engine2/fixtures/card-lock.json`: per deck, the list hash and the
+cards that have a problem. A card that was clean and has a problem now is a regression and the script exits 1. A card
+that became clean is an improvement; `--update` rewrites the baseline (refused while there is a regression, unless
+`--force`). `--ready` limits it to the house decks reported playable; `--owner <accountId>` adds that account's
+decks, compared with a baseline kept outside the repo (`PLAYTEST_OWNER_LOCK`), because the lists are private and the
+repo is public. All 88 house decks take about three minutes at six processes. Run it before every push to the branch.
+
+**Parts.** A card's parts are each effect type it uses (at any depth), `trigger:<event>` for each triggered ability,
+`activated` for each activated ability, and `keyword:<name>` for each keyword. A part is verified when a
+table-driven kernel test asserts its outcome across its variations on real cards and it is listed in
+`engine2/sim/parts-verified.json`. The lock gives every card one of three states:
+
+- **problem**: the deck check raises something on it, or a part of it never ran;
+- **ran**: clean, but it uses a part nobody has verified, or the reading check flags it;
+- **verified**: clean, every part verified, and not flagged by the reading check.
+
+`--catalog` skips the card pass and counts, over every Commander-legal card, how many have every part verified, and
+which single missing part would complete the most cards.
+
+**The reading check** (`scripts/playtest-reading-check.js`, `npm run playtest:reading`). The card data was written by
+a model from each card's Oracle text and validated for shape, identity, keywords and vocabulary; nothing compared its
+details with the text. This script does, deterministically, effect by effect where an effect carries its own words:
+the number of modes and how many to choose, the number of targets and "up to", a target the data lost, who an effect
+is done to, whose permanents a filter means, amounts, +N/+N, durations, and any sentence of the card that nothing in
+the data quotes. Cards with a contradiction are written to `engine2/fixtures/reading-flags.json` (`--write`) and can
+never be "verified" until their data is corrected. It also counts wording the data has no field for ("you may",
+"choose up to one", free-text filter qualifiers such as "nonland"): the engine can only get those from the words, so
+they are the work list for the part readers (`engine2/sim/read/`), not a fault of the card.
+
+Limits, stated plainly: the reading check compares only what it can compare exactly. About a quarter of effects carry
+no words of their own and are covered only by the sentence check; it does not judge whether the right effect type or
+trigger event was chosen. A card it does not list is not proven faithful. A hand-audited sample is still needed to
+measure what it misses.
+
+Tests: `scripts/playtest-lock-test.js` (no database).
+
 ## Tests
 
 `node scripts/playtest-vs-ai-test.js` (in `npm test`):
@@ -333,7 +403,7 @@ open its menu, **Playtest vs AI**.
   (turn, priority, choose, yes/no, pay, X, modes, mulligan, attackers, blocks, manual / fix) and its answer; stops and
   "pass until end of turn"; pacing, pause and step; reconnect with the resume token; 4410 ends it;
 - the endpoints: signed out, someone else's deck, not Commander, no commander, link off, the cap, the tabletop failing
-  (502, the server stays up), the feature off; a deck the engine cannot play (422, every card listed, no table); the
+  (502, the server stays up), the feature off; a deck the check would refuse still starts (no check is run); the
   deck menu's check; fewer approved opponents (fewer AI seats, said) and none (refused); the pool count;
 
 `node scripts/playtest-deck-check-test.js` (in `npm test`): the list hash; a card with no semantics and an unknown card

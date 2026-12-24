@@ -1,0 +1,1601 @@
+{
+ "part": "T46: words:condition static shapes (read/branch.js T46: counters on itself, most common colour, graveyards and libraries of any player, that / defending player controls a clause; filter.js controlClause: nonbasic, counters of a named kind), 12 Dec",
+ "rows": [
+  {
+   "card": "Zanam Djinn",
+   "variation": "'-2/-2 as long as blue is the most common color among all permanents or is tied for most common' (T46 common_colour): alone on the table, blue is the most common (lands are colourless)",
+   "decks": {
+    "me": [
+     "Zanam Djinn"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Zanam Djinn"
+   ],
+   "do": [],
+   "expect": {
+    "pt": {
+     "me:Zanam Djinn": "3/4"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Ruham Djinn",
+   "variation": "'-2/-2 as long as white is the most common color among all permanents or is tied for most common' (T46 common_colour): alone on the table, white is the most common (lands are colourless)",
+   "decks": {
+    "me": [
+     "Ruham Djinn"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Ruham Djinn"
+   ],
+   "do": [],
+   "expect": {
+    "pt": {
+     "me:Ruham Djinn": "3/3"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Sulam Djinn",
+   "variation": "'-2/-2 as long as green is the most common color among all permanents or is tied for most common' (T46 common_colour): alone on the table, green is the most common (lands are colourless)",
+   "decks": {
+    "me": [
+     "Sulam Djinn"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Sulam Djinn"
+   ],
+   "do": [],
+   "expect": {
+    "pt": {
+     "me:Sulam Djinn": "4/4"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Goham Djinn",
+   "variation": "'-2/-2 as long as black is the most common color among all permanents or is tied for most common' (T46 common_colour): alone on the table, black is the most common (lands are colourless)",
+   "decks": {
+    "me": [
+     "Goham Djinn"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Goham Djinn"
+   ],
+   "do": [],
+   "expect": {
+    "pt": {
+     "me:Goham Djinn": "3/3"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Halam Djinn",
+   "variation": "'-2/-2 as long as red is the most common color among all permanents or is tied for most common' (T46 common_colour): alone on the table, red is the most common (lands are colourless)",
+   "decks": {
+    "me": [
+     "Halam Djinn"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Halam Djinn"
+   ],
+   "do": [],
+   "expect": {
+    "pt": {
+     "me:Halam Djinn": "4/3"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Zanam Djinn",
+   "variation": "the same: WHO: every player's permanents are counted; op's two red Hill Giants make red the most common, so blue is not",
+   "decks": {
+    "me": [
+     "Zanam Djinn"
+    ],
+    "op": [
+     "Hill Giant x2"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Zanam Djinn",
+    "op:Hill Giant",
+    "op:Hill Giant"
+   ],
+   "do": [],
+   "expect": {
+    "pt": {
+     "me:Zanam Djinn": "5/6"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Ruham Djinn",
+   "variation": "the same: WHO: every player's permanents are counted; op's two red Hill Giants make red the most common, so white is not",
+   "decks": {
+    "me": [
+     "Ruham Djinn"
+    ],
+    "op": [
+     "Hill Giant x2"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Ruham Djinn",
+    "op:Hill Giant",
+    "op:Hill Giant"
+   ],
+   "do": [],
+   "expect": {
+    "pt": {
+     "me:Ruham Djinn": "5/5"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Halam Djinn",
+   "variation": "the same, tied for most common counts: op2's one green Llanowar Elves ties red 1-1, still red (-2/-2)",
+   "decks": {
+    "me": [
+     "Halam Djinn"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Llanowar Elves"
+    ]
+   },
+   "put": [
+    "me:Halam Djinn",
+    "op2:Llanowar Elves"
+   ],
+   "do": [],
+   "expect": {
+    "pt": {
+     "me:Halam Djinn": "4/3"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Heroic Defiance",
+   "variation": "'+3/+3 unless it shares a color with the most common color or a color tied for most common' (T46, host): red Hill Giant ties red 1 / white 1 (the Aura itself): it shares red, no bonus",
+   "decks": {
+    "me": [
+     "Heroic Defiance",
+     "Hill Giant"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Hill Giant",
+    [
+     "me:Heroic Defiance",
+     "battlefield",
+     "me:Hill Giant"
+    ]
+   ],
+   "do": [],
+   "expect": {
+    "pt": {
+     "me:Hill Giant": "3/3"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Heroic Defiance",
+   "variation": "the same: WHO: op2's two green Llanowar Elves make green the most common: the red Giant shares none, +3/+3",
+   "decks": {
+    "me": [
+     "Heroic Defiance",
+     "Hill Giant"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Llanowar Elves x2"
+    ]
+   },
+   "put": [
+    "me:Hill Giant",
+    [
+     "me:Heroic Defiance",
+     "battlefield",
+     "me:Hill Giant"
+    ],
+    "op2:Llanowar Elves",
+    "op2:Llanowar Elves"
+   ],
+   "do": [],
+   "expect": {
+    "pt": {
+     "me:Hill Giant": "6/6"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Roc Hatchling",
+   "variation": "'As long as this creature has no shell counters on it, it gets +3/+2 and has flying' (T46 counters self =0): enters with four shell counters, 0/1, no flying",
+   "decks": {
+    "me": [
+     "Roc Hatchling"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Roc Hatchling"
+   ],
+   "do": [],
+   "expect": {
+    "pt": {
+     "me:Roc Hatchling": "0/1"
+    },
+    "noKws": {
+     "me:Roc Hatchling": [
+      "flying"
+     ]
+    },
+    "ctrs": {
+     "me:Roc Hatchling": {
+      "shell": 4
+     }
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Roc Hatchling",
+   "variation": "the same with its last shell counter gone: 3/3 flying",
+   "decks": {
+    "me": [
+     "Roc Hatchling"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Roc Hatchling"
+   ],
+   "do": [
+    {
+     "ctrsNow": {
+      "me:Roc Hatchling": {
+       "shell": 0
+      }
+     }
+    },
+    {
+     "kwsNow": {
+      "me:Roc Hatchling": [
+       "flying"
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "pt": {
+     "me:Roc Hatchling": "3/3"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Evolved Spinoderm",
+   "variation": "'trample as long as it has two or fewer oil counters on it. Otherwise, it has hexproof' (T46 counters <=2; a static's 'it' is itself): four oil counters: hexproof, no trample",
+   "decks": {
+    "me": [
+     "Evolved Spinoderm"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Evolved Spinoderm"
+   ],
+   "do": [
+    {
+     "kwsNow": {
+      "me:Evolved Spinoderm": [
+       "hexproof"
+      ]
+     }
+    },
+    {
+     "noKwsNow": {
+      "me:Evolved Spinoderm": [
+       "trample"
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "skips": 0
+   }
+  },
+  {
+   "card": "Evolved Spinoderm",
+   "variation": "the same at two oil counters: trample, no hexproof",
+   "decks": {
+    "me": [
+     "Evolved Spinoderm"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Evolved Spinoderm"
+   ],
+   "do": [
+    {
+     "ctrsNow": {
+      "me:Evolved Spinoderm": {
+       "oil": 2
+      }
+     }
+    },
+    {
+     "kwsNow": {
+      "me:Evolved Spinoderm": [
+       "trample"
+      ]
+     }
+    },
+    {
+     "noKwsNow": {
+      "me:Evolved Spinoderm": [
+       "hexproof"
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "skips": 0
+   }
+  },
+  {
+   "card": "Oil-Gorger Troll",
+   "variation": "'you gain 3 life. Then if you control a permanent with an oil counter on it, draw a card' (T46 controlClause: a counter of the named kind): Evolved Spinoderm's oil counters: 43 life and a card",
+   "decks": {
+    "me": [
+     "Oil-Gorger Troll",
+     "Evolved Spinoderm"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Evolved Spinoderm"
+   ],
+   "do": [
+    {
+     "cast": "me:Oil-Gorger Troll"
+    }
+   ],
+   "expect": {
+    "life": {
+     "me": 43
+    },
+    "hand": {
+     "me": 1
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Oil-Gorger Troll",
+   "variation": "the same: WHO: the oil permanent is op's: life, no card",
+   "decks": {
+    "me": [
+     "Oil-Gorger Troll"
+    ],
+    "op": [
+     "Evolved Spinoderm"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "op:Evolved Spinoderm"
+   ],
+   "do": [
+    {
+     "cast": "me:Oil-Gorger Troll"
+    }
+   ],
+   "expect": {
+    "life": {
+     "me": 43
+    },
+    "hand": {
+     "me": 0
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Champion's Drake",
+   "variation": "'+3/+3 as long as you control a creature with three or more level counters on it' (T46 controlClause): Hill Giant with three level counters: 4/4",
+   "decks": {
+    "me": [
+     "Champion's Drake",
+     "Hill Giant"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Champion's Drake",
+    "me:Hill Giant"
+   ],
+   "do": [
+    {
+     "ctrsNow": {
+      "me:Hill Giant": {
+       "level": 3
+      }
+     }
+    }
+   ],
+   "expect": {
+    "pt": {
+     "me:Champion's Drake": "4/4"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Champion's Drake",
+   "variation": "the same with two level counters: 1/1",
+   "decks": {
+    "me": [
+     "Champion's Drake",
+     "Hill Giant"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Champion's Drake",
+    "me:Hill Giant"
+   ],
+   "do": [
+    {
+     "ctrsNow": {
+      "me:Hill Giant": {
+       "level": 2
+      }
+     }
+    }
+   ],
+   "expect": {
+    "pt": {
+     "me:Champion's Drake": "1/1"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Champion's Drake",
+   "variation": "the same: WHO: op's creature with three level counters gives nothing",
+   "decks": {
+    "me": [
+     "Champion's Drake"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Champion's Drake",
+    "op:Hill Giant"
+   ],
+   "do": [
+    {
+     "ctrsNow": {
+      "op:Hill Giant": {
+       "level": 3
+      }
+     }
+    }
+   ],
+   "expect": {
+    "pt": {
+     "me:Champion's Drake": "1/1"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Skyshroud Elite",
+   "variation": "'+1/+2 as long as an opponent controls a nonbasic land' (T46 controlClause nonbasic): WHO: op's Command Tower: 2/3",
+   "decks": {
+    "me": [
+     "Skyshroud Elite"
+    ],
+    "op": [
+     "Command Tower"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Skyshroud Elite",
+    "op:Command Tower",
+    "op:Forest"
+   ],
+   "do": [],
+   "expect": {
+    "pt": {
+     "me:Skyshroud Elite": "2/3"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Skyshroud Elite",
+   "variation": "the same: only basic lands at the opponents, a nonbasic land of my own: 1/1",
+   "decks": {
+    "me": [
+     "Skyshroud Elite",
+     "Command Tower"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Skyshroud Elite",
+    "me:Command Tower",
+    "op:Forest",
+    "op2:Island"
+   ],
+   "do": [],
+   "expect": {
+    "pt": {
+     "me:Skyshroud Elite": "1/1"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Vengeful Firebrand",
+   "variation": "'haste as long as a Warrior card is in your graveyard' (T46 gy_count): Bloodsoaked Champion in my graveyard: haste",
+   "decks": {
+    "me": [
+     "Vengeful Firebrand",
+     "Bloodsoaked Champion"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Vengeful Firebrand",
+    [
+     "me:Bloodsoaked Champion",
+     "graveyard"
+    ]
+   ],
+   "do": [
+    {
+     "kwsNow": {
+      "me:Vengeful Firebrand": [
+       "haste"
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "skips": 0
+   }
+  },
+  {
+   "card": "Vengeful Firebrand",
+   "variation": "the same: WHO: the Warrior card is in op's graveyard: no haste",
+   "decks": {
+    "me": [
+     "Vengeful Firebrand"
+    ],
+    "op": [
+     "Bloodsoaked Champion"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Vengeful Firebrand",
+    [
+     "op:Bloodsoaked Champion",
+     "graveyard"
+    ]
+   ],
+   "do": [
+    {
+     "noKwsNow": {
+      "me:Vengeful Firebrand": [
+       "haste"
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "skips": 0
+   }
+  },
+  {
+   "card": "Windwright Mage",
+   "variation": "'flying as long as an artifact card is in your graveyard' (T46 gy_count): Sol Ring in my graveyard: flying",
+   "decks": {
+    "me": [
+     "Windwright Mage",
+     "Sol Ring"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Windwright Mage",
+    [
+     "me:Sol Ring",
+     "graveyard"
+    ]
+   ],
+   "do": [
+    {
+     "kwsNow": {
+      "me:Windwright Mage": [
+       "flying"
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "skips": 0
+   }
+  },
+  {
+   "card": "Windwright Mage",
+   "variation": "the same: WHO: Sol Ring in op2's graveyard: no flying",
+   "decks": {
+    "me": [
+     "Windwright Mage"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Sol Ring"
+    ]
+   },
+   "put": [
+    "me:Windwright Mage",
+    [
+     "op2:Sol Ring",
+     "graveyard"
+    ]
+   ],
+   "do": [
+    {
+     "noKwsNow": {
+      "me:Windwright Mage": [
+       "flying"
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "skips": 0
+   }
+  },
+  {
+   "card": "Swimmer in Nightmares",
+   "variation": "'+3/+0 as long as there are ten or more cards in a single graveyard' (T46 zone_any): WHO: op2 has ten: 4/4",
+   "decks": {
+    "me": [
+     "Swimmer in Nightmares"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Swimmer in Nightmares"
+   ],
+   "do": [
+    {
+     "mill": {
+      "op2": 10
+     }
+    }
+   ],
+   "expect": {
+    "pt": {
+     "me:Swimmer in Nightmares": "4/4"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Swimmer in Nightmares",
+   "variation": "the same: nine in one graveyard and nine in another (eighteen, none single with ten): 1/4",
+   "decks": {
+    "me": [
+     "Swimmer in Nightmares"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Swimmer in Nightmares"
+   ],
+   "do": [
+    {
+     "mill": {
+      "op": 9,
+      "me": 9
+     }
+    }
+   ],
+   "expect": {
+    "pt": {
+     "me:Swimmer in Nightmares": "1/4"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Isleback Spawn",
+   "variation": "'+4/+8 as long as a library has twenty or fewer cards in it' (T46 zone_any library): WHO: op's library brought to twenty: 8/16",
+   "decks": {
+    "me": [
+     "Isleback Spawn"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Isleback Spawn"
+   ],
+   "do": [
+    {
+     "mill": {
+      "op": 200
+     }
+    },
+    {
+     "top": {}
+    }
+   ],
+   "expect": {
+    "pt": {
+     "me:Isleback Spawn": "8/16"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Isleback Spawn",
+   "variation": "the same with every library above twenty: 4/8",
+   "decks": {
+    "me": [
+     "Isleback Spawn"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Isleback Spawn"
+   ],
+   "do": [],
+   "expect": {
+    "pt": {
+     "me:Isleback Spawn": "4/8"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "So Tiny",
+   "variation": "'-2/-0. It gets -6/-0 instead as long as its controller has seven or more cards in their graveyard' (T46 zone_any host): on op's Hill Giant, op has seven: -3/3",
+   "decks": {
+    "me": [
+     "So Tiny"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "op:Hill Giant",
+    [
+     "me:So Tiny",
+     "battlefield",
+     "op:Hill Giant"
+    ]
+   ],
+   "do": [
+    {
+     "mill": {
+      "op": 7
+     }
+    }
+   ],
+   "expect": {
+    "pt": {
+     "op:Hill Giant": "-3/3"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "So Tiny",
+   "variation": "the same: WHO: 'its controller' is the enchanted creature's controller (op), not the Aura's: my seven cards leave it at -2/-0 (1/3)",
+   "decks": {
+    "me": [
+     "So Tiny"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "op:Hill Giant",
+    [
+     "me:So Tiny",
+     "battlefield",
+     "op:Hill Giant"
+    ]
+   ],
+   "do": [
+    {
+     "mill": {
+      "me": 7
+     }
+    }
+   ],
+   "expect": {
+    "pt": {
+     "op:Hill Giant": "1/3"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Fear of the Dark",
+   "variation": "'Whenever this creature attacks, if defending player controls no Glimmer creatures, it gains menace and deathtouch until end of turn' (T46 that_pl clause): attacks op (no Glimmer): menace and deathtouch",
+   "decks": {
+    "me": [
+     "Fear of the Dark"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Fear of the Dark"
+   ],
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Fear of the Dark",
+       "op"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "kws": {
+     "me:Fear of the Dark": [
+      "menace",
+      "deathtouch"
+     ]
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Fear of the Dark",
+   "variation": "the same: WHO: attacks op2, who controls Enduring Innocence (a Glimmer): neither",
+   "decks": {
+    "me": [
+     "Fear of the Dark"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Enduring Innocence"
+    ]
+   },
+   "put": [
+    "me:Fear of the Dark",
+    "op2:Enduring Innocence"
+   ],
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Fear of the Dark",
+       "op2"
+      ]
+     ]
+    }
+   ],
+   "expect": {
+    "noKws": {
+     "me:Fear of the Dark": [
+      "menace",
+      "deathtouch"
+     ]
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Cloud, Planet's Champion",
+   "variation": "'During your turn, as long as Cloud is equipped, it has double strike and indestructible' (T46 both: your turn + self equipped): my turn, Bonesplitter on it: both",
+   "decks": {
+    "me": [
+     "Cloud, Planet's Champion",
+     "Bonesplitter"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Cloud, Planet's Champion",
+    [
+     "me:Bonesplitter",
+     "battlefield",
+     "me:Cloud, Planet's Champion"
+    ]
+   ],
+   "do": [
+    {
+     "active": "me"
+    },
+    {
+     "kwsNow": {
+      "me:Cloud, Planet's Champion": [
+       "double strike",
+       "indestructible"
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "skips": 0
+   }
+  },
+  {
+   "card": "Cloud, Planet's Champion",
+   "variation": "the same on op's turn: neither",
+   "decks": {
+    "me": [
+     "Cloud, Planet's Champion",
+     "Bonesplitter"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Cloud, Planet's Champion",
+    [
+     "me:Bonesplitter",
+     "battlefield",
+     "me:Cloud, Planet's Champion"
+    ]
+   ],
+   "do": [
+    {
+     "active": "op"
+    },
+    {
+     "noKwsNow": {
+      "me:Cloud, Planet's Champion": [
+       "double strike",
+       "indestructible"
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "skips": 0
+   }
+  },
+  {
+   "card": "Cloud, Planet's Champion",
+   "variation": "the same on my turn, unequipped: neither",
+   "decks": {
+    "me": [
+     "Cloud, Planet's Champion"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Cloud, Planet's Champion"
+   ],
+   "do": [
+    {
+     "active": "me"
+    },
+    {
+     "noKwsNow": {
+      "me:Cloud, Planet's Champion": [
+       "double strike",
+       "indestructible"
+      ]
+     }
+    }
+   ],
+   "expect": {
+    "skips": 0
+   }
+  },
+  {
+   "card": "Skitter Eel",
+   "variation": "'Adapt 2' (the condition 'this creature has no +1/+1 counters on it', T46 counters self): two counters, a second activation adds none",
+   "decks": {
+    "me": [
+     "Skitter Eel"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Skitter Eel"
+   ],
+   "do": [
+    {
+     "activate": "me:Skitter Eel",
+     "pool": [
+      "U",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "activate": "me:Skitter Eel",
+     "pool": [
+      "U",
+      "C",
+      "C"
+     ]
+    }
+   ],
+   "expect": {
+    "ctr": {
+     "me:Skitter Eel": 2
+    },
+    "pt": {
+     "me:Skitter Eel": "5/5"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Mind Carver",
+   "variation": "'Equipped creature gets +1/+0. It gets +3/+1 instead as long as an opponent has eight or more cards in their graveyard' (T46 read/pump.js replacedBy: instead, not added): WHO: op2 has eight: Hill Giant 6/4",
+   "decks": {
+    "me": [
+     "Mind Carver",
+     "Hill Giant"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Hill Giant",
+    [
+     "me:Mind Carver",
+     "battlefield",
+     "me:Hill Giant"
+    ]
+   ],
+   "do": [
+    {
+     "mill": {
+      "op2": 8
+     }
+    }
+   ],
+   "expect": {
+    "pt": {
+     "me:Hill Giant": "6/4"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Mind Carver",
+   "variation": "the same: eight cards in MY graveyard is no opponent's: +1/+0 (4/3)",
+   "decks": {
+    "me": [
+     "Mind Carver",
+     "Hill Giant"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Hill Giant",
+    [
+     "me:Mind Carver",
+     "battlefield",
+     "me:Hill Giant"
+    ]
+   ],
+   "do": [
+    {
+     "mill": {
+      "me": 8
+     }
+    }
+   ],
+   "expect": {
+    "pt": {
+     "me:Hill Giant": "4/3"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Spectral Force",
+   "variation": "'Whenever this creature attacks, if defending player controls no black permanents, it doesn't untap during your next untap step' (T46 that_pl clause): attacks op (no black permanent): still tapped after my next untap",
+   "decks": {
+    "me": [
+     "Spectral Force"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Spectral Force"
+   ],
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Spectral Force",
+       "op"
+      ]
+     ]
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "turn": "op2"
+    },
+    {
+     "turn": "me"
+    }
+   ],
+   "expect": {
+    "tapped": {
+     "me:Spectral Force": true
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Spectral Force",
+   "variation": "the same: WHO: attacks op2, who controls Vampire Nighthawk (black): untaps as usual",
+   "decks": {
+    "me": [
+     "Spectral Force"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Vampire Nighthawk"
+    ]
+   },
+   "put": [
+    "me:Spectral Force",
+    "op2:Vampire Nighthawk"
+   ],
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Spectral Force",
+       "op2"
+      ]
+     ]
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "turn": "op2"
+    },
+    {
+     "turn": "me"
+    }
+   ],
+   "expect": {
+    "tapped": {
+     "me:Spectral Force": false
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Spectral Bears",
+   "variation": "'if defending player controls no black nontoken permanents' (T46 that_pl clause): attacks op2, who controls no black permanent: still tapped after my next untap",
+   "decks": {
+    "me": [
+     "Spectral Bears"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Spectral Bears"
+   ],
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Spectral Bears",
+       "op2"
+      ]
+     ]
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "turn": "op2"
+    },
+    {
+     "turn": "me"
+    }
+   ],
+   "expect": {
+    "tapped": {
+     "me:Spectral Bears": true
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Spectral Bears",
+   "variation": "the same: WHO: attacks op, who controls Vampire Nighthawk (black, nontoken): untaps",
+   "decks": {
+    "me": [
+     "Spectral Bears"
+    ],
+    "op": [
+     "Vampire Nighthawk"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Spectral Bears",
+    "op:Vampire Nighthawk"
+   ],
+   "do": [
+    {
+     "turn": "me",
+     "attack": [
+      [
+       "me:Spectral Bears",
+       "op"
+      ]
+     ]
+    },
+    {
+     "turn": "op"
+    },
+    {
+     "turn": "op2"
+    },
+    {
+     "turn": "me"
+    }
+   ],
+   "expect": {
+    "tapped": {
+     "me:Spectral Bears": false
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Starport Security",
+   "variation": "'This ability costs {2} less to activate if you control a creature with a +1/+1 counter on it' (T46 controlClause: a counter of the named kind): Hill Giant with a +1/+1 counter: {1}{W} pays it, op's Hill Giant tapped",
+   "decks": {
+    "me": [
+     "Starport Security",
+     "Hill Giant"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Starport Security",
+    "me:Hill Giant",
+    "op:Hill Giant"
+   ],
+   "do": [
+    {
+     "ctrsNow": {
+      "me:Hill Giant": {
+       "+1/+1": 1
+      }
+     }
+    },
+    {
+     "tryActivate": "me:Starport Security",
+     "pool": [
+      "W",
+      "C"
+     ],
+     "aim": "op:Hill Giant",
+     "can": true
+    }
+   ],
+   "expect": {
+    "tapped": {
+     "op:Hill Giant": true
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Starport Security",
+   "variation": "the same: WHO: the creature with the +1/+1 counter is op's: {1}{W} does not pay it",
+   "decks": {
+    "me": [
+     "Starport Security",
+     "Hill Giant"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Starport Security",
+    "me:Hill Giant",
+    "op:Hill Giant"
+   ],
+   "do": [
+    {
+     "ctrsNow": {
+      "op:Hill Giant": {
+       "+1/+1": 1
+      }
+     }
+    },
+    {
+     "tryActivate": "me:Starport Security",
+     "pool": [
+      "W",
+      "C"
+     ],
+     "aim": "op:Hill Giant",
+     "can": false
+    }
+   ],
+   "expect": {
+    "tapped": {
+     "op:Hill Giant": false
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Sarcophagus, Ship of the Dead",
+   "variation": "'Whenever a creature dies, if Sarcophagus isn't a creature, put a charge counter on it' (T46 self_alias: the card's own name read as 'this creature'): unstationed (not a creature), op's Hill Giant dies: one charge counter (its only gap is station's own audit note, not the condition)",
+   "decks": {
+    "me": [
+     "Sarcophagus, Ship of the Dead",
+     "Murder"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": [
+     "Hill Giant"
+    ]
+   },
+   "put": [
+    "me:Sarcophagus, Ship of the Dead",
+    "op:Hill Giant"
+   ],
+   "do": [
+    {
+     "cast": "me:Murder",
+     "aim": "op:Hill Giant"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "op:Hill Giant": "graveyard"
+    },
+    "ctrs": {
+     "me:Sarcophagus, Ship of the Dead": {
+      "charge": 1
+     }
+    }
+   }
+  }
+ ]
+}

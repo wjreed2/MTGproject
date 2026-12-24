@@ -1,0 +1,360 @@
+{
+ "part": "keyword:label word",
+ "ops": [],
+ "cards": "./fixtures/parts/label_word-cards.json",
+ "rows": [
+  {
+   "card": "Dalek Drone",
+   "variation": "trigger line (enters); WHO: that player (the creature's controller) loses 3, nobody else",
+   "text": "Exterminate! — When this creature enters, destroy target creature an opponent controls. That player loses 3 life.",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Llanowar Elves"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "put": "me:Dalek Drone",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "op2:Llanowar Elves": "battlefield"
+     }
+    },
+    {
+     "count": {
+      "op:life": "-3",
+      "op2:life": "0",
+      "me:life": "0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Displacer Kitten",
+   "variation": "trigger line (cast a noncreature spell): the permanent blinks and comes back as a new object",
+   "text": "Avoidance — Whenever you cast a noncreature spell, exile up to one target nonland permanent you control, then return that card to the battlefield under its owner's control.",
+   "steps": [
+    {
+     "put": "me:Displacer Kitten"
+    },
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Doom Blade",
+     "aims": [
+      "op:Hill Giant",
+      "me:Memnite"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "graveyard",
+      "me:Memnite": "battlefield"
+     }
+    },
+    {
+     "expect": {
+      "Memnite came back as a new object (summoning sick)": "fresh"
+     },
+     "card": "me:Memnite"
+    }
+   ]
+  },
+  {
+   "card": "Jumbo Cactuar",
+   "variation": "trigger line (attacks): +9999/+0 until end of turn",
+   "text": "10,000 Needles — Whenever this creature attacks, it gets +9999/+0 until end of turn.",
+   "steps": [
+    {
+     "put": "me:Jumbo Cactuar"
+    },
+    {
+     "attack": "me:Jumbo Cactuar"
+    },
+    {
+     "fire": "me:Jumbo Cactuar"
+    },
+    {
+     "expect": {
+      "Jumbo Cactuar is 10000/7": "pt"
+     },
+     "pt": {
+      "me:Jumbo Cactuar": "10000/7"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Commissar Severina Raine",
+   "variation": "trigger line (attacks); WHO: each opponent loses X (other attackers), not you",
+   "text": "Leading from the Front — Whenever Commissar Severina Raine attacks, each opponent loses X life, where X is the number of other attacking creatures.",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Commissar Severina Raine"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:life",
+      "op2:life"
+     ]
+    },
+    {
+     "attack": [
+      "me:Commissar Severina Raine",
+      "me:Hill Giant",
+      "me:Memnite"
+     ]
+    },
+    {
+     "fire": "me:Commissar Severina Raine"
+    },
+    {
+     "count": {
+      "op:life": "-2",
+      "op2:life": "-2",
+      "me:life": "0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Cryptothrall",
+   "variation": "static grant line: other artifact creatures you control have hexproof (not itself, not a non-artifact, not an opponent's)",
+   "text": "Protector — Other artifact creatures you control have hexproof.",
+   "steps": [
+    {
+     "put": "me:Cryptothrall"
+    },
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "put": "op:Ornithopter"
+    },
+    {
+     "expect": {
+      "Memnite has hexproof; Cryptothrall, Llanowar Elves, the opponent's Ornithopter do not": "kw"
+     },
+     "kw": {
+      "me:Memnite": [
+       "hexproof"
+      ]
+     },
+     "nokw": {
+      "me:Cryptothrall": [
+       "hexproof"
+      ],
+      "me:Llanowar Elves": [
+       "hexproof"
+      ],
+      "op:Ornithopter": [
+       "hexproof"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "card": "Daily Bugle Building",
+   "variation": "activated line: {1}, {T}: target legendary creature gains menace",
+   "text": "Smear Campaign — {1}, {T}: Target legendary creature gains menace until end of turn. Activate only as a sorcery.",
+   "steps": [
+    {
+     "put": "me:Daily Bugle Building"
+    },
+    {
+     "put": "me:Krenko, Mob Boss"
+    },
+    {
+     "activate": "me:Daily Bugle Building",
+     "aim": "me:Krenko, Mob Boss"
+    },
+    {
+     "expect": {
+      "Krenko has menace": "kw"
+     },
+     "kw": {
+      "me:Krenko, Mob Boss": [
+       "menace"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "card": "Commissar Severina Raine",
+   "variation": "activated line: {2}, sacrifice another creature: gain 2 life, draw a card",
+   "text": "Summary Execution — {2}, Sacrifice another creature: You gain 2 life and draw a card.",
+   "steps": [
+    {
+     "put": "me:Commissar Severina Raine"
+    },
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "mark": [
+      "me:life",
+      "me:hand"
+     ]
+    },
+    {
+     "activate": "me:Commissar Severina Raine"
+    },
+    {
+     "where": {
+      "me:Memnite": "graveyard",
+      "me:Commissar Severina Raine": "battlefield"
+     }
+    },
+    {
+     "count": {
+      "me:life": "2",
+      "me:hand": "1"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Vexilus Praetor",
+   "variation": "static grant line: commanders you control have protection from everything (not another legendary creature, not an opponent's commander)",
+   "text": "Aegis of the Emperor — Commanders you control have protection from everything.",
+   "steps": [
+    {
+     "run": "commander",
+     "card": "me:Krenko, Mob Boss"
+    },
+    {
+     "run": "toBf",
+     "card": "me:Krenko, Mob Boss"
+    },
+    {
+     "put": "me:Vexilus Praetor"
+    },
+    {
+     "put": "me:Kokusho, the Evening Star"
+    },
+    {
+     "expect": {
+      "Krenko (my commander) is protected from an opponent's Lightning Bolt; Kokusho is not": "prot"
+     },
+     "prot": {
+      "me:Krenko, Mob Boss": true,
+      "me:Kokusho, the Evening Star": false
+     },
+     "src": "op:Lightning Bolt"
+    }
+   ]
+  },
+  {
+   "card": "Rikku, Resourceful Guardian",
+   "variation": "activated line with two targets; WHO: the counter moves from the opponent's creature to mine",
+   "text": "Steal — {1}, {T}: Move a counter from target creature an opponent controls onto target creature you control. Activate only as a sorcery.",
+   "steps": [
+    {
+     "put": "me:Rikku, Resourceful Guardian"
+    },
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "put": "op:Hill Giant",
+     "counters": {
+      "+1/+1": 1
+     }
+    },
+    {
+     "activate": "me:Rikku, Resourceful Guardian",
+     "aims": [
+      "op:Hill Giant",
+      "me:Memnite"
+     ]
+    },
+    {
+     "counters": {
+      "me:Memnite": {
+       "+1/+1": 1
+      },
+      "op:Hill Giant": {
+       "+1/+1": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "card": "Skorpekh Lord",
+   "variation": "static pump + grant line: other artifact creatures you control get +1/+0 and menace (not itself again, not a non-artifact, not an opponent's)",
+   "text": "Command Protocols — Other artifact creatures you control get +1/+0 and have menace.",
+   "steps": [
+    {
+     "put": "me:Skorpekh Lord"
+    },
+    {
+     "put": "me:Memnite"
+    },
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Ornithopter"
+    },
+    {
+     "expect": {
+      "Memnite 2/1, Hill Giant 3/3, Ornithopter 0/2": "pt"
+     },
+     "pt": {
+      "me:Memnite": "2/1",
+      "me:Hill Giant": "3/3",
+      "op:Ornithopter": "0/2"
+     }
+    },
+    {
+     "expect": {
+      "Memnite has menace; Hill Giant and the opponent's Ornithopter do not": "kw"
+     },
+     "kw": {
+      "me:Memnite": [
+       "menace"
+      ]
+     },
+     "nokw": {
+      "me:Hill Giant": [
+       "menace"
+      ],
+      "op:Ornithopter": [
+       "menace"
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -63,6 +63,9 @@ services:
       ALLOWED_ORIGIN: ${ALLOWED_ORIGIN}
       CHANGELOG_INGEST_SECRET: ${CHANGELOG_INGEST_SECRET}
       SEMANTICS_INGEST_SECRET: ${SEMANTICS_INGEST_SECRET}
+      # Playtest vs AI (docs/30-playtest-vs-ai.md): off unless both are set
+      TABLETOP_URL: ${TABLETOP_URL:-}
+      PLAYTEST_SECRET: ${PLAYTEST_SECRET:-}
       # Background jobs: off until cutover so a trial copy never writes price days
       PRICE_CRON_ENABLED: ${PRICE_CRON_ENABLED:-0}
       FP_CRON_ENABLED: ${FP_CRON_ENABLED:-0}

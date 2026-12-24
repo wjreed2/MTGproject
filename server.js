@@ -4621,7 +4621,7 @@ app.get('/api/decks/link/:token/decklist', decklistLimiter, async (req, res) => 
       : (deck.cards || []);
     res.set('Cache-Control', 'no-store');
     res.set('X-Deck-Name', encodeURIComponent(String(deck.name || 'Untitled').slice(0, 120)));
-    res.type('text/plain; charset=utf-8').send(buildDecklistText(deck, cards));
+    res.type('text/plain; charset=utf-8').send(buildDecklistText(deck, cards, { ids: req.query.ids === '1' }));
   } catch (e) {
     console.error(e);
     res.status(500).type('text').send('Could not build the decklist');
@@ -13702,7 +13702,7 @@ async function start() {
       startPriceCronOnce();
       startFingerprintCronOnce();
       await loadFingerprintIndex();
-      // the house opponents' whole deck checks, once per engine revision (cached in the DB), before anyone asks for a table
+      // the house opponents read once (the static pass only, no games), before anyone asks for a table
       if (process.env.TABLETOP_URL && process.env.PLAYTEST_SECRET) {
         const t0 = Date.now();
         require('./lib/playtest/decks').housePoolSnapshots(db())

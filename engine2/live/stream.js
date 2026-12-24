@@ -30,7 +30,7 @@ function statusOf(o, g) {
   const out = [];
   if (o.goad && (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield')) out.push('goaded');
   if (o.frozen) out.push(o.exerted ? 'exerted' : "doesn't untap");
-  if (o.neutered) out.push('no abilities');
+  if (o.neutered || o.blank) out.push('no abilities');
   if (o.def.bestowed) out.push('bestowed');                    // bestow: an Aura while attached, a creature again when not
   if (o.def.prototyped) out.push('prototyped');                // prototype: the smaller cost, colour and size
   if (o.chosenColor && COLOUR_WORD[o.chosenColor]) out.push('chosen ' + COLOUR_WORD[o.chosenColor]);     // "as this enters, choose a color" (Utopia Sprawl)
@@ -43,6 +43,7 @@ function statusOf(o, g) {
 function hiddenFace(o, zone) {
   if (o.faceDown && o.faceDown.def) return { real: o.faceDown.def.name, how: o.faceDown.how || 'morph' };
   if (zone === 'exile' && o.foretold) return { real: o.def.name, how: 'foretell' };
+  if (zone === 'exile' && o.exiledFaceDown) return { real: o.def.name, how: 'exiled_face_down' };   // hideaway, "exile … face down"
   return null;
 }
 function countersOf(o) {
@@ -56,6 +57,10 @@ function typeLine(d) {
   const sub = d.subtypes && d.subtypes.length ? ' — ' + d.subtypes.join(' ') : '';
   return [...sup, ...ts].join(' ') + sub;
 }
+// T239: the keywords a creature's card shows the table (what blocking and combat turn on), in this order. A creature's current
+// ones come from the rules (Game#chars: an anthem such as Eldrazi Monument's flying included); its printed ones are the baseline.
+const SHOWN_KW = ['flying', 'reach', 'first strike', 'double strike', 'deathtouch', 'lifelink', 'trample', 'vigilance', 'haste', 'menace', 'defender', 'hexproof', 'shroud', 'indestructible', 'protection', 'ward', 'shadow', 'horsemanship', 'fear', 'intimidate', 'skulk', 'infect', 'wither'];
+const kwList = set => SHOWN_KW.filter(k => set && set.has(k)).join(',');
 const plural = (n, w) => (n === 1 ? 'a ' + w : n + ' ' + w + 's');
 function summarise(names) {
   const m = new Map();
@@ -82,11 +87,16 @@ class Stream {
   entry(g, zone, o) {
     const bf = zone === 'battlefield';
     let pt = '';
-    if (bf && g.isCreature(o)) { const ch = g.chars(o); pt = ch.power + '/' + ch.toughness; }
+    let kw = '', kw0 = '';
     const hf = hiddenFace(o, zone);
+    if (bf && g.isCreature(o)) {
+      const ch = g.chars(o); pt = ch.power + '/' + ch.toughness;
+      // (a face-down creature's real card is hidden: its keywords too)
+      if (!hf) { kw = kwList(ch.keywords); kw0 = kwList(o.def && o.def.keywords ? new Set(o.def.keywords.keys()) : null); }
+    }
     // a curse: the player it enchants ("player:N")
     const ep = bf && o.enchantsPlayer && o.enchantsPlayer.seat != null && !o.enchantsPlayer.eliminated ? 'player:' + o.enchantsPlayer.seat : null;
-    return { seat: g.seat, zone, obj: o, name: hf && hf.how === 'foretell' ? 'foretold card' : o.def.name, token: !!o.isToken, tapped: bf ? !!o.tapped : false, counters: bf ? countersOf(o) : '', pt, damage: bf ? o.damage || 0 : 0, status: bf ? statusOf(o, g) : '',
+    return { seat: g.seat, zone, obj: o, name: hf && hf.how === 'foretell' ? 'foretold card' : hf && hf.how === 'exiled_face_down' ? 'face-down card' : o.def.name, token: !!o.isToken, tapped: bf ? !!o.tapped : false, counters: bf ? countersOf(o) : '', pt, damage: bf ? o.damage || 0 : 0, status: bf ? statusOf(o, g) : '', kw, kw0,
       attachedTo: bf ? (o.attachedTo ? keyOf(o.attachedTo) : o.pacifies && o.pacifies.zone === 'battlefield' ? keyOf(o.pacifies) : ep) : null, fd: hf ? hf.real : null, fdHow: hf ? hf.how : null };
   }
   scan() {
@@ -202,7 +212,7 @@ class Stream {
       if (!p) {
         if (c.zone === 'battlefield' && c.token) ops.push(mark(this.tokenOp(c, k), k));
         else ops.push(mark(this.moveOp(k, null, c), k));
-        if (c.zone === 'battlefield') { prev.set(k, Object.assign({}, c, { counters: '', attachedTo: null, pt: '', damage: 0, status: '' })); this.after(k, prev.get(k), c, ops, taps, deferTaps, mark); }
+        if (c.zone === 'battlefield') { prev.set(k, Object.assign({}, c, { counters: '', attachedTo: null, pt: '', damage: 0, status: '', kw: c.kw0 })); this.after(k, prev.get(k), c, ops, taps, deferTaps, mark); }
         else prev.set(k, c);
         continue;
       }
@@ -217,7 +227,7 @@ class Stream {
           prev.set(k, np); this.after(k, np, c, ops, taps, false, mark);
           continue;
         } else ops.push(mark(this.moveOp(k, p, c, castBy.get(k)), k));
-        if (c.zone === 'battlefield' && p.zone !== 'battlefield') { prev.set(k, Object.assign({}, c, { tapped: c.tapped, counters: '', attachedTo: null, pt: '', damage: 0, status: '' })); this.after(k, prev.get(k), c, ops, taps, deferTaps, mark); continue; }
+        if (c.zone === 'battlefield' && p.zone !== 'battlefield') { prev.set(k, Object.assign({}, c, { tapped: c.tapped, counters: '', attachedTo: null, pt: '', damage: 0, status: '', kw: c.kw0 })); this.after(k, prev.get(k), c, ops, taps, deferTaps, mark); continue; }
         prev.set(k, c);
         continue;
       }
@@ -316,6 +326,16 @@ class Stream {
       ops.push(mark({ type: 'pt', seat: c.seat, card: this.ref(c, k, true), power: pw, toughness: tg, weight: p.pt ? 0.5 : 0, text: `${this.whose(c.seat)[0].toUpperCase() + this.whose(c.seat).slice(1)} ${c.name} is ${c.pt}${p.pt ? ' (was ' + p.pt + ')' : ''}` }, k));
     }
     p.pt = c.pt;
+    // T239: a keyword gained or lost while on the battlefield (a static effect's, an "until end of turn" one, a counter's): said
+    // to the table with the full current list, so a blocker's flying from Eldrazi Monument is seen. Printed ones are the baseline.
+    if ((p.kw || '') !== (c.kw || '') && !c.fd) {
+      const now = c.kw ? c.kw.split(',') : [], was = p.kw ? p.kw.split(',') : [], base = c.kw0 ? c.kw0.split(',') : [];
+      const on = now.filter(x => !was.includes(x)), off = was.filter(x => !now.includes(x));
+      const W = this.whose(c.seat)[0].toUpperCase() + this.whose(c.seat).slice(1);
+      ops.push(mark({ type: 'keywords', seat: c.seat, card: this.ref(c, k, true), keywords: now, granted: now.filter(x => !base.includes(x)), lost: base.filter(x => !now.includes(x)), weight: on.length ? 0.5 : 0.3,
+        text: `${W} ${c.name} ${[on.length ? 'has ' + on.join(', ') : '', off.length ? 'no longer has ' + off.join(', ') : ''].filter(Boolean).join('; ')}` }, k));
+    }
+    p.kw = c.kw;
     if ((p.status || '') !== c.status) {
       const now = c.status ? c.status.split(',') : [], was = p.status ? p.status.split(',') : [];
       const on = now.filter(x => !was.includes(x)), off = was.filter(x => !now.includes(x));
@@ -408,6 +428,10 @@ class Stream {
     if (op.type === 'move' && op.from === 'hand' && op.to === 'battlefield') absorb(/^play /);
     for (let i = B.length - 1; i >= 0; i--) {
       const o = B[i];
+      // a card leaving a hand stays after the draw that may have put it there, and a draw after the cards that left before it
+      // (folded back across one another, a replay of the stream would count that hand wrong)
+      if (op.type === 'move' && op.from === 'hand' && (o.type === 'draw' || o.type === 'hidden') && o.seat === op.seat) break;
+      if ((op.type === 'draw' || op.type === 'hidden') && o.type === 'move' && o.from === 'hand' && o.seat === op.seat) break;
       if (op.type === 'say' && o.type === 'say' && o.seat === op.seat && o.raw === op.raw) { o.count = (o.count || 1) + 1; return; }
       if (op.type === 'counters' && o.type === 'counters' && o.card.key === op.card.key) { o.counters = op.counters; o.text = op.text; return; }
       if (op.type === 'tap' && o.type === 'tap' && o.seat === op.seat && o.tapped === op.tapped) { for (let j = 0; j < op.keys.length; j++) if (!o.keys.includes(op.keys[j])) { o.keys.push(op.keys[j]); o.names.push(op.names[j]); } o.text = op.text.replace(/(taps?|untaps?) .*/, (m0, v) => v + ' ' + (o.keys.length > 6 && !o.tapped ? o.keys.length + ' permanents' : summarise(o.names))); return; }
@@ -415,6 +439,8 @@ class Stream {
       if (op.type === 'move' && o.type === 'move' && !op.echo && !o.echo && o.seat === op.seat && o.from === op.from && o.to === op.to && o.toSeat === op.toSeat && o.card.name && o.card.name === op.card.name && !!o.card.token === !!op.card.token && !!o.tapped === !!op.tapped) {
         o.cards.push(op.card); o.text = o.text.replace(/^((?:[A-Z][^ ]*'s |Your )?)(\d+× )?/, (m0, w) => `${w}${o.cards.length}× `); return;
       }
+      // a life change is not folded back past a hit on that player: the hits are said first, then the life they cost
+      if (op.type === 'life' && o.type === 'combat_damage' && o.to && o.to.kind === 'player' && o.to.seat === op.seat) break;
       if (op.type === 'life' && o.type === 'life' && o.seat === op.seat && !!o.echo === !!op.echo) { o.delta += op.delta; o.life = op.life; o.text = `${this.who(op.seat)}: life ${op.life - o.delta} → ${op.life} (${o.delta >= 0 ? '+' : '−'}${Math.abs(o.delta)})`; return; }
       if (op.type === 'draw' && o.type === 'draw' && o.seat === op.seat) { o.count += op.count; o.text = `${this.who(op.seat)} ${op.seat === this.human ? 'draw' : 'draws'} ${plural(o.count, 'card')}`; return; }
       if ((op.type === 'poison' || op.type === 'cmd_damage') && o.type === op.type && o.seat === op.seat && o.fromSeat === op.fromSeat) { Object.assign(o, op, { weight: o.weight }); return; }
