@@ -3742,6 +3742,8 @@ function makePilot(options) {
         return (pool.length ? pool : mine).sort((a, b) => ((b.tapped ? 1 : 0) - (a.tapped ? 1 : 0)) || (basic(b) - basic(a))).slice(0, n);
       }
       mine.sort((a, b) => ((a.tapped ? 1 : 0) - (b.tapped ? 1 : 0)) || ((a.sick ? 1 : 0) - (b.sick ? 1 : 0)));
+      // (house playtest A15) a target that must be chosen (601.2c) and can only be another player's: theirs, the biggest threat first
+      if (!mine.length && info && !info.upTo && !info.animate && cands.length) return cands.slice().sort((a, b) => threat(g, b) - threat(g, a)).slice(0, n);
       return mine.slice(0, n);
     },
     /** Unstable Glyphbridge, The Eternal Wanderer, Tragic Arrogance (T179: any kind): which permanent of `h`'s survives — your best, an opponent's least. */

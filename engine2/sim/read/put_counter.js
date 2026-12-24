@@ -677,6 +677,15 @@ function read(e, a, def, where, ptext, prev) {
   // permanent with those words: the permanent that became tapped (the event's object), never the source
   if (!rd.anaphor && !rd.evtIt && !String(e.text || '').trim() && e.target && !e.target.n_targets && e.target.object && /^it$/i.test(String(e.target.object.text || '').trim())
     && a && a.kind === 'triggered' && a.trigger && a.trigger.event === 'becomes_tapped' && a.trigger.subject && !a.trigger.subject.or_self && !/\btarget\b/.test(aw) && /^whenever an? [a-z ]+ becomes tapped, put an? [a-z+\/0-9-]+ counter on it\.?$/.test(aw.trim()) && a.effects[0] === e) rd.evtIt = true;
+  // House playtest 23 Dec (A18: Stensia Masquerade, Rakish Heir "Whenever a Vampire you control deals combat damage to a player,
+  // put a +1/+1 counter on it"; Rite of Passage "Whenever a creature you control is dealt damage, …"; Railway Brawler "Whenever
+  // another creature you control enters, put X +1/+1 counters on it, where X is its power"): the general rule the three above
+  // are cases of. A trigger about a kind of permanent (not only its own source), no target in its words, the whole ability one
+  // sentence ending "put … counter(s) on it": "it" is the permanent the trigger is about. Before, a creature of that kind was
+  // picked (a Vampire that stayed home got the counter).
+  if (!rd.anaphor && !rd.evtIt && a && a.kind === 'triggered' && a.trigger && a.trigger.subject && (a.trigger.subject.types || a.trigger.subject.sub || a.trigger.subject.controller) && e.target && e.target.object
+    && !/\btarget\b/.test(aw) && !/^when(?:ever)? this \b/.test(aw.trim()) && Array.isArray(a.effects) && a.effects[0] === e
+    && /^(?:whenever|when) [^.,:]+?, put (?:a|an|one|two|three|four|five|x|\d+) [a-z+\/0-9-]+ counters? on it(?:, where x is [^.]+| for each [^.]+)?\.?$/.test(aw.replace(/\s*\([^)]*\)/g, '').trim())) { try { delete e.target.n_targets; } catch (_) {} rd.evtIt = true; Object.defineProperty(rd, 'evtItA18', { value: true, enumerable: false }); }
   // T310: "Search your library for a basic land card, put it onto the battlefield … Put a +1/+1 counter on it …" (Emergent
   // Sequence): no target, the permanent the search put onto the battlefield (ctx.last), as anaphor 'returned' reads it
   if (!obj && !rd.anaphor && a && Array.isArray(a.effects) && /\bcounters? on it\b/.test(t) && !/\btarget\b/.test(t)

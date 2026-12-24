@@ -7423,7 +7423,8 @@ class Game {
           // mana is used (the AI: pilot.chooseSacrifice, never its commander or the source itself; the person: asked). A creature or
           // "permanent" outlet stays sacOutlets()' (the sacrifice engine).
           if (extra || !require('./read/words_only').sacFodder(rec.a)) continue;
-          const fod = () => this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && F.matches(this, Object.assign({}, sac, { controller: null }), o, obj) && (this.isHuman || (o !== obj && !o.isCommander)));
+          const sacF = Object.assign({}, sac, { controller: null });   // (house playtest A19: `sac` is cleared below; read through it, the list was every permanent and the Goose sacrificed a Treasure)
+          const fod = () => this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && F.matches(this, sacF, o, obj) && (this.isHuman || (o !== obj && !o.isCommander)));
           if (!fod().length) continue;
           const kind = String(sac.text || [].concat(sac.sub || [], sac.types || []).join(' ')).replace(/^an? /i, '');
           // T263: "Add an amount of {B} equal to the sacrificed artifact's mana value" (Priest of Yawgmoth): one option per mana value
@@ -8249,6 +8250,10 @@ class Game {
     const generic = cost.generic + (this.table ? this.table.spellTax(this, obj) : 0) - cut;
     if (this.table) cost.pips.push(...this.table.spellTaxPips(this, obj));   // T57: coloured taxes (the Leeches)
     cost.generic = cost.x ? generic : Math.max(0, generic);
+    // House playtest 23 Dec (A17): a reduction comes off the total cost, optional costs included (601.2f): what the printed
+    // generic mana did not use up is kept for a kicker / buyback / other added mana cost (addCost). Before, Everflowing Chalice
+    // kicked under Ugin's {2} less cost {2}, not {0}.
+    if (!cost.x && generic < 0) Object.defineProperty(cost, 'cutLeft', { value: -generic, writable: true, enumerable: false, configurable: true });
     // T238: a floor on the total cost (Trinisphere), after every increase and reduction (601.2f); Game#_castable sets it again
     // once X and the optional costs are in (cost.floorAdd: what the floor added)
     if (this.table && !cost.x) this.applyFloor(cost, obj, 0);
@@ -8791,7 +8796,7 @@ class Game {
         }
         if (kickedWith.length) { kicks = kickedWith.length; kickCost = all; } else kickedWith = null;
       } else if (km) {
-        const kc = parseCost(km[0]), spare = this.available(obj) - cost.generic - cost.pips.length + Math.min(this.kickedCut(obj), cost.generic + kc.generic);   /* (trip3 Vine Gecko: a kick its cut pays for) */
+        const kc = parseCost(km[0]), spare = this.available(obj) - cost.generic - cost.pips.length + Math.min(this.kickedCut(obj) + (cost.cutLeft || 0), cost.generic + kc.generic);   /* (trip3 Vine Gecko: a kick its cut pays for) */
         // Kicker {X} (Thieving Skydiver): X as large as the best target it reaches — an opponent's artifact.
         /* c5c34c (Emblazoned Golem, read/restriction.js kick_x_distinct): X paid with one pip each of different colours, as many as can be paid */
         if (kc.x && RS.kickXDistinctOf(d)) {
@@ -8818,6 +8823,8 @@ class Game {
     // trip3 (Vine Gecko, read/cost.js 'kicked_first'): the first kicked spell each turn costs less once it is kicked
     if (kicks) { const kc0 = this.kickedCut(obj); if (kc0) cost.generic = Math.max(0, cost.generic - kc0); }
     obj.planKicks = kicks;
+    // (A17) a reduction the printed cost did not use up comes off the generic mana the added costs brought (601.2f)
+    if (cost.cutLeft > 0 && !cost.x && cost.generic > 0) { const use = Math.min(cost.cutLeft, cost.generic); cost.generic -= use; cost.cutLeft -= use; }
     // Harmonize (702.180a-b): up to one untapped creature of ours is chosen now and tapped as the cost is paid; the total
     // cost is reduced by generic mana equal to its power. The AI: pilot.chooseHarmonize; the person: castIntent.
     let harmonizeCut = 0;
@@ -14400,7 +14407,7 @@ const K2_WRONG = {
 /** Mana units in an optional cost's mana part. */
 const optMv = spec => spec.mana.generic + spec.mana.pips.length;
 /** Add / take away a cost's mana (generic and pips) once. */
-function addCost(cost, c) { cost.generic += c.generic; cost.pips.push(...c.pips); }
+function addCost(cost, c) { const use = Math.min(cost.cutLeft || 0, c.generic || 0); if (use) cost.cutLeft -= use; cost.generic += c.generic - use; cost.pips.push(...c.pips); }   // (cutLeft: a cost reduction the printed cost did not use up, Game#spellCost)
 /** The parts other than mana of several optional costs, as one spec (the same kind of part summed): optPartsOk checks them together. */
 function mergeParts(specs) {
   const parts = [];

@@ -399,6 +399,11 @@ function read(e, a, def, where, cl, bw, effs) {
   // player's graveyard"): the subject is "you"; the data's target player is named only in the amount, so it is the amount's
   // (read/gy_whose.js, effects.js handCountKey), not the one who draws (before: that player drew)
   if (/^target_/.test(dataWho || '') && /\byou\s*$/.test(lc(pre).trim()) && !/\btarget (?:player|opponent)\b/.test(lc(pre)) && /\b(?:where x is|equal to|for each)\b[^.]*\btarget (?:player|opponent)'s (?:graveyard|hand|library)\b/.test(lc(at))) w = { who: 'you' };
+  // house playtest 23 Dec (A20, Tataru Taru: "you draw a card and target opponent may draw a card"; Willie Lumpkin: "… and that
+  // player may draw a card"): the data's first draw has its own words, "you draw a card", and its own player, you; it was read
+  // with the sentence's other clause (the opponent drew twice, its controller nothing)
+  const ownYou = dataWho === 'you' && /^you draw (?:a card|\w+ cards)\.?$/.test(lc(own).trim());
+  if (ownYou) w = { who: 'you' };
   if (w === undefined) { rd.unread = 'who draws: ' + (pre + ' ' + words).trim().slice(0, 100); return rd; }
   rd.who = (w && w.who) || (dataWho === 'any' ? 'you' : dataWho);
   for (const k of ['whoDid', 'also', 'count', 'of', 'fewest', 'upToOne', 'other', 'distinct']) if (w && w[k] != null) rd[k] = w[k];
@@ -409,6 +414,7 @@ function read(e, a, def, where, cl, bw, effs) {
   if (rd.who === 'you_and' && cl && cl.half === 'you') { rd.who = 'you'; delete rd.also; }
   else if (rd.who === 'you_and' && cl && cl.half === 'other') { rd.who = rd.also === 'target' ? (dataWho === 'target_opponent' ? 'target_opponent' : 'target_player') : rd.also; delete rd.also; }
   rd.may = !!(w && w.may) || /\bmay\s*$/.test(pre.trim()) || /^(?:you |that player |each player |target player |they )?may draw\b/.test(own);
+  if (ownYou) rd.may = false;
   if (w && w.chooser) rd.chooser = w.chooser;
   // "Target opponent may have you draw a card" (Bane): that opponent is a target, chosen on announce (chooserPick); the data's
   // condition holding those words is this reading's own (condRead)

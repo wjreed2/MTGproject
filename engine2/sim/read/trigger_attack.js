@@ -262,7 +262,7 @@ function readHead(text, def, ev, keyword) {
     if (rest === 'different players' && rd.self && rd.others && rd.others.n === 1) rd.diffPlayers = true;   // c5c34c (Canal Courier)
     else if (rest === 'alone') { if (rd.n !== 1) return { unread: head }; rd.alone = true; }
     else if ((x0 = /^(?:a player|an opponent) who controls (\w+) or more (lands|creatures|artifacts|enchantments)$/.exec(rest)) && num(x0[1])) { rd.at = 'ctrlN'; rd.atN = num(x0[1]); rd.atType = x0[2].slice(0, -1); }   // T228 (Owlbear Cub): what the attacked player controls, as declared
-    else if (rest) { const at = atOf(rest); if (!at) return { unread: head }; rd.at = at; }
+    else if (rest) { const at = atOf(rest); if (!at) return { unread: head }; rd.at = at; if (at === 'yourOpp' && /\bor a planeswalker\b/.test(rest)) rd.pwToo = true; }
     rd.hear = [rd.unblocked ? 'unblocked' : 'attack'];
     if (rd.entersAttacking && !rd.unblocked) rd.hear.push('enters_attacking');
     // (not forwarded: only your own attackers; T180: an opponent's attackers that attack YOU are heard by the defending player,
@@ -449,12 +449,13 @@ function attackersAtOpps(g, rd, evt) {
   if (!rd || rd.at !== 'yourOpp' || rd.n !== 'some' || !evt) return null;
   const ag = evt.controller !== 'opp' ? g : ((evt.opp && evt.opp.game) || null);
   if (!ag) return null;
-  return declared(ag).filter(x => !pwOf(ag, x) && defOf(ag, x) && defOf(ag, x) !== g);
+  return declared(ag).filter(x => (rd.pwToo || !pwOf(ag, x)) && defOf(ag, x) && defOf(ag, x) !== g);   // (rd.pwToo: "or a planeswalker they control", Frontier Warmonger)
 }
 /** trip3 (Gideon, the Oathsworn): "whenever you attack with two or more non-Gideon creatures, … each of those creatures": your
  *  declared attackers the trigger's words name (null when it is not that shape) */
 function attackersYours(g, rd, src, F) {
-  if (!rd || rd.by !== 'you' || typeof rd.n !== 'number' || rd.at || !rd.alts) return null;
+  if (!rd || rd.by !== 'you' || typeof rd.n !== 'number' || rd.at) return null;
+  if (!rd.alts) return declared(g);   // (house A16, Love on the Battlefield: "you attack with exactly two creatures, those creatures …")
   return declared(g).filter(x => objOk(g, rd, x, src, F));
 }
 module.exports = { read, parse, fits, EVENTS, attackersAtOpps, attackersYours };

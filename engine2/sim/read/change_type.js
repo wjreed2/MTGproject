@@ -392,6 +392,10 @@ function readClause(c0, quotes, e, a, def, whole) {
   if (lead && /^(as long as|during)/.test(lead) && dur.k !== 'static') return null;
   // harm: what an opponent's permanent would rather not have (the AI's aim)
   sp.harm = !!(sp.loseAbilities || (sp.pt && typeof sp.pt.p === 'number' && sp.pt.p <= 1 && !sp.types) || sp.landSet || sp.loseTypes);
+  // (house playtest A15, Gornog, the Red Reaper; Boldwyr Intimidator): a creature type this same card holds back ("Cowards can't
+  // block Warriors") is one an opponent's creature would rather not become
+  if (!sp.harm && sp.subs && def) { const got = (sp.subs.set || []).concat(sp.subs.add || []).map(lc); const lines = lc(def.text || def.oracle || (def.statics || []).map(r => (r.a || r).text || '').join('\n'));
+    if (got.some(t => new RegExp('(?:^|\\n)' + t.replace(/[^a-z-]/g, '') + 's can\'t (?:block|attack)\\b').test(lines))) sp.harm = true; }
   return { scope, dur, sp };
 }
 

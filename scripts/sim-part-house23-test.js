@@ -233,5 +233,92 @@ row('Angelfire Ignition', () => {
   check('with Feather out: cast on Feather', H.log(/targeting Feather/, 200).length > 0, H.log(/Angelfire|targeting/, 4));
 });
 
+const ctr = (H, s) => { const o = H.G(s.split(':')[0]).bf.find(x => nm(x) === s.split(':')[1]); return o ? (o.counters || {})['+1/+1'] || 0 : 'gone'; };
+console.log('"Whenever a <kind> you control …, put a counter on it": the permanent the trigger is about (17 cards)');
+row('Rakish Heir, Railway Brawler, Rite of Passage', () => {
+  let H = T({ me: ['Rakish Heir', 'Child of Night', 'Bloodthrone Vampire'] }); for (const c of ['Rakish Heir', 'Child of Night', 'Bloodthrone Vampire']) H.put('me:' + c);
+  H.turn('me', { attack: [['me:Child of Night', 'op']] });
+  check('Rakish Heir: the Vampire that connected gets the counter', ctr(H, 'me:Child of Night') === 1 && ctr(H, 'me:Bloodthrone Vampire') === 0 && ctr(H, 'me:Rakish Heir') === 0, [ctr(H, 'me:Child of Night'), ctr(H, 'me:Bloodthrone Vampire'), ctr(H, 'me:Rakish Heir')]);
+  H = T({ me: ['Railway Brawler', 'Hill Giant', 'Craw Wurm'] }); H.put('me:Hill Giant'); H.put('me:Railway Brawler'); H.cast('me:Craw Wurm');
+  check('Railway Brawler: the creature that entered, X its own power', ctr(H, 'me:Hill Giant') === 0 && ctr(H, 'me:Craw Wurm') === 6, [ctr(H, 'me:Hill Giant'), ctr(H, 'me:Craw Wurm')]);
+  H = T({ me: ['Rite of Passage', 'Hill Giant', 'Craw Wurm', 'Marauding Raptor'] }); H.put('me:Craw Wurm'); H.put('me:Rite of Passage'); H.put('me:Marauding Raptor'); H.cast('me:Hill Giant');
+  check('Rite of Passage: the creature that was dealt damage', ctr(H, 'me:Hill Giant') === 1 && ctr(H, 'me:Craw Wurm') === 0, [ctr(H, 'me:Hill Giant'), ctr(H, 'me:Craw Wurm')]);
+});
+
+console.log('Costs');
+row('a reduction the printed cost does not use up comes off the kicker (601.2f)', () => {
+  const H = T({ me: ['Goblin Electromancer', 'Burst Lightning'], op: ['Hill Giant'] }); H.put('me:Goblin Electromancer'); H.put('op:Hill Giant');
+  const r = H.cast('me:Burst Lightning', { pool: ['R', 'C', 'C', 'C'], kicked: true, aim: 'op', keepPool: true });
+  check('Burst Lightning kicked under Goblin Electromancer: {3}{R}', !!r && H.G('me').you.pool.length === 0 && lifeOf(H, 'op') === 36, [!!r, H.G('me').you.pool, H.life()]);
+});
+row('"Sacrifice a Food: add mana" sacrifices a Food', () => {
+  const H = T({ me: ['Gilded Goose', 'Prosperous Innkeeper', 'Hill Giant', 'Forest x30'] }); for (let i = 0; i < 3; i++) H.put('me:Forest');
+  H.cast('me:Prosperous Innkeeper'); H.put('me:Gilded Goose');
+  const r = H.cast('me:Hill Giant', { noMana: true }), bf = H.G('me').bf.map(nm);
+  check('Gilded Goose with an older Treasure: the Food goes, the Treasure stays', !!r && bf.includes('Treasure') && !bf.includes('Food'), bf);
+});
+
+console.log('"You draw a card and target opponent may draw a card": one each');
+row('Tataru Taru, Willie Lumpkin', () => {
+  const H = T({ me: ['Tataru Taru', 'Hill Giant x30'], op: ['Hill Giant x30'], op2: ['Hill Giant x30'] }); const h = s => H.G(s).you.hand.length;
+  H.put('me:Tataru Taru', 'hand'); const b = ['me', 'op', 'op2'].map(h); H.cast('me:Tataru Taru'); H.settle();
+  const a = ['me', 'op', 'op2'].map(h);
+  check('Tataru Taru: you draw one (net 0 after casting it), the opponent at most one', a[0] - b[0] === 0 && a[1] - b[1] <= 1 && a[2] === b[2], [b, a]);
+});
+
+console.log('"Those creatures" of an attack trigger are the attackers (Frontier Warmonger, Love on the Battlefield)');
+const atBlocks = (H, f) => { let seen = null; for (const s of ['me', 'op', 'op2']) { const p = H.G(s).pilot, cb = p.chooseBlocks; p.chooseBlocks = (gg, atk) => { seen = f(); return cb ? cb(gg, atk) : new Map(); }; } return () => seen; };
+row('Frontier Warmonger', () => {
+  const H = T({ me: ['Hill Giant'], op: ['Goblin Piker'], op2: ['Frontier Warmonger', 'Goblin Piker'] }); H.put('me:Hill Giant'); H.put('op2:Frontier Warmonger'); H.put('op2:Goblin Piker');
+  const s = atBlocks(H, () => ['me:Hill Giant', 'op2:Frontier Warmonger', 'op2:Goblin Piker'].map(x => H.kws(x).includes('menace')));
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] });
+  check('the creature attacking its opponent gains menace; its own creatures do not', JSON.stringify(s()) === '[true,false,false]', s());
+});
+row('Frontier Warmonger, attacked itself', () => {
+  const H = T({ me: ['Hill Giant'], op2: ['Frontier Warmonger'] }); H.put('me:Hill Giant'); H.put('op2:Frontier Warmonger');
+  const s = atBlocks(H, () => H.kws('me:Hill Giant').includes('menace'));
+  H.turn('me', { attack: [['me:Hill Giant', 'op2']] });
+  check('a creature attacking the Warmonger\'s controller gains nothing', s() === false, s());
+});
+row('Love on the Battlefield', () => {
+  const H = T({ me: ['Hill Giant', 'Craw Wurm', 'Goblin Piker', 'Love on the Battlefield'] }); for (const n of ['Hill Giant', 'Craw Wurm', 'Goblin Piker', 'Love on the Battlefield']) H.put('me:' + n);
+  const s = atBlocks(H, () => ['Hill Giant', 'Craw Wurm', 'Goblin Piker'].map(x => H.kws('me:' + x).includes('first strike')));
+  H.turn('me', { attack: [['me:Hill Giant', 'op'], ['me:Craw Wurm', 'op']] });
+  check('the two attackers gain first strike, the creature at home does not', JSON.stringify(s()) === '[true,true,false]', s());
+  check('each gets its +1/+1 counter for the damage', H.pt('me:Hill Giant') === '4/4' && H.pt('me:Craw Wurm') === '7/5', [H.pt('me:Hill Giant'), H.pt('me:Craw Wurm')]);
+});
+
+console.log('"Target creature that player controls becomes a Coward" (Gornog, the Red Reaper)');
+row('Gornog', () => {
+  const H = T({ me: ['Gornog, the Red Reaper'], op: ['Hill Giant'] }); H.put('me:Gornog, the Red Reaper'); H.put('op:Hill Giant');
+  const og = H.G('op'), hg = og.bf.find(o => nm(o) === 'Hill Giant');
+  og.pilot.chooseBlocks = (gg, atk) => new Map([[atk[0], [hg]]]);
+  H.turn('me', { attack: [['me:Gornog, the Red Reaper', 'op']] });
+  const F = require('../engine2/sim/filter.js');
+  check('the defender\'s creature is a Coward and no longer a Giant', F.hasSub(og, hg, 'coward') && !F.hasSub(og, hg, 'giant'));
+  check('the Coward cannot block the Warrior, which hits for 2+1', lifeOf(H, 'op') === 37 && hg.zone === 'battlefield', [H.life(), hg.zone]);
+});
+
+console.log('"That player" of a damage trigger is the controller of the source (Michiko Konda, Truth Seeker)');
+row('Michiko Konda', () => {
+  const H = T({ me: ['Michiko Konda, Truth Seeker'], op: ['Lightning Bolt', 'Hill Giant'], op2: ['Hill Giant'] }); H.put('me:Michiko Konda, Truth Seeker'); H.put('op:Hill Giant'); H.put('op2:Hill Giant');
+  const r = H.cast('op:Lightning Bolt', { aim: 'player:me', pool: ['R'] }); H.settle();
+  check('the player whose Bolt hit sacrifices; the other opponent does not', !!r && lifeOf(H, 'me') === 37 && count(H, 'op', 'Hill Giant') === 0 && count(H, 'op2', 'Hill Giant') === 1, [!!r, H.life(), H.bf('op'), H.bf('op2')]);
+});
+
+console.log('"Whenever A, or B, or C": one trigger for each event, not one with the rest as a condition (Syr Konrad, the Grim)');
+row('Syr Konrad', () => {
+  const H = T({ me: ['Syr Konrad, the Grim', 'Hill Giant', 'Goblin Piker'], op: ['Hill Giant'] }); H.put('me:Syr Konrad, the Grim'); H.put('me:Hill Giant'); H.put('op:Hill Giant'); H.put('me:Goblin Piker', 'graveyard'); H.settle();
+  const b = lifeOf(H, 'op'), d = s => b - lifeOf(H, s);
+  { const g = H.G('me'); g.move(g.bf.find(o => nm(o) === 'Hill Giant'), 'graveyard'); } H.settle();
+  check('another creature dies: 1 to each opponent, once', d('op') === 1 && d('op2') === 1, H.life());
+  const g = H.G('me'); g.move(g.you.graveyard.find(o => nm(o) === 'Goblin Piker'), 'exile'); H.settle();
+  check('a creature card leaves your graveyard: 1 more', d('op') === 2 && d('op2') === 2, H.life());
+  const og = H.G('op'); og.move(og.bf.find(o => nm(o) === 'Hill Giant'), 'graveyard'); H.settle();
+  check('an opponent\'s creature dies: 1 more', d('op') === 3, H.life());
+  og.move(og.you.graveyard.find(o => nm(o) === 'Hill Giant'), 'exile'); H.settle();
+  check('a creature card leaves an opponent\'s graveyard: nothing', d('op') === 3, H.life());
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -1600,9 +1600,13 @@ const HELP_KW = /^(?:haste|flying|trample|vigilance|lifelink|deathtouch|first st
 const selfBoost = e => !!(e && e.target && e.target.object && e.target.object.all && ((e.op === 'pump' && e.pump && (+e.pump.p || 0) >= 0 && (+e.pump.t || 0) >= 0 && ((+e.pump.p || 0) + (+e.pump.t || 0)) > 0) || (e.op === 'grant_keyword' && HELP_KW.test(String(e.keyword || '').trim()))));
 function aiSelf(e, ctx) { const ops = [e.op].concat(ctx.tpChain || []), sc = selfCounters(e, ctx); return (PLAYER_SELF_OPS.has(e.op) || sc || selfBoost(e)) && !ops.some((o, i) => PLAYER_HARM_OPS.has(o) && !(i === 0 && sc)); }
 /** "That player" / "target player" in an effect, as runList sets it for each effect: the cursed player, else the event's. */
-function thatOppOf(g, ctx) { const ep = ctx.src && ctx.src.enchantsPlayer; return ep && ep !== g && g.table ? (g.opps.find(p => p.game === ep) || null) : (ctx.evt && ctx.evt.opp) || aimerOpp(g, ctx) || ctx.modeChooser || stepOpp(g, ctx) || (ctx.tpLast && ctx.tpLast.opp) || (ctx.chooseOpp && ctx.chooseOpp.opp) || null; }   // (t326 Keeper of the Dead: the opponent chosen as it was activated)   // (tpLast: "target player … that player controls", Yosei)
+function thatOppOf(g, ctx) { const ep = ctx.src && ctx.src.enchantsPlayer; return ep && ep !== g && g.table ? (g.opps.find(p => p.game === ep) || null) : (ctx.evt && ctx.evt.opp) || dmgSrcOpp(g, ctx) || aimerOpp(g, ctx) || ctx.modeChooser || stepOpp(g, ctx) || (ctx.tpLast && ctx.tpLast.opp) || (ctx.chooseOpp && ctx.chooseOpp.opp) || null; }   // (t326 Keeper of the Dead: the opponent chosen as it was activated)   // (tpLast: "target player … that player controls", Yosei)
 // T126: "Whenever ~ becomes the target of a spell or ability an opponent controls, destroy target nonland permanent that player
 // controls" (Scalelord Reckoner, Black Bolt): that player is the one whose spell or ability it was (Game#becameTargets entry.caster)
+// House playtest 23 Dec (A11, Michiko Konda: "Whenever a source an opponent controls deals damage to you, that player sacrifices
+// a permanent"): damage dealt to this player by another player's source: "that player" is the source's controller
+// (damage-events.js sourceCtl). Combat damage had its attacker's controller; a spell's damage had nobody, and an opponent was picked.
+function dmgSrcOpp(g, ctx) { const ev = ctx.evt; if (!ev || !g.table || ev.victim !== g || !ev.sourceCtl || ev.sourceCtl === g || ev.sourceCtl.eliminated) return null; return g.opps.find(p => p.game === ev.sourceCtl) || null; }
 function aimerOpp(g, ctx) { const ev = ctx.evt; if (!ev || !ev.entry || !ev.caster || ev.caster === g || !g.table) return null; const c = ev.caster.game || ev.caster; return g.opps.find(p => p.game === c) || null; }
 // RF3: "At the beginning of each opponent's upkeep / combat on each opponent's turn, … that player …" (Topplegeist, Citadel
 // Siege): the step's player, the active opponent (the step events carry no player of their own)
@@ -8781,9 +8785,11 @@ const OPS = {
       if (ctx.announcing) return false;
       const o = ctx.evt && ctx.evt.obj;
       if (!o || !o.def || o.zone !== 'battlefield') return false;
-      (o.home || g).addCounter(o, kind, n, by); g.note(`    ${n !== 1 ? n + ' ' : 'a '}${kind} counter${n !== 1 ? 's' : ''} on ${o.def.name}`);
+      // (house playtest A18, Railway Brawler: "put X +1/+1 counters on it, where X is its power": the same "it", not the source)
+      let n1 = n; { const ra = e.n && typeof e.n === 'object' ? require('./read/amount').read(e.n) : null; if (ra && ra.what === 'stat' && ra.of === 'it' && (ra.stat === 'power' || ra.stat === 'toughness')) n1 = Math.max(0, (o.home || g).chars(o)[ra.stat] || 0); }
+      (o.home || g).addCounter(o, kind, n1, by); g.note(`    ${n1 !== 1 ? n1 + ' ' : 'a '}${kind} counter${n1 !== 1 ? 's' : ''} on ${o.def.name}`);
       if (isPT) g.sba();
-      return n > 0;
+      return n1 > 0;
     }
     if (rd.form === 'with_return' && !(e.target && e.target.object) && !(ctx.last && ctx.last.length)) return false;
     // +1/+1 counters go on creatures unless the card names another kind of permanent ("noncreature land you control", Nissa, Who Shakes the World)

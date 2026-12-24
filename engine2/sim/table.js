@@ -1360,7 +1360,7 @@ class Table {
     if (attacker.river && attacker.river.key === this.turnId() && attacker.river.h === dg && !dg.hasKw(blocker, 'flying') && !attacker.river.ok.has(blocker)) return false;   // e3e415 (Raging River): only flying and the chosen pile
     if (this.sectorBlock != null && this.sectorBlock === this.turnId() && dg.sectorOf(blocker) !== ag.sectorOf(attacker)) return false;   // c5 (Space Beleren +1)
     if (blocker.suspected) return false;                                   // suspected: menace, and can't block
-    if (blocker.coward && F.hasSub(ag, attacker, 'warrior') && ag.bf.some(o => RS.rdr(o.def).cowards)) return false;
+    if ((blocker.coward || F.hasSub(dg, blocker, 'coward')) && F.hasSub(ag, attacker, 'warrior') && ag.bf.some(o => RS.rdr(o.def).cowards)) return false;
     if (protectedFrom(ag, attacker, blocker)) return false;
     if ((attacker.mods || []).some(m => m.noBlockColor && (blocker.def.colors || []).includes(m.noBlockColor))) return false;
     if ((attacker.mods || []).some(m => m.noBlockBy && m.noBlockBy === dg)) return false;   // T175: The Black Gate's chosen player   // Skrelv: "can't be blocked by creatures of that color"
