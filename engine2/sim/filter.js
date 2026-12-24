@@ -2018,7 +2018,7 @@ function ownAmount(g, r, ctx) {
     else { const p = ctx && ctx.tpNow; h = p ? (p.self ? g : p.opp && p.opp.game) : ctx && ctx.evt && ctx.evt.opp && ctx.evt.opp.game;
       // mix16 (Mana Cache "at the beginning of each player's end step … that player controls" on its controller's own end step): the
       // event's player is the controller (an event of its own: no evt.opp)
-      if (!h && !p && ctx && ctx.evt && !ctx.evt.opp && ctx.evt.controller === 'you' && ctx.trigger) h = g;
+      if (!h && !p && ctx && ctx.evt && !ctx.evt.opp && ctx.evt.controller === 'you' && ctx.trigger && !(ctx.tpPick && ctx.tpPick.size)) h = g;   // (not when the ability targets a player: The Motherlode)
       // T326: no player of its own and no event: the one target player the ability picked ("Target player reveals their hand.
       // You gain life equal to the number of cards in that player's hand", Search Warrant)
       if (!h && !p && ctx && !ctx.evt && !ctx.announcing && ctx.tpPick && ctx.tpPick.size) { const ps = [...new Set(ctx.tpPick.values())]; if (ps.length === 1) h = ps[0].self ? g : ps[0].opp && !ps[0].opp.dead ? ps[0].opp.game : null; } }

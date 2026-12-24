@@ -1480,5 +1480,12 @@ row('Mendicant Core, Guidelight: "Max speed — Whenever you cast an artifact sp
     check(sp === 4 ? 'max speed: the Ring copied' : 'speed 2: one Ring', rings === (sp === 4 ? 2 : 1) && !H.skips().length, [rings, H.skips()]);
   }
 });
+row('Saheeli, Radiant Creator: a token copy "except it\'s a 5/5 artifact creature in addition to its other types and has haste" (online b40)', () => {
+  const H = mk({ me: ['Saheeli, Radiant Creator', 'Sol Ring', 'Island x8'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  H.put('me:Saheeli, Radiant Creator'); H.put('me:Sol Ring'); g.you.pcounters = Object.assign({}, g.you.pcounters, { energy: 3 }); H.settle();
+  let seen = null;
+  H.turn('me', { main1: () => {}, main2: () => { const tk = g.bf.find(o => nm(o) === 'Sol Ring' && o.isToken); seen = tk && [g.chars(tk).power, g.chars(tk).toughness, g.isCreature(tk), g.hasKw(tk, 'haste')]; } });
+  check('the Sol Ring token is a 5/5 creature with haste', JSON.stringify(seen) === '[5,5,true,true]' && !H.skips().length, [seen, H.skips()]);
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

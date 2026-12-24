@@ -523,6 +523,15 @@ function read(e, a, def, where, ptext, prev, effs) {
         const later = (effs || []).slice((effs || []).indexOf(e) + 1), qs = (first.match(/"[^"]*"/g) || []).map(q => lc(q).replace(/^"|[.]?"$/g, ''));
         exSibs = later.filter(x => x && x.op === 'sacrifice_forced' && qs.some(q => lc(x.text || '').includes(q)));   // (its keyword, filed as a grant_keyword on the token, is that part's)
         if (exSibs.some(x => x.op === 'sacrifice_forced')) sh.text = first; else exSibs = null; } }
+    // online b40 (Saheeli, Radiant Creator): "…, except it's a 5/5 artifact creature in addition to its other types and has haste." with the
+    // exception filed as the set_pt / grant_keyword after this one: the sentence's words are this copy's (707.9b); those steps are its
+    let exRest = null;
+    if (!exSibs && t && !/\bexcept\b/.test(t)) { const full = lc((a && a.text) || ''), at0 = full.indexOf(t + ', except ');
+      const xm = at0 >= 0 ? /^, except ([^."]+)\./.exec(full.slice(at0 + t.length)) : null;
+      const home = (function find(es) { for (const x of es || []) { if (x === e) return es; const r = x && typeof x === 'object' && (find(x.sub) || find(x.else)); if (r) return r; } return null; })((effs && effs.includes(e)) ? effs : (a && a.effects) || []);
+      if (xm && home) { const later = home.slice(home.indexOf(e) + 1), sib = [];
+        for (const x of later) { const xt = lc((x && x.text) || '').trim(); if (x && /^(?:set_pt|grant_keyword|change_type)$/.test(x.op) && xt && xm[1].includes(xt.replace(/^except /, ''))) sib.push(x); else break; }
+        if (sib.length) { sh.text = t + ', except ' + xm[1]; exRest = sib; } } }
     let r = null;
     try { r = CT.read(sh, a, def, where, ptext, prev, (effs || []).map(x => (x === e ? sh : x))); } catch (err) { return unread('token copy: ' + err.message); }
     if (!r) return unread('token copy: ' + (t || aw));
@@ -533,6 +542,9 @@ function read(e, a, def, where, ptext, prev, effs) {
     if (r.unread) return unread(r.unread);
     if (r.form !== 'copy' || !r.copy) return unread('token copy: ' + (t || aw));
     rd.form = 'token'; rd.copy = r.copy;
+    if (exRest) { if (!rd.copy.except) return unread('token copy, exception: ' + sh.text);
+      for (const x of exRest) { Object.defineProperty(x, 'rdBy', { value: 'copy_permanent', enumerable: false, writable: true, configurable: true });
+        Object.defineProperty(x, 'rd', { value: { form: 'by', by: 'copy_permanent', key: 'copy-except' }, enumerable: false, writable: true, configurable: true }); } }
     if (exSibs) { if (!rd.copy.except || !(rd.copy.except.abilities || []).length) return unread('token copy, exception: ' + sh.text);
       for (const x of exSibs) { Object.defineProperty(x, 'rdBy', { value: 'copy_permanent', enumerable: false, writable: true, configurable: true });
         Object.defineProperty(x, 'rd', { value: { form: 'by', by: 'copy_permanent', key: 'copy-except' }, enumerable: false, writable: true, configurable: true }); } }

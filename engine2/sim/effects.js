@@ -18119,7 +18119,7 @@ function exileBy(g, e, ctx, rd) {
         if (rd.random) { takeFrom(h, randomPick(g, cands, Math.min(count, cands.length))); continue; }   // T26: at random (Kefka: from each opponent's)
         if (rd.mayThat && h.pilot && h.pilot.chooseMay && !h.pilot.chooseMay(h, ctx, rd.words || 'exile a card from your graveyard')) { g.note(`    ${h.name} does not exile`); (ctx.declinedBy = ctx.declinedBy || []).push(h); continue; }   // e2 (Web of Inertia): that player's choice
         if (rd.chooser === 'owner' && !rd.whole) { const k = Math.min(count, cands.length); takeFrom(h, (h.pilot.chooseExileFromGraveyard(h, cands, k) || []).filter(c => cands.includes(c)).slice(0, k)); continue; }
-        if (rd.eachChooses && h.isHuman && h.pilot && h.pilot.chooseUpTo) { takeFrom(h, (h.pilot.chooseUpTo(h, cands, cands.length, null) || []).filter(c => cands.includes(c))); continue; }   // b23 (Grave Consequences): each player's own pick
+        if (rd.eachChooses) { const pick = h.isHuman && h.pilot && h.pilot.chooseUpTo ? h.pilot.chooseUpTo(h, cands, cands.length, null) : h.pilot && h.pilot.chooseCards ? h.pilot.chooseCards(h, cands, cands.length, 'exile_any') : cands; takeFrom(h, (pick || []).filter(c => cands.includes(c))); continue; }   // b23 (Grave Consequences): each player's own pick (the AI: all of them)
         takeFrom(h, rd.whole ? cands : choose(cands, count));
       }
       return did > 0;
