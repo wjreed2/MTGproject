@@ -102,7 +102,7 @@ function selector(phrase, def, role) {
   if (plural && !/^(a|an|another|any) /.test(p)) p = 'a ' + p.replace(/\b(creature|permanent|planeswalker|artifact)s\b/g, '$1').replace(/^([a-z]+?)(e?s)\b/, (w, b, e) => TYPES.has(b) || TYPES.has(b + 'e') ? w : (e === 'es' && !/(ch|sh|x|s|o)$/.test(b) ? b + 'e' : b));
   const gm = /^(?:a|an|another|any) (.+?)(?: (you control|an opponent controls|your opponents control|you don'?t control))?((?: each with | with | that | other than ).+)?$/.exec(p);   // (Kutzil: "each with power greater than its base power")
   if (gm && !/\b(source|spell|player|opponent|you)\b/.test(gm[1])) {
-    const words = gm[1].replace(/,/g, ' ').split(/\s+/).filter(Boolean), types = [], colors = [], rest = [], subs = [];
+    const words = gm[1].replace(/,/g, ' ').split(/\s+/).filter(Boolean), types = [], colors = [], rest = [], subs = []; let tok = null;
     const SUBS = new Set(require('../subtypes.json'));
     const subOf = w => { for (const c of [w, w.replace(/s$/, ''), w.replace(/es$/, ''), w.replace(/ies?$/, 'y')]) {   /* (t326 Invasion Tactics: "Allies", singularized above as "allie") */ const C = c.charAt(0).toUpperCase() + c.slice(1); if (SUBS.has(C)) return C; } for (const c of [w.replace(/ies?$/, 'y')]) if (c !== w && require('./filter').isSub(c)) return c.charAt(0).toUpperCase() + c.slice(1); return null; };   /* (subtypes.json has no Ally: read/filter.js isSub) */
     for (let i = 0; i < words.length; i++) {
@@ -111,11 +111,13 @@ function selector(phrase, def, role) {
       // a subtype ("Kraken, Leviathan, Octopus, or Serpent"; plural "Scouts, Pirates, and/or Rogues")
       if (!TYPES.has(w) && !COLORS[w] && subOf(w) && !/^non/.test(w)) { subs.push(subOf(w)); continue; }
       if (TYPES.has(w)) types.push(w);
+      else if (w === 'token' || w === 'nontoken') tok = w === 'token';   // A43 (Curiosity Crafter: "a creature token you control")
       else if (COLORS[w]) colors.push(COLORS[w]);
       else rest.push(w);
     }
     const ctl = gm[2] ? (gm[2] === 'you control' ? 'you' : 'opp') : null;
     const f = {};
+    if (tok != null) f.token = tok;
     if (types.length) f.types = types;
     if (types.length > 1 && !words.some(w => w === 'or' || w === 'and/or')) f.typesAll = true;   // D6: "an artifact creature" is both types, not either (filter.matches typesAll)
     if (subs.length) f.sub = subs;
@@ -124,7 +126,7 @@ function selector(phrase, def, role) {
     if (/^another\b/.test(p)) f.other = true;
     const txt = (rest.filter(Boolean).join(' ') + (gm[3] || '')).trim();
     if (txt) f.text = txt;
-    if (!f.types && !f.text && !f.colors && !f.sub) return null;
+    if (!f.types && !f.text && !f.colors && !f.sub && f.token == null) return null;
     return { plural, test: (g, src, s) => {
       if (!s.obj || !s.obj.def) return false;
       if (!F) F = require('../filter');

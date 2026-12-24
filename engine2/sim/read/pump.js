@@ -228,6 +228,7 @@ function readOne(e, abilityText) {
   { const f = String(((rd.n || e.n) && (rd.n || e.n).formula) || '').trim().toLowerCase();
     if (rd.amount && /^for each creature that player controls$/.test(f) && /\battacking a player\b/i.test(own)) rd.perObj = 'defender';
     else if (rd.amount && /^for each creatures? chosen before it$/.test(f)) rd.perObj = 'order';
+    else if (rd.amount && /^for each [a-z]+ counter its controller has$/.test(f)) rd.perObj = 'controller';   // A51 (Phyresis Outbreak): each creature by its own controller's counters
     else if (rd.amount && /^the number of colou?rs among those creatures$/.test(f)) rd.perObj = 'those'; }
   // T279 (Die Young): "then you may pay any amount of {E}. The creature gets -1/-1 … for each {E} paid this way": the energy is paid
   // as the pump resolves (effects.js pump: pilot.chooseEnergyPay, ctx.energyPaid, as Galvanic Discharge's damage)

@@ -345,6 +345,9 @@ function read(e, a, def, where, ptext, prev) {
   // data gave the counter its own target, so a second, different pick was made. "Each of them" / "those creatures" are the
   // previous effect's targets (608.2b: only those still legal), no target of its own.
   if (prev && /^(?:tap|untap|put_counter)$/.test(prev.op) && prev.target && prev.target.n_targets && e.target && e.target.n_targets && /\bon (?:each of )?(?:them|those (?:creatures|permanents))$/.test(t)) rd.onPrev = true;
+  // house playtest A59 (Scroll of Isildur chapter II, Homesickness, Seasoned Cryomancer): the same sentence stored with no target of
+  // its own, its object worded "each of them": the previous effect's targets too (it put its counters on nothing)
+  if (prev && /^(?:tap|untap|put_counter)$/.test(prev.op) && prev.target && (prev.target.n_targets || prev.target.up_to) && e.target && !e.target.n_targets && obj && /^(?:each of )?(?:them|those (?:creatures|permanents))$/i.test(String(obj.text || '').trim())) rd.onPrev = true;
   // trip3 (Valgavoth's Onslaught): "then put X +1/+1 counters on each of those creatures" after "Manifest dread X times": the manifested
   // creatures (effects.js ctx.blinked), not the data's object
   if (prev && prev.op === 'repeat_for_each' && /^manifest dread (?:x|a|one|two|three|four|five|\d+) times$/i.test(String(prev.text || '').trim()) && /^(?:then )?put [^.]* counters? on each of those creatures\.?$/.test(t)) { rd.anaphor = 'blinked'; rd.blinkedAll = true; }

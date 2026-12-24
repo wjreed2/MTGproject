@@ -2706,6 +2706,7 @@ function quantity0(g, n, ctx, dflt) {
     if ((q = /^(?:equal to )?that creature'?s (power|toughness)$/.exec(ft)) && ctx && ctx.sacrificed && ctx.sacrificed.zone !== 'battlefield') { const o = ctx.sacrificed; return Math.max(0, q[1] === 'power' ? (o.lastPower != null ? o.lastPower : o.def.basePower || 0) : (o.lastToughness != null ? o.lastToughness : o.def.baseToughness || 0)); }
     if ((q = /^(?:equal to )?that creature'?s (power|toughness)$/.exec(ft)) && evt && evt.obj) { const o = evt.obj, h = o.home || (o.oppOwned ? null : g); const ch = h && o.zone === 'battlefield' ? h.chars(o) : { power: o.lastPower != null ? o.lastPower : o.def.basePower || 0, toughness: o.lastToughness != null ? o.lastToughness : o.def.baseToughness || 0 }; return Math.max(0, ch[q[1]]); }   // T261 (via T297): off the battlefield, as it last existed (608.2h)
     if (/^the number of cards put into (their|your) graveyard from anywhere this turn$/.test(ft)) { const h = /their/.test(ft) && g.thatOpp && g.thatOpp.game ? g.thatOpp.game : g; return h.gyInKey === h.turnKey ? h.gyInTurn || 0 : 0; }
+    if (/^for each poison counter its controller has$/.test(ft) && ctx && ctx.obj && ctx.obj.def) return playerCounters(ctx.obj.home || g, 'poison');   // A51 (Phyresis Outbreak, read/pump.js perObj 'controller'): that creature's controller
     if (/^for each poison counter (its controller has|your opponents have|that player has)$/.test(ft)) return g.livingOpps().reduce((k, o) => k + (o.poison || 0), 0);
     if ((q = /^(\d+) plus the number of cards named ([a-z' ,-]+) in your graveyard$/.exec(ft))) return +q[1] + g.you.graveyard.filter(o => lc(o.def.name) === q[2].trim()).length;
     if (/^(x, where x is )?the number of outlaws you control$/.test(ft)) return g.bf.filter(o => ['assassin', 'mercenary', 'pirate', 'rogue', 'warlock'].some(w => o.def.subLc.includes(w))).length;
@@ -3578,6 +3579,10 @@ function evalRd(g, rd, ctx, src) {
       // T186 (rd.notThat): "other than that creature": the object the ability acted on (its target: when that target is gone the
       // ability did nothing, 608.2b), excluded too; with no such object there is nothing more to exclude
       let not = null; if (rd.notThat) { not = (ctx && ctx.last && [].concat(ctx.last).find(o => o && o.def)) || null; if (!not && ctx && ctx.picked) for (const v of ctx.picked.values()) { const x = [].concat(v || []).find(o => o && o.def); if (x) { not = x; break; } } }
+      // house playtest A60 (Valakut, the Molten Pinnacle: "Whenever a Mountain you control enters, if you control at least five other
+      // Mountains"): in the condition of a trigger about another permanent entering, "other" is other than that permanent
+      if (!not && /(?:^| )other /.test(String(rd.clause || '')) && ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj.def && ctx.evt.obj !== src) {
+        if (/^(?:etb|landfall)$/.test(String(ctx.evt.event || ''))) not = ctx.evt.obj; }
       const r = controlClause(g, rd.clause, src, not); return r == null ? undefined : rd.neg ? !r : r; }
     case 'no_extra_begun': return !g.extraBegun;   // c5c34c (H.M.S. Bounty: Game#yourTurn sets extraBegun as an extra turn of this player's begins)
     case 'and': { let all = true; for (const p of rd.parts) { const v = evalRd(g, p, ctx, src); if (v == null) return undefined; if (!v) all = false; } return all; }   // T5 (read/branch.js: a Siege mode + its own "if")

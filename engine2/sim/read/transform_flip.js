@@ -170,7 +170,7 @@ function readOne(e, a, def) {
 }
 
 function walk(effs, fn) { for (const e of effs || []) { if (!e) continue; fn(e); walk(e.sub, fn); walk([].concat(e.then || []), fn); walk([].concat(e.else || []), fn); if (e.modes && e.modes.options) for (const o of e.modes.options) walk([].concat(o), fn); } }
-function readAbility(a, def) { walk(a && a.effects, e => { if (e.op === 'transform_flip' && !(e.rd && e.rd._t === (a.text || '').length)) put(e, readOne(e, a, def)); }); }
+function readAbility(a, def) { walk(a && a.effects, e => { if (e.op === 'transform_flip' && !(e.rd && e.rd._t === (a.text || '').length)) put(e, readDn(e, a, def)); }); }
 function parse(def) {
   for (const d of [def, def && def.backDef].filter(Boolean)) for (const k of ['statics', 'triggers', 'activated', 'replacements', 'loyaltyAbilities', 'manaAbilities', 'gyAbilities', 'handAbilities', 'cmdAbilities']) for (const r of d[k] || []) if (r && r.a) readAbility(r.a, d);
   alsoOnTransform(def);
@@ -182,6 +182,14 @@ function alsoOnTransform(def) {
     if (tr && tr.event === 'etb' && /^(?:when|whenever) [^,]*\benters or transforms into\b/i.test(String(r.a.text || ''))) Object.defineProperty(tr, 'rdOrTransforms', { value: true, enumerable: false, writable: true, configurable: true });
   }
 }
-function read(e, a, def) { if (!e.rd) put(e, readOne(e, a || { text: e.text || '' }, def)); return e.rd; }
+// A49 (Tovolar, Dire Overlord: "it becomes night. Then transform any number of Human Werewolves you control"): the day/night change
+// said before the transform is done first (730.2; effects.js transform_flip rd.dnFirst)
+function readDn(e, a, def) {
+  const rd = readOne(e, a, def);
+  const dn = rd && !rd.unread && rd.form !== 'daynight' && /^it becomes (day|night)\. then (?:transform|convert)\b/.exec(lc(e.text || '').trim());
+  if (dn) rd.dnFirst = dn[1];
+  return rd;
+}
+function read(e, a, def) { if (!e.rd) put(e, readDn(e, a || { text: e.text || '' }, def)); return e.rd; }
 
 module.exports = { parse, read, of: read, readOne };

@@ -1958,6 +1958,9 @@ class Game {
     if (obj.castType) { const dm = (obj.moves || 0) - obj.castType.moves; if (dm >= 1 && dm <= 2) obj.chosenType = obj.castType.ty; obj.castType = null; }   // (e3 Caller of the Hunt: the type chosen as it was cast: onto the stack and from it, no other move)
     if (obj.pregameColor) obj.chosenColor = obj.pregameColor;   // T326 (Clara Oswald): chosen before the game began, for the whole game (Game#openingHandActions)
     obj.secret = null;   // T344: which of its choices are still secret (choose.js secret; read/activated.js reveal_choice shows one)
+    // (house playtest A58: one closure, run again below once this permanent has become a copy: the copy makes the choices the
+    // original's "as this enters, choose …" asks for, 614.12 / 707.9 — Sculpting Steel as Herald's Horn, Clone as Metallic Mimic)
+    const enterChoices = () => {
     for (const c of RCH.enterChoices(obj.def)) {
       if (c.unread) { this.skip(obj.def.name, 'choice as it enters not read: ' + String(c.unread).slice(0, 80)); continue; }
       if (c.kind === 'attach_host') {   // T326 (Grifter's Blade, read/choose.js): one of my creatures it could equip; the AI its strongest
@@ -2107,6 +2110,7 @@ class Game {
       if (obj.chosenPlayer && sec) { obj.secret = Object.assign(obj.secret || {}, { chosenPlayer: true }); this.note(`    ${obj.def.name}: ${this.name} secretly chooses ${obj.def.choosePlayer === 'any' ? 'a player' : 'an opponent'}`); }   // T344: who is not shown until revealed
       else if (obj.chosenPlayer) this.note(`    ${obj.def.name}: chooses ${p === this ? this.name : p.game ? p.game.name : 'an opponent'}`);
     }
+    }; enterChoices(); const cloneWas = obj.cloneOf || null;
     if (obj.def.entersPrepared) obj.prepared = true;
     if ((obj.def.replacements || []).some(r => r.a && /^as this (?:enchantment|artifact|permanent) enters, note your life total\.?$/i.test(String(r.a.text || '').trim()))) { obj.notedLife = this.you.life; this.note(`    ${obj.def.name}: notes ${this.you.life} life`); }   // T326 (Sigarda's Splendor, 614.12: as it enters)
     // "You may have this enter as a copy of a creature you control": it is that card while it stays.
@@ -2265,6 +2269,7 @@ class Game {
       this.note(`    ${obj.frontDef.name} enters as a copy of ${base.name}${k.untilEot ? ' until end of turn' : ''}`);
       break;
     }
+    if (obj.cloneOf && obj.cloneOf !== cloneWas && (RCH.enterChoices(obj.def).length || obj.def.choosePlayer)) enterChoices();   // A58
     if (obj.def.isCreature) this.turnLog('entered').push({ def: obj.def, obj, token: !!obj.isToken });
     this.turnLog('perm').push({ def: obj.def, obj });   // P33b: every permanent that entered under this player's control this turn
     if (obj.def.isLand) this.landEnteredKey = this.table ? this.table.turnId() : this.turnKey;
@@ -3959,10 +3964,17 @@ class Game {
         o.commanderExileChoice = false;
         if (this.returnExiledCommander(o)) { this.move(o, 'command'); changed = true; }
       }
+      // A52 (704.3): every creature with lethal damage is destroyed at the same moment, so one whose toughness grows as the others
+      // die (Lhurgoyf, Old Stickfingers) is not saved by being looked at later: all of them, at every seat, are marked before any
+      // moves (the mark stands while that damage is still on it)
+      { const hs = this.table ? this.table.games.filter(h => !h.eliminated) : [this];
+        for (const h of hs) for (const x of h.bf) { if (x.zone !== 'battlefield' || !(x.damage > 0) || x.phasedOut || !h.isCreature(x)) continue; const cx = h.chars(x);
+          if (h.lethalByPower(x) ? x.damage >= cx.power : x.damage >= cx.toughness) { if (!x.lethalMark || x.lethalMark > x.damage) x.lethalMark = x.damage; } else if (x.lethalMark) x.lethalMark = 0; } }
       for (const o of this.bf.slice()) {
         if (!this.isCreature(o) || o.zone !== 'battlefield') continue;
         const ch = this.chars(o);
         const dt = o.deathtouched; if (dt) o.deathtouched = false;     // 704.5h: dealt deathtouch damage since the last check
+        const marked = !!o.lethalMark && o.damage >= o.lethalMark; o.lethalMark = 0;
         if (ch.toughness <= 0 && o.def.ptUnknown) { this.skip(o.def.frontName || o.def.name, 'power/toughness missing from the card data'); continue; }
         if (ch.toughness <= 0) {
           // Said before it moves, so a live table shows it reaching the battlefield and why it died (Spore Frog under
@@ -3974,7 +3986,7 @@ class Game {
           }
           this.move(o, 'graveyard'); changed = true;
         }
-        else if (((o.damage > 0 && this.lethalByPower(o) ? o.damage >= ch.power : o.damage >= ch.toughness) || dt) && !ch.keywords.has('indestructible')) { if (!this.umbraSave(o, this.regenShield(o)) && !this.counterSave(o) && !this.regenerate(o)) this.move(o, 'graveyard'); changed = true; }   // 704.5g/h: destroyed
+        else if (((o.damage > 0 && this.lethalByPower(o) ? o.damage >= ch.power : o.damage >= ch.toughness) || dt || marked) && !ch.keywords.has('indestructible')) { if (!this.umbraSave(o, this.regenShield(o)) && !this.counterSave(o) && !this.regenerate(o)) this.move(o, 'graveyard'); changed = true; }   // 704.5g/h: destroyed
       }
       // 704.5s / 714.4: a Saga with at least as many lore counters as its final chapter number, and no chapter ability of its own
       // that has triggered but not yet left the stack, is sacrificed (Urza's Saga: right after chapter III resolves).
@@ -7711,6 +7723,8 @@ class Game {
   sourcesFor(spendOn) {
     let all = this.sources();
     if (this._reserve) all = all.filter(s => !this._reserve.has(s.obj));     // kept for a cost of the spell (bargain's sacrifice)
+    // A46: a card in hand (graveyard) is not exiled for mana to pay for itself (Simian Spirit Guide): once cast it has left that zone (601.2a)
+    if (spendOn && spendOn.def) { const self = spendOn.abilityOf || spendOn; all = all.filter(s => !(s.handCard && (s.obj === spendOn || s.obj === self))); }
     if (spendOn && spendOn.def && !spendOn.abilityOf && RS.creatureManaOf(spendOn.def)) all = all.filter(s => s.obj && this.isCreature(s.obj));   // e2 (Myr Superion): only creatures' mana
     if (spendOn && spendOn.def && !spendOn.abilityOf && RS.basicManaOf(spendOn.def)) all = all.filter(s => s.obj && this.isBasicLandObj(s.obj));   // c5 (Imperiosaur): only basic lands' mana
     if (!all.some(s => s.limited)) return all;
@@ -8010,6 +8024,27 @@ class Game {
     for (const o of this.bf) { if (o.neutered || o.phasedOut) continue; for (const r of o.def.statics || []) for (const e of (r.a && r.a.effects) || []) {
       if (e.op !== 'cost_reduction') continue; const rk = RC.read(e, r.a, o.def); if (rk && rk.scope === 'kicked_first' && this.active(o, r)) n += rk.n; } }
     return n;
+  }
+  /**
+   * A54: what this player's static cost reductions take off a spell cast face down (708.4: a 2/2 colourless creature spell with no
+   * name, subtypes or mana cost): "Face-down creature spells you cast cost {1} less" (Obscuring Aether, Dream Chisel) and any cut
+   * whose description the face-down spell fits ("Colorless spells you cast cost {2} less", Ugin, the Ineffable). Generic only.
+   */
+  faceDownCut() {
+    let cut = 0; const fd = { def: faceDownDef(false), zone: 'hand', home: this, owner: this, counters: {}, id: -1 };
+    for (const src of this._refresh().statics) for (const rec of src.def.statics) for (const e of rec.a.effects || []) {
+      if (e.op !== 'cost_reduction') continue;
+      const rd = RC.read(e, rec.a, src.def);
+      if (!rd || rd.unread || rd.scope !== 'spells' || !rd.filter || rd.nth || rd.firstSpell || rd.firstX || rd.hadEnter || rd.cutEach || !this.active(src, rec)) continue;
+      if (rd.cond && F.condition(this, rd.cond, { src }) !== true) continue;
+      const fdWords = /^face-down(?: creature)?(?: spells?)?$/i.test(String(rd.filter.text || '').trim());
+      let fits = false; try { fits = F.matches(this, fdWords ? Object.assign({}, rd.filter, { text: null }) : rd.filter, fd, src) === true; } catch (_) { fits = false; }
+      if (!fits) continue;
+      if (rd.cut) { cut += rd.cut.generic || 0; continue; }
+      const amt = e.n ? F.quantity(this, e.n, { src }, 1) : (e.mana ? parseCost(e.mana).generic : 1);
+      if (amt != null && Number.isFinite(amt)) cut += amt;
+    }
+    return cut;
   }
   spellCost(obj, mode) {
     const d = obj.def;
@@ -8416,6 +8451,7 @@ class Game {
       const cost = parseCost('{3}');
       if (this.table) cost.generic += this.table.spellTax(this, obj);
       { const now = this.table ? this.table.turnId() : this.turnKey; for (const t of (this.turnCuts || []).filter(x => x.faceDown && x.turn === now)) cost.generic = Math.max(0, cost.generic - t.n); }   // e3 (Goblin Maskmaker; read/cost.js faceDown)
+      cost.generic = Math.max(0, cost.generic - this.faceDownCut());   // A54 (Obscuring Aether, Dream Chisel; Ugin, the Ineffable: a face-down spell is colourless)
       obj.planFaceDown = true;   // T157: "spend this mana only to cast face-down spells" (spendOnly n.faceDown)
       const plan = this.planPay(cost, obj);
       obj.planFaceDown = false;

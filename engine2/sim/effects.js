@@ -1781,7 +1781,11 @@ function retargetAims(g, it) {
   const so = stackObj(it);
   // a permanent of a kind the words allow: "any target" = creature, planeswalker or battle; else the effect's own filter
   const kindOk = (k, o) => { const kk = aimKinds(k); if (!(kk.creatures || kk.walkers || kk.battles) || !anyWords(k)) return true; return (kk.creatures && (o.home || ig).isCreature(o)) || (kk.walkers && o.def.types.has('planeswalker')) || (kk.battles && o.def.types.has('battle')); };
-  const permCands = (k, was, f) => T.games.filter(h => !h.eliminated).flatMap(h => h.bf).filter(o => o !== was && o !== so && legalTarget(ig, o) && !hexFromBlocks(ig, o, so) && kindOk(k, o) && F.matches(ig, Object.assign({}, f || {}, { text: null, controller: (f && f.controller) || null }), o, so));
+  // A50: a restriction the target's words carry ("target noncreature permanent", Sawtusk Demolisher) binds the new target too
+  // (115.7): the words are kept when they are read well enough to accept the target the spell or ability has now
+  const permCands = (k, was, f) => { const f0 = Object.assign({}, f || {}, { text: null, controller: (f && f.controller) || null }), fT = f && f.text ? Object.assign({}, f0, { text: f.text }) : null;
+    let useT = false; if (fT && was && was.def && was.zone === 'battlefield') { try { useT = F.matches(ig, fT, was, so) === true; } catch (_) { useT = false; } }
+    return T.games.filter(h => !h.eliminated).flatMap(h => h.bf).filter(o => o !== was && o !== so && legalTarget(ig, o) && !hexFromBlocks(ig, o, so) && kindOk(k, o) && F.matches(ig, useT ? fT : f0, o, so)); };
   if (c.picked) for (const [k, xs] of c.picked) {
     if (!k || !k.target || xs.length !== 1 || !xs[0] || xs[0].kind || xs[0].zone !== 'battlefield') continue;
     const was = xs[0], f = k.target.object || {};
@@ -3041,6 +3045,9 @@ function discardNow(g, e, ctx, rd) {
     if (!hand.length || k <= 0) { if (k > 0 || rd.form === 'hand') { couldnt++; couldntWho.push(h); } by.set(h, []); continue; }
     // "you may discard …" / "each player may discard their hand": the discarding player decides (the person is asked)
     const mayAsked = !!(e.condition && e.condition.rd && e.condition.rd.k === 'may');   // ("you may discard a card" as the data's condition: runList asked)
+    // A53 (Thrilling Discovery: "you may discard two cards. If you do, draw three cards"): with fewer cards than that in hand the
+    // discard cannot be done in full, so "if you do" would not hold (608.2c): it is not done
+    if (rd.may && rd.form === 'n' && !(rd.upTo || rd.any) && k > 0 && hand.length < k) { by.set(h, []); continue; }
     if (rd.may && !mayAsked && !rd.caster && !rd.mayCaster && !(rd.upTo || rd.any) && !(rd.who === 'about' && !h.isHuman && g.table ? (() => { const it = g.table.stack.find(x => x && x.obj === ctx.src) || (ctx.src ? { kind: 'spell', g, obj: ctx.src, ctx, self: true } : null); return !!(it && thatCopyWorth(h, it)); })() : h.pilot.wantsDiscard(h, Math.min(k, hand.length), rd.form === 'hand' ? { hand: true } : undefined))) { by.set(h, []); continue; }   /* c5c34c (Chain of Plasma, who 'about'): an AI discards only to buy a copy worth having, as Chain Lightning's payment */
     if (rd.mayCaster && !(g.pilot.chooseMay ? g.pilot.chooseMay(g, ctx, 'you may have ' + h.name + ' discard') : true)) { by.set(h, []); continue; }
     // e3e415 (Tainted Specter): "unless they put a card from their hand on top of their library": the discarding player's choice (a
@@ -7757,7 +7764,11 @@ const OPS = {
     // player as ctx.tpNow, its place in the chosen order as ctx.chosenIdx, the whole group as ctx.those)
     if (rd.perObj && rd.amount) {
       // ("each creature you control attacking a player": every one of them, the data's object has no 'all')
-      const targets = rd.perObj === 'defender' ? (ctx.announcing ? [] : g.bf.filter(o => g.isCreature(o) && o.attacking)) : ownTargets(g, e, ctx, { anyController: true });
+      const tf = (e.target && e.target.object) || {};
+      const targets = rd.perObj === 'defender' ? (ctx.announcing ? [] : g.bf.filter(o => g.isCreature(o) && o.attacking))
+        // A51 (Phyresis Outbreak: "each creature your opponents control … for each poison counter its controller has"): the whole table's
+        : rd.perObj === 'controller' && tf.all && !e.target.n_targets ? (ctx.announcing ? [] : (g.table ? g.table.games : [g]).filter(h => !h.eliminated && (!tf.controller || (tf.controller === 'you') === (h === g))).flatMap(h => h.bf.filter(o => !o.phasedOut && F.matches(h, Object.assign({}, tf, { controller: null, all: null }), o, ctx.src))))
+        : ownTargets(g, e, ctx, { anyController: true });
       if (ctx.announcing) return false;
       const T = g.table, now = T ? T.turnId() : null;
       for (const [i, o] of targets.entries()) {
@@ -10335,6 +10346,7 @@ const OPS = {
     const src = ctx.src;
     if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'transform_flip not read: ' + String(rd.unread).slice(0, 80));
     if (rd.form === 'licid') return licidBecome(g, ctx, rd);   // e3 (Dominating Licid, read/transform_flip.js): change_type's licid
+    if (rd.dnFirst && !ctx.announcing && g.table) g.table.setDayNight(rd.dnFirst);   // A49 (Tovolar, Dire Overlord): it becomes night, then the transform
     if (rd.afterMay && ctx.prevDid === false && !ctx.announcing) return false;   // T41: "you may remove those counters and transform it": the removal (asked) was declined
     // T326 (Vesuvan Shapeshifter, read/transform_flip.js 'face_down'): this permanent turned face down (Game#turnFaceDown), if you choose
     if (rd.form === 'face_down' && rd.upkeepSelf) { if (ctx.announcing) return false; if (!src || src.zone !== 'battlefield' || src.faceDown) return false;
@@ -10441,7 +10453,8 @@ const OPS = {
       // 701.28f: a permanent's own ability (not a delayed one) transforms it only if it hasn't transformed since that ability went on the stack
       if (sc.k === 'self' && ctx.tfAt != null && !(ctx.rec && ctx.rec.delayed) && (src.tfCount || 0) !== ctx.tfAt) { g.note(`    ${src.def.name} has transformed since this ability went on the stack: it stays (701.28f)`); return false; }
       let n = 0; const did = [];
-      for (const o of objs) if ((o.home || g).transform(o)) { n++; did.push(o); if (rd.then === 'untap') o.tapped = false; }
+      // A49 (702.145d, 702.146d): a daybound or nightbound permanent transforms only as day and night change, never by an effect
+      for (const o of objs) if (!(require('./read/keyword').kw(o.def, 'daybound') || require('./read/keyword').kw(o.def, 'nightbound')) && (o.home || g).transform(o)) { n++; did.push(o); if (rd.then === 'untap') o.tapped = false; }
       ctx.last = did;
       return n > 0;
     }

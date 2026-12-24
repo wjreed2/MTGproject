@@ -525,5 +525,102 @@ row('Reckless Endeavor', () => {
   check('cast, it rolls its two dice', H2.log(/rolled/, 50).length >= 1, H2.log(/Reckless|rolled/, 6));
 });
 
+console.log('A token-only damage trigger hears tokens only');
+row('Curiosity Crafter', () => {
+  for (const [who, want] of [['Hill Giant', 0], ['Goblin', 1]]) {
+    const H = T({ me: ['Curiosity Crafter', 'Hill Giant', 'Dragon Fodder'] }); H.put('me:Curiosity Crafter'); H.put('me:Hill Giant'); H.cast('me:Dragon Fodder'); H.settle();
+    H.turn('op', {}); H.turn('op2', {}); H.turn('me', { attack: [['me:' + who, 'op']] });
+    check(`${who} connects: ${want} draw${want === 1 ? '' : 's'}`, H.log(/Curiosity Crafter triggers/, 20).length === want, H.log(/Curiosity Crafter/, 5));
+  }
+});
+
+console.log('A card is not exiled from hand for mana to pay for itself');
+row('Simian Spirit Guide', () => {
+  const H = T({ me: ['Simian Spirit Guide', 'Mountain x4'] }); H.put('me:Mountain'); H.put('me:Mountain'); H.put('me:Simian Spirit Guide', 'hand');
+  const g = H.G('me'), o = g.you.hand.find(x => nm(x) === 'Simian Spirit Guide');
+  check('with two lands the Guide (3) cannot be cast off its own mana', !g.castable(o, 'hand'), null);
+  H.put('me:Mountain');
+  check('with three lands it can', !!g.castable(o, 'hand'), null);
+});
+
+console.log('"It becomes night. Then transform …": night comes first, and daybound permanents turn only with day and night');
+row('Tovolar, Dire Overlord', () => {
+  const H = T({ me: ['Tovolar, Dire Overlord', 'Weaver of Blossoms', 'Outland Liberator', 'Hill Giant x4'] });
+  H.put('me:Tovolar, Dire Overlord'); H.put('me:Weaver of Blossoms'); H.put('me:Outland Liberator');
+  H.t.setDayNight('day'); const g = H.G('me'); for (const s of ['me', 'op', 'op2']) H.G(s).you.spellsThisTurn = 1;
+  H.turn('me', { main1: () => { g.you.spellsThisTurn = 1; } });
+  const names = g.bf.map(nm);
+  check('it is night after the upkeep trigger', H.t.dayNight === 'night', H.t.dayNight);
+  check('all three are on their night faces (not turned back by the "transform any number")', ['Tovolar, the Midnight Scourge', 'Blossom-Clad Werewolf', 'Frenzied Trapbreaker'].every(n => names.includes(n)), names);
+});
+
+console.log('Each creature shrinks by its own controller\'s poison counters');
+row('Phyresis Outbreak', () => {
+  const H = T({ me: ['Phyresis Outbreak'], op: ['Hill Giant'], op2: ['Hill Giant'] }); H.put('op:Hill Giant'); H.put('op2:Hill Giant'); H.G('op2').you.poison = 1;
+  H.cast('me:Phyresis Outbreak'); H.settle();
+  check('one counter: 2/2; two counters: 1/1', H.pt('op:Hill Giant') === '2/2' && H.pt('op2:Hill Giant') === '1/1', [H.pt('op:Hill Giant'), H.pt('op2:Hill Giant')]);
+});
+
+console.log('Creatures with lethal damage die together');
+row('Lhurgoyf', () => {
+  for (const first of [true, false]) {
+    const H = T({ me: ['Pyroclasm', 'Lhurgoyf', 'Llanowar Elves', 'Elvish Mystic'] });
+    if (first) H.put('me:Lhurgoyf'); H.put('me:Llanowar Elves'); H.put('me:Elvish Mystic'); if (!first) H.put('me:Lhurgoyf');
+    H.cast('me:Pyroclasm'); H.settle();
+    check(`Lhurgoyf (0/1) entered ${first ? 'first' : 'last'}: it dies with the Elves`, H.z('me', 'graveyard').includes('Lhurgoyf'), H.z('me', 'graveyard'));
+  }
+});
+
+console.log('"You may discard two cards. If you do": not with one card in hand');
+row('Thrilling Discovery', () => {
+  const H = T({ me: ['Thrilling Discovery', 'Hill Giant', 'Mountain x10'] }); const g = H.G('me');
+  g.you.hand.length = 0; const c = g.you.library.find(x => nm(x) === 'Hill Giant'); g.you.library.splice(g.you.library.indexOf(c), 1); g.you.hand.push(c);
+  g.pilot.wantsDiscard = () => true; H.cast('me:Thrilling Discovery'); H.settle();
+  check('nothing is discarded and nothing drawn', H.z('me', 'hand').filter(n => n === 'Hill Giant').length === 1 && !H.z('me', 'graveyard').includes('Hill Giant') && H.log(/draws 3/, 5).length === 0, [H.z('me', 'hand'), H.z('me', 'graveyard')]);
+});
+
+console.log('Cost reductions reach a spell cast face down');
+row('Obscuring Aether', () => {
+  for (const [red, lands, want] of [[null, 2, false], ['Obscuring Aether', 2, true], ['Dream Chisel', 2, true], ['Ugin, the Ineffable', 1, true]]) {
+    const H = T({ me: ['Boltbender', 'Forest x4'].concat(red ? [red] : []) }); const g = H.G('me');
+    for (let i = 0; i < lands; i++) H.put('me:Forest'); if (red) H.put('me:' + red); H.put('me:Boltbender', 'hand');
+    const o = g.you.hand.find(x => nm(x) === 'Boltbender');
+    check(`${red || 'no reducer'}, ${lands} land${lands === 1 ? '' : 's'}: face down ${want ? 'castable' : 'not castable'}`, !!g.castable(o, 'facedown') === want, null);
+  }
+});
+
+console.log('"A permanent an opponent owns enters under your control": not your own');
+row('Brainstealer Dragon', () => {
+  const H = T({ me: ['Brainstealer Dragon', 'Mind Stone'] }); H.cast('me:Brainstealer Dragon'); H.settle(); H.cast('me:Mind Stone'); H.settle();
+  check('your own permanents cost nobody life', H.life() === 'me=40 op=40 op2=40', H.life());
+});
+
+console.log('A permanent that enters as a copy makes the original\'s "as this enters" choices');
+row('Sculpting Steel', () => {
+  for (const [cl, orig, key] of [['Sculpting Steel', "Herald's Horn", 'chosenType'], ['Clone', 'Metallic Mimic', 'chosenType'], ['Clone', 'Iona, Shield of Emeria', 'chosenColor'], ['Sculpting Steel', 'Pithing Needle', 'chosenName']]) {
+    const H = T({ me: [cl, 'Hill Giant x6'], op: [orig] }); H.put('op:' + orig); const src = H.G('op').bf.find(o => nm(o) === orig);
+    H.cast('me:' + cl, { aim: ['op:' + orig] }); H.settle();
+    const cp = H.G('me').bf.find(o => o !== src && nm(o) === orig);
+    check(`${cl} as ${orig}: the copy chooses`, !!cp && cp[key] != null, cp && cp[key]);
+  }
+});
+
+console.log('"Put a stun counter on each of them" stored with no targets of its own');
+row('Homesickness', () => {
+  const H = T({ me: ['Homesickness'], op: ['Hill Giant', 'Colossal Dreadmaw'] }); H.put('op:Hill Giant'); H.put('op:Colossal Dreadmaw');
+  H.cast('me:Homesickness', { aim: ['player:me', 'op:Hill Giant', 'op:Colossal Dreadmaw'] }); H.settle();
+  const xs = H.G('op').bf.filter(o => /Hill Giant|Colossal Dreadmaw/.test(nm(o)));
+  check('every creature it tapped has a stun counter', xs.some(o => o.tapped) && xs.filter(o => o.tapped).every(o => (o.counters || {}).stun === 1), xs.map(o => [nm(o), o.tapped, o.counters]));
+});
+
+console.log('"Other" in a trigger about another permanent entering leaves that permanent out');
+row('Valakut, the Molten Pinnacle', () => {
+  for (const [others, want] of [[4, 0], [5, 1]]) {
+    const H = T({ me: ['Valakut, the Molten Pinnacle', 'Mountain x10'] }); H.put('me:Valakut, the Molten Pinnacle'); for (let i = 0; i < others; i++) H.put('me:Mountain');
+    const n0 = H.log(/Valakut, the Molten Pinnacle triggers/, 50).length; H.put('me:Mountain'); H.settle();
+    check(`a Mountain enters with ${others} others: ${want ? 'it triggers' : 'no trigger'}`, H.log(/Valakut, the Molten Pinnacle triggers/, 50).length - n0 === want, H.log(/Valakut/, 5));
+  }
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

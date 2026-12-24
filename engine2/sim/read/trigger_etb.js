@@ -395,6 +395,8 @@ function fits(g, rd, evt, src, F) {
     if (rd.whose === 'enchanted' && (mine ? src.enchantsPlayer !== g : (!evt.opp || src.enchantsPlayer !== evt.opp.game))) return false;
     const G = mine ? g : ((evt.opp && evt.opp.game) || o.home || g);
     if (rd.owner === 'you' && (o.ownerCard ? o.ownerCard.h !== g : (o.stolen ? o.stolen.from !== g : !mine))) return false;
+    // A56 (Brainstealer Dragon: "a nonland permanent an opponent owns enters … under your control"): owned by another player
+    if (rd.owner === 'opp') { const ow = o.ownerCard && o.ownerCard.h ? o.ownerCard.h : o.stolen && o.stolen.from ? o.stolen.from : (mine ? (o.owner || g) : ((evt.opp && evt.opp.game) || o.home || null)); if (!ow || ow === g) return false; }
     if (!objFits(G, rd, o, src, F)) return false;
   }
   if (rd.untapped && o.tapped) return false;
