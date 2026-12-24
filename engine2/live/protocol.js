@@ -191,7 +191,8 @@
  *   concede       { }
  * Settings (any time):
  *   settings      { stops?: Stops | step[], stop?: { step, whose: 'mine'|'theirs', on: boolean }, ownStack?, autoPass?, passUntil?: 'end_of_turn'|null,
- *                   respond?: 'able'|'stops' }   'stops': auto-pass except at stops; a play sent unasked is taken at the next window
+ *                   main?: boolean, respond?: 'able'|'stops' }   'stops': auto-pass except at stops; a play sent unasked is taken at the next window
+ *                 `main` with passUntil 'end_of_turn': the person ended the turn itself (END TURN), so their own main phases are passed too
  * The escape hatch (by-hand corrections; each is recorded in the not-read list; its ops come back as echoes):
  *   board         { life?, poison?, hand?: n, library?: n, battlefield?: BoardCard[], graveyard?: BoardCard[], exile?: BoardCard[], command?: BoardCard[], quiet? }
  *                 the person's zones as they now are (only the zones given are reconciled).
