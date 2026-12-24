@@ -182,5 +182,26 @@ row('Overabundance', () => {
   check('another player\'s land: that player takes the damage', H.bf('op').includes('Savannah Lions') && o.you.life === 39 && g.you.life === 38, [o.you.life, g.you.life]);
 });
 
+console.log('AI no-ops: a counted draw/edict of zero; a protective modal spell on its own turn (a2-a4)');
+row('Shamanic Revelation', () => {
+  let r = turn(['Shamanic Revelation', 'Forest x20'], null, (H, g) => { puts(H, 'me', 'Forest', 6); H.put('me:Shamanic Revelation', 'hand'); });
+  check('no creature: not cast', !did(r.log, /cast Shamanic Revelation/), r.log);
+  r = turn(['Shamanic Revelation', 'Hill Giant', 'Forest x20'], null, (H, g) => { puts(H, 'me', 'Forest', 6); H.put('me:Hill Giant'); H.put('me:Shamanic Revelation', 'hand'); });
+  check('a creature: cast', did(r.log, /cast Shamanic Revelation/), r.log);
+});
+row('Urborg Justice', () => {
+  const r = turn(['Urborg Justice', 'Swamp x20'], ['Hill Giant', 'Plains x8'], (H, g) => { puts(H, 'me', 'Swamp', 3); H.put('op:Hill Giant'); H.put('me:Urborg Justice', 'hand'); });
+  check('no creature of ours died this turn: not cast', !did(r.log, /cast Urborg Justice/), r.log);
+});
+row('Restoration Magic', () => {
+  const r = turn(['Restoration Magic', 'Plains x20'], null, (H, g) => { puts(H, 'me', 'Plains', 3); H.put('me:Restoration Magic', 'hand'); });
+  check('not cast on its own turn at a land', !did(r.log, /cast Restoration Magic/), r.log);
+  const H = mk({ me: ['Restoration Magic', 'Hill Giant', 'Plains x8'], op: ['Murder', 'Swamp x8'], op2: [] }, { ai: true, cards }); const g = H.G('me'), o = H.G('op');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+  puts(H, 'me', 'Plains', 3); const y = H.put('me:Hill Giant'); H.put('me:Restoration Magic', 'hand'); H.put('op:Murder', 'hand');
+  H.cast('op:Murder', { pool: ['B', 'B', 'C'], aim: y }); H.settle();
+  check('cast in answer to Murder: the Giant lives', y.zone === 'battlefield' && g.you.graveyard.some(x => x.def.name === 'Restoration Magic'), [y.zone, H.log(/./, 99).slice(-6)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

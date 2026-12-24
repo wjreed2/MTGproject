@@ -26370,6 +26370,9 @@ function estimate(g, list, ctx) {
         if (lib && typeof n === 'number' && Number.isFinite(n) && n > lib.length) { v -= 100; break; }
         // an opponent's "whenever an opponent draws a card, … damage to them / they lose life" (Razorkin Needlehead, Sheoldred):
         // the life each card costs; a draw that would kill is never worth it, one that leaves little life is not worth it either
+        // twin a3 (Shamanic Revelation's "draw a card for each creature you control" with no creature): a counted draw that counts
+        // nothing now draws nothing
+        if (n === 0 && e.n && e.n.kind === 'count') break;
         const k = typeof n === 'number' && Number.isFinite(n) ? n : 1, loss = drawPunish(g, k), life = g.you && g.you.life;
         v += !loss || typeof life !== 'number' ? 2 : loss >= life ? -100 : 2 - loss * (life - loss <= 5 ? 3 : 0.25);
         // online decks 24 Dec (Faerie Mastermind's "{3}{U}: Each player draws a card"): each opponent's card weighs against ours,
@@ -26454,7 +26457,10 @@ function estimate(g, list, ctx) {
       case 'flip_coin': v += 0.5 * estimate(g, e.sub, ctx); break;
       case 'transform_flip': v += 0.5; break;
       case 'win_game': v += 100; break;
-      case 'scry': case 'surveil': case 'gain_life': case 'mill': case 'attach': v += 0.25; break;
+      case 'gain_life': {   // twin a3 (Shamanic Revelation's "4 life for each creature you control with power 4 or greater", none): life counted off nothing
+        let n = null; if (e.n && e.n.kind !== 'fixed' && g.you) try { n = F.quantity(g, e.n, Object.assign(Object.create(ctx || {}), { announcing: true }), 1); } catch (_) { n = null; }
+        if (n !== 0) v += 0.25; break; }
+      case 'scry': case 'surveil': case 'mill': case 'attach': v += 0.25; break;
       case 'modal': v += Math.max(0, ...((e.modes && e.modes.options) || []).map(o => estimate(g, o, ctx))); break;
       case 'branch': case 'repeat_for_each': v += estimate(g, e.sub, ctx); break;
       default: break;
