@@ -313,5 +313,12 @@ row('AI (a7): Final Fortune only with lethal on board; Toxic Deluge not for X=0'
   check('Toxic Deluge into a board: cast, X paid', did(r.log, /cast Toxic Deluge/) && did(r.log, /pays \d+ life/), r.log.filter(s => /Deluge|pays/.test(s)));
 });
 
+row('Nearby Planet: "Rangeling (This card is every land type …)" (a7)', () => {
+  const H = table(['Nearby Planet', 'Plains x30']); const g = H.G('me');
+  H.put('me:Plains'); const n = H.put('me:Nearby Planet'); H.settle(); n.tapped = false;
+  const u = g.sources().filter(s => s.obj === n).map(s => JSON.stringify(s.units || s.u || s.mana)).join();
+  check('every basic land type: one mana of any colour; no gap', n.zone === 'battlefield' && /W/.test(u) && /U/.test(u) && /B/.test(u) && /R/.test(u) && /G/.test(u) && !H.skips().length, [n.zone, u, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

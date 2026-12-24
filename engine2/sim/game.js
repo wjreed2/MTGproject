@@ -1008,6 +1008,7 @@ class Game {
         if (e.op === 'add_mana' && (sp => sp && !sp.unread)(SA.read(e.text || rec.a.text))) continue;
         if (e.op === 'add_mana' && /^(?:and )?you may spend mana as though it were mana of any colou?r to cast it\.?$/i.test(String(e.text || '').trim()) && (rec.a.effects || []).some(x => x.op === 'play_from_zone' && ((RPZ_S().read(x, rec.a, d) || {}).st || {}).onceAny && ((RPZ_S().read(x, rec.a, d) || {}).st || {}).zone === 'exile_counter')) continue;   // c5c34c (Evelyn, the Covetous): the permission's anyMana
         if (e.op === 'add_mana' && /^you may spend mana from snow sources as though it were mana of any colou?r to cast those spells\.?$/i.test(String(e.text || '').trim()) && (rec.a.effects || []).some(x => x.op === 'play_from_zone' && ((RPZ_S().read(x, rec.a, d) || {}).st || {}).snowAny)) continue;   // c5c34c (Draugr Necromancer): the permission's snowAny   // T326: a "spend mana as though …" rule filed as add_mana (Nathan Drake): Game#spendAnyFor
+        if (e.op === 'change_type' && d.rangeling && /^this card is every land type\.?$/i.test(String(e.text || '').trim())) continue;   // twin a7 (Nearby Planet: cards.js rangeling, its subtypes)
         if (e.op === 'discard' && (d.handAbilities || []).some(r => r && r.idx === 'dself')) continue;   // c5c34c (Circling Vultures): the hand ability cards.js made
         // trip3 (Demon of Catastrophes): "As an additional cost to cast this spell, sacrifice a creature" kept as a static too: the cost is
         // def.additional's (read/cost.js; Game#castable pays it)
