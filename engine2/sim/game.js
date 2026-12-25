@@ -9785,6 +9785,18 @@ class Game {
         if (!([].concat((pre.picked && pre.picked.get(e0)) || []).length)) return false;
       }
     }
+    // house22 (Tear Asunder unkicked, only our own artifacts and enchantments there): an AI spell whose first step is a required
+    // "exile / destroy / return target …" (any controller) with no target the AI would pick is not cast: no target, no spell (601.2c),
+    // and the mana stays. A kicked cast is left alone (its "instead" may aim elsewhere)
+    if (!pre && this.table && !this.isHuman && !d.isPermanent && !obj.isCopy && !obj.castCopy && !info.kicks && info.mode !== 'overload' && !opts?.aim && !opts?.target) {   // (a target the caller named: its own choice, t31 Ozai)
+      const e0 = ((d.statics || [])[0] && d.statics[0].a && d.statics[0].a.effects || [])[0];
+      if (e0 && (e0.op === 'exile' || e0.op === 'destroy' || e0.op === 'bounce') && e0.target && e0.target.who === 'any' && e0.target.n_targets && !e0.target.up_to && e0.target.object && !e0.target.object.all && !e0.target.object.zone && !e0.condition && effects.isTargeted(e0)) {
+        const pk = { src: obj, x: info.x, spell: true, quiet: true, want: opts?.target || null, aim: opts?.aim || null };   // (a look only: the cast announces again)
+        this.wantTarget = pk.want;
+        try { for (const rec of d.statics) effects.announce(this, rec.a.effects, pk); } finally { this.wantTarget = null; }
+        if (!([].concat((pk.picked && pk.picked.get(e0)) || []).length)) return false;
+      }
+    }
     // c5c34c (Hinata, Battlefield Thaumaturge): the targets chosen now, before paying (601.2c, 601.2f): the cost by their number,
     // planned again when it differs from the count castable made
     if (obj._tgtCost2 && this.table && info.mode !== 'free' && info.plan && info.cost && !obj.castCopy && !d.isPermanent && info.mode !== 'overload') {
@@ -14610,7 +14622,6 @@ const K2_WRONG = {
   // K7d: found while verifying craft
   // C1 (card-pass tables built from the card's text): parts that now run in the card pass but do the wrong thing (kernel scenarios)
   // K7b (harmonize cards): sentences other than harmonize that the kernel does not play right
-  'Petty Larceny': '"You may play those cards for as long as they remain exiled, and mana of any type can be spent to cast them": the two cards exiled from the opponent\'s library are never offered to its caster',
   'Glacial Dragonhunt': '"When you discard a nonland card this way, … deals 3 damage to target creature": a reflexive trigger, its target chosen after the discard; here the target is chosen as the spell is cast',
   // K7 (bargain cards): sentences other than bargain that the kernel does not play right
   // Kernel scenarios (scripts/sim-playtest-sonnet-b-test.js) check every sentence of these three, but the card pass cannot yet reach one part, so by the coverage rule they stay flagged

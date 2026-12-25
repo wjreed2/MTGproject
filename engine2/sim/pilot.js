@@ -220,7 +220,7 @@ function makePilot(options) {
     } else {
       const phantomList = def.statics.some(rec => (rec.a.effects || []).some(effects.isPhantom));
       // (house C4, Blue Sun's Zenith held 30 rounds: a spell with {X} in its cost is judged at an X of three, never at an unknown X)
-      for (const rec of def.statics) v += effects.estimate(g, rec.a.effects, def.cost && def.cost.x ? { phantomList, x: 3 } : { phantomList });
+      for (const rec of def.statics) v += effects.estimate(g, rec.a.effects, def.cost && def.cost.x ? { phantomList, x: 3, estDef: def } : { phantomList, estDef: def });   // (estDef: mix27, the spell weighed, for chooseSacAny)
       if (v < -10) p.sweeper = true;
       else if (ex('sweep3') && g.table && sweepShape(def)) p.sweeper = true;                // All Is Dust, a mass -X/-X
       // An edict ("each opponent sacrifices a creature"), however the data nests it: cast at what the opponents would lose.
@@ -1527,8 +1527,13 @@ function makePilot(options) {
           if (info && n >= 2 && !(reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) out.push({ obj: o, info, pr: 30 }); else add(o, 'hand');
           continue;
         } }
-      const theirs = g.opps.filter(x => !x.dead).reduce((n, x) => n + x.game.bf.filter(q => !q.def.isLand).reduce((m, q) => m + 2 + (x.game.isCreature(q) ? Math.max(0, x.game.chars(q).power) : 0), 0), 0);
-      if (info) { if (theirs >= 24 && !(reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) out.push({ obj: o, info, pr: 99 }); }
+      // house23 (Damn overloaded into our own 42 creatures, the one opponent left with 3): an overload whose target is not "you don't
+      // control" ("destroy each creature") sweeps our side too: each side counted by its filter, cast only when theirs is far bigger
+      const lf0 = (spellEffects(o.def).find(e => e && e.target && e.target.object) || {}).target, f0 = lf0 && lf0.object;
+      const both = !!(f0 && f0.controller !== 'opp'), fits = (h, q) => { if (!both) return !q.def.isLand; try { return q.zone === 'battlefield' && F.matches(h, Object.assign({}, f0, { text: null, controller: null }), q, o); } catch (_) { return false; } };
+      const worth = h => h.bf.filter(q => fits(h, q)).reduce((m, q) => m + 2 + (h.isCreature(q) ? Math.max(0, h.chars(q).power) : 0), 0);
+      const theirs = g.opps.filter(x => !x.dead).reduce((n, x) => n + worth(x.game), 0), mine = both ? worth(g) : 0;
+      if (info) { if (theirs >= 24 && (!both || theirs >= 2 * mine + 10) && !(reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) out.push({ obj: o, info, pr: 99 }); }
       else if (landsInPlay(g) < 5) add(o, 'hand');
     }
     // Alternative costs, when the card cannot be cast the ordinary way right now: evoke for the enters-effect,
@@ -2450,13 +2455,19 @@ function makePilot(options) {
       // house C3 / C10 / C65 (Sage of Hours forty times with no counters, adapt with counters on, a Reconfigure granted to a creature
       // that is no Equipment): an ability whose activation changed nothing anywhere is not activated again this turn
       const duds = g._dudActs && g._dudActs.key === g.turnKey ? g._dudActs.list : [];
-      const acts = abilityOptions(g).filter(x => !duds.some(d => d.obj === x.obj && d.rec === x.rec));
+      // house23 (Satya's Aethergeode Miner, "Pay {E}{E}: exile it, then return it", its energy paid back each time: 1,200 blinks in one
+      // turn, the game never ended): the same ability of the same card is activated at most 20 times a turn
+      const actN = g._actN && g._actN.key === g.turnKey ? g._actN.m : null, actK = x => x.obj.def.name + '|' + String((x.rec.a && x.rec.a.text) || '');
+      // (a cost of the card's own counters runs out by itself: Walking Ballista's sixty pings are no loop; energy is refundable, not exempt)
+      const ownCtr = x => { try { const r = require('./read/activated').read(x.rec.a, x.obj.def); return !!(r && r.counter && !r.counter.energy); } catch (_) { return false; } };
+      const acts = abilityOptions(g).filter(x => !duds.some(d => d.obj === x.obj && d.rec === x.rec) && !(actN && (actN.get(actK(x)) || 0) >= 20 && !ownCtr(x)));
       if (acts.length) {
         acts.sort((a, b) => b.v - a.v);
         const a0 = acts[0];
         if (a0.rec.a.effects && a0.rec.a.effects.length && a0.rec.a.effects.every(e => e.op === 'untap')) untapUses(g, a0.obj, a0.rec, true);
         const sig0 = boardSig(g, a0.obj);
         g.activate(a0.obj, a0.rec, a0.info);
+        { if (!g._actN || g._actN.key !== g.turnKey) g._actN = { key: g.turnKey, m: new Map() }; const k = actK(a0); g._actN.m.set(k, (g._actN.m.get(k) || 0) + 1); }
         if (!g.over && boardSig(g, a0.obj) === sig0) { if (!g._dudActs || g._dudActs.key !== g.turnKey) g._dudActs = { key: g.turnKey, list: [] }; g._dudActs.list.push({ obj: a0.obj, rec: a0.rec }); }
         continue;
       }
@@ -2654,6 +2665,14 @@ function makePilot(options) {
       return cands.slice().sort((a, b) => (killable(b) ? 1 : 0) - (killable(a) ? 1 : 0) || threat(g, b) - threat(g, a))[0];
     },
     /** "Each opponent must attack with at least one creature each combat if able" (Seeker of Slaanesh): the creature we would sacrifice first. */
+    // mix26 (Salinae's 1/1 token copy of Tecton, Malignant Ruin entered first: the 5/5 card went to the graveyard): the legend rule
+    // (704.5j) keeps the best of them: its size and counters, what is attached to it, a body that can attack now, a card before a token
+    chooseLegend(g, all) {
+      const score = o => { let c; try { c = g.chars(o); } catch (_) { c = { power: 0, toughness: 0 }; }
+        return Math.max(0, c.power || 0) + Math.max(0, c.toughness || 0) + Object.values(o.counters || {}).reduce((t, n) => t + Math.max(0, n || 0), 0)
+          + 3 * g.bf.filter(x => x.zone === 'battlefield' && x.attachedTo === o).length + (o.sick ? 0 : 1) + (o.isToken ? 0 : 2) + (o.isCommander ? 1 : 0); };
+      return all.slice().sort((a, b) => score(b) - score(a))[0] || null;
+    },
     chooseForcedAttacker(g, cands, src) { return this.chooseSacrifice(g, cands, 1, src)[0] || cands[0]; },
     /** "…unless a player has this creature deal N damage to them" (Barbarian Bully): the AI never takes it (a pump is not worth life). */
     // (T326 w.card, Pia's Revolution: a card it would get back: the damage taken to deny a costly one, with life to spare)
@@ -3876,6 +3895,10 @@ function makePilot(options) {
     // clearly smaller than it (a token, or a cheap nontoken creature with no mana ability) goes too
     chooseSacAny(g, cands, src, max, back) {
       if (cands.length && cands.every(o => o.def.isLand)) return cands.slice(0, max || Infinity);
+      // mix27 (Renounce at 30 life: fourteen Foods and 1/1 Humans for 28 life): a spell whose only payoff is life gives up nothing
+      // while its caster's life is healthy (15 or more)
+      if (src && src.def && !src.def.isPermanent && g.you.life >= 15) { const es = spellEffects(src.def);
+        if (es.length && es.some(e => e.op === 'gain_life') && es.every(e => e.op === 'gain_life' || e.op === 'sacrifice_forced' || e.op === 'sacrifice')) return []; }
       const worth = back ? back.power + back.toughness : 0;
       const small = o => back && g.isCreature(o) && g.chars(o).power + g.chars(o).toughness <= worth - 2 && (o.isToken || ((o.def.mv || 0) <= 2 && !o.def.manaAbilities.length));
       return cands.filter(o => o !== src && !o.isCommander && ((o.isToken && (!g.isCreature(o) || g.chars(o).power <= 1)) || small(o))).slice(0, max || Infinity);

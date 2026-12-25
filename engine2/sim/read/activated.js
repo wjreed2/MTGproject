@@ -742,6 +742,10 @@ function read(a, def) {
   // online mix (Throne of Eldraine: "{3}, {T}: Draw two cards. Spend only mana of the chosen color to activate this ability.", filed as
   // a spend_only restriction among the effects): the cost is paid in that colour (Game#activationCost: its generic as the colour's pips)
   if ((a.effects || []).some(e => e && e.op === 'restriction' && e.restriction_kind === 'spend_only' && /^spend only mana of the chosen colou?r to activate this ability\.?$/i.test(String(e.text || '').trim()))) rd.chosenColourCost = true;
+  // b78 (Atalya, Samite Master: "{X}, {T}: Choose one — … Spend only white mana on X." in each mode, filed as a spend_only restriction
+  // among the effects): X is paid in that colour, as Crypt Rats' sentence filed as a cost (rd.xColour, Game#activationCost)
+  if (!rd.xColour && /\{x\}/i.test(String((a.cost && a.cost.mana) || ''))) for (const e of (a.effects || []).flatMap(f => f && f.op === 'modal' && f.modes ? [].concat(...(f.modes.options || [])) : [f])) { const xm = e && e.op === 'restriction' && e.restriction_kind === 'spend_only' && /^spend only (white|blue|black|red|green) mana on x\.?$/i.exec(String(e.text || '').trim());
+    if (xm) { rd.xColour = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[xm[1].toLowerCase()]; break; } }
   try { Object.defineProperty(a, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); } catch (_) { a.rd = rd; }
   return rd;
 }

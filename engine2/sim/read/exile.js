@@ -659,6 +659,12 @@ function classify(e, rd, w, at, def, a) {
       : /\b(?:that player|defending player|an opponent)'?s? library\b|^(?:that player|defending player) exiles\b|\btheir library\b/.test(w) || (/exile one of them/.test(w) && /target opponent'?s library/.test(at)) ? 'that'
       : 'you';
     if (whose === 'that' && /\btarget (?:opponent|player)'?s library\b/.test(at)) whose = 'target';
+    // mix25 (Mohiam, Imperial Truthsayer): "exile the top card of two target players' libraries": each of them (effects.js exilePlayers 'target_players')
+    { const tp = /^exile the top card of (two|three) target players'? libraries$/.exec(w); if (tp) { whose = 'target_players'; rd.count = { n: tp[1] === 'two' ? 2 : 3 }; } }
+    // b81 (Petty Larceny): "… exile those cards face down. You may play those cards for as long as they remain exiled, and mana of any
+    // type can be spent to cast them": the cards exiled are playable by this player (effects.js exileBy: grant, rd.playThem)
+    { const pm = /\. you may play those cards for as long as they remain exiled(, and mana of any type can be spent to cast them)?$/.exec(w);
+      if (pm && /^exile those cards\b/.test(w)) rd.playThem = { dur: 'exiled', anyMana: !!pm[1], verb: 'play' }; }
     // T326 (Breeches, Brazen Plunderer): "Whenever one or more Pirates you control deal damage to your opponents, exile the top card of
     // each of those opponents' libraries": only the opponents that damage was dealt to (effects.js exilePlayers 'damaged')
     if (/\beach of those opponents'? libraries\b/.test(w) && /\bdeals? (?:combat )?damage to (?:your opponents|one or more (?:of your )?opponents)\b/.test(at)) whose = 'damaged';
