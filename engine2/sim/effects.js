@@ -11678,7 +11678,7 @@ const OPS = {
       // is an Aura with enchant creature from now on (its own words; 303.4, 704.5m: off to the graveyard once its host has gone)
       const becomes = rd.asAura && w === ctx.src && !w.def.isAura && /\bit becomes an aura with "?enchant creature\b/i.test(String(ctx.abilityText || (ctx.rec && ctx.rec.a && ctx.rec.a.text) || ''));
       if (becomes && host && host.zone === 'battlefield' && (host.home || g).isCreature(host)) { const d = w.def;
-        w.def = d._asAura || (d._asAura = Object.assign(Object.create(d), { isAura: true, auraNeedsHost: true, subtypes: (d.subtypes || []).concat(['Aura']), subLc: (d.subLc || []).concat(['aura']), keywords: new Map([...d.keywords, ['enchant', 'creature']]), formBase: d.formBase || d, _asAura: null }));
+        w.def = d._asAura || (d._asAura = Object.assign(Object.create(d), { isAura: true, auraNeedsHost: true, subtypes: (d.subtypes || []).concat(['Aura']), subLc: (d.subLc || []).concat(['aura']), keywords: new Map([...d.keywords, ['enchant', 'creature']]), formBase: d.formBase || d, becameAura: true, _asAura: null }));
         g.dirty(); }
       // T326 (Last Voyage of the _____): it became an Aura with enchant creature, but no creature came back to attach it to: an Aura
       // attached to nothing goes to its owner's graveyard (704.5m; its leaves trigger sacrifices no enchanted creature)
@@ -21265,7 +21265,11 @@ function gyReturn(g, e, ctx) {
     }
     ctx.last = [];
     const did = new Set();
-    for (const { h, o } of picked) { const p = putBack(h, o, h, Object.assign({}, rd, { control: 'owner' }), ctx); if (p) { ctx.last.push(p); did.add(h); g.note(`    ${h.name} returns ${o.def.name} → ${where}`); } }
+    // tw a31 (Pyrrhic Revival: "Each player returns each creature card from their graveyard to the battlefield with an additional -1/-1
+    // counter on it"): the put_counter after it (with_return) is put as each one enters (122.6)
+    const withK = rd.to === 'battlefield' ? withCountersOf(g, ctx, rd) : null;
+    for (const { h, o } of picked) { const p = putBack(h, o, h, Object.assign({}, rd, { control: 'owner' }), ctx, withK && (!withK.fits || withK.fits(o)) ? { putCounters: withK.map } : undefined); if (p) { ctx.last.push(p); did.add(h); g.note(`    ${h.name} returns ${o.def.name} → ${where}`); } }
+    if (withK && withK.e && ctx.last.length) { ctx.enteredWith = { e: withK.e, objs: ctx.last.slice(), kind: withK.kind }; if (withK.way) ctx.enteredWay = ctx.enteredWith.objs; }
     // T313 (Tempt with Immortality): a tempting offer: the opponents who took it (read/repeat_for_each.js 'tempted' counts them)
     if (rd.who === 'each_opponent') ctx.tempted = [...did].filter(h => h !== g).length;
     return ctx.last.length > 0;
