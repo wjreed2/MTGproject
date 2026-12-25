@@ -6707,6 +6707,13 @@ const OPS = {
       Object.defineProperty(sh, 'rd', { value: { gy: true, form: 'blink', to: 'battlefield', mine: true, control: 'you', obj: 'that', key: '' }, enumerable: false, writable: true, configurable: true });
       return OPS.reanimate(g, sh, ctx);
     }
+    // tw a34 (read/gain_control.js 'reveal_hit': Jhoira, Weatherlight Corsair): reanimate's own put of the card the reveal-until found
+    if (rd.form === 'reveal_hit') {
+      if (ctx.announcing) return false;
+      const sh = { op: 'reanimate', zone_from: 'library', target: { who: 'you' }, text: e.text };
+      Object.defineProperty(sh, 'rd', { value: { gy: true, form: 'reveal_hit', control: 'you', key: '' }, enumerable: false, writable: true, configurable: true });
+      return OPS.reanimate(g, sh, ctx);
+    }
     // T42, CR 722: "You control target player during that player's next turn": the player chosen on the stack (chosenPlayer;
     // gone or no longer legal on resolution: runList leaves it out); Table#_ctlTurn hands that turn's decisions to g's pilot
     // T326 (Cruel Entertainment, read/gain_control.js 'turn_swap'): two target players, the second another than the first; as it
@@ -21730,6 +21737,7 @@ function mvCapOf(rd, ctx, g) {
   if (rd.mvCap === 'x') return ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid != null ? ctx.src.xPaid : null;
   if (rd.mvCap === 'damage') return ctx.evt && ctx.evt.amount != null ? ctx.evt.amount : null;
   if (rd.mvCap === 'last_mv') { const o = [].concat(ctx.removedAll || [], ctx.last || []).find(x => x && x.def); if (o) return o.def.mv || 0; }   // T249 (Press the Enemy)
+  if (rd.mvCap === 'last_mv' && ctx.countered && ctx.countered.obj && ctx.countered.obj.def) { const o = ctx.countered.obj; return (o.def.mv || 0) + (o.castX || 0); }   // tw a34 (Reinterpret: "Counter target spell. You may cast a spell with equal or lesser mana value": the spell countered, as it last existed on the stack)
   // online decks 24 Dec (Kellan, the Kid: "whenever you cast a spell from anywhere other than your hand, you may cast a spell
   // with equal or lesser mana value"): with no step before it, the cap is the spell that set off the trigger
   if (rd.mvCap === 'last_mv' || rd.mvCap === 'evt_mv') { const o = ctx.evt && (ctx.evt.spell || ctx.evt.obj); return o && o.def ? (o.def.mv || 0) + (o.xPaid || 0) * ((o.def.cost && o.def.cost.x) || 0) : null; }

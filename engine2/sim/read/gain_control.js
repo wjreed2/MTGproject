@@ -583,6 +583,13 @@ function read(e, a, def, clause) {
     const i = a.effects.indexOf(e), pv = i > 0 ? a.effects[i - 1] : null;
     if (pv && pv.op === 'exile' && /\byou own\b/.test(lc(pv.text))) rd = { form: 'blink' };
   }
+  // tw a34 (Jhoira, Weatherlight Corsair): "You put that card onto the battlefield under your control" right after a target opponent's
+  // reveal-until (read/reveal.js 'until', rest 'bottom_random'): the card it found (effects.js hands it to reanimate's 'reveal_hit')
+  if ((!rd || rd.unread) && /^you put that card onto the battlefield under your control\.?$/.test(s) && !(a && Array.isArray(a.effects)) && /\btarget opponent reveals cards from the top of their library until they reveal an? [a-z ]+ card\. you put that card onto the battlefield under your control\b[^.]*\. that player puts the rest of the revealed cards on the bottom of their library in a random order\b/.test(at)) rd = { form: 'reveal_hit' };   // (run with the ability's words only)
+  if ((!rd || rd.unread) && /^you put that card onto the battlefield under your control\.?$/.test(s) && a && Array.isArray(a.effects)) {
+    const i0 = a.effects.indexOf(e), i = i0 >= 0 ? i0 : a.effects.findIndex(x => x && x.op === 'gain_control' && x.text === e.text), pv = i > 0 ? a.effects[i - 1] : null;   // (a trigger's copy of the effect)
+    if (pv && pv.op === 'reveal') { let r = null; try { r = require('./reveal').read(pv, a, def); } catch (_) {} if (r && r.form === 'until' && r.whose === 'aim' && r.rest === 'bottom_random') rd = { form: 'reveal_hit' }; }
+  }
   // T244: an emblem's (Dack Fayden) "Whenever you cast a spell that targets one or more permanents, gain control of those
   // permanents": the permanents the cast spell targets, for good (effects.js 'spell_targets'); only that whole trigger
   if (!rd && /(?:^|")whenever you cast a spell that targets one or more permanents, gain control of those permanents\.?"?$/.test(at || s)) rd = { form: 'spell_targets', dur: 'perm' };

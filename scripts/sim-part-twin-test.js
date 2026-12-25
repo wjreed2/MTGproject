@@ -1055,5 +1055,64 @@ row('Abyssal Lotus', () => {
   }
 });
 
+console.log('"Counter target spell. You may cast a spell with equal or lesser mana value from your hand without paying its mana cost." (a34 game 7: Reinterpret, "free cast: mana value cap not known (last_mv)")');
+row('Reinterpret', () => {
+  const H = table(['Reinterpret', 'Craw Wurm', 'Hill Giant', 'Island x15', 'Mountain x15'], ['Hill Giant', 'Mountain x8']); const g = H.G('me'), op = H.G('op');
+  puts(H, 'me', 'Island', 2); puts(H, 'me', 'Mountain', 2); H.put('me:Reinterpret', 'hand'); H.put('me:Craw Wurm', 'hand'); H.put('me:Hill Giant', 'hand');
+  const sp = H.put('op:Hill Giant', 'hand'); op.move(sp, 'stack'); H.t.stack.push({ kind: 'spell', g: op, obj: sp, label: 'Hill Giant', ctx: {}, resolve: () => op.move(sp, 'battlefield') });
+  H.cast('me:Reinterpret'); H.settle();
+  check('the opposing Hill Giant (4) is countered; our Hill Giant (4) is cast free, Craw Wurm (6) is not', sp.zone === 'graveyard' && H.bf('me').some(n => /^Hill Giant/.test(n)) && H.z('me', 'hand').includes('Craw Wurm'), [sp.zone, H.bf('me'), H.z('me', 'hand'), H.log(/./, 5)]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
+console.log('"Whenever Jhoira enters or attacks, target opponent reveals cards from the top of their library until they reveal a historic permanent card. You put that card onto the battlefield under your control and lose life equal to that permanent\'s mana value. That player puts the rest … on the bottom …" (a34 game 46: Jhoira, Weatherlight Corsair, "reveal not read")');
+row('Jhoira, Weatherlight Corsair', () => {
+  for (const how of ['enters', 'attacks']) {
+    const H = table(['Jhoira, Weatherlight Corsair', 'Swamp x30'], ['Hill Giant x3', 'Sol Ring', 'Mountain x8']); const g = H.G('me'), op = H.G('op');
+    const lib = op.you.library, sr = lib.find(o => o.def.name === 'Sol Ring'), gs = lib.filter(o => o.def.name === 'Hill Giant');
+    if (how === 'attacks') { lib.splice(lib.indexOf(sr), 1); H.put('me:Jhoira, Weatherlight Corsair').sick = false; H.settle(); }   // (its enters trigger first, with no historic card to find)
+    const lifeE = g.you.life;
+    for (const x of [sr, ...gs]) if (lib.includes(x)) lib.splice(lib.indexOf(x), 1); lib.unshift(...gs, sr);
+    const life0 = g.you.life;
+    if (how === 'enters') { H.put('me:Jhoira, Weatherlight Corsair', 'hand'); puts(H, 'me', 'Swamp', 6); H.t.active = g; g.phase = 'main1'; H.cast('me:Jhoira, Weatherlight Corsair'); H.settle(); }
+    else { check('no historic permanent card: nothing put, no life lost (not Jhoira\'s own mana value)', lifeE === 40 && !H.bf('me').includes('Sol Ring'), [lifeE, H.log(/reveals|life/, 4)]); H.turn('me', { attack: [['me:Jhoira, Weatherlight Corsair', 'op']] }, { op: { blocks: {} } }); }
+    check(`${how}: Sol Ring (the first historic permanent) is ours, 1 life lost, the three Hill Giants on the bottom`, H.bf('me').includes('Sol Ring') && !lib.includes(sr) && g.you.life === life0 - 1 && lib.slice(-3).every(o => o.def.name === 'Hill Giant'), [H.bf('me'), g.you.life - life0, lib.slice(-3).map(o => o.def.name), H.log(/./, 6)]);
+    check('no gap', !H.skips().length, H.skips());
+  }
+});
+
+console.log('A counter on each creature of ours that none can get is not paid for (a34 game 169: Shalai, Voice of Plenty\'s {4}{G}{G} activated under Solemnity, every counter refused)');
+row('AI: Shalai, Voice of Plenty under Solemnity', () => {
+  for (const sol of [true, false]) {
+    const opB = sol ? ['Solemnity', 'Plains x8'] : ['Plains x8'];
+    const r = turn(['Shalai, Voice of Plenty', 'Grizzly Bears', 'Forest x30'], opB, (H, g) => { puts(H, 'me', 'Forest', 6); H.put('me:Shalai, Voice of Plenty').sick = false; H.put('me:Grizzly Bears').sick = false; g.you.landPlays = 0; if (sol) H.put('op:Solemnity'); }, ['Plains x8']);
+    check(sol ? 'Solemnity: not activated' : 'no Solemnity: activated', did(r.log, /activate Shalai, Voice of Plenty/) === !sol, r.log.filter(s => /Shalai|counter/.test(s)).slice(0, 4));
+  }
+});
+
+console.log('A sacrifice for mana never takes the permanent whose ability it pays for (a35 game 150: Krark-Clan Ironworks sacrificed Argent Dais to pay Argent Dais\'s "{2}, {T}, Remove two oil counters": crash)');
+row('Krark-Clan Ironworks + Argent Dais', () => {
+  for (const thopter of [false, true]) {
+    const H = table(['Krark-Clan Ironworks', 'Argent Dais', 'Ornithopter', 'Plains x20'], ['Hill Giant', 'Mountain x8']); const g = H.G('me');
+    H.put('me:Krark-Clan Ironworks'); const dais = H.put('me:Argent Dais'); dais.tapped = false; dais.counters = { oil: 2 }; if (thopter) H.put('me:Ornithopter'); H.put('op:Hill Giant');
+    const rec = dais.def.activated.find(r => /oil counters/.test(r.a.text || ''));
+    const info = g.activatable(dais, rec);
+    if (!thopter) { check('only Argent Dais to sacrifice: not activatable', !info, info && info.plan); continue; }
+    check('an Ornithopter to sacrifice: activatable', !!info, null);
+    if (info) { g.activate(dais, rec, info); H.settle(); }
+    check('Ornithopter sacrificed, Argent Dais stays, Hill Giant exiled', !H.bf('me').includes('Ornithopter') && H.bf('me').some(n => /^Argent Dais/.test(n)) && H.z('op', 'exile').includes('Hill Giant'), [H.bf('me'), H.z('op', 'exile'), H.log(/./, 6)]);
+    check('no gap', !H.skips().length, H.skips());
+  }
+});
+
+console.log('An optional loop of new sources ends (a35 game 93: Ondu Spiritdancer as an enchantment under Secret Arcade copied itself, each copy a new "only once each turn", until the kernel stopped at 20000 triggers)');
+row('AI: Ondu Spiritdancer under Enchanted Evening', () => {
+  const H = table(['Ondu Spiritdancer', 'Enchanted Evening', 'Plains x30']); const g = H.G('me');
+  puts(H, 'me', 'Plains', 5); H.put('me:Enchanted Evening'); H.put('me:Ondu Spiritdancer', 'hand'); H.t.active = g; g.phase = 'main1';
+  const t0 = Date.now(); H.cast('me:Ondu Spiritdancer'); H.settle();
+  const n = H.bf('me').filter(s => /^Ondu Spiritdancer/.test(s)).reduce((k, s) => k + (+(/^(\d+)× /.exec(s) || [0, 1])[1]), 0);
+  check('it copies itself, then stops (at most 51 Spiritdancers, the loop not cut by the kernel)', n > 1 && n <= 51 && !H.log(/more than 20000 triggers/, 1).length, [n, Date.now() - t0]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
