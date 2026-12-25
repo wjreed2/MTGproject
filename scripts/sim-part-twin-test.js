@@ -1159,5 +1159,14 @@ row('AI: attacking into toughness damage', () => {
   check('Doran out: Viscera Seer stays home', !did(r.log, /attack with .*Viscera Seer/), r.log.filter(s => /attack|block/.test(s)));
 });
 
+console.log('"When Dermoplasm is turned face up, you may put a creature card with a morph ability from your hand onto the battlefield face up. If you do, return Dermoplasm to its owner\'s hand." (r2: "filter: with a morph ability")');
+row('Dermoplasm', () => {
+  const H = table(['Dermoplasm', 'Exalted Angel', 'Island x30']); const g = H.G('me');
+  const d = H.put('me:Dermoplasm'); g.putFaceDown(d, 'morph'); H.put('me:Exalted Angel', 'hand'); H.t.active = g; g.phase = 'main1';
+  g.turnFaceUp(d, 'morph'); H.settle();
+  check('Exalted Angel (morph) onto the battlefield face up, Dermoplasm back in hand', H.bf('me').includes('Exalted Angel') && d.zone === 'hand', [H.bf('me'), d.zone, H.log(/./, 4)]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
