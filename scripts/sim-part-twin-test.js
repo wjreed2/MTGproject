@@ -1178,5 +1178,17 @@ row('Stasis of a player who left', () => {
   check('our untap step happens: Grizzly Bears untapped', !b.tapped && !H.log(/^\[1\] untap step skipped/, 99).length, [b.tapped, H.log(/untap/, 3)]);
 });
 
+console.log('A pact is not cast in response without the lands to pay its upkeep (r3 game 33: Pact of Negation on turn 2 with one land, the game lost at the next upkeep)');
+row('AI: Pact of Negation', () => {
+  for (const [land, n, want] of [['Island', 1, false], ['Mountain', 5, false], ['Island', 5, true]]) {
+    const H = table(['Pact of Negation', 'Island x30', 'Mountain x10'], ['Craw Wurm', 'Forest x8']); const g = H.G('me'), op = H.G('op');
+    puts(H, 'me', land, n); H.put('me:Pact of Negation', 'hand');
+    const sp = H.put('op:Craw Wurm', 'hand'); op.move(sp, 'stack'); const top = { kind: 'spell', g: op, obj: sp, label: 'Craw Wurm', ctx: {}, resolve() {} }; H.t.stack.push(top);
+    const c = makePilot().chooseCounter(g, top);
+    check(`${n} ${land}${n > 1 ? 's' : ''}: ${want ? 'countered with Pact' : 'no Pact ({3}{U}{U} next upkeep)'}`, !!(c && c.obj.def.name === 'Pact of Negation') === want, c && c.obj.def.name);
+    H.t.stack.length = 0;
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
