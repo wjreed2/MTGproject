@@ -113,7 +113,7 @@ function scopeOf(subj, e, a, def) {
   const nm = def ? lc(def.name).split(' // ')[0] : '', short = nm.split(/,| of the | the /)[0];   // (e2: "Gideon" of Gideon of the Trials)
   if (/^(this (creature|land|artifact|permanent|enchantment|vehicle|equipment|token|card|aura|class|saga|case|planeswalker)|this ~|~|it|he|she)$/.test(s) && (!f || f.or_self) && !/^(it|he|she)$/.test(s)) return { k: 'self' };
   if (nm && (s === nm || s === short)) return { k: 'self' };
-  if (/^(it|he|she|they|that (creature|land|permanent|artifact|token|card|enchantment)|those (creatures|permanents|lands|tokens)|the (token|creature|chosen permanents?)|each of (them|those creatures|those lands))$/.test(s)) return (f && f.or_self && !f.types && /^(it|he|she)$/.test(s) && !/\btarget\b/.test(lc(a && a.text))) ? { k: 'self' } : { k: 'it' };
+  if (/^(it|he|she|they|that (creature|land|permanent|artifact|token|card|enchantment)|those (creatures|permanents|lands|tokens)|the (token|creature|chosen permanents?)|each of (them|those creatures|those lands))$/.test(s)) return (f && f.or_self && !f.types && /^(it|he|she)$/.test(s) && !/\btarget\b/.test(lc(a && a.text))) ? { k: 'self' } : /^(they|those |each of )/.test(s) ? { k: 'it', plural: true } : { k: 'it' };   // (tw: Nissa, Sage Animist's "they become …": every one of them)
   if (/^(enchanted|equipped|fortified) (creature|permanent|land|artifact|enchantment|planeswalker|vehicle|plains|island|swamp|mountain|forest)$/.test(s)) return { k: 'host' };
   // T220: "Commander creatures you own have base power and toughness 10/10 …" (Raised by Giants, 903.3): its owner's commanders,
   // whoever controls them (filter.js "commander creatures you own")

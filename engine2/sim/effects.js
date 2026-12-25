@@ -7755,7 +7755,7 @@ const OPS = {
     const rd = PUMP.of(e, ctx.abilityText);
     if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'pump not read: ' + String(rd.unread).slice(0, 120));
     if (rd.covered) return false;
-    if (rd.animate) return OPS.change_type(g, { op: 'change_type', target: e.target, duration: e.duration, text: rd.animate }, ctx);
+    if (rd.animate) return OPS.change_type(g, Object.assign({ op: 'change_type', duration: e.duration, text: rd.animate }, /^they\b/i.test(rd.animate) ? {} : { target: e.target }), ctx);
     if (rd.stickerNone) return false;   // e3e415 (Wolf in _____ Clothing, read/pump.js): no sticker is put, so no "when you do"
     if (rd.double) return doublePT(g, e, ctx, rd);
     if (rd.pickDistinct) {   // T326 (Sigardian Zealot, read/pump.js): any number of creatures, no two with the same power; the AI its own, attackers first then the strongest of each power
@@ -17177,8 +17177,8 @@ function shapeOp(g, e, ctx, rdOver) {
       const cands = [].concat(ctx.blinked || [], ctx.last || [], ctx.aimed ? [].concat(ctx.aimed) : [], ctx.evt && ctx.evt.obj && !aimedStep ? [ctx.evt.obj] : []);
       if (!cands.length && ctx.picked) for (const xs of ctx.picked.values()) for (const x of xs || []) if (x && x.zone === 'battlefield') cands.push(x);
       const live = [...new Set(cands)].filter(o => o && o.zone === 'battlefield');
-      objs = ctx.last && ctx.last.length ? live.filter(o => ctx.last.includes(o) || (ctx.blinked || []).includes(o)) : live.slice(0, 1);
-      if (!objs.length) objs = live.slice(0, 1);
+      objs = ctx.last && ctx.last.length ? live.filter(o => ctx.last.includes(o) || (ctx.blinked || []).includes(o)) : sc.plural ? live : live.slice(0, 1);
+      if (!objs.length) objs = sc.plural ? live : live.slice(0, 1);
     } else if (sc.k === 'each') {
       let whose = sc.whose, games = null;
       if (whose === 'target_player') { const tp = ctx.tpNow || (ctx.tpPick && [...ctx.tpPick.values()][0]) || null; games = tp && tp.self ? [g] : tp && tp.opp && tp.opp.game ? [tp.opp.game] : oppsFor(g, side(e, ctx, 'opp1')).map(p => p.game).filter(Boolean); }

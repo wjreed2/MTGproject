@@ -960,5 +960,25 @@ row('Sylvan Awakening', () => {
   check('no gap', !H.skips().length, H.skips());
 });
 
+console.log('A self-animation filed as a pump (Stuffed Bear: "{2}: This artifact becomes a 4/4 green Bear artifact creature until end of turn.", did nothing)');
+row('Stuffed Bear', () => {
+  const H = table(['Stuffed Bear', 'Forest x20']); const g = H.G('me');
+  for (let i = 0; i < 3; i++) H.put('me:Forest'); H.put('me:Stuffed Bear');
+  H.t.active = g; g.phase = 'main1'; H.activate('me:Stuffed Bear', 0); H.settle();
+  const b = g.bf.find(o => o.def.name === 'Stuffed Bear');
+  check('a 4/4 creature this turn', g.isCreature(b) && g.chars(b).power === 4 && g.chars(b).toughness === 4, [g.isCreature(b), g.chars(b).power]);
+});
+
+console.log('"Untap up to six target lands. They become 6/6 Elemental creatures. They\'re still lands." (Nissa, Sage Animist: one land, or none, animated)');
+row('Nissa, Sage Animist -7', () => {
+  const H = table(['Nissa, Vastwood Seer // Nissa, Sage Animist', 'Forest x20']); const g = H.G('me');
+  for (let i = 0; i < 3; i++) H.put('me:Forest'); H.put('me:Nissa, Vastwood Seer // Nissa, Sage Animist');
+  const n = g.bf.find(o => /Nissa/.test(o.def.name)); n.frontDef = n.def; n.def = n.def.backDef; n.counters = { loyalty: 8 };
+  g.bf.forEach(o => { if (o.def.isLand) o.tapped = true; });
+  H.t.active = g; g.phase = 'main1'; H.activate('me:' + n.def.name, n.def.loyaltyAbilities.findIndex(r => /6\/6/.test(r.a.text)), { loyalty: true }); H.settle();
+  const ls = g.bf.filter(o => o.def.isLand);
+  check('every land untapped and a 6/6 creature', ls.length >= 3 && ls.every(o => !o.tapped && g.isCreature(o) && g.chars(o).power === 6), ls.map(o => [o.tapped, g.isCreature(o), g.chars(o).power]));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

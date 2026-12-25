@@ -84,6 +84,10 @@ function readOne(e, abilityText) {
   // and haste. They're still lands." filed as a pump of lands: what they become is a type change (effects.js pump rd.animate: change_type
   // with the ability's whole sentence; the keyword grants beside it give what it already gives)
   if (/^all lands you control become \d+\/\d+ [a-z ]+ creatures$/i.test(own) && /\bthey'?re still lands\.?$/i.test(at)) { rd.animate = at; return rd; }
+  // (Stuffed Bear: "This artifact becomes a 4/4 green Bear artifact creature until end of turn."; Nissa, Sage Animist: "They become 6/6
+  // Elemental creatures. They're still lands."): the same, on itself or on the step before's objects
+  if (/^(?:this (?:artifact|land|permanent|enchantment)|~) becomes an? \d+\/\d+ [a-z ]*\bcreature(?: with [a-z ,]+)?(?: until end of turn)?\.?$/i.test(own)
+    || /^they become \d+\/\d+ [a-z ]+ creatures\. they'?re still lands\.?$/i.test(own)) { rd.animate = own; return rd; }
   /* c5c34c (Joint Assault): "Target creature gets +2/+2 until end of turn. If it's paired with a creature, that creature also gets +2/+2 until
      end of turn.": the target's soulbond mate (702.95), if it has one (effects.js pump rd.pairMate; the condition is this reading's) */
   if (/^that creature also gets \+2\/\+2 until end of turn\.?$/i.test(own) && e.condition && /^if it'?s paired with a creature$/i.test(String(e.condition.text || '').trim()) && /^target creature gets \+2\/\+2 until end of turn\. if it'?s paired with a creature, that creature also gets \+2\/\+2 until end of turn\.?$/i.test(at)) { rd.p = [2, 0]; rd.t = [2, 0]; rd.pairMate = true; rd.condRead = true; return rd; }
