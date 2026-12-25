@@ -1125,5 +1125,16 @@ row('Recursive Recruitment (flashback)', () => {
   check('no gap', !H.skips().length, H.skips());
 });
 
+console.log('"Whenever you discard one or more land cards, you may exile one of them from your graveyard. If you do, put that card onto the battlefield tapped at the beginning of the next end step." (a35: Goramou the Coral-Taken, "permission with no duration")');
+row('Goramou the Coral-Taken', () => {
+  const H = table(['Goramou the Coral-Taken', 'Forest x30']); const g = H.G('me');
+  H.put('me:Goramou the Coral-Taken'); H.settle(); const f = H.put('me:Forest', 'hand'); H.t.active = g; g.phase = 'main1';
+  g.discard(f); H.settle();
+  check('the discarded Forest is exiled', f.zone === 'exile', [f.zone, H.log(/./, 4)]);
+  H.turn('me', {}, {});
+  check('…and is on the battlefield, tapped, after the end step', f.zone === 'battlefield' && f.tapped, [f.zone, f.tapped, H.log(/Goramou/, 4)]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
