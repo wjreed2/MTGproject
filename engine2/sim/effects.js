@@ -26407,10 +26407,11 @@ function estimate(g, list, ctx) {
     // mix24 (Pitiless Carnage: "Sacrifice any number of permanents you control, then draw that many cards", cast with nothing the AI
     // gives up): the AI's own choice (pilot chooseSacAny) of none is worth nothing, and "that many" after it counts none
     if (e.op === 'sacrifice_forced' && e.rd && e.rd.any && e.rd.who === 'you' && e.rd.f && g.bf && g.pilot && g.pilot.chooseSacAny) {
-      let ps = [1]; try { const cs = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && F.matches(g, e.rd.f, o, ctx && ctx.src)); ps = g.pilot.chooseSacAny(g, cs, ctx && ctx.src) || []; } catch (_) { ps = [1]; }
+      let ps = [1]; try { const cs = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && F.matches(g, e.rd.f, o, ctx && ctx.src)); ps = g.pilot.chooseSacAny(g, cs, (ctx && ctx.src) || (ctx && ctx.estDef ? { def: ctx.estDef } : undefined)) || []; } catch (_) { ps = [1]; }
       if (!ps.length) { sacNone = true; continue; }
     }
-    if (sacNone && e.n && e.n.kind === 'variable' && (() => { try { return require('./read/amount').read(e.n).what === 'carry'; } catch (_) { return false; } })()) continue;
+    // (mix27 Renounce: "2 life for each permanent sacrificed this way": a count of the step, none)
+    if (sacNone && e.n && e.n.kind === 'variable' && (() => { try { const r = require('./read/amount').read(e.n); return r.what === 'carry' || (r.count === 'step' && r.step === 'removed' && r.verb === 'sacrificed'); } catch (_) { return false; } })()) continue;
     // mix23 (Crypt Incursion: "Exile all creature cards from target player's graveyard. You gain 3 life for each card exiled this way",
     // cast on turn three with every graveyard empty): exiling all of a kind from graveyards none of which holds one does nothing
     if (e.op === 'exile' && e.target && e.target.object && e.target.object.all && e.target.object.zone === 'graveyard' && (e.target.object.types || []).length) {

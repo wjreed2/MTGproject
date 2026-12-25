@@ -2092,5 +2092,26 @@ row("Petty Larceny: the two cards exiled from the opponent's library are ours to
     const o = H.G('op'); const sa = o.you.library.filter(c => c.def.name === 'Serra Angel').slice(0, 2); for (const c of sa) { o.you.library.splice(o.you.library.indexOf(c), 1); o.you.library.unshift(c); } });
   check('Serra Angel cast from exile, no gaps', did(a.log, /cast Serra Angel from exile/) && a.g.bf.some(o => o.def.name === 'Serra Angel') && a.H.skips().length === 0, [a.log.filter(l => /Petty|exile|Serra/.test(l)).slice(0, 6), a.H.skips()]);
 });
+row("Renounce: not cast at a healthy 30 life to trade our tokens for life (online mix27)", () => {
+  const a = turn(['Renounce', 'Serra Angel x8', 'Plains x10'], ['Plains x8'], (H, g) => { lands(H, 3, 'Plains'); for (let i = 0; i < 4; i++) { const o = H.put('me:Serra Angel'); o.isToken = true; } g.you.life = 30; H.put('me:Renounce', 'hand'); });
+  const b = turn(['Renounce', 'Serra Angel', 'Gingerbrute x8', 'Plains x10'], ['Plains x8'], (H, g) => { lands(H, 3, 'Plains'); for (let i = 0; i < 4; i++) { const o = H.put('me:Gingerbrute'); o.isToken = true; } g.you.life = 30; H.put('me:Renounce', 'hand'); });
+  check('1/1 tokens at 30 life: Renounce kept, none sacrificed', !did(b.log, /cast Renounce/) && b.g.bf.filter(o => o.def.name === 'Gingerbrute').length === 4, b.log.filter(l => /Renounce|sacrifice/.test(l)).slice(0, 5));
+  check('Renounce kept, the Angels kept', !did(a.log, /cast Renounce/) && a.g.bf.filter(o => o.def.name === 'Serra Angel').length === 4, a.log.filter(l => /Renounce|sacrifice/.test(l)).slice(0, 5));
+});
+row("Card-lock witnesses (unseen after the 24 Dec evening pilot changes): Murderous Rider, Clavileño, Summon: Knights of Round played by name", () => {
+  { const H = mk({ me: ['Murderous Rider', 'Swamp x8'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards });
+    const g = H.G('me'); const r = H.put('me:Murderous Rider'); H.settle(); g.move(r, 'graveyard'); H.settle();
+    check('Murderous Rider dies: on the bottom of its owner\'s library', r.zone === 'library' && g.you.library[g.you.library.length - 1] === r && H.skips().length === 0, [r.zone, H.skips()]); }
+  { const H = mk({ me: ['Clavileño, First of the Blessed', 'Plains x8'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards });
+    const g = H.G('me'); const c = H.put('me:Clavileño, First of the Blessed'); c.sick = false; H.settle();
+    H.turn('me', { attack: [['me:Clavileño, First of the Blessed', 'op']] });
+    const h0 = g.you.hand.length; g.move(c, 'graveyard'); H.settle();
+    const tok = g.bf.filter(o => o.isToken && /Vampire Demon/.test(o.def.name));
+    check('Clavileño: attacking, it becomes a Demon with the granted dies trigger: a card drawn, a tapped 4/3 Vampire Demon', g.you.hand.length - h0 === 1 && tok.length === 1 && tok[0].tapped && H.skips().length === 0, [g.you.hand.length - h0, tok.map(o => o.def.name), H.skips()]); }
+  { const H = mk({ me: ['Summon: Knights of Round', 'Serra Angel x2', 'Plains x8'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards });
+    const g = H.G('me'); const k = H.put('me:Summon: Knights of Round'); k.counters = { lore: 4 }; const sa = H.put('me:Serra Angel'); H.settle();
+    let pt = null; H.turn('me', { main1: () => { pt = [g.chars(sa).power, g.chars(sa).toughness]; } });
+    check('Summon: Knights of Round chapter V: other creatures +2/+2 this turn and an indestructible counter', pt && pt[0] === 6 && pt[1] === 6 && (sa.counters || {}).indestructible === 1 && H.skips().length === 0, [pt, sa.counters, H.skips()]); }
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

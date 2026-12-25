@@ -220,7 +220,7 @@ function makePilot(options) {
     } else {
       const phantomList = def.statics.some(rec => (rec.a.effects || []).some(effects.isPhantom));
       // (house C4, Blue Sun's Zenith held 30 rounds: a spell with {X} in its cost is judged at an X of three, never at an unknown X)
-      for (const rec of def.statics) v += effects.estimate(g, rec.a.effects, def.cost && def.cost.x ? { phantomList, x: 3 } : { phantomList });
+      for (const rec of def.statics) v += effects.estimate(g, rec.a.effects, def.cost && def.cost.x ? { phantomList, x: 3, estDef: def } : { phantomList, estDef: def });   // (estDef: mix27, the spell weighed, for chooseSacAny)
       if (v < -10) p.sweeper = true;
       else if (ex('sweep3') && g.table && sweepShape(def)) p.sweeper = true;                // All Is Dust, a mass -X/-X
       // An edict ("each opponent sacrifices a creature"), however the data nests it: cast at what the opponents would lose.
@@ -3892,6 +3892,10 @@ function makePilot(options) {
     // clearly smaller than it (a token, or a cheap nontoken creature with no mana ability) goes too
     chooseSacAny(g, cands, src, max, back) {
       if (cands.length && cands.every(o => o.def.isLand)) return cands.slice(0, max || Infinity);
+      // mix27 (Renounce at 30 life: fourteen Foods and 1/1 Humans for 28 life): a spell whose only payoff is life gives up nothing
+      // while its caster's life is healthy (15 or more)
+      if (src && src.def && !src.def.isPermanent && g.you.life >= 15) { const es = spellEffects(src.def);
+        if (es.length && es.some(e => e.op === 'gain_life') && es.every(e => e.op === 'gain_life' || e.op === 'sacrifice_forced' || e.op === 'sacrifice')) return []; }
       const worth = back ? back.power + back.toughness : 0;
       const small = o => back && g.isCreature(o) && g.chars(o).power + g.chars(o).toughness <= worth - 2 && (o.isToken || ((o.def.mv || 0) <= 2 && !o.def.manaAbilities.length));
       return cands.filter(o => o !== src && !o.isCommander && ((o.isToken && (!g.isCreature(o) || g.chars(o).power <= 1)) || small(o))).slice(0, max || Infinity);
