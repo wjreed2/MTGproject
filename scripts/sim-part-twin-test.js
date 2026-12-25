@@ -417,5 +417,12 @@ row('Uldaros Theorix: "When ~ enters, if you cast him, …" (a10: the condition 
   check('not cast: it does not trigger; no "trigger condition" gap', u.zone === 'battlefield' && !did(H.log(/./, 20), /Uldaros Theorix triggers/) && !H.skips().some(x => /trigger condition/.test(x)), [u.zone, H.skips()]);
 });
 
+row('Morlun, Devourer of Spiders: a token copy\'s "When ~ enters, he deals X damage to target opponent" (a10: X 0, 107.3m)', () => {
+  const H = table(['Morlun, Devourer of Spiders', 'Cackling Counterpart', 'Swamp x30'], ['Plains x30'], ['Plains x30']); const g = H.G('me');
+  H.t.active = g; g.phase = 'main1'; const m = H.put('me:Morlun, Devourer of Spiders'); H.settle(); H.put('me:Cackling Counterpart', 'hand'); H.aim(g, m);
+  H.cast('me:Cackling Counterpart', { pool: ['U', 'U', 'C'] }); H.settle();
+  check('the copy was not cast: X is 0, no damage; no gap', H.G('op').you.life === 40 && H.G('op2').you.life === 40 && !H.skips().length, [H.G('op').you.life, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

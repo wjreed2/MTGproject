@@ -2419,6 +2419,9 @@ function quantity0(g, n, ctx, dflt) {
   // trigger's X is that spell's X (its source has no X of its own)
   if (n.kind === 'x' && !(ctx && ctx.x != null) && !n.formula && ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj.paidX != null && ctx.evt.obj !== ctx.src && /\bspell with \{x\} in its mana cost\b/i.test(String(ctx.abilityText || (ctx.rec && ctx.rec.a && ctx.rec.a.text) || ''))) return ctx.evt.obj.paidX;
   if (n.kind === 'x' && !(ctx && ctx.x != null) && !n.formula && ctx && ctx.src && ctx.src.paidX != null) return ctx.src.paidX;
+  // tw (Morlun, Devourer of Spiders: a token copy's "When ~ enters, he deals X damage to target opponent"): a permanent with {X} in its
+  // mana cost that wasn't cast has X 0 in its own triggered abilities (107.3m)
+  if (n.kind === 'x' && !n.formula && ctx && ctx.x == null && ctx.trigger && !ctx.activated && ctx.src && ctx.src.def && ctx.src.def.cost && ctx.src.def.cost.x && ctx.src.paidX == null && !ctx.src.wasCast) return 0;
   // "Bolster X, where X is the number of cards in your hand" (Sunbringer's Touch): with no {X} to pay, X is the formula.
   // Likewise an activated ability with no {X} in its cost ("Sacrifice another creature: Draw X cards, where X is that creature's power").
   // (T138: not when the cost chose X another way, "Sacrifice X Clues": ctx.xChosen)
