@@ -999,6 +999,9 @@ function makePilot(options) {
     // tw a32 game 12 (Flash with no creature card in hand: "… If you do, sacrifice it unless you pay …"): a step on "if you do" after
     // one that does nothing does nothing (608.2c)
     if (prevDead && e.condition && /^if you do\b/i.test(String(e.condition.text || '').trim())) return true;
+    // tw r8 game 292 (Corpse Dance, "… That creature gains haste until end of turn. Exile it at the beginning of the next end step.",
+    // with nothing returned): a step about the object the dead step before it would have made or moved does nothing either
+    if (prevDead && ((e.rd && (e.rd.lastRef || e.rd.anaphor)) || /^(?:that (?:creature|card|permanent|token)|it|they|those (?:creatures|cards|permanents|tokens))\b|^exile (?:it|them|that (?:creature|card|permanent|token))\b/i.test(String(e.text || '').trim()))) return true;
     // tw a32 game 20 (Foul-Tongue Shriek cast in a main phase: "loses 1 life for each attacking creature you control"): an amount
     // counted on our attacking creatures, with none attacking
     if (e.n && e.n.kind === 'count' && e.n.of && /^attacking$/i.test(String(e.n.of.text || '').trim()) && ['drain', 'lose_life', 'gain_life', 'damage', 'draw', 'create_token'].includes(e.op)
@@ -1041,7 +1044,10 @@ function makePilot(options) {
       if (!any) return true; }
     // a return from our own graveyard with no card there it could take (Mythos of Brokkos's second half on an empty graveyard)
     if ((e.op === 'return_from_gy' || e.op === 'reanimate') && f && f.zone === 'graveyard' && e.target.who === 'you' && (e.zone_from || 'graveyard') === 'graveyard' && g.you && g.you.graveyard) {
-      let any = true; try { any = g.you.graveyard.some(o => quietMatch(g, Object.assign({}, f, { zone: null, controller: null, all: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
+      // tw r8 game 292 (Corpse Dance, "Return the top creature card of your graveyard", cast with only lands there): those words are
+      // its kind, the topmost of them taken
+      const topKind = f.text && (f.types || []).length && /^the top (?:[a-z]+ )*card of your graveyard$/i.test(String(f.text).trim());
+      let any = true; try { any = g.you.graveyard.some(o => quietMatch(g, Object.assign({}, f, { zone: null, controller: null, all: null }, topKind ? { text: null } : {}), o, ctx && ctx.src)); } catch (_) { any = true; }
       if (!any) return true; }
     // mix12 (Unleash Fury, "Double the power of target creature", cast with only an opponent's creature out: the pilot would not aim
     // it there, so it did nothing): a step that targets a creature with none it could target (601.2c), and a pump that helps (no
@@ -1081,7 +1087,10 @@ function makePilot(options) {
           const other = hit.some(o => o.tapped && (o.def.activated || []).some(r => r && r.a && r.a.cost && r.a.cost.tap));
           // each tapped to pay for it, then untapped: what they make again (Sol Ring two) at least its mana value (house23 Vitalize beside one Elf, break-even)
           const makes = o => Math.max(g.isLandObj(o) ? 1 : 0, ...(o.def.manaAbilities || []).map(r => { const e = r.a && r.a.effects && r.a.effects[0], n = e && e.n && e.n.kind === 'fixed' ? e.n.value : 0;
-            const m = String((r.a && r.a.text) || '').replace(/^[^:]*:/, '').match(/\{[WUBRGC]\}/g); return Math.max(n || 0, m ? m.length : 1); }));
+            const m = String((r.a && r.a.text) || '').replace(/^[^:]*:/, '').match(/\{[WUBRGC]\}/g);
+            // (tw r8 game 316: Izzet Signet's "{1}, {T}: Add {U}{R}" makes one more than it takes)
+            const inp = String((r.a && r.a.cost && r.a.cost.mana) || '').match(/\{(\d+|[WUBRGC])\}/g) || [];
+            return Math.max(n || 0, m ? m.length : 1) - inp.reduce((t, x) => t + (/\d/.test(x) ? +x.slice(1, -1) : 1), 0); }));
           const mana = hit.reduce((n, o) => n + makes(o), 0);
           if (!other && mana < sp.def.mv) return true; } catch (_) { /* leave it */ } }
       return false; }

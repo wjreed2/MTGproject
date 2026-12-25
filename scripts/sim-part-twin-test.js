@@ -1266,5 +1266,18 @@ row('Sunken Palace and Treasure Cruise', () => {
   check('cast, delve paid in full, no gap', H.z('me', 'graveyard').includes('Treasure Cruise') && !H.skips().length, [H.skips(), H.log(/Sunken|delve|cast|exile/i, 6)]);
 });
 
+console.log('A spell whose return finds nothing does nothing in the steps about what it returned (r8 game 292: Corpse Dance with only lands in the graveyard)');
+row('Corpse Dance, no creature card', () => {
+  const none = turn(['Corpse Dance', 'Hill Giant', 'Swamp x20'], ['Mountain x20'], (H, g) => { puts(H, 'me', 'Swamp', 3); H.put('me:Corpse Dance', 'hand'); });
+  const one = turn(['Corpse Dance', 'Hill Giant', 'Swamp x20'], ['Mountain x20'], (H, g) => { puts(H, 'me', 'Swamp', 3); H.put('me:Corpse Dance', 'hand'); H.put('me:Hill Giant', 'graveyard'); });
+  check('kept with none, cast with Hill Giant there', !did(none.log, /cast Corpse Dance/) && did(one.log, /cast Corpse Dance/), [none.log.filter(x => /cast/.test(x)), one.log.filter(x => /cast/.test(x))]);
+});
+
+console.log('An untap-all spell counts what its mana permanents make after their own mana costs (r8 game 316: Dramatic Reversal cast for 2 to untap one Izzet Signet)');
+row('Dramatic Reversal and Izzet Signet', () => {
+  const sig = turn(['Dramatic Reversal', 'Izzet Signet', 'Island x20'], ['Mountain x20'], (H, g) => { puts(H, 'me', 'Island', 3); const s = H.put('me:Izzet Signet'); s.tapped = true; H.put('me:Dramatic Reversal', 'hand'); });
+  check('kept for one tapped Signet', !did(sig.log, /cast Dramatic Reversal/), sig.log.filter(x => /cast|untap/.test(x)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
