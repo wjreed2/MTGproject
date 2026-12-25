@@ -1610,7 +1610,7 @@ function chosenPlayer(g, e, ctx, ai) {
     }
     // house29 (Curious Herd: "Choose target opponent. You create X 3/3 … tokens, where X is the number of artifacts that player controls"):
     // the AI aimed it at an opponent with none; a gain counted on that player's things goes to the opponent it counts most for
-    else if (who === 'target_opponent' && !g.isHuman && !g.turnCtl && /^(?:create_token|draw|gain_life)$/.test(String(e.op || '')) && e.n && e.n.kind === 'count' && e.n.of && e.n.of.controller === 'opp') {
+    else if (who === 'target_opponent' && !g.isHuman && !g.turnCtl && !g.pilot.chooseTargetPlayer && !(g.thatOpp && !g.thatOpp.dead) && /^(?:create_token|draw|gain_life)$/.test(String(e.op || '')) && e.n && e.n.kind === 'count' && e.n.of && e.n.of.controller === 'opp') {
       const cnt = o => { try { return F.quantity(g, e.n, Object.assign(Object.create(ctx), { tpNow: { opp: o } }), 0) || 0; } catch (_) { return 0; } };
       const os = g.livingOpps().filter(o => !o.game.playerHexproof(g) && playerLegal(g, { opp: o }, ctx && ctx.src)).map(o => [o, cnt(o)]).sort((a, b) => b[1] - a[1]);
       const o0 = g.targetOpp(); pick = os.length && os[0][1] > (o0 ? cnt(o0) : -1) ? { opp: os[0][0] } : o0 ? { opp: o0 } : null;

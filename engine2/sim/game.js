@@ -14662,15 +14662,10 @@ const K2_WRONG = {
   // Cards whose "Exile ... from your graveyard" cost the kernel now pays, but whose other sentences have no scenario yet: kept flagged
   // ('Winter, Cursed Rider': its exhaust X (the cost's exile, -X/-X to every seat's other nonartifact creatures, once) is played by
   // scripts/sim-part-t279-test.js and its ward by sim-playtest-w1-test.js: T279)
-  'Ludevic, Necrogenius': 'its graveyard-exile cost is paid for real now, but no scenario has checked the rest of this card, so it stays flagged until one does',
   // ('Drudge Spell': its Skeleton and the token's regeneration are played by scripts/sim-part-t326-test.js batch 104: t326)
-  'Cryptwailing': 'its graveyard-exile cost is paid for real now, but no scenario has checked the rest of this card, so it stays flagged until one does',
   // Sonnet B (exile-from-graveyard / discard-hand / sacrifice costs): sentences other than the cost that the kernel does not play right
   'Rubble Rouser': '"{T}, Exile a card from your graveyard: Add {R}. When you do, this creature deals 1 damage to each opponent": a mana ability with a reflexive trigger is not modelled (here it uses the stack and cannot pay a cost as it is paid)',
-  'Blinding Beam': 'mode 2: "creatures don\'t untap during target player\'s next untap step" freezes that player\'s non-creature permanents too',
-  'Twisted Reflection': 'mode 2: switching a creature\'s power and toughness is not modelled',
   // ('Give // Take': its Take is played by scripts/sim-part-t326-test.js and sim-part-twin-test.js: tw a25)
-  'Catch // Release': 'Release: each player sacrifices only one permanent, not one of each type',
   // K3 (splice, cipher, casualty cards): sentences other than the keyword that play wrong, found in kernel scenarios
 };
 /** Mana units in an optional cost's mana part. */

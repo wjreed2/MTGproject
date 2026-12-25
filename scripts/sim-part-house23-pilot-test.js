@@ -2323,5 +2323,56 @@ row('Curious Herd: aimed at the opponent with artifacts, not cast when none has 
   const b = run(false);
   check('Curious Herd: no artifacts anywhere: not cast', !did(b.log, /cast Curious Herd/), b.log.filter(s => /Herd/.test(s)));
 });
+row('Cryptwailing: {1}, exile two creature cards from your graveyard: target player discards a card (K2 scenario)', () => {
+  const H = pod({ me: ['Serra Angel', 'Cryptwailing', 'Ornithopter', 'Hill Giant', 'Craw Wurm', 'Swamp x8'], op: ['Shivan Dragon', 'Island x8'] }); const g = H.G('me'), O = H.G('op');
+  H.put('me:Cryptwailing'); H.put('me:Swamp'); H.put('me:Swamp'); H.put('me:Ornithopter', 'graveyard'); H.put('me:Hill Giant', 'graveyard'); H.put('me:Craw Wurm', 'graveyard'); H.put('op:Shivan Dragon', 'hand'); H.settle();
+  const r = H.activate('me:Cryptwailing', 0);
+  check('Cryptwailing: activated, two creature cards exiled, one left', r === true && g.you.exile.filter(o => o.def.isCreature).length === 2 && g.you.graveyard.filter(o => o.def.isCreature).length === 1, [r, g.you.exile.map(nm), g.you.graveyard.map(nm)]);
+  check('Cryptwailing: the opponent discards Shivan Dragon', !O.you.hand.length && O.you.graveyard.some(o => nm(o) === 'Shivan Dragon'), O.you.graveyard.map(nm));
+  check('Cryptwailing: no gap', H.skips().length === 0, H.skips());
+});
+row('Twisted Reflection: mode 2 switches power and toughness; entwined, -6/-0 then the switch kills (K2 scenario)', () => {
+  const mkT = () => { const H = mk({ me: ['Serra Angel', 'Twisted Reflection', 'Swamp x10'], op: ['Craw Wurm', 'Hill Giant', 'Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); return H; };
+  const a = mkT(), Oa = a.G('op'); a.put('op:Craw Wurm'); const cw = Oa.bf.find(o => nm(o) === 'Craw Wurm');
+  a.cast('me:Twisted Reflection', { modes: [1], aim: cw, keepTurn: true, pool: ['U', 'C'] });
+  check('Twisted Reflection: Craw Wurm is 4/6', Oa.chars(cw).power === 4 && Oa.chars(cw).toughness === 6, [Oa.chars(cw).power, Oa.chars(cw).toughness]);
+  const b = mkT(), Ob = b.G('op'); b.put('op:Hill Giant'); const hg = Ob.bf.find(o => nm(o) === 'Hill Giant');
+  b.cast('me:Twisted Reflection', { modes: [1], aim: hg, keepTurn: true });
+  check('Twisted Reflection: entwined, Hill Giant is 3/-3 and dies', hg.zone !== 'battlefield', hg.zone);
+  check('Twisted Reflection: no gap', a.skips().length === 0 && b.skips().length === 0, a.skips().concat(b.skips()));
+});
+row('Blinding Beam: mode 2 keeps that player\'s creatures tapped, not their other permanents (K2 scenario)', () => {
+  const H = mk({ me: ['Serra Angel', 'Blinding Beam', 'Plains x10'], op: ['Hill Giant', 'Sol Ring', 'Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me'), O = H.G('op');
+  H.put('op:Hill Giant'); H.put('op:Sol Ring'); H.put('op:Island'); for (const o of O.bf) o.tapped = true;
+  g.pilot.chooseTargetPlayer = () => ({ opp: g.opps.find(q => q.game === O) });
+  H.cast('me:Blinding Beam', { modes: [1], keepTurn: true, pool: ['W', 'C', 'C'] }); H.turn('op', {});
+  const st = n => (O.bf.find(o => nm(o) === n) || {}).tapped;
+  check('Blinding Beam: Hill Giant stays tapped; Sol Ring and Island untap', st('Hill Giant') === true && st('Sol Ring') === false && st('Island') === false, O.bf.map(o => nm(o) + (o.tapped ? '(T)' : '')));
+  check('Blinding Beam: no gap', H.skips().length === 0, H.skips());
+});
+row('Catch // Release: Release makes each player sacrifice one of each listed type, not one permanent (K2 scenario)', () => {
+  const H = mk({ me: ['Serra Angel', 'Catch // Release', 'Hill Giant', 'Sol Ring', 'Plains x10'], op: ['Craw Wurm', 'Mind Stone', 'Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me'), O = H.G('op');
+  H.put('me:Hill Giant'); H.put('me:Sol Ring'); H.put('me:Plains'); H.put('op:Craw Wurm'); H.put('op:Mind Stone'); H.put('op:Island');
+  H.put('me:Catch // Release', 'hand');
+  H.cast('me:Catch // Release', { mode: 'back', keepTurn: true });
+  const mine = ['Hill Giant', 'Sol Ring', 'Plains'].filter(n => g.bf.some(o => nm(o) === n)), theirs = ['Craw Wurm', 'Mind Stone', 'Island'].filter(n => O.bf.some(o => nm(o) === n));
+  check('Catch // Release: each player loses their artifact, creature and land', mine.length === 0 && theirs.length === 0, { mine, theirs });
+  check('Catch // Release: no gap', H.skips().length === 0, H.skips());
+});
+row('Ludevic, Necrogenius: mills on entering and attacking; the transform exiles X creature cards and becomes Olag, a copy with counters (K2 scenario)', () => {
+  const H = mk({ me: ['Sol Ring', 'Ludevic, Necrogenius', 'Serra Angel', 'Craw Wurm', 'Island x6', 'Swamp x6', 'Plains x10'], op: ['Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  H.put('me:Serra Angel', 'graveyard'); H.put('me:Craw Wurm', 'graveyard');
+  for (let i = 0; i < 3; i++) { H.put('me:Island'); H.put('me:Swamp'); }
+  H.put('me:Ludevic, Necrogenius', 'hand');
+  const gy0 = g.you.graveyard.length; H.cast('me:Ludevic, Necrogenius', { keepTurn: true });
+  check('Ludevic: enters and mills a card', g.you.graveyard.length === gy0 + 1, g.you.graveyard.map(nm));
+  const L = g.bf.find(o => nm(o) === 'Ludevic, Necrogenius'); L.sick = false;
+  const gy1 = g.you.graveyard.length; H.turn('op', {}); H.turn('me', { attack: [['me:Ludevic, Necrogenius', 'op']] });
+  check('Ludevic: attacks and mills a card', g.you.graveyard.length === gy1 + 1, g.you.graveyard.map(nm));
+  H.turn('op', {}); H.turn('me', { attack: [], main1: () => H.activate('me:Ludevic, Necrogenius', 0) });
+  const ex = g.you.exile.map(nm).sort().join(',');
+  check('Ludevic: exiles both creature cards and becomes Olag, a 4/4 copy of one with two +1/+1 counters', L.zone === 'battlefield' && nm(L) === "Olag, Ludevic's Hubris" && ex === 'Craw Wurm,Serra Angel' && ((L.counters || {})['+1/+1'] || 0) === 2 && g.chars(L).power === 6 && [...L.def.subtypes].includes('Zombie') && L.def.isLegendary, [nm(L), ex, L.counters, g.chars(L).power, [...L.def.subtypes]]);
+  check('Ludevic: no gap', H.skips().length === 0, H.skips());
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

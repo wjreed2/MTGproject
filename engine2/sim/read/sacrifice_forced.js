@@ -447,7 +447,10 @@ function classify(e, rd, w0, at, def, a) {
   // T326 (To the Slaughter): "Delirium — If …, instead that player sacrifices …": the branch's sacrifice in place of the one before it (runList's instead)
   if (/^instead (?:that player|each player|each opponent|target player|target opponent) sacrifices\b/.test(w)) { w = w.slice(8); rd.instead = true; }
   // (and "sacrifices a creature and a planeswalker of their choice": one of each kind, effects.js eachKinds)
-  { const ek = /\bsacrifices? an? ([a-z]+) and an? ([a-z]+) of their choice$/.exec(w); if (ek && ek[1] !== ek[2] && TYPES.includes(ek[1]) && TYPES.includes(ek[2])) rd.eachKinds = [ek[1], ek[2]]; }
+  // (Release: "an artifact, a creature, an enchantment, a land, and a planeswalker of their choice": a comma list, one of each)
+  { const ek = /\bsacrifices? (an? [a-z]+(?:, an? [a-z]+)*,? and an? [a-z]+) of their choice$/.exec(w);
+    const ks = ek ? ek[1].split(/,? and |, /).map(x => x.replace(/^an? /, '')) : [];
+    if (ks.length >= 2 && new Set(ks).size === ks.length && ks.every(k => TYPES.includes(k))) rd.eachKinds = ks; }
   if (/^if [^,]+, (?:you may )?(?:[a-z' ]+ )?sacrific/.test(w)) { w = w.replace(/^if [^,]+, /, ''); rd.branchLead = true; }
   // b70 (Eye of Jace: "… sacrifice this artifact, it deals 2 damage to each opponent, and you gain 2 life"): the clause after the
   // sacrifice is the data's next step (a damage); the sacrifice is the words before it
