@@ -4787,7 +4787,9 @@ function makePilot(options) {
         // a mass grant covers only its kind too
         if (target && pr.types.length && !pr.types.some(t => t === 'permanent' || (t === 'creature' ? (target.home || g).isCreature(target) : target.def.types.has(t)))) continue;
         const stops = op === 'destroy' || op === 'damage' ? (pr.kws.has('indestructible') || pr.kws.has('hexproof') || pr.kws.has('shroud') || pr.kws.has('protection') || pr.kws.has('returns')) : (pr.kws.has('hexproof') || pr.kws.has('shroud') || pr.kws.has('protection'));
-        if (!stops || (!target && !pr.kws.has('indestructible') && op === 'destroy')) continue;
+        // tw r7 game 85 (Heroic Intervention cast for a Desynchronization, "return all nonland permanents"): a sweeper targets nothing,
+        // so hexproof, shroud and protection stop none of it; only indestructible against destroy or damage, or coming back
+        if (!stops || (!target && !((op === 'destroy' || op === 'damage') && (pr.kws.has('indestructible') || pr.kws.has('returns'))))) continue;
         const info = handCast(g, o);
         if (info && (!best || o.def.mv < best.obj.def.mv)) best = { obj: o, info };
       }

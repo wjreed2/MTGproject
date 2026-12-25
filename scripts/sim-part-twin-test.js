@@ -1249,5 +1249,13 @@ row('Platinum Angel, its player at -5', () => {
   check('the Wurm hits the player who can lose', H.G('op2').you.life === 1, [H.G('op2').you.life, log.filter(x => /attack|block/.test(x))]);
 });
 
+console.log('Hexproof is no answer to a sweeper that bounces (r7 game 85: Heroic Intervention cast for a Desynchronization)');
+row('Heroic Intervention, a mass bounce', () => {
+  const H = table(['Heroic Intervention', 'Craw Wurm', 'Hill Giant', 'Forest x30']); const g = H.G('me');
+  puts(H, 'me', 'Forest', 2); H.put('me:Craw Wurm'); H.put('me:Hill Giant'); H.put('me:Heroic Intervention', 'hand'); H.settle();
+  const P = makePilot({}), bounce = P.chooseProtection(g, null, 'bounce'), wipe = P.chooseProtection(g, null, 'destroy');
+  check('kept for the bounce, cast for a destroy-all', !bounce && !!wipe && wipe.obj.def.name === 'Heroic Intervention', [bounce && bounce.obj.def.name, wipe && wipe.obj.def.name]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
