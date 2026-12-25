@@ -638,5 +638,57 @@ row('Sakashima the Impostor', () => {
   check('its "Whenever Eluge enters or attacks" is read', recs.length > 0 && recs.every(r => !TATK.read(r, sak.def).unread), recs.map(r => TATK.read(r, sak.def)));
 });
 
+console.log('"Destroy target creature or enchantment. If an enchantment was destroyed this way, you lose 2 life." on an opponent\'s permanent (a17 game 12: an indestructible target left the condition a gap)');
+row("Shredder's Technique", () => {
+  for (const t of ['Darksteel Myr', 'Pacifism', 'Grizzly Bears']) {
+    const H = table(["Shredder's Technique", 'Swamp x20'], [t, 'Plains x8']); const g = H.G('me');
+    puts(H, 'me', 'Swamp', 3); H.put('op:' + t); H.put("me:Shredder's Technique", 'hand');
+    const o = H.G('op').bf.find(x => x.def.name === t); H.aim(g, o); const life = g.you.life;
+    H.cast("me:Shredder's Technique"); H.settle();
+    const gone = !H.bf('op').includes(t), lost = life - g.you.life;
+    check(`${t}: ${t === 'Darksteel Myr' ? 'survives, no life lost' : t === 'Pacifism' ? 'destroyed, 2 life lost' : 'destroyed, no life lost'}`, gone === (t !== 'Darksteel Myr') && lost === (t === 'Pacifism' ? 2 : 0), [H.bf('op'), lost]);
+    check(`${t}: no gap`, H.skips().length === 0, H.skips());
+  }
+});
+row("Shredder's Technique on its caster's own indestructible creature (a17 game 12: Deflecting Swat's new target)", () => {
+  const H = table(["Shredder's Technique", 'Darksteel Myr', 'Swamp x20']); const g = H.G('me');
+  puts(H, 'me', 'Swamp', 3); H.put('me:Darksteel Myr'); H.put("me:Shredder's Technique", 'hand');
+  H.aim(g, g.bf.find(x => x.def.name === 'Darksteel Myr')); const life = g.you.life;
+  H.cast("me:Shredder's Technique"); H.settle();
+  check('it survives, no life lost, no gap', H.bf('me').includes('Darksteel Myr') && g.you.life === life && H.skips().length === 0, [H.bf('me'), life - g.you.life, H.skips()]);
+});
+
+row('a token copy\'s given myriad is one instance (a18 game 6: the myriad tokens of Auton Soldier as Iron Man, "myriad not read: (no printed line)")', () => {
+  const H = table(['Mountain x20'], ['Hill Giant', 'Plains x8']); const g = H.G('op');
+  H.put('op:Hill Giant'); const o = g.bf.find(x => x.def.name === 'Hill Giant'), base = o.def;
+  o.def = Object.assign({}, base, { keywords: new Map([...base.keywords, ['myriad', null]]), rdKw: { myriad: { unread: '(no printed line)' } } }); o.isToken = true; g.dirty();
+  const n = g.kwInstances(o, 'myriad');
+  check('one instance, no gap', n === 1 && !H.skips().some(s => /myriad/.test(s)), [n, H.skips()]);
+});
+
+console.log('"At the beginning of each upkeep, if an opponent was dealt noncombat damage last turn, return this card from your graveyard to your hand." (a19: Command the Stage, a trigger condition gap)');
+row('Command the Stage', () => {
+  for (const bolt of [true, false]) {
+    const H = table(['Command the Stage', 'Lightning Bolt', 'Mountain x20']); const g = H.G('me');
+    puts(H, 'me', 'Mountain', 2); H.put('me:Command the Stage', 'graveyard');
+    if (bolt) H.put('me:Lightning Bolt', 'hand');
+    H.turn('me', { main1: () => { if (bolt) { H.aim(g, 'op'); H.cast('me:Lightning Bolt'); H.settle(); } } });   // (a turn of its own: "last turn" is the turn before)
+    H.turn('op', {});
+    check(`bolt ${bolt}: ${bolt ? 'back to hand at the next upkeep' : 'stays in the graveyard'}`, H.z('me', 'hand').includes('Command the Stage') === bolt, [H.z('me', 'hand'), H.z('me', 'graveyard'), H.log(/Command the Stage/, 4)]);
+    check(`bolt ${bolt}: no gap`, !H.skips().some(s => /Command the Stage/.test(s)), H.skips());
+  }
+});
+
+row("Tamiyo's Journal: \"{T}, Sacrifice three Clues: Search your library for a card, put that card into your hand\" played by name (card lock, push 6: the deck check stopped reaching it)", () => {
+  const H = table(["Tamiyo's Journal", 'Island x30']); const g = H.G('me');
+  H.put("me:Tamiyo's Journal"); H.settle();
+  const C = require('../engine2/sim/cards');
+  for (let i = 0; i < 3; i++) g.createToken(C.tokenDef({ name: 'Clue', types: 'Artifact — Clue', predefined: true }));
+  const hand0 = H.z('me', 'hand').length, lib0 = H.z('me', 'library').length;
+  H.activate("me:Tamiyo's Journal", 0); H.settle();
+  check('three Clues sacrificed, one card searched into the hand', !H.bf('me').some(n => /^Clue/.test(n)) && H.z('me', 'hand').length === hand0 + 1 && H.z('me', 'library').length === lib0 - 1 && H.bf('me').includes("Tamiyo's Journal(T)"), [H.bf('me'), H.z('me', 'hand').length - hand0, H.log(/./, 6)]);
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

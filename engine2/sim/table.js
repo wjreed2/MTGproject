@@ -1919,7 +1919,7 @@ class Table {
   /** A player's turn begins at the table: day/night, goad and cast bans wear off, the other seats see it as an opponent's turn. */
   _beginTurn(g, extra) {
     this.dayNightStep(this.active);
-    { const was = this._turnIdNow; for (const v of this.games) { v.lostLastTurn = was && v.lossKey === was ? v.lossTurn : 0; v.crEnteredLast = was && v._tl && v._tl.k === was ? v._tl.entered.map(x => x.obj) : []; } }   // (+ Ephara: creatures that entered under each player's control last turn, Game#turnLog)   // P33d: "if you lost life last turn" (Game#markLoss)
+    { const was = this._turnIdNow; for (const v of this.games) { v.lostLastTurn = was && v.lossKey === was ? v.lossTurn : 0; v.ncHurtLast = !!was && v.ncHurtKey === was; v.crEnteredLast = was && v._tl && v._tl.k === was ? v._tl.entered.map(x => x.obj) : []; } }   // (+ Ephara: creatures that entered under each player's control last turn, Game#turnLog)   // P33d: "if you lost life last turn" (Game#markLoss)
     for (const v of this.games) for (const o of v.bf) if (o.goad && o.goad.by === g && !o.goad.forever && !o.goad.aura && !o.goad.whileCtl && !o.goad.whileCtr) o.goad = null;
     this.active = g; this.turnX = extra ? (this.turnX || 0) + 1 : 0; this._turnIdNow = this.turnId();
     for (const h of this.games) if (h.dirty) h.dirty();   // (c5 Angry Mob, Kaito: a size that holds only during its controller's turn is redone when the turn changes)

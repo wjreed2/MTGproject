@@ -18909,6 +18909,9 @@ function removal(g, e, ctx, act) {
     act(o, o.home); did = true;
   }
   if (did) T.settle();
+  // tw a17 (Shredder's Technique redirected by Deflecting Swat onto an indestructible creature: "If an enchantment was destroyed this
+  // way" was a gap): what this destroy put into a graveyard, for filter.js 'way' died (an indestructible one: none)
+  if (did && e.op === 'destroy') { ctx.died = ctx.died || []; for (const o of picks) if (o.zone !== 'battlefield' && !ctx.died.includes(o)) ctx.died.push(o); }   // (a token too: it left)
   return did;
 }
 

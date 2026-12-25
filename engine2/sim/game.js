@@ -753,7 +753,7 @@ class Game {
     // K3: myriad / mentor: the printed instances read/keyword.js counts ("Myriad, myriad": two); an unread wording none (a gap)
     // (online decks 24 Dec: Auton Soldier entered as a copy of Gyruda "except it has myriad": the keyword the copy was given has no
     // printed line, one instance, 707.9b)
-    if (n && KW_COUNTED.has(kw)) { const r = RKW.kw(obj.def, kw); if (r) n = r.n || 0; else { const u = obj.def.rdKw && obj.def.rdKw[kw]; if (obj.cloneOf && u && u.unread === '(no printed line)') n = 1; else { n = 0; this.skip(obj.def.name, kw + ' not read: ' + ((u && u.unread) || '')); } } }
+    if (n && KW_COUNTED.has(kw)) { const r = RKW.kw(obj.def, kw); if (r) n = r.n || 0; else { const u = obj.def.rdKw && obj.def.rdKw[kw]; if ((obj.cloneOf || obj.isToken) && u && u.unread === '(no printed line)') n = 1;   /* (tw a18: a token copy of that copy has it too, 707.9b: Auton Soldier as Iron Man, its myriad tokens) */ else { n = 0; this.skip(obj.def.name, kw + ' not read: ' + ((u && u.unread) || '')); } } }
     for (const ce of this.continuous()) {
       const e = ce.e;
       if (e.op !== 'grant_keyword' || String(e.keyword || '').toLowerCase() !== kw) continue;
@@ -5830,6 +5830,8 @@ class Game {
     const srcCtl = src && src.home && src.home.you ? src.home : this;
     // "red sources you controlled dealt N or more noncombat damage this turn" (Temple of Power): counted per controller, per turn
     if (!combat && src && src.def && (src.def.colors || []).includes('R')) { const k = this.table ? this.table.turnId() : this.turnKey; if (srcCtl.redNcKey !== k) { srcCtl.redNcKey = k; srcCtl.redNc = 0; } srcCtl.redNc += amount; }
+    // tw a19 (Command the Stage: "if an opponent was dealt noncombat damage last turn"): the turn a player was last dealt noncombat damage (Table#_beginTurn ncHurtLast)
+    if (!combat && !to && pl) { const pg = pl.game || pl; if (pg && pg.you) pg.ncHurtKey = this.table ? this.table.turnId() : this.turnKey; }
     // "if a player was dealt 6 or more combat damage this turn" (Sidequest: Play Blitzball): combat damage each player took this turn
     if (combat && !to && pl) { const rr = pl.game ? pl.game.you : pl.you ? pl.you : pl, k = this.dmgKey(); if (rr && typeof rr === 'object') { if (rr.cmbKey !== k) { rr.cmbKey = k; rr.cmbN = 0; rr.cmbSrcs = []; } rr.cmbN += amount; if (src && src.def) (rr.cmbSrcs = rr.cmbSrcs || []).push({ obj: src, subs: src.zone === 'battlefield' ? F.subsOf(src.home || this, src) : (src.def.subLc || []) }); } }   /* (t326 Estinien Varlineau: the sources, filter.js oppsCmbBy) */
     /* t326 (Thirsting Axe): "dealt combat damage to a creature this turn": per source object, this turn */
