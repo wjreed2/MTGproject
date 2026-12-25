@@ -3246,8 +3246,9 @@ function makePilot(options) {
       // Spree: the modes were chosen, and paid for, as the spell was cast.
       if ((rd.cost === 'spree' || rd.cost === 'tiered') && ctx && ctx.src && ctx.src.spreePicks) return ctx.src.spreePicks;
       let legal = M.legal || (M.options || []).map((_, i) => i);
-      // tw a29 game 30 (Plunge into Darkness): a mode that does nothing now is left when another does something (choose one)
-      if ((M.choose || 1) === 1 && legal.length > 1 && g.table) { let lv = legal; try { lv = legal.filter(i => !deadNow(g, [].concat((M.options || [])[i]), ctx)); } catch (_) { lv = legal; } if (lv.length && lv.length < legal.length) legal = lv; }
+      // tw a29 game 30 (Plunge into Darkness): a mode that opens with a payment of life the AI would make 0 of is left when there is
+      // another (choose one) (only that: a quantity the probe cannot see yet reads 0, Cemetery Desecrator's -X/-X)
+      if ((M.choose || 1) === 1 && legal.length > 1 && g.table) { let lv = legal; try { lv = legal.filter(i => { const os = [].concat((M.options || [])[i]); return !(payAnyLife(os[0]) && deadNow(g, os, ctx)); }); } catch (_) { lv = legal; } if (lv.length && lv.length < legal.length) legal = lv; }
       // T323: "tap or untap target …" chosen as it resolves (Elder Druid): by the target's state (chooseTapOrUntap), never
       // untapping an untapped permanent
       { const ops = (M.options || []).map(o => [].concat(o).map(x => x && x.op).join());
