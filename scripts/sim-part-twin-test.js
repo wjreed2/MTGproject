@@ -1409,5 +1409,50 @@ row("Legolas's Quick Reflexes", () => {
   check('the Elves untapped with reach and hexproof and the trigger; the Giant nothing', !el.tapped && g.hasKw(el, 'reach') && g.hasKw(el, 'hexproof') && (el.gained || []).length === 1 && !g.hasKw(hg, 'reach') && !(hg.gained || []).length, H.log(/target|gains|untap/i, 8));
 });
 
+console.log('"{T}: Add {W} or {U}" makes one mana: Dramatic Reversal is not cast for 2 to untap one Talisman (a37 game 9: Talisman of Progress)');
+row('Dramatic Reversal and one Talisman', () => {
+  const { log } = turn(['Dramatic Reversal', 'Talisman of Progress', 'Island x20'], ['Plains x20'], (H, g) => { puts(H, 'me', 'Island', 2); H.put('me:Talisman of Progress').tapped = true; H.put('me:Dramatic Reversal', 'hand'); });
+  check('kept', !did(log, /cast Dramatic Reversal/), log.filter(x => /cast|untap/.test(x)));
+});
+
+console.log('A token copy of a permanent with {X} in its cost was not cast: "Then draw half X cards, rounded down" draws none and is no gap (a38 game 20: Venser, Fervent Forger\'s copies of Wan Shi Tong, Librarian)');
+row('Venser copies Wan Shi Tong', () => {
+  const H = table(['Venser, Fervent Forger', 'Island x30'], ['Wan Shi Tong, Librarian', 'Island x30']); const g = H.G('me'), o = H.G('op');
+  H.t.active = o; o.phase = 'main1'; H.put('op:Wan Shi Tong, Librarian', 'hand'); const h0 = o.you.hand.length; H.cast('op:Wan Shi Tong, Librarian', { x: 2 }); H.settle();
+  check('cast for X=2: one card', o.you.hand.length - h0 === 0, [o.you.hand.length - h0]);
+  H.t.active = g; g.phase = 'main1'; H.put('me:Venser, Fervent Forger', 'hand'); const m0 = g.you.hand.length; H.cast('me:Venser, Fervent Forger', { mode: 1 }); H.settle();
+  check('the copies draw nothing, no gap', g.you.hand.length - m0 === -1 && !H.skips().length, [g.you.hand.length - m0, H.skips()]);
+});
+
+console.log('"Copy target instant or sorcery spell you control" / "Copy target creature spell you control" with no such spell on the stack: not castable (a38 game 26: Choreographed Sparks cast on its own)');
+row('Choreographed Sparks needs a spell', () => {
+  const H = table(['Choreographed Sparks', 'Lightning Bolt', 'Mountain x20']); const g = H.G('me'); H.t.active = g; g.phase = 'main1';
+  puts(H, 'me', 'Mountain', 3); const sp = H.put('me:Choreographed Sparks', 'hand'); const b = H.put('me:Lightning Bolt', 'hand');
+  const empty = !!g.castable(sp); b.zone = 'stack'; H.t.stack.push({ kind: 'spell', g, obj: b }); const withBolt = !!g.castable(sp);
+  check('not with an empty stack, yes with my Bolt on it', !empty && withBolt, [empty, withBolt]);
+});
+
+console.log('A mode that only damages a player is not chosen when every opponent prevents all damage dealt to them (a39 game 7: Boros Charm\'s 4 damage at a Glacial Chasm player)');
+row('Boros Charm and Glacial Chasm', () => {
+  const H = table(['Boros Charm', 'Mountain x20'], ['Glacial Chasm', 'Plains x20'], ['Glacial Chasm', 'Plains x20']); const g = H.G('me'); H.t.active = g; g.phase = 'main1';
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+  puts(H, 'me', 'Mountain', 2); puts(H, 'op', 'Plains', 2); puts(H, 'op2', 'Plains', 2); H.put('op:Glacial Chasm'); H.put('op2:Glacial Chasm');
+  H.put('me:Boros Charm', 'hand'); H.cast('me:Boros Charm'); H.settle();
+  check('not the damage mode', !H.log(/choosing mode 1 of 3|is prevented/, 6).length, H.log(/mode|prevent/i, 4));
+});
+
+console.log('"Whenever you cast a creature spell this turn, draw a card" goes before the creature, and waits when none fits after it (a40 game 4: Glimpse of Nature cast last)');
+row('Glimpse of Nature first', () => {
+  const run = n => turn(['Glimpse of Nature', 'Llanowar Elves', 'Forest x20'], ['Plains x20'], (H, g) => { puts(H, 'me', 'Forest', n); H.put('me:Glimpse of Nature', 'hand'); H.put('me:Llanowar Elves', 'hand'); }).log.filter(x => /^\[1\] cast /.test(x));
+  const one = run(0), two = run(1);
+  check('one mana: Elves, Glimpse kept; two: Glimpse then Elves', one.length === 1 && /Llanowar/.test(one[0]) && two.length === 2 && /Glimpse/.test(two[0]) && /Llanowar/.test(two[1]), [one, two]);
+});
+
+console.log('Two triggers that each exile a target card from a graveyard aim at two different cards when there are two (a37 game 37: four Uchuulon triggers at one Bane of Progress, three fizzled)');
+row('Two Uchuulons, two cards', () => {
+  const { H, log } = turn(['Uchuulon x2', 'Island x20'], ['Hill Giant', 'Serra Angel', 'Plains x20'], (H, g) => { H.put('me:Uchuulon').sick = true; H.put('me:Uchuulon').sick = true; H.put('op:Hill Giant', 'graveyard'); H.put('op:Serra Angel', 'graveyard'); });
+  check('both exiled, nothing fizzles', !H.G('op').you.graveyard.length && !did(log, /fizzles/), log.filter(x => /target|exile|fizzle/.test(x)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

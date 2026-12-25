@@ -1547,6 +1547,10 @@ function devotionOf(g, colors) {
 }
 const EQ_RETRY = new Set();   // (quantity: the amounts being read as they are before "equal to" is taken off)
 function quantity(g, n, ctx, dflt) {
+  // tw a38 game 20 (Venser, Fervent Forger's token copies of Wan Shi Tong, Librarian: "Then draw half X cards, rounded down"): in the
+  // enters trigger of a permanent with {X} in its cost that was not cast, X is 0 (107.3m), and half of it 0
+  if (n && n.kind === 'variable' && /^half x,? rounded (?:up|down)$/i.test(String(n.formula || '').trim()) && ctx && ctx.x == null && ctx.trigger && !ctx.activated
+    && ctx.src && ctx.src.def && ctx.src.def.cost && ctx.src.def.cost.x && ctx.src.paidX == null && !ctx.src.wasCast) return 0;
   // e3e415 (Nimbus Champion: "the number of Warriors your team controls"): no teams at a Commander table, so your team is you (810; read/amount.js)
   if (n && n.kind === 'variable' && /\byour team controls?\b/i.test(String(n.formula || ''))) n = Object.assign({}, n, { formula: String(n.formula).replace(/\byour team controls?\b/gi, 'you control') });
   // mix13 (The Pride of Hull Clade's granted "draw cards equal to its toughness": the data's formula "equal to its toughness"): when the
