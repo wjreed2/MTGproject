@@ -9469,8 +9469,7 @@ class Game {
         const f = e.target.object, ts = (f.types || []).filter(t => t !== 'spell');
         if (!this.table.stack.some(it => it.kind === 'spell' && it.obj && it.obj !== obj && it.obj.zone === 'stack' && (!ts.length || ts.some(t => it.obj.def.types.has(t)))
           && (f.controller !== 'you' || it.g === this) && (f.controller !== 'opp' || it.g !== this))) return false;
-        continue;
-      }
+      }   // (then on to the checks below: "with mana value X", Resonance Technician)
       // T72: "gain control of target spell" (read/gain_control.js form 'spell'): a spell on the stack other than this one
       if (e.op === 'gain_control' && e.rd && e.rd.form === 'spell') {
         if (!this.table) continue;
