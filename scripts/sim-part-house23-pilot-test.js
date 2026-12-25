@@ -2080,5 +2080,12 @@ row("Contractual Safeguard: not cast with no creature of ours; cast with two, a 
   const sa = c.g.bf.filter(o => o.def.name === 'Serra Angel');
   check('two Serra Angels: cast, a shield counter on each', did(c.log, /cast Contractual Safeguard/) && sa.length === 2 && sa.every(o => (o.counters || {}).shield === 1), sa.map(o => JSON.stringify(o.counters)));
 });
+row("Damn: not overloaded into our own bigger board; overloaded when the opponents' creatures far outweigh ours (house23)", () => {
+  const run = (mineN, theirN) => turn(['Damn', 'Serra Angel x6', 'Plains x10', 'Swamp x4'], ['Serra Angel x6', 'Plains x8'], (H, g) => { lands(H, 3, 'Plains'); lands(H, 2, 'Swamp'); for (let i = 0; i < mineN; i++) H.put('me:Serra Angel'); for (let i = 0; i < theirN; i++) H.put('op:Serra Angel'); H.put('me:Damn', 'hand'); });
+  const a = run(6, 5);
+  check('six Angels of ours, five of theirs: no overload', !did(a.log, /Damn with overload/), a.log.filter(l => /Damn|destroy/.test(l)));
+  const b = run(0, 6);
+  check('none of ours, six of theirs: overloaded', did(b.log, /Damn with overload/), b.log.filter(l => /Damn|destroy/.test(l)));
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

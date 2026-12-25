@@ -1518,8 +1518,13 @@ function makePilot(options) {
           if (info && n >= 2 && !(reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) out.push({ obj: o, info, pr: 30 }); else add(o, 'hand');
           continue;
         } }
-      const theirs = g.opps.filter(x => !x.dead).reduce((n, x) => n + x.game.bf.filter(q => !q.def.isLand).reduce((m, q) => m + 2 + (x.game.isCreature(q) ? Math.max(0, x.game.chars(q).power) : 0), 0), 0);
-      if (info) { if (theirs >= 24 && !(reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) out.push({ obj: o, info, pr: 99 }); }
+      // house23 (Damn overloaded into our own 42 creatures, the one opponent left with 3): an overload whose target is not "you don't
+      // control" ("destroy each creature") sweeps our side too: each side counted by its filter, cast only when theirs is far bigger
+      const lf0 = (spellEffects(o.def).find(e => e && e.target && e.target.object) || {}).target, f0 = lf0 && lf0.object;
+      const both = !!(f0 && f0.controller !== 'opp'), fits = (h, q) => { if (!both) return !q.def.isLand; try { return q.zone === 'battlefield' && F.matches(h, Object.assign({}, f0, { text: null, controller: null }), q, o); } catch (_) { return false; } };
+      const worth = h => h.bf.filter(q => fits(h, q)).reduce((m, q) => m + 2 + (h.isCreature(q) ? Math.max(0, h.chars(q).power) : 0), 0);
+      const theirs = g.opps.filter(x => !x.dead).reduce((n, x) => n + worth(x.game), 0), mine = both ? worth(g) : 0;
+      if (info) { if (theirs >= 24 && (!both || theirs >= 2 * mine + 10) && !(reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) out.push({ obj: o, info, pr: 99 }); }
       else if (landsInPlay(g) < 5) add(o, 'hand');
     }
     // Alternative costs, when the card cannot be cast the ordinary way right now: evoke for the enters-effect,
@@ -2440,13 +2445,17 @@ function makePilot(options) {
       // house C3 / C10 / C65 (Sage of Hours forty times with no counters, adapt with counters on, a Reconfigure granted to a creature
       // that is no Equipment): an ability whose activation changed nothing anywhere is not activated again this turn
       const duds = g._dudActs && g._dudActs.key === g.turnKey ? g._dudActs.list : [];
-      const acts = abilityOptions(g).filter(x => !duds.some(d => d.obj === x.obj && d.rec === x.rec));
+      // house23 (Satya's Aethergeode Miner, "Pay {E}{E}: exile it, then return it", its energy paid back each time: 1,200 blinks in one
+      // turn, the game never ended): the same ability of the same card is activated at most 20 times a turn
+      const actN = g._actN && g._actN.key === g.turnKey ? g._actN.m : null, actK = x => x.obj.def.name + '|' + String((x.rec.a && x.rec.a.text) || '');
+      const acts = abilityOptions(g).filter(x => !duds.some(d => d.obj === x.obj && d.rec === x.rec) && !(actN && (actN.get(actK(x)) || 0) >= 20));
       if (acts.length) {
         acts.sort((a, b) => b.v - a.v);
         const a0 = acts[0];
         if (a0.rec.a.effects && a0.rec.a.effects.length && a0.rec.a.effects.every(e => e.op === 'untap')) untapUses(g, a0.obj, a0.rec, true);
         const sig0 = boardSig(g, a0.obj);
         g.activate(a0.obj, a0.rec, a0.info);
+        { if (!g._actN || g._actN.key !== g.turnKey) g._actN = { key: g.turnKey, m: new Map() }; const k = actK(a0); g._actN.m.set(k, (g._actN.m.get(k) || 0) + 1); }
         if (!g.over && boardSig(g, a0.obj) === sig0) { if (!g._dudActs || g._dudActs.key !== g.turnKey) g._dudActs = { key: g.turnKey, list: [] }; g._dudActs.list.push({ obj: a0.obj, rec: a0.rec }); }
         continue;
       }
