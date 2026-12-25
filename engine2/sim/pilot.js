@@ -668,7 +668,9 @@ function makePilot(options) {
       let hit; try { hit = F.matches(g, game === g && tapsFor(o) ? Object.assign({}, f, { tapped: null }) : f, o, null); } catch (_) { hit = true; }   // (the caster's view, as it resolves: "the number of cards in your hand" is ours)
       if (!hit) return false;
       const c = game.chars(o);
-      if (e.op === 'destroy' && c.keywords.has('indestructible')) return false;
+      // tw r13 game 40 (Blasphemous Act cast into Lyra Dawnbringer and Avacyn, Angel of Hope alone): lethal damage destroys (704.5g),
+      // so an indestructible creature survives it too
+      if ((e.op === 'destroy' || e.op === 'damage') && c.keywords.has('indestructible')) return false;
       return (e.op !== 'damage' && !shrink(e)) || n == null || !Number.isFinite(n) || c.toughness - (o.damage || 0) <= n;
     };
     // A body counts for more than its power: a dozen 1/1 Goblins is a board worth sweeping.

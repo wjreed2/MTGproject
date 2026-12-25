@@ -1367,5 +1367,11 @@ row('Angelic Arbiter: attack first', () => {
   check('Hill Giant attacks', did(log, /attack with Hill Giant/), log.filter(x => /cast|attack/.test(x)));
 });
 
+console.log('A damage sweeper kills no indestructible creature: one that would hit only those is kept (r13 game 40: Blasphemous Act into Lyra Dawnbringer and Avacyn, Angel of Hope)');
+row('Blasphemous Act and Darksteel Colossus', () => {
+  const { log } = turn(['Blasphemous Act', 'Mountain x20'], ['Darksteel Colossus', 'Plains x20'], (H, g) => { puts(H, 'me', 'Mountain', 9); H.put('op:Darksteel Colossus'); H.put('op2:Darksteel Colossus'); H.put('me:Blasphemous Act', 'hand'); }, ['Darksteel Colossus', 'Plains x20']);
+  check('Blasphemous Act kept', !did(log, /cast Blasphemous Act/), log.filter(x => /cast/.test(x)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
