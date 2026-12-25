@@ -737,5 +737,97 @@ row('Imminent Doom', () => {
   check('no gap', !H.skips().some(s => /Imminent Doom/.test(s)), H.skips());
 });
 
+console.log('Converge counts no colors for a permanent that was not cast (a24 game 59: a token copy of Crystalline Crawler, "counter amount: a +1/+1 counter for each color of mana spent to cast it")');
+row('Crystalline Crawler, not cast', () => {
+  const H = table(['Crystalline Crawler', 'Island x20']);
+  H.put('me:Crystalline Crawler');
+  check('it enters with no counters, no gap', H.bf('me').includes('Crystalline Crawler') && !H.skips().some(s => /Crystalline Crawler/.test(s)), [H.bf('me'), H.skips()]);
+});
+
+console.log('"If a source you control would deal noncombat damage to a creature an opponent controls, put that many -1/-1 counters on that creature instead." (a24 game 54: Soul-Scar Mage, "counter amount: that many")');
+row('Soul-Scar Mage', () => {
+  const H = table(['Soul-Scar Mage', 'Lightning Bolt', 'Mountain x20'], ['Serra Angel', 'Plains x8']); const g = H.G('me');
+  H.put('me:Mountain'); H.put('op:Serra Angel'); H.put('me:Soul-Scar Mage'); H.put('me:Lightning Bolt', 'hand');
+  const a = H.G('op').bf.find(o => o.def.name === 'Serra Angel');
+  H.t.active = g; g.phase = 'main1'; H.aim(g, a); H.cast('me:Lightning Bolt'); H.settle();
+  check('Serra Angel gets three -1/-1 counters and no damage', ((a.counters || {})['-1/-1'] || 0) === 3 && !(a.damage > 0) && a.zone === 'battlefield', [a.counters, a.damage, a.zone, H.log(/./, 6)]);
+  check('no gap', !H.skips().some(s => /Soul-Scar Mage/.test(s)), H.skips());
+});
+
+console.log('A draw of "the greatest power among creatures you control" with none, and no spell to cast free, is not cast (a24 game 97: Rishkar\'s Expertise cast on an empty board)');
+for (const [label, extra, want] of [['no creature, nothing else in hand', null, false], ['a Hill Giant out', 'bf', true], ['no creature, Hill Giant in hand', 'hand', true]]) row('Rishkar\'s Expertise: ' + label, () => {
+  const { log } = turn(["Rishkar's Expertise", 'Hill Giant', 'Forest x20'], null, (H) => { puts(H, 'me', 'Forest', 6); H.put("me:Rishkar's Expertise", 'hand'); if (extra) H.put('me:Hill Giant', extra === 'bf' ? undefined : extra); });
+  check(`${label}: ${want ? 'cast' : 'kept'}`, did(log, /cast Rishkar's Expertise/) === want, log.filter(l => /cast|play/.test(l)));
+});
+
+console.log('"Sacrifice a creature. Rupture deals damage equal to that creature\'s power …" with no creature to sacrifice deals none, and the AI does not cast it (a25 game 161: Rupture, "damage amount: that creature\'s power")');
+row('Rupture, nothing to sacrifice', () => {
+  const H = table(['Rupture', 'Mountain x20'], ['Hill Giant', 'Plains x8']); const g = H.G('me');
+  puts(H, 'me', 'Mountain', 3); H.put('me:Rupture', 'hand'); H.put('op:Hill Giant');
+  H.t.active = g; g.phase = 'main1'; H.cast('me:Rupture'); H.settle();
+  check('no damage, no gap', g.you.life === 40 && H.G('op').you.life === 40 && H.bf('op').includes('Hill Giant') && !H.skips().some(s => /Rupture/.test(s)), [g.you.life, H.G('op').you.life, H.bf('op'), H.skips()]);
+});
+row('Rupture: the AI with no creature', () => {
+  const { log } = turn(['Rupture', 'Mountain x20'], ['Hill Giant x6', 'Plains x8'], (H) => { puts(H, 'me', 'Mountain', 4); H.put('me:Rupture', 'hand'); puts(H, 'op', 'Hill Giant', 6); puts(H, 'op2', 'Hill Giant', 4); }, ['Hill Giant x4', 'Plains x8']);
+  check('kept', !did(log, /cast Rupture/), log.filter(l => /cast|play/.test(l)));
+});
+
+console.log('Give // Take is no longer flagged: Take removes every +1/+1 counter and draws that many (a25: "removes one and draws none", a stale entry)');
+row('Give // Take', () => {
+  const H = table(['Give // Take', 'Hill Giant', 'Island x20']); const g = H.G('me');
+  puts(H, 'me', 'Island', 3); H.put('me:Give // Take', 'hand'); H.put('me:Hill Giant');
+  const hg = g.bf.find(o => o.def.name === 'Hill Giant'); hg.counters = { '+1/+1': 4 }; const lib0 = g.you.library.length;
+  H.t.active = g; g.phase = 'main1'; H.aim(g, hg); H.cast('me:Give // Take', { mode: 'back' }); H.settle();
+  check('four counters off, four cards drawn', !((hg.counters || {})['+1/+1'] > 0) && lib0 - g.you.library.length === 4, [hg.counters, lib0 - g.you.library.length]);
+  const card = g.you.graveyard.find(o => o.def.name === 'Give // Take'); g.audited.delete('Give // Take'); if (card) g.audit(card);   // (the card's audit, as a game's draw runs it)
+  check('no gap', !!card && !H.skips().some(s => /Give \/\/ Take|Take/.test(s)), [!!card, H.skips()]);
+});
+
+console.log('Fling is cast for a kill, not to throw away the only creature for 2 damage at 40 life (a25 game 161: Grenzo, Havoc Raiser flung on turn 3)');
+for (const [label, me, setup, want] of [
+  ['only creature its commander, 40 life', 'Grenzo, Havoc Raiser', null, false],
+  ['a Hill Giant, 40 life', 'Hill Giant', null, false],
+  ['a Hill Giant, an opponent at 3', 'Hill Giant', H => { H.G('op').you.life = 3; }, true],
+  ['a Hill Giant, a damaged Serra Angel', 'Hill Giant', H => { H.put('op:Serra Angel'); H.G('op').bf.find(o => o.def.name === 'Serra Angel').damage = 1; }, true]]) row('Fling: ' + label, () => {
+  const { log } = turn(['Fling', me, 'Mountain x20'], ['Serra Angel', 'Plains x8'], (H) => { puts(H, 'me', 'Mountain', 3); H.put('me:Fling', 'hand'); H.put('me:' + me); if (me === 'Grenzo, Havoc Raiser') H.G('me').bf.find(o => o.def.name === me).isCommander = true; if (setup) setup(H); });
+  check(`${label}: ${want ? 'cast' : 'kept'}`, did(log, /cast Fling/) === want, log.filter(l => /cast|sacrifice|damage/.test(l)));
+});
+
+console.log('A ritual is cast for what the lands alone cannot pay for (a25 game 21: Dark Ritual on one Swamp for Putrid Imp)');
+for (const [label, hand, want] of [['Putrid Imp', ['Putrid Imp'], false], ['Phyrexian Arena', ['Phyrexian Arena'], true], ['two Putrid Imps', ['Putrid Imp', 'Putrid Imp'], true]]) row('Dark Ritual: ' + label, () => {
+  const { log } = turn(['Dark Ritual', 'Putrid Imp x2', 'Phyrexian Arena', 'Swamp x20'], null, (H, g) => { H.put('me:Swamp'); H.put('me:Dark Ritual', 'hand'); for (const c of hand) H.put('me:' + c, 'hand'); g.you.landPlays = 0; });
+  check(`${label}: ${want ? 'ritual' : 'no ritual'}`, did(log, /cast Dark Ritual/) === want, log.filter(l => /cast|play/.test(l)));
+});
+
+console.log('"Choose any number of target lands you control and put an awakening counter on each of them. Each of those lands is an 8/8 green Elemental creature for as long as it has an awakening counter on it." (a26: Liege of the Tangle)');
+row('Liege of the Tangle', () => {
+  const H = table(['Liege of the Tangle', 'Forest x20']); const g = H.G('me');
+  puts(H, 'me', 'Forest', 3); H.put('me:Liege of the Tangle'); g.bf.forEach(o => { o.sick = false; });
+  H.turn('me', { attack: [['me:Liege of the Tangle', 'op']] });
+  const woke = g.bf.filter(o => o.def.name === 'Forest' && ((o.counters || {}).awakening || 0) > 0);
+  check('a Forest with an awakening counter is an 8/8 green Elemental land creature', woke.length > 0 && woke.every(o => g.isCreature(o) && g.chars(o).power === 8 && g.chars(o).toughness === 8 && g.isLandObj(o)), woke.map(o => [o.counters, g.isCreature(o), g.isCreature(o) && g.chars(o).power]));
+  check('a Forest without one is not a creature', g.bf.filter(o => o.def.name === 'Forest' && !((o.counters || {}).awakening > 0)).every(o => !g.isCreature(o)));
+  if (woke[0]) { woke[0].counters = Object.assign({}, woke[0].counters, { awakening: 0 }); g.dirty && g.dirty(); check('the counter gone, it is a land again', !g.isCreature(woke[0])); }
+  check('no gap', !H.skips().some(s => /Liege of the Tangle/.test(s)), H.skips());
+});
+
+console.log('Chaos Warp does not choose Emrakul, the Promised End (protection from instants), and is not cast when that is the only target (a25 game 39)');
+row('Chaos Warp: a Hill Giant beside Emrakul', () => {
+  const H = table(['Chaos Warp', 'Mountain x20'], ['Emrakul, the Promised End', 'Hill Giant', 'Plains x8']); const g = H.G('me');
+  puts(H, 'me', 'Mountain', 3); H.put('me:Chaos Warp', 'hand'); H.put('op:Emrakul, the Promised End'); H.put('op:Hill Giant');
+  H.t.active = g; g.phase = 'main1'; H.cast('me:Chaos Warp'); H.settle();
+  check('Hill Giant goes, Emrakul stays', !H.bf('op').includes('Hill Giant') && H.bf('op').includes('Emrakul, the Promised End') && !H.log(/can't be the target of Chaos Warp/, 9).length, [H.bf('op'), H.log(/./, 6)]);
+});
+row('Chaos Warp: only Emrakul', () => {
+  const { log } = turn(['Chaos Warp', 'Mountain x20'], ['Emrakul, the Promised End', 'Plains x8'], (H) => { puts(H, 'me', 'Mountain', 4); H.put('me:Chaos Warp', 'hand'); H.put('op:Emrakul, the Promised End'); });
+  check('kept', !did(log, /cast Chaos Warp/), log.filter(l => /cast|tuck|target/.test(l)));
+});
+
+console.log('"Take an extra turn after this one if an opponent cast a blue spell this turn" is not cast when no opponent did (a26 game 67: Seedtime)');
+for (const [label, blue, want] of [['no blue spell', false, false], ['an opponent cast a blue spell', true, true]]) row('Seedtime: ' + label, () => {
+  const { log } = turn(['Seedtime', 'Forest x20'], null, (H) => { puts(H, 'me', 'Forest', 2); H.put('me:Seedtime', 'hand'); if (blue) H.G('op').castKinds = new Proxy({}, { get: (t, k) => (/^colour:U:/.test(String(k)) ? 1 : undefined) }); });   // (a blue spell this turn, whatever the turn's id)
+  check(`${label}: ${want ? 'cast' : 'kept'}`, did(log, /cast Seedtime/) === want, log.filter(l => /cast|extra/.test(l)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

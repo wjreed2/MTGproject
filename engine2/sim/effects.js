@@ -18830,9 +18830,11 @@ function removal(g, e, ctx, act) {
     const optional = !!(e.target && e.target.up_to) || (xr ? !!(xr.upTo || xr.may) : /\b(you may|up to)\b/i.test(e.text || ''));
     const picks = chosen(g, e, ctx, () => mvCap(g, xr, (() => {
       if (n === 0) return [];
-      const opposing = cands.filter(o => g.isForeign(o));
+      // (tw a25, Chaos Warp at Emrakul, the Promised End: chosen() hides a permanent this spell can't target, protection from
+      // instants, and asks again; the list above was made before, so the hidden one is left out here)
+      const live = cands.filter(o => !o._hexHide), opposing = live.filter(o => g.isForeign(o));
       if (!g.isHuman && opposing.length) return g.pilot.chooseEnemyTargets(g, opposing, Math.min(n, opposing.length), e.op);
-      return g.pilot.chooseCreatures(g, cands, n, optional ? 'permanent_optional' : 'permanent', ctx, e.op);
+      return g.pilot.chooseCreatures(g, live, n, optional ? 'permanent_optional' : 'permanent', ctx, e.op);
     })()));
     // "Its controller creates a 3/3 Beast" (Beast Within): runList / side() follow the removed permanent's controller
     for (const o of picks) { g.note(`    ${e.op} ${g.isForeign(o) ? o.home.name + "'s " : ''}${o.def.name}`); ctx.thatController = o.home || g; ctx.removed = o; (ctx.removedAll = ctx.removedAll || []).push(o); (ctx.removedCtls = ctx.removedCtls || []).push(o.home || g); act(o, g.isForeign(o) ? o.home : undefined); }
@@ -23989,6 +23991,9 @@ function dealDamage(g, e, ctx) {
   g.dmgBatch(() => {
     for (const src of srcs) {
       const base = perPlayer ? null : dmgAmount(g, e, rd, ctx, src);
+      // tw a25 (Rupture with no creature to sacrifice: "Sacrifice a creature. Rupture deals damage equal to that creature's power …"):
+      // no creature was sacrificed, so there is no "that creature" and no damage (608.2h has no last known object to read)
+      if (!perPlayer && base == null && Array.isArray(ctx.sacrificedAll) && !ctx.sacrificedAll.length && /^that creature'?s (?:power|toughness)$/i.test(String((e.n && e.n.formula) || ''))) continue;
       if (!perPlayer && (base == null || !Number.isFinite(base))) { skip(g, ctx, 'damage amount: ' + ((e.n && (e.n.formula || e.n.kind)) || '?')); continue; }
       ctx.amount = base;
       const share = rd.divided === 'evenly' ? Math.floor(base / Math.max(1, (ctx.dmgSplit && ctx.dmgSplit.get(e)) ? ctx.dmgSplit.get(e).length : to.length)) : null;

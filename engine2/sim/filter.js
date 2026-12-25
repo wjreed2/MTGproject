@@ -2408,6 +2408,7 @@ function quantity0(g, n, ctx, dflt) {
     if (cm && (n.formula || /\bwhere x is the number of colou?rs of mana spent to cast this spell\b/i.test(t))) {
       const o = cm[1].toLowerCase() !== 'this spell' && ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj.spentAs ? ctx.evt.obj : ctx && ctx.src;
       if (o && Array.isArray(o.spentAs)) return new Set(o.spentAs.filter(c => 'WUBRG'.includes(c))).size;
+      if (o && o.def && o.zone !== 'stack' && !o.wasCast) return 0;   // (tw a24: a token copy of Crystalline Crawler entered: no mana was spent to cast it)
     } }
   // Join forces: "starting with you, each player may pay any amount of mana … X is the total amount of mana paid this way"
   // (Minds Aglow): the payments are made once, as it resolves (Game#joinForces), before anything uses X.

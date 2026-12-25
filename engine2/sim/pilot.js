@@ -696,7 +696,9 @@ function makePilot(options) {
       if (!effects.isPhantom(e) || e.op === 'counter_spell' || e.op === 'tap') continue;
       if (e.op === 'fight' && !g.bf.some(o => g.isCreature(o))) continue;
       const f = Object.assign({}, e.target && e.target.object, { controller: null });
-      for (const o of g.foreignBf()) if (F.matches(g, f, o, null) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud')) best = Math.max(best, threat(g, o));
+      // (tw a25: Chaos Warp cast at Emrakul, the Promised End, protection from instants: no legal target, so its own Mountain went)
+      const prot = o => { try { return require('./table').protectedFrom(o.home || g, o, { def, home: g, zone: 'stack' }); } catch (_) { return false; } };
+      for (const o of g.foreignBf()) if (F.matches(g, f, o, null) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud') && !prot(o)) best = Math.max(best, threat(g, o));
     }
     return best;
   }
@@ -1006,6 +1008,12 @@ function makePilot(options) {
       const helps = e.op === 'pump' && !(e.pump && (+e.pump.p < 0 || +e.pump.t < 0));
       let any = true; try { any = all.some(h => (!helps || h === g) && h.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o) && F.matches(h, Object.assign({}, f, { controller: f.controller === 'you' ? null : f.controller === 'opp' ? null : f.controller }), o, ctx && ctx.src) && (f.controller !== 'you' || h === g) && (f.controller !== 'opp' || h !== g))); } catch (_) { any = true; }
       if (!any) return true; }
+    // tw a24 (Rishkar's Expertise with no creature: "You may cast a spell with mana value 5 or less from your hand without paying its
+    // mana cost" after a draw of 0): a cast from our hand with no other spell there it could cast
+    if (e.op === 'play_from_zone' && e.zone_from === 'hand' && e.target && e.target.who === 'you' && g.you && g.you.hand) {
+      const ff = Object.assign({}, (e.target && e.target.object) || {}, { zone: null, controller: null });
+      let any = true; try { any = g.you.hand.some(o => o !== (ctx && ctx.src) && !o.def.isLand && quietMatch(g, ff, o, ctx && ctx.src)); } catch (_) { any = true; }
+      if (!any) return true; }
     // Tip the Scales with no creature: "Sacrifice a creature." with none of ours to sacrifice (and the step that counts it after)
     if (e.op === 'sacrifice_forced' && e.target && e.target.who === 'you' && f && !f.all) {
       let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && quietMatch(g, Object.assign({}, f, { controller: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
@@ -1024,6 +1032,9 @@ function makePilot(options) {
       // b29 (Gift of Estates, "If an opponent controls more lands than you, search …" with no opponent ahead): a branch on the board as
       // it stands that does not hold now, and nothing after it (not one on how the spell is cast or paid, or on what it does first)
       const ct = String((e.condition && e.condition.text) || '').toLowerCase();
+      // tw a26 (Seedtime, "Take an extra turn after this one if an opponent cast a blue spell this turn", cast in its own turn with no
+      // such spell): what the opponents cast this turn is past, ours to read and not to change: false now, nothing happens
+      if (/^if an opponent (?:has )?cast [^,]* this turn$/.test(ct)) { let cv = null; try { cv = F.condition(g, e.condition, live); } catch (_) { cv = null; } if (cv === false) return true; }
       if (/^if (?:an opponent|you|each opponent|no opponent) (?:controls?|control) /.test(ct) && !/\b(?:this spell|this way|cast|kicked|paid|spent|x\b|gift|bargain|it|that|those|they)\b/.test(ct.replace(/^if [a-z ]+? controls? /, ''))) { let c = null; try { c = F.condition(g, e.condition, live); } catch (_) { c = null; } return c === false; }
       return false; }
     return false;
@@ -1080,6 +1091,9 @@ function makePilot(options) {
     if (p.sweeper) {
       // At a real table: sweep when the opponents' boards outweigh ours by a wide margin.
       if (!g.table) return -1;
+      // tw a25 (Rupture with no creature of ours: "Sacrifice a creature. Rupture deals damage equal to that creature's power to each
+      // creature without flying and each player"): a sweeper every step of which does nothing on this board
+      if (ex('timing') && !d.isPermanent && g.you && deadNow(g, spellEffects(d), { src: obj })) return -1;
       // Count what the sweeper would actually kill on each side: a one-sided one (everything that isn't
       // enchanted, everything with toughness 3 or less) costs us little and is cast much sooner.
       const toll = ex('sweep') ? sweepToll(g, d) : null;
@@ -1115,6 +1129,18 @@ function makePilot(options) {
     if (!d.isPermanent && g.table && /additional cost[^.]*pay x life/i.test(d.text || '')) {
       const cap = Math.max(0, g.you.life - 8), ts = g.foreignBf().filter(o => o.home.isCreature(o)).map(o => o.home.chars(o).toughness - (o.damage || 0));
       if (!ts.some(t => t > 0 && t <= cap)) return -1; }
+    // tw a25 (Fling on turn 3 with Grenzo, its only creature and its commander, for 2 damage to a player at 36): a spell whose additional
+    // cost sacrifices a creature and whose damage is that creature's power (Game#sacStatOf; chooseSacrifice gives up the most powerful
+    // non-commander) is cast for a kill: a player it brings to 0, or an opposing creature worth more than the one given up
+    if (!d.isPermanent && g.table && ex('timing') && (d.additional || []).some(ac => ac && ac.kind === 'sacrifice' && ac.what && (ac.what.types || []).includes('creature')) && g.sacStatOf && g.sacStatOf(d) === 'power' && spellEffects(d).some(e => e && e.op === 'damage')) {
+      const mine = g.bf.filter(o => o.zone === 'battlefield' && (o.home || g) === g && g.isCreature(o));
+      const pick = mine.slice().sort((a, b) => ((a.isCommander ? 1 : 0) - (b.isCommander ? 1 : 0)) || (g.chars(b).power - g.chars(a).power))[0];
+      if (pick) {
+        const pw = Math.max(0, g.chars(pick).power), cost = threat(g, pick) + (pick.isCommander ? 6 : 0);
+        const lethal = g.livingOpps().some(x => { const h = x.game || x; return h.you && h.you.life <= pw; });
+        let kill = false; try { kill = g.foreignBf().some(o => o.home.isCreature(o) && o.home.chars(o).toughness - (o.damage || 0) <= pw && threat(o.home, o) > cost); } catch (_) { kill = true; }
+        if (!lethal && !kill) return -1;
+      } }
     // house C68: a spell that only searches our library for lands, with no such land left in it, finds nothing
     if (!d.isPermanent) { const ss = spellEffects(d).filter(e => e && e.op === 'search_library'); if (ss.length && ss.every(searchFindsLand) && spellEffects(d).every(e => e.op === 'search_library' || e.op === 'shuffle') && !ss.some(e => landLeftFor(g, e, obj))) return -1; }
     // house C2 / C20 / C72 (Harvest Season with no tapped creature, Crash the Party before attacking, Twinflame with no creature of
@@ -1170,7 +1196,13 @@ function makePilot(options) {
         const reach = o => { const mv = o.def.mv + (o.isCommander ? 2 * g.you.commanderCasts : 0); return mv > avail - d.mv && mv <= after && off(o) <= avail - d.mv; };
         g._ritual = true;
         let wants = false;
-        try { wants = g.you.hand.some(o => o !== obj && !o.def.isLand && reach(o) && priority(g, o) > 0) || !!(g.commander && g.commander.zone === 'command' && reach(g.commander)); } finally { g._ritual = false; }
+        try { wants = g.you.hand.some(o => o !== obj && !o.def.isLand && reach(o) && priority(g, o) > 0) || !!(g.commander && g.commander.zone === 'command' && reach(g.commander));
+          // tw a25 (Dark Ritual on one Swamp for Putrid Imp, which the Swamp paid for alone): what it reaches is more than the mana
+          // without it casts: a card the lands alone cannot pay for, or more of the wanted cards than they pay for
+          if (wants) { const mvOf = o => o.def.mv + (o.isCommander ? 2 * g.you.commanderCasts : 0);
+            const W = g.you.hand.filter(o => o !== obj && !o.def.isLand && priority(g, o) > 0).concat(g.commander && g.commander.zone === 'command' ? [g.commander] : []);
+            const fit = cap => { let n = 0, left = cap; for (const v of W.map(mvOf).sort((a, b) => a - b)) { if (v > left) break; left -= v; n++; } return n; };
+            wants = W.some(o => reach(o) && mvOf(o) > avail) || fit(after) > fit(avail); } } finally { g._ritual = false; }
         if (made <= d.mv || !wants) return -1;
       }
     }
