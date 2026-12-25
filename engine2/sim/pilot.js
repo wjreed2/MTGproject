@@ -1790,10 +1790,42 @@ function makePilot(options) {
         const dr = (rec.a.effects || []).filter(e => e && e.op === 'draw' && !e.condition && (!e.target || e.target.who === 'you') && e.n && e.n.kind === 'fixed'); if (!dr.length) continue;
         let fit = false; try { fit = !t.subject || F.matches(g, t.subject, obj, src, obj); } catch (_) { fit = false; }
         if (fit) draws += dr.reduce((k, e) => k + (+e.n.value || 0), 0); }
+      // (house43, Zopandrel cast at 1 life: Elemental Bond's "Whenever a creature you control with power 3 or greater enters, draw a
+      // card" under an opponent's Sheoldred): a permanent's own enters draws, and our permanents' enters triggers that take it
+      if (obj.def.isPermanent) for (const src of [obj].concat(g.bf)) for (const rec of src.def.triggers || []) { const t = rec.a && rec.a.trigger; if (!t || t.event !== 'etb' || t.controller_scope === 'opponent' || t.condition) continue;
+        const sub = t.subject || {}; if (src === obj ? !sub.or_self : (sub.or_self && !sub.types)) continue;
+        const dr = (rec.a.effects || []).filter(e => e && e.op === 'draw' && !e.condition && (!e.target || e.target.who === 'you') && e.n && e.n.kind === 'fixed' && !optional(rec, e)); if (!dr.length) continue;
+        let fit = src === obj; if (!fit) try { fit = F.matches(g, Object.assign({}, sub, { zone: null }), obj, src, obj); } catch (_) { fit = false; }
+        if (fit) draws += dr.reduce((k, e) => k + (+e.n.value || 0), 0); }
       n += per * draws;
     }
     return n;
   };
+  // house42 (Putrefy at 1 life into an opponent's Poison-Tip Archer, "Whenever another creature dies, each opponent loses 1 life"):
+  // what one creature of theirs dying costs us, from other players' dies triggers whose words take it (Blood Artist's drain may aim at us)
+  const deathToll = g => {
+    if (!g.table) return 0;
+    let n = 0;
+    for (const h of g.table.games) { if (h === g || h.eliminated) continue;
+      for (const o of h.bf) { if (o.phasedOut) continue;
+        for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'dies' || t.condition || t.once_each_turn) continue;
+          const sub = t.subject || {}; if (sub.controller === 'opp' || (sub.types && sub.types.length && !sub.types.some(x => x === 'creature' || x === 'permanent'))) continue;
+          for (const e of r.a.effects || []) if (e && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && /^(?:each_opponent|target_player|target_opponent|each_player|any)$/.test(String(e.target.who || '')) && !(e.op === 'damage' && e.target.object)) n += +e.n.value || 0; } } }
+    return n;
+  };
+  // mix58 (H.E.R.B.I.E. Scout Unit and Doomwake Giant cast at 1 life into an opponent's Suture Priest, "Whenever a creature enters the
+  // battlefield under an opponent's control, you may have that player lose 1 life"): what one creature of ours entering costs us
+  const enterToll = g => {
+    if (!g.table) return 0;
+    let n = 0;
+    for (const h of g.table.games) { if (h === g || h.eliminated) continue;
+      for (const o of h.bf) { if (o.phasedOut) continue;
+        for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'etb' || t.condition || t.once_each_turn || (t.controller_scope !== 'opponent' && t.controller_scope !== 'any')) continue;
+          const sub = t.subject || {}; if (sub.controller === 'you' || (sub.types && sub.types.length && !sub.types.some(x => x === 'creature' || x === 'permanent'))) continue;
+          for (const e of r.a.effects || []) if (e && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && !e.condition && e.n && e.n.kind === 'fixed' && e.rd && (e.rd.who === 'that' || e.rd.player === 'evt' || e.rd.who === 'evt')) n += +e.n.value || 0; } } }
+    return n;
+  };
+  const killsCreature = d => !d.isPermanent && spellEffects(d).some(e => e && ((e.op === 'destroy' && e.target && e.target.object && (e.target.object.types || []).some(x => x === 'creature' || x === 'permanent')) || shrinkOf(e) > 0 || ctrShrink(e)));
   const drawToll = g => {
     if (!g.table) return 0;
     let n = 0;
@@ -1851,7 +1883,7 @@ function makePilot(options) {
       if (lethalSelfLoss(g, obj)) return;
       if (g.table && !g.lifeFrozen?.()) {   // (house36: their cast trigger, or the lands it taps under a Manabarbs, would kill us or leave too little)
         const per = tapToll(g), taps = per > 0 ? Math.min(+obj.def.mv || 0, g.bf.filter(o => o.def.isLand && !o.tapped && !o.phasedOut).length) : 0;
-        const tap = per * taps, toll = castToll(g, obj) + tap;
+        const tap = per * taps, toll = castToll(g, obj) + tap + (killsCreature(obj.def) ? deathToll(g) : 0) + (obj.def.isCreature ? enterToll(g) : 0);
         if (toll >= g.you.life || (toll >= 3 && g.you.life - toll <= Math.max(2, tap))) return;
       }
       // house C39 (Yuriko's deck paying 4, 5 and 7 for its Ninjas in the first main phase with an attacker ready): a card with

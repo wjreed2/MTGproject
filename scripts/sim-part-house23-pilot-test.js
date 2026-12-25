@@ -2631,5 +2631,23 @@ row('No life paid by choice that is all of the AI\'s life (house41 G\'raha Tia p
     check(`Grizzly Bears at ${life} life, ${extra ? 'another card in hand' : 'the last card'}, against Painful Quandary: ${cast ? 'cast' : 'held'}, alive`, did(r.log, /cast Grizzly Bears/) === cast && !did(r.log, /me is out/), r.log.filter(x => /cast|discard|out|loses/.test(x)));
   }
 });
+row('Removal is not cast when the creature dying sets off another player\'s "each opponent loses 1" that kills us (house42, Putrefy at 1 into Poison-Tip Archer)', () => {
+  for (const [life, cast] of [[1, false], [10, true]]) {
+    const r = turn(['Sol Ring', 'Putrefy', 'Swamp x15', 'Forest x15'], ['Poison-Tip Archer', 'Serra Angel', 'Island x8'], (H, g) => { for (const n of ['Swamp', 'Forest', 'Swamp']) H.put('me:' + n); H.put('me:Putrefy', 'hand'); H.put('op:Poison-Tip Archer'); H.put('op:Serra Angel'); g.you.life = life; });
+    check(`Putrefy at ${life} life beside Poison-Tip Archer: ${cast ? 'cast' : 'held'}, alive`, did(r.log, /cast Putrefy/) === cast && !did(r.log, /me is out/), r.log.filter(x => /cast|destroy|out/.test(x)));
+  }
+});
+row('A creature is not cast at 1 life into another player\'s Suture Priest ("that player loses 1 life") (mix58)', () => {
+  for (const [life, cast] of [[1, false], [5, true]]) {
+    const r = turn(['Sol Ring', 'Grizzly Bears', 'Forest x30'], ['Suture Priest', 'Island x8'], (H, g) => { for (let i = 0; i < 2; i++) H.put('me:Forest'); H.put('me:Grizzly Bears', 'hand'); H.put('op:Suture Priest'); g.you.life = life; });
+    check(`Grizzly Bears at ${life} life beside Suture Priest: ${cast ? 'cast' : 'held'}, alive`, did(r.log, /cast Grizzly Bears/) === cast && !did(r.log, /me is out/), r.log.filter(x => /cast|out/.test(x)));
+  }
+});
+row('A creature whose entering draws a card (Elemental Bond) is not cast at 2 life (after the draw step) under an opponent\'s Sheoldred (house43)', () => {
+  for (const [life, cast] of [[4, false], [10, true]]) {
+    const r = turn(['Sol Ring', 'Hill Giant', 'Elemental Bond', 'Mountain x30'], ['Sheoldred, the Apocalypse', 'Island x8'], (H, g) => { for (let i = 0; i < 4; i++) H.put('me:Mountain'); H.put('me:Elemental Bond'); H.put('me:Hill Giant', 'hand'); H.put('op:Sheoldred, the Apocalypse'); g.you.life = life; });
+    check(`Hill Giant at ${life} life (after the draw step) with Elemental Bond beside Sheoldred: ${cast ? 'cast' : 'held'}, alive`, did(r.log, /cast Hill Giant/) === cast && !did(r.log, /me is out/), r.log.filter(x => /cast|out|life/.test(x)));
+  }
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
