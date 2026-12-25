@@ -1136,5 +1136,21 @@ row('Goramou the Coral-Taken', () => {
   check('no gap', !H.skips().length, H.skips());
 });
 
+console.log('"Threshold — As long as there are seven or more cards in your graveyard, you may cast the exiled card, and mana of any type can be spent to cast that spell." (a35: Null Summoner, "static play_from_zone")');
+row('Null Summoner', () => {
+  const H = table(['Null Summoner', 'Swamp x30', 'Island x10'], ['Hill Giant', 'Mountain x8']); const g = H.G('me'), op = H.G('op');
+  puts(H, 'me', 'Swamp', 9); H.put('op:Hill Giant', 'hand'); H.put('me:Null Summoner', 'hand'); H.t.active = g; g.phase = 'main1';
+  H.cast('me:Null Summoner'); H.settle();
+  const hg = op.you.exile.find(o => o.def.name === 'Hill Giant');
+  check('the opponent\'s Hill Giant is exiled with it', !!hg && !!hg.exiledWith && hg.exiledWith.def.name === 'Null Summoner', [hg && hg.zone, H.log(/./, 5)]);
+  check('six cards in the graveyard: not castable', !!hg && !g.exilePlayable(hg), null);
+  for (let i = 0; i < 7; i++) H.put('me:Island', 'graveyard');
+  const info = hg && g.exilePlayable(hg) && g.castable(hg, 'exile');
+  check('seven: castable with black mana (mana of any type)', !!info, null);
+  if (info) { g.cast(hg, info); H.settle(); }
+  check('…and it resolves under our control', H.bf('me').includes('Hill Giant'), [H.bf('me'), H.log(/Hill Giant/, 4)]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

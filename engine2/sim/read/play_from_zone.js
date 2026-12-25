@@ -1523,6 +1523,12 @@ function staticOf(w, at, dt, def) {
     const RB = require('./branch'), ct = 'if ' + m[1], c = RB.read({ text: ct });
     if (c && c.k !== 'text' && !c.unread) return { kind: 'cast_from', zone: 'exile_with', yourTurn: false, lands: true, words: null, anyMana: false, life: false, when: { text: ct } };
   }
+  // tw a35 (Null Summoner: "Threshold — As long as there are seven or more cards in your graveyard, you may cast the exiled card, and mana
+  // of any type can be spent to cast that spell."): the card its own enters trigger exiled ("Exile that card"), the condition asked each time
+  if ((m = /^(?:[a-z ]+ — )?as long as ([^,]+), you may cast the exiled card, and mana of any type can be spent to cast that spell\.?$/.exec(at2.trim())) && /\bexile that card\./.test(lc((def && def.text) || ''))) {
+    const RB = require('./branch'), ct = 'if ' + m[1], c = RB.read({ text: ct });
+    if (c && c.k !== 'text' && !c.unread) return { kind: 'cast_from', zone: 'exile_with', yourTurn: false, lands: false, words: null, anyMana: true, life: false, when: { text: ct } };
+  }
   if ((m = /^(during your turn, )?(?:(if|as long as) ([^,]+), )?you may (play lands and cast spells from among cards|play cards|cast spells from among cards|play lands from among cards) exiled with (?:this [a-z]+|~|[^.,]+?)(?:,? and you may spend mana as though it were mana of any colou?r to cast (?:those|that|them|these) spells?)?\.?$/.exec(at2.replace(/^[^—]*— /, '').split(/\.(?: |$)/)[0] + '.'))
     && !/\b(?:as long as|rather than|in addition|if you cast a spell this way, pay)\b/.test(m[3] ? at2.replace(m[2] + ' ' + m[3] + ',', '') : at2)) {
     let when = null;
