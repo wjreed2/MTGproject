@@ -2391,5 +2391,16 @@ row('Glacial Dragonhunt: the 3 damage is a reflexive trigger of a nonland discar
   const c = H.put('me:Glacial Dragonhunt', 'hand');
   check('Glacial Dragonhunt: castable with no creature on the battlefield', !!g.castable(c, 'hand'), g.castable(c, 'hand'));
 });
+row('Loot, the Anomaly: a negative power assigns combat damage as though positive; threshold makes it bigger (house33)', () => {
+  const r = turn(['Sol Ring', 'Loot, the Anomaly', 'Plains x10'], ['Island x8'], (H, g) => { const L = H.put('me:Loot, the Anomaly'); L.sick = false; });
+  check('Loot: the pilot attacks with the -2/4 and it deals 2', did(r.log, /attack with Loot, the Anomaly/) && r.H.G('op').you.life + r.H.G('op2').you.life === 78, [r.log.filter(x => /attack/.test(x)), r.H.G('op').you.life, r.H.G('op2').you.life]);
+  check('Loot: no gap', r.H.skips().length === 0, r.H.skips());
+  const H = mk({ me: ['Sol Ring', 'Loot, the Anomaly', 'Grizzly Bears', 'Plains x16'], op: ['Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me'), O = H.G('op');
+  const L = H.put('me:Loot, the Anomaly'); L.sick = false; H.put('me:Grizzly Bears');
+  for (let i = 0; i < 7; i++) H.put('me:Plains', 'graveyard');
+  H.turn('me', { main1: () => H.activate('me:Loot, the Anomaly', 0), attack: [['me:Loot, the Anomaly', 'op']] });
+  check('Loot: threshold, Grizzly Bears sacrificed: -4/4, deals 4', !g.bf.some(o => nm(o) === 'Grizzly Bears') && O.you.life === 36, [O.you.life, g.bf.map(nm)]);
+  check('Loot: no gap (threshold)', H.skips().length === 0, H.skips());
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

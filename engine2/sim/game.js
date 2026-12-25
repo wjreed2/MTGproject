@@ -541,7 +541,7 @@ class Game {
         // v7: "can't be blocked" / "can't block" / "can't be destroyed"… read as keywords on what they restrict.
         const rk = e.op === 'restriction' ? R.restrictionKeywords(e, a) : null;
         if (rk && src.def.curseIgnore && this.table && src.curseIgnore === this.table.turnId()) continue;   // e3 (Volrath's Curse): ignored this turn (Game#curseIgnoreStep)
-        if (rk) { for (const kw of rk) out.push({ src, e: { op: 'grant_keyword', keyword: kw, condition: unlessCond(e.condition) }, filter, self: !filter, cross: !!filter && (everyones(filter) || attachedAway(this, src, filter)) }); continue; }
+        if (rk) { for (const kw of rk) out.push({ src, e: { op: 'grant_keyword', keyword: kw, condition: kw === 'abs_power' ? undefined : unlessCond(e.condition) },   /* (house33 abs_power: "if its power is negative" is Game#combatPower's own test) */ filter, self: !filter, cross: !!filter && (everyones(filter) || attachedAway(this, src, filter)) }); continue; }
         // standing combat permissions (read/grant_ability.js combatKws): keyword flags on what the grant names
         if (e.op === 'grant_ability' && (GA.of(e, a, src.def).st || {}).kind === 'combat_kws') { for (const kw of GA.of(e, a, src.def).st.kws) out.push({ src, e: { op: 'grant_keyword', keyword: kw, condition: GA.of(e, a, src.def).st.condition || undefined }, filter, self: !filter, cross: !!filter && (everyones(filter) || attachedAway(this, src, filter)) }); continue; }
         // T323: keywords granted beside a quoted activated ability ('have haste and "{T}: …"', read/grant_ability.js kws)
@@ -7236,6 +7236,8 @@ class Game {
     if (o.noCombatDmg && o.noCombatDmg === this.dmgKey()) return 0;               // "assigns no combat damage this turn"
     if (this._byT === undefined) { const y = this.you; this._byT = [].concat(y.library, y.hand, y.battlefield, y.command, y.graveyard, y.exile).some(x => RS.rdr(x.def).anyByToughness); }
     const ch = this.chars(o);
+    // house33 (Loot, the Anomaly, read/restriction.js abs_power): a negative power assigns as though it were positive
+    if (ch.power < 0 && this.hasKw(o, 'abs_power') && !this.hasKw(o, 'by_toughness') && !this._byT) return -ch.power;
     if (this.hasKw(o, 'by_toughness')) return ch.toughness;   // granted until end of turn (Streetwise Negotiator's backup)
     if (!this._byT) return RS.rdr(o.def).selfByToughness ? ch.toughness : ch.power;
     if (ch.toughness > ch.power && this._rdFlag('byToughnessGt')) return ch.toughness;   // T218 (Ancient Lumberknot)

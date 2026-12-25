@@ -5349,7 +5349,7 @@ function makePilot(options) {
         const taxOf = new Map(opps.map(p => [p, T.attackTax(g, p.game)]));
         let budget = g.available();
         for (const a of mine) {
-          const A = g.chars(a), ap = Math.max(0, A.power);
+          const A = g.chars(a), ap = Math.max(0, g.combatPower(a));   // (house33: the damage it assigns, Loot's negative power too)
           if (ap <= 0) continue;
           if (guard && !winsNow && !A.keywords.has('vigilance') && A.toughness >= ap && !a.isToken) continue;
           let best = null, bestScore = -Infinity;
