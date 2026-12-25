@@ -574,5 +574,19 @@ row('a derived def does not write into the printed card\'s keyword readings (a15
   check('the printed card has no unread keyword', K.unreadOf(base).length === 0, K.unreadOf(base));
 });
 
+console.log('"you may pay {1} and exile it. If you do, create …" (a15 game 200: Timothar, Baron of Bats: the exile was a filter gap, the {1} never paid)');
+row('Timothar, Baron of Bats', () => {
+  for (const lands of [3, 0]) {
+    const H = table(['Timothar, Baron of Bats', 'Vampire Nighthawk', 'Swamp x30']); const g = H.G('me');
+    puts(H, 'me', 'Swamp', lands); H.put('me:Timothar, Baron of Bats'); H.put('me:Vampire Nighthawk'); H.settle();
+    g.sacrifice(g.bf.find(o => o.def.name === 'Vampire Nighthawk')); H.settle();
+    const paid = lands > 0;
+    check(`${lands} lands: ${paid ? 'pays {1}, exiles the Vampire, makes a Bat' : 'no payment: the Vampire stays in the graveyard, no Bat'}`,
+      paid ? H.z('me', 'exile').includes('Vampire Nighthawk') && H.bf('me').includes('Bat') && H.bf('me').filter(x => x === 'Swamp(T)').length === 1
+           : H.z('me', 'graveyard').includes('Vampire Nighthawk') && !H.bf('me').includes('Bat'), [H.bf('me'), H.z('me', 'exile'), H.z('me', 'graveyard')]);
+    check(`${lands} lands: no exile gap`, !H.skips().some(s => /creature that died/.test(s)), H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
