@@ -1454,5 +1454,12 @@ row('Two Uchuulons, two cards', () => {
   check('both exiled, nothing fizzles', !H.G('op').you.graveyard.length && !did(log, /fizzles/), log.filter(x => /target|exile|fizzle/.test(x)));
 });
 
+console.log('"If target creature has toughness 5 or greater, it gets +4/-4 … Otherwise, it gets +4/-X …" is a combat trick: not cast in a main phase on a wall (a44 game 11: Blood Lust on its own Wall of Wood, turn 2)');
+row('Blood Lust', () => {
+  const run = mine => turn(['Blood Lust', mine, 'Mountain x20'], null, (H, g) => { puts(H, 'me', 'Mountain', 2); H.put('me:' + mine); g.move(g.you.library.find(o => o.def.name === 'Blood Lust'), 'hand'); }).log;
+  const wall = run('Wall of Wood'), bears = run('Grizzly Bears'), at = bears.findIndex(x => /attack with/.test(x)), cast = bears.findIndex(x => /cast Blood Lust/.test(x));
+  check('kept with only a wall; cast on the attacking Bears in combat', !did(wall, /cast Blood Lust/) && at >= 0 && cast > at, [wall, bears]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
