@@ -982,6 +982,19 @@ function makePilot(options) {
     if (e.op === 'draw' && e.n && e.n.kind === 'variable' && /\btarget opponent\b.*\bthis turn$/i.test(String(e.n.formula || '')) && g.table) {
       let ns = null; try { ns = g.livingOpps().map(p => F.quantity(g, e.n, Object.assign({}, live, { tpNow: { opp: p } }), 1)); } catch (_) { ns = null; }
       if (ns && ns.length && ns.every(v => v === 0)) return true; }
+    // tw a32 game 12 (Flash with no creature card in hand: "… If you do, sacrifice it unless you pay …"): a step on "if you do" after
+    // one that does nothing does nothing (608.2c)
+    if (prevDead && e.condition && /^if you do\b/i.test(String(e.condition.text || '').trim())) return true;
+    // tw a32 game 20 (Foul-Tongue Shriek cast in a main phase: "loses 1 life for each attacking creature you control"): an amount
+    // counted on our attacking creatures, with none attacking
+    if (e.n && e.n.kind === 'count' && e.n.of && /^attacking$/i.test(String(e.n.of.text || '').trim()) && ['drain', 'lose_life', 'gain_life', 'damage', 'draw', 'create_token'].includes(e.op)
+      && !g.bf.some(o => (o.home || g) === g && o.attacking)) return true;
+    // tw a32 game 17 (Crypt Incursion: "Exile all creature cards from target player's graveyard" with none in any): every card of a kind
+    // from graveyards, with no such card in one
+    { const fx = e.target && e.target.object;
+    if (e.op === 'exile' && fx && fx.all && fx.zone === 'graveyard' && !fx.text && /player|opponent/.test(String(e.target.who || ''))) {
+      let any = true; try { const ff = Object.assign({}, fx, { zone: null, all: null, controller: null }); any = all.some(h => h.you.graveyard.some(o => F.matches(h, ff, o, ctx && ctx.src))); } catch (_) { any = true; }
+      if (!any) return true; } }
     // (a modal spell every mode of which does nothing now)
     if (e.op === 'modal' && !e.rd?.cost && e.modes && (e.modes.options || []).length && e.modes.options.every(o => deadNow(g, [].concat(o), ctx))) return true;
     const zero = n => { if (!n || !(n.kind === 'count' || n.kind === 'variable') || (n.of && typeof n.of === 'object' && n.of.text)) return false; let v = null; try { v = F.quantity(g, n, live, 1); } catch (_) { v = null; } return v === 0; };

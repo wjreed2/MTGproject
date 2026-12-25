@@ -1002,5 +1002,19 @@ row('Pyrrhic Revival', () => {
   check('no gap', !H.skips().length, H.skips());
 });
 
+console.log('Spells that would do nothing now (a32: Flash with no creature in hand, Foul-Tongue Shriek with no attacker, Crypt Incursion with no creature card in a graveyard)');
+row('AI: Flash, Foul-Tongue Shriek, Crypt Incursion', () => {
+  let r = turn(['Flash', 'Reanimate', 'Island x20'], null, (H, g) => { puts(H, 'me', 'Island', 2); H.put('me:Flash', 'hand'); H.put('me:Reanimate', 'hand'); });
+  check('Flash, no creature card in hand: not cast', !did(r.log, /cast Flash/), r.log.filter(s => /Flash/.test(s)));
+  r = turn(['Flash', 'Craw Wurm', 'Island x20'], null, (H, g) => { puts(H, 'me', 'Island', 2); H.put('me:Flash', 'hand'); H.put('me:Craw Wurm', 'hand'); });
+  check('Flash with Craw Wurm in hand: cast', did(r.log, /cast Flash/), r.log.filter(s => /Flash|Wurm/.test(s)));
+  r = turn(['Foul-Tongue Shriek', 'Swamp x20'], null, (H, g) => { puts(H, 'me', 'Swamp', 1); H.put('me:Foul-Tongue Shriek', 'hand'); });
+  check('Foul-Tongue Shriek, nothing attacking: not cast', !did(r.log, /cast Foul-Tongue/), r.log.filter(s => /Shriek/.test(s)));
+  r = turn(['Crypt Incursion', 'Swamp x20'], null, (H, g) => { puts(H, 'me', 'Swamp', 3); H.put('me:Crypt Incursion', 'hand'); });
+  check('Crypt Incursion, no creature card in any graveyard: not cast', !did(r.log, /cast Crypt Incursion/), r.log.filter(s => /Incursion/.test(s)));
+  r = turn(['Crypt Incursion', 'Swamp x20'], ['Hill Giant x2', 'Mountain x8'], (H, g) => { puts(H, 'me', 'Swamp', 3); H.put('op:Hill Giant', 'graveyard'); H.put('op:Hill Giant', 'graveyard'); H.put('me:Crypt Incursion', 'hand'); });
+  check('Crypt Incursion with two in a graveyard: cast', did(r.log, /cast Crypt Incursion/), r.log.filter(s => /Incursion|gain/.test(s)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
