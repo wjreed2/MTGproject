@@ -3781,7 +3781,7 @@ function evalRd(g, rd, ctx, src) {
         case 'gain_loss': { const gn = (g.lifeGainTurn || 0) > 0, ls = g.lostThisTurn() > 0; return rd.both ? gn && ls : gn || ls; }
         case 'self_entered': { const o = rd.who === 'it' ? itOf(g, ctx, src) : src; if (!o) return undefined; const h = o.home || g; const did = o.zone === 'battlefield' && h.turnLog('perm').some(x => x.obj === o); return rd.neg ? !did : did; }
         case 'host_attacked': { const o = src && src.attachedTo; if (!o) return undefined; const did = o.attackedKey === (o.home || g).turnKey; return rd.neg ? !did : did; }
-        case 'died': { const r = (rd.mine ? g.turnLog('died').length : diedAll(g)) >= rd.n; return rd.neg ? !r : r; }               // any player's creatures (P33c: 'no creatures died')
+        case 'died': { const r = (rd.notSelfName ? (g.table ? g.table.games : [g]).reduce((t, h) => t + h.turnLog('died').filter(x => !src || x.def.name !== src.def.name).length, 0) : rd.mine ? g.turnLog('died').length : diedAll(g)) >= rd.n; return rd.neg ? !r : r; }   // (tw: notSelfName, Ebondeath)               // any player's creatures (P33c: 'no creatures died')
         case 'left_any': { const T = g.table, now = T ? T.turnId() : g.turnKey, did = (T ? T.leftAny : g.leftAny) === now; return rd.neg ? !did : did; }
         case 'left_yours': if (rd.kind) return g.turnLog('left').some(x => (rd.kind === 'creature' ? x.creature : x.def.types.has(rd.kind)));   // T117: of one kind (Game#move turnLog('left'))
           return g.leftKey === g.turnKey;    // P53 revolt (Game#move)

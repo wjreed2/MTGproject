@@ -432,5 +432,16 @@ row('Dack Fayden, Helping Hand: reveal until X creature cards, onto the battlefi
   check('two creatures put, one to each opponent, both goaded; Dack keeps none; no gap', a.length === 1 && b.length === 1 && gd(a[0]) && gd(b[0]) && cr('me').length === 1 && !H.skips().length, [a.map(o => o.def.name), b.map(o => o.def.name), cr('me').map(o => o.def.name), H.skips()]);
 });
 
+row('Ebondeath, Dracolich: "You may cast this card from your graveyard if a creature not named Ebondeath, Dracolich died this turn" (a11)', () => {
+  const got = [];
+  for (const kill of [false, true]) {
+    const H = table(['Ebondeath, Dracolich', 'Murder', 'Swamp x30'], ['Grizzly Bears', 'Plains x30'], ['Plains x30']); const g = H.G('me');
+    H.t.active = g; g.phase = 'main1'; const e = H.put('me:Ebondeath, Dracolich', 'graveyard'); const b = H.put('op:Grizzly Bears'); H.settle();
+    if (kill) { H.put('me:Murder', 'hand'); H.aim(g, b); H.cast('me:Murder', { pool: ['B', 'B', 'C'] }); H.settle(); }
+    got.push(g.castSelfOk(e), H.skips().length);
+  }
+  check('no creature died: not castable; a Grizzly Bears died: castable; no gap', got.join() === 'false,0,true,0', got);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
