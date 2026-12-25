@@ -1115,6 +1115,11 @@ function makePilot(options) {
       const helps = e.op === 'pump' && !(e.pump && (+e.pump.p < 0 || +e.pump.t < 0));
       let any = true; try { any = all.some(h => (!helps || h === g) && h.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o) && F.matches(h, Object.assign({}, f, { controller: f.controller === 'you' ? null : f.controller === 'opp' ? null : f.controller }), o, ctx && ctx.src) && (f.controller !== 'you' || h === g) && (f.controller !== 'opp' || h !== g))); } catch (_) { any = true; }
       if (!any) return true; }
+    // house35 (Waxing Moon on turn 1: "Transform up to one target Werewolf you control. Creatures you control gain trample …" with no
+    // creature): an "up to N target … you control" step with nothing of ours it could take does nothing
+    if (f && e.target.n_targets && e.target.up_to && f.controller === 'you' && !f.zone && !f.all) {
+      let any = true; try { any = g.bf.some(o => (o.home || g) === g && o.zone === 'battlefield' && !o.phasedOut && quietMatch(g, Object.assign({}, f, { controller: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
+      if (!any) return true; }
     // tw a24 (Rishkar's Expertise with no creature: "You may cast a spell with mana value 5 or less from your hand without paying its
     // mana cost" after a draw of 0): a cast from our hand with no other spell there it could cast
     if (e.op === 'play_from_zone' && e.zone_from === 'hand' && e.target && e.target.who === 'you' && g.you && g.you.hand) {
@@ -1492,6 +1497,13 @@ function makePilot(options) {
    * creature"): the discard is the price of the reflexive damage: the card of that kind it can best spare, when the damage kills an
    * opposing creature it may target; else null.
    */
+  /** house33 (Devour in Shadow): "You lose life equal to that creature's toughness" after its target: the stat counted, else null. */
+  function selfLossStat(d) {
+    for (const r of [].concat(d.statics || [], d.activated || [])) for (const e of (r && r.a && r.a.effects) || [])
+      if (e && e.op === 'lose_life' && (!e.target || e.target.who === 'you') && e.n && e.n.kind === 'variable') { const m = /^(?:equal to )?(?:that creature'?s|that card'?s|that permanent'?s|its) (power|toughness|mana value)$/i.exec(String(e.n.formula || '').trim()); if (m) return m[1].toLowerCase(); }
+    return null;
+  }
+  function statOf(o, k) { const h = o.home || o.game || null; if (k === 'mana value') return o.def.mv || 0; const c = h && h.chars ? h.chars(o) : null; return c ? c[k] : (k === 'power' ? o.def.basePower : o.def.baseToughness) || 0; }
   function discardWayPick(g, src, only) {
     // (Narset of the Ancient Way's −2: "… deals damage equal to that card's mana value to target creature or planeswalker": the damage
     // is the discarded card's own)
@@ -1706,6 +1718,55 @@ function makePilot(options) {
   // b98 (Backslide, "Turn target creature with a morph ability face down", cast with no morph creature anywhere): an instant or
   // sorcery whose top-level targeted step names one permanent and finds no legal one is not cast (601.2c). Game#castable checks the
   // same plain shape, but its word list leaves out "with a <keyword> ability"; this is that shape with only a target ability left out.
+  // house35 (Reanimate at 3 life) / mix46 (Devour in Shadow at 2): a spell whose "you lose life equal to that creature's / card's
+  // <stat>" would kill us whatever it targets: every card it may target has that stat at our life or more (none: not cast)
+  const lethalSelfLoss = (g, obj) => {
+    const d = obj && obj.def; if (!d || d.isPermanent) return false;
+    // (mix48, Infernal Grasp at 1 life: "Destroy target creature. You lose 2 life."): a fixed loss of ours, unconditional, as large as our life
+    { const fixed = (d.statics || []).flatMap(x => (x.a && x.a.effects) || []).filter(x => x && x.op === 'lose_life' && !x.condition && (!x.target || x.target.who === 'you') && x.n && x.n.kind === 'fixed').reduce((n, x) => n + (+x.n.value || 0), 0);
+      if (fixed > 0 && fixed >= g.you.life && !g.lifeFrozen?.()) return true; }
+    const k = selfLossStat(d); if (!k) return false;
+    const e = (d.statics || []).flatMap(x => (x.a && x.a.effects) || []).find(x => x && x.target && x.target.n_targets && x.target.object);
+    if (!e) return false;
+    const f = e.target.object, games = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
+    const pool = f.zone === 'graveyard' ? games.flatMap(h => h.you.graveyard.map(o => [h, o])) : games.filter(h => h !== g).flatMap(h => h.bf.map(o => [h, o]));   // (a removal spell aims at an opponent's)
+    let fits = []; try { fits = pool.filter(([h, o]) => F.matches(h, Object.assign({}, f, { zone: null, text: null }), o, obj)); } catch (_) { return false; }
+    return fits.length > 0 && fits.every(([, o]) => statOf(o, k) >= g.you.life);
+  };
+  // house36 (Bill the Pony cast at 1 life into an opponent's Aether Sting, "Whenever an opponent casts a creature spell, this
+  // enchantment deals 1 damage to that player"): the fixed damage or life loss other players' cast triggers deal to this spell's
+  // caster ("that player", rd.player 'evt'), counted over the triggers whose spell words fit it
+  const castToll = (g, obj) => {
+    if (!g.table || !obj || !obj.def) return 0;
+    let n = 0;
+    for (const h of g.table.games) { if (h === g || h.eliminated) continue;
+      for (const o of h.bf) { if (o.phasedOut) continue;
+        for (const r of o.def.triggers || []) {
+          const t = r.a && r.a.trigger; if (!t || t.event !== 'cast_spell' || (t.controller_scope !== 'opponent' && t.controller_scope !== 'any')) continue;
+          const hits = (r.a.effects || []).filter(e => e && (e.op === 'damage' || e.op === 'lose_life') && !e.condition && e.n && e.n.kind === 'fixed' && e.rd && (e.rd.player === 'evt' || e.rd.who === 'evt'));
+          if (!hits.length) continue;
+          let ok = true;
+          try { ok = (!t.subject || F.matches(h, t.subject, obj, o, obj)) && (!t.condition || F.condition(h, t.condition, { src: o }) !== false); } catch (_) { ok = true; }
+          if (ok) n += hits.reduce((k, e) => k + (+e.n.value || 0), 0);
+        } } }
+    return n;
+  };
+  // house36 (Nazgûl cast at 6 life with three lands under an opponent's Manabarbs, "Whenever a player taps a land for mana, this
+  // enchantment deals 1 damage to that player", and a Ghyrson Starn that made each of those 3): the fixed damage or life loss
+  // tapping one land of ours for mana costs, from any player's tapped-for-mana triggers whose words take our lands
+  const tapToll = g => {
+    const games = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
+    let n = 0;
+    for (const h of games) for (const o of h.bf) { if (o.phasedOut) continue;
+      for (const r of o.def.triggers || []) {
+        const t = r.a && r.a.trigger; if (!t || t.event !== 'tapped_for_mana') continue;
+        if (!(t.controller_scope === 'any' || (h !== g && t.controller_scope === 'opponent'))) continue;
+        const sub = t.subject || {}; if (sub.types && sub.types.length && !sub.types.includes('land')) continue;
+        if (h === g ? sub.controller === 'opp' : sub.controller === 'you') continue;
+        for (const e of r.a.effects || []) if (e && (e.op === 'damage' || e.op === 'lose_life') && !e.condition && e.n && e.n.kind === 'fixed' && e.rd && (e.rd.player === 'evt' || e.rd.who === 'evt')) n += +e.n.value || 0;
+      } }
+    return n;
+  };
   const noPlainTarget = (g, obj) => {
     const d = obj && obj.def; if (!d || d.isPermanent || d.isLand || !g.targetsAvailable || obj.isCopy || d.fuseDef || d.backDef) return false;
     const effs = (d.statics || []).flatMap(x => (x.a && x.a.effects) || []);
@@ -1735,6 +1796,12 @@ function makePilot(options) {
       if (g.table && deadOnArrival(g, obj)) return;
       if (ownSacNone(g, obj.def)) return;
       if (noPlainTarget(g, obj)) return;
+      if (lethalSelfLoss(g, obj)) return;
+      if (g.table && !g.lifeFrozen?.()) {   // (house36: their cast trigger, or the lands it taps under a Manabarbs, would kill us or leave too little)
+        const per = tapToll(g), taps = per > 0 ? Math.min(+obj.def.mv || 0, g.bf.filter(o => o.def.isLand && !o.tapped && !o.phasedOut).length) : 0;
+        const tap = per * taps, toll = castToll(g, obj) + tap;
+        if (toll >= g.you.life || (toll >= 3 && g.you.life - toll <= Math.max(2, tap))) return;
+      }
       // house C39 (Yuriko's deck paying 4, 5 and 7 for its Ninjas in the first main phase with an attacker ready): a card with
       // ninjutsu waits for combat while a creature of ours can attack (the second main phase casts it if no swap happened)
       if (mode === 'hand' && obj.def.ninjutsu && g.table && g.phase === 'main1' && g.bf.some(o => g.isCreature(o) && canAttack(g, o))) return;
@@ -2982,6 +3049,11 @@ function makePilot(options) {
     /** T115: pay `life` to keep this card rather than put it on top of the library: only with plenty of life to spare. */
     choosePayLifeKeep(g, o, life) { return g.you.life - life >= 20; },
     chooseCards(g, cands, n, to) {
+      // house35 (Reanimate at 3 life on a mana value 7 creature card: "You lose life equal to that card's mana value"): never a card
+      // whose counted stat would take our life to 0 (the spell being cast or resolving; house37: or announced, its target picked as it
+      // goes on the stack, before g.casting is set: Reanimate on Hordewing Skaab at 4 beside a Gravecrawler)
+      { const T = g.table, sp = (g.announcingSrc && g.announcingSrc.def ? g.announcingSrc : null) || (g.casting && g.casting.obj) || (T && T.resolving && T.resolving.g === g && T.resolving.obj), lossStat = sp && sp.def ? selfLossStat(sp.def) : null;
+        if (lossStat && cands.some(o => o && o.def && o.zone === 'graveyard')) cands = cands.filter(o => !(o && o.def) || statOf(o, lossStat) < g.you.life); }
       const want = o => !comboPlan(g) ? (to !== 'graveyard' ? pairWant(g, o.def) : 0) : comboWanted(g, o.def) ? 1000 + comboWant(g, o.def) : (to !== 'graveyard' && isHost(g, o.def) && o.zone !== 'battlefield' && !g.bf.some(x => isHost(g, x.def))) ? 900 : (to !== 'graveyard' && comboWant(g, o.def) > 0) ? 600 + comboWant(g, o.def) : 0;
       const fix = ex('fetchcol') && (to === 'battlefield' || to === 'hand') && cands.length > 1 && cands.every(o => o.def.isLand) ? colourFixes(g) : null;   // a land search only: a tutor's best card is not a land for colour
       const score = o => want(o) + (o.def.isLand ? (to === 'battlefield' ? 75 : keepValue(g, o)) + (fix ? 20 * fix(o) : 0) : keepValue(g, o) + (to === 'battlefield' ? o.def.mv * 3 : 0));
@@ -4960,6 +5032,10 @@ function makePilot(options) {
     },
     /** Removal: the most dangerous thing an opponent controls. */
     chooseEnemyTargets(g, cands, n, op, legal, _exact, _opt, src) {
+      // house33 mix46 (Devour in Shadow at 2 life: "Destroy target creature. … You lose life equal to that creature's toughness", aimed
+      // at a 4-toughness commander): a target whose stat that loss counts would take our life to 0 is never chosen
+      { const sp = src || (g.announcingSrc && g.announcingSrc.def ? g.announcingSrc : null) || (g.casting && g.casting.obj), lossStat = sp && sp.def ? selfLossStat(sp.def) : null;
+        if (lossStat) cands = cands.filter(o => !(o && o.def && !o.kind) || statOf(o, lossStat) < g.you.life); }
       const want = g.wantTarget;                                // cast at instant speed with one thing in mind
       if ((op === 'destroy' || op === 'exile') && typeof legal === 'function' && src && src.def && copiesBack(src.def)) {
         const own = copyBackPick(g, legal()); if (own) return [own];

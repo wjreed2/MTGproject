@@ -1236,7 +1236,8 @@ function announce(g, list, ctx) {
           // (e3 Lost Hours: "You choose a nonland card from it. That player puts that card into their library …": a tuck of the
           // player's own card that you pick, harm to them: 'tuck_hand')
           ctx.tpChain = (stop < 0 ? rest : rest.slice(0, stop)).filter(x => playerWho(x)).map(x => (x.op === 'tuck' && /^you choose [^.]* from it\./i.test(String(x.text || '').trim()) ? 'tuck_hand' : x.op));
-          try { chosenPlayer(g, e, ctx); } finally { ctx.tpChain = null; }
+          ctx.tpChainEffs = (stop < 0 ? rest : rest.slice(0, stop)).filter(x => playerWho(x));   // (house35 Pact of the Serpent: the chain's own amounts, chosenPlayer selfLethal)
+          try { chosenPlayer(g, e, ctx); } finally { ctx.tpChain = null; ctx.tpChainEffs = null; }
         }
         else if (playerWho(e) && !playerTargeted(e, ctx) && ctx.tpLast !== undefined && !(ctx.tpPick && ctx.tpPick.has(e))) (ctx.tpFollow = ctx.tpFollow || new Map()).set(e, ctx.tpLast);
       }
@@ -1601,7 +1602,9 @@ function chosenPlayer(g, e, ctx, ai) {
   try {
     if (who === 'target_player' && g.pilot.chooseTargetPlayer) pick = g.pilot.chooseTargetPlayer(g, ctx, e, { self: aiSelf(e, ctx), exclude: ctx.tpExclude }) || null;
     else if (ai && !(who === 'target_opponent' && g.pilot.chooseTargetPlayer)) pick = ai() || null;
-    else if (who === 'target_player' && aiSelf(e, ctx)) pick = { self: true };
+    // house35 (Pact of the Serpent at 29 life with 30 Elves: "Target player draws X cards and loses X life"): not itself when the
+    // life the chain takes from that player is all of ours
+    else if (who === 'target_player' && aiSelf(e, ctx) && !selfLethal(g, e, ctx)) pick = { self: true };
     else if (who === 'target_opponent' && !g.isHuman && !g.turnCtl && !(g.thatOpp && !g.thatOpp.dead) && takesFromOpp(e, ctx)) {
       // house18 (Reins of Power: "… You and that opponent each gain control of all creatures the other controls until end of turn"):
       // the AI aimed it at the opponent with the least life, who had no creature, and took nothing: with nothing to take from that
@@ -1673,6 +1676,13 @@ const selfCounters = (e, ctx) => !!(e && e.op === 'put_counter' && (((e.counter_
 // or a keyword that only helps, for all of one target player's creatures: the AI's own
 const HELP_KW = /^(?:haste|flying|trample|vigilance|lifelink|deathtouch|first strike|double strike|menace|reach|hexproof|indestructible|shroud)$/i;
 const selfBoost = e => !!(e && e.target && e.target.object && e.target.object.all && ((e.op === 'pump' && e.pump && (+e.pump.p || 0) >= 0 && (+e.pump.t || 0) >= 0 && ((+e.pump.p || 0) + (+e.pump.t || 0)) > 0) || (e.op === 'grant_keyword' && HELP_KW.test(String(e.keyword || '').trim()))));
+/** house35: the life "target player" loses in this chain (lose_life, drain) counted for ourselves, as much as our life (not frozen). */
+function selfLethal(g, e, ctx) {
+  if (g.isHuman || (g.lifeFrozen && g.lifeFrozen())) return false;
+  const live = Object.assign(Object.create(ctx), { tpNow: { self: true }, announcing: true });
+  let n = 0; for (const x of [e].concat(ctx.tpChainEffs || [])) if (x && (x.op === 'lose_life' || x.op === 'drain') && x.n && playerWho(x) === playerWho(e)) { let v = 0; try { v = F.quantity(g, x.n, live, 0) || 0; } catch (_) { v = 0; } n += v; }
+  return n > 0 && n >= g.you.life;
+}
 // a45 game 11 (Ignite Memories: "Target player reveals a card at random from their hand. Ignite Memories deals damage to that player
 // equal to that card's mana value."): a look or reveal whose player is then dealt damage is aimed at an opponent
 function aiSelf(e, ctx) { const ops = [e.op].concat(ctx.tpChain || []), sc = selfCounters(e, ctx); return (PLAYER_SELF_OPS.has(e.op) || sc || selfBoost(e)) && !ops.some((o, i) => (PLAYER_HARM_OPS.has(o) || (i > 0 && o === 'damage' && (e.op === 'reveal' || e.op === 'look_at'))) && !(i === 0 && sc)); }
