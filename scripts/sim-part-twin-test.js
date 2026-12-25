@@ -1321,5 +1321,15 @@ row('Inspiring Call, spare at end of turn', () => {
   check('kept with no counter, cast with one', !none && one === 'Inspiring Call', [none, one]);
 });
 
+console.log('"Target opponent sacrifices a creature with the greatest power …" is aimed at an opponent who has a creature (r11 game 59: Consumed by Greed at the one opponent with none)');
+row('Consumed by Greed, one opponent creatureless', () => {
+  for (const seat of ['op', 'op2']) {
+    const H = table(['Consumed by Greed', 'Swamp x20'], ['Hill Giant', 'Mountain x20'], ['Hill Giant', 'Forest x20']); const g = H.G('me');
+    const hg = H.put(seat + ':Hill Giant'); H.t.active = g; g.phase = 'main1';
+    H.cast('me:Consumed by Greed'); H.settle();
+    check('the creature of ' + seat + ' is sacrificed', hg.zone !== 'battlefield' && !H.skips().length, [hg.zone, H.log(/sacrific|target|Consumed/i, 5), H.skips()]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

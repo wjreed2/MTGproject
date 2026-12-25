@@ -1576,6 +1576,9 @@ function nameGuess(g, e, ctx) {
 // house18 (Reins of Power): the ability gains control of creatures or permanents "target opponent" controls (read as gain_control
 // aimed at target_opponent): the AI's opponent is the one with the most to take
 function takesFromOpp(e, ctx) {
+  // tw r11 game 59 (Consumed by Greed: "Target opponent sacrifices a creature with the greatest power among creatures they control." aimed
+  // at the one opponent with no creature): a creature the target opponent must sacrifice is taken from one who has one too
+  if (e && e.op === 'sacrifice_forced' && e.target && e.target.who === 'target_opponent' && e.target.object && (e.target.object.types || []).some(t => t === 'creature')) return true;
   const effs = [].concat((((ctx && (ctx.rec || ctx.triggerRec)) || {}).a || {}).effects || [], e ? [e] : []);
   if (!effs.some(x => x && x.op === 'gain_control')) { const d = ctx && ctx.src && ctx.src.def; if (d && d.types && (d.types.has('instant') || d.types.has('sorcery'))) for (const r of d.statics || []) for (const x of (r.a && r.a.effects) || []) effs.push(x); }
   return effs.some(x => x && x.op === 'gain_control' && x.target && x.target.who === 'target_opponent' && x.target.object && x.target.object.all && (x.target.object.types || []).some(t => t === 'creature' || t === 'permanent'));
