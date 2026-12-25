@@ -16459,6 +16459,15 @@ const OPS = {
     { const r0 = e.rd && e.rd.by ? e.rd : RC_READ(e, ctx);   // (RC_READ re-reads with a stand-in that has no effects: Ignite's play_free would be lost)
       if (r0 && r0.by === 'x_becomes') {   // b32 (Glava, Five-Advents Mage; read/cost.js): the triggering spell's X becomes N, if that is more
         const sp = ctx.evt && ctx.evt.obj, it = sp && g.table ? g.table.stack.find(x => x.kind === 'spell' && x.obj === sp) : null;
+        // mix23: "… or activate an ability with {X} in its activation cost": that ability on the stack, its X (ctx.x)
+        if (!it && sp && g.table && ctx.evt && ctx.evt.xCost && !ctx.announcing) {
+          const ab = g.table.stack.slice().reverse().find(x => x.kind === 'ability' && !x.trigger && x.src === sp && x.ctx && x.ctx.activated && x.ctx.x != null);
+          if (!ab) return false;
+          const src = ctx.src, key = 'xb' + g.table.turnId();
+          if (ab.ctx.x >= r0.n || (r0.once && src && src.used && src.used.xBecomes === key)) return false;
+          if (src && r0.once) { src.used = src.used || {}; src.used.xBecomes = key; }
+          ab.ctx.x = r0.n; g.note(`    ${sp.def.name}'s ability: X becomes ${r0.n}`); return true;
+        }
         if (ctx.announcing || !it || sp.zone !== 'stack') return false;
         const cur = it.info && it.info.x != null ? it.info.x : (sp.paidX || 0), src = ctx.src, key = 'xb' + (g.table ? g.table.turnId() : g.turnKey);
         if (cur >= r0.n || (r0.once && src && src.used && src.used.xBecomes === key)) return false;
@@ -26334,7 +26343,7 @@ function drawPunish(g, n) {
 
 const REMOVAL_EST = new Set(['destroy', 'exile', 'bounce', 'tuck']);
 function estimate(g, list, ctx) {
-  let v = 0; let dmgNone = false;
+  let v = 0; let dmgNone = false, exNone = false, sacNone = false, noOwnTgt = false;
   // house C17 (Daretti, Scrap Savant's "−2: Sacrifice an artifact. If you do, return target artifact card …" with no artifact):
   // a first step that sacrifices a permanent of ours we do not have, with the rest hanging on "if you do", does nothing
   { const a0 = (list || [])[0], a1 = (list || [])[1], f0 = a0 && a0.target && a0.target.object;
@@ -26368,6 +26377,25 @@ function estimate(g, list, ctx) {
     // while an opponent has more life than that
     if (e.op === 'lose_life' && e.rd && e.rd.form === 'exchange_stat' && e.rd.who === 'aim') { const o = ctx && ctx.src; const st = o && o.zone === 'battlefield' && g.isCreature(o) ? (e.rd.stat === 'power' ? g.chars(o).power : g.chars(o).toughness) : null; v += st != null && g.livingOpps && g.livingOpps().some(p => p.life > st) ? 3 : -5; continue; }
     if (e.op === 'gain_life' && e.rd && e.rd.form === 'exchange_stat' && e.rd.who === 'you') { const o = ctx && ctx.src; v += o && o.zone === 'battlefield' && g.isCreature(o) && (e.rd.stat === 'power' ? g.chars(o).power : g.chars(o).toughness) > g.you.life ? 3 : -5; continue; }   // (T326: Evra's power)
+    // house21 (Vines of Vastwood cast on turn three with no creature of ours: "target creature … If this spell was kicked, it gets +4/+4"):
+    // a pump, keyword or protection for one target creature that is not an opponent's is worth nothing while we control no creature
+    if ((e.op === 'pump' || e.op === 'restriction' || e.op === 'grant_keyword') && e.target && e.target.n_targets === 1 && e.target.object && !e.target.object.all && e.target.object.controller !== 'opp'
+      && (e.target.object.types || []).length === 1 && e.target.object.types[0] === 'creature' && g.bf && !g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o) && (o.home || g) === g)) { noOwnTgt = true; continue; }
+    if (noOwnTgt && e.op === 'branch') continue;   // (its kicker rider on the same creature)
+    // mix24 (Pitiless Carnage: "Sacrifice any number of permanents you control, then draw that many cards", cast with nothing the AI
+    // gives up): the AI's own choice (pilot chooseSacAny) of none is worth nothing, and "that many" after it counts none
+    if (e.op === 'sacrifice_forced' && e.rd && e.rd.any && e.rd.who === 'you' && e.rd.f && g.bf && g.pilot && g.pilot.chooseSacAny) {
+      let ps = [1]; try { const cs = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && F.matches(g, e.rd.f, o, ctx && ctx.src)); ps = g.pilot.chooseSacAny(g, cs, ctx && ctx.src) || []; } catch (_) { ps = [1]; }
+      if (!ps.length) { sacNone = true; continue; }
+    }
+    if (sacNone && e.n && e.n.kind === 'variable' && (() => { try { return require('./read/amount').read(e.n).what === 'carry'; } catch (_) { return false; } })()) continue;
+    // mix23 (Crypt Incursion: "Exile all creature cards from target player's graveyard. You gain 3 life for each card exiled this way",
+    // cast on turn three with every graveyard empty): exiling all of a kind from graveyards none of which holds one does nothing
+    if (e.op === 'exile' && e.target && e.target.object && e.target.object.all && e.target.object.zone === 'graveyard' && (e.target.object.types || []).length) {
+      const f = Object.assign({}, e.target.object, { zone: null, controller: null }), gs = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
+      let some = true; try { some = gs.some(h => h.you.graveyard.some(o => F.matches(g, f, o, ctx && ctx.src))); } catch (_) { some = true; }
+      if (!some) { exNone = true; continue; }
+    }
     switch (e.op) {
       case 'create_token': if (dmgNone && e.n && e.n.kind === 'variable' && (() => { try { return require('./read/amount').read(e.n).what === 'dealtWay'; } catch (_) { return false; } })()) break;   // (mix22 Shellshock: no creature dealt damage this way)
         if ((s !== 'opps' && s !== 'opp1' && !(ctx && ctx.phantomList)) || (e.rd && e.rd.youMake)) v += 3; break;   // (online b10, Officious Interrogation: targets players, the Clues are yours: read/create_token.js youMake)
@@ -26473,6 +26501,7 @@ function estimate(g, list, ctx) {
       case 'transform_flip': v += 0.5; break;
       case 'win_game': v += 100; break;
       case 'gain_life': {   // twin a3 (Shamanic Revelation's "4 life for each creature you control with power 4 or greater", none): life counted off nothing
+        if (exNone && e.n && e.n.kind === 'variable' && (() => { try { const r = require('./read/amount').read(e.n); return r && r.count === 'step' && r.step === 'exiled'; } catch (_) { return false; } })()) break;   // (mix23 Crypt Incursion: nothing exiled this way)
         let n = null; if (e.n && e.n.kind !== 'fixed' && g.you) try { n = F.quantity(g, e.n, Object.assign(Object.create(ctx || {}), { announcing: true }), 1); } catch (_) { n = null; }
         if (n !== 0) v += 0.25; break; }
       case 'scry': case 'surveil': case 'mill': case 'attach': v += 0.25; break;

@@ -58,7 +58,9 @@ function readHead(h) {
   if (/^whenever an ability of (?:equipped|enchanted) creature is activated$/.test(h)) return { hear: 'activates_ability', who: 'any', kinds: null, noMana: false, noTap: false, src: { enchanted: true } };
   // "whenever you cast an instant or sorcery spell or activate an ability" (Unbound Flourishing): the cast half is the data's
   // cast_spell record of the same words (read/trigger_cast_spell.js pair)
-  { const cm = /^whenever you cast (?:an? )?[a-z ]*?spells? or activate (an ability)$/.exec(h); if (cm) h = 'whenever you activate ' + cm[1]; }
+  // (mix23 Glava, Five-Advents Mage: "whenever you cast a permanent spell with {X} in its mana cost or activate an ability with {X} in its
+  // activation cost that isn't a mana ability": the activation half with its own words)
+  { const cm = /^whenever you cast (?:an? )?[a-z ]*?spells?(?: with \{x\} in its mana cost)? or activate (an ability(?: with \{x\} in its activation cost)?(?: that isn't a mana ability)?)$/.exec(h); if (cm) h = 'whenever you activate ' + cm[1]; }
   // c5c34c (Marvel Boy, Noh-Varr): "whenever another creature you control enters and whenever you activate a power-up ability": the
   // enters half is the data's etb record of the same words (read/trigger_etb.js)
   h = h.replace(/^whenever another creature you control enters and (?=whenever you activate )/, '');

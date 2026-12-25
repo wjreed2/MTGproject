@@ -1935,5 +1935,83 @@ row("Tend the Pests / Morbid Curiosity: a sacrifice the spell counts is the one 
   const i3 = g.castable(mc); const r3 = i3 && g.cast(mc, i3); H.settle();
   check('Morbid Curiosity with only the Birds (mana value 1) is cast and draws one', mc.zone === 'graveyard' && bi.zone !== 'battlefield', [r3, mc.zone, H.log(/./, 3)]);
 });
+row("Crypt Incursion: \"exile all creature cards from target player's graveyard\" is no sweeper: not cast at empty graveyards while an opponent has creatures out (online mix23)", () => {
+  const a = turn(['Crypt Incursion', 'Swamp x8'], ['Plains x8', 'Serra Angel x3'], (H, g) => { lands(H, 3, 'Swamp'); const c = g.you.library.find(o => o.def.name === 'Crypt Incursion'); g.move(c, 'hand'); for (let i = 0; i < 3; i++) H.put('op:Serra Angel'); });
+  check('not cast', !did(a.log, /cast Crypt Incursion/), a.log.filter(s => /Crypt/.test(s)));
+});
+row("Glava, Five-Advents Mage: an ability with {X} activated for 1 becomes X=5; one with no {X} does not trigger, no gap (online mix23)", () => {
+  const H = mk({ me: ['Glava, Five-Advents Mage', 'Helix Pinnacle', 'Mind Stone', 'Island x10'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Glava, Five-Advents Mage'); const hp = H.put('me:Helix Pinnacle'); H.put('me:Mind Stone'); H.settle();
+  H.activate('me:Mind Stone', 0, { pool: ['1'] }); H.settle();
+  check('no trigger for Mind Stone', !H.log(/./, 3).some(s => /Glava.*triggers/.test(s)), H.log(/./, 3));
+  H.activate('me:Helix Pinnacle', 0, { pool: ['1'], x: 1 }); H.settle();
+  check('five tower counters', (hp.counters || {}).tower === 5, [hp.counters, H.log(/./, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Bogardan Lancer: blocked by a Hill Giant, flanking makes it a 2/2 until end of turn, no gap (online b76)", () => {
+  const H = mk({ me: ['Bogardan Lancer', 'Mountain x8'], op: ['Plains x8', 'Hill Giant'], op2: ['Plains x8'] }, { ai: true, cards });
+  const g = H.G('me'); const bl = H.put('me:Bogardan Lancer'); bl.sick = false; H.put('op:Hill Giant'); H.settle();
+  H.turn('me', { attack: [['me:Bogardan Lancer', 'op']] }, { op: { blocks: { 'op:Hill Giant': 'me:Bogardan Lancer' } } });
+  check('flanking -1/-1 on the blocker', H.log(/flanking: Hill Giant gets -1\/-1/, 3).length > 0, H.log(/./, 6));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Sarcophagus, Ship of the Dead: station counts the pumped power, a death adds a counter only while it is no creature, at 10+ a flier, no gap (online b76)", () => {
+  const H = mk({ me: ['Sarcophagus, Ship of the Dead', 'Serra Angel x3', 'Swamp x8'], op: ['Plains x8', 'Hill Giant x2'], op2: ['Plains x8'] }, { ai: true, cards });
+  const g = H.G('me'); const s = H.put('me:Sarcophagus, Ship of the Dead'); const a1 = H.put('me:Serra Angel'); const a2 = H.put('me:Serra Angel'); H.settle();
+  const st = s.def.activated.find(r => r.station); g.pilot.chooseTap = null; g.table.active = g; g.table.step = 'main2'; g.phase = 'main2';
+  g.activate(s, st, Object.assign({}, g.activatable(s, st), { tapOther: a1 })); g.flush();
+  check('five charge counters (Serra Angel 4 +1/+0)', (s.counters || {}).charge === 5 && !g.isCreature(s), s.counters);
+  const op = H.G('op'); op.destroy(H.put('op:Hill Giant')); H.settle();
+  check('a death: one more', s.counters.charge === 6, s.counters);
+  s.used = {}; g.activate(s, st, Object.assign({}, g.activatable(s, st), { tapOther: a2 })); g.flush();
+  check('at 11: a creature with flying', g.isCreature(s) && g.hasKw(s, 'flying'), [s.counters, g.chars(s)]);
+  op.destroy(H.put('op:Hill Giant')); H.settle();
+  check('a death while it is a creature: no counter', s.counters.charge === 11, s.counters);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Way of the Pyromancer: its Jace token's two loyalty lines run together in the data (\"[−1]: Surveil 1 [−3]: Draw a card.\") are both built, no gap (online mix24)", () => {
+  const H = mk({ me: ['Way of the Pyromancer', 'Island x10'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards });
+  const g = H.G('me'); H.put('me:Way of the Pyromancer'); H.settle();
+  const j = g.bf.find(o => /Jace/.test(o.def.name));
+  check('-1 and -3 abilities', j && j.def.loyaltyAbilities.map(r => r.loyalty).join() === '-1,-3', j && j.def.loyaltyAbilities.map(r => r.a.text));
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Dominion Saboteur: a copy of a Serra Angel with two +1/+1 counters enters with two more of its own, no gap (online mix24)", () => {
+  const H = mk({ me: ['Dominion Saboteur', 'Island x10'], op: ['Plains x8', 'Serra Angel'], op2: ['Plains x8'] }, { ai: true, cards });
+  const g = H.G('me'); const sa = H.put('op:Serra Angel'); sa.counters = { '+1/+1': 2 }; H.settle();
+  H.cast('me:Dominion Saboteur', { pool: ['U', 'U', '1', '1', '1', '1', '1'] }); H.settle();
+  const c = g.bf.find(o => o.def.name === 'Serra Angel');
+  check('two +1/+1 counters', c && (c.counters || {})['+1/+1'] === 2, [c && c.counters, H.log(/./, 3)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Doom's Time Platform: \"If it doesn't have suspend\" after an exile that took nothing is false, not unread (online mix24)", () => {
+  const H = mk({ me: ["Doom's Time Platform", 'Swamp x8'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards });
+  const g = H.G('me'); const tp = H.put("me:Doom's Time Platform"); H.settle();
+  const F = require('../engine2/sim/filter.js');
+  const r = F.condition(g, { text: "If it doesn't have suspend" }, { src: tp, last: [], prevDid: false });
+  check('false', r === false, r);
+});
+row("Sokenzan Spellblade: blocked by a Hill Giant, bushido 1 makes it a 3/4: the Giant dies, it lives, no gap (online mix24)", () => {
+  const H = mk({ me: ['Sokenzan Spellblade', 'Mountain x8'], op: ['Plains x8', 'Hill Giant'], op2: ['Plains x8'] }, { ai: true, cards });
+  const g = H.G('me'); const sb = H.put('me:Sokenzan Spellblade'); sb.sick = false; const hg = H.put('op:Hill Giant'); H.settle();
+  H.turn('me', { attack: [['me:Sokenzan Spellblade', 'op']] }, { op: { blocks: { 'op:Hill Giant': 'me:Sokenzan Spellblade' } } });
+  check('Giant dead, Spellblade alive', hg.zone === 'graveyard' && sb.zone === 'battlefield', [hg.zone, sb.zone, H.log(/./, 5)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row("Pitiless Carnage: \"sacrifice any number of permanents you control, then draw that many\" is not cast with nothing the AI would give up (online mix24)", () => {
+  const a = turn(['Pitiless Carnage', 'Serra Angel', 'Swamp x8'], ['Plains x8'], (H, g) => { lands(H, 4, 'Swamp'); const c = g.you.library.find(o => o.def.name === 'Pitiless Carnage'); g.move(c, 'hand'); H.put('me:Serra Angel'); });
+  check('not cast', !did(a.log, /cast Pitiless Carnage/), a.log.filter(s => /Pitiless/.test(s)));
+});
+row("A spell's value follows the board in one game: Shellshock held with no opposing creature, cast the turn one arrives (the pilot's profile is not frozen at first sight) (house21)", () => {
+  const H = mk({ me: ['Shellshock', 'Mountain x8'], op: ['Plains x8', 'Serra Angel'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  lands(H, 5, 'Mountain'); const c = g.you.library.find(o => o.def.name === 'Shellshock'); g.move(c, 'hand');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+  check('held at first', c.zone === 'hand', H.log(/Shellshock/, 3));
+  H.put('op:Serra Angel'); H.settle();
+  H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+  check('cast once the Angel is there', c.zone !== 'hand' && H.log(/damage to op's Serra Angel/, 5).length > 0, H.log(/Shellshock|Serra/, 5));
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
