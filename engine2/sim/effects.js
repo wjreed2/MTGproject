@@ -805,17 +805,19 @@ function copyTargets(g, item, cctx, effs, newT, spread, isCounter) {
   if (ic.anyPick) cctx.anyPick = new Map(ic.anyPick);
   if (ic.tpFollow) cctx.tpFollow = new Map(ic.tpFollow);   // T116: "then that player …" follows the copy's own target player (Sign in Blood's lose life)
   if (ic.pickMoves) cctx.pickMoves = new Map(ic.pickMoves);
+  if (ic.tpMulti) cctx.tpMulti = new Map([...ic.tpMulti].map(([k, ps]) => [k, [].concat(ps || [])]));   // tw (Call the Coppercoats copied by Aziza: strive's target opponents)
   // T26: a copy another player controls (Chain of Smog's target copying it, Hive Mind) keeps the same target players, seen
   // from its new controller: the player picks are relative to the seat ({ self } / { opp })
   if (item.g && item.g !== g && g.table) {
     const seen = p => { if (!p || typeof p !== 'object' || p.obj) return p; const who = p.self ? item.g : p.opp && p.opp.game; if (!who) return p; return Object.assign({}, p, who === g ? { self: true, opp: undefined } : { self: undefined, opp: g.opps.find(q => q.game === who) || p.opp }); };
     for (const m of [cctx.tpPick, cctx.anyPick, cctx.tpFollow]) if (m) for (const [k, p] of m) m.set(k, seen(p));
+    if (cctx.tpMulti) for (const [k, ps] of cctx.tpMulti) cctx.tpMulti.set(k, ps.map(seen));
     if (ic.tpLast) cctx.tpLast = seen(ic.tpLast);
   } else if (ic.tpLast) cctx.tpLast = ic.tpLast;
   if (newT === 'keep' || !g.table) return;
   const change = newT === 'forced' || !g.pilot.chooseNewTargets || g.pilot.chooseNewTargets(g, item, cctx.src, cctx);
   if (!change) return;
-  const fresh = Object.assign({}, cctx, { picked: new Map(), announced: new Set(), tpPick: null, tpLast: undefined, tpFollow: null, anyPick: null, pickMoves: null, aim: null, told: null });
+  const fresh = Object.assign({}, cctx, { picked: new Map(), announced: new Set(), tpPick: null, tpLast: undefined, tpFollow: null, anyPick: null, pickMoves: null, tpMulti: null, aim: null, told: null });
   // a copy of a counterspell: the spell it counters is chosen again (AI: one not yet aimed at first)
   if (isCounter && ic.aim && ic.aim.kind === 'spell') {
     const T = g.table, cands = T.stack.filter(it => it.kind === 'spell' && it !== item && it.obj && it.obj.zone === 'stack' && it.obj !== cctx.src);
@@ -831,6 +833,7 @@ function copyTargets(g, item, cctx, effs, newT, spread, isCounter) {
   for (const [k, p] of fresh.tpPick || []) if (p) (cctx.tpPick = cctx.tpPick || new Map()).set(k, p);
   for (const [k, p] of fresh.anyPick || []) if (p) (cctx.anyPick = cctx.anyPick || new Map()).set(k, p);
   for (const [k, p] of fresh.tpFollow || []) if (p) (cctx.tpFollow = cctx.tpFollow || new Map()).set(k, p);
+  for (const [k, ps] of fresh.tpMulti || []) if (ps && ps.length) (cctx.tpMulti = cctx.tpMulti || new Map()).set(k, ps);
   if (fresh.aim) cctx.aim = fresh.aim;
 }
 /**

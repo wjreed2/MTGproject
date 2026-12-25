@@ -443,5 +443,13 @@ row('Ebondeath, Dracolich: "You may cast this card from your graveyard if a crea
   check('no creature died: not castable; a Grizzly Bears died: castable; no gap', got.join() === 'false,0,true,0', got);
 });
 
+row('Call the Coppercoats copied by Aziza, Mage Tower Captain: the copy keeps strive\'s target opponents (a11)', () => {
+  const H = table(['Call the Coppercoats', 'Aziza, Mage Tower Captain', 'Savannah Lions', 'Grizzly Bears', 'Craw Wurm', 'Plains x30'], ['Hill Giant', 'Plains x30'], ['Plains x30']); const g = H.G('me');
+  H.t.active = g; g.phase = 'main1'; for (const c of ['Aziza, Mage Tower Captain', 'Savannah Lions', 'Grizzly Bears', 'Craw Wurm']) H.put('me:' + c); H.put('op:Hill Giant'); H.settle();
+  H.put('me:Call the Coppercoats', 'hand'); H.aim(g, 'op'); H.cast('me:Call the Coppercoats', { pool: ['W', 'C', 'C'] }); H.settle();
+  const n = g.bf.filter(o => o.isToken).length;
+  check('copied: a token from the copy and one from the spell; no gap', did(H.log(/./, 20), /copy Call the Coppercoats/) && n === 2 && !H.skips().length, [n, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
