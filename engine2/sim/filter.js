@@ -3882,6 +3882,7 @@ function evalRd(g, rd, ctx, src) {
     case 'opp_excess_turn': { const holder = g.table || g, k = g.table ? g.table.turnId() : g.turnKey, ex = holder.excessSeats; return !!ex && ex.key === k && [...ex.seats].some(h => h !== g); }   // c5c34c (Rith)
     case 'cdmg_by_sub': { const k = g.table ? g.table.turnId() : g.turnKey; return (g.table ? g.table.games.flatMap(h => h.bf) : g.bf).some(x => x.cdmgTo && x.cdmgTo.key === k && x.cdmgTo.to.size > 0 && hasSub(x.home || g, x, rd.sub)); }   // c5c34c (Lost Monarch of Ifnir)
     case 'ring_bearer': return !!src && src.zone === 'battlefield' && (src.home || g).ringBearer === src;   // c5c34c (Frodo Baggins)
+    case 'have_bearer': { const rb = g.ringBearer, has = !!(rb && rb.zone === 'battlefield' && (rb.home || g) === g); return rd.neg ? !has : has; }   // tw (Dúnedain Rangers)
     case 'ring_tempted': return (g.ringTempted || 0) >= rd.n && (rd.bearer !== 'self' || (!!src && g.ringBearer === src && src.zone === 'battlefield'));   // T96 (read/branch.js)
     case 'attacked_you': return (g.table ? g.table.games : [g]).some(h => h !== g && h.attackPlan && h.bf.some(o => o.attacking && ((p => !!p && p.game === g)(h.attackPlan.get(o)) || (rd.walkers && h.walkerPlan && (w => !!w && w.zone === 'battlefield' && g.bf.includes(w))(h.walkerPlan.get(o))))));   // (T211 walkers: "you and/or a planeswalker you control")
     case 'any_attacked_last': return g.livingOpps().some(p => g.attackedMeLast(p));   // trip3 (Avenge)

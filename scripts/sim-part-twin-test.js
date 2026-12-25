@@ -512,5 +512,13 @@ row('Circular Logic discarded by madness with no opponent\'s spell on the stack:
   check('to the graveyard, not cast; no gap', c.zone === 'graveyard' && !did(H.log(/./, 20), /cast Circular Logic/) && !H.skips().length, [c.zone, H.skips()]);
 });
 
+row('Dúnedain Rangers: "Whenever a land you control enters, if you don\'t control a Ring-bearer, the Ring tempts you" (a14)', () => {
+  const H = table(['Dúnedain Rangers', 'Forest x30'], ['Plains x30'], ['Plains x30']); const g = H.G('me');
+  H.t.active = g; g.phase = 'main1'; H.put('me:Dúnedain Rangers'); H.settle();
+  H.put('me:Forest'); H.settle(); const t1 = H.log(/the Ring tempts you/, 9).length;
+  H.put('me:Forest'); H.settle(); const t2 = H.log(/the Ring tempts you/, 9).length;
+  check('first land: tempted (a Ring-bearer now); second: not again; no gap', t1 === 1 && t2 === 1 && !!g.ringBearer && !H.skips().length, [t1, t2, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

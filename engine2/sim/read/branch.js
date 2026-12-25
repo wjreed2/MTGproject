@@ -178,6 +178,7 @@ const READ = [
   [/^if you discarded this card this turn$/, () => ({ k: 'discarded_self' })],
   // c5c34c (Frodo Baggins): "as long as Frodo Baggins is your Ring-bearer" (g.ringBearer, filter.js ring_bearer)
   [/^as long as (?:this creature|~|[a-z][a-z' ,-]*?) is your ring-bearer$/, () => ({ k: 'ring_bearer' })],
+  [/^if you (don'?t )?control a ring-bearer$/, m => ({ k: 'have_bearer', neg: !!m[1] })],   // tw (Dúnedain Rangers): Game#ringBearer on the battlefield
   // c5c34c (Lost Monarch of Ifnir): "if a player was dealt combat damage by a Zombie this turn" (Game#damage cdmgTo on the creatures
   // still on the battlefield: one that left since is not counted)
   [/^if a player was dealt combat damage by an? ([a-z]+) this turn$/, m => ({ k: 'cdmg_by_sub', sub: m[1] })],
