@@ -1055,5 +1055,15 @@ row('Abyssal Lotus', () => {
   }
 });
 
+console.log('"Counter target spell. You may cast a spell with equal or lesser mana value from your hand without paying its mana cost." (a34 game 7: Reinterpret, "free cast: mana value cap not known (last_mv)")');
+row('Reinterpret', () => {
+  const H = table(['Reinterpret', 'Craw Wurm', 'Hill Giant', 'Island x15', 'Mountain x15'], ['Hill Giant', 'Mountain x8']); const g = H.G('me'), op = H.G('op');
+  puts(H, 'me', 'Island', 2); puts(H, 'me', 'Mountain', 2); H.put('me:Reinterpret', 'hand'); H.put('me:Craw Wurm', 'hand'); H.put('me:Hill Giant', 'hand');
+  const sp = H.put('op:Hill Giant', 'hand'); op.move(sp, 'stack'); H.t.stack.push({ kind: 'spell', g: op, obj: sp, label: 'Hill Giant', ctx: {}, resolve: () => op.move(sp, 'battlefield') });
+  H.cast('me:Reinterpret'); H.settle();
+  check('the opposing Hill Giant (4) is countered; our Hill Giant (4) is cast free, Craw Wurm (6) is not', sp.zone === 'graveyard' && H.bf('me').some(n => /^Hill Giant/.test(n)) && H.z('me', 'hand').includes('Craw Wurm'), [sp.zone, H.bf('me'), H.z('me', 'hand'), H.log(/./, 5)]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
