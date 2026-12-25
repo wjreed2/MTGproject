@@ -21265,7 +21265,11 @@ function gyReturn(g, e, ctx) {
     }
     ctx.last = [];
     const did = new Set();
-    for (const { h, o } of picked) { const p = putBack(h, o, h, Object.assign({}, rd, { control: 'owner' }), ctx); if (p) { ctx.last.push(p); did.add(h); g.note(`    ${h.name} returns ${o.def.name} → ${where}`); } }
+    // tw a31 (Pyrrhic Revival: "Each player returns each creature card from their graveyard to the battlefield with an additional -1/-1
+    // counter on it"): the put_counter after it (with_return) is put as each one enters (122.6)
+    const withK = rd.to === 'battlefield' ? withCountersOf(g, ctx, rd) : null;
+    for (const { h, o } of picked) { const p = putBack(h, o, h, Object.assign({}, rd, { control: 'owner' }), ctx, withK && (!withK.fits || withK.fits(o)) ? { putCounters: withK.map } : undefined); if (p) { ctx.last.push(p); did.add(h); g.note(`    ${h.name} returns ${o.def.name} → ${where}`); } }
+    if (withK && withK.e && ctx.last.length) { ctx.enteredWith = { e: withK.e, objs: ctx.last.slice(), kind: withK.kind }; if (withK.way) ctx.enteredWay = ctx.enteredWith.objs; }
     // T313 (Tempt with Immortality): a tempting offer: the opponents who took it (read/repeat_for_each.js 'tempted' counts them)
     if (rd.who === 'each_opponent') ctx.tempted = [...did].filter(h => h !== g).length;
     return ctx.last.length > 0;

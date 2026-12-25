@@ -992,5 +992,15 @@ row('Clever Impersonator copying Necromancy', () => {
   check('no gap', !H.skips().some(s => /enchant/.test(s)), H.skips());
 });
 
+console.log('"Each player returns each creature card from their graveyard to the battlefield with an additional -1/-1 counter on it." (a31: Pyrrhic Revival, "filter: each creature returned this way")');
+row('Pyrrhic Revival', () => {
+  const H = table(['Pyrrhic Revival', 'Hill Giant', 'Grizzly Bears', 'Swamp x20'], ['Craw Wurm', 'Mountain x8']); const g = H.G('me'), op = H.G('op');
+  puts(H, 'me', 'Swamp', 6); H.put('me:Hill Giant', 'graveyard'); H.put('me:Grizzly Bears', 'graveyard'); H.put('op:Craw Wurm', 'graveyard'); H.put('me:Pyrrhic Revival', 'hand');
+  H.t.active = g; g.phase = 'main1'; H.cast('me:Pyrrhic Revival'); H.settle();
+  const back = g.bf.concat(op.bf).filter(o => !o.def.isLand);
+  check('all three back, each with one -1/-1 counter', back.length === 3 && back.every(o => ((o.counters || {})['-1/-1'] || 0) === 1), back.map(o => o.def.name + JSON.stringify(o.counters || {})));
+  check('no gap', !H.skips().length, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
