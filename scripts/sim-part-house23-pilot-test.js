@@ -2312,5 +2312,16 @@ row('Campsite Cuisine: sacrifice X Foods as it attacks, then X attackers get +3/
   check('Campsite: two Foods sacrificed for two attackers', r.log.filter(s => /sacrifice Food/.test(s)).length === 2 && did(r.log, /targeting Grizzly Bears, Hill Giant/), r.log.filter(s => /Food|targeting/.test(s)));
   check('Campsite: 5 + 6 combat damage', r.H.G('op').you.life === 29, r.H.G('op').you.life);
 });
+row('Curious Herd: aimed at the opponent with artifacts, not cast when none has any (house29)', () => {
+  const run = arts => { const H = mk({ me: ['Serra Angel', 'Curious Herd', 'Forest x10'], op: ['Plains x8'], op2: ['Sol Ring', 'Mind Stone', 'Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    lands(H, 4, 'Forest'); H.put('me:Curious Herd', 'hand'); if (arts) { H.put('op2:Sol Ring'); H.put('op2:Mind Stone'); }
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length; H.turn('me', { main1: () => real.mainPhase(g) }); return { g, log: H.log(/./, 99999).slice(n0).map(s => s.trim()) }; };
+  const a = run(true);
+  check('Curious Herd: two Beasts from the second opponent\'s two artifacts', a.g.bf.filter(o => nm(o) === 'Beast').length === 2, a.log.filter(s => /Herd|Beast/.test(s)));
+  const b = run(false);
+  check('Curious Herd: no artifacts anywhere: not cast', !did(b.log, /cast Curious Herd/), b.log.filter(s => /Herd/.test(s)));
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
