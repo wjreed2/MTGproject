@@ -1337,5 +1337,13 @@ row('Zada and Battle Hymn', () => {
   check('Battle Hymn kept, nothing to buy', !did(log, /cast Battle Hymn/), log.filter(x => /cast/.test(x)));
 });
 
+console.log('A card one player cast from another player\'s library can be taken (r12 game 129: Dragonlord Silumgar on the Palladium Myr Gonti cast from Jhoira\'s library)');
+row('Dragonlord Silumgar takes a card cast from another library', () => {
+  const H = table(['Dragonlord Silumgar', 'Swamp x20'], ['Palladium Myr', 'Mountain x20'], ['Forest x20']); const g = H.G('me');
+  const myr = H.put('op:Palladium Myr'); const real = H.put('op2:Forest', 'library'); myr.stolen = { from: H.G('op2'), card: real, held: false };
+  H.t.active = g; g.phase = 'main1'; H.put('me:Dragonlord Silumgar', 'hand'); H.cast('me:Dragonlord Silumgar'); H.settle();
+  check('the Myr is under me', g.bf.some(o => o.def.name === 'Palladium Myr') && !H.G('op').bf.some(o => o.def.name === 'Palladium Myr'), [H.log(/control|Silumgar|target/i, 6), H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
