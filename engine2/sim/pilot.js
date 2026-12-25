@@ -3893,7 +3893,11 @@ function makePilot(options) {
       // "you may" taken more than 50 times in one turn is declined from then on
       { const src = ctx && ctx.src, T = g.table;
         if (src && e && T) { const k = T.turnId(), m = src._mayLoop && src._mayLoop.k === k && src._mayLoop.e === e ? src._mayLoop : (src._mayLoop = { k, e, n: 0 });
-          if (++m.n > 50) return false; } }
+          if (++m.n > 50) return false;
+          // tw a35 game 93 (Ondu Spiritdancer, "you may create a token that's a copy of it. Do this only once each turn", copying
+          // itself: each copy a new source, doubled by a token doubler): the same card name's same "you may", counted for the seat
+          const nk = (src.def && src.def.name) + '|' + (e.text || e.op), mm = g._mayName && g._mayName.k === k ? g._mayName : (g._mayName = { k, n: new Map() });
+          const nn = (mm.n.get(nk) || 0) + 1; mm.n.set(nk, nn); if (nn > 50) return false; } }
       // trip3 (Elektra, Femme Fatale: "you may have her deal 2 damage to you. When you do, …"): a fixed damage to this seat is paid
       // only with life to spare (more than it plus 5), even when something rides on it
       if (e && e.op === 'damage' && e.rd && e.rd.to === 'you' && e.n && e.n.kind === 'fixed' && !(g.you.life > e.n.value + 5)) return false;

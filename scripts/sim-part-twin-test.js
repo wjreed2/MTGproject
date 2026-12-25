@@ -1105,5 +1105,14 @@ row('Krark-Clan Ironworks + Argent Dais', () => {
   }
 });
 
+console.log('An optional loop of new sources ends (a35 game 93: Ondu Spiritdancer as an enchantment under Secret Arcade copied itself, each copy a new "only once each turn", until the kernel stopped at 20000 triggers)');
+row('AI: Ondu Spiritdancer under Enchanted Evening', () => {
+  const H = table(['Ondu Spiritdancer', 'Enchanted Evening', 'Plains x30']); const g = H.G('me');
+  puts(H, 'me', 'Plains', 5); H.put('me:Enchanted Evening'); H.put('me:Ondu Spiritdancer', 'hand'); H.t.active = g; g.phase = 'main1';
+  const t0 = Date.now(); H.cast('me:Ondu Spiritdancer'); H.settle();
+  const n = H.bf('me').filter(s => /^Ondu Spiritdancer/.test(s)).reduce((k, s) => k + (+(/^(\d+)× /.exec(s) || [0, 1])[1]), 0);
+  check('it copies itself, then stops (at most 51 Spiritdancers, the loop not cut by the kernel)', n > 1 && n <= 51 && !H.log(/more than 20000 triggers/, 1).length, [n, Date.now() - t0]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
