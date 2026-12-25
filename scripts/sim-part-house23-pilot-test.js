@@ -2178,5 +2178,16 @@ row('Elesh Norn, Grand Cenobite', () => {
   check('Grizzly Bears (0/0 under Elesh Norn) kept, Craw Wurm (4/2) cast', !did(log, /cast Grizzly Bears/) && did(log, /cast Craw Wurm/), log);
 });
 
+console.log('A spell whose steps hang on a sacrifice of ours is not cast with nothing to sacrifice (house27)');
+row('Tip the Scales', () => {
+  const H = mk({ me: ['Tip the Scales', 'Swamp x10'], op: ['Hill Giant', 'Plains x8'], op2: ['Craw Wurm', 'Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  lands(H, 3, 'Swamp'); H.put('op:Hill Giant'); H.put('op2:Craw Wurm'); H.put('me:Tip the Scales', 'hand');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  const n0 = H.log(/./, 99999).length; H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+  const log = H.log(/./, 99999).slice(n0).map(x => x.trim());
+  check('Tip the Scales with no creature of ours', !did(log, /cast Tip the Scales/), log);
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -1493,6 +1493,17 @@ function makePilot(options) {
     if (!d.isCreature || !(d.baseToughness > 0) || /\benters? with\b[^.]*\bcounters?\b/i.test(String(d.text || ''))) return false;
     try { const sh = g.newObj(d, 'gone'); sh.zone = 'battlefield'; const c = g.chars(sh); return !!c && c.toughness <= 0; } catch (_) { return false; }
   };
+  // house27 (Tip the Scales, "Sacrifice a creature. When you do, all creatures get -X/-X …", cast with no creature of ours): a spell that
+  // opens with a sacrifice of ours and whose other steps all hang on it ("when you do", "the sacrificed creature") does nothing
+  // with nothing to sacrifice
+  const ownSacNone = (g, d) => {
+    const es = spellEffects(d), e0 = es[0];
+    if (d.isPermanent || !e0 || e0.op !== 'sacrifice_forced' || !e0.target || e0.target.who !== 'you' || e0.target.up_to) return false;
+    const hangs = e => /^when you do\b/i.test(String(e.text || '')) || /\bsacrificed\b/i.test(String((e.n && e.n.formula) || '')) || /\bsacrificed\b|\bthis way\b/i.test(String((e.condition && e.condition.text) || ''));
+    if (!es.slice(1).every(hangs)) return false;
+    const f = Object.assign({}, e0.target.object || {}, { controller: null });
+    return !g.bf.some(o => !o.phasedOut && F.matches(g, f, o, null));
+  };
   function castOptions(g) {
     const out = [];
     const reserve = ninjaReserve(g), avail = reserve ? g.available() : 0;
@@ -1503,6 +1514,7 @@ function makePilot(options) {
       if (pr < 85 && !obj.isCommander && overextending(g, obj.def)) return;   // the dossier: kept to rebuild after their sweeper
       if (auraWaits(g, obj.def)) return;                                         // open removal mana: the Aura waits
       if (g.table && deadOnArrival(g, obj)) return;
+      if (ownSacNone(g, obj.def)) return;
       // house C39 (Yuriko's deck paying 4, 5 and 7 for its Ninjas in the first main phase with an attacker ready): a card with
       // ninjutsu waits for combat while a creature of ours can attack (the second main phase casts it if no swap happened)
       if (mode === 'hand' && obj.def.ninjutsu && g.table && g.phase === 'main1' && g.bf.some(o => g.isCreature(o) && canAttack(g, o))) return;
