@@ -22982,7 +22982,10 @@ function lifeOp(g, e, ctx) {
       if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'life amount: ' + ((e.n && e.n.formula) || e.text || ''));
       const can = n <= 0 || (lifeOf(g, s) >= n && (!h || !h.lifeFrozen()));
       let yes = can;
-      if (can && rd.may && n > 0) {
+      // house41 (G'raha Tia, Scion Reborn: "you may pay X life, where X is that spell's mana value", 3 paid at 3 life): an AI never pays
+      // the whole of its life by choice
+      if (can && rd.may && n > 0 && h && !h.isHuman && n >= lifeOf(g, s)) yes = false;
+      else if (can && rd.may && n > 0) {
         if (h === g) yes = may('pay ' + n + ' life');
         else if (h && h.pilot.chooseMay) yes = !!h.pilot.chooseMay(h, ctx, 'pay ' + n + ' life');
         else yes = lifeOf(g, s) > n * 3;
@@ -23074,9 +23077,14 @@ function lifeOp(g, e, ctx) {
         g.note(`    exchange life totals: ${nm(x)} ${a} → ${lifeOf(g, x)}, ${nm(y)} ${b} → ${lifeOf(g, y)}`);
         return true;
       }
-      const o = oppsFor(g, 'opp1')[0];
+      // mix55 (Mister Negative at 46 life: "you may exchange life totals with target opponent", taken with the opponent at 7, then 39
+      // cards drawn and the library emptied): the AI's target opponent is the one with the most life, and its "may" is the pilot's
+      // (chooseOptional, when it has no chooseMay)
+      const aiAim = !g.isHuman && !g.turnCtl && rd.with === 'aim' && !g.pilot.chooseTargetPlayer && !(g.thatOpp && !g.thatOpp.dead);
+      const o = aiAim ? (g.livingOpps().filter(q => q.game && !q.game.playerHexproof(g) && playerLegal(g, { opp: q }, ctx && ctx.src)).sort((x, y) => y.game.you.life - x.game.you.life)[0] || oppsFor(g, 'opp1')[0]) : oppsFor(g, 'opp1')[0];
       if (!o) return false;
       if (!may('you may exchange life totals')) return false;
+      if (aiAim && rd.may && !g.pilot.chooseMay && g.pilot.chooseOptional && ctx.mayAsked !== e && !g.pilot.chooseOptional(g, ctx, { who: 'you', words: 'you may exchange life totals' }, e)) { g.note(`    ${g.name} declines: you may exchange life totals`); return false; }
       const a = g.you.life, b = lifeOf(g, o);
       if (a === b) return false;
       if (!lifeCan(g, g, b > a) || !lifeCan(g, o, a > b)) { g.note('    the life totals can\'t be exchanged'); return false; }
