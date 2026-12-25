@@ -1424,5 +1424,13 @@ row('Venser copies Wan Shi Tong', () => {
   check('the copies draw nothing, no gap', g.you.hand.length - m0 === -1 && !H.skips().length, [g.you.hand.length - m0, H.skips()]);
 });
 
+console.log('"Copy target instant or sorcery spell you control" / "Copy target creature spell you control" with no such spell on the stack: not castable (a38 game 26: Choreographed Sparks cast on its own)');
+row('Choreographed Sparks needs a spell', () => {
+  const H = table(['Choreographed Sparks', 'Lightning Bolt', 'Mountain x20']); const g = H.G('me'); H.t.active = g; g.phase = 'main1';
+  puts(H, 'me', 'Mountain', 3); const sp = H.put('me:Choreographed Sparks', 'hand'); const b = H.put('me:Lightning Bolt', 'hand');
+  const empty = !!g.castable(sp); b.zone = 'stack'; H.t.stack.push({ kind: 'spell', g, obj: b }); const withBolt = !!g.castable(sp);
+  check('not with an empty stack, yes with my Bolt on it', !empty && withBolt, [empty, withBolt]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

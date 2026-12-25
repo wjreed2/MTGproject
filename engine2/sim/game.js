@@ -9462,6 +9462,15 @@ class Game {
           continue;
         }
       }
+      // tw a38 game 26 (Choreographed Sparks cast with an empty stack: "Copy target instant or sorcery spell you control" / "Copy target
+      // creature spell you control"): a spell on the stack other than this one, of that type and controller (601.2c)
+      if (e.op === 'copy_spell' && e.target && e.target.n_targets && !e.target.up_to && e.target.object && e.target.object.zone === 'stack') {
+        if (!this.table) continue;
+        const f = e.target.object, ts = (f.types || []).filter(t => t !== 'spell');
+        if (!this.table.stack.some(it => it.kind === 'spell' && it.obj && it.obj !== obj && it.obj.zone === 'stack' && (!ts.length || ts.some(t => it.obj.def.types.has(t)))
+          && (f.controller !== 'you' || it.g === this) && (f.controller !== 'opp' || it.g !== this))) return false;
+        continue;
+      }
       // T72: "gain control of target spell" (read/gain_control.js form 'spell'): a spell on the stack other than this one
       if (e.op === 'gain_control' && e.rd && e.rd.form === 'spell') {
         if (!this.table) continue;
