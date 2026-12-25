@@ -1461,5 +1461,14 @@ row('Blood Lust', () => {
   check('kept with only a wall; cast on the attacking Bears in combat', !did(wall, /cast Blood Lust/) && at >= 0 && cast > at, [wall, bears]);
 });
 
+console.log('Storm copies of a damage spell pass over a player the copies already on the stack will kill (a45 game 11: 25 Grapeshot copies at one opponent on 8 life, 17 fizzled)');
+row('Grapeshot storm, 3 life and 10 life', () => {
+  const H = table(['Grapeshot', 'Ornithopter x5', 'Mountain x20']);
+  puts(H, 'me', 'Mountain', 3); for (let i = 0; i < 5; i++) H.cast('me:Ornithopter');
+  H.G('op').you.life = 3; H.G('op2').you.life = 10;
+  H.cast('me:Grapeshot');
+  check('three at the 3-life player, three at the other, none fizzles', H.G('op').you.life === 0 && H.G('op2').you.life === 7 && !H.log(/fizzles/, 40).length, [H.G('op').you.life, H.G('op2').you.life]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
