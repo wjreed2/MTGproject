@@ -1577,6 +1577,9 @@ function nameGuess(g, e, ctx) {
 // house18 (Reins of Power): the ability gains control of creatures or permanents "target opponent" controls (read as gain_control
 // aimed at target_opponent): the AI's opponent is the one with the most to take
 function takesFromOpp(e, ctx) {
+  // tw r11 game 59 (Consumed by Greed: "Target opponent sacrifices a creature with the greatest power among creatures they control." aimed
+  // at the one opponent with no creature): a creature the target opponent must sacrifice is taken from one who has one too
+  if (e && e.op === 'sacrifice_forced' && e.target && e.target.who === 'target_opponent' && e.target.object && (e.target.object.types || []).some(t => t === 'creature')) return true;
   const effs = [].concat((((ctx && (ctx.rec || ctx.triggerRec)) || {}).a || {}).effects || [], e ? [e] : []);
   if (!effs.some(x => x && x.op === 'gain_control')) { const d = ctx && ctx.src && ctx.src.def; if (d && d.types && (d.types.has('instant') || d.types.has('sorcery'))) for (const r of d.statics || []) for (const x of (r.a && r.a.effects) || []) effs.push(x); }
   return effs.some(x => x && x.op === 'gain_control' && x.target && x.target.who === 'target_opponent' && x.target.object && x.target.object.all && (x.target.object.types || []).some(t => t === 'creature' || t === 'permanent'));
@@ -8268,6 +8271,10 @@ const OPS = {
     // T326 day D (The Beast, Deathless Prince: "… Untap it. It gains menace and haste until end of turn."): "it" with no target of
     // its own (isTargeted) is the step before's, chosen by that step: nothing to choose as it is announced
     if (ctx.announcing && rd.anaphor && e.target && e.target.n_targets && !isTargeted(e)) return false;
+    // tw r15 game 7 (Legolas's Quick Reflexes: "Untap target creature. Until end of turn, it gains reach, …", the grant's object only "it"):
+    // the creature the step before targets (read/grant_keyword.js itRef: ctx.last), nothing chosen of its own as it is announced
+    if (ctx.announcing && rd.itRef) return false;
+    if (rd.itRef) ctx = Object.assign(Object.create(ctx), { last: (priorAim(e, ctx) || []).filter(o => o && o.def && o.zone === 'battlefield') });
     // T300 (Aven Mimeomancer): "… has flying for as long as it has a feather counter on it": "it" is what the step before acted
     // on (ctx.last), never a choice of its own (the data's target is the earlier one); only while it has the counter (611.2b)
     if (rd.whileCtr) { if (ctx.announcing) return false;
@@ -26907,6 +26914,10 @@ function grantHosts(g, e, ctx, rd) {
   if (!ctx.announcing && /^the creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()) && (ctx.wallPick || /\bthat target wall blocked this turn\b/i.test(String(ctx.abilityText || (ctx.src && ctx.src.def && ctx.src.def.text) || '')))) return [ctx.wallPick].filter(o => o && o.zone === 'battlefield');   // T326 (Glyph of Delusion: the blocked creature, put_counter 'wall_blocked')
   const same = k => k !== e && k.target && JSON.stringify(k.target) === JSON.stringify(e.target);
   let hosts = null;
+  // tw r15 game 7 (Legolas's Quick Reflexes: "Untap target creature. Until end of turn, it gains reach, hexproof, and "Whenever …"", the
+  // grant's object only "it"): the creature the step before targeted, never a target of its own
+  if (e.target && !e.target.n_targets && /^it$/i.test(String((e.target.object && e.target.object.text) || '').trim())
+    && /\btarget creature\. (?:until end of turn, )?it gains\b/i.test(String((ctx.rec && ctx.rec.a && ctx.rec.a.text) || ctx.abilityText || (ctx.src && ctx.src.def && ctx.src.def.text) || ''))) { if (ctx.announcing) return []; const pa = priorAim(e, ctx); return (pa || []).filter(o => o && o.def && o.zone === 'battlefield'); }
   if (ctx.picked) for (const [k, xs] of ctx.picked) if (same(k)) { hosts = xs.filter(x => x && !x.kind && x.zone === 'battlefield'); break; }
   if (!hosts && !(ctx.picked && ctx.picked.has(e)) && ctx.aimed && ctx.aimed.length && !ctx.announcing) hosts = ctx.aimed.filter(o => o.zone === 'battlefield');
   // trip3 (Can't Stay Away: "Return target creature card … to the battlefield. It gains …", filed as "the returned creature"): what

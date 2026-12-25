@@ -949,8 +949,8 @@ function interpretText(text) {
   // creatures the trigger's damage records name as sources, else what the step before acted on (the running ctx's last)
   // tw a35 (Recursive Recruitment: "put a +1/+1 counter on each of them", filed as "each of the created Cadet tokens"): the tokens the
   // step before created (the running ctx's last)
-  // r2 (Dermoplasm: "a creature card with a morph ability from your hand"): morph or megamorph (read/keyword.js faceUpKw)
-  eat(/\bwith an? (morph|megamorph|disguise) ability\b/g, (g, o, src, ref, m) => { const r = o && o.def && require('./read/keyword').faceUpKw(o.def); return !!r && (r.kind === 'morph' || r.kind === 'megamorph' || r.kind === 'disguise'); });
+  // r2: "with a morph ability" is the eat above (b98); "with a megamorph / disguise ability" here (read/keyword.js faceUpKw)
+  eat(/\bwith an? (megamorph|disguise) ability\b/g, (g, o, src, ref, m) => { const r = o && o.def && require('./read/keyword').faceUpKw(o.def); return !!r && (r.kind === 'morph' || r.kind === 'megamorph' || r.kind === 'disguise'); });
   // r4 (Pyrrhic Revival: "with an additional -1/-1 counter on it", filed as a put_counter on "each creature returned this way"): the
   // cards the return before it put back (the running ctx's last); the return itself puts the counters (effects.js gyReturn withCountersOf)
   // r4 (Murasa Sproutling: "return target card with a kicker ability from your graveyard to your hand"): a card with kicker (multikicker too)
@@ -3075,7 +3075,7 @@ function evalRd(g, rd, ctx, src) {
       const pw = x => (x.home || g).chars(x).power; const p = pw(o); return !(g.table ? g.table.games : [g]).some(h => h.bf.some(x => x !== o && h.isCreature(x) && pw(x) > p)); }   // 'no other creature has greater power'
     case 'lki_att': { const o = evo || itOf(g, ctx, src); if (!o) return false;   /* (T211: no object at all: not enchanted or equipped, as D1b asks on an empty table) */ if (o.zone === 'battlefield') { const all = g.table ? g.table.games.flatMap(h => h.bf) : g.bf; const on = all.filter(a => a.attachedTo === o).map(a => (a.def.subLc || [])); return rd.any.some(w => on.some(sl => sl.includes(w === 'enchanted' ? 'aura' : 'equipment'))); }   // (T211: still there: as it is now)
       const v = o.lki; if (!v) return undefined; return rd.any.some(w => !!v[w]); }   // 'if it was enchanted or equipped' (TLV.snapshot)
-    case 'lki_aura_you': { const o = evo || itOf(g, ctx, src); if (!o) return false; const v = o.lki; if (!v || v.moves !== o.moves) return undefined; return (v.auraCtl || []).includes(g); }   // T326 (Dawn Evangel)
+    case 'lki_aura_you': { const o = evo || itOf(g, ctx, src); if (!o) return false; const v = o.lki; if (!v || (v.moves !== o.moves && o.zone === 'battlefield')) return undefined; return (v.auraCtl || []).includes(g); }   // T326 (Dawn Evangel)   // (tw r9 game 70: moved on from the graveyard, to a hand by an earlier trigger of the same deaths, its last time on the battlefield is still this snapshot; lki is written only as a permanent leaves)
     case 'host_is': { const h = src && src.attachedTo; if (!h) return src ? false : undefined; const hg = h.home || g; return (!rd.basic || h.def.supertypes.has('basic')) && hasSub(hg, h, rd.sub); }
     case 'shares_evt_top': {   // T326 (Amareth): your library's top card (what the look before it saw) and the event's permanent
       const it = (ctx && ctx.evt && ctx.evt.obj) || null, top = g.you.library[0]; if (!it || !it.def) return undefined; if (!top) return false;
@@ -3929,7 +3929,10 @@ function evalRd(g, rd, ctx, src) {
     case 'crafting': return !!(ctx && ctx.evt && ctx.evt.crafting === g);   // e2 (Market Gnome)
     case 'dungeon': if (rd.name) { const did = (g.dungeonsCompleted || []).some(n => n.toLowerCase() === rd.name); return rd.neg ? !did : did; } return (g.dungeonsDone || 0) > 0;
     case 'x': return ctx && ctx.x != null ? CMP[rd.cmp](ctx.x, rd.n) : ctx && ctx.xWhere != null ? CMP[rd.cmp](ctx.xWhere, rd.n)
-      : src && ctx && ctx.evt && ctx.evt.obj === src && (src.paidX != null || !src.wasCast) ? CMP[rd.cmp](src.wasCast ? src.paidX || 0 : 0, rd.n) : undefined;   // (c5c34c Kinetic Ooze: its own enters trigger, the X paid to cast it, as it last was if it has left; not cast: 0, 107.3m)   // T110: an X the ability defines by its words ('where X is …', filter.js quantity ctx.xWhere)
+      : src && ctx && ctx.evt && ctx.evt.obj === src && (src.paidX != null || !src.wasCast) ? CMP[rd.cmp](src.wasCast ? src.paidX || 0 : 0, rd.n)
+      // tw r10 game 94 (Apocalypse Hydra put onto the battlefield by The First Tyrannic War: "If X is 5 or more, it enters with an
+      // additional X +1/+1 counters"): a permanent with {X} in its cost that was not cast has X 0 as it enters too (107.3m)
+      : src && !src.wasCast && src.def && src.def.cost && src.def.cost.x ? CMP[rd.cmp](0, rd.n) : undefined;   // (c5c34c Kinetic Ooze: its own enters trigger, the X paid to cast it, as it last was if it has left; not cast: 0, 107.3m)   // T110: an X the ability defines by its words ('where X is …', filter.js quantity ctx.xWhere)
     case 'flip': {
       if (!ctx) return undefined;
       if (!ctx.coin && rd.face) flipCoins(g, ctx, src, { noCall: true });   // T326 (Molten Sentry): heads or tails, no call

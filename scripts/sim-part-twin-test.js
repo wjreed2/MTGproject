@@ -1235,5 +1235,179 @@ row("Death under Grafdigger's Cage", () => {
   check('no gap', !H.skips().length, H.skips());
 });
 
+console.log('A mass grant to creatures only is no answer to removal aimed at an artifact (r6 game 25: Flawless Maneuver cast for a Vandalblast on Helm of the Host)');
+row('Flawless Maneuver, aimed at an artifact', () => {
+  const H = table(['Flawless Maneuver', 'Helm of the Host', 'Craw Wurm', 'Plains x30']); const g = H.G('me');
+  puts(H, 'me', 'Plains', 3); const helm = H.put('me:Helm of the Host'), wurm = H.put('me:Craw Wurm'); H.put('me:Flawless Maneuver', 'hand'); H.settle();
+  const P = makePilot({}), onHelm = P.chooseProtection(g, helm, 'destroy'), onWurm = P.chooseProtection(g, wurm, 'destroy');
+  check('kept for the artifact, cast for the Wurm', !onHelm && !!onWurm && onWurm.obj.def.name === 'Flawless Maneuver', [onHelm && onHelm.obj.def.name, onWurm && onWurm.obj.def.name]);
+});
+
+console.log('An opponent at 0 or less life who can\'t lose the game is not attacked (r6 game 49: Haughty Djinn and Gandalf into Avacyn and Platinum Angel, their player at -57)');
+row('Platinum Angel, its player at -5', () => {
+  const { H, log } = turn(['Craw Wurm', 'Forest x20'], ['Platinum Angel', 'Plains x20'], (H, g) => { H.put('me:Craw Wurm').sick = false; H.put('op:Platinum Angel'); H.G('op').you.life = -5; H.G('op2').you.life = 7; }, ['Island x20']);
+  check('the Wurm hits the player who can lose', H.G('op2').you.life === 1, [H.G('op2').you.life, log.filter(x => /attack|block/.test(x))]);
+});
+
+console.log('Hexproof is no answer to a sweeper that bounces (r7 game 85: Heroic Intervention cast for a Desynchronization)');
+row('Heroic Intervention, a mass bounce', () => {
+  const H = table(['Heroic Intervention', 'Craw Wurm', 'Hill Giant', 'Forest x30']); const g = H.G('me');
+  puts(H, 'me', 'Forest', 2); H.put('me:Craw Wurm'); H.put('me:Hill Giant'); H.put('me:Heroic Intervention', 'hand'); H.settle();
+  const P = makePilot({}), bounce = P.chooseProtection(g, null, 'bounce'), wipe = P.chooseProtection(g, null, 'destroy');
+  check('kept for the bounce, cast for a destroy-all', !bounce && !!wipe && wipe.obj.def.name === 'Heroic Intervention', [bounce && bounce.obj.def.name, wipe && wipe.obj.def.name]);
+});
+
+console.log('A mana ability whose cost exiles from the graveyard is not activated first for a spell paid with delve (r7 game 15: Sunken Palace\'s copy for a delved Profane Transfusion, "delve: fewer cards in the graveyard than chosen")');
+row('Sunken Palace and Treasure Cruise', () => {
+  const H = table(['Treasure Cruise', 'Sunken Palace', 'Island x40']); const g = H.G('me');
+  puts(H, 'me', 'Island', 3); const sp = H.put('me:Sunken Palace'); sp.tapped = false; for (let i = 0; i < 8; i++) g.move(g.you.library[0], 'graveyard');
+  H.put('me:Treasure Cruise', 'hand'); H.t.active = g; g.phase = 'main1';
+  H.cast('me:Treasure Cruise'); H.settle();
+  check('cast, delve paid in full, no gap', H.z('me', 'graveyard').includes('Treasure Cruise') && !H.skips().length, [H.skips(), H.log(/Sunken|delve|cast|exile/i, 6)]);
+});
+
+console.log('A spell whose return finds nothing does nothing in the steps about what it returned (r8 game 292: Corpse Dance with only lands in the graveyard)');
+row('Corpse Dance, no creature card', () => {
+  const none = turn(['Corpse Dance', 'Hill Giant', 'Swamp x20'], ['Mountain x20'], (H, g) => { puts(H, 'me', 'Swamp', 3); H.put('me:Corpse Dance', 'hand'); });
+  const one = turn(['Corpse Dance', 'Hill Giant', 'Swamp x20'], ['Mountain x20'], (H, g) => { puts(H, 'me', 'Swamp', 3); H.put('me:Corpse Dance', 'hand'); H.put('me:Hill Giant', 'graveyard'); });
+  check('kept with none, cast with Hill Giant there', !did(none.log, /cast Corpse Dance/) && did(one.log, /cast Corpse Dance/), [none.log.filter(x => /cast/.test(x)), one.log.filter(x => /cast/.test(x))]);
+});
+row('Shallow Grave, no creature card ("top creature card of your graveyard", no article: r10 game 9)', () => {
+  const none = turn(['Shallow Grave', 'Hill Giant', 'Swamp x20'], ['Mountain x20'], (H, g) => { puts(H, 'me', 'Swamp', 3); H.put('me:Shallow Grave', 'hand'); g.move(g.you.library.find(o => o.def.name === 'Swamp'), 'graveyard'); });
+  check('kept with none', !did(none.log, /cast Shallow Grave/), none.log.filter(x => /cast/.test(x)));
+});
+
+console.log('An untap-all spell counts what its mana permanents make after their own mana costs (r8 game 316: Dramatic Reversal cast for 2 to untap one Izzet Signet)');
+row('Dramatic Reversal and Izzet Signet', () => {
+  const sig = turn(['Dramatic Reversal', 'Izzet Signet', 'Island x20'], ['Mountain x20'], (H, g) => { puts(H, 'me', 'Island', 3); const s = H.put('me:Izzet Signet'); s.tapped = true; H.put('me:Dramatic Reversal', 'hand'); });
+  check('kept for one tapped Signet', !did(sig.log, /cast Dramatic Reversal/), sig.log.filter(x => /cast|untap/.test(x)));
+});
+
+console.log('"Whenever a creature dies, if an Aura you controlled was attached to it, …" for a creature that has moved on since (r9 game 70: Dawn Evangel, the dead creature returned to hand by an earlier trigger; here a commander gone to the command zone)');
+row('Dawn Evangel, the creature moved on', () => {
+  const H = table(['Dawn Evangel', 'Pacifism', 'Grizzly Bears x2', 'Hill Giant', 'Memnite', 'Plains x20']); const g = H.G('me');
+  H.put('me:Dawn Evangel'); const b = H.put('me:Grizzly Bears'); H.put('me:Hill Giant'); H.put('me:Pacifism', 'battlefield', { attachTo: b }); H.put('me:Memnite', 'graveyard'); H.settle();
+  require('../engine2/sim/effects').run(g, [{ op: 'destroy', target: { who: 'any', object: { types: ['creature'], all: true } }, text: 'Destroy all creatures.' }], { src: g.bf[0] }); H.settle();
+  check('Memnite back to hand, no gap', H.z('me', 'hand').includes('Memnite') && !H.skips().length, [H.z('me', 'hand'), H.skips(), b.zone]);
+});
+
+console.log('"{1}{R}: Creatures you control gain haste until end of turn." is not activated with every creature already hasty (r9 game 176: Goro-Goro and Satoru activated twice in a row)');
+row('Goro-Goro and Satoru, all hasty', () => {
+  const { log } = turn(['Goro-Goro and Satoru', 'Hill Giant', 'Mountain x20'], ['Plains x20'], (H, g) => { puts(H, 'me', 'Mountain', 6); const gs = H.put('me:Goro-Goro and Satoru'); gs.sick = false; const hg = H.put('me:Hill Giant'); hg.sick = true; });
+  const n = log.filter(x => /activate Goro-Goro and Satoru: \{1\}\{R\}/.test(x)).length;
+  check('activated once at most', n <= 1, log.filter(x => /activate|haste/.test(x)));
+});
+
+console.log('"If X is 5 or more, it enters with an additional X +1/+1 counters" for a creature put onto the battlefield, not cast: X is 0 (r10 game 94: Apocalypse Hydra by The First Tyrannic War)');
+row('Apocalypse Hydra, put and cast', () => {
+  const H = table(['The First Tyrannic War', 'Apocalypse Hydra', 'Mountain x20']); const g = H.G('me'); H.t.active = g; g.phase = 'main1';
+  puts(H, 'me', 'Mountain', 6); H.put('me:Apocalypse Hydra', 'hand'); H.put('me:The First Tyrannic War'); H.settle();
+  const h = g.bf.find(o => o.def.name === 'Apocalypse Hydra');
+  check('put: one counter for each land, no gap', !!h && (h.counters || {})['+1/+1'] === 6 && !H.skips().length, [h && h.counters, H.skips()]);
+  const H2 = table(['Apocalypse Hydra', 'Mountain x20']); const g2 = H2.G('me'); H2.t.active = g2; g2.phase = 'main1';
+  H2.put('me:Apocalypse Hydra', 'hand'); H2.cast('me:Apocalypse Hydra', { x: 5 }); H2.settle();
+  const h2 = g2.bf.find(o => o.def.name === 'Apocalypse Hydra');
+  check('cast for X=5: ten counters', !!h2 && (h2.counters || {})['+1/+1'] === 10, [h2 && h2.counters, H2.skips()]);
+});
+
+console.log('A spare protection spell at the end of the turn before ours is not one that does nothing now (r11 game 3: Inspiring Call, "Draw a card for each creature you control with a +1/+1 counter on it", with none)');
+row('Inspiring Call, spare at end of turn', () => {
+  const pick = ctr => { const H = table(['Inspiring Call', 'Hill Giant', 'Forest x20']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Forest', 3); const h = H.put('me:Hill Giant'); if (ctr) h.counters = { '+1/+1': 1 }; H.put('me:Inspiring Call', 'hand');
+    for (let i = 0; i < 7; i++) g.move(g.you.library.find(o => o.def.name === 'Forest'), 'hand');
+    H.t.active = H.G('op'); const r = makePilot({}).instantAction(g, { kind: 'end', active: H.G('op'), next: true }); return r && r.obj && r.obj.def.name; };
+  const none = pick(false), one = pick(true);
+  check('kept with no counter, cast with one', !none && one === 'Inspiring Call', [none, one]);
+});
+
+console.log('"Target opponent sacrifices a creature with the greatest power …" is aimed at an opponent who has a creature (r11 game 59: Consumed by Greed at the one opponent with none)');
+row('Consumed by Greed, one opponent creatureless', () => {
+  for (const seat of ['op', 'op2']) {
+    const H = table(['Consumed by Greed', 'Swamp x20'], ['Hill Giant', 'Mountain x20'], ['Hill Giant', 'Forest x20']); const g = H.G('me');
+    const hg = H.put(seat + ':Hill Giant'); H.t.active = g; g.phase = 'main1';
+    H.cast('me:Consumed by Greed'); H.settle();
+    check('the creature of ' + seat + ' is sacrificed', hg.zone !== 'battlefield' && !H.skips().length, [hg.zone, H.log(/sacrific|target|Consumed/i, 5), H.skips()]);
+  }
+});
+
+console.log('A cast trigger on what a spell targets is no payoff for a spell with no target (r12 game 13: Zada, Hedron Grinder beside Mana Geyser and Battle Hymn, nothing to spend the mana on)');
+row('Zada and Battle Hymn', () => {
+  const { log } = turn(['Battle Hymn', 'Zada, Hedron Grinder', 'Hill Giant', 'Mountain x20'], ['Plains x20'], (H, g) => { puts(H, 'me', 'Mountain', 3); H.put('me:Zada, Hedron Grinder').sick = false; H.put('me:Hill Giant').sick = false; H.put('me:Battle Hymn', 'hand'); });
+  check('Battle Hymn kept, nothing to buy', !did(log, /cast Battle Hymn/), log.filter(x => /cast/.test(x)));
+});
+
+console.log('A card one player cast from another player\'s library can be taken (r12 game 129: Dragonlord Silumgar on the Palladium Myr Gonti cast from Jhoira\'s library)');
+row('Dragonlord Silumgar takes a card cast from another library', () => {
+  const H = table(['Dragonlord Silumgar', 'Swamp x20'], ['Palladium Myr', 'Mountain x20'], ['Forest x20']); const g = H.G('me');
+  const myr = H.put('op:Palladium Myr'); const real = H.put('op2:Forest', 'library'); myr.stolen = { from: H.G('op2'), card: real, held: false };
+  H.t.active = g; g.phase = 'main1'; H.put('me:Dragonlord Silumgar', 'hand'); H.cast('me:Dragonlord Silumgar'); H.settle();
+  check('the Myr is under me', g.bf.some(o => o.def.name === 'Palladium Myr') && !H.G('op').bf.some(o => o.def.name === 'Palladium Myr'), [H.log(/control|Silumgar|target/i, 6), H.skips()]);
+});
+
+console.log('A goaded creature attacks where nothing blocks it, not into a blocker that kills it for free (r13 game 25: Laboratory Maniac into Sharuum the Hegemon past an open player)');
+row('Goaded Laboratory Maniac', () => {
+  const H = table(['Laboratory Maniac', 'Island x20'], ['Sharuum the Hegemon', 'Island x20'], ['Island x20']); const g = H.G('me');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+  H.t.active = g; const m = H.put('me:Laboratory Maniac'); m.sick = false; H.put('op:Sharuum the Hegemon').sick = false; H.G('op').you.life = 30;
+  const goader = { name: 'gone' }; m.goad = { by: goader }; g.attackPlan = new Map([[m, { game: goader, life: 40 }]]);
+  g.forceGoaded([m]); const p = g.attackPlan.get(m);
+  check('it attacks the open player', !!p && p.game === H.G('op2'), [p && (p.game.name || p.game)]);
+});
+
+console.log('Deathtouch kills no indestructible blocker: a small deathtouch creature does not attack into one (r14 game 108: Grave Titan into Darksteel Colossus)');
+row('Typhoid Rats and Darksteel Colossus', () => {
+  const { log } = turn(['Typhoid Rats', 'Swamp x20'], ['Darksteel Colossus', 'Plains x20'], (H, g) => { H.put('me:Typhoid Rats').sick = false; H.put('op:Darksteel Colossus').sick = false; H.put('op2:Darksteel Colossus').sick = false; }, ['Darksteel Colossus', 'Plains x20']);
+  check('the Rats stay home', !did(log, /attack with Typhoid Rats/), log.filter(x => /attack|block/.test(x)));
+});
+
+console.log('Under "each opponent who cast a spell this turn can\'t attack with creatures", a worthwhile attack goes before any spell (r14 game 50: Angelic Arbiter, three players locked out of combat for eight turns)');
+row('Angelic Arbiter: attack first', () => {
+  const { log } = turn(['Hill Giant', 'Grizzly Bears', 'Forest x20'], ['Angelic Arbiter', 'Plains x20'], (H, g) => { puts(H, 'me', 'Forest', 3); H.put('me:Hill Giant').sick = false; H.put('me:Grizzly Bears', 'hand'); H.put('op:Angelic Arbiter'); }, ['Plains x20']);
+  check('Hill Giant attacks', did(log, /attack with Hill Giant/), log.filter(x => /cast|attack/.test(x)));
+});
+
+console.log('A damage sweeper kills no indestructible creature: one that would hit only those is kept (r13 game 40: Blasphemous Act into Lyra Dawnbringer and Avacyn, Angel of Hope)');
+row('Blasphemous Act and Darksteel Colossus', () => {
+  const { log } = turn(['Blasphemous Act', 'Mountain x20'], ['Darksteel Colossus', 'Plains x20'], (H, g) => { puts(H, 'me', 'Mountain', 9); H.put('op:Darksteel Colossus'); H.put('op2:Darksteel Colossus'); H.put('me:Blasphemous Act', 'hand'); }, ['Darksteel Colossus', 'Plains x20']);
+  check('Blasphemous Act kept', !did(log, /cast Blasphemous Act/), log.filter(x => /cast/.test(x)));
+});
+
+console.log('"Destroy target artifact if its mana value is 2 or less" (kicked: 5 or less) is not aimed at a bigger artifact unkicked (r14 game 42: Overload cast for {R} at a Staff of Domination)');
+row('Overload and Staff of Domination', () => {
+  const pick = n => { const H = table(['Overload', 'Mountain x20'], ['Staff of Domination', 'Plains x20']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    puts(H, 'me', 'Mountain', n); H.put('op:Staff of Domination'); H.put('me:Overload', 'hand');
+    H.t.active = H.G('op'); const r = real.instantAction(g, { kind: 'end', active: H.G('op'), next: true }); return r ? (r.info.kicks ? 'kicked' : 'plain') : null; };
+  const one = pick(1), three = pick(3);
+  check('kept with one Mountain, kicked with three', one === null && three === 'kicked', [one, three]);
+});
+
+console.log('An exile its next step returns ("then return it to the battlefield") is no removal at the end of a turn (r14 game 72: Flicker of Fate on an opponent\'s Pharika, God of Affliction)');
+row('Flicker of Fate at end of turn', () => {
+  const pick = () => { const H = table(['Flicker of Fate', 'Plains x20'], ['Serra Angel', 'Plains x20']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    puts(H, 'me', 'Plains', 2); H.put('op:Serra Angel'); H.put('me:Flicker of Fate', 'hand');
+    H.t.active = H.G('op'); const r = real.instantAction(g, { kind: 'end', active: H.G('op'), next: true }); return r && r.obj && r.obj.def.name; };
+  const card = pick(false);
+  check('kept: the Angel comes right back', !card, [card]);
+});
+
+console.log('"Choose a Dwarf you control. Attach any number of Equipment you control to it." with no Dwarf, Equipment or Vehicle does nothing (r15 game 74: Armed and Armored on turn 2)');
+row('Armed and Armored with nothing', () => {
+  const { log } = turn(['Armed and Armored', 'Plains x20'], ['Plains x20'], (H, g) => { puts(H, 'me', 'Plains', 2); H.put('me:Armed and Armored', 'hand'); });
+  check('kept', !did(log, /cast Armed and Armored/), log.filter(x => /cast/.test(x)));
+});
+
+console.log('"Untap target creature. Until end of turn, it gains reach, hexproof, and …": one target, and "it" is that creature (r15 game 7: Legolas\'s Quick Reflexes gave Ghalta the grants and untapped Llanowar Elves)');
+row("Legolas's Quick Reflexes", () => {
+  const H = table(["Legolas's Quick Reflexes", 'Llanowar Elves', 'Hill Giant', 'Forest x20']); const g = H.G('me'); H.t.active = g; g.phase = 'main1';
+  puts(H, 'me', 'Forest', 1); const el = H.put('me:Llanowar Elves'); el.tapped = true; const hg = H.put('me:Hill Giant');
+  H.put("me:Legolas's Quick Reflexes", 'hand'); H.cast("me:Legolas's Quick Reflexes", { target: el }); H.settle();
+  check('the Elves untapped with reach and hexproof and the trigger; the Giant nothing', !el.tapped && g.hasKw(el, 'reach') && g.hasKw(el, 'hexproof') && (el.gained || []).length === 1 && !g.hasKw(hg, 'reach') && !(hg.gained || []).length, H.log(/target|gains|untap/i, 8));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
