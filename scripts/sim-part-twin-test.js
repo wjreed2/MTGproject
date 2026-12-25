@@ -613,5 +613,17 @@ row('a copy\'s keyword with no printed line is no audit gap (a16 game 27: myriad
   check('a printed card\'s unread keyword still is one', H.skips().some(s => /myriad/.test(s)), H.skips());
 });
 
+console.log('An ability whose one effect\'s condition is false now is not activated (a16 game 63: Incubation Druid\'s "Adapt 3" with +1/+1 counters on it, six times a turn)');
+row('Incubation Druid', () => {
+  for (const ctr of [true, false]) {
+    const { log } = turn(['Incubation Druid', 'Llanowar Elves x6', 'Forest x30'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Forest', 5); puts(H, 'me', 'Llanowar Elves', 6); H.put('me:Incubation Druid');
+      if (ctr) g.addCounter(g.bf.find(o => o.def.name === 'Incubation Druid'), '+1/+1', 3);
+    });
+    const n = log.filter(s => /activate Incubation Druid: \{3\}/.test(s)).length;
+    check(`counters ${ctr}: ${ctr ? 'never adapts' : 'adapts once'}`, n === (ctr ? 0 : 1), n);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
