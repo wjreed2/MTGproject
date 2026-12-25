@@ -840,5 +840,13 @@ for (const at of ['Glarecaster', 'me']) row('Glarecaster: a Bolt at ' + at, () =
   check('no gap', !H.skips().some(s => /Glarecaster/.test(s)), H.skips());
 });
 
+console.log('"Exile target card that\'s an instant or sorcery from your graveyard. …" can\'t be cast with none there (601.2c) (a26 game 8: Mizzix\'s Mastery cast on turn 3 with an empty graveyard)');
+for (const [label, gy, want] of [['an empty graveyard', false, false], ['a Lightning Bolt there', true, true]]) row("Mizzix's Mastery: " + label, () => {
+  const H = table(["Mizzix's Mastery", 'Lightning Bolt', 'Mountain x20']); const g = H.G('me');
+  puts(H, 'me', 'Mountain', 4); H.put("me:Mizzix's Mastery", 'hand'); if (gy) H.put('me:Lightning Bolt', 'graveyard');
+  const o = g.you.hand.find(x => x.def.name === "Mizzix's Mastery"); H.t.active = g; g.phase = 'main1';
+  check(`${label}: ${want ? 'castable' : 'not castable'}`, !!g.castable(o, 'hand') === want, g.you.graveyard.map(x => x.def.name));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
