@@ -1266,5 +1266,49 @@ row('Sunken Palace and Treasure Cruise', () => {
   check('cast, delve paid in full, no gap', H.z('me', 'graveyard').includes('Treasure Cruise') && !H.skips().length, [H.skips(), H.log(/Sunken|delve|cast|exile/i, 6)]);
 });
 
+console.log('A spell whose return finds nothing does nothing in the steps about what it returned (r8 game 292: Corpse Dance with only lands in the graveyard)');
+row('Corpse Dance, no creature card', () => {
+  const none = turn(['Corpse Dance', 'Hill Giant', 'Swamp x20'], ['Mountain x20'], (H, g) => { puts(H, 'me', 'Swamp', 3); H.put('me:Corpse Dance', 'hand'); });
+  const one = turn(['Corpse Dance', 'Hill Giant', 'Swamp x20'], ['Mountain x20'], (H, g) => { puts(H, 'me', 'Swamp', 3); H.put('me:Corpse Dance', 'hand'); H.put('me:Hill Giant', 'graveyard'); });
+  check('kept with none, cast with Hill Giant there', !did(none.log, /cast Corpse Dance/) && did(one.log, /cast Corpse Dance/), [none.log.filter(x => /cast/.test(x)), one.log.filter(x => /cast/.test(x))]);
+});
+row('Shallow Grave, no creature card ("top creature card of your graveyard", no article: r10 game 9)', () => {
+  const none = turn(['Shallow Grave', 'Hill Giant', 'Swamp x20'], ['Mountain x20'], (H, g) => { puts(H, 'me', 'Swamp', 3); H.put('me:Shallow Grave', 'hand'); g.move(g.you.library.find(o => o.def.name === 'Swamp'), 'graveyard'); });
+  check('kept with none', !did(none.log, /cast Shallow Grave/), none.log.filter(x => /cast/.test(x)));
+});
+
+console.log('An untap-all spell counts what its mana permanents make after their own mana costs (r8 game 316: Dramatic Reversal cast for 2 to untap one Izzet Signet)');
+row('Dramatic Reversal and Izzet Signet', () => {
+  const sig = turn(['Dramatic Reversal', 'Izzet Signet', 'Island x20'], ['Mountain x20'], (H, g) => { puts(H, 'me', 'Island', 3); const s = H.put('me:Izzet Signet'); s.tapped = true; H.put('me:Dramatic Reversal', 'hand'); });
+  check('kept for one tapped Signet', !did(sig.log, /cast Dramatic Reversal/), sig.log.filter(x => /cast|untap/.test(x)));
+});
+
+console.log('"Whenever a creature dies, if an Aura you controlled was attached to it, …" for a creature that has moved on since (r9 game 70: Dawn Evangel, the dead creature returned to hand by an earlier trigger; here a commander gone to the command zone)');
+row('Dawn Evangel, the creature moved on', () => {
+  const H = table(['Dawn Evangel', 'Pacifism', 'Grizzly Bears x2', 'Hill Giant', 'Memnite', 'Plains x20']); const g = H.G('me');
+  H.put('me:Dawn Evangel'); const b = H.put('me:Grizzly Bears'); H.put('me:Hill Giant'); H.put('me:Pacifism', 'battlefield', { attachTo: b }); H.put('me:Memnite', 'graveyard'); H.settle();
+  require('../engine2/sim/effects').run(g, [{ op: 'destroy', target: { who: 'any', object: { types: ['creature'], all: true } }, text: 'Destroy all creatures.' }], { src: g.bf[0] }); H.settle();
+  check('Memnite back to hand, no gap', H.z('me', 'hand').includes('Memnite') && !H.skips().length, [H.z('me', 'hand'), H.skips(), b.zone]);
+});
+
+console.log('"{1}{R}: Creatures you control gain haste until end of turn." is not activated with every creature already hasty (r9 game 176: Goro-Goro and Satoru activated twice in a row)');
+row('Goro-Goro and Satoru, all hasty', () => {
+  const { log } = turn(['Goro-Goro and Satoru', 'Hill Giant', 'Mountain x20'], ['Plains x20'], (H, g) => { puts(H, 'me', 'Mountain', 6); const gs = H.put('me:Goro-Goro and Satoru'); gs.sick = false; const hg = H.put('me:Hill Giant'); hg.sick = true; });
+  const n = log.filter(x => /activate Goro-Goro and Satoru: \{1\}\{R\}/.test(x)).length;
+  check('activated once at most', n <= 1, log.filter(x => /activate|haste/.test(x)));
+});
+
+console.log('"If X is 5 or more, it enters with an additional X +1/+1 counters" for a creature put onto the battlefield, not cast: X is 0 (r10 game 94: Apocalypse Hydra by The First Tyrannic War)');
+row('Apocalypse Hydra, put and cast', () => {
+  const H = table(['The First Tyrannic War', 'Apocalypse Hydra', 'Mountain x20']); const g = H.G('me'); H.t.active = g; g.phase = 'main1';
+  puts(H, 'me', 'Mountain', 6); H.put('me:Apocalypse Hydra', 'hand'); H.put('me:The First Tyrannic War'); H.settle();
+  const h = g.bf.find(o => o.def.name === 'Apocalypse Hydra');
+  check('put: one counter for each land, no gap', !!h && (h.counters || {})['+1/+1'] === 6 && !H.skips().length, [h && h.counters, H.skips()]);
+  const H2 = table(['Apocalypse Hydra', 'Mountain x20']); const g2 = H2.G('me'); H2.t.active = g2; g2.phase = 'main1';
+  H2.put('me:Apocalypse Hydra', 'hand'); H2.cast('me:Apocalypse Hydra', { x: 5 }); H2.settle();
+  const h2 = g2.bf.find(o => o.def.name === 'Apocalypse Hydra');
+  check('cast for X=5: ten counters', !!h2 && (h2.counters || {})['+1/+1'] === 10, [h2 && h2.counters, H2.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
