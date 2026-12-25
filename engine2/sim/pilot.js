@@ -1739,6 +1739,10 @@ function makePilot(options) {
     // (mix48, Infernal Grasp at 1 life: "Destroy target creature. You lose 2 life."): a fixed loss of ours, unconditional, as large as our life
     { const fixed = (d.statics || []).flatMap(x => (x.a && x.a.effects) || []).filter(x => x && x.op === 'lose_life' && !x.condition && (!x.target || x.target.who === 'you') && x.n && x.n.kind === 'fixed').reduce((n, x) => n + (+x.n.value || 0), 0);
       if (fixed > 0 && fixed >= g.you.life && !g.lifeFrozen?.()) return true; }
+    // (mix60, Flame Rift at 2 life: "deals 4 damage to each player"): a fixed damage to each player as large as our life, unless every
+    // opponent dies of it too
+    { const each = (d.statics || []).flatMap(x => (x.a && x.a.effects) || []).filter(x => x && x.op === 'damage' && !x.condition && x.target && x.target.who === 'each_player' && x.n && x.n.kind === 'fixed').reduce((n, x) => n + (+x.n.value || 0), 0);
+      if (each > 0 && each >= g.you.life && !g.lifeFrozen?.() && !(g.table && g.livingOpps().every(o => o.game && o.game.you.life <= each))) return true; }
     const k = selfLossStat(d); if (!k) return false;
     const e = (d.statics || []).flatMap(x => (x.a && x.a.effects) || []).find(x => x && x.target && x.target.n_targets && x.target.object);
     if (!e) return false;
@@ -1753,10 +1757,12 @@ function makePilot(options) {
   const castToll = (g, obj) => {
     if (!g.table || !obj || !obj.def) return 0;
     let n = 0;
-    for (const h of g.table.games) { if (h === g || h.eliminated) continue;
+    // (mix60, Flame Rift cast at 2 life beside its own Eidolon of the Great Revel, "Whenever a player casts a spell with mana value 3
+    // or less, this deals 2 damage to that player": a trigger of ours on any player's cast counts too)
+    for (const h of g.table.games) { if (h.eliminated) continue;
       for (const o of h.bf) { if (o.phasedOut) continue;
         for (const r of o.def.triggers || []) {
-          const t = r.a && r.a.trigger; if (!t || t.event !== 'cast_spell' || (t.controller_scope !== 'opponent' && t.controller_scope !== 'any')) continue;
+          const t = r.a && r.a.trigger; if (!t || t.event !== 'cast_spell' || (h === g ? t.controller_scope !== 'any' : (t.controller_scope !== 'opponent' && t.controller_scope !== 'any'))) continue;
           // (house40, Kambal, Consul of Allocation: "that player loses 2 life and you gain 2 life", a drain of rd.who 'that')
           const hits = (r.a.effects || []).filter(e => e && (e.op === 'damage' || e.op === 'lose_life' || e.op === 'drain') && !e.condition && e.n && e.n.kind === 'fixed' && e.rd && (e.rd.player === 'evt' || e.rd.who === 'evt' || e.rd.who === 'that'));
           // (house41, Welcoming Vampire cast with the last card in hand at 2 life into Painful Quandary: "that player loses 5 life unless
