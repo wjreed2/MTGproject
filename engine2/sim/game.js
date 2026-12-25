@@ -5858,7 +5858,7 @@ class Game {
     if (src && !to && pl) { const k = this.dmgKey(), v = pl.game || pl; if (src.dealtPlKey !== k) { src.dealtPlKey = k; src.dealtPl = new Map(); } src.dealtPl.set(v, (src.dealtPl.get(v) || 0) + amount); }   // trip3 (Vessel of the All-Consuming): what this object dealt each player this turn
     if (to) { const k = this.dmgKey(); if (to.dmgByKey !== k) { to.dmgByKey = k; to.dmgBy = new Map(); } to.dmgBy.set(srcCtl, (to.dmgBy.get(srcCtl) || 0) + amount); }
     if (to && src && src.def) { const k = this.dmgKey(); if (to.dmgSrcKey !== k) { to.dmgSrcKey = k; to.dmgSrcs = []; } to.dmgSrcs.push({ ctl: srcCtl, spell: src.zone === 'stack' || src.def.types.has('instant') || src.def.types.has('sorcery'), subs: src.zone === 'battlefield' ? F.subsOf(src.home || this, src) : (src.def.subLc || []) }); }   // t326 (Aegar, the Freezing Flame): the sources that damaged this object this turn (filter.js dmg_by_kinds)   // trip3 (Grothama): damage this object took this turn, per source controller
-    const r = { src: src || null, srcCtl, by: this, to: to || null, pl: to ? null : pl, amount, combat: !!combat, step: step || null, first: to ? to.hurtKey !== this.dmgKey() && !(T.dmgOpen || []).some(x => x.to === to) : true };
+    const r = { src: src || null, srcCtl, by: this, to: to || null, pl: to ? null : pl, wasMonarch: !to && pl ? !!(((pl.game || pl).you) || {}).monarch : false, amount, combat: !!combat, step: step || null, first: to ? to.hurtKey !== this.dmgKey() && !(T.dmgOpen || []).some(x => x.to === to) : true };
     if (T.fighting) r.fight = true;   // T326 batch 11: dealt by a fight (effects.js fight; "whenever a creature you control fights")
     // Excess damage (120.4a): what is beyond lethal damage for a creature (1 from a deathtouch source; the damage already
     // marked counts, this batch's earlier records too), beyond its loyalty for a planeswalker, beyond its defense for a battle;
@@ -7123,6 +7123,9 @@ class Game {
         continue;
       }
       // T326 (Oasis Ritualist): "{T}, Exert this creature: Add two mana of any one color.": exerted as the mana is used (as Game#activate's exert)
+      // tw a33 (Abyssal Lotus: "Descend 8 — {T}, Exile this artifact: Add three mana of any one color. Activate only if there are eight or
+      // more permanent cards in your graveyard."): the artifact itself is the cost, once, while its activation condition holds (602.5b)
+      if (p.k === 'exile_self') { if (!this.activationCondition(obj, rec.a)) return false; pays.push(() => { if (obj.zone === 'battlefield') { this.note(`    exile ${obj.def.name} for mana`); this.move(obj, 'exile'); } }); continue; }
       if (p.k === 'exert') { pays.push(() => { obj.frozen = true; obj.exerted = true; obj.exertedKey = this.turnKey; this.note(`    ${obj.def.name} is exerted for mana`); }); continue; }
       // e3 (Cadaverous Bloom: "Exile a card from your hand: Add {B}{B} or {G}{G}."): a card of the hand other than the spell being
       // paid for, chosen as the mana is used (the AI only one it would discard anyway: pilot.wantsDiscard / chooseDiscard)
@@ -14970,7 +14973,7 @@ function restatedCond(rec) {
     if ((ev === 'transforms' || ev === 'turned_face_up') && /^when(?:ever)? (?:this creature|~|it) is turned face up$/.test(ct) && String(rec.a.text || '').trim().toLowerCase().startsWith(ct + ',')) return (rec._restated = true); }
   if (/^whenever you give a gift, /i.test(String(rec.a.text || '').trim()) && /^whenever you give a gift[.,]?$/i.test(String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim())) return (rec._restated = true);   // T326 (Jolly Gerbils): heard as gives_gift (gift.js give)
   // A damage trigger's condition that only repeats its head ("combat damage", "deals damage to an opponent"): read by damage-events.js.
-  { const ev = rec.a.trigger && rec.a.trigger.event; if (DMG_EVENTS.has(ev)) { const sp = DE.spec(rec, { name: '' }); if (sp && (DE.condRead(rec, sp) || (sp.later && sp.condRead) || sp.anyBy || sp.anyExact != null || (sp.onlyTarget && sp.condRead))) return (rec._restated = true); } }   // (T281 anyBy: "if any of that damage was dealt by …"; T194: a delayed head's own "this turn", read/trigger_damage.js sp.later)
+  { const ev = rec.a.trigger && rec.a.trigger.event; if (DMG_EVENTS.has(ev)) { const sp = DE.spec(rec, { name: '' }); if (sp && (DE.condRead(rec, sp) || (sp.later && sp.condRead) || sp.anyBy || sp.anyExact != null || (sp.onlyTarget && sp.condRead) || (sp.monarch && sp.condRead))) return (rec._restated = true); } }   // (tw a33 sp.monarch: Tamiyo, Upriser Crowned, checked as the damage is dealt)   // (T281 anyBy: "if any of that damage was dealt by …"; T194: a delayed head's own "this turn", read/trigger_damage.js sp.later)
   { const ev = rec.a.trigger && rec.a.trigger.event; if ((ev === 'block' || ev === 'becomes_blocked') && BE.condRead(rec)) return (rec._restated = true); }
   { const ev = rec.a.trigger && rec.a.trigger.event; if (ev === 'state_trigger' && ST.read(rec, { name: '' }) && ST.condRead(rec)) return (rec._restated = true); }
   const t = String((rec.a.trigger.condition && rec.a.trigger.condition.text) || '').trim().toLowerCase().replace(/[.,]$/, '');

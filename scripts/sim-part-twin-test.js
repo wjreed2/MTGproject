@@ -1016,5 +1016,44 @@ row('AI: Flash, Foul-Tongue Shriek, Crypt Incursion', () => {
   check('Crypt Incursion with two in a graveyard: cast', did(r.log, /cast Crypt Incursion/), r.log.filter(s => /Incursion|gain/.test(s)));
 });
 
+console.log('First strike in the attack choice (a32 game 32: Karlov of the Ghost Council, 2/2, attacked into Knight of the White Orchid, 2/2 first strike, and died for nothing)');
+row('AI: attacking into first strike', () => {
+  const opB = ['Knight of the White Orchid', 'Plains x8'];
+  let r = turn(['Karlov of the Ghost Council', 'Plains x20'], opB, (H, g) => { puts(H, 'me', 'Plains', 2); H.put('me:Karlov of the Ghost Council').sick = false; H.put('op:Knight of the White Orchid'); H.put('op2:Knight of the White Orchid'); }, opB);
+  check('Karlov stays home', !did(r.log, /attack with .*Karlov/), r.log.filter(s => /attack|block/.test(s)));
+  r = turn(['White Knight', 'Plains x20'], ['Grizzly Bears', 'Forest x8'], (H, g) => { puts(H, 'me', 'Plains', 2); H.put('me:White Knight').sick = false; H.put('op:Grizzly Bears'); H.put('op2:Grizzly Bears'); }, ['Grizzly Bears', 'Forest x8']);
+  check('White Knight (2/2 first strike) attacks past 2/2 Bears', did(r.log, /attack with .*White Knight/), r.log.filter(s => /attack|block/.test(s)));
+});
+
+console.log('"When this creature dies during combat, it deals 6 damage to each creature it blocked this combat." (a33: Cathedral Membrane, "damage not read: qualifier: each creature it blocked this combat")');
+row('Cathedral Membrane', () => {
+  const H = table(['Craw Wurm', 'Forest x20'], ['Cathedral Membrane', 'Plains x8']); const g = H.G('me');
+  const w = H.put('me:Craw Wurm'); w.sick = false; const m = H.put('op:Cathedral Membrane');
+  H.turn('me', { attack: [['me:Craw Wurm', 'op']] }, { op: { blocks: { 'op:Cathedral Membrane': 'me:Craw Wurm' } } });
+  check('Membrane dies, Craw Wurm (6/4) takes 6 and dies', m.zone === 'graveyard' && w.zone === 'graveyard', [m.zone, w.zone, H.log(/Membrane|damage/, 4)]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
+console.log('"Whenever one or more creatures deal combat damage to you while you\'re the monarch, tap those creatures and put a stun counter on each of them." (a33: Tamiyo, Upriser Crowned, "damage trigger not read")');
+row('Tamiyo, Upriser Crowned', () => {
+  const H = table(['Tamiyo, Upriser Crowned', 'Island x20'], ['Hill Giant x2', 'Mountain x8']); const g = H.G('me');
+  H.put('me:Tamiyo, Upriser Crowned'); g.you.monarch = true; const a = H.put('op:Hill Giant'), b = H.put('op:Hill Giant'); a.sick = b.sick = false;
+  H.turn('op', { attack: [['op:Hill Giant', 'me'], ['op:Hill Giant#2', 'me']] }, { me: { blocks: {} } });
+  check('it triggers though the hit takes the crown (724.2)', did(H.log(/./, 99), /Tamiyo, Upriser Crowned triggers \(deal_combat_damage\)/), H.log(/Tamiyo|monarch/, 6));
+  check('each attacker has a stun counter', [a, b].every(o => ((o.counters || {}).stun || 0) === 1), [a, b].map(o => o.counters));
+  check('no gap', !H.skips().length, H.skips());
+});
+
+console.log('"Descend 8 — {T}, Exile this artifact: Add three mana of any one color. Activate only if there are eight or more permanent cards in your graveyard." (a33: Abyssal Lotus, "mana ability with an extra cost (unused)")');
+row('Abyssal Lotus', () => {
+  for (const gy of [3, 8]) {
+    const H = table(['Abyssal Lotus', 'Craw Wurm', 'Forest x30']); const g = H.G('me');
+    H.put('me:Abyssal Lotus').tapped = false; puts(H, 'me', 'Forest', 3); for (let i = 0; i < gy; i++) H.put('me:Forest', 'graveyard');
+    const w = H.put('me:Craw Wurm', 'hand'); H.t.active = g; g.phase = 'main1';
+    check(`${gy} permanent cards in the graveyard: ${gy >= 8 ? 'three more mana' : 'not usable'}`, g.available() === (gy >= 8 ? 6 : 3) && !!g.castable(w, 'hand') === gy >= 8, [g.available()]);
+    check('no gap', !H.skips().length, H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
