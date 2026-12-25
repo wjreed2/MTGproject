@@ -451,5 +451,14 @@ row('Call the Coppercoats copied by Aziza, Mage Tower Captain: the copy keeps st
   check('copied: a token from the copy and one from the spell; no gap', did(H.log(/./, 20), /copy Call the Coppercoats/) && n === 2 && !H.skips().length, [n, H.skips()]);
 });
 
+row('Silver Surfer, Cosmic Voyager: "Return those cards … at the beginning of the next end step. If a land enters this way, it enters tapped." (a11)', () => {
+  const H = table(['Silver Surfer, Cosmic Voyager', 'Island x30'], ['Plains x30'], ['Plains x30']); const g = H.G('me');
+  H.t.active = g; g.phase = 'main1'; const isl = H.put('me:Island'); H.settle();
+  H.put('me:Silver Surfer, Cosmic Voyager', 'hand'); H.aim(g, isl); H.cast('me:Silver Surfer, Cosmic Voyager', { pool: ['U', 'U', 'C', 'C', 'C', 'C'] }); H.settle();
+  const z0 = isl.zone; H.turn('me', {});
+  const I = g.bf.filter(o => o.def.name === 'Island');
+  check('the Island exiled, back at the end step tapped; no gap', z0 === 'exile' && I.length === 1 && I[0].tapped && !H.skips().length, [z0, I.map(o => o.tapped), H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

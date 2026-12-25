@@ -20303,7 +20303,7 @@ function putBack0(g, o, owner, rd, ctx, extra) {
     return o.zone === (to === 'hand' ? 'hand' : 'library') ? o : null;
   }
   const opts = Object.assign({}, extra || {});
-  if (rd.tapped) opts.tapped = true;
+  if (rd.tapped || (rd.landsTapped && o && o.def && o.def.types.has('land'))) opts.tapped = true;   // (tw landsTapped: "If a land enters this way, it enters tapped", Silver Surfer, Cosmic Voyager)
   if (rd.creatureCounters && o.def.isCreature) opts.putCounters = Object.assign({}, opts.putCounters || {}, rd.creatureCounters);   // T5 (Teferi's Time Twist)
   // (T326 rd.activeOpp, The Beamtown Bullies: the opponent targeted as it was activated, ctx.tpNow)
   const tpG = rd.control === 'tp' ? rd.ctlG || (rd.activeOpp && ctx && ctx.tpNow && ctx.tpNow.opp && ctx.tpNow.opp.game) || null : null;
