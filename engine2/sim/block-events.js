@@ -234,6 +234,7 @@ const VERIFIED = new Set([
   'Knight of the Holy Nimbus',
   'Zhalfirin Crusader',   // c5c34c: flanking on a 2/1 blocker (it dies as a 1/0): scripts/sim-part-c5-test.js
   'Bogardan Lancer',   // b76: flanking makes its Hill Giant blocker a 2/2: scripts/sim-part-house23-pilot-test.js
+  "Telim'Tor", 'Burning Shield Askari', 'Searing Spear Askari',   // b92: flanking with Telim'Tor's attack pump, the Askaris' first strike / menace: scripts/sim-part-house23-pilot-test.js
   'Sidar Jabari', 'Gustcloak Cavalier', 'Riftmarked Knight',   // b80: flanking shrinks the blocker; Gustcloak leaves combat untapped: scripts/sim-part-house23-pilot-test.js
   'Toshiro Umezawa',   // mix25: bushido 1 makes it a 3/3 that kills its Hill Giant blocker: scripts/sim-part-house23-pilot-test.js
   'Sokenzan Spellblade',   // mix24: bushido 1 makes it a 3/4 that kills its Hill Giant blocker and lives: scripts/sim-part-house23-pilot-test.js

@@ -2178,5 +2178,120 @@ row('Elesh Norn, Grand Cenobite', () => {
   check('Grizzly Bears (0/0 under Elesh Norn) kept, Craw Wurm (4/2) cast', !did(log, /cast Grizzly Bears/) && did(log, /cast Craw Wurm/), log);
 });
 
+console.log('A spell whose steps hang on a sacrifice of ours is not cast with nothing to sacrifice (house27)');
+row('Tip the Scales', () => {
+  const H = mk({ me: ['Tip the Scales', 'Swamp x10'], op: ['Hill Giant', 'Plains x8'], op2: ['Craw Wurm', 'Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  lands(H, 3, 'Swamp'); H.put('op:Hill Giant'); H.put('op2:Craw Wurm'); H.put('me:Tip the Scales', 'hand');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  const n0 = H.log(/./, 99999).length; H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+  const log = H.log(/./, 99999).slice(n0).map(x => x.trim());
+  check('Tip the Scales with no creature of ours', !did(log, /cast Tip the Scales/), log);
+});
+
+console.log('A blink that leaves the board as it was is not repeated, a granted ability too (house25)');
+row('Marvin, Murderous Mimic', () => {
+  const { log } = turn(['Gingerbrute', 'Marvin, Murderous Mimic', 'Emiel the Blessed', 'Delighted Halfling', 'Plains x10', 'Forest x10'], ['Plains x8'], (H, g) => { lands(H, 6, 'Plains'); lands(H, 6, 'Forest'); for (const n of ['Marvin, Murderous Mimic', 'Emiel the Blessed', 'Delighted Halfling']) H.put('me:' + n); for (const o of g.bf) o.sick = false; });
+  const n = log.filter(x => /activate (?:Marvin|Emiel)/.test(x)).length;
+  check('at most two blinks of the same creature for nothing', n <= 2, log.filter(x => /activate|pays|exile/.test(x)));
+});
+
+console.log("Flanking attackers of b92 (Telim'Tor, Burning Shield Askari, Searing Spear Askari)");
+row("Telim'Tor", () => {
+  // Telim'Tor attacks with Burning Shield Askari: both get +1/+1 (3/3); the Hill Giant blocking Telim'Tor is a 2/2 after flanking and dies
+  const H = mk({ me: ["Telim'Tor", 'Burning Shield Askari', 'Mountain x8'], op: ['Plains x8', 'Hill Giant'], op2: ['Plains x8'] }, { ai: true, cards });
+  const t = H.put("me:Telim'Tor"); t.sick = false; const b = H.put('me:Burning Shield Askari'); b.sick = false; const hg = H.put('op:Hill Giant'); H.settle();
+  H.turn('me', { attack: [["me:Telim'Tor", 'op'], ['me:Burning Shield Askari', 'op']] }, { op: { blocks: { 'op:Hill Giant': "me:Telim'Tor" } } });
+  check("Telim'Tor: the Giant (2/2 after flanking) dies, Telim'Tor (3/3) lives; the Askari's 3 damage reaches op", hg.zone !== 'battlefield' && t.zone === 'battlefield' && H.G('op').you.life === 40 - 3 && !H.skips().some(x => /Telim|Askari/.test(x)), [hg.zone, t.zone, H.G('op').you.life, H.skips()]);
+});
+row('Burning Shield Askari', () => {
+  // {R}{R}: first strike; blocked by Craw Wurm (6/4, a 5/3 after flanking), the Askari deals its 2 first and still dies; by Grizzly Bears (1/1 after flanking) it lives
+  const H = mk({ me: ['Burning Shield Askari', 'Mountain x8'], op: ['Plains x8', 'Grizzly Bears'], op2: ['Plains x8'] }, { ai: true, cards });
+  for (let i = 0; i < 2; i++) H.put('me:Mountain');
+  const a = H.put('me:Burning Shield Askari'); a.sick = false; const gb = H.put('op:Grizzly Bears'); H.settle();
+  H.activate('me:Burning Shield Askari', 0); H.settle();
+  check('{R}{R}: it has first strike', H.G('me').hasKw(a, 'first strike'), [...H.G('me').chars(a).keywords]);
+  H.turn('me', { attack: [['me:Burning Shield Askari', 'op']] }, { op: { blocks: { 'op:Grizzly Bears': 'me:Burning Shield Askari' } } });
+  check('blocked by Grizzly Bears: they die (a 1/1 after flanking), the Askari lives', gb.zone !== 'battlefield' && a.zone === 'battlefield', [gb.zone, a.zone]);
+});
+row('Searing Spear Askari', () => {
+  const H = mk({ me: ['Searing Spear Askari', 'Mountain x8'], op: ['Plains x8', 'Grizzly Bears'], op2: ['Plains x8'] }, { ai: true, cards });
+  for (let i = 0; i < 2; i++) H.put('me:Mountain');
+  const a = H.put('me:Searing Spear Askari'); a.sick = false; const gb = H.put('op:Grizzly Bears'); H.settle();
+  H.activate('me:Searing Spear Askari', 0); H.settle();
+  check('{1}{R}: it has menace', H.G('me').hasKw(a, 'menace'), [...H.G('me').chars(a).keywords]);
+  H.turn('me', { attack: [['me:Searing Spear Askari', 'op']] }, { op: { blocks: { 'op:Grizzly Bears': 'me:Searing Spear Askari' } } });
+  check('one blocker is not enough (menace): Grizzly Bears do not block, 2 damage to op', gb.zone === 'battlefield' && H.G('op').you.life === 38, [gb.zone, H.G('op').you.life]);
+});
+
+row('Gallia, Tragic Host: returns from the graveyard tapped with a +1/+1 counter, exiling another creature card', () => {
+  const H = mk({ me: ['Gallia, Tragic Host', 'Hill Giant', 'Swamp x10'], op: ['Plains x8'], op2: ['Plains x8'] }, { cards }); const g = H.G('me');
+  lands(H, 5, 'Swamp'); H.put('me:Gallia, Tragic Host', 'graveyard'); H.put('me:Hill Giant', 'graveyard'); H.settle();
+  const o = g.you.graveyard.find(x => nm(x) === 'Gallia, Tragic Host'); const rec = (o.def.gyAbilities || [])[0];
+  const info = rec && g.graveyardActivatable(o, rec);
+  check('Gallia: graveyard ability can be activated', !!info);
+  if (info) { g.activateFromGraveyard(o, rec, info); H.settle(); }
+  check('Gallia: back tapped with one +1/+1 counter', o.zone === 'battlefield' && o.tapped && (o.counters || {})['+1/+1'] === 1, [o.zone, o.tapped, o.counters]);
+  check('Gallia: Hill Giant exiled as the cost', g.you.exile.map(nm).join() === 'Hill Giant', g.you.exile.map(nm));
+});
+row('Timothar, Baron of Bats: the Bat gains the return trigger, and returns the Vampire it exiled (mix35)', () => {
+  let bat = null;
+  const r = turn(['Timothar, Baron of Bats', 'Vampire Nighthawk', 'Swamp x10'], ['Plains x8'], (H, g) => {
+    lands(H, 3, 'Swamp'); H.put('me:Timothar, Baron of Bats'); H.put('me:Vampire Nighthawk');
+    g.move(g.bf.find(o => nm(o) === 'Vampire Nighthawk'), 'graveyard'); H.settle(); bat = g.bf.find(o => nm(o) === 'Bat');
+  });
+  check('Timothar: a Bat with the granted trigger', !!bat && (bat.gained || []).some(x => x.event === 'deal_combat_damage'), bat && bat.gained);
+  check('Timothar: the Bat hits, is sacrificed, and Vampire Nighthawk comes back tapped', !r.g.bf.some(o => nm(o) === 'Bat') && r.g.bf.some(o => nm(o) === 'Vampire Nighthawk' && o.tapped), r.log.filter(s => /Bat|Nighthawk/.test(s)));
+});
+row('Inventive Wingsmith: a flying counter at its end step only with no spell cast from hand, and only one (b94)', () => {
+  const r = turn(['Serra Angel', 'Inventive Wingsmith', 'Plains x10'], ['Plains x8'], (H, g) => { lands(H, 1, 'Plains'); H.put('me:Inventive Wingsmith'); });
+  const w = r.g.bf.find(o => nm(o) === 'Inventive Wingsmith');
+  check('Wingsmith: no spell from hand: a flying counter, and it flies', w && (w.counters || {}).flying === 1 && r.g.hasKw(w, 'flying'), [w && w.counters, r.log.filter(s => /Wingsmith|skip/.test(s))]);
+  const r2 = turn(['Serra Angel', 'Inventive Wingsmith', 'Plains x10'], ['Plains x8'], (H, g) => { lands(H, 1, 'Plains'); const o = H.put('me:Inventive Wingsmith'); g.bf.find(x => nm(x) === 'Inventive Wingsmith').counters = { flying: 1 }; });
+  const w2 = r2.g.bf.find(o => nm(o) === 'Inventive Wingsmith');
+  check('Wingsmith: already has one: no second', w2 && (w2.counters || {}).flying === 1, w2 && w2.counters);
+  const r3 = turn(['Serra Angel', 'Inventive Wingsmith', 'Sol Ring', 'Plains x10'], ['Plains x8'], (H, g) => { lands(H, 1, 'Plains'); H.put('me:Inventive Wingsmith'); H.put('me:Sol Ring', 'hand'); });
+  const w3 = r3.g.bf.find(o => nm(o) === 'Inventive Wingsmith');
+  check('Wingsmith: a spell cast from hand: no counter', did(r3.log, /cast Sol Ring for/) && w3 && !(w3.counters || {}).flying, [w3 && w3.counters, r3.log.filter(s => /cast|Wingsmith/.test(s))]);
+});
+row('The Wedding of River Song: an opponent with no nonland card to exile adds nothing (b94)', () => {
+  const run = (opCard) => { const H = mk({ me: ['Serra Angel', 'The Wedding of River Song', 'Craw Wurm', 'Island x10'], op: ['Hill Giant', 'Shivan Dragon', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me'), O = H.G('op');
+    lands(H, 6, 'Island'); H.put('me:The Wedding of River Song', 'hand'); H.put('me:Craw Wurm', 'hand'); O.you.hand.slice().forEach(o => O.move(o, 'library')); if (opCard) H.put('op:' + opCard, 'hand');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    H.cast('me:The Wedding of River Song'); H.settle(); return { H, g, O }; };
+  const a = run(null), wa = a.g.you.exile.find(o => nm(o) === 'Craw Wurm');
+  check('Wedding: no gap when the opponent exiles nothing', a.H.skips().length === 0, a.H.skips());
+  check('Wedding: Craw Wurm has 6 time counters (time travel may take one)', wa && [5, 6].includes((wa.counters || {}).time), wa && wa.counters);
+  const b = run('Shivan Dragon'), sd = b.O.you.exile.find(o => nm(o) === 'Shivan Dragon');
+  check('Wedding: the opponent\'s Shivan Dragon gets 6 of its own', sd && (sd.counters || {}).time === 6 && b.H.skips().length === 0, [sd && sd.counters, b.H.skips()]);
+});
+row('Goramou the Coral-Taken: a discarded land comes back tapped at the next end step (b94)', () => {
+  const r = turn(['Serra Angel', 'Goramou the Coral-Taken', 'Island x10'], ['Plains x8'], (H, g) => { lands(H, 1, 'Island'); H.put('me:Goramou the Coral-Taken'); H.put('me:Island', 'hand'); g.discard(g.you.hand.find(o => nm(o) === 'Island')); H.settle(); });
+  check('Goramou: no gap', r.H.skips().length === 0, r.H.skips());
+  check('Goramou: the Island is on the battlefield tapped, not in the graveyard or exile', r.g.bf.some(o => nm(o) === 'Island' && o.tapped) && !r.g.you.graveyard.some(o => nm(o) === 'Island') && !r.g.you.exile.some(o => nm(o) === 'Island'), [r.g.bf.map(o => nm(o) + (o.tapped ? '(T)' : '')), r.g.you.graveyard.map(nm)]);
+});
+row('A tapped Treasure makes no mana until it untaps (b95 Smaug, Wicked Worm)', () => {
+  const H = mk({ me: ['Serra Angel', 'Plains x10'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  require('../engine2/sim/effects').run(g, [{ op: 'create_token', n: { kind: 'fixed', value: 3 }, token: { name: 'Treasure', types: 'Artifact — Treasure' }, text: 'Create three tapped Treasure tokens.' }], { src: g.you.hand[0] }); H.settle();
+  check('Treasure: three made tapped', g.bf.filter(o => nm(o) === 'Treasure' && o.tapped).length === 3, g.bf.map(o => nm(o) + (o.tapped ? '(T)' : '')));
+  check('Treasure: tapped ones add nothing', g.available() === 0, g.available());
+  g.bf.find(o => nm(o) === 'Treasure').tapped = false; g.dirty();
+  check('Treasure: an untapped one adds one', g.available() === 1, g.available());
+});
+row('Appa, Loyal Sky Bison: airbend takes only a nonland permanent, never a land (b95)', () => {
+  const r = turn(['Serra Angel', 'Appa, Loyal Sky Bison', 'Plains x10'], ['Plains x8'], (H, g) => { lands(H, 5, 'Plains'); H.put('me:Appa, Loyal Sky Bison', 'hand'); });
+  check('Appa: entered', r.g.bf.some(o => nm(o) === 'Appa, Loyal Sky Bison'), r.log);
+  check('Appa: no land exiled', !r.g.you.exile.some(o => o.def.isLand) && !did(r.log, /exile Plains/), r.log.filter(s => /target|exile/.test(s)));
+});
+row('Sahir, Visitor in Darkness: 1 damage from its upkeep and an own 1-life loss each add a counter once; paid life does not (mix30)', () => {
+  const r = turn(['Serra Angel', 'Sahir, Visitor in Darkness', 'Swamp x10'], ['Plains x8'], (H, g) => { lands(H, 1, 'Swamp'); H.put('me:Sahir, Visitor in Darkness'); });
+  const s = r.g.bf.find(o => nm(o) === 'Sahir, Visitor in Darkness');
+  check('Sahir: no gap', r.H.skips().length === 0, r.H.skips());
+  check('Sahir: the upkeep damage gives one counter, not two', s && (s.counters || {})['+1/+1'] === 1, [s && s.counters, r.log.filter(x => /Sahir/.test(x))]);
+  require('../engine2/sim/effects').run(r.g, [{ op: 'lose_life', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'You lose 1 life.' }], { src: s }); r.H.settle();
+  check('Sahir: an own 1-life loss gives one more', (s.counters || {})['+1/+1'] === 2, s.counters);
+  r.g.loseLife(1, { pay: true }); r.H.settle();
+  check('Sahir: paid life gives none', (s.counters || {})['+1/+1'] === 2, s.counters);
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

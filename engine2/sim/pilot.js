@@ -1566,6 +1566,17 @@ function makePilot(options) {
     if (!d.isCreature || !(d.baseToughness > 0) || /\benters? with\b[^.]*\bcounters?\b/i.test(String(d.text || ''))) return false;
     try { const sh = g.newObj(d, 'gone'); sh.zone = 'battlefield'; const c = g.chars(sh); return !!c && c.toughness <= 0; } catch (_) { return false; }
   };
+  // house27 (Tip the Scales, "Sacrifice a creature. When you do, all creatures get -X/-X …", cast with no creature of ours): a spell that
+  // opens with a sacrifice of ours and whose other steps all hang on it ("when you do", "the sacrificed creature") does nothing
+  // with nothing to sacrifice
+  const ownSacNone = (g, d) => {
+    const es = spellEffects(d), e0 = es[0];
+    if (d.isPermanent || !e0 || e0.op !== 'sacrifice_forced' || !e0.target || e0.target.who !== 'you' || e0.target.up_to) return false;
+    const hangs = e => /^when you do\b/i.test(String(e.text || '')) || /\bsacrificed\b/i.test(String((e.n && e.n.formula) || '')) || /\bsacrificed\b|\bthis way\b/i.test(String((e.condition && e.condition.text) || ''));
+    if (!es.slice(1).every(hangs)) return false;
+    const f = Object.assign({}, e0.target.object || {}, { controller: null });
+    return !g.bf.some(o => !o.phasedOut && F.matches(g, f, o, null));
+  };
   function castOptions(g) {
     const out = [];
     const reserve = ninjaReserve(g), avail = reserve ? g.available() : 0;
@@ -1576,6 +1587,7 @@ function makePilot(options) {
       if (pr < 85 && !obj.isCommander && overextending(g, obj.def)) return;   // the dossier: kept to rebuild after their sweeper
       if (auraWaits(g, obj.def)) return;                                         // open removal mana: the Aura waits
       if (g.table && deadOnArrival(g, obj)) return;
+      if (ownSacNone(g, obj.def)) return;
       // house C39 (Yuriko's deck paying 4, 5 and 7 for its Ninjas in the first main phase with an attacker ready): a card with
       // ninjutsu waits for combat while a creature of ours can attack (the second main phase casts it if no swap happened)
       if (mode === 'hand' && obj.def.ninjutsu && g.table && g.phase === 'main1' && g.bf.some(o => g.isCreature(o) && canAttack(g, o))) return;
@@ -2555,15 +2567,18 @@ function makePilot(options) {
       const actN = g._actN && g._actN.key === g.turnKey ? g._actN.m : null, actK = x => x.obj.def.name + '|' + String((x.rec.a && x.rec.a.text) || '');
       // (a cost of the card's own counters runs out by itself: Walking Ballista's sixty pings are no loop; energy is refundable, not exempt)
       const ownCtr = x => { try { const r = require('./read/activated').read(x.rec.a, x.obj.def); return !!(r && r.counter && !r.counter.energy); } catch (_) { return false; } };
-      const acts = abilityOptions(g).filter(x => !duds.some(d => d.obj === x.obj && d.rec === x.rec) && !(actN && (actN.get(actK(x)) || 0) >= 20 && !ownCtr(x)));
+      // (a granted ability's record is made again each time it is listed, Marvin's copy of Emiel's: the same text on the same card is the same ability)
+      const sameAb = (d, x) => d.obj === x.obj && (d.rec === x.rec || (!!(d.rec.a && d.rec.a.text) && String(d.rec.a.text) === String((x.rec.a && x.rec.a.text) || '')));
+      const acts = abilityOptions(g).filter(x => !duds.some(d => sameAb(d, x)) && !(actN && (actN.get(actK(x)) || 0) >= 20 && !ownCtr(x)));
       if (acts.length) {
         acts.sort((a, b) => b.v - a.v);
         const a0 = acts[0];
         if (a0.rec.a.effects && a0.rec.a.effects.length && a0.rec.a.effects.every(e => e.op === 'untap')) untapUses(g, a0.obj, a0.rec, true);
-        const sig0 = boardSigPaid(g, a0.obj), pool0 = (g.you.pool || []).length;
+        const sig0 = boardSigPaid(g, a0.obj), pool0 = (g.you.pool || []).length, loose0 = boardSigLoose(g);
         g.activate(a0.obj, a0.rec, a0.info);
         { if (!g._actN || g._actN.key !== g.turnKey) g._actN = { key: g.turnKey, m: new Map() }; const k = actK(a0); g._actN.m.set(k, (g._actN.m.get(k) || 0) + 1); }
-        if (!g.over && boardSigPaid(g, a0.obj) === sig0 && (g.you.pool || []).length <= pool0) { if (!g._dudActs || g._dudActs.key !== g.turnKey) g._dudActs = { key: g.turnKey, list: [] }; g._dudActs.list.push({ obj: a0.obj, rec: a0.rec }); }
+        const loose1 = g.over ? null : boardSigLoose(g);
+        if (!g.over && ((boardSigPaid(g, a0.obj) === sig0 && (g.you.pool || []).length <= pool0) || (loose1.s === loose0.s && loose1.mana <= loose0.mana && (g.you.pool || []).length <= pool0))) { if (!g._dudActs || g._dudActs.key !== g.turnKey) g._dudActs = { key: g.turnKey, list: [] }; g._dudActs.list.push({ obj: a0.obj, rec: a0.rec }); }
         continue;
       }
       { const un = g.unlockOptions()[0]; if (un) { g.unlock(un); continue; } }
@@ -5373,6 +5388,29 @@ function makePilot(options) {
 /** tw a16 (Incubation Druid's "Adapt 3" six times a turn with counters on it): the activation's own payment is no change: the mana
  *  creatures and other mana sources it tapped, and the pool it spent (a pool that grew is one: boardSig's caller compares it). */
 function boardSigPaid(g, src) { return boardSig(g, src, true); }
+/**
+ * house25 (Marvin, Murderous Mimic with Emiel's "{3}: exile another target creature you control, then return it", Emiel's own
+ * enters trigger putting back the counter the blink took: 14 blinks of one Delighted Halfling in a turn, Treasures spent on each):
+ * the board by name, not object, with the mana tokens spent on it left out. { s, mana }: an activation after which s is the same
+ * and the mana tokens are no more changed nothing.
+ */
+function boardSigLoose(g) {
+  const seats = g.table ? g.table.games : [g], out = []; let mana = 0;
+  for (const h of seats) {
+    const y = h.you;
+    if (h.eliminated) { out.push('x'); continue; }
+    out.push([y.life, y.poison || 0, y.hand.length, y.library.length, y.graveyard.length, (h.emblems || []).length, JSON.stringify(y.pcounters || {}), y.extraTurns || 0, h.extraCombats || 0].join(','));
+    const objs = [];
+    for (const o of h.bf) {
+      if (o.isToken && manaSourceOf(o) && !h.isCreature(o)) { mana++; continue; }
+      const c = o.def.isLand && !h.isCreature(o) ? null : h.chars(o);
+      objs.push(o.def.name + ':' + (c ? c.power + '/' + c.toughness + '/' + [...c.keywords].sort().join('.') : '') + ':' + JSON.stringify(o.counters || {}) + ':' + (o.attachedTo ? o.attachedTo.def.name : '') + ':' + (o.faceDown ? 'f' : '') + (o.transformed ? 'T' : '') + (o.goad ? 'g' : ''));
+    }
+    out.push(objs.sort().join(';'));
+  }
+  if (g.table) out.push('s' + g.table.stack.length);
+  return { s: out.join('|'), mana };
+}
 const manaSourceOf = o => !!o && !!o.def && ((o.def.manaAbilities || []).length > 0 || !!o.def.tokenMana || (o.def.intrinsicMana || []).length > 0);
 function boardSig(g, src, paid) {
   const seats = g.table ? g.table.games : [g], out = [];
