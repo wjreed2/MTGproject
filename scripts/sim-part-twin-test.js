@@ -1190,5 +1190,13 @@ row('AI: Pact of Negation', () => {
   }
 });
 
+console.log('"Untap all nonland permanents you control" cast for less mana than it gives back (r3 game 33: Dramatic Reversal for 2 to untap one Mox Diamond)');
+row('AI: Dramatic Reversal for one mana rock', () => {
+  for (const n of [1, 3]) {
+    const r = turn(['Dramatic Reversal', 'Mind Stone x3', 'Island x20'], null, (H, g) => { puts(H, 'me', 'Island', 2); for (let i = 0; i < n; i++) H.put('me:Mind Stone'); H.put('me:Dramatic Reversal', 'hand'); g.you.landPlays = 0; });
+    check(n === 1 ? 'one Mind Stone: not cast (2 mana for 1)' : 'three Mind Stones: cast (2 mana for 3)', did(r.log, /cast Dramatic Reversal/) === (n === 3), r.log.filter(s => /cast|untap/.test(s)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -1072,7 +1072,16 @@ function makePilot(options) {
     if (e.op === 'untap') { if (!f || !f.all) return false;
       const tapUse = o => (o.def.manaAbilities || []).length || (o.def.activated || []).some(r => r && r.a && r.a.cost && r.a.cost.tap);
       let any = true; try { const nonland = /\bnonland\b/i.test(String(f.text || '')); any = all.some(h => h.bf.some(o => o.zone === 'battlefield' && ((o.tapped && tapUse(o)) || (o.def.manaAbilities || []).length || g.isLandObj(o)) && !(nonland && g.isLandObj(o)) && quietMatch(g, Object.assign({}, f, { all: null }), o, ctx && ctx.src))); } catch (_) { any = true; }
-      return !any; }
+      if (!any) return true;
+      // tw r3 game 33 (Dramatic Reversal cast for 2 to untap one Mox Diamond): a spell cast from hand that untaps only mana sources gives
+      // back no more than it cost unless more of them than its mana value can be tapped and untapped (a tapped non-mana {T} ability is worth it anyway)
+      const sp = ctx && ctx.src; if (sp && sp.def && sp.zone !== 'battlefield' && !sp.def.isPermanent && (sp.def.mv || 0) > 0) {
+        try { const nonland = /\bnonland\b/i.test(String(f.text || '')), mine = all.filter(h => h === g);
+          const hit = mine.flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && !(nonland && g.isLandObj(o)) && (tapUse(o) || g.isLandObj(o)) && quietMatch(g, Object.assign({}, f, { all: null }), o, sp)));
+          const other = hit.some(o => o.tapped && (o.def.activated || []).some(r => r && r.a && r.a.cost && r.a.cost.tap));
+          const mana = hit.filter(o => (o.def.manaAbilities || []).length || g.isLandObj(o)).length;   // (each tapped to pay for it, then untapped)
+          if (!other && mana <= sp.def.mv) return true; } catch (_) { /* leave it */ } }
+      return false; }
     if (e.op === 'branch') { const rb = e.condition && e.condition.text ? require('./read/branch').readText(String(e.condition.text)) : null; if (rb && rb.k === 'paid' && ctx && ctx.src && ctx.src.castMode !== rb.what) return true;
       // b29 (Gift of Estates, "If an opponent controls more lands than you, search …" with no opponent ahead): a branch on the board as
       // it stands that does not hold now, and nothing after it (not one on how the spell is cast or paid, or on what it does first)
