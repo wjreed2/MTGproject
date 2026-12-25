@@ -123,7 +123,7 @@ function renownTriggers(def) {
 
 function parse(def) {
   if (!def || !def.keywords || typeof def.keywords.keys !== 'function') return def;
-  const lines = linesOf(def), rd = def.rdKw || {};
+  const lines = linesOf(def), rd = Object.assign({}, def.rdKw);   // (tw a15: a derived def (layers.js, a type change) shares the printed def's rdKw: its granted keywords' "(no printed line)" were written into the printed card's and reported at the next seat's audit)
   for (const k of def.keywords.keys()) { const n = String(k).toLowerCase(); if ((DONE.includes(n) || /cycling$/.test(n)) && (!(n in rd) || n === 'double' || n === 'triple' || n === 'heal' || n === 'discover' || n === 'earthbend' || n === 'prepared')) rd[n] = readOne(def, n, lines); }   // P55c: 'double' is read again once the effect readers have run (cards.js)
   def.rdKw = rd;
   return def;

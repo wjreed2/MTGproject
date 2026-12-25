@@ -83,6 +83,9 @@ function interpretText(text) {
       (g, o, src) => o.zone === 'graveyard' && (o.owner || o.home || g) !== ((src && src.home) || g));
   // t326 (Psychic Theft): "an instant or sorcery card you choose from it" (the revealed hand: the exile's form 'hand' takes the zone; the chooser is rd.chooser)
   eat(/\s+you choose from it$/g, () => true);
+  // tw a15 (Tetzin, Gnome Champion: "Whenever Tetzin or another double-faced artifact you control enters"): a transforming or modal
+  // double-faced card (712.1), as isWord's "double-faced"
+  eat(/\bdouble-faced\b/g, (g, o) => isWord(g, o, 'double-faced'));
   eat(/,? controlled by defending player$/g, (g, o, src, ref) => { const d = defendingGame(g, src, ref); return !!d && d !== 'many' && (o.home || g) === d; });
   // trip3 (Slitherwisp): "another spell that has flash": read as "with flash" (a single keyword the card has)
   rest = rest.replace(/\bthat has (flash|flying|haste|trample|vigilance|lifelink|deathtouch|menace|reach|first strike|double strike|cycling|convoke)$/, 'with $1');

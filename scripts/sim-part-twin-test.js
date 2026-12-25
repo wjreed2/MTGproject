@@ -550,5 +550,29 @@ row('Pitiless Plunderer + Titania\'s Song loop', () => {
   check('again the same turn: a draw', H.t.over && H.t.winner === null && /104\.4b/.test(H.t.reason || ''), [H.t.over, H.t.reason]);
 });
 
+console.log('"another double-faced artifact you control enters" (a15: Tetzin, Gnome Champion\'s filter was a gap); a type-changed copy no longer marks the printed card\'s keywords unread');
+row('Tetzin, Gnome Champion', () => {
+  for (const dfc of [true, false]) {
+    const T = 'Tetzin, Gnome Champion // The Golden-Gear Colossus', A = dfc ? 'Thaumatic Compass // Spires of Orazca' : 'Sol Ring';
+    const H = table([T, A, 'Island x30']); const g = H.G('me');
+    puts(H, 'me', 'Island', 4); H.put('me:' + T); H.settle(); const gy0 = H.z('me', 'graveyard').length + H.z('me', 'hand').length;
+    H.put('me:' + A, 'hand'); H.cast('me:' + A); H.settle();
+    const moved = H.z('me', 'graveyard').length + H.z('me', 'hand').length - gy0;
+    check(`${A}: ${dfc ? 'mills three' : 'no trigger'}`, moved === (dfc ? 3 : 0), [moved, H.log(/./, 12)]);   // (counted before the spell was put in hand: three milled or none)
+    check(`${A}: no gap`, H.skips().length === 0, H.skips());
+    // the back face's "transform up to one other target double-faced artifact you control" (a15 game 17: the filter was the gap)
+    const src = g.bf.find(o => /^Tetzin/.test(o.def.name)), o = g.bf.find(x => x.def.name === A);
+    check(`${A}: ${dfc ? 'is' : 'is not'} a "double-faced artifact"`, F.matches(g, { types: ['artifact'], controller: 'you', text: 'double-faced artifact' }, o, src) === dfc && H.skips().length === 0, H.skips());
+  }
+});
+
+row('a derived def does not write into the printed card\'s keyword readings (a15 game 92: Artisan of Kozilek, "keyword: haste (wording not read: (no printed line))")', () => {
+  const H = table(['Hill Giant', 'Mountain x20']); H.put('me:Hill Giant'); const base = H.G('me').bf.find(o => o.def.name === 'Hill Giant').def;
+  const K = require('../engine2/sim/read/keyword'); K.unreadOf(base);
+  const derived = Object.assign({}, base, { keywords: new Map([...base.keywords, ['haste', true], ['dethrone', true]]) });   // as layers.js derive: the same rdKw object
+  K.kw(derived, 'haste'); K.kw(derived, 'dethrone');
+  check('the printed card has no unread keyword', K.unreadOf(base).length === 0, K.unreadOf(base));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
