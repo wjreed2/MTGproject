@@ -72,6 +72,15 @@ function stackTaken(g) {
     for (const [e, xs] of it.ctx.picked) if (e && REMOVAL_OPS.has(e.op)) for (const x of [].concat(xs || [])) if (x && !x.kind && x.zone === 'battlefield') out.add(x); }
   return out;
 }
+/** tw a37 game 37 (four Uchuulon end-step triggers, "exile up to one target card from a graveyard", all at the same Bane of Progress
+ *  with over a hundred cards in the graveyards: three fizzled): the graveyard cards our own spells and abilities on the stack already target. */
+function stackGyTaken(g) {
+  const out = new Set();
+  if (!g.table || !Array.isArray(g.table.stack)) return out;
+  for (const it of g.table.stack) { if (!it || it.g !== g || !it.ctx || !it.ctx.picked) continue;
+    for (const [, xs] of it.ctx.picked) for (const x of [].concat(xs || [])) if (x && !x.kind && x.zone === 'graveyard') out.add(x); }
+  return out;
+}
 /** house C53 (Clash of the Eikons: a 2/2 sent to fight a 2/4, which lived): "target creature you control fights target creature
  *  <not yours>" kills nothing when our strongest creature (the one effects.js's fight sends) cannot kill any creature the fight
  *  may aim at. false then; true when it kills one, or when the fight is another shape (not judged here). */
@@ -558,7 +567,15 @@ function makePilot(options) {
     if (d._trick !== undefined) return d._trick;
     let out = null;
     if (isInstant(d) && !d.isPermanent) {
-      const es = spellEffects(d);
+      let es = spellEffects(d), to1 = false;
+      /* "If target creature has toughness 5 or greater, it gets +4/-4 until end of turn. Otherwise, it gets +4/-X until end of turn,
+         where X is its toughness minus 1." (Blood Lust): a condition arm and its "Otherwise" arm, each a pump of the same target. Read
+         as one trick: the smaller power, and its toughness taken as 1 (each arm leaves it at 1 or more, never more than it had) */
+      const arms = es.length === 2 && es.every(e => e.op === 'branch' && e.condition && (e.sub || []).length === 1 && e.sub[0].op === 'pump') && !require("./read/branch").isOtherwise(es[0].condition) && require("./read/branch").isOtherwise(es[1].condition) ? es.map(e => e.sub[0]) : null;
+      if (arms) {
+        const pw = arms.map(e => e.pump && !e.n ? { p: +e.pump.p, t: +e.pump.t } : (m => m ? { p: +m[1], t: null } : null)(/\bgets \+(\d+)\/-X until end of turn, where X is its toughness minus 1\b/i.exec(String(e.text || ''))));
+        if (pw.every(Boolean) && pw.some(x => x.t === null || x.t < 0)) { to1 = true; es = [Object.assign({}, arms[0], { pump: { p: Math.min(...pw.map(x => x.p)), t: -1 } })]; }
+      }
       if (!es.some(e => effects.isPhantom(e) || e.op === 'damage' || e.op === 'counter_spell' || (ex('shrink') && shrinkOf(e) > 0))) {
         let p = 0, t = 0, single = false; const kws = [];
         for (const e of es) {
@@ -568,7 +585,7 @@ function makePilot(options) {
           else if (e.op === 'put_counter' && (e.counter_kind || '+1/+1') === '+1/+1') { p += 1; t += 1; single = true; }
           else if (e.op === 'grant_keyword' && COMBAT_KW.has(String(e.keyword || '').toLowerCase())) { kws.push(String(e.keyword).toLowerCase()); single = true; }
         }
-        if (single && (p || t || kws.length)) out = { p, t, kws };
+        if (single && (p || t || kws.length)) out = to1 ? { p, t, kws, to1 } : { p, t, kws };
       }
     }
     return (d._trick = out);
@@ -1137,7 +1154,8 @@ function makePilot(options) {
           const other = hit.some(o => o.tapped && (o.def.activated || []).some(r => r && r.a && r.a.cost && r.a.cost.tap));
           // each tapped to pay for it, then untapped: what they make again (Sol Ring two) at least its mana value (house23 Vitalize beside one Elf, break-even)
           const makes = o => Math.max(g.isLandObj(o) ? 1 : 0, ...(o.def.manaAbilities || []).map(r => { const e = r.a && r.a.effects && r.a.effects[0], n = e && e.n && e.n.kind === 'fixed' ? e.n.value : 0;
-            const m = String((r.a && r.a.text) || '').replace(/^[^:]*:/, '').match(/\{[WUBRGC]\}/g);
+            // (tw a37 game 9: Talisman of Progress's "Add {W} or {U}" is one mana, not two: the unbroken run of symbols after "Add")
+            const run = /\badd ((?:\{[WUBRGC]\})+)/i.exec(String((r.a && r.a.text) || '').replace(/^[^:]*:/, '')), m = run ? run[1].match(/\{[WUBRGC]\}/g) : null;
             // (tw r8 game 316: Izzet Signet's "{1}, {T}: Add {U}{R}" makes one more than it takes)
             const inp = String((r.a && r.a.cost && r.a.cost.mana) || '').match(/\{(\d+|[WUBRGC])\}/g) || [];
             return Math.max(n || 0, m ? m.length : 1) - inp.reduce((t, x) => t + (/\d/.test(x) ? +x.slice(1, -1) : 1), 0); }));
@@ -1175,8 +1193,18 @@ function makePilot(options) {
     g._atkLockHold = { key: g.turnKey, hold };
     return hold;
   }
+  // tw a40 game 4 (Glimpse of Nature, "Whenever you cast a creature spell this turn, draw a card", cast after the turn's only creature
+  // with no mana left for another): such a spell goes first, while a spell it pays off still fits in the mana left after it; else it waits
+  function thisTurnCastPayoff(g, obj) {
+    const m = /^whenever you cast an? ([a-z]+) spell this turn, /i.exec(String(obj.def.text || '').trim());
+    if (!m || obj.def.isPermanent) return null;
+    const k = m[1].toLowerCase(), fits = d => !d.isLand && (k === 'creature' ? d.isCreature : k === 'noncreature' ? !d.isCreature : k === 'artifact' ? d.types.has('artifact') : true);
+    const left = g.available() - (obj.def.mv || 0);
+    return g.you.hand.some(o => o !== obj && fits(o.def) && (o.def.mv || 0) <= left) ? 96 : -1;
+  }
   function priority(g, obj) {
     if (!obj.def.isLand && attackLockHold(g)) return -1;
+    { const tp = g.table ? thisTurnCastPayoff(g, obj) : null; if (tp != null) return tp; }
     if (comboPlan(g)) {
       const st = comboState(g);
       // Hold it until the pieces are in the graveyard — unless it is itself how they get there (a loot trigger: Thranduil's
@@ -3177,8 +3205,8 @@ function makePilot(options) {
     /** "Exile target … card from a graveyard": an opponent's card worth the most to them first, then the cheapest of your own. */
     chooseGraveyardTargets(g, cands, n) {
       const worth = o => (o.def.alternative.some(a => a.name === 'flashback') || o.def.gyAbilities.length ? 50 : 0) + (o.def.isCreature ? 5 : 0) + o.def.mv;
-      const mine = o => g.you.graveyard.includes(o);
-      return cands.slice().sort((a, b) => (mine(a) ? 1 : 0) - (mine(b) ? 1 : 0) || (mine(a) ? worth(a) - worth(b) : worth(b) - worth(a))).slice(0, n);
+      const mine = o => g.you.graveyard.includes(o), taken = stackGyTaken(g), tk = o => (taken.has(o) ? 1 : 0);
+      return cands.slice().sort((a, b) => tk(a) - tk(b) || (mine(a) ? 1 : 0) - (mine(b) ? 1 : 0) || (mine(a) ? worth(a) - worth(b) : worth(b) - worth(a))).slice(0, n);
     },
     /** Exile N cards from this player's own hand because an effect makes them: the ones it values least. */
     chooseExileFromHand(g, cands, n, src) {
@@ -3552,6 +3580,15 @@ function makePilot(options) {
       // Spree: the modes were chosen, and paid for, as the spell was cast.
       if ((rd.cost === 'spree' || rd.cost === 'tiered') && ctx && ctx.src && ctx.src.spreePicks) return ctx.src.spreePicks;
       let legal = M.legal || (M.options || []).map((_, i) => i);
+      // tw a39 game 7 (Boros Charm's "4 damage to target player or planeswalker" chosen at the one opponent left, under Glacial Chasm's
+      // "Prevent all damage that would be dealt to you"): a mode that only damages a player, with every opponent shielded from damage
+      // and no planeswalker of theirs to hit, is left when there is another
+      if (g.table && legal.length > 1) {
+        const shielded = p => !!p.game.you.protected || p.game.bf.some(o => /prevent all damage that would be dealt to you\./i.test(o.def.text || ''));
+        const opps = g.livingOpps(), walkers = opps.some(p => p.game.bf.some(o => o.def.isPlaneswalker));
+        const faceOnly = i => { const os = [].concat((M.options || [])[i]).filter(Boolean); return os.length > 0 && os.every(x => x.op === 'damage' && /\btarget (?:player|opponent)(?: or planeswalker)?\b/i.test(String(x.text || '')) && !/\b(?:creature|any target)\b/i.test(String(x.text || ''))); };
+        if (opps.length && opps.every(shielded) && !walkers) { const kept = legal.filter(i => !faceOnly(i)); if (kept.length) legal = kept; }
+      }
       // tw a29 game 30 (Plunge into Darkness): a mode that opens with a payment of life the AI would make 0 of is left when there is
       // another (choose one) (only that: a quantity the probe cannot see yet reads 0, Cemetery Desecrator's -X/-X)
       if ((M.choose || 1) === 1 && legal.length > 1 && g.table) { let lv = legal; try { lv = legal.filter(i => { const os = [].concat((M.options || [])[i]); return !(payAnyLife(os[0]) && deadNow(g, os, ctx)); }); } catch (_) { lv = legal; } if (lv.length && lv.length < legal.length) legal = lv; }
@@ -4379,7 +4416,18 @@ function makePilot(options) {
       let left = per;
       for (const p of theirs) { if (out.length >= spec.n) break; const k = spec.divided ? need(p.obj) : per; if ((spec.divided ? left - k >= 0 : need(p.obj) <= per) && out.length < spec.n) { out.push(p); if (spec.divided) left -= k; } }
       const opp = g.targetOpp && g.targetOpp(), players = cs.filter(p => p.opp);
-      const first = players.find(p => opp && p.opp === opp) || players[0];
+      let first = players.find(p => opp && p.opp === opp) || players[0];
+      /* a45 game 11 (Grapeshot's 25 storm copies all at one opponent on 8 life, 17 fizzled): the damage our copies of this spell on
+         the stack already aim at a player counts; one they will already kill is passed over for the opponent closest to dying */
+      if (first && first.opp && g.table && ctx && ctx.src && ctx.src.def && !spec.divided) {
+        const d0 = ctx.src.def, base = d0 && (ctx.src.copyOf ? ctx.src.copyOf.def : null);
+        const amt = per || ((spellEffects(d0).find(e => e.op === 'damage' && e.n && e.n.kind === 'fixed') || {}).n || {}).value || 0;
+        const gameOf = p => (p.opp && (p.opp.game || p.opp)) || null;
+        const aimed = p => amt * g.table.stack.filter(it => it.g === g && it.obj && it.obj !== ctx.src && (it.obj.def === d0 || (base && it.obj.def === base) || (it.obj.copyOf && it.obj.copyOf.def === d0)) && it.ctx && it.ctx.anyPick)
+          .reduce((n, it) => n + [...it.ctx.anyPick.values()].filter(q => q && q.opp && gameOf(q) === gameOf(p)).length, 0);
+        const left = p => { const h = gameOf(p); return h && h.you ? h.you.life - aimed(p) : 1; };
+        if (amt > 0 && (gameOf(first).you || {}).life > 0 && aimed(first) > 0 && left(first) <= 0) { const alt = players.filter(p => p !== first && left(p) > 0).sort((a, b) => left(a) - left(b))[0]; if (alt) first = alt; }
+      }
       if (first && out.length < spec.n && (!spec.divided || left > 0 || out.length < (spec.min || 0))) out.push(first);
       for (const p of players) if (out.length < (spec.min || 0) && !out.includes(p)) out.push(p);
       for (const p of cs) if (out.length < (spec.min || 0) && !out.includes(p) && !p.self) out.push(p);
@@ -5432,7 +5480,7 @@ function makePilot(options) {
       for (const o of g.you.hand) { const tk = trickOf(o.def); if (!tk) continue; const info = handCast(g, o); if (info) cards.push({ o, tk, info }); }
       if (!cards.length) return null;
       const withMod = (obj, tk, fn) => {
-        const add = [{ p: tk.p, t: tk.t, until: 'eot' }].concat(tk.kws.map(kw => ({ kw, until: 'eot' })));
+        const add = [{ p: tk.p, t: tk.to1 ? 1 - g.chars(obj).toughness : tk.t, until: 'eot' }].concat(tk.kws.map(kw => ({ kw, until: 'eot' })));
         const before = obj.mods;
         obj.mods = (before || []).concat(add); g.dirty();
         const r = fn();

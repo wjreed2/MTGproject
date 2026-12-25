@@ -1683,7 +1683,9 @@ function selfLethal(g, e, ctx) {
   let n = 0; for (const x of [e].concat(ctx.tpChainEffs || [])) if (x && (x.op === 'lose_life' || x.op === 'drain') && x.n && playerWho(x) === playerWho(e)) { let v = 0; try { v = F.quantity(g, x.n, live, 0) || 0; } catch (_) { v = 0; } n += v; }
   return n > 0 && n >= g.you.life;
 }
-function aiSelf(e, ctx) { const ops = [e.op].concat(ctx.tpChain || []), sc = selfCounters(e, ctx); return (PLAYER_SELF_OPS.has(e.op) || sc || selfBoost(e)) && !ops.some((o, i) => PLAYER_HARM_OPS.has(o) && !(i === 0 && sc)); }
+// a45 game 11 (Ignite Memories: "Target player reveals a card at random from their hand. Ignite Memories deals damage to that player
+// equal to that card's mana value."): a look or reveal whose player is then dealt damage is aimed at an opponent
+function aiSelf(e, ctx) { const ops = [e.op].concat(ctx.tpChain || []), sc = selfCounters(e, ctx); return (PLAYER_SELF_OPS.has(e.op) || sc || selfBoost(e)) && !ops.some((o, i) => (PLAYER_HARM_OPS.has(o) || (i > 0 && o === 'damage' && (e.op === 'reveal' || e.op === 'look_at'))) && !(i === 0 && sc)); }
 /** "That player" / "target player" in an effect, as runList sets it for each effect: the cursed player, else the event's. */
 function thatOppOf(g, ctx) { const ep = ctx.src && ctx.src.enchantsPlayer; return ep && ep !== g && g.table ? (g.opps.find(p => p.game === ep) || null) : (ctx.evt && ctx.evt.opp) || dmgSrcOpp(g, ctx) || aimerOpp(g, ctx) || ctx.modeChooser || stepOpp(g, ctx) || (ctx.tpLast && ctx.tpLast.opp) || (ctx.chooseOpp && ctx.chooseOpp.opp) || null; }   // (t326 Keeper of the Dead: the opponent chosen as it was activated)   // (tpLast: "target player … that player controls", Yosei)
 // T126: "Whenever ~ becomes the target of a spell or ability an opponent controls, destroy target nonland permanent that player
@@ -13959,6 +13961,10 @@ const OPS = {
       const d = ctx.rfeAgain || 0;
       if (d >= MAX_REPEAT) return skip(g, ctx, 'repeat this process: capped at ' + MAX_REPEAT);
       const c = Object.create(ctx); c.rfeAgain = d + 1; c.picked = new Map(); c.announced = new Set(); c.last = []; c.prevDid = false; c.clash = null;   // (a new clash each time)
+      // r18 game 82 (Sin, Spira's Punishment: "exile a permanent card from your graveyard at random, then create a tapped token that's a
+      // copy of that card. If the exiled card is a land card, repeat this process."): each round's card is its own; with the graveyard
+      // empty nothing is exiled and the process ends (the round before's card was copied again until the stack overflowed)
+      c.exiled = undefined; c.revealed = undefined; c.chosen = undefined;
       g.note(`    repeat this process (${d + 1})`);
       return run(g, rd.prior, c) || true;
     }
@@ -24672,7 +24678,7 @@ function runList0(g, list, ctx) {
       // c5c34c (Industrial Advancement "you may sacrifice a creature. If you do, look at the top X cards …, where X is that creature's mana
       // value"): a branch whose condition is the bare sacrifice, none among its own effects: performed the same way
       const sacBr = !sacIf && !ctx.announcing && e.op === 'branch' && e.sub && e.sub.length && e.condition && /^you may sacrifice (?:an?|another) [a-z, ]+$/i.test(String(e.condition.text || '').trim()) && !e.sub.some(x => x && /^sacrifice/.test(x.op || '')) && /\bif you do\b/i.test(String(e.text || ctx.abilityText || ''));
-      const ka = sacIf || sacBr ? Object.assign({}, RB.read({ text: e.condition.text.trim().replace(/\. if you do,?$/i, '') + '. When you do' }) || {}, { when: false })
+      let ka = sacIf || sacBr ? Object.assign({}, RB.read({ text: e.condition.text.trim().replace(/\. if you do,?$/i, '') + '. When you do' }) || {}, { when: false })
         : !ctx.announcing && (e.op === 'branch' && e.sub && e.sub.length || lone) && e.condition ? RB.read(e.condition) : null;
       if (ka && ka.k === 'kwact' && lone) {
         const KA = require('./kwaction');
@@ -24688,6 +24694,20 @@ function runList0(g, list, ctx) {
       }
       if (ka && ka.k === 'kwact') {
         const KA = require('./kwaction');
+        /* tw a48 (Incinerator of the Guilty: "you may collect evidence X. When you do, this creature deals X damage to each creature
+           and planeswalker that player controls"): X up to the graveyard's total mana value; the AI's X kills the most of that
+           player's creatures and planeswalkers (none to kill: not collected); the person names X */
+        if (ka.act === 'evidence' && ka.n === 'x') {
+          const have = g.you.graveyard.reduce((n, c) => n + (c.def.mv || 0), 0), ev = ctx.evt || {}, ph = ev.opp ? (ev.opp.game || ev.opp) : ev.victim && ev.victim !== g ? ev.victim : null;
+          let k = 0;
+          if (g.isHuman && g.pilot.choosePayX) k = Math.max(0, Math.min(have, g.pilot.choosePayX(g, ctx.src, have, 'collect evidence X') | 0));
+          else if (ph && ph.bf) {
+            const need = ph.bf.filter(o => o.zone === 'battlefield' && (ph.isCreature(o) || o.def.types.has('planeswalker'))).map(o => ph.isCreature(o) ? Math.max(1, ph.chars(o).toughness - (o.damage || 0)) : Math.max(1, (o.counters || {}).loyalty || 1)).filter(n => n <= have);
+            k = need.length ? Math.max(...need) : 0;
+          }
+          if (!k) { g.note(`    ${g.name} does not collect evidence`); ctx.prevDid = false; continue; }
+          ka = Object.assign({}, ka, { n: k, words: 'you may collect evidence ' + k }); ctx.x = k;
+        }
         const yes = KA.can(g, ka, ctx.src) && (g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, ka.words) : true);
         const did = yes && KA.perform(g, ka, ctx.src);
         if (!did) { g.note(`    ${g.name} does not ${ka.words.replace(/^you may /, '')}`); ctx.prevDid = false; continue; }

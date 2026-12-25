@@ -1409,5 +1409,96 @@ row("Legolas's Quick Reflexes", () => {
   check('the Elves untapped with reach and hexproof and the trigger; the Giant nothing', !el.tapped && g.hasKw(el, 'reach') && g.hasKw(el, 'hexproof') && (el.gained || []).length === 1 && !g.hasKw(hg, 'reach') && !(hg.gained || []).length, H.log(/target|gains|untap/i, 8));
 });
 
+console.log('"{T}: Add {W} or {U}" makes one mana: Dramatic Reversal is not cast for 2 to untap one Talisman (a37 game 9: Talisman of Progress)');
+row('Dramatic Reversal and one Talisman', () => {
+  const { log } = turn(['Dramatic Reversal', 'Talisman of Progress', 'Island x20'], ['Plains x20'], (H, g) => { puts(H, 'me', 'Island', 2); H.put('me:Talisman of Progress').tapped = true; H.put('me:Dramatic Reversal', 'hand'); });
+  check('kept', !did(log, /cast Dramatic Reversal/), log.filter(x => /cast|untap/.test(x)));
+});
+
+console.log('A token copy of a permanent with {X} in its cost was not cast: "Then draw half X cards, rounded down" draws none and is no gap (a38 game 20: Venser, Fervent Forger\'s copies of Wan Shi Tong, Librarian)');
+row('Venser copies Wan Shi Tong', () => {
+  const H = table(['Venser, Fervent Forger', 'Island x30'], ['Wan Shi Tong, Librarian', 'Island x30']); const g = H.G('me'), o = H.G('op');
+  H.t.active = o; o.phase = 'main1'; H.put('op:Wan Shi Tong, Librarian', 'hand'); const h0 = o.you.hand.length; H.cast('op:Wan Shi Tong, Librarian', { x: 2 }); H.settle();
+  check('cast for X=2: one card', o.you.hand.length - h0 === 0, [o.you.hand.length - h0]);
+  H.t.active = g; g.phase = 'main1'; H.put('me:Venser, Fervent Forger', 'hand'); const m0 = g.you.hand.length; H.cast('me:Venser, Fervent Forger', { mode: 1 }); H.settle();
+  check('the copies draw nothing, no gap', g.you.hand.length - m0 === -1 && !H.skips().length, [g.you.hand.length - m0, H.skips()]);
+});
+
+console.log('"Copy target instant or sorcery spell you control" / "Copy target creature spell you control" with no such spell on the stack: not castable (a38 game 26: Choreographed Sparks cast on its own)');
+row('Choreographed Sparks needs a spell', () => {
+  const H = table(['Choreographed Sparks', 'Lightning Bolt', 'Mountain x20']); const g = H.G('me'); H.t.active = g; g.phase = 'main1';
+  puts(H, 'me', 'Mountain', 3); const sp = H.put('me:Choreographed Sparks', 'hand'); const b = H.put('me:Lightning Bolt', 'hand');
+  const empty = !!g.castable(sp); b.zone = 'stack'; H.t.stack.push({ kind: 'spell', g, obj: b }); const withBolt = !!g.castable(sp);
+  check('not with an empty stack, yes with my Bolt on it', !empty && withBolt, [empty, withBolt]);
+});
+
+console.log('A mode that only damages a player is not chosen when every opponent prevents all damage dealt to them (a39 game 7: Boros Charm\'s 4 damage at a Glacial Chasm player)');
+row('Boros Charm and Glacial Chasm', () => {
+  const H = table(['Boros Charm', 'Mountain x20'], ['Glacial Chasm', 'Plains x20'], ['Glacial Chasm', 'Plains x20']); const g = H.G('me'); H.t.active = g; g.phase = 'main1';
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+  puts(H, 'me', 'Mountain', 2); puts(H, 'op', 'Plains', 2); puts(H, 'op2', 'Plains', 2); H.put('op:Glacial Chasm'); H.put('op2:Glacial Chasm');
+  H.put('me:Boros Charm', 'hand'); H.cast('me:Boros Charm'); H.settle();
+  check('not the damage mode', !H.log(/choosing mode 1 of 3|is prevented/, 6).length, H.log(/mode|prevent/i, 4));
+});
+
+console.log('"Whenever you cast a creature spell this turn, draw a card" goes before the creature, and waits when none fits after it (a40 game 4: Glimpse of Nature cast last)');
+row('Glimpse of Nature first', () => {
+  const run = n => turn(['Glimpse of Nature', 'Llanowar Elves', 'Forest x20'], ['Plains x20'], (H, g) => { puts(H, 'me', 'Forest', n); H.put('me:Glimpse of Nature', 'hand'); H.put('me:Llanowar Elves', 'hand'); }).log.filter(x => /^\[1\] cast /.test(x));
+  const one = run(0), two = run(1);
+  check('one mana: Elves, Glimpse kept; two: Glimpse then Elves', one.length === 1 && /Llanowar/.test(one[0]) && two.length === 2 && /Glimpse/.test(two[0]) && /Llanowar/.test(two[1]), [one, two]);
+});
+
+console.log('Two triggers that each exile a target card from a graveyard aim at two different cards when there are two (a37 game 37: four Uchuulon triggers at one Bane of Progress, three fizzled)');
+row('Two Uchuulons, two cards', () => {
+  const { H, log } = turn(['Uchuulon x2', 'Island x20'], ['Hill Giant', 'Serra Angel', 'Plains x20'], (H, g) => { H.put('me:Uchuulon').sick = true; H.put('me:Uchuulon').sick = true; H.put('op:Hill Giant', 'graveyard'); H.put('op:Serra Angel', 'graveyard'); });
+  check('both exiled, nothing fizzles', !H.G('op').you.graveyard.length && !did(log, /fizzles/), log.filter(x => /target|exile|fizzle/.test(x)));
+});
+
+console.log('"If target creature has toughness 5 or greater, it gets +4/-4 … Otherwise, it gets +4/-X …" is a combat trick: not cast in a main phase on a wall (a44 game 11: Blood Lust on its own Wall of Wood, turn 2)');
+row('Blood Lust', () => {
+  const run = mine => turn(['Blood Lust', mine, 'Mountain x20'], null, (H, g) => { puts(H, 'me', 'Mountain', 2); H.put('me:' + mine); g.move(g.you.library.find(o => o.def.name === 'Blood Lust'), 'hand'); }).log;
+  const wall = run('Wall of Wood'), bears = run('Grizzly Bears'), at = bears.findIndex(x => /attack with/.test(x)), cast = bears.findIndex(x => /cast Blood Lust/.test(x));
+  check('kept with only a wall; cast on the attacking Bears in combat', !did(wall, /cast Blood Lust/) && at >= 0 && cast > at, [wall, bears]);
+});
+
+console.log('Storm copies of a damage spell pass over a player the copies already on the stack will kill (a45 game 11: 25 Grapeshot copies at one opponent on 8 life, 17 fizzled)');
+row('Grapeshot storm, 3 life and 10 life', () => {
+  const H = table(['Grapeshot', 'Ornithopter x5', 'Mountain x20']);
+  puts(H, 'me', 'Mountain', 3); for (let i = 0; i < 5; i++) H.cast('me:Ornithopter');
+  H.G('op').you.life = 3; H.G('op2').you.life = 10;
+  H.cast('me:Grapeshot');
+  check('three at the 3-life player, three at the other, none fizzles', H.G('op').you.life === 0 && H.G('op2').you.life === 7 && !H.log(/fizzles/, 40).length, [H.G('op').you.life, H.G('op2').you.life]);
+});
+
+console.log('"Target player reveals a card at random from their hand. ~ deals damage to that player equal to that card\'s mana value." aims at an opponent (a45 game 11: 14 Ignite Memories copies at their own caster, empty hand)');
+row('Ignite Memories', () => {
+  const H = table(['Ignite Memories', 'Mountain x20'], ['Craw Wurm x3', 'Plains x20'], ['Craw Wurm x3', 'Plains x20']);
+  puts(H, 'me', 'Mountain', 5);
+  for (const s of ['op', 'op2']) { const h = H.G(s); h.you.hand.slice().forEach(o => h.move(o, 'library')); h.move(h.you.library.find(o => o.def.name === 'Craw Wurm'), 'hand'); }
+  H.cast('me:Ignite Memories');
+  check('an opponent takes 6 (Craw Wurm), the caster none', H.G('me').you.life === 40 && H.G('op').you.life + H.G('op2').you.life === 74, [H.G('me').you.life, H.G('op').you.life, H.G('op2').you.life]);
+});
+
+console.log('"you may collect evidence X. When you do, this creature deals X damage to each creature and planeswalker that player controls" (a48 game: Incinerator of the Guilty, gap "damage amount: x")');
+row('Incinerator of the Guilty', () => {
+  const opB = ['Hill Giant', 'Serra Angel', 'Plains x20'];
+  const { H, log } = turn(['Incinerator of the Guilty', 'Craw Wurm x3', 'Mountain x20'], opB, (H, g) => {
+    H.put('me:Incinerator of the Guilty'); for (let i = 0; i < 2; i++) g.move(g.you.library.find(o => o.def.name === 'Craw Wurm'), 'graveyard');
+    for (const s of ['op', 'op2']) { H.put(s + ':Hill Giant'); H.put(s + ':Serra Angel'); }
+  }, opB);
+  const hit = H.G('op').you.life < 40 ? 'op' : 'op2', other = hit === 'op' ? 'op2' : 'op';
+  check('X = 4: one Craw Wurm exiled, both creatures of the player it hit die, the other player\'s stay', did(log, /collects evidence 4/) && !H.bf(hit).length && H.bf(other).length === 2 && H.G('me').you.graveyard.length === 1, [H.bf(hit), H.bf(other), log.filter(x => /evidence|damage/.test(x))]);
+});
+
+console.log('"exile a permanent card from your graveyard at random, then create a tapped token that\'s a copy of that card. If the exiled card is a land card, repeat this process." ends when the graveyard is empty (r18 game 82: Sin, Spira\'s Punishment copied its last land until the stack overflowed)');
+row("Sin, Spira's Punishment", () => {
+  const H = table(["Sin, Spira's Punishment", 'Forest x3', 'Swamp x20']);
+  const g = H.G('me'); puts(H, 'me', 'Swamp', 9);
+  for (let i = 0; i < 3; i++) g.move(g.you.library.find(o => o.def.name === 'Forest'), 'graveyard');
+  H.cast("me:Sin, Spira's Punishment");
+  const toks = g.bf.filter(o => o.isToken).map(o => o.def.name);
+  check('three Forest tokens, the three Forests exiled', toks.length === 3 && toks.every(n => n === 'Forest') && g.you.exile.length === 3 && !g.you.graveyard.length, [toks, g.you.exile.length]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
