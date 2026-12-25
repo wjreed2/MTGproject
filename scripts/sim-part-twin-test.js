@@ -403,5 +403,19 @@ row('Agility Bobblehead: "Up to X target creatures … each gain haste … and c
   check('the same creature gets the block limit; no gap', did(H.log(/./, 20), /Savannah Lions: blim:except haste/) && !H.skips().length, [H.log(/./, 6), H.skips()]);
 });
 
+row('Reverend Mother Jessica: "for each opponent, tap up to one target creature that player controls with lesser power and goad it" (a10)', () => {
+  const H = table(['Reverend Mother Jessica', 'Island x30'], ['Savannah Lions', 'Craw Wurm', 'Plains x30'], ['Grizzly Bears', 'Plains x30']); const g = H.G('me');
+  H.put('me:Reverend Mother Jessica').counters = { '+1/+1': 1 }; const l = H.put('op:Savannah Lions'), w = H.put('op:Craw Wurm'), b = H.put('op2:Grizzly Bears'); H.settle();
+  H.turn('me', { attack: [['me:Reverend Mother Jessica', 'op']] });
+  const gd = o => !!(o.goadedBy || o.goad);
+  check('one of each opponent\'s, lesser power only, tapped and goaded; no gap', l.tapped && b.tapped && !w.tapped && gd(l) && gd(b) && !gd(w) && !H.skips().length, [l.tapped, w.tapped, b.tapped, gd(l), gd(b), H.skips()]);
+});
+
+row('Uldaros Theorix: "When ~ enters, if you cast him, …" (a10: the condition read; reanimated, no trigger)', () => {
+  const H = table(['Uldaros Theorix', 'Reanimate', 'Swamp x30'], ['Plains x30'], ['Plains x30']); const g = H.G('me');
+  H.t.active = g; g.phase = 'main1'; const u = H.put('me:Uldaros Theorix', 'graveyard'); H.put('me:Reanimate', 'hand'); H.aim(g, u); H.cast('me:Reanimate', { pool: ['B'] }); H.settle();
+  check('not cast: it does not trigger; no "trigger condition" gap', u.zone === 'battlefield' && !did(H.log(/./, 20), /Uldaros Theorix triggers/) && !H.skips().some(x => /trigger condition/.test(x)), [u.zone, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

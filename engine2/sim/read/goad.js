@@ -75,6 +75,8 @@ function readWords(s, xOk) {
   // long as you control ~.": the target and this creature, while this creature stays on the battlefield under your control
   // (effects.js goad alsoSelf / whileYouSrc: goad.aura + goad.auraCtl)
   if (/^~ and that creature are goaded for as long as you control ~$/.test(s)) return { form: 'target', whose: 'opp', n: 1, upTo: false, may: false, forever: false, alsoSelf: true, whileYouSrc: true, condRead: true };
+  // tw (Reverend Mother Jessica): "for each opponent, tap up to one target creature that player controls with lesser power and goad it": what the tap took
+  if (/^for each opponent, tap up to one target creature that (?:player|opponent) controls(?: with lesser power)? and goad it$/.test(s)) return { form: 'it', whose: 'any', may, forever };
   if ((m = /^for each opponent, goad (up to one )?target creature that (?:player|opponent) controls$/.exec(s))) return { form: 'per_opp', whose: 'that_player', upTo: !!m[1], n: 1, may, forever };
   if ((m = /^goad (?:(up to) (one|two|three|four|five|x|\d+) )?target creatures?(?: (.+))?$/.exec(s))) {
     const whose = whoseOf(m[3] || ''); if (!whose || whose === 'target_player') return null;

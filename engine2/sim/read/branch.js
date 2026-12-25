@@ -2042,7 +2042,7 @@ const WORDS = [
   /there are (\w+) or more (instant and\/or sorcery|creature|land|instant|sorcery|artifact|enchantment) cards in your graveyard$/,   // 157
   /^as long as this card is in your graveyard(?: and (.+))?$/,   // 158
   /^(?:as long as|if) it'?s your turn and (.+)$/,   // 159
-  /^if you cast it( from your hand)?$/,   // 160
+  /^if you cast (?:it|him|her)( from your hand)?$/,   // 160 (tw: "him", Uldaros Theorix)
   /from your hand/,   // 161
   /^(?:whenever )?a player attacks with (\w+) or more creatures$/,   // 162
   /^if it didn'?t have decayed$/,   // 163
