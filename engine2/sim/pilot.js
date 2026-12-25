@@ -1773,7 +1773,8 @@ function makePilot(options) {
           // gain is lost again, by us at worst)
           const amp = h.bf.some(x => !x.phasedOut && (x.def.triggers || []).some(q => q.a && q.a.trigger && q.a.trigger.event === 'lifegain' && q.a.trigger.controller_scope === 'you' && (q.a.effects || []).some(y => y && y.op === 'lose_life' && y.target && /opponent/.test(String(y.target.who || '')) && y.n && /\bthat much\b/.test(String(y.n.formula || '')))));
           let ok = true;
-          try { ok = (!t.subject || F.matches(h, t.subject, obj, o, obj)) && (!t.condition || F.condition(h, t.condition, { src: o }) !== false); } catch (_) { ok = true; }
+          // (mix59, Scytheclaw Raptor "if it's not their turn": "their" is the caster's, judged from our seat)
+          try { ok = (!t.subject || F.matches(h, t.subject, obj, o, obj)) && (!t.condition || F.condition(/\btheir\b/i.test(String(t.condition.text || '')) ? g : h, t.condition, { src: o }) !== false); } catch (_) { ok = true; }
           // (house39, Beast Within at 2 life into Shadow in the Warp: "their first noncreature spell each turn"): words the cast reader
           // reads (rd.nth), judged by its spellFits (a first spell of that kind counted whether or not one was cast before)
           if (!ok && t.subject && t.subject.text) { try { const RC = require('./read/trigger_cast_spell'), rc = RC.read(r, o.def); if (rc && !rc.unread && rc.nth && rc.nth.f && !rc.nth.not && !rc.nth.table && rc.nth.n === 1) ok = !!RC.spellFits(g, rc.nth.f, { def: obj.def }, o, F); } catch (_) { /* as F.matches said */ } }
@@ -1790,10 +1791,42 @@ function makePilot(options) {
         const dr = (rec.a.effects || []).filter(e => e && e.op === 'draw' && !e.condition && (!e.target || e.target.who === 'you') && e.n && e.n.kind === 'fixed'); if (!dr.length) continue;
         let fit = false; try { fit = !t.subject || F.matches(g, t.subject, obj, src, obj); } catch (_) { fit = false; }
         if (fit) draws += dr.reduce((k, e) => k + (+e.n.value || 0), 0); }
+      // (house43, Zopandrel cast at 1 life: Elemental Bond's "Whenever a creature you control with power 3 or greater enters, draw a
+      // card" under an opponent's Sheoldred): a permanent's own enters draws, and our permanents' enters triggers that take it
+      if (obj.def.isPermanent) for (const src of [obj].concat(g.bf)) for (const rec of src.def.triggers || []) { const t = rec.a && rec.a.trigger; if (!t || t.event !== 'etb' || t.controller_scope === 'opponent' || t.condition) continue;
+        const sub = t.subject || {}; if (src === obj ? !sub.or_self : (sub.or_self && !sub.types)) continue;
+        const dr = (rec.a.effects || []).filter(e => e && e.op === 'draw' && !e.condition && (!e.target || e.target.who === 'you') && e.n && e.n.kind === 'fixed' && !optional(rec, e)); if (!dr.length) continue;
+        let fit = src === obj; if (!fit) try { fit = F.matches(g, Object.assign({}, sub, { zone: null }), obj, src, obj); } catch (_) { fit = false; }
+        if (fit) draws += dr.reduce((k, e) => k + (+e.n.value || 0), 0); }
       n += per * draws;
     }
     return n;
   };
+  // house42 (Putrefy at 1 life into an opponent's Poison-Tip Archer, "Whenever another creature dies, each opponent loses 1 life"):
+  // what one creature of theirs dying costs us, from other players' dies triggers whose words take it (Blood Artist's drain may aim at us)
+  const deathToll = g => {
+    if (!g.table) return 0;
+    let n = 0;
+    for (const h of g.table.games) { if (h === g || h.eliminated) continue;
+      for (const o of h.bf) { if (o.phasedOut) continue;
+        for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'dies' || t.condition || t.once_each_turn) continue;
+          const sub = t.subject || {}; if (sub.controller === 'opp' || (sub.types && sub.types.length && !sub.types.some(x => x === 'creature' || x === 'permanent'))) continue;
+          for (const e of r.a.effects || []) if (e && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && /^(?:each_opponent|target_player|target_opponent|each_player|any)$/.test(String(e.target.who || '')) && !(e.op === 'damage' && e.target.object)) n += +e.n.value || 0; } } }
+    return n;
+  };
+  // mix58 (H.E.R.B.I.E. Scout Unit and Doomwake Giant cast at 1 life into an opponent's Suture Priest, "Whenever a creature enters the
+  // battlefield under an opponent's control, you may have that player lose 1 life"): what one creature of ours entering costs us
+  const enterToll = g => {
+    if (!g.table) return 0;
+    let n = 0;
+    for (const h of g.table.games) { if (h === g || h.eliminated) continue;
+      for (const o of h.bf) { if (o.phasedOut) continue;
+        for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'etb' || t.condition || t.once_each_turn || (t.controller_scope !== 'opponent' && t.controller_scope !== 'any')) continue;
+          const sub = t.subject || {}; if (sub.controller === 'you' || (sub.types && sub.types.length && !sub.types.some(x => x === 'creature' || x === 'permanent'))) continue;
+          for (const e of r.a.effects || []) if (e && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && !e.condition && e.n && e.n.kind === 'fixed' && e.rd && (e.rd.who === 'that' || e.rd.player === 'evt' || e.rd.who === 'evt')) n += +e.n.value || 0; } } }
+    return n;
+  };
+  const killsCreature = d => !d.isPermanent && spellEffects(d).some(e => e && ((e.op === 'destroy' && e.target && e.target.object && (e.target.object.types || []).some(x => x === 'creature' || x === 'permanent')) || shrinkOf(e) > 0 || ctrShrink(e)));
   const drawToll = g => {
     if (!g.table) return 0;
     let n = 0;
@@ -1836,6 +1869,15 @@ function makePilot(options) {
     const f = Object.assign({}, e0.target.object || {}, { controller: null });
     return !g.bf.some(o => !o.phasedOut && F.matches(g, f, o, null));
   };
+  // The life other players' triggers (and a Manabarbs on the lands it taps) take from us for casting this: held when it is our life, or 3
+  // or more and leaves 2 (or the tap damage) or less. castOptions and respond (mix59: Rend Flesh cast off-turn at 2 life into
+  // Scytheclaw Raptor's "if it's not their turn, 4 damage to them", through the response path) both ask.
+  const tollBlocks = (g, obj) => {
+    if (!g.table || !obj || !obj.def || g.lifeFrozen?.()) return false;
+    const per = tapToll(g), taps = per > 0 ? Math.min(+obj.def.mv || 0, g.bf.filter(o => o.def.isLand && !o.tapped && !o.phasedOut).length) : 0;
+    const tap = per * taps, toll = castToll(g, obj) + tap + (killsCreature(obj.def) ? deathToll(g) : 0) + (obj.def.isCreature ? enterToll(g) : 0);
+    return toll >= g.you.life || (toll >= 3 && g.you.life - toll <= Math.max(2, tap));
+  };
   function castOptions(g) {
     const out = [];
     const reserve = ninjaReserve(g), avail = reserve ? g.available() : 0;
@@ -1849,11 +1891,7 @@ function makePilot(options) {
       if (ownSacNone(g, obj.def)) return;
       if (noPlainTarget(g, obj)) return;
       if (lethalSelfLoss(g, obj)) return;
-      if (g.table && !g.lifeFrozen?.()) {   // (house36: their cast trigger, or the lands it taps under a Manabarbs, would kill us or leave too little)
-        const per = tapToll(g), taps = per > 0 ? Math.min(+obj.def.mv || 0, g.bf.filter(o => o.def.isLand && !o.tapped && !o.phasedOut).length) : 0;
-        const tap = per * taps, toll = castToll(g, obj) + tap;
-        if (toll >= g.you.life || (toll >= 3 && g.you.life - toll <= Math.max(2, tap))) return;
-      }
+      if (tollBlocks(g, obj)) return;   // (house36: their cast trigger, or the lands it taps under a Manabarbs, would kill us or leave too little)
       // house C39 (Yuriko's deck paying 4, 5 and 7 for its Ninjas in the first main phase with an attacker ready): a card with
       // ninjutsu waits for combat while a creature of ours can attack (the second main phase casts it if no swap happened)
       if (mode === 'hand' && obj.def.ninjutsu && g.table && g.phase === 'main1' && g.bf.some(o => g.isCreature(o) && canAttack(g, o))) return;
@@ -5133,6 +5171,11 @@ function makePilot(options) {
      * instant or flash spell to cast now, or null to pass. Sorcery-speed play is `mainPhase`.
      */
     respond(g, v) {
+      const r = this.respond0(g, v);
+      if (r && r.obj && !r.rec && r.obj.def && (lethalSelfLoss(g, r.obj) || tollBlocks(g, r.obj))) return null;   // (mix59: the cast gates hold off-turn too)
+      return r;
+    },
+    respond0(g, v) {
       const top = v.top, P = this;
       if (top) {
         if (top.g === g) {

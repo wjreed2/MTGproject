@@ -1601,7 +1601,7 @@ function chosenPlayer(g, e, ctx, ai) {
   g.tpExclude = ctx.tpExclude && ctx.tpExclude.length ? ctx.tpExclude : null;   // T277: the person's "target opponent" ask (live/driver.js chooseOpponent) leaves out an earlier mode's player
   try {
     if (who === 'target_player' && g.pilot.chooseTargetPlayer) pick = g.pilot.chooseTargetPlayer(g, ctx, e, { self: aiSelf(e, ctx), exclude: ctx.tpExclude }) || null;
-    else if (ai && !(who === 'target_opponent' && g.pilot.chooseTargetPlayer)) pick = ai() || null;
+    else if (typeof ai === 'function' && !(who === 'target_opponent' && g.pilot.chooseTargetPlayer)) pick = ai() || null;   // (mix59: Phyrexian Grimoire's caller passes true, no chooser: the default pick below)
     // house35 (Pact of the Serpent at 29 life with 30 Elves: "Target player draws X cards and loses X life"): not itself when the
     // life the chain takes from that player is all of ours
     else if (who === 'target_player' && aiSelf(e, ctx) && !selfLethal(g, e, ctx)) pick = { self: true };
