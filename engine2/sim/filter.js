@@ -949,8 +949,8 @@ function interpretText(text) {
   // creatures the trigger's damage records name as sources, else what the step before acted on (the running ctx's last)
   // tw a35 (Recursive Recruitment: "put a +1/+1 counter on each of them", filed as "each of the created Cadet tokens"): the tokens the
   // step before created (the running ctx's last)
-  // r2 (Dermoplasm: "a creature card with a morph ability from your hand"): morph or megamorph (read/keyword.js faceUpKw)
-  eat(/\bwith an? (morph|megamorph|disguise) ability\b/g, (g, o, src, ref, m) => { const r = o && o.def && require('./read/keyword').faceUpKw(o.def); return !!r && (r.kind === 'morph' || r.kind === 'megamorph' || r.kind === 'disguise'); });
+  // r2: "with a morph ability" is the eat above (b98); "with a megamorph / disguise ability" here (read/keyword.js faceUpKw)
+  eat(/\bwith an? (megamorph|disguise) ability\b/g, (g, o, src, ref, m) => { const r = o && o.def && require('./read/keyword').faceUpKw(o.def); return !!r && (r.kind === 'morph' || r.kind === 'megamorph' || r.kind === 'disguise'); });
   // r4 (Pyrrhic Revival: "with an additional -1/-1 counter on it", filed as a put_counter on "each creature returned this way"): the
   // cards the return before it put back (the running ctx's last); the return itself puts the counters (effects.js gyReturn withCountersOf)
   // r4 (Murasa Sproutling: "return target card with a kicker ability from your graveyard to your hand"): a card with kicker (multikicker too)
