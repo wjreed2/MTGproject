@@ -2649,5 +2649,25 @@ row('A creature whose entering draws a card (Elemental Bond) is not cast at 2 li
     check(`Hill Giant at ${life} life (after the draw step) with Elemental Bond beside Sheoldred: ${cast ? 'cast' : 'held'}, alive`, did(r.log, /cast Hill Giant/) === cast && !did(r.log, /me is out/), r.log.filter(x => /cast|out|life/.test(x)));
   }
 });
+row('Phyrexian Grimoire ("Target opponent chooses one of the top two cards of your graveyard") resolves (mix59 crash: ai is not a function)', () => {
+  const H = mk({ me: ['Sol Ring', 'Phyrexian Grimoire', 'Hill Giant', 'Llanowar Elves', 'Swamp x30'], op: ['Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  for (let i = 0; i < 4; i++) H.put('me:Swamp'); const pg = H.put('me:Phyrexian Grimoire'); H.put('me:Hill Giant', 'graveyard'); H.put('me:Llanowar Elves', 'graveyard');
+  let err = null; try { H.activate('me:Phyrexian Grimoire', 0); H.settle(); } catch (e) { err = e.message; }
+  const L = H.log(/./, 99999);
+  check('Phyrexian Grimoire: no crash; one card to hand, one exiled', !err && g.you.hand.length === 1 && g.you.graveyard.filter(o => /Giant|Elves/.test(o.def.name)).length === 0, [err, L.slice(-5), g.you.hand.map(nm)]);
+});
+row('Off-turn casts (pilot.respond) answer the same tolls: Murder on an opponent\'s turn not cast at 4 life into Scytheclaw Raptor ("if it\'s not their turn, 4 damage to them") (mix59)', () => {
+  for (const [life, cast] of [[4, false], [20, true]]) {
+    const H = mk({ me: ['Sol Ring', 'Murder', 'Swamp x30'], op: ['Scytheclaw Raptor', 'Serra Angel', 'Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    for (let i = 0; i < 3; i++) H.put('me:Swamp'); H.put('me:Murder', 'hand'); H.put('op:Scytheclaw Raptor'); H.put('op:Serra Angel'); g.you.life = life;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    delete g.pilot.chooseAnyTarget;
+    const n0 = H.log(/./, 99999).length; H.turn('op', {});
+    const L = H.log(/./, 99999).slice(n0);
+    check(`Murder on the opponent's turn at ${life} life beside Scytheclaw Raptor: ${cast ? 'cast' : 'held'}, alive`, did(L, /cast Murder/) === cast && g.you.life > 0, [L.filter(x => /Murder|out/.test(x)), g.you.life]);
+  }
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
