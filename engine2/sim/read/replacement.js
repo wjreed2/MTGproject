@@ -320,6 +320,9 @@ const DRAW = [
   // T92: "If an opponent would draw a card except the first one they draw in each of their draw steps, instead that player skips
   // that draw and you draw a card" (Notion Thief): was 'moot' (opponents' scope), so it did nothing
   [/^if an opponent would draw a card except the first one they draw in each of their draw steps, instead that player skips that draw and you draw a card$/, () => ({ who: 'opp', cond: null, may: false, effect: 'steal', exceptDS: true })],
+  // tw (Hullbreacher): "If an opponent would draw a card except the first one they draw in each of their draw steps, instead you create a
+  // Treasure token" (Game#drawReplaced 'treasure': the draw is skipped, this card's controller makes the Treasure)
+  [/^if an opponent would draw a card except the first one they draw in each of their draw steps, instead you create a treasure token$/, () => ({ who: 'opp', cond: null, may: false, effect: 'treasure', exceptDS: true })],
   // T326 (Chains of Mephistopheles): "If a player would draw a card except the first one they draw in each of their draw steps, that player
   // discards a card instead. If the player discards a card this way, they draw a card. If the player doesn't discard a card this way, they
   // mill a card." (Game#drawReplaced 'discard_draw')

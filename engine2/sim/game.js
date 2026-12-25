@@ -2982,6 +2982,7 @@ class Game {
           return 'skip';
         }
         if (d.exceptDS && dsFirst) continue;   // "except the first one they draw in each of their draw steps"
+        if (d.effect === 'treasure') { h.createToken(require('./cards').tokenDef({ name: 'Treasure', types: 'Artifact — Treasure', predefined: true }), {}); this.note(`    ${this.name} skips a draw: ${h.name} creates a Treasure instead (${o.def.name})`); if (h.flush) h.flush(); return 'skip'; }   // tw (Hullbreacher)
         if (d.effect === 'steal') { this.note(`    ${this.name} skips a draw: ${h.name} draws instead (${o.def.name})`); h.draw(1); if (h.flush) h.flush(); return 'skip'; }
         // T215: Asmodeus (face down, exiled with it), Eruth (you may play them this turn): the top N exiled instead of the draw
         if (d.effect === 'exile_opp_top') {   // trip3 (Shared Fate): an opponent's top card, face down, exiled by this player with it

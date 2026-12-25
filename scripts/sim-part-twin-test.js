@@ -487,5 +487,12 @@ row('Predator\'s Rapport: "Choose target creature you control. You gain life equ
   check('its own Craw Wurm (6/4): 10 life, not the opponent\'s Dreadmaw; no gap', g.you.life === 50 && !H.skips().length, [g.you.life, H.skips()]);
 });
 
+row('Hullbreacher: "If an opponent would draw a card except the first one they draw in each of their draw steps, instead you create a Treasure token" (a13)', () => {
+  const H = table(['Hullbreacher', 'Island x30'], ['Divination', 'Island x30'], ['Plains x30']); const g = H.G('me'), o = H.G('op');
+  H.put('me:Hullbreacher'); H.settle(); H.t.active = o; o.phase = 'main1'; H.put('op:Divination', 'hand'); const h0 = o.you.hand.length;
+  H.cast('op:Divination', { pool: ['U', 'C', 'C'] }); H.settle();
+  check('Divination: no card drawn, two Treasures for Hullbreacher\'s controller; no gap', o.you.hand.length === h0 - 1 && g.bf.filter(x => x.def.name === 'Treasure').length === 2 && !H.skips().length, [o.you.hand.length - h0, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
