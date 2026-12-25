@@ -1415,5 +1415,14 @@ row('Dramatic Reversal and one Talisman', () => {
   check('kept', !did(log, /cast Dramatic Reversal/), log.filter(x => /cast|untap/.test(x)));
 });
 
+console.log('A token copy of a permanent with {X} in its cost was not cast: "Then draw half X cards, rounded down" draws none and is no gap (a38 game 20: Venser, Fervent Forger\'s copies of Wan Shi Tong, Librarian)');
+row('Venser copies Wan Shi Tong', () => {
+  const H = table(['Venser, Fervent Forger', 'Island x30'], ['Wan Shi Tong, Librarian', 'Island x30']); const g = H.G('me'), o = H.G('op');
+  H.t.active = o; o.phase = 'main1'; H.put('op:Wan Shi Tong, Librarian', 'hand'); const h0 = o.you.hand.length; H.cast('op:Wan Shi Tong, Librarian', { x: 2 }); H.settle();
+  check('cast for X=2: one card', o.you.hand.length - h0 === 0, [o.you.hand.length - h0]);
+  H.t.active = g; g.phase = 'main1'; H.put('me:Venser, Fervent Forger', 'hand'); const m0 = g.you.hand.length; H.cast('me:Venser, Fervent Forger', { mode: 1 }); H.settle();
+  check('the copies draw nothing, no gap', g.you.hand.length - m0 === -1 && !H.skips().length, [g.you.hand.length - m0, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
