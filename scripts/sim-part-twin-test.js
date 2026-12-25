@@ -666,5 +666,18 @@ row('a token copy\'s given myriad is one instance (a18 game 6: the myriad tokens
   check('one instance, no gap', n === 1 && !H.skips().some(s => /myriad/.test(s)), [n, H.skips()]);
 });
 
+console.log('"At the beginning of each upkeep, if an opponent was dealt noncombat damage last turn, return this card from your graveyard to your hand." (a19: Command the Stage, a trigger condition gap)');
+row('Command the Stage', () => {
+  for (const bolt of [true, false]) {
+    const H = table(['Command the Stage', 'Lightning Bolt', 'Mountain x20']); const g = H.G('me');
+    puts(H, 'me', 'Mountain', 2); H.put('me:Command the Stage', 'graveyard');
+    if (bolt) H.put('me:Lightning Bolt', 'hand');
+    H.turn('me', { main1: () => { if (bolt) { H.aim(g, 'op'); H.cast('me:Lightning Bolt'); H.settle(); } } });   // (a turn of its own: "last turn" is the turn before)
+    H.turn('op', {});
+    check(`bolt ${bolt}: ${bolt ? 'back to hand at the next upkeep' : 'stays in the graveyard'}`, H.z('me', 'hand').includes('Command the Stage') === bolt, [H.z('me', 'hand'), H.z('me', 'graveyard'), H.log(/Command the Stage/, 4)]);
+    check(`bolt ${bolt}: no gap`, !H.skips().some(s => /Command the Stage/.test(s)), H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

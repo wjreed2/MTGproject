@@ -1821,6 +1821,7 @@ const READ_TAIL = [
   // (Catapult Fodder), "if this creature is enchanted by two or more Auras" (Kitsune Mystic), "if she has nine or more time
   // counters on her" (Kes), "if a +1/+1 counter was put on a permanent under your control this turn" (Fairgrounds Trumpeter)
   [/^if an opponent lost life last turn$/, () => ({ k: 'lost_last_turn', opp: true })],
+  [/^if an opponent was dealt noncombat damage last turn$/, () => ({ k: 'nc_hurt_last', opp: true })],   // tw a19 (Command the Stage: Game#noteDealt ncHurtKey, Table#_beginTurn ncHurtLast)
   [/^if you didn'?t gain life this turn$/, () => ({ k: 'turn', what: 'gained', n: 1, neg: true })],
   [/^if that player didn'?t cast a spell this turn$/, () => ({ k: 'that_pl', who: 'that', spells0: true })],
   [/^if that player didn'?t cast a creature spell this turn$/, () => ({ k: 'that_pl', who: 'that', spells0: true, creature: true })],   // c5 (Predatory Advantage: creatureSpellsThisTurn)
