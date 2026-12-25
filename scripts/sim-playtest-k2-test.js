@@ -456,7 +456,7 @@ console.log('Awaken: Part the Waterveil exiles itself; Twisted Reflection stays 
   me.cast(pw, me.castable(pw, 'awaken')); me.flush();
   check('"Take an extra turn after this one. Exile Part the Waterveil." (awakened 6): extra turn, exiled, a 6/6 land', me.you.extraTurns === 1 && pw.zone === 'exile' && me.bf.some(o => o.counters && o.counters['+1/+1'] === 6 && me.isCreature(o)), [me.you.extraTurns, pw.zone]);
   const tr = put(me, 'Twisted Reflection', 'hand'); me.audit(tr);
-  check('Twisted Reflection: entwine works, but switching power and toughness is not: blocked with that reason', skipsOf(me, 'Twisted Reflection').some(r => /switching/.test(r)), skipsOf(me, 'Twisted Reflection'));
+  check('Twisted Reflection: not flagged (house: the switch and entwine both play, sim-part-house23-pilot row)', !skipsOf(me, 'Twisted Reflection').length, skipsOf(me, 'Twisted Reflection'));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

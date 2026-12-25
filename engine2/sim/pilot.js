@@ -1019,7 +1019,9 @@ function makePilot(options) {
     const f = e.target && e.target.object;
     // (house replay 20261232: a probe with words the filter cannot read logged Agadeem's Awakening's "that each have a different mana
     // value X or less" as a gap 16 times; a filter with words is never judged here, so it never counts as dead)
-    const quietMatch = (h, ff, o, src) => (ff && ff.text ? true : F.matches(h, ff, o, src));
+    // (house33 Rally of Wings, "creatures you control with flying" cast with no creature: the words only narrow the filter, so what
+    // the rest of it does not match, the whole does not either; words that may widen it ("or …") still count as a match)
+    const quietMatch = (h, ff, o, src) => (ff && ff.text ? (/\bor\b/i.test(String(ff.text)) || F.matches(h, Object.assign({}, ff, { text: null }), o, src)) : F.matches(h, ff, o, src));
     if (f && /\b(?:attacking|blocking)\b/i.test(String(f.text || '')) && !all.some(h => h.bf.some(o => o.attacking || o.blocking))) return true;
     // b16 (Defile, "Target creature gets -1/-1 until end of turn for each Swamp you control", cast after Massacre Girl left only
     // its own creature): a step that only shrinks or burns one target creature, with no creature of an opponent's it may target
@@ -1036,7 +1038,8 @@ function makePilot(options) {
     // house8 (seed 20261231): Goblin War Strike with no Goblin, Battle Hymn with no creature: an amount counted now that is 0
     if (DEAD_MAG.has(e.op) && e.n && (e.n.kind === 'count' || (e.n.kind === 'variable' && /\b(?:greatest|highest|total|number of)\b/i.test(String(e.n.formula || '')) && !/\bx\b/i.test(String(e.n.formula || '')))) && zero(e.n)) return true;   // (mix11 One with the Machine with no artifact: a counted formula, never X)
     // Overrun / Haze of Rage with no creature of ours: a pump, keyword or counter on each permanent we control, and none there
-    if ((e.op === 'pump' || e.op === 'grant_keyword' || e.op === 'put_counter') && f && f.all && f.controller === 'you' && !f.zone) {
+    // (house33 mix44, Start Your Engines: "Vehicles you control become artifact creatures until end of turn" with no Vehicle: change_type too)
+    if ((e.op === 'pump' || e.op === 'grant_keyword' || e.op === 'put_counter' || e.op === 'change_type') && f && f.all && f.controller === 'you' && !f.zone) {
       // tw a34 game 169 (Shalai, Voice of Plenty's "{4}{G}{G}: Put a +1/+1 counter on each creature you control" under Solemnity): a
       // counter none of them can get (Table#counterBanWhy) is none
       // tw r9 game 176 (Goro-Goro and Satoru's "{1}{R}: Creatures you control gain haste until end of turn." activated again, a Treasure
@@ -1044,6 +1047,13 @@ function makePilot(options) {
       const ban = o => (e.op === 'put_counter' && !!(g.table && g.table.counterBanWhy && g.table.counterBanWhy(o, e.counter_kind || '+1/+1')))
         || (e.op === 'grant_keyword' && /^(?:haste|flying|trample|vigilance|lifelink|deathtouch|first strike|double strike|menace|reach|indestructible|hexproof|shroud)$/i.test(String(e.keyword || '')) && g.hasKw(o, String(e.keyword).toLowerCase()));
       let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && quietMatch(g, Object.assign({}, f, { all: null }), o, ctx && ctx.src) && !ban(o)); } catch (_) { any = true; }
+      if (!any) return true; }
+    // (house33 mix44, Start Your Engines: "Creatures you control get +2/+0 until end of turn" with only a summoning-sick creature, no
+    // attack after it): a power-only pump of our team until end of turn, in our own turn, is worth something only to creatures that
+    // may still attack this turn (none after combat)
+    if (e.op === 'pump' && f && f.all && f.controller === 'you' && !f.zone && e.duration === 'eot' && e.pump && +e.pump.p > 0 && !(+e.pump.t > 0) && g.table && g.table.active === g) {
+      let any = true; try { const mine = o => (o.home || g) === g && o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o);
+        any = g.phase === 'combat' ? g.bf.some(o => mine(o) && o.attacking) : /^(?:untap|upkeep|draw|pre|main1)$/.test(String(g.phase)) ? g.bf.some(o => mine(o) && canAttack(g, o)) : !/^(?:main2|end)$/.test(String(g.phase)); } catch (_) { any = true; }
       if (!any) return true; }
     // a return from our own graveyard with no card there it could take (Mythos of Brokkos's second half on an empty graveyard)
     if ((e.op === 'return_from_gy' || e.op === 'reanimate') && f && f.zone === 'graveyard' && e.target.who === 'you' && (e.zone_from || 'graveyard') === 'graveyard' && g.you && g.you.graveyard) {
@@ -1404,6 +1414,22 @@ function makePilot(options) {
     if (hand.length < n) return false;
     return hand.map(o => keepValue(g, o)).sort((a, b) => a - b).slice(0, n).every(v => v <= 5);
   }
+  /**
+   * house33 (Glacial Dragonhunt: "you may discard a card. When you discard a nonland card this way, … deals 3 damage to target
+   * creature"): the discard is the price of the reflexive damage: the card of that kind it can best spare, when the damage kills an
+   * opposing creature it may target; else null.
+   */
+  function discardWayPick(g, src, only) {
+    // (Narset of the Ancient Way's −2: "… deals damage equal to that card's mana value to target creature or planeswalker": the damage
+    // is the discarded card's own)
+    const rw = /\bwhen you discard an? (non)?(land|creature|artifact|instant|sorcery|enchantment)? ?card this way, [^.]*?\bdeals? (?:(\d+) damage|damage equal to that card'?s mana value) to target (creature or planeswalker|creature)\b/i.exec(String((src && src.def && src.def.text) || ''));
+    if (!rw || !g.table) return null;
+    const fits = o => { if (!rw[2]) return true; const has = o.def.types.has(rw[2]); return rw[1] ? !has : has; };
+    const pw = /planeswalker/i.test(rw[4]), dmgOf = o => (rw[3] ? +rw[3] : (o.def.mv || 0));
+    const victims = g.opps.filter(q => !q.dead).flatMap(q => q.game.bf.filter(c => !c.phasedOut && effects.legalTarget(g, c, { src }) && ((q.game.isCreature(c) && !q.game.hasKw(c, 'indestructible')) || (pw && c.def.types.has('planeswalker')))).map(c => ({ c, h: q.game })));
+    const kills = n => n > 0 && victims.some(({ c, h }) => (h.isCreature(c) ? h.chars(c).toughness - (c.damage || 0) : ((c.counters || {}).loyalty || 0)) <= n);
+    return g.you.hand.filter(o => o !== src && (!only || only(o)) && fits(o) && keepValue(g, o) < 60 && kills(dmgOf(o))).sort((a, b) => keepValue(g, a) - keepValue(g, b))[0] || null;
+  }
   function keepValue(g, obj) {
     const d = obj.def;
     if (comboPlan(g) && obj.zone === 'hand' && comboWanted(g, d)) return 0;
@@ -1604,6 +1630,18 @@ function makePilot(options) {
   // house27 (Tip the Scales, "Sacrifice a creature. When you do, all creatures get -X/-X …", cast with no creature of ours): a spell that
   // opens with a sacrifice of ours and whose other steps all hang on it ("when you do", "the sacrificed creature") does nothing
   // with nothing to sacrifice
+  // b98 (Backslide, "Turn target creature with a morph ability face down", cast with no morph creature anywhere): an instant or
+  // sorcery whose top-level targeted step names one permanent and finds no legal one is not cast (601.2c). Game#castable checks the
+  // same plain shape, but its word list leaves out "with a <keyword> ability"; this is that shape with only a target ability left out.
+  const noPlainTarget = (g, obj) => {
+    const d = obj && obj.def; if (!d || d.isPermanent || d.isLand || !g.targetsAvailable || obj.isCopy || d.fuseDef || d.backDef) return false;
+    const effs = (d.statics || []).flatMap(x => (x.a && x.a.effects) || []);
+    const plain = effs.filter(e => e && e.op !== 'modal' && e.op !== 'branch' && !e.condition && e.target && e.target.n_targets && !e.target.up_to && e.target.object
+      && !e.target.object.zone && !e.target.object.all && /^(?:any|opp|you)?$/.test(String(e.target.who || '')) && (e.target.object.types || []).length && e.target.object.types.every(t => /^(?:creature|artifact|enchantment|land|planeswalker|permanent)$/.test(t))
+      && /\btarget\b/i.test(String(e.text || '')) && /\bwith an? [a-z+\/0-9 -]+ abilit(?:y|ies)\b/i.test(String(e.text || ''))
+      && !/\bX\b|\bspells?\b|\btarget (?:activated |triggered )?abilit|\bplayer|\bopponent\b|\bgraveyard|\bor\b|\bany target\b/i.test(String(e.text || '') + ' ' + String(e.target.object.text || '')));
+    return plain.length > 0 && !g.targetsAvailable(plain, obj);
+  };
   const ownSacNone = (g, d) => {
     const es = spellEffects(d), e0 = es[0];
     if (d.isPermanent || !e0 || e0.op !== 'sacrifice_forced' || !e0.target || e0.target.who !== 'you' || e0.target.up_to) return false;
@@ -1623,6 +1661,7 @@ function makePilot(options) {
       if (auraWaits(g, obj.def)) return;                                         // open removal mana: the Aura waits
       if (g.table && deadOnArrival(g, obj)) return;
       if (ownSacNone(g, obj.def)) return;
+      if (noPlainTarget(g, obj)) return;
       // house C39 (Yuriko's deck paying 4, 5 and 7 for its Ninjas in the first main phase with an attacker ready): a card with
       // ninjutsu waits for combat while a creature of ours can attack (the second main phase casts it if no swap happened)
       if (mode === 'hand' && obj.def.ninjutsu && g.table && g.phase === 'main1' && g.bf.some(o => g.isCreature(o) && canAttack(g, o))) return;
@@ -2731,12 +2770,15 @@ function makePilot(options) {
       return (card.basePower || 0) + (card.baseToughness || 0) >= (under.basePower || 0) + (under.baseToughness || 0);
     },
     chooseDiscard(g, n, except, opts) {
+      { const pay = n === 1 && discardWayPick(g, opts && opts.src, opts && opts.only); if (pay && pay !== except) return [pay]; }   // house33: the card that pays for a reflexive "this way" trigger
       return g.you.hand.filter(o => o !== except && (!opts || !opts.only || opts.only(o))).sort((a, b) => keepValue(g, a) - keepValue(g, b) || b.def.mv - a.def.mv).slice(0, n);
     },
     /** "Discard up to two cards, then draw that many" / "discard any number of cards": only cards it would not miss (P18). */
     chooseDiscardUpTo(g, n, opts) {
       const only = opts && opts.only;
-      return g.you.hand.filter(o => (!only || only(o)) && keepValue(g, o) <= 3).sort((a, b) => keepValue(g, a) - keepValue(g, b)).slice(0, n);
+      const cheap = g.you.hand.filter(o => (!only || only(o)) && keepValue(g, o) <= 3).sort((a, b) => keepValue(g, a) - keepValue(g, b)).slice(0, n);
+      const pay = discardWayPick(g, opts && opts.src, only);
+      return pay && !cheap.some(o => o === pay) ? [pay].concat(cheap).slice(0, n) : cheap;
     },
     /** "You choose a nonland card from it. That player discards that card" (Thoughtseize): the card that player would miss most
      * (P18; `owner` is the discarding player's game, `pool` the cards that may be chosen). */
@@ -2939,7 +2981,7 @@ function makePilot(options) {
     // cards it would not miss
     // (mix30 Abandon Attachments, "You may discard a card. If you do, draw two cards.", cast and then declined with a full hand: the
     // discard a spell of ours offers as the price of what follows is paid, the worst card going)
-    wantsDiscard(g, n, opts) { if (opts && opts.ifDo && g.you.hand.length >= n) return true; const low = g.you.hand.filter(o => keepValue(g, o) <= 3).length; return opts && opts.hand ? n <= 3 || low * 2 >= n : low >= n; },
+    wantsDiscard(g, n, opts) { if (opts && opts.ifDo && g.you.hand.length >= n) return true; if (n === 1 && discardWayPick(g, opts && opts.src)) return true; const low = g.you.hand.filter(o => keepValue(g, o) <= 3).length; return opts && opts.hand ? n <= 3 || low * 2 >= n : low >= n; },
     /**
      * "Exile X cards from your graveyard: target creature gets -X/-X": X is the toughness left on the opposing creature
      * worth killing most (the one chooseEnemyTargets would aim at), if that many spare graveyard cards can pay it; else 0 (the
@@ -5372,7 +5414,7 @@ function makePilot(options) {
         const taxOf = new Map(opps.map(p => [p, T.attackTax(g, p.game)]));
         let budget = g.available();
         for (const a of mine) {
-          const A = g.chars(a), ap = Math.max(0, A.power);
+          const A = g.chars(a), ap = Math.max(0, g.combatPower(a));   // (house33: the damage it assigns, Loot's negative power too)
           if (ap <= 0) continue;
           if (guard && !winsNow && !A.keywords.has('vigilance') && A.toughness >= ap && !a.isToken) continue;
           let best = null, bestScore = -Infinity;

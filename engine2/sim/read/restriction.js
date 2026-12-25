@@ -529,6 +529,9 @@ function kwsFor(e, a) {
   // than its power" (Arcades, Bedrock Tortoise, Gauntlets of Light): the keyword flags defender_ok / by_toughness that
   // Game#defenderMayAttack and Game#combatPower read (the same flags read/grant_ability.js gives a granted line).
   { const p = permitKw(t); if (p) return [p]; }
+  // house33 (Loot, the Anomaly): "If Loot's power is negative, he assigns combat damage as though his power were positive": the flag
+  // abs_power Game#combatPower reads (only a negative power changes)
+  if (k === 'other' && /^(?:if [^,]*'s power is negative, )?(?:it|he|she|they) assigns? combat damage as though (?:its|his|her|their) power were positive\.?$/.test(lc(e.text).trim())) return ['abs_power'];
   // P54j (510.1c): "You may have this creature assign its combat damage as though it weren't blocked" (Thorn Elemental, Lone Wolf,
   // Wolverine, Indomitable Might's host, Gurzigost / Predatory Focus this turn): the flag as_unblocked Table#duel reads (the
   // creature's controller chooses: pilot.chooseAsUnblocked). A condition or a filter before it (Siege Behemoth, Ruxa) is not this.

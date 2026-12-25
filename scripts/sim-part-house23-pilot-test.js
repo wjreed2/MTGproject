@@ -2293,5 +2293,165 @@ row('Sahir, Visitor in Darkness: 1 damage from its upkeep and an own 1-life loss
   r.g.loseLife(1, { pay: true }); r.H.settle();
   check('Sahir: paid life gives none', (s.counters || {})['+1/+1'] === 2, s.counters);
 });
+row('Backslide: not cast with no creature with a morph ability; with one, it is turned face down (b98)', () => {
+  const a = turn(['Serra Angel', 'Backslide', 'Island x10'], ['Grizzly Bears', 'Plains x8'], (H, g) => { lands(H, 2, 'Island'); H.put('me:Backslide', 'hand'); H.put('op:Grizzly Bears'); });
+  check('Backslide: Grizzly Bears has no morph: not cast', !did(a.log, /cast Backslide/), a.log.filter(s => /Backslide/.test(s)));
+  const b = turn(['Serra Angel', 'Backslide', 'Island x10'], ['Exalted Angel', 'Plains x8'], (H, g) => { lands(H, 2, 'Island'); H.put('me:Backslide', 'hand'); H.put('op:Exalted Angel'); });
+  const ang = b.H.G('op').bf.find(o => o.faceDown);
+  check('Backslide: Exalted Angel turned face down, no gap', did(b.log, /cast Backslide/) && !!ang && b.H.skips().length === 0, [b.log.filter(s => /Backslide|face/.test(s)), b.H.skips()]);
+});
+row('Foothill Guide: its "Morph {W}" line is the keyword, not a gap (b99)', () => {
+  const r = turn(['Serra Angel', 'Foothill Guide', 'Plains x10'], ['Plains x8'], (H, g) => { lands(H, 3, 'Plains'); H.put('me:Foothill Guide'); });
+  check('Foothill Guide: no gap', r.H.skips().length === 0, r.H.skips());
+  check('Foothill Guide: morph {W} read', !!r.g.morphInfo(r.g.bf.find(o => nm(o) === 'Foothill Guide').def), null);
+});
+row('Campsite Cuisine: sacrifice X Foods as it attacks, then X attackers get +3/+3, trample and indestructible (mix39)', () => {
+  const r = turn(['Serra Angel', 'Campsite Cuisine', 'Grizzly Bears', 'Hill Giant', 'Forest x10'], ['Plains x8'], (H, g) => { lands(H, 1, 'Forest'); H.put('me:Campsite Cuisine'); H.put('me:Grizzly Bears'); H.put('me:Hill Giant');
+    require('../engine2/sim/effects').run(g, [{ op: 'create_token', n: { kind: 'fixed', value: 3 }, token: { name: 'Food', types: 'Artifact — Food', predefined: true }, text: 'Create three Food tokens.' }], { src: g.bf[0] }); H.settle(); });
+  check('Campsite: no gap', r.H.skips().length === 0, r.H.skips());
+  check('Campsite: two Foods sacrificed for two attackers', r.log.filter(s => /sacrifice Food/.test(s)).length === 2 && did(r.log, /targeting Grizzly Bears, Hill Giant/), r.log.filter(s => /Food|targeting/.test(s)));
+  check('Campsite: 5 + 6 combat damage', r.H.G('op').you.life === 29, r.H.G('op').you.life);
+});
+row('Curious Herd: aimed at the opponent with artifacts, not cast when none has any (house29)', () => {
+  const run = arts => { const H = mk({ me: ['Serra Angel', 'Curious Herd', 'Forest x10'], op: ['Plains x8'], op2: ['Sol Ring', 'Mind Stone', 'Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    lands(H, 4, 'Forest'); H.put('me:Curious Herd', 'hand'); if (arts) { H.put('op2:Sol Ring'); H.put('op2:Mind Stone'); }
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length; H.turn('me', { main1: () => real.mainPhase(g) }); return { g, log: H.log(/./, 99999).slice(n0).map(s => s.trim()) }; };
+  const a = run(true);
+  check('Curious Herd: two Beasts from the second opponent\'s two artifacts', a.g.bf.filter(o => nm(o) === 'Beast').length === 2, a.log.filter(s => /Herd|Beast/.test(s)));
+  const b = run(false);
+  check('Curious Herd: no artifacts anywhere: not cast', !did(b.log, /cast Curious Herd/), b.log.filter(s => /Herd/.test(s)));
+});
+row('Cryptwailing: {1}, exile two creature cards from your graveyard: target player discards a card (K2 scenario)', () => {
+  const H = pod({ me: ['Serra Angel', 'Cryptwailing', 'Ornithopter', 'Hill Giant', 'Craw Wurm', 'Swamp x8'], op: ['Shivan Dragon', 'Island x8'] }); const g = H.G('me'), O = H.G('op');
+  H.put('me:Cryptwailing'); H.put('me:Swamp'); H.put('me:Swamp'); H.put('me:Ornithopter', 'graveyard'); H.put('me:Hill Giant', 'graveyard'); H.put('me:Craw Wurm', 'graveyard'); H.put('op:Shivan Dragon', 'hand'); H.settle();
+  const r = H.activate('me:Cryptwailing', 0);
+  check('Cryptwailing: activated, two creature cards exiled, one left', r === true && g.you.exile.filter(o => o.def.isCreature).length === 2 && g.you.graveyard.filter(o => o.def.isCreature).length === 1, [r, g.you.exile.map(nm), g.you.graveyard.map(nm)]);
+  check('Cryptwailing: the opponent discards Shivan Dragon', !O.you.hand.length && O.you.graveyard.some(o => nm(o) === 'Shivan Dragon'), O.you.graveyard.map(nm));
+  check('Cryptwailing: no gap', H.skips().length === 0, H.skips());
+});
+row('Twisted Reflection: mode 2 switches power and toughness; entwined, -6/-0 then the switch kills (K2 scenario)', () => {
+  const mkT = () => { const H = mk({ me: ['Serra Angel', 'Twisted Reflection', 'Swamp x10'], op: ['Craw Wurm', 'Hill Giant', 'Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); return H; };
+  const a = mkT(), Oa = a.G('op'); a.put('op:Craw Wurm'); const cw = Oa.bf.find(o => nm(o) === 'Craw Wurm');
+  a.cast('me:Twisted Reflection', { modes: [1], aim: cw, keepTurn: true, pool: ['U', 'C'] });
+  check('Twisted Reflection: Craw Wurm is 4/6', Oa.chars(cw).power === 4 && Oa.chars(cw).toughness === 6, [Oa.chars(cw).power, Oa.chars(cw).toughness]);
+  const b = mkT(), Ob = b.G('op'); b.put('op:Hill Giant'); const hg = Ob.bf.find(o => nm(o) === 'Hill Giant');
+  b.cast('me:Twisted Reflection', { modes: [1], aim: hg, keepTurn: true });
+  check('Twisted Reflection: entwined, Hill Giant is 3/-3 and dies', hg.zone !== 'battlefield', hg.zone);
+  check('Twisted Reflection: no gap', a.skips().length === 0 && b.skips().length === 0, a.skips().concat(b.skips()));
+});
+row('Blinding Beam: mode 2 keeps that player\'s creatures tapped, not their other permanents (K2 scenario)', () => {
+  const H = mk({ me: ['Serra Angel', 'Blinding Beam', 'Plains x10'], op: ['Hill Giant', 'Sol Ring', 'Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me'), O = H.G('op');
+  H.put('op:Hill Giant'); H.put('op:Sol Ring'); H.put('op:Island'); for (const o of O.bf) o.tapped = true;
+  g.pilot.chooseTargetPlayer = () => ({ opp: g.opps.find(q => q.game === O) });
+  H.cast('me:Blinding Beam', { modes: [1], keepTurn: true, pool: ['W', 'C', 'C'] }); H.turn('op', {});
+  const st = n => (O.bf.find(o => nm(o) === n) || {}).tapped;
+  check('Blinding Beam: Hill Giant stays tapped; Sol Ring and Island untap', st('Hill Giant') === true && st('Sol Ring') === false && st('Island') === false, O.bf.map(o => nm(o) + (o.tapped ? '(T)' : '')));
+  check('Blinding Beam: no gap', H.skips().length === 0, H.skips());
+});
+row('Catch // Release: Release makes each player sacrifice one of each listed type, not one permanent (K2 scenario)', () => {
+  const H = mk({ me: ['Serra Angel', 'Catch // Release', 'Hill Giant', 'Sol Ring', 'Plains x10'], op: ['Craw Wurm', 'Mind Stone', 'Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me'), O = H.G('op');
+  H.put('me:Hill Giant'); H.put('me:Sol Ring'); H.put('me:Plains'); H.put('op:Craw Wurm'); H.put('op:Mind Stone'); H.put('op:Island');
+  H.put('me:Catch // Release', 'hand');
+  H.cast('me:Catch // Release', { mode: 'back', keepTurn: true });
+  const mine = ['Hill Giant', 'Sol Ring', 'Plains'].filter(n => g.bf.some(o => nm(o) === n)), theirs = ['Craw Wurm', 'Mind Stone', 'Island'].filter(n => O.bf.some(o => nm(o) === n));
+  check('Catch // Release: each player loses their artifact, creature and land', mine.length === 0 && theirs.length === 0, { mine, theirs });
+  check('Catch // Release: no gap', H.skips().length === 0, H.skips());
+});
+row('Ludevic, Necrogenius: mills on entering and attacking; the transform exiles X creature cards and becomes Olag, a copy with counters (K2 scenario)', () => {
+  const H = mk({ me: ['Sol Ring', 'Ludevic, Necrogenius', 'Serra Angel', 'Craw Wurm', 'Island x6', 'Swamp x6', 'Plains x10'], op: ['Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  H.put('me:Serra Angel', 'graveyard'); H.put('me:Craw Wurm', 'graveyard');
+  for (let i = 0; i < 3; i++) { H.put('me:Island'); H.put('me:Swamp'); }
+  H.put('me:Ludevic, Necrogenius', 'hand');
+  const gy0 = g.you.graveyard.length; H.cast('me:Ludevic, Necrogenius', { keepTurn: true });
+  check('Ludevic: enters and mills a card', g.you.graveyard.length === gy0 + 1, g.you.graveyard.map(nm));
+  const L = g.bf.find(o => nm(o) === 'Ludevic, Necrogenius'); L.sick = false;
+  const gy1 = g.you.graveyard.length; H.turn('op', {}); H.turn('me', { attack: [['me:Ludevic, Necrogenius', 'op']] });
+  check('Ludevic: attacks and mills a card', g.you.graveyard.length === gy1 + 1, g.you.graveyard.map(nm));
+  H.turn('op', {}); H.turn('me', { attack: [], main1: () => H.activate('me:Ludevic, Necrogenius', 0) });
+  const ex = g.you.exile.map(nm).sort().join(',');
+  check('Ludevic: exiles both creature cards and becomes Olag, a 4/4 copy of one with two +1/+1 counters', L.zone === 'battlefield' && nm(L) === "Olag, Ludevic's Hubris" && ex === 'Craw Wurm,Serra Angel' && ((L.counters || {})['+1/+1'] || 0) === 2 && g.chars(L).power === 6 && [...L.def.subtypes].includes('Zombie') && L.def.isLegendary, [nm(L), ex, L.counters, g.chars(L).power, [...L.def.subtypes]]);
+  check('Ludevic: no gap', H.skips().length === 0, H.skips());
+});
+row('Glacial Dragonhunt: the 3 damage is a reflexive trigger of a nonland discard, its target chosen after it (K2 scenario)', () => {
+  for (const disc of ['Hill Giant', 'Mountain']) {
+    const H = mk({ me: ['Sol Ring', 'Glacial Dragonhunt', 'Hill Giant', 'Mountain x10'], op: ['Hill Giant', 'Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me'), O = H.G('op');
+    H.put('op:Hill Giant'); for (let i = 0; i < 3; i++) H.put('me:Mountain');
+    H.put('me:Glacial Dragonhunt', 'hand'); H.put('me:' + disc, 'hand');
+    H.cast('me:Glacial Dragonhunt', { keepTurn: true }); H.settle();
+    const L = H.log(/./, 400), iD = L.findIndex(x => /discards Hill Giant/.test(x)), iT = L.findIndex(x => /targeting op's Hill Giant/.test(x));
+    const dead = O.you.graveyard.some(o => nm(o) === 'Hill Giant');
+    if (disc === 'Hill Giant') check('Glacial Dragonhunt: Hill Giant discarded, then the trigger aims at and kills op\'s Hill Giant', iD >= 0 && iT > iD && dead, L.slice(-8));
+    else check('Glacial Dragonhunt: only a land to discard: no discard, no damage', iD < 0 && iT < 0 && !dead && g.you.hand.some(o => nm(o) === 'Mountain'), L.slice(-8));
+    check('Glacial Dragonhunt: no gap (' + disc + ')', H.skips().length === 0, H.skips());
+  }
+  const H = mk({ me: ['Sol Ring', 'Glacial Dragonhunt', 'Mountain x10', 'Island x4'], op: ['Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  for (let i = 0; i < 2; i++) { H.put('me:Mountain'); H.put('me:Island'); }
+  const c = H.put('me:Glacial Dragonhunt', 'hand');
+  check('Glacial Dragonhunt: castable with no creature on the battlefield', !!g.castable(c, 'hand'), g.castable(c, 'hand'));
+});
+row('Loot, the Anomaly: a negative power assigns combat damage as though positive; threshold makes it bigger (house33)', () => {
+  const r = turn(['Sol Ring', 'Loot, the Anomaly', 'Plains x10'], ['Island x8'], (H, g) => { const L = H.put('me:Loot, the Anomaly'); L.sick = false; });
+  check('Loot: the pilot attacks with the -2/4 and it deals 2', did(r.log, /attack with Loot, the Anomaly/) && r.H.G('op').you.life + r.H.G('op2').you.life === 78, [r.log.filter(x => /attack/.test(x)), r.H.G('op').you.life, r.H.G('op2').you.life]);
+  check('Loot: no gap', r.H.skips().length === 0, r.H.skips());
+  const H = mk({ me: ['Sol Ring', 'Loot, the Anomaly', 'Grizzly Bears', 'Plains x16'], op: ['Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me'), O = H.G('op');
+  const L = H.put('me:Loot, the Anomaly'); L.sick = false; H.put('me:Grizzly Bears');
+  for (let i = 0; i < 7; i++) H.put('me:Plains', 'graveyard');
+  H.turn('me', { main1: () => H.activate('me:Loot, the Anomaly', 0), attack: [['me:Loot, the Anomaly', 'op']] });
+  check('Loot: threshold, Grizzly Bears sacrificed: -4/4, deals 4', !g.bf.some(o => nm(o) === 'Grizzly Bears') && O.you.life === 36, [O.you.life, g.bf.map(nm)]);
+  check('Loot: no gap (threshold)', H.skips().length === 0, H.skips());
+});
+row('Rally of Wings: not cast with no creature of ours (the filter\'s words "with flying" only narrow it) (house33 mix41)', () => {
+  const r = turn(['Sol Ring', 'Rally of Wings', 'Island x5', 'Plains x5'], ['Island x8'], (H, g) => { H.put('me:Island'); H.put('me:Plains'); H.put('me:Rally of Wings', 'hand'); });
+  check('Rally of Wings: kept in hand on an empty board', !did(r.log, /cast Rally of Wings/), r.log.filter(x => /cast/.test(x)));
+});
+row('Borrowing 100,000 Arrows: the AI\'s target opponent is the one with the most tapped creatures, not the fullest hand (house33 mix44)', () => {
+  const H = mk({ me: ['Sol Ring', 'Borrowing 100,000 Arrows', 'Island x10'], op: ['Island x8'], op2: ['Hill Giant', 'Craw Wurm', 'Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  for (let i = 0; i < 3; i++) H.put('me:Island'); H.put('me:Borrowing 100,000 Arrows', 'hand');
+  H.put('op2:Hill Giant').tapped = true; H.put('op2:Craw Wurm').tapped = true;
+  const O = H.G('op'), O2 = H.G('op2'); while (O.you.hand.length < O2.you.hand.length + 3 && O.you.library.length) O.move(O.you.library[0], 'hand');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  delete g.pilot.chooseTargetPlayer; delete g.pilot.chooseAnyTarget;   // (the AI's own choice, not the harness's)
+  const n0 = H.log(/./, 99999).length;
+  H.turn('me', { main1: () => real.mainPhase(g) });
+  const L = H.log(/./, 99999).slice(n0);
+  check('Borrowing 100,000 Arrows: cast at op2 (two tapped creatures): two cards drawn', did(L, /cast Borrowing 100,000 Arrows/) && g.you.hand.length === 2, [L.filter(x => /cast|draw/.test(x)), g.you.hand.length]);
+  check('Borrowing 100,000 Arrows: no gap', H.skips().length === 0, H.skips());
+});
+row('Murasa Sproutling: "card with a kicker ability" is read: the kicked trigger returns Burst Lightning, never Grizzly Bears (house33 mix)', () => {
+  for (const both of [true, false]) {
+    const H = mk({ me: ['Sol Ring', 'Murasa Sproutling', 'Burst Lightning', 'Grizzly Bears', 'Forest x10'], op: ['Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (let i = 0; i < 6; i++) H.put('me:Forest'); if (both) H.put('me:Burst Lightning', 'graveyard'); H.put('me:Grizzly Bears', 'graveyard');
+    H.put('me:Murasa Sproutling', 'hand');
+    H.cast('me:Murasa Sproutling', { mode: 'kicker', keepTurn: true }); H.settle();
+    const hand = g.you.hand.map(nm);
+    check('Murasa Sproutling: ' + (both ? 'Burst Lightning returned' : 'no kicker card: nothing returned'), both ? hand.includes('Burst Lightning') && !hand.includes('Grizzly Bears') : !hand.includes('Grizzly Bears'), hand);
+    check('Murasa Sproutling: no gap' + (both ? '' : ' (no kicker card)'), H.skips().length === 0, H.skips());
+  }
+});
+row('Start Your Engines: held with nothing that can attack (no Vehicle, a summoning-sick creature); cast before an attack (house33 mix44)', () => {
+  for (const ready of [false, true]) {
+    const H = mk({ me: ['Sol Ring', 'Start Your Engines', 'Hill Giant', 'Mountain x10'], op: ['Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    for (let i = 0; i < 4; i++) H.put('me:Mountain'); H.put('me:Start Your Engines', 'hand'); const hg = H.put('me:Hill Giant');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { hg.sick = !ready; real.mainPhase(g); }, main2: () => real.mainPhase(g) });
+    const L = H.log(/./, 99999).slice(n0), cast = did(L, /cast Start Your Engines/);
+    if (ready) check('Start Your Engines: cast, then Hill Giant attacks for 5', cast && H.G('op').you.life + H.G('op2').you.life === 75, [L.filter(x => /cast|attack/.test(x)), H.G('op').you.life, H.G('op2').you.life]);
+    else check('Start Your Engines: kept in hand when Hill Giant cannot attack', !cast, L.filter(x => /cast/.test(x)));
+  }
+});
+row('Narset of the Ancient Way −2: the AI discards a nonland card whose mana value kills, then the reflexive damage (card lock regression)', () => {
+  const H = mk({ me: ['Sol Ring', 'Narset of the Ancient Way', 'Hill Giant', 'Plains x10'], op: ['Hill Giant', 'Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me'), O = H.G('op');
+  const N = H.put('me:Narset of the Ancient Way'); H.put('op:Hill Giant'); H.put('me:Hill Giant', 'hand');
+  const n0 = H.log(/./, 99999).length;
+  H.activate('me:Narset of the Ancient Way', N.def.loyaltyAbilities.findIndex(r => /discard/.test(r.a.text || '')), { loyalty: true }); H.settle();
+  const L = H.log(/./, 99999).slice(n0);
+  check('Narset: Hill Giant discarded, 4 damage kills op\'s Hill Giant', did(L, /discards Hill Giant/) && did(L, /4 damage to op's Hill Giant/) && O.you.graveyard.some(o => nm(o) === 'Hill Giant'), L);
+  check('Narset: no gap', H.skips().length === 0, H.skips());
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
