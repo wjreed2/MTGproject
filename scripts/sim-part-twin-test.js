@@ -480,5 +480,12 @@ row('Proctor of Potential: "Activate only if you\'ve scried or surveilled this t
   check('no scry: not allowed; after Opt\'s scry: allowed; no gap', got.join() === 'false,0,true,0', got);
 });
 
+row('Predator\'s Rapport: "Choose target creature you control. You gain life equal to that creature\'s power plus its toughness." (a12)', () => {
+  const H = table(["Predator's Rapport", 'Craw Wurm', 'Forest x30'], ['Colossal Dreadmaw', 'Plains x30'], ['Plains x30']); const g = H.G('me');
+  H.t.active = g; g.phase = 'main1'; H.put('me:Craw Wurm'); H.put('op:Colossal Dreadmaw'); H.settle(); H.put("me:Predator's Rapport", 'hand');
+  H.cast("me:Predator's Rapport", { pool: ['G', 'C', 'C'] }); H.settle();
+  check('its own Craw Wurm (6/4): 10 life, not the opponent\'s Dreadmaw; no gap', g.you.life === 50 && !H.skips().length, [g.you.life, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

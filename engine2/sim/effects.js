@@ -22634,7 +22634,7 @@ function lifeAmount(g, e, ctx, rd, s) {
   if (rd.amount === 'all_but') return Math.max(0, lifeOf(g, s) - rd.allBut);   // T326: "lose all but 1 life"
   if (rd.amount === 'lost_entered') return (ctx.src && ctx.src.lostEntered) || 0;   // T326: Soulgorger Orgg's leaves trigger
   if (rd.amount === 'last_n') return (ctx.last || []).length;
-  if (rd.amount === 'aim_stat') { const o = ctx.statObj; return o && o.zone === 'battlefield' ? Math.max(0, (o.home || g).chars(o)[rd.stat] || 0) : 0; }   // T326 (lifeOp)   // T215: "you lose that much life" after a return (Asmodeus)
+  if (rd.amount === 'aim_stat') { const o = ctx.statObj; if (!o || o.zone !== 'battlefield') return 0; const c = (o.home || g).chars(o); return Math.max(0, rd.stat === 'sum' ? (c.power || 0) + (c.toughness || 0) : (c[rd.stat] || 0)); }   // (tw 'sum': Predator's Rapport)   // T326 (lifeOp)   // T215: "you lose that much life" after a return (Asmodeus)
   if (rd.cap === 'victim') return ctx.dealtCapN || 0;
   if (rd.cap === 'victim_xb') return Math.min(ctx.dealtCapN || 0, ((ctx.src && ctx.src.xColourSpent) || {}).B || 0);   // c5c34c (Soul Burn)   // T162: Drain Life: the damage dealt, each recipient's part capped (dealOne)
   // "…equal to the number of creatures they controlled that were destroyed this way" (Deadly Tempest): each player's own count
@@ -22804,8 +22804,8 @@ function lifeOp(g, e, ctx) {
   { const ra = rd.amount === 'aim_stat' ? rd : null; if (ra) {
     if (ctx.announcing) {
       if (ctx.statAim && ctx.statAim.has(e)) return false;
-      const cands = g.bf.concat(g.foreignBf ? g.foreignBf() : []).filter(o => o.zone === 'battlefield' && (o.home || g).isCreature(o) && legalTarget(g, o, ctx));
-      const st = o => (o.home || g).chars(o)[ra.stat] || 0;
+      const cands = (ra.mine ? g.bf : g.bf.concat(g.foreignBf ? g.foreignBf() : [])).filter(o => o.zone === 'battlefield' && (o.home || g) === (ra.mine ? g : (o.home || g)) && (o.home || g).isCreature(o) && legalTarget(g, o, ctx));   // (tw mine: "target creature you control")
+      const st = o => { const c = (o.home || g).chars(o); return ra.stat === 'sum' ? (c.power || 0) + (c.toughness || 0) : (c[ra.stat] || 0); };
       const pick = cands.length < 2 ? cands[0] : ((g.pilot.chooseCreatures && g.pilot.chooseCreatures(g, cands, 1, 'stat_' + ra.stat, ctx)) || [])[0] || cands.slice().sort((a, b) => st(b) - st(a) || (g.isForeign(b) ? 1 : 0) - (g.isForeign(a) ? 1 : 0))[0];
       (ctx.statAim = ctx.statAim || new Map()).set(e, pick || null); if (pick) notePick(pick, ctx);
       return false;
