@@ -942,5 +942,11 @@ row('Chorus of the Conclave', () => {
   check('Chorus cast itself: no counters, no gap', did(r.log, /cast Chorus/) && !r.H.skips().some(s => /Chorus/.test(s)), [r.H.skips(), r.log.filter(s => /Chorus/.test(s))]);
 });
 
+console.log('"Draw cards equal to the number of cards target opponent discarded this turn" with no discard yet (a30 game 5: Dream Salvage cast on turn 2 for nothing)');
+row('AI: Dream Salvage', () => {
+  const r = turn(['Dream Salvage', 'Island x20'], null, (H, g) => { puts(H, 'me', 'Island', 2); H.put('me:Dream Salvage', 'hand'); });
+  check('no discard this turn: not cast', !did(r.log, /cast Dream Salvage/), r.log.filter(s => /Dream|draws/.test(s)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
