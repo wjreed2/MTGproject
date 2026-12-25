@@ -829,5 +829,16 @@ for (const [label, blue, want] of [['no blue spell', false, false], ['an opponen
   check(`${label}: ${want ? 'cast' : 'kept'}`, did(log, /cast Seedtime/) === want, log.filter(l => /cast|extra/.test(l)));
 });
 
+console.log('"The next time damage would be dealt to this creature and/or you this turn, that damage is dealt to any target instead." (a26 game 76: Glarecaster, "damage amount: that damage")');
+for (const at of ['Glarecaster', 'me']) row('Glarecaster: a Bolt at ' + at, () => {
+  const H = table(['Glarecaster', 'Plains x20'], ['Lightning Bolt', 'Mountain x8']); const g = H.G('me'), op = H.G('op');
+  puts(H, 'me', 'Plains', 6); H.put('me:Glarecaster'); H.put('op:Mountain'); H.put('op:Lightning Bolt', 'hand');
+  const gc = g.bf.find(o => o.def.name === 'Glarecaster'), seats = [g, op, H.G('op2')], life0 = seats.map(x => x.you.life);
+  H.turn('me', { main1: () => { H.activate('me:Glarecaster', 0, { keepTurn: true }); H.aim(op, at === 'me' ? 'me' : gc); H.cast('op:Lightning Bolt', { keepTurn: true }); } });
+  const lost = seats.map((x, i) => life0[i] - x.you.life);
+  check(`${at}: the 3 damage goes to an opponent instead`, gc.zone === 'battlefield' && !(gc.damage > 0) && lost[0] === 0 && lost[1] + lost[2] === 3, [gc.zone, gc.damage, lost, H.log(/./, 5)]);
+  check('no gap', !H.skips().some(s => /Glarecaster/.test(s)), H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

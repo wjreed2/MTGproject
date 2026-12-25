@@ -88,6 +88,7 @@ function toFits(g, sh, rec) {
     case 'any': return true;
     case 'you': return !!pl && pl === h;
     case 'self': return !!o && o === sh.obj;
+    case 'self_you': return o ? o === sh.obj : !!pl && pl === h;   // tw a26 (Glarecaster: "this creature and/or you")
     case 'self_band': { if (!o || !sh.obj) return false; if (o === sh.obj) return true; const b = (sh.obj.home || h).bandOf ? (sh.obj.home || h).bandOf(sh.obj) : null; return !!b && b.includes(o); }   // c5c34c (Camel: it and creatures banded with it)
     case 'host': return !!sh.obj && (o ? o === sh.obj.attachedTo : !!sh.obj.enchantsPlayer && pl === (sh.obj.enchantsPlayer.game || sh.obj.enchantsPlayer));
     case 'players': return !!pl;
