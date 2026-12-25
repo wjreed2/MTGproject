@@ -1090,5 +1090,20 @@ row('AI: Shalai, Voice of Plenty under Solemnity', () => {
   }
 });
 
+console.log('A sacrifice for mana never takes the permanent whose ability it pays for (a35 game 150: Krark-Clan Ironworks sacrificed Argent Dais to pay Argent Dais\'s "{2}, {T}, Remove two oil counters": crash)');
+row('Krark-Clan Ironworks + Argent Dais', () => {
+  for (const thopter of [false, true]) {
+    const H = table(['Krark-Clan Ironworks', 'Argent Dais', 'Ornithopter', 'Plains x20'], ['Hill Giant', 'Mountain x8']); const g = H.G('me');
+    H.put('me:Krark-Clan Ironworks'); const dais = H.put('me:Argent Dais'); dais.tapped = false; dais.counters = { oil: 2 }; if (thopter) H.put('me:Ornithopter'); H.put('op:Hill Giant');
+    const rec = dais.def.activated.find(r => /oil counters/.test(r.a.text || ''));
+    const info = g.activatable(dais, rec);
+    if (!thopter) { check('only Argent Dais to sacrifice: not activatable', !info, info && info.plan); continue; }
+    check('an Ornithopter to sacrifice: activatable', !!info, null);
+    if (info) { g.activate(dais, rec, info); H.settle(); }
+    check('Ornithopter sacrificed, Argent Dais stays, Hill Giant exiled', !H.bf('me').includes('Ornithopter') && H.bf('me').some(n => /^Argent Dais/.test(n)) && H.z('op', 'exile').includes('Hill Giant'), [H.bf('me'), H.z('op', 'exile'), H.log(/./, 6)]);
+    check('no gap', !H.skips().length, H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
