@@ -162,7 +162,10 @@ function plotByExile(def) { return [].concat((def && def.abilities) || []).some(
   // e2 (Kellan Joins Up): "you may exile a nonland card … from your hand. If you do, it becomes plotted" (read/play_from_zone.js 'plotted')
   || /\byou may exile an? (?:nonland )?card (?:with mana value \d+ or less )?from (?:your hand|among them)\. if you do, it becomes plotted\b/i.test(String(a.text || ''))
   // T326 day A (Jace Reawakened): "You may exile a nonland card … from your hand. If you do, it becomes plotted." (read/grant_keyword.js form 'plotted')
-  || ((a.effects || []).some(e => e && e.op === 'exile') && (a.effects || []).some(e => e && e.op === 'grant_keyword' && /^it becomes plotted\.?$/i.test(String(e.text || '').trim()))))); }   // (e2, Make Your Own Luck: "from among them", read/grant_keyword.js 'plotted')
+  || ((a.effects || []).some(e => e && e.op === 'exile') && (a.effects || []).some(e => e && e.op === 'grant_keyword' && /^it becomes plotted\.?$/i.test(String(e.text || '').trim())))
+  // mix25 (Mohiam, Imperial Truthsayer): "exile the top card of two target players' libraries. For each nonland card exiled this way, …
+  // it becomes plotted" (read/play_from_zone.js 'plotted': each for its owner)
+  || ((a.effects || []).some(e => e && e.op === 'exile') && (a.effects || []).some(e => e && e.op === 'play_from_zone' && /^it becomes plotted(?:; its owner may cast it as a sorcery on a later turn without paying its mana cost)?\.?$/i.test(String(e.text || '').trim()))))); }   // (e2, Make Your Own Luck: "from among them", read/grant_keyword.js 'plotted')
 function costOf(def, lines, name, manaOnly) {
   const p = String(def.keywords.get(name) || '').trim();
   let words = null, line = null;

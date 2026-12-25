@@ -11988,7 +11988,10 @@ const OPS = {
     }
     if (rd.form === 'plotted') {   // e2 (Kellan Joins Up: read/play_from_zone.js): the card the exile before it took from the hand
       if (ctx.announcing) return false;
-      const cs = [...new Set([].concat(ctx.last || [], ctx.exiled || []))].filter(o => o && o.zone === 'exile' && !o.def.isLand);
+      // (mix25 Mohiam: another player's card exiled leaves a stand-in in ours (Game#borrow): the card itself is plotted, for its owner)
+      const raw = [...new Set([].concat(ctx.last || [], ctx.exiled || []))].filter(o => o && o.zone === 'exile' && !o.def.isLand);
+      for (const o of raw) if (o.stolen && o.stolen.card) { const i = g.you.exile.indexOf(o); if (i >= 0) g.you.exile.splice(i, 1); o.zone = 'gone'; }
+      const cs = [...new Set(raw.map(o => (o.stolen && o.stolen.card) || o))].filter(o => o.zone === 'exile' && !o.stolen);
       for (const o of cs) g.plot(o, ctx.src && ctx.src.def.name);
       return cs.length > 0;
     }
@@ -16736,7 +16739,7 @@ function restrictOnce(g, e, ctx, rd) {
       // T122: the add before it put the mana into the pool with this restriction (OPS.add_mana poolRec: ctx.manaOnly)
       if (ctx.announcing) return false;
       if (ctx.manaOnly) return true;
-      if (ctx.activated && ctx.src && ctx.abilityText && ctx.src.def && (ctx.src.def.activated || []).some(r => r.a && r.a.text === ctx.abilityText && r.a.rd && r.a.rd.chosenColourCost)) return true;   // (online mix, Throne of Eldraine: paid in the chosen colour, Game#activationCost)
+      if (ctx.activated && ctx.src && ctx.abilityText && ctx.src.def && (ctx.src.def.activated || []).some(r => r.a && r.a.text === ctx.abilityText && r.a.rd && (r.a.rd.chosenColourCost || r.a.rd.xColour))) return true;   // (online mix, Throne of Eldraine: paid in the chosen colour, Game#activationCost)
       return skip(g, ctx, 'spend-only rider on mana a spell or ability adds: the mana is not restricted');
     case 'lose_kw': {
       // "Permanents your opponents control lose hexproof and indestructible until end of turn" (Shadowspear): named keywords only
@@ -22690,6 +22693,12 @@ function lifeOp(g, e, ctx) {
     let any = false; for (const [h, n] of B.by) if (n === B.high && n > 0 && !h.eliminated) { h.loseLife(n); g.note(`    ${h.name} loses ${n} life`); any = true; }
     return any;
   }
+  if (rd.form === 'exiled_owner_mv') {   // mix25 (Mohiam; read/lose_life.js): each nonland card just exiled (another player's: the card behind its stand-in), its owner
+    if (ctx.announcing) return false;
+    const cs = [...new Set([].concat(ctx.last || [], ctx.exiled || []).map(o => o && ((o.stolen && o.stolen.card) || o)))].filter(o => o && o.def && !o.def.isLand && (o.def.mv || 0) > 0);
+    let any = false; for (const o of cs) { const h = o.home || g; if (h.eliminated) continue; h.loseLife(o.def.mv); g.note(`    ${h.name} loses ${o.def.mv} life (${o.def.name})`); any = true; }
+    return any;
+  }
   if (rd.form === 'any_pay_half') {   // e2 (Temporal Extortion; read/lose_life.js): each player in turn order (101.4) may pay
     if (ctx.announcing) return false;
     const T = g.table, all = T ? T.games.filter(h => !h.lost && !h.eliminated) : [g], i0 = Math.max(0, all.indexOf(T && T.active ? T.active : g));
@@ -26457,7 +26466,16 @@ function estimate(g, list, ctx) {
           && g.livingOpps && !g.livingOpps().some(p => p.game && p.game.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && p.game.isCreature(o) && legalTarget(g, o, { src: ctx && ctx.src })))) dmgNone = true;
         else if (w === 'each_opponent' || w === 'target_opponent' || w === 'target_player' || !f || /player|any target/i.test((f.text || '') + (e.text || '')) || !(f.types || []).length) v += 1.5; break; }
       case 'destroy': case 'exile': case 'bounce': case 'tuck': case 'sacrifice_forced': { const f = e.target && e.target.object;
-        if (f && f.all && f.controller !== 'opp' && !f.zone && (!e.zone_from || e.zone_from === 'battlefield')) v -= 50;
+        // (b79 Calming Verse: "then … destroy all enchantments you control" with none of ours: it costs us nothing, and is no sweeper)
+        if (f && f.all && f.controller !== 'opp' && !f.zone && (!e.zone_from || e.zone_from === 'battlefield')
+          && !(f.controller === 'you' && !g.bf.some(o => { try { return o.zone === 'battlefield' && !g.isForeign(o) && F.matches(g, Object.assign({}, f, { all: null, controller: null }), o, ctx && ctx.src); } catch (_) { return true; } }))) v -= 50;
+        // (b79 Calming Verse: "destroy all enchantments you don't control"): a one-sided mass removal of artifacts or enchantments is
+        // worth what it takes from the opponents (each one, at most 4); with none there it is worth nothing
+        if (e.op === 'destroy' && f && f.all && f.controller === 'opp' && !f.zone && (f.types || []).length && f.types.every(t => t === 'artifact' || t === 'enchantment') && g.table) {
+          const ff = Object.assign({}, f, { all: null, controller: null }); let k = 0;
+          for (const p of g.livingOpps()) for (const o of p.game.bf) { try { if (o.zone === 'battlefield' && !o.phasedOut && F.matches(g, ff, o, ctx && ctx.src) && !p.game.chars(o).keywords.has('indestructible')) k++; } catch (_) {} }
+          v += Math.min(4, k) * 1.5;
+        }
         // house C37 (Ashiok's −1, "exile each opponent's graveyard", with its own Consuming Aberration at 128/128 counting those
         // cards: it died): emptying graveyards our own creature's power and toughness count (its set_pt counts graveyard cards)
         // costs that creature

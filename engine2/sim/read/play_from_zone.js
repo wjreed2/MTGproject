@@ -541,6 +541,10 @@ function classify(e, rd, w, at, def, a) {
   // those cards onto the battlefield under their owners' control.": the top cards just shown, all or none (effects.js 'all_top_creatures';
   // the condition is its own)
   if (from === 'library' && to === 'battlefield' && who === 'each_player' && /^put those cards onto the battlefield under their owners'? control$/.test(w) && e.condition && /^if all cards revealed this way are creature cards$/i.test(String(e.condition.text || '').trim()) && /\beach player reveals the top card of their library\. if all cards revealed this way are creature cards, put those cards onto the battlefield under their owners'? control\.?$/.test(lc(at).trim())) { rd.form = 'all_top_creatures'; rd.condRead = true; return; }
+  // mix25 (Mohiam, Imperial Truthsayer): "exile the top card of two target players' libraries. For each nonland card exiled this way, its
+  // owner loses life … and it becomes plotted": each nonland card just exiled is plotted for its owner (Game#plot, 702.170; effects.js
+  // play_from_zone 'plotted')
+  if (from === 'exile' && who === 'owner' && /^it becomes plotted(?:; its owner may cast it as a sorcery on a later turn without paying its mana cost)?$/.test(lc(w || '').trim()) && /^nonland cards? exiled this way$/.test(lc(f.text || ''))) { rd.form = 'plotted'; return; }
   if (who && !['you', 'any'].includes(who) && !(who === 'target_player' && /^you\b/.test(w))) { rd.form = 'unread'; rd.unread = 'another player plays: ' + w; return; }
   // ── the command zone ──
   if (from === 'command' && f.or_self) { rd.form = 'self_command'; return; }
