@@ -7757,6 +7757,7 @@ const OPS = {
     const rd = PUMP.of(e, ctx.abilityText);
     if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'pump not read: ' + String(rd.unread).slice(0, 120));
     if (rd.covered) return false;
+    if (rd.animate) return OPS.change_type(g, Object.assign({ op: 'change_type', duration: e.duration, text: rd.animate }, /^they\b/i.test(rd.animate) ? {} : { target: e.target }), ctx);
     if (rd.stickerNone) return false;   // e3e415 (Wolf in _____ Clothing, read/pump.js): no sticker is put, so no "when you do"
     if (rd.double) return doublePT(g, e, ctx, rd);
     if (rd.pickDistinct) {   // T326 (Sigardian Zealot, read/pump.js): any number of creatures, no two with the same power; the AI its own, attackers first then the strongest of each power
@@ -8632,6 +8633,9 @@ const OPS = {
         if (pk.length) { g.revealed && g.revealed(pk, 'hand'); g.note(`    reveals ${pk.map(o => o.def.name).join(', ')}`); }
         ctx.revealedWay = pk; rvN = pk.length; }
       const n = rvN != null ? rvN : F.quantity(g, e.n, ctx, 1);
+      // tw a29 (Chorus of the Conclave entering itself): "that many additional" is the mana paid as another creature spell's additional cost
+      // (Game#_entered, obj.chorusPaid), never this permanent's own entry: none
+      if (n == null && e.n && /^that many additional$/i.test(String(e.n.formula || '').trim()) && ctx.src && require('./read/replacement').chorusOf(ctx.src.def)) return false;
       const nn = n == null && e.n && e.n.kind === 'x' && !e.n.formula ? 0 : n;      // X when it was not cast: 0 (107.3m)
       if (nn == null || !Number.isFinite(nn)) return skip(g, ctx, 'counter amount: ' + ((e.n && e.n.formula) || e.text || ''));
       const k = rd.choiceKinds && rd.choiceKinds.length ? (g.pilot.chooseCounterKind ? g.pilot.chooseCounterKind(g, ctx.src, rd.choiceKinds) : rd.choiceKinds[0]) : kind;
@@ -17175,8 +17179,8 @@ function shapeOp(g, e, ctx, rdOver) {
       const cands = [].concat(ctx.blinked || [], ctx.last || [], ctx.aimed ? [].concat(ctx.aimed) : [], ctx.evt && ctx.evt.obj && !aimedStep ? [ctx.evt.obj] : []);
       if (!cands.length && ctx.picked) for (const xs of ctx.picked.values()) for (const x of xs || []) if (x && x.zone === 'battlefield') cands.push(x);
       const live = [...new Set(cands)].filter(o => o && o.zone === 'battlefield');
-      objs = ctx.last && ctx.last.length ? live.filter(o => ctx.last.includes(o) || (ctx.blinked || []).includes(o)) : live.slice(0, 1);
-      if (!objs.length) objs = live.slice(0, 1);
+      objs = ctx.last && ctx.last.length ? live.filter(o => ctx.last.includes(o) || (ctx.blinked || []).includes(o)) : sc.plural ? live : live.slice(0, 1);
+      if (!objs.length) objs = sc.plural ? live : live.slice(0, 1);
     } else if (sc.k === 'each') {
       let whose = sc.whose, games = null;
       if (whose === 'target_player') { const tp = ctx.tpNow || (ctx.tpPick && [...ctx.tpPick.values()][0]) || null; games = tp && tp.self ? [g] : tp && tp.opp && tp.opp.game ? [tp.opp.game] : oppsFor(g, side(e, ctx, 'opp1')).map(p => p.game).filter(Boolean); }

@@ -2430,6 +2430,10 @@ class Game {
       this.note(`    ${obj.def.name} enters with ${opts.gyExiled} counter${opts.gyExiled === 1 ? '' : 's'}`); }
     // "Each other creature you control … enters with an additional +1/+1 counter on it" (Metallic Mimic, Gev): read once
     // (read/put_counter.js rd.extra) and applied with the entering counters (Game#entersExtras).
+    // tw a29 (Chorus of the Conclave, read/replacement.js chorusOf): the mana paid for it as an additional cost (Game#castCost, obj.chorusPaid):
+    // that many additional +1/+1 counters as the spell resolves into a creature, while one of them is still ours; spent once
+    if (obj.chorusPaid > 0) { const n = obj.chorusPaid; obj.chorusPaid = 0;
+      if (this.bf.some(o => o !== obj && o.zone === 'battlefield' && (o.home || this) === this && !o.phasedOut && !o.neutered && RR.chorusOf(o.def))) { entAdd('+1/+1', n); this.note(`    ${obj.def.name} enters with ${n} additional +1/+1 counter${n === 1 ? '' : 's'}`); } }
     obj.echoDone = false;   // "returns with a flying counter on it"
     if (obj.def._named === undefined) obj.def._named = namedModes(obj.def);
     if (obj.def._named && !obj.chosenMode) { const pick = this.pilot.chooseNamedMode ? this.pilot.chooseNamedMode(this, obj, obj.def._named) : null; obj.chosenMode = obj.def._named.includes(pick) ? pick : obj.def._named[0]; this.note(`    ${obj.def.name}: ${obj.chosenMode[0].toUpperCase() + obj.chosenMode.slice(1)} is chosen`); }
@@ -8792,7 +8796,14 @@ class Game {
     // T326: an offspring cost a static gives it (Game#optSpec; its own is d.opt's, above)
     if (mode !== 'free' && !offspring && !(d.opt && d.opt.offspring)) { const os = this.optSpec(obj, 'offspring');
       if (os && spareNow() >= optMv(os) && this.optPartsOk(os, obj) && this.pilot.wantsOptional && this.pilot.wantsOptional(this, obj, 'offspring', os, 1)) { addCost(cost, os.mana); offspring = os.mana; } }
-    // trip3 (Wicker Picker): sticker kicker a static gives it (Game#stickerKickSpec): {1} more, a ticket counter for it
+    // tw a29 (Chorus of the Conclave, read/replacement.js chorusOf): "As an additional cost to cast creature spells, you may pay any amount of
+    // mana": generic mana on top (601.2f), as much as the pilot wants of what is spare (obj.chorusPaid: that many +1/+1 counters as it enters)
+    let chorus = 0;
+    if (mode !== 'free' && d.isCreature && !obj.isToken && this.bf.some(o => o.zone === 'battlefield' && (o.home || this) === this && !o.phasedOut && !o.neutered && RR.chorusOf(o.def))) {
+      const max = Math.max(0, spareNow());
+      chorus = max > 0 ? Math.max(0, Math.min(max, (this.pilot.wantsOptional ? this.pilot.wantsOptional(this, obj, 'chorus', null, max) : 0) | 0)) : 0;
+      if (chorus) cost.generic += chorus;
+    }
     let stickerKick = null;
     if (mode !== 'free') { const sk = this.stickerKickSpec(obj);
       if (sk && spareNow() >= optMv(sk) && this.optPartsOk(sk, obj) && this.pilot.wantsOptional && this.pilot.wantsOptional(this, obj, 'sticker_kicker', sk, 1)) { addCost(cost, sk.mana); stickerKick = sk.mana; } }
@@ -9081,6 +9092,7 @@ class Game {
     let plan = this.planPay(cost, obj);
     // Twobrid ({2/W}): each symbol its colour or {2} (107.4e); the colour while it pays, else {2} for as many as it takes.
     for (let k = 1; !plan && cost.two && k <= cost.two.length; k++) { const c2 = twoWay(cost, k), p2 = this.planPay(c2, obj); if (p2) { Object.assign(cost, c2); plan = p2; } }
+    if (!plan && chorus) { cost.generic -= chorus; chorus = 0; plan = this.planPay(cost, obj); }
     if (!plan && squadCost) { for (let i = 0; i < squad; i++) subCost(cost, squadCost); squad = 0; squadCost = null; plan = this.planPay(cost, obj); }
     while (!plan && repeatCost && repeatN > 0) { subCost(cost, repeatCost); repeatN--; plan = this.planPay(cost, obj); }   // e3 (Taste of Paradise): fewer times
     if (!plan && offspring) { subCost(cost, offspring); offspring = null; plan = this.planPay(cost, obj); }
@@ -9126,7 +9138,7 @@ class Game {
       const plan2 = this.planPay(cost2, obj);
       if (plan2) lifeOr = { ac: orMana.ac, cost: cost2, plan: plan2 };
     }
-    return { pairRep, waterN, waterTap, defiler, cost, plan, x, mode, delve, delvePicks, convoke, improvised, convokePips, payKw, kicks, kickX, kickedWith, kickParts, spree, buyback: !!buyback, fullCost, entwine: !!entwine, escalate, replicate, squad, offspring: !!offspring, stickerKick: !!stickerKick, strive, lifeOr, splice, casualty, conspire, bargain, bargainPick, harmonizeTap, harmonizeCut, repeatN };
+    return { pairRep, waterN, waterTap, defiler, cost, plan, x, mode, delve, delvePicks, convoke, improvised, convokePips, payKw, kicks, kickX, kickedWith, kickParts, spree, buyback: !!buyback, fullCost, entwine: !!entwine, escalate, replicate, squad, chorus, offspring: !!offspring, stickerKick: !!stickerKick, strive, lifeOr, splice, casualty, conspire, bargain, bargainPick, harmonizeTap, harmonizeCut, repeatN };
   }
   /** T32: the Defilers that offer `obj` a pip cut for life (read/cost.js defilerOf): { src, colour, life } per one this player controls,
    *  for a permanent spell of its colour. */
@@ -10104,11 +10116,11 @@ class Game {
     if (obj.cmdCounterMana) { const cm = obj.cmdCounterMana; obj.cmdCounterMana = null; const n = this.commander2 ? obj.cmdCasts || 0 : this.you.commanderCasts; if (n > 0) { const c = Object.assign({}, obj.castCounters && obj.castCounters.key === this.turnKey ? obj.castCounters.c : null); c[cm.counter] = (c[cm.counter] || 0) + n; obj.castCounters = { key: this.turnKey, c, src: cm.src }; } }
     if (info.kicks && !d.keywords.has('kicker') && (d.additional || []).some(ac => ac && ac.kind === 'kicker' && /^you may pay (?:\{[wubrgc0-9]\})+\.?$/i.test(String(ac.text || '').trim()))) obj.addPaid = true;   // e3 (Undergrowth: read/cost.js optPay)
     obj.repeatPaid = d.repeatPay ? info.repeatN || 0 : 0;   // e3 (Taste of Paradise)
-    obj.kicked = info.kicks || 0; obj.kickedWith = info.kicks && info.kickedWith ? info.kickedWith.slice() : undefined; obj.squadPaid = d.opt && d.opt.squad ? info.squad || 0 : 0; obj.offspringPaid = !!(info.offspring && this.optSpec(obj, 'offspring')); obj.castFromHand = castFrom === 'hand'; obj.xPaid = info.kickX || info.x || 0; if (castFrom === 'exile') obj.exileCasts = (obj.exileCasts || 0) + 1;   // ("until this card is cast from exile": effects.js mana_target)
+    obj.kicked = info.kicks || 0; obj.kickedWith = info.kicks && info.kickedWith ? info.kickedWith.slice() : undefined; obj.squadPaid = d.opt && d.opt.squad ? info.squad || 0 : 0; obj.chorusPaid = info.chorus || 0; obj.offspringPaid = !!(info.offspring && this.optSpec(obj, 'offspring')); obj.castFromHand = castFrom === 'hand'; obj.xPaid = info.kickX || info.x || 0; if (castFrom === 'exile') obj.exileCasts = (obj.exileCasts || 0) + 1;   // ("until this card is cast from exile": effects.js mana_target)
     if (info.mode === 'facedown') this.note(`cast ${realName} face down (${info.morph}) for ${spent}`);   // (house D4: one line for one spell; the plain line below is for the other casts)
     // effect coverage: "Kicker {G} (You may pay an additional {G} as you cast this spell.)" — that line is done here, when the kicker is paid
     if (COV.COV.on && info.kicks > 0) for (const rec of d.statics) if (/^kicker\b/i.test(String(rec.a.text || '').trim())) for (const e of rec.a.effects || []) if (e.op === 'cost_increase') COV.paid(e, this);
-    if (info.mode !== 'facedown') this.note(`cast ${d.name}${info.x ? ' (X=' + info.x + ')' : ''}${info.kicks ? ' (kicked ' + info.kicks + '×)' : ''}${info.buyback ? ' with buyback (' + d.opt.buyback.text + ')' : ''}${info.entwine ? ' entwined (' + d.opt.entwine.text + ': all modes)' : ''}${info.replicate ? ' paying its replicate cost ' + info.replicate + '×' : ''}${obj.offspringPaid ? ' paying its offspring cost' : ''}${obj.squadPaid ? ' paying its squad cost ' + obj.squadPaid + '×' : ''}${obj.splicedWith ? ' with ' + obj.splicedWith.map(o => o.def.name).join(' and ') + ' spliced onto it' : ''}${obj.casualtyPaid ? ' (casualty paid)' : ''}${info.mode === 'fuse' ? ' fused (both halves)' : info.mode === 'awaken' ? ' for its awaken cost' : info.mode === 'cleave' ? ' for its cleave cost (the words in square brackets removed)' : info.mode === 'free' ? (obj.paidAs ? '' : ' without paying its mana cost') : info.mode === 'overload' ? ' with overload' : info.mode === 'bestow' ? ' for its bestow cost (an Aura spell)' : info.mode === 'prototype' ? ' prototyped (' + d.basePower + '/' + d.baseToughness + ')' : info.mode === 'disturb' ? ' with disturb, from the graveyard (transformed)' : info.mode === 'mtmte' ? ' converted, for its more than meets the eye cost' : info.mode === 'gyextra' ? ' from the graveyard (paying its extra costs)' : info.mode !== 'hand' && info.mode !== 'back' ? ' from ' + info.mode : ''} for ${spent}`);
+    if (info.mode !== 'facedown') this.note(`cast ${d.name}${info.x ? ' (X=' + info.x + ')' : ''}${info.kicks ? ' (kicked ' + info.kicks + '×)' : ''}${info.buyback ? ' with buyback (' + d.opt.buyback.text + ')' : ''}${info.entwine ? ' entwined (' + d.opt.entwine.text + ': all modes)' : ''}${info.replicate ? ' paying its replicate cost ' + info.replicate + '×' : ''}${obj.offspringPaid ? ' paying its offspring cost' : ''}${obj.squadPaid ? ' paying its squad cost ' + obj.squadPaid + '×' : ''}${obj.chorusPaid ? ' paying ' + obj.chorusPaid + ' more mana as an additional cost' : ''}${obj.splicedWith ? ' with ' + obj.splicedWith.map(o => o.def.name).join(' and ') + ' spliced onto it' : ''}${obj.casualtyPaid ? ' (casualty paid)' : ''}${info.mode === 'fuse' ? ' fused (both halves)' : info.mode === 'awaken' ? ' for its awaken cost' : info.mode === 'cleave' ? ' for its cleave cost (the words in square brackets removed)' : info.mode === 'free' ? (obj.paidAs ? '' : ' without paying its mana cost') : info.mode === 'overload' ? ' with overload' : info.mode === 'bestow' ? ' for its bestow cost (an Aura spell)' : info.mode === 'prototype' ? ' prototyped (' + d.basePower + '/' + d.baseToughness + ')' : info.mode === 'disturb' ? ' with disturb, from the graveyard (transformed)' : info.mode === 'mtmte' ? ' converted, for its more than meets the eye cost' : info.mode === 'gyextra' ? ' from the graveyard (paying its extra costs)' : info.mode !== 'hand' && info.mode !== 'back' ? ' from ' + info.mode : ''} for ${spent}`);
     this.turnCasts++; this.turnMana += spent; this.you.spellsThisTurn++; this.you.spellsThisGame = (this.you.spellsThisGame || 0) + 1;   // (T225: "the first spell you've cast this game", Once Upon a Time)
     if (d.isCreature) this.you.creatureSpellsThisTurn = (this.you.creatureSpellsThisTurn || 0) + 1;
     if (d.isCreature) { const T_ = this.table || this; T_.creatureCastSeq = (T_.creatureCastSeq || 0) + 1; }   // t326 (Soul Sculptor: "until a player casts a creature spell", layers.js live)

@@ -890,5 +890,95 @@ row('Harvest Hand // Scrounged Scythe', () => {
   check('no gap', !H.skips().some(s => /Harvest/.test(s)), H.skips());
 });
 
+console.log('An optional loop ends when its player likes (732.2a) (a28 game 18: two Enduring Scalelords feeding each other 20,000 times, "trigger cap reached", a drawn game)');
+row('Enduring Scalelord x2', () => {
+  const H = table(['Enduring Scalelord x2', 'Battlegrowth', 'Forest x20']); const g = H.G('me');
+  H.put('me:Enduring Scalelord'); H.put('me:Enduring Scalelord'); H.put('me:Forest'); H.put('me:Battlegrowth', 'hand');
+  const s = g.bf.filter(o => /Scalelord/.test(o.def.name)); H.aim(g, s[0]); H.t.active = g; g.phase = 'main1'; H.cast('me:Battlegrowth'); H.settle();
+  const n = s.map(o => (o.counters || {})['+1/+1'] || 0);
+  check('the loop stops on its own, no trigger cap, no draw', !H.skips().some(x => /trigger cap/.test(x)) && !H.t.over && n[0] > 5 && n[0] < 200, [n, H.skips()]);
+});
+
+console.log('Toxic Deluge at low life by the sweep path (a28 game 107: cast at 7 life, "9 creatures get +0/+0")');
+row('AI: Toxic Deluge, sweep path, 7 life', () => {
+  const opB = ['Hill Giant x6', 'Plains x8'];
+  const setup = life => (H, g) => { puts(H, 'me', 'Swamp', 3); for (let i = 0; i < 6; i++) H.put('op:Hill Giant'); H.put('me:Toxic Deluge', 'hand'); g.you.life = life; };
+  let r = turn(['Toxic Deluge', 'Swamp x20'], opB, setup(7), ['Hill Giant x6', 'Plains x8']);
+  check('at 7 life: not cast', !did(r.log, /cast Toxic Deluge/), r.log.filter(s => /Deluge|pays|creatures get/.test(s)));
+  r = turn(['Toxic Deluge', 'Swamp x20'], opB, setup(30), ['Hill Giant x6', 'Plains x8']);
+  check('at 30 life: cast, X paid', did(r.log, /cast Toxic Deluge/) && did(r.log, /pays \d+ life/), r.log.filter(s => /Deluge|pays/.test(s)));
+});
+
+console.log('A spell that doubles our damage this turn needs a creature to attack with (a28 game 113: Insult // Injury cast on turn 3 with no creature)');
+row('AI: Insult // Injury', () => {
+  let r = turn(['Insult // Injury', 'Mountain x20'], null, (H, g) => { puts(H, 'me', 'Mountain', 3); H.put('me:Insult // Injury', 'hand'); });
+  check('no creature: not cast', !did(r.log, /cast Insult/), r.log.filter(s => /Insult|double/.test(s)));
+  r = turn(['Insult // Injury', 'Hill Giant x2', 'Mountain x20'], null, (H, g) => { puts(H, 'me', 'Mountain', 3); H.put('me:Hill Giant'); H.put('me:Hill Giant'); g.bf.forEach(o => { o.sick = false; }); H.put('me:Insult // Injury', 'hand'); });
+  check('two Hill Giants to attack with: cast', did(r.log, /cast Insult/), r.log.filter(s => /Insult|attack/.test(s)));
+});
+
+console.log('"Untap all nonland permanents you control" with nothing of ours tapped and no mana permanent (a28 game 10: Dramatic Reversal cast first thing on turn 6, untapping nothing)');
+row('AI: Dramatic Reversal, nothing to untap', () => {
+  const r = turn(['Dramatic Reversal', 'Thrasios, Triton Hero', 'Horizon Chimera', 'Ivy Lane Denizen', 'Island x20'], null, (H, g) => { puts(H, 'me', 'Island', 5); H.put('me:Thrasios, Triton Hero'); H.put('me:Horizon Chimera'); H.put('me:Ivy Lane Denizen'); H.put('me:Dramatic Reversal', 'hand'); });
+  check('not cast', !did(r.log, /cast Dramatic Reversal/), r.log.filter(s => /cast|untap/.test(s)));
+});
+
+console.log('"Choose one: sacrifice any number of creatures …; or pay any amount of life, then look at that many cards …" at low life (a29 game 30: Plunge into Darkness at 5 life, "pays no life")');
+row('AI: Plunge into Darkness', () => {
+  const setup = life => (H, g) => { puts(H, 'me', 'Swamp', 2); H.put('me:Zulaport Cutthroat'); H.put('me:Plunge into Darkness', 'hand'); g.you.life = life; g.you.landPlays = 0; };
+  let r = turn(['Plunge into Darkness', 'Zulaport Cutthroat', 'Swamp x30'], null, setup(5));
+  check('at 5 life: not cast for nothing', !did(r.log, /pays no life/), r.log.filter(s => /Plunge|pays|mode/.test(s)));
+  r = turn(['Plunge into Darkness', 'Zulaport Cutthroat', 'Swamp x30'], null, setup(30));
+  check('at 30 life: cast, life paid', did(r.log, /cast Plunge into Darkness/) && did(r.log, /pays \d+ life/), r.log.filter(s => /Plunge|pays|mode/.test(s)));
+});
+
+console.log('"As an additional cost to cast creature spells, you may pay any amount of mana. If you do, that creature enters with that many additional +1/+1 counters on it." (a29: Chorus of the Conclave, "counter amount: that many additional")');
+row('Chorus of the Conclave', () => {
+  let r = turn(['Chorus of the Conclave', 'Grizzly Bears', 'Forest x20'], null, (H, g) => { H.put('me:Chorus of the Conclave'); puts(H, 'me', 'Forest', 5); g.you.landPlays = 0; H.put('me:Grizzly Bears', 'hand'); });
+  const b = r.g.bf.find(o => o.def.name === 'Grizzly Bears');
+  check('Grizzly Bears cast paying 3 more: three +1/+1 counters', !!b && ((b.counters || {})['+1/+1'] || 0) === 3, [b && b.counters, r.log.filter(s => /Bears/.test(s))]);
+  check('no gap', !r.H.skips().some(s => /Chorus/.test(s)), r.H.skips());
+  r = turn(['Chorus of the Conclave', 'Forest x20', 'Plains x20'], null, (H, g) => { puts(H, 'me', 'Forest', 4); puts(H, 'me', 'Plains', 4); g.you.landPlays = 0; H.put('me:Chorus of the Conclave', 'hand'); });
+  check('Chorus cast itself: no counters, no gap', did(r.log, /cast Chorus/) && !r.H.skips().some(s => /Chorus/.test(s)), [r.H.skips(), r.log.filter(s => /Chorus/.test(s))]);
+});
+
+console.log('"Draw cards equal to the number of cards target opponent discarded this turn" with no discard yet (a30 game 5: Dream Salvage cast on turn 2 for nothing)');
+row('AI: Dream Salvage', () => {
+  const r = turn(['Dream Salvage', 'Island x20'], null, (H, g) => { puts(H, 'me', 'Island', 2); H.put('me:Dream Salvage', 'hand'); });
+  check('no discard this turn: not cast', !did(r.log, /cast Dream Salvage/), r.log.filter(s => /Dream|draws/.test(s)));
+});
+
+console.log('"Until your next turn, all lands you control become 2/2 Elemental creatures with reach, indestructible, and haste. They\'re still lands." (a30 game 11: Sylvan Awakening did nothing, no gap)');
+row('Sylvan Awakening', () => {
+  const H = table(['Sylvan Awakening', 'Forest x20']); const g = H.G('me');
+  for (let i = 0; i < 3; i++) H.put('me:Forest'); H.put('me:Sylvan Awakening', 'hand');
+  H.t.active = g; g.phase = 'main1'; H.cast('me:Sylvan Awakening'); H.settle();
+  const fs = () => g.bf.filter(o => o.def.name === 'Forest');
+  check('each Forest is a 2/2 creature with reach, indestructible, haste', fs().every(o => g.isCreature(o) && g.chars(o).power === 2 && g.chars(o).toughness === 2 && g.hasKw(o, 'indestructible') && g.hasKw(o, 'reach')), fs().map(o => [g.isCreature(o), g.chars(o).power]));
+  H.turn('op', {}); check('still creatures on the opponent\'s turn', fs().every(o => g.isCreature(o)));
+  H.turn('me', {}); check('not creatures from our next turn', fs().every(o => !g.isCreature(o)), fs().map(o => g.isCreature(o)));
+  check('no gap', !H.skips().length, H.skips());
+});
+
+console.log('A self-animation filed as a pump (Stuffed Bear: "{2}: This artifact becomes a 4/4 green Bear artifact creature until end of turn.", did nothing)');
+row('Stuffed Bear', () => {
+  const H = table(['Stuffed Bear', 'Forest x20']); const g = H.G('me');
+  for (let i = 0; i < 3; i++) H.put('me:Forest'); H.put('me:Stuffed Bear');
+  H.t.active = g; g.phase = 'main1'; H.activate('me:Stuffed Bear', 0); H.settle();
+  const b = g.bf.find(o => o.def.name === 'Stuffed Bear');
+  check('a 4/4 creature this turn', g.isCreature(b) && g.chars(b).power === 4 && g.chars(b).toughness === 4, [g.isCreature(b), g.chars(b).power]);
+});
+
+console.log('"Untap up to six target lands. They become 6/6 Elemental creatures. They\'re still lands." (Nissa, Sage Animist: one land, or none, animated)');
+row('Nissa, Sage Animist -7', () => {
+  const H = table(['Nissa, Vastwood Seer // Nissa, Sage Animist', 'Forest x20']); const g = H.G('me');
+  for (let i = 0; i < 3; i++) H.put('me:Forest'); H.put('me:Nissa, Vastwood Seer // Nissa, Sage Animist');
+  const n = g.bf.find(o => /Nissa/.test(o.def.name)); n.frontDef = n.def; n.def = n.def.backDef; n.counters = { loyalty: 8 };
+  g.bf.forEach(o => { if (o.def.isLand) o.tapped = true; });
+  H.t.active = g; g.phase = 'main1'; H.activate('me:' + n.def.name, n.def.loyaltyAbilities.findIndex(r => /6\/6/.test(r.a.text)), { loyalty: true }); H.settle();
+  const ls = g.bf.filter(o => o.def.isLand);
+  check('every land untapped and a 6/6 creature', ls.length >= 3 && ls.every(o => !o.tapped && g.isCreature(o) && g.chars(o).power === 6), ls.map(o => [o.tapped, g.isCreature(o), g.chars(o).power]));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
