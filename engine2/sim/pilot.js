@@ -1648,6 +1648,40 @@ function makePilot(options) {
     let fits = []; try { fits = pool.filter(([h, o]) => F.matches(h, Object.assign({}, f, { zone: null, text: null }), o, obj)); } catch (_) { return false; }
     return fits.length > 0 && fits.every(([, o]) => statOf(o, k) >= g.you.life);
   };
+  // house36 (Bill the Pony cast at 1 life into an opponent's Aether Sting, "Whenever an opponent casts a creature spell, this
+  // enchantment deals 1 damage to that player"): the fixed damage or life loss other players' cast triggers deal to this spell's
+  // caster ("that player", rd.player 'evt'), counted over the triggers whose spell words fit it
+  const castToll = (g, obj) => {
+    if (!g.table || !obj || !obj.def) return 0;
+    let n = 0;
+    for (const h of g.table.games) { if (h === g || h.eliminated) continue;
+      for (const o of h.bf) { if (o.phasedOut) continue;
+        for (const r of o.def.triggers || []) {
+          const t = r.a && r.a.trigger; if (!t || t.event !== 'cast_spell' || (t.controller_scope !== 'opponent' && t.controller_scope !== 'any')) continue;
+          const hits = (r.a.effects || []).filter(e => e && (e.op === 'damage' || e.op === 'lose_life') && !e.condition && e.n && e.n.kind === 'fixed' && e.rd && (e.rd.player === 'evt' || e.rd.who === 'evt'));
+          if (!hits.length) continue;
+          let ok = true;
+          try { ok = (!t.subject || F.matches(h, t.subject, obj, o, obj)) && (!t.condition || F.condition(h, t.condition, { src: o }) !== false); } catch (_) { ok = true; }
+          if (ok) n += hits.reduce((k, e) => k + (+e.n.value || 0), 0);
+        } } }
+    return n;
+  };
+  // house36 (Nazgûl cast at 6 life with three lands under an opponent's Manabarbs, "Whenever a player taps a land for mana, this
+  // enchantment deals 1 damage to that player", and a Ghyrson Starn that made each of those 3): the fixed damage or life loss
+  // tapping one land of ours for mana costs, from any player's tapped-for-mana triggers whose words take our lands
+  const tapToll = g => {
+    const games = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
+    let n = 0;
+    for (const h of games) for (const o of h.bf) { if (o.phasedOut) continue;
+      for (const r of o.def.triggers || []) {
+        const t = r.a && r.a.trigger; if (!t || t.event !== 'tapped_for_mana') continue;
+        if (!(t.controller_scope === 'any' || (h !== g && t.controller_scope === 'opponent'))) continue;
+        const sub = t.subject || {}; if (sub.types && sub.types.length && !sub.types.includes('land')) continue;
+        if (h === g ? sub.controller === 'opp' : sub.controller === 'you') continue;
+        for (const e of r.a.effects || []) if (e && (e.op === 'damage' || e.op === 'lose_life') && !e.condition && e.n && e.n.kind === 'fixed' && e.rd && (e.rd.player === 'evt' || e.rd.who === 'evt')) n += +e.n.value || 0;
+      } }
+    return n;
+  };
   const noPlainTarget = (g, obj) => {
     const d = obj && obj.def; if (!d || d.isPermanent || d.isLand || !g.targetsAvailable || obj.isCopy || d.fuseDef || d.backDef) return false;
     const effs = (d.statics || []).flatMap(x => (x.a && x.a.effects) || []);
@@ -1678,6 +1712,11 @@ function makePilot(options) {
       if (ownSacNone(g, obj.def)) return;
       if (noPlainTarget(g, obj)) return;
       if (lethalSelfLoss(g, obj)) return;
+      if (g.table && !g.lifeFrozen?.()) {   // (house36: their cast trigger, or the lands it taps under a Manabarbs, would kill us or leave too little)
+        const per = tapToll(g), taps = per > 0 ? Math.min(+obj.def.mv || 0, g.bf.filter(o => o.def.isLand && !o.tapped && !o.phasedOut).length) : 0;
+        const tap = per * taps, toll = castToll(g, obj) + tap;
+        if (toll >= g.you.life || (toll >= 3 && g.you.life - toll <= Math.max(2, tap))) return;
+      }
       // house C39 (Yuriko's deck paying 4, 5 and 7 for its Ninjas in the first main phase with an attacker ready): a card with
       // ninjutsu waits for combat while a creature of ours can attack (the second main phase casts it if no swap happened)
       if (mode === 'hand' && obj.def.ninjutsu && g.table && g.phase === 'main1' && g.bf.some(o => g.isCreature(o) && canAttack(g, o))) return;

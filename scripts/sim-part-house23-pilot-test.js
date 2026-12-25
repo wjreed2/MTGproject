@@ -2499,5 +2499,27 @@ row('Pact of the Serpent: never aimed at itself when the X life it loses is all 
   const r = turn(['Sol Ring', 'Infectious Inquiry', 'Swamp x10'], ['Island x8'], (H, g) => { H.put('me:Swamp'); H.put('me:Swamp'); H.put('me:Infectious Inquiry', 'hand'); g.you.life = 2; });
   check('Infectious Inquiry at 2 life: kept in hand', !did(r.log, /cast Infectious Inquiry/) && !did(r.log, /me is out/), r.log.filter(x => /cast|out/.test(x)));
 });
+row('A spell is not cast into another player\'s cast trigger that would kill its caster (house36, Bill the Pony at 1 life into Aether Sting)', () => {
+  for (const [life, opc, spell, cast] of [[1, 'Aether Sting', 'Grizzly Bears', false], [2, 'Aether Sting', 'Grizzly Bears', true], [1, 'Aether Sting', 'Divination', true], [6, 'Ruric Thar, the Unbowed', 'Divination', false], [7, 'Ruric Thar, the Unbowed', 'Divination', false], [6, 'Ruric Thar, the Unbowed', 'Grizzly Bears', true]]) {
+    const H = mk({ me: ['Sol Ring', 'Grizzly Bears', 'Divination', 'Forest x4', 'Island x4'], op: [opc, 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    H.put('me:Forest'); H.put('me:Island'); H.put('me:Island'); H.put('me:' + spell, 'hand'); H.put('op:' + opc); g.you.life = life;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length; H.turn('me', { main1: () => real.mainPhase(g) });
+    const L = H.log(/./, 99999).slice(n0);
+    check(`${spell} at ${life} life against ${opc}: ${cast ? 'cast' : 'held'}`, did(L, new RegExp('cast ' + spell)) === cast && !did(L, /me is out/), L.filter(x => /cast|out/.test(x)));
+  }
+});
+row('A spell is not cast when the lands it taps under a Manabarbs would kill its caster (house36, Nazgul at 6 life with Ghyrson Starn)', () => {
+  for (const [life, spell, cast] of [[3, 'Hill Giant', false], [6, 'Hill Giant', false], [9, 'Hill Giant', true], [20, 'Hill Giant', true], [2, 'Llanowar Elves', true]]) {
+    const H = mk({ me: ['Sol Ring', 'Hill Giant', 'Llanowar Elves', 'Forest x4', 'Mountain x4'], op: ['Manabarbs', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    H.put('me:Forest'); H.put('me:Mountain'); H.put('me:Mountain'); H.put('me:Mountain'); H.put('me:' + spell, 'hand'); H.put('op:Manabarbs'); g.you.life = life;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length; H.turn('me', { main1: () => real.mainPhase(g) });
+    const L = H.log(/./, 99999).slice(n0);
+    check(`${spell} at ${life} life under Manabarbs: ${cast ? 'cast' : 'held'}`, did(L, new RegExp('cast ' + spell)) === cast && !did(L, /me is out/), [L.filter(x => /cast|out|life/.test(x)), g.you.life]);
+  }
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
