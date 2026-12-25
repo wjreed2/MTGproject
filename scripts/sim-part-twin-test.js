@@ -760,5 +760,17 @@ for (const [label, extra, want] of [['no creature, nothing else in hand', null, 
   check(`${label}: ${want ? 'cast' : 'kept'}`, did(log, /cast Rishkar's Expertise/) === want, log.filter(l => /cast|play/.test(l)));
 });
 
+console.log('"Sacrifice a creature. Rupture deals damage equal to that creature\'s power …" with no creature to sacrifice deals none, and the AI does not cast it (a25 game 161: Rupture, "damage amount: that creature\'s power")');
+row('Rupture, nothing to sacrifice', () => {
+  const H = table(['Rupture', 'Mountain x20'], ['Hill Giant', 'Plains x8']); const g = H.G('me');
+  puts(H, 'me', 'Mountain', 3); H.put('me:Rupture', 'hand'); H.put('op:Hill Giant');
+  H.t.active = g; g.phase = 'main1'; H.cast('me:Rupture'); H.settle();
+  check('no damage, no gap', g.you.life === 40 && H.G('op').you.life === 40 && H.bf('op').includes('Hill Giant') && !H.skips().some(s => /Rupture/.test(s)), [g.you.life, H.G('op').you.life, H.bf('op'), H.skips()]);
+});
+row('Rupture: the AI with no creature', () => {
+  const { log } = turn(['Rupture', 'Mountain x20'], ['Hill Giant x6', 'Plains x8'], (H) => { puts(H, 'me', 'Mountain', 4); H.put('me:Rupture', 'hand'); puts(H, 'op', 'Hill Giant', 6); puts(H, 'op2', 'Hill Giant', 4); }, ['Hill Giant x4', 'Plains x8']);
+  check('kept', !did(log, /cast Rupture/), log.filter(l => /cast|play/.test(l)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

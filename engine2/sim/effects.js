@@ -23989,6 +23989,9 @@ function dealDamage(g, e, ctx) {
   g.dmgBatch(() => {
     for (const src of srcs) {
       const base = perPlayer ? null : dmgAmount(g, e, rd, ctx, src);
+      // tw a25 (Rupture with no creature to sacrifice: "Sacrifice a creature. Rupture deals damage equal to that creature's power …"):
+      // no creature was sacrificed, so there is no "that creature" and no damage (608.2h has no last known object to read)
+      if (!perPlayer && base == null && Array.isArray(ctx.sacrificedAll) && !ctx.sacrificedAll.length && /^that creature'?s (?:power|toughness)$/i.test(String((e.n && e.n.formula) || ''))) continue;
       if (!perPlayer && (base == null || !Number.isFinite(base))) { skip(g, ctx, 'damage amount: ' + ((e.n && (e.n.formula || e.n.kind)) || '?')); continue; }
       ctx.amount = base;
       const share = rd.divided === 'evenly' ? Math.floor(base / Math.max(1, (ctx.dmgSplit && ctx.dmgSplit.get(e)) ? ctx.dmgSplit.get(e).length : to.length)) : null;

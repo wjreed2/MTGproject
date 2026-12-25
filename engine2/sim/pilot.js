@@ -1086,6 +1086,9 @@ function makePilot(options) {
     if (p.sweeper) {
       // At a real table: sweep when the opponents' boards outweigh ours by a wide margin.
       if (!g.table) return -1;
+      // tw a25 (Rupture with no creature of ours: "Sacrifice a creature. Rupture deals damage equal to that creature's power to each
+      // creature without flying and each player"): a sweeper every step of which does nothing on this board
+      if (ex('timing') && !d.isPermanent && g.you && deadNow(g, spellEffects(d), { src: obj })) return -1;
       // Count what the sweeper would actually kill on each side: a one-sided one (everything that isn't
       // enchanted, everything with toughness 3 or less) costs us little and is cast much sooner.
       const toll = ex('sweep') ? sweepToll(g, d) : null;
