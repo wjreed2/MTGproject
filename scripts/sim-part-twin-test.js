@@ -1114,5 +1114,16 @@ row('AI: Ondu Spiritdancer under Enchanted Evening', () => {
   check('it copies itself, then stops (at most 51 Spiritdancers, the loop not cut by the kernel)', n > 1 && n <= 51 && !H.log(/more than 20000 triggers/, 1).length, [n, Date.now() - t0]);
 });
 
+console.log('"If this spell was cast from a graveyard, put a +1/+1 counter on each of them for every three cards in your graveyard." (a35: Recursive Recruitment, "filter: each of the created Cadet tokens"; "for every three" counted every card)');
+row('Recursive Recruitment (flashback)', () => {
+  const H = table(['Recursive Recruitment', 'Island x30']); const g = H.G('me');
+  for (let i = 0; i < 7; i++) H.put('me:Island', 'graveyard'); H.put('me:Recursive Recruitment', 'graveyard'); H.t.active = g; g.phase = 'main1';
+  const n0 = g.you.graveyard.length - 1;
+  H.cast('me:Recursive Recruitment', { from: 'graveyard', mode: 'flashback' });
+  const cs = g.bf.filter(o => o.def.name === 'Cadet');
+  check(`two Cadets, each with ${Math.floor(n0 / 3)} +1/+1 counters (${n0} other cards in the graveyard)`, n0 >= 6 && cs.length === 2 && cs.every(o => ((o.counters || {})['+1/+1'] || 0) === Math.floor(n0 / 3)), [n0, cs.map(o => o.counters), H.log(/./, 4)]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
