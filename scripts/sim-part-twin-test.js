@@ -1432,5 +1432,14 @@ row('Choreographed Sparks needs a spell', () => {
   check('not with an empty stack, yes with my Bolt on it', !empty && withBolt, [empty, withBolt]);
 });
 
+console.log('A mode that only damages a player is not chosen when every opponent prevents all damage dealt to them (a39 game 7: Boros Charm\'s 4 damage at a Glacial Chasm player)');
+row('Boros Charm and Glacial Chasm', () => {
+  const H = table(['Boros Charm', 'Mountain x20'], ['Glacial Chasm', 'Plains x20'], ['Glacial Chasm', 'Plains x20']); const g = H.G('me'); H.t.active = g; g.phase = 'main1';
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+  puts(H, 'me', 'Mountain', 2); puts(H, 'op', 'Plains', 2); puts(H, 'op2', 'Plains', 2); H.put('op:Glacial Chasm'); H.put('op2:Glacial Chasm');
+  H.put('me:Boros Charm', 'hand'); H.cast('me:Boros Charm'); H.settle();
+  check('not the damage mode', !H.log(/choosing mode 1 of 3|is prevented/, 6).length, H.log(/mode|prevent/i, 4));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

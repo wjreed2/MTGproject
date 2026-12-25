@@ -3425,6 +3425,15 @@ function makePilot(options) {
       // Spree: the modes were chosen, and paid for, as the spell was cast.
       if ((rd.cost === 'spree' || rd.cost === 'tiered') && ctx && ctx.src && ctx.src.spreePicks) return ctx.src.spreePicks;
       let legal = M.legal || (M.options || []).map((_, i) => i);
+      // tw a39 game 7 (Boros Charm's "4 damage to target player or planeswalker" chosen at the one opponent left, under Glacial Chasm's
+      // "Prevent all damage that would be dealt to you"): a mode that only damages a player, with every opponent shielded from damage
+      // and no planeswalker of theirs to hit, is left when there is another
+      if (g.table && legal.length > 1) {
+        const shielded = p => !!p.game.you.protected || p.game.bf.some(o => /prevent all damage that would be dealt to you\./i.test(o.def.text || ''));
+        const opps = g.livingOpps(), walkers = opps.some(p => p.game.bf.some(o => o.def.isPlaneswalker));
+        const faceOnly = i => { const os = [].concat((M.options || [])[i]).filter(Boolean); return os.length > 0 && os.every(x => x.op === 'damage' && /\btarget (?:player|opponent)(?: or planeswalker)?\b/i.test(String(x.text || '')) && !/\b(?:creature|any target)\b/i.test(String(x.text || ''))); };
+        if (opps.length && opps.every(shielded) && !walkers) { const kept = legal.filter(i => !faceOnly(i)); if (kept.length) legal = kept; }
+      }
       // tw a29 game 30 (Plunge into Darkness): a mode that opens with a payment of life the AI would make 0 of is left when there is
       // another (choose one) (only that: a quantity the probe cannot see yet reads 0, Cemetery Desecrator's -X/-X)
       if ((M.choose || 1) === 1 && legal.length > 1 && g.table) { let lv = legal; try { lv = legal.filter(i => { const os = [].concat((M.options || [])[i]); return !(payAnyLife(os[0]) && deadNow(g, os, ctx)); }); } catch (_) { lv = legal; } if (lv.length && lv.length < legal.length) legal = lv; }
