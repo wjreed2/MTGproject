@@ -1298,5 +1298,17 @@ row('Goro-Goro and Satoru, all hasty', () => {
   check('activated once at most', n <= 1, log.filter(x => /activate|haste/.test(x)));
 });
 
+console.log('"If X is 5 or more, it enters with an additional X +1/+1 counters" for a creature put onto the battlefield, not cast: X is 0 (r10 game 94: Apocalypse Hydra by The First Tyrannic War)');
+row('Apocalypse Hydra, put and cast', () => {
+  const H = table(['The First Tyrannic War', 'Apocalypse Hydra', 'Mountain x20']); const g = H.G('me'); H.t.active = g; g.phase = 'main1';
+  puts(H, 'me', 'Mountain', 6); H.put('me:Apocalypse Hydra', 'hand'); H.put('me:The First Tyrannic War'); H.settle();
+  const h = g.bf.find(o => o.def.name === 'Apocalypse Hydra');
+  check('put: one counter for each land, no gap', !!h && (h.counters || {})['+1/+1'] === 6 && !H.skips().length, [h && h.counters, H.skips()]);
+  const H2 = table(['Apocalypse Hydra', 'Mountain x20']); const g2 = H2.G('me'); H2.t.active = g2; g2.phase = 'main1';
+  H2.put('me:Apocalypse Hydra', 'hand'); H2.cast('me:Apocalypse Hydra', { x: 5 }); H2.settle();
+  const h2 = g2.bf.find(o => o.def.name === 'Apocalypse Hydra');
+  check('cast for X=5: ten counters', !!h2 && (h2.counters || {})['+1/+1'] === 10, [h2 && h2.counters, H2.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

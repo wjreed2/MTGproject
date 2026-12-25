@@ -3925,7 +3925,10 @@ function evalRd(g, rd, ctx, src) {
     case 'crafting': return !!(ctx && ctx.evt && ctx.evt.crafting === g);   // e2 (Market Gnome)
     case 'dungeon': if (rd.name) { const did = (g.dungeonsCompleted || []).some(n => n.toLowerCase() === rd.name); return rd.neg ? !did : did; } return (g.dungeonsDone || 0) > 0;
     case 'x': return ctx && ctx.x != null ? CMP[rd.cmp](ctx.x, rd.n) : ctx && ctx.xWhere != null ? CMP[rd.cmp](ctx.xWhere, rd.n)
-      : src && ctx && ctx.evt && ctx.evt.obj === src && (src.paidX != null || !src.wasCast) ? CMP[rd.cmp](src.wasCast ? src.paidX || 0 : 0, rd.n) : undefined;   // (c5c34c Kinetic Ooze: its own enters trigger, the X paid to cast it, as it last was if it has left; not cast: 0, 107.3m)   // T110: an X the ability defines by its words ('where X is …', filter.js quantity ctx.xWhere)
+      : src && ctx && ctx.evt && ctx.evt.obj === src && (src.paidX != null || !src.wasCast) ? CMP[rd.cmp](src.wasCast ? src.paidX || 0 : 0, rd.n)
+      // tw r10 game 94 (Apocalypse Hydra put onto the battlefield by The First Tyrannic War: "If X is 5 or more, it enters with an
+      // additional X +1/+1 counters"): a permanent with {X} in its cost that was not cast has X 0 as it enters too (107.3m)
+      : src && !src.wasCast && src.def && src.def.cost && src.def.cost.x ? CMP[rd.cmp](0, rd.n) : undefined;   // (c5c34c Kinetic Ooze: its own enters trigger, the X paid to cast it, as it last was if it has left; not cast: 0, 107.3m)   // T110: an X the ability defines by its words ('where X is …', filter.js quantity ctx.xWhere)
     case 'flip': {
       if (!ctx) return undefined;
       if (!ctx.coin && rd.face) flipCoins(g, ctx, src, { noCall: true });   // T326 (Molten Sentry): heads or tails, no call
