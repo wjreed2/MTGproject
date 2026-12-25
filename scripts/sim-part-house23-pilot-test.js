@@ -2120,5 +2120,63 @@ row("Landslide: not cast to throw nine Mountains at a player on 37; cast for exa
   const b = run(5);
   check('5 life: cast, five Mountains given up, the opponent dies', did(b.log, /cast Landslide/) && b.log.filter(l => /sacrifice Mountain/.test(l)).length === 5 && b.H.G('op').you.life <= 0, [b.log.filter(l => /Landslide|sacrifice|damage/.test(l)).slice(0, 8), b.H.G('op').you.life]);
 });
+console.log('An aimed shrink with no creature of a living opponent is not cast (mix29)');
+row('Defile', () => {
+  const { log } = turn(['Defile', 'Serra Angel', 'Swamp x10'], ['Hill Giant', 'Plains x8'], (H, g) => { lands(H, 6, 'Swamp'); H.put('me:Serra Angel'); H.put('op:Hill Giant'); H.G('op').you.life = 0; H.settle(); H.put('me:Defile', 'hand'); });
+  check('Defile kept: the only enemy creature belongs to a player who is out', !did(log, /cast Defile/), log.filter(s => /Defile/.test(s)));
+});
+
+console.log('A spell of ours that offers a discard as the price of a draw is paid (mix30)');
+row('Abandon Attachments', () => {
+  const { log } = turn(['Abandon Attachments', 'Hill Giant', 'Serra Angel', 'Mountain x10'], ['Plains x8'], (H, g) => { lands(H, 2, 'Mountain'); for (const n of ['Abandon Attachments', 'Hill Giant', 'Serra Angel']) H.put('me:' + n, 'hand'); });
+  check('cast, a card discarded and two drawn', did(log, /cast Abandon Attachments/) && did(log, /discards/) && did(log, /draws 2/), log);
+});
+
+console.log('A draw counted off what no opponent did this turn is not cast (mix31)');
+row('Dream Salvage', () => {
+  const { log } = turn(['Dream Salvage', 'Swamp x10'], ['Plains x8'], (H, g) => { lands(H, 2, 'Swamp'); H.put('me:Dream Salvage', 'hand'); });
+  check('Dream Salvage with no card discarded this turn', !did(log, /cast Dream Salvage/), log);
+});
+
+console.log('A copy of an overloaded spell is overloaded (house25, 707.10)');
+row('Vandalblast', () => {
+  const H = mk({ me: ['Vandalblast', 'Swarm Intelligence', 'Mountain x10'], op: ['Sol Ring', 'Arcane Signet', 'Plains x8'], op2: ['Plains x8'] }, { cards });
+  H.put('me:Swarm Intelligence'); H.put('op:Sol Ring'); H.put('op:Arcane Signet'); for (let i = 0; i < 5; i++) H.put('me:Mountain');
+  const n0 = H.log(/./, 99999).length;
+  H.cast('me:Vandalblast', { mode: 'overload' }); H.settle();
+  const log = H.log(/./, 99999).slice(n0).map(x => x.trim());
+  check('the copy destroys all, aims at nothing', did(log, /copy Vandalblast/) && !did(log, /targeting/) && did(log, /destroy all: 2 permanents/) && !H.G('op').bf.some(o => /Sol Ring|Arcane Signet/.test(nm(o))), log);
+});
+
+console.log('An edict of attacking creatures with tokens counted off it is held for combat (house25)');
+row('Entrapment Maneuver', () => {
+  const { g, log } = turn(['Entrapment Maneuver', 'Serra Angel', 'Plains x10'], ['Hill Giant', 'Plains x8'], (H, g) => { lands(H, 4, 'Plains'); H.put('me:Serra Angel'); H.put('op:Hill Giant'); H.put('me:Entrapment Maneuver', 'hand'); });
+  const o = g.you.hand.concat(g.you.graveyard).find(x => nm(x) === 'Entrapment Maneuver');
+  // (the pilot's profile of it, def._prof: an edict, cast only at what an attacking creature of theirs is worth; game 019 of house25
+  // cast it in its own main phase for the tokens alone)
+  check('not cast in its own main phase; weighed as an edict', !did(log, /cast Entrapment Maneuver/) && o && o.def._prof && o.def._prof.needsOpposingTarget === true, [log, o && o.def._prof]);
+});
+
+console.log('A +N/-N Aura is removal: on an opponent\'s creature (mix33)');
+row('Boon of Emrakul', () => {
+  const { H, g, log } = turn(['Boon of Emrakul', 'Grizzly Bears', 'Serra Angel', 'Swamp x10'], ['Hill Giant', 'Plains x8'], (H, g) => { lands(H, 4, 'Swamp'); H.put('me:Grizzly Bears'); H.put('me:Serra Angel'); H.put('op:Hill Giant'); H.put('me:Boon of Emrakul', 'hand'); });
+  const b = g.bf.concat(H.G('op').bf).find(o => nm(o) === 'Boon of Emrakul');
+  check('on an opponent\'s creature, never one of ours', did(log, /Boon of Emrakul enchants op's Hill Giant/) && !log.some(x => /^\[1\] .* dies/.test(x)), log);
+});
+
+console.log('"Whenever you tap a land creature for mana, add an additional {G}" (b85)');
+row('Autumn Willow, Harmony', () => {
+  const H = mk({ me: ['Autumn Willow, Harmony', 'Dryad Arbor', 'Forest x10'], op: ['Plains x8'], op2: ['Plains x8'] }, { cards }); const g = H.G('me');
+  H.put('me:Autumn Willow, Harmony'); H.put('me:Dryad Arbor'); H.put('me:Forest'); for (const o of g.bf) o.sick = false;
+  const u = name => ((g.sources().find(x => nm(x.obj) === name) || {}).units || []).join('');
+  check('a land creature makes GG, a plain land G; no gap', u('Dryad Arbor') === 'GG' && u('Forest') === 'G' && !H.skips().some(x => /Autumn Willow/.test(x)), [u('Dryad Arbor'), u('Forest'), H.skips()]);
+});
+
+console.log('A creature that would enter with no toughness left is not cast (mix30)');
+row('Elesh Norn, Grand Cenobite', () => {
+  const { log } = turn(['Serra Angel', 'Grizzly Bears', 'Craw Wurm', 'Forest x10'], ['Elesh Norn, Grand Cenobite', 'Plains x8'], (H, g) => { lands(H, 7, 'Forest'); H.put('op:Elesh Norn, Grand Cenobite'); H.put('me:Grizzly Bears', 'hand'); H.put('me:Craw Wurm', 'hand'); });
+  check('Grizzly Bears (0/0 under Elesh Norn) kept, Craw Wurm (4/2) cast', !did(log, /cast Grizzly Bears/) && did(log, /cast Craw Wurm/), log);
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
