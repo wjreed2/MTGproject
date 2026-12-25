@@ -1279,5 +1279,13 @@ row('Dramatic Reversal and Izzet Signet', () => {
   check('kept for one tapped Signet', !did(sig.log, /cast Dramatic Reversal/), sig.log.filter(x => /cast|untap/.test(x)));
 });
 
+console.log('"Whenever a creature dies, if an Aura you controlled was attached to it, …" for a creature that has moved on since (r9 game 70: Dawn Evangel, the dead creature returned to hand by an earlier trigger; here a commander gone to the command zone)');
+row('Dawn Evangel, the creature moved on', () => {
+  const H = table(['Dawn Evangel', 'Pacifism', 'Grizzly Bears x2', 'Hill Giant', 'Memnite', 'Plains x20']); const g = H.G('me');
+  H.put('me:Dawn Evangel'); const b = H.put('me:Grizzly Bears'); H.put('me:Hill Giant'); H.put('me:Pacifism', 'battlefield', { attachTo: b }); H.put('me:Memnite', 'graveyard'); H.settle();
+  require('../engine2/sim/effects').run(g, [{ op: 'destroy', target: { who: 'any', object: { types: ['creature'], all: true } }, text: 'Destroy all creatures.' }], { src: g.bf[0] }); H.settle();
+  check('Memnite back to hand, no gap', H.z('me', 'hand').includes('Memnite') && !H.skips().length, [H.z('me', 'hand'), H.skips(), b.zone]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
