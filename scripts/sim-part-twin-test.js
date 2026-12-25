@@ -574,5 +574,69 @@ row('a derived def does not write into the printed card\'s keyword readings (a15
   check('the printed card has no unread keyword', K.unreadOf(base).length === 0, K.unreadOf(base));
 });
 
+console.log('"you may pay {1} and exile it. If you do, create …" (a15 game 200: Timothar, Baron of Bats: the exile was a filter gap, the {1} never paid)');
+row('Timothar, Baron of Bats', () => {
+  for (const lands of [3, 0]) {
+    const H = table(['Timothar, Baron of Bats', 'Vampire Nighthawk', 'Swamp x30']); const g = H.G('me');
+    puts(H, 'me', 'Swamp', lands); H.put('me:Timothar, Baron of Bats'); H.put('me:Vampire Nighthawk'); H.settle();
+    g.sacrifice(g.bf.find(o => o.def.name === 'Vampire Nighthawk')); H.settle();
+    const paid = lands > 0;
+    check(`${lands} lands: ${paid ? 'pays {1}, exiles the Vampire, makes a Bat' : 'no payment: the Vampire stays in the graveyard, no Bat'}`,
+      paid ? H.z('me', 'exile').includes('Vampire Nighthawk') && H.bf('me').includes('Bat') && H.bf('me').filter(x => x === 'Swamp(T)').length === 1
+           : H.z('me', 'graveyard').includes('Vampire Nighthawk') && !H.bf('me').includes('Bat'), [H.bf('me'), H.z('me', 'exile'), H.z('me', 'graveyard')]);
+    check(`${lands} lands: no exile gap`, !H.skips().some(s => /creature that died/.test(s)), H.skips());
+  }
+});
+
+console.log('A granted "−X" keeps its X; "Put X +1/+1 counters on [the created token]" (a16 game 56: Kasmina, Enigma Sage\'s −X on every other planeswalker was "loyalty ability with an X cost"; its Fractal died 0/0)');
+row('Kasmina, Enigma Sage', () => {
+  const H = table(['Kasmina, Enigma Sage', 'Nahiri, the Harbinger', 'Island x30']); const g = H.G('me');
+  H.put('me:Kasmina, Enigma Sage'); H.put('me:Nahiri, the Harbinger');
+  const nah = g.bf.find(o => o.def.name === 'Nahiri, the Harbinger'), kas = g.bf.find(o => o.def.name === 'Kasmina, Enigma Sage');
+  const opts = g.loyaltyOptions(nah), rec = opts.find(r => r.granted && /Fractal/.test(r.a.text || ''));
+  check('Nahiri is offered Kasmina\'s −X, no gap', !!rec && H.skips().length === 0, [opts.map(r => r.a.text), H.skips()]);
+  if (rec) { g.activateLoyalty(nah, rec, { x: 2 }); H.settle(); }
+  const fr = () => g.bf.filter(o => o.def.name === 'Fractal').map(o => (o.counters || {})['+1/+1'] || 0);
+  check('X = 2: Nahiri loses two loyalty, a Fractal with two +1/+1 counters', nah.counters.loyalty === 2 && fr().join() === '2', [nah.counters, fr(), H.log(/./, 8)]);
+  const own = g.loyaltyOptions(kas).find(r => !r.granted && /Fractal/.test(r.a.text || ''));
+  g.activateLoyalty(kas, own, { x: 1 }); H.settle();
+  check('Kasmina\'s own −X (X = 1): a 1/1 Fractal', fr().sort().join() === '1,2', fr());
+});
+
+row('a copy\'s keyword with no printed line is no audit gap (a16 game 27: myriad token copies of Breya, Etherium Shaper)', () => {
+  const H = table(['Mountain x20'], ['Hill Giant', 'Plains x8']); const g = H.G('op');
+  H.put('op:Hill Giant'); const o = g.bf.find(x => x.def.name === 'Hill Giant');
+  const base = o.def; o.def = Object.assign({}, base, { keywords: new Map([...base.keywords, ['myriad', null]]), rdKw: { myriad: { unread: '(no printed line)' } } }); o.cloneOf = base;
+  g.audited.delete('Hill Giant'); g.audit(o);
+  check('no "keyword: myriad" gap for the copy', !H.skips().some(s => /myriad/.test(s)), H.skips());
+  o.cloneOf = null; g.audited.delete('Hill Giant'); g.audit(o);
+  check('a printed card\'s unread keyword still is one', H.skips().some(s => /myriad/.test(s)), H.skips());
+});
+
+console.log('An ability whose one effect\'s condition is false now is not activated (a16 game 63: Incubation Druid\'s "Adapt 3" with +1/+1 counters on it, six times a turn)');
+row('Incubation Druid', () => {
+  for (const ctr of [true, false]) {
+    const { log } = turn(['Incubation Druid', 'Llanowar Elves x6', 'Forest x30'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Forest', 5); puts(H, 'me', 'Llanowar Elves', 6); H.put('me:Incubation Druid');
+      if (ctr) g.addCounter(g.bf.find(o => o.def.name === 'Incubation Druid'), '+1/+1', 3);
+    });
+    const n = log.filter(s => /activate Incubation Druid: \{3\}/.test(s)).length;
+    check(`counters ${ctr}: ${ctr ? 'never adapts' : 'adapts once'}`, n === (ctr ? 0 : 1), n);
+  }
+});
+
+console.log('"enter as a copy …, except its name is ~": the copied words that name the copied card are its own (a17 game 80: Sakashima the Impostor as Eluge, "attack trigger not read: whenever eluge attacks")');
+row('Sakashima the Impostor', () => {
+  const H = table(['Sakashima the Impostor', 'Island x30'], ['Eluge, the Shoreless Sea', 'Island x30']); const g = H.G('me');   // (an opponent's: the AI copies no legendary creature of its own)
+  puts(H, 'me', 'Island', 5); puts(H, 'op', 'Island', 3); H.put('op:Eluge, the Shoreless Sea'); H.put('me:Sakashima the Impostor', 'hand');
+  const cc = g.pilot.chooseCreatures; g.pilot.chooseCreatures = (gg, cands, n, why, o) => why === 'copy' ? cands.filter(x => x.def.name === 'Eluge, the Shoreless Sea').slice(0, 1) : cc.call(g.pilot, gg, cands, n, why, o);   // (the copy the game made)
+  H.cast('me:Sakashima the Impostor'); H.settle();
+  const sak = g.bf.find(o => o.def.name === 'Sakashima the Impostor');
+  const TATK = require('../engine2/sim/read/trigger_attack');
+  const recs = sak ? (sak.def.triggers || []).filter(r => /attacks/.test(r.a.text || '')) : [];
+  check('a copy of Eluge named Sakashima', !!sak && !!sak.cloneOf && recs.length > 0, [H.bf('me'), H.log(/copy/, 3)]);
+  check('its "Whenever Eluge enters or attacks" is read', recs.length > 0 && recs.every(r => !TATK.read(r, sak.def).unread), recs.map(r => TATK.read(r, sak.def)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

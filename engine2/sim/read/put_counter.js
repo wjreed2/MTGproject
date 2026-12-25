@@ -356,8 +356,8 @@ function read(e, a, def, where, ptext, prev) {
   // creatures (effects.js ctx.blinked), not the data's object
   if (prev && prev.op === 'repeat_for_each' && /^manifest dread (?:x|a|one|two|three|four|five|\d+) times$/i.test(String(prev.text || '').trim()) && /^(?:then )?put [^.]* counters? on each of those creatures\.?$/.test(t)) { rd.anaphor = 'blinked'; rd.blinkedAll = true; }
   // T326: "Create a 1/1 Squirrel token. Put a +1/+1 counter on that token …" (Animal Friend's granted trigger): no words of its own,
-  // the object "that token": what the create_token before it made (effects.js put_counter anaphor 'made': ctx.last)
-  if (prev && prev.op === 'create_token' && !t && obj && /^(?:that token|those tokens)$/i.test(String(obj.text || '').trim()) && !(e.target && e.target.n_targets)) rd.anaphor = 'made';
+  // the object "that token" (tw a16 Kasmina, Enigma Sage's −X: "the created token"): what the create_token before it made (effects.js put_counter anaphor 'made': ctx.last)
+  if (prev && prev.op === 'create_token' && !t && obj && /^(?:that token|those tokens|the created tokens?)$/i.test(String(obj.text || '').trim()) && !(e.target && e.target.n_targets)) rd.anaphor = 'made';
   // T266: "Put a +1/+1 counter on target creature you control, then double the number of +1/+1 counters on that creature / on it"
   // (Invigorating Surge, Visions of Dominance, Sazh Katzroy): the same target, not a second pick (the double was asked again, and
   // the AI's second pick, made as the spell was announced, found no counter yet: nothing doubled)
