@@ -892,7 +892,7 @@ function read(e, a, def) {
   // b60 (Yume, Chronicler of Valor: "The first spell you cast during each of your turns has assist."): assist (702.132a) lets another
   // player pay some generic mana; every other seat is an AI that never offers (cards.js KEYWORDS_MOOT 'assist'): nothing to grant
   if (rd.kw === 'assist') { rd.form = 'read_elsewhere'; rd.where = 'assist: no other seat pays'; return (e.rd = rd); }
-  if (!GRANT_READ.has(rd.kw) && !/^(lose:|blim:|lure_one_by:[a-z]+$|extra_block:\d+$|block_any$|by_toughness$|defender_ok$|as_unblocked$|bands with other legendary$)/.test(rd.kw)) { rd.unread = 'granted ' + rd.kw + ': not read when granted'; return (e.rd = rd); }
+  if (!GRANT_READ.has(rd.kw) && !/^(lose:|blim:|lure_one_by:[a-z]+$|extra_block:\d+$|block_any$|by_toughness$|abs_power$|defender_ok$|as_unblocked$|bands with other legendary$)/.test(rd.kw)) { rd.unread = 'granted ' + rd.kw + ': not read when granted'; return (e.rd = rd); }
   // "Each land of the chosen type has phasing" (Shimmer): the land type chosen as it enters is not kept; never every land
   if (rd.kw === 'phasing' && !/^each land of the chosen type has phasing\b/i.test(String(at).trim()) && /\bchosen type\b/i.test(String((e.target && e.target.object && e.target.object.text) || '') + ' ' + at)) { rd.unread = 'phasing to lands of a chosen land type: the choice is not kept'; return (e.rd = rd); }
   // the card's own "Bushido 2" / "Rampage 3" line, filed as a grant to itself: the printed keyword (def.keywords, Game#kwParams)

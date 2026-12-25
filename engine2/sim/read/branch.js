@@ -349,6 +349,9 @@ const READ = [
   [/^when (?:it|~|this creature|that creature) connives this way$/, () => ({ k: 'did', when: true, who: 'you' })],
   // T326 (Saruman of Many Colors): "When one or more cards are milled this way": the reflexive trigger of the mill before it (603.12)
   [/^when one or more cards are milled this way$/, () => ({ k: 'did', when: true, who: 'you' })],
+  // house33 (Glacial Dragonhunt): "When you discard a nonland card this way": the reflexive trigger of the discard before it (603.12),
+  // its target chosen once the card is discarded; only a card of that kind (effects.js runList, ctx.discarded)
+  [/^when you discard an? (non)?(land|creature|artifact|instant|sorcery|enchantment)? ?card this way$/, m => ({ k: 'did', when: true, who: 'you', discWay: { neg: !!m[1], type: m[2] || null } })],
   [/^if (they|that player|he or she|the player) (?:don'?t|doesn'?t)\b/, m => ({ k: 'did', neg: true, who: m[1] === 'the player' ? 'that' : m[1] })],
   [/^if you can'?t$/, () => ({ k: 'did', neg: true, who: 'you', cant: true })],
   // e2 (Territorial Hellkite): "If you can't choose an opponent this way": the random pick before it found none (effects.js attack_at notLast)
@@ -550,6 +553,8 @@ const READ = [
   // condition of its own, both read (an unread second half leaves the whole unread)
   // t326 (Happily Ever After): "if A, B, and C" where each part reads on its own: all three
   [/^if ([^,]+), ([^,]+),? and ([^,]+)$/, m => { const ps = [m[1], m[2], m[3]].map(x => readText('if ' + x.replace(/^if /, ''))); return ps.every(p => p && p.k && p.k !== 'text') ? { k: 'and', parts: ps } : null; }],
+  // b94 (Inventive Wingsmith): "if you haven't cast a spell from your hand this turn and this creature doesn't have a flying counter on it": both
+  [/^if (.+?) and this creature (?:doesn'?t|does not) have an? ([a-z+\/0-9-]+) counter on it$/, m => { const a = readText('if ' + m[1]); return a.k !== 'text' ? { k: 'and', parts: [a, { k: 'counters', who: 'self', kind: m[2], cmp: '=', n: 0 }] } : null; }],
   // trip3 (Creakwood Safewright): "if there is an Elf card in your graveyard and this creature has a -1/-1 counter on it": both
   [/^if (there (?:is|are) .+ in your graveyard) and this creature has an? ([a-z+\/0-9-]+) counter on it$/, m => { const a = readText('if ' + m[1]); return a.k !== 'text' ? { k: 'and', parts: [a, { k: 'counters', who: 'self', kind: m[2], cmp: '>=', n: 1 }] } : null; }],
   [/^if (the gift was promised|the gift wasn'?t promised) and (.+)$/, m => { const a = readText('if ' + m[1]), b = readText('if ' + m[2]); return a.k === 'paid' && b.k !== 'text' ? { k: 'and', parts: [a, b] } : null; }],
@@ -661,6 +666,8 @@ const READ = [
   [/^(?:if|as long as) (its|this creature'?s|that creature'?s) (power|toughness) is (\w+) or (greater|less)$/, m => (num(m[3]) == null ? null : { k: 'pt', who: m[1] === 'its' ? 'its' : /^this/.test(m[1]) ? 'this' : 'that', stat: m[2], cmp: m[4] === 'greater' ? '>=' : '<=', n: num(m[3]) })],
   // T326: "As long as Kianne's power is even" (Kianne, Corrupted Memory): this creature, by its name or "this creature's"
   [/^(?:if|as long as) (this creature|[a-z][a-z'-]*(?: [a-z][a-z'-]*)?)'s (power|toughness) is (even|odd)$/, (m, t, raw) => ((m[1] !== 'this creature' && (/^(it|that|this|a|an|each|target|another)\b/.test(m[1]) || !nameWord(m[1].split(' ')[0], raw))) ? null : { k: 'pt', who: 'this', stat: m[2], parity: m[3] })],
+  // house33 (Loot, the Anomaly): "If Loot's power is negative": below 0
+  [/^(?:if|as long as) (this creature|[a-z][a-z'-]*(?: [a-z][a-z'-]*)?)'s (power|toughness) is negative$/, (m, t, raw) => ((m[1] !== 'this creature' && (/^(it|that|this|a|an|each|target|another)\b/.test(m[1]) || !nameWord(m[1].split(' ')[0], raw))) ? null : { k: 'pt', who: 'this', stat: m[2], cmp: '<=', n: -1 })],
   // T5: "if Cloud has power 7 or greater" (Cloud, Ex-SOLDIER): this creature, by its name (capitalised in the printed words)
   [/^if (this creature|[a-z][a-z'-]*(?: [a-z][a-z'-]*)?) has power (\w+) or (greater|less)$/, (m, t, raw) => (num(m[2]) == null || (m[1] !== 'this creature' && (/^(it|that|this|a|an|each|target|another)\b/.test(m[1]) || !nameWord(m[1].split(' ')[0], raw))) ? null : { k: 'pt', who: 'this', stat: 'power', cmp: m[3] === 'greater' ? '>=' : '<=', n: num(m[2]) })],
   // T5: "If the sacrificed creature's toughness was 4 or greater" (Witch's Oven): the creature sacrificed to pay the cost, as it last existed
@@ -2298,7 +2305,7 @@ function actWhen(e, a) {
   e.condition = Object.assign({}, e.condition, { text: String(e.condition.text).replace(/[.,\s]+$/, '') + '. When you do' }); if (e.condition.rd) delete e.condition.rd;
   return true;
 }
-const isReflexive = cond => { const rd = read(cond); return !!rd && rd.k === 'did' && rd.when && !rd.neg && ['you', 'they', 'that'].includes(rd.who) && (/^when (?:you do|they do|that player does)(?:$|, )/.test(norm(cond.text)) || /^when one or more cards are milled this way(?:$|, )/.test(norm(cond.text))); };   // (T326 Saruman of Many Colors: the mill's reflexive trigger, its target chosen once the cards are there)   // (T326: the data may keep the whole sentence, "When you do, destroy …" (Dimension X Pizzasaur))
+const isReflexive = cond => { const rd = read(cond); return !!rd && rd.k === 'did' && rd.when && !rd.neg && ['you', 'they', 'that'].includes(rd.who) && (/^when (?:you do|they do|that player does)(?:$|, )/.test(norm(cond.text)) || /^when one or more cards are milled this way(?:$|, )/.test(norm(cond.text)) || !!rd.discWay); };   // (T326 Saruman of Many Colors: the mill's reflexive trigger, its target chosen once the cards are there)   // (T326: the data may keep the whole sentence, "When you do, destroy …" (Dimension X Pizzasaur))
 
 /**
  * A branch's own words name what its effects act on when the data gave them none: "If …, put a +1/+1 counter on each of

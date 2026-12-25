@@ -411,7 +411,8 @@ function classify(e, rd, w, at, def, a) {
     if (m && c) return set('later', { what: /token/.test(m[1]) ? 'made_tokens' : 'last', when: c[1] === 'your' ? (c[2] === 'upkeep' ? 'yourUpkeep' : 'yourEnd') : (c[2] === 'upkeep' ? 'upkeep' : 'end'), condRead: true }); }
 
   if (/^imprint\b[^.]*exile target land you control/.test(at)) return set('imprint', { from: 'battlefield' });
-  if (/\bairbend\b/.test(w) || e.keyword === 'airbend') return set('airbend', { spare: /choose up to one target creature, then/.test(w) });
+  // (b95 Appa, Loyal Sky Bison: "airbend another target nonland permanent you control": the data's object lost "nonland"; rd.nonland narrows it)
+  if (/\bairbend\b/.test(w) || e.keyword === 'airbend') return set('airbend', { spare: /choose up to one target creature, then/.test(w), nonland: /\btarget nonland permanents?\b/.test(w) && !!(e.target && e.target.object) && !(e.target.object.types || []).includes('nonland') && !/\bnonland\b/i.test(String(e.target.object.text || '')) });
   if (/^exile x target creatures$/.test(w) || /(?:^|\.\s+)its controller manifests the top card of their library(?:\.|$)/m.test(at)) return set('x_creatures');
 
   // the trigger's card in a graveyard / this card in its graveyard ("exile it")

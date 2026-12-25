@@ -173,7 +173,7 @@ console.log('Harmonize: Synchronized Charge, Winternight Stories, Zenith Festiva
   const c = harm('Winternight Stories');
   check('Winternight Stories: not flagged (c5 rescan-0930: the discard is chosen after the draw, sim-part-c5 row)', !c.skips.length, c.skips);
   const d = harm('Glacial Dragonhunt');
-  check('Glacial Dragonhunt stays flagged by name (reflexive trigger target chosen on cast)', d.skips.some(r => /reflexive trigger/.test(r)), d.skips);
+  check('Glacial Dragonhunt: not flagged (house33: the 3 damage is a reflexive trigger of a nonland discard, sim-part-house23-pilot row)', !d.skips.length, d.skips);
 }
 {
   const c = harm('Zenith Festival', [], [], x => { x.lib = x.me.you.library.slice(0, 8); x.seq = x.me.turnSeq; });
