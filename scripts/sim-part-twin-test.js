@@ -1065,5 +1065,21 @@ row('Reinterpret', () => {
   check('no gap', !H.skips().length, H.skips());
 });
 
+console.log('"Whenever Jhoira enters or attacks, target opponent reveals cards from the top of their library until they reveal a historic permanent card. You put that card onto the battlefield under your control and lose life equal to that permanent\'s mana value. That player puts the rest … on the bottom …" (a34 game 46: Jhoira, Weatherlight Corsair, "reveal not read")');
+row('Jhoira, Weatherlight Corsair', () => {
+  for (const how of ['enters', 'attacks']) {
+    const H = table(['Jhoira, Weatherlight Corsair', 'Swamp x30'], ['Hill Giant x3', 'Sol Ring', 'Mountain x8']); const g = H.G('me'), op = H.G('op');
+    const lib = op.you.library, sr = lib.find(o => o.def.name === 'Sol Ring'), gs = lib.filter(o => o.def.name === 'Hill Giant');
+    if (how === 'attacks') { lib.splice(lib.indexOf(sr), 1); H.put('me:Jhoira, Weatherlight Corsair').sick = false; H.settle(); }   // (its enters trigger first, with no historic card to find)
+    const lifeE = g.you.life;
+    for (const x of [sr, ...gs]) if (lib.includes(x)) lib.splice(lib.indexOf(x), 1); lib.unshift(...gs, sr);
+    const life0 = g.you.life;
+    if (how === 'enters') { H.put('me:Jhoira, Weatherlight Corsair', 'hand'); puts(H, 'me', 'Swamp', 6); H.t.active = g; g.phase = 'main1'; H.cast('me:Jhoira, Weatherlight Corsair'); H.settle(); }
+    else { check('no historic permanent card: nothing put, no life lost (not Jhoira\'s own mana value)', lifeE === 40 && !H.bf('me').includes('Sol Ring'), [lifeE, H.log(/reveals|life/, 4)]); H.turn('me', { attack: [['me:Jhoira, Weatherlight Corsair', 'op']] }, { op: { blocks: {} } }); }
+    check(`${how}: Sol Ring (the first historic permanent) is ours, 1 life lost, the three Hill Giants on the bottom`, H.bf('me').includes('Sol Ring') && !lib.includes(sr) && g.you.life === life0 - 1 && lib.slice(-3).every(o => o.def.name === 'Hill Giant'), [H.bf('me'), g.you.life - life0, lib.slice(-3).map(o => o.def.name), H.log(/./, 6)]);
+    check('no gap', !H.skips().length, H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
