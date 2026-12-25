@@ -909,5 +909,13 @@ row('AI: Toxic Deluge, sweep path, 7 life', () => {
   check('at 30 life: cast, X paid', did(r.log, /cast Toxic Deluge/) && did(r.log, /pays \d+ life/), r.log.filter(s => /Deluge|pays/.test(s)));
 });
 
+console.log('A spell that doubles our damage this turn needs a creature to attack with (a28 game 113: Insult // Injury cast on turn 3 with no creature)');
+row('AI: Insult // Injury', () => {
+  let r = turn(['Insult // Injury', 'Mountain x20'], null, (H, g) => { puts(H, 'me', 'Mountain', 3); H.put('me:Insult // Injury', 'hand'); });
+  check('no creature: not cast', !did(r.log, /cast Insult/), r.log.filter(s => /Insult|double/.test(s)));
+  r = turn(['Insult // Injury', 'Hill Giant x2', 'Mountain x20'], null, (H, g) => { puts(H, 'me', 'Mountain', 3); H.put('me:Hill Giant'); H.put('me:Hill Giant'); g.bf.forEach(o => { o.sick = false; }); H.put('me:Insult // Injury', 'hand'); });
+  check('two Hill Giants to attack with: cast', did(r.log, /cast Insult/), r.log.filter(s => /Insult|attack/.test(s)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

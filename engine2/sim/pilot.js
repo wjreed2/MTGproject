@@ -1112,6 +1112,11 @@ function makePilot(options) {
       const toll = sweepToll(g, d);
       if (toll && toll.theirs >= 2 * toll.mine + 9) return 97;
     }
+    // tw a28 game 113 (Insult // Injury cast on turn 3 with no creature: "if a source you control would deal damage this turn, it
+    // deals double that damage instead" with nothing to deal any): a spell that doubles our damage this turn is cast in our first
+    // main phase with a creature of ours that can attack
+    if (!d.isPermanent && g.table && /\bif a source you control would deal damage this turn, it deals double that damage instead\b/i.test(String(d.text || ''))
+      && !(g.table.active === g && g.phase === 'main1' && g.bf.some(o => (o.home || g) === g && g.isCreature(o) && canAttack(g, o) && g.chars(o).power > 0))) return -1;
     // house C21 (Minds Aglow cast on turn 1 with nothing left to pay: a card and a mana for no draw): join forces (Game#joinForces)
     // pays what is left after the spell, so it is cast with at least two mana to spare
     if (!d.isPermanent && /(?:^|\n)join forces\b/i.test(String(d.text || '')) && g.available() - (d.mv || 0) < 2) return -1;
