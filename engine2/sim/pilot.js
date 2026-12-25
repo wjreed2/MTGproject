@@ -2448,7 +2448,9 @@ function makePilot(options) {
       // house23 (Satya's Aethergeode Miner, "Pay {E}{E}: exile it, then return it", its energy paid back each time: 1,200 blinks in one
       // turn, the game never ended): the same ability of the same card is activated at most 20 times a turn
       const actN = g._actN && g._actN.key === g.turnKey ? g._actN.m : null, actK = x => x.obj.def.name + '|' + String((x.rec.a && x.rec.a.text) || '');
-      const acts = abilityOptions(g).filter(x => !duds.some(d => d.obj === x.obj && d.rec === x.rec) && !(actN && (actN.get(actK(x)) || 0) >= 20));
+      // (a cost of the card's own counters runs out by itself: Walking Ballista's sixty pings are no loop; energy is refundable, not exempt)
+      const ownCtr = x => { try { const r = require('./read/activated').read(x.rec.a, x.obj.def); return !!(r && r.counter && !r.counter.energy); } catch (_) { return false; } };
+      const acts = abilityOptions(g).filter(x => !duds.some(d => d.obj === x.obj && d.rec === x.rec) && !(actN && (actN.get(actK(x)) || 0) >= 20 && !ownCtr(x)));
       if (acts.length) {
         acts.sort((a, b) => b.v - a.v);
         const a0 = acts[0];

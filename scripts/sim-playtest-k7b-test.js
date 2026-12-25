@@ -285,7 +285,10 @@ function fr(name, extra, opExtra, setup, zone) {
   check('Petty Larceny for {1}{B}: the top two cards of target opponent\'s library exiled', c.info && c.paid === 2 && c.top.every(o => o.zone === 'exile') && c.op.you.library.length === c.olib - 2, { p: c.paid, z: c.top.map(o => o.zone), log: logSince(c.me, c.n0) });
   check('a Treasure token', tr.length === 1);
   const opts = c.me.castFromOptions ? c.me.castFromOptions().map(o => o.obj) : [];
-  check('Petty Larceny stays flagged by name (the exiled cards are never offered)', skipsOf(c.me, 'Petty Larceny').some(r => /never offered/.test(r)));
+  check('Petty Larceny no longer flagged (b81: the exiled cards are offered)', !skipsOf(c.me, 'Petty Larceny').some(r => /never offered/.test(r)));
+  // b81: the opponent's cards stay in their exile; ours holds a stand-in for each, playable while they remain exiled, any mana type
+  const ins = c.me.you.exile.filter(o => o.stolen && c.top.includes(o.stolen.card));
+  check('you may play those cards while they remain exiled (a stand-in for each, any mana type)', ins.length === 2 && ins.every(o => o.playableUntil === Infinity && o.anyMana), ins.map(o => [o.def.name, o.playableUntil, !!o.anyMana]));
   if (0) check('you may play those cards while they remain exiled (offered to you)', c.top.filter(o => !o.def.isLand).every(o => opts.includes(o)), { opts: opts.map(o => o.def.name), top: c.top.map(o => o.def.name) });
 }
 {

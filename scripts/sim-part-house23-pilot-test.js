@@ -2087,5 +2087,10 @@ row("Damn: not overloaded into our own bigger board; overloaded when the opponen
   const b = run(0, 6);
   check('none of ours, six of theirs: overloaded', did(b.log, /Damn with overload/), b.log.filter(l => /Damn|destroy/.test(l)));
 });
+row("Petty Larceny: the two cards exiled from the opponent's library are ours to play; a stolen Serra Angel is cast off Swamps (online b81)", () => {
+  const a = turn(['Petty Larceny', 'Swamp x10'], ['Serra Angel x10', 'Plains x8'], (H, g) => { lands(H, 7, 'Swamp'); H.put('me:Petty Larceny', 'hand');
+    const o = H.G('op'); const sa = o.you.library.filter(c => c.def.name === 'Serra Angel').slice(0, 2); for (const c of sa) { o.you.library.splice(o.you.library.indexOf(c), 1); o.you.library.unshift(c); } });
+  check('Serra Angel cast from exile, no gaps', did(a.log, /cast Serra Angel from exile/) && a.g.bf.some(o => o.def.name === 'Serra Angel') && a.H.skips().length === 0, [a.log.filter(l => /Petty|exile|Serra/.test(l)).slice(0, 6), a.H.skips()]);
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
