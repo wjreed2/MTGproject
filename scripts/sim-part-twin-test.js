@@ -1273,7 +1273,7 @@ row('Corpse Dance, no creature card', () => {
   check('kept with none, cast with Hill Giant there', !did(none.log, /cast Corpse Dance/) && did(one.log, /cast Corpse Dance/), [none.log.filter(x => /cast/.test(x)), one.log.filter(x => /cast/.test(x))]);
 });
 row('Shallow Grave, no creature card ("top creature card of your graveyard", no article: r10 game 9)', () => {
-  const none = turn(['Shallow Grave', 'Hill Giant', 'Swamp x20'], ['Mountain x20'], (H, g) => { puts(H, 'me', 'Swamp', 3); H.put('me:Shallow Grave', 'hand'); });
+  const none = turn(['Shallow Grave', 'Hill Giant', 'Swamp x20'], ['Mountain x20'], (H, g) => { puts(H, 'me', 'Swamp', 3); H.put('me:Shallow Grave', 'hand'); g.move(g.you.library.find(o => o.def.name === 'Swamp'), 'graveyard'); });
   check('kept with none', !did(none.log, /cast Shallow Grave/), none.log.filter(x => /cast/.test(x)));
 });
 
