@@ -943,6 +943,11 @@ function interpretText(text) {
   // spell's targets, as announced (evt.targets)
   // tw a33 (Tamiyo, Upriser Crowned: "… deal combat damage to you …, tap those creatures and put a stun counter on each of them"): the
   // creatures the trigger's damage records name as sources, else what the step before acted on (the running ctx's last)
+  // tw a35 (Recursive Recruitment: "put a +1/+1 counter on each of them", filed as "each of the created Cadet tokens"): the tokens the
+  // step before created (the running ctx's last)
+  // r2 (Dermoplasm: "a creature card with a morph ability from your hand"): morph or megamorph (read/keyword.js faceUpKw)
+  eat(/\bwith an? (morph|megamorph|disguise) ability\b/g, (g, o, src, ref, m) => { const r = o && o.def && require('./read/keyword').faceUpKw(o.def); return !!r && (r.kind === 'morph' || r.kind === 'megamorph' || r.kind === 'disguise'); });
+  eat(/^each of the created [a-z' -]+ tokens$/g, (g, o) => { const T = g.table || g, rc = T.runCtx; return !!(rc && rc.last && rc.last.includes(o)); });
   eat(/^each of them$/g, (g, o) => { const T = g.table || g, rc = T.runCtx, ev = rc && rc.evt; if (ev && Array.isArray(ev.records) && ev.records.length) return ev.records.some(r => r.src === o); return !!(rc && rc.last && rc.last.includes(o)); });
   eat(/^those creatures targeted by the spell$/g, (g, o) => { const T = g.table || g, rc = T.runCtx, ev = rc && rc.evt; return !!(ev && ev.obj && (ev.targets || []).includes(o)); });
   eat(/\bwith equal or lesser toughness\b/g, (g, o) => { const T = g.table || g, rc = T.runCtx, d = rc && rc.evt && rc.evt.obj; const t = d && (d.lastToughness != null ? d.lastToughness : d.def && d.def.baseToughness); return t != null && o.def.baseToughness != null && o.def.baseToughness <= t; });
@@ -2395,6 +2400,10 @@ function quantity0(g, n, ctx, dflt) {
   // trip3 (Civic Saber, Blessing of the Nephilim): "for each of its colors": the colours of the creature it is attached to (the pumped one)
   if (n.kind === 'count' && n.of && /^its colou?rs$/i.test(String(n.of.text || '').trim())) { const s = ctx && ctx.src, o = (ctx && ctx.obj) || (s && s.attachedTo); if (!o || !o.def) return 0; return new Set(colsOf(o.home || g, o)).size; }
   if (n.kind === 'variable' && WORD_NUM[String(n.formula || '').trim().toLowerCase()] != null && !/^an?$/i.test(String(n.formula || '').trim())) return WORD_NUM[String(n.formula).trim().toLowerCase()];   // c5c34c (Withengar Unbound: "thirteen" filed as a variable)
+  // tw a35 (Recursive Recruitment: "a +1/+1 counter on each of them for every three cards in your graveyard"): the count of the rest,
+  // divided by that many, rounded down
+  if (n.kind === 'variable') { const fm = /^for every (two|three|four|five|six|seven|ten) (.+)$/.exec(String(n.formula || '').trim().toLowerCase().replace(/\.$/, ''));
+    if (fm) { const k = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, ten: 10 }[fm[1]], v = quantity(g, { kind: 'variable', formula: 'the number of ' + fm[2] }, ctx, null); return v == null ? (dflt === undefined ? null : dflt) : Math.floor(v / k); } }
   // T177: "Choose 1, 2, or 3 at random" (Tibalt's Trickery, Haktos): one of those numbers, by the game's random source
   { const q = /^choose ((?:\d+, )*\d+,? or \d+) at random\.?$/i.exec(String((n && n.formula) || '').trim());
     if (q) { const xs = q[1].split(/,? or |, /).map(Number); return xs[Math.min(xs.length - 1, Math.floor((g.rng ? g.rng() : Math.random()) * xs.length))]; } }

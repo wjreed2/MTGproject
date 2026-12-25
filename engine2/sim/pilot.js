@@ -135,7 +135,21 @@ function keepVal(g, o) {
  * this spell without paying its mana cost": Fierce Guardianship, Deadly Rollick, Flawless Maneuver, Deflecting Swat) and
  * its condition holds now (Game#castable 'free_condition' reads the condition), otherwise for its cost.
  */
+// house C11 / tw r3 game 33 (Pact of Negation cast in response on turn 2 with one land: lost at the next upkeep): "at the beginning
+// of your next upkeep, pay <cost>. If you don't, you lose the game" with fewer lands and mana permanents than that cost
+function pactUnpayable(g, d) {
+  const m = d && /\bat the beginning of your next upkeep, pay ((?:\{[^}]+\})+)\. if you don'?t, you lose the game\b/i.exec(String(d.text || ''));
+  if (!m) return false;
+  const c = parseCost(m[1].toUpperCase()), need = (c.generic || 0) + (c.pips || []).length;
+  const srcs = g.bf.filter(o => o.zone === 'battlefield' && !o.isToken && (o.def.isLand || (o.def.manaAbilities || []).length > 0));
+  if (srcs.length < need) return true;
+  // …and enough of them make each colour it names ({3}{U}{U}: two blue sources)
+  const cols = {}; for (const p of c.pips || []) if (typeof p === 'string' && /^[WUBRG]$/.test(p)) cols[p] = (cols[p] || 0) + 1;
+  for (const [k, n] of Object.entries(cols)) { let have = 0; for (const o of srcs) { let ps; try { ps = g.landProduces(o); } catch (_) { ps = null; } if (!ps || !ps.length || ps.includes(k)) have++; } if (have < n) return true; }
+  return false;
+}
 function handCast(g, o) {
+  if (o && o.def && !o.def.isPermanent && pactUnpayable(g, o.def)) return null;
   if (o && o.zone === 'hand' && o.def && (o.def.alternative || []).some(a => a.name === 'free_condition')) { const free = g.castable(o, 'free_condition'); if (free) return free; }
   let paid; { const was = g._xCapAsk; g._xCapAsk = true; try { paid = g.castable(o, 'hand'); } finally { g._xCapAsk = was; } }   // (house C63: the AI's own cast pays no more X than a search can use, Game#castable)
   // T37: an alternative cost a permanent of ours gives (Fist of Suns, Demon of Fate's Design: Game#grantedAlts): taken when
@@ -1058,7 +1072,16 @@ function makePilot(options) {
     if (e.op === 'untap') { if (!f || !f.all) return false;
       const tapUse = o => (o.def.manaAbilities || []).length || (o.def.activated || []).some(r => r && r.a && r.a.cost && r.a.cost.tap);
       let any = true; try { const nonland = /\bnonland\b/i.test(String(f.text || '')); any = all.some(h => h.bf.some(o => o.zone === 'battlefield' && ((o.tapped && tapUse(o)) || (o.def.manaAbilities || []).length || g.isLandObj(o)) && !(nonland && g.isLandObj(o)) && quietMatch(g, Object.assign({}, f, { all: null }), o, ctx && ctx.src))); } catch (_) { any = true; }
-      return !any; }
+      if (!any) return true;
+      // tw r3 game 33 (Dramatic Reversal cast for 2 to untap one Mox Diamond): a spell cast from hand that untaps only mana sources gives
+      // back no more than it cost unless more of them than its mana value can be tapped and untapped (a tapped non-mana {T} ability is worth it anyway)
+      const sp = ctx && ctx.src; if (sp && sp.def && sp.zone !== 'battlefield' && !sp.def.isPermanent && (sp.def.mv || 0) > 0) {
+        try { const nonland = /\bnonland\b/i.test(String(f.text || '')), mine = all.filter(h => h === g);
+          const hit = mine.flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && !(nonland && g.isLandObj(o)) && (tapUse(o) || g.isLandObj(o)) && quietMatch(g, Object.assign({}, f, { all: null }), o, sp)));
+          const other = hit.some(o => o.tapped && (o.def.activated || []).some(r => r && r.a && r.a.cost && r.a.cost.tap));
+          const mana = hit.filter(o => (o.def.manaAbilities || []).length || g.isLandObj(o)).length;   // (each tapped to pay for it, then untapped)
+          if (!other && mana <= sp.def.mv) return true; } catch (_) { /* leave it */ } }
+      return false; }
     if (e.op === 'branch') { const rb = e.condition && e.condition.text ? require('./read/branch').readText(String(e.condition.text)) : null; if (rb && rb.k === 'paid' && ctx && ctx.src && ctx.src.castMode !== rb.what) return true;
       // b29 (Gift of Estates, "If an opponent controls more lands than you, search …" with no opponent ahead): a branch on the board as
       // it stands that does not hold now, and nothing after it (not one on how the spell is cast or paid, or on what it does first)
@@ -1159,10 +1182,7 @@ function makePilot(options) {
     // house C11 (Pact of the Titan cast free with four lands out: {4}{R} could not be paid next upkeep and the game was lost from a
     // winning board): "at the beginning of your next upkeep, pay <cost>. If you don't, you lose the game" is cast only when our
     // lands and mana permanents can pay that cost
-    if (!d.isPermanent && spellEffects(d).some(e => e && e.op === 'lose_game')) { const m = /\bat the beginning of your next upkeep, pay ((?:\{[^}]+\})+)\. if you don'?t, you lose the game\b/i.exec(String(d.text || ''));
-      if (m) { const c = parseCost(m[1].toUpperCase()), need = (c.generic || 0) + (c.pips || []).length;
-        const srcs = g.bf.filter(o => o.zone === 'battlefield' && !o.isToken && (o.def.isLand || (o.def.manaAbilities || []).length > 0)).length;
-        if (srcs < need) return -1; }
+    if (!d.isPermanent && spellEffects(d).some(e => e && e.op === 'lose_game')) { if (pactUnpayable(g, d)) return -1;
       // twin a7 (Final Fortune cast on turn 1: "Take an extra turn after this one. At the beginning of that turn's end step, you lose
       // the game."): a loss with no way out is cast only when the creatures we have can take every opponent's life in that turn
       else if (spellEffects(d).some(e => e && e.op === 'lose_game' && (!e.target || e.target.who === 'you')) && !/\bunless\b|\bif you don'?t\b/i.test(String(d.text || ''))) {
@@ -2241,7 +2261,7 @@ function makePilot(options) {
         // tw a32 game 32 (Karlov of the Ghost Council, 2/2, into Knight of the White Orchid, 2/2 first strike): first strike decides who
         // deals damage at all (510.4): a first-striking blocker that kills ours takes none back; ours that kills it first is never hit
         const fsOf = C => C.keywords.has('first strike') || C.keywords.has('double strike'), fsA = fsOf(A);
-        const killers = bl.filter(b => { const B = p.game.chars(b); if (fsA && !fsOf(B) && (ap >= B.toughness - b.damage || A.keywords.has('deathtouch'))) return false; return B.power >= A.toughness - a.damage || (B.keywords.has('deathtouch') && B.power > 0); });
+        const killers = bl.filter(b => { const B = p.game.chars(b); if (fsA && !fsOf(B) && (ap >= B.toughness - b.damage || A.keywords.has('deathtouch'))) return false; const bp = Math.max(0, p.game.combatPower(b)); return bp >= A.toughness - a.damage || (B.keywords.has('deathtouch') && bp > 0); });   // (tw r2 game 29: Axebane Guardian, 0/3, under Doran, the Siege Tower, deals 3: Game#combatPower)
         const freeKill = killers.filter(b => { const B = p.game.chars(b); return (fsOf(B) && !fsA) || (ap < B.toughness - b.damage && !A.keywords.has('deathtouch')); });
         const alpha = total >= p.life + bl.reduce((n, b) => n + Math.max(1, p.game.chars(b).toughness), 0);
         const indestructible = A.keywords.has('indestructible');
@@ -5338,7 +5358,7 @@ function makePilot(options) {
             const tax = taxOf.get(p) + T.attackTaxEach(g, p.game, a);   // (T326 Nils)
             if (tax > budget || (tax && ap < 2)) continue;
             const bl = blockersOf.get(p).filter(b => T.canBlock(p.game, b, g, a));
-            const killers = bl.filter(b => { const B = p.game.chars(b); return B.power >= A.toughness - a.damage || (B.keywords.has('deathtouch') && B.power > 0); });
+            const killers = bl.filter(b => { const B = p.game.chars(b); const bp = Math.max(0, p.game.combatPower(b)); return bp >= A.toughness - a.damage || (B.keywords.has('deathtouch') && bp > 0); });
             const freeKill = killers.filter(b => { const B = p.game.chars(b); return ap < B.toughness - b.damage && !A.keywords.has('deathtouch'); });
             const alpha = totalPower >= p.life + bl.reduce((n, b) => n + Math.max(1, p.game.chars(b).toughness), 0);   // enough to kill them through blocks
             let score;

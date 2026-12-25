@@ -1114,5 +1114,89 @@ row('AI: Ondu Spiritdancer under Enchanted Evening', () => {
   check('it copies itself, then stops (at most 51 Spiritdancers, the loop not cut by the kernel)', n > 1 && n <= 51 && !H.log(/more than 20000 triggers/, 1).length, [n, Date.now() - t0]);
 });
 
+console.log('"If this spell was cast from a graveyard, put a +1/+1 counter on each of them for every three cards in your graveyard." (a35: Recursive Recruitment, "filter: each of the created Cadet tokens"; "for every three" counted every card)');
+row('Recursive Recruitment (flashback)', () => {
+  const H = table(['Recursive Recruitment', 'Island x30']); const g = H.G('me');
+  for (let i = 0; i < 7; i++) H.put('me:Island', 'graveyard'); H.put('me:Recursive Recruitment', 'graveyard'); H.t.active = g; g.phase = 'main1';
+  const n0 = g.you.graveyard.length - 1;
+  H.cast('me:Recursive Recruitment', { from: 'graveyard', mode: 'flashback' });
+  const cs = g.bf.filter(o => o.def.name === 'Cadet');
+  check(`two Cadets, each with ${Math.floor(n0 / 3)} +1/+1 counters (${n0} other cards in the graveyard)`, n0 >= 6 && cs.length === 2 && cs.every(o => ((o.counters || {})['+1/+1'] || 0) === Math.floor(n0 / 3)), [n0, cs.map(o => o.counters), H.log(/./, 4)]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
+console.log('"Whenever you discard one or more land cards, you may exile one of them from your graveyard. If you do, put that card onto the battlefield tapped at the beginning of the next end step." (a35: Goramou the Coral-Taken, "permission with no duration")');
+row('Goramou the Coral-Taken', () => {
+  const H = table(['Goramou the Coral-Taken', 'Forest x30']); const g = H.G('me');
+  H.put('me:Goramou the Coral-Taken'); H.settle(); const f = H.put('me:Forest', 'hand'); H.t.active = g; g.phase = 'main1';
+  g.discard(f); H.settle();
+  check('the discarded Forest is exiled', f.zone === 'exile', [f.zone, H.log(/./, 4)]);
+  H.turn('me', {}, {});
+  check('…and is on the battlefield, tapped, after the end step', f.zone === 'battlefield' && f.tapped, [f.zone, f.tapped, H.log(/Goramou/, 4)]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
+console.log('"Threshold — As long as there are seven or more cards in your graveyard, you may cast the exiled card, and mana of any type can be spent to cast that spell." (a35: Null Summoner, "static play_from_zone")');
+row('Null Summoner', () => {
+  const H = table(['Null Summoner', 'Swamp x30', 'Island x10'], ['Hill Giant', 'Mountain x8']); const g = H.G('me'), op = H.G('op');
+  puts(H, 'me', 'Swamp', 9); H.put('op:Hill Giant', 'hand'); H.put('me:Null Summoner', 'hand'); H.t.active = g; g.phase = 'main1';
+  H.cast('me:Null Summoner'); H.settle();
+  const hg = op.you.exile.find(o => o.def.name === 'Hill Giant');
+  check('the opponent\'s Hill Giant is exiled with it', !!hg && !!hg.exiledWith && hg.exiledWith.def.name === 'Null Summoner', [hg && hg.zone, H.log(/./, 5)]);
+  check('six cards in the graveyard: not castable', !!hg && !g.exilePlayable(hg), null);
+  for (let i = 0; i < 7; i++) H.put('me:Island', 'graveyard');
+  const info = hg && g.exilePlayable(hg) && g.castable(hg, 'exile');
+  check('seven: castable with black mana (mana of any type)', !!info, null);
+  if (info) { g.cast(hg, info); H.settle(); }
+  check('…and it resolves under our control', H.bf('me').includes('Hill Giant'), [H.bf('me'), H.log(/Hill Giant/, 4)]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
+console.log('A blocker that deals damage by its toughness is a killer (r2 game 29: Viscera Seer, 1/1, attacked into Axebane Guardian, 0/3, under Doran, the Siege Tower)');
+row('AI: attacking into toughness damage', () => {
+  const opB = ['Axebane Guardian', 'Doran, the Siege Tower', 'Forest x8'];
+  const r = turn(['Viscera Seer', 'Swamp x20'], opB, (H, g) => { puts(H, 'me', 'Swamp', 2); H.put('me:Viscera Seer').sick = false; H.put('op:Axebane Guardian'); H.put('op:Doran, the Siege Tower').tapped = true; H.put('op2:Axebane Guardian'); H.put('op2:Doran, the Siege Tower').tapped = true; }, opB);
+  check('Doran out: Viscera Seer stays home', !did(r.log, /attack with .*Viscera Seer/), r.log.filter(s => /attack|block/.test(s)));
+});
+
+console.log('"When Dermoplasm is turned face up, you may put a creature card with a morph ability from your hand onto the battlefield face up. If you do, return Dermoplasm to its owner\'s hand." (r2: "filter: with a morph ability")');
+row('Dermoplasm', () => {
+  const H = table(['Dermoplasm', 'Exalted Angel', 'Island x30']); const g = H.G('me');
+  const d = H.put('me:Dermoplasm'); g.putFaceDown(d, 'morph'); H.put('me:Exalted Angel', 'hand'); H.t.active = g; g.phase = 'main1';
+  g.turnFaceUp(d, 'morph'); H.settle();
+  check('Exalted Angel (morph) onto the battlefield face up, Dermoplasm back in hand', H.bf('me').includes('Exalted Angel') && d.zone === 'hand', [H.bf('me'), d.zone, H.log(/./, 4)]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
+console.log('A player who leaves the game takes their permanents with them (800.4a) (r3 game 108: the Stasis of a player who was out kept every untap step skipped to round 25)');
+row('Stasis of a player who left', () => {
+  const H = table(['Grizzly Bears', 'Forest x20'], ['Stasis', 'Island x8']); const g = H.G('me'), op = H.G('op');
+  const b = H.put('me:Grizzly Bears'); b.tapped = true; H.put('op:Stasis');
+  H.t.eliminate(op, 'test'); H.settle();
+  check('Stasis has left with its owner', !op.bf.some(o => o.def.name === 'Stasis'), op.bf.map(o => o.def.name));
+  H.turn('me', {}, {});
+  check('our untap step happens: Grizzly Bears untapped', !b.tapped && !H.log(/^\[1\] untap step skipped/, 99).length, [b.tapped, H.log(/untap/, 3)]);
+});
+
+console.log('A pact is not cast in response without the lands to pay its upkeep (r3 game 33: Pact of Negation on turn 2 with one land, the game lost at the next upkeep)');
+row('AI: Pact of Negation', () => {
+  for (const [land, n, want] of [['Island', 1, false], ['Mountain', 5, false], ['Island', 5, true]]) {
+    const H = table(['Pact of Negation', 'Island x30', 'Mountain x10'], ['Craw Wurm', 'Forest x8']); const g = H.G('me'), op = H.G('op');
+    puts(H, 'me', land, n); H.put('me:Pact of Negation', 'hand');
+    const sp = H.put('op:Craw Wurm', 'hand'); op.move(sp, 'stack'); const top = { kind: 'spell', g: op, obj: sp, label: 'Craw Wurm', ctx: {}, resolve() {} }; H.t.stack.push(top);
+    const c = makePilot().chooseCounter(g, top);
+    check(`${n} ${land}${n > 1 ? 's' : ''}: ${want ? 'countered with Pact' : 'no Pact ({3}{U}{U} next upkeep)'}`, !!(c && c.obj.def.name === 'Pact of Negation') === want, c && c.obj.def.name);
+    H.t.stack.length = 0;
+  }
+});
+
+console.log('"Untap all nonland permanents you control" cast for less mana than it gives back (r3 game 33: Dramatic Reversal for 2 to untap one Mox Diamond)');
+row('AI: Dramatic Reversal for one mana rock', () => {
+  for (const n of [1, 3]) {
+    const r = turn(['Dramatic Reversal', 'Mind Stone x3', 'Island x20'], null, (H, g) => { puts(H, 'me', 'Island', 2); for (let i = 0; i < n; i++) H.put('me:Mind Stone'); H.put('me:Dramatic Reversal', 'hand'); g.you.landPlays = 0; });
+    check(n === 1 ? 'one Mind Stone: not cast (2 mana for 1)' : 'three Mind Stones: cast (2 mana for 3)', did(r.log, /cast Dramatic Reversal/) === (n === 3), r.log.filter(s => /cast|untap/.test(s)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
