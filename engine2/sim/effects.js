@@ -25035,7 +25035,9 @@ function runList0(g, list, ctx) {
       // c5c34c (Phyrexian Tyranny "Whenever a player draws a card, that player loses 2 life unless they pay {2}"): this seat drew: its own
       // choice to pay
       const selfDraw = !opp && !selfHost && !selfEvt && !selfCast && e.op !== 'counter_spell' && ctx.trigger && ctx.evt && !ctx.evt.opp && ctx.evt.event === 'draw' && /^whenever a player draws a card\b/i.test(String(ctx.abilityText || '').trim()) && /\bthat player [^.]*\bunless (?:they|that player) pays?\b/i.test(String(ctx.abilityText || ''));
-      if ((selfHost || selfEvt || selfCast || selfDraw) && tax.n != null) {
+      // tw (Nether Void "Whenever a player casts a spell, counter it unless that player pays {3}"): this seat cast it: its own choice to pay
+      const selfCtr = !opp && !selfHost && !selfEvt && !selfCast && !selfDraw && e.op === 'counter_spell' && ctx.trigger && ctx.evt && !ctx.evt.opp && /^whenever a player casts\b/i.test(String(ctx.abilityText || '').trim()) && /\bunless (?:they|that player) pays?\b/i.test(String(ctx.abilityText || '')) && !!(ctx.evt.obj && ((ctx.evt.obj.home || g) === g));
+      if ((selfHost || selfEvt || selfCast || selfDraw || selfCtr) && tax.n != null) {
         const plan = g.planPay({ generic: tax.n, pips: [], x: 0, life: 0, phy: [] });
         if (plan && (!g.pilot.payUnless || g.pilot.payUnless(g, tax.n, { who: 'self', effect: e, src: ctx.src }) !== false)) { g.pay(plan); g.note(`    pays {${tax.n}}`); ctx.prevDid = false; continue; }
         // not paid: the effect happens

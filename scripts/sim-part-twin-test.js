@@ -494,5 +494,15 @@ row('Hullbreacher: "If an opponent would draw a card except the first one they d
   check('Divination: no card drawn, two Treasures for Hullbreacher\'s controller; no gap', o.you.hand.length === h0 - 1 && g.bf.filter(x => x.def.name === 'Treasure').length === 2 && !H.skips().length, [o.you.hand.length - h0, H.skips()]);
 });
 
+row('Nether Void: "Whenever a player casts a spell, counter it unless that player pays {3}" on its controller\'s own spell (a12)', () => {
+  const got = [];
+  for (const lands of [1, 4]) {
+    const H = table(['Nether Void', 'Savannah Lions', 'Plains x30'], ['Plains x30'], ['Plains x30']); const g = H.G('me');
+    H.t.active = g; g.phase = 'main1'; H.put('me:Nether Void'); for (let i = 0; i < lands; i++) H.put('me:Plains'); H.settle(); const l = H.put('me:Savannah Lions', 'hand');
+    H.cast('me:Savannah Lions', { pool: ['W'] }); H.settle(); got.push(l.zone, H.skips().length);
+  }
+  check('one spare land: countered; four: pays {3}, the Lions resolves; no gap', got.join() === 'graveyard,0,battlefield,0', got);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
