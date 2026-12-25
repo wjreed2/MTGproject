@@ -513,7 +513,7 @@ function makePilot(options) {
   /** Could this removal spell be pointed at that permanent? */
   function canHit(g, d, o) {
     if (o.zone !== 'battlefield' || g.hasKw(o, 'hexproof') || g.hasKw(o, 'shroud')) return false;
-    return spellEffects(d).some(e => ((REMOVES.has(e.op) && effects.isPhantom(e) && !(e.op === 'destroy' && g.hasKw(o, 'indestructible'))) || (ex('shrink') && shrinkOf(e) > 0 && shrinkKills(g, e, o)))
+    return spellEffects(d).some(e => ((REMOVES.has(e.op) && effects.isPhantom(e) && !(e.op === 'destroy' && (g.hasKw(o, 'indestructible') || (o.def.mv || 0) > destroyMvCap(g, d, null)))) || (ex('shrink') && shrinkOf(e) > 0 && shrinkKills(g, e, o)))
       && F.matches(g, Object.assign({}, e.target.object, { controller: null }), o, null));
   }
   function removalFor(g, target) {
@@ -698,7 +698,19 @@ function makePilot(options) {
   // toughness", cast in its own main phase: the tokens counted off the sacrificed creature are the edict's, not a spell of their own)
   const offThat = e => /\bthat creature'?s?\b|\bthe sacrificed creature\b/i.test(String((e.n && e.n.formula) || ''));
   const isEdict = def => { const es = flat(def.statics.flatMap(rec => rec.a.effects || [])); return es.length > 0 && edictStep(es[0]) && es.every(e => edictStep(e) || offThat(e)); };
+  // tw r14 game 42 (Overload cast unkicked for {R} at a Staff of Domination: "Destroy target artifact if its mana value is 2 or less. If
+  // this spell was kicked, destroy that artifact if its mana value is 5 or less instead"): the highest mana value the destroy can
+  // take, its kicked number when the spell is kicked (or, not cast yet, when the kicker can be paid too); Infinity with no such words
+  function destroyMvCap(g, def, src) {
+    const e = flat(def.statics.flatMap(r => r.a.effects || [])).find(x => x.op === 'destroy' && x.target && /^if its mana value is \d+ or less$/i.test(String((x.condition && x.condition.text) || '').trim()));
+    if (!e) return Infinity;
+    let cap = +/(\d+)/.exec(e.condition.text)[1];
+    const k = /\bif this spell was kicked, [^.]*\bif its mana value is (\d+) or less instead\b/i.exec(def.text || ''), kc = /\bkicker \{(\d+)\}/i.exec(def.text || '');
+    if (k && (src && src.kicked != null ? src.kicked > 0 : kc && g.available() >= (def.mv || 0) + +kc[1])) cap = Math.max(cap, +k[1]);
+    return cap;
+  }
   function enemyTargetValue(g, def) {
+    const mvCap = destroyMvCap(g, def, null);
     let best = 0;
     for (const rec of def.statics) for (const e of (ex('edict') ? flat(rec.a.effects) : rec.a.effects || [])) {
       // An edict: each opponent gives up the creature they value least, so it is worth the sum of those.
@@ -722,7 +734,7 @@ function makePilot(options) {
       const f = Object.assign({}, e.target && e.target.object, { controller: null });
       // (tw a25: Chaos Warp cast at Emrakul, the Promised End, protection from instants: no legal target, so its own Mountain went)
       const prot = o => { try { return require('./table').protectedFrom(o.home || g, o, { def, home: g, zone: 'stack' }); } catch (_) { return false; } };
-      for (const o of g.foreignBf()) if (F.matches(g, f, o, null) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud') && !prot(o)) best = Math.max(best, threat(g, o));
+      for (const o of g.foreignBf()) if (F.matches(g, f, o, null) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud') && !prot(o) && !(e.op === 'destroy' && (o.def.mv || 0) > mvCap)) best = Math.max(best, threat(g, o));
     }
     return best;
   }
@@ -4911,7 +4923,8 @@ function makePilot(options) {
       // house C60: "destroy" spent on an indestructible permanent does nothing (and may still pay its controller: Beast Within);
       // house C58: a creature already shut down by an Aura (it can't attack or block, or has lost its abilities) is the last thing
       // to spend removal on
-      const noUse = o => (op === 'destroy' && o && !o.kind && o.zone === 'battlefield' && (o.home || g).hasKw(o, 'indestructible') ? 1 : 0);
+      const mvCap = op === 'destroy' && src && src.def ? destroyMvCap(g, src.def, src) : Infinity;
+      const noUse = o => (op === 'destroy' && o && !o.kind && o.zone === 'battlefield' && ((o.home || g).hasKw(o, 'indestructible') || (o.def.mv || 0) > mvCap) ? 1 : 0);
       const shut = o => (o && !o.kind && (o.pacified || o.neutered) ? 1 : 0);
       const lost = o => (wardV.get(o) === Infinity || noUse(o) ? 1 : 0);
       const spread = g.spreadTargets;                          // replicate's copies: each at something not yet aimed at, when there is one

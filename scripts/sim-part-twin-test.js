@@ -1373,5 +1373,16 @@ row('Blasphemous Act and Darksteel Colossus', () => {
   check('Blasphemous Act kept', !did(log, /cast Blasphemous Act/), log.filter(x => /cast/.test(x)));
 });
 
+console.log('"Destroy target artifact if its mana value is 2 or less" (kicked: 5 or less) is not aimed at a bigger artifact unkicked (r14 game 42: Overload cast for {R} at a Staff of Domination)');
+row('Overload and Staff of Domination', () => {
+  const pick = n => { const H = table(['Overload', 'Mountain x20'], ['Staff of Domination', 'Plains x20']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    puts(H, 'me', 'Mountain', n); H.put('op:Staff of Domination'); H.put('me:Overload', 'hand');
+    H.t.active = H.G('op'); const r = real.instantAction(g, { kind: 'end', active: H.G('op'), next: true }); return r ? (r.info.kicks ? 'kicked' : 'plain') : null; };
+  const one = pick(1), three = pick(3);
+  check('kept with one Mountain, kicked with three', one === null && three === 'kicked', [one, three]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
