@@ -1039,7 +1039,10 @@ function makePilot(options) {
     if ((e.op === 'pump' || e.op === 'grant_keyword' || e.op === 'put_counter') && f && f.all && f.controller === 'you' && !f.zone) {
       // tw a34 game 169 (Shalai, Voice of Plenty's "{4}{G}{G}: Put a +1/+1 counter on each creature you control" under Solemnity): a
       // counter none of them can get (Table#counterBanWhy) is none
-      const ban = o => e.op === 'put_counter' && !!(g.table && g.table.counterBanWhy && g.table.counterBanWhy(o, e.counter_kind || '+1/+1'));
+      // tw r9 game 176 (Goro-Goro and Satoru's "{1}{R}: Creatures you control gain haste until end of turn." activated again, a Treasure
+      // spent, with every creature already hasty): a keyword each of them already has is no gain
+      const ban = o => (e.op === 'put_counter' && !!(g.table && g.table.counterBanWhy && g.table.counterBanWhy(o, e.counter_kind || '+1/+1')))
+        || (e.op === 'grant_keyword' && /^(?:haste|flying|trample|vigilance|lifelink|deathtouch|first strike|double strike|menace|reach|indestructible|hexproof|shroud)$/i.test(String(e.keyword || '')) && g.hasKw(o, String(e.keyword).toLowerCase()));
       let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && quietMatch(g, Object.assign({}, f, { all: null }), o, ctx && ctx.src) && !ban(o)); } catch (_) { any = true; }
       if (!any) return true; }
     // a return from our own graveyard with no card there it could take (Mythos of Brokkos's second half on an empty graveyard)
@@ -2014,7 +2017,7 @@ function makePilot(options) {
         // ("If this creature has no +1/+1 counters on it"): nothing happens (an unread condition, null, is left to the rest)
         if (effs.length === 1 && effs[0].op !== 'branch' && effs[0].condition) { let cv = null; try { cv = F.condition(g, effs[0].condition, { src: obj }); } catch (_) { cv = null; } if (cv === false) continue; }
         // tw a34 game 169 (Shalai, Voice of Plenty under Solemnity): an ability that only puts counters, none of which can be put (deadNow)
-        if (effs.every(e => e.op === 'put_counter') && g.you && deadNow(g, effs, { src: obj })) continue;
+        if (effs.every(e => e.op === 'put_counter' || (e.op === 'grant_keyword' && e.target && e.target.object && e.target.object.all)) && g.you && deadNow(g, effs, { src: obj })) continue;   // (tw r9 game 176: Goro-Goro and Satoru's mass haste, all of them hasty already)
         if (effs.some(e => e.op === 'phase_out')) continue;        // phasing your own creature out is a response, not a main-phase play
         if (effs.some(e => e.op === 'transform_flip') && /\bface[- ]down\b/i.test(a.text || '')) continue;   // Kaust: used in combat (combatFlips)
         const untapOnly = effs.every(e => e.op === 'untap');

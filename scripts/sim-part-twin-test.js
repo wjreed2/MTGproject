@@ -1287,5 +1287,12 @@ row('Dawn Evangel, the creature moved on', () => {
   check('Memnite back to hand, no gap', H.z('me', 'hand').includes('Memnite') && !H.skips().length, [H.z('me', 'hand'), H.skips(), b.zone]);
 });
 
+console.log('"{1}{R}: Creatures you control gain haste until end of turn." is not activated with every creature already hasty (r9 game 176: Goro-Goro and Satoru activated twice in a row)');
+row('Goro-Goro and Satoru, all hasty', () => {
+  const { log } = turn(['Goro-Goro and Satoru', 'Hill Giant', 'Mountain x20'], ['Plains x20'], (H, g) => { puts(H, 'me', 'Mountain', 6); const gs = H.put('me:Goro-Goro and Satoru'); gs.sick = false; const hg = H.put('me:Hill Giant'); hg.sick = true; });
+  const n = log.filter(x => /activate Goro-Goro and Satoru: \{1\}\{R\}/.test(x)).length;
+  check('activated once at most', n <= 1, log.filter(x => /activate|haste/.test(x)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
