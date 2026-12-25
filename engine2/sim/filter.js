@@ -449,6 +449,8 @@ function interpretText(text) {
   eat(/\b(milled|revealed) this way\b/g);
   // Face-down permanents (morph, manifest, cloak): "that was turned face up this turn" (Kaust), "face-down", "face-up".
   eat(/\b(?:that was |that were )?turned face up this turn\b/g, (g, o) => o.turnedUpKey === g.turnKey);
+  // b98 (Backslide, Weaver of Lies): "with a morph ability" (702.37b: megamorph is one), the creature as it is now (face up)
+  eat(/\bwith (?:a )?morph abilit(?:y|ies)\b/g, (g, o) => { const mi = !o.faceDown && (o.home || g).morphInfo && (o.home || g).morphInfo(o.def); return !!mi && (mi.kind === 'morph' || mi.kind === 'megamorph'); });
   // Damage this turn (120): recorded by Game#hurt / noteDamage. "dealt damage by this creature this turn" is per source.
   { const turnOf = g => (g.table ? g.table.turnId() : g.turnKey);
     const by = /\b(?:was |were )?dealt damage by (?!(?:an?|any|each|target|another|that|those|one|two|three)\b)(this creature|this permanent|~|[a-z][a-z' ,-]*?) this turn\b/.exec(rest);

@@ -2293,5 +2293,24 @@ row('Sahir, Visitor in Darkness: 1 damage from its upkeep and an own 1-life loss
   r.g.loseLife(1, { pay: true }); r.H.settle();
   check('Sahir: paid life gives none', (s.counters || {})['+1/+1'] === 2, s.counters);
 });
+row('Backslide: not cast with no creature with a morph ability; with one, it is turned face down (b98)', () => {
+  const a = turn(['Serra Angel', 'Backslide', 'Island x10'], ['Grizzly Bears', 'Plains x8'], (H, g) => { lands(H, 2, 'Island'); H.put('me:Backslide', 'hand'); H.put('op:Grizzly Bears'); });
+  check('Backslide: Grizzly Bears has no morph: not cast', !did(a.log, /cast Backslide/), a.log.filter(s => /Backslide/.test(s)));
+  const b = turn(['Serra Angel', 'Backslide', 'Island x10'], ['Exalted Angel', 'Plains x8'], (H, g) => { lands(H, 2, 'Island'); H.put('me:Backslide', 'hand'); H.put('op:Exalted Angel'); });
+  const ang = b.H.G('op').bf.find(o => o.faceDown);
+  check('Backslide: Exalted Angel turned face down, no gap', did(b.log, /cast Backslide/) && !!ang && b.H.skips().length === 0, [b.log.filter(s => /Backslide|face/.test(s)), b.H.skips()]);
+});
+row('Foothill Guide: its "Morph {W}" line is the keyword, not a gap (b99)', () => {
+  const r = turn(['Serra Angel', 'Foothill Guide', 'Plains x10'], ['Plains x8'], (H, g) => { lands(H, 3, 'Plains'); H.put('me:Foothill Guide'); });
+  check('Foothill Guide: no gap', r.H.skips().length === 0, r.H.skips());
+  check('Foothill Guide: morph {W} read', !!r.g.morphInfo(r.g.bf.find(o => nm(o) === 'Foothill Guide').def), null);
+});
+row('Campsite Cuisine: sacrifice X Foods as it attacks, then X attackers get +3/+3, trample and indestructible (mix39)', () => {
+  const r = turn(['Serra Angel', 'Campsite Cuisine', 'Grizzly Bears', 'Hill Giant', 'Forest x10'], ['Plains x8'], (H, g) => { lands(H, 1, 'Forest'); H.put('me:Campsite Cuisine'); H.put('me:Grizzly Bears'); H.put('me:Hill Giant');
+    require('../engine2/sim/effects').run(g, [{ op: 'create_token', n: { kind: 'fixed', value: 3 }, token: { name: 'Food', types: 'Artifact — Food', predefined: true }, text: 'Create three Food tokens.' }], { src: g.bf[0] }); H.settle(); });
+  check('Campsite: no gap', r.H.skips().length === 0, r.H.skips());
+  check('Campsite: two Foods sacrificed for two attackers', r.log.filter(s => /sacrifice Food/.test(s)).length === 2 && did(r.log, /targeting Grizzly Bears, Hill Giant/), r.log.filter(s => /Food|targeting/.test(s)));
+  check('Campsite: 5 + 6 combat damage', r.H.G('op').you.life === 29, r.H.G('op').you.life);
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

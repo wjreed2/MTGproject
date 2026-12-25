@@ -1566,6 +1566,18 @@ function makePilot(options) {
   // house27 (Tip the Scales, "Sacrifice a creature. When you do, all creatures get -X/-X …", cast with no creature of ours): a spell that
   // opens with a sacrifice of ours and whose other steps all hang on it ("when you do", "the sacrificed creature") does nothing
   // with nothing to sacrifice
+  // b98 (Backslide, "Turn target creature with a morph ability face down", cast with no morph creature anywhere): an instant or
+  // sorcery whose top-level targeted step names one permanent and finds no legal one is not cast (601.2c). Game#castable checks the
+  // same plain shape, but its word list leaves out "with a <keyword> ability"; this is that shape with only a target ability left out.
+  const noPlainTarget = (g, obj) => {
+    const d = obj && obj.def; if (!d || d.isPermanent || d.isLand || !g.targetsAvailable || obj.isCopy || d.fuseDef || d.backDef) return false;
+    const effs = (d.statics || []).flatMap(x => (x.a && x.a.effects) || []);
+    const plain = effs.filter(e => e && e.op !== 'modal' && e.op !== 'branch' && !e.condition && e.target && e.target.n_targets && !e.target.up_to && e.target.object
+      && !e.target.object.zone && !e.target.object.all && /^(?:any|opp|you)?$/.test(String(e.target.who || '')) && (e.target.object.types || []).length && e.target.object.types.every(t => /^(?:creature|artifact|enchantment|land|planeswalker|permanent)$/.test(t))
+      && /\btarget\b/i.test(String(e.text || '')) && /\bwith an? [a-z+\/0-9 -]+ abilit(?:y|ies)\b/i.test(String(e.text || ''))
+      && !/\bX\b|\bspells?\b|\btarget (?:activated |triggered )?abilit|\bplayer|\bopponent\b|\bgraveyard|\bor\b|\bany target\b/i.test(String(e.text || '') + ' ' + String(e.target.object.text || '')));
+    return plain.length > 0 && !g.targetsAvailable(plain, obj);
+  };
   const ownSacNone = (g, d) => {
     const es = spellEffects(d), e0 = es[0];
     if (d.isPermanent || !e0 || e0.op !== 'sacrifice_forced' || !e0.target || e0.target.who !== 'you' || e0.target.up_to) return false;
@@ -1585,6 +1597,7 @@ function makePilot(options) {
       if (auraWaits(g, obj.def)) return;                                         // open removal mana: the Aura waits
       if (g.table && deadOnArrival(g, obj)) return;
       if (ownSacNone(g, obj.def)) return;
+      if (noPlainTarget(g, obj)) return;
       // house C39 (Yuriko's deck paying 4, 5 and 7 for its Ninjas in the first main phase with an attacker ready): a card with
       // ninjutsu waits for combat while a creature of ours can attack (the second main phase casts it if no swap happened)
       if (mode === 'hand' && obj.def.ninjutsu && g.table && g.phase === 'main1' && g.bf.some(o => g.isCreature(o) && canAttack(g, o))) return;

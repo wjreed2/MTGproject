@@ -6136,6 +6136,15 @@ const OPS = {
       if (rd.nPer) return h.bf.filter(o => F.matches(h, rd.nPer, o, null)).length;   // "for each white permanent they control": that player's own count
       return F.quantity(g, e.n, ctx, 1);
     };
+    // mix39 (Campsite Cuisine, read/sacrifice_forced.js xChoose): "you may sacrifice X Foods. When you do, up to X target …": X chosen now
+    // (a person picks; the AI as many as it has and the next step has objects for), the steps after it read it as X
+    if (rd.xChoose && !ctx.announcing && F.quantity(g, e.n, ctx, 1) == null) {
+      const cs = candsOf(g), nx = ctx.next, nf = nx && nx.target && nx.target.object;
+      const room = nf ? (g.table ? g.table.games : [g]).flatMap(h => h.bf).filter(o => F.matches(o.home || g, nf, o, ctx.src)).length : cs.length;
+      const x = g.isHuman && g.pilot.chooseNumber ? Math.max(0, Math.min(cs.length, +g.pilot.chooseNumber(g, ctx.src, 0, cs.length) || 0)) : Math.min(cs.length, room);
+      ctx.x = x; ctx.xChosen = true;
+      if (!x) return false;
+    }
     if (!rd.half && !rd.third && rd.n == null && !rd.any && F.quantity(g, e.n, ctx, 1) == null) return skip(g, ctx, 'sacrifice amount');
     // "Each player who can't discards a card" (Plaguecrafter): the players with nothing of the kind, before anyone sacrifices
     if (!rd.may && rd.form === 'choose') ctx.couldntWho = players.filter(h => !candsOf(h).length);

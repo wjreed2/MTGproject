@@ -966,6 +966,8 @@ class Game {
         if (e.op === 'play_from_zone' && RC.energyAlt(rec.a.text)) continue;   // T326 (Nissa, Worldsoul Speaker): Game#grantedAlts plays it
         // T326 (Tovolar's Huntmaster): the day / night reminder filed as a static transform_flip is Table#dayNightStep's (702.145)
         if (e.op === 'transform_flip' && (RKW.kw(d, 'daybound') || RKW.kw(d, 'nightbound')) && /^if a player casts (?:no spells|at least two spells) during their own turn, it becomes (?:night|day) next turn\.?$|^(?:daybound|nightbound)$/i.test(String(e.text || '').trim())) continue;   // (c5c34c, Brutal Cathar: the keyword itself, its reminder filed as the condition "it becomes night")
+        // b99 (Foothill Guide): the "Morph {W}" line filed as a static transform_flip of its reminder text: the keyword's own (Game#morphInfo)
+        if (e.op === 'transform_flip' && this.morphInfo(d) && (require('./read/transform_flip').read(e, rec.a, d) || {}).by === 'keyword') continue;
         // T344 (Opposition Agent): its three lines are one rule effects.js search_library plays (read/gain_control.js searchAgent)
         if (['gain_control', 'exile', 'play_from_zone', 'cost_reduction'].includes(e.op) && require('./read/gain_control').searchAgent(d) && e.rd && (e.rd.by === 'search_agent' || e.rd.by === 'play_from_zone' || e.rd.scope === 'by')) continue;
         if (e.op === 'play_from_zone' && e.rd && e.rd.form === 'by' && e.rd.by === 'replacement') continue;   // e2 (Uba Mask): its draw replacement gives the permission (Game#drawReplaced)

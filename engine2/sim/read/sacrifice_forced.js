@@ -234,7 +234,7 @@ function classify(e, rd, w0, at, def, a) {
     if (sp && sp.length === 1 && parts.length >= 3 && !own0(e) && parts.every(x => x === sp[0] || /^(?:you|target opponent|target player|each opponent) (?:lose|loses|draw|draws|gain|gains|discard|discards)\b/.test(x))) w = sp[0]; }
   const f0 = (e.target && e.target.object) || null, who0 = (e.target && e.target.who) || null;
   const cond = lc(e.condition && e.condition.text);
-  const set = (form, extra) => { if (rd.mvIf && form !== 'that' && form !== 'unread') { rd.unread = 'mana value condition: ' + w; form = 'unread'; } rd.form = form; Object.assign(rd, extra || {}); return rd; };   // (T326 mvIf: read for the anaphor only)
+  const set = (form, extra) => { if (rd.mvIf && form !== 'that' && form !== 'unread') { rd.unread = 'mana value condition: ' + w; form = 'unread'; } rd.form = form; Object.assign(rd, extra || {}); if (form === 'choose' && /^you may sacrifice x [a-z ]+$/.test(w) && /\. when you do, /.test(lc(at))) rd.xChoose = true; return rd; };   // (mix39 Campsite Cuisine xChoose: "you may sacrifice X Foods. When you do, …": X is chosen as it resolves)   // (T326 mvIf: read for the anaphor only)
   const unread = why => { rd.unread = why || w || '(no words)'; return set('unread'); };
   // c5 (Perilous Predicament): "Each opponent sacrifices an artifact creature and a nonartifact creature of their choice": two effects with no
   // words of their own, the first the artifact creature, the second the nonartifact one
