@@ -1016,5 +1016,14 @@ row('AI: Flash, Foul-Tongue Shriek, Crypt Incursion', () => {
   check('Crypt Incursion with two in a graveyard: cast', did(r.log, /cast Crypt Incursion/), r.log.filter(s => /Incursion|gain/.test(s)));
 });
 
+console.log('First strike in the attack choice (a32 game 32: Karlov of the Ghost Council, 2/2, attacked into Knight of the White Orchid, 2/2 first strike, and died for nothing)');
+row('AI: attacking into first strike', () => {
+  const opB = ['Knight of the White Orchid', 'Plains x8'];
+  let r = turn(['Karlov of the Ghost Council', 'Plains x20'], opB, (H, g) => { puts(H, 'me', 'Plains', 2); H.put('me:Karlov of the Ghost Council').sick = false; H.put('op:Knight of the White Orchid'); H.put('op2:Knight of the White Orchid'); }, opB);
+  check('Karlov stays home', !did(r.log, /attack with .*Karlov/), r.log.filter(s => /attack|block/.test(s)));
+  r = turn(['White Knight', 'Plains x20'], ['Grizzly Bears', 'Forest x8'], (H, g) => { puts(H, 'me', 'Plains', 2); H.put('me:White Knight').sick = false; H.put('op:Grizzly Bears'); H.put('op2:Grizzly Bears'); }, ['Grizzly Bears', 'Forest x8']);
+  check('White Knight (2/2 first strike) attacks past 2/2 Bears', did(r.log, /attack with .*White Knight/), r.log.filter(s => /attack|block/.test(s)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
