@@ -94,12 +94,7 @@
   },
   "edhrec-glarb-toplibrary": {
    "hash": "46baaa3890ee6c1dc437ec4834248705c92332eb",
-   "problems": {
-    "Conduit of Worlds": [
-     "the deck check never saw this work: If you do, you can't cast additional spells this turn.",
-     "the deck check never saw this work: If you haven't cast a spell this turn, you may cast that card."
-    ]
-   }
+   "problems": {}
   },
   "edhrec-greasefang-vehicles": {
    "hash": "88668c032dcee62e6ac067a9b78a3feb811d7239",
