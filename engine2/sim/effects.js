@@ -13961,6 +13961,10 @@ const OPS = {
       const d = ctx.rfeAgain || 0;
       if (d >= MAX_REPEAT) return skip(g, ctx, 'repeat this process: capped at ' + MAX_REPEAT);
       const c = Object.create(ctx); c.rfeAgain = d + 1; c.picked = new Map(); c.announced = new Set(); c.last = []; c.prevDid = false; c.clash = null;   // (a new clash each time)
+      // r18 game 82 (Sin, Spira's Punishment: "exile a permanent card from your graveyard at random, then create a tapped token that's a
+      // copy of that card. If the exiled card is a land card, repeat this process."): each round's card is its own; with the graveyard
+      // empty nothing is exiled and the process ends (the round before's card was copied again until the stack overflowed)
+      c.exiled = undefined; c.revealed = undefined; c.chosen = undefined;
       g.note(`    repeat this process (${d + 1})`);
       return run(g, rd.prior, c) || true;
     }

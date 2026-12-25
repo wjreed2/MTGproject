@@ -1490,5 +1490,15 @@ row('Incinerator of the Guilty', () => {
   check('X = 4: one Craw Wurm exiled, both creatures of the player it hit die, the other player\'s stay', did(log, /collects evidence 4/) && !H.bf(hit).length && H.bf(other).length === 2 && H.G('me').you.graveyard.length === 1, [H.bf(hit), H.bf(other), log.filter(x => /evidence|damage/.test(x))]);
 });
 
+console.log('"exile a permanent card from your graveyard at random, then create a tapped token that\'s a copy of that card. If the exiled card is a land card, repeat this process." ends when the graveyard is empty (r18 game 82: Sin, Spira\'s Punishment copied its last land until the stack overflowed)');
+row("Sin, Spira's Punishment", () => {
+  const H = table(["Sin, Spira's Punishment", 'Forest x3', 'Swamp x20']);
+  const g = H.G('me'); puts(H, 'me', 'Swamp', 9);
+  for (let i = 0; i < 3; i++) g.move(g.you.library.find(o => o.def.name === 'Forest'), 'graveyard');
+  H.cast("me:Sin, Spira's Punishment");
+  const toks = g.bf.filter(o => o.isToken).map(o => o.def.name);
+  check('three Forest tokens, the three Forests exiled', toks.length === 3 && toks.every(n => n === 'Forest') && g.you.exile.length === 3 && !g.you.graveyard.length, [toks, g.you.exile.length]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
