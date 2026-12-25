@@ -2362,10 +2362,12 @@ function carried(ctx, g0) {
   // c5c34c (Ingenious Artillerist "whenever one or more artifacts you control enter, … that much damage"; Screeching Scorchbeast
   // "whenever one or more nonland cards are milled, … that many"): the objects of the event's batch the head names (one, alone)
   const ev = ctx && ctx.evt, rec = ctx && ctx.triggerRec, tr = rec && rec.a && rec.a.trigger;
-  if (ev && ev.obj && tr && (tr.event === 'etb' || tr.event === 'mill') && /^whenever one or more\b/i.test(String(rec.a.text || ''))) {
+  // (tw r20, Voracious Brood: "Whenever one or more creature cards are put into your graveyard from anywhere, put that many +1/+1 counters")
+  const gyEv = e => e === 'put_into_graveyard' || e === 'to_graveyard';
+  if (ev && ev.obj && tr && (tr.event === 'etb' || tr.event === 'mill' || gyEv(tr.event)) && /^whenever one or more\b/i.test(String(rec.a.text || ''))) {
     const sub = tr.subject || {}, g = ev.obj.home || (ctx.src && ctx.src.home);
     const f = Object.assign({}, sub, { text: null, controller: null, all: null }), non = /\bnon(land|creature|artifact)\b/i.exec(String(sub.text || ''));
-    const evs = ev.batch && Array.isArray(ev.batch.events) ? ev.batch.events.filter(x => x && x.event === tr.event && x.obj) : [{ obj: ev.obj }];
+    const evs = ev.batch && Array.isArray(ev.batch.events) ? (gyEv(tr.event) ? [...new Set(ev.batch.events.filter(x => x && x.obj && x.obj.zone === 'graveyard').map(x => x.obj))].map(o => ({ obj: o })) : ev.batch.events.filter(x => x && x.event === tr.event && x.obj)) : [{ obj: ev.obj }];   // (a graveyard batch: each card of it now there, whatever put it there: a mill's cards too)
     const fit = evs.filter(x => (!g || matches(x.obj.home || g, f, x.obj, ctx.src)) && !(non && (non[1] === 'land' ? x.obj.def.isLand : x.obj.def.types.has(non[1].toLowerCase()))));
     return Math.max(fit.length, 1);
   }
