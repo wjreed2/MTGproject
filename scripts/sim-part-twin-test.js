@@ -703,5 +703,39 @@ row('Momentous Fall + Perplexing Chimera', () => {
   check('no gap', !H.skips().some(s => /Momentous Fall/.test(s)), H.skips());
 });
 
+console.log('A free cast of a graveyard counterspell needs an opponent\'s spell to counter (a22 game 57: Gale, Waterdeep Prodigy cast Mana Leak at its own spell)');
+row('Gale, Waterdeep Prodigy + Mana Leak', () => {
+  const H = table(['Gale, Waterdeep Prodigy', 'Divination', 'Mana Leak', 'Island x20']); const g = H.G('me');
+  puts(H, 'me', 'Island', 4); H.put('me:Gale, Waterdeep Prodigy'); H.put('me:Mana Leak', 'graveyard'); H.put('me:Divination', 'hand');
+  H.t.active = g; g.phase = 'main1'; H.cast('me:Divination'); H.settle();
+  check('Mana Leak stays in the graveyard, Divination resolves', !H.log(/cast Mana Leak/, 5).length && H.z('me', 'graveyard').includes('Mana Leak') && H.z('me', 'graveyard').includes('Divination'), [H.z('me', 'graveyard'), H.log(/./, 8)]);
+});
+
+console.log('A modal spell\'s counter mode is not chosen with no opponent\'s spell on the stack (a23 game 118: a free copy of Temur Charm countered its caster\'s own Farseek)');
+row('Temur Charm', () => {
+  const H = table(['Temur Charm', 'Divination', 'Forest x20']); const g = H.G('me');   // (no creature: the pump-and-fight mode has no legal target)
+  H.put('me:Divination', 'hand'); H.put('me:Temur Charm', 'hand');
+  const dv = g.you.hand.find(o => o.def.name === 'Divination'); g.move(dv, 'stack'); H.t.stack.push({ kind: 'spell', g, obj: dv, label: 'Divination', resolve() {} });   // (its own spell on the stack, as Farseek was)
+  const card = g.you.hand.find(o => o.def.name === 'Temur Charm');
+  const e = card.def.statics.flatMap(r => r.a.effects || []).find(x => x && x.op === 'modal');
+  const opts = e ? e.modes.options.map(o => [].concat(o).map(x => x.op).join()) : [];
+  const picks = e ? makePilot().chooseModes(g, Object.assign({}, e, { modes: Object.assign({}, e.modes, { legal: [1, 2] }) }), { src: card }) : null;
+  check('the counter mode is not picked against its own spell', !!picks && picks.length > 0 && picks.every(i => !/counter_spell/.test(opts[i])), [picks, opts]);
+  H.t.stack.length = 0;
+});
+
+console.log('"Whenever you cast a spell with mana value equal to the number of doom counters ..., this enchantment deals that much damage" is that spell\'s mana value (a23: Imminent Doom, "damage amount: that much")');
+row('Imminent Doom', () => {
+  const H = table(['Imminent Doom', 'Hill Giant', 'Mountain x20']); const g = H.G('me'), op = H.G('op');
+  puts(H, 'me', 'Mountain', 4); H.put('me:Imminent Doom'); H.put('me:Hill Giant', 'hand');
+  const d = g.bf.find(o => o.def.name === 'Imminent Doom'); d.counters = Object.assign({}, d.counters, { doom: 4 });
+  const seats = [g, op, H.G('op2')], life0 = seats.map(x => x.you.life);
+  H.t.active = g; g.phase = 'main1'; H.cast('me:Hill Giant'); H.settle();
+  const fired = H.log(/Imminent Doom triggers/, 3).length > 0;
+  check('it triggers on the mana value 4 spell', fired, H.log(/./, 10));
+  if (fired) check('it deals 4 to an opponent', seats.reduce((n, x, i) => n + life0[i] - x.you.life, 0) === 4 && g.you.life === life0[0], seats.map(x => x.you.life));
+  check('no gap', !H.skips().some(s => /Imminent Doom/.test(s)), H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

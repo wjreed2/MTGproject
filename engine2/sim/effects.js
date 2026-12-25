@@ -21794,7 +21794,8 @@ function castNow(g, e, ctx, rd, ff) {
     const pick = chosen(g, e, ctx, () => {
       const c = cands();
       if (g.pilot.chooseAnyTarget && g.table) return g.pilot.chooseCards(g, c, 1, 'stack', `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose target card to cast`).slice(0, 1);
-      return c.filter(o => g.pilot.priority(g, o) > 0).sort((a, b) => b.def.mv - a.def.mv).slice(0, 1).concat(c).slice(0, 1);
+      { const ok = c.filter(o => !g.pilot.madnessOk || g.pilot.madnessOk(g, o));   // tw a22 (Gale, Waterdeep Prodigy cast Mana Leak at its own Curse of the Swine): a counterspell with no opponent's spell to counter is no pick ("up to one")
+      return ok.filter(o => g.pilot.priority(g, o) > 0).sort((a, b) => b.def.mv - a.def.mv).slice(0, 1).concat(ok).slice(0, 1); }
     });
     if (ctx.announcing) return false;
     const o = (pick || []).find(x => x && x.zone === 'graveyard');
@@ -23379,7 +23380,7 @@ function dmgAmount0(g, e, rd, ctx, src, pl) {
   if (rd.amount === 'words' && rd.nWords) return F.quantity(g, rd.nWords, ctx, 0);   // T326 (Dragon's Fire: read/damage.js)
   if (rd.amount === 'twice_prev') { const b = rd.after, v = b ? dmgAmount(g, b, dmgRead(b, ctx), ctx, src, pl) : null; return v == null ? null : 2 * v; }   // T326 (Chocobo Kick)
   if (rd.amount === 'that_much') {
-    const v = rd.muchFrom === 'removed' ? ctx.removedCounters : rd.muchFrom === 'evt' ? (ctx.evt && ctx.evt.amount != null ? ctx.evt.amount : ctx.amount) : (ctx.amount != null ? ctx.amount : ctx.evt && ctx.evt.amount);
+    const v = rd.muchFrom === 'evt_mv' ? (ctx.evt && ctx.evt.obj && ctx.evt.obj.def ? (ctx.evt.obj.def.mv || 0) + (ctx.evt.obj.xPaid || 0) * ((ctx.evt.obj.def.cost && ctx.evt.obj.def.cost.x) || 0) : null) : rd.muchFrom === 'removed' ? ctx.removedCounters : rd.muchFrom === 'evt' ? (ctx.evt && ctx.evt.amount != null ? ctx.evt.amount : ctx.amount) : (ctx.amount != null ? ctx.amount : ctx.evt && ctx.evt.amount);
     if (v != null) return v;
   }
   if (rd.amount === 'choice') {
