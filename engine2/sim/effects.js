@@ -8630,6 +8630,9 @@ const OPS = {
         if (pk.length) { g.revealed && g.revealed(pk, 'hand'); g.note(`    reveals ${pk.map(o => o.def.name).join(', ')}`); }
         ctx.revealedWay = pk; rvN = pk.length; }
       const n = rvN != null ? rvN : F.quantity(g, e.n, ctx, 1);
+      // tw a29 (Chorus of the Conclave entering itself): "that many additional" is the mana paid as another creature spell's additional cost
+      // (Game#_entered, obj.chorusPaid), never this permanent's own entry: none
+      if (n == null && e.n && /^that many additional$/i.test(String(e.n.formula || '').trim()) && ctx.src && require('./read/replacement').chorusOf(ctx.src.def)) return false;
       const nn = n == null && e.n && e.n.kind === 'x' && !e.n.formula ? 0 : n;      // X when it was not cast: 0 (107.3m)
       if (nn == null || !Number.isFinite(nn)) return skip(g, ctx, 'counter amount: ' + ((e.n && e.n.formula) || e.text || ''));
       const k = rd.choiceKinds && rd.choiceKinds.length ? (g.pilot.chooseCounterKind ? g.pilot.chooseCounterKind(g, ctx.src, rd.choiceKinds) : rd.choiceKinds[0]) : kind;

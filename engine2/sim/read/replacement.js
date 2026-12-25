@@ -917,4 +917,7 @@ function readRow(row) {
 
 const SHARED_DRAW = /\bif a player would draw a card, that player exiles the top card of one of their opponents'? libraries face down instead\b/;
 const LAND_EQ = /^if an opponent who controls at least as many lands as you do would put a land onto the battlefield, that player instead puts that land onto the battlefield then sacrifices a land of their choice$/;
-module.exports = { gyExileEnter, gyExileEnterText, LAND_EQ, SHARED_DRAW, cycloneOf, COUNTER_EXILE, GATHER, EACH_PLAY, read, parse, unreadOf, readRow, classify, OPENING, LOOK_DRAW, REVEAL_DRAW, PAY_MILL_DRAW, DONT_BLINK, NONBASIC_C_TURN };
+// tw a29 (Chorus of the Conclave): "As an additional cost to cast creature spells, you may pay any amount of mana. If you do, that
+// creature enters with that many additional +1/+1 counters on it." (Game#castCost pays it, obj.chorusPaid; effects.js put_counter)
+const chorusOf = def => /\bas an additional cost to cast creature spells, you may pay any amount of mana\. if you do, that creature enters with that many additional \+1\/\+1 counters on it\b/i.test(String((def && def.text) || ''));
+module.exports = { chorusOf, gyExileEnter, gyExileEnterText, LAND_EQ, SHARED_DRAW, cycloneOf, COUNTER_EXILE, GATHER, EACH_PLAY, read, parse, unreadOf, readRow, classify, OPENING, LOOK_DRAW, REVEAL_DRAW, PAY_MILL_DRAW, DONT_BLINK, NONBASIC_C_TURN };

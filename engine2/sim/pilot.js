@@ -3133,6 +3133,9 @@ function makePilot(options) {
     chooseNamedOpp(g, opps) { return opps.slice().sort((a, b) => (a.game ? a.game.you.life : a.life) - (b.game ? b.game.you.life : b.life))[0] || null; },
     chooseGiftOpp(g, opps) { return opps.slice().sort((a, b) => (a.game ? a.game.you.life : a.life) - (b.game ? b.game.you.life : b.life))[0] || null; },
     wantsOptional(g, obj, kind, spec, max, card) {
+      // tw a29 (Chorus of the Conclave: "you may pay any amount of mana" for that many +1/+1 counters): what is spare after the
+      // cheapest other nonland card in hand
+      if (kind === 'chorus') { const keep = Math.min(Infinity, ...g.you.hand.filter(o => o !== obj && !o.def.isLand).map(o => o.def.mv || 0)); return Math.max(0, max - (Number.isFinite(keep) ? keep : 0)); }
       const d = obj.def;
       if (kind === 'sticker_kicker') return 0;   // trip3 (Wicker Picker): no sticker sheet in these games, a ticket counter buys nothing
       // Bargain (K7): only with a token of little worth to give (a non-creature token — Treasure, Clue, Food, a Role — or a

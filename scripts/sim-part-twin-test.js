@@ -932,5 +932,15 @@ row('AI: Plunge into Darkness', () => {
   check('at 30 life: cast, life paid', did(r.log, /cast Plunge into Darkness/) && did(r.log, /pays \d+ life/), r.log.filter(s => /Plunge|pays|mode/.test(s)));
 });
 
+console.log('"As an additional cost to cast creature spells, you may pay any amount of mana. If you do, that creature enters with that many additional +1/+1 counters on it." (a29: Chorus of the Conclave, "counter amount: that many additional")');
+row('Chorus of the Conclave', () => {
+  let r = turn(['Chorus of the Conclave', 'Grizzly Bears', 'Forest x20'], null, (H, g) => { H.put('me:Chorus of the Conclave'); puts(H, 'me', 'Forest', 5); g.you.landPlays = 0; H.put('me:Grizzly Bears', 'hand'); });
+  const b = r.g.bf.find(o => o.def.name === 'Grizzly Bears');
+  check('Grizzly Bears cast paying 3 more: three +1/+1 counters', !!b && ((b.counters || {})['+1/+1'] || 0) === 3, [b && b.counters, r.log.filter(s => /Bears/.test(s))]);
+  check('no gap', !r.H.skips().some(s => /Chorus/.test(s)), r.H.skips());
+  r = turn(['Chorus of the Conclave', 'Forest x20', 'Plains x20'], null, (H, g) => { puts(H, 'me', 'Forest', 4); puts(H, 'me', 'Plains', 4); g.you.landPlays = 0; H.put('me:Chorus of the Conclave', 'hand'); });
+  check('Chorus cast itself: no counters, no gap', did(r.log, /cast Chorus/) && !r.H.skips().some(s => /Chorus/.test(s)), [r.H.skips(), r.log.filter(s => /Chorus/.test(s))]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
