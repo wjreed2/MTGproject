@@ -1500,5 +1500,16 @@ row("Sin, Spira's Punishment", () => {
   check('three Forest tokens, the three Forests exiled', toks.length === 3 && toks.every(n => n === 'Forest') && g.you.exile.length === 3 && !g.you.graveyard.length, [toks, g.you.exile.length]);
 });
 
+console.log('"… create a tapped token that\'s a copy of that card" with nothing exiled copies nothing, not the token that entered (r19 game 41: a Sin token the legend rule put away copied itself without end)');
+row("Sin token and the legend rule", () => {
+  const H = table(["Sin, Spira's Punishment", 'Swamp x20']);
+  const g = H.G('me'); puts(H, 'me', 'Swamp', 9);
+  H.put("me:Sin, Spira's Punishment");
+  let n0 = 0; const t0 = g.note; g.note = function (t) { if (++n0 > 300) throw new Error('loop: ' + t); return t0.call(this, t); };
+  const sin = g.bf.find(o => o.def.name === "Sin, Spira's Punishment");
+  let err = null; try { g.createToken(sin.def, {}); H.put('me:Swamp'); } catch (e) { err = e.message.slice(0, 80); }
+  check('no loop: one Sin left, nothing copied', !err && g.bf.filter(o => /Sin/.test(o.def.name)).length === 1, [err]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
