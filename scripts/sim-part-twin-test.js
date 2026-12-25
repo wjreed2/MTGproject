@@ -848,5 +848,18 @@ for (const [label, gy, want] of [['an empty graveyard', false, false], ['a Light
   check(`${label}: ${want ? 'castable' : 'not castable'}`, !!g.castable(o, 'hand') === want, g.you.graveyard.map(x => x.def.name));
 });
 
+console.log('"As Iona enters, choose a color. Your opponents can\'t cast spells of the chosen color." (a27: Iona, Shield of Emeria, "static restriction (cant_cast): cast ban: of the chosen color")');
+row('Iona, Shield of Emeria', () => {
+  const H = table(['Iona, Shield of Emeria', 'Lightning Bolt', 'Mountain', 'Plains x20'], ['Lightning Bolt', 'Hill Giant', 'Mountain x8']); const g = H.G('me'), op = H.G('op');
+  puts(H, 'me', 'Plains', 7); H.put('me:Mountain'); H.put('me:Iona, Shield of Emeria', 'hand'); H.put('me:Lightning Bolt', 'hand');
+  puts(H, 'op', 'Mountain', 3); H.put('op:Hill Giant'); H.put('op:Lightning Bolt', 'hand');
+  H.t.active = g; g.phase = 'main1'; H.cast('me:Iona, Shield of Emeria'); H.settle();
+  const io = g.bf.find(o => o.def.name === 'Iona, Shield of Emeria');
+  check('it names red, the opponent\'s colour', !!io && io.chosenColor === 'R', io && io.chosenColor);
+  check('the opponent can\'t cast Lightning Bolt', !op.castable(op.you.hand.find(o => o.def.name === 'Lightning Bolt'), 'hand'));
+  check('its controller still can', !!g.castable(g.you.hand.find(o => o.def.name === 'Lightning Bolt'), 'hand'));
+  check('no gap', !H.skips().some(s => /Iona/.test(s)), H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
