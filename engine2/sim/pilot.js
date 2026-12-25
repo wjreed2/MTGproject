@@ -1020,7 +1020,10 @@ function makePilot(options) {
     if (DEAD_MAG.has(e.op) && e.n && (e.n.kind === 'count' || (e.n.kind === 'variable' && /\b(?:greatest|highest|total|number of)\b/i.test(String(e.n.formula || '')) && !/\bx\b/i.test(String(e.n.formula || '')))) && zero(e.n)) return true;   // (mix11 One with the Machine with no artifact: a counted formula, never X)
     // Overrun / Haze of Rage with no creature of ours: a pump, keyword or counter on each permanent we control, and none there
     if ((e.op === 'pump' || e.op === 'grant_keyword' || e.op === 'put_counter') && f && f.all && f.controller === 'you' && !f.zone) {
-      let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && quietMatch(g, Object.assign({}, f, { all: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
+      // tw a34 game 169 (Shalai, Voice of Plenty's "{4}{G}{G}: Put a +1/+1 counter on each creature you control" under Solemnity): a
+      // counter none of them can get (Table#counterBanWhy) is none
+      const ban = o => e.op === 'put_counter' && !!(g.table && g.table.counterBanWhy && g.table.counterBanWhy(o, e.counter_kind || '+1/+1'));
+      let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && quietMatch(g, Object.assign({}, f, { all: null }), o, ctx && ctx.src) && !ban(o)); } catch (_) { any = true; }
       if (!any) return true; }
     // a return from our own graveyard with no card there it could take (Mythos of Brokkos's second half on an empty graveyard)
     if ((e.op === 'return_from_gy' || e.op === 'reanimate') && f && f.zone === 'graveyard' && e.target.who === 'you' && (e.zone_from || 'graveyard') === 'graveyard' && g.you && g.you.graveyard) {
@@ -1978,6 +1981,8 @@ function makePilot(options) {
         // tw a16 (Incubation Druid's "Adapt 3" with counters on it, six times a turn): the one effect's own condition false now
         // ("If this creature has no +1/+1 counters on it"): nothing happens (an unread condition, null, is left to the rest)
         if (effs.length === 1 && effs[0].op !== 'branch' && effs[0].condition) { let cv = null; try { cv = F.condition(g, effs[0].condition, { src: obj }); } catch (_) { cv = null; } if (cv === false) continue; }
+        // tw a34 game 169 (Shalai, Voice of Plenty under Solemnity): an ability that only puts counters, none of which can be put (deadNow)
+        if (effs.every(e => e.op === 'put_counter') && g.you && deadNow(g, effs, { src: obj })) continue;
         if (effs.some(e => e.op === 'phase_out')) continue;        // phasing your own creature out is a response, not a main-phase play
         if (effs.some(e => e.op === 'transform_flip') && /\bface[- ]down\b/i.test(a.text || '')) continue;   // Kaust: used in combat (combatFlips)
         const untapOnly = effs.every(e => e.op === 'untap');

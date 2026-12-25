@@ -1081,5 +1081,14 @@ row('Jhoira, Weatherlight Corsair', () => {
   }
 });
 
+console.log('A counter on each creature of ours that none can get is not paid for (a34 game 169: Shalai, Voice of Plenty\'s {4}{G}{G} activated under Solemnity, every counter refused)');
+row('AI: Shalai, Voice of Plenty under Solemnity', () => {
+  for (const sol of [true, false]) {
+    const opB = sol ? ['Solemnity', 'Plains x8'] : ['Plains x8'];
+    const r = turn(['Shalai, Voice of Plenty', 'Grizzly Bears', 'Forest x30'], opB, (H, g) => { puts(H, 'me', 'Forest', 6); H.put('me:Shalai, Voice of Plenty').sick = false; H.put('me:Grizzly Bears').sick = false; g.you.landPlays = 0; if (sol) H.put('op:Solemnity'); }, ['Plains x8']);
+    check(sol ? 'Solemnity: not activated' : 'no Solemnity: activated', did(r.log, /activate Shalai, Voice of Plenty/) === !sol, r.log.filter(s => /Shalai|counter/.test(s)).slice(0, 4));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
