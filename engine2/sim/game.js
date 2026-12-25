@@ -12775,7 +12775,9 @@ class Game {
   /** T342: before paying `info` (a spell's or an ability's), the pilot's pick of spentRiderOptions, activated; the plan made again. */
   spentRiderFirst(on, info, kind, spendOn) {
     if (!this.pilot.chooseSpendRider) return info;
-    const opts = this.spentRiderOptions(on, info.cost, kind);
+    // tw r7 game 15 (Sunken Palace, "Exile seven cards from your graveyard: Add {U}", activated for a Profane Transfusion that Teval
+    // gave delve): a cost that exiles from the graveyard would take the cards the spell's delve was planned with
+    const opts = this.spentRiderOptions(on, info.cost, kind).filter(r => !(info.delve > 0 && /\bexile\b[^:]*\bfrom your graveyard\b/i.test(String((r.alt && r.alt.abilText) || '').split(':')[0])));
     if (!opts.length) return info;
     const pick = this.pilot.chooseSpendRider(this, opts, on, kind, info.cost);
     if (!pick || !opts.includes(pick)) return info;

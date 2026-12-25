@@ -1257,5 +1257,14 @@ row('Heroic Intervention, a mass bounce', () => {
   check('kept for the bounce, cast for a destroy-all', !bounce && !!wipe && wipe.obj.def.name === 'Heroic Intervention', [bounce && bounce.obj.def.name, wipe && wipe.obj.def.name]);
 });
 
+console.log('A mana ability whose cost exiles from the graveyard is not activated first for a spell paid with delve (r7 game 15: Sunken Palace\'s copy for a delved Profane Transfusion, "delve: fewer cards in the graveyard than chosen")');
+row('Sunken Palace and Treasure Cruise', () => {
+  const H = table(['Treasure Cruise', 'Sunken Palace', 'Island x40']); const g = H.G('me');
+  puts(H, 'me', 'Island', 3); const sp = H.put('me:Sunken Palace'); sp.tapped = false; for (let i = 0; i < 8; i++) g.move(g.you.library[0], 'graveyard');
+  H.put('me:Treasure Cruise', 'hand'); H.t.active = g; g.phase = 'main1';
+  H.cast('me:Treasure Cruise'); H.settle();
+  check('cast, delve paid in full, no gap', H.z('me', 'graveyard').includes('Treasure Cruise') && !H.skips().length, [H.skips(), H.log(/Sunken|delve|cast|exile/i, 6)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
