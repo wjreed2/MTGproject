@@ -1168,8 +1168,18 @@ function makePilot(options) {
     g._atkLockHold = { key: g.turnKey, hold };
     return hold;
   }
+  // tw a40 game 4 (Glimpse of Nature, "Whenever you cast a creature spell this turn, draw a card", cast after the turn's only creature
+  // with no mana left for another): such a spell goes first, while a spell it pays off still fits in the mana left after it; else it waits
+  function thisTurnCastPayoff(g, obj) {
+    const m = /^whenever you cast an? ([a-z]+) spell this turn, /i.exec(String(obj.def.text || '').trim());
+    if (!m || obj.def.isPermanent) return null;
+    const k = m[1].toLowerCase(), fits = d => !d.isLand && (k === 'creature' ? d.isCreature : k === 'noncreature' ? !d.isCreature : k === 'artifact' ? d.types.has('artifact') : true);
+    const left = g.available() - (obj.def.mv || 0);
+    return g.you.hand.some(o => o !== obj && fits(o.def) && (o.def.mv || 0) <= left) ? 96 : -1;
+  }
   function priority(g, obj) {
     if (!obj.def.isLand && attackLockHold(g)) return -1;
+    { const tp = g.table ? thisTurnCastPayoff(g, obj) : null; if (tp != null) return tp; }
     if (comboPlan(g)) {
       const st = comboState(g);
       // Hold it until the pieces are in the graveyard — unless it is itself how they get there (a loot trigger: Thranduil's

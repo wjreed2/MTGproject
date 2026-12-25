@@ -1441,5 +1441,12 @@ row('Boros Charm and Glacial Chasm', () => {
   check('not the damage mode', !H.log(/choosing mode 1 of 3|is prevented/, 6).length, H.log(/mode|prevent/i, 4));
 });
 
+console.log('"Whenever you cast a creature spell this turn, draw a card" goes before the creature, and waits when none fits after it (a40 game 4: Glimpse of Nature cast last)');
+row('Glimpse of Nature first', () => {
+  const run = n => turn(['Glimpse of Nature', 'Llanowar Elves', 'Forest x20'], ['Plains x20'], (H, g) => { puts(H, 'me', 'Forest', n); H.put('me:Glimpse of Nature', 'hand'); H.put('me:Llanowar Elves', 'hand'); }).log.filter(x => /^\[1\] cast /.test(x));
+  const one = run(0), two = run(1);
+  check('one mana: Elves, Glimpse kept; two: Glimpse then Elves', one.length === 1 && /Llanowar/.test(one[0]) && two.length === 2 && /Glimpse/.test(two[0]) && /Llanowar/.test(two[1]), [one, two]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
