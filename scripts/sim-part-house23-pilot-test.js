@@ -2547,5 +2547,89 @@ row('A payment whose painland damage would kill the AI is made without it, or th
     check(`Savannah Lions at ${life} life, Caves of Koilos${plains ? ' and a Plains' : ' and a Swamp'}: ${cast ? 'cast' : 'held'}, alive`, did(L, /cast Savannah Lions/) === cast && g.you.life > 0, [L.filter(x => /cast|damage|out/.test(x)), g.you.life]);
   }
 });
+row('Lord of Tresserhorn (enters: "you lose 2 life") not cast from the command zone at 2 life or less (mix51)', () => {
+  for (const [life, cast] of [[1, false], [2, false], [10, true]]) {
+    const H = mk({ me: ['Lord of Tresserhorn', 'Grizzly Bears', 'Llanowar Elves', 'Swamp x30'], op: ['Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    { const b = g.you.command[0]; g.move(b, 'exile'); b.isCommander = false; const L = H.put('me:Lord of Tresserhorn', 'command'); L.isCommander = true; if (g.commander === b) g.commander = L; }
+    for (const n of ['Swamp', 'Swamp', 'Island', 'Island', 'Mountain', 'Mountain']) H.put('me:' + n); H.put('me:Grizzly Bears'); H.put('me:Llanowar Elves'); g.you.life = life;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length; H.turn('me', { main1: () => real.mainPhase(g) });
+    const L = H.log(/./, 99999).slice(n0);
+    check(`Lord of Tresserhorn (commander) at ${life} life: ${cast ? 'cast' : 'held'}, alive`, did(L, /cast Lord of Tresserhorn/) === cast && !did(L, /me is out/), L.filter(x => /cast|out|life/.test(x)));
+  }
+});
+row('Transcendence ("when you have 20 or more life, you lose the game") not cast at 20 or more life (mix52)', () => {
+  for (const [life, cast] of [[25, false], [20, false]]) {
+    const r = turn(['Sol Ring', 'Transcendence', 'Plains x30'], ['Island x8'], (H, g) => { for (let i = 0; i < 6; i++) H.put('me:Plains'); H.put('me:Transcendence', 'hand'); g.you.life = life; });
+    check(`Transcendence at ${life} life: ${cast ? 'cast' : 'held'}, in the game`, did(r.log, /cast Transcendence/) === cast && !did(r.log, /me is out|loses the game/), r.log.filter(x => /cast|out|loses/.test(x)));
+  }
+});
+row('Sickening Shoal ("Target creature gets -X/-X", pitch a black card) is removal: not cast with only our own creature to target (mix53)', () => {
+  const H = mk({ me: ['Sol Ring', 'Sickening Shoal', 'Iname, Death Aspect', 'Nether Traitor', 'Swamp x30'], op: ['Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  H.put('me:Sickening Shoal', 'hand'); H.put('me:Iname, Death Aspect', 'hand'); H.put('me:Nether Traitor');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  const n0 = H.log(/./, 99999).length; H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+  const L = H.log(/./, 99999).slice(n0);
+  check('Sickening Shoal with only Nether Traitor: kept, Iname kept', !did(L, /cast Sickening Shoal/) && !did(L, /exile Iname/), L.filter(x => /cast|exile/.test(x)));
+  const r = turn(['Sol Ring', 'Death Wind', 'Nether Traitor', 'Swamp x30'], ['Island x8'], (H, g) => { for (let i = 0; i < 4; i++) H.put('me:Swamp'); H.put('me:Death Wind', 'hand'); H.put('me:Nether Traitor'); });
+  check('Death Wind with only Nether Traitor: kept', !did(r.log, /cast Death Wind/), r.log.filter(x => /cast/.test(x)));
+});
+row('Cast tolls: "their first noncreature spell each turn" (Shadow in the Warp) and a draw our own cast trigger sets off under "whenever an opponent draws" (Scrawling Crawler) (house39)', () => {
+  const run = (life, opc, spell, mine) => {
+    const H = mk({ me: ['Sol Ring', spell, ...(mine || []), 'Forest x10', 'Plains x10', 'Island x10'], op: [opc, 'Hill Giant', 'Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    for (const n of ['Forest', 'Forest', 'Plains', 'Plains', 'Island']) H.put('me:' + n); for (const n of mine || []) H.put('me:' + n); H.put('me:' + spell, 'hand'); H.put('op:' + opc); H.put('op:Hill Giant'); g.you.life = life;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length; H.turn('me', { main1: () => real.mainPhase(g) });
+    return { L: H.log(/./, 99999).slice(n0), g };
+  };
+  for (const [life, opc, spell, mine, cast] of [[2, 'Shadow in the Warp', 'Divination', null, false], [4, 'Shadow in the Warp', 'Divination', null, true], [2, 'Shadow in the Warp', 'Grizzly Bears', null, true],
+    [2, 'Scrawling Crawler', 'Angelic Destiny', ['Sram, Senior Edificer', 'Grizzly Bears'], false], [8, 'Scrawling Crawler', 'Angelic Destiny', ['Sram, Senior Edificer', 'Grizzly Bears'], true]]) {
+    const { L, g } = run(life, opc, spell, mine);
+    check(`${spell} at ${life} life against ${opc}: ${cast ? 'cast' : 'held'}, alive`, did(L, new RegExp('cast ' + spell)) === cast && g.you.life > 0, [L.filter(x => /cast|out/.test(x)), g.you.life]);
+  }
+});
+row('Cast toll: Kambal, Consul of Allocation\'s drain on a noncreature spell, doubled beside Vito, Thorn of the Dusk Rose (house40, Chaos Warp at 2, Entish Restoration at 9)', () => {
+  for (const [life, vito, spell, cast] of [[2, false, 'Divination', false], [3, false, 'Divination', true], [4, true, 'Divination', false], [7, true, 'Divination', true], [2, true, 'Grizzly Bears', true]]) {
+    const H = mk({ me: ['Sol Ring', spell, 'Forest x10', 'Island x20'], op: ['Kambal, Consul of Allocation', 'Vito, Thorn of the Dusk Rose', 'Hill Giant', 'Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    for (const n of ['Forest', 'Island', 'Island']) H.put('me:' + n); H.put('me:' + spell, 'hand'); H.put('op:Kambal, Consul of Allocation'); if (vito) H.put('op:Vito, Thorn of the Dusk Rose'); g.you.life = life;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length; H.turn('me', { main1: () => real.mainPhase(g) });
+    const L = H.log(/./, 99999).slice(n0);
+    check(`${spell} at ${life} life against Kambal${vito ? ' and Vito' : ''}: ${cast ? 'cast' : 'held'}, alive`, did(L, new RegExp('cast ' + spell)) === cast && g.you.life > 0, [L.filter(x => /cast|out/.test(x)), g.you.life]);
+  }
+});
+row('Mister Negative ("you may exchange life totals with target opponent"): declined with the most life, else with the opponent who has the most (mix55: 46 swapped for 7, 39 drawn, decked)', () => {
+  for (const [me, a, b, after] of [[30, 7, 12, 30], [10, 7, 25, 25], [10, 25, 7, 25]]) {
+    const H = mk({ me: ['Sol Ring', 'Mister Negative', 'Swamp x20', 'Plains x20'], op: ['Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    for (const n of ['Swamp', 'Swamp', 'Swamp', 'Plains', 'Plains', 'Plains', 'Plains']) H.put('me:' + n); H.put('me:Mister Negative', 'hand');
+    g.you.life = me; H.G('op').you.life = a; H.G('op2').you.life = b;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    delete g.pilot.chooseTargetPlayer; delete g.pilot.chooseAnyTarget;
+    const n0 = H.log(/./, 99999).length; H.turn('me', { main1: () => real.mainPhase(g) });
+    const L = H.log(/./, 99999).slice(n0);
+    check(`Mister Negative at ${me} against ${a} and ${b}: life ${after}`, did(L, /cast Mister Negative/) && g.you.life === after, [L.filter(x => /exchange|declines/.test(x)), g.you.life]);
+  }
+});
+row('Orcish Artillery ("2 damage to any target and 3 damage to you") not activated at 3 life (mix56)', () => {
+  for (const [life, act] of [[3, false], [10, true]]) {
+    const r = turn(['Sol Ring', 'Orcish Artillery', 'Mountain x30'], ['Grizzly Bears', 'Island x8'], (H, g) => { H.put('me:Mountain'); const o = H.put('me:Orcish Artillery'); o.sick = false; H.put('op:Grizzly Bears'); g.you.life = life; });
+    check(`Orcish Artillery at ${life} life: ${act ? 'activated' : 'not activated'}, alive`, did(r.log, /activate Orcish Artillery/) === act && !did(r.log, /me is out/), r.log.filter(x => /activate|damage|out/.test(x)));
+  }
+});
+row('No life paid by choice that is all of the AI\'s life (house41 G\'raha Tia paying 3 at 3); no cast into Painful Quandary with the last card in hand at 5 life or less (house41)', () => {
+  for (const [life, pays] of [[3, false], [10, true]]) {
+    const r = turn(['Sol Ring', "G'raha Tia, Scion Reborn", 'Relic of Legends', 'Island x30'], ['Island x8'], (H, g) => { for (let i = 0; i < 3; i++) H.put('me:Island'); H.put("me:G'raha Tia, Scion Reborn"); H.put('me:Relic of Legends', 'hand'); g.you.life = life; });
+    check(`G'raha Tia at ${life} life: ${pays ? 'pays 3' : 'does not pay 3'}, alive`, did(r.log, /pays 3 life/) === pays && !did(r.log, /me is out/), r.log.filter(x => /cast|pay|out/.test(x)));
+  }
+  for (const [life, extra, cast] of [[5, false, false], [5, true, true]]) {
+    const r = turn(['Sol Ring', 'Grizzly Bears', 'Llanowar Elves', 'Forest x30'], ['Painful Quandary', 'Island x8'], (H, g) => { for (let i = 0; i < 2; i++) H.put('me:Forest'); H.put('me:Grizzly Bears', 'hand'); if (extra) H.put('me:Llanowar Elves', 'hand'); H.put('op:Painful Quandary'); g.you.life = life; });
+    check(`Grizzly Bears at ${life} life, ${extra ? 'another card in hand' : 'the last card'}, against Painful Quandary: ${cast ? 'cast' : 'held'}, alive`, did(r.log, /cast Grizzly Bears/) === cast && !did(r.log, /me is out/), r.log.filter(x => /cast|discard|out|loses/.test(x)));
+  }
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
