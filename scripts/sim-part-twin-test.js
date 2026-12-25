@@ -504,5 +504,13 @@ row('Nether Void: "Whenever a player casts a spell, counter it unless that playe
   check('one spare land: countered; four: pays {3}, the Lions resolves; no gap', got.join() === 'graveyard,0,battlefield,0', got);
 });
 
+row('Circular Logic discarded by madness with no opponent\'s spell on the stack: not cast (a11: it countered its own Archmage\'s Charm)', () => {
+  const H = table(['Circular Logic', 'Faithless Looting', 'Island x30'], ['Plains x30'], ['Plains x30']); const g = H.G('me');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  H.t.active = g; g.phase = 'main1'; for (let i = 0; i < 3; i++) H.put('me:Island'); H.settle(); g.you.hand.slice().forEach(x => g.move(x, 'library'));
+  const c = H.put('me:Circular Logic', 'hand'); H.put('me:Faithless Looting', 'hand'); H.cast('me:Faithless Looting', { pool: ['R'] }); H.settle();
+  check('to the graveyard, not cast; no gap', c.zone === 'graveyard' && !did(H.log(/./, 20), /cast Circular Logic/) && !H.skips().length, [c.zone, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -4284,6 +4284,9 @@ function makePilot(options) {
     castCascade(g, obj) { return obj.def.isPermanent || priority(g, obj) > 0; },
     // the last time counter is off a suspended card: cast it (it was suspended to be cast)
     castSuspended(g, obj) { return true; },
+    /** tw (Circular Logic by madness, aimed at its own Archmage's Charm): a madness counterspell only with an opponent's spell on the
+     *  stack; any other madness card as before (Game#discard madness) */
+    madnessOk(g, obj) { return !(counterEffect(obj.def) && !(g.table && g.table.stack.some(it => it.kind === 'spell' && it.g !== g && it.obj && it.obj.zone === 'stack'))); },
     /** Spree: the modes worth their extra cost ("+ {1} —"), best first, as far as the spare mana goes. */
     chooseSpree(g, obj, e, spare, opt) {
       const costs = g.spreeCosts(obj.def, e);

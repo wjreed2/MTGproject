@@ -2858,7 +2858,7 @@ class Game {
         if (obj.zone !== 'exile' || (obj.moves || 0) !== moves) return;            // it left exile: a new object (400.7)
         obj.madnessKey = null;
         const info = this.castable(obj, 'madness');
-        if (info && (!this.pilot.mayCast || this.pilot.mayCast(this, obj, 'madness'))) { this.note(`madness: cast ${obj.def.name}`); this.cast(obj, info); return; }
+        if (info && (!this.pilot.mayCast || this.pilot.mayCast(this, obj, 'madness')) && (!this.pilot.madnessOk || this.pilot.madnessOk(this, obj))) { this.note(`madness: cast ${obj.def.name}`); this.cast(obj, info); return; }
         this.note(`madness: ${obj.def.name} goes to the graveyard`); this.move(obj, 'graveyard');
       } });
     }
