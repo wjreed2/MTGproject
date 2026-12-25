@@ -1079,8 +1079,11 @@ function makePilot(options) {
         try { const nonland = /\bnonland\b/i.test(String(f.text || '')), mine = all.filter(h => h === g);
           const hit = mine.flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && !(nonland && g.isLandObj(o)) && (tapUse(o) || g.isLandObj(o)) && quietMatch(g, Object.assign({}, f, { all: null }), o, sp)));
           const other = hit.some(o => o.tapped && (o.def.activated || []).some(r => r && r.a && r.a.cost && r.a.cost.tap));
-          const mana = hit.filter(o => (o.def.manaAbilities || []).length || g.isLandObj(o)).length;   // (each tapped to pay for it, then untapped)
-          if (!other && mana <= sp.def.mv) return true; } catch (_) { /* leave it */ } }
+          // each tapped to pay for it, then untapped: what they make again (Sol Ring two) at least its mana value (house23 Vitalize beside one Elf, break-even)
+          const makes = o => Math.max(g.isLandObj(o) ? 1 : 0, ...(o.def.manaAbilities || []).map(r => { const e = r.a && r.a.effects && r.a.effects[0], n = e && e.n && e.n.kind === 'fixed' ? e.n.value : 0;
+            const m = String((r.a && r.a.text) || '').replace(/^[^:]*:/, '').match(/\{[WUBRGC]\}/g); return Math.max(n || 0, m ? m.length : 1); }));
+          const mana = hit.reduce((n, o) => n + makes(o), 0);
+          if (!other && mana < sp.def.mv) return true; } catch (_) { /* leave it */ } }
       return false; }
     if (e.op === 'branch') { const rb = e.condition && e.condition.text ? require('./read/branch').readText(String(e.condition.text)) : null; if (rb && rb.k === 'paid' && ctx && ctx.src && ctx.src.castMode !== rb.what) return true;
       // b29 (Gift of Estates, "If an opponent controls more lands than you, search …" with no opponent ahead): a branch on the board as

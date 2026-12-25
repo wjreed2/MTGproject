@@ -12420,7 +12420,7 @@ row('Deep Spawn', () => {
   const H2 = mk({ me: ['Deep Spawn', 'Island x20'], op: ['Forest x20'], op2: [] }, { ai: true, cards });
   const g2 = H2.G('me');
   const ds2 = H2.put('me:Deep Spawn'); H2.settle();
-  g2.you.library.splice(2).forEach(o => g2.you.exile.push(o));
+  g2.you.library.splice(3).forEach(o => g2.you.exile.push(o));
   H2.turn('me', {});
   check('one card left after the draw... two cards in the library at upkeep: mills them, stays', ds2.zone === 'battlefield' && g2.you.library.length === 0, [ds2.zone, g2.you.library.length, H2.log(/Deep Spawn|mills|sacrific/i, 5)]);
   check('no gaps (second game)', H2.skips().length === 0, H2.skips());
