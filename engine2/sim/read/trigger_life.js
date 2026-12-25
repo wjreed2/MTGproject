@@ -15,6 +15,7 @@
 //     during    'your_turn' (the trigger's controller's) | 'their_turn' (the player's whose life changed)
 //     paid      "whenever you pay life": life paid only
 //     exact     "each lose exactly N life": only a player's loss of exactly N in the event
+//     byOwn     "a spell or ability you control causes you to lose …": a loss your own effect made (evt.by), not damage or a payment
 //     condRead  the data's trigger condition only restates the head
 //     unread    the words not understood: the trigger never fires and Game#skip records the gap
 //   }
@@ -30,8 +31,12 @@ function headOf(text) {
   return null;
 }
 function readHead(text) {
-  const h = headOf(text);
+  let h = headOf(text);
   if (!h) return { unread: lc(text).slice(0, 120) || '(no text)' };
+  // Sahir, Visitor in Darkness: "… deals exactly 1 damage to you and whenever a spell or ability you control causes you to lose exactly 1
+  // life": the loss half (the damage half is the data's damage record); a loss from damage is that half's, never this one's
+  { const dm = /^.+? deals? (?:exactly \d+ )?damage .+? and whenever (a spell or ability you control causes you to lose exactly (\d+) life)$/.exec(h);
+    if (dm) { const r0 = { whose: 'you', hear: ['lifeloss'], exact: +dm[2], byOwn: true }; Object.defineProperty(r0, 'head', { value: dm[1], enumerable: false, configurable: true }); return r0; } }
   // T66: "one or more opponents / players lose life": once per life-loss event however many lost (603.2c; Game#lifeBatch)
   // T209: "one or more opponents each lose exactly 1 life" (Ob Nixilis, Captive Kingpin): once per event in which at least one
   // of them lost exactly that much (evt.amount is per player; the batch rule keeps it to one trigger)
@@ -97,6 +102,7 @@ function fits(G, rd, evt, src, F, event) {
   if (rd.whose === 'you' && !mine) return false;
   if (rd.whose === 'opp' && mine) return false;
   if (rd.paid && !evt.paid) return false;
+  if (rd.byOwn && (evt.paid || evt.byDamage || evt.by !== G)) return false;   // (Sahir: your spell's or ability's loss, not damage, not a payment)
   if (rd.exact != null && evt.amount !== rd.exact) return false;   // T209
   if (rd.ctlNamed && !require('./trigger_draw').ctlNamedFits(who, rd.ctlNamed, src)) return false;   // T99
   const A = G.table ? G.table.active : G;

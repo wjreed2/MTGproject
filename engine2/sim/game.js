@@ -3838,7 +3838,7 @@ class Game {
     const k = info && info.replaced ? (this.noLoss() ? 0 : this.lifeAfter('loss', n).n) : this.lossFor(n, info);
     if (!(k > 0)) return 0;
     if (info && info.pay) this.lifePaidTot = (this.lifePaidTot || 0) + k;   // c5c34c (Verrak: the life an activation paid, Game#activate)
-    this.markLoss(k); this.you.life -= k; this.emit('lifeloss', { amount: k, paid: !!(info && info.pay), nth: this.lifeNth('loss'), lifeBatch: info && info.pay ? null : this.lifeBatch() });
+    this.markLoss(k); this.you.life -= k; this.emit('lifeloss', { amount: k, paid: !!(info && info.pay), nth: this.lifeNth('loss'), lifeBatch: info && info.pay ? null : this.lifeBatch(), byDamage: !!(info && info.damage), by: (this.table || this).runG || null });
     this.lifeZero();
     if (!this.table && this.you.life <= 0) this.lose('life total reached 0');
     return k;
@@ -5817,7 +5817,7 @@ class Game {
     this.noteRedSpellHit(src, (src && src.home) || this);   // e3e415 (Suffocation)
     const kw = this.srcKw(src);
     if (kw.has('infect') || this.damageAsInfect()) { if (this.playerCounterBan('poison')) return n; this.you.poison = (this.you.poison || 0) + n; this.dirty(); this.note(`    ${this.name} gets ${n} poison counter${n > 1 ? 's' : ''}`); const sc = (src && src.home) || this; sc.emit('player_counter', { player: this, kind: 'poison', amount: n, by: sc, controller: 'you' }); }
-    else if (!this.dmgNoLoss()) this.loseLife(n);   // (T215: Archon of Coronation)
+    else if (!this.dmgNoLoss()) this.loseLife(n, { damage: true });   // (T215: Archon of Coronation; damage: Sahir's loss half, read/trigger_life.js byOwn)
     if (kw.has('lifelink') && src) (src.home && src.home.you ? src.home : this).linkGain(src, n, info && info.step);
     return n;
   }

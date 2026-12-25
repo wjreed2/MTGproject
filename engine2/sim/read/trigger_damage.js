@@ -222,7 +222,10 @@ function readRd(rec, def) {
   // "When Derevi enters and whenever a creature you control deals combat damage to a player": the damage half (the enters half
   // is its own record, the etb reader's)
   let pair = null;
-  const text1 = text.replace(/^when [^,—]*? enters(?: the battlefield)? and (whenever )/i, (w, x) => { pair = true; return x; });
+  let text1 = text.replace(/^when [^,—]*? enters(?: the battlefield)? and (whenever )/i, (w, x) => { pair = true; return x; });
+  // trip (Sahir, Visitor in Darkness): "Whenever a source you control deals exactly 1 damage to you and whenever a spell or ability you
+  // control causes you to lose exactly 1 life, …": the damage half (the loss half is the data's lifeloss record, read/trigger_life.js)
+  text1 = text1.replace(/^(whenever [^,]*? deals? (?:exactly \d+ )?damage [^,]*?) and whenever [^,]*? causes? you to lose (?:exactly \d+ )?life,/i, (w, x) => { pair = true; return x + ','; });
   if (/\band whenever\b/i.test(text1)) return { unread: 'two triggers in one: ' + t0.slice(0, 90) };
   let h = headOf(text1);
   if (!h) return { unread: 'no "when / whenever" head: ' + t0.slice(0, 90) };

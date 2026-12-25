@@ -2283,5 +2283,15 @@ row('Appa, Loyal Sky Bison: airbend takes only a nonland permanent, never a land
   check('Appa: entered', r.g.bf.some(o => nm(o) === 'Appa, Loyal Sky Bison'), r.log);
   check('Appa: no land exiled', !r.g.you.exile.some(o => o.def.isLand) && !did(r.log, /exile Plains/), r.log.filter(s => /target|exile/.test(s)));
 });
+row('Sahir, Visitor in Darkness: 1 damage from its upkeep and an own 1-life loss each add a counter once; paid life does not (mix30)', () => {
+  const r = turn(['Serra Angel', 'Sahir, Visitor in Darkness', 'Swamp x10'], ['Plains x8'], (H, g) => { lands(H, 1, 'Swamp'); H.put('me:Sahir, Visitor in Darkness'); });
+  const s = r.g.bf.find(o => nm(o) === 'Sahir, Visitor in Darkness');
+  check('Sahir: no gap', r.H.skips().length === 0, r.H.skips());
+  check('Sahir: the upkeep damage gives one counter, not two', s && (s.counters || {})['+1/+1'] === 1, [s && s.counters, r.log.filter(x => /Sahir/.test(x))]);
+  require('../engine2/sim/effects').run(r.g, [{ op: 'lose_life', n: { kind: 'fixed', value: 1 }, target: { who: 'you' }, text: 'You lose 1 life.' }], { src: s }); r.H.settle();
+  check('Sahir: an own 1-life loss gives one more', (s.counters || {})['+1/+1'] === 2, s.counters);
+  r.g.loseLife(1, { pay: true }); r.H.settle();
+  check('Sahir: paid life gives none', (s.counters || {})['+1/+1'] === 2, s.counters);
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

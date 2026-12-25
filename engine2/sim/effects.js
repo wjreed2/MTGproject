@@ -24186,8 +24186,9 @@ function run(g, list, ctx) {
   g._runX = ctx.x != null && (ctx.x !== 0 || ctx.xChosen) ? ctx.x : (ctx.src && ctx.src.xPaid ? ctx.src.xPaid : (ctx.x != null ? ctx.x : was));
   if (ctx.x == null || (ctx.x === 0 && !ctx.xChosen && !(ctx.src && ctx.src.xPaid))) { const xa = xAmtOf(g, list, ctx); if (xa != null) g._runX = xa; }   // T8 (T198: a spell with no {X} resolves with ctx.x 0: Blood on the Snow): an X that is an amount, counted again on resolution
   if (ctx.src && ctx.src.def) holder.runSrc = ctx.src;            // the card whose effect is running: tokens made now remember it (Game#createToken)
+  const runGWas = holder.runG; holder.runG = g;                     // the player whose effect is running (Game#loseLife evt.by: Sahir's loss half)
   pinDefending(g, ctx);
-  try { return runList(g, list, ctx); } finally { g._runX = was; holder.runSrc = srcWas; g._runDef = defWas; holder.runCtx = ctxWas; holder._runDiscard = discWas; }
+  try { return runList(g, list, ctx); } finally { g._runX = was; holder.runSrc = srcWas; holder.runG = runGWas; g._runDef = defWas; holder.runCtx = ctxWas; holder._runDiscard = discWas; }
 }
 /**
  * "Defending player" (508.5, 508.5a): one player, fixed as the ability goes on the stack (announce) or, at the latest, as it
