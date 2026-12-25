@@ -2547,5 +2547,23 @@ row('A payment whose painland damage would kill the AI is made without it, or th
     check(`Savannah Lions at ${life} life, Caves of Koilos${plains ? ' and a Plains' : ' and a Swamp'}: ${cast ? 'cast' : 'held'}, alive`, did(L, /cast Savannah Lions/) === cast && g.you.life > 0, [L.filter(x => /cast|damage|out/.test(x)), g.you.life]);
   }
 });
+row('Lord of Tresserhorn (enters: "you lose 2 life") not cast from the command zone at 2 life or less (mix51)', () => {
+  for (const [life, cast] of [[1, false], [2, false], [10, true]]) {
+    const H = mk({ me: ['Lord of Tresserhorn', 'Grizzly Bears', 'Llanowar Elves', 'Swamp x30'], op: ['Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    { const b = g.you.command[0]; g.move(b, 'exile'); b.isCommander = false; const L = H.put('me:Lord of Tresserhorn', 'command'); L.isCommander = true; if (g.commander === b) g.commander = L; }
+    for (const n of ['Swamp', 'Swamp', 'Island', 'Island', 'Mountain', 'Mountain']) H.put('me:' + n); H.put('me:Grizzly Bears'); H.put('me:Llanowar Elves'); g.you.life = life;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length; H.turn('me', { main1: () => real.mainPhase(g) });
+    const L = H.log(/./, 99999).slice(n0);
+    check(`Lord of Tresserhorn (commander) at ${life} life: ${cast ? 'cast' : 'held'}, alive`, did(L, /cast Lord of Tresserhorn/) === cast && !did(L, /me is out/), L.filter(x => /cast|out|life/.test(x)));
+  }
+});
+row('Transcendence ("when you have 20 or more life, you lose the game") not cast at 20 or more life (mix52)', () => {
+  for (const [life, cast] of [[25, false], [20, false]]) {
+    const r = turn(['Sol Ring', 'Transcendence', 'Plains x30'], ['Island x8'], (H, g) => { for (let i = 0; i < 6; i++) H.put('me:Plains'); H.put('me:Transcendence', 'hand'); g.you.life = life; });
+    check(`Transcendence at ${life} life: ${cast ? 'cast' : 'held'}, in the game`, did(r.log, /cast Transcendence/) === cast && !did(r.log, /me is out|loses the game/), r.log.filter(x => /cast|out|loses/.test(x)));
+  }
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

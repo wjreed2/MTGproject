@@ -1693,7 +1693,18 @@ function makePilot(options) {
   // house35 (Reanimate at 3 life) / mix46 (Devour in Shadow at 2): a spell whose "you lose life equal to that creature's / card's
   // <stat>" would kill us whatever it targets: every card it may target has that stat at our life or more (none: not cast)
   const lethalSelfLoss = (g, obj) => {
-    const d = obj && obj.def; if (!d || d.isPermanent) return false;
+    const d = obj && obj.def; if (!d) return false;
+    // (mix51, Lord of Tresserhorn cast at 1 life: "When this creature enters, you lose 2 life, …"): a permanent's own enters trigger
+    // with an unconditional fixed loss of ours as large as our life
+    if (d.isPermanent) {
+      const fixed = (d.triggers || []).filter(r => r && r.a && r.a.trigger && r.a.trigger.event === 'etb' && r.a.trigger.subject && r.a.trigger.subject.or_self && !r.a.trigger.subject.types && !r.a.trigger.condition && !/\bmay\b/i.test(String(r.a.text || '')))
+        .flatMap(r => r.a.effects || []).filter(x => x && x.op === 'lose_life' && !x.condition && (!x.target || x.target.who === 'you') && x.n && x.n.kind === 'fixed').reduce((n, x) => n + (+x.n.value || 0), 0);
+      if (fixed > 0 && fixed >= g.you.life && !g.lifeFrozen?.()) return true;
+      // (mix52, Transcendence cast at 20 or more life: "When you have 20 or more life, you lose the game"): a state trigger of its own
+      // that makes us lose the game, its condition already true
+      return (d.triggers || []).some(r => { const t = r && r.a && r.a.trigger; if (!t || t.event !== 'state_trigger' || !t.condition || !(r.a.effects || []).some(e => e && e.op === 'lose_game' && (!e.target || e.target.who === 'you'))) return false;
+        try { return F.condition(g, t.condition, { src: obj }) === true; } catch (_) { return false; } });
+    }
     // (mix48, Infernal Grasp at 1 life: "Destroy target creature. You lose 2 life."): a fixed loss of ours, unconditional, as large as our life
     { const fixed = (d.statics || []).flatMap(x => (x.a && x.a.effects) || []).filter(x => x && x.op === 'lose_life' && !x.condition && (!x.target || x.target.who === 'you') && x.n && x.n.kind === 'fixed').reduce((n, x) => n + (+x.n.value || 0), 0);
       if (fixed > 0 && fixed >= g.you.life && !g.lifeFrozen?.()) return true; }
