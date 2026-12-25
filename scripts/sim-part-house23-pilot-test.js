@@ -2671,5 +2671,15 @@ row('Off-turn casts (pilot.respond) answer the same tolls: Murder on an opponent
     check(`Murder on the opponent's turn at ${life} life beside Scytheclaw Raptor: ${cast ? 'cast' : 'held'}, alive`, did(L, /cast Murder/) === cast && g.you.life > 0, [L.filter(x => /Murder|out/.test(x)), g.you.life]);
   }
 });
+row('Flame Rift ("4 damage to each player") held at 4 life or less unless it kills every opponent; our own Eidolon of the Great Revel counts as a cast toll (mix60)', () => {
+  for (const [life, opl, cast] of [[3, 20, false], [3, 4, true], [20, 20, true]]) {
+    const r = turn(['Sol Ring', 'Flame Rift', 'Mountain x30'], ['Island x8'], (H, g) => { for (let i = 0; i < 2; i++) H.put('me:Mountain'); H.put('me:Flame Rift', 'hand'); g.you.life = life; H.G('op').you.life = opl; H.G('op2').you.life = opl; });
+    check(`Flame Rift at ${life} life, opponents at ${opl}: ${cast ? 'cast' : 'held'}`, did(r.log, /cast Flame Rift/) === cast, r.log.filter(x => /cast|out/.test(x)));
+  }
+  for (const [life, cast] of [[2, false], [10, true]]) {
+    const r = turn(['Sol Ring', 'Divination', 'Eidolon of the Great Revel', 'Island x30'], ['Island x8'], (H, g) => { for (let i = 0; i < 3; i++) H.put('me:Island'); H.put('me:Eidolon of the Great Revel'); H.put('me:Divination', 'hand'); g.you.life = life; });
+    check(`Divination at ${life} life beside our own Eidolon of the Great Revel: ${cast ? 'cast' : 'held'}, alive`, did(r.log, /cast Divination/) === cast && !did(r.log, /me is out/), r.log.filter(x => /cast|out/.test(x)));
+  }
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
