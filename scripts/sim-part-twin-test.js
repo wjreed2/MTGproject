@@ -1198,5 +1198,14 @@ row('AI: Dramatic Reversal for one mana rock', () => {
   }
 });
 
+console.log('Pyrrhic Revival weighed in hand (r4 game 62: the mulligan check\'s graveyardReady read "each creature returned this way" and recorded a gap 120 times)');
+row('Pyrrhic Revival in hand', () => {
+  const H = table(['Pyrrhic Revival', 'Hill Giant x2', 'Swamp x20']); const g = H.G('me');
+  H.put('me:Hill Giant'); H.put('me:Hill Giant', 'graveyard'); const pr = H.put('me:Pyrrhic Revival', 'hand');
+  const effs = pr.def.statics.flatMap(r => r.a.effects || []);
+  require('../engine2/sim/effects').graveyardReady(g, effs, { src: pr });
+  check('no gap', !H.skips().length, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
