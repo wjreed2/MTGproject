@@ -23380,7 +23380,7 @@ function dmgAmount0(g, e, rd, ctx, src, pl) {
   if (rd.amount === 'words' && rd.nWords) return F.quantity(g, rd.nWords, ctx, 0);   // T326 (Dragon's Fire: read/damage.js)
   if (rd.amount === 'twice_prev') { const b = rd.after, v = b ? dmgAmount(g, b, dmgRead(b, ctx), ctx, src, pl) : null; return v == null ? null : 2 * v; }   // T326 (Chocobo Kick)
   if (rd.amount === 'that_much') {
-    const v = rd.muchFrom === 'removed' ? ctx.removedCounters : rd.muchFrom === 'evt' ? (ctx.evt && ctx.evt.amount != null ? ctx.evt.amount : ctx.amount) : (ctx.amount != null ? ctx.amount : ctx.evt && ctx.evt.amount);
+    const v = rd.muchFrom === 'evt_mv' ? (ctx.evt && ctx.evt.obj && ctx.evt.obj.def ? (ctx.evt.obj.def.mv || 0) + (ctx.evt.obj.xPaid || 0) * ((ctx.evt.obj.def.cost && ctx.evt.obj.def.cost.x) || 0) : null) : rd.muchFrom === 'removed' ? ctx.removedCounters : rd.muchFrom === 'evt' ? (ctx.evt && ctx.evt.amount != null ? ctx.evt.amount : ctx.amount) : (ctx.amount != null ? ctx.amount : ctx.evt && ctx.evt.amount);
     if (v != null) return v;
   }
   if (rd.amount === 'choice') {

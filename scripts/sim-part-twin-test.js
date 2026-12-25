@@ -724,5 +724,18 @@ row('Temur Charm', () => {
   H.t.stack.length = 0;
 });
 
+console.log('"Whenever you cast a spell with mana value equal to the number of doom counters ..., this enchantment deals that much damage" is that spell\'s mana value (a23: Imminent Doom, "damage amount: that much")');
+row('Imminent Doom', () => {
+  const H = table(['Imminent Doom', 'Hill Giant', 'Mountain x20']); const g = H.G('me'), op = H.G('op');
+  puts(H, 'me', 'Mountain', 4); H.put('me:Imminent Doom'); H.put('me:Hill Giant', 'hand');
+  const d = g.bf.find(o => o.def.name === 'Imminent Doom'); d.counters = Object.assign({}, d.counters, { doom: 4 });
+  const seats = [g, op, H.G('op2')], life0 = seats.map(x => x.you.life);
+  H.t.active = g; g.phase = 'main1'; H.cast('me:Hill Giant'); H.settle();
+  const fired = H.log(/Imminent Doom triggers/, 3).length > 0;
+  check('it triggers on the mana value 4 spell', fired, H.log(/./, 10));
+  if (fired) check('it deals 4 to an opponent', seats.reduce((n, x, i) => n + life0[i] - x.you.life, 0) === 4 && g.you.life === life0[0], seats.map(x => x.you.life));
+  check('no gap', !H.skips().some(s => /Imminent Doom/.test(s)), H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

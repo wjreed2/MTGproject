@@ -741,6 +741,9 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
     // ability counted; else what the part before it did (Valakut Exploration: "put them into their owner's graveyard, then …")
     // (T322: right after a remove_counter step, "that much" is the number of counters it removed: Ashling the Pilgrim)
     rd.amount = 'that_much'; rd.muchFrom = e._first ? 'evt' : e._afterRm ? 'removed' : 'last';
+    // tw a23 (Imminent Doom: "Whenever you cast a spell with mana value equal to the number of doom counters on this enchantment, this
+    // enchantment deals that much damage"): that spell's mana value (effects.js dmgAmount evt_mv)
+    if (rd.muchFrom === 'evt' && a && a.trigger && a.trigger.event === 'cast_spell' && /^whenever you cast a spell with mana value equal to [^,]+, [^.]*\bdeals? that much damage\b/.test(lc(a.text))) rd.muchFrom = 'evt_mv';
     // c5c34c (Arcee, Sharpshooter): an activated ability whose cost removes "one or more" / X counters: the counters that cost removed (Game#activate ctx.removedCounters)
     if (rd.muchFrom === 'evt' && a && a.kind === 'activated' && /^[^:"]*\bremove (?:one or more|any number of|x) [^:"]*\bcounters? from [^:"]+:/.test(lc(a.text))) rd.muchFrom = 'removed';
     // T326: a delayed trigger's own "that much" ("until end of turn, whenever he deals combat damage to an opponent, he deals that
