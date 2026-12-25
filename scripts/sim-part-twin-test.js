@@ -1310,5 +1310,16 @@ row('Apocalypse Hydra, put and cast', () => {
   check('cast for X=5: ten counters', !!h2 && (h2.counters || {})['+1/+1'] === 10, [h2 && h2.counters, H2.skips()]);
 });
 
+console.log('A spare protection spell at the end of the turn before ours is not one that does nothing now (r11 game 3: Inspiring Call, "Draw a card for each creature you control with a +1/+1 counter on it", with none)');
+row('Inspiring Call, spare at end of turn', () => {
+  const pick = ctr => { const H = table(['Inspiring Call', 'Hill Giant', 'Forest x20']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Forest', 3); const h = H.put('me:Hill Giant'); if (ctr) h.counters = { '+1/+1': 1 }; H.put('me:Inspiring Call', 'hand');
+    for (let i = 0; i < 7; i++) g.move(g.you.library.find(o => o.def.name === 'Forest'), 'hand');
+    H.t.active = H.G('op'); const r = makePilot({}).instantAction(g, { kind: 'end', active: H.G('op'), next: true }); return r && r.obj && r.obj.def.name; };
+  const none = pick(false), one = pick(true);
+  check('kept with no counter, cast with one', !none && one === 'Inspiring Call', [none, one]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
