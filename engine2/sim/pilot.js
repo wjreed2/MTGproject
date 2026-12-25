@@ -1094,6 +1094,11 @@ function makePilot(options) {
       // tw a25 (Rupture with no creature of ours: "Sacrifice a creature. Rupture deals damage equal to that creature's power to each
       // creature without flying and each player"): a sweeper every step of which does nothing on this board
       if (ex('timing') && !d.isPermanent && g.you && deadNow(g, spellEffects(d), { src: obj })) return -1;
+      // tw a28 game 107 (Toxic Deluge cast at 7 life by the sweep path, "9 creatures get +0/+0", then again by Snapcaster): the
+      // twin a7 "pay X life" test below holds here too: nothing the life over 8 can kill, nothing to cast it for
+      if (!d.isPermanent && /additional cost[^.]*pay x life/i.test(d.text || '')) {
+        const cap = Math.max(0, g.you.life - 8), ts = g.foreignBf().filter(o => o.home.isCreature(o)).map(o => o.home.chars(o).toughness - (o.damage || 0));
+        if (!ts.some(t => t > 0 && t <= cap)) return -1; }
       // Count what the sweeper would actually kill on each side: a one-sided one (everything that isn't
       // enchanted, everything with toughness 3 or less) costs us little and is cast much sooner.
       const toll = ex('sweep') ? sweepToll(g, d) : null;

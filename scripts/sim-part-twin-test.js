@@ -899,5 +899,15 @@ row('Enduring Scalelord x2', () => {
   check('the loop stops on its own, no trigger cap, no draw', !H.skips().some(x => /trigger cap/.test(x)) && !H.t.over && n[0] > 5 && n[0] < 200, [n, H.skips()]);
 });
 
+console.log('Toxic Deluge at low life by the sweep path (a28 game 107: cast at 7 life, "9 creatures get +0/+0")');
+row('AI: Toxic Deluge, sweep path, 7 life', () => {
+  const opB = ['Hill Giant x6', 'Plains x8'];
+  const setup = life => (H, g) => { puts(H, 'me', 'Swamp', 3); for (let i = 0; i < 6; i++) H.put('op:Hill Giant'); H.put('me:Toxic Deluge', 'hand'); g.you.life = life; };
+  let r = turn(['Toxic Deluge', 'Swamp x20'], opB, setup(7), ['Hill Giant x6', 'Plains x8']);
+  check('at 7 life: not cast', !did(r.log, /cast Toxic Deluge/), r.log.filter(s => /Deluge|pays|creatures get/.test(s)));
+  r = turn(['Toxic Deluge', 'Swamp x20'], opB, setup(30), ['Hill Giant x6', 'Plains x8']);
+  check('at 30 life: cast, X paid', did(r.log, /cast Toxic Deluge/) && did(r.log, /pays \d+ life/), r.log.filter(s => /Deluge|pays/.test(s)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
