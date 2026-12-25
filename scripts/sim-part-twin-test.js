@@ -1355,5 +1355,59 @@ row('Goaded Laboratory Maniac', () => {
   check('it attacks the open player', !!p && p.game === H.G('op2'), [p && (p.game.name || p.game)]);
 });
 
+console.log('Deathtouch kills no indestructible blocker: a small deathtouch creature does not attack into one (r14 game 108: Grave Titan into Darksteel Colossus)');
+row('Typhoid Rats and Darksteel Colossus', () => {
+  const { log } = turn(['Typhoid Rats', 'Swamp x20'], ['Darksteel Colossus', 'Plains x20'], (H, g) => { H.put('me:Typhoid Rats').sick = false; H.put('op:Darksteel Colossus').sick = false; H.put('op2:Darksteel Colossus').sick = false; }, ['Darksteel Colossus', 'Plains x20']);
+  check('the Rats stay home', !did(log, /attack with Typhoid Rats/), log.filter(x => /attack|block/.test(x)));
+});
+
+console.log('Under "each opponent who cast a spell this turn can\'t attack with creatures", a worthwhile attack goes before any spell (r14 game 50: Angelic Arbiter, three players locked out of combat for eight turns)');
+row('Angelic Arbiter: attack first', () => {
+  const { log } = turn(['Hill Giant', 'Grizzly Bears', 'Forest x20'], ['Angelic Arbiter', 'Plains x20'], (H, g) => { puts(H, 'me', 'Forest', 3); H.put('me:Hill Giant').sick = false; H.put('me:Grizzly Bears', 'hand'); H.put('op:Angelic Arbiter'); }, ['Plains x20']);
+  check('Hill Giant attacks', did(log, /attack with Hill Giant/), log.filter(x => /cast|attack/.test(x)));
+});
+
+console.log('A damage sweeper kills no indestructible creature: one that would hit only those is kept (r13 game 40: Blasphemous Act into Lyra Dawnbringer and Avacyn, Angel of Hope)');
+row('Blasphemous Act and Darksteel Colossus', () => {
+  const { log } = turn(['Blasphemous Act', 'Mountain x20'], ['Darksteel Colossus', 'Plains x20'], (H, g) => { puts(H, 'me', 'Mountain', 9); H.put('op:Darksteel Colossus'); H.put('op2:Darksteel Colossus'); H.put('me:Blasphemous Act', 'hand'); }, ['Darksteel Colossus', 'Plains x20']);
+  check('Blasphemous Act kept', !did(log, /cast Blasphemous Act/), log.filter(x => /cast/.test(x)));
+});
+
+console.log('"Destroy target artifact if its mana value is 2 or less" (kicked: 5 or less) is not aimed at a bigger artifact unkicked (r14 game 42: Overload cast for {R} at a Staff of Domination)');
+row('Overload and Staff of Domination', () => {
+  const pick = n => { const H = table(['Overload', 'Mountain x20'], ['Staff of Domination', 'Plains x20']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    puts(H, 'me', 'Mountain', n); H.put('op:Staff of Domination'); H.put('me:Overload', 'hand');
+    H.t.active = H.G('op'); const r = real.instantAction(g, { kind: 'end', active: H.G('op'), next: true }); return r ? (r.info.kicks ? 'kicked' : 'plain') : null; };
+  const one = pick(1), three = pick(3);
+  check('kept with one Mountain, kicked with three', one === null && three === 'kicked', [one, three]);
+});
+
+console.log('An exile its next step returns ("then return it to the battlefield") is no removal at the end of a turn (r14 game 72: Flicker of Fate on an opponent\'s Pharika, God of Affliction)');
+row('Flicker of Fate at end of turn', () => {
+  const pick = () => { const H = table(['Flicker of Fate', 'Plains x20'], ['Serra Angel', 'Plains x20']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    puts(H, 'me', 'Plains', 2); H.put('op:Serra Angel'); H.put('me:Flicker of Fate', 'hand');
+    H.t.active = H.G('op'); const r = real.instantAction(g, { kind: 'end', active: H.G('op'), next: true }); return r && r.obj && r.obj.def.name; };
+  const card = pick(false);
+  check('kept: the Angel comes right back', !card, [card]);
+});
+
+console.log('"Choose a Dwarf you control. Attach any number of Equipment you control to it." with no Dwarf, Equipment or Vehicle does nothing (r15 game 74: Armed and Armored on turn 2)');
+row('Armed and Armored with nothing', () => {
+  const { log } = turn(['Armed and Armored', 'Plains x20'], ['Plains x20'], (H, g) => { puts(H, 'me', 'Plains', 2); H.put('me:Armed and Armored', 'hand'); });
+  check('kept', !did(log, /cast Armed and Armored/), log.filter(x => /cast/.test(x)));
+});
+
+console.log('"Untap target creature. Until end of turn, it gains reach, hexproof, and …": one target, and "it" is that creature (r15 game 7: Legolas\'s Quick Reflexes gave Ghalta the grants and untapped Llanowar Elves)');
+row("Legolas's Quick Reflexes", () => {
+  const H = table(["Legolas's Quick Reflexes", 'Llanowar Elves', 'Hill Giant', 'Forest x20']); const g = H.G('me'); H.t.active = g; g.phase = 'main1';
+  puts(H, 'me', 'Forest', 1); const el = H.put('me:Llanowar Elves'); el.tapped = true; const hg = H.put('me:Hill Giant');
+  H.put("me:Legolas's Quick Reflexes", 'hand'); H.cast("me:Legolas's Quick Reflexes", { target: el }); H.settle();
+  check('the Elves untapped with reach and hexproof and the trigger; the Giant nothing', !el.tapped && g.hasKw(el, 'reach') && g.hasKw(el, 'hexproof') && (el.gained || []).length === 1 && !g.hasKw(hg, 'reach') && !(hg.gained || []).length, H.log(/target|gains|untap/i, 8));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

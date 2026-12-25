@@ -510,10 +510,14 @@ function makePilot(options) {
     if (d._holdR === undefined) d._holdR = spellEffects(d).some(e => (REMOVES.has(e.op) && effects.isPhantom(e)) || (ex('shrink') && shrinkOf(e) > 0));
     return d._holdR && !!profile(g, d).needsOpposingTarget;
   }
+  // tw r14 game 72 (Flicker of Fate at the end of a turn on an opponent's just-cast Pharika, God of Affliction: "Exile target creature or
+  // enchantment, then return it to the battlefield under its owner's control"): an exile its own next step returns is a blink, removal
+  // only for a token (or an attacker, which comes back out of combat)
+  const blinkSpell = d => { const es = spellEffects(d); return es.some((e, i) => e.op === 'exile' && es[i + 1] && es[i + 1].op === 'reanimate' && es[i + 1].zone_from === 'exile' && /^then return (?:it|that card|the exiled card)\b/i.test(String(es[i + 1].text || '').trim())); };
   /** Could this removal spell be pointed at that permanent? */
   function canHit(g, d, o) {
     if (o.zone !== 'battlefield' || g.hasKw(o, 'hexproof') || g.hasKw(o, 'shroud')) return false;
-    return spellEffects(d).some(e => ((REMOVES.has(e.op) && effects.isPhantom(e) && !(e.op === 'destroy' && g.hasKw(o, 'indestructible'))) || (ex('shrink') && shrinkOf(e) > 0 && shrinkKills(g, e, o)))
+    return spellEffects(d).some(e => ((REMOVES.has(e.op) && effects.isPhantom(e) && !(e.op === 'destroy' && (g.hasKw(o, 'indestructible') || (o.def.mv || 0) > destroyMvCap(g, d, null)))) || (ex('shrink') && shrinkOf(e) > 0 && shrinkKills(g, e, o)))
       && F.matches(g, Object.assign({}, e.target.object, { controller: null }), o, null));
   }
   function removalFor(g, target) {
@@ -668,7 +672,9 @@ function makePilot(options) {
       let hit; try { hit = F.matches(g, game === g && tapsFor(o) ? Object.assign({}, f, { tapped: null }) : f, o, null); } catch (_) { hit = true; }   // (the caster's view, as it resolves: "the number of cards in your hand" is ours)
       if (!hit) return false;
       const c = game.chars(o);
-      if (e.op === 'destroy' && c.keywords.has('indestructible')) return false;
+      // tw r13 game 40 (Blasphemous Act cast into Lyra Dawnbringer and Avacyn, Angel of Hope alone): lethal damage destroys (704.5g),
+      // so an indestructible creature survives it too
+      if ((e.op === 'destroy' || e.op === 'damage') && c.keywords.has('indestructible')) return false;
       return (e.op !== 'damage' && !shrink(e)) || n == null || !Number.isFinite(n) || c.toughness - (o.damage || 0) <= n;
     };
     // A body counts for more than its power: a dozen 1/1 Goblins is a board worth sweeping.
@@ -696,7 +702,19 @@ function makePilot(options) {
   // toughness", cast in its own main phase: the tokens counted off the sacrificed creature are the edict's, not a spell of their own)
   const offThat = e => /\bthat creature'?s?\b|\bthe sacrificed creature\b/i.test(String((e.n && e.n.formula) || ''));
   const isEdict = def => { const es = flat(def.statics.flatMap(rec => rec.a.effects || [])); return es.length > 0 && edictStep(es[0]) && es.every(e => edictStep(e) || offThat(e)); };
+  // tw r14 game 42 (Overload cast unkicked for {R} at a Staff of Domination: "Destroy target artifact if its mana value is 2 or less. If
+  // this spell was kicked, destroy that artifact if its mana value is 5 or less instead"): the highest mana value the destroy can
+  // take, its kicked number when the spell is kicked (or, not cast yet, when the kicker can be paid too); Infinity with no such words
+  function destroyMvCap(g, def, src) {
+    const e = flat(def.statics.flatMap(r => r.a.effects || [])).find(x => x.op === 'destroy' && x.target && /^if its mana value is \d+ or less$/i.test(String((x.condition && x.condition.text) || '').trim()));
+    if (!e) return Infinity;
+    let cap = +/(\d+)/.exec(e.condition.text)[1];
+    const k = /\bif this spell was kicked, [^.]*\bif its mana value is (\d+) or less instead\b/i.exec(def.text || ''), kc = /\bkicker \{(\d+)\}/i.exec(def.text || '');
+    if (k && (src && src.kicked != null ? src.kicked > 0 : kc && g.available() >= (def.mv || 0) + +kc[1])) cap = Math.max(cap, +k[1]);
+    return cap;
+  }
   function enemyTargetValue(g, def) {
+    const mvCap = destroyMvCap(g, def, null);
     let best = 0;
     for (const rec of def.statics) for (const e of (ex('edict') ? flat(rec.a.effects) : rec.a.effects || [])) {
       // An edict: each opponent gives up the creature they value least, so it is worth the sum of those.
@@ -720,7 +738,7 @@ function makePilot(options) {
       const f = Object.assign({}, e.target && e.target.object, { controller: null });
       // (tw a25: Chaos Warp cast at Emrakul, the Promised End, protection from instants: no legal target, so its own Mountain went)
       const prot = o => { try { return require('./table').protectedFrom(o.home || g, o, { def, home: g, zone: 'stack' }); } catch (_) { return false; } };
-      for (const o of g.foreignBf()) if (F.matches(g, f, o, null) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud') && !prot(o)) best = Math.max(best, threat(g, o));
+      for (const o of g.foreignBf()) if (F.matches(g, f, o, null) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud') && !prot(o) && !(e.op === 'destroy' && (o.def.mv || 0) > mvCap)) best = Math.max(best, threat(g, o));
     }
     return best;
   }
@@ -1054,6 +1072,11 @@ function makePilot(options) {
         || (e.op === 'grant_keyword' && /^(?:haste|flying|trample|vigilance|lifelink|deathtouch|first strike|double strike|menace|reach|indestructible|hexproof|shroud)$/i.test(String(e.keyword || '')) && g.hasKw(o, String(e.keyword).toLowerCase()));
       let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && quietMatch(g, Object.assign({}, f, { all: null }), o, ctx && ctx.src) && !ban(o)); } catch (_) { any = true; }
       if (!any) return true; }
+    // tw r15 game 74 (Armed and Armored cast on turn 2 with no Vehicle, Dwarf or Equipment: "Choose a Dwarf you control. Attach any
+    // number of Equipment you control to it."): a choice or an attachment among our own permanents with none of them there
+    if ((e.op === 'choose' || e.op === 'attach') && f && f.controller === 'you' && !f.zone && e.target.who === 'you' && ((f.types || []).length || (f.sub || []).length)) {
+      let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && F.matches(g, Object.assign({}, f, { text: null, all: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
+      if (!any) return true; }
     // (house33 mix44, Start Your Engines: "Creatures you control get +2/+0 until end of turn" with only a summoning-sick creature, no
     // attack after it): a power-only pump of our team until end of turn, in our own turn, is worth something only to creatures that
     // may still attack this turn (none after combat)
@@ -1129,7 +1152,23 @@ function makePilot(options) {
   const payAnyLife = e => !!(e && e.op === 'lose_life' && e.n && /^any amount of life$/i.test(String(e.n.formula || '')) && (!e.target || e.target.who === 'you'));
   function deadNow(g, list, ctx) { const xs = (list || []).filter(Boolean); let prev = false;
     if (payAnyLife(xs[0]) && deadStep(g, xs[0], ctx, false)) return true; for (const e of xs) { prev = deadStep(g, e, ctx, prev); if (!prev) return false; } return xs.length > 0; }
+  // tw r14 game 50 (Angelic Arbiter: three players cast a spell in their first main phase each turn, then could attack with nothing,
+  // for eight turns): "each opponent who cast a spell this turn can't attack with creatures": on our own turn, before combat and
+  // before any spell, an attack worth making (3 or more power the attack choice would send) waits for no spell
+  function attackLockHold(g) {
+    const T = g.table; if (!T || T.active !== g || g.phase !== 'main1' || g.castsThisTurn() > 0) return false;
+    if (g._atkLockHold && g._atkLockHold.key === g.turnKey) return g._atkLockHold.hold;
+    let hold = false;
+    if ((T.locked(g, 'no_attack_cast') || []).some(x => x.s !== g)) {
+      const ap = g.attackPlan, wp = g.walkerPlan; let list = [];
+      try { list = expertAttack(g); } finally { g.attackPlan = ap; g.walkerPlan = wp; }
+      hold = list.reduce((n, a) => n + Math.max(0, g.combatPower(a)), 0) >= 3;
+    }
+    g._atkLockHold = { key: g.turnKey, hold };
+    return hold;
+  }
   function priority(g, obj) {
+    if (!obj.def.isLand && attackLockHold(g)) return -1;
     if (comboPlan(g)) {
       const st = comboState(g);
       // Hold it until the pieces are in the graveyard — unless it is itself how they get there (a loot trigger: Thranduil's
@@ -2324,8 +2363,9 @@ function makePilot(options) {
         // tw a32 game 32 (Karlov of the Ghost Council, 2/2, into Knight of the White Orchid, 2/2 first strike): first strike decides who
         // deals damage at all (510.4): a first-striking blocker that kills ours takes none back; ours that kills it first is never hit
         const fsOf = C => C.keywords.has('first strike') || C.keywords.has('double strike'), fsA = fsOf(A);
-        const killers = bl.filter(b => { const B = p.game.chars(b); if (fsA && !fsOf(B) && (ap >= B.toughness - b.damage || A.keywords.has('deathtouch'))) return false; const bp = Math.max(0, p.game.combatPower(b)); return bp >= A.toughness - a.damage || (B.keywords.has('deathtouch') && bp > 0); });   // (tw r2 game 29: Axebane Guardian, 0/3, under Doran, the Siege Tower, deals 3: Game#combatPower)
-        const freeKill = killers.filter(b => { const B = p.game.chars(b); return (fsOf(B) && !fsA) || (ap < B.toughness - b.damage && !A.keywords.has('deathtouch')); });
+        const killers = bl.filter(b => { const B = p.game.chars(b); if (fsA && !fsOf(B) && !B.keywords.has('indestructible') && (ap >= B.toughness - b.damage || A.keywords.has('deathtouch'))) return false; const bp = Math.max(0, p.game.combatPower(b)); return bp >= A.toughness - a.damage || (B.keywords.has('deathtouch') && bp > 0); });   // (tw r2 game 29: Axebane Guardian, 0/3, under Doran, the Siege Tower, deals 3: Game#combatPower)
+        // tw r14 game 108 (Grave Titan, deathtouch, into Darksteel Colossus): deathtouch kills no indestructible blocker
+        const freeKill = killers.filter(b => { const B = p.game.chars(b); return (fsOf(B) && !fsA) || B.keywords.has('indestructible') || (ap < B.toughness - b.damage && !A.keywords.has('deathtouch')); });
         const alpha = total >= p.life + bl.reduce((n, b) => n + Math.max(1, p.game.chars(b).toughness), 0);
         const indestructible = A.keywords.has('indestructible');
         // A commander or an engine creature also dies to two blockers together.
@@ -4892,7 +4932,8 @@ function makePilot(options) {
       // house C60: "destroy" spent on an indestructible permanent does nothing (and may still pay its controller: Beast Within);
       // house C58: a creature already shut down by an Aura (it can't attack or block, or has lost its abilities) is the last thing
       // to spend removal on
-      const noUse = o => (op === 'destroy' && o && !o.kind && o.zone === 'battlefield' && (o.home || g).hasKw(o, 'indestructible') ? 1 : 0);
+      const mvCap = op === 'destroy' && src && src.def ? destroyMvCap(g, src.def, src) : Infinity;
+      const noUse = o => (op === 'destroy' && o && !o.kind && o.zone === 'battlefield' && ((o.home || g).hasKw(o, 'indestructible') || (o.def.mv || 0) > mvCap) ? 1 : 0);
       const shut = o => (o && !o.kind && (o.pacified || o.neutered) ? 1 : 0);
       const lost = o => (wardV.get(o) === Infinity || noUse(o) ? 1 : 0);
       const spread = g.spreadTargets;                          // replicate's copies: each at something not yet aimed at, when there is one
@@ -5204,7 +5245,7 @@ function makePilot(options) {
       for (const o of g.you.hand) {
         if (!holdRemoval(g, o.def)) continue;
         let target = null;
-        for (const x of g.foreignBf()) if (canHit(g, o.def, x) && (!target || threat(g, x) > threat(g, target))) target = x;
+        for (const x of g.foreignBf()) if (canHit(g, o.def, x) && (x.isToken || !blinkSpell(o.def)) && (!target || threat(g, x) > threat(g, target))) target = x;
         if (!target || threat(g, target) < need) continue;
         const info = handCast(g, o);
         if (info && (!best || threat(g, target) > best.v)) best = { obj: o, info, target, v: threat(g, target) };
@@ -5432,7 +5473,7 @@ function makePilot(options) {
             if (tax > budget || (tax && ap < 2)) continue;
             const bl = blockersOf.get(p).filter(b => T.canBlock(p.game, b, g, a));
             const killers = bl.filter(b => { const B = p.game.chars(b); const bp = Math.max(0, p.game.combatPower(b)); return bp >= A.toughness - a.damage || (B.keywords.has('deathtouch') && bp > 0); });
-            const freeKill = killers.filter(b => { const B = p.game.chars(b); return ap < B.toughness - b.damage && !A.keywords.has('deathtouch'); });
+            const freeKill = killers.filter(b => { const B = p.game.chars(b); return B.keywords.has('indestructible') || (ap < B.toughness - b.damage && !A.keywords.has('deathtouch')); });
             const alpha = totalPower >= p.life + bl.reduce((n, b) => n + Math.max(1, p.game.chars(b).toughness), 0);   // enough to kill them through blocks
             let score;
             if (!bl.length) score = 30;                                     // nobody can block it
@@ -5466,11 +5507,11 @@ function makePilot(options) {
      *  blocker kills it for free, the lowest life first. */
     chooseForcedDefender(g, o, cands, dflt) {
       const T = g.table; if (!T) return dflt;
-      const A = g.chars(o), ap = Math.max(0, g.combatPower(o)), hard = A.keywords.has('deathtouch') || A.keywords.has('indestructible');
+      const A = g.chars(o), ap = Math.max(0, g.combatPower(o)), dt = A.keywords.has('deathtouch'), hard = A.keywords.has('indestructible');
       const rank = p => {
         const bl = p.game.bf.filter(b => p.game.isCreature(b) && p.game.blockReady(b) && T.canBlock(p.game, b, g, o));
         if (!bl.length) return 0;
-        return !hard && bl.some(b => Math.max(0, p.game.combatPower(b)) >= A.toughness - (o.damage || 0) && ap < p.game.chars(b).toughness - (b.damage || 0)) ? 2 : 1;
+        return !hard && bl.some(b => { const B = p.game.chars(b); return Math.max(0, p.game.combatPower(b)) >= A.toughness - (o.damage || 0) && (B.keywords.has('indestructible') || (!dt && ap < B.toughness - (b.damage || 0))); }) ? 2 : 1;
       };
       return cands.slice().sort((a, b) => rank(a) - rank(b) || a.life - b.life)[0] || dflt;
     },
