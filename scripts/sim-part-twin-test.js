@@ -880,5 +880,15 @@ row('Saskia the Unyielding, the chosen player gone', () => {
   check('the attack lands, nothing more is dealt, no gap', op.you.life === life0 - 3 && !H.skips().some(s => /Saskia/.test(s)), [life0 - op.you.life, H.skips(), H.log(/Saskia|chosen/, 5)]);
 });
 
+console.log('"When this creature dies, return it to the battlefield transformed under your control." with the data\'s split rider (a28: Harvest Hand, "transform_flip: the card came back with its front face up")');
+row('Harvest Hand // Scrounged Scythe', () => {
+  const H = table(['Harvest Hand // Scrounged Scythe', 'Plains x20'], ['Lightning Bolt', 'Mountain x8']); const g = H.G('me'), op = H.G('op');
+  H.put('me:Harvest Hand // Scrounged Scythe'); H.put('op:Mountain'); H.put('op:Lightning Bolt', 'hand');
+  H.aim(op, g.bf.find(o => /Harvest Hand/.test(o.def.name))); H.t.active = op; op.phase = 'main1'; H.cast('op:Lightning Bolt'); H.settle();
+  const o = g.bf.find(x => x.def.name === 'Scrounged Scythe');
+  check('it comes back as Scrounged Scythe', !!o && !!o.frontDef, g.bf.map(x => x.def.name));
+  check('no gap', !H.skips().some(s => /Harvest/.test(s)), H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
