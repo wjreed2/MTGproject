@@ -638,5 +638,25 @@ row('Sakashima the Impostor', () => {
   check('its "Whenever Eluge enters or attacks" is read', recs.length > 0 && recs.every(r => !TATK.read(r, sak.def).unread), recs.map(r => TATK.read(r, sak.def)));
 });
 
+console.log('"Destroy target creature or enchantment. If an enchantment was destroyed this way, you lose 2 life." on an opponent\'s permanent (a17 game 12: an indestructible target left the condition a gap)');
+row("Shredder's Technique", () => {
+  for (const t of ['Darksteel Myr', 'Pacifism', 'Grizzly Bears']) {
+    const H = table(["Shredder's Technique", 'Swamp x20'], [t, 'Plains x8']); const g = H.G('me');
+    puts(H, 'me', 'Swamp', 3); H.put('op:' + t); H.put("me:Shredder's Technique", 'hand');
+    const o = H.G('op').bf.find(x => x.def.name === t); H.aim(g, o); const life = g.you.life;
+    H.cast("me:Shredder's Technique"); H.settle();
+    const gone = !H.bf('op').includes(t), lost = life - g.you.life;
+    check(`${t}: ${t === 'Darksteel Myr' ? 'survives, no life lost' : t === 'Pacifism' ? 'destroyed, 2 life lost' : 'destroyed, no life lost'}`, gone === (t !== 'Darksteel Myr') && lost === (t === 'Pacifism' ? 2 : 0), [H.bf('op'), lost]);
+    check(`${t}: no gap`, H.skips().length === 0, H.skips());
+  }
+});
+row("Shredder's Technique on its caster's own indestructible creature (a17 game 12: Deflecting Swat's new target)", () => {
+  const H = table(["Shredder's Technique", 'Darksteel Myr', 'Swamp x20']); const g = H.G('me');
+  puts(H, 'me', 'Swamp', 3); H.put('me:Darksteel Myr'); H.put("me:Shredder's Technique", 'hand');
+  H.aim(g, g.bf.find(x => x.def.name === 'Darksteel Myr')); const life = g.you.life;
+  H.cast("me:Shredder's Technique"); H.settle();
+  check('it survives, no life lost, no gap', H.bf('me').includes('Darksteel Myr') && g.you.life === life && H.skips().length === 0, [H.bf('me'), life - g.you.life, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
