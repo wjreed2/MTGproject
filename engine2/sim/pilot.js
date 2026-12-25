@@ -135,7 +135,21 @@ function keepVal(g, o) {
  * this spell without paying its mana cost": Fierce Guardianship, Deadly Rollick, Flawless Maneuver, Deflecting Swat) and
  * its condition holds now (Game#castable 'free_condition' reads the condition), otherwise for its cost.
  */
+// house C11 / tw r3 game 33 (Pact of Negation cast in response on turn 2 with one land: lost at the next upkeep): "at the beginning
+// of your next upkeep, pay <cost>. If you don't, you lose the game" with fewer lands and mana permanents than that cost
+function pactUnpayable(g, d) {
+  const m = d && /\bat the beginning of your next upkeep, pay ((?:\{[^}]+\})+)\. if you don'?t, you lose the game\b/i.exec(String(d.text || ''));
+  if (!m) return false;
+  const c = parseCost(m[1].toUpperCase()), need = (c.generic || 0) + (c.pips || []).length;
+  const srcs = g.bf.filter(o => o.zone === 'battlefield' && !o.isToken && (o.def.isLand || (o.def.manaAbilities || []).length > 0));
+  if (srcs.length < need) return true;
+  // …and enough of them make each colour it names ({3}{U}{U}: two blue sources)
+  const cols = {}; for (const p of c.pips || []) if (typeof p === 'string' && /^[WUBRG]$/.test(p)) cols[p] = (cols[p] || 0) + 1;
+  for (const [k, n] of Object.entries(cols)) { let have = 0; for (const o of srcs) { let ps; try { ps = g.landProduces(o); } catch (_) { ps = null; } if (!ps || !ps.length || ps.includes(k)) have++; } if (have < n) return true; }
+  return false;
+}
 function handCast(g, o) {
+  if (o && o.def && !o.def.isPermanent && pactUnpayable(g, o.def)) return null;
   if (o && o.zone === 'hand' && o.def && (o.def.alternative || []).some(a => a.name === 'free_condition')) { const free = g.castable(o, 'free_condition'); if (free) return free; }
   let paid; { const was = g._xCapAsk; g._xCapAsk = true; try { paid = g.castable(o, 'hand'); } finally { g._xCapAsk = was; } }   // (house C63: the AI's own cast pays no more X than a search can use, Game#castable)
   // T37: an alternative cost a permanent of ours gives (Fist of Suns, Demon of Fate's Design: Game#grantedAlts): taken when
@@ -1020,7 +1034,10 @@ function makePilot(options) {
     if (DEAD_MAG.has(e.op) && e.n && (e.n.kind === 'count' || (e.n.kind === 'variable' && /\b(?:greatest|highest|total|number of)\b/i.test(String(e.n.formula || '')) && !/\bx\b/i.test(String(e.n.formula || '')))) && zero(e.n)) return true;   // (mix11 One with the Machine with no artifact: a counted formula, never X)
     // Overrun / Haze of Rage with no creature of ours: a pump, keyword or counter on each permanent we control, and none there
     if ((e.op === 'pump' || e.op === 'grant_keyword' || e.op === 'put_counter') && f && f.all && f.controller === 'you' && !f.zone) {
-      let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && quietMatch(g, Object.assign({}, f, { all: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
+      // tw a34 game 169 (Shalai, Voice of Plenty's "{4}{G}{G}: Put a +1/+1 counter on each creature you control" under Solemnity): a
+      // counter none of them can get (Table#counterBanWhy) is none
+      const ban = o => e.op === 'put_counter' && !!(g.table && g.table.counterBanWhy && g.table.counterBanWhy(o, e.counter_kind || '+1/+1'));
+      let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && quietMatch(g, Object.assign({}, f, { all: null }), o, ctx && ctx.src) && !ban(o)); } catch (_) { any = true; }
       if (!any) return true; }
     // a return from our own graveyard with no card there it could take (Mythos of Brokkos's second half on an empty graveyard)
     if ((e.op === 'return_from_gy' || e.op === 'reanimate') && f && f.zone === 'graveyard' && e.target.who === 'you' && (e.zone_from || 'graveyard') === 'graveyard' && g.you && g.you.graveyard) {
@@ -1055,7 +1072,19 @@ function makePilot(options) {
     if (e.op === 'untap') { if (!f || !f.all) return false;
       const tapUse = o => (o.def.manaAbilities || []).length || (o.def.activated || []).some(r => r && r.a && r.a.cost && r.a.cost.tap);
       let any = true; try { const nonland = /\bnonland\b/i.test(String(f.text || '')); any = all.some(h => h.bf.some(o => o.zone === 'battlefield' && ((o.tapped && tapUse(o)) || (o.def.manaAbilities || []).length || g.isLandObj(o)) && !(nonland && g.isLandObj(o)) && quietMatch(g, Object.assign({}, f, { all: null }), o, ctx && ctx.src))); } catch (_) { any = true; }
-      return !any; }
+      if (!any) return true;
+      // tw r3 game 33 (Dramatic Reversal cast for 2 to untap one Mox Diamond): a spell cast from hand that untaps only mana sources gives
+      // back no more than it cost unless more of them than its mana value can be tapped and untapped (a tapped non-mana {T} ability is worth it anyway)
+      const sp = ctx && ctx.src; if (sp && sp.def && sp.zone !== 'battlefield' && !sp.def.isPermanent && (sp.def.mv || 0) > 0) {
+        try { const nonland = /\bnonland\b/i.test(String(f.text || '')), mine = all.filter(h => h === g);
+          const hit = mine.flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && !(nonland && g.isLandObj(o)) && (tapUse(o) || g.isLandObj(o)) && quietMatch(g, Object.assign({}, f, { all: null }), o, sp)));
+          const other = hit.some(o => o.tapped && (o.def.activated || []).some(r => r && r.a && r.a.cost && r.a.cost.tap));
+          // each tapped to pay for it, then untapped: what they make again (Sol Ring two) at least its mana value (house23 Vitalize beside one Elf, break-even)
+          const makes = o => Math.max(g.isLandObj(o) ? 1 : 0, ...(o.def.manaAbilities || []).map(r => { const e = r.a && r.a.effects && r.a.effects[0], n = e && e.n && e.n.kind === 'fixed' ? e.n.value : 0;
+            const m = String((r.a && r.a.text) || '').replace(/^[^:]*:/, '').match(/\{[WUBRGC]\}/g); return Math.max(n || 0, m ? m.length : 1); }));
+          const mana = hit.reduce((n, o) => n + makes(o), 0);
+          if (!other && mana < sp.def.mv) return true; } catch (_) { /* leave it */ } }
+      return false; }
     if (e.op === 'branch') { const rb = e.condition && e.condition.text ? require('./read/branch').readText(String(e.condition.text)) : null; if (rb && rb.k === 'paid' && ctx && ctx.src && ctx.src.castMode !== rb.what) return true;
       // b29 (Gift of Estates, "If an opponent controls more lands than you, search …" with no opponent ahead): a branch on the board as
       // it stands that does not hold now, and nothing after it (not one on how the spell is cast or paid, or on what it does first)
@@ -1156,10 +1185,7 @@ function makePilot(options) {
     // house C11 (Pact of the Titan cast free with four lands out: {4}{R} could not be paid next upkeep and the game was lost from a
     // winning board): "at the beginning of your next upkeep, pay <cost>. If you don't, you lose the game" is cast only when our
     // lands and mana permanents can pay that cost
-    if (!d.isPermanent && spellEffects(d).some(e => e && e.op === 'lose_game')) { const m = /\bat the beginning of your next upkeep, pay ((?:\{[^}]+\})+)\. if you don'?t, you lose the game\b/i.exec(String(d.text || ''));
-      if (m) { const c = parseCost(m[1].toUpperCase()), need = (c.generic || 0) + (c.pips || []).length;
-        const srcs = g.bf.filter(o => o.zone === 'battlefield' && !o.isToken && (o.def.isLand || (o.def.manaAbilities || []).length > 0)).length;
-        if (srcs < need) return -1; }
+    if (!d.isPermanent && spellEffects(d).some(e => e && e.op === 'lose_game')) { if (pactUnpayable(g, d)) return -1;
       // twin a7 (Final Fortune cast on turn 1: "Take an extra turn after this one. At the beginning of that turn's end step, you lose
       // the game."): a loss with no way out is cast only when the creatures we have can take every opponent's life in that turn
       else if (spellEffects(d).some(e => e && e.op === 'lose_game' && (!e.target || e.target.who === 'you')) && !/\bunless\b|\bif you don'?t\b/i.test(String(d.text || ''))) {
@@ -2015,6 +2041,8 @@ function makePilot(options) {
         // tw a16 (Incubation Druid's "Adapt 3" with counters on it, six times a turn): the one effect's own condition false now
         // ("If this creature has no +1/+1 counters on it"): nothing happens (an unread condition, null, is left to the rest)
         if (effs.length === 1 && effs[0].op !== 'branch' && effs[0].condition) { let cv = null; try { cv = F.condition(g, effs[0].condition, { src: obj }); } catch (_) { cv = null; } if (cv === false) continue; }
+        // tw a34 game 169 (Shalai, Voice of Plenty under Solemnity): an ability that only puts counters, none of which can be put (deadNow)
+        if (effs.every(e => e.op === 'put_counter') && g.you && deadNow(g, effs, { src: obj })) continue;
         if (effs.some(e => e.op === 'phase_out')) continue;        // phasing your own creature out is a response, not a main-phase play
         if (effs.some(e => e.op === 'transform_flip') && /\bface[- ]down\b/i.test(a.text || '')) continue;   // Kaust: used in combat (combatFlips)
         const untapOnly = effs.every(e => e.op === 'untap');
@@ -2261,7 +2289,7 @@ function makePilot(options) {
         // tw a32 game 32 (Karlov of the Ghost Council, 2/2, into Knight of the White Orchid, 2/2 first strike): first strike decides who
         // deals damage at all (510.4): a first-striking blocker that kills ours takes none back; ours that kills it first is never hit
         const fsOf = C => C.keywords.has('first strike') || C.keywords.has('double strike'), fsA = fsOf(A);
-        const killers = bl.filter(b => { const B = p.game.chars(b); if (fsA && !fsOf(B) && (ap >= B.toughness - b.damage || A.keywords.has('deathtouch'))) return false; return B.power >= A.toughness - a.damage || (B.keywords.has('deathtouch') && B.power > 0); });
+        const killers = bl.filter(b => { const B = p.game.chars(b); if (fsA && !fsOf(B) && (ap >= B.toughness - b.damage || A.keywords.has('deathtouch'))) return false; const bp = Math.max(0, p.game.combatPower(b)); return bp >= A.toughness - a.damage || (B.keywords.has('deathtouch') && bp > 0); });   // (tw r2 game 29: Axebane Guardian, 0/3, under Doran, the Siege Tower, deals 3: Game#combatPower)
         const freeKill = killers.filter(b => { const B = p.game.chars(b); return (fsOf(B) && !fsA) || (ap < B.toughness - b.damage && !A.keywords.has('deathtouch')); });
         const alpha = total >= p.life + bl.reduce((n, b) => n + Math.max(1, p.game.chars(b).toughness), 0);
         const indestructible = A.keywords.has('indestructible');
@@ -3931,7 +3959,11 @@ function makePilot(options) {
       // "you may" taken more than 50 times in one turn is declined from then on
       { const src = ctx && ctx.src, T = g.table;
         if (src && e && T) { const k = T.turnId(), m = src._mayLoop && src._mayLoop.k === k && src._mayLoop.e === e ? src._mayLoop : (src._mayLoop = { k, e, n: 0 });
-          if (++m.n > 50) return false; } }
+          if (++m.n > 50) return false;
+          // tw a35 game 93 (Ondu Spiritdancer, "you may create a token that's a copy of it. Do this only once each turn", copying
+          // itself: each copy a new source, doubled by a token doubler): the same card name's same "you may", counted for the seat
+          const nk = (src.def && src.def.name) + '|' + (e.text || e.op), mm = g._mayName && g._mayName.k === k ? g._mayName : (g._mayName = { k, n: new Map() });
+          const nn = (mm.n.get(nk) || 0) + 1; mm.n.set(nk, nn); if (nn > 50) return false; } }
       // trip3 (Elektra, Femme Fatale: "you may have her deal 2 damage to you. When you do, …"): a fixed damage to this seat is paid
       // only with life to spare (more than it plus 5), even when something rides on it
       if (e && e.op === 'damage' && e.rd && e.rd.to === 'you' && e.n && e.n.kind === 'fixed' && !(g.you.life > e.n.value + 5)) return false;
@@ -5357,7 +5389,7 @@ function makePilot(options) {
             const tax = taxOf.get(p) + T.attackTaxEach(g, p.game, a);   // (T326 Nils)
             if (tax > budget || (tax && ap < 2)) continue;
             const bl = blockersOf.get(p).filter(b => T.canBlock(p.game, b, g, a));
-            const killers = bl.filter(b => { const B = p.game.chars(b); return B.power >= A.toughness - a.damage || (B.keywords.has('deathtouch') && B.power > 0); });
+            const killers = bl.filter(b => { const B = p.game.chars(b); const bp = Math.max(0, p.game.combatPower(b)); return bp >= A.toughness - a.damage || (B.keywords.has('deathtouch') && bp > 0); });
             const freeKill = killers.filter(b => { const B = p.game.chars(b); return ap < B.toughness - b.damage && !A.keywords.has('deathtouch'); });
             const alpha = totalPower >= p.life + bl.reduce((n, b) => n + Math.max(1, p.game.chars(b).toughness), 0);   // enough to kill them through blocks
             let score;

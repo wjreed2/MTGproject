@@ -276,6 +276,9 @@ class Table {
     // owns leaves the game with them, wherever another player controls it
     for (const n of g.bf.slice()) if (n.stolen && n.stolen.back && !n.stolen.held) n.stolen.back();
     for (const h of this.games) if (h !== g) for (const n of h.bf.slice()) if (n.stolen && n.stolen.from === g && !n.stolen.held) { h._remove(n); n.zone = 'gone'; n.stolen = null; h.dirty(); for (const hh of this.games) for (const x of hh.bf) if (x.attachedTo === n) { x.attachedTo = null; hh.dirty(); } }
+    // tw r3 game 108 (Stasis of a player who left kept every other player's untap step skipped): what they control and own leaves too
+    for (const n of g.bf.slice()) { if (n.stolen) continue; g._remove(n); n.zone = 'gone'; for (const hh of this.games) for (const x of hh.bf) if (x.attachedTo === n) { x.attachedTo = null; hh.dirty(); } }
+    g.dirty();
     this.note(`✗ ${g.name} is out (${reason})`);
     // T326 (Blood Tyrant, cards.js player_lost): "Whenever a player / an opponent loses the game": each seat still in the game hears it
     for (const h of this.games) if (h !== g && !h.eliminated && !h.over) h.emit('player_lost', { controller: 'opp', player: g });

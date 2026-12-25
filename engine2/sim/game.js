@@ -7465,7 +7465,7 @@ class Game {
         if (xOne) mc = parseCost('{1}');
         // "{1}, {T}: Add {B}{R}" (Signets) is a source with an input; anything stranger is left unused.
         // Removing counters or tapping other untapped permanents is paid when the mana is used (`extra`).
-        let extra = null;
+        let extra = null; let fodFn = null;   // (a sacrifice-fodder source: what it may sacrifice, Game#sourcesFor)
         // T263: an amount the cost's own choice sets (manaVary: "Remove any number of charge counters … for each counter removed this
         // way", "Exile a creature you control: … the exiled creature's mana value"): one option per choice, each paying its own choice
         let vary = null;
@@ -7529,8 +7529,9 @@ class Game {
           // "permanent" outlet stays sacOutlets()' (the sacrifice engine).
           if (extra || !require('./read/words_only').sacFodder(rec.a)) continue;
           const sacF = Object.assign({}, sac, { controller: null });   // (house playtest A19: `sac` is cleared below; read through it, the list was every permanent and the Goose sacrificed a Treasure)
-          const fod = () => this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && F.matches(this, sacF, o, obj) && (this.isHuman || (o !== obj && !o.isCommander)));
+          const fod = () => this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && o !== this._payFor && F.matches(this, sacF, o, obj) && (this.isHuman || (o !== obj && !o.isCommander)));   // (tw a35 game 150: never the permanent whose ability this mana pays for, Argent Dais to Krark-Clan Ironworks, its own cost still to pay)
           if (!fod().length) continue;
+          fodFn = fod;
           { const sk = JSON.stringify(sacF); const used = sacUse.get(sk) || 0; if (used >= fod().length) continue; sacUse.set(sk, used + 1); }
           const kind = String(sac.text || [].concat(sac.sub || [], sac.types || []).join(' ')).replace(/^an? /i, '');
           // T263: "Add an amount of {B} equal to the sacrificed artifact's mana value" (Priest of Yawgmoth): one option per mana value
@@ -7635,7 +7636,7 @@ class Game {
         if (rm.noGeneric) units = units.map(u => (u.includes(M.NO_GENERIC) ? u : u + M.NO_GENERIC));   // T40 (read/add_mana.js rd.noGeneric)
         // T326: "{T}, Sacrifice this artifact: Add …" (a Treasure) is still tapped for mana (605.1b): the "tapped for mana" rules see it (sacSelf)
         const sacSelf = !!sac && !!cost.tap && !((sac.types || sac.sub) && !/^this\b/i.test(sac.text || '') && !/\bsacrifice this\b/i.test(rec.a.text || ''));
-        const opt0 = { abilText: rec.a.text || null, units, filter: units.length <= input + inputPips.length, sac: !!sac, sacSelf, riders: (rm.riders || []).length ? rm.riders : null, oneColour: oneCol, perColour, input, inputPips, life: (cost.life || 0) + pain, pain, hurts: hurts.length ? hurts : null, only, grant: rm.grant || null, extra: extra || null, noTap: !!extra && !cost.tap, freeze: !!rm.freeze, gainedRec: rec.granted && /^gained:mana:/.test(String(rec.idx || '')) ? rec : null, vary: vv ? rec : null, varyWhat: vv ? vv.what : null, tapOthers: (vv && vv.tapOthers) || null };   // (T342 tapOthers)
+        const opt0 = { abilText: rec.a.text || null, units, filter: units.length <= input + inputPips.length, sac: !!sac, sacSelf, riders: (rm.riders || []).length ? rm.riders : null, oneColour: oneCol, perColour, input, inputPips, life: (cost.life || 0) + pain, pain, hurts: hurts.length ? hurts : null, only, grant: rm.grant || null, extra: extra || null, fodder: fodFn, noTap: !!extra && !cost.tap, freeze: !!rm.freeze, gainedRec: rec.granted && /^gained:mana:/.test(String(rec.idx || '')) ? rec : null, vary: vv ? rec : null, varyWhat: vv ? vv.what : null, tapOthers: (vv && vv.tapOthers) || null };   // (T342 tapOthers)
         // T157: "Sacrifice this artifact: Add {R}" with no {T} and nothing else to pay (the Ramos artifacts): its own source beside the tap (below)
         if (sac && !cost.tap && !mc && !extra && !cost.life && !cost.discard && !cost.other && !cost.remove_counter && !cost.untap_symbol && !opt0.riders && !opt0.filter) opt0.sacOnly = true;
         if (doublePool) opt0.doublePool = true;   // T342
@@ -7695,7 +7696,7 @@ class Game {
           const base = pick.units.find(u => u.length > 1);
           if (base && pick.units.filter(u => u === base).length > 1) { const all = pick.units.slice(); linked = { colours: base, build: c => all.map(u => (u === base ? c : u)) }; pick = Object.assign({}, pick, { units: linked.build(base[0]) }); }
         }
-        const entry = { id: obj.id, obj, units: pick.units, input: pick.input, inputPips: pick.inputPips || [], life: (pick.life || 0) + ((bonus && bonus.pain) || 0), pain: (pick.painOpts ? pick.life : pick.pain || 0) + ((bonus && bonus.pain) || 0), hurts: bonus && bonus.pain && !bonus.painSrc ? [].concat(pick.hurts || [], [{ op: 'damage', n: { kind: 'fixed', value: bonus.pain }, target: { who: 'you' }, text: 'That land deals ' + bonus.pain + ' damage to you.' }]) : pick.hurts || null, hurts2: bonus && bonus.pain && bonus.painSrc ? { e: [{ op: 'damage', n: { kind: 'fixed', value: bonus.pain }, target: { who: 'you' }, text: bonus.painSrc.def.name + ' deals ' + bonus.pain + ' damage to you.' }], src: bonus.painSrc } : null, painOpts: pick.painOpts || null, freeColours: pick.freeColours || '', oneShot: !!pick.sac, extra: pick.extra || null, noTap: !!pick.noTap, gainedRec: pick.gainedRec || null,
+        const entry = { id: obj.id, obj, units: pick.units, input: pick.input, inputPips: pick.inputPips || [], life: (pick.life || 0) + ((bonus && bonus.pain) || 0), pain: (pick.painOpts ? pick.life : pick.pain || 0) + ((bonus && bonus.pain) || 0), hurts: bonus && bonus.pain && !bonus.painSrc ? [].concat(pick.hurts || [], [{ op: 'damage', n: { kind: 'fixed', value: bonus.pain }, target: { who: 'you' }, text: 'That land deals ' + bonus.pain + ' damage to you.' }]) : pick.hurts || null, hurts2: bonus && bonus.pain && bonus.painSrc ? { e: [{ op: 'damage', n: { kind: 'fixed', value: bonus.pain }, target: { who: 'you' }, text: bonus.painSrc.def.name + ' deals ' + bonus.pain + ' damage to you.' }], src: bonus.painSrc } : null, painOpts: pick.painOpts || null, freeColours: pick.freeColours || '', oneShot: !!pick.sac, extra: pick.extra || null, fodder: pick.fodder || null, noTap: !!pick.noTap, gainedRec: pick.gainedRec || null,
           bonusFrom: bonus && bonus.from.length ? bonus.from : null, freeze: !!(bonus && bonus.freeze) || !!pick.freeze, mult: mult > 1 && !pick.input && !pick.sac && !pick.noTap ? mult : 1, linked, riders: pick.riders || null, only: pick.only || null, grant: pick.grant || null, doublePool: !!pick.doublePool, abilText: pick.abilText || null };   // T342: doublePool; T122: the restriction / rider its mana carries (mana.js tagUnit)
         // (P9c) The permanent's other mana abilities, one per tap like this one (605.1a: each is its own ability): offered as
         // alternatives (`alts`) the payment planner tries when the first does not pay (Game#_planPay, legal.js payPlan), each
@@ -7828,6 +7829,7 @@ class Game {
     if (this._reserve) all = all.filter(s => !this._reserve.has(s.obj));     // kept for a cost of the spell (bargain's sacrifice)
     // A46: a card in hand (graveyard) is not exiled for mana to pay for itself (Simian Spirit Guide): once cast it has left that zone (601.2a)
     if (spendOn && spendOn.def) { const self = spendOn.abilityOf || spendOn; all = all.filter(s => !(s.handCard && (s.obj === spendOn || s.obj === self))); }
+    if (spendOn && spendOn.abilityOf) all = all.filter(s => !s.fodder || s.fodder().some(o => o !== spendOn.abilityOf));   // tw a35 game 150: a sacrifice for mana whose only fodder is the permanent whose ability it pays for (Krark-Clan Ironworks, Argent Dais)
     if (spendOn && spendOn.def && !spendOn.abilityOf && RS.creatureManaOf(spendOn.def)) all = all.filter(s => s.obj && this.isCreature(s.obj));   // e2 (Myr Superion): only creatures' mana
     if (spendOn && spendOn.def && !spendOn.abilityOf && RS.basicManaOf(spendOn.def)) all = all.filter(s => s.obj && this.isBasicLandObj(s.obj));   // c5 (Imperiosaur): only basic lands' mana
     if (!all.some(s => s.limited)) return all;
@@ -11733,7 +11735,7 @@ class Game {
     let actTreasure = 0;
     if (info.plan && (info.plan.spentUnits || []).length) { const byId = new Map(this.sources().map(s => [s.id, s.obj])), isT = o => !!(o && o.def && (o.def.subLc || []).includes('treasure'));
       actTreasure = info.plan.spentUnits.filter(x => isT(x.src != null ? byId.get(x.src) : x.u && x.u.from)).length; }
-    this.pay(info.plan);
+    { const pf = this._payFor; this._payFor = obj; try { this.pay(info.plan); } finally { this._payFor = pf; } }   // (the permanent whose ability this is: no sacrifice for mana takes it)
     // e3 (Protective Sphere): the colours of the mana that paid this activation ("shares a color with the mana spent on this activation
     // cost": ctx.actColours, effects.js prevent_damage from.spentShare); a unit that could be more than one colour, any of them
     const actCols = [...new Set(((info.plan && info.plan.spentUnits) || []).flatMap(x => [...String(x.u || '')].filter(ch => 'WUBRG'.includes(ch))))];
@@ -11808,6 +11810,7 @@ class Game {
         if (info.rc.oneOrMore && this.isHuman && info.rc.most > 1 && this.pilot.chooseNumber) { const k = +this.pilot.chooseNumber(this, obj, 1, info.rc.most); if (Number.isFinite(k) && k >= 1 && k <= info.rc.most) info.rc.n = k; }   // T326 (Simic Manipulator)
         if (info.rc.any && this.pilot.chooseCountersRemoved) { const k = +this.pilot.chooseCountersRemoved(this, obj, info.rc.kind, info.rc.have, a); if (Number.isFinite(k) && k >= 0 && k <= ((obj.counters || {})[info.rc.kind] || 0)) info.rc.n = k; }
         { const on = info.rc.on || obj;
+          if (info.rc.n && !on.counters) { this.skip(obj.def.name, 'remove counters: the permanent has left the battlefield'); return false; }
           if (info.rc.n) { on.counters[info.rc.kind] -= info.rc.n; this.note(`    removes ${info.rc.n} ${info.rc.kind} counter${info.rc.n === 1 ? '' : 's'} from ${on.def.name}`); this.dirty(); } }
       }
     }

@@ -45,10 +45,12 @@ row('Cloudsteel Kirin on its own (a creature, not attached): its controller can 
 });
 row('Cloudsteel Kirin of a attached to d\'s creature: d can\'t lose, a can; d\'s opponents (a and e) can\'t win', (H, a, d, e, L) => {
   const m = H.put(d + ':Memnite'); H.put(a + ':Cloudsteel Kirin', 'battlefield', { attachTo: m });
-  H.G(a).you.life = 0; H.G(d).you.life = 0; H.settle();
+  H.G(d).you.life = 0; H.settle();
   check(L + ': d still in', !H.G(d).eliminated);
-  check(L + ': a lost', H.G(a).eliminated);
   check(L + ': e can\'t win', H.t.cantWin(H.G(e)) && !H.t.cantWin(H.G(d)));
+  // a loses: everything a owns leaves the game with them (800.4a), the Kirin too, and d at 0 life loses at the next check
+  H.G(a).you.life = 0; H.settle();
+  check(L + ': a lost, and the Kirin left with them', H.G(a).eliminated && H.G(d).eliminated);
 });
 row('Cloudsteel Kirin: the creature leaves, the static goes with it', (H, a, d, e, L) => {
   const m = H.put(a + ':Memnite'); H.put(a + ':Cloudsteel Kirin', 'battlefield', { attachTo: m });

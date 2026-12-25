@@ -1055,5 +1055,185 @@ row('Abyssal Lotus', () => {
   }
 });
 
+console.log('"Counter target spell. You may cast a spell with equal or lesser mana value from your hand without paying its mana cost." (a34 game 7: Reinterpret, "free cast: mana value cap not known (last_mv)")');
+row('Reinterpret', () => {
+  const H = table(['Reinterpret', 'Craw Wurm', 'Hill Giant', 'Island x15', 'Mountain x15'], ['Hill Giant', 'Mountain x8']); const g = H.G('me'), op = H.G('op');
+  puts(H, 'me', 'Island', 2); puts(H, 'me', 'Mountain', 2); H.put('me:Reinterpret', 'hand'); H.put('me:Craw Wurm', 'hand'); H.put('me:Hill Giant', 'hand');
+  const sp = H.put('op:Hill Giant', 'hand'); op.move(sp, 'stack'); H.t.stack.push({ kind: 'spell', g: op, obj: sp, label: 'Hill Giant', ctx: {}, resolve: () => op.move(sp, 'battlefield') });
+  H.cast('me:Reinterpret'); H.settle();
+  check('the opposing Hill Giant (4) is countered; our Hill Giant (4) is cast free, Craw Wurm (6) is not', sp.zone === 'graveyard' && H.bf('me').some(n => /^Hill Giant/.test(n)) && H.z('me', 'hand').includes('Craw Wurm'), [sp.zone, H.bf('me'), H.z('me', 'hand'), H.log(/./, 5)]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
+console.log('"Whenever Jhoira enters or attacks, target opponent reveals cards from the top of their library until they reveal a historic permanent card. You put that card onto the battlefield under your control and lose life equal to that permanent\'s mana value. That player puts the rest … on the bottom …" (a34 game 46: Jhoira, Weatherlight Corsair, "reveal not read")');
+row('Jhoira, Weatherlight Corsair', () => {
+  for (const how of ['enters', 'attacks']) {
+    const H = table(['Jhoira, Weatherlight Corsair', 'Swamp x30'], ['Hill Giant x3', 'Sol Ring', 'Mountain x8']); const g = H.G('me'), op = H.G('op');
+    const lib = op.you.library, sr = lib.find(o => o.def.name === 'Sol Ring'), gs = lib.filter(o => o.def.name === 'Hill Giant');
+    if (how === 'attacks') { lib.splice(lib.indexOf(sr), 1); H.put('me:Jhoira, Weatherlight Corsair').sick = false; H.settle(); }   // (its enters trigger first, with no historic card to find)
+    const lifeE = g.you.life;
+    for (const x of [sr, ...gs]) if (lib.includes(x)) lib.splice(lib.indexOf(x), 1); lib.unshift(...gs, sr);
+    const life0 = g.you.life;
+    if (how === 'enters') { H.put('me:Jhoira, Weatherlight Corsair', 'hand'); puts(H, 'me', 'Swamp', 6); H.t.active = g; g.phase = 'main1'; H.cast('me:Jhoira, Weatherlight Corsair'); H.settle(); }
+    else { check('no historic permanent card: nothing put, no life lost (not Jhoira\'s own mana value)', lifeE === 40 && !H.bf('me').includes('Sol Ring'), [lifeE, H.log(/reveals|life/, 4)]); H.turn('me', { attack: [['me:Jhoira, Weatherlight Corsair', 'op']] }, { op: { blocks: {} } }); }
+    check(`${how}: Sol Ring (the first historic permanent) is ours, 1 life lost, the three Hill Giants on the bottom`, H.bf('me').includes('Sol Ring') && !lib.includes(sr) && g.you.life === life0 - 1 && lib.slice(-3).every(o => o.def.name === 'Hill Giant'), [H.bf('me'), g.you.life - life0, lib.slice(-3).map(o => o.def.name), H.log(/./, 6)]);
+    check('no gap', !H.skips().length, H.skips());
+  }
+});
+
+console.log('A counter on each creature of ours that none can get is not paid for (a34 game 169: Shalai, Voice of Plenty\'s {4}{G}{G} activated under Solemnity, every counter refused)');
+row('AI: Shalai, Voice of Plenty under Solemnity', () => {
+  for (const sol of [true, false]) {
+    const opB = sol ? ['Solemnity', 'Plains x8'] : ['Plains x8'];
+    const r = turn(['Shalai, Voice of Plenty', 'Grizzly Bears', 'Forest x30'], opB, (H, g) => { puts(H, 'me', 'Forest', 6); H.put('me:Shalai, Voice of Plenty').sick = false; H.put('me:Grizzly Bears').sick = false; g.you.landPlays = 0; if (sol) H.put('op:Solemnity'); }, ['Plains x8']);
+    check(sol ? 'Solemnity: not activated' : 'no Solemnity: activated', did(r.log, /activate Shalai, Voice of Plenty/) === !sol, r.log.filter(s => /Shalai|counter/.test(s)).slice(0, 4));
+  }
+});
+
+console.log('A sacrifice for mana never takes the permanent whose ability it pays for (a35 game 150: Krark-Clan Ironworks sacrificed Argent Dais to pay Argent Dais\'s "{2}, {T}, Remove two oil counters": crash)');
+row('Krark-Clan Ironworks + Argent Dais', () => {
+  for (const thopter of [false, true]) {
+    const H = table(['Krark-Clan Ironworks', 'Argent Dais', 'Ornithopter', 'Plains x20'], ['Hill Giant', 'Mountain x8']); const g = H.G('me');
+    H.put('me:Krark-Clan Ironworks'); const dais = H.put('me:Argent Dais'); dais.tapped = false; dais.counters = { oil: 2 }; if (thopter) H.put('me:Ornithopter'); H.put('op:Hill Giant');
+    const rec = dais.def.activated.find(r => /oil counters/.test(r.a.text || ''));
+    const info = g.activatable(dais, rec);
+    if (!thopter) { check('only Argent Dais to sacrifice: not activatable', !info, info && info.plan); continue; }
+    check('an Ornithopter to sacrifice: activatable', !!info, null);
+    if (info) { g.activate(dais, rec, info); H.settle(); }
+    check('Ornithopter sacrificed, Argent Dais stays, Hill Giant exiled', !H.bf('me').includes('Ornithopter') && H.bf('me').some(n => /^Argent Dais/.test(n)) && H.z('op', 'exile').includes('Hill Giant'), [H.bf('me'), H.z('op', 'exile'), H.log(/./, 6)]);
+    check('no gap', !H.skips().length, H.skips());
+  }
+});
+
+console.log('An optional loop of new sources ends (a35 game 93: Ondu Spiritdancer as an enchantment under Secret Arcade copied itself, each copy a new "only once each turn", until the kernel stopped at 20000 triggers)');
+row('AI: Ondu Spiritdancer under Enchanted Evening', () => {
+  const H = table(['Ondu Spiritdancer', 'Enchanted Evening', 'Plains x30']); const g = H.G('me');
+  puts(H, 'me', 'Plains', 5); H.put('me:Enchanted Evening'); H.put('me:Ondu Spiritdancer', 'hand'); H.t.active = g; g.phase = 'main1';
+  const t0 = Date.now(); H.cast('me:Ondu Spiritdancer'); H.settle();
+  const n = H.bf('me').filter(s => /^Ondu Spiritdancer/.test(s)).reduce((k, s) => k + (+(/^(\d+)× /.exec(s) || [0, 1])[1]), 0);
+  check('it copies itself, then stops (at most 51 Spiritdancers, the loop not cut by the kernel)', n > 1 && n <= 51 && !H.log(/more than 20000 triggers/, 1).length, [n, Date.now() - t0]);
+});
+
+console.log('"If this spell was cast from a graveyard, put a +1/+1 counter on each of them for every three cards in your graveyard." (a35: Recursive Recruitment, "filter: each of the created Cadet tokens"; "for every three" counted every card)');
+row('Recursive Recruitment (flashback)', () => {
+  const H = table(['Recursive Recruitment', 'Island x30']); const g = H.G('me');
+  for (let i = 0; i < 7; i++) H.put('me:Island', 'graveyard'); H.put('me:Recursive Recruitment', 'graveyard'); H.t.active = g; g.phase = 'main1';
+  const n0 = g.you.graveyard.length - 1;
+  H.cast('me:Recursive Recruitment', { from: 'graveyard', mode: 'flashback' });
+  const cs = g.bf.filter(o => o.def.name === 'Cadet');
+  check(`two Cadets, each with ${Math.floor(n0 / 3)} +1/+1 counters (${n0} other cards in the graveyard)`, n0 >= 6 && cs.length === 2 && cs.every(o => ((o.counters || {})['+1/+1'] || 0) === Math.floor(n0 / 3)), [n0, cs.map(o => o.counters), H.log(/./, 4)]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
+console.log('"Whenever you discard one or more land cards, you may exile one of them from your graveyard. If you do, put that card onto the battlefield tapped at the beginning of the next end step." (a35: Goramou the Coral-Taken, "permission with no duration")');
+row('Goramou the Coral-Taken', () => {
+  const H = table(['Goramou the Coral-Taken', 'Forest x30']); const g = H.G('me');
+  H.put('me:Goramou the Coral-Taken'); H.settle(); const f = H.put('me:Forest', 'hand'); H.t.active = g; g.phase = 'main1';
+  g.discard(f); H.settle();
+  check('the discarded Forest is exiled', f.zone === 'exile', [f.zone, H.log(/./, 4)]);
+  H.turn('me', {}, {});
+  check('…and is on the battlefield, tapped, after the end step', f.zone === 'battlefield' && f.tapped, [f.zone, f.tapped, H.log(/Goramou/, 4)]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
+console.log('"Threshold — As long as there are seven or more cards in your graveyard, you may cast the exiled card, and mana of any type can be spent to cast that spell." (a35: Null Summoner, "static play_from_zone")');
+row('Null Summoner', () => {
+  const H = table(['Null Summoner', 'Swamp x30', 'Island x10'], ['Hill Giant', 'Mountain x8']); const g = H.G('me'), op = H.G('op');
+  puts(H, 'me', 'Swamp', 9); H.put('op:Hill Giant', 'hand'); H.put('me:Null Summoner', 'hand'); H.t.active = g; g.phase = 'main1';
+  H.cast('me:Null Summoner'); H.settle();
+  const hg = op.you.exile.find(o => o.def.name === 'Hill Giant');
+  check('the opponent\'s Hill Giant is exiled with it', !!hg && !!hg.exiledWith && hg.exiledWith.def.name === 'Null Summoner', [hg && hg.zone, H.log(/./, 5)]);
+  check('six cards in the graveyard: not castable', !!hg && !g.exilePlayable(hg), null);
+  for (let i = 0; i < 7; i++) H.put('me:Island', 'graveyard');
+  const info = hg && g.exilePlayable(hg) && g.castable(hg, 'exile');
+  check('seven: castable with black mana (mana of any type)', !!info, null);
+  if (info) { g.cast(hg, info); H.settle(); }
+  check('…and it resolves under our control', H.bf('me').includes('Hill Giant'), [H.bf('me'), H.log(/Hill Giant/, 4)]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
+console.log('A blocker that deals damage by its toughness is a killer (r2 game 29: Viscera Seer, 1/1, attacked into Axebane Guardian, 0/3, under Doran, the Siege Tower)');
+row('AI: attacking into toughness damage', () => {
+  const opB = ['Axebane Guardian', 'Doran, the Siege Tower', 'Forest x8'];
+  const r = turn(['Viscera Seer', 'Swamp x20'], opB, (H, g) => { puts(H, 'me', 'Swamp', 2); H.put('me:Viscera Seer').sick = false; H.put('op:Axebane Guardian'); H.put('op:Doran, the Siege Tower').tapped = true; H.put('op2:Axebane Guardian'); H.put('op2:Doran, the Siege Tower').tapped = true; }, opB);
+  check('Doran out: Viscera Seer stays home', !did(r.log, /attack with .*Viscera Seer/), r.log.filter(s => /attack|block/.test(s)));
+});
+
+console.log('"When Dermoplasm is turned face up, you may put a creature card with a morph ability from your hand onto the battlefield face up. If you do, return Dermoplasm to its owner\'s hand." (r2: "filter: with a morph ability")');
+row('Dermoplasm', () => {
+  const H = table(['Dermoplasm', 'Exalted Angel', 'Island x30']); const g = H.G('me');
+  const d = H.put('me:Dermoplasm'); g.putFaceDown(d, 'morph'); H.put('me:Exalted Angel', 'hand'); H.t.active = g; g.phase = 'main1';
+  g.turnFaceUp(d, 'morph'); H.settle();
+  check('Exalted Angel (morph) onto the battlefield face up, Dermoplasm back in hand', H.bf('me').includes('Exalted Angel') && d.zone === 'hand', [H.bf('me'), d.zone, H.log(/./, 4)]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
+console.log('A player who leaves the game takes their permanents with them (800.4a) (r3 game 108: the Stasis of a player who was out kept every untap step skipped to round 25)');
+row('Stasis of a player who left', () => {
+  const H = table(['Grizzly Bears', 'Forest x20'], ['Stasis', 'Island x8']); const g = H.G('me'), op = H.G('op');
+  const b = H.put('me:Grizzly Bears'); b.tapped = true; H.put('op:Stasis');
+  H.t.eliminate(op, 'test'); H.settle();
+  check('Stasis has left with its owner', !op.bf.some(o => o.def.name === 'Stasis'), op.bf.map(o => o.def.name));
+  H.turn('me', {}, {});
+  check('our untap step happens: Grizzly Bears untapped', !b.tapped && !H.log(/^\[1\] untap step skipped/, 99).length, [b.tapped, H.log(/untap/, 3)]);
+});
+
+console.log('A pact is not cast in response without the lands to pay its upkeep (r3 game 33: Pact of Negation on turn 2 with one land, the game lost at the next upkeep)');
+row('AI: Pact of Negation', () => {
+  for (const [land, n, want] of [['Island', 1, false], ['Mountain', 5, false], ['Island', 5, true]]) {
+    const H = table(['Pact of Negation', 'Island x30', 'Mountain x10'], ['Craw Wurm', 'Forest x8']); const g = H.G('me'), op = H.G('op');
+    puts(H, 'me', land, n); H.put('me:Pact of Negation', 'hand');
+    const sp = H.put('op:Craw Wurm', 'hand'); op.move(sp, 'stack'); const top = { kind: 'spell', g: op, obj: sp, label: 'Craw Wurm', ctx: {}, resolve() {} }; H.t.stack.push(top);
+    const c = makePilot().chooseCounter(g, top);
+    check(`${n} ${land}${n > 1 ? 's' : ''}: ${want ? 'countered with Pact' : 'no Pact ({3}{U}{U} next upkeep)'}`, !!(c && c.obj.def.name === 'Pact of Negation') === want, c && c.obj.def.name);
+    H.t.stack.length = 0;
+  }
+});
+
+console.log('"Untap all nonland permanents you control" cast for less mana than it gives back (r3 game 33: Dramatic Reversal for 2 to untap one Mox Diamond)');
+row('AI: Dramatic Reversal for one mana rock', () => {
+  for (const n of [1, 3]) {
+    const r = turn(['Dramatic Reversal', 'Mind Stone x3', 'Island x20'], null, (H, g) => { puts(H, 'me', 'Island', 2); for (let i = 0; i < n; i++) H.put('me:Mind Stone'); H.put('me:Dramatic Reversal', 'hand'); g.you.landPlays = 0; });
+    check(n === 1 ? 'one Mind Stone: not cast (2 mana for 1)' : 'three Mind Stones: cast (2 mana for 3)', did(r.log, /cast Dramatic Reversal/) === (n === 3), r.log.filter(s => /cast|untap/.test(s)));
+  }
+});
+
+console.log('Pyrrhic Revival weighed in hand (r4 game 62: the mulligan check\'s graveyardReady read "each creature returned this way" and recorded a gap 120 times)');
+row('Pyrrhic Revival in hand', () => {
+  const H = table(['Pyrrhic Revival', 'Hill Giant x2', 'Swamp x20']); const g = H.G('me');
+  H.put('me:Hill Giant'); H.put('me:Hill Giant', 'graveyard'); const pr = H.put('me:Pyrrhic Revival', 'hand');
+  const effs = pr.def.statics.flatMap(r => r.a.effects || []);
+  require('../engine2/sim/effects').graveyardReady(g, effs, { src: pr });
+  check('no gap', !H.skips().length, H.skips());
+});
+
+console.log('"When this creature enters, if it was kicked, return target card with a kicker ability from your graveyard to your hand." (r4: Murasa Sproutling, "filter: card with a kicker ability")');
+row('Murasa Sproutling', () => {
+  const H = table(['Murasa Sproutling', 'Burst Lightning', 'Kor Skyfisher', 'Forest x20']); const g = H.G('me');
+  H.put('me:Burst Lightning', 'graveyard'); H.put('me:Kor Skyfisher', 'graveyard'); H.t.active = g; g.phase = 'main1';
+  H.cast('me:Murasa Sproutling', { kicked: true });
+  check('Burst Lightning (kicker) back to hand, not Kor Skyfisher', H.z('me', 'hand').includes('Burst Lightning') && H.z('me', 'graveyard').includes('Kor Skyfisher'), [H.z('me', 'hand'), H.z('me', 'graveyard'), H.log(/./, 5)]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
+console.log('Teferi\'s Puzzle Box\'s draw-step trigger for a player who has left the game does nothing (r4 game 88: Nekusar\'s draw damage killed the active player in the draw step)');
+row("Teferi's Puzzle Box, the draw step's player gone", () => {
+  const H = table(["Teferi's Puzzle Box", 'Island x30'], ['Mountain x30']); const g = H.G('me'), op = H.G('op');
+  H.put("me:Teferi's Puzzle Box");
+  const e0 = op.emit.bind(op); op.emit = function (ev, d) { const r = e0(ev, d); if (ev === 'draw_step' && !op.eliminated) H.t.eliminate(op, 'test'); return r; };
+  H.turn('op', {}, {});
+  check('the trigger did nothing, no gap', did(H.log(/./, 99), /Teferi's Puzzle Box triggers/) && !H.skips().length, H.skips());
+});
+
+console.log('"Return target creature card from your graveyard to the battlefield. You lose life equal to its mana value." with the return stopped (r4 game 165: Death under Grafdigger\'s Cage, "life amount: its mana value")');
+row("Death under Grafdigger's Cage", () => {
+  const H = table(['Life // Death', 'Hill Giant', 'Swamp x30'], ["Grafdigger's Cage", 'Mountain x8']); const g = H.G('me');
+  H.put('me:Hill Giant', 'graveyard'); H.put('me:Life // Death', 'hand'); puts(H, 'me', 'Swamp', 3); H.put("op:Grafdigger's Cage"); H.t.active = g; g.phase = 'main1';
+  const o = g.you.hand.find(x => x.def.name === 'Life // Death'), info = g.castable(o, 'back'), l0 = g.you.life;
+  if (info) { g.cast(o, info); H.settle(); }
+  check('Hill Giant stays in the graveyard, 4 life lost', !!info && H.z('me', 'graveyard').includes('Hill Giant') && g.you.life === l0 - 4, [!!info, H.z('me', 'graveyard'), l0 - g.you.life, H.log(/./, 4)]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
