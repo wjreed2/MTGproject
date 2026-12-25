@@ -829,5 +829,66 @@ for (const [label, blue, want] of [['no blue spell', false, false], ['an opponen
   check(`${label}: ${want ? 'cast' : 'kept'}`, did(log, /cast Seedtime/) === want, log.filter(l => /cast|extra/.test(l)));
 });
 
+console.log('"The next time damage would be dealt to this creature and/or you this turn, that damage is dealt to any target instead." (a26 game 76: Glarecaster, "damage amount: that damage")');
+for (const at of ['Glarecaster', 'me']) row('Glarecaster: a Bolt at ' + at, () => {
+  const H = table(['Glarecaster', 'Plains x20'], ['Lightning Bolt', 'Mountain x8']); const g = H.G('me'), op = H.G('op');
+  puts(H, 'me', 'Plains', 6); H.put('me:Glarecaster'); H.put('op:Mountain'); H.put('op:Lightning Bolt', 'hand');
+  const gc = g.bf.find(o => o.def.name === 'Glarecaster'), seats = [g, op, H.G('op2')], life0 = seats.map(x => x.you.life);
+  H.turn('me', { main1: () => { H.activate('me:Glarecaster', 0, { keepTurn: true }); H.aim(op, at === 'me' ? 'me' : gc); H.cast('op:Lightning Bolt', { keepTurn: true }); } });
+  const lost = seats.map((x, i) => life0[i] - x.you.life);
+  check(`${at}: the 3 damage goes to an opponent instead`, gc.zone === 'battlefield' && !(gc.damage > 0) && lost[0] === 0 && lost[1] + lost[2] === 3, [gc.zone, gc.damage, lost, H.log(/./, 5)]);
+  check('no gap', !H.skips().some(s => /Glarecaster/.test(s)), H.skips());
+});
+
+console.log('"Exile target card that\'s an instant or sorcery from your graveyard. …" can\'t be cast with none there (601.2c) (a26 game 8: Mizzix\'s Mastery cast on turn 3 with an empty graveyard)');
+for (const [label, gy, want] of [['an empty graveyard', false, false], ['a Lightning Bolt there', true, true]]) row("Mizzix's Mastery: " + label, () => {
+  const H = table(["Mizzix's Mastery", 'Lightning Bolt', 'Mountain x20']); const g = H.G('me');
+  puts(H, 'me', 'Mountain', 4); H.put("me:Mizzix's Mastery", 'hand'); if (gy) H.put('me:Lightning Bolt', 'graveyard');
+  const o = g.you.hand.find(x => x.def.name === "Mizzix's Mastery"); H.t.active = g; g.phase = 'main1';
+  check(`${label}: ${want ? 'castable' : 'not castable'}`, !!g.castable(o, 'hand') === want, g.you.graveyard.map(x => x.def.name));
+});
+
+console.log('"As Iona enters, choose a color. Your opponents can\'t cast spells of the chosen color." (a27: Iona, Shield of Emeria, "static restriction (cant_cast): cast ban: of the chosen color")');
+row('Iona, Shield of Emeria', () => {
+  const H = table(['Iona, Shield of Emeria', 'Lightning Bolt', 'Mountain', 'Plains x20'], ['Lightning Bolt', 'Hill Giant', 'Mountain x8']); const g = H.G('me'), op = H.G('op');
+  puts(H, 'me', 'Plains', 7); H.put('me:Mountain'); H.put('me:Iona, Shield of Emeria', 'hand'); H.put('me:Lightning Bolt', 'hand');
+  puts(H, 'op', 'Mountain', 3); H.put('op:Hill Giant'); H.put('op:Lightning Bolt', 'hand');
+  H.t.active = g; g.phase = 'main1'; H.cast('me:Iona, Shield of Emeria'); H.settle();
+  const io = g.bf.find(o => o.def.name === 'Iona, Shield of Emeria');
+  check('it names red, the opponent\'s colour', !!io && io.chosenColor === 'R', io && io.chosenColor);
+  check('the opponent can\'t cast Lightning Bolt', !op.castable(op.you.hand.find(o => o.def.name === 'Lightning Bolt'), 'hand'));
+  check('its controller still can', !!g.castable(g.you.hand.find(o => o.def.name === 'Lightning Bolt'), 'hand'));
+  check('no gap', !H.skips().some(s => /Iona/.test(s)), H.skips());
+});
+
+console.log('A permanent another player gains control of keeps what was chosen as it entered (a28 game 28: Saskia the Unyielding handed over by Assault Suit, "damage: no player for \'chosen\' here")');
+row('Saskia the Unyielding, control changed', () => {
+  const H = table(['Saskia the Unyielding', 'Plains x20'], ['Hill Giant', 'Mountain x8']); const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  H.put('me:Saskia the Unyielding'); const sk = g.bf.find(o => o.def.name === 'Saskia the Unyielding');
+  sk.chosenPlayer = g.opps.find(p => p.game === op2);
+  op.takeControl(sk, { temp: true }); H.settle();
+  const n = op.bf.find(o => o.def.name === 'Saskia the Unyielding');
+  check('the new controller\'s Saskia still names op2', !!n && !!n.chosenPlayer && (n.chosenPlayer.game || n.chosenPlayer) === op2, n && n.chosenPlayer && (n.chosenPlayer.game || n.chosenPlayer).name);
+});
+
+row('Saskia the Unyielding, the chosen player gone', () => {
+  const H = table(['Saskia the Unyielding', 'Plains x20']); const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  H.put('me:Saskia the Unyielding'); const sk = g.bf.find(o => o.def.name === 'Saskia the Unyielding'); sk.sick = false;
+  sk.chosenPlayer = g.opps.find(p => p.game === op2); H.t.eliminate ? H.t.eliminate(op2, 'test') : (op2.eliminated = true);
+  const life0 = op.you.life;
+  H.turn('me', { attack: [['me:Saskia the Unyielding', 'op']] });
+  check('the attack lands, nothing more is dealt, no gap', op.you.life === life0 - 3 && !H.skips().some(s => /Saskia/.test(s)), [life0 - op.you.life, H.skips(), H.log(/Saskia|chosen/, 5)]);
+});
+
+console.log('"When this creature dies, return it to the battlefield transformed under your control." with the data\'s split rider (a28: Harvest Hand, "transform_flip: the card came back with its front face up")');
+row('Harvest Hand // Scrounged Scythe', () => {
+  const H = table(['Harvest Hand // Scrounged Scythe', 'Plains x20'], ['Lightning Bolt', 'Mountain x8']); const g = H.G('me'), op = H.G('op');
+  H.put('me:Harvest Hand // Scrounged Scythe'); H.put('op:Mountain'); H.put('op:Lightning Bolt', 'hand');
+  H.aim(op, g.bf.find(o => /Harvest Hand/.test(o.def.name))); H.t.active = op; op.phase = 'main1'; H.cast('op:Lightning Bolt'); H.settle();
+  const o = g.bf.find(x => x.def.name === 'Scrounged Scythe');
+  check('it comes back as Scrounged Scythe', !!o && !!o.frontDef, g.bf.map(x => x.def.name));
+  check('no gap', !H.skips().some(s => /Harvest/.test(s)), H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

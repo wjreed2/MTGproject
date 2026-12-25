@@ -399,6 +399,9 @@ const LOCKS = [
   [/(?:^|\n|\. )spells with the chosen names can'?t be cast and lands with the chosen names can'?t be played\./i, () => ({ kind: 'no_cast_named', all: true, lands: true })],
   // T326 (Alhammarret, High Arbiter): "Your opponents can't cast spells with the chosen name (as long as this creature is on the battlefield).": the opponents only
   [/(?:^|\n|\. )your opponents can'?t cast spells with the chosen name(?: \(as long as this creature is on the battlefield\))?\./i, () => ({ kind: 'no_cast_named' })],
+  // tw a27 (Iona, Shield of Emeria): "As Iona enters, choose a color. Your opponents can't cast spells of the chosen color." (the opponents
+  // only; o.chosenColor, Table#cantCastWhy)
+  [/(?:^|\n|\. )your opponents can'?t cast spells of the chosen colou?r\./i, () => ({ kind: 'no_cast_chosen_colour' })],
   // T215: "Noncreature spells with mana value equal to the chosen number can't be cast." (Sanctum Prelate; o.chosenNumber, Table#cantCastWhy)
   [/(?:^|\n|\. )(noncreature |creature )?spells with mana value equal to the chosen number can'?t be cast\./i, m => ({ kind: 'no_cast_chosen_mv', all: true, types: m[1] ? [m[1].trim().toLowerCase()] : [] })],
   // P48b: the card type chosen as it entered (obj.chosenCardType): Archon of Valor's Reach

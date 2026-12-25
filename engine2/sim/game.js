@@ -8487,7 +8487,7 @@ class Game {
         if (plain.length && !this.targetsAvailable(plain, obj)) return null;
         // b70 (Too Evil to Stay Dead, "Choose target creature card in your graveyard …", cast on turn three with an empty graveyard):
         // a required target card in a graveyard, the spell's first step: none there, no cast (601.2c)
-        { const gyT = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).filter(e => e && e.op === 'reanimate' && !e.condition && e.target && e.target.n_targets && !e.target.up_to && e.target.object && e.target.object.zone === 'graveyard' && effects.isTargeted(e));
+        { const gyT = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).filter(e => e && (e.op === 'reanimate' || e.op === 'exile' || e.op === 'return_from_gy') && !e.condition && e.target && e.target.n_targets && !e.target.up_to && e.target.object && e.target.object.zone === 'graveyard' && (effects.isTargeted(e) || (e.op !== 'reanimate' && /^exile target card\b/i.test(String(e.text || '')))));   // (tw a26 Mizzix's Mastery: "Exile target card that's an instant or sorcery from your graveyard" with none there)
           const allRe = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).flatMap(e => [e].concat((e && e.sub) || [])).filter(e => e && e.op === 'reanimate');
           // (Too Evil's teamwork: another reading of the target, "instead choose target creature card": the first one's mana value limit is not binding)
           const t0 = gyT[0] && (allRe.length === 1 ? gyT[0] : Object.assign({}, gyT[0], { target: Object.assign({}, gyT[0].target, { object: Object.assign({}, gyT[0].target.object, { mv_cmp: null }) }) }));
@@ -12454,6 +12454,9 @@ class Game {
     n.stolen = { from: h, card: o }; n.isToken = o.isToken; n.counters = o.counters ? Object.assign({}, o.counters) : null;
     n.damage = o.damage; n.tapped = opts.untap ? false : o.tapped; n.sick = !opts.haste; n.enteredTurn = this.turn; n.enteredTid = o.enteredTid != null ? o.enteredTid : 'before'; n.ctrlTid = this.table ? this.table.turnId() : this.turnKey;   // (A25: a change of control is not an entry)
     if (o.goad) n.goad = o.goad;   // 701.15: a goad is on the permanent; a change of control keeps it
+    // tw a28 (Saskia the Unyielding handed over by Assault Suit: "the chosen player" was no one): what was chosen as it entered stays
+    // with the permanent (a change of control is no entering)
+    for (const k of ['chosenColor', 'chosenColors', 'chosenType', 'chosenName', 'chosenNames', 'chosenNumber', 'chosenCardType', 'chosenLandType', 'chosenLandTypes', 'chosenParity', 'chosenKws', 'chosenPerm', 'chosenPlayer', 'chosenPlayers', 'chosenOpp']) if (o[k] != null) n[k] = o[k];
     n.enteredBy = o.enteredBy != null ? o.enteredBy : h.seat;   // T310: it entered under its earlier controller (a change of control is no entering)
     // A83: effects with a duration already on it ("gets +3/+3 until end of turn", "gains indestructible until your next turn")
     // stay on it: the same permanent (they go back with it, too)

@@ -171,6 +171,9 @@ function enterChoices(def) {
     // having seen that hand (Game#_entered lookOpp; pilot.chooseCardName ctx.seenHand)
     if (r && r.kind === 'card_name' && /, look at an opponent'?s hand, then choose\b/.test(l)) r.lookOpp = true;
     if (r && r.kind === 'card_type' && /, look at an opponent'?s hand, then choose\b/.test(l)) r.lookOpp = true;   // c5c34c (Arachne, Psionic Weaver: Game#_entered; pilot.chooseCardType seenHand)
+    // tw a27 (Iona, Shield of Emeria): "choose a color" for "Your opponents can't cast spells of the chosen color": a choice that harms
+    // what has the colour (pilot.chooseColor harm: the opponents' most common colour)
+    if (r && r.kind === 'color' && !r.only && /\byour opponents can'?t cast spells of the chosen colou?r\b/.test(lc(def.text))) r = Object.assign({}, r, { harm: true });
     out.push(r || { unread: l });
   }
   def.rdChoose = out.length ? out : null;
