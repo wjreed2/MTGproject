@@ -793,5 +793,11 @@ for (const [label, me, setup, want] of [
   check(`${label}: ${want ? 'cast' : 'kept'}`, did(log, /cast Fling/) === want, log.filter(l => /cast|sacrifice|damage/.test(l)));
 });
 
+console.log('A ritual is cast for what the lands alone cannot pay for (a25 game 21: Dark Ritual on one Swamp for Putrid Imp)');
+for (const [label, hand, want] of [['Putrid Imp', ['Putrid Imp'], false], ['Phyrexian Arena', ['Phyrexian Arena'], true], ['two Putrid Imps', ['Putrid Imp', 'Putrid Imp'], true]]) row('Dark Ritual: ' + label, () => {
+  const { log } = turn(['Dark Ritual', 'Putrid Imp x2', 'Phyrexian Arena', 'Swamp x20'], null, (H, g) => { H.put('me:Swamp'); H.put('me:Dark Ritual', 'hand'); for (const c of hand) H.put('me:' + c, 'hand'); g.you.landPlays = 0; });
+  check(`${label}: ${want ? 'ritual' : 'no ritual'}`, did(log, /cast Dark Ritual/) === want, log.filter(l => /cast|play/.test(l)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
