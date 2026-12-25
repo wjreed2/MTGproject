@@ -7123,6 +7123,9 @@ class Game {
         continue;
       }
       // T326 (Oasis Ritualist): "{T}, Exert this creature: Add two mana of any one color.": exerted as the mana is used (as Game#activate's exert)
+      // tw a33 (Abyssal Lotus: "Descend 8 — {T}, Exile this artifact: Add three mana of any one color. Activate only if there are eight or
+      // more permanent cards in your graveyard."): the artifact itself is the cost, once, while its activation condition holds (602.5b)
+      if (p.k === 'exile_self') { if (!this.activationCondition(obj, rec.a)) return false; pays.push(() => { if (obj.zone === 'battlefield') { this.note(`    exile ${obj.def.name} for mana`); this.move(obj, 'exile'); } }); continue; }
       if (p.k === 'exert') { pays.push(() => { obj.frozen = true; obj.exerted = true; obj.exertedKey = this.turnKey; this.note(`    ${obj.def.name} is exerted for mana`); }); continue; }
       // e3 (Cadaverous Bloom: "Exile a card from your hand: Add {B}{B} or {G}{G}."): a card of the hand other than the spell being
       // paid for, chosen as the mana is used (the AI only one it would discard anyway: pilot.wantsDiscard / chooseDiscard)

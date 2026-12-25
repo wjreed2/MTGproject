@@ -1044,5 +1044,16 @@ row('Tamiyo, Upriser Crowned', () => {
   check('no gap', !H.skips().length, H.skips());
 });
 
+console.log('"Descend 8 — {T}, Exile this artifact: Add three mana of any one color. Activate only if there are eight or more permanent cards in your graveyard." (a33: Abyssal Lotus, "mana ability with an extra cost (unused)")');
+row('Abyssal Lotus', () => {
+  for (const gy of [3, 8]) {
+    const H = table(['Abyssal Lotus', 'Craw Wurm', 'Forest x30']); const g = H.G('me');
+    H.put('me:Abyssal Lotus').tapped = false; puts(H, 'me', 'Forest', 3); for (let i = 0; i < gy; i++) H.put('me:Forest', 'graveyard');
+    const w = H.put('me:Craw Wurm', 'hand'); H.t.active = g; g.phase = 'main1';
+    check(`${gy} permanent cards in the graveyard: ${gy >= 8 ? 'three more mana' : 'not usable'}`, g.available() === (gy >= 8 ? 6 : 3) && !!g.castable(w, 'hand') === gy >= 8, [g.available()]);
+    check('no gap', !H.skips().length, H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
