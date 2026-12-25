@@ -5461,6 +5461,19 @@ function makePilot(options) {
       return all;
     },
     /** Point an attacker at an opponent: finish someone off with the least waste, else pile onto the weakest. */
+    /** tw r13 game 25 (a goaded Laboratory Maniac, 2/2, sent at the player with an untapped Sharuum the Hegemon, 5/5, past one with
+     *  nothing untapped): a creature that must attack someone other than its goader goes where nothing blocks it, else where no
+     *  blocker kills it for free, the lowest life first. */
+    chooseForcedDefender(g, o, cands, dflt) {
+      const T = g.table; if (!T) return dflt;
+      const A = g.chars(o), ap = Math.max(0, g.combatPower(o)), hard = A.keywords.has('deathtouch') || A.keywords.has('indestructible');
+      const rank = p => {
+        const bl = p.game.bf.filter(b => p.game.isCreature(b) && p.game.blockReady(b) && T.canBlock(p.game, b, g, o));
+        if (!bl.length) return 0;
+        return !hard && bl.some(b => Math.max(0, p.game.combatPower(b)) >= A.toughness - (o.damage || 0) && ap < p.game.chars(b).toughness - (b.damage || 0)) ? 2 : 1;
+      };
+      return cands.slice().sort((a, b) => rank(a) - rank(b) || a.life - b.life)[0] || dflt;
+    },
     chooseDefender(g, attacker, dmg) {
       if (g.table && g.attackPlan && g.attackPlan.has(attacker) && !g.attackPlan.get(attacker).dead) return g.attackPlan.get(attacker);
       const alive = g.livingOpps();

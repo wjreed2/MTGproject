@@ -1345,5 +1345,15 @@ row('Dragonlord Silumgar takes a card cast from another library', () => {
   check('the Myr is under me', g.bf.some(o => o.def.name === 'Palladium Myr') && !H.G('op').bf.some(o => o.def.name === 'Palladium Myr'), [H.log(/control|Silumgar|target/i, 6), H.skips()]);
 });
 
+console.log('A goaded creature attacks where nothing blocks it, not into a blocker that kills it for free (r13 game 25: Laboratory Maniac into Sharuum the Hegemon past an open player)');
+row('Goaded Laboratory Maniac', () => {
+  const H = table(['Laboratory Maniac', 'Island x20'], ['Sharuum the Hegemon', 'Island x20'], ['Island x20']); const g = H.G('me');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+  H.t.active = g; const m = H.put('me:Laboratory Maniac'); m.sick = false; H.put('op:Sharuum the Hegemon').sick = false; H.G('op').you.life = 30;
+  const goader = { name: 'gone' }; m.goad = { by: goader }; g.attackPlan = new Map([[m, { game: goader, life: 40 }]]);
+  g.forceGoaded([m]); const p = g.attackPlan.get(m);
+  check('it attacks the open player', !!p && p.game === H.G('op2'), [p && (p.game.name || p.game)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
