@@ -2196,5 +2196,33 @@ row('Marvin, Murderous Mimic', () => {
   check('at most two blinks of the same creature for nothing', n <= 2, log.filter(x => /activate|pays|exile/.test(x)));
 });
 
+console.log("Flanking attackers of b92 (Telim'Tor, Burning Shield Askari, Searing Spear Askari)");
+row("Telim'Tor", () => {
+  // Telim'Tor attacks with Burning Shield Askari: both get +1/+1 (3/3); the Hill Giant blocking Telim'Tor is a 2/2 after flanking and dies
+  const H = mk({ me: ["Telim'Tor", 'Burning Shield Askari', 'Mountain x8'], op: ['Plains x8', 'Hill Giant'], op2: ['Plains x8'] }, { ai: true, cards });
+  const t = H.put("me:Telim'Tor"); t.sick = false; const b = H.put('me:Burning Shield Askari'); b.sick = false; const hg = H.put('op:Hill Giant'); H.settle();
+  H.turn('me', { attack: [["me:Telim'Tor", 'op'], ['me:Burning Shield Askari', 'op']] }, { op: { blocks: { 'op:Hill Giant': "me:Telim'Tor" } } });
+  check("Telim'Tor: the Giant (2/2 after flanking) dies, Telim'Tor (3/3) lives; the Askari's 3 damage reaches op", hg.zone !== 'battlefield' && t.zone === 'battlefield' && H.G('op').you.life === 40 - 3 && !H.skips().some(x => /Telim|Askari/.test(x)), [hg.zone, t.zone, H.G('op').you.life, H.skips()]);
+});
+row('Burning Shield Askari', () => {
+  // {R}{R}: first strike; blocked by Craw Wurm (6/4, a 5/3 after flanking), the Askari deals its 2 first and still dies; by Grizzly Bears (1/1 after flanking) it lives
+  const H = mk({ me: ['Burning Shield Askari', 'Mountain x8'], op: ['Plains x8', 'Grizzly Bears'], op2: ['Plains x8'] }, { ai: true, cards });
+  for (let i = 0; i < 2; i++) H.put('me:Mountain');
+  const a = H.put('me:Burning Shield Askari'); a.sick = false; const gb = H.put('op:Grizzly Bears'); H.settle();
+  H.activate('me:Burning Shield Askari', 0); H.settle();
+  check('{R}{R}: it has first strike', H.G('me').hasKw(a, 'first strike'), [...H.G('me').chars(a).keywords]);
+  H.turn('me', { attack: [['me:Burning Shield Askari', 'op']] }, { op: { blocks: { 'op:Grizzly Bears': 'me:Burning Shield Askari' } } });
+  check('blocked by Grizzly Bears: they die (a 1/1 after flanking), the Askari lives', gb.zone !== 'battlefield' && a.zone === 'battlefield', [gb.zone, a.zone]);
+});
+row('Searing Spear Askari', () => {
+  const H = mk({ me: ['Searing Spear Askari', 'Mountain x8'], op: ['Plains x8', 'Grizzly Bears'], op2: ['Plains x8'] }, { ai: true, cards });
+  for (let i = 0; i < 2; i++) H.put('me:Mountain');
+  const a = H.put('me:Searing Spear Askari'); a.sick = false; const gb = H.put('op:Grizzly Bears'); H.settle();
+  H.activate('me:Searing Spear Askari', 0); H.settle();
+  check('{1}{R}: it has menace', H.G('me').hasKw(a, 'menace'), [...H.G('me').chars(a).keywords]);
+  H.turn('me', { attack: [['me:Searing Spear Askari', 'op']] }, { op: { blocks: { 'op:Grizzly Bears': 'me:Searing Spear Askari' } } });
+  check('one blocker is not enough (menace): Grizzly Bears do not block, 2 damage to op', gb.zone === 'battlefield' && H.G('op').you.life === 38, [gb.zone, H.G('op').you.life]);
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
