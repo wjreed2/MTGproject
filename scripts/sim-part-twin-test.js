@@ -799,5 +799,17 @@ for (const [label, hand, want] of [['Putrid Imp', ['Putrid Imp'], false], ['Phyr
   check(`${label}: ${want ? 'ritual' : 'no ritual'}`, did(log, /cast Dark Ritual/) === want, log.filter(l => /cast|play/.test(l)));
 });
 
+console.log('"Choose any number of target lands you control and put an awakening counter on each of them. Each of those lands is an 8/8 green Elemental creature for as long as it has an awakening counter on it." (a26: Liege of the Tangle)');
+row('Liege of the Tangle', () => {
+  const H = table(['Liege of the Tangle', 'Forest x20']); const g = H.G('me');
+  puts(H, 'me', 'Forest', 3); H.put('me:Liege of the Tangle'); g.bf.forEach(o => { o.sick = false; });
+  H.turn('me', { attack: [['me:Liege of the Tangle', 'op']] });
+  const woke = g.bf.filter(o => o.def.name === 'Forest' && ((o.counters || {}).awakening || 0) > 0);
+  check('a Forest with an awakening counter is an 8/8 green Elemental land creature', woke.length > 0 && woke.every(o => g.isCreature(o) && g.chars(o).power === 8 && g.chars(o).toughness === 8 && g.isLandObj(o)), woke.map(o => [o.counters, g.isCreature(o), g.isCreature(o) && g.chars(o).power]));
+  check('a Forest without one is not a creature', g.bf.filter(o => o.def.name === 'Forest' && !((o.counters || {}).awakening > 0)).every(o => !g.isCreature(o)));
+  if (woke[0]) { woke[0].counters = Object.assign({}, woke[0].counters, { awakening: 0 }); g.dirty && g.dirty(); check('the counter gone, it is a land again', !g.isCreature(woke[0])); }
+  check('no gap', !H.skips().some(s => /Liege of the Tangle/.test(s)), H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

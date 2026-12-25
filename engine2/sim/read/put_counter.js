@@ -758,6 +758,9 @@ function read(e, a, def, where, ptext, prev) {
   // T326 (Aragorn, Company Leader): "put your choice of a counter from among first strike, vigilance, deathtouch, and lifelink on ~": one
   // counter of a kind its controller picks as it resolves (effects.js; pilot.chooseCounterKind), as "enters with your choice of" does
   if (rd.form === 'put' && kind && / \(chosen\)$/.test(kind) && /\byour choice of an? counter from among\b/.test(t || aw)) rd.choiceKinds = kind.replace(/ \(chosen\)$/, '').split(/,? or |, /).map(s => s.trim()).filter(Boolean);
+  // tw a26 (Liege of the Tangle): "you may choose any number of target lands you control and put an awakening counter on each of them":
+  // "any number" is how many targets (effects.js: up to every one), one counter on each (effects.js put_counter rd.perObj / rd.nPer)
+  if (rd.form === 'put' && e.n && /^any number$/i.test(String(e.n.formula || '').trim()) && e.target && e.target.up_to && /\bany number of target [^.]*? and put an? [a-z+\/0-9-]+ counter on each of them\b/.test(lc(e.text || ''))) { rd.perObj = true; rd.nPer = { kind: 'fixed', value: 1 }; }
   if (!kind && !rd.unread) rd.unread = 'counter kind: ' + (t || aw).slice(0, 100);
   return rd;
 }
