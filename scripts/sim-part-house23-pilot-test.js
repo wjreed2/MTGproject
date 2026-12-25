@@ -2164,5 +2164,13 @@ row('Boon of Emrakul', () => {
   check('on an opponent\'s creature, never one of ours', did(log, /Boon of Emrakul enchants op's Hill Giant/) && !log.some(x => /^\[1\] .* dies/.test(x)), log);
 });
 
+console.log('"Whenever you tap a land creature for mana, add an additional {G}" (b85)');
+row('Autumn Willow, Harmony', () => {
+  const H = mk({ me: ['Autumn Willow, Harmony', 'Dryad Arbor', 'Forest x10'], op: ['Plains x8'], op2: ['Plains x8'] }, { cards }); const g = H.G('me');
+  H.put('me:Autumn Willow, Harmony'); H.put('me:Dryad Arbor'); H.put('me:Forest'); for (const o of g.bf) o.sick = false;
+  const u = name => ((g.sources().find(x => nm(x.obj) === name) || {}).units || []).join('');
+  check('a land creature makes GG, a plain land G; no gap', u('Dryad Arbor') === 'GG' && u('Forest') === 'G' && !H.skips().some(x => /Autumn Willow/.test(x)), [u('Dryad Arbor'), u('Forest'), H.skips()]);
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -7329,6 +7329,7 @@ class Game {
         // T14 (read/add_mana.js bonusHead): a nonland permanent (Kinnan), a creature, an artifact token (Roxanne), a snow land
         if (sp.what === 'nonland' && land) continue;
         if (sp.what === 'creature' && !this.isCreature(obj)) continue;
+        if (sp.creature && !this.isCreature(obj)) continue;   // b85 (Autumn Willow, Harmony): "a land creature"
         if (sp.what === 'artifact_token' && !(obj.isToken && obj.def.types && obj.def.types.has('artifact'))) continue;
         if (sp.snow && !(obj.def.supertypes && obj.def.supertypes.has('snow'))) continue;
         if (sp.sub && !obj.def.subLc.includes(sp.sub)) continue;
