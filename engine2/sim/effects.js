@@ -8595,6 +8595,8 @@ const OPS = {
       // (T326, The Wedding of River Song: "Then target opponent does the same": the card the step just before exiled when it exiled
       // one, not every card this ability exiled; "its mana value" is each card's own)
       const lastEx = (ctx.last || []).filter(o => o && o.zone === 'exile');
+      // (b94: that opponent exiled nothing from their hand: no counters for this half, never more on the card your half exiled)
+      if (!lastEx.length && !ctx.announcing && rd.kind === 'time' && ctx.prevEff && ctx.prevEff.op === 'exile' && ctx.prevEff.target && ctx.prevEff.target.object && ctx.prevEff.target.object.zone === 'hand') return false;
       const cs = [...new Set(lastEx.length ? lastEx : exIt && !rd.exEach ? [] : ctx.exiled || [])]   /* (c5 rd.exEach: every card the exile before it exiled, Flamewar) */.filter(o => o && o.zone === 'exile' && (!rd.hasSuspend || g.hasSuspend(o)));   // (T326 hasSuspend: Ecstatic Beauty)
       if (rd.hasSuspend && !cs.length) return false;
       if (cs.length) {
@@ -11081,7 +11083,8 @@ const OPS = {
         const subs2 = subs === e.sub && (e.sub || []).length && e.sub.every(x => x && x.op === 'restriction' && x.rdBy === 'grant_ability') ? e.sub.map(x => JSON.parse(JSON.stringify(x, (k, v) => (k === 'rd' ? undefined : v)))) : subs;
         const rec = { a: { kind: 'triggered', trigger: rd.step || rd.cast || rd.land ? { event: rd.event, controller_scope: 'you' } : { event: rd.event, subject: { or_self: true } }, effects: subs2, text: text }, idx: 'gained:' + (ctx.src ? ctx.src.id : 0) + ':' + rd.event, granted: true };
         // T326 (Massimo, the Magician): "… copy the exiled card" in the granted words: the card this ability exiled, carried with it
-        if (/\bcopy the exiled card\b/i.test(text) && (ctx.exiled || []).length) rec.carry = { exiled: ctx.exiled.slice() };
+        if ((/\bcopy the exiled card\b/i.test(text) || (e.sub || []).some(x => x && x.op === 'reanimate' && x.zone_from === 'exile' && x.target && !x.target.n_targets)) && (ctx.exiled || []).length) rec.carry = { exiled: ctx.exiled.slice() };
+        // (mix35 Timothar, Baron of Bats: "return the exiled card to the battlefield" in the granted words: the same card, carried)
         if (subs !== e.sub) for (const x of subs) if (x && x.op === 'exile') try { require('./read/exile').read(x, rec.a, hosts[0] && hosts[0].def); } catch (_) { /* read at run */ }
         // e3 (Musician): "If it doesn't have "…", it gains that ability": a host that already has these words gains nothing more
         const onlyNew = /^if it doesn'?t have this ability$/i.test(String((e.condition && e.condition.text) || '').trim());
@@ -17932,6 +17935,7 @@ function exileBy(g, e, ctx, rd) {
           const h = ev.home || g;
           if (ev.isToken) return false;
           exileCard(h, ev, rd); ctx.last = [ev];
+          if (ev.zone === 'exile') (ctx.exiled = ctx.exiled || []).push(ev);   // (mix35 Timothar, Baron of Bats: "the exiled card" of a later grant)
           g.note(`    exile ${ev.def.name} from the graveyard`);
           return ev.zone === 'exile';
         }
@@ -18425,6 +18429,7 @@ function exileBy(g, e, ctx, rd) {
 // Permanents (removal() picks them): a commander goes to exile and its owner may then put it into the command zone (903.9a, a
 // state-based action) — not when it is blinked: it is back on the battlefield before any check. A permanent its controller
 // does not own: the card itself is what was exiled, in its owner's exile.
+const AIR_NL = new WeakMap();   // b95 (Appa, Loyal Sky Bison): the nonland stand-in of an airbend's object, one per effect
 const AIR_CR = new WeakMap();   // e2 (Aang, Swift Savior): the creature-only stand-in of "airbend … target creature or spell", one per effect
 function exilePermanents(g, e, ctx, rd, f) {
   const air = rd.form === 'airbend', blink = !!rd.blink;
@@ -18453,6 +18458,8 @@ function exilePermanents(g, e, ctx, rd, f) {
     if (ctx.picked && ctx.picked.has(e) && !ctx.picked.has(e2)) ctx.picked.set(e2, ctx.picked.get(e));
     e = e2;
   }
+  if (air && rd.nonland) { let e2 = AIR_NL.get(e); if (!e2) { e2 = Object.assign({}, e, { target: Object.assign({}, e.target, { object: Object.assign({}, e.target.object, { types: (e.target.object.types || []).concat(['nonland']) }) }) }); AIR_NL.set(e, e2); }
+    if (ctx.picked && ctx.picked.has(e) && !ctx.picked.has(e2)) ctx.picked.set(e2, ctx.picked.get(e)); e = e2; }   // (b95 Appa: read/exile.js rd.nonland)
   const blown = o => { if (air && o.zone === 'exile' && !o.def.isLand) { o.airbent = true; o.playableUntil = Infinity; } };
   // "Choose up to one target creature, then airbend all other creatures": your own best creature stays.
   const spare = air && rd.spare && !ctx.announcing

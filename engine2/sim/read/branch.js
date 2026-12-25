@@ -550,6 +550,8 @@ const READ = [
   // condition of its own, both read (an unread second half leaves the whole unread)
   // t326 (Happily Ever After): "if A, B, and C" where each part reads on its own: all three
   [/^if ([^,]+), ([^,]+),? and ([^,]+)$/, m => { const ps = [m[1], m[2], m[3]].map(x => readText('if ' + x.replace(/^if /, ''))); return ps.every(p => p && p.k && p.k !== 'text') ? { k: 'and', parts: ps } : null; }],
+  // b94 (Inventive Wingsmith): "if you haven't cast a spell from your hand this turn and this creature doesn't have a flying counter on it": both
+  [/^if (.+?) and this creature (?:doesn'?t|does not) have an? ([a-z+\/0-9-]+) counter on it$/, m => { const a = readText('if ' + m[1]); return a.k !== 'text' ? { k: 'and', parts: [a, { k: 'counters', who: 'self', kind: m[2], cmp: '=', n: 0 }] } : null; }],
   // trip3 (Creakwood Safewright): "if there is an Elf card in your graveyard and this creature has a -1/-1 counter on it": both
   [/^if (there (?:is|are) .+ in your graveyard) and this creature has an? ([a-z+\/0-9-]+) counter on it$/, m => { const a = readText('if ' + m[1]); return a.k !== 'text' ? { k: 'and', parts: [a, { k: 'counters', who: 'self', kind: m[2], cmp: '>=', n: 1 }] } : null; }],
   [/^if (the gift was promised|the gift wasn'?t promised) and (.+)$/, m => { const a = readText('if ' + m[1]), b = readText('if ' + m[2]); return a.k === 'paid' && b.k !== 'text' ? { k: 'and', parts: [a, b] } : null; }],

@@ -7397,6 +7397,7 @@ class Game {
       if (this.cantSacYours(obj)) continue;   // T326 (Quark): a Treasure token (its one ability sacrifices it) that can't be sacrificed makes no mana
       if (this.table && this.table.cantActivateWhy(this, obj)) continue;   // its mana abilities can't be activated either (605.1a; T119: a Treasure under Collector Ouphe too)
       if (d.tokenMana) {
+        if (d.tokenMana.tap && obj.tapped) continue;   // b95 (Smaug, Wicked Worm's tapped Treasures): "{T}, Sacrifice": a tapped Treasure makes no mana
         // Goldspan Dragon: Treasures have "…: Add two mana of any one color": both of one colour, chosen as it is made
         // (`linked`, as a land with a choice of colours: planPay tries each colour)
         const dbl = rules.treasureDouble && /treasure/i.test(d.name), id = RM.ANY;     // "one mana of any color": any of the five
@@ -14637,7 +14638,6 @@ const K2_WRONG = {
   'Ludevic, Necrogenius': 'its graveyard-exile cost is paid for real now, but no scenario has checked the rest of this card, so it stays flagged until one does',
   // ('Drudge Spell': its Skeleton and the token's regeneration are played by scripts/sim-part-t326-test.js batch 104: t326)
   'Cryptwailing': 'its graveyard-exile cost is paid for real now, but no scenario has checked the rest of this card, so it stays flagged until one does',
-  'Gallia, Tragic Host': 'its graveyard-exile cost is paid for real now, but no scenario has checked the rest of this card, so it stays flagged until one does',
   // Sonnet B (exile-from-graveyard / discard-hand / sacrifice costs): sentences other than the cost that the kernel does not play right
   'Rubble Rouser': '"{T}, Exile a card from your graveyard: Add {R}. When you do, this creature deals 1 damage to each opponent": a mana ability with a reflexive trigger is not modelled (here it uses the stack and cannot pay a cost as it is paid)',
   'Blinding Beam': 'mode 2: "creatures don\'t untap during target player\'s next untap step" freezes that player\'s non-creature permanents too',
