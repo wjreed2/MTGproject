@@ -2189,5 +2189,12 @@ row('Tip the Scales', () => {
   check('Tip the Scales with no creature of ours', !did(log, /cast Tip the Scales/), log);
 });
 
+console.log('A blink that leaves the board as it was is not repeated, a granted ability too (house25)');
+row('Marvin, Murderous Mimic', () => {
+  const { log } = turn(['Gingerbrute', 'Marvin, Murderous Mimic', 'Emiel the Blessed', 'Delighted Halfling', 'Plains x10', 'Forest x10'], ['Plains x8'], (H, g) => { lands(H, 6, 'Plains'); lands(H, 6, 'Forest'); for (const n of ['Marvin, Murderous Mimic', 'Emiel the Blessed', 'Delighted Halfling']) H.put('me:' + n); for (const o of g.bf) o.sick = false; });
+  const n = log.filter(x => /activate (?:Marvin|Emiel)/.test(x)).length;
+  check('at most two blinks of the same creature for nothing', n <= 2, log.filter(x => /activate|pays|exile/.test(x)));
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
