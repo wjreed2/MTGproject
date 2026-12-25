@@ -469,5 +469,110 @@ row('Summary Dismissal: "Exile all other spells and counter all abilities" is no
   check('held, not cast with an empty stack', !did(log, /cast Summary Dismissal/) && H.z('me', 'hand').includes('Summary Dismissal'), log.slice(0, 8));
 });
 
+row('Proctor of Potential: "Activate only if you\'ve scried or surveilled this turn" (a12)', () => {
+  const got = [];
+  for (const scry of [false, true]) {
+    const H = table(['Proctor of Potential', 'Opt', 'Island x30'], ['Plains x30'], ['Plains x30']); const g = H.G('me');
+    H.t.active = g; g.phase = 'main1'; const p = H.put('me:Proctor of Potential', 'graveyard'); H.settle();
+    if (scry) { H.put('me:Opt', 'hand'); H.cast('me:Opt', { pool: ['U'] }); H.settle(); }
+    const ga = p.def.gyAbilities[0]; got.push(g.activationCondition(p, ga.a || ga), H.skips().length);
+  }
+  check('no scry: not allowed; after Opt\'s scry: allowed; no gap', got.join() === 'false,0,true,0', got);
+});
+
+row('Predator\'s Rapport: "Choose target creature you control. You gain life equal to that creature\'s power plus its toughness." (a12)', () => {
+  const H = table(["Predator's Rapport", 'Craw Wurm', 'Forest x30'], ['Colossal Dreadmaw', 'Plains x30'], ['Plains x30']); const g = H.G('me');
+  H.t.active = g; g.phase = 'main1'; H.put('me:Craw Wurm'); H.put('op:Colossal Dreadmaw'); H.settle(); H.put("me:Predator's Rapport", 'hand');
+  H.cast("me:Predator's Rapport", { pool: ['G', 'C', 'C'] }); H.settle();
+  check('its own Craw Wurm (6/4): 10 life, not the opponent\'s Dreadmaw; no gap', g.you.life === 50 && !H.skips().length, [g.you.life, H.skips()]);
+});
+
+row('Hullbreacher: "If an opponent would draw a card except the first one they draw in each of their draw steps, instead you create a Treasure token" (a13)', () => {
+  const H = table(['Hullbreacher', 'Island x30'], ['Divination', 'Island x30'], ['Plains x30']); const g = H.G('me'), o = H.G('op');
+  H.put('me:Hullbreacher'); H.settle(); H.t.active = o; o.phase = 'main1'; H.put('op:Divination', 'hand'); const h0 = o.you.hand.length;
+  H.cast('op:Divination', { pool: ['U', 'C', 'C'] }); H.settle();
+  check('Divination: no card drawn, two Treasures for Hullbreacher\'s controller; no gap', o.you.hand.length === h0 - 1 && g.bf.filter(x => x.def.name === 'Treasure').length === 2 && !H.skips().length, [o.you.hand.length - h0, H.skips()]);
+});
+
+row('Nether Void: "Whenever a player casts a spell, counter it unless that player pays {3}" on its controller\'s own spell (a12)', () => {
+  const got = [];
+  for (const lands of [1, 4]) {
+    const H = table(['Nether Void', 'Savannah Lions', 'Plains x30'], ['Plains x30'], ['Plains x30']); const g = H.G('me');
+    H.t.active = g; g.phase = 'main1'; H.put('me:Nether Void'); for (let i = 0; i < lands; i++) H.put('me:Plains'); H.settle(); const l = H.put('me:Savannah Lions', 'hand');
+    H.cast('me:Savannah Lions', { pool: ['W'] }); H.settle(); got.push(l.zone, H.skips().length);
+  }
+  check('one spare land: countered; four: pays {3}, the Lions resolves; no gap', got.join() === 'graveyard,0,battlefield,0', got);
+});
+
+row('Circular Logic discarded by madness with no opponent\'s spell on the stack: not cast (a11: it countered its own Archmage\'s Charm)', () => {
+  const H = table(['Circular Logic', 'Faithless Looting', 'Island x30'], ['Plains x30'], ['Plains x30']); const g = H.G('me');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  H.t.active = g; g.phase = 'main1'; for (let i = 0; i < 3; i++) H.put('me:Island'); H.settle(); g.you.hand.slice().forEach(x => g.move(x, 'library'));
+  const c = H.put('me:Circular Logic', 'hand'); H.put('me:Faithless Looting', 'hand'); H.cast('me:Faithless Looting', { pool: ['R'] }); H.settle();
+  check('to the graveyard, not cast; no gap', c.zone === 'graveyard' && !did(H.log(/./, 20), /cast Circular Logic/) && !H.skips().length, [c.zone, H.skips()]);
+});
+
+row('Dúnedain Rangers: "Whenever a land you control enters, if you don\'t control a Ring-bearer, the Ring tempts you" (a14)', () => {
+  const H = table(['Dúnedain Rangers', 'Forest x30'], ['Plains x30'], ['Plains x30']); const g = H.G('me');
+  H.t.active = g; g.phase = 'main1'; H.put('me:Dúnedain Rangers'); H.settle();
+  H.put('me:Forest'); H.settle(); const t1 = H.log(/the Ring tempts you/, 9).length;
+  H.put('me:Forest'); H.settle(); const t2 = H.log(/the Ring tempts you/, 9).length;
+  check('first land: tempted (a Ring-bearer now); second: not again; no gap', t1 === 1 && t2 === 1 && !!g.ringBearer && !H.skips().length, [t1, t2, H.skips()]);
+});
+
+row('Yotia Declares War II: "Tap any number of untapped artifacts you control. When you do, this Saga deals that much damage …" (a10, a14)', () => {
+  const H = table(['Yotia Declares War', 'Ornithopter', 'Mind Stone', 'Mountain x30'], ['Hill Giant', 'Plains x30'], ['Plains x30']); const g = H.G('me');
+  H.t.active = g; g.phase = 'main1'; H.put('me:Ornithopter'); H.put('me:Mind Stone'); const h = H.put('op:Hill Giant'); H.settle();
+  const y = H.put('me:Yotia Declares War'); const rec = y.def.triggers[1];
+  ER.run(g, rec.a.effects, { src: y, trigger: true, rec, abilityText: rec.a.text }); H.settle();
+  check('three artifacts tapped: 3 damage, the Hill Giant dies; no gap', did(H.log(/./, 20), /3 damage to op's Hill Giant/) && h.zone === 'graveyard' && !H.skips().length, [h.zone, H.skips()]);
+});
+
+row('Cleansing Meditation: "Destroy all enchantments" with none on the battlefield is not cast (a13: the creature boards were its sweep toll)', () => {
+  const { H, log } = turn(['Cleansing Meditation', 'Plains x30'], ['Hill Giant', 'Craw Wurm', 'Colossal Dreadmaw', 'Serra Angel', 'Plains x30'], (H) => {
+    for (let i = 0; i < 4; i++) H.put('me:Plains');
+    for (const c of ['Hill Giant', 'Craw Wurm', 'Colossal Dreadmaw', 'Serra Angel']) H.put('op:' + c);
+    H.put('me:Cleansing Meditation', 'hand');
+  });
+  check('held: no enchantment to destroy', !did(log, /cast Cleansing Meditation/) && H.z('me', 'hand').includes('Cleansing Meditation'), log.slice(0, 8));
+});
+
+console.log('A mandatory loop cut off twice in one turn is a draw (104.4b); the AI stops acting after a cut-off loop (a15 game 165 hung: Titania\'s Song made the Treasures 0/0, Pitiless Plunderer made another, each Kibo activation)');
+row('Pitiless Plunderer + Titania\'s Song loop', () => {
+  const H = table(['Kibo, Uktabi Prince', "Titania's Song", 'Forest x20'], ['Pitiless Plunderer', 'Swamp x20']); const g = H.G('me');
+  puts(H, 'me', 'Forest', 4); H.put("me:Titania's Song"); H.put('me:Kibo, Uktabi Prince'); H.put('op:Pitiless Plunderer');
+  const kibo = () => g.bf.find(o => o.def.name === 'Kibo, Uktabi Prince');
+  H.activate('me:Kibo, Uktabi Prince', 0); H.settle();
+  check('first time: cut off with a gap, the game goes on', !H.t.over && H.skips().some(s => /trigger cap/.test(JSON.stringify(s))), [H.t.over, H.skips()]);
+  const real = makePilot(); const n0 = H.log(/./, 99999).length; kibo().tapped = false; real.mainPhase(g);
+  check('the AI acts no more that turn', !H.log(/./, 99999).slice(n0).some(s => /activate|cast /.test(s)), H.log(/./, 99999).slice(n0, n0 + 5));
+  H.activate('me:Kibo, Uktabi Prince', 0); H.settle();
+  check('again the same turn: a draw', H.t.over && H.t.winner === null && /104\.4b/.test(H.t.reason || ''), [H.t.over, H.t.reason]);
+});
+
+console.log('"another double-faced artifact you control enters" (a15: Tetzin, Gnome Champion\'s filter was a gap); a type-changed copy no longer marks the printed card\'s keywords unread');
+row('Tetzin, Gnome Champion', () => {
+  for (const dfc of [true, false]) {
+    const T = 'Tetzin, Gnome Champion // The Golden-Gear Colossus', A = dfc ? 'Thaumatic Compass // Spires of Orazca' : 'Sol Ring';
+    const H = table([T, A, 'Island x30']); const g = H.G('me');
+    puts(H, 'me', 'Island', 4); H.put('me:' + T); H.settle(); const gy0 = H.z('me', 'graveyard').length + H.z('me', 'hand').length;
+    H.put('me:' + A, 'hand'); H.cast('me:' + A); H.settle();
+    const moved = H.z('me', 'graveyard').length + H.z('me', 'hand').length - gy0;
+    check(`${A}: ${dfc ? 'mills three' : 'no trigger'}`, moved === (dfc ? 3 : 0), [moved, H.log(/./, 12)]);   // (counted before the spell was put in hand: three milled or none)
+    check(`${A}: no gap`, H.skips().length === 0, H.skips());
+    // the back face's "transform up to one other target double-faced artifact you control" (a15 game 17: the filter was the gap)
+    const src = g.bf.find(o => /^Tetzin/.test(o.def.name)), o = g.bf.find(x => x.def.name === A);
+    check(`${A}: ${dfc ? 'is' : 'is not'} a "double-faced artifact"`, F.matches(g, { types: ['artifact'], controller: 'you', text: 'double-faced artifact' }, o, src) === dfc && H.skips().length === 0, H.skips());
+  }
+});
+
+row('a derived def does not write into the printed card\'s keyword readings (a15 game 92: Artisan of Kozilek, "keyword: haste (wording not read: (no printed line))")', () => {
+  const H = table(['Hill Giant', 'Mountain x20']); H.put('me:Hill Giant'); const base = H.G('me').bf.find(o => o.def.name === 'Hill Giant').def;
+  const K = require('../engine2/sim/read/keyword'); K.unreadOf(base);
+  const derived = Object.assign({}, base, { keywords: new Map([...base.keywords, ['haste', true], ['dethrone', true]]) });   // as layers.js derive: the same rdKw object
+  K.kw(derived, 'haste'); K.kw(derived, 'dethrone');
+  check('the printed card has no unread keyword', K.unreadOf(base).length === 0, K.unreadOf(base));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

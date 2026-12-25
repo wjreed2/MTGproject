@@ -83,6 +83,9 @@ function interpretText(text) {
       (g, o, src) => o.zone === 'graveyard' && (o.owner || o.home || g) !== ((src && src.home) || g));
   // t326 (Psychic Theft): "an instant or sorcery card you choose from it" (the revealed hand: the exile's form 'hand' takes the zone; the chooser is rd.chooser)
   eat(/\s+you choose from it$/g, () => true);
+  // tw a15 (Tetzin, Gnome Champion: "Whenever Tetzin or another double-faced artifact you control enters"): a transforming or modal
+  // double-faced card (712.1), as isWord's "double-faced"
+  eat(/\bdouble-faced\b/g, (g, o) => isWord(g, o, 'double-faced'));
   eat(/,? controlled by defending player$/g, (g, o, src, ref) => { const d = defendingGame(g, src, ref); return !!d && d !== 'many' && (o.home || g) === d; });
   // trip3 (Slitherwisp): "another spell that has flash": read as "with flash" (a single keyword the card has)
   rest = rest.replace(/\bthat has (flash|flying|haste|trample|vigilance|lifelink|deathtouch|menace|reach|first strike|double strike|cycling|convoke)$/, 'with $1');
@@ -3788,6 +3791,7 @@ function evalRd(g, rd, ctx, src) {
         case 'void': { const T = g.table, now = T ? T.turnId() : g.turnKey; const did = T ? (T.leftNonland === now || T.warped === now) : (g.leftNonland === now || g.warped === now); return rd.neg ? !did : did; }   // P53c
         case 'gained': { const r = (g.lifeGainTurn || 0) >= rd.n; return rd.neg ? !r : r; }   // (P33d: "if you didn't gain life this turn")
         case 'surveilled': return g.surveilledKey === g.turnKey;   // T326 (Darkblade Agent)
+        case 'scried_or_surveilled': return g.surveilledKey === g.turnKey || g.scriedKey === g.turnKey;   // tw (Proctor of Potential)
         case 'opp_gained': return g.livingOpps().some(p => p.game && (p.game.lifeGainTurn || 0) >= rd.n);   // T326 (Needlebite Trap)
         case 'opp_lost':                                      // from any source (Game#markLoss); with no table, what this seat dealt
           if (!g.table && rd.n === 1 && (g.oppLossTurn || 0) > 0) return true;
@@ -3881,6 +3885,7 @@ function evalRd(g, rd, ctx, src) {
     case 'opp_excess_turn': { const holder = g.table || g, k = g.table ? g.table.turnId() : g.turnKey, ex = holder.excessSeats; return !!ex && ex.key === k && [...ex.seats].some(h => h !== g); }   // c5c34c (Rith)
     case 'cdmg_by_sub': { const k = g.table ? g.table.turnId() : g.turnKey; return (g.table ? g.table.games.flatMap(h => h.bf) : g.bf).some(x => x.cdmgTo && x.cdmgTo.key === k && x.cdmgTo.to.size > 0 && hasSub(x.home || g, x, rd.sub)); }   // c5c34c (Lost Monarch of Ifnir)
     case 'ring_bearer': return !!src && src.zone === 'battlefield' && (src.home || g).ringBearer === src;   // c5c34c (Frodo Baggins)
+    case 'have_bearer': { const rb = g.ringBearer, has = !!(rb && rb.zone === 'battlefield' && (rb.home || g) === g); return rd.neg ? !has : has; }   // tw (Dúnedain Rangers)
     case 'ring_tempted': return (g.ringTempted || 0) >= rd.n && (rd.bearer !== 'self' || (!!src && g.ringBearer === src && src.zone === 'battlefield'));   // T96 (read/branch.js)
     case 'attacked_you': return (g.table ? g.table.games : [g]).some(h => h !== g && h.attackPlan && h.bf.some(o => o.attacking && ((p => !!p && p.game === g)(h.attackPlan.get(o)) || (rd.walkers && h.walkerPlan && (w => !!w && w.zone === 'battlefield' && g.bf.includes(w))(h.walkerPlan.get(o))))));   // (T211 walkers: "you and/or a planeswalker you control")
     case 'any_attacked_last': return g.livingOpps().some(p => g.attackedMeLast(p));   // trip3 (Avenge)

@@ -17764,6 +17764,7 @@ function tapUntap(g, e, ctx, rd, picks, verb) {
     }
   }
   if (verb === 'tap' || rd.toggle) ctx.tappedWay = tapped.slice();   // P35e: 'for each creature tapped this way'
+  if (verb === 'tap' && rd.amountWay) ctx.amount = tapped.length;   // tw (Yotia Declares War: "When you do, … that much damage")
   if (verb === 'tap') ctx.tapPicks = picks.filter(o => o && o.zone === 'battlefield');   // T288: "each of those creatures" (put_counter anaphor 'tapped_all')
   for (const o of tapped) (o.home || g).tappedNow([o], { tapper: g });   // T250: who tapped it (read/trigger_tap.js tapper)
   for (const o of untapped) (o.home || g).untappedNow([o]);
@@ -19475,6 +19476,7 @@ function scryCards(g, n, away) {
   const cards = g.you.library.slice(0, n);
   if (!cards.length) return { top: [], gone: [] };
   if (away === 'graveyard') g.surveilledKey = g.turnKey;   // T326: "if you've surveilled this turn" (read/branch.js 'surveilled')
+  else g.scriedKey = g.turnKey;   // tw (Proctor of Potential): "if you've scried or surveilled this turn" (read/branch.js 'scried_or_surveilled')
   const r = (g.pilot.chooseScry && g.pilot.chooseScry(g, cards, away)) || { top: cards.filter(o => g.pilot.keepOnTop(g, o)) };
   const top = [...new Set((r.top || []).filter(o => cards.includes(o)))];
   const gone = (r.away || []).filter(o => cards.includes(o) && !top.includes(o));
@@ -22638,7 +22640,7 @@ function lifeAmount(g, e, ctx, rd, s) {
   if (rd.amount === 'all_but') return Math.max(0, lifeOf(g, s) - rd.allBut);   // T326: "lose all but 1 life"
   if (rd.amount === 'lost_entered') return (ctx.src && ctx.src.lostEntered) || 0;   // T326: Soulgorger Orgg's leaves trigger
   if (rd.amount === 'last_n') return (ctx.last || []).length;
-  if (rd.amount === 'aim_stat') { const o = ctx.statObj; return o && o.zone === 'battlefield' ? Math.max(0, (o.home || g).chars(o)[rd.stat] || 0) : 0; }   // T326 (lifeOp)   // T215: "you lose that much life" after a return (Asmodeus)
+  if (rd.amount === 'aim_stat') { const o = ctx.statObj; if (!o || o.zone !== 'battlefield') return 0; const c = (o.home || g).chars(o); return Math.max(0, rd.stat === 'sum' ? (c.power || 0) + (c.toughness || 0) : (c[rd.stat] || 0)); }   // (tw 'sum': Predator's Rapport)   // T326 (lifeOp)   // T215: "you lose that much life" after a return (Asmodeus)
   if (rd.cap === 'victim') return ctx.dealtCapN || 0;
   if (rd.cap === 'victim_xb') return Math.min(ctx.dealtCapN || 0, ((ctx.src && ctx.src.xColourSpent) || {}).B || 0);   // c5c34c (Soul Burn)   // T162: Drain Life: the damage dealt, each recipient's part capped (dealOne)
   // "…equal to the number of creatures they controlled that were destroyed this way" (Deadly Tempest): each player's own count
@@ -22814,8 +22816,8 @@ function lifeOp(g, e, ctx) {
   { const ra = rd.amount === 'aim_stat' ? rd : null; if (ra) {
     if (ctx.announcing) {
       if (ctx.statAim && ctx.statAim.has(e)) return false;
-      const cands = g.bf.concat(g.foreignBf ? g.foreignBf() : []).filter(o => o.zone === 'battlefield' && (o.home || g).isCreature(o) && legalTarget(g, o, ctx));
-      const st = o => (o.home || g).chars(o)[ra.stat] || 0;
+      const cands = (ra.mine ? g.bf : g.bf.concat(g.foreignBf ? g.foreignBf() : [])).filter(o => o.zone === 'battlefield' && (o.home || g) === (ra.mine ? g : (o.home || g)) && (o.home || g).isCreature(o) && legalTarget(g, o, ctx));   // (tw mine: "target creature you control")
+      const st = o => { const c = (o.home || g).chars(o); return ra.stat === 'sum' ? (c.power || 0) + (c.toughness || 0) : (c[ra.stat] || 0); };
       const pick = cands.length < 2 ? cands[0] : ((g.pilot.chooseCreatures && g.pilot.chooseCreatures(g, cands, 1, 'stat_' + ra.stat, ctx)) || [])[0] || cands.slice().sort((a, b) => st(b) - st(a) || (g.isForeign(b) ? 1 : 0) - (g.isForeign(a) ? 1 : 0))[0];
       (ctx.statAim = ctx.statAim || new Map()).set(e, pick || null); if (pick) notePick(pick, ctx);
       return false;
@@ -25045,7 +25047,9 @@ function runList0(g, list, ctx) {
       // c5c34c (Phyrexian Tyranny "Whenever a player draws a card, that player loses 2 life unless they pay {2}"): this seat drew: its own
       // choice to pay
       const selfDraw = !opp && !selfHost && !selfEvt && !selfCast && e.op !== 'counter_spell' && ctx.trigger && ctx.evt && !ctx.evt.opp && ctx.evt.event === 'draw' && /^whenever a player draws a card\b/i.test(String(ctx.abilityText || '').trim()) && /\bthat player [^.]*\bunless (?:they|that player) pays?\b/i.test(String(ctx.abilityText || ''));
-      if ((selfHost || selfEvt || selfCast || selfDraw) && tax.n != null) {
+      // tw (Nether Void "Whenever a player casts a spell, counter it unless that player pays {3}"): this seat cast it: its own choice to pay
+      const selfCtr = !opp && !selfHost && !selfEvt && !selfCast && !selfDraw && e.op === 'counter_spell' && ctx.trigger && ctx.evt && !ctx.evt.opp && /^whenever a player casts\b/i.test(String(ctx.abilityText || '').trim()) && /\bunless (?:they|that player) pays?\b/i.test(String(ctx.abilityText || '')) && !!(ctx.evt.obj && ((ctx.evt.obj.home || g) === g));
+      if ((selfHost || selfEvt || selfCast || selfDraw || selfCtr) && tax.n != null) {
         const plan = g.planPay({ generic: tax.n, pips: [], x: 0, life: 0, phy: [] });
         if (plan && (!g.pilot.payUnless || g.pilot.payUnless(g, tax.n, { who: 'self', effect: e, src: ctx.src }) !== false)) { g.pay(plan); g.note(`    pays {${tax.n}}`); ctx.prevDid = false; continue; }
         // not paid: the effect happens

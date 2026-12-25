@@ -2858,7 +2858,7 @@ class Game {
         if (obj.zone !== 'exile' || (obj.moves || 0) !== moves) return;            // it left exile: a new object (400.7)
         obj.madnessKey = null;
         const info = this.castable(obj, 'madness');
-        if (info && (!this.pilot.mayCast || this.pilot.mayCast(this, obj, 'madness'))) { this.note(`madness: cast ${obj.def.name}`); this.cast(obj, info); return; }
+        if (info && (!this.pilot.mayCast || this.pilot.mayCast(this, obj, 'madness')) && (!this.pilot.madnessOk || this.pilot.madnessOk(this, obj))) { this.note(`madness: cast ${obj.def.name}`); this.cast(obj, info); return; }
         this.note(`madness: ${obj.def.name} goes to the graveyard`); this.move(obj, 'graveyard');
       } });
     }
@@ -2982,6 +2982,7 @@ class Game {
           return 'skip';
         }
         if (d.exceptDS && dsFirst) continue;   // "except the first one they draw in each of their draw steps"
+        if (d.effect === 'treasure') { h.createToken(require('./cards').tokenDef({ name: 'Treasure', types: 'Artifact — Treasure', predefined: true }), {}); this.note(`    ${this.name} skips a draw: ${h.name} creates a Treasure instead (${o.def.name})`); if (h.flush) h.flush(); return 'skip'; }   // tw (Hullbreacher)
         if (d.effect === 'steal') { this.note(`    ${this.name} skips a draw: ${h.name} draws instead (${o.def.name})`); h.draw(1); if (h.flush) h.flush(); return 'skip'; }
         // T215: Asmodeus (face down, exiled with it), Eruth (you may play them this turn): the top N exiled instead of the draw
         if (d.effect === 'exile_opp_top') {   // trip3 (Shared Fate): an opponent's top card, face down, exiled by this player with it

@@ -271,6 +271,9 @@ function gainWords(e, a, def, rd, w, f, at) {
   // T326: "You gain life equal to target creature's power" (Soul's Grace, Dazzling Reflection): the data files only the player, the
   // amount names it: chosen as the spell is cast, counted as it resolves, "that creature" after it (effects.js lifeOp aim_stat)
   { const as = !(e.target && Object.keys(e.target).some(k => k !== 'who')) && rd.form === 'gain' && rd.who === 'you' && /^(?:life )?(?:equal to )?target creature's (power|toughness)\.?$/.exec(f.trim()); if (as) Object.assign(rd, { amount: 'aim_stat', stat: as[1] }); }
+  // tw (Predator's Rapport): "Choose target creature you control. You gain life equal to that creature's power plus its toughness.": the
+  // data files no target; the same aimed creature (aim_stat), one of yours, its power and toughness summed
+  if (!(e.target && Object.keys(e.target).some(k => k !== 'who')) && rd.form === 'gain' && rd.who === 'you' && /^(?:life )?(?:equal to )?that creature'?s power plus its toughness\.?$/.test(f.trim()) && /^choose target creature you control\. you gain life equal to that creature'?s power plus its toughness\.?$/.test(lc(at).trim())) Object.assign(rd, { amount: 'aim_stat', stat: 'sum', mine: true });
   if (/\bgains? no life\b/.test(w)) rd.unread = 'gains no life: ' + w.slice(0, 50);
   // T155: "You gain life equal to the damage dealt, but not more life than the player's life total / the creature's toughness"
   // (Drain Life, Soul Burn): the cap is not modelled (the handler would gain the full amount)
