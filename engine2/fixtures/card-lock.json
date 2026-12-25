@@ -1479,8 +1479,7 @@
      "the deck check never saw this work: Then return the exiled cards to the battlefield under your control."
     ],
     "Eerie Interlude": [
-     "the deck check never saw this work: Exile any number of target creatures you control.",
-     "the deck check never saw this work: Return those cards to the battlefield under their owner's control at the beginning of the next end step."
+     "the deck check never saw this work: Exile any number of target creatures you control."
     ],
     "Hero of Bretagard": [
      "the deck check never saw this work: As long as this creature has five or more counters on it, it has flying and is an Angel in addition to its other types.",
@@ -1582,9 +1581,6 @@
     ],
     "Hashaton, Scarab's Fist": [
      "the deck check never saw this work: Whenever you discard a creature card, you may pay {2}{U}."
-    ],
-    "Lost Monarch of Ifnir": [
-     "the deck check never saw this work: At the beginning of your second main phase, if a player was dealt combat damage by a Zombie this turn, mill three cards, then you may return a creature card from your graveyard to your hand."
     ]
    }
   },
