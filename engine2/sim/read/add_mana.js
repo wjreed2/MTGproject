@@ -394,6 +394,7 @@ function bonusHead(t) {
   const nounOf = (w, out) => {
     let m;
     if (/^(?:a |an )?land$/.test(w)) return Object.assign(out, { what: 'land' });
+    if (/^(?:a |an )?land creature$/.test(w)) return Object.assign(out, { what: 'land', creature: true });   // b85 (Autumn Willow, Harmony)
     if ((m = /^(?:a |an )?(basic|snow) land$/.exec(w))) return Object.assign(out, { what: 'land', [m[1]]: true });
     if ((m = new RegExp('^(?:a |an )?(' + BASIC_SUB + ')$').exec(w))) return Object.assign(out, { what: 'land', sub: m[1] });
     if (/^(?:a )?permanent$/.test(w)) return Object.assign(out, { what: 'permanent' });
@@ -469,6 +470,7 @@ function bonus(def, a) {
   // T14: the head's own reading wins over the loose one above (bonusHead)
   Object.assign(sp, { what: hd.what, attached: !!hd.attached, sub: hd.sub || null, basic: !!hd.basic, snow: !!hd.snow, whose: hd.whose, monarch: !!hd.monarch, forC: !!hd.forC,
     ofChosen: !!hd.ofChosen || sp.ofChosen, sameName: !!hd.sameName, permanent: hd.what !== 'land' });
+  if (hd.creature) sp.creature = true;
   if (sp.attached) sp.whose = 'any';
   if (srcTapped) sp.srcTapped = true;
   if (pain) sp.pain = pain;

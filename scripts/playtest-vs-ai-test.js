@@ -915,6 +915,14 @@ setInterval(() => {}, 1000);
     act(B, { kind: 'reply', id: w.id, answer: { blocks: [{ attacker: ga, blocker: gb, count: 5 }] } });
     await until(() => ret, 2000); await p;
     check('…five blockers on a stack with menace: two and three, never one alone', ret && JSON.stringify(ret.blocks) === JSON.stringify([{ attacker: '0:502', blockers: ['1:500', '1:501'] }, { attacker: '0:506', blockers: ['1:502', '1:503', '1:504'] }]), ret);
+    // a block between stacks, as the engine declares it: each token in it a card of its own until combat ends (one stack card
+    // with two arrows looked like one Goblin blocking two attackers and living)
+    await A.emit({ type: 'attack', seat: 0, attackers: att3.map(a => ({ card: { key: a.key, name: 'Goblin' }, defender: 1, target: { kind: 'player', seat: 1, key: 'player:1', name: 'Bot 1' } })), text: 'attack', weight: 3 });
+    await A.emit({ type: 'blocks', seat: 1, blocks: [{ attacker: { key: '0:502', name: 'Goblin' }, blockers: [{ key: '1:500', name: 'Goblin' }] }, { attacker: { key: '0:506', name: 'Goblin' }, blockers: [{ key: '1:501', name: 'Goblin' }] }], text: 'blocks', weight: 2 });
+    const solo = ['1:500', '1:501', '0:502', '0:506'];
+    check('…blocks between stacks: each blocker and each blocked attacker a card of its own; the unblocked one stays in its stack', solo.every(k => !A.stackOf.has(k) && A.ids.get(k) && room.objects[A.ids.get(k)]) && new Set(solo.map(k => A.ids.get(k))).size === 4 && A.stackOf.has('0:507') && A.stackOf.has('1:502'), [...A.stackOf.keys()]);
+    await A.emit({ type: 'step', seat: 0, step: 'main2', text: 'second main phase', weight: 1 });
+    check('…combat over: back in their stacks', solo.every(k => A.stackOf.has(k)), [...A.stackOf.keys()]);
     // fewer than three left: each a card of its own again
     await A.emit({ type: 'move', seat: 0, card: { key: '0:502', name: 'Goblin' }, cards: ['0:502', '0:506'].map(key => ({ key, name: 'Goblin' })), from: 'battlefield', to: 'graveyard', fromSeat: 0, toSeat: 0, text: 'two die', weight: 2 });
     check('…fewer than three plain ones untapped left: the stacks stay while there are three or more in all', !!A.stackOf.get('0:507') && A.stackOf.get('0:500'), [...A.stackOf]);

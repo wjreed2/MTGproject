@@ -389,6 +389,8 @@ class Game {
   set thatBound(v) { if (this.table) this.table._thatBound = v; else this._thatBound = v; }
   isForeign(obj) { return !!obj.oppOwned || (!!obj.home && obj.home !== this); }
   /** Every permanent the other living players control. */
+  /** An overloaded spell's effects, "target" read as "each" (702.96; effects.js copyStackSpell: a copy of an overloaded spell is overloaded, 707.10). */
+  overloadEffs(effs) { return overloaded(effs); }
   foreignBf() { const out = []; if (this.table) for (const p of this.opps) if (!p.dead && !p.game.shielded) for (const o of p.game.bf) out.push(o); return out; }
   skip(name, reason) {
     if (this.quietSkips) return;            // effects.announce reading an untargeted clause ahead of time: not a gap of its own
@@ -7340,6 +7342,7 @@ class Game {
         // T14 (read/add_mana.js bonusHead): a nonland permanent (Kinnan), a creature, an artifact token (Roxanne), a snow land
         if (sp.what === 'nonland' && land) continue;
         if (sp.what === 'creature' && !this.isCreature(obj)) continue;
+        if (sp.creature && !this.isCreature(obj)) continue;   // b85 (Autumn Willow, Harmony): "a land creature"
         if (sp.what === 'artifact_token' && !(obj.isToken && obj.def.types && obj.def.types.has('artifact'))) continue;
         if (sp.snow && !(obj.def.supertypes && obj.def.supertypes.has('snow'))) continue;
         if (sp.sub && !obj.def.subLc.includes(sp.sub)) continue;

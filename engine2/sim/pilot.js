@@ -673,7 +673,11 @@ function makePilot(options) {
   }
   // Would this spell's opposing-target effects find something worth a card?
   const flat = list => (list || []).flatMap(e => (e.op === 'modal' && e.modes ? (e.modes.options || []).flatMap(flat) : e.op === 'branch' ? flat(e.sub) : [e]));
-  const isEdict = def => { const es = flat(def.statics.flatMap(rec => rec.a.effects || [])); return es.length > 0 && es.every(e => e.op === 'sacrifice_forced' && e.target && /^(each_opponent|target_opponent|target_player)$/.test(e.target.who || '')); };
+  const edictStep = e => e.op === 'sacrifice_forced' && e.target && /^(each_opponent|target_opponent|target_player)$/.test(e.target.who || '');
+  // (house25 Entrapment Maneuver, "Target player sacrifices an attacking creature … You create X 1/1 Soldiers, where X is that creature's
+  // toughness", cast in its own main phase: the tokens counted off the sacrificed creature are the edict's, not a spell of their own)
+  const offThat = e => /\bthat creature'?s?\b|\bthe sacrificed creature\b/i.test(String((e.n && e.n.formula) || ''));
+  const isEdict = def => { const es = flat(def.statics.flatMap(rec => rec.a.effects || [])); return es.length > 0 && edictStep(es[0]) && es.every(e => edictStep(e) || offThat(e)); };
   function enemyTargetValue(g, def) {
     let best = 0;
     for (const rec of def.statics) for (const e of (ex('edict') ? flat(rec.a.effects) : rec.a.effects || [])) {
@@ -1315,7 +1319,8 @@ function makePilot(options) {
     const tx = String(d.text || '').replace(/\([^)]*\)/g, '');
     if (/^enchant [^\n]*\byou control\b/im.test(tx) || /\byou control enchanted\b/i.test(tx)) return false;
     const pt = /\benchanted (?:creature|permanent) gets ([+-]\d+)\/([+-]?\d+)(?! for each)/i.exec(tx);
-    if (pt && +pt[1] + +pt[2] < 0 && !/\benchanted (?:creature|permanent) (?:gets [^.]*?\+\d|has|gains) /i.test(tx.replace(pt[0], ''))) return true;
+    // (mix33 Boon of Emrakul, "Enchanted creature gets +3/-3", put on our own 1/1: a toughness loss no smaller than the power gained is removal)
+    if (pt && (+pt[1] + +pt[2] < 0 || (+pt[2] < 0 && +pt[1] + +pt[2] <= 0)) && !/\benchanted (?:creature|permanent) (?:gets [^.]*?\+\d|has|gains) /i.test(tx.replace(pt[0], ''))) return true;
     return /\btap enchanted (?:creature|permanent)\b/i.test(tx)
       || /\benchanted (?:creature|permanent|artifact)[^.]*?(?:can'?t attack(?! you\b)|can'?t block|activated abilities can'?t be activated|doesn'?t untap)/i.test(tx)
       || /\benchanted (?:creature|permanent) is a colou?rless [a-z]+ land\b/i.test(tx)
@@ -1537,6 +1542,14 @@ function makePilot(options) {
   const keySpell = (g, c) => !!(c.obj.isCommander || g.you.command.includes(c.obj) || ((c.obj.def.mv || 0) >= 4 && !profile(g, c.obj.def).ramp));
 
   const ALT = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'surge', 'suspend']);
+  // mix30 (Farmer Cotton, a 1/1, cast with X=5 into an opponent's Elesh Norn: it and its five Halflings died at once): a creature that
+  // would enter with no toughness left under the statics now on the battlefield is not cast (its own printed toughness above 0, no
+  // counters it enters with)
+  const deadOnArrival = (g, obj) => {
+    const d = obj.def;
+    if (!d.isCreature || !(d.baseToughness > 0) || /\benters? with\b[^.]*\bcounters?\b/i.test(String(d.text || ''))) return false;
+    try { const sh = g.newObj(d, 'gone'); sh.zone = 'battlefield'; const c = g.chars(sh); return !!c && c.toughness <= 0; } catch (_) { return false; }
+  };
   function castOptions(g) {
     const out = [];
     const reserve = ninjaReserve(g), avail = reserve ? g.available() : 0;
@@ -1546,6 +1559,7 @@ function makePilot(options) {
       const pr = priority(g, obj); if (pr <= 0) return;
       if (pr < 85 && !obj.isCommander && overextending(g, obj.def)) return;   // the dossier: kept to rebuild after their sweeper
       if (auraWaits(g, obj.def)) return;                                         // open removal mana: the Aura waits
+      if (g.table && deadOnArrival(g, obj)) return;
       // house C39 (Yuriko's deck paying 4, 5 and 7 for its Ninjas in the first main phase with an attacker ready): a card with
       // ninjutsu waits for combat while a creature of ours can attack (the second main phase casts it if no swap happened)
       if (mode === 'hand' && obj.def.ninjutsu && g.table && g.phase === 'main1' && g.bf.some(o => g.isCreature(o) && canAttack(g, o))) return;
@@ -2849,7 +2863,9 @@ function makePilot(options) {
     willDie(g, obj) { return !!comboPlan(g) && comboWanted(g, obj.def); },
     // `opts.hand`: "each player may discard their hand and draw seven cards" (Ruin Grinder): a short hand, or one that is mostly
     // cards it would not miss
-    wantsDiscard(g, n, opts) { const low = g.you.hand.filter(o => keepValue(g, o) <= 3).length; return opts && opts.hand ? n <= 3 || low * 2 >= n : low >= n; },
+    // (mix30 Abandon Attachments, "You may discard a card. If you do, draw two cards.", cast and then declined with a full hand: the
+    // discard a spell of ours offers as the price of what follows is paid, the worst card going)
+    wantsDiscard(g, n, opts) { if (opts && opts.ifDo && g.you.hand.length >= n) return true; const low = g.you.hand.filter(o => keepValue(g, o) <= 3).length; return opts && opts.hand ? n <= 3 || low * 2 >= n : low >= n; },
     /**
      * "Exile X cards from your graveyard: target creature gets -X/-X": X is the toughness left on the opposing creature
      * worth killing most (the one chooseEnemyTargets would aim at), if that many spare graveyard cards can pay it; else 0 (the
@@ -3968,6 +3984,10 @@ function makePilot(options) {
     // back: the token each one sacrificed pays back ("create that many 4/4 … tokens", Angelic Aberration): then any creature
     // clearly smaller than it (a token, or a cheap nontoken creature with no mana ability) goes too
     chooseSacAny(g, cands, src, max, back) {
+      // mix28 (Landslide: nine Mountains for 9 damage to a player at 37): lands given up for damage only when it kills, and no more than it needs
+      if (cands.length && cands.every(o => o.def.isLand) && src && src.def && !src.def.isPermanent && spellEffects(src.def).some(e => e.op === 'damage') && g.opps) {
+        const lives = g.opps.filter(p => !p.dead && p.game && !p.game.eliminated).map(p => p.game.you.life); const need = lives.length ? Math.min(...lives) : Infinity;
+        return cands.length >= need ? cands.slice(0, Math.min(need, max || Infinity)) : []; }
       if (cands.length && cands.every(o => o.def.isLand)) return cands.slice(0, max || Infinity);
       // mix27 (Renounce at 30 life: fourteen Foods and 1/1 Humans for 28 life): a spell whose only payoff is life gives up nothing
       // while its caster's life is healthy (15 or more)
