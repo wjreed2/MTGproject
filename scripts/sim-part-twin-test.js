@@ -861,5 +861,24 @@ row('Iona, Shield of Emeria', () => {
   check('no gap', !H.skips().some(s => /Iona/.test(s)), H.skips());
 });
 
+console.log('A permanent another player gains control of keeps what was chosen as it entered (a28 game 28: Saskia the Unyielding handed over by Assault Suit, "damage: no player for \'chosen\' here")');
+row('Saskia the Unyielding, control changed', () => {
+  const H = table(['Saskia the Unyielding', 'Plains x20'], ['Hill Giant', 'Mountain x8']); const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  H.put('me:Saskia the Unyielding'); const sk = g.bf.find(o => o.def.name === 'Saskia the Unyielding');
+  sk.chosenPlayer = g.opps.find(p => p.game === op2);
+  op.takeControl(sk, { temp: true }); H.settle();
+  const n = op.bf.find(o => o.def.name === 'Saskia the Unyielding');
+  check('the new controller\'s Saskia still names op2', !!n && !!n.chosenPlayer && (n.chosenPlayer.game || n.chosenPlayer) === op2, n && n.chosenPlayer && (n.chosenPlayer.game || n.chosenPlayer).name);
+});
+
+row('Saskia the Unyielding, the chosen player gone', () => {
+  const H = table(['Saskia the Unyielding', 'Plains x20']); const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  H.put('me:Saskia the Unyielding'); const sk = g.bf.find(o => o.def.name === 'Saskia the Unyielding'); sk.sick = false;
+  sk.chosenPlayer = g.opps.find(p => p.game === op2); H.t.eliminate ? H.t.eliminate(op2, 'test') : (op2.eliminated = true);
+  const life0 = op.you.life;
+  H.turn('me', { attack: [['me:Saskia the Unyielding', 'op']] });
+  check('the attack lands, nothing more is dealt, no gap', op.you.life === life0 - 3 && !H.skips().some(s => /Saskia/.test(s)), [life0 - op.you.life, H.skips(), H.log(/Saskia|chosen/, 5)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

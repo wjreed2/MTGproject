@@ -12451,6 +12451,9 @@ class Game {
     n.stolen = { from: h, card: o }; n.isToken = o.isToken; n.counters = o.counters ? Object.assign({}, o.counters) : null;
     n.damage = o.damage; n.tapped = opts.untap ? false : o.tapped; n.sick = !opts.haste; n.enteredTurn = this.turn; n.enteredTid = o.enteredTid != null ? o.enteredTid : 'before'; n.ctrlTid = this.table ? this.table.turnId() : this.turnKey;   // (A25: a change of control is not an entry)
     if (o.goad) n.goad = o.goad;   // 701.15: a goad is on the permanent; a change of control keeps it
+    // tw a28 (Saskia the Unyielding handed over by Assault Suit: "the chosen player" was no one): what was chosen as it entered stays
+    // with the permanent (a change of control is no entering)
+    for (const k of ['chosenColor', 'chosenColors', 'chosenType', 'chosenName', 'chosenNames', 'chosenNumber', 'chosenCardType', 'chosenLandType', 'chosenLandTypes', 'chosenParity', 'chosenKws', 'chosenPerm', 'chosenPlayer', 'chosenPlayers', 'chosenOpp']) if (o[k] != null) n[k] = o[k];
     n.enteredBy = o.enteredBy != null ? o.enteredBy : h.seat;   // T310: it entered under its earlier controller (a change of control is no entering)
     // A83: effects with a duration already on it ("gets +3/+3 until end of turn", "gains indestructible until your next turn")
     // stay on it: the same permanent (they go back with it, too)

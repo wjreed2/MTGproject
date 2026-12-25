@@ -23907,6 +23907,8 @@ function dealDamage(g, e, ctx) {
       // e3 (Melt Terrain, Choking Sands cast with no target, the card pass): "that land's controller" of a target that was never chosen
       // (no such land): no one to deal it to, nothing is dealt (608.2b: the spell would do nothing)
       if (!p && rd.player === 'evt_ctl' && !ctx.evt && !ctx.removed && !(ctx.removedAll && ctx.removedAll.length) && !(ctx.picked && [...ctx.picked.values()].some(xs => xs && xs.length)) && !(ctx.last && ctx.last.length)) { if (!ctx.announcing) g.note('    no such permanent: nothing is dealt'); return false; }
+      // tw a28 (Saskia the Unyielding, "it deals that much damage to the chosen player", that player out of the game): no one, nothing is dealt (800.4a)
+      if (!p && rd.player === 'chosen' && ctx.src && (() => { const c = ctx.src.chosenPlayer || ctx.src.chosenOpp || ctx.chosenPlayer; return !!c && (!!c.dead || !!c.eliminated || !!(c.game && c.game.eliminated)); })()) { if (!ctx.announcing) g.note('    the chosen player has left the game'); return false; }
       if (!p) return skip(g, ctx, 'damage: no player for "' + rd.player + '" here');
       // T326 (Curse of the Pierced Heart): "to that player or a planeswalker that player controls" (rd.orWalker), any player ref
       // besides the random one (handled in dmgPlayerRef): the controller may hit one of that player's planeswalkers instead
