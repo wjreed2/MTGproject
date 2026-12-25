@@ -7877,7 +7877,33 @@ class Game {
     // A spell whose effect depends on the mana spent on it (adamant, "if {G} was spent"): a payment that meets it, when one does.
     // (The person's seat chooses the sources in legal.js payPlan, and the colours as they are spent: not forced here.)
     if (spendOn && spendOn.def && !this.pilot.asksSpendColour && spentNeeds(spendOn.def).length) for (const c2 of costsFor(spendOn.def, cost)) { const q = this._planPay(c2, spendOn); if (q) return q; }
-    return this._planPay(cost, spendOn);
+    return this._planSafe(cost, spendOn);
+  }
+  /**
+   * house37 (Etali, Primal Storm cast at 1 life, Caves of Koilos tapped for {B}: "This land deals 1 damage to you"): an AI payment
+   * whose own damage and life (painlands, Talismans, Ancient Tomb, a source's life cost) would take its life to 0 is made again
+   * without the sources that hurt; none: no payment. Counted as Game#pay spends it (painOpts: only a unit that pays a colour its
+   * painless ability can't).
+   */
+  _planSafe(cost, spendOn) {
+    const q = this._planPay(cost, spendOn);
+    if (!q || !q.tap || this.isHuman || (this.lifeFrozen && this.lifeFrozen()) || this.planHurt(q, this.sourcesFor(spendOn || null)) < this.you.life) return q;
+    const hurts = s => !!(s && ((s.life || 0) > 0 || s.hurts || s.hurts2 || s.painOpts));
+    const own = Object.prototype.hasOwnProperty.call(this, 'sourcesFor'), keep = this.sourcesFor; this.sourcesFor = sp => keep.call(this, sp).filter(s => !hurts(s));
+    try { return this._planPay(cost, spendOn); } finally { if (own) this.sourcesFor = keep; else delete this.sourcesFor; }
+  }
+  /** The life a payment plan costs as Game#pay spends it: life paid, damage its sources deal (see _planSafe). */
+  planHurt(plan, src) {
+    const byId = new Map((src || []).map(s => [s.id, s])); let n = 0;
+    if (plan.used) for (const [id, s] of plan.used) byId.set(id, s);
+    if (plan.alt) for (const [id, a] of plan.alt) byId.set(id, a);
+    const dmg = es => [].concat(es || []).reduce((k, e) => k + (e && e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : 1), 0);
+    for (const id of plan.tap || []) { const s = byId.get(id); if (!s) continue;
+      n += Math.max(0, (s.life || 0) - (s.pain || 0)) + dmg(s.hurts) + (s.hurts2 ? dmg(s.hurts2.e) : 0);
+      if (s.painOpts) { const sp = (plan.spentUnits || []).filter(u => u.src === s.id), pip = sp.length ? sp[0].pip : null;
+        const pays = cs => pip == null || [...String(pip)].some(c => cs.includes(c));
+        if (!(s.freeColours && pays(s.freeColours))) { const o = s.painOpts.find(x => pays(x.colours)) || s.painOpts[0]; n += dmg(o.hurts) || o.pain || 1; } } }
+    return n;
   }
   _planPay(cost, spendOn) {
     const src = this.sourcesFor(spendOn || null);

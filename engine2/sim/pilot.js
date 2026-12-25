@@ -1415,7 +1415,7 @@ function makePilot(options) {
   /** house33 (Devour in Shadow): "You lose life equal to that creature's toughness" after its target: the stat counted, else null. */
   function selfLossStat(d) {
     for (const r of [].concat(d.statics || [], d.activated || [])) for (const e of (r && r.a && r.a.effects) || [])
-      if (e && e.op === 'lose_life' && (!e.target || e.target.who === 'you') && e.n && e.n.kind === 'variable') { const m = /^(?:equal to )?(?:that creature'?s|that card'?s|its) (power|toughness|mana value)$/i.exec(String(e.n.formula || '').trim()); if (m) return m[1].toLowerCase(); }
+      if (e && e.op === 'lose_life' && (!e.target || e.target.who === 'you') && e.n && e.n.kind === 'variable') { const m = /^(?:equal to )?(?:that creature'?s|that card'?s|that permanent'?s|its) (power|toughness|mana value)$/i.exec(String(e.n.formula || '').trim()); if (m) return m[1].toLowerCase(); }
     return null;
   }
   function statOf(o, k) { const h = o.home || o.game || null; if (k === 'mana value') return o.def.mv || 0; const c = h && h.chars ? h.chars(o) : null; return c ? c[k] : (k === 'power' ? o.def.basePower : o.def.baseToughness) || 0; }
@@ -2961,8 +2961,9 @@ function makePilot(options) {
     choosePayLifeKeep(g, o, life) { return g.you.life - life >= 20; },
     chooseCards(g, cands, n, to) {
       // house35 (Reanimate at 3 life on a mana value 7 creature card: "You lose life equal to that card's mana value"): never a card
-      // whose counted stat would take our life to 0 (the spell being cast or resolving)
-      { const T = g.table, sp = (g.casting && g.casting.obj) || (T && T.resolving && T.resolving.g === g && T.resolving.obj), lossStat = sp && sp.def ? selfLossStat(sp.def) : null;
+      // whose counted stat would take our life to 0 (the spell being cast or resolving; house37: or announced, its target picked as it
+      // goes on the stack, before g.casting is set: Reanimate on Hordewing Skaab at 4 beside a Gravecrawler)
+      { const T = g.table, sp = (g.announcingSrc && g.announcingSrc.def ? g.announcingSrc : null) || (g.casting && g.casting.obj) || (T && T.resolving && T.resolving.g === g && T.resolving.obj), lossStat = sp && sp.def ? selfLossStat(sp.def) : null;
         if (lossStat && cands.some(o => o && o.def && o.zone === 'graveyard')) cands = cands.filter(o => !(o && o.def) || statOf(o, lossStat) < g.you.life); }
       const want = o => !comboPlan(g) ? (to !== 'graveyard' ? pairWant(g, o.def) : 0) : comboWanted(g, o.def) ? 1000 + comboWant(g, o.def) : (to !== 'graveyard' && isHost(g, o.def) && o.zone !== 'battlefield' && !g.bf.some(x => isHost(g, x.def))) ? 900 : (to !== 'graveyard' && comboWant(g, o.def) > 0) ? 600 + comboWant(g, o.def) : 0;
       const fix = ex('fetchcol') && (to === 'battlefield' || to === 'hand') && cands.length > 1 && cands.every(o => o.def.isLand) ? colourFixes(g) : null;   // a land search only: a tutor's best card is not a land for colour
@@ -4920,7 +4921,7 @@ function makePilot(options) {
     chooseEnemyTargets(g, cands, n, op, legal, _exact, _opt, src) {
       // house33 mix46 (Devour in Shadow at 2 life: "Destroy target creature. … You lose life equal to that creature's toughness", aimed
       // at a 4-toughness commander): a target whose stat that loss counts would take our life to 0 is never chosen
-      { const sp = src || (g.casting && g.casting.obj), lossStat = sp && sp.def ? selfLossStat(sp.def) : null;
+      { const sp = src || (g.announcingSrc && g.announcingSrc.def ? g.announcingSrc : null) || (g.casting && g.casting.obj), lossStat = sp && sp.def ? selfLossStat(sp.def) : null;
         if (lossStat) cands = cands.filter(o => !(o && o.def && !o.kind) || statOf(o, lossStat) < g.you.life); }
       const want = g.wantTarget;                                // cast at instant speed with one thing in mind
       if ((op === 'destroy' || op === 'exile') && typeof legal === 'function' && src && src.def && copiesBack(src.def)) {

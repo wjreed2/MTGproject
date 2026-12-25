@@ -2521,5 +2521,31 @@ row('A spell is not cast when the lands it taps under a Manabarbs would kill its
     check(`${spell} at ${life} life under Manabarbs: ${cast ? 'cast' : 'held'}`, did(L, new RegExp('cast ' + spell)) === cast && !did(L, /me is out/), [L.filter(x => /cast|out|life/.test(x)), g.you.life]);
   }
 });
+row('Feed the Swarm ("you lose life equal to that permanent\'s mana value") not aimed at a permanent whose mana value kills us (mix50)', () => {
+  for (const [bears, life] of [[false, 6], [true, 6]]) {
+    const r = turn(['Sol Ring', 'Feed the Swarm', 'Swamp x30'], ['Craw Wurm', 'Grizzly Bears', 'Island x8'], (H, g) => { H.put('me:Swamp'); H.put('me:Swamp'); H.put('me:Feed the Swarm', 'hand'); H.put('op:Craw Wurm'); if (bears) H.put('op:Grizzly Bears'); g.you.life = life; });
+    check(`Feed the Swarm at ${life} life, Craw Wurm${bears ? ' and a Bears' : ' alone'}: alive${bears ? '' : ', not cast'}`, !did(r.log, /me is out/) && !did(r.log, /destroy .*Craw Wurm/) && (bears || !did(r.log, /cast Feed the Swarm/)), r.log.filter(x => /cast|destroy|out/.test(x)));
+  }
+});
+row('Reanimate: its target, picked as it is announced, is never a card whose mana value is our life (house37, Hordewing Skaab at 4 beside an Undead Augur)', () => {
+  const H = mk({ me: ['Sol Ring', 'Reanimate', 'Hordewing Skaab', 'Accursed Marauder', 'Undead Augur', 'Gravecrawler', 'Swamp x30'], op: ['Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  H.put('me:Swamp'); H.put('me:Reanimate', 'hand'); for (const n of ['Hordewing Skaab', 'Accursed Marauder', 'Undead Augur', 'Gravecrawler']) H.put('me:' + n, 'graveyard'); g.you.life = 4;
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  const n0 = H.log(/./, 99999).length; H.turn('me', { main1: () => real.mainPhase(g) });
+  const L = H.log(/./, 99999).slice(n0);
+  check('Reanimate at 4 life: not Hordewing Skaab; alive', !did(L, /targeting Hordewing Skaab/) && !did(L, /me is out/) && g.you.life > 0, [L.filter(x => /cast|target|out/.test(x)), g.you.life]);
+});
+row('A payment whose painland damage would kill the AI is made without it, or the spell waits (house37, Etali, Primal Storm at 1 life off Caves of Koilos)', () => {
+  for (const [life, plains, cast] of [[1, false, false], [2, false, true], [1, true, true]]) {
+    const H = mk({ me: ['Sol Ring', 'Savannah Lions', 'Caves of Koilos', 'Plains', 'Swamp x30'], op: ['Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    H.put('me:Caves of Koilos'); H.put('me:Swamp'); if (plains) H.put('me:Plains'); H.put('me:Savannah Lions', 'hand'); g.you.life = life;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length; H.turn('me', { main1: () => real.mainPhase(g) });
+    const L = H.log(/./, 99999).slice(n0);
+    check(`Savannah Lions at ${life} life, Caves of Koilos${plains ? ' and a Plains' : ' and a Swamp'}: ${cast ? 'cast' : 'held'}, alive`, did(L, /cast Savannah Lions/) === cast && g.you.life > 0, [L.filter(x => /cast|damage|out/.test(x)), g.you.life]);
+  }
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
