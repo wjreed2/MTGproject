@@ -26440,7 +26440,7 @@ function estimate(g, list, ctx) {
           && g.livingOpps && !g.livingOpps().some(p => p.game && p.game.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && p.game.isCreature(o) && legalTarget(g, o, { src: ctx && ctx.src })))) dmgNone = true;
         else if (w === 'each_opponent' || w === 'target_opponent' || w === 'target_player' || !f || /player|any target/i.test((f.text || '') + (e.text || '')) || !(f.types || []).length) v += 1.5; break; }
       case 'destroy': case 'exile': case 'bounce': case 'tuck': case 'sacrifice_forced': { const f = e.target && e.target.object;
-        if (f && f.all && f.controller !== 'opp' && !f.zone && (!e.zone_from || e.zone_from === 'battlefield')) v -= 50;
+        if (f && f.all && f.controller !== 'opp' && !f.zone && (!e.zone_from || e.zone_from === 'battlefield') && !spellOnly(e)) v -= 50;   // (tw: "exile all other spells", Summary Dismissal: no sweep, a counter)
         // house C37 (Ashiok's −1, "exile each opponent's graveyard", with its own Consuming Aberration at 128/128 counting those
         // cards: it died): emptying graveyards our own creature's power and toughness count (its set_pt counts graveyard cards)
         // costs that creature

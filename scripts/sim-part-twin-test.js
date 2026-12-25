@@ -460,5 +460,14 @@ row('Silver Surfer, Cosmic Voyager: "Return those cards … at the beginning of 
   check('the Island exiled, back at the end step tapped; no gap', z0 === 'exile' && I.length === 1 && I[0].tapped && !H.skips().length, [z0, I.map(o => o.tapped), H.skips()]);
 });
 
+row('Summary Dismissal: "Exile all other spells and counter all abilities" is no sweeper (a11: cast in its own main phase, nothing on the stack)', () => {
+  const { H, log } = turn(['Summary Dismissal', 'Island x30'], ['Hill Giant', 'Craw Wurm', 'Colossal Dreadmaw', 'Serra Angel', 'Plains x30'], (H) => {
+    for (let i = 0; i < 4; i++) H.put('me:Island');
+    for (const c of ['Hill Giant', 'Craw Wurm', 'Colossal Dreadmaw', 'Serra Angel']) H.put('op:' + c);
+    H.put('me:Summary Dismissal', 'hand');
+  });
+  check('held, not cast with an empty stack', !did(log, /cast Summary Dismissal/) && H.z('me', 'hand').includes('Summary Dismissal'), log.slice(0, 8));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
