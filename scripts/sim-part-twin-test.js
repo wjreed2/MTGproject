@@ -1216,5 +1216,14 @@ row('Murasa Sproutling', () => {
   check('no gap', !H.skips().length, H.skips());
 });
 
+console.log('Teferi\'s Puzzle Box\'s draw-step trigger for a player who has left the game does nothing (r4 game 88: Nekusar\'s draw damage killed the active player in the draw step)');
+row("Teferi's Puzzle Box, the draw step's player gone", () => {
+  const H = table(["Teferi's Puzzle Box", 'Island x30'], ['Mountain x30']); const g = H.G('me'), op = H.G('op');
+  H.put("me:Teferi's Puzzle Box");
+  const e0 = op.emit.bind(op); op.emit = function (ev, d) { const r = e0(ev, d); if (ev === 'draw_step' && !op.eliminated) H.t.eliminate(op, 'test'); return r; };
+  H.turn('op', {}, {});
+  check('the trigger did nothing, no gap', did(H.log(/./, 99), /Teferi's Puzzle Box triggers/) && !H.skips().length, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

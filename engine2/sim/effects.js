@@ -5229,7 +5229,7 @@ const OPS = {
       if (rd.who === 'target' && (!tp || (tp.opp && tp.opp.dead))) return false;
       // (T2 'that': the step's player, Teferi's Puzzle Box: the event's player, else the active player)
       const ts = rd.who === 'that' ? thatSeat(g, e, ctx, rd) : null;   // (T2: the event's / step's player, Teferi's Puzzle Box)
-      if (rd.who === 'that' && !ts) return skip(g, ctx, 'tuck: no player for "that player"');
+      if (rd.who === 'that' && !ts) { const ev = ctx.evt && (ctx.evt.player || ctx.evt.game), ap = g.table && g.table.active; if ([ev && (ev.game || ev), ap].some(h => h && (h.eliminated || h.lost))) return false; return skip(g, ctx, 'tuck: no player for "that player"'); }   // (r4 game 88: the draw step's player left the game before Teferi's Puzzle Box's trigger resolved: nothing happens)
       const seats = rd.who === 'each' && g.table ? apnap(g, [g].concat(g.livingOpps ? g.livingOpps() : [])) : rd.who === 'target' ? [tp.self ? g : tp.opp] : rd.who === 'that' ? [ts] : [g];
       ctx.amountBy = new Map(); let any = false;
       for (const seat of seats) {
