@@ -1395,5 +1395,11 @@ row('Flicker of Fate at end of turn', () => {
   check('kept: the Angel comes right back', !card, [card]);
 });
 
+console.log('"Choose a Dwarf you control. Attach any number of Equipment you control to it." with no Dwarf, Equipment or Vehicle does nothing (r15 game 74: Armed and Armored on turn 2)');
+row('Armed and Armored with nothing', () => {
+  const { log } = turn(['Armed and Armored', 'Plains x20'], ['Plains x20'], (H, g) => { puts(H, 'me', 'Plains', 2); H.put('me:Armed and Armored', 'hand'); });
+  check('kept', !did(log, /cast Armed and Armored/), log.filter(x => /cast/.test(x)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

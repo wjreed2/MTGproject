@@ -1072,6 +1072,11 @@ function makePilot(options) {
         || (e.op === 'grant_keyword' && /^(?:haste|flying|trample|vigilance|lifelink|deathtouch|first strike|double strike|menace|reach|indestructible|hexproof|shroud)$/i.test(String(e.keyword || '')) && g.hasKw(o, String(e.keyword).toLowerCase()));
       let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && quietMatch(g, Object.assign({}, f, { all: null }), o, ctx && ctx.src) && !ban(o)); } catch (_) { any = true; }
       if (!any) return true; }
+    // tw r15 game 74 (Armed and Armored cast on turn 2 with no Vehicle, Dwarf or Equipment: "Choose a Dwarf you control. Attach any
+    // number of Equipment you control to it."): a choice or an attachment among our own permanents with none of them there
+    if ((e.op === 'choose' || e.op === 'attach') && f && f.controller === 'you' && !f.zone && e.target.who === 'you' && ((f.types || []).length || (f.sub || []).length)) {
+      let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && F.matches(g, Object.assign({}, f, { text: null, all: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
+      if (!any) return true; }
     // (house33 mix44, Start Your Engines: "Creatures you control get +2/+0 until end of turn" with only a summoning-sick creature, no
     // attack after it): a power-only pump of our team until end of turn, in our own turn, is worth something only to creatures that
     // may still attack this turn (none after combat)
