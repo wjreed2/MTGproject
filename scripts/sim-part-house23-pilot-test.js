@@ -2402,5 +2402,56 @@ row('Loot, the Anomaly: a negative power assigns combat damage as though positiv
   check('Loot: threshold, Grizzly Bears sacrificed: -4/4, deals 4', !g.bf.some(o => nm(o) === 'Grizzly Bears') && O.you.life === 36, [O.you.life, g.bf.map(nm)]);
   check('Loot: no gap (threshold)', H.skips().length === 0, H.skips());
 });
+row('Rally of Wings: not cast with no creature of ours (the filter\'s words "with flying" only narrow it) (house33 mix41)', () => {
+  const r = turn(['Sol Ring', 'Rally of Wings', 'Island x5', 'Plains x5'], ['Island x8'], (H, g) => { H.put('me:Island'); H.put('me:Plains'); H.put('me:Rally of Wings', 'hand'); });
+  check('Rally of Wings: kept in hand on an empty board', !did(r.log, /cast Rally of Wings/), r.log.filter(x => /cast/.test(x)));
+});
+row('Borrowing 100,000 Arrows: the AI\'s target opponent is the one with the most tapped creatures, not the fullest hand (house33 mix44)', () => {
+  const H = mk({ me: ['Sol Ring', 'Borrowing 100,000 Arrows', 'Island x10'], op: ['Island x8'], op2: ['Hill Giant', 'Craw Wurm', 'Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  for (let i = 0; i < 3; i++) H.put('me:Island'); H.put('me:Borrowing 100,000 Arrows', 'hand');
+  H.put('op2:Hill Giant').tapped = true; H.put('op2:Craw Wurm').tapped = true;
+  const O = H.G('op'), O2 = H.G('op2'); while (O.you.hand.length < O2.you.hand.length + 3 && O.you.library.length) O.move(O.you.library[0], 'hand');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  delete g.pilot.chooseTargetPlayer; delete g.pilot.chooseAnyTarget;   // (the AI's own choice, not the harness's)
+  const n0 = H.log(/./, 99999).length;
+  H.turn('me', { main1: () => real.mainPhase(g) });
+  const L = H.log(/./, 99999).slice(n0);
+  check('Borrowing 100,000 Arrows: cast at op2 (two tapped creatures): two cards drawn', did(L, /cast Borrowing 100,000 Arrows/) && g.you.hand.length === 2, [L.filter(x => /cast|draw/.test(x)), g.you.hand.length]);
+  check('Borrowing 100,000 Arrows: no gap', H.skips().length === 0, H.skips());
+});
+row('Murasa Sproutling: "card with a kicker ability" is read: the kicked trigger returns Burst Lightning, never Grizzly Bears (house33 mix)', () => {
+  for (const both of [true, false]) {
+    const H = mk({ me: ['Sol Ring', 'Murasa Sproutling', 'Burst Lightning', 'Grizzly Bears', 'Forest x10'], op: ['Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (let i = 0; i < 6; i++) H.put('me:Forest'); if (both) H.put('me:Burst Lightning', 'graveyard'); H.put('me:Grizzly Bears', 'graveyard');
+    H.put('me:Murasa Sproutling', 'hand');
+    H.cast('me:Murasa Sproutling', { mode: 'kicker', keepTurn: true }); H.settle();
+    const hand = g.you.hand.map(nm);
+    check('Murasa Sproutling: ' + (both ? 'Burst Lightning returned' : 'no kicker card: nothing returned'), both ? hand.includes('Burst Lightning') && !hand.includes('Grizzly Bears') : !hand.includes('Grizzly Bears'), hand);
+    check('Murasa Sproutling: no gap' + (both ? '' : ' (no kicker card)'), H.skips().length === 0, H.skips());
+  }
+});
+row('Start Your Engines: held with nothing that can attack (no Vehicle, a summoning-sick creature); cast before an attack (house33 mix44)', () => {
+  for (const ready of [false, true]) {
+    const H = mk({ me: ['Sol Ring', 'Start Your Engines', 'Hill Giant', 'Mountain x10'], op: ['Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    for (let i = 0; i < 4; i++) H.put('me:Mountain'); H.put('me:Start Your Engines', 'hand'); const hg = H.put('me:Hill Giant');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { hg.sick = !ready; real.mainPhase(g); }, main2: () => real.mainPhase(g) });
+    const L = H.log(/./, 99999).slice(n0), cast = did(L, /cast Start Your Engines/);
+    if (ready) check('Start Your Engines: cast, then Hill Giant attacks for 5', cast && H.G('op').you.life + H.G('op2').you.life === 75, [L.filter(x => /cast|attack/.test(x)), H.G('op').you.life, H.G('op2').you.life]);
+    else check('Start Your Engines: kept in hand when Hill Giant cannot attack', !cast, L.filter(x => /cast/.test(x)));
+  }
+});
+row('Narset of the Ancient Way −2: the AI discards a nonland card whose mana value kills, then the reflexive damage (card lock regression)', () => {
+  const H = mk({ me: ['Sol Ring', 'Narset of the Ancient Way', 'Hill Giant', 'Plains x10'], op: ['Hill Giant', 'Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me'), O = H.G('op');
+  const N = H.put('me:Narset of the Ancient Way'); H.put('op:Hill Giant'); H.put('me:Hill Giant', 'hand');
+  const n0 = H.log(/./, 99999).length;
+  H.activate('me:Narset of the Ancient Way', N.def.loyaltyAbilities.findIndex(r => /discard/.test(r.a.text || '')), { loyalty: true }); H.settle();
+  const L = H.log(/./, 99999).slice(n0);
+  check('Narset: Hill Giant discarded, 4 damage kills op\'s Hill Giant', did(L, /discards Hill Giant/) && did(L, /4 damage to op's Hill Giant/) && O.you.graveyard.some(o => nm(o) === 'Hill Giant'), L);
+  check('Narset: no gap', H.skips().length === 0, H.skips());
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

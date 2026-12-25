@@ -1016,7 +1016,9 @@ function makePilot(options) {
     const f = e.target && e.target.object;
     // (house replay 20261232: a probe with words the filter cannot read logged Agadeem's Awakening's "that each have a different mana
     // value X or less" as a gap 16 times; a filter with words is never judged here, so it never counts as dead)
-    const quietMatch = (h, ff, o, src) => (ff && ff.text ? true : F.matches(h, ff, o, src));
+    // (house33 Rally of Wings, "creatures you control with flying" cast with no creature: the words only narrow the filter, so what
+    // the rest of it does not match, the whole does not either; words that may widen it ("or …") still count as a match)
+    const quietMatch = (h, ff, o, src) => (ff && ff.text ? (/\bor\b/i.test(String(ff.text)) || F.matches(h, Object.assign({}, ff, { text: null }), o, src)) : F.matches(h, ff, o, src));
     if (f && /\b(?:attacking|blocking)\b/i.test(String(f.text || '')) && !all.some(h => h.bf.some(o => o.attacking || o.blocking))) return true;
     // b16 (Defile, "Target creature gets -1/-1 until end of turn for each Swamp you control", cast after Massacre Girl left only
     // its own creature): a step that only shrinks or burns one target creature, with no creature of an opponent's it may target
@@ -1033,11 +1035,19 @@ function makePilot(options) {
     // house8 (seed 20261231): Goblin War Strike with no Goblin, Battle Hymn with no creature: an amount counted now that is 0
     if (DEAD_MAG.has(e.op) && e.n && (e.n.kind === 'count' || (e.n.kind === 'variable' && /\b(?:greatest|highest|total|number of)\b/i.test(String(e.n.formula || '')) && !/\bx\b/i.test(String(e.n.formula || '')))) && zero(e.n)) return true;   // (mix11 One with the Machine with no artifact: a counted formula, never X)
     // Overrun / Haze of Rage with no creature of ours: a pump, keyword or counter on each permanent we control, and none there
-    if ((e.op === 'pump' || e.op === 'grant_keyword' || e.op === 'put_counter') && f && f.all && f.controller === 'you' && !f.zone) {
+    // (house33 mix44, Start Your Engines: "Vehicles you control become artifact creatures until end of turn" with no Vehicle: change_type too)
+    if ((e.op === 'pump' || e.op === 'grant_keyword' || e.op === 'put_counter' || e.op === 'change_type') && f && f.all && f.controller === 'you' && !f.zone) {
       // tw a34 game 169 (Shalai, Voice of Plenty's "{4}{G}{G}: Put a +1/+1 counter on each creature you control" under Solemnity): a
       // counter none of them can get (Table#counterBanWhy) is none
       const ban = o => e.op === 'put_counter' && !!(g.table && g.table.counterBanWhy && g.table.counterBanWhy(o, e.counter_kind || '+1/+1'));
       let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && quietMatch(g, Object.assign({}, f, { all: null }), o, ctx && ctx.src) && !ban(o)); } catch (_) { any = true; }
+      if (!any) return true; }
+    // (house33 mix44, Start Your Engines: "Creatures you control get +2/+0 until end of turn" with only a summoning-sick creature, no
+    // attack after it): a power-only pump of our team until end of turn, in our own turn, is worth something only to creatures that
+    // may still attack this turn (none after combat)
+    if (e.op === 'pump' && f && f.all && f.controller === 'you' && !f.zone && e.duration === 'eot' && e.pump && +e.pump.p > 0 && !(+e.pump.t > 0) && g.table && g.table.active === g) {
+      let any = true; try { const mine = o => (o.home || g) === g && o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o);
+        any = g.phase === 'combat' ? g.bf.some(o => mine(o) && o.attacking) : /^(?:untap|upkeep|draw|pre|main1)$/.test(String(g.phase)) ? g.bf.some(o => mine(o) && canAttack(g, o)) : !/^(?:main2|end)$/.test(String(g.phase)); } catch (_) { any = true; }
       if (!any) return true; }
     // a return from our own graveyard with no card there it could take (Mythos of Brokkos's second half on an empty graveyard)
     if ((e.op === 'return_from_gy' || e.op === 'reanimate') && f && f.zone === 'graveyard' && e.target.who === 'you' && (e.zone_from || 'graveyard') === 'graveyard' && g.you && g.you.graveyard) {
@@ -1398,11 +1408,15 @@ function makePilot(options) {
    * opposing creature it may target; else null.
    */
   function discardWayPick(g, src, only) {
-    const rw = /\bwhen you discard an? (non)?(land|creature|artifact|instant|sorcery|enchantment)? ?card this way, [^.]*?\bdeals? (\d+) damage to target creature\b/i.exec(String((src && src.def && src.def.text) || ''));
+    // (Narset of the Ancient Way's −2: "… deals damage equal to that card's mana value to target creature or planeswalker": the damage
+    // is the discarded card's own)
+    const rw = /\bwhen you discard an? (non)?(land|creature|artifact|instant|sorcery|enchantment)? ?card this way, [^.]*?\bdeals? (?:(\d+) damage|damage equal to that card'?s mana value) to target (creature or planeswalker|creature)\b/i.exec(String((src && src.def && src.def.text) || ''));
     if (!rw || !g.table) return null;
-    const dmg = +rw[3], fits = o => { if (!rw[2]) return true; const has = o.def.types.has(rw[2]); return rw[1] ? !has : has; };
-    const kills = g.opps.some(q => !q.dead && q.game.bf.some(c => q.game.isCreature(c) && !c.phasedOut && effects.legalTarget(g, c, { src }) && q.game.chars(c).toughness - (c.damage || 0) <= dmg && !q.game.hasKw(c, 'indestructible')));
-    return kills ? g.you.hand.filter(o => o !== src && (!only || only(o)) && fits(o) && keepValue(g, o) < 60).sort((a, b) => keepValue(g, a) - keepValue(g, b))[0] || null : null;
+    const fits = o => { if (!rw[2]) return true; const has = o.def.types.has(rw[2]); return rw[1] ? !has : has; };
+    const pw = /planeswalker/i.test(rw[4]), dmgOf = o => (rw[3] ? +rw[3] : (o.def.mv || 0));
+    const victims = g.opps.filter(q => !q.dead).flatMap(q => q.game.bf.filter(c => !c.phasedOut && effects.legalTarget(g, c, { src }) && ((q.game.isCreature(c) && !q.game.hasKw(c, 'indestructible')) || (pw && c.def.types.has('planeswalker')))).map(c => ({ c, h: q.game })));
+    const kills = n => n > 0 && victims.some(({ c, h }) => (h.isCreature(c) ? h.chars(c).toughness - (c.damage || 0) : ((c.counters || {}).loyalty || 0)) <= n);
+    return g.you.hand.filter(o => o !== src && (!only || only(o)) && fits(o) && keepValue(g, o) < 60 && kills(dmgOf(o))).sort((a, b) => keepValue(g, a) - keepValue(g, b))[0] || null;
   }
   function keepValue(g, obj) {
     const d = obj.def;

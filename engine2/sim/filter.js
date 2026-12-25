@@ -450,6 +450,8 @@ function interpretText(text) {
   // Face-down permanents (morph, manifest, cloak): "that was turned face up this turn" (Kaust), "face-down", "face-up".
   eat(/\b(?:that was |that were )?turned face up this turn\b/g, (g, o) => o.turnedUpKey === g.turnKey);
   // b98 (Backslide, Weaver of Lies): "with a morph ability" (702.37b: megamorph is one), the creature as it is now (face up)
+  // house33 mix (Murasa Sproutling: "return target card with a kicker ability from your graveyard"): kicker or multikicker (702.33)
+  eat(/\bwith (?:a )?kicker abilit(?:y|ies)\b/g, (g, o) => !!(o.def && o.def.keywords && (o.def.keywords.has('kicker') || o.def.keywords.has('multikicker'))));
   eat(/\bwith (?:a )?morph abilit(?:y|ies)\b/g, (g, o) => { const mi = !o.faceDown && (o.home || g).morphInfo && (o.home || g).morphInfo(o.def); return !!mi && (mi.kind === 'morph' || mi.kind === 'megamorph'); });
   // Damage this turn (120): recorded by Game#hurt / noteDamage. "dealt damage by this creature this turn" is per source.
   { const turnOf = g => (g.table ? g.table.turnId() : g.turnKey);
