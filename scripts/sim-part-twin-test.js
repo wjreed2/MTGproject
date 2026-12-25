@@ -754,5 +754,11 @@ row('Soul-Scar Mage', () => {
   check('no gap', !H.skips().some(s => /Soul-Scar Mage/.test(s)), H.skips());
 });
 
+console.log('A draw of "the greatest power among creatures you control" with none, and no spell to cast free, is not cast (a24 game 97: Rishkar\'s Expertise cast on an empty board)');
+for (const [label, extra, want] of [['no creature, nothing else in hand', null, false], ['a Hill Giant out', 'bf', true], ['no creature, Hill Giant in hand', 'hand', true]]) row('Rishkar\'s Expertise: ' + label, () => {
+  const { log } = turn(["Rishkar's Expertise", 'Hill Giant', 'Forest x20'], null, (H) => { puts(H, 'me', 'Forest', 6); H.put("me:Rishkar's Expertise", 'hand'); if (extra) H.put('me:Hill Giant', extra === 'bf' ? undefined : extra); });
+  check(`${label}: ${want ? 'cast' : 'kept'}`, did(log, /cast Rishkar's Expertise/) === want, log.filter(l => /cast|play/.test(l)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

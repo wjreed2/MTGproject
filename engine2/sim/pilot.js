@@ -1006,6 +1006,12 @@ function makePilot(options) {
       const helps = e.op === 'pump' && !(e.pump && (+e.pump.p < 0 || +e.pump.t < 0));
       let any = true; try { any = all.some(h => (!helps || h === g) && h.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o) && F.matches(h, Object.assign({}, f, { controller: f.controller === 'you' ? null : f.controller === 'opp' ? null : f.controller }), o, ctx && ctx.src) && (f.controller !== 'you' || h === g) && (f.controller !== 'opp' || h !== g))); } catch (_) { any = true; }
       if (!any) return true; }
+    // tw a24 (Rishkar's Expertise with no creature: "You may cast a spell with mana value 5 or less from your hand without paying its
+    // mana cost" after a draw of 0): a cast from our hand with no other spell there it could cast
+    if (e.op === 'play_from_zone' && e.zone_from === 'hand' && e.target && e.target.who === 'you' && g.you && g.you.hand) {
+      const ff = Object.assign({}, (e.target && e.target.object) || {}, { zone: null, controller: null });
+      let any = true; try { any = g.you.hand.some(o => o !== (ctx && ctx.src) && !o.def.isLand && quietMatch(g, ff, o, ctx && ctx.src)); } catch (_) { any = true; }
+      if (!any) return true; }
     // Tip the Scales with no creature: "Sacrifice a creature." with none of ours to sacrifice (and the step that counts it after)
     if (e.op === 'sacrifice_forced' && e.target && e.target.who === 'you' && f && !f.all) {
       let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && quietMatch(g, Object.assign({}, f, { controller: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
