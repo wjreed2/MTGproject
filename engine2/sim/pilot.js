@@ -636,7 +636,10 @@ function makePilot(options) {
   const cursedAttacked = (g, p) => !!(g.table && g.table.curses) && g.table.games.some(x => !x.eliminated && x.bf.some(o => o.enchantsPlayer === p.game && /enchanted player is attacked/i.test(o.def.text || '')));
   const boardPower = game => !game ? 0 : game.bf.reduce((n, o) => n + (game.isCreature(o) ? Math.max(0, game.combatPower(o)) : 0), 0);
   /** "Target creature gets -N/-N until end of turn" (Dismember): N, for a spell aimed at one creature not limited to ours; else 0. */
-  const shrinkOf = e => (e && e.op === 'pump' && e.pump && !e.n && e.pump.t < 0 && e.pump.p <= 0 && e.target && e.target.object && !e.target.object.all && e.target.object.controller !== 'you' && !e.target.object.or_self ? -e.pump.t : 0);
+  // (mix53, Sickening Shoal "-X/-X" / Death Wind "Target creature gets -X/-X until end of turn", its pump only the text and an X: cast for its pitch with no creature but our
+  // own Nether Traitor, no target chosen): an X shrink is one too, judged at an X of three as the profile judges X spells
+  const xShrink = e => !!(e && e.op === 'pump' && !e.pump && e.n && e.n.kind === 'x' && /^(?:target creature gets )?-X\/-X\b/i.test(String(e.text || '').trim()));
+  const shrinkOf = e => (e && e.op === 'pump' && (xShrink(e) || (e.pump && !e.n && e.pump.t < 0 && e.pump.p <= 0)) && e.target && e.target.object && !e.target.object.all && e.target.object.controller !== 'you' && !e.target.object.or_self ? (xShrink(e) ? 3 : -e.pump.t) : 0);
   const shrinkSpell = d => { const es = spellEffects(d); return !d.isPermanent && es.length > 0 && es.every(e => shrinkOf(e) > 0); };
   const shrinkKills = (g, e, o) => { const h = o.home || g, c = h.chars(o); return c.toughness - (o.damage || 0) <= shrinkOf(e); };
   // (mix12: Black Sun's Zenith, "Put X -1/-1 counters on each creature", was judged a +1 spell and cast by a Hapatra deck into ten of
@@ -1730,8 +1733,33 @@ function makePilot(options) {
           if (!hits.length) continue;
           let ok = true;
           try { ok = (!t.subject || F.matches(h, t.subject, obj, o, obj)) && (!t.condition || F.condition(h, t.condition, { src: o }) !== false); } catch (_) { ok = true; }
+          // (house39, Beast Within at 2 life into Shadow in the Warp: "their first noncreature spell each turn"): words the cast reader
+          // reads (rd.nth), judged by its spellFits (a first spell of that kind counted whether or not one was cast before)
+          if (!ok && t.subject && t.subject.text) { try { const RC = require('./read/trigger_cast_spell'), rc = RC.read(r, o.def); if (rc && !rc.unread && rc.nth && rc.nth.f && !rc.nth.not && !rc.nth.table && rc.nth.n === 1) ok = !!RC.spellFits(g, rc.nth.f, { def: obj.def }, o, F); } catch (_) { /* as F.matches said */ } }
           if (ok) n += hits.reduce((k, e) => k + (+e.n.value || 0), 0);
         } } }
+    // (house39, Angelic Destiny at 1 life: Sram, Senior Edificer's draw on the cast, under an opponent's Scrawling Crawler "Whenever an
+    // opponent draws a card, that player loses 1 life"): what each of our draws costs, times the draws this cast sets off (the
+    // spell's own fixed draws of ours, our permanents' cast triggers that draw)
+    const per = drawToll(g);
+    if (per > 0) {
+      let draws = 0;
+      for (const e of spellEffects(obj.def)) if (e && e.op === 'draw' && !e.condition && (!e.target || e.target.who === 'you') && e.n && e.n.kind === 'fixed') draws += +e.n.value || 0;
+      for (const src of g.bf) for (const rec of src.def.triggers || []) { const t = rec.a && rec.a.trigger; if (!t || t.event !== 'cast_spell' || t.controller_scope === 'opponent' || t.condition) continue;
+        const dr = (rec.a.effects || []).filter(e => e && e.op === 'draw' && !e.condition && (!e.target || e.target.who === 'you') && e.n && e.n.kind === 'fixed'); if (!dr.length) continue;
+        let fit = false; try { fit = !t.subject || F.matches(g, t.subject, obj, src, obj); } catch (_) { fit = false; }
+        if (fit) draws += dr.reduce((k, e) => k + (+e.n.value || 0), 0); }
+      n += per * draws;
+    }
+    return n;
+  };
+  const drawToll = g => {
+    if (!g.table) return 0;
+    let n = 0;
+    for (const h of g.table.games) { if (h === g || h.eliminated) continue;
+      for (const o of h.bf) { if (o.phasedOut) continue;
+        for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'draw' || t.condition || t.once_each_turn || (t.controller_scope !== 'opponent' && t.controller_scope !== 'any')) continue;
+          for (const e of r.a.effects || []) if (e && (e.op === 'damage' || e.op === 'lose_life') && !e.condition && e.n && e.n.kind === 'fixed' && e.rd && (e.rd.player === 'evt' || e.rd.who === 'evt' || e.rd.who === 'that')) n += +e.n.value || 0; } } }
     return n;
   };
   // house36 (Nazgûl cast at 6 life with three lands under an opponent's Manabarbs, "Whenever a player taps a land for mana, this

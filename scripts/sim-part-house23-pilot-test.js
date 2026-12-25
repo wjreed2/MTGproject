@@ -2565,5 +2565,31 @@ row('Transcendence ("when you have 20 or more life, you lose the game") not cast
     check(`Transcendence at ${life} life: ${cast ? 'cast' : 'held'}, in the game`, did(r.log, /cast Transcendence/) === cast && !did(r.log, /me is out|loses the game/), r.log.filter(x => /cast|out|loses/.test(x)));
   }
 });
+row('Sickening Shoal ("Target creature gets -X/-X", pitch a black card) is removal: not cast with only our own creature to target (mix53)', () => {
+  const H = mk({ me: ['Sol Ring', 'Sickening Shoal', 'Iname, Death Aspect', 'Nether Traitor', 'Swamp x30'], op: ['Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  H.put('me:Sickening Shoal', 'hand'); H.put('me:Iname, Death Aspect', 'hand'); H.put('me:Nether Traitor');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  const n0 = H.log(/./, 99999).length; H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+  const L = H.log(/./, 99999).slice(n0);
+  check('Sickening Shoal with only Nether Traitor: kept, Iname kept', !did(L, /cast Sickening Shoal/) && !did(L, /exile Iname/), L.filter(x => /cast|exile/.test(x)));
+  const r = turn(['Sol Ring', 'Death Wind', 'Nether Traitor', 'Swamp x30'], ['Island x8'], (H, g) => { for (let i = 0; i < 4; i++) H.put('me:Swamp'); H.put('me:Death Wind', 'hand'); H.put('me:Nether Traitor'); });
+  check('Death Wind with only Nether Traitor: kept', !did(r.log, /cast Death Wind/), r.log.filter(x => /cast/.test(x)));
+});
+row('Cast tolls: "their first noncreature spell each turn" (Shadow in the Warp) and a draw our own cast trigger sets off under "whenever an opponent draws" (Scrawling Crawler) (house39)', () => {
+  const run = (life, opc, spell, mine) => {
+    const H = mk({ me: ['Sol Ring', spell, ...(mine || []), 'Forest x10', 'Plains x10', 'Island x10'], op: [opc, 'Hill Giant', 'Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    for (const n of ['Forest', 'Forest', 'Plains', 'Plains', 'Island']) H.put('me:' + n); for (const n of mine || []) H.put('me:' + n); H.put('me:' + spell, 'hand'); H.put('op:' + opc); H.put('op:Hill Giant'); g.you.life = life;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length; H.turn('me', { main1: () => real.mainPhase(g) });
+    return { L: H.log(/./, 99999).slice(n0), g };
+  };
+  for (const [life, opc, spell, mine, cast] of [[2, 'Shadow in the Warp', 'Divination', null, false], [4, 'Shadow in the Warp', 'Divination', null, true], [2, 'Shadow in the Warp', 'Grizzly Bears', null, true],
+    [2, 'Scrawling Crawler', 'Angelic Destiny', ['Sram, Senior Edificer', 'Grizzly Bears'], false], [8, 'Scrawling Crawler', 'Angelic Destiny', ['Sram, Senior Edificer', 'Grizzly Bears'], true]]) {
+    const { L, g } = run(life, opc, spell, mine);
+    check(`${spell} at ${life} life against ${opc}: ${cast ? 'cast' : 'held'}, alive`, did(L, new RegExp('cast ' + spell)) === cast && g.you.life > 0, [L.filter(x => /cast|out/.test(x)), g.you.life]);
+  }
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
