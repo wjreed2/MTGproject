@@ -1225,5 +1225,15 @@ row("Teferi's Puzzle Box, the draw step's player gone", () => {
   check('the trigger did nothing, no gap', did(H.log(/./, 99), /Teferi's Puzzle Box triggers/) && !H.skips().length, H.skips());
 });
 
+console.log('"Return target creature card from your graveyard to the battlefield. You lose life equal to its mana value." with the return stopped (r4 game 165: Death under Grafdigger\'s Cage, "life amount: its mana value")');
+row("Death under Grafdigger's Cage", () => {
+  const H = table(['Life // Death', 'Hill Giant', 'Swamp x30'], ["Grafdigger's Cage", 'Mountain x8']); const g = H.G('me');
+  H.put('me:Hill Giant', 'graveyard'); H.put('me:Life // Death', 'hand'); puts(H, 'me', 'Swamp', 3); H.put("op:Grafdigger's Cage"); H.t.active = g; g.phase = 'main1';
+  const o = g.you.hand.find(x => x.def.name === 'Life // Death'), info = g.castable(o, 'back'), l0 = g.you.life;
+  if (info) { g.cast(o, info); H.settle(); }
+  check('Hill Giant stays in the graveyard, 4 life lost', !!info && H.z('me', 'graveyard').includes('Hill Giant') && g.you.life === l0 - 4, [!!info, H.z('me', 'graveyard'), l0 - g.you.life, H.log(/./, 4)]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

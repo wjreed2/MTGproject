@@ -22687,6 +22687,9 @@ function lifeAmount(g, e, ctx, rd, s) {
   }
   if (n == null) n = F.quantity(g, e.n, ctx, 1);
   if (n == null) n = refQty(e, ctx);
+  // r4 game 165 (Death: "Return target creature card from your graveyard to the battlefield. You lose life equal to its mana value." with
+  // Grafdigger's Cage out: nothing returned): "its" is the one card targeted, still there (608.2c)
+  if (n == null && /^its mana value$/i.test(String((e.n && e.n.formula) || '').trim()) && ctx.picked) { const os = [...ctx.picked.values()].flatMap(xs => [].concat(xs || [])).filter(o => o && o.def); if (os.length === 1) n = os[0].def.mv || 0; }
   // e3 (Serene Offering cast with no target, the card pass): "equal to its mana value" with no object at all (nothing targeted,
   // nothing removed, nothing revealed): no such object, no life (608.2b: the spell would do nothing)
   if (n == null && !ctx.removed && !revIt && /^its (?:mana value|power|toughness)$/i.test(String((e.n && e.n.formula) || '').trim()) && !(ctx.picked && [...ctx.picked.values()].some(xs => xs && xs.length)) && !(ctx.last && ctx.last.length)) n = 0;
