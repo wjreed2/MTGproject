@@ -80,6 +80,9 @@ function readWords0(s0, at, def) {
   // c5c34c (Scrambleverse): "For each nonland permanent, choose a player at random. Then each player gains control of each permanent
   // for which they were chosen. Untap those permanents.": every nonland permanent to a random player (effects.js gain_control
   // scramble; the untap after it is of those, ctx.last)
+  // tw (Dack Fayden, Helping Hand): "For each of those permanents, choose a different opponent. Each opponent gains control of the
+  // permanent for which they were chosen.": what the step before put onto the battlefield (ctx.last), one to each opponent (effects.js deal_opps)
+  if (/^for each of those permanents, choose a different opponent\. each opponent gains control of the permanent for which they were chosen\.?$/.test(lc(String(s0 || '')).trim())) return { form: 'deal_opps' };
   if (/^for each nonland permanent, choose a player at random\. then each player gains control of each permanent for which they were chosen\.?$/.test(lc(String(s0 || '')).trim())) return { form: 'scramble' };
   // c5c34c (Fumble): "Return target creature to its owner's hand. Gain control of all Auras and Equipment that were attached to it,
   // then attach them to another creature.": the Auras and Equipment the returned creature wore (lastHost), now yours, each onto

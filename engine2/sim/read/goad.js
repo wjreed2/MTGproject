@@ -57,6 +57,8 @@ function readWords(s, xOk) {
   // T326 (Jon Irenicus, Shattered One): "It's goaded for the rest of the game and it gains "This creature can't be sacrificed."": the creature
   // just given (ctx.last), forever; the quoted ability is read/grant_ability.js's no_sac
   if (/^it'?s goaded for the rest of the game and it gains "this creature can'?t be sacrificed\.?"$/.test(s)) return { form: 'it', whose: 'any', may: false, forever: true };
+  // tw (Dack Fayden, Helping Hand: "Put those creature cards onto the battlefield, then shuffle. They're goaded for the rest of the game."): what the step before put there
+  if (/^(?:they'?re|they are) goaded for the rest of the game$/.test(s)) return { form: 'it', whose: 'any', may: false, forever: true };
   if (/^the tokens? (?:are|is) goaded for the rest of the game$/.test(s)) return { form: 'tokens', whose: 'any', forever: true };
   // T326 (The War Games): "The tokens are goaded for as long as this Saga remains on the battlefield.": every token the chapter made, each
   // player's (701.15b: yours too), while the Saga stays (effects.js: goad.aura = the Saga, as an Aura's goad: Game#mustAttackNow)

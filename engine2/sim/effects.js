@@ -6496,6 +6496,13 @@ const OPS = {
       for (const o of xb) if (o.zone === 'battlefield') A.takeControl(o, {});
       return true;
     }
+    if (rd.form === 'deal_opps') {   // tw (Dack Fayden, Helping Hand; read/gain_control.js): each of those permanents to a different opponent, in turn order
+      if (ctx.announcing) return false;
+      const mine = [].concat(ctx.last || []).filter(o => o && o.def && o.zone === 'battlefield' && (o.home || g) === g);
+      const opps = g.livingOpps().map(p => p.game).filter(h => h && !h.eliminated), out = [];
+      mine.slice(0, opps.length).forEach((o, i) => { const x = opps[i].takeControl(o, {}); if (x) out.push(x); });
+      ctx.last = out; return out.length > 0;
+    }
     if (rd.form === 'scramble') {   // c5c34c (Scrambleverse, read/gain_control.js): each nonland permanent to a player chosen at random (the game's rng)
       if (ctx.announcing) return false;
       const pls = T.games.filter(h => !h.eliminated && !h.over), out = [];
@@ -22253,6 +22260,7 @@ function putOf(g, e, ctx, rd, f) {
       ctx.revealed = ctx.revealed.filter(o => o.zone === 'library');
       if (picks.length) g.note(`    put onto the battlefield: ${picks.map(o => o.def.name).join(', ')}`);
       if (rd.shuffleRest) { g.shuffle(g.you.library); ctx.revealed = []; g.note('    shuffles the rest into the library'); }   // T97: "then shuffle the rest of the revealed cards into your library"
+      ctx.last = picks.filter(o => o.zone === 'battlefield');   // (tw, Dack Fayden, Helping Hand: "They're goaded …", "… gains control of the permanent …")
       return picks.length > 0;
     }
     // T20: "put that card onto the battlefield" after a reveal-until: the one card it found, not every revealed permanent

@@ -424,5 +424,13 @@ row('Morlun, Devourer of Spiders: a token copy\'s "When ~ enters, he deals X dam
   check('the copy was not cast: X is 0, no damage; no gap', H.G('op').you.life === 40 && H.G('op2').you.life === 40 && !H.skips().length, [H.G('op').you.life, H.skips()]);
 });
 
+row('Dack Fayden, Helping Hand: reveal until X creature cards, onto the battlefield, goaded for the rest of the game, one to each opponent (a10)', () => {
+  const H = table(['Dack Fayden, Helping Hand', 'Plains', 'Savannah Lions', 'Plains', 'Hill Giant', 'Craw Wurm', 'Plains x20'], ['Plains x30'], ['Plains x30']); const g = H.G('me');
+  H.t.active = g; g.phase = 'main1'; H.put('me:Dack Fayden, Helping Hand', 'hand'); H.cast('me:Dack Fayden, Helping Hand', { pool: ['W', 'W', 'C', 'C', 'C', 'C'] }); H.settle();
+  const cr = s => H.G(s).bf.filter(o => !o.def.isLand && o.def.types.has('creature'));
+  const a = cr('op'), b = cr('op2'), gd = o => !!(o.goadedBy || o.goad);
+  check('two creatures put, one to each opponent, both goaded; Dack keeps none; no gap', a.length === 1 && b.length === 1 && gd(a[0]) && gd(b[0]) && cr('me').length === 1 && !H.skips().length, [a.map(o => o.def.name), b.map(o => o.def.name), cr('me').map(o => o.def.name), H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
