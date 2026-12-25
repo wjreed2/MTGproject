@@ -304,6 +304,9 @@ const READ = [
   // T326 (Lamplight Phoenix): "you may exile it and collect evidence 4. If you do": the dead card exiled with the evidence (kwaction.js exileIt)
   [/^you may exile it and collect evidence (\d+)\. if you do$/, m => ({ k: 'kwact', act: 'evidence', n: +m[1], exileIt: true, when: false, words: 'you may exile it and collect evidence ' + m[1] })],
   [/^you may (forage|collect evidence (\d+))(?:\. (if|when) you do)?$/, m => ({ k: 'kwact', act: m[1] === 'forage' ? 'forage' : 'evidence', n: m[2] ? +m[2] : null, when: m[3] === 'when', words: 'you may ' + m[1] })],
+  // tw a48 (Incinerator of the Guilty): "you may collect evidence X. When you do, … deals X damage to …": X chosen as it resolves
+  // (effects.js runList: the reflexive trigger's X)
+  [/^you may collect evidence x\. (if|when) you do$/, m => ({ k: 'kwact', act: 'evidence', n: 'x', when: m[1] === 'when', words: 'you may collect evidence X' })],
   // T69: "If time gets more votes", "If knowledge gets more votes or the vote is tied" (701.38: the ability's own vote, ctx.votes)
   [/^if ([a-z][a-z' -]*?) gets more votes( or the vote is tied)?$/, m => ({ k: 'votes', opt: m[1], tie: !!m[2] })],
   // T326 (Rogue Skycaptain): "You may pay {2} for each wage counter on it. If you don't": the cost once per counter of that kind

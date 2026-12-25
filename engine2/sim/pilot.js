@@ -4292,7 +4292,7 @@ function makePilot(options) {
         const aimed = p => amt * g.table.stack.filter(it => it.g === g && it.obj && it.obj !== ctx.src && (it.obj.def === d0 || (base && it.obj.def === base) || (it.obj.copyOf && it.obj.copyOf.def === d0)) && it.ctx && it.ctx.anyPick)
           .reduce((n, it) => n + [...it.ctx.anyPick.values()].filter(q => q && q.opp && gameOf(q) === gameOf(p)).length, 0);
         const left = p => { const h = gameOf(p); return h && h.you ? h.you.life - aimed(p) : 1; };
-        if (amt > 0 && left(first) <= 0) { const alt = players.filter(p => p !== first && left(p) > 0).sort((a, b) => left(a) - left(b))[0]; if (alt) first = alt; }
+        if (amt > 0 && (gameOf(first).you || {}).life > 0 && aimed(first) > 0 && left(first) <= 0) { const alt = players.filter(p => p !== first && left(p) > 0).sort((a, b) => left(a) - left(b))[0]; if (alt) first = alt; }
       }
       if (first && out.length < spec.n && (!spec.divided || left > 0 || out.length < (spec.min || 0))) out.push(first);
       for (const p of players) if (out.length < (spec.min || 0) && !out.includes(p)) out.push(p);

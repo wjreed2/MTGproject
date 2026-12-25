@@ -24656,7 +24656,7 @@ function runList0(g, list, ctx) {
       // c5c34c (Industrial Advancement "you may sacrifice a creature. If you do, look at the top X cards …, where X is that creature's mana
       // value"): a branch whose condition is the bare sacrifice, none among its own effects: performed the same way
       const sacBr = !sacIf && !ctx.announcing && e.op === 'branch' && e.sub && e.sub.length && e.condition && /^you may sacrifice (?:an?|another) [a-z, ]+$/i.test(String(e.condition.text || '').trim()) && !e.sub.some(x => x && /^sacrifice/.test(x.op || '')) && /\bif you do\b/i.test(String(e.text || ctx.abilityText || ''));
-      const ka = sacIf || sacBr ? Object.assign({}, RB.read({ text: e.condition.text.trim().replace(/\. if you do,?$/i, '') + '. When you do' }) || {}, { when: false })
+      let ka = sacIf || sacBr ? Object.assign({}, RB.read({ text: e.condition.text.trim().replace(/\. if you do,?$/i, '') + '. When you do' }) || {}, { when: false })
         : !ctx.announcing && (e.op === 'branch' && e.sub && e.sub.length || lone) && e.condition ? RB.read(e.condition) : null;
       if (ka && ka.k === 'kwact' && lone) {
         const KA = require('./kwaction');
@@ -24672,6 +24672,20 @@ function runList0(g, list, ctx) {
       }
       if (ka && ka.k === 'kwact') {
         const KA = require('./kwaction');
+        /* tw a48 (Incinerator of the Guilty: "you may collect evidence X. When you do, this creature deals X damage to each creature
+           and planeswalker that player controls"): X up to the graveyard's total mana value; the AI's X kills the most of that
+           player's creatures and planeswalkers (none to kill: not collected); the person names X */
+        if (ka.act === 'evidence' && ka.n === 'x') {
+          const have = g.you.graveyard.reduce((n, c) => n + (c.def.mv || 0), 0), ev = ctx.evt || {}, ph = ev.opp ? (ev.opp.game || ev.opp) : ev.victim && ev.victim !== g ? ev.victim : null;
+          let k = 0;
+          if (g.isHuman && g.pilot.choosePayX) k = Math.max(0, Math.min(have, g.pilot.choosePayX(g, ctx.src, have, 'collect evidence X') | 0));
+          else if (ph && ph.bf) {
+            const need = ph.bf.filter(o => o.zone === 'battlefield' && (ph.isCreature(o) || o.def.types.has('planeswalker'))).map(o => ph.isCreature(o) ? Math.max(1, ph.chars(o).toughness - (o.damage || 0)) : Math.max(1, (o.counters || {}).loyalty || 1)).filter(n => n <= have);
+            k = need.length ? Math.max(...need) : 0;
+          }
+          if (!k) { g.note(`    ${g.name} does not collect evidence`); ctx.prevDid = false; continue; }
+          ka = Object.assign({}, ka, { n: k, words: 'you may collect evidence ' + k }); ctx.x = k;
+        }
         const yes = KA.can(g, ka, ctx.src) && (g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, ka.words) : true);
         const did = yes && KA.perform(g, ka, ctx.src);
         if (!did) { g.note(`    ${g.name} does not ${ka.words.replace(/^you may /, '')}`); ctx.prevDid = false; continue; }
