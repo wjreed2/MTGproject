@@ -166,7 +166,10 @@ function classify(e, rd, w0, at, a, def) {
         // T326: "any number of untapped Vampire creatures you control" (Urge to Feed): a creature subtype and the type
         || ((x => x ? { types: ['creature'], sub: [x[1][0].toUpperCase() + x[1].slice(1)] } : null)(/^([a-z]+) creature$/.exec(kind)));
       if (!filt) return unread(w);
-      return set('own_choice', { n, kind: filt, may: /^you may\b/.test(w) || rd.may });
+      // tw (Yotia Declares War II: "Tap any number of untapped artifacts you control. When you do, this Saga deals that much damage to …"):
+      // the number tapped is the reflexive trigger's "that much" (effects.js tap ctx.amount)
+      const amountWay = n === 'any' && /\btap any number of untapped [a-z ,/]+ you control\. when you do, [^.]*\bthat (?:much|many)\b/.test(at) || undefined;
+      return set('own_choice', { n, kind: filt, may: /^you may\b/.test(w) || rd.may, amountWay });
     } }
   // this permanent
   if ((f.or_self && !f.types && !f.sub) || /^(?:you may )?tap (?:this (?:creature|artifact|land|permanent|enchantment|vehicle)|~)$/.test(w)) return set('self');

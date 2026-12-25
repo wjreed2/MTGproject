@@ -520,5 +520,13 @@ row('Dúnedain Rangers: "Whenever a land you control enters, if you don\'t contr
   check('first land: tempted (a Ring-bearer now); second: not again; no gap', t1 === 1 && t2 === 1 && !!g.ringBearer && !H.skips().length, [t1, t2, H.skips()]);
 });
 
+row('Yotia Declares War II: "Tap any number of untapped artifacts you control. When you do, this Saga deals that much damage …" (a10, a14)', () => {
+  const H = table(['Yotia Declares War', 'Ornithopter', 'Mind Stone', 'Mountain x30'], ['Hill Giant', 'Plains x30'], ['Plains x30']); const g = H.G('me');
+  H.t.active = g; g.phase = 'main1'; H.put('me:Ornithopter'); H.put('me:Mind Stone'); const h = H.put('op:Hill Giant'); H.settle();
+  const y = H.put('me:Yotia Declares War'); const rec = y.def.triggers[1];
+  ER.run(g, rec.a.effects, { src: y, trigger: true, rec, abilityText: rec.a.text }); H.settle();
+  check('three artifacts tapped: 3 damage, the Hill Giant dies; no gap', did(H.log(/./, 20), /3 damage to op's Hill Giant/) && h.zone === 'graveyard' && !H.skips().length, [h.zone, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

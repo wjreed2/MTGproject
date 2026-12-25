@@ -17761,6 +17761,7 @@ function tapUntap(g, e, ctx, rd, picks, verb) {
     }
   }
   if (verb === 'tap' || rd.toggle) ctx.tappedWay = tapped.slice();   // P35e: 'for each creature tapped this way'
+  if (verb === 'tap' && rd.amountWay) ctx.amount = tapped.length;   // tw (Yotia Declares War: "When you do, … that much damage")
   if (verb === 'tap') ctx.tapPicks = picks.filter(o => o && o.zone === 'battlefield');   // T288: "each of those creatures" (put_counter anaphor 'tapped_all')
   for (const o of tapped) (o.home || g).tappedNow([o], { tapper: g });   // T250: who tapped it (read/trigger_tap.js tapper)
   for (const o of untapped) (o.home || g).untappedNow([o]);
