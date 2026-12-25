@@ -1454,5 +1454,30 @@ row('Two Uchuulons, two cards', () => {
   check('both exiled, nothing fizzles', !H.G('op').you.graveyard.length && !did(log, /fizzles/), log.filter(x => /target|exile|fizzle/.test(x)));
 });
 
+console.log('"If target creature has toughness 5 or greater, it gets +4/-4 … Otherwise, it gets +4/-X …" is a combat trick: not cast in a main phase on a wall (a44 game 11: Blood Lust on its own Wall of Wood, turn 2)');
+row('Blood Lust', () => {
+  const run = mine => turn(['Blood Lust', mine, 'Mountain x20'], null, (H, g) => { puts(H, 'me', 'Mountain', 2); H.put('me:' + mine); g.move(g.you.library.find(o => o.def.name === 'Blood Lust'), 'hand'); }).log;
+  const wall = run('Wall of Wood'), bears = run('Grizzly Bears'), at = bears.findIndex(x => /attack with/.test(x)), cast = bears.findIndex(x => /cast Blood Lust/.test(x));
+  check('kept with only a wall; cast on the attacking Bears in combat', !did(wall, /cast Blood Lust/) && at >= 0 && cast > at, [wall, bears]);
+});
+
+console.log('Storm copies of a damage spell pass over a player the copies already on the stack will kill (a45 game 11: 25 Grapeshot copies at one opponent on 8 life, 17 fizzled)');
+row('Grapeshot storm, 3 life and 10 life', () => {
+  const H = table(['Grapeshot', 'Ornithopter x5', 'Mountain x20']);
+  puts(H, 'me', 'Mountain', 3); for (let i = 0; i < 5; i++) H.cast('me:Ornithopter');
+  H.G('op').you.life = 3; H.G('op2').you.life = 10;
+  H.cast('me:Grapeshot');
+  check('three at the 3-life player, three at the other, none fizzles', H.G('op').you.life === 0 && H.G('op2').you.life === 7 && !H.log(/fizzles/, 40).length, [H.G('op').you.life, H.G('op2').you.life]);
+});
+
+console.log('"Target player reveals a card at random from their hand. ~ deals damage to that player equal to that card\'s mana value." aims at an opponent (a45 game 11: 14 Ignite Memories copies at their own caster, empty hand)');
+row('Ignite Memories', () => {
+  const H = table(['Ignite Memories', 'Mountain x20'], ['Craw Wurm x3', 'Plains x20'], ['Craw Wurm x3', 'Plains x20']);
+  puts(H, 'me', 'Mountain', 5);
+  for (const s of ['op', 'op2']) { const h = H.G(s); h.you.hand.slice().forEach(o => h.move(o, 'library')); h.move(h.you.library.find(o => o.def.name === 'Craw Wurm'), 'hand'); }
+  H.cast('me:Ignite Memories');
+  check('an opponent takes 6 (Craw Wurm), the caster none', H.G('me').you.life === 40 && H.G('op').you.life + H.G('op2').you.life === 74, [H.G('me').you.life, H.G('op').you.life, H.G('op2').you.life]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

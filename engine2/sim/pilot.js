@@ -567,7 +567,15 @@ function makePilot(options) {
     if (d._trick !== undefined) return d._trick;
     let out = null;
     if (isInstant(d) && !d.isPermanent) {
-      const es = spellEffects(d);
+      let es = spellEffects(d), to1 = false;
+      /* "If target creature has toughness 5 or greater, it gets +4/-4 until end of turn. Otherwise, it gets +4/-X until end of turn,
+         where X is its toughness minus 1." (Blood Lust): a condition arm and its "Otherwise" arm, each a pump of the same target. Read
+         as one trick: the smaller power, and its toughness taken as 1 (each arm leaves it at 1 or more, never more than it had) */
+      const arms = es.length === 2 && es.every(e => e.op === 'branch' && e.condition && (e.sub || []).length === 1 && e.sub[0].op === 'pump') && !require("./read/branch").isOtherwise(es[0].condition) && require("./read/branch").isOtherwise(es[1].condition) ? es.map(e => e.sub[0]) : null;
+      if (arms) {
+        const pw = arms.map(e => e.pump && !e.n ? { p: +e.pump.p, t: +e.pump.t } : (m => m ? { p: +m[1], t: null } : null)(/\bgets \+(\d+)\/-X until end of turn, where X is its toughness minus 1\b/i.exec(String(e.text || ''))));
+        if (pw.every(Boolean) && pw.some(x => x.t === null || x.t < 0)) { to1 = true; es = [Object.assign({}, arms[0], { pump: { p: Math.min(...pw.map(x => x.p)), t: -1 } })]; }
+      }
       if (!es.some(e => effects.isPhantom(e) || e.op === 'damage' || e.op === 'counter_spell' || (ex('shrink') && shrinkOf(e) > 0))) {
         let p = 0, t = 0, single = false; const kws = [];
         for (const e of es) {
@@ -577,7 +585,7 @@ function makePilot(options) {
           else if (e.op === 'put_counter' && (e.counter_kind || '+1/+1') === '+1/+1') { p += 1; t += 1; single = true; }
           else if (e.op === 'grant_keyword' && COMBAT_KW.has(String(e.keyword || '').toLowerCase())) { kws.push(String(e.keyword).toLowerCase()); single = true; }
         }
-        if (single && (p || t || kws.length)) out = { p, t, kws };
+        if (single && (p || t || kws.length)) out = to1 ? { p, t, kws, to1 } : { p, t, kws };
       }
     }
     return (d._trick = out);
@@ -4274,7 +4282,18 @@ function makePilot(options) {
       let left = per;
       for (const p of theirs) { if (out.length >= spec.n) break; const k = spec.divided ? need(p.obj) : per; if ((spec.divided ? left - k >= 0 : need(p.obj) <= per) && out.length < spec.n) { out.push(p); if (spec.divided) left -= k; } }
       const opp = g.targetOpp && g.targetOpp(), players = cs.filter(p => p.opp);
-      const first = players.find(p => opp && p.opp === opp) || players[0];
+      let first = players.find(p => opp && p.opp === opp) || players[0];
+      /* a45 game 11 (Grapeshot's 25 storm copies all at one opponent on 8 life, 17 fizzled): the damage our copies of this spell on
+         the stack already aim at a player counts; one they will already kill is passed over for the opponent closest to dying */
+      if (first && first.opp && g.table && ctx && ctx.src && ctx.src.def && !spec.divided) {
+        const d0 = ctx.src.def, base = d0 && (ctx.src.copyOf ? ctx.src.copyOf.def : null);
+        const amt = per || ((spellEffects(d0).find(e => e.op === 'damage' && e.n && e.n.kind === 'fixed') || {}).n || {}).value || 0;
+        const gameOf = p => (p.opp && (p.opp.game || p.opp)) || null;
+        const aimed = p => amt * g.table.stack.filter(it => it.g === g && it.obj && it.obj !== ctx.src && (it.obj.def === d0 || (base && it.obj.def === base) || (it.obj.copyOf && it.obj.copyOf.def === d0)) && it.ctx && it.ctx.anyPick)
+          .reduce((n, it) => n + [...it.ctx.anyPick.values()].filter(q => q && q.opp && gameOf(q) === gameOf(p)).length, 0);
+        const left = p => { const h = gameOf(p); return h && h.you ? h.you.life - aimed(p) : 1; };
+        if (amt > 0 && left(first) <= 0) { const alt = players.filter(p => p !== first && left(p) > 0).sort((a, b) => left(a) - left(b))[0]; if (alt) first = alt; }
+      }
       if (first && out.length < spec.n && (!spec.divided || left > 0 || out.length < (spec.min || 0))) out.push(first);
       for (const p of players) if (out.length < (spec.min || 0) && !out.includes(p)) out.push(p);
       for (const p of cs) if (out.length < (spec.min || 0) && !out.includes(p) && !p.self) out.push(p);
@@ -5323,7 +5342,7 @@ function makePilot(options) {
       for (const o of g.you.hand) { const tk = trickOf(o.def); if (!tk) continue; const info = handCast(g, o); if (info) cards.push({ o, tk, info }); }
       if (!cards.length) return null;
       const withMod = (obj, tk, fn) => {
-        const add = [{ p: tk.p, t: tk.t, until: 'eot' }].concat(tk.kws.map(kw => ({ kw, until: 'eot' })));
+        const add = [{ p: tk.p, t: tk.to1 ? 1 - g.chars(obj).toughness : tk.t, until: 'eot' }].concat(tk.kws.map(kw => ({ kw, until: 'eot' })));
         const before = obj.mods;
         obj.mods = (before || []).concat(add); g.dirty();
         const r = fn();

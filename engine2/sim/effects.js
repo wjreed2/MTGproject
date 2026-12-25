@@ -1673,7 +1673,9 @@ const selfCounters = (e, ctx) => !!(e && e.op === 'put_counter' && (((e.counter_
 // or a keyword that only helps, for all of one target player's creatures: the AI's own
 const HELP_KW = /^(?:haste|flying|trample|vigilance|lifelink|deathtouch|first strike|double strike|menace|reach|hexproof|indestructible|shroud)$/i;
 const selfBoost = e => !!(e && e.target && e.target.object && e.target.object.all && ((e.op === 'pump' && e.pump && (+e.pump.p || 0) >= 0 && (+e.pump.t || 0) >= 0 && ((+e.pump.p || 0) + (+e.pump.t || 0)) > 0) || (e.op === 'grant_keyword' && HELP_KW.test(String(e.keyword || '').trim()))));
-function aiSelf(e, ctx) { const ops = [e.op].concat(ctx.tpChain || []), sc = selfCounters(e, ctx); return (PLAYER_SELF_OPS.has(e.op) || sc || selfBoost(e)) && !ops.some((o, i) => PLAYER_HARM_OPS.has(o) && !(i === 0 && sc)); }
+// a45 game 11 (Ignite Memories: "Target player reveals a card at random from their hand. Ignite Memories deals damage to that player
+// equal to that card's mana value."): a look or reveal whose player is then dealt damage is aimed at an opponent
+function aiSelf(e, ctx) { const ops = [e.op].concat(ctx.tpChain || []), sc = selfCounters(e, ctx); return (PLAYER_SELF_OPS.has(e.op) || sc || selfBoost(e)) && !ops.some((o, i) => (PLAYER_HARM_OPS.has(o) || (i > 0 && o === 'damage' && (e.op === 'reveal' || e.op === 'look_at'))) && !(i === 0 && sc)); }
 /** "That player" / "target player" in an effect, as runList sets it for each effect: the cursed player, else the event's. */
 function thatOppOf(g, ctx) { const ep = ctx.src && ctx.src.enchantsPlayer; return ep && ep !== g && g.table ? (g.opps.find(p => p.game === ep) || null) : (ctx.evt && ctx.evt.opp) || dmgSrcOpp(g, ctx) || aimerOpp(g, ctx) || ctx.modeChooser || stepOpp(g, ctx) || (ctx.tpLast && ctx.tpLast.opp) || (ctx.chooseOpp && ctx.chooseOpp.opp) || null; }   // (t326 Keeper of the Dead: the opponent chosen as it was activated)   // (tpLast: "target player … that player controls", Yosei)
 // T126: "Whenever ~ becomes the target of a spell or ability an opponent controls, destroy target nonland permanent that player
