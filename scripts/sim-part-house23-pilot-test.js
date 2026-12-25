@@ -2453,5 +2453,29 @@ row('Narset of the Ancient Way −2: the AI discards a nonland card whose mana v
   check('Narset: Hill Giant discarded, 4 damage kills op\'s Hill Giant', did(L, /discards Hill Giant/) && did(L, /4 damage to op's Hill Giant/) && O.you.graveyard.some(o => nm(o) === 'Hill Giant'), L);
   check('Narset: no gap', H.skips().length === 0, H.skips());
 });
+row('Devour in Shadow / Vendetta: never aimed at a creature whose toughness would take our life to 0 (house33 mix46)', () => {
+  for (const card of ['Devour in Shadow', 'Vendetta']) for (const life of [3, 5]) {
+    const r = turn(['Sol Ring', card, 'Swamp x10'], ['Shivan Dragon', 'Hill Giant', 'Island x8'], (H, g) => { for (let i = 0; i < 3; i++) H.put('me:Swamp'); H.put('me:' + card, 'hand'); H.put('op:Shivan Dragon'); H.put('op:Hill Giant'); g.you.life = life; });
+    const out = did(r.log, /me is out/), cast = did(r.log, new RegExp('cast ' + card));
+    if (life === 3) check(card + ' at 3 life: not cast (Hill Giant 3 and Shivan Dragon 5 toughness would kill us)', !cast && !out, r.log.filter(x => /cast|target|out/.test(x)));
+    else check(card + ' at 5 life: Hill Giant, not Shivan Dragon; still alive', cast && did(r.log, /targeting op's Hill Giant/) && !out && r.g.you.life === 2, [r.log.filter(x => /cast|target|out/.test(x)), r.g.you.life]);
+  }
+});
+row('Reanimate: not cast when every creature card it could return would take our life to 0 (house35)', () => {
+  for (const life of [3, 5]) {
+    const r = turn(['Sol Ring', 'Reanimate', 'Shivan Dragon', 'Hill Giant', 'Swamp x10'], ['Island x8'], (H, g) => { H.put('me:Swamp'); H.put('me:Reanimate', 'hand'); H.put('me:Shivan Dragon', 'graveyard'); H.put('me:Hill Giant', 'graveyard'); g.you.life = life; });
+    const out = did(r.log, /me is out/), cast = did(r.log, /cast Reanimate/);
+    if (life === 3) check('Reanimate at 3 life: not cast (Hill Giant 4, Shivan Dragon 6)', !cast && !out, r.log.filter(x => /cast|target|out/.test(x)));
+    else check('Reanimate at 5 life: Hill Giant returned, still alive', cast && did(r.log, /return Hill Giant/) && !out && r.g.you.life === 1, [r.log.filter(x => /cast|target|return|out/.test(x)), r.g.you.life]);
+  }
+});
+row('Devour in Shadow at 3 life with a small creature of ours: still not cast (a removal spell aims at an opponent\'s) (house33)', () => {
+  const r = turn(['Sol Ring', 'Devour in Shadow', 'Grizzly Bears', 'Swamp x10'], ['Shivan Dragon', 'Island x8'], (H, g) => { for (let i = 0; i < 3; i++) H.put('me:Swamp'); H.put('me:Devour in Shadow', 'hand'); H.put('me:Grizzly Bears'); H.put('op:Shivan Dragon'); g.you.life = 3; });
+  check('Devour in Shadow: kept in hand, alive', !did(r.log, /cast Devour in Shadow/) && !did(r.log, /me is out/), r.log.filter(x => /cast|target|out/.test(x)));
+});
+row('Waxing Moon: not cast with no creature of ours ("up to one target Werewolf you control" and a team trample) (house35)', () => {
+  const r = turn(['Sol Ring', 'Waxing Moon', 'Forest x10'], ['Island x8'], (H, g) => { H.put('me:Forest'); H.put('me:Forest'); H.put('me:Waxing Moon', 'hand'); });
+  check('Waxing Moon: kept in hand', !did(r.log, /cast Waxing Moon/), r.log.filter(x => /cast/.test(x)));
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
