@@ -3241,7 +3241,9 @@ function makePilot(options) {
       const feeds = o => { if (M.against || !g.table) return 0; let v = 0; for (const x of [].concat(o)) { const w = x && x.target && x.target.who; if (!x || (w !== 'each_player' && w !== 'each_opponent')) continue;
         if (x.op === 'sacrifice_forced' && profits('sacrifice')) v += 2 * g.livingOpps().filter(p => p.game.bf.some(c => p.game.isCreature(c))).length;
         if (x.op === 'discard' && profits('discard')) v += 1.5 * g.livingOpps().filter(p => p.game.you.hand.length).length; } return v; };
-      const opts = M.options.map((o, i) => { const t = toll(o); return { i, v: lostFight(o) ? -1 : t != null ? sign * t : sign * (effects.estimate(g, o, ctx) + tie(o)) + (hits(o) ? 2 : 0) + feeds(o) }; }).filter(o => legal.includes(o.i)).sort((a, b) => b.v - a.v || a.i - b.i);
+      // tw a23 (Spellweaver Volute's copy of Temur Charm countered its own Farseek): a counter mode with no opponent's spell on the stack
+      const deadCounter = o => !M.against && [].concat(o).some(x => x && x.op === 'counter_spell') && !(g.table && g.table.stack.some(it => it.kind === 'spell' && it.g !== g && it.obj && it.obj.zone === 'stack'));
+      const opts = M.options.map((o, i) => { const t = toll(o); return { i, v: lostFight(o) || deadCounter(o) ? -1 : t != null ? sign * t : sign * (effects.estimate(g, o, ctx) + tie(o)) + (hits(o) ? 2 : 0) + feeds(o) }; }).filter(o => legal.includes(o.i)).sort((a, b) => b.v - a.v || a.i - b.i);
       const max = M.max != null ? M.max : Math.max(1, M.choose || 1), min = M.min != null ? Math.min(M.min, max) : max;
       const picks = [];
       if (M.repeat) { const best = opts[0]; while (best && picks.length < max && (best.v > 0 || picks.length < min)) picks.push(best); }

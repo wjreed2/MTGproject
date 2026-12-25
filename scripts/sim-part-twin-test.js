@@ -711,5 +711,18 @@ row('Gale, Waterdeep Prodigy + Mana Leak', () => {
   check('Mana Leak stays in the graveyard, Divination resolves', !H.log(/cast Mana Leak/, 5).length && H.z('me', 'graveyard').includes('Mana Leak') && H.z('me', 'graveyard').includes('Divination'), [H.z('me', 'graveyard'), H.log(/./, 8)]);
 });
 
+console.log('A modal spell\'s counter mode is not chosen with no opponent\'s spell on the stack (a23 game 118: a free copy of Temur Charm countered its caster\'s own Farseek)');
+row('Temur Charm', () => {
+  const H = table(['Temur Charm', 'Divination', 'Forest x20']); const g = H.G('me');   // (no creature: the pump-and-fight mode has no legal target)
+  H.put('me:Divination', 'hand'); H.put('me:Temur Charm', 'hand');
+  const dv = g.you.hand.find(o => o.def.name === 'Divination'); g.move(dv, 'stack'); H.t.stack.push({ kind: 'spell', g, obj: dv, label: 'Divination', resolve() {} });   // (its own spell on the stack, as Farseek was)
+  const card = g.you.hand.find(o => o.def.name === 'Temur Charm');
+  const e = card.def.statics.flatMap(r => r.a.effects || []).find(x => x && x.op === 'modal');
+  const opts = e ? e.modes.options.map(o => [].concat(o).map(x => x.op).join()) : [];
+  const picks = e ? makePilot().chooseModes(g, Object.assign({}, e, { modes: Object.assign({}, e.modes, { legal: [1, 2] }) }), { src: card }) : null;
+  check('the counter mode is not picked against its own spell', !!picks && picks.length > 0 && picks.every(i => !/counter_spell/.test(opts[i])), [picks, opts]);
+  H.t.stack.length = 0;
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
