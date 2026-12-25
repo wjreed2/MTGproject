@@ -696,7 +696,9 @@ function makePilot(options) {
       if (!effects.isPhantom(e) || e.op === 'counter_spell' || e.op === 'tap') continue;
       if (e.op === 'fight' && !g.bf.some(o => g.isCreature(o))) continue;
       const f = Object.assign({}, e.target && e.target.object, { controller: null });
-      for (const o of g.foreignBf()) if (F.matches(g, f, o, null) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud')) best = Math.max(best, threat(g, o));
+      // (tw a25: Chaos Warp cast at Emrakul, the Promised End, protection from instants: no legal target, so its own Mountain went)
+      const prot = o => { try { return require('./table').protectedFrom(o.home || g, o, { def, home: g, zone: 'stack' }); } catch (_) { return false; } };
+      for (const o of g.foreignBf()) if (F.matches(g, f, o, null) && !g.hasKw(o, 'hexproof') && !g.hasKw(o, 'shroud') && !prot(o)) best = Math.max(best, threat(g, o));
     }
     return best;
   }

@@ -811,5 +811,17 @@ row('Liege of the Tangle', () => {
   check('no gap', !H.skips().some(s => /Liege of the Tangle/.test(s)), H.skips());
 });
 
+console.log('Chaos Warp does not choose Emrakul, the Promised End (protection from instants), and is not cast when that is the only target (a25 game 39)');
+row('Chaos Warp: a Hill Giant beside Emrakul', () => {
+  const H = table(['Chaos Warp', 'Mountain x20'], ['Emrakul, the Promised End', 'Hill Giant', 'Plains x8']); const g = H.G('me');
+  puts(H, 'me', 'Mountain', 3); H.put('me:Chaos Warp', 'hand'); H.put('op:Emrakul, the Promised End'); H.put('op:Hill Giant');
+  H.t.active = g; g.phase = 'main1'; H.cast('me:Chaos Warp'); H.settle();
+  check('Hill Giant goes, Emrakul stays', !H.bf('op').includes('Hill Giant') && H.bf('op').includes('Emrakul, the Promised End') && !H.log(/can't be the target of Chaos Warp/, 9).length, [H.bf('op'), H.log(/./, 6)]);
+});
+row('Chaos Warp: only Emrakul', () => {
+  const { log } = turn(['Chaos Warp', 'Mountain x20'], ['Emrakul, the Promised End', 'Plains x8'], (H) => { puts(H, 'me', 'Mountain', 4); H.put('me:Chaos Warp', 'hand'); H.put('op:Emrakul, the Promised End'); });
+  check('kept', !did(log, /cast Chaos Warp/), log.filter(l => /cast|tuck|target/.test(l)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
