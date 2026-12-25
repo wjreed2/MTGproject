@@ -1129,7 +1129,8 @@ function makePilot(options) {
           const other = hit.some(o => o.tapped && (o.def.activated || []).some(r => r && r.a && r.a.cost && r.a.cost.tap));
           // each tapped to pay for it, then untapped: what they make again (Sol Ring two) at least its mana value (house23 Vitalize beside one Elf, break-even)
           const makes = o => Math.max(g.isLandObj(o) ? 1 : 0, ...(o.def.manaAbilities || []).map(r => { const e = r.a && r.a.effects && r.a.effects[0], n = e && e.n && e.n.kind === 'fixed' ? e.n.value : 0;
-            const m = String((r.a && r.a.text) || '').replace(/^[^:]*:/, '').match(/\{[WUBRGC]\}/g);
+            // (tw a37 game 9: Talisman of Progress's "Add {W} or {U}" is one mana, not two: the unbroken run of symbols after "Add")
+            const run = /\badd ((?:\{[WUBRGC]\})+)/i.exec(String((r.a && r.a.text) || '').replace(/^[^:]*:/, '')), m = run ? run[1].match(/\{[WUBRGC]\}/g) : null;
             // (tw r8 game 316: Izzet Signet's "{1}, {T}: Add {U}{R}" makes one more than it takes)
             const inp = String((r.a && r.a.cost && r.a.cost.mana) || '').match(/\{(\d+|[WUBRGC])\}/g) || [];
             return Math.max(n || 0, m ? m.length : 1) - inp.reduce((t, x) => t + (/\d/.test(x) ? +x.slice(1, -1) : 1), 0); }));

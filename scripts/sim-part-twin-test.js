@@ -1409,5 +1409,11 @@ row("Legolas's Quick Reflexes", () => {
   check('the Elves untapped with reach and hexproof and the trigger; the Giant nothing', !el.tapped && g.hasKw(el, 'reach') && g.hasKw(el, 'hexproof') && (el.gained || []).length === 1 && !g.hasKw(hg, 'reach') && !(hg.gained || []).length, H.log(/target|gains|untap/i, 8));
 });
 
+console.log('"{T}: Add {W} or {U}" makes one mana: Dramatic Reversal is not cast for 2 to untap one Talisman (a37 game 9: Talisman of Progress)');
+row('Dramatic Reversal and one Talisman', () => {
+  const { log } = turn(['Dramatic Reversal', 'Talisman of Progress', 'Island x20'], ['Plains x20'], (H, g) => { puts(H, 'me', 'Island', 2); H.put('me:Talisman of Progress').tapped = true; H.put('me:Dramatic Reversal', 'hand'); });
+  check('kept', !did(log, /cast Dramatic Reversal/), log.filter(x => /cast|untap/.test(x)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
