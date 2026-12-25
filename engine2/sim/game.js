@@ -753,7 +753,7 @@ class Game {
     // K3: myriad / mentor: the printed instances read/keyword.js counts ("Myriad, myriad": two); an unread wording none (a gap)
     // (online decks 24 Dec: Auton Soldier entered as a copy of Gyruda "except it has myriad": the keyword the copy was given has no
     // printed line, one instance, 707.9b)
-    if (n && KW_COUNTED.has(kw)) { const r = RKW.kw(obj.def, kw); if (r) n = r.n || 0; else { const u = obj.def.rdKw && obj.def.rdKw[kw]; if (obj.cloneOf && u && u.unread === '(no printed line)') n = 1; else { n = 0; this.skip(obj.def.name, kw + ' not read: ' + ((u && u.unread) || '')); } } }
+    if (n && KW_COUNTED.has(kw)) { const r = RKW.kw(obj.def, kw); if (r) n = r.n || 0; else { const u = obj.def.rdKw && obj.def.rdKw[kw]; if ((obj.cloneOf || obj.isToken) && u && u.unread === '(no printed line)') n = 1;   /* (tw a18: a token copy of that copy has it too, 707.9b: Auton Soldier as Iron Man, its myriad tokens) */ else { n = 0; this.skip(obj.def.name, kw + ' not read: ' + ((u && u.unread) || '')); } } }
     for (const ce of this.continuous()) {
       const e = ce.e;
       if (e.op !== 'grant_keyword' || String(e.keyword || '').toLowerCase() !== kw) continue;

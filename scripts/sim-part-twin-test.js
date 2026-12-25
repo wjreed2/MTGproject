@@ -658,5 +658,13 @@ row("Shredder's Technique on its caster's own indestructible creature (a17 game 
   check('it survives, no life lost, no gap', H.bf('me').includes('Darksteel Myr') && g.you.life === life && H.skips().length === 0, [H.bf('me'), life - g.you.life, H.skips()]);
 });
 
+row('a token copy\'s given myriad is one instance (a18 game 6: the myriad tokens of Auton Soldier as Iron Man, "myriad not read: (no printed line)")', () => {
+  const H = table(['Mountain x20'], ['Hill Giant', 'Plains x8']); const g = H.G('op');
+  H.put('op:Hill Giant'); const o = g.bf.find(x => x.def.name === 'Hill Giant'), base = o.def;
+  o.def = Object.assign({}, base, { keywords: new Map([...base.keywords, ['myriad', null]]), rdKw: { myriad: { unread: '(no printed line)' } } }); o.isToken = true; g.dirty();
+  const n = g.kwInstances(o, 'myriad');
+  check('one instance, no gap', n === 1 && !H.skips().some(s => /myriad/.test(s)), [n, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
