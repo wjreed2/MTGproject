@@ -1207,5 +1207,14 @@ row('Pyrrhic Revival in hand', () => {
   check('no gap', !H.skips().length, H.skips());
 });
 
+console.log('"When this creature enters, if it was kicked, return target card with a kicker ability from your graveyard to your hand." (r4: Murasa Sproutling, "filter: card with a kicker ability")');
+row('Murasa Sproutling', () => {
+  const H = table(['Murasa Sproutling', 'Burst Lightning', 'Kor Skyfisher', 'Forest x20']); const g = H.G('me');
+  H.put('me:Burst Lightning', 'graveyard'); H.put('me:Kor Skyfisher', 'graveyard'); H.t.active = g; g.phase = 'main1';
+  H.cast('me:Murasa Sproutling', { kicked: true });
+  check('Burst Lightning (kicker) back to hand, not Kor Skyfisher', H.z('me', 'hand').includes('Burst Lightning') && H.z('me', 'graveyard').includes('Kor Skyfisher'), [H.z('me', 'hand'), H.z('me', 'graveyard'), H.log(/./, 5)]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
