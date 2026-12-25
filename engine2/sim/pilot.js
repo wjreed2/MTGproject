@@ -3897,6 +3897,10 @@ function makePilot(options) {
     // back: the token each one sacrificed pays back ("create that many 4/4 … tokens", Angelic Aberration): then any creature
     // clearly smaller than it (a token, or a cheap nontoken creature with no mana ability) goes too
     chooseSacAny(g, cands, src, max, back) {
+      // mix28 (Landslide: nine Mountains for 9 damage to a player at 37): lands given up for damage only when it kills, and no more than it needs
+      if (cands.length && cands.every(o => o.def.isLand) && src && src.def && !src.def.isPermanent && spellEffects(src.def).some(e => e.op === 'damage') && g.opps) {
+        const lives = g.opps.filter(p => !p.dead && p.game && !p.game.eliminated).map(p => p.game.you.life); const need = lives.length ? Math.min(...lives) : Infinity;
+        return cands.length >= need ? cands.slice(0, Math.min(need, max || Infinity)) : []; }
       if (cands.length && cands.every(o => o.def.isLand)) return cands.slice(0, max || Infinity);
       // mix27 (Renounce at 30 life: fourteen Foods and 1/1 Humans for 28 life): a spell whose only payoff is life gives up nothing
       // while its caster's life is healthy (15 or more)

@@ -2113,5 +2113,12 @@ row("Card-lock witnesses (unseen after the 24 Dec evening pilot changes): Murder
     let pt = null; H.turn('me', { main1: () => { pt = [g.chars(sa).power, g.chars(sa).toughness]; } });
     check('Summon: Knights of Round chapter V: other creatures +2/+2 this turn and an indestructible counter', pt && pt[0] === 6 && pt[1] === 6 && (sa.counters || {}).indestructible === 1 && H.skips().length === 0, [pt, sa.counters, H.skips()]); }
 });
+row("Landslide: not cast to throw nine Mountains at a player on 37; cast for exactly the lethal number at 5 (online mix28)", () => {
+  const run = life => turn(['Landslide', 'Mountain x12'], ['Plains x8'], (H, g) => { lands(H, 9, 'Mountain'); H.G('op').you.life = life; H.G('op2').you.life = 40; H.put('me:Landslide', 'hand'); });
+  const a = run(37);
+  check('37 life: Landslide kept, the Mountains kept', !did(a.log, /cast Landslide/) && a.g.bf.filter(o => o.def.name === 'Mountain').length === 9, a.log.filter(l => /Landslide|sacrifice/.test(l)).slice(0, 4));
+  const b = run(5);
+  check('5 life: cast, five Mountains given up, the opponent dies', did(b.log, /cast Landslide/) && b.log.filter(l => /sacrifice Mountain/.test(l)).length === 5 && b.H.G('op').you.life <= 0, [b.log.filter(l => /Landslide|sacrifice|damage/.test(l)).slice(0, 8), b.H.G('op').you.life]);
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
