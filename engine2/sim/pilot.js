@@ -1025,8 +1025,11 @@ function makePilot(options) {
       const susp = !!(e.target && e.target.object && e.target.object.orSusp) && all.some(h => h.you && h.you.exile.some(o => h.suspendedNow(o)));   // (now a target: effects.js anotherKind orSusp)
       if (!susp && !all.some(h => h.bf.some(o => o.zone === 'battlefield' && has(o)))) return true; }
     // (house14: Dramatic Reversal "untap all nonland permanents you control" with only lands out: a land is no untap for it)
+    // (tw a28 game 10: Dramatic Reversal cast to untap creatures with no {T} ability after they attacked: an untap of a tapped
+    // permanent is worth something only when it has a mana ability or an ability with {T} in its cost, or is a land)
     if (e.op === 'untap') { if (!f || !f.all) return false;
-      let any = true; try { const nonland = /\bnonland\b/i.test(String(f.text || '')); any = all.some(h => h.bf.some(o => o.zone === 'battlefield' && (o.tapped || (o.def.manaAbilities || []).length || g.isLandObj(o)) && !(nonland && g.isLandObj(o)) && quietMatch(g, Object.assign({}, f, { all: null }), o, ctx && ctx.src))); } catch (_) { any = true; }
+      const tapUse = o => (o.def.manaAbilities || []).length || (o.def.activated || []).some(r => r && r.a && r.a.cost && r.a.cost.tap);
+      let any = true; try { const nonland = /\bnonland\b/i.test(String(f.text || '')); any = all.some(h => h.bf.some(o => o.zone === 'battlefield' && ((o.tapped && tapUse(o)) || (o.def.manaAbilities || []).length || g.isLandObj(o)) && !(nonland && g.isLandObj(o)) && quietMatch(g, Object.assign({}, f, { all: null }), o, ctx && ctx.src))); } catch (_) { any = true; }
       return !any; }
     if (e.op === 'branch') { const rb = e.condition && e.condition.text ? require('./read/branch').readText(String(e.condition.text)) : null; if (rb && rb.k === 'paid' && ctx && ctx.src && ctx.src.castMode !== rb.what) return true;
       // b29 (Gift of Estates, "If an opponent controls more lands than you, search …" with no opponent ahead): a branch on the board as

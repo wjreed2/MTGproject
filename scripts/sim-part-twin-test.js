@@ -917,5 +917,11 @@ row('AI: Insult // Injury', () => {
   check('two Hill Giants to attack with: cast', did(r.log, /cast Insult/), r.log.filter(s => /Insult|attack/.test(s)));
 });
 
+console.log('"Untap all nonland permanents you control" with nothing of ours tapped and no mana permanent (a28 game 10: Dramatic Reversal cast first thing on turn 6, untapping nothing)');
+row('AI: Dramatic Reversal, nothing to untap', () => {
+  const r = turn(['Dramatic Reversal', 'Thrasios, Triton Hero', 'Horizon Chimera', 'Ivy Lane Denizen', 'Island x20'], null, (H, g) => { puts(H, 'me', 'Island', 5); H.put('me:Thrasios, Triton Hero'); H.put('me:Horizon Chimera'); H.put('me:Ivy Lane Denizen'); H.put('me:Dramatic Reversal', 'hand'); });
+  check('not cast', !did(r.log, /cast Dramatic Reversal/), r.log.filter(s => /cast|untap/.test(s)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
