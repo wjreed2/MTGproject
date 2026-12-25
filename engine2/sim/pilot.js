@@ -1636,7 +1636,11 @@ function makePilot(options) {
   // house35 (Reanimate at 3 life) / mix46 (Devour in Shadow at 2): a spell whose "you lose life equal to that creature's / card's
   // <stat>" would kill us whatever it targets: every card it may target has that stat at our life or more (none: not cast)
   const lethalSelfLoss = (g, obj) => {
-    const d = obj && obj.def, k = d && !d.isPermanent ? selfLossStat(d) : null; if (!k) return false;
+    const d = obj && obj.def; if (!d || d.isPermanent) return false;
+    // (mix48, Infernal Grasp at 1 life: "Destroy target creature. You lose 2 life."): a fixed loss of ours, unconditional, as large as our life
+    { const fixed = (d.statics || []).flatMap(x => (x.a && x.a.effects) || []).filter(x => x && x.op === 'lose_life' && !x.condition && (!x.target || x.target.who === 'you') && x.n && x.n.kind === 'fixed').reduce((n, x) => n + (+x.n.value || 0), 0);
+      if (fixed > 0 && fixed >= g.you.life && !g.lifeFrozen?.()) return true; }
+    const k = selfLossStat(d); if (!k) return false;
     const e = (d.statics || []).flatMap(x => (x.a && x.a.effects) || []).find(x => x && x.target && x.target.n_targets && x.target.object);
     if (!e) return false;
     const f = e.target.object, games = g.table ? g.table.games.filter(h => !h.eliminated) : [g];

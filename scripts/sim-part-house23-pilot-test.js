@@ -2477,5 +2477,27 @@ row('Waxing Moon: not cast with no creature of ours ("up to one target Werewolf 
   const r = turn(['Sol Ring', 'Waxing Moon', 'Forest x10'], ['Island x8'], (H, g) => { H.put('me:Forest'); H.put('me:Forest'); H.put('me:Waxing Moon', 'hand'); });
   check('Waxing Moon: kept in hand', !did(r.log, /cast Waxing Moon/), r.log.filter(x => /cast/.test(x)));
 });
+row('Infernal Grasp: not cast at 2 life or less ("You lose 2 life"); cast at 3 (mix48)', () => {
+  for (const life of [2, 3]) {
+    const r = turn(['Sol Ring', 'Infernal Grasp', 'Swamp x10'], ['Shivan Dragon', 'Island x8'], (H, g) => { H.put('me:Swamp'); H.put('me:Swamp'); H.put('me:Infernal Grasp', 'hand'); H.put('op:Shivan Dragon'); g.you.life = life; });
+    const cast = did(r.log, /cast Infernal Grasp/), out = did(r.log, /me is out/);
+    check('Infernal Grasp at ' + life + ' life: ' + (life === 2 ? 'kept in hand' : 'cast, alive at 1'), life === 2 ? !cast && !out : cast && !out && r.g.you.life === 1, [r.log.filter(x => /cast|target|out/.test(x)), r.g.you.life]);
+  }
+});
+row('Pact of the Serpent: never aimed at itself when the X life it loses is all of its life; Infectious Inquiry not cast at 2 life (house35, house33)', () => {
+  for (const life of [3, 20]) {
+    const H = mk({ me: ['Sol Ring', 'Pact of the Serpent', 'Llanowar Elves x4', 'Swamp x10'], op: ['Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    for (let i = 0; i < 3; i++) H.put('me:Swamp'); H.put('me:Pact of the Serpent', 'hand'); for (let i = 0; i < 4; i++) H.put('me:Llanowar Elves'); g.you.life = life;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    delete g.pilot.chooseTargetPlayer; delete g.pilot.chooseAnyTarget;
+    const n0 = H.log(/./, 99999).length; H.turn('me', { main1: () => real.mainPhase(g) });
+    const L = H.log(/./, 99999).slice(n0);
+    if (life === 3) check('Pact of the Serpent at 3 life, 4 Elves: not itself; alive', !did(L, /me draws 4/) && !did(L, /me is out/) && g.you.life === 3, [L.filter(x => /cast|draws|out/.test(x)), g.you.life]);
+    else check('Pact of the Serpent at 20 life: itself, draws 4 and loses 4', did(L, /me draws 4/) && g.you.life === 16, [L.filter(x => /cast|draws|out/.test(x)), g.you.life]);
+  }
+  const r = turn(['Sol Ring', 'Infectious Inquiry', 'Swamp x10'], ['Island x8'], (H, g) => { H.put('me:Swamp'); H.put('me:Swamp'); H.put('me:Infectious Inquiry', 'hand'); g.you.life = 2; });
+  check('Infectious Inquiry at 2 life: kept in hand', !did(r.log, /cast Infectious Inquiry/) && !did(r.log, /me is out/), r.log.filter(x => /cast|out/.test(x)));
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
