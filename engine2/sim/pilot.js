@@ -2229,7 +2229,7 @@ function makePilot(options) {
         // tw a32 game 32 (Karlov of the Ghost Council, 2/2, into Knight of the White Orchid, 2/2 first strike): first strike decides who
         // deals damage at all (510.4): a first-striking blocker that kills ours takes none back; ours that kills it first is never hit
         const fsOf = C => C.keywords.has('first strike') || C.keywords.has('double strike'), fsA = fsOf(A);
-        const killers = bl.filter(b => { const B = p.game.chars(b); if (fsA && !fsOf(B) && (ap >= B.toughness - b.damage || A.keywords.has('deathtouch'))) return false; return B.power >= A.toughness - a.damage || (B.keywords.has('deathtouch') && B.power > 0); });
+        const killers = bl.filter(b => { const B = p.game.chars(b); if (fsA && !fsOf(B) && (ap >= B.toughness - b.damage || A.keywords.has('deathtouch'))) return false; const bp = Math.max(0, p.game.combatPower(b)); return bp >= A.toughness - a.damage || (B.keywords.has('deathtouch') && bp > 0); });   // (tw r2 game 29: Axebane Guardian, 0/3, under Doran, the Siege Tower, deals 3: Game#combatPower)
         const freeKill = killers.filter(b => { const B = p.game.chars(b); return (fsOf(B) && !fsA) || (ap < B.toughness - b.damage && !A.keywords.has('deathtouch')); });
         const alpha = total >= p.life + bl.reduce((n, b) => n + Math.max(1, p.game.chars(b).toughness), 0);
         const indestructible = A.keywords.has('indestructible');
@@ -5323,7 +5323,7 @@ function makePilot(options) {
             const tax = taxOf.get(p) + T.attackTaxEach(g, p.game, a);   // (T326 Nils)
             if (tax > budget || (tax && ap < 2)) continue;
             const bl = blockersOf.get(p).filter(b => T.canBlock(p.game, b, g, a));
-            const killers = bl.filter(b => { const B = p.game.chars(b); return B.power >= A.toughness - a.damage || (B.keywords.has('deathtouch') && B.power > 0); });
+            const killers = bl.filter(b => { const B = p.game.chars(b); const bp = Math.max(0, p.game.combatPower(b)); return bp >= A.toughness - a.damage || (B.keywords.has('deathtouch') && bp > 0); });
             const freeKill = killers.filter(b => { const B = p.game.chars(b); return ap < B.toughness - b.damage && !A.keywords.has('deathtouch'); });
             const alpha = totalPower >= p.life + bl.reduce((n, b) => n + Math.max(1, p.game.chars(b).toughness), 0);   // enough to kill them through blocks
             let score;

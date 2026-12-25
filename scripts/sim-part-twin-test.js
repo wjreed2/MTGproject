@@ -1152,5 +1152,12 @@ row('Null Summoner', () => {
   check('no gap', !H.skips().length, H.skips());
 });
 
+console.log('A blocker that deals damage by its toughness is a killer (r2 game 29: Viscera Seer, 1/1, attacked into Axebane Guardian, 0/3, under Doran, the Siege Tower)');
+row('AI: attacking into toughness damage', () => {
+  const opB = ['Axebane Guardian', 'Doran, the Siege Tower', 'Forest x8'];
+  const r = turn(['Viscera Seer', 'Swamp x20'], opB, (H, g) => { puts(H, 'me', 'Swamp', 2); H.put('me:Viscera Seer').sick = false; H.put('op:Axebane Guardian'); H.put('op:Doran, the Siege Tower').tapped = true; H.put('op2:Axebane Guardian'); H.put('op2:Doran, the Siege Tower').tapped = true; }, opB);
+  check('Doran out: Viscera Seer stays home', !did(r.log, /attack with .*Viscera Seer/), r.log.filter(s => /attack|block/.test(s)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
