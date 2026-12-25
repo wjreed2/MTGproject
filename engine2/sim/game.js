@@ -2295,7 +2295,7 @@ class Game {
       const chg = k.changelingIfCreature && obj.def.types.has('creature') && !obj.def.changeling;   // e2 (Moritte): changeling if it's a creature
       if (k.name || k.legendary || k.setTypes || k.snow || chg) { const d0 = obj.def, key = '_ex' + [k.name, k.legendary, (k.setTypes || []).join('_'), k.snow, chg].join('|'); obj.def = d0[key] || (d0[key] = (() => {
         const nd = Object.create(d0);
-        if (k.name) { const own = (obj.frontDef || d0).name || ""; nd.name = own.toLowerCase() === String(k.name).toLowerCase() ? own : k.name; }
+        if (k.name) { const own = (obj.frontDef || d0).name || ""; nd.name = own.toLowerCase() === String(k.name).toLowerCase() ? own : k.name; if (d0.name && d0.name !== nd.name) nd.copyName = d0.name; }   // (tw a17: Sakashima as Eluge: the copied "Whenever Eluge attacks" names the copied card, read/trigger_*.js names)
         if (k.legendary) { nd.isLegendary = true; nd.supertypes = new Set([...(d0.supertypes || []), 'legendary']); }
         if (k.snow) { nd.supertypes = new Set([...(nd.supertypes || d0.supertypes || []), 'snow']); nd.isSnow = true; }
         if (chg) nd.changeling = true;

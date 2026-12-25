@@ -625,5 +625,18 @@ row('Incubation Druid', () => {
   }
 });
 
+console.log('"enter as a copy …, except its name is ~": the copied words that name the copied card are its own (a17 game 80: Sakashima the Impostor as Eluge, "attack trigger not read: whenever eluge attacks")');
+row('Sakashima the Impostor', () => {
+  const H = table(['Sakashima the Impostor', 'Island x30'], ['Eluge, the Shoreless Sea', 'Island x30']); const g = H.G('me');   // (an opponent's: the AI copies no legendary creature of its own)
+  puts(H, 'me', 'Island', 5); puts(H, 'op', 'Island', 3); H.put('op:Eluge, the Shoreless Sea'); H.put('me:Sakashima the Impostor', 'hand');
+  const cc = g.pilot.chooseCreatures; g.pilot.chooseCreatures = (gg, cands, n, why, o) => why === 'copy' ? cands.filter(x => x.def.name === 'Eluge, the Shoreless Sea').slice(0, 1) : cc.call(g.pilot, gg, cands, n, why, o);   // (the copy the game made)
+  H.cast('me:Sakashima the Impostor'); H.settle();
+  const sak = g.bf.find(o => o.def.name === 'Sakashima the Impostor');
+  const TATK = require('../engine2/sim/read/trigger_attack');
+  const recs = sak ? (sak.def.triggers || []).filter(r => /attacks/.test(r.a.text || '')) : [];
+  check('a copy of Eluge named Sakashima', !!sak && !!sak.cloneOf && recs.length > 0, [H.bf('me'), H.log(/copy/, 3)]);
+  check('its "Whenever Eluge enters or attacks" is read', recs.length > 0 && recs.every(r => !TATK.read(r, sak.def).unread), recs.map(r => TATK.read(r, sak.def)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
