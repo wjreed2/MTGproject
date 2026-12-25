@@ -1049,7 +1049,7 @@ function makePilot(options) {
     if ((e.op === 'return_from_gy' || e.op === 'reanimate') && f && f.zone === 'graveyard' && e.target.who === 'you' && (e.zone_from || 'graveyard') === 'graveyard' && g.you && g.you.graveyard) {
       // tw r8 game 292 (Corpse Dance, "Return the top creature card of your graveyard", cast with only lands there): those words are
       // its kind, the topmost of them taken
-      const topKind = f.text && (f.types || []).length && /^the top (?:[a-z]+ )*card of your graveyard$/i.test(String(f.text).trim());
+      const topKind = f.text && (f.types || []).length && /^(?:the )?top (?:[a-z]+ )*card of your graveyard$/i.test(String(f.text).trim());
       let any = true; try { any = g.you.graveyard.some(o => quietMatch(g, Object.assign({}, f, { zone: null, controller: null, all: null }, topKind ? { text: null } : {}), o, ctx && ctx.src)); } catch (_) { any = true; }
       if (!any) return true; }
     // mix12 (Unleash Fury, "Double the power of target creature", cast with only an opponent's creature out: the pilot would not aim

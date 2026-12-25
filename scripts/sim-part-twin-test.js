@@ -1272,6 +1272,10 @@ row('Corpse Dance, no creature card', () => {
   const one = turn(['Corpse Dance', 'Hill Giant', 'Swamp x20'], ['Mountain x20'], (H, g) => { puts(H, 'me', 'Swamp', 3); H.put('me:Corpse Dance', 'hand'); H.put('me:Hill Giant', 'graveyard'); });
   check('kept with none, cast with Hill Giant there', !did(none.log, /cast Corpse Dance/) && did(one.log, /cast Corpse Dance/), [none.log.filter(x => /cast/.test(x)), one.log.filter(x => /cast/.test(x))]);
 });
+row('Shallow Grave, no creature card ("top creature card of your graveyard", no article: r10 game 9)', () => {
+  const none = turn(['Shallow Grave', 'Hill Giant', 'Swamp x20'], ['Mountain x20'], (H, g) => { puts(H, 'me', 'Swamp', 3); H.put('me:Shallow Grave', 'hand'); });
+  check('kept with none', !did(none.log, /cast Shallow Grave/), none.log.filter(x => /cast/.test(x)));
+});
 
 console.log('An untap-all spell counts what its mana permanents make after their own mana costs (r8 game 316: Dramatic Reversal cast for 2 to untap one Izzet Signet)');
 row('Dramatic Reversal and Izzet Signet', () => {
