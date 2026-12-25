@@ -104,7 +104,8 @@ function whoOf(pre) {
       return Object.assign({}, d, { may: true, chooser: /^(?:you|if you do)?$/.test(c) || /\byou$/.test(c) ? 'self' : /^(?:target opponent|defending player|that player|an opponent)$/.test(c) ? 'other' : undefined }, c === 'target opponent' ? { chooserPick: { tgt: 'opponent' } } : {}); } }
   { const m = /\byou and (that|target|the chosen|defending|the attacking|another target|the controller of|those|each other|each) ?(player|opponent|players|creatures?|those creatures)?[a-z ]*?(?: each)?$/.exec(p);
     if (m) { const k = m[1]; return { who: 'you_and', also: k === 'those' ? 'those' : k === 'the controller of' ? 'controller' : k === 'another target' || k === 'target' ? 'target' : k === 'each other' || k === 'each' ? 'opps' : 'that' }; } }
-  { const m = /(?:^|, |\. )each (player|opponent) who ([^,]+)$/.exec(p); if (m) return { who: m[1] === 'player' ? 'each_player' : 'each_opponent', whoDid: m[2].trim() }; }
+  { const m = /(?:^|, |\. )(?:then )?each (player|opponent) who ([^,]+)$/.exec(p);   // (twin a8 Anax and Cymede & Kynaios and Tiro: ", then each opponent who didn't")
+    if (m) return { who: m[1] === 'player' ? 'each_player' : 'each_opponent', whoDid: m[2].trim() }; }
   // the subject is the last phrase: after a comma, "and", "or", an "if …," clause
   p = p.split(/,|\band\b(?! (?:that|target|each) (?:player|opponent) each\b)|\bor\b|\(|—|\|/).pop().trim();
   p = p.replace(/^(?:if you do|if they do|if that player does|if the player does|when you do|otherwise|then|instead|only)\s*/, '').replace(/\s*(?:then|only)$/, '').trim();
@@ -368,6 +369,8 @@ function read(e, a, def, where, cl, bw, effs) {
   // cycling's draw (702.29a): the ability is only the keyword and its cost
   const cycling = /^[a-z]*cycling\b/.test(lc(at)) && !cl;
   let w = cycling ? null : whoOf(pre);
+  // twin a8 (Anax and Cymede & Kynaios and Tiro: the draw filed with no words, its "each opponent who didn't" as the condition): the subject
+  if (!w && !pre.trim() && !e.text && e.condition && /^each (?:player|opponent) who\b/i.test(String(e.condition.text || '').trim())) w = whoOf(String(e.condition.text).trim());
   // T2: "that player puts the cards in their hand on the bottom of their library in any order, then draws that many cards"
   // (Teferi's Puzzle Box): the draw's subject is the sentence's, elided after "then"; the data gives it a target player the
   // words never name (115.1: an ability that never says "target" targets nobody)

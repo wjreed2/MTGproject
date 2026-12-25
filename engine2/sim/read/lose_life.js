@@ -180,6 +180,12 @@ function read(e, a, def, where) {
     if (cm) { rd.unlessDiscard = numOf(cm[1]); rd.condRead = true; }
   }
   // "… unless they sacrifice that many permanents / a creature of their choice" (Archfiend of Spite, Tomb Blade): Table#sacInstead
+  // tw (Tomb of Annihilation, Sandfall Cell: "Each player loses 2 life unless they sacrifice a creature, artifact, or land of their
+  // choice"): one permanent of any of those kinds (Table#sacInstead, kinds split on '|'); the condition is this reading
+  else if ((m = /\bunless (?:they|that player) sacrifices? an? ((?:creature|artifact|land|enchantment|planeswalker)(?:, (?:creature|artifact|land|enchantment|planeswalker))*,? or (?:creature|artifact|land|enchantment|planeswalker)) of their choice$/.exec(w.trim().replace(/\.$/, '')))) {
+    rd.unlessSac = { n: 1, what: m[1].split(/,? or |, /).join('|') };
+    if (/^unless (?:they|that player) sacrifices? an? [a-z, ]+ of their choice$/.test(String((e && e.condition && e.condition.text) || '').trim().toLowerCase())) rd.condRead = true;
+  }
   else if ((m = /\bunless (?:they|that player|he or she|its controller) sacrifices? (that many|a|an|one|two|three|\d+) ((?:nontoken )?(?:permanents?|creatures?|artifacts?|lands?))(?: of their choice)?\b/.exec(w))) rd.unlessSac = { n: m[1] === 'that many' ? 'same' : numOf(m[1]), what: m[2].replace(/s$/, '') };   // (T326: 'nontoken creature', Bellowing Mauler: Table#sacInstead)
   // T326 batch K (Withercrown's granted "At the beginning of your upkeep, you lose 1 life unless you sacrifice this creature"): the
   // way out is that very permanent (effects.js lifeOp: Table#punishInstead with sac.only the source)

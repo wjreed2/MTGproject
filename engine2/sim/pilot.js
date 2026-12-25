@@ -466,15 +466,22 @@ function makePilot(options) {
     const own = item.kind === 'spell' ? spellThreat(g, item.obj) : 2 + (item.src && item.src.zone !== 'battlefield' ? 1 : 0);
     return Math.max(own, x && (x.home || g) !== g ? threat(g, x) : 0);
   }
+  // tw (a10 hang): handCast's castable check announces the card, whose targets (a gain_control at a warded permanent) value the ward
+  // cost again (chooseEnemyTargets → wardCostValue → manaAlt): one level only, the nested one counts no other spell lost
+  let manaAltIn = false;
   function manaAlt(g, n) {
+    if (manaAltIn) return 0;
     const have = g.available(), mine = !g.table || g.table.active === g;
     let best = 0;
-    for (const o of g.you.hand) {
-      const d = o.def;
-      if (d.isLand || !d.cost || (!mine && !(d.types.has('instant') || require('./read/keyword').hasFlash(d)))) continue;
-      if (have - n >= d.mv || !handCast(g, o)) continue;
-      best = Math.max(best, spellThreat(g, o));
-    }
+    manaAltIn = true;
+    try {
+      for (const o of g.you.hand) {
+        const d = o.def;
+        if (d.isLand || !d.cost || (!mine && !(d.types.has('instant') || require('./read/keyword').hasFlash(d)))) continue;
+        if (have - n >= d.mv || !handCast(g, o)) continue;
+        best = Math.max(best, spellThreat(g, o));
+      }
+    } finally { manaAltIn = false; }
     return best;
   }
   // ── instant speed: removal held for the right moment, combat tricks, flash ────

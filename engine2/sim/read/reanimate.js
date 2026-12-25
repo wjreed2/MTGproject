@@ -652,6 +652,9 @@ function grammar(rd, w) {
   // T326 (Chandra, Chill of Compliance): "Surveil 1. If you put a noncreature, nonland card into your graveyard this way, put that
   // card into your hand.": the card the surveil put there (ctx.wentToGy, form 'this_way'); the branch's condition picks its kind
   if (/^if you put an? (?:non)?[a-z]+(?:, (?:non)?[a-z]+)+ card into your graveyard this way, put that card into your hand$/.test(s)) { s = 'return that card from your graveyard to your hand'; rd.thisWay = true; rd.yours = true; rd.gyWay = true; }
+  // tw (Silver Surfer, Cosmic Voyager): "Return those cards to the battlefield … at the beginning of the next end step. If a land enters this
+  // way, it enters tapped.": only a land among them tapped (effects.js putBack0 rd.landsTapped)
+  s = s.replace(/\. if a land enters this way, it enters tapped$/, () => { rd.landsTapped = true; return ''; });
   // T326 (Bortuk Bonerattle): "choose target creature card in your graveyard. Return that card to the battlefield if its mana value is
   // less than or equal to <amount>. Otherwise, put it into your hand.": one targeted return, the mana value the effect's own condition
   // (runList, read/branch.js stat_q); the "otherwise" return to hand is the effect after it

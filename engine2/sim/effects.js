@@ -805,17 +805,19 @@ function copyTargets(g, item, cctx, effs, newT, spread, isCounter) {
   if (ic.anyPick) cctx.anyPick = new Map(ic.anyPick);
   if (ic.tpFollow) cctx.tpFollow = new Map(ic.tpFollow);   // T116: "then that player …" follows the copy's own target player (Sign in Blood's lose life)
   if (ic.pickMoves) cctx.pickMoves = new Map(ic.pickMoves);
+  if (ic.tpMulti) cctx.tpMulti = new Map([...ic.tpMulti].map(([k, ps]) => [k, [].concat(ps || [])]));   // tw (Call the Coppercoats copied by Aziza: strive's target opponents)
   // T26: a copy another player controls (Chain of Smog's target copying it, Hive Mind) keeps the same target players, seen
   // from its new controller: the player picks are relative to the seat ({ self } / { opp })
   if (item.g && item.g !== g && g.table) {
     const seen = p => { if (!p || typeof p !== 'object' || p.obj) return p; const who = p.self ? item.g : p.opp && p.opp.game; if (!who) return p; return Object.assign({}, p, who === g ? { self: true, opp: undefined } : { self: undefined, opp: g.opps.find(q => q.game === who) || p.opp }); };
     for (const m of [cctx.tpPick, cctx.anyPick, cctx.tpFollow]) if (m) for (const [k, p] of m) m.set(k, seen(p));
+    if (cctx.tpMulti) for (const [k, ps] of cctx.tpMulti) cctx.tpMulti.set(k, ps.map(seen));
     if (ic.tpLast) cctx.tpLast = seen(ic.tpLast);
   } else if (ic.tpLast) cctx.tpLast = ic.tpLast;
   if (newT === 'keep' || !g.table) return;
   const change = newT === 'forced' || !g.pilot.chooseNewTargets || g.pilot.chooseNewTargets(g, item, cctx.src, cctx);
   if (!change) return;
-  const fresh = Object.assign({}, cctx, { picked: new Map(), announced: new Set(), tpPick: null, tpLast: undefined, tpFollow: null, anyPick: null, pickMoves: null, aim: null, told: null });
+  const fresh = Object.assign({}, cctx, { picked: new Map(), announced: new Set(), tpPick: null, tpLast: undefined, tpFollow: null, anyPick: null, pickMoves: null, tpMulti: null, aim: null, told: null });
   // a copy of a counterspell: the spell it counters is chosen again (AI: one not yet aimed at first)
   if (isCounter && ic.aim && ic.aim.kind === 'spell') {
     const T = g.table, cands = T.stack.filter(it => it.kind === 'spell' && it !== item && it.obj && it.obj.zone === 'stack' && it.obj !== cctx.src);
@@ -831,6 +833,7 @@ function copyTargets(g, item, cctx, effs, newT, spread, isCounter) {
   for (const [k, p] of fresh.tpPick || []) if (p) (cctx.tpPick = cctx.tpPick || new Map()).set(k, p);
   for (const [k, p] of fresh.anyPick || []) if (p) (cctx.anyPick = cctx.anyPick || new Map()).set(k, p);
   for (const [k, p] of fresh.tpFollow || []) if (p) (cctx.tpFollow = cctx.tpFollow || new Map()).set(k, p);
+  for (const [k, ps] of fresh.tpMulti || []) if (ps && ps.length) (cctx.tpMulti = cctx.tpMulti || new Map()).set(k, ps);
   if (fresh.aim) cctx.aim = fresh.aim;
 }
 /**
@@ -3326,7 +3329,7 @@ function millOp(g, e, ctx) {
       // graveyard (it counted yours for every player)
       const theirGy = RML.theirGy(e, rd.words);   // (read/mill.js; house B1, Keening Stone: "… in that player's graveyard")
       if (theirGy && !h) return skip(g, ctx, 'mill amount: their graveyard (no table seat)');
-      let n = theirGy ? h.you.graveyard.length : rd.half ? (rd.half === 'up' ? Math.ceil(libN / 2) : Math.floor(libN / 2)) : F.quantity(g, e.n, Object.assign(Object.create(ctx), h && h !== g ? { tpNow: { opp: s } } : {}), 1);
+      let n = rd.twiceX ? 2 * (F.quantity(g, { kind: 'x' }, ctx, 0) || 0) : theirGy ? h.you.graveyard.length : rd.half ? (rd.half === 'up' ? Math.ceil(libN / 2) : Math.floor(libN / 2)) : F.quantity(g, e.n, Object.assign(Object.create(ctx), h && h !== g ? { tpNow: { opp: s } } : {}), 1);
       // c5c34c (Dreamborn Muse: "that player mills X cards, where X is the number of cards in their hand" on my own upkeep): the
       // milling player is this seat itself
       if (n == null && h === g && !theirGy && !rd.half) n = F.quantity(g, e.n, Object.assign(Object.create(ctx), { tpNow: { self: true } }), 1);
@@ -6495,6 +6498,13 @@ const OPS = {
       for (const o of xa) if (o.zone === 'battlefield') B.takeControl(o, {});
       for (const o of xb) if (o.zone === 'battlefield') A.takeControl(o, {});
       return true;
+    }
+    if (rd.form === 'deal_opps') {   // tw (Dack Fayden, Helping Hand; read/gain_control.js): each of those permanents to a different opponent, in turn order
+      if (ctx.announcing) return false;
+      const mine = [].concat(ctx.last || []).filter(o => o && o.def && o.zone === 'battlefield' && (o.home || g) === g);
+      const opps = g.livingOpps().map(p => p.game).filter(h => h && !h.eliminated), out = [];
+      mine.slice(0, opps.length).forEach((o, i) => { const x = opps[i].takeControl(o, {}); if (x) out.push(x); });
+      ctx.last = out; return out.length > 0;
     }
     if (rd.form === 'scramble') {   // c5c34c (Scrambleverse, read/gain_control.js): each nonland permanent to a player chosen at random (the game's rng)
       if (ctx.announcing) return false;
@@ -16790,7 +16800,7 @@ function restrictionTargets(g, e, ctx, harm, anyPermanent) {
   if (/^the creature blocked by (?:equipped|enchanted) creature$/i.test(String(f.text || '').trim()) && ctx.evt && ctx.evt.event === 'block') return ctx.evt.other && ctx.evt.other.zone === 'battlefield' ? [ctx.evt.other] : [];
   // trip3 (Fear of Falling): "target creature defending player controls gets -2/-0 and loses flying": the data's second step names
   // "the same target creature …": the one the step before targeted (its pick, else ctx.aimed), still on the battlefield
-  if (/^the same target (?:creature|permanent)\b/i.test(String(f.text || '').trim())) { if (ctx.announcing) return []; const pv = ctx.prevEff && ctx.picked && ctx.picked.get(ctx.prevEff); return (pv && pv.length ? pv : ctx.aimed || []).filter(o => o && o.def && o.zone === 'battlefield'); }
+  if (/^the same target (?:creatures?|permanents?)\b/i.test(String(f.text || '').trim())) { if (ctx.announcing) return []; const pv = ctx.prevEff && ctx.picked && ctx.picked.get(ctx.prevEff); return (pv && pv.length ? pv : ctx.aimed || []).filter(o => o && o.def && o.zone === 'battlefield'); }
   // e3e415 (Cannibalize): "the other of those creatures": the one of the two targets the exile before it kept
   if (/^the other of those creatures$/i.test(String(f.text || '').trim()) && ctx.otherOfTwo !== undefined) return ctx.announcing ? [] : [ctx.otherOfTwo].filter(o => o && o.zone === 'battlefield');
   // e3e415 (Supper for Spiders): "the creature cards put onto the battlefield this way": what the return before it put there
@@ -17703,7 +17713,7 @@ function tapPicks(g, e, ctx, rd, verb) {
       // tapped any opponent's creature); no such player now: no legal target
       const ofP = rd.ofPlayer === 'defending' ? (g._runDef !== undefined ? g._runDef : F.defendingGame(g, ctx.src, ctx.evt && ctx.evt.obj)) : undefined;   // ('that player controls' is the filter's own: read/filter.js thatBound)
       const legal = () => (rd.whose === 'opp' ? [] : g.bf).concat(rd.whose === 'you' ? [] : others())
-        .filter(o => fits(o) && !(rd.other && o === ctx.src) && (!rd.untappedOnly || !o.tapped) && (ofP === undefined || (!!ofP && ofP !== 'many' && (o.home || g) === ofP)) && legalTarget(g, o, ctx));
+        .filter(o => fits(o) && !(rd.other && o === ctx.src) && (!rd.untappedOnly || !o.tapped) && (!rd.lessPow || (!!ctx.src && (o.home || g).isCreature(o) && (o.home || g).chars(o).power < (ctx.src.home || g).chars(ctx.src).power)) && (ofP === undefined || (!!ofP && ofP !== 'many' && (o.home || g) === ofP)) && legalTarget(g, o, ctx));
       const q = rd.xQty ? F.quantity(g, e.n, ctx, null) : null;   // T93: an X the amount reader cannot count is a gap, not 0 targets
       if (rd.xQty && q == null) { g.skip(ctx.src ? ctx.src.def.name : 'tap', 'X not counted: ' + (e.n && e.n.formula || rd.words)); return []; }
       const n = rd.xQty ? Math.max(0, q) : rd.x ? Math.max(0, ctx.x || 0) : rd.n || 1;   // (xQty: Archipelagore)
@@ -20307,7 +20317,7 @@ function putBack0(g, o, owner, rd, ctx, extra) {
     return o.zone === (to === 'hand' ? 'hand' : 'library') ? o : null;
   }
   const opts = Object.assign({}, extra || {});
-  if (rd.tapped) opts.tapped = true;
+  if (rd.tapped || (rd.landsTapped && o && o.def && o.def.types.has('land'))) opts.tapped = true;   // (tw landsTapped: "If a land enters this way, it enters tapped", Silver Surfer, Cosmic Voyager)
   if (rd.creatureCounters && o.def.isCreature) opts.putCounters = Object.assign({}, opts.putCounters || {}, rd.creatureCounters);   // T5 (Teferi's Time Twist)
   // (T326 rd.activeOpp, The Beamtown Bullies: the opponent targeted as it was activated, ctx.tpNow)
   const tpG = rd.control === 'tp' ? rd.ctlG || (rd.activeOpp && ctx && ctx.tpNow && ctx.tpNow.opp && ctx.tpNow.opp.game) || null : null;
@@ -22267,6 +22277,7 @@ function putOf(g, e, ctx, rd, f) {
       ctx.revealed = ctx.revealed.filter(o => o.zone === 'library');
       if (picks.length) g.note(`    put onto the battlefield: ${picks.map(o => o.def.name).join(', ')}`);
       if (rd.shuffleRest) { g.shuffle(g.you.library); ctx.revealed = []; g.note('    shuffles the rest into the library'); }   // T97: "then shuffle the rest of the revealed cards into your library"
+      ctx.last = picks.filter(o => o.zone === 'battlefield');   // (tw, Dack Fayden, Helping Hand: "They're goaded …", "… gains control of the permanent …")
       return picks.length > 0;
     }
     // T20: "put that card onto the battlefield" after a reveal-until: the one card it found, not every revealed permanent
@@ -26358,7 +26369,7 @@ function estimate(g, list, ctx) {
   // house C17 (Daretti, Scrap Savant's "−2: Sacrifice an artifact. If you do, return target artifact card …" with no artifact):
   // a first step that sacrifices a permanent of ours we do not have, with the rest hanging on "if you do", does nothing
   { const a0 = (list || [])[0], a1 = (list || [])[1], f0 = a0 && a0.target && a0.target.object;
-    if (a0 && a1 && a0.op === 'sacrifice_forced' && a0.target.who === 'you' && f0 && !f0.all && g.bf && (/^if you do\b/i.test(String((a1.condition && a1.condition.text) || '')) || /^when you do\b/i.test(String(a1.text || '')))) {   // (twin a6 Tip the Scales: "Sacrifice a creature. When you do, …" with none)
+    if (a0 && a1 && a0.op === 'sacrifice_forced' && f0 && a0.target.who === 'you' && !f0.all && g.bf && (/^if you do\b/i.test(String((a1.condition && a1.condition.text) || '')) || /^when you do\b/i.test(String(a1.text || '')))) {   // (twin a6 Tip the Scales: "Sacrifice a creature. When you do, …" with none)
       let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && F.matches(g, Object.assign({}, f0, { controller: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
       if (!any) return -5;
     } }
@@ -26470,6 +26481,7 @@ function estimate(g, list, ctx) {
       case 'destroy': case 'exile': case 'bounce': case 'tuck': case 'sacrifice_forced': { const f = e.target && e.target.object;
         // (b79 Calming Verse: "then … destroy all enchantments you control" with none of ours: it costs us nothing, and is no sweeper)
         if (f && f.all && f.controller !== 'opp' && !f.zone && (!e.zone_from || e.zone_from === 'battlefield')
+          && !spellOnly(e)   // (tw: "exile all other spells", Summary Dismissal: no sweep, a counter)
           && !(f.controller === 'you' && !g.bf.some(o => { try { return o.zone === 'battlefield' && !g.isForeign(o) && F.matches(g, Object.assign({}, f, { all: null, controller: null }), o, ctx && ctx.src); } catch (_) { return true; } }))) v -= 50;
         // (b79 Calming Verse: "destroy all enchantments you don't control"): a one-sided mass removal of artifacts or enchantments is
         // worth what it takes from the opponents (each one, at most 4); with none there it is worth nothing
