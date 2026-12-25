@@ -308,6 +308,10 @@ function read(e, a, def) {
   // are only "and gains <keyword> until end of turn." after an "It gets" about the creature the sentence before targeted
   else if (!f && text && /^and gains? [a-z ]+ until end of turn\.?$/i.test(text.trim()) && lc0(text).replace(/^and gains? /, '').replace(/ until end of turn\.?$/, '').trim() === String(rd.kw || '').toLowerCase()
     && /\btarget creature\. it gets [^.]*? and gains [a-z ]+ until end of turn\b/i.test(at)) rd.afterPump = true;
+  // tw r15 game 7 (Legolas's Quick Reflexes: "Untap target creature. Until end of turn, it gains reach, hexproof, and …", each grant
+  // filed with no words and an object of just "it"): the creature the sentence before targeted, not a second target
+  else if (f && !text && /^it$/i.test(String(f.text || '').trim()) && !f.controller && rd.kw
+    && new RegExp('\\btarget creature\\. (?:until end of turn, )?it gains (?:[a-z ]+, )*(?:and )?' + String(rd.kw).toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(at)) { rd.lastRef = true; rd.itRef = true; }
 
   // "… gain flying until end of turn if a creature you control has flying. The same is true for … landwalk, protection, …"
   // (Concerted Effort): every landwalk / every protection quality a creature you control has (effects.js form 'family')

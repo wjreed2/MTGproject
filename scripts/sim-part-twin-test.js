@@ -1401,5 +1401,13 @@ row('Armed and Armored with nothing', () => {
   check('kept', !did(log, /cast Armed and Armored/), log.filter(x => /cast/.test(x)));
 });
 
+console.log('"Untap target creature. Until end of turn, it gains reach, hexproof, and …": one target, and "it" is that creature (r15 game 7: Legolas\'s Quick Reflexes gave Ghalta the grants and untapped Llanowar Elves)');
+row("Legolas's Quick Reflexes", () => {
+  const H = table(["Legolas's Quick Reflexes", 'Llanowar Elves', 'Hill Giant', 'Forest x20']); const g = H.G('me'); H.t.active = g; g.phase = 'main1';
+  puts(H, 'me', 'Forest', 1); const el = H.put('me:Llanowar Elves'); el.tapped = true; const hg = H.put('me:Hill Giant');
+  H.put("me:Legolas's Quick Reflexes", 'hand'); H.cast("me:Legolas's Quick Reflexes", { target: el }); H.settle();
+  check('the Elves untapped with reach and hexproof and the trigger; the Giant nothing', !el.tapped && g.hasKw(el, 'reach') && g.hasKw(el, 'hexproof') && (el.gained || []).length === 1 && !g.hasKw(hg, 'reach') && !(hg.gained || []).length, H.log(/target|gains|untap/i, 8));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
