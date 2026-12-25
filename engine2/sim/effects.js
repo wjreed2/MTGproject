@@ -901,6 +901,8 @@ function copyStackSpell(g, item, n, why, opts) {
   g.note(`    copy ${d.name} ×${n}${why ? ' (' + why + ')' : ''}`);
   const spread = new Set(item.ctx ? g.aimedBy(item.ctx) : []);
   const isCounter = d.statics.some(r => (r.a.effects || []).some(e => e.op === 'counter_spell'));
+  // house25 (Krark's copy of an overloaded Vandalblast aimed at one artifact): a copy of an overloaded spell is overloaded (707.10)
+  const over = !!(item.info && item.info.mode === 'overload' && g.overloadEffs), effsOf = l => (over ? g.overloadEffs(l || []) : (l || []));
   for (let i = 0; i < n && !g.over; i++) {
     const shadow = g.newObj(d, 'gone'); shadow.isCopy = true; shadow.copyOf = orig;   // (T289: spellGains `both`)
     for (const k of ['kicked', 'kickedWith', 'liveKickedWith', 'bargained', 'xPaid', 'castX', 'paidX', 'entwined', 'spentAs', 'manaSpent', 'castMode', 'spreePicks', 'striveTargets', 'pairRep', 'gift', 'giftTo', 'addPaid']) shadow[k] = orig[k];
@@ -914,11 +916,11 @@ function copyStackSpell(g, item, n, why, opts) {
     if (auraCopy) g.auraCopyTarget(item, shadow, cctx, spread);
     const runIt = auraCopy ? () => { g.auraCopyResolve(shadow, cctx); }
       : d.isPermanent ? () => { g.note(`    the copy of ${d.name} becomes a token`); const t = g.createToken(tokenDef ? tokenDef(d) : d, { spellCopy: true }); if (t && !tokenDef) for (const k of ['paidX', 'castX', 'xPaid', 'kicked', 'kickedWith']) if (shadow[k] != null) t[k] = shadow[k]; if (t && opts.gains) copyGains(g, t, opts.gains); }   // (mix18 Gadwick, the Wizened copied by Archmage of Echoes: the copy's X is the spell's, 707.10; its enters trigger draws that many)
-      : () => { if (fizzles(g, cctx)) { g.note(`    the copy of ${d.name} fizzles (no legal target)`); return; } for (const rec of d.statics) run(g, rec.a.effects, cctx); };
+      : () => { if (!over && fizzles(g, cctx)) { g.note(`    the copy of ${d.name} fizzles (no legal target)`); return; } for (const rec of d.statics) run(g, effsOf(rec.a.effects), cctx); };
     if (T) {
       if (!d.isPermanent) {
         const newT = aim ? 'forced' : i >= n - twin && twin ? 'may' : (opts.newTargets || 'may');
-        copyTargets(g, item, cctx, d.statics.flatMap(rec => rec.a.effects || []), newT, spread, isCounter);
+        copyTargets(g, item, cctx, d.statics.flatMap(rec => effsOf(rec.a.effects)), newT, spread, isCounter);
         if (aim && cctx.picked) for (const [k, xs] of cctx.picked) if (xs.length === 1 && !xs[0].kind && xs[0] !== aim && legalTarget(g, aim, cctx)) { cctx.picked.set(k, [aim]); const ap = cctx.anyPick && cctx.anyPick.get(k); if (ap && ap.obj === xs[0]) cctx.anyPick.set(k, Object.assign({}, ap, { obj: aim })); }   // "each copy targets a different one of those creatures" (T225: an 'any target' pick too, Mirrorwing Dragon)
         // (T326, Ink-Treader Nephilim: a copy whose creature pick is already the aim but whose 'any target' pick went to a player: the aim too)
         if (aim && cctx.anyPick && cctx.picked) for (const [k, ap] of cctx.anyPick) { const xs = cctx.picked.get(k); if (xs && xs.length === 1 && xs[0] === aim && ap && ap.obj !== aim) cctx.anyPick.set(k, { obj: aim }); }
@@ -927,7 +929,7 @@ function copyStackSpell(g, item, n, why, opts) {
         if (ic.aimed) cctx.aimed = g.aimedBy(cctx).filter(o => o && !isPlayerAim(o));
       }
       g.becameTargets(g.aimedBy(cctx), shadow, cctx);
-      T.push({ kind: 'spell', copy: true, g, obj: shadow, info: {}, effs: d.isPermanent ? [] : d.statics.flatMap(rec => rec.a.effects || []), ctx: cctx, aim: cctx.aim, resolve: runIt });
+      T.push({ kind: 'spell', copy: true, g, obj: shadow, info: over ? { mode: 'overload' } : {}, effs: d.isPermanent ? [] : d.statics.flatMap(rec => effsOf(rec.a.effects)), ctx: cctx, aim: cctx.aim, resolve: runIt });
     } else runIt();
     if (!d.isPermanent) g.emit('cast_spell', { obj: shadow, copy: true, from: 'copy', targets: [] });
     // "Whenever you copy an instant spell, …" (Kalamax; read/copy_spell.js rdCopyWatch): a trigger for each copy

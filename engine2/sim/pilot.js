@@ -673,7 +673,11 @@ function makePilot(options) {
   }
   // Would this spell's opposing-target effects find something worth a card?
   const flat = list => (list || []).flatMap(e => (e.op === 'modal' && e.modes ? (e.modes.options || []).flatMap(flat) : e.op === 'branch' ? flat(e.sub) : [e]));
-  const isEdict = def => { const es = flat(def.statics.flatMap(rec => rec.a.effects || [])); return es.length > 0 && es.every(e => e.op === 'sacrifice_forced' && e.target && /^(each_opponent|target_opponent|target_player)$/.test(e.target.who || '')); };
+  const edictStep = e => e.op === 'sacrifice_forced' && e.target && /^(each_opponent|target_opponent|target_player)$/.test(e.target.who || '');
+  // (house25 Entrapment Maneuver, "Target player sacrifices an attacking creature … You create X 1/1 Soldiers, where X is that creature's
+  // toughness", cast in its own main phase: the tokens counted off the sacrificed creature are the edict's, not a spell of their own)
+  const offThat = e => /\bthat creature'?s?\b|\bthe sacrificed creature\b/i.test(String((e.n && e.n.formula) || ''));
+  const isEdict = def => { const es = flat(def.statics.flatMap(rec => rec.a.effects || [])); return es.length > 0 && edictStep(es[0]) && es.every(e => edictStep(e) || offThat(e)); };
   function enemyTargetValue(g, def) {
     let best = 0;
     for (const rec of def.statics) for (const e of (ex('edict') ? flat(rec.a.effects) : rec.a.effects || [])) {
@@ -1258,7 +1262,8 @@ function makePilot(options) {
     const tx = String(d.text || '').replace(/\([^)]*\)/g, '');
     if (/^enchant [^\n]*\byou control\b/im.test(tx) || /\byou control enchanted\b/i.test(tx)) return false;
     const pt = /\benchanted (?:creature|permanent) gets ([+-]\d+)\/([+-]?\d+)(?! for each)/i.exec(tx);
-    if (pt && +pt[1] + +pt[2] < 0 && !/\benchanted (?:creature|permanent) (?:gets [^.]*?\+\d|has|gains) /i.test(tx.replace(pt[0], ''))) return true;
+    // (mix33 Boon of Emrakul, "Enchanted creature gets +3/-3", put on our own 1/1: a toughness loss no smaller than the power gained is removal)
+    if (pt && (+pt[1] + +pt[2] < 0 || (+pt[2] < 0 && +pt[1] + +pt[2] <= 0)) && !/\benchanted (?:creature|permanent) (?:gets [^.]*?\+\d|has|gains) /i.test(tx.replace(pt[0], ''))) return true;
     return /\btap enchanted (?:creature|permanent)\b/i.test(tx)
       || /\benchanted (?:creature|permanent|artifact)[^.]*?(?:can'?t attack(?! you\b)|can'?t block|activated abilities can'?t be activated|doesn'?t untap)/i.test(tx)
       || /\benchanted (?:creature|permanent) is a colou?rless [a-z]+ land\b/i.test(tx)

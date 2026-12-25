@@ -2138,5 +2138,31 @@ row('Dream Salvage', () => {
   check('Dream Salvage with no card discarded this turn', !did(log, /cast Dream Salvage/), log);
 });
 
+console.log('A copy of an overloaded spell is overloaded (house25, 707.10)');
+row('Vandalblast', () => {
+  const H = mk({ me: ['Vandalblast', 'Swarm Intelligence', 'Mountain x10'], op: ['Sol Ring', 'Arcane Signet', 'Plains x8'], op2: ['Plains x8'] }, { cards });
+  H.put('me:Swarm Intelligence'); H.put('op:Sol Ring'); H.put('op:Arcane Signet'); for (let i = 0; i < 5; i++) H.put('me:Mountain');
+  const n0 = H.log(/./, 99999).length;
+  H.cast('me:Vandalblast', { mode: 'overload' }); H.settle();
+  const log = H.log(/./, 99999).slice(n0).map(x => x.trim());
+  check('the copy destroys all, aims at nothing', did(log, /copy Vandalblast/) && !did(log, /targeting/) && did(log, /destroy all: 2 permanents/) && !H.G('op').bf.some(o => /Sol Ring|Arcane Signet/.test(nm(o))), log);
+});
+
+console.log('An edict of attacking creatures with tokens counted off it is held for combat (house25)');
+row('Entrapment Maneuver', () => {
+  const { g, log } = turn(['Entrapment Maneuver', 'Serra Angel', 'Plains x10'], ['Hill Giant', 'Plains x8'], (H, g) => { lands(H, 4, 'Plains'); H.put('me:Serra Angel'); H.put('op:Hill Giant'); H.put('me:Entrapment Maneuver', 'hand'); });
+  const o = g.you.hand.concat(g.you.graveyard).find(x => nm(x) === 'Entrapment Maneuver');
+  // (the pilot's profile of it, def._prof: an edict, cast only at what an attacking creature of theirs is worth; game 019 of house25
+  // cast it in its own main phase for the tokens alone)
+  check('not cast in its own main phase; weighed as an edict', !did(log, /cast Entrapment Maneuver/) && o && o.def._prof && o.def._prof.needsOpposingTarget === true, [log, o && o.def._prof]);
+});
+
+console.log('A +N/-N Aura is removal: on an opponent\'s creature (mix33)');
+row('Boon of Emrakul', () => {
+  const { H, g, log } = turn(['Boon of Emrakul', 'Grizzly Bears', 'Serra Angel', 'Swamp x10'], ['Hill Giant', 'Plains x8'], (H, g) => { lands(H, 4, 'Swamp'); H.put('me:Grizzly Bears'); H.put('me:Serra Angel'); H.put('op:Hill Giant'); H.put('me:Boon of Emrakul', 'hand'); });
+  const b = g.bf.concat(H.G('op').bf).find(o => nm(o) === 'Boon of Emrakul');
+  check('on an opponent\'s creature, never one of ours', did(log, /Boon of Emrakul enchants op's Hill Giant/) && !log.some(x => /^\[1\] .* dies/.test(x)), log);
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

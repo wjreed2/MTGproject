@@ -389,6 +389,8 @@ class Game {
   set thatBound(v) { if (this.table) this.table._thatBound = v; else this._thatBound = v; }
   isForeign(obj) { return !!obj.oppOwned || (!!obj.home && obj.home !== this); }
   /** Every permanent the other living players control. */
+  /** An overloaded spell's effects, "target" read as "each" (702.96; effects.js copyStackSpell: a copy of an overloaded spell is overloaded, 707.10). */
+  overloadEffs(effs) { return overloaded(effs); }
   foreignBf() { const out = []; if (this.table) for (const p of this.opps) if (!p.dead && !p.game.shielded) for (const o of p.game.bf) out.push(o); return out; }
   skip(name, reason) {
     if (this.quietSkips) return;            // effects.announce reading an untargeted clause ahead of time: not a gap of its own
