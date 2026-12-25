@@ -1448,5 +1448,11 @@ row('Glimpse of Nature first', () => {
   check('one mana: Elves, Glimpse kept; two: Glimpse then Elves', one.length === 1 && /Llanowar/.test(one[0]) && two.length === 2 && /Glimpse/.test(two[0]) && /Llanowar/.test(two[1]), [one, two]);
 });
 
+console.log('Two triggers that each exile a target card from a graveyard aim at two different cards when there are two (a37 game 37: four Uchuulon triggers at one Bane of Progress, three fizzled)');
+row('Two Uchuulons, two cards', () => {
+  const { H, log } = turn(['Uchuulon x2', 'Island x20'], ['Hill Giant', 'Serra Angel', 'Plains x20'], (H, g) => { H.put('me:Uchuulon').sick = true; H.put('me:Uchuulon').sick = true; H.put('op:Hill Giant', 'graveyard'); H.put('op:Serra Angel', 'graveyard'); });
+  check('both exiled, nothing fizzles', !H.G('op').you.graveyard.length && !did(log, /fizzles/), log.filter(x => /target|exile|fizzle/.test(x)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

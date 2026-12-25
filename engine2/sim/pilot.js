@@ -72,6 +72,15 @@ function stackTaken(g) {
     for (const [e, xs] of it.ctx.picked) if (e && REMOVAL_OPS.has(e.op)) for (const x of [].concat(xs || [])) if (x && !x.kind && x.zone === 'battlefield') out.add(x); }
   return out;
 }
+/** tw a37 game 37 (four Uchuulon end-step triggers, "exile up to one target card from a graveyard", all at the same Bane of Progress
+ *  with over a hundred cards in the graveyards: three fizzled): the graveyard cards our own spells and abilities on the stack already target. */
+function stackGyTaken(g) {
+  const out = new Set();
+  if (!g.table || !Array.isArray(g.table.stack)) return out;
+  for (const it of g.table.stack) { if (!it || it.g !== g || !it.ctx || !it.ctx.picked) continue;
+    for (const [, xs] of it.ctx.picked) for (const x of [].concat(xs || [])) if (x && !x.kind && x.zone === 'graveyard') out.add(x); }
+  return out;
+}
 /** house C53 (Clash of the Eikons: a 2/2 sent to fight a 2/4, which lived): "target creature you control fights target creature
  *  <not yours>" kills nothing when our strongest creature (the one effects.js's fight sends) cannot kill any creature the fight
  *  may aim at. false then; true when it kills one, or when the fight is another shape (not judged here). */
@@ -3060,8 +3069,8 @@ function makePilot(options) {
     /** "Exile target … card from a graveyard": an opponent's card worth the most to them first, then the cheapest of your own. */
     chooseGraveyardTargets(g, cands, n) {
       const worth = o => (o.def.alternative.some(a => a.name === 'flashback') || o.def.gyAbilities.length ? 50 : 0) + (o.def.isCreature ? 5 : 0) + o.def.mv;
-      const mine = o => g.you.graveyard.includes(o);
-      return cands.slice().sort((a, b) => (mine(a) ? 1 : 0) - (mine(b) ? 1 : 0) || (mine(a) ? worth(a) - worth(b) : worth(b) - worth(a))).slice(0, n);
+      const mine = o => g.you.graveyard.includes(o), taken = stackGyTaken(g), tk = o => (taken.has(o) ? 1 : 0);
+      return cands.slice().sort((a, b) => tk(a) - tk(b) || (mine(a) ? 1 : 0) - (mine(b) ? 1 : 0) || (mine(a) ? worth(a) - worth(b) : worth(b) - worth(a))).slice(0, n);
     },
     /** Exile N cards from this player's own hand because an effect makes them: the ones it values least. */
     chooseExileFromHand(g, cands, n, src) {
