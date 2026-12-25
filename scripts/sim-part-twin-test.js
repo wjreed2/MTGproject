@@ -1355,5 +1355,11 @@ row('Goaded Laboratory Maniac', () => {
   check('it attacks the open player', !!p && p.game === H.G('op2'), [p && (p.game.name || p.game)]);
 });
 
+console.log('Deathtouch kills no indestructible blocker: a small deathtouch creature does not attack into one (r14 game 108: Grave Titan into Darksteel Colossus)');
+row('Typhoid Rats and Darksteel Colossus', () => {
+  const { log } = turn(['Typhoid Rats', 'Swamp x20'], ['Darksteel Colossus', 'Plains x20'], (H, g) => { H.put('me:Typhoid Rats').sick = false; H.put('op:Darksteel Colossus').sick = false; H.put('op2:Darksteel Colossus').sick = false; }, ['Darksteel Colossus', 'Plains x20']);
+  check('the Rats stay home', !did(log, /attack with Typhoid Rats/), log.filter(x => /attack|block/.test(x)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

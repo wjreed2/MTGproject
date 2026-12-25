@@ -2324,8 +2324,9 @@ function makePilot(options) {
         // tw a32 game 32 (Karlov of the Ghost Council, 2/2, into Knight of the White Orchid, 2/2 first strike): first strike decides who
         // deals damage at all (510.4): a first-striking blocker that kills ours takes none back; ours that kills it first is never hit
         const fsOf = C => C.keywords.has('first strike') || C.keywords.has('double strike'), fsA = fsOf(A);
-        const killers = bl.filter(b => { const B = p.game.chars(b); if (fsA && !fsOf(B) && (ap >= B.toughness - b.damage || A.keywords.has('deathtouch'))) return false; const bp = Math.max(0, p.game.combatPower(b)); return bp >= A.toughness - a.damage || (B.keywords.has('deathtouch') && bp > 0); });   // (tw r2 game 29: Axebane Guardian, 0/3, under Doran, the Siege Tower, deals 3: Game#combatPower)
-        const freeKill = killers.filter(b => { const B = p.game.chars(b); return (fsOf(B) && !fsA) || (ap < B.toughness - b.damage && !A.keywords.has('deathtouch')); });
+        const killers = bl.filter(b => { const B = p.game.chars(b); if (fsA && !fsOf(B) && !B.keywords.has('indestructible') && (ap >= B.toughness - b.damage || A.keywords.has('deathtouch'))) return false; const bp = Math.max(0, p.game.combatPower(b)); return bp >= A.toughness - a.damage || (B.keywords.has('deathtouch') && bp > 0); });   // (tw r2 game 29: Axebane Guardian, 0/3, under Doran, the Siege Tower, deals 3: Game#combatPower)
+        // tw r14 game 108 (Grave Titan, deathtouch, into Darksteel Colossus): deathtouch kills no indestructible blocker
+        const freeKill = killers.filter(b => { const B = p.game.chars(b); return (fsOf(B) && !fsA) || B.keywords.has('indestructible') || (ap < B.toughness - b.damage && !A.keywords.has('deathtouch')); });
         const alpha = total >= p.life + bl.reduce((n, b) => n + Math.max(1, p.game.chars(b).toughness), 0);
         const indestructible = A.keywords.has('indestructible');
         // A commander or an engine creature also dies to two blockers together.
@@ -5432,7 +5433,7 @@ function makePilot(options) {
             if (tax > budget || (tax && ap < 2)) continue;
             const bl = blockersOf.get(p).filter(b => T.canBlock(p.game, b, g, a));
             const killers = bl.filter(b => { const B = p.game.chars(b); const bp = Math.max(0, p.game.combatPower(b)); return bp >= A.toughness - a.damage || (B.keywords.has('deathtouch') && bp > 0); });
-            const freeKill = killers.filter(b => { const B = p.game.chars(b); return ap < B.toughness - b.damage && !A.keywords.has('deathtouch'); });
+            const freeKill = killers.filter(b => { const B = p.game.chars(b); return B.keywords.has('indestructible') || (ap < B.toughness - b.damage && !A.keywords.has('deathtouch')); });
             const alpha = totalPower >= p.life + bl.reduce((n, b) => n + Math.max(1, p.game.chars(b).toughness), 0);   // enough to kill them through blocks
             let score;
             if (!bl.length) score = 30;                                     // nobody can block it
@@ -5466,11 +5467,11 @@ function makePilot(options) {
      *  blocker kills it for free, the lowest life first. */
     chooseForcedDefender(g, o, cands, dflt) {
       const T = g.table; if (!T) return dflt;
-      const A = g.chars(o), ap = Math.max(0, g.combatPower(o)), hard = A.keywords.has('deathtouch') || A.keywords.has('indestructible');
+      const A = g.chars(o), ap = Math.max(0, g.combatPower(o)), dt = A.keywords.has('deathtouch'), hard = A.keywords.has('indestructible');
       const rank = p => {
         const bl = p.game.bf.filter(b => p.game.isCreature(b) && p.game.blockReady(b) && T.canBlock(p.game, b, g, o));
         if (!bl.length) return 0;
-        return !hard && bl.some(b => Math.max(0, p.game.combatPower(b)) >= A.toughness - (o.damage || 0) && ap < p.game.chars(b).toughness - (b.damage || 0)) ? 2 : 1;
+        return !hard && bl.some(b => { const B = p.game.chars(b); return Math.max(0, p.game.combatPower(b)) >= A.toughness - (o.damage || 0) && (B.keywords.has('indestructible') || (!dt && ap < B.toughness - (b.damage || 0))); }) ? 2 : 1;
       };
       return cands.slice().sort((a, b) => rank(a) - rank(b) || a.life - b.life)[0] || dflt;
     },
