@@ -1198,5 +1198,42 @@ row('AI: Dramatic Reversal for one mana rock', () => {
   }
 });
 
+console.log('Pyrrhic Revival weighed in hand (r4 game 62: the mulligan check\'s graveyardReady read "each creature returned this way" and recorded a gap 120 times)');
+row('Pyrrhic Revival in hand', () => {
+  const H = table(['Pyrrhic Revival', 'Hill Giant x2', 'Swamp x20']); const g = H.G('me');
+  H.put('me:Hill Giant'); H.put('me:Hill Giant', 'graveyard'); const pr = H.put('me:Pyrrhic Revival', 'hand');
+  const effs = pr.def.statics.flatMap(r => r.a.effects || []);
+  require('../engine2/sim/effects').graveyardReady(g, effs, { src: pr });
+  check('no gap', !H.skips().length, H.skips());
+});
+
+console.log('"When this creature enters, if it was kicked, return target card with a kicker ability from your graveyard to your hand." (r4: Murasa Sproutling, "filter: card with a kicker ability")');
+row('Murasa Sproutling', () => {
+  const H = table(['Murasa Sproutling', 'Burst Lightning', 'Kor Skyfisher', 'Forest x20']); const g = H.G('me');
+  H.put('me:Burst Lightning', 'graveyard'); H.put('me:Kor Skyfisher', 'graveyard'); H.t.active = g; g.phase = 'main1';
+  H.cast('me:Murasa Sproutling', { kicked: true });
+  check('Burst Lightning (kicker) back to hand, not Kor Skyfisher', H.z('me', 'hand').includes('Burst Lightning') && H.z('me', 'graveyard').includes('Kor Skyfisher'), [H.z('me', 'hand'), H.z('me', 'graveyard'), H.log(/./, 5)]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
+console.log('Teferi\'s Puzzle Box\'s draw-step trigger for a player who has left the game does nothing (r4 game 88: Nekusar\'s draw damage killed the active player in the draw step)');
+row("Teferi's Puzzle Box, the draw step's player gone", () => {
+  const H = table(["Teferi's Puzzle Box", 'Island x30'], ['Mountain x30']); const g = H.G('me'), op = H.G('op');
+  H.put("me:Teferi's Puzzle Box");
+  const e0 = op.emit.bind(op); op.emit = function (ev, d) { const r = e0(ev, d); if (ev === 'draw_step' && !op.eliminated) H.t.eliminate(op, 'test'); return r; };
+  H.turn('op', {}, {});
+  check('the trigger did nothing, no gap', did(H.log(/./, 99), /Teferi's Puzzle Box triggers/) && !H.skips().length, H.skips());
+});
+
+console.log('"Return target creature card from your graveyard to the battlefield. You lose life equal to its mana value." with the return stopped (r4 game 165: Death under Grafdigger\'s Cage, "life amount: its mana value")');
+row("Death under Grafdigger's Cage", () => {
+  const H = table(['Life // Death', 'Hill Giant', 'Swamp x30'], ["Grafdigger's Cage", 'Mountain x8']); const g = H.G('me');
+  H.put('me:Hill Giant', 'graveyard'); H.put('me:Life // Death', 'hand'); puts(H, 'me', 'Swamp', 3); H.put("op:Grafdigger's Cage"); H.t.active = g; g.phase = 'main1';
+  const o = g.you.hand.find(x => x.def.name === 'Life // Death'), info = g.castable(o, 'back'), l0 = g.you.life;
+  if (info) { g.cast(o, info); H.settle(); }
+  check('Hill Giant stays in the graveyard, 4 life lost', !!info && H.z('me', 'graveyard').includes('Hill Giant') && g.you.life === l0 - 4, [!!info, H.z('me', 'graveyard'), l0 - g.you.life, H.log(/./, 4)]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
