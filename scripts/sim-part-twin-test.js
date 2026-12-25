@@ -1235,5 +1235,13 @@ row("Death under Grafdigger's Cage", () => {
   check('no gap', !H.skips().length, H.skips());
 });
 
+console.log('A mass grant to creatures only is no answer to removal aimed at an artifact (r6 game 25: Flawless Maneuver cast for a Vandalblast on Helm of the Host)');
+row('Flawless Maneuver, aimed at an artifact', () => {
+  const H = table(['Flawless Maneuver', 'Helm of the Host', 'Craw Wurm', 'Plains x30']); const g = H.G('me');
+  puts(H, 'me', 'Plains', 3); const helm = H.put('me:Helm of the Host'), wurm = H.put('me:Craw Wurm'); H.put('me:Flawless Maneuver', 'hand'); H.settle();
+  const P = makePilot({}), onHelm = P.chooseProtection(g, helm, 'destroy'), onWurm = P.chooseProtection(g, wurm, 'destroy');
+  check('kept for the artifact, cast for the Wurm', !onHelm && !!onWurm && onWurm.obj.def.name === 'Flawless Maneuver', [onHelm && onHelm.obj.def.name, onWurm && onWurm.obj.def.name]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

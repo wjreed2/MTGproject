@@ -4780,7 +4780,9 @@ function makePilot(options) {
       for (const o of g.you.hand) {
         const pr = protection(o.def);
         if (!pr || (target ? pr.mass && false : !pr.mass)) continue;
-        if (target && !pr.mass && pr.types.length && !pr.types.some(t => t === 'permanent' || target.def.types.has(t))) continue;
+        // tw r6 game 25 (Flawless Maneuver, "Creatures you control gain indestructible", cast to answer a Vandalblast on Helm of the Host):
+        // a mass grant covers only its kind too
+        if (target && pr.types.length && !pr.types.some(t => t === 'permanent' || (t === 'creature' ? (target.home || g).isCreature(target) : target.def.types.has(t)))) continue;
         const stops = op === 'destroy' || op === 'damage' ? (pr.kws.has('indestructible') || pr.kws.has('hexproof') || pr.kws.has('shroud') || pr.kws.has('protection') || pr.kws.has('returns')) : (pr.kws.has('hexproof') || pr.kws.has('shroud') || pr.kws.has('protection'));
         if (!stops || (!target && !pr.kws.has('indestructible') && op === 'destroy')) continue;
         const info = handCast(g, o);
