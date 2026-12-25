@@ -1470,5 +1470,14 @@ row('Grapeshot storm, 3 life and 10 life', () => {
   check('three at the 3-life player, three at the other, none fizzles', H.G('op').you.life === 0 && H.G('op2').you.life === 7 && !H.log(/fizzles/, 40).length, [H.G('op').you.life, H.G('op2').you.life]);
 });
 
+console.log('"Target player reveals a card at random from their hand. ~ deals damage to that player equal to that card\'s mana value." aims at an opponent (a45 game 11: 14 Ignite Memories copies at their own caster, empty hand)');
+row('Ignite Memories', () => {
+  const H = table(['Ignite Memories', 'Mountain x20'], ['Craw Wurm x3', 'Plains x20'], ['Craw Wurm x3', 'Plains x20']);
+  puts(H, 'me', 'Mountain', 5);
+  for (const s of ['op', 'op2']) { const h = H.G(s); h.you.hand.slice().forEach(o => h.move(o, 'library')); h.move(h.you.library.find(o => o.def.name === 'Craw Wurm'), 'hand'); }
+  H.cast('me:Ignite Memories');
+  check('an opponent takes 6 (Craw Wurm), the caster none', H.G('me').you.life === 40 && H.G('op').you.life + H.G('op2').you.life === 74, [H.G('me').you.life, H.G('op').you.life, H.G('op2').you.life]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
