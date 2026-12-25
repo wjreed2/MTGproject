@@ -19470,6 +19470,7 @@ function scryCards(g, n, away) {
   const cards = g.you.library.slice(0, n);
   if (!cards.length) return { top: [], gone: [] };
   if (away === 'graveyard') g.surveilledKey = g.turnKey;   // T326: "if you've surveilled this turn" (read/branch.js 'surveilled')
+  else g.scriedKey = g.turnKey;   // tw (Proctor of Potential): "if you've scried or surveilled this turn" (read/branch.js 'scried_or_surveilled')
   const r = (g.pilot.chooseScry && g.pilot.chooseScry(g, cards, away)) || { top: cards.filter(o => g.pilot.keepOnTop(g, o)) };
   const top = [...new Set((r.top || []).filter(o => cards.includes(o)))];
   const gone = (r.away || []).filter(o => cards.includes(o) && !top.includes(o));

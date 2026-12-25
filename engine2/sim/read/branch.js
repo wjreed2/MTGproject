@@ -802,6 +802,7 @@ const READ = [
   // T326 (Darkblade Agent, Necromancer's Magemark): "as long as you've surveilled this turn": a surveil of 1 or more this turn
   // (effects.js scryCards' surveilledKey; surveil 0 is no event, 701.25b)
   [/^(?:if|as long as) you'?ve surveilled this turn$/, () => ({ k: 'turn', what: 'surveilled' })],
+  [/^(?:activate only )?if you'?ve scried or surveilled this turn$/, () => ({ k: 'turn', what: 'scried_or_surveilled' })],   // tw (Proctor of Potential)
   [/^(if|as long as|unless) (?:you|your team) gained life this turn$/,   /* (Regna: a team of one in a free-for-all pod) */ m => ({ k: 'turn', what: 'gained', n: 1, neg: m[1] === 'unless' })],
   [/^if you(?:'ve)? gained (\w+) or more life this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'gained', n: num(m[1]) })],
   // T5: "if you've drawn more than one card this turn" (Proft's Eidetic Memory): at least that many plus one

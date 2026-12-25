@@ -469,5 +469,16 @@ row('Summary Dismissal: "Exile all other spells and counter all abilities" is no
   check('held, not cast with an empty stack', !did(log, /cast Summary Dismissal/) && H.z('me', 'hand').includes('Summary Dismissal'), log.slice(0, 8));
 });
 
+row('Proctor of Potential: "Activate only if you\'ve scried or surveilled this turn" (a12)', () => {
+  const got = [];
+  for (const scry of [false, true]) {
+    const H = table(['Proctor of Potential', 'Opt', 'Island x30'], ['Plains x30'], ['Plains x30']); const g = H.G('me');
+    H.t.active = g; g.phase = 'main1'; const p = H.put('me:Proctor of Potential', 'graveyard'); H.settle();
+    if (scry) { H.put('me:Opt', 'hand'); H.cast('me:Opt', { pool: ['U'] }); H.settle(); }
+    const ga = p.def.gyAbilities[0]; got.push(g.activationCondition(p, ga.a || ga), H.skips().length);
+  }
+  check('no scry: not allowed; after Opt\'s scry: allowed; no gap', got.join() === 'false,0,true,0', got);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

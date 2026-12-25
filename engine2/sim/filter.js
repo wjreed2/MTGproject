@@ -3788,6 +3788,7 @@ function evalRd(g, rd, ctx, src) {
         case 'void': { const T = g.table, now = T ? T.turnId() : g.turnKey; const did = T ? (T.leftNonland === now || T.warped === now) : (g.leftNonland === now || g.warped === now); return rd.neg ? !did : did; }   // P53c
         case 'gained': { const r = (g.lifeGainTurn || 0) >= rd.n; return rd.neg ? !r : r; }   // (P33d: "if you didn't gain life this turn")
         case 'surveilled': return g.surveilledKey === g.turnKey;   // T326 (Darkblade Agent)
+        case 'scried_or_surveilled': return g.surveilledKey === g.turnKey || g.scriedKey === g.turnKey;   // tw (Proctor of Potential)
         case 'opp_gained': return g.livingOpps().some(p => p.game && (p.game.lifeGainTurn || 0) >= rd.n);   // T326 (Needlebite Trap)
         case 'opp_lost':                                      // from any source (Game#markLoss); with no table, what this seat dealt
           if (!g.table && rd.n === 1 && (g.oppLossTurn || 0) > 0) return true;
