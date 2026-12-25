@@ -1025,5 +1025,14 @@ row('AI: attacking into first strike', () => {
   check('White Knight (2/2 first strike) attacks past 2/2 Bears', did(r.log, /attack with .*White Knight/), r.log.filter(s => /attack|block/.test(s)));
 });
 
+console.log('"When this creature dies during combat, it deals 6 damage to each creature it blocked this combat." (a33: Cathedral Membrane, "damage not read: qualifier: each creature it blocked this combat")');
+row('Cathedral Membrane', () => {
+  const H = table(['Craw Wurm', 'Forest x20'], ['Cathedral Membrane', 'Plains x8']); const g = H.G('me');
+  const w = H.put('me:Craw Wurm'); w.sick = false; const m = H.put('op:Cathedral Membrane');
+  H.turn('me', { attack: [['me:Craw Wurm', 'op']] }, { op: { blocks: { 'op:Cathedral Membrane': 'me:Craw Wurm' } } });
+  check('Membrane dies, Craw Wurm (6/4) takes 6 and dies', m.zone === 'graveyard' && w.zone === 'graveyard', [m.zone, w.zone, H.log(/Membrane|damage/, 4)]);
+  check('no gap', !H.skips().length, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

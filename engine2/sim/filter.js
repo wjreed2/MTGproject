@@ -285,6 +285,9 @@ function interpretText(text) {
     eat(/^non-wall creatures that player controls that didn'?t attack this turn; ignore creatures not controlled continuously since the beginning of the turn$/g, (g, o) => { const act = g.table ? g.table.active : g, h = o.home || g; return h === act && !hasSub(h, o, 'wall') && !(o.attackedKey != null && o.attackedKey === h.turnKey) && !o.sick; });
     // e2 (Wall of Nets): "all creatures blocked by this creature" (at end of combat): the attackers it blocked this combat
     eat(/\b(?:that (?:are|were) )?blocked by (?:this creature|~)$/g, (g, o, src) => !!src && paired(g, o).includes(src) && !!o.attacking);
+    // tw a33 (Cathedral Membrane: "When this creature dies during combat, it deals 6 damage to each creature it blocked this combat"): the
+    // attackers the source fought as a blocker this combat, the source gone or not (o.blkWith)
+    eat(/\b(?:that )?it blocked this combat$/g, (g, o, src) => !!src && paired(g, o).includes(src));
     // T326 (Archangel of Strife): "controlled by players who chose war": its controller's word as the source entered (Game#_entered
     // obj.chosenEach, read/choose.js 'each_word')
     { const cw = /\bcontrolled by players who chose ([a-z]+)\b/.exec(rest);
