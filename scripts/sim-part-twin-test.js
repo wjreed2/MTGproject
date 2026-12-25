@@ -588,5 +588,30 @@ row('Timothar, Baron of Bats', () => {
   }
 });
 
+console.log('A granted "−X" keeps its X; "Put X +1/+1 counters on [the created token]" (a16 game 56: Kasmina, Enigma Sage\'s −X on every other planeswalker was "loyalty ability with an X cost"; its Fractal died 0/0)');
+row('Kasmina, Enigma Sage', () => {
+  const H = table(['Kasmina, Enigma Sage', 'Nahiri, the Harbinger', 'Island x30']); const g = H.G('me');
+  H.put('me:Kasmina, Enigma Sage'); H.put('me:Nahiri, the Harbinger');
+  const nah = g.bf.find(o => o.def.name === 'Nahiri, the Harbinger'), kas = g.bf.find(o => o.def.name === 'Kasmina, Enigma Sage');
+  const opts = g.loyaltyOptions(nah), rec = opts.find(r => r.granted && /Fractal/.test(r.a.text || ''));
+  check('Nahiri is offered Kasmina\'s −X, no gap', !!rec && H.skips().length === 0, [opts.map(r => r.a.text), H.skips()]);
+  if (rec) { g.activateLoyalty(nah, rec, { x: 2 }); H.settle(); }
+  const fr = () => g.bf.filter(o => o.def.name === 'Fractal').map(o => (o.counters || {})['+1/+1'] || 0);
+  check('X = 2: Nahiri loses two loyalty, a Fractal with two +1/+1 counters', nah.counters.loyalty === 2 && fr().join() === '2', [nah.counters, fr(), H.log(/./, 8)]);
+  const own = g.loyaltyOptions(kas).find(r => !r.granted && /Fractal/.test(r.a.text || ''));
+  g.activateLoyalty(kas, own, { x: 1 }); H.settle();
+  check('Kasmina\'s own −X (X = 1): a 1/1 Fractal', fr().sort().join() === '1,2', fr());
+});
+
+row('a copy\'s keyword with no printed line is no audit gap (a16 game 27: myriad token copies of Breya, Etherium Shaper)', () => {
+  const H = table(['Mountain x20'], ['Hill Giant', 'Plains x8']); const g = H.G('op');
+  H.put('op:Hill Giant'); const o = g.bf.find(x => x.def.name === 'Hill Giant');
+  const base = o.def; o.def = Object.assign({}, base, { keywords: new Map([...base.keywords, ['myriad', null]]), rdKw: { myriad: { unread: '(no printed line)' } } }); o.cloneOf = base;
+  g.audited.delete('Hill Giant'); g.audit(o);
+  check('no "keyword: myriad" gap for the copy', !H.skips().some(s => /myriad/.test(s)), H.skips());
+  o.cloneOf = null; g.audited.delete('Hill Giant'); g.audit(o);
+  check('a printed card\'s unread keyword still is one', H.skips().some(s => /myriad/.test(s)), H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
