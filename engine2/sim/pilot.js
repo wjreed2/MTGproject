@@ -1124,6 +1124,18 @@ function makePilot(options) {
     if (!d.isPermanent && g.table && /additional cost[^.]*pay x life/i.test(d.text || '')) {
       const cap = Math.max(0, g.you.life - 8), ts = g.foreignBf().filter(o => o.home.isCreature(o)).map(o => o.home.chars(o).toughness - (o.damage || 0));
       if (!ts.some(t => t > 0 && t <= cap)) return -1; }
+    // tw a25 (Fling on turn 3 with Grenzo, its only creature and its commander, for 2 damage to a player at 36): a spell whose additional
+    // cost sacrifices a creature and whose damage is that creature's power (Game#sacStatOf; chooseSacrifice gives up the most powerful
+    // non-commander) is cast for a kill: a player it brings to 0, or an opposing creature worth more than the one given up
+    if (!d.isPermanent && g.table && ex('timing') && (d.additional || []).some(ac => ac && ac.kind === 'sacrifice' && ac.what && (ac.what.types || []).includes('creature')) && g.sacStatOf && g.sacStatOf(d) === 'power' && spellEffects(d).some(e => e && e.op === 'damage')) {
+      const mine = g.bf.filter(o => o.zone === 'battlefield' && (o.home || g) === g && g.isCreature(o));
+      const pick = mine.slice().sort((a, b) => ((a.isCommander ? 1 : 0) - (b.isCommander ? 1 : 0)) || (g.chars(b).power - g.chars(a).power))[0];
+      if (pick) {
+        const pw = Math.max(0, g.chars(pick).power), cost = threat(g, pick) + (pick.isCommander ? 6 : 0);
+        const lethal = g.livingOpps().some(x => { const h = x.game || x; return h.you && h.you.life <= pw; });
+        let kill = false; try { kill = g.foreignBf().some(o => o.home.isCreature(o) && o.home.chars(o).toughness - (o.damage || 0) <= pw && threat(o.home, o) > cost); } catch (_) { kill = true; }
+        if (!lethal && !kill) return -1;
+      } }
     // house C68: a spell that only searches our library for lands, with no such land left in it, finds nothing
     if (!d.isPermanent) { const ss = spellEffects(d).filter(e => e && e.op === 'search_library'); if (ss.length && ss.every(searchFindsLand) && spellEffects(d).every(e => e.op === 'search_library' || e.op === 'shuffle') && !ss.some(e => landLeftFor(g, e, obj))) return -1; }
     // house C2 / C20 / C72 (Harvest Season with no tapped creature, Crash the Party before attacking, Twinflame with no creature of

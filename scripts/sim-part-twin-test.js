@@ -783,5 +783,15 @@ row('Give // Take', () => {
   check('no gap', !!card && !H.skips().some(s => /Give \/\/ Take|Take/.test(s)), [!!card, H.skips()]);
 });
 
+console.log('Fling is cast for a kill, not to throw away the only creature for 2 damage at 40 life (a25 game 161: Grenzo, Havoc Raiser flung on turn 3)');
+for (const [label, me, setup, want] of [
+  ['only creature its commander, 40 life', 'Grenzo, Havoc Raiser', null, false],
+  ['a Hill Giant, 40 life', 'Hill Giant', null, false],
+  ['a Hill Giant, an opponent at 3', 'Hill Giant', H => { H.G('op').you.life = 3; }, true],
+  ['a Hill Giant, a damaged Serra Angel', 'Hill Giant', H => { H.put('op:Serra Angel'); H.G('op').bf.find(o => o.def.name === 'Serra Angel').damage = 1; }, true]]) row('Fling: ' + label, () => {
+  const { log } = turn(['Fling', me, 'Mountain x20'], ['Serra Angel', 'Plains x8'], (H) => { puts(H, 'me', 'Mountain', 3); H.put('me:Fling', 'hand'); H.put('me:' + me); if (me === 'Grenzo, Havoc Raiser') H.G('me').bf.find(o => o.def.name === me).isCommander = true; if (setup) setup(H); });
+  check(`${label}: ${want ? 'cast' : 'kept'}`, did(log, /cast Fling/) === want, log.filter(l => /cast|sacrifice|damage/.test(l)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
