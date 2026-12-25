@@ -537,5 +537,18 @@ row('Cleansing Meditation: "Destroy all enchantments" with none on the battlefie
   check('held: no enchantment to destroy', !did(log, /cast Cleansing Meditation/) && H.z('me', 'hand').includes('Cleansing Meditation'), log.slice(0, 8));
 });
 
+console.log('A mandatory loop cut off twice in one turn is a draw (104.4b); the AI stops acting after a cut-off loop (a15 game 165 hung: Titania\'s Song made the Treasures 0/0, Pitiless Plunderer made another, each Kibo activation)');
+row('Pitiless Plunderer + Titania\'s Song loop', () => {
+  const H = table(['Kibo, Uktabi Prince', "Titania's Song", 'Forest x20'], ['Pitiless Plunderer', 'Swamp x20']); const g = H.G('me');
+  puts(H, 'me', 'Forest', 4); H.put("me:Titania's Song"); H.put('me:Kibo, Uktabi Prince'); H.put('op:Pitiless Plunderer');
+  const kibo = () => g.bf.find(o => o.def.name === 'Kibo, Uktabi Prince');
+  H.activate('me:Kibo, Uktabi Prince', 0); H.settle();
+  check('first time: cut off with a gap, the game goes on', !H.t.over && H.skips().some(s => /trigger cap/.test(JSON.stringify(s))), [H.t.over, H.skips()]);
+  const real = makePilot(); const n0 = H.log(/./, 99999).length; kibo().tapped = false; real.mainPhase(g);
+  check('the AI acts no more that turn', !H.log(/./, 99999).slice(n0).some(s => /activate|cast /.test(s)), H.log(/./, 99999).slice(n0, n0 + 5));
+  H.activate('me:Kibo, Uktabi Prince', 0); H.settle();
+  check('again the same turn: a draw', H.t.over && H.t.winner === null && /104\.4b/.test(H.t.reason || ''), [H.t.over, H.t.reason]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -2372,6 +2372,7 @@ function makePilot(options) {
     if (ctlWaste(g)) return;
     g.comboPieces = comboNames; g.comboNear = name => comboBonus(g, name) >= 60;
     for (let guard = 0; guard < 1500 && !g.over; guard++) {
+      if (g.table && g.table.loopCapTurn != null && g.table.loopCapTurn === g.table.turnId()) break;   // tw (a15 hang): a loop the sim cut off this turn: nothing more that could start it again
       comboWatch(g);
       if (g._pairFail !== g.turnKey) { const ap = pairStates(g).find(x => x.ready && x.plan.kind === 'altar'); if (ap) { g._pairFail = g.turnKey; if (COMBO.goOffAltar(g, ap.plan)) { if (g.over) break; continue; } } }
       if (comboPlan(g) && g._comboFail !== g.turnKey) {

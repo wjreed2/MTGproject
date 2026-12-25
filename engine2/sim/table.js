@@ -1121,7 +1121,7 @@ class Table {
         while (g.queue.length && !this.over) {
           const q = g.queue.shift();
           if (q && q._cause === undefined) q._cause = this._lastQ || null;
-          if (++this.triggers > MAX_TRIGGERS) { for (const x of this.games) x.queue.length = 0; g.skip('(kernel)', 'trigger cap reached — possible infinite loop'); this.note('  (stopped: more than ' + MAX_TRIGGERS + ' triggers without a pause — a loop the sim does not resolve)'); break; }
+          if (++this.triggers > MAX_TRIGGERS) { for (const x of this.games) x.queue.length = 0; const again = this.loopCapTurn === this.turnId(); this.loopCapTurn = this.turnId(); /* (tw: pilot.mainPhase stops this turn: a15 game 165, Pitiless Plunderer's 0/0 Treasures, re-run by each Kibo activation; the loop starting again the same turn is one no player can stop: a draw, 104.4b) */ if (again) { this.drawGame('a loop of mandatory actions that never ends (104.4b)'); break; } g.skip('(kernel)', 'trigger cap reached — possible infinite loop'); this.note('  (stopped: more than ' + MAX_TRIGGERS + ' triggers without a pause — a loop the sim does not resolve)'); break; }
           const ctx = g._triggerCtx(q);
           if (!ctx) continue;
           if (this.loopShortcut(g, q)) break;
