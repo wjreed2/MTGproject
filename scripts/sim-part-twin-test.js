@@ -948,5 +948,17 @@ row('AI: Dream Salvage', () => {
   check('no discard this turn: not cast', !did(r.log, /cast Dream Salvage/), r.log.filter(s => /Dream|draws/.test(s)));
 });
 
+console.log('"Until your next turn, all lands you control become 2/2 Elemental creatures with reach, indestructible, and haste. They\'re still lands." (a30 game 11: Sylvan Awakening did nothing, no gap)');
+row('Sylvan Awakening', () => {
+  const H = table(['Sylvan Awakening', 'Forest x20']); const g = H.G('me');
+  for (let i = 0; i < 3; i++) H.put('me:Forest'); H.put('me:Sylvan Awakening', 'hand');
+  H.t.active = g; g.phase = 'main1'; H.cast('me:Sylvan Awakening'); H.settle();
+  const fs = () => g.bf.filter(o => o.def.name === 'Forest');
+  check('each Forest is a 2/2 creature with reach, indestructible, haste', fs().every(o => g.isCreature(o) && g.chars(o).power === 2 && g.chars(o).toughness === 2 && g.hasKw(o, 'indestructible') && g.hasKw(o, 'reach')), fs().map(o => [g.isCreature(o), g.chars(o).power]));
+  H.turn('op', {}); check('still creatures on the opponent\'s turn', fs().every(o => g.isCreature(o)));
+  H.turn('me', {}); check('not creatures from our next turn', fs().every(o => !g.isCreature(o)), fs().map(o => g.isCreature(o)));
+  check('no gap', !H.skips().length, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

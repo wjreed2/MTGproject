@@ -80,6 +80,10 @@ function readOne(e, abilityText) {
   const own = String(e.text || '').trim(), at = String(abilityText || '').trim();
   const words = own || at;
   const rd = { key: keyOf(e), p: [0, 0], t: [0, 0], amount: false, double: null, until: untilOf(e, words), onePlayer: false, targetWord: false, youControl: false, aura: null };
+  // tw a30 game 11 (Sylvan Awakening): "Until your next turn, all lands you control become 2/2 Elemental creatures with reach, indestructible,
+  // and haste. They're still lands." filed as a pump of lands: what they become is a type change (effects.js pump rd.animate: change_type
+  // with the ability's whole sentence; the keyword grants beside it give what it already gives)
+  if (/^all lands you control become \d+\/\d+ [a-z ]+ creatures$/i.test(own) && /\bthey'?re still lands\.?$/i.test(at)) { rd.animate = at; return rd; }
   /* c5c34c (Joint Assault): "Target creature gets +2/+2 until end of turn. If it's paired with a creature, that creature also gets +2/+2 until
      end of turn.": the target's soulbond mate (702.95), if it has one (effects.js pump rd.pairMate; the condition is this reading's) */
   if (/^that creature also gets \+2\/\+2 until end of turn\.?$/i.test(own) && e.condition && /^if it'?s paired with a creature$/i.test(String(e.condition.text || '').trim()) && /^target creature gets \+2\/\+2 until end of turn\. if it'?s paired with a creature, that creature also gets \+2\/\+2 until end of turn\.?$/i.test(at)) { rd.p = [2, 0]; rd.t = [2, 0]; rd.pairMate = true; rd.condRead = true; return rd; }
