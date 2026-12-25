@@ -528,5 +528,14 @@ row('Yotia Declares War II: "Tap any number of untapped artifacts you control. W
   check('three artifacts tapped: 3 damage, the Hill Giant dies; no gap', did(H.log(/./, 20), /3 damage to op's Hill Giant/) && h.zone === 'graveyard' && !H.skips().length, [h.zone, H.skips()]);
 });
 
+row('Cleansing Meditation: "Destroy all enchantments" with none on the battlefield is not cast (a13: the creature boards were its sweep toll)', () => {
+  const { H, log } = turn(['Cleansing Meditation', 'Plains x30'], ['Hill Giant', 'Craw Wurm', 'Colossal Dreadmaw', 'Serra Angel', 'Plains x30'], (H) => {
+    for (let i = 0; i < 4; i++) H.put('me:Plains');
+    for (const c of ['Hill Giant', 'Craw Wurm', 'Colossal Dreadmaw', 'Serra Angel']) H.put('op:' + c);
+    H.put('me:Cleansing Meditation', 'hand');
+  });
+  check('held: no enchantment to destroy', !did(log, /cast Cleansing Meditation/) && H.z('me', 'hand').includes('Cleansing Meditation'), log.slice(0, 8));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
