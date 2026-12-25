@@ -1731,7 +1731,16 @@ function makePilot(options) {
           const t = r.a && r.a.trigger; if (!t || t.event !== 'cast_spell' || (t.controller_scope !== 'opponent' && t.controller_scope !== 'any')) continue;
           // (house40, Kambal, Consul of Allocation: "that player loses 2 life and you gain 2 life", a drain of rd.who 'that')
           const hits = (r.a.effects || []).filter(e => e && (e.op === 'damage' || e.op === 'lose_life' || e.op === 'drain') && !e.condition && e.n && e.n.kind === 'fixed' && e.rd && (e.rd.player === 'evt' || e.rd.who === 'evt' || e.rd.who === 'that'));
-          if (!hits.length) continue;
+          // (house41, Welcoming Vampire cast with the last card in hand at 2 life into Painful Quandary: "that player loses 5 life unless
+          // they discard a card"): the loss, when this cast leaves no card in hand to discard
+          if (!hits.length) {
+            if (!(r.a.effects || []).some(e => e && e.op === 'modal' && e.rd && e.rd.by === 'discard')) continue;
+            const m = /\b(?:that player|they) loses? (\d+) life unless (?:that player|they) discards?\b/i.exec(String(o.def.text || ''));
+            if (!m || g.you.hand.filter(x => x !== obj).length > 0) continue;
+            let ok2 = true; try { ok2 = !t.subject || F.matches(h, t.subject, obj, o, obj) !== false; } catch (_) { ok2 = true; }
+            if (ok2) n += +m[1];
+            continue;
+          }
           // (house40: beside Vito, Thorn of the Dusk Rose, "Whenever you gain life, target opponent loses that much life": the drain's
           // gain is lost again, by us at worst)
           const amp = h.bf.some(x => !x.phasedOut && (x.def.triggers || []).some(q => q.a && q.a.trigger && q.a.trigger.event === 'lifegain' && q.a.trigger.controller_scope === 'you' && (q.a.effects || []).some(y => y && y.op === 'lose_life' && y.target && /opponent/.test(String(y.target.who || '')) && y.n && /\bthat much\b/.test(String(y.n.formula || '')))));
@@ -2112,6 +2121,10 @@ function makePilot(options) {
       for (const rec of recs) {
         const a = rec.a, c = a.cost || {};
         const effs = a.effects || [];
+        // (mix56, Orcish Artillery at 3 life: "deals 2 damage to any target and 3 damage to you"): an ability whose fixed damage or
+        // life loss to us, with its life cost, is all of our life
+        { const self = effs.filter(e => e && !e.condition && e.n && e.n.kind === 'fixed' && ((e.op === 'damage' && ((e.rd && e.rd.to === 'you') || (e.target && e.target.who === 'you' && !e.target.object))) || (e.op === 'lose_life' && (!e.target || e.target.who === 'you')))).reduce((n, e) => n + (+e.n.value || 0), 0) + (+c.life || 0);
+          if (self > 0 && self >= g.you.life && !g.lifeFrozen?.()) continue; }
         // Outlast (702.107, K7c): tap the creature for a counter only when it would not attack this turn anyway — after
         // combat (second main phase), or summoning sick without haste — and the mana is spare (cheapest ability last).
         if (rec.outlast) {

@@ -2615,5 +2615,21 @@ row('Mister Negative ("you may exchange life totals with target opponent"): decl
     check(`Mister Negative at ${me} against ${a} and ${b}: life ${after}`, did(L, /cast Mister Negative/) && g.you.life === after, [L.filter(x => /exchange|declines/.test(x)), g.you.life]);
   }
 });
+row('Orcish Artillery ("2 damage to any target and 3 damage to you") not activated at 3 life (mix56)', () => {
+  for (const [life, act] of [[3, false], [10, true]]) {
+    const r = turn(['Sol Ring', 'Orcish Artillery', 'Mountain x30'], ['Grizzly Bears', 'Island x8'], (H, g) => { H.put('me:Mountain'); const o = H.put('me:Orcish Artillery'); o.sick = false; H.put('op:Grizzly Bears'); g.you.life = life; });
+    check(`Orcish Artillery at ${life} life: ${act ? 'activated' : 'not activated'}, alive`, did(r.log, /activate Orcish Artillery/) === act && !did(r.log, /me is out/), r.log.filter(x => /activate|damage|out/.test(x)));
+  }
+});
+row('No life paid by choice that is all of the AI\'s life (house41 G\'raha Tia paying 3 at 3); no cast into Painful Quandary with the last card in hand at 5 life or less (house41)', () => {
+  for (const [life, pays] of [[3, false], [10, true]]) {
+    const r = turn(['Sol Ring', "G'raha Tia, Scion Reborn", 'Relic of Legends', 'Island x30'], ['Island x8'], (H, g) => { for (let i = 0; i < 3; i++) H.put('me:Island'); H.put("me:G'raha Tia, Scion Reborn"); H.put('me:Relic of Legends', 'hand'); g.you.life = life; });
+    check(`G'raha Tia at ${life} life: ${pays ? 'pays 3' : 'does not pay 3'}, alive`, did(r.log, /pays 3 life/) === pays && !did(r.log, /me is out/), r.log.filter(x => /cast|pay|out/.test(x)));
+  }
+  for (const [life, extra, cast] of [[5, false, false], [5, true, true]]) {
+    const r = turn(['Sol Ring', 'Grizzly Bears', 'Llanowar Elves', 'Forest x30'], ['Painful Quandary', 'Island x8'], (H, g) => { for (let i = 0; i < 2; i++) H.put('me:Forest'); H.put('me:Grizzly Bears', 'hand'); if (extra) H.put('me:Llanowar Elves', 'hand'); H.put('op:Painful Quandary'); g.you.life = life; });
+    check(`Grizzly Bears at ${life} life, ${extra ? 'another card in hand' : 'the last card'}, against Painful Quandary: ${cast ? 'cast' : 'held'}, alive`, did(r.log, /cast Grizzly Bears/) === cast && !did(r.log, /me is out/), r.log.filter(x => /cast|discard|out|loses/.test(x)));
+  }
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

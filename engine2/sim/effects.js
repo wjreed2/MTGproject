@@ -22976,7 +22976,10 @@ function lifeOp(g, e, ctx) {
       if (n == null || !Number.isFinite(n)) return skip(g, ctx, 'life amount: ' + ((e.n && e.n.formula) || e.text || ''));
       const can = n <= 0 || (lifeOf(g, s) >= n && (!h || !h.lifeFrozen()));
       let yes = can;
-      if (can && rd.may && n > 0) {
+      // house41 (G'raha Tia, Scion Reborn: "you may pay X life, where X is that spell's mana value", 3 paid at 3 life): an AI never pays
+      // the whole of its life by choice
+      if (can && rd.may && n > 0 && h && !h.isHuman && n >= lifeOf(g, s)) yes = false;
+      else if (can && rd.may && n > 0) {
         if (h === g) yes = may('pay ' + n + ' life');
         else if (h && h.pilot.chooseMay) yes = !!h.pilot.chooseMay(h, ctx, 'pay ' + n + ' life');
         else yes = lifeOf(g, s) > n * 3;
