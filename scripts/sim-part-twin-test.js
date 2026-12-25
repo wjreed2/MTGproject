@@ -923,5 +923,14 @@ row('AI: Dramatic Reversal, nothing to untap', () => {
   check('not cast', !did(r.log, /cast Dramatic Reversal/), r.log.filter(s => /cast|untap/.test(s)));
 });
 
+console.log('"Choose one: sacrifice any number of creatures …; or pay any amount of life, then look at that many cards …" at low life (a29 game 30: Plunge into Darkness at 5 life, "pays no life")');
+row('AI: Plunge into Darkness', () => {
+  const setup = life => (H, g) => { puts(H, 'me', 'Swamp', 2); H.put('me:Zulaport Cutthroat'); H.put('me:Plunge into Darkness', 'hand'); g.you.life = life; g.you.landPlays = 0; };
+  let r = turn(['Plunge into Darkness', 'Zulaport Cutthroat', 'Swamp x30'], null, setup(5));
+  check('at 5 life: not cast for nothing', !did(r.log, /pays no life/), r.log.filter(s => /Plunge|pays|mode/.test(s)));
+  r = turn(['Plunge into Darkness', 'Zulaport Cutthroat', 'Swamp x30'], null, setup(30));
+  check('at 30 life: cast, life paid', did(r.log, /cast Plunge into Darkness/) && did(r.log, /pays \d+ life/), r.log.filter(s => /Plunge|pays|mode/.test(s)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

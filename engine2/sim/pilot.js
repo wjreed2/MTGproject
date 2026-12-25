@@ -972,6 +972,9 @@ function makePilot(options) {
   function deadStep(g, e, ctx, prevDead) {
     if (!e || !g || !g.bf) return false;
     const live = Object.assign({}, ctx || {}, { announcing: true }), all = g.table ? g.table.games : [g];
+    if (payAnyLife(e)) { let k = 1; try { k = g.pilot && g.pilot.chooseLifeToPay ? +g.pilot.chooseLifeToPay(g, {}) : 1; } catch (_) { k = 1; } return !(k > 0); }
+    // (a modal spell every mode of which does nothing now)
+    if (e.op === 'modal' && !e.rd?.cost && e.modes && (e.modes.options || []).length && e.modes.options.every(o => deadNow(g, [].concat(o), ctx))) return true;
     const zero = n => { if (!n || !(n.kind === 'count' || n.kind === 'variable') || (n.of && typeof n.of === 'object' && n.of.text)) return false; let v = null; try { v = F.quantity(g, n, live, 1); } catch (_) { v = null; } return v === 0; };
     if (prevDead && e.n && /\bthat (?:creature|permanent|card)'?s?\b|\bthis way\b|\bthe sacrificed\b/i.test(String(e.n.formula || ''))) return true;
     const f = e.target && e.target.object;
@@ -1042,7 +1045,11 @@ function makePilot(options) {
       return false; }
     return false;
   }
-  function deadNow(g, list, ctx) { const xs = (list || []).filter(Boolean); let prev = false; for (const e of xs) { prev = deadStep(g, e, ctx, prev); if (!prev) return false; } return xs.length > 0; }
+  // tw a29 game 30 (Plunge into Darkness at 5 life: "Pay any amount of life, then look at that many cards …" paying none): a
+  // payment of any amount of our life that chooseLifeToPay leaves at 0; the steps after it ride on it (608.2c)
+  const payAnyLife = e => !!(e && e.op === 'lose_life' && e.n && /^any amount of life$/i.test(String(e.n.formula || '')) && (!e.target || e.target.who === 'you'));
+  function deadNow(g, list, ctx) { const xs = (list || []).filter(Boolean); let prev = false;
+    if (payAnyLife(xs[0]) && deadStep(g, xs[0], ctx, false)) return true; for (const e of xs) { prev = deadStep(g, e, ctx, prev); if (!prev) return false; } return xs.length > 0; }
   function priority(g, obj) {
     if (comboPlan(g)) {
       const st = comboState(g);
@@ -3230,7 +3237,9 @@ function makePilot(options) {
       const rd = e.rd || {}, M = e.modes || {};
       // Spree: the modes were chosen, and paid for, as the spell was cast.
       if ((rd.cost === 'spree' || rd.cost === 'tiered') && ctx && ctx.src && ctx.src.spreePicks) return ctx.src.spreePicks;
-      const legal = M.legal || (M.options || []).map((_, i) => i);
+      let legal = M.legal || (M.options || []).map((_, i) => i);
+      // tw a29 game 30 (Plunge into Darkness): a mode that does nothing now is left when another does something (choose one)
+      if ((M.choose || 1) === 1 && legal.length > 1 && g.table) { let lv = legal; try { lv = legal.filter(i => !deadNow(g, [].concat((M.options || [])[i]), ctx)); } catch (_) { lv = legal; } if (lv.length && lv.length < legal.length) legal = lv; }
       // T323: "tap or untap target …" chosen as it resolves (Elder Druid): by the target's state (chooseTapOrUntap), never
       // untapping an untapped permanent
       { const ops = (M.options || []).map(o => [].concat(o).map(x => x && x.op).join());
