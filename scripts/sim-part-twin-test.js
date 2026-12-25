@@ -890,5 +890,14 @@ row('Harvest Hand // Scrounged Scythe', () => {
   check('no gap', !H.skips().some(s => /Harvest/.test(s)), H.skips());
 });
 
+console.log('An optional loop ends when its player likes (732.2a) (a28 game 18: two Enduring Scalelords feeding each other 20,000 times, "trigger cap reached", a drawn game)');
+row('Enduring Scalelord x2', () => {
+  const H = table(['Enduring Scalelord x2', 'Battlegrowth', 'Forest x20']); const g = H.G('me');
+  H.put('me:Enduring Scalelord'); H.put('me:Enduring Scalelord'); H.put('me:Forest'); H.put('me:Battlegrowth', 'hand');
+  const s = g.bf.filter(o => /Scalelord/.test(o.def.name)); H.aim(g, s[0]); H.t.active = g; g.phase = 'main1'; H.cast('me:Battlegrowth'); H.settle();
+  const n = s.map(o => (o.counters || {})['+1/+1'] || 0);
+  check('the loop stops on its own, no trigger cap, no draw', !H.skips().some(x => /trigger cap/.test(x)) && !H.t.over && n[0] > 5 && n[0] < 200, [n, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
