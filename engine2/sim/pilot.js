@@ -2211,7 +2211,10 @@ function makePilot(options) {
     const dmg = a => { const c = g.chars(a); return Math.max(0, g.combatPower(a)) * (c.keywords.has('double strike') ? 2 : 1); };
     const all = g.bf.filter(o => g.isCreature(o) && canAttack(g, o) && dmg(o) > 0).sort((a, b) => dmg(b) - dmg(a));
     // A player no damage can reach (Solitary Confinement) is not worth attacking.
-    const opps = g.livingOpps().filter(p => !p.game.you.protected && !p.game.bf.some(o => /prevent all damage that would be dealt to you\./i.test(o.def.text || '')));
+    // tw r6 game 49 (Avacyn's player at -57 life under Platinum Angel, attacked into Avacyn and the Angel): nor is one at 0 or less
+    // life who can't lose the game, since the damage changes nothing
+    const deadIn = p => p.game.you.life <= 0 && !!T.cantLose(p.game, 'life total reached 0') && !!T.cantLose(p.game, 'commander damage');
+    const opps = g.livingOpps().filter(p => !p.game.you.protected && !deadIn(p) && !p.game.bf.some(o => /prevent all damage that would be dealt to you\./i.test(o.def.text || '')));
     if (!all.length || !opps.length) return [];
     const blockersOf = new Map(opps.map(p => [p, p.game.bf.filter(o => p.game.isCreature(o) && p.game.blockReady(o))]));
     const taxOf = new Map(opps.map(p => [p, T.attackTax(g, p.game)]));
@@ -4795,9 +4798,13 @@ function makePilot(options) {
       for (const o of g.you.hand) {
         const pr = protection(o.def);
         if (!pr || (target ? pr.mass && false : !pr.mass)) continue;
-        if (target && !pr.mass && pr.types.length && !pr.types.some(t => t === 'permanent' || target.def.types.has(t))) continue;
+        // tw r6 game 25 (Flawless Maneuver, "Creatures you control gain indestructible", cast to answer a Vandalblast on Helm of the Host):
+        // a mass grant covers only its kind too
+        if (target && pr.types.length && !pr.types.some(t => t === 'permanent' || (t === 'creature' ? (target.home || g).isCreature(target) : target.def.types.has(t)))) continue;
         const stops = op === 'destroy' || op === 'damage' ? (pr.kws.has('indestructible') || pr.kws.has('hexproof') || pr.kws.has('shroud') || pr.kws.has('protection') || pr.kws.has('returns')) : (pr.kws.has('hexproof') || pr.kws.has('shroud') || pr.kws.has('protection'));
-        if (!stops || (!target && !pr.kws.has('indestructible') && op === 'destroy')) continue;
+        // tw r7 game 85 (Heroic Intervention cast for a Desynchronization, "return all nonland permanents"): a sweeper targets nothing,
+        // so hexproof, shroud and protection stop none of it; only indestructible against destroy or damage, or coming back
+        if (!stops || (!target && !((op === 'destroy' || op === 'damage') && (pr.kws.has('indestructible') || pr.kws.has('returns'))))) continue;
         const info = handCast(g, o);
         if (info && (!best || o.def.mv < best.obj.def.mv)) best = { obj: o, info };
       }

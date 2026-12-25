@@ -1235,5 +1235,36 @@ row("Death under Grafdigger's Cage", () => {
   check('no gap', !H.skips().length, H.skips());
 });
 
+console.log('A mass grant to creatures only is no answer to removal aimed at an artifact (r6 game 25: Flawless Maneuver cast for a Vandalblast on Helm of the Host)');
+row('Flawless Maneuver, aimed at an artifact', () => {
+  const H = table(['Flawless Maneuver', 'Helm of the Host', 'Craw Wurm', 'Plains x30']); const g = H.G('me');
+  puts(H, 'me', 'Plains', 3); const helm = H.put('me:Helm of the Host'), wurm = H.put('me:Craw Wurm'); H.put('me:Flawless Maneuver', 'hand'); H.settle();
+  const P = makePilot({}), onHelm = P.chooseProtection(g, helm, 'destroy'), onWurm = P.chooseProtection(g, wurm, 'destroy');
+  check('kept for the artifact, cast for the Wurm', !onHelm && !!onWurm && onWurm.obj.def.name === 'Flawless Maneuver', [onHelm && onHelm.obj.def.name, onWurm && onWurm.obj.def.name]);
+});
+
+console.log('An opponent at 0 or less life who can\'t lose the game is not attacked (r6 game 49: Haughty Djinn and Gandalf into Avacyn and Platinum Angel, their player at -57)');
+row('Platinum Angel, its player at -5', () => {
+  const { H, log } = turn(['Craw Wurm', 'Forest x20'], ['Platinum Angel', 'Plains x20'], (H, g) => { H.put('me:Craw Wurm').sick = false; H.put('op:Platinum Angel'); H.G('op').you.life = -5; H.G('op2').you.life = 7; }, ['Island x20']);
+  check('the Wurm hits the player who can lose', H.G('op2').you.life === 1, [H.G('op2').you.life, log.filter(x => /attack|block/.test(x))]);
+});
+
+console.log('Hexproof is no answer to a sweeper that bounces (r7 game 85: Heroic Intervention cast for a Desynchronization)');
+row('Heroic Intervention, a mass bounce', () => {
+  const H = table(['Heroic Intervention', 'Craw Wurm', 'Hill Giant', 'Forest x30']); const g = H.G('me');
+  puts(H, 'me', 'Forest', 2); H.put('me:Craw Wurm'); H.put('me:Hill Giant'); H.put('me:Heroic Intervention', 'hand'); H.settle();
+  const P = makePilot({}), bounce = P.chooseProtection(g, null, 'bounce'), wipe = P.chooseProtection(g, null, 'destroy');
+  check('kept for the bounce, cast for a destroy-all', !bounce && !!wipe && wipe.obj.def.name === 'Heroic Intervention', [bounce && bounce.obj.def.name, wipe && wipe.obj.def.name]);
+});
+
+console.log('A mana ability whose cost exiles from the graveyard is not activated first for a spell paid with delve (r7 game 15: Sunken Palace\'s copy for a delved Profane Transfusion, "delve: fewer cards in the graveyard than chosen")');
+row('Sunken Palace and Treasure Cruise', () => {
+  const H = table(['Treasure Cruise', 'Sunken Palace', 'Island x40']); const g = H.G('me');
+  puts(H, 'me', 'Island', 3); const sp = H.put('me:Sunken Palace'); sp.tapped = false; for (let i = 0; i < 8; i++) g.move(g.you.library[0], 'graveyard');
+  H.put('me:Treasure Cruise', 'hand'); H.t.active = g; g.phase = 'main1';
+  H.cast('me:Treasure Cruise'); H.settle();
+  check('cast, delve paid in full, no gap', H.z('me', 'graveyard').includes('Treasure Cruise') && !H.skips().length, [H.skips(), H.log(/Sunken|delve|cast|exile/i, 6)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
