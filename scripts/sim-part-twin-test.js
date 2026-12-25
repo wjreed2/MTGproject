@@ -403,5 +403,71 @@ row('Agility Bobblehead: "Up to X target creatures … each gain haste … and c
   check('the same creature gets the block limit; no gap', did(H.log(/./, 20), /Savannah Lions: blim:except haste/) && !H.skips().length, [H.log(/./, 6), H.skips()]);
 });
 
+row('Reverend Mother Jessica: "for each opponent, tap up to one target creature that player controls with lesser power and goad it" (a10)', () => {
+  const H = table(['Reverend Mother Jessica', 'Island x30'], ['Savannah Lions', 'Craw Wurm', 'Plains x30'], ['Grizzly Bears', 'Plains x30']); const g = H.G('me');
+  H.put('me:Reverend Mother Jessica').counters = { '+1/+1': 1 }; const l = H.put('op:Savannah Lions'), w = H.put('op:Craw Wurm'), b = H.put('op2:Grizzly Bears'); H.settle();
+  H.turn('me', { attack: [['me:Reverend Mother Jessica', 'op']] });
+  const gd = o => !!(o.goadedBy || o.goad);
+  check('one of each opponent\'s, lesser power only, tapped and goaded; no gap', l.tapped && b.tapped && !w.tapped && gd(l) && gd(b) && !gd(w) && !H.skips().length, [l.tapped, w.tapped, b.tapped, gd(l), gd(b), H.skips()]);
+});
+
+row('Uldaros Theorix: "When ~ enters, if you cast him, …" (a10: the condition read; reanimated, no trigger)', () => {
+  const H = table(['Uldaros Theorix', 'Reanimate', 'Swamp x30'], ['Plains x30'], ['Plains x30']); const g = H.G('me');
+  H.t.active = g; g.phase = 'main1'; const u = H.put('me:Uldaros Theorix', 'graveyard'); H.put('me:Reanimate', 'hand'); H.aim(g, u); H.cast('me:Reanimate', { pool: ['B'] }); H.settle();
+  check('not cast: it does not trigger; no "trigger condition" gap', u.zone === 'battlefield' && !did(H.log(/./, 20), /Uldaros Theorix triggers/) && !H.skips().some(x => /trigger condition/.test(x)), [u.zone, H.skips()]);
+});
+
+row('Morlun, Devourer of Spiders: a token copy\'s "When ~ enters, he deals X damage to target opponent" (a10: X 0, 107.3m)', () => {
+  const H = table(['Morlun, Devourer of Spiders', 'Cackling Counterpart', 'Swamp x30'], ['Plains x30'], ['Plains x30']); const g = H.G('me');
+  H.t.active = g; g.phase = 'main1'; const m = H.put('me:Morlun, Devourer of Spiders'); H.settle(); H.put('me:Cackling Counterpart', 'hand'); H.aim(g, m);
+  H.cast('me:Cackling Counterpart', { pool: ['U', 'U', 'C'] }); H.settle();
+  check('the copy was not cast: X is 0, no damage; no gap', H.G('op').you.life === 40 && H.G('op2').you.life === 40 && !H.skips().length, [H.G('op').you.life, H.skips()]);
+});
+
+row('Dack Fayden, Helping Hand: reveal until X creature cards, onto the battlefield, goaded for the rest of the game, one to each opponent (a10)', () => {
+  const H = table(['Dack Fayden, Helping Hand', 'Plains', 'Savannah Lions', 'Plains', 'Hill Giant', 'Craw Wurm', 'Plains x20'], ['Plains x30'], ['Plains x30']); const g = H.G('me');
+  H.t.active = g; g.phase = 'main1'; H.put('me:Dack Fayden, Helping Hand', 'hand'); H.cast('me:Dack Fayden, Helping Hand', { pool: ['W', 'W', 'C', 'C', 'C', 'C'] }); H.settle();
+  const cr = s => H.G(s).bf.filter(o => !o.def.isLand && o.def.types.has('creature'));
+  const a = cr('op'), b = cr('op2'), gd = o => !!(o.goadedBy || o.goad);
+  check('two creatures put, one to each opponent, both goaded; Dack keeps none; no gap', a.length === 1 && b.length === 1 && gd(a[0]) && gd(b[0]) && cr('me').length === 1 && !H.skips().length, [a.map(o => o.def.name), b.map(o => o.def.name), cr('me').map(o => o.def.name), H.skips()]);
+});
+
+row('Ebondeath, Dracolich: "You may cast this card from your graveyard if a creature not named Ebondeath, Dracolich died this turn" (a11)', () => {
+  const got = [];
+  for (const kill of [false, true]) {
+    const H = table(['Ebondeath, Dracolich', 'Murder', 'Swamp x30'], ['Grizzly Bears', 'Plains x30'], ['Plains x30']); const g = H.G('me');
+    H.t.active = g; g.phase = 'main1'; const e = H.put('me:Ebondeath, Dracolich', 'graveyard'); const b = H.put('op:Grizzly Bears'); H.settle();
+    if (kill) { H.put('me:Murder', 'hand'); H.aim(g, b); H.cast('me:Murder', { pool: ['B', 'B', 'C'] }); H.settle(); }
+    got.push(g.castSelfOk(e), H.skips().length);
+  }
+  check('no creature died: not castable; a Grizzly Bears died: castable; no gap', got.join() === 'false,0,true,0', got);
+});
+
+row('Call the Coppercoats copied by Aziza, Mage Tower Captain: the copy keeps strive\'s target opponents (a11)', () => {
+  const H = table(['Call the Coppercoats', 'Aziza, Mage Tower Captain', 'Savannah Lions', 'Grizzly Bears', 'Craw Wurm', 'Plains x30'], ['Hill Giant', 'Plains x30'], ['Plains x30']); const g = H.G('me');
+  H.t.active = g; g.phase = 'main1'; for (const c of ['Aziza, Mage Tower Captain', 'Savannah Lions', 'Grizzly Bears', 'Craw Wurm']) H.put('me:' + c); H.put('op:Hill Giant'); H.settle();
+  H.put('me:Call the Coppercoats', 'hand'); H.aim(g, 'op'); H.cast('me:Call the Coppercoats', { pool: ['W', 'C', 'C'] }); H.settle();
+  const n = g.bf.filter(o => o.isToken).length;
+  check('copied: a token from the copy and one from the spell; no gap', did(H.log(/./, 20), /copy Call the Coppercoats/) && n === 2 && !H.skips().length, [n, H.skips()]);
+});
+
+row('Silver Surfer, Cosmic Voyager: "Return those cards … at the beginning of the next end step. If a land enters this way, it enters tapped." (a11)', () => {
+  const H = table(['Silver Surfer, Cosmic Voyager', 'Island x30'], ['Plains x30'], ['Plains x30']); const g = H.G('me');
+  H.t.active = g; g.phase = 'main1'; const isl = H.put('me:Island'); H.settle();
+  H.put('me:Silver Surfer, Cosmic Voyager', 'hand'); H.aim(g, isl); H.cast('me:Silver Surfer, Cosmic Voyager', { pool: ['U', 'U', 'C', 'C', 'C', 'C'] }); H.settle();
+  const z0 = isl.zone; H.turn('me', {});
+  const I = g.bf.filter(o => o.def.name === 'Island');
+  check('the Island exiled, back at the end step tapped; no gap', z0 === 'exile' && I.length === 1 && I[0].tapped && !H.skips().length, [z0, I.map(o => o.tapped), H.skips()]);
+});
+
+row('Summary Dismissal: "Exile all other spells and counter all abilities" is no sweeper (a11: cast in its own main phase, nothing on the stack)', () => {
+  const { H, log } = turn(['Summary Dismissal', 'Island x30'], ['Hill Giant', 'Craw Wurm', 'Colossal Dreadmaw', 'Serra Angel', 'Plains x30'], (H) => {
+    for (let i = 0; i < 4; i++) H.put('me:Island');
+    for (const c of ['Hill Giant', 'Craw Wurm', 'Colossal Dreadmaw', 'Serra Angel']) H.put('op:' + c);
+    H.put('me:Summary Dismissal', 'hand');
+  });
+  check('held, not cast with an empty stack', !did(log, /cast Summary Dismissal/) && H.z('me', 'hand').includes('Summary Dismissal'), log.slice(0, 8));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

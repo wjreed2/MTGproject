@@ -781,6 +781,8 @@ const READ = [
   [/^if it didn'?t attack this turn$/, () => ({ k: 'it_attacked', neg: true })],   // c5 (Aggression: an attached Aura's "it" is its host; else the event's / target's creature)
   [/^(unless|if) (?:that|enchanted|equipped) creature attacked this turn$/, m => ({ k: 'turn', what: 'host_attacked', neg: m[1] === 'unless' })],
   [/^(?:activate only )?if a creature died this turn$/, () => ({ k: 'turn', what: 'died', n: 1 })],
+  // tw (Ebondeath, Dracolich: "if a creature not named Ebondeath, Dracolich died this turn"): any player's, by name other than its own
+  [/^if a creature not named (?:~|[a-z][a-z ,'-]*) died this turn$/, () => ({ k: 'turn', what: 'died', n: 1, notSelfName: true })],
   [/^(?:if|as long as) (\w+) or more creatures died under your control this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'died', n: num(m[1]), mine: true })],   // Gimli, Mournful Avenger
   [/^if (\w+) or more creatures died this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'died', n: num(m[1]) })],
   // K8 celebration: "if / as long as two or more nonland permanents entered the battlefield under your control this turn"
@@ -2042,7 +2044,7 @@ const WORDS = [
   /there are (\w+) or more (instant and\/or sorcery|creature|land|instant|sorcery|artifact|enchantment) cards in your graveyard$/,   // 157
   /^as long as this card is in your graveyard(?: and (.+))?$/,   // 158
   /^(?:as long as|if) it'?s your turn and (.+)$/,   // 159
-  /^if you cast it( from your hand)?$/,   // 160
+  /^if you cast (?:it|him|her)( from your hand)?$/,   // 160 (tw: "him", Uldaros Theorix)
   /from your hand/,   // 161
   /^(?:whenever )?a player attacks with (\w+) or more creatures$/,   // 162
   /^if it didn'?t have decayed$/,   // 163

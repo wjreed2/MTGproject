@@ -57,6 +57,8 @@ function readWords(s, xOk) {
   // T326 (Jon Irenicus, Shattered One): "It's goaded for the rest of the game and it gains "This creature can't be sacrificed."": the creature
   // just given (ctx.last), forever; the quoted ability is read/grant_ability.js's no_sac
   if (/^it'?s goaded for the rest of the game and it gains "this creature can'?t be sacrificed\.?"$/.test(s)) return { form: 'it', whose: 'any', may: false, forever: true };
+  // tw (Dack Fayden, Helping Hand: "Put those creature cards onto the battlefield, then shuffle. They're goaded for the rest of the game."): what the step before put there
+  if (/^(?:they'?re|they are) goaded for the rest of the game$/.test(s)) return { form: 'it', whose: 'any', may: false, forever: true };
   if (/^the tokens? (?:are|is) goaded for the rest of the game$/.test(s)) return { form: 'tokens', whose: 'any', forever: true };
   // T326 (The War Games): "The tokens are goaded for as long as this Saga remains on the battlefield.": every token the chapter made, each
   // player's (701.15b: yours too), while the Saga stays (effects.js: goad.aura = the Saga, as an Aura's goad: Game#mustAttackNow)
@@ -75,6 +77,8 @@ function readWords(s, xOk) {
   // long as you control ~.": the target and this creature, while this creature stays on the battlefield under your control
   // (effects.js goad alsoSelf / whileYouSrc: goad.aura + goad.auraCtl)
   if (/^~ and that creature are goaded for as long as you control ~$/.test(s)) return { form: 'target', whose: 'opp', n: 1, upTo: false, may: false, forever: false, alsoSelf: true, whileYouSrc: true, condRead: true };
+  // tw (Reverend Mother Jessica): "for each opponent, tap up to one target creature that player controls with lesser power and goad it": what the tap took
+  if (/^for each opponent, tap up to one target creature that (?:player|opponent) controls(?: with lesser power)? and goad it$/.test(s)) return { form: 'it', whose: 'any', may, forever };
   if ((m = /^for each opponent, goad (up to one )?target creature that (?:player|opponent) controls$/.exec(s))) return { form: 'per_opp', whose: 'that_player', upTo: !!m[1], n: 1, may, forever };
   if ((m = /^goad (?:(up to) (one|two|three|four|five|x|\d+) )?target creatures?(?: (.+))?$/.exec(s))) {
     const whose = whoseOf(m[3] || ''); if (!whose || whose === 'target_player') return null;

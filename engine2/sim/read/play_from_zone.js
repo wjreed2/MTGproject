@@ -644,9 +644,9 @@ function classify(e, rd, w, at, def, a) {
     // permanent's (the activation's cost: ctx.sacrificed / src.sacrificedFor); the cap is the data's condition (read here)
     { const tm = /^put up to (one|two|three) ((?:non[a-z]+ )?(?:artifact|creature|enchantment|land|permanent)) cards with total mana value less than or equal to the sacrificed (?:artifact|creature|permanent)'?s mana value from among them onto the battlefield( tapped)?$/.exec(w);
       if (tm) { rd.fText = tm[2] + ' card'; rd.upToN = { one: 1, two: 2, three: 3 }[tm[1]]; rd.totalMvCap = 'sacrificed'; rd.tapped = !!tm[3]; rd.condRead = true; return; } }
-    rd.hits = /^put (?:those cards|them) onto the battlefield\b/.test(w);
+    rd.hits = /^put (?:those (?:creature |land |artifact |permanent )?cards|them) onto the battlefield\b/.test(w);   // (tw: "those creature cards", Dack Fayden, Helping Hand)
     if (/^(?:then )?put any number of (?:those|them|the revealed)\b/.test(w)) rd.anyNum = true;   // T217: "Put any number of those permanent cards onto the battlefield" (Aurora Awakener): chosen, not all
-    rd.shuffleRest = rd.hits && /, then shuffle the rest of the revealed cards into your library$/.test(w) || undefined;   // T97 (Kindred Summons)
+    rd.shuffleRest = rd.hits && /, then shuffle(?: the rest of the revealed cards into your library)?$/.test(w) || undefined;   // T97 (Kindred Summons)   // (tw, Dack Fayden, Helping Hand: ", then shuffle")
     rd.that = /^(?:you may )?put that card onto the battlefield\b/.test(w);   // T20: the one card a reveal-until found (Songbirds' Blessing)
     // T326 (lock hole, Part in Friendship: "reveal cards … until you reveal a creature card. If its mana value is …, put it onto the
     // battlefield"): "put it" after a reveal-until is that one card too (before: every revealed permanent, lands and all)

@@ -2419,6 +2419,9 @@ function quantity0(g, n, ctx, dflt) {
   // trigger's X is that spell's X (its source has no X of its own)
   if (n.kind === 'x' && !(ctx && ctx.x != null) && !n.formula && ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj.paidX != null && ctx.evt.obj !== ctx.src && /\bspell with \{x\} in its mana cost\b/i.test(String(ctx.abilityText || (ctx.rec && ctx.rec.a && ctx.rec.a.text) || ''))) return ctx.evt.obj.paidX;
   if (n.kind === 'x' && !(ctx && ctx.x != null) && !n.formula && ctx && ctx.src && ctx.src.paidX != null) return ctx.src.paidX;
+  // tw (Morlun, Devourer of Spiders: a token copy's "When ~ enters, he deals X damage to target opponent"): a permanent with {X} in its
+  // mana cost that wasn't cast has X 0 in its own triggered abilities (107.3m)
+  if (n.kind === 'x' && !n.formula && ctx && ctx.x == null && ctx.trigger && !ctx.activated && ctx.src && ctx.src.def && ctx.src.def.cost && ctx.src.def.cost.x && ctx.src.paidX == null && !ctx.src.wasCast) return 0;
   // "Bolster X, where X is the number of cards in your hand" (Sunbringer's Touch): with no {X} to pay, X is the formula.
   // Likewise an activated ability with no {X} in its cost ("Sacrifice another creature: Draw X cards, where X is that creature's power").
   // (T138: not when the cost chose X another way, "Sacrifice X Clues": ctx.xChosen)
@@ -3778,7 +3781,7 @@ function evalRd(g, rd, ctx, src) {
         case 'gain_loss': { const gn = (g.lifeGainTurn || 0) > 0, ls = g.lostThisTurn() > 0; return rd.both ? gn && ls : gn || ls; }
         case 'self_entered': { const o = rd.who === 'it' ? itOf(g, ctx, src) : src; if (!o) return undefined; const h = o.home || g; const did = o.zone === 'battlefield' && h.turnLog('perm').some(x => x.obj === o); return rd.neg ? !did : did; }
         case 'host_attacked': { const o = src && src.attachedTo; if (!o) return undefined; const did = o.attackedKey === (o.home || g).turnKey; return rd.neg ? !did : did; }
-        case 'died': { const r = (rd.mine ? g.turnLog('died').length : diedAll(g)) >= rd.n; return rd.neg ? !r : r; }               // any player's creatures (P33c: 'no creatures died')
+        case 'died': { const r = (rd.notSelfName ? (g.table ? g.table.games : [g]).reduce((t, h) => t + h.turnLog('died').filter(x => !src || x.def.name !== src.def.name).length, 0) : rd.mine ? g.turnLog('died').length : diedAll(g)) >= rd.n; return rd.neg ? !r : r; }   // (tw: notSelfName, Ebondeath)               // any player's creatures (P33c: 'no creatures died')
         case 'left_any': { const T = g.table, now = T ? T.turnId() : g.turnKey, did = (T ? T.leftAny : g.leftAny) === now; return rd.neg ? !did : did; }
         case 'left_yours': if (rd.kind) return g.turnLog('left').some(x => (rd.kind === 'creature' ? x.creature : x.def.types.has(rd.kind)));   // T117: of one kind (Game#move turnLog('left'))
           return g.leftKey === g.turnKey;    // P53 revolt (Game#move)
