@@ -1806,7 +1806,7 @@ function formDefs(def, entry) {
   }
 }
 /** The def a copy of this permanent copies: a bestowed Aura's status is not copiable (its card is), a prototype is (718.3c). */
-const copyFace = d => (d && d.bestowed ? d.formBase : d);
+const copyFace = d => (d && (d.bestowed || d.becameAura) && d.formBase ? d.formBase : d);   // (tw a31 game 51: Clever Impersonator copying Necromancy: the Aura it became is no copiable value, 707.2)
 
 // Changeling: every creature type. Any subtype word that is not a land, artifact, enchantment or spell type counts.
 const NON_CREATURE_SUBS = new Set(['plains', 'island', 'swamp', 'mountain', 'forest', 'desert', 'gate', 'cave', 'sphere', 'lair', 'locus', 'mine', 'tower', 'power-plant', 'urza\'s', 'town',

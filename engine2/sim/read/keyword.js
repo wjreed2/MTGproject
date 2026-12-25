@@ -405,8 +405,11 @@ SPECIAL.enchant = (def, lines) => {
 function enchantOf(def) {
   if (!def || !def.keywords || !def.keywords.has || !def.keywords.has('enchant')) return null;
   if (!def.rdKw || !('enchant' in def.rdKw)) {   // only this keyword: cards.js asks before the card's other records exist
-    const rd = def.rdKw || {}; rd.enchant = readOne(def, 'enchant', linesOf(def));
-    if (!def.rdKw) try { Object.defineProperty(def, 'rdKw', { value: rd, writable: true, enumerable: true, configurable: true }); } catch (_) { def.rdKw = rd; }
+    // (tw a31 game 51: a def made from another (Necromancy's "becomes an Aura with enchant …", Object.create of the card) inherits the
+    // card's rdKw: its own copy is written, never the card's, or the card itself reads as having an unread enchant line)
+    const own = !!def.rdKw && Object.prototype.hasOwnProperty.call(def, 'rdKw');
+    const rd = own ? def.rdKw : Object.assign({}, def.rdKw || {}); rd.enchant = readOne(def, 'enchant', linesOf(def));
+    if (!own) try { Object.defineProperty(def, 'rdKw', { value: rd, writable: true, enumerable: true, configurable: true }); } catch (_) { def.rdKw = rd; }
   }
   const r = def.rdKw.enchant;
   return r && !r.unread ? r : null;

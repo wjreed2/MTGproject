@@ -11678,7 +11678,7 @@ const OPS = {
       // is an Aura with enchant creature from now on (its own words; 303.4, 704.5m: off to the graveyard once its host has gone)
       const becomes = rd.asAura && w === ctx.src && !w.def.isAura && /\bit becomes an aura with "?enchant creature\b/i.test(String(ctx.abilityText || (ctx.rec && ctx.rec.a && ctx.rec.a.text) || ''));
       if (becomes && host && host.zone === 'battlefield' && (host.home || g).isCreature(host)) { const d = w.def;
-        w.def = d._asAura || (d._asAura = Object.assign(Object.create(d), { isAura: true, auraNeedsHost: true, subtypes: (d.subtypes || []).concat(['Aura']), subLc: (d.subLc || []).concat(['aura']), keywords: new Map([...d.keywords, ['enchant', 'creature']]), formBase: d.formBase || d, _asAura: null }));
+        w.def = d._asAura || (d._asAura = Object.assign(Object.create(d), { isAura: true, auraNeedsHost: true, subtypes: (d.subtypes || []).concat(['Aura']), subLc: (d.subLc || []).concat(['aura']), keywords: new Map([...d.keywords, ['enchant', 'creature']]), formBase: d.formBase || d, becameAura: true, _asAura: null }));
         g.dirty(); }
       // T326 (Last Voyage of the _____): it became an Aura with enchant creature, but no creature came back to attach it to: an Aura
       // attached to nothing goes to its owner's graveyard (704.5m; its leaves trigger sacrifices no enchanted creature)

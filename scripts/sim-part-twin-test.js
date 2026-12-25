@@ -980,5 +980,17 @@ row('Nissa, Sage Animist -7', () => {
   check('every land untapped and a 6/6 creature', ls.length >= 3 && ls.every(o => !o.tapped && g.isCreature(o) && g.chars(o).power === 6), ls.map(o => [o.tapped, g.isCreature(o), g.chars(o).power]));
 });
 
+console.log('A copy of an enchantment that became an Aura copies the card, not the Aura it became (707.2) (a31 game 51: Clever Impersonator copying Necromancy, "keyword: enchant (wording not read …)")');
+row('Clever Impersonator copying Necromancy', () => {
+  const H = table(['Clever Impersonator', 'Hill Giant', 'Island x20'], ['Necromancy', 'Craw Wurm', 'Swamp x8']); const g = H.G('me'), op = H.G('op');
+  puts(H, 'op', 'Swamp', 3); H.put('op:Craw Wurm', 'graveyard'); H.put('op:Necromancy', 'hand');
+  H.t.active = op; op.phase = 'main1'; H.cast('op:Necromancy'); H.settle();
+  check('op\'s Necromancy is on Craw Wurm', op.bf.some(o => o.def.name === 'Necromancy' && o.attachedTo && o.attachedTo.def.name === 'Craw Wurm'), op.bf.map(o => o.def.name));
+  puts(H, 'me', 'Island', 4); H.put('me:Hill Giant', 'graveyard'); H.put('me:Clever Impersonator', 'hand');
+  H.t.active = g; g.phase = 'main1'; H.cast('me:Clever Impersonator'); H.settle();
+  check('the copy brings back a creature and goes on it', g.bf.some(o => o.def.name === 'Necromancy' && o.attachedTo), g.bf.map(o => o.def.name + (o.attachedTo ? '@' + o.attachedTo.def.name : '')));
+  check('no gap', !H.skips().some(s => /enchant/.test(s)), H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
