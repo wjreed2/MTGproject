@@ -755,7 +755,7 @@ class Game {
     // K3: myriad / mentor: the printed instances read/keyword.js counts ("Myriad, myriad": two); an unread wording none (a gap)
     // (online decks 24 Dec: Auton Soldier entered as a copy of Gyruda "except it has myriad": the keyword the copy was given has no
     // printed line, one instance, 707.9b)
-    if (n && KW_COUNTED.has(kw)) { const r = RKW.kw(obj.def, kw); if (r) n = r.n || 0; else { const u = obj.def.rdKw && obj.def.rdKw[kw]; if (obj.cloneOf && u && u.unread === '(no printed line)') n = 1; else { n = 0; this.skip(obj.def.name, kw + ' not read: ' + ((u && u.unread) || '')); } } }
+    if (n && KW_COUNTED.has(kw)) { const r = RKW.kw(obj.def, kw); if (r) n = r.n || 0; else { const u = obj.def.rdKw && obj.def.rdKw[kw]; if ((obj.cloneOf || obj.isToken) && u && u.unread === '(no printed line)') n = 1;   /* (tw a18: a token copy of that copy has it too, 707.9b: Auton Soldier as Iron Man, its myriad tokens) */ else { n = 0; this.skip(obj.def.name, kw + ' not read: ' + ((u && u.unread) || '')); } } }
     for (const ce of this.continuous()) {
       const e = ce.e;
       if (e.op !== 'grant_keyword' || String(e.keyword || '').toLowerCase() !== kw) continue;
@@ -811,7 +811,7 @@ class Game {
     for (const dd of [d, d.backDef].filter(Boolean)) for (const rec of dd.triggers || []) if (rec.a.trigger && rec.a.trigger.event === 'etb' && !rec.keyword) { const r = TE.read(rec, dd); if (r.unread) this.skip(name, 'enters trigger not read: ' + r.unread); }
     // P49: a predefined-token keyword (treasure, food, …) runs nothing itself (its sentences are other parts'): its unread
     // sentence only keeps the card out of verified (the lock's words:keyword:<name>), it is not a gap in play.
-    for (const [k, w] of require('./read/keyword').unreadOf(d)) if (!require('./read/keyword').TOKEN_KW.has(k) && !RKW.FACE_KW.has(k) && !RKW.KEEP_PLAY_KW.has(k) && !require('./read/keyword').P50_PLAYED(k)) this.skip(name, 'keyword: ' + k + ' (wording not read: ' + w + ')');   // P38
+    for (const [k, w] of require('./read/keyword').unreadOf(d)) if (!(obj.cloneOf && w === '(no printed line)') && !require('./read/keyword').TOKEN_KW.has(k) && !RKW.FACE_KW.has(k) && !RKW.KEEP_PLAY_KW.has(k) && !require('./read/keyword').P50_PLAYED(k)) this.skip(name, 'keyword: ' + k + ' (wording not read: ' + w + ')');   // P38 (tw a16 game 27: a copy's keyword with no printed line is the one its copy effect gave, 707.9b, as kwInstances)
     for (const k of d.keywords.keys()) {
       if (k === 'modular' && d.modular == null) { this.skip(name, 'keyword: modular (' + (d.keywords.get(k) || 'no number') + ')'); continue; }   // Modular—Sunburst
       if ((k === 'bloodthirst' && !d.bloodthirst) || (k === 'afflict' && !(afflictN(d) > 0))) { this.skip(name, 'keyword: ' + k); continue; }   // no number read
@@ -1104,7 +1104,7 @@ class Game {
           else if (k.kind === 'grant_cantlose') r.grantCantLose.push(Object.assign({ src: obj }, k));   // T213: Table#_cantStatic (Cloudsteel Kirin)
           else if (k.kind === 'grant_nomax') r.grantNoMax.push(Object.assign({ src: obj }, k));   // T18: Game#noMaxHand (Nerd Rage)
           else if (k.kind === 'grant_activated') { if (e.shapeCond && F.condition(this, e.shapeCond, { src: obj }) !== true) continue; r.grantActivated.push(Object.assign({ src: obj, idx: 'g' + obj.id + ':' + rec.idx }, k)) }
-          else if (k.kind === 'grant_loyalty' && k.ofSrc) (obj.def.loyaltyAbilities || []).forEach((lr, j) => r.grantLoyalty.push(Object.assign({ src: obj, idx: 'gl' + obj.id + ':' + rec.idx + ':src' + j }, k, { a: lr.a, loyalty: lr.loyalty })));   // T326 (Kasmina, Enigma Sage): each of its own
+          else if (k.kind === 'grant_loyalty' && k.ofSrc) (obj.def.loyaltyAbilities || []).forEach((lr, j) => r.grantLoyalty.push(Object.assign({ src: obj, idx: 'gl' + obj.id + ':' + rec.idx + ':src' + j }, k, { a: lr.a, loyalty: lr.loyalty, loyaltyX: lr.loyaltyX })));   // T326 (Kasmina, Enigma Sage): each of its own
           else if (k.kind === 'grant_loyalty') r.grantLoyalty.push(Object.assign({ src: obj, idx: 'gl' + obj.id + ':' + rec.idx + (k.yours ? ':' + k.loyalty : '') }, k));   // T133: Game#loyaltyAbilitiesOf
         }
       }
@@ -2297,7 +2297,7 @@ class Game {
       const chg = k.changelingIfCreature && obj.def.types.has('creature') && !obj.def.changeling;   // e2 (Moritte): changeling if it's a creature
       if (k.name || k.legendary || k.setTypes || k.snow || chg) { const d0 = obj.def, key = '_ex' + [k.name, k.legendary, (k.setTypes || []).join('_'), k.snow, chg].join('|'); obj.def = d0[key] || (d0[key] = (() => {
         const nd = Object.create(d0);
-        if (k.name) { const own = (obj.frontDef || d0).name || ""; nd.name = own.toLowerCase() === String(k.name).toLowerCase() ? own : k.name; }
+        if (k.name) { const own = (obj.frontDef || d0).name || ""; nd.name = own.toLowerCase() === String(k.name).toLowerCase() ? own : k.name; if (d0.name && d0.name !== nd.name) nd.copyName = d0.name; }   // (tw a17: Sakashima as Eluge: the copied "Whenever Eluge attacks" names the copied card, read/trigger_*.js names)
         if (k.legendary) { nd.isLegendary = true; nd.supertypes = new Set([...(d0.supertypes || []), 'legendary']); }
         if (k.snow) { nd.supertypes = new Set([...(nd.supertypes || d0.supertypes || []), 'snow']); nd.isSnow = true; }
         if (chg) nd.changeling = true;
@@ -5832,6 +5832,8 @@ class Game {
     const srcCtl = src && src.home && src.home.you ? src.home : this;
     // "red sources you controlled dealt N or more noncombat damage this turn" (Temple of Power): counted per controller, per turn
     if (!combat && src && src.def && (src.def.colors || []).includes('R')) { const k = this.table ? this.table.turnId() : this.turnKey; if (srcCtl.redNcKey !== k) { srcCtl.redNcKey = k; srcCtl.redNc = 0; } srcCtl.redNc += amount; }
+    // tw a19 (Command the Stage: "if an opponent was dealt noncombat damage last turn"): the turn a player was last dealt noncombat damage (Table#_beginTurn ncHurtLast)
+    if (!combat && !to && pl) { const pg = pl.game || pl; if (pg && pg.you) pg.ncHurtKey = this.table ? this.table.turnId() : this.turnKey; }
     // "if a player was dealt 6 or more combat damage this turn" (Sidequest: Play Blitzball): combat damage each player took this turn
     if (combat && !to && pl) { const rr = pl.game ? pl.game.you : pl.you ? pl.you : pl, k = this.dmgKey(); if (rr && typeof rr === 'object') { if (rr.cmbKey !== k) { rr.cmbKey = k; rr.cmbN = 0; rr.cmbSrcs = []; } rr.cmbN += amount; if (src && src.def) (rr.cmbSrcs = rr.cmbSrcs || []).push({ obj: src, subs: src.zone === 'battlefield' ? F.subsOf(src.home || this, src) : (src.def.subLc || []) }); } }   /* (t326 Estinien Varlineau: the sources, filter.js oppsCmbBy) */
     /* t326 (Thirsting Axe): "dealt combat damage to a creature this turn": per source object, this turn */
@@ -12626,14 +12628,14 @@ class Game {
       if (k.yours ? !(obj.def.isPlaneswalker && this.bf.includes(obj) && this.bf.includes(k.src)) : (k.src.attachedTo !== obj || this.lostSince(obj, k.src.ts))) continue;
       if (k.other && obj === k.src) continue;   // (T326 Kasmina: "each other planeswalker")   // (e2 yours: Ichormoon Gauntlet, each planeswalker you control)
       const cache = k.src._glRecs || (k.src._glRecs = new Map());
-      if (!cache.has(k.idx)) cache.set(k.idx, { a: k.a, loyalty: k.loyalty, idx: k.idx, granted: true, granter: k.src });
+      if (!cache.has(k.idx)) cache.set(k.idx, { a: k.a, loyalty: k.loyalty, loyaltyX: k.loyaltyX, idx: k.idx, granted: true, granter: k.src });   // (tw a16: Kasmina's −X given to each other planeswalker kept its X)
       extra.push(cache.get(k.idx));
     }
     // trip3 (Nicol Bolas, Dragon-God; read/grant_ability.js inheritOf loyalty): every other planeswalker's loyalty abilities, one
     // record each kept on this object so a legal action's record stays the same
     if (obj.zone === 'battlefield' && d.inherits && d.inherits.loyalty && !obj.neutered) {
       const cache = obj._ilRecs || (obj._ilRecs = new Map());
-      for (const c of this.inheritFrom(obj)) (c.def.loyaltyAbilities || []).forEach((lr, j) => { const k = c.id + ':' + j + ':' + c.def.name; if (!cache.has(k)) cache.set(k, { a: lr.a, loyalty: lr.loyalty, idx: 'il' + k, granted: true, from: c.def.name }); extra.push(cache.get(k)); });
+      for (const c of this.inheritFrom(obj)) (c.def.loyaltyAbilities || []).forEach((lr, j) => { const k = c.id + ':' + j + ':' + c.def.name; if (!cache.has(k)) cache.set(k, { a: lr.a, loyalty: lr.loyalty, loyaltyX: lr.loyaltyX, idx: 'il' + k, granted: true, from: c.def.name }); extra.push(cache.get(k)); });
     }
     return extra.length ? d.loyaltyAbilities.concat(extra) : d.loyaltyAbilities;
   }

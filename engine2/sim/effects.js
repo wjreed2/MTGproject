@@ -861,7 +861,7 @@ function stealSpell(g, it, newT) {
   else {
     real.zone = 'limbo';
     obj = g.newObj(real.frontDef || real.def, 'stack'); obj.def = card.def; obj.stolen = { from: owner, card: real, held: false };
-    for (const k of ['kicked', 'kickedWith', 'liveKickedWith', 'bargained', 'xPaid', 'castX', 'paidX', 'entwined', 'spentAs', 'manaSpent', 'castMode', 'spreePicks', 'striveTargets', 'pairRep', 'gift', 'giftTo', 'castFrom', 'frontDef', 'modePicks', 'addPaid']) if (card[k] !== undefined) obj[k] = card[k];
+    for (const k of ['kicked', 'kickedWith', 'liveKickedWith', 'bargained', 'xPaid', 'castX', 'paidX', 'entwined', 'spentAs', 'manaSpent', 'castMode', 'spreePicks', 'striveTargets', 'pairRep', 'gift', 'giftTo', 'castFrom', 'frontDef', 'modePicks', 'addPaid', 'sacrificedFor', 'costDiscarded']) if (card[k] !== undefined) obj[k] = card[k];   // (tw a21: Momentous Fall taken by Perplexing Chimera: "the sacrificed creature's power" is what its caster sacrificed)
   }
   c2.src = obj; c2.stealing = true;
   copyTargets(g, fake, c2, effs, newT === 'may' ? 'may' : 'keep', new Set(), isCounter);
@@ -18911,6 +18911,9 @@ function removal(g, e, ctx, act) {
     act(o, o.home); did = true;
   }
   if (did) T.settle();
+  // tw a17 (Shredder's Technique redirected by Deflecting Swat onto an indestructible creature: "If an enchantment was destroyed this
+  // way" was a gap): what this destroy put into a graveyard, for filter.js 'way' died (an indestructible one: none)
+  if (did && e.op === 'destroy') { ctx.died = ctx.died || []; for (const o of picks) if (o.zone !== 'battlefield' && !ctx.died.includes(o)) ctx.died.push(o); }   // (a token too: it left)
   return did;
 }
 
@@ -21793,7 +21796,8 @@ function castNow(g, e, ctx, rd, ff) {
     const pick = chosen(g, e, ctx, () => {
       const c = cands();
       if (g.pilot.chooseAnyTarget && g.table) return g.pilot.chooseCards(g, c, 1, 'stack', `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose target card to cast`).slice(0, 1);
-      return c.filter(o => g.pilot.priority(g, o) > 0).sort((a, b) => b.def.mv - a.def.mv).slice(0, 1).concat(c).slice(0, 1);
+      { const ok = c.filter(o => !g.pilot.madnessOk || g.pilot.madnessOk(g, o));   // tw a22 (Gale, Waterdeep Prodigy cast Mana Leak at its own Curse of the Swine): a counterspell with no opponent's spell to counter is no pick ("up to one")
+      return ok.filter(o => g.pilot.priority(g, o) > 0).sort((a, b) => b.def.mv - a.def.mv).slice(0, 1).concat(ok).slice(0, 1); }
     });
     if (ctx.announcing) return false;
     const o = (pick || []).find(x => x && x.zone === 'graveyard');
@@ -23078,7 +23082,7 @@ function refQty(e, ctx) {
 }
 const FOLLOW_OPS = new Set(['create_token', 'gain_life', 'search_library', 'lose_life']);
 // "…you may pay {1} and 3 life. If you do, …" in a triggered or activated ability.
-const MAY_PAY = /\b(?:you|its controller|that creature'?s controller) may pay ((?:\{[^}]+\})+)?(?: and )?(?:(\d+) life)?( if this permanent is attached to a creature you control)?\.\s*(?:if|when) (?:you|they) do\b/i;   // (e2: Springheart Nantuko's bestow gate, m[3])
+const MAY_PAY = /\b(?:you|its controller|that creature'?s controller) may pay ((?:\{[^}]+\})+)?(?: and )?(?:(\d+) life)?( if this permanent is attached to a creature you control)?(?: and exile it)?\.\s*(?:if|when) (?:you|they) do\b/i;   // (e2: Springheart Nantuko's bestow gate, m[3]; tw a15 Timothar, Baron of Bats: "you may pay {1} and exile it. If you do")
 // T85: "you may pay X life, where X is its power. If you do, draw X cards" (Mask of Griselbrand) with no pay effect of its own
 // in the data (only a branch on the words): X is the definition, paid as life (119.4), and the X that follows is that number.
 const MAY_PAY_XLIFE = /\byou may pay X life, where X is ([^.]+)\.\s*if you do\b/i;
@@ -23378,7 +23382,7 @@ function dmgAmount0(g, e, rd, ctx, src, pl) {
   if (rd.amount === 'words' && rd.nWords) return F.quantity(g, rd.nWords, ctx, 0);   // T326 (Dragon's Fire: read/damage.js)
   if (rd.amount === 'twice_prev') { const b = rd.after, v = b ? dmgAmount(g, b, dmgRead(b, ctx), ctx, src, pl) : null; return v == null ? null : 2 * v; }   // T326 (Chocobo Kick)
   if (rd.amount === 'that_much') {
-    const v = rd.muchFrom === 'removed' ? ctx.removedCounters : rd.muchFrom === 'evt' ? (ctx.evt && ctx.evt.amount != null ? ctx.evt.amount : ctx.amount) : (ctx.amount != null ? ctx.amount : ctx.evt && ctx.evt.amount);
+    const v = rd.muchFrom === 'evt_mv' ? (ctx.evt && ctx.evt.obj && ctx.evt.obj.def ? (ctx.evt.obj.def.mv || 0) + (ctx.evt.obj.xPaid || 0) * ((ctx.evt.obj.def.cost && ctx.evt.obj.def.cost.x) || 0) : null) : rd.muchFrom === 'removed' ? ctx.removedCounters : rd.muchFrom === 'evt' ? (ctx.evt && ctx.evt.amount != null ? ctx.evt.amount : ctx.amount) : (ctx.amount != null ? ctx.amount : ctx.evt && ctx.evt.amount);
     if (v != null) return v;
   }
   if (rd.amount === 'choice') {

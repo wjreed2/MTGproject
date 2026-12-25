@@ -1905,6 +1905,9 @@ function makePilot(options) {
         if (!effs.length) continue;
         // "{0}: If this creature is tapped, …" (Eater of the Dead): nothing happens while the condition is false.
         if (effs.length === 1 && effs[0].op === 'branch' && effs[0].condition && F.condition(g, effs[0].condition, { src: obj }) !== true) continue;
+        // tw a16 (Incubation Druid's "Adapt 3" with counters on it, six times a turn): the one effect's own condition false now
+        // ("If this creature has no +1/+1 counters on it"): nothing happens (an unread condition, null, is left to the rest)
+        if (effs.length === 1 && effs[0].op !== 'branch' && effs[0].condition) { let cv = null; try { cv = F.condition(g, effs[0].condition, { src: obj }); } catch (_) { cv = null; } if (cv === false) continue; }
         if (effs.some(e => e.op === 'phase_out')) continue;        // phasing your own creature out is a response, not a main-phase play
         if (effs.some(e => e.op === 'transform_flip') && /\bface[- ]down\b/i.test(a.text || '')) continue;   // Kaust: used in combat (combatFlips)
         const untapOnly = effs.every(e => e.op === 'untap');
@@ -2479,10 +2482,10 @@ function makePilot(options) {
         acts.sort((a, b) => b.v - a.v);
         const a0 = acts[0];
         if (a0.rec.a.effects && a0.rec.a.effects.length && a0.rec.a.effects.every(e => e.op === 'untap')) untapUses(g, a0.obj, a0.rec, true);
-        const sig0 = boardSig(g, a0.obj);
+        const sig0 = boardSigPaid(g, a0.obj), pool0 = (g.you.pool || []).length;
         g.activate(a0.obj, a0.rec, a0.info);
         { if (!g._actN || g._actN.key !== g.turnKey) g._actN = { key: g.turnKey, m: new Map() }; const k = actK(a0); g._actN.m.set(k, (g._actN.m.get(k) || 0) + 1); }
-        if (!g.over && boardSig(g, a0.obj) === sig0) { if (!g._dudActs || g._dudActs.key !== g.turnKey) g._dudActs = { key: g.turnKey, list: [] }; g._dudActs.list.push({ obj: a0.obj, rec: a0.rec }); }
+        if (!g.over && boardSigPaid(g, a0.obj) === sig0 && (g.you.pool || []).length <= pool0) { if (!g._dudActs || g._dudActs.key !== g.turnKey) g._dudActs = { key: g.turnKey, list: [] }; g._dudActs.list.push({ obj: a0.obj, rec: a0.rec }); }
         continue;
       }
       { const un = g.unlockOptions()[0]; if (un) { g.unlock(un); continue; } }
@@ -3254,7 +3257,9 @@ function makePilot(options) {
       const feeds = o => { if (M.against || !g.table) return 0; let v = 0; for (const x of [].concat(o)) { const w = x && x.target && x.target.who; if (!x || (w !== 'each_player' && w !== 'each_opponent')) continue;
         if (x.op === 'sacrifice_forced' && profits('sacrifice')) v += 2 * g.livingOpps().filter(p => p.game.bf.some(c => p.game.isCreature(c))).length;
         if (x.op === 'discard' && profits('discard')) v += 1.5 * g.livingOpps().filter(p => p.game.you.hand.length).length; } return v; };
-      const opts = M.options.map((o, i) => { const t = toll(o); return { i, v: lostFight(o) ? -1 : t != null ? sign * t : sign * (effects.estimate(g, o, ctx) + tie(o)) + (hits(o) ? 2 : 0) + feeds(o) }; }).filter(o => legal.includes(o.i)).sort((a, b) => b.v - a.v || a.i - b.i);
+      // tw a23 (Spellweaver Volute's copy of Temur Charm countered its own Farseek): a counter mode with no opponent's spell on the stack
+      const deadCounter = o => !M.against && [].concat(o).some(x => x && x.op === 'counter_spell') && !(g.table && g.table.stack.some(it => it.kind === 'spell' && it.g !== g && it.obj && it.obj.zone === 'stack'));
+      const opts = M.options.map((o, i) => { const t = toll(o); return { i, v: lostFight(o) || deadCounter(o) ? -1 : t != null ? sign * t : sign * (effects.estimate(g, o, ctx) + tie(o)) + (hits(o) ? 2 : 0) + feeds(o) }; }).filter(o => legal.includes(o.i)).sort((a, b) => b.v - a.v || a.i - b.i);
       const max = M.max != null ? M.max : Math.max(1, M.choose || 1), min = M.min != null ? Math.min(M.min, max) : max;
       const picks = [];
       if (M.repeat) { const best = opts[0]; while (best && picks.length < max && (best.v > 0 || picks.length < min)) picks.push(best); }
@@ -5271,14 +5276,18 @@ function makePilot(options) {
 // What an activation could have changed, as one string (mainPhase: an ability that leaves it the same did nothing): every seat's life,
 // counters and zone sizes, and each permanent's size, counters, keywords and state (the tapping of lands and of the source is the
 // cost, so it is left out).
-function boardSig(g, src) {
+/** tw a16 (Incubation Druid's "Adapt 3" six times a turn with counters on it): the activation's own payment is no change: the mana
+ *  creatures and other mana sources it tapped, and the pool it spent (a pool that grew is one: boardSig's caller compares it). */
+function boardSigPaid(g, src) { return boardSig(g, src, true); }
+const manaSourceOf = o => !!o && !!o.def && ((o.def.manaAbilities || []).length > 0 || !!o.def.tokenMana || (o.def.intrinsicMana || []).length > 0);
+function boardSig(g, src, paid) {
   const seats = g.table ? g.table.games : [g], out = [];
   for (const h of seats) {
     const y = h.you;
-    out.push(h.eliminated ? 'x' : [y.life, y.poison || 0, y.hand.length, y.library.length, y.graveyard.length, y.exile.length, h.bf.length, y.extraTurns || 0, h.extraCombats || 0, (h.emblems || []).length, JSON.stringify(y.pcounters || {}), (y.pool || []).length, (h.endStep || []).length, (h.queue || []).length].join(','));
+    out.push(h.eliminated ? 'x' : [y.life, y.poison || 0, y.hand.length, y.library.length, y.graveyard.length, y.exile.length, h.bf.length, y.extraTurns || 0, h.extraCombats || 0, (h.emblems || []).length, JSON.stringify(y.pcounters || {}), paid ? 0 : (y.pool || []).length, (h.endStep || []).length, (h.queue || []).length].join(','));
     for (const o of h.bf) {
       const c = o.def.isLand && !h.isCreature(o) ? null : h.chars(o);
-      out.push((o.id || o.def.name) + ':' + (c ? c.power + '/' + c.toughness + '/' + [...c.keywords].sort().join('.') : '') + ':' + JSON.stringify(o.counters || {}) + ':' + (o === src || o.def.isLand ? '' : o.tapped ? 't' : 'u') + ':' + (o.attachedTo ? o.attachedTo.id || 1 : '') + ':' + (o.mods ? o.mods.length : 0) + ':' + (o.damage || 0) + ':' + (o.faceDown ? 'f' : '') + (o.transformed ? 'T' : '') + (o.goad ? 'g' : '') + (o.crewedKey === h.turnKey ? 'c' : ''));
+      out.push((o.id || o.def.name) + ':' + (c ? c.power + '/' + c.toughness + '/' + [...c.keywords].sort().join('.') : '') + ':' + JSON.stringify(o.counters || {}) + ':' + (o === src || o.def.isLand || (paid && manaSourceOf(o)) ? '' : o.tapped ? 't' : 'u') + ':' + (o.attachedTo ? o.attachedTo.id || 1 : '') + ':' + (o.mods ? o.mods.length : 0) + ':' + (o.damage || 0) + ':' + (o.faceDown ? 'f' : '') + (o.transformed ? 'T' : '') + (o.goad ? 'g' : '') + (o.crewedKey === h.turnKey ? 'c' : ''));
     }
   }
   if (g.table) out.push('s' + g.table.stack.length);

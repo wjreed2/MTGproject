@@ -476,6 +476,9 @@ function classify(e, rd, w, at, def, a) {
   if (/^exile it if it had an? [a-z+\/0-9-]+ counter on it$/.test(w) && f.or_self && from === 'graveyard') w = 'exile it';
   // T326 (Whippoorwill): "When the creature dies this turn, exile the creature.": the delayed trigger's dead creature (effects.js runList FLOW 27)
   if (w === 'exile the creature' && from === 'graveyard' && e.condition && /^when the creature dies this turn$/i.test(String(e.condition.text || '').trim())) w = 'exile it';
+  // tw a15 (Timothar, Baron of Bats: "… dies, you may pay {1} and exile it"): the payment is the effect's condition ("you may pay {1}",
+  // filed on it); this step is "exile it" (the data's filter "the creature that died" is the event's card)
+  if (/^you may pay (?:\{[^}]+\})+ and exile it$/.test(w) && e.condition && /^you may pay (?:\{[^}]+\})+$/i.test(String(e.condition.text || '').trim())) w = 'exile it';
   if (/^(?:you may )?exile (?:it|that card|that creature)(?: from (?:your|its owner'?s|their) graveyard)?$/.test(w) && from !== 'library' && from !== 'hand' && from !== 'stack') {
     if (f.or_self) return set('it', { it: 'self', alsoBattlefield: true });
     // T189: a trigger about this permanent alone ("When this permanent is put into a graveyard from the battlefield, exile it"):
