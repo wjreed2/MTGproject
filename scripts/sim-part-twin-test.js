@@ -1034,5 +1034,15 @@ row('Cathedral Membrane', () => {
   check('no gap', !H.skips().length, H.skips());
 });
 
+console.log('"Whenever one or more creatures deal combat damage to you while you\'re the monarch, tap those creatures and put a stun counter on each of them." (a33: Tamiyo, Upriser Crowned, "damage trigger not read")');
+row('Tamiyo, Upriser Crowned', () => {
+  const H = table(['Tamiyo, Upriser Crowned', 'Island x20'], ['Hill Giant x2', 'Mountain x8']); const g = H.G('me');
+  H.put('me:Tamiyo, Upriser Crowned'); g.you.monarch = true; const a = H.put('op:Hill Giant'), b = H.put('op:Hill Giant'); a.sick = b.sick = false;
+  H.turn('op', { attack: [['op:Hill Giant', 'me'], ['op:Hill Giant#2', 'me']] }, { me: { blocks: {} } });
+  check('it triggers though the hit takes the crown (724.2)', did(H.log(/./, 99), /Tamiyo, Upriser Crowned triggers \(deal_combat_damage\)/), H.log(/Tamiyo|monarch/, 6));
+  check('each attacker has a stun counter', [a, b].every(o => ((o.counters || {}).stun || 0) === 1), [a, b].map(o => o.counters));
+  check('no gap', !H.skips().length, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
