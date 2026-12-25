@@ -861,7 +861,7 @@ function stealSpell(g, it, newT) {
   else {
     real.zone = 'limbo';
     obj = g.newObj(real.frontDef || real.def, 'stack'); obj.def = card.def; obj.stolen = { from: owner, card: real, held: false };
-    for (const k of ['kicked', 'kickedWith', 'liveKickedWith', 'bargained', 'xPaid', 'castX', 'paidX', 'entwined', 'spentAs', 'manaSpent', 'castMode', 'spreePicks', 'striveTargets', 'pairRep', 'gift', 'giftTo', 'castFrom', 'frontDef', 'modePicks', 'addPaid']) if (card[k] !== undefined) obj[k] = card[k];
+    for (const k of ['kicked', 'kickedWith', 'liveKickedWith', 'bargained', 'xPaid', 'castX', 'paidX', 'entwined', 'spentAs', 'manaSpent', 'castMode', 'spreePicks', 'striveTargets', 'pairRep', 'gift', 'giftTo', 'castFrom', 'frontDef', 'modePicks', 'addPaid', 'sacrificedFor', 'costDiscarded']) if (card[k] !== undefined) obj[k] = card[k];   // (tw a21: Momentous Fall taken by Perplexing Chimera: "the sacrificed creature's power" is what its caster sacrificed)
   }
   c2.src = obj; c2.stealing = true;
   copyTargets(g, fake, c2, effs, newT === 'may' ? 'may' : 'keep', new Set(), isCounter);

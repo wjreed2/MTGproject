@@ -690,5 +690,18 @@ row("Tamiyo's Journal: \"{T}, Sacrifice three Clues: Search your library for a c
   check('no gap', H.skips().length === 0, H.skips());
 });
 
+console.log('A spell taken by Perplexing Chimera keeps what its caster sacrificed to cast it (a21 game 155: Momentous Fall, "draw amount: equal to the sacrificed creature\'s power")');
+row('Momentous Fall + Perplexing Chimera', () => {
+  const H = table(['Momentous Fall', 'Hill Giant', 'Forest x20'], ['Perplexing Chimera', 'Plains x20']); const g = H.G('me'), op = H.G('op');
+  puts(H, 'me', 'Forest', 4); H.put('me:Hill Giant'); H.put('op:Perplexing Chimera'); H.put('me:Momentous Fall', 'hand');
+  op.pilot.chooseMay = () => true;   // (the Chimera's controller exchanges)
+  const opHand = H.z('op', 'hand').length, opLife = op.you.life;
+  H.t.active = g; g.phase = 'main1'; H.cast('me:Momentous Fall'); H.settle();
+  const took = H.log(/gains control of Momentous Fall/, 3).length > 0;
+  check('the Chimera\'s controller took it', took, H.log(/./, 10));
+  if (took) check('it draws 3 and gains 3 (Hill Giant 3/3, sacrificed by its caster)', H.z('op', 'hand').length - opHand === 3 && op.you.life - opLife === 3, [H.z('op', 'hand').length - opHand, op.you.life - opLife]);
+  check('no gap', !H.skips().some(s => /Momentous Fall/.test(s)), H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
