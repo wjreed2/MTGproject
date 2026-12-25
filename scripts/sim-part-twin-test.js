@@ -1511,5 +1511,15 @@ row("Sin token and the legend rule", () => {
   check('no loop: one Sin left, nothing copied', !err && g.bf.filter(o => /Sin/.test(o.def.name)).length === 1, [err]);
 });
 
+console.log('A token\'s "Whenever this token blocks, it gets +2/+2 until end of turn." (a53 game 29: Greensleeves, Maro-Sorcerer\'s Giant Badger, gap "token ability")');
+row('Giant Badger token', () => {
+  const H = table(['Hill Giant', 'Mountain x20']);
+  H.put('me:Hill Giant').sick = false;
+  const C = require('../engine2/sim/cards');
+  H.G('op').createToken(C.tokenDef({ name: 'Giant Badger', types: 'Creature — Badger', pt: '2/2', colors: ['G'], abilities_text: 'Whenever this token blocks, it gets +2/+2 until end of turn.' }));
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] }, { op: { blocks: { 'op:Giant Badger': 'me:Hill Giant' } } });
+  check('the 4/4 Badger kills the Hill Giant and lives', !H.bf('me').includes('Hill Giant') && H.bf('op').includes('Giant Badger'), [H.bf('me'), H.bf('op')]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
