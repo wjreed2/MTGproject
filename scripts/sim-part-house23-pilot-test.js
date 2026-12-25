@@ -2172,5 +2172,11 @@ row('Autumn Willow, Harmony', () => {
   check('a land creature makes GG, a plain land G; no gap', u('Dryad Arbor') === 'GG' && u('Forest') === 'G' && !H.skips().some(x => /Autumn Willow/.test(x)), [u('Dryad Arbor'), u('Forest'), H.skips()]);
 });
 
+console.log('A creature that would enter with no toughness left is not cast (mix30)');
+row('Elesh Norn, Grand Cenobite', () => {
+  const { log } = turn(['Serra Angel', 'Grizzly Bears', 'Craw Wurm', 'Forest x10'], ['Elesh Norn, Grand Cenobite', 'Plains x8'], (H, g) => { lands(H, 7, 'Forest'); H.put('op:Elesh Norn, Grand Cenobite'); H.put('me:Grizzly Bears', 'hand'); H.put('me:Craw Wurm', 'hand'); });
+  check('Grizzly Bears (0/0 under Elesh Norn) kept, Craw Wurm (4/2) cast', !did(log, /cast Grizzly Bears/) && did(log, /cast Craw Wurm/), log);
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

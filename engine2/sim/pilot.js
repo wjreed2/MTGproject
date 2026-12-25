@@ -1485,6 +1485,14 @@ function makePilot(options) {
   const keySpell = (g, c) => !!(c.obj.isCommander || g.you.command.includes(c.obj) || ((c.obj.def.mv || 0) >= 4 && !profile(g, c.obj.def).ramp));
 
   const ALT = new Set(['evoke', 'dash', 'blitz', 'spectacle', 'surge', 'suspend']);
+  // mix30 (Farmer Cotton, a 1/1, cast with X=5 into an opponent's Elesh Norn: it and its five Halflings died at once): a creature that
+  // would enter with no toughness left under the statics now on the battlefield is not cast (its own printed toughness above 0, no
+  // counters it enters with)
+  const deadOnArrival = (g, obj) => {
+    const d = obj.def;
+    if (!d.isCreature || !(d.baseToughness > 0) || /\benters? with\b[^.]*\bcounters?\b/i.test(String(d.text || ''))) return false;
+    try { const sh = g.newObj(d, 'gone'); sh.zone = 'battlefield'; const c = g.chars(sh); return !!c && c.toughness <= 0; } catch (_) { return false; }
+  };
   function castOptions(g) {
     const out = [];
     const reserve = ninjaReserve(g), avail = reserve ? g.available() : 0;
@@ -1494,6 +1502,7 @@ function makePilot(options) {
       const pr = priority(g, obj); if (pr <= 0) return;
       if (pr < 85 && !obj.isCommander && overextending(g, obj.def)) return;   // the dossier: kept to rebuild after their sweeper
       if (auraWaits(g, obj.def)) return;                                         // open removal mana: the Aura waits
+      if (g.table && deadOnArrival(g, obj)) return;
       // house C39 (Yuriko's deck paying 4, 5 and 7 for its Ninjas in the first main phase with an attacker ready): a card with
       // ninjutsu waits for combat while a creature of ours can attack (the second main phase casts it if no swap happened)
       if (mode === 'hand' && obj.def.ninjutsu && g.table && g.phase === 'main1' && g.bf.some(o => g.isCreature(o) && canAttack(g, o))) return;
