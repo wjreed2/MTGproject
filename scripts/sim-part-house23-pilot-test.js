@@ -2374,5 +2374,22 @@ row('Ludevic, Necrogenius: mills on entering and attacking; the transform exiles
   check('Ludevic: exiles both creature cards and becomes Olag, a 4/4 copy of one with two +1/+1 counters', L.zone === 'battlefield' && nm(L) === "Olag, Ludevic's Hubris" && ex === 'Craw Wurm,Serra Angel' && ((L.counters || {})['+1/+1'] || 0) === 2 && g.chars(L).power === 6 && [...L.def.subtypes].includes('Zombie') && L.def.isLegendary, [nm(L), ex, L.counters, g.chars(L).power, [...L.def.subtypes]]);
   check('Ludevic: no gap', H.skips().length === 0, H.skips());
 });
+row('Glacial Dragonhunt: the 3 damage is a reflexive trigger of a nonland discard, its target chosen after it (K2 scenario)', () => {
+  for (const disc of ['Hill Giant', 'Mountain']) {
+    const H = mk({ me: ['Sol Ring', 'Glacial Dragonhunt', 'Hill Giant', 'Mountain x10'], op: ['Hill Giant', 'Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me'), O = H.G('op');
+    H.put('op:Hill Giant'); for (let i = 0; i < 3; i++) H.put('me:Mountain');
+    H.put('me:Glacial Dragonhunt', 'hand'); H.put('me:' + disc, 'hand');
+    H.cast('me:Glacial Dragonhunt', { keepTurn: true }); H.settle();
+    const L = H.log(/./, 400), iD = L.findIndex(x => /discards Hill Giant/.test(x)), iT = L.findIndex(x => /targeting op's Hill Giant/.test(x));
+    const dead = O.you.graveyard.some(o => nm(o) === 'Hill Giant');
+    if (disc === 'Hill Giant') check('Glacial Dragonhunt: Hill Giant discarded, then the trigger aims at and kills op\'s Hill Giant', iD >= 0 && iT > iD && dead, L.slice(-8));
+    else check('Glacial Dragonhunt: only a land to discard: no discard, no damage', iD < 0 && iT < 0 && !dead && g.you.hand.some(o => nm(o) === 'Mountain'), L.slice(-8));
+    check('Glacial Dragonhunt: no gap (' + disc + ')', H.skips().length === 0, H.skips());
+  }
+  const H = mk({ me: ['Sol Ring', 'Glacial Dragonhunt', 'Mountain x10', 'Island x4'], op: ['Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  for (let i = 0; i < 2; i++) { H.put('me:Mountain'); H.put('me:Island'); }
+  const c = H.put('me:Glacial Dragonhunt', 'hand');
+  check('Glacial Dragonhunt: castable with no creature on the battlefield', !!g.castable(c, 'hand'), g.castable(c, 'hand'));
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

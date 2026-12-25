@@ -3127,7 +3127,7 @@ function discardNow(g, e, ctx, rd) {
     // A53 (Thrilling Discovery: "you may discard two cards. If you do, draw three cards"): with fewer cards than that in hand the
     // discard cannot be done in full, so "if you do" would not hold (608.2c): it is not done
     if (rd.may && rd.form === 'n' && !(rd.upTo || rd.any) && k > 0 && hand.length < k) { by.set(h, []); continue; }
-    if (rd.may && !mayAsked && !rd.caster && !rd.mayCaster && !(rd.upTo || rd.any) && !(rd.who === 'about' && !h.isHuman && g.table ? (() => { const it = g.table.stack.find(x => x && x.obj === ctx.src) || (ctx.src ? { kind: 'spell', g, obj: ctx.src, ctx, self: true } : null); return !!(it && thatCopyWorth(h, it)); })() : h.pilot.wantsDiscard(h, Math.min(k, hand.length), rd.form === 'hand' ? { hand: true } : (h === g && ctx.spell && rd.may.ifDo) ? { ifDo: true } : undefined))) { by.set(h, []); continue; }   /* c5c34c (Chain of Plasma, who 'about'): an AI discards only to buy a copy worth having, as Chain Lightning's payment */
+    if (rd.may && !mayAsked && !rd.caster && !rd.mayCaster && !(rd.upTo || rd.any) && !(rd.who === 'about' && !h.isHuman && g.table ? (() => { const it = g.table.stack.find(x => x && x.obj === ctx.src) || (ctx.src ? { kind: 'spell', g, obj: ctx.src, ctx, self: true } : null); return !!(it && thatCopyWorth(h, it)); })() : h.pilot.wantsDiscard(h, Math.min(k, hand.length), rd.form === 'hand' ? { hand: true } : (h === g && ctx.spell && rd.may.ifDo) ? { ifDo: true } : { src: h === g ? ctx.src : null }))) { by.set(h, []); continue; }   /* c5c34c (Chain of Plasma, who 'about'): an AI discards only to buy a copy worth having, as Chain Lightning's payment */
     if (rd.mayCaster && !(g.pilot.chooseMay ? g.pilot.chooseMay(g, ctx, 'you may have ' + h.name + ' discard') : true)) { by.set(h, []); continue; }
     // e3e415 (Tainted Specter): "unless they put a card from their hand on top of their library": the discarding player's choice (a
     // person is asked; the AI keeps the card on top, its least valued one, rather than lose it), nothing discarded then
@@ -3209,7 +3209,7 @@ function discardNow(g, e, ctx, rd) {
         const only = rd.fromDrawn && ctx.drawnCards ? (o => ctx.drawnCards.includes(o) && (!only0 || only0(o))) : only0;   // one of the cards just drawn (Casting of Bones)
         const pool = only ? hand.filter(only) : hand;
         const want = Math.min(k, pool.length);
-        if (want > 0) picks = (rd.upTo || rd.any ? (h.pilot.chooseDiscardUpTo ? h.pilot.chooseDiscardUpTo(h, want, { only, src: ctx.src, any: !!rd.any }) : []) : h.pilot.chooseDiscard(h, want, null, only ? { only } : undefined)) || [];
+        if (want > 0) picks = (rd.upTo || rd.any ? (h.pilot.chooseDiscardUpTo ? h.pilot.chooseDiscardUpTo(h, want, { only, src: ctx.src, any: !!rd.any }) : []) : h.pilot.chooseDiscard(h, want, null, only ? { only, src: h === g ? ctx.src : null } : { src: h === g ? ctx.src : null })) || [];
         picks = picks.filter(o => pool.includes(o)).slice(0, want);
         if (!rd.upTo && !rd.any && picks.length < want) picks = picks.concat(pool.filter(o => !picks.includes(o)).slice(0, want - picks.length));
       }
@@ -24665,6 +24665,8 @@ function runList0(g, list, ctx) {
     if ((reflexLeaf(e) || (e.op === 'branch' && e.sub && e.sub.length && reflexPayOf(e))) && !ctx.announcing && list.indexOf(e) >= 0) {
       const leaf = e.op !== 'branch';
       let did = !!ctx.prevDid || (e.rdReflex === 'cost' && !!ctx.sacrificed);   // (T34: the sacrifice filed as the cost: Minsc & Boo)
+      // house33 (Glacial Dragonhunt, read/branch.js discWay): "When you discard a nonland card this way": only a card of that kind
+      { const dw = e.condition && (RB.read(e.condition) || {}).discWay; if (dw && did) did = (ctx.discarded || []).some(o => { const has = !!(dw.type && o.def.types && o.def.types.has(dw.type)); return dw.type ? (dw.neg ? !has : has) : true; }); }
       const rp = reflexPayOf(e);
       if (rp && rp.energy) {   // "you may pay {E}{E}. When you do" (Riddle Gate Gargoyle): from the player's energy
         const pc = g.you.pcounters = g.you.pcounters || {}, have = pc.energy || 0;

@@ -1366,6 +1366,18 @@ function makePilot(options) {
     if (hand.length < n) return false;
     return hand.map(o => keepValue(g, o)).sort((a, b) => a - b).slice(0, n).every(v => v <= 5);
   }
+  /**
+   * house33 (Glacial Dragonhunt: "you may discard a card. When you discard a nonland card this way, … deals 3 damage to target
+   * creature"): the discard is the price of the reflexive damage: the card of that kind it can best spare, when the damage kills an
+   * opposing creature it may target; else null.
+   */
+  function discardWayPick(g, src, only) {
+    const rw = /\bwhen you discard an? (non)?(land|creature|artifact|instant|sorcery|enchantment)? ?card this way, [^.]*?\bdeals? (\d+) damage to target creature\b/i.exec(String((src && src.def && src.def.text) || ''));
+    if (!rw || !g.table) return null;
+    const dmg = +rw[3], fits = o => { if (!rw[2]) return true; const has = o.def.types.has(rw[2]); return rw[1] ? !has : has; };
+    const kills = g.opps.some(q => !q.dead && q.game.bf.some(c => q.game.isCreature(c) && !c.phasedOut && effects.legalTarget(g, c, { src }) && q.game.chars(c).toughness - (c.damage || 0) <= dmg && !q.game.hasKw(c, 'indestructible')));
+    return kills ? g.you.hand.filter(o => o !== src && (!only || only(o)) && fits(o) && keepValue(g, o) < 60).sort((a, b) => keepValue(g, a) - keepValue(g, b))[0] || null : null;
+  }
   function keepValue(g, obj) {
     const d = obj.def;
     if (comboPlan(g) && obj.zone === 'hand' && comboWanted(g, d)) return 0;
@@ -2701,12 +2713,15 @@ function makePilot(options) {
       return (card.basePower || 0) + (card.baseToughness || 0) >= (under.basePower || 0) + (under.baseToughness || 0);
     },
     chooseDiscard(g, n, except, opts) {
+      { const pay = n === 1 && discardWayPick(g, opts && opts.src, opts && opts.only); if (pay && pay !== except) return [pay]; }   // house33: the card that pays for a reflexive "this way" trigger
       return g.you.hand.filter(o => o !== except && (!opts || !opts.only || opts.only(o))).sort((a, b) => keepValue(g, a) - keepValue(g, b) || b.def.mv - a.def.mv).slice(0, n);
     },
     /** "Discard up to two cards, then draw that many" / "discard any number of cards": only cards it would not miss (P18). */
     chooseDiscardUpTo(g, n, opts) {
       const only = opts && opts.only;
-      return g.you.hand.filter(o => (!only || only(o)) && keepValue(g, o) <= 3).sort((a, b) => keepValue(g, a) - keepValue(g, b)).slice(0, n);
+      const cheap = g.you.hand.filter(o => (!only || only(o)) && keepValue(g, o) <= 3).sort((a, b) => keepValue(g, a) - keepValue(g, b)).slice(0, n);
+      const pay = discardWayPick(g, opts && opts.src, only);
+      return pay && !cheap.some(o => o === pay) ? [pay].concat(cheap).slice(0, n) : cheap;
     },
     /** "You choose a nonland card from it. That player discards that card" (Thoughtseize): the card that player would miss most
      * (P18; `owner` is the discarding player's game, `pool` the cards that may be chosen). */
@@ -2909,7 +2924,7 @@ function makePilot(options) {
     // cards it would not miss
     // (mix30 Abandon Attachments, "You may discard a card. If you do, draw two cards.", cast and then declined with a full hand: the
     // discard a spell of ours offers as the price of what follows is paid, the worst card going)
-    wantsDiscard(g, n, opts) { if (opts && opts.ifDo && g.you.hand.length >= n) return true; const low = g.you.hand.filter(o => keepValue(g, o) <= 3).length; return opts && opts.hand ? n <= 3 || low * 2 >= n : low >= n; },
+    wantsDiscard(g, n, opts) { if (opts && opts.ifDo && g.you.hand.length >= n) return true; if (n === 1 && discardWayPick(g, opts && opts.src)) return true; const low = g.you.hand.filter(o => keepValue(g, o) <= 3).length; return opts && opts.hand ? n <= 3 || low * 2 >= n : low >= n; },
     /**
      * "Exile X cards from your graveyard: target creature gets -X/-X": X is the toughness left on the opposing creature
      * worth killing most (the one chooseEnemyTargets would aim at), if that many spare graveyard cards can pay it; else 0 (the
