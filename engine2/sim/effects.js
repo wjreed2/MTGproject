@@ -26489,13 +26489,15 @@ function estimate(g, list, ctx) {
       case 'lose_life': case 'drain': if (s !== 'you') v += 1.5; break;
       case 'grant_keyword': if (/^(haste|double strike|infect)$/i.test(e.keyword || '')) v += 1; break;
       case 'pump': case 'put_counter': case 'extra_combat': {
+        // (mix26 Contractual Safeguard's addendum, "a creature you control" with no target: the same)
         // twin a6 (Protection Magic, turn 2: "Put a shield counter on each of up to three target creatures" with no creature anywhere of
         // ours): an aimed counter or pump for our own creatures with none of ours is worth nothing
-        { const f = e.target && e.target.object; if (f && !f.all && e.target.n_targets && (f.types || []).length && f.types.every(t => t === 'creature') && f.controller !== 'opp' && g.bf && !(e.counter_kind && /^-|^(?:stun|m1m1)/i.test(e.counter_kind)) && !(e.op === 'pump' && e.n && e.n.kind === 'fixed' && e.n.value < 0) && !g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o))) break; }
+        { const f = e.target && e.target.object; if (f && !f.all && (e.target.n_targets || f.controller === 'you') && (f.types || []).length && f.types.every(t => t === 'creature') && f.controller !== 'opp' && g.bf && !(e.counter_kind && /^-|^(?:stun|m1m1)/i.test(e.counter_kind)) && !(e.op === 'pump' && e.n && e.n.kind === 'fixed' && e.n.value < 0) && !g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o))) break; }
         // house C43: a +1/+1 counter on each creature a player controls is worth as many creatures as ours
         const f = e.target && e.target.object, each = e.op === 'put_counter' && f && f.all && (f.types || []).includes('creature') && (e.counter_kind || '+1/+1') === '+1/+1';
         // mix22 (Roar of Jukai: "each blocked creature gets +2/+2", cast in a main phase): a pump of a group no creature is in is worth nothing
-        if (e.op === 'pump' && f && f.all && !f.zone && (f.types || []).length && f.types.every(t => t === 'creature') && g.bf) {
+        // (mix26 Contractual Safeguard: "put a counter of that kind on each other creature you control" with no creature of ours: the same)
+        if ((e.op === 'pump' || e.op === 'put_counter') && f && f.all && !f.zone && (f.types || []).length && f.types.every(t => t === 'creature') && g.bf) {
           const gs = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
           let some = true; try { some = gs.some(h => h.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o) && F.matches(h, f, o, ctx && ctx.src))); } catch (_) { some = true; }
           if (!some) break;

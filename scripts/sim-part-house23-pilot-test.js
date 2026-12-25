@@ -2068,5 +2068,17 @@ row("Flanking (Sidar Jabari, Riftmarked Knight, Gustcloak Cavalier): the blocker
     check(c + (c === 'Sidar Jabari' ? ': the Giant, a 2/2 after flanking, dies' : ': removed from combat, untapped, both live'), ok && H2.skips().length === 0, [hg.zone, a.zone, a.tapped, H2.skips(), H2.log(/flank|block|remove|untap/i, 6)]);
   }
 });
+row("The legend rule: the AI keeps the better copy (counters, a card before a token), not the one there first (online mix26, Tecton under Salinae)", () => {
+  const H = mk({ me: ['Toshiro Umezawa x2', 'Swamp x8'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards });
+  const g = H.G('me'); const a = H.put('me:Toshiro Umezawa'); a.isToken = true; const b = H.put('me:Toshiro Umezawa'); b.counters = { '+1/+1': 3 }; H.settle();
+  check('the 5/5 card with counters stays, the 2/2 token goes', b.zone === 'battlefield' && a.zone !== 'battlefield', [a.zone, b.zone, H.log(/legend/, 3)]);
+});
+row("Contractual Safeguard: not cast with no creature of ours; cast with two, a shield counter on each (online mix26)", () => {
+  const b = turn(['Contractual Safeguard', 'Plains x10'], ['Plains x8'], (H, g) => { lands(H, 4, 'Plains'); H.put('me:Contractual Safeguard', 'hand'); });
+  check('no creature: not cast', !did(b.log, /cast Contractual Safeguard/), b.log.filter(l => /Contractual/.test(l)));
+  const c = turn(['Contractual Safeguard', 'Serra Angel x2', 'Plains x10'], ['Plains x8'], (H, g) => { lands(H, 4, 'Plains'); H.put('me:Serra Angel'); H.put('me:Serra Angel'); H.put('me:Contractual Safeguard', 'hand'); });
+  const sa = c.g.bf.filter(o => o.def.name === 'Serra Angel');
+  check('two Serra Angels: cast, a shield counter on each', did(c.log, /cast Contractual Safeguard/) && sa.length === 2 && sa.every(o => (o.counters || {}).shield === 1), sa.map(o => JSON.stringify(o.counters)));
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -9787,7 +9787,7 @@ class Game {
     // house22 (Tear Asunder unkicked, only our own artifacts and enchantments there): an AI spell whose first step is a required
     // "exile / destroy / return target …" (any controller) with no target the AI would pick is not cast: no target, no spell (601.2c),
     // and the mana stays. A kicked cast is left alone (its "instead" may aim elsewhere)
-    if (!pre && this.table && !this.isHuman && !d.isPermanent && !obj.isCopy && !obj.castCopy && !info.kicks && info.mode !== 'overload') {
+    if (!pre && this.table && !this.isHuman && !d.isPermanent && !obj.isCopy && !obj.castCopy && !info.kicks && info.mode !== 'overload' && !opts?.aim && !opts?.target) {   // (a target the caller named: its own choice, t31 Ozai)
       const e0 = ((d.statics || [])[0] && d.statics[0].a && d.statics[0].a.effects || [])[0];
       if (e0 && (e0.op === 'exile' || e0.op === 'destroy' || e0.op === 'bounce') && e0.target && e0.target.who === 'any' && e0.target.n_targets && !e0.target.up_to && e0.target.object && !e0.target.object.all && !e0.target.object.zone && !e0.condition && effects.isTargeted(e0)) {
         const pk = { src: obj, x: info.x, spell: true, quiet: true, want: opts?.target || null, aim: opts?.aim || null };   // (a look only: the cast announces again)

@@ -780,7 +780,7 @@
   },
   {
    "card": "Ozai, the Phoenix King",
-   "variation": "AI seat: six unspent mana: Murder cast by op does not destroy it (indestructible)",
+   "variation": "AI seat: six unspent mana: op keeps Murder (Ozai is indestructible: no creature it would destroy, house22)",
    "ai": true,
    "decks": {
     "me": [
@@ -821,7 +821,7 @@
    "expect": {
     "zone": {
      "me:Ozai, the Phoenix King": "battlefield",
-     "op:Murder": "graveyard"
+     "op:Murder": "hand"
     },
     "skips": 0
    }

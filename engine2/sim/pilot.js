@@ -2644,6 +2644,14 @@ function makePilot(options) {
       return cands.slice().sort((a, b) => (killable(b) ? 1 : 0) - (killable(a) ? 1 : 0) || threat(g, b) - threat(g, a))[0];
     },
     /** "Each opponent must attack with at least one creature each combat if able" (Seeker of Slaanesh): the creature we would sacrifice first. */
+    // mix26 (Salinae's 1/1 token copy of Tecton, Malignant Ruin entered first: the 5/5 card went to the graveyard): the legend rule
+    // (704.5j) keeps the best of them: its size and counters, what is attached to it, a body that can attack now, a card before a token
+    chooseLegend(g, all) {
+      const score = o => { let c; try { c = g.chars(o); } catch (_) { c = { power: 0, toughness: 0 }; }
+        return Math.max(0, c.power || 0) + Math.max(0, c.toughness || 0) + Object.values(o.counters || {}).reduce((t, n) => t + Math.max(0, n || 0), 0)
+          + 3 * g.bf.filter(x => x.zone === 'battlefield' && x.attachedTo === o).length + (o.sick ? 0 : 1) + (o.isToken ? 0 : 2) + (o.isCommander ? 1 : 0); };
+      return all.slice().sort((a, b) => score(b) - score(a))[0] || null;
+    },
     chooseForcedAttacker(g, cands, src) { return this.chooseSacrifice(g, cands, 1, src)[0] || cands[0]; },
     /** "…unless a player has this creature deal N damage to them" (Barbarian Bully): the AI never takes it (a pump is not worth life). */
     // (T326 w.card, Pia's Revolution: a card it would get back: the damage taken to deny a costly one, with life to spare)
