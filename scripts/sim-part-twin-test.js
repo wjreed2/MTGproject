@@ -737,5 +737,22 @@ row('Imminent Doom', () => {
   check('no gap', !H.skips().some(s => /Imminent Doom/.test(s)), H.skips());
 });
 
+console.log('Converge counts no colors for a permanent that was not cast (a24 game 59: a token copy of Crystalline Crawler, "counter amount: a +1/+1 counter for each color of mana spent to cast it")');
+row('Crystalline Crawler, not cast', () => {
+  const H = table(['Crystalline Crawler', 'Island x20']);
+  H.put('me:Crystalline Crawler');
+  check('it enters with no counters, no gap', H.bf('me').includes('Crystalline Crawler') && !H.skips().some(s => /Crystalline Crawler/.test(s)), [H.bf('me'), H.skips()]);
+});
+
+console.log('"If a source you control would deal noncombat damage to a creature an opponent controls, put that many -1/-1 counters on that creature instead." (a24 game 54: Soul-Scar Mage, "counter amount: that many")');
+row('Soul-Scar Mage', () => {
+  const H = table(['Soul-Scar Mage', 'Lightning Bolt', 'Mountain x20'], ['Serra Angel', 'Plains x8']); const g = H.G('me');
+  H.put('me:Mountain'); H.put('op:Serra Angel'); H.put('me:Soul-Scar Mage'); H.put('me:Lightning Bolt', 'hand');
+  const a = H.G('op').bf.find(o => o.def.name === 'Serra Angel');
+  H.t.active = g; g.phase = 'main1'; H.aim(g, a); H.cast('me:Lightning Bolt'); H.settle();
+  check('Serra Angel gets three -1/-1 counters and no damage', ((a.counters || {})['-1/-1'] || 0) === 3 && !(a.damage > 0) && a.zone === 'battlefield', [a.counters, a.damage, a.zone, H.log(/./, 6)]);
+  check('no gap', !H.skips().some(s => /Soul-Scar Mage/.test(s)), H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

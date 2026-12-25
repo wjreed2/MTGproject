@@ -3640,6 +3640,13 @@ class Game {
     }
     return false;
   }
+  /** tw a24 (Soul-Scar Mage; read/replacement.js def.rdReps.dmgNcWither): noncombat damage a source of that permanent's controller
+   *  deals to a creature an opponent of theirs controls is dealt as -1/-1 counters. */
+  ncWither(src, o) {
+    const sh = src && src.home, oh = (o && o.home) || this;
+    if (!sh || !sh.bf || sh === oh || !(sh.livingOpps ? sh.livingOpps().some(p => (p.game || p) === oh) : true)) return false;
+    return sh.bf.some(p => p.def.rdReps && p.def.rdReps.dmgNcWither && !p.neutered && !p.blank && !p.phasedOut);
+  }
   /** The opponents this player may target now (an opponent with hexproof is not one). */
   targetableOpps() { return this.livingOpps().filter(p => !p.game.playerHexproof(this)); }
   /** An opponent draws cards (their draw step, or one of your effects). */
@@ -5674,7 +5681,7 @@ class Game {
     this.noteDamage(o, src);
     if (!(info && info.combat)) o.ncHurtKey = this.dmgKey();   // e3e415 (Grisly Sigil): "if it was dealt noncombat damage this turn"
     const kw = this.srcKw(src);
-    this.markDamage(o, n, { counters: kw.has('infect') || kw.has('wither') || this.damageAsWither(), deathtouch: kw.has('deathtouch'), by: (src && src.home) || this });
+    this.markDamage(o, n, { counters: kw.has('infect') || kw.has('wither') || this.damageAsWither() || (!(info && info.combat) && this.ncWither(src, o)), deathtouch: kw.has('deathtouch'), by: (src && src.home) || this });
     // Lifelink (702.15b): damage dealt by the source makes its controller gain that much life, whatever it is dealt to.
     if (kw.has('lifelink') && src) (src.home && src.home.you ? src.home : this).linkGain(src, n, info && info.step);
     return n;
