@@ -1479,5 +1479,16 @@ row('Ignite Memories', () => {
   check('an opponent takes 6 (Craw Wurm), the caster none', H.G('me').you.life === 40 && H.G('op').you.life + H.G('op2').you.life === 74, [H.G('me').you.life, H.G('op').you.life, H.G('op2').you.life]);
 });
 
+console.log('"you may collect evidence X. When you do, this creature deals X damage to each creature and planeswalker that player controls" (a48 game: Incinerator of the Guilty, gap "damage amount: x")');
+row('Incinerator of the Guilty', () => {
+  const opB = ['Hill Giant', 'Serra Angel', 'Plains x20'];
+  const { H, log } = turn(['Incinerator of the Guilty', 'Craw Wurm x3', 'Mountain x20'], opB, (H, g) => {
+    H.put('me:Incinerator of the Guilty'); for (let i = 0; i < 2; i++) g.move(g.you.library.find(o => o.def.name === 'Craw Wurm'), 'graveyard');
+    for (const s of ['op', 'op2']) { H.put(s + ':Hill Giant'); H.put(s + ':Serra Angel'); }
+  }, opB);
+  const hit = H.G('op').you.life < 40 ? 'op' : 'op2', other = hit === 'op' ? 'op2' : 'op';
+  check('X = 4: one Craw Wurm exiled, both creatures of the player it hit die, the other player\'s stay', did(log, /collects evidence 4/) && !H.bf(hit).length && H.bf(other).length === 2 && H.G('me').you.graveyard.length === 1, [H.bf(hit), H.bf(other), log.filter(x => /evidence|damage/.test(x))]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
