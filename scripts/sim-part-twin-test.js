@@ -679,5 +679,16 @@ row('Command the Stage', () => {
   }
 });
 
+row("Tamiyo's Journal: \"{T}, Sacrifice three Clues: Search your library for a card, put that card into your hand\" played by name (card lock, push 6: the deck check stopped reaching it)", () => {
+  const H = table(["Tamiyo's Journal", 'Island x30']); const g = H.G('me');
+  H.put("me:Tamiyo's Journal"); H.settle();
+  const C = require('../engine2/sim/cards');
+  for (let i = 0; i < 3; i++) g.createToken(C.tokenDef({ name: 'Clue', types: 'Artifact — Clue', predefined: true }));
+  const hand0 = H.z('me', 'hand').length, lib0 = H.z('me', 'library').length;
+  H.activate("me:Tamiyo's Journal", 0); H.settle();
+  check('three Clues sacrificed, one card searched into the hand', !H.bf('me').some(n => /^Clue/.test(n)) && H.z('me', 'hand').length === hand0 + 1 && H.z('me', 'library').length === lib0 - 1 && H.bf('me').includes("Tamiyo's Journal(T)"), [H.bf('me'), H.z('me', 'hand').length - hand0, H.log(/./, 6)]);
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
