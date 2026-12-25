@@ -1531,5 +1531,11 @@ row('Voracious Brood', () => {
   check('two Hill Giants and a Forest milled: two counters', ((b.counters || {})['+1/+1'] || 0) === 2, [b.counters, g.you.graveyard.map(o => o.def.name)]);
 });
 
+console.log('"Untap all creatures you control" for {G} beside one mana Elf is break-even, a card for nothing (a58 game 2: Vitalize, Mobilize and Legolas\'s Quick Reflexes on one Llanowar Elves, turn 2)');
+row('Mobilize beside one Elf', () => {
+  const { log } = turn(['Mobilize', 'Llanowar Elves', 'Forest x8'], null, (H, g) => { puts(H, 'me', 'Forest', 1); H.put('me:Llanowar Elves').sick = false; g.move(g.you.library.find(o => o.def.name === 'Mobilize'), 'hand'); });
+  check('kept', !did(log, /cast Mobilize/), log.filter(x => /cast/.test(x)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
