@@ -12461,7 +12461,9 @@ class Game {
       if (owner === this) { this.emit('gained_control', { controller: 'you', obj: card, from: h }); return card; }   // c5c34c (Risky Move: back to its owner from another player)
       return this.takeControl(card, opts);
     }
-    if (!h || h === this || o.zone !== 'battlefield' || o.stolen) return null;
+    // tw r12 game 129 (Dragonlord Silumgar's "gain control of target creature" on a Palladium Myr Gonti had cast from Jhoira's library):
+    // a card cast or put from another player's library by its holder (o.stolen with no back: no control effect to end) can be taken too
+    if (!h || h === this || o.zone !== 'battlefield' || (o.stolen && o.stolen.back)) return null;
     if (h.guardianCovers && h.guardianCovers(o)) { this.note(`    can't gain control of ${h.name}'s ${o.def.name} (Guardian Beast)`); return null; }   // c5c34c
     this.note(`    gain control of ${h.name}'s ${o.def.name}${opts.temp ? ' until end of turn' : ''}`);
     h.emit('lost_control', { controller: 'you', obj: o, taker: this });   // T326 (Coffin Queen: "when you lose control of this creature", read/trigger_state_trigger.js)

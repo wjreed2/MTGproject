@@ -1310,5 +1310,50 @@ row('Apocalypse Hydra, put and cast', () => {
   check('cast for X=5: ten counters', !!h2 && (h2.counters || {})['+1/+1'] === 10, [h2 && h2.counters, H2.skips()]);
 });
 
+console.log('A spare protection spell at the end of the turn before ours is not one that does nothing now (r11 game 3: Inspiring Call, "Draw a card for each creature you control with a +1/+1 counter on it", with none)');
+row('Inspiring Call, spare at end of turn', () => {
+  const pick = ctr => { const H = table(['Inspiring Call', 'Hill Giant', 'Forest x20']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Forest', 3); const h = H.put('me:Hill Giant'); if (ctr) h.counters = { '+1/+1': 1 }; H.put('me:Inspiring Call', 'hand');
+    for (let i = 0; i < 7; i++) g.move(g.you.library.find(o => o.def.name === 'Forest'), 'hand');
+    H.t.active = H.G('op'); const r = makePilot({}).instantAction(g, { kind: 'end', active: H.G('op'), next: true }); return r && r.obj && r.obj.def.name; };
+  const none = pick(false), one = pick(true);
+  check('kept with no counter, cast with one', !none && one === 'Inspiring Call', [none, one]);
+});
+
+console.log('"Target opponent sacrifices a creature with the greatest power …" is aimed at an opponent who has a creature (r11 game 59: Consumed by Greed at the one opponent with none)');
+row('Consumed by Greed, one opponent creatureless', () => {
+  for (const seat of ['op', 'op2']) {
+    const H = table(['Consumed by Greed', 'Swamp x20'], ['Hill Giant', 'Mountain x20'], ['Hill Giant', 'Forest x20']); const g = H.G('me');
+    const hg = H.put(seat + ':Hill Giant'); H.t.active = g; g.phase = 'main1';
+    H.cast('me:Consumed by Greed'); H.settle();
+    check('the creature of ' + seat + ' is sacrificed', hg.zone !== 'battlefield' && !H.skips().length, [hg.zone, H.log(/sacrific|target|Consumed/i, 5), H.skips()]);
+  }
+});
+
+console.log('A cast trigger on what a spell targets is no payoff for a spell with no target (r12 game 13: Zada, Hedron Grinder beside Mana Geyser and Battle Hymn, nothing to spend the mana on)');
+row('Zada and Battle Hymn', () => {
+  const { log } = turn(['Battle Hymn', 'Zada, Hedron Grinder', 'Hill Giant', 'Mountain x20'], ['Plains x20'], (H, g) => { puts(H, 'me', 'Mountain', 3); H.put('me:Zada, Hedron Grinder').sick = false; H.put('me:Hill Giant').sick = false; H.put('me:Battle Hymn', 'hand'); });
+  check('Battle Hymn kept, nothing to buy', !did(log, /cast Battle Hymn/), log.filter(x => /cast/.test(x)));
+});
+
+console.log('A card one player cast from another player\'s library can be taken (r12 game 129: Dragonlord Silumgar on the Palladium Myr Gonti cast from Jhoira\'s library)');
+row('Dragonlord Silumgar takes a card cast from another library', () => {
+  const H = table(['Dragonlord Silumgar', 'Swamp x20'], ['Palladium Myr', 'Mountain x20'], ['Forest x20']); const g = H.G('me');
+  const myr = H.put('op:Palladium Myr'); const real = H.put('op2:Forest', 'library'); myr.stolen = { from: H.G('op2'), card: real, held: false };
+  H.t.active = g; g.phase = 'main1'; H.put('me:Dragonlord Silumgar', 'hand'); H.cast('me:Dragonlord Silumgar'); H.settle();
+  check('the Myr is under me', g.bf.some(o => o.def.name === 'Palladium Myr') && !H.G('op').bf.some(o => o.def.name === 'Palladium Myr'), [H.log(/control|Silumgar|target/i, 6), H.skips()]);
+});
+
+console.log('A goaded creature attacks where nothing blocks it, not into a blocker that kills it for free (r13 game 25: Laboratory Maniac into Sharuum the Hegemon past an open player)');
+row('Goaded Laboratory Maniac', () => {
+  const H = table(['Laboratory Maniac', 'Island x20'], ['Sharuum the Hegemon', 'Island x20'], ['Island x20']); const g = H.G('me');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+  H.t.active = g; const m = H.put('me:Laboratory Maniac'); m.sick = false; H.put('op:Sharuum the Hegemon').sick = false; H.G('op').you.life = 30;
+  const goader = { name: 'gone' }; m.goad = { by: goader }; g.attackPlan = new Map([[m, { game: goader, life: 40 }]]);
+  g.forceGoaded([m]); const p = g.attackPlan.get(m);
+  check('it attacks the open player', !!p && p.game === H.G('op2'), [p && (p.game.name || p.game)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

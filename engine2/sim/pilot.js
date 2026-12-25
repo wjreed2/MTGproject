@@ -324,6 +324,10 @@ function makePilot(options) {
       // c5c34c (The Twelfth Doctor "whenever you copy a spell"; Lullmage Mentor "whenever a spell or ability you control counters a spell",
       // the cast reader's alias): not set off by a cast
       if (rec.a && rec.a.trigger && rec.a.trigger.rdCopyWatch) continue;
+      // tw r12 game 13 (Zada, Hedron Grinder's "Whenever you cast an instant or sorcery spell that targets only Zada" counted as the
+      // payoff for Mana Geyser and Battle Hymn, cast with nothing to spend their mana on): a trigger on what a spell targets is not
+      // set off by a spell with no target
+      if (/\bspell that targets\b/i.test(String((rec.a && rec.a.text) || '')) && !spellEffects(obj.def).some(e => e && e.target && (e.target.n_targets || /\btarget\b/i.test(String(e.text || ''))))) continue;
       { const rc0 = require('./read/trigger_cast_spell').read(rec, src.def); if (rc0 && rc0.alias) continue; }
       /* t326 (Namor the Sub-Mariner): "noncreature spell with one or more blue mana symbols in its mana cost" is the cast reader's
          pip colour (read/trigger_cast_spell.js adj.pipCol), not a filter word: judged by its spellFits */
@@ -1014,7 +1018,9 @@ function makePilot(options) {
       if (!any) return true; } }
     // (a modal spell every mode of which does nothing now)
     if (e.op === 'modal' && !e.rd?.cost && e.modes && (e.modes.options || []).length && e.modes.options.every(o => deadNow(g, [].concat(o), ctx))) return true;
-    const zero = n => { if (!n || !(n.kind === 'count' || n.kind === 'variable') || (n.of && typeof n.of === 'object' && n.of.text)) return false; let v = null; try { v = F.quantity(g, n, live, 1); } catch (_) { v = null; } return v === 0; };
+    // tw r11 game 3 (Inspiring Call, "Draw a card for each creature you control with a +1/+1 counter on it", cast at an opponent's end
+    // step with none): a count whose words only ask for a counter on each is read (F.quantity counts the counters)
+    const zero = n => { if (!n || !(n.kind === 'count' || n.kind === 'variable') || (n.of && typeof n.of === 'object' && n.of.text && !/^with an? [+\-\w/]+ counters? on (?:it|them)$/i.test(String(n.of.text).trim()))) return false; let v = null; try { v = F.quantity(g, n, live, 1); } catch (_) { v = null; } return v === 0; };
     if (prevDead && e.n && /\bthat (?:creature|permanent|card)'?s?\b|\bthis way\b|\bthe sacrificed\b/i.test(String(e.n.formula || ''))) return true;
     const f = e.target && e.target.object;
     // (house replay 20261232: a probe with words the filter cannot read logged Agadeem's Awakening's "that each have a different mana
@@ -5226,6 +5232,9 @@ function makePilot(options) {
       const mine = g.bf.filter(x => g.isCreature(x) && !x.phasedOut && !g.hasKw(x, 'shroud')).sort((a, b) => threat(g, b) - threat(g, a));
       if (!mine.length) return null;
       for (const o of guards.filter(x => lasting(x.def)).sort((a, b) => a.def.mv - b.def.mv)) {
+        // tw r11 game 3 (Inspiring Call at an opponent's end step, no creature with a +1/+1 counter: no card drawn, and indestructible
+        // until a turn that is ending): a spell every step of which does nothing now
+        if (deadNow(g, spellEffects(o.def), { src: o })) continue;
         const pr = protection(o.def);
         const t = mine.find(x => !pr || pr.mass || !pr.types.length || pr.types.some(ty => ty === 'permanent' || x.def.types.has(ty)));
         if (!t) continue;
@@ -5452,6 +5461,19 @@ function makePilot(options) {
       return all;
     },
     /** Point an attacker at an opponent: finish someone off with the least waste, else pile onto the weakest. */
+    /** tw r13 game 25 (a goaded Laboratory Maniac, 2/2, sent at the player with an untapped Sharuum the Hegemon, 5/5, past one with
+     *  nothing untapped): a creature that must attack someone other than its goader goes where nothing blocks it, else where no
+     *  blocker kills it for free, the lowest life first. */
+    chooseForcedDefender(g, o, cands, dflt) {
+      const T = g.table; if (!T) return dflt;
+      const A = g.chars(o), ap = Math.max(0, g.combatPower(o)), hard = A.keywords.has('deathtouch') || A.keywords.has('indestructible');
+      const rank = p => {
+        const bl = p.game.bf.filter(b => p.game.isCreature(b) && p.game.blockReady(b) && T.canBlock(p.game, b, g, o));
+        if (!bl.length) return 0;
+        return !hard && bl.some(b => Math.max(0, p.game.combatPower(b)) >= A.toughness - (o.damage || 0) && ap < p.game.chars(b).toughness - (b.damage || 0)) ? 2 : 1;
+      };
+      return cands.slice().sort((a, b) => rank(a) - rank(b) || a.life - b.life)[0] || dflt;
+    },
     chooseDefender(g, attacker, dmg) {
       if (g.table && g.attackPlan && g.attackPlan.has(attacker) && !g.attackPlan.get(attacker).dead) return g.attackPlan.get(attacker);
       const alive = g.livingOpps();
