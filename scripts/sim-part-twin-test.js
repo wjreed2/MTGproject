@@ -1361,5 +1361,11 @@ row('Typhoid Rats and Darksteel Colossus', () => {
   check('the Rats stay home', !did(log, /attack with Typhoid Rats/), log.filter(x => /attack|block/.test(x)));
 });
 
+console.log('Under "each opponent who cast a spell this turn can\'t attack with creatures", a worthwhile attack goes before any spell (r14 game 50: Angelic Arbiter, three players locked out of combat for eight turns)');
+row('Angelic Arbiter: attack first', () => {
+  const { log } = turn(['Hill Giant', 'Grizzly Bears', 'Forest x20'], ['Angelic Arbiter', 'Plains x20'], (H, g) => { puts(H, 'me', 'Forest', 3); H.put('me:Hill Giant').sick = false; H.put('me:Grizzly Bears', 'hand'); H.put('op:Angelic Arbiter'); }, ['Plains x20']);
+  check('Hill Giant attacks', did(log, /attack with Hill Giant/), log.filter(x => /cast|attack/.test(x)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

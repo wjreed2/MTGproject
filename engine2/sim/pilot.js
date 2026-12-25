@@ -1129,7 +1129,23 @@ function makePilot(options) {
   const payAnyLife = e => !!(e && e.op === 'lose_life' && e.n && /^any amount of life$/i.test(String(e.n.formula || '')) && (!e.target || e.target.who === 'you'));
   function deadNow(g, list, ctx) { const xs = (list || []).filter(Boolean); let prev = false;
     if (payAnyLife(xs[0]) && deadStep(g, xs[0], ctx, false)) return true; for (const e of xs) { prev = deadStep(g, e, ctx, prev); if (!prev) return false; } return xs.length > 0; }
+  // tw r14 game 50 (Angelic Arbiter: three players cast a spell in their first main phase each turn, then could attack with nothing,
+  // for eight turns): "each opponent who cast a spell this turn can't attack with creatures": on our own turn, before combat and
+  // before any spell, an attack worth making (3 or more power the attack choice would send) waits for no spell
+  function attackLockHold(g) {
+    const T = g.table; if (!T || T.active !== g || g.phase !== 'main1' || g.castsThisTurn() > 0) return false;
+    if (g._atkLockHold && g._atkLockHold.key === g.turnKey) return g._atkLockHold.hold;
+    let hold = false;
+    if ((T.locked(g, 'no_attack_cast') || []).some(x => x.s !== g)) {
+      const ap = g.attackPlan, wp = g.walkerPlan; let list = [];
+      try { list = expertAttack(g); } finally { g.attackPlan = ap; g.walkerPlan = wp; }
+      hold = list.reduce((n, a) => n + Math.max(0, g.combatPower(a)), 0) >= 3;
+    }
+    g._atkLockHold = { key: g.turnKey, hold };
+    return hold;
+  }
   function priority(g, obj) {
+    if (!obj.def.isLand && attackLockHold(g)) return -1;
     if (comboPlan(g)) {
       const st = comboState(g);
       // Hold it until the pieces are in the graveyard — unless it is itself how they get there (a loot trigger: Thranduil's
