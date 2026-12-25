@@ -703,5 +703,13 @@ row('Momentous Fall + Perplexing Chimera', () => {
   check('no gap', !H.skips().some(s => /Momentous Fall/.test(s)), H.skips());
 });
 
+console.log('A free cast of a graveyard counterspell needs an opponent\'s spell to counter (a22 game 57: Gale, Waterdeep Prodigy cast Mana Leak at its own spell)');
+row('Gale, Waterdeep Prodigy + Mana Leak', () => {
+  const H = table(['Gale, Waterdeep Prodigy', 'Divination', 'Mana Leak', 'Island x20']); const g = H.G('me');
+  puts(H, 'me', 'Island', 4); H.put('me:Gale, Waterdeep Prodigy'); H.put('me:Mana Leak', 'graveyard'); H.put('me:Divination', 'hand');
+  H.t.active = g; g.phase = 'main1'; H.cast('me:Divination'); H.settle();
+  check('Mana Leak stays in the graveyard, Divination resolves', !H.log(/cast Mana Leak/, 5).length && H.z('me', 'graveyard').includes('Mana Leak') && H.z('me', 'graveyard').includes('Divination'), [H.z('me', 'graveyard'), H.log(/./, 8)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

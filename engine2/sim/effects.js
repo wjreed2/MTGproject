@@ -21794,7 +21794,8 @@ function castNow(g, e, ctx, rd, ff) {
     const pick = chosen(g, e, ctx, () => {
       const c = cands();
       if (g.pilot.chooseAnyTarget && g.table) return g.pilot.chooseCards(g, c, 1, 'stack', `${ctx.src ? ctx.src.def.name + ': c' : 'C'}hoose target card to cast`).slice(0, 1);
-      return c.filter(o => g.pilot.priority(g, o) > 0).sort((a, b) => b.def.mv - a.def.mv).slice(0, 1).concat(c).slice(0, 1);
+      { const ok = c.filter(o => !g.pilot.madnessOk || g.pilot.madnessOk(g, o));   // tw a22 (Gale, Waterdeep Prodigy cast Mana Leak at its own Curse of the Swine): a counterspell with no opponent's spell to counter is no pick ("up to one")
+      return ok.filter(o => g.pilot.priority(g, o) > 0).sort((a, b) => b.def.mv - a.def.mv).slice(0, 1).concat(ok).slice(0, 1); }
     });
     if (ctx.announcing) return false;
     const o = (pick || []).find(x => x && x.zone === 'graveyard');
