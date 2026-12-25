@@ -2789,7 +2789,9 @@ function makePilot(options) {
     willDie(g, obj) { return !!comboPlan(g) && comboWanted(g, obj.def); },
     // `opts.hand`: "each player may discard their hand and draw seven cards" (Ruin Grinder): a short hand, or one that is mostly
     // cards it would not miss
-    wantsDiscard(g, n, opts) { const low = g.you.hand.filter(o => keepValue(g, o) <= 3).length; return opts && opts.hand ? n <= 3 || low * 2 >= n : low >= n; },
+    // (mix30 Abandon Attachments, "You may discard a card. If you do, draw two cards.", cast and then declined with a full hand: the
+    // discard a spell of ours offers as the price of what follows is paid, the worst card going)
+    wantsDiscard(g, n, opts) { if (opts && opts.ifDo && g.you.hand.length >= n) return true; const low = g.you.hand.filter(o => keepValue(g, o) <= 3).length; return opts && opts.hand ? n <= 3 || low * 2 >= n : low >= n; },
     /**
      * "Exile X cards from your graveyard: target creature gets -X/-X": X is the toughness left on the opposing creature
      * worth killing most (the one chooseEnemyTargets would aim at), if that many spare graveyard cards can pay it; else 0 (the

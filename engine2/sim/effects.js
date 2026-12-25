@@ -3118,7 +3118,7 @@ function discardNow(g, e, ctx, rd) {
     // A53 (Thrilling Discovery: "you may discard two cards. If you do, draw three cards"): with fewer cards than that in hand the
     // discard cannot be done in full, so "if you do" would not hold (608.2c): it is not done
     if (rd.may && rd.form === 'n' && !(rd.upTo || rd.any) && k > 0 && hand.length < k) { by.set(h, []); continue; }
-    if (rd.may && !mayAsked && !rd.caster && !rd.mayCaster && !(rd.upTo || rd.any) && !(rd.who === 'about' && !h.isHuman && g.table ? (() => { const it = g.table.stack.find(x => x && x.obj === ctx.src) || (ctx.src ? { kind: 'spell', g, obj: ctx.src, ctx, self: true } : null); return !!(it && thatCopyWorth(h, it)); })() : h.pilot.wantsDiscard(h, Math.min(k, hand.length), rd.form === 'hand' ? { hand: true } : undefined))) { by.set(h, []); continue; }   /* c5c34c (Chain of Plasma, who 'about'): an AI discards only to buy a copy worth having, as Chain Lightning's payment */
+    if (rd.may && !mayAsked && !rd.caster && !rd.mayCaster && !(rd.upTo || rd.any) && !(rd.who === 'about' && !h.isHuman && g.table ? (() => { const it = g.table.stack.find(x => x && x.obj === ctx.src) || (ctx.src ? { kind: 'spell', g, obj: ctx.src, ctx, self: true } : null); return !!(it && thatCopyWorth(h, it)); })() : h.pilot.wantsDiscard(h, Math.min(k, hand.length), rd.form === 'hand' ? { hand: true } : (h === g && ctx.spell && rd.may.ifDo) ? { ifDo: true } : undefined))) { by.set(h, []); continue; }   /* c5c34c (Chain of Plasma, who 'about'): an AI discards only to buy a copy worth having, as Chain Lightning's payment */
     if (rd.mayCaster && !(g.pilot.chooseMay ? g.pilot.chooseMay(g, ctx, 'you may have ' + h.name + ' discard') : true)) { by.set(h, []); continue; }
     // e3e415 (Tainted Specter): "unless they put a card from their hand on top of their library": the discarding player's choice (a
     // person is asked; the AI keeps the card on top, its least valued one, rather than lose it), nothing discarded then
@@ -26440,6 +26440,15 @@ function estimate(g, list, ctx) {
         // twin a3 (Shamanic Revelation's "draw a card for each creature you control" with no creature): a counted draw that counts
         // nothing now draws nothing
         if (n === 0 && e.n && e.n.kind === 'count') break;
+        // (mix31 Dream Salvage, "draw cards equal to the number of cards target opponent discarded this turn", cast on turn one: the
+        // amount is unknown until the opponent is chosen) the most any living opponent would give it; none: it draws nothing
+        if (n == null && e.n && e.n.kind === 'variable' && g.table && g.opps) {
+          let r = null; try { r = require('./read/amount').read(e.n); } catch (_) { r = null; }
+          if (r && r.what === 'count' && r.count === 'turn' && r.whose === 'player' && r.tally) {
+            let most = null; for (const q of g.opps) if (!q.dead) { let k = null; try { k = F.quantity(g, e.n, Object.assign(Object.create(ctx || {}), { announcing: true, tpNow: { opp: q } }), 1); } catch (_) { k = null; } if (typeof k === 'number') most = Math.max(most || 0, k); }
+            if (most === 0) break;
+          }
+        }
         const k = typeof n === 'number' && Number.isFinite(n) ? n : 1, loss = drawPunish(g, k), life = g.you && g.you.life;
         v += !loss || typeof life !== 'number' ? 2 : loss >= life ? -100 : 2 - loss * (life - loss <= 5 ? 3 : 0.25);
         // online decks 24 Dec (Faerie Mastermind's "{3}{U}: Each player draws a card"): each opponent's card weighs against ours,
@@ -26508,6 +26517,12 @@ function estimate(g, list, ctx) {
       case 'lose_life': case 'drain': if (s !== 'you') v += 1.5; break;
       case 'grant_keyword': if (/^(haste|double strike|infect)$/i.test(e.keyword || '')) v += 1; break;
       case 'pump': case 'put_counter': case 'extra_combat': {
+        // mix29 (Defile, "Target creature gets -1/-1 for each Swamp you control", cast with each opponent left holding no creature): an
+        // aimed shrink (its own target, or the one its repeat holds) with no creature of a living opponent it could aim at is worth nothing
+        if (e.op === 'pump' && e.pump && g.table && g.opps && /^-/.test(String(e.pump.t != null ? e.pump.t : e.pump.p)) && !/^\+|^[1-9]/.test(String(e.pump.p)) && !(e.target && e.target.object && e.target.object.all) && !(e.rd && (e.rd.eachAll || e.rd.onePlayer))) {
+          const f = e.target && e.target.object;
+          if ((!f || !(f.controller === 'you')) && !g.opps.some(q => !q.dead && !q.game.shielded && q.game.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && q.game.isCreature(o) && !hexBars(g, o) && !q.game.hasKw(o, 'shroud')))) break;
+        }
         // (mix26 Contractual Safeguard's addendum, "a creature you control" with no target: the same)
         // twin a6 (Protection Magic, turn 2: "Put a shield counter on each of up to three target creatures" with no creature anywhere of
         // ours): an aimed counter or pump for our own creatures with none of ours is worth nothing

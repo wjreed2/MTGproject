@@ -2120,5 +2120,23 @@ row("Landslide: not cast to throw nine Mountains at a player on 37; cast for exa
   const b = run(5);
   check('5 life: cast, five Mountains given up, the opponent dies', did(b.log, /cast Landslide/) && b.log.filter(l => /sacrifice Mountain/.test(l)).length === 5 && b.H.G('op').you.life <= 0, [b.log.filter(l => /Landslide|sacrifice|damage/.test(l)).slice(0, 8), b.H.G('op').you.life]);
 });
+console.log('An aimed shrink with no creature of a living opponent is not cast (mix29)');
+row('Defile', () => {
+  const { log } = turn(['Defile', 'Serra Angel', 'Swamp x10'], ['Hill Giant', 'Plains x8'], (H, g) => { lands(H, 6, 'Swamp'); H.put('me:Serra Angel'); H.put('op:Hill Giant'); H.G('op').you.life = 0; H.settle(); H.put('me:Defile', 'hand'); });
+  check('Defile kept: the only enemy creature belongs to a player who is out', !did(log, /cast Defile/), log.filter(s => /Defile/.test(s)));
+});
+
+console.log('A spell of ours that offers a discard as the price of a draw is paid (mix30)');
+row('Abandon Attachments', () => {
+  const { log } = turn(['Abandon Attachments', 'Hill Giant', 'Serra Angel', 'Mountain x10'], ['Plains x8'], (H, g) => { lands(H, 2, 'Mountain'); for (const n of ['Abandon Attachments', 'Hill Giant', 'Serra Angel']) H.put('me:' + n, 'hand'); });
+  check('cast, a card discarded and two drawn', did(log, /cast Abandon Attachments/) && did(log, /discards/) && did(log, /draws 2/), log);
+});
+
+console.log('A draw counted off what no opponent did this turn is not cast (mix31)');
+row('Dream Salvage', () => {
+  const { log } = turn(['Dream Salvage', 'Swamp x10'], ['Plains x8'], (H, g) => { lands(H, 2, 'Swamp'); H.put('me:Dream Salvage', 'hand'); });
+  check('Dream Salvage with no card discarded this turn', !did(log, /cast Dream Salvage/), log);
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
