@@ -1168,5 +1168,15 @@ row('Dermoplasm', () => {
   check('no gap', !H.skips().length, H.skips());
 });
 
+console.log('A player who leaves the game takes their permanents with them (800.4a) (r3 game 108: the Stasis of a player who was out kept every untap step skipped to round 25)');
+row('Stasis of a player who left', () => {
+  const H = table(['Grizzly Bears', 'Forest x20'], ['Stasis', 'Island x8']); const g = H.G('me'), op = H.G('op');
+  const b = H.put('me:Grizzly Bears'); b.tapped = true; H.put('op:Stasis');
+  H.t.eliminate(op, 'test'); H.settle();
+  check('Stasis has left with its owner', !op.bf.some(o => o.def.name === 'Stasis'), op.bf.map(o => o.def.name));
+  H.turn('me', {}, {});
+  check('our untap step happens: Grizzly Bears untapped', !b.tapped && !H.log(/^\[1\] untap step skipped/, 99).length, [b.tapped, H.log(/untap/, 3)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
