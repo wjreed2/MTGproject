@@ -1511,5 +1511,25 @@ row("Sin token and the legend rule", () => {
   check('no loop: one Sin left, nothing copied', !err && g.bf.filter(o => /Sin/.test(o.def.name)).length === 1, [err]);
 });
 
+console.log('A token\'s "Whenever this token blocks, it gets +2/+2 until end of turn." (a53 game 29: Greensleeves, Maro-Sorcerer\'s Giant Badger, gap "token ability")');
+row('Giant Badger token', () => {
+  const H = table(['Hill Giant', 'Mountain x20']);
+  H.put('me:Hill Giant').sick = false;
+  const C = require('../engine2/sim/cards');
+  H.G('op').createToken(C.tokenDef({ name: 'Giant Badger', types: 'Creature — Badger', pt: '2/2', colors: ['G'], abilities_text: 'Whenever this token blocks, it gets +2/+2 until end of turn.' }));
+  H.turn('me', { attack: [['me:Hill Giant', 'op']] }, { op: { blocks: { 'op:Giant Badger': 'me:Hill Giant' } } });
+  check('the 4/4 Badger kills the Hill Giant and lives', !H.bf('me').includes('Hill Giant') && H.bf('op').includes('Giant Badger'), [H.bf('me'), H.bf('op')]);
+});
+
+console.log('"Whenever one or more creature cards are put into your graveyard from anywhere, put that many +1/+1 counters on this creature." (r20: Voracious Brood, gap "counter amount: that many")');
+row('Voracious Brood', () => {
+  const H = table(['Voracious Brood', 'Hill Giant x3', 'Forest x20']);
+  const g = H.G('me'); const b = H.put('me:Voracious Brood');
+  const top = g.you.library.filter(o => o.def.name === 'Hill Giant').slice(0, 2).concat(g.you.library.find(o => o.def.name === 'Forest'));
+  for (const c of top.reverse()) { g.you.library.splice(g.you.library.indexOf(c), 1); g.you.library.unshift(c); }
+  g.mill(3); H.put('me:Forest');
+  check('two Hill Giants and a Forest milled: two counters', ((b.counters || {})['+1/+1'] || 0) === 2, [b.counters, g.you.graveyard.map(o => o.def.name)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

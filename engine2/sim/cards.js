@@ -3488,6 +3488,13 @@ function tokenAbilities(text, name) {
   take(/whenever this (?:token|creature) blocks a creature, that creature doesn'?t untap during its controller'?s next untap step\.?/i, () => ({ kind: 'triggered',
     trigger: { event: 'block', subject: { or_self: true }, controller_scope: 'you' },
     effects: [{ op: 'restriction', restriction_kind: 'cant_untap', target: { who: 'any', object: { types: ['creature'], text: 'that creature (the creature blocked)' } }, duration: 'while_condition', text: "doesn't untap during its controller's next untap step" }] }));
+  // tw a53 (Greensleeves, Maro-Sorcerer's Giant Badger): "Whenever this token blocks, it gets +2/+2 until end of turn." (and attacks / attacks
+  // or blocks / becomes blocked): a pump of itself on that event
+  take(/whenever this (?:token|creature) (attacks or blocks|attacks|blocks|becomes blocked), it gets \+(\d+)\/\+(\d+) until end of turn\.?/i, m => {
+    const w = m[1].toLowerCase(), eff = () => [{ op: 'pump', pump: { p: +m[2], t: +m[3] }, target: { who: 'you', object: { or_self: true } }, duration: 'eot', text: 'it gets +' + m[2] + '/+' + m[3] + ' until end of turn' }];
+    const trig = ev => ({ kind: 'triggered', trigger: { event: ev, subject: { or_self: true }, controller_scope: 'you' }, effects: eff(), text: m[0].trim() });
+    if (w === 'attacks or blocks') { out.push(trig('block')); return trig('attack'); }
+    return trig(w === 'attacks' ? 'attack' : w === 'blocks' ? 'block' : 'becomes_blocked'); });
   // T326: "When this token becomes the target of a spell, sacrifice it." (Jace, Cunning Castaway's Illusion): the trigger the card
   // data files for Labyrinth Guardian's same words
   // e2 (Vrondiss, Rage of Ancients' Dragon Spirit): "When this token deals damage, sacrifice it."
