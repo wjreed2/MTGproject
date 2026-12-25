@@ -823,5 +823,11 @@ row('Chaos Warp: only Emrakul', () => {
   check('kept', !did(log, /cast Chaos Warp/), log.filter(l => /cast|tuck|target/.test(l)));
 });
 
+console.log('"Take an extra turn after this one if an opponent cast a blue spell this turn" is not cast when no opponent did (a26 game 67: Seedtime)');
+for (const [label, blue, want] of [['no blue spell', false, false], ['an opponent cast a blue spell', true, true]]) row('Seedtime: ' + label, () => {
+  const { log } = turn(['Seedtime', 'Forest x20'], null, (H) => { puts(H, 'me', 'Forest', 2); H.put('me:Seedtime', 'hand'); if (blue) H.G('op').castKinds = new Proxy({}, { get: (t, k) => (/^colour:U:/.test(String(k)) ? 1 : undefined) }); });   // (a blue spell this turn, whatever the turn's id)
+  check(`${label}: ${want ? 'cast' : 'kept'}`, did(log, /cast Seedtime/) === want, log.filter(l => /cast|extra/.test(l)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

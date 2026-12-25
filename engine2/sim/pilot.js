@@ -1032,6 +1032,9 @@ function makePilot(options) {
       // b29 (Gift of Estates, "If an opponent controls more lands than you, search …" with no opponent ahead): a branch on the board as
       // it stands that does not hold now, and nothing after it (not one on how the spell is cast or paid, or on what it does first)
       const ct = String((e.condition && e.condition.text) || '').toLowerCase();
+      // tw a26 (Seedtime, "Take an extra turn after this one if an opponent cast a blue spell this turn", cast in its own turn with no
+      // such spell): what the opponents cast this turn is past, ours to read and not to change: false now, nothing happens
+      if (/^if an opponent (?:has )?cast [^,]* this turn$/.test(ct)) { let cv = null; try { cv = F.condition(g, e.condition, live); } catch (_) { cv = null; } if (cv === false) return true; }
       if (/^if (?:an opponent|you|each opponent|no opponent) (?:controls?|control) /.test(ct) && !/\b(?:this spell|this way|cast|kicked|paid|spent|x\b|gift|bargain|it|that|those|they)\b/.test(ct.replace(/^if [a-z ]+? controls? /, ''))) { let c = null; try { c = F.condition(g, e.condition, live); } catch (_) { c = null; } return c === false; }
       return false; }
     return false;
