@@ -14646,7 +14646,7 @@ const K2_WRONG = {
   'Rubble Rouser': '"{T}, Exile a card from your graveyard: Add {R}. When you do, this creature deals 1 damage to each opponent": a mana ability with a reflexive trigger is not modelled (here it uses the stack and cannot pay a cost as it is paid)',
   'Blinding Beam': 'mode 2: "creatures don\'t untap during target player\'s next untap step" freezes that player\'s non-creature permanents too',
   'Twisted Reflection': 'mode 2: switching a creature\'s power and toughness is not modelled',
-  'Give // Take': 'Take: "remove all +1/+1 counters from target creature you control. Draw that many cards" removes one and draws none',
+  // ('Give // Take': its Take is played by scripts/sim-part-t326-test.js and sim-part-twin-test.js: tw a25)
   'Catch // Release': 'Release: each player sacrifices only one permanent, not one of each type',
   // K3 (splice, cipher, casualty cards): sentences other than the keyword that play wrong, found in kernel scenarios
 };

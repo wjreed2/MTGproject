@@ -772,5 +772,16 @@ row('Rupture: the AI with no creature', () => {
   check('kept', !did(log, /cast Rupture/), log.filter(l => /cast|play/.test(l)));
 });
 
+console.log('Give // Take is no longer flagged: Take removes every +1/+1 counter and draws that many (a25: "removes one and draws none", a stale entry)');
+row('Give // Take', () => {
+  const H = table(['Give // Take', 'Hill Giant', 'Island x20']); const g = H.G('me');
+  puts(H, 'me', 'Island', 3); H.put('me:Give // Take', 'hand'); H.put('me:Hill Giant');
+  const hg = g.bf.find(o => o.def.name === 'Hill Giant'); hg.counters = { '+1/+1': 4 }; const lib0 = g.you.library.length;
+  H.t.active = g; g.phase = 'main1'; H.aim(g, hg); H.cast('me:Give // Take', { mode: 'back' }); H.settle();
+  check('four counters off, four cards drawn', !((hg.counters || {})['+1/+1'] > 0) && lib0 - g.you.library.length === 4, [hg.counters, lib0 - g.you.library.length]);
+  const card = g.you.graveyard.find(o => o.def.name === 'Give // Take'); g.audited.delete('Give // Take'); if (card) g.audit(card);   // (the card's audit, as a game's draw runs it)
+  check('no gap', !!card && !H.skips().some(s => /Give \/\/ Take|Take/.test(s)), [!!card, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
