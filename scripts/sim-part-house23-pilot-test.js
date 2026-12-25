@@ -2591,5 +2591,29 @@ row('Cast tolls: "their first noncreature spell each turn" (Shadow in the Warp) 
     check(`${spell} at ${life} life against ${opc}: ${cast ? 'cast' : 'held'}, alive`, did(L, new RegExp('cast ' + spell)) === cast && g.you.life > 0, [L.filter(x => /cast|out/.test(x)), g.you.life]);
   }
 });
+row('Cast toll: Kambal, Consul of Allocation\'s drain on a noncreature spell, doubled beside Vito, Thorn of the Dusk Rose (house40, Chaos Warp at 2, Entish Restoration at 9)', () => {
+  for (const [life, vito, spell, cast] of [[2, false, 'Divination', false], [3, false, 'Divination', true], [4, true, 'Divination', false], [7, true, 'Divination', true], [2, true, 'Grizzly Bears', true]]) {
+    const H = mk({ me: ['Sol Ring', spell, 'Forest x10', 'Island x20'], op: ['Kambal, Consul of Allocation', 'Vito, Thorn of the Dusk Rose', 'Hill Giant', 'Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    for (const n of ['Forest', 'Island', 'Island']) H.put('me:' + n); H.put('me:' + spell, 'hand'); H.put('op:Kambal, Consul of Allocation'); if (vito) H.put('op:Vito, Thorn of the Dusk Rose'); g.you.life = life;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length; H.turn('me', { main1: () => real.mainPhase(g) });
+    const L = H.log(/./, 99999).slice(n0);
+    check(`${spell} at ${life} life against Kambal${vito ? ' and Vito' : ''}: ${cast ? 'cast' : 'held'}, alive`, did(L, new RegExp('cast ' + spell)) === cast && g.you.life > 0, [L.filter(x => /cast|out/.test(x)), g.you.life]);
+  }
+});
+row('Mister Negative ("you may exchange life totals with target opponent"): declined with the most life, else with the opponent who has the most (mix55: 46 swapped for 7, 39 drawn, decked)', () => {
+  for (const [me, a, b, after] of [[30, 7, 12, 30], [10, 7, 25, 25], [10, 25, 7, 25]]) {
+    const H = mk({ me: ['Sol Ring', 'Mister Negative', 'Swamp x20', 'Plains x20'], op: ['Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    for (const n of ['Swamp', 'Swamp', 'Swamp', 'Plains', 'Plains', 'Plains', 'Plains']) H.put('me:' + n); H.put('me:Mister Negative', 'hand');
+    g.you.life = me; H.G('op').you.life = a; H.G('op2').you.life = b;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    delete g.pilot.chooseTargetPlayer; delete g.pilot.chooseAnyTarget;
+    const n0 = H.log(/./, 99999).length; H.turn('me', { main1: () => real.mainPhase(g) });
+    const L = H.log(/./, 99999).slice(n0);
+    check(`Mister Negative at ${me} against ${a} and ${b}: life ${after}`, did(L, /cast Mister Negative/) && g.you.life === after, [L.filter(x => /exchange|declines/.test(x)), g.you.life]);
+  }
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

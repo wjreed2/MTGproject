@@ -23068,9 +23068,14 @@ function lifeOp(g, e, ctx) {
         g.note(`    exchange life totals: ${nm(x)} ${a} → ${lifeOf(g, x)}, ${nm(y)} ${b} → ${lifeOf(g, y)}`);
         return true;
       }
-      const o = oppsFor(g, 'opp1')[0];
+      // mix55 (Mister Negative at 46 life: "you may exchange life totals with target opponent", taken with the opponent at 7, then 39
+      // cards drawn and the library emptied): the AI's target opponent is the one with the most life, and its "may" is the pilot's
+      // (chooseOptional, when it has no chooseMay)
+      const aiAim = !g.isHuman && !g.turnCtl && rd.with === 'aim' && !g.pilot.chooseTargetPlayer && !(g.thatOpp && !g.thatOpp.dead);
+      const o = aiAim ? (g.livingOpps().filter(q => q.game && !q.game.playerHexproof(g) && playerLegal(g, { opp: q }, ctx && ctx.src)).sort((x, y) => y.game.you.life - x.game.you.life)[0] || oppsFor(g, 'opp1')[0]) : oppsFor(g, 'opp1')[0];
       if (!o) return false;
       if (!may('you may exchange life totals')) return false;
+      if (aiAim && rd.may && !g.pilot.chooseMay && g.pilot.chooseOptional && ctx.mayAsked !== e && !g.pilot.chooseOptional(g, ctx, { who: 'you', words: 'you may exchange life totals' }, e)) { g.note(`    ${g.name} declines: you may exchange life totals`); return false; }
       const a = g.you.life, b = lifeOf(g, o);
       if (a === b) return false;
       if (!lifeCan(g, g, b > a) || !lifeCan(g, o, a > b)) { g.note('    the life totals can\'t be exchanged'); return false; }
