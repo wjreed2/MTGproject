@@ -1087,6 +1087,15 @@ function walkAbility(a, def) {
     const own = lc(e.text).replace(/\.$/, '').trim(), xs = lc(x.text).replace(/\.$/, '').trim();
     if (/to the battlefield$/.test(own) && xs === 'attached to that creature' && lc(a.text).includes(own + ' ' + xs)) { e.rd.attached = true; e.rd.attachedTo = 'that creature'; }
   }
+  // twin (Harvest Hand): "return it to the battlefield transformed under your control" with the data's split: the return's words
+  // stop at "to the battlefield" and the next effect is a transform_flip whose words are only "transformed [under your control]":
+  // that rider is the return's (rd.transformed, 712.14a; effects.js reanimate skips the transform_flip after it)
+  for (let i = 0; i + 1 < list.length; i++) {
+    const e = list[i], x = list[i + 1];
+    if (!OPS.has(e.op) || !e.rd || e.rd.to !== 'battlefield' || e.rd.transformed || !x || x.op !== 'transform_flip') continue;
+    const own = lc(e.text).replace(/\.$/, '').trim(), xs = lc(x.text).replace(/\.$/, '').trim();
+    if (/to the battlefield$/.test(own) && /^transformed(?: under your control)?$/.test(xs) && lc(a && a.text).includes(own + ' ' + xs)) { e.rd.transformed = true; if (/under your control/.test(xs)) e.rd.control = 'you'; }
+  }
   // T326 (Vengeful Strangler): "When this creature dies, return it to the battlefield transformed under your control attached to
   // target creature or planeswalker an opponent controls.": the dead card's Aura face, on a target chosen as the trigger goes on
   // the stack (rd.attachedTo 'target', rd.attachTgt; effects.js gyReturn 'evt', putBack0; Game#targetsAvailable)

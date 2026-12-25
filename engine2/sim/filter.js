@@ -285,6 +285,9 @@ function interpretText(text) {
     eat(/^non-wall creatures that player controls that didn'?t attack this turn; ignore creatures not controlled continuously since the beginning of the turn$/g, (g, o) => { const act = g.table ? g.table.active : g, h = o.home || g; return h === act && !hasSub(h, o, 'wall') && !(o.attackedKey != null && o.attackedKey === h.turnKey) && !o.sick; });
     // e2 (Wall of Nets): "all creatures blocked by this creature" (at end of combat): the attackers it blocked this combat
     eat(/\b(?:that (?:are|were) )?blocked by (?:this creature|~)$/g, (g, o, src) => !!src && paired(g, o).includes(src) && !!o.attacking);
+    // tw a33 (Cathedral Membrane: "When this creature dies during combat, it deals 6 damage to each creature it blocked this combat"): the
+    // attackers the source fought as a blocker this combat, the source gone or not (o.blkWith)
+    eat(/\b(?:that )?it blocked this combat$/g, (g, o, src) => !!src && paired(g, o).includes(src));
     // T326 (Archangel of Strife): "controlled by players who chose war": its controller's word as the source entered (Game#_entered
     // obj.chosenEach, read/choose.js 'each_word')
     { const cw = /\bcontrolled by players who chose ([a-z]+)\b/.exec(rest);
@@ -938,6 +941,9 @@ function interpretText(text) {
     if (wn != null) eat(/\bwith \w+ or more words in (?:its|their) names?\b/g, (g, o) => String((o.def && o.def.name) || '').split(' // ')[0].trim().split(/\s+/).filter(Boolean).length >= wn); }
   // b53 (Storm, Windrider: "Whenever you cast a spell that targets one or more creatures, those creatures gain flying"): the cast
   // spell's targets, as announced (evt.targets)
+  // tw a33 (Tamiyo, Upriser Crowned: "… deal combat damage to you …, tap those creatures and put a stun counter on each of them"): the
+  // creatures the trigger's damage records name as sources, else what the step before acted on (the running ctx's last)
+  eat(/^each of them$/g, (g, o) => { const T = g.table || g, rc = T.runCtx, ev = rc && rc.evt; if (ev && Array.isArray(ev.records) && ev.records.length) return ev.records.some(r => r.src === o); return !!(rc && rc.last && rc.last.includes(o)); });
   eat(/^those creatures targeted by the spell$/g, (g, o) => { const T = g.table || g, rc = T.runCtx, ev = rc && rc.evt; return !!(ev && ev.obj && (ev.targets || []).includes(o)); });
   eat(/\bwith equal or lesser toughness\b/g, (g, o) => { const T = g.table || g, rc = T.runCtx, d = rc && rc.evt && rc.evt.obj; const t = d && (d.lastToughness != null ? d.lastToughness : d.def && d.def.baseToughness); return t != null && o.def.baseToughness != null && o.def.baseToughness <= t; });
   eat(/\bwith mana value equal to the damage dealt\b/g, (g, o, src) => { const T = g.table || g, rc = T.runCtx; const n = rc && rc.evt && rc.evt.amount; return n != null && (o.def.mv || 0) === n; });
@@ -2408,6 +2414,7 @@ function quantity0(g, n, ctx, dflt) {
     if (cm && (n.formula || /\bwhere x is the number of colou?rs of mana spent to cast this spell\b/i.test(t))) {
       const o = cm[1].toLowerCase() !== 'this spell' && ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj.spentAs ? ctx.evt.obj : ctx && ctx.src;
       if (o && Array.isArray(o.spentAs)) return new Set(o.spentAs.filter(c => 'WUBRG'.includes(c))).size;
+      if (o && o.def && o.zone !== 'stack' && !o.wasCast) return 0;   // (tw a24: a token copy of Crystalline Crawler entered: no mana was spent to cast it)
     } }
   // Join forces: "starting with you, each player may pay any amount of mana … X is the total amount of mana paid this way"
   // (Minds Aglow): the payments are made once, as it resolves (Game#joinForces), before anything uses X.

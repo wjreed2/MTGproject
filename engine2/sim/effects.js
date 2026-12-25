@@ -7757,6 +7757,7 @@ const OPS = {
     const rd = PUMP.of(e, ctx.abilityText);
     if (rd.unread) return ctx.announcing ? false : skip(g, ctx, 'pump not read: ' + String(rd.unread).slice(0, 120));
     if (rd.covered) return false;
+    if (rd.animate) return OPS.change_type(g, Object.assign({ op: 'change_type', duration: e.duration, text: rd.animate }, /^they\b/i.test(rd.animate) ? {} : { target: e.target }), ctx);
     if (rd.stickerNone) return false;   // e3e415 (Wolf in _____ Clothing, read/pump.js): no sticker is put, so no "when you do"
     if (rd.double) return doublePT(g, e, ctx, rd);
     if (rd.pickDistinct) {   // T326 (Sigardian Zealot, read/pump.js): any number of creatures, no two with the same power; the AI its own, attackers first then the strongest of each power
@@ -8634,6 +8635,9 @@ const OPS = {
         if (pk.length) { g.revealed && g.revealed(pk, 'hand'); g.note(`    reveals ${pk.map(o => o.def.name).join(', ')}`); }
         ctx.revealedWay = pk; rvN = pk.length; }
       const n = rvN != null ? rvN : F.quantity(g, e.n, ctx, 1);
+      // tw a29 (Chorus of the Conclave entering itself): "that many additional" is the mana paid as another creature spell's additional cost
+      // (Game#_entered, obj.chorusPaid), never this permanent's own entry: none
+      if (n == null && e.n && /^that many additional$/i.test(String(e.n.formula || '').trim()) && ctx.src && require('./read/replacement').chorusOf(ctx.src.def)) return false;
       const nn = n == null && e.n && e.n.kind === 'x' && !e.n.formula ? 0 : n;      // X when it was not cast: 0 (107.3m)
       if (nn == null || !Number.isFinite(nn)) return skip(g, ctx, 'counter amount: ' + ((e.n && e.n.formula) || e.text || ''));
       const k = rd.choiceKinds && rd.choiceKinds.length ? (g.pilot.chooseCounterKind ? g.pilot.chooseCounterKind(g, ctx.src, rd.choiceKinds) : rd.choiceKinds[0]) : kind;
@@ -11677,7 +11681,7 @@ const OPS = {
       // is an Aura with enchant creature from now on (its own words; 303.4, 704.5m: off to the graveyard once its host has gone)
       const becomes = rd.asAura && w === ctx.src && !w.def.isAura && /\bit becomes an aura with "?enchant creature\b/i.test(String(ctx.abilityText || (ctx.rec && ctx.rec.a && ctx.rec.a.text) || ''));
       if (becomes && host && host.zone === 'battlefield' && (host.home || g).isCreature(host)) { const d = w.def;
-        w.def = d._asAura || (d._asAura = Object.assign(Object.create(d), { isAura: true, auraNeedsHost: true, subtypes: (d.subtypes || []).concat(['Aura']), subLc: (d.subLc || []).concat(['aura']), keywords: new Map([...d.keywords, ['enchant', 'creature']]), formBase: d.formBase || d, _asAura: null }));
+        w.def = d._asAura || (d._asAura = Object.assign(Object.create(d), { isAura: true, auraNeedsHost: true, subtypes: (d.subtypes || []).concat(['Aura']), subLc: (d.subLc || []).concat(['aura']), keywords: new Map([...d.keywords, ['enchant', 'creature']]), formBase: d.formBase || d, becameAura: true, _asAura: null }));
         g.dirty(); }
       // T326 (Last Voyage of the _____): it became an Aura with enchant creature, but no creature came back to attach it to: an Aura
       // attached to nothing goes to its owner's graveyard (704.5m; its leaves trigger sacrifices no enchanted creature)
@@ -17178,8 +17182,8 @@ function shapeOp(g, e, ctx, rdOver) {
       const cands = [].concat(ctx.blinked || [], ctx.last || [], ctx.aimed ? [].concat(ctx.aimed) : [], ctx.evt && ctx.evt.obj && !aimedStep ? [ctx.evt.obj] : []);
       if (!cands.length && ctx.picked) for (const xs of ctx.picked.values()) for (const x of xs || []) if (x && x.zone === 'battlefield') cands.push(x);
       const live = [...new Set(cands)].filter(o => o && o.zone === 'battlefield');
-      objs = ctx.last && ctx.last.length ? live.filter(o => ctx.last.includes(o) || (ctx.blinked || []).includes(o)) : live.slice(0, 1);
-      if (!objs.length) objs = live.slice(0, 1);
+      objs = ctx.last && ctx.last.length ? live.filter(o => ctx.last.includes(o) || (ctx.blinked || []).includes(o)) : sc.plural ? live : live.slice(0, 1);
+      if (!objs.length) objs = sc.plural ? live : live.slice(0, 1);
     } else if (sc.k === 'each') {
       let whose = sc.whose, games = null;
       if (whose === 'target_player') { const tp = ctx.tpNow || (ctx.tpPick && [...ctx.tpPick.values()][0]) || null; games = tp && tp.self ? [g] : tp && tp.opp && tp.opp.game ? [tp.opp.game] : oppsFor(g, side(e, ctx, 'opp1')).map(p => p.game).filter(Boolean); }
@@ -18839,9 +18843,11 @@ function removal(g, e, ctx, act) {
     const optional = !!(e.target && e.target.up_to) || (xr ? !!(xr.upTo || xr.may) : /\b(you may|up to)\b/i.test(e.text || ''));
     const picks = chosen(g, e, ctx, () => mvCap(g, xr, (() => {
       if (n === 0) return [];
-      const opposing = cands.filter(o => g.isForeign(o));
+      // (tw a25, Chaos Warp at Emrakul, the Promised End: chosen() hides a permanent this spell can't target, protection from
+      // instants, and asks again; the list above was made before, so the hidden one is left out here)
+      const live = cands.filter(o => !o._hexHide), opposing = live.filter(o => g.isForeign(o));
       if (!g.isHuman && opposing.length) return g.pilot.chooseEnemyTargets(g, opposing, Math.min(n, opposing.length), e.op);
-      return g.pilot.chooseCreatures(g, cands, n, optional ? 'permanent_optional' : 'permanent', ctx, e.op);
+      return g.pilot.chooseCreatures(g, live, n, optional ? 'permanent_optional' : 'permanent', ctx, e.op);
     })()));
     // "Its controller creates a 3/3 Beast" (Beast Within): runList / side() follow the removed permanent's controller
     for (const o of picks) { g.note(`    ${e.op} ${g.isForeign(o) ? o.home.name + "'s " : ''}${o.def.name}`); ctx.thatController = o.home || g; ctx.removed = o; (ctx.removedAll = ctx.removedAll || []).push(o); (ctx.removedCtls = ctx.removedCtls || []).push(o.home || g); act(o, g.isForeign(o) ? o.home : undefined); }
@@ -21266,7 +21272,11 @@ function gyReturn(g, e, ctx) {
     }
     ctx.last = [];
     const did = new Set();
-    for (const { h, o } of picked) { const p = putBack(h, o, h, Object.assign({}, rd, { control: 'owner' }), ctx); if (p) { ctx.last.push(p); did.add(h); g.note(`    ${h.name} returns ${o.def.name} → ${where}`); } }
+    // tw a31 (Pyrrhic Revival: "Each player returns each creature card from their graveyard to the battlefield with an additional -1/-1
+    // counter on it"): the put_counter after it (with_return) is put as each one enters (122.6)
+    const withK = rd.to === 'battlefield' ? withCountersOf(g, ctx, rd) : null;
+    for (const { h, o } of picked) { const p = putBack(h, o, h, Object.assign({}, rd, { control: 'owner' }), ctx, withK && (!withK.fits || withK.fits(o)) ? { putCounters: withK.map } : undefined); if (p) { ctx.last.push(p); did.add(h); g.note(`    ${h.name} returns ${o.def.name} → ${where}`); } }
+    if (withK && withK.e && ctx.last.length) { ctx.enteredWith = { e: withK.e, objs: ctx.last.slice(), kind: withK.kind }; if (withK.way) ctx.enteredWay = ctx.enteredWith.objs; }
     // T313 (Tempt with Immortality): a tempting offer: the opponents who took it (read/repeat_for_each.js 'tempted' counts them)
     if (rd.who === 'each_opponent') ctx.tempted = [...did].filter(h => h !== g).length;
     return ctx.last.length > 0;
@@ -23914,6 +23924,8 @@ function dealDamage(g, e, ctx) {
       // e3 (Melt Terrain, Choking Sands cast with no target, the card pass): "that land's controller" of a target that was never chosen
       // (no such land): no one to deal it to, nothing is dealt (608.2b: the spell would do nothing)
       if (!p && rd.player === 'evt_ctl' && !ctx.evt && !ctx.removed && !(ctx.removedAll && ctx.removedAll.length) && !(ctx.picked && [...ctx.picked.values()].some(xs => xs && xs.length)) && !(ctx.last && ctx.last.length)) { if (!ctx.announcing) g.note('    no such permanent: nothing is dealt'); return false; }
+      // tw a28 (Saskia the Unyielding, "it deals that much damage to the chosen player", that player out of the game): no one, nothing is dealt (800.4a)
+      if (!p && rd.player === 'chosen' && ctx.src && (() => { const c = ctx.src.chosenPlayer || ctx.src.chosenOpp || ctx.chosenPlayer; return !!c && (!!c.dead || !!c.eliminated || !!(c.game && c.game.eliminated)); })()) { if (!ctx.announcing) g.note('    the chosen player has left the game'); return false; }
       if (!p) return skip(g, ctx, 'damage: no player for "' + rd.player + '" here');
       // T326 (Curse of the Pierced Heart): "to that player or a planeswalker that player controls" (rd.orWalker), any player ref
       // besides the random one (handled in dmgPlayerRef): the controller may hit one of that player's planeswalkers instead
@@ -23998,6 +24010,9 @@ function dealDamage(g, e, ctx) {
   g.dmgBatch(() => {
     for (const src of srcs) {
       const base = perPlayer ? null : dmgAmount(g, e, rd, ctx, src);
+      // tw a25 (Rupture with no creature to sacrifice: "Sacrifice a creature. Rupture deals damage equal to that creature's power …"):
+      // no creature was sacrificed, so there is no "that creature" and no damage (608.2h has no last known object to read)
+      if (!perPlayer && base == null && Array.isArray(ctx.sacrificedAll) && !ctx.sacrificedAll.length && /^that creature'?s (?:power|toughness)$/i.test(String((e.n && e.n.formula) || ''))) continue;
       if (!perPlayer && (base == null || !Number.isFinite(base))) { skip(g, ctx, 'damage amount: ' + ((e.n && (e.n.formula || e.n.kind)) || '?')); continue; }
       ctx.amount = base;
       const share = rd.divided === 'evenly' ? Math.floor(base / Math.max(1, (ctx.dmgSplit && ctx.dmgSplit.get(e)) ? ctx.dmgSplit.get(e).length : to.length)) : null;
