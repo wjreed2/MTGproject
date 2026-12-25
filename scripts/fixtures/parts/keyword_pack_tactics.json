@@ -1,0 +1,14 @@
+{"part": "keyword:pack tactics (ability word, 207.2c)", "ops": [], "cards": "fixtures/parts/keyword-k8-cards.json",
+"note": "read/ability_word.js WORDS 'pack tactics' + TRIG attack: 'Whenever this creature attacks, if you attacked with creatures with total power 6 or greater this combat' (read/trigger_attack.js; the condition read/branch.js: the declared attackers' total power).",
+"rows":[
+{"card": "Gnoll Hunter", "variation": "attacks beside a 6-power creature (total 8): a counter", "steps": [{"put": "me:Gnoll Hunter"}, {"put": "me:Craw Wurm"}, {"run": "combat:me"}, {"counters": {"me:Gnoll Hunter": {"+1/+1": 1}}}, {"expect": {"read": "aw:Gnoll Hunter:pack tactics:read", "no words part": "part:Gnoll Hunter:pack tactics:not"}}]},
+{"card": "Gnoll Hunter", "variation": "attacks alone (total 2): nothing; total 5 (with a 3/3): nothing", "steps": [{"put": "me:Gnoll Hunter"}, {"run": "combat:me"}, {"counters": {"me:Gnoll Hunter": {"+1/+1": 0}}}]},
+{"card": "Gnoll Hunter", "variation": "total exactly 5 (with Hill Giant): nothing", "steps": [{"put": "me:Gnoll Hunter"}, {"put": "me:Hill Giant"}, {"run": "combat:me"}, {"counters": {"me:Gnoll Hunter": {"+1/+1": 0}}}]},
+{"card": "Hobgoblin Captain", "variation": "3 + 3 = 6: first strike", "steps": [{"put": "me:Hobgoblin Captain"}, {"put": "me:Hill Giant"}, {"run": "combat:me"}, {"expect": {"first strike": "kws:me:Hobgoblin Captain:first strike:yes"}}]},
+{"card": "Werewolf Pack Leader", "variation": "3 + 3 = 6: draw a card", "steps": [{"put": "me:Werewolf Pack Leader"}, {"put": "me:Hill Giant"}, {"mark": "me:hand"}, {"run": "combat:me"}, {"count": {"me:hand": "+1"}}]},
+{"card": "Werewolf Pack Leader", "variation": "alone (3): no draw", "steps": [{"put": "me:Werewolf Pack Leader"}, {"mark": "me:hand"}, {"run": "combat:me"}, {"count": {"me:hand": "+0"}}]},
+{"card": "Battle Cry Goblin", "variation": "a 1/1 Goblin token tapped and attacking (it deals its damage: 2 + 6 + 1 = 9)", "steps": [{"put": "me:Battle Cry Goblin"}, {"put": "me:Craw Wurm"}, {"run": "combat:me"}, {"count": {"me:Goblin Token": 1}}, {"expect": {"op 31": "life:op:31"}}]},
+{"card": "Targ Nar, Demon-Fang Gnoll", "variation": "attacking creatures get +1/+0 (2+1 + 6+1 = 10 damage)", "steps": [{"put": "me:Targ Nar, Demon-Fang Gnoll"}, {"put": "me:Craw Wurm"}, {"run": "combat:me"}, {"expect": {"op 30": "life:op:30"}}]},
+{"card": "Intrepid Outlander", "variation": "venture into the dungeon", "steps": [{"put": "me:Intrepid Outlander"}, {"put": "me:Craw Wurm"}, {"run": "combat:me"}, {"expect": {"in a dungeon": "dungeon:me:yes"}}]},
+{"card": "Minion of the Mighty", "variation": "may put a Dragon card from the hand onto the battlefield tapped and attacking", "steps": [{"put": "me:Minion of the Mighty"}, {"put": "me:Craw Wurm"}, {"handCards": {"me": ["Shivan Dragon"]}}, {"run": "combat:me"}, {"where": {"me:Shivan Dragon": "battlefield"}}]}
+]}

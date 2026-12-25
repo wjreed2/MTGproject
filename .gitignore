@@ -65,3 +65,6 @@ engine2/eval/cycles/
 
 # Local camera photos for scripts/scan-photo-test.js — personal, never version
 fixtures/scan-photos/
+
+# Playtest engine logs (lib/playtest/game-log.js): one file per game, may hold deck lists — never version
+logs/

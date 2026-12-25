@@ -1,0 +1,1 @@
+{"note":"Reading check (scripts/playtest-reading-check.js): cards whose data contradicts or misses their printed text. A card listed here is never \"verified\" by scripts/playtest-card-lock.js. Regenerate after card data is corrected.","read":32171,"flagged":0,"effects":63445,"effects_compared":47464,"cards_fully_compared":23820,"counts":{},"cards":{}}

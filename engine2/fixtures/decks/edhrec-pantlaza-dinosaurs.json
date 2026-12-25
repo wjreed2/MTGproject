@@ -1,0 +1,351 @@
+{
+  "name": "Pantlaza, Sun-Favored (EDHREC average)",
+  "commander": "Pantlaza, Sun-Favored",
+  "source": "edhrec-average",
+  "cards": [
+    {
+      "name": "Arcane Signet",
+      "qty": 1
+    },
+    {
+      "name": "Monster Manual",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "The Great Henge",
+      "qty": 1
+    },
+    {
+      "name": "The Skullspore Nexus",
+      "qty": 1
+    },
+    {
+      "name": "Urza's Incubator",
+      "qty": 1
+    },
+    {
+      "name": "Canopy Vista",
+      "qty": 1
+    },
+    {
+      "name": "Cavern of Souls",
+      "qty": 1
+    },
+    {
+      "name": "Cinder Glade",
+      "qty": 1
+    },
+    {
+      "name": "Clifftop Retreat",
+      "qty": 1
+    },
+    {
+      "name": "Command Tower",
+      "qty": 1
+    },
+    {
+      "name": "Evolving Wilds",
+      "qty": 1
+    },
+    {
+      "name": "Exotic Orchard",
+      "qty": 1
+    },
+    {
+      "name": "Forest",
+      "qty": 7
+    },
+    {
+      "name": "Fortified Village",
+      "qty": 1
+    },
+    {
+      "name": "Furycalm Snarl",
+      "qty": 1
+    },
+    {
+      "name": "Game Trail",
+      "qty": 1
+    },
+    {
+      "name": "Jetmir's Garden",
+      "qty": 1
+    },
+    {
+      "name": "Jungle Shrine",
+      "qty": 1
+    },
+    {
+      "name": "Kessig Wolf Run",
+      "qty": 1
+    },
+    {
+      "name": "Mosswort Bridge",
+      "qty": 1
+    },
+    {
+      "name": "Mountain",
+      "qty": 5
+    },
+    {
+      "name": "Path of Ancestry",
+      "qty": 1
+    },
+    {
+      "name": "Plains",
+      "qty": 4
+    },
+    {
+      "name": "Rogue's Passage",
+      "qty": 1
+    },
+    {
+      "name": "Sacred Foundry",
+      "qty": 1
+    },
+    {
+      "name": "Secluded Courtyard",
+      "qty": 1
+    },
+    {
+      "name": "Stomping Ground",
+      "qty": 1
+    },
+    {
+      "name": "Temple Garden",
+      "qty": 1
+    },
+    {
+      "name": "Unclaimed Territory",
+      "qty": 1
+    },
+    {
+      "name": "Apex Altisaur",
+      "qty": 1
+    },
+    {
+      "name": "Atzocan Seer",
+      "qty": 1
+    },
+    {
+      "name": "Bonehoard Dracosaur",
+      "qty": 1
+    },
+    {
+      "name": "Bronzebeak Foragers",
+      "qty": 1
+    },
+    {
+      "name": "Curious Altisaur",
+      "qty": 1
+    },
+    {
+      "name": "Earthshaker Dreadmaw",
+      "qty": 1
+    },
+    {
+      "name": "Etali, Primal Conqueror",
+      "qty": 1
+    },
+    {
+      "name": "Etali, Primal Storm",
+      "qty": 1
+    },
+    {
+      "name": "Ghalta and Mavren",
+      "qty": 1
+    },
+    {
+      "name": "Ghalta, Primal Hunger",
+      "qty": 1
+    },
+    {
+      "name": "Ghalta, Stampede Tyrant",
+      "qty": 1
+    },
+    {
+      "name": "Gishath, Sun's Avatar",
+      "qty": 1
+    },
+    {
+      "name": "Hulking Raptor",
+      "qty": 1
+    },
+    {
+      "name": "Hunting Velociraptor",
+      "qty": 1
+    },
+    {
+      "name": "Kinjalli's Sunwing",
+      "qty": 1
+    },
+    {
+      "name": "Marauding Raptor",
+      "qty": 1
+    },
+    {
+      "name": "Otepec Huntmaster",
+      "qty": 1
+    },
+    {
+      "name": "Quartzwood Crasher",
+      "qty": 1
+    },
+    {
+      "name": "Regal Behemoth",
+      "qty": 1
+    },
+    {
+      "name": "Regisaur Alpha",
+      "qty": 1
+    },
+    {
+      "name": "Ripjaw Raptor",
+      "qty": 1
+    },
+    {
+      "name": "Runic Armasaur",
+      "qty": 1
+    },
+    {
+      "name": "Scion of Calamity",
+      "qty": 1
+    },
+    {
+      "name": "Sunfrill Imitator",
+      "qty": 1
+    },
+    {
+      "name": "Temple Altisaur",
+      "qty": 1
+    },
+    {
+      "name": "Thrashing Brontodon",
+      "qty": 1
+    },
+    {
+      "name": "Topiary Stomper",
+      "qty": 1
+    },
+    {
+      "name": "Trumpeting Carnosaur",
+      "qty": 1
+    },
+    {
+      "name": "Vaultborn Tyrant",
+      "qty": 1
+    },
+    {
+      "name": "Verdant Sun's Avatar",
+      "qty": 1
+    },
+    {
+      "name": "Wakening Sun's Avatar",
+      "qty": 1
+    },
+    {
+      "name": "Wayward Swordtooth",
+      "qty": 1
+    },
+    {
+      "name": "Wrathful Raptors",
+      "qty": 1
+    },
+    {
+      "name": "Zacama, Primal Calamity",
+      "qty": 1
+    },
+    {
+      "name": "Zetalpa, Primal Dawn",
+      "qty": 1
+    },
+    {
+      "name": "Descendants' Path",
+      "qty": 1
+    },
+    {
+      "name": "Elemental Bond",
+      "qty": 1
+    },
+    {
+      "name": "From the Rubble",
+      "qty": 1
+    },
+    {
+      "name": "Garruk's Uprising",
+      "qty": 1
+    },
+    {
+      "name": "Rhythm of the Wild",
+      "qty": 1
+    },
+    {
+      "name": "Welcome to . . .",
+      "qty": 1
+    },
+    {
+      "name": "Akroma's Will",
+      "qty": 1
+    },
+    {
+      "name": "Ephemerate",
+      "qty": 1
+    },
+    {
+      "name": "Generous Gift",
+      "qty": 1
+    },
+    {
+      "name": "Heroic Intervention",
+      "qty": 1
+    },
+    {
+      "name": "Path to Exile",
+      "qty": 1
+    },
+    {
+      "name": "Return of the Wildspeaker",
+      "qty": 1
+    },
+    {
+      "name": "Swords to Plowshares",
+      "qty": 1
+    },
+    {
+      "name": "Chandra's Ignition",
+      "qty": 1
+    },
+    {
+      "name": "Cultivate",
+      "qty": 1
+    },
+    {
+      "name": "Farseek",
+      "qty": 1
+    },
+    {
+      "name": "Nature's Lore",
+      "qty": 1
+    },
+    {
+      "name": "Rampant Growth",
+      "qty": 1
+    },
+    {
+      "name": "Rishkar's Expertise",
+      "qty": 1
+    },
+    {
+      "name": "Savage Order",
+      "qty": 1
+    },
+    {
+      "name": "Thunderherd Migration",
+      "qty": 1
+    }
+  ]
+}

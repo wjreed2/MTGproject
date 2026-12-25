@@ -1,0 +1,396 @@
+{
+  "cards": [
+    {
+      "name": "Curse of the Swine",
+      "qty": 1,
+      "row": {
+        "oracle_id": "5669ea7c-c4fc-494c-896b-4bce9b494817",
+        "name": "Curse of the Swine",
+        "type_line": "Sorcery",
+        "oracle_text": "Exile X target creatures. For each creature exiled this way, its controller creates a 2/2 green Boar creature token.",
+        "mana_cost": "{X}{U}{U}",
+        "cmc": 2,
+        "power": null,
+        "toughness": null,
+        "loyalty": null,
+        "keywords_json": [],
+        "layout": "normal",
+        "produced_mana_json": [],
+        "color_identity_json": [
+          "U"
+        ],
+        "faces_json": null
+      },
+      "ir": {
+        "ir_version": 1,
+        "vocab_version": 1,
+        "oracle_id": "5669ea7c-c4fc-494c-896b-4bce9b494817",
+        "name": "Curse of the Swine",
+        "layout": "normal",
+        "faces": [
+          {
+            "face_name": "Curse of the Swine",
+            "types": {
+              "super": [],
+              "card": [
+                "Sorcery"
+              ],
+              "sub": []
+            },
+            "mana_cost": "{X}{U}{U}",
+            "mana_value": 2,
+            "colors": [
+              "U"
+            ],
+            "pt": null,
+            "loyalty": null,
+            "defense": null,
+            "costs": {
+              "additional": [],
+              "alternative": []
+            },
+            "keywords": [],
+            "abilities": [
+              {
+                "kind": "static",
+                "layer": null,
+                "effects": [
+                  {
+                    "op": "exile",
+                    "n": {
+                      "kind": "x"
+                    },
+                    "target": {
+                      "who": "any",
+                      "object": {
+                        "types": [
+                          "creature"
+                        ]
+                      },
+                      "n_targets": null
+                    },
+                    "text": "Exile X target creatures."
+                  },
+                  {
+                    "op": "repeat_for_each",
+                    "n": {
+                      "kind": "count",
+                      "of": {
+                        "types": [
+                          "creature"
+                        ],
+                        "zone": "exile",
+                        "text": "exiled this way"
+                      }
+                    },
+                    "sub": [
+                      {
+                        "op": "create_token",
+                        "target": {
+                          "who": "controller",
+                          "n_targets": null
+                        },
+                        "token": {
+                          "name": "Boar",
+                          "types": "Creature — Boar",
+                          "pt": "2/2",
+                          "colors": [
+                            "G"
+                          ],
+                          "abilities_text": null,
+                          "predefined": null
+                        }
+                      }
+                    ],
+                    "text": "For each creature exiled this way, its controller creates a 2/2 green Boar creature token."
+                  }
+                ],
+                "text": "Exile X target creatures. For each creature exiled this way, its controller creates a 2/2 green Boar creature token."
+              }
+            ],
+            "restrictions": [],
+            "cdf": null
+          }
+        ],
+        "provides": [
+          {
+            "axis": "removal.spot",
+            "param": "exile",
+            "rate": "once",
+            "weight": 3
+          },
+          {
+            "axis": "mana.big_mana_payoff",
+            "param": null,
+            "rate": "static",
+            "weight": 2
+          }
+        ],
+        "needs": [],
+        "roles": [
+          "spot_removal"
+        ],
+        "anti": [],
+        "wincon": null,
+        "tribal": {
+          "types": [],
+          "lord_of": []
+        },
+        "power_level_hint": 2,
+        "confidence": 0.96
+      }
+    },
+    {
+      "name": "Reality Shift",
+      "qty": 1,
+      "row": {
+        "oracle_id": "70dc830e-d05b-4fc7-88dd-879e140b3fbf",
+        "name": "Reality Shift",
+        "type_line": "Instant",
+        "oracle_text": "Exile target creature. Its controller manifests the top card of their library. (That player puts the top card of their library onto the battlefield face down as a 2/2 creature. If it's a creature card, it can be turned face up any time for its mana cost.)",
+        "mana_cost": "{1}{U}",
+        "cmc": 2,
+        "power": null,
+        "toughness": null,
+        "loyalty": null,
+        "keywords_json": [
+          "Manifest"
+        ],
+        "layout": "normal",
+        "produced_mana_json": [],
+        "color_identity_json": [
+          "U"
+        ],
+        "faces_json": null
+      },
+      "ir": {
+        "ir_version": 1,
+        "vocab_version": 1,
+        "oracle_id": "70dc830e-d05b-4fc7-88dd-879e140b3fbf",
+        "name": "Reality Shift",
+        "layout": "normal",
+        "faces": [
+          {
+            "face_name": "Reality Shift",
+            "types": {
+              "super": [],
+              "card": [
+                "Instant"
+              ],
+              "sub": []
+            },
+            "mana_cost": "{1}{U}",
+            "mana_value": 2,
+            "colors": [
+              "U"
+            ],
+            "pt": null,
+            "loyalty": null,
+            "defense": null,
+            "costs": {
+              "additional": [],
+              "alternative": []
+            },
+            "keywords": [
+              {
+                "name": "Manifest",
+                "param": null
+              }
+            ],
+            "abilities": [
+              {
+                "kind": "static",
+                "effects": [
+                  {
+                    "op": "exile",
+                    "target": {
+                      "who": "any",
+                      "object": {
+                        "types": [
+                          "creature"
+                        ]
+                      },
+                      "n_targets": 1
+                    },
+                    "text": "Exile target creature."
+                  },
+                  {
+                    "op": "play_from_zone",
+                    "target": {
+                      "who": "controller"
+                    },
+                    "zone_from": "library",
+                    "zone_to": "battlefield",
+                    "text": "Its controller manifests the top card of their library."
+                  }
+                ],
+                "text": "Exile target creature. Its controller manifests the top card of their library."
+              }
+            ],
+            "restrictions": [],
+            "cdf": null
+          }
+        ],
+        "provides": [
+          {
+            "axis": "removal.spot",
+            "param": "exile",
+            "rate": "once",
+            "weight": 4
+          },
+          {
+            "axis": "facedown.source",
+            "param": null,
+            "rate": "static",
+            "weight": 3
+          }
+        ],
+        "needs": [],
+        "roles": [
+          "spot_removal"
+        ],
+        "anti": [],
+        "wincon": null,
+        "tribal": {
+          "types": [],
+          "lord_of": []
+        },
+        "power_level_hint": 3,
+        "confidence": 0.95
+      }
+    },
+    {
+      "name": "Wavebreak Hippocamp",
+      "qty": 1,
+      "row": {
+        "oracle_id": "3405c8a9-a8d6-4b45-9b64-94141076603b",
+        "name": "Wavebreak Hippocamp",
+        "type_line": "Enchantment Creature — Horse Fish",
+        "oracle_text": "Whenever you cast your first spell during each opponent's turn, draw a card.",
+        "mana_cost": "{2}{U}",
+        "cmc": 3,
+        "power": 2,
+        "toughness": 2,
+        "loyalty": null,
+        "keywords_json": [],
+        "layout": "normal",
+        "produced_mana_json": [],
+        "color_identity_json": [
+          "U"
+        ],
+        "faces_json": null
+      },
+      "ir": {
+        "ir_version": 1,
+        "vocab_version": 1,
+        "oracle_id": "3405c8a9-a8d6-4b45-9b64-94141076603b",
+        "name": "Wavebreak Hippocamp",
+        "layout": "normal",
+        "faces": [
+          {
+            "face_name": "Wavebreak Hippocamp",
+            "types": {
+              "super": [],
+              "card": [
+                "Enchantment",
+                "Creature"
+              ],
+              "sub": [
+                "Horse",
+                "Fish"
+              ]
+            },
+            "mana_cost": "{2}{U}",
+            "mana_value": 3,
+            "colors": [
+              "U"
+            ],
+            "pt": {
+              "power": "2",
+              "toughness": "2"
+            },
+            "loyalty": null,
+            "defense": null,
+            "costs": {
+              "additional": [],
+              "alternative": []
+            },
+            "keywords": [],
+            "abilities": [
+              {
+                "kind": "triggered",
+                "trigger": {
+                  "event": "cast_spell",
+                  "subject": {
+                    "controller": "you"
+                  },
+                  "controller_scope": "you",
+                  "condition": {
+                    "text": "your first spell during each opponent's turn"
+                  },
+                  "once_each_turn": true
+                },
+                "cost": null,
+                "activation_limit": null,
+                "layer": null,
+                "applies_to": null,
+                "replaces": null,
+                "effects": [
+                  {
+                    "op": "draw",
+                    "n": {
+                      "kind": "fixed",
+                      "value": 1
+                    },
+                    "target": {
+                      "who": "you"
+                    }
+                  }
+                ],
+                "text": "Whenever you cast your first spell during each opponent's turn, draw a card."
+              }
+            ],
+            "restrictions": [],
+            "cdf": null
+          }
+        ],
+        "provides": [
+          {
+            "axis": "card_advantage.draw",
+            "param": null,
+            "rate": "repeatable",
+            "weight": 3
+          }
+        ],
+        "needs": [
+          {
+            "axis": "flash.enabler",
+            "param": null,
+            "criticality": "wants",
+            "weight": 3
+          },
+          {
+            "axis": "cast.instant_sorcery_volume",
+            "param": null,
+            "criticality": "helps",
+            "weight": 2
+          }
+        ],
+        "roles": [
+          "card_draw"
+        ],
+        "anti": [],
+        "wincon": null,
+        "tribal": {
+          "types": [
+            "Horse",
+            "Fish"
+          ],
+          "lord_of": []
+        },
+        "power_level_hint": 2,
+        "confidence": 0.95
+      }
+    }
+  ]
+}

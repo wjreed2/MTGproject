@@ -1,0 +1,295 @@
+{
+  "name": "Light-Paws, Emperor's Voice (EDHREC average)",
+  "commander": "Light-Paws, Emperor's Voice",
+  "source": "edhrec-average",
+  "cards": [
+    {
+      "name": "Arcane Signet",
+      "qty": 1
+    },
+    {
+      "name": "Helm of the Gods",
+      "qty": 1
+    },
+    {
+      "name": "Pearl Medallion",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Swiftfoot Boots",
+      "qty": 1
+    },
+    {
+      "name": "Thran Power Suit",
+      "qty": 1
+    },
+    {
+      "name": "Eiganjo, Seat of the Empire",
+      "qty": 1
+    },
+    {
+      "name": "Hall of Heliod's Generosity",
+      "qty": 1
+    },
+    {
+      "name": "Nykthos, Shrine to Nyx",
+      "qty": 1
+    },
+    {
+      "name": "Plains",
+      "qty": 28
+    },
+    {
+      "name": "Rogue's Passage",
+      "qty": 1
+    },
+    {
+      "name": "Serra's Sanctum",
+      "qty": 1
+    },
+    {
+      "name": "War Room",
+      "qty": 1
+    },
+    {
+      "name": "Archon of Sun's Grace",
+      "qty": 1
+    },
+    {
+      "name": "Danitha Capashen, Paragon",
+      "qty": 1
+    },
+    {
+      "name": "Eidolon of Countless Battles",
+      "qty": 1
+    },
+    {
+      "name": "Esper Sentinel",
+      "qty": 1
+    },
+    {
+      "name": "Heliod's Pilgrim",
+      "qty": 1
+    },
+    {
+      "name": "Hero of Iroas",
+      "qty": 1
+    },
+    {
+      "name": "Kor Spiritdancer",
+      "qty": 1
+    },
+    {
+      "name": "Mesa Enchantress",
+      "qty": 1
+    },
+    {
+      "name": "Mother of Runes",
+      "qty": 1
+    },
+    {
+      "name": "Pearl-Ear, Imperial Advisor",
+      "qty": 1
+    },
+    {
+      "name": "Sram, Senior Edificer",
+      "qty": 1
+    },
+    {
+      "name": "Starfield Mystic",
+      "qty": 1
+    },
+    {
+      "name": "Transcendent Envoy",
+      "qty": 1
+    },
+    {
+      "name": "Umbra Mystic",
+      "qty": 1
+    },
+    {
+      "name": "All That Glitters",
+      "qty": 1
+    },
+    {
+      "name": "Angelic Destiny",
+      "qty": 1
+    },
+    {
+      "name": "Angelic Gift",
+      "qty": 1
+    },
+    {
+      "name": "Armored Ascension",
+      "qty": 1
+    },
+    {
+      "name": "Battle Mastery",
+      "qty": 1
+    },
+    {
+      "name": "Benevolent Blessing",
+      "qty": 1
+    },
+    {
+      "name": "Chains of Custody",
+      "qty": 1
+    },
+    {
+      "name": "Darksteel Mutation",
+      "qty": 1
+    },
+    {
+      "name": "Daybreak Coronet",
+      "qty": 1
+    },
+    {
+      "name": "Ethereal Armor",
+      "qty": 1
+    },
+    {
+      "name": "Feather of Flight",
+      "qty": 1
+    },
+    {
+      "name": "Flickering Ward",
+      "qty": 1
+    },
+    {
+      "name": "Gryff's Boon",
+      "qty": 1
+    },
+    {
+      "name": "Hyena Umbra",
+      "qty": 1
+    },
+    {
+      "name": "Idolized",
+      "qty": 1
+    },
+    {
+      "name": "Light of Promise",
+      "qty": 1
+    },
+    {
+      "name": "Mantle of the Ancients",
+      "qty": 1
+    },
+    {
+      "name": "Mask of Law and Grace",
+      "qty": 1
+    },
+    {
+      "name": "On Serra's Wings",
+      "qty": 1
+    },
+    {
+      "name": "Ossification",
+      "qty": 1
+    },
+    {
+      "name": "Pariah",
+      "qty": 1
+    },
+    {
+      "name": "Reprobation",
+      "qty": 1
+    },
+    {
+      "name": "Sage's Reverie",
+      "qty": 1
+    },
+    {
+      "name": "Sentinel's Eyes",
+      "qty": 1
+    },
+    {
+      "name": "Shardmage's Rescue",
+      "qty": 1
+    },
+    {
+      "name": "Sheltered by Ghosts",
+      "qty": 1
+    },
+    {
+      "name": "Shield of Duty and Reason",
+      "qty": 1
+    },
+    {
+      "name": "Sigarda's Aid",
+      "qty": 1
+    },
+    {
+      "name": "Spirit Link",
+      "qty": 1
+    },
+    {
+      "name": "Spirit Mantle",
+      "qty": 1
+    },
+    {
+      "name": "Timely Ward",
+      "qty": 1
+    },
+    {
+      "name": "Twinblade Blessing",
+      "qty": 1
+    },
+    {
+      "name": "Unquestioned Authority",
+      "qty": 1
+    },
+    {
+      "name": "With Great Power . . .",
+      "qty": 1
+    },
+    {
+      "name": "Blacksmith's Skill",
+      "qty": 1
+    },
+    {
+      "name": "Enlightened Tutor",
+      "qty": 1
+    },
+    {
+      "name": "Karametra's Blessing",
+      "qty": 1
+    },
+    {
+      "name": "Loran's Escape",
+      "qty": 1
+    },
+    {
+      "name": "Path to Exile",
+      "qty": 1
+    },
+    {
+      "name": "Rebuff the Wicked",
+      "qty": 1
+    },
+    {
+      "name": "Swords to Plowshares",
+      "qty": 1
+    },
+    {
+      "name": "Open the Armory",
+      "qty": 1
+    },
+    {
+      "name": "Retether",
+      "qty": 1
+    },
+    {
+      "name": "Single Combat",
+      "qty": 1
+    },
+    {
+      "name": "Winds of Rath",
+      "qty": 1
+    }
+  ]
+}

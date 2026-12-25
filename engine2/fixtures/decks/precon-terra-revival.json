@@ -1,0 +1,375 @@
+{
+  "name": "Revival Trance",
+  "commander": "Terra, Herald of Hope",
+  "source": "precon",
+  "cards": [
+    {
+      "name": "Angel of the Ruins",
+      "qty": 1
+    },
+    {
+      "name": "Anger",
+      "qty": 1
+    },
+    {
+      "name": "Archfiend of Depravity",
+      "qty": 1
+    },
+    {
+      "name": "Banon, the Returners' Leader",
+      "qty": 1
+    },
+    {
+      "name": "Celes, Rune Knight",
+      "qty": 1
+    },
+    {
+      "name": "Combustible Gearhulk",
+      "qty": 1
+    },
+    {
+      "name": "Cyan, Vengeful Samurai",
+      "qty": 1
+    },
+    {
+      "name": "Edgar, Master Machinist",
+      "qty": 1
+    },
+    {
+      "name": "Flayer of the Hatebound",
+      "qty": 1
+    },
+    {
+      "name": "Gau, Feral Youth",
+      "qty": 1
+    },
+    {
+      "name": "General Leo Cristophe",
+      "qty": 1
+    },
+    {
+      "name": "Gogo, Mysterious Mime",
+      "qty": 1
+    },
+    {
+      "name": "Interceptor, Shadow's Hound",
+      "qty": 1
+    },
+    {
+      "name": "Kefka, Dancing Mad",
+      "qty": 1
+    },
+    {
+      "name": "Locke, Treasure Hunter",
+      "qty": 1
+    },
+    {
+      "name": "Meteor Golem",
+      "qty": 1
+    },
+    {
+      "name": "Millikin",
+      "qty": 1
+    },
+    {
+      "name": "Mog, Moogle Warrior",
+      "qty": 1
+    },
+    {
+      "name": "Morbid Opportunist",
+      "qty": 1
+    },
+    {
+      "name": "Palace Jailer",
+      "qty": 1
+    },
+    {
+      "name": "Pitiless Plunderer",
+      "qty": 1
+    },
+    {
+      "name": "Priest of Fell Rites",
+      "qty": 1
+    },
+    {
+      "name": "Ruin Grinder",
+      "qty": 1
+    },
+    {
+      "name": "Sabin, Master Monk",
+      "qty": 1
+    },
+    {
+      "name": "Sepulchral Primordial",
+      "qty": 1
+    },
+    {
+      "name": "Setzer, Wandering Gambler",
+      "qty": 1
+    },
+    {
+      "name": "Shadow, Mysterious Assassin",
+      "qty": 1
+    },
+    {
+      "name": "Siegfried, Famed Swordsman",
+      "qty": 1
+    },
+    {
+      "name": "Solemn Simulacrum",
+      "qty": 1
+    },
+    {
+      "name": "Stitcher's Supplier",
+      "qty": 1
+    },
+    {
+      "name": "Strago and Relm",
+      "qty": 1
+    },
+    {
+      "name": "Summon: Esper Valigarmanda",
+      "qty": 1
+    },
+    {
+      "name": "Sun Titan",
+      "qty": 1
+    },
+    {
+      "name": "The Warring Triad",
+      "qty": 1
+    },
+    {
+      "name": "Umaro, Raging Yeti",
+      "qty": 1
+    },
+    {
+      "name": "Legions to Ashes",
+      "qty": 1
+    },
+    {
+      "name": "Night's Whisper",
+      "qty": 1
+    },
+    {
+      "name": "Reanimate",
+      "qty": 1
+    },
+    {
+      "name": "Rejoin the Fight",
+      "qty": 1
+    },
+    {
+      "name": "Rise of the Dark Realms",
+      "qty": 1
+    },
+    {
+      "name": "Ruinous Ultimatum",
+      "qty": 1
+    },
+    {
+      "name": "Snort",
+      "qty": 1
+    },
+    {
+      "name": "Stitch Together",
+      "qty": 1
+    },
+    {
+      "name": "Tragic Arrogance",
+      "qty": 1
+    },
+    {
+      "name": "Ash Barrens",
+      "qty": 1
+    },
+    {
+      "name": "Battlefield Forge",
+      "qty": 1
+    },
+    {
+      "name": "Clifftop Retreat",
+      "qty": 1
+    },
+    {
+      "name": "Command Tower",
+      "qty": 1
+    },
+    {
+      "name": "Demolition Field",
+      "qty": 1
+    },
+    {
+      "name": "Desolate Mire",
+      "qty": 1
+    },
+    {
+      "name": "Dragonskull Summit",
+      "qty": 1
+    },
+    {
+      "name": "Evolving Wilds",
+      "qty": 1
+    },
+    {
+      "name": "Exotic Orchard",
+      "qty": 1
+    },
+    {
+      "name": "Fetid Heath",
+      "qty": 1
+    },
+    {
+      "name": "Foreboding Ruins",
+      "qty": 1
+    },
+    {
+      "name": "Furycalm Snarl",
+      "qty": 1
+    },
+    {
+      "name": "Geothermal Bog",
+      "qty": 1
+    },
+    {
+      "name": "Graven Cairns",
+      "qty": 1
+    },
+    {
+      "name": "High Market",
+      "qty": 1
+    },
+    {
+      "name": "Isolated Chapel",
+      "qty": 1
+    },
+    {
+      "name": "Mountain",
+      "qty": 3
+    },
+    {
+      "name": "Nomad Outpost",
+      "qty": 1
+    },
+    {
+      "name": "Path of Ancestry",
+      "qty": 1
+    },
+    {
+      "name": "Plains",
+      "qty": 4
+    },
+    {
+      "name": "Rogue's Passage",
+      "qty": 1
+    },
+    {
+      "name": "Rugged Prairie",
+      "qty": 1
+    },
+    {
+      "name": "Sacred Peaks",
+      "qty": 1
+    },
+    {
+      "name": "Shadowblood Ridge",
+      "qty": 1
+    },
+    {
+      "name": "Shineshadow Snarl",
+      "qty": 1
+    },
+    {
+      "name": "Smoldering Marsh",
+      "qty": 1
+    },
+    {
+      "name": "Sulfurous Springs",
+      "qty": 1
+    },
+    {
+      "name": "Sunlit Marsh",
+      "qty": 1
+    },
+    {
+      "name": "Sunscorched Divide",
+      "qty": 1
+    },
+    {
+      "name": "Swamp",
+      "qty": 3
+    },
+    {
+      "name": "Bedevil",
+      "qty": 1
+    },
+    {
+      "name": "Big Score",
+      "qty": 1
+    },
+    {
+      "name": "Crackling Doom",
+      "qty": 1
+    },
+    {
+      "name": "Espers to Magicite",
+      "qty": 1
+    },
+    {
+      "name": "Laughing Mad",
+      "qty": 1
+    },
+    {
+      "name": "Mortify",
+      "qty": 1
+    },
+    {
+      "name": "Arcane Signet",
+      "qty": 1
+    },
+    {
+      "name": "Coin of Fate",
+      "qty": 1
+    },
+    {
+      "name": "Commander's Sphere",
+      "qty": 1
+    },
+    {
+      "name": "Key to the City",
+      "qty": 1
+    },
+    {
+      "name": "Mind Stone",
+      "qty": 1
+    },
+    {
+      "name": "Phoenix Down",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Swiftfoot Boots",
+      "qty": 1
+    },
+    {
+      "name": "Talisman of Conviction",
+      "qty": 1
+    },
+    {
+      "name": "Talisman of Indulgence",
+      "qty": 1
+    },
+    {
+      "name": "The Falcon, Airship Restored",
+      "qty": 1
+    },
+    {
+      "name": "Wayfarer's Bauble",
+      "qty": 1
+    }
+  ]
+}

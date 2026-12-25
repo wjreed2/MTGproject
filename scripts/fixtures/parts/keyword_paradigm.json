@@ -1,0 +1,222 @@
+{
+ "part": "keyword:paradigm",
+ "ops": [],
+ "cards": "./fixtures/parts/keyword_paradigm-cards.json",
+ "rows": [
+  {
+   "card": "Decorum Dissertation",
+   "variation": "resolves: exiled, not to the graveyard; each of my later precombat main phases a copy is cast, its target chosen again (WHO: three seats, only the target player draws and loses)",
+   "text": "Target player draws two cards and loses 2 life. Paradigm",
+   "seats": 3,
+   "steps": [
+    {
+     "mark": [
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "cast": "me:Decorum Dissertation",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "me:Decorum Dissertation": "exile"
+     }
+    },
+    {
+     "count": {
+      "op:hand": "2",
+      "op2:hand": "0"
+     }
+    },
+    {
+     "expect": {
+      "op 38": "life:op:38",
+      "op2 40": "life:op2:40",
+      "me 40": "life:me:40"
+     }
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "op 36 (one copy)": "life:op:36",
+      "op2 still 40": "life:op2:40",
+      "the card stays in exile, no copy left behind": "exiled:me:Decorum Dissertation:1"
+     }
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "op 34 (one copy each turn)": "life:op:34"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Germination Practicum",
+   "variation": "a copy each turn; an opponent's creatures untouched; not on another player's turn",
+   "text": "Put two +1/+1 counters on each creature you control. Paradigm",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "put": "op:Llanowar Elves"
+    },
+    {
+     "cast": "me:Germination Practicum"
+    },
+    {
+     "expect": {
+      "Hill Giant 2 counters": "ctr:me:Hill Giant:2"
+     }
+    },
+    {
+     "run": "turn:op"
+    },
+    {
+     "expect": {
+      "no copy on op's turn": "ctr:me:Hill Giant:2",
+      "op's Elves untouched": "ctr:op:Llanowar Elves:0"
+     }
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "Hill Giant 4 counters": "ctr:me:Hill Giant:4",
+      "op's Elves still untouched": "ctr:op:Llanowar Elves:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Germination Practicum",
+   "variation": "\"you may\": the player declines, no copy",
+   "text": "Put two +1/+1 counters on each creature you control. Paradigm",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Germination Practicum"
+    },
+    {
+     "run": "decline:me"
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "Hill Giant still 2 counters": "ctr:me:Hill Giant:2"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Germination Practicum",
+   "variation": "countered: it never resolved, so no paradigm copies",
+   "text": "Put two +1/+1 counters on each creature you control. Paradigm",
+   "steps": [
+    {
+     "put": "me:Hill Giant"
+    },
+    {
+     "cast": "op:Counterspell",
+     "counterOpp": "me:Germination Practicum"
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "expect": {
+      "Hill Giant no counters": "ctr:me:Hill Giant:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Restoration Seminar",
+   "variation": "a targeted copy: returns a card from my graveyard, the copy next turn returns the other; the data's own 'Paradigm' record does not run",
+   "text": "Return target nonland permanent card from your graveyard to the battlefield. Paradigm",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Hill Giant",
+      "me:Sol Ring"
+     ]
+    },
+    {
+     "mark": [
+      "me:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Restoration Seminar"
+    },
+    {
+     "count": {
+      "me:graveyard": "-1"
+     }
+    },
+    {
+     "where": {
+      "me:Restoration Seminar": "exile"
+     }
+    },
+    {
+     "run": "turn:me"
+    },
+    {
+     "where": {
+      "me:Sol Ring": "battlefield",
+      "me:Hill Giant": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Decorum Dissertation",
+   "variation": "reading",
+   "text": "(reading)",
+   "steps": [
+    {
+     "expect": {
+      "paradigm read, the lock gives no words part": "read:Decorum Dissertation"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Germination Practicum",
+   "variation": "reading",
+   "text": "(reading)",
+   "steps": [
+    {
+     "expect": {
+      "paradigm read": "read:Germination Practicum"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Restoration Seminar",
+   "variation": "reading (the data's own Paradigm static dropped)",
+   "text": "(reading)",
+   "steps": [
+    {
+     "expect": {
+      "paradigm read": "read:Restoration Seminar"
+     }
+    }
+   ]
+  }
+ ]
+}

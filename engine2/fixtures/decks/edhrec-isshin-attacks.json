@@ -1,0 +1,351 @@
+{
+  "name": "Isshin, Two Heavens as One (EDHREC average)",
+  "commander": "Isshin, Two Heavens as One",
+  "source": "edhrec-average",
+  "cards": [
+    {
+      "name": "Arcane Signet",
+      "qty": 1
+    },
+    {
+      "name": "Boros Signet",
+      "qty": 1
+    },
+    {
+      "name": "Dolmen Gate",
+      "qty": 1
+    },
+    {
+      "name": "Lightning Greaves",
+      "qty": 1
+    },
+    {
+      "name": "Orzhov Signet",
+      "qty": 1
+    },
+    {
+      "name": "Skullclamp",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Swiftfoot Boots",
+      "qty": 1
+    },
+    {
+      "name": "Sword of the Animist",
+      "qty": 1
+    },
+    {
+      "name": "Talisman of Conviction",
+      "qty": 1
+    },
+    {
+      "name": "Talisman of Hierarchy",
+      "qty": 1
+    },
+    {
+      "name": "Talisman of Indulgence",
+      "qty": 1
+    },
+    {
+      "name": "Arid Mesa",
+      "qty": 1
+    },
+    {
+      "name": "Battlefield Forge",
+      "qty": 1
+    },
+    {
+      "name": "Blood Crypt",
+      "qty": 1
+    },
+    {
+      "name": "Caves of Koilos",
+      "qty": 1
+    },
+    {
+      "name": "Clifftop Retreat",
+      "qty": 1
+    },
+    {
+      "name": "Command Tower",
+      "qty": 1
+    },
+    {
+      "name": "Dragonskull Summit",
+      "qty": 1
+    },
+    {
+      "name": "Exotic Orchard",
+      "qty": 1
+    },
+    {
+      "name": "Godless Shrine",
+      "qty": 1
+    },
+    {
+      "name": "Isolated Chapel",
+      "qty": 1
+    },
+    {
+      "name": "Luxury Suite",
+      "qty": 1
+    },
+    {
+      "name": "Mountain",
+      "qty": 6
+    },
+    {
+      "name": "Nomad Outpost",
+      "qty": 1
+    },
+    {
+      "name": "Path of Ancestry",
+      "qty": 1
+    },
+    {
+      "name": "Plains",
+      "qty": 6
+    },
+    {
+      "name": "Sacred Foundry",
+      "qty": 1
+    },
+    {
+      "name": "Savai Triome",
+      "qty": 1
+    },
+    {
+      "name": "Shattered Sanctum",
+      "qty": 1
+    },
+    {
+      "name": "Smoldering Marsh",
+      "qty": 1
+    },
+    {
+      "name": "Spectator Seating",
+      "qty": 1
+    },
+    {
+      "name": "Sundown Pass",
+      "qty": 1
+    },
+    {
+      "name": "Swamp",
+      "qty": 4
+    },
+    {
+      "name": "Vault of Champions",
+      "qty": 1
+    },
+    {
+      "name": "Adeline, Resplendent Cathar",
+      "qty": 1
+    },
+    {
+      "name": "Ainok Strike Leader",
+      "qty": 1
+    },
+    {
+      "name": "Alesha, Who Laughs at Fate",
+      "qty": 1
+    },
+    {
+      "name": "Anim Pakal, Thousandth Moon",
+      "qty": 1
+    },
+    {
+      "name": "Audacious Thief",
+      "qty": 1
+    },
+    {
+      "name": "Aurelia, the Law Above",
+      "qty": 1
+    },
+    {
+      "name": "Aurelia, the Warleader",
+      "qty": 1
+    },
+    {
+      "name": "Breena, the Demagogue",
+      "qty": 1
+    },
+    {
+      "name": "Brutal Hordechief",
+      "qty": 1
+    },
+    {
+      "name": "Caesar, Legion's Emperor",
+      "qty": 1
+    },
+    {
+      "name": "Captain Lannery Storm",
+      "qty": 1
+    },
+    {
+      "name": "Commissar Severina Raine",
+      "qty": 1
+    },
+    {
+      "name": "Etali, Primal Storm",
+      "qty": 1
+    },
+    {
+      "name": "Goldspan Dragon",
+      "qty": 1
+    },
+    {
+      "name": "Hanweir Garrison",
+      "qty": 1
+    },
+    {
+      "name": "Hero of Bladehold",
+      "qty": 1
+    },
+    {
+      "name": "Ingris Stingerquill",
+      "qty": 1
+    },
+    {
+      "name": "Iroas, God of Victory",
+      "qty": 1
+    },
+    {
+      "name": "Karlach, Fury of Avernus",
+      "qty": 1
+    },
+    {
+      "name": "Kellogg, Dangerous Mind",
+      "qty": 1
+    },
+    {
+      "name": "Krenko, Tin Street Kingpin",
+      "qty": 1
+    },
+    {
+      "name": "Mardu Siegebreaker",
+      "qty": 1
+    },
+    {
+      "name": "Mishra, Claimed by Gix",
+      "qty": 1
+    },
+    {
+      "name": "Myrel, Shield of Argive",
+      "qty": 1
+    },
+    {
+      "name": "Otharri, Suns' Glory",
+      "qty": 1
+    },
+    {
+      "name": "Skyknight Vanguard",
+      "qty": 1
+    },
+    {
+      "name": "Sun Titan",
+      "qty": 1
+    },
+    {
+      "name": "Voice of Victory",
+      "qty": 1
+    },
+    {
+      "name": "Zurgo Stormrender",
+      "qty": 1
+    },
+    {
+      "name": "Curse of Opulence",
+      "qty": 1
+    },
+    {
+      "name": "Fervent Charge",
+      "qty": 1
+    },
+    {
+      "name": "Firebender Ascension",
+      "qty": 1
+    },
+    {
+      "name": "Mardu Ascendancy",
+      "qty": 1
+    },
+    {
+      "name": "Reconnaissance",
+      "qty": 1
+    },
+    {
+      "name": "Rising of the Day",
+      "qty": 1
+    },
+    {
+      "name": "Windcrag Siege",
+      "qty": 1
+    },
+    {
+      "name": "Within Range",
+      "qty": 1
+    },
+    {
+      "name": "Akroma's Will",
+      "qty": 1
+    },
+    {
+      "name": "Anguished Unmaking",
+      "qty": 1
+    },
+    {
+      "name": "Boros Charm",
+      "qty": 1
+    },
+    {
+      "name": "Chaos Warp",
+      "qty": 1
+    },
+    {
+      "name": "Despark",
+      "qty": 1
+    },
+    {
+      "name": "Flawless Maneuver",
+      "qty": 1
+    },
+    {
+      "name": "Generous Gift",
+      "qty": 1
+    },
+    {
+      "name": "Path to Exile",
+      "qty": 1
+    },
+    {
+      "name": "Swords to Plowshares",
+      "qty": 1
+    },
+    {
+      "name": "Blasphemous Act",
+      "qty": 1
+    },
+    {
+      "name": "Damn",
+      "qty": 1
+    },
+    {
+      "name": "Farewell",
+      "qty": 1
+    },
+    {
+      "name": "Ruinous Ultimatum",
+      "qty": 1
+    },
+    {
+      "name": "Vandalblast",
+      "qty": 1
+    }
+  ]
+}

@@ -1,0 +1,336 @@
+{
+ "part": "T89 trigger scope: when a trigger fires and who gets the effect (three seats)",
+ "cards": "t89-cards.json",
+ "rows": [
+  {
+   "card": "Saltskitter",
+   "variation": "another creature enters (an opponent's): exiles itself",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Saltskitter"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": []
+   },
+   "put": [
+    "me:Saltskitter",
+    "op:Hill Giant"
+   ],
+   "do": [],
+   "expect": {
+    "zone": {
+     "me:Saltskitter": "exile",
+     "op:Hill Giant": "battlefield"
+    },
+    "log": [
+     "Saltskitter triggers"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Saltskitter",
+   "variation": "exiled by its trigger: back at the beginning of the next end step (from exile, not a graveyard)",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Saltskitter"
+    ],
+    "op": [
+     "Hill Giant"
+    ],
+    "op2": []
+   },
+   "put": [
+    "me:Saltskitter",
+    "op:Hill Giant"
+   ],
+   "do": [
+    {
+     "turn": "me"
+    }
+   ],
+   "expect": {
+    "zone": {
+     "me:Saltskitter": "battlefield"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Saltskitter",
+   "variation": "another creature of its controller's (me) enters: exiles itself",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Saltskitter",
+     "Hill Giant"
+    ],
+    "op": [],
+    "op2": []
+   },
+   "put": [
+    "me:Saltskitter",
+    "me:Hill Giant"
+   ],
+   "do": [],
+   "expect": {
+    "zone": {
+     "me:Saltskitter": "exile"
+    },
+    "skips": 0
+   }
+  },
+  {
+   "card": "Saltskitter",
+   "variation": "it entering itself is not 'another creature'",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Saltskitter"
+    ],
+    "op": [],
+    "op2": []
+   },
+   "put": [
+    "me:Saltskitter"
+   ],
+   "do": [],
+   "expect": {
+    "zone": {
+     "me:Saltskitter": "battlefield"
+    },
+    "noLog": [
+     "Saltskitter triggers"
+    ],
+    "skips": 0
+   }
+  },
+  {
+   "card": "Impact Tremors",
+   "variation": "a creature you control enters: each opponent, not you",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Impact Tremors",
+     "Savannah Lions"
+    ],
+    "op": [],
+    "op2": []
+   },
+   "put": [
+    "me:Impact Tremors",
+    "me:Savannah Lions"
+   ],
+   "do": [],
+   "expect": {
+    "life": {
+     "me": 40,
+     "op": 39,
+     "op2": 39
+    }
+   }
+  },
+  {
+   "card": "Impact Tremors",
+   "variation": "an opponent's creature entering does not trigger it",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Impact Tremors"
+    ],
+    "op": [
+     "Savannah Lions"
+    ],
+    "op2": []
+   },
+   "put": [
+    "me:Impact Tremors",
+    "op:Savannah Lions"
+   ],
+   "do": [],
+   "expect": {
+    "life": {
+     "me": 40,
+     "op": 40,
+     "op2": 40
+    },
+    "noLog": [
+     "Impact Tremors triggers"
+    ]
+   }
+  },
+  {
+   "card": "Suture Priest",
+   "variation": "a creature an opponent controls enters: THAT player (op2) loses 1, not op",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Suture Priest"
+    ],
+    "op": [],
+    "op2": [
+     "Savannah Lions"
+    ]
+   },
+   "put": [
+    "me:Suture Priest",
+    "op2:Savannah Lions"
+   ],
+   "do": [],
+   "expect": {
+    "life": {
+     "me": 40,
+     "op": 40,
+     "op2": 39
+    }
+   }
+  },
+  {
+   "card": "Soul Warden",
+   "variation": "another creature enters under any controller: you gain 1",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Soul Warden"
+    ],
+    "op": [
+     "Savannah Lions"
+    ],
+    "op2": []
+   },
+   "put": [
+    "me:Soul Warden",
+    "op:Savannah Lions"
+   ],
+   "do": [],
+   "expect": {
+    "life": {
+     "me": 41,
+     "op": 40,
+     "op2": 40
+    }
+   }
+  },
+  {
+   "card": "Polluted Bonds",
+   "variation": "a land an opponent controls enters: that player loses 2, you gain 2",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Polluted Bonds",
+     "Forest"
+    ],
+    "op": [
+     "Forest"
+    ],
+    "op2": []
+   },
+   "put": [
+    "me:Polluted Bonds",
+    "op:Forest",
+    "me:Forest"
+   ],
+   "do": [],
+   "expect": {
+    "life": {
+     "me": 42,
+     "op": 38,
+     "op2": 40
+    }
+   }
+  },
+  {
+   "card": "Ajani's Pridemate",
+   "variation": "only YOUR life gain counts",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Ajani's Pridemate"
+    ],
+    "op": [],
+    "op2": []
+   },
+   "put": [
+    "me:Ajani's Pridemate"
+   ],
+   "do": [
+    {
+     "gainLife": {
+      "op": 2
+     }
+    },
+    {
+     "gainLife": {
+      "op2": 1
+     }
+    }
+   ],
+   "expect": {
+    "ctr": {
+     "me:Ajani's Pridemate": 0
+    },
+    "noLog": [
+     "Pridemate triggers"
+    ]
+   }
+  },
+  {
+   "card": "Ajani's Pridemate",
+   "variation": "you gain life: a counter",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Ajani's Pridemate"
+    ],
+    "op": [],
+    "op2": []
+   },
+   "put": [
+    "me:Ajani's Pridemate"
+   ],
+   "do": [
+    {
+     "gainLife": {
+      "me": 2
+     }
+    }
+   ],
+   "expect": {
+    "ctr": {
+     "me:Ajani's Pridemate": 1
+    }
+   }
+  },
+  {
+   "card": "Sulfuric Vortex",
+   "variation": "each player's upkeep: damage to THAT player only (op's turn)",
+   "ai": true,
+   "decks": {
+    "me": [
+     "Sulfuric Vortex"
+    ],
+    "op": [],
+    "op2": []
+   },
+   "put": [
+    "me:Sulfuric Vortex"
+   ],
+   "do": [
+    {
+     "turn": "op"
+    }
+   ],
+   "expect": {
+    "life": {
+     "me": 40,
+     "op": 38,
+     "op2": 40
+    }
+   }
+  }
+ ]
+}

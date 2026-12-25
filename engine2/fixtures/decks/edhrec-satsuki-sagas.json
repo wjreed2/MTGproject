@@ -1,0 +1,327 @@
+{
+  "name": "Satsuki, the Living Lore (EDHREC average)",
+  "commander": "Satsuki, the Living Lore",
+  "source": "edhrec-average",
+  "cards": [
+    {
+      "name": "Arcane Signet",
+      "qty": 1
+    },
+    {
+      "name": "Power Conduit",
+      "qty": 1
+    },
+    {
+      "name": "Selesnya Signet",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Bountiful Promenade",
+      "qty": 1
+    },
+    {
+      "name": "Canopy Vista",
+      "qty": 1
+    },
+    {
+      "name": "Command Tower",
+      "qty": 1
+    },
+    {
+      "name": "Forest",
+      "qty": 11
+    },
+    {
+      "name": "Fortified Village",
+      "qty": 1
+    },
+    {
+      "name": "Hall of Heliod's Generosity",
+      "qty": 1
+    },
+    {
+      "name": "Karn's Bastion",
+      "qty": 1
+    },
+    {
+      "name": "Nesting Grounds",
+      "qty": 1
+    },
+    {
+      "name": "Overgrown Farmland",
+      "qty": 1
+    },
+    {
+      "name": "Plains",
+      "qty": 10
+    },
+    {
+      "name": "Reliquary Tower",
+      "qty": 1
+    },
+    {
+      "name": "Selesnya Sanctuary",
+      "qty": 1
+    },
+    {
+      "name": "Sungrass Prairie",
+      "qty": 1
+    },
+    {
+      "name": "Sunpetal Grove",
+      "qty": 1
+    },
+    {
+      "name": "Temple Garden",
+      "qty": 1
+    },
+    {
+      "name": "Temple of Plenty",
+      "qty": 1
+    },
+    {
+      "name": "Archon of Sun's Grace",
+      "qty": 1
+    },
+    {
+      "name": "Destiny Spinner",
+      "qty": 1
+    },
+    {
+      "name": "Eidolon of Blossoms",
+      "qty": 1
+    },
+    {
+      "name": "Garnet, Princess of Alexandria",
+      "qty": 1
+    },
+    {
+      "name": "Herald of the Pantheon",
+      "qty": 1
+    },
+    {
+      "name": "Jukai Naturalist",
+      "qty": 1
+    },
+    {
+      "name": "Kami of Transience",
+      "qty": 1
+    },
+    {
+      "name": "Mesa Enchantress",
+      "qty": 1
+    },
+    {
+      "name": "Moon-Blessed Cleric",
+      "qty": 1
+    },
+    {
+      "name": "Sanctum Weaver",
+      "qty": 1
+    },
+    {
+      "name": "Satyr Enchanter",
+      "qty": 1
+    },
+    {
+      "name": "Scholar of New Horizons",
+      "qty": 1
+    },
+    {
+      "name": "Setessan Champion",
+      "qty": 1
+    },
+    {
+      "name": "Starfield Mystic",
+      "qty": 1
+    },
+    {
+      "name": "Summon: Bahamut",
+      "qty": 1
+    },
+    {
+      "name": "Summon: Fenrir",
+      "qty": 1
+    },
+    {
+      "name": "Summon: Knights of Round",
+      "qty": 1
+    },
+    {
+      "name": "Summon: Yojimbo",
+      "qty": 1
+    },
+    {
+      "name": "Sun Titan",
+      "qty": 1
+    },
+    {
+      "name": "Sythis, Harvest's Hand",
+      "qty": 1
+    },
+    {
+      "name": "Weaver of Harmony",
+      "qty": 1
+    },
+    {
+      "name": "Yenna, Redtooth Regent",
+      "qty": 1
+    },
+    {
+      "name": "Azusa's Many Journeys",
+      "qty": 1
+    },
+    {
+      "name": "Battle at the Helvault",
+      "qty": 1
+    },
+    {
+      "name": "Battle for Bretagard",
+      "qty": 1
+    },
+    {
+      "name": "Boseiju Reaches Skyward",
+      "qty": 1
+    },
+    {
+      "name": "Elspeth Conquers Death",
+      "qty": 1
+    },
+    {
+      "name": "Enchantress's Presence",
+      "qty": 1
+    },
+    {
+      "name": "Era of Enlightenment",
+      "qty": 1
+    },
+    {
+      "name": "Fall of the Impostor",
+      "qty": 1
+    },
+    {
+      "name": "Historian's Boon",
+      "qty": 1
+    },
+    {
+      "name": "Jugan Defends the Temple",
+      "qty": 1
+    },
+    {
+      "name": "Love Song of Night and Day",
+      "qty": 1
+    },
+    {
+      "name": "Michiko's Reign of Truth",
+      "qty": 1
+    },
+    {
+      "name": "Sigil of the Empty Throne",
+      "qty": 1
+    },
+    {
+      "name": "Song of Freyalise",
+      "qty": 1
+    },
+    {
+      "name": "Sterling Grove",
+      "qty": 1
+    },
+    {
+      "name": "Tales of Master Seshiro",
+      "qty": 1
+    },
+    {
+      "name": "Teachings of the Kirin",
+      "qty": 1
+    },
+    {
+      "name": "The Binding of the Titans",
+      "qty": 1
+    },
+    {
+      "name": "The Birth of Meletis",
+      "qty": 1
+    },
+    {
+      "name": "The Fall of Lord Konda",
+      "qty": 1
+    },
+    {
+      "name": "The First Iroan Games",
+      "qty": 1
+    },
+    {
+      "name": "The Mending of Dominaria",
+      "qty": 1
+    },
+    {
+      "name": "The Restoration of Eiganjo",
+      "qty": 1
+    },
+    {
+      "name": "The Weatherseed Treaty",
+      "qty": 1
+    },
+    {
+      "name": "Three Blind Mice",
+      "qty": 1
+    },
+    {
+      "name": "Triumph of Gerrard",
+      "qty": 1
+    },
+    {
+      "name": "Beast Within",
+      "qty": 1
+    },
+    {
+      "name": "Path to Exile",
+      "qty": 1
+    },
+    {
+      "name": "Season of Renewal",
+      "qty": 1
+    },
+    {
+      "name": "Storyweave",
+      "qty": 1
+    },
+    {
+      "name": "Swords to Plowshares",
+      "qty": 1
+    },
+    {
+      "name": "Calix, Destiny's Hand",
+      "qty": 1
+    },
+    {
+      "name": "Brilliant Restoration",
+      "qty": 1
+    },
+    {
+      "name": "Clash of the Eikons",
+      "qty": 1
+    },
+    {
+      "name": "Cultivate",
+      "qty": 1
+    },
+    {
+      "name": "Idyllic Tutor",
+      "qty": 1
+    },
+    {
+      "name": "Rampant Growth",
+      "qty": 1
+    },
+    {
+      "name": "Resurgent Belief",
+      "qty": 1
+    }
+  ]
+}

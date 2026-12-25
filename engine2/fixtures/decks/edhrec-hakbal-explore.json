@@ -1,0 +1,335 @@
+{
+  "name": "Hakbal of the Surging Soul (EDHREC average)",
+  "commander": "Hakbal of the Surging Soul",
+  "source": "edhrec-average",
+  "cards": [
+    {
+      "name": "Arcane Signet",
+      "qty": 1
+    },
+    {
+      "name": "Bident of Thassa",
+      "qty": 1
+    },
+    {
+      "name": "Ozolith, the Shattered Spire",
+      "qty": 1
+    },
+    {
+      "name": "Simic Signet",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Swiftfoot Boots",
+      "qty": 1
+    },
+    {
+      "name": "Alchemist's Refuge",
+      "qty": 1
+    },
+    {
+      "name": "Breeding Pool",
+      "qty": 1
+    },
+    {
+      "name": "Command Tower",
+      "qty": 1
+    },
+    {
+      "name": "Dreamroot Cascade",
+      "qty": 1
+    },
+    {
+      "name": "Forest",
+      "qty": 7
+    },
+    {
+      "name": "Hinterland Harbor",
+      "qty": 1
+    },
+    {
+      "name": "Island",
+      "qty": 12
+    },
+    {
+      "name": "Karn's Bastion",
+      "qty": 1
+    },
+    {
+      "name": "Mosswort Bridge",
+      "qty": 1
+    },
+    {
+      "name": "Path of Ancestry",
+      "qty": 1
+    },
+    {
+      "name": "Reliquary Tower",
+      "qty": 1
+    },
+    {
+      "name": "Rogue's Passage",
+      "qty": 1
+    },
+    {
+      "name": "Secluded Courtyard",
+      "qty": 1
+    },
+    {
+      "name": "Simic Growth Chamber",
+      "qty": 1
+    },
+    {
+      "name": "Temple of Mystery",
+      "qty": 1
+    },
+    {
+      "name": "Unclaimed Territory",
+      "qty": 1
+    },
+    {
+      "name": "Vineglimmer Snarl",
+      "qty": 1
+    },
+    {
+      "name": "Yavimaya Coast",
+      "qty": 1
+    },
+    {
+      "name": "Benthic Biomancer",
+      "qty": 1
+    },
+    {
+      "name": "Cold-Eyed Selkie",
+      "qty": 1
+    },
+    {
+      "name": "Deeproot Elite",
+      "qty": 1
+    },
+    {
+      "name": "Deeproot Historian",
+      "qty": 1
+    },
+    {
+      "name": "Emperor Mihail II",
+      "qty": 1
+    },
+    {
+      "name": "Evolution Sage",
+      "qty": 1
+    },
+    {
+      "name": "Herald of Secret Streams",
+      "qty": 1
+    },
+    {
+      "name": "Kiora's Follower",
+      "qty": 1
+    },
+    {
+      "name": "Kopala, Warden of Waves",
+      "qty": 1
+    },
+    {
+      "name": "Kumena, Tyrant of Orazca",
+      "qty": 1
+    },
+    {
+      "name": "Lord of Atlantis",
+      "qty": 1
+    },
+    {
+      "name": "Master of the Pearl Trident",
+      "qty": 1
+    },
+    {
+      "name": "Merfolk Cave-Diver",
+      "qty": 1
+    },
+    {
+      "name": "Merfolk Mistbinder",
+      "qty": 1
+    },
+    {
+      "name": "Merfolk Skydiver",
+      "qty": 1
+    },
+    {
+      "name": "Merfolk Sovereign",
+      "qty": 1
+    },
+    {
+      "name": "Merrow Reejerey",
+      "qty": 1
+    },
+    {
+      "name": "Metallic Mimic",
+      "qty": 1
+    },
+    {
+      "name": "Mist Dancer",
+      "qty": 1
+    },
+    {
+      "name": "Nicanzil, Current Conductor",
+      "qty": 1
+    },
+    {
+      "name": "Prime Speaker Zegana",
+      "qty": 1
+    },
+    {
+      "name": "Realmwalker",
+      "qty": 1
+    },
+    {
+      "name": "Seafloor Oracle",
+      "qty": 1
+    },
+    {
+      "name": "Singer of Swift Rivers",
+      "qty": 1
+    },
+    {
+      "name": "Stonybrook Banneret",
+      "qty": 1
+    },
+    {
+      "name": "Svyelun of Sea and Sky",
+      "qty": 1
+    },
+    {
+      "name": "Tatyova, Benthic Druid",
+      "qty": 1
+    },
+    {
+      "name": "Thieving Skydiver",
+      "qty": 1
+    },
+    {
+      "name": "Tishana's Tidebinder",
+      "qty": 1
+    },
+    {
+      "name": "Tishana, Voice of Thunder",
+      "qty": 1
+    },
+    {
+      "name": "Topography Tracker",
+      "qty": 1
+    },
+    {
+      "name": "Tributary Instructor",
+      "qty": 1
+    },
+    {
+      "name": "Vodalian Hexcatcher",
+      "qty": 1
+    },
+    {
+      "name": "Zegana, Utopian Speaker",
+      "qty": 1
+    },
+    {
+      "name": "Branching Evolution",
+      "qty": 1
+    },
+    {
+      "name": "Deeproot Pilgrimage",
+      "qty": 1
+    },
+    {
+      "name": "Deeproot Waters",
+      "qty": 1
+    },
+    {
+      "name": "Hardened Scales",
+      "qty": 1
+    },
+    {
+      "name": "Kindred Discovery",
+      "qty": 1
+    },
+    {
+      "name": "Merrow Commerce",
+      "qty": 1
+    },
+    {
+      "name": "Reflections of Littjara",
+      "qty": 1
+    },
+    {
+      "name": "Simic Ascendancy",
+      "qty": 1
+    },
+    {
+      "name": "Aetherize",
+      "qty": 1
+    },
+    {
+      "name": "Beast Within",
+      "qty": 1
+    },
+    {
+      "name": "Counterspell",
+      "qty": 1
+    },
+    {
+      "name": "Growth Spiral",
+      "qty": 1
+    },
+    {
+      "name": "Heroic Intervention",
+      "qty": 1
+    },
+    {
+      "name": "Inspiring Call",
+      "qty": 1
+    },
+    {
+      "name": "Quandrix Command",
+      "qty": 1
+    },
+    {
+      "name": "Rapid Hybridization",
+      "qty": 1
+    },
+    {
+      "name": "Ripples of Potential",
+      "qty": 1
+    },
+    {
+      "name": "Ruinous Intrusion",
+      "qty": 1
+    },
+    {
+      "name": "Curse of the Swine",
+      "qty": 1
+    },
+    {
+      "name": "Explore",
+      "qty": 1
+    },
+    {
+      "name": "Kodama's Reach",
+      "qty": 1
+    },
+    {
+      "name": "Raise the Palisade",
+      "qty": 1
+    },
+    {
+      "name": "Ravenform",
+      "qty": 1
+    },
+    {
+      "name": "Wave Goodbye",
+      "qty": 1
+    }
+  ]
+}

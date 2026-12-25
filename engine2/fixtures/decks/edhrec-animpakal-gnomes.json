@@ -1,0 +1,323 @@
+{
+  "name": "Anim Pakal, Thousandth Moon (EDHREC average)",
+  "commander": "Anim Pakal, Thousandth Moon",
+  "source": "edhrec-average",
+  "cards": [
+    {
+      "name": "Arcane Signet",
+      "qty": 1
+    },
+    {
+      "name": "Boros Signet",
+      "qty": 1
+    },
+    {
+      "name": "Idol of Oblivion",
+      "qty": 1
+    },
+    {
+      "name": "Lightning Greaves",
+      "qty": 1
+    },
+    {
+      "name": "Mind Stone",
+      "qty": 1
+    },
+    {
+      "name": "Skullclamp",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Swiftfoot Boots",
+      "qty": 1
+    },
+    {
+      "name": "Talisman of Conviction",
+      "qty": 1
+    },
+    {
+      "name": "Tarrian's Soulcleaver",
+      "qty": 1
+    },
+    {
+      "name": "Thousand Moons Smithy",
+      "qty": 1
+    },
+    {
+      "name": "Battlefield Forge",
+      "qty": 1
+    },
+    {
+      "name": "Boros Garrison",
+      "qty": 1
+    },
+    {
+      "name": "Clifftop Retreat",
+      "qty": 1
+    },
+    {
+      "name": "Command Tower",
+      "qty": 1
+    },
+    {
+      "name": "Exotic Orchard",
+      "qty": 1
+    },
+    {
+      "name": "Furycalm Snarl",
+      "qty": 1
+    },
+    {
+      "name": "Mountain",
+      "qty": 10
+    },
+    {
+      "name": "Plains",
+      "qty": 12
+    },
+    {
+      "name": "Restless Bivouac",
+      "qty": 1
+    },
+    {
+      "name": "Rogue's Passage",
+      "qty": 1
+    },
+    {
+      "name": "Rugged Prairie",
+      "qty": 1
+    },
+    {
+      "name": "Sacred Foundry",
+      "qty": 1
+    },
+    {
+      "name": "Spectator Seating",
+      "qty": 1
+    },
+    {
+      "name": "Sunbillow Verge",
+      "qty": 1
+    },
+    {
+      "name": "Sundown Pass",
+      "qty": 1
+    },
+    {
+      "name": "Temple of Triumph",
+      "qty": 1
+    },
+    {
+      "name": "Agate Instigator",
+      "qty": 1
+    },
+    {
+      "name": "Arabella, Abandoned Doll",
+      "qty": 1
+    },
+    {
+      "name": "Belladonna Took",
+      "qty": 1
+    },
+    {
+      "name": "Cyberman Patrol",
+      "qty": 1
+    },
+    {
+      "name": "Devilish Valet",
+      "qty": 1
+    },
+    {
+      "name": "Enduring Innocence",
+      "qty": 1
+    },
+    {
+      "name": "Goldnight Commander",
+      "qty": 1
+    },
+    {
+      "name": "Guide of Souls",
+      "qty": 1
+    },
+    {
+      "name": "Ingenious Artillerist",
+      "qty": 1
+    },
+    {
+      "name": "Kirol, Attentive First-Year",
+      "qty": 1
+    },
+    {
+      "name": "Lae'zel, Vlaakith's Champion",
+      "qty": 1
+    },
+    {
+      "name": "Losheel, Clockwork Scholar",
+      "qty": 1
+    },
+    {
+      "name": "Luminarch Aspirant",
+      "qty": 1
+    },
+    {
+      "name": "Mentor of the Meek",
+      "qty": 1
+    },
+    {
+      "name": "Molten Gatekeeper",
+      "qty": 1
+    },
+    {
+      "name": "Mondrak, Glory Dominus",
+      "qty": 1
+    },
+    {
+      "name": "Neyali, Suns' Vanguard",
+      "qty": 1
+    },
+    {
+      "name": "Ojer Taq, Deepest Foundation",
+      "qty": 1
+    },
+    {
+      "name": "Orzhov Advokist",
+      "qty": 1
+    },
+    {
+      "name": "Purphoros, God of the Forge",
+      "qty": 1
+    },
+    {
+      "name": "Reckless Fireweaver",
+      "qty": 1
+    },
+    {
+      "name": "Rosie Cotton of South Lane",
+      "qty": 1
+    },
+    {
+      "name": "Rumor Gatherer",
+      "qty": 1
+    },
+    {
+      "name": "Selfless Spirit",
+      "qty": 1
+    },
+    {
+      "name": "Weftstalker Ardent",
+      "qty": 1
+    },
+    {
+      "name": "Welcoming Vampire",
+      "qty": 1
+    },
+    {
+      "name": "Witty Roastmaster",
+      "qty": 1
+    },
+    {
+      "name": "Caretaker's Talent",
+      "qty": 1
+    },
+    {
+      "name": "Cathars' Crusade",
+      "qty": 1
+    },
+    {
+      "name": "Goblin Bombardment",
+      "qty": 1
+    },
+    {
+      "name": "Impact Tremors",
+      "qty": 1
+    },
+    {
+      "name": "Intangible Virtue",
+      "qty": 1
+    },
+    {
+      "name": "Noble Heritage",
+      "qty": 1
+    },
+    {
+      "name": "Reconnaissance",
+      "qty": 1
+    },
+    {
+      "name": "Warleader's Call",
+      "qty": 1
+    },
+    {
+      "name": "Windcrag Siege",
+      "qty": 1
+    },
+    {
+      "name": "Boros Charm",
+      "qty": 1
+    },
+    {
+      "name": "Chaos Warp",
+      "qty": 1
+    },
+    {
+      "name": "Dispatch",
+      "qty": 1
+    },
+    {
+      "name": "Flawless Maneuver",
+      "qty": 1
+    },
+    {
+      "name": "Generous Gift",
+      "qty": 1
+    },
+    {
+      "name": "Path to Exile",
+      "qty": 1
+    },
+    {
+      "name": "Stroke of Midnight",
+      "qty": 1
+    },
+    {
+      "name": "Swords to Plowshares",
+      "qty": 1
+    },
+    {
+      "name": "Take Up the Shield",
+      "qty": 1
+    },
+    {
+      "name": "Unbreakable Formation",
+      "qty": 1
+    },
+    {
+      "name": "Elspeth, Storm Slayer",
+      "qty": 1
+    },
+    {
+      "name": "Angelfire Ignition",
+      "qty": 1
+    },
+    {
+      "name": "Austere Command",
+      "qty": 1
+    },
+    {
+      "name": "Blasphemous Act",
+      "qty": 1
+    },
+    {
+      "name": "Hour of Reckoning",
+      "qty": 1
+    },
+    {
+      "name": "Requisition Raid",
+      "qty": 1
+    }
+  ]
+}

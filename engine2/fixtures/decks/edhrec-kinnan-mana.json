@@ -1,0 +1,375 @@
+{
+  "name": "Kinnan, Bonder Prodigy (EDHREC average)",
+  "commander": "Kinnan, Bonder Prodigy",
+  "source": "edhrec-average",
+  "cards": [
+    {
+      "name": "Arcane Signet",
+      "qty": 1
+    },
+    {
+      "name": "Basalt Monolith",
+      "qty": 1
+    },
+    {
+      "name": "Chrome Mox",
+      "qty": 1
+    },
+    {
+      "name": "Fellwar Stone",
+      "qty": 1
+    },
+    {
+      "name": "Lotus Petal",
+      "qty": 1
+    },
+    {
+      "name": "Mana Vault",
+      "qty": 1
+    },
+    {
+      "name": "Mirage Mirror",
+      "qty": 1
+    },
+    {
+      "name": "Mox Amber",
+      "qty": 1
+    },
+    {
+      "name": "Mox Diamond",
+      "qty": 1
+    },
+    {
+      "name": "Mox Opal",
+      "qty": 1
+    },
+    {
+      "name": "Simic Signet",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Springleaf Drum",
+      "qty": 1
+    },
+    {
+      "name": "Talisman of Curiosity",
+      "qty": 1
+    },
+    {
+      "name": "Ancient Tomb",
+      "qty": 1
+    },
+    {
+      "name": "Boseiju, Who Endures",
+      "qty": 1
+    },
+    {
+      "name": "Breeding Pool",
+      "qty": 1
+    },
+    {
+      "name": "City of Brass",
+      "qty": 1
+    },
+    {
+      "name": "Command Tower",
+      "qty": 1
+    },
+    {
+      "name": "Flooded Strand",
+      "qty": 1
+    },
+    {
+      "name": "Forest",
+      "qty": 4
+    },
+    {
+      "name": "Gaea's Cradle",
+      "qty": 1
+    },
+    {
+      "name": "Gemstone Caverns",
+      "qty": 1
+    },
+    {
+      "name": "Island",
+      "qty": 5
+    },
+    {
+      "name": "Mana Confluence",
+      "qty": 1
+    },
+    {
+      "name": "Misty Rainforest",
+      "qty": 1
+    },
+    {
+      "name": "Otawara, Soaring City",
+      "qty": 1
+    },
+    {
+      "name": "Polluted Delta",
+      "qty": 1
+    },
+    {
+      "name": "Rejuvenating Springs",
+      "qty": 1
+    },
+    {
+      "name": "Scalding Tarn",
+      "qty": 1
+    },
+    {
+      "name": "Treasure Vault",
+      "qty": 1
+    },
+    {
+      "name": "Tropical Island",
+      "qty": 1
+    },
+    {
+      "name": "Waterlogged Grove",
+      "qty": 1
+    },
+    {
+      "name": "Wooded Foothills",
+      "qty": 1
+    },
+    {
+      "name": "Yavimaya Coast",
+      "qty": 1
+    },
+    {
+      "name": "Badgermole Cub",
+      "qty": 1
+    },
+    {
+      "name": "Birds of Paradise",
+      "qty": 1
+    },
+    {
+      "name": "Bloom Tender",
+      "qty": 1
+    },
+    {
+      "name": "Clever Impersonator",
+      "qty": 1
+    },
+    {
+      "name": "Colossal Skyturtle",
+      "qty": 1
+    },
+    {
+      "name": "Consecrated Sphinx",
+      "qty": 1
+    },
+    {
+      "name": "Delighted Halfling",
+      "qty": 1
+    },
+    {
+      "name": "Drift of Phantasms",
+      "qty": 1
+    },
+    {
+      "name": "Elvish Mystic",
+      "qty": 1
+    },
+    {
+      "name": "Elvish Spirit Guide",
+      "qty": 1
+    },
+    {
+      "name": "Endurance",
+      "qty": 1
+    },
+    {
+      "name": "Enduring Vitality",
+      "qty": 1
+    },
+    {
+      "name": "Faerie Mastermind",
+      "qty": 1
+    },
+    {
+      "name": "Fyndhorn Elves",
+      "qty": 1
+    },
+    {
+      "name": "High Fae Trickster",
+      "qty": 1
+    },
+    {
+      "name": "Hullbreaker Horror",
+      "qty": 1
+    },
+    {
+      "name": "Llanowar Elves",
+      "qty": 1
+    },
+    {
+      "name": "Nezahal, Primal Tide",
+      "qty": 1
+    },
+    {
+      "name": "Nyxbloom Ancient",
+      "qty": 1
+    },
+    {
+      "name": "Phyrexian Metamorph",
+      "qty": 1
+    },
+    {
+      "name": "Seedborn Muse",
+      "qty": 1
+    },
+    {
+      "name": "Shang-Chi, Master of Kung Fu",
+      "qty": 1
+    },
+    {
+      "name": "Spellskite",
+      "qty": 1
+    },
+    {
+      "name": "Thrasios, Triton Hero",
+      "qty": 1
+    },
+    {
+      "name": "Tidespout Tyrant",
+      "qty": 1
+    },
+    {
+      "name": "Trophy Mage",
+      "qty": 1
+    },
+    {
+      "name": "Valley Floodcaller",
+      "qty": 1
+    },
+    {
+      "name": "Walking Ballista",
+      "qty": 1
+    },
+    {
+      "name": "Wan Shi Tong, Librarian",
+      "qty": 1
+    },
+    {
+      "name": "Wandering Archaic",
+      "qty": 1
+    },
+    {
+      "name": "Freed from the Real",
+      "qty": 1
+    },
+    {
+      "name": "Mirrormade",
+      "qty": 1
+    },
+    {
+      "name": "Mystic Remora",
+      "qty": 1
+    },
+    {
+      "name": "Rhystic Study",
+      "qty": 1
+    },
+    {
+      "name": "Sylvan Library",
+      "qty": 1
+    },
+    {
+      "name": "An Offer You Can't Refuse",
+      "qty": 1
+    },
+    {
+      "name": "Chord of Calling",
+      "qty": 1
+    },
+    {
+      "name": "Crop Rotation",
+      "qty": 1
+    },
+    {
+      "name": "Cyclonic Rift",
+      "qty": 1
+    },
+    {
+      "name": "Dramatic Reversal",
+      "qty": 1
+    },
+    {
+      "name": "Fierce Guardianship",
+      "qty": 1
+    },
+    {
+      "name": "Flusterstorm",
+      "qty": 1
+    },
+    {
+      "name": "Force of Negation",
+      "qty": 1
+    },
+    {
+      "name": "Force of Will",
+      "qty": 1
+    },
+    {
+      "name": "Mental Misstep",
+      "qty": 1
+    },
+    {
+      "name": "Mindbreak Trap",
+      "qty": 1
+    },
+    {
+      "name": "Pact of Negation",
+      "qty": 1
+    },
+    {
+      "name": "Sink into Stupor",
+      "qty": 1
+    },
+    {
+      "name": "Swan Song",
+      "qty": 1
+    },
+    {
+      "name": "Veil of Summer",
+      "qty": 1
+    },
+    {
+      "name": "Worldly Tutor",
+      "qty": 1
+    },
+    {
+      "name": "Tezzeret the Seeker",
+      "qty": 1
+    },
+    {
+      "name": "Fabricate",
+      "qty": 1
+    },
+    {
+      "name": "Finale of Devastation",
+      "qty": 1
+    },
+    {
+      "name": "Green Sun's Zenith",
+      "qty": 1
+    },
+    {
+      "name": "Nature's Rhythm",
+      "qty": 1
+    },
+    {
+      "name": "Transmute Artifact",
+      "qty": 1
+    }
+  ]
+}

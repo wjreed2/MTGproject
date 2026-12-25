@@ -1,0 +1,367 @@
+{
+  "name": "Aragorn, the Uniter (EDHREC average)",
+  "commander": "Aragorn, the Uniter",
+  "source": "edhrec-average",
+  "cards": [
+    {
+      "name": "Arcane Signet",
+      "qty": 1
+    },
+    {
+      "name": "Chromatic Lantern",
+      "qty": 1
+    },
+    {
+      "name": "Fellwar Stone",
+      "qty": 1
+    },
+    {
+      "name": "Horn of Gondor",
+      "qty": 1
+    },
+    {
+      "name": "Lightning Greaves",
+      "qty": 1
+    },
+    {
+      "name": "Mithril Coat",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Swiftfoot Boots",
+      "qty": 1
+    },
+    {
+      "name": "Breeding Pool",
+      "qty": 1
+    },
+    {
+      "name": "Canopy Vista",
+      "qty": 1
+    },
+    {
+      "name": "Clifftop Retreat",
+      "qty": 1
+    },
+    {
+      "name": "Command Tower",
+      "qty": 1
+    },
+    {
+      "name": "Evolving Wilds",
+      "qty": 1
+    },
+    {
+      "name": "Exotic Orchard",
+      "qty": 1
+    },
+    {
+      "name": "Flooded Strand",
+      "qty": 1
+    },
+    {
+      "name": "Forest",
+      "qty": 3
+    },
+    {
+      "name": "Great Hall of the Citadel",
+      "qty": 1
+    },
+    {
+      "name": "Hallowed Fountain",
+      "qty": 1
+    },
+    {
+      "name": "Island",
+      "qty": 4
+    },
+    {
+      "name": "Jetmir's Garden",
+      "qty": 1
+    },
+    {
+      "name": "Ketria Triome",
+      "qty": 1
+    },
+    {
+      "name": "Minas Tirith",
+      "qty": 1
+    },
+    {
+      "name": "Mountain",
+      "qty": 3
+    },
+    {
+      "name": "Path of Ancestry",
+      "qty": 1
+    },
+    {
+      "name": "Plains",
+      "qty": 3
+    },
+    {
+      "name": "Prairie Stream",
+      "qty": 1
+    },
+    {
+      "name": "Raugrin Triome",
+      "qty": 1
+    },
+    {
+      "name": "Rejuvenating Springs",
+      "qty": 1
+    },
+    {
+      "name": "Rivendell",
+      "qty": 1
+    },
+    {
+      "name": "Sacred Foundry",
+      "qty": 1
+    },
+    {
+      "name": "Spara's Headquarters",
+      "qty": 1
+    },
+    {
+      "name": "Steam Vents",
+      "qty": 1
+    },
+    {
+      "name": "Stomping Ground",
+      "qty": 1
+    },
+    {
+      "name": "Temple Garden",
+      "qty": 1
+    },
+    {
+      "name": "Windswept Heath",
+      "qty": 1
+    },
+    {
+      "name": "Aragorn and Arwen, Wed",
+      "qty": 1
+    },
+    {
+      "name": "Aragorn, Hornburg Hero",
+      "qty": 1
+    },
+    {
+      "name": "Aragorn, King of Gondor",
+      "qty": 1
+    },
+    {
+      "name": "Birds of Paradise",
+      "qty": 1
+    },
+    {
+      "name": "Bloom Tender",
+      "qty": 1
+    },
+    {
+      "name": "Boromir, Warden of the Tower",
+      "qty": 1
+    },
+    {
+      "name": "Chulane, Teller of Tales",
+      "qty": 1
+    },
+    {
+      "name": "Delighted Halfling",
+      "qty": 1
+    },
+    {
+      "name": "Faeburrow Elder",
+      "qty": 1
+    },
+    {
+      "name": "Fallaji Wayfarer",
+      "qty": 1
+    },
+    {
+      "name": "Faramir, Prince of Ithilien",
+      "qty": 1
+    },
+    {
+      "name": "Faramir, Steward of Gondor",
+      "qty": 1
+    },
+    {
+      "name": "Galadriel, Light of Valinor",
+      "qty": 1
+    },
+    {
+      "name": "General Ferrous Rokiric",
+      "qty": 1
+    },
+    {
+      "name": "Hero of Precinct One",
+      "qty": 1
+    },
+    {
+      "name": "Inga and Esika",
+      "qty": 1
+    },
+    {
+      "name": "Katilda, Dawnhart Prime",
+      "qty": 1
+    },
+    {
+      "name": "Merry, Esquire of Rohan",
+      "qty": 1
+    },
+    {
+      "name": "Noble Hierarch",
+      "qty": 1
+    },
+    {
+      "name": "Pippin, Guard of the Citadel",
+      "qty": 1
+    },
+    {
+      "name": "Prince Imrahil the Fair",
+      "qty": 1
+    },
+    {
+      "name": "Rienne, Angel of Rebirth",
+      "qty": 1
+    },
+    {
+      "name": "Surrak Dragonclaw",
+      "qty": 1
+    },
+    {
+      "name": "Théoden, King of Rohan",
+      "qty": 1
+    },
+    {
+      "name": "Éomer, King of Rohan",
+      "qty": 1
+    },
+    {
+      "name": "Éowyn, Fearless Knight",
+      "qty": 1
+    },
+    {
+      "name": "Éowyn, Shieldmaiden",
+      "qty": 1
+    },
+    {
+      "name": "Annie Joins Up",
+      "qty": 1
+    },
+    {
+      "name": "Elven Chorus",
+      "qty": 1
+    },
+    {
+      "name": "Flowering of the White Tree",
+      "qty": 1
+    },
+    {
+      "name": "Rhythm of the Wild",
+      "qty": 1
+    },
+    {
+      "name": "Rising of the Day",
+      "qty": 1
+    },
+    {
+      "name": "Trace of Abundance",
+      "qty": 1
+    },
+    {
+      "name": "Whirlwind of Thought",
+      "qty": 1
+    },
+    {
+      "name": "Bant Charm",
+      "qty": 1
+    },
+    {
+      "name": "Boros Charm",
+      "qty": 1
+    },
+    {
+      "name": "Brokers Charm",
+      "qty": 1
+    },
+    {
+      "name": "Cabaretti Charm",
+      "qty": 1
+    },
+    {
+      "name": "Counterspell",
+      "qty": 1
+    },
+    {
+      "name": "Dovin's Veto",
+      "qty": 1
+    },
+    {
+      "name": "Friendly Rivalry",
+      "qty": 1
+    },
+    {
+      "name": "Growth Spiral",
+      "qty": 1
+    },
+    {
+      "name": "Heroic Intervention",
+      "qty": 1
+    },
+    {
+      "name": "Jeskai Charm",
+      "qty": 1
+    },
+    {
+      "name": "Naya Charm",
+      "qty": 1
+    },
+    {
+      "name": "Path to Exile",
+      "qty": 1
+    },
+    {
+      "name": "Swords to Plowshares",
+      "qty": 1
+    },
+    {
+      "name": "Cultivate",
+      "qty": 1
+    },
+    {
+      "name": "Farseek",
+      "qty": 1
+    },
+    {
+      "name": "Forth Eorlingas!",
+      "qty": 1
+    },
+    {
+      "name": "Nature's Lore",
+      "qty": 1
+    },
+    {
+      "name": "Rampant Growth",
+      "qty": 1
+    },
+    {
+      "name": "Supreme Verdict",
+      "qty": 1
+    },
+    {
+      "name": "Taunt from the Rampart",
+      "qty": 1
+    },
+    {
+      "name": "Three Visits",
+      "qty": 1
+    }
+  ]
+}

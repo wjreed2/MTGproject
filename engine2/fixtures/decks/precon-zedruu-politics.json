@@ -1,0 +1,303 @@
+{
+  "name": "Political Puppets (Commander 2011)",
+  "commander": "Zedruu the Greathearted",
+  "source": "precon",
+  "cards": [
+    {
+      "name": "Azorius Chancery",
+      "qty": 1
+    },
+    {
+      "name": "Boros Garrison",
+      "qty": 1
+    },
+    {
+      "name": "Command Tower",
+      "qty": 1
+    },
+    {
+      "name": "Evolving Wilds",
+      "qty": 1
+    },
+    {
+      "name": "Island",
+      "qty": 12
+    },
+    {
+      "name": "Izzet Boilerworks",
+      "qty": 1
+    },
+    {
+      "name": "Mountain",
+      "qty": 8
+    },
+    {
+      "name": "Plains",
+      "qty": 8
+    },
+    {
+      "name": "Terramorphic Expanse",
+      "qty": 1
+    },
+    {
+      "name": "Arbiter of Knollridge",
+      "qty": 1
+    },
+    {
+      "name": "Azorius Guildmage",
+      "qty": 1
+    },
+    {
+      "name": "Brion Stoutarm",
+      "qty": 1
+    },
+    {
+      "name": "Chromeshell Crab",
+      "qty": 1
+    },
+    {
+      "name": "Court Hussar",
+      "qty": 1
+    },
+    {
+      "name": "Dominus of Fealty",
+      "qty": 1
+    },
+    {
+      "name": "False Prophet",
+      "qty": 1
+    },
+    {
+      "name": "Flametongue Kavu",
+      "qty": 1
+    },
+    {
+      "name": "Fog Bank",
+      "qty": 1
+    },
+    {
+      "name": "Goblin Cadets",
+      "qty": 1
+    },
+    {
+      "name": "Gomazoa",
+      "qty": 1
+    },
+    {
+      "name": "Guard Gomazoa",
+      "qty": 1
+    },
+    {
+      "name": "Izzet Chronarch",
+      "qty": 1
+    },
+    {
+      "name": "Jötun Grunt",
+      "qty": 1
+    },
+    {
+      "name": "Nin, the Pain Artist",
+      "qty": 1
+    },
+    {
+      "name": "Numot, the Devastator",
+      "qty": 1
+    },
+    {
+      "name": "Plumeveil",
+      "qty": 1
+    },
+    {
+      "name": "Rapacious One",
+      "qty": 1
+    },
+    {
+      "name": "Ruhan of the Fomori",
+      "qty": 1
+    },
+    {
+      "name": "Spurnmage Advocate",
+      "qty": 1
+    },
+    {
+      "name": "Vedalken Plotter",
+      "qty": 1
+    },
+    {
+      "name": "Wall of Denial",
+      "qty": 1
+    },
+    {
+      "name": "Wall of Omens",
+      "qty": 1
+    },
+    {
+      "name": "Windborn Muse",
+      "qty": 1
+    },
+    {
+      "name": "Brainstorm",
+      "qty": 1
+    },
+    {
+      "name": "Chaos Warp",
+      "qty": 1
+    },
+    {
+      "name": "Flusterstorm",
+      "qty": 1
+    },
+    {
+      "name": "Lash Out",
+      "qty": 1
+    },
+    {
+      "name": "Murmurs from Beyond",
+      "qty": 1
+    },
+    {
+      "name": "Oblation",
+      "qty": 1
+    },
+    {
+      "name": "Perilous Research",
+      "qty": 1
+    },
+    {
+      "name": "Pollen Lullaby",
+      "qty": 1
+    },
+    {
+      "name": "Punishing Fire",
+      "qty": 1
+    },
+    {
+      "name": "Reins of Power",
+      "qty": 1
+    },
+    {
+      "name": "Repulse",
+      "qty": 1
+    },
+    {
+      "name": "Scattering Stroke",
+      "qty": 1
+    },
+    {
+      "name": "Spell Crumple",
+      "qty": 1
+    },
+    {
+      "name": "Vision Skeins",
+      "qty": 1
+    },
+    {
+      "name": "Whirlpool Whelm",
+      "qty": 1
+    },
+    {
+      "name": "Wild Ricochet",
+      "qty": 1
+    },
+    {
+      "name": "Armillary Sphere",
+      "qty": 1
+    },
+    {
+      "name": "Champion's Helm",
+      "qty": 1
+    },
+    {
+      "name": "Darksteel Ingot",
+      "qty": 1
+    },
+    {
+      "name": "Dreamstone Hedron",
+      "qty": 1
+    },
+    {
+      "name": "Fellwar Stone",
+      "qty": 1
+    },
+    {
+      "name": "Howling Mine",
+      "qty": 1
+    },
+    {
+      "name": "Lightning Greaves",
+      "qty": 1
+    },
+    {
+      "name": "Prophetic Prism",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Crescendo of War",
+      "qty": 1
+    },
+    {
+      "name": "Ghostly Prison",
+      "qty": 1
+    },
+    {
+      "name": "Journey to Nowhere",
+      "qty": 1
+    },
+    {
+      "name": "Martyr's Bond",
+      "qty": 1
+    },
+    {
+      "name": "Prison Term",
+      "qty": 1
+    },
+    {
+      "name": "Propaganda",
+      "qty": 1
+    },
+    {
+      "name": "Soul Snare",
+      "qty": 1
+    },
+    {
+      "name": "Vow of Duty",
+      "qty": 1
+    },
+    {
+      "name": "Vow of Flight",
+      "qty": 1
+    },
+    {
+      "name": "Vow of Lightning",
+      "qty": 1
+    },
+    {
+      "name": "Austere Command",
+      "qty": 1
+    },
+    {
+      "name": "Breath of Darigaaz",
+      "qty": 1
+    },
+    {
+      "name": "Death by Dragons",
+      "qty": 1
+    },
+    {
+      "name": "Insurrection",
+      "qty": 1
+    },
+    {
+      "name": "Skyscribing",
+      "qty": 1
+    },
+    {
+      "name": "Trade Secrets",
+      "qty": 1
+    }
+  ]
+}

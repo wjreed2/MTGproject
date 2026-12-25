@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pod Sim Review</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout: one column. Results for every deck first, then one game at a time as a four-lane timeline with the turn's log beside it. */
+  --bg: #f4f5f2; --panel: #ffffff; --ink: #1c2422; --muted: #5d6b67; --line: #d9ded9; --grid: #e9ece8;
+  --accent: #0f6b5c; --accent-soft: #dcefe9;
+  --good: #1f7a3f; --warn: #a15c00; --bad: #a3271f; --warn-soft: #fbefd9; --good-soft: #e0f1e5;
+  --seat-1: #257de0; --seat-2: #f47230; --seat-3: #00b894; --seat-4: #f2a600; --seq: #1b64be;
+  --display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #121716; --panel: #1a211f; --ink: #e6ece9; --muted: #98a6a1; --line: #2c3633; --grid: #232c29;
+    --accent: #5fc9b3; --accent-soft: #1d3530;
+    --good: #6fce8c; --warn: #e3a94f; --bad: #f08a80; --warn-soft: #33290f; --good-soft: #1b3324;
+    --seat-1: #338ced; --seat-2: #e76624; --seat-3: #00a888; --seat-4: #d28e05; --seq: #338ced;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121716; --panel: #1a211f; --ink: #e6ece9; --muted: #98a6a1; --line: #2c3633; --grid: #232c29;
+  --accent: #5fc9b3; --accent-soft: #1d3530;
+  --good: #6fce8c; --warn: #e3a94f; --bad: #f08a80; --warn-soft: #33290f; --good-soft: #1b3324;
+  --seat-1: #338ced; --seat-2: #e76624; --seat-3: #00a888; --seat-4: #d28e05; --seq: #338ced;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--body); }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; }
+h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 20px; font-weight: 700; }
+h3 { font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-family: var(--body); }
+p { margin: 0; }
+main { max-width: 1240px; margin: 0 auto; padding: 28px 20px 64px; display: flex; flex-direction: column; gap: 28px; }
+.lede { color: var(--muted); max-width: 70ch; margin-top: 6px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
+.note { color: var(--muted); font-size: 13.5px; max-width: 78ch; }
+.num { font-variant-numeric: tabular-nums; }
+.stats { display: flex; flex-wrap: wrap; gap: 12px 36px; }
+.stat b { display: block; font: 700 24px/1.1 var(--display); font-variant-numeric: tabular-nums; }
+.stat span { color: var(--muted); font-size: 13px; }
+.seats { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; }
+.seatbar { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--muted); }
+.seatbar i { display: block; height: 8px; border-radius: 0 4px 4px 0; background: var(--accent); }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th { text-align: left; font: 500 12px var(--body); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; vertical-align: bottom; }
+td { padding: 7px 10px; border-bottom: 1px solid var(--grid); vertical-align: middle; }
+tr:last-child td { border-bottom: 0; }
+td.r, th.r { text-align: right; }
+.deckname { font-weight: 600; white-space: nowrap; }
+.sub { color: var(--muted); font-size: 12.5px; }
+.bar { position: relative; width: 150px; height: 10px; background: var(--grid); border-radius: 0 4px 4px 0; }
+.bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); border-radius: 0 4px 4px 0; }
+.bar u { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); opacity: 0.55; }
+.chip { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap; border: 1px solid var(--line); color: var(--muted); }
+.chip.ok { background: var(--good-soft); color: var(--good); border-color: transparent; }
+.chip.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+.hist rect { fill: var(--muted); opacity: 0.55; }
+.hist rect.early { fill: var(--warn); opacity: 1; }
+.hist line { stroke: var(--ink); stroke-width: 1.5; }
+.heat td { text-align: center; padding: 0; border: 2px solid var(--panel); }
+.heat td.cell { width: 86px; height: 30px; font-variant-numeric: tabular-nums; font-size: 13px; cursor: default; border-radius: 4px; }
+.heat td.cell.thin { color: var(--muted); font-size: 12px; }
+.heat td.name { text-align: left; padding: 0 12px 0 0; white-space: nowrap; }
+.heat th { white-space: normal; text-align: center; max-width: 86px; line-height: 1.2; text-transform: none; letter-spacing: 0; font-size: 12px; }
+.heat th:first-child { text-align: left; }
+.games { display: flex; flex-wrap: wrap; gap: 8px; }
+.games button { font: 500 13px var(--body); color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; cursor: pointer; text-align: left; }
+.games button small { display: block; color: var(--muted); font-weight: 400; }
+.games button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+button:focus-visible, .tl:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.gamewrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.tl { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.tl svg { display: block; }
+.tl text { font-family: var(--body); fill: var(--muted); font-size: 11px; }
+.tl text.lane { fill: var(--ink); font-size: 13px; font-weight: 600; }
+.tl text.life { font-family: var(--mono); font-size: 10px; font-variant-numeric: tabular-nums; }
+.tl .hit { fill: transparent; cursor: pointer; }
+.tl .hit:hover, .tl .hit.on { fill: var(--ink); fill-opacity: 0.06; }
+.tl .hit.pin { fill: var(--accent); fill-opacity: 0.14; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12.5px; color: var(--muted); align-items: center; }
+.legend svg { vertical-align: -3px; margin-right: 5px; }
+.turn { border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-height: 220px; }
+.turn h2 { font-size: 17px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.lives { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 6px 16px; font-size: 13px; }
+.lives div { display: flex; flex-wrap: wrap; gap: 2px 7px; align-items: baseline; min-width: 0; }
+.lives b { font-variant-numeric: tabular-nums; }
+.lives .d { color: var(--bad); font-variant-numeric: tabular-nums; }
+.lives .u { color: var(--good); font-variant-numeric: tabular-nums; }
+.lives .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.log { font: 12.5px/1.55 var(--mono); max-height: 420px; overflow: auto; border-top: 1px solid var(--grid); padding-top: 8px; }
+.log div { white-space: pre-wrap; padding-left: 18px; text-indent: -18px; }
+.log .sw { width: 8px; height: 8px; margin-right: 8px; }
+.log .hd { font-weight: 500; color: var(--muted); }
+.log .dim { color: var(--muted); }
+.log .bad { color: var(--bad); font-weight: 500; }
+.log .good { color: var(--good); font-weight: 500; }
+.log .combo { color: var(--accent); font-weight: 500; }
+select { font: 14px var(--body); color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
+details summary { cursor: pointer; font-weight: 500; }
+@media (min-width: 1080px) { .gamewrap.side { grid-template-columns: minmax(0, 1.25fr) minmax(340px, 1fr); align-items: start; } }
+@media (prefers-reduced-motion: no-preference) { .tl .hit { transition: fill-opacity 0.08s; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Pod Sim Review</h1>
+    <p class="lede" id="lede"></p>
+  </header>
+
+  <section class="panel">
+    <div class="stats" id="stats"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Decks against the field</h2>
+    <p class="note">Four decks at a table, so 25% is par (the dark tick). The small chart is when the deck's own wins happen, turn 4 to 20; the line is the earliest turn its list bracket expects a game to end, and wins before it are highlighted.</p>
+    <div class="scroll"><table id="decks"></table></div>
+    <p class="note" id="bracketnote"></p>
+  </section>
+
+  <section class="panel">
+    <h2>Win rate against each archetype</h2>
+    <p class="note">Each cell is the deck's win rate in games with at least one deck of that archetype in another seat. Darker is higher. Cells built on fewer than 40 games are shown faint. Hover a cell for the number of games.</p>
+    <div class="scroll"><table class="heat" id="heat"></table></div>
+  </section>
+
+  <section class="panel">
+    <h2>Games as timelines</h2>
+    <p class="note">One lane per player, one dot per turn in turn order. A curve from a dot to another lane is life that player took from them that turn; thicker is more. Hover a turn to read what happened, click to keep it, arrow keys to step.</p>
+    <div class="games" id="gamelist"></div>
+    <div class="legend" id="legend"></div>
+    <div class="gamewrap">
+      <div class="tl scroll" id="tl" tabindex="0" aria-label="Game timeline. Use the left and right arrow keys to step through turns."></div>
+      <div class="turn" id="turn" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="learnpanel" hidden>
+    <h2>What each pilot learned</h2>
+    <p class="note" id="learnnote"></p>
+    <div class="scroll"><table id="learn"></table></div>
+  </section>
+
+  <section class="panel">
+    <h2>What the simulator skipped</h2>
+    <p class="note">Card text the simulator could not play is skipped, never guessed. A deck that leans on skipped cards is under-rated here.</p>
+    <div><label class="sub" for="skipdeck">Deck </label><select id="skipdeck"></select></div>
+    <div class="scroll"><table id="skips"></table></div>
+  </section>
+</main>
+
+<script src="review-data.js"></script>
+<script>
+(function () {
+  var D = window.SIM_REVIEW;
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var pct = function (x) { return Math.round(x * 100) + '%'; };
+  var short = function (n) { return String(n).split(',')[0]; };
+  var SEAT = ['var(--seat-1)', 'var(--seat-2)', 'var(--seat-3)', 'var(--seat-4)'];
+
+  $('lede').textContent = D.games.toLocaleString() + ' four-player games between ' + D.decks.length + ' decks: ' + D.pods + ' random tables of four, ' + D.perPod +
+    ' games each with the seating rotated. Every player has a stack, priority and a pilot that looks for its deck’s combos. Generated ' + D.generated + '.';
+
+  // ── headline numbers ───────────────────────────────────────────────────────
+  var mx = Math.max.apply(null, D.seatShare);
+  $('stats').innerHTML =
+    '<div class="stat"><b>' + D.games.toLocaleString() + '</b><span>games played</span></div>' +
+    '<div class="stat"><b>' + D.medianLength + '</b><span>turns in a typical game</span></div>' +
+    '<div class="stat"><b>' + D.noWinner + '</b><span>games with no winner by turn ' + D.maxTurns + '</span></div>' +
+    '<div class="stat"><span>Wins by seat (turn order)</span><div class="seats">' + D.seatShare.map(function (s, i) {
+      return '<div class="seatbar"><span class="num">Seat ' + (i + 1) + ' · ' + pct(s) + '</span><i style="width:' + Math.round(110 * s / mx) + 'px"></i></div>';
+    }).join('') + '</div></div>';
+
+  // ── deck table ─────────────────────────────────────────────────────────────
+  function hist(d) {
+    var h = d.winTurnHist, from = 4, to = 20, w = 6, H = 26, top = Math.max.apply(null, h.slice(from, to + 1).concat([1]));
+    var floor = d.listBracket ? D.bracketTurns[d.listBracket.bracket] : null, s = '';
+    for (var t = from; t <= to; t++) {
+      var v = h[t] || 0, bh = v ? Math.max(2, Math.round((H - 2) * v / top)) : 0;
+      if (bh) s += '<rect x="' + ((t - from) * (w + 1)) + '" y="' + (H - bh) + '" width="' + w + '" height="' + bh + '"' + (floor && t < floor ? ' class="early"' : '') + '><title>turn ' + t + ': ' + v + ' wins</title></rect>';
+    }
+    if (floor && floor >= from) s += '<line x1="' + ((floor - from) * (w + 1) - 1) + '" x2="' + ((floor - from) * (w + 1) - 1) + '" y1="0" y2="' + H + '"><title>bracket ' + d.listBracket.bracket + ' expects turn ' + floor + ' or later</title></line>';
+    return '<svg class="hist" width="' + ((to - from + 1) * (w + 1)) + '" height="' + H + '" role="img" aria-label="Wins by turn">' + s + '</svg>';
+  }
+  function verdict(d) {
+    if (!d.listBracket) return '<span class="chip">bracket unknown</span>';
+    if (!d.speedBracket) return '<span class="chip">too few wins</span>';
+    var l = d.listBracket.bracket, s = d.speedBracket.bracket;
+    if (s === l) return '<span class="chip ok">matches</span>';
+    return s > l ? '<span class="chip warn">faster than its list</span>' : '<span class="chip">slower than its list</span>';
+  }
+  $('decks').innerHTML = '<thead><tr><th>Deck</th><th>Win rate</th><th class="r">Wins on turn</th><th>When it wins</th><th style="min-width:170px">Bracket by list</th><th>Bracket by speed</th><th></th><th class="r">Combo out</th><th class="r">Out first</th></tr></thead><tbody>' +
+    D.decks.map(function (d) {
+      var lb = d.listBracket, sb = d.speedBracket;
+      return '<tr><td><div class="deckname">' + esc(short(d.commander)) + '</div><div class="sub">' + esc(d.plan) + '</div></td>' +
+        '<td><div style="display:flex;gap:10px;align-items:center"><span class="num" style="width:34px;text-align:right">' + pct(d.winRate) + '</span><div class="bar" title="' + d.wins + ' of ' + d.games + ' games"><i style="width:' + Math.min(100, d.winRate * 100 / 0.7) + '%"></i><u style="left:' + (25 / 0.7) + '%"></u></div></div></td>' +
+        '<td class="r num">' + (d.medianWinTurn == null ? '–' : d.medianWinTurn) + '</td><td>' + hist(d) + '</td>' +
+        '<td>' + (lb ? '<span class="num" title="' + esc(lb.why.join('; ')) + '"><b>' + lb.bracket + '</b> ' + D.bracketNames[lb.bracket] + '</span><div class="sub">' + esc(lb.why[0]) + '</div>' : '<span class="sub">unknown</span>') + '</td>' +
+        '<td>' + (sb ? '<span class="num"><b>' + sb.bracket + '</b> ' + D.bracketNames[sb.bracket] + '</span><div class="sub">9 in 10 wins on turn ' + sb.early + ' or later</div>' : '<span class="sub">fewer than 10 wins</span>') + '</td>' +
+        '<td>' + verdict(d) + '</td>' +
+        '<td class="r num" title="' + esc(d.combos.map(function (c) { return c.members.join(' + '); }).join('; ') || 'no combo found in this list') + '">' + (d.combos.length ? pct(d.comboRate) : '<span class="sub">none</span>') + '</td>' +
+        '<td class="r num">' + pct(d.outFirst) + '</td></tr>';
+    }).join('') + '</tbody>';
+  $('bracketnote').innerHTML = 'Bracket by list follows the published restrictions (Game Changers, two-card combos, extra-turn chains, land denial) and only ever says 2, 3 or 4. ' +
+    'Bracket by speed is the bracket whose turn expectation the deck meets: games should last at least ' + [1, 2, 3, 4].map(function (b) { return D.bracketTurns[b] + ' turns in bracket ' + b; }).join(', ') +
+    '. Combo out is the share of games in which the deck had every piece of one of its combos on the battlefield.' + (D.haveBrackets ? '' : ' The Game Changers list could not be loaded, so list brackets are unknown.');
+
+  // ── archetype heatmap ──────────────────────────────────────────────────────
+  $('heat').innerHTML = '<thead><tr><th>Deck</th>' + D.families.map(function (f) { return '<th>' + esc(f) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+    D.decks.map(function (d) {
+      return '<tr><td class="name"><span class="deckname">' + esc(short(d.commander)) + '</span> <span class="sub">' + esc(d.family) + '</span></td>' + d.vs.map(function (v, i) {
+        if (!v) return '<td class="cell thin" title="never met">–</td>';
+        var a = Math.min(88, Math.round(v.rate * 125)), thin = v.games < 40;
+        return '<td class="cell' + (thin ? ' thin' : '') + '" style="background:color-mix(in srgb, var(--seq) ' + (thin ? Math.round(a / 3) : a) + '%, var(--panel));' + (!thin && a > 52 ? 'color:#fff' : '') + '" title="' + esc(short(d.commander)) + ' against ' + esc(D.families[i]) + ': ' + pct(v.rate) + ' of ' + v.games + ' games">' + pct(v.rate) + '</td>';
+      }).join('') + '</tr>';
+    }).join('') + '</tbody>';
+
+  // ── game timelines ─────────────────────────────────────────────────────────
+  var cur = 0, pinned = -1, hits = [];
+  function dot(c) { return '<svg width="12" height="12"><circle cx="6" cy="6" r="5" fill="' + c + '"/></svg>'; }
+  $('legend').innerHTML =
+    '<span><svg width="14" height="14"><circle cx="7" cy="7" r="5" fill="var(--muted)"/></svg>a turn</span>' +
+    '<span><svg width="14" height="14"><rect x="2.5" y="2.5" width="9" height="9" transform="rotate(45 7 7)" fill="var(--muted)"/></svg>combo assembled</span>' +
+    '<span><svg width="30" height="14"><path d="M2 3 C 16 3, 14 11, 28 11" fill="none" stroke="var(--muted)" stroke-width="2.5"/></svg>life taken from another player</span>' +
+    '<span><svg width="14" height="14"><path d="M3 3 L11 11 M11 3 L3 11" stroke="var(--bad)" stroke-width="2.2" fill="none"/></svg>eliminated</span>' +
+    '<span><svg width="14" height="14"><circle cx="7" cy="7" r="5.5" fill="none" stroke="var(--good)" stroke-width="2.2"/></svg>winner</span>';
+
+  function gameList() {
+    $('gamelist').innerHTML = D.samples.map(function (g, i) {
+      var w = g.winnerSeat == null ? 'No winner' : short(g.seats[g.winnerSeat].commander) + ' wins';
+      return '<button type="button" data-i="' + i + '" aria-pressed="' + (i === cur) + '">' + esc(w) + ', turn ' + g.rounds + '<small>' + g.seats.map(function (s) { return esc(short(s.commander)); }).join(' · ') + '</small></button>';
+    }).join('');
+    Array.prototype.forEach.call($('gamelist').children, function (b) { b.onclick = function () { cur = +b.dataset.i; pinned = -1; gameList(); draw(); }; });
+  }
+
+  function draw() {
+    var g = D.samples[cur], T = g.turns, n = T.length;
+    var colW = 22, padL = 172, padR = 26, top = 30, laneH = 52, H = top + laneH * 4 + 6, W = padL + n * colW + padR;
+    var x = function (i) { return padL + i * colW + colW / 2; }, y = function (s) { return top + laneH * s + laneH / 2 - 6; };
+    var s = '';
+    // round bands and labels
+    for (var i = 0; i < n; i++) if (i === 0 || T[i].r !== T[i - 1].r) {
+      s += '<line x1="' + (x(i) - colW / 2) + '" x2="' + (x(i) - colW / 2) + '" y1="' + (top - 8) + '" y2="' + (H - 4) + '" stroke="var(--grid)"/>' +
+        '<text x="' + (x(i) - colW / 2 + 4) + '" y="14">' + (T[i].r === 1 ? 'Turn 1' : T[i].r) + '</text>';
+    }
+    // lanes: each runs until its player is out, or to the end
+    var last = [n - 1, n - 1, n - 1, n - 1];
+    for (var k = 0; k < 4; k++) for (var j = 0; j < n; j++) if (T[j].life[k] == null) { last[k] = j; break; }
+    for (k = 0; k < 4; k++) {
+      s += '<line x1="' + (padL - 8) + '" x2="' + (x(last[k]) + (g.out[k] == null ? colW / 2 : 0)) + '" y1="' + y(k) + '" y2="' + y(k) + '" stroke="' + SEAT[k] + '" stroke-width="2" stroke-linecap="round"/>' +
+        '<circle cx="12" cy="' + (y(k) - 4) + '" r="5" fill="' + SEAT[k] + '"/>' +
+        '<text class="lane" x="24" y="' + y(k) + '">' + esc(short(g.seats[k].commander).slice(0, 20)) + '</text>' +
+        '<text x="24" y="' + (y(k) + 14) + '">' + esc(g.seats[k].plan.slice(0, 24)) + '</text>';
+    }
+    // life taken from other players: a branch from the acting player's dot to their lane
+    var marks = '';
+    for (i = 0; i < n; i++) {
+      var t = T[i], prev = i ? T[i - 1].life : [40, 40, 40, 40];
+      for (k = 0; k < 4; k++) {
+        if (k === t.s || prev[k] == null) continue;
+        var lost = prev[k] - (t.life[k] == null ? 0 : t.life[k]);
+        if (lost <= 0 && t.life[k] != null) continue;
+        var x0 = x(i), y0 = y(t.s), x1 = x(i) + colW * 0.36, y1 = y(k), m = (y0 + y1) / 2;
+        s += '<path d="M' + x0 + ' ' + y0 + ' C ' + (x0 + 2) + ' ' + m + ', ' + (x1 - 2) + ' ' + m + ', ' + x1 + ' ' + y1 + '" fill="none" stroke="' + SEAT[t.s] + '" stroke-opacity="0.6" stroke-width="' + (1.2 + Math.min(4.5, Math.max(0, lost) / 6)).toFixed(1) + '" stroke-linecap="round"/>';
+        if (t.life[k] == null) marks += '<path d="M' + (x1 - 5) + ' ' + (y1 - 5) + ' L' + (x1 + 5) + ' ' + (y1 + 5) + ' M' + (x1 + 5) + ' ' + (y1 - 5) + ' L' + (x1 - 5) + ' ' + (y1 + 5) + '" stroke="var(--panel)" stroke-width="5"/><path d="M' + (x1 - 5) + ' ' + (y1 - 5) + ' L' + (x1 + 5) + ' ' + (y1 + 5) + ' M' + (x1 + 5) + ' ' + (y1 - 5) + ' L' + (x1 - 5) + ' ' + (y1 + 5) + '" stroke="var(--bad)" stroke-width="2.2" stroke-linecap="round"/>';
+        else marks += '<circle cx="' + x1 + '" cy="' + y1 + '" r="2.6" fill="' + SEAT[t.s] + '" stroke="var(--panel)" stroke-width="1.5"/>';
+      }
+      // a player who went out on their own turn
+      if (t.life[t.s] == null && prev[t.s] != null) marks += '<path d="M' + (x(i) - 5) + ' ' + (y(t.s) - 5) + ' L' + (x(i) + 5) + ' ' + (y(t.s) + 5) + ' M' + (x(i) + 5) + ' ' + (y(t.s) - 5) + ' L' + (x(i) - 5) + ' ' + (y(t.s) + 5) + '" stroke="var(--bad)" stroke-width="2.2" stroke-linecap="round"/>';
+    }
+    // the turn dots, and life totals at the end of each round
+    for (i = 0; i < n; i++) {
+      t = T[i];
+      var cx = x(i), cy = y(t.s), combo = t.lines.some(function (l) { return l.indexOf('combo assembled') >= 0; });
+      if (t.life[t.s] != null || i === 0 || T[i - 1].life[t.s] == null) {
+        s += combo ? '<rect x="' + (cx - 6) + '" y="' + (cy - 6) + '" width="12" height="12" transform="rotate(45 ' + cx + ' ' + cy + ')" fill="' + SEAT[t.s] + '" stroke="var(--panel)" stroke-width="2"/>'
+          : '<circle cx="' + cx + '" cy="' + cy + '" r="5.5" fill="' + SEAT[t.s] + '" stroke="var(--panel)" stroke-width="2"/>';
+      }
+      if (i === n - 1 || T[i + 1].r !== t.r) for (k = 0; k < 4; k++) if (t.life[k] != null) s += '<text class="life" text-anchor="end" x="' + (x(i) + colW / 2 - 3) + '" y="' + (y(k) + 17) + '">' + t.life[k] + '</text>';
+    }
+    s += marks;
+    if (g.winnerSeat != null) s += '<circle cx="' + x(n - 1) + '" cy="' + y(g.winnerSeat) + '" r="10" fill="none" stroke="var(--good)" stroke-width="2.2"/>';
+    // hover targets: one full-height column per turn
+    for (i = 0; i < n; i++) s += '<rect class="hit" data-i="' + i + '" x="' + (x(i) - colW / 2) + '" y="' + (top - 10) + '" width="' + colW + '" height="' + (H - top + 6) + '"><title>Turn ' + T[i].r + ', ' + esc(short(g.seats[T[i].s].commander)) + '</title></rect>';
+    $('tl').innerHTML = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Timeline of the game">' + s + '</svg>';
+    hits = Array.prototype.slice.call($('tl').querySelectorAll('.hit'));
+    hits.forEach(function (r) {
+      var i = +r.dataset.i;
+      r.onmouseenter = function () { show(i); };
+      r.onclick = function () { pinned = pinned === i ? -1 : i; mark(); show(i); };
+    });
+    $('tl').onmouseleave = function () { show(pinned >= 0 ? pinned : n - 1); };
+    mark(); show(n - 1);
+  }
+  function mark() { hits.forEach(function (r) { r.classList.toggle('pin', +r.dataset.i === pinned); }); }
+
+  function show(i) {
+    var g = D.samples[cur], T = g.turns, t = T[i], prev = i ? T[i - 1] : null;
+    var head = '<h2><span class="sw" style="background:' + SEAT[t.s] + '"></span>Turn ' + t.r + ' · ' + esc(short(g.seats[t.s].commander)) +
+      (i === T.length - 1 ? ' <span class="chip ' + (g.winnerSeat == null ? '' : 'ok') + '">' + (g.winnerSeat == null ? 'no winner' : esc(short(g.seats[g.winnerSeat].commander)) + ' wins: ' + esc(g.reason)) + '</span>' : '') + '</h2>';
+    var lives = '<div class="lives">' + g.seats.map(function (p, k) {
+      var now = t.life[k], was = prev ? prev.life[k] : 40;
+      var d = now == null ? (was == null ? '' : '<span class="d">out this turn</span>') : (was != null && now !== was ? '<span class="' + (now < was ? 'd' : 'u') + '">' + (now < was ? '−' + (was - now) : '+' + (now - was)) + '</span>' : '');
+      return '<div><span class="sw" style="background:' + SEAT[k] + '"></span><span class="nm">' + esc(short(p.commander)) + '</span><b>' + (now == null ? 'out' : now) + '</b>' + d +
+        (now == null ? '' : '<span class="sub num">' + t.cr[k] + ' creatures, ' + t.pw[k] + ' power, ' + t.hand[k] + ' in hand</span>') + '</div>';
+    }).join('') + '</div>';
+    var lines = (i === 0 ? g.opening : []).concat(t.lines).map(function (l) {
+      var m = /^\[(\d)\]\s?(.*)$/.exec(l), seat = m ? +m[1] - 1 : -1, body = m ? m[2] : l.replace(/^\s+/, '');
+      var cls = /^── /.test(body) ? 'hd' : /combo assembled/.test(body) ? 'combo' : /^✗/.test(body) ? 'bad' : /^★/.test(body) ? 'good' : /^\s*(↳|—)/.test(body) || seat < 0 ? 'dim' : '';
+      return '<div class="' + cls + '">' + (seat >= 0 ? '<span class="sw" style="background:' + SEAT[seat] + '" title="' + esc(short(g.seats[seat].commander)) + '"></span>' : '') + esc(body) + '</div>';
+    }).join('');
+    $('turn').innerHTML = head + lives + '<div class="log">' + lines + '</div>';
+    hits.forEach(function (r) { r.classList.toggle('on', +r.dataset.i === i); });
+  }
+  $('tl').onkeydown = function (e) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    var n = D.samples[cur].turns.length;
+    pinned = Math.max(0, Math.min(n - 1, (pinned < 0 ? n - 1 : pinned) + (e.key === 'ArrowRight' ? 1 : -1)));
+    mark(); show(pinned); e.preventDefault();
+    var r = hits[pinned]; if (r && r.scrollIntoView) r.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  };
+
+  // ── learned pilot settings ─────────────────────────────────────────────────
+  if (D.learning) {
+    var WORDS = {
+      lead: function (v, d) { return v > d ? 'focuses attacks on the most dangerous player' : 'spreads attacks instead of focusing the leader'; },
+      guard: function (v, d) { return v === 0 ? 'never holds blockers back' : v > d ? 'keeps extra blockers home' : 'holds fewer blockers back'; },
+      trade: function (v, d) { return v < d ? 'attacks into even trades' : 'avoids attacking into trades'; },
+      combo: function (v, d) { return v > d ? 'digs harder for combo pieces' : 'plays combo pieces as ordinary cards'; },
+      removal: function (v, d) { return v > d ? 'saves removal for bigger targets' : 'uses removal more freely'; },
+      sweep: function (v, d) { return v < d ? 'sweeps the board sooner' : 'sweeps only when far behind'; },
+      reserve: function (v) { return v ? 'holds mana up for responses' : 'taps out instead of holding mana up'; },
+      mull: function (v, d) { return v > d ? 'mulligans more aggressively' : 'keeps looser opening hands'; },
+      commander: function (v, d) { return v < d ? 'develops mana and board before the commander' : 'casts the commander first'; },
+      ramp: function (v) { return v < 0 ? 'plays threats before ramp' : 'ramps first'; },
+      chump: function (v, d) { return v === 0 ? 'chump-blocks only when it would die' : v > d ? 'chump-blocks earlier' : 'chump-blocks later'; },
+      blockTrade: function (v, d) { return v < d ? 'trades blockers more readily' : 'blocks only for clearly good trades' }
+    };
+    var L = D.learning, changed = L.decks.filter(function (r) { return r.kept; });
+    $('learnpanel').hidden = false;
+    $('learnnote').textContent = 'Each deck played thousands of pods against the others, changing one judgment call at a time and keeping a change only when it won more on two separate sets of games. The last column is from a third set nothing was chosen on. ' + changed.length + ' of ' + L.decks.length + ' decks kept a change; the rest play the defaults.';
+    $('learn').innerHTML = '<thead><tr><th>Deck</th><th>What it learned</th><th class="r">Default</th><th class="r">Learned</th><th class="r">Change</th></tr></thead><tbody>' +
+      L.decks.slice().sort(function (a, b) { return (b.holdout.learned - b.holdout.default) - (a.holdout.learned - a.holdout.default); }).map(function (r) {
+        var ks = Object.keys(r.kept ? r.params : {});
+        var what = ks.length ? ks.map(function (k) { return WORDS[k] ? WORDS[k](r.params[k], L.defaults[k]) : k; }).join('; ') : (Object.keys(r.tried || {}).length ? 'nothing that held up on fresh games' : 'nothing beat the defaults');
+        var diff = r.kept ? r.holdout.learned - r.holdout.default : 0;
+        return '<tr><td class="deckname">' + esc(short(r.commander)) + '</td><td' + (ks.length ? '' : ' class="sub"') + '>' + esc(what.charAt(0).toUpperCase() + what.slice(1)) + '</td><td class="r num">' + (r.holdout.default * 100).toFixed(1) + '%</td><td class="r num">' + (r.kept ? (r.holdout.learned * 100).toFixed(1) + '%' : '—') + '</td><td class="r num">' + (r.kept ? (diff >= 0 ? '+' : '−') + Math.abs(diff * 100).toFixed(1) + ' pts' : '') + '</td></tr>';
+      }).join('') + '</tbody>';
+  }
+
+  // ── skipped parts ──────────────────────────────────────────────────────────
+  $('skipdeck').innerHTML = D.decks.map(function (d, i) { return '<option value="' + i + '">' + esc(short(d.commander)) + ' (' + d.skips.length + ')</option>'; }).join('');
+  function skips() {
+    var d = D.decks[+$('skipdeck').value];
+    $('skips').innerHTML = '<thead><tr><th class="r">Games</th><th>Card</th><th>What was skipped</th></tr></thead><tbody>' +
+      (d.skips.length ? d.skips.map(function (s) { return '<tr><td class="r num">' + pct(s.share) + '</td><td class="deckname">' + esc(s.name) + '</td><td class="sub">' + esc(s.reasons.join(' | ')) + '</td></tr>'; }).join('') : '<tr><td colspan="3" class="sub">Nothing skipped.</td></tr>') +
+      '</tbody>' + (d.missingIR.length ? '<tfoot><tr><td colspan="3" class="sub">Not in the card database, played as blanks: ' + esc(d.missingIR.join(', ')) + '</td></tr></tfoot>' : '');
+  }
+  $('skipdeck').onchange = skips;
+
+  if (D.samples.length) { gameList(); draw(); } else $('turn').textContent = 'No sample games.';
+  skips();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,375 @@
+{
+  "name": "Tom Bombadil (EDHREC average)",
+  "commander": "Tom Bombadil",
+  "source": "edhrec-average",
+  "cards": [
+    {
+      "name": "Arcane Signet",
+      "qty": 1
+    },
+    {
+      "name": "Chromatic Lantern",
+      "qty": 1
+    },
+    {
+      "name": "Fellwar Stone",
+      "qty": 1
+    },
+    {
+      "name": "Power Conduit",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Breeding Pool",
+      "qty": 1
+    },
+    {
+      "name": "Canopy Vista",
+      "qty": 1
+    },
+    {
+      "name": "Command Tower",
+      "qty": 1
+    },
+    {
+      "name": "Evolving Wilds",
+      "qty": 1
+    },
+    {
+      "name": "Exotic Orchard",
+      "qty": 1
+    },
+    {
+      "name": "Forest",
+      "qty": 4
+    },
+    {
+      "name": "Godless Shrine",
+      "qty": 1
+    },
+    {
+      "name": "Hall of Heliod's Generosity",
+      "qty": 1
+    },
+    {
+      "name": "Hallowed Fountain",
+      "qty": 1
+    },
+    {
+      "name": "Indatha Triome",
+      "qty": 1
+    },
+    {
+      "name": "Island",
+      "qty": 2
+    },
+    {
+      "name": "Jetmir's Garden",
+      "qty": 1
+    },
+    {
+      "name": "Jungle Shrine",
+      "qty": 1
+    },
+    {
+      "name": "Ketria Triome",
+      "qty": 1
+    },
+    {
+      "name": "Misty Rainforest",
+      "qty": 1
+    },
+    {
+      "name": "Mountain",
+      "qty": 2
+    },
+    {
+      "name": "Nesting Grounds",
+      "qty": 1
+    },
+    {
+      "name": "Overgrown Tomb",
+      "qty": 1
+    },
+    {
+      "name": "Path of Ancestry",
+      "qty": 1
+    },
+    {
+      "name": "Plains",
+      "qty": 2
+    },
+    {
+      "name": "Sandsteppe Citadel",
+      "qty": 1
+    },
+    {
+      "name": "Seaside Citadel",
+      "qty": 1
+    },
+    {
+      "name": "Spara's Headquarters",
+      "qty": 1
+    },
+    {
+      "name": "Stomping Ground",
+      "qty": 1
+    },
+    {
+      "name": "Swamp",
+      "qty": 2
+    },
+    {
+      "name": "Temple Garden",
+      "qty": 1
+    },
+    {
+      "name": "The World Tree",
+      "qty": 1
+    },
+    {
+      "name": "Windswept Heath",
+      "qty": 1
+    },
+    {
+      "name": "Zagoth Triome",
+      "qty": 1
+    },
+    {
+      "name": "Barbara Wright",
+      "qty": 1
+    },
+    {
+      "name": "Dryad of the Ilysian Grove",
+      "qty": 1
+    },
+    {
+      "name": "Eidolon of Blossoms",
+      "qty": 1
+    },
+    {
+      "name": "Faeburrow Elder",
+      "qty": 1
+    },
+    {
+      "name": "Garnet, Princess of Alexandria",
+      "qty": 1
+    },
+    {
+      "name": "Goldberry, River-Daughter",
+      "qty": 1
+    },
+    {
+      "name": "Jukai Naturalist",
+      "qty": 1
+    },
+    {
+      "name": "Narci, Fable Singer",
+      "qty": 1
+    },
+    {
+      "name": "O'aka, Traveling Merchant",
+      "qty": 1
+    },
+    {
+      "name": "Sanctum Weaver",
+      "qty": 1
+    },
+    {
+      "name": "Satsuki, the Living Lore",
+      "qty": 1
+    },
+    {
+      "name": "Scholar of New Horizons",
+      "qty": 1
+    },
+    {
+      "name": "Setessan Champion",
+      "qty": 1
+    },
+    {
+      "name": "Sigurd, Jarl of Ravensthorpe",
+      "qty": 1
+    },
+    {
+      "name": "Summon: Bahamut",
+      "qty": 1
+    },
+    {
+      "name": "Summon: Fenrir",
+      "qty": 1
+    },
+    {
+      "name": "Summon: Knights of Round",
+      "qty": 1
+    },
+    {
+      "name": "Summon: Primal Odin",
+      "qty": 1
+    },
+    {
+      "name": "Summon: Titan",
+      "qty": 1
+    },
+    {
+      "name": "Summon: Yojimbo",
+      "qty": 1
+    },
+    {
+      "name": "Sythis, Harvest's Hand",
+      "qty": 1
+    },
+    {
+      "name": "Terra, Magical Adept",
+      "qty": 1
+    },
+    {
+      "name": "Weaver of Harmony",
+      "qty": 1
+    },
+    {
+      "name": "Azusa's Many Journeys",
+      "qty": 1
+    },
+    {
+      "name": "Binding the Old Gods",
+      "qty": 1
+    },
+    {
+      "name": "Birth of the Imperium",
+      "qty": 1
+    },
+    {
+      "name": "Elspeth Conquers Death",
+      "qty": 1
+    },
+    {
+      "name": "Enchantress's Presence",
+      "qty": 1
+    },
+    {
+      "name": "Historian's Boon",
+      "qty": 1
+    },
+    {
+      "name": "In the Darkness Bind Them",
+      "qty": 1
+    },
+    {
+      "name": "Jugan Defends the Temple",
+      "qty": 1
+    },
+    {
+      "name": "Kiora Bests the Sea God",
+      "qty": 1
+    },
+    {
+      "name": "One Ring to Rule Them All",
+      "qty": 1
+    },
+    {
+      "name": "Scroll of Isildur",
+      "qty": 1
+    },
+    {
+      "name": "Song of Eärendil",
+      "qty": 1
+    },
+    {
+      "name": "Starfield of Nyx",
+      "qty": 1
+    },
+    {
+      "name": "Sterling Grove",
+      "qty": 1
+    },
+    {
+      "name": "The Akroan War",
+      "qty": 1
+    },
+    {
+      "name": "The Bath Song",
+      "qty": 1
+    },
+    {
+      "name": "The Cruelty of Gix",
+      "qty": 1
+    },
+    {
+      "name": "The Eldest Reborn",
+      "qty": 1
+    },
+    {
+      "name": "The First Iroan Games",
+      "qty": 1
+    },
+    {
+      "name": "The Horus Heresy",
+      "qty": 1
+    },
+    {
+      "name": "The Kami War",
+      "qty": 1
+    },
+    {
+      "name": "The Weatherseed Treaty",
+      "qty": 1
+    },
+    {
+      "name": "There and Back Again",
+      "qty": 1
+    },
+    {
+      "name": "War of the Last Alliance",
+      "qty": 1
+    },
+    {
+      "name": "Clockspinning",
+      "qty": 1
+    },
+    {
+      "name": "Flicker of Fate",
+      "qty": 1
+    },
+    {
+      "name": "Heroic Intervention",
+      "qty": 1
+    },
+    {
+      "name": "Path to Exile",
+      "qty": 1
+    },
+    {
+      "name": "Swords to Plowshares",
+      "qty": 1
+    },
+    {
+      "name": "Cultivate",
+      "qty": 1
+    },
+    {
+      "name": "Dance of the Manse",
+      "qty": 1
+    },
+    {
+      "name": "Farseek",
+      "qty": 1
+    },
+    {
+      "name": "Nature's Lore",
+      "qty": 1
+    },
+    {
+      "name": "Rampant Growth",
+      "qty": 1
+    },
+    {
+      "name": "Resurgent Belief",
+      "qty": 1
+    }
+  ]
+}

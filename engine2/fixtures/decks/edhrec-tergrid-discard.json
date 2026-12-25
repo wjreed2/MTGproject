@@ -1,0 +1,299 @@
+{
+  "name": "Tergrid, God of Fright (EDHREC average)",
+  "commander": "Tergrid, God of Fright",
+  "source": "edhrec-average",
+  "cards": [
+    {
+      "name": "Arcane Signet",
+      "qty": 1
+    },
+    {
+      "name": "Bolas's Citadel",
+      "qty": 1
+    },
+    {
+      "name": "Charcoal Diamond",
+      "qty": 1
+    },
+    {
+      "name": "Geth's Grimoire",
+      "qty": 1
+    },
+    {
+      "name": "Jet Medallion",
+      "qty": 1
+    },
+    {
+      "name": "Lightning Greaves",
+      "qty": 1
+    },
+    {
+      "name": "Mind Stone",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Swiftfoot Boots",
+      "qty": 1
+    },
+    {
+      "name": "Thought Vessel",
+      "qty": 1
+    },
+    {
+      "name": "Bojuka Bog",
+      "qty": 1
+    },
+    {
+      "name": "Cabal Coffers",
+      "qty": 1
+    },
+    {
+      "name": "Cabal Stronghold",
+      "qty": 1
+    },
+    {
+      "name": "Geier Reach Sanitarium",
+      "qty": 1
+    },
+    {
+      "name": "Nykthos, Shrine to Nyx",
+      "qty": 1
+    },
+    {
+      "name": "Phyrexian Tower",
+      "qty": 1
+    },
+    {
+      "name": "Swamp",
+      "qty": 27
+    },
+    {
+      "name": "Urborg, Tomb of Yawgmoth",
+      "qty": 1
+    },
+    {
+      "name": "Accursed Marauder",
+      "qty": 1
+    },
+    {
+      "name": "Aclazotz, Deepest Betrayal",
+      "qty": 1
+    },
+    {
+      "name": "Archfiend of Depravity",
+      "qty": 1
+    },
+    {
+      "name": "Braids, Arisen Nightmare",
+      "qty": 1
+    },
+    {
+      "name": "Braids, Cabal Minion",
+      "qty": 1
+    },
+    {
+      "name": "Burglar Rat",
+      "qty": 1
+    },
+    {
+      "name": "Crypt Ghast",
+      "qty": 1
+    },
+    {
+      "name": "Demon's Disciple",
+      "qty": 1
+    },
+    {
+      "name": "Elderfang Disciple",
+      "qty": 1
+    },
+    {
+      "name": "Fleshbag Marauder",
+      "qty": 1
+    },
+    {
+      "name": "Gray Merchant of Asphodel",
+      "qty": 1
+    },
+    {
+      "name": "Mindslicer",
+      "qty": 1
+    },
+    {
+      "name": "Phyrexian Obliterator",
+      "qty": 1
+    },
+    {
+      "name": "Plaguecrafter",
+      "qty": 1
+    },
+    {
+      "name": "Rankle, Master of Pranks",
+      "qty": 1
+    },
+    {
+      "name": "Sangromancer",
+      "qty": 1
+    },
+    {
+      "name": "Sheoldred, Whispering One",
+      "qty": 1
+    },
+    {
+      "name": "The Raven Man",
+      "qty": 1
+    },
+    {
+      "name": "Tinybones, Trinket Thief",
+      "qty": 1
+    },
+    {
+      "name": "Virus Beetle",
+      "qty": 1
+    },
+    {
+      "name": "Bottomless Pit",
+      "qty": 1
+    },
+    {
+      "name": "Grave Pact",
+      "qty": 1
+    },
+    {
+      "name": "Liliana's Caress",
+      "qty": 1
+    },
+    {
+      "name": "Necrogen Mists",
+      "qty": 1
+    },
+    {
+      "name": "Oppression",
+      "qty": 1
+    },
+    {
+      "name": "Painful Quandary",
+      "qty": 1
+    },
+    {
+      "name": "Phyrexian Arena",
+      "qty": 1
+    },
+    {
+      "name": "The Eldest Reborn",
+      "qty": 1
+    },
+    {
+      "name": "Waste Not",
+      "qty": 1
+    },
+    {
+      "name": "Cabal Ritual",
+      "qty": 1
+    },
+    {
+      "name": "Dark Ritual",
+      "qty": 1
+    },
+    {
+      "name": "Flare of Malice",
+      "qty": 1
+    },
+    {
+      "name": "Imp's Mischief",
+      "qty": 1
+    },
+    {
+      "name": "Liliana's Triumph",
+      "qty": 1
+    },
+    {
+      "name": "Sheoldred's Edict",
+      "qty": 1
+    },
+    {
+      "name": "Soul Shatter",
+      "qty": 1
+    },
+    {
+      "name": "Vampiric Tutor",
+      "qty": 1
+    },
+    {
+      "name": "Vona's Hunger",
+      "qty": 1
+    },
+    {
+      "name": "Liliana of the Veil",
+      "qty": 1
+    },
+    {
+      "name": "Liliana, Waker of the Dead",
+      "qty": 1
+    },
+    {
+      "name": "Blasphemous Edict",
+      "qty": 1
+    },
+    {
+      "name": "Dark Deal",
+      "qty": 1
+    },
+    {
+      "name": "Death Cloud",
+      "qty": 1
+    },
+    {
+      "name": "Demonic Tutor",
+      "qty": 1
+    },
+    {
+      "name": "Feed the Swarm",
+      "qty": 1
+    },
+    {
+      "name": "Innocent Blood",
+      "qty": 1
+    },
+    {
+      "name": "Mire in Misery",
+      "qty": 1
+    },
+    {
+      "name": "Pox",
+      "qty": 1
+    },
+    {
+      "name": "Rankle's Prank",
+      "qty": 1
+    },
+    {
+      "name": "Reanimate",
+      "qty": 1
+    },
+    {
+      "name": "Sign in Blood",
+      "qty": 1
+    },
+    {
+      "name": "Smallpox",
+      "qty": 1
+    },
+    {
+      "name": "Syphon Mind",
+      "qty": 1
+    },
+    {
+      "name": "Torment of Hailfire",
+      "qty": 1
+    },
+    {
+      "name": "Vicious Rumors",
+      "qty": 1
+    }
+  ]
+}

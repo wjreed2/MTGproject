@@ -1,0 +1,319 @@
+{
+  "name": "Magda, Brazen Outlaw (EDHREC average)",
+  "commander": "Magda, Brazen Outlaw",
+  "source": "edhrec-average",
+  "cards": [
+    {
+      "name": "Arcane Signet",
+      "qty": 1
+    },
+    {
+      "name": "Clock of Omens",
+      "qty": 1
+    },
+    {
+      "name": "Clown Car",
+      "qty": 1
+    },
+    {
+      "name": "Cursed Mirror",
+      "qty": 1
+    },
+    {
+      "name": "Firdoch Core",
+      "qty": 1
+    },
+    {
+      "name": "Flywheel Racer",
+      "qty": 1
+    },
+    {
+      "name": "God-Pharaoh's Statue",
+      "qty": 1
+    },
+    {
+      "name": "High-Speed Hoverbike",
+      "qty": 1
+    },
+    {
+      "name": "Lifecraft Engine",
+      "qty": 1
+    },
+    {
+      "name": "Liquimetal Torque",
+      "qty": 1
+    },
+    {
+      "name": "Lotus Petal",
+      "qty": 1
+    },
+    {
+      "name": "Maskwood Nexus",
+      "qty": 1
+    },
+    {
+      "name": "Mox Opal",
+      "qty": 1
+    },
+    {
+      "name": "Portal to Phyrexia",
+      "qty": 1
+    },
+    {
+      "name": "Sculpting Steel",
+      "qty": 1
+    },
+    {
+      "name": "Smuggler's Copter",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Springleaf Drum",
+      "qty": 1
+    },
+    {
+      "name": "The One Ring",
+      "qty": 1
+    },
+    {
+      "name": "Unlicensed Hearse",
+      "qty": 1
+    },
+    {
+      "name": "Cavern of Souls",
+      "qty": 1
+    },
+    {
+      "name": "Dwarven Mine",
+      "qty": 1
+    },
+    {
+      "name": "Great Furnace",
+      "qty": 1
+    },
+    {
+      "name": "Holdout Settlement",
+      "qty": 1
+    },
+    {
+      "name": "Mines of Moria",
+      "qty": 1
+    },
+    {
+      "name": "Mountain",
+      "qty": 22
+    },
+    {
+      "name": "Mutavault",
+      "qty": 1
+    },
+    {
+      "name": "Survivors' Encampment",
+      "qty": 1
+    },
+    {
+      "name": "Treasure Vault",
+      "qty": 1
+    },
+    {
+      "name": "Urza's Saga",
+      "qty": 1
+    },
+    {
+      "name": "Volatile Fault",
+      "qty": 1
+    },
+    {
+      "name": "Academy Manufactor",
+      "qty": 1
+    },
+    {
+      "name": "Adaptive Automaton",
+      "qty": 1
+    },
+    {
+      "name": "Axgard Cavalry",
+      "qty": 1
+    },
+    {
+      "name": "Barkform Harvester",
+      "qty": 1
+    },
+    {
+      "name": "Battered Golem",
+      "qty": 1
+    },
+    {
+      "name": "Bloodfire Dwarf",
+      "qty": 1
+    },
+    {
+      "name": "Dwarven Armorer",
+      "qty": 1
+    },
+    {
+      "name": "Dwarven Bloodboiler",
+      "qty": 1
+    },
+    {
+      "name": "Dwarven Grunt",
+      "qty": 1
+    },
+    {
+      "name": "Dwarven Mauler",
+      "qty": 1
+    },
+    {
+      "name": "Dwarven Scorcher",
+      "qty": 1
+    },
+    {
+      "name": "Dwarven Trader",
+      "qty": 1
+    },
+    {
+      "name": "Enslaved Dwarf",
+      "qty": 1
+    },
+    {
+      "name": "Gimli of the Glittering Caves",
+      "qty": 1
+    },
+    {
+      "name": "Glóin, Dwarf Emissary",
+      "qty": 1
+    },
+    {
+      "name": "Goldspan Dragon",
+      "qty": 1
+    },
+    {
+      "name": "Hellkite Tyrant",
+      "qty": 1
+    },
+    {
+      "name": "Liberated Dwarf",
+      "qty": 1
+    },
+    {
+      "name": "Magda, the Hoardmaster",
+      "qty": 1
+    },
+    {
+      "name": "Metallic Mimic",
+      "qty": 1
+    },
+    {
+      "name": "Plundering Barbarian",
+      "qty": 1
+    },
+    {
+      "name": "Professional Face-Breaker",
+      "qty": 1
+    },
+    {
+      "name": "Roaming Throne",
+      "qty": 1
+    },
+    {
+      "name": "Simian Spirit Guide",
+      "qty": 1
+    },
+    {
+      "name": "Spark Mage",
+      "qty": 1
+    },
+    {
+      "name": "Three Tree Mascot",
+      "qty": 1
+    },
+    {
+      "name": "Universal Automaton",
+      "qty": 1
+    },
+    {
+      "name": "Vault Robber",
+      "qty": 1
+    },
+    {
+      "name": "Xorn",
+      "qty": 1
+    },
+    {
+      "name": "Óin the Brave",
+      "qty": 1
+    },
+    {
+      "name": "Blood Moon",
+      "qty": 1
+    },
+    {
+      "name": "Sticky Fingers",
+      "qty": 1
+    },
+    {
+      "name": "Abrade",
+      "qty": 1
+    },
+    {
+      "name": "Bottle-Cap Blast",
+      "qty": 1
+    },
+    {
+      "name": "Chaos Warp",
+      "qty": 1
+    },
+    {
+      "name": "Deflecting Swat",
+      "qty": 1
+    },
+    {
+      "name": "Galvanic Blast",
+      "qty": 1
+    },
+    {
+      "name": "Lightning Bolt",
+      "qty": 1
+    },
+    {
+      "name": "Pyroblast",
+      "qty": 1
+    },
+    {
+      "name": "Red Elemental Blast",
+      "qty": 1
+    },
+    {
+      "name": "Return the Favor",
+      "qty": 1
+    },
+    {
+      "name": "Untimely Malfunction",
+      "qty": 1
+    },
+    {
+      "name": "Blasphemous Act",
+      "qty": 1
+    },
+    {
+      "name": "Jeska's Will",
+      "qty": 1
+    },
+    {
+      "name": "Seize the Spoils",
+      "qty": 1
+    },
+    {
+      "name": "Sundering Eruption",
+      "qty": 1
+    },
+    {
+      "name": "Vandalblast",
+      "qty": 1
+    }
+  ]
+}

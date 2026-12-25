@@ -1,0 +1,367 @@
+{
+  "name": "Arcane Maelstrom",
+  "commander": "Kalamax, the Stormsire",
+  "source": "precon",
+  "cards": [
+    {
+      "name": "Temur Charm",
+      "qty": 1
+    },
+    {
+      "name": "Primal Empathy",
+      "qty": 1
+    },
+    {
+      "name": "Comet Storm",
+      "qty": 1
+    },
+    {
+      "name": "Pako, Arcane Retriever",
+      "qty": 1
+    },
+    {
+      "name": "Chemister's Insight",
+      "qty": 1
+    },
+    {
+      "name": "Shiny Impetus",
+      "qty": 1
+    },
+    {
+      "name": "Island",
+      "qty": 2
+    },
+    {
+      "name": "Whiplash Trap",
+      "qty": 1
+    },
+    {
+      "name": "Predatory Impetus",
+      "qty": 1
+    },
+    {
+      "name": "Arcane Signet",
+      "qty": 1
+    },
+    {
+      "name": "Haldan, Avid Arcanist",
+      "qty": 1
+    },
+    {
+      "name": "Starstorm",
+      "qty": 1
+    },
+    {
+      "name": "Evolution Charm",
+      "qty": 1
+    },
+    {
+      "name": "Rupture Spire",
+      "qty": 1
+    },
+    {
+      "name": "Commune with Lava",
+      "qty": 1
+    },
+    {
+      "name": "Strength of the Tajuru",
+      "qty": 1
+    },
+    {
+      "name": "Slice in Twain",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Surreal Memoir",
+      "qty": 1
+    },
+    {
+      "name": "Izzet Boilerworks",
+      "qty": 1
+    },
+    {
+      "name": "Yavimaya Coast",
+      "qty": 1
+    },
+    {
+      "name": "Command Tower",
+      "qty": 1
+    },
+    {
+      "name": "Charmbreaker Devils",
+      "qty": 1
+    },
+    {
+      "name": "Decoy Gambit",
+      "qty": 1
+    },
+    {
+      "name": "Goblin Dark-Dwellers",
+      "qty": 1
+    },
+    {
+      "name": "Myriad Landscape",
+      "qty": 1
+    },
+    {
+      "name": "Xyris, the Writhing Storm",
+      "qty": 1
+    },
+    {
+      "name": "Crop Rotation",
+      "qty": 1
+    },
+    {
+      "name": "Island",
+      "qty": 2
+    },
+    {
+      "name": "Etali, Primal Storm",
+      "qty": 1
+    },
+    {
+      "name": "Prophetic Bolt",
+      "qty": 1
+    },
+    {
+      "name": "Talrand, Sky Summoner",
+      "qty": 1
+    },
+    {
+      "name": "Melek, Izzet Paragon",
+      "qty": 1
+    },
+    {
+      "name": "Tribute to the Wild",
+      "qty": 1
+    },
+    {
+      "name": "Curious Herd",
+      "qty": 1
+    },
+    {
+      "name": "Cinder Glade",
+      "qty": 1
+    },
+    {
+      "name": "Bonder's Ornament",
+      "qty": 1
+    },
+    {
+      "name": "Frantic Search",
+      "qty": 1
+    },
+    {
+      "name": "Nascent Metamorph",
+      "qty": 1
+    },
+    {
+      "name": "Growth Spiral",
+      "qty": 1
+    },
+    {
+      "name": "Rashmi, Eternities Crafter",
+      "qty": 1
+    },
+    {
+      "name": "Swiftwater Cliffs",
+      "qty": 1
+    },
+    {
+      "name": "Jace, Architect of Thought",
+      "qty": 1
+    },
+    {
+      "name": "Djinn Illuminatus",
+      "qty": 1
+    },
+    {
+      "name": "Mosswort Bridge",
+      "qty": 1
+    },
+    {
+      "name": "Deflecting Swat",
+      "qty": 1
+    },
+    {
+      "name": "Halimar Depths",
+      "qty": 1
+    },
+    {
+      "name": "Channeled Force",
+      "qty": 1
+    },
+    {
+      "name": "Glademuse",
+      "qty": 1
+    },
+    {
+      "name": "Commander's Sphere",
+      "qty": 1
+    },
+    {
+      "name": "Desolate Lighthouse",
+      "qty": 1
+    },
+    {
+      "name": "Thornwood Falls",
+      "qty": 1
+    },
+    {
+      "name": "Psychic Impetus",
+      "qty": 1
+    },
+    {
+      "name": "Wilderness Reclamation",
+      "qty": 1
+    },
+    {
+      "name": "Rugged Highlands",
+      "qty": 1
+    },
+    {
+      "name": "Wort, the Raidmother",
+      "qty": 1
+    },
+    {
+      "name": "Forest",
+      "qty": 3
+    },
+    {
+      "name": "Solemn Simulacrum",
+      "qty": 1
+    },
+    {
+      "name": "Mossfire Valley",
+      "qty": 1
+    },
+    {
+      "name": "Harrow",
+      "qty": 1
+    },
+    {
+      "name": "Dualcaster Mage",
+      "qty": 1
+    },
+    {
+      "name": "Hunter's Insight",
+      "qty": 1
+    },
+    {
+      "name": "Murmuring Mystic",
+      "qty": 1
+    },
+    {
+      "name": "Eon Frolicker",
+      "qty": 1
+    },
+    {
+      "name": "Mountain",
+      "qty": 2
+    },
+    {
+      "name": "Crackling Drake",
+      "qty": 1
+    },
+    {
+      "name": "Kessig Wolf Run",
+      "qty": 1
+    },
+    {
+      "name": "Artifact Mutation",
+      "qty": 1
+    },
+    {
+      "name": "Frontier Bivouac",
+      "qty": 1
+    },
+    {
+      "name": "Natural Connection",
+      "qty": 1
+    },
+    {
+      "name": "Oran-Rief, the Vastwood",
+      "qty": 1
+    },
+    {
+      "name": "Island",
+      "qty": 1
+    },
+    {
+      "name": "Chaos Warp",
+      "qty": 1
+    },
+    {
+      "name": "Hunting Pack",
+      "qty": 1
+    },
+    {
+      "name": "Lunar Mystic",
+      "qty": 1
+    },
+    {
+      "name": "Clash of Titans",
+      "qty": 1
+    },
+    {
+      "name": "Ravenous Gigantotherium",
+      "qty": 1
+    },
+    {
+      "name": "Lightning Greaves",
+      "qty": 1
+    },
+    {
+      "name": "Swarm Intelligence",
+      "qty": 1
+    },
+    {
+      "name": "Lavabrink Floodgates",
+      "qty": 1
+    },
+    {
+      "name": "Mountain",
+      "qty": 1
+    },
+    {
+      "name": "Twinning Staff",
+      "qty": 1
+    },
+    {
+      "name": "Mountain",
+      "qty": 2
+    },
+    {
+      "name": "Forest",
+      "qty": 3
+    },
+    {
+      "name": "Scavenger Grounds",
+      "qty": 1
+    },
+    {
+      "name": "Gruul Turf",
+      "qty": 1
+    },
+    {
+      "name": "Niblis of Frost",
+      "qty": 1
+    },
+    {
+      "name": "Exotic Orchard",
+      "qty": 1
+    },
+    {
+      "name": "Forest",
+      "qty": 2
+    },
+    {
+      "name": "Simic Growth Chamber",
+      "qty": 1
+    }
+  ]
+}

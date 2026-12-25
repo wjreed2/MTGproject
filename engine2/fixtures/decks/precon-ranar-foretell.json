@@ -1,0 +1,311 @@
+{
+  "name": "Phantom Premonition (Kaldheim Commander 2021)",
+  "commander": "Ranar the Ever-Watchful",
+  "source": "precon",
+  "cards": [
+    {
+      "name": "Azorius Chancery",
+      "qty": 1
+    },
+    {
+      "name": "Azorius Guildgate",
+      "qty": 1
+    },
+    {
+      "name": "Command Tower",
+      "qty": 1
+    },
+    {
+      "name": "Cryptic Caves",
+      "qty": 1
+    },
+    {
+      "name": "Gates of Istfell",
+      "qty": 1
+    },
+    {
+      "name": "Glacial Floodplain",
+      "qty": 1
+    },
+    {
+      "name": "Island",
+      "qty": 12
+    },
+    {
+      "name": "Meandering River",
+      "qty": 1
+    },
+    {
+      "name": "Myriad Landscape",
+      "qty": 1
+    },
+    {
+      "name": "Opal Palace",
+      "qty": 1
+    },
+    {
+      "name": "Plains",
+      "qty": 13
+    },
+    {
+      "name": "Sejiri Refuge",
+      "qty": 1
+    },
+    {
+      "name": "Tranquil Cove",
+      "qty": 1
+    },
+    {
+      "name": "Arcane Signet",
+      "qty": 1
+    },
+    {
+      "name": "Azorius Signet",
+      "qty": 1
+    },
+    {
+      "name": "Commander's Sphere",
+      "qty": 1
+    },
+    {
+      "name": "Marble Diamond",
+      "qty": 1
+    },
+    {
+      "name": "Mind Stone",
+      "qty": 1
+    },
+    {
+      "name": "Replicating Ring",
+      "qty": 1
+    },
+    {
+      "name": "Sky Diamond",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Swiftfoot Boots",
+      "qty": 1
+    },
+    {
+      "name": "Cleansing Nova",
+      "qty": 1
+    },
+    {
+      "name": "Curse of the Swine",
+      "qty": 1
+    },
+    {
+      "name": "Migratory Route",
+      "qty": 1
+    },
+    {
+      "name": "Ravenform",
+      "qty": 1
+    },
+    {
+      "name": "Spectral Deluge",
+      "qty": 1
+    },
+    {
+      "name": "Storm Herd",
+      "qty": 1
+    },
+    {
+      "name": "Tales of the Ancestors",
+      "qty": 1
+    },
+    {
+      "name": "Windfall",
+      "qty": 1
+    },
+    {
+      "name": "Angel of Finality",
+      "qty": 1
+    },
+    {
+      "name": "Angel of Serenity",
+      "qty": 1
+    },
+    {
+      "name": "Arcane Artisan",
+      "qty": 1
+    },
+    {
+      "name": "Brago, King Eternal",
+      "qty": 1
+    },
+    {
+      "name": "Burnished Hart",
+      "qty": 1
+    },
+    {
+      "name": "Cloudblazer",
+      "qty": 1
+    },
+    {
+      "name": "Cloudgoat Ranger",
+      "qty": 1
+    },
+    {
+      "name": "Empyrean Eagle",
+      "qty": 1
+    },
+    {
+      "name": "Ethereal Valkyrie",
+      "qty": 1
+    },
+    {
+      "name": "Evangel of Heliod",
+      "qty": 1
+    },
+    {
+      "name": "Flickerwisp",
+      "qty": 1
+    },
+    {
+      "name": "Geist-Honored Monk",
+      "qty": 1
+    },
+    {
+      "name": "Goldnight Commander",
+      "qty": 1
+    },
+    {
+      "name": "Hero of Bretagard",
+      "qty": 1
+    },
+    {
+      "name": "Inspired Sphinx",
+      "qty": 1
+    },
+    {
+      "name": "Kor Cartographer",
+      "qty": 1
+    },
+    {
+      "name": "Meteor Golem",
+      "qty": 1
+    },
+    {
+      "name": "Mist Raven",
+      "qty": 1
+    },
+    {
+      "name": "Mistmeadow Witch",
+      "qty": 1
+    },
+    {
+      "name": "Mulldrifter",
+      "qty": 1
+    },
+    {
+      "name": "Restoration Angel",
+      "qty": 1
+    },
+    {
+      "name": "Sage of the Beyond",
+      "qty": 1
+    },
+    {
+      "name": "Sea Gate Oracle",
+      "qty": 1
+    },
+    {
+      "name": "Soulherder",
+      "qty": 1
+    },
+    {
+      "name": "Stoic Farmer",
+      "qty": 1
+    },
+    {
+      "name": "Sun Titan",
+      "qty": 1
+    },
+    {
+      "name": "Surtland Elementalist",
+      "qty": 1
+    },
+    {
+      "name": "Thunderclap Wyvern",
+      "qty": 1
+    },
+    {
+      "name": "Vega, the Watcher",
+      "qty": 1
+    },
+    {
+      "name": "Wall of Omens",
+      "qty": 1
+    },
+    {
+      "name": "Whirler Rogue",
+      "qty": 1
+    },
+    {
+      "name": "Behold the Multiverse",
+      "qty": 1
+    },
+    {
+      "name": "Cosmic Intervention",
+      "qty": 1
+    },
+    {
+      "name": "Eerie Interlude",
+      "qty": 1
+    },
+    {
+      "name": "Ghostly Flicker",
+      "qty": 1
+    },
+    {
+      "name": "Iron Verdict",
+      "qty": 1
+    },
+    {
+      "name": "Momentary Blink",
+      "qty": 1
+    },
+    {
+      "name": "Return to Dust",
+      "qty": 1
+    },
+    {
+      "name": "Saw It Coming",
+      "qty": 1
+    },
+    {
+      "name": "Synthetic Destiny",
+      "qty": 1
+    },
+    {
+      "name": "Warhorn Blast",
+      "qty": 1
+    },
+    {
+      "name": "Banishing Light",
+      "qty": 1
+    },
+    {
+      "name": "Day of the Dragons",
+      "qty": 1
+    },
+    {
+      "name": "Ghostly Prison",
+      "qty": 1
+    },
+    {
+      "name": "Marshal's Anthem",
+      "qty": 1
+    },
+    {
+      "name": "Niko Defies Destiny",
+      "qty": 1
+    }
+  ]
+}

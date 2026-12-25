@@ -1,0 +1,2054 @@
+{
+ "part": "tuck",
+ "rows": [
+  {
+   "card": "Submerge",
+   "variation": "top",
+   "text": "Put target creature on top of its owner's library.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Submerge",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "libAt": {
+      "op:Hill Giant": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Griptide",
+   "variation": "top",
+   "text": "Put target creature on top of its owner's library.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Griptide",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "libAt": {
+      "op:Hill Giant": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Azorius Charm",
+   "variation": "top (attacking creature)",
+   "text": "Put target attacking or blocking creature on top of its owner's library.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "attack": [
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "cast": "me:Azorius Charm",
+     "modes": [
+      2
+     ],
+     "aim": "op:Hill Giant"
+    },
+    {
+     "libAt": {
+      "op:Hill Giant": 0
+     }
+    }
+   ]
+  },
+  {
+   "card": "Memory Lapse",
+   "variation": "top (a countered spell instead of its graveyard)",
+   "text": "Counter target spell. If that spell is countered this way, put it on top of its owner's library instead of into that player's graveyard.",
+   "steps": [
+    {
+     "cast": "me:Memory Lapse",
+     "counterOpp": "op:Hill Giant"
+    },
+    {
+     "libAt": {
+      "op:Hill Giant": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Condemn",
+   "variation": "bottom",
+   "text": "Put target attacking creature on the bottom of its owner's library.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "attack": [
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "cast": "me:Condemn",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "libAt": {
+      "op:Hill Giant": -1
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Bant Charm",
+   "variation": "bottom",
+   "text": "Put target creature on the bottom of its owner's library.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Bant Charm",
+     "modes": [
+      1
+     ],
+     "aim": "op:Hill Giant"
+    },
+    {
+     "libAt": {
+      "op:Hill Giant": -1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Proteus Staff",
+   "variation": "bottom (then the creature revealed enters)",
+   "text": "{2}{U}, {T}: Put target creature on the bottom of its owner's library. …",
+   "steps": [
+    {
+     "put": "me:Proteus Staff"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "top": [
+      "op:Elvish Mystic"
+     ]
+    },
+    {
+     "activate": "me:Proteus Staff",
+     "k": 0,
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "library",
+      "op:Elvish Mystic": "battlefield"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Oust",
+   "variation": "second from the top",
+   "text": "Put target creature into its owner's library second from the top.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Oust",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "libAt": {
+      "op:Hill Giant": 1
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Isolation at Orthanc",
+   "variation": "second from the top",
+   "text": "Put target creature into its owner's library second from the top.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Isolation at Orthanc",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "libAt": {
+      "op:Hill Giant": 1
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Temporal Cleansing",
+   "variation": "second from the top or the bottom (owner's choice)",
+   "text": "The owner of target nonland permanent puts it into their library second from the top or on the bottom.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Temporal Cleansing",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Chaos Warp",
+   "variation": "shuffled into",
+   "text": "The owner of target permanent shuffles it into their library …",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Chaos Warp",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Deglamer",
+   "variation": "shuffled into",
+   "text": "Its owner shuffles it into their library.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "cast": "me:Deglamer",
+     "aim": "op:Sol Ring"
+    },
+    {
+     "where": {
+      "op:Sol Ring": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Unravel the Aether",
+   "variation": "shuffled into",
+   "text": "Its owner shuffles it into their library.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "cast": "me:Unravel the Aether",
+     "aim": "op:Sol Ring"
+    },
+    {
+     "where": {
+      "op:Sol Ring": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Worldspine Wurm",
+   "variation": "shuffled into (itself, from the graveyard)",
+   "text": "When … is put into a graveyard from anywhere, shuffle it into its owner's library.",
+   "steps": [
+    {
+     "put": "me:Worldspine Wurm"
+    },
+    {
+     "leave": "me:Worldspine Wurm"
+    },
+    {
+     "where": {
+      "me:Worldspine Wurm": "library"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Vigor",
+   "variation": "shuffled into (itself, from the graveyard)",
+   "text": "When … is put into a graveyard from anywhere, shuffle it into its owner's library.",
+   "steps": [
+    {
+     "put": "me:Vigor"
+    },
+    {
+     "leave": "me:Vigor"
+    },
+    {
+     "where": {
+      "me:Vigor": "library"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Dire Downdraft",
+   "variation": "owner's choice: top",
+   "text": "Target creature's owner puts it on their choice of the top or bottom of their library.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Dire Downdraft",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "libAt": {
+      "op:Hill Giant": 0
+     }
+    },
+    {
+     "asked": {
+      "tuck": true
+     }
+    }
+   ],
+   "human": "op",
+   "answers": {
+    "tuck": true
+   }
+  },
+  {
+   "card": "Dire Downdraft",
+   "variation": "owner's choice: bottom",
+   "text": "Target creature's owner puts it on their choice of the top or bottom of their library.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Dire Downdraft",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "libAt": {
+      "op:Hill Giant": -1
+     }
+    }
+   ],
+   "human": "op",
+   "answers": {
+    "tuck": false
+   }
+  },
+  {
+   "card": "Uncharted Voyage",
+   "variation": "owner's choice: top",
+   "text": "Target creature's owner puts it on their choice of the top or bottom of their library.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Uncharted Voyage",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "libAt": {
+      "op:Hill Giant": 0
+     }
+    },
+    {
+     "asked": {
+      "tuck": true
+     }
+    }
+   ],
+   "human": "op",
+   "answers": {
+    "tuck": true
+   }
+  },
+  {
+   "card": "Uncharted Voyage",
+   "variation": "owner's choice: bottom",
+   "text": "Target creature's owner puts it on their choice of the top or bottom of their library.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Uncharted Voyage",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "libAt": {
+      "op:Hill Giant": -1
+     }
+    }
+   ],
+   "human": "op",
+   "answers": {
+    "tuck": false
+   }
+  },
+  {
+   "card": "Run Behind",
+   "variation": "owner's choice: top",
+   "text": "Target creature's owner puts it on their choice of the top or bottom of their library.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Run Behind",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "libAt": {
+      "op:Hill Giant": 0
+     }
+    },
+    {
+     "asked": {
+      "tuck": true
+     }
+    }
+   ],
+   "human": "op",
+   "answers": {
+    "tuck": true
+   }
+  },
+  {
+   "card": "Run Behind",
+   "variation": "owner's choice: bottom",
+   "text": "Target creature's owner puts it on their choice of the top or bottom of their library.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Run Behind",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "libAt": {
+      "op:Hill Giant": -1
+     }
+    }
+   ],
+   "human": "op",
+   "answers": {
+    "tuck": false
+   }
+  },
+  {
+   "card": "Terminus",
+   "variation": "several, in an order their owner chooses",
+   "text": "Put all creatures on the bottom of their owners' libraries.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op:Serra Angel"
+    },
+    {
+     "put": "me:Llanowar Elves"
+    },
+    {
+     "cast": "me:Terminus",
+     "order": [
+      "Serra Angel",
+      "Hill Giant"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "library",
+      "op:Serra Angel": "library",
+      "me:Llanowar Elves": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Brainstorm",
+   "variation": "several, in an order you choose (top)",
+   "text": "Draw three cards, then put two cards from your hand on top of your library in any order.",
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Hill Giant",
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "cast": "me:Brainstorm"
+    },
+    {
+     "where": {
+      "me:Hill Giant": "library",
+      "me:Serra Angel": "library"
+     }
+    },
+    {
+     "libAt": {
+      "me:Hill Giant": 1,
+      "me:Serra Angel": 0
+     }
+    }
+   ],
+   "human": "me",
+   "answers": {
+    "library_cards": [
+     "Hill Giant",
+     "Serra Angel"
+    ],
+    "order": [
+     "Serra Angel",
+     "Hill Giant"
+    ]
+   }
+  },
+  {
+   "card": "Impulse",
+   "variation": "several, in an order you choose (bottom)",
+   "text": "Look at the top cards of your library. Put … into your hand and the rest on the bottom of your library in any order.",
+   "steps": [
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "cast": "me:Impulse"
+    },
+    {
+     "count": {
+      "me:hand": 1
+     }
+    }
+   ]
+  },
+  {
+   "card": "Stock Up",
+   "variation": "several, in an order you choose (bottom)",
+   "text": "Look at the top cards of your library. Put … into your hand and the rest on the bottom of your library in any order.",
+   "steps": [
+    {
+     "top": [
+      "me:Hill Giant",
+      "me:Serra Angel"
+     ]
+    },
+    {
+     "cast": "me:Stock Up"
+    },
+    {
+     "count": {
+      "me:hand": 2
+     }
+    }
+   ]
+  },
+  {
+   "card": "Time Reversal",
+   "variation": "each player's hand and graveyard shuffled in",
+   "text": "Each player shuffles their hand and graveyard into their library, then draws seven cards.",
+   "steps": [
+    {
+     "handCards": {
+      "op": [
+       "Serra Angel"
+      ]
+     }
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "leave": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Time Reversal"
+    },
+    {
+     "count": {
+      "op:hand": 7,
+      "op:graveyard": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Floodpits Drowner",
+   "variation": "this and a target with a stun counter, shuffled in",
+   "text": "{1}{U}, {T}: Shuffle this creature and target creature with a stun counter on it into their owners' libraries.",
+   "steps": [
+    {
+     "put": "me:Floodpits Drowner",
+     "quiet": true
+    },
+    {
+     "put": "op:Hill Giant",
+     "counters": {
+      "stun": 1
+     }
+    },
+    {
+     "activate": "me:Floodpits Drowner",
+     "k": 0,
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "library",
+      "me:Floodpits Drowner": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Chaos Warp",
+   "variation": "shuffled into (then the top card, if a permanent card, enters)",
+   "text": "The owner of target permanent shuffles it into their library, then reveals the top card of their library. If it's a permanent card, they put it onto the battlefield.",
+   "steps": [
+    {
+     "put": "op:Sol Ring"
+    },
+    {
+     "cast": "me:Chaos Warp",
+     "aim": "op:Sol Ring"
+    },
+    {
+     "count": {
+      "op:battlefield": 1
+     }
+    },
+    {
+     "skipped": false
+    }
+   ],
+   "decks": {
+    "op": [
+     "Forest",
+     "Forest",
+     "Forest",
+     "Forest",
+     "Forest"
+    ]
+   }
+  },
+  {
+   "card": "Underdark Rift",
+   "variation": "just beneath the top X cards (X = the die's result)",
+   "text": "Roll a d10. Put target artifact, creature, or planeswalker into its owner's library just beneath the top X cards of that library, where X is the result.",
+   "steps": [
+    {
+     "put": "me:Underdark Rift"
+    },
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "activate": "me:Underdark Rift",
+     "k": 0,
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Expressive Iteration",
+   "variation": "one of the cards looked at on the bottom",
+   "text": "Look at the top three cards of your library. Put one of them into your hand, put one of them on the bottom of your library, and exile one of them.",
+   "steps": [
+    {
+     "cast": "me:Expressive Iteration"
+    },
+    {
+     "count": {
+      "me:hand": 1,
+      "me:exile": 1
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Champion of Stray Souls",
+   "variation": "this card from your graveyard on top",
+   "text": "{5}{B}{B}: Put this card from your graveyard on top of your library.",
+   "steps": [
+    {
+     "put": "me:Champion of Stray Souls",
+     "zone": "graveyard"
+    },
+    {
+     "gyActivate": "me:Champion of Stray Souls"
+    },
+    {
+     "libAt": {
+      "me:Champion of Stray Souls": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Approach of the Second Sun",
+   "variation": "T2 this spell by name, Nth from the top",
+   "text": "Otherwise, put Approach of the Second Sun into its owner's library seventh from the top and you gain 7 life.",
+   "steps": [
+    {
+     "mark": "me:life"
+    },
+    {
+     "cast": "me:Approach of the Second Sun"
+    },
+    {
+     "libAt": {
+      "me:Approach of the Second Sun": 6
+     }
+    },
+    {
+     "count": {
+      "me:life": "+7"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Beacon of Immortality",
+   "variation": "T2 this spell by name, shuffled in",
+   "text": "Double target player's life total. Shuffle Beacon of Immortality into its owner's library.",
+   "steps": [
+    {
+     "cast": "me:Beacon of Immortality",
+     "aim": "player:me"
+    },
+    {
+     "where": {
+      "me:Beacon of Immortality": "library"
+     }
+    },
+    {
+     "count": {
+      "me:life": 80
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Beacon of Unrest",
+   "variation": "T2 this spell by name, shuffled in",
+   "text": "Put target artifact or creature card from a graveyard onto the battlefield under your control. Shuffle Beacon of Unrest into its owner's library.",
+   "steps": [
+    {
+     "graveyard": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Beacon of Unrest",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "me:Beacon of Unrest": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Red Sun's Zenith",
+   "variation": "T2 this spell by name, shuffled in",
+   "text": "Red Sun's Zenith deals X damage to any target. ... Shuffle Red Sun's Zenith into its owner's library.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Red Sun's Zenith",
+     "aim": "op:Hill Giant",
+     "x": 2
+    },
+    {
+     "where": {
+      "me:Red Sun's Zenith": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Teferi's Puzzle Box",
+   "variation": "T2 that player's hand (the step's player), bottom in any order",
+   "text": "At the beginning of each player's draw step, that player puts the cards in their hand on the bottom of their library in any order, then draws that many cards.",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Teferi's Puzzle Box"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Sol Ring"
+      ],
+      "op": [
+       "Hill Giant",
+       "Lightning Bolt"
+      ],
+      "op2": [
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand",
+      "op2:hand"
+     ]
+    },
+    {
+     "fire": "me:Teferi's Puzzle Box",
+     "opp": "op"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "library",
+      "op:Lightning Bolt": "library",
+      "me:Sol Ring": "hand",
+      "op2:Llanowar Elves": "hand"
+     }
+    },
+    {
+     "libAt": {
+      "op:Hill Giant": -2,
+      "op:Lightning Bolt": -1
+     }
+    },
+    {
+     "count": {
+      "op:hand": "+0",
+      "me:hand": "+0",
+      "op2:hand": "+0"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Genesis Hydra",
+   "variation": "T2 shuffle the rest into your library",
+   "text": "When you cast this spell, reveal the top X cards of your library. You may put a nonland permanent card with mana value X or less from among them onto the battlefield. Then shuffle the rest into your library.",
+   "steps": [
+    {
+     "top": [
+      "me:Llanowar Elves"
+     ]
+    },
+    {
+     "cast": "me:Genesis Hydra",
+     "x": 3
+    },
+    {
+     "where": {
+      "me:Llanowar Elves": "battlefield",
+      "me:Genesis Hydra": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Lembas",
+   "variation": "T2 this card from the graveyard by 'it' (a trigger on its own leaving)",
+   "text": "When this artifact is put into a graveyard from the battlefield, its owner shuffles it into their library.",
+   "steps": [
+    {
+     "put": "me:Lembas"
+    },
+    {
+     "leave": "me:Lembas"
+    },
+    {
+     "where": {
+      "me:Lembas": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "God-Eternal Rhonas",
+   "variation": "T2 this card from exile, third from the top",
+   "text": "When God-Eternal Rhonas dies or is put into exile from the battlefield, you may put it into its owner's library third from the top.",
+   "steps": [
+    {
+     "put": "me:God-Eternal Rhonas"
+    },
+    {
+     "leave": "me:God-Eternal Rhonas",
+     "to": "exile"
+    },
+    {
+     "libAt": {
+      "me:God-Eternal Rhonas": 2
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "God-Eternal Oketra",
+   "variation": "T2 this card from exile, third from the top",
+   "text": "When God-Eternal Oketra dies or is put into exile from the battlefield, you may put it into its owner's library third from the top.",
+   "steps": [
+    {
+     "put": "me:God-Eternal Oketra"
+    },
+    {
+     "leave": "me:God-Eternal Oketra",
+     "to": "exile"
+    },
+    {
+     "libAt": {
+      "me:God-Eternal Oketra": 2
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "God-Eternal Kefnet",
+   "variation": "T2 this card from exile, third from the top (dies too)",
+   "text": "When God-Eternal Kefnet dies or is put into exile from the battlefield, you may put it into its owner's library third from the top.",
+   "steps": [
+    {
+     "put": "me:God-Eternal Kefnet"
+    },
+    {
+     "leave": "me:God-Eternal Kefnet"
+    },
+    {
+     "libAt": {
+      "me:God-Eternal Kefnet": 2
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "God-Eternal Rhonas",
+   "variation": "T2 this card from exile: the person declines",
+   "text": "you may put it into its owner's library third from the top.",
+   "human": "me",
+   "answers": {
+    "may": false
+   },
+   "steps": [
+    {
+     "put": "me:God-Eternal Rhonas"
+    },
+    {
+     "leave": "me:God-Eternal Rhonas",
+     "to": "exile"
+    },
+    {
+     "where": {
+      "me:God-Eternal Rhonas": "exile"
+     }
+    },
+    {
+     "askedAny": true
+    }
+   ]
+  },
+  {
+   "card": "Trenzalore Clocktower",
+   "variation": "T2 your graveyard and hand into your library",
+   "text": "Shuffle your graveyard and hand into your library, then draw seven cards. Activate only if you control a Time Lord.",
+   "steps": [
+    {
+     "put": "me:The Tenth Doctor"
+    },
+    {
+     "put": "me:Trenzalore Clocktower",
+     "counters": {
+      "time": 12
+     }
+    },
+    {
+     "graveyard": "me:Hill Giant"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Lightning Bolt"
+      ]
+     }
+    },
+    {
+     "activate": "me:Trenzalore Clocktower"
+    },
+    {
+     "count": {
+      "me:hand": 7,
+      "me:graveyard": 0
+     }
+    },
+    {
+     "where": {
+      "me:Trenzalore Clocktower": "exile"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Approach of the Second Sun",
+   "variation": "T2 the second cast from hand wins",
+   "text": "If this spell was cast from your hand and you've cast another spell named Approach of the Second Sun this game, you win the game.",
+   "steps": [
+    {
+     "cast": "me:Approach of the Second Sun"
+    },
+    {
+     "libAt": {
+      "me:Approach of the Second Sun": 6
+     }
+    },
+    {
+     "cast": "me:Approach of the Second Sun"
+    },
+    {
+     "where": {
+      "me:Approach of the Second Sun": "graveyard"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Teferi's Puzzle Box",
+   "variation": "T2 that player's hand: your own draw step",
+   "text": "that player puts the cards in their hand on the bottom of their library in any order, then draws that many cards.",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Teferi's Puzzle Box"
+    },
+    {
+     "handCards": {
+      "me": [
+       "Sol Ring",
+       "Lightning Bolt"
+      ],
+      "op": [
+       "Hill Giant"
+      ]
+     }
+    },
+    {
+     "mark": [
+      "me:hand",
+      "op:hand"
+     ]
+    },
+    {
+     "fire": "me:Teferi's Puzzle Box"
+    },
+    {
+     "where": {
+      "me:Sol Ring": "library",
+      "me:Lightning Bolt": "library",
+      "op:Hill Giant": "hand"
+     }
+    },
+    {
+     "count": {
+      "me:hand": "+0",
+      "op:hand": "+0"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Cavalier of Gales",
+   "variation": "T2 this card from the graveyard as it dies, shuffled in",
+   "text": "When Cavalier of Gales dies, shuffle it into its owner's library, then scry 2.",
+   "steps": [
+    {
+     "put": "me:Cavalier of Gales"
+    },
+    {
+     "leave": "me:Cavalier of Gales"
+    },
+    {
+     "where": {
+      "me:Cavalier of Gales": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Windbrisk Heights",
+   "variation": "T2 hideaway filed as a replacement: the rest on the bottom",
+   "text": "Hideaway 4 (When this land enters, look at the top four cards of your library, exile one face down, then put the rest on the bottom in a random order.)",
+   "steps": [
+    {
+     "top": [
+      "me:Llanowar Elves",
+      "me:Sol Ring",
+      "me:Hill Giant",
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "put": "me:Windbrisk Heights"
+    },
+    {
+     "count": {
+      "me:exile": 1
+     }
+    },
+    {
+     "where": {
+      "me:Windbrisk Heights": "battlefield"
+     }
+    },
+    {
+     "nearBottom": {
+      "me": 3,
+      "cards": [
+       "Llanowar Elves",
+       "Sol Ring",
+       "Hill Giant",
+       "Lightning Bolt"
+      ]
+     }
+    },
+    {
+     "count": {
+      "me:hand": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Mosswort Bridge",
+   "variation": "T2 hideaway (trigger): the rest on the bottom",
+   "text": "Hideaway 4",
+   "steps": [
+    {
+     "top": [
+      "me:Llanowar Elves",
+      "me:Sol Ring",
+      "me:Hill Giant",
+      "me:Lightning Bolt"
+     ]
+    },
+    {
+     "put": "me:Mosswort Bridge"
+    },
+    {
+     "count": {
+      "me:exile": 1
+     }
+    },
+    {
+     "nearBottom": {
+      "me": 3,
+      "cards": [
+       "Llanowar Elves",
+       "Sol Ring",
+       "Hill Giant",
+       "Lightning Bolt"
+      ]
+     }
+    },
+    {
+     "count": {
+      "me:hand": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Jace, the Mind Sculptor",
+   "variation": "T2 the card looked at in target player's library, on its bottom",
+   "text": "+2: Look at the top card of target player's library. You may put that card on the bottom of that player's library.",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Jace, the Mind Sculptor",
+     "counters": {
+      "loyalty": 3
+     }
+    },
+    {
+     "top": [
+      "op:Hill Giant",
+      "me:Sol Ring",
+      "op2:Lightning Bolt"
+     ]
+    },
+    {
+     "activate": "me:Jace, the Mind Sculptor",
+     "loyalty": 0,
+     "aim": "player:op",
+     "may": true
+    },
+    {
+     "libAt": {
+      "op:Hill Giant": -1,
+      "me:Sol Ring": 0,
+      "op2:Lightning Bolt": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Jace, the Mind Sculptor",
+   "variation": "T2 the card looked at: the person keeps it on top",
+   "text": "You may put that card on the bottom of that player's library.",
+   "human": "me",
+   "answers": {
+    "may": false,
+    "target_player": "op"
+   },
+   "steps": [
+    {
+     "put": "me:Jace, the Mind Sculptor",
+     "counters": {
+      "loyalty": 3
+     }
+    },
+    {
+     "top": [
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "activate": "me:Jace, the Mind Sculptor",
+     "loyalty": 0
+    },
+    {
+     "libAt": {
+      "op:Hill Giant": 0
+     }
+    },
+    {
+     "askedAny": true
+    }
+   ]
+  },
+  {
+   "card": "Jace, the Mind Sculptor",
+   "variation": "T2 that player (the target) shuffles their hand into their library",
+   "text": "-12: Exile all cards from target player's library, then that player shuffles their hand into their library.",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Jace, the Mind Sculptor",
+     "counters": {
+      "loyalty": 13
+     }
+    },
+    {
+     "handCards": {
+      "me": [
+       "Sol Ring"
+      ],
+      "op": [
+       "Hill Giant"
+      ],
+      "op2": [
+       "Lightning Bolt"
+      ]
+     }
+    },
+    {
+     "activate": "me:Jace, the Mind Sculptor",
+     "loyalty": 3,
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "library",
+      "me:Sol Ring": "hand",
+      "op2:Lightning Bolt": "hand"
+     }
+    },
+    {
+     "count": {
+      "op:library": 1,
+      "op:hand": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Aetherspouts",
+   "variation": "T2 for each attacking creature, its owner's choice of top or bottom",
+   "text": "For each attacking creature, its owner puts it on their choice of the top or bottom of their library.",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "put": "op2:Llanowar Elves"
+    },
+    {
+     "put": "op2:Cavalier of Gales"
+    },
+    {
+     "put": "me:Lembas"
+    },
+    {
+     "attack": [
+      "op:Hill Giant",
+      "op2:Llanowar Elves"
+     ]
+    },
+    {
+     "cast": "me:Aetherspouts"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "library",
+      "op2:Llanowar Elves": "library",
+      "op2:Cavalier of Gales": "battlefield",
+      "me:Lembas": "battlefield"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Aetherspouts",
+   "variation": "T2 the person, as owner, chooses the bottom",
+   "text": "its owner puts it on their choice of the top or bottom of their library.",
+   "human": "op",
+   "answers": {
+    "tuck": false
+   },
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "attack": [
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "cast": "me:Aetherspouts"
+    },
+    {
+     "libAt": {
+      "op:Hill Giant": -1
+     }
+    },
+    {
+     "asked": {
+      "tuck": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Aetherspouts",
+   "variation": "T2 the person, as owner, chooses the top",
+   "text": "its owner puts it on their choice of the top or bottom of their library.",
+   "human": "op",
+   "answers": {
+    "tuck": true
+   },
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "attack": [
+      "op:Hill Giant"
+     ]
+    },
+    {
+     "cast": "me:Aetherspouts"
+    },
+    {
+     "libAt": {
+      "op:Hill Giant": 0
+     }
+    },
+    {
+     "asked": {
+      "tuck": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Commit // Memory",
+   "variation": "T2 target spell or nonland permanent, second from the top: a permanent",
+   "text": "Put target spell or nonland permanent into its owner's library second from the top.",
+   "steps": [
+    {
+     "put": "op:Hill Giant"
+    },
+    {
+     "cast": "me:Commit // Memory",
+     "aim": "op:Hill Giant"
+    },
+    {
+     "libAt": {
+      "op:Hill Giant": 1
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Commit // Memory",
+   "variation": "T2 target spell or nonland permanent, second from the top: a spell",
+   "text": "Put target spell or nonland permanent into its owner's library second from the top.",
+   "steps": [
+    {
+     "cast": "me:Commit // Memory",
+     "counterOpp": "op:Hill Giant"
+    },
+    {
+     "libAt": {
+      "op:Hill Giant": 1
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Subtlety",
+   "variation": "T2 up to one target creature spell: its owner's choice (AI)",
+   "text": "When this creature enters, choose up to one target creature spell or planeswalker spell. Its owner puts it on their choice of the top or bottom of their library.",
+   "steps": [
+    {
+     "put": "me:Subtlety",
+     "quiet": true
+    },
+    {
+     "fire": "me:Subtlety",
+     "counterOpp": "op:Hill Giant"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Subtlety",
+   "variation": "T2 up to one target creature spell: the person as owner chooses the bottom",
+   "text": "Its owner puts it on their choice of the top or bottom of their library.",
+   "human": "op",
+   "answers": {
+    "tuck": false
+   },
+   "steps": [
+    {
+     "put": "me:Subtlety",
+     "quiet": true
+    },
+    {
+     "fire": "me:Subtlety",
+     "counterOpp": "op:Hill Giant"
+    },
+    {
+     "libAt": {
+      "op:Hill Giant": -1
+     }
+    },
+    {
+     "asked": {
+      "tuck": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Subtlety",
+   "variation": "T2 not a noncreature spell",
+   "text": "choose up to one target creature spell or planeswalker spell.",
+   "steps": [
+    {
+     "put": "me:Subtlety",
+     "quiet": true
+    },
+    {
+     "fire": "me:Subtlety",
+     "counterOpp": "op:Lightning Bolt"
+    },
+    {
+     "where": {
+      "op:Lightning Bolt": "graveyard"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Precognition",
+   "variation": "T2 the card looked at in target opponent's library, on its bottom",
+   "text": "At the beginning of your upkeep, you may look at the top card of target opponent's library. If you do, you may put that card on the bottom of that player's library.",
+   "seats": 3,
+   "steps": [
+    {
+     "put": "me:Precognition"
+    },
+    {
+     "top": [
+      "op:Hill Giant",
+      "me:Sol Ring",
+      "op2:Lightning Bolt"
+     ]
+    },
+    {
+     "fire": "me:Precognition",
+     "aim": "player:op",
+     "may": true
+    },
+    {
+     "libAt": {
+      "op:Hill Giant": -1,
+      "me:Sol Ring": 0,
+      "op2:Lightning Bolt": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Perish the Thought",
+   "variation": "T2 that player (the target) shuffles the card you choose from their hand",
+   "text": "Target opponent reveals their hand. You choose a card from it. That player shuffles that card into their library.",
+   "seats": 3,
+   "human": "me",
+   "answers": {
+    "target_player": "op",
+    "cards": [
+     "Hill Giant"
+    ]
+   },
+   "steps": [
+    {
+     "handCards": {
+      "me": [
+       "Sol Ring"
+      ],
+      "op": [
+       "Hill Giant",
+       "Lightning Bolt"
+      ],
+      "op2": [
+       "Llanowar Elves"
+      ]
+     }
+    },
+    {
+     "cast": "me:Perish the Thought"
+    },
+    {
+     "where": {
+      "op:Hill Giant": "library",
+      "op:Lightning Bolt": "hand",
+      "me:Sol Ring": "hand",
+      "op2:Llanowar Elves": "hand"
+     }
+    },
+    {
+     "asked": {
+      "cards": true
+     }
+    }
+   ]
+  },
+  {
+   "card": "Leveler",
+   "variation": "T2 exile all cards from your library (exile, form library)",
+   "text": "When this creature enters, exile all cards from your library.",
+   "steps": [
+    {
+     "put": "me:Leveler"
+    },
+    {
+     "count": {
+      "me:library": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Paradigm Shift",
+   "variation": "T2 exile all cards from your library (exile, form library)",
+   "text": "Exile all cards from your library. Then shuffle your graveyard into your library.",
+   "steps": [
+    {
+     "graveyard": "me:Hill Giant"
+    },
+    {
+     "cast": "me:Paradigm Shift"
+    },
+    {
+     "count": {
+      "me:library": 1
+     }
+    },
+    {
+     "where": {
+      "me:Hill Giant": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Ilharg, the Raze-Boar",
+   "variation": "T2 this card from exile, third from the top",
+   "text": "When Ilharg, the Raze-Boar dies or is put into exile from the battlefield, you may put it into its owner's library third from the top.",
+   "steps": [
+    {
+     "put": "me:Ilharg, the Raze-Boar"
+    },
+    {
+     "leave": "me:Ilharg, the Raze-Boar",
+     "to": "exile"
+    },
+    {
+     "libAt": {
+      "me:Ilharg, the Raze-Boar": 2
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Spell Crumple",
+   "variation": "T53 this spell by its own name, on the bottom of its owner's library",
+   "text": "Counter target spell. If that spell is countered this way, put it on the bottom of its owner's library instead of into that player's graveyard. Put Spell Crumple on the bottom of its owner's library.",
+   "steps": [
+    {
+     "cast": "me:Spell Crumple",
+     "counterOpp": "op:Lightning Bolt"
+    },
+    {
+     "libAt": {
+      "me:Spell Crumple": -1,
+      "op:Lightning Bolt": -1
+     }
+    },
+    {
+     "where": {
+      "me:Spell Crumple": "library"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Sanguine Sacrament",
+   "variation": "T53 this spell by its own name, on the bottom of its owner's library",
+   "text": "You gain twice X life. Put Sanguine Sacrament on the bottom of its owner's library.",
+   "steps": [
+    {
+     "mark": [
+      "me:life"
+     ]
+    },
+    {
+     "cast": "me:Sanguine Sacrament",
+     "x": 2
+    },
+    {
+     "count": {
+      "me:life": "+4"
+     }
+    },
+    {
+     "libAt": {
+      "me:Sanguine Sacrament": -1
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Collected Conjuring",
+   "variation": "T53 the exiled cards not cast this way, on the bottom in a random order",
+   "text": "Exile the top six cards of your library. You may cast up to two sorcery spells with mana value 3 or less from among them without paying their mana costs. Put the exiled cards not cast this way on the bottom of your library in a random order.",
+   "steps": [
+    {
+     "top": [
+      "me:Divination",
+      "me:Hill Giant",
+      "me:Lightning Bolt",
+      "me:Opt",
+      "me:Island",
+      "me:Forest"
+     ]
+    },
+    {
+     "mark": [
+      "me:exile"
+     ]
+    },
+    {
+     "cast": "me:Collected Conjuring"
+    },
+    {
+     "where": {
+      "me:Divination": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:exile": "+0"
+     }
+    },
+    {
+     "nearBottom": {
+      "me": 5,
+      "cards": [
+       "Hill Giant",
+       "Lightning Bolt",
+       "Opt"
+      ]
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Chaos Wand",
+   "seats": 3,
+   "variation": "T53 the exiled cards that weren't cast this way, on the bottom of THAT (the target opponent's) library",
+   "text": "{4}, {T}: Target opponent exiles cards from the top of their library until they exile an instant or sorcery card. You may cast that card without paying its mana cost. Then put the exiled cards that weren't cast this way on the bottom of that library in a random order.",
+   "steps": [
+    {
+     "put": "me:Chaos Wand"
+    },
+    {
+     "top": [
+      "op:Hill Giant",
+      "op:Divination"
+     ]
+    },
+    {
+     "top": [
+      "op2:Hill Giant",
+      "op2:Divination"
+     ]
+    },
+    {
+     "mark": [
+      "op:exile",
+      "me:hand",
+      "op:hand",
+      "op2:library"
+     ]
+    },
+    {
+     "activate": "me:Chaos Wand",
+     "aim": "player:op"
+    },
+    {
+     "where": {
+      "op:Divination": "graveyard",
+      "op2:Divination": "library"
+     }
+    },
+    {
+     "count": {
+      "op:exile": "+0",
+      "me:hand": "+2",
+      "op:hand": "+0",
+      "op2:library": "+0"
+     }
+    },
+    {
+     "libAt": {
+      "op:Hill Giant": -1,
+      "op2:Hill Giant": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Dazzling Sphinx",
+   "seats": 3,
+   "variation": "T53 that player puts the exiled cards that weren't cast this way on the bottom of their library",
+   "text": "Whenever this creature deals combat damage to a player, that player exiles cards from the top of their library until they exile an instant or sorcery card. You may cast that card without paying its mana cost. Then that player puts the exiled cards that weren't cast this way on the bottom of their library in a random order.",
+   "steps": [
+    {
+     "put": "me:Dazzling Sphinx"
+    },
+    {
+     "top": [
+      "op2:Hill Giant",
+      "op2:Divination"
+     ]
+    },
+    {
+     "top": [
+      "op:Hill Giant",
+      "op:Divination"
+     ]
+    },
+    {
+     "mark": [
+      "op2:exile",
+      "me:hand",
+      "op:library"
+     ]
+    },
+    {
+     "fire": "me:Dazzling Sphinx",
+     "opp": "op2"
+    },
+    {
+     "where": {
+      "op2:Divination": "graveyard",
+      "op:Divination": "library"
+     }
+    },
+    {
+     "count": {
+      "op2:exile": "+0",
+      "me:hand": "+2",
+      "op:library": "+0"
+     }
+    },
+    {
+     "libAt": {
+      "op2:Hill Giant": -1,
+      "op:Hill Giant": 0
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "Turn the Earth",
+   "seats": 3,
+   "variation": "T53 up to N target cards in graveyards, their owners shuffle them in",
+   "text": "Choose up to three target cards in graveyards. The owners of those cards shuffle them into their libraries. You gain 2 life.",
+   "steps": [
+    {
+     "graveyard": [
+      "op:Hill Giant",
+      "op2:Divination",
+      "me:Rampant Growth"
+     ]
+    },
+    {
+     "mark": [
+      "me:life",
+      "op:graveyard",
+      "op2:graveyard"
+     ]
+    },
+    {
+     "cast": "me:Turn the Earth",
+     "aims": [
+      "op:Hill Giant",
+      "op2:Divination"
+     ]
+    },
+    {
+     "where": {
+      "op:Hill Giant": "library",
+      "op2:Divination": "library",
+      "me:Rampant Growth": "graveyard"
+     }
+    },
+    {
+     "count": {
+      "me:life": "+2",
+      "op:graveyard": "-1",
+      "op2:graveyard": "-1"
+     }
+    },
+    {
+     "skipped": false
+    }
+   ]
+  },
+  {
+   "card": "The Spot, Living Portal",
+   "variation": "T53 this card that died, on the bottom of its owner's library (him / his)",
+   "text": "When The Spot dies, put him on the bottom of his owner's library. If you do, return the exiled cards to their owners' hands.",
+   "steps": [
+    {
+     "put": "me:The Spot, Living Portal"
+    },
+    {
+     "leave": "me:The Spot, Living Portal",
+     "to": "graveyard"
+    },
+    {
+     "libAt": {
+      "me:The Spot, Living Portal": -1
+     }
+    }
+   ]
+  }
+ ]
+}

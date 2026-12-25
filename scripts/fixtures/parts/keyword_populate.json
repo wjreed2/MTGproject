@@ -1,0 +1,467 @@
+{
+"part": "keyword:populate (701.36)",
+"ops": [],
+"cards": "fixtures/parts/k3-cards.json",
+"note": "read/keyword.js SPECIAL.populate: every sentence naming populate has its copy_permanent / create_token / clone effect read as form 'populate' (copy_permanent.js 'X times' read; actions() reads Xavier Sal's spelled-out copy as populate).",
+"rows": [
+{
+"card": "Full Flowering",
+"variation": "populate X times: X = 2, two copies (it made one before K3)",
+"steps": [
+{
+"put": "me:Memnite",
+"token": true
+},
+{
+"cast": "me:Full Flowering",
+"x": 2
+},
+{
+"count": {
+"me:Memnite Token": 3
+}
+}
+]
+},
+{
+"card": "Coursers' Accord",
+"variation": "create a Centaur, then populate it (701.36a)",
+"steps": [
+{
+"cast": "me:Coursers' Accord"
+},
+{
+"count": {
+"me:Centaur Token": 2
+}
+}
+]
+},
+{
+"card": "Rootborn Defenses",
+"variation": "populate (create_token form)",
+"steps": [
+{
+"put": "me:Memnite",
+"token": true
+},
+{
+"cast": "me:Rootborn Defenses"
+},
+{
+"count": {
+"me:Memnite Token": 2
+}
+}
+]
+},
+{
+"card": "Trostani, Selesnya's Voice",
+"variation": "activated populate",
+"steps": [
+{
+"put": "me:Trostani, Selesnya's Voice"
+},
+{
+"put": "me:Memnite",
+"token": true
+},
+{
+"activate": "me:Trostani, Selesnya's Voice",
+"k": 0
+},
+{
+"count": {
+"me:Memnite Token": 2
+}
+}
+]
+},
+{
+"card": "Wake the Reflections",
+"variation": "no creature token: nothing (701.36b)",
+"steps": [
+{
+"put": "me:Hill Giant"
+},
+{
+"cast": "me:Wake the Reflections"
+},
+{
+"count": {
+"me:Hill Giant Token": 0
+}
+}
+]
+},
+{
+"card": "Wake the Reflections",
+"variation": "who: only a token its controller controls (3 seats)",
+"seats": 3,
+"steps": [
+{
+"put": "op:Memnite",
+"token": true
+},
+{
+"put": "op2:Ornithopter",
+"token": true
+},
+{
+"cast": "me:Wake the Reflections"
+},
+{
+"count": {
+"me:Memnite Token": 0,
+"me:Ornithopter Token": 0,
+"op:Memnite Token": 1
+}
+}
+]
+},
+{
+"card": "Wake the Reflections",
+"variation": "person's seat chooses which token to copy",
+"human": "me",
+"answers": {
+"targets": [
+"Ornithopter"
+]
+},
+"steps": [
+{
+"put": "me:Memnite",
+"token": true
+},
+{
+"put": "me:Ornithopter",
+"token": true
+},
+{
+"cast": "me:Wake the Reflections"
+},
+{
+"askedAny": true
+},
+{
+"count": {
+"me:Ornithopter Token": 2,
+"me:Memnite Token": 1
+}
+}
+]
+},
+{
+"card": "Rootborn Defenses",
+"variation": "printed 'populate' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Rootborn Defenses:populate:read",
+"no words part": "part:Rootborn Defenses:populate:not"
+}
+}
+]
+},
+{
+"card": "Sundering Growth",
+"variation": "printed 'populate' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Sundering Growth:populate:read",
+"no words part": "part:Sundering Growth:populate:not"
+}
+}
+]
+},
+{
+"card": "Nesting Dovehawk",
+"variation": "printed 'populate' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Nesting Dovehawk:populate:read",
+"no words part": "part:Nesting Dovehawk:populate:not"
+}
+}
+]
+},
+{
+"card": "Trostani, Selesnya's Voice",
+"variation": "printed 'populate' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Trostani, Selesnya's Voice:populate:read",
+"no words part": "part:Trostani, Selesnya's Voice:populate:not"
+}
+}
+]
+},
+{
+"card": "Determined Iteration",
+"variation": "printed 'populate' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Determined Iteration:populate:read",
+"no words part": "part:Determined Iteration:populate:not"
+}
+}
+]
+},
+{
+"card": "Druid's Deliverance",
+"variation": "printed 'populate' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Druid's Deliverance:populate:read",
+"no words part": "part:Druid's Deliverance:populate:not"
+}
+}
+]
+},
+{
+"card": "Cayth, Famed Mechanist",
+"variation": "printed 'populate' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Cayth, Famed Mechanist:populate:read",
+"no words part": "part:Cayth, Famed Mechanist:populate:not"
+}
+}
+]
+},
+{
+"card": "Growing Ranks",
+"variation": "printed 'populate' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Growing Ranks:populate:read",
+"no words part": "part:Growing Ranks:populate:not"
+}
+}
+]
+},
+{
+"card": "Song of the Worldsoul",
+"variation": "printed 'populate' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Song of the Worldsoul:populate:read",
+"no words part": "part:Song of the Worldsoul:populate:not"
+}
+}
+]
+},
+{
+"card": "Muster the Departed",
+"variation": "printed 'populate' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Muster the Departed:populate:read",
+"no words part": "part:Muster the Departed:populate:not"
+}
+}
+]
+},
+{
+"card": "Promise of Aclazotz // Foul Rebirth",
+"variation": "printed 'populate' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Promise of Aclazotz // Foul Rebirth:populate:read",
+"no words part": "part:Promise of Aclazotz // Foul Rebirth:populate:not"
+}
+}
+]
+},
+{
+"card": "Life Finds a Way",
+"variation": "printed 'populate' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Life Finds a Way:populate:read",
+"no words part": "part:Life Finds a Way:populate:not"
+}
+}
+]
+},
+{
+"card": "Xavier Sal, Infested Captain",
+"variation": "printed 'populate' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Xavier Sal, Infested Captain:populate:read",
+"no words part": "part:Xavier Sal, Infested Captain:populate:not"
+}
+}
+]
+},
+{
+"card": "Ghired's Belligerence",
+"variation": "printed 'populate' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Ghired's Belligerence:populate:read",
+"no words part": "part:Ghired's Belligerence:populate:not"
+}
+}
+]
+},
+{
+"card": "Full Flowering",
+"variation": "printed 'populate' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Full Flowering:populate:read",
+"no words part": "part:Full Flowering:populate:not"
+}
+}
+]
+},
+{
+"card": "Wayfaring Temple",
+"variation": "printed 'populate' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Wayfaring Temple:populate:read",
+"no words part": "part:Wayfaring Temple:populate:not"
+}
+}
+]
+},
+{
+"card": "Selesnya Eulogist",
+"variation": "printed 'populate' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Selesnya Eulogist:populate:read",
+"no words part": "part:Selesnya Eulogist:populate:not"
+}
+}
+]
+},
+{
+"card": "Ghired, Conclave Exile",
+"variation": "printed 'populate' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Ghired, Conclave Exile:populate:read",
+"no words part": "part:Ghired, Conclave Exile:populate:not"
+}
+}
+]
+},
+{
+"card": "Arboreal Alliance",
+"variation": "printed 'populate' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Arboreal Alliance:populate:read",
+"no words part": "part:Arboreal Alliance:populate:not"
+}
+}
+]
+},
+{
+"card": "Wake the Reflections",
+"variation": "printed 'populate' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Wake the Reflections:populate:read",
+"no words part": "part:Wake the Reflections:populate:not"
+}
+}
+]
+},
+{
+"card": "Vitu-Ghazi Guildmage",
+"variation": "printed 'populate' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Vitu-Ghazi Guildmage:populate:read",
+"no words part": "part:Vitu-Ghazi Guildmage:populate:not"
+}
+}
+]
+},
+{
+"card": "Eyes in the Skies",
+"variation": "printed 'populate' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Eyes in the Skies:populate:read",
+"no words part": "part:Eyes in the Skies:populate:not"
+}
+}
+]
+},
+{
+"card": "Trostani's Judgment",
+"variation": "printed 'populate' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Trostani's Judgment:populate:read",
+"no words part": "part:Trostani's Judgment:populate:not"
+}
+}
+]
+},
+{
+"card": "Scion of Vitu-Ghazi",
+"variation": "printed 'populate' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Scion of Vitu-Ghazi:populate:read",
+"no words part": "part:Scion of Vitu-Ghazi:populate:not"
+}
+}
+]
+},
+{
+"card": "Horncaller's Chant",
+"variation": "printed 'populate' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Horncaller's Chant:populate:read",
+"no words part": "part:Horncaller's Chant:populate:not"
+}
+}
+]
+},
+{
+"card": "Coursers' Accord",
+"variation": "printed 'populate' read",
+"steps": [
+{
+"expect": {
+"read": "kw:Coursers' Accord:populate:read",
+"no words part": "part:Coursers' Accord:populate:not"
+}
+}
+]
+}
+]
+}

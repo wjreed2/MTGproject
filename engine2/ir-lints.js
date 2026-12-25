@@ -155,13 +155,17 @@ function tapAsRemoval(ir, card) {
 //    protection (The Tarrasque, Blor, Canopy Gargantuan): the axis means protecting
 //    OTHER permanents — a self-shield falsely satisfies voltron protection needs.
 const PROT_KW = /^(hexproof|indestructible|ward|protection|shroud)/i;
+const PROTECTIVE_RESTRICTIONS = new Set(['cant_be_targeted', 'cant_be_destroyed', 'cant_be_countered', 'cant_be_sacrificed']);
 function selfOnlyProtection(ir, card) {
   if (!providesAxis(ir, 'protection.single')) return false;
   if (/Equipment|Aura/.test(String(card?.type_line || ''))) return false;
   const effects = allEffects(ir);
   const protectsOthers = effects.some(e =>
     ['counter_spell', 'phase_out', 'bounce', 'exile', 'return_from_gy'].includes(e.op) ||
-    (['grant_keyword', 'grant_ability', 'pump', 'put_counter'].includes(e.op) && e.target && !targetsSelf(e)));
+    (['grant_keyword', 'grant_ability', 'pump', 'put_counter'].includes(e.op) && e.target && !targetsSelf(e)) ||
+    // vocab v7: protection that used to arrive as a text-only grant_ability now has its own op or restriction kind.
+    (['prevent_damage', 'regenerate'].includes(e.op) && e.target && !targetsSelf(e)) ||
+    (e.op === 'restriction' && PROTECTIVE_RESTRICTIONS.has(e.restriction_kind) && e.target && !targetsSelf(e)));
   if (protectsOthers) return false;
   const kws = (ir.faces || []).flatMap(f => f?.keywords || []).map(k => String(k?.name || ''));
   return kws.some(k => PROT_KW.test(k))

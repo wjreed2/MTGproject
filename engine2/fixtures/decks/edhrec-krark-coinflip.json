@@ -1,0 +1,287 @@
+{
+  "name": "Krark, the Thumbless (EDHREC average)",
+  "commander": "Krark, the Thumbless",
+  "source": "edhrec-average",
+  "cards": [
+    {
+      "name": "Arcane Signet",
+      "qty": 1
+    },
+    {
+      "name": "Boompile",
+      "qty": 1
+    },
+    {
+      "name": "Fire Diamond",
+      "qty": 1
+    },
+    {
+      "name": "Krark's Thumb",
+      "qty": 1
+    },
+    {
+      "name": "Mind Stone",
+      "qty": 1
+    },
+    {
+      "name": "Pyromancer's Goggles",
+      "qty": 1
+    },
+    {
+      "name": "Ruby Medallion",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Twinning Staff",
+      "qty": 1
+    },
+    {
+      "name": "Forgotten Cave",
+      "qty": 1
+    },
+    {
+      "name": "Mountain",
+      "qty": 30
+    },
+    {
+      "name": "Myriad Landscape",
+      "qty": 1
+    },
+    {
+      "name": "Reliquary Tower",
+      "qty": 1
+    },
+    {
+      "name": "Valakut, the Molten Pinnacle",
+      "qty": 1
+    },
+    {
+      "name": "Birgi, God of Storytelling",
+      "qty": 1
+    },
+    {
+      "name": "Dualcaster Mage",
+      "qty": 1
+    },
+    {
+      "name": "Electrostatic Field",
+      "qty": 1
+    },
+    {
+      "name": "Firebrand Archer",
+      "qty": 1
+    },
+    {
+      "name": "Goblin Archaeologist",
+      "qty": 1
+    },
+    {
+      "name": "Goblin Traprunner",
+      "qty": 1
+    },
+    {
+      "name": "Guttersnipe",
+      "qty": 1
+    },
+    {
+      "name": "Harmonic Prodigy",
+      "qty": 1
+    },
+    {
+      "name": "Karplusan Minotaur",
+      "qty": 1
+    },
+    {
+      "name": "Kessig Flamebreather",
+      "qty": 1
+    },
+    {
+      "name": "Mogg Assassin",
+      "qty": 1
+    },
+    {
+      "name": "Okaun, Eye of Chaos",
+      "qty": 1
+    },
+    {
+      "name": "Runaway Steam-Kin",
+      "qty": 1
+    },
+    {
+      "name": "Storm-Kiln Artist",
+      "qty": 1
+    },
+    {
+      "name": "Tavern Scoundrel",
+      "qty": 1
+    },
+    {
+      "name": "Young Pyromancer",
+      "qty": 1
+    },
+    {
+      "name": "Chance Encounter",
+      "qty": 1
+    },
+    {
+      "name": "Double Vision",
+      "qty": 1
+    },
+    {
+      "name": "Fiery Inscription",
+      "qty": 1
+    },
+    {
+      "name": "Mirror March",
+      "qty": 1
+    },
+    {
+      "name": "Planar Chaos",
+      "qty": 1
+    },
+    {
+      "name": "Risky Move",
+      "qty": 1
+    },
+    {
+      "name": "Tide of War",
+      "qty": 1
+    },
+    {
+      "name": "Abrade",
+      "qty": 1
+    },
+    {
+      "name": "Big Score",
+      "qty": 1
+    },
+    {
+      "name": "Chaos Warp",
+      "qty": 1
+    },
+    {
+      "name": "Desperate Gambit",
+      "qty": 1
+    },
+    {
+      "name": "Desperate Ritual",
+      "qty": 1
+    },
+    {
+      "name": "Increasing Vengeance",
+      "qty": 1
+    },
+    {
+      "name": "Lightning Bolt",
+      "qty": 1
+    },
+    {
+      "name": "Pyretic Ritual",
+      "qty": 1
+    },
+    {
+      "name": "Return the Favor",
+      "qty": 1
+    },
+    {
+      "name": "Reverberate",
+      "qty": 1
+    },
+    {
+      "name": "Seething Song",
+      "qty": 1
+    },
+    {
+      "name": "Thrill of Possibility",
+      "qty": 1
+    },
+    {
+      "name": "Tibalt's Trickery",
+      "qty": 1
+    },
+    {
+      "name": "Unexpected Windfall",
+      "qty": 1
+    },
+    {
+      "name": "Wild Magic Surge",
+      "qty": 1
+    },
+    {
+      "name": "Jaya Ballard",
+      "qty": 1
+    },
+    {
+      "name": "Blasphemous Act",
+      "qty": 1
+    },
+    {
+      "name": "Boltwave",
+      "qty": 1
+    },
+    {
+      "name": "Empty the Warrens",
+      "qty": 1
+    },
+    {
+      "name": "Faithless Looting",
+      "qty": 1
+    },
+    {
+      "name": "Fiery Gambit",
+      "qty": 1
+    },
+    {
+      "name": "Gamble",
+      "qty": 1
+    },
+    {
+      "name": "Game of Chaos",
+      "qty": 1
+    },
+    {
+      "name": "Grapeshot",
+      "qty": 1
+    },
+    {
+      "name": "Jeska's Will",
+      "qty": 1
+    },
+    {
+      "name": "Mana Clash",
+      "qty": 1
+    },
+    {
+      "name": "Mana Geyser",
+      "qty": 1
+    },
+    {
+      "name": "Molten Birth",
+      "qty": 1
+    },
+    {
+      "name": "Past in Flames",
+      "qty": 1
+    },
+    {
+      "name": "Prisoner's Dilemma",
+      "qty": 1
+    },
+    {
+      "name": "Strike It Rich",
+      "qty": 1
+    },
+    {
+      "name": "Vandalblast",
+      "qty": 1
+    },
+    {
+      "name": "Wheel of Misfortune",
+      "qty": 1
+    }
+  ]
+}

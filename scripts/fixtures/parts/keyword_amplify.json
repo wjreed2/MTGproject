@@ -1,0 +1,10 @@
+{"part":"keyword:amplify (702.38a)","cards":"fixtures/parts/keyword-poola-cards.json","ops":[],"note":"new: Game#_entered reveals the cards in hand sharing a creature type (AI: all; the person: pilot.chooseAmplify); N +1/+1 counters each. The data's own 'Amplify N' replacement is dropped (cards.js kwOwnCopies).","rows":[
+{"card":"Canopy Crawler","variation":"one Beast card in hand: one counter","steps":[{"handCards":{"me":["Krosan Tusker"]}},{"cast":"me:Canopy Crawler"},{"counters":{"me:Canopy Crawler":{"+1/+1":1}}},{"where":{"me:Krosan Tusker":"hand"}}]},
+{"card":"Canopy Crawler","variation":"no Beast (a Wurm): none","steps":[{"handCards":{"me":["Craw Wurm"]}},{"cast":"me:Canopy Crawler"},{"counters":{"me:Canopy Crawler":{"+1/+1":0}}}]},
+{"card":"Kilnmouth Dragon","variation":"amplify 3, one Dragon: three counters","steps":[{"handCards":{"me":["Shivan Dragon"]}},{"cast":"me:Kilnmouth Dragon"},{"counters":{"me:Kilnmouth Dragon":{"+1/+1":3}}}]},
+{"card":"Zombie Brute","variation":"two Zombies in hand: two counters","steps":[{"handCards":{"me":["Gravedigger","Walking Corpse"]}},{"cast":"me:Zombie Brute"},{"counters":{"me:Zombie Brute":{"+1/+1":2}}}]},
+{"card":"Zombie Brute","variation":"the person's seat reveals one of its two Zombies","human":"me","answers":{"amplify":"Gravedigger"},"steps":[{"handCards":{"me":["Gravedigger","Walking Corpse"]}},{"cast":"me:Zombie Brute"},{"asked":{"amplify":true}},{"counters":{"me:Zombie Brute":{"+1/+1":1}}}]},
+{"card":"Aven Warhawk","variation":"a Bird Soldier: a Soldier in hand counts (it shares a creature type)","steps":[{"handCards":{"me":["Glory Seeker"]}},{"cast":"me:Aven Warhawk"},{"counters":{"me:Aven Warhawk":{"+1/+1":1}}}]},
+{"card":"Daru Stinger","variation":"WHO: an opponent's Soldier in hand does not count (3 seats)","seats":3,"steps":[{"handCards":{"op":["Glory Seeker"],"op2":["Glory Seeker"]}},{"cast":"me:Daru Stinger"},{"counters":{"me:Daru Stinger":{"+1/+1":0}}}]},
+{"card":"Embalmed Brawler","variation":"the printed amplify line is read","steps":[{"expect":{"read":"kw:Embalmed Brawler:amplify:read","no words part":"part:Embalmed Brawler:amplify:not"}}]}
+]}

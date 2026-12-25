@@ -1,0 +1,55 @@
+{
+  "_note": "Fallback only. Power/toughness of double-faced creatures, for a card catalog whose faces_json predates per-face stats (imported before 2026-12-06 and not yet backfilled with scripts/backfill-face-stats.js). The engine reads the catalog first (engine2/sim/cards.js catalogFace); a deck that reaches this list records a skip saying so. The 43-deck pool re-snapshotted after the backfill uses none of it.",
+  "Edgar, Charmed Groom": [
+    4,
+    4
+  ],
+  "Wandering Archaic": [
+    4,
+    4
+  ],
+  "Avatar Aang": [
+    4,
+    4
+  ],
+  "Aang, Master of Elements": [
+    6,
+    6
+  ],
+  "Avatar Kuruk": [
+    4,
+    3
+  ],
+  "Avatar Roku": [
+    4,
+    4
+  ],
+  "Halvar, God of Battle": [
+    4,
+    4
+  ],
+  "Gnarled Grovestrider": [
+    3,
+    6
+  ],
+  "Tergrid, God of Fright": [
+    4,
+    5
+  ],
+  "Birgi, God of Storytelling": [
+    3,
+    3
+  ],
+  "Poppet Stitcher": [
+    2,
+    3
+  ],
+  "Ojer Axonil, Deepest Might": [
+    4,
+    4
+  ],
+  "Echo of Death's Wail": [
+    3,
+    3
+  ]
+}

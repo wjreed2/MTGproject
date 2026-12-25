@@ -1,0 +1,335 @@
+{
+  "name": "Prosper, Tome-Bound (EDHREC average)",
+  "commander": "Prosper, Tome-Bound",
+  "source": "edhrec-average",
+  "cards": [
+    {
+      "name": "Arcane Signet",
+      "qty": 1
+    },
+    {
+      "name": "Fellwar Stone",
+      "qty": 1
+    },
+    {
+      "name": "Inspiring Statuary",
+      "qty": 1
+    },
+    {
+      "name": "Lightning Greaves",
+      "qty": 1
+    },
+    {
+      "name": "Mind Stone",
+      "qty": 1
+    },
+    {
+      "name": "Rakdos Signet",
+      "qty": 1
+    },
+    {
+      "name": "Sensei's Divining Top",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Swiftfoot Boots",
+      "qty": 1
+    },
+    {
+      "name": "Talisman of Indulgence",
+      "qty": 1
+    },
+    {
+      "name": "Blood Crypt",
+      "qty": 1
+    },
+    {
+      "name": "Bloodstained Mire",
+      "qty": 1
+    },
+    {
+      "name": "Bojuka Bog",
+      "qty": 1
+    },
+    {
+      "name": "Command Tower",
+      "qty": 1
+    },
+    {
+      "name": "Dragonskull Summit",
+      "qty": 1
+    },
+    {
+      "name": "Exotic Orchard",
+      "qty": 1
+    },
+    {
+      "name": "Foreboding Ruins",
+      "qty": 1
+    },
+    {
+      "name": "Haunted Ridge",
+      "qty": 1
+    },
+    {
+      "name": "Luxury Suite",
+      "qty": 1
+    },
+    {
+      "name": "Mountain",
+      "qty": 11
+    },
+    {
+      "name": "Rakdos Carnarium",
+      "qty": 1
+    },
+    {
+      "name": "Shadowblood Ridge",
+      "qty": 1
+    },
+    {
+      "name": "Smoldering Marsh",
+      "qty": 1
+    },
+    {
+      "name": "Spinerock Knoll",
+      "qty": 1
+    },
+    {
+      "name": "Sulfurous Springs",
+      "qty": 1
+    },
+    {
+      "name": "Swamp",
+      "qty": 8
+    },
+    {
+      "name": "Tainted Peak",
+      "qty": 1
+    },
+    {
+      "name": "Academy Manufactor",
+      "qty": 1
+    },
+    {
+      "name": "Birgi, God of Storytelling",
+      "qty": 1
+    },
+    {
+      "name": "Bonehoard Dracosaur",
+      "qty": 1
+    },
+    {
+      "name": "Crime Novelist",
+      "qty": 1
+    },
+    {
+      "name": "Dauthi Voidwalker",
+      "qty": 1
+    },
+    {
+      "name": "Decadent Dragon",
+      "qty": 1
+    },
+    {
+      "name": "Disciple of the Vault",
+      "qty": 1
+    },
+    {
+      "name": "Dream Devourer",
+      "qty": 1
+    },
+    {
+      "name": "Etali, Primal Storm",
+      "qty": 1
+    },
+    {
+      "name": "Goldspan Dragon",
+      "qty": 1
+    },
+    {
+      "name": "Grim Hireling",
+      "qty": 1
+    },
+    {
+      "name": "Laelia, the Blade Reforged",
+      "qty": 1
+    },
+    {
+      "name": "Marionette Apprentice",
+      "qty": 1
+    },
+    {
+      "name": "Marionette Master",
+      "qty": 1
+    },
+    {
+      "name": "Mayhem Devil",
+      "qty": 1
+    },
+    {
+      "name": "Mirkwood Bats",
+      "qty": 1
+    },
+    {
+      "name": "Nadier's Nightblade",
+      "qty": 1
+    },
+    {
+      "name": "Party Thrasher",
+      "qty": 1
+    },
+    {
+      "name": "Professional Face-Breaker",
+      "qty": 1
+    },
+    {
+      "name": "Reckless Fireweaver",
+      "qty": 1
+    },
+    {
+      "name": "Smaug, Wicked Worm",
+      "qty": 1
+    },
+    {
+      "name": "Storm-Kiln Artist",
+      "qty": 1
+    },
+    {
+      "name": "Weftstalker Ardent",
+      "qty": 1
+    },
+    {
+      "name": "Wild-Magic Sorcerer",
+      "qty": 1
+    },
+    {
+      "name": "Xorn",
+      "qty": 1
+    },
+    {
+      "name": "Alchemist's Talent",
+      "qty": 1
+    },
+    {
+      "name": "Charred Foyer // Warped Space",
+      "qty": 1
+    },
+    {
+      "name": "Passionate Archaeologist",
+      "qty": 1
+    },
+    {
+      "name": "Rain of Riches",
+      "qty": 1
+    },
+    {
+      "name": "Revel in Riches",
+      "qty": 1
+    },
+    {
+      "name": "Theater of Horrors",
+      "qty": 1
+    },
+    {
+      "name": "Bedevil",
+      "qty": 1
+    },
+    {
+      "name": "Chaos Warp",
+      "qty": 1
+    },
+    {
+      "name": "Commune with Lava",
+      "qty": 1
+    },
+    {
+      "name": "Dark Ritual",
+      "qty": 1
+    },
+    {
+      "name": "Deadly Dispute",
+      "qty": 1
+    },
+    {
+      "name": "Deadly Rollick",
+      "qty": 1
+    },
+    {
+      "name": "Delayed Blast Fireball",
+      "qty": 1
+    },
+    {
+      "name": "Hurl Through Hell",
+      "qty": 1
+    },
+    {
+      "name": "Rakdos Charm",
+      "qty": 1
+    },
+    {
+      "name": "Terminate",
+      "qty": 1
+    },
+    {
+      "name": "You Find Some Prisoners",
+      "qty": 1
+    },
+    {
+      "name": "Chandra, Torch of Defiance",
+      "qty": 1
+    },
+    {
+      "name": "Blasphemous Act",
+      "qty": 1
+    },
+    {
+      "name": "Feed the Swarm",
+      "qty": 1
+    },
+    {
+      "name": "Fevered Suspicion",
+      "qty": 1
+    },
+    {
+      "name": "Hex Magic",
+      "qty": 1
+    },
+    {
+      "name": "Ignite the Future",
+      "qty": 1
+    },
+    {
+      "name": "Improvisation Capstone",
+      "qty": 1
+    },
+    {
+      "name": "Jeska's Will",
+      "qty": 1
+    },
+    {
+      "name": "Light Up the Stage",
+      "qty": 1
+    },
+    {
+      "name": "Reckless Endeavor",
+      "qty": 1
+    },
+    {
+      "name": "Reckless Impulse",
+      "qty": 1
+    },
+    {
+      "name": "Vandalblast",
+      "qty": 1
+    },
+    {
+      "name": "Wrenn's Resolve",
+      "qty": 1
+    }
+  ]
+}

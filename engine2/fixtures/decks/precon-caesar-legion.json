@@ -1,0 +1,359 @@
+{
+  "name": "Hail, Caesar",
+  "commander": "Caesar, Legion's Emperor",
+  "source": "precon",
+  "cards": [
+    {
+      "name": "Ash Barrens",
+      "qty": 1
+    },
+    {
+      "name": "Canyon Slough",
+      "qty": 1
+    },
+    {
+      "name": "Clifftop Retreat",
+      "qty": 1
+    },
+    {
+      "name": "Command Tower",
+      "qty": 1
+    },
+    {
+      "name": "Desolate Mire",
+      "qty": 1
+    },
+    {
+      "name": "Diamond City",
+      "qty": 1
+    },
+    {
+      "name": "Dragonskull Summit",
+      "qty": 1
+    },
+    {
+      "name": "Evolving Wilds",
+      "qty": 1
+    },
+    {
+      "name": "Isolated Chapel",
+      "qty": 1
+    },
+    {
+      "name": "Memorial to Glory",
+      "qty": 1
+    },
+    {
+      "name": "Mountain",
+      "qty": 5
+    },
+    {
+      "name": "Myriad Landscape",
+      "qty": 1
+    },
+    {
+      "name": "Nomad Outpost",
+      "qty": 1
+    },
+    {
+      "name": "Path of Ancestry",
+      "qty": 1
+    },
+    {
+      "name": "Plains",
+      "qty": 5
+    },
+    {
+      "name": "Shadowblood Ridge",
+      "qty": 1
+    },
+    {
+      "name": "Smoldering Marsh",
+      "qty": 1
+    },
+    {
+      "name": "Swamp",
+      "qty": 4
+    },
+    {
+      "name": "Tainted Field",
+      "qty": 1
+    },
+    {
+      "name": "Tainted Peak",
+      "qty": 1
+    },
+    {
+      "name": "Temple of Malice",
+      "qty": 1
+    },
+    {
+      "name": "Temple of Silence",
+      "qty": 1
+    },
+    {
+      "name": "Temple of Triumph",
+      "qty": 1
+    },
+    {
+      "name": "Terramorphic Expanse",
+      "qty": 1
+    },
+    {
+      "name": "Windbrisk Heights",
+      "qty": 1
+    },
+    {
+      "name": "Arcane Signet",
+      "qty": 1
+    },
+    {
+      "name": "Charisma Bobblehead",
+      "qty": 1
+    },
+    {
+      "name": "Luck Bobblehead",
+      "qty": 1
+    },
+    {
+      "name": "Skullclamp",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Survivor's Med Kit",
+      "qty": 1
+    },
+    {
+      "name": "Talisman of Conviction",
+      "qty": 1
+    },
+    {
+      "name": "Talisman of Hierarchy",
+      "qty": 1
+    },
+    {
+      "name": "Talisman of Indulgence",
+      "qty": 1
+    },
+    {
+      "name": "Anguished Unmaking",
+      "qty": 1
+    },
+    {
+      "name": "Deadly Dispute",
+      "qty": 1
+    },
+    {
+      "name": "Entrapment Maneuver",
+      "qty": 1
+    },
+    {
+      "name": "Lethal Scheme",
+      "qty": 1
+    },
+    {
+      "name": "Secure the Wastes",
+      "qty": 1
+    },
+    {
+      "name": "V.A.T.S.",
+      "qty": 1
+    },
+    {
+      "name": "Wear // Tear",
+      "qty": 1
+    },
+    {
+      "name": "Aradesh, the Founder",
+      "qty": 1
+    },
+    {
+      "name": "Boomer Scrapper",
+      "qty": 1
+    },
+    {
+      "name": "Butch DeLoria, Tunnel Snake",
+      "qty": 1
+    },
+    {
+      "name": "Captain of the Watch",
+      "qty": 1
+    },
+    {
+      "name": "Colonel Autumn",
+      "qty": 1
+    },
+    {
+      "name": "Craig Boone, Novac Guard",
+      "qty": 1
+    },
+    {
+      "name": "Desdemona, Freedom's Edge",
+      "qty": 1
+    },
+    {
+      "name": "ED-E, Lonesome Eyebot",
+      "qty": 1
+    },
+    {
+      "name": "Elder Arthur Maxson",
+      "qty": 1
+    },
+    {
+      "name": "Gary Clone",
+      "qty": 1
+    },
+    {
+      "name": "General's Enforcer",
+      "qty": 1
+    },
+    {
+      "name": "Impassioned Orator",
+      "qty": 1
+    },
+    {
+      "name": "Keeper of the Accord",
+      "qty": 1
+    },
+    {
+      "name": "Kellogg, Dangerous Mind",
+      "qty": 1
+    },
+    {
+      "name": "Legate Lanius, Caesar's Ace",
+      "qty": 1
+    },
+    {
+      "name": "MacCready, Lamplight Mayor",
+      "qty": 1
+    },
+    {
+      "name": "Morbid Opportunist",
+      "qty": 1
+    },
+    {
+      "name": "Mr. House, President and CEO",
+      "qty": 1
+    },
+    {
+      "name": "Mysterious Stranger",
+      "qty": 1
+    },
+    {
+      "name": "Overseer of Vault 76",
+      "qty": 1
+    },
+    {
+      "name": "Paladin Elizabeth Taggerdy",
+      "qty": 1
+    },
+    {
+      "name": "Pitiless Plunderer",
+      "qty": 1
+    },
+    {
+      "name": "Powder Ganger",
+      "qty": 1
+    },
+    {
+      "name": "Rose, Cutthroat Raider",
+      "qty": 1
+    },
+    {
+      "name": "Ruthless Radrat",
+      "qty": 1
+    },
+    {
+      "name": "Securitron Squadron",
+      "qty": 1
+    },
+    {
+      "name": "Sierra, Nuka's Biggest Fan",
+      "qty": 1
+    },
+    {
+      "name": "Thrill-Kill Disciple",
+      "qty": 1
+    },
+    {
+      "name": "Wasteland Raider",
+      "qty": 1
+    },
+    {
+      "name": "White Glove Gourmand",
+      "qty": 1
+    },
+    {
+      "name": "Yes Man, Personal Securitron",
+      "qty": 1
+    },
+    {
+      "name": "Assemble the Legion",
+      "qty": 1
+    },
+    {
+      "name": "Bastion of Remembrance",
+      "qty": 1
+    },
+    {
+      "name": "Battle of Hoover Dam",
+      "qty": 1
+    },
+    {
+      "name": "Black Market",
+      "qty": 1
+    },
+    {
+      "name": "Fervent Charge",
+      "qty": 1
+    },
+    {
+      "name": "Intangible Virtue",
+      "qty": 1
+    },
+    {
+      "name": "Marshal's Anthem",
+      "qty": 1
+    },
+    {
+      "name": "Stolen Strategy",
+      "qty": 1
+    },
+    {
+      "name": "Vault 11: Voter's Dilemma",
+      "qty": 1
+    },
+    {
+      "name": "Vault 75: Middle School",
+      "qty": 1
+    },
+    {
+      "name": "Wild Wasteland",
+      "qty": 1
+    },
+    {
+      "name": "Heroic Reinforcements",
+      "qty": 1
+    },
+    {
+      "name": "Hour of Reckoning",
+      "qty": 1
+    },
+    {
+      "name": "Martial Coup",
+      "qty": 1
+    },
+    {
+      "name": "Ruinous Ultimatum",
+      "qty": 1
+    },
+    {
+      "name": "The Nipton Lottery",
+      "qty": 1
+    }
+  ]
+}

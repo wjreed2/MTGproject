@@ -1,0 +1,287 @@
+{
+  "name": "Gwenna, Eyes of Gaea (EDHREC average)",
+  "commander": "Gwenna, Eyes of Gaea",
+  "source": "edhrec-average",
+  "cards": [
+    {
+      "name": "Emerald Medallion",
+      "qty": 1
+    },
+    {
+      "name": "Rhonas's Monument",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "The Great Henge",
+      "qty": 1
+    },
+    {
+      "name": "Boseiju, Who Endures",
+      "qty": 1
+    },
+    {
+      "name": "Castle Garenbrig",
+      "qty": 1
+    },
+    {
+      "name": "Forest",
+      "qty": 30
+    },
+    {
+      "name": "Mosswort Bridge",
+      "qty": 1
+    },
+    {
+      "name": "Nykthos, Shrine to Nyx",
+      "qty": 1
+    },
+    {
+      "name": "Reliquary Tower",
+      "qty": 1
+    },
+    {
+      "name": "Rogue's Passage",
+      "qty": 1
+    },
+    {
+      "name": "Aggressive Mammoth",
+      "qty": 1
+    },
+    {
+      "name": "Apex Devastator",
+      "qty": 1
+    },
+    {
+      "name": "Arbor Elf",
+      "qty": 1
+    },
+    {
+      "name": "Beast Whisperer",
+      "qty": 1
+    },
+    {
+      "name": "Birds of Paradise",
+      "qty": 1
+    },
+    {
+      "name": "Craterhoof Behemoth",
+      "qty": 1
+    },
+    {
+      "name": "Defiler of Vigor",
+      "qty": 1
+    },
+    {
+      "name": "Disciple of Freyalise",
+      "qty": 1
+    },
+    {
+      "name": "Elder Gargaroth",
+      "qty": 1
+    },
+    {
+      "name": "Elvish Mystic",
+      "qty": 1
+    },
+    {
+      "name": "End-Raze Forerunners",
+      "qty": 1
+    },
+    {
+      "name": "Fanatic of Rhonas",
+      "qty": 1
+    },
+    {
+      "name": "Fyndhorn Elves",
+      "qty": 1
+    },
+    {
+      "name": "Garruk's Packleader",
+      "qty": 1
+    },
+    {
+      "name": "Ghalta the Unstoppable",
+      "qty": 1
+    },
+    {
+      "name": "Ghalta, Primal Hunger",
+      "qty": 1
+    },
+    {
+      "name": "Ghalta, Stampede Tyrant",
+      "qty": 1
+    },
+    {
+      "name": "Goreclaw, Terror of Qal Sisma",
+      "qty": 1
+    },
+    {
+      "name": "Hulking Raptor",
+      "qty": 1
+    },
+    {
+      "name": "Karametra's Acolyte",
+      "qty": 1
+    },
+    {
+      "name": "Kogla, the Titan Ape",
+      "qty": 1
+    },
+    {
+      "name": "Llanowar Elves",
+      "qty": 1
+    },
+    {
+      "name": "Nylea, Keen-Eyed",
+      "qty": 1
+    },
+    {
+      "name": "Nyxbloom Ancient",
+      "qty": 1
+    },
+    {
+      "name": "Ojer Kaslem, Deepest Growth",
+      "qty": 1
+    },
+    {
+      "name": "Outcaster Trailblazer",
+      "qty": 1
+    },
+    {
+      "name": "Regal Force",
+      "qty": 1
+    },
+    {
+      "name": "Rhonas the Indomitable",
+      "qty": 1
+    },
+    {
+      "name": "Selvala, Heart of the Wilds",
+      "qty": 1
+    },
+    {
+      "name": "Silverback Elder",
+      "qty": 1
+    },
+    {
+      "name": "Soul of the Harvest",
+      "qty": 1
+    },
+    {
+      "name": "Surrak and Goreclaw",
+      "qty": 1
+    },
+    {
+      "name": "Surrak, the Hunt Caller",
+      "qty": 1
+    },
+    {
+      "name": "Terastodon",
+      "qty": 1
+    },
+    {
+      "name": "Thunderfoot Baloth",
+      "qty": 1
+    },
+    {
+      "name": "Vaultborn Tyrant",
+      "qty": 1
+    },
+    {
+      "name": "Wayward Swordtooth",
+      "qty": 1
+    },
+    {
+      "name": "Zopandrel, Hunger Dominus",
+      "qty": 1
+    },
+    {
+      "name": "Elemental Bond",
+      "qty": 1
+    },
+    {
+      "name": "Garruk's Uprising",
+      "qty": 1
+    },
+    {
+      "name": "Monstrous Vortex",
+      "qty": 1
+    },
+    {
+      "name": "Tribute to the World Tree",
+      "qty": 1
+    },
+    {
+      "name": "Up the Beanstalk",
+      "qty": 1
+    },
+    {
+      "name": "Utopia Sprawl",
+      "qty": 1
+    },
+    {
+      "name": "Wild Growth",
+      "qty": 1
+    },
+    {
+      "name": "Archdruid's Charm",
+      "qty": 1
+    },
+    {
+      "name": "Beast Within",
+      "qty": 1
+    },
+    {
+      "name": "Heroic Intervention",
+      "qty": 1
+    },
+    {
+      "name": "Ram Through",
+      "qty": 1
+    },
+    {
+      "name": "Return of the Wildspeaker",
+      "qty": 1
+    },
+    {
+      "name": "Smuggler's Surprise",
+      "qty": 1
+    },
+    {
+      "name": "Garruk, Curse Breaker",
+      "qty": 1
+    },
+    {
+      "name": "Cultivate",
+      "qty": 1
+    },
+    {
+      "name": "Last March of the Ents",
+      "qty": 1
+    },
+    {
+      "name": "Nature's Lore",
+      "qty": 1
+    },
+    {
+      "name": "Overwhelming Stampede",
+      "qty": 1
+    },
+    {
+      "name": "Rampant Growth",
+      "qty": 1
+    },
+    {
+      "name": "Rishkar's Expertise",
+      "qty": 1
+    },
+    {
+      "name": "Shamanic Revelation",
+      "qty": 1
+    }
+  ]
+}

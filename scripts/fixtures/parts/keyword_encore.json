@@ -1,0 +1,1464 @@
+{
+ "part": "keyword:encore",
+ "ops": [],
+ "cards": "./fixtures/parts/keyword-k2-cards.json",
+ "rows": [
+  {
+   "card": "Impulsive Pilferer",
+   "text": "Encore {3}{R}",
+   "variation": "encore {3}{R} (702.141a): from the graveyard (exact mana), exile it: for each opponent a token copy with haste that attacks that opponent; sacrificed at the next end step (three seats: two tokens)",
+   "seats": 3,
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Impulsive Pilferer:encore:{3}{R}",
+      "read": "kw:Impulsive Pilferer:encore:read",
+      "not words:keyword": "part:Impulsive Pilferer:encore:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Impulsive Pilferer"
+     ]
+    },
+    {
+     "run": "gykw:me:Impulsive Pilferer:encore",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "R"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Impulsive Pilferer"
+     }
+    },
+    {
+     "expect": {
+      "a token for each opponent": "tokens:me:Impulsive Pilferer:2",
+      "each attacks its own opponent": "encoreat:me:Impulsive Pilferer"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "expect": {
+      "sacrificed at the end step": "tokens:me:Impulsive Pilferer:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Phyrexian Triniform",
+   "text": "Encore {12}",
+   "variation": "encore {12} (702.141a): from the graveyard (exact mana), exile it: for each opponent a token copy with haste that attacks that opponent; sacrificed at the next end step (three seats: two tokens)",
+   "seats": 3,
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Phyrexian Triniform:encore:{12}",
+      "read": "kw:Phyrexian Triniform:encore:read",
+      "not words:keyword": "part:Phyrexian Triniform:encore:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Phyrexian Triniform"
+     ]
+    },
+    {
+     "run": "gykw:me:Phyrexian Triniform:encore",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Phyrexian Triniform"
+     }
+    },
+    {
+     "expect": {
+      "a token for each opponent": "tokens:me:Phyrexian Triniform:2",
+      "each attacks its own opponent": "encoreat:me:Phyrexian Triniform"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "expect": {
+      "sacrificed at the end step": "tokens:me:Phyrexian Triniform:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Angel of Indemnity",
+   "text": "Encore {6}{W}{W}",
+   "variation": "encore {6}{W}{W} (702.141a): from the graveyard (exact mana), exile it: for each opponent a token copy with haste that attacks that opponent; sacrificed at the next end step (three seats: two tokens)",
+   "seats": 3,
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Angel of Indemnity:encore:{6}{W}{W}",
+      "read": "kw:Angel of Indemnity:encore:read",
+      "not words:keyword": "part:Angel of Indemnity:encore:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Angel of Indemnity"
+     ]
+    },
+    {
+     "run": "gykw:me:Angel of Indemnity:encore",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "W",
+      "W"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Angel of Indemnity"
+     }
+    },
+    {
+     "expect": {
+      "a token for each opponent": "tokens:me:Angel of Indemnity:2",
+      "each attacks its own opponent": "encoreat:me:Angel of Indemnity"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "expect": {
+      "sacrificed at the end step": "tokens:me:Angel of Indemnity:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Amphin Mutineer",
+   "text": "Encore {4}{U}{U}",
+   "variation": "encore {4}{U}{U} (702.141a): from the graveyard (exact mana), exile it: for each opponent a token copy with haste that attacks that opponent; sacrificed at the next end step (three seats: two tokens)",
+   "seats": 3,
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Amphin Mutineer:encore:{4}{U}{U}",
+      "read": "kw:Amphin Mutineer:encore:read",
+      "not words:keyword": "part:Amphin Mutineer:encore:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Amphin Mutineer"
+     ]
+    },
+    {
+     "run": "gykw:me:Amphin Mutineer:encore",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "U",
+      "U"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Amphin Mutineer"
+     }
+    },
+    {
+     "expect": {
+      "a token for each opponent": "tokens:me:Amphin Mutineer:2",
+      "each attacks its own opponent": "encoreat:me:Amphin Mutineer"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "expect": {
+      "sacrificed at the end step": "tokens:me:Amphin Mutineer:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mist Dancer",
+   "text": "Encore {5}{U}{U}",
+   "variation": "encore {5}{U}{U} (702.141a): from the graveyard (exact mana), exile it: for each opponent a token copy with haste that attacks that opponent; sacrificed at the next end step (three seats: two tokens)",
+   "seats": 3,
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Mist Dancer:encore:{5}{U}{U}",
+      "read": "kw:Mist Dancer:encore:read",
+      "not words:keyword": "part:Mist Dancer:encore:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Mist Dancer"
+     ]
+    },
+    {
+     "run": "gykw:me:Mist Dancer:encore",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "U",
+      "U"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Mist Dancer"
+     }
+    },
+    {
+     "expect": {
+      "a token for each opponent": "tokens:me:Mist Dancer:2",
+      "each attacks its own opponent": "encoreat:me:Mist Dancer"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "expect": {
+      "sacrificed at the end step": "tokens:me:Mist Dancer:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Jubilation",
+   "text": "Encore {7}{G}{G}",
+   "variation": "encore {7}{G}{G} (702.141a): from the graveyard (exact mana), exile it: for each opponent a token copy with haste that attacks that opponent; sacrificed at the next end step (three seats: two tokens)",
+   "seats": 3,
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Jubilation:encore:{7}{G}{G}",
+      "read": "kw:Jubilation:encore:read",
+      "not words:keyword": "part:Jubilation:encore:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Jubilation"
+     ]
+    },
+    {
+     "run": "gykw:me:Jubilation:encore",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "G",
+      "G"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Jubilation"
+     }
+    },
+    {
+     "expect": {
+      "a token for each opponent": "tokens:me:Jubilation:2",
+      "each attacks its own opponent": "encoreat:me:Jubilation"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "expect": {
+      "sacrificed at the end step": "tokens:me:Jubilation:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Lamentation",
+   "text": "Encore {6}{B}{B}",
+   "variation": "encore {6}{B}{B} (702.141a): from the graveyard (exact mana), exile it: for each opponent a token copy with haste that attacks that opponent; sacrificed at the next end step (three seats: two tokens)",
+   "seats": 3,
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Lamentation:encore:{6}{B}{B}",
+      "read": "kw:Lamentation:encore:read",
+      "not words:keyword": "part:Lamentation:encore:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Lamentation"
+     ]
+    },
+    {
+     "run": "gykw:me:Lamentation:encore",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "B",
+      "B"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Lamentation"
+     }
+    },
+    {
+     "expect": {
+      "a token for each opponent": "tokens:me:Lamentation:2",
+      "each attacks its own opponent": "encoreat:me:Lamentation"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "expect": {
+      "sacrificed at the end step": "tokens:me:Lamentation:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Impulsivity",
+   "text": "Encore {7}{R}{R}",
+   "variation": "encore {7}{R}{R} (702.141a): from the graveyard (exact mana), exile it: for each opponent a token copy with haste that attacks that opponent; sacrificed at the next end step (three seats: two tokens)",
+   "seats": 3,
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Impulsivity:encore:{7}{R}{R}",
+      "read": "kw:Impulsivity:encore:read",
+      "not words:keyword": "part:Impulsivity:encore:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Impulsivity"
+     ]
+    },
+    {
+     "run": "gykw:me:Impulsivity:encore",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "R",
+      "R"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Impulsivity"
+     }
+    },
+    {
+     "expect": {
+      "a token for each opponent": "tokens:me:Impulsivity:2",
+      "each attacks its own opponent": "encoreat:me:Impulsivity"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "expect": {
+      "sacrificed at the end step": "tokens:me:Impulsivity:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Subterfuge",
+   "text": "Encore {7}{U}{U}",
+   "variation": "encore {7}{U}{U} (702.141a): from the graveyard (exact mana), exile it: for each opponent a token copy with haste that attacks that opponent; sacrificed at the next end step (three seats: two tokens)",
+   "seats": 3,
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Subterfuge:encore:{7}{U}{U}",
+      "read": "kw:Subterfuge:encore:read",
+      "not words:keyword": "part:Subterfuge:encore:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Subterfuge"
+     ]
+    },
+    {
+     "run": "gykw:me:Subterfuge:encore",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "U",
+      "U"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Subterfuge"
+     }
+    },
+    {
+     "expect": {
+      "a token for each opponent": "tokens:me:Subterfuge:2",
+      "each attacks its own opponent": "encoreat:me:Subterfuge"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "expect": {
+      "sacrificed at the end step": "tokens:me:Subterfuge:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Rakshasa Debaser",
+   "text": "Encore {6}{B}{B}",
+   "variation": "encore {6}{B}{B} (702.141a): from the graveyard (exact mana), exile it: for each opponent a token copy with haste that attacks that opponent; sacrificed at the next end step (three seats: two tokens)",
+   "seats": 3,
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Rakshasa Debaser:encore:{6}{B}{B}",
+      "read": "kw:Rakshasa Debaser:encore:read",
+      "not words:keyword": "part:Rakshasa Debaser:encore:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Rakshasa Debaser"
+     ]
+    },
+    {
+     "run": "gykw:me:Rakshasa Debaser:encore",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "B",
+      "B"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Rakshasa Debaser"
+     }
+    },
+    {
+     "expect": {
+      "a token for each opponent": "tokens:me:Rakshasa Debaser:2",
+      "each attacks its own opponent": "encoreat:me:Rakshasa Debaser"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "expect": {
+      "sacrificed at the end step": "tokens:me:Rakshasa Debaser:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Belonging",
+   "text": "Encore {6}{W}{W}",
+   "variation": "encore {6}{W}{W} (702.141a): from the graveyard (exact mana), exile it: for each opponent a token copy with haste that attacks that opponent; sacrificed at the next end step (three seats: two tokens)",
+   "seats": 3,
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Belonging:encore:{6}{W}{W}",
+      "read": "kw:Belonging:encore:read",
+      "not words:keyword": "part:Belonging:encore:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Belonging"
+     ]
+    },
+    {
+     "run": "gykw:me:Belonging:encore",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "W",
+      "W"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Belonging"
+     }
+    },
+    {
+     "expect": {
+      "a token for each opponent": "tokens:me:Belonging:2",
+      "each attacks its own opponent": "encoreat:me:Belonging"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "expect": {
+      "sacrificed at the end step": "tokens:me:Belonging:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Eumidian Wastewaker",
+   "text": "Encore {6}{B}{B}",
+   "variation": "encore {6}{B}{B} (702.141a): from the graveyard (exact mana), exile it: for each opponent a token copy with haste that attacks that opponent; sacrificed at the next end step (three seats: two tokens)",
+   "seats": 3,
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Eumidian Wastewaker:encore:{6}{B}{B}",
+      "read": "kw:Eumidian Wastewaker:encore:read",
+      "not words:keyword": "part:Eumidian Wastewaker:encore:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Eumidian Wastewaker"
+     ]
+    },
+    {
+     "run": "gykw:me:Eumidian Wastewaker:encore",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "B",
+      "B"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Eumidian Wastewaker"
+     }
+    },
+    {
+     "expect": {
+      "a token for each opponent": "tokens:me:Eumidian Wastewaker:2",
+      "each attacks its own opponent": "encoreat:me:Eumidian Wastewaker"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "expect": {
+      "sacrificed at the end step": "tokens:me:Eumidian Wastewaker:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fathom Fleet Swordjack",
+   "text": "Encore {5}{R}",
+   "variation": "encore {5}{R} (702.141a): from the graveyard (exact mana), exile it: for each opponent a token copy with haste that attacks that opponent; sacrificed at the next end step (three seats: two tokens)",
+   "seats": 3,
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Fathom Fleet Swordjack:encore:{5}{R}",
+      "read": "kw:Fathom Fleet Swordjack:encore:read",
+      "not words:keyword": "part:Fathom Fleet Swordjack:encore:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Fathom Fleet Swordjack"
+     ]
+    },
+    {
+     "run": "gykw:me:Fathom Fleet Swordjack:encore",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "R"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Fathom Fleet Swordjack"
+     }
+    },
+    {
+     "expect": {
+      "a token for each opponent": "tokens:me:Fathom Fleet Swordjack:2",
+      "each attacks its own opponent": "encoreat:me:Fathom Fleet Swordjack"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "expect": {
+      "sacrificed at the end step": "tokens:me:Fathom Fleet Swordjack:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kangee's Lieutenant",
+   "text": "Encore {5}{W}",
+   "variation": "encore {5}{W} (702.141a): from the graveyard (exact mana), exile it: for each opponent a token copy with haste that attacks that opponent; sacrificed at the next end step (three seats: two tokens)",
+   "seats": 3,
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Kangee's Lieutenant:encore:{5}{W}",
+      "read": "kw:Kangee's Lieutenant:encore:read",
+      "not words:keyword": "part:Kangee's Lieutenant:encore:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Kangee's Lieutenant"
+     ]
+    },
+    {
+     "run": "gykw:me:Kangee's Lieutenant:encore",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "W"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Kangee's Lieutenant"
+     }
+    },
+    {
+     "expect": {
+      "a token for each opponent": "tokens:me:Kangee's Lieutenant:2",
+      "each attacks its own opponent": "encoreat:me:Kangee's Lieutenant"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "expect": {
+      "sacrificed at the end step": "tokens:me:Kangee's Lieutenant:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Soul of Eternity",
+   "text": "Encore {7}{W}{W}",
+   "variation": "encore {7}{W}{W} (702.141a): from the graveyard (exact mana), exile it: for each opponent a token copy with haste that attacks that opponent; sacrificed at the next end step (three seats: two tokens)",
+   "seats": 3,
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Soul of Eternity:encore:{7}{W}{W}",
+      "read": "kw:Soul of Eternity:encore:read",
+      "not words:keyword": "part:Soul of Eternity:encore:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Soul of Eternity"
+     ]
+    },
+    {
+     "run": "gykw:me:Soul of Eternity:encore",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "W",
+      "W"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Soul of Eternity"
+     }
+    },
+    {
+     "expect": {
+      "a token for each opponent": "tokens:me:Soul of Eternity:2",
+      "each attacks its own opponent": "encoreat:me:Soul of Eternity"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "expect": {
+      "sacrificed at the end step": "tokens:me:Soul of Eternity:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Coastline Marauders",
+   "text": "Encore {4}{R}{R}",
+   "variation": "encore {4}{R}{R} (702.141a): from the graveyard (exact mana), exile it: for each opponent a token copy with haste that attacks that opponent; sacrificed at the next end step (three seats: two tokens)",
+   "seats": 3,
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Coastline Marauders:encore:{4}{R}{R}",
+      "read": "kw:Coastline Marauders:encore:read",
+      "not words:keyword": "part:Coastline Marauders:encore:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Coastline Marauders"
+     ]
+    },
+    {
+     "run": "gykw:me:Coastline Marauders:encore",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "R",
+      "R"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Coastline Marauders"
+     }
+    },
+    {
+     "expect": {
+      "a token for each opponent": "tokens:me:Coastline Marauders:2",
+      "each attacks its own opponent": "encoreat:me:Coastline Marauders"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "expect": {
+      "sacrificed at the end step": "tokens:me:Coastline Marauders:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Elvish Dreadlord",
+   "text": "Encore {5}{B}{B}",
+   "variation": "encore {5}{B}{B} (702.141a): from the graveyard (exact mana), exile it: for each opponent a token copy with haste that attacks that opponent; sacrificed at the next end step (three seats: two tokens)",
+   "seats": 3,
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Elvish Dreadlord:encore:{5}{B}{B}",
+      "read": "kw:Elvish Dreadlord:encore:read",
+      "not words:keyword": "part:Elvish Dreadlord:encore:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Elvish Dreadlord"
+     ]
+    },
+    {
+     "run": "gykw:me:Elvish Dreadlord:encore",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "B",
+      "B"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Elvish Dreadlord"
+     }
+    },
+    {
+     "expect": {
+      "a token for each opponent": "tokens:me:Elvish Dreadlord:2",
+      "each attacks its own opponent": "encoreat:me:Elvish Dreadlord"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "expect": {
+      "sacrificed at the end step": "tokens:me:Elvish Dreadlord:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Broodmate Tyrant",
+   "text": "Encore {5}{B}{R}{G}",
+   "variation": "encore {5}{B}{R}{G} (702.141a): from the graveyard (exact mana), exile it: for each opponent a token copy with haste that attacks that opponent; sacrificed at the next end step (three seats: two tokens)",
+   "seats": 3,
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Broodmate Tyrant:encore:{5}{B}{R}{G}",
+      "read": "kw:Broodmate Tyrant:encore:read",
+      "not words:keyword": "part:Broodmate Tyrant:encore:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Broodmate Tyrant"
+     ]
+    },
+    {
+     "run": "gykw:me:Broodmate Tyrant:encore",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "B",
+      "R",
+      "G"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Broodmate Tyrant"
+     }
+    },
+    {
+     "expect": {
+      "a token for each opponent": "tokens:me:Broodmate Tyrant:2",
+      "each attacks its own opponent": "encoreat:me:Broodmate Tyrant"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "expect": {
+      "sacrificed at the end step": "tokens:me:Broodmate Tyrant:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Exquisite Huntmaster",
+   "text": "Encore {4}{B}",
+   "variation": "encore {4}{B} (702.141a): from the graveyard (exact mana), exile it: for each opponent a token copy with haste that attacks that opponent; sacrificed at the next end step (three seats: two tokens)",
+   "seats": 3,
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Exquisite Huntmaster:encore:{4}{B}",
+      "read": "kw:Exquisite Huntmaster:encore:read",
+      "not words:keyword": "part:Exquisite Huntmaster:encore:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Exquisite Huntmaster"
+     ]
+    },
+    {
+     "run": "gykw:me:Exquisite Huntmaster:encore",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "B"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Exquisite Huntmaster"
+     }
+    },
+    {
+     "expect": {
+      "a token for each opponent": "tokens:me:Exquisite Huntmaster:2",
+      "each attacks its own opponent": "encoreat:me:Exquisite Huntmaster"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "expect": {
+      "sacrificed at the end step": "tokens:me:Exquisite Huntmaster:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Spellbinding Soprano",
+   "text": "Encore {3}{R}",
+   "variation": "encore {3}{R} (702.141a): from the graveyard (exact mana), exile it: for each opponent a token copy with haste that attacks that opponent; sacrificed at the next end step (three seats: two tokens)",
+   "seats": 3,
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Spellbinding Soprano:encore:{3}{R}",
+      "read": "kw:Spellbinding Soprano:encore:read",
+      "not words:keyword": "part:Spellbinding Soprano:encore:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Spellbinding Soprano"
+     ]
+    },
+    {
+     "run": "gykw:me:Spellbinding Soprano:encore",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "R"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Spellbinding Soprano"
+     }
+    },
+    {
+     "expect": {
+      "a token for each opponent": "tokens:me:Spellbinding Soprano:2",
+      "each attacks its own opponent": "encoreat:me:Spellbinding Soprano"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "expect": {
+      "sacrificed at the end step": "tokens:me:Spellbinding Soprano:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kitesail Skirmisher",
+   "text": "Encore {4}{U}",
+   "variation": "encore {4}{U} (702.141a): from the graveyard (exact mana), exile it: for each opponent a token copy with haste that attacks that opponent; sacrificed at the next end step (three seats: two tokens)",
+   "seats": 3,
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Kitesail Skirmisher:encore:{4}{U}",
+      "read": "kw:Kitesail Skirmisher:encore:read",
+      "not words:keyword": "part:Kitesail Skirmisher:encore:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Kitesail Skirmisher"
+     ]
+    },
+    {
+     "run": "gykw:me:Kitesail Skirmisher:encore",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "U"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Kitesail Skirmisher"
+     }
+    },
+    {
+     "expect": {
+      "a token for each opponent": "tokens:me:Kitesail Skirmisher:2",
+      "each attacks its own opponent": "encoreat:me:Kitesail Skirmisher"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "expect": {
+      "sacrificed at the end step": "tokens:me:Kitesail Skirmisher:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Trove Tracker",
+   "text": "Encore {5}{U}{U}",
+   "variation": "encore {5}{U}{U} (702.141a): from the graveyard (exact mana), exile it: for each opponent a token copy with haste that attacks that opponent; sacrificed at the next end step (three seats: two tokens)",
+   "seats": 3,
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Trove Tracker:encore:{5}{U}{U}",
+      "read": "kw:Trove Tracker:encore:read",
+      "not words:keyword": "part:Trove Tracker:encore:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Trove Tracker"
+     ]
+    },
+    {
+     "run": "gykw:me:Trove Tracker:encore",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "U",
+      "U"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Trove Tracker"
+     }
+    },
+    {
+     "expect": {
+      "a token for each opponent": "tokens:me:Trove Tracker:2",
+      "each attacks its own opponent": "encoreat:me:Trove Tracker"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "expect": {
+      "sacrificed at the end step": "tokens:me:Trove Tracker:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Briarblade Adept",
+   "text": "Encore {3}{B}",
+   "variation": "encore {3}{B} (702.141a): from the graveyard (exact mana), exile it: for each opponent a token copy with haste that attacks that opponent; sacrificed at the next end step (three seats: two tokens)",
+   "seats": 3,
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Briarblade Adept:encore:{3}{B}",
+      "read": "kw:Briarblade Adept:encore:read",
+      "not words:keyword": "part:Briarblade Adept:encore:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Briarblade Adept"
+     ]
+    },
+    {
+     "run": "gykw:me:Briarblade Adept:encore",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "B"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Briarblade Adept"
+     }
+    },
+    {
+     "expect": {
+      "a token for each opponent": "tokens:me:Briarblade Adept:2",
+      "each attacks its own opponent": "encoreat:me:Briarblade Adept"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "expect": {
+      "sacrificed at the end step": "tokens:me:Briarblade Adept:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fin-Clade Fugitives",
+   "text": "Encore {4}{G}",
+   "variation": "encore {4}{G} (702.141a): from the graveyard (exact mana), exile it: for each opponent a token copy with haste that attacks that opponent; sacrificed at the next end step (three seats: two tokens)",
+   "seats": 3,
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Fin-Clade Fugitives:encore:{4}{G}",
+      "read": "kw:Fin-Clade Fugitives:encore:read",
+      "not words:keyword": "part:Fin-Clade Fugitives:encore:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Fin-Clade Fugitives"
+     ]
+    },
+    {
+     "run": "gykw:me:Fin-Clade Fugitives:encore",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "G"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Fin-Clade Fugitives"
+     }
+    },
+    {
+     "expect": {
+      "a token for each opponent": "tokens:me:Fin-Clade Fugitives:2",
+      "each attacks its own opponent": "encoreat:me:Fin-Clade Fugitives"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "expect": {
+      "sacrificed at the end step": "tokens:me:Fin-Clade Fugitives:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kinsbaile Courier",
+   "text": "Encore {2}{W}",
+   "variation": "encore {2}{W} (702.141a): from the graveyard (exact mana), exile it: for each opponent a token copy with haste that attacks that opponent; sacrificed at the next end step (three seats: two tokens)",
+   "seats": 3,
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Kinsbaile Courier:encore:{2}{W}",
+      "read": "kw:Kinsbaile Courier:encore:read",
+      "not words:keyword": "part:Kinsbaile Courier:encore:not"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Kinsbaile Courier"
+     ]
+    },
+    {
+     "run": "gykw:me:Kinsbaile Courier:encore",
+     "pool": [
+      "C",
+      "C",
+      "W"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Kinsbaile Courier"
+     }
+    },
+    {
+     "expect": {
+      "a token for each opponent": "tokens:me:Kinsbaile Courier:2",
+      "each attacks its own opponent": "encoreat:me:Kinsbaile Courier"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "expect": {
+      "sacrificed at the end step": "tokens:me:Kinsbaile Courier:0"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Impulsive Pilferer",
+   "variation": "encore on the PERSON'S seat: the legal actions offer it from the graveyard (702.141a)",
+   "text": "Encore {3}{R}",
+   "human": "me",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Impulsive Pilferer"
+     ]
+    },
+    {
+     "expect": {
+      "offered": "gylegal:me:Impulsive Pilferer:encore:yes"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Angel of Indemnity",
+   "variation": "encore on the PERSON'S seat: the legal actions offer it from the graveyard (702.141a)",
+   "text": "Encore {6}{W}{W}",
+   "human": "me",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Angel of Indemnity"
+     ]
+    },
+    {
+     "expect": {
+      "offered": "gylegal:me:Angel of Indemnity:encore:yes"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Amphin Mutineer",
+   "variation": "encore on the PERSON'S seat: the legal actions offer it from the graveyard (702.141a)",
+   "text": "Encore {4}{U}{U}",
+   "human": "me",
+   "steps": [
+    {
+     "graveyard": [
+      "me:Amphin Mutineer"
+     ]
+    },
+    {
+     "expect": {
+      "offered": "gylegal:me:Amphin Mutineer:encore:yes"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Kangee's Lieutenant",
+   "variation": "encore tokens have haste (702.141a)",
+   "text": "Encore {5}{W}",
+   "seats": 3,
+   "steps": [
+    {
+     "graveyard": [
+      "me:Kangee's Lieutenant"
+     ]
+    },
+    {
+     "run": "gykw:me:Kangee's Lieutenant:encore",
+     "pool": [
+      "W",
+      "C",
+      "C",
+      "C",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Kangee's Lieutenant:haste:yes"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Fathom Fleet Swordjack",
+   "variation": "encore tokens have haste (702.141a)",
+   "text": "Encore {5}{R}",
+   "seats": 3,
+   "steps": [
+    {
+     "graveyard": [
+      "me:Fathom Fleet Swordjack"
+     ]
+    },
+    {
+     "run": "gykw:me:Fathom Fleet Swordjack:encore",
+     "pool": [
+      "R",
+      "C",
+      "C",
+      "C",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Fathom Fleet Swordjack:haste:yes"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Mist Dancer",
+   "variation": "encore tokens have haste (702.141a)",
+   "text": "Encore {5}{U}{U}",
+   "seats": 3,
+   "steps": [
+    {
+     "graveyard": [
+      "me:Mist Dancer"
+     ]
+    },
+    {
+     "run": "gykw:me:Mist Dancer:encore",
+     "pool": [
+      "U",
+      "U",
+      "C",
+      "C",
+      "C",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "expect": {
+      "haste": "haskw:me:Mist Dancer:haste:yes"
+     }
+    }
+   ]
+  },
+  {
+   "card": "Sliver Gravemother",
+   "variation": "encore {5} (702.141a): exile it from the graveyard: a token copy for the one opponent, with haste, that attacks that opponent (two seats; at three seats its tokens meet the legend rule: see TAILS)",
+   "text": "Encore {5}",
+   "steps": [
+    {
+     "expect": {
+      "cost": "cost:Sliver Gravemother:encore:{5}",
+      "read": "kw:Sliver Gravemother:encore:read"
+     }
+    },
+    {
+     "graveyard": [
+      "me:Sliver Gravemother"
+     ]
+    },
+    {
+     "run": "gykw:me:Sliver Gravemother:encore",
+     "pool": [
+      "C",
+      "C",
+      "C",
+      "C",
+      "C"
+     ]
+    },
+    {
+     "expect": {
+      "the card is exiled": "inexile:me:Sliver Gravemother",
+      "one token": "tokens:me:Sliver Gravemother:1",
+      "it attacks the opponent": "encoreat:me:Sliver Gravemother",
+      "haste": "haskw:me:Sliver Gravemother:haste:yes"
+     }
+    },
+    {
+     "run": "endstep:me"
+    },
+    {
+     "expect": {
+      "sacrificed": "tokens:me:Sliver Gravemother:0"
+     }
+    }
+   ]
+  }
+ ]
+}

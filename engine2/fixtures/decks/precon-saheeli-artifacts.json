@@ -1,0 +1,303 @@
+{
+  "name": "Exquisite Invention",
+  "commander": "Saheeli, the Gifted",
+  "source": "precon",
+  "cards": [
+    {
+      "name": "Buried Ruin",
+      "qty": 1
+    },
+    {
+      "name": "Command Tower",
+      "qty": 1
+    },
+    {
+      "name": "Darksteel Citadel",
+      "qty": 1
+    },
+    {
+      "name": "Forge of Heroes",
+      "qty": 1
+    },
+    {
+      "name": "Foundry of the Consuls",
+      "qty": 1
+    },
+    {
+      "name": "Great Furnace",
+      "qty": 1
+    },
+    {
+      "name": "Highland Lake",
+      "qty": 1
+    },
+    {
+      "name": "Island",
+      "qty": 15
+    },
+    {
+      "name": "Izzet Boilerworks",
+      "qty": 1
+    },
+    {
+      "name": "Izzet Guildgate",
+      "qty": 1
+    },
+    {
+      "name": "Mountain",
+      "qty": 12
+    },
+    {
+      "name": "Seat of the Synod",
+      "qty": 1
+    },
+    {
+      "name": "Swiftwater Cliffs",
+      "qty": 1
+    },
+    {
+      "name": "Aether Gale",
+      "qty": 1
+    },
+    {
+      "name": "Blasphemous Act",
+      "qty": 1
+    },
+    {
+      "name": "Echo Storm",
+      "qty": 1
+    },
+    {
+      "name": "Reverse Engineer",
+      "qty": 1
+    },
+    {
+      "name": "Saheeli's Artistry",
+      "qty": 1
+    },
+    {
+      "name": "Saheeli's Directive",
+      "qty": 1
+    },
+    {
+      "name": "Tidings",
+      "qty": 1
+    },
+    {
+      "name": "Blinkmoth Urn",
+      "qty": 1
+    },
+    {
+      "name": "Commander's Sphere",
+      "qty": 1
+    },
+    {
+      "name": "Coveted Jewel",
+      "qty": 1
+    },
+    {
+      "name": "Dreamstone Hedron",
+      "qty": 1
+    },
+    {
+      "name": "Endless Atlas",
+      "qty": 1
+    },
+    {
+      "name": "Hedron Archive",
+      "qty": 1
+    },
+    {
+      "name": "Izzet Signet",
+      "qty": 1
+    },
+    {
+      "name": "Magnifying Glass",
+      "qty": 1
+    },
+    {
+      "name": "Mimic Vat",
+      "qty": 1
+    },
+    {
+      "name": "Mind Stone",
+      "qty": 1
+    },
+    {
+      "name": "Mirrorworks",
+      "qty": 1
+    },
+    {
+      "name": "Prismatic Lens",
+      "qty": 1
+    },
+    {
+      "name": "Prototype Portal",
+      "qty": 1
+    },
+    {
+      "name": "Retrofitter Foundry",
+      "qty": 1
+    },
+    {
+      "name": "Scrabbling Claws",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Swiftfoot Boots",
+      "qty": 1
+    },
+    {
+      "name": "Unstable Obelisk",
+      "qty": 1
+    },
+    {
+      "name": "Unwinding Clock",
+      "qty": 1
+    },
+    {
+      "name": "Vessel of Endless Rest",
+      "qty": 1
+    },
+    {
+      "name": "Worn Powerstone",
+      "qty": 1
+    },
+    {
+      "name": "Ancient Stone Idol",
+      "qty": 1
+    },
+    {
+      "name": "Bosh, Iron Golem",
+      "qty": 1
+    },
+    {
+      "name": "Brudiclad, Telchor Engineer",
+      "qty": 1
+    },
+    {
+      "name": "Chief of the Foundry",
+      "qty": 1
+    },
+    {
+      "name": "Darksteel Juggernaut",
+      "qty": 1
+    },
+    {
+      "name": "Duplicant",
+      "qty": 1
+    },
+    {
+      "name": "Etherium Sculptor",
+      "qty": 1
+    },
+    {
+      "name": "Geode Golem",
+      "qty": 1
+    },
+    {
+      "name": "Hellkite Igniter",
+      "qty": 1
+    },
+    {
+      "name": "Inkwell Leviathan",
+      "qty": 1
+    },
+    {
+      "name": "Loyal Apprentice",
+      "qty": 1
+    },
+    {
+      "name": "Loyal Drake",
+      "qty": 1
+    },
+    {
+      "name": "Maverick Thopterist",
+      "qty": 1
+    },
+    {
+      "name": "Myr Battlesphere",
+      "qty": 1
+    },
+    {
+      "name": "Pilgrim's Eye",
+      "qty": 1
+    },
+    {
+      "name": "Psychosis Crawler",
+      "qty": 1
+    },
+    {
+      "name": "Scuttling Doom Engine",
+      "qty": 1
+    },
+    {
+      "name": "Sharding Sphinx",
+      "qty": 1
+    },
+    {
+      "name": "Soul of New Phyrexia",
+      "qty": 1
+    },
+    {
+      "name": "Steel Hellkite",
+      "qty": 1
+    },
+    {
+      "name": "Tawnos, Urza's Apprentice",
+      "qty": 1
+    },
+    {
+      "name": "Thopter Assembly",
+      "qty": 1
+    },
+    {
+      "name": "Thopter Engineer",
+      "qty": 1
+    },
+    {
+      "name": "Treasure Nabber",
+      "qty": 1
+    },
+    {
+      "name": "Varchild, Betrayer of Kjeldor",
+      "qty": 1
+    },
+    {
+      "name": "Vedalken Humiliator",
+      "qty": 1
+    },
+    {
+      "name": "Whirler Rogue",
+      "qty": 1
+    },
+    {
+      "name": "Chaos Warp",
+      "qty": 1
+    },
+    {
+      "name": "Into the Roil",
+      "qty": 1
+    },
+    {
+      "name": "Magmaquake",
+      "qty": 1
+    },
+    {
+      "name": "Thirst for Knowledge",
+      "qty": 1
+    },
+    {
+      "name": "Enchanter's Bane",
+      "qty": 1
+    },
+    {
+      "name": "Thopter Spy Network",
+      "qty": 1
+    }
+  ]
+}

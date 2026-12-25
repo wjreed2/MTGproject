@@ -1,0 +1,327 @@
+{
+  "name": "Volo, Guide to Monsters (EDHREC average)",
+  "commander": "Volo, Guide to Monsters",
+  "source": "edhrec-average",
+  "cards": [
+    {
+      "name": "Arcane Signet",
+      "qty": 1
+    },
+    {
+      "name": "Lightning Greaves",
+      "qty": 1
+    },
+    {
+      "name": "Panharmonicon",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Swiftfoot Boots",
+      "qty": 1
+    },
+    {
+      "name": "Twinning Staff",
+      "qty": 1
+    },
+    {
+      "name": "Barkchannel Pathway",
+      "qty": 1
+    },
+    {
+      "name": "Breeding Pool",
+      "qty": 1
+    },
+    {
+      "name": "Command Tower",
+      "qty": 1
+    },
+    {
+      "name": "Dreamroot Cascade",
+      "qty": 1
+    },
+    {
+      "name": "Exotic Orchard",
+      "qty": 1
+    },
+    {
+      "name": "Flooded Grove",
+      "qty": 1
+    },
+    {
+      "name": "Forest",
+      "qty": 12
+    },
+    {
+      "name": "Hinterland Harbor",
+      "qty": 1
+    },
+    {
+      "name": "Island",
+      "qty": 9
+    },
+    {
+      "name": "Mosswort Bridge",
+      "qty": 1
+    },
+    {
+      "name": "Rejuvenating Springs",
+      "qty": 1
+    },
+    {
+      "name": "Reliquary Tower",
+      "qty": 1
+    },
+    {
+      "name": "Simic Growth Chamber",
+      "qty": 1
+    },
+    {
+      "name": "Temple of Mystery",
+      "qty": 1
+    },
+    {
+      "name": "Vineglimmer Snarl",
+      "qty": 1
+    },
+    {
+      "name": "Yavimaya Coast",
+      "qty": 1
+    },
+    {
+      "name": "Acidic Slime",
+      "qty": 1
+    },
+    {
+      "name": "Amphin Mutineer",
+      "qty": 1
+    },
+    {
+      "name": "Avenger of Zendikar",
+      "qty": 1
+    },
+    {
+      "name": "Beast Whisperer",
+      "qty": 1
+    },
+    {
+      "name": "Birds of Paradise",
+      "qty": 1
+    },
+    {
+      "name": "Clever Impersonator",
+      "qty": 1
+    },
+    {
+      "name": "Craterhoof Behemoth",
+      "qty": 1
+    },
+    {
+      "name": "Dutiful Replicator",
+      "qty": 1
+    },
+    {
+      "name": "End-Raze Forerunners",
+      "qty": 1
+    },
+    {
+      "name": "Hornet Queen",
+      "qty": 1
+    },
+    {
+      "name": "Ilysian Caryatid",
+      "qty": 1
+    },
+    {
+      "name": "Junk Winder",
+      "qty": 1
+    },
+    {
+      "name": "Kiora's Follower",
+      "qty": 1
+    },
+    {
+      "name": "Loyal Drake",
+      "qty": 1
+    },
+    {
+      "name": "Loyal Guardian",
+      "qty": 1
+    },
+    {
+      "name": "Man-o'-War",
+      "qty": 1
+    },
+    {
+      "name": "Managorger Hydra",
+      "qty": 1
+    },
+    {
+      "name": "Maraleaf Pixie",
+      "qty": 1
+    },
+    {
+      "name": "Mulldrifter",
+      "qty": 1
+    },
+    {
+      "name": "Murkfiend Liege",
+      "qty": 1
+    },
+    {
+      "name": "Octomancer",
+      "qty": 1
+    },
+    {
+      "name": "Ornithopter of Paradise",
+      "qty": 1
+    },
+    {
+      "name": "Peregrine Drake",
+      "qty": 1
+    },
+    {
+      "name": "Poison Dart Frog",
+      "qty": 1
+    },
+    {
+      "name": "Prosperous Innkeeper",
+      "qty": 1
+    },
+    {
+      "name": "Radagast the Brown",
+      "qty": 1
+    },
+    {
+      "name": "Reef Worm",
+      "qty": 1
+    },
+    {
+      "name": "Sakura-Tribe Elder",
+      "qty": 1
+    },
+    {
+      "name": "Scute Swarm",
+      "qty": 1
+    },
+    {
+      "name": "Silverback Elder",
+      "qty": 1
+    },
+    {
+      "name": "Solemn Simulacrum",
+      "qty": 1
+    },
+    {
+      "name": "Spark Double",
+      "qty": 1
+    },
+    {
+      "name": "Temur Sabertooth",
+      "qty": 1
+    },
+    {
+      "name": "Terastodon",
+      "qty": 1
+    },
+    {
+      "name": "Uro, Titan of Nature's Wrath",
+      "qty": 1
+    },
+    {
+      "name": "Volo, Itinerant Scholar",
+      "qty": 1
+    },
+    {
+      "name": "Elemental Bond",
+      "qty": 1
+    },
+    {
+      "name": "Garruk's Uprising",
+      "qty": 1
+    },
+    {
+      "name": "Growing Rites of Itlimoc",
+      "qty": 1
+    },
+    {
+      "name": "Rhystic Study",
+      "qty": 1
+    },
+    {
+      "name": "Tribute to the World Tree",
+      "qty": 1
+    },
+    {
+      "name": "Beast Within",
+      "qty": 1
+    },
+    {
+      "name": "Counterspell",
+      "qty": 1
+    },
+    {
+      "name": "Double Major",
+      "qty": 1
+    },
+    {
+      "name": "Growth Spiral",
+      "qty": 1
+    },
+    {
+      "name": "Heroic Intervention",
+      "qty": 1
+    },
+    {
+      "name": "Negate",
+      "qty": 1
+    },
+    {
+      "name": "Perplexing Test",
+      "qty": 1
+    },
+    {
+      "name": "Pongify",
+      "qty": 1
+    },
+    {
+      "name": "Return of the Wildspeaker",
+      "qty": 1
+    },
+    {
+      "name": "Second Harvest",
+      "qty": 1
+    },
+    {
+      "name": "Cultivate",
+      "qty": 1
+    },
+    {
+      "name": "Farseek",
+      "qty": 1
+    },
+    {
+      "name": "Kodama's Reach",
+      "qty": 1
+    },
+    {
+      "name": "Nature's Lore",
+      "qty": 1
+    },
+    {
+      "name": "Rampant Growth",
+      "qty": 1
+    },
+    {
+      "name": "Shamanic Revelation",
+      "qty": 1
+    },
+    {
+      "name": "Three Visits",
+      "qty": 1
+    }
+  ]
+}

@@ -1,0 +1,351 @@
+{
+  "name": "Satya, Aetherflux Genius (EDHREC average)",
+  "commander": "Satya, Aetherflux Genius",
+  "source": "edhrec-average",
+  "cards": [
+    {
+      "name": "Aether Refinery",
+      "qty": 1
+    },
+    {
+      "name": "Aetherworks Marvel",
+      "qty": 1
+    },
+    {
+      "name": "Arcane Signet",
+      "qty": 1
+    },
+    {
+      "name": "Bespoke Battlewagon",
+      "qty": 1
+    },
+    {
+      "name": "Bident of Thassa",
+      "qty": 1
+    },
+    {
+      "name": "Conversion Apparatus",
+      "qty": 1
+    },
+    {
+      "name": "Decoction Module",
+      "qty": 1
+    },
+    {
+      "name": "Gonti's Aether Heart",
+      "qty": 1
+    },
+    {
+      "name": "Izzet Generatorium",
+      "qty": 1
+    },
+    {
+      "name": "Panharmonicon",
+      "qty": 1
+    },
+    {
+      "name": "Sol Ring",
+      "qty": 1
+    },
+    {
+      "name": "Solar Transformer",
+      "qty": 1
+    },
+    {
+      "name": "Stone Idol Generator",
+      "qty": 1
+    },
+    {
+      "name": "Talisman of Conviction",
+      "qty": 1
+    },
+    {
+      "name": "Talisman of Creativity",
+      "qty": 1
+    },
+    {
+      "name": "Talisman of Progress",
+      "qty": 1
+    },
+    {
+      "name": "Unstable Amulet",
+      "qty": 1
+    },
+    {
+      "name": "Adarkar Wastes",
+      "qty": 1
+    },
+    {
+      "name": "Aether Hub",
+      "qty": 1
+    },
+    {
+      "name": "Azorius Chancery",
+      "qty": 1
+    },
+    {
+      "name": "Battlefield Forge",
+      "qty": 1
+    },
+    {
+      "name": "Clifftop Retreat",
+      "qty": 1
+    },
+    {
+      "name": "Command Tower",
+      "qty": 1
+    },
+    {
+      "name": "Exotic Orchard",
+      "qty": 1
+    },
+    {
+      "name": "Frostboil Snarl",
+      "qty": 1
+    },
+    {
+      "name": "Furycalm Snarl",
+      "qty": 1
+    },
+    {
+      "name": "Glacial Fortress",
+      "qty": 1
+    },
+    {
+      "name": "HELIOS One",
+      "qty": 1
+    },
+    {
+      "name": "Island",
+      "qty": 5
+    },
+    {
+      "name": "Izzet Boilerworks",
+      "qty": 1
+    },
+    {
+      "name": "Mountain",
+      "qty": 5
+    },
+    {
+      "name": "Mystic Gate",
+      "qty": 1
+    },
+    {
+      "name": "Mystic Monastery",
+      "qty": 1
+    },
+    {
+      "name": "Plains",
+      "qty": 6
+    },
+    {
+      "name": "Port Town",
+      "qty": 1
+    },
+    {
+      "name": "Prairie Stream",
+      "qty": 1
+    },
+    {
+      "name": "Shivan Reef",
+      "qty": 1
+    },
+    {
+      "name": "Sulfur Falls",
+      "qty": 1
+    },
+    {
+      "name": "Temple of Enlightenment",
+      "qty": 1
+    },
+    {
+      "name": "Temple of Epiphany",
+      "qty": 1
+    },
+    {
+      "name": "Temple of Triumph",
+      "qty": 1
+    },
+    {
+      "name": "Aethergeode Miner",
+      "qty": 1
+    },
+    {
+      "name": "Aethersquall Ancient",
+      "qty": 1
+    },
+    {
+      "name": "Aetherstorm Roc",
+      "qty": 1
+    },
+    {
+      "name": "Aethertide Whale",
+      "qty": 1
+    },
+    {
+      "name": "Amped Raptor",
+      "qty": 1
+    },
+    {
+      "name": "Assaultron Dominator",
+      "qty": 1
+    },
+    {
+      "name": "Aurora Shifter",
+      "qty": 1
+    },
+    {
+      "name": "Behemoth of Vault 0",
+      "qty": 1
+    },
+    {
+      "name": "Blaster Hulk",
+      "qty": 1
+    },
+    {
+      "name": "Brotherhood Scribe",
+      "qty": 1
+    },
+    {
+      "name": "Cayth, Famed Mechanist",
+      "qty": 1
+    },
+    {
+      "name": "Combustible Gearhulk",
+      "qty": 1
+    },
+    {
+      "name": "Dr. Madison Li",
+      "qty": 1
+    },
+    {
+      "name": "Goldspan Dragon",
+      "qty": 1
+    },
+    {
+      "name": "Guide of Souls",
+      "qty": 1
+    },
+    {
+      "name": "Liberty Prime, Recharged",
+      "qty": 1
+    },
+    {
+      "name": "Lightning Runner",
+      "qty": 1
+    },
+    {
+      "name": "Overclocked Electromancer",
+      "qty": 1
+    },
+    {
+      "name": "Professional Face-Breaker",
+      "qty": 1
+    },
+    {
+      "name": "Razorfield Ripper",
+      "qty": 1
+    },
+    {
+      "name": "Roil Cartographer",
+      "qty": 1
+    },
+    {
+      "name": "Salvation Colossus",
+      "qty": 1
+    },
+    {
+      "name": "Skyclave Apparition",
+      "qty": 1
+    },
+    {
+      "name": "Solemn Simulacrum",
+      "qty": 1
+    },
+    {
+      "name": "Sphinx of the Revelation",
+      "qty": 1
+    },
+    {
+      "name": "The Motherlode, Excavator",
+      "qty": 1
+    },
+    {
+      "name": "Volatile Stormdrake",
+      "qty": 1
+    },
+    {
+      "name": "Whirler Virtuoso",
+      "qty": 1
+    },
+    {
+      "name": "Aether Revolt",
+      "qty": 1
+    },
+    {
+      "name": "Era of Innovation",
+      "qty": 1
+    },
+    {
+      "name": "Reconnaissance",
+      "qty": 1
+    },
+    {
+      "name": "Scurry of Gremlins",
+      "qty": 1
+    },
+    {
+      "name": "Aether Spike",
+      "qty": 1
+    },
+    {
+      "name": "Akroma's Will",
+      "qty": 1
+    },
+    {
+      "name": "Electrosiphon",
+      "qty": 1
+    },
+    {
+      "name": "Galvanic Discharge",
+      "qty": 1
+    },
+    {
+      "name": "Glimmer of Genius",
+      "qty": 1
+    },
+    {
+      "name": "Path to Exile",
+      "qty": 1
+    },
+    {
+      "name": "Swords to Plowshares",
+      "qty": 1
+    },
+    {
+      "name": "Tune the Narrative",
+      "qty": 1
+    },
+    {
+      "name": "Confiscation Coup",
+      "qty": 1
+    },
+    {
+      "name": "Farewell",
+      "qty": 1
+    },
+    {
+      "name": "Jolted Awake",
+      "qty": 1
+    },
+    {
+      "name": "Localized Destruction",
+      "qty": 1
+    },
+    {
+      "name": "Wrath of the Skies",
+      "qty": 1
+    }
+  ]
+}
