@@ -1243,5 +1243,11 @@ row('Flawless Maneuver, aimed at an artifact', () => {
   check('kept for the artifact, cast for the Wurm', !onHelm && !!onWurm && onWurm.obj.def.name === 'Flawless Maneuver', [onHelm && onHelm.obj.def.name, onWurm && onWurm.obj.def.name]);
 });
 
+console.log('An opponent at 0 or less life who can\'t lose the game is not attacked (r6 game 49: Haughty Djinn and Gandalf into Avacyn and Platinum Angel, their player at -57)');
+row('Platinum Angel, its player at -5', () => {
+  const { H, log } = turn(['Craw Wurm', 'Forest x20'], ['Platinum Angel', 'Plains x20'], (H, g) => { H.put('me:Craw Wurm').sick = false; H.put('op:Platinum Angel'); H.G('op').you.life = -5; H.G('op2').you.life = 7; }, ['Island x20']);
+  check('the Wurm hits the player who can lose', H.G('op2').you.life === 1, [H.G('op2').you.life, log.filter(x => /attack|block/.test(x))]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
