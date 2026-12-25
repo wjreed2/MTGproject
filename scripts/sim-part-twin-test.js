@@ -1331,5 +1331,11 @@ row('Consumed by Greed, one opponent creatureless', () => {
   }
 });
 
+console.log('A cast trigger on what a spell targets is no payoff for a spell with no target (r12 game 13: Zada, Hedron Grinder beside Mana Geyser and Battle Hymn, nothing to spend the mana on)');
+row('Zada and Battle Hymn', () => {
+  const { log } = turn(['Battle Hymn', 'Zada, Hedron Grinder', 'Hill Giant', 'Mountain x20'], ['Plains x20'], (H, g) => { puts(H, 'me', 'Mountain', 3); H.put('me:Zada, Hedron Grinder').sick = false; H.put('me:Hill Giant').sick = false; H.put('me:Battle Hymn', 'hand'); });
+  check('Battle Hymn kept, nothing to buy', !did(log, /cast Battle Hymn/), log.filter(x => /cast/.test(x)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
