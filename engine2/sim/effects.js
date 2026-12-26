@@ -17119,7 +17119,7 @@ function shapeOp(g, e, ctx, rdOver) {
     // boxSwap perm). The AI gives its text to an opponent's creature with the most rules text, and not at all without one.
     const me = ctx.src; if (!me || me.zone !== 'battlefield') return skip(g, ctx, 'text boxes: it is not on the battlefield');
     const all = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf).filter(o => o !== me && o.zone === 'battlefield' && (o.home || g).isCreature(o));
-    if (!all.length) return skip(g, ctx, 'text boxes: no other creature');
+    if (!all.length) { g.note(`    ${me.def.name}: no other creature to exchange text boxes with`); return false; }   // (tw a104: a "may" with nothing to do, not a gap)
     let pick = null;
     if (g.isHuman && g.pilot.chooseCards) pick = ((g.pilot.chooseCards(g, all, 1, 'exchange text boxes with (none to decline)') || []).filter(x => all.includes(x)))[0] || null;
     else { const len = o => ((o.def.abilities || []).length * 10) + String(o.def.text || '').length; pick = all.filter(o => g.isForeign(o)).sort((x, y) => len(y) - len(x))[0] || null; }

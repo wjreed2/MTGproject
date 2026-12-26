@@ -1767,5 +1767,16 @@ row('Blood on the Snow', () => {
   check('the AI judges the return without a filter gap', H.skips().length === 0, [H.skips()]);
 });
 
+console.log('"As Deadpool enters, you may exchange his text box and another creature\'s." (tw a104: with Carth the Lion, "whenever carth enters" was left unread; with no other creature, a gap)');
+row('Carth the Lion', () => {
+  const H = table(['Deadpool, Trading Card', 'Carth the Lion', 'Plains x30'], ['Plains x30']); const g = H.G('me');
+  const d = H.put('me:Deadpool, Trading Card'), c = H.put('me:Carth the Lion');
+  require('../engine2/sim/text-fx').boxSwap(g, d, c, null);
+  check('Deadpool\'s new text names Deadpool, not Carth', !/\bCarth\b/.test(String(d.def.text || '')) && /\bDeadpool\b/.test(String(d.def.text || '')), [d.def.text]);
+  const H2 = table(['Deadpool, Trading Card', 'Plains x30'], ['Plains x30']);
+  H2.cast('me:Deadpool, Trading Card');
+  check('alone: it enters and nothing is exchanged; no gap', H2.bf('me').includes('Deadpool, Trading Card') && H2.skips().length === 0, [H2.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
