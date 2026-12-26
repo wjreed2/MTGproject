@@ -1651,5 +1651,18 @@ row('Intervention Pact held', () => {
   check('our own turn, nothing coming: not cast', !did(log, /cast Intervention Pact/), log);
 });
 
+console.log('"For each creature target player controls, create a token that\'s a copy of that creature, except it has haste and \"…sacrifice this creature\"" (a82 game 5: Face Yourself did nothing)');
+row('Face Yourself', () => {
+  const H = table(['Face Yourself', 'Savannah Lions', 'Mountain x20'], ['Craw Wurm', 'Serra Angel', 'Plains x20'], ['Hill Giant', 'Forest x20']); const g = H.G('me');
+  puts(H, 'me', 'Mountain', 7); H.put('me:Savannah Lions'); H.put('op:Craw Wurm'); H.put('op:Serra Angel'); H.put('op2:Hill Giant'); H.put('me:Face Yourself', 'hand');
+  H.cast('me:Face Yourself');
+  const toks = g.bf.filter(o => o.isToken).map(o => o.def.name).sort();
+  check("the player with the best creatures (op): a copy of each, under my control", toks.join() === 'Craw Wurm,Serra Angel', toks);
+  const t = g.bf.find(o => o.isToken && o.def.name === 'Serra Angel');
+  check('the copies have haste; no gap', !!t && g.hasKw(t, 'haste') && H.skips().length === 0, H.skips());
+  H.turn('me', {});
+  check('no planeswalker: sacrificed at the end step', !g.bf.some(o => o.isToken && /Craw Wurm|Serra Angel/.test(o.def.name)), H.bf('me'));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

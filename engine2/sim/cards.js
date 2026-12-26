@@ -3646,6 +3646,9 @@ function tokenAbilities(text, name) {
     effects: [{ op: 'explore', who: 'target', times: { kind: 'fixed', value: 1 }, target: { who: 'you', object: { types: ['creature'], controller: 'you' }, n_targets: 1 }, text: 'Target creature you control explores.' }], text: MAP_TEXT }));
   // T82: "At the beginning of the end step, sacrifice / exile this token / permanent" (a token copy's exception: Electroduplicate, Heat
   // Shimmer, Minion Reflector, Chandra, Flameshaper): each end step, any player's (Ball Lightning's trigger)
+  // tw a82 (Face Yourself's copies: "At the beginning of the end step, if you don't control a planeswalker, sacrifice this creature."):
+  // the same, its intervening "if" checked as it resolves (603.4)
+  take(/at the beginning of the end step, if you don'?t control a planeswalker, sacrifice this (?:token|permanent|creature)\.?/i, () => ({ kind: 'triggered', trigger: { event: 'end_step', controller_scope: 'any' }, effects: [{ op: 'sacrifice_forced', condition: { text: "If you don't control a planeswalker" }, target: { who: 'you', object: { or_self: true } } }] }));
   take(/at the beginning of the end step, sacrifice this (?:token|permanent|creature)\.?/i, () => ({ kind: 'triggered', trigger: { event: 'end_step', controller_scope: 'any' }, effects: [{ op: 'sacrifice_forced', target: { who: 'you', object: { or_self: true } } }] }));
   take(/at the beginning of the end step, exile this (?:token|permanent|creature)\.?/i, () => ({ kind: 'triggered', trigger: { event: 'end_step', controller_scope: 'any' }, effects: [{ op: 'exile', zone_from: 'battlefield', zone_to: 'exile', target: { who: 'you', object: { or_self: true } }, text: 'exile this token' }] }));   // (Heat Shimmer, Twinflame's kin)
   // T91: "Exile this creature at end of combat." (Delina, Wild Mage's copies): the trigger:turn_ends head (read/trigger_turn_ends.js) reads "At end of combat, ..."
