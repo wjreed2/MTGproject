@@ -2771,5 +2771,13 @@ row('a kill skips a creature whose own leaves trigger ("target opponent loses li
     check(`Murder at ${life} life, the Guest a 5/4: ${guest ? 'may take the Guest' : 'not the Guest'}, alive`, (guest || !did(r.log, /destroy op's Rapacious Guest/)) && r.g.you.life > 0, r.log.filter(x => /cast|destroy|life|out/.test(x)));
   }
 });
+row('a card cast from its adventure passes the same life gates: Monster Manual into an opponent\'s Ruric Thar ("6 damage to that player") at 5 life (mix81)', () => {
+  for (const [life, cast] of [[5, false], [20, true]]) {
+    const r = turn(['Monster Manual', 'Forest x30'], ['Ruric Thar, the Unbowed', 'Island x8'], (H, g) => { for (let i = 0; i < 4; i++) H.put('me:Forest'); H.put('op:Ruric Thar, the Unbowed');
+      H.put('me:Monster Manual', 'hand'); const mm = g.you.hand.find(o => o.def.name === 'Monster Manual'); g.move(mm, 'exile'); mm.onAdventure = true; g.you.life = life; });
+    check(`Monster Manual from its adventure at ${life} life beside Ruric Thar: ${cast ? 'cast' : 'held'}, alive`, (cast || !did(r.log, /cast Monster Manual/)) && r.g.you.life > 0, r.log.filter(x => /cast|damage|out/.test(x)));
+    if (cast) check('at 20 life it is cast', did(r.log, /cast Monster Manual/), r.log.filter(x => /cast|damage|out/.test(x)));
+  }
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

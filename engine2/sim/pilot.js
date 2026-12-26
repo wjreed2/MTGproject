@@ -1992,6 +1992,9 @@ function makePilot(options) {
     const tap = per * taps, toll = castToll(g, obj) + tap + (killsCreature(obj.def) ? deathToll(g) : 0) + (obj.def.isCreature ? enterToll(g) + ownEnterToll(g) : 0);
     return toll >= g.you.life || (toll >= 3 && g.you.life - toll <= Math.max(2, tap));
   };
+  // (mix81, Monster Manual cast from an adventure at 1 life into an opponent's Ruric Thar, "deals 6 damage to that player"): the life
+  // gates every cast option passes, not only add()'s (an adventure's other half, a back face, a cast-from permission)
+  const castGate = (g, obj) => !!(obj && obj.def && ((g.table && deadOnArrival(g, obj)) || lethalSelfLoss(g, obj) || tollBlocks(g, obj)));
   function castOptions(g) {
     const out = [];
     const reserve = ninjaReserve(g), avail = reserve ? g.available() : 0;
@@ -2106,6 +2109,7 @@ function makePilot(options) {
       // An adventure first whenever it is worth casting: the creature is still there afterwards.
       if (pr <= 0 || (o.def.layout !== 'adventure' && pr <= priority(g, o) && handCast(g, o))) continue;
       const info = g.castable(o, 'back'); if (!info) continue;
+      if (castGate(g, { def: back, isCommander: false, zone: o.zone, id: o.id })) continue;
       if (reserve && avail - info.cost.generic - info.cost.pips.length < reserve) continue;
       out.push({ obj: o, info, pr });
     }
@@ -2212,8 +2216,8 @@ function makePilot(options) {
     }
     if (g.syncExiledWith) g.syncExiledWith();
     for (const o of g.you.exile) if (!o.def.isLand && g.exilePlayable(o)) add(o, 'exile');
-    for (const c of g.castFromOptions()) { if (c.extra && !spareExtra(c.extra, c.obj)) continue; const pr = priority(g, c.obj); if (pr > 0 && !(reserve && avail - c.info.cost.generic - c.info.cost.pips.length < reserve)) out.push({ obj: c.obj, info: c.info, pr: pr + 3, mark: c.mark }); }
-    for (const o of g.you.exile) if (o.onAdventure) { const pr = priority(g, o), info = pr > 0 && handCast(g, o); if (info) out.push({ obj: o, info, pr }); }
+    for (const c of g.castFromOptions()) { if (c.extra && !spareExtra(c.extra, c.obj)) continue; if (castGate(g, c.obj)) continue; const pr = priority(g, c.obj); if (pr > 0 && !(reserve && avail - c.info.cost.generic - c.info.cost.pips.length < reserve)) out.push({ obj: c.obj, info: c.info, pr: pr + 3, mark: c.mark }); }
+    for (const o of g.you.exile) if (o.onAdventure) { const pr = priority(g, o), info = pr > 0 && !castGate(g, o) && handCast(g, o); if (info) out.push({ obj: o, info, pr }); }
     // Prowl, after combat damage: cheaper than the mana cost.
     if (g.prowlKey === g.turnKey) for (const o of g.you.hand) {
       if (o.def.isLand || !g.prowlCost(o)) continue;
