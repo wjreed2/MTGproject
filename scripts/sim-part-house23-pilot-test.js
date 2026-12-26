@@ -2807,5 +2807,35 @@ row('the same for "creatures you controlled as you cast this spell": Lifestream\
     check(`Lifestream's Blessing with ${left} cards left: ${cast ? 'cast' : 'held'}, not decked`, did(r.log, /cast Lifestream.s Blessing/) === cast && !did(r.log, /me is out/), r.log.filter(x => /cast|draws|out/.test(x)));
   }
 });
+row('an ability whose loss counts our hand after its own draws: The Darkhold with a sin counter ("Draw a card for each sin counter on it, then you lose 1 life for each card in your hand"), mix95', () => {
+  for (const [life, act] of [[2, false], [20, true]]) {
+    const r = turn(['The Darkhold', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 2, 'Swamp'); const d = H.put('me:The Darkhold'); d.counters = { sin: 1 }; g.you.life = life; });
+    check(`The Darkhold at ${life} life: ${act ? 'activated' : 'not activated'}, alive`, did(r.log, /activate The Darkhold/) === act && r.g.you.life > 0, r.log.filter(x => /activate|draws|life|out/.test(x)));
+  }
+});
+row('a mode whose life loss to us is all of our life is left: Rankle\'s Prank ("Each player loses 4 life") at 3 life and at 20 (house60)', () => {
+  for (const [life, lose] of [[3, false], [20, true]]) {
+    const r = turn(["Rankle's Prank", 'Grizzly Bears', 'Swamp x30'], ['Savannah Lions x2', 'Island x8'], (H, g) => { lands(H, 4, 'Swamp'); H.put("me:Rankle's Prank", 'hand'); H.put('op:Savannah Lions'); H.put('op:Savannah Lions'); g.you.life = life; });
+    check(`Rankle's Prank at ${life} life: cast, ${lose ? 'the life mode taken' : 'the life mode left'}, alive`, did(r.log, /cast Rankle's Prank/) && (r.g.you.life < life) === lose && r.g.you.life > 0, r.log.filter(x => /cast|mode|life|out/.test(x)));
+  }
+});
+row('a draw ability prices an opponent\'s conditional draw trigger: Mind Stone at 2 life under Kederekt Parasite ("if you control a red permanent … deal 1 damage to that player"), mix98', () => {
+  for (const [life, red, act] of [[2, true, false], [2, false, true], [20, true, true]]) {
+    const r = turn(['Mind Stone', 'Island x30'], ['Kederekt Parasite', 'Raging Goblin', 'Swamp x8'], (H, g) => { lands(H, 8, 'Island'); H.put('me:Mind Stone'); H.put('op:Kederekt Parasite'); if (red) H.put('op:Raging Goblin'); g.you.life = life; });
+    check(`Mind Stone at ${life} life, ${red ? 'with' : 'without'} a red permanent beside the Parasite: ${act ? 'cracked' : 'kept'}, alive`, did(r.log, /activate Mind Stone/) === act && r.g.you.life > 0, r.log.filter(x => /activate|draws|life|out/.test(x)));
+  }
+});
+row('a cast trigger\'s damage counts an opponent\'s damage doubler: Azorius Signet under a renowned Scab-Clan Berserker beside Obosh, the Preypiercer (2 dealt as 4), mix98', () => {
+  for (const [life, cast] of [[4, false], [20, true]]) {
+    const r = turn(['Azorius Signet', 'Island x30'], ['Scab-Clan Berserker', 'Obosh, the Preypiercer', 'Swamp x8'], (H, g) => { lands(H, 3, 'Island'); H.put('me:Azorius Signet', 'hand'); H.put('op:Scab-Clan Berserker').renowned = true; H.put('op:Obosh, the Preypiercer'); g.you.life = life; });
+    check(`Azorius Signet at ${life} life: ${cast ? 'cast' : 'held'}, alive`, did(r.log, /cast Azorius Signet/) === cast && r.g.you.life > 0, r.log.filter(x => /cast|life|out/.test(x)));
+  }
+});
+row('a hideaway card is played free only past our own life gates: Mosswort Bridge hiding Hill Giant, at 2 life under Spellshock ("Whenever a player casts a spell, Spellshock deals 2 damage to that player"), mix99', () => {
+  for (const [life, cast] of [[2, false], [20, true]]) {
+    const r = turn(['Mosswort Bridge', 'Worldspine Wurm', 'Hill Giant', 'Forest x30'], ['Spellshock', 'Island x8'], (H, g) => { lands(H, 3, 'Forest'); H.put('me:Worldspine Wurm'); const b = H.put('me:Mosswort Bridge'); b.tapped = false; const c = H.put('me:Hill Giant', 'exile'); b.hidden = c; H.put('op:Spellshock'); g.you.life = life; });
+    check(`Mosswort Bridge at ${life} life: ${cast ? 'Hill Giant cast' : 'Hill Giant left hidden'}, alive`, did(r.log, /cast Hill Giant/) === cast && r.g.you.life > 0, r.log.filter(x => /Mosswort|Hill Giant|life|out/.test(x)));
+  }
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
