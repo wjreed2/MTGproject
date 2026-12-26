@@ -1897,5 +1897,17 @@ row('Memnarch, the Warden', () => {
   }
 });
 
+console.log('"Choose up to four target cards in your graveyard. If you control a Bolas planeswalker, return those cards to your hand. Otherwise, an opponent chooses two of them. …" (tw r132: the AI cast Deliver Unto Evil with an empty graveyard)');
+row('Deliver Unto Evil', () => {
+  for (const [n, bolas] of [[0, false], [2, false], [3, false], [1, true]]) {
+    const { H } = turn(['Deliver Unto Evil', 'Hill Giant', 'Craw Wurm', 'Savannah Lions', 'Nicol Bolas, Dragon-God', 'Swamp x30'], ['Plains x30'], (H, g) => {
+      puts(H, 'me', 'Swamp', 3); H.put('me:Deliver Unto Evil', 'hand'); if (bolas) H.put('me:Nicol Bolas, Dragon-God');
+      for (const c of ['Hill Giant', 'Craw Wurm', 'Savannah Lions'].slice(0, n)) H.put('me:' + c, 'graveyard'); });
+    const cast = H.log(/cast Deliver Unto Evil/, 2).length === 1, want = bolas || n >= 3;
+    check(`${n} in the graveyard${bolas ? ', a Bolas planeswalker' : ''}: ${want ? 'cast' : 'held'}`, cast === want, H.log(/Deliver|chooses|returns|Bolas/, 4));
+    check(`${n}${bolas ? ' + Bolas' : ''}: no gap`, H.skips().length === 0, H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
