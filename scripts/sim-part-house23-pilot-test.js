@@ -2753,5 +2753,11 @@ row('our own Rammas Echor ("Whenever you cast your second spell each turn, draw 
     check(`Honor of the Pure and Savannah Lions at ${life} life (1 after the draw step at 2): ${two ? 'both cast' : 'one'}, alive`, (two ? n === 2 : n === 1) && r.g.you.life > 0, r.log.filter(x => /cast|life|out|draws/.test(x)));
   }
 });
+row('an ability whose life loss counts our hand (Castle Locthwain) or whose mana taps lands under Manabarbs (an equip) is not activated when that is our life (mix75, mix76)', () => {
+  const r = turn(['Castle Locthwain', 'Craw Wurm x3', 'Swamp x30'], ['Island x8'], (H, g) => { for (let i = 0; i < 4; i++) H.put('me:Swamp'); H.put('me:Castle Locthwain'); H.put('me:Craw Wurm', 'hand'); H.put('me:Craw Wurm', 'hand'); g.you.life = 3; });
+  check('Castle Locthwain at 3 life with two cards in hand: not activated, alive', !did(r.log, /activate Castle Locthwain/) && r.g.you.life > 0, r.log.filter(x => /activate|life|out/.test(x)));
+  const r2 = turn(['Swiftfoot Boots', 'Hill Giant', 'Plains x30'], ['Manabarbs', 'Island x8'], (H, g) => { H.put('me:Plains'); H.put('me:Swiftfoot Boots'); H.put('me:Hill Giant'); H.put('op:Manabarbs'); g.you.life = 1; });
+  check('Swiftfoot Boots equip {1} at 1 life under Manabarbs: not activated, alive', !did(r2.log, /activate Swiftfoot Boots/) && r2.g.you.life > 0, r2.log.filter(x => /activate|life|out|damage/.test(x)));
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

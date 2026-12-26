@@ -2294,7 +2294,14 @@ function makePilot(options) {
           const perCtr = effs.reduce((k, e) => { const m = e && e.op === 'lose_life' && !e.condition && (!e.target || e.target.who === 'you') && e.n && e.n.kind === 'variable' && /^(\d+) life for each (\S+) counter on (?:this|~)\b/i.exec(String(e.n.formula || '')); if (!m) return k;
             const kind = m[2].toLowerCase(), adds = effs.filter(x => x && x.op === 'put_counter' && String(x.counter_kind || '').toLowerCase() === kind && x.target && x.target.object && x.target.object.or_self).reduce((q, x) => q + (+(x.n && x.n.value) || 0), 0) + (new RegExp('\\b' + kind + ' counter', 'i').test(String(c.other || '')) && !effs.some(x => x && x.op === 'put_counter' && String(x.counter_kind || '').toLowerCase() === kind) ? 1 : 0);
             return k + (+m[1]) * (((obj.counters || {})[kind] || 0) + adds); }, 0);
-          if (self + perCtr > 0 && self + perCtr >= g.you.life && !g.lifeFrozen?.()) continue; }
+          // (mix76, Castle Locthwain activated at 1 life: "Draw a card, then you lose life equal to the number of cards in your hand")
+          const handLoss = effs.some(e => e && e.op === 'lose_life' && !e.condition && (!e.target || e.target.who === 'you') && e.n && e.n.kind !== 'fixed' && /\bnumber of cards in your hand\b/i.test(String(e.n.formula || e.text || '')))
+            ? g.you.hand.length + effs.filter(e => e && e.op === 'draw' && !e.condition && (!e.target || e.target.who === 'you') && e.n && e.n.kind === 'fixed').reduce((k, e) => k + (+e.n.value || 0), 0) : 0;
+          // (mix75, Swiftfoot Boots' equip {1} at 1 life under an opponent's Manabarbs): the lands its mana cost taps, as tapToll prices them
+          const per = tapToll(g), mm = per > 0 ? (String(a.text || '').split(':')[0].match(/\{(?:\d+|[WUBRGC](?:\/[WUBRGP])?)\}/g) || []) : [];
+          const barbs = per > 0 ? per * Math.min(mm.reduce((k, m) => k + (/^\{\d+\}$/.test(m) ? +m.slice(1, -1) : 1), 0), g.bf.filter(o => o.def.isLand && !o.tapped && !o.phasedOut).length) : 0;
+          const tot = self + perCtr + handLoss + barbs;
+          if (tot > 0 && tot >= g.you.life && !g.lifeFrozen?.()) continue; }
         // Outlast (702.107, K7c): tap the creature for a counter only when it would not attack this turn anyway — after
         // combat (second main phase), or summoning sick without haste — and the mana is spare (cheapest ability last).
         if (rec.outlast) {
