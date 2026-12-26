@@ -2779,5 +2779,11 @@ row('a card cast from its adventure passes the same life gates: Monster Manual i
     if (cast) check('at 20 life it is cast', did(r.log, /cast Monster Manual/), r.log.filter(x => /cast|damage|out/.test(x)));
   }
 });
+row('a free cast the engine offers passes the life gates: Kari Zev\'s Expertise\'s free spell into an opponent\'s Spellshock ("2 damage to that player") at 2 life (mix82)', () => {
+  for (const [life, free] of [[4, false], [20, true]]) {
+    const r = turn(["Kari Zev's Expertise", 'Savannah Lions', 'Mountain x30'], ['Spellshock', 'Hill Giant', 'Island x8'], (H, g) => { for (let i = 0; i < 3; i++) H.put('me:Mountain'); H.put('op:Spellshock'); H.put('op:Hill Giant'); H.put("me:Kari Zev's Expertise", 'hand'); H.put('me:Savannah Lions', 'hand'); g.you.life = life; });
+    check(`Kari Zev's Expertise at ${life} life, then Savannah Lions free (${life - 2} left): ${free ? 'cast' : 'held'}, alive`, did(r.log, /cast Kari Zev's Expertise/) && did(r.log, /cast Savannah Lions without paying/) === free && r.g.you.life > 0, r.log.filter(x => /cast|out/.test(x)));
+  }
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
