@@ -2010,7 +2010,24 @@ function makePilot(options) {
   };
   // (mix81, Monster Manual cast from an adventure at 1 life into an opponent's Ruric Thar, "deals 6 damage to that player"): the life
   // gates every cast option passes, not only add()'s (an adventure's other half, a back face, a cast-from permission)
-  const castGate = (g, obj) => !!(obj && obj.def && ((g.table && deadOnArrival(g, obj)) || lethalSelfLoss(g, obj) || tollBlocks(g, obj)));
+  // (house57, Faithless Looting flashed back with one card left: "Draw two cards"; mix89, The Legend of Kyoshi with 47 cards left: "I — Draw
+  // cards equal to the greatest power among creatures you control", a 98-power board): a cast whose own draws are more than our library
+  // (a permanent's enters or first-chapter draws too) loses the game, unless something of ours wins or saves us on an empty draw
+  const decksUs = (g, obj) => {
+    const d = obj && obj.def; if (!d || d.isLand) return false;
+    const n = (e, src) => { if (!e || e.op !== 'draw' || e.condition || (e.target && e.target.who && e.target.who !== 'you') || !e.n || optional(src, e)) return 0;
+      if (e.n.kind === 'fixed') return +e.n.value || 0;
+      if (/^the greatest power among creatures you control$/i.test(String(e.n.formula || '').trim())) return g.bf.filter(o => g.isCreature(o)).reduce((m, o) => Math.max(m, g.chars(o).power || 0), 0);
+      return 0; };
+    let draws = 0;
+    for (const e of spellEffects(d)) draws += n(e, { a: { text: e && e.text } });
+    if (d.isPermanent) for (const r of d.triggers || []) { const t = r.a && r.a.trigger; if (!t) continue;
+      const first = (t.event === 'etb' && t.subject && t.subject.or_self && !t.condition) || (t.event === 'saga_chapter' && t.condition && /^I$/.test(String(t.condition.text || '').trim()));
+      if (first) for (const e of r.a.effects || []) draws += n(e, r); }
+    if (draws <= g.you.library.length) return false;
+    return !g.bf.some(o => /\b(?:draw a card while your library has no cards|would draw a card while your library has no cards|draw from an empty library)\b/i.test(String(o.def.text || '')));
+  };
+  const castGate = (g, obj) => !!(obj && obj.def && ((g.table && deadOnArrival(g, obj)) || lethalSelfLoss(g, obj) || tollBlocks(g, obj) || decksUs(g, obj)));
   function castOptions(g) {
     const out = [];
     const reserve = ninjaReserve(g), avail = reserve ? g.available() : 0;
@@ -2024,6 +2041,7 @@ function makePilot(options) {
       if (ownSacNone(g, obj.def)) return;
       if (noPlainTarget(g, obj)) return;
       if (lethalSelfLoss(g, obj)) return;
+      if (decksUs(g, obj)) return;
       if (tollBlocks(g, obj)) return;   // (house36: their cast trigger, or the lands it taps under a Manabarbs, would kill us or leave too little)
       // house C39 (Yuriko's deck paying 4, 5 and 7 for its Ninjas in the first main phase with an attacker ready): a card with
       // ninjutsu waits for combat while a creature of ours can attack (the second main phase casts it if no swap happened)
@@ -5338,7 +5356,7 @@ function makePilot(options) {
     freeCastGate(g, obj) { return castGate(g, obj); },
     respond(g, v) {
       const r = this.respond0(g, v);
-      if (r && r.obj && !r.rec && r.obj.def && (lethalSelfLoss(g, r.obj) || tollBlocks(g, r.obj) || (g.table && deadOnArrival(g, r.obj)))) return null;   // (mix59: the cast gates hold off-turn too; mix63: Cathar Commando flashed in as a 2/0 under M.O.D.O.K.)
+      if (r && r.obj && !r.rec && r.obj.def && (lethalSelfLoss(g, r.obj) || tollBlocks(g, r.obj) || decksUs(g, r.obj) || (g.table && deadOnArrival(g, r.obj)))) return null;   // (mix59: the cast gates hold off-turn too; mix63: Cathar Commando flashed in as a 2/0 under M.O.D.O.K.)
       return r;
     },
     respond0(g, v) {
