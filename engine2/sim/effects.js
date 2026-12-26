@@ -19536,6 +19536,9 @@ function peekUntilOther(g, e, rd, ctx, seats) {
     const qEnv = rd.find && rd.find.mv && rd.find.mv.amt ? { mv: F.quantity(g, rd.find.mv.amt, ctx, null) } : undefined;
     if (qEnv && qEnv.mv == null) return skip(g, ctx, 'reveal until: what mana value');
     const fit = d => RRV.fits(rd.find, d, qEnv) && (!rt || [...(d.types || [])].some(x => rt.includes(String(x).toLowerCase())));
+    // tw a100 game 36 (Oath of Druids, a deck with no creature card left): the AI's "may" is declined when nothing in its library
+    // fits — before, it revealed the whole library into the graveyard and lost at its next draw
+    if (rd.mayThat && !(h.pilot && h.pilot.chooseMay) && !lib.some(c => fit(c.def))) { h.note(`    ${h.name} declines to reveal: no card in the library fits`); ctx.revealed = null; ctx.revealHit = null; continue; }
     while (i < lib.length && !fit(lib[i].def)) i++;
     const shown = lib.slice(0, Math.min(i + 1, lib.length)), hit = i < lib.length ? lib[i] : null;
     h.revealed(shown, 'library');

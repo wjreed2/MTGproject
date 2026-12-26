@@ -1742,5 +1742,23 @@ row('Runic Repetition', () => {
   check('the AI judges it (not as a blink spell): no filter gap', r2.H.skips().length === 0, [r2.H.skips()]);
 });
 
+console.log('"… The first player may reveal cards from the top of their library until they reveal a creature card. …" (tw a100 game 36: Oath of Druids with no creature card in the library revealed the whole library and lost)');
+row('Oath of Druids', () => {
+  for (const crit of [false, true]) {
+    const H = table(['Oath of Druids', 'Island x30'].concat(crit ? ['Hill Giant'] : []), ['Hill Giant', 'Plains x30']); const g = H.G('me');
+    H.put('me:Oath of Druids'); H.put('op:Hill Giant');
+    if (crit) { const L = g.you.library, i = L.findIndex(o => o.def.name === 'Hill Giant'); L.unshift(L.splice(i, 1)[0]); }
+    H.turn('me', {});
+    check(crit ? 'a creature card in the library: it reveals and puts it onto the battlefield' : 'no creature card in the library: declined, still in the game', crit ? H.bf('me').includes('Hill Giant') : !g.eliminated && g.you.library.length > 20, [H.log(/Oath|reveal/, 5), g.you.library.length]);
+  }
+});
+
+console.log('"Exile target card that\'s an instant or sorcery from your graveyard. …" (tw a99 game 22: Mizzix\'s Mastery cast with only an opponent\'s instant in a graveyard)');
+row('Mizzix\'s Mastery', () => {
+  const H = table(['Mizzix\'s Mastery', 'Mountain x30'], ['Think Twice', 'Plains x30']); const g = H.G('me'); H.t.active = g; g.phase = 'main1';
+  puts(H, 'me', 'Mountain', 4); const o = H.put('me:Mizzix\'s Mastery', 'hand'); H.put('op:Think Twice', 'graveyard');
+  check('not castable: no instant or sorcery in its caster\'s graveyard', !g.castable(o, 'hand'));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
