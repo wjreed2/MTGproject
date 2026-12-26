@@ -2719,5 +2719,39 @@ row('City of Brass ("Whenever this land becomes tapped, it deals 1 damage to you
     check(`Kinnan's ability at 1 life with ${set.join(', ')}: alive${act ? ', activated' : ''}`, r.g.you.life > 0 && (!act || did(r.log, /activate Kinnan/)), r.log.filter(x => /activate|damage|out/.test(x)));
   }
 });
+row('our own Smaug, Wicked Worm ("if mana from a Treasure was spent to cast it, you draw a card and lose 1 life") holds a Treasure-paid cast at 1 life (house47)', () => {
+  for (const [life, cast] of [[1, false], [5, true]]) {
+    const r = turn(['Savannah Lions', 'Smaug, Wicked Worm', 'Swamp x30'], ['Island x8'], (H, g) => { H.put('me:Smaug, Wicked Worm');
+      require('../engine2/sim/effects').run(g, [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, token: { name: 'Treasure', types: 'Artifact — Treasure', predefined: true }, target: { who: 'you' }, text: 'Create a Treasure token.' }], { src: g.bf[0] }); H.settle();
+      H.put('me:Savannah Lions', 'hand'); g.you.life = life; });
+    check(`Savannah Lions off a Treasure at ${life} life beside our Smaug: ${cast ? 'cast' : 'held'}, alive`, did(r.log, /cast Savannah Lions/) === cast && r.g.you.life > 0, r.log.filter(x => /cast|life|out|Treasure/.test(x)));
+  }
+});
+row('Manabarbs under an opponent\'s Ghyrson Starn, Kelermorph ("deals exactly 1 damage … Ghyrson Starn deals 2 damage to that player") costs 3 a land: a cast at 3 life waits (house48)', () => {
+  for (const [life, cast] of [[3, false], [10, true]]) {
+    const r = turn(['Savannah Lions', 'Plains x30'], ['Manabarbs', 'Ghyrson Starn, Kelermorph', 'Island x8'], (H, g) => { H.put('me:Plains'); H.put('op:Manabarbs'); H.put('op:Ghyrson Starn, Kelermorph'); H.put('me:Savannah Lions', 'hand'); g.you.life = life; });
+    check(`Savannah Lions off a Plains at ${life} life: ${cast ? 'cast' : 'held'}, alive`, did(r.log, /cast Savannah Lions/) === cast && r.g.you.life > 0, r.log.filter(x => /cast|damage|life|out/.test(x)));
+  }
+});
+row('our own Carnival of Souls ("Whenever a creature enters, you lose 1 life") holds a creature at 1 life (mix73)', () => {
+  for (const [life, cast] of [[1, false], [5, true]]) {
+    const r = turn(['Savannah Lions', 'Carnival of Souls', 'Plains x30'], ['Island x8'], (H, g) => { H.put('me:Plains'); H.put('me:Carnival of Souls'); H.put('me:Savannah Lions', 'hand'); g.you.life = life; });
+    check(`Savannah Lions at ${life} life beside our Carnival of Souls: ${cast ? 'cast' : 'held'}, alive`, did(r.log, /cast Savannah Lions/) === cast && r.g.you.life > 0, r.log.filter(x => /cast|life|out/.test(x)));
+  }
+});
+row('Netherborn Altar ("Then you lose 3 life for each soul counter on this artifact") is not activated when that loss is our life (mix73)', () => {
+  for (const [ctrs, act] of [[5, false], [0, true]]) {
+    const r = turn(['Netherborn Altar', 'Plains x30'], ['Island x8'], (H, g) => { H.put('me:Netherborn Altar'); const o = g.bf.find(x => x.def.name === 'Netherborn Altar'); if (ctrs) o.counters = Object.assign({}, o.counters, { soul: ctrs }); g.you.life = 8;
+      const c = g.you.exile.find(x => x.def.name === 'Grizzly Bears'); if (c) { g.move(c, 'command'); c.isCommander = true; g.commander = c; } });
+    check(`Netherborn Altar at 8 life with ${ctrs} soul counters: ${act ? 'may be activated' : 'not activated'}, alive`, (act || !did(r.log, /activate Netherborn Altar/)) && r.g.you.life > 0, r.log.filter(x => /activate|life|out/.test(x)));
+  }
+});
+row('our own Rammas Echor ("Whenever you cast your second spell each turn, draw a card") under an opponent\'s Underworld Dreams: the second spell waits at 1 life (mix73)', () => {
+  for (const [life, two] of [[2, false], [10, true]]) {
+    const r = turn(['Savannah Lions', 'Honor of the Pure', 'Rammas Echor, Ancient Shield', 'Plains x30'], ['Underworld Dreams', 'Island x8'], (H, g) => { for (let i = 0; i < 3; i++) H.put('me:Plains'); H.put('me:Rammas Echor, Ancient Shield'); H.put('op:Underworld Dreams'); H.put('me:Savannah Lions', 'hand'); H.put('me:Honor of the Pure', 'hand'); g.you.life = life; });
+    const n = r.log.filter(x => /cast (?:Savannah Lions|Honor of the Pure)/.test(x)).length;
+    check(`Honor of the Pure and Savannah Lions at ${life} life (1 after the draw step at 2): ${two ? 'both cast' : 'one'}, alive`, (two ? n === 2 : n === 1) && r.g.you.life > 0, r.log.filter(x => /cast|life|out|draws/.test(x)));
+  }
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
