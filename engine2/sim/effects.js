@@ -19536,6 +19536,9 @@ function peekUntilOther(g, e, rd, ctx, seats) {
     const qEnv = rd.find && rd.find.mv && rd.find.mv.amt ? { mv: F.quantity(g, rd.find.mv.amt, ctx, null) } : undefined;
     if (qEnv && qEnv.mv == null) return skip(g, ctx, 'reveal until: what mana value');
     const fit = d => RRV.fits(rd.find, d, qEnv) && (!rt || [...(d.types || [])].some(x => rt.includes(String(x).toLowerCase())));
+    // tw a100 game 36 (Oath of Druids, a deck with no creature card left): the AI's "may" is declined when nothing in its library
+    // fits — before, it revealed the whole library into the graveyard and lost at its next draw
+    if (rd.mayThat && !(h.pilot && h.pilot.chooseMay) && !lib.some(c => fit(c.def))) { h.note(`    ${h.name} declines to reveal: no card in the library fits`); ctx.revealed = null; ctx.revealHit = null; continue; }
     while (i < lib.length && !fit(lib[i].def)) i++;
     const shown = lib.slice(0, Math.min(i + 1, lib.length)), hit = i < lib.length ? lib[i] : null;
     h.revealed(shown, 'library');
@@ -26772,7 +26775,7 @@ function graveyardReady(g, list, ctx, min) {
     // ("any number of target creature cards that each have a different mana value X or less", Agadeem's Awakening: the same X)
     if (f.text && /\bthat each have a different mana value X or less\b/i.test(f.text)) { xCap = ctx && typeof ctx.x === 'number' ? ctx.x : Infinity; f.text = String(f.text).replace(/,?\s*that each have a different mana value X or less\b/ig, '').replace(/^any number of target\s+/i, '').trim() || null; }
     // (tw a87, Rally the Ancestors: the data keeps it as "mana value X or less", its "with" dropped)
-    if (f.text && /(?:^|\b(?:each )?with )mana value X or less\b/i.test(f.text)) { xCap = ctx && typeof ctx.x === 'number' ? ctx.x : Infinity; f.text = String(f.text).replace(/,?\s*(?:(?:each )?with )?mana value X or less\b/ig, '').trim() || null; }
+    if (f.text && /(?:^|\b(?:each )?with )mana value X or less\b/i.test(f.text)) { xCap = ctx && typeof ctx.x === 'number' ? ctx.x : Infinity; f.text = String(f.text).replace(/,?\s*(?:(?:each )?with )?mana value X or less\b/ig, '').replace(/^,?\s*where X is [^.]*$/i, '').trim() || null; }   // (tw a103, Blood on the Snow: "…, where X is the amount of {S} spent": X's own words, not a quality)
     if (e.op === 'reanimate' && !(f.types && f.types.length) && !f.sub) f.types = ['creature'];
     if (xCap != null) return g.you.graveyard.some(c => c !== src && (c.def.mv || 0) <= xCap && F.matches(g, f, c, src));
     // Only your own graveyard is reachable here; a reanimation spell also wants something worth the card (`min` mana value).
@@ -27027,6 +27030,9 @@ function grantHosts(g, e, ctx, rd) {
   // trip3 (Can't Stay Away: "Return target creature card … to the battlefield. It gains …", filed as "the returned creature"): what
   // the step before put onto the battlefield
   if (!hosts && !ctx.announcing && /^the returned creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim())) hosts = (ctx.last || []).filter(o => o && o.def && o.zone === 'battlefield');
+  // tw a98 game 2 (Realmbreaker, the Invasion Tree: "Put a land card from their graveyard onto the battlefield … It gains …", filed
+  // as "the land put onto the battlefield"): the same; none when it could not enter (Soulless Jailer) — before, a filter gap
+  if (!hosts && !ctx.announcing && /^the (?:land|creature|permanent|artifact|card) put onto the battlefield(?: this way)?$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim())) hosts = (ctx.last || []).filter(o => o && o.def && o.zone === 'battlefield');
   // T326 (Massimo, the Magician): "Whenever … another creature you control enters, exile … card … from your graveyard. If a card is
   // exiled this way, that creature gains …": the creature that entered, when nothing earlier in the ability was a permanent
   if (!hosts && !ctx.announcing && rd.hostIs === 'that' && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()) && ctx.evt && ctx.evt.event === 'etb' && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' && (ctx.evt.obj.home || g).isCreature(ctx.evt.obj)

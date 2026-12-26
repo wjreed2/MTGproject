@@ -1713,5 +1713,59 @@ row('Banon, the Returners\' Leader', () => {
   }
 });
 
+console.log('"As Deadpool enters, you may exchange his text box and another creature\'s." (tw a97 game 4: with Henzie "Toolbox" Torre, a name with quotes, it crashed)');
+row('Deadpool, Trading Card', () => {
+  const H = table(['Deadpool, Trading Card', 'Henzie "Toolbox" Torre', 'Plains x30'], ['Plains x30']); const g = H.G('me');
+  const d = H.put('me:Deadpool, Trading Card'), h = H.put('me:Henzie "Toolbox" Torre');
+  const ok = require('../engine2/sim/text-fx').boxSwap(g, d, h, null);
+  check('the text boxes are exchanged: Henzie has the upkeep life loss', ok && /lose 3 life/i.test(h.def.text || '') && /Deadpool/.test(String(h.def.text || '')) === false, [ok, h.def.text]);
+});
+
+console.log('"Put a land card from their graveyard onto the battlefield tapped under your control. It gains …" (tw a98 game 2: Realmbreaker under Soulless Jailer, "filter: the land put onto the battlefield")');
+row('Realmbreaker, the Invasion Tree', () => {
+  for (const jailer of [true, false]) {
+    const H = table(['Realmbreaker, the Invasion Tree', 'Plains x30'], ['Soulless Jailer', 'Forest x30']); const g = H.G('me');
+    H.put('me:Realmbreaker, the Invasion Tree'); puts(H, 'me', 'Plains', 2); if (jailer) H.put('op:Soulless Jailer');
+    H.activate('me:Realmbreaker, the Invasion Tree', 0, { aim: 'player:op' });
+    const f = g.bf.find(o => o.def.name === 'Forest');
+    check(jailer ? 'the land can\'t enter: nothing gains the ability, no gap' : 'the land enters and gains "exile it instead"', H.skips().length === 0 && (jailer ? !f : !!(f && f.exileInstead)), [H.bf('me'), H.skips()]);
+  }
+});
+
+console.log('"Return target exiled card with flashback you own to your hand." (tw a99: Runic Repetition, "filter: with flashback you own")');
+row('Runic Repetition', () => {
+  const H = table(['Runic Repetition', 'Think Twice', 'Hill Giant', 'Island x30'], ['Plains x30']); const g = H.G('me');
+  const t = H.put('me:Think Twice', 'exile'), hg = H.put('me:Hill Giant', 'exile');
+  H.cast('me:Runic Repetition');
+  check('the exiled flashback card comes back, not the other one; no gap', t.zone === 'hand' && hg.zone === 'exile' && H.skips().length === 0, [t.zone, hg.zone, H.skips()]);
+  const r2 = turn(['Runic Repetition', 'Think Twice', 'Island x30'], ['Plains x30'], (H, g) => { puts(H, 'me', 'Island', 3); H.put('me:Think Twice', 'exile'); H.put('me:Runic Repetition', 'hand'); });
+  check('the AI judges it (not as a blink spell): no filter gap', r2.H.skips().length === 0, [r2.H.skips()]);
+});
+
+console.log('"… The first player may reveal cards from the top of their library until they reveal a creature card. …" (tw a100 game 36: Oath of Druids with no creature card in the library revealed the whole library and lost)');
+row('Oath of Druids', () => {
+  for (const crit of [false, true]) {
+    const H = table(['Oath of Druids', 'Island x30'].concat(crit ? ['Hill Giant'] : []), ['Hill Giant', 'Plains x30']); const g = H.G('me');
+    H.put('me:Oath of Druids'); H.put('op:Hill Giant');
+    if (crit) { const L = g.you.library, i = L.findIndex(o => o.def.name === 'Hill Giant'); L.unshift(L.splice(i, 1)[0]); }
+    H.turn('me', {});
+    check(crit ? 'a creature card in the library: it reveals and puts it onto the battlefield' : 'no creature card in the library: declined, still in the game', crit ? H.bf('me').includes('Hill Giant') : !g.eliminated && g.you.library.length > 20, [H.log(/Oath|reveal/, 5), g.you.library.length]);
+  }
+});
+
+console.log('"Exile target card that\'s an instant or sorcery from your graveyard. …" (tw a99 game 22: Mizzix\'s Mastery cast with only an opponent\'s instant in a graveyard)');
+row('Mizzix\'s Mastery', () => {
+  const H = table(['Mizzix\'s Mastery', 'Mountain x30'], ['Think Twice', 'Plains x30']); const g = H.G('me'); H.t.active = g; g.phase = 'main1';
+  puts(H, 'me', 'Mountain', 4); const o = H.put('me:Mizzix\'s Mastery', 'hand'); H.put('op:Think Twice', 'graveyard');
+  check('not castable: no instant or sorcery in its caster\'s graveyard', !g.castable(o, 'hand'));
+});
+
+console.log('"… Then return a creature or planeswalker card with mana value X or less from your graveyard to the battlefield, where X is the amount of {S} spent to cast this spell." (tw a103: Blood on the Snow, "filter: , where X is …")');
+row('Blood on the Snow', () => {
+  const { H } = turn(['Blood on the Snow', 'Hill Giant', 'Snow-Covered Forest x30'], ['Hill Giant', 'Plains x30'], (H, g) => {
+    puts(H, 'me', 'Snow-Covered Forest', 6); H.put('me:Hill Giant', 'graveyard'); H.put('op:Hill Giant'); H.put('me:Blood on the Snow', 'hand'); });
+  check('the AI judges the return without a filter gap', H.skips().length === 0, [H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
