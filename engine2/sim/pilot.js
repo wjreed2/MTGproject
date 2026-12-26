@@ -1920,10 +1920,14 @@ function makePilot(options) {
     return n;
   };
   // the fixed damage or life loss a permanent's own dies trigger aims at an opponent (us, at worst) or at each player
-  const deathBlow = o => {
+  // (house54, Mortify at 3 life on Rapacious Guest, "When this creature leaves the battlefield, target opponent loses life equal to its
+  // power"): a leaves trigger too (the only kind an exile or bounce sets off), and "its power" read off the permanent
+  const deathBlow = (o, ltbOnly) => {
     let n = 0;
-    for (const r of (o.def && o.def.triggers) || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'dies' || t.condition || !(t.subject && t.subject.or_self)) continue;
-      for (const e of r.a.effects || []) if (e && (e.op === 'damage' || e.op === 'lose_life' || e.op === 'drain') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && /^(?:target_opponent|each_opponent|target_player|each_player|any)$/.test(String(e.target.who || ''))) n += +e.n.value || 0; }
+    for (const r of (o.def && o.def.triggers) || []) { const t = r.a && r.a.trigger; if (!t || !(t.event === 'ltb' || (t.event === 'dies' && !ltbOnly)) || t.condition || !(t.subject && t.subject.or_self)) continue;
+      for (const e of r.a.effects || []) { if (!(e && (e.op === 'damage' || e.op === 'lose_life' || e.op === 'drain') && !e.condition && e.n && e.target && /^(?:target_opponent|each_opponent|target_player|each_player|any)$/.test(String(e.target.who || '')))) continue;
+        if (e.n.kind === 'fixed') n += +e.n.value || 0;
+        else if (/^(?:its|this creature's) power$/i.test(String(e.n.formula || '').trim())) { try { n += Math.max(0, (o.home || o.ctl || { chars: () => ({ power: +o.def.basePower || 0 }) }).chars(o).power || 0); } catch (_) { n += Math.max(0, +o.def.basePower || 0); } } } }
     return n;
   };
   // mix73 (Lobelia Sackville-Baggins cast at 1 life beside its own Carnival of Souls, "Whenever a creature enters, you lose 1 life"):
@@ -1988,6 +1992,9 @@ function makePilot(options) {
     const tap = per * taps, toll = castToll(g, obj) + tap + (killsCreature(obj.def) ? deathToll(g) : 0) + (obj.def.isCreature ? enterToll(g) + ownEnterToll(g) : 0);
     return toll >= g.you.life || (toll >= 3 && g.you.life - toll <= Math.max(2, tap));
   };
+  // (mix81, Monster Manual cast from an adventure at 1 life into an opponent's Ruric Thar, "deals 6 damage to that player"): the life
+  // gates every cast option passes, not only add()'s (an adventure's other half, a back face, a cast-from permission)
+  const castGate = (g, obj) => !!(obj && obj.def && ((g.table && deadOnArrival(g, obj)) || lethalSelfLoss(g, obj) || tollBlocks(g, obj)));
   function castOptions(g) {
     const out = [];
     const reserve = ninjaReserve(g), avail = reserve ? g.available() : 0;
@@ -2102,6 +2109,7 @@ function makePilot(options) {
       // An adventure first whenever it is worth casting: the creature is still there afterwards.
       if (pr <= 0 || (o.def.layout !== 'adventure' && pr <= priority(g, o) && handCast(g, o))) continue;
       const info = g.castable(o, 'back'); if (!info) continue;
+      if (castGate(g, { def: back, isCommander: false, zone: o.zone, id: o.id })) continue;
       if (reserve && avail - info.cost.generic - info.cost.pips.length < reserve) continue;
       out.push({ obj: o, info, pr });
     }
@@ -2208,8 +2216,8 @@ function makePilot(options) {
     }
     if (g.syncExiledWith) g.syncExiledWith();
     for (const o of g.you.exile) if (!o.def.isLand && g.exilePlayable(o)) add(o, 'exile');
-    for (const c of g.castFromOptions()) { if (c.extra && !spareExtra(c.extra, c.obj)) continue; const pr = priority(g, c.obj); if (pr > 0 && !(reserve && avail - c.info.cost.generic - c.info.cost.pips.length < reserve)) out.push({ obj: c.obj, info: c.info, pr: pr + 3, mark: c.mark }); }
-    for (const o of g.you.exile) if (o.onAdventure) { const pr = priority(g, o), info = pr > 0 && handCast(g, o); if (info) out.push({ obj: o, info, pr }); }
+    for (const c of g.castFromOptions()) { if (c.extra && !spareExtra(c.extra, c.obj)) continue; if (castGate(g, c.obj)) continue; const pr = priority(g, c.obj); if (pr > 0 && !(reserve && avail - c.info.cost.generic - c.info.cost.pips.length < reserve)) out.push({ obj: c.obj, info: c.info, pr: pr + 3, mark: c.mark }); }
+    for (const o of g.you.exile) if (o.onAdventure) { const pr = priority(g, o), info = pr > 0 && !castGate(g, o) && handCast(g, o); if (info) out.push({ obj: o, info, pr }); }
     // Prowl, after combat damage: cheaper than the mana cost.
     if (g.prowlKey === g.turnKey) for (const o of g.you.hand) {
       if (o.def.isLand || !g.prowlCost(o)) continue;
@@ -5272,7 +5280,7 @@ function makePilot(options) {
         if (lossStat) cands = cands.filter(o => !(o && o.def && !o.kind) || statOf(o, lossStat) < g.you.life); }
       // house44 (Lazotep Sliver's enters destroy, at 10 life, aimed at Scuttling Doom Engine, "When this creature dies, it deals 6 damage
       // to target opponent or planeswalker"): an opponent's creature whose own dies trigger would take our life is not killed
-      if ((op === 'destroy' || op === 'damage') && !g.lifeFrozen?.()) cands = cands.filter(o => !(o && o.def && !o.kind && o.home && o.home !== g) || deathBlow(o) < g.you.life);
+      if ((op === 'destroy' || op === 'damage' || op === 'exile' || op === 'bounce') && !g.lifeFrozen?.()) cands = cands.filter(o => !(o && o.def && !o.kind && o.home && o.home !== g && o.zone === 'battlefield') || deathBlow(o, op === 'exile' || op === 'bounce') < g.you.life);
       const want = g.wantTarget;                               // cast at instant speed with one thing in mind
       if ((op === 'destroy' || op === 'exile') && typeof legal === 'function' && src && src.def && copiesBack(src.def)) {
         const own = copyBackPick(g, legal()); if (own) return [own];
@@ -5307,6 +5315,8 @@ function makePilot(options) {
      * step of the turn, `v.active` whose turn it is. Returns { obj, info, target?, aim? } for an
      * instant or flash spell to cast now, or null to pass. Sorcery-speed play is `mainPhase`.
      */
+    /** A free cast the engine offers (effects castFreeNow): held when a hand cast of it would be (castGate). */
+    freeCastGate(g, obj) { return castGate(g, obj); },
     respond(g, v) {
       const r = this.respond0(g, v);
       if (r && r.obj && !r.rec && r.obj.def && (lethalSelfLoss(g, r.obj) || tollBlocks(g, r.obj) || (g.table && deadOnArrival(g, r.obj)))) return null;   // (mix59: the cast gates hold off-turn too; mix63: Cathar Commando flashed in as a 2/0 under M.O.D.O.K.)

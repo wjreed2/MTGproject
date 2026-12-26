@@ -21761,7 +21761,8 @@ function castFreeNow(g, cands, max, opts) {
     // token): the copy is cast (Game#castCopyOf asks whether), the card itself stays where it is. (An instant or sorcery is
     // still cast itself and exiled after: the same outcome.)
     if (opts && opts.copy && o.def.isPermanent) { if (g.castCopyOf(o, opts.copy)) { n++; if (opts.record) opts.record.push(o); } continue; }
-    if (g.pilot.mayCast ? !g.pilot.mayCast(g, o, 'free') : (!(opts && opts.force) && g.pilot.priority(g, o) <= 0)) continue;
+    // (mix82, Unfinished Business cast free off Buster Sword at 2 life into Spellshock: the AI's own life gates, pilot.freeCastGate)
+    if (g.pilot.mayCast ? !g.pilot.mayCast(g, o, 'free') : (!(opts && opts.force) && (g.pilot.priority(g, o) <= 0 || (g.pilot.freeCastGate && g.pilot.freeCastGate(g, o))))) continue;
     // T326 (lock hole, Talent of the Telepath: "Target opponent reveals the top seven cards of their library. You may cast an
     // instant or sorcery spell from among them"): a card in another player's library is cast through a stand-in (Game#borrow),
     // so it goes to its owner's graveyard after (before: it was cast as yours and went to your graveyard)
