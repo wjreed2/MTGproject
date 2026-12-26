@@ -26767,6 +26767,16 @@ function graveyardReady(g, list, ctx, min) {
   const rest = (list || []).filter(e => !gy.includes(e) && e.op !== 'lose_life' && e.op !== 'sacrifice_forced' && e.op !== 'discard');
   if (estimate(g, rest, ctx) > 0) return true;
   const src = ctx && ctx.src;
+  // twin r132 (Deliver Unto Evil cast on turn 3 with an empty graveyard): target cards in our own graveyard, none there to target
+  { const own = gy.filter(e => e.target && e.target.object && e.target.object.zone === 'graveyard' && !e.target.object.or_self && (!e.target.who || e.target.who === 'you'));
+    if (own.length === gy.length && !g.you.graveyard.some(c => c !== src)) return false; }
+  // ("Choose up to four target cards in your graveyard. If you control a Bolas planeswalker, return those cards to your hand. Otherwise,
+  // an opponent chooses two of them. Leave the chosen cards in your graveyard and put the rest into your hand."): without the planeswalker,
+  // more cards there than the opponent keeps
+  { const st = String((src && src.def && src.def.text) || ''), m = /\bif you control an? ([A-Z][a-z]+) planeswalker, return those cards to your hand\. otherwise, an opponent chooses (two|three|\d+) of them\b/i.exec(st);
+    if (m) { const keep = ({ two: 2, three: 3 })[m[2].toLowerCase()] || +m[2], sub = m[1].toLowerCase();
+      const has = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (g.chars(o).types || o.def.types).has('planeswalker') && (F.hasSub(g, o, m[1]) || F.hasSub(g, o, sub)));
+      if (!has && g.you.graveyard.filter(c => c !== src).length <= keep) return false; } }
   return gy.some(e => {
     const o = e.target && e.target.object, rd = rdGy(e, ctx || {});
     if (!o || !rd || rd.form !== 'pick' && rd.form !== 'this_way' && rd.form !== 'aura') return true;
