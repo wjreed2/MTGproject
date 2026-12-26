@@ -1813,5 +1813,16 @@ row('Grim Repriser', () => {
   }
 });
 
+console.log('"When Wan Shi Tong enters, put X +1/+1 counters on him. Then draw half X cards, rounded down." (tw a127: the AI cast it for X=58 and drew its library out)');
+row('Wan Shi Tong, Librarian', () => {
+  const { H } = turn(['Wan Shi Tong, Librarian', 'Island x40'], ['Plains x30'], (H, g) => {
+    H.put('me:Wan Shi Tong, Librarian', 'hand');
+    let n = 0; for (const o of g.you.library.slice()) if (/^(Island|Forest|Plains|Swamp|Mountain)$/.test(o.def.name) && n < 30) { g.move(o, 'battlefield'); o.sick = false; n++; }
+    while (g.you.library.length > 16) g.move(g.you.library[0], 'exile');
+    H.settle(); });
+  check('the AI casts it with no more X than keeps ten cards in its library', H.bf('me').includes('Wan Shi Tong, Librarian') && H.z('me', 'library').length >= 10, [H.log(/Wan Shi Tong|draws/, 4), H.z('me', 'library').length]);
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

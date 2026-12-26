@@ -8960,7 +8960,10 @@ class Game {
       // spell or its enters trigger: the AI keeps ten cards in its library (pilot.js keeps the same margin for its other draws)
       if (!this.isHuman && this._xCapAsk) {
         const effs = [].concat(d.abilities || [], (d.statics || []).map(r => r.a), (d.triggers || []).filter(r => r.a && r.a.trigger && r.a.trigger.event === 'etb').map(r => r.a)).flatMap(a => (a && a.effects) || []);
-        if (effs.some(e => e && e.op === 'draw' && e.n && e.n.kind === 'x' && (!e.target || e.target.who === 'you'))) { x = Math.min(x, this.you.library.length - 10); if (x < xLo) return null; } }
+        if (effs.some(e => e && e.op === 'draw' && e.n && e.n.kind === 'x' && (!e.target || e.target.who === 'you'))) { x = Math.min(x, this.you.library.length - 10); if (x < xLo) return null; }
+        // twin a127 (Wan Shi Tong, Librarian cast for X=58 drew 29 of a smaller library): "draw half X cards, rounded down|up"
+        { const hx = effs.find(e => e && e.op === 'draw' && e.n && e.n.kind === 'variable' && /^half x(?: cards)?, rounded (?:down|up)$/i.test(String(e.n.formula || '').trim()) && (!e.target || e.target.who === 'you'));
+          if (hx) { const keep = this.you.library.length - 10; x = Math.min(x, /down$/i.test(String(hx.n.formula).trim()) ? 2 * keep + 1 : 2 * keep); if (x < xLo) return null; } } }
       // T93: a mana-value cap (Lavinia's mv_lands lock) counts X as chosen (202.3e): no more X than keeps the spell under it.
       { const cap = this.table && this.table.mvCap ? this.table.mvCap(this, obj) : Infinity;
         if (cap < Infinity) { x = Math.min(x, Math.floor((cap - (d.mv || 0)) / cost.x)); if (x < xLo) return null; } }
