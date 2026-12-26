@@ -1800,5 +1800,18 @@ row("Eladamri's Vineyard", () => {
   check('no gap', H.skips().length === 0, H.skips());
 });
 
+console.log('"{B}{R}: Return this card from your graveyard to the battlefield with a finality counter on it. Activate only if an opponent has been dealt noncombat damage this turn." (tw a122: the condition was unread)');
+row('Grim Repriser', () => {
+  for (const shock of [false, true]) {
+    const H = table(['Grim Repriser', 'Shock', 'Mountain x15', 'Swamp x15'], ['Hill Giant', 'Plains x30']); const g = H.G('me');
+    puts(H, 'me', 'Mountain', 3); puts(H, 'me', 'Swamp', 2); const gr = H.put('me:Grim Repriser', 'graveyard');
+    if (shock) H.cast('me:Shock', { aim: 'player:op' });
+    const rec = gr.def.gyAbilities[0], info = g.graveyardActivatable(gr, rec);
+    if (info) { g.activateFromGraveyard(gr, rec, info); H.settle(); }
+    check(`after ${shock ? 'a Shock to an opponent' : 'no damage'}: ${shock ? 'it returns with a finality counter' : 'it cannot be activated'}`, !!info === shock && H.bf('me').includes('Grim Repriser') === shock && (!shock || (gr.counters || {}).finality === 1), [!!info, H.bf('me'), gr.counters]);
+    check(`after ${shock ? 'a Shock' : 'no damage'}: no gap`, H.skips().length === 0, H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
