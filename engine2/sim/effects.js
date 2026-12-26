@@ -26566,6 +26566,15 @@ function estimate(g, list, ctx) {
             if (most === 0) break;
           }
         }
+        // (tw a69 game 17, Cruel Calculations cast on turn two: "the number of cards that were put into target player's graveyard from
+        // their library this turn", the most any player it may name has (Game#move libGyN); none: it draws nothing (0 once a cast has
+        // marked the amount n.libGy, with no player picked yet)
+        if ((n == null || n === 0) && e.n && e.n.kind === 'variable' && /^the number of cards that were put into target (?:opponent|player)'s graveyard from their library this turn$/i.test(String(e.n.formula || '').trim())) {
+          const opp = /target opponent/i.test(e.n.formula), hs = (opp ? [] : [g]).concat(g.table && g.opps ? g.opps.filter(q => !q.dead).map(q => q.game) : []);
+          const most = hs.reduce((m, h) => Math.max(m, h && h.libGyKey === (h.table ? h.table.turnId() : h.turnKey) ? h.libGyN || 0 : 0), 0);
+          if (most === 0) break;
+          n = most;
+        }
         const k = typeof n === 'number' && Number.isFinite(n) ? n : 1, loss = drawPunish(g, k), life = g.you && g.you.life;
         v += !loss || typeof life !== 'number' ? 2 : loss >= life ? -100 : 2 - loss * (life - loss <= 5 ? 3 : 0.25);
         // online decks 24 Dec (Faerie Mastermind's "{3}{U}: Each player draws a card"): each opponent's card weighs against ours,

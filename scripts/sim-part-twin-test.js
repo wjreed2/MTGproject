@@ -1572,5 +1572,16 @@ row('Ringsight', () => {
   check('no gap', H.skips().length === 0, H.skips());
 });
 
+console.log('A draw of "the number of cards that were put into target player\'s graveyard from their library this turn" is worth nothing while none were (a69 game 17: Cruel Calculations on turn two)');
+row('Cruel Calculations held', () => {
+  const { log } = turn(['Cruel Calculations', 'Island x20'], null, (H, g) => { puts(H, 'me', 'Island', 4); g.move(g.you.library.find(o => o.def.name === 'Cruel Calculations'), 'hand'); });
+  check('nothing milled this turn: not cast', !did(log, /cast Cruel Calculations/), log);
+  const H = table(['Cruel Calculations', 'Glimpse the Unthinkable', 'Island x30'], ['Plains x30'], ['Forest x30']); const g = H.G('me'); g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  puts(H, 'me', 'Island', 6); H.put('me:Glimpse the Unthinkable', 'hand'); H.put('me:Cruel Calculations', 'hand');
+  const effs = g.you.hand.find(o => o.def.name === 'Cruel Calculations').def.statics[0].a.effects, v0 = ER.estimate(g, effs, {});
+  H.cast('me:Glimpse the Unthinkable'); const v1 = ER.estimate(g, effs, {});
+  check('worth nothing before the mill, something after it', v0 <= 0 && v1 > 0, [v0, v1]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
