@@ -2785,5 +2785,15 @@ row('a free cast the engine offers passes the life gates: Kari Zev\'s Expertise\
     check(`Kari Zev's Expertise at ${life} life, then Savannah Lions free (${life - 2} left): ${free ? 'cast' : 'held'}, alive`, did(r.log, /cast Kari Zev's Expertise/) && did(r.log, /cast Savannah Lions without paying/) === free && r.g.you.life > 0, r.log.filter(x => /cast|out/.test(x)));
   }
 });
+row('our own Teval ("you lose life equal to its mana value") holds a cast at that life; an opponent\'s Harsh Mentor ("2 damage to that player") holds an activation at 2 life (mix85)', () => {
+  for (const [life, cast] of [[1, false], [10, true]]) {
+    const r = turn(['Savannah Lions', 'Teval, Arbiter of Virtue', 'Plains x30'], ['Island x8'], (H, g) => { H.put('me:Plains'); H.put('me:Teval, Arbiter of Virtue'); H.put('me:Savannah Lions', 'hand'); g.you.life = life; });
+    check(`Savannah Lions (mana value 1) at ${life} life beside our Teval: ${cast ? 'cast' : 'held until Teval\'s lifelink makes room'}, alive`, (cast ? did(r.log, /cast Savannah Lions/) : true) && !did(r.log, /me is out/) && r.g.you.life > 0, r.log.filter(x => /cast|life|out/.test(x)));
+  }
+  for (const [life, act] of [[2, false], [20, true]]) {
+    const r2 = turn(['Prodigal Pyromancer', 'Mountain x10'], ['Harsh Mentor', 'Plains x8'], (H, g) => { lands(H, 2, 'Mountain'); H.put('me:Prodigal Pyromancer'); H.put('op:Harsh Mentor'); g.you.life = life; });
+    check(`Prodigal Pyromancer at ${life} life under Harsh Mentor: ${act ? 'activated' : 'not activated'}, alive`, did(r2.log, /activate Prodigal Pyromancer/) === act && r2.g.you.life > 0, r2.log.filter(x => /activate|life|out/.test(x)));
+  }
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
