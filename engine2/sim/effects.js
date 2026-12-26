@@ -9532,7 +9532,11 @@ const OPS = {
     // T318: "At the beginning of each player's … , that player adds {C} for each artifact they control" (Blinkmoth Urn, 106.4 /
     // 109.5): the player the trigger is about (its event's opponent, else the controller) adds it and counts their own
     let thatPl = null;
-    if (ctx && ctx.evt && !ctx.tpNow && g.table && /\bthat player adds\b/i.test(String(e.text || ''))) {
+    // (twin a118, Eladamri's Vineyard: "At the beginning of each player's first main phase, that player adds {G}{G}." the data's
+    // add_mana has no words of its own: the ability's, when it adds mana once; before, the controller got it on everyone's turn)
+    const tpAb = ctx && (ctx.ability || (ctx.abilityText && ctx.src && ctx.src.def ? (ctx.src.def.abilities || []).find(x => x && x.text === ctx.abilityText) : null));
+    const tpWords = String(e.text || (tpAb && (tpAb.effects || []).filter(x => x && x.op === 'add_mana').length === 1 ? tpAb.text : '') || '');
+    if (ctx && ctx.evt && !ctx.tpNow && g.table && /\bthat player adds\b/i.test(tpWords)) {
       thatPl = ctx.evt.opp ? (ctx.evt.opp.dead ? null : ctx.evt.opp.game) : g;
       if (!thatPl) return false;
       if (thatPl !== g) ctx = Object.assign(Object.create(ctx), { tpNow: { opp: ctx.evt.opp } });
