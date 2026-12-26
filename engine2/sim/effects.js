@@ -18533,7 +18533,8 @@ function exilePermanents(g, e, ctx, rd, f) {
     }
     if (rd.ifFought) { const oh = o.home || g, k = oh.table ? oh.table.turnId() : oh.turnKey; if (!(o.attackedKey === oh.turnKey || o.blockingKey === k)) { g.note(`    ${o.def.name} didn't attack or block this turn: not exiled`); return; } }   // T326 (Vizier of Deferment)
     const hh = h && h !== g ? h : g;
-    if (hh.move(o, 'exile', opts) || o.zone === 'exile') { if (rd.faceDown && o.zone === 'exile') o.exiledFaceDown = true; (ctx.exiled = ctx.exiled || []).push(o); } else ownCard(o);
+    // (read/exile.js rd.backLater: a commander the next step brings back at the next end step is left in exile by its AI owner, 903.9a)
+    if (hh.move(o, 'exile', rd.backLater && o.isCommander && !hh.isHuman ? { blink: true } : opts) || o.zone === 'exile') { if (rd.faceDown && o.zone === 'exile') o.exiledFaceDown = true; (ctx.exiled = ctx.exiled || []).push(o); } else ownCard(o);
     blown(o);
   });
   if (air && did && !ctx.announcing) g.bend('air');

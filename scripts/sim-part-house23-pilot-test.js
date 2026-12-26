@@ -2702,5 +2702,12 @@ row('a flash creature that would enter with no toughness left is not cast off-tu
     check(`Cathar Commando at op2's end step ${lord ? 'under' : 'without'} M.O.D.O.K.: ${lord ? 'not cast' : 'cast'}`, did(log, /cast Cathar Commando/) === !lord, r.log.concat(log).filter(x => !/⇒/.test(x)));
   }
 });
+row('a commander exiled by "Exile target creature you control. Return that card … at the beginning of the next end step" stays in exile and comes back (Test of Priorities, mix65)', () => {
+  const r = turn(['Test of Priorities', 'Wall of Omens', 'Island x30'], ['Plains x8'], (H, g) => { lands(H, 3, 'Island');
+    const c = g.you.command[0]; if (c) { g.move(c, 'exile'); c.isCommander = false; }
+    H.put('me:Wall of Omens'); const o = g.bf.find(x => x.def.name === 'Wall of Omens'); o.isCommander = true; g.commander = o; H.put('me:Test of Priorities', 'hand'); });
+  if (did(r.log, /exile Wall of Omens/)) check('Wall of Omens back on the battlefield, not in the command zone', r.g.bf.some(o => o.def.name === 'Wall of Omens') && !r.g.you.command.some(o => o.def.name === 'Wall of Omens'), [r.g.bf.map(o => o.def.name), r.g.you.command.map(o => o.def.name)]);
+  else check('Test of Priorities took the draw mode', did(r.log, /cast Test of Priorities/), r.log);
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
