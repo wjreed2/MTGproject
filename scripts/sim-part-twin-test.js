@@ -1838,5 +1838,20 @@ row('Currency Converter', () => {
   check('no gap', H.skips().length === 0 && H2.skips().length === 0, [H.skips(), H2.skips()]);
 });
 
+console.log('Ripple 4 (Thrumming Stone, Hare Apparent): "reveal the top four cards … cast any revealed cards with the same name as this spell … put the rest on the bottom" (tw a129: the first card cast rippled at once and revealed the same four again)');
+row('Thrumming Stone', () => {
+  const H = table(['Hare Apparent x4', 'Thrumming Stone', 'Hill Giant', 'Craw Wurm', 'Plains x30'], ['Plains x30']); const g = H.G('me');
+  puts(H, 'me', 'Plains', 3); H.put('me:Thrumming Stone');
+  const hares = g.you.library.filter(o => o.def.name === 'Hare Apparent'), hg = g.you.library.find(o => o.def.name === 'Hill Giant'), cw = g.you.library.find(o => o.def.name === 'Craw Wurm');
+  g.move(hares[0], 'hand');
+  const rest = g.you.library.filter(o => !hares.includes(o) && o !== hg && o !== cw);
+  g.you.library.length = 0; g.you.library.push(hg, hares[1], hares[2], cw, ...rest.slice(0, 4), hares[3], ...rest.slice(4));
+  H.cast('me:Hare Apparent');
+  const reveals = H.log(/ripple 4: reveals/, 10);
+  check('no ripple reveals the same cards twice; Hill Giant and Craw Wurm go to the bottom', reveals.filter(l => /Hill Giant/.test(l)).length === 1 && g.you.library.slice(0, 8).every(o => o !== hg && o !== cw), reveals);
+  check('all four Hare Apparents are cast', H.bf('me').filter(n => n === 'Hare Apparent').length === 4, H.bf('me'));
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

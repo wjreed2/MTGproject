@@ -5404,13 +5404,19 @@ class Game {
     if (this.pilot.chooseMay && !this.pilot.chooseMay(this, { src: obj }, `ripple ${n}: reveal the top ${n} cards of your library`)) { this.note(`    ripple: ${obj.def.name}, does not reveal`); return; }
     const shown = lib.slice(0, n);
     this.revealed(shown, 'library'); this.note(`    ripple ${n}: reveals ${shown.map(o => o.def.name).join(', ') || 'nothing'}`);
-    for (const c of shown) {
-      if (c.def.name !== obj.def.name || c.zone !== 'library') continue;
-      const info = this.castable(c, 'free');
-      if (info && (!this.pilot.chooseMay || this.pilot.chooseMay(this, { src: c }, `cast ${c.def.name} without paying its mana cost`))) { this.note(`    ripple: casts ${c.def.name}`); this.cast(c, info); }
-    }
-    const rest = shown.filter(c => c.zone === 'library' && lib.includes(c));
-    for (const c of rest) { lib.splice(lib.indexOf(c), 1); lib.push(c); }
+    // twin a129 (Hare Apparent under Thrumming Stone): the spells cast here have their own ripple triggers, which resolve after this
+    // one has put the rest on the bottom (702.60a); before, the first one cast rippled at once and revealed these same cards again
+    const was = this._rippleDefer, defer = this._rippleDefer = [];
+    try {
+      for (const c of shown) {
+        if (c.def.name !== obj.def.name || c.zone !== 'library') continue;
+        const info = this.castable(c, 'free');
+        if (info && (!this.pilot.chooseMay || this.pilot.chooseMay(this, { src: c }, `cast ${c.def.name} without paying its mana cost`))) { this.note(`    ripple: casts ${c.def.name}`); this.cast(c, info); }
+      }
+      const rest = shown.filter(c => c.zone === 'library' && lib.includes(c));
+      for (const c of rest) { lib.splice(lib.indexOf(c), 1); lib.push(c); }
+    } finally { this._rippleDefer = was; }
+    for (const [o, k] of defer) if (!this.over) this.ripple(o, k);
   }
   cascade(obj) {
     const mv = obj.def.mv, exiled = [];
@@ -10363,8 +10369,9 @@ class Game {
     this.spellGrantsNow(obj, 'undaunted', castFrom); this.spellGrantsNow(obj, 'improvise', castFrom); this.spellGrantsNow(obj, 'convoke', castFrom);   // a "next spell" undaunted / improvise grant is used up by the spell it helped (the cost peeked)
     // Ripple N (702.60a, POOLA): as it is cast (like cascade here, at once): its controller may reveal the top N cards, may
     // cast any with the same name without paying their mana costs, and puts the rest on the bottom (Game#ripple).
-    { const rr = !info.copy ? RKW.kw(d, 'ripple') : null; if (rr && rr.param > 0) for (let i = 0; i < (rr.n || 1) && !this.over; i++) this.ripple(obj, rr.param); }
-    if (!info.copy) for (const n of this.spellKwParams(obj, 'ripple', castFrom)) if (!this.over) this.ripple(obj, n);   // T67: "Spells you cast have ripple 4" (Thrumming Stone; 702.60b each instance)
+    { const rip = (o, k) => (this._rippleDefer ? this._rippleDefer.push([o, k]) : this.ripple(o, k));   // (cast by a ripple: after it, Game#ripple)
+      const rr = !info.copy ? RKW.kw(d, 'ripple') : null; if (rr && rr.param > 0) for (let i = 0; i < (rr.n || 1) && !this.over; i++) rip(obj, rr.param);
+      if (!info.copy) for (const n of this.spellKwParams(obj, 'ripple', castFrom)) if (!this.over) rip(obj, n); }   // T67: "Spells you cast have ripple 4" (Thrumming Stone; 702.60b each instance)
     // (T326 selfSpell: "This spell has cascade as long as …", Bloodbraid Marauder: read/grant_keyword.js 'self_spell', asked as it is cast)
     const selfSpell = kw => (d.statics || []).reduce((k, rec) => k + ((rec.a && rec.a.effects) || []).filter(e => { if (!e || e.op !== 'grant_keyword') return false; const r = RD_GK.read(e, rec.a, d); return r.form === 'self_spell' && r.kw === kw && F.condition(this, { text: r.cond }, { src: obj, obj }) === true; }).length, 0);
     { const n = cascadeCount(d) + this.spellKwCount(obj, 'cascade', castFrom) + this.spellGrantsNow(obj, 'cascade', castFrom) + (info.copy ? 0 : selfSpell('cascade')); for (let i = 0; i < n && !this.over; i++) this.cascade(obj); }
