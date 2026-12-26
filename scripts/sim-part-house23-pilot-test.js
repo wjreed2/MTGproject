@@ -2679,5 +2679,18 @@ row('Flame Rift ("4 damage to each player") held at 4 life or less unless it kil
     check(`Divination at ${life} life beside our own Eidolon of the Great Revel: ${cast ? 'cast' : 'held'}, alive`, did(r.log, /cast Divination/) === cast && !did(r.log, /me is out/), r.log.filter(x => /cast|out/.test(x)));
   }
 });
+row('our own Lotho, Corrupt Shirriff ("Whenever a player casts their second spell each turn, you lose 1 life") holds the second spell at 1 life (house44)', () => {
+  for (const [life, two] of [[1, false], [10, true]]) {
+    const r = turn(['Sol Ring', 'Divination x2', 'Lotho, Corrupt Shirriff', 'Island x30'], ['Island x8'], (H, g) => { for (let i = 0; i < 6; i++) H.put('me:Island'); H.put('me:Lotho, Corrupt Shirriff'); H.put('me:Divination', 'hand'); H.put('me:Divination', 'hand'); g.you.life = life; });
+    const n = r.log.filter(x => /cast Divination/.test(x)).length;
+    check(`two Divinations at ${life} life beside our Lotho: ${two ? 'both cast' : 'one cast'}, alive`, (two ? n >= 2 : n === 1) && !did(r.log, /me is out/), r.log.filter(x => /cast|out|life/.test(x)));
+  }
+});
+row('a kill is not aimed at a creature whose own dies trigger would deal our life to us: Harmonic Sliver\'s granted enters destroy vs Scuttling Doom Engine (house44)', () => {
+  for (const [life, engine] of [[5, false], [20, true]]) {
+    const r = turn(['Sol Ring', 'Harmonic Sliver', 'Muscle Sliver', 'Forest x30'], ['Scuttling Doom Engine', 'Sol Ring', 'Island x8'], (H, g) => { for (let i = 0; i < 3; i++) H.put('me:Forest'); H.put('me:Harmonic Sliver'); H.put('me:Muscle Sliver', 'hand'); H.put('op:Scuttling Doom Engine'); H.put('op:Sol Ring'); g.you.life = life; });
+    check(`at ${life} life the destroy takes ${engine ? 'Scuttling Doom Engine' : 'Sol Ring'}, alive`, did(r.log, /destroy op's Scuttling Doom Engine/) === engine && did(r.log, /destroy op's Sol Ring/) === !engine && !did(r.log, /me is out/), r.log.filter(x => /destroy|out/.test(x)));
+  }
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
