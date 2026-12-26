@@ -5315,6 +5315,8 @@ function makePilot(options) {
      * step of the turn, `v.active` whose turn it is. Returns { obj, info, target?, aim? } for an
      * instant or flash spell to cast now, or null to pass. Sorcery-speed play is `mainPhase`.
      */
+    /** A free cast the engine offers (effects castFreeNow): held when a hand cast of it would be (castGate). */
+    freeCastGate(g, obj) { return castGate(g, obj); },
     respond(g, v) {
       const r = this.respond0(g, v);
       if (r && r.obj && !r.rec && r.obj.def && (lethalSelfLoss(g, r.obj) || tollBlocks(g, r.obj) || (g.table && deadOnArrival(g, r.obj)))) return null;   // (mix59: the cast gates hold off-turn too; mix63: Cathar Commando flashed in as a 2/0 under M.O.D.O.K.)
