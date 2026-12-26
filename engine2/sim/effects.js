@@ -2450,6 +2450,9 @@ function thatSeat(g, e, ctx, rd) {
   if (rd.thatIs === 'attacker') { const ev = ctx.evt; if (!ev) return null; if (ev.obj && ev.obj.home) return seatOfGame(g, ev.obj.home); return ev.controller === 'opp' ? (ev.opp && !ev.opp.dead ? ev.opp : null) : g; }   // "that attacking player" (Curse of Chaos)
   const pick = (ctx.tpPick && ctx.tpPick.get(e)) || (ctx.tpFollow && ctx.tpFollow.get(e));
   if (pick) return pick.self ? g : pick.opp && !pick.opp.dead ? pick.opp : null;
+  // tw a70 game 9 (Gix, Yawgmoth Praetor: "its controller may pay 1 life. If they do, they draw a card"): "they" is the creature's
+  // controller, the one who paid (mayPay), not the player it damaged
+  if (ctx.evt && ctx.evt.obj && ctx.evt.obj.def && /^(?:its|that creature'?s) controller may pay [^.]+\.\s*if they do, they\b/i.test(String(e.text || '').trim())) { const h = ctx.evt.obj.home || g; return h.eliminated ? null : seatOfGame(g, h); }
   if (ctx.guessOpp) return ctx.guessOpp.dead ? null : ctx.guessOpp;   // T326 (The Toymaker's Trap: "they" is the player who guessed)
   const ep = ctx.src && ctx.src.enchantsPlayer;
   if (ep) return seatOfGame(g, ep);
@@ -23200,6 +23203,12 @@ function mayPay(g, ctx, list) {
   const m = MAY_PAY.exec(ctx.abilityText);
   if (!m || (!m[1] && !m[2])) return null;
   const out = { at: m.index, paid: false };
+  // tw a70 game 9 (Gix, Yawgmoth Praetor: "Whenever a creature deals combat damage to one of your opponents, its controller may pay 1
+  // life. If they do, they draw a card"): the creature's controller pays and decides, not the trigger's
+  if (/^(?:its controller|that creature'?s controller)\b/i.test(m[0]) && ctx.evt && ctx.evt.obj && ctx.evt.obj.def && ctx.evt.obj.home && ctx.evt.obj.home !== g) {
+    if (ctx.evt.obj.home.eliminated) return out;
+    g = ctx.evt.obj.home;
+  }
   if (m[3]) { const h = ctx.src && ctx.src.zone === 'battlefield' ? ctx.src.attachedTo : null; if (!(h && h.zone === 'battlefield' && (h.home || g) === g && g.isCreature(h))) { g.note('    not attached to a creature you control: no payment'); return out; } }
   const cost = m[1] ? parseCost(m[1].toUpperCase()) : null, life = +m[2] || 0;
   // "Otherwise, you may pay {X}. When you do, …" (Rose Room Treasurer) is the other arm of a condition: runList reads it there.

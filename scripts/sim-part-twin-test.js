@@ -1583,5 +1583,14 @@ row('Cruel Calculations held', () => {
   check('worth nothing before the mill, something after it', v0 <= 0 && v1 > 0, [v0, v1]);
 });
 
+console.log('"its controller may pay 1 life. If they do, they draw a card": the creature\'s controller pays and draws (a70 game 9: Gix, Yawgmoth Praetor)');
+row('Gix, Yawgmoth Praetor', () => {
+  const H = table(['Gix, Yawgmoth Praetor', 'Hill Giant', 'Swamp x30'], ['Hill Giant', 'Plains x30'], ['Forest x30']); H.put('me:Gix, Yawgmoth Praetor'); H.put('op:Hill Giant');
+  const L = () => ['me', 'op', 'op2'].map(s => [H.G(s).you.life, H.G(s).you.library.length]); const a = L();
+  H.turn('op', { attack: [['op:Hill Giant', 'op2']] }); const b = L();
+  check("an opponent's Hill Giant hits the other opponent: its controller pays 1 life and draws (one card for its turn, one for Gix)", b[0][0] === a[0][0] && b[0][1] === a[0][1] && b[1][0] === a[1][0] - 1 && b[1][1] === a[1][1] - 2 && b[2][1] === a[2][1], [a, b]);
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
