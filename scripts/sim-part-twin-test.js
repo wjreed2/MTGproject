@@ -1824,5 +1824,55 @@ row('Wan Shi Tong, Librarian', () => {
   check('no gap', H.skips().length === 0, H.skips());
 });
 
+console.log('"{T}: Put a card exiled with this artifact into its owner\'s graveyard. If it\'s a land card, create a Treasure token. If it\'s a nonland card, create a 2/2 black Rogue creature token." (tw a128: activated turn after turn with nothing exiled with it, its loot unused)');
+row('Currency Converter', () => {
+  const { H } = turn(['Currency Converter', 'Swamp x20', 'Hill Giant', 'Lightning Bolt'], ['Plains x30'], (H, g) => {
+    puts(H, 'me', 'Swamp', 3); H.put('me:Currency Converter'); H.put('me:Lightning Bolt', 'hand'); });
+  const acts = H.log(/activate Currency Converter/, 4);
+  check('nothing exiled with it: the AI loots ({2}, {T}) rather than tap it for nothing', acts.length === 1 && /Draw a card, then discard a card/.test(acts[0]), acts);
+  const bolt = H.G('me').you.exile.find(o => o.def.name === 'Lightning Bolt');
+  check('the discarded card may be exiled with it', !!bolt && bolt.exiledWith === H.G('me').you.battlefield.find(o => o.def.name === 'Currency Converter'), [H.z('me', 'exile'), H.z('me', 'graveyard')]);
+  const { H: H2 } = turn(['Currency Converter', 'Swamp x20', 'Hill Giant'], ['Plains x30'], (H, g) => {
+    puts(H, 'me', 'Swamp', 3); const cc = H.put('me:Currency Converter'); const hg = H.put('me:Hill Giant', 'exile'); hg.exiledWith = cc; });
+  check('a nonland card exiled with it: to the graveyard, and a 2/2 Rogue', H2.bf('me').includes('Rogue') && H2.z('me', 'graveyard').includes('Hill Giant'), [H2.bf('me'), H2.z('me', 'graveyard')]);
+  check('no gap', H.skips().length === 0 && H2.skips().length === 0, [H.skips(), H2.skips()]);
+});
+
+console.log('Ripple 4 (Thrumming Stone, Hare Apparent): "reveal the top four cards … cast any revealed cards with the same name as this spell … put the rest on the bottom" (tw a129: the first card cast rippled at once and revealed the same four again)');
+row('Thrumming Stone', () => {
+  const H = table(['Hare Apparent x4', 'Thrumming Stone', 'Hill Giant', 'Craw Wurm', 'Plains x30'], ['Plains x30']); const g = H.G('me');
+  puts(H, 'me', 'Plains', 3); H.put('me:Thrumming Stone');
+  const hares = g.you.library.filter(o => o.def.name === 'Hare Apparent'), hg = g.you.library.find(o => o.def.name === 'Hill Giant'), cw = g.you.library.find(o => o.def.name === 'Craw Wurm');
+  g.move(hares[0], 'hand');
+  const rest = g.you.library.filter(o => !hares.includes(o) && o !== hg && o !== cw);
+  g.you.library.length = 0; g.you.library.push(hg, hares[1], hares[2], cw, ...rest.slice(0, 4), hares[3], ...rest.slice(4));
+  H.cast('me:Hare Apparent');
+  const reveals = H.log(/ripple 4: reveals/, 10);
+  check('no ripple reveals the same cards twice; Hill Giant and Craw Wurm go to the bottom', reveals.filter(l => /Hill Giant/.test(l)).length === 1 && g.you.library.slice(0, 8).every(o => o !== hg && o !== cw), reveals);
+  check('all four Hare Apparents are cast', H.bf('me').filter(n => n === 'Hare Apparent').length === 4, H.bf('me'));
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
+console.log('"Choose a card name. Exile the top six cards of your library, then reveal cards from the top of your library until you reveal a card with the chosen name. …" (tw a129: the AI named an opponent\'s commander and exiled its whole library on turn 1)');
+row('Demonic Consultation', () => {
+  const H = table(['Demonic Consultation', 'Craw Wurm', 'Swamp x30'], ['Hill Giant', 'Plains x30'], ['Savannah Lions', 'Forest x30']); const g = H.G('me');
+  puts(H, 'me', 'Swamp', 1); H.put('op:Hill Giant'); H.put('op2:Savannah Lions');
+  const cw = g.you.library.find(o => o.def.name === 'Craw Wurm'); g.you.library.splice(g.you.library.indexOf(cw), 1); g.you.library.splice(20, 0, cw);
+  H.cast('me:Demonic Consultation');
+  check('it names a card in its own library and finds it; the rest of the library stays', H.log(/chooses the name Craw Wurm/, 2).length === 1 && H.z('me', 'hand').includes('Craw Wurm') && g.you.library.length > 30, [H.log(/chooses the name/, 2), H.z('me', 'hand'), g.you.library.length]);
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
+console.log('"When you cast this spell, you gain half X life and draw half X cards. Round down each time." (tw a120: the AI cast Hydroid Krasis for X=157 and drew 78, its library out)');
+row('Hydroid Krasis', () => {
+  const { H } = turn(['Hydroid Krasis', 'Island x40'], ['Plains x30'], (H, g) => {
+    H.put('me:Hydroid Krasis', 'hand');
+    let n = 0; for (const o of g.you.library.slice()) if (/^(Island|Forest|Plains|Swamp|Mountain)$/.test(o.def.name) && n < 30) { g.move(o, 'battlefield'); o.sick = false; n++; }
+    while (g.you.library.length > 16) g.move(g.you.library[0], 'exile');
+    H.settle(); });
+  check('the AI casts it with no more X than keeps ten cards in its library', H.bf('me').includes('Hydroid Krasis') && H.z('me', 'library').length >= 10, [H.log(/Hydroid Krasis|draws/, 4), H.z('me', 'library').length]);
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
