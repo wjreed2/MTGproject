@@ -1789,5 +1789,16 @@ row('Felothar, Rights and Wrongs', () => {
   check('no gap', H.skips().length === 0, H.skips());
 });
 
+console.log('"At the beginning of each player\'s first main phase, that player adds {G}{G}." (tw a118: the controller got the mana on every player\'s turn)');
+row("Eladamri's Vineyard", () => {
+  const H = table(['Plains x30'], ["Eladamri's Vineyard", 'Plains x30']);
+  H.put("op:Eladamri's Vineyard"); const g = H.G('me'), o = H.G('op'), seen = [];
+  H.turn('me', { main1: () => seen.push([g.you.pool.join(''), o.you.pool.join('')]) });
+  H.turn('op', { main1: () => seen.push([g.you.pool.join(''), o.you.pool.join('')]) });
+  check('on my turn I add {G}{G}, not its controller', seen[0] && seen[0][0] === 'GG' && seen[0][1] === '', seen);
+  check('on its controller\'s turn, they add it', seen[1] && seen[1][0] === '' && seen[1][1] === 'GG', seen);
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
