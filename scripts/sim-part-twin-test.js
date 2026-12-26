@@ -1760,5 +1760,12 @@ row('Mizzix\'s Mastery', () => {
   check('not castable: no instant or sorcery in its caster\'s graveyard', !g.castable(o, 'hand'));
 });
 
+console.log('"… Then return a creature or planeswalker card with mana value X or less from your graveyard to the battlefield, where X is the amount of {S} spent to cast this spell." (tw a103: Blood on the Snow, "filter: , where X is …")');
+row('Blood on the Snow', () => {
+  const { H } = turn(['Blood on the Snow', 'Hill Giant', 'Snow-Covered Forest x30'], ['Hill Giant', 'Plains x30'], (H, g) => {
+    puts(H, 'me', 'Snow-Covered Forest', 6); H.put('me:Hill Giant', 'graveyard'); H.put('op:Hill Giant'); H.put('me:Blood on the Snow', 'hand'); });
+  check('the AI judges the return without a filter gap', H.skips().length === 0, [H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

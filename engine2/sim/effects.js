@@ -26775,7 +26775,7 @@ function graveyardReady(g, list, ctx, min) {
     // ("any number of target creature cards that each have a different mana value X or less", Agadeem's Awakening: the same X)
     if (f.text && /\bthat each have a different mana value X or less\b/i.test(f.text)) { xCap = ctx && typeof ctx.x === 'number' ? ctx.x : Infinity; f.text = String(f.text).replace(/,?\s*that each have a different mana value X or less\b/ig, '').replace(/^any number of target\s+/i, '').trim() || null; }
     // (tw a87, Rally the Ancestors: the data keeps it as "mana value X or less", its "with" dropped)
-    if (f.text && /(?:^|\b(?:each )?with )mana value X or less\b/i.test(f.text)) { xCap = ctx && typeof ctx.x === 'number' ? ctx.x : Infinity; f.text = String(f.text).replace(/,?\s*(?:(?:each )?with )?mana value X or less\b/ig, '').trim() || null; }
+    if (f.text && /(?:^|\b(?:each )?with )mana value X or less\b/i.test(f.text)) { xCap = ctx && typeof ctx.x === 'number' ? ctx.x : Infinity; f.text = String(f.text).replace(/,?\s*(?:(?:each )?with )?mana value X or less\b/ig, '').replace(/^,?\s*where X is [^.]*$/i, '').trim() || null; }   // (tw a103, Blood on the Snow: "…, where X is the amount of {S} spent": X's own words, not a quality)
     if (e.op === 'reanimate' && !(f.types && f.types.length) && !f.sub) f.types = ['creature'];
     if (xCap != null) return g.you.graveyard.some(c => c !== src && (c.def.mv || 0) <= xCap && F.matches(g, f, c, src));
     // Only your own graveyard is reachable here; a reanimation spell also wants something worth the card (`min` mana value).
