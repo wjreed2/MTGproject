@@ -1721,5 +1721,26 @@ row('Deadpool, Trading Card', () => {
   check('the text boxes are exchanged: Henzie has the upkeep life loss', ok && /lose 3 life/i.test(h.def.text || '') && /Deadpool/.test(String(h.def.text || '')) === false, [ok, h.def.text]);
 });
 
+console.log('"Put a land card from their graveyard onto the battlefield tapped under your control. It gains …" (tw a98 game 2: Realmbreaker under Soulless Jailer, "filter: the land put onto the battlefield")');
+row('Realmbreaker, the Invasion Tree', () => {
+  for (const jailer of [true, false]) {
+    const H = table(['Realmbreaker, the Invasion Tree', 'Plains x30'], ['Soulless Jailer', 'Forest x30']); const g = H.G('me');
+    H.put('me:Realmbreaker, the Invasion Tree'); puts(H, 'me', 'Plains', 2); if (jailer) H.put('op:Soulless Jailer');
+    H.activate('me:Realmbreaker, the Invasion Tree', 0, { aim: 'player:op' });
+    const f = g.bf.find(o => o.def.name === 'Forest');
+    check(jailer ? 'the land can\'t enter: nothing gains the ability, no gap' : 'the land enters and gains "exile it instead"', H.skips().length === 0 && (jailer ? !f : !!(f && f.exileInstead)), [H.bf('me'), H.skips()]);
+  }
+});
+
+console.log('"Return target exiled card with flashback you own to your hand." (tw a99: Runic Repetition, "filter: with flashback you own")');
+row('Runic Repetition', () => {
+  const H = table(['Runic Repetition', 'Think Twice', 'Hill Giant', 'Island x30'], ['Plains x30']); const g = H.G('me');
+  const t = H.put('me:Think Twice', 'exile'), hg = H.put('me:Hill Giant', 'exile');
+  H.cast('me:Runic Repetition');
+  check('the exiled flashback card comes back, not the other one; no gap', t.zone === 'hand' && hg.zone === 'exile' && H.skips().length === 0, [t.zone, hg.zone, H.skips()]);
+  const r2 = turn(['Runic Repetition', 'Think Twice', 'Island x30'], ['Plains x30'], (H, g) => { puts(H, 'me', 'Island', 3); H.put('me:Think Twice', 'exile'); H.put('me:Runic Repetition', 'hand'); });
+  check('the AI judges it (not as a blink spell): no filter gap', r2.H.skips().length === 0, [r2.H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

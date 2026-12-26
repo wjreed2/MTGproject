@@ -27027,6 +27027,9 @@ function grantHosts(g, e, ctx, rd) {
   // trip3 (Can't Stay Away: "Return target creature card … to the battlefield. It gains …", filed as "the returned creature"): what
   // the step before put onto the battlefield
   if (!hosts && !ctx.announcing && /^the returned creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim())) hosts = (ctx.last || []).filter(o => o && o.def && o.zone === 'battlefield');
+  // tw a98 game 2 (Realmbreaker, the Invasion Tree: "Put a land card from their graveyard onto the battlefield … It gains …", filed
+  // as "the land put onto the battlefield"): the same; none when it could not enter (Soulless Jailer) — before, a filter gap
+  if (!hosts && !ctx.announcing && /^the (?:land|creature|permanent|artifact|card) put onto the battlefield(?: this way)?$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim())) hosts = (ctx.last || []).filter(o => o && o.def && o.zone === 'battlefield');
   // T326 (Massimo, the Magician): "Whenever … another creature you control enters, exile … card … from your graveyard. If a card is
   // exiled this way, that creature gains …": the creature that entered, when nothing earlier in the ability was a permanent
   if (!hosts && !ctx.announcing && rd.hostIs === 'that' && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()) && ctx.evt && ctx.evt.event === 'etb' && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' && (ctx.evt.obj.home || g).isCreature(ctx.evt.obj)
