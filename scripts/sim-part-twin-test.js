@@ -1874,5 +1874,16 @@ row('Hydroid Krasis', () => {
   check('no gap', H.skips().length === 0, H.skips());
 });
 
+console.log('"Reveal the top X cards of your library. … Then put all cards revealed this way that weren\'t put onto the battlefield into your graveyard." (tw a121: the AI cast Genesis Wave for X=49 into a library of 40 and decked)');
+row('Genesis Wave', () => {
+  const { H } = turn(['Genesis Wave', 'Forest x40'], ['Plains x30'], (H, g) => {
+    H.put('me:Genesis Wave', 'hand');
+    let n = 0; for (const o of g.you.library.slice()) if (/^(Island|Forest|Plains|Swamp|Mountain)$/.test(o.def.name) && n < 30) { g.move(o, 'battlefield'); o.sick = false; n++; }
+    while (g.you.library.length > 21) g.move(g.you.library[0], 'exile');
+    H.settle(); });
+  check('the AI casts it with no more X than keeps ten cards in its library', H.log(/cast Genesis Wave/, 2).length === 1 && H.z('me', 'library').length >= 10, [H.log(/Genesis Wave|reveals/, 4), H.z('me', 'library').length]);
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
