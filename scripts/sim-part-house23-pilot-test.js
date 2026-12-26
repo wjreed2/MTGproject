@@ -2759,5 +2759,11 @@ row('an ability whose life loss counts our hand (Castle Locthwain) or whose mana
   const r2 = turn(['Swiftfoot Boots', 'Hill Giant', 'Plains x30'], ['Manabarbs', 'Island x8'], (H, g) => { H.put('me:Plains'); H.put('me:Swiftfoot Boots'); H.put('me:Hill Giant'); H.put('op:Manabarbs'); g.you.life = 1; });
   check('Swiftfoot Boots equip {1} at 1 life under Manabarbs: not activated, alive', !did(r2.log, /activate Swiftfoot Boots/) && r2.g.you.life > 0, r2.log.filter(x => /activate|life|out|damage/.test(x)));
 });
+row('an opponent\'s Maddening Hex on us ("roll a d6. This Aura deals damage to that player equal to the result") holds a noncreature spell at 3 life (house53)', () => {
+  for (const [life, cast] of [[3, false], [20, true]]) {
+    const r = turn(['Divination', 'Island x30'], ['Maddening Hex', 'Island x8'], (H, g) => { for (let i = 0; i < 3; i++) H.put('me:Island'); H.put('op:Maddening Hex'); const hx = H.G('op').bf.find(o => o.def.name === 'Maddening Hex'); hx.enchantsPlayer = g; H.put('me:Divination', 'hand'); g.you.life = life; });
+    check(`Divination at ${life} life under Maddening Hex: ${cast ? 'cast' : 'held'}, alive`, did(r.log, /cast Divination/) === cast && r.g.you.life > 0, r.log.filter(x => /cast|rolled|life|out/.test(x)));
+  }
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
