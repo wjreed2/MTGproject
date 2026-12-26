@@ -1824,5 +1824,19 @@ row('Wan Shi Tong, Librarian', () => {
   check('no gap', H.skips().length === 0, H.skips());
 });
 
+console.log('"{T}: Put a card exiled with this artifact into its owner\'s graveyard. If it\'s a land card, create a Treasure token. If it\'s a nonland card, create a 2/2 black Rogue creature token." (tw a128: activated turn after turn with nothing exiled with it, its loot unused)');
+row('Currency Converter', () => {
+  const { H } = turn(['Currency Converter', 'Swamp x20', 'Hill Giant', 'Lightning Bolt'], ['Plains x30'], (H, g) => {
+    puts(H, 'me', 'Swamp', 3); H.put('me:Currency Converter'); H.put('me:Lightning Bolt', 'hand'); });
+  const acts = H.log(/activate Currency Converter/, 4);
+  check('nothing exiled with it: the AI loots ({2}, {T}) rather than tap it for nothing', acts.length === 1 && /Draw a card, then discard a card/.test(acts[0]), acts);
+  const bolt = H.G('me').you.exile.find(o => o.def.name === 'Lightning Bolt');
+  check('the discarded card may be exiled with it', !!bolt && bolt.exiledWith === H.G('me').you.battlefield.find(o => o.def.name === 'Currency Converter'), [H.z('me', 'exile'), H.z('me', 'graveyard')]);
+  const { H: H2 } = turn(['Currency Converter', 'Swamp x20', 'Hill Giant'], ['Plains x30'], (H, g) => {
+    puts(H, 'me', 'Swamp', 3); const cc = H.put('me:Currency Converter'); const hg = H.put('me:Hill Giant', 'exile'); hg.exiledWith = cc; });
+  check('a nonland card exiled with it: to the graveyard, and a 2/2 Rogue', H2.bf('me').includes('Rogue') && H2.z('me', 'graveyard').includes('Hill Giant'), [H2.bf('me'), H2.z('me', 'graveyard')]);
+  check('no gap', H.skips().length === 0 && H2.skips().length === 0, [H.skips(), H2.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
