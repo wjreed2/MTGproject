@@ -26155,7 +26155,11 @@ function runList0(g, list, ctx) {
           if (mine && g.you.landsPlayed < g.landPlays()) { g.note(`    play ${c.def.name} (hideaway)`); ctx.src.hidden = null; g.playLand(c); did = true; }
           else g.note(`    ${c.def.name} (hideaway) can't be played: ${mine ? 'no land play left this turn' : "it isn't your turn"}`);
         }
-        else { const info = g.castable(c, 'free'); if (info) { g.note(`    ${c.def.name} from hideaway`); c.castFree = true; ctx.src.hidden = null; g.cast(c, info); did = true; } }
+        // (mix99, Aetherflux Reservoir played off Windbrisk Heights at 4 life into Rug of Smothering and Spellshock): the AI's own
+        // life gates (pilot.freeCastGate), as for any free cast; the card stays hidden
+        else { const info = g.castable(c, 'free'), held = info && !g.pilot.mayCast && g.pilot.freeCastGate && g.pilot.freeCastGate(g, c);
+          if (held) g.note(`    ${c.def.name} (hideaway) is not played`);
+          else if (info) { g.note(`    ${c.def.name} from hideaway`); c.castFree = true; ctx.src.hidden = null; g.cast(c, info); did = true; } }
       }
       ctx.prevDid = did; any = any || did; continue;
     }
