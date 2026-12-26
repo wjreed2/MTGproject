@@ -990,8 +990,9 @@ row('Aetherize', () => {
 console.log("Vitalize: not cast with nothing to untap; cast when a mana creature can be tapped first (online mix9)");
 row('Vitalize', () => {
   const a = turn(['Vitalize', 'Forest x8'], ['Grizzly Bears', 'Forest x8'], (H, g) => { lands(H, 1, 'Forest'); H.put('me:Vitalize', 'hand'); });
-  const b = turn(['Vitalize', 'Llanowar Elves', 'Forest x8'], ['Grizzly Bears', 'Forest x8'], (H, g) => { lands(H, 1, 'Forest'); H.put('me:Llanowar Elves').sick = false; H.put('me:Vitalize', 'hand'); });
-  check('kept with nothing to untap, cast beside a mana Elf', !did(a.log, /cast Vitalize/) && did(b.log, /cast Vitalize/), [a.log.filter(x => /cast /.test(x)), b.log.filter(x => /cast /.test(x))]);
+  // (tw a58: one Elf untapped for a 1-mana spell is break-even, a card for nothing; two Elves are one mana ahead)
+  const b = turn(['Vitalize', 'Llanowar Elves x2', 'Forest x8'], ['Grizzly Bears', 'Forest x8'], (H, g) => { lands(H, 1, 'Forest'); H.put('me:Llanowar Elves').sick = false; H.put('me:Llanowar Elves').sick = false; H.put('me:Vitalize', 'hand'); });
+  check('kept with nothing to untap, cast beside two mana Elves', !did(a.log, /cast Vitalize/) && did(b.log, /cast Vitalize/), [a.log.filter(x => /cast /.test(x)), b.log.filter(x => /cast /.test(x))]);
 });
 
 console.log("Notorious Throng: not cast before any damage this turn; Second Harvest judged with no token, then cast once tokens arrive in the same game (online mix9)");
@@ -1440,10 +1441,11 @@ row('Broken Ambitions: "Clash with an opponent. If you win, that spell\'s contro
 });
 row('Dramatic Reversal: not cast with only lands out; cast with a tapped mana rock (house replay 20261244)', () => {
   for (const rock of [false, true]) {
-    const { log } = turn(['Dramatic Reversal', 'Sol Ring', 'Island x10'], ['Plains x8'], (H, g) => { lands(H, 3, 'Island');
+    // (tw a58: one Sol Ring untapped for a 2-mana spell is break-even; two are two mana ahead)
+    const { log } = turn(['Dramatic Reversal', 'Sol Ring x2', 'Island x10'], ['Plains x8'], (H, g) => { lands(H, 3, 'Island');
       g.move(g.you.library.find(o => nm(o) === 'Dramatic Reversal'), 'hand');
-      if (rock) { const s = H.put('me:Sol Ring'); s.tapped = true; } });
-    check(rock ? 'a tapped Sol Ring: cast' : 'only lands: not cast', did(log, /cast Dramatic Reversal/) === rock, log.filter(s => /cast|untap/.test(s)).slice(0, 4));
+      if (rock) for (let i = 0; i < 2; i++) { const s = H.put('me:Sol Ring'); s.tapped = true; } });
+    check(rock ? 'two tapped Sol Rings: cast' : 'only lands: not cast', did(log, /cast Dramatic Reversal/) === rock, log.filter(s => /cast|untap/.test(s)).slice(0, 4));
   }
 });
 row('Grave Consequences: "Each player may exile any number of cards from their graveyard" before losing life for the rest (online b23)', () => {

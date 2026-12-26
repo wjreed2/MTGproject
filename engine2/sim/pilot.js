@@ -1160,7 +1160,9 @@ function makePilot(options) {
             const inp = String((r.a && r.a.cost && r.a.cost.mana) || '').match(/\{(\d+|[WUBRGC])\}/g) || [];
             return Math.max(n || 0, m ? m.length : 1) - inp.reduce((t, x) => t + (/\d/.test(x) ? +x.slice(1, -1) : 1), 0); }));
           const mana = hit.reduce((n, o) => n + makes(o), 0);
-          if (!other && mana < sp.def.mv) return true; } catch (_) { /* leave it */ } }
+          // (tw a58 game 2: Vitalize, Mobilize and Legolas's Quick Reflexes each untapping one Llanowar Elves: break-even is a card spent
+          // for nothing, unless casting it sets something off)
+          if (!other && (mana < sp.def.mv || (mana === sp.def.mv && !castTriggers(g, sp)))) return true; } catch (_) { /* leave it */ } }
       return false; }
     if (e.op === 'branch') { const rb = e.condition && e.condition.text ? require('./read/branch').readText(String(e.condition.text)) : null; if (rb && rb.k === 'paid' && ctx && ctx.src && ctx.src.castMode !== rb.what) return true;
       // b29 (Gift of Estates, "If an opponent controls more lands than you, search …" with no opponent ahead): a branch on the board as
