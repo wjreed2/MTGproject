@@ -1537,5 +1537,12 @@ row('Mobilize beside one Elf', () => {
   check('kept', !did(log, /cast Mobilize/), log.filter(x => /cast/.test(x)));
 });
 
+console.log('"Exile target creature or enchantment, then return it to the battlefield under its owner\'s control" is not cast at an opponent\'s ordinary creature, which comes straight back; it is at a token (a61 game 23: Flicker of Fate on an opponent\'s Niv-Mizzet)');
+row('Flicker of Fate, main phase', () => {
+  const run = tok => turn(['Flicker of Fate', 'Plains x20'], ['Serra Angel', 'Plains x20'], (H, g) => { puts(H, 'me', 'Plains', 3); const a = H.put('op:Serra Angel'); if (tok) H.G('op').createToken(a.def); g.move(g.you.library.find(o => o.def.name === 'Flicker of Fate'), 'hand'); }).log;
+  const plain = run(false), tok = run(true);
+  check('kept against the Angel; cast at the token copy', !did(plain, /cast Flicker of Fate/) && did(tok, /cast Flicker of Fate/), [plain.filter(x => /cast|target/.test(x)), tok.filter(x => /cast|target/.test(x))]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

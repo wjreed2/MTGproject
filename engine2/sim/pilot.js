@@ -1207,6 +1207,13 @@ function makePilot(options) {
   function priority(g, obj) {
     if (!obj.def.isLand && attackLockHold(g)) return -1;
     { const tp = g.table ? thisTurnCastPayoff(g, obj) : null; if (tp != null) return tp; }
+    /* tw a61 game 23 (Flicker of Fate cast in a main phase at an opponent's Niv-Mizzet, Visionary): a blink whose target is anyone's
+       goes to an opponent's permanent (effects.js), which comes straight back: worth it only on a token (gone for good) or one
+       with counters or Auras of its own (they fall off) */
+    if (g.table && !obj.def.isPermanent && blinkSpell(obj.def)) {
+      const ex = spellEffects(obj.def).find(e => e.op === 'exile'), f = ex && ex.target && ex.target.object;
+      if (f && f.controller !== 'you' && !g.foreignBf().some(x => canHit(g, obj.def, x) && (x.isToken || Object.values(x.counters || {}).some(v => v >= 2) || (x.home || g).bf.some(a => a.attachedTo === x && (a.home || g) === (x.home || g) && a.def.isAura)))) return -1;
+    }
     if (comboPlan(g)) {
       const st = comboState(g);
       // Hold it until the pieces are in the graveyard — unless it is itself how they get there (a loot trigger: Thranduil's
