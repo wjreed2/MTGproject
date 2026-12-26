@@ -1627,6 +1627,18 @@ function chosenPlayer(g, e, ctx, ai) {
   // opponent who did, never itself)
   if (e.op === 'lose_life' && e.rd && e.rd.lostOnly) { const lost = p => !!p && (p.self ? g.lostThisTurn() > 0 : !!(p.opp && p.opp.game && p.opp.game.lostThisTurn() > 0));
     if (!lost(pick) || (pick && pick.self)) { const o = g.livingOpps().find(q => lost({ opp: q }) && playerLegal(g, { opp: q }, ctx && ctx.src)); pick = o ? { opp: o } : null; } }
+  /* tw a62 (Queza, Augur of Agonies: "Whenever you draw a card, target opponent loses 1 life and you gain 1 life", 28 triggers of a big draw at
+     one opponent on 2 life, all but two fizzled): the fixed life loss or damage the same source's items on the stack already aim at a player
+     counts; one they will already kill is passed over for the opponent closest to dying */
+  if (pick && pick.opp && who === 'target_opponent' && !g.isHuman && g.table && ctx && ctx.src && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && e.n && e.n.kind === 'fixed' && e.n.value > 0) {
+    const same = it => it && it.g === g && it.ctx && it.ctx !== ctx && it.ctx.tpPick && ((it.obj && it.obj === ctx.src) || (it.src && it.src === ctx.src) || (it.ctx.src && it.ctx.src === ctx.src));
+    const aimed = o => e.n.value * g.table.stack.filter(same).reduce((n, it) => n + [...it.ctx.tpPick.values()].filter(q => q && q.opp && (q.opp.game || q.opp) === (o.game || o)).length, 0);
+    const left = o => { const h = o.game || o; return h && h.you ? h.you.life - aimed(o) : 1; };
+    if ((pick.opp.game || pick.opp).you.life > 0 && aimed(pick.opp) > 0 && left(pick.opp) <= 0) {
+      const alt = g.livingOpps().filter(o => o !== pick.opp && left(o) > 0 && playerLegal(g, { opp: o }, ctx.src)).sort((a, b) => left(a) - left(b))[0];
+      if (alt) pick = { opp: alt };
+    }
+  }
   if (pick && !playerLegal(g, pick, ctx && ctx.src)) pick = null;      // hexproof (an opponent), shroud (an opponent, or yourself): not a legal choice
   // c5c34c (Infectious Curse, Game#spellCost targetIf.player): cast for less, the spell must target the enchanted player: that one
   if (!pick && ctx && ctx.src && ctx.src.zone === 'stack' && ctx.src.targetIf && ctx.src.targetIf.player) { const o = g.livingOpps().find(p => playerLegal(g, { opp: p }, ctx.src)); pick = o ? { opp: o } : who === 'target_player' && playerLegal(g, { self: true }, ctx.src) ? { self: true } : null; }
@@ -2438,6 +2450,9 @@ function thatSeat(g, e, ctx, rd) {
   if (rd.thatIs === 'attacker') { const ev = ctx.evt; if (!ev) return null; if (ev.obj && ev.obj.home) return seatOfGame(g, ev.obj.home); return ev.controller === 'opp' ? (ev.opp && !ev.opp.dead ? ev.opp : null) : g; }   // "that attacking player" (Curse of Chaos)
   const pick = (ctx.tpPick && ctx.tpPick.get(e)) || (ctx.tpFollow && ctx.tpFollow.get(e));
   if (pick) return pick.self ? g : pick.opp && !pick.opp.dead ? pick.opp : null;
+  // tw a70 game 9 (Gix, Yawgmoth Praetor: "its controller may pay 1 life. If they do, they draw a card"): "they" is the creature's
+  // controller, the one who paid (mayPay), not the player it damaged
+  if (ctx.evt && ctx.evt.obj && ctx.evt.obj.def && /^(?:its|that creature'?s) controller may pay [^.]+\.\s*if they do, they\b/i.test(String(e.text || '').trim())) { const h = ctx.evt.obj.home || g; return h.eliminated ? null : seatOfGame(g, h); }
   if (ctx.guessOpp) return ctx.guessOpp.dead ? null : ctx.guessOpp;   // T326 (The Toymaker's Trap: "they" is the player who guessed)
   const ep = ctx.src && ctx.src.enchantsPlayer;
   if (ep) return seatOfGame(g, ep);
@@ -23189,6 +23204,12 @@ function mayPay(g, ctx, list) {
   const m = MAY_PAY.exec(ctx.abilityText);
   if (!m || (!m[1] && !m[2])) return null;
   const out = { at: m.index, paid: false };
+  // tw a70 game 9 (Gix, Yawgmoth Praetor: "Whenever a creature deals combat damage to one of your opponents, its controller may pay 1
+  // life. If they do, they draw a card"): the creature's controller pays and decides, not the trigger's
+  if (/^(?:its controller|that creature'?s controller)\b/i.test(m[0]) && ctx.evt && ctx.evt.obj && ctx.evt.obj.def && ctx.evt.obj.home && ctx.evt.obj.home !== g) {
+    if (ctx.evt.obj.home.eliminated) return out;
+    g = ctx.evt.obj.home;
+  }
   if (m[3]) { const h = ctx.src && ctx.src.zone === 'battlefield' ? ctx.src.attachedTo : null; if (!(h && h.zone === 'battlefield' && (h.home || g) === g && g.isCreature(h))) { g.note('    not attached to a creature you control: no payment'); return out; } }
   const cost = m[1] ? parseCost(m[1].toUpperCase()) : null, life = +m[2] || 0;
   // "Otherwise, you may pay {X}. When you do, …" (Rose Room Treasurer) is the other arm of a condition: runList reads it there.
@@ -26554,6 +26575,15 @@ function estimate(g, list, ctx) {
             let most = null; for (const q of g.opps) if (!q.dead) { let k = null; try { k = F.quantity(g, e.n, Object.assign(Object.create(ctx || {}), { announcing: true, tpNow: { opp: q } }), 1); } catch (_) { k = null; } if (typeof k === 'number') most = Math.max(most || 0, k); }
             if (most === 0) break;
           }
+        }
+        // (tw a69 game 17, Cruel Calculations cast on turn two: "the number of cards that were put into target player's graveyard from
+        // their library this turn", the most any player it may name has (Game#move libGyN); none: it draws nothing (0 once a cast has
+        // marked the amount n.libGy, with no player picked yet)
+        if ((n == null || n === 0) && e.n && e.n.kind === 'variable' && /^the number of cards that were put into target (?:opponent|player)'s graveyard from their library this turn$/i.test(String(e.n.formula || '').trim())) {
+          const opp = /target opponent/i.test(e.n.formula), hs = (opp ? [] : [g]).concat(g.table && g.opps ? g.opps.filter(q => !q.dead).map(q => q.game) : []);
+          const most = hs.reduce((m, h) => Math.max(m, h && h.libGyKey === (h.table ? h.table.turnId() : h.turnKey) ? h.libGyN || 0 : 0), 0);
+          if (most === 0) break;
+          n = most;
         }
         const k = typeof n === 'number' && Number.isFinite(n) ? n : 1, loss = drawPunish(g, k), life = g.you && g.you.life;
         v += !loss || typeof life !== 'number' ? 2 : loss >= life ? -100 : 2 - loss * (life - loss <= 5 ? 3 : 0.25);

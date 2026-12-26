@@ -1207,6 +1207,13 @@ function makePilot(options) {
   function priority(g, obj) {
     if (!obj.def.isLand && attackLockHold(g)) return -1;
     { const tp = g.table ? thisTurnCastPayoff(g, obj) : null; if (tp != null) return tp; }
+    /* tw a61 game 23 (Flicker of Fate cast in a main phase at an opponent's Niv-Mizzet, Visionary): a blink whose target is anyone's
+       goes to an opponent's permanent (effects.js), which comes straight back: worth it only on a token (gone for good) or one
+       with counters or Auras of its own (they fall off) */
+    if (g.table && !obj.def.isPermanent && blinkSpell(obj.def)) {
+      const ex = spellEffects(obj.def).find(e => e.op === 'exile'), f = ex && ex.target && ex.target.object;
+      if (f && f.controller !== 'you' && !g.foreignBf().some(x => canHit(g, obj.def, x) && (x.isToken || Object.values(x.counters || {}).some(v => v >= 2) || (x.home || g).bf.some(a => a.attachedTo === x && (a.home || g) === (x.home || g) && a.def.isAura)))) return -1;
+    }
     if (comboPlan(g)) {
       const st = comboState(g);
       // Hold it until the pieces are in the graveyard — unless it is itself how they get there (a loot trigger: Thranduil's
@@ -1393,7 +1400,14 @@ function makePilot(options) {
     // Removal: only at something worth a card. Cheap instants wait for an attack or an end step unless it cannot wait.
     if (g.table && p.needsOpposingTarget) return enemyTargetValue(g, d) >= (holdRemoval(g, d) ? 9 : 4) * P.removal ? 45 : -1;
     if (d.isPermanent && g.castNames && g.castNames.has(d.name) && !(obj.zone === 'exile' && obj.castFreeOk)) return -1;      // no cast-bounce-recast loops (T326 day C: not a free cast from exile offered now, Spell Queller's)
-    if (p.blink) { const b = bestEtb(g); return b > 0 ? 40 + Math.min(10, b) : -1; }
+    /* tw a68 game 26 (Ephemerate on Entity Tracker, no enters-trigger of its own): the best enters-trigger is judged among the
+       permanents the spell can take (Ephemerate: a creature of ours; one not blinked this turn), not anything on the board */
+    if (p.blink) {
+      const fs = spellEffects(d).filter(e => (e.op === 'exile' || e.op === 'bounce') && e.target && e.target.object && e.target.object.controller === 'you' && !e.target.object.all).map(e => e.target.object);
+      const takes = o => o.blinkKey !== g.turnKey && fs.some(f => { try { return F.matches(g, f, o, obj); } catch (_) { return false; } });
+      const b = g.bf.reduce((m, o) => (takes(o) ? Math.max(m, etbValue(g, o)) : m), 0);
+      return b > 0 ? 40 + Math.min(10, b) : -1;
+    }
     if (p.draws && g.you.library.length <= 10) return -1;        // do not deck yourself
     if (d.isPermanent && d.triggers && d.triggers.length) {
       // A permanent that forces draws every turn (Jin-Gitaxias: seven) only when the library can take a few turns of it.
@@ -3306,7 +3320,9 @@ function makePilot(options) {
      * a forced pick with nothing worth re-using takes the cheapest loss.
      */
     chooseOwnTargets(g, cands, max, info) {
-      const fresh = cands.filter(o => o.blinkKey !== g.turnKey);
+      /* tw a68 game 26 (Ephemerate took Entity Tracker over Hei Bai, Forest Guardian): the spell's targets are asked twice (a cast is
+         announced as a try first), and the first answer marked Hei Bai blinked: a mark left by the same source is no earlier blink */
+      const fresh = cands.filter(o => o.blinkKey !== g.turnKey || (info && info.src && o.blinkBy === info.src));
       let picks;
       if (cands.length && cands.every(o => o.def.isLand)) {
         // Bounce lands: return a land that has already been tapped, never the bounce land itself if avoidable.
@@ -3343,7 +3359,7 @@ function makePilot(options) {
         const cost = o => (o.isToken ? (info.op === 'exile' || info.op === 'bounce' ? 60 : 1) : 2 + (o.def.mv || 0)) + (g.isCreature(o) ? Math.max(0, g.chars(o).power) : 0);
         picks = picks.concat(cands.filter(o => !picks.includes(o)).sort((a, b) => cost(a) - cost(b)).slice(0, Math.min(max, cands.length) - picks.length));
       }
-      for (const o of picks) o.blinkKey = g.turnKey;
+      for (const o of picks) { o.blinkKey = g.turnKey; o.blinkBy = info && info.src; }
       return picks;
     },
     /** Oko's −5 exchanges two targets with different controller and type rules. */
@@ -3658,6 +3674,16 @@ function makePilot(options) {
       // tw a29 game 30 (Plunge into Darkness): a mode that opens with a payment of life the AI would make 0 of is left when there is
       // another (choose one) (only that: a quantity the probe cannot see yet reads 0, Cemetery Desecrator's -X/-X)
       if ((M.choose || 1) === 1 && legal.length > 1 && g.table) { let lv = legal; try { lv = legal.filter(i => { const os = [].concat((M.options || [])[i]); return !(payAnyLife(os[0]) && deadNow(g, os, ctx)); }); } catch (_) { lv = legal; } if (lv.length && lv.length < legal.length) legal = lv; }
+      // house mix65 game 41 (Test of Priorities at sorcery speed: "Exile target creature you control. Return that card … at the beginning
+      // of the next end step" taken on a commander with no enters-trigger over "Surveil 2, then draw a card"): a mode that blinks a
+      // creature of ours is left, when there is another, while none it could take has an enters-trigger to re-use and nothing on the
+      // stack is aimed at one of ours (a blink that saves it)
+      if ((M.choose || 1) === 1 && legal.length > 1) {
+        const blinkMode = i => { const os = [].concat((M.options || [])[i]).filter(Boolean), x = os[0], y = os[1]; return !!(x && x.op === 'exile' && x.target && x.target.object && x.target.object.controller === 'you' && !x.target.object.all && y && y.zone_from === 'exile' && y.zone_to === 'battlefield'); };
+        const worth = i => { const f = [].concat((M.options || [])[i])[0].target.object; return g.bf.some(o => o.blinkKey !== g.turnKey && etbValue(g, o) > 0 && (() => { try { return F.matches(g, f, o, ctx && ctx.src); } catch (_) { return false; } })()); };
+        const aimedAtOurs = !!(g.table && g.table.stack && g.table.stack.some(it => it && it.g !== g && it.ctx && it.ctx.picked && [...it.ctx.picked.values()].some(v => [].concat(v || []).some(o => o && o.def && (o.home || null) === g))));
+        if (!aimedAtOurs) { const kept = legal.filter(i => !blinkMode(i) || worth(i)); if (kept.length) legal = kept; }
+      }
       // T323: "tap or untap target …" chosen as it resolves (Elder Druid): by the target's state (chooseTapOrUntap), never
       // untapping an untapped permanent
       { const ops = (M.options || []).map(o => [].concat(o).map(x => x && x.op).join());

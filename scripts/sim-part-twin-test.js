@@ -1537,5 +1537,69 @@ row('Mobilize beside one Elf', () => {
   check('kept', !did(log, /cast Mobilize/), log.filter(x => /cast/.test(x)));
 });
 
+console.log('"Exile target creature or enchantment, then return it to the battlefield under its owner\'s control" is not cast at an opponent\'s ordinary creature, which comes straight back; it is at a token (a61 game 23: Flicker of Fate on an opponent\'s Niv-Mizzet)');
+row('Flicker of Fate, main phase', () => {
+  const run = tok => turn(['Flicker of Fate', 'Plains x20'], ['Serra Angel', 'Plains x20'], (H, g) => { puts(H, 'me', 'Plains', 3); const a = H.put('op:Serra Angel'); if (tok) H.G('op').createToken(a.def); g.move(g.you.library.find(o => o.def.name === 'Flicker of Fate'), 'hand'); }).log;
+  const plain = run(false), tok = run(true);
+  check('kept against the Angel; cast at the token copy', !did(plain, /cast Flicker of Fate/) && did(tok, /cast Flicker of Fate/), [plain.filter(x => /cast|target/.test(x)), tok.filter(x => /cast|target/.test(x))]);
+});
+
+console.log('"Whenever you draw a card, target opponent loses 1 life and you gain 1 life" triggers of one big draw pass over a player the earlier ones already kill (a62: 28 Queza triggers at one opponent on 2 life fizzled)');
+row('Queza, Augur of Agonies, five draws', () => {
+  const H = table(['Queza, Augur of Agonies', 'Island x30']);
+  const g = H.G('me'); H.put('me:Queza, Augur of Agonies');
+  H.G('op').you.life = 2; H.G('op2').you.life = 10;
+  for (let i = 0; i < 5; i++) g.draw(1);
+  H.put('me:Island');
+  check('two at the 2-life player, three at the other, none fizzles', H.G('op').you.life === 0 && H.G('op2').you.life === 7 && !H.log(/fizzle/, 40).length, [H.G('op').you.life, H.G('op2').you.life]);
+});
+
+console.log('A blink spell takes the creature whose enters-trigger it re-uses, and is held when no creature it can take has one (a68 game 26: Ephemerate on Entity Tracker)');
+row('Ephemerate targets', () => {
+  const go = extra => turn(['Ephemerate', 'Entity Tracker', 'Plains x20', extra], null, (H, g) => { puts(H, 'me', 'Plains', 5); H.put('me:Entity Tracker'); H.put('me:' + extra); g.move(g.you.library.find(o => o.def.name === 'Ephemerate'), 'hand'); }).log;
+  const a = go('Hei Bai, Forest Guardian');
+  check('Hei Bai, Forest Guardian (an enters-trigger) is the one blinked, not Entity Tracker', did(a, /targeting Hei Bai/) && !did(a, /targeting Entity Tracker/), a.filter(s => /Ephemerate|target/.test(s)));
+  const b = go('Omen of the Sea');
+  check('only an enchantment has an enters-trigger: Ephemerate (creatures only) is not cast', !did(b, /cast Ephemerate/), b.filter(s => /Ephemerate|target/.test(s)));
+});
+
+console.log('An opening "The Ring tempts you." the card data drops is put back (a69 game 19: Ringsight)');
+row('Ringsight', () => {
+  const H = table(['Ringsight', 'Saruman of Many Colors', 'Hei Bai, Forest Guardian', 'Omen of the Sea', 'Island x20']); const g = H.G('me'); puts(H, 'me', 'Island', 3); H.put('me:Saruman of Many Colors');
+  const n0 = H.log(/./, 99999).length; H.cast('me:Ringsight'); const log = H.log(/./, 99999).slice(n0);
+  check('the Ring tempts you: Saruman of Many Colors is the Ring-bearer', did(log, /the Ring tempts you \(level 1\): Saruman of Many Colors is your Ring-bearer/), log);
+  check('the search finds the blue card (Omen of the Sea), not the green one', g.you.hand.map(o => o.def.name).join() === 'Omen of the Sea', g.you.hand.map(o => o.def.name));
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
+console.log('A draw of "the number of cards that were put into target player\'s graveyard from their library this turn" is worth nothing while none were (a69 game 17: Cruel Calculations on turn two)');
+row('Cruel Calculations held', () => {
+  const { log } = turn(['Cruel Calculations', 'Island x20'], null, (H, g) => { puts(H, 'me', 'Island', 4); g.move(g.you.library.find(o => o.def.name === 'Cruel Calculations'), 'hand'); });
+  check('nothing milled this turn: not cast', !did(log, /cast Cruel Calculations/), log);
+  const H = table(['Cruel Calculations', 'Glimpse the Unthinkable', 'Island x30'], ['Plains x30'], ['Forest x30']); const g = H.G('me'); g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  puts(H, 'me', 'Island', 6); H.put('me:Glimpse the Unthinkable', 'hand'); H.put('me:Cruel Calculations', 'hand');
+  const effs = g.you.hand.find(o => o.def.name === 'Cruel Calculations').def.statics[0].a.effects, v0 = ER.estimate(g, effs, {});
+  H.cast('me:Glimpse the Unthinkable'); const v1 = ER.estimate(g, effs, {});
+  check('worth nothing before the mill, something after it', v0 <= 0 && v1 > 0, [v0, v1]);
+});
+
+console.log('"its controller may pay 1 life. If they do, they draw a card": the creature\'s controller pays and draws (a70 game 9: Gix, Yawgmoth Praetor)');
+row('Gix, Yawgmoth Praetor', () => {
+  const H = table(['Gix, Yawgmoth Praetor', 'Hill Giant', 'Swamp x30'], ['Hill Giant', 'Plains x30'], ['Forest x30']); H.put('me:Gix, Yawgmoth Praetor'); H.put('op:Hill Giant');
+  const L = () => ['me', 'op', 'op2'].map(s => [H.G(s).you.life, H.G(s).you.library.length]); const a = L();
+  H.turn('op', { attack: [['op:Hill Giant', 'op2']] }); const b = L();
+  check("an opponent's Hill Giant hits the other opponent: its controller pays 1 life and draws (one card for its turn, one for Gix)", b[0][0] === a[0][0] && b[0][1] === a[0][1] && b[1][0] === a[1][0] - 1 && b[1][1] === a[1][1] - 2 && b[2][1] === a[2][1], [a, b]);
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
+console.log('A blink mode is taken only for a creature with an enters-trigger to re-use (house mix65 game 41: Test of Priorities on a commander with none)');
+row('Test of Priorities modes', () => {
+  const go = c => turn(['Test of Priorities', c, 'Island x20'], null, (H, g) => { puts(H, 'me', 'Island', 4); H.put('me:' + c); g.move(g.you.library.find(o => o.def.name === 'Test of Priorities'), 'hand'); }).log;
+  const a = go('Hill Giant');
+  check('Hill Giant (no enters-trigger): "Surveil 2, then draw a card"', did(a, /choosing mode 1 of 2/) && !did(a, /exile Hill Giant/), a.filter(s => /Test|mode|exile|surveil/i.test(s)));
+  const b = go('Hei Bai, Forest Guardian');
+  check('Hei Bai, Forest Guardian (an enters-trigger): the blink', did(b, /exile Hei Bai/), b.filter(s => /Test|mode|exile|surveil/i.test(s)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
