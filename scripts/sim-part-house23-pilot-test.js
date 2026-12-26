@@ -2765,5 +2765,11 @@ row('an opponent\'s Maddening Hex on us ("roll a d6. This Aura deals damage to t
     check(`Divination at ${life} life under Maddening Hex: ${cast ? 'cast' : 'held'}, alive`, did(r.log, /cast Divination/) === cast && r.g.you.life > 0, r.log.filter(x => /cast|rolled|life|out/.test(x)));
   }
 });
+row('a kill skips a creature whose own leaves trigger ("target opponent loses life equal to its power") would take our life: Rapacious Guest (house54)', () => {
+  for (const [life, guest] of [[3, false], [20, true]]) {
+    const r = turn(['Murder', 'Swamp x30'], ['Rapacious Guest', 'Hill Giant', 'Island x8'], (H, g) => { for (let i = 0; i < 3; i++) H.put('me:Swamp'); H.put('op:Rapacious Guest'); const o = H.G('op').bf.find(x => x.def.name === 'Rapacious Guest'); o.counters = Object.assign({}, o.counters, { '+1/+1': 3 }); H.put('op:Hill Giant'); H.put('me:Murder', 'hand'); g.you.life = life; });
+    check(`Murder at ${life} life, the Guest a 5/4: ${guest ? 'may take the Guest' : 'not the Guest'}, alive`, (guest || !did(r.log, /destroy op's Rapacious Guest/)) && r.g.you.life > 0, r.log.filter(x => /cast|destroy|life|out/.test(x)));
+  }
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

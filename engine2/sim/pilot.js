@@ -1920,10 +1920,14 @@ function makePilot(options) {
     return n;
   };
   // the fixed damage or life loss a permanent's own dies trigger aims at an opponent (us, at worst) or at each player
-  const deathBlow = o => {
+  // (house54, Mortify at 3 life on Rapacious Guest, "When this creature leaves the battlefield, target opponent loses life equal to its
+  // power"): a leaves trigger too (the only kind an exile or bounce sets off), and "its power" read off the permanent
+  const deathBlow = (o, ltbOnly) => {
     let n = 0;
-    for (const r of (o.def && o.def.triggers) || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'dies' || t.condition || !(t.subject && t.subject.or_self)) continue;
-      for (const e of r.a.effects || []) if (e && (e.op === 'damage' || e.op === 'lose_life' || e.op === 'drain') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && /^(?:target_opponent|each_opponent|target_player|each_player|any)$/.test(String(e.target.who || ''))) n += +e.n.value || 0; }
+    for (const r of (o.def && o.def.triggers) || []) { const t = r.a && r.a.trigger; if (!t || !(t.event === 'ltb' || (t.event === 'dies' && !ltbOnly)) || t.condition || !(t.subject && t.subject.or_self)) continue;
+      for (const e of r.a.effects || []) { if (!(e && (e.op === 'damage' || e.op === 'lose_life' || e.op === 'drain') && !e.condition && e.n && e.target && /^(?:target_opponent|each_opponent|target_player|each_player|any)$/.test(String(e.target.who || '')))) continue;
+        if (e.n.kind === 'fixed') n += +e.n.value || 0;
+        else if (/^(?:its|this creature's) power$/i.test(String(e.n.formula || '').trim())) { try { n += Math.max(0, (o.home || o.ctl || { chars: () => ({ power: +o.def.basePower || 0 }) }).chars(o).power || 0); } catch (_) { n += Math.max(0, +o.def.basePower || 0); } } } }
     return n;
   };
   // mix73 (Lobelia Sackville-Baggins cast at 1 life beside its own Carnival of Souls, "Whenever a creature enters, you lose 1 life"):
@@ -5272,7 +5276,7 @@ function makePilot(options) {
         if (lossStat) cands = cands.filter(o => !(o && o.def && !o.kind) || statOf(o, lossStat) < g.you.life); }
       // house44 (Lazotep Sliver's enters destroy, at 10 life, aimed at Scuttling Doom Engine, "When this creature dies, it deals 6 damage
       // to target opponent or planeswalker"): an opponent's creature whose own dies trigger would take our life is not killed
-      if ((op === 'destroy' || op === 'damage') && !g.lifeFrozen?.()) cands = cands.filter(o => !(o && o.def && !o.kind && o.home && o.home !== g) || deathBlow(o) < g.you.life);
+      if ((op === 'destroy' || op === 'damage' || op === 'exile' || op === 'bounce') && !g.lifeFrozen?.()) cands = cands.filter(o => !(o && o.def && !o.kind && o.home && o.home !== g && o.zone === 'battlefield') || deathBlow(o, op === 'exile' || op === 'bounce') < g.you.life);
       const want = g.wantTarget;                               // cast at instant speed with one thing in mind
       if ((op === 'destroy' || op === 'exile') && typeof legal === 'function' && src && src.def && copiesBack(src.def)) {
         const own = copyBackPick(g, legal()); if (own) return [own];
