@@ -126,8 +126,10 @@ function classify(e, rd, w0, at, a, def) {
   if (/, where x is [^,]+$/.test(w) && e.n && (e.n.kind === 'variable' || e.n.kind === 'x') && e.n.formula) { w = w.replace(/, where x is [^,]+$/, ''); rd.xQty = true; }
   // T145: "for each opponent, tap up to one target <noun> that player / that opponent controls" (Hammers of Moradin, Omega):
   // one target per opponent, each among that opponent's permanents (eachOpp; effects.js tapPicks)
-  { const m = /^for each opponent, (tap up to one target (?:untapped )?(?:artifact or creature|creature or land|nonland permanent|permanent|artifact|creature|land)) that (?:player|opponent) controls$/.exec(w);
-    if (m && nounOf(m[1])) return set('target', { whose: 'opp', eachOpp: true, upTo: true, n: 1, filter: nounOf(m[1]) }); }
+  // (tw, Reverend Mother Jessica: "… that player controls with lesser power and goad it": power less than this creature's as it
+  // resolves (effects.js tap rd.lessPow); the goad is read/goad.js's, of what this tapped)
+  { const m = /^for each opponent, (tap up to one target (?:untapped )?(?:artifact or creature|creature or land|nonland permanent|permanent|artifact|creature|land)) that (?:player|opponent) controls( with lesser power)?( and goad it)?$/.exec(w);
+    if (m && nounOf(m[1]) && (!m[2] || /creature$/.test(m[1]))) return set('target', { whose: 'opp', eachOpp: true, upTo: true, n: 1, filter: nounOf(m[1]), lessPow: !!m[2] || undefined }); }
   // T147: "tap this creature unless you pay 1 life / {3} / {E} / sacrifice another creature" (Carnophage, Heavyweight Demolisher,
   // Electrozoa, Apocalypse Demon): the effect's condition is that "unless" and effects.js run pays it (UNLESS_COST / unlessPick,
   // the controller's choice) before the tap; the tap itself is the words before it
@@ -164,7 +166,10 @@ function classify(e, rd, w0, at, a, def) {
         // T326: "any number of untapped Vampire creatures you control" (Urge to Feed): a creature subtype and the type
         || ((x => x ? { types: ['creature'], sub: [x[1][0].toUpperCase() + x[1].slice(1)] } : null)(/^([a-z]+) creature$/.exec(kind)));
       if (!filt) return unread(w);
-      return set('own_choice', { n, kind: filt, may: /^you may\b/.test(w) || rd.may });
+      // tw (Yotia Declares War II: "Tap any number of untapped artifacts you control. When you do, this Saga deals that much damage to …"):
+      // the number tapped is the reflexive trigger's "that much" (effects.js tap ctx.amount)
+      const amountWay = n === 'any' && /\btap any number of untapped [a-z ,/]+ you control\. when you do, [^.]*\bthat (?:much|many)\b/.test(at) || undefined;
+      return set('own_choice', { n, kind: filt, may: /^you may\b/.test(w) || rd.may, amountWay });
     } }
   // this permanent
   if ((f.or_self && !f.types && !f.sub) || /^(?:you may )?tap (?:this (?:creature|artifact|land|permanent|enchantment|vehicle)|~)$/.test(w)) return set('self');

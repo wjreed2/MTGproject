@@ -178,6 +178,7 @@ const READ = [
   [/^if you discarded this card this turn$/, () => ({ k: 'discarded_self' })],
   // c5c34c (Frodo Baggins): "as long as Frodo Baggins is your Ring-bearer" (g.ringBearer, filter.js ring_bearer)
   [/^as long as (?:this creature|~|[a-z][a-z' ,-]*?) is your ring-bearer$/, () => ({ k: 'ring_bearer' })],
+  [/^if you (don'?t )?control a ring-bearer$/, m => ({ k: 'have_bearer', neg: !!m[1] })],   // tw (Dúnedain Rangers): Game#ringBearer on the battlefield
   // c5c34c (Lost Monarch of Ifnir): "if a player was dealt combat damage by a Zombie this turn" (Game#damage cdmgTo on the creatures
   // still on the battlefield: one that left since is not counted)
   [/^if a player was dealt combat damage by an? ([a-z]+) this turn$/, m => ({ k: 'cdmg_by_sub', sub: m[1] })],
@@ -303,6 +304,9 @@ const READ = [
   // T326 (Lamplight Phoenix): "you may exile it and collect evidence 4. If you do": the dead card exiled with the evidence (kwaction.js exileIt)
   [/^you may exile it and collect evidence (\d+)\. if you do$/, m => ({ k: 'kwact', act: 'evidence', n: +m[1], exileIt: true, when: false, words: 'you may exile it and collect evidence ' + m[1] })],
   [/^you may (forage|collect evidence (\d+))(?:\. (if|when) you do)?$/, m => ({ k: 'kwact', act: m[1] === 'forage' ? 'forage' : 'evidence', n: m[2] ? +m[2] : null, when: m[3] === 'when', words: 'you may ' + m[1] })],
+  // tw a48 (Incinerator of the Guilty): "you may collect evidence X. When you do, … deals X damage to …": X chosen as it resolves
+  // (effects.js runList: the reflexive trigger's X)
+  [/^you may collect evidence x\. (if|when) you do$/, m => ({ k: 'kwact', act: 'evidence', n: 'x', when: m[1] === 'when', words: 'you may collect evidence X' })],
   // T69: "If time gets more votes", "If knowledge gets more votes or the vote is tied" (701.38: the ability's own vote, ctx.votes)
   [/^if ([a-z][a-z' -]*?) gets more votes( or the vote is tied)?$/, m => ({ k: 'votes', opt: m[1], tie: !!m[2] })],
   // T326 (Rogue Skycaptain): "You may pay {2} for each wage counter on it. If you don't": the cost once per counter of that kind
@@ -348,6 +352,9 @@ const READ = [
   [/^when (?:it|~|this creature|that creature) connives this way$/, () => ({ k: 'did', when: true, who: 'you' })],
   // T326 (Saruman of Many Colors): "When one or more cards are milled this way": the reflexive trigger of the mill before it (603.12)
   [/^when one or more cards are milled this way$/, () => ({ k: 'did', when: true, who: 'you' })],
+  // house33 (Glacial Dragonhunt): "When you discard a nonland card this way": the reflexive trigger of the discard before it (603.12),
+  // its target chosen once the card is discarded; only a card of that kind (effects.js runList, ctx.discarded)
+  [/^when you discard an? (non)?(land|creature|artifact|instant|sorcery|enchantment)? ?card this way$/, m => ({ k: 'did', when: true, who: 'you', discWay: { neg: !!m[1], type: m[2] || null } })],
   [/^if (they|that player|he or she|the player) (?:don'?t|doesn'?t)\b/, m => ({ k: 'did', neg: true, who: m[1] === 'the player' ? 'that' : m[1] })],
   [/^if you can'?t$/, () => ({ k: 'did', neg: true, who: 'you', cant: true })],
   // e2 (Territorial Hellkite): "If you can't choose an opponent this way": the random pick before it found none (effects.js attack_at notLast)
@@ -549,6 +556,8 @@ const READ = [
   // condition of its own, both read (an unread second half leaves the whole unread)
   // t326 (Happily Ever After): "if A, B, and C" where each part reads on its own: all three
   [/^if ([^,]+), ([^,]+),? and ([^,]+)$/, m => { const ps = [m[1], m[2], m[3]].map(x => readText('if ' + x.replace(/^if /, ''))); return ps.every(p => p && p.k && p.k !== 'text') ? { k: 'and', parts: ps } : null; }],
+  // b94 (Inventive Wingsmith): "if you haven't cast a spell from your hand this turn and this creature doesn't have a flying counter on it": both
+  [/^if (.+?) and this creature (?:doesn'?t|does not) have an? ([a-z+\/0-9-]+) counter on it$/, m => { const a = readText('if ' + m[1]); return a.k !== 'text' ? { k: 'and', parts: [a, { k: 'counters', who: 'self', kind: m[2], cmp: '=', n: 0 }] } : null; }],
   // trip3 (Creakwood Safewright): "if there is an Elf card in your graveyard and this creature has a -1/-1 counter on it": both
   [/^if (there (?:is|are) .+ in your graveyard) and this creature has an? ([a-z+\/0-9-]+) counter on it$/, m => { const a = readText('if ' + m[1]); return a.k !== 'text' ? { k: 'and', parts: [a, { k: 'counters', who: 'self', kind: m[2], cmp: '>=', n: 1 }] } : null; }],
   [/^if (the gift was promised|the gift wasn'?t promised) and (.+)$/, m => { const a = readText('if ' + m[1]), b = readText('if ' + m[2]); return a.k === 'paid' && b.k !== 'text' ? { k: 'and', parts: [a, b] } : null; }],
@@ -660,6 +669,8 @@ const READ = [
   [/^(?:if|as long as) (its|this creature'?s|that creature'?s) (power|toughness) is (\w+) or (greater|less)$/, m => (num(m[3]) == null ? null : { k: 'pt', who: m[1] === 'its' ? 'its' : /^this/.test(m[1]) ? 'this' : 'that', stat: m[2], cmp: m[4] === 'greater' ? '>=' : '<=', n: num(m[3]) })],
   // T326: "As long as Kianne's power is even" (Kianne, Corrupted Memory): this creature, by its name or "this creature's"
   [/^(?:if|as long as) (this creature|[a-z][a-z'-]*(?: [a-z][a-z'-]*)?)'s (power|toughness) is (even|odd)$/, (m, t, raw) => ((m[1] !== 'this creature' && (/^(it|that|this|a|an|each|target|another)\b/.test(m[1]) || !nameWord(m[1].split(' ')[0], raw))) ? null : { k: 'pt', who: 'this', stat: m[2], parity: m[3] })],
+  // house33 (Loot, the Anomaly): "If Loot's power is negative": below 0
+  [/^(?:if|as long as) (this creature|[a-z][a-z'-]*(?: [a-z][a-z'-]*)?)'s (power|toughness) is negative$/, (m, t, raw) => ((m[1] !== 'this creature' && (/^(it|that|this|a|an|each|target|another)\b/.test(m[1]) || !nameWord(m[1].split(' ')[0], raw))) ? null : { k: 'pt', who: 'this', stat: m[2], cmp: '<=', n: -1 })],
   // T5: "if Cloud has power 7 or greater" (Cloud, Ex-SOLDIER): this creature, by its name (capitalised in the printed words)
   [/^if (this creature|[a-z][a-z'-]*(?: [a-z][a-z'-]*)?) has power (\w+) or (greater|less)$/, (m, t, raw) => (num(m[2]) == null || (m[1] !== 'this creature' && (/^(it|that|this|a|an|each|target|another)\b/.test(m[1]) || !nameWord(m[1].split(' ')[0], raw))) ? null : { k: 'pt', who: 'this', stat: 'power', cmp: m[3] === 'greater' ? '>=' : '<=', n: num(m[2]) })],
   // T5: "If the sacrificed creature's toughness was 4 or greater" (Witch's Oven): the creature sacrificed to pay the cost, as it last existed
@@ -781,6 +792,8 @@ const READ = [
   [/^if it didn'?t attack this turn$/, () => ({ k: 'it_attacked', neg: true })],   // c5 (Aggression: an attached Aura's "it" is its host; else the event's / target's creature)
   [/^(unless|if) (?:that|enchanted|equipped) creature attacked this turn$/, m => ({ k: 'turn', what: 'host_attacked', neg: m[1] === 'unless' })],
   [/^(?:activate only )?if a creature died this turn$/, () => ({ k: 'turn', what: 'died', n: 1 })],
+  // tw (Ebondeath, Dracolich: "if a creature not named Ebondeath, Dracolich died this turn"): any player's, by name other than its own
+  [/^if a creature not named (?:~|[a-z][a-z ,'-]*) died this turn$/, () => ({ k: 'turn', what: 'died', n: 1, notSelfName: true })],
   [/^(?:if|as long as) (\w+) or more creatures died under your control this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'died', n: num(m[1]), mine: true })],   // Gimli, Mournful Avenger
   [/^if (\w+) or more creatures died this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'died', n: num(m[1]) })],
   // K8 celebration: "if / as long as two or more nonland permanents entered the battlefield under your control this turn"
@@ -800,6 +813,7 @@ const READ = [
   // T326 (Darkblade Agent, Necromancer's Magemark): "as long as you've surveilled this turn": a surveil of 1 or more this turn
   // (effects.js scryCards' surveilledKey; surveil 0 is no event, 701.25b)
   [/^(?:if|as long as) you'?ve surveilled this turn$/, () => ({ k: 'turn', what: 'surveilled' })],
+  [/^(?:activate only )?if you'?ve scried or surveilled this turn$/, () => ({ k: 'turn', what: 'scried_or_surveilled' })],   // tw (Proctor of Potential)
   [/^(if|as long as|unless) (?:you|your team) gained life this turn$/,   /* (Regna: a team of one in a free-for-all pod) */ m => ({ k: 'turn', what: 'gained', n: 1, neg: m[1] === 'unless' })],
   [/^if you(?:'ve)? gained (\w+) or more life this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'gained', n: num(m[1]) })],
   // T5: "if you've drawn more than one card this turn" (Proft's Eidetic Memory): at least that many plus one
@@ -1503,6 +1517,7 @@ const READ_TAIL = [
   // Vikya, Scorching Stalwart: a planeswalker's excess does not count)
   [/^if excess damage was dealt to (?:that|a) creature this way$/, () => ({ k: 'excess_way', cr: true })],
   [/^if excess damage would be dealt to that creature this way$/, () => ({ k: 'excess_way', would: true })],   // c5 (Megatron): the damage before it sent it to the controller (effects.js ctx.excessWould)
+  [/^if excess damage was dealt to that permanent this way$/, () => ({ k: 'excess_way' })],   // twin a5 (Violent Echoes: the creature or planeswalker it targeted)
   [/^if excess damage was dealt(?: to a permanent)? this way$/, () => ({ k: 'excess_way' })],   // (T300: Orbital Plunge, one creature dealt damage: "to a permanent" left out)
   // T16: "if three or more mana from creatures was spent to cast it" (Inga and Esika): the units the spell was paid with, by
   // what made each (Game#settleSpent obj.spentKinds)
@@ -1816,6 +1831,7 @@ const READ_TAIL = [
   // (Catapult Fodder), "if this creature is enchanted by two or more Auras" (Kitsune Mystic), "if she has nine or more time
   // counters on her" (Kes), "if a +1/+1 counter was put on a permanent under your control this turn" (Fairgrounds Trumpeter)
   [/^if an opponent lost life last turn$/, () => ({ k: 'lost_last_turn', opp: true })],
+  [/^if an opponent was dealt noncombat damage last turn$/, () => ({ k: 'nc_hurt_last', opp: true })],   // tw a19 (Command the Stage: Game#noteDealt ncHurtKey, Table#_beginTurn ncHurtLast)
   [/^if you didn'?t gain life this turn$/, () => ({ k: 'turn', what: 'gained', n: 1, neg: true })],
   [/^if that player didn'?t cast a spell this turn$/, () => ({ k: 'that_pl', who: 'that', spells0: true })],
   [/^if that player didn'?t cast a creature spell this turn$/, () => ({ k: 'that_pl', who: 'that', spells0: true, creature: true })],   // c5 (Predatory Advantage: creatureSpellsThisTurn)
@@ -2041,7 +2057,7 @@ const WORDS = [
   /there are (\w+) or more (instant and\/or sorcery|creature|land|instant|sorcery|artifact|enchantment) cards in your graveyard$/,   // 157
   /^as long as this card is in your graveyard(?: and (.+))?$/,   // 158
   /^(?:as long as|if) it'?s your turn and (.+)$/,   // 159
-  /^if you cast it( from your hand)?$/,   // 160
+  /^if you cast (?:it|him|her)( from your hand)?$/,   // 160 (tw: "him", Uldaros Theorix)
   /from your hand/,   // 161
   /^(?:whenever )?a player attacks with (\w+) or more creatures$/,   // 162
   /^if it didn'?t have decayed$/,   // 163
@@ -2292,7 +2308,7 @@ function actWhen(e, a) {
   e.condition = Object.assign({}, e.condition, { text: String(e.condition.text).replace(/[.,\s]+$/, '') + '. When you do' }); if (e.condition.rd) delete e.condition.rd;
   return true;
 }
-const isReflexive = cond => { const rd = read(cond); return !!rd && rd.k === 'did' && rd.when && !rd.neg && ['you', 'they', 'that'].includes(rd.who) && (/^when (?:you do|they do|that player does)(?:$|, )/.test(norm(cond.text)) || /^when one or more cards are milled this way(?:$|, )/.test(norm(cond.text))); };   // (T326 Saruman of Many Colors: the mill's reflexive trigger, its target chosen once the cards are there)   // (T326: the data may keep the whole sentence, "When you do, destroy …" (Dimension X Pizzasaur))
+const isReflexive = cond => { const rd = read(cond); return !!rd && rd.k === 'did' && rd.when && !rd.neg && ['you', 'they', 'that'].includes(rd.who) && (/^when (?:you do|they do|that player does)(?:$|, )/.test(norm(cond.text)) || /^when one or more cards are milled this way(?:$|, )/.test(norm(cond.text)) || !!rd.discWay); };   // (T326 Saruman of Many Colors: the mill's reflexive trigger, its target chosen once the cards are there)   // (T326: the data may keep the whole sentence, "When you do, destroy …" (Dimension X Pizzasaur))
 
 /**
  * A branch's own words name what its effects act on when the data gave them none: "If …, put a +1/+1 counter on each of

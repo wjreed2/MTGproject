@@ -217,7 +217,7 @@ function defFor(base, st) {
     if (d.isLand) d.intrinsicMana = st.subs.filter(s => BASIC_MANA[s]).map(s => BASIC_MANA[s]).concat(st.mana || []);
     else if (st.mana) d.intrinsicMana = st.mana.slice();
     if (!d.isLand && !(subsCap.includes('Treasure'))) d.tokenMana = null;
-    if (st.treasure) d.tokenMana = { units: null, oneShot: true };   // T180: the Treasure ability it was given with its new types (read/change_type.js sp.treasure)
+    if (st.treasure) d.tokenMana = { units: null, oneShot: true, tap: true };   // (b95: the Treasure ability's {T})   // T180: the Treasure ability it was given with its new types (read/change_type.js sp.treasure)
   } else {
     let subLc = st.subs.slice(); if (st.every) subLc = C.everyType(subLc);
     const isLand = st.types.has('land');

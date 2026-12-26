@@ -915,6 +915,14 @@ setInterval(() => {}, 1000);
     act(B, { kind: 'reply', id: w.id, answer: { blocks: [{ attacker: ga, blocker: gb, count: 5 }] } });
     await until(() => ret, 2000); await p;
     check('…five blockers on a stack with menace: two and three, never one alone', ret && JSON.stringify(ret.blocks) === JSON.stringify([{ attacker: '0:502', blockers: ['1:500', '1:501'] }, { attacker: '0:506', blockers: ['1:502', '1:503', '1:504'] }]), ret);
+    // a block between stacks, as the engine declares it: each token in it a card of its own until combat ends (one stack card
+    // with two arrows looked like one Goblin blocking two attackers and living)
+    await A.emit({ type: 'attack', seat: 0, attackers: att3.map(a => ({ card: { key: a.key, name: 'Goblin' }, defender: 1, target: { kind: 'player', seat: 1, key: 'player:1', name: 'Bot 1' } })), text: 'attack', weight: 3 });
+    await A.emit({ type: 'blocks', seat: 1, blocks: [{ attacker: { key: '0:502', name: 'Goblin' }, blockers: [{ key: '1:500', name: 'Goblin' }] }, { attacker: { key: '0:506', name: 'Goblin' }, blockers: [{ key: '1:501', name: 'Goblin' }] }], text: 'blocks', weight: 2 });
+    const solo = ['1:500', '1:501', '0:502', '0:506'];
+    check('…blocks between stacks: each blocker and each blocked attacker a card of its own; the unblocked one stays in its stack', solo.every(k => !A.stackOf.has(k) && A.ids.get(k) && room.objects[A.ids.get(k)]) && new Set(solo.map(k => A.ids.get(k))).size === 4 && A.stackOf.has('0:507') && A.stackOf.has('1:502'), [...A.stackOf.keys()]);
+    await A.emit({ type: 'step', seat: 0, step: 'main2', text: 'second main phase', weight: 1 });
+    check('…combat over: back in their stacks', solo.every(k => A.stackOf.has(k)), [...A.stackOf.keys()]);
     // fewer than three left: each a card of its own again
     await A.emit({ type: 'move', seat: 0, card: { key: '0:502', name: 'Goblin' }, cards: ['0:502', '0:506'].map(key => ({ key, name: 'Goblin' })), from: 'battlefield', to: 'graveyard', fromSeat: 0, toSeat: 0, text: 'two die', weight: 2 });
     check('…fewer than three plain ones untapped left: the stacks stay while there are three or more in all', !!A.stackOf.get('0:507') && A.stackOf.get('0:500'), [...A.stackOf]);
@@ -1246,6 +1254,26 @@ setInterval(() => {}, 1000);
     check('…every op (and the op still reaches the table), each question with its answer, the person\'s plays, how it ended',
       seen.join() === 'move,say,token' && /Spore Frog: stack → battlefield/.test(text) && /toughness is 0 \(M\.O\.D\.O\.K\.\)/.test(text) && /Rat 1\/1 from Vren/.test(text)
       && /\? choose\/sacrifice: Rankle and Torbran/.test(text) && /→ \{"choose":\["0:5"\]\}/.test(text) && /person .*Riot Control/.test(text) && /ended: test/.test(text), text);
+    // prodlogs (6M9MC5 stopped with a question open; the log showed nothing, since a question was written only once answered)
+    {
+      const d2 = fs.mkdtempSync(path.join(os.tmpdir(), 'ptlog-'));
+      const s2 = new Session({ id: 'g2', accountId: 3, seed: 7, logDir: d2, human: { commander: 'Tymna the Weaver', name: 'T' }, opponents: [{ commander: 'Volo, Guide to Monsters' }, { commander: 'Talrand, Sky Summoner' }, { commander: 'Satya, Aetherflux Genius' }] });
+      s2.code = 'WAIT01';
+      s2.adapter = { emit: () => {}, ask: () => new Promise(() => {}), inward: () => true };
+      s2.openGameLog();
+      s2.adapter.emit({ type: 'move', seat: 1, card: { name: 'Mountain' }, from: 'hand', to: 'battlefield', fromSeat: 1, toSeat: 1, tapped: true, text: 'Talrand plays Mountain' });
+      s2.adapter.ask({ kind: 'priority', text: 'Your upkeep. You have priority.', legal: [{ label: 'Cast Stroke of Midnight' }], default: { type: 'pass' } });
+      s2.closeGameLog('test');
+      const t2 = fs.readFileSync(path.join(d2, fs.readdirSync(d2)[0]), 'utf8');
+      check('a question still waiting for its answer is in the log', /\? priority: Your upkeep\. You have priority\. \| can: Cast Stroke of Midnight/.test(t2) && !/^\s*[\d.]+\s+→/m.test(t2), t2);
+      check('a permanent that enters tapped says so (an AI land tapped for mana the turn it is played has no tap line)', /Mountain: hand → battlefield \(tapped\)\]/.test(t2), t2);
+      fs.rmSync(d2, { recursive: true, force: true });
+    }
+    {
+      const { execFileSync } = require('child_process');
+      const v = execFileSync(process.execPath, ['-e', "process.stdout.write(String(require('./lib/playtest/session').engineVersion()))"], { cwd: path.join(__dirname, '..'), env: Object.assign({}, process.env, { GIT_DIR: '/nonexistent-git-dir', GIT_COMMIT: '0e76c9b9041bbedde413438f687fd084562c7cf5' }) }).toString();
+      check('with no git checkout (the prod image), the engine version is the build\'s GIT_COMMIT, not "unknown"', v === '0e76c9b90', v);
+    }
     for (let i = 0; i < 5; i++) new GameLog(dir, 'K' + i, {}, { keep: 3 }).close();
     check('only the newest logs are kept', fs.readdirSync(dir).length === 3, fs.readdirSync(dir));
     fs.rmSync(dir, { recursive: true, force: true });

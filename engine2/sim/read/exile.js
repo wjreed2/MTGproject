@@ -93,7 +93,7 @@ function cardFacts(def) {
     // (T326: "put a card exiled with it into its owner's graveyard", Foreboding Steamboat: 'linked_to_gy')
     // (T257: "if a card is exiled with it" / "if there are cards exiled with it" (Smirking Spelljacker): its own exiles, 607.2a)
     // (e2 The Aesir Escape Valhalla: a later chapter's "the exiled card" is the one chapter I exiled, linked to the Saga, 607.2a)
-    marks: /\b(?:all|each) (?:[a-z]+ )?cards? you own exiled with it\b/.test(dt) /* T326 (S.S. Botany Bay) */ || /\bpower and toughness are each equal to the exiled card'?s mana value\b/.test(dt) || /'s power is equal to the total power of the exiled cards and its toughness is equal to their total toughness\b/.test(dt) /* c5c34c (Sutured Ghoul) */ || (/\bthis saga\b/.test(dt) && /\bii — [^\n]*\bthe exiled card\b|\biii — [^\n]*\bthe exiled card\b/.test(dt)) || /\bexiled with (?:this (?:artifact|creature|enchantment|permanent|land|planeswalker|vehicle|saga|equipment|battle)|~)(?!\w)|\bassimilate an? (?:[a-z]+ )?card exiled with it\b|\bbecomes? a copy of (?:an?|target) (?:[a-z]+ )?card exiled with (?:it|~)(?!\w)|\bleaves the battlefield, each player returns to (?:the battlefield|their hand) all cards they own exiled with it\b|\b(?:all|each) (?:(?:permanent|creature|artifact|enchantment|land|instant|sorcery) )?cards? exiled with it\b|\bof any of the exiled cards' colou?rs\b|\bshares a card type with the exiled card\b|\bwith the same name as the exiled card\b|\bif (?:a card is|there are (?:[a-z0-9]+ or more )?cards) exiled with it\b|\bput an? (?:[a-z]+ )?card exiled with it into its owner'?s graveyard\b|\bas long as a card exiled with it has [a-z ]+\b|\bleaves the battlefield, the exiled card'?s owner may cast that card\b|\b(?:dies|leaves the battlefield), put the cards exiled with it into their owners?'?s?'? hands?\b|\bfor as long as you control [^,]+, you may play one of the exiled cards\b/.test(dt) ||!!(def.keywords && def.keywords.has && def.keywords.has('imprint')),
+    marks: /\b(?:all|each) (?:[a-z]+ )?cards? you own exiled with it\b/.test(dt) /* T326 (S.S. Botany Bay) */ || /\bexile that card\.[^]*\bas long as [^,]+, you may cast the exiled card, and mana of any type can be spent to cast that spell\b/.test(dt) /* tw a35 (Null Summoner) */ || /\bpower and toughness are each equal to the exiled card'?s mana value\b/.test(dt) || /'s power is equal to the total power of the exiled cards and its toughness is equal to their total toughness\b/.test(dt) /* c5c34c (Sutured Ghoul) */ || (/\bthis saga\b/.test(dt) && /\bii — [^\n]*\bthe exiled card\b|\biii — [^\n]*\bthe exiled card\b/.test(dt)) || /\bexiled with (?:this (?:artifact|creature|enchantment|permanent|land|planeswalker|vehicle|saga|equipment|battle)|~)(?!\w)|\bassimilate an? (?:[a-z]+ )?card exiled with it\b|\bbecomes? a copy of (?:an?|target) (?:[a-z]+ )?card exiled with (?:it|~)(?!\w)|\bleaves the battlefield, each player returns to (?:the battlefield|their hand) all cards they own exiled with it\b|\b(?:all|each) (?:(?:permanent|creature|artifact|enchantment|land|instant|sorcery) )?cards? exiled with it\b|\bof any of the exiled cards' colou?rs\b|\bshares a card type with the exiled card\b|\bwith the same name as the exiled card\b|\bif (?:a card is|there are (?:[a-z0-9]+ or more )?cards) exiled with it\b|\bput an? (?:[a-z]+ )?card exiled with it into its owner'?s graveyard\b|\bas long as a card exiled with it has [a-z ]+\b|\bleaves the battlefield, the exiled card'?s owner may cast that card\b|\b(?:dies|leaves the battlefield), put the cards exiled with it into their owners?'?s?'? hands?\b|\bfor as long as you control [^,]+, you may play one of the exiled cards\b/.test(dt) ||!!(def.keywords && def.keywords.has && def.keywords.has('imprint')),
     // (T291: "…return the exiled card to its owner's hand" (Mesmeric Fiend, Angel of Serenity): the same link, to the hand)
     link: /\bwhen this [a-z]+ leaves the battlefield, return the exiled cards? to (?:the battlefield under (?:its|their) owner'?s'? control|(?:its|their) owners?'?s?'? (?:hands?|graveyards?))\b/.test(dt)   // (c5 Gravegouger: graveyard)
       || /\bwhen this [a-z]+ leaves the battlefield, put the exiled cards? onto the battlefield under (?:its|their) owner'?s'? control\b/.test(dt)   // (T326, Savior of Ollenbock)
@@ -411,7 +411,8 @@ function classify(e, rd, w, at, def, a) {
     if (m && c) return set('later', { what: /token/.test(m[1]) ? 'made_tokens' : 'last', when: c[1] === 'your' ? (c[2] === 'upkeep' ? 'yourUpkeep' : 'yourEnd') : (c[2] === 'upkeep' ? 'upkeep' : 'end'), condRead: true }); }
 
   if (/^imprint\b[^.]*exile target land you control/.test(at)) return set('imprint', { from: 'battlefield' });
-  if (/\bairbend\b/.test(w) || e.keyword === 'airbend') return set('airbend', { spare: /choose up to one target creature, then/.test(w) });
+  // (b95 Appa, Loyal Sky Bison: "airbend another target nonland permanent you control": the data's object lost "nonland"; rd.nonland narrows it)
+  if (/\bairbend\b/.test(w) || e.keyword === 'airbend') return set('airbend', { spare: /choose up to one target creature, then/.test(w), nonland: /\btarget nonland permanents?\b/.test(w) && !!(e.target && e.target.object) && !(e.target.object.types || []).includes('nonland') && !/\bnonland\b/i.test(String(e.target.object.text || '')) });
   if (/^exile x target creatures$/.test(w) || /(?:^|\.\s+)its controller manifests the top card of their library(?:\.|$)/m.test(at)) return set('x_creatures');
 
   // the trigger's card in a graveyard / this card in its graveyard ("exile it")
@@ -476,6 +477,9 @@ function classify(e, rd, w, at, def, a) {
   if (/^exile it if it had an? [a-z+\/0-9-]+ counter on it$/.test(w) && f.or_self && from === 'graveyard') w = 'exile it';
   // T326 (Whippoorwill): "When the creature dies this turn, exile the creature.": the delayed trigger's dead creature (effects.js runList FLOW 27)
   if (w === 'exile the creature' && from === 'graveyard' && e.condition && /^when the creature dies this turn$/i.test(String(e.condition.text || '').trim())) w = 'exile it';
+  // tw a15 (Timothar, Baron of Bats: "… dies, you may pay {1} and exile it"): the payment is the effect's condition ("you may pay {1}",
+  // filed on it); this step is "exile it" (the data's filter "the creature that died" is the event's card)
+  if (/^you may pay (?:\{[^}]+\})+ and exile it$/.test(w) && e.condition && /^you may pay (?:\{[^}]+\})+$/i.test(String(e.condition.text || '').trim())) w = 'exile it';
   if (/^(?:you may )?exile (?:it|that card|that creature)(?: from (?:your|its owner'?s|their) graveyard)?$/.test(w) && from !== 'library' && from !== 'hand' && from !== 'stack') {
     if (f.or_self) return set('it', { it: 'self', alsoBattlefield: true });
     // T189: a trigger about this permanent alone ("When this permanent is put into a graveyard from the battlefield, exile it"):
@@ -659,6 +663,12 @@ function classify(e, rd, w, at, def, a) {
       : /\b(?:that player|defending player|an opponent)'?s? library\b|^(?:that player|defending player) exiles\b|\btheir library\b/.test(w) || (/exile one of them/.test(w) && /target opponent'?s library/.test(at)) ? 'that'
       : 'you';
     if (whose === 'that' && /\btarget (?:opponent|player)'?s library\b/.test(at)) whose = 'target';
+    // mix25 (Mohiam, Imperial Truthsayer): "exile the top card of two target players' libraries": each of them (effects.js exilePlayers 'target_players')
+    { const tp = /^exile the top card of (two|three) target players'? libraries$/.exec(w); if (tp) { whose = 'target_players'; rd.count = { n: tp[1] === 'two' ? 2 : 3 }; } }
+    // b81 (Petty Larceny): "… exile those cards face down. You may play those cards for as long as they remain exiled, and mana of any
+    // type can be spent to cast them": the cards exiled are playable by this player (effects.js exileBy: grant, rd.playThem)
+    { const pm = /\. you may play those cards for as long as they remain exiled(, and mana of any type can be spent to cast them)?$/.exec(w);
+      if (pm && /^exile those cards\b/.test(w)) rd.playThem = { dur: 'exiled', anyMana: !!pm[1], verb: 'play' }; }
     // T326 (Breeches, Brazen Plunderer): "Whenever one or more Pirates you control deal damage to your opponents, exile the top card of
     // each of those opponents' libraries": only the opponents that damage was dealt to (effects.js exilePlayers 'damaged')
     if (/\beach of those opponents'? libraries\b/.test(w) && /\bdeals? (?:combat )?damage to (?:your opponents|one or more (?:of your )?opponents)\b/.test(at)) whose = 'damaged';
@@ -944,6 +954,11 @@ function blinkAfter(e, list) {
   return !!(nx && nx.op === 'reanimate' && nx.zone_from === 'exile' && !nx.condition && !/\bat the beginning of\b/i.test(nx.text || ''));
 }
 
+function backLater(e, list) {
+  const i = list.indexOf(e), nx = i >= 0 ? list[i + 1] : null;
+  return !!(nx && !nx.condition && (nx.op === 'reanimate' || nx.op === 'return_from_gy' || nx.op === 'gain_control') && /^(?:then )?return (?:it|that card|them|those cards|that creature|the exiled card|the exiled cards) to the battlefield under (?:its|their) owner'?s'? control at the beginning of the next end step\.?$/i.test(String(nx.text || '').trim()));
+}
+
 function walkAbility(a, def) {
   const list = listOf(a.effects, []);
   const exiles = list.filter(e => e.op === 'exile');
@@ -956,6 +971,9 @@ function walkAbility(a, def) {
     if (!lc(e.text)) { while (k < cl.length && used.has(k)) k++; if (k < cl.length) { used.add(k); c = cl[k++]; } }
     const rd = read(e, a, def, c);
     if (rd && rd.form === 'permanent') rd.blink = !!(rd.blinkWords || blinkAfter(e, list));
+    // (mix65, Test of Priorities: "Exile target creature you control. Return that card to the battlefield under its owner's control at
+    // the beginning of the next end step." cast on its commander, which went to the command zone): the step after brings it back later
+    if (rd && rd.form === 'permanent' && !rd.blink) rd.backLater = backLater(e, list);
     if (rd && rd.form === 'turn_instead') { const nx = list[list.indexOf(e) + 1];
       if (nx && nx.op === 'reanimate' && /^return (?:it|them) to the battlefield under (?:its|their) owner'?s'? control at the beginning of the next end step\.?$/.test(lc(nx.text))) { rd.back = nx; nx.rdBy = 'exile'; } }
   }

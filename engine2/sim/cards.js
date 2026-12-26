@@ -1610,10 +1610,24 @@ function castOptions(def, entry) {
   def.manaReadsOpp = (def.abilities || []).some(a => (a.effects || []).some(e => e && e.op === 'add_mana' && e.rd && e.rd.colours === 'could_produce' && e.rd.whose === 'opp'));
   // "…: Creatures you control gain indestructible until end of turn. The Ring tempts you." (Boromir): the data drops a closing
   // "The Ring tempts you." sentence that is not an effect of its own; it is put back (runList's ring branch runs it).
+  // prodlogs (Rakdos, the Showstopper, prod's data): "flip a coin for each creature that isn't a Demon, Devil, or Imp. Destroy each
+  // creature whose coin comes up tails." filed as ONE destroy of every such creature under the condition "whose coin comes up
+  // tails" (read as nothing: no creature died). It is put in the shape read/repeat_for_each.js reads (coin_destroy): a
+  // repeat_for_each over those creatures with a flip under it, then the destroy.
+  for (const r of def.triggers || []) {
+    const t = String((r.a && r.a.text) || ''), effs = (r.a && r.a.effects) || [], e0 = effs[0], ob = e0 && e0.target && e0.target.object;
+    if (effs.length === 1 && e0.op === 'destroy' && e0.condition && /^whose coin comes up tails$/i.test(String(e0.condition.text || '').trim()) && ob && ob.all
+      && /flip a coin for each creature that isn'?t an? [a-z]+(?:, [a-z]+)*,? or (?:an? )?[a-z]+\. destroy each creature whose coin comes up tails\.?$/i.test(t))
+      r.a = Object.assign({}, r.a, { effects: [{ op: 'repeat_for_each', n: { kind: 'count', of: Object.assign({}, ob) }, sub: [{ op: 'flip_coin' }] },
+        Object.assign({}, e0, { condition: null, target: Object.assign({}, e0.target, { object: Object.assign({}, ob, { text: 'each creature whose coin comes up tails' }) }) })] });
+  }
   for (const k of ['activated', 'triggers', 'statics']) for (const r of def[k] || []) {
     const t = String((r.a && r.a.text) || ''), effs = (r.a && r.a.effects) || [];
     if (effs.length && /(?:^|[.:]\s+)the ring tempts you\.?\s*$/i.test(t) && !effs.some(e => /ring tempts you/i.test(String(e.text || ''))))
       r.a = Object.assign({}, r.a, { effects: effs.concat([{ op: 'ring_tempts', text: 'The Ring tempts you.' }]) });
+    // (tw a69 game 19, Ringsight: "The Ring tempts you. Search your library for …": an opening sentence dropped the same way)
+    else if (effs.length && /^the ring tempts you\.\s+\S/i.test(t) && !effs.some(e => /ring tempts you/i.test(String(e.text || ''))))
+      r.a = Object.assign({}, r.a, { effects: [{ op: 'ring_tempts', text: 'The Ring tempts you.' }].concat(effs) });
   }
   require('./copies').parse(def);             // "enter as a copy of …, except it has "…"" (Copycrook)
   require('./read/pump').parse(def);          // P2: what each "gets +N/+N" says (e.rd), read once
@@ -1806,7 +1820,7 @@ function formDefs(def, entry) {
   }
 }
 /** The def a copy of this permanent copies: a bestowed Aura's status is not copiable (its card is), a prototype is (718.3c). */
-const copyFace = d => (d && d.bestowed ? d.formBase : d);
+const copyFace = d => (d && (d.bestowed || d.becameAura) && d.formBase ? d.formBase : d);   // (tw a31 game 51: Clever Impersonator copying Necromancy: the Aura it became is no copiable value, 707.2)
 
 // Changeling: every creature type. Any subtype word that is not a land, artifact, enchantment or spell type counts.
 const NON_CREATURE_SUBS = new Set(['plains', 'island', 'swamp', 'mountain', 'forest', 'desert', 'gate', 'cave', 'sphere', 'lair', 'locus', 'mine', 'tower', 'power-plant', 'urza\'s', 'town',
@@ -1844,6 +1858,12 @@ function finishDef(def) {
   // P51: changeling (702.73a) and devoid (702.114a) from read/keyword.js (rdKw); "is every creature type" is a static of its own
   if ((def.keywords.has('changeling') && require('./read/keyword').kw1(def, 'changeling')) || selfEveryType(def)) { def.subLc = everyType(def.subLc); def.changeling = true; }
   if (def.keywords.has('devoid') && require('./read/keyword').kw1(def, 'devoid')) def.colors = [];
+  // twin a7 (Nearby Planet: "Rangeling (This card is every land type, …)"): a land with every land type (a characteristic, in every zone),
+  // so the basic types' mana abilities (305.6, layers.js intrinsicMana); the data's static change_type is these words
+  if (def.types.has('land') && /^rangeling\b/im.test(String(def.text || ''))) {
+    const LT = ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest', 'Desert', 'Gate', 'Lair', 'Locus', 'Cave', 'Sphere', 'Town', 'Urza\'s', 'Mine', 'Power-Plant', 'Tower'];
+    def.subtypes = [...new Set([...(def.subtypes || []), ...LT])]; def.subLc = [...new Set([...(def.subLc || []), ...LT.map(x => x.toLowerCase())])];
+    def.rangeling = true; }
   enterChoiceStatic(def);                       // e2 (Umori): before the abilities are sorted by kind
   castOrCycle(def);                             // e2 (Drownyard Lurker): "When you cast or cycle ~" is two triggers
   phasesInTrigger(def);                         // e2 (King of the Oathbreakers): a phase-in trigger filed as an enters trigger
@@ -3482,6 +3502,13 @@ function tokenAbilities(text, name) {
   take(/whenever this (?:token|creature) blocks a creature, that creature doesn'?t untap during its controller'?s next untap step\.?/i, () => ({ kind: 'triggered',
     trigger: { event: 'block', subject: { or_self: true }, controller_scope: 'you' },
     effects: [{ op: 'restriction', restriction_kind: 'cant_untap', target: { who: 'any', object: { types: ['creature'], text: 'that creature (the creature blocked)' } }, duration: 'while_condition', text: "doesn't untap during its controller's next untap step" }] }));
+  // tw a53 (Greensleeves, Maro-Sorcerer's Giant Badger): "Whenever this token blocks, it gets +2/+2 until end of turn." (and attacks / attacks
+  // or blocks / becomes blocked): a pump of itself on that event
+  take(/whenever this (?:token|creature) (attacks or blocks|attacks|blocks|becomes blocked), it gets \+(\d+)\/\+(\d+) until end of turn\.?/i, m => {
+    const w = m[1].toLowerCase(), eff = () => [{ op: 'pump', pump: { p: +m[2], t: +m[3] }, target: { who: 'you', object: { or_self: true } }, duration: 'eot', text: 'it gets +' + m[2] + '/+' + m[3] + ' until end of turn' }];
+    const trig = ev => ({ kind: 'triggered', trigger: { event: ev, subject: { or_self: true }, controller_scope: 'you' }, effects: eff(), text: m[0].trim() });
+    if (w === 'attacks or blocks') { out.push(trig('block')); return trig('attack'); }
+    return trig(w === 'attacks' ? 'attack' : w === 'blocks' ? 'block' : 'becomes_blocked'); });
   // T326: "When this token becomes the target of a spell, sacrifice it." (Jace, Cunning Castaway's Illusion): the trigger the card
   // data files for Labyrinth Guardian's same words
   // e2 (Vrondiss, Rage of Ancients' Dragon Spirit): "When this token deals damage, sacrifice it."
@@ -3630,6 +3657,9 @@ function tokenAbilities(text, name) {
     effects: [{ op: 'explore', who: 'target', times: { kind: 'fixed', value: 1 }, target: { who: 'you', object: { types: ['creature'], controller: 'you' }, n_targets: 1 }, text: 'Target creature you control explores.' }], text: MAP_TEXT }));
   // T82: "At the beginning of the end step, sacrifice / exile this token / permanent" (a token copy's exception: Electroduplicate, Heat
   // Shimmer, Minion Reflector, Chandra, Flameshaper): each end step, any player's (Ball Lightning's trigger)
+  // tw a82 (Face Yourself's copies: "At the beginning of the end step, if you don't control a planeswalker, sacrifice this creature."):
+  // the same, its intervening "if" checked as it resolves (603.4)
+  take(/at the beginning of the end step, if you don'?t control a planeswalker, sacrifice this (?:token|permanent|creature)\.?/i, () => ({ kind: 'triggered', trigger: { event: 'end_step', controller_scope: 'any' }, effects: [{ op: 'sacrifice_forced', condition: { text: "If you don't control a planeswalker" }, target: { who: 'you', object: { or_self: true } } }] }));
   take(/at the beginning of the end step, sacrifice this (?:token|permanent|creature)\.?/i, () => ({ kind: 'triggered', trigger: { event: 'end_step', controller_scope: 'any' }, effects: [{ op: 'sacrifice_forced', target: { who: 'you', object: { or_self: true } } }] }));
   take(/at the beginning of the end step, exile this (?:token|permanent|creature)\.?/i, () => ({ kind: 'triggered', trigger: { event: 'end_step', controller_scope: 'any' }, effects: [{ op: 'exile', zone_from: 'battlefield', zone_to: 'exile', target: { who: 'you', object: { or_self: true } }, text: 'exile this token' }] }));   // (Heat Shimmer, Twinflame's kin)
   // T91: "Exile this creature at end of combat." (Delina, Wild Mage's copies): the trigger:turn_ends head (read/trigger_turn_ends.js) reads "At end of combat, ..."
@@ -3767,7 +3797,7 @@ function tokenDef(spec) {
   // loyalty lines, each "[±N]: <effect>" built as a printed loyalty ability (finishDef: cost.other the loyalty, 606.4); every line or none
   let pwAbs = null;
   if (spec.abilities_text && /\bplaneswalker\b/i.test(String(spec.types || ''))) {
-    const lines = String(spec.abilities_text).split(/\n+|[.;]\s+(?=\[)/).map(x => x.trim()).filter(Boolean), out = [];   // (newlines, "; " or ". " between the lines: Theorist's Sanctum, Jace's Machinations)
+    const lines = String(spec.abilities_text).split(/\n+|[.;]\s+(?=\[)|\s+(?=\[[+\-−–]?\d+\]:)/).map(x => x.trim()).filter(Boolean), out = [];   // (mix24: "[−1]: Surveil 1 [−3]: Draw a card." run together)   // (newlines, "; " or ". " between the lines: Theorist's Sanctum, Jace's Machinations)
     for (const l of lines) { const m = /^\[([+\-−–]?\d+)\]:\s*(.+)$/.exec(l); const cg = m ? require('./rules').compileGranted('{1}: ' + m[2]) : null;
       if (!cg || !(cg.effects || []).length) break; out.push({ kind: 'activated', cost: { other: m[1] }, effects: JSON.parse(JSON.stringify(cg.effects)), text: l }); }
     if (lines.length && out.length === lines.length) pwAbs = out;

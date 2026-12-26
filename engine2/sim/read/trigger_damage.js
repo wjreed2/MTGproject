@@ -222,7 +222,10 @@ function readRd(rec, def) {
   // "When Derevi enters and whenever a creature you control deals combat damage to a player": the damage half (the enters half
   // is its own record, the etb reader's)
   let pair = null;
-  const text1 = text.replace(/^when [^,—]*? enters(?: the battlefield)? and (whenever )/i, (w, x) => { pair = true; return x; });
+  let text1 = text.replace(/^when [^,—]*? enters(?: the battlefield)? and (whenever )/i, (w, x) => { pair = true; return x; });
+  // trip (Sahir, Visitor in Darkness): "Whenever a source you control deals exactly 1 damage to you and whenever a spell or ability you
+  // control causes you to lose exactly 1 life, …": the damage half (the loss half is the data's lifeloss record, read/trigger_life.js)
+  text1 = text1.replace(/^(whenever [^,]*? deals? (?:exactly \d+ )?damage [^,]*?) and whenever [^,]*? causes? you to lose (?:exactly \d+ )?life,/i, (w, x) => { pair = true; return x + ','; });
   if (/\band whenever\b/i.test(text1)) return { unread: 'two triggers in one: ' + t0.slice(0, 90) };
   let h = headOf(text1);
   if (!h) return { unread: 'no "when / whenever" head: ' + t0.slice(0, 90) };
@@ -234,6 +237,10 @@ function readRd(rec, def) {
   // this combat" (Captain Howler, Stensian Sanguinist, Love on the Battlefield, Surge to Victory): a delayed trigger the ability
   // or spell before it makes (603.7c), for the rest of the turn or of this combat, about the creatures that ability named
   // (bound); armed by Game#armLater (g.untilEotWhen), never from the card's own scan
+  // tw a33 (Tamiyo, Upriser Crowned): "Whenever one or more creatures deal combat damage to you while you're the monarch": checked as the
+  // damage is dealt (sp.monarch, damage-events.js); the data's condition is these words
+  let monarch = false;
+  { const m = /^(.+) while (?:you're|you are) the monarch$/.exec(h); if (m) { monarch = true; h = m[1]; } }
   let later = null, bound = false;
   { const m = /^(.+) this (turn|combat)$/.exec(h); if (m) { later = m[2]; h = m[1]; } }
   // c5c34c (Glyph of Life: a granted "Whenever that creature is dealt damage by an attacking creature this turn"): the grant itself lasts
@@ -250,6 +257,7 @@ function readRd(rec, def) {
   if (sp && later) { sp.later = later; sp.bound = bound; }
   if (!sp) return { unread: h.slice(0, 110) };
   if (pair) sp.pair = true;
+  if (monarch) { sp.monarch = true; if (/^while (?:you're|you are) the monarch$/.test(lc(rec.a.trigger && rec.a.trigger.condition && rec.a.trigger.condition.text).trim().replace(/[.,]$/, ''))) { sp.condRead = true; return sp; } }
   // T281: "<recipients> are dealt [combat] damage, if any of that damage was dealt by <a source>" (Mindblade Render): an
   // intervening if (603.4) over the same batch: the instance counts only when one of its records has such a source
   { const c = lc(rec.a.trigger && rec.a.trigger.condition && rec.a.trigger.condition.text).trim().replace(/[.,]$/, '');

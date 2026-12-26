@@ -254,6 +254,9 @@ function read(e, a, def, cl) {
   Object.defineProperty(e, 'rd', { value: rd, enumerable: false, writable: true, configurable: true });
   // (T326, Binding Negotiation: a copy of the effect with no words of its own (runList clones the branch's sub): its sentence in the ability's text)
   if (!own && !(cl && VERB.test(cl)) && e.zone_from === 'exile' && a && a.text) { const fm = /\b(?:otherwise, )?you may put a face-up exiled card they own into their graveyard\b/.exec(lc(a.text)); if (fm) { rd.words = fm[0]; classify(e, rd, fm[0], a, def); return rd; } }
+  // twin a8 (Increasing Confusion: "… If this spell was cast from a graveyard, that player mills twice that many cards instead.", the branch's
+  // mill filed with no words): that sentence's clause
+  if (!own && !(cl && VERB.test(cl)) && a && a.text && e.n && /^twice that many$/i.test(String(e.n.formula || '').trim())) { const tm = /\b(that player mills twice that many cards) instead\b/.exec(lc(a.text)); if (tm) { rd.words = tm[1]; classify(e, rd, tm[1], a, def); if (/\bmills x cards\b/.test(lc(a.text))) rd.twiceX = true; return rd; } }   // (twiceX: the first mill's X, twice: effects.js millOp)
   if (!own && !(cl && VERB.test(cl))) {
     // no words at all: the data's fields only (an older IR effect): a plain mill of the data's amount by the data's player
     const who = { you: 'you', target_player: 'target_player', target_opponent: 'target_opponent', each_player: 'each_player', each_opponent: 'each_opponent' }[(e.target && e.target.who) || 'you'];

@@ -123,7 +123,7 @@ function renownTriggers(def) {
 
 function parse(def) {
   if (!def || !def.keywords || typeof def.keywords.keys !== 'function') return def;
-  const lines = linesOf(def), rd = def.rdKw || {};
+  const lines = linesOf(def), rd = Object.assign({}, def.rdKw);   // (tw a15: a derived def (layers.js, a type change) shares the printed def's rdKw: its granted keywords' "(no printed line)" were written into the printed card's and reported at the next seat's audit)
   for (const k of def.keywords.keys()) { const n = String(k).toLowerCase(); if ((DONE.includes(n) || /cycling$/.test(n)) && (!(n in rd) || n === 'double' || n === 'triple' || n === 'heal' || n === 'discover' || n === 'earthbend' || n === 'prepared')) rd[n] = readOne(def, n, lines); }   // P55c: 'double' is read again once the effect readers have run (cards.js)
   def.rdKw = rd;
   return def;
@@ -162,7 +162,10 @@ function plotByExile(def) { return [].concat((def && def.abilities) || []).some(
   // e2 (Kellan Joins Up): "you may exile a nonland card … from your hand. If you do, it becomes plotted" (read/play_from_zone.js 'plotted')
   || /\byou may exile an? (?:nonland )?card (?:with mana value \d+ or less )?from (?:your hand|among them)\. if you do, it becomes plotted\b/i.test(String(a.text || ''))
   // T326 day A (Jace Reawakened): "You may exile a nonland card … from your hand. If you do, it becomes plotted." (read/grant_keyword.js form 'plotted')
-  || ((a.effects || []).some(e => e && e.op === 'exile') && (a.effects || []).some(e => e && e.op === 'grant_keyword' && /^it becomes plotted\.?$/i.test(String(e.text || '').trim()))))); }   // (e2, Make Your Own Luck: "from among them", read/grant_keyword.js 'plotted')
+  || ((a.effects || []).some(e => e && e.op === 'exile') && (a.effects || []).some(e => e && e.op === 'grant_keyword' && /^it becomes plotted\.?$/i.test(String(e.text || '').trim())))
+  // mix25 (Mohiam, Imperial Truthsayer): "exile the top card of two target players' libraries. For each nonland card exiled this way, …
+  // it becomes plotted" (read/play_from_zone.js 'plotted': each for its owner)
+  || ((a.effects || []).some(e => e && e.op === 'exile') && (a.effects || []).some(e => e && e.op === 'play_from_zone' && /^it becomes plotted(?:; its owner may cast it as a sorcery on a later turn without paying its mana cost)?\.?$/i.test(String(e.text || '').trim()))))); }   // (e2, Make Your Own Luck: "from among them", read/grant_keyword.js 'plotted')
 function costOf(def, lines, name, manaOnly) {
   const p = String(def.keywords.get(name) || '').trim();
   let words = null, line = null;
@@ -402,8 +405,11 @@ SPECIAL.enchant = (def, lines) => {
 function enchantOf(def) {
   if (!def || !def.keywords || !def.keywords.has || !def.keywords.has('enchant')) return null;
   if (!def.rdKw || !('enchant' in def.rdKw)) {   // only this keyword: cards.js asks before the card's other records exist
-    const rd = def.rdKw || {}; rd.enchant = readOne(def, 'enchant', linesOf(def));
-    if (!def.rdKw) try { Object.defineProperty(def, 'rdKw', { value: rd, writable: true, enumerable: true, configurable: true }); } catch (_) { def.rdKw = rd; }
+    // (tw a31 game 51: a def made from another (Necromancy's "becomes an Aura with enchant …", Object.create of the card) inherits the
+    // card's rdKw: its own copy is written, never the card's, or the card itself reads as having an unread enchant line)
+    const own = !!def.rdKw && Object.prototype.hasOwnProperty.call(def, 'rdKw');
+    const rd = own ? def.rdKw : Object.assign({}, def.rdKw || {}); rd.enchant = readOne(def, 'enchant', linesOf(def));
+    if (!own) try { Object.defineProperty(def, 'rdKw', { value: rd, writable: true, enumerable: true, configurable: true }); } catch (_) { def.rdKw = rd; }
   }
   const r = def.rdKw.enchant;
   return r && !r.unread ? r : null;
@@ -2234,7 +2240,7 @@ SPECIAL.recover = (def, lines) => {
   return rc ? { param: null, restriction: null, cost: c, recover: rc, n: 1 } : { unread: ls[0] };
 };
 SPECIAL.prepared = (def, lines) => {
-  const ls0 = lines.map(l => l.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim()).filter((l, i, a) => /\bprepared\b/i.test(l) && a.indexOf(l) === i);
+  const ls0 = lines.map(l => l.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim()).filter((l, i, a) => /\b(?:un)?prepared\b/i.test(l) && a.indexOf(l) === i);   // (twin a5 Infinite Coursework: "unprepared" only)
   // T8: a line that is two printed lines run together (Stensian Sanguinist's data) is not a second "becomes prepared"
   const ls = ls0.filter(l => !ls0.some(x => x !== l && x.length < l.length && l.endsWith(x)));
   let self = 0;
@@ -2245,6 +2251,10 @@ SPECIAL.prepared = (def, lines) => {
     if (!e) continue;
     // e3e415 (Biblioplex Tomekeeper: "• Target creature becomes prepared." / "• Target creature becomes unprepared."): another creature's
     // designation, filed as change_type: e.rdPrepT (effects.js change_type: only a creature with a prepare spell becomes prepared, 722.3a)
+    // twin a5 (Infinite Coursework: "When this Aura enters, tap enchanted creature. It becomes unprepared."): the enchanted creature
+    if (e.op === 'change_type' && /^it becomes unprepared\.?$/i.test(String(e.text || '').trim()) && /^enchanted creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim())) { e.rdPrepHost = 'off'; tgtPrep++; continue; }
+    // twin a5 (Codie, Ravenous Codex: "{W}{U}{B}{R}{G}, {T}: Each creature you control becomes prepared."): each of ours that can
+    if (e.op === 'grant_ability' && /^each creature you control becomes prepared\.?$/i.test(String(e.text || '').trim())) { e.rdPrepAll = true; tgtPrep++; continue; }
     { const pm = e.op === 'change_type' && e.target && e.target.n_targets === 1 && ((e.target.object && e.target.object.types) || []).join() === 'creature' && /^target creature becomes (un)?prepared\.?(?: \(choose up to one\))?$/i.exec(String(e.text || '').trim());
       if (pm) { e.rdPrepT = pm[1] ? 'off' : 'on'; tgtPrep++; continue; } }
     if (e.op === 'grant_keyword' && /prepared/i.test(String(e.keyword || ''))) { let rd = e.rd; try { rd = rd || require('./grant_keyword').read(e, r.a || r, def); } catch (_) { rd = null; } if (rd && rd.form === 'prepared' && !/\btarget\b/i.test(String(e.text || ''))) self++; continue; }
@@ -2263,9 +2273,11 @@ SPECIAL.prepared = (def, lines) => {
   for (const l0 of ls) {
     const l = l0.replace(/\. activate only as a sorcery\.?$/i, '.');   // (T326 Lluwen: the activated ability's timing is read/activated.js's)
     // T39: "Target creature becomes prepared." read by read/grant_keyword.js (rd.target; effects.js prepares the target)
-    if (/^(?:\{[^}]+\}(?:, )?)+: target creature becomes prepared\.?$/i.test(l) && recs.some(r => ((r.a || r).effects || []).some(e => e && e.op === 'grant_keyword' && (() => { try { const x = e.rd || require('./grant_keyword').read(e, r.a || r, def); return x && x.form === 'prepared' && x.target; } catch (_) { return false; } })()))) continue;
+    if (/^(?:\{[^}]+\}(?:, )?)+: target creature (?:that attacked this turn )?becomes prepared\.?$/i.test(l) && recs.some(r => ((r.a || r).effects || []).some(e => e && e.op === 'grant_keyword' && (() => { try { const x = e.rd || require('./grant_keyword').read(e, r.a || r, def); return x && x.form === 'prepared' && x.target; } catch (_) { return false; } })()))) continue;
     if (tgtPrep && /^(?:• )?target creature becomes (?:un)?prepared\.?$/i.test(l)) continue;   // (e3e415: e.rdPrepT above)
     if (tgtPrep && /^when this creature enters, choose up to one —$/i.test(l)) continue;
+    if (tgtPrep && /^(?:when this aura enters, tap enchanted creature\. it becomes unprepared|(?:\{[^}]+\}(?:, )?)+: each creature you control becomes prepared)\.?$/i.test(l)) continue;   // (twin a5: e.rdPrepHost / e.rdPrepAll above)
+    if (/^whenever you cast a prepared spell, /i.test(l) && recs.some(r => (r.a || r).trigger && (r.a || r).trigger.event === 'cast_spell' && /\bprepared spell\b/i.test(String(((r.a || r).trigger.subject || {}).text || '')))) continue;   // (twin a5 Codie: read/trigger_cast_spell.js adj prepared)
     if (/\btarget creature becomes (?:un)?prepared\b|\bunprepared\b/i.test(l)) return { unread: l };
     if (/\benters prepared\.?$/i.test(l) && def.prepDef && def.entersPrepared) continue;
     if (/\bbecomes prepared\.?$/i.test(l) && def.prepDef) { need++; continue; }

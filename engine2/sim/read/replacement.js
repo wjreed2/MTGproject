@@ -320,6 +320,9 @@ const DRAW = [
   // T92: "If an opponent would draw a card except the first one they draw in each of their draw steps, instead that player skips
   // that draw and you draw a card" (Notion Thief): was 'moot' (opponents' scope), so it did nothing
   [/^if an opponent would draw a card except the first one they draw in each of their draw steps, instead that player skips that draw and you draw a card$/, () => ({ who: 'opp', cond: null, may: false, effect: 'steal', exceptDS: true })],
+  // tw (Hullbreacher): "If an opponent would draw a card except the first one they draw in each of their draw steps, instead you create a
+  // Treasure token" (Game#drawReplaced 'treasure': the draw is skipped, this card's controller makes the Treasure)
+  [/^if an opponent would draw a card except the first one they draw in each of their draw steps, instead you create a treasure token$/, () => ({ who: 'opp', cond: null, may: false, effect: 'treasure', exceptDS: true })],
   // T326 (Chains of Mephistopheles): "If a player would draw a card except the first one they draw in each of their draw steps, that player
   // discards a card instead. If the player discards a card this way, they draw a card. If the player doesn't discard a card this way, they
   // mill a card." (Game#drawReplaced 'discard_draw')
@@ -382,6 +385,9 @@ function one(rec, def) {
   // b25 (Phytohydra): "If damage would be dealt to this creature, put that many +1/+1 counters on it instead." (Game#damage: a
   // replacement, not a prevention, so it applies to damage that can't be prevented too, 615.1)
   { const m = /^if damage would be dealt to (?:this creature|~), put that many (\+1\/\+1|-1\/-1|[a-z]+) counters on (?:it|~|this creature) instead$/.exec(t); if (m && def && def.isPermanent !== false) return { form: 'dmg_own_counters', dmgOwnCounters: m[1], cls: { kind: 'read_elsewhere' } }; }
+  // tw a24 (Soul-Scar Mage): "If a source you control would deal noncombat damage to a creature an opponent controls, put that many
+  // -1/-1 counters on that creature instead." (Game#ncWither: the damage is dealt as -1/-1 counters, as wither's is, 702.80)
+  if (/^if a source you control would deal noncombat damage to a creature an opponent controls, put that many -1\/-1 counters on that creature instead$/.test(t) && def && def.isPermanent !== false) return { form: 'dmg_nc_wither', cls: { kind: 'read_elsewhere' } };
   // T326 (Delaying Shield): "If damage would be dealt to you, put that many delay counters on this enchantment instead." (Game#dmgExileGyInstead)
   { const m = /^if damage would be dealt to you, put that many ([a-z]+) counters on (?:this (?:enchantment|artifact|permanent)|~) instead$/.exec(t); if (m && def && def.isPermanent !== false) return { form: 'dmg_self_counters', dmgCounters: m[1], cls: { kind: 'read_elsewhere' } }; }
   // T215: replacements another part already plays, whose record the data also keeps: Krark's Thumb (read/flip_coin.js def.coinThumb,
@@ -593,6 +599,9 @@ function one(rec, def) {
     // a +1/+1 counter on it.": the may return as it enters (read/bounce.js asEnters), its counters 'did'
     || (e.op === 'bounce' && /^as ~ enters, you may return an? (?:nonland )?permanent you control to its owner'?s hand\. if you do, ~ enters with /.test(t) && (require('./bounce').read(e, a, null) || {}).asEnters)
     || (e.op === 'reveal' && /^as ~ enters, you may reveal an? ([a-z]+) card from your hand\. if you do or if you control an? \1, ~ enters with /.test(t))
+    // tw a74 game 6 (Arixmethes, Slumbering Isle: "~ enters tapped with five slumber counters on it"): the tapped half is the enters-tapped
+    // restriction's (Game enters tapped), the counters the put_counter's
+    || (e.op === 'restriction' && e.restriction_kind === 'enters_tapped' && /^~ enters tapped with (?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) [a-z+/0-9 ]+? counters? on it$/.test(t.trim()) && effs.some(x => x.op === 'put_counter'))
     // T326 (Ulamog's Despoiler): "As ~ enters, you may put two cards your opponents own from exile into their owners' graveyards. If
     // you do, ~ enters with four +1/+1 counters on it.": the may branch around the process (read/mill.js exiled_opp), its counters 'did'
     || (e.op === 'branch' && e.condition && RB.isRead(e.condition) && (e.sub || []).length === 1 && e.sub[0].op === 'mill' && (require('./mill').read(e.sub[0], a, null) || {}).form === 'exiled_opp'
@@ -843,6 +852,7 @@ function parse(def) {
     else if (rd.form === 'dmg_sac') { out.dmgSac = true; for (const e of rec.a.effects || []) if (e && e.op === 'sacrifice_forced') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }   // T326 (Dralnu)
     else if (rd.form === 'dmg_spirits') { out.dmgSpirits = true; for (const e of rec.a.effects || []) if (e && (e.op === 'remove_counter' || e.op === 'create_token' || e.op === 'prevent_damage')) Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }   // T326 (Sekki)
     else if (rd.form === 'dmg_own_counters') { out.dmgOwnCounters = rd.dmgOwnCounters; for (const e of rec.a.effects || []) if (e && e.op === 'put_counter') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }   // b25 (Phytohydra)
+    else if (rd.form === 'dmg_nc_wither') { out.dmgNcWither = true; for (const e of rec.a.effects || []) if (e && e.op === 'put_counter') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }   // tw a24 (Soul-Scar Mage)
     else if (rd.form === 'dmg_self_counters') { out.dmgCounters = rd.dmgCounters; for (const e of rec.a.effects || []) if (e && e.op === 'put_counter') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }   // T326 (Delaying Shield)
     else if (rd.form === 'dmg_mill_sub') { out.dmgMillSub = rd.dmgMillSub; for (const e of rec.a.effects || []) if (e && e.op === 'mill') Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }   // e2 (Undead Alchemist)
     else if (rd.form === 'dmg_to_counters') { out.dmgToCounters = rd.dmgToCounters; for (const e of rec.a.effects || []) if (e && (e.op === 'put_counter' || e.op === 'mill')) Object.defineProperty(e, 'rd', { value: { key: e.rd && e.rd.key, form: 'by', by: 'replacement' }, enumerable: false, writable: true, configurable: true }); }   // T326 (Szadek)
@@ -891,7 +901,7 @@ function parse(def) {
     }
   }
   if (out.toStatics) { for (const rec of out.toStatics) { def.replacements.splice(def.replacements.indexOf(rec), 1); (def.statics = def.statics || []).push(rec); } delete out.toStatics; }
-  def.rdReps = out.dmgOwnCounters || out.dmgPummel || out.foundry || out.deify || out.resolveExile || out.counterExilePlay || out.enterGatherTurn || out.enterShuffleTurn || out.nonbasicCTurn || out.loseNext || out.drawPlus || out.dmgExileGy || out.dmgExileLib || out.scryDraw || out.payLifeExile || out.dmgHeal || out.dmgSpirits || out.dmgSac || out.enterUnderOpp || out.loseInstead || out.attachChoose || out.dmgToCounters || out.dmgMillSub || out.dmgCounters || out.scryPlus || out.enterSac || out.enterExileTurn || out.gy.length || out.draw.length || out.gyTurn || out.enterExile || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.dieByHost || out.spellDie ? out : null;
+  def.rdReps = out.dmgNcWither || out.dmgOwnCounters || out.dmgPummel || out.foundry || out.deify || out.resolveExile || out.counterExilePlay || out.enterGatherTurn || out.enterShuffleTurn || out.nonbasicCTurn || out.loseNext || out.drawPlus || out.dmgExileGy || out.dmgExileLib || out.scryDraw || out.payLifeExile || out.dmgHeal || out.dmgSpirits || out.dmgSac || out.enterUnderOpp || out.loseInstead || out.attachChoose || out.dmgToCounters || out.dmgMillSub || out.dmgCounters || out.scryPlus || out.enterSac || out.enterExileTurn || out.gy.length || out.draw.length || out.gyTurn || out.enterExile || out.regenAuto || out.enterCost || out.day || out.openingHand || out.dieBySelf || out.dieByHost || out.spellDie ? out : null;
   return def;
 }
 /** The unread replacement abilities of a card (the lock: words:replacement). */
@@ -910,4 +920,7 @@ function readRow(row) {
 
 const SHARED_DRAW = /\bif a player would draw a card, that player exiles the top card of one of their opponents'? libraries face down instead\b/;
 const LAND_EQ = /^if an opponent who controls at least as many lands as you do would put a land onto the battlefield, that player instead puts that land onto the battlefield then sacrifices a land of their choice$/;
-module.exports = { gyExileEnter, gyExileEnterText, LAND_EQ, SHARED_DRAW, cycloneOf, COUNTER_EXILE, GATHER, EACH_PLAY, read, parse, unreadOf, readRow, classify, OPENING, LOOK_DRAW, REVEAL_DRAW, PAY_MILL_DRAW, DONT_BLINK, NONBASIC_C_TURN };
+// tw a29 (Chorus of the Conclave): "As an additional cost to cast creature spells, you may pay any amount of mana. If you do, that
+// creature enters with that many additional +1/+1 counters on it." (Game#castCost pays it, obj.chorusPaid; effects.js put_counter)
+const chorusOf = def => /\bas an additional cost to cast creature spells, you may pay any amount of mana\. if you do, that creature enters with that many additional \+1\/\+1 counters on it\b/i.test(String((def && def.text) || ''));
+module.exports = { chorusOf, gyExileEnter, gyExileEnterText, LAND_EQ, SHARED_DRAW, cycloneOf, COUNTER_EXILE, GATHER, EACH_PLAY, read, parse, unreadOf, readRow, classify, OPENING, LOOK_DRAW, REVEAL_DRAW, PAY_MILL_DRAW, DONT_BLINK, NONBASIC_C_TURN };

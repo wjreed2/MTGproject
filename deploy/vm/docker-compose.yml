@@ -83,6 +83,10 @@ services:
       APPLE_KEY_ID: ${APPLE_KEY_ID:-}
       APPLE_PRIVATE_KEY: ${APPLE_PRIVATE_KEY:-}
       FOUNDATION_LAB_DEFAULT_ACCOUNT: ${FOUNDATION_LAB_DEFAULT_ACCOUNT:-}
+    volumes:
+      # one engine log per playtest game (lib/playtest/game-log.js); /app is root-owned, so the app cannot make logs/ itself.
+      # The host folder must belong to uid 1000 (the image's node user).
+      - ./playtest-logs:/app/logs/playtest
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s

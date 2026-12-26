@@ -35,6 +35,9 @@ function read(e, a, def, where) {
   if (/^the player who revealed the fewest items then loses half their life, rounded up\. if two or more players are tied for fewest, each loses half their life, rounded up\.?$/.test(lc(e.text || '').trim()) && (!e.condition || /^the player who revealed the fewest items \(or all tied for fewest\)$/i.test(String(e.condition.text || '').trim()))) { rd.form = 'items_fewest'; rd.who = 'each'; rd.condRead = true; return rd; }
   if (/^you and target spell'?s controller bid life\. you start the bidding with a bid of 1\. in turn order, each player may top the high bid\. the bidding ends if the high bid stands\. the high bidder loses life equal to the high bid\.?$/.test(lc(e.text || '').trim())) { rd.form = 'bid_life'; return rd; }
   if (/^any player may pay half their life, rounded up\.?$/.test(lc(e.text).trim())) { rd.form = 'any_pay_half'; rd.who = 'any'; return rd; }
+  // mix25 (Mohiam, Imperial Truthsayer): "For each nonland card exiled this way, its owner loses life equal to its mana value": each card
+  // the exile before it took, its owner (effects.js lifeOp 'exiled_owner_mv')
+  if (/^for each nonland card exiled this way, its owner loses life equal to its mana value\.?$/.test(lc(e.text || '').trim())) { rd.form = 'exiled_owner_mv'; rd.who = 'owner'; return rd; }
   // t326 (Menacing Ogre): "each player secretly chooses a number. Then those numbers are revealed. Each player with the highest number loses
   // that much life.": a secret bid (effects.js bidOp, ctx.bids), then each highest bidder loses their number (effects.js lifeOp 'bid_high')
   if (/^each player secretly chooses a number\. then those numbers are revealed\. each player with the highest number loses that much life\.?$/.test(lc(e.text).trim())) { rd.form = 'bid_high'; rd.who = 'all'; return rd; }
@@ -177,6 +180,12 @@ function read(e, a, def, where) {
     if (cm) { rd.unlessDiscard = numOf(cm[1]); rd.condRead = true; }
   }
   // "… unless they sacrifice that many permanents / a creature of their choice" (Archfiend of Spite, Tomb Blade): Table#sacInstead
+  // tw (Tomb of Annihilation, Sandfall Cell: "Each player loses 2 life unless they sacrifice a creature, artifact, or land of their
+  // choice"): one permanent of any of those kinds (Table#sacInstead, kinds split on '|'); the condition is this reading
+  else if ((m = /\bunless (?:they|that player) sacrifices? an? ((?:creature|artifact|land|enchantment|planeswalker)(?:, (?:creature|artifact|land|enchantment|planeswalker))*,? or (?:creature|artifact|land|enchantment|planeswalker)) of their choice$/.exec(w.trim().replace(/\.$/, '')))) {
+    rd.unlessSac = { n: 1, what: m[1].split(/,? or |, /).join('|') };
+    if (/^unless (?:they|that player) sacrifices? an? [a-z, ]+ of their choice$/.test(String((e && e.condition && e.condition.text) || '').trim().toLowerCase())) rd.condRead = true;
+  }
   else if ((m = /\bunless (?:they|that player|he or she|its controller) sacrifices? (that many|a|an|one|two|three|\d+) ((?:nontoken )?(?:permanents?|creatures?|artifacts?|lands?))(?: of their choice)?\b/.exec(w))) rd.unlessSac = { n: m[1] === 'that many' ? 'same' : numOf(m[1]), what: m[2].replace(/s$/, '') };   // (T326: 'nontoken creature', Bellowing Mauler: Table#sacInstead)
   // T326 batch K (Withercrown's granted "At the beginning of your upkeep, you lose 1 life unless you sacrifice this creature"): the
   // way out is that very permanent (effects.js lifeOp: Table#punishInstead with sac.only the source)
