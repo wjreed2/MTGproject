@@ -1601,5 +1601,11 @@ row('Test of Priorities modes', () => {
   check('Hei Bai, Forest Guardian (an enters-trigger): the blink', did(b, /exile Hei Bai/), b.filter(s => /Test|mode|exile|surveil/i.test(s)));
 });
 
+console.log('"If it\'s a combat phase, you may end the combat phase" does nothing in a main phase (a71 game 37: Merciful Mandate cast with no creature)');
+row('Merciful Mandate held', () => {
+  const { log } = turn(['Merciful Mandate', 'Plains x20'], null, (H, g) => { puts(H, 'me', 'Plains', 2); g.move(g.you.library.find(o => o.def.name === 'Merciful Mandate'), 'hand'); });
+  check('no creature to untap, no combat: not cast', !did(log, /cast Merciful Mandate/), log);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

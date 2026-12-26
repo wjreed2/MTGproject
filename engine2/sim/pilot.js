@@ -1168,6 +1168,9 @@ function makePilot(options) {
       // b29 (Gift of Estates, "If an opponent controls more lands than you, search …" with no opponent ahead): a branch on the board as
       // it stands that does not hold now, and nothing after it (not one on how the spell is cast or paid, or on what it does first)
       const ct = String((e.condition && e.condition.text) || '').toLowerCase();
+      // tw a71 game 37 (Merciful Mandate cast in a main phase with no creature: "If it's a combat phase, you may end the combat phase"):
+      // a branch on the combat phase outside it does nothing
+      if (/^if it'?s a combat phase$/.test(ct.trim()) && g.phase !== 'combat') return true;
       // tw a26 (Seedtime, "Take an extra turn after this one if an opponent cast a blue spell this turn", cast in its own turn with no
       // such spell): what the opponents cast this turn is past, ours to read and not to change: false now, nothing happens
       if (/^if an opponent (?:has )?cast [^,]* this turn$/.test(ct)) { let cv = null; try { cv = F.condition(g, e.condition, live); } catch (_) { cv = null; } if (cv === false) return true; }
