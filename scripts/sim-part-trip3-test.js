@@ -5100,9 +5100,10 @@ row('Silverstorm Samurai: flash (cast on op\'s turn); bushido 1 as it blocks: a 
   check('no gaps', !H.skips().length, H.skips());
 });
 row('Battle-Mad Ronin: attacks each combat if able; bushido 2 as it becomes blocked (a 1/1 becomes 3/3 and kills the blocking Bears)', () => {
-  const H = mk({ me: ['Battle-Mad Ronin'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
+  // (tw: a forced attacker goes where nothing blocks it, pilot chooseForcedDefender: op2 has a Bears too, so the choice is op's, as scripted)
+  const H = mk({ me: ['Battle-Mad Ronin'], op: ['Grizzly Bears'], op2: ['Grizzly Bears'] }, { ai: true, cards });
   const g = H.G('me'), o = H.G('op');
-  const r = H.put('me:Battle-Mad Ronin'); r.sick = false; const b = H.put('op:Grizzly Bears'); b.sick = false;
+  const r = H.put('me:Battle-Mad Ronin'); r.sick = false; const b = H.put('op:Grizzly Bears'); b.sick = false; H.put('op2:Grizzly Bears').sick = false;
   H.turn('me', { blocks: { 'op:Grizzly Bears': 'me:Battle-Mad Ronin' } });
   check('it attacked though no attack was scripted', H.log(/Battle-Mad Ronin/, 20).some(l => /attack/i.test(l)) || r.tapped, H.log(/Ronin|attack/i, 6));
   check('blocked by the Bears: Bears die, Ronin (3/3) lives', b.zone !== 'battlefield' && r.zone === 'battlefield', [b.zone, r.zone, r.damage, H.log(/Ronin|Bears|bushido/i, 8)]);

@@ -1059,7 +1059,7 @@ function formOf(a, e, def) {
   // Who gets it: the words outside the quotation marks (a "target" inside them is the granted ability's own).
   const ot = String((obj && obj.text) || '').trim();
   const outside = at.split('"')[0];
-  const hostIs = /^(?:it|that [a-z]+|the returned (?:creature|card|permanent|land|artifact)(?: card)?|the (?:land|creature|permanent|card|artifact) put onto the battlefield(?: this way)?|the (?:creature |artifact |land )?cards put onto the battlefield this way)$/i.test(ot) ? 'that'   // T292: "the returned creature" (Carnage) is the permanent the effect before it handled, as leave_exile reads it
+  const hostIs = /^(?:it|that [a-z]+|the returned (?:creature|card|permanent|land|artifact)(?: card)?|the (?:land|creature|permanent|card|artifact) put onto the battlefield(?: this way)?|the (?:creature |artifact |land )?cards put onto the battlefield this way|the created tokens?)$/i.test(ot) ? 'that'   // T292: "the returned creature" (Carnage) is the permanent the effect before it handled, as leave_exile reads it; mix35 "the created token" (Timothar, Baron of Bats): the token the step before made
     : obj && obj.or_self && !(e.target && e.target.n_targets) ? 'self' : obj && obj.all ? 'each' : 'target';
   const targeted = hostIs === 'target' && (!!(e.target && e.target.n_targets) || /\btarget\b/i.test(ot) || /\btarget\b/i.test(outside));
   // "Until end of turn, whenever you cast a spell, copy it" (Jace Reawakened), "Whenever a creature you control enters this

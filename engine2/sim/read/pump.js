@@ -80,6 +80,14 @@ function readOne(e, abilityText) {
   const own = String(e.text || '').trim(), at = String(abilityText || '').trim();
   const words = own || at;
   const rd = { key: keyOf(e), p: [0, 0], t: [0, 0], amount: false, double: null, until: untilOf(e, words), onePlayer: false, targetWord: false, youControl: false, aura: null };
+  // tw a30 game 11 (Sylvan Awakening): "Until your next turn, all lands you control become 2/2 Elemental creatures with reach, indestructible,
+  // and haste. They're still lands." filed as a pump of lands: what they become is a type change (effects.js pump rd.animate: change_type
+  // with the ability's whole sentence; the keyword grants beside it give what it already gives)
+  if (/^all lands you control become \d+\/\d+ [a-z ]+ creatures$/i.test(own) && /\bthey'?re still lands\.?$/i.test(at)) { rd.animate = at; return rd; }
+  // (Stuffed Bear: "This artifact becomes a 4/4 green Bear artifact creature until end of turn."; Nissa, Sage Animist: "They become 6/6
+  // Elemental creatures. They're still lands."): the same, on itself or on the step before's objects
+  if (/^(?:this (?:artifact|land|permanent|enchantment)|~) becomes an? \d+\/\d+ [a-z ]*\bcreature(?: with [a-z ,]+)?(?: until end of turn)?\.?$/i.test(own)
+    || /^they become \d+\/\d+ [a-z ]+ creatures\. they'?re still lands\.?$/i.test(own)) { rd.animate = own; return rd; }
   /* c5c34c (Joint Assault): "Target creature gets +2/+2 until end of turn. If it's paired with a creature, that creature also gets +2/+2 until
      end of turn.": the target's soulbond mate (702.95), if it has one (effects.js pump rd.pairMate; the condition is this reading's) */
   if (/^that creature also gets \+2\/\+2 until end of turn\.?$/i.test(own) && e.condition && /^if it'?s paired with a creature$/i.test(String(e.condition.text || '').trim()) && /^target creature gets \+2\/\+2 until end of turn\. if it'?s paired with a creature, that creature also gets \+2\/\+2 until end of turn\.?$/i.test(at)) { rd.p = [2, 0]; rd.t = [2, 0]; rd.pairMate = true; rd.condRead = true; return rd; }
@@ -201,6 +209,9 @@ function readOne(e, abilityText) {
   if (/\bup to x (?:other )?target\b/i.test(words) && /\bwhere x is the number of [a-z]+s? you control$/i.test(words.trim()) && !(e.target && e.target.n_targets) && !rd.amount && e.n && e.n.kind === 'count' && e.n.of && e.n.of.controller === 'you' && (e.n.of.sub || []).length === 1 && !e.n.of.text) rd.nX = true;
   // T326 batch K (Prismabasher): "up to X target creatures you control get +X/+X …, where X is <an amount>": the same X is the number
   // of targets and the bonus (effects.js ownTargets nX counts e.n; the pump's amount is e.n too), when the amount reader reads it
+  // mix39 (Campsite Cuisine: "you may sacrifice X Foods. When you do, up to X target attacking creatures each get +3/+3"): a bare X the step
+  // before chose (read/sacrifice_forced.js xChoose: ctx.x) counts the targets; the bonus is the words' own
+  else if (/\bup to x (?:other )?target\b/i.test(words) && !(e.target && e.target.n_targets) && e.n && e.n.kind === 'x' && !e.n.formula && !rd.amount && /\bsacrifice x [a-z]+\. when you do, /i.test(String(abilityText || ''))) rd.nX = true;
   else if (/\bup to x (?:other )?target creatures? you control get \+x\/\+x\b/i.test(words) && !(e.target && e.target.n_targets) && e.n && e.n.kind === 'x' && (m => m && String(m[1]).toLowerCase().trim() === String(e.n.formula).toLowerCase().trim())(/\bwhere x is ([^.]+?)\.?$/i.exec(words.trim())) && (r => r && !r.unread && r.what !== 'probe')(require('./amount').read({ kind: 'variable', formula: e.n.formula }))) rd.nX = true;
   // e3e415 (Wolf in _____ Clothing): "you may put a name sticker on it. When you do, up to X target creatures each get -1/-1 until end of
   // turn, where X is the number of unique vowels on that sticker": no player brings a sticker sheet (read/put_counter.js 'sticker'), so

@@ -484,6 +484,11 @@ function readWords(s, e, a, kind, def) {
   if ((m = /^for each (other )?((?:(?:nontoken|nonland|attacking|modified) )*)(creature|permanent|artifact) you control, create an? (tapped and attacking )?token that'?s a copy of that (creature|permanent|artifact)(, except it isn'?t legendary)?$/.exec(s))
     && m[3] === m[5] && sub.length === 1 && ['create_token', 'copy_permanent', 'clone'].includes(sub0.op) && e.n && e.n.of && e.n.of.controller === 'you' && !!e.n.of.other === !!m[1])
     return { form: 'copy_counted', tapAtk: !!m[4], notLeg: !!m[6], words: m[2].trim() ? m[2].trim().split(' ') : [], type: m[3] };
+  // tw a82 game 5 (Face Yourself): "For each creature target player controls, create a token that's a copy of that creature, except it has
+  // haste and "…"": the creatures of the player chosen as it is cast (effects.js copy_counted pool 'tp'), one copy of each (608.2h)
+  if ((m = /^for each creature target (player|opponent) controls, create a token that'?s a copy of that creature(?:, except (.+))?$/.exec(s)) && sub.length === 1 && ['create_token', 'clone', 'copy_permanent'].includes(sub0.op)) {
+    if (m[2]) { const x = require('./create_token').exceptOf(m[2]); if (!x || x.unread) return null; }
+    return { form: 'copy_counted', pool: 'tp', tp: m[1], tapAtk: false, notLeg: false, except: m[2] || null, words: [], type: 'creature' }; }
   // T278: "For each creature card in your graveyard, create a token that's a copy of it, except it's a 1/1 black and green Insect"
   // (Grist, the Plague Swarm): the cards the data's count names in your graveyard as it resolves (fixed before any copy, 608.2h),
   // one copy of each (707.2: its copiable values as a card; the exception, 707.9b); rd.pool 'gy'

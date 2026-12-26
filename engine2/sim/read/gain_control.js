@@ -80,6 +80,9 @@ function readWords0(s0, at, def) {
   // c5c34c (Scrambleverse): "For each nonland permanent, choose a player at random. Then each player gains control of each permanent
   // for which they were chosen. Untap those permanents.": every nonland permanent to a random player (effects.js gain_control
   // scramble; the untap after it is of those, ctx.last)
+  // tw (Dack Fayden, Helping Hand): "For each of those permanents, choose a different opponent. Each opponent gains control of the
+  // permanent for which they were chosen.": what the step before put onto the battlefield (ctx.last), one to each opponent (effects.js deal_opps)
+  if (/^for each of those permanents, choose a different opponent\. each opponent gains control of the permanent for which they were chosen\.?$/.test(lc(String(s0 || '')).trim())) return { form: 'deal_opps' };
   if (/^for each nonland permanent, choose a player at random\. then each player gains control of each permanent for which they were chosen\.?$/.test(lc(String(s0 || '')).trim())) return { form: 'scramble' };
   // c5c34c (Fumble): "Return target creature to its owner's hand. Gain control of all Auras and Equipment that were attached to it,
   // then attach them to another creature.": the Auras and Equipment the returned creature wore (lastHost), now yours, each onto
@@ -579,6 +582,13 @@ function read(e, a, def, clause) {
   if (!rd && /^(?:then )?return (?:it|that card|them|those cards) to the battlefield under your control\.?$/.test(s) && a && Array.isArray(a.effects)) {
     const i = a.effects.indexOf(e), pv = i > 0 ? a.effects[i - 1] : null;
     if (pv && pv.op === 'exile' && /\byou own\b/.test(lc(pv.text))) rd = { form: 'blink' };
+  }
+  // tw a34 (Jhoira, Weatherlight Corsair): "You put that card onto the battlefield under your control" right after a target opponent's
+  // reveal-until (read/reveal.js 'until', rest 'bottom_random'): the card it found (effects.js hands it to reanimate's 'reveal_hit')
+  if ((!rd || rd.unread) && /^you put that card onto the battlefield under your control\.?$/.test(s) && !(a && Array.isArray(a.effects)) && /\btarget opponent reveals cards from the top of their library until they reveal an? [a-z ]+ card\. you put that card onto the battlefield under your control\b[^.]*\. that player puts the rest of the revealed cards on the bottom of their library in a random order\b/.test(at)) rd = { form: 'reveal_hit' };   // (run with the ability's words only)
+  if ((!rd || rd.unread) && /^you put that card onto the battlefield under your control\.?$/.test(s) && a && Array.isArray(a.effects)) {
+    const i0 = a.effects.indexOf(e), i = i0 >= 0 ? i0 : a.effects.findIndex(x => x && x.op === 'gain_control' && x.text === e.text), pv = i > 0 ? a.effects[i - 1] : null;   // (a trigger's copy of the effect)
+    if (pv && pv.op === 'reveal') { let r = null; try { r = require('./reveal').read(pv, a, def); } catch (_) {} if (r && r.form === 'until' && r.whose === 'aim' && r.rest === 'bottom_random') rd = { form: 'reveal_hit' }; }
   }
   // T244: an emblem's (Dack Fayden) "Whenever you cast a spell that targets one or more permanents, gain control of those
   // permanents": the permanents the cast spell targets, for good (effects.js 'spell_targets'); only that whole trigger

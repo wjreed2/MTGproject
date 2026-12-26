@@ -308,6 +308,10 @@ function read(e, a, def) {
   // are only "and gains <keyword> until end of turn." after an "It gets" about the creature the sentence before targeted
   else if (!f && text && /^and gains? [a-z ]+ until end of turn\.?$/i.test(text.trim()) && lc0(text).replace(/^and gains? /, '').replace(/ until end of turn\.?$/, '').trim() === String(rd.kw || '').toLowerCase()
     && /\btarget creature\. it gets [^.]*? and gains [a-z ]+ until end of turn\b/i.test(at)) rd.afterPump = true;
+  // tw r15 game 7 (Legolas's Quick Reflexes: "Untap target creature. Until end of turn, it gains reach, hexproof, and …", each grant
+  // filed with no words and an object of just "it"): the creature the sentence before targeted, not a second target
+  else if (f && !text && /^it$/i.test(String(f.text || '').trim()) && !f.controller && rd.kw
+    && new RegExp('\\btarget creature\\. (?:until end of turn, )?it gains (?:[a-z ]+, )*(?:and )?' + String(rd.kw).toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(at)) { rd.lastRef = true; rd.itRef = true; }
 
   // "… gain flying until end of turn if a creature you control has flying. The same is true for … landwalk, protection, …"
   // (Concerted Effort): every landwalk / every protection quality a creature you control has (effects.js form 'family')
@@ -321,7 +325,7 @@ function read(e, a, def) {
   if (rd.kw === 'regenerate') { rd.form = 'regenerate'; rd.anyPermanent = !!(f && (f.types || []).length && !f.types.some(x => /^creature$/i.test(x))); return (e.rd = rd); }
   // T39: "Target creature becomes prepared." (Skycoach Waypoint): the designation on the chosen creature (effects.js; 722.3a:
   // one with no prepare spell stays as it is)
-  if (rd.kw === 'prepared') { rd.form = 'prepared'; if (/^target creature becomes prepared\.?$/i.test(text) && f && (f.types || []).includes('creature') && e.target.n_targets === 1) rd.target = true; return (e.rd = rd); }
+  if (rd.kw === 'prepared') { rd.form = 'prepared'; if ((/^target creature becomes prepared\.?$/i.test(text) || (/^becomes prepared\.?$/i.test(text) && /^\{[^:]*: target creature (?:that attacked this turn )?becomes prepared\b/i.test(at))) && f && (f.types || []).includes('creature') && e.target.n_targets === 1) rd.target = true; return (e.rd = rd); }   // (twin a5 Hexhaven Dueling Arena: the data's words only "becomes prepared")
   if (rd.kw === 'protection' && /from everything/i.test(param || text) && (/\byou gain\b/i.test(text) || (!text && who === 'you' && !f))) { rd.form = 'player_protection'; return (e.rd = rd); }
   // T294: "[As long as …,] all damage is dealt to you as though its source had infect." (Phyrexian Unlife): damage to this player
   // is poison counters (120.3b; Game#damageYou / #damageOpp through Game#playerStatic, which checks the condition)
@@ -892,7 +896,7 @@ function read(e, a, def) {
   // b60 (Yume, Chronicler of Valor: "The first spell you cast during each of your turns has assist."): assist (702.132a) lets another
   // player pay some generic mana; every other seat is an AI that never offers (cards.js KEYWORDS_MOOT 'assist'): nothing to grant
   if (rd.kw === 'assist') { rd.form = 'read_elsewhere'; rd.where = 'assist: no other seat pays'; return (e.rd = rd); }
-  if (!GRANT_READ.has(rd.kw) && !/^(lose:|blim:|lure_one_by:[a-z]+$|extra_block:\d+$|block_any$|by_toughness$|defender_ok$|as_unblocked$|bands with other legendary$)/.test(rd.kw)) { rd.unread = 'granted ' + rd.kw + ': not read when granted'; return (e.rd = rd); }
+  if (!GRANT_READ.has(rd.kw) && !/^(lose:|blim:|lure_one_by:[a-z]+$|extra_block:\d+$|block_any$|by_toughness$|abs_power$|defender_ok$|as_unblocked$|bands with other legendary$)/.test(rd.kw)) { rd.unread = 'granted ' + rd.kw + ': not read when granted'; return (e.rd = rd); }
   // "Each land of the chosen type has phasing" (Shimmer): the land type chosen as it enters is not kept; never every land
   if (rd.kw === 'phasing' && !/^each land of the chosen type has phasing\b/i.test(String(at).trim()) && /\bchosen type\b/i.test(String((e.target && e.target.object && e.target.object.text) || '') + ' ' + at)) { rd.unread = 'phasing to lands of a chosen land type: the choice is not kept'; return (e.rd = rd); }
   // the card's own "Bushido 2" / "Rampage 3" line, filed as a grant to itself: the printed keyword (def.keywords, Game#kwParams)

@@ -251,7 +251,7 @@ function classify(e, rd, w, at, def, a) {
   // battlefield under its owner's control at the beginning of the next end step": the delayed half of the blink, done as the
   // reanimate op's 'blink' delay 'end' (effects.js play_from_zone 'delayed_blink'; nothing exiled: nothing comes back)
   { const i = listOf((a && a.effects) || [], []).indexOf(e), pv = i > 0 ? listOf(a.effects, [])[i - 1] : null;
-    if (from === 'exile' && to === 'battlefield' && pv && pv.op === 'exile' && /^if you do, return (?:that card|it) to the battlefield under its owner'?s control at the beginning of the next end step$/.test(w)) { rd.form = 'delayed_blink'; return; } }
+    if (from === 'exile' && to === 'battlefield' && pv && pv.op === 'exile' && /^if you do, (?:return (?:that card|it) to the battlefield under its owner'?s control|put (?:that card|it) onto the battlefield tapped) at the beginning of the next end step$/.test(w)) { rd.form = 'delayed_blink'; return; } }   // (b94 Goramou the Coral-Taken: "put that card onto the battlefield tapped")
   if (from === 'exile' && to === 'battlefield' && /^(?:then )?return (?:it|that card|them|those cards|the exiled cards?|each card exiled this way)\b[^.]*\bto the battlefield\b/.test(w)) { rd.form = 'return'; rd.ifExiled = !/^then\b/.test(w); return; }
   // ── keywords and other parts ──
   // a keyword's reminder or cost line filed as a play permission (flashback, retrace, escape …): the keyword's own part
@@ -541,6 +541,10 @@ function classify(e, rd, w, at, def, a) {
   // those cards onto the battlefield under their owners' control.": the top cards just shown, all or none (effects.js 'all_top_creatures';
   // the condition is its own)
   if (from === 'library' && to === 'battlefield' && who === 'each_player' && /^put those cards onto the battlefield under their owners'? control$/.test(w) && e.condition && /^if all cards revealed this way are creature cards$/i.test(String(e.condition.text || '').trim()) && /\beach player reveals the top card of their library\. if all cards revealed this way are creature cards, put those cards onto the battlefield under their owners'? control\.?$/.test(lc(at).trim())) { rd.form = 'all_top_creatures'; rd.condRead = true; return; }
+  // mix25 (Mohiam, Imperial Truthsayer): "exile the top card of two target players' libraries. For each nonland card exiled this way, its
+  // owner loses life … and it becomes plotted": each nonland card just exiled is plotted for its owner (Game#plot, 702.170; effects.js
+  // play_from_zone 'plotted')
+  if (from === 'exile' && who === 'owner' && /^it becomes plotted(?:; its owner may cast it as a sorcery on a later turn without paying its mana cost)?$/.test(lc(w || '').trim()) && /^nonland cards? exiled this way$/.test(lc(f.text || ''))) { rd.form = 'plotted'; return; }
   if (who && !['you', 'any'].includes(who) && !(who === 'target_player' && /^you\b/.test(w))) { rd.form = 'unread'; rd.unread = 'another player plays: ' + w; return; }
   // ── the command zone ──
   if (from === 'command' && f.or_self) { rd.form = 'self_command'; return; }
@@ -644,9 +648,9 @@ function classify(e, rd, w, at, def, a) {
     // permanent's (the activation's cost: ctx.sacrificed / src.sacrificedFor); the cap is the data's condition (read here)
     { const tm = /^put up to (one|two|three) ((?:non[a-z]+ )?(?:artifact|creature|enchantment|land|permanent)) cards with total mana value less than or equal to the sacrificed (?:artifact|creature|permanent)'?s mana value from among them onto the battlefield( tapped)?$/.exec(w);
       if (tm) { rd.fText = tm[2] + ' card'; rd.upToN = { one: 1, two: 2, three: 3 }[tm[1]]; rd.totalMvCap = 'sacrificed'; rd.tapped = !!tm[3]; rd.condRead = true; return; } }
-    rd.hits = /^put (?:those cards|them) onto the battlefield\b/.test(w);
+    rd.hits = /^put (?:those (?:creature |land |artifact |permanent )?cards|them) onto the battlefield\b/.test(w);   // (tw: "those creature cards", Dack Fayden, Helping Hand)
     if (/^(?:then )?put any number of (?:those|them|the revealed)\b/.test(w)) rd.anyNum = true;   // T217: "Put any number of those permanent cards onto the battlefield" (Aurora Awakener): chosen, not all
-    rd.shuffleRest = rd.hits && /, then shuffle the rest of the revealed cards into your library$/.test(w) || undefined;   // T97 (Kindred Summons)
+    rd.shuffleRest = rd.hits && /, then shuffle(?: the rest of the revealed cards into your library)?$/.test(w) || undefined;   // T97 (Kindred Summons)   // (tw, Dack Fayden, Helping Hand: ", then shuffle")
     rd.that = /^(?:you may )?put that card onto the battlefield\b/.test(w);   // T20: the one card a reveal-until found (Songbirds' Blessing)
     // T326 (lock hole, Part in Friendship: "reveal cards … until you reveal a creature card. If its mana value is …, put it onto the
     // battlefield"): "put it" after a reveal-until is that one card too (before: every revealed permanent, lands and all)
@@ -1518,6 +1522,12 @@ function staticOf(w, at, dt, def) {
   if ((m = /^you may play cards exiled with (?:this [a-z]+|~) as long as ([^.,]+)\.?$/.exec(at2.trim()))) {
     const RB = require('./branch'), ct = 'if ' + m[1], c = RB.read({ text: ct });
     if (c && c.k !== 'text' && !c.unread) return { kind: 'cast_from', zone: 'exile_with', yourTurn: false, lands: true, words: null, anyMana: false, life: false, when: { text: ct } };
+  }
+  // tw a35 (Null Summoner: "Threshold — As long as there are seven or more cards in your graveyard, you may cast the exiled card, and mana
+  // of any type can be spent to cast that spell."): the card its own enters trigger exiled ("Exile that card"), the condition asked each time
+  if ((m = /^(?:[a-z ]+ — )?as long as ([^,]+), you may cast the exiled card, and mana of any type can be spent to cast that spell\.?$/.exec(at2.trim())) && /\bexile that card\./.test(lc((def && def.text) || ''))) {
+    const RB = require('./branch'), ct = 'if ' + m[1], c = RB.read({ text: ct });
+    if (c && c.k !== 'text' && !c.unread) return { kind: 'cast_from', zone: 'exile_with', yourTurn: false, lands: false, words: null, anyMana: true, life: false, when: { text: ct } };
   }
   if ((m = /^(during your turn, )?(?:(if|as long as) ([^,]+), )?you may (play lands and cast spells from among cards|play cards|cast spells from among cards|play lands from among cards) exiled with (?:this [a-z]+|~|[^.,]+?)(?:,? and you may spend mana as though it were mana of any colou?r to cast (?:those|that|them|these) spells?)?\.?$/.exec(at2.replace(/^[^—]*— /, '').split(/\.(?: |$)/)[0] + '.'))
     && !/\b(?:as long as|rather than|in addition|if you cast a spell this way, pay)\b/.test(m[3] ? at2.replace(m[2] + ' ' + m[3] + ',', '') : at2)) {

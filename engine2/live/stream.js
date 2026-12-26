@@ -404,7 +404,14 @@ class Stream {
     else if (from === 'graveyard' && to === 'battlefield') text = `${nm} returns from ${wz} graveyard to ${this.whose(toSeat)} battlefield`;
     else if (from === 'graveyard' && to === 'hand') text = `${W} return${s} ${nm} from ${yours ? 'your' : 'their'} graveyard to hand`;
     else if (from === 'graveyard' && to === 'exile') text = `${nm} is exiled from ${wz} graveyard`;
-    else if (from === 'graveyard' && to === 'library') text = `${nm} is shuffled from ${wz} graveyard into ${this.whose(toSeat)} library`;
+    else if (from === 'graveyard' && to === 'library') {
+      // prodlogs (Mystic Sanctuary: "put target instant or sorcery card from your graveyard on top of your library"): said where it
+      // went (on top, on the bottom), "shuffled" only when it is neither
+      const lib = (((this.T.games[toSeat] || {}).you || {}).library) || [], at = c.obj ? lib.indexOf(c.obj) : -1;
+      text = at === 0 && lib.length > 1 ? `${nm} is put from ${wz} graveyard on top of ${this.whose(toSeat)} library`
+        : at > 0 && at === lib.length - 1 ? `${nm} is put from ${wz} graveyard on the bottom of ${this.whose(toSeat)} library`
+        : `${nm} is shuffled from ${wz} graveyard into ${this.whose(toSeat)} library`;
+    }
     else if (from === 'exile' && to === 'battlefield') text = `${nm} returns from exile to ${this.whose(toSeat)} battlefield`;
     else if (from === 'exile' && to === 'hand') text = `${W} put${s} ${nm} from exile into ${yours ? 'your' : 'their'} hand`;
     else if (to === 'phased') text = `${wz[0].toUpperCase() + wz.slice(1)} ${nm} phases out`;

@@ -276,6 +276,9 @@ class Table {
     // owns leaves the game with them, wherever another player controls it
     for (const n of g.bf.slice()) if (n.stolen && n.stolen.back && !n.stolen.held) n.stolen.back();
     for (const h of this.games) if (h !== g) for (const n of h.bf.slice()) if (n.stolen && n.stolen.from === g && !n.stolen.held) { h._remove(n); n.zone = 'gone'; n.stolen = null; h.dirty(); for (const hh of this.games) for (const x of hh.bf) if (x.attachedTo === n) { x.attachedTo = null; hh.dirty(); } }
+    // tw r3 game 108 (Stasis of a player who left kept every other player's untap step skipped): what they control and own leaves too
+    for (const n of g.bf.slice()) { if (n.stolen) continue; g._remove(n); n.zone = 'gone'; for (const hh of this.games) for (const x of hh.bf) if (x.attachedTo === n) { x.attachedTo = null; hh.dirty(); } }
+    g.dirty();
     this.note(`✗ ${g.name} is out (${reason})`);
     // T326 (Blood Tyrant, cards.js player_lost): "Whenever a player / an opponent loses the game": each seat still in the game hears it
     for (const h of this.games) if (h !== g && !h.eliminated && !h.over) h.emit('player_lost', { controller: 'opp', player: g });
@@ -457,11 +460,14 @@ class Table {
     const og = opp.game;
     if (!og || og.eliminated || !(n > 0)) return false;
     const kind = String(what || 'permanent').replace(/^nontoken /, ''), nonTok = /^nontoken /.test(String(what || ''));   // (T326: "a nontoken creature", Bellowing Mauler)
-    const cands = og.bf.filter(o => !o.phasedOut && !(excl && excl.includes(o)) && !(nonTok && o.isToken) && (kind === 'permanent' || (kind === 'creature' ? og.isCreature(o) : o.def.types.has(kind))));
+    const fitsK = (o, k) => k === 'permanent' || (k === 'creature' ? og.isCreature(o) : o.def.types.has(k));   // (tw: 'creature|artifact|land', Sandfall Cell: any of them)
+    const cands = og.bf.filter(o => !o.phasedOut && !(excl && excl.includes(o)) && !(nonTok && o.isToken) && kind.split('|').some(k => fitsK(o, k)));
     if (cands.length < n) return false;
-    const spare = cands.filter(o => !o.isCommander && (o.isToken || (o.def.mv <= 2 && (!og.isCreature(o) || og.chars(o).power <= 1))));
+    // (tw: a land is mana value 0 but no spare one, to keep a few life, unless there are eight or more: Sandfall Cell had every seat sacrifice one at 40 life)
+    const nLands = og.bf.filter(o => o.def.types.has('land')).length;
+    const spare = cands.filter(o => !o.isCommander && (o.isToken || (o.def.mv <= 2 && (!og.isCreature(o) || og.chars(o).power <= 1))) && (!o.def.types.has('land') || o.isToken || og.isCreature(o) || nLands >= 8));
     const src = ctx && ctx.src;
-    const yes = og.isHuman ? (og.pilot.chooseMay ? og.pilot.chooseMay(og, { src }, `you may sacrifice ${n} ${kind}${n > 1 ? 's' : ''} instead of losing ${life} life`) : false)
+    const yes = og.isHuman ? (og.pilot.chooseMay ? og.pilot.chooseMay(og, { src }, `you may sacrifice ${n} ${kind.split('|').join(' or ')}${n > 1 ? 's' : ''} instead of losing ${life} life`) : false)
       : (og.you.life <= life || spare.length >= n);
     if (!yes) return false;
     const picks = og.pilot.chooseSacrifice(og, (spare.length >= n && !og.isHuman ? spare : cands), n).slice(0, n);
@@ -488,7 +494,9 @@ class Table {
     if (ways.length === 1) return false;
     // the AI: a spare permanent (a token, a cheap one), else a card when the table's policy would discard, else the life
     // unless it is lethal (then any way out)
-    const spare = cands.filter(o => !o.isCommander && (o.isToken || (o.def.mv <= 2 && (!og.isCreature(o) || og.chars(o).power <= 1))));
+    // (tw: a land is mana value 0 but no spare one, to keep a few life, unless there are eight or more: Sandfall Cell had every seat sacrifice one at 40 life)
+    const nLands = og.bf.filter(o => o.def.types.has('land')).length;
+    const spare = cands.filter(o => !o.isCommander && (o.isToken || (o.def.mv <= 2 && (!og.isCreature(o) || og.chars(o).power <= 1))) && (!o.def.types.has('land') || o.isToken || og.isCreature(o) || nLands >= 8));
     const disc = ways.includes('discard') && !!this.policy.discardInstead(null, { hand: og.you.hand.length, life: og.you.life }, p.discard, life);
     const dflt = ways.includes('sacrifice') && spare.length ? 'sacrifice' : disc ? 'discard' : og.you.life <= life ? ways[ways.length - 1] : 'life';
     const pick = og.pilot.choosePunish ? og.pilot.choosePunish(og, ways, { life, sac: p.sac && p.sac.only ? p.sac.only.def.name : kind, it: !!(p.sac && p.sac.only), dmg: !!p.dmg, other: !!(p.sac && p.sac.other), discard: p.discard, src }, dflt) : dflt;
@@ -643,6 +651,7 @@ class Table {
       if (l.kind === 'no_even' && d.mv % 2 === 0) return `${o.def.name}: you can't cast spells with even mana values`;
       if (l.kind === 'no_cast_chosen_mv' && o.chosenNumber != null && typesOk(d, l.types) && (d.mv || 0) === o.chosenNumber) return `${o.def.name}: ${l.types.length ? l.types.join(' ') + ' ' : ''}spells with mana value ${o.chosenNumber} can't be cast`;   // T215 (Sanctum Prelate)
       if (l.kind === 'no_cast_origset' && require('./filter').origSet(l.set, obj)) return `${o.def.name}: spells with a name originally printed in ${l.set.replace(/\b[a-z]/g, c => c.toUpperCase())} can't be cast`;   // e3 (City in a Bottle)
+      if (l.kind === 'no_cast_chosen_colour' && o.chosenColor && (d.colors || []).includes(o.chosenColor)) return `${o.def.name}: spells of the chosen color can't be cast`;   // tw a27 (Iona, Shield of Emeria)
       if (l.kind === 'no_cast_named' && (o.chosenNames ? o.chosenNames.includes(d.name) : o.chosenName && d.name === o.chosenName)) return `${o.def.name}: spells named ${d.name} can't be cast`;   // P48 (e3 Null Chamber: o.chosenNames)
       if (l.kind === 'no_cast_chosen_type' && o.chosenCardType && d.types.has(o.chosenCardType)) return `${o.def.name}: ${o.chosenCardType} spells can't be cast`;   // P48b
       if (l.kind === 'no_cast_xcost' && typesOk(d, l.types) && (!l.colors.length || l.colors.every(c => (d.colors || []).includes(c))) && d.cost && d.cost.x) return `${o.def.name}: ${l.types.join(' ')}${l.types.length ? ' ' : ''}spells with {X} in their mana costs can't be cast`;   // T129 (Gaddock Teeg)
@@ -1116,7 +1125,7 @@ class Table {
         while (g.queue.length && !this.over) {
           const q = g.queue.shift();
           if (q && q._cause === undefined) q._cause = this._lastQ || null;
-          if (++this.triggers > MAX_TRIGGERS) { for (const x of this.games) x.queue.length = 0; g.skip('(kernel)', 'trigger cap reached — possible infinite loop'); this.note('  (stopped: more than ' + MAX_TRIGGERS + ' triggers without a pause — a loop the sim does not resolve)'); break; }
+          if (++this.triggers > MAX_TRIGGERS) { for (const x of this.games) x.queue.length = 0; const again = this.loopCapTurn === this.turnId(); this.loopCapTurn = this.turnId(); /* (tw: pilot.mainPhase stops this turn: a15 game 165, Pitiless Plunderer's 0/0 Treasures, re-run by each Kibo activation; the loop starting again the same turn is one no player can stop: a draw, 104.4b) */ if (again) { this.drawGame('a loop of mandatory actions that never ends (104.4b)'); break; } g.skip('(kernel)', 'trigger cap reached — possible infinite loop'); this.note('  (stopped: more than ' + MAX_TRIGGERS + ' triggers without a pause — a loop the sim does not resolve)'); break; }
           const ctx = g._triggerCtx(q);
           if (!ctx) continue;
           if (this.loopShortcut(g, q)) break;
@@ -1914,7 +1923,7 @@ class Table {
   /** A player's turn begins at the table: day/night, goad and cast bans wear off, the other seats see it as an opponent's turn. */
   _beginTurn(g, extra) {
     this.dayNightStep(this.active);
-    { const was = this._turnIdNow; for (const v of this.games) { v.lostLastTurn = was && v.lossKey === was ? v.lossTurn : 0; v.crEnteredLast = was && v._tl && v._tl.k === was ? v._tl.entered.map(x => x.obj) : []; } }   // (+ Ephara: creatures that entered under each player's control last turn, Game#turnLog)   // P33d: "if you lost life last turn" (Game#markLoss)
+    { const was = this._turnIdNow; for (const v of this.games) { v.lostLastTurn = was && v.lossKey === was ? v.lossTurn : 0; v.ncHurtLast = !!was && v.ncHurtKey === was; v.crEnteredLast = was && v._tl && v._tl.k === was ? v._tl.entered.map(x => x.obj) : []; } }   // (+ Ephara: creatures that entered under each player's control last turn, Game#turnLog)   // P33d: "if you lost life last turn" (Game#markLoss)
     for (const v of this.games) for (const o of v.bf) if (o.goad && o.goad.by === g && !o.goad.forever && !o.goad.aura && !o.goad.whileCtl && !o.goad.whileCtr) o.goad = null;
     this.active = g; this.turnX = extra ? (this.turnX || 0) + 1 : 0; this._turnIdNow = this.turnId();
     for (const h of this.games) if (h.dirty) h.dirty();   // (c5 Angry Mob, Kaito: a size that holds only during its controller's turn is redone when the turn changes)

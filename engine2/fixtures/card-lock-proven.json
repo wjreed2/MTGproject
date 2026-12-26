@@ -1,6 +1,7 @@
 {
   "about": "Cards whose \"the deck check never saw this work\" in the card lock is answered by a table test that plays the card by name (scripts/playtest-card-lock.js). An entry counts only while its test (and fixture, if named) is in the npm test chain.",
   "cards": {
+    "Tamiyo's Journal": { "test": "scripts/sim-part-twin-test.js", "why": "twin 24 Dec (push 6 card lock, edhrec-lonis-clues): played by name ({T}, sacrifice three Clues: a card searched into the hand); the deck check no longer reached it after other AI changes" },
     "Ripples of Potential": { "test": "scripts/sim-part-t115-test.js", "why": "house 24 Dec: played by name (proliferates, then the permanents of mine it chose phase out); the AI now holds it for an opponent's turn like Teferi's Protection" },
     "Summons of Saruman": { "test": "scripts/sim-part-house23-test.js", "why": "house 24 Dec: played by name (mills, casts a milled instant within X free)" },
     "The Mouth of Sauron": { "test": "scripts/sim-part-house23-test.js", "why": "house 24 Dec: played by name (amasses Orcs X, X = instants and sorceries in the milled player's graveyard)" },
@@ -233,6 +234,9 @@
     "Malcolm, Alluring Scoundrel": { "test": "scripts/sim-part-t146-test.js", "why": "T146: played by name at three seats (third chorus counter: loot only; fourth: the discarded Divination is cast free)" },
     "Tishana's Tidebinder": { "test": "scripts/sim-part-t146-test.js", "why": "T146: played by name at three seats (counters an opponent's Prodigal Pyromancer ability; the Pyromancer loses its abilities while the Tidebinder stays)" },
     "Velomachus Lorehold": { "test": "scripts/sim-part-t146-test.js", "why": "T146: played by name at three seats (attack trigger: Divination from the top seven cast free)" },
-    "Syr Konrad, the Grim": { "test": "scripts/sim-part-house23-test.js", "why": "house playtest: played by name at three seats (a creature of mine dies, an opponent's dies, a creature card leaves my graveyard, one is put there from hand: 1 damage to each opponent each time; a noncreature card: none)" }
+    "Syr Konrad, the Grim": { "test": "scripts/sim-part-house23-test.js", "why": "house playtest: played by name at three seats (a creature of mine dies, an opponent's dies, a creature card leaves my graveyard, one is put there from hand: 1 damage to each opponent each time; a noncreature card: none)" },
+    "Murderous Rider": { "test": "scripts/sim-part-house23-pilot-test.js", "why": "house 24 Dec evening: played by name (dies: goes on the bottom of its owner's library); unseen in the lock games after the pilot changes" },
+    "Clavileño, First of the Blessed": { "test": "scripts/sim-part-house23-pilot-test.js", "why": "house 24 Dec evening: played by name (an attacking Vampire becomes a Demon; its granted dies trigger draws and makes a tapped 4/3 Vampire Demon)" },
+    "Summon: Knights of Round": { "test": "scripts/sim-part-house23-pilot-test.js", "why": "house 24 Dec evening: played by name (chapter V: other creatures +2/+2 this turn, an indestructible counter on each)" }
   }
 }

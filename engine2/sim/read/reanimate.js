@@ -652,6 +652,9 @@ function grammar(rd, w) {
   // T326 (Chandra, Chill of Compliance): "Surveil 1. If you put a noncreature, nonland card into your graveyard this way, put that
   // card into your hand.": the card the surveil put there (ctx.wentToGy, form 'this_way'); the branch's condition picks its kind
   if (/^if you put an? (?:non)?[a-z]+(?:, (?:non)?[a-z]+)+ card into your graveyard this way, put that card into your hand$/.test(s)) { s = 'return that card from your graveyard to your hand'; rd.thisWay = true; rd.yours = true; rd.gyWay = true; }
+  // tw (Silver Surfer, Cosmic Voyager): "Return those cards to the battlefield … at the beginning of the next end step. If a land enters this
+  // way, it enters tapped.": only a land among them tapped (effects.js putBack0 rd.landsTapped)
+  s = s.replace(/\. if a land enters this way, it enters tapped$/, () => { rd.landsTapped = true; return ''; });
   // T326 (Bortuk Bonerattle): "choose target creature card in your graveyard. Return that card to the battlefield if its mana value is
   // less than or equal to <amount>. Otherwise, put it into your hand.": one targeted return, the mana value the effect's own condition
   // (runList, read/branch.js stat_q); the "otherwise" return to hand is the effect after it
@@ -1083,6 +1086,15 @@ function walkAbility(a, def) {
     if (!OPS.has(e.op) || !e.rd || e.rd.form !== 'self' || e.rd.to !== 'battlefield' || e.rd.attached || !x || x.op !== 'attach') continue;
     const own = lc(e.text).replace(/\.$/, '').trim(), xs = lc(x.text).replace(/\.$/, '').trim();
     if (/to the battlefield$/.test(own) && xs === 'attached to that creature' && lc(a.text).includes(own + ' ' + xs)) { e.rd.attached = true; e.rd.attachedTo = 'that creature'; }
+  }
+  // twin (Harvest Hand): "return it to the battlefield transformed under your control" with the data's split: the return's words
+  // stop at "to the battlefield" and the next effect is a transform_flip whose words are only "transformed [under your control]":
+  // that rider is the return's (rd.transformed, 712.14a; effects.js reanimate skips the transform_flip after it)
+  for (let i = 0; i + 1 < list.length; i++) {
+    const e = list[i], x = list[i + 1];
+    if (!OPS.has(e.op) || !e.rd || e.rd.to !== 'battlefield' || e.rd.transformed || !x || x.op !== 'transform_flip') continue;
+    const own = lc(e.text).replace(/\.$/, '').trim(), xs = lc(x.text).replace(/\.$/, '').trim();
+    if (/to the battlefield$/.test(own) && /^transformed(?: under your control)?$/.test(xs) && lc(a && a.text).includes(own + ' ' + xs)) { e.rd.transformed = true; if (/under your control/.test(xs)) e.rd.control = 'you'; }
   }
   // T326 (Vengeful Strangler): "When this creature dies, return it to the battlefield transformed under your control attached to
   // target creature or planeswalker an opponent controls.": the dead card's Aura face, on a target chosen as the trigger goes on

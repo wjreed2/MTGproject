@@ -882,6 +882,16 @@ function classify(e, rd, w0, at, a, def) {
       const cloneHit = k => L[k] && L[k].op === 'clone' && wd(k) === 'this creature becomes a copy of that card until end of turn';
       const allBottom = k => L[k] && L[k].op === 'tuck' && /^(?:then )?(?:that player )?puts all cards revealed this way on the bottom of their library in a random order$/.test(wd(k));
       if (!shareRemoved && i >= 0 && (whose === 'aim' || whose === 'that') && kw === 'creature' && cloneHit(i + 1) && allBottom(i + 2)) return set('until', { whose, find: { alts: d.alts }, want: 1, pub: true }); }
+    // tw a34 (Jhoira, Weatherlight Corsair: "target opponent reveals cards … until they reveal a historic permanent card. You put that
+    // card onto the battlefield under your control and lose life equal to that permanent's mana value. That player puts the rest of
+    // the revealed cards on the bottom of their library in a random order."): the found card is read/gain_control.js 'reveal_hit''s;
+    // the rest go to the bottom here (rd.rest), the tuck sentence claimed (the data drops it from the attack trigger's copy)
+    { const nx = L[i + 1], wd1 = nx ? clean(nx.text || '', def).replace(/\.$/, '') : '';
+      const restS = "that player puts the rest of the revealed cards on the bottom of their library in a random order";
+      if (!shareRemoved && i >= 0 && whose === 'aim' && nx && nx.op === 'gain_control' && /^you put that card onto the battlefield under your control$/.test(wd1)
+          && lc(String((def && (def.oracle || def.text || def.oracle_text)) || at || '')).includes(restS)) {
+        for (const x of L.slice(i + 2)) if (x && x.op === 'tuck' && clean(x.text || '', def).replace(/\.$/, '') === restS) claim(x);
+        return set('until', { whose, find: { alts: d.alts }, want: 1, pub: true, rest: 'bottom_random' }); } }
     if (whose === 'defending') return unread(w);
     const restOf = s => (/^(?:then )?shuffles? (?:all other cards revealed this way|the rest|all the other revealed cards) into (?:their|its owner's) library$/.test(s) ? 'shuffle'
       : /^(?:then |and )?(?:puts? )?the rest on the bottom of their library in any order$/.test(s) ? 'bottom_any'

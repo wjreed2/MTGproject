@@ -630,6 +630,9 @@ function readOf(n) {
   // trip3 (Thought Sponge): "the greatest number of cards an opponent has drawn this turn" (filter.js oppMaxDrawn)
   if (n.kind === 'variable' && /^(?:equal to )?the greatest number of cards an opponent has drawn this turn$/i.test(String(n.formula || '').trim())) return { what: 'count', count: 'oppMaxDrawn', words: n.formula, t22: true };
   if (n.kind === 'fixed') return { what: 'fixed', value: n.value == null ? 1 : n.value };
+  // tw (Intrude on the Mind): "a +1/+1 counter on it for each card put into your graveyard this way" filed as a count of "cards put
+  // into your graveyard this way": what the step before it put there (the other pile; effects.js mill ctx.toGyWay)
+  if (n.kind === 'count' && n.of && /^cards put into your graveyard this way$/i.test(String(n.of.text || '').trim())) return { what: 'count', count: 'toGyWay', t22: true };
   // e2 (Marut): "for each mana from a Treasure spent to cast it" filed as a count of those words (filter.js treasureSpent)
   // t326 (Burden of Greed: "for each tapped artifact they control" filed as a count "controlled by the target player"): those words again
   if (n.kind === 'count' && n.of && Array.isArray(n.of.types) && n.of.types.length === 1 && !n.of.zone && /^controlled by the target player$/i.test(String(n.of.text || '').trim())) return read({ kind: 'variable', formula: 'for each ' + (n.of.tapped ? 'tapped ' : '') + String(n.of.types[0]).toLowerCase() + ' they control' });
@@ -814,6 +817,9 @@ function readOf(n) {
   if (n.kind === 'x' && core(words) === 'x') return { what: 'x', from: 'paid', words };
   if (!words) return n.kind === 'x' ? { what: 'x', from: 'paid' } : { what: 'special', unread: '(no words)' };
   const s = core(words);
+  // prodlogs (Tymna the Weaver: "pay X life, where X is the number of opponents that were dealt combat damage this turn"): the
+  // opponents with combat damage this turn (filter.js oppsCmbTurn), not every opponent left (filter.js's /number of opponents/)
+  if (/^(?:x is )?the number of opponents (?:that|who) were dealt combat damage this turn$/.test(s)) return Object.assign({ what: 'count', count: 'oppsCmbTurn', words, t22: true }, n.kind === 'x' ? { x: true, from: 'words' } : {});
   if (/^the difference between the number of lands the chosen opponent controls and the number of lands you control$/.test(s)) return { what: 'land_gap' };
   if (/^(?:for each creature goaded this way|the number of creatures goaded this way)$/.test(s)) return { what: 'goaded_n', words };   // T326 (Kaima: effects.js goad ctx.goadedAll)
   if (/^(?:for each time|the number of times) (?:it|this creature) regenerated this turn$/.test(s)) return { what: 'self_regen_n', words };   // T326 (Spiny Starfish: Game#regenerate obj.regenLog)

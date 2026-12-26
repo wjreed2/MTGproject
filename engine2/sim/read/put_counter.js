@@ -356,8 +356,8 @@ function read(e, a, def, where, ptext, prev) {
   // creatures (effects.js ctx.blinked), not the data's object
   if (prev && prev.op === 'repeat_for_each' && /^manifest dread (?:x|a|one|two|three|four|five|\d+) times$/i.test(String(prev.text || '').trim()) && /^(?:then )?put [^.]* counters? on each of those creatures\.?$/.test(t)) { rd.anaphor = 'blinked'; rd.blinkedAll = true; }
   // T326: "Create a 1/1 Squirrel token. Put a +1/+1 counter on that token …" (Animal Friend's granted trigger): no words of its own,
-  // the object "that token": what the create_token before it made (effects.js put_counter anaphor 'made': ctx.last)
-  if (prev && prev.op === 'create_token' && !t && obj && /^(?:that token|those tokens)$/i.test(String(obj.text || '').trim()) && !(e.target && e.target.n_targets)) rd.anaphor = 'made';
+  // the object "that token" (tw a16 Kasmina, Enigma Sage's −X: "the created token"): what the create_token before it made (effects.js put_counter anaphor 'made': ctx.last)
+  if (prev && prev.op === 'create_token' && !t && obj && /^(?:that token|those tokens|the created tokens?)$/i.test(String(obj.text || '').trim()) && !(e.target && e.target.n_targets)) rd.anaphor = 'made';
   // T266: "Put a +1/+1 counter on target creature you control, then double the number of +1/+1 counters on that creature / on it"
   // (Invigorating Surge, Visions of Dominance, Sazh Katzroy): the same target, not a second pick (the double was asked again, and
   // the AI's second pick, made as the spell was announced, found no counter yet: nothing doubled)
@@ -758,6 +758,9 @@ function read(e, a, def, where, ptext, prev) {
   // T326 (Aragorn, Company Leader): "put your choice of a counter from among first strike, vigilance, deathtouch, and lifelink on ~": one
   // counter of a kind its controller picks as it resolves (effects.js; pilot.chooseCounterKind), as "enters with your choice of" does
   if (rd.form === 'put' && kind && / \(chosen\)$/.test(kind) && /\byour choice of an? counter from among\b/.test(t || aw)) rd.choiceKinds = kind.replace(/ \(chosen\)$/, '').split(/,? or |, /).map(s => s.trim()).filter(Boolean);
+  // tw a26 (Liege of the Tangle): "you may choose any number of target lands you control and put an awakening counter on each of them":
+  // "any number" is how many targets (effects.js: up to every one), one counter on each (effects.js put_counter rd.perObj / rd.nPer)
+  if (rd.form === 'put' && e.n && /^any number$/i.test(String(e.n.formula || '').trim()) && e.target && e.target.up_to && /\bany number of target [^.]*? and put an? [a-z+\/0-9-]+ counter on each of them\b/.test(lc(e.text || ''))) { rd.perObj = true; rd.nPer = { kind: 'fixed', value: 1 }; }
   if (!kind && !rd.unread) rd.unread = 'counter kind: ' + (t || aw).slice(0, 100);
   return rd;
 }

@@ -302,9 +302,10 @@ for (const [name, land, n, re] of [['Mai, Jaded Edge', 'Mountain', 3, /exhaust/i
 console.log('gift (702.174): promise an opponent a gift as you cast it; that opponent gets it first (instants/sorceries) or as it enters (permanents)');
 function giftRow(spell, opts) {
   opts = opts || {};
-  const { t, g, op, op2, put, H } = pod([spell, 'Grizzly Bears', 'Hill Giant'], ['Grizzly Bears', 'Gray Ogre'], ['Grizzly Bears'], { human: opts.human, ans: opts.ans });
+  const { t, g, op, op2, put, H } = pod([spell, 'Grizzly Bears', 'Hill Giant'], ['Grizzly Bears', 'Gray Ogre', 'Chimil, the Inner Sun'], ['Grizzly Bears'], { human: opts.human, ans: opts.ans });
   lands(g, put, 'Island', 5); lands(g, put, 'Swamp', 5); lands(g, put, 'Forest', 3); lands(g, put, 'Plains', 3); lands(g, put, 'Mountain', 2);
   put(op, 'Gray Ogre'); put(op2, 'Grizzly Bears');   // targets for the spells' own effects (chosen as they are cast)
+  if (spell === 'Wear Down') put(op, 'Chimil, the Inner Sun');   // (house22: "destroy target artifact or enchantment" needs one to be cast at all, 601.2c)
   if (opts.setup) opts.setup({ t, g, op, op2, put });
   if (!opts.human) { g.pilot.chooseGift = () => opts.promise !== false; g.pilot.chooseGiftOpp = (h, opps) => opps.find(p => p.game === (opts.to === 2 ? op2 : op)) || opps[0]; }
   const snap = h => ({ hand: h.you.hand.length, fish: h.bf.filter(o => /fish/i.test(o.def.name)).length, oct: h.bf.filter(o => /octopus/i.test(o.def.name)).length, xt: h.you.extraTurns || 0 });

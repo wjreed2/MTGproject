@@ -399,6 +399,9 @@ const LOCKS = [
   [/(?:^|\n|\. )spells with the chosen names can'?t be cast and lands with the chosen names can'?t be played\./i, () => ({ kind: 'no_cast_named', all: true, lands: true })],
   // T326 (Alhammarret, High Arbiter): "Your opponents can't cast spells with the chosen name (as long as this creature is on the battlefield).": the opponents only
   [/(?:^|\n|\. )your opponents can'?t cast spells with the chosen name(?: \(as long as this creature is on the battlefield\))?\./i, () => ({ kind: 'no_cast_named' })],
+  // tw a27 (Iona, Shield of Emeria): "As Iona enters, choose a color. Your opponents can't cast spells of the chosen color." (the opponents
+  // only; o.chosenColor, Table#cantCastWhy)
+  [/(?:^|\n|\. )your opponents can'?t cast spells of the chosen colou?r\./i, () => ({ kind: 'no_cast_chosen_colour' })],
   // T215: "Noncreature spells with mana value equal to the chosen number can't be cast." (Sanctum Prelate; o.chosenNumber, Table#cantCastWhy)
   [/(?:^|\n|\. )(noncreature |creature )?spells with mana value equal to the chosen number can'?t be cast\./i, m => ({ kind: 'no_cast_chosen_mv', all: true, types: m[1] ? [m[1].trim().toLowerCase()] : [] })],
   // P48b: the card type chosen as it entered (obj.chosenCardType): Archon of Valor's Reach
@@ -526,6 +529,9 @@ function kwsFor(e, a) {
   // than its power" (Arcades, Bedrock Tortoise, Gauntlets of Light): the keyword flags defender_ok / by_toughness that
   // Game#defenderMayAttack and Game#combatPower read (the same flags read/grant_ability.js gives a granted line).
   { const p = permitKw(t); if (p) return [p]; }
+  // house33 (Loot, the Anomaly): "If Loot's power is negative, he assigns combat damage as though his power were positive": the flag
+  // abs_power Game#combatPower reads (only a negative power changes)
+  if (k === 'other' && /^(?:if [^,]*'s power is negative, )?(?:it|he|she|they) assigns? combat damage as though (?:its|his|her|their) power were positive\.?$/.test(lc(e.text).trim())) return ['abs_power'];
   // P54j (510.1c): "You may have this creature assign its combat damage as though it weren't blocked" (Thorn Elemental, Lone Wolf,
   // Wolverine, Indomitable Might's host, Gurzigost / Predatory Focus this turn): the flag as_unblocked Table#duel reads (the
   // creature's controller chooses: pilot.chooseAsUnblocked). A condition or a filter before it (Siege Behemoth, Ruxa) is not this.
