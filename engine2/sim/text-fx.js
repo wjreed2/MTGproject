@@ -176,7 +176,7 @@ function boxSwap(g, a, b, src, perm) {
   const fa = faceOf(ea, a.def), fb = faceOf(eb, b.def);
   // house5 (Deadpool, Trading Card and Harold and Bob, First Numens): the text names its own object (201.4b: "Harold and Bob" in the
   // text box means the creature that has it), so the moved words name the other one: its full name and its short name (before the comma)
-  const esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), short = n => String(n || '').split(',')[0].trim();
+  const esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), short = n => { const t = String(n || '').split(',')[0].trim(); const m = t === String(n || '').trim() && /^(.+?) the [A-Z]/.exec(t); return m ? m[1] : t; };   // (tw a104: "Carth the Lion" is "Carth" in its own text)
   const rename = (str, from, to) => { let t = String(str); if (from && to && from !== to) { t = t.split(from).join(to); const sf = short(from), st = short(to); if (sf && sf !== from) t = t.replace(new RegExp('\\b' + esc(sf) + '\\b', 'g'), st); } return t; };
   // (tw a97 game 4, Henzie "Toolbox" Torre: a name with quotes goes into JSON text escaped, or the clone can't be parsed)
   const jq = n => (n == null ? n : JSON.stringify(String(n)).slice(1, -1));
