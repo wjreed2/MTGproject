@@ -1682,5 +1682,15 @@ row('Rally the Ancestors', () => {
   check('cast with creatures to return; no filter gap', H.bf('me').includes('Hill Giant') && H.skips().length === 0, [H.bf('me'), H.skips(), log.filter(s => /Rally/.test(s)).slice(0, 3)]);
 });
 
+console.log('"You look at the top two cards of their library, then exile them face down. … the player who exiled it may play it" (tw a88 game 5, Vulcan Mind-Meld: the borrowed creature bounced crashed)');
+row('Unsummon', () => {
+  const H = table(['Hill Giant', 'Plains x30'], ['Unsummon', 'Island x30']); const g = H.G('me'), og = H.G('op');
+  const c = H.find('me:Hill Giant', ['library']);
+  const n = og.borrow(g, c, 'quiet'); c.faceDown = true;
+  og.move(n, 'battlefield'); H.settle();
+  H.cast('op:Unsummon', { aim: n });
+  check('a borrowed face-down-exiled card bounced goes to its owner\'s hand, face up', H.z('me', 'hand').includes('Hill Giant') && !H.bf('op').includes('Hill Giant') && c.def && !c.faceDown, [H.z('me', 'hand'), H.bf('op')]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
