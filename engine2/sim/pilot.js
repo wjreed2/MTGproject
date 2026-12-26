@@ -1104,6 +1104,11 @@ function makePilot(options) {
       let any = true; try { const mine = o => (o.home || g) === g && o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o);
         any = g.phase === 'combat' ? g.bf.some(o => mine(o) && o.attacking) : /^(?:untap|upkeep|draw|pre|main1)$/.test(String(g.phase)) ? g.bf.some(o => mine(o) && canAttack(g, o)) : !/^(?:main2|end)$/.test(String(g.phase)); } catch (_) { any = true; }
       if (!any) return true; }
+    // tw r22 game 50 (Disrupt Decorum, "Goad all creatures you don't control", cast with no opposing creature): a goad of every
+    // creature of others with none there does nothing
+    if (e.op === 'goad' && f && f.all && g.table && (f.controller === 'opp' || /\byou don'?t control\b/i.test(String(f.text || '')))) {
+      let any = true; try { any = g.foreignBf().some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g).isCreature(o)); } catch (_) { any = true; }
+      if (!any) return true; }
     // a return from our own graveyard with no card there it could take (Mythos of Brokkos's second half on an empty graveyard)
     if ((e.op === 'return_from_gy' || e.op === 'reanimate') && f && f.zone === 'graveyard' && e.target.who === 'you' && (e.zone_from || 'graveyard') === 'graveyard' && g.you && g.you.graveyard) {
       // tw r8 game 292 (Corpse Dance, "Return the top creature card of your graveyard", cast with only lands there): those words are

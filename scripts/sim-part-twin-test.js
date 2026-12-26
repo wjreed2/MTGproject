@@ -1637,5 +1637,13 @@ row('Zealous Display held', () => {
   check('no creature: not cast', !did(log, /cast Zealous Display/), log);
 });
 
+console.log('"Goad all creatures you don\'t control" with no opposing creature does nothing (r22 game 50: Disrupt Decorum)');
+row('Disrupt Decorum held', () => {
+  const go = opp => turn(['Disrupt Decorum', 'Mountain x20'], ['Hill Giant', 'Plains x20'], (H, g) => { puts(H, 'me', 'Mountain', 4); if (opp) H.put('op:Hill Giant'); g.move(g.you.library.find(o => o.def.name === 'Disrupt Decorum'), 'hand'); }).log;
+  const a = go(false), b = go(true);
+  check('no opposing creature: not cast', !did(a, /cast Disrupt Decorum/), a);
+  check("an opponent's Hill Giant: cast, and it is goaded", did(b, /goads op's Hill Giant/), b);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
