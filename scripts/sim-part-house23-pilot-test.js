@@ -2801,5 +2801,11 @@ row('a spell whose own draws are more than our library is held: The Legend of Ky
     check(`The Legend of Kyoshi with ${left} cards left: ${cast ? 'cast' : 'held'}, not decked`, did(r.log, /cast The Legend of Kyoshi/) === cast && !did(r.log, /me is out/), r.log.filter(x => /cast|draws|out/.test(x)));
   }
 });
+row('the same for "creatures you controlled as you cast this spell": Lifestream\'s Blessing beside a 15-power Worldspine Wurm (mix94: drew 55 into an empty library)', () => {
+  for (const [left, cast] of [[12, false], [40, true]]) {
+    const r = turn(["Lifestream's Blessing", 'Worldspine Wurm', 'Forest x60'], ['Island x8'], (H, g) => { lands(H, 6, 'Forest'); H.put('me:Worldspine Wurm'); H.put("me:Lifestream's Blessing", 'hand'); g.you.library.slice(left + 1).forEach(o => g.move(o, 'exile')); });
+    check(`Lifestream's Blessing with ${left} cards left: ${cast ? 'cast' : 'held'}, not decked`, did(r.log, /cast Lifestream.s Blessing/) === cast && !did(r.log, /me is out/), r.log.filter(x => /cast|draws|out/.test(x)));
+  }
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
