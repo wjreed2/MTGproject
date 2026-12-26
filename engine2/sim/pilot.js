@@ -3674,6 +3674,16 @@ function makePilot(options) {
       // tw a29 game 30 (Plunge into Darkness): a mode that opens with a payment of life the AI would make 0 of is left when there is
       // another (choose one) (only that: a quantity the probe cannot see yet reads 0, Cemetery Desecrator's -X/-X)
       if ((M.choose || 1) === 1 && legal.length > 1 && g.table) { let lv = legal; try { lv = legal.filter(i => { const os = [].concat((M.options || [])[i]); return !(payAnyLife(os[0]) && deadNow(g, os, ctx)); }); } catch (_) { lv = legal; } if (lv.length && lv.length < legal.length) legal = lv; }
+      // house mix65 game 41 (Test of Priorities at sorcery speed: "Exile target creature you control. Return that card … at the beginning
+      // of the next end step" taken on a commander with no enters-trigger over "Surveil 2, then draw a card"): a mode that blinks a
+      // creature of ours is left, when there is another, while none it could take has an enters-trigger to re-use and nothing on the
+      // stack is aimed at one of ours (a blink that saves it)
+      if ((M.choose || 1) === 1 && legal.length > 1) {
+        const blinkMode = i => { const os = [].concat((M.options || [])[i]).filter(Boolean), x = os[0], y = os[1]; return !!(x && x.op === 'exile' && x.target && x.target.object && x.target.object.controller === 'you' && !x.target.object.all && y && y.zone_from === 'exile' && y.zone_to === 'battlefield'); };
+        const worth = i => { const f = [].concat((M.options || [])[i])[0].target.object; return g.bf.some(o => o.blinkKey !== g.turnKey && etbValue(g, o) > 0 && (() => { try { return F.matches(g, f, o, ctx && ctx.src); } catch (_) { return false; } })()); };
+        const aimedAtOurs = !!(g.table && g.table.stack && g.table.stack.some(it => it && it.g !== g && it.ctx && it.ctx.picked && [...it.ctx.picked.values()].some(v => [].concat(v || []).some(o => o && o.def && (o.home || null) === g))));
+        if (!aimedAtOurs) { const kept = legal.filter(i => !blinkMode(i) || worth(i)); if (kept.length) legal = kept; }
+      }
       // T323: "tap or untap target …" chosen as it resolves (Elder Druid): by the target's state (chooseTapOrUntap), never
       // untapping an untapped permanent
       { const ops = (M.options || []).map(o => [].concat(o).map(x => x && x.op).join());

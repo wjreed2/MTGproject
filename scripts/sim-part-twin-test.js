@@ -1592,5 +1592,14 @@ row('Gix, Yawgmoth Praetor', () => {
   check('no gap', H.skips().length === 0, H.skips());
 });
 
+console.log('A blink mode is taken only for a creature with an enters-trigger to re-use (house mix65 game 41: Test of Priorities on a commander with none)');
+row('Test of Priorities modes', () => {
+  const go = c => turn(['Test of Priorities', c, 'Island x20'], null, (H, g) => { puts(H, 'me', 'Island', 4); H.put('me:' + c); g.move(g.you.library.find(o => o.def.name === 'Test of Priorities'), 'hand'); }).log;
+  const a = go('Hill Giant');
+  check('Hill Giant (no enters-trigger): "Surveil 2, then draw a card"', did(a, /choosing mode 1 of 2/) && !did(a, /exile Hill Giant/), a.filter(s => /Test|mode|exile|surveil/i.test(s)));
+  const b = go('Hei Bai, Forest Guardian');
+  check('Hei Bai, Forest Guardian (an enters-trigger): the blink', did(b, /exile Hei Bai/), b.filter(s => /Test|mode|exile|surveil/i.test(s)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
