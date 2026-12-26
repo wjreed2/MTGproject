@@ -1664,5 +1664,23 @@ row('Face Yourself', () => {
   check('no planeswalker: sacrificed at the end step', !g.bf.some(o => o.isToken && /Craw Wurm|Serra Angel/.test(o.def.name)), H.bf('me'));
 });
 
+console.log('"sacrifice him unless you sacrifice three creatures, pay 3 life, and have target opponent draw three cards" (a84 game 9: Tresserhorn\'s Lord, Returned stayed for nothing)');
+row("Tresserhorn's Lord, Returned", () => {
+  const go = n => { const H = table(["Tresserhorn's Lord, Returned", 'Swamp x20'], ['Plains x30'], ['Forest x30']); const g = H.G('me'); puts(H, 'me', 'Swamp', 5);
+    for (let i = 0; i < n; i++) g.createToken(require('../engine2/sim/cards').tokenDef({ name: 'Zombie', types: 'Creature Zombie', pt: '2/2', colors: ['B'] }));
+    H.put("me:Tresserhorn's Lord, Returned", 'hand'); H.cast("me:Tresserhorn's Lord, Returned"); return { H, g }; };
+  const a = go(0);
+  check('no three other creatures: he is sacrificed', !a.H.bf('me').includes("Tresserhorn's Lord, Returned") && a.H.skips().length === 0, [a.H.bf('me'), a.H.skips()]);
+  const b = go(3), hands = ['op', 'op2'].map(s => b.H.G(s).you.hand.length).sort();
+  check('three Zombie tokens: they are sacrificed, 3 life paid, an opponent draws three, he stays', b.H.bf('me').includes("Tresserhorn's Lord, Returned") && !b.H.bf('me').includes('Zombie') && b.g.you.life === 37 && hands.join() === '0,3' && b.H.skips().length === 0, [b.H.bf('me'), b.g.you.life, hands, b.H.skips()]);
+});
+
+console.log('"Return each creature card with mana value X or less from your graveyard to the battlefield. Exile those creatures at the beginning of your next upkeep." (tw a87: not a blink)');
+row('Rally the Ancestors', () => {
+  const { H, log } = turn(['Rally the Ancestors', 'Savannah Lions', 'Hill Giant', 'Plains x30'], ['Plains x30'], (H, g) => {
+    puts(H, 'me', 'Plains', 8); H.put('me:Savannah Lions', 'graveyard'); H.put('me:Hill Giant', 'graveyard'); H.put('me:Rally the Ancestors', 'hand'); });
+  check('cast with creatures to return; no filter gap', H.bf('me').includes('Hill Giant') && H.skips().length === 0, [H.bf('me'), H.skips(), log.filter(s => /Rally/.test(s)).slice(0, 3)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -254,7 +254,9 @@ function makePilot(options) {
       else if (phantomList) { p.needsOpposingTarget = true; v = 0; }
       p.draws = def.statics.some(rec => (rec.a.effects || []).some(e => e.op === 'draw' || e.op === 'mill'));
       // Blink / self-bounce spells are worth what the best enters-trigger on the board is worth.
-      p.blink = def.statics.some(rec => (rec.a.effects || []).some(e => (e.op === 'exile' || e.op === 'bounce') && e.target && e.target.object && e.target.object.controller === 'you' && !e.target.object.all));
+      // (tw a87: not a later exile of what the spell itself brought back, "Exile those creatures at the beginning of your next
+      // upkeep" — Rally the Ancestors was held forever as a blink with nothing to blink)
+      p.blink = def.statics.some(rec => (rec.a.effects || []).some(e => (e.op === 'exile' || e.op === 'bounce') && e.target && e.target.object && e.target.object.controller === 'you' && !e.target.object.all && !/^(?:those|these|that|them|it)\b/i.test(String(e.target.object.text || '').trim()) && !(e.condition && /^at the beginning of\b/i.test(String(e.condition.text || '').trim()))));
     }
     p.value = v;
     return (def._prof = p);

@@ -23275,6 +23275,33 @@ const WINTER = /exile any number of cards from your graveyard with four or more 
 // the cost). The data's trigger works from the graveyard (cards.js self_in_gy); it is run whole here. The person is asked
 // (chooseMayPay); the AI pays mana it has, and half its life only while it keeps 10 or more.
 const RECOVER = /^\s*recover\b/i;
+// tw a84 game 9 (Tresserhorn's Lord, Returned: "When ~ enters, sacrifice him unless you sacrifice three creatures, pay 3 life, and have
+// target opponent draw three cards."): the data files the payment as steps under an unread condition, and he stayed for nothing. The
+// whole payment is made or he is sacrificed (118.12); the AI pays with its least worth creatures (tokens first) when they are worth less
+// than he is and the life leaves it 10 or more; the opponent who draws is the one with the least life (a gift to the weakest)
+const UNLESS_SAC_PAY_DRAW = /^when [^,]+ enters, sacrifice (?:him|her|it|this creature) unless you sacrifice (two|three|four) creatures, pay (\d+) life, and have target opponent draw (a|two|three|four) cards?\.?$/i;
+function unlessSacPayDraw(g, ctx, m) {
+  const N = { a: 1, two: 2, three: 3, four: 4 }, k = N[m[1].toLowerCase()], life = +m[2], d = N[m[3].toLowerCase()], src = ctx.src;
+  if (!src || src.zone !== 'battlefield' || (src.home || g) !== g) return false;
+  const others = g.bf.filter(o => o !== src && o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && g.isCreature(o));
+  const opps = g.table ? g.livingOpps().filter(p => !p.game.playerHexproof(g) && playerLegal(g, { opp: p }, src)) : [];
+  const can = others.length >= k && g.you.life >= life && !g.lifeFrozen() && opps.length > 0;
+  const cost = o => (o.isToken ? 0.5 : (o.def.mv || 0) + 1) + Math.max(0, g.chars(o).power) / 2;
+  const cheap = others.slice().sort((a, b) => cost(a) - cost(b)).slice(0, k);
+  let yes = false;
+  if (can) {
+    if (g.pilot.chooseMayPay) yes = !!g.pilot.chooseMayPay(g, ctx, { mana: null, life, text: 'sacrifice ' + k + ' creatures, pay ' + life + ' life, and have target opponent draw ' + d + ' cards' });
+    else yes = g.you.life - life >= 10 && cheap.reduce((t, o) => t + cost(o), 0) <= (src.def.mv || 0) + 1;
+  }
+  if (!yes) { g.note(`    ${can ? 'does not pay' : "can't pay"}: ${src.def.name} is sacrificed`); g.sacrifice(src); return true; }
+  const pick = g.isHuman && g.pilot.chooseCards ? ((g.pilot.chooseCards(g, others, k, 'sacrifice', 'Sacrifice ' + k + ' creatures') || []).filter(o => others.includes(o)).slice(0, k)) : cheap;
+  const sac = pick.length === k ? pick : cheap;
+  for (const o of sac) g.sacrifice(o);
+  g.loseLife(life, { pay: true }); g.note(`    pays ${life} life`);
+  const opp = opps.slice().sort((a, b) => a.game.you.life - b.game.you.life)[0];
+  opp.game.draw(d); g.note(`    ${opp.game.name} draws ${d}`);
+  return true;
+}
 function recoverRun(g, ctx) {
   const o = ctx.src; if (!o || o.zone !== 'graveyard' || !g.you.graveyard.includes(o)) return false;
   const r = require('./read/keyword').kw(o.def, 'recover'), rc = r && !r.unread && r.recover;
@@ -24434,6 +24461,7 @@ function thatAllBound(g, list, e, ctx) {
 function runList0(g, list, ctx) {
   if (ctx.trigger && !ctx.announcing && list && list.length && list[0].op === 'sacrifice_forced' && list[0].rd && list[0].rd.form === 'braids') return braidsEnd(g, ctx, list);
   if (ctx.trigger && !ctx.announcing && list && list.length && WINTER.test(ctx.abilityText || '') && list[0].op === 'exile') return winterReturn(g);
+  if (ctx.trigger && list && list.length && list[0].op === 'sacrifice_forced') { const m = UNLESS_SAC_PAY_DRAW.exec(String(ctx.abilityText || '').trim()); if (m) return ctx.announcing ? false : unlessSacPayDraw(g, ctx, m); }
   if (ctx.trigger && RECOVER.test(ctx.abilityText || '') && ctx.src && ctx.src.def.keywords && ctx.src.def.keywords.has('recover')) return ctx.announcing ? false : recoverRun(g, ctx);   // T326
   let any = false;
   if (ctx.phantom == null) ctx.phantom = (list || []).some(isPhantom);
@@ -26740,7 +26768,8 @@ function graveyardReady(g, list, ctx, min) {
     let xCap = null;
     // ("any number of target creature cards that each have a different mana value X or less", Agadeem's Awakening: the same X)
     if (f.text && /\bthat each have a different mana value X or less\b/i.test(f.text)) { xCap = ctx && typeof ctx.x === 'number' ? ctx.x : Infinity; f.text = String(f.text).replace(/,?\s*that each have a different mana value X or less\b/ig, '').replace(/^any number of target\s+/i, '').trim() || null; }
-    if (f.text && /\b(?:each )?with mana value X or less\b/i.test(f.text)) { xCap = ctx && typeof ctx.x === 'number' ? ctx.x : Infinity; f.text = String(f.text).replace(/,?\s*(?:each )?with mana value X or less\b/ig, '').trim() || null; }
+    // (tw a87, Rally the Ancestors: the data keeps it as "mana value X or less", its "with" dropped)
+    if (f.text && /(?:^|\b(?:each )?with )mana value X or less\b/i.test(f.text)) { xCap = ctx && typeof ctx.x === 'number' ? ctx.x : Infinity; f.text = String(f.text).replace(/,?\s*(?:(?:each )?with )?mana value X or less\b/ig, '').trim() || null; }
     if (e.op === 'reanimate' && !(f.types && f.types.length) && !f.sub) f.types = ['creature'];
     if (xCap != null) return g.you.graveyard.some(c => c !== src && (c.def.mv || 0) <= xCap && F.matches(g, f, c, src));
     // Only your own graveyard is reachable here; a reanimation spell also wants something worth the card (`min` mana value).
