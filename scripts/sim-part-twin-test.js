@@ -1713,5 +1713,13 @@ row('Banon, the Returners\' Leader', () => {
   }
 });
 
+console.log('"As Deadpool enters, you may exchange his text box and another creature\'s." (tw a97 game 4: with Henzie "Toolbox" Torre, a name with quotes, it crashed)');
+row('Deadpool, Trading Card', () => {
+  const H = table(['Deadpool, Trading Card', 'Henzie "Toolbox" Torre', 'Plains x30'], ['Plains x30']); const g = H.G('me');
+  const d = H.put('me:Deadpool, Trading Card'), h = H.put('me:Henzie "Toolbox" Torre');
+  const ok = require('../engine2/sim/text-fx').boxSwap(g, d, h, null);
+  check('the text boxes are exchanged: Henzie has the upkeep life loss', ok && /lose 3 life/i.test(h.def.text || '') && /Deadpool/.test(String(h.def.text || '')) === false, [ok, h.def.text]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
