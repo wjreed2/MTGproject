@@ -7554,6 +7554,9 @@ class Game {
         if (!cost.tap && !sac && !extra && cost.life > 0 && !mc && !cost.discard && !cost.other && !cost.remove_counter) extra = () => this.note(`    ${d.name}: pays ${cost.life} life for mana`);
         if (!cost.tap && !sac && !extra) { if (!d.isLand) { this.skip(d.name, 'mana ability with no tap cost (unused)'); continue; } }
         if ((cost.tap || (!extra && !sac)) && !this.canTapForCost(obj)) continue;   // ("Sacrifice this land: Add {B}" with no {T}, Rain of Filth: tapped or not)
+        // prodlogs (Tainted Peak: "{T}: Add {B} or {R}. Activate only if you control a Swamp."): a mana ability's "Activate only if …"
+        // (602.5b) holds as it is used, as any activated ability's (Game#activationCondition); before, the colours came with no Swamp
+        if (RA.read(rec.a, d).t.conds.length && !this.activationCondition(obj, rec.a)) continue;
         const rm = RM.ability(rec.a) || {};
         for (const vv of vary || [null]) {
         if (vv) extra = vv.extra;

@@ -1254,6 +1254,26 @@ setInterval(() => {}, 1000);
     check('…every op (and the op still reaches the table), each question with its answer, the person\'s plays, how it ended',
       seen.join() === 'move,say,token' && /Spore Frog: stack → battlefield/.test(text) && /toughness is 0 \(M\.O\.D\.O\.K\.\)/.test(text) && /Rat 1\/1 from Vren/.test(text)
       && /\? choose\/sacrifice: Rankle and Torbran/.test(text) && /→ \{"choose":\["0:5"\]\}/.test(text) && /person .*Riot Control/.test(text) && /ended: test/.test(text), text);
+    // prodlogs (6M9MC5 stopped with a question open; the log showed nothing, since a question was written only once answered)
+    {
+      const d2 = fs.mkdtempSync(path.join(os.tmpdir(), 'ptlog-'));
+      const s2 = new Session({ id: 'g2', accountId: 3, seed: 7, logDir: d2, human: { commander: 'Tymna the Weaver', name: 'T' }, opponents: [{ commander: 'Volo, Guide to Monsters' }, { commander: 'Talrand, Sky Summoner' }, { commander: 'Satya, Aetherflux Genius' }] });
+      s2.code = 'WAIT01';
+      s2.adapter = { emit: () => {}, ask: () => new Promise(() => {}), inward: () => true };
+      s2.openGameLog();
+      s2.adapter.emit({ type: 'move', seat: 1, card: { name: 'Mountain' }, from: 'hand', to: 'battlefield', fromSeat: 1, toSeat: 1, tapped: true, text: 'Talrand plays Mountain' });
+      s2.adapter.ask({ kind: 'priority', text: 'Your upkeep. You have priority.', legal: [{ label: 'Cast Stroke of Midnight' }], default: { type: 'pass' } });
+      s2.closeGameLog('test');
+      const t2 = fs.readFileSync(path.join(d2, fs.readdirSync(d2)[0]), 'utf8');
+      check('a question still waiting for its answer is in the log', /\? priority: Your upkeep\. You have priority\. \| can: Cast Stroke of Midnight/.test(t2) && !/^\s*[\d.]+\s+→/m.test(t2), t2);
+      check('a permanent that enters tapped says so (an AI land tapped for mana the turn it is played has no tap line)', /Mountain: hand → battlefield \(tapped\)\]/.test(t2), t2);
+      fs.rmSync(d2, { recursive: true, force: true });
+    }
+    {
+      const { execFileSync } = require('child_process');
+      const v = execFileSync(process.execPath, ['-e', "process.stdout.write(String(require('./lib/playtest/session').engineVersion()))"], { cwd: path.join(__dirname, '..'), env: Object.assign({}, process.env, { GIT_DIR: '/nonexistent-git-dir', GIT_COMMIT: '0e76c9b9041bbedde413438f687fd084562c7cf5' }) }).toString();
+      check('with no git checkout (the prod image), the engine version is the build\'s GIT_COMMIT, not "unknown"', v === '0e76c9b90', v);
+    }
     for (let i = 0; i < 5; i++) new GameLog(dir, 'K' + i, {}, { keep: 3 }).close();
     check('only the newest logs are kept', fs.readdirSync(dir).length === 3, fs.readdirSync(dir));
     fs.rmSync(dir, { recursive: true, force: true });

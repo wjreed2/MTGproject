@@ -817,6 +817,9 @@ function readOf(n) {
   if (n.kind === 'x' && core(words) === 'x') return { what: 'x', from: 'paid', words };
   if (!words) return n.kind === 'x' ? { what: 'x', from: 'paid' } : { what: 'special', unread: '(no words)' };
   const s = core(words);
+  // prodlogs (Tymna the Weaver: "pay X life, where X is the number of opponents that were dealt combat damage this turn"): the
+  // opponents with combat damage this turn (filter.js oppsCmbTurn), not every opponent left (filter.js's /number of opponents/)
+  if (/^(?:x is )?the number of opponents (?:that|who) were dealt combat damage this turn$/.test(s)) return Object.assign({ what: 'count', count: 'oppsCmbTurn', words, t22: true }, n.kind === 'x' ? { x: true, from: 'words' } : {});
   if (/^the difference between the number of lands the chosen opponent controls and the number of lands you control$/.test(s)) return { what: 'land_gap' };
   if (/^(?:for each creature goaded this way|the number of creatures goaded this way)$/.test(s)) return { what: 'goaded_n', words };   // T326 (Kaima: effects.js goad ctx.goadedAll)
   if (/^(?:for each time|the number of times) (?:it|this creature) regenerated this turn$/.test(s)) return { what: 'self_regen_n', words };   // T326 (Spiny Starfish: Game#regenerate obj.regenLog)
