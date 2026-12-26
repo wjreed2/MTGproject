@@ -1104,6 +1104,17 @@ function makePilot(options) {
       let any = true; try { const mine = o => (o.home || g) === g && o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o);
         any = g.phase === 'combat' ? g.bf.some(o => mine(o) && o.attacking) : /^(?:untap|upkeep|draw|pre|main1)$/.test(String(g.phase)) ? g.bf.some(o => mine(o) && canAttack(g, o)) : !/^(?:main2|end)$/.test(String(g.phase)); } catch (_) { any = true; }
       if (!any) return true; }
+    // tw a81 game 15 (Intervention Pact cast in its own main phase: "The next time a source of your choice would deal damage to you this
+    // turn, prevent that damage"): a shield for this turn only, in our own turn with no opposing item on the stack, guards nothing
+    if (e.op === 'prevent_damage' && e.duration === 'eot' && e.target && e.target.who === 'you' && /\ba source of your choice would deal damage to you this turn\b/i.test(String(e.text || '')) && g.table && g.table.active === g
+      && !(g.table.stack || []).some(it => it && it.g && it.g !== g)) return true;
+    if (prevDead && e.op === 'gain_life' && e.n && /\bdamage prevented this way\b/i.test(String(e.n.formula || ''))) return true;
+    if (e.op === 'lose_game' && (!e.target || e.target.who === 'you')) return true;   // (a pact's price, flattened out of its upkeep branch: nothing it does for us)   // (its life: the damage the step before prevents)
+    // tw r22 game 50 (Disrupt Decorum, "Goad all creatures you don't control", cast with no opposing creature): a goad of every
+    // creature of others with none there does nothing
+    if (e.op === 'goad' && f && f.all && g.table && (f.controller === 'opp' || /\byou don'?t control\b/i.test(String(f.text || '')))) {
+      let any = true; try { any = g.foreignBf().some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g).isCreature(o)); } catch (_) { any = true; }
+      if (!any) return true; }
     // a return from our own graveyard with no card there it could take (Mythos of Brokkos's second half on an empty graveyard)
     if ((e.op === 'return_from_gy' || e.op === 'reanimate') && f && f.zone === 'graveyard' && e.target.who === 'you' && (e.zone_from || 'graveyard') === 'graveyard' && g.you && g.you.graveyard) {
       // tw r8 game 292 (Corpse Dance, "Return the top creature card of your graveyard", cast with only lands there): those words are
@@ -1168,6 +1179,12 @@ function makePilot(options) {
       // b29 (Gift of Estates, "If an opponent controls more lands than you, search …" with no opponent ahead): a branch on the board as
       // it stands that does not hold now, and nothing after it (not one on how the spell is cast or paid, or on what it does first)
       const ct = String((e.condition && e.condition.text) || '').toLowerCase();
+      // tw a71 game 37 (Merciful Mandate cast in a main phase with no creature: "If it's a combat phase, you may end the combat phase"):
+      // a branch on the combat phase outside it does nothing
+      if (/^if it'?s a combat phase$/.test(ct.trim()) && g.phase !== 'combat') return true;
+      // (tw a78 game 25, Zealous Display in its own main phase with no creature: "If it's not your turn, untap those creatures")
+      if (g.table && /^if it'?s not your turn$/.test(ct.trim()) && g.table.active === g) return true;
+      if (g.table && /^if it'?s your turn$/.test(ct.trim()) && g.table.active !== g) return true;
       // tw a26 (Seedtime, "Take an extra turn after this one if an opponent cast a blue spell this turn", cast in its own turn with no
       // such spell): what the opponents cast this turn is past, ours to read and not to change: false now, nothing happens
       if (/^if an opponent (?:has )?cast [^,]* this turn$/.test(ct)) { let cv = null; try { cv = F.condition(g, e.condition, live); } catch (_) { cv = null; } if (cv === false) return true; }

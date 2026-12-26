@@ -1601,5 +1601,68 @@ row('Test of Priorities modes', () => {
   check('Hei Bai, Forest Guardian (an enters-trigger): the blink', did(b, /exile Hei Bai/), b.filter(s => /Test|mode|exile|surveil/i.test(s)));
 });
 
+console.log('"If it\'s a combat phase, you may end the combat phase" does nothing in a main phase (a71 game 37: Merciful Mandate cast with no creature)');
+row('Merciful Mandate held', () => {
+  const { log } = turn(['Merciful Mandate', 'Plains x20'], null, (H, g) => { puts(H, 'me', 'Plains', 2); g.move(g.you.library.find(o => o.def.name === 'Merciful Mandate'), 'hand'); });
+  check('no creature to untap, no combat: not cast', !did(log, /cast Merciful Mandate/), log);
+});
+
+console.log('"~ enters tapped with five slumber counters on it" puts the counters on too (a74 game 6: Arixmethes, Slumbering Isle came in a 12/12 creature)');
+row('Arixmethes, Slumbering Isle', () => {
+  const H = table(['Arixmethes, Slumbering Isle', 'Hill Giant', 'Forest x20']); const g = H.G('me'); puts(H, 'me', 'Forest', 9); H.put('me:Arixmethes, Slumbering Isle', 'hand'); H.cast('me:Arixmethes, Slumbering Isle');
+  const a = g.bf.find(o => o.def.name === 'Arixmethes, Slumbering Isle');
+  check('it enters tapped, with five slumber counters, a land and not a creature', a && a.tapped && (a.counters || {}).slumber === 5 && g.isLandObj(a) && !g.isCreature(a), a && [a.tapped, a.counters, g.isCreature(a)]);
+  H.put('me:Hill Giant', 'hand'); H.cast('me:Hill Giant');
+  check('a spell cast: one slumber counter comes off', (a.counters || {}).slumber === 4 && H.skips().length === 0, [a.counters, H.skips()]);
+});
+
+console.log('"You and target spell\'s controller bid life" needs a spell on the stack to be cast (a76 game 9: Mages\' Contest cast in a main phase)');
+row("Mages' Contest", () => {
+  const { log } = turn(["Mages' Contest", 'Mountain x20'], null, (H, g) => { puts(H, 'me', 'Mountain', 4); g.move(g.you.library.find(o => o.def.name === "Mages' Contest"), 'hand'); });
+  check('no spell on the stack: not cast', !did(log, /cast Mages' Contest/), log);
+});
+
+console.log('"Choose target creature card in your graveyard": an opponent\'s graveyard does not count (a78 game 28: Too Evil to Stay Dead cast with none of its own)');
+row('Too Evil to Stay Dead', () => {
+  const go = mine => turn(['Too Evil to Stay Dead', 'Savannah Lions', 'Swamp x20'], ['Hill Giant', 'Plains x20'], (H, g) => { puts(H, 'me', 'Swamp', 4); H.put('op:Hill Giant', 'graveyard'); if (mine) H.put('me:Savannah Lions', 'graveyard'); g.move(g.you.library.find(o => o.def.name === 'Too Evil to Stay Dead'), 'hand'); });
+  const a = go(false);
+  check("only an opponent's graveyard holds a creature card: not cast", !did(a.log, /cast Too Evil to Stay Dead/), a.log);
+  const b = go(true);
+  check('a creature card in its own graveyard: cast, and it returns', did(b.log, /cast Too Evil to Stay Dead/) && b.H.bf('me').includes('Savannah Lions'), [b.log, b.H.bf('me')]);
+});
+
+console.log('"If it\'s not your turn, untap those creatures" does nothing in your own turn (a78 game 25: Zealous Display cast with no creature)');
+row('Zealous Display held', () => {
+  const { log } = turn(['Zealous Display', 'Plains x20'], null, (H, g) => { puts(H, 'me', 'Plains', 3); g.move(g.you.library.find(o => o.def.name === 'Zealous Display'), 'hand'); });
+  check('no creature: not cast', !did(log, /cast Zealous Display/), log);
+});
+
+console.log('"Goad all creatures you don\'t control" with no opposing creature does nothing (r22 game 50: Disrupt Decorum)');
+row('Disrupt Decorum held', () => {
+  const go = opp => turn(['Disrupt Decorum', 'Mountain x20'], ['Hill Giant', 'Plains x20'], (H, g) => { puts(H, 'me', 'Mountain', 4); if (opp) H.put('op:Hill Giant'); g.move(g.you.library.find(o => o.def.name === 'Disrupt Decorum'), 'hand'); }).log;
+  const a = go(false), b = go(true);
+  check('no opposing creature: not cast', !did(a, /cast Disrupt Decorum/), a);
+  check("an opponent's Hill Giant: cast, and it is goaded", did(b, /goads op's Hill Giant/), b);
+});
+
+console.log('"The next time a source of your choice would deal damage to you this turn, prevent that damage" guards nothing in your own main phase (a81 game 15: Intervention Pact)');
+row('Intervention Pact held', () => {
+  const { log } = turn(['Intervention Pact', 'Plains x20'], null, (H, g) => { puts(H, 'me', 'Plains', 5); g.move(g.you.library.find(o => o.def.name === 'Intervention Pact'), 'hand'); });
+  check('our own turn, nothing coming: not cast', !did(log, /cast Intervention Pact/), log);
+});
+
+console.log('"For each creature target player controls, create a token that\'s a copy of that creature, except it has haste and \"…sacrifice this creature\"" (a82 game 5: Face Yourself did nothing)');
+row('Face Yourself', () => {
+  const H = table(['Face Yourself', 'Savannah Lions', 'Mountain x20'], ['Craw Wurm', 'Serra Angel', 'Plains x20'], ['Hill Giant', 'Forest x20']); const g = H.G('me');
+  puts(H, 'me', 'Mountain', 7); H.put('me:Savannah Lions'); H.put('op:Craw Wurm'); H.put('op:Serra Angel'); H.put('op2:Hill Giant'); H.put('me:Face Yourself', 'hand');
+  H.cast('me:Face Yourself');
+  const toks = g.bf.filter(o => o.isToken).map(o => o.def.name).sort();
+  check("the player with the best creatures (op): a copy of each, under my control", toks.join() === 'Craw Wurm,Serra Angel', toks);
+  const t = g.bf.find(o => o.isToken && o.def.name === 'Serra Angel');
+  check('the copies have haste; no gap', !!t && g.hasKw(t, 'haste') && H.skips().length === 0, H.skips());
+  H.turn('me', {});
+  check('no planeswalker: sacrificed at the end step', !g.bf.some(o => o.isToken && /Craw Wurm|Serra Angel/.test(o.def.name)), H.bf('me'));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

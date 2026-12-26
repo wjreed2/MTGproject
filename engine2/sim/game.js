@@ -7551,6 +7551,9 @@ class Game {
         if (!cost.tap && !sac && !extra && cost.life > 0 && !mc && !cost.discard && !cost.other && !cost.remove_counter) extra = () => this.note(`    ${d.name}: pays ${cost.life} life for mana`);
         if (!cost.tap && !sac && !extra) { if (!d.isLand) { this.skip(d.name, 'mana ability with no tap cost (unused)'); continue; } }
         if ((cost.tap || (!extra && !sac)) && !this.canTapForCost(obj)) continue;   // ("Sacrifice this land: Add {B}" with no {T}, Rain of Filth: tapped or not)
+        // prodlogs (Tainted Peak: "{T}: Add {B} or {R}. Activate only if you control a Swamp."): a mana ability's "Activate only if …"
+        // (602.5b) holds as it is used, as any activated ability's (Game#activationCondition); before, the colours came with no Swamp
+        if (RA.read(rec.a, d).t.conds.length && !this.activationCondition(obj, rec.a)) continue;
         const rm = RM.ability(rec.a) || {};
         for (const vv of vary || [null]) {
         if (vv) extra = vv.extra;
@@ -8535,6 +8538,8 @@ class Game {
           && !e.target.object.zone && !e.target.object.all && /^(?:any|opp|you)?$/.test(String(e.target.who || '')) && (e.target.object.types || []).length && e.target.object.types.every(t => /^(?:creature|artifact|enchantment|land|planeswalker|permanent)$/.test(t))
           && /\btarget\b/i.test(String(e.text || '')) && !/\bX\b|\bspells?\b|\babilit|\bplayer|\bopponent\b|\bgraveyard|\bor\b|\bany target\b/i.test(String(e.text || '') + ' ' + String(e.target.object.text || '')));
         if (plain.length && !this.targetsAvailable(plain, obj)) return null;
+        // tw a76 game 9 (Mages' Contest): "You and target spell's controller bid life" needs a spell on the stack to target (601.2c)
+        { const bid = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).filter(e => e && e.op === 'lose_life' && /^you and target spell's controller bid life\b/i.test(String(e.text || '').trim())); if (bid.length && !this.targetsAvailable(bid, obj)) return null; }
         // b70 (Too Evil to Stay Dead, "Choose target creature card in your graveyard …", cast on turn three with an empty graveyard):
         // a required target card in a graveyard, the spell's first step: none there, no cast (601.2c)
         { const gyT = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).filter(e => e && (e.op === 'reanimate' || e.op === 'exile' || e.op === 'return_from_gy') && !e.condition && e.target && e.target.n_targets && !e.target.up_to && e.target.object && e.target.object.zone === 'graveyard' && (effects.isTargeted(e) || (e.op !== 'reanimate' && /^exile target card\b/i.test(String(e.text || '')))));   // (tw a26 Mizzix's Mastery: "Exile target card that's an instant or sorcery from your graveyard" with none there)
@@ -9482,6 +9487,12 @@ class Game {
         if (!(this.table ? this.table.games.filter(h => !h.eliminated) : [this]).some(h => h.bf.some(x => x !== obj && x.zone === 'battlefield' && h.isCreature(x) && effects.legalTarget(this, x, { src: obj })))) return false;
         continue;
       }
+      // tw a76 game 9 (Mages' Contest cast in its own main phase with nothing on the stack: "You and target spell's controller bid
+      // life", read/lose_life.js bid_life): its target is a spell on the stack other than itself (601.2c)
+      if (e.op === 'lose_life' && /^you and target spell's controller bid life\b/i.test(String(e.text || '').trim())) {
+        if (!this.table || !this.table.stack.some(it => it && it.kind === 'spell' && it.obj !== obj && it.obj && it.obj.zone === 'stack')) return false;
+        continue;
+      }
       // "Counter target noncreature spell" / "… activated or triggered ability" (read/counter_spell.js e.rd): a spell or
       // ability on the stack its reading allows, other than this one (601.2c); "up to one" needs none.
       if (e.op === 'counter_spell' && e.rd && e.rd.form === 'target') {
@@ -9540,7 +9551,10 @@ class Game {
       if (any.text && / that shares (?:a (?:card|permanent|creature) type|one of those types) with (?:it|that [a-z]+)$/i.test(any.text)) { const t = any.text.replace(/ that shares (?:a (?:card|permanent|creature) type|one of those types) with (?:it|that [a-z]+)$/i, ''); any.text = t; any.rdq = null; any.textHead = null; if (/^(?:permanent|creature|artifact)?(?: an opponent controls| you control)?$/i.test(t) || /^another player controls$/i.test(t)) delete any.text; }   /* (trip3: "another player controls", Confusion in the Ranks: the entering one's controller's others; effects.js exchange evtPair) */
       const own = f.controller === 'you', theirs = f.controller === 'opp';
       if (f.zone === 'graveyard' || e.zone_from === 'graveyard') {
-        const gys = own ? [this.you.graveyard] : [this.you.graveyard].concat(this.table ? this.livingOpps().map(p => p.game.you.graveyard) : []);
+        // tw a78 game 28 (Too Evil to Stay Dead cast with no creature card in its own graveyard, an opponent's holding one): the words'
+        // "in your graveyard" when the data's filter names no controller
+        const ownWords = !f.controller && /\btarget [^.]*?\bcards? (?:[a-z ]+ )?(?:in|from) your graveyard\b/i.test(String(e.text || '')) && !/\bopponent'?s? graveyard|\ba graveyard\b/i.test(String(e.text || ''));
+        const gys = own || ownWords ? [this.you.graveyard] : [this.you.graveyard].concat(this.table ? this.livingOpps().map(p => p.game.you.graveyard) : []);
         const mvX = e.op === 'play_from_zone' && this._runX != null && /\bcard with mana value x from a graveyard\b/i.test(String(e.text || '')) ? this._runX : null;   // (T326 day A: Halo Forager, read/play_from_zone.js mvX)
         const gyFit = gys.flat().filter(o => o !== obj && (mvX == null || (o.def.mv || 0) === mvX) && (() => { try { return F.matches(this, Object.assign({}, any, { zone: null }), o, obj); } catch (_) { return false; } })());
         if (gyFit.length < (o2 && o2.count ? targetsNeeded(e, o2.words) : 1)) return false;

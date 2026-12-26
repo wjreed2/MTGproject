@@ -1610,6 +1610,17 @@ function castOptions(def, entry) {
   def.manaReadsOpp = (def.abilities || []).some(a => (a.effects || []).some(e => e && e.op === 'add_mana' && e.rd && e.rd.colours === 'could_produce' && e.rd.whose === 'opp'));
   // "…: Creatures you control gain indestructible until end of turn. The Ring tempts you." (Boromir): the data drops a closing
   // "The Ring tempts you." sentence that is not an effect of its own; it is put back (runList's ring branch runs it).
+  // prodlogs (Rakdos, the Showstopper, prod's data): "flip a coin for each creature that isn't a Demon, Devil, or Imp. Destroy each
+  // creature whose coin comes up tails." filed as ONE destroy of every such creature under the condition "whose coin comes up
+  // tails" (read as nothing: no creature died). It is put in the shape read/repeat_for_each.js reads (coin_destroy): a
+  // repeat_for_each over those creatures with a flip under it, then the destroy.
+  for (const r of def.triggers || []) {
+    const t = String((r.a && r.a.text) || ''), effs = (r.a && r.a.effects) || [], e0 = effs[0], ob = e0 && e0.target && e0.target.object;
+    if (effs.length === 1 && e0.op === 'destroy' && e0.condition && /^whose coin comes up tails$/i.test(String(e0.condition.text || '').trim()) && ob && ob.all
+      && /flip a coin for each creature that isn'?t an? [a-z]+(?:, [a-z]+)*,? or (?:an? )?[a-z]+\. destroy each creature whose coin comes up tails\.?$/i.test(t))
+      r.a = Object.assign({}, r.a, { effects: [{ op: 'repeat_for_each', n: { kind: 'count', of: Object.assign({}, ob) }, sub: [{ op: 'flip_coin' }] },
+        Object.assign({}, e0, { condition: null, target: Object.assign({}, e0.target, { object: Object.assign({}, ob, { text: 'each creature whose coin comes up tails' }) }) })] });
+  }
   for (const k of ['activated', 'triggers', 'statics']) for (const r of def[k] || []) {
     const t = String((r.a && r.a.text) || ''), effs = (r.a && r.a.effects) || [];
     if (effs.length && /(?:^|[.:]\s+)the ring tempts you\.?\s*$/i.test(t) && !effs.some(e => /ring tempts you/i.test(String(e.text || ''))))
@@ -3646,6 +3657,9 @@ function tokenAbilities(text, name) {
     effects: [{ op: 'explore', who: 'target', times: { kind: 'fixed', value: 1 }, target: { who: 'you', object: { types: ['creature'], controller: 'you' }, n_targets: 1 }, text: 'Target creature you control explores.' }], text: MAP_TEXT }));
   // T82: "At the beginning of the end step, sacrifice / exile this token / permanent" (a token copy's exception: Electroduplicate, Heat
   // Shimmer, Minion Reflector, Chandra, Flameshaper): each end step, any player's (Ball Lightning's trigger)
+  // tw a82 (Face Yourself's copies: "At the beginning of the end step, if you don't control a planeswalker, sacrifice this creature."):
+  // the same, its intervening "if" checked as it resolves (603.4)
+  take(/at the beginning of the end step, if you don'?t control a planeswalker, sacrifice this (?:token|permanent|creature)\.?/i, () => ({ kind: 'triggered', trigger: { event: 'end_step', controller_scope: 'any' }, effects: [{ op: 'sacrifice_forced', condition: { text: "If you don't control a planeswalker" }, target: { who: 'you', object: { or_self: true } } }] }));
   take(/at the beginning of the end step, sacrifice this (?:token|permanent|creature)\.?/i, () => ({ kind: 'triggered', trigger: { event: 'end_step', controller_scope: 'any' }, effects: [{ op: 'sacrifice_forced', target: { who: 'you', object: { or_self: true } } }] }));
   take(/at the beginning of the end step, exile this (?:token|permanent|creature)\.?/i, () => ({ kind: 'triggered', trigger: { event: 'end_step', controller_scope: 'any' }, effects: [{ op: 'exile', zone_from: 'battlefield', zone_to: 'exile', target: { who: 'you', object: { or_self: true } }, text: 'exile this token' }] }));   // (Heat Shimmer, Twinflame's kin)
   // T91: "Exile this creature at end of combat." (Delina, Wild Mage's copies): the trigger:turn_ends head (read/trigger_turn_ends.js) reads "At end of combat, ..."

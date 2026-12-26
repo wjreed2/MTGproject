@@ -14334,6 +14334,17 @@ const OPS = {
       return did;
     }
     if (rd.form === 'copy_counted') {
+      // tw a82 game 5 (Face Yourself, rd.pool 'tp'): the player is a target chosen as it is cast (601.2c); the AI names the player whose
+      // creatures are worth most to copy, itself included ("target player")
+      if (rd.pool === 'tp' && ctx.announcing) {
+        if (ctx.tpPick && ctx.tpPick.has(e)) return false;
+        if (g.isHuman && g.pilot.chooseTargetPlayer) { chosenPlayer(g, e, ctx); return false; }
+        const worth = h => h.bf.filter(x => !x.phasedOut && (x.home || h) === h && h.isCreature(x)).reduce((n, x) => { const c = h.chars(x); return n + Math.max(0, c.power) + Math.max(0, c.toughness) / 2 + (x.def.mv || 0) / 2 + 0.5; }, 0);
+        const cands = (rd.tp === 'opponent' || !g.table ? [] : [{ pk: { self: true }, h: g }]).concat(g.table ? g.livingOpps().filter(o => !o.game.playerHexproof(g) && playerLegal(g, { opp: o }, ctx.src)).map(o => ({ pk: { opp: o }, h: o.game })) : []);
+        cands.sort((a, b) => worth(b.h) - worth(a.h));
+        (ctx.tpPick = ctx.tpPick || new Map()).set(e, cands.length && worth(cands[0].h) > 0 ? cands[0].pk : (cands[0] ? cands[0].pk : null));
+        return false;
+      }
       if (ctx.announcing) return false;
       const isMod = o => (!!o.counters && Object.values(o.counters).some(v => v > 0)) || g.bf.some(x => x.attachedTo === o && (x.def.isEquipment || x.def.isAura));
       const W = { nontoken: o => !o.isToken, nonland: o => !o.def.types.has('land'), attacking: o => !!o.attacking, modified: isMod };
@@ -14341,7 +14352,9 @@ const OPS = {
       // T278 rd.pool: 'gy' the creature cards in your graveyard (Grist, the Plague Swarm); 'names' your artifact / creature
       // tokens, one of each name, chosen now (Battle for Bretagard: any number with different names)
       let toks;
-      if (rd.pool === 'gy') toks = g.you.graveyard.filter(o => o.def.types.has('creature'));
+      if (rd.pool === 'tp') { const p = ctx.tpPick && ctx.tpPick.get(e), h = p ? (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null) : null;
+        toks = h && !(p.opp && h.playerHexproof && h.playerHexproof(g)) ? h.bf.filter(o => !o.phasedOut && (o.home || h) === h && h.isCreature(o)) : []; }
+      else if (rd.pool === 'gy') toks = g.you.graveyard.filter(o => o.def.types.has('creature'));
       else if (rd.pool === 'exile_ctr') toks = g.you.exile.filter(o => o.def.types.has('creature') && g.ownerOf(o) === g && o.counters && o.counters[rd.counter] > 0);
       else if (rd.pool === 'died') toks = [...new Set(ctx.died || [])].filter(o => o && o.def && o.def.types.has('artifact'));
       else if (rd.pool === 'exiled_way') toks = [...new Set(ctx.exiled || [])].filter(o => o && o.def && o.zone === 'exile' && o.def.types.has('creature'));   // c5c34c (Foggy Swamp Visions)
@@ -17610,7 +17623,7 @@ const goadOf = (e, ctx) => {
 };
 const fightOf = (e, ctx) => e.rd || RFI.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText }, ctx.src && ctx.src.def) || {};
 /** The reading of a repeat_for_each (read when the card was loaded; an effect built at run time is read here). */
-const rfeOf = (e, ctx) => e.rd || RFE.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText }, ctx.src && ctx.src.def) || {};
+const rfeOf = (e, ctx) => e.rd || RFE.read(e, (ctx.rec && ctx.rec.a) || { text: ctx.abilityText || ctx.parentText || (e.text ? null : ctx.src && ctx.src.def && ctx.src.def.text) }, ctx.src && ctx.src.def) || {};   // (tw a82 Face Yourself: a spell's repeat with no words of its own and no ability text in ctx reads the card's)
 /**
  * read/repeat_for_each.js 'per_opp' ("for each opponent, exile up to one target … that player controls"): the sub once per
  * living opponent, a copy of it whose target is among that player's permanents only. The copies are kept on the effect
