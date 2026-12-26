@@ -1645,5 +1645,11 @@ row('Disrupt Decorum held', () => {
   check("an opponent's Hill Giant: cast, and it is goaded", did(b, /goads op's Hill Giant/), b);
 });
 
+console.log('"The next time a source of your choice would deal damage to you this turn, prevent that damage" guards nothing in your own main phase (a81 game 15: Intervention Pact)');
+row('Intervention Pact held', () => {
+  const { log } = turn(['Intervention Pact', 'Plains x20'], null, (H, g) => { puts(H, 'me', 'Plains', 5); g.move(g.you.library.find(o => o.def.name === 'Intervention Pact'), 'hand'); });
+  check('our own turn, nothing coming: not cast', !did(log, /cast Intervention Pact/), log);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
