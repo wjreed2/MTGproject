@@ -1637,5 +1637,32 @@ row('Zealous Display held', () => {
   check('no creature: not cast', !did(log, /cast Zealous Display/), log);
 });
 
+console.log('"Goad all creatures you don\'t control" with no opposing creature does nothing (r22 game 50: Disrupt Decorum)');
+row('Disrupt Decorum held', () => {
+  const go = opp => turn(['Disrupt Decorum', 'Mountain x20'], ['Hill Giant', 'Plains x20'], (H, g) => { puts(H, 'me', 'Mountain', 4); if (opp) H.put('op:Hill Giant'); g.move(g.you.library.find(o => o.def.name === 'Disrupt Decorum'), 'hand'); }).log;
+  const a = go(false), b = go(true);
+  check('no opposing creature: not cast', !did(a, /cast Disrupt Decorum/), a);
+  check("an opponent's Hill Giant: cast, and it is goaded", did(b, /goads op's Hill Giant/), b);
+});
+
+console.log('"The next time a source of your choice would deal damage to you this turn, prevent that damage" guards nothing in your own main phase (a81 game 15: Intervention Pact)');
+row('Intervention Pact held', () => {
+  const { log } = turn(['Intervention Pact', 'Plains x20'], null, (H, g) => { puts(H, 'me', 'Plains', 5); g.move(g.you.library.find(o => o.def.name === 'Intervention Pact'), 'hand'); });
+  check('our own turn, nothing coming: not cast', !did(log, /cast Intervention Pact/), log);
+});
+
+console.log('"For each creature target player controls, create a token that\'s a copy of that creature, except it has haste and \"…sacrifice this creature\"" (a82 game 5: Face Yourself did nothing)');
+row('Face Yourself', () => {
+  const H = table(['Face Yourself', 'Savannah Lions', 'Mountain x20'], ['Craw Wurm', 'Serra Angel', 'Plains x20'], ['Hill Giant', 'Forest x20']); const g = H.G('me');
+  puts(H, 'me', 'Mountain', 7); H.put('me:Savannah Lions'); H.put('op:Craw Wurm'); H.put('op:Serra Angel'); H.put('op2:Hill Giant'); H.put('me:Face Yourself', 'hand');
+  H.cast('me:Face Yourself');
+  const toks = g.bf.filter(o => o.isToken).map(o => o.def.name).sort();
+  check("the player with the best creatures (op): a copy of each, under my control", toks.join() === 'Craw Wurm,Serra Angel', toks);
+  const t = g.bf.find(o => o.isToken && o.def.name === 'Serra Angel');
+  check('the copies have haste; no gap', !!t && g.hasKw(t, 'haste') && H.skips().length === 0, H.skips());
+  H.turn('me', {});
+  check('no planeswalker: sacrificed at the end step', !g.bf.some(o => o.isToken && /Craw Wurm|Serra Angel/.test(o.def.name)), H.bf('me'));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
