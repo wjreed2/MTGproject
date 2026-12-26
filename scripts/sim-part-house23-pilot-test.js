@@ -2719,5 +2719,13 @@ row('City of Brass ("Whenever this land becomes tapped, it deals 1 damage to you
     check(`Kinnan's ability at 1 life with ${set.join(', ')}: alive${act ? ', activated' : ''}`, r.g.you.life > 0 && (!act || did(r.log, /activate Kinnan/)), r.log.filter(x => /activate|damage|out/.test(x)));
   }
 });
+row('our own Smaug, Wicked Worm ("if mana from a Treasure was spent to cast it, you draw a card and lose 1 life") holds a Treasure-paid cast at 1 life (house47)', () => {
+  for (const [life, cast] of [[1, false], [5, true]]) {
+    const r = turn(['Savannah Lions', 'Smaug, Wicked Worm', 'Swamp x30'], ['Island x8'], (H, g) => { H.put('me:Smaug, Wicked Worm');
+      require('../engine2/sim/effects').run(g, [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, token: { name: 'Treasure', types: 'Artifact — Treasure', predefined: true }, target: { who: 'you' }, text: 'Create a Treasure token.' }], { src: g.bf[0] }); H.settle();
+      H.put('me:Savannah Lions', 'hand'); g.you.life = life; });
+    check(`Savannah Lions off a Treasure at ${life} life beside our Smaug: ${cast ? 'cast' : 'held'}, alive`, did(r.log, /cast Savannah Lions/) === cast && r.g.you.life > 0, r.log.filter(x => /cast|life|out|Treasure/.test(x)));
+  }
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

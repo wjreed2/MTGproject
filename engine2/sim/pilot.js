@@ -1770,6 +1770,11 @@ function makePilot(options) {
   // house36 (Bill the Pony cast at 1 life into an opponent's Aether Sting, "Whenever an opponent casts a creature spell, this
   // enchantment deals 1 damage to that player"): the fixed damage or life loss other players' cast triggers deal to this spell's
   // caster ("that player", rd.player 'evt'), counted over the triggers whose spell words fit it
+  // would the payment for this cast tap a Treasure (as Game#planPay makes it)?
+  const treasurePaid = (g, obj) => {
+    try { const d = obj.def, cost = d.cost; if (!cost || !g.planPay) return false; const q = g.planPay(cost, obj); if (!q || !q.tap) return false;
+      return q.tap.some(id => { const o = g.bf.find(x => x.id === id); return !!(o && o.def && (o.def.subLc || []).includes('treasure')); }); } catch (_) { return false; }
+  };
   const castToll = (g, obj) => {
     if (!g.table || !obj || !obj.def) return 0;
     let n = 0;
@@ -1782,7 +1787,10 @@ function makePilot(options) {
           // (house44, Abrupt Decay cast at 1 life as the turn's second spell beside its own Lotho, Corrupt Shirriff, "Whenever a player
           // casts their second spell each turn, you lose 1 life"): a trigger of ours on our own cast that costs us life, when it fits
           // this cast (its nth judged against the spells we cast this turn)
-          if (h === g && (t.controller_scope === 'any' || t.controller_scope === 'you') && !t.condition) {
+          // (house47, Passionate Archaeologist cast at 1 life off a Treasure beside its own Smaug, Wicked Worm, "if mana from a Treasure was
+          // spent to cast it, you draw a card and lose 1 life"): that condition judged by the payment the cast would make
+          const treasureCond = t.condition && /^if mana from a treasure was spent to cast it$/i.test(String(t.condition.text || '').trim());
+          if (h === g && (t.controller_scope === 'any' || t.controller_scope === 'you') && (!t.condition || (treasureCond && treasurePaid(g, obj)))) {
             const own = (r.a.effects || []).filter(e => e && (e.op === 'lose_life' || e.op === 'damage') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && e.target.who === 'you' && !e.target.object && !optional(r, e));
             if (own.length) {
               let fit = false;
