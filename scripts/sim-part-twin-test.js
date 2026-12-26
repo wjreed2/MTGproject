@@ -1631,5 +1631,11 @@ row('Too Evil to Stay Dead', () => {
   check('a creature card in its own graveyard: cast, and it returns', did(b.log, /cast Too Evil to Stay Dead/) && b.H.bf('me').includes('Savannah Lions'), [b.log, b.H.bf('me')]);
 });
 
+console.log('"If it\'s not your turn, untap those creatures" does nothing in your own turn (a78 game 25: Zealous Display cast with no creature)');
+row('Zealous Display held', () => {
+  const { log } = turn(['Zealous Display', 'Plains x20'], null, (H, g) => { puts(H, 'me', 'Plains', 3); g.move(g.you.library.find(o => o.def.name === 'Zealous Display'), 'hand'); });
+  check('no creature: not cast', !did(log, /cast Zealous Display/), log);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
