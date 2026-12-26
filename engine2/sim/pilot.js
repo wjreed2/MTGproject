@@ -2553,7 +2553,20 @@ function makePilot(options) {
   }
   const hasTapAbility = (g, o) => o.def.activated.some(r => r.a.cost && r.a.cost.tap && effects.estimate(g, r.a.effects, { src: o }) > 0)
     || (ex('swarm') && o.def.manaAbilities.some(r => r.a.cost && r.a.cost.tap));
-  const canAttack = (g, o) => !o.tapped && (!o.sick || g.hasKw(o, 'haste')) && (!g.hasKw(o, 'defender') || g.defenderMayAttack(o)) && !o.def.cantAttack && !o.pacified && !g.hasKw(o, 'cant_attack') && !(g.cardAttackWhy && g.cardAttackWhy(o));   // P44d: printed rules
+  // twin (tw a116, Memnarch, the Warden: "Whenever Memnarch attacks, draw a card for each artifact you control" drew 36 of a shorter
+  // library): its own mandatory attack draw would empty our library: it stays home
+  function attackDecks(g, o) {
+    for (const rec of o.def.triggers || []) {
+      const tr = rec.a && rec.a.trigger; if (!tr || tr.event !== 'attack' || !(tr.subject && tr.subject.or_self && !tr.subject.types)) continue;
+      for (const e of rec.a.effects || []) {
+        if (!e || e.op !== 'draw' || e.condition || optional(rec, e) || (e.target && e.target.who && e.target.who !== 'you')) continue;
+        let n = null; try { n = F.quantity(g, e.n, { src: o }, 1); } catch (_) { n = null; }
+        if (Number.isFinite(n) && n >= g.you.library.length) return true;
+      }
+    }
+    return false;
+  }
+  const canAttack = (g, o) => !o.tapped && (!o.sick || g.hasKw(o, 'haste')) && (!g.hasKw(o, 'defender') || g.defenderMayAttack(o)) && !o.def.cantAttack && !o.pacified && !g.hasKw(o, 'cant_attack') && !(g.cardAttackWhy && g.cardAttackWhy(o)) && !attackDecks(g, o);   // P44d: printed rules
 
   // Planeswalkers: the most useful loyalty ability that does not throw the walker away for little.
   /** house C66: a creature of ours that could attack now whose combat damage copies a planeswalker's next ability (Jaya's Phoenix,

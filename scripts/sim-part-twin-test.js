@@ -1885,5 +1885,17 @@ row('Genesis Wave', () => {
   check('no gap', H.skips().length === 0, H.skips());
 });
 
+console.log('"Whenever Memnarch attacks, draw a card for each artifact you control." (tw a116: it attacked and drew 36 of a shorter library)');
+row('Memnarch, the Warden', () => {
+  for (const libN of [3, 30]) {
+    const { H } = turn(['Memnarch, the Warden', 'Sol Ring x1', 'Island x40'], ['Plains x30'], (H, g) => {
+      H.put('me:Memnarch, the Warden'); H.put('me:Sol Ring');
+      while (g.you.library.length > libN + 1) g.move(g.you.library[0], 'exile'); H.settle(); });
+    const atk = H.log(/attack with/, 2).join(' ');
+    check(`library ${libN}: ${libN < 4 ? 'it stays home (four artifacts would draw it out)' : 'it attacks and draws four'}`, /Memnarch/.test(atk) === (libN >= 4) && H.z('me', 'library').length > 0, [atk, H.z('me', 'library').length]);
+    check(`library ${libN}: no gap`, H.skips().length === 0, H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
