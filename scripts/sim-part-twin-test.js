@@ -1700,5 +1700,18 @@ row('Cavern of Souls', () => {
   check('the Dinosaur paid with its mana can\'t be countered', H.bf('me').includes('Zacama, Primal Calamity') && H.log(/Zacama, Primal Calamity can't be countered \(Cavern of Souls/, 999).length === 1, [H.bf('me'), H.log(/countered/, 9)]);
 });
 
+console.log('"Whenever you attack, you may pay {1} and discard a card. If you do, draw a card." (tw a91 game 2: Banon looted into an empty library and lost)');
+row('Banon, the Returners\' Leader', () => {
+  for (const empty of [true, false]) {
+    const H = table(['Banon, the Returners\' Leader', 'Hill Giant x3', 'Mountain x10'], ['Plains x30']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Mountain', 6); H.put('me:Banon, the Returners\' Leader'); H.put('me:Hill Giant', 'hand'); H.put('me:Hill Giant', 'hand');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    H.turn('me', { main1: () => { if (empty) g.you.library.slice().forEach(o => g.move(o, 'exile')); real.mainPhase(g); }, main2: () => real.mainPhase(g) });
+    const paid = H.log(/pays \{1\}/, 999).length > 0;
+    check(empty ? 'empty library: declined, still in the game' : 'cards in library: it still loots', empty ? !paid && !g.eliminated : paid && !g.eliminated, [paid, !!g.eliminated]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
