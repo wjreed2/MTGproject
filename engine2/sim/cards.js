@@ -1614,6 +1614,9 @@ function castOptions(def, entry) {
     const t = String((r.a && r.a.text) || ''), effs = (r.a && r.a.effects) || [];
     if (effs.length && /(?:^|[.:]\s+)the ring tempts you\.?\s*$/i.test(t) && !effs.some(e => /ring tempts you/i.test(String(e.text || ''))))
       r.a = Object.assign({}, r.a, { effects: effs.concat([{ op: 'ring_tempts', text: 'The Ring tempts you.' }]) });
+    // (tw a69 game 19, Ringsight: "The Ring tempts you. Search your library for …": an opening sentence dropped the same way)
+    else if (effs.length && /^the ring tempts you\.\s+\S/i.test(t) && !effs.some(e => /ring tempts you/i.test(String(e.text || ''))))
+      r.a = Object.assign({}, r.a, { effects: [{ op: 'ring_tempts', text: 'The Ring tempts you.' }].concat(effs) });
   }
   require('./copies').parse(def);             // "enter as a copy of …, except it has "…"" (Copycrook)
   require('./read/pump').parse(def);          // P2: what each "gets +N/+N" says (e.rd), read once

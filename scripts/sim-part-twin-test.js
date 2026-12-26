@@ -1563,5 +1563,14 @@ row('Ephemerate targets', () => {
   check('only an enchantment has an enters-trigger: Ephemerate (creatures only) is not cast', !did(b, /cast Ephemerate/), b.filter(s => /Ephemerate|target/.test(s)));
 });
 
+console.log('An opening "The Ring tempts you." the card data drops is put back (a69 game 19: Ringsight)');
+row('Ringsight', () => {
+  const H = table(['Ringsight', 'Saruman of Many Colors', 'Hei Bai, Forest Guardian', 'Omen of the Sea', 'Island x20']); const g = H.G('me'); puts(H, 'me', 'Island', 3); H.put('me:Saruman of Many Colors');
+  const n0 = H.log(/./, 99999).length; H.cast('me:Ringsight'); const log = H.log(/./, 99999).slice(n0);
+  check('the Ring tempts you: Saruman of Many Colors is the Ring-bearer', did(log, /the Ring tempts you \(level 1\): Saruman of Many Colors is your Ring-bearer/), log);
+  check('the search finds the blue card (Omen of the Sea), not the green one', g.you.hand.map(o => o.def.name).join() === 'Omen of the Sea', g.you.hand.map(o => o.def.name));
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
