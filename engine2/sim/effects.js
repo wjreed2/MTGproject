@@ -25997,7 +25997,10 @@ function runList0(g, list, ctx) {
       if (e.op === 'branch' && !ctx.announcing && (!e.condition || (RB.read(e.condition) || {}).k === 'may' && !RB.flow(e.condition, 13)) && Array.isArray(e.sub) && e.sub.length >= 2 && M && !M.unread && !M.implied
         && M.who === 'you' && (M.gates === 'effect' || (M.gates === 'cost' && M.verb === 'pay' && e.sub[0] && e.sub[0].rd && e.sub[0].rd.payFirst)) && M.ifDo && e.sub[0] && !e.sub[0].condition && !(e.sub[0].op === 'branch' || e.sub[0].op === 'modal')) {
         const first = e.sub[0], words = String(M.words || '').replace(/\.\s*if you do\b.*$/i, '');
-        const yes = g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, words) : g.pilot.chooseOptional ? !!g.pilot.chooseOptional(g, ctx, M, first) : true;
+        // tw a91 game 2 (Banon, the Returners' Leader: "you may pay {1} and discard a card. If you do, draw a card"): the AI judges
+        // the first step; a draw after it that the library can't give loses the game (704.5b): declined
+        const deckOut = !g.pilot.chooseMay && e.sub.slice(1).reduce((n, s) => n + (s && s.op === 'draw' && !s.condition && (!s.target || s.target.who === 'you') ? (s.n && s.n.kind === 'fixed' ? +s.n.value || 0 : 1) : 0), 0) > g.you.library.length;
+        const yes = !deckOut && (g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, words) : g.pilot.chooseOptional ? !!g.pilot.chooseOptional(g, ctx, M, first) : true);
         if (!yes) { g.note(`    ${g.name} declines: ${words}`); ctx.prevDid = false; continue; }
         const pre = ctx.mayPre; ctx.mayPre = first; ctx.mayYesSeat = g;
         let d0 = false; try { d0 = runList(g, [first], ctx); } finally { ctx.mayPre = pre; }

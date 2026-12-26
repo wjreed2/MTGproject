@@ -1682,5 +1682,36 @@ row('Rally the Ancestors', () => {
   check('cast with creatures to return; no filter gap', H.bf('me').includes('Hill Giant') && H.skips().length === 0, [H.bf('me'), H.skips(), log.filter(s => /Rally/.test(s)).slice(0, 3)]);
 });
 
+console.log('"You look at the top two cards of their library, then exile them face down. … the player who exiled it may play it" (tw a88 game 5, Vulcan Mind-Meld: the borrowed creature bounced crashed)');
+row('Unsummon', () => {
+  const H = table(['Hill Giant', 'Plains x30'], ['Unsummon', 'Island x30']); const g = H.G('me'), og = H.G('op');
+  const c = H.find('me:Hill Giant', ['library']);
+  const n = og.borrow(g, c, 'quiet'); c.faceDown = true;
+  og.move(n, 'battlefield'); H.settle();
+  H.cast('op:Unsummon', { aim: n });
+  check('a borrowed face-down-exiled card bounced goes to its owner\'s hand, face up', H.z('me', 'hand').includes('Hill Giant') && !H.bf('op').includes('Hill Giant') && c.def && !c.faceDown, [H.z('me', 'hand'), H.bf('op')]);
+});
+
+console.log('"{T}: Add one mana of any color. Spend this mana only to cast a creature spell of the chosen type, and that spell can\'t be countered." (tw a91 game 1: Zacama paid with Cavern of Souls was Rewound)');
+row('Cavern of Souls', () => {
+  const { H } = turn(['Zacama, Primal Calamity', 'Cavern of Souls', 'Mountain x3', 'Forest x3', 'Plains x2', 'Hill Giant x20'], ['Island x30'], (H, g) => {
+    puts(H, 'me', 'Mountain', 3); puts(H, 'me', 'Forest', 2); puts(H, 'me', 'Plains', 2);
+    const c = H.put('me:Cavern of Souls'); c.chosenType = 'dinosaur'; H.put('me:Zacama, Primal Calamity', 'hand'); });
+  check('the Dinosaur paid with its mana can\'t be countered', H.bf('me').includes('Zacama, Primal Calamity') && H.log(/Zacama, Primal Calamity can't be countered \(Cavern of Souls/, 999).length === 1, [H.bf('me'), H.log(/countered/, 9)]);
+});
+
+console.log('"Whenever you attack, you may pay {1} and discard a card. If you do, draw a card." (tw a91 game 2: Banon looted into an empty library and lost)');
+row('Banon, the Returners\' Leader', () => {
+  for (const empty of [true, false]) {
+    const H = table(['Banon, the Returners\' Leader', 'Hill Giant x3', 'Mountain x10'], ['Plains x30']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Mountain', 6); H.put('me:Banon, the Returners\' Leader'); H.put('me:Hill Giant', 'hand'); H.put('me:Hill Giant', 'hand');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    H.turn('me', { main1: () => { if (empty) g.you.library.slice().forEach(o => g.move(o, 'exile')); real.mainPhase(g); }, main2: () => real.mainPhase(g) });
+    const paid = H.log(/pays \{1\}/, 999).length > 0;
+    check(empty ? 'empty library: declined, still in the game' : 'cards in library: it still loots', empty ? !paid && !g.eliminated : paid && !g.eliminated, [paid, !!g.eliminated]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

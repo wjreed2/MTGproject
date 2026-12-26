@@ -173,7 +173,7 @@ function planOnce(cost, pool, sources, poolOk) {
   // spentUnits: each unit spent, with the pip it paid (null: generic) and its source id (null: floating mana). Game#cast
   // settles each into the one colour it was spent as (Game#settleSpent).
   const spentUnits = [];
-  units.forEach((x, i) => { if (spent[i]) spentUnits.push({ u: x.u, pip: owner[i] !== -1 ? pips[owner[i]] : null, src: x.src ? x.src.id : null, grant: (x.src ? x.src.grant : x.u && x.u.grant) || null }); });   // T122: grant = the unit's rider
+  units.forEach((x, i) => { if (spent[i]) spentUnits.push({ u: x.u, pip: owner[i] !== -1 ? pips[owner[i]] : null, src: x.src ? x.src.id : null, grant: (x.src ? (x.src.grantNotC && owner[i] !== -1 && pips[owner[i]] === 'C' ? null : x.src.grant) : x.u && x.u.grant) || null }); });   // T122: grant = the unit's rider (tw a91: not a merged Cavern's {C})
   return { tap: [...used].map(s => s.id), poolAfter, spentUnits };
 }
 
