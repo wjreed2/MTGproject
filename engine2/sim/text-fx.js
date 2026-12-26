@@ -178,7 +178,9 @@ function boxSwap(g, a, b, src, perm) {
   // text box means the creature that has it), so the moved words name the other one: its full name and its short name (before the comma)
   const esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), short = n => String(n || '').split(',')[0].trim();
   const rename = (str, from, to) => { let t = String(str); if (from && to && from !== to) { t = t.split(from).join(to); const sf = short(from), st = short(to); if (sf && sf !== from) t = t.replace(new RegExp('\\b' + esc(sf) + '\\b', 'g'), st); } return t; };
-  const clone = (x, from, to) => (x == null ? x : JSON.parse(rename(JSON.stringify(x), from, to)));
+  // (tw a97 game 4, Henzie "Toolbox" Torre: a name with quotes goes into JSON text escaped, or the clone can't be parsed)
+  const jq = n => (n == null ? n : JSON.stringify(String(n)).slice(1, -1));
+  const clone = (x, from, to) => (x == null ? x : JSON.parse(rename(JSON.stringify(x), jq(from), jq(to))));
   const textOf = (e, d) => String(d.faceText || d.text || (e.row || {}).oracle_text || '');
   const make = (e, f, d, f2, d2, e2) => {
     const nf = Object.assign({}, f, { abilities: clone(f2.abilities, d2.name, d.name) || [], keywords: clone(f2.keywords) || [], restrictions: clone(f2.restrictions, d2.name, d.name) || [] });
