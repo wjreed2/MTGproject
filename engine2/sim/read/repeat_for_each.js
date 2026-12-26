@@ -50,6 +50,9 @@ function wordsOf(e, a) {
   // twin (Furygale Flocking cast in a game: the spell's words are the whole card): a cost line ("This spell costs {1} less to cast for
   // each instant and sorcery card in your graveyard") is no repeat's sentence
   const fe = ss.filter(s => /\bfor each\b|\btimes\b|\brepeat\b/.test(s) && !/^this spell costs (?:\{[^}]+\})+ (?:less|more) to cast for each\b/.test(s));
+  // twin (Felothar, Rights and Wrongs: "For each war vote, …. For each peace vote, …", the data's two repeats with no words): the
+  // sentence its own count begins
+  if (fe.length > 1 && e && e.n && e.n.formula) { const f = lc(e.n.formula).trim(), one = fe.filter(s => s.startsWith(f + ', ')); if (one.length === 1) return one[0]; }
   if (fe.length) return fe.length === 1 ? fe[0] : '';
   // no "for each" sentence: the one sentence with "each" ("Each creature you control that's a Wolf … deals damage equal to its power", Moonlight Hunt)
   const ea = ss.filter(s => /\beach\b/.test(s));
@@ -192,6 +195,11 @@ function readWords(s, e, a, kind, def) {
   // the ability's own (effects.js voteAt), each branch loops its votes (read/vote.js vote_each); the wrapper runs them once
   if (/^(?:starting with you, )?each player (?:secretly )?votes for /.test(s) && sub.length && sub.every(x => x.op === 'branch' && x.condition && /^for each [a-z][a-z' -]* vote$/i.test(String(x.condition.text || '').trim()))) {
     const V = require('./vote').of(a && a.text); if (V && !V.unread && !V.round) return { form: 'vote_wrap' }; }
+  // twin (Felothar, Rights and Wrongs): "For each war vote, put a +1/+1 counter on ~" / "For each peace vote, you draw a card and lose
+  // 1 life": the steps once per such vote of the ability's own vote (effects.js voteAt; read/amount.js 'votes')
+  { const m = /^for each ([a-z][a-z' -]*?) vote, (.+)$/.exec(s);
+    if (m && !ANAPHOR.test(m[2]) && sub.length && sub.every(x => x && ['put_counter', 'draw', 'lose_life', 'gain_life', 'create_token'].includes(x.op) && !x.condition) && e.n && /^for each [a-z][a-z' -]*? vote$/i.test(String(e.n.formula || '').trim())) {
+      const V = require('./vote').of(a && a.text); if (V && !V.unread && !V.round && V.opts.includes(m[1])) return { form: 'count' }; } }
   // T326 day B (Capital Punishment, Council's dilemma): "Each opponent sacrifices a creature of their choice for each death vote and
   // discards a card for each taxes vote": the sub once per such vote of the ability's own vote (effects.js voteAt; read/amount.js
   // 'votes' counts them)

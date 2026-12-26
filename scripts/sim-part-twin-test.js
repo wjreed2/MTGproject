@@ -1778,5 +1778,16 @@ row('Carth the Lion', () => {
   check('alone: it enters and nothing is exchanged; no gap', H2.bf('me').includes('Deadpool, Trading Card') && H2.skips().length === 0, [H2.skips()]);
 });
 
+console.log('"Will of the council — … each player votes for war or peace. For each war vote, put a +1/+1 counter on Felothar. For each peace vote, you draw a card and lose 1 life." (tw a115: the two per-vote repeats were left unread)');
+row('Felothar, Rights and Wrongs', () => {
+  const H = table(['Felothar, Rights and Wrongs', 'Plains x30'], ['Hill Giant', 'Plains x30'], ['Craw Wurm', 'Forest x20']);
+  const f = H.put('me:Felothar, Rights and Wrongs'), g = H.G('me'), life = g.you.life, hand = H.z('me', 'hand').length;
+  H.turn('me', {});
+  const votes = H.log(/ votes for (?:war|peace)$/, 10), war = votes.filter(l => /war$/.test(l)).length, peace = votes.length - war;
+  check('three votes; a +1/+1 counter for each war vote', votes.length === 3 && ((f.counters || {})['+1/+1'] || 0) === war, [votes, f.counters]);
+  check('a card and 1 life for each peace vote (beside the draw step)', H.z('me', 'hand').length === hand + 1 + peace && g.you.life === life - peace, [H.z('me', 'hand').length, g.you.life]);
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
