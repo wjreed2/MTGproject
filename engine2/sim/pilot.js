@@ -1400,7 +1400,14 @@ function makePilot(options) {
     // Removal: only at something worth a card. Cheap instants wait for an attack or an end step unless it cannot wait.
     if (g.table && p.needsOpposingTarget) return enemyTargetValue(g, d) >= (holdRemoval(g, d) ? 9 : 4) * P.removal ? 45 : -1;
     if (d.isPermanent && g.castNames && g.castNames.has(d.name) && !(obj.zone === 'exile' && obj.castFreeOk)) return -1;      // no cast-bounce-recast loops (T326 day C: not a free cast from exile offered now, Spell Queller's)
-    if (p.blink) { const b = bestEtb(g); return b > 0 ? 40 + Math.min(10, b) : -1; }
+    /* tw a68 game 26 (Ephemerate on Entity Tracker, no enters-trigger of its own): the best enters-trigger is judged among the
+       permanents the spell can take (Ephemerate: a creature of ours; one not blinked this turn), not anything on the board */
+    if (p.blink) {
+      const fs = spellEffects(d).filter(e => (e.op === 'exile' || e.op === 'bounce') && e.target && e.target.object && e.target.object.controller === 'you' && !e.target.object.all).map(e => e.target.object);
+      const takes = o => o.blinkKey !== g.turnKey && fs.some(f => { try { return F.matches(g, f, o, obj); } catch (_) { return false; } });
+      const b = g.bf.reduce((m, o) => (takes(o) ? Math.max(m, etbValue(g, o)) : m), 0);
+      return b > 0 ? 40 + Math.min(10, b) : -1;
+    }
     if (p.draws && g.you.library.length <= 10) return -1;        // do not deck yourself
     if (d.isPermanent && d.triggers && d.triggers.length) {
       // A permanent that forces draws every turn (Jin-Gitaxias: seven) only when the library can take a few turns of it.
@@ -3293,7 +3300,9 @@ function makePilot(options) {
      * a forced pick with nothing worth re-using takes the cheapest loss.
      */
     chooseOwnTargets(g, cands, max, info) {
-      const fresh = cands.filter(o => o.blinkKey !== g.turnKey);
+      /* tw a68 game 26 (Ephemerate took Entity Tracker over Hei Bai, Forest Guardian): the spell's targets are asked twice (a cast is
+         announced as a try first), and the first answer marked Hei Bai blinked: a mark left by the same source is no earlier blink */
+      const fresh = cands.filter(o => o.blinkKey !== g.turnKey || (info && info.src && o.blinkBy === info.src));
       let picks;
       if (cands.length && cands.every(o => o.def.isLand)) {
         // Bounce lands: return a land that has already been tapped, never the bounce land itself if avoidable.
@@ -3330,7 +3339,7 @@ function makePilot(options) {
         const cost = o => (o.isToken ? (info.op === 'exile' || info.op === 'bounce' ? 60 : 1) : 2 + (o.def.mv || 0)) + (g.isCreature(o) ? Math.max(0, g.chars(o).power) : 0);
         picks = picks.concat(cands.filter(o => !picks.includes(o)).sort((a, b) => cost(a) - cost(b)).slice(0, Math.min(max, cands.length) - picks.length));
       }
-      for (const o of picks) o.blinkKey = g.turnKey;
+      for (const o of picks) { o.blinkKey = g.turnKey; o.blinkBy = info && info.src; }
       return picks;
     },
     /** Oko's −5 exchanges two targets with different controller and type rules. */

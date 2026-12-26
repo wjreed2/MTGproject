@@ -1554,5 +1554,14 @@ row('Queza, Augur of Agonies, five draws', () => {
   check('two at the 2-life player, three at the other, none fizzles', H.G('op').you.life === 0 && H.G('op2').you.life === 7 && !H.log(/fizzle/, 40).length, [H.G('op').you.life, H.G('op2').you.life]);
 });
 
+console.log('A blink spell takes the creature whose enters-trigger it re-uses, and is held when no creature it can take has one (a68 game 26: Ephemerate on Entity Tracker)');
+row('Ephemerate targets', () => {
+  const go = extra => turn(['Ephemerate', 'Entity Tracker', 'Plains x20', extra], null, (H, g) => { puts(H, 'me', 'Plains', 5); H.put('me:Entity Tracker'); H.put('me:' + extra); g.move(g.you.library.find(o => o.def.name === 'Ephemerate'), 'hand'); }).log;
+  const a = go('Hei Bai, Forest Guardian');
+  check('Hei Bai, Forest Guardian (an enters-trigger) is the one blinked, not Entity Tracker', did(a, /targeting Hei Bai/) && !did(a, /targeting Entity Tracker/), a.filter(s => /Ephemerate|target/.test(s)));
+  const b = go('Omen of the Sea');
+  check('only an enchantment has an enters-trigger: Ephemerate (creatures only) is not cast', !did(b, /cast Ephemerate/), b.filter(s => /Ephemerate|target/.test(s)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
