@@ -1607,5 +1607,14 @@ row('Merciful Mandate held', () => {
   check('no creature to untap, no combat: not cast', !did(log, /cast Merciful Mandate/), log);
 });
 
+console.log('"~ enters tapped with five slumber counters on it" puts the counters on too (a74 game 6: Arixmethes, Slumbering Isle came in a 12/12 creature)');
+row('Arixmethes, Slumbering Isle', () => {
+  const H = table(['Arixmethes, Slumbering Isle', 'Hill Giant', 'Forest x20']); const g = H.G('me'); puts(H, 'me', 'Forest', 9); H.put('me:Arixmethes, Slumbering Isle', 'hand'); H.cast('me:Arixmethes, Slumbering Isle');
+  const a = g.bf.find(o => o.def.name === 'Arixmethes, Slumbering Isle');
+  check('it enters tapped, with five slumber counters, a land and not a creature', a && a.tapped && (a.counters || {}).slumber === 5 && g.isLandObj(a) && !g.isCreature(a), a && [a.tapped, a.counters, g.isCreature(a)]);
+  H.put('me:Hill Giant', 'hand'); H.cast('me:Hill Giant');
+  check('a spell cast: one slumber counter comes off', (a.counters || {}).slumber === 4 && H.skips().length === 0, [a.counters, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -599,6 +599,9 @@ function one(rec, def) {
     // a +1/+1 counter on it.": the may return as it enters (read/bounce.js asEnters), its counters 'did'
     || (e.op === 'bounce' && /^as ~ enters, you may return an? (?:nonland )?permanent you control to its owner'?s hand\. if you do, ~ enters with /.test(t) && (require('./bounce').read(e, a, null) || {}).asEnters)
     || (e.op === 'reveal' && /^as ~ enters, you may reveal an? ([a-z]+) card from your hand\. if you do or if you control an? \1, ~ enters with /.test(t))
+    // tw a74 game 6 (Arixmethes, Slumbering Isle: "~ enters tapped with five slumber counters on it"): the tapped half is the enters-tapped
+    // restriction's (Game enters tapped), the counters the put_counter's
+    || (e.op === 'restriction' && e.restriction_kind === 'enters_tapped' && /^~ enters tapped with (?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) [a-z+/0-9 ]+? counters? on it$/.test(t.trim()) && effs.some(x => x.op === 'put_counter'))
     // T326 (Ulamog's Despoiler): "As ~ enters, you may put two cards your opponents own from exile into their owners' graveyards. If
     // you do, ~ enters with four +1/+1 counters on it.": the may branch around the process (read/mill.js exiled_opp), its counters 'did'
     || (e.op === 'branch' && e.condition && RB.isRead(e.condition) && (e.sub || []).length === 1 && e.sub[0].op === 'mill' && (require('./mill').read(e.sub[0], a, null) || {}).form === 'exiled_opp'
