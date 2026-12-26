@@ -2347,9 +2347,13 @@ function makePilot(options) {
           const perCtr = effs.reduce((k, e) => { const m = e && e.op === 'lose_life' && !e.condition && (!e.target || e.target.who === 'you') && e.n && e.n.kind === 'variable' && /^(\d+) life for each (\S+) counter on (?:this|~)\b/i.exec(String(e.n.formula || '')); if (!m) return k;
             const kind = m[2].toLowerCase(), adds = effs.filter(x => x && x.op === 'put_counter' && String(x.counter_kind || '').toLowerCase() === kind && x.target && x.target.object && x.target.object.or_self).reduce((q, x) => q + (+(x.n && x.n.value) || 0), 0) + (new RegExp('\\b' + kind + ' counter', 'i').test(String(c.other || '')) && !effs.some(x => x && x.op === 'put_counter' && String(x.counter_kind || '').toLowerCase() === kind) ? 1 : 0);
             return k + (+m[1]) * (((obj.counters || {})[kind] || 0) + adds); }, 0);
-          // (mix76, Castle Locthwain activated at 1 life: "Draw a card, then you lose life equal to the number of cards in your hand")
-          const handLoss = effs.some(e => e && e.op === 'lose_life' && !e.condition && (!e.target || e.target.who === 'you') && e.n && e.n.kind !== 'fixed' && /\bnumber of cards in your hand\b/i.test(String(e.n.formula || e.text || '')))
-            ? g.you.hand.length + effs.filter(e => e && e.op === 'draw' && !e.condition && (!e.target || e.target.who === 'you') && e.n && e.n.kind === 'fixed').reduce((k, e) => k + (+e.n.value || 0), 0) : 0;
+          // (mix76, Castle Locthwain activated at 1 life: "Draw a card, then you lose life equal to the number of cards in your hand";
+          // mix95, The Darkhold at 3 life: "Put a sin counter on The Darkhold. Draw a card for each sin counter on it, then you lose 1
+          // life for each card in your hand"): the hand after the ability's draws, its counter draws counted with the counter it adds
+          const ctrAfter = kind => ((obj.counters || {})[kind] || 0) + effs.filter(x => x && x.op === 'put_counter' && String(x.counter_kind || '').toLowerCase() === kind && x.target && x.target.object && x.target.object.or_self).reduce((q, x) => q + (x.n && x.n.kind === 'fixed' ? +x.n.value || 0 : 1), 0);
+          const hm = effs.map(e => e && e.op === 'lose_life' && !e.condition && (!e.target || e.target.who === 'you') && e.n && e.n.kind !== 'fixed' && /\b(?:number of cards in your hand|(\d+) life for each card in your hand)\b/i.exec(String(e.n.formula || e.text || ''))).find(Boolean);
+          const handLoss = hm ? (hm[1] ? +hm[1] : 1) * (g.you.hand.length + effs.filter(e => e && e.op === 'draw' && !e.condition && (!e.target || e.target.who === 'you') && e.n).reduce((k, e) => { if (e.n.kind === 'fixed') return k + (+e.n.value || 0);
+            const cm = /^a card for each (\S+) counter on (?:it|this|~)\b/i.exec(String(e.n.formula || '')); return k + (cm ? ctrAfter(cm[1].toLowerCase()) : 0); }, 0)) : 0;
           // (mix75, Swiftfoot Boots' equip {1} at 1 life under an opponent's Manabarbs): the lands its mana cost taps, as tapToll prices them
           const per = tapToll(g), mm = per > 0 ? (String(a.text || '').split(':')[0].match(/\{(?:\d+|[WUBRGC](?:\/[WUBRGP])?)\}/g) || []) : [];
           const barbs = per > 0 ? per * Math.min(mm.reduce((k, m) => k + (/^\{\d+\}$/.test(m) ? +m.slice(1, -1) : 1), 0), g.bf.filter(o => o.def.isLand && !o.tapped && !o.phasedOut).length) : 0;
@@ -3808,6 +3812,12 @@ function makePilot(options) {
         const worth = i => { const f = [].concat((M.options || [])[i])[0].target.object; return g.bf.some(o => o.blinkKey !== g.turnKey && etbValue(g, o) > 0 && (() => { try { return F.matches(g, f, o, ctx && ctx.src); } catch (_) { return false; } })()); };
         const aimedAtOurs = !!(g.table && g.table.stack && g.table.stack.some(it => it && it.g !== g && it.ctx && it.ctx.picked && [...it.ctx.picked.values()].some(v => [].concat(v || []).some(o => o && o.def && (o.home || null) === g))));
         if (!aimedAtOurs) { const kept = legal.filter(i => !blinkMode(i) || worth(i)); if (kept.length) legal = kept; }
+      }
+      // house60 game 50 (Rankle's Prank cast at 3 life, "Each player loses 4 life" taken with the other two): a mode whose fixed life
+      // loss to us is all of our life is left when there is another
+      if (!M.against && legal.length > 1 && !g.lifeFrozen?.()) {
+        const selfLoss = i => [].concat((M.options || [])[i]).filter(Boolean).reduce((k, x) => k + (x.op === 'lose_life' && !x.condition && x.n && x.n.kind === 'fixed' && (!x.target || x.target.who === 'you' || x.target.who === 'each_player') ? +x.n.value || 0 : 0), 0);
+        const kept = legal.filter(i => !(selfLoss(i) > 0 && selfLoss(i) >= g.you.life)); if (kept.length) legal = kept;
       }
       // T323: "tap or untap target …" chosen as it resolves (Elder Druid): by the target's state (chooseTapOrUntap), never
       // untapping an untapped permanent

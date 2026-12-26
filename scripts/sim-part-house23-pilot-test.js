@@ -2807,5 +2807,17 @@ row('the same for "creatures you controlled as you cast this spell": Lifestream\
     check(`Lifestream's Blessing with ${left} cards left: ${cast ? 'cast' : 'held'}, not decked`, did(r.log, /cast Lifestream.s Blessing/) === cast && !did(r.log, /me is out/), r.log.filter(x => /cast|draws|out/.test(x)));
   }
 });
+row('an ability whose loss counts our hand after its own draws: The Darkhold with a sin counter ("Draw a card for each sin counter on it, then you lose 1 life for each card in your hand"), mix95', () => {
+  for (const [life, act] of [[2, false], [20, true]]) {
+    const r = turn(['The Darkhold', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 2, 'Swamp'); const d = H.put('me:The Darkhold'); d.counters = { sin: 1 }; g.you.life = life; });
+    check(`The Darkhold at ${life} life: ${act ? 'activated' : 'not activated'}, alive`, did(r.log, /activate The Darkhold/) === act && r.g.you.life > 0, r.log.filter(x => /activate|draws|life|out/.test(x)));
+  }
+});
+row('a mode whose life loss to us is all of our life is left: Rankle\'s Prank ("Each player loses 4 life") at 3 life and at 20 (house60)', () => {
+  for (const [life, lose] of [[3, false], [20, true]]) {
+    const r = turn(["Rankle's Prank", 'Grizzly Bears', 'Swamp x30'], ['Savannah Lions x2', 'Island x8'], (H, g) => { lands(H, 4, 'Swamp'); H.put("me:Rankle's Prank", 'hand'); H.put('op:Savannah Lions'); H.put('op:Savannah Lions'); g.you.life = life; });
+    check(`Rankle's Prank at ${life} life: cast, ${lose ? 'the life mode taken' : 'the life mode left'}, alive`, did(r.log, /cast Rankle's Prank/) && (r.g.you.life < life) === lose && r.g.you.life > 0, r.log.filter(x => /cast|mode|life|out/.test(x)));
+  }
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
