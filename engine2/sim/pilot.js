@@ -1843,7 +1843,14 @@ function makePilot(options) {
           }
           if (h === g ? t.controller_scope !== 'any' : (t.controller_scope !== 'opponent' && t.controller_scope !== 'any')) continue;
           // (house40, Kambal, Consul of Allocation: "that player loses 2 life and you gain 2 life", a drain of rd.who 'that')
-          const hits = (r.a.effects || []).filter(e => e && (e.op === 'damage' || e.op === 'lose_life' || e.op === 'drain') && !e.condition && e.n && e.n.kind === 'fixed' && e.rd && (e.rd.player === 'evt' || e.rd.who === 'evt' || e.rd.who === 'that'));
+          // (mix100, Black Market Connections cast at 1 life beside its own Magebane Lizard, "deals damage to that player equal to the
+          // number of noncreature spells they've cast this turn"): that count, with this cast
+          // (mix102, Rug of Smothering: "they lose 1 life for each spell they've cast this turn")
+          const spellsN = e => { const m = e.n.kind !== 'fixed' && /^(?:the number of|(?:\d+ life )?for each) (noncreature |creature |instant and sorcery )?spells? (?:they've|they have|that player has) cast this turn$/i.exec(String(e.n.formula || '').trim()); if (!m) return null;
+            const k = (m[1] || '').trim().toLowerCase(), fits = ts => !k ? true : k === 'noncreature' ? !ts.includes('creature') : k === 'creature' ? ts.includes('creature') : ts.includes('instant') || ts.includes('sorcery');
+            return (g.you.castLog || []).filter(c => fits([...(c.types || [])].map(x => String(x).toLowerCase()))).length + (fits([...(obj.def.types || [])].map(x => String(x).toLowerCase())) ? 1 : 0); };
+          const val = e => e.n.kind === 'fixed' ? +e.n.value || 0 : spellsN(e) || 0;
+          const hits = (r.a.effects || []).filter(e => e && (e.op === 'damage' || e.op === 'lose_life' || e.op === 'drain') && !e.condition && e.n && (e.n.kind === 'fixed' || spellsN(e) !== null) && e.rd && (e.rd.player === 'evt' || e.rd.who === 'evt' || e.rd.who === 'that'));
           // (house41, Welcoming Vampire cast with the last card in hand at 2 life into Painful Quandary: "that player loses 5 life unless
           // they discard a card"): the loss, when this cast leaves no card in hand to discard
           // (house53, Ghostly Prison cast at 2 life as the player an opponent's Maddening Hex enchants, "roll a d6. This Aura deals damage to
@@ -1874,7 +1881,7 @@ function makePilot(options) {
           // (house39, Beast Within at 2 life into Shadow in the Warp: "their first noncreature spell each turn"): words the cast reader
           // reads (rd.nth), judged by its spellFits (a first spell of that kind counted whether or not one was cast before)
           if (!ok && t.subject && t.subject.text) { try { const RC = require('./read/trigger_cast_spell'), rc = RC.read(r, o.def); if (rc && !rc.unread && rc.nth && rc.nth.f && !rc.nth.not && !rc.nth.table && rc.nth.n === 1) ok = !!RC.spellFits(g, rc.nth.f, { def: obj.def }, o, F); } catch (_) { /* as F.matches said */ } }
-          if (ok) n += hits.reduce((k, e) => k + (+e.n.value || 0) * (e.op === 'drain' && amp ? 2 : 1) + dmgAmp(h, e, o, g), 0);
+          if (ok) n += hits.reduce((k, e) => k + val(e) * (e.op === 'drain' && amp ? 2 : 1) + dmgAmp(h, e, o, g), 0);
         } } }
     // (house39, Angelic Destiny at 1 life: Sram, Senior Edificer's draw on the cast, under an opponent's Scrawling Crawler "Whenever an
     // opponent draws a card, that player loses 1 life"): what each of our draws costs, times the draws this cast sets off (the
@@ -2024,6 +2031,9 @@ function makePilot(options) {
     const n = (e, src) => { if (!e || e.op !== 'draw' || e.condition || (e.target && e.target.who && e.target.who !== 'you') || !e.n || optional(src, e)) return 0;
       if (e.n.kind === 'fixed') return +e.n.value || 0;
       if (/^the greatest power among creatures you control(?:led as you cast this spell)?$/i.test(String(e.n.formula || '').trim())) return g.bf.filter(o => g.isCreature(o)).reduce((m, o) => Math.max(m, g.chars(o).power || 0), 0);
+      // (house63, Inspiring Call cast with 225 countered creatures and ten cards left: "Draw a card for each creature you control with a
+      // +1/+1 counter on it"): a count of our permanents
+      if (e.n.kind === 'count' && e.n.of && !e.n.of.zone && e.n.of.controller === 'you') return g.bf.filter(o => { try { return F.matches(g, e.n.of, o, obj) !== false; } catch (_) { return false; } }).length;
       return 0; };
     let draws = 0;
     for (const e of spellEffects(d)) draws += n(e, { a: { text: e && e.text } });

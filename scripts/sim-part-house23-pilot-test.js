@@ -2837,5 +2837,31 @@ row('a hideaway card is played free only past our own life gates: Mosswort Bridg
     check(`Mosswort Bridge at ${life} life: ${cast ? 'Hill Giant cast' : 'Hill Giant left hidden'}, alive`, did(r.log, /cast Hill Giant/) === cast && r.g.you.life > 0, r.log.filter(x => /Mosswort|Hill Giant|life|out/.test(x)));
   }
 });
+row('a cast trigger dealing the turn\'s noncreature spell count prices this cast: two Mind Stones beside our own Magebane Lizard at 1, 3 and 10 life (mix100)', () => {
+  for (const [life, n] of [[1, 0], [3, 1], [10, 1]]) {
+    const r = turn(['Mind Stone x2', 'Magebane Lizard', 'Mountain x30'], ['Island x8'], (H, g) => { lands(H, 4, 'Mountain'); H.put('me:Magebane Lizard'); H.put('me:Mind Stone', 'hand'); H.put('me:Mind Stone', 'hand'); g.you.life = life; });
+    check(`two Mind Stones at ${life} life: ${life >= 10 ? 'at least ' : ''}${n} cast, alive`, (life >= 10 ? r.log.filter(x => /cast Mind Stone/.test(x)).length >= n : r.log.filter(x => /cast Mind Stone/.test(x)).length === n) && r.g.you.life > 0, r.log.filter(x => /cast|damage|life|out/.test(x)));
+  }
+});
+row('a draw counted over our permanents holds a spell that would deck us: Inspiring Call (a combat trick, cast after blocks) with twelve countered creatures and eleven cards left (house63: drew 225)', () => {
+  for (const [left, held] of [[11, true], [40, false]]) {
+    const H = mk({ me: ['Inspiring Call', 'Savannah Lions x12', 'Forest x60'], op: ['Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); lands(H, 3, 'Forest'); for (let i = 0; i < 12; i++) H.put('me:Savannah Lions').counters = { '+1/+1': 1 };
+    const c = H.put('me:Inspiring Call', 'hand'); g.you.library.slice(left).forEach(o => g.move(o, 'exile'));
+    check(`Inspiring Call with ${left} cards left: ${held ? 'held' : 'free to cast'} by the cast gates`, !!makePilot().freeCastGate(g, c) === held, g.you.library.length);
+  }
+});
+row('the same for an opponent\'s Rug of Smothering ("they lose 1 life for each spell they\'ve cast this turn"): two Mind Stones at 1 and 3 life (mix102)', () => {
+  for (const [life, n] of [[1, 0], [3, 1]]) {
+    const r = turn(['Mind Stone x2', 'Mountain x30'], ['Rug of Smothering', 'Island x8'], (H, g) => { lands(H, 4, 'Mountain'); H.put('me:Mind Stone', 'hand'); H.put('me:Mind Stone', 'hand'); H.put('op:Rug of Smothering'); g.you.life = life; });
+    check(`two Mind Stones at ${life} life under Rug of Smothering: ${n} cast, alive`, r.log.filter(x => /cast Mind Stone/.test(x)).length === n && r.g.you.life > 0, r.log.filter(x => /cast|life|out/.test(x)));
+  }
+});
+row('a permanent spell whose enters trigger targets pays no "spells that target" tax: Skyclave Apparition under an opponent\'s Terror of the Peaks ("cost an additional 3 life") (mix102: four spells at 3 life each)', () => {
+  const H = mk({ me: ['Skyclave Apparition', 'Shock', 'Plains x10', 'Mountain x5'], op: ['Terror of the Peaks', 'Mountain x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); lands(H, 3, 'Plains'); lands(H, 1, 'Mountain'); const c = H.put('me:Skyclave Apparition', 'hand'); const s = H.put('me:Shock', 'hand'); H.put('op:Terror of the Peaks');
+  const i1 = g.castable(c, 'hand'), i2 = g.castable(s, 'hand');
+  check('Skyclave Apparition: no life in its cost (Shock, kept off Terror, none either)', !!i1 && !(i1.cost.life > 0) && !!i2 && !(i2.cost.life > 0), [i1 && i1.cost.life, i2 && i2.cost.life]);
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
