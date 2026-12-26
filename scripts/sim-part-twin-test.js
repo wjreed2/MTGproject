@@ -1616,5 +1616,11 @@ row('Arixmethes, Slumbering Isle', () => {
   check('a spell cast: one slumber counter comes off', (a.counters || {}).slumber === 4 && H.skips().length === 0, [a.counters, H.skips()]);
 });
 
+console.log('"You and target spell\'s controller bid life" needs a spell on the stack to be cast (a76 game 9: Mages\' Contest cast in a main phase)');
+row("Mages' Contest", () => {
+  const { log } = turn(["Mages' Contest", 'Mountain x20'], null, (H, g) => { puts(H, 'me', 'Mountain', 4); g.move(g.you.library.find(o => o.def.name === "Mages' Contest"), 'hand'); });
+  check('no spell on the stack: not cast', !did(log, /cast Mages' Contest/), log);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
