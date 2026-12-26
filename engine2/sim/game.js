@@ -7668,6 +7668,11 @@ class Game {
           const freeOpts = opts.filter(o => !o.pain), sore = opts.filter(o => o.pain);
           pick = { units: [[...new Set(opts.map(o => o.units[0]).join('').split(''))].join('')], input: 0, life: freeOpts.length ? 0 : Math.min(...sore.map(o => o.pain)), gainedRec: opts.length === 1 ? opts[0].gainedRec || null : null,
             painOpts: sore.length ? sore.map(o => ({ colours: o.units[0], hurts: o.hurts, pain: o.pain })) : null, freeColours: freeOpts.map(o => o.units[0]).join(''), sac: opts.length === 1 && opts[0].sac, sacSelf: opts.length === 1 && opts[0].sacSelf, only: opts.length === 1 ? opts[0].only || null : null, grant: opts.length === 1 ? opts[0].grant || null : null };
+          // tw a91 (Cavern of Souls: "{T}: Add {C}." beside "{T}: Add one mana of any color. Spend this mana only to cast a creature
+          // spell of the chosen type, and that spell can't be countered."): offered for a spell the restricted mana may pay, the two
+          // abilities merge into one unit; the rider stays with it unless the unit pays a {C} pip (mana.js: grantNotC) — before, a
+          // Dinosaur paid with Cavern's mana could be countered
+          if (opts.length > 1) { const gs = opts.filter(o => o.grant); if (gs.length === 1 && opts.every(o => o.grant || o.units[0] === 'C')) Object.assign(pick, { grant: gs[0].grant, grantNotC: true }); }
         }   // (one option only: then the mana is that ability's)
         else {
           const net = o => o.units.length - o.input - (o.inputPips || []).length;
@@ -7700,7 +7705,7 @@ class Game {
           if (base && pick.units.filter(u => u === base).length > 1) { const all = pick.units.slice(); linked = { colours: base, build: c => all.map(u => (u === base ? c : u)) }; pick = Object.assign({}, pick, { units: linked.build(base[0]) }); }
         }
         const entry = { id: obj.id, obj, units: pick.units, input: pick.input, inputPips: pick.inputPips || [], life: (pick.life || 0) + ((bonus && bonus.pain) || 0), pain: (pick.painOpts ? pick.life : pick.pain || 0) + ((bonus && bonus.pain) || 0), hurts: bonus && bonus.pain && !bonus.painSrc ? [].concat(pick.hurts || [], [{ op: 'damage', n: { kind: 'fixed', value: bonus.pain }, target: { who: 'you' }, text: 'That land deals ' + bonus.pain + ' damage to you.' }]) : pick.hurts || null, hurts2: bonus && bonus.pain && bonus.painSrc ? { e: [{ op: 'damage', n: { kind: 'fixed', value: bonus.pain }, target: { who: 'you' }, text: bonus.painSrc.def.name + ' deals ' + bonus.pain + ' damage to you.' }], src: bonus.painSrc } : null, painOpts: pick.painOpts || null, freeColours: pick.freeColours || '', oneShot: !!pick.sac, extra: pick.extra || null, fodder: pick.fodder || null, noTap: !!pick.noTap, gainedRec: pick.gainedRec || null,
-          bonusFrom: bonus && bonus.from.length ? bonus.from : null, freeze: !!(bonus && bonus.freeze) || !!pick.freeze, mult: mult > 1 && !pick.input && !pick.sac && !pick.noTap ? mult : 1, linked, riders: pick.riders || null, only: pick.only || null, grant: pick.grant || null, doublePool: !!pick.doublePool, abilText: pick.abilText || null };   // T342: doublePool; T122: the restriction / rider its mana carries (mana.js tagUnit)
+          bonusFrom: bonus && bonus.from.length ? bonus.from : null, freeze: !!(bonus && bonus.freeze) || !!pick.freeze, mult: mult > 1 && !pick.input && !pick.sac && !pick.noTap ? mult : 1, linked, riders: pick.riders || null, only: pick.only || null, grant: pick.grant || null, grantNotC: !!pick.grantNotC, doublePool: !!pick.doublePool, abilText: pick.abilText || null };   // T342: doublePool; T122: the restriction / rider its mana carries (mana.js tagUnit)
         // (P9c) The permanent's other mana abilities, one per tap like this one (605.1a: each is its own ability): offered as
         // alternatives (`alts`) the payment planner tries when the first does not pay (Game#_planPay, legal.js payPlan), each
         // with its own costs (life, a counter, a sacrifice: oneShot) and riders. The person names one by its colour

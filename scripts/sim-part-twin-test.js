@@ -1692,5 +1692,13 @@ row('Unsummon', () => {
   check('a borrowed face-down-exiled card bounced goes to its owner\'s hand, face up', H.z('me', 'hand').includes('Hill Giant') && !H.bf('op').includes('Hill Giant') && c.def && !c.faceDown, [H.z('me', 'hand'), H.bf('op')]);
 });
 
+console.log('"{T}: Add one mana of any color. Spend this mana only to cast a creature spell of the chosen type, and that spell can\'t be countered." (tw a91 game 1: Zacama paid with Cavern of Souls was Rewound)');
+row('Cavern of Souls', () => {
+  const { H } = turn(['Zacama, Primal Calamity', 'Cavern of Souls', 'Mountain x3', 'Forest x3', 'Plains x2', 'Hill Giant x20'], ['Island x30'], (H, g) => {
+    puts(H, 'me', 'Mountain', 3); puts(H, 'me', 'Forest', 2); puts(H, 'me', 'Plains', 2);
+    const c = H.put('me:Cavern of Souls'); c.chosenType = 'dinosaur'; H.put('me:Zacama, Primal Calamity', 'hand'); });
+  check('the Dinosaur paid with its mana can\'t be countered', H.bf('me').includes('Zacama, Primal Calamity') && H.log(/Zacama, Primal Calamity can't be countered \(Cavern of Souls/, 999).length === 1, [H.bf('me'), H.log(/countered/, 9)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
