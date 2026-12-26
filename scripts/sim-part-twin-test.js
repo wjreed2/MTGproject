@@ -1544,5 +1544,15 @@ row('Flicker of Fate, main phase', () => {
   check('kept against the Angel; cast at the token copy', !did(plain, /cast Flicker of Fate/) && did(tok, /cast Flicker of Fate/), [plain.filter(x => /cast|target/.test(x)), tok.filter(x => /cast|target/.test(x))]);
 });
 
+console.log('"Whenever you draw a card, target opponent loses 1 life and you gain 1 life" triggers of one big draw pass over a player the earlier ones already kill (a62: 28 Queza triggers at one opponent on 2 life fizzled)');
+row('Queza, Augur of Agonies, five draws', () => {
+  const H = table(['Queza, Augur of Agonies', 'Island x30']);
+  const g = H.G('me'); H.put('me:Queza, Augur of Agonies');
+  H.G('op').you.life = 2; H.G('op2').you.life = 10;
+  for (let i = 0; i < 5; i++) g.draw(1);
+  H.put('me:Island');
+  check('two at the 2-life player, three at the other, none fizzles', H.G('op').you.life === 0 && H.G('op2').you.life === 7 && !H.log(/fizzle/, 40).length, [H.G('op').you.life, H.G('op2').you.life]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
