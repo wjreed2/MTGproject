@@ -93,6 +93,8 @@ function interpretText(text) {
   eat(/(?:^|,? )except for creatures you control with flying\b/g, (g, o, src) => !(src && (o.home || g) === (src.home || g) && (o.home || g).hasKw(o, 'flying')));
   // c5c34c (Sundering Archaic, converge: "… target nonland permanent an opponent controls with mana value less than or equal to the number of
   // colors of mana spent to cast this creature"): the colours of the spell's payment (Game#cast obj.spentAs, kept on the permanent)
+  // tw a99 (Runic Repetition: "target exiled card with flashback you own"): a card with the flashback keyword (its alternative cost)
+  eat(/\s*\bwith flashback\b/g, (g, o) => (o.def.alternative || []).some(a => a && a.name === 'flashback'));
   eat(/\s*with mana value less than or equal to the number of colou?rs of mana spent to cast this creature\s*$/g, (g, o, src) => !!(src && Array.isArray(src.spentAs)) && (o.def.mv || 0) <= new Set(src.spentAs.filter(c => 'WUBRG'.includes(c))).size);
   // c5c34c (Kira Nerys, Firebrand: "Whenever another creature you control enters, it gets +1/+1"): the data's gloss of "it", the
   // creature the trigger heard enter (effects.js passes it as ref); with no event object, the words choose nothing more

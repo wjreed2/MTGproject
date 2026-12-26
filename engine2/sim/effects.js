@@ -19536,6 +19536,9 @@ function peekUntilOther(g, e, rd, ctx, seats) {
     const qEnv = rd.find && rd.find.mv && rd.find.mv.amt ? { mv: F.quantity(g, rd.find.mv.amt, ctx, null) } : undefined;
     if (qEnv && qEnv.mv == null) return skip(g, ctx, 'reveal until: what mana value');
     const fit = d => RRV.fits(rd.find, d, qEnv) && (!rt || [...(d.types || [])].some(x => rt.includes(String(x).toLowerCase())));
+    // tw a100 game 36 (Oath of Druids, a deck with no creature card left): the AI's "may" is declined when nothing in its library
+    // fits — before, it revealed the whole library into the graveyard and lost at its next draw
+    if (rd.mayThat && !(h.pilot && h.pilot.chooseMay) && !lib.some(c => fit(c.def))) { h.note(`    ${h.name} declines to reveal: no card in the library fits`); ctx.revealed = null; ctx.revealHit = null; continue; }
     while (i < lib.length && !fit(lib[i].def)) i++;
     const shown = lib.slice(0, Math.min(i + 1, lib.length)), hit = i < lib.length ? lib[i] : null;
     h.revealed(shown, 'library');
@@ -27027,6 +27030,9 @@ function grantHosts(g, e, ctx, rd) {
   // trip3 (Can't Stay Away: "Return target creature card … to the battlefield. It gains …", filed as "the returned creature"): what
   // the step before put onto the battlefield
   if (!hosts && !ctx.announcing && /^the returned creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim())) hosts = (ctx.last || []).filter(o => o && o.def && o.zone === 'battlefield');
+  // tw a98 game 2 (Realmbreaker, the Invasion Tree: "Put a land card from their graveyard onto the battlefield … It gains …", filed
+  // as "the land put onto the battlefield"): the same; none when it could not enter (Soulless Jailer) — before, a filter gap
+  if (!hosts && !ctx.announcing && /^the (?:land|creature|permanent|artifact|card) put onto the battlefield(?: this way)?$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim())) hosts = (ctx.last || []).filter(o => o && o.def && o.zone === 'battlefield');
   // T326 (Massimo, the Magician): "Whenever … another creature you control enters, exile … card … from your graveyard. If a card is
   // exiled this way, that creature gains …": the creature that entered, when nothing earlier in the ability was a permanent
   if (!hosts && !ctx.announcing && rd.hostIs === 'that' && /^that creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim()) && ctx.evt && ctx.evt.event === 'etb' && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' && (ctx.evt.obj.home || g).isCreature(ctx.evt.obj)

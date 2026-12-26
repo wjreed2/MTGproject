@@ -9561,7 +9561,8 @@ class Game {
       if (f.zone === 'graveyard' || e.zone_from === 'graveyard') {
         // tw a78 game 28 (Too Evil to Stay Dead cast with no creature card in its own graveyard, an opponent's holding one): the words'
         // "in your graveyard" when the data's filter names no controller
-        const ownWords = !f.controller && /\btarget [^.]*?\bcards? (?:[a-z ]+ )?(?:in|from) your graveyard\b/i.test(String(e.text || '')) && !/\bopponent'?s? graveyard|\ba graveyard\b/i.test(String(e.text || ''));
+        // (tw a99 game 22, Mizzix's Mastery: "target card that's an instant or sorcery from your graveyard": an apostrophe in the words)
+        const ownWords = !f.controller && /\btarget [^.]*?\bcards? (?:[a-z' ]+ )?(?:in|from) your graveyard\b/i.test(String(e.text || '')) && !/\bopponent'?s? graveyard|\ba graveyard\b/i.test(String(e.text || ''));
         const gys = own || ownWords ? [this.you.graveyard] : [this.you.graveyard].concat(this.table ? this.livingOpps().map(p => p.game.you.graveyard) : []);
         const mvX = e.op === 'play_from_zone' && this._runX != null && /\bcard with mana value x from a graveyard\b/i.test(String(e.text || '')) ? this._runX : null;   // (T326 day A: Halo Forager, read/play_from_zone.js mvX)
         const gyFit = gys.flat().filter(o => o !== obj && (mvX == null || (o.def.mv || 0) === mvX) && (() => { try { return F.matches(this, Object.assign({}, any, { zone: null }), o, obj); } catch (_) { return false; } })());
