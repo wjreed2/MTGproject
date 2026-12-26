@@ -1806,7 +1806,9 @@ function makePilot(options) {
     const t = r.a.trigger;
     try { const RC = require('./read/trigger_cast_spell'), rc = RC.read(r, o.def);
       if (!rc || rc.unread || rc.self) return false;
-      return rc.nth ? (!rc.nth.not && !rc.nth.table && rc.nth.n === (g.you.spellsThisTurn || 0) + 1 && !!RC.spellFits(g, rc.nth.f, { def: obj.def }, o, F)) : (!t.subject || F.matches(g, t.subject, obj, o, obj) !== false); } catch (_) { return false; }
+      if (rc.nth) return !rc.nth.not && !rc.nth.table && rc.nth.n === (g.you.spellsThisTurn || 0) + 1 && !!RC.spellFits(g, rc.nth.f, { def: obj.def }, o, F);
+      // (mix85, Teval: "Whenever you cast a spell": the cast reader's own fits, the card in hand read as the spell it would be)
+      return !!RC.fits(g, rc, { obj, controller: 'you', castLog: (g.you.castLog || []).concat([{ def: obj.def, obj }]), index: (g.you.spellsThisTurn || 0) + 1 }, o, F); } catch (_) { return false; }
   };
   // would the payment for this cast tap a Treasure (as Game#planPay makes it)?
   const treasurePaid = (g, obj) => {
@@ -1829,9 +1831,11 @@ function makePilot(options) {
           // spent to cast it, you draw a card and lose 1 life"): that condition judged by the payment the cast would make
           const treasureCond = t.condition && /^if mana from a treasure was spent to cast it$/i.test(String(t.condition.text || '').trim());
           if (h === g && (t.controller_scope === 'any' || t.controller_scope === 'you') && (!t.condition || (treasureCond && treasurePaid(g, obj)))) {
-            const own = (r.a.effects || []).filter(e => e && (e.op === 'lose_life' || e.op === 'damage') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && e.target.who === 'you' && !e.target.object && !optional(r, e));
+            // (mix85, Grisly Salvage cast at 2 life beside its own Teval, Arbiter of Virtue, "you lose life equal to its mana value")
+            const mvLoss = e => e.n.kind !== 'fixed' && /^(?:equal to )?(?:its|that spell's) mana value$/i.test(String(e.n.formula || '').trim());
+            const own = (r.a.effects || []).filter(e => e && (e.op === 'lose_life' || e.op === 'damage') && !e.condition && e.n && (e.n.kind === 'fixed' || mvLoss(e)) && e.target && e.target.who === 'you' && !e.target.object && !optional(r, e));
             if (own.length) {
-              if (ownCastFits(g, r, o, obj)) n += own.reduce((k, e) => k + (+e.n.value || 0), 0);
+              if (ownCastFits(g, r, o, obj)) n += own.reduce((k, e) => k + (mvLoss(e) ? +obj.def.mv || 0 : +e.n.value || 0), 0);
             }
           }
           if (h === g ? t.controller_scope !== 'any' : (t.controller_scope !== 'opponent' && t.controller_scope !== 'any')) continue;
@@ -1938,6 +1942,18 @@ function makePilot(options) {
       for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'etb' || t.condition || t.once_each_turn || t.controller_scope === 'opponent') continue;
         const sub = t.subject || {}; if (sub.or_self || sub.other === false || sub.controller === 'opp' || (sub.types && sub.types.length && !sub.types.some(x => x === 'creature' || x === 'permanent')) || (!sub.types || !sub.types.length)) continue;
         for (const e of r.a.effects || []) if (e && (e.op === 'lose_life' || e.op === 'damage') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && e.target.who === 'you' && !e.target.object && !optional(r, e)) n += +e.n.value || 0; } }
+    return n;
+  };
+  // the fixed damage or life loss other players' "whenever an opponent activates an ability of …" triggers deal us for activating one of obj's
+  const actToll = (g, obj) => {
+    if (!g.table || !obj || !obj.def) return 0;
+    let n = 0;
+    for (const h of g.table.games) { if (h === g || h.eliminated) continue;
+      for (const o of h.bf) { if (o.phasedOut || o.neutered) continue;
+        for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'activates_ability' || (t.controller_scope !== 'opponent' && t.controller_scope !== 'any')) continue;
+          if (t.condition && !/^if it isn'?t a mana ability$/i.test(String(t.condition.text || '').trim())) continue;
+          const types = (t.subject && t.subject.types) || []; if (types.length && !types.some(x => x === 'permanent' || (x === 'creature' ? g.isCreature(obj) : obj.def.types.has(x)))) continue;
+          for (const e of r.a.effects || []) if (e && (e.op === 'damage' || e.op === 'lose_life') && !e.condition && e.n && e.n.kind === 'fixed' && ((e.rd && (e.rd.player === 'evt' || e.rd.who === 'evt' || e.rd.who === 'that')) || (e.target && e.target.who === 'controller'))) n += (+e.n.value || 0) + dmgAmp(h, e); } } }
     return n;
   };
   const killsCreature = d => !d.isPermanent && spellEffects(d).some(e => e && ((e.op === 'destroy' && e.target && e.target.object && (e.target.object.types || []).some(x => x === 'creature' || x === 'permanent')) || shrinkOf(e) > 0 || ctrShrink(e)));
@@ -2319,7 +2335,10 @@ function makePilot(options) {
           // (mix75, Swiftfoot Boots' equip {1} at 1 life under an opponent's Manabarbs): the lands its mana cost taps, as tapToll prices them
           const per = tapToll(g), mm = per > 0 ? (String(a.text || '').split(':')[0].match(/\{(?:\d+|[WUBRGC](?:\/[WUBRGP])?)\}/g) || []) : [];
           const barbs = per > 0 ? per * Math.min(mm.reduce((k, m) => k + (/^\{\d+\}$/.test(m) ? +m.slice(1, -1) : 1), 0), g.bf.filter(o => o.def.isLand && !o.tapped && !o.phasedOut).length) : 0;
-          const tot = self + perCtr + handLoss + barbs;
+          // (mix85, Reveka and Sandstorm Salvager activated at 2 life under an opponent's Harsh Mentor, "Whenever an opponent activates an
+          // ability of an artifact, creature, or land …, this creature deals 2 damage to that player")
+          const mentor = actToll(g, obj);
+          const tot = self + perCtr + handLoss + barbs + mentor;
           if (tot > 0 && tot >= g.you.life && !g.lifeFrozen?.()) continue; }
         // Outlast (702.107, K7c): tap the creature for a counter only when it would not attack this turn anyway — after
         // combat (second main phase), or summoning sick without haste — and the mana is spare (cheapest ability last).
