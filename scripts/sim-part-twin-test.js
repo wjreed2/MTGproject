@@ -1622,5 +1622,14 @@ row("Mages' Contest", () => {
   check('no spell on the stack: not cast', !did(log, /cast Mages' Contest/), log);
 });
 
+console.log('"Choose target creature card in your graveyard": an opponent\'s graveyard does not count (a78 game 28: Too Evil to Stay Dead cast with none of its own)');
+row('Too Evil to Stay Dead', () => {
+  const go = mine => turn(['Too Evil to Stay Dead', 'Savannah Lions', 'Swamp x20'], ['Hill Giant', 'Plains x20'], (H, g) => { puts(H, 'me', 'Swamp', 4); H.put('op:Hill Giant', 'graveyard'); if (mine) H.put('me:Savannah Lions', 'graveyard'); g.move(g.you.library.find(o => o.def.name === 'Too Evil to Stay Dead'), 'hand'); });
+  const a = go(false);
+  check("only an opponent's graveyard holds a creature card: not cast", !did(a.log, /cast Too Evil to Stay Dead/), a.log);
+  const b = go(true);
+  check('a creature card in its own graveyard: cast, and it returns', did(b.log, /cast Too Evil to Stay Dead/) && b.H.bf('me').includes('Savannah Lions'), [b.log, b.H.bf('me')]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

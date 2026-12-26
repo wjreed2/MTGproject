@@ -94,10 +94,7 @@
    "text": "Whenever you cast a spell, you may remove a slumber counter from Arixmethes.",
    "steps": [
     {
-     "put": "me:Arixmethes, Slumbering Isle",
-     "counters": {
-      "slumber": 5
-     }
+     "put": "me:Arixmethes, Slumbering Isle"
     },
     {
      "fire": "me:Arixmethes, Slumbering Isle"
@@ -126,10 +123,7 @@
    "text": "Whenever you cast a spell, you may remove a slumber counter from Arixmethes.",
    "steps": [
     {
-     "put": "me:Arixmethes, Slumbering Isle",
-     "counters": {
-      "slumber": 5
-     }
+     "put": "me:Arixmethes, Slumbering Isle"
     },
     {
      "fire": "me:Arixmethes, Slumbering Isle"

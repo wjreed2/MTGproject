@@ -9538,7 +9538,10 @@ class Game {
       if (any.text && / that shares (?:a (?:card|permanent|creature) type|one of those types) with (?:it|that [a-z]+)$/i.test(any.text)) { const t = any.text.replace(/ that shares (?:a (?:card|permanent|creature) type|one of those types) with (?:it|that [a-z]+)$/i, ''); any.text = t; any.rdq = null; any.textHead = null; if (/^(?:permanent|creature|artifact)?(?: an opponent controls| you control)?$/i.test(t) || /^another player controls$/i.test(t)) delete any.text; }   /* (trip3: "another player controls", Confusion in the Ranks: the entering one's controller's others; effects.js exchange evtPair) */
       const own = f.controller === 'you', theirs = f.controller === 'opp';
       if (f.zone === 'graveyard' || e.zone_from === 'graveyard') {
-        const gys = own ? [this.you.graveyard] : [this.you.graveyard].concat(this.table ? this.livingOpps().map(p => p.game.you.graveyard) : []);
+        // tw a78 game 28 (Too Evil to Stay Dead cast with no creature card in its own graveyard, an opponent's holding one): the words'
+        // "in your graveyard" when the data's filter names no controller
+        const ownWords = !f.controller && /\btarget [^.]*?\bcards? (?:[a-z ]+ )?(?:in|from) your graveyard\b/i.test(String(e.text || '')) && !/\bopponent'?s? graveyard|\ba graveyard\b/i.test(String(e.text || ''));
+        const gys = own || ownWords ? [this.you.graveyard] : [this.you.graveyard].concat(this.table ? this.livingOpps().map(p => p.game.you.graveyard) : []);
         const mvX = e.op === 'play_from_zone' && this._runX != null && /\bcard with mana value x from a graveyard\b/i.test(String(e.text || '')) ? this._runX : null;   // (T326 day A: Halo Forager, read/play_from_zone.js mvX)
         const gyFit = gys.flat().filter(o => o !== obj && (mvX == null || (o.def.mv || 0) === mvX) && (() => { try { return F.matches(this, Object.assign({}, any, { zone: null }), o, obj); } catch (_) { return false; } })());
         if (gyFit.length < (o2 && o2.count ? targetsNeeded(e, o2.words) : 1)) return false;
