@@ -1675,5 +1675,12 @@ row("Tresserhorn's Lord, Returned", () => {
   check('three Zombie tokens: they are sacrificed, 3 life paid, an opponent draws three, he stays', b.H.bf('me').includes("Tresserhorn's Lord, Returned") && !b.H.bf('me').includes('Zombie') && b.g.you.life === 37 && hands.join() === '0,3' && b.H.skips().length === 0, [b.H.bf('me'), b.g.you.life, hands, b.H.skips()]);
 });
 
+console.log('"Return each creature card with mana value X or less from your graveyard to the battlefield. Exile those creatures at the beginning of your next upkeep." (tw a87: not a blink)');
+row('Rally the Ancestors', () => {
+  const { H, log } = turn(['Rally the Ancestors', 'Savannah Lions', 'Hill Giant', 'Plains x30'], ['Plains x30'], (H, g) => {
+    puts(H, 'me', 'Plains', 8); H.put('me:Savannah Lions', 'graveyard'); H.put('me:Hill Giant', 'graveyard'); H.put('me:Rally the Ancestors', 'hand'); });
+  check('cast with creatures to return; no filter gap', H.bf('me').includes('Hill Giant') && H.skips().length === 0, [H.bf('me'), H.skips(), log.filter(s => /Rally/.test(s)).slice(0, 3)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
