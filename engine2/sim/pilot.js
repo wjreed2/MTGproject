@@ -5203,7 +5203,7 @@ function makePilot(options) {
      */
     respond(g, v) {
       const r = this.respond0(g, v);
-      if (r && r.obj && !r.rec && r.obj.def && (lethalSelfLoss(g, r.obj) || tollBlocks(g, r.obj))) return null;   // (mix59: the cast gates hold off-turn too)
+      if (r && r.obj && !r.rec && r.obj.def && (lethalSelfLoss(g, r.obj) || tollBlocks(g, r.obj) || (g.table && deadOnArrival(g, r.obj)))) return null;   // (mix59: the cast gates hold off-turn too; mix63: Cathar Commando flashed in as a 2/0 under M.O.D.O.K.)
       return r;
     },
     respond0(g, v) {

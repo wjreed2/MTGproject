@@ -2694,5 +2694,13 @@ row('a kill is not aimed at a creature whose own dies trigger would deal our lif
     check(`at ${life} life the destroy takes ${engine ? 'Scuttling Doom Engine' : 'Sol Ring'}, alive`, did(r.log, /destroy op's Scuttling Doom Engine/) === engine && did(r.log, /destroy op's Sol Ring/) === !engine && !did(r.log, /me is out/), r.log.filter(x => /destroy|out/.test(x)));
   }
 });
+row('a flash creature that would enter with no toughness left is not cast off-turn either: Cathar Commando under M.O.D.O.K. (mix63)', () => {
+  for (const lord of [true, false]) {
+    const r = turn(['Cathar Commando', 'Plains x10'], ['M.O.D.O.K.', 'Plains x8'], (H, g) => { lands(H, 3, 'Plains'); if (lord) H.put('op:M.O.D.O.K.'); });
+    r.g.move(r.g.you.library.find(o => o.def.name === 'Cathar Commando') || r.g.you.hand.find(o => o.def.name === 'Cathar Commando'), 'hand');
+    const n0 = r.H.log(/./, 99999).length; r.H.turn('op2', {}); const log = r.H.log(/./, 99999).slice(n0).map(s => s.trim());
+    check(`Cathar Commando at op2's end step ${lord ? 'under' : 'without'} M.O.D.O.K.: ${lord ? 'not cast' : 'cast'}`, did(log, /cast Cathar Commando/) === !lord, r.log.concat(log).filter(x => !/⇒/.test(x)));
+  }
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
