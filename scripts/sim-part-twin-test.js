@@ -1863,5 +1863,16 @@ row('Demonic Consultation', () => {
   check('no gap', H.skips().length === 0, H.skips());
 });
 
+console.log('"When you cast this spell, you gain half X life and draw half X cards. Round down each time." (tw a120: the AI cast Hydroid Krasis for X=157 and drew 78, its library out)');
+row('Hydroid Krasis', () => {
+  const { H } = turn(['Hydroid Krasis', 'Island x40'], ['Plains x30'], (H, g) => {
+    H.put('me:Hydroid Krasis', 'hand');
+    let n = 0; for (const o of g.you.library.slice()) if (/^(Island|Forest|Plains|Swamp|Mountain)$/.test(o.def.name) && n < 30) { g.move(o, 'battlefield'); o.sick = false; n++; }
+    while (g.you.library.length > 16) g.move(g.you.library[0], 'exile');
+    H.settle(); });
+  check('the AI casts it with no more X than keeps ten cards in its library', H.bf('me').includes('Hydroid Krasis') && H.z('me', 'library').length >= 10, [H.log(/Hydroid Krasis|draws/, 4), H.z('me', 'library').length]);
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
