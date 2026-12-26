@@ -2795,5 +2795,11 @@ row('our own Teval ("you lose life equal to its mana value") holds a cast at tha
     check(`Prodigal Pyromancer at ${life} life under Harsh Mentor: ${act ? 'activated' : 'not activated'}, alive`, did(r2.log, /activate Prodigal Pyromancer/) === act && r2.g.you.life > 0, r2.log.filter(x => /activate|life|out/.test(x)));
   }
 });
+row('a spell whose own draws are more than our library is held: The Legend of Kyoshi ("I — Draw cards equal to the greatest power among creatures you control") beside a 6-power Craw Wurm (mix89)', () => {
+  for (const [left, cast] of [[5, false], [40, true]]) {
+    const r = turn(['The Legend of Kyoshi', 'Craw Wurm', 'Forest x60'], ['Island x8'], (H, g) => { for (let i = 0; i < 5; i++) H.put('me:Forest'); H.put('me:Craw Wurm'); H.put('me:The Legend of Kyoshi', 'hand'); g.you.library.slice(left + 1).forEach(o => g.move(o, 'exile')); });
+    check(`The Legend of Kyoshi with ${left} cards left: ${cast ? 'cast' : 'held'}, not decked`, did(r.log, /cast The Legend of Kyoshi/) === cast && !did(r.log, /me is out/), r.log.filter(x => /cast|draws|out/.test(x)));
+  }
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
