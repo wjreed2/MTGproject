@@ -2694,5 +2694,30 @@ row('a kill is not aimed at a creature whose own dies trigger would deal our lif
     check(`at ${life} life the destroy takes ${engine ? 'Scuttling Doom Engine' : 'Sol Ring'}, alive`, did(r.log, /destroy op's Scuttling Doom Engine/) === engine && did(r.log, /destroy op's Sol Ring/) === !engine && !did(r.log, /me is out/), r.log.filter(x => /destroy|out/.test(x)));
   }
 });
+row('a flash creature that would enter with no toughness left is not cast off-turn either: Cathar Commando under M.O.D.O.K. (mix63)', () => {
+  for (const lord of [true, false]) {
+    const r = turn(['Cathar Commando', 'Plains x10'], ['M.O.D.O.K.', 'Plains x8'], (H, g) => { lands(H, 3, 'Plains'); if (lord) H.put('op:M.O.D.O.K.'); });
+    r.g.move(r.g.you.library.find(o => o.def.name === 'Cathar Commando') || r.g.you.hand.find(o => o.def.name === 'Cathar Commando'), 'hand');
+    const n0 = r.H.log(/./, 99999).length; r.H.turn('op2', {}); const log = r.H.log(/./, 99999).slice(n0).map(s => s.trim());
+    check(`Cathar Commando at op2's end step ${lord ? 'under' : 'without'} M.O.D.O.K.: ${lord ? 'not cast' : 'cast'}`, did(log, /cast Cathar Commando/) === !lord, r.log.concat(log).filter(x => !/⇒/.test(x)));
+  }
+});
+row('a commander exiled by "Exile target creature you control. Return that card … at the beginning of the next end step" stays in exile and comes back (Test of Priorities, mix65)', () => {
+  const r = turn(['Test of Priorities', 'Wall of Omens', 'Island x30'], ['Plains x8'], (H, g) => { lands(H, 3, 'Island');
+    const c = g.you.command[0]; if (c) { g.move(c, 'exile'); c.isCommander = false; }
+    H.put('me:Wall of Omens'); const o = g.bf.find(x => x.def.name === 'Wall of Omens'); o.isCommander = true; g.commander = o; H.put('me:Test of Priorities', 'hand'); });
+  if (did(r.log, /exile Wall of Omens/)) check('Wall of Omens back on the battlefield, not in the command zone', r.g.bf.some(o => o.def.name === 'Wall of Omens') && !r.g.you.command.some(o => o.def.name === 'Wall of Omens'), [r.g.bf.map(o => o.def.name), r.g.you.command.map(o => o.def.name)]);
+  else check('Test of Priorities took the draw mode', did(r.log, /cast Test of Priorities/), r.log);
+});
+row('City of Brass ("Whenever this land becomes tapped, it deals 1 damage to you") is left out of a payment at 1 life: a spell\'s and an ability\'s (house46, Kinnan and Primevals\' Glorious Rebirth)', () => {
+  for (const [plains, cast] of [[true, true], [false, false]]) {
+    const r = turn(['Savannah Lions', 'City of Brass', 'Plains', 'Swamp x30'], ['Island x8'], (H, g) => { H.put('me:City of Brass'); if (plains) H.put('me:Plains'); H.put('me:Savannah Lions', 'hand'); g.you.life = 1; });
+    check(`Savannah Lions at 1 life, City of Brass${plains ? ' and a Plains' : ' alone'}: ${cast ? 'cast' : 'held'}, alive`, did(r.log, /cast Savannah Lions/) === cast && r.g.you.life > 0, r.log.filter(x => /cast|damage|out/.test(x)));
+  }
+  for (const [set, act] of [[['Forest', 'Island', 'City of Brass'], true], [['Island', 'City of Brass'], false]]) {
+    const r = turn(['Sol Ring x3', 'Kinnan, Bonder Prodigy', 'City of Brass', 'Forest', 'Island', 'Craw Wurm x10'], ['Plains x8'], (H, g) => { for (const n of set) H.put('me:' + n); H.put('me:Kinnan, Bonder Prodigy'); H.put('me:Sol Ring'); H.put('me:Sol Ring'); g.you.life = 1; });
+    check(`Kinnan's ability at 1 life with ${set.join(', ')}: alive${act ? ', activated' : ''}`, r.g.you.life > 0 && (!act || did(r.log, /activate Kinnan/)), r.log.filter(x => /activate|damage|out/.test(x)));
+  }
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

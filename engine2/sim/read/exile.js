@@ -954,6 +954,11 @@ function blinkAfter(e, list) {
   return !!(nx && nx.op === 'reanimate' && nx.zone_from === 'exile' && !nx.condition && !/\bat the beginning of\b/i.test(nx.text || ''));
 }
 
+function backLater(e, list) {
+  const i = list.indexOf(e), nx = i >= 0 ? list[i + 1] : null;
+  return !!(nx && !nx.condition && (nx.op === 'reanimate' || nx.op === 'return_from_gy' || nx.op === 'gain_control') && /^(?:then )?return (?:it|that card|them|those cards|that creature|the exiled card|the exiled cards) to the battlefield under (?:its|their) owner'?s'? control at the beginning of the next end step\.?$/i.test(String(nx.text || '').trim()));
+}
+
 function walkAbility(a, def) {
   const list = listOf(a.effects, []);
   const exiles = list.filter(e => e.op === 'exile');
@@ -966,6 +971,9 @@ function walkAbility(a, def) {
     if (!lc(e.text)) { while (k < cl.length && used.has(k)) k++; if (k < cl.length) { used.add(k); c = cl[k++]; } }
     const rd = read(e, a, def, c);
     if (rd && rd.form === 'permanent') rd.blink = !!(rd.blinkWords || blinkAfter(e, list));
+    // (mix65, Test of Priorities: "Exile target creature you control. Return that card to the battlefield under its owner's control at
+    // the beginning of the next end step." cast on its commander, which went to the command zone): the step after brings it back later
+    if (rd && rd.form === 'permanent' && !rd.blink) rd.backLater = backLater(e, list);
     if (rd && rd.form === 'turn_instead') { const nx = list[list.indexOf(e) + 1];
       if (nx && nx.op === 'reanimate' && /^return (?:it|them) to the battlefield under (?:its|their) owner'?s'? control at the beginning of the next end step\.?$/.test(lc(nx.text))) { rd.back = nx; nx.rdBy = 'exile'; } }
   }

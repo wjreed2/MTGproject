@@ -7888,9 +7888,19 @@ class Game {
   _planSafe(cost, spendOn) {
     const q = this._planPay(cost, spendOn);
     if (!q || !q.tap || this.isHuman || (this.lifeFrozen && this.lifeFrozen()) || this.planHurt(q, this.sourcesFor(spendOn || null)) < this.you.life) return q;
-    const hurts = s => !!(s && ((s.life || 0) > 0 || s.hurts || s.hurts2 || s.painOpts));
+    const hurts = Game.hurtsSrc;
     const own = Object.prototype.hasOwnProperty.call(this, 'sourcesFor'), keep = this.sourcesFor; this.sourcesFor = sp => keep.call(this, sp).filter(s => !hurts(s));
     try { return this._planPay(cost, spendOn); } finally { if (own) this.sourcesFor = keep; else delete this.sourcesFor; }
+  }
+  /** house46 (Primevals' Glorious Rebirth cast at 1 life with City of Brass, "Whenever this land becomes tapped, it deals 1 damage to
+   *  you"): the fixed damage or life loss a source's own becomes-tapped triggers deal its controller, as tapping it for mana sets them off */
+  static hurtsSrc(s) { return !!(s && ((s.life || 0) > 0 || s.hurts || s.hurts2 || s.painOpts || Game.tapHurt(s.obj) > 0)); }
+  static tapHurt(obj) {
+    if (!obj || !obj.def || obj.neutered || obj.tapped) return 0;
+    let n = 0;
+    for (const r of obj.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'becomes_tapped' || t.condition || !(t.subject && t.subject.or_self)) continue;
+      for (const e of r.a.effects || []) if (e && (e.op === 'damage' || e.op === 'lose_life') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && e.target.who === 'you') n += +e.n.value || 0; }
+    return n;
   }
   /** The life a payment plan costs as Game#pay spends it: life paid, damage its sources deal (see _planSafe). */
   planHurt(plan, src) {
@@ -7899,7 +7909,7 @@ class Game {
     if (plan.alt) for (const [id, a] of plan.alt) byId.set(id, a);
     const dmg = es => [].concat(es || []).reduce((k, e) => k + (e && e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : 1), 0);
     for (const id of plan.tap || []) { const s = byId.get(id); if (!s) continue;
-      n += Math.max(0, (s.life || 0) - (s.pain || 0)) + dmg(s.hurts) + (s.hurts2 ? dmg(s.hurts2.e) : 0);
+      n += Math.max(0, (s.life || 0) - (s.pain || 0)) + dmg(s.hurts) + (s.hurts2 ? dmg(s.hurts2.e) : 0) + Game.tapHurt(s.obj);   // (house46: City of Brass)
       if (s.painOpts) { const sp = (plan.spentUnits || []).filter(u => u.src === s.id), pip = sp.length ? sp[0].pip : null;
         const pays = cs => pip == null || [...String(pip)].some(c => cs.includes(c));
         if (!(s.freeColours && pays(s.freeColours))) { const o = s.painOpts.find(x => pays(x.colours)) || s.painOpts[0]; n += dmg(o.hurts) || o.pain || 1; } } }
@@ -11717,6 +11727,8 @@ class Game {
     if (cost.phy && cost.phy.length) { cost = this.phyChoice(cost, obj, k => this._planLinked(k, srcs, aOn)); if (!cost) return null; }
     if (cost.life && c.life && cost.life + c.life >= this.you.life + (this.isHuman ? 1 : 0)) return null;
     let plan = this._planLinked(cost, srcs, aOn);
+    // (house46: Kinnan, Bonder Prodigy's ability activated at 1 life off City of Brass): an ability's payment is kept safe as a spell's is (_planSafe)
+    if (plan && plan.tap && !this.isHuman && !(this.lifeFrozen && this.lifeFrozen()) && this.planHurt(plan, srcs) >= this.you.life) plan = this._planLinked(cost, srcs.filter(x => !Game.hurtsSrc(x)), aOn);
     // Waterbend: artifacts and creatures may be tapped to help, each paying for {1}.
     if (!plan && rd.waterbend && cost.generic > 0) {
       const help = this.waterHelpers(obj);
