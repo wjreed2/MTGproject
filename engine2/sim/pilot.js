@@ -1778,7 +1778,20 @@ function makePilot(options) {
     for (const h of g.table.games) { if (h.eliminated) continue;
       for (const o of h.bf) { if (o.phasedOut) continue;
         for (const r of o.def.triggers || []) {
-          const t = r.a && r.a.trigger; if (!t || t.event !== 'cast_spell' || (h === g ? t.controller_scope !== 'any' : (t.controller_scope !== 'opponent' && t.controller_scope !== 'any'))) continue;
+          const t = r.a && r.a.trigger; if (!t || t.event !== 'cast_spell') continue;
+          // (house44, Abrupt Decay cast at 1 life as the turn's second spell beside its own Lotho, Corrupt Shirriff, "Whenever a player
+          // casts their second spell each turn, you lose 1 life"): a trigger of ours on our own cast that costs us life, when it fits
+          // this cast (its nth judged against the spells we cast this turn)
+          if (h === g && (t.controller_scope === 'any' || t.controller_scope === 'you') && !t.condition) {
+            const own = (r.a.effects || []).filter(e => e && (e.op === 'lose_life' || e.op === 'damage') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && e.target.who === 'you' && !e.target.object && !optional(r, e));
+            if (own.length) {
+              let fit = false;
+              try { const RC = require('./read/trigger_cast_spell'), rc = RC.read(r, o.def);
+                if (rc && !rc.unread && !rc.self) fit = rc.nth ? (!rc.nth.not && !rc.nth.table && rc.nth.n === (g.you.spellsThisTurn || 0) + 1 && !!RC.spellFits(g, rc.nth.f, { def: obj.def }, o, F)) : (!t.subject || F.matches(g, t.subject, obj, o, obj) !== false); } catch (_) { fit = false; }
+              if (fit) n += own.reduce((k, e) => k + (+e.n.value || 0), 0);
+            }
+          }
+          if (h === g ? t.controller_scope !== 'any' : (t.controller_scope !== 'opponent' && t.controller_scope !== 'any')) continue;
           // (house40, Kambal, Consul of Allocation: "that player loses 2 life and you gain 2 life", a drain of rd.who 'that')
           const hits = (r.a.effects || []).filter(e => e && (e.op === 'damage' || e.op === 'lose_life' || e.op === 'drain') && !e.condition && e.n && e.n.kind === 'fixed' && e.rd && (e.rd.player === 'evt' || e.rd.who === 'evt' || e.rd.who === 'that'));
           // (house41, Welcoming Vampire cast with the last card in hand at 2 life into Painful Quandary: "that player loses 5 life unless
@@ -1846,6 +1859,13 @@ function makePilot(options) {
         for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'etb' || t.condition || t.once_each_turn || (t.controller_scope !== 'opponent' && t.controller_scope !== 'any')) continue;
           const sub = t.subject || {}; if (sub.controller === 'you' || (sub.types && sub.types.length && !sub.types.some(x => x === 'creature' || x === 'permanent'))) continue;
           for (const e of r.a.effects || []) if (e && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && !e.condition && e.n && e.n.kind === 'fixed' && e.rd && (e.rd.who === 'that' || e.rd.player === 'evt' || e.rd.who === 'evt')) n += +e.n.value || 0; } } }
+    return n;
+  };
+  // the fixed damage or life loss a permanent's own dies trigger aims at an opponent (us, at worst) or at each player
+  const deathBlow = o => {
+    let n = 0;
+    for (const r of (o.def && o.def.triggers) || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'dies' || t.condition || !(t.subject && t.subject.or_self)) continue;
+      for (const e of r.a.effects || []) if (e && (e.op === 'damage' || e.op === 'lose_life' || e.op === 'drain') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && /^(?:target_opponent|each_opponent|target_player|each_player|any)$/.test(String(e.target.who || ''))) n += +e.n.value || 0; }
     return n;
   };
   const killsCreature = d => !d.isPermanent && spellEffects(d).some(e => e && ((e.op === 'destroy' && e.target && e.target.object && (e.target.object.types || []).some(x => x === 'creature' || x === 'permanent')) || shrinkOf(e) > 0 || ctrShrink(e)));
@@ -5160,7 +5180,10 @@ function makePilot(options) {
       // at a 4-toughness commander): a target whose stat that loss counts would take our life to 0 is never chosen
       { const sp = src || (g.announcingSrc && g.announcingSrc.def ? g.announcingSrc : null) || (g.casting && g.casting.obj), lossStat = sp && sp.def ? selfLossStat(sp.def) : null;
         if (lossStat) cands = cands.filter(o => !(o && o.def && !o.kind) || statOf(o, lossStat) < g.you.life); }
-      const want = g.wantTarget;                                // cast at instant speed with one thing in mind
+      // house44 (Lazotep Sliver's enters destroy, at 10 life, aimed at Scuttling Doom Engine, "When this creature dies, it deals 6 damage
+      // to target opponent or planeswalker"): an opponent's creature whose own dies trigger would take our life is not killed
+      if ((op === 'destroy' || op === 'damage') && !g.lifeFrozen?.()) cands = cands.filter(o => !(o && o.def && !o.kind && o.home && o.home !== g) || deathBlow(o) < g.you.life);
+      const want = g.wantTarget;                               // cast at instant speed with one thing in mind
       if ((op === 'destroy' || op === 'exile') && typeof legal === 'function' && src && src.def && copiesBack(src.def)) {
         const own = copyBackPick(g, legal()); if (own) return [own];
       }
