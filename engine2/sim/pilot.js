@@ -1770,6 +1770,18 @@ function makePilot(options) {
   // house36 (Bill the Pony cast at 1 life into an opponent's Aether Sting, "Whenever an opponent casts a creature spell, this
   // enchantment deals 1 damage to that player"): the fixed damage or life loss other players' cast triggers deal to this spell's
   // caster ("that player", rd.player 'evt'), counted over the triggers whose spell words fit it
+  // house48 (Skirk Prospector cast at 2 life off a land under Manabarbs beside Ghyrson Starn, Kelermorph, "Whenever another source you
+  // control deals exactly 1 damage to a permanent or player, Ghyrson Starn deals 2 damage to that permanent or player"): the damage
+  // h's own deals-damage triggers add to one fixed damage event of h's that hits us
+  const dmgAmp = (h, e) => {
+    if (!e || e.op !== 'damage' || !e.n || e.n.kind !== 'fixed') return 0;
+    const v = +e.n.value || 0; let n = 0;
+    for (const o of h.bf) { if (o.phasedOut || o.neutered) continue;
+      for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'deals_damage' || t.controller_scope !== 'you') continue;
+        const m = t.condition && t.condition.metric; if (m ? m !== 'damage=' + v : t.condition) continue;
+        for (const x of r.a.effects || []) if (x && x.op === 'damage' && !x.condition && x.n && x.n.kind === 'fixed' && /\bthat (?:permanent or player|player)\b/i.test(String((x.target && x.target.object && x.target.object.text) || ''))) n += +x.n.value || 0; } }
+    return n;
+  };
   // would the payment for this cast tap a Treasure (as Game#planPay makes it)?
   const treasurePaid = (g, obj) => {
     try { const d = obj.def, cost = d.cost; if (!cost || !g.planPay) return false; const q = g.planPay(cost, obj); if (!q || !q.tap) return false;
@@ -1821,7 +1833,7 @@ function makePilot(options) {
           // (house39, Beast Within at 2 life into Shadow in the Warp: "their first noncreature spell each turn"): words the cast reader
           // reads (rd.nth), judged by its spellFits (a first spell of that kind counted whether or not one was cast before)
           if (!ok && t.subject && t.subject.text) { try { const RC = require('./read/trigger_cast_spell'), rc = RC.read(r, o.def); if (rc && !rc.unread && rc.nth && rc.nth.f && !rc.nth.not && !rc.nth.table && rc.nth.n === 1) ok = !!RC.spellFits(g, rc.nth.f, { def: obj.def }, o, F); } catch (_) { /* as F.matches said */ } }
-          if (ok) n += hits.reduce((k, e) => k + (+e.n.value || 0) * (e.op === 'drain' && amp ? 2 : 1), 0);
+          if (ok) n += hits.reduce((k, e) => k + (+e.n.value || 0) * (e.op === 'drain' && amp ? 2 : 1) + dmgAmp(h, e), 0);
         } } }
     // (house39, Angelic Destiny at 1 life: Sram, Senior Edificer's draw on the cast, under an opponent's Scrawling Crawler "Whenever an
     // opponent draws a card, that player loses 1 life"): what each of our draws costs, times the draws this cast sets off (the
@@ -1883,7 +1895,7 @@ function makePilot(options) {
     for (const h of g.table.games) { if (h === g || h.eliminated) continue;
       for (const o of h.bf) { if (o.phasedOut) continue;
         for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'draw' || t.condition || t.once_each_turn || (t.controller_scope !== 'opponent' && t.controller_scope !== 'any')) continue;
-          for (const e of r.a.effects || []) if (e && (e.op === 'damage' || e.op === 'lose_life') && !e.condition && e.n && e.n.kind === 'fixed' && e.rd && (e.rd.player === 'evt' || e.rd.who === 'evt' || e.rd.who === 'that')) n += +e.n.value || 0; } } }
+          for (const e of r.a.effects || []) if (e && (e.op === 'damage' || e.op === 'lose_life') && !e.condition && e.n && e.n.kind === 'fixed' && e.rd && (e.rd.player === 'evt' || e.rd.who === 'evt' || e.rd.who === 'that')) n += (+e.n.value || 0) + dmgAmp(h, e); } } }
     return n;
   };
   // house36 (Nazgûl cast at 6 life with three lands under an opponent's Manabarbs, "Whenever a player taps a land for mana, this
@@ -1898,7 +1910,7 @@ function makePilot(options) {
         if (!(t.controller_scope === 'any' || (h !== g && t.controller_scope === 'opponent'))) continue;
         const sub = t.subject || {}; if (sub.types && sub.types.length && !sub.types.includes('land')) continue;
         if (h === g ? sub.controller === 'opp' : sub.controller === 'you') continue;
-        for (const e of r.a.effects || []) if (e && (e.op === 'damage' || e.op === 'lose_life') && !e.condition && e.n && e.n.kind === 'fixed' && e.rd && (e.rd.player === 'evt' || e.rd.who === 'evt')) n += +e.n.value || 0;
+        for (const e of r.a.effects || []) if (e && (e.op === 'damage' || e.op === 'lose_life') && !e.condition && e.n && e.n.kind === 'fixed' && e.rd && (e.rd.player === 'evt' || e.rd.who === 'evt')) n += (+e.n.value || 0) + dmgAmp(h, e);
       } }
     return n;
   };

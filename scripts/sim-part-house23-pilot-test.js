@@ -2727,5 +2727,11 @@ row('our own Smaug, Wicked Worm ("if mana from a Treasure was spent to cast it, 
     check(`Savannah Lions off a Treasure at ${life} life beside our Smaug: ${cast ? 'cast' : 'held'}, alive`, did(r.log, /cast Savannah Lions/) === cast && r.g.you.life > 0, r.log.filter(x => /cast|life|out|Treasure/.test(x)));
   }
 });
+row('Manabarbs under an opponent\'s Ghyrson Starn, Kelermorph ("deals exactly 1 damage … Ghyrson Starn deals 2 damage to that player") costs 3 a land: a cast at 3 life waits (house48)', () => {
+  for (const [life, cast] of [[3, false], [10, true]]) {
+    const r = turn(['Savannah Lions', 'Plains x30'], ['Manabarbs', 'Ghyrson Starn, Kelermorph', 'Island x8'], (H, g) => { H.put('me:Plains'); H.put('op:Manabarbs'); H.put('op:Ghyrson Starn, Kelermorph'); H.put('me:Savannah Lions', 'hand'); g.you.life = life; });
+    check(`Savannah Lions off a Plains at ${life} life: ${cast ? 'cast' : 'held'}, alive`, did(r.log, /cast Savannah Lions/) === cast && r.g.you.life > 0, r.log.filter(x => /cast|damage|life|out/.test(x)));
+  }
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
