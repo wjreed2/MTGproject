@@ -1853,5 +1853,15 @@ row('Thrumming Stone', () => {
   check('no gap', H.skips().length === 0, H.skips());
 });
 
+console.log('"Choose a card name. Exile the top six cards of your library, then reveal cards from the top of your library until you reveal a card with the chosen name. …" (tw a129: the AI named an opponent\'s commander and exiled its whole library on turn 1)');
+row('Demonic Consultation', () => {
+  const H = table(['Demonic Consultation', 'Craw Wurm', 'Swamp x30'], ['Hill Giant', 'Plains x30'], ['Savannah Lions', 'Forest x30']); const g = H.G('me');
+  puts(H, 'me', 'Swamp', 1); H.put('op:Hill Giant'); H.put('op2:Savannah Lions');
+  const cw = g.you.library.find(o => o.def.name === 'Craw Wurm'); g.you.library.splice(g.you.library.indexOf(cw), 1); g.you.library.splice(20, 0, cw);
+  H.cast('me:Demonic Consultation');
+  check('it names a card in its own library and finds it; the rest of the library stays', H.log(/chooses the name Craw Wurm/, 2).length === 1 && H.z('me', 'hand').includes('Craw Wurm') && g.you.library.length > 30, [H.log(/chooses the name/, 2), H.z('me', 'hand'), g.you.library.length]);
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
