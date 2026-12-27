@@ -18402,6 +18402,17 @@ function exileBy(g, e, ctx, rd) {
         if (ctx.last.length) ctx.exiled = (ctx.exiled || []).concat(ctx.last);   // T308: "the cards exiled this way" after it
         return ctx.last.length > 0;
       }
+      if (rd.whose === 'self_and_named') {   // a204 (Sphinx's Approach, read/exile.js): this spell and N cards of that name from our graveyard, all or none
+        const cands = g.you.graveyard.filter(o => o !== ctx.src && o.def && String(o.def.name).toLowerCase() === String(rd.named).toLowerCase());
+        if (cands.length < rd.need) { g.note(`    fewer than ${rd.need} cards named ${ctx.src ? ctx.src.def.name : rd.named} in the graveyard: nothing exiled`); ctx.last = []; return false; }
+        if (g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, e.text || 'exile this spell and the cards')) { ctx.last = []; return false; }
+        const pick = cands.slice(0, rd.need);
+        for (const o of pick) exileCard(g, o, rd);
+        g.note(`    exile ${pick.length} cards named ${pick[0].def.name} from the graveyard, and this spell`);
+        ctx.selfExile = true;
+        ctx.last = pick.filter(o => o.zone === 'exile');
+        return ctx.last.length === rd.need;
+      }
       if (rd.whose === 'discarded') {   // a204 (Goramou, read/exile.js): one of the cards the discard that set this off put into our graveyard
         const ev = ctx.evt || {}, cands = [].concat(ev.dBatch && ev.dBatch.objs ? ev.dBatch.objs : ev.obj ? [ev.obj] : []).filter(o => o && o.zone === 'graveyard' && g.you.graveyard.includes(o) && F.matches(g, ff, o, ctx.src));
         const pick = cands.length ? (g.pilot.chooseExileFromGraveyard(g, cands, 1) || []).filter(o => cands.includes(o)).slice(0, 1) : [];

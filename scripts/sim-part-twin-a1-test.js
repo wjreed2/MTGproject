@@ -224,5 +224,18 @@ row('Lightning Runner', () => {
   }
 });
 
+console.log('"Exile this spell and four cards named Sphinx\'s Approach from your graveyard. If you do, search …": all or none (a204 game 14: it exiled only itself and searched)');
+row("Sphinx's Approach", () => {
+  for (const n of [0, 3, 4]) {
+    const H = table(["Sphinx's Approach x6", 'Sphinx of the Chimes', 'Island x20']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    for (let i = 0; i < n; i++) H.put("me:Sphinx's Approach", 'graveyard');
+    H.cast("me:Sphinx's Approach");
+    const sphinx = H.bf('me').includes('Sphinx of the Chimes'), ex = H.z('me', 'exile').filter(x => x === "Sphinx's Approach").length;
+    if (n < 4) check(`${n} in the graveyard: nothing exiled, no search`, !sphinx && ex === 0 && H.z('me', 'graveyard').length === n + 1, [H.bf('me'), H.z('me', 'graveyard'), H.z('me', 'exile')]);
+    else check('4 in the graveyard: all five exiled, the Sphinx found', sphinx && ex === 5, [H.bf('me'), H.z('me', 'exile')]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
