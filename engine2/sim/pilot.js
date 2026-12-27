@@ -1631,7 +1631,10 @@ function makePilot(options) {
       // (online decks 24 Dec: Brago put Reality Acid, "When Reality Acid leaves the battlefield, enchanted permanent's controller
       // sacrifices it", on its own Skycloud Expanse): an Aura that destroys, exiles or sacrifices its host, or makes its
       // controller lose life
-      || /\b(?:destroy|exile|sacrifice) enchanted (?:creature|permanent|land|artifact|enchantment|planeswalker)\b/i.test(tx)
+      // (a202 game 25: Flickerform, "Exile enchanted creature … At the beginning of the next end step, return that card to the
+      // battlefield", went on an opponent's Trinket Mage and gave them its enters-trigger again and again): an exile that returns
+      // the card is a blink of ours, not removal
+      || (/\b(?:destroy|exile|sacrifice) enchanted (?:creature|permanent|land|artifact|enchantment|planeswalker)\b/i.test(tx) && !/\bexile enchanted [^.]*\.[^.]*\breturn (?:that card|it|them) to the battlefield\b/i.test(tx))
       || /\benchanted (?:creature|permanent|land|artifact|enchantment|planeswalker)'s controller (?:sacrifices (?:it|that)|loses \d+ life)\b/i.test(tx);
   };
   const landAuraHosts = (g, d) => g.bf.filter(o => g.isLandObj(o) && (d.enchantLand === 'land' || (d.enchantLand === 'basic land' ? o.def.supertypes.has('basic') : o.def.subLc.includes(d.enchantLand))) && !g.hasKw(o, 'shroud'));

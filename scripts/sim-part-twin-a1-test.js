@@ -174,5 +174,14 @@ row('Charming Prince', () => {
   }
 });
 
+console.log('An Aura that exiles what it enchants and returns it is a blink of ours, not removal (a202 game 25: Flickerform went on an opponent\'s Trinket Mage)');
+row('Flickerform', () => {
+  const { H, g } = turn(['Flickerform', 'Hill Giant', 'Plains x20'], ['Wall of Omens', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Plains', 3); H.put('me:Hill Giant'); H.put('me:Flickerform', 'hand'); H.put('op:Wall of Omens');
+  });
+  const ff = g.bf.find(o => o.def.name === 'Flickerform');
+  check('Flickerform enchants a creature of ours', !!(ff && ff.attachedTo && (ff.attachedTo.home || g) === g), [ff && ff.attachedTo && ff.attachedTo.def.name, H.bf('me')]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
