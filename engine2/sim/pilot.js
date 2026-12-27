@@ -2057,6 +2057,19 @@ function makePilot(options) {
     if (draws <= g.you.library.length) return false;
     return !g.bf.some(o => /\b(?:draw a card while your library has no cards|would draw a card while your library has no cards|draw from an empty library)\b/i.test(String(o.def.text || '')));
   };
+  // (house68, Boomer Scrapper cast at 2 life paid with a Talisman's 1 damage, "you lose 1 life"; mix110, Infernal Grasp at 4 life paid
+  // with 2 life through K'rrik, "You lose 2 life"): the self-loss and toll gates judged on the life left once the payment is made
+  const selfLossy = d => [].concat(d.statics || [], (d.triggers || []).filter(r => r && r.a && r.a.trigger && r.a.trigger.event === 'etb')).some(r => (r.a.effects || []).some(x => x && ((x.op === 'lose_life' && (!x.target || x.target.who === 'you')) || (x.op === 'damage' && x.target && x.target.who === 'each_player'))));
+  const lethalAfterPay = (g, obj, mode) => {
+    if (!obj || !obj.def || g.lifeFrozen?.() || g.isHuman) return false;
+    if (!selfLossy(obj.def) && !(g.table && castToll(g, obj) > 0)) return false;
+    let info = null; try { info = g.castable(obj, mode || 'hand'); } catch (_) { info = null; } if (!info || !info.plan) return false;
+    let hurt = +((info.cost && info.cost.life) || 0); try { hurt += g.planHurt(info.plan, g.sourcesFor(obj)); } catch (_) { /* none */ }
+    if (!(hurt > 0) || hurt >= g.you.life) return false;
+    const L = g.you.life; g.you.life = L - hurt; try { return !!(lethalSelfLoss(g, obj) || tollBlocks(g, obj)); } finally { g.you.life = L; }
+  };
+  // (mix110, Phage the Untouchable cast from the command zone: "When Phage enters, if you didn't cast it from your hand, you lose the game")
+  const loseUnlessHand = (obj, mode) => mode !== 'hand' && (obj.def.triggers || []).some(r => { const t = r && r.a && r.a.trigger; return t && t.event === 'etb' && t.subject && t.subject.or_self && /^if you didn'?t cast it from your hand$/i.test(String((t.condition && t.condition.text) || '').trim()) && (r.a.effects || []).some(x => x && x.op === 'lose_game'); });
   const castGate = (g, obj) => !!(obj && obj.def && ((g.table && deadOnArrival(g, obj)) || lethalSelfLoss(g, obj) || tollBlocks(g, obj) || decksUs(g, obj)));
   function castOptions(g) {
     const out = [];
@@ -2071,6 +2084,8 @@ function makePilot(options) {
       if (ownSacNone(g, obj.def)) return;
       if (noPlainTarget(g, obj)) return;
       if (lethalSelfLoss(g, obj)) return;
+      if (loseUnlessHand(obj, mode)) return;
+      if (lethalAfterPay(g, obj, mode)) return;
       if (decksUs(g, obj)) return;
       if (tollBlocks(g, obj)) return;   // (house36: their cast trigger, or the lands it taps under a Manabarbs, would kill us or leave too little)
       // house C39 (Yuriko's deck paying 4, 5 and 7 for its Ninjas in the first main phase with an attacker ready): a card with

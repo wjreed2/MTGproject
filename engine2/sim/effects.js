@@ -21796,6 +21796,10 @@ function castFreeNow(g, cands, max, opts) {
 /** Cast one now for its mana cost (Chandra, Torch of Defiance; an opponent's graveyard card): the pilot pays if it can. */
 function castPaidNow(g, o, rd, ctx) {
   if (g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'You may cast ' + o.def.name)) return false;
+  // (mix110, Kaervek, the Punisher at 2 life: "You may cast the copy. If you do, you lose 2 life", Damnation copied): the AI's own
+  // life gates (pilot.freeCastGate), and the "if you do" branch's fixed loss of ours when it is all of our life
+  if (!g.isHuman && !g.pilot.mayCast) { const nx = ctx && ctx.next, rider = nx && nx.op === 'branch' ? (nx.sub || []).filter(x => x && x.op === 'lose_life' && x.n && x.n.kind === 'fixed' && (!x.target || x.target.who === 'you')).reduce((k, x) => k + (+x.n.value || 0), 0) : 0;
+    if ((rider > 0 && rider >= g.you.life && !(g.lifeFrozen && g.lifeFrozen())) || (g.pilot.freeCastGate && g.pilot.freeCastGate(g, o))) { g.note(`    ${o.def.name} is not cast`); return false; } }
   if (rd.anyMana) o.anyMana = true;
   // T326: "copy it. You may cast the copy" of a PERMANENT card, paying for it (Jacob Frye; 707.10f: the copy of a permanent
   // spell becomes a token): the copy is cast, the card stays in exile (before: the card itself was cast onto the battlefield)
