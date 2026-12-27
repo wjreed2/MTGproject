@@ -1109,6 +1109,10 @@ function makePilot(options) {
     // house14 (All of History, All at Once cast before its Suspend): time travel with no suspended card and no time counter of ours
     if (e.op === 'proliferate') { let rd = null; try { rd = e.rd || require('./read/proliferate').read(e, (ctx && ctx.rec && ctx.rec.a) || { text: (ctx && ctx.abilityText) || '' }, ctx && ctx.src && ctx.src.def); } catch (_) { rd = null; }
       if (rd && rd.form === 'time_travel' && !g.you.exile.some(o => g.suspendedNow(o)) && !g.bf.some(o => (o.home || g) === g && ((o.counters || {}).time || 0) > 0)) return true; }
+    // a203 game 33 (Inventory Management, "For each Aura and Equipment you control, you may attach it to a creature you control.",
+    // cast on turn 2 with Commander's Plate out and no creature): attaching to a creature of ours, with none, attaches nothing
+    if (e.op === 'repeat_for_each' && (e.sub || []).length && e.sub.every(x => x && x.op === 'attach' && x.target && x.target.who === 'you' && x.target.object && x.target.object.controller === 'you'
+      && !x.target.object.zone && (x.target.object.types || []).join() === 'creature') && !g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o))) return true;
     if (e.op === 'repeat_for_each' || e.op === 'create_token') return zero(e.n);
     // house8 (seed 20261231): Goblin War Strike with no Goblin, Battle Hymn with no creature: an amount counted now that is 0
     if (DEAD_MAG.has(e.op) && e.n && (e.n.kind === 'count' || (e.n.kind === 'variable' && /\b(?:greatest|highest|total|number of)\b/i.test(String(e.n.formula || '')) && !/\bx\b/i.test(String(e.n.formula || '')))) && zero(e.n)) return true;   // (mix11 One with the Machine with no artifact: a counted formula, never X)
@@ -2843,8 +2847,11 @@ function makePilot(options) {
           if (g.phase === 'main1' && canAttack(g, obj) && ch.power * 2.3 >= ch.toughness) continue;
         }
         // Team pumps are only worth mana before attackers are declared.
-        if (g.phase !== 'main1' && effs.every(e => e.op === 'pump' || e.op === 'grant_keyword')) continue;
-        if (effs.every(e => e.op === 'pump' || e.op === 'grant_keyword') && !g.bf.some(o => g.isCreature(o) && canAttack(g, o))) continue;
+        // (an evasion rider on our own creatures — "can't be blocked [except by ...]" — is part of the pump: a203 game 15, Agility
+        // Bobblehead's haste + "can't be blocked except by creatures with haste" activated with no creature at all)
+        const pumpLike = e => e.op === 'pump' || e.op === 'grant_keyword' || (e.op === 'restriction' && /^(?:cant_be_blocked|blocked_only_by)$/.test(e.restriction_kind || '') && e.target && e.target.object && e.target.object.controller === 'you');
+        if (g.phase !== 'main1' && effs.every(pumpLike)) continue;
+        if (effs.every(pumpLike) && !g.bf.some(o => g.isCreature(o) && canAttack(g, o))) continue;
         const info = g.activatable(obj, rec);
         if (!info) continue;
         if (isAttach && info.cost && payBurnsGear(g, info.cost, obj)) continue;
