@@ -23499,7 +23499,10 @@ function dmgSources(g, e, rd, ctx) {
       const cands = () => (fa.mine ? g.bf : fa.theirs ? g.foreignBf() : g.bf.concat(g.table ? g.foreignBf() : [])).filter(o => fits(o) && ((o.home || g) === g || legalTarget(g, o, ctx))).sort((a, b) => pw(b) - pw(a));
       const n = fa.n || 1;
       const picks = chosen(g, key, ctx, () => {
-        const cs = cands();
+        let cs = cands();
+        // (tw r174 g25, Breaking of the Fellowship cast on turn 2 with one creature of an opponent's: the pilot's pick came before the
+        // srcCtl rule below): "another target creature that player controls": only a source whose controller has another creature
+        if (rd.aim && rd.aim.srcCtl) cs = cs.filter(o => (o.home || g).bf.some(x => x !== o && (o.home || g).isCreature(x) && legalTarget(g, x, ctx)));
         if (!cs.length) return [];
         // T326 (Friendly Rivalry, fa.legend2): any one of mine, then up to one other that is legendary (the AI: its strongest
         // legendary second, its strongest other first; the person's second pick dropped when it is not legendary)
