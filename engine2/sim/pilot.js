@@ -2517,7 +2517,8 @@ function makePilot(options) {
           && !(g.table ? g.table.games : [g]).some(h => h.you.exile.some(o => o.exiledWith === obj))) continue;
         // (mix56, Orcish Artillery at 3 life: "deals 2 damage to any target and 3 damage to you"): an ability whose fixed damage or
         // life loss to us, with its life cost, is all of our life
-        { const self = effs.filter(e => e && !e.condition && e.n && e.n.kind === 'fixed' && ((e.op === 'damage' && ((e.rd && e.rd.to === 'you') || (e.target && e.target.who === 'you' && !e.target.object))) || (e.op === 'lose_life' && (!e.target || e.target.who === 'you')))).reduce((n, e) => n + (+e.n.value || 0), 0) + (+c.life || 0);
+        { const self = effs.filter(e => e && !e.condition && e.n && e.n.kind === 'fixed' && ((e.op === 'damage' && ((e.rd && e.rd.to === 'you') || (e.target && e.target.who === 'you' && !e.target.object))) || (e.op === 'lose_life' && (!e.target || e.target.who === 'you'))))
+            .reduce((n, e) => { const v = +e.n.value || 0; if (e.op !== 'damage') return n + v; let m = v; try { m = g.modDamage ? g.modDamage(v, obj, { to: g }) : v; } catch (_) { m = v; } return n + (m > 0 ? m : 0); }, 0) + (+c.life || 0);   // (the damage as the modifiers make it: mix141)
           // (mix73, Netherborn Altar activated at 8 life with five soul counters: "Then you lose 3 life for each soul counter on this
           // artifact", after its cost added a sixth): N life for each counter of a kind on this, counted with the ones this ability adds
           const perCtr = effs.reduce((k, e) => { const m = e && e.op === 'lose_life' && !e.condition && (!e.target || e.target.who === 'you') && e.n && e.n.kind === 'variable' && /^(\d+) life for each (\S+) counter on (?:this|~)\b/i.exec(String(e.n.formula || '')); if (!m) return k;
@@ -2542,7 +2543,14 @@ function makePilot(options) {
           // (house70, Perpetual Timepiece's "Mill two cards" at 4 life under an opponent's Bloodchief Ascension): the cards it puts into
           // our graveyard, at gyToll's price each
           const gpc = gyToll(g), toGy = gpc > 0 ? effs.filter(e => e && e.op === 'mill' && !e.condition && (!e.target || e.target.who === 'you') && e.n && e.n.kind === 'fixed').reduce((k, e) => k + (+e.n.value || 0), 0) + (c.sacrifice ? 1 : 0) + (c.discard ? 1 : 0) : 0;
-          const tot = self + perCtr + handLoss + barbs + mentor + dpc * drew + gpc * toGy;
+          // (mix141 game 44, Heartless Hidetsugu activated at 35 life beside Obosh, the Preypiercer and Tor Wauki the Younger: "deals damage
+          // to each player equal to half that player's life total, rounded down", doubled and plus 1 for us too): damage this ability deals
+          // to every player, a fixed number or half our life, as the damage modifiers make it (Game#modDamage)
+          const eachDmg = effs.reduce((k, e) => { if (!(e && e.op === 'damage' && !e.condition && e.target && e.target.who === 'each_player' && e.n)) return k;
+            const hm2 = e.n.kind === 'variable' && /^(?:equal to )?half that player'?s life total, rounded (down|up)$/i.exec(String(e.n.formula || '').trim());
+            const v = e.n.kind === 'fixed' ? +e.n.value || 0 : hm2 ? (hm2[1].toLowerCase() === 'down' ? Math.floor(g.you.life / 2) : Math.ceil(g.you.life / 2)) : 0;
+            let m = v; try { m = g.modDamage ? g.modDamage(v, obj, { to: g }) : v; } catch (_) { m = v; } return k + (m > 0 ? m : 0); }, 0);
+          const tot = self + perCtr + handLoss + barbs + mentor + dpc * drew + gpc * toGy + eachDmg;
           if (tot > 0 && tot >= g.you.life && !g.lifeFrozen?.()) continue; }
         // Outlast (702.107, K7c): tap the creature for a counter only when it would not attack this turn anyway — after
         // combat (second main phase), or summoning sick without haste — and the mana is spare (cheapest ability last).
