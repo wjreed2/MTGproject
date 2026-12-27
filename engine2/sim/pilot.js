@@ -1927,7 +1927,10 @@ function makePilot(options) {
           if (!hits.length) {
             if (!(r.a.effects || []).some(e => e && e.op === 'modal' && e.rd && e.rd.by === 'discard')) continue;
             const m = /\b(?:that player|they) loses? (\d+) life unless (?:that player|they) discards?\b/i.exec(String(o.def.text || ''));
-            if (!m || g.you.hand.filter(x => x !== obj).length > 0) continue;
+            // (mix121, Electric Revelation flashed back at 2 life with one card in hand: "As an additional cost to cast this spell, discard a
+            // card"): the cards the cast's own discard cost takes leave the hand first
+            let costDisc = 0; try { const RCo = require('./read/cost'); for (const ac of obj.def.additional || []) { const rr = RCo.additional(ac, obj.def); if (rr && rr.kind === 'discard' && !rr.optional) costDisc += +rr.n || 1; } } catch (_) { costDisc = 0; }
+            if (!m || g.you.hand.filter(x => x !== obj).length - costDisc > 0) continue;
             let ok2 = true; try { ok2 = !t.subject || F.matches(h, t.subject, obj, o, obj) !== false; } catch (_) { ok2 = true; }
             if (ok2) n += +m[1];
             continue;
@@ -1941,6 +1944,9 @@ function makePilot(options) {
           // (house39, Beast Within at 2 life into Shadow in the Warp: "their first noncreature spell each turn"): words the cast reader
           // reads (rd.nth), judged by its spellFits (a first spell of that kind counted whether or not one was cast before)
           if (!ok && t.subject && t.subject.text) { try { const RC = require('./read/trigger_cast_spell'), rc = RC.read(r, o.def); if (rc && !rc.unread && rc.nth && rc.nth.f && !rc.nth.not && !rc.nth.table && rc.nth.n === 1) ok = !!RC.spellFits(g, rc.nth.f, { def: obj.def }, o, F); } catch (_) { /* as F.matches said */ } }
+          // (mix120, Swiftfoot Boots cast at 2 life as the turn's second spell under an opponent's Curse of Shaken Faith, "a spell other than
+          // the first spell they cast each turn"): the cast reader's "other than the first" (rd.nth.not), judged on our spells this turn
+          if (!ok) { try { const RC = require('./read/trigger_cast_spell'), rc = RC.read(r, o.def); if (rc && !rc.unread && rc.nth && rc.nth.not && rc.nth.n === 1 && !rc.nth.table && (rc.who !== 'enchanted' || o.enchantsPlayer === g)) ok = (g.you.spellsThisTurn || 0) >= 1 && (!rc.nth.f || !!RC.spellFits(g, rc.nth.f, { def: obj.def }, o, F)); } catch (_) { /* as read */ } }
           if (ok) n += hits.reduce((k, e) => k + val(e) * (e.op === 'drain' && amp ? 2 : 1) + dmgAmp(h, e, o, g), 0);
         } } }
     // (house39, Angelic Destiny at 1 life: Sram, Senior Edificer's draw on the cast, under an opponent's Scrawling Crawler "Whenever an
@@ -1949,7 +1955,8 @@ function makePilot(options) {
     const per = drawToll(g);
     if (per > 0) {
       let draws = 0;
-      for (const e of spellEffects(obj.def)) if (e && e.op === 'draw' && !e.condition && (!e.target || e.target.who === 'you') && e.n && e.n.kind === 'fixed') draws += +e.n.value || 0;
+      // (house77, Ancestral Vision: "Target player draws three cards", the AI's own draw)
+      for (const e of spellEffects(obj.def)) if (e && e.op === 'draw' && !e.condition && (!e.target || e.target.who === 'you' || e.target.who === 'target_player') && e.n && e.n.kind === 'fixed') draws += +e.n.value || 0;
       // (mix73, Guardian Project cast at 1 life as the turn's second spell beside its own Rammas Echor, "Whenever you cast your second
       // spell each turn, draw a card", under an opponent's Underworld Dreams): a trigger whose condition only restates an nth counts too
       for (const src of g.bf) for (const rec of src.def.triggers || []) { const t = rec.a && rec.a.trigger; if (!t || t.event !== 'cast_spell' || t.controller_scope === 'opponent') continue;
@@ -2001,7 +2008,8 @@ function makePilot(options) {
     for (const r of (o.def && o.def.triggers) || []) { const t = r.a && r.a.trigger; if (!t || !(t.event === 'ltb' || (t.event === 'dies' && !ltbOnly)) || t.condition || !(t.subject && t.subject.or_self)) continue;
       for (const e of r.a.effects || []) { if (!(e && (e.op === 'damage' || e.op === 'lose_life' || e.op === 'drain') && !e.condition && e.n && e.target && /^(?:target_opponent|each_opponent|target_player|each_player|any)$/.test(String(e.target.who || '')))) continue;
         if (e.n.kind === 'fixed') n += +e.n.value || 0;
-        else if (/^(?:its|this creature's) power$/i.test(String(e.n.formula || '').trim())) { try { n += Math.max(0, (o.home || o.ctl || { chars: () => ({ power: +o.def.basePower || 0 }) }).chars(o).power || 0); } catch (_) { n += Math.max(0, +o.def.basePower || 0); } } } }
+        // (mix120, Feed the Swarm on Juri, Master of the Revue at 13 life: "it deals damage equal to its power to any target", power 11+)
+        else if (/^(?:equal to )?(?:its|this creature's) power$/i.test(String(e.n.formula || '').trim())) { try { n += Math.max(0, (o.home || o.ctl || { chars: () => ({ power: +o.def.basePower || 0 }) }).chars(o).power || 0); } catch (_) { n += Math.max(0, +o.def.basePower || 0); } } } }
     return n;
   };
   // mix73 (Lobelia Sackville-Baggins cast at 1 life beside its own Carnival of Souls, "Whenever a creature enters, you lose 1 life"):
@@ -2126,7 +2134,19 @@ function makePilot(options) {
   };
   // (mix110, Phage the Untouchable cast from the command zone: "When Phage enters, if you didn't cast it from your hand, you lose the game")
   const loseUnlessHand = (obj, mode) => mode !== 'hand' && (obj.def.triggers || []).some(r => { const t = r && r.a && r.a.trigger; return t && t.event === 'etb' && t.subject && t.subject.or_self && /^if you didn'?t cast it from your hand$/i.test(String((t.condition && t.condition.text) || '').trim()) && (r.a.effects || []).some(x => x && x.op === 'lose_game'); });
-  const castGate = (g, obj) => !!(obj && obj.def && ((g.table && deadOnArrival(g, obj)) || lethalSelfLoss(g, obj) || tollBlocks(g, obj) || decksUs(g, obj)));
+  // (house76, Kozilek cast at 9 poison as the turn's second spell into an opponent's Dreamtide Whale, "Whenever a player casts their
+  // second spell each turn, proliferate"): a cast an opponent's cast trigger answers with a proliferate, at one poison counter from out
+  const poisonCast = (g, obj) => {
+    if (!g.table || !obj || !obj.def || (g.you.poison || 0) < 9) return false;
+    for (const h of g.table.games) { if (h === g || h.eliminated) continue;
+      for (const o of h.bf) { if (o.phasedOut || o.neutered) continue;
+        for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'cast_spell' || (t.controller_scope !== 'any' && t.controller_scope !== 'opponent')) continue;
+          if (!(r.a.effects || []).some(e => e && e.op === 'proliferate' && !e.condition)) continue;
+          let fit = true; try { const RC = require('./read/trigger_cast_spell'), rc = RC.read(r, o.def); fit = !!(rc && !rc.unread && RC.fits(h, rc, { obj, controller: 'opp', opp: { game: g }, castLog: (g.you.castLog || []).concat([{ def: obj.def, obj }]), index: (g.you.spellsThisTurn || 0) + 1 }, o, F)); } catch (_) { fit = true; }
+          if (fit) return true; } } }
+    return false;
+  };
+  const castGate = (g, obj) => !!(obj && obj.def && ((g.table && deadOnArrival(g, obj)) || lethalSelfLoss(g, obj) || tollBlocks(g, obj) || decksUs(g, obj) || poisonCast(g, obj) || (obj.zone === 'hand' && lethalAfterPay(g, obj, 'hand'))));
   function castOptions(g) {
     const out = [];
     const reserve = ninjaReserve(g), avail = reserve ? g.available() : 0;
@@ -2143,6 +2163,7 @@ function makePilot(options) {
       if (loseUnlessHand(obj, mode)) return;
       if (lethalAfterPay(g, obj, mode)) return;
       if (decksUs(g, obj)) return;
+      if (poisonCast(g, obj)) return;
       if (tollBlocks(g, obj)) return;   // (house36: their cast trigger, or the lands it taps under a Manabarbs, would kill us or leave too little)
       // house C39 (Yuriko's deck paying 4, 5 and 7 for its Ninjas in the first main phase with an attacker ready): a card with
       // ninjutsu waits for combat while a creature of ours can attack (the second main phase casts it if no swap happened)
@@ -4697,9 +4718,17 @@ function makePilot(options) {
       // while its caster's life is healthy (15 or more)
       if (src && src.def && !src.def.isPermanent && g.you.life >= 15) { const es = spellEffects(src.def);
         if (es.length && es.some(e => e.op === 'gain_life') && es.every(e => e.op === 'gain_life' || e.op === 'sacrifice_forced' || e.op === 'sacrifice')) return []; }
+      // (house78, Plumb the Forbidden at 6 life: fourteen creatures sacrificed, "copy it for each creature sacrificed this way. You draw a card
+      // and you lose 1 life"): each copy is another loss of ours: no more copies than our life (and library) bears
+      let cap = max || Infinity;
+      if (src && src.def && !src.def.isPermanent && /\bcopy (?:it|this spell) for each [a-z ]*?sacrificed this way\b/i.test(String(src.def.text || ''))) {
+        const es = spellEffects(src.def), per = es.reduce((k, e) => k + (e && e.op === 'lose_life' && !e.condition && (!e.target || e.target.who === 'you') && e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : 0), 0) + es.reduce((k, e) => k + (e && e.op === 'draw' && !e.condition && (!e.target || e.target.who === 'you') && e.n && e.n.kind === 'fixed' ? (+e.n.value || 0) * drawToll(g) : 0), 0);
+        const dr = es.reduce((k, e) => k + (e && e.op === 'draw' && !e.condition && (!e.target || e.target.who === 'you') && e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : 0), 0);
+        if (per > 0) cap = Math.min(cap, Math.max(0, Math.floor((g.you.life - 1) / per) - 1));
+        if (dr > 0) cap = Math.min(cap, Math.max(0, Math.floor(g.you.library.length / dr) - 1)); }
       const worth = back ? back.power + back.toughness : 0;
       const small = o => back && g.isCreature(o) && g.chars(o).power + g.chars(o).toughness <= worth - 2 && (o.isToken || ((o.def.mv || 0) <= 2 && !o.def.manaAbilities.length));
-      return cands.filter(o => o !== src && !o.isCommander && ((o.isToken && (!g.isCreature(o) || g.chars(o).power <= 1)) || small(o))).slice(0, max || Infinity);
+      return cands.filter(o => o !== src && !o.isCommander && ((o.isToken && (!g.isCreature(o) || g.chars(o).power <= 1)) || small(o))).slice(0, cap);
     },
     /** K5 soulbond (702.95a): the creature to pair `src` with (cands: the unpaired creatures the trigger allows), or null.
      *  The AI pairs with the creature with the most power (both share the bonus). */
@@ -5118,7 +5147,9 @@ function makePilot(options) {
     /** Cast what cascade hit? Yes, unless it would do nothing now (a counterspell with nothing to counter…). */
     castCascade(g, obj) { return obj.def.isPermanent || priority(g, obj) > 0; },
     // the last time counter is off a suspended card: cast it (it was suspended to be cast)
-    castSuspended(g, obj) { return true; },
+    // (house77, Ancestral Vision off suspend at Jhoira's 3 life: "draw three cards" under an opponent's Razorkin Needlehead and Ghyrson
+    // Starn): the may of a suspended (or ticked-off) card meets the cast gates
+    castSuspended(g, obj) { return !castGate(g, obj); },
     /** tw (Circular Logic by madness, aimed at its own Archmage's Charm): a madness counterspell only with an opponent's spell on the
      *  stack; any other madness card as before (Game#discard madness) */
     madnessOk(g, obj) { return !(counterEffect(obj.def) && !(g.table && g.table.stack.some(it => it.kind === 'spell' && it.g !== g && it.obj && it.obj.zone === 'stack'))); },
@@ -5515,7 +5546,8 @@ function makePilot(options) {
     freeCastGate(g, obj) { return castGate(g, obj); },
     respond(g, v) {
       const r = this.respond0(g, v);
-      if (r && r.obj && !r.rec && r.obj.def && (lethalSelfLoss(g, r.obj) || tollBlocks(g, r.obj) || decksUs(g, r.obj) || (g.table && deadOnArrival(g, r.obj)))) return null;   // (mix59: the cast gates hold off-turn too; mix63: Cathar Commando flashed in as a 2/0 under M.O.D.O.K.)
+      // (house77, Anguished Unmaking at Queen Marchesa's 4 life off a painland at an opponent's end step: the life the payment leaves; at 9 poison, a proliferate answer)
+      if (r && r.obj && !r.rec && r.obj.def && (lethalSelfLoss(g, r.obj) || tollBlocks(g, r.obj) || decksUs(g, r.obj) || (g.table && deadOnArrival(g, r.obj)) || lethalAfterPay(g, r.obj, r.info && r.info.mode) || poisonCast(g, r.obj))) return null;   // (mix59: the cast gates hold off-turn too; mix63: Cathar Commando flashed in as a 2/0 under M.O.D.O.K.)
       return r;
     },
     respond0(g, v) {

@@ -2937,6 +2937,58 @@ row('a spell whose only targets are taxed by Jubilant Skybonder ("Spells your op
     check(`Snuff Out with ${n} Swamps against three taxed flyers: ${did(r.log, /cast Snuff Out/) ? 'cast' : 'held'}, destroys ${did(r.log, /destroy op's/)}`, !did(r.log, /cast Snuff Out/) || did(r.log, /destroy op's/), r.log.filter(x => /Snuff|target|destroy/.test(x)));
   }
 });
+row('an opponent\'s Curse of Shaken Faith on us ("casts a spell other than the first spell they cast each turn … deals 2 damage to them") holds the turn\'s second spell at 2 life (mix120)', () => {
+  for (const [life, cast] of [[2, false], [5, true]]) {
+    const r = turn(['Swiftfoot Boots', 'Savannah Lions x20', 'Plains x30'], ['Curse of Shaken Faith', 'Island x8'], (H, g) => { lands(H, 3, 'Plains'); H.put('op:Curse of Shaken Faith'); const cu = H.G('op').bf.find(o => o.def.name === 'Curse of Shaken Faith'); cu.enchantsPlayer = g; H.put('me:Swiftfoot Boots', 'hand'); H.put('me:Savannah Lions', 'hand'); g.you.life = life; g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    const casts = r.log.filter(x => /^\[1\] cast /.test(x)).length;
+    check(`at ${life} life under Curse of Shaken Faith: ${casts} spells cast, alive`, (casts >= 2) === cast && r.g.you.life > 0, r.log.filter(x => /cast|damage|life|out/.test(x)));
+  }
+});
+row('a kill skips a creature whose dies trigger deals "damage equal to its power to any target" that would take our life: Juri, Master of the Revue (mix120)', () => {
+  for (const [life, juri] of [[8, false], [30, true]]) {
+    const r = turn(['Murder', 'Swamp x30'], ['Juri, Master of the Revue', 'Hill Giant', 'Island x8'], (H, g) => { for (let i = 0; i < 3; i++) H.put('me:Swamp'); H.put('op:Juri, Master of the Revue'); const o = H.G('op').bf.find(x => x.def.name === 'Juri, Master of the Revue'); o.counters = Object.assign({}, o.counters, { '+1/+1': 8 }); H.put('op:Hill Giant'); H.put('me:Murder', 'hand'); g.you.life = life; });
+    check(`Murder at ${life} life, Juri a 9/9: ${juri ? 'may take Juri' : 'not Juri'}, alive`, (juri || !did(r.log, /destroy op's Juri/)) && r.g.you.life > 0, r.log.filter(x => /cast|destroy|damage|life|out/.test(x)));
+  }
+});
+row('a painland\'s damage to us is priced as our own Fiery Emancipation triples it: Raging Goblin off a Sulfurous Springs at 3 life (mix121)', () => {
+  for (const [life, cast] of [[3, false], [5, true]]) {
+    const r = turn(['Raging Goblin', 'Fiery Emancipation', 'Sulfurous Springs', 'Savannah Lions x20', 'Swamp x30'], ['Island x8'], (H, g) => { H.put('me:Sulfurous Springs'); H.put('me:Fiery Emancipation'); H.put('me:Raging Goblin', 'hand'); g.you.life = life; g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    check(`Raging Goblin at ${life} life off Sulfurous Springs under Fiery Emancipation: ${did(r.log, /cast Raging Goblin/) ? 'cast' : 'held'}, alive`, did(r.log, /cast Raging Goblin/) === cast && r.g.you.life > 0, r.log.filter(x => /cast|damage|life|out/.test(x)));
+  }
+});
+row('a spell whose additional cost discards our last card is priced under an opponent\'s Painful Quandary: Electric Revelation at 4 life with one other card (mix121)', () => {
+  for (const [extra, cast] of [[0, false], [1, true]]) {   // (and the card the draw step gives)
+    const r = turn(['Electric Revelation', 'Savannah Lions x20', 'Mountain x30'], ['Painful Quandary', 'Island x8'], (H, g) => { lands(H, 4, 'Mountain'); H.put('op:Painful Quandary'); g.you.hand.slice().forEach(o => g.move(o, 'exile')); H.put('me:Electric Revelation', 'hand'); const ls = g.you.library.filter(o => o.def.name === 'Savannah Lions'); for (let i = 0; i < extra; i++) g.move(ls[i], 'hand'); g.you.life = 4; g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    check(`Electric Revelation at 4 life with ${extra + 1} other card${extra ? 's' : ''}: ${did(r.log, /cast Electric Revelation/) ? 'cast' : 'held'}, alive`, (cast || !did(r.log, /cast Electric Revelation/)) && r.g.you.life > 0, r.log.filter(x => /cast|discard|life|out/.test(x)));
+  }
+});
+row('at 9 poison the turn\'s second spell waits under an opponent\'s Dreamtide Whale ("Whenever a player casts their second spell each turn, proliferate") (house76)', () => {
+  for (const [poison, two] of [[9, false], [5, true]]) {
+    const r = turn(['Swiftfoot Boots', 'Savannah Lions x20', 'Plains x30'], ['Dreamtide Whale', 'Island x8'], (H, g) => { lands(H, 3, 'Plains'); H.put('op:Dreamtide Whale'); H.put('me:Swiftfoot Boots', 'hand'); H.put('me:Savannah Lions', 'hand'); g.you.poison = poison; g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    const casts = r.log.filter(x => /^\[1\] cast /.test(x)).length;
+    check(`at ${poison} poison beside Dreamtide Whale: ${casts} spells cast, in the game`, (casts >= 2) === two && !did(r.log, /me is out/), r.log.filter(x => /cast|poison|prolif|out/.test(x)));
+  }
+});
+row('a suspended card\'s may meets the cast gates: Ancestral Vision ("Target player draws three cards") stays in exile at 3 life under an opponent\'s Razorkin Needlehead (house77)', () => {
+  for (const [life, cast] of [[3, false], [10, true]]) {
+    const r = turn(['Ancestral Vision', 'Savannah Lions x20', 'Island x30'], ['Razorkin Needlehead', 'Island x8'], (H, g) => { H.put('op:Razorkin Needlehead'); const av = g.you.library.find(o => o.def.name === 'Ancestral Vision'); g.move(av, 'exile'); av.counters = { time: 1 }; av.suspended = true; g.you.life = life; });
+    check(`Ancestral Vision off suspend at ${life} life beside Razorkin Needlehead: ${did(r.log, /comes off suspend/) ? 'cast' : 'stays'}, alive`, did(r.log, /comes off suspend/) === cast && r.g.you.life > 0, r.log.filter(x => /suspend|Vision|draw|damage|out/.test(x)));
+  }
+});
+row('the instant-speed gates judge the life a painful payment leaves: Anguished Unmaking ("You lose 3 life") off a Caves of Koilos at 4 life (house77)', () => {
+  for (const [life, held] of [[4, true], [5, false]]) {
+    let gate = null;
+    turn(['Anguished Unmaking', 'Caves of Koilos', 'Savannah Lions x20', 'Swamp x30'], ['Hill Giant', 'Island x8'], (H, g) => { H.put('me:Caves of Koilos'); H.put('me:Swamp'); H.put('me:Swamp'); H.put('op:Hill Giant'); const c = H.put('me:Anguished Unmaking', 'hand'); g.you.life = life; gate = g.pilot.freeCastGate(g, c); });
+    check(`Anguished Unmaking at ${life} life, its {W} from Caves of Koilos: ${gate ? 'held' : 'may be cast'}`, !!gate === held, []);
+  }
+});
+row('Plumb the Forbidden ("copy it for each creature sacrificed this way. You draw a card and you lose 1 life") sacrifices no more than our life bears (house78)', () => {
+  for (const [life, most] of [[6, 4], [30, 10]]) {
+    let n = null;
+    turn(['Plumb the Forbidden', 'Ornithopter of Paradise x10', 'Swamp x30'], ['Island x8'], (H, g) => { const ts = []; for (let i = 0; i < 10; i++) { const o = H.put('me:Ornithopter of Paradise'); o.isToken = true; ts.push(o); } const c = H.put('me:Plumb the Forbidden', 'hand'); g.you.life = life; n = g.pilot.chooseSacAny(g, ts, c, 99).length; });
+    check(`Plumb the Forbidden at ${life} life with ten 0/2 tokens: ${n} sacrificed (at most ${most})`, n <= most && (life < 10 || n === 10), []);
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
