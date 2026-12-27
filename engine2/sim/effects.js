@@ -18388,6 +18388,14 @@ function exileBy(g, e, ctx, rd) {
         if (ctx.last.length) ctx.exiled = (ctx.exiled || []).concat(ctx.last);   // T308: "the cards exiled this way" after it
         return ctx.last.length > 0;
       }
+      if (rd.whose === 'discarded') {   // a204 (Goramou, read/exile.js): one of the cards the discard that set this off put into our graveyard
+        const ev = ctx.evt || {}, cands = [].concat(ev.dBatch && ev.dBatch.objs ? ev.dBatch.objs : ev.obj ? [ev.obj] : []).filter(o => o && o.zone === 'graveyard' && g.you.graveyard.includes(o) && F.matches(g, ff, o, ctx.src));
+        const pick = cands.length ? (g.pilot.chooseExileFromGraveyard(g, cands, 1) || []).filter(o => cands.includes(o)).slice(0, 1) : [];
+        for (const o of pick) exileCard(g, o, rd);
+        ctx.last = pick.filter(o => o.zone === 'exile');
+        if (ctx.last.length) ctx.exiled = (ctx.exiled || []).concat(ctx.last);
+        return ctx.last.length > 0;
+      }
       if (rd.whose === 'you') {
         const cands = g.you.graveyard.filter(o => o !== ctx.src && F.matches(g, ff, o, ctx.src));
         // T309: "you may exile N cards from your graveyard. If you do, …" (Insatiable Frugivore): all N or none (rfeAllOrNone)

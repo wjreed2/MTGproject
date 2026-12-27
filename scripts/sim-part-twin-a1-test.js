@@ -145,5 +145,20 @@ row('Kros, Defense Contractor', () => {
   check('no gap', H.skips().length === 0, H.skips());
 });
 
+console.log('"Whenever you discard one or more land cards, you may exile one of them from your graveyard" (a204 game 33: Goramou took a milled Stomping Ground)');
+row('Goramou the Coral-Taken', () => {
+  const H = table(['Goramou the Coral-Taken', 'Stomping Ground', 'Faithless Looting', 'Mountain x20', 'Island x3']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  H.put('me:Goramou the Coral-Taken'); H.put('me:Stomping Ground', 'graveyard'); H.put('me:Mountain', 'hand');
+  for (let i = 0; i < 2; i++) { const o = g.you.library.find(x => x.def.name === 'Island'); g.you.library.splice(g.you.library.indexOf(o), 1); g.you.library.unshift(o); }
+  H.cast('me:Faithless Looting');
+  const ex = H.z('me', 'exile');
+  check('one of the discarded lands exiled, not the Stomping Ground already there', ex.length === 1 && /^(Mountain|Island)$/.test(ex[0]) && H.z('me', 'graveyard').includes('Stomping Ground'), [ex, H.z('me', 'graveyard')]);
+  const name = ex[0];
+  H.turn('me', {});
+  check('it enters tapped at the next end step', g.bf.some(o => o.def.name === name && o.tapped) && !H.z('me', 'exile').includes(name), [H.bf('me'), H.z('me', 'exile')]);
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
