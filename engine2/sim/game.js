@@ -7908,6 +7908,9 @@ class Game {
     if (spendOn && spendOn.def && !this.pilot.asksSpendColour && spentNeeds(spendOn.def).length) for (const c2 of costsFor(spendOn.def, cost)) { const q = this._planPay(c2, spendOn); if (q) return q; }
     return this._planSafe(cost, spendOn);
   }
+  // the life an AI payment's own damage may reach: its life, or less where its pilot counts what this turn's end step adds to a loss
+  // taken now (pilot hurtLife: an opponent's Wound Reflection)
+  hurtLife() { const p = !this.isHuman && this.pilot && this.pilot.hurtLife; if (!p) return this.you.life; try { return p.call(this.pilot, this); } catch (_) { return this.you.life; } }
   /**
    * house37 (Etali, Primal Storm cast at 1 life, Caves of Koilos tapped for {B}: "This land deals 1 damage to you"): an AI payment
    * whose own damage and life (painlands, Talismans, Ancient Tomb, a source's life cost) would take its life to 0 is made again
@@ -7916,7 +7919,7 @@ class Game {
    */
   _planSafe(cost, spendOn) {
     const q0 = this._planPay(cost, spendOn), q = this._planPoisonSafe(q0, cost, spendOn);
-    if (!q || !q.tap || this.isHuman || (this.lifeFrozen && this.lifeFrozen()) || this.planHurt(q, this.sourcesFor(spendOn || null)) < this.you.life) return q;
+    if (!q || !q.tap || this.isHuman || (this.lifeFrozen && this.lifeFrozen()) || this.planHurt(q, this.sourcesFor(spendOn || null)) < this.hurtLife()) return q;
     const hurts = Game.hurtsSrc;
     const own = Object.prototype.hasOwnProperty.call(this, 'sourcesFor'), keep = this.sourcesFor; this.sourcesFor = sp => keep.call(this, sp).filter(s => !hurts(s));
     try { return this._planPay(cost, spendOn); } finally { if (own) this.sourcesFor = keep; else delete this.sourcesFor; }
@@ -11856,7 +11859,7 @@ class Game {
     if (cost.life && c.life && cost.life + c.life >= this.you.life + (this.isHuman ? 1 : 0)) return null;
     let plan = this._planLinked(cost, srcs, aOn);
     // (house46: Kinnan, Bonder Prodigy's ability activated at 1 life off City of Brass): an ability's payment is kept safe as a spell's is (_planSafe)
-    if (plan && plan.tap && !this.isHuman && !(this.lifeFrozen && this.lifeFrozen()) && this.planHurt(plan, srcs) >= this.you.life) plan = this._planLinked(cost, srcs.filter(x => !Game.hurtsSrc(x)), aOn);
+    if (plan && plan.tap && !this.isHuman && !(this.lifeFrozen && this.lifeFrozen()) && this.planHurt(plan, srcs) >= this.hurtLife()) plan = this._planLinked(cost, srcs.filter(x => !Game.hurtsSrc(x)), aOn);
     // Waterbend: artifacts and creatures may be tapped to help, each paying for {1}.
     if (!plan && rd.waterbend && cost.generic > 0) {
       const help = this.waterHelpers(obj);
@@ -13808,6 +13811,8 @@ class Game {
     // T326 (Vesuvan Shapeshifter): "As this creature enters or is turned face up, you may choose another creature …": the enter copy's
     // choice again as it is turned face up (read/replacement.js clone faceUp; copy-fx.js, until it is turned face down)
     for (const rec of real.replacements || []) { const k = R.classifyReplacement(rec); if (k && k.kind === 'clone' && k.faceUp) { this.faceUpCopy(obj, k); break; } }
+    // 107.3: a morph cost's X not paid (turned face up by an effect: mix160 g25, Ugin's Mastery turning up Bane of the Living) is 0
+    if (x == null) { const m = morphOf(real); if (m && m.cost && m.cost.x) x = 0; }
     this.emit('turned_face_up', x != null ? { obj, faceUpX: x } : { obj });
     return true;
   }

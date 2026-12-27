@@ -46,7 +46,7 @@ function readWords(e, s, def, a) {
   const name = lc(def && def.name), short = name.split(',')[0];
   const at = lc(a && a.text);
   // the trigger head, the cost, a mode's bullet and a lead-in clause are not what phases out
-  const body = s.replace(/^[^:"]*:\s*/, '').replace(/^[•\-\s]+/, '').replace(/^(?:whenever|when|at) [^,]*, /, '').replace(/^(?:then )?/, '');
+  const body = s.replace(/^[^:"]*:\s*/, '').replace(/^[ivx]+(?:, [ivx]+)* — /, '').replace(/^[•\-\s]+/, '').replace(/^(?:whenever|when|at) [^,]*, /, '').replace(/^(?:then )?/, '');
   const subj = body.replace(/ phases? out.*$/, '').replace(/^.*, (?=[^,]*$)/, (x) => (/\b(?:artifact|creature|or)\b,? ?$/.test(x) ? x : '')).trim();
   const rd = {};
   // T115: "Proliferate, then choose any number of permanents you control that had a counter put on them this way. Those
@@ -103,7 +103,8 @@ function readWords(e, s, def, a) {
   // waits; once that ends it phases in at its controller's next untap step, 702.26a)
   if (/^another target [a-z ]+ phases out\. (?:it|that permanent) can'?t phase in for as long as you control (?:this (?:saga|enchantment|artifact|creature)|~)\.?$/.test(at.replace(/^[^—]*— /, '').trim())) rd.until = 'source_held';
   else if (afterNext) rd.until = 'after_next_turn';
-  else if (/\bcan'?t phase in\b/.test(at)) return { unread: s + " (can't phase in)" };
+  // (The City on the Edge of Forever: "Permanents can't phase in." quoted is the token's own static, cards.js tokenDef: no duration)
+  else if (/\bcan'?t phase in\b/.test(at.replace(/"[^"]*"/g, '""'))) return { unread: s + " (can't phase in)" };
   const tail = body.replace(/^.*? phases? out/, '');
   if (/^ until (?:this enchantment|this artifact|~|[a-z' ,.]+) leaves the battlefield\b/.test(tail)) {
     rd.until = 'source_leaves';
@@ -114,6 +115,9 @@ function readWords(e, s, def, a) {
   // e2 (Out of Time): "untap all creatures, then those creatures phase out …": every creature on the battlefield (the untap's)
   if (untapThose && /^(?:then )?those creatures$/.test(subj)) return Object.assign(rd, { what: 'all', whose: 'each' });
   if (/^all permanents you control$|^all lands you control$|^all (?:creatures|artifacts) you control$/.test(subj)) return Object.assign(rd, { what: 'all', whose: 'you' });
+  // The City on the Edge of Forever (chapter I): "All artifacts and creatures phase out.": every one of those kinds on every battlefield
+  { const am = /^all ((?:artifacts|creatures|enchantments|lands|planeswalkers)(?:(?:,| and| or|, and|, or) (?:artifacts|creatures|enchantments|lands|planeswalkers))*)$/.exec(subj);
+    if (am) return Object.assign(rd, { what: 'all', whose: 'each', kinds: am[1].match(/[a-z]+s\b/g).filter(w => w !== 'and').map(w => w.replace(/s$/, '')) }); }
   if (/^each creature target player controls$/.test(subj) || /^each creature target player controls\b/.test(s)) return Object.assign(rd, { what: 'all', whose: 'target_player' });
   if (/^each creature target opponent controls$/.test(subj)) return Object.assign(rd, { what: 'all', whose: 'target_opponent' });
   if (/^(?:equipped|enchanted) creature$/.test(subj)) return Object.assign(rd, { what: 'attached' });

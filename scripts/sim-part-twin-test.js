@@ -1168,6 +1168,30 @@ row('Dermoplasm', () => {
   check('no gap', !H.skips().length, H.skips());
 });
 
+console.log('"Morph {X}{B}{B}. When Bane of the Living is turned face up, all creatures get -X/-X" turned up by an effect: X is 0 (107.3; mix160 g25, Ugin\'s Mastery: "pump amount" gap)');
+row('Bane of the Living', () => {
+  for (const paid of [false, true]) {
+    const H = table(['Bane of the Living', 'Swamp x30'], ['Grizzly Bears', 'Plains x8']); const g = H.G('me');
+    const b = H.put('me:Bane of the Living'); g.putFaceDown(b, 'morph'); H.put('op:Grizzly Bears'); H.t.active = g; g.phase = 'main1';
+    if (paid) { puts(H, 'me', 'Swamp', 4); const opt = g.faceUpOptions().find(o => o.obj === b); g.payFaceUp(opt); } else g.turnFaceUp(b, "Ugin's Mastery");
+    H.settle();
+    check(`paid ${paid}: Grizzly Bears ${paid ? 'dies to -2/-2 (X 2 paid)' : 'lives (X 0)'}`, H.bf('op').includes('Grizzly Bears') === !paid && !b.faceDown, [H.bf('op'), H.log(/./, 6)]);
+    check(`paid ${paid}: no gap`, !H.skips().length, H.skips());
+  }
+});
+
+console.log('"All artifacts and creatures phase out. Create a 0/1 white Human creature token with "Permanents can\'t phase in."" (mix155: The City on the Edge of Forever\'s chapter I was a gap)');
+row('The City on the Edge of Forever', () => {
+  const H = table(['The City on the Edge of Forever', 'Grizzly Bears', 'Plains x20'], ['Hill Giant', 'Plains x8']); const g = H.G('me');
+  H.put('me:Grizzly Bears'); H.put('op:Hill Giant'); H.put('me:The City on the Edge of Forever'); H.settle();
+  check('chapter I: Grizzly Bears and Hill Giant phase out, a Human token made', !H.bf('me').includes('Grizzly Bears') && !H.bf('op').includes('Hill Giant') && H.bf('me').includes('Human'), [H.bf('me'), H.bf('op')]);
+  H.turn('op', {});
+  check("the Human's \"Permanents can't phase in\": Hill Giant stays out through its controller's untap step", !H.bf('op').includes('Hill Giant'), H.bf('op'));
+  check('no gap', !H.skips().length, H.skips());
+  const hu = g.bf.find(o => o.def.name === 'Human'); g.move(hu, 'graveyard'); H.turn('op', {});
+  check('the Human gone: Hill Giant phases in at the next untap step', H.bf('op').includes('Hill Giant'), H.bf('op'));
+});
+
 console.log('A player who leaves the game takes their permanents with them (800.4a) (r3 game 108: the Stasis of a player who was out kept every untap step skipped to round 25)');
 row('Stasis of a player who left', () => {
   const H = table(['Grizzly Bears', 'Forest x20'], ['Stasis', 'Island x8']); const g = H.G('me'), op = H.G('op');

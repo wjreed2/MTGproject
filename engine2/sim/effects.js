@@ -5720,8 +5720,9 @@ const OPS = {
       else if (rd.what === 'it') {
         const picked = [...((ctx.picked && ctx.picked.entries()) || [])].filter(([k]) => k !== e).flatMap(([, v]) => v || []).filter(o => o && o.def);
         hit = [].concat(ctx.last || []).filter(onBf); if (!hit.length) hit = picked.filter(onBf);
-      } else if (rd.what === 'all' && rd.whose === 'each') {   // e2 (Out of Time): every creature on every battlefield
-        hit = [g].concat(g.table ? g.table.games.filter(h => h !== g && !h.eliminated) : []).flatMap(h => h.bf.filter(o => onBf(o) && (o.home || h) === h && h.isCreature(o)));
+      } else if (rd.what === 'all' && rd.whose === 'each') {   // e2 (Out of Time): every creature on every battlefield (rd.kinds: The City on the Edge of Forever's artifacts and creatures)
+        const ks = rd.kinds || ['creature'];
+        hit = [g].concat(g.table ? g.table.games.filter(h => h !== g && !h.eliminated) : []).flatMap(h => h.bf.filter(o => onBf(o) && (o.home || h) === h && ks.some(k => (k === 'creature' ? h.isCreature(o) : (((h.chars(o) || {}).types) || o.def.types).has(k)))));
       } else if (rd.what === 'all') {
         const who = rd.whose === 'you' ? g : (() => { const p = g.table ? chosenPlayer(g, e, ctx) : { self: true }; return p && (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null); })();
         if (!who) return false;
