@@ -160,5 +160,19 @@ row('Goramou the Coral-Taken', () => {
   check('no gap', H.skips().length === 0, H.skips());
 });
 
+console.log('A modal blink triggered twice aims the second at another creature (a204 game 30: Charming Prince doubled by Elesh Norn exiled Sun Titan twice, the second fizzled)');
+row('Charming Prince', () => {
+  for (const wall of [true, false]) {
+    const H = table(['Charming Prince', 'Elesh Norn, Mother of Machines', 'Sun Titan', 'Wall of Omens', 'Doomed Traveler', 'Plains x20']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    H.put('me:Elesh Norn, Mother of Machines'); H.put('me:Sun Titan'); if (wall) H.put('me:Wall of Omens'); H.put('me:Doomed Traveler', 'graveyard');
+    const n0 = H.log(/./, 99999).length;
+    H.put('me:Charming Prince');
+    const log = H.log(/./, 99999).slice(n0);
+    check(`Wall of Omens too ${wall}: no fizzle`, !log.some(s => /Charming Prince's trigger fizzles/.test(s)), log);
+    if (wall) check('both Sun Titan and Wall of Omens blinked', log.some(s => /exile Sun Titan/.test(s)) && log.some(s => /exile Wall of Omens/.test(s)), log);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

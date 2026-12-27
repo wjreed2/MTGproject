@@ -3857,7 +3857,10 @@ function makePilot(options) {
          announced as a try first), and the first answer marked Hei Bai blinked: a mark left by the same source is no earlier blink */
       // (mix162 g44, Chief Kyle's landfall made twice by Starfield Vocalist: both exiled Wall of Omens, the second fizzled): a creature
       // another exile of ours on the stack already aims at is not picked again
-      const pend = new Set(); if (info && info.op === 'exile' && g.table) for (const it of g.table.stack || []) if (it && it.g === g && it.ctx && (it.effs || []).some(e => e && e.op === 'exile')) for (const o of g.aimedBy(it.ctx)) pend.add(o);
+      // (a204 game 30, Charming Prince's enters-trigger made twice by Elesh Norn: the exile is one of its modes, so the stack item's
+      // effects show 'modal': both exiled Sun Titan, the second fizzled): an exile among the item's modes counts too
+      const exiles = es => (es || []).some(e => e && (e.op === 'exile' || (e.op === 'modal' && e.modes && (e.modes.options || []).some(o => exiles([].concat(o))))));
+      const pend = new Set(); if (info && info.op === 'exile' && g.table) for (const it of g.table.stack || []) if (it && it.g === g && it.ctx && exiles(it.effs)) for (const o of g.aimedBy(it.ctx)) pend.add(o);
       const fresh = cands.filter(o => !pend.has(o) && (o.blinkKey !== g.turnKey || (info && info.src && o.blinkBy === info.src)));
       let picks;
       if (cands.length && cands.every(o => o.def.isLand)) {
