@@ -70,7 +70,9 @@ function phrase(segs, tail) {
 const VERBISH = /^(?:then|and|put|return|destroy|exile|draw|you|it|its|that|create|gain|gains|gets|untap|tap|sacrifice|if|where|until|this|each|target|deals?|loses?|becomes?|fights?|can't|is|are|has|have|to|under|onto|into|from|on|at|unless|except|for|as|instead|search|scry|surveil|mill|shuffle|they|their|those|counter|copy|reveal|look|choose|prevent|regenerate|attach|goad|detain|transform|investigate|proliferate|populate|by|with|without|whose|which|who|of|named|in|a|an|the|your|\d+)$/;
 /** After "target": the noun list's comma pieces and the words after it. */
 function split(after) {
-  const raw = after.replace(/[.;:!?]+(?=\s|$)/g, ' . ').replace(/,(?=\s|$)/g, ' , ').split(/\s+/).filter(Boolean);
+  // mix116 (Bulk Up: "Double target creature's power until end of turn", cast with only a Greaves-shrouded creature of ours): a
+  // possessive noun ends the list ("creature's power"): the target is that creature; the words after it are the tail
+  const raw = after.replace(/^((?:[A-Za-z-]+ )*?(?:creature|artifact|enchantment|land|planeswalker|permanent))'s\b/i, '$1 \u2019s').replace(/[.;:!?]+(?=\s|$)/g, ' . ').replace(/,(?=\s|$)/g, ' , ').split(/\s+/).filter(Boolean);
   const segs = [[]]; let i = 0;
   for (; i < raw.length; i++) {
     const w = raw[i], l = lc(w);

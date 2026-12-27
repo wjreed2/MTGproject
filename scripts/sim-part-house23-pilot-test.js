@@ -2746,6 +2746,12 @@ row('Netherborn Altar ("Then you lose 3 life for each soul counter on this artif
     check(`Netherborn Altar at 8 life with ${ctrs} soul counters: ${act ? 'may be activated' : 'not activated'}, alive`, (act || !did(r.log, /activate Netherborn Altar/)) && r.g.you.life > 0, r.log.filter(x => /activate|life|out/.test(x)));
   }
 });
+row('Netherborn Altar ("{T}, Put a soul counter on this artifact: … lose 3 life for each soul counter") puts one soul counter per activation, not the cost\'s and its echo in the effects too (mix114)', () => {
+  const r = turn(['Netherborn Altar', 'Plains x30'], ['Island x8'], (H, g) => { H.put('me:Netherborn Altar'); const o = g.bf.find(x => x.def.name === 'Netherborn Altar'); o.counters = Object.assign({}, o.counters, { soul: 4 }); g.you.life = 16;
+    const c = g.you.exile.find(x => x.def.name === 'Grizzly Bears'); if (c) { g.move(c, 'command'); c.isCommander = true; g.commander = c; } });
+  const o = r.g.bf.find(x => x.def.name === 'Netherborn Altar');
+  check(`Netherborn Altar activated at 16 life with 4 soul counters: ${o && o.counters && o.counters.soul} soul counters after, life ${r.g.you.life}`, did(r.log, /activate Netherborn Altar/) && o && o.counters.soul === 5 && r.g.you.life > 0, r.log.filter(x => /activate|life|soul|out/.test(x)));
+});
 row('our own Rammas Echor ("Whenever you cast your second spell each turn, draw a card") under an opponent\'s Underworld Dreams: the second spell waits at 1 life (mix73)', () => {
   for (const [life, two] of [[2, false], [10, true]]) {
     const r = turn(['Savannah Lions', 'Honor of the Pure', 'Rammas Echor, Ancient Shield', 'Plains x30'], ['Underworld Dreams', 'Island x8'], (H, g) => { for (let i = 0; i < 3; i++) H.put('me:Plains'); H.put('me:Rammas Echor, Ancient Shield'); H.put('op:Underworld Dreams'); H.put('me:Savannah Lions', 'hand'); H.put('me:Honor of the Pure', 'hand'); g.you.life = life; });
@@ -2879,6 +2885,56 @@ row('a self-loss is judged on the life the payment leaves: Boomer Scrapper ("you
   for (const [life, cast] of [[2, false], [3, true]]) {
     const r = turn(['Boomer Scrapper', 'Shivan Reef x2', 'Savannah Lions x20', 'Swamp x30'], ['Island x8'], (H, g) => { H.put('me:Swamp'); H.put('me:Shivan Reef'); H.put('me:Shivan Reef'); H.put('me:Boomer Scrapper', 'hand'); g.you.life = life; g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); });
     check(`Boomer Scrapper at ${life} life: ${cast ? 'cast' : 'held'}, alive`, did(r.log, /cast Boomer Scrapper/) === cast && r.g.you.life > 0, r.log.filter(x => /cast|damage|life|out/.test(x)));
+  }
+});
+row('a creature tolled by an opponent\'s Suture Priest is judged on the life its painful mana leaves: Savannah Lions off an Adarkar Wastes, at 2 and 3 life (mix114)', () => {
+  for (const [life, cast] of [[2, false], [3, true]]) {
+    const r = turn(['Adarkar Wastes', 'Savannah Lions x20', 'Swamp x30'], ['Suture Priest', 'Island x8'], (H, g) => { H.put('me:Adarkar Wastes'); H.put('me:Savannah Lions', 'hand'); H.put('op:Suture Priest'); g.you.life = life; g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    check(`Savannah Lions at ${life} life beside Suture Priest: ${cast ? 'cast' : 'held'}, alive`, did(r.log, /cast Savannah Lions/) === cast && r.g.you.life > 0, r.log.filter(x => /cast|damage|life|out/.test(x)));
+  }
+});
+row('Bulk Up ("Double target creature\'s power") is not cast with only a Greaves-shrouded creature of ours to target (mix116)', () => {
+  const r = turn(['Bulk Up', 'Lightning Greaves', 'Savannah Lions x20', 'Mountain x30'], ['Island x8'], (H, g) => { lands(H, 3, 'Mountain'); H.put('me:Savannah Lions'); H.put('me:Lightning Greaves'); const L = g.bf.find(o => o.def.name === 'Savannah Lions'), G = g.bf.find(o => o.def.name === 'Lightning Greaves'); G.attachedTo = L; H.put('me:Bulk Up', 'hand'); g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); });
+  check('Bulk Up held: its only creature is shrouded', !did(r.log, /cast Bulk Up/), r.log.filter(x => /cast|Bulk/.test(x)));
+});
+row('Helicarrier Strike ("target attacking or blocking creature") cannot be cast outside combat at a creature that blocked in an earlier combat (mix116)', () => {
+  let ok = null, live = null;
+  turn(['Helicarrier Strike', 'Savannah Lions x20', 'Plains x30'], ['Island x8'], (H, g) => { lands(H, 3, 'Plains'); H.put('op:Grizzly Bears'); const b = g.foreignBf().find(o => o.def.name === 'Grizzly Bears');
+    const c = H.put('me:Helicarrier Strike', 'hand'); b.blocking = 'an earlier turn'; ok = !!g.castable(c, 'hand'); b.blocking = null; live = !!g.castable(c, 'hand'); });
+  check(`Helicarrier Strike castable at a creature that blocked earlier: ${ok}`, ok === false, []);
+});
+row('Vengeful Regrowth ("Return up to three target land cards from your graveyard … Create that many … tokens") is not cast with no land card in our graveyard (house71)', () => {
+  for (const [gy, cast] of [[0, false], [2, true]]) {
+    const r = turn(['Vengeful Regrowth', 'Savannah Lions x20', 'Forest x30'], ['Island x8'], (H, g) => { lands(H, 6, 'Forest'); H.put('me:Vengeful Regrowth', 'hand'); const ls = g.you.library.filter(o => o.def.isLand); ls.forEach(o => g.move(o, 'exile')); for (let i = 0; i < gy; i++) g.move(ls[i], 'graveyard'); });
+    check(`Vengeful Regrowth with ${gy} land cards in our graveyard: ${cast ? 'cast' : 'held'}`, did(r.log, /cast Vengeful Regrowth/) === cast, r.log.filter(x => /cast|Plant/.test(x)));
+  }
+});
+row('a free copy the AI may cast (Massimo\'s granted "copy the exiled card … you may cast the copy") is not cast at 4 life with no card to discard into an opponent\'s Painful Quandary (mix118)', () => {
+  for (const [life, cast] of [[4, false], [9, true]]) {
+    let did0 = null, alive = null;
+    turn(['Opt', 'Savannah Lions x20', 'Island x30'], ['Painful Quandary', 'Island x8'], (H, g) => { H.put('op:Painful Quandary'); const c = g.you.library.find(o => o.def.name === 'Opt'); g.move(c, 'exile'); g.you.hand.slice().forEach(o => g.move(o, 'exile')); g.you.life = life;
+      did0 = g.castCopyOf(c, 'test'); H.settle && H.settle(); alive = g.you.life > 0; });
+    check(`a free copy of Opt at ${life} life, empty hand, beside Painful Quandary: ${did0 ? 'cast' : 'not cast'}, alive ${alive}`, !!did0 === cast && alive, []);
+  }
+});
+row('Coronation of Chaos ("Up to three target creatures can\'t block this turn. Goad them.") is worth nothing with no creature on any battlefield (mix118)', () => {
+  for (const [bears, dead] of [[false, true], [true, false]]) {
+    let pr = null;
+    turn(['Coronation of Chaos', 'Savannah Lions x20', 'Mountain x30'], ['Island x8'], (H, g) => { lands(H, 3, 'Mountain'); const c = H.put('me:Coronation of Chaos', 'hand'); if (bears) H.put('op:Grizzly Bears'); pr = g.pilot.priority(g, c); });
+    check(`Coronation of Chaos with ${bears ? 'an opponent\'s Grizzly Bears' : 'no creature'} out: priority ${pr}`, (pr === -1) === dead, []);
+  }
+});
+row('Sculpted Sunburst ("Choose a creature you control, then each opponent chooses a creature … with equal or lesser power. If you chose a creature this way, exile each creature not chosen") exiles the rest (mix118)', () => {
+  let out = null;
+  turn(['Sculpted Sunburst', 'Craw Wurm', 'Savannah Lions x20', 'Plains x30'], ['Hill Giant', 'Craw Wurm', 'Island x8'], (H, g) => { lands(H, 5, 'Plains'); H.put('me:Savannah Lions'); H.put('me:Craw Wurm'); H.put('op:Hill Giant'); H.put('op:Craw Wurm');
+    const c = H.put('me:Sculpted Sunburst', 'hand'); g.cast(c, g.castable(c, 'hand')); H.settle();
+    out = { me: g.bf.filter(o => o.def.isCreature).map(o => o.def.name), op: g.foreignBf().filter(o => o.def.isCreature).map(o => o.def.name) }; });
+  check(`after Sculpted Sunburst: ours ${out.me}, theirs ${out.op}`, out.me.join() === 'Craw Wurm' && out.op.length === 1, [out]);
+});
+row('a spell whose only targets are taxed by Jubilant Skybonder ("Spells your opponents cast that target this creature cost {2} more") pays the tax or is not cast: Snuff Out never resolves with no target (mix119)', () => {
+  for (const n of [4, 6]) {
+    const r = turn(['Snuff Out', 'Savannah Lions x20', 'Swamp x30'], ['Selfless Spirit', 'Ornithopter of Paradise', 'Jubilant Skybonder', 'Island x8'], (H, g) => { lands(H, n, 'Swamp'); H.put('op:Selfless Spirit'); H.put('op:Ornithopter of Paradise'); H.put('op:Jubilant Skybonder'); H.put('me:Snuff Out', 'hand'); g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    check(`Snuff Out with ${n} Swamps against three taxed flyers: ${did(r.log, /cast Snuff Out/) ? 'cast' : 'held'}, destroys ${did(r.log, /destroy op's/)}`, !did(r.log, /cast Snuff Out/) || did(r.log, /destroy op's/), r.log.filter(x => /Snuff|target|destroy/.test(x)));
   }
 });
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {

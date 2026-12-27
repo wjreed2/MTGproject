@@ -746,6 +746,12 @@ function read(a, def) {
   // among the effects): X is paid in that colour, as Crypt Rats' sentence filed as a cost (rd.xColour, Game#activationCost)
   if (!rd.xColour && /\{x\}/i.test(String((a.cost && a.cost.mana) || ''))) for (const e of (a.effects || []).flatMap(f => f && f.op === 'modal' && f.modes ? [].concat(...(f.modes.options || [])) : [f])) { const xm = e && e.op === 'restriction' && e.restriction_kind === 'spend_only' && /^spend only (white|blue|black|red|green) mana on x\.?$/i.exec(String(e.text || '').trim());
     if (xm) { rd.xColour = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[xm[1].toLowerCase()]; break; } }
+  // mix114 (Netherborn Altar: "{T}, Put a soul counter on this artifact: … Then you lose 3 life for each soul counter on this artifact."):
+  // the data repeats a cost piece as the first effect; the cost puts it (counterSelfKind), the effect would put a second one. An
+  // effect whose words are a cost piece's words and that the words after the colon don't say is the cost's echo (Game#activate skips it).
+  { const other = String((a.cost && a.cost.other) || '').toLowerCase(), t = String(a.text || ''), ci = t.indexOf(': '), after = ci >= 0 ? t.slice(ci + 2).toLowerCase() : '';
+    const norm = x => String(x || '').trim().toLowerCase().replace(/\.$/, '');
+    if (other && ci >= 0) { const pieces = other.split(/, | and /).map(norm); const echo = (a.effects || []).filter(e => e && e.op === 'put_counter' && norm(e.text) && pieces.includes(norm(e.text)) && !after.includes(norm(e.text))); if (echo.length) rd.costEcho = echo; } }
   try { Object.defineProperty(a, 'rd', { value: rd, writable: true, configurable: true, enumerable: false }); } catch (_) { a.rd = rd; }
   return rd;
 }

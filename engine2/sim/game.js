@@ -6464,6 +6464,13 @@ class Game {
     for (const v of out) if (v == null) this.skip(o.def.name, k + ': the number of a granted or unread instance is not read');
     return out.filter(v => v != null);
   }
+  /** (mix116, Helicarrier Strike cast in a main phase at "target attacking or blocking creature": Arashi had blocked a turn
+   *  earlier) `o.blocking` keeps the turn key of the combat it blocked in; blocking now is that key in a combat still going. */
+  blockingNow(o) {
+    if (!o || !o.blocking) return false;
+    const A = (this.table && this.table.active) || (this.table ? null : this);
+    return !!A && o.blocking === A.turnKey && !!A.combat;
+  }
   /** The creatures blocking attacker `att` now: declared blockers still on the battlefield and still blocking (509.1h, 506.4). */
   blockersOf(att) {
     const ag = att.home || this, pairs = (ag.combat && ag.combat.blockPairs) || [];
@@ -9210,6 +9217,18 @@ class Game {
       const p2 = this.planPay(c2, obj);
       if (p2 && (!c2.life || this.you.life >= c2.life)) { cost.generic = c2.generic; cost.pips = c2.pips; if (c2.life) cost.life = c2.life; plan = p2; fullCost = true; }
     }
+    // (mix119, Snuff Out with only flyers under Jubilant Skybonder's "Spells your opponents cast that target this creature cost {2} more"
+    // and no mana for the tax): not paid, every taxed permanent is out of reach (targetIf; filter.js on the stack); with none of
+    // the targets its words require left, the tax is paid when it can be, else it is not cast (601.2c, 601.2f)
+    if (!fullCost && obj.targetIf && obj.targetIf.tax && obj.targetIf.perm && obj.targetIfCut && !d.isPermanent && mode !== 'free') {
+      let ok = true; try { ok = this.wordTargetsOk(d.text, obj, { targetIf: true }); } catch (_) { ok = true; }
+      if (!ok) {
+        const c2 = cloneCost(cost); c2.generic += obj.targetIfCut.generic; c2.pips.push(...obj.targetIfCut.pips); if (obj.targetIfCut.life) c2.life = (c2.life || 0) + obj.targetIfCut.life;
+        const p2 = this.planPay(c2, obj);
+        if (!p2 || (c2.life && this.you.life < c2.life)) return null;
+        cost.generic = c2.generic; cost.pips = c2.pips; if (c2.life) cost.life = c2.life; plan = p2; fullCost = true;
+      }
+    }
     // e3e415 (Liquid Fire, read/cost.js choose_n): the number chosen as it is cast is the spell's X (the pilot, else the most damage
     // that kills an opponent's creature, else the most)
     { const cn = (d.additional || []).map(ac => RC.additional(ac, d)).find(r => r && r.kind === 'choose_n');
@@ -9463,7 +9482,7 @@ class Game {
    * phrases it reads whole ("target creature you control", "two target creature cards in your graveyard", "target noncreature
    * spell"); each needs that many legal targets, and "another target" one more.
    */
-  wordTargetsOk(words, obj) {
+  wordTargetsOk(words, obj, o3) {
     let ps; try { ps = require('./read/cast_targets').read(words); } catch (_) { return true; }
     if (!ps || !ps.length) return true;
     const games = this.table ? this.table.games.filter(h => !h.eliminated) : [this];
@@ -9485,8 +9504,9 @@ class Game {
       } else {
         const pool = p.whose === 'you' ? this.bf : p.whose === 'opp' || p.whose === 'notyou' ? this.foreignBf() : this.bf.concat(this.foreignBf());
         k = pool.filter(o => { const h = o.home || this; if (o.zone !== 'battlefield' || o.phasedOut || !tyOk(o, h, true)) return false;
-          if ((p.flags.attacking && p.flags.blocking ? !o.attacking && !o.blocking : (p.flags.attacking && !o.attacking) || (p.flags.blocking && !o.blocking)) || (p.flags.tapped && !o.tapped) || (p.flags.untapped && o.tapped) || (p.flags.token && !o.isToken) || (p.flags.nontoken && o.isToken)) return false;
+          if ((p.flags.attacking && p.flags.blocking ? !o.attacking && !this.blockingNow(o) : (p.flags.attacking && !o.attacking) || (p.flags.blocking && !this.blockingNow(o))) || (p.flags.tapped && !o.tapped) || (p.flags.untapped && o.tapped) || (p.flags.token && !o.isToken) || (p.flags.nontoken && o.isToken)) return false;
           if ((p.flags.legendary && !o.def.isLegendary) || (p.flags.basic && !(o.def.supertypes && o.def.supertypes.has('basic'))) || (p.flags.nonbasic && o.def.supertypes && o.def.supertypes.has('basic'))) return false;
+          if (o3 && o3.targetIf && obj && obj.targetIf && obj.targetIf.perm && !obj.targetIf.fits(o)) return false;   // (a target its tax keeps out of reach, not paid: castable)
           try { return !!effects.legalTarget(this, o, { src: obj }); } catch (_) { return true; } }).length;
       }
       if (k < n) return false;
@@ -9572,7 +9592,7 @@ class Game {
         const mine = this.bf.filter(o => cr(this, o)), theirs = this.foreignBf().filter(o => cr(o.home || this, o));
         if (e.rd.who === 'target_own' && !mine.length) return false;
         if ((e.rd.vs === 'opp' || e.rd.vs === 'not_yours') && !theirs.length) return false;
-        if (e.rd.bothBlocking && mine.concat(theirs).filter(o => o.blocking).length < 2) return false;   // c5c34c (Dissension in the Ranks): two blocking creatures
+        if (e.rd.bothBlocking && mine.concat(theirs).filter(o => this.blockingNow(o)).length < 2) return false;   // c5c34c (Dissension in the Ranks): two blocking creatures
         if (e.rd.who === 'target_own' || e.rd.who === 'target_any') continue;
       }
       const f = e.target && e.target.object;
@@ -10821,7 +10841,9 @@ class Game {
     cp.isCopy = false; cp.castCopy = true; cp.copyOf = card;
     const info = this.castable(cp, 'free');
     if (!info) { this.note(`    ${card.def.name}: the copy cannot be cast (${why})`); return false; }
-    const want = opts && opts.must ? true : this.pilot.mayCast ? this.pilot.mayCast(this, cp, 'free') : this.pilot.priority(this, cp) > 0;
+    // (mix118, Massimo's granted "copy the exiled card … you may cast the copy" at 4 life with an empty hand into an opponent's Painful
+    // Quandary): the AI's may is asked of the pilot's free-cast gate too (its life tolls)
+    const want = opts && opts.must ? true : this.pilot.mayCast ? this.pilot.mayCast(this, cp, 'free') : this.pilot.priority(this, cp) > 0 && !(this.pilot.freeCastGate && this.pilot.freeCastGate(this, cp));
     if (!want) { this.note(`    ${card.def.name}: the copy is not cast (${why})`); return false; }
     this.note(`    casts a copy of ${card.def.name} (${why})`);
     this.cast(cp, info);
@@ -12170,7 +12192,7 @@ class Game {
     if (ex && ex.hojo) { this.hojoKey = this.turnKey; this.note(`    costs {${ex.hojo.n}} less (the first ability this turn that targets a creature you control)`); }
     if (onlyNow) obj.abTargetOnly = onlyNow;
     try {
-    this._ability(obj, obj.def.name, a.effects, { src: obj, x: info.x, xChosen: !!info.xChosen, activated: true, actColours: actCols, actUnits: ((info.plan && info.plan.spentUnits) || []).map(x => String(x.u || '')), removedCounters: info.rc && !info.rc.energy && (!info.rc.from || info.rc.oneOrMore) ? info.rc.n : undefined, abilityText: a.text || '', sacrificed: sacd, costTapped,
+    this._ability(obj, obj.def.name, rd.costEcho ? a.effects.filter(e => !rd.costEcho.includes(e)) : a.effects, { src: obj, x: info.x, xChosen: !!info.xChosen, activated: true, actColours: actCols, actUnits: ((info.plan && info.plan.spentUnits) || []).map(x => String(x.u || '')), removedCounters: info.rc && !info.rc.energy && (!info.rc.from || info.rc.oneOrMore) ? info.rc.n : undefined, abilityText: a.text || '', sacrificed: sacd, costTapped,
       granter: (rec.granted && rec.granter) || undefined,   // T326: the permanent granting this ability (effects.js 'granter' forms: Heliod's Punishment)
       equipText: rd.equip ? (a.text || 'Equip') : null,   // P38c: an equip ability (read/activated.js rd.equip): effects.js attach reads its qualifier (rdKw.equip)
       equipHost: (ex && ex.equipHost) || info.equipHost || null, discarded: costDiscarded ? [].concat(costDiscarded) : undefined, returnedLand: costReturned, exiledWay: costExiled || (cardExiled ? [cardExiled] : undefined), costToGy: costToGy || undefined, costGyExiled: costGyExiled || undefined, removedAll: sacWay, sacrificedAll: sacWay, treasureMana: actTreasure, unattachedEq: costUnattached || undefined });

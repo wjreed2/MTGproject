@@ -1061,14 +1061,15 @@ function makePilot(options) {
     // tw r11 game 3 (Inspiring Call, "Draw a card for each creature you control with a +1/+1 counter on it", cast at an opponent's end
     // step with none): a count whose words only ask for a counter on each is read (F.quantity counts the counters)
     const zero = n => { if (!n || !(n.kind === 'count' || n.kind === 'variable') || (n.of && typeof n.of === 'object' && n.of.text && !/^with an? [+\-\w/]+ counters? on (?:it|them)$/i.test(String(n.of.text).trim()))) return false; let v = null; try { v = F.quantity(g, n, live, 1); } catch (_) { v = null; } return v === 0; };
-    if (prevDead && e.n && /\bthat (?:creature|permanent|card)'?s?\b|\bthis way\b|\bthe sacrificed\b/i.test(String(e.n.formula || ''))) return true;
+    // (house71, Vengeful Regrowth cast with no land card in our graveyard: "Create that many 4/2 … tokens"): "that many" counts the dead step
+    if (prevDead && e.n && /\bthat (?:creature|permanent|card)'?s?\b|\bthis way\b|\bthe sacrificed\b|^that many$/i.test(String(e.n.formula || '').trim())) return true;
     const f = e.target && e.target.object;
     // (house replay 20261232: a probe with words the filter cannot read logged Agadeem's Awakening's "that each have a different mana
     // value X or less" as a gap 16 times; a filter with words is never judged here, so it never counts as dead)
     // (house33 Rally of Wings, "creatures you control with flying" cast with no creature: the words only narrow the filter, so what
     // the rest of it does not match, the whole does not either; words that may widen it ("or …") still count as a match)
     const quietMatch = (h, ff, o, src) => (ff && ff.text ? (/\bor\b/i.test(String(ff.text)) || F.matches(h, Object.assign({}, ff, { text: null }), o, src)) : F.matches(h, ff, o, src));
-    if (f && /\b(?:attacking|blocking)\b/i.test(String(f.text || '')) && !all.some(h => h.bf.some(o => o.attacking || o.blocking))) return true;
+    if (f && /\b(?:attacking|blocking)\b/i.test(String(f.text || '')) && !all.some(h => h.bf.some(o => o.attacking || g.blockingNow(o)))) return true;
     // b16 (Defile, "Target creature gets -1/-1 until end of turn for each Swamp you control", cast after Massacre Girl left only
     // its own creature): a step that only shrinks or burns one target creature, with no creature of an opponent's it may target
     { const neg = x => x && ((x.op === 'pump' && x.pump && (+x.pump.t < 0 || +x.pump.p < 0) && !(+x.pump.t > 0)) || (x.op === 'damage' && !x.target));
@@ -1135,6 +1136,11 @@ function makePilot(options) {
     // creature): an "up to N target … you control" step with nothing of ours it could take does nothing
     if (f && e.target.n_targets && e.target.up_to && f.controller === 'you' && !f.zone && !f.all) {
       let any = true; try { any = g.bf.some(o => (o.home || g) === g && o.zone === 'battlefield' && !o.phasedOut && quietMatch(g, Object.assign({}, f, { controller: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
+      if (!any) return true; }
+    // (mix118, Coronation of Chaos cast after a Toxic Deluge: "Up to three target creatures can't block this turn. Goad them."): an
+    // "up to N target creature" step of any player's with no creature on any battlefield does nothing
+    if (f && e.target.n_targets && e.target.up_to && !f.zone && !f.all && f.controller !== 'you' && (f.types || []).length === 1 && f.types[0] === 'creature' && !(f.sub || []).length) {
+      let any = true; try { any = all.some(h => h.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o))); } catch (_) { any = true; }
       if (!any) return true; }
     // tw a24 (Rishkar's Expertise with no creature: "You may cast a spell with mana value 5 or less from your hand without paying its
     // mana cost" after a draw of 0): a cast from our hand with no other spell there it could cast
@@ -2107,7 +2113,9 @@ function makePilot(options) {
     if (!obj || !obj.def || g.lifeFrozen?.() || g.isHuman) return false;
     // (mix111, Deep Analysis flashed back at 3 life: "Flashback—{1}{U}, Pay 3 life"): a life payment of all of our life
     const lifeAlt = mode && mode !== 'hand' && mode !== 'command' && /\bpay (?:\d+|x) life\b/i.test(String(obj.def.text || ''));
-    if (!selfLossy(obj.def) && !lifeAlt && !(g.table && castToll(g, obj) > 0)) return false;
+    // (mix114, Enduring Innocence at 4 life paid with Ancient Tomb's 2 damage into an opponent's Suture Priest): any toll the cast meets
+    const anyToll = () => !!g.table && castToll(g, obj) + tapToll(g) + (killsCreature(obj.def) ? deathToll(g) : 0) + (obj.def.isCreature ? enterToll(g) + ownEnterToll(g) : 0) + (!obj.def.isPermanent ? gyToll(g) : 0) > 0;
+    if (!selfLossy(obj.def) && !lifeAlt && !anyToll()) return false;
     let info = null; try { info = g.castable(obj, mode || 'hand'); } catch (_) { info = null; } if (!info) return false;
     const alt = lifeAlt && (obj.def.alternative || []).find(x => x && x.name === mode), am = alt && /\bpay (\d+) life\b/i.exec(String(alt.cost || '') + ' ' + String(alt.text || ''));
     const paid = +((info.cost && info.cost.life) || 0) + (am ? +am[1] : 0); if (paid > 0 && paid >= g.you.life) return true;
@@ -4348,7 +4356,7 @@ function makePilot(options) {
     /** "Choose target creature. When that creature dies this turn, …" (Rushed Rebirth, Fatal Fissure): one of ours most likely to
      *  die (damaged, attacking or blocking, then the cheapest), else an opponent's biggest. */
     chooseDelayedDies(g, cands) {
-      const mine = cands.filter(o => (o.home || g) === g), risk = o => (o.damage > 0 ? 2 : 0) + (o.attacking || o.blocking ? 1 : 0);
+      const mine = cands.filter(o => (o.home || g) === g), risk = o => (o.damage > 0 ? 2 : 0) + (o.attacking || g.blockingNow(o) ? 1 : 0);
       if (mine.length) return mine.slice().sort((a, b) => risk(b) - risk(a) || a.def.mv - b.def.mv)[0];
       return cands.slice().sort((a, b) => b.def.mv - a.def.mv)[0] || null;
     },
@@ -4676,7 +4684,7 @@ function makePilot(options) {
     // T187: "you may exile any number of <colour> cards from your hand" (the March cycle): the AI keeps its cards and pays in full
     chooseExileHandAny(g, cands, src) { return []; },
     /** T214: "you may tap any number of untapped creatures you control" for a cut (Explosive Singularity): the ones that are not attacking or blocking. */
-    chooseTapAny(g, cands, src) { return cands.filter(o => !o.attacking && !o.blocking); },
+    chooseTapAny(g, cands, src) { return cands.filter(o => !o.attacking && !g.blockingNow(o)); },
     // back: the token each one sacrificed pays back ("create that many 4/4 … tokens", Angelic Aberration): then any creature
     // clearly smaller than it (a token, or a cheap nontoken creature with no mana ability) goes too
     chooseSacAny(g, cands, src, max, back) {
