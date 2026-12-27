@@ -3025,6 +3025,37 @@ row("a team pump before combat is held when what is left cannot pay any opponent
     check(`${nl} lands, ${prison ? 'Ghostly Prisons' : 'no tax'}: ${nl === 5 && prison ? 'held' : 'castable'}`, nl === 5 && prison ? p === -1 : p > 0, p);
   }
 });
+row("Rofellos's Gift is not cast with no other green card in hand to reveal (mix sims)", () => {
+  for (const green of [0, 2]) {
+    const r = turn(["Rofellos's Gift", 'Utopia Sprawl', 'Grizzly Bears x5', 'Savannah Lions x20', 'Forest x30'], ['Island x8'], (H, g) => { lands(H, 1, 'Forest'); H.put("me:Rofellos's Gift", 'hand'); H.put('me:Utopia Sprawl', 'graveyard'); for (let i = 0; i < green; i++) H.put('me:Grizzly Bears', 'hand'); g.you.library.filter(o => o.def.isLand || nm(o) === 'Grizzly Bears').forEach(o => g.move(o, 'exile')); });
+    check(green ? 'cast, the enchantment comes back' : 'held', green ? did(r.log, /return Utopia Sprawl/) : !did(r.log, /cast Rofellos's Gift/), r.log.filter(s => /Rofellos|Utopia/.test(s)));
+  }
+});
+row("a blink is not spent on a creature whose enters trigger's life loss would kill us (mix135, Be'lakor and Essence Flux at 1 life)", () => {
+  for (const life of [1, 20]) {
+    const r = turn(["Be'lakor, the Dark Master", 'Essence Flux', 'Savannah Lions x20', 'Island x30', 'Swamp x10'], ['Island x8'], (H, g) => { lands(H, 3, 'Island'); H.put("me:Be'lakor, the Dark Master"); g.bf.forEach(o => o.sick = false); H.put('me:Essence Flux', 'hand'); g.you.life = life; g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    check(life === 1 ? 'alive, no blink at 1 life' : 'blinked at 20 life', life === 1 ? r.g.you.life === 1 && !did(r.log, /exile Be'lakor/) : did(r.log, /exile Be'lakor/), [r.g.you.life, r.log.filter(s => /Essence|Be'lakor/.test(s))]);
+  }
+});
+row("Surge of Brilliance draws one for each spell we cast this turn from anywhere but the hand (mix135)", () => {
+  const H = mk({ me: ['Surge of Brilliance', 'Savannah Lions x20', 'Island x30'], op: ['Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  for (let i = 0; i < 4; i++) H.put('me:Island');
+  g.you.castLog = [{ def: { name: 'a' }, from: 'graveyard' }, { def: { name: 'b' }, from: 'hand' }, { def: { name: 'c' }, from: 'exile' }];
+  const w = H.find('me:Surge of Brilliance', ['library', 'hand']); if (w.zone !== 'hand') g.move(w, 'hand'); const h0 = g.you.hand.length;
+  g.cast(w, g.castable(w, 'hand')); H.settle();
+  check('two cards (graveyard, exile; not the hand casts)', g.you.hand.length - (h0 - 1) === 2, g.you.hand.length - (h0 - 1));
+  check('nothing unread', !(g.skips && g.skips.get && g.skips.get('Surge of Brilliance')), g.skips && g.skips.get && [...(g.skips.get('Surge of Brilliance') || [])]);
+});
+row("Swords to Plowshares is not aimed where its controller's gain comes back to us through Vito as a lethal loss (mix137)", () => {
+  for (const [life, vito] of [[5, true], [20, true], [5, false]]) {
+    const H = mk({ me: ['Swords to Plowshares', 'Savannah Lions x20', 'Plains x30'], op: ['Vito, Thorn of the Dusk Rose', 'Shivan Dragon', 'Swamp x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    H.put('me:Plains'); if (vito) H.put('op:Vito, Thorn of the Dusk Rose'); H.put('op:Shivan Dragon');
+    const w = H.find('me:Swords to Plowshares', ['library', 'hand']); if (w.zone !== 'hand') g.move(w, 'hand'); g.you.life = life;
+    const pick = (g.pilot.chooseEnemyTargets(g, H.G('op').bf.filter(o => H.G('op').isCreature(o)), 1, 'exile', null, false, false, w) || []).map(nm).join();
+    check(`${life} life${vito ? ', Vito' : ''}: ${life === 5 && vito ? 'not the 5-power Dragon' : 'the Dragon'}`, life === 5 && vito ? pick !== 'Shivan Dragon' : pick === 'Shivan Dragon', pick);
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

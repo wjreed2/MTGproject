@@ -691,6 +691,9 @@ function readOf(n) {
     const of = n.of || {};
     { const fc = of.text && family(core(of.text)); if (fc && fc.what === 'count' && fc.count === 'counters' && fc.of === 'self') return Object.assign(fc, { words: of.text }); }   // "ribbon counters on this creature" filed as a count
     { const mf = of.text && /^the number of counters on /i.test(String(of.text).trim()) ? moreFamily(core(of.text)) : null; if (mf && mf.count === 'counters') return Object.assign(mf, { words: of.text }); }   // T47: 'the number of counters on Bebop' filed as a count
+    // mix135 (Surge of Brilliance: "Draw a card for each spell you've cast this turn from anywhere other than your hand"): the turn's
+    // casts of ours (castLog) from any zone but the hand
+    if (of.text && (of.types || []).length === 1 && of.types[0] === 'spell' && /^cast this turn from anywhere other than your hand$/i.test(String(of.text).trim())) return { what: 'count', count: 'turn', tally: 'spells', kind: null, whose: 'you', notFrom: 'hand', words: of.text, t22: true };
     if (of.text && /^creatures? you(?:'ve)? attacked with this turn$/i.test(String(of.text).trim())) return { what: 'count', count: 'turn', tally: 'attackedWith', whose: 'you', words: of.text };   // T326 (Search Party Captain: filter.js quantity0, Game turnLog 'attackedWith')
     { const pc = of.text && /\bcounters? you have$/i.test(String(of.text).trim()) ? family(core('for each ' + String(of.text).trim().toLowerCase())) : null; if (pc && pc.what === 'pctr') return Object.assign(pc, { words: of.text }); }   // T212: 'experience counter you have' filed as a count (Atreus)
     if (/^that player controls that didn'?t attack this turn$/i.test(String(of.text || '').trim()) && (of.types || []).join() === 'creature') return { what: 'count', count: 'notAttacked', perPlayer: true, words: of.text, t22: true };   // T212: Kratos, filed as a count of creatures

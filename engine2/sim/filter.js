@@ -2327,6 +2327,7 @@ function turnTally(g, r, ctx) {
     if (r.tally === 'discarded') return h.turnLog('discarded').length;   // P35e
     if (r.tally === 'attackedWith') return h.turnLog('attackedWith').length;
     if (r.tally === 'dilemma') return h.turnLog('dilemma').length;   // c5c34c (Captain Benjamin Sisko)   // T326 (Search Party Captain)
+    if (r.tally === 'spells' && r.notFrom) return (h.you.castLog || []).filter(c => c && c.from && c.from !== r.notFrom).length;   // (mix135 Surge of Brilliance: read/amount.js notFrom)
     if (r.tally === 'spells') { const n = r.kind === 'creature' ? (h.you.creatureSpellsThisTurn || 0) : r.kind === 'instant and sorcery' ? (h.you.instSorcSpellsThisTurn || 0) : r.kind === 'noncreature' ? (h.you.spellsThisTurn || 0) - (h.you.creatureSpellsThisTurn || 0) : (h.you.spellsThisTurn || 0); return n; }
     if (r.tally === 'died' && r.nontoken) return h.turnLog('died').filter(x => !x.token).length;   // c5 (Tobias, Doomed Conqueror)
     if (r.tally === 'died' && !r.sub) return h.diedThisTurn || 0;

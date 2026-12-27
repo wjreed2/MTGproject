@@ -359,6 +359,8 @@ function makePilot(options) {
   // What re-using this permanent's own "when this enters" triggers is worth.
   function etbValue(g, o) {
     if (o.isToken) return 0;
+    // (mix135, Be'lakor blinked at 1 life): an enters trigger whose own life loss is all of our life is no value: it kills us
+    { const L = etbLoss(g, o); if (L > 0 && L >= g.you.life && !g.lifeFrozen?.()) return -100; }
     let v = 0;
     for (const rec of o.def.triggers) { const tr = rec.a.trigger; if (tr.event === 'etb' && tr.subject && tr.subject.or_self) v += Math.max(0, effects.estimate(g, rec.a.effects, {})); }
     return v;
@@ -1063,6 +1065,13 @@ function makePilot(options) {
     const zero = n => { if (!n || !(n.kind === 'count' || n.kind === 'variable') || (n.of && typeof n.of === 'object' && n.of.text && !/^with an? [+\-\w/]+ counters? on (?:it|them)$/i.test(String(n.of.text).trim()))) return false; let v = null; try { v = F.quantity(g, n, live, 1); } catch (_) { v = null; } return v === 0; };
     // (house71, Vengeful Regrowth cast with no land card in our graveyard: "Create that many 4/2 … tokens"): "that many" counts the dead step
     if (prevDead && e.n && /\bthat (?:creature|permanent|card)'?s?\b|\bthis way\b|\bthe sacrificed\b|^that many$/i.test(String(e.n.formula || '').trim())) return true;
+    // house mix (Rofellos's Gift, "Reveal any number of green cards in your hand. Return an enchantment card from your graveyard to
+    // your hand for each card revealed this way.", cast with no other green card in hand): a count of the cards a dead step revealed
+    if (prevDead && e.n && e.n.kind === 'count' && e.n.of && typeof e.n.of === 'object' && /\brevealed this way$/i.test(String(e.n.of.text || '').trim())) return true;
+    // ... and that reveal: "any number of <kind> cards in your hand" with no card there of that kind but the spell itself
+    if (e.op === 'reveal' && e.n && e.n.kind === 'variable' && /^any number of [a-z ]*cards? in your hand$/i.test(String(e.n.formula || '').trim()) && e.target && e.target.who === 'you' && e.target.object && e.target.object.zone === 'hand' && g.you && g.you.hand) {
+      let any = true; try { any = g.you.hand.some(o => o !== (ctx && ctx.src) && F.matches(g, Object.assign({}, e.target.object, { zone: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
+      if (!any) return true; }
     const f = e.target && e.target.object;
     // (house replay 20261232: a probe with words the filter cannot read logged Agadeem's Awakening's "that each have a different mana
     // value X or less" as a gap 16 times; a filter with words is never judged here, so it never counts as dead)
@@ -1591,6 +1600,17 @@ function makePilot(options) {
       if (e && e.op === 'lose_life' && (!e.target || e.target.who === 'you') && e.n && e.n.kind === 'variable') { const m = /^(?:equal to )?(?:that creature'?s|that card'?s|that permanent'?s|its) (power|toughness|mana value)$/i.exec(String(e.n.formula || '').trim()); if (m) return m[1].toLowerCase(); }
     return null;
   }
+  /** mix137 (Swords to Plowshares at 6 life on an 11-power creature whose controller had Vito, Thorn of the Dusk Rose): "Its controller
+   *  gains life equal to its power" after the spell's target: the stat given, else null. */
+  function giftStat(d) {
+    for (const r of [].concat(d.statics || [], d.activated || [])) for (const e of (r && r.a && r.a.effects) || [])
+      if (e && e.op === 'gain_life' && e.target && e.target.who === 'controller' && e.n && e.n.kind === 'variable') { const m = /^(?:equal to )?its (power|toughness|mana value)$/i.exec(String(e.n.formula || '').trim()); if (m) return m[1].toLowerCase(); }
+    return null;
+  }
+  /** "Whenever you gain life, target opponent / each opponent loses that much life" (Vito, Sanguine Bond) on player h's side. */
+  const drainsBack = h => !!(h && h.bf && h.bf.some(x => !x.phasedOut && (x.def.triggers || []).some(q => { const t = q && q.a && q.a.trigger; return t && t.event === 'lifegain' && t.controller_scope === 'you' && !t.condition
+    && (q.a.effects || []).some(y => y && y.op === 'lose_life' && y.target && /opponent/.test(String(y.target.who || '')) && y.n && /^that much$/i.test(String(y.n.formula || '').trim())); })));
+  const giftKills = (g, o, k) => !!(k && o && o.def && o.home && o.home !== g && drainsBack(o.home) && statOf(o, k) >= g.you.life && !g.lifeFrozen?.());
   function statOf(o, k) { const h = o.home || o.game || null; if (k === 'mana value') return o.def.mv || 0; const c = h && h.chars ? h.chars(o) : null; return c ? c[k] : (k === 'power' ? o.def.basePower : o.def.baseToughness) || 0; }
   function discardWayPick(g, src, only) {
     // (Narset of the Ancient Way's −2: "… deals damage equal to that card's mana value to target creature or planeswalker": the damage
@@ -1813,7 +1833,7 @@ function makePilot(options) {
   const ownCountAfter = (g, of, obj) => {
     if (!of || of.zone || (of.controller && of.controller !== 'you')) return 0;
     const fits = o => { try { return F.matches(g, of, o, obj) !== false; } catch (_) { return false; } };
-    let n = g.bf.filter(fits).length + (fits(obj) ? 1 : 0);
+    let n = g.bf.filter(fits).length + (fits(obj) && !g.bf.includes(obj) ? 1 : 0);   // (a permanent already out, as a blink sees it: once)
     const subs = (of.sub || []).map(x => String(x).toLowerCase());
     for (const o of g.bf.concat(g.you.command || [])) { if (o === obj || o.phasedOut) continue;
       for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'cast_spell' || t.controller_scope !== 'you') continue;
@@ -1822,13 +1842,25 @@ function makePilot(options) {
         for (const e of r.a.effects || []) if (e && e.op === 'create_token' && e.token && (!subs.length || subs.some(sb => new RegExp('\\b' + sb + '\\b', 'i').test(String(e.token.types || '') + ' ' + String(e.token.name || ''))))) n += e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : 1; } }
     return n;
   };
+  // The life a permanent's own enters trigger makes us lose, unconditionally: a fixed number, a count of our permanents once it is in
+  // (ownCountAfter), or (mix135, Be'lakor, the Dark Master blinked by Essence Flux at 1 life: "you draw X cards and you lose X life,
+  // where X is the number of Demons you control") an X its words count the same way
+  const etbLoss = (g, obj) => { const d = obj && obj.def; if (!d) return 0;
+    let n = 0;
+    for (const r of d.triggers || []) { const t = r && r.a && r.a.trigger;
+      if (!t || t.event !== 'etb' || !t.subject || !t.subject.or_self || t.subject.types || t.condition || /\bmay\b/i.test(String(r.a.text || ''))) continue;
+      const xm = /\bwhere X is the number of ([A-Z][a-z]+?)s you control\b/.exec(String(r.a.text || ''));
+      for (const x of r.a.effects || []) { if (!x || x.op !== 'lose_life' || x.condition || (x.target && x.target.who !== 'you') || !x.n) continue;
+        if (x.n.kind === 'fixed') n += +x.n.value || 0;
+        else if (x.n.kind === 'count') n += ownCountAfter(g, x.n.of, obj);
+        else if (x.n.kind === 'x' && xm) n += ownCountAfter(g, { sub: [xm[1]], controller: 'you' }, obj); } }
+    return n; };
   const lethalSelfLoss = (g, obj) => {
     const d = obj && obj.def; if (!d) return false;
     // (mix51, Lord of Tresserhorn cast at 1 life: "When this creature enters, you lose 2 life, …"): a permanent's own enters trigger
     // with an unconditional fixed loss of ours as large as our life
     if (d.isPermanent) {
-      const fixed = (d.triggers || []).filter(r => r && r.a && r.a.trigger && r.a.trigger.event === 'etb' && r.a.trigger.subject && r.a.trigger.subject.or_self && !r.a.trigger.subject.types && !r.a.trigger.condition && !/\bmay\b/i.test(String(r.a.text || '')))
-        .flatMap(r => r.a.effects || []).filter(x => x && x.op === 'lose_life' && !x.condition && (!x.target || x.target.who === 'you') && x.n && (x.n.kind === 'fixed' || x.n.kind === 'count')).reduce((n, x) => n + (x.n.kind === 'fixed' ? +x.n.value || 0 : ownCountAfter(g, x.n.of, obj)), 0);
+      const fixed = etbLoss(g, obj);
       if (fixed > 0 && fixed >= g.you.life && !g.lifeFrozen?.()) return true;
       // (mix52, Transcendence cast at 20 or more life: "When you have 20 or more life, you lose the game"): a state trigger of its own
       // that makes us lose the game, its condition already true
@@ -1846,13 +1878,13 @@ function makePilot(options) {
     // opponent dies of it too
     { const each = (d.statics || []).flatMap(x => (x.a && x.a.effects) || []).filter(x => x && x.op === 'damage' && !x.condition && x.target && x.target.who === 'each_player' && x.n && x.n.kind === 'fixed').reduce((n, x) => n + (+x.n.value || 0), 0);
       if (each > 0 && each >= g.you.life && !g.lifeFrozen?.() && !(g.table && g.livingOpps().every(o => o.game && o.game.you.life <= each))) return true; }
-    const k = selfLossStat(d); if (!k) return false;
+    const k = selfLossStat(d), gk = giftStat(d); if (!k && !gk) return false;
     const e = (d.statics || []).flatMap(x => (x.a && x.a.effects) || []).find(x => x && x.target && x.target.n_targets && x.target.object);
     if (!e) return false;
     const f = e.target.object, games = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
     const pool = f.zone === 'graveyard' ? games.flatMap(h => h.you.graveyard.map(o => [h, o])) : games.filter(h => h !== g).flatMap(h => h.bf.map(o => [h, o]));   // (a removal spell aims at an opponent's)
     let fits = []; try { fits = pool.filter(([h, o]) => F.matches(h, Object.assign({}, f, { zone: null, text: null }), o, obj)); } catch (_) { return false; }
-    return fits.length > 0 && fits.every(([, o]) => statOf(o, k) >= g.you.life);
+    return fits.length > 0 && fits.every(([, o]) => (k && statOf(o, k) >= g.you.life) || giftKills(g, o, gk));
   };
   // house36 (Bill the Pony cast at 1 life into an opponent's Aether Sting, "Whenever an opponent casts a creature spell, this
   // enchantment deals 1 damage to that player"): the fixed damage or life loss other players' cast triggers deal to this spell's
@@ -5518,6 +5550,9 @@ function makePilot(options) {
       // at a 4-toughness commander): a target whose stat that loss counts would take our life to 0 is never chosen
       { const sp = src || (g.announcingSrc && g.announcingSrc.def ? g.announcingSrc : null) || (g.casting && g.casting.obj), lossStat = sp && sp.def ? selfLossStat(sp.def) : null;
         if (lossStat) cands = cands.filter(o => !(o && o.def && !o.kind) || statOf(o, lossStat) < g.you.life); }
+      // mix137: a target whose controller's gain from the spell comes back to us as a loss as large as our life is never chosen
+      { const sp = src || (g.announcingSrc && g.announcingSrc.def ? g.announcingSrc : null) || (g.casting && g.casting.obj), gk = sp && sp.def ? giftStat(sp.def) : null;
+        if (gk) cands = cands.filter(o => !(o && o.def && !o.kind) || !giftKills(g, o, gk)); }
       // house44 (Lazotep Sliver's enters destroy, at 10 life, aimed at Scuttling Doom Engine, "When this creature dies, it deals 6 damage
       // to target opponent or planeswalker"): an opponent's creature whose own dies trigger would take our life is not killed
       if ((op === 'destroy' || op === 'damage' || op === 'exile' || op === 'bounce') && !g.lifeFrozen?.()) cands = cands.filter(o => !(o && o.def && !o.kind && o.home && o.home !== g && o.zone === 'battlefield') || deathBlow(o, op === 'exile' || op === 'bounce') < g.you.life);
