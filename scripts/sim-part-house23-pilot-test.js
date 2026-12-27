@@ -3108,6 +3108,25 @@ row("attackers whose own attack draws feed an opponent's Razorkin Needlehead pas
     check(life === 3 ? 'alive at 3 life' : 'all three attack at 20', life === 3 ? r.g.you.life > 0 : did(r.log, /attack with 3× Savannah Lions/), [r.g.you.life, r.log.filter(s => /attack with/.test(s))]);
   }
 });
+row("weighing attack tolls records no gap for a \"whenever you attack\" trigger it cannot read (mix149 Krydle of Baldur's Gate)", () => {
+  const r = turn(["Krydle of Baldur's Gate", 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 2, 'Swamp'); H.put("me:Krydle of Baldur's Gate"); g.bf.forEach(o => o.sick = false); });
+  const sk = [...((r.g.skips && r.g.skips.get("Krydle of Baldur's Gate")) || [])];
+  check('attacks', did(r.log, /attack with Krydle/), r.log.filter(s => /attack/.test(s)));
+  check('no filter gap', !sk.some(s => /^filter:/.test(s)), sk);
+});
+row('a ritual whose mana only casts artifacts or creatures waits for one to buy (mix148 Geosurge)', () => {
+  for (const extra of [null, 'Shivan Dragon']) {
+    const r = turn(['Geosurge', 'Kumano Faces Kakkazan', 'Shivan Dragon', 'Mountain x30'], ['Island x8'], (H, g) => { lands(H, 4, 'Mountain'); g.you.hand.filter(o => !o.def.isLand).forEach(o => g.move(o, 'library')); for (const n of ['Geosurge', 'Kumano Faces Kakkazan'].concat(extra ? [extra] : [])) { const c = g.you.library.find(o => o.def.name === n); g.move(c, 'hand'); } g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    check(extra ? 'cast for Shivan Dragon' : 'held with only Kumano', extra ? did(r.log, /cast Shivan Dragon/) : !did(r.log, /cast Geosurge/), r.log.filter(s => /cast /.test(s)));
+  }
+});
+row("a spell cast from Valgavoth's exile for life equal to its mana value is held when that life is ours (mix150 g47)", () => {
+  for (const life of [6, 20]) {
+    const r = turn(['Valgavoth, Terror Eater', 'Swamp x30'], ['Shivan Dragon x8', 'Island x8'], (H, g) => { H.put('me:Valgavoth, Terror Eater'); const a = H.G('op'); const sd = a.you.library.find(o => o.def.name === 'Shivan Dragon'); a.move(sd, 'graveyard'); g.you.life = life; });
+    const ex = r.g.you.exile ? r.g.you.exile.length : -1;
+    check(life === 6 ? 'not paid away at 6 life (only after lifelink)' : 'cast at 20 life', life === 6 ? r.g.you.life > 0 : did(r.log, /cast Shivan Dragon/), [r.g.you.life, ex, r.log.filter(s => /Shivan|Valgavoth|life/.test(s)).slice(0, 8)]);
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

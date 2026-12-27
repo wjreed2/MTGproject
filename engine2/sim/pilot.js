@@ -1463,13 +1463,17 @@ function makePilot(options) {
     // A ritual is cast for what its mana buys: something in hand (or the commander) that it brings within reach.
     if (ex('ritual') && !d.isPermanent && g.you && !g._ritual && !castTriggers(g, obj)) {
       const effs = spellEffects(d);
-      if (effs.length && effs.every(e => e.op === 'add_mana')) {
+      // mix148 (Geosurge, "Spend this mana only to cast artifact or creature spells", cast with only an enchantment to buy): a
+      // spend-only restriction rides along, and what the mana reaches has to fit it
+      const spendOnly = effs.filter(e => e.op === 'restriction' && e.restriction_kind === 'spend_only' && e.target && e.target.object);
+      const fitsSpend = o => spendOnly.every(r => { const ob = r.target.object; try { return F.matches(g, (ob.types || []).length ? Object.assign({}, ob, { text: null }) : ob, o, obj) !== false; } catch (_) { return true; } });
+      if (effs.some(e => e.op === 'add_mana') && effs.every(e => e.op === 'add_mana' || spendOnly.includes(e))) {
         let made = 0; const cols = new Set();
-        for (const e of effs) { const n = e.n ? F.quantity(g, e.n, { src: obj }, null) : RM.count(e, d.text); const u = n == null || !Number.isFinite(n) ? null : (n > 0 ? g.manaUnits(obj, e, Math.min(n, 50), d.text) : []); made += u ? u.length : 1; for (const x of u || []) for (const ch of String(x)) cols.add(ch); }
+        for (const e of effs.filter(x => x.op === 'add_mana')) { const n = e.n ? F.quantity(g, e.n, { src: obj }, null) : RM.count(e, d.text); const u = n == null || !Number.isFinite(n) ? null : (n > 0 ? g.manaUnits(obj, e, Math.min(n, 50), d.text) : []); made += u ? u.length : 1; for (const x of u || []) for (const ch of String(x)) cols.add(ch); }
         const avail = g.available(), after = avail - d.mv + made;
         // Its coloured mana has to be the right colour for what it is buying.
         const off = o => ((o.def.cost && o.def.cost.pips) || []).filter(pp => ![...cols].some(ch => String(pp).includes(ch))).length;
-        const reach = o => { const mv = o.def.mv + (o.isCommander ? 2 * g.you.commanderCasts : 0); return mv > avail - d.mv && mv <= after && off(o) <= avail - d.mv; };
+        const reach = o => { const mv = o.def.mv + (o.isCommander ? 2 * g.you.commanderCasts : 0); return mv > avail - d.mv && mv <= after && off(o) <= avail - d.mv && fitsSpend(o); };
         g._ritual = true;
         let wants = false;
         try { wants = g.you.hand.some(o => o !== obj && !o.def.isLand && reach(o) && priority(g, o) > 0) || !!(g.commander && g.commander.zone === 'command' && reach(g.commander));
@@ -1952,6 +1956,9 @@ function makePilot(options) {
   const castToll = (g, obj) => {
     if (!g.table || !obj || !obj.def) return 0;
     let n = pendingCastToll(g);
+    // (mix150 g47, Victimize cast from Valgavoth's exile at 3 life: "pay life equal to its mana value rather than pay its mana cost",
+    // Game#exilePlayable's playLife): the life paid is a toll of the cast
+    if (obj.playLife && obj.zone === 'exile' && !obj.def.isLand) n += +obj.def.mv || 0;
     // (mix60, Flame Rift cast at 2 life beside its own Eidolon of the Great Revel, "Whenever a player casts a spell with mana value 3
     // or less, this deals 2 damage to that player": a trigger of ours on any player's cast counts too)
     for (const h of g.table.games) { if (h.eliminated) continue;
@@ -6149,10 +6156,14 @@ function makePilot(options) {
       const tollOf = a => { let n = 0;
         for (const o of g.bf) { if (o.phasedOut) continue;
           for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'attack' || t.controller_scope !== 'you' || t.condition || t.once_each_turn) continue;
-            let fit = false; try { fit = !t.subject || F.matches(g, t.subject, a, o) !== false; } catch (_) { fit = false; } if (!fit) continue;
+            let k = 0;
             for (const e of r.a.effects || []) { if (!e || e.condition || optional(r, e) || !e.n || e.n.kind !== 'fixed') continue;
-              if (e.op === 'draw' && (!e.target || e.target.who === 'you')) n += per * (+e.n.value || 0);
-              else if (e.op === 'lose_life' && (!e.target || e.target.who === 'you')) n += +e.n.value || 0; } } }
+              if (e.op === 'draw' && (!e.target || e.target.who === 'you')) k += per * (+e.n.value || 0);
+              else if (e.op === 'lose_life' && (!e.target || e.target.who === 'you')) k += +e.n.value || 0; }
+            if (!k) continue;
+            // (mix149 Krydle of Baldur's Gate, "whenever you attack": a subject this check cannot read is not a gap of the card)
+            const s0 = g.skip; let fit = false; g.skip = () => {}; try { fit = !t.subject || F.matches(g, t.subject, a, o) !== false; } catch (_) { fit = false; } finally { g.skip = s0; }
+            if (fit) n += k; } }
         return n; };
       const tolls = new Map(list.map(a => [a, tollOf(a)]));
       let tot = [...tolls.values()].reduce((k, v) => k + v, 0); if (tot < g.you.life) return list;
