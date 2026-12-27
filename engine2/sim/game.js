@@ -13787,6 +13787,8 @@ class Game {
     // T326 (Vesuvan Shapeshifter): "As this creature enters or is turned face up, you may choose another creature …": the enter copy's
     // choice again as it is turned face up (read/replacement.js clone faceUp; copy-fx.js, until it is turned face down)
     for (const rec of real.replacements || []) { const k = R.classifyReplacement(rec); if (k && k.kind === 'clone' && k.faceUp) { this.faceUpCopy(obj, k); break; } }
+    // 107.3: a morph cost's X not paid (turned face up by an effect: mix160 g25, Ugin's Mastery turning up Bane of the Living) is 0
+    if (x == null) { const m = morphOf(real); if (m && m.cost && m.cost.x) x = 0; }
     this.emit('turned_face_up', x != null ? { obj, faceUpX: x } : { obj });
     return true;
   }

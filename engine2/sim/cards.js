@@ -3856,6 +3856,10 @@ function tokenDef(spec) {
   // data files it on a card (Goblin Rabblemaster), read by read/restriction.js
   { const ma = /^creatures you control attack each combat if able\.?$/i.exec(String(spec.abilities_text || '').trim());
     if (ma && !tokAbs) tokAbs = [{ kind: 'static', text: ma[0], effects: [{ op: 'restriction', restriction_kind: 'must_attack', target: { who: 'you', object: { types: ['creature'], controller: 'you', all: true } }, duration: 'while_condition', text: ma[0] }] }]; }
+  // The City on the Edge of Forever's Human: "Permanents can't phase in.": the static as the data files it on a card (Disciple of Caelus
+  // Nin; read/restriction.js no_phase_in, Game#phaseIn)
+  { const np = /^["“]?(permanents can'?t phase in\.?)["”]?$/i.exec(String(spec.abilities_text || '').trim());
+    if (np && !tokAbs) { tokAbs = [{ kind: 'static', text: np[1], effects: [{ op: 'restriction', restriction_kind: 'other', text: np[1] }] }]; kwUnbuilt = null; } }
   // T222: "This creature can't block." on a token (Twisted Sewer-Witch's Rat): the card entry read/restriction.js reads (Table#canBlock)
   if (!tokAbs && /^["“]?this (?:creature|token) can'?t block\.?["”]?$/i.test(String(spec.abilities_text || '').trim())) { def.restrictions.push({ kind: 'cant_block', text: "This creature can't block." }); tokAbs = []; kwUnbuilt = null; }
   if (/\bthis token can'?t attack or block alone\b/i.test(spec.abilities_text || '')) def.restrictions.push({ text: "This creature can't attack alone." }, { text: "This creature can't block alone." });   // (one rule each: read/restriction.js cardRead reads one side per line)
