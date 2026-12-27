@@ -527,8 +527,6 @@
      "the deck check never saw this work: 20 | Thunderwave deals 6 damage to each creature your opponents control."
     ],
     "Treasure Chest": [
-     "the deck check never saw this work: 20 | Search your library for a card.",
-     "the deck check never saw this work: If it's an artifact card, you may put it onto the battlefield.",
      "the deck check never saw this work: {4}, Sacrifice this artifact: Roll a d20.",
      "the deck check never saw this work: — You lose 3 life."
     ],
@@ -1466,10 +1464,6 @@
   "precon-ranar-foretell": {
    "hash": "b2f068c4bacb4da98805c3fb2d0e47988d178a19",
    "problems": {
-    "Arcane Artisan": [
-     "the deck check never saw this work: If a creature card is exiled this way, that player creates a token that's a copy of that card.",
-     "the deck check never saw this work: When this creature leaves the battlefield, exile all tokens created with it at the beginning of the next end step."
-    ],
     "Day of the Dragons": [
      "the deck check never saw this work: Then return the exiled cards to the battlefield under your control."
     ],
