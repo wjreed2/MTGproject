@@ -1107,6 +1107,14 @@ function makePilot(options) {
       let any = true; try { const mine = o => (o.home || g) === g && o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o);
         any = g.phase === 'combat' ? g.bf.some(o => mine(o) && o.attacking) : /^(?:untap|upkeep|draw|pre|main1)$/.test(String(g.phase)) ? g.bf.some(o => mine(o) && canAttack(g, o)) : !/^(?:main2|end)$/.test(String(g.phase)); } catch (_) { any = true; }
       if (!any) return true; }
+    // house82 game 11 (Warhorn Blast, "Creatures you control get +2/+1 until end of turn", cast in the first main phase for 5 with every
+    // opponent behind Ghostly Prison / Windborn Muse, no mana left to attack): a team pump until end of turn before our combat is
+    // worth nothing when what is left after paying for it cannot pay any opponent's attack tax for one attacker
+    if (e.op === 'pump' && f && f.all && f.controller === 'you' && !f.zone && e.duration === 'eot' && e.pump && +e.pump.p > 0 && g.table && g.table.active === g && g.table.attackTax
+      && /^(?:upkeep|draw|pre|main1)$/.test(String(g.phase)) && ctx && ctx.src && ctx.src.def && ctx.src.zone !== 'battlefield' && typeof g.available === 'function') {
+      let dead = false; try { const opps = g.livingOpps(), left = g.available() - (+ctx.src.def.mv || 0);
+        dead = opps.length > 0 && opps.every(p => g.table.attackTax(g, p.game) > Math.max(0, left)); } catch (_) { dead = false; }
+      if (dead) return true; }
     // tw a81 game 15 (Intervention Pact cast in its own main phase: "The next time a source of your choice would deal damage to you this
     // turn, prevent that damage"): a shield for this turn only, in our own turn with no opposing item on the stack, guards nothing
     if (e.op === 'prevent_damage' && e.duration === 'eot' && e.target && e.target.who === 'you' && /\ba source of your choice would deal damage to you this turn\b/i.test(String(e.text || '')) && g.table && g.table.active === g

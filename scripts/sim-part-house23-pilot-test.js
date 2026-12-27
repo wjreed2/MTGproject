@@ -3013,6 +3013,18 @@ row("Cryptic Pursuit exiles a face-down creature that dies when it is an instant
   check('the face-up creature card stays in the graveyard', g.you.graveyard.some(o => nm(o) === 'Savannah Lions'), g.you.graveyard.map(nm));
   check('nothing unread', !(g.skips && g.skips.get && g.skips.get('Cryptic Pursuit')), g.skips && g.skips.get && [...(g.skips.get('Cryptic Pursuit') || [])]);
 });
+row("a team pump before combat is held when what is left cannot pay any opponent's attack tax (house82 g11, Warhorn Blast)", () => {
+  for (const [nl, prison] of [[5, true], [5, false], [9, true]]) {
+    const pr = prison ? ['Ghostly Prison'] : [];
+    const H = mk({ me: ['Warhorn Blast', 'Savannah Lions x3', 'Plains x30'], op: pr.concat(['Island x8']), op2: pr.concat(['Plains x8']) }, { ai: true, cards }); const g = H.G('me');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    for (let i = 0; i < nl; i++) H.put('me:Plains'); H.put('me:Savannah Lions'); H.put('me:Savannah Lions'); g.bf.forEach(o => o.sick = false);
+    if (prison) { H.put('op:Ghostly Prison'); H.put('op2:Ghostly Prison'); }
+    const w = H.find('me:Warhorn Blast', ['library', 'hand']); if (w.zone !== 'hand') g.move(w, 'hand'); g.table.active = g; g.phase = 'main1';
+    const p = g.pilot.priority(g, w);
+    check(`${nl} lands, ${prison ? 'Ghostly Prisons' : 'no tax'}: ${nl === 5 && prison ? 'held' : 'castable'}`, nl === 5 && prison ? p === -1 : p > 0, p);
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
