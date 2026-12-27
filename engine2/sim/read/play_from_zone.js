@@ -1568,6 +1568,8 @@ function read(e, a, def, nested) {
   // turn, played as this player's (Game#oppHandPlay, Game#oppPlayCards)
   if (e && e.op === 'play_from_zone' && e.zone_from === 'hand' && /^at the beginning of your upkeep, choose target opponent\. this turn, that player can'?t cast spells or activate abilities and plays with their hand revealed\. you may play lands and cast spells from that player'?s hand this turn\.?$/.test(lc((a && a.text) || (def && def.text)))) return { key: 'opp_hand', form: 'opp_hand', dur: 'turn' };
   const r = readCore(e, a, def, nested);
+  // D4f (Triple Triad): "the card you own exiled this way and each other card exiled this way with lesser mana value than it" (effects.js permit)
+  if (r && r.form === 'permit' && /\bthe card you own exiled this way and each other card exiled this way with lesser mana value than it\b/i.test(String((e && e.text) || ''))) r.lessThanOwn = true;
   const c = e && e.condition && lc(String(e.condition.text || '').trim()).replace(/\.$/, '');
   if (r && r.form && r.form !== 'unread' && !r.unread && c && c.length > 12 && !/^(?:if|when|whenever|unless|as long as|during|only)\b/.test(c) && lc(e.text).includes(c)) r.condRead = true;
   return r;

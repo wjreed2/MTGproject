@@ -12374,6 +12374,8 @@ const OPS = {
           g.note(`    may ${rd.verb || 'play'} one of ${pool.map(o => o.def.name).join(', ')} ${DUR_WORDS[rd.dur] || ''}`.trimEnd());
           return true;
         }
+        // D4f (Triple Triad, rd.lessThanOwn): "the card you own exiled this way and each other card exiled this way with lesser mana value than it"
+        if (rd.lessThanOwn) { const real = o => (o.stolen && o.stolen.card) || o, own = pool.find(o => (real(o).home || g) === g); pool = own ? pool.filter(o => o === own || (real(o).def.mv || 0) < (real(own).def.mv || 0)) : []; }
         if (rd.nonland) pool = pool.filter(o => !o.def.isLand);   // T301: "Choose a nonland card exiled this way" (Author of Shadows)
         // e3 (Ensign Pavel Chekov, rd.perOwner 'land'): one land card of each opponent's, chosen as it resolves (the AI: a name it does not
         // control yet, then any)
@@ -22520,7 +22522,11 @@ function putOf(g, e, ctx, rd, f) {
     // the filter's (the data's types); the choice is an opponent's: the AI opponent gives the least of them (mana value, then size)
     const oppPick = !!(f && /^an opponent chooses an? [a-z]+ card from among them$/i.test(String(f.text || '').trim()));
     const fx2 = oppPick ? Object.assign({}, fx, { text: null }) : fx;
-    let picks = (rp ? [rp] : ctx.revealed).filter(o => o.zone === 'library' && o.def.isPermanent && F.matches(g, fx2, o, ctx.src));
+    // D4f (Birthing Ritual): "a creature card with mana value X or less from among those cards …, where X is 1 plus the sacrificed
+    // creature's mana value": the X of the put's own amount, known now that the sacrifice happened
+    const xr = g._runX, xq = e.n && e.n.kind === 'variable' && f && /\bmana value x or less\b/i.test(String(f.text || '')) ? F.quantity(g, e.n, ctx, null) : null;
+    if (xq != null && Number.isFinite(xq)) g._runX = xq;
+    let picks; try { picks = (rp ? [rp] : ctx.revealed).filter(o => o.zone === 'library' && o.def.isPermanent && F.matches(g, fx2, o, ctx.src)); } finally { g._runX = xr; }
     if (oppPick && picks.length > 1) { if (!g.livingOpps().length) return skip(g, ctx, 'put onto the battlefield: an opponent chooses, and there is none'); picks = [picks.slice().sort((x, y) => (x.def.mv || 0) - (y.def.mv || 0) || ((x.def.basePower || 0) + (x.def.baseToughness || 0)) - ((y.def.basePower || 0) + (y.def.baseToughness || 0)))[0]]; g.note(`    an opponent chooses ${picks[0].def.name}`); }
     // T326 (Smelting Vat, read/play_from_zone.js rd.totalMvCap): up to rd.upToN of them, mana values summed within the sacrificed
     // permanent's; the AI takes the most mana value it can, the person picks (a pick over the cap: the AI's instead)
