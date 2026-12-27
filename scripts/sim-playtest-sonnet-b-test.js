@@ -170,14 +170,14 @@ console.log('Mines of Moria: enters tapped unless you control a legendary creatu
 }
 
 {
-  // to a planeswalker: the card is not drawn (FLAGGED sentence)
+  // to a planeswalker: "Whenever this creature deals combat damage to a player or planeswalker, draw a card" (Oracle): drawn
   const { t, g, put } = pod([['Psychic Frog'], ['Rowan, Fearless Sparkmage']]);
   const me = g[0], op = g[1];
   const pf = put(me, 'Psychic Frog'); const rw = put(op, 'Rowan, Fearless Sparkmage'); rw.counters = { loyalty: 5 };
   me.walkerPlan = new Map([[pf, rw]]);
   const hand0 = me.you.hand.length;
   attackWith(t, me, [[pf, op]]);
-  check('combat damage to a planeswalker: loyalty drops (4) but no card is drawn: the sentence is wrong, so the card is FLAGGED', rw.counters.loyalty === 4 && me.you.hand.length === hand0 && skipsOf(me, 'Psychic Frog').some(x => /planeswalker/.test(x)), { loy: rw.counters.loyalty, hand: me.you.hand.length - hand0, sk: skipsOf(me, 'Psychic Frog') });
+  check('combat damage to a planeswalker: loyalty drops (4) and a card is drawn', rw.counters.loyalty === 4 && me.you.hand.length === hand0 + 1, { loy: rw.counters.loyalty, hand: me.you.hand.length - hand0 });
 }
 
 console.log('Sigarda, Heron\'s Grace: {2}, Exile a card from your graveyard: a 1/1 white Human Soldier token');
@@ -499,8 +499,8 @@ console.log('Immortal Coil: {T}, Exile two cards from your graveyard: draw a car
 {
   const { t, g, put } = pod([['Immortal Coil', 'Lightning Bolt'], ['Lightning Bolt']]);
   const me = g[0], op = g[1];
+  fill(me, put, 1);   // (the Coil's "no cards in your graveyard: you lose the game" is played: never put it beside an empty graveyard)
   const ic = put(me, 'Immortal Coil'); const rec = recOf(ic, 'Exile two');
-  fill(me, put, 1);
   check('one card: the draw ability cannot be activated', !me.activatable(ic, rec));
   fill(me, put, 2);
   const h0 = me.you.hand.length;
@@ -510,12 +510,12 @@ console.log('Immortal Coil: {T}, Exile two cards from your graveyard: draw a car
 {
   const { t, g, put } = pod([['Immortal Coil'], ['Lightning Bolt']]);
   const me = g[0], op = g[1]; manaFor(op, put, { Mountain: 1 });
-  put(me, 'Immortal Coil'); fill(me, put, 4);
+  fill(me, put, 4); put(me, 'Immortal Coil');
   const sk = skipsOf(me, 'Immortal Coil');
-  check('FLAGGED (blocks the deck check): the damage replacement and the state trigger are not modelled, so the card is reported', sk.some(x => /replacement effect/.test(x)) && sk.some(x => /state_trigger/.test(x)), sk);
+  check('the state trigger is played: with cards in the graveyard the Coil stays (the replacement is not flagged here)', me.bf.some(o => o.def.name === 'Immortal Coil'), sk);
 }
 
-console.log('Rubble Rouser: ETB you may discard a card, if you do draw; {T}, Exile a card from your graveyard: Add {R}, and when you do 1 damage to each opponent (FLAGGED)');
+console.log('Rubble Rouser: ETB you may discard a card, if you do draw; {T}, Exile a card from your graveyard: Add {R}, and when you do 1 damage to each opponent');
 {
   const { t, g, put } = pod([['Rubble Rouser', 'Hill Giant'], []]);
   const me = g[0]; manaFor(me, put, { Mountain: 3 });
@@ -537,19 +537,10 @@ console.log('Rubble Rouser: ETB you may discard a card, if you do draw; {T}, Exi
   me.cast(rr, me.castable(rr, 'hand')); me.flush();
   check('ETB with an empty hand: nothing to discard, so nothing is drawn', me.you.library.length === lib0 && me.you.hand.length === 0, { lib: lib0 - me.you.library.length });
 }
-{
-  const { t, g, put } = pod([['Rubble Rouser'], []]);
-  const me = g[0], op = g[1];
-  const rr = put(me, 'Rubble Rouser'); const rec = recOf(rr, 'Exile a card');
-  check('empty graveyard: cannot be activated', !me.activatable(rr, rec));
-  const c0 = fill(me, put, 1)[0]; const l0 = op.you.life;
-  const r = act(me, t, rr, rec);
-  check('cost: tapped, the card exiled; effect: {R} added and 1 damage to the opponent', !!r.info && rr.tapped && c0.zone === 'exile' && op.you.life === l0 - 1 && me.you.pool.includes('R'), { pool: me.you.pool, life: op.you.life });
-  const sk = skipsOf(me, 'Rubble Rouser');
-  check('FLAGGED: it is a mana ability with a reflexive trigger (not modelled as one): the deck check reports it', sk.some(x => /mana ability/.test(x)), sk);
-}
+// (its "{T}, Exile a card from your graveyard: Add {R}. When you do …" is a mana ability with a reflexive trigger since mix17x a1:
+// played by scripts/sim-part-twin-test.js "Rubble Rouser: its mana pays a spell …")
 
-console.log('Matoc, Lavamancer: {R}, {T}, Exile two cards from your graveyard: 2 damage to any other target (its trigger is not modelled: FLAGGED)');
+console.log('Matoc, Lavamancer: {R}, {T}, Exile two cards from your graveyard: 2 damage to any other target; exactly 2 damage: exile the top card (play it)');
 {
   const { t, g, put } = pod([['Matoc, Lavamancer'], ['Elvish Mystic']]);
   const me = g[0], op = g[1]; manaFor(me, put, { Mountain: 1 });
@@ -559,8 +550,8 @@ console.log('Matoc, Lavamancer: {R}, {T}, Exile two cards from your graveyard: 2
   fill(me, put, 1, 'Swamp');
   const l0 = op.you.life;
   const r = act(me, t, mt, rec);
-  check('two exiled, Matoc tapped, 2 damage dealt to another target (the opponent here)', !!r.info && exN(me) === 2 && mt.tapped && (op.you.life === l0 - 2 || em.zone === 'graveyard') && mt.damage !== 2, { ex: exN(me), em: em.zone, life: op.you.life });
-  check('FLAGGED: "Whenever a source you control deals damage, if at least one permanent or player was dealt exactly 2 of that damage" is not read', skipsOf(me, 'Matoc, Lavamancer').some(x => /exactly 2/.test(x)), skipsOf(me, 'Matoc, Lavamancer'));
+  check('two exiled, Matoc tapped, 2 damage dealt to another target (the opponent here); exactly 2: its trigger exiles the top card (a third)', !!r.info && exN(me) === 3 && mt.tapped && (op.you.life === l0 - 2 || em.zone === 'graveyard') && mt.damage !== 2, { ex: exN(me), em: em.zone, life: op.you.life });
+  check('its trigger is read (nothing flagged)', !skipsOf(me, 'Matoc, Lavamancer').some(x => /exactly 2/.test(x)), skipsOf(me, 'Matoc, Lavamancer'));
 }
 
 // ───────────────────────── Group 2: Discard your hand ─────────────────────────
@@ -957,3 +948,6 @@ console.log("Tarrian's Journal // The Tomb of Aclazotz: {T}, Sacrifice another a
   t.active = g[1]; me.dirty(); tj.tapped = false; put(me, 'Hill Giant');
   check('on an opponent\'s turn (not a sorcery): cannot be activated', !me.activatable(tj, sac));
 }
+
+console.log(`\n${passed} passed, ${failed} failed`);
+if (failed) process.exit(1);   // (a failed check used to print and exit 0: stale checks went unseen)

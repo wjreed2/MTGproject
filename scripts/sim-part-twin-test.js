@@ -1223,6 +1223,23 @@ row('Valeron Wardens attacking under Aragorn, Hornburg Hero', () => {
   check('renown 2 resolves first: two +1/+1 counters', (v.counters || {})['+1/+1'] === 2 && v.renowned, [v.counters, H.log(/renown/, 6)]);
 });
 
+console.log('An optional price whose reflexive "when you do" has no legal target is not paid (mix188 g22: Spider-Man, To the Rescue tapped himself with no other creature)');
+row('Spider-Man, To the Rescue', () => {
+  for (const bear of [false, true]) {
+    const H = table(['Spider-Man, To the Rescue', 'Grizzly Bears', 'Plains x8']); const g = H.G('me');
+    const b = bear ? H.put('me:Grizzly Bears') : null; const s = H.put('me:Spider-Man, To the Rescue'); H.settle();
+    check(`${bear ? 'with' : 'without'} Grizzly Bears: ${bear ? 'taps, the Bears indestructible' : 'stays untapped'}`, bear ? s.tapped && g.hasKw(b, 'indestructible') : !s.tapped, [s.tapped, H.log(/Spider|indestructible|declines/, 6)]);
+  }
+});
+
+console.log('A target player our stacked losses already kill is passed over (mix201 g44: Blood Artist\'s batch of triggers all aimed at an opponent at 1 life, the rest fizzled)');
+row('Blood Artist', () => {
+  const H = table(['Blood Artist', 'Grizzly Bears', 'Hill Giant', 'Memnite', 'Plains x8']); const g = H.G('me');
+  H.put('me:Blood Artist'); const bs = ['Grizzly Bears', 'Hill Giant', 'Memnite'].map(n => H.put('me:' + n)); H.G('op').you.life = 1; const life = g.you.life;
+  for (const b of bs) g.destroy(b); H.settle();
+  check('op out, op2 loses 2, we gain 3', H.G('op').you.life <= 0 && H.G('op2').you.life === 38 && g.you.life === life + 3, [H.G('op').you.life, H.G('op2').you.life, g.you.life - life, H.log(/Blood Artist|fizzle/, 8)]);
+});
+
 console.log('A player who leaves the game takes their permanents with them (800.4a) (r3 game 108: the Stasis of a player who was out kept every untap step skipped to round 25)');
 row('Stasis of a player who left', () => {
   const H = table(['Grizzly Bears', 'Forest x20'], ['Stasis', 'Island x8']); const g = H.G('me'), op = H.G('op');
@@ -2261,6 +2278,19 @@ row('Rubble Rouser: its mana pays a spell, exiles the graveyard card, and its re
   check('Rubble Rouser: Hill Giant cast off three Mountains and the Rouser, the graveyard Mountain exiled, 1 to each opponent, no gap',
     H.bf('me').includes('Hill Giant') && r.tapped && gb.zone === 'exile' && H.G('op').you.life === l0[0] - 1 && H.G('op2').you.life === l0[1] - 1 && !H.skips().length,
     [H.bf('me'), gb.zone, H.G('op').you.life - l0[0], H.G('op2').you.life - l0[1], H.skips()]);
+});
+
+// mix190 g44 (a1): a game of 300 Scute Swarms stalled for half an hour asking Brawn's graveyard condition ("As long as this card is in
+// your graveyard and you control a Forest, creatures you control have trample") once for each creature at each look; it is the same
+// for all of them, worked out once per epoch (Game#_staticCond _boardOnly, marked in cards.js)
+row('Brawn: its graveyard condition is asked once for all the creatures it covers, and still follows the Forest', () => {
+  const ns = ['Centaur Courser', 'Craw Wurm', 'Elvish Warrior', 'Grizzly Bears', 'Hill Giant', 'Memnite', 'Goblin Piker'];
+  const H = table(['Savannah Lions', 'Brawn'].concat(ns, ['Forest x20'])); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); const fo = H.put('me:Forest'); const b = H.put('me:Brawn', 'graveyard'); const cs = ns.map(x => H.put('me:' + x));
+  const orig = F.condition; let n = 0; F.condition = function (gg, c, ctx) { if (ctx && ctx.src === b) n++; return orig.apply(this, arguments); };
+  let tr = 0; try { if (g.dirty) g.dirty(); tr = cs.filter(o => g.chars(o).keywords.has('trample')).length; } finally { F.condition = orig; }
+  g.move(fo, 'graveyard'); if (g.dirty) g.dirty(); const after = cs.filter(o => g.chars(o).keywords.has('trample')).length;
+  check('Brawn: seven creatures trample, one condition asked; none once the Forest is gone', tr === 7 && n === 1 && after === 0, [tr, n, after]);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

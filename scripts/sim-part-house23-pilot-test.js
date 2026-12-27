@@ -3407,6 +3407,96 @@ row('Riders of Gavony', () => {
   check('Riders of Gavony: cast, chooses giant', did(log, /Riders of Gavony: chooses giant/), log.filter(s => /Riders|chooses/.test(s)));
 });
 
+console.log('A kill at low life prices our own dies triggers\' loss of our life (mix188 g27: Generous Gift at 1 life on a nontoken creature beside our own Life Insurance)');
+row('Life Insurance', () => {
+  const run = life => turn(['Life Insurance', 'Generous Gift', 'Plains x8'], ['Shivan Dragon', 'Plains x8'], (H, g) => { lands(H, 4, 'Plains'); H.put('me:Life Insurance'); H.put('op:Shivan Dragon'); H.put('me:Generous Gift', 'hand'); g.you.life = life; }).log;
+  const lo = run(1), hi = run(20);
+  check('at 1 life Generous Gift stays in hand; at 20 it is cast', !did(lo, /cast Generous Gift/) && did(hi, /cast Generous Gift/), [lo.filter(s => /Generous|life/.test(s)), hi.filter(s => /Generous/.test(s))]);
+});
+
+
+row("a free cast into our own Roiling Vortex (\"if no mana was spent to cast that spell, … 5 damage to that player\") is weighed: Hill Giant cast free at 7 life is held, at 20 not (mix190 g41, Valgavoth off Knowledge Pool)", () => {
+  for (const [life, held] of [[7, true], [20, false]]) {
+    const H = mk({ me: ['Savannah Lions', 'Roiling Vortex', 'Hill Giant', 'Swamp x20'], op: ['Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    H.put('me:Roiling Vortex'); g.you.life = life; const sp = H.put('me:Hill Giant', 'exile');
+    check(`Roiling Vortex, free at ${life}: ${held ? 'held' : 'cast'}`, makePilot().freeCastGate(g, sp) === held, g.you.life);
+  }
+});
+row("a noncreature spell before combat that arms our Council of Reeds copies is weighed against an opponent's Suture Priest: Divination at 3 life beside three Councils is held in the first main phase, not at 20 nor in the second (mix190 g29)", () => {
+  for (const [life, phase, held] of [[3, 'main1', true], [20, 'main1', false], [3, 'main2', false]]) {
+    const H = mk({ me: ['Savannah Lions', 'Council of Reeds x3', 'Divination', 'Island x20'], op: ['Suture Priest', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    for (let i = 0; i < 3; i++) H.put('me:Council of Reeds'); H.put('op:Suture Priest'); g.you.life = life; g.table.active = g; g.phase = phase;
+    const sp = H.put('me:Divination', 'hand');
+    check(`Divination at ${life} in ${phase}: ${held ? 'held' : 'cast'}`, makePilot().freeCastGate(g, sp) === held, [g.you.life, g.bf.length]);
+  }
+});
+
+console.log('Draws the cleanup discard turns into lethal discard tolls are held (mix187 g20: Vilis\'s draws, some fourteen cards discarded at cleanup into Megrim and Liliana\'s Caress)');
+row('Megrim: Divination with a full hand', () => {
+  const run = life => turn(['Divination', 'Island x30'], ['Megrim', 'Plains x8'], (H, g) => { lands(H, 3, 'Island'); H.put('op:Megrim'); H.put('me:Divination', 'hand'); for (let i = 0; i < 7; i++) H.put('me:Island', 'hand'); g.you.life = life; }).log;
+  const lo = run(2), hi = run(20);
+  check('at 2 life Divination (hand past 7 at cleanup) stays in hand; at 20 it is cast', !did(lo, /cast Divination/) && did(hi, /cast Divination/), [lo.filter(s => /Divination|life|discard/.test(s)), hi.filter(s => /Divination/.test(s))]);
+});
+
+
+row("an enters trigger that repeats while the cards it finds are costly, 1 damage each, is priced from our library: Demonlord Belzenlok with ten of eleven nonland cards costing 4 or more is held at 11 life, cast at 12; with only cheap ones, cast at 3 (mix190 g7, g33)", () => {
+  for (const [life, costly, held] of [[11, true, true], [12, true, false], [3, false, false]]) {
+    const H = mk({ me: ['Savannah Lions', 'Demonlord Belzenlok', 'Hill Giant x10', 'Grizzly Bears x2', 'Swamp x10'], op: ['Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); if (!costly) g.you.library.filter(o => nm(o) === 'Hill Giant').forEach(o => g.move(o, 'exile'));
+    g.you.life = life; const sp = H.put('me:Demonlord Belzenlok', 'hand');
+    check(`Belzenlok at ${life}, costly library ${costly}: ${held ? 'held' : 'cast'}`, makePilot().freeCastGate(g, sp) === held, g.you.library.filter(o => !o.def.isLand).length);
+  }
+});
+row("a spell's loss of our life that our own \"Whenever you lose life, draw that many cards\" turns into draws past our library is held: Reanimate on a Craw Wurm beside Vilis, Broker of Blood with five cards left is held, with ten cast (mix190 g34)", () => {
+  for (const [left, held] of [[5, true], [10, false]]) {
+    const H = mk({ me: ['Savannah Lions', 'Vilis, Broker of Blood', 'Reanimate', 'Craw Wurm', 'Swamp x30'], op: ['Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); H.put('me:Vilis, Broker of Blood'); H.put('me:Craw Wurm', 'graveyard'); const sp = H.put('me:Reanimate', 'hand');
+    g.you.library.slice(left).forEach(o => g.move(o, 'exile'));
+    check(`Reanimate with ${left} cards left: ${held ? 'held' : 'cast'}`, makePilot().freeCastGate(g, sp) === held, [g.you.library.length, g.you.life]);
+  }
+});
+
+console.log('X damage to each player is paid no higher than leaves us alive (mix200 g48: Earthquake X=11 at 4 life)');
+row('Earthquake', () => {
+  const { H, log } = turn(['Earthquake', 'Mountain x30'], ['Hill Giant x3', 'Plains x8'], (H, g) => { lands(H, 10, 'Mountain'); for (let i = 0; i < 3; i++) H.put('op:Hill Giant'); H.put('me:Earthquake', 'hand'); g.you.life = 4; H.G('op').you.life = 9; H.G('op2').you.life = 9; });
+  const m = log.map(s => /cast Earthquake \(X=(\d+)\)/.exec(s)).find(Boolean);
+  check('Earthquake, if cast, has X 3 or less; we are alive', (!m || +m[1] <= 3) && H.G('me').you.life > 0, log.filter(s => /Earthquake|life|out/.test(s)));
+});
+
+
+row("a modal token ability's tokens, doubled by Parallel Lives, take our enters-draw triggers' draws against our library: Transmutation Font beside Fateful Discovery with one card left is not activated, with ten it is (mix192 g10)", () => {
+  for (const left of [1, 10]) {
+    const r = turn(['Savannah Lions', 'Transmutation Font', 'Fateful Discovery', 'Parallel Lives', 'Island x40'], ['Island x8'], (H, g) => { H.put('me:Transmutation Font'); H.put('me:Fateful Discovery'); H.put('me:Parallel Lives'); g.you.library.slice(left + 1).forEach(o => g.move(o, 'exile')); });
+    check(left === 1 ? 'Font not activated, not decked' : 'Font activated with ten cards', left === 1 ? !did(r.log, /activate Transmutation Font/) && !did(r.log, /me is out/) : did(r.log, /activate Transmutation Font/), [r.g.you.library.length, r.log.filter(s => /activate|draw|out/.test(s)).slice(0, 6)]);
+  }
+});
+
+console.log('A loyalty ability whose own life loss is all of ours is not used (mix202 g44: Professor Onyx +1 at 1 life)');
+row('Professor Onyx', () => {
+  const run = life => turn(['Professor Onyx', 'Swamp x30'], ['Plains x8'], (H, g) => { lands(H, 3, 'Swamp'); const o = H.put('me:Professor Onyx'); o.counters = Object.assign({}, o.counters, { loyalty: 5 }); g.you.life = life; }).log;
+  const lo = run(1), hi = run(20);
+  check('at 1 life no +1; at 20 the +1 is used', !did(lo, /Professor Onyx \(loyalty/) && did(hi, /Professor Onyx \(loyalty \d+\): \+1/), [lo.filter(s => /Onyx|out/.test(s)), hi.filter(s => /Onyx/.test(s))]);
+});
+
+
+row("an optional draw whose draw tolls take all our life is declined: Seshiro the Anointed's \"you may draw a card\" on its hit at 2 life under an opponent's Scrawling Crawler (1 left after the draw step), taken at 20 (mix192 g27)", () => {
+  for (const life of [2, 20]) {
+    const H = mk({ me: ['Savannah Lions', 'Seshiro the Anointed', 'Swamp x30'], op: ['Scrawling Crawler', 'Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    const real = makePilot(); g.pilot.declineDraw = real.declineDraw;
+    H.put('me:Seshiro the Anointed'); H.put('op:Scrawling Crawler'); g.table.eliminate(H.G('op2'), 'test'); g.you.life = life; const n0 = g.you.hand.length;
+    H.turn('me', { attack: [['me:Seshiro the Anointed', 'op']] });
+    const drew = g.you.hand.length - n0;
+    check(life === 2 ? 'no hit draw, alive at 1' : 'hit draw taken at 20', life === 2 ? drew === 1 && g.you.life === 1 : drew === 2, [drew, g.you.life]);
+  }
+});
+row("a board wipe counts an opponent's death drains once for each creature of theirs it destroys: Damnation at 4 life into Elas il-Kor, Sadistic Pilgrim (\"Whenever another creature you control dies, each opponent loses 1 life\") and four Hill Giants is held, at 10 cast (mix192 g33)", () => {
+  for (const [life, held] of [[4, true], [10, false]]) {
+    const H = mk({ me: ['Savannah Lions', 'Damnation', 'Swamp x30'], op: ['Savannah Lions', 'Elas il-Kor, Sadistic Pilgrim', 'Hill Giant x4', 'Swamp x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    const o = H.G('op'); o.you.hand.slice().forEach(x => o.move(x, 'library')); H.put('op:Elas il-Kor, Sadistic Pilgrim'); for (let i = 0; i < 4; i++) H.put('op:Hill Giant');
+    g.you.life = life; const sp = H.put('me:Damnation', 'hand');
+    check(`Damnation at ${life}: ${held ? 'held' : 'cast'}`, makePilot().freeCastGate(g, sp) === held, H.bf('op').length);
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

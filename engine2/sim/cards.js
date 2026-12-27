@@ -1037,6 +1037,12 @@ function buildDef(entry) {
   require('./read/branch').durations(def);     // P33b: "for as long as you control ~ / ~ remains tapped" on pump, grant_keyword, restriction (e.rdDur)
   require('./read/amount').parse(def);        // P35: every amount's words read once (n.rda)
   require('./read/amount').mark(def);         // P35: an amount no one can work out marks its effect unread (after every part reader, castOptions' and these)
+  // a1 (mix190 g44, a game of 300 Scute Swarms stalled for half an hour: Brawn in a graveyard, "As long as this card is in your graveyard
+  // and you control a Forest, creatures you control have trample", asked once for each creature at each look): a graveyard static whose
+  // condition is only that and our board is the same for every creature it covers, so Game#_staticCond keeps it once per epoch (_boardOnly)
+  for (const d of [def, def.backDef].filter(Boolean)) for (const rec of d.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
+    const c = e && e.condition, t = c && String(c.text || '');
+    if (c && c._boardOnly === undefined && /^as long as this card is in your graveyard and you control\b/i.test(t) && !/\b(?:it|its|it's|enchanted|equipped|that)\b/i.test(t)) c._boardOnly = true; }
   require('./read/optional').parse(def);      // P37: "you may" / "up to N" / "any number of": who decides and what it gates; last, after every part reader (e.rdMay, e.rd.may)
   // trip3: the card's data, kept for a text-changing effect (text-fx.js builds the card again from its words changed, 612)
   if (!entry.isBack && entry.faceIndex == null && entry.row && entry.ir) for (const d of [def, def.backDef, def.prepDef].filter(Boolean)) if (!ENTRY.has(d)) ENTRY.set(d, entry);
