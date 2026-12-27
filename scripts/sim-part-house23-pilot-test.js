@@ -3182,6 +3182,19 @@ row("a prepared spell whose face names itself deals its own damage (mix156 Emeri
   const dmg = pd && [].concat(...(pd.abilities || []).map(a => a.effects || [])).find(e => e.op === 'damage');
   check('read: from this spell, nothing unread', !!dmg && dmg.rd && dmg.rd.from === 'self' && !dmg.rd.unread, dmg && dmg.rd);
 });
+row('"each player discards all the cards in their hand, then draws that many minus one" waits for a hand with cards (house90 g15 Dark Deal)', () => {
+  for (const n of [0]) {
+    const r = turn(['Dark Deal', 'Swamp x30'], ['Island x30'], (H, g) => { lands(H, 3, 'Swamp'); g.move(g.you.library.find(o => o.def.name === 'Dark Deal'), 'hand'); for (const h of [H.G('op'), H.G('op2')]) { h.you.hand.slice().forEach(o => h.move(o, 'library')); } const a = H.G('op'); for (let i = 0; i < n; i++) a.move(a.you.library[0], 'hand'); });
+    check('held with every hand empty', !did(r.log, /cast Dark Deal/), r.log.filter(s => /cast /.test(s)));
+  }
+});
+row('a copied activated ability counts as a resolution of that ability this turn (mix157 Soulbright Flamekin)', () => {
+  const H = mk({ me: ['Soulbright Flamekin', 'Rings of Brighthearth', 'Mountain x20'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  H.put('me:Soulbright Flamekin'); H.put('me:Rings of Brighthearth'); H.settle(); g.phase = 'main1';
+  const n0 = H.log(/./, 99999).length; for (let i = 0; i < 2; i++) H.activate('me:Soulbright Flamekin', 0, { pool: ['R', 'R', 'R', 'R', 'R', 'R'] });
+  const log = H.log(/./, 99999).slice(n0), sk = [...((g.skips && g.skips.get('Soulbright Flamekin')) || [])];
+  check('copied (Rings), no condition gap', log.some(l => /copy .*ability/.test(l)) && !sk.some(x => /^condition:/.test(x)), [sk, log.filter(l => /copy|Soulbright|add/.test(l)).slice(0, 10)]);
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

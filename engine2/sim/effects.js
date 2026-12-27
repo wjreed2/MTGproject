@@ -992,7 +992,11 @@ function copyStackAbility(g, it, n, newT, aims) {
     copyTargets(g, it, c2, it.effs || [], aim ? 'forced' : newT || 'may', new Set(it.ctx ? g.aimedBy(it.ctx) : []), false);
     if (aim && c2.picked) for (const [k, xs] of c2.picked) if (xs.length === 1 && !xs[0].kind && xs[0] !== aim && legalTarget(g, aim, c2)) { c2.picked.set(k, [aim]); const ap = c2.anyPick && c2.anyPick.get(k); if (ap && ap.obj === xs[0]) c2.anyPick.set(k, Object.assign({}, ap, { obj: aim })); g.note(`    the copy targets ${aim.def.name} instead`); }
     g.becameTargets(g.aimedBy(c2), null, c2);
-    T.push({ kind: 'ability', g, src: it.src, label: (it.label || (it.src && it.src.def.name)) + ' (copy)', effs: it.effs, ctx: c2, copy: true, trigger: it.trigger, resolve: () => { if (fizzles(g, c2)) return; run(g, it.effs, c2); g.sba(); } });
+    T.push({ kind: 'ability', g, src: it.src, label: (it.label || (it.src && it.src.def.name)) + ' (copy)', effs: it.effs, ctx: c2, copy: true, trigger: it.trigger, resolve: () => { if (fizzles(g, c2)) return;
+      // (mix157 Soulbright Flamekin, "If this is the third time this ability has resolved this turn", copied): a copy of an activated
+      // ability counts on its source's per-ability count as the ability does (Game#_resolveItem resN)
+      if (c2.activated && it.src && Array.isArray(it.effs)) { const s0 = it.src, k = (g.table ? g.table.turnId() : g.turnKey) + ':' + (s0.moves || 0); s0.resN = s0.resN || new Map(); const r = s0.resN.get(it.effs); const n2 = r && r.k === k ? r.n + 1 : 1; s0.resN.set(it.effs, { k, n: n2 }); c2.resolveCount = n2; }
+      run(g, it.effs, c2); g.sba(); } });
   }
   return true;
 }

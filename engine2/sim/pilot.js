@@ -1077,7 +1077,13 @@ function makePilot(options) {
     // step with none): a count whose words only ask for a counter on each is read (F.quantity counts the counters)
     const zero = n => { if (!n || !(n.kind === 'count' || n.kind === 'variable') || (n.of && typeof n.of === 'object' && n.of.text && !/^with an? [+\-\w/]+ counters? on (?:it|them)$/i.test(String(n.of.text).trim()))) return false; let v = null; try { v = F.quantity(g, n, live, 1); } catch (_) { v = null; } return v === 0; };
     // (house71, Vengeful Regrowth cast with no land card in our graveyard: "Create that many 4/2 … tokens"): "that many" counts the dead step
-    if (prevDead && e.n && /\bthat (?:creature|permanent|card)'?s?\b|\bthis way\b|\bthe sacrificed\b|^that many$/i.test(String(e.n.formula || '').trim())) return true;
+    if (prevDead && e.n && /\bthat (?:creature|permanent|card)'?s?\b|\bthis way\b|\bthe sacrificed\b|^that many(?: cards?)?(?: minus one)?$/i.test(String(e.n.formula || '').trim())) return true;
+    // house90 g15 (Dark Deal, "Each player discards all the cards in their hand, then draws that many cards minus one", cast with no
+    // other card in any hand): discarding every card of hands that hold none, ours without the spell
+    if (e.op === 'discard' && e.n && e.n.kind === 'count' && e.n.of && e.n.of.zone === 'hand' && !e.n.of.controller && e.target && /^(?:each_player|each_opponent|you)$/.test(String(e.target.who || '')) && g.you) {
+      const opps = g.table ? g.livingOpps().map(o => o.game).filter(Boolean) : [];
+      const ours = g.you.hand.filter(o => o !== (ctx && ctx.src)).length, theirs = opps.reduce((k, h) => k + h.you.hand.length, 0);
+      if ((e.target.who === 'you' ? ours : e.target.who === 'each_opponent' ? theirs : ours + theirs) === 0) return true; }
     // house mix (Rofellos's Gift, "Reveal any number of green cards in your hand. Return an enchantment card from your graveyard to
     // your hand for each card revealed this way.", cast with no other green card in hand): a count of the cards a dead step revealed
     if (prevDead && e.n && e.n.kind === 'count' && e.n.of && typeof e.n.of === 'object' && /\brevealed this way$/i.test(String(e.n.of.text || '').trim())) return true;
