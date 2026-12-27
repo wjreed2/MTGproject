@@ -2924,6 +2924,19 @@ row('Coronation of Chaos ("Up to three target creatures can\'t block this turn. 
     check(`Coronation of Chaos with ${bears ? 'an opponent\'s Grizzly Bears' : 'no creature'} out: priority ${pr}`, (pr === -1) === dead, []);
   }
 });
+row('Sculpted Sunburst ("Choose a creature you control, then each opponent chooses a creature … with equal or lesser power. If you chose a creature this way, exile each creature not chosen") exiles the rest (mix118)', () => {
+  let out = null;
+  turn(['Sculpted Sunburst', 'Craw Wurm', 'Savannah Lions x20', 'Plains x30'], ['Hill Giant', 'Craw Wurm', 'Island x8'], (H, g) => { lands(H, 5, 'Plains'); H.put('me:Savannah Lions'); H.put('me:Craw Wurm'); H.put('op:Hill Giant'); H.put('op:Craw Wurm');
+    const c = H.put('me:Sculpted Sunburst', 'hand'); g.cast(c, g.castable(c, 'hand')); H.settle();
+    out = { me: g.bf.filter(o => o.def.isCreature).map(o => o.def.name), op: g.foreignBf().filter(o => o.def.isCreature).map(o => o.def.name) }; });
+  check(`after Sculpted Sunburst: ours ${out.me}, theirs ${out.op}`, out.me.join() === 'Craw Wurm' && out.op.length === 1, [out]);
+});
+row('a spell whose only targets are taxed by Jubilant Skybonder ("Spells your opponents cast that target this creature cost {2} more") pays the tax or is not cast: Snuff Out never resolves with no target (mix119)', () => {
+  for (const n of [4, 6]) {
+    const r = turn(['Snuff Out', 'Savannah Lions x20', 'Swamp x30'], ['Selfless Spirit', 'Ornithopter of Paradise', 'Jubilant Skybonder', 'Island x8'], (H, g) => { lands(H, n, 'Swamp'); H.put('op:Selfless Spirit'); H.put('op:Ornithopter of Paradise'); H.put('op:Jubilant Skybonder'); H.put('me:Snuff Out', 'hand'); g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    check(`Snuff Out with ${n} Swamps against three taxed flyers: ${did(r.log, /cast Snuff Out/) ? 'cast' : 'held'}, destroys ${did(r.log, /destroy op's/)}`, !did(r.log, /cast Snuff Out/) || did(r.log, /destroy op's/), r.log.filter(x => /Snuff|target|destroy/.test(x)));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

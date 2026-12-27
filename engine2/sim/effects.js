@@ -16203,6 +16203,22 @@ const OPS = {
     // Unstable Glyphbridge: "for each player, choose a creature with power 2 or less that player controls. Then destroy all
     // creatures except creatures chosen this way." The caster chooses for every player (ctx.spared); the destroy reads it.
     // "You may choose a creature." then "... each creature not chosen this way" (Thunderwave): any creature or none (src.sparedNow)
+    if (rd.form === 'spared_le') {
+      if (ctx.announcing) return false;
+      const src = ctx.src; if (!src) { skip(g, ctx, 'choose: no source to remember the chosen creatures: ' + (e.text || '')); return false; }
+      const mine = g.bf.filter(o => (o.home || g) === g && g.isCreature(o) && !o.phasedOut);
+      const pick = mine.length ? (g.pilot.chooseSpared ? g.pilot.chooseSpared(g, g, mine, src) : mine[0]) : null;
+      const me = mine.includes(pick) ? pick : mine[0] || null;
+      src.sparedNow = [];
+      if (!me) { g.note('    no creature is chosen'); return false; }
+      src.sparedNow.push(me); g.note(`    ${g.name} chooses ${me.def.name}`);
+      const cap = g.chars(me).power || 0;
+      for (const p of g.livingOpps()) { const h = p.game; if (!h) continue;
+        const cs = h.bf.filter(o => (o.home || h) === h && h.isCreature(o) && !o.phasedOut && (h.chars(o).power || 0) <= cap); if (!cs.length) continue;
+        const k = h.pilot && h.pilot.chooseKeep ? h.pilot.chooseKeep(h, cs) : cs[0], o = cs.includes(k) ? k : cs[0];
+        src.sparedNow.push(o); g.note(`    ${h.name} chooses ${o.def.name}`); }
+      return true;
+    }
     if (rd.form === 'spared_may') {
       if (ctx.announcing) return false;
       const src = ctx.src; if (!src) { skip(g, ctx, 'choose: no source to remember the chosen creature: ' + (e.text || '')); return false; }

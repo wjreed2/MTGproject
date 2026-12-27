@@ -9213,6 +9213,18 @@ class Game {
       const p2 = this.planPay(c2, obj);
       if (p2 && (!c2.life || this.you.life >= c2.life)) { cost.generic = c2.generic; cost.pips = c2.pips; if (c2.life) cost.life = c2.life; plan = p2; fullCost = true; }
     }
+    // (mix119, Snuff Out with only flyers under Jubilant Skybonder's "Spells your opponents cast that target this creature cost {2} more"
+    // and no mana for the tax): not paid, every taxed permanent is out of reach (targetIf; filter.js on the stack); with none of
+    // the targets its words require left, the tax is paid when it can be, else it is not cast (601.2c, 601.2f)
+    if (!fullCost && obj.targetIf && obj.targetIf.tax && obj.targetIf.perm && obj.targetIfCut && !d.isPermanent && mode !== 'free') {
+      let ok = true; try { ok = this.wordTargetsOk(d.text, obj, { targetIf: true }); } catch (_) { ok = true; }
+      if (!ok) {
+        const c2 = cloneCost(cost); c2.generic += obj.targetIfCut.generic; c2.pips.push(...obj.targetIfCut.pips); if (obj.targetIfCut.life) c2.life = (c2.life || 0) + obj.targetIfCut.life;
+        const p2 = this.planPay(c2, obj);
+        if (!p2 || (c2.life && this.you.life < c2.life)) return null;
+        cost.generic = c2.generic; cost.pips = c2.pips; if (c2.life) cost.life = c2.life; plan = p2; fullCost = true;
+      }
+    }
     // e3e415 (Liquid Fire, read/cost.js choose_n): the number chosen as it is cast is the spell's X (the pilot, else the most damage
     // that kills an opponent's creature, else the most)
     { const cn = (d.additional || []).map(ac => RC.additional(ac, d)).find(r => r && r.kind === 'choose_n');
@@ -9466,7 +9478,7 @@ class Game {
    * phrases it reads whole ("target creature you control", "two target creature cards in your graveyard", "target noncreature
    * spell"); each needs that many legal targets, and "another target" one more.
    */
-  wordTargetsOk(words, obj) {
+  wordTargetsOk(words, obj, o3) {
     let ps; try { ps = require('./read/cast_targets').read(words); } catch (_) { return true; }
     if (!ps || !ps.length) return true;
     const games = this.table ? this.table.games.filter(h => !h.eliminated) : [this];
@@ -9490,6 +9502,7 @@ class Game {
         k = pool.filter(o => { const h = o.home || this; if (o.zone !== 'battlefield' || o.phasedOut || !tyOk(o, h, true)) return false;
           if ((p.flags.attacking && p.flags.blocking ? !o.attacking && !this.blockingNow(o) : (p.flags.attacking && !o.attacking) || (p.flags.blocking && !this.blockingNow(o))) || (p.flags.tapped && !o.tapped) || (p.flags.untapped && o.tapped) || (p.flags.token && !o.isToken) || (p.flags.nontoken && o.isToken)) return false;
           if ((p.flags.legendary && !o.def.isLegendary) || (p.flags.basic && !(o.def.supertypes && o.def.supertypes.has('basic'))) || (p.flags.nonbasic && o.def.supertypes && o.def.supertypes.has('basic'))) return false;
+          if (o3 && o3.targetIf && obj && obj.targetIf && obj.targetIf.perm && !obj.targetIf.fits(o)) return false;   // (a target its tax keeps out of reach, not paid: castable)
           try { return !!effects.legalTarget(this, o, { src: obj }); } catch (_) { return true; } }).length;
       }
       if (k < n) return false;
