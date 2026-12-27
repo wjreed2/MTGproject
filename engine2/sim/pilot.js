@@ -1955,7 +1955,8 @@ function makePilot(options) {
     const per = drawToll(g);
     if (per > 0) {
       let draws = 0;
-      for (const e of spellEffects(obj.def)) if (e && e.op === 'draw' && !e.condition && (!e.target || e.target.who === 'you') && e.n && e.n.kind === 'fixed') draws += +e.n.value || 0;
+      // (house77, Ancestral Vision: "Target player draws three cards", the AI's own draw)
+      for (const e of spellEffects(obj.def)) if (e && e.op === 'draw' && !e.condition && (!e.target || e.target.who === 'you' || e.target.who === 'target_player') && e.n && e.n.kind === 'fixed') draws += +e.n.value || 0;
       // (mix73, Guardian Project cast at 1 life as the turn's second spell beside its own Rammas Echor, "Whenever you cast your second
       // spell each turn, draw a card", under an opponent's Underworld Dreams): a trigger whose condition only restates an nth counts too
       for (const src of g.bf) for (const rec of src.def.triggers || []) { const t = rec.a && rec.a.trigger; if (!t || t.event !== 'cast_spell' || t.controller_scope === 'opponent') continue;
@@ -2145,7 +2146,7 @@ function makePilot(options) {
           if (fit) return true; } } }
     return false;
   };
-  const castGate = (g, obj) => !!(obj && obj.def && ((g.table && deadOnArrival(g, obj)) || lethalSelfLoss(g, obj) || tollBlocks(g, obj) || decksUs(g, obj) || poisonCast(g, obj)));
+  const castGate = (g, obj) => !!(obj && obj.def && ((g.table && deadOnArrival(g, obj)) || lethalSelfLoss(g, obj) || tollBlocks(g, obj) || decksUs(g, obj) || poisonCast(g, obj) || (obj.zone === 'hand' && lethalAfterPay(g, obj, 'hand'))));
   function castOptions(g) {
     const out = [];
     const reserve = ninjaReserve(g), avail = reserve ? g.available() : 0;
@@ -5138,7 +5139,9 @@ function makePilot(options) {
     /** Cast what cascade hit? Yes, unless it would do nothing now (a counterspell with nothing to counter…). */
     castCascade(g, obj) { return obj.def.isPermanent || priority(g, obj) > 0; },
     // the last time counter is off a suspended card: cast it (it was suspended to be cast)
-    castSuspended(g, obj) { return true; },
+    // (house77, Ancestral Vision off suspend at Jhoira's 3 life: "draw three cards" under an opponent's Razorkin Needlehead and Ghyrson
+    // Starn): the may of a suspended (or ticked-off) card meets the cast gates
+    castSuspended(g, obj) { return !castGate(g, obj); },
     /** tw (Circular Logic by madness, aimed at its own Archmage's Charm): a madness counterspell only with an opponent's spell on the
      *  stack; any other madness card as before (Game#discard madness) */
     madnessOk(g, obj) { return !(counterEffect(obj.def) && !(g.table && g.table.stack.some(it => it.kind === 'spell' && it.g !== g && it.obj && it.obj.zone === 'stack'))); },
@@ -5526,7 +5529,8 @@ function makePilot(options) {
     freeCastGate(g, obj) { return castGate(g, obj); },
     respond(g, v) {
       const r = this.respond0(g, v);
-      if (r && r.obj && !r.rec && r.obj.def && (lethalSelfLoss(g, r.obj) || tollBlocks(g, r.obj) || decksUs(g, r.obj) || (g.table && deadOnArrival(g, r.obj)))) return null;   // (mix59: the cast gates hold off-turn too; mix63: Cathar Commando flashed in as a 2/0 under M.O.D.O.K.)
+      // (house77, Anguished Unmaking at Queen Marchesa's 4 life off a painland at an opponent's end step: the life the payment leaves; at 9 poison, a proliferate answer)
+      if (r && r.obj && !r.rec && r.obj.def && (lethalSelfLoss(g, r.obj) || tollBlocks(g, r.obj) || decksUs(g, r.obj) || (g.table && deadOnArrival(g, r.obj)) || lethalAfterPay(g, r.obj, r.info && r.info.mode) || poisonCast(g, r.obj))) return null;   // (mix59: the cast gates hold off-turn too; mix63: Cathar Commando flashed in as a 2/0 under M.O.D.O.K.)
       return r;
     },
     respond0(g, v) {

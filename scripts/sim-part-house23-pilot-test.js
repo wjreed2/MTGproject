@@ -2969,6 +2969,19 @@ row('at 9 poison the turn\'s second spell waits under an opponent\'s Dreamtide W
     check(`at ${poison} poison beside Dreamtide Whale: ${casts} spells cast, in the game`, (casts >= 2) === two && !did(r.log, /me is out/), r.log.filter(x => /cast|poison|prolif|out/.test(x)));
   }
 });
+row('a suspended card\'s may meets the cast gates: Ancestral Vision ("Target player draws three cards") stays in exile at 3 life under an opponent\'s Razorkin Needlehead (house77)', () => {
+  for (const [life, cast] of [[3, false], [10, true]]) {
+    const r = turn(['Ancestral Vision', 'Savannah Lions x20', 'Island x30'], ['Razorkin Needlehead', 'Island x8'], (H, g) => { H.put('op:Razorkin Needlehead'); const av = g.you.library.find(o => o.def.name === 'Ancestral Vision'); g.move(av, 'exile'); av.counters = { time: 1 }; av.suspended = true; g.you.life = life; });
+    check(`Ancestral Vision off suspend at ${life} life beside Razorkin Needlehead: ${did(r.log, /comes off suspend/) ? 'cast' : 'stays'}, alive`, did(r.log, /comes off suspend/) === cast && r.g.you.life > 0, r.log.filter(x => /suspend|Vision|draw|damage|out/.test(x)));
+  }
+});
+row('the instant-speed gates judge the life a painful payment leaves: Anguished Unmaking ("You lose 3 life") off a Caves of Koilos at 4 life (house77)', () => {
+  for (const [life, held] of [[4, true], [5, false]]) {
+    let gate = null;
+    turn(['Anguished Unmaking', 'Caves of Koilos', 'Savannah Lions x20', 'Swamp x30'], ['Hill Giant', 'Island x8'], (H, g) => { H.put('me:Caves of Koilos'); H.put('me:Swamp'); H.put('me:Swamp'); H.put('op:Hill Giant'); const c = H.put('me:Anguished Unmaking', 'hand'); g.you.life = life; gate = g.pilot.freeCastGate(g, c); });
+    check(`Anguished Unmaking at ${life} life, its {W} from Caves of Koilos: ${gate ? 'held' : 'may be cast'}`, !!gate === held, []);
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
