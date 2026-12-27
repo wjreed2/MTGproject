@@ -3127,6 +3127,21 @@ row("a spell cast from Valgavoth's exile for life equal to its mana value is hel
     check(life === 6 ? 'not paid away at 6 life (only after lifelink)' : 'cast at 20 life', life === 6 ? r.g.you.life > 0 : did(r.log, /cast Shivan Dragon/), [r.g.you.life, ex, r.log.filter(s => /Shivan|Valgavoth|life/.test(s)).slice(0, 8)]);
   }
 });
+row('a draw on "an opponent has more cards in hand than you" waits for an opponent ahead, judged without itself (mix150 g47 Teachings of the Archaics)', () => {
+  for (const n of [3, 9]) {
+    const r = turn(['Teachings of the Archaics', 'Shivan Dragon x4', 'Island x30'], ['Hill Giant x20'], (H, g) => { lands(H, 3, 'Island'); const a = H.G('op'); g.you.hand.slice().forEach(o => g.move(o, 'library')); for (const nm2 of ['Teachings of the Archaics', 'Shivan Dragon', 'Shivan Dragon', 'Shivan Dragon', 'Shivan Dragon']) g.move(g.you.library.find(o => o.def.name === nm2 && o.zone === 'library'), 'hand'); a.you.hand.slice().forEach(o => a.move(o, 'library')); for (let i = 0; i < n; i++) a.move(a.you.library[0], 'hand'); });
+    check(n === 3 ? 'held against 3 cards' : 'cast against 9', n === 3 ? !did(r.log, /cast Teachings/) : did(r.log, /cast Teachings/), [r.H.G('op').you.hand.length, r.g.you.hand.length, r.log.filter(s => /cast /.test(s))]);
+  }
+});
+row("a spell cast for less \"if it targets a tapped creature\" needs one it can target (mix152 g40 Hawkeye's Shot)", () => {
+  for (const eq of ['Swiftfoot Boots', 'Lightning Greaves', null]) {
+    const H = mk({ me: ["Hawkeye's Shot"], op: ['Hill Giant', 'Savannah Lions', 'Swiftfoot Boots', 'Lightning Greaves'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+    const shot = H.find("me:Hawkeye's Shot"); if (shot.zone !== 'hand') g.move(shot, 'hand');
+    H.put('op:Savannah Lions'); const hg = H.put('op:Hill Giant'); hg.tapped = true; if (eq) { const b = H.put('op:' + eq); b.attachedTo = hg; }
+    for (const h of [g, H.G('op')]) h.dirty(); H.settle(); g.spellCost(shot);
+    check(eq ? 'no cut when the tapped Hill Giant wears ' + eq : 'the cut on a plain tapped Hill Giant', eq ? !shot.targetIfCut : !!shot.targetIfCut, shot.targetIfCut);
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

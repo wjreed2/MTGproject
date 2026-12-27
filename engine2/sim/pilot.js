@@ -1220,6 +1220,11 @@ function makePilot(options) {
       // tw a71 game 37 (Merciful Mandate cast in a main phase with no creature: "If it's a combat phase, you may end the combat phase"):
       // a branch on the combat phase outside it does nothing
       if (/^if it'?s a combat phase$/.test(ct.trim()) && g.phase !== 'combat') return true;
+      // mix150 g47 (Teachings of the Archaics, "If an opponent has more cards in hand than you, draw two cards", cast holding 5 against
+      // 3, 1 and 4): a comparison with the other players as the board stands, judged with this spell already out of our hand
+      if (rb && rb.k === 'versus') { const src = ctx && ctx.src, h = g.you.hand, i = src ? h.indexOf(src) : -1; if (i >= 0) h.splice(i, 1);
+        let c = null; try { c = F.condition(g, e.condition, live); } catch (_) { c = null; } finally { if (i >= 0) h.splice(i, 0, src); }
+        return c === false; }
       // (tw a78 game 25, Zealous Display in its own main phase with no creature: "If it's not your turn, untap those creatures")
       if (g.table && /^if it'?s not your turn$/.test(ct.trim()) && g.table.active === g) return true;
       if (g.table && /^if it'?s your turn$/.test(ct.trim()) && g.table.active !== g) return true;
