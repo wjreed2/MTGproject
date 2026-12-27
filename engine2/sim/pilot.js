@@ -2634,6 +2634,11 @@ function makePilot(options) {
       const have = (obj.counters || {}).loyalty || 0;
       // T21: a "−X" ability is weighed at the X this pilot would choose (chooseLoyaltyX); L is the loyalty it costs
       const opts = g.loyaltyOptions(obj).map(rec => { const x = rec.loyaltyX === -1 ? (g.pilot.chooseLoyaltyX ? +g.pilot.chooseLoyaltyX(g, obj, rec, have) || 0 : have) : null, c = x != null ? { src: obj, x, xChosen: true } : { src: obj };
+        // tw a144 g16 (Jace, Multiverse Architect at 25 loyalty: "+1: Draw two cards, then put a card from your hand on the bottom of
+        // your library" used again and again into a library of 5, decked at the next draw): a draw of our own that leaves the library
+        // nearly empty is no option, not even to tick up
+        const nd = (rec.a.effects || []).reduce((n, e) => n + (e && e.op === 'draw' && !e.condition && (!e.target || !e.target.who || e.target.who === 'you') && e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : 0), 0);
+        if (nd > 0 && (wouldDeck(g, nd) || g.you.library.length <= nd + 4)) return { obj, rec, L: x != null ? -x : rec.loyalty, v: -1 };
         return { obj, rec, L: x != null ? -x : rec.loyalty, v: (x == null || x > 0) && effects.graveyardReady(g, rec.a.effects, c) ? effects.estimate(g, rec.a.effects, c) : 0 }; });
       if (!opts.length) continue;
       // A walker with only minus abilities (Ashiok, Dream Render) has nothing else to do: use one while it survives.
