@@ -1909,5 +1909,17 @@ row('Deliver Unto Evil', () => {
   }
 });
 
+console.log('"As an additional cost to cast this spell, sacrifice a creature. Creatures you control gain indestructible until end of turn. Put a +1/+1 counter on each creature you control." (tw a132: cast at an end step sacrificing the only creature)');
+row('Duty Beyond Death', () => {
+  for (const n of [1, 3]) {
+    const H = table(['Duty Beyond Death', 'Hill Giant', 'Savannah Lions', 'Craw Wurm', 'Plains x30'], ['Plains x30']); const g = H.G('me');
+    puts(H, 'me', 'Plains', 3); H.put('me:Duty Beyond Death', 'hand'); for (const c of ['Hill Giant', 'Savannah Lions', 'Craw Wurm'].slice(0, n)) H.put('me:' + c);
+    while (g.you.hand.length < 7) H.put('me:Plains', 'hand');
+    H.t.active = H.G('op');
+    const r = makePilot().spareGuard(g), got = !!(r && r.obj && r.obj.def.name === 'Duty Beyond Death');
+    check(`${n} creature${n > 1 ? 's' : ''}: the spare cast at an opponent's end step ${n > 1 ? 'is' : 'is not'} Duty Beyond Death`, got === (n > 1), [r && r.obj && r.obj.def.name]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
