@@ -1,0 +1,105 @@
+#!/usr/bin/env node
+'use strict';
+// Real public Commander decks (Archidekt, 24 Dec 2026) played at four-player tables (twin batches a203/a205): what their logs
+// showed the engine misread or the AI misplay. Each row sets a board on the three-seat table of scripts/sim-seat-harness.js and
+// checks the outcome the rules give. Card rows + IR: scripts/fixtures/parts/twin-a2-cards.json.
+const path = require('path');
+const { mk } = require('./sim-seat-harness');
+const { makePilot } = require('../engine2/sim/pilot');
+const cards = require(path.join(__dirname, 'fixtures/parts/twin-a2-cards.json')).cards.filter(c => c && c.row);
+
+let passed = 0, failed = 0;
+const check = (label, ok, detail) => { if (ok) passed++; else { failed++; console.log(`  ✗ ${label}${detail !== undefined ? ' — ' + JSON.stringify(detail) : ''}`); } };
+const row = (label, f) => { try { f(); } catch (e) { check(label + ': ran', false, e.stack.split('\n').slice(0, 3).join(' ')); } };
+const table = (me, op, op2) => mk({ me, op: op || ['Plains x8'], op2: op2 || ['Plains x8'] }, { ai: true, cards });
+const puts = (H, seat, name, n) => { for (let i = 0; i < n; i++) H.put(seat + ':' + name); };
+/** One turn of seat `me` played by the real pilot. Returns { H, g, log } (log: the lines of that turn). */
+function turn(me, op, setup, op2) {
+  const H = table(me, op, op2); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));   // (no opening hand, no commander: only what the row sets)
+  setup(H, g);
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  const n0 = H.log(/./, 99999).length;
+  H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+  const log = H.log(/./, 99999).slice(n0).map(s => s.trim());
+  return { H, g, log };
+}
+
+console.log('An evasion rider ("can\'t be blocked except by ...") on our own creatures is part of a pump (a203 game 15)');
+row('Agility Bobblehead', () => {
+  for (const withCreature of [false, true]) {
+    const { H, log } = turn(['Agility Bobblehead', 'Grizzly Bears', 'Island x20'], ['Plains x8'], (H) => { puts(H, 'me', 'Island', 4); H.put('me:Agility Bobblehead'); if (withCreature) { const b = H.put('me:Grizzly Bears'); if (b) b.sick = true; } });
+    const act = log.some(s => /activate Agility Bobblehead: \{3\}/.test(s));
+    check(`creature ${withCreature}: ${withCreature ? 'activated for the sick Bears' : 'not activated with no creature'}`, act === withCreature, log.filter(s => /Bobblehead|attack/.test(s)));
+    check(`creature ${withCreature}: no gap`, H.skips().length === 0, H.skips());
+  }
+});
+
+console.log('"For each Aura and Equipment you control, you may attach it to a creature you control" with no creature (a203 game 33)');
+row('Inventory Management', () => {
+  for (const withCreature of [false, true]) {
+    const H = table(['Inventory Management', "Commander's Plate", 'Grizzly Bears', 'Plains x20']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); puts(H, 'me', 'Plains', 2); H.put("me:Commander's Plate"); if (withCreature) H.put('me:Grizzly Bears');
+    const im = H.put('me:Inventory Management', 'hand'); const pr = makePilot().priority(g, im);
+    check(`creature ${withCreature}: ${withCreature ? 'worth casting' : 'nothing to attach to: not worth casting'}`, withCreature ? pr > 0 : pr <= 0, pr);
+  }
+});
+
+console.log('"… each creature target player controls" aimed at the opponent with creatures, not the lowest-life one with none (a205 game 10)');
+row('Contagion Engine', () => {
+  const H = table(['Contagion Engine', 'Grizzly Bears', 'Swamp x20'], ['Plains x8'], ['Savannah Lions', 'Hill Giant', 'Plains x8']);
+  H.put('op2:Savannah Lions'); H.put('op2:Hill Giant'); H.put('me:Grizzly Bears'); H.G('op').you.life = 20;
+  H.cast('me:Contagion Engine');
+  const cn = s => H.G(s).bf.filter(o => H.G(s).isCreature(o)).map(o => (o.counters || {})['-1/-1'] || 0);
+  check('the -1/-1 counters on op2\'s creatures (Lions dead, Giant 2/2), none on ours', !H.bf('op2').includes('Savannah Lions') && cn('op2').join() === '1' && cn('me').join() === '0', [H.bf('op2'), cn('op2'), cn('me')]);
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
+console.log('A required target of an enters-trigger\'s destroy with only our own permanent to take (603.3d; a205 game 2)');
+row('Viridian Corrupter', () => {
+  { const H = table(['Viridian Corrupter', 'Sol Ring', 'Forest x20']); H.put('me:Sol Ring'); H.cast('me:Viridian Corrupter');
+    check('only our Sol Ring: the trigger destroys it', !H.bf('me').includes('Sol Ring') && H.z('me', 'graveyard').includes('Sol Ring'), [H.bf('me'), H.log(/Corrupter|Sol Ring/, 5)]);
+    check('no gap', H.skips().length === 0, H.skips()); }
+  for (const opArt of [false, true]) {
+    const H = table(['Viridian Corrupter', 'Sol Ring', 'Forest x20'], ['Sol Ring', 'Plains x8']); const g = H.G('me');
+    H.put('me:Sol Ring'); if (opArt) H.put('op:Sol Ring'); const v = H.put('me:Viridian Corrupter', 'hand'); const pr = makePilot().priority(g, v);
+    check(`op's artifact ${opArt}: ${opArt ? 'worth casting' : 'not cast to destroy our own Sol Ring'}`, opArt ? pr > 0 : pr <= 0, pr);
+  }
+});
+
+console.log('A steal and a removal of ours on the stack together aim at different creatures (a205 game 7)');
+row('Coercive Recruiter + Hostage Taker', () => {
+  const H = table(['Hostage Taker', 'Coercive Recruiter', 'Island x20'], ['Craw Wurm', 'Hill Giant', 'Plains x8']);
+  H.put('me:Coercive Recruiter'); H.put('op:Craw Wurm'); H.put('op:Hill Giant');
+  H.cast('me:Hostage Taker');
+  const fiz = H.log(/fizzles|no legal target/, 20);
+  check('both triggers do something: one creature exiled, the other stolen', fiz.length === 0 && H.bf('op').length === 0 && H.z('op', 'exile').length === 1, [fiz, H.bf('op'), H.bf('me'), H.z('op', 'exile')]);
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
+console.log('"you may pay that much life. If you do, draw that many cards": an offer, not a loss; no draw the library can\'t give (a203 game 29)');
+row('Niv-Mizzet, Ghost Counsel', () => {
+  for (const lib of [2, 20]) {
+    const H = table(['Niv-Mizzet, Ghost Counsel', 'Revitalize', 'Plains x30']); const g = H.G('me');
+    H.put('me:Niv-Mizzet, Ghost Counsel'); puts(H, 'me', 'Plains', 4);
+    while (g.you.library.length > lib) g.move(g.you.library[0], 'exile');
+    const l0 = g.you.life, h0 = g.you.hand.length;
+    H.cast('me:Revitalize');
+    if (lib === 2) check('2 cards left: declined (3 life kept, no deck-out)', !g.over && g.you.life === l0 + 3 && g.you.hand.length === h0 + 1, [g.over, g.you.life - l0, g.you.hand.length - h0, H.log(/Niv|pays|draw/, 6)]);
+    else check('20 cards left at 40 life: pays 3, draws 3', g.you.life === l0 && g.you.hand.length === h0 + 4, [g.you.life - l0, g.you.hand.length - h0, H.log(/Niv|pays|draw/, 6)]);
+    check(`library ${lib}: no gap`, H.skips().length === 0, H.skips());
+  }
+});
+
+console.log('A proliferate with nothing the pilot would give a counter to is worth no activation (a205 game 2)');
+row('Viral Drake', () => {
+  for (const poison of [0, 1]) {
+    const { H, log } = turn(['Viral Drake', 'Island x20'], ['Plains x8'], (H, g) => { puts(H, 'me', 'Island', 4); H.put('me:Viral Drake'); { const d = g.bf.find(o => o.def.name === 'Viral Drake'); d.tapped = true; d.counters = { stun: 1 }; } if (poison) H.G('op').you.poison = poison; });
+    const act = log.some(s => /activate Viral Drake: \{3\}\{U\}: Proliferate/.test(s));
+    check(`op poison ${poison}: ${poison ? 'proliferated' : 'not activated with nothing to proliferate'}`, act === !!poison, log.filter(s => /Viral|prolif/i.test(s)));
+    check(`op poison ${poison}: no gap`, H.skips().length === 0, H.skips());
+  }
+});
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

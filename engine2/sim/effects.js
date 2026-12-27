@@ -1588,6 +1588,14 @@ function takesFromOpp(e, ctx) {
   if (!effs.some(x => x && x.op === 'gain_control')) { const d = ctx && ctx.src && ctx.src.def; if (d && d.types && (d.types.has('instant') || d.types.has('sorcery'))) for (const r of d.statics || []) for (const x of (r.a && r.a.effects) || []) effs.push(x); }
   return effs.some(x => x && x.op === 'gain_control' && x.target && x.target.who === 'target_opponent' && x.target.object && x.target.object.all && (x.target.object.types || []).some(t => t === 'creature' || t === 'permanent'));
 }
+/** "… each <permanent> target player / opponent controls" where the step only hurts them: -1/-1 or stun counters, destroy, exile,
+ *  bounce, tap, damage, a shrink */
+function hitsEachOfPlayer(e) {
+  const f = e && e.target && e.target.object; if (!f || !f.all || f.zone || (f.controller && f.controller !== 'any' && f.controller !== 'opp') || !(f.types || []).length) return false;
+  if (e.op === 'put_counter') return /^(?:-1\/-1|stun)$/.test(String(e.counter_kind || ''));
+  if (e.op === 'pump') return !!(e.pump && (+e.pump.p < 0 || +e.pump.t < 0) && !(+e.pump.p > 0) && !(+e.pump.t > 0));
+  return /^(?:destroy|exile|bounce|tap|damage)$/.test(String(e.op || ''));
+}
 function chosenPlayer(g, e, ctx, ai) {
   if (ctx.tpPick && ctx.tpPick.has(e)) return ctx.tpPick.get(e);
   if (!g.table || !ctx.announcing) return undefined;
@@ -1641,6 +1649,16 @@ function chosenPlayer(g, e, ctx, ai) {
       const cnt = o => { try { return F.quantity(g, e.n, Object.assign(Object.create(ctx), { tpNow: { opp: o } }), 0) || 0; } catch (_) { return 0; } };
       const os = g.livingOpps().filter(o => !o.game.playerHexproof(g) && playerLegal(g, { opp: o }, ctx && ctx.src)).map(o => [o, cnt(o)]).sort((a, b) => b[1] - a[1]);
       const o0 = g.targetOpp(); pick = os.length && os[0][1] > (o0 ? cnt(o0) : -1) ? { opp: os[0][0] } : o0 ? { opp: o0 } : null;
+    }
+    // a205 game 10 (Contagion Engine, "put a -1/-1 counter on each creature target player controls", aimed at the one opponent with
+    // no creature): a step that hurts each permanent of a kind the target player controls goes to the opponent with the most of
+    // them (the default opponent while it has any)
+    else if ((who === 'target_opponent' || who === 'target_player') && !g.isHuman && !g.turnCtl && !(g.thatOpp && !g.thatOpp.dead) && hitsEachOfPlayer(e)) {
+      const f = Object.assign({}, e.target.object, { all: null, controller: null });
+      const worth = o => { const h = o && o.game; if (!h) return 0; try { return h.bf.filter(x => x.zone === 'battlefield' && !x.phasedOut && F.matches(h, f, x, ctx && ctx.src)).reduce((n, x) => n + 1 + (h.isCreature(x) ? Math.max(0, h.chars(x).power) / 2 : 0), 0); } catch (_) { return 0; } };
+      const o0 = g.targetOpp();
+      const os = o0 && worth(o0) > 0 ? [] : g.livingOpps().filter(o => worth(o) > 0 && !o.game.playerHexproof(g) && playerLegal(g, { opp: o }, ctx && ctx.src)).sort((a, b) => worth(b) - worth(a));
+      pick = os.length ? { opp: os[0] } : o0 ? { opp: o0 } : null;
     }
     else { const o = g.targetOpp(); pick = o ? { opp: o } : null; }
   } finally { g.thatOpp = was; g.tpTargeting = wasT; g.tpExclude = wasX; }
@@ -19091,6 +19109,17 @@ function removal(g, e, ctx, act) {
       if (keep.length < got.length) g.note(`    (the targets must have equal toughness: ${keep.map(o => o.def.name).join(', ')})`);
       return keep;
     }
+    // a205 game 2 (Viridian Corrupter, "When this creature enters, destroy target artifact.", with only its own Sol Ring on the
+    // table: the trigger did nothing): a target the words require (not "up to", not "you may") must be chosen while one is legal
+    // (603.3d) of a trigger's destroy or exile: short of opponents' permanents, the AI takes its own least valuable (a spell or an activation with only
+    // its own to take is not announced: the AI does not choose to cast it)
+    const trA = (ctx.triggerRec || ctx.rec || {}).a || {};   // (only a plain step of the trigger: not one a "you may pay … If you don't" branch holds, Knight of the Mists)
+    if ((e.op === 'destroy' || e.op === 'exile') && !exact && !opt && !got.length && !g.isHuman && legal && ctx.announcing && ctx.trigger && isTargeted(e) && !xT && nT === 1 && !(xr && xr.anyNumber)
+      && !e.condition && (trA.effects || []).includes(e) && !/\b(?:you may|unless|up to)\b/i.test(String(trA.text || ''))) {
+      const mine = legal().filter(o => !g.isForeign(o) && o.zone === 'battlefield' && legalTarget(g, o, { src: ctx.src }));
+      if (mine.length) { const pk = g.pilot.chooseSacrifice ? [].concat(g.pilot.chooseSacrifice(g, mine, 1, ctx.src) || []).filter(o => mine.includes(o)) : []; return (pk.length ? pk : mine).slice(0, 1); }
+      return got;
+    }
     if (!exact || g.isHuman || !legal || got.length >= nT) return got;
     const rest = legal().filter(o => !got.includes(o)), mine = rest.filter(o => !g.isForeign(o));
     const order = mine.length > 1 && g.pilot.chooseSacrifice ? (g.pilot.chooseSacrifice(g, mine, mine.length) || mine) : mine;
@@ -23348,6 +23377,17 @@ function mayPay(g, ctx, list) {
       const yes = can && (g.pilot.chooseMayPay ? !!g.pilot.chooseMayPay(g, ctx, { mana: null, life: n }) : g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, 'pay ' + n + ' life') : g.you.life > n + 10);
       if (!yes) { g.note(`    ${can ? 'does not pay' : "can't pay"} ${n} life`); return out; }
       g.loseLife(n, { pay: true }); g.note(`    pays ${n} life`); out.paid = true; return out; } }
+  // a203 game 29 (Niv-Mizzet, Ghost Counsel: "Whenever you gain life, you may pay that much life. If you do, draw that many cards."):
+  // the amount of the event (the life gained); the AI pays with 10 life to spare, and never for a draw the library can't give (704.5b)
+  { const mt = /\byou may pay that much life\.\s*if you do\b/i.exec(ctx.abilityText);
+    const le = mt && (list || []).find(e => e && e.op === 'lose_life' && e.n && /^that much life$/i.test(String(e.n.formula || '').trim()));
+    if (le) { let n = null; try { n = F.quantity(g, le.n, ctx, null); } catch (_) { n = null; } const out = { at: mt.index, paid: false };
+      if (n == null || !Number.isFinite(n)) { skip(g, ctx, 'life amount: that much life'); return out; }
+      const can = n > 0 && g.you.life >= n && !g.lifeFrozen();
+      const draws = (list || []).filter(e => e && e.op === 'draw' && (!e.target || e.target.who === 'you')).reduce((k, e) => k + (e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : /^that many\b/i.test(String((e.n && e.n.formula) || '')) ? n : 1), 0);
+      const yes = can && (g.pilot.chooseMayPay ? !!g.pilot.chooseMayPay(g, ctx, { mana: null, life: n }) : g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, 'pay ' + n + ' life') : g.you.life > n + 10 && draws <= g.you.library.length);
+      if (!yes) { g.note(`    ${can ? 'does not pay' : "can't pay"} ${n} life`); return out; }
+      g.loseLife(n, { pay: true }); g.note(`    pays ${n} life`); out.paid = true; return out; } }
   const m = MAY_PAY.exec(ctx.abilityText);
   if (!m || (!m[1] && !m[2])) return null;
   const out = { at: m.index, paid: false };
@@ -26861,7 +26901,19 @@ function estimate(g, list, ctx) {
           if (!some) break;
         }
         v += each && g.bf && (s == null || s === 'you' || (e.target && e.target.who === 'target_player')) ? Math.max(1, 0.75 * g.bf.filter(o => g.isCreature(o)).length) : 1; break; }
-      case 'add_mana': case 'untap': case 'play_from_zone': case 'proliferate': v += 1; break;
+      case 'proliferate': {
+        // a205 game 2 (Viral Drake's "{3}{U}: Proliferate." activated for four mana with no counter on our side and no poisoned
+        // opponent): a proliferate the pilot would give nothing to is worth nothing (time travel and the like are read apart)
+        let rd = null; try { rd = e.rd || require('./read/proliferate').read(e, (ctx && ctx.rec && ctx.rec.a) || { text: (ctx && ctx.abilityText) || '' }, ctx && ctx.src && ctx.src.def); } catch (_) { rd = null; }
+        if (g.table && g.pilot && g.pilot.chooseProliferate && !(list || []).some(x => x && x !== e && (x.op === 'put_counter' || x.op === 'create_token' || x.op === 'amass' || x.op === 'damage' || x.op === 'drain')) && rd && rd.form === 'proliferate' && !e.condition) {
+          const has = c => Object.entries(c || {}).some(([, n]) => n > 0), games = g.table.games.filter(h => !h.eliminated);
+          const perms = games.flatMap(h => h.bf.filter(o => (o.home || h) === h)).filter(o => o.zone === 'battlefield' && !o.phasedOut && has(o.counters));
+          const players = games.filter(h => has(h.you.pcounters) || (h.you.poison || 0) > 0);
+          let pk = null; try { pk = g.pilot.chooseProliferate(g, perms, players, ctx && ctx.src); } catch (_) { pk = null; }
+          if (pk && !(pk.perms || []).length && !(pk.players || []).length) break;
+        }
+        v += 1; break; }
+      case 'add_mana': case 'untap': case 'play_from_zone': v += 1; break;
       case 'extra_turn': v += 6; break;
       case 'monstrosity': { const o = ctx && ctx.src;          // nothing once monstrous; else the counters, plus what becoming monstrous does
         if (!o || o.monstrous || o.zone !== 'battlefield') break;

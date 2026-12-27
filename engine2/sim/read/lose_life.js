@@ -98,7 +98,7 @@ function read(e, a, def, where) {
   // e2 (Temporal Extortion): "any player may pay half their life, rounded up. If a player does, …": each player in turn order may
   // pay (119.4, 107.1a: rounded up); one who does ends it and the "if a player does" after it is true (effects.js lifeOp)
   const wf = G.fullClause(at, w);
-  if ((m = /^(?:(.+?) )?(may )?pays? (?:(\w+|x) life|life equal to)\b/.exec(wf)) && !/\bloses?\b/.test(wf.slice(0, m.index + m[0].length))) {
+  if ((m = /^(?:(.+?) )?(may )?pays? (?:(\w+|x|that much) life|life equal to)\b/.exec(wf)) && !/\bloses?\b/.test(wf.slice(0, m.index + m[0].length))) {
     rd.form = 'pay'; rd.may = !!m[2];
     if (/\bpays? (?:\w+|x) life or\b/.test(wf)) { rd.unread = 'pay life or: ' + wf.slice(0, 60); return rd; }
     rd.who = m[1] ? G.subjectOf(m[1]) : 'you';
