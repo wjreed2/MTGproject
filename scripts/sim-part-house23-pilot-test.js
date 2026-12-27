@@ -2989,6 +2989,15 @@ row('Plumb the Forbidden ("copy it for each creature sacrificed this way. You dr
     check(`Plumb the Forbidden at ${life} life with ten 0/2 tokens: ${n} sacrificed (at most ${most})`, n <= most && (life < 10 || n === 10), []);
   }
 });
+row("\"choose up to one\": a mode that destroys another target creature is left when no opponent has one (house81 g76)", () => {
+  for (const opc of [['Hill Giant'], []]) {
+    const r = turn(['Ertai Resurrected', 'Savannah Lions', 'Island x30'], opc.concat(['Island x8']), (H, g) => { H.put('me:Ertai Resurrected'); lands(H, 2, 'Island'); H.put('me:Savannah Lions'); opc.forEach(n => H.put('op:' + n)); });
+    const g = r.g, er = g.bf.find(o => nm(o) === 'Ertai Resurrected'), m = er.def.triggers[0].a.effects[0];
+    const sub = Object.assign({}, m, { modes: Object.assign({}, m.modes, { legal: [0, 1], min: 0, max: 1, choose: 1, upTo: true }) });
+    const picks = g.pilot.chooseModes(g, sub, { src: er });
+    check(opc.length ? 'destroys the opponent\'s creature' : 'no mode, not a free card off our own creature', JSON.stringify(picks) === (opc.length ? '[1]' : '[]'), picks);
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
