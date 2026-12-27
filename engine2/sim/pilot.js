@@ -1659,6 +1659,14 @@ function makePilot(options) {
   const drainsBack = h => !!(h && h.bf && h.bf.some(x => !x.phasedOut && (x.def.triggers || []).some(q => { const t = q && q.a && q.a.trigger; return t && t.event === 'lifegain' && t.controller_scope === 'you' && !t.condition
     && (q.a.effects || []).some(y => y && y.op === 'lose_life' && y.target && /opponent/.test(String(y.target.who || '')) && y.n && /^that much$/i.test(String(y.n.formula || '').trim())); })));
   const giftKills = (g, o, k) => !!(k && o && o.def && o.home && o.home !== g && drainsBack(o.home) && statOf(o, k) >= g.you.life && !g.lifeFrozen?.());
+  /** a202 g2 (Feed the Swarm cast free at 6 life on a mana value 4 Valgavoth with "Ward—Pay 2 life"): the life g must pay for targeting o
+   *  (each ward instance whose every alternative asks life: its least), counted with a self-loss of the target's stat. */
+  function wardLife(g, o) {
+    if (!o || !o.def || o.kind || !o.home || o.home === g || o.zone !== 'battlefield') return 0;
+    let n = 0; try { for (const w of WARD.instances(o.home, o)) { const alts = w.cost && w.cost.alts ? w.cost.alts.map(a => WARD.concrete(o.home, o, a)).filter(Boolean) : [];
+      if (alts.length && alts.every(a => a.some(p => p.kind === 'life'))) n += Math.min(...alts.map(a => a.filter(p => p.kind === 'life').reduce((t, p) => t + (p.n || 0), 0))); } } catch (_) { return 0; }
+    return n;
+  }
   function statOf(o, k) { const h = o.home || o.game || null; if (k === 'mana value') return o.def.mv || 0; const c = h && h.chars ? h.chars(o) : null; return c ? c[k] : (k === 'power' ? o.def.basePower : o.def.baseToughness) || 0; }
   function discardWayPick(g, src, only) {
     // (Narset of the Ancient Way's −2: "… deals damage equal to that card's mana value to target creature or planeswalker": the damage
@@ -1935,7 +1943,7 @@ function makePilot(options) {
     // Altanak): the pool is already the opponents' permanents, so "an opponent controls" is not asked again from their own side
     const opp = f.controller === 'opp' || f.controller === 'opponent' || f.controller === 'opponents';
     let fits = []; try { fits = pool.filter(([h, o]) => F.matches(h, Object.assign({}, f, { zone: null, text: null }, opp && f.zone !== 'graveyard' ? { controller: null } : {}), o, obj)); } catch (_) { return false; }
-    return fits.length > 0 && fits.every(([, o]) => (k && statOf(o, k) >= g.you.life) || giftKills(g, o, gk));
+    return fits.length > 0 && fits.every(([, o]) => (k && statOf(o, k) + wardLife(g, o) >= g.you.life) || giftKills(g, o, gk));
   };
   // house36 (Bill the Pony cast at 1 life into an opponent's Aether Sting, "Whenever an opponent casts a creature spell, this
   // enchantment deals 1 damage to that player"): the fixed damage or life loss other players' cast triggers deal to this spell's
@@ -5747,7 +5755,7 @@ function makePilot(options) {
       // house33 mix46 (Devour in Shadow at 2 life: "Destroy target creature. … You lose life equal to that creature's toughness", aimed
       // at a 4-toughness commander): a target whose stat that loss counts would take our life to 0 is never chosen
       { const sp = src || (g.announcingSrc && g.announcingSrc.def ? g.announcingSrc : null) || (g.casting && g.casting.obj), lossStat = sp && sp.def ? selfLossStat(sp.def) : null;
-        if (lossStat) cands = cands.filter(o => !(o && o.def && !o.kind) || statOf(o, lossStat) < g.you.life); }
+        if (lossStat) cands = cands.filter(o => !(o && o.def && !o.kind) || statOf(o, lossStat) + wardLife(g, o) < g.you.life); }
       // mix137: a target whose controller's gain from the spell comes back to us as a loss as large as our life is never chosen
       { const sp = src || (g.announcingSrc && g.announcingSrc.def ? g.announcingSrc : null) || (g.casting && g.casting.obj), gk = sp && sp.def ? giftStat(sp.def) : null;
         if (gk) cands = cands.filter(o => !(o && o.def && !o.kind) || !giftKills(g, o, gk)); }

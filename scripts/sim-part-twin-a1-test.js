@@ -48,5 +48,16 @@ row('Itazura, Lingering Wick', () => {
   }
 });
 
+console.log('A self-loss of the target\'s mana value counts the ward life it costs too (a202 game 2: Feed the Swarm at 6 on a Ward—Pay 2 life mana value 4)');
+row('Feed the Swarm', () => {
+  for (const giant of [false, true]) {
+    const { H, g } = turn(['Feed the Swarm', 'Swamp x20'], ['Valgavoth, Harrower of Souls', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 3); H.put('me:Feed the Swarm', 'hand'); g.you.life = 6; H.put('op:Valgavoth, Harrower of Souls'); if (giant) H.put('op2:Hill Giant');
+    }, ['Hill Giant', 'Plains x8']);
+    check(`Hill Giant too ${giant}: Valgavoth left alone, the player alive`, H.bf('op').some(n => /Valgavoth/.test(n)) && g.you.life > 0, [H.bf('op'), g.you.life]);
+    if (giant) check('Hill Giant too: Feed the Swarm destroys Hill Giant (4 life)', !H.bf('op2').includes('Hill Giant') && g.you.life === 2, [H.bf('op2'), g.you.life]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
