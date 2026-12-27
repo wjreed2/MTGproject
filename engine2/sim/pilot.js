@@ -98,6 +98,16 @@ function fightKills(g, e, d) {
     return dt || h.chars(o).toughness - (o.damage || 0) <= pw; });
 }
 const { parseCost } = require('./mana');
+/** tw a184 g32 (Gemcutter Buccaneer: "Treasures you control are Equipment … equip Pirate {1}"): seven equips paid by sacrificing the
+ *  Treasures being equipped, one +2/+0 left of seven Treasures. Would paying `cost` sacrifice the Equipment itself or another
+ *  Equipment of ours (a sacrifice mana source, Game#sources oneShot)? */
+function payBurnsGear(g, cost, obj) {
+  if (!cost || !((cost.generic || 0) + ((cost.pips || []).length))) return false;
+  const plan = g.planPay(cost); if (!plan || !plan.tap) return false;
+  const by = new Map(g.sources().map(s => [s.id, s]));
+  return plan.tap.some(id => { const s = by.get(id), o = s && s.obj;
+    return !!(o && s.oneShot && !s.handCard && o.zone === 'battlefield' && (o === obj || o.def.isEquipment || F.hasSub(g, o, 'Equipment'))); });
+}
 const RULES = require('./rules');
 const WARD = require('./ward');
 
@@ -2675,6 +2685,7 @@ function makePilot(options) {
         if (effs.every(e => e.op === 'pump' || e.op === 'grant_keyword') && !g.bf.some(o => g.isCreature(o) && canAttack(g, o))) continue;
         const info = g.activatable(obj, rec);
         if (!info) continue;
+        if (isAttach && info.cost && payBurnsGear(g, info.cost, obj)) continue;
         // house19 (Hoard-Smelter Dragon activated with no artifact of an opponent's it could destroy: no target, its pump read nothing)
         if (g.aiRemovalAim && !g.aiRemovalAim(effs, obj)) continue;
         // Exiling from the graveyard: only cards it can spare (and never the last one under Immortal Coil).
