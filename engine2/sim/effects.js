@@ -23437,6 +23437,51 @@ function unlessSacPayDraw(g, ctx, m) {
   opp.game.draw(d); g.note(`    ${opp.game.name} draws ${d}`);
   return true;
 }
+// a204 (Itazura, Lingering Wick): "exile the top three cards of your library. Each opponent secretly chooses a number 0 or greater.
+// Then those numbers are revealed. Choose an opponent with the highest number. ~ deals that much damage to them, then they may cast a
+// spell from among those cards without paying its mana cost. You put a card from among them that wasn't cast this way into your
+// hand.": the steps read together (before: no bid, and all three cards went to the hand). Each opponent bids (pilot.chooseBid with
+// the cards: an AI opponent bids for a spell worth casting), you choose among the highest (the AI: the lowest life), the damage, that
+// opponent's free cast through a stand-in (Game#borrow), then one card not cast to your hand; the rest stay exiled.
+const BID_EXILE_CAST = /exile the top (two|three|four|five) cards of your library\. each opponent secretly chooses a number 0 or greater\. then those numbers are revealed\. choose an opponent with the highest number\. [^.]+? deals that much damage to them, then they may cast a spell from among those cards without paying its mana cost\. you put a card from among them that wasn'?t cast this way into your hand\.?$/i;
+function bidExileCast(g, ctx, m) {
+  const n = { two: 2, three: 3, four: 4, five: 5 }[m[1].toLowerCase()], src = ctx.src;
+  const cards = g.you.library.slice(0, n);
+  if (!cards.length) return false;
+  for (const o of cards) g.move(o, 'exile');
+  const ex = cards.filter(o => o.zone === 'exile');
+  ctx.exiled = ex.slice(); ctx.last = ex.slice();
+  g.note(`    exiles ${ex.map(o => o.def.name).join(', ') || 'nothing'}`);
+  const opps = g.table ? g.livingOpps().filter(p => p.game && !p.game.eliminated) : [];
+  if (!ex.length) return true;
+  let pick = null, high = 0;
+  if (opps.length) {
+    const by = new Map();
+    for (const p of opps) { const h = p.game; let k = h.pilot.chooseBid ? h.pilot.chooseBid(h, src, { cards: ex, from: g }) : 0; k = Math.max(0, Math.floor(+k || 0)); by.set(p, k); }
+    high = Math.max(...by.values());
+    const top = opps.filter(p => by.get(p) === high);
+    g.note(`    the numbers are revealed: ${opps.map(p => p.game.name + ' ' + by.get(p)).join(', ')}`);
+    pick = top.length > 1 && g.pilot.chooseNamedOpp ? (g.pilot.chooseNamedOpp(g, top, 'chooses an opponent with the highest number') || top[0]) : top[0];
+    if (!top.includes(pick)) pick = top[0];
+    g.note(`    ${g.name} chooses ${pick.game.name}`);
+    if (high > 0) g.damageOpp(pick, high, { damage: true, src });
+  }
+  const c = pick && pick.game;
+  if (c && !c.eliminated && !g.over) {
+    const stand = ex.filter(o => o.zone === 'exile' && !o.def.isLand).map(o => ({ o, q: c.borrow(g, o, 'quiet') })).filter(x => x.q);
+    const rec = [];
+    const k = stand.length ? castFreeNow(c, stand.map(x => x.q), 1, { record: rec }) : 0;
+    for (const x of stand) if (!rec.includes(x.q) && x.q.zone === 'exile') { const i = c.you.exile.indexOf(x.q); if (i >= 0) c.you.exile.splice(i, 1); x.q.zone = 'gone'; c.dirty(); }   // (the card itself stays in your exile)
+    if (!(k > 0)) g.note(`    ${c.name} casts nothing`);
+  }
+  const left = ex.filter(o => o.zone === 'exile' && g.you.exile.includes(o));
+  if (left.length) {
+    const p = g.isHuman ? (g.pilot.chooseCards(g, left, 1, 'hand', `${cardName(ctx)}: put a card into your hand`) || []).filter(o => left.includes(o))[0] : null;
+    const o = p || (g.pilot.ai || g.pilot).chooseCards(g, left, 1, 'hand')[0] || left[0];
+    g.move(o, 'hand'); g.note(`    ${g.name} puts ${o.def.name} into their hand`);
+  }
+  return true;
+}
 function recoverRun(g, ctx) {
   const o = ctx.src; if (!o || o.zone !== 'graveyard' || !g.you.graveyard.includes(o)) return false;
   const r = require('./read/keyword').kw(o.def, 'recover'), rc = r && !r.unread && r.recover;
@@ -24600,6 +24645,7 @@ function runList0(g, list, ctx) {
   if (ctx.trigger && !ctx.announcing && list && list.length && list[0].op === 'sacrifice_forced' && list[0].rd && list[0].rd.form === 'braids') return braidsEnd(g, ctx, list);
   if (ctx.trigger && !ctx.announcing && list && list.length && WINTER.test(ctx.abilityText || '') && list[0].op === 'exile') return winterReturn(g);
   if (ctx.trigger && list && list.length && list[0].op === 'sacrifice_forced') { const m = UNLESS_SAC_PAY_DRAW.exec(String(ctx.abilityText || '').trim()); if (m) return ctx.announcing ? false : unlessSacPayDraw(g, ctx, m); }
+  if (ctx.trigger && list && list.length && list[0].op === 'exile') { const m = BID_EXILE_CAST.exec(String(ctx.abilityText || '').trim()); if (m) return ctx.announcing ? false : bidExileCast(g, ctx, m); }   // a204 (Itazura)
   if (ctx.trigger && RECOVER.test(ctx.abilityText || '') && ctx.src && ctx.src.def.keywords && ctx.src.def.keywords.has('recover')) return ctx.announcing ? false : recoverRun(g, ctx);   // T326
   let any = false;
   if (ctx.phantom == null) ctx.phantom = (list || []).some(isPhantom);

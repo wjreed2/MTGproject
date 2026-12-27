@@ -5186,7 +5186,12 @@ function makePilot(options) {
     },
     /** T344: "Each player secretly chooses a number 0 or greater" (Wheel of Misfortune): the highest bidders take that much damage,
      *  everyone above the lowest wheels their hand. A thin hand wants the new seven (1, rarely the highest); otherwise 0. */
-    chooseBid(g, src) { return g.you.hand.length <= 2 && g.you.life > 6 ? 1 : 0; },
+    chooseBid(g, src, offer) {
+      // a204 (Itazura, Lingering Wick: offer.cards): the highest number takes that much damage and may cast one of the cards free:
+      // 1 for a spell worth casting (mana value 3 or more) with life to spare, else 0
+      if (offer && offer.cards) return g.you.life > 12 && offer.cards.some(o => !o.def.isLand && (o.def.mv || 0) >= 3 && !(g.pilot.priority && g.pilot.priority(g, o) <= 0)) ? 1 : 0;
+      return g.you.hand.length <= 2 && g.you.life > 6 ? 1 : 0;
+    },
     /** trip3 (Rites of Initiation: "Discard any number of cards at random. Creatures you control get +1/+0 … for each card discarded
      *  this way"): the whole hand when two or more creatures can still attack this turn, else none. */
     chooseRandomDiscardN(g, n, src) {
