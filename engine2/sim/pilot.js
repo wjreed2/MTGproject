@@ -1466,13 +1466,17 @@ function makePilot(options) {
     // A ritual is cast for what its mana buys: something in hand (or the commander) that it brings within reach.
     if (ex('ritual') && !d.isPermanent && g.you && !g._ritual && !castTriggers(g, obj)) {
       const effs = spellEffects(d);
-      if (effs.length && effs.every(e => e.op === 'add_mana')) {
+      // mix148 (Geosurge, "Spend this mana only to cast artifact or creature spells", cast with only an enchantment to buy): a
+      // spend-only restriction rides along, and what the mana reaches has to fit it
+      const spendOnly = effs.filter(e => e.op === 'restriction' && e.restriction_kind === 'spend_only' && e.target && e.target.object);
+      const fitsSpend = o => spendOnly.every(r => { const ob = r.target.object; try { return F.matches(g, (ob.types || []).length ? Object.assign({}, ob, { text: null }) : ob, o, obj) !== false; } catch (_) { return true; } });
+      if (effs.some(e => e.op === 'add_mana') && effs.every(e => e.op === 'add_mana' || spendOnly.includes(e))) {
         let made = 0; const cols = new Set();
-        for (const e of effs) { const n = e.n ? F.quantity(g, e.n, { src: obj }, null) : RM.count(e, d.text); const u = n == null || !Number.isFinite(n) ? null : (n > 0 ? g.manaUnits(obj, e, Math.min(n, 50), d.text) : []); made += u ? u.length : 1; for (const x of u || []) for (const ch of String(x)) cols.add(ch); }
+        for (const e of effs.filter(x => x.op === 'add_mana')) { const n = e.n ? F.quantity(g, e.n, { src: obj }, null) : RM.count(e, d.text); const u = n == null || !Number.isFinite(n) ? null : (n > 0 ? g.manaUnits(obj, e, Math.min(n, 50), d.text) : []); made += u ? u.length : 1; for (const x of u || []) for (const ch of String(x)) cols.add(ch); }
         const avail = g.available(), after = avail - d.mv + made;
         // Its coloured mana has to be the right colour for what it is buying.
         const off = o => ((o.def.cost && o.def.cost.pips) || []).filter(pp => ![...cols].some(ch => String(pp).includes(ch))).length;
-        const reach = o => { const mv = o.def.mv + (o.isCommander ? 2 * g.you.commanderCasts : 0); return mv > avail - d.mv && mv <= after && off(o) <= avail - d.mv; };
+        const reach = o => { const mv = o.def.mv + (o.isCommander ? 2 * g.you.commanderCasts : 0); return mv > avail - d.mv && mv <= after && off(o) <= avail - d.mv && fitsSpend(o); };
         g._ritual = true;
         let wants = false;
         try { wants = g.you.hand.some(o => o !== obj && !o.def.isLand && reach(o) && priority(g, o) > 0) || !!(g.commander && g.commander.zone === 'command' && reach(g.commander));
@@ -1939,9 +1943,25 @@ function makePilot(options) {
     try { const d = obj.def, cost = d.cost; if (!cost || !g.planPay) return false; const q = g.planPay(cost, obj); if (!q || !q.tap) return false;
       return q.tap.some(id => { const o = g.bf.find(x => x.id === id); return !!(o && o.def && (o.def.subLc || []).includes('treasure')); }); } catch (_) { return false; }
   };
+  // mix147 game 30 (The Ur-Sphinx's free casts at 6 life into an opponent's Tokka & Rahzar, "Whenever a player casts a spell, if the amount
+  // of mana spent to cast it was less than its mana value, … deal 3 damage to that player"): set while freeCastGate judges a cast that
+  // spends no mana
+  let freeCastNow = false;
+  // (mix147 game 30: The Ur-Sphinx cast four milled cards free in a row, each Tokka & Rahzar trigger still waiting): the fixed damage
+  // or life loss the other players' cast triggers already set off by our casts will deal us, waiting in their queues or on the stack
+  const pendingCastToll = g => {
+    const T = g.table; if (!T) return 0; let n = 0;
+    const qs = []; for (const h of T.games) if (h !== g && !h.eliminated) qs.push(...(h.queue || []));
+    for (const it of T.stack || []) if (it && it.trigger && it.q && it.g !== g) qs.push(it.q);
+    for (const q of qs) { const t = q && q.rec && q.rec.a && q.rec.a.trigger; if (!t || t.event !== 'cast_spell' || !q.evt || !q.evt.opp || q.evt.opp.game !== g) continue;
+      for (const e of q.rec.a.effects || []) if (e && (e.op === 'damage' || e.op === 'lose_life') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && /^(?:any|that_player|controller|target_player|target_opponent)$/.test(String(e.target.who || '')) && !(e.target.object && (e.target.object.types || []).length)) n += +e.n.value || 0; }
+    return n; };
   const castToll = (g, obj) => {
     if (!g.table || !obj || !obj.def) return 0;
-    let n = 0;
+    let n = pendingCastToll(g);
+    // (mix150 g47, Victimize cast from Valgavoth's exile at 3 life: "pay life equal to its mana value rather than pay its mana cost",
+    // Game#exilePlayable's playLife): the life paid is a toll of the cast
+    if (obj.playLife && obj.zone === 'exile' && !obj.def.isLand) n += +obj.def.mv || 0;
     // (mix60, Flame Rift cast at 2 life beside its own Eidolon of the Great Revel, "Whenever a player casts a spell with mana value 3
     // or less, this deals 2 damage to that player": a trigger of ours on any player's cast counts too)
     for (const h of g.table.games) { if (h.eliminated) continue;
@@ -2002,6 +2022,8 @@ function makePilot(options) {
           let ok = true;
           // (mix59, Scytheclaw Raptor "if it's not their turn": "their" is the caster's, judged from our seat)
           try { ok = (!t.subject || F.matches(h, t.subject, obj, o, obj)) && (!t.condition || F.condition(/\btheir\b/i.test(String(t.condition.text || '')) ? g : h, t.condition, { src: o }) !== false); } catch (_) { ok = true; }
+          // (mix147: the data's metric "mana_spent<mana_value": true of a cast spending nothing with a mana value above 0, false of one paid in full)
+          if (t.condition && String(t.condition.metric || '').replace(/\s+/g, '') === 'mana_spent<mana_value') { let sj = true; try { sj = !t.subject || F.matches(h, t.subject, obj, o, obj) !== false; } catch (_) { sj = true; } ok = sj && freeCastNow && (+obj.def.mv || 0) > 0; }
           // (house39, Beast Within at 2 life into Shadow in the Warp: "their first noncreature spell each turn"): words the cast reader
           // reads (rd.nth), judged by its spellFits (a first spell of that kind counted whether or not one was cast before)
           if (!ok && t.subject && t.subject.text) { try { const RC = require('./read/trigger_cast_spell'), rc = RC.read(r, o.def); if (rc && !rc.unread && rc.nth && rc.nth.f && !rc.nth.not && !rc.nth.table && rc.nth.n === 1) ok = !!RC.spellFits(g, rc.nth.f, { def: obj.def }, o, F); } catch (_) { /* as F.matches said */ } }
@@ -2165,7 +2187,9 @@ function makePilot(options) {
       if (/^the greatest power among creatures you control(?:led as you cast this spell)?$/i.test(String(e.n.formula || '').trim())) return g.bf.filter(o => g.isCreature(o)).reduce((m, o) => Math.max(m, g.chars(o).power || 0), 0);
       // (house63, Inspiring Call cast with 225 countered creatures and ten cards left: "Draw a card for each creature you control with a
       // +1/+1 counter on it"): a count of our permanents
-      if (e.n.kind === 'count' && e.n.of && !e.n.of.zone && e.n.of.controller === 'you') return g.bf.filter(o => { try { return F.matches(g, e.n.of, o, obj) !== false; } catch (_) { return false; } }).length;
+      // (mix144, Surge of Brilliance held in hand: "for each spell you've cast this turn from anywhere other than your hand", a count no
+      // permanent filter reads): the count as the effect reads it (F.quantity, read/amount.js first)
+      if (e.n.kind === 'count' && e.n.of && !e.n.of.zone && e.n.of.controller === 'you') { let v = null; try { v = F.quantity(g, e.n, { src: obj }, null); } catch (_) { v = null; } return v == null ? 0 : +v || 0; }
       return 0; };
     let draws = 0;
     for (const e of spellEffects(d)) draws += n(e, { a: { text: e && e.text } });
@@ -2528,7 +2552,8 @@ function makePilot(options) {
           && !(g.table ? g.table.games : [g]).some(h => h.you.exile.some(o => o.exiledWith === obj))) continue;
         // (mix56, Orcish Artillery at 3 life: "deals 2 damage to any target and 3 damage to you"): an ability whose fixed damage or
         // life loss to us, with its life cost, is all of our life
-        { const self = effs.filter(e => e && !e.condition && e.n && e.n.kind === 'fixed' && ((e.op === 'damage' && ((e.rd && e.rd.to === 'you') || (e.target && e.target.who === 'you' && !e.target.object))) || (e.op === 'lose_life' && (!e.target || e.target.who === 'you')))).reduce((n, e) => n + (+e.n.value || 0), 0) + (+c.life || 0);
+        { const self = effs.filter(e => e && !e.condition && e.n && e.n.kind === 'fixed' && ((e.op === 'damage' && ((e.rd && e.rd.to === 'you') || (e.target && e.target.who === 'you' && !e.target.object))) || (e.op === 'lose_life' && (!e.target || e.target.who === 'you'))))
+            .reduce((n, e) => { const v = +e.n.value || 0; if (e.op !== 'damage') return n + v; let m = v; try { m = g.modDamage ? g.modDamage(v, obj, { to: g }) : v; } catch (_) { m = v; } return n + (m > 0 ? m : 0); }, 0) + (+c.life || 0);   // (the damage as the modifiers make it: mix141)
           // (mix73, Netherborn Altar activated at 8 life with five soul counters: "Then you lose 3 life for each soul counter on this
           // artifact", after its cost added a sixth): N life for each counter of a kind on this, counted with the ones this ability adds
           const perCtr = effs.reduce((k, e) => { const m = e && e.op === 'lose_life' && !e.condition && (!e.target || e.target.who === 'you') && e.n && e.n.kind === 'variable' && /^(\d+) life for each (\S+) counter on (?:this|~)\b/i.exec(String(e.n.formula || '')); if (!m) return k;
@@ -2553,7 +2578,19 @@ function makePilot(options) {
           // (house70, Perpetual Timepiece's "Mill two cards" at 4 life under an opponent's Bloodchief Ascension): the cards it puts into
           // our graveyard, at gyToll's price each
           const gpc = gyToll(g), toGy = gpc > 0 ? effs.filter(e => e && e.op === 'mill' && !e.condition && (!e.target || e.target.who === 'you') && e.n && e.n.kind === 'fixed').reduce((k, e) => k + (+e.n.value || 0), 0) + (c.sacrifice ? 1 : 0) + (c.discard ? 1 : 0) : 0;
-          const tot = self + perCtr + handLoss + barbs + mentor + dpc * drew + gpc * toGy;
+          // (mix141 game 44, Heartless Hidetsugu activated at 35 life beside Obosh, the Preypiercer and Tor Wauki the Younger: "deals damage
+          // to each player equal to half that player's life total, rounded down", doubled and plus 1 for us too): damage this ability deals
+          // to every player, a fixed number or half our life, as the damage modifiers make it (Game#modDamage)
+          const eachDmg = effs.reduce((k, e) => { if (!(e && e.op === 'damage' && !e.condition && e.target && e.target.who === 'each_player' && e.n)) return k;
+            const hm2 = e.n.kind === 'variable' && /^(?:equal to )?half that player'?s life total, rounded (down|up)$/i.exec(String(e.n.formula || '').trim());
+            const v = e.n.kind === 'fixed' ? +e.n.value || 0 : hm2 ? (hm2[1].toLowerCase() === 'down' ? Math.floor(g.you.life / 2) : Math.ceil(g.you.life / 2)) : 0;
+            let m = v; try { m = g.modDamage ? g.modDamage(v, obj, { to: g }) : v; } catch (_) { m = v; } return k + (m > 0 ? m : 0); }, 0);
+          // (mix146 game 25, Asmodeus the Archfiend's "{B}: Return all cards exiled with Asmodeus to their owner's hand and you lose that much
+          // life" at 37 life with 57 cards under it): the cards exiled with this permanent, one life each
+          const backLoss = effs.some(e => e && e.op === 'return_from_gy' && e.zone_from === 'exile' && e.target && e.target.object && e.target.object.all && /\bexiled with\b/i.test(String(e.target.object.text || '')))
+            && effs.some(e => e && e.op === 'lose_life' && !e.condition && (!e.target || e.target.who === 'you') && e.n && /^that much(?: life)?$/i.test(String(e.n.formula || '').trim()))
+            ? (g.table ? g.table.games : [g]).reduce((k, h) => k + h.you.exile.filter(o => o.exiledWith === obj).length, 0) : 0;
+          const tot = self + perCtr + handLoss + barbs + mentor + dpc * drew + gpc * toGy + eachDmg + backLoss;
           if (tot > 0 && tot >= g.you.life && !g.lifeFrozen?.()) continue; }
         // Outlast (702.107, K7c): tap the creature for a counter only when it would not attack this turn anyway — after
         // combat (second main phase), or summoning sick without haste — and the mana is spare (cheapest ability last).
@@ -5621,7 +5658,7 @@ function makePilot(options) {
      * instant or flash spell to cast now, or null to pass. Sorcery-speed play is `mainPhase`.
      */
     /** A free cast the engine offers (effects castFreeNow): held when a hand cast of it would be (castGate). */
-    freeCastGate(g, obj) { return castGate(g, obj); },
+    freeCastGate(g, obj) { freeCastNow = true; try { return castGate(g, obj); } finally { freeCastNow = false; } },   // (castToll: a cast with no mana spent)
     respond(g, v) {
       const r = this.respond0(g, v);
       // (house77, Anguished Unmaking at Queen Marchesa's 4 life off a painland at an opponent's end step: the life the payment leaves; at 9 poison, a proliferate answer)
@@ -6111,7 +6148,33 @@ function makePilot(options) {
       }
       return out;
     },
+    // mix147 game 30 (The Ur-Sphinx at 5 life attacking with five Sphinxes under its own Kindred Discovery, "Whenever a creature you control
+    // of the chosen type … attacks, draw a card", into an opponent's Razorkin Needlehead, "Whenever an opponent draws a card, … deals 1
+    // damage to that player"): our own attack triggers' forced draws (drawToll each) and fixed life losses are counted against our life;
+    // the weakest attackers that set them off stay home until what is left is less than our life
     chooseAttackers(g) {
+      const list = this.chooseAttackers0(g);
+      if (!g.table || !Array.isArray(list) || !list.length || g.lifeFrozen?.()) return list;
+      const per = drawToll(g);
+      const tollOf = a => { let n = 0;
+        for (const o of g.bf) { if (o.phasedOut) continue;
+          for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'attack' || t.controller_scope !== 'you' || t.condition || t.once_each_turn) continue;
+            let k = 0;
+            for (const e of r.a.effects || []) { if (!e || e.condition || optional(r, e) || !e.n || e.n.kind !== 'fixed') continue;
+              if (e.op === 'draw' && (!e.target || e.target.who === 'you')) k += per * (+e.n.value || 0);
+              else if (e.op === 'lose_life' && (!e.target || e.target.who === 'you')) k += +e.n.value || 0; }
+            if (!k) continue;
+            // (mix149 Krydle of Baldur's Gate, "whenever you attack": a subject this check cannot read is not a gap of the card)
+            const s0 = g.skip; let fit = false; g.skip = () => {}; try { fit = !t.subject || F.matches(g, t.subject, a, o) !== false; } catch (_) { fit = false; } finally { g.skip = s0; }
+            if (fit) n += k; } }
+        return n; };
+      const tolls = new Map(list.map(a => [a, tollOf(a)]));
+      let tot = [...tolls.values()].reduce((k, v) => k + v, 0); if (tot < g.you.life) return list;
+      const out = list.slice(), drop = out.filter(a => tolls.get(a) > 0).sort((x, y) => g.combatPower(x) - g.combatPower(y));
+      for (const a of drop) { if (tot < g.you.life) break; out.splice(out.indexOf(a), 1); tot -= tolls.get(a); if (g.attackPlan && g.attackPlan.delete) g.attackPlan.delete(a); }
+      return out;
+    },
+    chooseAttackers0(g) {
       if (ctlWaste(g)) return [];
       if (g.table && comboPlan(g)) {
         // a loop ran this turn (combo.js engine / alarmwide): its shortcut makes every attacker lethal now

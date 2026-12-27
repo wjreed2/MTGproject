@@ -7910,10 +7910,32 @@ class Game {
    * painless ability can't).
    */
   _planSafe(cost, spendOn) {
-    const q = this._planPay(cost, spendOn);
+    const q0 = this._planPay(cost, spendOn), q = this._planPoisonSafe(q0, cost, spendOn);
     if (!q || !q.tap || this.isHuman || (this.lifeFrozen && this.lifeFrozen()) || this.planHurt(q, this.sourcesFor(spendOn || null)) < this.you.life) return q;
     const hurts = Game.hurtsSrc;
     const own = Object.prototype.hasOwnProperty.call(this, 'sourcesFor'), keep = this.sourcesFor; this.sourcesFor = sp => keep.call(this, sp).filter(s => !hurts(s));
+    try { return this._planPay(cost, spendOn); } finally { if (own) this.sourcesFor = keep; else delete this.sourcesFor; }
+  }
+  /** house85 game 56 (Birds of Paradise paid for with a Treasure at 8 poison beside an opponent's Bloodroot Apothecary, "Whenever an
+   *  opponent sacrifices a noncreature token, that player gets two poison counters"): the poison one sacrificed noncreature token of
+   *  ours gives us, by the other players' sacrifice triggers */
+  tokSacPoison() {
+    const T = this.table; if (!T) return 0; let n = 0;
+    for (const h of T.games) { if (h === this || h.eliminated) continue;
+      for (const o of h.bf) { if (o.phasedOut || o.neutered) continue;
+        for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'sacrifice' || t.condition || !t.subject || t.subject.controller !== 'opp' || !t.subject.token || (t.subject.types || []).length) continue;
+          for (const e of r.a.effects || []) if (e && e.op === 'put_counter' && e.counter_kind === 'poison' && !e.condition && e.n && e.n.kind === 'fixed' && e.target && e.target.who === 'controller') n += +e.n.value || 0; } } }
+    return n;
+  }
+  /** An AI payment that sacrifices noncreature tokens of ours (Treasure) into a poison toll reaching ten is made again without them. */
+  _planPoisonSafe(q, cost, spendOn) {
+    if (!q || !q.tap || this.isHuman) return q;
+    const per = this.tokSacPoison(); if (!(per > 0)) return q;
+    const isTok = s => !!(s && s.oneShot && s.punish && s.obj && s.obj.isToken);   // (Game#sources marks a sacrifice an opponent's permanent punishes)
+    const byId = new Map(this.sourcesFor(spendOn || null).map(s => [s.id, s]));
+    const k = q.tap.filter(id => isTok(byId.get(id))).length;
+    if (!(k > 0) || (this.you.poison || 0) + per * k < 10) return q;
+    const own = Object.prototype.hasOwnProperty.call(this, 'sourcesFor'), keep = this.sourcesFor; this.sourcesFor = sp => keep.call(this, sp).filter(s => !isTok(s));
     try { return this._planPay(cost, spendOn); } finally { if (own) this.sourcesFor = keep; else delete this.sourcesFor; }
   }
   /** house46 (Primevals' Glorious Rebirth cast at 1 life with City of Brass, "Whenever this land becomes tapped, it deals 1 damage to

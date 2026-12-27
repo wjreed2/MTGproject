@@ -1191,7 +1191,7 @@ row("U.S.S. Reliant, From Hell's Heart (station; a name with full stops)", () =>
 });
 row("Black Sun's Zenith is a sweep (mix12: a Hapatra deck cast it into ten of its own creatures)", () => {
   const a = turn(["Black Sun's Zenith", 'Gray Ogre x6', 'Swamp x10'], ['Hill Giant', 'Island x8'], (H, g) => { lands(H, 6, 'Swamp'); for (let i = 0; i < 5; i++) H.put('me:Gray Ogre'); H.put('op:Hill Giant'); H.put("me:Black Sun's Zenith", 'hand'); });
-  const b = turn(["Black Sun's Zenith", 'Swamp x10'], ['Hill Giant', 'Craw Wurm', 'Serra Angel', 'Island x8'], (H, g) => { lands(H, 6, 'Swamp'); H.put('op:Hill Giant'); H.put('op:Craw Wurm'); H.put('op:Serra Angel'); H.put("me:Black Sun's Zenith", 'hand'); });
+  const b = turn(["Black Sun's Zenith", 'Swamp x10'], ['Hill Giant', 'Craw Wurm', 'Serra Angel', 'Island x8'], (H, g) => { lands(H, 6, 'Swamp'); H.put('op:Hill Giant'); H.put('op:Serra Angel'); H.put("me:Black Sun's Zenith", 'hand'); });
   check('held with five Ogres of ours against one Giant; cast into three creatures of theirs with none of ours', !a.log.some(l => /cast Black Sun/.test(l)) && b.log.some(l => /cast Black Sun/.test(l)), [a.log.filter(l => /Black Sun/.test(l)), b.log.filter(l => /Black Sun/.test(l))]);
 });
 row("G'raha Tia, Scion Reborn without the life to pay (house replay 20261233)", () => {
@@ -2926,7 +2926,7 @@ row('Coronation of Chaos ("Up to three target creatures can\'t block this turn. 
 });
 row('Sculpted Sunburst ("Choose a creature you control, then each opponent chooses a creature … with equal or lesser power. If you chose a creature this way, exile each creature not chosen") exiles the rest (mix118)', () => {
   let out = null;
-  turn(['Sculpted Sunburst', 'Craw Wurm', 'Savannah Lions x20', 'Plains x30'], ['Hill Giant', 'Craw Wurm', 'Island x8'], (H, g) => { lands(H, 5, 'Plains'); H.put('me:Savannah Lions'); H.put('me:Craw Wurm'); H.put('op:Hill Giant'); H.put('op:Craw Wurm');
+  turn(['Sculpted Sunburst', 'Craw Wurm', 'Savannah Lions x20', 'Plains x30'], ['Hill Giant', 'Craw Wurm', 'Island x8'], (H, g) => { lands(H, 5, 'Plains'); H.put('me:Savannah Lions'); H.put('me:Craw Wurm'); H.put('op:Hill Giant');
     const c = H.put('me:Sculpted Sunburst', 'hand'); g.cast(c, g.castable(c, 'hand')); H.settle();
     out = { me: g.bf.filter(o => o.def.isCreature).map(o => o.def.name), op: g.foreignBf().filter(o => o.def.isCreature).map(o => o.def.name) }; });
   check(`after Sculpted Sunburst: ours ${out.me}, theirs ${out.op}`, out.me.join() === 'Craw Wurm' && out.op.length === 1, [out]);
@@ -3054,6 +3054,77 @@ row("Swords to Plowshares is not aimed where its controller's gain comes back to
     const w = H.find('me:Swords to Plowshares', ['library', 'hand']); if (w.zone !== 'hand') g.move(w, 'hand'); g.you.life = life;
     const pick = (g.pilot.chooseEnemyTargets(g, H.G('op').bf.filter(o => H.G('op').isCreature(o)), 1, 'exile', null, false, false, w) || []).map(nm).join();
     check(`${life} life${vito ? ', Vito' : ''}: ${life === 5 && vito ? 'not the 5-power Dragon' : 'the Dragon'}`, life === 5 && vito ? pick !== 'Shivan Dragon' : pick === 'Shivan Dragon', pick);
+  }
+});
+row("Heartless Hidetsugu is not activated when the damage modifiers make our half lethal (mix141 g44, Obosh and Tor Wauki)", () => {
+  for (const obosh of [true, false]) {
+    const r = turn(['Heartless Hidetsugu', 'Obosh, the Preypiercer', 'Tor Wauki the Younger', 'Savannah Lions x20', 'Mountain x30'], ['Island x8'], (H, g) => { lands(H, 2, 'Mountain'); H.put('me:Heartless Hidetsugu'); if (obosh) H.put('me:Obosh, the Preypiercer'); H.put('me:Tor Wauki the Younger'); g.bf.forEach(o => o.sick = false); g.you.life = 35; g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    check(obosh ? 'doubled plus 1 is 35: not activated' : '18 of 35: activated', obosh ? !did(r.log, /activate Heartless Hidetsugu/) && r.g.you.life > 0 : did(r.log, /activate Heartless Hidetsugu/), [r.g.you.life, r.log.filter(s => /Hidetsugu/.test(s))]);
+  }
+});
+row("Orcish Artillery's damage to us is counted as Tor Wauki makes it (mix141)", () => {
+  for (const tor of [true, false]) {
+    const r = turn(['Orcish Artillery', 'Tor Wauki the Younger', 'Savannah Lions x20', 'Mountain x30'], ['Hill Giant', 'Island x8'], (H, g) => { lands(H, 2, 'Mountain'); H.put('me:Orcish Artillery'); g.bf.forEach(o => o.sick = false); if (tor) H.put('me:Tor Wauki the Younger'); H.put('op:Hill Giant'); g.you.life = 4; g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    check(tor ? '3 plus 1 at 4 life: not activated until it is safe (alive)' : '3 at 4 life: activated', tor ? r.g.you.life > 0 : did(r.log, /activate Orcish Artillery/) && r.g.you.life > 0, [r.g.you.life, r.log.filter(s => /Artillery/.test(s))]);
+  }
+});
+row("a Treasure is not spent into an opponent's Bloodroot Apothecary when its poison would reach ten (house85 g56)", () => {
+  const { tokenDef } = require('../engine2/sim/cards');
+  for (const [poison, forest] of [[8, false], [8, true], [0, false]]) {
+    const r = turn(['Birds of Paradise', 'Savannah Lions x20', 'Forest x30'], ['Bloodroot Apothecary', 'Island x8'], (H, g) => { if (forest) lands(H, 1, 'Forest'); H.put('op:Bloodroot Apothecary'); g.createToken(tokenDef({ name: 'Treasure', types: 'Artifact', predefined: true })); H.put('me:Birds of Paradise', 'hand'); g.you.poison = poison; g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    const ok = poison === 8 ? (r.g.you.poison === 8 && !r.g.eliminated && (forest ? did(r.log, /cast Birds of Paradise/) : true)) : did(r.log, /cast Birds of Paradise/);
+    check(`${poison} poison${forest ? ', a Forest' : ''}: ${poison === 8 ? (forest ? 'paid with the Forest' : 'not cast') : 'paid with the Treasure'}`, ok, [r.g.you.poison, r.log.filter(s => /Birds|Treasure/.test(s))]);
+  }
+});
+row("Surge of Brilliance's count is read as the pilot weighs it in hand, not as a permanent filter (mix144)", () => {
+  const H = mk({ me: ['Surge of Brilliance', 'Savannah Lions x20', 'Island x30'], op: ['Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+  for (let i = 0; i < 4; i++) H.put('me:Island');
+  const w = H.find('me:Surge of Brilliance', ['library', 'hand']); if (w.zone !== 'hand') g.move(w, 'hand'); g.table.active = g; g.phase = 'main1';
+  g.pilot.priority(g, w); g.pilot.freeCastGate(g, w);
+  check('nothing unread', !(g.skips && g.skips.get && g.skips.get('Surge of Brilliance')), g.skips && g.skips.get && [...(g.skips.get('Surge of Brilliance') || [])]);
+});
+row("Asmodeus the Archfiend's return is not activated when the cards under it are all of our life (mix146 g25)", () => {
+  for (const k of [40, 5]) {
+    const r = turn(['Asmodeus the Archfiend', 'Savannah Lions x60', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 2, 'Swamp'); H.put('me:Asmodeus the Archfiend'); const a = g.bf.find(o => nm(o) === 'Asmodeus the Archfiend'); g.bf.forEach(o => o.sick = false); g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+      for (let i = 0; i < k; i++) { const c = g.you.library.find(o => nm(o) === 'Savannah Lions'); g.move(c, 'exile'); c.exiledWith = a; c.faceDown = true; } g.you.life = 37; });
+    check(k === 40 ? 'forty-one under it at 37 life: held' : 'six under it: returned', k === 40 ? r.g.you.life === 37 && !did(r.log, /activate Asmodeus the Archfiend: \{B\}:/) : did(r.log, /activate Asmodeus the Archfiend: \{B\}:/), [r.g.you.life, r.log.filter(s => /activate Asmodeus/.test(s))]);
+  }
+});
+row("a free cast counts the opponents' cast triggers still waiting to hit us (mix147 g30, The Ur-Sphinx into Tokka & Rahzar)", () => {
+  for (const pend of [true, false]) {
+    const H = mk({ me: ['Shivan Dragon', 'Savannah Lions x20', 'Mountain x30'], op: ['Tokka & Rahzar, Terrible Twos', 'Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me'), o = H.G('op');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    H.put('op:Tokka & Rahzar, Terrible Twos'); const tk = o.bf.find(x => nm(x) === 'Tokka & Rahzar, Terrible Twos');
+    if (pend) o.queue.push({ src: tk, rec: tk.def.triggers.find(r => r.a.trigger.event === 'cast_spell'), evt: { controller: 'opp', opp: { game: g } } });
+    const w = H.find('me:Shivan Dragon', ['library', 'hand']); if (w.zone !== 'hand') g.move(w, 'hand'); g.you.life = 7;
+    const gate = g.pilot.freeCastGate(g, w);
+    check(pend ? '7 life, 3 waiting, 3 more: held' : '7 life, nothing waiting: cast', gate === pend, gate);
+  }
+});
+row("attackers whose own attack draws feed an opponent's Razorkin Needlehead past our life stay home (mix147 g30, Kindred Discovery)", () => {
+  for (const life of [3, 20]) {
+    const r = turn(['Kindred Discovery', 'Savannah Lions x23', 'Forest x30'], ['Razorkin Needlehead', 'Island x8'], (H, g) => { lands(H, 1, 'Forest'); H.put('me:Kindred Discovery'); const kd = g.bf.find(o => nm(o) === 'Kindred Discovery'); kd.chosenType = 'cat'; for (let i = 0; i < 3; i++) H.put('me:Savannah Lions'); g.bf.forEach(o => o.sick = false); H.put('op:Razorkin Needlehead'); g.you.life = life; g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    check(life === 3 ? 'alive at 3 life' : 'all three attack at 20', life === 3 ? r.g.you.life > 0 : did(r.log, /attack with 3× Savannah Lions/), [r.g.you.life, r.log.filter(s => /attack with/.test(s))]);
+  }
+});
+row("weighing attack tolls records no gap for a \"whenever you attack\" trigger it cannot read (mix149 Krydle of Baldur's Gate)", () => {
+  const r = turn(["Krydle of Baldur's Gate", 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 2, 'Swamp'); H.put("me:Krydle of Baldur's Gate"); g.bf.forEach(o => o.sick = false); });
+  const sk = [...((r.g.skips && r.g.skips.get("Krydle of Baldur's Gate")) || [])];
+  check('attacks', did(r.log, /attack with Krydle/), r.log.filter(s => /attack/.test(s)));
+  check('no filter gap', !sk.some(s => /^filter:/.test(s)), sk);
+});
+row('a ritual whose mana only casts artifacts or creatures waits for one to buy (mix148 Geosurge)', () => {
+  for (const extra of [null, 'Shivan Dragon']) {
+    const r = turn(['Geosurge', 'Kumano Faces Kakkazan', 'Shivan Dragon', 'Mountain x30'], ['Island x8'], (H, g) => { lands(H, 4, 'Mountain'); g.you.hand.filter(o => !o.def.isLand).forEach(o => g.move(o, 'library')); for (const n of ['Geosurge', 'Kumano Faces Kakkazan'].concat(extra ? [extra] : [])) { const c = g.you.library.find(o => o.def.name === n); g.move(c, 'hand'); } g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    check(extra ? 'cast for Shivan Dragon' : 'held with only Kumano', extra ? did(r.log, /cast Shivan Dragon/) : !did(r.log, /cast Geosurge/), r.log.filter(s => /cast /.test(s)));
+  }
+});
+row("a spell cast from Valgavoth's exile for life equal to its mana value is held when that life is ours (mix150 g47)", () => {
+  for (const life of [6, 20]) {
+    const r = turn(['Valgavoth, Terror Eater', 'Swamp x30'], ['Shivan Dragon x8', 'Island x8'], (H, g) => { H.put('me:Valgavoth, Terror Eater'); const a = H.G('op'); const sd = a.you.library.find(o => o.def.name === 'Shivan Dragon'); a.move(sd, 'graveyard'); g.you.life = life; });
+    const ex = r.g.you.exile ? r.g.you.exile.length : -1;
+    check(life === 6 ? 'not paid away at 6 life (only after lifelink)' : 'cast at 20 life', life === 6 ? r.g.you.life > 0 : did(r.log, /cast Shivan Dragon/), [r.g.you.life, ex, r.log.filter(s => /Shivan|Valgavoth|life/.test(s)).slice(0, 8)]);
   }
 });
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
