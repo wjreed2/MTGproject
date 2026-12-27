@@ -1294,6 +1294,14 @@ function makePilot(options) {
     // and whose every effect is for the creatures we control: worth nothing with no other creature left to get it
     if (sacLeavesNone(g, obj)) return -1;
     if (powerDamageNone(g, obj)) return -1;
+    // tw a187 g8 (Eventide's Shadow: "Remove any number of counters from among permanents on the battlefield. You draw cards and lose
+    // life equal to the number of counters removed this way" cast for 5 with only our own +1/+1 counters and an opponent's -1/-1
+    // counter there: it removed none): only with two or more counters the AI would take off (pilot.chooseCountersToRemove)
+    if (!obj.def.isPermanent && g.pilot.chooseCountersToRemove && /\bremove any number of counters from among permanents\b/i.test(String(obj.def.text || ''))) {
+      const pool = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => (o.home || h) === h && !o.phasedOut));
+      const n = pool.reduce((t, o) => t + (g.pilot.chooseCountersToRemove(g, o, 99, true) || []).reduce((a, x) => a + (x[1] || 0), 0), 0);
+      if (n < 2) return -1;
+    }
     { const tp = g.table ? thisTurnCastPayoff(g, obj) : null; if (tp != null) return tp; }
     /* tw a61 game 23 (Flicker of Fate cast in a main phase at an opponent's Niv-Mizzet, Visionary): a blink whose target is anyone's
        goes to an opponent's permanent (effects.js), which comes straight back: worth it only on a token (gone for good) or one
@@ -2716,6 +2724,14 @@ function makePilot(options) {
         const info = g.activatable(obj, rec);
         if (!info) continue;
         if (isAttach && info.cost && payBurnsGear(g, info.cost, obj)) continue;
+        // tw a186 g2 (Yue, the Moon Spirit: "Waterbend {5}, {T}: You may cast a noncreature spell from your hand without paying its mana
+        // cost" activated with only Fierce Guardianship, nothing to counter, and Mox Diamond, no land to discard): a cast from hand only
+        // with a card there worth casting now
+        if (effs.length && effs.every(e => e.op === 'play_from_zone' && e.zone_from === 'hand' && (e.zone_to === 'stack' || /\bcast\b/i.test(String(e.text || a.text || ''))))) {
+          const t = String((((effs[0].target || {}).object) || {}).text || '') + ' ' + String(a.text || '');
+          const worth = h => { if (powerDamageNone.busy) return true; powerDamageNone.busy = true; try { return priority(g, h) > 0; } finally { powerDamageNone.busy = false; } };
+          if (!g.you.hand.some(h => h !== obj && !h.def.isLand && !(/\bnoncreature\b/i.test(t) && h.def.isCreature) && worth(h))) continue;
+        }
         // house19 (Hoard-Smelter Dragon activated with no artifact of an opponent's it could destroy: no target, its pump read nothing)
         if (g.aiRemovalAim && !g.aiRemovalAim(effs, obj)) continue;
         // Exiling from the graveyard: only cards it can spare (and never the last one under Immortal Coil).
