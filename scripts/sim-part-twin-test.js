@@ -2016,5 +2016,22 @@ row('Breaking of the Fellowship: castable only with two creatures of one opponen
   check('Breaking of the Fellowship: cast at two, the Wurm dealing 6', did(two, /Craw Wurm deals 6 damage to op's Savannah Lions/), two.filter(s => /Breaking|damage/.test(s)));
 });
 
+// tw r178 g64: Brilliant Wings ("Whenever a creature you control enters, you may pay {1}. If you do, attach this Aura to that creature")
+// paid {1} for each of six Ninja tokens, moving off the commander onto a 1/1: moved only onto a creature worth more
+row('Brilliant Wings: moved only onto a better creature', () => {
+  const run = (host, enter, cmd) => {
+    const H = table(['Hill Giant', 'Brilliant Wings', 'Savannah Lions', 'Craw Wurm x2', 'Plains x30'], ['Plains x30'], ['Plains x30']);
+    const g = H.G('me'); for (let i = 0; i < 4; i++) H.put('me:Plains');
+    const h = H.put('me:' + host); if (cmd) h.isCommander = true;
+    const w = H.put('me:Brilliant Wings'); w.attachedTo = h; g.dirty(); g.flush();
+    const n0 = H.log(/./, 99999).length; H.put('me:' + enter); H.settle();
+    return { log: H.log(/./, 99999).slice(n0).map(s => s.trim()), on: w.attachedTo && w.attachedTo.def.name };
+  };
+  const a = run('Hill Giant', 'Craw Wurm', true), b = run('Savannah Lions', 'Craw Wurm'), c = run('Craw Wurm', 'Savannah Lions');
+  check('Brilliant Wings: stays on the commander', a.on === 'Hill Giant' && !did(a.log, /pays \{1\}/), a.log);
+  check('Brilliant Wings: Lions to the entering Wurm', b.on === 'Craw Wurm' && did(b.log, /pays \{1\}/), b.log);
+  check('Brilliant Wings: stays on the Wurm', c.on === 'Craw Wurm' && !did(c.log, /pays \{1\}/), c.log);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

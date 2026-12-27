@@ -5198,6 +5198,15 @@ function makePilot(options) {
      *  pay … When you do / If you do, <copy target creature you control>" is paid only when there is a creature worth copying. */
     wantsPayFor(g, ctx, list) {
       const walk = es => (es || []).flatMap(e => (e && typeof e === 'object' ? [e].concat(walk([].concat(e.sub || [], e.then || [], e.else || []))) : []));
+      // tw r178 g64 (Brilliant Wings: "Whenever a creature you control enters, you may pay {1}. If you do, attach this Aura to that
+      // creature"): moved off its host only onto a creature worth more (the commander first, then a card over a token, then power)
+      { const src = ctx && ctx.src, to = ctx && ctx.evt && ctx.evt.obj, h = src && src.zone === 'battlefield' ? src.attachedTo : null;
+        // (only a move between creatures already in play: Nim Deathmantle's "return that card … and attach" is a reanimation)
+        if (src && to && to.zone === 'battlefield' && (src.def.isAura || src.def.isEquipment) && walk(list).some(e => e.op === 'attach') && walk(list).every(e => e.op === 'attach' || e.op === 'branch')) {
+          if (h === to) return false;
+          if (h && h.zone === 'battlefield' && (h.home || g) === g && g.isCreature(h)) {
+            const val = o => (o.isCommander ? 50 : 0) + (o.isToken ? 0 : 3) + Math.max(0, (o.home || g).chars(o).power);
+            return val(to) > val(h); } } }
       const cp = walk(list).find(e => (e.op === 'copy_permanent' || e.op === 'clone') && e.target && e.target.object && e.target.object.controller === 'you');
       if (!cp) return true;
       // (a copy of a legend of ours dies to the legend rule at once: not worth paying for)
