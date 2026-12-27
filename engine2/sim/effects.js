@@ -436,7 +436,7 @@ function swapBlockers(g, e, ctx) {
   const T = g.table, ag = T && T.fights && T.fights.ag, c = ag && ag.combat, bm = c && c.blockMap;
   if (!bm) { g.note('    no creatures are blocking'); return false; }
   const blockedBy = o => [...bm].filter(([at, b]) => at.zone === 'battlefield' && b && b.blockers && b.blockers.includes(o)).map(([at]) => at);
-  const ok = o => o && o.zone === 'battlefield' && o.blocking && o.home && o.home !== g && blockedBy(o).length && legalTarget(g, o, ctx);
+  const ok = o => o && o.zone === 'battlefield' && g.blockingNow(o) && o.home && o.home !== g && blockedBy(o).length && legalTarget(g, o, ctx);
   let pr = ((ctx.picked && ctx.picked.get(e)) || []).filter(ok);
   if (!(pr.length === 2 && pr[0].home === pr[1].home)) {
     // the pick the activation made, else the pair a swap helps most: two blockers of one opponent on different attackers
@@ -518,7 +518,7 @@ function reblock(g, e, ctx, rd) {
     return (g === ag ? (theirs.length ? g.pilot.chooseEnemyTargets(g, theirs, 1, 'reblock') : []) : (mine.length ? g.pilot.chooseOwnTargets(g, mine, 1, 'reblock') : g.pilot.chooseEnemyTargets(g, theirs, 1, 'reblock'))) || [];
   });
   if (ctx.announcing) return false;
-  const o = (aim || []).find(x => x && x.zone === 'battlefield' && x.blocking);
+  const o = (aim || []).find(x => x && x.zone === 'battlefield' && g.blockingNow(x));
   if (!o || !blocks) { g.note('    no blocking creature to remove from combat'); return false; }
   const dg = o.home || g, was = [...blocks].filter(([, b]) => b && b.blockers && b.blockers.includes(o)).map(([att]) => att);
   removeFromCombat(g, o);
@@ -6336,7 +6336,7 @@ const OPS = {
     if (rd.who === 'target_own' || rd.who === 'target_any') {
       const ownKey = FIGHT_OWN.get(e) || (FIGHT_OWN.set(e, { op: 'fight_own' }), FIGHT_OWN.get(e));
       const f = rd.ownWords ? { text: rd.ownWords } : null;
-      const pool = () => (rd.who === 'target_any' ? all() : own).filter(o => canAim(o) && !(rd.otherOwn && o === ctx.src) && (!f || F.matches(g, f, o, ctx.src)) && (!rd.bothBlocking || o.blocking));   // (c5c34c bothBlocking: Dissension in the Ranks)   // (T326 otherOwn: "another target …", Tovolar's Packleader)
+      const pool = () => (rd.who === 'target_any' ? all() : own).filter(o => canAim(o) && !(rd.otherOwn && o === ctx.src) && (!f || F.matches(g, f, o, ctx.src)) && (!rd.bothBlocking || g.blockingNow(o)));   // (c5c34c bothBlocking: Dissension in the Ranks)   // (T326 otherOwn: "another target …", Tovolar's Packleader)
       const ps = chosen(g, ownKey, ctx, () => { const c = pool(); if (!c.length) return []; return g.isHuman && g.pilot.chooseOwnTargets ? (g.pilot.chooseOwnTargets(g, c, 1, { op: 'fight', src: ctx.src }) || []).filter(o => c.includes(o)).slice(0, 1) : c.slice().sort((a, b) => (rd.noShare ? (((b.home || g) === g) - ((a.home || g) === g)) : 0) || pw(b) - pw(a)).slice(0, 1); });   // (T326 noShare, Rivals' Duel: yours first)
       if (ctx.announcing) { if (ctx.picked.has(ownKey)) ctx.announced.add(ownKey); mine = (ctx.picked.get(ownKey) || [])[0] || null; }
       else mine = ctx.announced && ctx.announced.has(ownKey) ? ps[0] || null : ps[0] || null;
@@ -6357,7 +6357,7 @@ const OPS = {
       : rd.vs === 'left_opp' ? g.foreignBf().filter(o => isCr(o) && o.home === leftOpp(g))
       : rd.vs === 'other_yours' ? own.filter(o => o !== ref)
       : rd.vs === 'token' ? all().filter(o => o.isToken)
-      : rd.vs === 'other' ? all().filter(o => o !== ref && (!rd.bothBlocking || o.blocking)) : all()).filter(canAim)
+      : rd.vs === 'other' ? all().filter(o => o !== ref && (!rd.bothBlocking || g.blockingNow(o))) : all()).filter(canAim)
       .filter(o => !rd.sameMv || (!!ref && (o.def.mv || 0) === (ref.def.mv || 0)))   // T326 batch 11 (Boxing Ring): "with the same mana value"
       .filter(o => !rd.vsSub || F.subsOf(o.home || g, o).includes(rd.vsSub))   // T326 (read/fight.js vsSub, Sawblade Slinger)
       .filter(o => !rd.notSub || !F.subsOf(o.home || g, o).includes(rd.notSub))   // T326 (Ulrich: "target non-Werewolf creature …")
@@ -7520,7 +7520,7 @@ const OPS = {
     }
     if (rd.form === 'blockers_of_aim') {   // c5c34c (Feint, read/tap.js): the target attacker (the AI: its own blocked one with the most blockers)
       const all = () => g.bf.concat(g.foreignBf());
-      const blockersOf = o => all().filter(b => b.zone === 'battlefield' && b.blocking && (b.blockingAtts || []).includes(o));
+      const blockersOf = o => all().filter(b => b.zone === 'battlefield' && g.blockingNow(b) && (b.blockingAtts || []).includes(o));
       const [at] = chosen(g, e, ctx, () => { const cs = all().filter(o => o.attacking && (o.home || g).isCreature(o) && legalTarget(g, o, ctx)); const own = cs.filter(o => !g.isForeign(o) && blockersOf(o).length); const pick = (own.length ? own : cs).sort((p, q) => blockersOf(q).length - blockersOf(p).length)[0]; return pick ? [pick] : []; }) || [];
       if (ctx.announcing) return false;
       if (!at || at.zone !== 'battlefield' || !legalTarget(g, at, ctx)) return false;
@@ -13582,7 +13582,7 @@ const OPS = {
       const atk = all.filter(o => o.zone === 'battlefield' && o.attacking && !(o.home || g).hasKw(o, rd.without));
       let any = false;
       for (const o of atk) {
-        const h = o.home || g, blk = g.bf.filter(b => b.zone === 'battlefield' && b.blocking && ((b.blockingAtts || []).includes(o) || b.blocking === o));
+        const h = o.home || g, blk = g.bf.filter(b => b.zone === 'battlefield' && g.blockingNow(b) && ((b.blockingAtts || []).includes(o) || b.blocking === o));
         const cost = parseCost(rd.cost), plan = h.planPay(cost);
         const pays = !!plan && (h.isHuman && h.pilot.chooseMayPay ? !!h.pilot.chooseMayPay(h, ctx, { mana: rd.cost, life: 0 }) : blk.length > 0);
         if (pays) { h.pay(plan); h.note(`    ${h.name} pays ${rd.cost} for ${o.def.name}`); continue; }
@@ -13857,7 +13857,7 @@ const OPS = {
       if (ctx.announcing) return false;
       const pe = []; (function walk(L) { for (const x of L || []) { if (!x) continue; if (x.op === 'prevent_damage') pe.push(x); walk(x.sub); walk(x.then); walk(x.else); } })(sub0 && sub0.sub);
       const seats = g.table ? g.table.games.filter(h => h && !h.eliminated) : [g];
-      const all = seats.flatMap(h => h.bf.filter(o => h.isCreature(o) && o.blocking).map(o => [h, o]));
+      const all = seats.flatMap(h => h.bf.filter(o => h.isCreature(o) && g.blockingNow(o)).map(o => [h, o]));
       let won = 0;
       for (const [, o] of all) { const c = F.flipCoins(g, Object.assign({}, ctx), ctx.src, { until: false }); g.note(`    ${o.def.name}: ${c.lost ? 'lost' : 'won'} the flip`);
         if (!c.lost && pe[0]) { won++; OPS.prevent_damage(g, pe[0], Object.assign(Object.create(ctx), { last: [o], aimed: null, evt: null })); } }
@@ -15497,7 +15497,7 @@ const OPS = {
       if (others.length) g.note(`    also shields ${others.map(o => o.def.name).join(', ')} (sharing a colour)`);
     }
     if (f.andBlocked && sh.fromObj) for (const a of (sh.fromObj.blockingAtts || []).filter(o => o && o.zone === 'battlefield')) PV.add(g, Object.assign({}, sh, { fromObj: a }));   // c5c34c (Sewers of Estark): each attacker it blocks too
-    if (f.andBlockers && sh.fromObj) for (const b of g.bf.concat(g.foreignBf()).filter(o => o.blocking && (o.blockingAtts || []).includes(sh.fromObj))) PV.add(g, Object.assign({}, sh, { fromObj: b }));   // c5c34c (Feint): each creature blocking it too
+    if (f.andBlockers && sh.fromObj) for (const b of g.bf.concat(g.foreignBf()).filter(o => g.blockingNow(o) && (o.blockingAtts || []).includes(sh.fromObj))) PV.add(g, Object.assign({}, sh, { fromObj: b }));   // c5c34c (Feint): each creature blocking it too
     PV.add(g, sh); ctx.lastShield = sh; if (rd.form === 'shield' && sh.toObj && rd.to && rd.to.k === 'target') ctx.last = [sh.toObj];   // (e3 Elvish Healer: "if it's a green creature" after it: the creature shielded)
     const whom = sh.toObj ? ' to ' + sh.toObj.def.name : sh.toPl ? ' to ' + sh.toPl.name : t.k === 'you' ? ' to ' + g.name : '';
     const by = sh.fromObj && sh.fromObj.def ? ' from ' + sh.fromObj.def.name : '';
@@ -17411,7 +17411,7 @@ const pvAdj = (h, o, adj) => (adj || []).every(a => (a.length === 1 ? require('.
   : a.startsWith('subs:') ? a.slice(5).split('|').some(sb => F.hasSub(h, o, sb))   // T143 (read/prevent_damage.js tgtWords)
   : a.startsWith('ctr:') ? ((o.counters || {})[a.slice(4)] || 0) > 0   // T326 (read/prevent_damage.js tgtWords: with a <kind> counter on it)
   : a.startsWith('pow>=') ? h.chars(o).power >= +a.slice(5) : a.startsWith('kw:') ? h.chars(o).keywords.has(a.slice(3))
-  : a === 'attacking' ? !!o.attacking : a === 'blocking' ? !!o.blocking : a === 'in_combat' ? !!(o.attacking || o.blocking) : a === 'tapped' ? !!o.tapped : a === 'untapped' ? !o.tapped
+  : a === 'attacking' ? !!o.attacking : a === 'blocking' ? h.blockingNow(o) : a === 'in_combat' ? !!o.attacking || h.blockingNow(o) : a === 'tapped' ? !!o.tapped : a === 'untapped' ? !o.tapped
   : a === 'legendary' ? !!o.def.isLegendary : a === 'multicolored' ? require('./table').colourNow(o).length > 1
   : a === 'unblocked' ? !!o.attacking && !(h.combat && h.combat.blocked && h.combat.blocked.has(o)) : a === 'blocked' ? !!(h.combat && h.combat.blocked && h.combat.blocked.has(o)) : h.chars(o).types.has(a)));
 // A fog filed under another op ("Prevent all combat damage that would be dealt this turn [by non-Spider creatures]"): the
