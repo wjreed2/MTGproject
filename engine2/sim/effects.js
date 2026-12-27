@@ -26901,7 +26901,19 @@ function estimate(g, list, ctx) {
           if (!some) break;
         }
         v += each && g.bf && (s == null || s === 'you' || (e.target && e.target.who === 'target_player')) ? Math.max(1, 0.75 * g.bf.filter(o => g.isCreature(o)).length) : 1; break; }
-      case 'add_mana': case 'untap': case 'play_from_zone': case 'proliferate': v += 1; break;
+      case 'proliferate': {
+        // a205 game 2 (Viral Drake's "{3}{U}: Proliferate." activated for four mana with no counter on our side and no poisoned
+        // opponent): a proliferate the pilot would give nothing to is worth nothing (time travel and the like are read apart)
+        let rd = null; try { rd = e.rd || require('./read/proliferate').read(e, (ctx && ctx.rec && ctx.rec.a) || { text: (ctx && ctx.abilityText) || '' }, ctx && ctx.src && ctx.src.def); } catch (_) { rd = null; }
+        if (g.table && g.pilot && g.pilot.chooseProliferate && !(list || []).some(x => x && x !== e && (x.op === 'put_counter' || x.op === 'create_token' || x.op === 'amass' || x.op === 'damage' || x.op === 'drain')) && rd && rd.form === 'proliferate' && !e.condition) {
+          const has = c => Object.entries(c || {}).some(([, n]) => n > 0), games = g.table.games.filter(h => !h.eliminated);
+          const perms = games.flatMap(h => h.bf.filter(o => (o.home || h) === h)).filter(o => o.zone === 'battlefield' && !o.phasedOut && has(o.counters));
+          const players = games.filter(h => has(h.you.pcounters) || (h.you.poison || 0) > 0);
+          let pk = null; try { pk = g.pilot.chooseProliferate(g, perms, players, ctx && ctx.src); } catch (_) { pk = null; }
+          if (pk && !(pk.perms || []).length && !(pk.players || []).length) break;
+        }
+        v += 1; break; }
+      case 'add_mana': case 'untap': case 'play_from_zone': v += 1; break;
       case 'extra_turn': v += 6; break;
       case 'monstrosity': { const o = ctx && ctx.src;          // nothing once monstrous; else the counters, plus what becoming monstrous does
         if (!o || o.monstrous || o.zone !== 'battlefield') break;

@@ -91,5 +91,15 @@ row('Niv-Mizzet, Ghost Counsel', () => {
   }
 });
 
+console.log('A proliferate with nothing the pilot would give a counter to is worth no activation (a205 game 2)');
+row('Viral Drake', () => {
+  for (const poison of [0, 1]) {
+    const { H, log } = turn(['Viral Drake', 'Island x20'], ['Plains x8'], (H, g) => { puts(H, 'me', 'Island', 4); H.put('me:Viral Drake'); { const d = g.bf.find(o => o.def.name === 'Viral Drake'); d.tapped = true; d.counters = { stun: 1 }; } if (poison) H.G('op').you.poison = poison; });
+    const act = log.some(s => /activate Viral Drake: \{3\}\{U\}: Proliferate/.test(s));
+    check(`op poison ${poison}: ${poison ? 'proliferated' : 'not activated with nothing to proliferate'}`, act === !!poison, log.filter(s => /Viral|prolif/i.test(s)));
+    check(`op poison ${poison}: no gap`, H.skips().length === 0, H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
