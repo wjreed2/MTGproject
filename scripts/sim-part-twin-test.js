@@ -1192,6 +1192,26 @@ row('The City on the Edge of Forever', () => {
   check('the Human gone: Hill Giant phases in at the next untap step', H.bf('op').includes('Hill Giant'), H.bf('op'));
 });
 
+console.log('A card\'s trigger about other cards does not hear its own move off the stack / out of a hand (mix180 g38: Syr Konrad, the Grim countered by Mana Drain dealt 1 to each opponent and killed one at 1 life)');
+row('Syr Konrad, the Grim off the battlefield', () => {
+  const H = table(['Syr Konrad, the Grim', 'Hill Giant', 'Swamp x20']); const g = H.G('me');
+  const k = H.put('me:Syr Konrad, the Grim', 'hand'); g.move(k, 'graveyard'); H.settle();
+  check('Syr Konrad put into the graveyard from a hand: no damage', H.G('op').you.life === 40 && H.G('op2').you.life === 40, [H.G('op').you.life, H.log(/./, 4)]);
+  const H2 = table(['Syr Konrad, the Grim', 'Hill Giant', 'Swamp x20']); const g2 = H2.G('me');
+  H2.put('me:Syr Konrad, the Grim'); const hg = H2.put('me:Hill Giant', 'hand'); g2.move(hg, 'graveyard'); H2.settle();
+  check('on the battlefield it still hears a creature card discarded: 1 to each opponent', H2.G('op').you.life === 39 && H2.G('op2').you.life === 39, [H2.G('op').you.life, H2.log(/./, 4)]);
+});
+
+console.log('"if a source you controlled dealt 5 or more damage this turn" (mix180 g30: Dragon Cultist\'s granted end-step trigger was a gap)');
+row('Dragon Cultist', () => {
+  for (const atk of [true, false]) {
+    const H = table(['Dragon Cultist', 'Craw Wurm', 'Mountain x20']); H.put('me:Dragon Cultist'); const w = H.put('me:Craw Wurm'); w.isCommander = true; w.sick = false; H.G('me').commander = w;
+    H.turn('me', atk ? { attack: [['me:Craw Wurm', 'op']] } : {});
+    check(`Craw Wurm (commander) ${atk ? 'dealt 6' : 'dealt nothing'}: ${atk ? 'a' : 'no'} Dragon at the end step`, H.bf('me').includes('Dragon') === atk, [H.bf('me'), H.G('op').you.life]);
+    check(`attack ${atk}: no gap`, !H.skips().length, H.skips());
+  }
+});
+
 console.log('A player who leaves the game takes their permanents with them (800.4a) (r3 game 108: the Stasis of a player who was out kept every untap step skipped to round 25)');
 row('Stasis of a player who left', () => {
   const H = table(['Grizzly Bears', 'Forest x20'], ['Stasis', 'Island x8']); const g = H.G('me'), op = H.G('op');

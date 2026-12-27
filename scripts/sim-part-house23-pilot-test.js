@@ -3269,6 +3269,99 @@ row("a draw ability is held when the card it adds makes our own end-step hand lo
     check(life === 2 ? 'Mind Stone kept, alive after our end step at 2' : 'Mind Stone sacrificed at 20', life === 2 ? !did(r.log, /sacrifice Mind Stone/) && r.g.you.life > 0 : did(r.log, /sacrifice Mind Stone/), [r.g.you.life, r.log.filter(s => /Mind Stone|Vislor|draw|life|out/i.test(s)).slice(0, 8)]);
   }
 });
+row("an attacker whose own combat-damage trigger costs us life stays home when that life is all we have: Barbed Servitor (\"Whenever this creature deals combat damage to a player, you draw a card and you lose 1 life\") at 1 life, attacking at 20 (mix170 g9)", () => {
+  for (const life of [1, 20]) {
+    const r = turn(['Savannah Lions', 'Barbed Servitor', 'Swamp x30'], ['Island x8'], (H, g) => { H.put('me:Barbed Servitor'); g.you.life = life; g.table.eliminate(H.G('op2'), 'test'); });
+    check(life === 1 ? 'held home, alive at 1' : 'attacks at 20', life === 1 ? !did(r.log, /attack with/) && r.g.you.life > 0 : did(r.log, /attack with/), [r.g.you.life, r.log.filter(s => /attack|Servitor|life|out/i.test(s)).slice(0, 8)]);
+  }
+});
+row("an attacker whose hit on a player draws past our library stays home: Hill Giant beside Ohran Frostfang (\"Whenever a creature you control deals combat damage to a player, draw a card\") with the library emptied by the draw step; with Coastal Piracy's \"you may draw\" it attacks (mix171 g48)", () => {
+  for (const src of ['Ohran Frostfang', 'Coastal Piracy']) {
+    const r = turn(['Savannah Lions', 'Hill Giant', src, 'Forest x30'], ['Island x8'], (H, g) => { H.put('me:Hill Giant'); H.put('me:' + src); g.table.eliminate(H.G('op2'), 'test'); g.you.library.slice(1).forEach(o => g.move(o, 'exile')); });
+    const out = did(r.log, /me is out/);
+    check(src === 'Ohran Frostfang' ? 'no attack with Ohran out, not decked' : 'Hill Giant attacks beside Coastal Piracy', src === 'Ohran Frostfang' ? !did(r.log, /attack with/) && !out : did(r.log, /attack with/), r.log.filter(s => /attack|draw|out/i.test(s)).slice(0, 8));
+  }
+});
+
+row('a land is not played into a landfall toll that kills us: Zo-Zu the Punisher, Ankh of Mishra (mix180 g17: died playing a land at 2 life)', () => {
+  for (const [card, life] of [['Zo-Zu the Punisher', 2], ['Ankh of Mishra', 1], ['Zo-Zu the Punisher', 3]]) {
+    const r = turn(['Island x30'], [card, 'Plains x8'], (H, g) => { lands(H, 3, 'Island'); H.put('op:' + card); H.put('me:Island', 'hand'); g.you.life = life; });
+    const played = did(r.log, /play Island/);
+    check(`${card} at ${life} life: ${life > 2 ? 'the land is played' : 'no land played'}`, played === life > 2 && !r.g.you.lost, [life, played, r.g.you.life]);
+  }
+});
+
+
+row("an opponent's cast trigger dealing damage equal to the spell's mana value to any target is priced at that mana value: Hill Giant (mana value 4) held at 4 life, cast at 7, under Kaervek the Merciless (mix171 g9)", () => {
+  for (const [life, cast] of [[4, false], [7, true]]) {
+    const r = turn(['Savannah Lions', 'Hill Giant', 'Mountain x30'], ['Kaervek the Merciless', 'Island x8'], (H, g) => { lands(H, 5, 'Mountain'); H.put('me:Hill Giant', 'hand'); H.put('op:Kaervek the Merciless'); g.you.life = life; });
+    check(`Hill Giant at ${life} life: ${cast ? 'cast' : 'held'}, alive`, did(r.log, /cast Hill Giant/) === cast && r.g.you.life > 0, [r.g.you.life, r.log.filter(s => /cast|Kaervek|damage|out/i.test(s)).slice(0, 8)]);
+  }
+});
+row("lands a spell puts onto the battlefield take our landfall draws and mills: Explosive Vegetation beside Tatyova, Benthic Druid and Icetill Explorer is held (castGate) with five cards in the library, not with six; Scapeshift with four lands out, held with eleven, not twelve (mix170 g43)", () => {
+  for (const [spell, left, held] of [['Explosive Vegetation', 5, true], ['Explosive Vegetation', 6, false], ['Scapeshift', 11, true], ['Scapeshift', 12, false]]) {
+    const H = mk({ me: ['Savannah Lions', spell, 'Tatyova, Benthic Druid', 'Icetill Explorer', 'Forest x40'], op: ['Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); lands(H, 4, 'Forest'); const sp = H.put('me:' + spell, 'hand'); H.put('me:Tatyova, Benthic Druid'); H.put('me:Icetill Explorer');
+    g.you.library.slice(left).forEach(o => g.move(o, 'exile'));
+    check(`${spell} with ${left} cards left: ${held ? 'held' : 'castable'}`, makePilot().freeCastGate(g, sp) === held, g.you.library.length);
+  }
+});
+
+row('an exile cast is not made at 1 life beside our own Ketramose, the New Dawn (mix180 g38: Airbender Ascension\'s airbend, "you draw a card and lose 1 life")', () => {
+  for (const life of [1, 5]) {
+    const r = turn(['Ketramose, the New Dawn', 'Airbender Ascension', 'Plains x30'], ['Hill Giant', 'Plains x8'], (H, g) => { lands(H, 3, 'Plains'); H.put('me:Ketramose, the New Dawn'); H.put('me:Airbender Ascension', 'hand'); H.put('op:Hill Giant'); g.you.life = life; });
+    const cast = did(r.log, /cast Airbender Ascension/);
+    check(`at ${life} life: Airbender Ascension ${life > 1 ? 'cast' : 'held'}`, cast === life > 1 && !r.g.you.lost, [life, cast, r.g.you.life]);
+  }
+});
+
+
+row("attackers whose own attack draws would empty our library stay home, the weakest first: three Savannah Lions beside Kindred Discovery (Cat) with two cards left attack one at a time; with ten all three (mix172 g32)", () => {
+  for (const left of [2, 10]) {
+    const r = turn(['Kindred Discovery', 'Savannah Lions x23', 'Forest x30'], ['Island x8'], (H, g) => { H.put('me:Kindred Discovery'); const kd = g.bf.find(o => nm(o) === 'Kindred Discovery'); kd.chosenType = 'cat'; for (let i = 0; i < 3; i++) H.put('me:Savannah Lions'); g.bf.forEach(o => o.sick = false); g.table.eliminate(H.G('op2'), 'test'); g.you.library.slice(left + 1).forEach(o => g.move(o, 'exile')); });
+    const atk = r.log.find(s => /attack with/.test(s)) || '';
+    check(left === 2 ? 'one Lion attacks, not decked' : 'all three attack', left === 2 ? /attack with Savannah Lions$/.test(atk) && !did(r.log, /me is out/) : /3× Savannah Lions/.test(atk), [atk, r.g.you.library.length, r.log.filter(s => /out|draw/.test(s)).slice(0, 4)]);
+  }
+});
+row("an opponent's cast trigger dealing damage equal to its own power to that player is priced at that power: Lightning Bolt held at 1 life, cast at 6, under Gleeful Arsonist (mix172 g46)", () => {
+  for (const [life, cast] of [[1, false], [6, true]]) {
+    const r = turn(['Savannah Lions', 'Lightning Bolt', 'Mountain x30'], ['Gleeful Arsonist', 'Hill Giant', 'Island x8'], (H, g) => { lands(H, 2, 'Mountain'); H.put('me:Lightning Bolt', 'hand'); H.put('op:Gleeful Arsonist'); H.put('op:Hill Giant'); g.you.life = life; });
+    check(`Lightning Bolt at ${life} life: ${cast ? 'cast' : 'held'}, alive`, did(r.log, /cast Lightning Bolt/) === cast && r.g.you.life > 0, [r.g.you.life, r.log.filter(s => /cast|Arsonist|damage|out/i.test(s)).slice(0, 8)]);
+  }
+});
+row("a pump before combat leaves the mana for an attacker's tax: Shivan Dragon (\"{R}: +1/+0\") with three lands behind an opponent's Ghostly Prison pumps once and attacks (mix160 g39, Steel Hellkite)", () => {
+  const r = turn(['Savannah Lions', 'Shivan Dragon', 'Mountain x30'], ['Ghostly Prison', 'Island x8'], (H, g) => { lands(H, 2, 'Mountain'); H.put('me:Shivan Dragon'); H.put('op:Ghostly Prison'); g.table.eliminate(H.G('op2'), 'test'); });
+  check('Shivan Dragon attacks', did(r.log, /attack with Shivan Dragon/), r.log.filter(s => /activate|attack|pay/.test(s)));
+});
+
+row('a draw spell is not cast into a curse on us that takes life per draw: Curse of Fool\'s Wisdom (mix181 g12: Acrobatic Maneuver at 1 life)', () => {
+  for (const life of [2, 9]) {
+    const r = turn(['Divination', 'Island x30'], ["Curse of Fool's Wisdom", 'Plains x8'], (H, g) => { lands(H, 3, 'Island'); H.put('me:Divination', 'hand'); const c = H.put("op:Curse of Fool's Wisdom"); c.enchantsPlayer = H.G('op').opps.find(p => p.game === g); g.you.life = life; });
+    const cast = did(r.log, /cast Divination/);
+    check(`at ${life} life: Divination ${life > 4 ? 'cast' : 'held'}`, cast === life > 4 && !r.g.you.lost, [life, cast, r.g.you.life]);
+  }
+});
+
+
+row("an attacker whose hit draws that many cards stays home when its power is our library: Sergeant John Benton (\"you and that player each draw that many cards\") pumped to 12 with ten cards left; with thirty it attacks (mix174 g30)", () => {
+  for (const left of [10, 30]) {
+    const r = turn(['Savannah Lions', 'Sergeant John Benton', 'Forest x40'], ['Island x8'], (H, g) => { const b = H.put('me:Sergeant John Benton'); b.counters = Object.assign({}, b.counters, { '+1/+1': 10 }); g.dirty && g.dirty(); g.you.library.slice(left + 1).forEach(o => g.move(o, 'exile')); });
+    check(left === 10 ? 'held home, not decked' : 'attacks with thirty', left === 10 ? !did(r.log, /attack with/) && !did(r.log, /me is out/) : did(r.log, /attack with/), [r.g.you.library.length, r.log.filter(s => /attack|draw|out/.test(s)).slice(0, 5)]);
+  }
+});
+row("a token-making ability is held when our enters-draw triggers for its tokens would draw past our library: Golem Foundry (9 charge counters) beside Fateful Discovery (\"Whenever an artifact you control enters, draw a card\") with an empty library; activated with ten cards (mix175 g2)", () => {
+  for (const left of [0, 10]) {
+    const r = turn(['Savannah Lions', 'Golem Foundry', 'Fateful Discovery', 'Island x40'], ['Island x8'], (H, g) => { const f = H.put('me:Golem Foundry'); f.counters = Object.assign({}, f.counters, { charge: 9 }); H.put('me:Fateful Discovery'); g.you.library.slice(left + 1).forEach(o => g.move(o, 'exile')); });
+    check(left === 0 ? 'not activated, not decked' : 'activated with ten cards', left === 0 ? !did(r.log, /activate Golem Foundry/) && !did(r.log, /me is out/) : did(r.log, /activate Golem Foundry/), [r.g.you.library.length, r.log.filter(s => /activate|draw|out/.test(s)).slice(0, 5)]);
+  }
+});
+row("the draws our Ohran Frostfang takes for each attacker's hit are added up against our library: three Savannah Lions with two cards left attack one at a time (mix171 g48)", () => {
+  for (const left of [2, 10]) {
+    const r = turn(['Ohran Frostfang', 'Savannah Lions x23', 'Forest x30'], ['Island x8'], (H, g) => { H.put('me:Ohran Frostfang'); for (let i = 0; i < 3; i++) H.put('me:Savannah Lions'); g.bf.forEach(o => o.sick = false); g.table.eliminate(H.G('op2'), 'test'); g.you.library.slice(left + 1).forEach(o => g.move(o, 'exile')); });
+    const atk = r.log.find(s => /attack with/.test(s)) || '';
+    check(left === 2 ? 'one Lion attacks, not decked' : 'the Lions attack', left === 2 ? /attack with Savannah Lions$/.test(atk) && !did(r.log, /me is out/) : /3× Savannah Lions/.test(atk), [atk, r.g.you.library.length, r.log.filter(s => /out/.test(s)).slice(0, 3)]);
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

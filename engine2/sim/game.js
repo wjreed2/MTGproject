@@ -4849,6 +4849,10 @@ class Game {
           if (rdV.delayed) continue;                                      // "when that creature dies this turn": effects.js whenDies
           if (rdV.later) continue;                                        // "whenever a creature dies this turn": only as armed (Game#armLater)
           if (!onBf && evt.obj !== src && !(rec.gy && src.zone === 'graveyard') && !src.emblem) continue;   // off the battlefield: only its own leaving (T16: an emblem's / a turn trigger's: any)
+          // mix180 g38 (Syr Konrad, the Grim countered: "a creature card is put into a graveyard from anywhere other than the battlefield"):
+          // its own move from elsewhere than the battlefield is heard only by a trigger about itself ("when ~ is put into a graveyard from
+          // anywhere"); a leaves-the-battlefield one looks back (603.10a), any other ability works on the battlefield only (113.6)
+          if (!onBf && evt.obj === src && evt.from && evt.from !== 'battlefield' && !rdV.self && !rdV.orSelf && !(rdV.anyOf || []).some(x => x && (x.self || x.orSelf)) && !(rec.gy && src.zone === 'graveyard') && !src.emblem) continue;
           if (!discHalf && !TLV.fits(this, rdV, evt, src, F, event)) continue;
           if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
           const batch = evt.batch;
@@ -5866,6 +5870,8 @@ class Game {
     if (src && src.def && srcCtl && srcCtl.you) { const k = this.dmgKey(); if (srcCtl.srcDealtKey !== k) { srcCtl.srcDealtKey = k; srcCtl.srcDealt = new Set(); } srcCtl.srcDealt.add((src.stolen && src.stolen.card) || src); }
     // T326 (Chandra, Fire of Kaladesh): "if Chandra has dealt 3 or more damage this turn": what this object dealt this turn
     if (src) { const k = this.dmgKey(); if (src.dealtAmtKey !== k) { src.dealtAmtKey = k; src.dealtAmt = 0; } src.dealtAmt += amount; }
+    // mix180 (Dragon Cultist: "if a source you controlled dealt 5 or more damage this turn"): the most one source of each controller dealt this turn
+    if (src && srcCtl && srcCtl.you) { const k = this.dmgKey(); if (srcCtl.srcMaxKey !== k) { srcCtl.srcMaxKey = k; srcCtl.srcMax = 0; } srcCtl.srcMax = Math.max(srcCtl.srcMax, src.dealtAmt || 0); }
     if (src && !to && pl) { const k = this.dmgKey(), v = pl.game || pl; if (src.dealtPlKey !== k) { src.dealtPlKey = k; src.dealtPl = new Map(); } src.dealtPl.set(v, (src.dealtPl.get(v) || 0) + amount); }   // trip3 (Vessel of the All-Consuming): what this object dealt each player this turn
     if (to) { const k = this.dmgKey(); if (to.dmgByKey !== k) { to.dmgByKey = k; to.dmgBy = new Map(); } to.dmgBy.set(srcCtl, (to.dmgBy.get(srcCtl) || 0) + amount); }
     if (to && src && src.def) { const k = this.dmgKey(); if (to.dmgSrcKey !== k) { to.dmgSrcKey = k; to.dmgSrcs = []; } to.dmgSrcs.push({ ctl: srcCtl, spell: src.zone === 'stack' || src.def.types.has('instant') || src.def.types.has('sorcery'), subs: src.zone === 'battlefield' ? F.subsOf(src.home || this, src) : (src.def.subLc || []) }); }   // t326 (Aegar, the Freezing Flame): the sources that damaged this object this turn (filter.js dmg_by_kinds)   // trip3 (Grothama): damage this object took this turn, per source controller

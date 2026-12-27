@@ -1717,6 +1717,7 @@ function makePilot(options) {
     }
     if (g.you.landsPlayed >= g.landPlays()) return false;
     if (g.you.library.length <= 30 && landsInPlay(g) >= 4 && wouldDeck(g, 0)) return false;   // a landfall engine would draw the library out
+    if (!g.isHuman && landToll(g) >= g.you.life) return false;   // (mix180 g17: Zo-Zu the Punisher at 2 life)
     const rules = g.rules();
     if (g.syncExiledWith) g.syncExiledWith();
     let lands = (g.handPlayBanWhy && g.handPlayBanWhy() ? [] : g.you.hand).filter(o => o.def.isLand)   // (T326: Experimental Frenzy)
@@ -2016,8 +2017,17 @@ function makePilot(options) {
           const spellsN = e => { const m = e.n.kind !== 'fixed' && /^(?:the number of|(?:\d+ life )?for each) (noncreature |creature |instant and sorcery )?spells? (?:they've|they have|that player has) cast this turn$/i.exec(String(e.n.formula || '').trim()); if (!m) return null;
             const k = (m[1] || '').trim().toLowerCase(), fits = ts => !k ? true : k === 'noncreature' ? !ts.includes('creature') : k === 'creature' ? ts.includes('creature') : ts.includes('instant') || ts.includes('sorcery');
             return (g.you.castLog || []).filter(c => fits([...(c.types || [])].map(x => String(x).toLowerCase()))).length + (fits([...(obj.def.types || [])].map(x => String(x).toLowerCase())) ? 1 : 0); };
-          const val = e => e.n.kind === 'fixed' ? +e.n.value || 0 : spellsN(e) || 0;
-          const hits = (r.a.effects || []).filter(e => e && (e.op === 'damage' || e.op === 'lose_life' || e.op === 'drain') && !e.condition && e.n && (e.n.kind === 'fixed' || spellsN(e) !== null) && e.rd && (e.rd.player === 'evt' || e.rd.who === 'evt' || e.rd.who === 'that'));
+          // (mix171 g9, Timeless Dragon cast at 2 life into an opponent's Kaervek the Merciless, "Whenever an opponent casts a spell, Kaervek
+          // deals damage equal to that spell's mana value to any target"): that mana value, aimed at us at worst
+          // (mix172 g46, Snap cast at 1 life into an opponent's Gleeful Arsonist, "Whenever an opponent casts a noncreature spell, this
+          // creature deals damage equal to its power to that player"): its power
+          const mvN = e => { const f = String(e.n.formula || '').trim(); if (e.n.kind === 'fixed') return null;
+            if (/^(?:equal to )?(?:that spell's|its) mana value$/i.test(f)) return +obj.def.mv || 0;
+            if (/^(?:equal to )?(?:its|this creature's) power$/i.test(f) && h.isCreature(o)) { try { return Math.max(0, h.chars(o).power || 0); } catch (_) { return 0; } }
+            return null; };
+          const val = e => e.n.kind === 'fixed' ? +e.n.value || 0 : mvN(e) != null ? mvN(e) : spellsN(e) || 0;
+          const hits = (r.a.effects || []).filter(e => e && (e.op === 'damage' || e.op === 'lose_life' || e.op === 'drain') && !e.condition && e.n && (((e.n.kind === 'fixed' || spellsN(e) !== null) && e.rd && (e.rd.player === 'evt' || e.rd.who === 'evt' || e.rd.who === 'that'))
+            || (h !== g && mvN(e) !== null && ((e.rd && (e.rd.player === 'evt' || e.rd.who === 'evt' || e.rd.who === 'that')) || /\bto that player\b/i.test(String(e.text || '')) || (e.op === 'damage' && e.target && e.target.who === 'any' && !(e.target.object && (e.target.object.types || []).length))))));
           // (house41, Welcoming Vampire cast with the last card in hand at 2 life into Painful Quandary: "that player loses 5 life unless
           // they discard a card"): the loss, when this cast leaves no card in hand to discard
           // (house53, Ghostly Prison cast at 2 life as the player an opponent's Maddening Hex enchants, "roll a d6. This Aura deals damage to
@@ -2128,6 +2138,17 @@ function makePilot(options) {
       n = n0 + (n - n0) * times; }
     return n;
   };
+  // mix180 g17 (a land played at 2 life into an opponent's Zo-Zu the Punisher, "Whenever a land enters, Zo-Zu deals 2 damage to that
+  // land's controller"; Ankh of Mishra): the fixed damage or life loss a land of ours entering costs us from every player's landfall
+  const landToll = g => {
+    let n = 0;
+    for (const h of g.table ? g.table.games.filter(x => !x.eliminated) : [g]) for (const o of h.bf) { if (o.phasedOut || o.neutered) continue;
+      for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'landfall' || t.condition || t.once_each_turn) continue;
+        const ctl = (t.subject || {}).controller || (t.controller_scope === 'you' ? 'you' : t.controller_scope === 'opponent' ? 'opp' : 'any');
+        if (h === g ? ctl === 'opp' : ctl === 'you') continue;
+        for (const e of r.a.effects || []) if (e && (e.op === 'damage' || e.op === 'lose_life') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && !e.target.object && (e.target.who === 'controller' || (h === g && e.target.who === 'you')) && !optional(r, e)) n += +e.n.value || 0; } }
+    return n;
+  };
   // the fixed damage or life loss a permanent's own dies trigger aims at an opponent (us, at worst) or at each player
   // (house54, Mortify at 3 life on Rapacious Guest, "When this creature leaves the battlefield, target opponent loses life equal to its
   // power"): a leaves trigger too (the only kind an exile or bounce sets off), and "its power" read off the permanent
@@ -2175,6 +2196,21 @@ function makePilot(options) {
           for (const e of r.a.effects || []) if (e && (e.op === 'lose_life' || e.op === 'damage' || e.op === 'drain') && !e.condition && e.n && e.n.kind === 'fixed' && e.rd && (e.rd.who === 'that' || e.rd.who === 'that_player' || e.rd.player === 'evt' || e.rd.who === 'evt')) n += +e.n.value || 0; } } }
     return n;
   };
+  // mix180 g38 (Airbender Ascension's enters exile cast at 1 life beside our own Ketramose, the New Dawn, "Whenever one or more cards are
+  // put into exile from graveyards and/or the battlefield during your turn, you draw a card and lose 1 life"): the fixed life our own
+  // exile triggers take from us for a card this cast exiles (from the battlefield or a graveyard)
+  const exileToll = g => {
+    const TEXL = require('./read/trigger_exiled'), probe = { def: { name: '', types: new Set(['creature']), subLc: [], colors: [] }, isToken: false };
+    let n = 0;
+    for (const o of g.bf) { if (o.phasedOut || o.neutered) continue;
+      for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'exiled' || r.keyword) continue;
+        let hit = false; try { const rd = TEXL.read(r, o.def); hit = !!rd && !rd.unread && !rd.dup && rd.form === 'cards' && !!TEXL.fits(g, rd, { obj: probe, from: 'battlefield', by: g, controller: 'opp', event: 'exiled' }, o, F); } catch (_) { hit = false; }
+        if (hit) for (const e of r.a.effects || []) if (e && (e.op === 'lose_life' || e.op === 'damage') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && e.target.who === 'you' && !e.target.object && !optional(r, e)) n += +e.n.value || 0; } }
+    return n;
+  };
+  const exilesNow = d => { if (!d) return false; const ex = es => (es || []).some(e => e && e.op === 'exile' && !e.condition && e.target && !['hand', 'library', 'stack'].includes((e.target.object || {}).zone));
+    if (!d.isPermanent) return ex(spellEffects(d));
+    return (d.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'etb' && r.a.trigger.subject && r.a.trigger.subject.or_self && !r.a.trigger.condition && ex(r.a.effects)); };
   // does this card's cast (its own steps, or a permanent's own enters trigger) search our library, not by choice
   const searchesUs = d => { if (!d) return false; const mine = (rec, es) => (es || []).some(e => e && e.op === 'search_library' && !e.condition && !(rec && optional(rec, e)) && (!e.target || e.target.who === 'you'));
     if (!d.isPermanent) return mine(null, spellEffects(d));
@@ -2188,6 +2224,10 @@ function makePilot(options) {
           // (mix98, Kederekt Parasite: "Whenever an opponent draws a card, if you control a red permanent, you may have this creature
           // deal 1 damage to that player"): a condition counts while it holds for its controller
           if (t.condition) { let ok = false; try { ok = F.condition(h, t.condition, { src: o }) === true; } catch (_) { ok = false; } if (!ok) continue; }
+          // mix181 g12 (Acrobatic Maneuver's draw at 1 life under an opponent's Curse of Fool's Wisdom, "Whenever enchanted player draws a
+          // card, they lose 2 life and you gain 2 life"): a curse on us takes its fixed loss for each of our draws (its drain too)
+          const onUs = !!o.enchantsPlayer && (o.enchantsPlayer.game || o.enchantsPlayer) === g, ench = e => onUs && e.target && ((e.target.object && e.target.object.text) === 'enchanted player' || e.target.who === 'enchanted_player');
+          if (onUs && (t.subject || {}).text === 'enchanted player') { for (const e of r.a.effects || []) if (e && (e.op === 'damage' || e.op === 'lose_life' || e.op === 'drain') && !e.condition && e.n && e.n.kind === 'fixed' && ench(e)) n += (+e.n.value || 0) + (e.op === 'damage' ? dmgAmp(h, e, o, g) : 0); continue; }
           for (const e of r.a.effects || []) if (e && (e.op === 'damage' || e.op === 'lose_life') && !e.condition && e.n && e.n.kind === 'fixed' && (e.rd ? (e.rd.player === 'evt' || e.rd.who === 'evt' || e.rd.who === 'that') : /\b(?:to that player|that player loses)\b/i.test(String(e.text || '')))) n += (+e.n.value || 0) + dmgAmp(h, e, o, g); } } }
     return n;
   };
@@ -2276,7 +2316,7 @@ function makePilot(options) {
   const tollBlocks0 = (g, obj) => {
     if (!g.table || !obj || !obj.def || g.lifeFrozen?.()) return false;
     const per = tapToll(g), taps = per > 0 ? Math.min(+obj.def.mv || 0, g.bf.filter(o => o.def.isLand && !o.tapped && !o.phasedOut).length) : 0;
-    const tap = per * taps, toll = castToll(g, obj) + tap + (searchesUs(obj.def) ? searchToll(g) : 0) + (killsCreature(obj.def) ? deathToll(g) : 0) + (obj.def.isCreature ? enterToll(g, obj) + ownEnterToll(g) : 0) + (!obj.def.isPermanent ? gyToll(g) : 0);   // (an instant or sorcery goes to our graveyard: gyToll)
+    const tap = per * taps, toll = castToll(g, obj) + tap + (searchesUs(obj.def) ? searchToll(g) : 0) + (killsCreature(obj.def) ? deathToll(g) : 0) + (obj.def.isCreature ? enterToll(g, obj) + ownEnterToll(g) : 0) + (!obj.def.isPermanent ? gyToll(g) : 0) + (exilesNow(obj.def) ? exileToll(g) : 0);   // (an instant or sorcery goes to our graveyard: gyToll)
     return toll >= g.you.life || (toll >= 3 && g.you.life - toll <= Math.max(2, tap));
   };
   // (mix81, Monster Manual cast from an adventure at 1 life into an opponent's Ruric Thar, "deals 6 damage to that player"): the life
@@ -2300,6 +2340,14 @@ function makePilot(options) {
       return 0; };
     let draws = 0;
     for (const e of spellEffects(d)) draws += n(e, { a: { text: e && e.text } });
+    // (mix170 g43, Archelos decked in one turn: Scapeshift for 18 lands beside its own Tatyova, Benthic Druid, "Whenever a land you control
+    // enters, you gain 1 life and draw a card", and Icetill Explorer, "mill a card"): lands a spell puts onto the battlefield from our
+    // library ("up to that many" after a sacrifice of any number of lands: all of ours) take our landfall triggers' draws and mills each
+    { const per = g.bf.reduce((k, o) => o.phasedOut || o.neutered ? k : k + (o.def.triggers || []).reduce((q, r) => { const t = r.a && r.a.trigger; if (!t || t.event !== 'landfall' || t.controller_scope !== 'you' || t.condition || t.once_each_turn) return q;
+        return q + (r.a.effects || []).reduce((z, e) => z + (e && (e.op === 'draw' || e.op === 'mill') && !e.condition && !optional(r, e) && (!e.target || !e.target.who || e.target.who === 'you') && e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : 0), 0); }, 0), 0);
+      if (per > 0) for (const e of spellEffects(d)) { if (!e || e.op !== 'search_library' || e.condition || e.zone_to !== 'battlefield' || (e.target && e.target.who && e.target.who !== 'you') || !((e.target && e.target.object && e.target.object.types) || []).includes('land') || !e.n) continue;
+        const k = e.n.kind === 'fixed' ? +e.n.value || 0 : /\bthat many\b/i.test(String(e.n.formula || '')) ? g.bf.filter(o => o.def.isLand && !o.phasedOut).length : 0;
+        draws += k * (1 + per); } }
     if (d.isPermanent) for (const r of d.triggers || []) { const t = r.a && r.a.trigger; if (!t) continue;
       const first = (t.event === 'etb' && t.subject && t.subject.or_self && !t.condition) || (t.event === 'saga_chapter' && t.condition && /^I$/.test(String(t.condition.text || '').trim()));
       if (first) for (const e of r.a.effects || []) draws += n(e, r); }
@@ -2705,7 +2753,16 @@ function makePilot(options) {
           // of cards in your hand"): the cards this ability adds to our hand raise this turn's end-step loss (endToll); held when that
           // makes it lethal and it was not already
           const net = effs.reduce((k, e) => !e || e.condition || !e.n || e.n.kind !== 'fixed' || (e.target && e.target.who && e.target.who !== 'you') ? k : e.op === 'draw' ? k + (+e.n.value || 0) : e.op === 'discard' ? k - (+e.n.value || 0) : k, 0) - (c.discard ? 1 : 0);
-          if (net > 0 && g.table && g.table.active === g) { const W = woundLife(g), eb = endToll(g); if (eb < W && endToll(g, { hand: g.you.hand.length + net }) + tot >= W) continue; } }
+          if (net > 0 && g.table && g.table.active === g) { const W = woundLife(g), eb = endToll(g); if (eb < W && endToll(g, { hand: g.you.hand.length + net }) + tot >= W) continue; }
+          // (mix175 g2, Golem Foundry's "Create a 3/3 colorless Golem artifact creature token" activated with an empty library beside its
+          // own Fateful Discovery, "Whenever an artifact you control enters, draw a card"): the ability's own draws and those our enters
+          // triggers take for the tokens it makes are not more than our library holds
+          const tokDraw = effs.reduce((k, e) => { if (!e || e.op !== 'create_token' || e.condition || !e.n || e.n.kind !== 'fixed' || !e.token) return k;
+            const tt = String(e.token.types || '').toLowerCase();
+            return k + (+e.n.value || 0) * g.bf.reduce((q, src) => src.phasedOut || src.neutered ? q : q + (src.def.triggers || []).reduce((z, r) => { const t = r.a && r.a.trigger; if (!t || t.event !== 'etb' || t.controller_scope === 'opponent' || t.condition || t.once_each_turn) return z;
+              const sub = t.subject || {}; if (sub.or_self || sub.controller === 'opp' || !(sub.types || []).length || !sub.types.some(x => x === 'permanent' || tt.includes(x))) return z;
+              return z + (r.a.effects || []).reduce((y, x) => y + (x && x.op === 'draw' && !x.condition && !optional(r, x) && (!x.target || x.target.who === 'you') && x.n && x.n.kind === 'fixed' ? +x.n.value || 0 : 0), 0); }, 0), 0); }, 0);
+          if (tokDraw > 0 && Math.max(0, net) + tokDraw > g.you.library.length) continue; }
         // Outlast (702.107, K7c): tap the creature for a counter only when it would not attack this turn anyway — after
         // combat (second main phase), or summoning sick without haste — and the mana is spare (cheapest ability last).
         if (rec.outlast) {
@@ -2848,6 +2905,13 @@ function makePilot(options) {
         const info = g.activatable(obj, rec);
         if (!info) continue;
         if (isAttach && info.cost && payBurnsGear(g, info.cost, obj)) continue;
+        // (mix160 g39, Steel Hellkite's "{2}: This creature gets +1/+0 until end of turn" activated three times before combat behind an
+        // opponent's Ghostly Prison, then no mana to attack): a pump before our combat leaves the mana for one attacker's tax, the
+        // cheapest opponent's
+        if (effs.length && effs.every(e => e.op === 'pump' || e.op === 'grant_keyword') && g.table && g.table.active === g && g.phase === 'main1' && g.table.attackTax && info.cost) {
+          let dead = false; try { const opps = g.livingOpps(), left = g.available() - (info.cost.generic || 0) - (info.cost.pips || []).length;
+            dead = opps.length > 0 && opps.every(p => { const t = g.table.attackTax(g, p.game); return t > 0 && t > left; }); } catch (_) { dead = false; }
+          if (dead) continue; }
         // tw a186 g2 (Yue, the Moon Spirit: "Waterbend {5}, {T}: You may cast a noncreature spell from your hand without paying its mana
         // cost" activated with only Fierce Guardianship, nothing to counter, and Mox Diamond, no land to discard): a cast from hand only
         // with a card there worth casting now
@@ -2917,7 +2981,23 @@ function makePilot(options) {
         if (Number.isFinite(n) && n >= g.you.library.length) return true;
       }
     }
-    return false;
+    // (mix171 g48, Seshiro the Anointed attacking with an empty library beside its own Ohran Frostfang, "Whenever a creature you control
+    // deals combat damage to a player, draw a card"): the mandatory draws its hit on a player sets off, its own trigger or our permanents'
+    let hit = 0;
+    for (const src of g.bf) { if (src.phasedOut || src.neutered) continue;
+      for (const rec of src.def.triggers || []) { const tr = rec.a && rec.a.trigger; if (!tr || tr.event !== 'deal_combat_damage' || tr.controller_scope !== 'you' || tr.condition || tr.once_each_turn || !tr.subject) continue;
+        if (!/\bcombat damage to (?:a player|an opponent|one or more (?:players|opponents))\b/i.test(String(rec.a.text || ''))) continue;
+        let fit = false; if (tr.subject.or_self) fit = src === o; else if (tr.subject.controller === 'you') { try { fit = F.matches(g, Object.assign({}, tr.subject, { zone: null }), o, src) !== false; } catch (_) { fit = false; } }
+        if (!fit) continue;
+        for (const e of rec.a.effects || []) { if (!(e && e.op === 'draw' && !e.condition && !optional(rec, e) && (!e.target || !e.target.who || e.target.who === 'you') && e.n)) continue;
+          if (e.n.kind === 'fixed') hit += +e.n.value || 0;
+          // (mix174 g30, Sergeant John Benton at 68 power with double strike and 49 cards: "Whenever Sergeant John Benton deals combat
+          // damage to a player, you and that player each draw that many cards"): its own hit's damage, all of its power (twice with
+          // double strike), unless that hit ends the game
+          else if (src === o && /^(?:that many|that much|equal to (?:the|that) damage(?: dealt)?)(?: cards)?$/i.test(String(e.n.formula || '').trim())) {
+            let pw = 0; try { pw = Math.max(0, g.combatPower(o)) * (g.chars(o).keywords.has('double strike') ? 2 : 1); } catch (_) { pw = 0; }
+            const opps = g.livingOpps(); if (!(opps.length === 1 && pw >= opps[0].life)) hit += pw; } } } }
+    return hit > 0 && hit >= g.you.library.length;
   }
   const canAttack = (g, o) => !o.tapped && (!o.sick || g.hasKw(o, 'haste')) && (!g.hasKw(o, 'defender') || g.defenderMayAttack(o)) && !o.def.cantAttack && !o.pacified && !g.hasKw(o, 'cant_attack') && !(g.cardAttackWhy && g.cardAttackWhy(o)) && !attackDecks(g, o);   // P44d: printed rules
 
@@ -6297,28 +6377,40 @@ function makePilot(options) {
     // mix147 game 30 (The Ur-Sphinx at 5 life attacking with five Sphinxes under its own Kindred Discovery, "Whenever a creature you control
     // of the chosen type … attacks, draw a card", into an opponent's Razorkin Needlehead, "Whenever an opponent draws a card, … deals 1
     // damage to that player"): our own attack triggers' forced draws (drawToll each) and fixed life losses are counted against our life;
-    // the weakest attackers that set them off stay home until what is left is less than our life
+    // the weakest attackers that set them off stay home until what is left is less than our life (an attacker's own combat-damage
+    // trigger too)
     chooseAttackersT(g) {
       const list = this.chooseAttackers0(g);
       if (!g.table || !Array.isArray(list) || !list.length || g.lifeFrozen?.()) return list;
       const per = drawToll(g);
-      const tollOf = a => { let n = 0;
+      const tollOf = (a, cards) => { let n = 0;
         for (const o of g.bf) { if (o.phasedOut) continue;
-          for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'attack' || t.controller_scope !== 'you' || t.condition || t.once_each_turn) continue;
+          for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.controller_scope !== 'you' || t.condition || t.once_each_turn) continue;
+            // (mix170 g9, Barbed Servitor attacking at 1 life: "Whenever this creature deals combat damage to a player, you draw a card and
+            // you lose 1 life"): its own hit on a player, counted as if it connects
+            // (mix171 g48, Ohran Frostfang: "Whenever a creature you control deals combat damage to a player, draw a card"): our
+            // permanents' triggers on the hit of a creature of ours that fits, each attacker's counted
+            const dmgT = t.event === 'deal_combat_damage' && t.subject && /\bcombat damage to (?:a player|an opponent|one or more (?:players|opponents))\b/i.test(String(r.a.text || ''));
+            const hit = dmgT && o === a && t.subject.or_self, other = dmgT && !t.subject.or_self && t.subject.controller === 'you';
+            if (t.event !== 'attack' && !hit && !other) continue;
             let k = 0;
             for (const e of r.a.effects || []) { if (!e || e.condition || optional(r, e) || !e.n || e.n.kind !== 'fixed') continue;
-              if (e.op === 'draw' && (!e.target || e.target.who === 'you')) k += per * (+e.n.value || 0);
-              else if (e.op === 'lose_life' && (!e.target || e.target.who === 'you')) k += +e.n.value || 0; }
+              if (e.op === 'draw' && (!e.target || e.target.who === 'you')) k += (cards ? 1 : per) * (+e.n.value || 0);
+              else if (e.op === 'lose_life' && !cards && (!e.target || e.target.who === 'you')) k += +e.n.value || 0; }
             if (!k) continue;
             // (mix149 Krydle of Baldur's Gate, "whenever you attack": a subject this check cannot read is not a gap of the card)
-            const s0 = g.skip; let fit = false; g.skip = () => {}; try { fit = !t.subject || F.matches(g, t.subject, a, o) !== false; } catch (_) { fit = false; } finally { g.skip = s0; }
+            const s0 = g.skip; let fit = hit; if (!hit) { g.skip = () => {}; try { fit = !t.subject || F.matches(g, other ? Object.assign({}, t.subject, { zone: null }) : t.subject, a, o) !== false; } catch (_) { fit = false; } finally { g.skip = s0; } }
             if (fit) n += k; } }
         return n; };
-      const tolls = new Map(list.map(a => [a, tollOf(a)]));
-      let tot = [...tolls.values()].reduce((k, v) => k + v, 0); if (tot < g.you.life) return list;
-      const out = list.slice(), drop = out.filter(a => tolls.get(a) > 0).sort((x, y) => g.combatPower(x) - g.combatPower(y));
-      for (const a of drop) { if (tot < g.you.life) break; out.splice(out.indexOf(a), 1); tot -= tolls.get(a); if (g.attackPlan && g.attackPlan.delete) g.attackPlan.delete(a); }
-      return out;
+      // (mix172 g32, Faramir, Prince of Ithilien attacking with a dozen Soldiers beside its own Kindred Discovery, "Whenever a creature you
+      // control of the chosen type enters or attacks, draw a card", and 32 cards left: decked): the same trim for the cards those
+      // forced draws take, against our library
+      const trim = (l, cards, cap) => { const tolls = new Map(l.map(a => [a, tollOf(a, cards)]));
+        let tot = [...tolls.values()].reduce((k, v) => k + v, 0); if (tot < cap) return l;
+        const out = l.slice(), drop = out.filter(a => tolls.get(a) > 0).sort((x, y) => g.combatPower(x) - g.combatPower(y));
+        for (const a of drop) { if (tot < cap) break; out.splice(out.indexOf(a), 1); tot -= tolls.get(a); if (g.attackPlan && g.attackPlan.delete) g.attackPlan.delete(a); }
+        return out; };
+      return trim(trim(list, false, g.you.life), true, g.you.library.length);
     },
     chooseAttackers0(g) {
       if (ctlWaste(g)) return [];
