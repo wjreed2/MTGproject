@@ -237,5 +237,19 @@ row("Sphinx's Approach", () => {
   }
 });
 
+console.log('A team pump until end of turn is not cast before a combat that sends no creature (a202 game 6: Profit // Loss cast, then no attack into bigger blockers)');
+row('Profit // Loss', () => {
+  for (const walls of [false, true]) {
+    const { log } = turn(['Profit // Loss', 'Doomed Traveler', 'Child of Night', 'Plains x20', 'Hill Giant x5'], ['Craw Wurm', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Plains', 3); H.put('me:Doomed Traveler'); H.put('me:Child of Night'); H.put('me:Profit // Loss', 'hand');
+      if (walls) { H.put('op:Craw Wurm'); H.put('op2:Craw Wurm'); }
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    }, ['Craw Wurm', 'Plains x8']);
+    const cast = log.some(s => /cast Profit \/\/ Loss/.test(s)), atk = log.some(s => /attack with/.test(s));
+    if (walls) check('a 6/4 behind each opponent: no attack, Profit // Loss kept', !atk && !cast, log);
+    else check('open boards: Profit // Loss cast and both attack', cast && atk, log);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

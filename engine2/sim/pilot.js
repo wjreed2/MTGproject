@@ -1145,6 +1145,15 @@ function makePilot(options) {
       let any = true; try { const mine = o => (o.home || g) === g && o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o);
         any = g.phase === 'combat' ? g.bf.some(o => mine(o) && o.attacking) : /^(?:untap|upkeep|draw|pre|main1)$/.test(String(g.phase)) ? g.bf.some(o => mine(o) && canAttack(g, o)) : !/^(?:main2|end)$/.test(String(g.phase)); } catch (_) { any = true; }
       if (!any) return true; }
+    // (a202 game 6: Profit // Loss, "Creatures you control get +1/+1 until end of turn", an instant cast in the first main phase, then
+    // no attack into bigger blockers): a team pump from hand until end of turn, before our combat, is worth nothing while the attack
+    // choice sends no creature (as attackLockHold asks it); after our combat it does nothing
+    if (e.op === 'pump' && f && f.all && f.controller === 'you' && !f.zone && e.duration === 'eot' && e.pump && +e.pump.p > 0 && g.table && g.table.active === g
+      && ctx && ctx.src && ctx.src.def && ctx.src.zone === 'hand') {
+      if (/^(?:main2|end)$/.test(String(g.phase))) return true;
+      if (g.phase === 'main1') { const ap = g.attackPlan, wp = g.walkerPlan; let list = null;
+        try { list = expertAttack(g); } catch (_) { list = null; } finally { g.attackPlan = ap; g.walkerPlan = wp; }
+        if (list && !list.length) return true; } }
     // house82 game 11 (Warhorn Blast, "Creatures you control get +2/+1 until end of turn", cast in the first main phase for 5 with every
     // opponent behind Ghostly Prison / Windborn Muse, no mana left to attack): a team pump until end of turn before our combat is
     // worth nothing when what is left after paying for it cannot pay any opponent's attack tax for one attacker
