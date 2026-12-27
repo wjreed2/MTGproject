@@ -2446,6 +2446,11 @@ class Game {
     // T316: what an earlier "as ~ enters" record removed counts for a later one of the same entry ("for each counter removed this way")
     { let rc; for (const rec of d.replacements) if (this._simpleReplacement(rec) && !(RR.read(rec, null).escaped && !obj.escaped)) {   // (e3e415 Tizerus Charger: an escape-only one)
       if (this.entersDiscardKw(obj, rec, entAdd) || this.entersStrip(obj, rec, entAdd)) continue; const c = { src: obj, x: opts.x, entering: ent }; if (rc != null) c.removedCounters = rc; effects.run(this, rec.a.effects, c); if (c.removedCounters != null) rc = c.removedCounters; } }
+    // D4f (Slumbering Trudge: "enters with … stun counters …. If X is 2 or less, it enters tapped."): a replacement read as its
+    // enters-tapped half (done where entering tapped is decided) still puts its "enters with" counters
+    for (const rec of d.replacements) { if (this._simpleReplacement(rec) || RR.read(rec, null).form !== 'enters_tapped') continue;
+      const pcs = (rec.a.effects || []).filter(e => e.op === 'put_counter' && (() => { const r = RPC.read(e, rec.a, d, 'static'); return r.form === 'enters_with' && !r.unread; })());
+      if (pcs.length) effects.run(this, pcs, { src: obj, x: opts.x, entering: ent }); }
     // a static the data filed for "This creature enters with X counters" (read/put_counter.js): the same replacement (614.1c)
     for (const rec of d.statics) if ((rec.a.effects || []).length && rec.a.effects.every(e => e.op === 'put_counter' && RPC.read(e, rec.a, d, 'static').form === 'enters_with')) effects.run(this, rec.a.effects, { src: obj, x: opts.x, entering: ent });
     // e2 (Urborg Lhurgoyf): "As this creature enters, mill three cards for each time it was kicked." the data files as an enters
@@ -4147,7 +4152,7 @@ class Game {
         }
         if (d.types.has('battle') && o.counters && o.counters.defense != null && o.counters.defense <= 0 && !o.siegeDefeated && d.backDef && F.hasSub(this, o, 'siege')) { o.siegeDefeated = true; this.siegeTrigger(o); continue; }
         if (d.types.has('battle') && o.counters && o.counters.defense != null && o.counters.defense <= 0 && !o.siegeDefeated) { this.note(`    ${d.name} has no defense counters left`); this.move(o, 'graveyard'); changed = true; continue; }   // 704.5v
-        if (d.isPlaneswalker && o.counters && o.counters.loyalty != null && o.counters.loyalty <= 0 && !this.pwZeroOk()) { this.note(`    ${d.name} has no loyalty left`); this.move(o, 'graveyard'); changed = true; }
+        if (d.isPlaneswalker && ((o.counters && o.counters.loyalty != null) ? o.counters.loyalty <= 0 : !(parseInt(d.loyalty, 10) > 0)) && !this.pwZeroOk())   /* (D4f Jeska, Thrice Reborn: no printed loyalty, entered with none: 0, 704.5i) */ { this.note(`    ${d.name} has no loyalty left`); this.move(o, 'graveyard'); changed = true; }
       }
       return changed;
     } finally { if (own) T.lookBack = null; }
@@ -5167,7 +5172,7 @@ class Game {
   }
   /** A trigger is about to go on the stack: check "only once each turn" and its "if" clause. Returns its context, or null. */
   /** D1b (DET2): the trigger's own "if" condition the engine asks as it triggers and resolves (603.4), or null when a head reader read it. */
-  trigCond(rec) { return TMAIN.condOf(rec) !== undefined ? TMAIN.condOf(rec) : rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) || tapCondRead(rec) || lifeCondRead(rec) || discCondRead(rec) || ctrCondRead(rec) || glCondRead(rec) || p31fCondRead(rec) || leaveCondRead(rec) || atkCondRead(rec) || faceCondRead(rec) ? null : rec.a.trigger.condition; }
+  trigCond(rec) { return TMAIN.condOf(rec) !== undefined ? TMAIN.condOf(rec) : msCond(rec) || (rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) || tapCondRead(rec) || lifeCondRead(rec) || discCondRead(rec) || ctrCondRead(rec) || glCondRead(rec) || p31fCondRead(rec) || leaveCondRead(rec) || atkCondRead(rec) || faceCondRead(rec) ? null : rec.a.trigger.condition); }
   _triggerCtx(q) {
     // a "this turn" trigger about one object ("Whenever that creature deals combat damage this turn", P24 turn_trigger bound):
     // only that object's events
@@ -5203,7 +5208,7 @@ class Game {
     { const cy = q.carry || rec.carry; if (cy) { ctx.carried = true; for (const k of Object.keys(cy)) if (ctx[k] === undefined) ctx[k] = cy[k]; } }   // a delayed trigger: what its maker knew (T16: a "whenever … this turn" one, on its record)
     // "Whenever you copy a spell" (read/copy_spell.js rdCopyWatch): its words are the event, queued only by copyStackSpell
     if (rec.a.trigger.rdCopyWatch && !(evt && evt.copyWatch)) return null;
-    const tc = TMAIN.condOf(rec) !== undefined ? TMAIN.condOf(rec) : rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) || tapCondRead(rec) || lifeCondRead(rec) || discCondRead(rec) || ctrCondRead(rec) || glCondRead(rec) || p31fCondRead(rec) || leaveCondRead(rec) || atkCondRead(rec) || faceCondRead(rec) ? null : rec.a.trigger.condition;
+    const tc = TMAIN.condOf(rec) !== undefined ? TMAIN.condOf(rec) : msCond(rec) || (rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) || tapCondRead(rec) || lifeCondRead(rec) || discCondRead(rec) || ctrCondRead(rec) || glCondRead(rec) || p31fCondRead(rec) || leaveCondRead(rec) || atkCondRead(rec) || faceCondRead(rec) ? null : rec.a.trigger.condition);
     src.used = src.used || {};
     const doOnce = doOnceEachTurn(rec);       // "Do this only once each turn": it triggers each time; doing it is counted on resolution
     const once = rec.a.trigger.once_each_turn && !castNth(rec) && !(rec.a.trigger.rdLife && rec.a.trigger.rdLife.first) && !(rec.a.trigger.rdStep && rec.a.trigger.rdStep.first) && !(rec.a.trigger.rdMain && !rec.a.trigger.rdMain.unread) && !(rec.a.trigger.rdTgt && rec.a.trigger.rdTgt.first) && !(rec.a.trigger.rdDraw && rec.a.trigger.rdDraw.nth);   // P31b: 'their second card each turn' counts per drawer   // P31 "first upkeep each turn": per table turn, in fits      // "their first … spell each turn" counts per caster (P29 nth)
@@ -5285,7 +5290,7 @@ class Game {
     const { src, rec } = x || q;
     if (src && src.def) this.exercise(src.def);
     // An "if" clause is checked again as the ability resolves.
-    const tc = TMAIN.condOf(rec) !== undefined ? TMAIN.condOf(rec) : rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) || tapCondRead(rec) || lifeCondRead(rec) || discCondRead(rec) || ctrCondRead(rec) || glCondRead(rec) || p31fCondRead(rec) || leaveCondRead(rec) || atkCondRead(rec) || faceCondRead(rec) ? null : rec.a.trigger.condition;
+    const tc = TMAIN.condOf(rec) !== undefined ? TMAIN.condOf(rec) : msCond(rec) || (rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) || tapCondRead(rec) || lifeCondRead(rec) || discCondRead(rec) || ctrCondRead(rec) || glCondRead(rec) || p31fCondRead(rec) || leaveCondRead(rec) || atkCondRead(rec) || faceCondRead(rec) ? null : rec.a.trigger.condition);
     if (this.table && tc && !konrad(rec, 'creature_card_gy') && F.condition(this, tc, ctx) !== true) return;
     if (effects.fizzles(this, ctx)) { this.note(`  ↳ ${src.def.name}'s trigger fizzles (no legal target)`); return; }
     if (this.table && q.evt && (q.evt.event === 'etb' || q.evt.event === 'landfall') && !this.trigTaxPaid(q, src)) return;   // trip3 (Strict Proctor)
@@ -8349,7 +8354,7 @@ class Game {
         continue;
       }
       if (rd.cut) { cut += rd.cut.generic; (rd.cut.orOne ? pipOr : pipCut).push(...rd.cut.pips); continue; }
-      let amt = e.n ? F.quantity(this, e.n, ctx, 1) : (e.mana ? parseCost(e.mana).generic : 1);
+      let amt = rd.affinity ? this.bf.filter(o => RKW.affinityCounts(this, F, o, { of: { types: [rd.affinity], controller: 'you' } })).length : e.n ? F.quantity(this, e.n, ctx, 1) : (e.mana ? parseCost(e.mana).generic : 1);   // (D4f Mycosynth Golem: granted affinity, read/cost.js)
       if (amt == null || !Number.isFinite(amt)) { this.skip(src.def.name, 'cost reduction amount: ' + String(e.text || rec.a.text || '').slice(0, 160)); continue; }
       cut += amt;
     }
@@ -8361,9 +8366,10 @@ class Game {
       if (rd.scope !== 'self' && !(rd.unread && /this spell costs/i.test((e.text || '') + ' ' + (rec.a.text || '')))) continue;
       if (rd.unread) { this.skip(d.name, rd.unread); continue; }
       // "…if it targets a tapped creature": while an opponent's such creature is there; the spell then must target one
-      if (rd.targetIf && rd.targetIf.stackPower != null) {   // T37 (Not of This World): a stack item that targets a creature of ours with power N or more
+      if (rd.targetIf && (rd.targetIf.stackPower != null || rd.targetIf.stackCol)) {   // T37 (Not of This World): a stack item that targets a creature of ours with power N or more; D4f (Mystical Dispute) a spell of that colour
         const N = rd.targetIf.stackPower, mineBig = o => o && o.zone === 'battlefield' && (o.home || this) === this && this.isCreature(o) && this.chars(o).power >= N;
-        const stack = x => !!x && x !== obj && effects.itemTargets(x).objs.some(mineBig);
+        const col = rd.targetIf.stackCol, colOf = x => { const o = x && x.obj; if (!o || !o.def) return []; const h = o.home || (x.g) || this; try { return (h.chars(o).colors || o.def.colors || []); } catch (_) { return o.def.colors || []; } };
+        const stack = x => !!x && x !== obj && (col ? x.kind === 'spell' && x.obj !== obj && colOf(x).includes(col) : effects.itemTargets(x).objs.some(mineBig));
         const any = !!this.table && this.table.stack.some(x => x.obj !== obj && stack(x));
         obj.targetIf = any && !obj.payFull ? { fits: () => true, stack } : null; if (!any || obj.payFull) continue;
         obj.targetIfCut = rd.cut ? { generic: rd.cut.generic, pips: rd.cut.pips.slice() } : null;
@@ -8372,7 +8378,7 @@ class Game {
         const fits = aim ? (o => RC.aimFits(aim, o, this, obj, this)) : (o => this.isCreature(o) && (rd.targetIf === 'tapped' ? o.tapped : !!o.attacking));
         // mix152 g40 (Hawkeye's Shot cast for {2} less with only hexproof and shrouded tapped creatures, then exiling nothing): the cut
         // needs such a creature it can target (601.2c)
-        const tgtOk = o => { try { return !!effects.legalTarget(this, o, { src: obj }); } catch (_) { return true; } }; const any = aim && aim.card ? this.you.graveyard.some(o => fits(o)) : (aim ? this.bf.concat(this.foreignBf()) : this.foreignBf()).some(o => o.zone === 'battlefield' && fits(o) && tgtOk(o)); obj.targetIf = any && !obj.payFull ? { fits, perm: !!aim && !aim.card && !(aim.types.length === 1 && aim.types[0] === 'creature'), card: !!(aim && aim.card) || undefined } : null; if (!any) continue;   // (T57: an aim at any permanent kind: filter.js lets noncreatures through)
+        const tgtOk = o => { try { return !!effects.legalTarget(this, o, { src: obj }); } catch (_) { return true; } }; const any = aim && aim.card ? this.you.graveyard.some(o => fits(o)) : (aim ? this.bf.concat(this.foreignBf()) : this.foreignBf()).some(o => o.zone === 'battlefield' && fits(o) && tgtOk(o)); obj.targetIf = any && !obj.payFull ? { fits, perm: !!aim && !aim.card && !(aim.types.length === 1 && aim.types[0] === 'creature'), card: !!(aim && aim.card) || undefined, some: (aim && !aim.card && /\b(?:up to )?(?:two|three|four|five|any number of) target\b/i.test(String(obj.def.text || ''))) || undefined } : null; if (!any) continue;   // (D4f This Town Ain't Big Enough, some: of several targets, one that fits is enough: checked as it is cast)   // (T57: an aim at any permanent kind: filter.js lets noncreatures through)
         // the cut is a choice (601.2f): paid in full, any target will do (Game#_castable fullCost; the person: driver castIntent)
         if (obj.payFull) continue; obj.targetIfCut = rd.cut ? { generic: rd.cut.generic, pips: rd.cut.pips.slice() } : null; }   // (set each time its cost is figured: a later cast without one clears it)
       // "…if <condition>": only when the condition can be read and holds.
@@ -10003,6 +10009,20 @@ class Game {
         if (!([].concat((pk.picked && pk.picked.get(e0)) || []).length)) return false;
       }
     }
+    // D4f (This Town Ain't Big Enough, spellCost targetIf.some): "costs {3} less if it targets a permanent you control" on a spell
+    // of several targets: the targets chosen now, before paying (601.2c, 601.2f); none that fits, the cut is not had (the AI first
+    // tries again aiming one at its own permanent that fits), and not paid for, it is not cast
+    if (obj.targetIf && obj.targetIf.some && obj.targetIfCut && !info.fullCost && this.table && info.mode !== 'free' && info.plan && info.cost && !obj.castCopy && !d.isPermanent) {
+      const fitsAny = p => [...((p && p.picked && p.picked.values()) || [])].flat().some(x => x && !x.kind && x.zone === 'battlefield' && obj.targetIf.fits(x));
+      const ann = want => { const p = { src: obj, x: info.x, spell: true, want: want || null, aim: opts?.aim || null }; this.wantTarget = p.want; try { for (const rec of d.statics) effects.announce(this, rec.a.effects, p); } finally { this.wantTarget = null; } return p; };
+      if (!pre) pre = ann(opts?.target);
+      if (!fitsAny(pre) && !this.isHuman && !opts?.target) { const mine = this.bf.filter(o => o.zone === 'battlefield' && obj.targetIf.fits(o) && !o.def.isLand).sort((a, b) => (a.def.mv || 0) - (b.def.mv || 0))[0]; if (mine) { const p2 = ann(mine); if (fitsAny(p2)) pre = p2; } }
+      if (!fitsAny(pre)) {
+        const c2 = Object.assign({}, info.cost, { pips: info.cost.pips.concat(obj.targetIfCut.pips || []), generic: info.cost.generic + (obj.targetIfCut.generic || 0) });
+        const plan = this.planPay(c2, obj); if (!plan) return false;
+        info = Object.assign({}, info, { cost: c2, plan, fullCost: true }); obj.targetIf = null;
+      }
+    }
     // c5c34c (Hinata, Battlefield Thaumaturge): the targets chosen now, before paying (601.2c, 601.2f): the cost by their number,
     // planned again when it differs from the count castable made
     if (obj._tgtCost2 && this.table && info.mode !== 'free' && info.plan && info.cost && !obj.castCopy && !d.isPermanent && info.mode !== 'overload') {
@@ -10612,7 +10632,8 @@ class Game {
       } else if (host && host.home && host.home !== this) {
         // An Aura that shuts an opponent's creature down (Pacifism): it sits here, the creature can no longer attack or block.
         const tx = (d.text || '').replace(/\([^)]*\)/g, ''), pt = /\b(\d+)\/(\d+)\b/.exec(tx);   // (reminder text is not the card's rule: Convenient Target's "(It has menace and can't block.)")
-        const still = /can'?t attack(?! you\b)(?![^.]*\bunless its controller pays\b)|can'?t block(?![^.]*\bunless its controller pays\b)|doesn'?t untap/i.test(tx), blank = /loses all (other )?(?:card types and )?abilities/i.test(tx);   // only an Aura whose words gave no shape gets here (Fresh Start: the loss is a restriction beside its -5/-0); a shape (read/change_type.js) is attached for real above
+        // (D4f Stay Hidden, Stay Silent: "doesn't untap" alone is no "can't attack or block": attached for real, its restriction reaches across)
+        const still = /can'?t attack(?! you\b)(?![^.]*\bunless its controller pays\b)|can'?t block(?![^.]*\bunless its controller pays\b)/i.test(tx), blank = /loses all (other )?(?:card types and )?abilities/i.test(tx);   // only an Aura whose words gave no shape gets here (Fresh Start: the loss is a restriction beside its -5/-0); a shape (read/change_type.js) is attached for real above
         const moon = /enchanted permanent is a colou?rless land with "\{t\}: add \{c\}" and loses all other card types and abilities/i.test(tx);   // Imprisoned in the Moon, when its words were not read as a shape
         // Neither "can't attack or block" nor "loses all abilities" (Cryoshatter: "gets -5/-0", "when enchanted creature
         // becomes tapped or is dealt damage, destroy it"): attached for real; its static reaches across (attachedAway).
@@ -14519,7 +14540,7 @@ class Game {
         // The damage of each combat damage step (510.4): a double striker unblocked deals it twice, each its own event.
         let parts;
         if (blocks && blocks.has(o)) { this.table.lastFight = null; this.table.fight(this, o, blocks.get(o), only); parts = (this.table.lastFight && this.table.lastFight.throughSteps) || []; if (!parts.length) continue; }
-        else if (dmg > 0 && this.table && opp.game && this.table.prevents(this, o, opp.game, null)) { this.note(`    ${o.def.name}'s combat damage is prevented`); continue; }
+        else if (dmg > 0 && this.table && opp.game && this.table.prevents(this, o, opp.game, null)) { this.note(`    ${o.def.name}'s combat damage is prevented`); if (opp.game.emit) opp.game.emit('damage_prevented', { controller: 'you', amount: dmg, src: o, combat: true }); continue; }   // (D4f Selfless Squire: "Whenever damage that would be dealt to you is prevented", combat damage too; prevent.js emits the rest)
         else if (only) { if (!hitsNow) continue; parts = [[dmg, only]]; }
         else { const p = dmg / (ch.keywords.has('double strike') ? 2 : 1); parts = ch.keywords.has('double strike') ? [[p, 'first'], [p, 'regular']] : [[p, ch.keywords.has('first strike') ? 'first' : 'regular']]; }
         // e3e415 (Cunning Giant; read/damage.js unbCreature): unblocked, its controller may have it assign its combat damage to a creature
@@ -14747,6 +14768,9 @@ function escapeTypesPick(cands, n) {
 const namedModes = d => require('./read/choose').namedModes(d);
 const RCH = require('./read/choose');   // P48: read/choose.js reads the words
 const isGyStatic = rec => (rec.a.effects || []).some(e => !!RB.flow(e.condition, 36));
+// D4f (Zahur, Glory's Past: "Max speed — Whenever a nontoken creature you control dies, …"): the data's trigger condition "Max speed"
+// is checked (filter.condition: speed 4, 702.178), whatever reader would otherwise take the trigger's condition as its own
+const msCond = rec => { const c = rec.a.trigger && rec.a.trigger.condition; return c && /^max speed$/i.test(String(c.text || '').trim()) ? { text: c.text } : null; };
 const isEminence = rec => !!rec.emblem || /in the command zone/i.test(((rec.a.trigger && rec.a.trigger.condition && rec.a.trigger.condition.text) || '') + ' ' + (rec.a.effects || []).map(e => (e.condition && e.condition.text) || '').join(' '));
 
 /** An attack trigger that is the "when you do" of "you may exert this creature as it attacks" (Game._exertGate). */

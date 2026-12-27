@@ -689,6 +689,10 @@ function buildDef(entry) {
     // stats since scripts/backfill-face-stats.js). The row's own columns serve a single-faced card.
     let pt = face.pt;
     const cf = catalogFace(row, face, entry);
+    // D4f (Venat, Heart of Hydaelyn: the extraction's 2/3 against the printed 3/3): a number printed on the catalog's face, or the
+    // single-faced row's, is the card's; the extraction's stands for "*" and the like
+    { const num = v => v != null && /^-?\d+$/.test(String(v)); const src = cf && num(cf.power) && num(cf.toughness) ? cf : !row.faces_json && !entry.isBack && num(row.power) && num(row.toughness) ? row : null;
+      if (pt && src && tl.types.has('creature') && (String(pt.power) !== String(src.power) || String(pt.toughness) !== String(src.toughness))) pt = { power: String(src.power), toughness: String(src.toughness) }; }
     if (!pt && tl.types.has('creature') && cf && cf.power != null && cf.toughness != null) pt = { power: cf.power, toughness: cf.toughness };
     if (!pt && tl.types.has('creature') && !row.faces_json && row.power != null && row.toughness != null && !entry.isBack) pt = { power: row.power, toughness: row.toughness };
     // Last resort, for a catalog not yet backfilled: the hand-kept list. Recorded, so it shows when used.

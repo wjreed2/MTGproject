@@ -253,7 +253,7 @@ function walkAbility(a, def) {
     read(e, a, def, clause);
     const rd = e.rd, nx = list[list.indexOf(e) + 1];
     if (!rd) continue;
-    if (moded.has(e) && rd.toggle) { rd.toggle = false; rd.byMode = true; }
+    if (moded.has(e) && rd.toggle && [...moded].some(x => x && x.op === 'untap')) { rd.toggle = false; rd.byMode = true; }   // (D4f Retreat to Coralhelm: a mode "tap or untap" beside an unrelated one keeps the choice; only a tap mode paired with an untap mode is the modal's own pick)
     // "Tap target creature. It doesn't untap during its controller's next untap step." filed as a restriction after it
     if (nx && nx.op === 'restriction' && !nx.condition && FREEZE.test(lc(nx.text || ''))) rd.freezeNext = true;
   }

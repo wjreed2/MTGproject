@@ -1198,7 +1198,7 @@ function matches(g, f, obj, src, ref, opts) {
   if (f && f.thatCtl && !require('./read/filter').thatPred(g, obj, f)) return false;   // RF3 "that player controls" (read/filter.js thatBound)
   // a spell cast for less "if it targets a tapped creature" (Game#spellCost targetIf): only such a creature, while it is a spell
   if (src && src.targetIf && src.targetIf.card && src.zone === 'stack' && obj && obj.zone === 'graveyard' && !src.targetIf.fits(obj)) return false;   // T326 (Revoke Demise): cast for less, only such a card
-  if (src && src.targetIf && src.zone === 'stack' && obj && obj.zone === 'battlefield' && (src.targetIf.perm || (obj.home || g).isCreature(obj)) && !src.targetIf.fits(obj)) return false;   // (perm: a cost by target, any permanent)
+  if (src && src.targetIf && !src.targetIf.some && src.zone === 'stack' && obj && obj.zone === 'battlefield' && (src.targetIf.perm || (obj.home || g).isCreature(obj)) && !src.targetIf.fits(obj)) return false;   // (perm: a cost by target, any permanent)
   if (src && src.abTargetAvoid && obj && obj.zone === 'battlefield' && src.abTargetAvoid(obj)) return false;
   if (src && src.abTargetOnly && obj && obj.zone === 'battlefield' && !src.abTargetOnly(obj)) return false;   // T326 (Professor Hojo): the cut taken, only these   // T188: an ability's target tax not paid (Game#activate, Kopala)
   if (!f) return true;
@@ -2754,7 +2754,7 @@ function quantity0(g, n, ctx, dflt) {
   if (ctx && ctx.itsPower != null && /^its power$/.test(f.trim())) return ctx.itsPower;   // each of several creatures' own power, summed (repeat_for_each)
   // Station: "Tap another creature you control: put charge counters equal to its power on this Planet": "its" is the
   // creature tapped to pay (as it is now, else as it was tapped), not the land or artifact with the ability.
-  if (/^(equal to )?its power$/.test(f.trim()) && ctx && ctx.costTapped && ctx.costTapped.length && !(src && g.isCreature(src))) {
+  if (/^(equal to )?its power$/.test(f.trim()) && ctx && ctx.costTapped && ctx.costTapped.length && !(src && g.isCreature(src) && !(src.def && src.def.stationTiers))) {   // (D4f K't'inga: a Spacecraft that is a creature still stations with the tapped creature's power)
     // (T326 Tapestry Warden: a creature with toughness greater than its power stations using its toughness)
     const tw = !!(src && src.def && src.def.stationTiers) && g._rdFlag && g._rdFlag('stationByToughnessGt');
     // (T326 Sulu, Heroic Helmsman: a creature that stations Spacecraft as though its power were tripled)

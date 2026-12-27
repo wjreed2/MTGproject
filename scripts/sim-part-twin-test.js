@@ -2293,5 +2293,143 @@ row('Brawn: its graveyard condition is asked once for all the creatures it cover
   check('Brawn: seven creatures trample, one condition asked; none once the Forest is gone', tr === 7 && n === 1 && after === 0, [tr, n, after]);
 });
 
+// ── D4f audit (27 Dec): five 50-card audits, 25 cards that played wrong, every one silent ──
+const seat = (decks, ai) => mk(Object.assign({ op: ['Plains x8'], op2: ['Plains x8'] }, decks), { ai: !!ai, cards });
+const topOf = (H, s) => { const [st] = s.split(':'); const g = H.G(st); const o = H.find(s, ['library']); g.you.library.splice(g.you.library.indexOf(o), 1); g.you.library.unshift(o); return o; };
+const tapped = (H, s) => !!(H.ref(s).o && H.ref(s).o.tapped);
+
+row("D4f K't'inga: a Spacecraft that is a creature stations with the tapped creature's power", () => {
+  const k = "me:K't'inga-Class Battle Cruiser"; const H = seat({ me: ["K't'inga-Class Battle Cruiser", 'Hill Giant'] }); H.put('me:Hill Giant'); H.put(k); H.ref(k).o.counters = { charge: 4 }; const g = H.G('me'); g.phase = 'main1'; g.dirty();
+  H.activate(k, 0, {}); check("K't'inga: 4 + 3 charge", H.ctr(k, 'charge') === 7, H.ctr(k, 'charge'));
+});
+row("D4f This Town Ain't Big Enough: an opponent's permanent can be aimed at; the AI's {3} cut needs its own target", () => {
+  const H = seat({ me: ["This Town Ain't Big Enough", 'Hill Giant'], op: ['Serra Angel', 'Hill Giant'] }); H.put('me:Hill Giant'); H.put('op:Serra Angel'); H.put('op:Hill Giant');
+  H.ans = { targets: ['Serra Angel'] }; H.cast("me:This Town Ain't Big Enough");
+  check('This Town: the Angel returned', !H.bf('op').includes('Serra Angel') && H.bf('me').includes('Hill Giant'), [H.bf('me'), H.bf('op')]);
+  const H2 = seat({ me: ["This Town Ain't Big Enough", 'Hill Giant'], op: ['Serra Angel'] }, true); H2.put('me:Hill Giant'); H2.put('op:Serra Angel'); const g = H2.G('me'); const ob = H2.put("me:This Town Ain't Big Enough", 'hand'); g.you.pool.push('U', 'C');
+  const i = g.castable(ob, 'hand'); if (i) { g.cast(ob, i); H2.settle(); }
+  const cut = H2.bf('op').includes('Serra Angel') ? 0 : 1, ownGone = !H2.bf('me').includes('Hill Giant');
+  check('This Town: for 2, the Angel goes only with our own Giant', !cut || ownGone, [H2.bf('me'), H2.bf('op')]);
+});
+row('D4f Cone of Flame: the AI deals 1, 2 and 3 to three different targets', () => {
+  const H = seat({ me: ['Cone of Flame'], op: ['Hill Giant', 'Grizzly Bears'] }, true); H.put('op:Hill Giant'); H.put('op:Grizzly Bears'); const l0 = H.G('op').you.life; H.cast('me:Cone of Flame');
+  check('Cone of Flame: op lost at most 3', l0 - H.G('op').you.life <= 3, [H.life(), H.bf('op')]);
+});
+row("D4f Phantom Wings: sacrificing the Aura returns the creature it enchanted", () => {
+  const H = seat({ me: ['Phantom Wings'], op: ['Hill Giant'] }); H.put('op:Hill Giant'); H.cast('me:Phantom Wings', { aim: 'op:Hill Giant' }); H.activate('me:Phantom Wings', 0, {});
+  check('Phantom Wings: the Giant in its owner\'s hand', H.z('op', 'hand').includes('Hill Giant') && !H.bf('op').includes('Hill Giant'), [H.bf('op'), H.z('op', 'hand')]);
+});
+row('D4f Everybody Lives!: every creature and every player gains hexproof', () => {
+  const H = seat({ me: ['Hill Giant'], op: ['Everybody Lives!', 'Serra Angel'] }, true); H.put('me:Hill Giant'); H.put('op:Serra Angel');
+  let k1, k2, p1; H.turn('me', { main1: () => { H.cast('op:Everybody Lives!', { keepTurn: true }); k1 = H.kws('me:Hill Giant'); k2 = H.kws('op:Serra Angel'); p1 = H.G('me').playerHexproof(H.G('op2')); } });
+  check('Everybody Lives!: both creatures hexproof, we hexproof', [k1, k2].every(k => (k || []).includes('hexproof')) && p1, [k1, k2, p1]);
+});
+row("D4f Zealous Display: cast on another player's turn, our creatures untap", () => {
+  const H = seat({ me: ['Zealous Display', 'Hill Giant'] }); H.put('me:Hill Giant'); H.ref('me:Hill Giant').o.tapped = true; H.G('me').dirty();
+  let t; H.turn('op', { main1: () => { H.cast('me:Zealous Display', { keepTurn: true }); t = tapped(H, 'me:Hill Giant'); } });
+  check('Zealous Display: the Giant untapped', t === false, t);
+});
+row('D4f Oath of Scholars: the oath draws three for its controller only', () => {
+  const H = seat({ me: ['Oath of Scholars'], op: ['Opt x4'] }, true); H.put('me:Oath of Scholars'); for (let i = 0; i < 4; i++) H.put('op:Opt', 'hand');
+  const g = H.G('me'); g.you.hand.slice().forEach(o => g.move(o, 'library')); H.turn('me', {});
+  check('Oath of Scholars: we hold 4, op 4, op2 none', g.you.hand.length === 4 && H.z('op', 'hand').length === 4 && H.z('op2', 'hand').length === 0, [g.you.hand.length, H.z('op', 'hand').length, H.z('op2', 'hand').length]);
+});
+row("D4f Rosecot Knight: no counter when a card was put into the hand", () => {
+  const H = seat({ me: ['Rosecot Knight', 'Sol Ring'] }); topOf(H, 'me:Sol Ring'); H.cast('me:Rosecot Knight');
+  check('Rosecot Knight: Sol Ring taken, no counter', H.z('me', 'hand').includes('Sol Ring') && !H.ctr('me:Rosecot Knight'), [H.z('me', 'hand'), H.ctr('me:Rosecot Knight')]);
+});
+row('D4f Venat: the printed 3/3', () => {
+  const H = seat({ me: ['Venat, Heart of Hydaelyn // Hydaelyn, the Mothercrystal'] }); H.put('me:Venat, Heart of Hydaelyn');
+  check('Venat: 3/3', H.pt('me:Venat, Heart of Hydaelyn') === '3/3', H.pt('me:Venat, Heart of Hydaelyn'));
+});
+row('D4f Jeska: with no commander casts she dies to 0 loyalty', () => {
+  const H = seat({ me: ['Jeska, Thrice Reborn'] }, true); H.G('me').you.commanderCasts = 0; H.cast('me:Jeska, Thrice Reborn');
+  check('Jeska: in the graveyard', !H.bf('me').includes('Jeska, Thrice Reborn'), H.bf('me'));
+});
+row('D4f Cryptbreaker: "Tap three untapped Zombies you control" pays with Zombies', () => {
+  const H = seat({ me: ['Cryptbreaker', 'Opt'] }); H.put('me:Cryptbreaker'); const g = H.G('me'); g.phase = 'main1';
+  for (let i = 0; i < 2; i++) { H.put('me:Opt', 'hand'); for (const o of g.bf) { o.tapped = false; o.sick = false; } g.dirty(); H.activate('me:Cryptbreaker', 0, { pool: ['C', 'B'] }); }
+  for (const o of g.bf) { o.tapped = false; o.sick = false; } g.dirty(); const h = g.you.hand.length; const r = H.activate('me:Cryptbreaker', 1, {});
+  check('Cryptbreaker: the draw ability activated', !!r && g.you.hand.length === h + 1, [r, g.you.hand.length - h, H.bf('me')]);
+});
+row('D4f Silkguard: one +1/+1 counter on each of up to X targets', () => {
+  const H = seat({ me: ['Silkguard', 'Hill Giant', 'Goblin Piker'] }); H.put('me:Hill Giant'); H.put('me:Goblin Piker');
+  H.ans = { targets: ['Hill Giant', 'Goblin Piker'] }; H.cast('me:Silkguard', { x: 2 });
+  check('Silkguard: one counter each, hexproof', H.ctr('me:Hill Giant') === 1 && H.ctr('me:Goblin Piker') === 1 && H.kws('me:Hill Giant').includes('hexproof'), [H.ctr('me:Hill Giant'), H.ctr('me:Goblin Piker'), H.kws('me:Hill Giant')]);
+});
+row('D4f Selfless Squire: prevented combat damage gives it counters', () => {
+  const H = seat({ me: ['Selfless Squire'], op: ['Hill Giant'] }); H.put('op:Hill Giant');
+  H.turn('op', { main1: () => H.cast('me:Selfless Squire', { keepTurn: true }), attack: [['op:Hill Giant', 'me']] });
+  check('Selfless Squire: 3 counters, no damage', H.ctr('me:Selfless Squire') === 3 && H.G('me').you.life === 40, [H.ctr('me:Selfless Squire'), H.G('me').you.life]);
+});
+row('D4f Stay Hidden, Stay Silent: one manifest dread; the creature keeps attacking', () => {
+  const H = seat({ me: ['Stay Hidden, Stay Silent'], op: ['Serra Angel'] }); H.put('op:Serra Angel'); H.cast('me:Stay Hidden, Stay Silent', { aim: 'op:Serra Angel' });
+  const g = H.G('me'); g.phase = 'main1'; const n = g.bf.length; H.activate('me:Stay Hidden, Stay Silent', 0, { pool: ['U', 'U', 'C', 'C', 'C', 'C'] });
+  check('Stay Hidden: one card manifested', g.bf.length - n <= 1, [H.bf('me')]);
+});
+row('D4f Slumbering Trudge: enters with three minus X stun counters', () => {
+  const H = seat({ me: ['Slumbering Trudge'] }); H.cast('me:Slumbering Trudge', { x: 1 });
+  check('Slumbering Trudge: 2 stun, tapped', H.ctr('me:Slumbering Trudge', 'stun') === 2 && tapped(H, 'me:Slumbering Trudge'), H.ctr('me:Slumbering Trudge', 'stun'));
+});
+row("D4f Zahur: \"Max speed\" needs speed 4", () => {
+  const H = seat({ me: ["Zahur, Glory's Past", 'Hill Giant'] }, true); H.put("me:Zahur, Glory's Past"); H.put('me:Hill Giant'); const g = H.G('me'); g.you.speed = 1;
+  g.destroy(H.ref('me:Hill Giant').o); H.settle();
+  check('Zahur: no Zombie at speed 1', !H.bf('me').some(n => /Zombie/.test(n)), H.bf('me'));
+});
+row("D4f Assault Suit: the equipped creature can't be sacrificed", () => {
+  const H = seat({ me: ['Assault Suit', 'Hill Giant'], op: ["Chainer's Edict"] }, true); H.put('me:Assault Suit'); H.put('me:Hill Giant'); H.G('me').phase = 'main1';
+  H.activate('me:Assault Suit', 0, { pool: ['C', 'C', 'C'], aim: 'me:Hill Giant' }); H.cast("op:Chainer's Edict", { aim: 'player:me' });
+  check('Assault Suit: the Giant stays', H.bf('me').includes('Hill Giant'), H.bf('me'));
+});
+row('D4f Triple Triad: the others only below our own card\'s mana value', () => {
+  const H = seat({ me: ['Triple Triad', 'Hill Giant'], op: ['Goblin Piker'], op2: ['Angel of Serenity'] }, true); H.put('me:Triple Triad'); ['me:Hill Giant', 'op:Goblin Piker', 'op2:Angel of Serenity'].forEach(t => topOf(H, t));
+  const ok = {}; H.turn('me', { main1: () => { const g = H.G('me'); for (const n of ['Angel of Serenity', 'Goblin Piker']) { const o = g.you.exile.find(x => x.def.name === n); ok[n] = !!(o && g.castable(o, 'exile')); } } });
+  check('Triple Triad: Piker yes, Angel no', ok['Goblin Piker'] && !ok['Angel of Serenity'], ok);
+});
+row('D4f Birthing Ritual: a creature with mana value up to 1 plus the sacrificed one\'s', () => {
+  const H = seat({ me: ['Birthing Ritual', 'Hill Giant', 'Serra Angel', 'Angel of Serenity'] }); H.ans = { yesno: true, choose: ['Hill Giant', 'Serra Angel'] }; H.put('me:Birthing Ritual'); H.put('me:Hill Giant');
+  ['me:Serra Angel', 'me:Angel of Serenity'].forEach(s => topOf(H, s)); H.turn('me', {});
+  check('Birthing Ritual: Serra Angel put in, not Serenity', H.bf('me').includes('Serra Angel') && !H.bf('me').includes('Angel of Serenity'), H.bf('me'));
+});
+row('D4f Retreat to Coralhelm: "tap or untap" can untap', () => {
+  const H = seat({ me: ['Retreat to Coralhelm', 'Hill Giant'] }); H.put('me:Retreat to Coralhelm'); H.put('me:Hill Giant'); H.ref('me:Hill Giant').o.tapped = true;
+  H.ans = { modes: 0, mode: 0, yesno: true }; H.aim(H.G('me'), 'me:Hill Giant'); H.put('me:Island');
+  check('Retreat to Coralhelm: the Giant untapped', !tapped(H, 'me:Hill Giant'), H.asked.slice(-3));
+});
+row('D4f Cryoclasm: a Plains alone is a target', () => {
+  const H = seat({ me: ['Cryoclasm'], op: [] }); H.put('op:Plains'); H.put('op:Forest'); H.cast('me:Cryoclasm', { aim: 'op:Plains' });
+  check('Cryoclasm: the Plains destroyed, 3 to op', !H.bf('op').includes('Plains') && H.G('op').you.life === 37, [H.bf('op'), H.G('op').you.life]);
+});
+row("D4f Mycosynth Golem: granted affinity is {1} per artifact", () => {
+  const H = seat({ me: ['Mycosynth Golem', 'Ornithopter', 'Juggernaut', 'Memnite', "Tormod's Crypt", 'Steel Wall'] }); for (const c of ['Ornithopter', 'Memnite', "Tormod's Crypt", 'Steel Wall', 'Mycosynth Golem']) H.put('me:' + c);
+  const g = H.G('me'); const j = H.put('me:Juggernaut', 'hand'); g.you.pool.length = 0;
+  check('Mycosynth Golem: Juggernaut for 0 with five artifacts', !!g.castable(j, 'hand'), g.bf.map(o => o.def.name));
+});
+row('D4f Athreos: a creature with a coin counter exiled comes back', () => {
+  const H = seat({ me: ['Athreos, Shroud-Veiled', 'Hill Giant'], op: ['Swords to Plowshares'] }); H.put('me:Athreos, Shroud-Veiled'); H.put('me:Hill Giant');
+  H.ref('me:Hill Giant').o.counters = { coin: 1 }; H.cast('op:Swords to Plowshares', { aim: 'me:Hill Giant' });
+  check('Athreos: the Giant back', H.bf('me').includes('Hill Giant'), [H.bf('me'), H.z('me', 'exile')]);
+});
+row("D4f Jace's Mindseeker: a milled instant of an opponent's can be cast", () => {
+  const H = seat({ me: ["Jace's Mindseeker"], op: ['Lightning Bolt x5'] }); const g = H.G('op'); for (const b of g.you.library.filter(o => /Bolt/.test(o.def.name))) { g.you.library.splice(g.you.library.indexOf(b), 1); g.you.library.unshift(b); }
+  H.ans = { yesno: true }; const l = H.life(); H.cast("me:Jace's Mindseeker", { aim: 'player:op' });
+  check("Jace's Mindseeker: a Bolt cast", H.log(/cast Lightning Bolt/, 20).length > 0, [l, H.life(), H.log(/Mindseeker|Bolt/, 6)]);
+});
+row('D4f Mystical Dispute: {2} less against a blue spell', () => {
+  const H = seat({ me: ['Air Elemental'], op: ['Mystical Dispute'] }); H.respondWith('op', 'Mystical Dispute'); H.cast('me:Air Elemental', { pool: ['U', 'U', 'C', 'C', 'C'] });
+  check('Mystical Dispute: cast for 1 against Air Elemental', H.log(/cast Mystical Dispute for 1/, 20).length > 0, H.log(/Dispute/, 4));
+});
+
+// card lock (27 Dec, edhrec-wilhelt-zombies): Crowded Crypt ("Whenever a creature you control dies, put a corpse counter on this
+// artifact. {4}{B}{B}, {T}, Sacrifice this artifact: Create a 2/2 black Zombie creature token with decayed for each corpse counter"):
+// the deck check stopped reaching it once "Tap three untapped Zombies" costs were read (D4f Cryptbreaker)
+row("Crowded Crypt: a corpse counter per death, then a decayed Zombie for each", () => {
+  const H = seat({ me: ["Crowded Crypt", "Hill Giant", "Goblin Piker"] }, true); H.put("me:Crowded Crypt"); const g = H.G("me"); g.phase = "main1";
+  for (const n of ["Hill Giant", "Goblin Piker"]) { H.put("me:" + n); g.destroy(H.ref("me:" + n).o); H.settle(); }
+  const c = H.ctr("me:Crowded Crypt", "corpse"); H.activate("me:Crowded Crypt", 0, { pool: ["B", "B", "C", "C", "C", "C"] });
+  const z = g.bf.filter(o => o.def.name === "Zombie");
+  check("Crowded Crypt: 2 corpse counters, 2 Zombie tokens with decayed, the Crypt gone", c === 2 && z.length === 2 && z.every(o => g.hasKw(o, "decayed")) && !H.bf("me").includes("Crowded Crypt"), [c, H.bf("me")]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

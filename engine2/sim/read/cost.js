@@ -957,10 +957,14 @@ function readReduction(e, a, def) {
     // greater" (Not of This World): while such a stack item is there, and the spell must then target one (Game#spellCost targetIf
     // stack; effects.js counterFits)
     const ts = !ti && e.condition && /^if it targets a spell or ability that targets a creature you control with power (\d+) or greater\.?$/i.exec(String(e.condition.text || '').trim());
-    if (ts) { out.targetIf = { stackPower: +ts[1] }; out.condRead = true; }   // (the condition is this reading's: not asked again as the spell resolves)
+    // D4f (Mystical Dispute): "This spell costs {2} less to cast if it targets a blue spell": while a spell of that colour is on the
+    // stack, and the spell must then target one (Game#spellCost targetIf stack)
+    const tc = !ti && !ts && e.condition && /^if it targets an? (white|blue|black|red|green) spell\.?$/i.exec(String(e.condition.text || '').trim());
+    if (tc) { out.targetIf = { stackCol: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[tc[1].toLowerCase()] }; out.condRead = true; }
+    else if (ts) { out.targetIf = { stackPower: +ts[1] }; out.condRead = true; }   // (the condition is this reading's: not asked again as the spell resolves)
     else if (ti) { out.targetIf = ti[1].toLowerCase(); out.condRead = true; }   // (trip3, Run Behind: the condition is the cut's, not asked again as the spell resolves)
-    else if (!ts && tAim && !tAim.self && !tAim.host) { out.targetIf = { aim: tAim }; if (!condRead(e.condition)) out.condRead = true; }   // (T312: a condition only this reading owns is not asked again as the spell resolves)
-    else if (!ts && e.condition && e.condition.text && !/for each|where x is/i.test(e.condition.text)) { out.cond = e.condition; if (!condRead(e.condition)) return { unread: 'cost reduction condition: ' + e.condition.text.slice(0, 120) }; }
+    else if (!ts && !tc && tAim && !tAim.self && !tAim.host) { out.targetIf = { aim: tAim }; if (!condRead(e.condition)) out.condRead = true; }   // (T312: a condition only this reading owns is not asked again as the spell resolves)
+    else if (!ts && !tc && e.condition && e.condition.text && !/for each|where x is/i.test(e.condition.text)) { out.cond = e.condition; if (!condRead(e.condition)) return { unread: 'cost reduction condition: ' + e.condition.text.slice(0, 120) }; }
     const per = /^\s*\{(\d+)\} less[^.]*for each/i.exec((e.n && e.n.formula) || '');
     // T139: a count filed with no formula ("This spell costs {2} less to cast for each creature that died this turn": Death-Rattle
     // Oni, n {kind count}) or a formula that starts at "for each" (Hollow One): the {N} is in the ability's words
@@ -1124,6 +1128,9 @@ function readReduction(e, a, def) {
     if (zm && !/\bcast from\b/i.test(String(filter.text || ''))) { filter = Object.assign({}, filter, { text: /or/.test(zm[1]) ? 'cast from your graveyard or from exile' : /exile/.test(zm[1]) ? 'cast from exile' : 'cast from your graveyard' }); delete filter.zone; } }
   if (!filter) return { unread: 'cost reduction with no readable scope: ' + (text || at).slice(0, 160) };
   const out = { scope: 'spells', filter };
+  // D4f (Mycosynth Golem): "Artifact creature spells you cast have affinity for artifacts" (the data: "They cost {1} less to cast for
+  // each artifact you control", no amount): {1} per artifact counted as affinity counts (Game#spellCost rd.affinity)
+  if (a.kind === 'static' && !e.n && /\bhave affinity for artifacts\.?$/i.test(trim(at || '')) && /^they cost \{1\} less to cast for each artifact you control\.?$/i.test(trim(text || ''))) out.affinity = 'artifact';
   // b12 (Kadena, Slinking Sorcerer): "The first face-down creature spell you cast each turn costs {3} less": a face-down cast
   // (Game#faceDownCut) while no face-down spell was cast yet this turn (castLog faceDown)
   if (/^the first face-down (?:creature )?spell you cast each turn$/i.test(String((e.condition && e.condition.text) || '').trim())) {

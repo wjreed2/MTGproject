@@ -508,7 +508,9 @@ const READ = [
   [/^if an? ([a-z ,-]+?) (?:is|was) put onto the battlefield this way$/, m => wayOf(m[1], 'put')],
   [/^if you put an? ([a-z ,-]+?) onto the battlefield this way$/, m => wayOf(m[1], 'put')],
   // house playtest A80 (Town Greeter: "If you put a Town card into your hand this way"): the card the step before put into the hand, of that kind
-  [/^if you put an? ([a-z ,-]+? card) into your hand this way$/, m => wayOf(m[1], 'tohand')],   // house playtest A21 (Spelunking: "If you put a Cave onto the battlefield this way")
+  [/^if you put an? ([a-z ,-]+? card) into your hand this way$/, m => wayOf(m[1], 'tohand')],
+  // D4f (Rosecot Knight: "If you didn't put a card into your hand this way"): none the step before put into the hand
+  [/^if you didn'?t put a card into your hand this way$/, () => { const r = wayOf('card', 'tohand'); return r && r.k === 'way' ? Object.assign(r, { none: true }) : null; }],   // house playtest A21 (Spelunking: "If you put a Cave onto the battlefield this way")
   // trip3 (Break Out): "If you didn't put the revealed card onto the battlefield this way": the card read/reveal.js 'pick_show' showed (filter.js shown_kept)
   [/^if you didn'?t put the revealed card onto the battlefield this way$/, () => ({ k: 'shown_kept' })],
   // ---- facts of how the spell was cast

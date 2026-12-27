@@ -568,7 +568,7 @@ function family(s) {
   // e3e415 (chroma: Fiery Bombardment "the number of red mana symbols in the sacrificed creature's mana cost"; Phosphorescent Feast "for
   // each green mana symbol in those cards' mana costs", the cards the reveal before it showed): filter.js sacPips / wayPips
   if (s === 'the chosen number') return { what: 'chosenNum' };   // e3e415 (Liquid Fire: the number chosen as it was cast, obj.chosenNumber)
-  { const mx = /^(\d+) minus x$/.exec(s); if (mx) return { what: 'minusX', n: +mx[1] }; }   // e3e415 (Liquid Fire: "5 minus X", never below 0; filter.js)
+  { const mx = /^(\d+|one|two|three|four|five|six|seven|eight|nine|ten) minus x$/.exec(s); if (mx) return { what: 'minusX', n: /^\d+$/.test(mx[1]) ? +mx[1] : ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'].indexOf(mx[1]) + 1 }; }   // (D4f Slumbering Trudge: "three minus X")   // e3e415 (Liquid Fire: "5 minus X", never below 0; filter.js)
   { const pm = /^(?:equal to )?(?:the )?number of (white|blue|black|red|green) mana symbols in the sacrificed (?:creature|permanent|artifact)'s mana cost$/.exec(s); if (pm) return { what: 'sacPips', col: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[pm[1]] }; }
   { const pm = /^for each (white|blue|black|red|green) mana symbol in those cards' mana costs$/.exec(s); if (pm) return { what: 'wayPips', col: { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }[pm[1]] }; }
   // T69: "for each strength vote", "the number of profit votes", "each death vote" (701.38: the votes of the ability's own vote,

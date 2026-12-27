@@ -571,6 +571,12 @@ function classify(e, rd, w, at, def, a) {
       // T326 day B (Etrata, Deadly Fugitive): "… deals combat damage to an opponent, cloak the top card of that player's library": the
       // damaged player's card (manifestOf rd.oppLib), cloaked under your control
       if (rd.cloak && /\bcloak the top card of that player'?s library\b/.test(at)) rd.oppLib = true;
+      // D4f (Stay Hidden, Stay Silent: the data files "then manifest dread" three times, once from its reminder): a manifest dread
+      // effect past the number of times the ability's own words say it is the same one (effects.js manifestOf rd.dup)
+      if (rd.dread && a && Array.isArray(a.effects)) { const isDr = x => x && x.op === 'play_from_zone' && /\bmanifest dread\b/.test(lc(x.keyword || '') + ' ' + lc(x.text || ''));
+        const plain = lc(a.text || '').replace(/\([^)]*\)/g, ''), said = (plain.match(/\bmanifests? dread\b/g) || []).length + (plain.match(/\bmanifests? dread twice\b/g) || []).length + 2 * (plain.match(/\bmanifests? dread three times\b/g) || []).length,   // ("manifest dread twice": They Came from the Pipes)
+        idx = a.effects.filter(isDr).indexOf(e);
+        if (said > 0 && idx >= said) rd.dup = true; }
       // e2 (Ghastly Conscription): "Exile all creature cards from target player's graveyard in a face-down pile, shuffle that pile,
       // then manifest those cards.": the cards the exile before it moved (effects.js manifestOf rd.those)
       if (/^manifest those cards$/.test(w) && /\bexile all [a-z ]*cards from (?:target player'?s|your) graveyard in a face-down pile, shuffle that pile, then manifest those cards\b/.test(lc(at))) rd.those = true;
@@ -997,6 +1003,11 @@ function classify(e, rd, w, at, def, a) {
       const l = (a && a.effects) || [], i = l.indexOf(e);
       if (am) { if (!(i > 0 && l.slice(0, i).some(x => x && x.op === 'mill'))) { rd.form = 'unread'; rd.unread = 'cast from among them: no mill before it'; return; }
         rd.amongMilled = { types: am[1].split(' or '), mvX: true }; rd.condRead = true; return; } }
+    // D4f (Jace's Mindseeker: "target opponent mills five cards. You may cast an instant or sorcery spell from among them without
+    // paying its mana cost"): the cards the mill before it put into a graveyard, anyone's (effects.js amongMilled)
+    { const am2 = /^you may cast an? ((?:instant|sorcery|creature|artifact|enchantment|planeswalker)(?: or (?:instant|sorcery|creature|artifact|enchantment|planeswalker))*) spell from among them without paying its mana cost$/.exec(w);
+      const l = (a && a.effects) || [], i = l.indexOf(e);
+      if (am2 && i > 0 && l.slice(0, i).some(x => x && x.op === 'mill')) { rd.amongMilled = { types: am2[1].split(' or '), mvX: false }; rd.condRead = true; return; } }
     // T326 day A (Halo Forager): "you may cast target instant or sorcery card with mana value X from a graveyard without paying its
     // mana cost" after "you may pay {X}. When you do": any player's graveyard (anyGy), the mana value exactly the X paid (mvX)
     if (/^you may cast target [a-z ]*card with mana value x from a graveyard without paying its mana cost$/.test(w)) { rd.targeted = true; rd.anyGy = true; rd.mvX = true; }
@@ -1558,6 +1569,8 @@ function read(e, a, def, nested) {
   // turn, played as this player's (Game#oppHandPlay, Game#oppPlayCards)
   if (e && e.op === 'play_from_zone' && e.zone_from === 'hand' && /^at the beginning of your upkeep, choose target opponent\. this turn, that player can'?t cast spells or activate abilities and plays with their hand revealed\. you may play lands and cast spells from that player'?s hand this turn\.?$/.test(lc((a && a.text) || (def && def.text)))) return { key: 'opp_hand', form: 'opp_hand', dur: 'turn' };
   const r = readCore(e, a, def, nested);
+  // D4f (Triple Triad): "the card you own exiled this way and each other card exiled this way with lesser mana value than it" (effects.js permit)
+  if (r && r.form === 'permit' && /\bthe card you own exiled this way and each other card exiled this way with lesser mana value than it\b/i.test(String((e && e.text) || ''))) r.lessThanOwn = true;
   const c = e && e.condition && lc(String(e.condition.text || '').trim()).replace(/\.$/, '');
   if (r && r.form && r.form !== 'unread' && !r.unread && c && c.length > 12 && !/^(?:if|when|whenever|unless|as long as|during|only)\b/.test(c) && lc(e.text).includes(c)) r.condRead = true;
   return r;
