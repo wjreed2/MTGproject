@@ -3390,7 +3390,10 @@ function makePilot(options) {
       const ha = handAbilityOption(g);
       if (ha) { g.activateFromHand(ha.obj, ha.rec, ha.info); continue; }
       { // unearth / encore: when the mana has nothing better to do and the creature gets to attack
-        const gk = g.graveyardKeywordOptions().filter(o => g.phase === 'main1').sort((a, b) => b.obj.def.mv - a.obj.def.mv)[0];
+        // (house91 g70, Champion of Wits eternalized at 1 life under an opponent's Manabarbs): the lands its cost taps hurt us (tapToll)
+        const barbsOk = o => { const per = tapToll(g); if (!g.table || per <= 0 || g.lifeFrozen?.()) return true; const mv = ((o.cost && o.cost.generic) || 0) + ((o.cost && o.cost.pips) || []).length;
+          return per * Math.min(mv, g.bf.filter(x => x.def.isLand && !x.tapped && !x.phasedOut).length) < g.you.life; };
+        const gk = g.graveyardKeywordOptions().filter(o => g.phase === 'main1' && barbsOk(o)).sort((a, b) => b.obj.def.mv - a.obj.def.mv)[0];
         if (gk && g.useGraveyardKeyword(gk)) continue;
       }
       const ga = graveyardAbilityOption(g);
