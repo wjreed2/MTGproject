@@ -1951,5 +1951,29 @@ row('Invoke Calamity: not cast with no instant or sorcery to cast', () => {
   check('Invoke Calamity: cast with a Lightning Bolt in the graveyard', did(bolt, /cast Invoke Calamity/), bolt.slice(0, 12));
 });
 
+// tw a145: Ezio Auditore da Firenze ("you may pay {W}{U}{B}{R}{G} if that player has 10 or less life. When you do, that player loses the
+// game") was read as a bare "may": six players lost at 28 to 37 life, nothing paid
+row('Ezio Auditore: the loss only at 10 or less life, and paid for', () => {
+  const run = (life, lands) => { const r = turn(['Hill Giant', 'Ezio Auditore da Firenze', 'Plains x10', 'Island x10', 'Swamp x10', 'Mountain x10', 'Forest x10'], ['Hill Giant', 'Plains x30'], (H, g) => {
+    H.put('me:Ezio Auditore da Firenze'); for (const l of lands) H.put('me:' + l); H.G('op').you.life = life; H.G('op2').you.life = life;
+  }); return { log: r.log, out: () => r.H.G('op').eliminated || r.H.G('op2').eliminated, H: r.H }; };
+  const five = ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'];
+  const hi = run(37, five), lo = run(8, five), poor = run(8, five.slice(0, 3));
+  check('Ezio: no loss at 37 life', !hi.out() && !did(hi.log, /loses the game/), hi.log.filter(s => /Ezio|loses/.test(s)));
+  check('Ezio: the loss at 8 life, {W}{U}{B}{R}{G} paid', lo.out() && did(lo.log, /pays/), lo.log.filter(s => /Ezio|loses|pays/.test(s)));
+  check('Ezio: no loss at 8 life with four lands (a fifth land drop at most)', !poor.out(), poor.log.filter(s => /Ezio|loses|pays/.test(s)));
+});
+// tw a144 g16: Jace, Multiverse Architect's "+1: Draw two cards, then put a card from your hand on the bottom of your library" used into a
+// library of 5, its controller decked at the next draw
+row('Jace, Multiverse Architect: no +1 draw into a nearly empty library', () => {
+  const run = keep => { const r = turn(['Hill Giant', 'Jace, Multiverse Architect', 'Island x40'], ['Plains x30'], (H, g) => {
+    const j = H.put('me:Jace, Multiverse Architect'); j.counters = Object.assign({}, j.counters, { loyalty: 20 }); for (let i = 0; i < 4; i++) H.put('me:Island');
+    g.you.library.slice(keep).forEach(o => g.move(o, 'exile'));
+  }); return r.log; };
+  const low = run(5), high = run(30);
+  check('Jace: no draw-two with 5 cards left', !did(low, /Jace, Multiverse Architect \(loyalty \d+\): \+1/), low.filter(s => /Jace/.test(s)));
+  check('Jace: the draw-two with 30 cards left', did(high, /Jace, Multiverse Architect \(loyalty \d+\): \+1/), high.filter(s => /Jace/.test(s)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

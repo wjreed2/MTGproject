@@ -23206,7 +23206,7 @@ function refQty(e, ctx) {
 }
 const FOLLOW_OPS = new Set(['create_token', 'gain_life', 'search_library', 'lose_life']);
 // "…you may pay {1} and 3 life. If you do, …" in a triggered or activated ability.
-const MAY_PAY = /\b(?:you|its controller|that creature'?s controller) may pay ((?:\{[^}]+\})+)?(?: and )?(?:(\d+) life)?( if this permanent is attached to a creature you control)?(?: and exile it)?\.\s*(?:if|when) (?:you|they) do\b/i;   // (e2: Springheart Nantuko's bestow gate, m[3]; tw a15 Timothar, Baron of Bats: "you may pay {1} and exile it. If you do")
+const MAY_PAY = /\b(?:you|its controller|that creature'?s controller) may pay ((?:\{[^}]+\})+)?(?: and )?(?:(\d+) life)?( if this permanent is attached to a creature you control)?(?: and exile it)?(?: if that player has \d+ or less life)?\.\s*(?:if|when) (?:you|they) do\b/i;   // (e2: Springheart Nantuko's bestow gate, m[3]; tw a15 Timothar, Baron of Bats: "you may pay {1} and exile it. If you do"; tw a145 Ezio: "… if that player has 10 or less life. When you do", that life checked in runList)
 // T85: "you may pay X life, where X is its power. If you do, draw X cards" (Mask of Griselbrand) with no pay effect of its own
 // in the data (only a branch on the words): X is the definition, paid as life (119.4), and the X that follows is that number.
 const MAY_PAY_XLIFE = /\byou may pay X life, where X is ([^.]+)\.\s*if you do\b/i;
@@ -24827,6 +24827,8 @@ function runList0(g, list, ctx) {
         did = k > 0;
         if (did) { const c = parseCost('{' + k + '}'), pl = g.planPay(c); g.pay(g.livePlan ? g.livePlan(c, pl) : pl); g.note(`    pays {X} = ${k}`); ctx.x = k; }
       } else if (rp) {
+        if (rp.lifeMax != null) { const o = thatOppOf(g, ctx) || g.thatOpp, h = o && !o.dead ? (o.game || o) : null;   // (read/branch.js reflexPay: Ezio's "if that player has 10 or less life")
+          if (!h || h.eliminated || !h.you || h.you.life > rp.lifeMax) { ctx.prevDid = false; if (leaf) break; continue; } }
         if (ctx.mayPay === undefined) ctx.mayPay = mayPay(g, ctx, list);
         if (!ctx.mayPay) { skip(g, ctx, 'payment before a reflexive trigger not read: ' + e.condition.text); ctx.prevDid = false; if (leaf) break; continue; }
         did = !!ctx.mayPay.paid;
