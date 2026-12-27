@@ -8227,6 +8227,14 @@ const OPS = {
       return true;
     }
     // "You gain hexproof until end of turn" (Surge of Salvation; 702.11b): the player, not a permanent.
+    // D4f (Everybody Lives!: "Players gain hexproof until end of turn"): every living player (filed as a plain grant to each_player)
+    if (rd.form === 'plain' && (rd.kw === 'hexproof' || rd.kw === 'shroud') && e.target && e.target.who === 'each_player' && !(e.target.object && Object.keys(e.target.object).length)) {
+      if (ctx.announcing || !g.table) return false;
+      const mark = rd.until === 'next_turn' ? 'next' : g.table.turnId();
+      for (const h of g.table.games.filter(x => !x.eliminated)) { if (rd.kw === 'shroud') h.youShroud = mark; else h.youHexproof = mark; }
+      g.note(`    each player has ${rd.kw} until end of turn`);
+      return true;
+    }
     if (rd.form === 'player_hexproof') {
       if (ctx.announcing) return false;
       if (!g.table) { skip(g, ctx, 'player hexproof away from a table: not modelled'); return false; }
@@ -8386,6 +8394,11 @@ const OPS = {
       : suspFoe.length ? chosen(g, e, ctx, () => (ctx.aimed = suspFoe.slice(0, (e.target && e.target.n_targets) || 1)))
       : rd.anaphor && e.target && e.target.n_targets && !isTargeted(e) && ctx.aimed && ctx.aimed.length ? ctx.aimed.filter(o => o.zone === 'battlefield')   // (T326 day D: "it" with no target of its own, isTargeted: the step before's target, not chosen again)
       : (rd.afterPump || (rd.anaphor && !e.target)) && ctx.aimed && ctx.aimed.length ? chosen(g, e, ctx, () => ctx.aimed.filter(o => o.zone === 'battlefield'))
+      // D4f (Silkguard: "Auras, Equipment, and modified creatures you control gain hexproof"): those three kinds of yours (700.9: a
+      // counter on it, or an Equipment / Aura its controller controls attached to it)
+      : e.target && e.target.object && /^auras, equipment, and modified creatures you control$/i.test(String(e.target.object.text || '').trim()) ? g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && (o.def.isAura || o.def.isEquipment || (g.isCreature(o) && ((!!o.counters && Object.values(o.counters).some(v => v > 0)) || g.bf.some(x => x.attachedTo === o && (x.def.isEquipment || x.def.isAura))))))
+      // D4f (Everybody Lives!: "All creatures gain hexproof and indestructible"): every player's, not only yours
+      : e.target && e.target.object && e.target.object.all && e.target.object.controller === 'any' && !isTargeted(e) && !rd.anaphor && !rd.lastRef ? (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (!(e.target.object.types || []).includes('creature') || h.isCreature(o)) && F.matches(h, Object.assign({}, e.target.object, { controller: null, all: null }), o, ctx.src)))
       : ownTargets(g, e, ctx, Object.assign(permWide(e) ? { creatures: false } : {}, { anyController: true }));
     if (ctx.announcing) return targets.length > 0;
     // T39: "Target creature becomes prepared" (722.3a): only a creature with a prepare spell, not prepared already
@@ -22343,6 +22356,7 @@ function castNow(g, e, ctx, rd, ff) {
 }
 /** Manifest / cloak / manifest dread (701.40, 701.58): the top card (or a card from hand) face down as a 2/2. */
 function manifestOf(g, e, ctx, rd) {
+  if (rd.dup) return false;   // D4f (read/play_from_zone.js rd.dup): the data's repeat of the same manifest dread
   if (rd.tpEach && ctx.announcing) { announceTargetPlayers(g, e, ctx, rd); return false; }   // T180 (Kozilek, the Broken Reality)
   if (ctx.announcing) return false;
   if (rd.tpEach) {

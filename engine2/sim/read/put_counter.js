@@ -275,6 +275,10 @@ function read(e, a, def, where, ptext, prev) {
   // while scrying this way": one counter each, X the number of targets (the triggering scry's; effects.js put_counter rd.nTargets)
   { const m = /^put an? ([a-z0-9+/\-]+) counter on each of up to x target creatures, where x is the number of cards looked at while scrying this way$/.exec(t0);
     if (m) { rd.form = 'targets_x'; rd.kind = m[1]; rd.n = { kind: 'fixed', value: 1 }; rd.nTargets = { kind: 'variable', formula: 'the number of cards looked at while scrying this way' }; return rd; } }
+  // D4f (Silkguard {X}{G}: "Put a +1/+1 counter on each of up to X target creatures you control"): one counter each, X targets, X the
+  // spell's own (effects.js put_counter targets_x)
+  { const m = /^put an? ([a-z0-9+/\-]+) counter on each of up to x target creatures(?: you control)?\.?$/.exec(t0 || '');
+    if (m && e && e.n && e.n.kind === 'x') { rd.form = 'targets_x'; rd.kind = m[1]; rd.n = { kind: 'fixed', value: 1 }; rd.nTargets = { kind: 'x' }; return rd; } }   // (the data's own X amount: not the stand-in effects.js makes, n 1)
   // e3e415 (Martok, Hero of the Empire: battlefront): "… on each of up to X target creatures you control, where X is the number of opponents
   // you attacked this turn": the same, X counted as it resolves (filter.js quantity: Game#attackedByTurn)
   { const m = /(?:^|, )put an? ([a-z0-9+/\-]+) counter on each of up to x target creatures you control, where x is (the number of opponents you attacked this turn)$/.exec(t0 || lc(at).replace(/\.$/, ''));   // (the data keeps the words on the ability only)
