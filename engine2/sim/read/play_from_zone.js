@@ -574,7 +574,8 @@ function classify(e, rd, w, at, def, a) {
       // D4f (Stay Hidden, Stay Silent: the data files "then manifest dread" three times, once from its reminder): a manifest dread
       // effect past the number of times the ability's own words say it is the same one (effects.js manifestOf rd.dup)
       if (rd.dread && a && Array.isArray(a.effects)) { const isDr = x => x && x.op === 'play_from_zone' && /\bmanifest dread\b/.test(lc(x.keyword || '') + ' ' + lc(x.text || ''));
-        const said = (lc(a.text || '').replace(/\([^)]*\)/g, '').match(/\bmanifests? dread\b/g) || []).length, idx = a.effects.filter(isDr).indexOf(e);
+        const plain = lc(a.text || '').replace(/\([^)]*\)/g, ''), said = (plain.match(/\bmanifests? dread\b/g) || []).length + (plain.match(/\bmanifests? dread twice\b/g) || []).length + 2 * (plain.match(/\bmanifests? dread three times\b/g) || []).length,   // ("manifest dread twice": They Came from the Pipes)
+        idx = a.effects.filter(isDr).indexOf(e);
         if (said > 0 && idx >= said) rd.dup = true; }
       // e2 (Ghastly Conscription): "Exile all creature cards from target player's graveyard in a face-down pile, shuffle that pile,
       // then manifest those cards.": the cards the exile before it moved (effects.js manifestOf rd.those)

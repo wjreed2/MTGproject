@@ -852,6 +852,7 @@ console.log("Jeska, Thrice Reborn: 0: target creature's combat damage to an oppo
 row('Jeska, Thrice Reborn', () => {
   const H = mk({ me: ['Jeska, Thrice Reborn', 'Hill Giant'], op: ['Gray Ogre', 'Llanowar Elves'], op2: [] }, { ai: true, cards });
   const g = H.G('me'), o = H.G('op');
+  H.G('me').you.commanderCasts = 5;   // (D4f: she enters with a loyalty counter per commander cast; with none she dies at once, 704.5i)
   const j = H.put('me:Jeska, Thrice Reborn'); j.counters = { loyalty: 5 };
   const hg = H.put('me:Hill Giant'); hg.sick = false;
   let life = o.you.life;
@@ -5058,6 +5059,7 @@ console.log('Jeska, Thrice Reborn: 0 triples a creature\'s combat damage to oppo
 row('Jeska, Thrice Reborn', () => {
   const H = mk({ me: ['Jeska, Thrice Reborn', 'Hill Giant'], op: ['Grizzly Bears'], op2: [] }, { ai: true, cards });
   const g = H.G('me'), op = H.G('op');
+  g.you.commanderCasts = 3;   // (D4f: a loyalty counter per commander cast as she enters; with none she dies at once, 704.5i)
   const j = H.put('me:Jeska, Thrice Reborn'); j.counters = { loyalty: 3 };
   const hg = H.put('me:Hill Giant');
   let l0 = op.you.life;
