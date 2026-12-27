@@ -2079,5 +2079,18 @@ row('Yue, the Moon Spirit: no free-cast activation with nothing worth casting', 
   check('Yue: not activated', !did(l, /activate Yue/), l.filter(s => /Yue|cast/.test(s)));
 });
 
+// tw a187 g8: Eventide's Shadow ("Remove any number of counters from among permanents on the battlefield. You draw cards and lose life
+// equal to the number of counters removed this way") cast for 5 with only our own +1/+1 counters and an opponent's -1/-1: none removed
+row("Eventide's Shadow: cast only with counters worth removing", () => {
+  const run = good => turn(['Hill Giant', "Eventide's Shadow", 'Craw Wurm x40', 'Swamp x6'], ['Plains x30', 'Savannah Lions x3'], (H, g) => {
+    for (let i = 0; i < 5; i++) H.put('me:Swamp'); H.put("me:Eventide's Shadow", 'hand');
+    const w = H.put('me:Craw Wurm'); g.addCounter(w, '+1/+1', 3);
+    const l = H.put('op:Savannah Lions'); l.home.addCounter(l, good ? '+1/+1' : '-1/-1', good ? 3 : 1);
+  }).log;
+  const none = run(false), some = run(true);
+  check("Eventide's Shadow: held with nothing worth removing", !did(none, /cast Eventide's Shadow/), none.filter(s => /Eventide|removes/.test(s)));
+  check("Eventide's Shadow: takes an opponent's three +1/+1 counters", did(some, /removes 3 \+1\/\+1 counters from Savannah Lions/), some.filter(s => /Eventide|removes/.test(s)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

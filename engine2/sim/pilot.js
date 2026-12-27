@@ -1277,6 +1277,14 @@ function makePilot(options) {
     // and whose every effect is for the creatures we control: worth nothing with no other creature left to get it
     if (sacLeavesNone(g, obj)) return -1;
     if (powerDamageNone(g, obj)) return -1;
+    // tw a187 g8 (Eventide's Shadow: "Remove any number of counters from among permanents on the battlefield. You draw cards and lose
+    // life equal to the number of counters removed this way" cast for 5 with only our own +1/+1 counters and an opponent's -1/-1
+    // counter there: it removed none): only with two or more counters the AI would take off (pilot.chooseCountersToRemove)
+    if (!obj.def.isPermanent && g.pilot.chooseCountersToRemove && /\bremove any number of counters from among permanents\b/i.test(String(obj.def.text || ''))) {
+      const pool = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => (o.home || h) === h && !o.phasedOut));
+      const n = pool.reduce((t, o) => t + (g.pilot.chooseCountersToRemove(g, o, 99, true) || []).reduce((a, x) => a + (x[1] || 0), 0), 0);
+      if (n < 2) return -1;
+    }
     { const tp = g.table ? thisTurnCastPayoff(g, obj) : null; if (tp != null) return tp; }
     /* tw a61 game 23 (Flicker of Fate cast in a main phase at an opponent's Niv-Mizzet, Visionary): a blink whose target is anyone's
        goes to an opponent's permanent (effects.js), which comes straight back: worth it only on a token (gone for good) or one
