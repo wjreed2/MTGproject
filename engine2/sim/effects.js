@@ -17822,6 +17822,9 @@ function tapPicks(g, e, ctx, rd, verb) {
       if (ctx.announcing) return null;
       if (rd.of === 'removed_attackers') return (ctx.removedAttackers || []).filter(onBf);
       if (rd.of === 'aimed') return (ctx.aimed || []).filter(onBf);
+      // D4f (Zealous Display: "Creatures you control get +2/+0 until end of turn. If it's not your turn, untap those creatures."): a
+      // pump of every creature you control records no list; "those" are the creatures its filter names, yours
+      if (!(ctx.those || ctx.last || []).length && f0.all && f0.controller === 'you') return g.bf.filter(o => onBf(o) && (o.home || g) === g && !o.phasedOut && F.matches(g, f, o, ctx.src));
       return (ctx.those || ctx.last || []).filter(onBf);
     }
     case 'all': {

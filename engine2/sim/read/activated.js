@@ -57,7 +57,8 @@ const COLOURS = ['white', 'blue', 'black', 'red', 'green'];
 const TYPES = ['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'permanent', 'instant', 'sorcery', 'battle', 'card'];
 // Plural creature/land subtypes whose singular is not the word minus "s".
 const PLURAL = { elves: 'elf', dwarves: 'dwarf', wolves: 'wolf', thieves: 'thief', faeries: 'faerie', mercenaries: 'mercenary', allies: 'ally', fungi: 'fungus', octopi: 'octopus', sphinxes: 'sphinx', foxes: 'fox' };
-const sing = w => PLURAL[w] || (w.endsWith('ies') ? w.slice(0, -3) + 'y' : w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w);
+let SUBS_LC = null;   // (D4f Cryptbreaker: "Zombies" is "zombie", not "zomby": an -ies word whose -s cut is a known subtype)
+const sing = w => PLURAL[w] || (w.endsWith('ies') && !(SUBS_LC = SUBS_LC || new Set(require('../subtypes.json').map(x => String(x).toLowerCase()))).has(w.slice(0, -1)) ? w.slice(0, -3) + 'y' : w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w);
 
 /**
  * "untapped white and/or blue creatures", "nontoken artifacts", "legendary creature", "Elves", "artifact or creature",

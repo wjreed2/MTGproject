@@ -18,7 +18,9 @@ const TYPES = ['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'p
 const COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 const FLAGS = new Set(['attacking', 'blocking', 'tapped', 'untapped', 'token', 'nontoken', 'legendary', 'basic', 'nonbasic']);
 const STOP_UNKNOWN = new Set(['with', 'without', 'that', 'of', 'named', 'whose', 'other', 'it', 'which', 'who', 'not', 'except', 'this', 'equipped', 'enchanted', 'attached', 'dealt', 'blocked', 'controlled', 'owned', 'in', 'from', 'on', 'card', 'cards', 'spell', 'spells', 'ability', 'source', 'you', 'an', 'a', 'the', 'your', 'his', 'her', 'their', 'defending']);
-const sing = w => (w.endsWith('ies') ? w.slice(0, -3) + 'y' : w.endsWith('s') && !/(?:ss|us|is)$/.test(w) ? w.slice(0, -1) : w);
+let SUBS_LC = null;   // (D4f Cryoclasm: "Plains" is a subtype as it stands; "Zombies" is "zombie")
+const subKnown = w => (SUBS_LC = SUBS_LC || new Set(require('../subtypes.json').map(x => String(x).toLowerCase()))).has(w);
+const sing = w => (subKnown(w) ? w : w.endsWith('ies') && !subKnown(w.slice(0, -1)) ? w.slice(0, -3) + 'y' : w.endsWith('s') && !/(?:ss|us|is)$/.test(w) ? w.slice(0, -1) : w);
 
 // One item of a target's noun list: its adjectives and its noun ("attacking or blocking creature", "nonland permanent",
 // "Vehicle", "green creature"). Returns null when a word of it is not read.

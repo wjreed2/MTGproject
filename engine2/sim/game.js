@@ -2446,6 +2446,11 @@ class Game {
     // T316: what an earlier "as ~ enters" record removed counts for a later one of the same entry ("for each counter removed this way")
     { let rc; for (const rec of d.replacements) if (this._simpleReplacement(rec) && !(RR.read(rec, null).escaped && !obj.escaped)) {   // (e3e415 Tizerus Charger: an escape-only one)
       if (this.entersDiscardKw(obj, rec, entAdd) || this.entersStrip(obj, rec, entAdd)) continue; const c = { src: obj, x: opts.x, entering: ent }; if (rc != null) c.removedCounters = rc; effects.run(this, rec.a.effects, c); if (c.removedCounters != null) rc = c.removedCounters; } }
+    // D4f (Slumbering Trudge: "enters with … stun counters …. If X is 2 or less, it enters tapped."): a replacement read as its
+    // enters-tapped half (done where entering tapped is decided) still puts its "enters with" counters
+    for (const rec of d.replacements) { if (this._simpleReplacement(rec) || RR.read(rec, null).form !== 'enters_tapped') continue;
+      const pcs = (rec.a.effects || []).filter(e => e.op === 'put_counter' && (() => { const r = RPC.read(e, rec.a, d, 'static'); return r.form === 'enters_with' && !r.unread; })());
+      if (pcs.length) effects.run(this, pcs, { src: obj, x: opts.x, entering: ent }); }
     // a static the data filed for "This creature enters with X counters" (read/put_counter.js): the same replacement (614.1c)
     for (const rec of d.statics) if ((rec.a.effects || []).length && rec.a.effects.every(e => e.op === 'put_counter' && RPC.read(e, rec.a, d, 'static').form === 'enters_with')) effects.run(this, rec.a.effects, { src: obj, x: opts.x, entering: ent });
     // e2 (Urborg Lhurgoyf): "As this creature enters, mill three cards for each time it was kicked." the data files as an enters
@@ -4147,7 +4152,7 @@ class Game {
         }
         if (d.types.has('battle') && o.counters && o.counters.defense != null && o.counters.defense <= 0 && !o.siegeDefeated && d.backDef && F.hasSub(this, o, 'siege')) { o.siegeDefeated = true; this.siegeTrigger(o); continue; }
         if (d.types.has('battle') && o.counters && o.counters.defense != null && o.counters.defense <= 0 && !o.siegeDefeated) { this.note(`    ${d.name} has no defense counters left`); this.move(o, 'graveyard'); changed = true; continue; }   // 704.5v
-        if (d.isPlaneswalker && o.counters && o.counters.loyalty != null && o.counters.loyalty <= 0 && !this.pwZeroOk()) { this.note(`    ${d.name} has no loyalty left`); this.move(o, 'graveyard'); changed = true; }
+        if (d.isPlaneswalker && ((o.counters && o.counters.loyalty != null) ? o.counters.loyalty <= 0 : !(parseInt(d.loyalty, 10) > 0)) && !this.pwZeroOk())   /* (D4f Jeska, Thrice Reborn: no printed loyalty, entered with none: 0, 704.5i) */ { this.note(`    ${d.name} has no loyalty left`); this.move(o, 'graveyard'); changed = true; }
       }
       return changed;
     } finally { if (own) T.lookBack = null; }
@@ -8348,9 +8353,10 @@ class Game {
       if (rd.scope !== 'self' && !(rd.unread && /this spell costs/i.test((e.text || '') + ' ' + (rec.a.text || '')))) continue;
       if (rd.unread) { this.skip(d.name, rd.unread); continue; }
       // "…if it targets a tapped creature": while an opponent's such creature is there; the spell then must target one
-      if (rd.targetIf && rd.targetIf.stackPower != null) {   // T37 (Not of This World): a stack item that targets a creature of ours with power N or more
+      if (rd.targetIf && (rd.targetIf.stackPower != null || rd.targetIf.stackCol)) {   // T37 (Not of This World): a stack item that targets a creature of ours with power N or more; D4f (Mystical Dispute) a spell of that colour
         const N = rd.targetIf.stackPower, mineBig = o => o && o.zone === 'battlefield' && (o.home || this) === this && this.isCreature(o) && this.chars(o).power >= N;
-        const stack = x => !!x && x !== obj && effects.itemTargets(x).objs.some(mineBig);
+        const col = rd.targetIf.stackCol, colOf = x => { const o = x && x.obj; if (!o || !o.def) return []; const h = o.home || (x.g) || this; try { return (h.chars(o).colors || o.def.colors || []); } catch (_) { return o.def.colors || []; } };
+        const stack = x => !!x && x !== obj && (col ? x.kind === 'spell' && x.obj !== obj && colOf(x).includes(col) : effects.itemTargets(x).objs.some(mineBig));
         const any = !!this.table && this.table.stack.some(x => x.obj !== obj && stack(x));
         obj.targetIf = any && !obj.payFull ? { fits: () => true, stack } : null; if (!any || obj.payFull) continue;
         obj.targetIfCut = rd.cut ? { generic: rd.cut.generic, pips: rd.cut.pips.slice() } : null;
