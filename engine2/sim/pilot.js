@@ -2087,16 +2087,23 @@ function makePilot(options) {
         for (const e of r.a.effects || []) { if (!e || (e.op !== 'lose_life' && e.op !== 'damage') || e.condition || !e.n || !e.target || !/^(?:target_opponent|each_opponent|target_player|each_player|any)$/.test(String(e.target.who || '')) || (e.target.object && (e.target.object.types || []).length)) continue;
           if (e.n.kind === 'fixed') out.fixed += +e.n.value || 0; else if (/^that much(?: life)?$/i.test(String(e.n.formula || '').trim())) out.per += 1; } } }
     return out; };
-  const enterToll = g => {
+  // mix154 g22 (Threefold Thunderhulk cast at 2 life into an opponent's Gideon the Oathless, "Whenever a creature an opponent controls
+  // enters, Gideon deals 1 damage to that player", beside its Panharmonicon): h's etb triggers happen again for each of its
+  // "triggers an additional time" statics that fits the creature entering
+  const etbTimes = (g, h, obj) => { if (!obj) return 1; let k = 1;
+    try { const TE = require('./read/trigger_etb'); for (const x of (h.rules().triggerExtra || [])) if (!x.dying && TE.extraFits(g, x, obj, false, F)) k++; } catch (_) { /* once */ }
+    return k; };
+  const enterToll = (g, obj) => {
     if (!g.table) return 0;
     let n = 0;
     for (const h of g.table.games) { if (h === g || h.eliminated) continue;
-      let gb = null;
+      let gb = null; const times = etbTimes(g, h, obj), n0 = n;
       for (const o of h.bf) { if (o.phasedOut) continue;
         for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'etb' || t.condition || t.once_each_turn || (t.controller_scope !== 'opponent' && t.controller_scope !== 'any')) continue;
           const sub = t.subject || {}; if (sub.controller === 'you' || (sub.types && sub.types.length && !sub.types.some(x => x === 'creature' || x === 'permanent'))) continue;
           for (const e of r.a.effects || []) if (e && e.op === 'gain_life' && !e.condition && e.n && e.n.kind === 'fixed' && (!e.target || e.target.who === 'you') && +e.n.value > 0) { gb = gb || gainBack(h); n += (+e.n.value) * gb.per + gb.fixed; }
-          for (const e of r.a.effects || []) if (e && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && !e.condition && e.n && e.n.kind === 'fixed' && e.rd && (e.rd.who === 'that' || e.rd.player === 'evt' || e.rd.who === 'evt')) n += +e.n.value || 0; } } }
+          for (const e of r.a.effects || []) if (e && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && !e.condition && e.n && e.n.kind === 'fixed' && e.rd && (e.rd.who === 'that' || e.rd.player === 'evt' || e.rd.who === 'evt')) n += +e.n.value || 0; } }
+      n = n0 + (n - n0) * times; }
     return n;
   };
   // the fixed damage or life loss a permanent's own dies trigger aims at an opponent (us, at worst) or at each player
@@ -2185,7 +2192,7 @@ function makePilot(options) {
   const tollBlocks = (g, obj) => {
     if (!g.table || !obj || !obj.def || g.lifeFrozen?.()) return false;
     const per = tapToll(g), taps = per > 0 ? Math.min(+obj.def.mv || 0, g.bf.filter(o => o.def.isLand && !o.tapped && !o.phasedOut).length) : 0;
-    const tap = per * taps, toll = castToll(g, obj) + tap + (killsCreature(obj.def) ? deathToll(g) : 0) + (obj.def.isCreature ? enterToll(g) + ownEnterToll(g) : 0) + (!obj.def.isPermanent ? gyToll(g) : 0);   // (an instant or sorcery goes to our graveyard: gyToll)
+    const tap = per * taps, toll = castToll(g, obj) + tap + (killsCreature(obj.def) ? deathToll(g) : 0) + (obj.def.isCreature ? enterToll(g, obj) + ownEnterToll(g) : 0) + (!obj.def.isPermanent ? gyToll(g) : 0);   // (an instant or sorcery goes to our graveyard: gyToll)
     return toll >= g.you.life || (toll >= 3 && g.you.life - toll <= Math.max(2, tap));
   };
   // (mix81, Monster Manual cast from an adventure at 1 life into an opponent's Ruric Thar, "deals 6 damage to that player"): the life
@@ -2223,7 +2230,7 @@ function makePilot(options) {
     // (mix111, Deep Analysis flashed back at 3 life: "Flashback—{1}{U}, Pay 3 life"): a life payment of all of our life
     const lifeAlt = mode && mode !== 'hand' && mode !== 'command' && /\bpay (?:\d+|x) life\b/i.test(String(obj.def.text || ''));
     // (mix114, Enduring Innocence at 4 life paid with Ancient Tomb's 2 damage into an opponent's Suture Priest): any toll the cast meets
-    const anyToll = () => !!g.table && castToll(g, obj) + tapToll(g) + (killsCreature(obj.def) ? deathToll(g) : 0) + (obj.def.isCreature ? enterToll(g) + ownEnterToll(g) : 0) + (!obj.def.isPermanent ? gyToll(g) : 0) > 0;
+    const anyToll = () => !!g.table && castToll(g, obj) + tapToll(g) + (killsCreature(obj.def) ? deathToll(g) : 0) + (obj.def.isCreature ? enterToll(g, obj) + ownEnterToll(g) : 0) + (!obj.def.isPermanent ? gyToll(g) : 0) > 0;
     if (!selfLossy(obj.def) && !lifeAlt && !anyToll()) return false;
     let info = null; try { info = g.castable(obj, mode || 'hand'); } catch (_) { info = null; } if (!info) return false;
     const alt = lifeAlt && (obj.def.alternative || []).find(x => x && x.name === mode), am = alt && /\bpay (\d+) life\b/i.exec(String(alt.cost || '') + ' ' + String(alt.text || ''));

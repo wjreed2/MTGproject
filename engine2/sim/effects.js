@@ -9953,7 +9953,9 @@ const OPS = {
       // e2 (Sovereigns of Lost Alara, find.enchantEvt): an Aura the trigger's creature could wear; it gone, none
       if (rd.find && rd.find.enchantEvt) { const host = ctx.evt && ctx.evt.obj, hh = host && (host.home || g); cands = host && host.zone === 'battlefield' ? cands.filter(o => o.def.isAura && hh.enchantOk(Object.assign({}, o, { home: g, attachedTo: null, zone: 'stack' }), host, { untargeted: true }) === true) : []; }
       if (env.sameQuota) { const left = new Map(env.sameQuota); cands = cands.filter(o => { const k = o.def.name, q = left.get(k) || 0; if (q <= 0) return false; left.set(k, q - 1); return true; }); }   // (T326 Doubling Chant: one per creature of that name)
-      let n = rd.n === 'mine' ? cands.length : rd.n === 'all' ? cands.length : rd.n === 'data' ? F.quantity(g, e.n, ctx, null) : rd.n === 'amt' ? F.quantity(g, rd.nAmt, ctx, null) : rd.n === 'land_gap_most' ? landGapMost(g, who) : rd.n === 'land_to_five' ? landsToFive(who) : rd.n;
+      let n = rd.n === 'mine' ? cands.length : rd.n === 'all' ? cands.length : rd.n === 'data' ? (e.n ? F.quantity(g, e.n, ctx, null) : Number.isFinite(ctx.amount) ? ctx.amount : null) : rd.n === 'amt' ? F.quantity(g, rd.nAmt, ctx, null) : rd.n === 'land_gap_most' ? landGapMost(g, who) : rd.n === 'land_to_five' ? landsToFive(who) : rd.n;
+      // (mix154 Genesis Device: "Sacrifice any number of lands you control, then search your library for up to that many land cards":
+      // with no count of its own, "that many" is what the step before did, ctx.amount)
       if (n == null || !Number.isFinite(n)) { g.skip(cardName(ctx), 'search: how many'); continue; }
       if (rd.find.diffNames) { const seen = new Set(); cands = cands.filter(o => !seen.has(o.def.name) && seen.add(o.def.name)); }
       if (rd.find.diffPowers) { const seen = new Set(); cands = cands.filter(o => { const p = o.def.basePower; return p != null && !seen.has(p) && !!seen.add(p); }); }   // T326 (Threats Undetected)

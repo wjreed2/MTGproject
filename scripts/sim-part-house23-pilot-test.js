@@ -3148,6 +3148,19 @@ row("a creature is not cast at 1 life into an opponent's Authority of the Consul
     check(life === 1 ? 'held and alive at 1' : 'cast at 20', life === 1 ? !did(r.log, /cast Savannah Lions/) && r.g.you.life > 0 : did(r.log, /cast Savannah Lions/), [r.g.you.life, r.log.filter(s => /cast|life|Vito|Authority/.test(s))]);
   }
 });
+row("a creature is not cast at 2 life into an opponent's Gideon the Oathless doubled by its Panharmonicon (mix154 g22)", () => {
+  for (const life of [2, 20]) {
+    const r = turn(['Savannah Lions', 'Plains x30'], ['Gideon the Oathless', 'Panharmonicon', 'Island x8'], (H, g) => { lands(H, 2, 'Plains'); g.move(g.you.library.find(o => o.def.name === 'Savannah Lions'), 'hand'); H.put('op:Panharmonicon'); H.put('op:Gideon the Oathless'); g.you.life = life; });
+    check(life === 2 ? 'held and alive at 2' : 'cast at 20', life === 2 ? !did(r.log, /cast Savannah Lions/) && r.g.you.life > 0 : did(r.log, /cast Savannah Lions/), [r.g.you.life, r.log.filter(s => /cast|life|Gideon/.test(s))]);
+  }
+});
+row('"search your library for up to that many land cards" after "sacrifice any number of lands" finds that many (mix154 Genesis Device)', () => {
+  const H = mk({ me: ['Genesis Device', 'Forest x20'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  H.put('me:Genesis Device'); H.settle(); for (let i = 0; i < 7; i++) H.put('me:Forest'); g.phase = 'main1';
+  const n0 = H.log(/./, 99999).length, r = H.activate('me:Genesis Device', 0), log = H.log(/./, 99999).slice(n0);
+  const sk = [...((g.skips && g.skips.get('Genesis Device')) || [])];
+  check('activated, no "how many" gap', r === true && !sk.includes('search: how many'), [r, sk, log.slice(0, 12)]);
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
