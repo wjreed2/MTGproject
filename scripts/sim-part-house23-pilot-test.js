@@ -2903,6 +2903,27 @@ row('Helicarrier Strike ("target attacking or blocking creature") cannot be cast
     const c = H.put('me:Helicarrier Strike', 'hand'); b.blocking = 'an earlier turn'; ok = !!g.castable(c, 'hand'); b.blocking = null; live = !!g.castable(c, 'hand'); });
   check(`Helicarrier Strike castable at a creature that blocked earlier: ${ok}`, ok === false, []);
 });
+row('Vengeful Regrowth ("Return up to three target land cards from your graveyard … Create that many … tokens") is not cast with no land card in our graveyard (house71)', () => {
+  for (const [gy, cast] of [[0, false], [2, true]]) {
+    const r = turn(['Vengeful Regrowth', 'Savannah Lions x20', 'Forest x30'], ['Island x8'], (H, g) => { lands(H, 6, 'Forest'); H.put('me:Vengeful Regrowth', 'hand'); const ls = g.you.library.filter(o => o.def.isLand); ls.forEach(o => g.move(o, 'exile')); for (let i = 0; i < gy; i++) g.move(ls[i], 'graveyard'); });
+    check(`Vengeful Regrowth with ${gy} land cards in our graveyard: ${cast ? 'cast' : 'held'}`, did(r.log, /cast Vengeful Regrowth/) === cast, r.log.filter(x => /cast|Plant/.test(x)));
+  }
+});
+row('a free copy the AI may cast (Massimo\'s granted "copy the exiled card … you may cast the copy") is not cast at 4 life with no card to discard into an opponent\'s Painful Quandary (mix118)', () => {
+  for (const [life, cast] of [[4, false], [9, true]]) {
+    let did0 = null, alive = null;
+    turn(['Opt', 'Savannah Lions x20', 'Island x30'], ['Painful Quandary', 'Island x8'], (H, g) => { H.put('op:Painful Quandary'); const c = g.you.library.find(o => o.def.name === 'Opt'); g.move(c, 'exile'); g.you.hand.slice().forEach(o => g.move(o, 'exile')); g.you.life = life;
+      did0 = g.castCopyOf(c, 'test'); H.settle && H.settle(); alive = g.you.life > 0; });
+    check(`a free copy of Opt at ${life} life, empty hand, beside Painful Quandary: ${did0 ? 'cast' : 'not cast'}, alive ${alive}`, !!did0 === cast && alive, []);
+  }
+});
+row('Coronation of Chaos ("Up to three target creatures can\'t block this turn. Goad them.") is worth nothing with no creature on any battlefield (mix118)', () => {
+  for (const [bears, dead] of [[false, true], [true, false]]) {
+    let pr = null;
+    turn(['Coronation of Chaos', 'Savannah Lions x20', 'Mountain x30'], ['Island x8'], (H, g) => { lands(H, 3, 'Mountain'); const c = H.put('me:Coronation of Chaos', 'hand'); if (bears) H.put('op:Grizzly Bears'); pr = g.pilot.priority(g, c); });
+    check(`Coronation of Chaos with ${bears ? 'an opponent\'s Grizzly Bears' : 'no creature'} out: priority ${pr}`, (pr === -1) === dead, []);
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

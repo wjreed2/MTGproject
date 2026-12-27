@@ -10814,7 +10814,9 @@ class Game {
     cp.isCopy = false; cp.castCopy = true; cp.copyOf = card;
     const info = this.castable(cp, 'free');
     if (!info) { this.note(`    ${card.def.name}: the copy cannot be cast (${why})`); return false; }
-    const want = opts && opts.must ? true : this.pilot.mayCast ? this.pilot.mayCast(this, cp, 'free') : this.pilot.priority(this, cp) > 0;
+    // (mix118, Massimo's granted "copy the exiled card … you may cast the copy" at 4 life with an empty hand into an opponent's Painful
+    // Quandary): the AI's may is asked of the pilot's free-cast gate too (its life tolls)
+    const want = opts && opts.must ? true : this.pilot.mayCast ? this.pilot.mayCast(this, cp, 'free') : this.pilot.priority(this, cp) > 0 && !(this.pilot.freeCastGate && this.pilot.freeCastGate(this, cp));
     if (!want) { this.note(`    ${card.def.name}: the copy is not cast (${why})`); return false; }
     this.note(`    casts a copy of ${card.def.name} (${why})`);
     this.cast(cp, info);

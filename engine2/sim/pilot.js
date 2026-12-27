@@ -1061,7 +1061,8 @@ function makePilot(options) {
     // tw r11 game 3 (Inspiring Call, "Draw a card for each creature you control with a +1/+1 counter on it", cast at an opponent's end
     // step with none): a count whose words only ask for a counter on each is read (F.quantity counts the counters)
     const zero = n => { if (!n || !(n.kind === 'count' || n.kind === 'variable') || (n.of && typeof n.of === 'object' && n.of.text && !/^with an? [+\-\w/]+ counters? on (?:it|them)$/i.test(String(n.of.text).trim()))) return false; let v = null; try { v = F.quantity(g, n, live, 1); } catch (_) { v = null; } return v === 0; };
-    if (prevDead && e.n && /\bthat (?:creature|permanent|card)'?s?\b|\bthis way\b|\bthe sacrificed\b/i.test(String(e.n.formula || ''))) return true;
+    // (house71, Vengeful Regrowth cast with no land card in our graveyard: "Create that many 4/2 … tokens"): "that many" counts the dead step
+    if (prevDead && e.n && /\bthat (?:creature|permanent|card)'?s?\b|\bthis way\b|\bthe sacrificed\b|^that many$/i.test(String(e.n.formula || '').trim())) return true;
     const f = e.target && e.target.object;
     // (house replay 20261232: a probe with words the filter cannot read logged Agadeem's Awakening's "that each have a different mana
     // value X or less" as a gap 16 times; a filter with words is never judged here, so it never counts as dead)
@@ -1135,6 +1136,11 @@ function makePilot(options) {
     // creature): an "up to N target … you control" step with nothing of ours it could take does nothing
     if (f && e.target.n_targets && e.target.up_to && f.controller === 'you' && !f.zone && !f.all) {
       let any = true; try { any = g.bf.some(o => (o.home || g) === g && o.zone === 'battlefield' && !o.phasedOut && quietMatch(g, Object.assign({}, f, { controller: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
+      if (!any) return true; }
+    // (mix118, Coronation of Chaos cast after a Toxic Deluge: "Up to three target creatures can't block this turn. Goad them."): an
+    // "up to N target creature" step of any player's with no creature on any battlefield does nothing
+    if (f && e.target.n_targets && e.target.up_to && !f.zone && !f.all && f.controller !== 'you' && (f.types || []).length === 1 && f.types[0] === 'creature' && !(f.sub || []).length) {
+      let any = true; try { any = all.some(h => h.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o))); } catch (_) { any = true; }
       if (!any) return true; }
     // tw a24 (Rishkar's Expertise with no creature: "You may cast a spell with mana value 5 or less from your hand without paying its
     // mana cost" after a draw of 0): a cast from our hand with no other spell there it could cast
