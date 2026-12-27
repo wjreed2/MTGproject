@@ -255,7 +255,7 @@ function castInfo(g, obj, mode) {
   if (obj.zone !== 'command') return null;
   const r = g.castable(obj, 'back');
   if (!r) return null;
-  const cost = cloneCost(r.cost); cost.generic += 2 * g.you.commanderCasts;
+  const cost = cloneCost(r.cost); cost.generic += 2 * (g.commander2 ? obj.cmdCasts || 0 : g.you.commanderCasts);
   if (r.x && obj.def.backDef.cost && obj.def.backDef.cost.x) { /* X spells: the engine's own X already used the spare mana */ }
   const plan = g.planPay(cost, obj);
   if (!plan) return null;
@@ -774,7 +774,7 @@ function whyNotCast(g, obj, mode) {
   if (mode === 'command_back') {                       // the back face's cost, plus the commander tax
     const front = obj.def; obj.def = front.backDef;
     try { cost = quietly(g, () => g.spellCost(obj, 'hand')); } finally { obj.def = front; }
-    cost.generic += 2 * g.you.commanderCasts;
+    cost.generic += 2 * (g.commander2 ? obj.cmdCasts || 0 : g.you.commanderCasts);   // each partner its own tax (903.8)
   } else cost = quietly(g, () => g.spellCost(obj, mode));
   if (cost.life && cost.life >= g.you.life) return `${name} costs ${cost.life} life and you have ${g.you.life}`;
   for (const ac of def.additional || []) {
