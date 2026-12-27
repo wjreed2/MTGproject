@@ -5168,7 +5168,7 @@ class Game {
   }
   /** A trigger is about to go on the stack: check "only once each turn" and its "if" clause. Returns its context, or null. */
   /** D1b (DET2): the trigger's own "if" condition the engine asks as it triggers and resolves (603.4), or null when a head reader read it. */
-  trigCond(rec) { return TMAIN.condOf(rec) !== undefined ? TMAIN.condOf(rec) : rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) || tapCondRead(rec) || lifeCondRead(rec) || discCondRead(rec) || ctrCondRead(rec) || glCondRead(rec) || p31fCondRead(rec) || leaveCondRead(rec) || atkCondRead(rec) || faceCondRead(rec) ? null : rec.a.trigger.condition; }
+  trigCond(rec) { return TMAIN.condOf(rec) !== undefined ? TMAIN.condOf(rec) : msCond(rec) || (rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) || tapCondRead(rec) || lifeCondRead(rec) || discCondRead(rec) || ctrCondRead(rec) || glCondRead(rec) || p31fCondRead(rec) || leaveCondRead(rec) || atkCondRead(rec) || faceCondRead(rec) ? null : rec.a.trigger.condition); }
   _triggerCtx(q) {
     // a "this turn" trigger about one object ("Whenever that creature deals combat damage this turn", P24 turn_trigger bound):
     // only that object's events
@@ -5204,7 +5204,7 @@ class Game {
     { const cy = q.carry || rec.carry; if (cy) { ctx.carried = true; for (const k of Object.keys(cy)) if (ctx[k] === undefined) ctx[k] = cy[k]; } }   // a delayed trigger: what its maker knew (T16: a "whenever … this turn" one, on its record)
     // "Whenever you copy a spell" (read/copy_spell.js rdCopyWatch): its words are the event, queued only by copyStackSpell
     if (rec.a.trigger.rdCopyWatch && !(evt && evt.copyWatch)) return null;
-    const tc = TMAIN.condOf(rec) !== undefined ? TMAIN.condOf(rec) : rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) || tapCondRead(rec) || lifeCondRead(rec) || discCondRead(rec) || ctrCondRead(rec) || glCondRead(rec) || p31fCondRead(rec) || leaveCondRead(rec) || atkCondRead(rec) || faceCondRead(rec) ? null : rec.a.trigger.condition;
+    const tc = TMAIN.condOf(rec) !== undefined ? TMAIN.condOf(rec) : msCond(rec) || (rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) || tapCondRead(rec) || lifeCondRead(rec) || discCondRead(rec) || ctrCondRead(rec) || glCondRead(rec) || p31fCondRead(rec) || leaveCondRead(rec) || atkCondRead(rec) || faceCondRead(rec) ? null : rec.a.trigger.condition);
     src.used = src.used || {};
     const doOnce = doOnceEachTurn(rec);       // "Do this only once each turn": it triggers each time; doing it is counted on resolution
     const once = rec.a.trigger.once_each_turn && !castNth(rec) && !(rec.a.trigger.rdLife && rec.a.trigger.rdLife.first) && !(rec.a.trigger.rdStep && rec.a.trigger.rdStep.first) && !(rec.a.trigger.rdMain && !rec.a.trigger.rdMain.unread) && !(rec.a.trigger.rdTgt && rec.a.trigger.rdTgt.first) && !(rec.a.trigger.rdDraw && rec.a.trigger.rdDraw.nth);   // P31b: 'their second card each turn' counts per drawer   // P31 "first upkeep each turn": per table turn, in fits      // "their first … spell each turn" counts per caster (P29 nth)
@@ -5286,7 +5286,7 @@ class Game {
     const { src, rec } = x || q;
     if (src && src.def) this.exercise(src.def);
     // An "if" clause is checked again as the ability resolves.
-    const tc = TMAIN.condOf(rec) !== undefined ? TMAIN.condOf(rec) : rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) || tapCondRead(rec) || lifeCondRead(rec) || discCondRead(rec) || ctrCondRead(rec) || glCondRead(rec) || p31fCondRead(rec) || leaveCondRead(rec) || atkCondRead(rec) || faceCondRead(rec) ? null : rec.a.trigger.condition;
+    const tc = TMAIN.condOf(rec) !== undefined ? TMAIN.condOf(rec) : msCond(rec) || (rec.a.trigger.rdCopyWatch || restatedCond(rec) || etbCondRead(rec) || castCondRead(rec) || stepCondRead(rec) || landCondRead(rec) || tgtCondRead(rec) || drawCondRead(rec) || tapCondRead(rec) || lifeCondRead(rec) || discCondRead(rec) || ctrCondRead(rec) || glCondRead(rec) || p31fCondRead(rec) || leaveCondRead(rec) || atkCondRead(rec) || faceCondRead(rec) ? null : rec.a.trigger.condition);
     if (this.table && tc && !konrad(rec, 'creature_card_gy') && F.condition(this, tc, ctx) !== true) return;
     if (effects.fizzles(this, ctx)) { this.note(`  ↳ ${src.def.name}'s trigger fizzles (no legal target)`); return; }
     if (this.table && q.evt && (q.evt.event === 'etb' || q.evt.event === 'landfall') && !this.trigTaxPaid(q, src)) return;   // trip3 (Strict Proctor)
@@ -14732,6 +14732,9 @@ function escapeTypesPick(cands, n) {
 const namedModes = d => require('./read/choose').namedModes(d);
 const RCH = require('./read/choose');   // P48: read/choose.js reads the words
 const isGyStatic = rec => (rec.a.effects || []).some(e => !!RB.flow(e.condition, 36));
+// D4f (Zahur, Glory's Past: "Max speed — Whenever a nontoken creature you control dies, …"): the data's trigger condition "Max speed"
+// is checked (filter.condition: speed 4, 702.178), whatever reader would otherwise take the trigger's condition as its own
+const msCond = rec => { const c = rec.a.trigger && rec.a.trigger.condition; return c && /^max speed$/i.test(String(c.text || '').trim()) ? { text: c.text } : null; };
 const isEminence = rec => !!rec.emblem || /in the command zone/i.test(((rec.a.trigger && rec.a.trigger.condition && rec.a.trigger.condition.text) || '') + ' ' + (rec.a.effects || []).map(e => (e.condition && e.condition.text) || '').join(' '));
 
 /** An attack trigger that is the "when you do" of "you may exert this creature as it attacks" (Game._exertGate). */

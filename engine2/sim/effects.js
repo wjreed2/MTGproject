@@ -4166,6 +4166,14 @@ const OPS = {
     const rd = rdP20(e, ctx);
     if (rd.form === 'unread') { if (ctx.announcing) return false; return skip(g, ctx, 'bounce: ' + rd.unread); }
     if (rd.form === 'by') return false;                                     // another part's code does it (Hellkite Courser: play_from_zone)
+    // D4f (Phantom Wings: "Sacrifice this Aura: Return enchanted creature to its owner's hand"): the Aura's host, as it last was when
+    // the cost took the Aura away (game.js move leftHost)
+    if (rd.form === 'permanent' && !rd.targets && ctx.src && ctx.src.def && ctx.src.def.isAura && ctx.src.zone !== 'battlefield' && /^enchanted creature$/i.test(String((e.target && e.target.object && e.target.object.text) || '').trim())) {
+      if (ctx.announcing) return false;
+      const o = ctx.src.leftHost, gs = g.table ? g.table.games : [g], h = o && gs.find(x => x.bf.includes(o));
+      if (!o || !h || o.zone !== 'battlefield') { g.note('    the enchanted creature is gone: nothing returned'); return false; }
+      h.move(o, 'hand'); g.note(`    ${o.def.name} returned to its owner's hand`); ctx.last = [o]; return true;
+    }
     if (rd.form === 'remove_ench') {   // c5c34c (Remove Enchantments, read/bounce.js): mine back to my hand, the others destroyed, all at once
       if (ctx.announcing) return false;
       const seats = g.table ? g.table.games : [g], ownerOf = (o, h) => (o.stolen && o.stolen.from) || (o.ownerCard && o.ownerCard.h) || h;
@@ -21352,7 +21360,7 @@ function gyReturn(g, e, ctx) {
       // battlefield" (zone_from library): the card revealed, still on top of the library, not the event's
       const fromLib = e.zone_from === 'library' && !ctx.chosen;
       if (fromLib) { const rv = (ctx.revealed || []).filter(o => o && o.zone === 'library'); its = rv.length === 1 ? rv : lp && lp.zone === 'library' ? [lp] : []; }
-      its = its.filter(o => o && (fromLib ? o.zone === 'library' : o.zone === 'graveyard') && !o.isToken);
+      its = its.filter(o => o && (fromLib ? o.zone === 'library' : o.zone === (rd.fromExile ? 'exile' : 'graveyard')) && !o.isToken);   // (D4f Athreos: read/reanimate.js rd.fromExile, the exiled card)
       // P27: the card that died is found only while it is the same object (400.7): it may have left the graveyard and come back
       its = its.filter(o => !(ctx.evt && o === ctx.evt.obj && ctx.evt.objMoves != null && o.moves !== ctx.evt.objMoves));
       // (T326 Aether Rift: "discard a card at random. If you discard a creature card this way, return it": the card the discard took, ctx.discarded)
@@ -21360,7 +21368,7 @@ function gyReturn(g, e, ctx) {
       const withK = rd.to === 'battlefield' ? withCountersOf(g, ctx, rd) : null;
       ctx.last = [];
       for (const it of its) {
-        const owner = holderOf(g, it, fromLib ? 'library' : undefined);
+        const owner = holderOf(g, it, fromLib ? 'library' : rd.fromExile ? 'exile' : undefined);
         if (!owner) continue;
         // with no controller named, a card put onto the battlefield from another player's graveyard is under the control of the
         // player who put it there (110.2) — the card data says "under its owner's control" where the card does
@@ -22310,7 +22318,18 @@ function castNow(g, e, ctx, rd, ff) {
       let cands = g.you.graveyard.filter(o => F.matches(g, ff, o, ctx.src) && (pw == null || o.def.mv <= pw) && (cap == null || (o.def.mv || 0) <= cap));
       // house A39 (read/play_from_zone.js amongMilled, Summons of Saruman): the cards this ability milled, of those kinds, mana value ≤ X
       if (rd.amongMilled) { const xv = Math.max(0, ctx.x != null ? ctx.x : (ctx.src && ctx.src.xPaid) || 0), ml = [].concat(ctx.milled || []);
-        cands = g.you.graveyard.filter(o => ml.includes(o) && rd.amongMilled.types.some(t => o.def.types.has(t)) && (!rd.amongMilled.mvX || (o.def.mv || 0) <= xv)); }
+        cands = g.you.graveyard.filter(o => ml.includes(o) && rd.amongMilled.types.some(t => o.def.types.has(t)) && (!rd.amongMilled.mvX || (o.def.mv || 0) <= xv));
+        // D4f (Jace's Mindseeker): another player's milled card, through a stand-in (Game#borrow), put back when not cast
+        const theirs = ml.filter(o => o && o.def && o.zone === 'graveyard' && o.home && o.home !== g && !cands.includes(o) && rd.amongMilled.types.some(t => o.def.types.has(t)) && (!rd.amongMilled.mvX || (o.def.mv || 0) <= xv));
+        if (theirs.length) {
+          const all = cands.concat(theirs), o = all.slice().sort((a, b) => g.pilot.priority(g, b) - g.pilot.priority(g, a) || (b.def.mv || 0) - (a.def.mv || 0))[0];
+          if (!o) return false;
+          if (!o.home || o.home === g) return castFreeNow(g, [o], 1, { exileAfter: rd.exileAfter }) > 0;
+          if (!g.pilot.mayCast && g.pilot.freeCastGate && g.pilot.freeCastGate(g, o)) { g.note(`    ${o.def.name} is not cast`); return false; }
+          const h = o.home, p = g.borrow(h, o, 'quiet'); if (!p) return false;
+          g.note(`    ${o.def.name} from ${h.name}'s graveyard`);
+          const k = castFreeNow(g, [p], 1, { force: !g.isHuman, exileAfter: rd.exileAfter }); if (!(k > 0)) unborrow(g, p); return k > 0;
+        } }
       if (rd.paidPick) {   // e2 (Bilbo, Thief in the Night; read/play_from_zone.js): one of those types, chosen now, cast for its cost
         const ok = g.you.graveyard.filter(o => !o.def.isLand && (rd.types || []).some(t => o.def.types.has(t)) && g.castable(o, 'hand')).sort((x, y) => g.pilot.priority(g, y) - g.pilot.priority(g, x));
         const o = ok.find(x => g.pilot.priority(g, x) > 0);

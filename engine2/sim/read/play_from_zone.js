@@ -997,6 +997,11 @@ function classify(e, rd, w, at, def, a) {
       const l = (a && a.effects) || [], i = l.indexOf(e);
       if (am) { if (!(i > 0 && l.slice(0, i).some(x => x && x.op === 'mill'))) { rd.form = 'unread'; rd.unread = 'cast from among them: no mill before it'; return; }
         rd.amongMilled = { types: am[1].split(' or '), mvX: true }; rd.condRead = true; return; } }
+    // D4f (Jace's Mindseeker: "target opponent mills five cards. You may cast an instant or sorcery spell from among them without
+    // paying its mana cost"): the cards the mill before it put into a graveyard, anyone's (effects.js amongMilled)
+    { const am2 = /^you may cast an? ((?:instant|sorcery|creature|artifact|enchantment|planeswalker)(?: or (?:instant|sorcery|creature|artifact|enchantment|planeswalker))*) spell from among them without paying its mana cost$/.exec(w);
+      const l = (a && a.effects) || [], i = l.indexOf(e);
+      if (am2 && i > 0 && l.slice(0, i).some(x => x && x.op === 'mill')) { rd.amongMilled = { types: am2[1].split(' or '), mvX: false }; rd.condRead = true; return; } }
     // T326 day A (Halo Forager): "you may cast target instant or sorcery card with mana value X from a graveyard without paying its
     // mana cost" after "you may pay {X}. When you do": any player's graveyard (anyGy), the mana value exactly the X paid (mvX)
     if (/^you may cast target [a-z ]*card with mana value x from a graveyard without paying its mana cost$/.test(w)) { rd.targeted = true; rd.anyGy = true; rd.mvX = true; }
