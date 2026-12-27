@@ -624,6 +624,7 @@ const READ = [
   [/^(?:if )?it'?s an? (creature|planeswalker)$/, m => ({ k: 'it_now_type', type: m[1] })],   // mix15 (Teyo, Lightshield Expert: "Put a +1/+1 counter on it if it's a creature"): the object the step before acted on, now (filter.js)
   [/^if (it'?s|it was|that card is|it is) an? (non)?(creature|planeswalker|land|artifact|enchantment|instant|sorcery|permanent)( card)?$/, m => (!m[4] && m[1] !== 'it was' ? null : { k: 'card_type', type: m[3], neg: !!m[2] })],
   // twin (Scrying Sheets: "If that card is snow"; Instrument of the Bards: "If that card is legendary"): a supertype of the card just handled
+  [/^if (?:it'?s|it was|that card is|it is) an? (creature|planeswalker|land|artifact|enchantment|instant|sorcery) or (?:an? )?(creature|planeswalker|land|artifact|enchantment|instant|sorcery) card$/, m => ({ k: 'card_type', types: [m[1], m[2]], neg: false })],   // mix131 (Cryptic Pursuit: "exile it if it's an instant or sorcery card")
   [/^if that card is (snow|legendary|basic)$/, m => ({ k: 'card_type', sup: m[1] })],
   [/^if (?:it'?s|it was|that card is|it is) an? ([a-z]+) card$/, m => ({ k: 'card_type', sub: m[1] })],
   // T326 (Kellan, Daring Traveler: "If it's a creature card with mana value 3 or less"): the card type and its mana value (filter.js card_type mv)
@@ -1831,7 +1832,8 @@ const READ_TAIL = [
   // (Catapult Fodder), "if this creature is enchanted by two or more Auras" (Kitsune Mystic), "if she has nine or more time
   // counters on her" (Kes), "if a +1/+1 counter was put on a permanent under your control this turn" (Fairgrounds Trumpeter)
   [/^if an opponent lost life last turn$/, () => ({ k: 'lost_last_turn', opp: true })],
-  [/^if an opponent was dealt noncombat damage last turn$/, () => ({ k: 'nc_hurt_last', opp: true })],   // tw a19 (Command the Stage: Game#noteDealt ncHurtKey, Table#_beginTurn ncHurtLast)
+  [/^if an opponent was dealt noncombat damage last turn$/, () => ({ k: 'nc_hurt_last', opp: true })],
+  [/^(?:activate only )?if an opponent (?:has been|was) dealt noncombat damage this turn$/, () => ({ k: 'nc_hurt_now', opp: true })],   // twin a122 (Grim Repriser: Game#noteDealt ncHurtKey, this turn)   // tw a19 (Command the Stage: Game#noteDealt ncHurtKey, Table#_beginTurn ncHurtLast)
   [/^if you didn'?t gain life this turn$/, () => ({ k: 'turn', what: 'gained', n: 1, neg: true })],
   [/^if that player didn'?t cast a spell this turn$/, () => ({ k: 'that_pl', who: 'that', spells0: true })],
   [/^if that player didn'?t cast a creature spell this turn$/, () => ({ k: 'that_pl', who: 'that', spells0: true, creature: true })],   // c5 (Predatory Advantage: creatureSpellsThisTurn)
@@ -2268,7 +2270,10 @@ const isDid = (cond, who) => { const rd = read(cond); return !!rd && rd.k === 'd
 /** RF3: "you may pay {2}. When you do" as one condition (Halana, Kessig Ranger; Snaremaster Sprite): the payment, then a
  *  reflexive trigger (603.12). Mana (no X, no energy) and life only: { mana, life }; any other action: null. */
 const reflexPay = cond => { { const a = cond && /^you may pay any amount of \{([wubrgc])\}\. when you do,?$/i.exec(norm(cond.text)); if (a) return { any: a[1].toUpperCase() }; }   // T25: Leyline Tyrant (effects.js flow 9)
-  const m = cond && /^you may pay ((?:\{[^}]+\})+)(?: and (\d+) life)?\. when you do,?$/i.exec(norm(cond.text)); if (!m) return null;
+  // tw a145 (Ezio Auditore da Firenze: "you may pay {W}{U}{B}{R}{G} if that player has 10 or less life. When you do, that player loses
+  // the game", read as a bare "may": players at 37 life lost unpaid): the payment only while that player has that little life (lifeMax)
+  const m = cond && /^you may pay ((?:\{[^}]+\})+)(?: and (\d+) life)?(?: if that player has (\d+) or less life)?\. when you do,?$/i.exec(norm(cond.text)); if (!m) return null;
+  if (m[3] != null) return !/\{(?:x|e)\}/i.test(m[1]) ? { mana: m[1].toUpperCase(), life: +m[2] || 0, lifeMax: +m[3] } : null;
   if (/^(?:\{e\})+$/i.test(m[1]) && !m[2]) return { energy: m[1].length / 3 };            // energy (107.14): the player's counters
   if (/^\{x\}$/i.test(m[1]) && !m[2]) return { x: true };                                  // X chosen and paid as it resolves; X is the trigger's
   return !/\{(?:x|e)\}/i.test(m[1]) ? { mana: m[1].toUpperCase(), life: +m[2] || 0 } : null; };

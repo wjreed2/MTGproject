@@ -1003,6 +1003,9 @@ function classify(e, rd, w, at, def, a) {
     // between (effects.js blink rd.withSrc); with an exile before it, the blink pair as before
     { const i = (a && a.effects || []).indexOf(e); const wk = /\b(?:all|each) (?:(artifact|creature|enchantment|land|planeswalker) )?cards?(?: you own)? exiled with\b/.exec(w); if (wk && !(a && a.effects || []).slice(0, Math.max(0, i)).some(x => x && x.op === 'exile')) { rd.withSrc = true; if (wk[1]) rd.withKind = wk[1]; } }
     // (T326 S.S. Botany Bay: "return each creature card you own exiled with it": of that card type (rd.withKind), your own (rd.mine))
+    // (D4e Ghost Vacuum: "Put each creature card exiled with this artifact onto the battlefield under your control": every owner's
+    // card it exiled, put under your control (effects.js blink rd.steal); "you own" keeps it to yours, as before)
+    if (rd.withSrc && rd.control === 'you' && !/\byou own exiled with\b/.test(w) && /\bunder your control\b/.test(w)) { rd.mine = false; rd.steal = true; }
     if (rd.control == null) rd.control = 'owner';
     return;
   }

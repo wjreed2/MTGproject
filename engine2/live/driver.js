@@ -770,7 +770,7 @@ function makeDriver(c, port, hs) {
         if (a.mode === 'exile' && obj.warpedAt) obj.warpedAt = null;          // cast from exile after its warp: the permission is used
         D.pre = { targets: ev.targets || null, modes: ev.modes || null };
         try { HumanGame.prototype.cast.call(g, obj, info, { aim }); } finally { D.pre = null; }
-        if (base.commanderBack) { g.you.commanderCasts++; if (g.stats.commanderTurn == null) g.stats.commanderTurn = g.turn; }
+        if (base.commanderBack) { g.you.commanderCasts++; obj.cmdCasts = (obj.cmdCasts || 0) + 1; if (g.stats.commanderTurn == null) g.stats.commanderTurn = g.turn; }
       };
       return { act: { obj, info: { liveAct: run }, run } };
     },

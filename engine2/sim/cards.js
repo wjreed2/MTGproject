@@ -2042,6 +2042,12 @@ function finishDef(def) {
     }
     // T243: "Whenever you win a coin flip, …" filed under counter_placed (Chance Encounter): the coin-flip event
     // (read/trigger_state_trigger.js form 'coin'), not a counter
+    // mix118 (Sculpted Sunburst): "Choose a creature you control, then each opponent chooses a creature they control with equal or lesser
+    // power. If you chose a creature this way, exile each creature not chosen by any player this way." filed as the branch alone: the
+    // choice first (read/choose.js spared_le), then the branch on it ("if you do": the choice was made)
+    { const sm = /^choose a creature you control, then each opponent chooses a creature they control with equal or lesser power\./i.exec(String(a.text || '').trim());
+      if (sm && a.effects && a.effects.length === 1 && a.effects[0] && a.effects[0].op === 'branch' && /^if you chose a creature this way$/i.test(String((a.effects[0].condition && a.effects[0].condition.text) || '').trim()))
+        a.effects = [{ op: 'choose', text: sm[0].replace(/\.$/, '') }, Object.assign({}, a.effects[0], { condition: { text: 'If you do' } })]; }
     // T326 (The Toymaker's Trap): the secret number and the guess are in the ability's words only; its branches read the guess
     { const gm = /secretly choose a number between \d+ and \d+ that hasn'?t been chosen\. if you do, an opponent guesses which number you chose, then you reveal the number you chose\./i.exec(String(a.text || ''));
       if (gm && a.effects && !a.effects.some(e => e && e.op === 'choose')) a.effects = [{ op: 'choose', text: gm[0] }].concat(a.effects); }

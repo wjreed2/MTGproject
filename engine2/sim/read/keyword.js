@@ -2429,6 +2429,9 @@ const isTheDoctor = d => !!(d && d.isLegendary && d.types && d.types.has('creatu
  * companion" and the Doctor (702.124m). */
 function partnersPlain(a, b) {
   if (a !== b && ((kw(a, "doctor's companion") && isTheDoctor(b)) || (kw(b, "doctor's companion") && isTheDoctor(a)))) return true;
+  // "Choose a Background" (702.124k): a legendary creature with it, and a legendary Background enchantment
+  const bgOf = d => d && d.types && d.types.has('enchantment') && (d.subLc || []).includes('background');
+  if (a !== b && ((kw(a, 'choose a background') && bgOf(b)) || (kw(b, 'choose a background') && bgOf(a)))) return true;
   const ra = kw(a, 'partner'), rb = kw(b, 'partner');
   return !!(ra && rb && !ra.with && !rb.with && (ra.variant || null) === (rb.variant || null) && a !== b);
 }

@@ -12351,6 +12351,7 @@ row('Dissension in the Ranks', () => {
   check('no creature is blocking: it has no targets, not cast', !r0, [!!r0]);
   g.you.pool.length = 0;
   const key = H.t.turnId ? H.t.turnId() : g.turnKey; hg.blocking = key; go.blocking = key;
+  { const A = (H.t && H.t.active) || g; hg.blocking = go.blocking = A.turnKey; A.combat = A.combat || {}; }   // (blocking now: Game#blockingNow)
   const r = H.cast('me:Dissension in the Ranks', { pool: ['R', 'R', 'C', 'C', 'C'], keepTurn: true }); H.settle();
   check('the two blocking creatures fight: Gray Ogre dies, Hill Giant has 2 damage; Air Elemental (not blocking) is untouched', !!r && go.zone === 'graveyard' && hg.zone === 'battlefield' && hg.damage === 2 && !ae.damage, [!!r, go.zone, hg.zone, hg.damage, ae.damage, H.log(/Dissension|fight|deals/i, 6)]);
   check('no gaps', H.skips().length === 0, H.skips());
@@ -12767,7 +12768,8 @@ row('Tidal Flats', () => {
   const H = mk({ me: ['Tidal Flats', 'Craw Wurm', 'Island x20'], op: ['Hill Giant', 'Mountain x20'], op2: [] }, { cards, ai: true });
   const g = H.G('me'), op = H.G('op');
   H.put('me:Tidal Flats'); const cw = H.put('me:Craw Wurm'), hg = H.put('op:Hill Giant'), mt = H.put('op:Mountain'); H.settle();
-  hg.attacking = true; cw.blocking = true; cw.blockingAtts = [hg]; g.dirty(); op.dirty();
+  // (blocking now: the active player's combat key, in a combat going on: Game#blockingNow)
+  { const A = (H.t && H.t.active) || g; hg.attacking = true; cw.blocking = A.turnKey; cw.blockingAtts = [hg]; A.combat = A.combat || {}; } g.dirty(); op.dirty();
   const r = H.activate('me:Tidal Flats', 0, { pool: ['U', 'U'], keepTurn: true }); H.settle();
   check('{U}{U}: the attacker\'s controller pays {1} (an untapped Mountain): no first strike for its blocker', !!r && mt.tapped && !g.hasKw(cw, 'first strike'), [!!r, mt.tapped, g.hasKw(cw, 'first strike'), H.log(/Tidal|pays|first strike/i, 5)]);
   const r2 = H.activate('me:Tidal Flats', 0, { pool: ['U', 'U'], keepTurn: true }); H.settle();

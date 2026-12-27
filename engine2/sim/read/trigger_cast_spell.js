@@ -275,6 +275,9 @@ function readHead(text, def) {
   // a keyword's own trigger ("Storm", "Ripple 4", "Extort", "Cascade (When you cast this spell, …)")
   { const k = Object.keys(KW).find(k => l === k || new RegExp('^' + k + '(?:\\s+\\d+)?\\s*(?:\\(|$|,)').test(l)); if (k && KW[k]) { const v = KW[k]; return Object.assign({ kw: k, who: 'you' }, v, { alts: v.alts ? v.alts.map(a => Object.assign({}, a)) : undefined, adj: Object.assign({}, v.adj || {}) }); } }
   for (const n of names(def)) l = l.replace(new RegExp('(^|\\s)' + esc(n) + '(?![a-z])', 'g'), '$1~');
+  // D4e (Shanid, Sleepers' Scourge): "whenever you play a legendary land or cast a legendary spell": one record, a land played of that
+  // kind heard too (Game#playLand 'play_card', rd.playCard); the clause cut below kept only the cast half
+  { const m = /^whenever you play an? (legendary|snow) land or cast an? \1 spell(?=,|$)/.exec(l); if (m) { const f = readSpellWords('a ' + m[1] + ' spell'); if (f.unread) return { unread: m[0] }; const r = { adj: {}, who: 'you', alts: f.alts, playCard: true }; Object.assign(r.adj, f.adj); return r; } }
   l = require('./compound_head').clause(l, /^casts? /) || l;   // T115: "whenever an opponent attacks …, draws …, or casts …"
   let head = cutHead(l);
   const rd = { adj: {} };
