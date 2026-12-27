@@ -7932,11 +7932,14 @@ class Game {
     if (plan.used) for (const [id, s] of plan.used) byId.set(id, s);
     if (plan.alt) for (const [id, a] of plan.alt) byId.set(id, a);
     const dmg = es => [].concat(es || []).reduce((k, e) => k + (e && e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : 1), 0);
+    // (mix121, Hidetsugu at 2 life paying with a Sulfurous Springs beside its own Fiery Emancipation, "it deals triple that damage"):
+    // a source's damage to us, as the damage replacements make it (Game#modDamage)
+    const amp = (v, o) => { if (!(v > 0) || !o) return v; let m = v; try { m = this.modDamage(v, o, { to: this }); } catch (_) { m = v; } return m >= 0 ? m : v; };
     for (const id of plan.tap || []) { const s = byId.get(id); if (!s) continue;
-      n += Math.max(0, (s.life || 0) - (s.pain || 0)) + dmg(s.hurts) + (s.hurts2 ? dmg(s.hurts2.e) : 0) + Game.tapHurt(s.obj);   // (house46: City of Brass)
+      n += Math.max(0, (s.life || 0) - (s.pain || 0)) + amp(dmg(s.hurts) + (s.hurts2 ? dmg(s.hurts2.e) : 0) + Game.tapHurt(s.obj), s.obj);   // (house46: City of Brass)
       if (s.painOpts) { const sp = (plan.spentUnits || []).filter(u => u.src === s.id), pip = sp.length ? sp[0].pip : null;
         const pays = cs => pip == null || [...String(pip)].some(c => cs.includes(c));
-        if (!(s.freeColours && pays(s.freeColours))) { const o = s.painOpts.find(x => pays(x.colours)) || s.painOpts[0]; n += dmg(o.hurts) || o.pain || 1; } } }
+        if (!(s.freeColours && pays(s.freeColours))) { const o = s.painOpts.find(x => pays(x.colours)) || s.painOpts[0]; n += amp(dmg(o.hurts) || o.pain || 1, s.obj); } } }
     return n;
   }
   _planPay(cost, spendOn) {
