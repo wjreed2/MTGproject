@@ -2154,7 +2154,9 @@ function makePilot(options) {
       if (/^the greatest power among creatures you control(?:led as you cast this spell)?$/i.test(String(e.n.formula || '').trim())) return g.bf.filter(o => g.isCreature(o)).reduce((m, o) => Math.max(m, g.chars(o).power || 0), 0);
       // (house63, Inspiring Call cast with 225 countered creatures and ten cards left: "Draw a card for each creature you control with a
       // +1/+1 counter on it"): a count of our permanents
-      if (e.n.kind === 'count' && e.n.of && !e.n.of.zone && e.n.of.controller === 'you') return g.bf.filter(o => { try { return F.matches(g, e.n.of, o, obj) !== false; } catch (_) { return false; } }).length;
+      // (mix144, Surge of Brilliance held in hand: "for each spell you've cast this turn from anywhere other than your hand", a count no
+      // permanent filter reads): the count as the effect reads it (F.quantity, read/amount.js first)
+      if (e.n.kind === 'count' && e.n.of && !e.n.of.zone && e.n.of.controller === 'you') { let v = null; try { v = F.quantity(g, e.n, { src: obj }, null); } catch (_) { v = null; } return v == null ? 0 : +v || 0; }
       return 0; };
     let draws = 0;
     for (const e of spellEffects(d)) draws += n(e, { a: { text: e && e.text } });
@@ -2550,7 +2552,12 @@ function makePilot(options) {
             const hm2 = e.n.kind === 'variable' && /^(?:equal to )?half that player'?s life total, rounded (down|up)$/i.exec(String(e.n.formula || '').trim());
             const v = e.n.kind === 'fixed' ? +e.n.value || 0 : hm2 ? (hm2[1].toLowerCase() === 'down' ? Math.floor(g.you.life / 2) : Math.ceil(g.you.life / 2)) : 0;
             let m = v; try { m = g.modDamage ? g.modDamage(v, obj, { to: g }) : v; } catch (_) { m = v; } return k + (m > 0 ? m : 0); }, 0);
-          const tot = self + perCtr + handLoss + barbs + mentor + dpc * drew + gpc * toGy + eachDmg;
+          // (mix146 game 25, Asmodeus the Archfiend's "{B}: Return all cards exiled with Asmodeus to their owner's hand and you lose that much
+          // life" at 37 life with 57 cards under it): the cards exiled with this permanent, one life each
+          const backLoss = effs.some(e => e && e.op === 'return_from_gy' && e.zone_from === 'exile' && e.target && e.target.object && e.target.object.all && /\bexiled with\b/i.test(String(e.target.object.text || '')))
+            && effs.some(e => e && e.op === 'lose_life' && !e.condition && (!e.target || e.target.who === 'you') && e.n && /^that much(?: life)?$/i.test(String(e.n.formula || '').trim()))
+            ? (g.table ? g.table.games : [g]).reduce((k, h) => k + h.you.exile.filter(o => o.exiledWith === obj).length, 0) : 0;
+          const tot = self + perCtr + handLoss + barbs + mentor + dpc * drew + gpc * toGy + eachDmg + backLoss;
           if (tot > 0 && tot >= g.you.life && !g.lifeFrozen?.()) continue; }
         // Outlast (702.107, K7c): tap the creature for a counter only when it would not attack this turn anyway — after
         // combat (second main phase), or summoning sick without haste — and the mana is spare (cheapest ability last).

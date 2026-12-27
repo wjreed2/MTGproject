@@ -3076,6 +3076,21 @@ row("a Treasure is not spent into an opponent's Bloodroot Apothecary when its po
     check(`${poison} poison${forest ? ', a Forest' : ''}: ${poison === 8 ? (forest ? 'paid with the Forest' : 'not cast') : 'paid with the Treasure'}`, ok, [r.g.you.poison, r.log.filter(s => /Birds|Treasure/.test(s))]);
   }
 });
+row("Surge of Brilliance's count is read as the pilot weighs it in hand, not as a permanent filter (mix144)", () => {
+  const H = mk({ me: ['Surge of Brilliance', 'Savannah Lions x20', 'Island x30'], op: ['Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+  for (let i = 0; i < 4; i++) H.put('me:Island');
+  const w = H.find('me:Surge of Brilliance', ['library', 'hand']); if (w.zone !== 'hand') g.move(w, 'hand'); g.table.active = g; g.phase = 'main1';
+  g.pilot.priority(g, w); g.pilot.freeCastGate(g, w);
+  check('nothing unread', !(g.skips && g.skips.get && g.skips.get('Surge of Brilliance')), g.skips && g.skips.get && [...(g.skips.get('Surge of Brilliance') || [])]);
+});
+row("Asmodeus the Archfiend's return is not activated when the cards under it are all of our life (mix146 g25)", () => {
+  for (const k of [40, 5]) {
+    const r = turn(['Asmodeus the Archfiend', 'Savannah Lions x60', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 2, 'Swamp'); H.put('me:Asmodeus the Archfiend'); const a = g.bf.find(o => nm(o) === 'Asmodeus the Archfiend'); g.bf.forEach(o => o.sick = false); g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+      for (let i = 0; i < k; i++) { const c = g.you.library.find(o => nm(o) === 'Savannah Lions'); g.move(c, 'exile'); c.exiledWith = a; c.faceDown = true; } g.you.life = 37; });
+    check(k === 40 ? 'forty-one under it at 37 life: held' : 'six under it: returned', k === 40 ? r.g.you.life === 37 && !did(r.log, /activate Asmodeus the Archfiend: \{B\}:/) : did(r.log, /activate Asmodeus the Archfiend: \{B\}:/), [r.g.you.life, r.log.filter(s => /activate Asmodeus/.test(s))]);
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
