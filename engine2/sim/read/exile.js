@@ -475,6 +475,9 @@ function classify(e, rd, w, at, def, a) {
   // T326 (Bogardan Phoenix): "exile it if it had a death counter on it" filed under the branch of that condition (read/branch.js counters
   // had): the branch decides it; this step is "exile it"
   if (/^exile it if it had an? [a-z+\/0-9-]+ counter on it$/.test(w) && f.or_self && from === 'graveyard') w = 'exile it';
+  // mix131 (Cryptic Pursuit: "Whenever a face-down creature you control dies, exile it if it's an instant or sorcery card") filed under the
+  // branch of that condition (read/branch.js card_type): the branch decides it; this step is "exile it"
+  if (/^exile it if it'?s an? [a-z]+(?: or (?:an? )?[a-z]+)? card$/.test(w) && from === 'graveyard' && a && (a.effects || []).some(x => x && x.op === 'branch' && x.condition && /^if it'?s an? /i.test(String(x.condition.text || '').trim()) && (x.sub || []).includes(e))) w = 'exile it';
   // T326 (Whippoorwill): "When the creature dies this turn, exile the creature.": the delayed trigger's dead creature (effects.js runList FLOW 27)
   if (w === 'exile the creature' && from === 'graveyard' && e.condition && /^when the creature dies this turn$/i.test(String(e.condition.text || '').trim())) w = 'exile it';
   // tw a15 (Timothar, Baron of Bats: "… dies, you may pay {1} and exile it"): the payment is the effect's condition ("you may pay {1}",

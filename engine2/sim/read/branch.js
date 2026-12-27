@@ -624,6 +624,7 @@ const READ = [
   [/^(?:if )?it'?s an? (creature|planeswalker)$/, m => ({ k: 'it_now_type', type: m[1] })],   // mix15 (Teyo, Lightshield Expert: "Put a +1/+1 counter on it if it's a creature"): the object the step before acted on, now (filter.js)
   [/^if (it'?s|it was|that card is|it is) an? (non)?(creature|planeswalker|land|artifact|enchantment|instant|sorcery|permanent)( card)?$/, m => (!m[4] && m[1] !== 'it was' ? null : { k: 'card_type', type: m[3], neg: !!m[2] })],
   // twin (Scrying Sheets: "If that card is snow"; Instrument of the Bards: "If that card is legendary"): a supertype of the card just handled
+  [/^if (?:it'?s|it was|that card is|it is) an? (creature|planeswalker|land|artifact|enchantment|instant|sorcery) or (?:an? )?(creature|planeswalker|land|artifact|enchantment|instant|sorcery) card$/, m => ({ k: 'card_type', types: [m[1], m[2]], neg: false })],   // mix131 (Cryptic Pursuit: "exile it if it's an instant or sorcery card")
   [/^if that card is (snow|legendary|basic)$/, m => ({ k: 'card_type', sup: m[1] })],
   [/^if (?:it'?s|it was|that card is|it is) an? ([a-z]+) card$/, m => ({ k: 'card_type', sub: m[1] })],
   // T326 (Kellan, Daring Traveler: "If it's a creature card with mana value 3 or less"): the card type and its mana value (filter.js card_type mv)

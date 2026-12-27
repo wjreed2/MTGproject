@@ -4041,7 +4041,7 @@ function evalRd(g, rd, ctx, src) {
     case 'it_now_type': { const o = itOf(g, ctx, src); if (!o) return undefined; const h = o.home || g; return rd.type === 'creature' ? (o.zone === 'battlefield' ? h.isCreature(o) : !!o.def.isCreature) : (o.zone === 'battlefield' && h.chars(o).types && h.chars(o).types.has ? h.chars(o).types.has(rd.type) : o.def.types.has(rd.type)); }   // mix15 (Teyo; read/branch.js)
     case 'card_type': {
       // the card just handled; with cards revealed, the one revealed (the reveal is what "it" is)
-      const has0 = o => (rd.sup ? !!(o.def.supertypes && o.def.supertypes.has(rd.sup)) : rd.sub ? (o.def.subLc || []).includes(rd.sub) || [...(o.def.subtypes || [])].some(x => String(x).toLowerCase() === rd.sub) : rd.type === 'permanent' ? o.def.isPermanent : o.def.types.has(rd.type));
+      const has0 = o => (rd.sup ? !!(o.def.supertypes && o.def.supertypes.has(rd.sup)) : rd.sub ? (o.def.subLc || []).includes(rd.sub) || [...(o.def.subtypes || [])].some(x => String(x).toLowerCase() === rd.sub) : rd.types ? rd.types.some(t => o.def.types.has(t)) : rd.type === 'permanent' ? o.def.isPermanent : o.def.types.has(rd.type));
       const has = o => has0(o) && (!rd.mv || (rd.mv.cmp === 'le' ? (o.def.mv || 0) <= rd.mv.n : (o.def.mv || 0) >= rd.mv.n));   // T326 (Kellan: "with mana value 3 or less")
       // e2 (Grenzo): "with power less than or equal to <this creature>'s power": the card's printed power (a card in a graveyard or a
       // library) against this creature's now; with this creature gone, its last known power (608.2h)

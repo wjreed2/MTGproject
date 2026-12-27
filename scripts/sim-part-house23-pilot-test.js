@@ -2998,6 +2998,21 @@ row("\"choose up to one\": a mode that destroys another target creature is left 
     check(opc.length ? 'destroys the opponent\'s creature' : 'no mode, not a free card off our own creature', JSON.stringify(picks) === (opc.length ? '[1]' : '[]'), picks);
   }
 });
+row("Conduit of Worlds' \"you may cast that card\" is not taken when the opponent's Spellshock would kill us (mix130 g17)", () => {
+  for (const life of [2, 20]) {
+    const r = turn(['Conduit of Worlds', 'Vessel of Nascency', 'Savannah Lions x20', 'Forest x30'], ['Spellshock', 'Island x8'], (H, g) => { lands(H, 3, 'Forest'); H.put('me:Conduit of Worlds'); g.bf.forEach(o => o.sick = false); H.put('op:Spellshock'); H.put('me:Vessel of Nascency', 'graveyard'); g.you.life = life; g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    check(life === 2 ? 'alive at 2 life, Vessel not cast' : 'cast at 20 life', life === 2 ? r.g.you.life === 2 && !did(r.log, /cast Vessel of Nascency from the graveyard/) : did(r.log, /cast Vessel of Nascency from the graveyard/), [r.g.you.life, r.log.filter(s => /Vessel|Spellshock/.test(s))]);
+  }
+});
+row("Cryptic Pursuit exiles a face-down creature that dies when it is an instant or sorcery card, and lets it be cast (mix131)", () => {
+  const r = turn(['Cryptic Pursuit', 'Savannah Lions', 'Opt x30', 'Island x30'], ['Island x8'], (H, g) => { lands(H, 1, 'Island'); H.put('me:Cryptic Pursuit'); H.put('me:Savannah Lions'); H.put('me:Opt', 'hand'); g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); });
+  const g = r.g, fd = g.bf.find(o => o.faceDown), lions = g.bf.find(o => nm(o) === 'Savannah Lions');
+  check('a card was manifested', !!fd);
+  const n0 = r.H.log(/./, 99999).length; g.destroy(fd); g.destroy(lions); r.H.settle(); const after = r.H.log(/./, 99999).slice(n0).map(s => s.trim());
+  check('the instant is exiled and may be cast', g.you.exile.some(o => nm(o) === 'Opt') && did(after, /may cast Opt until the end of your next turn/), after);
+  check('the face-up creature card stays in the graveyard', g.you.graveyard.some(o => nm(o) === 'Savannah Lions'), g.you.graveyard.map(nm));
+  check('nothing unread', !(g.skips && g.skips.get && g.skips.get('Cryptic Pursuit')), g.skips && g.skips.get && [...(g.skips.get('Cryptic Pursuit') || [])]);
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
