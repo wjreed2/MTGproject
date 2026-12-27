@@ -8973,6 +8973,11 @@ class Game {
         const effs = [].concat(d.abilities || [], (d.statics || []).map(r => r.a), (d.triggers || []).filter(r => r.a && r.a.trigger && (r.a.trigger.event === 'etb' || (r.a.trigger.event === 'cast_spell' && (r.a.trigger.subject || {}).or_self))).map(r => r.a)).flatMap(a => (a && a.effects) || []);
         if (effs.some(e => e && e.op === 'draw' && e.n && e.n.kind === 'x' && (!e.target || e.target.who === 'you'))) { x = Math.min(x, this.you.library.length - 10); if (x < xLo) return null; }
         // twin a127 (Wan Shi Tong, Librarian cast for X=58 drew 29 of a smaller library): "draw half X cards, rounded down|up"
+        // twin a121 (Genesis Wave X=49 into a library of 40: "Reveal the top X cards of your library. … Then put all cards revealed
+        // this way that weren't put onto the battlefield into your graveyard."; Zenith Festival: "Exile the top X cards of your library"):
+        // the top X of its own library, none put back, keeps ten cards there too
+        { const tx = String(d.text || '');
+          if (/\b(?:reveal|exile|mill) the top x cards of your library\b|\bmill x cards\b/i.test(tx) && !/\b(?:on the bottom|on top) of (?:your|their owner'?s?) library\b|\bshuffle\b/i.test(tx)) { x = Math.min(x, this.you.library.length - 10); if (x < xLo) return null; } }
         // ("draw half X cards. Round down each time.": the data's "half X", the rounding in the ability's words; unsaid: up, the safer cap)
         { const hx = effs.find(e => e && e.op === 'draw' && e.n && e.n.kind === 'variable' && /^half x(?: cards)?(?:, rounded (?:down|up))?$/i.test(String(e.n.formula || '').trim()) && (!e.target || e.target.who === 'you'));
           if (hx) { const keep = this.you.library.length - 10, down = /down$/i.test(String(hx.n.formula).trim()) || /\bround down\b/i.test(String(d.text || '')); x = Math.min(x, down ? 2 * keep + 1 : 2 * keep); if (x < xLo) return null; } } }

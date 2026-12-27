@@ -1874,5 +1874,40 @@ row('Hydroid Krasis', () => {
   check('no gap', H.skips().length === 0, H.skips());
 });
 
+console.log('"Reveal the top X cards of your library. … Then put all cards revealed this way that weren\'t put onto the battlefield into your graveyard." (tw a121: the AI cast Genesis Wave for X=49 into a library of 40 and decked)');
+row('Genesis Wave', () => {
+  const { H } = turn(['Genesis Wave', 'Forest x40'], ['Plains x30'], (H, g) => {
+    H.put('me:Genesis Wave', 'hand');
+    let n = 0; for (const o of g.you.library.slice()) if (/^(Island|Forest|Plains|Swamp|Mountain)$/.test(o.def.name) && n < 30) { g.move(o, 'battlefield'); o.sick = false; n++; }
+    while (g.you.library.length > 21) g.move(g.you.library[0], 'exile');
+    H.settle(); });
+  check('the AI casts it with no more X than keeps ten cards in its library', H.log(/cast Genesis Wave/, 2).length === 1 && H.z('me', 'library').length >= 10, [H.log(/Genesis Wave|reveals/, 4), H.z('me', 'library').length]);
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
+console.log('"Whenever Memnarch attacks, draw a card for each artifact you control." (tw a116: it attacked and drew 36 of a shorter library)');
+row('Memnarch, the Warden', () => {
+  for (const libN of [3, 30]) {
+    const { H } = turn(['Memnarch, the Warden', 'Sol Ring x1', 'Island x40'], ['Plains x30'], (H, g) => {
+      H.put('me:Memnarch, the Warden'); H.put('me:Sol Ring');
+      while (g.you.library.length > libN + 1) g.move(g.you.library[0], 'exile'); H.settle(); });
+    const atk = H.log(/attack with/, 2).join(' ');
+    check(`library ${libN}: ${libN < 4 ? 'it stays home (four artifacts would draw it out)' : 'it attacks and draws four'}`, /Memnarch/.test(atk) === (libN >= 4) && H.z('me', 'library').length > 0, [atk, H.z('me', 'library').length]);
+    check(`library ${libN}: no gap`, H.skips().length === 0, H.skips());
+  }
+});
+
+console.log('"Choose up to four target cards in your graveyard. If you control a Bolas planeswalker, return those cards to your hand. Otherwise, an opponent chooses two of them. …" (tw r132: the AI cast Deliver Unto Evil with an empty graveyard)');
+row('Deliver Unto Evil', () => {
+  for (const [n, bolas] of [[0, false], [2, false], [3, false], [1, true]]) {
+    const { H } = turn(['Deliver Unto Evil', 'Hill Giant', 'Craw Wurm', 'Savannah Lions', 'Nicol Bolas, Dragon-God', 'Swamp x30'], ['Plains x30'], (H, g) => {
+      puts(H, 'me', 'Swamp', 3); H.put('me:Deliver Unto Evil', 'hand'); if (bolas) H.put('me:Nicol Bolas, Dragon-God');
+      for (const c of ['Hill Giant', 'Craw Wurm', 'Savannah Lions'].slice(0, n)) H.put('me:' + c, 'graveyard'); });
+    const cast = H.log(/cast Deliver Unto Evil/, 2).length === 1, want = bolas || n >= 3;
+    check(`${n} in the graveyard${bolas ? ', a Bolas planeswalker' : ''}: ${want ? 'cast' : 'held'}`, cast === want, H.log(/Deliver|chooses|returns|Bolas/, 4));
+    check(`${n}${bolas ? ' + Bolas' : ''}: no gap`, H.skips().length === 0, H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
