@@ -26767,6 +26767,14 @@ function estimate(g, list, ctx) {
 function graveyardReady(g, list, ctx, min) {
   const flat = l => (l || []).flatMap(e => ((e.op === 'branch' || e.op === 'repeat_for_each') && e.sub ? flat(e.sub) : [e]));
   list = flat(list);
+  // tw a142 g8 (Invoke Calamity cast with no instant or sorcery in the graveyard or hand): a spell that only casts others from our
+  // graveyard (and/or hand, as its words say) does nothing with none of them there
+  { const pz = (list || []).filter(e => e && e.op === 'play_from_zone' && e.zone_from === 'graveyard' && e.target && e.target.object && (e.target.object.types || []).length && (!e.target.who || e.target.who === 'you'));
+    const other = (list || []).filter(e => e && !pz.includes(e) && !(e.op === 'exile' && e.target && e.target.who === 'you'));
+    if (pz.length && !other.length) { const src = ctx && ctx.src;
+      const hand = pz.some(e => /\bfrom your graveyard and\/or hand\b|\bfrom your hand and\/or graveyard\b/i.test(String(e.text || '')));
+      const pool = g.you.graveyard.concat(hand ? g.you.hand : []).filter(c => c !== src);
+      if (!pz.some(e => pool.some(c => F.matches(g, Object.assign({}, e.target.object, { zone: null, controller: null }), c, src)))) return false; } }
   const gy = (list || []).filter(e => (e.op === 'reanimate' || e.op === 'return_from_gy') && e.zone_from !== 'exile');
   if (!gy.length) return true;
   const rest = (list || []).filter(e => !gy.includes(e) && e.op !== 'lose_life' && e.op !== 'sacrifice_forced' && e.op !== 'discard');
