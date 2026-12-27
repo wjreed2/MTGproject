@@ -304,6 +304,7 @@ const TESTS = [
   "sim-unread-test.js",
   "live-play-test.js",
   "playtest-vs-ai-test.js",
+  "playtest-partner-test.js",
   "playtest-deck-check-test.js",
   "playtest-coverage-test.js",
   "sim-playtest-tl-test.js",
