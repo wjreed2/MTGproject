@@ -1238,7 +1238,15 @@ function makePilot(options) {
     const flat = l => (l || []).flatMap(e => e && e.op === 'repeat_for_each' && e.sub ? flat(e.sub) : [e]);
     const effs = flat(spellEffects(d)), kick = effs.filter(e => e && e.op === 'branch' && /^if this spell was kicked$/i.test(String((e.condition && e.condition.text) || '').trim()));
     const rest = effs.filter(e => !kick.includes(e));
-    if (!rest.length || !rest.every(e => e && e.op === 'damage' && e.n && e.n.kind === 'variable' && /^the greatest power among creatures you control$/i.test(String(e.n.formula || '').trim()))) return false;
+    // (tw a158 g3, Rishkar's Expertise cast with no creature: "Draw cards equal to the greatest power among creatures you control. You may
+    // cast a spell with mana value 5 or less from your hand without paying its mana cost", and only lands in hand: a draw of that
+    // number too, and a free cast from hand with nothing in hand to cast)
+    const pow = e => e && (e.op === 'damage' || e.op === 'draw') && e.n && e.n.kind === 'variable' && /^the greatest power among creatures you control$/i.test(String(e.n.formula || '').trim());
+    const cmp = (v, c) => !c ? true : c.op === '<=' ? v <= c.n : c.op === '<' ? v < c.n : c.op === '>=' ? v >= c.n : c.op === '>' ? v > c.n : v === c.n;
+    // (an Aura with no creature of ours to enchant, Snake Umbra in that hand, is nothing to cast either: the card's own priority)
+    const worth = c => { if (powerDamageNone.busy) return true; powerDamageNone.busy = true; try { return priority(g, c) > 0; } finally { powerDamageNone.busy = false; } };
+    const idleCast = e => e && e.op === 'play_from_zone' && e.zone_from === 'hand' && !g.you.hand.some(c => c !== obj && !c.def.isLand && cmp(c.def.mv || 0, e.target && e.target.object && e.target.object.mv_cmp) && worth(c));
+    if (!rest.some(pow) || !rest.every(e => pow(e) || idleCast(e))) return false;
     if (g.bf.some(o => g.isCreature(o) && !o.phasedOut && (g.chars(o).power || 0) > 0)) return false;
     if (kick.length) {
       const m = /\bkicker ((?:\{[^}]+\})+)/i.exec(d.text || ''); if (!m) return false;

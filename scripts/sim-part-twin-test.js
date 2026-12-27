@@ -1983,5 +1983,15 @@ row('Leveler: not cast into our own library', () => {
   check('Leveler: held', !did(log, /cast Leveler/), log.filter(s => /Leveler/.test(s)));
 });
 
+// tw a158 g3: Rishkar's Expertise cast with no creature of ours (draws 0) and only Snake Umbra (no creature of ours to enchant) to cast free
+row("Rishkar's Expertise: not cast with no creature and nothing to cast", () => {
+  const run = wurm => turn(['Hill Giant', "Rishkar's Expertise", 'Craw Wurm', 'Snake Umbra', 'Forest x40'], ['Hill Giant', 'Plains x30'], (H, g) => {
+    H.put("me:Rishkar's Expertise", 'hand'); if (!wurm) H.put('me:Snake Umbra', 'hand'); H.put('op:Hill Giant'); if (wurm) H.put('me:Craw Wurm'); for (let i = 0; i < 6; i++) H.put('me:Forest');
+  }).log;
+  const none = run(false), wurm = run(true);
+  check("Rishkar's Expertise: held with no creature", !did(none, /cast Rishkar's Expertise/), none.filter(s => /Rishkar/.test(s)));
+  check("Rishkar's Expertise: cast with a 6-power Wurm", did(wurm, /cast Rishkar's Expertise/), wurm.slice(0, 10));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
