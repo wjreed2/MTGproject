@@ -5982,6 +5982,9 @@ const OPS = {
     };
     const timed = fn => {
       if (rd.when === 'now') return fn();
+      // tw a193 g8 (Chrome Dome: "Create a token that's a copy of … That token gains haste. Sacrifice it at the beginning of the next end
+      // step"; Kiki-Jiki, Saheeli): the copy already set its own leave from these words (copy c.leave): one delayed trigger, not two
+      if (rd.of === 'last' && ctx.copyLeft && ctx.copyLeft.when === (rd.when === 'cleanup' ? 'end' : rd.when) && [].concat(ctx.last || []).length && [].concat(ctx.last || []).every(o => ctx.copyLeft.objs.includes(o))) return true;
       const w = rd.when === 'cleanup' ? 'end' : rd.when;   // T80: 'yourEnd' is this player's own end step (later), not the turn's
       later(g, ctx, w, () => { fn(); });
       return true;
@@ -19978,7 +19981,7 @@ function tokenCopies(g, e, rd, ctx) {
   ctx.copyOrig = orig; ctx.copyMade = (ctx.copyMade || 0) + ctx.last.length; ctx.copyTokens = ctx.last.slice();
   ctx.copyMakers = makers.filter(h => ctx.last.some(o => (o.home || h) === h));   // T326 (Lucy MacLean: "if an opponent created a token this way")
   // "Sacrifice it / exile it at the beginning of the next end step / at end of combat" (a delayed trigger, 603.7)
-  if (c.leave && ctx.last.length) { const gone = ctx.last.slice(); later(g, ctx, c.leave.when, () => { if (c.leave.unless === 'blessing' && g.you.blessing) return; if (c.leave.unless === 'ringbearer' && ctx.src && g.ringBearer === ctx.src && ctx.src.zone === 'battlefield') return; for (const o of gone) if (o.zone === 'battlefield') { if (c.leave.act === 'sacrifice') (o.home || g).sacrifice(o); else (o.home || g).move(o, 'exile'); } }); }
+  if (c.leave && ctx.last.length) { const gone = ctx.last.slice(); ctx.copyLeft = { objs: gone, when: c.leave.when }; later(g, ctx, c.leave.when, () => { if (c.leave.unless === 'blessing' && g.you.blessing) return; if (c.leave.unless === 'ringbearer' && ctx.src && g.ringBearer === ctx.src && ctx.src.zone === 'battlefield') return; for (const o of gone) if (o.zone === 'battlefield') { if (c.leave.act === 'sacrifice') (o.home || g).sacrifice(o); else (o.home || g).move(o, 'exile'); } }); }
   if (ctx.last.length) g.note(`    create ${ctx.last.length > 1 ? ctx.last.length + ' token copies' : 'a token copy'} of ${orig.def.name}${def !== base ? ' (with exceptions)' : ''}`);
   return ctx.last.length > 0;
 }

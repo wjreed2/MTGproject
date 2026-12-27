@@ -2137,5 +2137,14 @@ row('Arcum Dagsson: tapped only with an opponent\'s artifact creature to aim at'
   check("Arcum Dagsson: op's Silver Myr sacrificed", did(one, /targeting op's Silver Myr/) && did(one, /sacrifice Silver Myr/), one.filter(s => /Arcum|sacrifice|target/.test(s)));
 });
 
+// tw a193 g8: Chrome Dome ("{5}: Create a token that's a copy of another target artifact you control. That token gains haste. Sacrifice
+// it at the beginning of the next end step"): two delayed triggers per token (the copy's own leave and the sacrifice effect's)
+row('Chrome Dome: one delayed sacrifice per token copy', () => {
+  const r = turn(['Hill Giant', 'Chrome Dome', 'Silver Myr', 'Craw Wurm x40', 'Island x8'], ['Plains x30'], (H, g) => {
+    H.put('me:Chrome Dome'); H.put('me:Silver Myr'); for (let i = 0; i < 6; i++) H.put('me:Island'); });
+  const n = r.log.filter(s => /Chrome Dome triggers \(delayed\)/.test(s)).length;
+  check('Chrome Dome: the copy made, one delayed trigger, the token sacrificed', did(r.log, /create a token copy of Silver Myr/) && n === 1 && did(r.log, /sacrifice Silver Myr/), r.log.filter(s => /Chrome Dome|sacrifice/.test(s)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
