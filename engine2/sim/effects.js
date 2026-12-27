@@ -13635,6 +13635,15 @@ const OPS = {
       for (const b of before) did = run(g, b.sub || [], ctx) || did;
       return did;
     }
+    // (a204 game 23: Lightning Runner, "then you may pay eight {E}. If you pay, untap all creatures you control, and after this phase,
+    // there is an additional combat phase": "can't pay 8 energy", and the untap and the extra combat came anyway, six combats in a
+    // turn): a counter payment that opens the branch and is not made leaves the rest of it undone
+    { const sub = e.sub || [];
+      if (!ctx.announcing && sub.length > 1 && sub[0] && sub[0].op === 'remove_counter' && /\byou may pay\b[^.]*\.\s*if you (?:pay|do)\b/i.test(String((e.condition && e.condition.text) || e.text || ''))) {
+        ctx.parentText = e.text || ctx.parentText;
+        if (!run(g, [sub[0]], ctx)) return false;
+        return run(g, sub.slice(1), ctx) || true;
+      } }
     ctx.parentText = e.text || ctx.parentText; return run(g, e.sub || [], ctx);
   },
   repeat_for_each(g, e, ctx) {

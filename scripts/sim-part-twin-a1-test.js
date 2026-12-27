@@ -212,5 +212,17 @@ row('Hexhaven Dueling Arena', () => {
   check('Joined Researchers becomes prepared', log.some(s => /Joined Researchers \/\/ Secret Rendezvous becomes prepared/.test(s)), log);
 });
 
+console.log('"You may pay eight {E}. If you pay, untap … additional combat": no energy paid, no untap and no extra combat (a204 game 23: Lightning Runner, six combats a turn)');
+row('Lightning Runner', () => {
+  for (const e0 of [0, 6]) {
+    const H = table(['Lightning Runner', 'Mountain x20']); const g = H.G('me');
+    H.put('me:Lightning Runner'); g.you.pcounters = { energy: e0 };
+    H.turn('me', { attack: [['me:Lightning Runner', 'op']] });
+    const extra = H.log(/an additional combat phase/, 999).length, cant = H.log(/can't pay 8 energy/, 999).length;
+    if (e0 === 0) check('2 energy: no extra combat, no untap', cant >= 1 && extra === 0 && !H.log(/untap Lightning Runner/, 999).length, H.log(/energy|combat|untap/, 20));
+    else check('8 energy: paid, one extra combat', H.log(/pays 8 energy/, 999).length >= 1 && extra >= 1 && (g.you.pcounters.energy || 0) < 8, [H.log(/energy|combat|untap/, 20), g.you.pcounters]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
