@@ -1993,5 +1993,16 @@ row("Rishkar's Expertise: not cast with no creature and nothing to cast", () => 
   check("Rishkar's Expertise: cast with a 6-power Wurm", did(wurm, /cast Rishkar's Expertise/), wurm.slice(0, 10));
 });
 
+// tw r173 g22: Trial of Agony ("two target creatures controlled by the same opponent") cast with no targets: the pilot's two picks were two
+// opponents' creatures, and the pair came back empty ("no target is still legal")
+row('Trial of Agony: a pair of one opponent\'s creatures when the best two are two players\'', () => {
+  // (the pilot's picks stubbed to that game's: one creature of each of two opponents)
+  const H = table(['Hill Giant', 'Trial of Agony', 'Mountain x40'], ['Plains x30', 'Craw Wurm x3', 'Savannah Lions x3'], ['Plains x30', 'Hill Giant x3']);
+  const w = H.put('op:Craw Wurm'); H.put('op:Savannah Lions'); const hg = H.put('op2:Hill Giant');
+  H.G('me').pilot.chooseEnemyTargets = () => [w, hg];
+  const n0 = H.log(/./, 99999).length; H.cast('me:Trial of Agony'); H.settle(); const log = H.log(/./, 99999).slice(n0).map(s => s.trim());
+  check('Trial of Agony: two targets of one opponent', did(log, /targeting op's [^,]+, op's /) && !did(log, /no target is still legal/), log);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

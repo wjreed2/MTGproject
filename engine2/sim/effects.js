@@ -15953,7 +15953,11 @@ const OPS = {
         const by = new Map(); for (const o of c) { const h = o.home || g; if (!by.has(h)) by.set(h, []); by.get(h).push(o); }
         const ok = c.filter(o => by.get(o.home || g).length > 1);
         const pick = g.pilot.chooseEnemyTargets(g, ok.filter(o => (o.home || g) !== g), 2, 'damage', () => ok) || [];
-        const h0 = pick[0] && (pick[0].home || g); const out = pick.filter(o => (o.home || g) === h0).slice(0, 2);
+        const h0 = pick[0] && (pick[0].home || g); let out = pick.filter(o => (o.home || g) === h0).slice(0, 2);
+        // (tw r173 g22: the pilot's two picks were two opponents' creatures, and the spell was cast with none: "no target is still
+        // legal"): the first pick's controller's next creature makes the pair, else any opponent with two
+        if (out.length < 2 && h0) out = out.concat(ok.filter(o => (o.home || g) === h0 && !out.includes(o)).slice(0, 2 - out.length));
+        if (out.length < 2) { const grp = [...by.entries()].find(([h, l]) => h !== g && l.length > 1); if (grp) out = grp[1].slice(0, 2); }
         return out.length === 2 ? out : [];
       });
       if (ctx.announcing) return two.length === 2;
