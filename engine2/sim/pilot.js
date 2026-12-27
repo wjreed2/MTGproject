@@ -5388,6 +5388,12 @@ function makePilot(options) {
           if (h && h.zone === 'battlefield' && (h.home || g) === g && g.isCreature(h)) {
             const val = o => (o.isCommander ? 50 : 0) + (o.isToken ? 0 : 3) + Math.max(0, (o.home || g).chars(o).power);
             return val(to) > val(h); } } }
+      // mix161 g1 (Rings of Brighthearth: "you may pay {2}. If you do, copy that ability" on Lightning Greaves' Equip {0}): a copy of an
+      // ability that only attaches gains nothing (the object ends attached once, either way; the original then fizzles on shroud)
+      if (walk(list).some(e => e.op === 'copy_spell') && g.table) {
+        const ev = (ctx && ctx.evt) || {}, it = g.table.stack.slice().reverse().find(x => x.kind === 'ability' && x.g === g && !x.manaAbility && (!ev.obj || x.src === ev.obj));
+        if (it && (it.effs || []).length && it.effs.every(e => e && e.op === 'attach')) return false;
+      }
       const cp = walk(list).find(e => (e.op === 'copy_permanent' || e.op === 'clone') && e.target && e.target.object && e.target.object.controller === 'you');
       if (!cp) return true;
       // (a copy of a legend of ours dies to the legend rule at once: not worth paying for)

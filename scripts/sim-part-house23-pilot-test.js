@@ -3237,6 +3237,13 @@ row("two blink triggers on the stack at once aim at different creatures: Chief K
   check('no fizzle', !did(log, /Chief Kyle.*fizzles/), log.filter(s => /Kyle|exile|fizz/.test(s)));
   check('both Wall of Omens and Mulldrifter blinked', did(log, /exile Wall of Omens/) && did(log, /exile Mulldrifter/), log.filter(s => /exile/.test(s)));
 });
+
+row('a copy of an equip ability is not paid for: Rings of Brighthearth on Lightning Greaves (mix161 g1: {2} paid, the original fizzled on shroud)', () => {
+  const r = turn(['Lightning Greaves', 'Rings of Brighthearth', 'Grizzly Bears', 'Island x30'], ['Plains x8'], (H, g) => { lands(H, 4, 'Island'); H.put('me:Lightning Greaves'); H.put('me:Rings of Brighthearth'); H.put('me:Grizzly Bears').sick = false; });
+  const gv = r.g.bf.find(o => o.def.name === 'Lightning Greaves');
+  check('Greaves equipped, its ability not copied', did(r.log, /activate Lightning Greaves/) && !did(r.log, /copy Lightning Greaves/) && gv && gv.attachedTo && gv.attachedTo.def.name === 'Grizzly Bears', r.log.filter(x => /Greaves|Rings|pays|copy/.test(x)));
+});
+
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
