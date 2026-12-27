@@ -2046,5 +2046,16 @@ row('Walking Atlas / Lady Octopus: not tapped with no card in hand to put or cas
   check('Lady Octopus: not tapped with no artifact in hand', !did(o0, /activate Lady Octopus/), o0.filter(s => /Octopus/.test(s)));
 });
 
+// tw a184 g32: Gemcutter Buccaneer ("Treasures you control are Equipment … equip Pirate {1}"): seven equips each paid by sacrificing a
+// Treasure (the Equipment), one +2/+0 left of seven Treasures: an equip is not paid by sacrificing an Equipment
+row('Gemcutter Buccaneer: Treasure equips not paid by sacrificing Treasures', () => {
+  const r = turn(['Hill Giant', 'Gemcutter Buccaneer x2', 'Craw Wurm x40'], ['Plains x30'], (H, g) => {
+    H.put('me:Gemcutter Buccaneer'); H.put('me:Gemcutter Buccaneer'); H.settle();
+    g.bf.filter(o => o.def.name === 'Treasure').forEach(o => { o.tapped = false; });
+  });
+  const ts = r.g.bf.filter(o => o.def.name === 'Treasure');
+  check('Gemcutter Buccaneer: no Treasure sacrificed for an equip; three Treasures left', !did(r.log, /sacrifice Treasure/) && ts.length === 3, r.log.filter(s => /equip|sacrifice|attach/.test(s)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
