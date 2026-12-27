@@ -2068,5 +2068,16 @@ row('A commander with no card data is not cast', () => {
   check('Nameless One: never cast', !did(r.log, /cast Nameless One/), r.log.filter(s => /Nameless|cast/.test(s)));
 });
 
+// tw a186 g2: Yue, the Moon Spirit ("Waterbend {5}, {T}: You may cast a noncreature spell from your hand without paying its mana cost")
+// activated with only Fierce Guardianship (nothing to counter) and Mox Diamond (no land to discard): nothing cast, {5} spent
+row('Yue, the Moon Spirit: no free-cast activation with nothing worth casting', () => {
+  const run = hand => turn(['Hill Giant', 'Yue, the Moon Spirit', 'Fierce Guardianship', 'Mox Diamond', 'Divination', 'Craw Wurm x40', 'Island x6'], ['Plains x30'], (H, g) => {
+    H.put('me:Yue, the Moon Spirit'); for (let i = 0; i < 5; i++) H.put('me:Island');
+    for (const c of hand) H.put('me:' + c, 'hand');
+  }).log;
+  const l = run(['Fierce Guardianship', 'Mox Diamond']);
+  check('Yue: not activated', !did(l, /activate Yue/), l.filter(s => /Yue|cast/.test(s)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
