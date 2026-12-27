@@ -22246,6 +22246,9 @@ function castNow(g, e, ctx, rd, ff) {
           const cs = (xs || []).filter(o => o && o.zone === 'graveyard' && !o.def.isLand && F.matches(o.home || g, ff, o, ctx.src));
           const o = cs.slice().sort((a, b) => g.pilot.priority(g, b) - g.pilot.priority(g, a) || (b.def.mv || 0) - (a.def.mv || 0))[0];
           if (!o) continue;
+          // (mix147 game 30: four milled cards cast free at 6 life into an opponent's Tokka & Rahzar): "you may": the AI's life gates
+          // (pilot.freeCastGate) still judge each one, as for any free cast
+          if (!g.pilot.mayCast && g.pilot.freeCastGate && g.pilot.freeCastGate(g, o)) { g.note(`    ${o.def.name} is not cast`); continue; }
           if (!o.home || o.home === g) { n += castFreeNow(g, [o], 1, { force: true }) > 0 ? 1 : 0; continue; }
           const h = o.home, p = g.borrow(h, o, 'quiet'); if (!p) continue;
           g.note(`    ${o.def.name} from ${h.name}'s graveyard`);

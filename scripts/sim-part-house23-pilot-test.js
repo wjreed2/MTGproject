@@ -3091,6 +3091,23 @@ row("Asmodeus the Archfiend's return is not activated when the cards under it ar
     check(k === 40 ? 'forty-one under it at 37 life: held' : 'six under it: returned', k === 40 ? r.g.you.life === 37 && !did(r.log, /activate Asmodeus the Archfiend: \{B\}:/) : did(r.log, /activate Asmodeus the Archfiend: \{B\}:/), [r.g.you.life, r.log.filter(s => /activate Asmodeus/.test(s))]);
   }
 });
+row("a free cast counts the opponents' cast triggers still waiting to hit us (mix147 g30, The Ur-Sphinx into Tokka & Rahzar)", () => {
+  for (const pend of [true, false]) {
+    const H = mk({ me: ['Shivan Dragon', 'Savannah Lions x20', 'Mountain x30'], op: ['Tokka & Rahzar, Terrible Twos', 'Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me'), o = H.G('op');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    H.put('op:Tokka & Rahzar, Terrible Twos'); const tk = o.bf.find(x => nm(x) === 'Tokka & Rahzar, Terrible Twos');
+    if (pend) o.queue.push({ src: tk, rec: tk.def.triggers.find(r => r.a.trigger.event === 'cast_spell'), evt: { controller: 'opp', opp: { game: g } } });
+    const w = H.find('me:Shivan Dragon', ['library', 'hand']); if (w.zone !== 'hand') g.move(w, 'hand'); g.you.life = 7;
+    const gate = g.pilot.freeCastGate(g, w);
+    check(pend ? '7 life, 3 waiting, 3 more: held' : '7 life, nothing waiting: cast', gate === pend, gate);
+  }
+});
+row("attackers whose own attack draws feed an opponent's Razorkin Needlehead past our life stay home (mix147 g30, Kindred Discovery)", () => {
+  for (const life of [3, 20]) {
+    const r = turn(['Kindred Discovery', 'Savannah Lions x23', 'Forest x30'], ['Razorkin Needlehead', 'Island x8'], (H, g) => { lands(H, 1, 'Forest'); H.put('me:Kindred Discovery'); const kd = g.bf.find(o => nm(o) === 'Kindred Discovery'); kd.chosenType = 'cat'; for (let i = 0; i < 3; i++) H.put('me:Savannah Lions'); g.bf.forEach(o => o.sick = false); H.put('op:Razorkin Needlehead'); g.you.life = life; g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    check(life === 3 ? 'alive at 3 life' : 'all three attack at 20', life === 3 ? r.g.you.life > 0 : did(r.log, /attack with 3× Savannah Lions/), [r.g.you.life, r.log.filter(s => /attack with/.test(s))]);
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
