@@ -24,6 +24,7 @@ const F = require('./filter');
  *  it can take: worth taking (effects.estimate scores targeted removal 0, so "choose one or more" (Casualties of War) and spree
  *  (Requisition Raid) left those modes out with targets in front of them). */
 const REMOVAL_OPS = new Set(['destroy', 'exile', 'bounce', 'tuck']);
+const TAKE_OPS = new Set(['destroy', 'exile', 'bounce', 'tuck', 'gain_control']);
 /** Online decks 24 Dec (Saw in Half on an opponent's Talrand: they kept a 1/1 Talrand): removal whose target's controller
  *  gets copies of it back is aimed at a creature of our own, one worth copying. */
 const COPIES_BACK = /\bits controller creates (?:a|an|two|three|\d+) tokens? that (?:are|is a|'s a) cop(?:y|ies) of that creature\b/i;
@@ -65,11 +66,11 @@ function tutorFinds(g, e, src, minMv) {
 }
 /** house C18 (two Silverback Elders' triggers both destroying the same artifact, the second doing nothing): the permanents our own
  *  spells and abilities on the stack already destroy, exile, return or tuck (each effect's chosen targets). */
-function stackTaken(g) {
-  const out = new Set();
+function stackTaken(g, ops) {
+  const out = new Set(); ops = ops || REMOVAL_OPS;
   if (!g.table || !Array.isArray(g.table.stack)) return out;
   for (const it of g.table.stack) { if (!it || it.g !== g || !it.ctx || !it.ctx.picked) continue;
-    for (const [e, xs] of it.ctx.picked) if (e && REMOVAL_OPS.has(e.op)) for (const x of [].concat(xs || [])) if (x && !x.kind && x.zone === 'battlefield') out.add(x); }
+    for (const [e, xs] of it.ctx.picked) if (e && ops.has(e.op)) for (const x of [].concat(xs || [])) if (x && !x.kind && x.zone === 'battlefield') out.add(x); }
   return out;
 }
 /** tw a37 game 37 (four Uchuulon end-step triggers, "exile up to one target card from a graveyard", all at the same Bane of Progress
@@ -1463,6 +1464,15 @@ function makePilot(options) {
     if (g.table && (counterEffect(d) || protection(d) || phasesAll(d))) return -1;               // held for an opponent's turn
     if (ex('timing') && g.table) {
       const selfEtb = d.isPermanent ? d.triggers.filter(r => r.a.trigger && r.a.trigger.event === 'etb' && r.a.trigger.subject && r.a.trigger.subject.or_self && !(r.a.trigger.subject.types || []).length).flatMap(r => r.a.effects || []) : [];
+      // a205 game 2 (Viridian Corrupter, "When this creature enters, destroy target artifact.", cast with only our own Sol Ring out):
+      // a required target (603.3d) of its own enters-trigger's destroy / exile that no opponent's permanent can be and one of ours
+      // can: it takes our own; not cast now
+      if (d.isPermanent && !d.isLand) { const self = d.triggers.filter(r => r.a.trigger && r.a.trigger.event === 'etb' && r.a.trigger.subject && r.a.trigger.subject.or_self && !(r.a.trigger.subject.types || []).length && !r.a.trigger.condition && !/\b(?:you may|up to)\b/i.test(String(r.a.text || '')));
+        const hit = self.flatMap(r => r.a.effects || []).find(e => e && (e.op === 'destroy' || e.op === 'exile') && !e.condition && e.target && e.target.who === 'any' && e.target.n_targets === 1 && !e.target.up_to && e.target.object && !e.target.object.all && !e.target.object.zone && !e.target.object.controller && !e.target.object.text && (e.target.object.types || []).length);
+        if (hit) { const f = hit.target.object; let theirs = true, ours = false;
+          try { theirs = g.foreignBf().some(o => o.zone === 'battlefield' && !o.phasedOut && F.matches(o.home || g, f, o, obj) && !(o.home || g).hasKw(o, 'shroud') && !(o.home || g).hasKw(o, 'hexproof'));
+            ours = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && F.matches(g, f, o, obj)) || (d.types && f.types.some(t => d.types.has(t))); } catch (_) { theirs = true; }
+          if (!theirs && ours) return -1; } }
       // A flash creature whose enters-effect needs a spell on the stack (Dualcaster Mage, Frilled Mystic) is not a main-phase body until late.
       if (d.keywords.has('flash') && selfEtb.some(e => e.op === 'counter_spell' || e.op === 'copy_spell')) return landsInPlay(g) >= 7 && g.you.hand.length <= 2 ? 3 : -1;
       // A fog in our own main phase prevents nothing.
@@ -5781,7 +5791,10 @@ function makePilot(options) {
       const shut = o => (o && !o.kind && (o.pacified || o.neutered) ? 1 : 0);
       const lost = o => (wardV.get(o) === Infinity || noUse(o) ? 1 : 0);
       const spread = g.spreadTargets;                          // replicate's copies: each at something not yet aimed at, when there is one
-      const taken = REMOVAL_OPS.has(op) ? stackTaken(g) : null;   // house C18: what our own items on the stack already remove comes last
+      // (a205 game 7: Hostage Taker's exile and Coercive Recruiter's "gain control of target creature until end of turn", both off one
+      // Pirate entering, aimed at Q, Stacking the Deck; the steal fizzled with Fiendish Duo and Barrowgoyf there): a steal and a
+      // removal of ours on the stack each come last for the other too
+      const taken = REMOVAL_OPS.has(op) || op === 'gain_control' ? stackTaken(g, TAKE_OPS) : null;   // house C18: what our own items on the stack already remove comes last
       const aimed = o => ((spread && spread.has(o)) || (taken && taken.has(o)) ? 1 : 0);
       return cands.slice().sort((a, b) => (b === want) - (a === want) || lost(a) - lost(b) || shut(a) - shut(b) || aimed(a) - aimed(b) || val(b) - val(a)).slice(0, n);
     },

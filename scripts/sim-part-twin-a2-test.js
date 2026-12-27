@@ -45,5 +45,51 @@ row('Inventory Management', () => {
   }
 });
 
+console.log('"… each creature target player controls" aimed at the opponent with creatures, not the lowest-life one with none (a205 game 10)');
+row('Contagion Engine', () => {
+  const H = table(['Contagion Engine', 'Grizzly Bears', 'Swamp x20'], ['Plains x8'], ['Savannah Lions', 'Hill Giant', 'Plains x8']);
+  H.put('op2:Savannah Lions'); H.put('op2:Hill Giant'); H.put('me:Grizzly Bears'); H.G('op').you.life = 20;
+  H.cast('me:Contagion Engine');
+  const cn = s => H.G(s).bf.filter(o => H.G(s).isCreature(o)).map(o => (o.counters || {})['-1/-1'] || 0);
+  check('the -1/-1 counters on op2\'s creatures (Lions dead, Giant 2/2), none on ours', !H.bf('op2').includes('Savannah Lions') && cn('op2').join() === '1' && cn('me').join() === '0', [H.bf('op2'), cn('op2'), cn('me')]);
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
+console.log('A required target of an enters-trigger\'s destroy with only our own permanent to take (603.3d; a205 game 2)');
+row('Viridian Corrupter', () => {
+  { const H = table(['Viridian Corrupter', 'Sol Ring', 'Forest x20']); H.put('me:Sol Ring'); H.cast('me:Viridian Corrupter');
+    check('only our Sol Ring: the trigger destroys it', !H.bf('me').includes('Sol Ring') && H.z('me', 'graveyard').includes('Sol Ring'), [H.bf('me'), H.log(/Corrupter|Sol Ring/, 5)]);
+    check('no gap', H.skips().length === 0, H.skips()); }
+  for (const opArt of [false, true]) {
+    const H = table(['Viridian Corrupter', 'Sol Ring', 'Forest x20'], ['Sol Ring', 'Plains x8']); const g = H.G('me');
+    H.put('me:Sol Ring'); if (opArt) H.put('op:Sol Ring'); const v = H.put('me:Viridian Corrupter', 'hand'); const pr = makePilot().priority(g, v);
+    check(`op's artifact ${opArt}: ${opArt ? 'worth casting' : 'not cast to destroy our own Sol Ring'}`, opArt ? pr > 0 : pr <= 0, pr);
+  }
+});
+
+console.log('A steal and a removal of ours on the stack together aim at different creatures (a205 game 7)');
+row('Coercive Recruiter + Hostage Taker', () => {
+  const H = table(['Hostage Taker', 'Coercive Recruiter', 'Island x20'], ['Craw Wurm', 'Hill Giant', 'Plains x8']);
+  H.put('me:Coercive Recruiter'); H.put('op:Craw Wurm'); H.put('op:Hill Giant');
+  H.cast('me:Hostage Taker');
+  const fiz = H.log(/fizzles|no legal target/, 20);
+  check('both triggers do something: one creature exiled, the other stolen', fiz.length === 0 && H.bf('op').length === 0 && H.z('op', 'exile').length === 1, [fiz, H.bf('op'), H.bf('me'), H.z('op', 'exile')]);
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
+console.log('"you may pay that much life. If you do, draw that many cards": an offer, not a loss; no draw the library can\'t give (a203 game 29)');
+row('Niv-Mizzet, Ghost Counsel', () => {
+  for (const lib of [2, 20]) {
+    const H = table(['Niv-Mizzet, Ghost Counsel', 'Revitalize', 'Plains x30']); const g = H.G('me');
+    H.put('me:Niv-Mizzet, Ghost Counsel'); puts(H, 'me', 'Plains', 4);
+    while (g.you.library.length > lib) g.move(g.you.library[0], 'exile');
+    const l0 = g.you.life, h0 = g.you.hand.length;
+    H.cast('me:Revitalize');
+    if (lib === 2) check('2 cards left: declined (3 life kept, no deck-out)', !g.over && g.you.life === l0 + 3 && g.you.hand.length === h0 + 1, [g.over, g.you.life - l0, g.you.hand.length - h0, H.log(/Niv|pays|draw/, 6)]);
+    else check('20 cards left at 40 life: pays 3, draws 3', g.you.life === l0 && g.you.hand.length === h0 + 4, [g.you.life - l0, g.you.hand.length - h0, H.log(/Niv|pays|draw/, 6)]);
+    check(`library ${lib}: no gap`, H.skips().length === 0, H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
