@@ -11159,6 +11159,11 @@ class Game {
   sacStatVal(o, st) { return Math.max(0, st === 'mv' ? (o.def.mv || 0) : this.isCreature(o) ? this.chars(o)[st] || 0 : 0); }
   /** house19 / b63: the AI's required "destroy target …" (not its own) has an opponent's permanent it would destroy. */
   aiRemovalAim(effs, obj) {
+    // tw a192 g17 (Arcum Dagsson: "{T}: Target artifact creature's controller sacrifices it. …" tapped with only our own Silver Myr:
+    // the AI aims it at opponents' only, so nothing was aimed and nothing happened): an opponent's legal target first
+    const sac = (effs || []).find(e => e && e.op === 'sacrifice_forced' && e.target && e.target.n_targets && !e.target.up_to && e.target.object && /\btarget [a-z ]+'s controller sacrifices it\b/i.test(String(e.text || '')));
+    if (sac) { const f = Object.assign({}, sac.target.object, { controller: null });
+      if (!this.foreignBf().some(x => { if (x.zone !== 'battlefield' || x.phasedOut) return false; try { return F.matches(x.home || this, f, x, obj) && effects.legalTarget(this, x, { src: obj }); } catch (_) { return false; } })) return false; }
     const rem = (effs || []).find(e => e && e.op === 'destroy' && e.target && e.target.who === 'any' && e.target.n_targets && !e.target.up_to && e.target.object && !e.target.object.all && e.target.object.controller !== 'you' && !e.target.object.zone && effects.isTargeted(e));
     if (!rem) return true;
     const f = Object.assign({}, rem.target.object, { controller: null });
