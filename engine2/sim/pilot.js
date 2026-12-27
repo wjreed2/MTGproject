@@ -5162,8 +5162,9 @@ function makePilot(options) {
       // tw r178 g64 (Brilliant Wings: "Whenever a creature you control enters, you may pay {1}. If you do, attach this Aura to that
       // creature"): moved off its host only onto a creature worth more (the commander first, then a card over a token, then power)
       { const src = ctx && ctx.src, to = ctx && ctx.evt && ctx.evt.obj, h = src && src.zone === 'battlefield' ? src.attachedTo : null;
-        if (src && to && (src.def.isAura || src.def.isEquipment) && walk(list).some(e => e.op === 'attach')) {
-          if (h === to || to.zone !== 'battlefield') return false;
+        // (only a move between creatures already in play: Nim Deathmantle's "return that card … and attach" is a reanimation)
+        if (src && to && to.zone === 'battlefield' && (src.def.isAura || src.def.isEquipment) && walk(list).some(e => e.op === 'attach') && walk(list).every(e => e.op === 'attach' || e.op === 'branch')) {
+          if (h === to) return false;
           if (h && h.zone === 'battlefield' && (h.home || g) === g && g.isCreature(h)) {
             const val = o => (o.isCommander ? 50 : 0) + (o.isToken ? 0 : 3) + Math.max(0, (o.home || g).chars(o).power);
             return val(to) > val(h); } } }
