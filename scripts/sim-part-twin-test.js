@@ -1921,5 +1921,16 @@ row('Duty Beyond Death', () => {
   }
 });
 
+// online a134 g8: Eerie Interlude ("exile any number of target creatures you control", no n_targets) took its own Pantlaza, shrouded by
+// Lightning Greaves, and fizzled: shroud is no target of its controller's spells either (702.18a)
+row('Eerie Interlude: no shrouded creature of our own as its target', () => {
+  const { H, log } = turn(['Craw Wurm', 'Eerie Interlude', 'Lightning Greaves', 'Pantlaza, Sun-Favored', 'Plains x30'], ['Plains x30'], (H, g) => {
+    H.put('me:Eerie Interlude', 'hand'); const lg = H.put('me:Lightning Greaves'); const p = H.put('me:Pantlaza, Sun-Favored');
+    lg.attachedTo = p; g.dirty(); g.flush(); for (let i = 0; i < 3; i++) H.put('me:Plains');
+  });
+  check('Eerie Interlude: Pantlaza has shroud', H.G('me').hasKw(H.G('me').bf.find(o => o.def.name === 'Pantlaza, Sun-Favored') || {}, 'shroud'));
+  check('Eerie Interlude: not cast at a shrouded Pantlaza', !did(log, /targeting Pantlaza/) && !did(log, /Eerie Interlude fizzles/), log.filter(s => /Eerie|Pantlaza/.test(s)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
