@@ -23749,7 +23749,7 @@ function dmgAims(g, e, rd, ctx, srcs) {
   const anotherT = !!a.another || (!e.text && !!(a.filter && a.filter.other) && /\bdamage to target creature, \d+ damage to another target creature, and \d+ damage to a third target creature\b/i.test(String((ctx.src && ctx.src.def && ctx.src.def.text) || '')));
   const taken0 = anotherT ? otherDmgPicks(g, e, ctx) : null;   // T134: "another target" is none an earlier part chose
   const permCands = () => (T ? T.games.filter(h => !h.eliminated).flatMap(h => h.bf) : g.bf).filter(o => !(taken0 && taken0.objs.has(o))).filter(o => predOk(o) && (o !== src && aimFits(g, a, o, ctx.src) && legalTarget(g, o, ctx) || (o === src && a.creature && !a.another && rd.to === 'aim' && aimFits(g, a, o, ctx.src) && legalTarget(g, o, ctx))));
-  const playerCands = () => (a.player === 'opps' ? g.livingOpps().map(p => ({ opp: p })) : [{ self: true }].concat(g.livingOpps().map(p => ({ opp: p })))).filter(p => !T || playerLegal(g, p, ctx.src));   // a goldfish opponent has no game to ask
+  const playerCands = () => (a.player === 'opps' ? g.livingOpps().map(p => ({ opp: p })) : [{ self: true }].concat(g.livingOpps().map(p => ({ opp: p })))).filter(p => !T || playerLegal(g, p, ctx.src)).filter(p => !(taken0 && taken0.games.has(p.self ? g : p.opp.game)));   // a goldfish opponent has no game to ask; (D4f Cone of Flame) "another target": no player an earlier part chose
   const read = () => {
     const out = [];
     for (let i = 0; i < 99; i++) {

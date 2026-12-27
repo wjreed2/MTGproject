@@ -8341,7 +8341,7 @@ class Game {
         continue;
       }
       if (rd.cut) { cut += rd.cut.generic; (rd.cut.orOne ? pipOr : pipCut).push(...rd.cut.pips); continue; }
-      let amt = e.n ? F.quantity(this, e.n, ctx, 1) : (e.mana ? parseCost(e.mana).generic : 1);
+      let amt = rd.affinity ? this.bf.filter(o => RKW.affinityCounts(this, F, o, { of: { types: [rd.affinity], controller: 'you' } })).length : e.n ? F.quantity(this, e.n, ctx, 1) : (e.mana ? parseCost(e.mana).generic : 1);   // (D4f Mycosynth Golem: granted affinity, read/cost.js)
       if (amt == null || !Number.isFinite(amt)) { this.skip(src.def.name, 'cost reduction amount: ' + String(e.text || rec.a.text || '').slice(0, 160)); continue; }
       cut += amt;
     }
@@ -8365,7 +8365,7 @@ class Game {
         const fits = aim ? (o => RC.aimFits(aim, o, this, obj, this)) : (o => this.isCreature(o) && (rd.targetIf === 'tapped' ? o.tapped : !!o.attacking));
         // mix152 g40 (Hawkeye's Shot cast for {2} less with only hexproof and shrouded tapped creatures, then exiling nothing): the cut
         // needs such a creature it can target (601.2c)
-        const tgtOk = o => { try { return !!effects.legalTarget(this, o, { src: obj }); } catch (_) { return true; } }; const any = aim && aim.card ? this.you.graveyard.some(o => fits(o)) : (aim ? this.bf.concat(this.foreignBf()) : this.foreignBf()).some(o => o.zone === 'battlefield' && fits(o) && tgtOk(o)); obj.targetIf = any && !obj.payFull ? { fits, perm: !!aim && !aim.card && !(aim.types.length === 1 && aim.types[0] === 'creature'), card: !!(aim && aim.card) || undefined } : null; if (!any) continue;   // (T57: an aim at any permanent kind: filter.js lets noncreatures through)
+        const tgtOk = o => { try { return !!effects.legalTarget(this, o, { src: obj }); } catch (_) { return true; } }; const any = aim && aim.card ? this.you.graveyard.some(o => fits(o)) : (aim ? this.bf.concat(this.foreignBf()) : this.foreignBf()).some(o => o.zone === 'battlefield' && fits(o) && tgtOk(o)); obj.targetIf = any && !obj.payFull ? { fits, perm: !!aim && !aim.card && !(aim.types.length === 1 && aim.types[0] === 'creature'), card: !!(aim && aim.card) || undefined, some: (aim && !aim.card && /\b(?:up to )?(?:two|three|four|five|any number of) target\b/i.test(String(obj.def.text || ''))) || undefined } : null; if (!any) continue;   // (D4f This Town Ain't Big Enough, some: of several targets, one that fits is enough: checked as it is cast)   // (T57: an aim at any permanent kind: filter.js lets noncreatures through)
         // the cut is a choice (601.2f): paid in full, any target will do (Game#_castable fullCost; the person: driver castIntent)
         if (obj.payFull) continue; obj.targetIfCut = rd.cut ? { generic: rd.cut.generic, pips: rd.cut.pips.slice() } : null; }   // (set each time its cost is figured: a later cast without one clears it)
       // "…if <condition>": only when the condition can be read and holds.
@@ -9989,6 +9989,20 @@ class Game {
         this.wantTarget = pk.want;
         try { for (const rec of d.statics) effects.announce(this, rec.a.effects, pk); } finally { this.wantTarget = null; }
         if (!([].concat((pk.picked && pk.picked.get(e0)) || []).length)) return false;
+      }
+    }
+    // D4f (This Town Ain't Big Enough, spellCost targetIf.some): "costs {3} less if it targets a permanent you control" on a spell
+    // of several targets: the targets chosen now, before paying (601.2c, 601.2f); none that fits, the cut is not had (the AI first
+    // tries again aiming one at its own permanent that fits), and not paid for, it is not cast
+    if (obj.targetIf && obj.targetIf.some && obj.targetIfCut && !info.fullCost && this.table && info.mode !== 'free' && info.plan && info.cost && !obj.castCopy && !d.isPermanent) {
+      const fitsAny = p => [...((p && p.picked && p.picked.values()) || [])].flat().some(x => x && !x.kind && x.zone === 'battlefield' && obj.targetIf.fits(x));
+      const ann = want => { const p = { src: obj, x: info.x, spell: true, want: want || null, aim: opts?.aim || null }; this.wantTarget = p.want; try { for (const rec of d.statics) effects.announce(this, rec.a.effects, p); } finally { this.wantTarget = null; } return p; };
+      if (!pre) pre = ann(opts?.target);
+      if (!fitsAny(pre) && !this.isHuman && !opts?.target) { const mine = this.bf.filter(o => o.zone === 'battlefield' && obj.targetIf.fits(o) && !o.def.isLand).sort((a, b) => (a.def.mv || 0) - (b.def.mv || 0))[0]; if (mine) { const p2 = ann(mine); if (fitsAny(p2)) pre = p2; } }
+      if (!fitsAny(pre)) {
+        const c2 = Object.assign({}, info.cost, { pips: info.cost.pips.concat(obj.targetIfCut.pips || []), generic: info.cost.generic + (obj.targetIfCut.generic || 0) });
+        const plan = this.planPay(c2, obj); if (!plan) return false;
+        info = Object.assign({}, info, { cost: c2, plan, fullCost: true }); obj.targetIf = null;
       }
     }
     // c5c34c (Hinata, Battlefield Thaumaturge): the targets chosen now, before paying (601.2c, 601.2f): the cost by their number,

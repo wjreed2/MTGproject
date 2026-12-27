@@ -1128,6 +1128,9 @@ function readReduction(e, a, def) {
     if (zm && !/\bcast from\b/i.test(String(filter.text || ''))) { filter = Object.assign({}, filter, { text: /or/.test(zm[1]) ? 'cast from your graveyard or from exile' : /exile/.test(zm[1]) ? 'cast from exile' : 'cast from your graveyard' }); delete filter.zone; } }
   if (!filter) return { unread: 'cost reduction with no readable scope: ' + (text || at).slice(0, 160) };
   const out = { scope: 'spells', filter };
+  // D4f (Mycosynth Golem): "Artifact creature spells you cast have affinity for artifacts" (the data: "They cost {1} less to cast for
+  // each artifact you control", no amount): {1} per artifact counted as affinity counts (Game#spellCost rd.affinity)
+  if (a.kind === 'static' && !e.n && /\bhave affinity for artifacts\.?$/i.test(trim(at || '')) && /^they cost \{1\} less to cast for each artifact you control\.?$/i.test(trim(text || ''))) out.affinity = 'artifact';
   // b12 (Kadena, Slinking Sorcerer): "The first face-down creature spell you cast each turn costs {3} less": a face-down cast
   // (Game#faceDownCut) while no face-down spell was cast yet this turn (castLog faceDown)
   if (/^the first face-down (?:creature )?spell you cast each turn$/i.test(String((e.condition && e.condition.text) || '').trim())) {
