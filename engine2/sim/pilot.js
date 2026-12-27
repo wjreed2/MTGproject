@@ -1562,6 +1562,18 @@ function makePilot(options) {
     if (s > 0 && links) { if (links.has('amplifier')) s += 10; if (links.has('converter')) s += 8; if (links.has('fuel')) s += 4; if (links.has('critical')) s += 6; }
     return s;
   }
+  // mix159 g22 (Syr Konrad's own "{1}{B}: Each player mills a card" activated at 1 life beside an opponent's Syr Konrad, the Grim,
+  // "Whenever … a creature card is put into a graveyard from anywhere other than the battlefield, … deals 1 damage to each opponent"):
+  // the life opponents' triggers take from us for a card put into any graveyard (at worst, the card fits)
+  function gyAnyToll(g) {
+    if (!g.table) return 0;
+    let n = 0;
+    for (const h of g.table.games) { if (h === g || h.eliminated) continue;
+      for (const o of h.bf) { if (o.phasedOut) continue;
+        for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || !/^(?:mill|put_into_graveyard|card_to_graveyard)$/.test(t.event || '') || t.condition || t.once_each_turn || (t.subject || {}).controller !== 'any') continue;
+          for (const x of r.a.effects || []) if (x && (x.op === 'damage' || x.op === 'lose_life') && !x.condition && x.n && x.n.kind === 'fixed' && x.target && /^(?:each_opponent|each_player)$/.test(String(x.target.who || ''))) n += +x.n.value || 0; } } }
+    return n;
+  }
   /** house C27: the life an opponent's permanent takes from us for each card put into our graveyard ("whenever a card is put into
    *  an opponent's graveyard from anywhere, … that player loses 2 life", Bloodchief Ascension, once its condition holds). */
   function gyToll(g) {
@@ -2637,7 +2649,8 @@ function makePilot(options) {
             && effs.some(e => e && e.op === 'lose_life' && !e.condition && (!e.target || e.target.who === 'you') && e.n && /^that much(?: life)?$/i.test(String(e.n.formula || '').trim()))
             ? (g.table ? g.table.games : [g]).reduce((k, h) => k + h.you.exile.filter(o => o.exiledWith === obj).length, 0) : 0;
           const srch = effs.some(e => e && e.op === 'search_library' && !e.condition && (!e.target || e.target.who === 'you')) ? searchToll(g) : 0;   // (mix157: a fetch under Ob Nixilis, Unshackled)
-          const tot = self + perCtr + handLoss + barbs + mentor + dpc * drew + gpc * toGy + eachDmg + backLoss + srch;
+          const gac = gyAnyToll(g), allGy = gac > 0 ? effs.filter(e => e && e.op === 'mill' && !e.condition && e.target && e.target.who === 'each_player' && e.n && e.n.kind === 'fixed').reduce((k, e) => k + (+e.n.value || 0) * (g.table ? g.livingOpps().length + 1 : 1), 0) : 0;
+          const tot = self + perCtr + handLoss + barbs + mentor + dpc * drew + gpc * toGy + eachDmg + backLoss + srch + gac * allGy;
           if (tot > 0 && tot >= g.you.life && !g.lifeFrozen?.()) continue; }
         // Outlast (702.107, K7c): tap the creature for a counter only when it would not attack this turn anyway — after
         // combat (second main phase), or summoning sick without haste — and the mana is spare (cheapest ability last).
