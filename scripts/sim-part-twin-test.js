@@ -1993,5 +1993,28 @@ row("Rishkar's Expertise: not cast with no creature and nothing to cast", () => 
   check("Rishkar's Expertise: cast with a 6-power Wurm", did(wurm, /cast Rishkar's Expertise/), wurm.slice(0, 10));
 });
 
+// tw r173 g22: Trial of Agony ("two target creatures controlled by the same opponent") cast with no targets: the pilot's two picks were two
+// opponents' creatures, and the pair came back empty ("no target is still legal")
+row('Trial of Agony: a pair of one opponent\'s creatures when the best two are two players\'', () => {
+  // (the pilot's picks stubbed to that game's: one creature of each of two opponents)
+  const H = table(['Hill Giant', 'Trial of Agony', 'Mountain x40'], ['Plains x30', 'Craw Wurm x3', 'Savannah Lions x3'], ['Plains x30', 'Hill Giant x3']);
+  const w = H.put('op:Craw Wurm'); H.put('op:Savannah Lions'); const hg = H.put('op2:Hill Giant');
+  H.G('me').pilot.chooseEnemyTargets = () => [w, hg];
+  const n0 = H.log(/./, 99999).length; H.cast('me:Trial of Agony'); H.settle(); const log = H.log(/./, 99999).slice(n0).map(s => s.trim());
+  check('Trial of Agony: two targets of one opponent', did(log, /targeting op's [^,]+, op's /) && !did(log, /no target is still legal/), log);
+});
+
+// tw r174 g25: Breaking of the Fellowship ("Target creature an opponent controls deals damage equal to its power to another target creature
+// that player controls. The Ring tempts you.") cast on turn 2 against one creature: no legal pair, no cast (601.2c)
+row('Breaking of the Fellowship: castable only with two creatures of one opponent', () => {
+  const run = n => turn(['Hill Giant', 'Breaking of the Fellowship', 'Swamp x20', 'Mountain x20'], ['Plains x30', 'Savannah Lions x3', 'Craw Wurm x3'], (H, g) => {
+    H.put('me:Breaking of the Fellowship', 'hand'); H.put('me:Swamp'); H.put('me:Mountain');
+    if (n >= 1) H.put('op:Craw Wurm'); if (n >= 2) H.put('op:Savannah Lions');
+  }).log;
+  const one = run(1), two = run(2);
+  check('Breaking of the Fellowship: not cast at one creature', !did(one, /cast Breaking of the Fellowship/), one.filter(s => /Breaking|damage/.test(s)));
+  check('Breaking of the Fellowship: cast at two, the Wurm dealing 6', did(two, /Craw Wurm deals 6 damage to op's Savannah Lions/), two.filter(s => /Breaking|damage/.test(s)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

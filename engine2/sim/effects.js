@@ -15953,7 +15953,11 @@ const OPS = {
         const by = new Map(); for (const o of c) { const h = o.home || g; if (!by.has(h)) by.set(h, []); by.get(h).push(o); }
         const ok = c.filter(o => by.get(o.home || g).length > 1);
         const pick = g.pilot.chooseEnemyTargets(g, ok.filter(o => (o.home || g) !== g), 2, 'damage', () => ok) || [];
-        const h0 = pick[0] && (pick[0].home || g); const out = pick.filter(o => (o.home || g) === h0).slice(0, 2);
+        const h0 = pick[0] && (pick[0].home || g); let out = pick.filter(o => (o.home || g) === h0).slice(0, 2);
+        // (tw r173 g22: the pilot's two picks were two opponents' creatures, and the spell was cast with none: "no target is still
+        // legal"): the first pick's controller's next creature makes the pair, else any opponent with two
+        if (out.length < 2 && h0) out = out.concat(ok.filter(o => (o.home || g) === h0 && !out.includes(o)).slice(0, 2 - out.length));
+        if (out.length < 2) { const grp = [...by.entries()].find(([h, l]) => h !== g && l.length > 1); if (grp) out = grp[1].slice(0, 2); }
         return out.length === 2 ? out : [];
       });
       if (ctx.announcing) return two.length === 2;
@@ -23499,7 +23503,10 @@ function dmgSources(g, e, rd, ctx) {
       const cands = () => (fa.mine ? g.bf : fa.theirs ? g.foreignBf() : g.bf.concat(g.table ? g.foreignBf() : [])).filter(o => fits(o) && ((o.home || g) === g || legalTarget(g, o, ctx))).sort((a, b) => pw(b) - pw(a));
       const n = fa.n || 1;
       const picks = chosen(g, key, ctx, () => {
-        const cs = cands();
+        let cs = cands();
+        // (tw r174 g25, Breaking of the Fellowship cast on turn 2 with one creature of an opponent's: the pilot's pick came before the
+        // srcCtl rule below): "another target creature that player controls": only a source whose controller has another creature
+        if (rd.aim && rd.aim.srcCtl) cs = cs.filter(o => (o.home || g).bf.some(x => x !== o && (o.home || g).isCreature(x) && legalTarget(g, x, ctx)));
         if (!cs.length) return [];
         // T326 (Friendly Rivalry, fa.legend2): any one of mine, then up to one other that is legendary (the AI: its strongest
         // legendary second, its strongest other first; the person's second pick dropped when it is not legendary)
