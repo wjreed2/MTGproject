@@ -1909,5 +1909,28 @@ row('Deliver Unto Evil', () => {
   }
 });
 
+console.log('"As an additional cost to cast this spell, sacrifice a creature. Creatures you control gain indestructible until end of turn. Put a +1/+1 counter on each creature you control." (tw a132: cast at an end step sacrificing the only creature)');
+row('Duty Beyond Death', () => {
+  for (const n of [1, 3]) {
+    const H = table(['Duty Beyond Death', 'Hill Giant', 'Savannah Lions', 'Craw Wurm', 'Plains x30'], ['Plains x30']); const g = H.G('me');
+    puts(H, 'me', 'Plains', 3); H.put('me:Duty Beyond Death', 'hand'); for (const c of ['Hill Giant', 'Savannah Lions', 'Craw Wurm'].slice(0, n)) H.put('me:' + c);
+    while (g.you.hand.length < 7) H.put('me:Plains', 'hand');
+    H.t.active = H.G('op');
+    const r = makePilot().spareGuard(g), got = !!(r && r.obj && r.obj.def.name === 'Duty Beyond Death');
+    check(`${n} creature${n > 1 ? 's' : ''}: the spare cast at an opponent's end step ${n > 1 ? 'is' : 'is not'} Duty Beyond Death`, got === (n > 1), [r && r.obj && r.obj.def.name]);
+  }
+});
+
+// online a134 g8: Eerie Interlude ("exile any number of target creatures you control", no n_targets) took its own Pantlaza, shrouded by
+// Lightning Greaves, and fizzled: shroud is no target of its controller's spells either (702.18a)
+row('Eerie Interlude: no shrouded creature of our own as its target', () => {
+  const { H, log } = turn(['Craw Wurm', 'Eerie Interlude', 'Lightning Greaves', 'Pantlaza, Sun-Favored', 'Plains x30'], ['Plains x30'], (H, g) => {
+    H.put('me:Eerie Interlude', 'hand'); const lg = H.put('me:Lightning Greaves'); const p = H.put('me:Pantlaza, Sun-Favored');
+    lg.attachedTo = p; g.dirty(); g.flush(); for (let i = 0; i < 3; i++) H.put('me:Plains');
+  });
+  check('Eerie Interlude: Pantlaza has shroud', H.G('me').hasKw(H.G('me').bf.find(o => o.def.name === 'Pantlaza, Sun-Favored') || {}, 'shroud'));
+  check('Eerie Interlude: not cast at a shrouded Pantlaza', !did(log, /targeting Pantlaza/) && !did(log, /Eerie Interlude fizzles/), log.filter(s => /Eerie|Pantlaza/.test(s)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -18953,7 +18953,8 @@ function removal(g, e, ctx, act) {
         .filter(o => o !== it && F.matches(o.home || g, Object.assign({}, f, { controller: null }), o, ctx.src, ctx.evt && ctx.evt.obj));
     // (online decks 24 Dec: Teleportation Circle took Brago's Cloudblazer, shrouded by Lightning Greaves, three end steps
     // running and fizzled each time): a target must be one it can target (702.18a), its controller's own included
-    const cands = e.target && e.target.n_targets ? cands0.filter(o => legalTarget(g, o, ctx)) : cands0;
+    // (online a134: Eerie Interlude, "exile any number of target creatures you control", no n_targets, took Lightning-Greaved Pantlaza and fizzled)
+    const cands = e.target && (e.target.n_targets || isTargeted(e)) ? cands0.filter(o => legalTarget(g, o, ctx)) : cands0;
     const optional = !!(e.target && e.target.up_to) || (xr ? !!(xr.upTo || xr.may) : /\b(you may|up to)\b/i.test(e.text || ''));
     const xTo = e.n && e.n.kind === 'x' && xr && xr.xTargets ? Math.min(Math.max(1, ctx.x || 0), cands.length) : 0;   // e2 (Waterbender's Restoration): "exile X target creatures you control": X of them
     const max = xTo ? xTo : e.target && e.target.n_targets ? e.target.n_targets : (ctx.src && ctx.src.striveTargets) ? Math.min(ctx.src.striveTargets, cands.length) : (e.target && e.target.up_to && e.target.n_targets == null ? cands.length : 1);   // P53c strive: as many targets as were paid for

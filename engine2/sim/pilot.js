@@ -1223,8 +1223,18 @@ function makePilot(options) {
     const left = g.available() - (obj.def.mv || 0);
     return g.you.hand.some(o => o !== obj && fits(o.def) && (o.def.mv || 0) <= left) ? 96 : -1;
   }
+  function sacLeavesNone(g, obj) {
+    const sac = !obj.def.isPermanent && (obj.def.additional || []).find(a => a && a.kind === 'sacrifice' && a.what && (a.what.types || []).includes('creature') && (!a.what.controller || a.what.controller === 'you'));
+    if (!sac) return false;
+    const effs = spellEffects(obj.def);
+    return effs.length > 0 && effs.every(e => e && e.target && e.target.object && e.target.object.all && e.target.object.controller === 'you' && (e.target.object.types || []).includes('creature'))
+      && g.bf.filter(o => g.isCreature(o) && !o.phasedOut).length <= (sac.n || 1);
+  }
   function priority(g, obj) {
     if (!obj.def.isLand && attackLockHold(g)) return -1;
+    // twin a132 (Duty Beyond Death cast at an end step sacrificing our only creature): a spell whose additional cost sacrifices a creature
+    // and whose every effect is for the creatures we control: worth nothing with no other creature left to get it
+    if (sacLeavesNone(g, obj)) return -1;
     { const tp = g.table ? thisTurnCastPayoff(g, obj) : null; if (tp != null) return tp; }
     /* tw a61 game 23 (Flicker of Fate cast in a main phase at an opponent's Niv-Mizzet, Visionary): a blink whose target is anyone's
        goes to an opponent's permanent (effects.js), which comes straight back: worth it only on a token (gone for good) or one
@@ -5750,6 +5760,7 @@ function makePilot(options) {
         // tw r11 game 3 (Inspiring Call at an opponent's end step, no creature with a +1/+1 counter: no card drawn, and indestructible
         // until a turn that is ending): a spell every step of which does nothing now
         if (deadNow(g, spellEffects(o.def), { src: o })) continue;
+        if (sacLeavesNone(g, o)) continue;   // (twin a132, Duty Beyond Death: its sacrifice would leave no creature to get it)
         const pr = protection(o.def);
         const t = mine.find(x => !pr || pr.mass || !pr.types.length || pr.types.some(ty => ty === 'permanent' || x.def.types.has(ty)));
         if (!t) continue;
