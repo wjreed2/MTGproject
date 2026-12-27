@@ -3219,6 +3219,17 @@ row("eternalize is not activated when the lands it taps under an opponent's Mana
     check(life === 3 ? 'not eternalized, alive at 3' : 'eternalized at 20', life === 3 ? !did(r.log, /eternalize/) && r.g.you.life > 0 : did(r.log, /activate eternalize/), [r.g.you.life, r.log.filter(s => /eternalize|Manabarbs|life/.test(s)).slice(0, 6)]);
   }
 });
+row("a spell's loss equal to an opponent's permanent's mana value, after K'rrik's life payment: Feed the Swarm", () => {
+  // (mix161 g17: Feed the Swarm at 9 life, {B} paid with 2 life through K'rrik, on a mana value 7 Altanak: dead at 0)
+  for (const [sw, alive] of [[1, true], [2, true]]) {
+    const { g, log } = turn(["K'rrik, Son of Yawgmoth", 'Feed the Swarm', 'Swamp x10'], ['Altanak, the Thrice-Called', 'Plains x8'], (H, g) => {
+      for (const o of g.bf.slice()) if (o.def.isLand) g.move(o, 'exile');
+      lands(H, sw, 'Swamp'); H.put("me:K'rrik, Son of Yawgmoth"); const alt = H.put('op:Altanak, the Thrice-Called'); H.put('me:Feed the Swarm', 'hand'); g.you.life = 9;
+      const spare = (alt && alt.def) || H.G('op').bf.find(o => !o.def.isLand).def; for (const o of g.you.library) if (o.def.isLand) o.def = spare; });   // (no land drawn: a card it can't cast)
+    check(`${sw} Swamp${sw > 1 ? 's' : ''}: alive`, !g.eliminated && g.you.life > 0, { life: g.you.life, cast: did(log, /cast Feed the Swarm/) });
+    if (sw === 2) check('2 Swamps: still cast (no life paid)', did(log, /cast Feed the Swarm/));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

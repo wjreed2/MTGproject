@@ -1931,7 +1931,10 @@ function makePilot(options) {
     if (!e) return false;
     const f = e.target.object, games = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
     const pool = f.zone === 'graveyard' ? games.flatMap(h => h.you.graveyard.map(o => [h, o])) : games.filter(h => h !== g).flatMap(h => h.bf.map(o => [h, o]));   // (a removal spell aims at an opponent's)
-    let fits = []; try { fits = pool.filter(([h, o]) => F.matches(h, Object.assign({}, f, { zone: null, text: null }), o, obj)); } catch (_) { return false; }
+    // (mix161 g17, Feed the Swarm at 7 life after K'rrik's 2 life, "target creature or enchantment an opponent controls" on a mana value 7
+    // Altanak): the pool is already the opponents' permanents, so "an opponent controls" is not asked again from their own side
+    const opp = f.controller === 'opp' || f.controller === 'opponent' || f.controller === 'opponents';
+    let fits = []; try { fits = pool.filter(([h, o]) => F.matches(h, Object.assign({}, f, { zone: null, text: null }, opp && f.zone !== 'graveyard' ? { controller: null } : {}), o, obj)); } catch (_) { return false; }
     return fits.length > 0 && fits.every(([, o]) => (k && statOf(o, k) >= g.you.life) || giftKills(g, o, gk));
   };
   // house36 (Bill the Pony cast at 1 life into an opponent's Aether Sting, "Whenever an opponent casts a creature spell, this
