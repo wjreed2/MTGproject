@@ -2092,5 +2092,16 @@ row("Eventide's Shadow: cast only with counters worth removing", () => {
   check("Eventide's Shadow: takes an opponent's three +1/+1 counters", did(some, /removes 3 \+1\/\+1 counters from Savannah Lions/), some.filter(s => /Eventide|removes/.test(s)));
 });
 
+// tw r188 g73: Quantum Misalignment ("Create a token that's a copy of target creature you control, except it isn't legendary") cast with
+// only a creature under Lightning Greaves: no legal target (601.2c); the data keeps the words on the ability, not on its one effect
+row('Quantum Misalignment: not castable with only a shrouded creature of our own', () => {
+  const run = shroud => { const H = table(['Hill Giant', 'Quantum Misalignment', 'Lightning Greaves', 'Island x10'], ['Plains x30'], ['Plains x30']);
+    const g = H.G('me'); for (let i = 0; i < 5; i++) H.put('me:Island');
+    const p = H.put('me:Hill Giant'); if (shroud) { const lg = H.put('me:Lightning Greaves'); lg.attachedTo = p; g.dirty(); g.flush(); }
+    return !!g.castable(H.put('me:Quantum Misalignment', 'hand')); };
+  check('Quantum Misalignment: not castable under Greaves', run(true) === false, []);
+  check('Quantum Misalignment: castable at a creature', run(false) === true, []);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
