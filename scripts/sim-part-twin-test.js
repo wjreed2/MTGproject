@@ -2116,5 +2116,35 @@ row('Path to Exile: not aimed at a creature with protection from white', () => {
   check("Path to Exile: aimed at op's Craw Wurm without it", !!(b && b.target && b.target.def.name === 'Craw Wurm'), [b && b.obj && b.obj.def.name]);
 });
 
+// tw a191 g28: Crypt Incursion ("Exile all creature cards from target player's graveyard. You gain 3 life for each card exiled this way")
+// aimed at the opponent it fights, whose graveyard held no creature card, while another's held two: nothing exiled, no life
+row("Crypt Incursion: at the graveyard with creature cards", () => {
+  const r = turn(['Hill Giant', 'Crypt Incursion', 'Craw Wurm x40', 'Swamp x5'], ['Plains x30', 'Savannah Lions x3'], (H, g) => {
+    for (let i = 0; i < 3; i++) H.put('me:Swamp'); H.put('me:Crypt Incursion', 'hand');
+    for (let i = 0; i < 6; i++) { const p = H.put('op:Plains'); p.home.move(p, 'graveyard'); }
+    const l = H.put('op2:Hill Giant'); l.home.move(l, 'graveyard'); }, ['Plains x30', 'Hill Giant x3']);
+  check("Crypt Incursion: exiles op2's Hill Giant", did(r.log, /exile Hill Giant from op2's graveyard/), r.log.filter(s => /Crypt|exile/.test(s)));
+});
+
+// tw a192 g17: Arcum Dagsson ("{T}: Target artifact creature's controller sacrifices it. That player may search …") tapped with only our
+// own Silver Myr: the AI aims it at opponents' artifact creatures only, so nothing was aimed and nothing happened
+row('Arcum Dagsson: tapped only with an opponent\'s artifact creature to aim at', () => {
+  const run = foe => turn(['Hill Giant', 'Arcum Dagsson', 'Silver Myr', 'Craw Wurm x40', 'Island x5'], ['Plains x30', 'Silver Myr'], (H, g) => {
+    const a = H.put('me:Arcum Dagsson'); a.sick = false; H.put('me:Silver Myr'); for (let i = 0; i < 3; i++) H.put('me:Island');
+    if (foe) H.put('op:Silver Myr'); }).log;
+  const none = run(false), one = run(true);
+  check('Arcum Dagsson: not tapped with only our own Myr', !did(none, /activate Arcum Dagsson/), none.filter(s => /Arcum/.test(s)));
+  check("Arcum Dagsson: op's Silver Myr sacrificed", did(one, /targeting op's Silver Myr/) && did(one, /sacrifice Silver Myr/), one.filter(s => /Arcum|sacrifice|target/.test(s)));
+});
+
+// tw a193 g8: Chrome Dome ("{5}: Create a token that's a copy of another target artifact you control. That token gains haste. Sacrifice
+// it at the beginning of the next end step"): two delayed triggers per token (the copy's own leave and the sacrifice effect's)
+row('Chrome Dome: one delayed sacrifice per token copy', () => {
+  const r = turn(['Hill Giant', 'Chrome Dome', 'Silver Myr', 'Craw Wurm x40', 'Island x8'], ['Plains x30'], (H, g) => {
+    H.put('me:Chrome Dome'); H.put('me:Silver Myr'); for (let i = 0; i < 6; i++) H.put('me:Island'); });
+  const n = r.log.filter(s => /Chrome Dome triggers \(delayed\)/.test(s)).length;
+  check('Chrome Dome: the copy made, one delayed trigger, the token sacrificed', did(r.log, /create a token copy of Silver Myr/) && n === 1 && did(r.log, /sacrifice Silver Myr/), r.log.filter(s => /Chrome Dome|sacrifice/.test(s)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

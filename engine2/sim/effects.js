@@ -1605,6 +1605,14 @@ function chosenPlayer(g, e, ctx, ai) {
     // house35 (Pact of the Serpent at 29 life with 30 Elves: "Target player draws X cards and loses X life"): not itself when the
     // life the chain takes from that player is all of ours
     else if (who === 'target_player' && aiSelf(e, ctx) && !selfLethal(g, e, ctx)) pick = { self: true };
+    // tw a191 g28 (Crypt Incursion: "Exile all creature cards from target player's graveyard. You gain 3 life for each card exiled this
+    // way" aimed at the opponent it fights, whose graveyard held no creature card): the opponent whose graveyard holds most of that kind
+    else if (!g.isHuman && !g.turnCtl && e.op === 'exile' && e.target && e.target.object && e.target.object.all && e.target.object.zone === 'graveyard' && (e.target.object.types || []).length) {
+      const f = Object.assign({}, e.target.object, { zone: null, controller: null });
+      const n = h => { try { return h.you.graveyard.filter(o => F.matches(g, f, o, ctx && ctx.src)).length; } catch (_) { return 0; } };
+      const os = g.livingOpps().filter(o => o.game && !o.game.playerHexproof(g) && playerLegal(g, { opp: o }, ctx && ctx.src)).sort((a, b) => n(b.game) - n(a.game));
+      const o0 = g.targetOpp(); pick = os.length && n(os[0].game) > (o0 && o0.game ? n(o0.game) : 0) ? { opp: os[0] } : o0 ? { opp: o0 } : null;
+    }
     else if (who === 'target_opponent' && !g.isHuman && !g.turnCtl && !(g.thatOpp && !g.thatOpp.dead) && takesFromOpp(e, ctx)) {
       // house18 (Reins of Power: "… You and that opponent each gain control of all creatures the other controls until end of turn"):
       // the AI aimed it at the opponent with the least life, who had no creature, and took nothing: with nothing to take from that
@@ -5974,6 +5982,9 @@ const OPS = {
     };
     const timed = fn => {
       if (rd.when === 'now') return fn();
+      // tw a193 g8 (Chrome Dome: "Create a token that's a copy of … That token gains haste. Sacrifice it at the beginning of the next end
+      // step"; Kiki-Jiki, Saheeli): the copy already set its own leave from these words (copy c.leave): one delayed trigger, not two
+      if (rd.of === 'last' && ctx.copyLeft && ctx.copyLeft.when === (rd.when === 'cleanup' ? 'end' : rd.when) && [].concat(ctx.last || []).length && [].concat(ctx.last || []).every(o => ctx.copyLeft.objs.includes(o))) return true;
       const w = rd.when === 'cleanup' ? 'end' : rd.when;   // T80: 'yourEnd' is this player's own end step (later), not the turn's
       later(g, ctx, w, () => { fn(); });
       return true;
@@ -19972,7 +19983,7 @@ function tokenCopies(g, e, rd, ctx) {
   ctx.copyOrig = orig; ctx.copyMade = (ctx.copyMade || 0) + ctx.last.length; ctx.copyTokens = ctx.last.slice();
   ctx.copyMakers = makers.filter(h => ctx.last.some(o => (o.home || h) === h));   // T326 (Lucy MacLean: "if an opponent created a token this way")
   // "Sacrifice it / exile it at the beginning of the next end step / at end of combat" (a delayed trigger, 603.7)
-  if (c.leave && ctx.last.length) { const gone = ctx.last.slice(); later(g, ctx, c.leave.when, () => { if (c.leave.unless === 'blessing' && g.you.blessing) return; if (c.leave.unless === 'ringbearer' && ctx.src && g.ringBearer === ctx.src && ctx.src.zone === 'battlefield') return; for (const o of gone) if (o.zone === 'battlefield') { if (c.leave.act === 'sacrifice') (o.home || g).sacrifice(o); else (o.home || g).move(o, 'exile'); } }); }
+  if (c.leave && ctx.last.length) { const gone = ctx.last.slice(); ctx.copyLeft = { objs: gone, when: c.leave.when }; later(g, ctx, c.leave.when, () => { if (c.leave.unless === 'blessing' && g.you.blessing) return; if (c.leave.unless === 'ringbearer' && ctx.src && g.ringBearer === ctx.src && ctx.src.zone === 'battlefield') return; for (const o of gone) if (o.zone === 'battlefield') { if (c.leave.act === 'sacrifice') (o.home || g).sacrifice(o); else (o.home || g).move(o, 'exile'); } }); }
   if (ctx.last.length) g.note(`    create ${ctx.last.length > 1 ? ctx.last.length + ' token copies' : 'a token copy'} of ${orig.def.name}${def !== base ? ' (with exceptions)' : ''}`);
   return ctx.last.length > 0;
 }
