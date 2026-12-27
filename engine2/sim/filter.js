@@ -2327,6 +2327,7 @@ function turnTally(g, r, ctx) {
     if (r.tally === 'discarded') return h.turnLog('discarded').length;   // P35e
     if (r.tally === 'attackedWith') return h.turnLog('attackedWith').length;
     if (r.tally === 'dilemma') return h.turnLog('dilemma').length;   // c5c34c (Captain Benjamin Sisko)   // T326 (Search Party Captain)
+    if (r.tally === 'spells' && r.notFrom) return (h.you.castLog || []).filter(c => c && c.from && c.from !== r.notFrom).length;   // (mix135 Surge of Brilliance: read/amount.js notFrom)
     if (r.tally === 'spells') { const n = r.kind === 'creature' ? (h.you.creatureSpellsThisTurn || 0) : r.kind === 'instant and sorcery' ? (h.you.instSorcSpellsThisTurn || 0) : r.kind === 'noncreature' ? (h.you.spellsThisTurn || 0) - (h.you.creatureSpellsThisTurn || 0) : (h.you.spellsThisTurn || 0); return n; }
     if (r.tally === 'died' && r.nontoken) return h.turnLog('died').filter(x => !x.token).length;   // c5 (Tobias, Doomed Conqueror)
     if (r.tally === 'died' && !r.sub) return h.diedThisTurn || 0;
@@ -4041,7 +4042,7 @@ function evalRd(g, rd, ctx, src) {
     case 'it_now_type': { const o = itOf(g, ctx, src); if (!o) return undefined; const h = o.home || g; return rd.type === 'creature' ? (o.zone === 'battlefield' ? h.isCreature(o) : !!o.def.isCreature) : (o.zone === 'battlefield' && h.chars(o).types && h.chars(o).types.has ? h.chars(o).types.has(rd.type) : o.def.types.has(rd.type)); }   // mix15 (Teyo; read/branch.js)
     case 'card_type': {
       // the card just handled; with cards revealed, the one revealed (the reveal is what "it" is)
-      const has0 = o => (rd.sup ? !!(o.def.supertypes && o.def.supertypes.has(rd.sup)) : rd.sub ? (o.def.subLc || []).includes(rd.sub) || [...(o.def.subtypes || [])].some(x => String(x).toLowerCase() === rd.sub) : rd.type === 'permanent' ? o.def.isPermanent : o.def.types.has(rd.type));
+      const has0 = o => (rd.sup ? !!(o.def.supertypes && o.def.supertypes.has(rd.sup)) : rd.sub ? (o.def.subLc || []).includes(rd.sub) || [...(o.def.subtypes || [])].some(x => String(x).toLowerCase() === rd.sub) : rd.types ? rd.types.some(t => o.def.types.has(t)) : rd.type === 'permanent' ? o.def.isPermanent : o.def.types.has(rd.type));
       const has = o => has0(o) && (!rd.mv || (rd.mv.cmp === 'le' ? (o.def.mv || 0) <= rd.mv.n : (o.def.mv || 0) >= rd.mv.n));   // T326 (Kellan: "with mana value 3 or less")
       // e2 (Grenzo): "with power less than or equal to <this creature>'s power": the card's printed power (a card in a graveyard or a
       // library) against this creature's now; with this creature gone, its last known power (608.2h)

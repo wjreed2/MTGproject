@@ -12153,6 +12153,9 @@ const OPS = {
         const o = (pick || []).find(x => x && x.zone === 'graveyard' && g.you.graveyard.includes(x));
         if (!o) return false;
         if (g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'You may cast ' + o.def.name + ' from your graveyard')) return false;
+        // mix130 game 17 (Conduit of Worlds casting Vessel of Nascency at 1 life into Spellshock): the AI's life gates, as for any
+        // free cast (pilot.freeCastGate)
+        if (!g.pilot.chooseMay && g.pilot.freeCastGate && g.pilot.freeCastGate(g, o)) { g.note(`    ${o.def.name} is not cast`); return false; }
         const info = g.castable(o, 'hand');
         if (!info) { g.note(`    can't cast ${o.def.name} now`); return false; }
         g.note(`    cast ${o.def.name} from the graveyard`);
