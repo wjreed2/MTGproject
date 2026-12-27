@@ -2325,5 +2325,16 @@ row('D4f Mystical Dispute: {2} less against a blue spell', () => {
   check('Mystical Dispute: cast for 1 against Air Elemental', H.log(/cast Mystical Dispute for 1/, 20).length > 0, H.log(/Dispute/, 4));
 });
 
+// card lock (27 Dec, edhrec-wilhelt-zombies): Crowded Crypt ("Whenever a creature you control dies, put a corpse counter on this
+// artifact. {4}{B}{B}, {T}, Sacrifice this artifact: Create a 2/2 black Zombie creature token with decayed for each corpse counter"):
+// the deck check stopped reaching it once "Tap three untapped Zombies" costs were read (D4f Cryptbreaker)
+row("Crowded Crypt: a corpse counter per death, then a decayed Zombie for each", () => {
+  const H = seat({ me: ["Crowded Crypt", "Hill Giant", "Goblin Piker"] }, true); H.put("me:Crowded Crypt"); const g = H.G("me"); g.phase = "main1";
+  for (const n of ["Hill Giant", "Goblin Piker"]) { H.put("me:" + n); g.destroy(H.ref("me:" + n).o); H.settle(); }
+  const c = H.ctr("me:Crowded Crypt", "corpse"); H.activate("me:Crowded Crypt", 0, { pool: ["B", "B", "C", "C", "C", "C"] });
+  const z = g.bf.filter(o => o.def.name === "Zombie");
+  check("Crowded Crypt: 2 corpse counters, 2 Zombie tokens with decayed, the Crypt gone", c === 2 && z.length === 2 && z.every(o => g.hasKw(o, "decayed")) && !H.bf("me").includes("Crowded Crypt"), [c, H.bf("me")]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
