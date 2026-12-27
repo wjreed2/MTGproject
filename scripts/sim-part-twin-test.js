@@ -1932,5 +1932,24 @@ row('Eerie Interlude: no shrouded creature of our own as its target', () => {
   check('Eerie Interlude: not cast at a shrouded Pantlaza', !did(log, /targeting Pantlaza/) && !did(log, /Eerie Interlude fizzles/), log.filter(s => /Eerie|Pantlaza/.test(s)));
 });
 
+// tw a142 g8: Mega Flare ("damage equal to the greatest power among creatures you control") cast unkicked with no creature of ours: no damage
+row('Mega Flare: not cast with no creature of ours to give it power', () => {
+  const run = withWurm => turn(['Hill Giant', 'Mega Flare', 'Craw Wurm', 'Mountain x30'], ['Hill Giant', 'Plains x30'], (H, g) => {
+    H.put('me:Mega Flare', 'hand'); if (withWurm) H.put('me:Craw Wurm'); for (let i = 0; i < 3; i++) H.put('me:Mountain'); H.put('op:Hill Giant');
+  }).log;
+  const none = run(false), wurm = run(true);
+  check('Mega Flare: held with no creature', !did(none, /cast Mega Flare/), none.filter(s => /Mega Flare/.test(s)));
+  check('Mega Flare: cast with a 6-power Wurm', did(wurm, /cast Mega Flare/), wurm.slice(0, 12));
+});
+// tw a142 g8: Invoke Calamity ("cast up to two instant and/or sorcery spells ... from your graveyard and/or hand") cast with none of them there
+row('Invoke Calamity: not cast with no instant or sorcery to cast', () => {
+  const run = bolt => turn(['Hill Giant', 'Invoke Calamity', 'Lightning Bolt', 'Craw Wurm', 'Mountain x30'], ['Hill Giant', 'Plains x30'], (H, g) => {
+    H.put('me:Invoke Calamity', 'hand'); H.put('me:Craw Wurm', 'hand'); if (bolt) H.put('me:Lightning Bolt', 'graveyard'); for (let i = 0; i < 5; i++) H.put('me:Mountain'); H.put('op:Hill Giant');
+  }).log;
+  const none = run(false), bolt = run(true);
+  check('Invoke Calamity: held with nothing to cast', !did(none, /cast Invoke Calamity/), none.filter(s => /Invoke/.test(s)));
+  check('Invoke Calamity: cast with a Lightning Bolt in the graveyard', did(bolt, /cast Invoke Calamity/), bolt.slice(0, 12));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
