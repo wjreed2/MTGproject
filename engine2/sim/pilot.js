@@ -2686,6 +2686,14 @@ function makePilot(options) {
         const info = g.activatable(obj, rec);
         if (!info) continue;
         if (isAttach && info.cost && payBurnsGear(g, info.cost, obj)) continue;
+        // tw a186 g2 (Yue, the Moon Spirit: "Waterbend {5}, {T}: You may cast a noncreature spell from your hand without paying its mana
+        // cost" activated with only Fierce Guardianship, nothing to counter, and Mox Diamond, no land to discard): a cast from hand only
+        // with a card there worth casting now
+        if (effs.length && effs.every(e => e.op === 'play_from_zone' && e.zone_from === 'hand' && (e.zone_to === 'stack' || /\bcast\b/i.test(String(e.text || a.text || ''))))) {
+          const t = String((((effs[0].target || {}).object) || {}).text || '') + ' ' + String(a.text || '');
+          const worth = h => { if (powerDamageNone.busy) return true; powerDamageNone.busy = true; try { return priority(g, h) > 0; } finally { powerDamageNone.busy = false; } };
+          if (!g.you.hand.some(h => h !== obj && !h.def.isLand && !(/\bnoncreature\b/i.test(t) && h.def.isCreature) && worth(h))) continue;
+        }
         // house19 (Hoard-Smelter Dragon activated with no artifact of an opponent's it could destroy: no target, its pump read nothing)
         if (g.aiRemovalAim && !g.aiRemovalAim(effs, obj)) continue;
         // Exiling from the graveyard: only cards it can spare (and never the last one under Immortal Coil).
