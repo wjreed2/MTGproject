@@ -14505,7 +14505,7 @@ class Game {
         // The damage of each combat damage step (510.4): a double striker unblocked deals it twice, each its own event.
         let parts;
         if (blocks && blocks.has(o)) { this.table.lastFight = null; this.table.fight(this, o, blocks.get(o), only); parts = (this.table.lastFight && this.table.lastFight.throughSteps) || []; if (!parts.length) continue; }
-        else if (dmg > 0 && this.table && opp.game && this.table.prevents(this, o, opp.game, null)) { this.note(`    ${o.def.name}'s combat damage is prevented`); continue; }
+        else if (dmg > 0 && this.table && opp.game && this.table.prevents(this, o, opp.game, null)) { this.note(`    ${o.def.name}'s combat damage is prevented`); if (opp.game.emit) opp.game.emit('damage_prevented', { controller: 'you', amount: dmg, src: o, combat: true }); continue; }   // (D4f Selfless Squire: "Whenever damage that would be dealt to you is prevented", combat damage too; prevent.js emits the rest)
         else if (only) { if (!hitsNow) continue; parts = [[dmg, only]]; }
         else { const p = dmg / (ch.keywords.has('double strike') ? 2 : 1); parts = ch.keywords.has('double strike') ? [[p, 'first'], [p, 'regular']] : [[p, ch.keywords.has('first strike') ? 'first' : 'regular']]; }
         // e3e415 (Cunning Giant; read/damage.js unbCreature): unblocked, its controller may have it assign its combat damage to a creature
