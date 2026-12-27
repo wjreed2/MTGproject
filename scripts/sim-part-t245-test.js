@@ -116,3 +116,4 @@ for (const [att, want] of [['Walking Corpse', 'Gravedigger'], ['Grizzly Bears', 
 }
 
 console.log(`sim-part-t245: ${passed} passed, ${failed} failed`);
+if (failed) process.exit(1);   // (a failed check used to print and exit 0)

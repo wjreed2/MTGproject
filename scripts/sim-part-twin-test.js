@@ -1239,6 +1239,12 @@ row('Blood Artist', () => {
   for (const b of bs) g.destroy(b); H.settle();
   check('op out, op2 loses 2, we gain 3', H.G('op').you.life <= 0 && H.G('op2').you.life === 38 && g.you.life === life + 3, [H.G('op').you.life, H.G('op2').you.life, g.you.life - life, H.log(/Blood Artist|fizzle/, 8)]);
 });
+row('Blood Artist beside Zulaport Cutthroat (mix208 g32: Bastion of Remembrance\'s drains on the stack already killed the opponent Blood Artist aimed at)', () => {
+  const H = table(['Blood Artist', 'Zulaport Cutthroat', 'Grizzly Bears', 'Hill Giant', 'Memnite', 'Plains x8']); const g = H.G('me');
+  H.put('me:Blood Artist'); H.put('me:Zulaport Cutthroat'); const bs = ['Grizzly Bears', 'Hill Giant', 'Memnite'].map(n => H.put('me:' + n)); H.G('op').you.life = 3; const l2 = H.G('op2').you.life;
+  for (const b of bs) g.destroy(b); H.settle();
+  check('op out, op2 loses 6, nothing fizzles', H.G('op').you.life <= 0 && H.G('op2').you.life === l2 - 6 && !H.log(/fizzle|no legal target/, 99).length, [H.G('op').you.life, l2 - H.G('op2').you.life, H.log(/Blood Artist|Zulaport|fizzle/, 12)]);
+});
 
 console.log('A player who leaves the game takes their permanents with them (800.4a) (r3 game 108: the Stasis of a player who was out kept every untap step skipped to round 25)');
 row('Stasis of a player who left', () => {

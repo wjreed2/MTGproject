@@ -247,3 +247,6 @@ console.log('Damocles Base, Sword of Kang ("Whenever Damocles Base deals combat 
   const d = g.map((x, i) => L0[i] - x.you.life);
   check('the person, dealt the damage, is asked and takes "lose 2 life and you draw two": I lose 5 + 2, op (the controller) draws two, my Hill Giant stays, op2 untouched', !!q && q.against && d[0] === 7 && op.you.hand.length - H0 === 2 && me.you.hand.length === M0 && hg.zone === 'battlefield' && d[2] === 0, [!!q, d, op.you.hand.length - H0]);
 }
+
+console.log(`\n${passed} passed, ${failed} failed`);
+if (failed) process.exit(1);   // (a failed check used to print and exit 0)

@@ -1605,10 +1605,19 @@ function chosenPlayer(g, e, ctx, ai) {
   g.thatOpp = thatOppOf(g, ctx); g.tpTargeting = true;
   g.tpExclude = ctx.tpExclude && ctx.tpExclude.length ? ctx.tpExclude : null;   // T277: the person's "target opponent" ask (live/driver.js chooseOpponent) leaves out an earlier mode's player
   try {
+    // mix213 g22 (Braingeyser, "Target player draws X cards"): a draw of more cards than an opponent's library holds is aimed at that
+    // opponent (the one with the fewest cards), a decking kill (Game#castable caps X by our own library only when there is none)
+    let deckPick = null;
+    if (who === 'target_player' && !g.isHuman && !g.turnCtl && e.op === 'draw' && e.n && e.n.kind === 'x') {
+      let n = 0; try { n = F.quantity(g, e.n, ctx, 0) || 0; } catch (_) { n = 0; }
+      const os = n > 0 ? g.livingOpps().filter(o => o.game && !o.game.playerHexproof(g) && playerLegal(g, { opp: o }, ctx && ctx.src) && o.game.you.library.length < n).sort((x, y) => x.game.you.library.length - y.game.you.library.length) : [];
+      if (os.length) deckPick = { opp: os[0] };
+    }
+    if (deckPick) pick = deckPick;
     // mix155 g40 (Sudden Impact and Gaze of Adamaro, "deals damage to target player equal to the number of cards in that player's
     // hand", both aimed at the opponent with the least life and no cards): a damage or life loss whose amount is counted on the
     // player it targets goes to an opponent it kills, else to the one it hits hardest
-    if ((who === 'target_opponent' || who === 'target_player') && !g.isHuman && !g.turnCtl && !(g.thatOpp && !g.thatOpp.dead) && (e.op === 'damage' || e.op === 'lose_life') && e.n && e.n.kind === 'count' && e.n.of && !e.n.of.controller && !(who === 'target_player' && g.pilot.chooseTargetPlayer)) {
+    else if ((who === 'target_opponent' || who === 'target_player') && !g.isHuman && !g.turnCtl && !(g.thatOpp && !g.thatOpp.dead) && (e.op === 'damage' || e.op === 'lose_life') && e.n && e.n.kind === 'count' && e.n.of && !e.n.of.controller && !(who === 'target_player' && g.pilot.chooseTargetPlayer)) {
       const cnt = o => { try { return F.quantity(g, e.n, Object.assign(Object.create(ctx), { tpNow: { opp: o } }), 0) || 0; } catch (_) { return 0; } };
       const os = g.livingOpps().filter(o => !o.game.playerHexproof(g) && playerLegal(g, { opp: o }, ctx && ctx.src)).map(o => [o, cnt(o)]);
       const o0 = g.targetOpp(), v0 = o0 ? cnt(o0) : -1, kill = os.filter(([o, v]) => v > 0 && v >= o.game.you.life).sort((a, b) => a[0].game.you.life - b[0].game.you.life)[0], most = os.slice().sort((a, b) => b[1] - a[1])[0];
@@ -1655,7 +1664,11 @@ function chosenPlayer(g, e, ctx, ai) {
      loses 1 life", a batch of deaths all aimed at an opponent at 1 life: a target player aimed at an opponent too) */
   if (pick && pick.opp && (who === 'target_opponent' || who === 'target_player') && !g.isHuman && g.table && ctx && ctx.src && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && e.n && e.n.kind === 'fixed' && e.n.value > 0) {
     const same = it => it && it.g === g && it.ctx && it.ctx !== ctx && it.ctx.tpPick && ((it.obj && it.obj === ctx.src) || (it.src && it.src === ctx.src) || (it.ctx.src && it.ctx.src === ctx.src));
-    const aimed = o => e.n.value * g.table.stack.filter(same).reduce((n, it) => n + [...it.ctx.tpPick.values()].filter(q => q && q.opp && (q.opp.game || q.opp) === (o.game || o)).length, 0);
+    // (mix208 g32, Blood Artist beside Bastion of Remembrance: the fixed loss our other triggers on the stack, or waiting to go on it,
+    // deal each opponent counts too)
+    const eachOf = effs => (effs || []).reduce((k, x) => k + (x && (x.op === 'lose_life' || x.op === 'drain' || x.op === 'damage') && !x.condition && x.n && x.n.kind === 'fixed' && x.target && x.target.who === 'each_opponent' ? +x.n.value || 0 : 0), 0);
+    const each = g.table.stack.reduce((n, it) => it && it.g === g && it.ctx !== ctx && !same(it) ? n + eachOf(it.effs) : n, 0) + (g.queue || []).reduce((n, q) => n + eachOf(q && q.rec && q.rec.a && q.rec.a.effects), 0);
+    const aimed = o => each + e.n.value * g.table.stack.filter(same).reduce((n, it) => n + [...it.ctx.tpPick.values()].filter(q => q && q.opp && (q.opp.game || q.opp) === (o.game || o)).length, 0);
     const left = o => { const h = o.game || o; return h && h.you ? h.you.life - aimed(o) : 1; };
     if ((pick.opp.game || pick.opp).you.life > 0 && aimed(pick.opp) > 0 && left(pick.opp) <= 0) {
       const alt = g.livingOpps().filter(o => o !== pick.opp && left(o) > 0 && playerLegal(g, { opp: o }, ctx.src)).sort((a, b) => left(a) - left(b))[0];

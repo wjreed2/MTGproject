@@ -9034,7 +9034,10 @@ class Game {
       if (!this.isHuman && this._xCapAsk) {
         // (twin a120, Hydroid Krasis X=157 drew 78: "When you cast this spell, … draw half X cards": its own cast trigger too)
         const effs = [].concat(d.abilities || [], (d.statics || []).map(r => r.a), (d.triggers || []).filter(r => r.a && r.a.trigger && (r.a.trigger.event === 'etb' || (r.a.trigger.event === 'cast_spell' && (r.a.trigger.subject || {}).or_self))).map(r => r.a)).flatMap(a => (a && a.effects) || []);
-        if (effs.some(e => e && e.op === 'draw' && e.n && e.n.kind === 'x' && (!e.target || e.target.who === 'you'))) { x = Math.min(x, this.you.library.length - 10); if (x < xLo) return null; }
+        // (mix213 g22, Braingeyser cast off a prepared Dirgur Focusmage for X=11 with five cards left: "Target player draws X cards", the AI
+        // its own target): capped unless the X draws out an opponent it may target (effects.js chosenPlayer aims it there)
+        const deckOpp = () => this.table && this.livingOpps().some(p => p.game && !p.game.playerHexproof(this) && p.game.you.library.length < x);
+        if (effs.some(e => e && e.op === 'draw' && e.n && e.n.kind === 'x' && (!e.target || e.target.who === 'you' || (e.target.who === 'target_player' && !deckOpp())))) { x = Math.min(x, this.you.library.length - 10); if (x < xLo) return null; }
         // twin a127 (Wan Shi Tong, Librarian cast for X=58 drew 29 of a smaller library): "draw half X cards, rounded down|up"
         // twin a121 (Genesis Wave X=49 into a library of 40: "Reveal the top X cards of your library. … Then put all cards revealed
         // this way that weren't put onto the battlefield into your graveyard."; Zenith Festival: "Exile the top X cards of your library"):
@@ -9143,7 +9146,8 @@ class Game {
           const best = this.foreignBf().filter(o => o.def.types.has('artifact') && o.def.mv <= room).reduce((m, o) => Math.max(m, o.def.mv), -1);
           if (best >= 1) { kc.generic += best; kc.x = 0; kickX = best; } else kc.generic = Infinity;
         }
-        if (spare >= kc.generic + kc.pips.length) { cost.generic += kc.generic; cost.pips.push(...kc.pips); kicks = 1; kickCost = kc; }
+        // (pilot.kickHurts, mix203 g42: Breath of Darigaaz's kicked 4 damage to each player at 3 life: not kicked)
+        if (spare >= kc.generic + kc.pips.length && !(this.pilot.kickHurts && this.pilot.kickHurts(this, obj, 'kicked'))) { cost.generic += kc.generic; cost.pips.push(...kc.pips); kicks = 1; kickCost = kc; }
       } else if (kr && !kr.unread && (kr.parts || []).length) {
         // T326: a kicker that is not mana (read/keyword.js: "Kicker—Sacrifice a creature"): when its parts can be paid and the
         // pilot wants it (pilot.wantsOptional 'kicker'); Game#cast pays them (info.kickParts)
