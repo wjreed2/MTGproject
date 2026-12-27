@@ -1370,9 +1370,23 @@ function makePilot(options) {
     }
     return -1;
   }
+  /** a204 g6 (Spark Double, a printed 0/0 "enter as a copy of a creature or planeswalker you control", cast with nothing of ours left
+   *  after a wipe): a 0-toughness permanent whose only way to be more is its enter-as-a-copy choice, with nothing it may copy. */
+  function cloneDies(g, obj) {
+    const d = obj && obj.def; if (!d || !d.isPermanent || !d.isCreature || parseInt(d.baseToughness, 10) !== 0) return false;
+    const ks = (d.replacements || []).map(r => RULES.classifyReplacement(r)).filter(k => k && k.kind === 'clone');
+    if (!ks.length) return false;
+    return ks.every(k => {
+      if (k.exCtr || k.gy || k.raid || k.thisTurn || k.gyBf || k.gyLib) return false;   // (other pools: judged as they enter)
+      const pool = k.whose === 'opp' ? g.foreignBf() : k.whose === 'any' ? g.bf.concat(g.foreignBf()) : g.bf;
+      const landsToo = (k.filter.types || []).includes('land');
+      return !pool.some(o => o !== obj && !o.phasedOut && (landsToo || !o.def.isLand) && !(k.non || []).some(t => o.def.types.has(t)) && (() => { try { return F.matches(o.home || g, Object.assign({}, k.filter, { controller: null, other: false }), o, obj); } catch (_) { return true; } })());
+    });
+  }
   function priority0(g, obj) {
     const d = obj.def, p = profile(g, d);
     if (d.isLand) return 0;
+    if (cloneDies(g, obj)) return -1;
     if (p.sweeper) {
       // At a real table: sweep when the opponents' boards outweigh ours by a wide margin.
       if (!g.table) return -1;
