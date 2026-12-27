@@ -2875,5 +2875,48 @@ row('a loss counted as our commander\'s mana value is priced: Stinging Study (an
     check(`Stinging Study at ${life} life: ${held ? 'held' : 'free to cast'} by the cast gates`, !!makePilot().freeCastGate(g, c) === held, g.bf.concat(g.you.command).filter(o => o.isCommander).map(o => o.def.name));
   }
 });
+row('a self-loss is judged on the life the payment leaves: Boomer Scrapper ("you lose 1 life") paid with a Shivan Reef\'s painful {R}, at 2 and 3 life (house68)', () => {
+  for (const [life, cast] of [[2, false], [3, true]]) {
+    const r = turn(['Boomer Scrapper', 'Shivan Reef x2', 'Savannah Lions x20', 'Swamp x30'], ['Island x8'], (H, g) => { H.put('me:Swamp'); H.put('me:Shivan Reef'); H.put('me:Shivan Reef'); H.put('me:Boomer Scrapper', 'hand'); g.you.life = life; g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    check(`Boomer Scrapper at ${life} life: ${cast ? 'cast' : 'held'}, alive`, did(r.log, /cast Boomer Scrapper/) === cast && r.g.you.life > 0, r.log.filter(x => /cast|damage|life|out/.test(x)));
+  }
+});
+row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
+  const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
+  check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
+});
+row('the same for life paid through K\'rrik, Son of Yawgmoth ("pay 2 life rather than {B}"): Infernal Grasp ("You lose 2 life") with no black mana, at 4 and 5 life (mix110)', () => {
+  for (const [life, cast] of [[4, false], [5, true]]) {
+    const r = turn(["Infernal Grasp", "K'rrik, Son of Yawgmoth", 'Savannah Lions x20', 'Island x30'], ['Craw Wurm', 'Island x8'], (H, g) => { H.put('me:Island'); H.put("me:K'rrik, Son of Yawgmoth"); H.put('me:Infernal Grasp', 'hand'); H.put('op:Craw Wurm'); g.you.life = life; g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    check(`Infernal Grasp at ${life} life: ${cast ? 'cast' : 'held'}, alive`, did(r.log, /cast Infernal Grasp/) === cast && r.g.you.life > 0, r.log.filter(x => /cast|life|out/.test(x)));
+  }
+});
+row('a copy cast whose "If you do, you lose 2 life" is all of our life is left: Kaervek, the Punisher copying a Murder from our graveyard, at 2 and 10 life (mix110)', () => {
+  for (const [life, copied] of [[2, false], [10, true]]) {
+    const r = turn(['Kaervek, the Punisher', 'Murder x2', 'Savannah Lions x20', 'Swamp x30'], ['Craw Wurm', 'Hill Giant', 'Island x8'], (H, g) => { lands(H, 6, 'Swamp'); H.put('me:Kaervek, the Punisher'); H.put('me:Murder', 'hand'); H.put('me:Murder', 'graveyard'); H.put('op:Craw Wurm'); H.put('op:Hill Giant'); g.you.life = life; g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    check(`Kaervek at ${life} life: Murder cast, its copy ${copied ? 'cast' : 'not cast'}, alive`, r.log.filter(x => /cast Murder for/.test(x)).length === (copied ? 2 : 1) && r.g.you.life > 0, r.log.filter(x => /Murder|copy|life|out/.test(x)));
+  }
+});
+row('an enters loss counted over our permanents counts itself and the token our cast trigger makes: Champion of Dusk beside Edgar Markov (X = 3 Vampires), at 3 and 4 life (house69)', () => {
+  for (const [life, cast] of [[3, false], [4, true]]) {
+    const r = turn(['Champion of Dusk', 'Edgar Markov', 'Savannah Lions x20', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 5, 'Swamp'); H.put('me:Edgar Markov'); H.put('me:Champion of Dusk', 'hand'); g.you.life = life; g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    check(`Champion of Dusk at ${life} life: ${cast ? 'cast' : 'held'}, alive`, did(r.log, /cast Champion of Dusk/) === cast && r.g.you.life > 0, r.log.filter(x => /cast|draws|life|out|token/.test(x)));
+  }
+});
+row('a flashback whose life payment is all of our life is left: Deep Analysis ("Flashback—{1}{U}, Pay 3 life") at 3 and 4 life (mix111)', () => {
+  for (const [life, cast] of [[3, false], [4, true]]) {
+    const r = turn(['Deep Analysis', 'Savannah Lions x20', 'Island x30'], ['Island x8'], (H, g) => { lands(H, 2, 'Island'); H.put('me:Deep Analysis', 'graveyard'); g.you.life = life; g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    check(`Deep Analysis flashback at ${life} life: ${cast ? 'cast' : 'left'}, alive`, did(r.log, /cast Deep Analysis/) === cast && r.g.you.life > 0, r.log.filter(x => /Deep Analysis|life|out/.test(x)));
+  }
+});
+row('cards put into our graveyard are priced under an opponent\'s Bloodchief Ascension (3 quest counters, 2 life a card): Perpetual Timepiece\'s "Mill two cards" at 4 and 20 life, and an instant (Opt) at 2 life (house70)', () => {
+  for (const [life, act] of [[4, false], [20, true]]) {
+    const r = turn(['Perpetual Timepiece', 'Savannah Lions x20', 'Island x30'], ['Bloodchief Ascension', 'Swamp x8'], (H, g) => { lands(H, 2, 'Island'); H.put('me:Perpetual Timepiece'); H.put('op:Bloodchief Ascension').counters = { quest: 3 }; g.you.life = life; });
+    check(`Perpetual Timepiece at ${life} life: ${act ? 'activated' : 'not activated'}, alive`, did(r.log, /activate Perpetual Timepiece/) === act && r.g.you.life > 0, r.log.filter(x => /Timepiece|Ascension|life|out/.test(x)));
+  }
+  const H = mk({ me: ['Opt', 'Island x10'], op: ['Bloodchief Ascension', 'Swamp x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); lands(H, 1, 'Island'); const c = H.put('me:Opt', 'hand'); H.put('op:Bloodchief Ascension').counters = { quest: 3 }; g.you.life = 2;
+  check('Opt at 2 life under the Ascension: held by the cast gates', !!makePilot().freeCastGate(g, c));
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
