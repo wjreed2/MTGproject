@@ -327,7 +327,9 @@ function makePilot(options) {
   // Would one more spell or land (and the draws it sets off) leave too few cards for the turns ahead?
   function wouldDeck(g, extra) {
     const f = forcedDraws(g);
-    if (f.chain + (extra || 0) === 0 && f.turn <= 1) return false;
+    // (a202 g25: five cards left under Notion Thief and a monarch's draw, the seat played no land and cast nothing for its last turns):
+    // a spell or land that sets off no draw leaves the library as it is: only the draws it adds can deck us sooner
+    if (f.chain + (extra || 0) === 0) return false;
     return g.you.library.length - f.chain - (extra || 0) < 2 * f.turn + 1;
   }
 
@@ -1532,7 +1534,7 @@ function makePilot(options) {
         if (g.you.library.length < 3 * perTurn + 5) return -1;
       }
     }
-    if (g.you.library.length <= 14 && g.you.library.length <= 4 + 2 * drawTriggers(g)) return -1;
+    { const dt = drawTriggers(g); if (dt > 0 && g.you.library.length <= 14 && g.you.library.length <= 4 + 2 * dt) return -1; }   // (a202 g25: with no draw trigger a spell draws nothing)
     {   // stop the engine before it empties the library
       const f = forcedDraws(g);
       const made = f.etb > 0 ? tokensMade(g, d) : 0;

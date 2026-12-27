@@ -59,5 +59,16 @@ row('Feed the Swarm', () => {
   }
 });
 
+console.log('A short library is no reason to hold a land or a spell that draws nothing (a202 game 25: five cards left, no land played, nothing cast)');
+row('Phyrexian Arena', () => {
+  const { H, g, log } = turn(['Phyrexian Arena', 'Savannah Lions', 'Plains x20'], ['Plains x8'], (H, g) => {
+    puts(H, 'me', 'Plains', 4); H.put('me:Phyrexian Arena'); H.put('me:Savannah Lions', 'hand'); H.put('me:Plains', 'hand');
+    while (g.you.library.length > 6) g.move(g.you.library[g.you.library.length - 1], 'exile');   // 4 left after the Arena's draw and the draw step
+  });
+  check('four cards left: the land is played', log.some(s => /play Plains/.test(s)), log);
+  check('four cards left: Savannah Lions is cast', H.bf('me').some(n => /Savannah Lions/.test(n)), H.bf('me'));
+  check('the library is untouched by them', g.you.library.length === 4, g.you.library.length);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
