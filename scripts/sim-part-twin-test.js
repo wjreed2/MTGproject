@@ -2146,5 +2146,33 @@ row('Chrome Dome: one delayed sacrifice per token copy', () => {
   check('Chrome Dome: the copy made, one delayed trigger, the token sacrificed', did(r.log, /create a token copy of Silver Myr/) && n === 1 && did(r.log, /sacrifice Silver Myr/), r.log.filter(s => /Chrome Dome|sacrifice/.test(s)));
 });
 
+// D4e audit (27 Dec): Ghost Vacuum ("{6}, {T}, Sacrifice this artifact: Put each creature card exiled with this artifact onto the
+// battlefield under your control with a flying counter on it. Each of them is a 1/1 Spirit …") put back only the cards we own
+row('Ghost Vacuum: every creature card it exiled comes back under our control', () => {
+  const H = table(['Ghost Vacuum', 'Serra Angel'], ['Serra Angel', 'Plains x8']); const g = H.G('me');
+  H.put('me:Ghost Vacuum'); H.put('op:Serra Angel', 'graveyard'); H.put('me:Serra Angel', 'graveyard'); g.phase = 'main1';
+  for (const s of ['op:Serra Angel', 'me:Serra Angel']) { H.activate('me:Ghost Vacuum', 0, { aim: s }); H.ref('me:Ghost Vacuum').o.tapped = false; }
+  H.activate('me:Ghost Vacuum', 1, { pool: ['C', 'C', 'C', 'C', 'C', 'C'] });
+  const mine = g.bf.filter(o => o.def.name === 'Serra Angel');
+  check('Ghost Vacuum: both Angels ours, 1/1 with a flying counter', mine.length === 2 && mine.every(o => { const c = g.chars(o); return c.power === 1 && c.toughness === 1 && (o.counters || {}).flying === 1; }) && !H.G('op').you.exile.length, [H.bf('me'), H.G('op').you.exile.map(o => o.def.name)]);
+});
+
+// D4e audit: Death Kiss ("Whenever a creature an opponent controls attacks one of your opponents, double its power until end of turn"):
+// the trigger fired, the pump found no creature
+row("Death Kiss: an opponent's attacker at another opponent has its power doubled", () => {
+  const run = at => { const H = table(['Death Kiss'], ['Hill Giant', 'Plains x8']); H.put('me:Death Kiss'); H.put('op:Hill Giant'); H.turn('op', { attack: [['op:Hill Giant', at]] }); return [H.G('me').you.life, H.G('op2').you.life]; };
+  const [, op2] = run('op2'), [me] = run('me');
+  check('Death Kiss: 6 to op2, 3 to us', op2 === 34 && me === 37, [op2, me]);
+});
+
+// D4e audit: Shanid, Sleepers' Scourge ("Whenever you play a legendary land or cast a legendary spell, you draw a card and you lose 1
+// life"): the land half was cut from the head
+row("Shanid: playing a legendary land draws and loses 1 life", () => {
+  const H = table(["Shanid, Sleepers' Scourge", 'Trenzalore Clocktower', 'Forest']); const g = H.G('me');
+  H.put("me:Shanid, Sleepers' Scourge"); const n = g.you.hand.length, life = g.you.life;
+  for (const nm of ['Trenzalore Clocktower', 'Forest']) { const o = H.put('me:' + nm, 'hand'); g.you.landsPlayed = 0; g.playLand(o); H.settle(); }
+  check('Shanid: one draw, 1 life, for the Clocktower only', g.you.hand.length - n === 1 && g.you.life === life - 1, [g.you.hand.length - n, life - g.you.life]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

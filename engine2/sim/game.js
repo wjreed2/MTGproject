@@ -11089,7 +11089,7 @@ class Game {
     if (fromExile) this.emit('play_from_exile', { obj });
     // a land with two or more card types played (Dryad Arbor, an artifact land): "whenever you play a card with two or more card
     // types" (Rendmaw; read/trigger_cast_spell.js rd.playCard) hears it
-    if ((['artifact', 'creature', 'enchantment', 'land'].filter(t => obj.def.types.has(t)).length >= 2 || obj.leftXw || (this.table ? this.table.games : [this]).some(h => h.you.exile.some(x => x.exiledWith && x.def.name === obj.def.name))) && (this.listens('cast_spell') || (this.table && this.table.games.some(h => h.listens('cast_spell'))))) this.emit('play_card', { obj, controller: 'you' });   // (c5: a land played from among the cards exiled with Prowl, any player's)
+    if ((['artifact', 'creature', 'enchantment', 'land'].filter(t => obj.def.types.has(t)).length >= 2 || obj.leftXw || (obj.def.supertypes && (obj.def.supertypes.has('legendary') || obj.def.supertypes.has('snow'))) ||   /* (D4e Shanid: "play a legendary land", read/trigger_cast_spell.js) */ (this.table ? this.table.games : [this]).some(h => h.you.exile.some(x => x.exiledWith && x.def.name === obj.def.name))) && (this.listens('cast_spell') || (this.table && this.table.games.some(h => h.listens('cast_spell'))))) this.emit('play_card', { obj, controller: 'you' });   // (c5: a land played from among the cards exiled with Prowl, any player's)
     this.flush();
   }
 

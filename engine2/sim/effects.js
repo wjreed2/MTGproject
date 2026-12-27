@@ -2435,6 +2435,19 @@ const PUMP_OF = new WeakMap();      // a set_pt effect read as a pump: one stabl
 function doublePT(g, e, ctx, rd) {
   const d = rd.double, each = d.scope === 'each' || d.scope === 'each_other';
   if (ctx.announcing && d.scope !== 'one') return false;
+  // D4e (Death Kiss: "Whenever a creature an opponent controls attacks one of your opponents, double its power"): no target, the
+  // attacker the trigger is about (ctx.evt.obj), any player's
+  const fo = e.target && e.target.object, evtOne = d.scope === 'one' && fo && /^the attacking creature$/i.test(String(fo.text || '').trim());
+  if (evtOne) {
+    if (ctx.announcing) return false;
+    const o = ctx.evt && ctx.evt.obj, h = o && (o.home || g);
+    if (!o || o.zone !== 'battlefield' || !h.isCreature(o)) return false;
+    const ch = h.chars(o), p = d.power ? (d.k || 1) * ch.power : 0, t = d.toughness ? (d.k || 1) * ch.toughness : 0;
+    if (!p && !t) return false;
+    h.addMod(o, { p, t, until: rd.until, by: g });
+    g.note(`    double the ${d.power && d.toughness ? 'power and toughness' : d.power ? 'power' : 'toughness'} of ${o.def.name}`);
+    return true;
+  }
   const pe = PUMP_OF.get(e) || (PUMP_OF.set(e, Object.assign({}, e, { op: 'pump' })), PUMP_OF.get(e));
   if (ctx.announcing) { ctx.announced.add(pe); ownTargets(g, pe, ctx); if (ctx.picked.has(pe)) ctx.picked.set(e, ctx.picked.get(pe)); return false; }
   const f = e.target && e.target.object, fl = f && (f.types || f.sub) ? Object.assign({}, f, { all: null }) : null;
@@ -21209,11 +21222,13 @@ function gyReturn(g, e, ctx) {
       const back = rd.pile ? (ctx.pileTake || []).filter(o => o.zone === 'exile') : (rd.others ? (ctx.exiledOthers || []) : (withSrc || hid || ctx.exiled || [])).filter(o => o.zone === 'exile' && (!o.home || o.home === g || !rd.mine));   // (T326 rd.pile, Boneyard Parley: every card of the chosen pile, under your control)
       if (!back.length) { ctx.blinked = []; return false; }
       const withK = withCountersOf(g, ctx, rd);
+      const stoleAs = new Map();
       const ret = () => {
         for (const o of back) if (o.zone === 'exile') {
           const owner = holderOf(g, o, 'exile') || o.home || g;
           const k = withK && (!withK.fits || withK.fits(o));
           if (rd.pile) putBack(g, o, owner, Object.assign({}, rd, { control: 'you' }), ctx); else
+          if (rd.steal) { const p = putBack(g, o, owner, Object.assign({}, rd, { control: 'you' }), ctx, k ? { putCounters: withK.map } : undefined); if (p && p !== o) stoleAs.set(o, p); } else   // (D4e Ghost Vacuum: read/reanimate.js rd.steal; another player's card enters as the object putBack returns)
           putBack(owner, o, owner, Object.assign({}, rd, { control: 'owner' }), ctx, k ? { putCounters: withK.map } : undefined);
           // a delayed return ("Return it … with a flying counter on it at the beginning of the next end step", Salvation Swan): the
           // put_counter after it ran with nothing back yet; the counter is put on here, so that effect is credited now (coverage)
@@ -21227,7 +21242,7 @@ function gyReturn(g, e, ctx) {
       else if (rd.delay) later(g, ctx, rd.delay, ret); else ret();   // 'end' / 'yourUpkeep' / 'upkeep' / 'yourAttackers'
       if (withK && withK.e && !rd.delay) { ctx.enteredWith = { e: withK.e, objs: back.filter(o => o.zone === 'battlefield'), kind: withK.kind }; if (withK.way) ctx.enteredWay = ctx.enteredWith.objs; }
       ctx.last = back; ctx.exiled = null;
-      ctx.blinked = rd.delay ? null : back.filter(o => o.zone === 'battlefield');
+      ctx.blinked = rd.delay ? null : back.map(o => stoleAs.get(o) || o).filter(o => o.zone === 'battlefield');
       return true;
     }
     case 'commander_hand': {
