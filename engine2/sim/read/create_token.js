@@ -462,10 +462,14 @@ function read(e, a, def, where, ptext, prev, effs) {
   // entered (obj.chosenColor / chosenType; effects.js create_token chosenCT)
   if (tok && /^of the chosen colou?r and (?:creature )?type(?:; x is [^.]+)?\.?$/i.test(String(tok.abilities_text || '').trim())) rd.chosenCT = true;
   // ── X/X ──
-  if (tok && /^x\/x$/.test(lc(tok.pt))) {
+  // (a202 g26, Urabrask's Forge: "create an X/1 red Phyrexian Horror creature token …, where X is the number of oil counters": an X/N token,
+  // its toughness printed: rd.pt.tough; before: a 0/0)
+  const xn = tok && /^x\/(\d+)$/.exec(lc(tok.pt));
+  if (tok && (/^x\/x$/.test(lc(tok.pt)) || xn)) {
+    const ptw = xn ? 'x/' + xn[1] : 'x/x', ptRe = new RegExp('\\b' + ptw.replace('/', '\\/') + '\\b');
     // the effect's own sentence first (its words, or the one sentence of the ability that creates), then the ability
-    const sens = [t, own].concat(aw.split(/(?<=[.!])\s+/).filter(x => /\bx\/x\b/.test(x))).filter(Boolean).map(x => x.replace(/\.$/, ''));
-    const sen = sens.find(x => /\bx\/x\b/.test(x)) || sens[0] || '';
+    const sens = [t, own].concat(aw.split(/(?<=[.!])\s+/).filter(x => ptRe.test(x))).filter(Boolean).map(x => x.replace(/\.$/, ''));
+    const sen = sens.find(x => ptRe.test(x)) || sens[0] || '';
     const where = /\bwhere x is ([^.]+)/.exec(sen) || sens.map(x => /\bwhere x is ([^.]+)/.exec(x)).find(Boolean);
     if (/where x is the number of cards in your hand/.test(sen)) rd.pt = { x: 'hand' };
     else if (where && /^the mana value of the exiled card$/.test(where[1].trim())) rd.pt = { x: 'exiled_mv' };
@@ -473,6 +477,7 @@ function read(e, a, def, where, ptext, prev, effs) {
     else if (where) rd.pt = { x: 'where', what: where[1].trim() };
     else if (/\{x\}|\bx\b/.test(aw)) rd.pt = { x: 'x' };
     else { rd.unread = 'token X/X: X not read: ' + (t || aw).slice(0, 100); return rd; }
+    if (xn) rd.pt.tough = +xn[1];
   }
   // ── "for each opponent, create a … token that's tapped and attacking that player" (Adeline): YOU create one per opponent
   //    (the data files it as each opponent creating one) ──

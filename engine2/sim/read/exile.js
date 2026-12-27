@@ -571,6 +571,10 @@ function classify(e, rd, w, at, def, a) {
   // T214: "Exile all other spells" (Summary Dismissal): every spell on the stack but this one, not targeted (effects.js exile 'spell' rd.all)
   if (/^(?:then )?exile all (?:other )?spells$/.test(w)) return set('spell', { all: true });
   if ((f.types || []).length && f.types.every(t => t === 'spell')) return set('spell', /^exile target [a-z ]*spell\. it becomes plotted$/.test(w) ? { plot: true } : {});
+  // a204 game 14 (Sphinx's Approach: "Then you may exile this spell and four cards named Sphinx's Approach from your graveyard. If you
+  // do, search …"): the spell and that many cards of that name, all or none (it exiled only itself and found a Sphinx with none there)
+  { const sm = isSpellCard && /^(?:then )?(?:you may )?exile this spell and (two|three|four|five|six|seven|\d+) cards named (.+) from your graveyard$/.exec(w);
+    if (sm && num(sm[1]) > 0) return set('graveyard', { whose: 'self_and_named', need: num(sm[1]), named: sm[2] }); }
   // (T288: also "then you exile Sail into the West", the spell's own name after "then you")
   { const w1 = w.replace(/^then (?:you )?(?=exile )/, '');
     if (from === 'stack' || (f.named && isSpellCard && lc(f.named) === lc(def.name)) || (isSpellCard && (w1 === 'exile ' + lc(def.name) || w1 === 'exile ' + lc(String(def.name).split(' // ')[0]) || /^(?:then )?exile this spell$/.test(w))))
@@ -814,6 +818,9 @@ function classify(e, rd, w, at, def, a) {
     // cards"): one of the cards the mill before it put into any player's graveyard (ctx.milled), still there
     // (T308: "exile up to two creature cards put into graveyards this way", Stitcher Geralf: the same cards)
     if (/\bfrom among (?:the )?cards milled this way$|\bcards? put into graveyards this way$/.test(w)) return set('graveyard', { whose: 'milled', whole: false });
+    // a204 g33 (Goramou the Coral-Taken: "Whenever you discard one or more land cards, you may exile one of them from your graveyard"):
+    // one of the cards that discard put there (evt.dBatch), not any land card in the graveyard (it took a milled Stomping Ground)
+    if (/^(?:you may )?exile one of them from your graveyard$/.test(w) && a && a.trigger && a.trigger.event === 'discard') return set('graveyard', { whose: 'discarded', whole: false });
     // T202: "choose a player at random. That player exiles an instant or sorcery card from their graveyard." (Wildfire Devils): a
     // player (you included) chosen at random as it resolves (effects.js exilePlayers0 'random_player'), who chooses the card
     { const rm = /^choose a player at random\. that player exiles (?:a|an|one) ([^.]*?)\bfrom their graveyard$/.exec(w);

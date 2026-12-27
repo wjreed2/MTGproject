@@ -7918,7 +7918,7 @@ class Game {
    * painless ability can't).
    */
   _planSafe(cost, spendOn) {
-    const q0 = this._planPay(cost, spendOn), q = this._planPoisonSafe(q0, cost, spendOn);
+    const q0 = this._planPay(cost, spendOn), q = this._planStealSafe(this._planPoisonSafe(q0, cost, spendOn), cost, spendOn);
     if (!q || !q.tap || this.isHuman || (this.lifeFrozen && this.lifeFrozen()) || this.planHurt(q, this.sourcesFor(spendOn || null)) < this.hurtLife()) return q;
     const hurts = Game.hurtsSrc;
     const own = Object.prototype.hasOwnProperty.call(this, 'sourcesFor'), keep = this.sourcesFor; this.sourcesFor = sp => keep.call(this, sp).filter(s => !hurts(s));
@@ -7934,6 +7934,24 @@ class Game {
         for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'sacrifice' || t.condition || !t.subject || t.subject.controller !== 'opp' || !t.subject.token || (t.subject.types || []).length) continue;
           for (const e of r.a.effects || []) if (e && e.op === 'put_counter' && e.counter_kind === 'poison' && !e.condition && e.n && e.n.kind === 'fixed' && e.target && e.target.who === 'controller') n += +e.n.value || 0; } } }
     return n;
+  }
+  /** a204 g31 (Sol Ring, then Bender's Waterskin, tapped for mana beside an opponent's Treasure Nabber, "Whenever an opponent taps an
+   *  artifact for mana, gain control of that artifact until the end of your next turn"): an AI payment tapping a source another
+   *  player's tapped-for-mana trigger takes or destroys is made again without such sources, when the rest can pay. */
+  _planStealSafe(q, cost, spendOn) {
+    if (!q || !q.tap || this.isHuman || !this.table) return q;
+    const subs = [];
+    for (const h of this.table.games) { if (h === this || h.eliminated) continue;
+      for (const o of h.bf) { if (o.phasedOut || o.neutered) continue;
+        for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'tapped_for_mana' || t.controller_scope !== 'opponent' || t.condition) continue;
+          if ((r.a.effects || []).some(e => e && (e.op === 'gain_control' || e.op === 'destroy') && !e.condition)) subs.push({ h, f: Object.assign({}, t.subject || {}, { controller: null }) }); } } }
+    if (!subs.length) return q;
+    const hit = s => !!(s && s.obj && s.obj.zone === 'battlefield' && subs.some(x => { try { return F.matches(x.h, x.f, s.obj, null); } catch (_) { return false; } }));
+    const byId = new Map(this.sourcesFor(spendOn || null).map(s => [s.id, s]));
+    if (!q.tap.some(id => hit(byId.get(id)))) return q;
+    const own = Object.prototype.hasOwnProperty.call(this, 'sourcesFor'), keep = this.sourcesFor; this.sourcesFor = sp => keep.call(this, sp).filter(s => !hit(s));
+    let q2 = null; try { q2 = this._planPay(cost, spendOn); } finally { if (own) this.sourcesFor = keep; else delete this.sourcesFor; }
+    return q2 || q;
   }
   /** An AI payment that sacrifices noncreature tokens of ours (Treasure) into a poison toll reaching ten is made again without them. */
   _planPoisonSafe(q, cost, spendOn) {
