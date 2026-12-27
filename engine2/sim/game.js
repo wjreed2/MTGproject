@@ -8376,8 +8376,12 @@ class Game {
     // spell may not target what it names, unless the controller pays it. Both are the full-cost choice of targetIf (601.2f).
     // c5c34c (Infectious Curse): a cut for a spell that targets a player ("spells you cast that target enchanted player"): the
     // spell must be able to target a player (its own words), and then must target that one (targetIf.player, effects.js playerLegal)
-    const aimPerm = RC.aimsAtPermanents(d), aimPl = /\btarget (?:player|opponent)|\bany (?:other )?target\b|\btarget (?:creature|planeswalker|battle),? or (?:player|opponent)/i.test(String(d.text || '').replace(/\([^)]*\)/g, ''));
-    const aimsP = this.table && /\btarget (?:player|opponent)\b|\bany target\b/.test(String(d.text || '').toLowerCase().replace(/\([^)]*\)/g, '')), anyT = aimsP && /\bany target\b/.test(String(d.text || '').toLowerCase());
+    // (mix102, Skyclave Apparition, Loran of the Third Path and Journey to Nowhere each paid 3 life under an opponent's Terror of the
+    // Peaks, "Spells your opponents cast that target Terror of the Peaks cost an additional 3 life"): a permanent spell targets nothing
+    // (its enters trigger is no part of it), unless it is an Aura, or cast bestowed or mutating (115.1)
+    const spellAims = !d.isPermanent || !!d.isAura || mode === 'bestow' || mode === 'mutate';
+    const aimPerm = spellAims && RC.aimsAtPermanents(d), aimPl = spellAims && /\btarget (?:player|opponent)|\bany (?:other )?target\b|\btarget (?:creature|planeswalker|battle),? or (?:player|opponent)/i.test(String(d.text || '').replace(/\([^)]*\)/g, ''));
+    const aimsP = this.table && spellAims && /\btarget (?:player|opponent)\b|\bany target\b/.test(String(d.text || '').toLowerCase().replace(/\([^)]*\)/g, '')), anyT = aimsP && /\bany target\b/.test(String(d.text || '').toLowerCase());
     if (this.table && (aimPerm || aimPl || aimsP)) {
       const need = [], avoid = [], avoidP = [], full = { generic: 0, pips: [], life: 0 }, needP = [];
       const everyBf = this.bf.concat(this.foreignBf());
