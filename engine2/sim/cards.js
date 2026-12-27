@@ -113,7 +113,20 @@ function isManaAbility(a) {
   if (a.kind === 'activated' && effs.some(e => e && e.op === 'add_mana') && effs.every(e => e && (e.op === 'add_mana' || (e.op === 'branch' && e.condition && /^if (?:that|this) mana is spent (?:on|to cast) /i.test(String(e.condition.text || '').trim()))))) {
     const r = require('./read/add_mana').ability(a); return !!(r && r.grant && r.grant.branch && effs.includes(r.grant.branch));
   }
+  if (manaReflex(a)) return true;
   return false;
+}
+/** a1 (Rubble Rouser: "{T}, Exile a card from your graveyard: Add {R}. When you do, this creature deals 1 damage to each opponent."):
+ *  an activated ability whose mana comes first and whose other steps are a reflexive "When you do" trigger is still a mana ability
+ *  (605.1a; the reflexive trigger uses the stack, 603.12). Returns that trigger's steps (Game#sources queues them as the mana is
+ *  made), or null. */
+function manaReflex(a) {
+  if (!a || a.kind !== 'activated') return null;
+  const effs = a.effects || [], k = effs.findIndex(e => !e || e.op !== 'add_mana');
+  if (k < 1 || effs.slice(k).some(e => !e || e.op === 'add_mana')) return null;
+  const m = /^[^.]*?\badd [^.]*\.\s*(when you do, [^.]*\.?)\s*$/i.exec(String(a.text || '').replace(/^[^:]*:\s*/, '').trim());
+  if (!m) return null;
+  return { a: { kind: 'triggered', trigger: { event: 'reflexive', controller_scope: 'you' }, effects: effs.slice(k), text: m[1] }, reflexive: true };
 }
 
 // Fallback only: P/T of a few double-faced creatures, for a catalog whose faces_json predates per-face stats.
@@ -1028,6 +1041,12 @@ function buildDef(entry) {
   require('./read/branch').durations(def);     // P33b: "for as long as you control ~ / ~ remains tapped" on pump, grant_keyword, restriction (e.rdDur)
   require('./read/amount').parse(def);        // P35: every amount's words read once (n.rda)
   require('./read/amount').mark(def);         // P35: an amount no one can work out marks its effect unread (after every part reader, castOptions' and these)
+  // a1 (mix190 g44, a game of 300 Scute Swarms stalled for half an hour: Brawn in a graveyard, "As long as this card is in your graveyard
+  // and you control a Forest, creatures you control have trample", asked once for each creature at each look): a graveyard static whose
+  // condition is only that and our board is the same for every creature it covers, so Game#_staticCond keeps it once per epoch (_boardOnly)
+  for (const d of [def, def.backDef].filter(Boolean)) for (const rec of d.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
+    const c = e && e.condition, t = c && String(c.text || '');
+    if (c && c._boardOnly === undefined && /^as long as this card is in your graveyard and you control\b/i.test(t) && !/\b(?:it|its|it's|enchanted|equipped|that)\b/i.test(t)) c._boardOnly = true; }
   require('./read/optional').parse(def);      // P37: "you may" / "up to N" / "any number of": who decides and what it gates; last, after every part reader (e.rdMay, e.rd.may)
   // trip3: the card's data, kept for a text-changing effect (text-fx.js builds the card again from its words changed, 612)
   if (!entry.isBack && entry.faceIndex == null && entry.row && entry.ir) for (const d of [def, def.backDef, def.prepDef].filter(Boolean)) if (!ENTRY.has(d)) ENTRY.set(d, entry);
@@ -2435,7 +2454,9 @@ function finishDef(def) {
     if (isManaAbility(a) && a.cost && require('./read/activated').read(a, def).handExile) { (def.handMana = def.handMana || []).push(rec); return; }
     // T326 (Jack-o'-Lantern): a mana ability whose cost exiles this card from your graveyard works from there (Game#sources gyMana)
     if (isManaAbility(a) && a.cost && require('./read/activated').read(a, def).gyManaSelf) { (def.gyMana = def.gyMana || []).push(rec); return; }
-    if (isManaAbility(a) && !(a.kind === 'mana' && !a.cost && (def.types.has('instant') || def.types.has('sorcery')))) def.manaAbilities.push(rec);
+    if (isManaAbility(a) && !(a.kind === 'mana' && !a.cost && (def.types.has('instant') || def.types.has('sorcery')))) {
+      const rf = manaReflex(a); if (rf) rec.reflex = Object.assign(rf, { idx: String(rec.idx) + ':reflex' });   // a1 (Rubble Rouser): Game#sources
+      def.manaAbilities.push(rec); }
     else if (a.kind === 'triggered' || (a.kind === 'ward_like' && a.trigger)) { if (a.trigger) def.triggers.push(rec); }
     else if (a.kind === 'activated') {
       // e2 (Gavel of the Righteous): "Equip—Pay {3} or remove a counter from this Equipment": a choice of cost is one ability
@@ -3211,7 +3232,7 @@ function keywordTriggers(def) {
     if (r) for (let i = 0; i < r.n; i++) {
       const fresh = (g, ctx) => !!ctx.src && ctx.src.zone === 'battlefield' && !ctx.src.renowned && !!(ctx.evt && ctx.evt.opp);
       def.triggers.push({ a: { kind: 'triggered', trigger: { event: 'deal_combat_damage', subject: { or_self: true }, controller_scope: 'you' }, effects: [], text: 'Renown ' + r.param },
-        idx: idx++, keyword: true, check: fresh, run: (g, ctx) => {
+        idx: idx++, keyword: true, renownN: r.param, check: fresh, run: (g, ctx) => {   // (renownN: pilot.orderTriggers, the biggest first)
           const s = ctx.src; if (!fresh(g, ctx) || (s.home || g) !== g) return;
           g.addCounter(s, '+1/+1', r.param); s.renowned = true; g.dirty();
           g.note(`    renown ${r.param}: ${s.def.name} becomes renowned`);

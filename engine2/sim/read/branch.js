@@ -384,6 +384,9 @@ const READ = [
   // trip3 (Vessel of the All-Consuming): "Whenever this creature deals damage to a player, if it has dealt 10 or more damage to that
   // player this turn": what this object dealt the damaged player this turn (Game#noteDealt obj.dealtPl; filter.js the event's victim)
   [/^if it has dealt (\w+) or more damage to that player this turn$/, (m, t, raw) => (num(m[1]) == null ? null : { k: 'self_dealt_pl', n: num(m[1]) })],
+  // mix180 g30 (Dragon Cultist's granted end step: "if a source you controlled dealt 5 or more damage this turn"): the most any one source
+  // of this player's dealt this turn (Game#noteDealt srcMax)
+  [/^if a source you controlled dealt (\w+) or more damage this turn$/, m => (num(m[1]) == null ? null : { k: 'src_dealt_you', n: num(m[1]) })],
   [/^if (?!(?:a|an|another|that|target|each|any|one|it)\b)(?:this [a-z]+|~|[a-z][a-z'-]*) has dealt (\w+) or more damage this turn$/, m => (num(m[1]) == null ? null : { k: 'self_dealt', n: num(m[1]) })],
   // T326 (Rashmi, Eternities Crafter): "if it's a spell with lesser mana value": the card revealed, a nonland card whose mana value is
   // less than the spell that set off the trigger's

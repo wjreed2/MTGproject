@@ -888,6 +888,9 @@ function interpretText(text) {
   { const bm = /\b(?:each )?with base power or toughness (\d+) or less\b/.exec(rest);
     if (bm) { const k = +bm[1]; eat(/\b(?:each )?with base power or toughness \d+ or less\b/g, (g, o) => (o.def.basePower != null && o.def.basePower <= k) || (o.def.baseToughness != null && o.def.baseToughness <= k)); } }
   eat(/\bdeals? combat damage to a player\b/g, null);
+  // a1 (Tadeas, Juniper Ascendant; Captain Janeway, Endgame): the batched damage head's subject, its verb cut away ("one or more creatures you
+  // control, to a player"): the player the damage goes to is the trigger's event, not a quality of the creature
+  eat(/(?:^|,)\s*to (?:a|one or more) players?\s*$/g, null);   // (Kaito, Cunning Infiltrator: "to a player" alone)
   // "exile target creature an opponent controls with greater power" (Éowyn, Fearless Knight): greater than the source's, now
   // T326 (Triumph of Gerrard): "target creature you control with the greatest power": the greatest (or tied for it) among the creatures
   // its controller controls (the filter's own controller words say whose)
@@ -3445,6 +3448,7 @@ function evalRd(g, rd, ctx, src) {
     case 'bid_won': if (ctx && ctx.announcing) return true; return ctx && ctx.bidWon != null ? !!ctx.bidWon : undefined;   // T326 (Mages' Contest: as it is cast, the counter's target is chosen, 601.2c)
     case 'secret_match': return ctx && ctx.secretMatch != null ? !!ctx.secretMatch : undefined;   // T326 (Expert-Level Safe)
     case 'self_dealt_pl': { const o = src || (ctx && ctx.src), ev = ctx && ctx.evt, v = ev && ev.victim; if (!o || !v) return undefined; const k = g.dmgKey(); return (o.dealtPlKey === k && o.dealtPl ? o.dealtPl.get(v.game || v) || 0 : 0) >= rd.n; }   // trip3 (Vessel of the All-Consuming)
+    case 'src_dealt_you': return (g.srcMaxKey === g.dmgKey() ? g.srcMax || 0 : 0) >= rd.n;   // mix180 (Dragon Cultist: Game#noteDealt srcMax)
     case 'self_dealt': { const o = src || (ctx && ctx.src); if (!o) return undefined; const k = g.dmgKey(); return (o.dealtAmtKey === k ? o.dealtAmt || 0 : 0) >= rd.n; }   // T326 (Chandra, Fire of Kaladesh)
     case 'faced_dilemma': return g.turnLog('dilemma').length > 0;   // c5c34c (The Caretaker)
     case 'revealed_shares_type': { if (!ctx || ctx.announcing) return undefined; const sp = ctx.evt && ctx.evt.obj; if (!sp) return false;   // T326 (Gandalf, Westward Voyager)

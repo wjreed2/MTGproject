@@ -4854,6 +4854,10 @@ class Game {
           if (rdV.delayed) continue;                                      // "when that creature dies this turn": effects.js whenDies
           if (rdV.later) continue;                                        // "whenever a creature dies this turn": only as armed (Game#armLater)
           if (!onBf && evt.obj !== src && !(rec.gy && src.zone === 'graveyard') && !src.emblem) continue;   // off the battlefield: only its own leaving (T16: an emblem's / a turn trigger's: any)
+          // mix180 g38 (Syr Konrad, the Grim countered: "a creature card is put into a graveyard from anywhere other than the battlefield"):
+          // its own move from elsewhere than the battlefield is heard only by a trigger about itself ("when ~ is put into a graveyard from
+          // anywhere"); a leaves-the-battlefield one looks back (603.10a), any other ability works on the battlefield only (113.6)
+          if (!onBf && evt.obj === src && evt.from && evt.from !== 'battlefield' && !rdV.self && !rdV.orSelf && !(rdV.anyOf || []).some(x => x && (x.self || x.orSelf)) && !(rec.gy && src.zone === 'graveyard') && !src.emblem) continue;
           if (!discHalf && !TLV.fits(this, rdV, evt, src, F, event)) continue;
           if (tr.once_each_turn && src.used && src.used['t' + rec.idx] === this.turnKey) continue;
           const batch = evt.batch;
@@ -5871,6 +5875,8 @@ class Game {
     if (src && src.def && srcCtl && srcCtl.you) { const k = this.dmgKey(); if (srcCtl.srcDealtKey !== k) { srcCtl.srcDealtKey = k; srcCtl.srcDealt = new Set(); } srcCtl.srcDealt.add((src.stolen && src.stolen.card) || src); }
     // T326 (Chandra, Fire of Kaladesh): "if Chandra has dealt 3 or more damage this turn": what this object dealt this turn
     if (src) { const k = this.dmgKey(); if (src.dealtAmtKey !== k) { src.dealtAmtKey = k; src.dealtAmt = 0; } src.dealtAmt += amount; }
+    // mix180 (Dragon Cultist: "if a source you controlled dealt 5 or more damage this turn"): the most one source of each controller dealt this turn
+    if (src && srcCtl && srcCtl.you) { const k = this.dmgKey(); if (srcCtl.srcMaxKey !== k) { srcCtl.srcMaxKey = k; srcCtl.srcMax = 0; } srcCtl.srcMax = Math.max(srcCtl.srcMax, src.dealtAmt || 0); }
     if (src && !to && pl) { const k = this.dmgKey(), v = pl.game || pl; if (src.dealtPlKey !== k) { src.dealtPlKey = k; src.dealtPl = new Map(); } src.dealtPl.set(v, (src.dealtPl.get(v) || 0) + amount); }   // trip3 (Vessel of the All-Consuming): what this object dealt each player this turn
     if (to) { const k = this.dmgKey(); if (to.dmgByKey !== k) { to.dmgByKey = k; to.dmgBy = new Map(); } to.dmgBy.set(srcCtl, (to.dmgBy.get(srcCtl) || 0) + amount); }
     if (to && src && src.def) { const k = this.dmgKey(); if (to.dmgSrcKey !== k) { to.dmgSrcKey = k; to.dmgSrcs = []; } to.dmgSrcs.push({ ctl: srcCtl, spell: src.zone === 'stack' || src.def.types.has('instant') || src.def.types.has('sorcery'), subs: src.zone === 'battlefield' ? F.subsOf(src.home || this, src) : (src.def.subLc || []) }); }   // t326 (Aegar, the Freezing Flame): the sources that damaged this object this turn (filter.js dmg_by_kinds)   // trip3 (Grothama): damage this object took this turn, per source controller
@@ -7621,6 +7627,7 @@ class Game {
           // Riders are not mana: "Spend this mana only to cast…" limits it (read with the ability: a.rdMana.only); a painland's
           // damage is not paid here.
           if (e.op === 'lose_life' && RM.painDamage(e, rec.a)) e = RM.painDamage(e, rec.a);   // T241: "This land deals 1 damage to you" filed as lose_life (Cabal Pit)
+          if (rec.reflex && rec.reflex.a.effects.includes(e)) continue;   // a1 (Rubble Rouser): the reflexive trigger's steps, queued as the mana is made (below)
           if (e.op !== 'add_mana') { if (e.op === 'damage') { hurts.push(e); if (e.rd ? e.rd.to === 'you' : e.target && e.target.who === 'you') pain += F.quantity(this, e.n, { src: obj }, 0) || 0; } continue; }
           const ctx = Object.assign({ src: obj }, vv && vv.ctx);
           // "If this creature has a +1/+1 counter on it, add three mana of that type instead" (Incubation Druid): a later add
@@ -7664,6 +7671,9 @@ class Game {
         // T157: "Sacrifice this artifact: Add {R}" with no {T} and nothing else to pay (the Ramos artifacts): its own source beside the tap (below)
         if (sac && !cost.tap && !mc && !extra && !cost.life && !cost.discard && !cost.other && !cost.remove_counter && !cost.untap_symbol && !opt0.riders && !opt0.filter) opt0.sacOnly = true;
         if (doublePool) opt0.doublePool = true;   // T342
+        // a1 (Rubble Rouser: "Add {R}. When you do, this creature deals 1 damage to each opponent"): the reflexive trigger (603.12) goes
+        // on the stack the next time a player would get priority, after the mana is made and spent (cards.js manaReflex)
+        if (rec.reflex) { const x0 = opt0.extra, rf = rec.reflex; opt0.extra = () => { if (x0) x0(); this.note(`    ${d.name}: "${rf.a.text}" triggers`); this.queue.push({ src: obj, rec: rf, evt: {} }); }; }
         options.push(opt0);
         if (modeAlts) for (const u of modeAlts.rest) options.push(Object.assign({}, opt0, { units: units.slice(0, modeAlts.at).concat(u, units.slice(modeAlts.at + modeAlts.k)) }));
         if (sac) oneShot = true;
@@ -9052,6 +9062,11 @@ class Game {
         // ("draw half X cards. Round down each time.": the data's "half X", the rounding in the ability's words; unsaid: up, the safer cap)
         { const hx = effs.find(e => e && e.op === 'draw' && e.n && e.n.kind === 'variable' && /^half x(?: cards)?(?:, rounded (?:down|up))?$/i.test(String(e.n.formula || '').trim()) && (!e.target || e.target.who === 'you'));
           if (hx) { const keep = this.you.library.length - 10, down = /down$/i.test(String(hx.n.formula).trim()) || /\bround down\b/i.test(String(d.text || '')); x = Math.min(x, down ? 2 * keep + 1 : 2 * keep); if (x < xLo) return null; } } }
+      // mix200 g48 (Earthquake X=11 at 4 life: "deals X damage to each creature without flying and each player"): X damage to each
+      // player, or X life we lose, on the AI's own cast: no more X than leaves it alive
+      if (!this.isHuman && this._xCapAsk && !(this.lifeFrozen && this.lifeFrozen())) {
+        const self = (d.statics || []).flatMap(r => (r.a && r.a.effects) || []).some(e => e && e.n && e.n.kind === 'x' && !e.condition && e.target && ((e.op === 'damage' && e.target.who === 'each_player' && !e.target.object) || (e.op === 'lose_life' && e.target.who === 'you')));
+        if (self) { x = Math.min(x, this.you.life - 1); if (x < xLo) return null; } }
       // T93: a mana-value cap (Lavinia's mv_lands lock) counts X as chosen (202.3e): no more X than keeps the spell under it.
       { const cap = this.table && this.table.mvCap ? this.table.mvCap(this, obj) : Infinity;
         if (cap < Infinity) { x = Math.min(x, Math.floor((cap - (d.mv || 0)) / cost.x)); if (x < xLo) return null; } }
@@ -14413,6 +14428,7 @@ class Game {
     if (attackers.length) {
       { const aw = this.turnLog('attackedWith'); for (const o of attackers) if (!aw.includes(o)) aw.push(o); }   // T326: "for each creature you attacked with this turn" (declared attackers, 508.1; each once, gone or not)
       for (const o of attackers) { o.attacking = true; o.attacksTurn = (o.attackedKey === this.turnKey ? o.attacksTurn || 0 : 0) + 1; o.attackedKey = this.turnKey; if (this.table) { o.foughtTurn = this.table.turnId(); o.foughtTick = this.table.fTick = (this.table.fTick || 0) + 1; } o.attackSeqs = (o.attackSeqs || []).concat(this.turnSeq).slice(-3); if (this.table) { const k = this.table.turnId(), pl = this.attackPlan && this.attackPlan.get(o); if (!o.attackedAt || o.attackedAt.turn !== k) o.attackedAt = { turn: k, seats: [] }; if (pl && pl.game) o.attackedAt.seats.push(pl.game.seat); const wb = this.walkerPlan && this.walkerPlan.get(o); if (wb && wb.def && wb.def.types && wb.def.types.has('battle')) o.attackedBattleAt = k; } if (!this.hasKw(o, 'vigilance') && !this.noAtkTapNow()) o.tapped = true; }
+      this.dirty();   // mix181 g30 (Valeron Wardens under Aragorn, Hornburg Hero's "attacking creatures you control have … renown 1"): what attacking grants, as the attack taps them
       this.tappedNow(attackers.filter(o => o.tapped), { declared: true });
       this.combat.attackers = attackers.slice(); this.combat.declared = attackers.slice();   // 506.5: tokens put onto the battlefield attacking were not declared
       this.formBands(attackers);   // trip3: banding (702.22c)
@@ -14883,7 +14899,6 @@ const K2_WRONG = {
   // scripts/sim-part-t279-test.js and its ward by sim-playtest-w1-test.js: T279)
   // ('Drudge Spell': its Skeleton and the token's regeneration are played by scripts/sim-part-t326-test.js batch 104: t326)
   // Sonnet B (exile-from-graveyard / discard-hand / sacrifice costs): sentences other than the cost that the kernel does not play right
-  'Rubble Rouser': '"{T}, Exile a card from your graveyard: Add {R}. When you do, this creature deals 1 damage to each opponent": a mana ability with a reflexive trigger is not modelled (here it uses the stack and cannot pay a cost as it is paid)',
   // ('Give // Take': its Take is played by scripts/sim-part-t326-test.js and sim-part-twin-test.js: tw a25)
   // K3 (splice, cipher, casualty cards): sentences other than the keyword that play wrong, found in kernel scenarios
 };

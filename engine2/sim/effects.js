@@ -642,6 +642,7 @@ const NOT_CARRIED = new Set(['mayYesFor', 'mayYesSeat', 'mayPre', 'tpNow', 'pick
 const kwactWhen = (ka, ctx) => !!(ka.when || new RegExp('\\b' + ka.words + '\\. when you do\\b', 'i').test(String((ctx && ctx.abilityText) || '')));
 const TDISC = require('./read/trigger_discard');   // T326 (thisWay: The Ancient One's reflexive discard trigger)
 const TSRCH = require('./read/trigger_searches_library');   // T326 (thisWay: a spell's reflexive search trigger)
+const MAY_PRICE_OPS = new Set(['tap', 'sacrifice', 'sacrifice_forced', 'discard', 'lose_life', 'pay_life']);   // (runList: an optional price before a reflexive "when you do")
 const REFLEX_IF = new Set(['power_becomes', 'attached_way', 'excess_reflex']);   // T326: reflexive triggers on what the step before did (read/branch.js)
 const reflexLeaf = e => !!(e && e.op !== 'branch' && (e.rdReflex || (e.condition && (RB.isReflexive(e.condition) || !!RB.reflexPay(e.condition)))));   // (rdReflex: RB.reflexSplit, no condition in the data)
 /** RF3: "you may pay {2}. When you do" (RB.reflexPay) as an effect's or a branch's condition. */
@@ -1668,8 +1669,9 @@ function chosenPlayer(g, e, ctx, ai) {
     if (!lost(pick) || (pick && pick.self)) { const o = g.livingOpps().find(q => lost({ opp: q }) && playerLegal(g, { opp: q }, ctx && ctx.src)); pick = o ? { opp: o } : null; } }
   /* tw a62 (Queza, Augur of Agonies: "Whenever you draw a card, target opponent loses 1 life and you gain 1 life", 28 triggers of a big draw at
      one opponent on 2 life, all but two fizzled): the fixed life loss or damage the same source's items on the stack already aim at a player
-     counts; one they will already kill is passed over for the opponent closest to dying */
-  if (pick && pick.opp && who === 'target_opponent' && !g.isHuman && g.table && ctx && ctx.src && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && e.n && e.n.kind === 'fixed' && e.n.value > 0) {
+     counts; one they will already kill is passed over for the opponent closest to dying (mix201 g44, Blood Artist's "target player
+     loses 1 life", a batch of deaths all aimed at an opponent at 1 life: a target player aimed at an opponent too) */
+  if (pick && pick.opp && (who === 'target_opponent' || who === 'target_player') && !g.isHuman && g.table && ctx && ctx.src && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && e.n && e.n.kind === 'fixed' && e.n.value > 0) {
     const same = it => it && it.g === g && it.ctx && it.ctx !== ctx && it.ctx.tpPick && ((it.obj && it.obj === ctx.src) || (it.src && it.src === ctx.src) || (it.ctx.src && it.ctx.src === ctx.src));
     const aimed = o => e.n.value * g.table.stack.filter(same).reduce((n, it) => n + [...it.ctx.tpPick.values()].filter(q => q && q.opp && (q.opp.game || q.opp) === (o.game || o)).length, 0);
     const left = o => { const h = o.game || o; return h && h.you ? h.you.life - aimed(o) : 1; };
@@ -18732,7 +18734,7 @@ function exilePermanents(g, e, ctx, rd, f) {
 
 /** T303: "… Then create that many …" right after a step that moved a group (Vengeful Regrowth's return, Day of the Dragons'
  *  exile all): the next step's "that many" is how many this step moved (ctx.amount); only when the next step says so. */
-function thatManyNext(ctx, n) { if (ctx && ctx.next && ((ctx.next.n && /^(?:up to )?that many$/i.test(String(ctx.next.n.formula || '').trim())) || (ctx.next.rd && ctx.next.rd.wantWords === 'that many'))) ctx.amount = n; }   // (T326: a reveal until that many, Mass Polymorph)
+function thatManyNext(ctx, n) { if (ctx && ctx.next && ((ctx.next.n && /^(?:up to )?that many$/i.test(String(ctx.next.n.formula || '').trim())) || (ctx.next.rd && (ctx.next.rd.wantWords === 'that many' || ctx.next.rd.thatMany)))) ctx.amount = n; }   // (T326: a reveal until that many, Mass Polymorph)
 const CHAOS_WIN = /^if you win the flip, you gain 1 life and target opponent loses 1 life, and you decide whether to flip again\.?$/i;
 const CHAOS_LOSE = /^if you lose the flip, you lose 1 life and that opponent gains 1 life, and that player decides whether to flip again\.?$/i;
 /** trip3 (Game of Chaos): the flips, the stakes 1, 2, 4, …; the opponent is the one targeted (the lose_life step's). The winner of a
@@ -26267,7 +26269,10 @@ function runList0(g, list, ctx) {
         ctx.prevDid = d0; any = any || d0 || d1; continue;
       }
       if (!ctx.announcing && ((e.op !== 'modal' && e.op !== 'branch') || (M && M.span === 'all')) && OPT.askedByRun(M) && ctx.mayAsked !== e) {
-        const yes = g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, M.words) : g.pilot.chooseOptional ? !!g.pilot.chooseOptional(g, ctx, M, e) : true;
+        // mix188 g22 (Spider-Man, To the Rescue: "you may tap him. When you do, another target nonattacking creature you control gains
+        // indestructible", alone on our side): the AI pays no optional price whose reflexive "when you do" has no legal target
+        const nx = list[list.indexOf(e) + 1], noReflex = !g.pilot.chooseMay && MAY_PRICE_OPS.has(e.op) && !!nx && nx.op === 'branch' && !!nx.condition && RB.isReflexive(nx.condition) && Array.isArray(nx.sub) && !!g.targetsAvailable && !g.targetsAvailable(nx.sub, ctx.src);
+        const yes = !noReflex && (g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, M.words) : g.pilot.chooseOptional ? !!g.pilot.chooseOptional(g, ctx, M, e) : true);
         if (!yes) { g.note(`    ${g.name} declines: ${M.words}`); ctx.prevDid = false; if (M.span === 'all') break; continue; }   // (T81: the choice covers the whole ability)
         ctx.mayAsked = e; ctx.mayAskedRd = e.rd || null; ctx.mayYesFor = e; ctx.mayYesSeat = g; } }
     // "That player" / "target player" on an Aura that enchants a player (a curse) is the enchanted player.

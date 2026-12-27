@@ -1192,6 +1192,54 @@ row('The City on the Edge of Forever', () => {
   check('the Human gone: Hill Giant phases in at the next untap step', H.bf('op').includes('Hill Giant'), H.bf('op'));
 });
 
+console.log('A card\'s trigger about other cards does not hear its own move off the stack / out of a hand (mix180 g38: Syr Konrad, the Grim countered by Mana Drain dealt 1 to each opponent and killed one at 1 life)');
+row('Syr Konrad, the Grim off the battlefield', () => {
+  const H = table(['Syr Konrad, the Grim', 'Hill Giant', 'Swamp x20']); const g = H.G('me');
+  const k = H.put('me:Syr Konrad, the Grim', 'hand'); g.move(k, 'graveyard'); H.settle();
+  check('Syr Konrad put into the graveyard from a hand: no damage', H.G('op').you.life === 40 && H.G('op2').you.life === 40, [H.G('op').you.life, H.log(/./, 4)]);
+  const H2 = table(['Syr Konrad, the Grim', 'Hill Giant', 'Swamp x20']); const g2 = H2.G('me');
+  H2.put('me:Syr Konrad, the Grim'); const hg = H2.put('me:Hill Giant', 'hand'); g2.move(hg, 'graveyard'); H2.settle();
+  check('on the battlefield it still hears a creature card discarded: 1 to each opponent', H2.G('op').you.life === 39 && H2.G('op2').you.life === 39, [H2.G('op').you.life, H2.log(/./, 4)]);
+});
+
+console.log('"if a source you controlled dealt 5 or more damage this turn" (mix180 g30: Dragon Cultist\'s granted end-step trigger was a gap)');
+row('Dragon Cultist', () => {
+  for (const atk of [true, false]) {
+    const H = table(['Dragon Cultist', 'Craw Wurm', 'Mountain x20']); H.put('me:Dragon Cultist'); const w = H.put('me:Craw Wurm'); w.isCommander = true; w.sick = false; H.G('me').commander = w;
+    H.turn('me', atk ? { attack: [['me:Craw Wurm', 'op']] } : {});
+    check(`Craw Wurm (commander) ${atk ? 'dealt 6' : 'dealt nothing'}: ${atk ? 'a' : 'no'} Dragon at the end step`, H.bf('me').includes('Dragon') === atk, [H.bf('me'), H.G('op').you.life]);
+    check(`attack ${atk}: no gap`, !H.skips().length, H.skips());
+  }
+});
+
+console.log('What attacking grants, as the attack taps it (mix181 g30: Valeron Wardens under Aragorn\'s "attacking creatures you control have … renown 1", asked as a becomes-tapped listener heard the attack: a gap)');
+row('Valeron Wardens attacking under Aragorn, Hornburg Hero', () => {
+  const H = table(['Aragorn, Hornburg Hero', 'Valeron Wardens', 'Armored Scrapgorger', 'Plains x20']); const g = H.G('me');
+  H.put('me:Aragorn, Hornburg Hero'); const v = H.put('me:Valeron Wardens'); v.sick = false; H.put('me:Armored Scrapgorger');
+  const tl = g.turnLog.bind(g); g.turnLog = (k, ...r) => { if (k === 'attackedWith') g.chars(v); return tl(k, ...r); };   // what it is, read as it is declared
+  H.turn('me', { attack: [['me:Valeron Wardens', 'op']] });
+  check('no gap: its renown 1 has its number', !H.skips().length, H.skips());
+  // (the same game: the granted renown 1 resolved first, so the printed renown 2 found it renowned: one counter, not two)
+  check('renown 2 resolves first: two +1/+1 counters', (v.counters || {})['+1/+1'] === 2 && v.renowned, [v.counters, H.log(/renown/, 6)]);
+});
+
+console.log('An optional price whose reflexive "when you do" has no legal target is not paid (mix188 g22: Spider-Man, To the Rescue tapped himself with no other creature)');
+row('Spider-Man, To the Rescue', () => {
+  for (const bear of [false, true]) {
+    const H = table(['Spider-Man, To the Rescue', 'Grizzly Bears', 'Plains x8']); const g = H.G('me');
+    const b = bear ? H.put('me:Grizzly Bears') : null; const s = H.put('me:Spider-Man, To the Rescue'); H.settle();
+    check(`${bear ? 'with' : 'without'} Grizzly Bears: ${bear ? 'taps, the Bears indestructible' : 'stays untapped'}`, bear ? s.tapped && g.hasKw(b, 'indestructible') : !s.tapped, [s.tapped, H.log(/Spider|indestructible|declines/, 6)]);
+  }
+});
+
+console.log('A target player our stacked losses already kill is passed over (mix201 g44: Blood Artist\'s batch of triggers all aimed at an opponent at 1 life, the rest fizzled)');
+row('Blood Artist', () => {
+  const H = table(['Blood Artist', 'Grizzly Bears', 'Hill Giant', 'Memnite', 'Plains x8']); const g = H.G('me');
+  H.put('me:Blood Artist'); const bs = ['Grizzly Bears', 'Hill Giant', 'Memnite'].map(n => H.put('me:' + n)); H.G('op').you.life = 1; const life = g.you.life;
+  for (const b of bs) g.destroy(b); H.settle();
+  check('op out, op2 loses 2, we gain 3', H.G('op').you.life <= 0 && H.G('op2').you.life === 38 && g.you.life === life + 3, [H.G('op').you.life, H.G('op2').you.life, g.you.life - life, H.log(/Blood Artist|fizzle/, 8)]);
+});
+
 console.log('A player who leaves the game takes their permanents with them (800.4a) (r3 game 108: the Stasis of a player who was out kept every untap step skipped to round 25)');
 row('Stasis of a player who left', () => {
   const H = table(['Grizzly Bears', 'Forest x20'], ['Stasis', 'Island x8']); const g = H.G('me'), op = H.G('op');
@@ -2196,6 +2244,53 @@ row("Shanid: playing a legendary land draws and loses 1 life", () => {
   H.put("me:Shanid, Sleepers' Scourge"); const n = g.you.hand.length, life = g.you.life;
   for (const nm of ['Trenzalore Clocktower', 'Forest']) { const o = H.put('me:' + nm, 'hand'); g.you.landsPlayed = 0; g.playLand(o); H.settle(); }
   check('Shanid: one draw, 1 life, for the Clocktower only', g.you.hand.length - n === 1 && g.you.life === life - 1, [g.you.hand.length - n, life - g.you.life]);
+});
+
+// mix172/174 (a1): "Whenever one or more creatures you control deal combat damage to a player" (Tadeas, Juniper Ascendant; Captain
+// Janeway, Endgame's Officers): the subject's ", to a player" tail was unread, so every look at the subject (the pilot's attack
+// weighing among them) was a gap and no creature fit
+row('Tadeas / Captain Janeway: "one or more … you control, to a player" reads as the creature words alone', () => {
+  for (const [nm, fit] of [['Tadeas, Juniper Ascendant', 'Grizzly Bears'], ['Captain Janeway, Endgame', 'Captain Janeway, Endgame'], ['Kaito, Cunning Infiltrator', 'Grizzly Bears']]) {
+    const { H, g } = turn(['Savannah Lions', nm, 'Grizzly Bears', 'Forest x20'], ['Plains x8'], (H, g) => { H.put('me:' + nm); H.put('me:Grizzly Bears'); });
+    const src = g.bf.find(o => o.def.name === nm), a = src.def.abilities.find(x => x.trigger && x.trigger.event === 'deal_combat_damage');
+    const ok = F.matches(g, a.trigger.subject, g.bf.find(o => o.def.name === fit), src) !== false;
+    check(`${nm}: its own kind of creature fits the subject, no gap`, ok && !H.skips().length, [ok, H.skips()]);
+  }
+});
+
+// mix17x (a1): Glimpse of Tomorrow ("Shuffle all permanents you own into your library, then reveal that many cards from the top of your
+// library. Put all non-Aura permanent cards revealed this way onto the battlefield …"): "that many" had no count, the reveal was a gap
+row('Glimpse of Tomorrow: "that many" is the number of permanents shuffled in', () => {
+  const H = table(['Grizzly Bears', 'Glimpse of Tomorrow', 'Hill Giant x3', 'Forest x20'], ['Plains x8']); const g = H.G('me');
+  g.you.library.filter(o => !o.def.isPermanent).forEach(o => g.move(o, 'exile'));
+  puts(H, 'me', 'Forest', 3); H.put('me:Hill Giant'); const lib = g.you.library.length;
+  H.cast('me:Glimpse of Tomorrow', { mode: 'free' });
+  check('Glimpse: four in, four revealed and back, no gap', g.bf.length === 4 && g.you.library.length === lib && did(H.log(/./, 40), /reveals 4 cards/) && !H.skips().length, [H.bf('me'), g.you.library.length - lib, H.skips()]);
+});
+
+// mix17x (a1): Rubble Rouser ("{T}, Exile a card from your graveyard: Add {R}. When you do, this creature deals 1 damage to each
+// opponent."): a mana ability with a reflexive trigger (605.1a, 603.12) was blocked as unmodelled; it now pays a spell and pings
+row('Rubble Rouser: its mana pays a spell, exiles the graveyard card, and its reflexive trigger hits each opponent', () => {
+  const H = table(['Savannah Lions', 'Rubble Rouser', 'Hill Giant', 'Mountain x20']); const g = H.G('me');
+  const r = H.put('me:Rubble Rouser'); puts(H, 'me', 'Mountain', 3); const gb = H.put('me:Mountain', 'graveyard');
+  const l0 = [H.G('op').you.life, H.G('op2').you.life];
+  H.cast('me:Hill Giant', { noMana: true });
+  check('Rubble Rouser: Hill Giant cast off three Mountains and the Rouser, the graveyard Mountain exiled, 1 to each opponent, no gap',
+    H.bf('me').includes('Hill Giant') && r.tapped && gb.zone === 'exile' && H.G('op').you.life === l0[0] - 1 && H.G('op2').you.life === l0[1] - 1 && !H.skips().length,
+    [H.bf('me'), gb.zone, H.G('op').you.life - l0[0], H.G('op2').you.life - l0[1], H.skips()]);
+});
+
+// mix190 g44 (a1): a game of 300 Scute Swarms stalled for half an hour asking Brawn's graveyard condition ("As long as this card is in
+// your graveyard and you control a Forest, creatures you control have trample") once for each creature at each look; it is the same
+// for all of them, worked out once per epoch (Game#_staticCond _boardOnly, marked in cards.js)
+row('Brawn: its graveyard condition is asked once for all the creatures it covers, and still follows the Forest', () => {
+  const ns = ['Centaur Courser', 'Craw Wurm', 'Elvish Warrior', 'Grizzly Bears', 'Hill Giant', 'Memnite', 'Goblin Piker'];
+  const H = table(['Savannah Lions', 'Brawn'].concat(ns, ['Forest x20'])); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); const fo = H.put('me:Forest'); const b = H.put('me:Brawn', 'graveyard'); const cs = ns.map(x => H.put('me:' + x));
+  const orig = F.condition; let n = 0; F.condition = function (gg, c, ctx) { if (ctx && ctx.src === b) n++; return orig.apply(this, arguments); };
+  let tr = 0; try { if (g.dirty) g.dirty(); tr = cs.filter(o => g.chars(o).keywords.has('trample')).length; } finally { F.condition = orig; }
+  g.move(fo, 'graveyard'); if (g.dirty) g.dirty(); const after = cs.filter(o => g.chars(o).keywords.has('trample')).length;
+  check('Brawn: seven creatures trample, one condition asked; none once the Forest is gone', tr === 7 && n === 1 && after === 0, [tr, n, after]);
 });
 
 // ── D4f audit (27 Dec): five 50-card audits, 25 cards that played wrong, every one silent ──

@@ -772,7 +772,9 @@ function classify(e, rd, w0, at, a, def) {
     } }
   // T20: "Look at twice X cards from the top of your library" (Stargaze): the effect's own amount (e.n 'twice X', filter.js quantity)
   if (/^(?:reveal|look at) twice x cards from the top of your library$/.test(w) && e.n && /^twice x$/i.test(String(e.n.formula || '').trim())) return set('top', { whose: 'you', n: null });
-  if ((m = /^(reveal|look at) that many cards from the top of your library$/.exec(w))) { if (!e.n) return unread(w); return set('top', { whose: 'you', n: null }); }
+  // (a1, Glimpse of Tomorrow: "Shuffle all permanents you own into your library, then reveal that many cards …"): thatMany, so the step
+  // before (effects.js thatManyNext) hands its count on as "that many"
+  if ((m = /^(reveal|look at) that many cards from the top of your library$/.exec(w))) { if (!e.n) return unread(w); return set('top', { whose: 'you', n: null, thatMany: true }); }
   // P45b: another player reveals until (Polymorph, Proteus Staff, Transmogrify, Shape Anew): whose library, and what the
   // effects after it do with the card found ("The player puts that card onto the battlefield") and with the rest ("then
   // shuffles all other cards revealed this way into their library" / "and the rest on the bottom of their library in any
