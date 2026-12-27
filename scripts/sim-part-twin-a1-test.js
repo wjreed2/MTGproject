@@ -202,5 +202,15 @@ row('Akiri, Fearless Voyager', () => {
   check('both creatures attack', log.some(s => /attack with .*Akiri.*Hill Giant|attack with .*Hill Giant.*Akiri/.test(s)), log);
 });
 
+console.log('"Target creature becomes prepared" goes on a creature with a prepare spell (a204 game 9: Hexhaven Dueling Arena aimed at Krile Baldesion, "cannot become prepared")');
+row('Hexhaven Dueling Arena', () => {
+  const { H, g, log } = turn(['Hexhaven Dueling Arena', 'Joined Researchers // Secret Rendezvous', 'Craw Wurm', 'Island x20', 'Doomed Traveler x5'], ['Plains x8'], (H, g) => {
+    puts(H, 'me', 'Island', 6); H.put('me:Hexhaven Dueling Arena'); H.put('me:Craw Wurm'); H.put('me:Joined Researchers // Secret Rendezvous');
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  check('no "cannot become prepared"', !log.some(s => /cannot become prepared/.test(s)), log);
+  check('Joined Researchers becomes prepared', log.some(s => /Joined Researchers \/\/ Secret Rendezvous becomes prepared/.test(s)), log);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

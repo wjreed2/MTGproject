@@ -8400,6 +8400,11 @@ const OPS = {
       : e.target && e.target.object && /^auras, equipment, and modified creatures you control$/i.test(String(e.target.object.text || '').trim()) ? g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && (o.def.isAura || o.def.isEquipment || (g.isCreature(o) && ((!!o.counters && Object.values(o.counters).some(v => v > 0)) || g.bf.some(x => x.attachedTo === o && (x.def.isEquipment || x.def.isAura))))))
       // D4f (Everybody Lives!: "All creatures gain hexproof and indestructible"): every player's, not only yours
       : e.target && e.target.object && e.target.object.all && e.target.object.controller === 'any' && !isTargeted(e) && !rd.anaphor && !rd.lastRef ? (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (!(e.target.object.types || []).includes('creature') || h.isCreature(o)) && F.matches(h, Object.assign({}, e.target.object, { controller: null, all: null }), o, ctx.src)))
+      // (a204 game 9: Hexhaven Dueling Arena, "Target creature becomes prepared", aimed at Krile Baldesion, which has no prepare spell,
+      // three turns running): the AI aims at a creature of its own that can become prepared (722.3a), the one with the costliest spell
+      : rd.form === 'prepared' && !g.isHuman && isTargeted(e) ? chosen(g, e, ctx, () => { const n = (e.target && e.target.n_targets) || 1;
+          const c = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o) && o.def.prepDef && !o.prepared && legalTarget(g, o, { src: ctx.src }));
+          return c.sort((a, b) => ((b.def.prepDef.mv || 0) - (a.def.prepDef.mv || 0))).slice(0, n); })
       : ownTargets(g, e, ctx, Object.assign(permWide(e) ? { creatures: false } : {}, { anyController: true }));
     if (ctx.announcing) return targets.length > 0;
     // T39: "Target creature becomes prepared" (722.3a): only a creature with a prepare spell, not prepared already
