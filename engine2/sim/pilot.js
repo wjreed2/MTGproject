@@ -4718,9 +4718,17 @@ function makePilot(options) {
       // while its caster's life is healthy (15 or more)
       if (src && src.def && !src.def.isPermanent && g.you.life >= 15) { const es = spellEffects(src.def);
         if (es.length && es.some(e => e.op === 'gain_life') && es.every(e => e.op === 'gain_life' || e.op === 'sacrifice_forced' || e.op === 'sacrifice')) return []; }
+      // (house78, Plumb the Forbidden at 6 life: fourteen creatures sacrificed, "copy it for each creature sacrificed this way. You draw a card
+      // and you lose 1 life"): each copy is another loss of ours: no more copies than our life (and library) bears
+      let cap = max || Infinity;
+      if (src && src.def && !src.def.isPermanent && /\bcopy (?:it|this spell) for each [a-z ]*?sacrificed this way\b/i.test(String(src.def.text || ''))) {
+        const es = spellEffects(src.def), per = es.reduce((k, e) => k + (e && e.op === 'lose_life' && !e.condition && (!e.target || e.target.who === 'you') && e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : 0), 0) + es.reduce((k, e) => k + (e && e.op === 'draw' && !e.condition && (!e.target || e.target.who === 'you') && e.n && e.n.kind === 'fixed' ? (+e.n.value || 0) * drawToll(g) : 0), 0);
+        const dr = es.reduce((k, e) => k + (e && e.op === 'draw' && !e.condition && (!e.target || e.target.who === 'you') && e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : 0), 0);
+        if (per > 0) cap = Math.min(cap, Math.max(0, Math.floor((g.you.life - 1) / per) - 1));
+        if (dr > 0) cap = Math.min(cap, Math.max(0, Math.floor(g.you.library.length / dr) - 1)); }
       const worth = back ? back.power + back.toughness : 0;
       const small = o => back && g.isCreature(o) && g.chars(o).power + g.chars(o).toughness <= worth - 2 && (o.isToken || ((o.def.mv || 0) <= 2 && !o.def.manaAbilities.length));
-      return cands.filter(o => o !== src && !o.isCommander && ((o.isToken && (!g.isCreature(o) || g.chars(o).power <= 1)) || small(o))).slice(0, max || Infinity);
+      return cands.filter(o => o !== src && !o.isCommander && ((o.isToken && (!g.isCreature(o) || g.chars(o).power <= 1)) || small(o))).slice(0, cap);
     },
     /** K5 soulbond (702.95a): the creature to pair `src` with (cands: the unpaired creatures the trigger allows), or null.
      *  The AI pairs with the creature with the most power (both share the bonus). */

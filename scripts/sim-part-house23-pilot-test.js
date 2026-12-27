@@ -2982,6 +2982,13 @@ row('the instant-speed gates judge the life a painful payment leaves: Anguished 
     check(`Anguished Unmaking at ${life} life, its {W} from Caves of Koilos: ${gate ? 'held' : 'may be cast'}`, !!gate === held, []);
   }
 });
+row('Plumb the Forbidden ("copy it for each creature sacrificed this way. You draw a card and you lose 1 life") sacrifices no more than our life bears (house78)', () => {
+  for (const [life, most] of [[6, 4], [30, 10]]) {
+    let n = null;
+    turn(['Plumb the Forbidden', 'Ornithopter of Paradise x10', 'Swamp x30'], ['Island x8'], (H, g) => { const ts = []; for (let i = 0; i < 10; i++) { const o = H.put('me:Ornithopter of Paradise'); o.isToken = true; ts.push(o); } const c = H.put('me:Plumb the Forbidden', 'hand'); g.you.life = life; n = g.pilot.chooseSacAny(g, ts, c, 99).length; });
+    check(`Plumb the Forbidden at ${life} life with ten 0/2 tokens: ${n} sacrificed (at most ${most})`, n <= most && (life < 10 || n === 10), []);
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
