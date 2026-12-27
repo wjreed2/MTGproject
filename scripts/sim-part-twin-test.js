@@ -2033,5 +2033,18 @@ row('Brilliant Wings: moved only onto a better creature', () => {
   check('Brilliant Wings: stays on the Wurm', c.on === 'Craw Wurm' && !did(c.log, /pays \{1\}/), c.log);
 });
 
+// tw a179 g32 / g16: Walking Atlas ("{T}: You may put a land card from your hand onto the battlefield") tapped with no land in hand;
+// Lady Octopus ("{T}: You may cast an artifact spell from your hand with mana value … ingenuity counters …") tapped with no artifact
+row('Walking Atlas / Lady Octopus: not tapped with no card in hand to put or cast', () => {
+  const atlas = land => turn(['Hill Giant', 'Walking Atlas', 'Forest', 'Craw Wurm x40'], ['Plains x30'], (H, g) => {
+    H.put('me:Walking Atlas'); if (land) H.put('me:Forest', 'hand'); }).log;
+  const oct = () => turn(['Hill Giant', 'Lady Octopus, Inspired Inventor', 'Craw Wurm x40'], ['Plains x30'], (H, g) => {
+    H.put('me:Lady Octopus, Inspired Inventor'); }).log;
+  const a0 = atlas(false), a1 = atlas(true), o0 = oct();
+  check('Walking Atlas: not tapped with no land left in hand', !did(a0, /activate Walking Atlas/), a0.filter(s => /Atlas|Forest/.test(s)));
+  check('Walking Atlas: puts the second land', did(a1, /put Forest onto the battlefield from hand/), a1.filter(s => /Atlas|Forest/.test(s)));
+  check('Lady Octopus: not tapped with no artifact in hand', !did(o0, /activate Lady Octopus/), o0.filter(s => /Octopus/.test(s)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
