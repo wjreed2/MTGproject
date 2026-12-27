@@ -18655,7 +18655,7 @@ function exilePermanents(g, e, ctx, rd, f) {
 
 /** T303: "… Then create that many …" right after a step that moved a group (Vengeful Regrowth's return, Day of the Dragons'
  *  exile all): the next step's "that many" is how many this step moved (ctx.amount); only when the next step says so. */
-function thatManyNext(ctx, n) { if (ctx && ctx.next && ((ctx.next.n && /^(?:up to )?that many$/i.test(String(ctx.next.n.formula || '').trim())) || (ctx.next.rd && ctx.next.rd.wantWords === 'that many'))) ctx.amount = n; }   // (T326: a reveal until that many, Mass Polymorph)
+function thatManyNext(ctx, n) { if (ctx && ctx.next && ((ctx.next.n && /^(?:up to )?that many$/i.test(String(ctx.next.n.formula || '').trim())) || (ctx.next.rd && (ctx.next.rd.wantWords === 'that many' || ctx.next.rd.thatMany)))) ctx.amount = n; }   // (T326: a reveal until that many, Mass Polymorph)
 const CHAOS_WIN = /^if you win the flip, you gain 1 life and target opponent loses 1 life, and you decide whether to flip again\.?$/i;
 const CHAOS_LOSE = /^if you lose the flip, you lose 1 life and that opponent gains 1 life, and that player decides whether to flip again\.?$/i;
 /** trip3 (Game of Chaos): the flips, the stakes 1, 2, 4, …; the opponent is the one targeted (the lose_life step's). The winner of a

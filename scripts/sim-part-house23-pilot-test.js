@@ -3362,6 +3362,51 @@ row("the draws our Ohran Frostfang takes for each attacker's hit are added up ag
     check(left === 2 ? 'one Lion attacks, not decked' : 'the Lions attack', left === 2 ? /attack with Savannah Lions$/.test(atk) && !did(r.log, /me is out/) : /3× Savannah Lions/.test(atk), [atk, r.g.you.library.length, r.log.filter(s => /out/.test(s)).slice(0, 3)]);
   }
 });
+
+row('a copy of a one-target removal ability with no other legal target is not paid for: Rings of Brighthearth on Arcum Dagsson (mix183 g33)', () => {
+  const r = turn(['Arcum Dagsson', 'Rings of Brighthearth', 'Island x30'], ['Solemn Simulacrum', 'Plains x8'], (H, g) => { lands(H, 4, 'Island'); H.put('me:Arcum Dagsson').sick = false; H.put('me:Rings of Brighthearth'); H.put('op:Solemn Simulacrum'); });
+  check('Arcum Dagsson activated, its ability not copied', did(r.log, /activate Arcum Dagsson/) && !did(r.log, /copy Arcum Dagsson/) && !did(r.log, /fizzles/), r.log.filter(x => /Arcum|Rings|pays|copy|fizzle/.test(x)));
+});
+
+
+row("a spell whose own draws make our end-step hand loss lethal is held: Divination (\"Draw two cards\") beside our own Vislor Turlough as our only card, at 3 life held (castGate), at 4 castable (mix177 g3, Sign in Blood)", () => {
+  for (const [life, held] of [[3, true], [4, false]]) {
+    const H = mk({ me: ['Savannah Lions', 'Divination', 'Vislor Turlough', 'Island x40'], op: ['Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); lands(H, 3, 'Island'); H.put('me:Vislor Turlough'); { const v = H.G('op').bf.find(o => o.def.name === 'Vislor Turlough'); if (v && v.stolen && v.stolen.back) v.stolen.back(); }
+    const dv = H.put('me:Divination', 'hand'); g.table.active = g; g.you.life = life;
+    check(`Divination at ${life} life: ${held ? 'held' : 'castable'}`, makePilot().freeCastGate(g, dv) === held, [g.you.hand.length, g.bf.map(nm)]);
+  }
+});
+
+row('doubled enters fight triggers aim at two different creatures: Kogla, the Titan Ape under Panharmonicon (mix184 g37: both fought The Traveler, the second fizzled)', () => {
+  const r = turn(['Kogla, the Titan Ape', 'Panharmonicon', 'Forest x30'], ['Grizzly Bears', 'Hill Giant', 'Plains x8'], (H, g) => { lands(H, 4, 'Forest'); lands(H, 3, 'Mountain'); H.put('me:Panharmonicon'); H.put('me:Kogla, the Titan Ape', 'hand'); H.put('op:Grizzly Bears'); H.put('op:Hill Giant'); });
+  check('Kogla cast; Grizzly Bears and Hill Giant both fought and died, nothing fizzles', did(r.log, /cast Kogla/) && !r.H.bf('op').includes('Grizzly Bears') && !r.H.bf('op').includes('Hill Giant') && !did(r.log, /fizzles/), [r.H.bf('op'), r.log.filter(x => /Kogla|target|fight|fizzle/.test(x))]);
+});
+
+
+row("an optional creature token whose entering costs us all our life is declined: Pawn of Ulamog's Eldrazi Spawn at 1 life under an opponent's Suture Priest, taken at 20 (mix179 g21)", () => {
+  for (const life of [1, 20]) {
+    const H = mk({ me: ['Savannah Lions', 'Pawn of Ulamog', 'Hill Giant', 'Swamp x30'], op: ['Suture Priest', 'Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    H.put('me:Pawn of Ulamog'); const hg = H.put('me:Hill Giant'); H.put('op:Suture Priest'); g.you.life = life;
+    g.destroy(hg); H.settle();
+    const spawn = g.bf.some(o => o.def.name === 'Eldrazi Spawn');
+    check(life === 1 ? 'no Spawn, alive at 1' : 'Spawn made at 20', life === 1 ? !spawn && g.you.life > 0 : spawn, [g.you.life, g.bf.map(nm)]);
+  }
+});
+
+row('a "doesn\'t untap" trigger is not aimed at the creature our bounce trigger on the stack takes: Kefnet\'s Monument beside Hammerhead Tyrant (mix185 g12, x7)', () => {
+  const r = turn(['Hammerhead Tyrant', "Kefnet's Monument", 'Wind Drake', 'Island x30'], ['Grizzly Bears', 'Hill Giant', 'Plains x8'], (H, g) => { lands(H, 6, 'Island'); H.put('me:Hammerhead Tyrant'); H.put("me:Kefnet's Monument"); H.put('me:Wind Drake', 'hand'); H.put('op:Grizzly Bears'); H.put('op:Hill Giant'); });
+  const aims = r.log.filter(x => /^\[1\]\s+targeting /.test(x));
+  check('Wind Drake cast; the two triggers aim at two different creatures', did(r.log, /cast Wind Drake/) && aims.length === 2 && aims[0] !== aims[1], aims);
+});
+
+console.log('A creature type chosen for protection from it is the opponents\', not ours (mix186 g18: Riders of Gavony chose Human, so our own Human Luminarch Aspirant could not target itself)');
+row('Riders of Gavony', () => {
+  const { log } = turn(['Riders of Gavony', 'Plains x8'], ['Hill Giant', 'Plains x8'], (H, g) => { lands(H, 4, 'Plains'); H.put('op:Hill Giant'); H.put('me:Riders of Gavony', 'hand'); });
+  check('Riders of Gavony: cast, chooses giant', did(log, /Riders of Gavony: chooses giant/), log.filter(s => /Riders|chooses/.test(s)));
+});
+
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

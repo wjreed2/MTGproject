@@ -7622,6 +7622,7 @@ class Game {
           // Riders are not mana: "Spend this mana only to cast…" limits it (read with the ability: a.rdMana.only); a painland's
           // damage is not paid here.
           if (e.op === 'lose_life' && RM.painDamage(e, rec.a)) e = RM.painDamage(e, rec.a);   // T241: "This land deals 1 damage to you" filed as lose_life (Cabal Pit)
+          if (rec.reflex && rec.reflex.a.effects.includes(e)) continue;   // a1 (Rubble Rouser): the reflexive trigger's steps, queued as the mana is made (below)
           if (e.op !== 'add_mana') { if (e.op === 'damage') { hurts.push(e); if (e.rd ? e.rd.to === 'you' : e.target && e.target.who === 'you') pain += F.quantity(this, e.n, { src: obj }, 0) || 0; } continue; }
           const ctx = Object.assign({ src: obj }, vv && vv.ctx);
           // "If this creature has a +1/+1 counter on it, add three mana of that type instead" (Incubation Druid): a later add
@@ -7665,6 +7666,9 @@ class Game {
         // T157: "Sacrifice this artifact: Add {R}" with no {T} and nothing else to pay (the Ramos artifacts): its own source beside the tap (below)
         if (sac && !cost.tap && !mc && !extra && !cost.life && !cost.discard && !cost.other && !cost.remove_counter && !cost.untap_symbol && !opt0.riders && !opt0.filter) opt0.sacOnly = true;
         if (doublePool) opt0.doublePool = true;   // T342
+        // a1 (Rubble Rouser: "Add {R}. When you do, this creature deals 1 damage to each opponent"): the reflexive trigger (603.12) goes
+        // on the stack the next time a player would get priority, after the mana is made and spent (cards.js manaReflex)
+        if (rec.reflex) { const x0 = opt0.extra, rf = rec.reflex; opt0.extra = () => { if (x0) x0(); this.note(`    ${d.name}: "${rf.a.text}" triggers`); this.queue.push({ src: obj, rec: rf, evt: {} }); }; }
         options.push(opt0);
         if (modeAlts) for (const u of modeAlts.rest) options.push(Object.assign({}, opt0, { units: units.slice(0, modeAlts.at).concat(u, units.slice(modeAlts.at + modeAlts.k)) }));
         if (sac) oneShot = true;
@@ -14380,6 +14384,7 @@ class Game {
     if (attackers.length) {
       { const aw = this.turnLog('attackedWith'); for (const o of attackers) if (!aw.includes(o)) aw.push(o); }   // T326: "for each creature you attacked with this turn" (declared attackers, 508.1; each once, gone or not)
       for (const o of attackers) { o.attacking = true; o.attacksTurn = (o.attackedKey === this.turnKey ? o.attacksTurn || 0 : 0) + 1; o.attackedKey = this.turnKey; if (this.table) { o.foughtTurn = this.table.turnId(); o.foughtTick = this.table.fTick = (this.table.fTick || 0) + 1; } o.attackSeqs = (o.attackSeqs || []).concat(this.turnSeq).slice(-3); if (this.table) { const k = this.table.turnId(), pl = this.attackPlan && this.attackPlan.get(o); if (!o.attackedAt || o.attackedAt.turn !== k) o.attackedAt = { turn: k, seats: [] }; if (pl && pl.game) o.attackedAt.seats.push(pl.game.seat); const wb = this.walkerPlan && this.walkerPlan.get(o); if (wb && wb.def && wb.def.types && wb.def.types.has('battle')) o.attackedBattleAt = k; } if (!this.hasKw(o, 'vigilance') && !this.noAtkTapNow()) o.tapped = true; }
+      this.dirty();   // mix181 g30 (Valeron Wardens under Aragorn, Hornburg Hero's "attacking creatures you control have … renown 1"): what attacking grants, as the attack taps them
       this.tappedNow(attackers.filter(o => o.tapped), { declared: true });
       this.combat.attackers = attackers.slice(); this.combat.declared = attackers.slice();   // 506.5: tokens put onto the battlefield attacking were not declared
       this.formBands(attackers);   // trip3: banding (702.22c)
@@ -14847,7 +14852,6 @@ const K2_WRONG = {
   // scripts/sim-part-t279-test.js and its ward by sim-playtest-w1-test.js: T279)
   // ('Drudge Spell': its Skeleton and the token's regeneration are played by scripts/sim-part-t326-test.js batch 104: t326)
   // Sonnet B (exile-from-graveyard / discard-hand / sacrifice costs): sentences other than the cost that the kernel does not play right
-  'Rubble Rouser': '"{T}, Exile a card from your graveyard: Add {R}. When you do, this creature deals 1 damage to each opponent": a mana ability with a reflexive trigger is not modelled (here it uses the stack and cannot pay a cost as it is paid)',
   // ('Give // Take': its Take is played by scripts/sim-part-t326-test.js and sim-part-twin-test.js: tw a25)
   // K3 (splice, cipher, casualty cards): sentences other than the keyword that play wrong, found in kernel scenarios
 };

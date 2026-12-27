@@ -174,6 +174,9 @@ function enterChoices(def) {
     // tw a27 (Iona, Shield of Emeria): "choose a color" for "Your opponents can't cast spells of the chosen color": a choice that harms
     // what has the colour (pilot.chooseColor harm: the opponents' most common colour)
     if (r && r.kind === 'color' && !r.only && /\byour opponents can'?t cast spells of the chosen colou?r\b/.test(lc(def.text))) r = Object.assign({}, r, { harm: true });
+    // mix186 g18 (Riders of Gavony: "Human creatures you control have protection from creatures of the chosen type"): a type to be
+    // protected from harms that type (pilot.chooseCreatureType harm: the opponents' most common, not our own Humans)
+    if (r && r.kind === 'creature_type' && /\bprotection from (?:creatures of )?the chosen (?:creature )?type\b/.test(lc(def.text))) r = Object.assign({}, r, { harm: true });
     out.push(r || { unread: l });
   }
   def.rdChoose = out.length ? out : null;

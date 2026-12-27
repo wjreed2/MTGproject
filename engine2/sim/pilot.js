@@ -65,11 +65,14 @@ function tutorFinds(g, e, src, minMv) {
 }
 /** house C18 (two Silverback Elders' triggers both destroying the same artifact, the second doing nothing): the permanents our own
  *  spells and abilities on the stack already destroy, exile, return or tuck (each effect's chosen targets). */
-function stackTaken(g) {
+// mix184 g37 (Kogla, the Titan Ape's enters fight made twice by Gandalf the White: both fought The Traveler, the second fizzled): a fight
+// of ours on the stack takes its target from a damage pick (a fight's target is asked as 'damage'), as a pending removal does
+const FIGHT_OPS = new Set([...REMOVAL_OPS, 'fight']);
+function stackTaken(g, ops) {
   const out = new Set();
   if (!g.table || !Array.isArray(g.table.stack)) return out;
   for (const it of g.table.stack) { if (!it || it.g !== g || !it.ctx || !it.ctx.picked) continue;
-    for (const [e, xs] of it.ctx.picked) if (e && REMOVAL_OPS.has(e.op)) for (const x of [].concat(xs || [])) if (x && !x.kind && x.zone === 'battlefield') out.add(x); }
+    for (const [e, xs] of it.ctx.picked) if (e && (ops || REMOVAL_OPS).has(e.op)) for (const x of [].concat(xs || [])) if (x && !x.kind && x.zone === 'battlefield') out.add(x); }
   return out;
 }
 /** tw a37 game 37 (four Uchuulon end-step triggers, "exile up to one target card from a graveyard", all at the same Bane of Progress
@@ -2124,6 +2127,7 @@ function makePilot(options) {
   const etbTimes = (g, h, obj) => { if (!obj) return 1; let k = 1;
     try { const TE = require('./read/trigger_etb'); for (const x of (h.rules().triggerExtra || [])) if (!x.dying && TE.extraFits(g, x, obj, false, F)) k++; } catch (_) { /* once */ }
     return k; };
+  const ONE_OBJ_OPS = new Set(['attach', 'destroy', 'exile', 'sacrifice_forced', 'bounce', 'gain_control']);   // (wantsPayFor: a copy of these on the same object adds nothing)
   const enterToll = (g, obj) => {
     if (!g.table) return 0;
     let n = 0;
@@ -2386,7 +2390,16 @@ function makePilot(options) {
           if (fit) return true; } } }
     return false;
   };
-  const castGate = (g, obj) => !!(obj && obj.def && ((g.table && deadOnArrival(g, obj)) || lethalSelfLoss(g, obj) || tollBlocks(g, obj) || decksUs(g, obj) || poisonCast(g, obj) || (obj.zone === 'hand' && lethalAfterPay(g, obj, 'hand'))));
+  // (mix177 g3, Sign in Blood cast at 6 life beside our own Vislor Turlough, "At the beginning of your end step, draw a card, then you lose
+  // life equal to the number of cards in your hand", then dead at that end step): a spell cast on our turn, its own fixed draws added to
+  // our hand and its fixed loss of ours taken, is held when this turn's end-step toll (endToll) then reaches our life and did not before
+  const endCast = (g, obj) => { const d = obj && obj.def; if (!d || d.isPermanent || d.isLand || !g.table || g.table.active !== g || g.lifeFrozen?.()) return false;
+    const L = g.you.life; if (endToll(g) >= L) return false;
+    const es = spellEffects(d), own = e => e && !e.condition && e.n && e.n.kind === 'fixed' && (!e.target || !e.target.who || e.target.who === 'you' || e.target.who === 'target_player');
+    const draws = es.reduce((k, e) => k + (own(e) && e.op === 'draw' ? +e.n.value || 0 : 0), 0), loss = es.reduce((k, e) => k + (own(e) && e.op === 'lose_life' ? +e.n.value || 0 : 0), 0);
+    if (!draws && !loss) return false;
+    return endToll(g, { hand: g.you.hand.length - (g.you.hand.includes(obj) ? 1 : 0) + draws }) + loss >= L; };
+  const castGate = (g, obj) => !!(obj && obj.def && ((g.table && deadOnArrival(g, obj)) || lethalSelfLoss(g, obj) || tollBlocks(g, obj) || decksUs(g, obj) || poisonCast(g, obj) || endCast(g, obj) || (obj.zone === 'hand' && lethalAfterPay(g, obj, 'hand'))));
   function castOptions(g) {
     const out = [];
     const reserve = ninjaReserve(g), avail = reserve ? g.available() : 0;
@@ -2404,6 +2417,7 @@ function makePilot(options) {
       if (lethalAfterPay(g, obj, mode)) return;
       if (decksUs(g, obj)) return;
       if (poisonCast(g, obj)) return;
+      if (endCast(g, obj)) return;   // (mix177 g3: Sign in Blood beside our own Vislor Turlough)
       if (tollBlocks(g, obj)) return;   // (house36: their cast trigger, or the lands it taps under a Manabarbs, would kill us or leave too little)
       // house C39 (Yuriko's deck paying 4, 5 and 7 for its Ninjas in the first main phase with an attacker ready): a card with
       // ninjutsu waits for combat while a creature of ours can attack (the second main phase casts it if no swap happened)
@@ -4587,6 +4601,12 @@ function makePilot(options) {
       }
       return [...n].sort((a, b) => b[1] - a[1])[0][0];
     },
+    // 603.3b, our own simultaneous triggers: the engine's order, but one creature's renown instances (each "if it isn't renowned",
+    // 603.4) resolve biggest first: mix181 g30, Valeron Wardens' renown 2 and Aragorn, Hornburg Hero's granted renown 1 (the 1 put on top: one counter, not two)
+    orderTriggers(g, queue) {
+      const by = new Map(); queue.forEach((q, i) => { if (q && q.rec && q.rec.renownN != null && q.src) { const l = by.get(q.src) || []; l.push(i); by.set(q.src, l); } });
+      for (const ix of by.values()) if (ix.length > 1) { const qs = ix.map(i => queue[i]).sort((a, b) => a.rec.renownN - b.rec.renownN); ix.forEach((i, k) => { queue[i] = qs[k]; }); }   // the last put on the stack resolves first
+    },
     chooseColor(g, obj, ctx) {
       // T326 (Selective Obliteration): the colour that keeps the most of its own (nonland, by mana value) of what is only that colour
       if (ctx && ctx.keepOwn) { const n = { W: 0, U: 0, B: 0, R: 0, G: 0 }; for (const o of g.bf) { const cs = (g.chars(o).colors || o.def.colors || []).filter(c => /^[WUBRG]$/.test(c)); if (cs.length === 1) n[cs[0]] += 1 + (o.def.mv || 0); } return Object.keys(n).sort((a, b) => n[b] - n[a] || g.identity.includes(b) - g.identity.includes(a))[0]; }
@@ -4921,6 +4941,12 @@ function makePilot(options) {
         if (toll > 0) { const k = e.op === 'discard' ? (f0 => (f0 && f0.all) ? g.you.hand.length : e.n && e.n.kind === 'fixed' ? +e.n.value : 1)(e.target && e.target.object) : e.n && e.n.kind === 'fixed' ? +e.n.value : 1;
           if (toll * k >= 6 || g.you.life - toll * k <= 5) return false; }
       }
+      // (mix179 g21, Yawgmoth at 1 life: Pawn of Ulamog's "you may create a 0/1 colorless Eldrazi Spawn creature token" into an
+      // opponent's Suture Priest, "Whenever a creature enters the battlefield under an opponent's control, you may have that player lose
+      // 1 life"): an optional creature token whose entering costs us all our life (enterToll, ownEnterToll) is declined
+      if (e && e.op === 'create_token' && e.token && /\bcreature\b/i.test(String(e.token.types || '')) && g.table && !g.lifeFrozen?.()) {
+        const k = e.n && e.n.kind === 'fixed' ? Math.max(1, +e.n.value || 1) : 1; let t = 0; try { t = (enterToll(g, null) + ownEnterToll(g)) * k; } catch (_) { t = 0; }
+        if (t > 0 && t >= g.you.life) return false; }
       if (!e || (may && may.ifDo)) return true;
       const E = require('./effects');
       // T81: one choice over the whole ability (read/optional.js span 'all': "you may have it deal damage equal to its power to
@@ -5524,6 +5550,16 @@ function makePilot(options) {
       if (walk(list).some(e => e.op === 'copy_spell') && g.table) {
         const ev = (ctx && ctx.evt) || {}, it = g.table.stack.slice().reverse().find(x => x.kind === 'ability' && x.g === g && !x.manaAbility && (!ev.obj || x.src === ev.obj));
         if (it && (it.effs || []).length && it.effs.every(e => e && e.op === 'attach')) return false;
+        // mix183 g33 (Rings of Brighthearth copying Arcum Dagsson's "Target artifact creature's controller sacrifices it" onto the same
+        // lone target, twice): a copy of a one-target ability that removes or takes its object, with no other legal object to aim at,
+        // only makes the original fizzle
+        const tg = it ? (it.effs || []).filter(e => e && e.target && e.target.n_targets) : [], cur = it ? effects.itemTargets(it).objs : [];
+        if (tg.length === 1 && ONE_OBJ_OPS.has(tg[0].op) && cur.length === 1) {
+          const f = Object.assign({}, tg[0].target.object || {}, { controller: null }), ctl = (tg[0].target.object || {}).controller;
+          const others = g.bf.concat(g.foreignBf ? g.foreignBf() : []).filter(o => o !== cur[0] && o.zone === 'battlefield' && !o.phasedOut && (ctl === 'you' ? (o.home || g) === g : ctl === 'opp' ? (o.home || g) !== g : true)
+            && F.matches(o.home || g, f, o, it.src) && effects.legalTarget(g, o, it.ctx));
+          if (!others.length) return false;
+        }
       }
       const cp = walk(list).find(e => (e.op === 'copy_permanent' || e.op === 'clone') && e.target && e.target.object && e.target.object.controller === 'you');
       if (!cp) return true;
@@ -5854,7 +5890,9 @@ function makePilot(options) {
       const shut = o => (o && !o.kind && (o.pacified || o.neutered) ? 1 : 0);
       const lost = o => (wardV.get(o) === Infinity || noUse(o) ? 1 : 0);
       const spread = g.spreadTargets;                          // replicate's copies: each at something not yet aimed at, when there is one
-      const taken = REMOVAL_OPS.has(op) ? stackTaken(g) : null;   // house C18: what our own items on the stack already remove comes last
+      // house C18: what our own items on the stack already remove comes last (mix185 g12: for any pick of ours, Kefnet's Monument's
+      // "doesn't untap" aimed at the creature Hammerhead Tyrant's bounce, announced with it, was taking; a damage pick: a pending fight too)
+      const taken = stackTaken(g, op === 'damage' ? FIGHT_OPS : REMOVAL_OPS);
       const aimed = o => ((spread && spread.has(o)) || (taken && taken.has(o)) ? 1 : 0);
       return cands.slice().sort((a, b) => (b === want) - (a === want) || lost(a) - lost(b) || shut(a) - shut(b) || aimed(a) - aimed(b) || val(b) - val(a)).slice(0, n);
     },

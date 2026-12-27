@@ -888,6 +888,9 @@ function interpretText(text) {
   { const bm = /\b(?:each )?with base power or toughness (\d+) or less\b/.exec(rest);
     if (bm) { const k = +bm[1]; eat(/\b(?:each )?with base power or toughness \d+ or less\b/g, (g, o) => (o.def.basePower != null && o.def.basePower <= k) || (o.def.baseToughness != null && o.def.baseToughness <= k)); } }
   eat(/\bdeals? combat damage to a player\b/g, null);
+  // a1 (Tadeas, Juniper Ascendant; Captain Janeway, Endgame): the batched damage head's subject, its verb cut away ("one or more creatures you
+  // control, to a player"): the player the damage goes to is the trigger's event, not a quality of the creature
+  eat(/(?:^|,)\s*to (?:a|one or more) players?\s*$/g, null);   // (Kaito, Cunning Infiltrator: "to a player" alone)
   // "exile target creature an opponent controls with greater power" (Éowyn, Fearless Knight): greater than the source's, now
   // T326 (Triumph of Gerrard): "target creature you control with the greatest power": the greatest (or tied for it) among the creatures
   // its controller controls (the filter's own controller words say whose)
