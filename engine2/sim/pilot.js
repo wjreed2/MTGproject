@@ -2785,6 +2785,14 @@ function makePilot(options) {
         // a creature that could attack is not tapped in our own main phase for a pump or keyword that lasts the turn: the
         // attacker is worth more than the bonus on another
         if (c.tap && g.isCreature(obj) && g.table && g.table.active === g && (g.phase === 'main1' || g.phase === 'main2') && effs.length > 0 && effs.every(e => e.op === 'pump' || e.op === 'grant_keyword') && (g.phase === 'main2' || canAttack(g, obj))) continue;
+        // (a204 game 2: Akiri, Fearless Voyager, "{W}: You may unattach an Equipment from a creature you control. If you do, tap that
+        // creature and it gains indestructible until end of turn", used four times a main phase between equips: every creature
+        // tapped, no attack, the mana gone): an ability that taps a creature of ours for a protection that lasts the turn is an
+        // answer to a threat, not a main-phase play while nothing is on the stack
+        if (g.table && g.table.active === g && (g.phase === 'main1' || g.phase === 'main2') && !(g.table.stack || []).length && effs.length > 1
+          && effs.some(e => e.op === 'tap' && e.target && e.target.object && e.target.object.controller === 'you')
+          && effs.some(e => e.op === 'grant_keyword' && PROTECT_KW.test(e.keyword || ''))
+          && effs.every(e => e.op === 'tap' || e.op === 'attach' || (e.op === 'grant_keyword' && PROTECT_KW.test(e.keyword || '')))) continue;
         // house C15 (Sensei's Divining Top: "{T}: Draw a card, then put this artifact on top of its owner's library", drawn back and
         // recast every turn, five turns running): a draw that puts its own source on top of the library is the same card back
         // next draw step: nothing gained, a mana and the draw step lost

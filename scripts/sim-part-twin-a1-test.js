@@ -193,5 +193,14 @@ row('Body Double', () => {
   check('the Scrapgorger exiled Lightning Bolt instead', H.z('op', 'exile').includes('Lightning Bolt') && !H.z('op', 'exile').includes('Craw Wurm'), H.z('op', 'exile'));
 });
 
+console.log('A tap-for-indestructible ability is not used in our main phase with nothing to answer (a204 game 2: Akiri unattached and tapped each equipped creature, then no attack)');
+row('Akiri, Fearless Voyager', () => {
+  const { H, log } = turn(['Akiri, Fearless Voyager', 'Bonesplitter', 'Hill Giant', 'Plains x20', 'Doomed Traveler x5'], ['Plains x8'], (H, g) => {
+    puts(H, 'me', 'Plains', 6); H.put('me:Akiri, Fearless Voyager'); H.put('me:Hill Giant'); H.put('me:Bonesplitter');
+  });
+  check('Akiri\'s ability not activated', !log.some(s => /activate Akiri/.test(s)), log);
+  check('both creatures attack', log.some(s => /attack with .*Akiri.*Hill Giant|attack with .*Hill Giant.*Akiri/.test(s)), log);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
