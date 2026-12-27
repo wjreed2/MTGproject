@@ -2057,5 +2057,16 @@ row('Gemcutter Buccaneer: Treasure equips not paid by sacrificing Treasures', ()
   check('Gemcutter Buccaneer: no Treasure sacrificed for an equip; three Treasures left', !did(r.log, /sacrifice Treasure/) && ts.length === 3, r.log.filter(s => /equip|sacrifice|attach/.test(s)));
 });
 
+// tw a185 g4: The Noble Serpent, a commander the list carries with no card data, cast from the command zone for 0, 2, 4 and 6, back
+// each time, doing nothing: a card with no card type is not cast (205.2a)
+row('A commander with no card data is not cast', () => {
+  const { buildDef } = require('../engine2/sim/cards');
+  const r = turn(['Hill Giant', 'Craw Wurm x40', 'Mountain x5'], ['Plains x30'], (H, g) => {
+    for (let i = 0; i < 3; i++) H.put('me:Mountain');
+    const c = g.commander; c.def = buildDef({ name: 'Nameless One', qty: 1, row: null, ir: null }); g.move(c, 'command');
+  });
+  check('Nameless One: never cast', !did(r.log, /cast Nameless One/), r.log.filter(s => /Nameless|cast/.test(s)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -8541,6 +8541,9 @@ class Game {
     });
   }
   castable(obj, mode) {
+    // tw a185 g4 (The Noble Serpent, a commander with no card data in the list: cast from the command zone for 0, 2, 4, 6 and
+    // back each time, doing nothing): a card with no card type is not a card that can be cast (every card has a type, 205.2a)
+    if (obj && obj.def && obj.def.types && !obj.def.types.size && !obj.def.typeLine && !obj.def.text && !obj.def.backDef) return null;
     // T326 cleave (702.148): castable as the spell with the words in square brackets removed (its targets: cards.js cleaveDef)
     if (mode === 'cleave' && obj && !obj.def.cleaved) { const cd = require('./cards').cleaveDef(obj.def); if (!cd || !obj.def.alternative.some(x => x.name === 'cleave' && x.cost)) return null; const d0 = obj.def; obj.def = cd; try { return this.castable(obj, mode); } finally { obj.def = d0; } }
     // T342: the way it is cast, for spending restrictions that name it ("pay a disturb cost", "foretell a card": spendOnly)
