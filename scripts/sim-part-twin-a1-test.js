@@ -70,5 +70,60 @@ row('Phyrexian Arena', () => {
   check('the library is untouched by them', g.you.library.length === 4, g.you.library.length);
 });
 
+console.log('An X/N token keeps its printed toughness (a202 game 26: Urabrask\'s Forge made a 0/0 Phyrexian Horror that died at once)');
+row("Urabrask's Forge", () => {
+  const H = table(["Urabrask's Forge", 'Mountain x20']);
+  H.put("me:Urabrask's Forge");
+  H.turn('me', {});
+  check('first combat: a 1/1 Horror (one oil counter), not a 0/0', H.log(/create Phyrexian Horror 1\/1 token/, 99).length === 1 && !H.log(/Horror dies: its toughness/, 99).length, H.log(/Horror/, 6));
+  H.turn('me', {});
+  check('second combat: a 2/1 Horror', H.log(/create Phyrexian Horror 2\/1 token/, 99).length === 1, H.log(/Horror/, 6));
+  check('each sacrificed at the end step', !H.bf('me').some(n => /Phyrexian Horror/.test(n)), H.bf('me'));
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
+console.log('"Create a 0/0 … token. Put X +1/+1 counters on it, where X is the number of differently named lands you control" (a202 game 27: Emil\'s Fractal died a 0/0)');
+row('Emil, Vastlands Roamer', () => {
+  const H = table(['Emil, Vastlands Roamer', 'Arid Mesa', 'Jungle Shrine', 'Forest x20', 'Mountain x3']);
+  puts(H, 'me', 'Forest', 4); H.put('me:Mountain'); H.put('me:Arid Mesa'); H.put('me:Jungle Shrine'); H.put('me:Emil, Vastlands Roamer');
+  H.activate('me:Emil, Vastlands Roamer', 0, { pool: ['G', 'G', 'G', 'G', 'G'] });
+  check('the Fractal gets four +1/+1 counters (Forest, Mountain, Arid Mesa, Jungle Shrine) and lives', H.ctr('me:Fractal') === 4 && H.pt('me:Fractal') === '4/4', [H.ctr('me:Fractal'), H.log(/Fractal/, 4)]);
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
+console.log('A 0/0 clone of "a creature or planeswalker you control" is not cast with nothing of ours to copy (a204 game 6: Spark Double after a wipe)');
+row('Spark Double', () => {
+  for (const giant of [false, true]) {
+    const { H, log } = turn(['Spark Double', 'Hill Giant', 'Island x20'], ['Craw Wurm', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Island', 5); H.put('me:Spark Double', 'hand'); H.put('op:Craw Wurm'); if (giant) H.put('me:Hill Giant');
+    });
+    if (giant) check('a Hill Giant of ours: Spark Double cast as its copy', H.bf('me').filter(n => /Hill Giant/.test(n)).length === 2, [H.bf('me'), log]);
+    else check('nothing of ours: Spark Double held (no 0/0 that dies, no copy of the opponent\'s Craw Wurm)', !log.some(s => /cast Spark Double/.test(s)) && H.z('me', 'hand').includes('Spark Double'), log);
+  }
+});
+
+console.log('Borg Cube: its exile, assimilate on attack, stationed to 12+ a 6/6 creature giving artifact creatures flying (a202 game 23: "K7d station not yet verified")');
+row('Borg Cube', () => {
+  const H = table(['Borg Cube', 'Craw Wurm x2', 'Ornithopter', 'Swamp x20'], ['Hill Giant', 'Plains x8']); const g = H.G('me');
+  H.put('op:Hill Giant'); H.put('me:Ornithopter');
+  H.cast('me:Borg Cube');
+  const cube = g.bf.find(o => o.def.name === 'Borg Cube');
+  check('enters: nothing to assimilate, so it exiles the opponent\'s Hill Giant', !H.bf('op').includes('Hill Giant') && H.z('op', 'exile').includes('Hill Giant') && H.bf('me').includes('Ornithopter'), [H.bf('op'), H.bf('me')]);
+  check('no charge counter: not a creature', !g.isCreature(cube));
+  const T = g.table, was = T.active; T.active = g; g.phase = 'main2';
+  for (let i = 0; i < 2; i++) { const w = H.put('me:Craw Wurm'); w.sick = true; cube.used = null; const sr = cube.def.activated.find(r => r.station), info = sr && g.activatable(cube, sr); if (info) { g.activate(cube, sr, Object.assign({}, info, { tapOther: w })); H.settle(); } }
+  T.active = was;
+  check('stationed twice by Craw Wurm: 12 charge counters, a 6/6 creature', (cube.counters || {}).charge === 12 && g.isCreature(cube) && H.pt('me:Borg Cube') === '6/6', [cube.counters, g.isCreature(cube), H.pt('me:Borg Cube')]);
+  cube.sick = false; for (const o of g.bf) o.tapped = false;
+  H.turn('me', { attack: [['me:Borg Cube', 'op']] });
+  const hg = g.bf.find(o => o.def.name === 'Hill Giant');
+  check('attacks: Hill Giant assimilated (ours, a +1/+1 counter, an artifact creature)', !!hg && (hg.counters || {})['+1/+1'] === 1 && require('../engine2/sim/filter').matches(g, { types: ['artifact'] }, hg, null), [H.bf('me'), hg && hg.counters]);
+  check('12+: artifact creatures we control have flying (Hill Giant), Craw Wurm not', H.kws('me:Hill Giant').includes('flying') && !H.kws('me:Craw Wurm').includes('flying'), [H.kws('me:Hill Giant'), H.kws('me:Craw Wurm')]);
+  for (const o of g.bf) o.tapped = false;
+  H.turn('me', { attack: [['me:Borg Cube', 'op']] });
+  check('attacks again with nothing exiled and no opposing creature: none of ours exiled', ['Ornithopter', 'Hill Giant'].every(n => H.bf('me').includes(n)), H.bf('me'));
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

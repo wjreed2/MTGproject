@@ -7818,7 +7818,7 @@ const OPS = {
         // T47 (Inscription of Insight: "target player creates an X/X … token, where X is the number of cards in their hand"): the
         // X/X is sized for that player (ctx.tpNow), one token unless a number is written; it used to make X tokens of 0/0
         let d2 = td, n2 = ppAmt ? ppN({ opp: p }) : n;
-        if (rd.pt) { const sz = tokenSize(g, e, rd, Object.assign(Object.create(ctx), { tpNow: { opp: p } }), n, null); if (sz.skip) return skip(g, ctx, sz.skip); d2 = Object.assign(Object.create(td), { basePower: sz.X, baseToughness: sz.X, hasPT: true }); n2 = sz.n; }
+        if (rd.pt) { const sz = tokenSize(g, e, rd, Object.assign(Object.create(ctx), { tpNow: { opp: p } }), n, null); if (sz.skip) return skip(g, ctx, sz.skip); d2 = Object.assign(Object.create(td), { basePower: sz.X, baseToughness: rd.pt.tough != null ? rd.pt.tough : sz.X, hasPT: true }); n2 = sz.n; }
         if (n2 == null || !Number.isFinite(n2) || n2 <= 0) continue;
         const made = makeTokens(h, d2, n2, rd, ctx, n2);
         g.note(`    ${h.name} creates ${made > 1 ? made + '× ' : ''}${td.name} token${made > 1 ? 's' : ''}`);
@@ -7834,7 +7834,7 @@ const OPS = {
       if (sz.none) return false;
       if (sz.skip) return skip(g, ctx, sz.skip);
       n = sz.n;
-      def = Object.assign(Object.create(def), { basePower: sz.X, baseToughness: sz.X, hasPT: true });
+      def = Object.assign(Object.create(def), { basePower: sz.X, baseToughness: rd.pt.tough != null ? rd.pt.tough : sz.X, hasPT: true });
     }
     if (rd.chosenCT) {   // T326 (Riptide Replicator, read/create_token.js): the colour and creature type its source chose as it entered
       const s = ctx.src, ty = s && s.chosenType, co = s && s.chosenColor;
