@@ -8567,7 +8567,7 @@ class Game {
       if (r && obj.def && !obj.def.isPermanent && !obj.def.isLand && r.mode !== 'overload' && mode !== 'overload' && !obj.isCopy && !obj.def.fuseDef && !obj.def.backDef) {
         // (tw r188 g73, Quantum Misalignment: "Create a token that's a copy of target creature you control …" cast with only a creature
         // under Lightning Greaves: the data keeps the words on the ability, not its one effect)
-        const plain = obj.def.statics.flatMap(x => { const es = (x.a && x.a.effects) || []; return es.length === 1 && es[0] && !es[0].text && x.a.text ? [Object.assign({}, es[0], { text: x.a.text })] : es; }).filter(e => e && e.op !== 'modal' && e.op !== 'branch' && !e.condition && e.target && e.target.n_targets && !e.target.up_to && e.target.object
+        const plain = obj.def.statics.flatMap(x => { const es = (x.a && x.a.effects) || []; return es.length === 1 && es[0] && es[0].op === 'create_token' && !es[0].text && x.a.text && /\bcopy of target\b/i.test(x.a.text) ? [Object.assign({}, es[0], { text: x.a.text })] : es; }).filter(e => e && e.op !== 'modal' && e.op !== 'branch' && !e.condition && e.target && e.target.n_targets && !e.target.up_to && e.target.object
           && !e.target.object.zone && !e.target.object.all && /^(?:any|opp|you)?$/.test(String(e.target.who || '')) && (e.target.object.types || []).length && e.target.object.types.every(t => /^(?:creature|artifact|enchantment|land|planeswalker|permanent)$/.test(t))
           && /\btarget\b/i.test(String(e.text || '')) && !/\bX\b|\bspells?\b|\babilit|\bplayer|\bopponent\b|\bgraveyard|\bor\b|\bany target\b/i.test(String(e.text || '') + ' ' + String(e.target.object.text || '')));
         if (plain.length && !this.targetsAvailable(plain, obj)) return null;
