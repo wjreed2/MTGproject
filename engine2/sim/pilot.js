@@ -1230,11 +1230,29 @@ function makePilot(options) {
     return effs.length > 0 && effs.every(e => e && e.target && e.target.object && e.target.object.all && e.target.object.controller === 'you' && (e.target.object.types || []).includes('creature'))
       && g.bf.filter(o => g.isCreature(o) && !o.phasedOut).length <= (sac.n || 1);
   }
+  /* tw a142 g8 (Mega Flare cast unkicked on turn 3 with no creature of ours, then again from Mizzix's Mastery): a spell whose every
+     effect is damage "equal to the greatest power among creatures you control" deals none with no creature of ours to give it power;
+     its kicker's own effect (a 6/6 Dragon) only if the kicker can be paid too */
+  function powerDamageNone(g, obj) {
+    const d = obj.def; if (!d || d.isPermanent) return false;
+    const flat = l => (l || []).flatMap(e => e && e.op === 'repeat_for_each' && e.sub ? flat(e.sub) : [e]);
+    const effs = flat(spellEffects(d)), kick = effs.filter(e => e && e.op === 'branch' && /^if this spell was kicked$/i.test(String((e.condition && e.condition.text) || '').trim()));
+    const rest = effs.filter(e => !kick.includes(e));
+    if (!rest.length || !rest.every(e => e && e.op === 'damage' && e.n && e.n.kind === 'variable' && /^the greatest power among creatures you control$/i.test(String(e.n.formula || '').trim()))) return false;
+    if (g.bf.some(o => g.isCreature(o) && !o.phasedOut && (g.chars(o).power || 0) > 0)) return false;
+    if (kick.length) {
+      const m = /\bkicker ((?:\{[^}]+\})+)/i.exec(d.text || ''); if (!m) return false;
+      const kc = (m[1].match(/\{[^}]+\}/g) || []).reduce((n, t) => n + (/^\{\d+\}$/.test(t) ? +t.slice(1, -1) : 1), 0);
+      if (g.available() >= (obj.zone === 'hand' ? d.mv || 0 : 0) + kc) return false;
+    }
+    return true;
+  }
   function priority(g, obj) {
     if (!obj.def.isLand && attackLockHold(g)) return -1;
     // twin a132 (Duty Beyond Death cast at an end step sacrificing our only creature): a spell whose additional cost sacrifices a creature
     // and whose every effect is for the creatures we control: worth nothing with no other creature left to get it
     if (sacLeavesNone(g, obj)) return -1;
+    if (powerDamageNone(g, obj)) return -1;
     { const tp = g.table ? thisTurnCastPayoff(g, obj) : null; if (tp != null) return tp; }
     /* tw a61 game 23 (Flicker of Fate cast in a main phase at an opponent's Niv-Mizzet, Visionary): a blink whose target is anyone's
        goes to an opponent's permanent (effects.js), which comes straight back: worth it only on a token (gone for good) or one
@@ -2056,7 +2074,10 @@ function makePilot(options) {
   // (a permanent's enters or first-chapter draws too) loses the game, unless something of ours wins or saves us on an empty draw
   const decksUs = (g, obj) => {
     const d = obj && obj.def; if (!d || d.isLand) return false;
-    const n = (e, src) => { if (!e || e.op !== 'draw' || e.condition || (e.target && e.target.who && e.target.who !== 'you') || !e.n || optional(src, e)) return 0;
+    // (tw a155 g6, Leveler: "When this creature enters, exile all cards from your library", cast into 51 cards and decked at the next
+    // draw): our whole library exiled or milled is a draw past its end
+    const n = (e, src) => { if (e && (e.op === 'exile' || e.op === 'mill') && !e.condition && e.target && (!e.target.who || e.target.who === 'you') && e.target.object && e.target.object.zone === 'library' && e.target.object.all && (!e.target.object.controller || e.target.object.controller === 'you') && !optional(src, e)) return g.you.library.length + 1;
+      if (!e || e.op !== 'draw' || e.condition || (e.target && e.target.who && e.target.who !== 'you') || !e.n || optional(src, e)) return 0;
       if (e.n.kind === 'fixed') return +e.n.value || 0;
       if (/^the greatest power among creatures you control(?:led as you cast this spell)?$/i.test(String(e.n.formula || '').trim())) return g.bf.filter(o => g.isCreature(o)).reduce((m, o) => Math.max(m, g.chars(o).power || 0), 0);
       // (house63, Inspiring Call cast with 225 countered creatures and ten cards left: "Draw a card for each creature you control with a
@@ -2657,6 +2678,11 @@ function makePilot(options) {
       const have = (obj.counters || {}).loyalty || 0;
       // T21: a "−X" ability is weighed at the X this pilot would choose (chooseLoyaltyX); L is the loyalty it costs
       const opts = g.loyaltyOptions(obj).map(rec => { const x = rec.loyaltyX === -1 ? (g.pilot.chooseLoyaltyX ? +g.pilot.chooseLoyaltyX(g, obj, rec, have) || 0 : have) : null, c = x != null ? { src: obj, x, xChosen: true } : { src: obj };
+        // tw a144 g16 (Jace, Multiverse Architect at 25 loyalty: "+1: Draw two cards, then put a card from your hand on the bottom of
+        // your library" used again and again into a library of 5, decked at the next draw): a draw of our own that leaves the library
+        // nearly empty is no option, not even to tick up
+        const nd = (rec.a.effects || []).reduce((n, e) => n + (e && e.op === 'draw' && !e.condition && (!e.target || !e.target.who || e.target.who === 'you') && e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : 0), 0);
+        if (nd > 0 && (wouldDeck(g, nd) || g.you.library.length <= nd + 4)) return { obj, rec, L: x != null ? -x : rec.loyalty, v: -1 };
         return { obj, rec, L: x != null ? -x : rec.loyalty, v: (x == null || x > 0) && effects.graveyardReady(g, rec.a.effects, c) ? effects.estimate(g, rec.a.effects, c) : 0 }; });
       if (!opts.length) continue;
       // A walker with only minus abilities (Ashiok, Dream Render) has nothing else to do: use one while it survives.

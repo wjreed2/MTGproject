@@ -1932,5 +1932,56 @@ row('Eerie Interlude: no shrouded creature of our own as its target', () => {
   check('Eerie Interlude: not cast at a shrouded Pantlaza', !did(log, /targeting Pantlaza/) && !did(log, /Eerie Interlude fizzles/), log.filter(s => /Eerie|Pantlaza/.test(s)));
 });
 
+// tw a142 g8: Mega Flare ("damage equal to the greatest power among creatures you control") cast unkicked with no creature of ours: no damage
+row('Mega Flare: not cast with no creature of ours to give it power', () => {
+  const run = withWurm => turn(['Hill Giant', 'Mega Flare', 'Craw Wurm', 'Mountain x30'], ['Hill Giant', 'Plains x30'], (H, g) => {
+    H.put('me:Mega Flare', 'hand'); if (withWurm) H.put('me:Craw Wurm'); for (let i = 0; i < 3; i++) H.put('me:Mountain'); H.put('op:Hill Giant');
+  }).log;
+  const none = run(false), wurm = run(true);
+  check('Mega Flare: held with no creature', !did(none, /cast Mega Flare/), none.filter(s => /Mega Flare/.test(s)));
+  check('Mega Flare: cast with a 6-power Wurm', did(wurm, /cast Mega Flare/), wurm.slice(0, 12));
+});
+// tw a142 g8: Invoke Calamity ("cast up to two instant and/or sorcery spells ... from your graveyard and/or hand") cast with none of them there
+row('Invoke Calamity: not cast with no instant or sorcery to cast', () => {
+  const run = bolt => turn(['Hill Giant', 'Invoke Calamity', 'Lightning Bolt', 'Craw Wurm', 'Mountain x30'], ['Hill Giant', 'Plains x30'], (H, g) => {
+    H.put('me:Invoke Calamity', 'hand'); H.put('me:Craw Wurm', 'hand'); if (bolt) H.put('me:Lightning Bolt', 'graveyard'); for (let i = 0; i < 5; i++) H.put('me:Mountain'); H.put('op:Hill Giant');
+  }).log;
+  const none = run(false), bolt = run(true);
+  check('Invoke Calamity: held with nothing to cast', !did(none, /cast Invoke Calamity/), none.filter(s => /Invoke/.test(s)));
+  check('Invoke Calamity: cast with a Lightning Bolt in the graveyard', did(bolt, /cast Invoke Calamity/), bolt.slice(0, 12));
+});
+
+// tw a145: Ezio Auditore da Firenze ("you may pay {W}{U}{B}{R}{G} if that player has 10 or less life. When you do, that player loses the
+// game") was read as a bare "may": six players lost at 28 to 37 life, nothing paid
+row('Ezio Auditore: the loss only at 10 or less life, and paid for', () => {
+  const run = (life, lands) => { const r = turn(['Hill Giant', 'Ezio Auditore da Firenze', 'Plains x10', 'Island x10', 'Swamp x10', 'Mountain x10', 'Forest x10'], ['Hill Giant', 'Plains x30'], (H, g) => {
+    H.put('me:Ezio Auditore da Firenze'); for (const l of lands) H.put('me:' + l); H.G('op').you.life = life; H.G('op2').you.life = life;
+  }); return { log: r.log, out: () => r.H.G('op').eliminated || r.H.G('op2').eliminated, H: r.H }; };
+  const five = ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'];
+  const hi = run(37, five), lo = run(8, five), poor = run(8, five.slice(0, 3));
+  check('Ezio: no loss at 37 life', !hi.out() && !did(hi.log, /loses the game/), hi.log.filter(s => /Ezio|loses/.test(s)));
+  check('Ezio: the loss at 8 life, {W}{U}{B}{R}{G} paid', lo.out() && did(lo.log, /pays/), lo.log.filter(s => /Ezio|loses|pays/.test(s)));
+  check('Ezio: no loss at 8 life with four lands (a fifth land drop at most)', !poor.out(), poor.log.filter(s => /Ezio|loses|pays/.test(s)));
+});
+// tw a144 g16: Jace, Multiverse Architect's "+1: Draw two cards, then put a card from your hand on the bottom of your library" used into a
+// library of 5, its controller decked at the next draw
+row('Jace, Multiverse Architect: no +1 draw into a nearly empty library', () => {
+  const run = keep => { const r = turn(['Hill Giant', 'Jace, Multiverse Architect', 'Island x40'], ['Plains x30'], (H, g) => {
+    const j = H.put('me:Jace, Multiverse Architect'); j.counters = Object.assign({}, j.counters, { loyalty: 20 }); for (let i = 0; i < 4; i++) H.put('me:Island');
+    g.you.library.slice(keep).forEach(o => g.move(o, 'exile'));
+  }); return r.log; };
+  const low = run(5), high = run(30);
+  check('Jace: no draw-two with 5 cards left', !did(low, /Jace, Multiverse Architect \(loyalty \d+\): \+1/), low.filter(s => /Jace/.test(s)));
+  check('Jace: the draw-two with 30 cards left', did(high, /Jace, Multiverse Architect \(loyalty \d+\): \+1/), high.filter(s => /Jace/.test(s)));
+});
+
+// tw a155 g6: Leveler ("When this creature enters, exile all cards from your library") cast into a library of 51, decked at the next draw
+row('Leveler: not cast into our own library', () => {
+  const { log } = turn(['Hill Giant', 'Leveler', 'Island x40'], ['Plains x30'], (H, g) => {
+    H.put('me:Leveler', 'hand'); for (let i = 0; i < 5; i++) H.put('me:Island');
+  });
+  check('Leveler: held', !did(log, /cast Leveler/), log.filter(s => /Leveler/.test(s)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
