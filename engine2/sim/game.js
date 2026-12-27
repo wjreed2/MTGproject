@@ -8563,6 +8563,10 @@ class Game {
           && !e.target.object.zone && !e.target.object.all && /^(?:any|opp|you)?$/.test(String(e.target.who || '')) && (e.target.object.types || []).length && e.target.object.types.every(t => /^(?:creature|artifact|enchantment|land|planeswalker|permanent)$/.test(t))
           && /\btarget\b/i.test(String(e.text || '')) && !/\bX\b|\bspells?\b|\babilit|\bplayer|\bopponent\b|\bgraveyard|\bor\b|\bany target\b/i.test(String(e.text || '') + ' ' + String(e.target.object.text || '')));
         if (plain.length && !this.targetsAvailable(plain, obj)) return null;
+        // (tw r174 g25: Breaking of the Fellowship's words name an opponent, outside the plain shape): a source and another target of one opponent's
+        { const tx = String(obj.def.text || ''), RDM = require('./read/damage');
+          const sc = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).filter(e => e && e.op === 'damage' && !e.condition && (rd => !!(rd && rd.from === 'aim' && rd.aim && rd.aim.srcCtl))(e.rd && e.rd.form ? e.rd : RDM.read(e, { text: tx }, obj.def, 'static', null, tx.toLowerCase(), null, '')));
+          if (sc.length && !this.targetsAvailable(sc, obj)) return null; }
         // tw a76 game 9 (Mages' Contest): "You and target spell's controller bid life" needs a spell on the stack to target (601.2c)
         { const bid = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).filter(e => e && e.op === 'lose_life' && /^you and target spell's controller bid life\b/i.test(String(e.text || '').trim())); if (bid.length && !this.targetsAvailable(bid, obj)) return null; }
         // b70 (Too Evil to Stay Dead, "Choose target creature card in your graveyard …", cast on turn three with an empty graveyard):
@@ -9540,6 +9544,16 @@ class Game {
       if (e.op === 'lose_life' && /^you and target spell's controller bid life\b/i.test(String(e.text || '').trim())) {
         if (!this.table || !this.table.stack.some(it => it && it.kind === 'spell' && it.obj !== obj && it.obj && it.obj.zone === 'stack')) return false;
         continue;
+      }
+      // (tw r174 g25, Breaking of the Fellowship cast on turn 2: "Target creature an opponent controls deals damage equal to its power to
+      // another target creature that player controls", read/damage.js aim.srcCtl): two creatures of one opponent it can target (601.2c)
+      if (e.op === 'damage' && obj && obj.def && !obj.def.isPermanent) {
+        const tx = String(obj.def.text || ''), rd = e.rd && e.rd.form ? e.rd : require('./read/damage').read(e, { text: tx }, obj.def, 'static', null, tx.toLowerCase(), null, '');
+        if (rd && rd.from === 'aim' && rd.aim && rd.aim.srcCtl) {
+          const gs = this.table ? this.table.games.filter(h => h !== this && !h.eliminated) : [];
+          if (!gs.some(h => h.bf.filter(x => x.zone === 'battlefield' && !x.phasedOut && h.isCreature(x) && effects.legalTarget(this, x, { src: obj })).length >= 2)) return false;
+          continue;
+        }
       }
       // "Counter target noncreature spell" / "… activated or triggered ability" (read/counter_spell.js e.rd): a spell or
       // ability on the stack its reading allows, other than this one (601.2c); "up to one" needs none.
