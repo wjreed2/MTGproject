@@ -2060,7 +2060,10 @@ function makePilot(options) {
   // (a permanent's enters or first-chapter draws too) loses the game, unless something of ours wins or saves us on an empty draw
   const decksUs = (g, obj) => {
     const d = obj && obj.def; if (!d || d.isLand) return false;
-    const n = (e, src) => { if (!e || e.op !== 'draw' || e.condition || (e.target && e.target.who && e.target.who !== 'you') || !e.n || optional(src, e)) return 0;
+    // (tw a155 g6, Leveler: "When this creature enters, exile all cards from your library", cast into 51 cards and decked at the next
+    // draw): our whole library exiled or milled is a draw past its end
+    const n = (e, src) => { if (e && (e.op === 'exile' || e.op === 'mill') && !e.condition && e.target && (!e.target.who || e.target.who === 'you') && e.target.object && e.target.object.zone === 'library' && e.target.object.all && (!e.target.object.controller || e.target.object.controller === 'you') && !optional(src, e)) return g.you.library.length + 1;
+      if (!e || e.op !== 'draw' || e.condition || (e.target && e.target.who && e.target.who !== 'you') || !e.n || optional(src, e)) return 0;
       if (e.n.kind === 'fixed') return +e.n.value || 0;
       if (/^the greatest power among creatures you control(?:led as you cast this spell)?$/i.test(String(e.n.formula || '').trim())) return g.bf.filter(o => g.isCreature(o)).reduce((m, o) => Math.max(m, g.chars(o).power || 0), 0);
       // (house63, Inspiring Call cast with 225 countered creatures and ten cards left: "Draw a card for each creature you control with a

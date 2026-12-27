@@ -1975,5 +1975,13 @@ row('Jace, Multiverse Architect: no +1 draw into a nearly empty library', () => 
   check('Jace: the draw-two with 30 cards left', did(high, /Jace, Multiverse Architect \(loyalty \d+\): \+1/), high.filter(s => /Jace/.test(s)));
 });
 
+// tw a155 g6: Leveler ("When this creature enters, exile all cards from your library") cast into a library of 51, decked at the next draw
+row('Leveler: not cast into our own library', () => {
+  const { log } = turn(['Hill Giant', 'Leveler', 'Island x40'], ['Plains x30'], (H, g) => {
+    H.put('me:Leveler', 'hand'); for (let i = 0; i < 5; i++) H.put('me:Island');
+  });
+  check('Leveler: held', !did(log, /cast Leveler/), log.filter(s => /Leveler/.test(s)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
