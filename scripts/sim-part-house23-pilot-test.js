@@ -2909,5 +2909,14 @@ row('a flashback whose life payment is all of our life is left: Deep Analysis ("
     check(`Deep Analysis flashback at ${life} life: ${cast ? 'cast' : 'left'}, alive`, did(r.log, /cast Deep Analysis/) === cast && r.g.you.life > 0, r.log.filter(x => /Deep Analysis|life|out/.test(x)));
   }
 });
+row('cards put into our graveyard are priced under an opponent\'s Bloodchief Ascension (3 quest counters, 2 life a card): Perpetual Timepiece\'s "Mill two cards" at 4 and 20 life, and an instant (Opt) at 2 life (house70)', () => {
+  for (const [life, act] of [[4, false], [20, true]]) {
+    const r = turn(['Perpetual Timepiece', 'Savannah Lions x20', 'Island x30'], ['Bloodchief Ascension', 'Swamp x8'], (H, g) => { lands(H, 2, 'Island'); H.put('me:Perpetual Timepiece'); H.put('op:Bloodchief Ascension').counters = { quest: 3 }; g.you.life = life; });
+    check(`Perpetual Timepiece at ${life} life: ${act ? 'activated' : 'not activated'}, alive`, did(r.log, /activate Perpetual Timepiece/) === act && r.g.you.life > 0, r.log.filter(x => /Timepiece|Ascension|life|out/.test(x)));
+  }
+  const H = mk({ me: ['Opt', 'Island x10'], op: ['Bloodchief Ascension', 'Swamp x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); lands(H, 1, 'Island'); const c = H.put('me:Opt', 'hand'); H.put('op:Bloodchief Ascension').counters = { quest: 3 }; g.you.life = 2;
+  check('Opt at 2 life under the Ascension: held by the cast gates', !!makePilot().freeCastGate(g, c));
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
