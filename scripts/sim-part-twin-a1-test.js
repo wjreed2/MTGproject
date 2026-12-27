@@ -183,5 +183,15 @@ row('Flickerform', () => {
   check('Flickerform enchants a creature of ours', !!(ff && ff.attachedTo && (ff.attachedTo.home || g) === g), [ff && ff.attachedTo && ff.attachedTo.def.name, H.bf('me')]);
 });
 
+console.log('A graveyard exile of ours spares the card our clone on the stack will copy (a202 game 7: Armored Scrapgorger, tapped to pay for Body Double, exiled its creature card)');
+row('Body Double', () => {
+  const { H, log } = turn(['Body Double', 'Armored Scrapgorger', 'Island x20', 'Doomed Traveler x5'], ['Craw Wurm', 'Lightning Bolt', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Island', 4); H.put('me:Armored Scrapgorger'); H.put('me:Body Double', 'hand'); H.put('op:Craw Wurm', 'graveyard'); H.put('op:Lightning Bolt', 'graveyard');
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));   // (no land drop: the Scrapgorger pays)
+  });
+  check('Body Double enters as a copy of Craw Wurm', log.some(s => /Body Double enters as a copy of Craw Wurm/.test(s)), log);
+  check('the Scrapgorger exiled Lightning Bolt instead', H.z('op', 'exile').includes('Lightning Bolt') && !H.z('op', 'exile').includes('Craw Wurm'), H.z('op', 'exile'));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

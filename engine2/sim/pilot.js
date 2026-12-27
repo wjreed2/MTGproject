@@ -79,6 +79,14 @@ function stackGyTaken(g) {
   if (!g.table || !Array.isArray(g.table.stack)) return out;
   for (const it of g.table.stack) { if (!it || it.g !== g || !it.ctx || !it.ctx.picked) continue;
     for (const [, xs] of it.ctx.picked) for (const x of [].concat(xs || [])) if (x && !x.kind && x.zone === 'graveyard') out.add(x); }
+  // (a202 game 7: Body Double on the stack, "enter as a copy of any creature card in a graveyard"; the Armored Scrapgorger tapped to
+  // pay for it exiled the one creature card there, and Body Double died a 0/0): the cards a permanent spell of ours on the stack
+  // may copy from a graveyard (no target: chosen as it enters) count as taken too
+  for (const it of g.table.stack) { const o = it && it.kind === 'spell' && it.g === g && it.obj; if (!o || !o.def || !o.def.isPermanent) continue;
+    for (const r of o.def.replacements || []) { const k = RULES.classifyReplacement(r); if (!k || k.kind !== 'clone' || !k.gy) continue;
+      for (const h of k.gy === 'you' ? [g] : g.table.games.filter(x => !x.eliminated)) for (const c of h.you.graveyard) {
+        let ok = false; try { ok = F.matches(h, Object.assign({}, k.filter, { controller: null, other: false }), c, o); } catch (_) { ok = false; }
+        if (ok) out.add(c); } } }
   return out;
 }
 /** house C53 (Clash of the Eikons: a 2/2 sent to fight a 2/4, which lived): "target creature you control fights target creature
