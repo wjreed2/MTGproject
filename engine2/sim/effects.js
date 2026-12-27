@@ -23278,6 +23278,7 @@ function mayPay(g, ctx, list) {
   if (cost && ctx.src && (list || []).every(e => e.op !== 'untap' || (e.target && e.target.object && e.target.object.or_self))
       && (list || []).some(e => e.op === 'untap') && (list || []).filter(e => e.op !== 'untap').length === 0
       && (ctx.src.def.manaAbilities || []).length && cost.mv >= 3) return out;
+  if (g.pilot.wantsPayFor && !g.pilot.wantsPayFor(g, ctx, list)) { g.note('    does not pay'); return out; }   // (tw r178 Brilliant Wings)
   const plan = cost ? g.planPay(cost) : null;
   if ((cost && !plan) || (life && (g.you.life <= life + 10 || g.lifeFrozen()))) return out;
   if (plan) g.pay(plan);
