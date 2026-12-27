@@ -136,5 +136,14 @@ row('Treasure Nabber', () => {
   }
 });
 
+console.log('"tap that creature and goad it. It gains trample until your next turn" (a204: Kros, Defense Contractor gave itself trample)');
+row('Kros, Defense Contractor', () => {
+  const H = table(['Kros, Defense Contractor', 'Island x20'], ['Hill Giant', 'Plains x8']);
+  H.put('me:Kros, Defense Contractor'); const hg = H.put('op:Hill Giant');
+  H.turn('me', {});
+  check('upkeep: a shield counter on Hill Giant, tapped, goaded, trample on Hill Giant (not on Kros)', (hg.counters || {}).shield === 1 && hg.tapped && H.kws('op:Hill Giant').includes('trample') && !H.kws('me:Kros, Defense Contractor').includes('trample'), [hg.counters, hg.tapped, H.kws('op:Hill Giant'), H.kws('me:Kros, Defense Contractor')]);
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

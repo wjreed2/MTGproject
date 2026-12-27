@@ -273,6 +273,9 @@ function read(e, a, def) {
   // grant filed with no words on "that creature"): the permanent the step before put there (ctx.last: another player's stand-in for the
   // targeted card), never the source
   if (!text && raw && /^[a-z ]+$/.test(raw) && f && /^that creature$/i.test(String(f.text || '').trim()) && new RegExp('\\bfrom your graveyard onto the battlefield under their control\\. it gains ' + raw + '\\b', 'i').test(at)) rd.lastRef = true;
+  // a204 g4 (Kros, Defense Contractor: "… tap that creature and goad it. It gains trample until your next turn.", the grant filed with no
+  // words on "that creature"): the creature the steps before acted on (ctx.last), never the source (Kros gained trample)
+  if (!text && raw && /^[a-z ]+$/.test(raw) && f && /^that creature$/i.test(String(f.text || '').trim()) && new RegExp('\\b(?:tap|untap|goad) that creature(?: and (?:goad|tap|untap) it)?\\. it gains ' + raw + '\\b', 'i').test(at)) rd.lastRef = true;
   // T344 (Seize the Spotlight: "gain control of a creature that player controls … Untap those creatures and they gain haste until
   // end of turn", the grant filed with no words): "they" are those creatures, what the step before acted on (ctx.last)
   if (!text && raw && /^[a-z ]+$/.test(raw) && new RegExp('\\buntap those creatures and they gain (?:[a-z ]+(?:, | and ))*' + raw + '\\b', 'i').test(at)) rd.lastRef = true;
