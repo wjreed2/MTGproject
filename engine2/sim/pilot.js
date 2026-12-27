@@ -3780,7 +3780,10 @@ function makePilot(options) {
     chooseOwnTargets(g, cands, max, info) {
       /* tw a68 game 26 (Ephemerate took Entity Tracker over Hei Bai, Forest Guardian): the spell's targets are asked twice (a cast is
          announced as a try first), and the first answer marked Hei Bai blinked: a mark left by the same source is no earlier blink */
-      const fresh = cands.filter(o => o.blinkKey !== g.turnKey || (info && info.src && o.blinkBy === info.src));
+      // (mix162 g44, Chief Kyle's landfall made twice by Starfield Vocalist: both exiled Wall of Omens, the second fizzled): a creature
+      // another exile of ours on the stack already aims at is not picked again
+      const pend = new Set(); if (info && info.op === 'exile' && g.table) for (const it of g.table.stack || []) if (it && it.g === g && it.ctx && (it.effs || []).some(e => e && e.op === 'exile')) for (const o of g.aimedBy(it.ctx)) pend.add(o);
+      const fresh = cands.filter(o => !pend.has(o) && (o.blinkKey !== g.turnKey || (info && info.src && o.blinkBy === info.src)));
       let picks;
       if (cands.length && cands.every(o => o.def.isLand)) {
         // Bounce lands: return a land that has already been tapped, never the bounce land itself if avoidable.

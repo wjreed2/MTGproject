@@ -3230,6 +3230,13 @@ row("a spell's loss equal to an opponent's permanent's mana value, after K'rrik'
     if (sw === 2) check('2 Swamps: still cast (no life paid)', did(log, /cast Feed the Swarm/));
   }
 });
+row("two blink triggers on the stack at once aim at different creatures: Chief Kyle, Transporter Tech + Starfield Vocalist", () => {
+  // (mix162 g44: Kyle's landfall made twice by Starfield Vocalist; both aimed at the same creature and the second fizzled, 12 times a game)
+  const { log } = turn(['Chief Kyle, Transporter Tech', 'Starfield Vocalist', 'Wall of Omens', 'Mulldrifter', 'Plains x10'], ['Plains x8'], (H, g) => {
+    for (const n of ['Chief Kyle, Transporter Tech', 'Starfield Vocalist', 'Wall of Omens', 'Mulldrifter']) H.put('me:' + n); H.put('me:Plains', 'hand'); });
+  check('no fizzle', !did(log, /Chief Kyle.*fizzles/), log.filter(s => /Kyle|exile|fizz/.test(s)));
+  check('both Wall of Omens and Mulldrifter blinked', did(log, /exile Wall of Omens/) && did(log, /exile Mulldrifter/), log.filter(s => /exile/.test(s)));
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
