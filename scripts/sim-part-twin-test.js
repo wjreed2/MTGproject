@@ -2116,5 +2116,15 @@ row('Path to Exile: not aimed at a creature with protection from white', () => {
   check("Path to Exile: aimed at op's Craw Wurm without it", !!(b && b.target && b.target.def.name === 'Craw Wurm'), [b && b.obj && b.obj.def.name]);
 });
 
+// tw a191 g28: Crypt Incursion ("Exile all creature cards from target player's graveyard. You gain 3 life for each card exiled this way")
+// aimed at the opponent it fights, whose graveyard held no creature card, while another's held two: nothing exiled, no life
+row("Crypt Incursion: at the graveyard with creature cards", () => {
+  const r = turn(['Hill Giant', 'Crypt Incursion', 'Craw Wurm x40', 'Swamp x5'], ['Plains x30', 'Savannah Lions x3'], (H, g) => {
+    for (let i = 0; i < 3; i++) H.put('me:Swamp'); H.put('me:Crypt Incursion', 'hand');
+    for (let i = 0; i < 6; i++) { const p = H.put('op:Plains'); p.home.move(p, 'graveyard'); }
+    const l = H.put('op2:Hill Giant'); l.home.move(l, 'graveyard'); }, ['Plains x30', 'Hill Giant x3']);
+  check("Crypt Incursion: exiles op2's Hill Giant", did(r.log, /exile Hill Giant from op2's graveyard/), r.log.filter(s => /Crypt|exile/.test(s)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
