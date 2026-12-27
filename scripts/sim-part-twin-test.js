@@ -2092,5 +2092,29 @@ row("Eventide's Shadow: cast only with counters worth removing", () => {
   check("Eventide's Shadow: takes an opponent's three +1/+1 counters", did(some, /removes 3 \+1\/\+1 counters from Savannah Lions/), some.filter(s => /Eventide|removes/.test(s)));
 });
 
+// tw r188 g73: Quantum Misalignment ("Create a token that's a copy of target creature you control, except it isn't legendary") cast with
+// only a creature under Lightning Greaves: no legal target (601.2c); the data keeps the words on the ability, not on its one effect
+row('Quantum Misalignment: not castable with only a shrouded creature of our own', () => {
+  const run = shroud => { const H = table(['Hill Giant', 'Quantum Misalignment', 'Lightning Greaves', 'Island x10'], ['Plains x30'], ['Plains x30']);
+    const g = H.G('me'); for (let i = 0; i < 5; i++) H.put('me:Island');
+    const p = H.put('me:Hill Giant'); if (shroud) { const lg = H.put('me:Lightning Greaves'); lg.attachedTo = p; g.dirty(); g.flush(); }
+    return !!g.castable(H.put('me:Quantum Misalignment', 'hand')); };
+  check('Quantum Misalignment: not castable under Greaves', run(true) === false, []);
+  check('Quantum Misalignment: castable at a creature', run(false) === true, []);
+});
+
+// tw r188 g35: Path to Exile cast at the end of a turn at Mister Negative under Sword of Hearth and Home (protection from green and from
+// white): no legal target, the spell did nothing (702.16b)
+row('Path to Exile: not aimed at a creature with protection from white', () => {
+  const run = sword => { const H = table(['Hill Giant', 'Path to Exile', 'Craw Wurm', 'Plains x10'], ['Plains x30', 'Craw Wurm', 'Sword of Hearth and Home'], ['Plains x30']);
+    const g = H.G('me'); for (let i = 0; i < 2; i++) H.put('me:Plains'); H.put('me:Craw Wurm');
+    const w = H.put('op:Craw Wurm'); if (sword) { const sw = H.put('op:Sword of Hearth and Home'); sw.attachedTo = w; w.home.dirty(); w.home.flush(); }
+    H.put('me:Path to Exile', 'hand');
+    return g.pilot.instantAction(g, { kind: 'end', active: H.G('op'), next: true }); };
+  const a = run(true), b = run(false);
+  check('Path to Exile: held at the end of the turn under the Sword', !a, [a && a.target && a.target.def.name]);
+  check("Path to Exile: aimed at op's Craw Wurm without it", !!(b && b.target && b.target.def.name === 'Craw Wurm'), [b && b.obj && b.obj.def.name]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
