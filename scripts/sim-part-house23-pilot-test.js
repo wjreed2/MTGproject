@@ -2897,5 +2897,17 @@ row('a copy cast whose "If you do, you lose 2 life" is all of our life is left: 
     check(`Kaervek at ${life} life: Murder cast, its copy ${copied ? 'cast' : 'not cast'}, alive`, r.log.filter(x => /cast Murder for/.test(x)).length === (copied ? 2 : 1) && r.g.you.life > 0, r.log.filter(x => /Murder|copy|life|out/.test(x)));
   }
 });
+row('an enters loss counted over our permanents counts itself and the token our cast trigger makes: Champion of Dusk beside Edgar Markov (X = 3 Vampires), at 3 and 4 life (house69)', () => {
+  for (const [life, cast] of [[3, false], [4, true]]) {
+    const r = turn(['Champion of Dusk', 'Edgar Markov', 'Savannah Lions x20', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 5, 'Swamp'); H.put('me:Edgar Markov'); H.put('me:Champion of Dusk', 'hand'); g.you.life = life; g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    check(`Champion of Dusk at ${life} life: ${cast ? 'cast' : 'held'}, alive`, did(r.log, /cast Champion of Dusk/) === cast && r.g.you.life > 0, r.log.filter(x => /cast|draws|life|out|token/.test(x)));
+  }
+});
+row('a flashback whose life payment is all of our life is left: Deep Analysis ("Flashback—{1}{U}, Pay 3 life") at 3 and 4 life (mix111)', () => {
+  for (const [life, cast] of [[3, false], [4, true]]) {
+    const r = turn(['Deep Analysis', 'Savannah Lions x20', 'Island x30'], ['Island x8'], (H, g) => { lands(H, 2, 'Island'); H.put('me:Deep Analysis', 'graveyard'); g.you.life = life; g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    check(`Deep Analysis flashback at ${life} life: ${cast ? 'cast' : 'left'}, alive`, did(r.log, /cast Deep Analysis/) === cast && r.g.you.life > 0, r.log.filter(x => /Deep Analysis|life|out/.test(x)));
+  }
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

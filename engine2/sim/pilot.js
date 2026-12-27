@@ -1768,13 +1768,27 @@ function makePilot(options) {
   // same plain shape, but its word list leaves out "with a <keyword> ability"; this is that shape with only a target ability left out.
   // house35 (Reanimate at 3 life) / mix46 (Devour in Shadow at 2): a spell whose "you lose life equal to that creature's / card's
   // <stat>" would kill us whatever it targets: every card it may target has that stat at our life or more (none: not cast)
+  // (house69, Champion of Dusk cast at 3 life beside Edgar Markov: "you lose X life, where X is the number of Vampires you control"):
+  // our permanents the count's filter takes once it is on the battlefield, itself and the tokens our own cast triggers make for it
+  const ownCountAfter = (g, of, obj) => {
+    if (!of || of.zone || (of.controller && of.controller !== 'you')) return 0;
+    const fits = o => { try { return F.matches(g, of, o, obj) !== false; } catch (_) { return false; } };
+    let n = g.bf.filter(fits).length + (fits(obj) ? 1 : 0);
+    const subs = (of.sub || []).map(x => String(x).toLowerCase());
+    for (const o of g.bf.concat(g.you.command || [])) { if (o === obj || o.phasedOut) continue;
+      for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'cast_spell' || t.controller_scope !== 'you') continue;
+        if (o.zone === 'command' && !/\bcommand zone\b/i.test(String((t.condition && t.condition.text) || ''))) continue;
+        let ok = true; try { ok = !t.subject || F.matches(g, t.subject, obj, o, obj) !== false; } catch (_) { ok = false; } if (!ok) continue;
+        for (const e of r.a.effects || []) if (e && e.op === 'create_token' && e.token && (!subs.length || subs.some(sb => new RegExp('\\b' + sb + '\\b', 'i').test(String(e.token.types || '') + ' ' + String(e.token.name || ''))))) n += e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : 1; } }
+    return n;
+  };
   const lethalSelfLoss = (g, obj) => {
     const d = obj && obj.def; if (!d) return false;
     // (mix51, Lord of Tresserhorn cast at 1 life: "When this creature enters, you lose 2 life, …"): a permanent's own enters trigger
     // with an unconditional fixed loss of ours as large as our life
     if (d.isPermanent) {
       const fixed = (d.triggers || []).filter(r => r && r.a && r.a.trigger && r.a.trigger.event === 'etb' && r.a.trigger.subject && r.a.trigger.subject.or_self && !r.a.trigger.subject.types && !r.a.trigger.condition && !/\bmay\b/i.test(String(r.a.text || '')))
-        .flatMap(r => r.a.effects || []).filter(x => x && x.op === 'lose_life' && !x.condition && (!x.target || x.target.who === 'you') && x.n && x.n.kind === 'fixed').reduce((n, x) => n + (+x.n.value || 0), 0);
+        .flatMap(r => r.a.effects || []).filter(x => x && x.op === 'lose_life' && !x.condition && (!x.target || x.target.who === 'you') && x.n && (x.n.kind === 'fixed' || x.n.kind === 'count')).reduce((n, x) => n + (x.n.kind === 'fixed' ? +x.n.value || 0 : ownCountAfter(g, x.n.of, obj)), 0);
       if (fixed > 0 && fixed >= g.you.life && !g.lifeFrozen?.()) return true;
       // (mix52, Transcendence cast at 20 or more life: "When you have 20 or more life, you lose the game"): a state trigger of its own
       // that makes us lose the game, its condition already true
@@ -2062,9 +2076,14 @@ function makePilot(options) {
   const selfLossy = d => [].concat(d.statics || [], (d.triggers || []).filter(r => r && r.a && r.a.trigger && r.a.trigger.event === 'etb')).some(r => (r.a.effects || []).some(x => x && ((x.op === 'lose_life' && (!x.target || x.target.who === 'you')) || (x.op === 'damage' && x.target && x.target.who === 'each_player'))));
   const lethalAfterPay = (g, obj, mode) => {
     if (!obj || !obj.def || g.lifeFrozen?.() || g.isHuman) return false;
-    if (!selfLossy(obj.def) && !(g.table && castToll(g, obj) > 0)) return false;
-    let info = null; try { info = g.castable(obj, mode || 'hand'); } catch (_) { info = null; } if (!info || !info.plan) return false;
-    let hurt = +((info.cost && info.cost.life) || 0); try { hurt += g.planHurt(info.plan, g.sourcesFor(obj)); } catch (_) { /* none */ }
+    // (mix111, Deep Analysis flashed back at 3 life: "Flashback—{1}{U}, Pay 3 life"): a life payment of all of our life
+    const lifeAlt = mode && mode !== 'hand' && mode !== 'command' && /\bpay (?:\d+|x) life\b/i.test(String(obj.def.text || ''));
+    if (!selfLossy(obj.def) && !lifeAlt && !(g.table && castToll(g, obj) > 0)) return false;
+    let info = null; try { info = g.castable(obj, mode || 'hand'); } catch (_) { info = null; } if (!info) return false;
+    const alt = lifeAlt && (obj.def.alternative || []).find(x => x && x.name === mode), am = alt && /\bpay (\d+) life\b/i.exec(String(alt.cost || '') + ' ' + String(alt.text || ''));
+    const paid = +((info.cost && info.cost.life) || 0) + (am ? +am[1] : 0); if (paid > 0 && paid >= g.you.life) return true;
+    if (!info.plan) return false;
+    let hurt = paid; try { hurt += g.planHurt(info.plan, g.sourcesFor(obj)); } catch (_) { /* none */ }
     if (!(hurt > 0) || hurt >= g.you.life) return false;
     const L = g.you.life; g.you.life = L - hurt; try { return !!(lethalSelfLoss(g, obj) || tollBlocks(g, obj)); } finally { g.you.life = L; }
   };
