@@ -3244,6 +3244,31 @@ row('a copy of an equip ability is not paid for: Rings of Brighthearth on Lightn
   check('Greaves equipped, its ability not copied', did(r.log, /activate Lightning Greaves/) && !did(r.log, /copy Lightning Greaves/) && gv && gv.attachedTo && gv.attachedTo.def.name === 'Grizzly Bears', r.log.filter(x => /Greaves|Rings|pays|copy/.test(x)));
 });
 
+
+row("creatures held home at low life under an opponent's Angel's Trumpet (\"tap all untapped creatures that player controls that didn't attack this turn … damage … equal to the number of creatures tapped this way\") attack instead: three Hill Giants facing a Shivan Dragon, at 3 and 20 life (mix160 g39)", () => {
+  for (const life of [3, 20]) {
+    const r = turn(['Savannah Lions', 'Hill Giant x3', 'Forest x30'], ["Angel's Trumpet", 'Shivan Dragon', 'Island x8'], (H, g) => { for (let i = 0; i < 3; i++) H.put('me:Hill Giant'); H.put("op:Angel's Trumpet"); H.put('op:Shivan Dragon'); g.you.life = life; g.table.eliminate(H.G('op2'), 'test'); });
+    check(life === 3 ? 'a Giant attacks, alive after our end step at 3' : 'held home at 20', life === 3 ? did(r.log, /attack with/) && r.g.you.life > 0 : !did(r.log, /attack with/), [r.g.you.life, r.log.filter(s => /attack|Trumpet|tap|out/i.test(s)).slice(0, 8)]);
+  }
+});
+row("a life loss is weighed twice under an opponent's Wound Reflection (\"At the beginning of each end step, each opponent loses life equal to the life they lost this turn\"): Infernal Grasp (\"You lose 2 life\") held at 4 life, cast at 5", () => {
+  for (const [life, cast] of [[4, false], [5, true]]) {
+    const r = turn(['Sol Ring', 'Infernal Grasp', 'Swamp x10'], ['Shivan Dragon', 'Wound Reflection', 'Island x8'], (H, g) => { H.put('me:Swamp'); H.put('me:Swamp'); H.put('me:Infernal Grasp', 'hand'); H.put('op:Shivan Dragon'); H.put('op:Wound Reflection'); g.you.life = life; });
+    check(`Infernal Grasp at ${life} life: ${cast ? 'cast' : 'held'}, alive after our end step`, did(r.log, /cast Infernal Grasp/) === cast && r.g.you.life > 0, [r.g.you.life, r.log.filter(x => /cast|life|out|Wound/.test(x))]);
+  }
+});
+row("the same for a painland's damage: Savannah Lions off Caves of Koilos under an opponent's Wound Reflection, held at 2 life, cast at 3", () => {
+  for (const [life, cast] of [[2, false], [3, true]]) {
+    const r = turn(['Sol Ring', 'Savannah Lions', 'Caves of Koilos', 'Swamp x30'], ['Wound Reflection', 'Island x8'], (H, g) => { H.put('me:Caves of Koilos'); H.put('me:Swamp'); H.put('me:Savannah Lions', 'hand'); H.put('op:Wound Reflection'); g.you.life = life; });
+    check(`Savannah Lions at ${life} life: ${cast ? 'cast' : 'held'}, alive after our end step`, did(r.log, /cast Savannah Lions/) === cast && r.g.you.life > 0, [r.g.you.life, r.log.filter(x => /cast|damage|life|out|Wound/.test(x))]);
+  }
+});
+row("a draw ability is held when the card it adds makes our own end-step hand loss lethal: Mind Stone beside Vislor Turlough (\"draw a card, then you lose life equal to the number of cards in your hand\") at 2 life, cracked at 20 (mix96 g14)", () => {
+  for (const life of [2, 20]) {
+    const r = turn(['Savannah Lions', 'Mind Stone', 'Vislor Turlough', 'Forest x20'], ['Plains x8'], (H, g) => { lands(H, 9, 'Forest'); H.put('me:Mind Stone'); H.put('me:Vislor Turlough'); { const v = H.G('op').bf.find(o => o.def.name === 'Vislor Turlough'); if (v && v.stolen && v.stolen.back) v.stolen.back(); } g.you.life = life; });   // (its enters gift to an opponent undone)
+    check(life === 2 ? 'Mind Stone kept, alive after our end step at 2' : 'Mind Stone sacrificed at 20', life === 2 ? !did(r.log, /sacrifice Mind Stone/) && r.g.you.life > 0 : did(r.log, /sacrifice Mind Stone/), [r.g.you.life, r.log.filter(s => /Mind Stone|Vislor|draw|life|out/i.test(s)).slice(0, 8)]);
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
