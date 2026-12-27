@@ -2126,5 +2126,16 @@ row("Crypt Incursion: at the graveyard with creature cards", () => {
   check("Crypt Incursion: exiles op2's Hill Giant", did(r.log, /exile Hill Giant from op2's graveyard/), r.log.filter(s => /Crypt|exile/.test(s)));
 });
 
+// tw a192 g17: Arcum Dagsson ("{T}: Target artifact creature's controller sacrifices it. That player may search …") tapped with only our
+// own Silver Myr: the AI aims it at opponents' artifact creatures only, so nothing was aimed and nothing happened
+row('Arcum Dagsson: tapped only with an opponent\'s artifact creature to aim at', () => {
+  const run = foe => turn(['Hill Giant', 'Arcum Dagsson', 'Silver Myr', 'Craw Wurm x40', 'Island x5'], ['Plains x30', 'Silver Myr'], (H, g) => {
+    const a = H.put('me:Arcum Dagsson'); a.sick = false; H.put('me:Silver Myr'); for (let i = 0; i < 3; i++) H.put('me:Island');
+    if (foe) H.put('op:Silver Myr'); }).log;
+  const none = run(false), one = run(true);
+  check('Arcum Dagsson: not tapped with only our own Myr', !did(none, /activate Arcum Dagsson/), none.filter(s => /Arcum/.test(s)));
+  check("Arcum Dagsson: op's Silver Myr sacrificed", did(one, /targeting op's Silver Myr/) && did(one, /sacrifice Silver Myr/), one.filter(s => /Arcum|sacrifice|target/.test(s)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
