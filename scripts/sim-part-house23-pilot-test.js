@@ -3161,6 +3161,27 @@ row('"search your library for up to that many land cards" after "sacrifice any n
   const sk = [...((g.skips && g.skips.get('Genesis Device')) || [])];
   check('activated, no "how many" gap', r === true && !sk.includes('search: how many'), [r, sk, log.slice(0, 12)]);
 });
+row("a copy of a spell whose amount is the creature its cost sacrificed uses the original's (mix155 g27 Life's Legacy copied by Double Vision)", () => {
+  const H = mk({ me: ["Life's Legacy", 'Double Vision', 'Hill Giant', 'Island x30'], op: [], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  H.put('me:Double Vision'); H.put('me:Hill Giant'); H.settle(); g.phase = 'main1';
+  const h0 = g.you.hand.filter(o => o.def.name !== "Life's Legacy").length; const r = H.cast("me:Life's Legacy", { keepTurn: true }); H.settle();
+  const sk = [...((g.skips && g.skips.get("Life's Legacy")) || [])], drew = g.you.hand.length - h0;
+  check('cast, both draw 3 (6 in all), no gap', !!r && drew === 6 && !sk.length, [!!r, drew, sk]);
+});
+row("damage counted on the target player's hand goes to the opponent holding cards, not the one with the least life (mix155 g40 Sudden Impact)", () => {
+  const H = mk({ me: ['Sudden Impact', 'Mountain x20'], op: ['Plains x30'], op2: ['Island x30'] }, { ai: true, cards }); const g = H.G('me');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  const a = H.G('op'), b = H.G('op2'); a.you.hand.slice().forEach(o => a.move(o, 'library')); for (let i = 0; i < 7; i++) a.move(a.you.library[0], 'hand');
+  b.you.hand.slice().forEach(o => b.move(o, 'library')); a.you.life = 15; b.you.life = 13;
+  H.cast('me:Sudden Impact', { keepTurn: true }); H.settle();
+  check('the opponent with 7 cards takes 7', a.you.life === 8 && b.you.life === 13, [a.you.life, b.you.life]);
+});
+row("a prepared spell whose face names itself deals its own damage (mix156 Emeritus of Conflict's Lightning Bolt)", () => {
+  const H = mk({ me: ['Emeritus of Conflict', 'Island x10'], op: [], op2: [] }, { ai: true, cards });
+  const o = H.find('me:Emeritus of Conflict', ['library', 'hand']) || H.put('me:Emeritus of Conflict', 'hand'); const pd = o.def.prepDef;
+  const dmg = pd && [].concat(...(pd.abilities || []).map(a => a.effects || [])).find(e => e.op === 'damage');
+  check('read: from this spell, nothing unread', !!dmg && dmg.rd && dmg.rd.from === 'self' && !dmg.rd.unread, dmg && dmg.rd);
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

@@ -905,7 +905,7 @@ function copyStackSpell(g, item, n, why, opts) {
   const over = !!(item.info && item.info.mode === 'overload' && g.overloadEffs), effsOf = l => (over ? g.overloadEffs(l || []) : (l || []));
   for (let i = 0; i < n && !g.over; i++) {
     const shadow = g.newObj(d, 'gone'); shadow.isCopy = true; shadow.copyOf = orig;   // (T289: spellGains `both`)
-    for (const k of ['kicked', 'kickedWith', 'liveKickedWith', 'bargained', 'xPaid', 'castX', 'paidX', 'entwined', 'spentAs', 'manaSpent', 'castMode', 'spreePicks', 'striveTargets', 'pairRep', 'gift', 'giftTo', 'addPaid']) shadow[k] = orig[k];
+    for (const k of ['kicked', 'kickedWith', 'liveKickedWith', 'bargained', 'xPaid', 'castX', 'paidX', 'entwined', 'spentAs', 'manaSpent', 'castMode', 'spreePicks', 'striveTargets', 'pairRep', 'gift', 'giftTo', 'addPaid', 'sacrificedFor', 'sacAnyPower', 'costDiscarded']) shadow[k] = orig[k];   // (mix155 g27, Life's Legacy copied by Double Vision: what paid the original's costs, 707.10)
     const ic = item.ctx || {};
     const aim = opts.aims ? opts.aims[i] : null;
     const cctx = { src: shadow, x: ic.x, spell: true, want: aim || ic.want || null, aim: ic.aim || null };
@@ -1600,7 +1600,16 @@ function chosenPlayer(g, e, ctx, ai) {
   g.thatOpp = thatOppOf(g, ctx); g.tpTargeting = true;
   g.tpExclude = ctx.tpExclude && ctx.tpExclude.length ? ctx.tpExclude : null;   // T277: the person's "target opponent" ask (live/driver.js chooseOpponent) leaves out an earlier mode's player
   try {
-    if (who === 'target_player' && g.pilot.chooseTargetPlayer) pick = g.pilot.chooseTargetPlayer(g, ctx, e, { self: aiSelf(e, ctx), exclude: ctx.tpExclude }) || null;
+    // mix155 g40 (Sudden Impact and Gaze of Adamaro, "deals damage to target player equal to the number of cards in that player's
+    // hand", both aimed at the opponent with the least life and no cards): a damage or life loss whose amount is counted on the
+    // player it targets goes to an opponent it kills, else to the one it hits hardest
+    if ((who === 'target_opponent' || who === 'target_player') && !g.isHuman && !g.turnCtl && !(g.thatOpp && !g.thatOpp.dead) && (e.op === 'damage' || e.op === 'lose_life') && e.n && e.n.kind === 'count' && e.n.of && !e.n.of.controller && !(who === 'target_player' && g.pilot.chooseTargetPlayer)) {
+      const cnt = o => { try { return F.quantity(g, e.n, Object.assign(Object.create(ctx), { tpNow: { opp: o } }), 0) || 0; } catch (_) { return 0; } };
+      const os = g.livingOpps().filter(o => !o.game.playerHexproof(g) && playerLegal(g, { opp: o }, ctx && ctx.src)).map(o => [o, cnt(o)]);
+      const o0 = g.targetOpp(), v0 = o0 ? cnt(o0) : -1, kill = os.filter(([o, v]) => v > 0 && v >= o.game.you.life).sort((a, b) => a[0].game.you.life - b[0].game.you.life)[0], most = os.slice().sort((a, b) => b[1] - a[1])[0];
+      pick = kill ? { opp: kill[0] } : most && most[1] > v0 ? { opp: most[0] } : o0 ? { opp: o0 } : null;
+    }
+    else if (who === 'target_player' && g.pilot.chooseTargetPlayer) pick = g.pilot.chooseTargetPlayer(g, ctx, e, { self: aiSelf(e, ctx), exclude: ctx.tpExclude }) || null;
     else if (typeof ai === 'function' && !(who === 'target_opponent' && g.pilot.chooseTargetPlayer)) pick = ai() || null;   // (mix59: Phyrexian Grimoire's caller passes true, no chooser: the default pick below)
     // house35 (Pact of the Serpent at 29 life with 30 Elves: "Target player draws X cards and loses X life"): not itself when the
     // life the chain takes from that player is all of ours

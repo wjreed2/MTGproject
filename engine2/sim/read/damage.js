@@ -386,6 +386,9 @@ const VOLUNTEER = /^(?:any|an|each) (player|opponent) may have (?:~|it|this [a-z
 function sourceOf(subj, def, hd, prev) {
   const name = lc(String(def.name || '').split(' // ')[0]), short = name.split(',')[0], back = lc(String(def.name || '').split(' // ')[1] || '\0');
   let s = lc(subj).replace(/\s*(?:also|each|may)$/, '').trim();
+  // mix156 (Emeritus of Conflict's prepared copy, def "Emeritus of Conflict (spell)", whose face reads "Lightning Bolt deals 3 damage to
+  // any target"): the name the spell face's own text opens with is this spell's
+  { const ft = lc(String(def.faceText || '')).trim(); if (s && ft.startsWith(s + ' deals ') && s !== name) return { from: 'self' }; }
   // a condition or a time before it ("if you don't, chandra", "otherwise, garna", "at the beginning of your next end step,
   // dragonhawk", "for each flip you lose, yusri"): the subject is after it, whatever commas the card's name has
   for (let i = 0; i < 3; i++) s = s.replace(/^(?:(?:if|when|whenever|at|for each|until end of turn|until|as long as|otherwise)\b[^,]*,\s*|otherwise,?\s*)/, '').trim();
