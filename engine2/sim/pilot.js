@@ -1772,7 +1772,11 @@ function makePilot(options) {
         try { return F.condition(g, t.condition, { src: obj }) === true; } catch (_) { return false; } });
     }
     // (mix48, Infernal Grasp at 1 life: "Destroy target creature. You lose 2 life."): a fixed loss of ours, unconditional, as large as our life
-    { const fixed = (d.statics || []).flatMap(x => (x.a && x.a.effects) || []).filter(x => x && x.op === 'lose_life' && !x.condition && (!x.target || x.target.who === 'you') && x.n && x.n.kind === 'fixed').reduce((n, x) => n + (+x.n.value || 0), 0);
+    // (mix106, Stinging Study at 4 life: "You draw X cards and you lose X life, where X is the mana value of a commander you own on
+    // the battlefield or in the command zone"): that mana value, the costliest such commander's
+    { const cmv = () => Math.max(0, ...g.you.command.concat(g.bf).filter(o => o && o.isCommander && (!g.ownerSeat || (o.home || g) === g)).map(o => +o.def.mv || 0));
+      const amt = x => x.n.kind === 'fixed' ? +x.n.value || 0 : /^the mana value of a commander you own on the battlefield or in the command zone$/i.test(String(x.n.formula || '').trim()) ? cmv() : 0;
+      const fixed = (d.statics || []).flatMap(x => (x.a && x.a.effects) || []).filter(x => x && x.op === 'lose_life' && !x.condition && (!x.target || x.target.who === 'you') && x.n).reduce((n, x) => n + amt(x), 0);
       if (fixed > 0 && fixed >= g.you.life && !g.lifeFrozen?.()) return true; }
     // (mix60, Flame Rift at 2 life: "deals 4 damage to each player"): a fixed damage to each player as large as our life, unless every
     // opponent dies of it too
@@ -3455,6 +3459,12 @@ function makePilot(options) {
     },
     /** Exile N cards from this player's own hand because an effect makes them: the ones it values least. */
     chooseExileFromHand(g, cands, n, src) {
+      // house64 (Arcane Artisan: "If a creature card is exiled this way, that player creates a token that's a copy of that card"):
+      // the creature card whose copy is worth most (a token copy, free), else the least useful card
+      if (src && src.def && /\bif a creature card is exiled this way, that player creates a token that'?s a copy of (?:that card|it)\b/i.test(String(src.def.text || ''))) {
+        const cr = cands.filter(o => o.def.isCreature).sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0));
+        if (cr.length) return cr.slice(0, n);
+      }
       // trip3 (Alaundo the Seer): a card exiled with time counters equal to its mana value that it casts free when the last comes off
       // (read/grant_ability.js exile_tick_cast free): a spell, the costliest that is back within four ticks, else the cheapest
       if (src && src.def && /time counters on it equal to its mana value\. it gains "when the last time counter is removed from this card, if it's exiled, you may cast it without paying its mana cost/i.test(String(src.def.text || ''))) {

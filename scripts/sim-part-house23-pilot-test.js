@@ -2863,5 +2863,17 @@ row('a permanent spell whose enters trigger targets pays no "spells that target"
   const i1 = g.castable(c, 'hand'), i2 = g.castable(s, 'hand');
   check('Skyclave Apparition: no life in its cost (Shock, kept off Terror, none either)', !!i1 && !(i1.cost.life > 0) && !!i2 && !(i2.cost.life > 0), [i1 && i1.cost.life, i2 && i2.cost.life]);
 });
+row('a "target player draws, then exiles a card from their hand" loot is aimed at ourselves: Arcane Artisan (house64: an opponent got a Dragonlord Dromoka token)', () => {
+  const r = turn(['Arcane Artisan', 'Craw Wurm', 'Island x30'], ['Island x8'], (H, g) => { lands(H, 4, 'Island'); H.put('me:Arcane Artisan').sick = false; H.put('me:Craw Wurm', 'hand'); });
+  check('Arcane Artisan activated; Craw Wurm exiled from our own hand, a token copy ours', did(r.log, /activate Arcane Artisan/) && did(r.log, /exile Craw Wurm from your hand/) && !did(r.log, /from op's hand/) && r.g.bf.some(o => o.isToken && o.def.name === 'Craw Wurm'), r.log.filter(x => /Artisan|exile|token/.test(x)));
+});
+row('a loss counted as our commander\'s mana value is priced: Stinging Study (an instant, held for the end step) beside our Grizzly Bears commander (mana value 2), at 2 and 20 life (mix106)', () => {
+  for (const [life, held] of [[2, true], [20, false]]) {
+    const H = mk({ me: ['Stinging Study', 'Island x60'], op: ['Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); lands(H, 4, 'Island'); const c = H.put('me:Stinging Study', 'hand'); g.you.life = life;
+    if (!g.bf.some(o => o.isCommander)) { const b = g.you.command.find(o => o.isCommander); if (b) g.move(b, 'battlefield'); }
+    check(`Stinging Study at ${life} life: ${held ? 'held' : 'free to cast'} by the cast gates`, !!makePilot().freeCastGate(g, c) === held, g.bf.concat(g.you.command).filter(o => o.isCommander).map(o => o.def.name));
+  }
+});
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

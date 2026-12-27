@@ -1697,7 +1697,18 @@ function selfLethal(g, e, ctx) {
 }
 // a45 game 11 (Ignite Memories: "Target player reveals a card at random from their hand. Ignite Memories deals damage to that player
 // equal to that card's mana value."): a look or reveal whose player is then dealt damage is aimed at an opponent
-function aiSelf(e, ctx) { const ops = [e.op].concat(ctx.tpChain || []), sc = selfCounters(e, ctx); return (PLAYER_SELF_OPS.has(e.op) || sc || selfBoost(e)) && !ops.some((o, i) => (PLAYER_HARM_OPS.has(o) || (i > 0 && o === 'damage' && (e.op === 'reveal' || e.op === 'look_at'))) && !(i === 0 && sc)); }
+// house64 game 22 (Arcane Artisan: "Target player draws a card, then exiles a card from their hand. If a creature card is exiled this
+// way, that player creates a token that's a copy of that card", aimed at an opponent): a draw followed only by as many discards or
+// exiles from that player's hand, where what leaves makes that player a token, is a gift: the AI's own (a plain loot stays aimed
+// at an opponent: T326 Lumengrid Augur)
+function lootChain(e, ctx) { if (!e || e.op !== 'draw') return false; const xs = [e].concat(ctx.tpChainEffs || []).filter(Boolean), nOf = x => (x.n && x.n.kind === 'fixed' ? +x.n.value || 0 : null);
+  const d = ctx.src && ctx.src.def, owner = ctx.triggerRec || ctx.rec || (d && [].concat(d.activated || [], d.statics || [], d.triggers || []).find(r => r && r.a && (r.a.effects || []).includes(e)));
+  const all = ((owner || {}).a || {}).effects || [], tp = x => x && x.target && x.target.who === 'target_player';
+  if (!all.includes(e) || !all.some(x => x && (x.op === 'create_token' ? tp(x) : x.op === 'branch' && (x.sub || []).some(y => y && y.op === 'create_token' && tp(y))))) return false;
+  const out = xs.filter(x => x.op === 'discard' || x.op === 'exile'); if (!out.length || out.some(x => x.op === 'exile' && x.zone_from !== 'hand')) return false;
+  if (xs.some(x => x !== e && x.op !== 'draw' && x.op !== 'discard' && x.op !== 'exile' && x.op !== 'create_token')) return false;
+  const drawn = xs.filter(x => x.op === 'draw').reduce((k, x) => k + (nOf(x) || 0), 0), lost = out.reduce((k, x) => k + (nOf(x) == null ? 1 : nOf(x)), 0); return drawn > 0 && drawn >= lost; }
+function aiSelf(e, ctx) { if (lootChain(e, ctx)) return true; const ops = [e.op].concat(ctx.tpChain || []), sc = selfCounters(e, ctx); return (PLAYER_SELF_OPS.has(e.op) || sc || selfBoost(e)) && !ops.some((o, i) => (PLAYER_HARM_OPS.has(o) || (i > 0 && o === 'damage' && (e.op === 'reveal' || e.op === 'look_at'))) && !(i === 0 && sc)); }
 /** "That player" / "target player" in an effect, as runList sets it for each effect: the cursed player, else the event's. */
 function thatOppOf(g, ctx) { const ep = ctx.src && ctx.src.enchantsPlayer; return ep && ep !== g && g.table ? (g.opps.find(p => p.game === ep) || null) : (ctx.evt && ctx.evt.opp) || dmgSrcOpp(g, ctx) || aimerOpp(g, ctx) || ctx.modeChooser || stepOpp(g, ctx) || (ctx.tpLast && ctx.tpLast.opp) || (ctx.chooseOpp && ctx.chooseOpp.opp) || null; }   // (t326 Keeper of the Dead: the opponent chosen as it was activated)   // (tpLast: "target player … that player controls", Yosei)
 // T126: "Whenever ~ becomes the target of a spell or ability an opponent controls, destroy target nonland permanent that player
