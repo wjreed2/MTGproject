@@ -125,5 +125,16 @@ row('Borg Cube', () => {
   check('no gap', H.skips().length === 0, H.skips());
 });
 
+console.log('The AI pays without the artifacts an opponent\'s Treasure Nabber would take when it can (a204 game 31: Sol Ring and Bender\'s Waterskin lost to it)');
+row('Treasure Nabber', () => {
+  for (const nab of [false, true]) {
+    const H = table(['Sol Ring', 'Hill Giant', 'Mountain x20'], ['Treasure Nabber', 'Plains x8']);
+    puts(H, 'me', 'Mountain', 4); H.put('me:Sol Ring'); if (nab) H.put('op:Treasure Nabber');
+    H.cast('me:Hill Giant', { noMana: true });
+    check(`Nabber ${nab}: Hill Giant cast, Sol Ring still ours`, H.bf('me').includes('Hill Giant') && H.bf('me').some(n => /^Sol Ring/.test(n)) && !H.bf('op').some(n => /^Sol Ring/.test(n)), [H.bf('me'), H.bf('op')]);
+    if (nab) check('Nabber: paid with the four Mountains, Sol Ring untapped', H.bf('me').includes('Sol Ring'), H.bf('me'));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
