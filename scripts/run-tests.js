@@ -712,6 +712,7 @@ const TESTS = [
   "sim-part-house23-pilot-test.js",
   "sim-part-twin-test.js",
   "sim-part-twin-a2-test.js",
+  "sim-part-twin-a1-test.js",
   "sim-part-prodlogs-test.js",
 ];
 
