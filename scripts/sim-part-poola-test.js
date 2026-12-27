@@ -118,7 +118,8 @@ const extra = new Proxy({}, { get: (_, k) => {
   if (kind === 'tokall2') return x => { const n = x.G(a).bf.filter(o => o.isToken && o.def.name === b).length; return { ok: n === +c, det: n }; };
   if (kind === 'tokmin') return x => { const n = x.G(a).bf.filter(o => o.isToken && o.def.name === b).length; return { ok: n >= +c, det: n }; };
   // POOLA ripple: expect "libbottom:<seat>:<Card>" the card is among the bottom 4 of the library; "libtop:<seat>:<Card>" it is on top
-  if (kind === 'libbottom') return x => { const L = x.G(a).you.library, i = L.findIndex(o => o.def.name === b); return { ok: i >= 0 && i >= L.length - 4, det: i + '/' + L.length }; };
+  // (twin a129: "libbottom:<seat>:<Card>:<n>", among the bottom n: a free copy's own ripple resolves after, its four go beneath, 702.60a)
+  if (kind === 'libbottom') { const nb = +(c || 4) || 4; return x => { const L = x.G(a).you.library, i = L.findIndex(o => o.def.name === b); return { ok: i >= 0 && i >= L.length - nb, det: i + '/' + L.length }; }; }
   if (kind === 'libtop') return x => { const L = x.G(a).you.library; return { ok: !!L[0] && L[0].def.name === b, det: L[0] && L[0].def.name }; };
   // POOLA: run "end:<seat>"  that player's end step as Game#yourTurn has it: 'end_step' triggers (each other seat sees it as an
   // opponent's), then the delayed ones

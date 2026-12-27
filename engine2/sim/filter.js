@@ -93,6 +93,8 @@ function interpretText(text) {
   eat(/(?:^|,? )except for creatures you control with flying\b/g, (g, o, src) => !(src && (o.home || g) === (src.home || g) && (o.home || g).hasKw(o, 'flying')));
   // c5c34c (Sundering Archaic, converge: "… target nonland permanent an opponent controls with mana value less than or equal to the number of
   // colors of mana spent to cast this creature"): the colours of the spell's payment (Game#cast obj.spentAs, kept on the permanent)
+  // tw a99 (Runic Repetition: "target exiled card with flashback you own"): a card with the flashback keyword (its alternative cost)
+  eat(/\s*\bwith flashback\b/g, (g, o) => (o.def.alternative || []).some(a => a && a.name === 'flashback'));
   eat(/\s*with mana value less than or equal to the number of colou?rs of mana spent to cast this creature\s*$/g, (g, o, src) => !!(src && Array.isArray(src.spentAs)) && (o.def.mv || 0) <= new Set(src.spentAs.filter(c => 'WUBRG'.includes(c))).size);
   // c5c34c (Kira Nerys, Firebrand: "Whenever another creature you control enters, it gets +1/+1"): the data's gloss of "it", the
   // creature the trigger heard enter (effects.js passes it as ref); with no event object, the words choose nothing more
@@ -813,7 +815,7 @@ function interpretText(text) {
   // "… returns all creature cards of a type chosen this way" (Patriarch's Bidding): the spell's src.chosenTypes (effects.js runList)
   const ofChosen = (g, o, src) => { const ts = (src && src.chosenTypes) || []; return ts.some(t => (o.zone === 'battlefield' ? hasSub(g, o, t) : o.def.subLc.includes(t)) || !!o.def.changeling); };
   // "each creature not chosen this way" after "You may choose a creature" (read/choose.js 'spared_may'; Thunderwave)
-  eat(/\bnot chosen this way\b/g, (g, o, src) => !((src && src.sparedNow) || []).includes(o));
+  eat(/\bnot chosen (?:by any player )?this way\b/g, (g, o, src) => !((src && src.sparedNow) || []).includes(o));   // (mix118 Sculpted Sunburst: "by any player")
   eat(/\b(?:that|which) (?:aren'?t|are not|isn'?t) of a type chosen this way\b/g, (g, o, src) => !ofChosen(g, o, src));
   eat(/\bof a type chosen this way\b/g, (g, o, src) => ofChosen(g, o, src));
   // e3e415 (Aphetto Dredging): "target creature cards of the creature type of your choice": a type chosen as the spell is cast
@@ -2325,6 +2327,7 @@ function turnTally(g, r, ctx) {
     if (r.tally === 'discarded') return h.turnLog('discarded').length;   // P35e
     if (r.tally === 'attackedWith') return h.turnLog('attackedWith').length;
     if (r.tally === 'dilemma') return h.turnLog('dilemma').length;   // c5c34c (Captain Benjamin Sisko)   // T326 (Search Party Captain)
+    if (r.tally === 'spells' && r.notFrom) return (h.you.castLog || []).filter(c => c && c.from && c.from !== r.notFrom).length;   // (mix135 Surge of Brilliance: read/amount.js notFrom)
     if (r.tally === 'spells') { const n = r.kind === 'creature' ? (h.you.creatureSpellsThisTurn || 0) : r.kind === 'instant and sorcery' ? (h.you.instSorcSpellsThisTurn || 0) : r.kind === 'noncreature' ? (h.you.spellsThisTurn || 0) - (h.you.creatureSpellsThisTurn || 0) : (h.you.spellsThisTurn || 0); return n; }
     if (r.tally === 'died' && r.nontoken) return h.turnLog('died').filter(x => !x.token).length;   // c5 (Tobias, Doomed Conqueror)
     if (r.tally === 'died' && !r.sub) return h.diedThisTurn || 0;
@@ -3502,6 +3505,7 @@ function evalRd(g, rd, ctx, src) {
     case 'self_prepared': { if (!src || src.zone !== 'battlefield') return false; return rd.neg ? !src.prepared : !!src.prepared; }   // twin (722.3)
     case 'lki_ctr': { const o = evo || itOf(g, ctx, src); if (!o || !o.def) return undefined; const v = o.zone === 'battlefield' ? null : o.lki; if (!v) return undefined; return Object.values(v.counters || {}).some(n => n > 0); }   // TLV.snapshot
     case 'lki_pow_diff': { const o = evo || itOf(g, ctx, src); if (!o || !o.def) return undefined; const v = o.zone === 'battlefield' ? null : o.lki; if (!v) { if (o.zone === 'battlefield') return (o.home || g).chars(o).power !== o.def.basePower; return o.lastPower != null ? o.lastPower !== o.def.basePower : false; } return v.power !== o.def.basePower; }   // (c5c34c Jason Bright: no last-known record (it never was changed on the battlefield): its printed power)   // TLV.snapshot
+    case 'nc_hurt_now': { const k = g.table ? g.table.turnId() : g.turnKey; return g.table ? g.livingOpps().some(p => p.game && p.game.ncHurtKey === k) : undefined; }   // twin a122 (Grim Repriser; Game#noteDealt)
     case 'nc_hurt_last': return g.table ? g.livingOpps().some(p => p.game && !!p.game.ncHurtLast) : undefined;   // tw a19 (Command the Stage; Table#_beginTurn)
     case 'lost_last_turn': return g.table ? (rd.opp ? g.livingOpps().some(p => p.game && (p.game.lostLastTurn || 0) > 0) : (g.lostLastTurn || 0) > 0) : undefined;   // P33d (Table#_beginTurn)
     case 'perm_parity': { if (rd.counted && !/\bcount the number of permanents\b/i.test(String((ctx && ctx.abilityText) || ''))) return undefined;   // (c5c34c Chaos Moon: "the number" only where the ability counts the permanents)
@@ -4038,7 +4042,7 @@ function evalRd(g, rd, ctx, src) {
     case 'it_now_type': { const o = itOf(g, ctx, src); if (!o) return undefined; const h = o.home || g; return rd.type === 'creature' ? (o.zone === 'battlefield' ? h.isCreature(o) : !!o.def.isCreature) : (o.zone === 'battlefield' && h.chars(o).types && h.chars(o).types.has ? h.chars(o).types.has(rd.type) : o.def.types.has(rd.type)); }   // mix15 (Teyo; read/branch.js)
     case 'card_type': {
       // the card just handled; with cards revealed, the one revealed (the reveal is what "it" is)
-      const has0 = o => (rd.sup ? !!(o.def.supertypes && o.def.supertypes.has(rd.sup)) : rd.sub ? (o.def.subLc || []).includes(rd.sub) || [...(o.def.subtypes || [])].some(x => String(x).toLowerCase() === rd.sub) : rd.type === 'permanent' ? o.def.isPermanent : o.def.types.has(rd.type));
+      const has0 = o => (rd.sup ? !!(o.def.supertypes && o.def.supertypes.has(rd.sup)) : rd.sub ? (o.def.subLc || []).includes(rd.sub) || [...(o.def.subtypes || [])].some(x => String(x).toLowerCase() === rd.sub) : rd.types ? rd.types.some(t => o.def.types.has(t)) : rd.type === 'permanent' ? o.def.isPermanent : o.def.types.has(rd.type));
       const has = o => has0(o) && (!rd.mv || (rd.mv.cmp === 'le' ? (o.def.mv || 0) <= rd.mv.n : (o.def.mv || 0) >= rd.mv.n));   // T326 (Kellan: "with mana value 3 or less")
       // e2 (Grenzo): "with power less than or equal to <this creature>'s power": the card's printed power (a card in a graveyard or a
       // library) against this creature's now; with this creature gone, its last known power (608.2h)

@@ -433,6 +433,9 @@ function readWords(w, e, a, def) {
   // T175: "Choose a player with the most life or tied for most life." (The Black Gate): chosen as it resolves (not a target)
   if (/^choose a player with the most life or tied for most life$/.test(t)) return { form: 'player_most_life' };
   if ((m = /^for each player, choose a creature with power (\d+) or less that player controls$/.exec(t))) return { form: 'spared', power: +m[1] };
+  // mix118 (Sculpted Sunburst): one creature of ours, then each opponent one of theirs with power no greater (src.sparedNow; the
+  // exile after it reads "not chosen by any player this way")
+  if (/^choose a creature you control, then each opponent chooses a creature they control with equal or lesser power$/.test(t)) return { form: 'spared_le' };
   // "You may choose a creature. ~ deals 3 damage to each creature not chosen this way." (Thunderwave's 10-19 row): any one
   // creature, or none, chosen as it resolves; the effect after it reads "not chosen this way" (filter.js, src.sparedNow)
   if (/^(?:\d+[—–-]\d+ \| )?you may choose a creature$/.test(t) && /\beach creature not chosen this way\b/.test(at)) return { form: 'spared_may' };
