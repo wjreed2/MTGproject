@@ -3195,6 +3195,18 @@ row('a copied activated ability counts as a resolution of that ability this turn
   const log = H.log(/./, 99999).slice(n0), sk = [...((g.skips && g.skips.get('Soulbright Flamekin')) || [])];
   check('copied (Rings), no condition gap', log.some(l => /copy .*ability/.test(l)) && !sk.some(x => /^condition:/.test(x)), [sk, log.filter(l => /copy|Soulbright|add/.test(l)).slice(0, 10)]);
 });
+row("no search of our library at 5 life under an opponent's Ob Nixilis, Unshackled (mix157 g36 Archaeomancer's Map, Evolving Wilds)", () => {
+  for (const life of [5, 20]) {
+    const r = turn(["Archaeomancer's Map", 'Evolving Wilds', 'Plains x30'], ['Ob Nixilis, Unshackled', 'Island x8'], (H, g) => { lands(H, 3, 'Plains'); H.put('me:Evolving Wilds'); g.move(g.you.library.find(o => o.def.name === "Archaeomancer's Map"), 'hand'); H.put('op:Ob Nixilis, Unshackled'); g.you.life = life; });
+    check(life === 5 ? 'no Map, no Wilds search, alive at 5' : 'Map cast at 20', life === 5 ? !did(r.log, /cast Archaeomancer's Map/) && !did(r.log, /activate Evolving Wilds/) && r.g.you.life > 0 : did(r.log, /cast Archaeomancer's Map/), [r.g.you.life, r.log.filter(s => /cast|activate|search|life/.test(s))]);
+  }
+});
+row("a creature is not cast at 1 life into an opponent's Rampaging Ferocidon, \"deals 1 damage to that creature's controller\" (mix158 g1)", () => {
+  for (const life of [1, 20]) {
+    const r = turn(['Savannah Lions', 'Plains x30'], ['Rampaging Ferocidon', 'Island x8'], (H, g) => { lands(H, 2, 'Plains'); g.move(g.you.library.find(o => o.def.name === 'Savannah Lions'), 'hand'); H.put('op:Rampaging Ferocidon'); g.you.life = life; });
+    check(life === 1 ? 'held and alive at 1' : 'cast at 20', life === 1 ? !did(r.log, /cast Savannah Lions/) && r.g.you.life > 0 : did(r.log, /cast Savannah Lions/), [r.g.you.life, r.log.filter(s => /cast|life|Ferocidon/.test(s))]);
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
