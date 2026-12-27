@@ -2078,13 +2078,24 @@ function makePilot(options) {
   };
   // mix58 (H.E.R.B.I.E. Scout Unit and Doomwake Giant cast at 1 life into an opponent's Suture Priest, "Whenever a creature enters the
   // battlefield under an opponent's control, you may have that player lose 1 life"): what one creature of ours entering costs us
+  // house89 g90 (Flux Channeler cast at 1 life into an opponent's Authority of the Consuls, "Whenever a creature an opponent controls
+  // enters, you gain 1 life", beside its Vito, Thorn of the Dusk Rose, "Whenever you gain life, target opponent loses that much life"):
+  // what h's life gain costs us, { per: each life it gains, fixed: each time it gains }, at worst we are its target
+  const gainBack = h => { const out = { per: 0, fixed: 0 };
+    for (const o of h.bf) { if (o.phasedOut) continue;
+      for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'lifegain' || t.controller_scope !== 'you' || t.condition || t.once_each_turn || (t.subject && t.subject.controller && t.subject.controller !== 'you')) continue;
+        for (const e of r.a.effects || []) { if (!e || (e.op !== 'lose_life' && e.op !== 'damage') || e.condition || !e.n || !e.target || !/^(?:target_opponent|each_opponent|target_player|each_player|any)$/.test(String(e.target.who || '')) || (e.target.object && (e.target.object.types || []).length)) continue;
+          if (e.n.kind === 'fixed') out.fixed += +e.n.value || 0; else if (/^that much(?: life)?$/i.test(String(e.n.formula || '').trim())) out.per += 1; } } }
+    return out; };
   const enterToll = g => {
     if (!g.table) return 0;
     let n = 0;
     for (const h of g.table.games) { if (h === g || h.eliminated) continue;
+      let gb = null;
       for (const o of h.bf) { if (o.phasedOut) continue;
         for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'etb' || t.condition || t.once_each_turn || (t.controller_scope !== 'opponent' && t.controller_scope !== 'any')) continue;
           const sub = t.subject || {}; if (sub.controller === 'you' || (sub.types && sub.types.length && !sub.types.some(x => x === 'creature' || x === 'permanent'))) continue;
+          for (const e of r.a.effects || []) if (e && e.op === 'gain_life' && !e.condition && e.n && e.n.kind === 'fixed' && (!e.target || e.target.who === 'you') && +e.n.value > 0) { gb = gb || gainBack(h); n += (+e.n.value) * gb.per + gb.fixed; }
           for (const e of r.a.effects || []) if (e && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && !e.condition && e.n && e.n.kind === 'fixed' && e.rd && (e.rd.who === 'that' || e.rd.player === 'evt' || e.rd.who === 'evt')) n += +e.n.value || 0; } } }
     return n;
   };

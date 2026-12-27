@@ -3142,6 +3142,12 @@ row("a spell cast for less \"if it targets a tapped creature\" needs one it can 
     check(eq ? 'no cut when the tapped Hill Giant wears ' + eq : 'the cut on a plain tapped Hill Giant', eq ? !shot.targetIfCut : !!shot.targetIfCut, shot.targetIfCut);
   }
 });
+row("a creature is not cast at 1 life into an opponent's Authority of the Consuls beside its Vito, Thorn of the Dusk Rose (house89 g90)", () => {
+  for (const life of [1, 20]) {
+    const r = turn(['Savannah Lions', 'Plains x30'], ['Authority of the Consuls', 'Vito, Thorn of the Dusk Rose', 'Island x8'], (H, g) => { lands(H, 2, 'Plains'); g.move(g.you.library.find(o => o.def.name === 'Savannah Lions'), 'hand'); H.put('op:Authority of the Consuls'); H.put('op:Vito, Thorn of the Dusk Rose'); g.you.life = life; });
+    check(life === 1 ? 'held and alive at 1' : 'cast at 20', life === 1 ? !did(r.log, /cast Savannah Lions/) && r.g.you.life > 0 : did(r.log, /cast Savannah Lions/), [r.g.you.life, r.log.filter(s => /cast|life|Vito|Authority/.test(s))]);
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
