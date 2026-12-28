@@ -2896,6 +2896,14 @@ function makePilot(options) {
         // artifact"): a copy of a card exiled with it, with none there, makes nothing (effects.js tokenCopies 'exiled_with')
         if (effs[0] && effs[0].op === 'create_token' && effs[0].rd && effs[0].rd.copy && effs[0].rd.copy.of === 'exiled_with'
           && !(g.table ? g.table.games : [g]).some(h => h.you.exile.some(o => o.exiledWith === obj || obj.imprinted === o || (obj.exileUntil || []).some(x => x.o === o)))) continue;
+        // a303 game 97 (Conduit of Worlds: "Choose target nonland permanent card in your graveyard. If you haven't cast a spell this turn,
+        // you may cast that card", activated the turn it was cast, five times a game): with a spell cast this turn it does nothing
+        if (/\bif you haven'?t cast a spell this turn, you may cast\b/i.test(String(a.text || '')) && (g.you.spellsThisTurn || 0) > 0) continue;
+        // a303 game 74 (Arachnus Spinner: "Search your graveyard and/or library for a card named Arachnus Web and put it onto the
+        // battlefield …" activated again with its one Web already out): a search for a named card, none of it where it searches
+        { const nm = /\bsearch your (graveyard and\/or library|library and\/or graveyard|library|graveyard) for a card named (.+?)(?: and | then |, |\.|$)/i.exec(String(a.text || ''));
+          if (nm && effs.every(e => e && (e.op === 'search_library' || e.op === 'shuffle'))) { const nmLc = nm[2].trim().toLowerCase(), zs = [].concat(/library/i.test(nm[1]) ? g.you.library : [], /graveyard/i.test(nm[1]) ? g.you.graveyard : []);
+            if (!zs.some(o => o.def && (o.def.name.toLowerCase() === nmLc || String(o.def.frontName || '').toLowerCase() === nmLc))) continue; } }
         // a303 games 61 / 45 (Spymaster's Vault "Target creature you control connives X, where X is the number of creatures that died
         // this turn"; Ellyn Harbreeze "Look at the top X cards of your library, where X is the number of tokens you created this turn",
         // each activated at X = 0): an ability that opens on drawing or looking at a counted number of cards, 0 now, does nothing
@@ -3117,6 +3125,12 @@ function makePilot(options) {
         const pumpLike = e => e.op === 'pump' || e.op === 'grant_keyword' || (e.op === 'restriction' && /^(?:cant_be_blocked|blocked_only_by)$/.test(e.restriction_kind || '') && e.target && e.target.object && e.target.object.controller === 'you');
         if (g.phase !== 'main1' && effs.every(pumpLike)) continue;
         if (effs.every(pumpLike) && !g.bf.some(o => g.isCreature(o) && canAttack(g, o))) continue;
+        // a303 game 57 (Mishra's Factory's "{T}: Target Assembly-Worker creature gets +1/+1 until end of turn" activated every turn with
+        // no Assembly-Worker creature out): a targeted pump with no creature it could target does nothing
+        if (effs.length && effs.every(pumpLike) && effs[0].target && effs[0].target.n_targets && !effs[0].target.up_to && effs[0].target.object && !effs[0].target.object.all) {
+          const f = Object.assign({}, effs[0].target.object, { zone: null, text: null }); let any = true;
+          try { any = (f.controller === 'you' || !g.table ? [g] : g.table.games.filter(h => !h.eliminated)).some(h => h.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o) && F.matches(h, Object.assign({}, f, { controller: null }), o, obj) && effects.legalTarget(g, o, { src: obj }))); } catch (_) { any = true; }
+          if (!any) continue; }
         const info = g.activatable(obj, rec);
         if (!info) continue;
         if (isAttach && info.cost && payBurnsGear(g, info.cost, obj)) continue;

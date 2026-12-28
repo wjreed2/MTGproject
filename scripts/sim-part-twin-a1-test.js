@@ -459,5 +459,37 @@ row("Spymaster's Vault", () => {
   check('no token created this turn: Ellyn Harbreeze not activated', !L2.some(s => /activate Ellyn Harbreeze/.test(s)), L2);
 });
 
+console.log('A targeted pump with no creature it could target is not activated (a303 game 57: Mishra\'s Factory "Target Assembly-Worker creature gets +1/+1" tapped every turn with none out)');
+row("Mishra's Factory", () => {
+  const { log } = turn(["Mishra's Factory", 'Hill Giant', 'Plains x20', 'Craw Wurm x5'], ['Plains x8'], (H, g) => {
+    puts(H, 'me', 'Plains', 2); H.put("me:Mishra's Factory"); H.put('me:Hill Giant'); g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  check('no Assembly-Worker creature: the pump not activated', !log.some(s => /activate Mishra's Factory: \{T\}: Target/.test(s)), log);
+});
+
+console.log('A search for a card named X is not activated with no X where it searches (a303 game 74: Arachnus Spinner searched for its one Arachnus Web, already out, twice)');
+row('Arachnus Spinner', () => {
+  for (const web of [false, true]) {
+    const { log } = turn(['Arachnus Spinner', 'Arachnus Web', 'Forest x20', 'Craw Wurm x5'], ['Craw Wurm', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Forest', 2); H.put('me:Arachnus Spinner'); H.put('op:Craw Wurm');
+      if (web) H.put('me:Arachnus Web', 'graveyard'); else g.move(H.find('me:Arachnus Web'), 'exile');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    }, ['Craw Wurm', 'Plains x8']);
+    const act = log.some(s => /activate Arachnus Spinner/.test(s));
+    if (!web) check('no Arachnus Web in library or graveyard: not activated', !act, log);
+    else check('Arachnus Web in the graveyard: activated', act, log);
+  }
+});
+
+console.log('"If you haven\'t cast a spell this turn, you may cast that card" is not activated after a spell this turn (a303 game 97: Conduit of Worlds activated the turn it was cast, for nothing)');
+row('Conduit of Worlds', () => {
+  const { log } = turn(['Conduit of Worlds', 'Hill Giant', 'Forest x20', 'Craw Wurm x5'], ['Plains x8'], (H, g) => {
+    puts(H, 'me', 'Forest', 5); H.put('me:Conduit of Worlds', 'hand'); H.put('me:Hill Giant', 'graveyard');
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  const cast = log.some(s => /cast Conduit of Worlds/.test(s)), act = log.some(s => /activate Conduit of Worlds/.test(s));
+  check('Conduit cast this turn: its ability not activated', cast && !act, log);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
