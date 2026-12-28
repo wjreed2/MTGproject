@@ -696,5 +696,17 @@ row('Oviya, Automech Artisan', () => {
   check('Hill Giant in hand: activated, Hill Giant put onto the battlefield', b.log.some(s => /activate Oviya/.test(s)) && b.H.bf('me').some(n => /^Hill Giant/.test(n)), b.log);
 });
 
+console.log('"Target creature you control deals damage equal to its power to target creature you don\'t control" is not cast for damage that kills nothing (d301 game 73: Ram Through, Llanowar Elves at a 1/3)');
+row('Ram Through', () => {
+  const go = big => turn(['Ram Through', 'Llanowar Elves', 'Hill Giant', 'Forest x20'], ['Hill Giant', 'Plains x8'], (H, g) => {
+    H.put('me:Forest'); H.put('me:Ram Through', 'hand'); H.put(big ? 'me:Hill Giant' : 'me:Llanowar Elves'); H.put('op:Hill Giant');
+    for (const o of g.bf) o.sick = true;
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  const a = go(false).log, b = go(true);
+  check('Llanowar Elves (1) at Hill Giant (3/3): not cast', !a.some(s => /cast Ram Through/.test(s)), a);
+  check('our Hill Giant (3) at theirs: cast, theirs dies', b.log.some(s => /cast Ram Through/.test(s)) && !b.H.bf('op').includes('Hill Giant'), b.log);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

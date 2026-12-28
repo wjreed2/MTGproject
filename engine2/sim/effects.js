@@ -26943,6 +26943,16 @@ function estimate(g, list, ctx) {
       let q = null; try { q = F.quantity(g, e.n, Object.assign({}, ctx || {}), null); } catch (_) { q = null; }
       if (q === 0) continue;
     }
+    // d301 game 73 (Ram Through: "Target creature you control deals damage equal to its power to target creature you don't control. If the
+    // creature you control has trample, excess damage is dealt to that creature's controller instead", Llanowar Elves at a 1/3): a bite is
+    // worth a creature of theirs our biggest one (or one with deathtouch) would kill, and the trample rider nothing with no trampler of ours
+    if (g.bf && g.table && e.op === 'damage' && e.n && /^equal to its power$/i.test(String(e.n.formula || '')) && /^target creature you control deals damage equal to its power to (?:another )?target creature you don'?t control\b/i.test(String(e.text || ''))) {
+      let kills = true; try { const own = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && !g.isForeign(o) && g.isCreature(o) && legalTarget(g, o, { src: ctx && ctx.src }));
+        const dt = own.some(o => g.hasKw(o, 'deathtouch') && g.chars(o).power > 0), pw = own.length ? Math.max(0, ...own.map(o => g.chars(o).power)) : 0;
+        kills = pw > 0 && g.foreignBf().some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g).isCreature(o) && !(o.home || g).hasKw(o, 'indestructible') && legalTarget(g, o, { src: ctx && ctx.src }) && (dt || (o.home || g).chars(o).toughness - (o.damage || 0) <= pw)); } catch (_) { kills = true; }
+      v += kills ? 2.5 : 0; continue;
+    }
+    if (g.bf && e.op === 'branch' && e.condition && /^if the creature you control has trample$/i.test(String(e.condition.text || '').trim()) && !g.bf.some(o => o.zone === 'battlefield' && !g.isForeign(o) && g.isCreature(o) && g.hasKw(o, 'trample'))) continue;
     // Hideaway: playing the hidden card is worth that card, and only when its condition holds now.
     const hid = ctx && ctx.src && ctx.src.hidden;
     const hidPlay = x => x && x.op === 'play_from_zone' && RPZ.of(x, ctx.rec && ctx.rec.a, ctx.src.def).by === 'hideaway';
