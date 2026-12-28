@@ -708,5 +708,16 @@ row('Ram Through', () => {
   check('our Hill Giant (3) at theirs: cast, theirs dies', b.log.some(s => /cast Ram Through/.test(s)) && !b.H.bf('op').includes('Hill Giant'), b.log);
 });
 
+console.log('"Reveal cards … until you reveal X creature cards of the chosen type, where X is the number of creatures you control of that type" is worth nothing with no creature of ours (d301 game 74: Kindred Summons cast for 7 with none, "reveals 0 cards")');
+row('Kindred Summons', () => {
+  const go = n => turn(['Kindred Summons', 'Hill Giant x6', 'Forest x20'], ['Plains x8'], (H, g) => {
+    puts(H, 'me', 'Forest', 6); H.put('me:Kindred Summons', 'hand'); puts(H, 'me', 'Hill Giant', n);
+    g.you.library.filter(o => !o.def.isLand && o.def.name !== 'Hill Giant').forEach(o => g.move(o, 'exile'));
+  });
+  const a = go(0).log, b = go(2);
+  check('no creature: not cast', !a.some(s => /cast Kindred Summons/.test(s)), a);
+  check('two Hill Giants: cast, two more Giants put onto the battlefield', b.log.some(s => /cast Kindred Summons/.test(s)) && b.g.bf.filter(o => o.def.name === 'Hill Giant').length === 4, [b.log, b.H.bf('me')]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

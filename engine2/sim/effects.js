@@ -26927,6 +26927,11 @@ function estimate(g, list, ctx) {
         if (!es || !es.length) return 1; let w = 1; try { w = estimate(g, es, Object.assign({}, ctx, { src: c, rec: null, abilityText: null })); } catch (_) { w = 1; } return w; };
       if (cs.every(c => worth(c) <= 0)) return 0;
     } }
+  // d301 game 74 (Kindred Summons cast for seven with no creature of ours: "Reveal cards … until you reveal X creature cards of the chosen
+  // type, where X is the number of creatures you control of that type", "reveals 0 cards"): none to count, nothing put
+  { const c0 = (list || [])[0], r1 = (list || [])[1];
+    if (c0 && c0.op === 'choose' && c0.choice === 'creature_type' && r1 && r1.op === 'reveal' && r1.n && /^the number of creatures you control of that type$/i.test(String(r1.n.formula || '')) && g.bf
+      && !g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && !g.isForeign(o) && g.isCreature(o))) return 0; }
   for (const e of list || []) {
     const s = side(e, ctx || {}, null);
     // v302 game 49 (Conduit of Worlds tapped after two spells that turn, "If you haven't cast a spell this turn, you may cast that
