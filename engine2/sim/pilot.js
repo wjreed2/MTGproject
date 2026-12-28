@@ -176,7 +176,10 @@ function pactUnpayable(g, d) {
   const m = d && /\bat the beginning of your next upkeep, pay ((?:\{[^}]+\})+)\. if you don'?t, you lose the game\b/i.exec(String(d.text || ''));
   if (!m) return false;
   const c = parseCost(m[1].toUpperCase()), need = (c.generic || 0) + (c.pips || []).length;
-  const srcs = g.bf.filter(o => o.zone === 'battlefield' && !o.isToken && (o.def.isLand || (o.def.manaAbilities || []).length > 0));
+  // (a308 game 59: Slaughter Pact cast with a Swamp, an Arcane Signet and a tapped Mana Vault, "This artifact doesn't untap during
+  // your untap step": two sources at the upkeep for {2}{B}, the game lost): a tapped source that does not untap is none
+  const stays = o => o.tapped && /\bdoesn'?t untap during your untap step\b/i.test(String(o.def.text || ''));
+  const srcs = g.bf.filter(o => o.zone === 'battlefield' && !o.isToken && (o.def.isLand || (o.def.manaAbilities || []).length > 0) && !stays(o));
   if (srcs.length < need) return true;
   // …and enough of them make each colour it names ({3}{U}{U}: two blue sources)
   const cols = {}; for (const p of c.pips || []) if (typeof p === 'string' && /^[WUBRG]$/.test(p)) cols[p] = (cols[p] || 0) + 1;

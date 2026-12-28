@@ -693,5 +693,17 @@ row('Necrotic Ooze', () => {
   check('activated: an opponent gains control of the Ooze, we draw two, no gap', !!info && !H.bf('me').some(n => /Necrotic Ooze/.test(n)) && H.bf('op').concat(H.bf('op2')).some(n => /Necrotic Ooze/.test(n)) && g.you.hand.length - h0 === 2 && !H.skips().length, [H.bf('op'), H.bf('op2'), g.you.hand.length - h0, H.skips()]);
 });
 
+console.log('"At the beginning of your next upkeep, pay {2}{B}. If you don\'t, you lose the game" is not cast when a tapped source that doesn\'t untap is counted toward it (a308 game 59: Slaughter Pact with a Swamp, an Arcane Signet and a tapped Mana Vault: the game lost)');
+row('Slaughter Pact', () => {
+  const { handCast } = require('../engine2/sim/pilot');
+  for (const vault of [true, false]) {
+    const H = table(['Slaughter Pact', 'Mana Vault', 'Arcane Signet', 'Swamp x20'], ['Hill Giant', 'Plains x8']); const g = H.G('me');
+    H.put('me:Swamp'); H.put('me:Arcane Signet'); if (vault) H.put('me:Mana Vault').tapped = true; else H.put('me:Swamp');
+    const sp = H.put('me:Slaughter Pact', 'hand'); H.put('op:Hill Giant');
+    const ok = !!handCast(g, sp);
+    check(vault ? 'Swamp, Signet and a tapped Mana Vault: not castable for the AI' : 'two Swamps and a Signet: castable', ok === !vault, ok);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
