@@ -11418,7 +11418,7 @@ class Game {
       case 'unattach_self': if (!obj.attachedTo) return null; X({ unattachSelf: true }); break;   // T326 (Sunforger)
       case 'sac_granter': case 'unattach_granter': case 'exile_granter': { const gr = rec.granter; if (!gr || gr.zone !== 'battlefield' || (p.k === 'unattach_granter' && gr.attachedTo !== obj)) return null; X(p.k === 'sac_granter' ? { sacGranter: gr } : p.k === 'exile_granter' ? { exileGranter: gr } : { unattachGranter: gr }); break; }
       case 'sac_n': {
-        const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && RA.fits(this, F, p.f, o) && !((c.tap || p.f.other) && o === obj));
+        const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && RA.fits(this, F, p.f, o) && !((c.tap || p.f.other) && o === obj) && !this.sacProtected(o));   // (tw a301 game 17: Magda's "Sacrifice five Treasures" under its own Quark, "You can't sacrifice Treasure tokens", searched 19 times unpaid)
         if (cands.length < p.n) return null;
         // FIX5: several pieces ("a Swamp and a Forest", "this creature and another green creature"): each its own group, paid
         // with different permanents (118.3): a way to pay them all must exist now
@@ -13307,7 +13307,7 @@ class Game {
     let sacCands = null, retOwn = null;
     let sacNs = null;
     // FIX5: "Sacrifice a Swamp and a Forest" (Jarad): read/activated.js sac_n groups, each paid with a different permanent
-    if (rd.sacN) { sacNs = rd.parts.filter(p => p.k === 'sac_n').map(p => ({ n: p.n, cands: this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && RA.fits(this, F, p.f, o)) })); if (!sacGroupsPlan(sacNs)) return null; }
+    if (rd.sacN) { sacNs = rd.parts.filter(p => p.k === 'sac_n').map(p => ({ n: p.n, cands: this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && RA.fits(this, F, p.f, o) && !this.sacProtected(o)) })); if (!sacGroupsPlan(sacNs)) return null; }
     else if (c.sacrifice && !rd.sacSelf) { sacCands = F.select(this, c.sacrifice, obj).filter(o => o.zone === 'battlefield' && o !== obj && !this.cantSacYours(o)); if (!sacCands.length) return null; }
     { const ro = (rd.parts || []).find(p => p.k === 'return_own'); if (ro) { const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && RA.fits(this, F, ro.f, o)); if (cands.length < ro.n) return null; retOwn = { n: ro.n, cands }; } }
     // T15: "{1}{W}, Blight 2: Return this card from your graveyard to your hand" (Evershrike's Gift): a creature of yours pays
