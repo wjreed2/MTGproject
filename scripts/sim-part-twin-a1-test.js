@@ -823,5 +823,29 @@ row('Umbris, Fear Manifest', () => {
   }
 });
 
+console.log('"Put target creature on the bottom of its owner\'s library. That creature\'s controller reveals …" is not activated with no opponent\'s creature it may target (r7 game 90: Proteus Staff with every opponent\'s creature hexproof: no target taken, "reveal until: whose library" logged)');
+row('Proteus Staff', () => {
+  for (const hex of [true, false]) {
+    const { H, log } = turn(['Proteus Staff', 'Grizzly Bears', 'Island x30', 'Craw Wurm x5'], [hex ? 'Slippery Bogle' : 'Hill Giant', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Island', 4); H.put('me:Proteus Staff'); H.put('me:Grizzly Bears'); H.put(hex ? 'op:Slippery Bogle' : 'op:Hill Giant');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const act = log.some(s => /activate Proteus Staff/.test(s));
+    check(hex ? 'only a hexproof opponent\'s creature: not activated, no gap' : 'an opponent\'s Hill Giant: activated at it', hex ? (!act && !H.skips().length) : (act && log.some(s => /targeting op's Hill Giant/.test(s))), [log, H.skips()]);
+  }
+});
+
+console.log('A creature whose own "deals combat damage to a player, roll a d20. Draw cards equal to the result" could draw the library out stays home (r7 game 51: Ancient Silver Dragon attacked with 13 cards left, rolled 14 and drew from an empty library)');
+row('Ancient Silver Dragon', () => {
+  for (const small of [true, false]) {
+    const { log } = turn(['Ancient Silver Dragon', 'Island x60', 'Craw Wurm x5'], null, (H, g) => {
+      H.put('me:Ancient Silver Dragon');
+      if (small) g.you.library.slice(13).forEach(o => g.move(o, 'exile'));
+    });
+    const att = log.some(s => /attack with .*Ancient Silver Dragon/.test(s));
+    check(small ? 'thirteen cards left: stays home' : 'a full library: attacks', att === !small, log);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

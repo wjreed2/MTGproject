@@ -3000,6 +3000,13 @@ function makePilot(options) {
         // the card exiled with this permanent, with none there, does nothing
         if (effs[0] && effs[0].op === 'copy_spell' && effs[0].rd && effs[0].rd.form === 'cast_copy' && effs[0].rd.of === 'exiled_with'
           && !(g.table ? g.table.games : [g]).some(h => h.you.exile.some(o => o.exiledWith === obj || obj.imprinted === o))) continue;
+        // r7 game 90 (Proteus Staff, "{2}{U}, {T}: Put target creature on the bottom of its owner's library. That creature's controller
+        // reveals cards …", activated with every opponent's creature hexproof: no target was taken and the reveal had no player): a
+        // targeted tuck or destroy of any player's creature, with no opponent's creature it may target, is not activated
+        if (effs[0] && (effs[0].op === 'tuck' || effs[0].op === 'destroy') && effs[0].target && effs[0].target.who === 'any' && effs[0].target.n_targets === 1 && effs[0].target.object
+          && !effs[0].target.object.all && !effs[0].target.object.controller && !effs[0].target.object.zone && (effs[0].target.object.types || []).includes('creature') && g.table
+          && !g.foreignBf().some(x => { const h = x.home || g; if (x.zone !== 'battlefield' || x.phasedOut || !h.isCreature(x) || h.hasKw(x, 'hexproof') || h.hasKw(x, 'shroud')) return false;
+            try { if (require('./table').protectedFrom(h, x, { def: obj.def, home: g, zone: 'battlefield' })) return false; return F.matches(g, Object.assign({}, effs[0].target.object, { controller: null }), x, obj); } catch (_) { return false; } })) continue;
         // a304 game 85 (Sliver Queen's "{2}: Create a 1/1 colorless Sliver creature token" activated a dozen times beside Dormant Sliver's
         // "All Slivers have 'When this permanent enters, draw a card'", library 12, until it drew from an empty one): the draws other
         // permanents' granted enters-abilities give the tokens it makes
@@ -6939,7 +6946,10 @@ function makePilot(options) {
             // (tw a214 game 11: Memnarch, the Warden, "Whenever Memnarch attacks, draw a card for each artifact you control", attacking with
             // ten cards left and eight artifacts under its own Windcrag Siege, attack triggers twice: 16 drawn): a count our permanents
             // give (F.quantity), and each extra time an attack makes our triggers trigger (Game#rules attackTrigExtra)
-            const amt = e => { if (e.n.kind === 'fixed') return +e.n.value || 0; if (e.n.kind !== 'count' || !e.n.of || e.n.of.zone || e.n.of.controller !== 'you') return 0;
+            // (r7 game 51, Ancient Silver Dragon: "Whenever this creature deals combat damage to a player, roll a d20. Draw cards equal to
+            // the result", attacking with 13 cards left: drew 14): a die's result, at the most it can roll
+            const die = (r.a.effects || []).find(x => x && x.op === 'roll_die' && x.sides);
+            const amt = e => { if (e.n.kind === 'fixed') return +e.n.value || 0; if (die && /^equal to the result$/i.test(String(e.n.formula || '').trim())) return +die.sides || 0; if (e.n.kind !== 'count' || !e.n.of || e.n.of.zone || e.n.of.controller !== 'you') return 0;
               let v = null; try { v = F.quantity(g, e.n, { src: o }, null); } catch (_) { v = null; } return v == null || !Number.isFinite(+v) ? 0 : +v; };
             for (const e of r.a.effects || []) { if (!e || e.condition || optional(r, e) || !e.n) continue;
               if (e.op === 'draw' && (!e.target || e.target.who === 'you')) k += (cards ? 1 : per) * amt(e);
