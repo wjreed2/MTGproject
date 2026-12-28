@@ -659,5 +659,17 @@ row("Mishra's Foundry", () => {
   check('an attacking Assembly-Worker: activatable', !!c, !!c);
 });
 
+console.log('An untapper aims at the tapped creature of ours it was activated for, never itself or an untapped one of theirs (c302 game 29: Aphetto Alchemist untapping itself, Thousand-Year Elixir an opponent\'s untapped creature)');
+row('Aphetto Alchemist', () => {
+  const go = el => turn(['Aphetto Alchemist', 'Prodigal Pyromancer', 'Thousand-Year Elixir', 'Island x20'], ['Hill Giant', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Island', 2); H.put(el ? 'me:Thousand-Year Elixir' : 'me:Aphetto Alchemist'); const pp = H.put('me:Prodigal Pyromancer'); pp.tapped = true; H.put('op:Hill Giant');
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  }).log;
+  const a = go(false), b = go(true);
+  const aims = l => l.filter(s => /^\[1\]\s+targeting /.test(s));
+  check('Aphetto Alchemist: untaps Prodigal Pyromancer, never itself', a.some(s => /activate Aphetto Alchemist/.test(s)) && !a.some(s => /targeting Aphetto Alchemist/.test(s)) && a.some(s => /untap Prodigal Pyromancer/.test(s)), a);
+  check('Thousand-Year Elixir: never at their untapped Hill Giant', !b.some(s => /targeting .*Hill Giant/.test(s) && /Elixir/.test(b[b.indexOf(s) - 1] || '')), b);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

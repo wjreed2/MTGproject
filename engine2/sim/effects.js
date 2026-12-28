@@ -17958,7 +17958,9 @@ function tapPicks(g, e, ctx, rd, verb) {
         }
         if (rd.toggle) return g.pilot.chooseCreatures(g, all, Math.min(n, all.length), 'tap_or_untap', ctx).slice(0, n);
         if (verb === 'untap') {                                                     // the AI untaps a tapped one of its own; the person may choose any
-          const own = all.filter(o => !g.isForeign(o) && o.tapped);
+          // (c302 game 29, Aphetto Alchemist's "{T}: Untap target artifact or creature" aimed at itself, tapped for it, with Emry tapped
+          // beside it): another tapped one of ours before the source its own cost tapped
+          const own0 = all.filter(o => !g.isForeign(o) && o.tapped), own1 = own0.filter(o => o !== ctx.src), own = own1.length >= n ? own1 : own0;
           return g.pilot.chooseUntap(g, g.isHuman || !own.length ? all : own, Math.min(n, all.length), { upTo: !!rd.upTo }).slice(0, n);
         }
         // the AI taps down an opponent's untapped permanents; the person may choose any legal target
