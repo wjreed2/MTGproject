@@ -1047,5 +1047,17 @@ row('Mob Rule', () => {
   check('Inscription with no creature anywhere: not cast', p0 <= 0, p0);
   check('Mob Rule with only our Craw Wurm: not cast; with their Grizzly Bears: cast, "power 3 or less"', p1 <= 0 && p2 > 0 && JSON.stringify(modes) === '[1]', [p1, p2, modes]);
 });
+console.log('A "you may sacrifice another creature. If you do, … draw X cards, where X is that creature\'s power" skips a creature whose power is more than the library (r17 game 62: Disciple of Freyalise sacrificed a 59/59 Arbor Elf, drew from an empty library)');
+row('Disciple of Freyalise // Garden of Freyalise', () => {
+  for (const lib of [8, 40]) {
+    const { log } = turn(['Disciple of Freyalise // Garden of Freyalise', 'Arbor Elf', 'Forest x60'], null, (H, g) => {
+      puts(H, 'me', 'Forest', 6); const ae = H.put('me:Arbor Elf'); ae.counters = { '+1/+1': 8 };
+      H.put('me:Disciple of Freyalise // Garden of Freyalise', 'hand');
+      while (g.you.library.length > lib) g.move(g.you.library[0], 'exile');
+    });
+    const sac = log.some(s => /^\[1\] sacrifice Arbor Elf/.test(s)), cast = log.some(s => /cast Disciple of Freyalise/.test(s));
+    check(`library ${lib}, a 9/9 Arbor Elf: ${lib < 9 ? 'kept' : 'sacrificed'}`, cast && sac === lib >= 9 && !log.some(s => /empty library/.test(s)), log.filter(s => /Disciple|sacrifice|draws|empty/.test(s)));
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -6300,7 +6300,17 @@ const OPS = {
              this seat (an "if you don't" after it sacrifices, damages or costs life): it sacrifices the cheapest it may */
           const whole = (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a), cs2 = cs.filter(o => o !== ctx.src && !o.isCommander);
           if (h === g && cs2.length >= k && whole && (whole.effects || []).some(x => x && x !== e && x.condition && /^if you don'?t\b/i.test(String(x.condition.text || '').trim()) && ['sacrifice_forced', 'damage', 'lose_life'].includes(x.op))) { plans.push([h, h.pilot.chooseSacrifice(h, cs2, k, ctx.src)]); continue; }
-          const cheap = cs.filter(o => o !== ctx.src && !o.isCommander && (o.isToken || (o.def.mv <= 1 && !o.def.manaAbilities.length))); if (cheap.length < k) continue; plans.push([h, h.pilot.chooseSacrifice(h, cheap, k, ctx.src)]); continue; }
+          let cheap = cs.filter(o => o !== ctx.src && !o.isCommander && (o.isToken || (o.def.mv <= 1 && !o.def.manaAbilities.length)));
+          /* tw r17 game 62 (Disciple of Freyalise: "you may sacrifice another creature. If you do, you gain X life and draw X cards, where X
+             is that creature's power", a pumped 59/59 Arbor Elf with fewer cards left: drew from an empty library, 704.5b): a creature whose
+             "if you do" draws are more than our library holds is not one the AI sacrifices */
+          if (h === g && whole) for (const x of whole.effects || []) {
+            if (!x || x === e || x.op !== 'draw' || !x.condition || !/^if you do\b/i.test(String(x.condition.text || '').trim()) || (x.target && x.target.who && x.target.who !== 'you')) continue;
+            const fx = String((x.n && x.n.formula) || '').trim();
+            if (x.n && x.n.kind === 'fixed') { if ((+x.n.value || 0) > h.you.library.length) cheap = []; }
+            else if (/^that creature'?s (?:power|toughness)$/i.test(fx)) { const st = /power$/i.test(fx) ? 'power' : 'toughness'; cheap = cheap.filter(o => Math.max(0, h.chars(o)[st] || 0) <= h.you.library.length); }
+          }
+          if (cheap.length < k) continue; plans.push([h, h.pilot.chooseSacrifice(h, cheap, k, ctx.src)]); continue; }
       }
       // T326 (Tariff, read/sacrifice_forced.js payOwnCost): the chosen creature stays if its controller pays its mana cost (the AI pays when it can)
       if (rd.payOwnCost) {
