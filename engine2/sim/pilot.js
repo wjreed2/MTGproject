@@ -5747,6 +5747,12 @@ function makePilot(options) {
      *  pay … When you do / If you do, <copy target creature you control>" is paid only when there is a creature worth copying. */
     wantsPayFor(g, ctx, list) {
       const walk = es => (es || []).flatMap(e => (e && typeof e === 'object' ? [e].concat(walk([].concat(e.sub || [], e.then || [], e.else || []))) : []));
+      // tw a301 game 3 (Asgardian Inspiration: "Whenever a source you control deals noncombat damage to an opponent, you may pay {2}.
+      // If you do, return this card from your graveyard to your hand", three triggers from one Reckless Fireweaver ping, {2} paid
+      // three times): a payment that only moves this card out of a zone it has already left buys nothing
+      { const src = ctx && ctx.src, steps = walk(list).filter(e => e.op !== 'branch');
+        if (src && steps.length && steps.every(e => e.target && e.target.object && e.target.object.or_self && e.target.object.zone && (e.zone_from || e.target.object.zone) === e.target.object.zone)
+          && steps.every(e => src.zone !== e.target.object.zone)) return false; }
       // tw r178 g64 (Brilliant Wings: "Whenever a creature you control enters, you may pay {1}. If you do, attach this Aura to that
       // creature"): moved off its host only onto a creature worth more (the commander first, then a card over a token, then power)
       { const src = ctx && ctx.src, to = ctx && ctx.evt && ctx.evt.obj, h = src && src.zone === 'battlefield' ? src.attachedTo : null;

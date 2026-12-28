@@ -118,5 +118,14 @@ row('Liesa, Shroud of Dusk', () => {
   }
 });
 
+console.log('A "you may pay {2}. If you do, return this card from your graveyard" trigger is not paid once the card has left the graveyard (a301 game 3: Asgardian Inspiration, three triggers from one Reckless Fireweaver ping, {2} paid three times)');
+row('Asgardian Inspiration', () => {
+  const H = table(['Asgardian Inspiration', 'Reckless Fireweaver', 'Ornithopter', 'Mountain x20']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  puts(H, 'me', 'Mountain', 8); H.put('me:Reckless Fireweaver'); H.put('me:Asgardian Inspiration', 'graveyard');
+  H.cast('me:Ornithopter');
+  const paid = H.log(/pays \{2\}/, 99).length;
+  check('paid once, the card back in hand', paid === 1 && g.you.hand.some(o => o.def.name === 'Asgardian Inspiration'), [paid, H.log(/Asgardian|pays/, 20)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
