@@ -644,5 +644,20 @@ row("Legolas's Quick Reflexes", () => {
   }
 });
 
+console.log('A choose-one spell whose damage mode has no opponent\'s creature to hit and whose "discard up to two, then draw that many" has nothing to give up is not cast (replay of a307 game 75: Cathartic Pyre on turn 2, nothing discarded, nothing drawn)');
+row('Cathartic Pyre', () => {
+  for (const foe of [false, true]) {
+    const { log } = turn(['Cathartic Pyre', 'Grizzly Bears', 'Mountain x20', 'Craw Wurm x5'], ['Hill Giant', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', 2); H.put('me:Cathartic Pyre', 'hand'); H.put('me:Grizzly Bears'); if (foe) H.put('op:Hill Giant');
+      for (const o of g.you.library.filter(o => o.def.name === 'Mountain').slice(0, 2)) g.move(o, 'hand');
+      for (const o of g.you.library.filter(o => o.def.name === 'Craw Wurm').slice(0, 2)) g.move(o, 'hand');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const ci = log.findIndex(s => /cast Cathartic Pyre/.test(s));
+    if (foe) check('an opponent\'s Hill Giant: cast at it', ci >= 0 && log.some(s => /3 damage to op's Hill Giant/.test(s)), log);
+    else check('nothing to hit, nothing to loot away: not cast (Grizzly Bears alive)', ci < 0, log);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

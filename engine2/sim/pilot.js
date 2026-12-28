@@ -1544,6 +1544,17 @@ function makePilot(options) {
         const dead = o => { const xs = [].concat(o); return xs.length > 0 && ((xs.length === 1 && xs[0] && xs[0].op === 'fight' && !fightKills(g, xs[0], d)) || noOwn(xs[0])); };
         if (es.every(e => e.op === 'fight') && !fightKills(g, es.find(e => e.text) || es[0], d)) return -1;   // (the data may carry one sentence's fight twice: Prey Upon)
         if (es.length === 1 && es[0].op === 'modal' && es[0].modes && (es[0].modes.options || []).length && es[0].modes.options.some(o => { const xs = [].concat(o); return xs.length === 1 && xs[0] && xs[0].op === 'fight'; }) && es[0].modes.options.every(dead)) return -1; }
+      // (r1 replay of a307 game 75: Cathartic Pyre cast on turn 2, "3 damage to target creature or planeswalker" with none of an
+      // opponent's out and "Discard up to two cards, then draw that many" with no card it would give up): a choose-one spell each of
+      // whose modes is a loot with nothing to discard or damage / removal at one permanent no opponent has is not cast
+      if (es.length === 1 && es[0].op === 'modal' && es[0].modes && (es[0].modes.choose || 1) === 1 && !(es[0].rd && es[0].rd.cost) && (es[0].modes.options || []).length && g.table) {
+        const noFoe = x => { if (!x || !x.target || !x.target.n_targets || x.target.up_to || !x.target.object || x.target.object.controller || x.target.object.all || x.target.object.zone || !(x.target.object.types || []).length) return false;
+          if (!(REMOVAL_OPS.has(x.op) || (x.op === 'damage' && !/\b(?:player|opponent|any target)\b/i.test(String(x.text || ''))))) return false;
+          const f = Object.assign({}, x.target.object, { controller: null, text: null }); return !g.foreignBf().some(p => { try { return p.zone === 'battlefield' && !p.phasedOut && F.matches(p.home || g, f, p, obj); } catch (_) { return true; } }); };
+        const noLoot = xs => xs.length === 2 && xs[0] && xs[0].op === 'discard' && xs[0].target && xs[0].target.up_to && xs[0].target.who === 'you' && xs[1] && xs[1].op === 'draw' && /^that many/i.test(String((xs[1].n || {}).formula || ''))
+          && (() => { try { return !(g.pilot.chooseDiscardUpTo(g, +(xs[0].n || {}).value || 1, { src: obj, only: c => c !== obj }) || []).length; } catch (_) { return false; } })();
+        if (es[0].modes.options.every(o => { const xs = [].concat(o).filter(Boolean); return xs.length > 0 && (noFoe(xs[0]) || noLoot(xs)); })) return -1;
+      }
       const lead = es[0], lf = lead && lead.target && lead.target.object;
       if (lead && lf && lf.controller === 'you' && !lf.all && !lf.zone && (lf.types || []).length && (lead.target.n_targets || lead.target.up_to || lead.op === 'clone')) {
         let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && F.matches(g, Object.assign({}, lf, { text: null }), o, obj)); } catch (_) { any = true; }
@@ -4703,7 +4714,7 @@ function makePilot(options) {
       // house81 game 76 (Ertai Resurrected's "Destroy another target creature or planeswalker. Its controller draws a card." chosen,
       // of "choose up to one", with no creature or planeswalker of an opponent's left): a mode that opens with removal of one target
       // permanent any player controls, when no opponent's permanent fits it, would take one of ours
-      const deadRemoval = o => { const x = [].concat(o)[0]; if (M.against || !x || !REMOVAL_OPS.has(x.op) || !x.target || !x.target.n_targets || x.target.up_to || !x.target.object || x.target.object.controller || x.target.object.all || x.target.object.zone || (x.zone_from && x.zone_from !== 'battlefield') || !g.foreignBf) return false;
+      const deadRemoval = o => { const x = [].concat(o)[0]; if (M.against || !x || !(REMOVAL_OPS.has(x.op) || (x.op === 'damage' && x.target && x.target.object && (x.target.object.types || []).length && !/\b(?:player|opponent|any target)\b/i.test(String(x.text || '')))) || !x.target || !x.target.n_targets || x.target.up_to || !x.target.object || x.target.object.controller || x.target.object.all || x.target.object.zone || (x.zone_from && x.zone_from !== 'battlefield') || !g.foreignBf) return false;
         const f = Object.assign({}, x.target.object, { controller: null }); return !g.foreignBf().some(p => { try { return p.zone === 'battlefield' && F.matches(p.home || g, f, p, ctx && ctx.src); } catch (_) { return true; } }); };
       // tw a210 game 16 (Jeska's Will: "Add {R} for each card in target opponent's hand" chosen over "Exile the top three cards of your
       // library. You may play them this turn", with only Stroke of Genius, a blue spell, in hand: seven red mana spent on nothing): a mode
@@ -4724,7 +4735,11 @@ function makePilot(options) {
       const deadSac = o => { const xs = [].concat(o).filter(Boolean); if (M.against || !g.table || !xs.length || !xs.every(x => x.op === 'sacrifice_forced' && x.target && /^(?:target_opponent|each_opponent)$/.test(String(x.target.who || '')) && x.target.object && (x.target.object.types || []).length)) return false;
         return xs.every(x => { const f = Object.assign({}, x.target.object, { controller: null, text: null });
           return !g.livingOpps().some(p => p.game && p.game.bf.some(c => { if (c.zone !== 'battlefield' || c.phasedOut) return false; try { return F.matches(p.game, f, c, ctx && ctx.src) !== false; } catch (_) { return false; } })); }); };
-      const opts = M.options.map((o, i) => { const t = toll(o); return { i, v: lostFight(o) || deadCounter(o) || deadRemoval(o) || deadMana(o) || deadSac(o) ? -1 : t != null ? sign * t : sign * (effects.estimate(g, o, ctx) + tie(o)) + (hits(o) ? 2 : 0) + feeds(o) }; }).filter(o => legal.includes(o.i)).sort((a, b) => b.v - a.v || a.i - b.i);
+      // (r1 replay of a307 game 75: Cathartic Pyre's "Discard up to two cards, then draw that many cards" chosen on turn 2 with a hand of
+      // lands and spells it would keep: nothing discarded, nothing drawn): a loot of "up to" cards with no card it would give up
+      const deadLoot = o => { const xs = [].concat(o).filter(Boolean); if (M.against || xs.length !== 2 || xs[0].op !== 'discard' || !(xs[0].target && xs[0].target.up_to && xs[0].target.who === 'you') || xs[1].op !== 'draw' || !/^that many/i.test(String((xs[1].n || {}).formula || ''))) return false;
+        let pk = null; try { pk = this.chooseDiscardUpTo ? this.chooseDiscardUpTo(g, +(xs[0].n || {}).value || 1, { src: ctx && ctx.src, only: c => c !== (ctx && ctx.src) }) : null; } catch (_) { pk = null; } return !!pk && !pk.length; };
+      const opts = M.options.map((o, i) => { const t = toll(o); return { i, v: lostFight(o) || deadCounter(o) || deadRemoval(o) || deadMana(o) || deadSac(o) || deadLoot(o) ? -1 : t != null ? sign * t : sign * (effects.estimate(g, o, ctx) + tie(o)) + (hits(o) ? 2 : 0) + feeds(o) }; }).filter(o => legal.includes(o.i)).sort((a, b) => b.v - a.v || a.i - b.i);
       const max = M.max != null ? M.max : Math.max(1, M.choose || 1), min = M.min != null ? Math.min(M.min, max) : max;
       const picks = [];
       // a308 game 87 (Riveteers Confluence: "You may put a land card from your hand or graveyard onto the battlefield tapped" chosen three
