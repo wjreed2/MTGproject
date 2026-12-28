@@ -101,5 +101,16 @@ row('Viral Drake', () => {
   }
 });
 
+console.log('"noncreature land you control" passes over a land that is a creature now (earthbent; a209 game 22)');
+row('Nissa, Who Shakes the World', () => {
+  const H = table(['Nissa, Who Shakes the World', 'Earth Rumble', 'Forest x20']); const g = H.G('me');
+  puts(H, 'me', 'Forest', 4); H.cast('me:Earth Rumble');
+  const bent = g.bf.find(o => o.def.name === 'Forest' && g.isCreature(o));
+  H.put('me:Nissa, Who Shakes the World'); H.activate('me:Nissa, Who Shakes the World', 0, { loyalty: true });
+  const got = g.bf.filter(o => o.def.name === 'Forest' && o !== bent && ((o.counters || {})['+1/+1'] || 0) === 3);
+  check('the counters go on a noncreature Forest, not the earthbent one', !!bent && (bent.counters || {})['+1/+1'] === 2 && got.length === 1, [bent && bent.counters, g.bf.filter(o => o.def.name === 'Forest').map(o => o.counters)]);
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
