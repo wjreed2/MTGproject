@@ -91,5 +91,19 @@ row("Pharika's Libation", () => {
   check('the enchantment mode: Anthropological Mission sacrificed', log.some(s => /choosing mode 2 of 2/.test(s)) && !H.bf('op').includes('Anthropological Mission'), [log, H.bf('op')]);
 });
 
+console.log('An attack trigger\'s "draw a card for each artifact you control", made twice by Isshin, counts against our library (a214 game 11: Memnarch, the Warden attacked with ten cards left and drew 16)');
+row('Memnarch, the Warden', () => {
+  for (const lib of [10, 30]) {
+    const { H, g, log } = turn(['Memnarch, the Warden', 'Isshin, Two Heavens as One', 'Ornithopter x3', 'Plains x40'], ['Plains x8'], (H, g) => {
+      H.put('me:Memnarch, the Warden'); H.put('me:Isshin, Two Heavens as One'); puts(H, 'me', 'Ornithopter', 3); puts(H, 'me', 'Plains', 2);
+      for (const o of g.bf) o.sick = false;
+      while (g.you.library.length > lib) g.move(g.you.library[g.you.library.length - 1], 'exile');
+    });
+    const atk = log.some(s => /attack with [^\n]*Memnarch/.test(s));
+    if (lib === 10) check('nine cards after the draw step: Memnarch (2 × 6 cards: itself, 3 Ornithopters, 2 Myr) stays home, the player alive', !atk && !g.eliminated && g.you.library.length === 9, [log, g.you.library.length]);
+    else check('29 cards: Memnarch attacks and draws 12', atk && g.you.library.length === 17, [log, g.you.library.length]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

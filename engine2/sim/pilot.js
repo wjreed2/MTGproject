@@ -6647,10 +6647,16 @@ function makePilot(options) {
             const hit = dmgT && o === a && t.subject.or_self, other = dmgT && !t.subject.or_self && t.subject.controller === 'you';
             if (t.event !== 'attack' && !hit && !other) continue;
             let k = 0;
-            for (const e of r.a.effects || []) { if (!e || e.condition || optional(r, e) || !e.n || e.n.kind !== 'fixed') continue;
-              if (e.op === 'draw' && (!e.target || e.target.who === 'you')) k += (cards ? 1 : per) * (+e.n.value || 0);
-              else if (e.op === 'lose_life' && !cards && (!e.target || e.target.who === 'you')) k += +e.n.value || 0; }
+            // (tw a214 game 11: Memnarch, the Warden, "Whenever Memnarch attacks, draw a card for each artifact you control", attacking with
+            // ten cards left and eight artifacts under its own Windcrag Siege, attack triggers twice: 16 drawn): a count our permanents
+            // give (F.quantity), and each extra time an attack makes our triggers trigger (Game#rules attackTrigExtra)
+            const amt = e => { if (e.n.kind === 'fixed') return +e.n.value || 0; if (e.n.kind !== 'count' || !e.n.of || e.n.of.zone || e.n.of.controller !== 'you') return 0;
+              let v = null; try { v = F.quantity(g, e.n, { src: o }, null); } catch (_) { v = null; } return v == null || !Number.isFinite(+v) ? 0 : +v; };
+            for (const e of r.a.effects || []) { if (!e || e.condition || optional(r, e) || !e.n) continue;
+              if (e.op === 'draw' && (!e.target || e.target.who === 'you')) k += (cards ? 1 : per) * amt(e);
+              else if (e.op === 'lose_life' && !cards && (!e.target || e.target.who === 'you') && e.n.kind === 'fixed') k += +e.n.value || 0; }
             if (!k) continue;
+            if (t.event === 'attack') { const rr = g.rules(); k *= 1 + (rr.attackTrigExtra || 0) + (rr.attackTrigExtraAny || 0); }
             // (mix149 Krydle of Baldur's Gate, "whenever you attack": a subject this check cannot read is not a gap of the card)
             const s0 = g.skip; let fit = hit; if (!hit) { g.skip = () => {}; try { fit = !t.subject || F.matches(g, other ? Object.assign({}, t.subject, { zone: null }) : t.subject, a, o) !== false; } catch (_) { fit = false; } finally { g.skip = s0; } }
             if (fit) n += k; } }
