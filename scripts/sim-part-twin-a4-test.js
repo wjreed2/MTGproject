@@ -316,5 +316,15 @@ row('Miss Highwater', () => {
   }
 });
 
+console.log('"Create a token that\'s a copy of target nonlegendary creature you control, except it has haste": no activation with no such creature (a305 game 81: Kiki-Jiki, Mirror Breaker tapped for "nothing to copy")');
+row('Kiki-Jiki, Mirror Breaker', () => {
+  for (const giant of [false, true]) {
+    const { log } = turn(['Kiki-Jiki, Mirror Breaker', 'Fellwar Stone', 'Hill Giant', 'Mountain x30'], ['Plains x8'], (H, g) => {
+      H.put('me:Kiki-Jiki, Mirror Breaker').sick = false; H.put('me:Fellwar Stone'); puts(H, 'me', 'Mountain', 3); if (giant) H.put('me:Hill Giant');
+    });
+    check(giant ? 'a Hill Giant: copied' : 'only a legend and a noncreature artifact: not activated', giant ? did(log, /token copy of Hill Giant/) : !did(log, /activate Kiki-Jiki|nothing to copy/), log.filter(x => /Kiki|copy/.test(x)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
