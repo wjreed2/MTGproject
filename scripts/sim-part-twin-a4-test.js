@@ -262,5 +262,15 @@ row('Force of Despair', () => {
   }
 });
 
+console.log('A wipe counts an opponent\'s "whenever another creature dies" drain once for every creature it kills, not only theirs (a305 game 50: Hour of Revelation into Poison-Tip Archer and Blood Artist)');
+row('Hour of Revelation', () => {
+  for (const [life, held] of [[16, true], [30, false]]) {
+    const H = mk({ me: ['Hour of Revelation', 'Swamp x20'], op: ['Poison-Tip Archer', 'Blood Artist', 'Hill Giant x4', 'Plains x8'], op2: ['Savannah Lions x6', 'Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    H.put('op:Poison-Tip Archer'); H.put('op:Blood Artist'); puts(H, 'op', 'Hill Giant', 4); puts(H, 'op2', 'Savannah Lions', 6);
+    g.you.life = life; const sp = H.put('me:Hour of Revelation', 'hand');
+    check(`Hour of Revelation at ${life}: ${held ? 'held' : 'cast'}`, makePilot().freeCastGate(g, sp) === held, [H.bf('op').length, H.bf('op2').length]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

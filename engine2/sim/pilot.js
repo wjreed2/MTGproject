@@ -2203,14 +2203,18 @@ function makePilot(options) {
   // theirs the spell destroys
   const deathToll = (g, wipe) => {
     if (!g.table) return 0;
-    let n = 0;
+    let n = 0, allK = null;
+    // a305 g50 (Hour of Revelation at 22 life killing sixteen creatures around an opponent's Poison-Tip Archer, "Whenever another
+    // creature dies, each opponent loses 1 life", and Blood Artist): a trigger on any creature dying counts every creature the wipe kills
+    const all = () => allK != null ? allK : (allK = g.table.games.reduce((s, x) => s + (x.eliminated ? 0 : wipe(x)), 0));
     for (const h of g.table.games) { if (h.eliminated) continue;
-      const k = h === g || !wipe ? 1 : wipe(h); if (!k) continue;   // a1 (mix192 g33): an opponent's drains, once per creature of theirs our wipe kills
+      const k0 = h === g || !wipe ? 1 : wipe(h); if (!k0 && !(wipe && all())) continue;   // a1 (mix192 g33): an opponent's drains, once per creature of theirs our wipe kills
       for (const o of h.bf) { if (o.phasedOut) continue;
         for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'dies' || t.condition || t.once_each_turn) continue;
           const sub = t.subject || {}; if ((h === g ? sub.controller === 'you' || sub.or_self : sub.controller === 'opp') || (sub.types && sub.types.length && !sub.types.some(x => x === 'creature' || x === 'permanent'))) continue;
           // mix188 g27 (Generous Gift at 1 life on an opponent's Kemba, beside our own Life Insurance, "Whenever a nontoken creature dies,
           // you lose 1 life and create a Treasure token"): our own dies triggers' loss of our life
+          const k = h === g || !wipe || sub.controller === 'you' ? k0 : all();
           if (h === g) { for (const e of r.a.effects || []) if (e && e.op === 'lose_life' && !e.condition && e.n && e.n.kind === 'fixed' && (!e.target || e.target.who === 'you')) n += +e.n.value || 0; continue; }
           for (const e of r.a.effects || []) if (e && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && /^(?:each_opponent|target_player|target_opponent|each_player|any)$/.test(String(e.target.who || '')) && !(e.op === 'damage' && e.target.object)) n += (+e.n.value || 0) * k;
           // a306 g16 (Force of Despair at 3 life killing our own manifested card under an opponent's Thieving Amalgam, "Whenever a
