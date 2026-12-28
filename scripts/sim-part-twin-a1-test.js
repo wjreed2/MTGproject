@@ -928,5 +928,24 @@ row('Balin, Loremaster', () => {
     else check(`library ${lib}, 8 in hand: discarded and drew`, !cast || disc, log.slice(-6));
   }
 });
+
+console.log('"Choose target card in a graveyard" needs a card there to cast (601.2c) (r11 game 11: Surgical Extraction cast on turn one for 2 life, nothing to target)');
+row('Surgical Extraction', () => {
+  const H = table(['Surgical Extraction', 'Swamp x20'], ['Sol Ring', 'Plains x8']); const g = H.G('me');
+  const sp = H.put('me:Surgical Extraction', 'hand');
+  check('every graveyard empty: not castable', !g.castable(sp, 'hand'));
+  const a = H.G('op'), r = H.put('op:Sol Ring'); a.move(r, 'graveyard');
+  check('Sol Ring in a graveyard: castable', !!g.castable(sp, 'hand'));
+});
+
+console.log('"If target player has exactly 10 life" is cast only with an opponent at 10 (r11 game 14: Hidetsugu\'s Second Rite cast with every opponent at 38 or more)');
+row("Hidetsugu's Second Rite", () => {
+  const H = table(["Hidetsugu's Second Rite", 'Mountain x20']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  puts(H, 'me', 'Mountain', 4); const sp = H.put("me:Hidetsugu's Second Rite", 'hand');
+  H.G('op').you.life = 40; const p40 = makePilot().priority(g, sp);
+  H.G('op').you.life = 10; const p10 = makePilot().priority(g, sp);
+  check('opponents at 40: not cast; one at 10: cast', p40 <= 0 && p10 > 0, [p40, p10]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

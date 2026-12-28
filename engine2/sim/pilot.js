@@ -1139,6 +1139,11 @@ function makePilot(options) {
     if (e.op === 'draw' && e.n && e.n.kind === 'variable' && /\btarget opponent\b.*\bthis turn$/i.test(String(e.n.formula || '')) && g.table) {
       let ns = null; try { ns = g.livingOpps().map(p => F.quantity(g, e.n, Object.assign({}, live, { tpNow: { opp: p } }), 1)); } catch (_) { ns = null; }
       if (ns && ns.length && ns.every(v => v === 0)) return true; }
+    // r11 game 14 (Hidetsugu's Second Rite cast with every opponent at 38 life or more: "If target player has exactly 10 life, …"): a
+    // branch on a target player's exact life that no opponent has does nothing
+    { const rd = e.op === 'branch' && e.condition && e.condition.rd;
+      if (rd && rd.k === 'that_pl' && rd.stat === 'life' && rd.cmp === '=' && Number.isFinite(+rd.n) && g.table && /^if target (?:player|opponent) has exactly \d+ life$/i.test(String(e.condition.text || '').trim())
+        && !g.livingOpps().some(p => p.game && p.game.you.life === +rd.n)) return true; }
     // tw a32 game 12 (Flash with no creature card in hand: "… If you do, sacrifice it unless you pay …"): a step on "if you do" after
     // one that does nothing does nothing (608.2c)
     if (prevDead && e.condition && /^if you do\b/i.test(String(e.condition.text || '').trim())) return true;
