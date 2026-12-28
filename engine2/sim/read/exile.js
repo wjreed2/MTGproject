@@ -516,8 +516,10 @@ function classify(e, rd, w, at, def, a) {
   }
   // T326 (Grime Gorger): "exile up to one card of each card type from defending player's graveyard": a set of that graveyard's
   // cards, each counted for a card type no other one is (205.2a; effects.js exile 'gy_each_type')
-  { const m = /^exile up to one card of each card type from (defending player's|your) graveyard$/.exec(w);
-    if (m) return set('gy_each_type', { whose: m[1] === 'your' ? 'you' : 'defending', ownQual: true }); }   // (c5: the filter's words are this reading's)
+  // (a306 g49, Uldaros Theorix: "exile up to one target nonland card of each card type from your graveyard": the same, lands left
+  // out; the cards are chosen as it resolves, the targets' choice made then)
+  { const m = /^exile up to one (target )?(nonland )?card of each card type from (defending player's|your) graveyard$/.exec(w);
+    if (m) return set('gy_each_type', Object.assign({ whose: m[3] === 'your' ? 'you' : 'defending', ownQual: true }, m[2] ? { nonland: true } : {})); }   // (c5: the filter's words are this reading's)
   // b23 (Grave Consequences): "each player may exile any number of cards from their graveyard": each player's own choice of their
   // own cards (effects.js exile 'graveyard' eachChooses: a person picks; the AI exiles them all, as each player loses life for the rest)
   if (/^each player may exile any number of cards from their graveyard$/.test(w)) return set('graveyard', { whose: 'each_player', whole: true, eachChooses: true, ownQual: true, qual: null });

@@ -272,5 +272,17 @@ row('Hour of Revelation', () => {
   }
 });
 
+console.log('"Exile up to one target nonland card of each card type from your graveyard. Copy those cards. You may cast … total mana value 6 or less from among the copies" (a306 games 49, 55: Uldaros Theorix gap)');
+row('Uldaros Theorix', () => {
+  const { H, g, log } = turn(['Uldaros Theorix', 'Divination', 'Hill Giant', 'Island x30'], ['Plains x8'], (H, g) => {
+    for (const l of ['Island', 'Island', 'Island', 'Swamp', 'Swamp', 'Swamp']) H.put('me:' + l);
+    H.put('me:Divination', 'graveyard'); H.put('me:Hill Giant', 'graveyard'); H.put('me:Island', 'graveyard'); H.put('me:Uldaros Theorix', 'hand');
+  });
+  const tok = g.bf.find(o => o.def.name === 'Hill Giant');
+  check('Hill Giant and Divination exiled, the land left; a Hill Giant copy cast (a token); Divination past the total of 6 not cast; no gap',
+    did(log, /cast Uldaros Theorix/) && !!tok && tok.isToken && g.you.exile.some(o => o.def.name === 'Divination') && g.you.exile.some(o => o.def.name === 'Hill Giant')
+      && g.you.graveyard.some(o => o.def.name === 'Island') && !did(log, /cast Divination/) && !H.skips().length, [log.filter(s => /Uldaros|exiles|cast|cop/.test(s)), H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

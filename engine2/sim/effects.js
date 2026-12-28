@@ -4955,12 +4955,13 @@ const OPS = {
         for (const o of list) tryIt(o, new Set());
         return list.filter(o => [...owner.values()].includes(o));
       };
-      const gy = d.you.graveyard.filter(o => tys(o).length);
+      const gy = d.you.graveyard.filter(o => tys(o).length && !(rd.nonland && o.def.isLand));
       if (!gy.length) return false;
       let picks;
       if (g.isHuman && g.pilot.chooseUpTo) picks = match([].concat(g.pilot.chooseUpTo(g, gy, Math.min(gy.length, TY.length), null) || []).filter(o => gy.includes(o)));
       else picks = match(gy.slice().sort((a, b) => tys(a).length - tys(b).length || (b.def.mv || 0) - (a.def.mv || 0)));
       for (const o of picks) { d.move(o, 'exile'); if (o.zone === 'exile') { (ctx.exiled = ctx.exiled || []).push(o); g.note(`    exiles ${d === g ? '' : d.name + "'s "}${o.def.name} from the graveyard`); } }
+      ctx.last = picks.filter(o => o.zone === 'exile');   // (Uldaros Theorix: "Copy those cards. You may cast … from among the copies")
       return picks.length > 0;
     }
     // e3 (read/exile.js 'unplayed_to_gy', Grinning Totem, Elkin Lair): the card the play permission was for, if still in exile
@@ -21930,7 +21931,7 @@ function castFreeNow(g, cands, max, opts) {
     // T70: "Copy it. You may cast the copy" of a PERMANENT card (Wondrous Crucible; 707.10f: the copy of a permanent spell becomes a
     // token): the copy is cast (Game#castCopyOf asks whether), the card itself stays where it is. (An instant or sorcery is
     // still cast itself and exiled after: the same outcome.)
-    if (opts && opts.copy && o.def.isPermanent) { if (g.castCopyOf(o, opts.copy)) { n++; if (opts.record) opts.record.push(o); } continue; }
+    if (opts && opts.copy && o.def.isPermanent) { if (g.castCopyOf(o, opts.copy)) { n++; if (opts.record) opts.record.push(o); if (opts.totalMv != null) opts.mvSum = (opts.mvSum || 0) + (o.def.mv || 0); } continue; }   // (Uldaros Theorix: the copy counts toward the total too)
     // (mix82, Unfinished Business cast free off Buster Sword at 2 life into Spellshock: the AI's own life gates, pilot.freeCastGate)
     if (g.pilot.mayCast ? !g.pilot.mayCast(g, o, 'free') : (!(opts && opts.force) && (g.pilot.priority(g, o) <= 0 || (g.pilot.freeCastGate && g.pilot.freeCastGate(g, o))))) continue;
     // T326 (lock hole, Talent of the Telepath: "Target opponent reveals the top seven cards of their library. You may cast an
@@ -22265,7 +22266,7 @@ function castNow(g, e, ctx, rd, ff) {
       ctx.castWay = []; const rec = [];
       let maxN = rd.max;   // T59: "up to X" (read/play_from_zone.js rd.max 'x'): the X this ability set (a die's table: ctx.x)
       if (maxN === 'x') { maxN = ctx.x != null ? ctx.x : g._runX; if (maxN == null) return skip(g, ctx, 'free cast: up to X, no X known'); }
-      let k = castFreeNow(g, cands, maxN, { exileAfter: rd.copyAfter || rd.exileAfter, record: rec, copy: rd.copyAfter ? cardName(ctx) : null });
+      let k = castFreeNow(g, cands, maxN, Object.assign({ exileAfter: rd.copyAfter || rd.exileAfter, record: rec, copy: rd.copyAfter ? cardName(ctx) : null }, typeof rd.totalMv === 'number' ? { totalMv: rd.totalMv } : {}));   // (Uldaros Theorix: total mana value 6 or less)
       // trip3 (Chandra, Pyromaster: "copy it three times. You may cast the copies"): each copy is cast, the card staying in exile
       if (rd.copyAfter && rd.times && ctx.copyTimes && k > 0 && rec[0]) for (let i = 1; i < ctx.copyTimes && !g.over; i++) if (g.castCopyOf(rec[0], cardName(ctx))) k++;
       for (const o of rec) ctx.castWay.push({ obj: o, owner: (o.stolen && o.stolen.from) || (o.ownerCard && o.ownerCard.h) || o.owner || g, mv: o.def.mv || 0 });
