@@ -4287,7 +4287,16 @@ function makePilot(options) {
     // cards it would not miss
     // (mix30 Abandon Attachments, "You may discard a card. If you do, draw two cards.", cast and then declined with a full hand: the
     // discard a spell of ours offers as the price of what follows is paid, the worst card going)
-    wantsDiscard(g, n, opts) { if (opts && opts.ifDo && g.you.hand.length >= n) return true; if (n === 1 && discardWayPick(g, opts && opts.src)) return true; const low = g.you.hand.filter(o => keepValue(g, o) <= 3).length; return opts && opts.hand ? n <= 3 || low * 2 >= n : low >= n; },
+    wantsDiscard(g, n, opts) {
+      // r11 game 98 (Balin, Loremaster: "you may discard your hand. Draw X cards, where X is the number of cards discarded this way",
+      // 45 cards in hand, fewer in the library: drew from an empty library): a discard of our hand whose draws after it count the cards
+      // discarded, more than the library holds, is declined
+      if (opts && opts.hand && opts.e && opts.ctx) {
+        const whole = (opts.ctx.rec && opts.ctx.rec.a) || (opts.ctx.triggerRec && opts.ctx.triggerRec.a), es = (whole && whole.effects) || [], i = es.indexOf(opts.e);
+        if ((i >= 0 ? es.slice(i + 1) : []).some(x => x && x.op === 'draw' && (!x.target || /^(?:you|controller)$/.test(String(x.target.who || ''))) && x.n && /\bcards? discarded this way\b/i.test(String(x.n.formula || '')))
+          && g.you.hand.length > g.you.library.length) return false;
+      }
+      if (opts && opts.ifDo && g.you.hand.length >= n) return true; if (n === 1 && discardWayPick(g, opts && opts.src)) return true; const low = g.you.hand.filter(o => keepValue(g, o) <= 3).length; return opts && opts.hand ? n <= 3 || low * 2 >= n : low >= n; },
     /**
      * "Exile X cards from your graveyard: target creature gets -X/-X": X is the toughness left on the opposing creature
      * worth killing most (the one chooseEnemyTargets would aim at), if that many spare graveyard cards can pay it; else 0 (the

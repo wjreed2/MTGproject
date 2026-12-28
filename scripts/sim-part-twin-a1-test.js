@@ -915,5 +915,18 @@ row("Thorin's Last Stand", () => {
   const i = log.findIndex(s => /cast Thorin's Last Stand/.test(s)), atk = log.some(s => /^\[1\] attack with/.test(s));
   check('cast: the pump only with an attack after it', i < 0 || /mode 2 of 2/.test(log[i + 1] || '') || atk, log);
 });
+
+console.log('"You may discard your hand. Draw X cards, where X is the number discarded" is declined with more cards in hand than in the library (r11 game 98: Balin, Loremaster discarded 45, decked)');
+row('Balin, Loremaster', () => {
+  for (const lib of [4, 40]) {
+    const { log, g } = turn(['Balin, Loremaster', 'Plains x60', 'Mountain x10'], null, (H, g) => {
+      puts(H, 'me', 'Mountain', 4); for (let i = 0; i < 8; i++) H.put('me:Plains', 'hand'); H.put('me:Balin, Loremaster', 'hand');
+      while (g.you.library.length > lib) g.move(g.you.library[0], 'exile');
+    });
+    const cast = log.some(s => /cast Balin/.test(s)), disc = log.some(s => /discards \d+ cards/.test(s));
+    if (lib < 20) check(`library ${lib}, 8 in hand: hand kept`, !disc && !g.eliminated, [cast, log.slice(-6), g.you.library.length]);
+    else check(`library ${lib}, 8 in hand: discarded and drew`, !cast || disc, log.slice(-6));
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
