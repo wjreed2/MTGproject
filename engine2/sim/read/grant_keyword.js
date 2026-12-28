@@ -330,6 +330,9 @@ function read(e, a, def) {
   // one with no prepare spell stays as it is)
   if (rd.kw === 'prepared') { rd.form = 'prepared'; if ((/^target creature becomes prepared\.?$/i.test(text) || (/^becomes prepared\.?$/i.test(text) && /^\{[^:]*: target creature (?:that attacked this turn )?becomes prepared\b/i.test(at))) && f && (f.types || []).includes('creature') && e.target.n_targets === 1) rd.target = true; return (e.rd = rd); }   // (twin a5 Hexhaven Dueling Arena: the data's words only "becomes prepared")
   if (rd.kw === 'protection' && /from everything/i.test(param || text) && (/\byou gain\b/i.test(text) || (!text && who === 'you' && !f))) { rd.form = 'player_protection'; return (e.rd = rd); }
+  // a306 g75 (Teferi's Reproach): "Choose target opponent. Until that player's next turn, they gain protection from everything …": the
+  // targeted opponent, not a creature (effects.js player_protection tp; Table clears it as that player's turn begins)
+  if (rd.kw === 'protection' && /from everything/i.test(param || text) && who === 'target_opponent' && !f && /^choose target opponent\. until that player'?s next turn, they gain protection from everything and their life total can'?t change\. all nonland permanents they control phase out\.?/i.test(String(at || '').trim())) { rd.form = 'player_protection'; rd.tp = true; return (e.rd = rd); }
   // T294: "[As long as …,] all damage is dealt to you as though its source had infect." (Phyrexian Unlife): damage to this player
   // is poison counters (120.3b; Game#damageYou / #damageOpp through Game#playerStatic, which checks the condition)
   if (rd.kw === 'wither' && !param && kind === 'static' && /^all damage is dealt as though its source had wither\.?$/i.test(String(at || '').replace(/\s*\([^)]*\)/g, '').trim())) { rd.form = 'all_wither_static'; rd.ownQual = true; return (e.rd = rd); }   // T326 (Everlasting Torment): every source's damage to a creature is -1/-1 counters (Game#damageAsWither)

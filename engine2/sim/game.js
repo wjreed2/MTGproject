@@ -7868,6 +7868,13 @@ class Game {
     if (this._reserve) all = all.filter(s => !this._reserve.has(s.obj));     // kept for a cost of the spell (bargain's sacrifice)
     // A46: a card in hand (graveyard) is not exiled for mana to pay for itself (Simian Spirit Guide): once cast it has left that zone (601.2a)
     if (spendOn && spendOn.def) { const self = spendOn.abilityOf || spendOn; all = all.filter(s => !(s.handCard && (s.obj === spendOn || s.obj === self))); }
+    // (a306 seed-66306 g13, Sliver Overlord at 10 life: Sliver Queen's {2} paid by Basal Sliver's "Sacrifice this permanent: Add {B}{B}" on
+    // the token it had just made, five times, each death draining 2 through an opponent's Blood Artist and Sephiroth emblem): an AI
+    // seat does not sacrifice a creature for mana while each of our creatures dying costs us life (pilot deathTollNow)
+    if (!this.isHuman && this.pilot && this.pilot.deathTollNow && all.some(s => s.oneShot && s.obj && s.obj.zone === 'battlefield' && this.isCreature(s.obj))) {
+      let t = 0; try { t = this.pilot.deathTollNow(this); } catch (_) { t = 0; }
+      if (t > 0) all = all.filter(s => !(s.oneShot && s.obj && s.obj.zone === 'battlefield' && this.isCreature(s.obj)));
+    }
     if (spendOn && spendOn.abilityOf) all = all.filter(s => !s.fodder || s.fodder().some(o => o !== spendOn.abilityOf));   // tw a35 game 150: a sacrifice for mana whose only fodder is the permanent whose ability it pays for (Krark-Clan Ironworks, Argent Dais)
     if (spendOn && spendOn.def && !spendOn.abilityOf && RS.creatureManaOf(spendOn.def)) all = all.filter(s => s.obj && this.isCreature(s.obj));   // e2 (Myr Superion): only creatures' mana
     if (spendOn && spendOn.def && !spendOn.abilityOf && RS.basicManaOf(spendOn.def)) all = all.filter(s => s.obj && this.isBasicLandObj(s.obj));   // c5 (Imperiosaur): only basic lands' mana
@@ -9201,7 +9208,10 @@ class Game {
       payKw.delve = true;
       // the AI exiles noncreature cards first (a creature card may come back); never the spell itself (702.66a)
       const gy = this.you.graveyard.filter(o => o !== obj);
-      delve = Math.min(cost.generic, gy.length); cost.generic -= delve;
+      // (a306 game 6, Dig Through Time escaped through Underworld Breach: the escape's three cards are exiled first, then delve ran
+      // out of cards): the cards an escape takes are not there to delve
+      const escN = mode === 'escape' ? (escapeExile(obj.def) != null ? escapeExile(obj.def) : ((this.escapeGrant(obj) || {}).n || 0)) : 0;
+      delve = Math.max(0, Math.min(cost.generic, gy.length - escN)); cost.generic -= delve;
       delvePicks = gy.slice().sort((a, b) => (a.def.isCreature ? 1 : 0) - (b.def.isCreature ? 1 : 0)).slice(0, delve);
     }
     // Improvise: tap artifacts that are not making mana to pay for generic mana.
@@ -9582,7 +9592,7 @@ class Game {
         const pool = p.whose === 'you' ? this.bf : p.whose === 'opp' || p.whose === 'notyou' || (o3 && o3.foeOnly) ? this.foreignBf() : this.bf.concat(this.foreignBf());   // (o3.foeOnly: removal the AI aims only at opponents')
         k = pool.filter(o => { const h = o.home || this; if (o.zone !== 'battlefield' || o.phasedOut || !tyOk(o, h, true)) return false;
           if ((p.flags.attacking && p.flags.blocking ? !o.attacking && !this.blockingNow(o) : (p.flags.attacking && !o.attacking) || (p.flags.blocking && !this.blockingNow(o))) || (p.flags.tapped && !o.tapped) || (p.flags.untapped && o.tapped) || (p.flags.token && !o.isToken) || (p.flags.nontoken && o.isToken)) return false;
-          if ((p.flags.legendary && !o.def.isLegendary) || (p.flags.basic && !(o.def.supertypes && o.def.supertypes.has('basic'))) || (p.flags.nonbasic && o.def.supertypes && o.def.supertypes.has('basic'))) return false;
+          if ((p.flags.legendary && !o.def.isLegendary) || (p.flags.nonlegendary && (h.chars(o).supertypes || o.def.supertypes || new Set()).has('legendary')) || (p.flags.basic && !(o.def.supertypes && o.def.supertypes.has('basic'))) || (p.flags.nonbasic && o.def.supertypes && o.def.supertypes.has('basic'))) return false;
           if (o3 && o3.targetIf && obj && obj.targetIf && obj.targetIf.perm && !obj.targetIf.fits(o)) return false;   // (a target its tax keeps out of reach, not paid: castable)
           try { return !!effects.legalTarget(this, o, { src: obj }); } catch (_) { return true; } }).length;
       }
@@ -10154,7 +10164,7 @@ class Game {
       }
     }
     if (info.mode === 'escape') {   // exile N other cards from the graveyard; the permanent "escaped" (Uro)
-      const n = escapeExile(d) != null ? escapeExile(d) : ((info.escapeGrant || this.escapeGrant(obj) || {}).n || 0), cands = this.you.graveyard.filter(o => o !== obj);
+      const n = escapeExile(d) != null ? escapeExile(d) : ((info.escapeGrant || this.escapeGrant(obj) || {}).n || 0), cands = this.you.graveyard.filter(o => o !== obj && !(info.delve && info.delvePicks && info.delvePicks.includes(o)));
       const picks = (this.pilot.chooseExileFromGraveyard(this, cands, n) || []).filter(o => cands.includes(o)).slice(0, n);
       for (const o of cands) { if (picks.length >= n) break; if (!picks.includes(o)) picks.push(o); }
       if (escapeTypes(d)) for (const o of escapeTypesPick(cands, escapeTypes(d)) || []) if (!picks.includes(o)) picks.push(o);   // e2 (Nethergoyf): cards with N card types among them

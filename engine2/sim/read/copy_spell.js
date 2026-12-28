@@ -483,6 +483,9 @@ function classify(e, rd, w0, a, def) {
   if (/^\d+(?:[—–-]\d+)? \| copy each card exiled with (?:this artifact|~)$/.test(w) && /\bmay cast any number of the copies\b/.test(at)) return set('by', { by: 'cast_copy' });
   // (e2: Panoptic Mirror: "you may copy a card exiled with this artifact", one of the cards it imprinted)
   if (/^copy (?:that|the exiled|those exiled|the) cards?\b|^copy each card exiled\b|^copy the card\b|^(?:you may )?copy a card exiled with this (?:artifact|permanent|creature|enchantment)$/.test(w)) return /\bcast the copy\b|\bmay cast (?:it|them|the copies)\b/.test(at) ? set('by', { by: 'cast_copy' }) : unread(w0);
+  // a306 g49 (Uldaros Theorix): "Copy those cards. You may cast any number of spells with total mana value 6 or less from among the
+  // copies …": the cast after it (read/play_from_zone.js copyAfter, totalMv) casts the copies
+  if (/^copy those cards$/.test(w) && /\bcopy those cards\. you may cast [^.]* from among the copies\b/.test(at)) return set('by', { by: 'cast_copy' });
   // a target
   const m = /^copy (?:(any number of) )?target (.+)$/.exec(w);
   if (!m) return unread(w0);

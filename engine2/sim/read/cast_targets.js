@@ -16,7 +16,7 @@ const lc = s => String(s || '').toLowerCase();
 const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 const TYPES = ['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'permanent', 'battle', 'instant', 'sorcery'];
 const COL = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
-const FLAGS = new Set(['attacking', 'blocking', 'tapped', 'untapped', 'token', 'nontoken', 'legendary', 'basic', 'nonbasic']);
+const FLAGS = new Set(['attacking', 'blocking', 'tapped', 'untapped', 'token', 'nontoken', 'legendary', 'nonlegendary', 'basic', 'nonbasic']);   // (a305 g81, Kiki-Jiki: "target nonlegendary creature you control")
 const STOP_UNKNOWN = new Set(['with', 'without', 'that', 'of', 'named', 'whose', 'other', 'it', 'which', 'who', 'not', 'except', 'this', 'equipped', 'enchanted', 'attached', 'dealt', 'blocked', 'controlled', 'owned', 'in', 'from', 'on', 'card', 'cards', 'spell', 'spells', 'ability', 'source', 'you', 'an', 'a', 'the', 'your', 'his', 'her', 'their', 'defending']);
 let SUBS_LC = null;   // (D4f Cryoclasm: "Plains" is a subtype as it stands; "Zombies" is "zombie")
 const subKnown = w => (SUBS_LC = SUBS_LC || new Set(require('../subtypes.json').map(x => String(x).toLowerCase()))).has(w);
@@ -66,6 +66,7 @@ function phrase(segs, tail) {
   if (spell) { if (p.zone !== 'battlefield' || p.subs.length || Object.keys(p.flags).length) return null; p.zone = 'stack'; }
   // what follows must not narrow the target further in words this reader does not know
   const next = t.split(/\s+/)[0] || '';
+  if (/^except it(?:'s| has| is| isn'?t| doesn'?t)\b/.test(t)) return p;   // (a305 g81, Kiki-Jiki: "a copy of target … you control, except it has haste": the copy's exception)
   if (STOP_UNKNOWN.has(next) || /^(?:and\/or|or)$/.test(next)) return null;
   return p;
 }

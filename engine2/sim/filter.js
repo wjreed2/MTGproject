@@ -1845,7 +1845,11 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'lostLifeStart') { const p = ctx && ctx.evt && (ctx.evt.player || (ctx.evt.opp && ctx.evt.opp.game)); if (!p) return null; const v = p.lifeTurnStart != null ? p.lifeTurnStart : p.you && typeof p.you.life === 'number' ? p.you.life : null; return v == null ? null : Math.max(0, v); }   // (t326: no turn begun yet at this table: its life now)   // T326 day D (Sengir)
   if (r.what === 'objPips') { const o = ctx && ctx.obj, c = o && o.def && o.def.cost; if (!o || !o.def) return null; return c ? [].concat(c.pips || [], c.phy || []).filter(p => String(p).includes(r.col)).length : 0; }   // c5c34c (read/amount.js, Light from Within)
   if (r.what === 'chosenNum') { const s = src || (ctx && ctx.src); return s && s.chosenNumber != null ? s.chosenNumber : null; }   // e3e415 (Liquid Fire; Game#cast)
-  if (r.what === 'minusX') { const x = ctx && ctx.x; return x == null ? null : Math.max(0, r.n - x); }   // e3e415 (Liquid Fire)
+  if (r.what === 'minusX') { let x = ctx && ctx.x;
+    // (a305 seed-66305 g95, Slumbering Trudge put onto the battlefield from the hand: "enters with a number of stun counters on it equal to
+    // three minus X"): an {X} permanent not cast has X 0 (107.3m; Game#move sets paidX 0), its paid X otherwise
+    if (x == null) { const s = (ctx && ctx.src) || src; if (s && s.def && s.def.cost && s.def.cost.x) x = s.paidX != null ? s.paidX : s.zone === 'battlefield' || !s.wasCast ? 0 : null; }
+    return x == null ? null : Math.max(0, r.n - x); }   // e3e415 (Liquid Fire)
   if (r.what === 'sacPips') { const o = ctx && (ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor)), c = o && o.def && o.def.cost; if (!o || !o.def) return null; return c ? [].concat(c.pips || [], c.phy || []).filter(p => String(p).includes(r.col)).length : 0; }   // e3e415 (Fiery Bombardment)
   if (r.what === 'wayPips') { const L = ctx && ctx.revealedWay; if (!L) return null; return L.reduce((k, o) => { const c = o && o.def && o.def.cost; return k + (c ? [].concat(c.pips || [], c.phy || []).filter(p => String(p).includes(r.col)).length : 0); }, 0); }   // e3e415 (Phosphorescent Feast)
   if (r.what === 'evtPips') { const sp = ctx && ctx.evt && ctx.evt.obj, c = sp && sp.def && sp.def.cost; if (!c) return null; return [].concat(c.pips || [], c.phy || []).filter(p => String(p).includes(r.col)).length; }   // T326 day D (read/amount.js, Namor)
@@ -3827,7 +3831,7 @@ function evalRd(g, rd, ctx, src) {
         case 'gain_loss': { const gn = (g.lifeGainTurn || 0) > 0, ls = g.lostThisTurn() > 0; return rd.both ? gn && ls : gn || ls; }
         case 'self_entered': { const o = rd.who === 'it' ? itOf(g, ctx, src) : src; if (!o) return undefined; const h = o.home || g; const did = o.zone === 'battlefield' && h.turnLog('perm').some(x => x.obj === o); return rd.neg ? !did : did; }
         case 'host_attacked': { const o = src && src.attachedTo; if (!o) return undefined; const did = o.attackedKey === (o.home || g).turnKey; return rd.neg ? !did : did; }
-        case 'died': { const r = (rd.notSelfName ? (g.table ? g.table.games : [g]).reduce((t, h) => t + h.turnLog('died').filter(x => !src || x.def.name !== src.def.name).length, 0) : rd.mine ? g.turnLog('died').length : diedAll(g)) >= rd.n; return rd.neg ? !r : r; }   // (tw: notSelfName, Ebondeath)               // any player's creatures (P33c: 'no creatures died')
+        case 'died': { const r = (rd.notSub ? (g.table ? g.table.games : [g]).reduce((t, h) => t + h.turnLog('died').filter(x => x.def && !x.def.changeling && !(x.def.subLc || []).includes(rd.notSub) && !(x.sub || []).map(y => String(y).toLowerCase()).includes(rd.notSub)).length, 0) : rd.notSelfName ? (g.table ? g.table.games : [g]).reduce((t, h) => t + h.turnLog('died').filter(x => !src || x.def.name !== src.def.name).length, 0) : rd.mine ? g.turnLog('died').length : diedAll(g)) >= rd.n; return rd.neg ? !r : r; }   // (tw: notSelfName, Ebondeath)               // any player's creatures (P33c: 'no creatures died')
         case 'left_any': { const T = g.table, now = T ? T.turnId() : g.turnKey, did = (T ? T.leftAny : g.leftAny) === now; return rd.neg ? !did : did; }
         case 'left_yours': if (rd.kind) return g.turnLog('left').some(x => (rd.kind === 'creature' ? x.creature : x.def.types.has(rd.kind)));   // T117: of one kind (Game#move turnLog('left'))
           return g.leftKey === g.turnKey;    // P53 revolt (Game#move)
@@ -4144,6 +4148,10 @@ function evalRd(g, rd, ctx, src) {
       // e3 (Kjeldoran Guard: "Activate only during combat and only if defending player controls no snow lands"): a source that is
       // not itself attacking: the player its controller's (or the active player's) attackers attack (defendingGame)
       const dg0 = !p && rd.who === 'defending' ? defendingGame(g, src, ev.obj) : null;
+      // twin-a4 (Scrapdiver Serpent: "can't be blocked as long as defending player controls an artifact"): a creature's static about
+      // the player it attacks: while it is not attacking there is no such player (506.2), so the state is false, not unknown,
+      // even as its controller's other creatures attack several players
+      if (dg0 === 'many' && rd.asLong && src && !src.attacking) return false;
       if (dg0 === 'many') return undefined;
       const h = dg0 ? dg0 : p ? (p.game || (p.you ? p : null)) : (rd.spells0 && myTurn(g) ? g : null);   // (P33d Impatience: "each player's end step" on your own turn is about you)
       if (!h) return false;                                  // no player the trigger is about: nothing to be true of
@@ -4409,6 +4417,7 @@ function whileFn(g, kind, src) {
   return () => false;
 }
 const AW_COND = new WeakMap();
+const condHasKw = { busy: false };
 function condition(g, cond, ctx) {
   if (!cond) return true;
   // mix16 (Mendicant Core, Guidelight "Max speed — as long as you have max speed"): an ability word before the condition's own words
@@ -4459,6 +4468,11 @@ function condition(g, cond, ctx) {
   // The rest of the wordings: read/branch.js matched each of its WORDS patterns once (RB.words); W(i) is pattern i's match.
   // trip3 (Bark of Doran): "As long as equipped creature's toughness is greater than its power": the host's, now
   if (/^as long as (?:equipped|enchanted) creature'?s toughness is greater than its power$/.test(lc(cond.text || '').trim().replace(/[.,]$/, ''))) { const h = src && src.attachedTo; if (!h || h.zone !== 'battlefield') return false; const c = (h.home || g).chars(h); return c.toughness > c.power; }
+  // (a306, Warmonger's Chariot: "As long as equipped creature has defender, it can attack as though it didn't have defender"): the
+  // host's printed or granted keyword, read without this static (a keyword it grants can't be the one it asks for)
+  { const hk = /^as long as (?:equipped|enchanted) creature has (defender|flying|reach|haste|vigilance|trample|deathtouch|lifelink|first strike|double strike|menace|hexproof|indestructible)$/.exec(lc(cond.text || '').trim().replace(/[.,]$/, ''));
+    if (hk) { const h = src && src.attachedTo; if (!h || h.zone !== 'battlefield') return false; if (condHasKw.busy) return !!(h.def.keywords && h.def.keywords.has(hk[1]));
+      condHasKw.busy = true; try { return !!(h.home || g).hasKw(h, hk[1]); } finally { condHasKw.busy = false; } } }
   const W = i => RB.words(cond)[i];
   // "As long as equipped/enchanted creature is legendary, it has hexproof" (Champion's Helm, Gimli's Axe, Combat Research): the host now
   if (!!W(0)) { const h = src && src.attachedTo; return !!(h && h.zone === 'battlefield' && h.def.supertypes && h.def.supertypes.has('legendary')); }

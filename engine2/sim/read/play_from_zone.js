@@ -1041,8 +1041,10 @@ function classify(e, rd, w, at, def, a) {
   if (from === 'exile' || from === 'library' && /\b(?:that card|it|them|those cards)\b/.test(w) && !rd.free) {
     // "Copy it. You may cast the copy [without paying its mana cost]" (Flawless Forgery, Mizzix's Mastery, Isochron Scepter):
     // the card is cast and stays in exile afterwards (rd.copyAfter)
-    if (/\bcast (?:the|that) cop(?:y|ies)\b|\bany number of the copies\b|\bcast the copies\b/.test(w)) {
+    if (/\bcast (?:the|that) cop(?:y|ies)\b|\bany number of the copies\b|\bcast the copies\b|\bfrom among the copies\b/.test(w)) {
       rd.form = 'cast_now'; rd.pool = 'last'; rd.copyAfter = true; rd.max = /\bany number of\b|\bthe copies\b/.test(w) ? Infinity : 1;
+      // a306 g49 (Uldaros Theorix): "you may cast any number of spells with total mana value 6 or less from among the copies": the sum capped
+      { const tm = /\bwith total mana value (\d+) or less from among the copies\b/.exec(w); if (tm) rd.totalMv = +tm[1]; }
       // c5c34c (Wizard's Spellbook): a die table's rows are each their own: only this row's words say whether the copy is free, paid
       // another way ("by paying {1} rather than paying its mana cost": altPay), or cast from among every card exiled with it
       if (/(?:^|\n|\. )\d+(?:[—–-]\d+)? \| /.test(at)) {
