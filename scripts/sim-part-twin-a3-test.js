@@ -392,5 +392,19 @@ row('Wake the Reflections', () => {
   check('no creature token: not cast', !log.some(s => /cast Wake the Reflections/.test(s)), log);
 });
 
+console.log('A spell\'s "You may sacrifice a permanent. If you do, draw two cards." is no mode with nothing the AI would sacrifice (u301 game 60: Witherbloom Charm chosen for it with lands and a creature, then nothing sacrificed)');
+row('Witherbloom Charm', () => {
+  const setup = tok => (H, g) => {
+    puts(H, 'me', 'Swamp', 4); H.put('me:Hill Giant'); H.put('me:Witherbloom Charm', 'hand');
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+    if (tok) require('../engine2/sim/effects').run(g, [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, token: { name: 'Soldier', types: 'Creature — Soldier', colors: ['W'], pt: '1/1' }, target: { who: 'you' }, text: 'Create a 1/1 white Soldier creature token.' }], { src: g.bf[0] });
+  };
+  const a = turn(['Witherbloom Charm', 'Hill Giant', 'Swamp x20'], ['Plains x8'], setup(false)).log;
+  check('lands and a Hill Giant only: the sacrifice mode is not chosen', !a.some(s => /choosing mode 1 of 3/.test(s)), a);
+  const b = turn(['Witherbloom Charm', 'Hill Giant', 'Swamp x20'], ['Plains x8'], setup(true)).log;
+  const i = b.findIndex(s => /cast Witherbloom Charm/.test(s));
+  check('with a Soldier token: cast, the token sacrificed', i >= 0 && /choosing mode 1 of 3/.test(b[i + 1] || '') && b.slice(i).some(s => /sacrifices? Soldier/.test(s)), b.slice(Math.max(0, i)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

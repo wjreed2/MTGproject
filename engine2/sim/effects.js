@@ -26851,6 +26851,15 @@ function estimate(g, list, ctx) {
     if (a0 && a1 && a0.op === 'sacrifice_forced' && f0 && a0.target.who === 'you' && !f0.all && g.bf && (/^if you do\b/i.test(String((a1.condition && a1.condition.text) || '')) || /^when you do\b/i.test(String(a1.text || '')))) {   // (twin a6 Tip the Scales: "Sacrifice a creature. When you do, …" with none)
       let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && F.matches(g, Object.assign({}, f0, { controller: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
       if (!any) return -5;
+      // u301 game 60 (Witherbloom Charm's "You may sacrifice a permanent. If you do, draw two cards." chosen with only lands and a
+      // creature): a spell's "you may sacrifice" the AI answers only with a token or a cheap non-mana permanent (OPS sacrifice_forced,
+      // rd.may), so with none of those it is declined and the rest never happens
+      const sp = ctx && ctx.src, r0 = a0.rd;
+      if (r0 && r0.may && !r0.any && (r0.n || 1) === 1 && sp && sp.def && sp.zone !== 'battlefield' && !sp.def.isPermanent && !g.pilot.chooseMay
+        && !(list || []).some(x => x && x.condition && /^if you don'?t\b/i.test(String(x.condition.text || '').trim()))) {
+        let cheap = true; try { cheap = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && !g.isForeign(o) && o !== sp && !o.isCommander && (o.isToken || ((o.def.mv || 0) <= 1 && !(o.def.manaAbilities || []).length)) && F.matches(g, Object.assign({}, f0, { controller: null }), o, sp)); } catch (_) { cheap = true; }
+        if (!cheap) return -5;
+      }
     } }
   for (const e of list || []) {
     const s = side(e, ctx || {}, null);
