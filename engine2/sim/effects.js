@@ -26863,6 +26863,8 @@ function estimate(g, list, ctx) {
       v += ok ? 4 + (hid.def.mv || 0) : -5; continue;
     }
     if (/^(venture into the dungeon|you take the initiative|(then )?the ring tempts you)\.?$/i.test(String(e.text || '').trim())) { v += 2.5; continue; }
+    // u301 game 39 (Wake the Reflections on turn 2, "Populate." with no creature token of ours): a populate with none is nothing
+    if (e.op === 'copy_permanent' && /^populate\b/i.test(String(e.text || '').trim()) && g.bf && !g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && o.isToken && !g.isForeign(o) && g.isCreature(o))) continue;
     if (e.op === 'change_type' && e.rd && e.rd.form === 'text_swap') {   // trip3: a text change worth making on some permanent (text-fx.js plan)
       const TF = require('./text-fx'), ps = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).flatMap(h => h.bf).map(o => TF.plan(g, o, e.rd, !g.isForeign(o))).filter(p => p && p.v > 0);
       v += ps.length ? 1.5 : -3; continue;
@@ -27004,6 +27006,12 @@ function estimate(g, list, ctx) {
       case 'grant_keyword': if (/^(haste|double strike|infect)$/i.test(e.keyword || '')) v += 1; break;
       case 'pump': case 'put_counter': case 'extra_combat': {
         if (e.op === 'extra_combat' && g.bf && !ownCreatures(g, list)) break;   // (the same: an additional combat with no creature of ours)
+        // (u301 game 73, Relentless Assault on turn 3 with only a Dryad Arbor played that turn: none of ours could attack in it)
+        if (e.op === 'extra_combat' && g.bf && !(list || []).some(x => x && x.op === 'create_token')) {
+          const untaps = (list || []).some(x => x && x.op === 'untap');
+          let can = true; try { can = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && !g.isForeign(o) && g.isCreature(o) && (!o.tapped || untaps) && (!o.sick || g.hasKw(o, 'haste'))); } catch (_) { can = true; }
+          if (!can) break;
+        }
         // s302 game 55 (Golgari Charm on turn 2, "All creatures get -1/-1 until end of turn" with no creature it kills, weighed +1): a
         // shrink of every creature (each player's) is worth the opponents' creatures it kills over ours, nothing when that is none
         if (e.op === 'pump' && e.pump && g.table && !isThose(e)) { const f = e.target && e.target.object, n = -Number(e.pump.t);
@@ -27056,6 +27064,13 @@ function estimate(g, list, ctx) {
         // additional combat phase …" bought with no creature of ours): untapping all our creatures, or a combat, with none is nothing
         const f = e.op === 'untap' && e.target && e.target.object;
         if (f && f.all && f.controller === 'you' && (f.types || []).length && f.types.every(t => t === 'creature') && g.bf && !ownCreatures(g, list)) break;
+        // u301 games 57 and 73 (Rustler Rampage's "Untap all creatures target player controls", Relentless Assault's "Untap all creatures
+        // that attacked this turn", each before any attack): untapping a group of ours with no tapped creature in it is nothing (a mana creature
+        // counts: it can be tapped for mana first, house23 Vitalize)
+        if (f && (f.all || /\bthat attacked this turn\b/i.test(String(f.text || ''))) && (f.controller === 'you' || e.target.who === 'you' || e.target.who === 'target_player') && (f.types || []).length && f.types.every(t => t === 'creature') && g.bf && !isThose(e)) {
+          let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.tapped || (o.def.manaAbilities || []).length) && !g.isForeign(o) && g.isCreature(o) && F.matches(g, Object.assign({}, f, { controller: null, all: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
+          if (!any) break;
+        }
         // s301 game 15 (Seize the Day, "Untap target creature. After this main phase, there is an additional combat phase …", cast at an
         // opponent's creature with none of ours): untapping one target is worth something only on a tapped permanent of ours it fits
         // (t302 game 23, Dream's Grip entwined on turn 1 to untap the Island that paid for it: a basic land's one mana back is no gain)

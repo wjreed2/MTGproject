@@ -369,5 +369,28 @@ row("Dream's Grip", () => {
   check('each mode aims at a permanent', ts.every(t => t && t.object && (t.object.types || []).includes('permanent')), ts);
 });
 
+console.log('"Untap all creatures that attacked this turn" / "… target player controls" and an extra combat are worth nothing before any attack, with none of ours able to attack; a populate nothing with no creature token (u301 games 39, 57, 73: Wake the Reflections, Rustler Rampage, Relentless Assault)');
+row('Relentless Assault', () => {
+  const { log } = turn(['Relentless Assault', 'Dryad Arbor', 'Mountain x20'], ['Plains x8'], (H, g) => {
+    puts(H, 'me', 'Mountain', 4); H.put('me:Relentless Assault', 'hand'); H.put('me:Dryad Arbor', 'hand');
+    g.you.library.filter(o => o.def.name !== 'Mountain').forEach(o => g.move(o, 'exile'));
+  });
+  check('only a Dryad Arbor played this turn: not cast', log.some(s => /play Dryad Arbor/.test(s)) && !log.some(s => /cast Relentless Assault/.test(s)), log);
+});
+row('Rustler Rampage', () => {
+  const { log } = turn(['Rustler Rampage', 'Plains x20'], ['Hill Giant', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Plains', 2); H.put('me:Rustler Rampage', 'hand'); H.put('op:Hill Giant');
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  check('no creature of ours: not cast', !log.some(s => /cast Rustler Rampage/.test(s)), log);
+});
+row('Wake the Reflections', () => {
+  const { log } = turn(['Wake the Reflections', 'Hill Giant', 'Plains x20'], ['Plains x8'], (H, g) => {
+    H.put('me:Plains'); H.put('me:Wake the Reflections', 'hand'); H.put('me:Hill Giant');
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  check('no creature token: not cast', !log.some(s => /cast Wake the Reflections/.test(s)), log);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
