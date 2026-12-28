@@ -462,5 +462,17 @@ row('Culling the Weak', () => {
   check('no lock: Culling the Weak, then Aetherflux Reservoir', b.some(s => /cast Culling the Weak/.test(s)) && b.some(s => /cast Aetherflux Reservoir/.test(s)), b);
 });
 
+console.log('A cast paying no mana is not made into an opponent\'s "if no mana was spent to cast it, counter that spell" (w301 game 45: free casts into Lavinia, Azorius Renegade)');
+row('Ornithopter', () => {
+  const go = lock => turn(['Ornithopter', 'Swamp x20'], ['Lavinia, Azorius Renegade', 'Plains x8'], (H, g) => {
+    H.put('me:Swamp'); H.put('me:Ornithopter', 'hand');
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+    if (lock) H.put('op:Lavinia, Azorius Renegade');
+  }).log;
+  const a = go(true), b = go(false);
+  check('under Lavinia: Ornithopter ({0}) not cast', !a.some(s => /cast Ornithopter/.test(s)), a);
+  check('no Lavinia: cast', b.some(s => /cast Ornithopter/.test(s)), b);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
