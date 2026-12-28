@@ -58,6 +58,16 @@ function landLeftFor(g, e, src) {
   if (!rd || !rd.find || (rd.whose && rd.whose !== 'you')) return true;
   try { return g.you.library.some(c => RSL.fits(rd.find, c.frontDef || c.def, { selfName: src && src.def ? src.def.name : '' })); } catch (_) { return true; }
 }
+/** A search of our own library for a card whose mana value a count bounds ("less than or equal to the number of creature cards in
+ *  your graveyard", Mausoleum Secrets): true when no card in it fits with that count as it is now. */
+function countedTutorEmpty(g, e, src) {
+  const RSL = require('./read/search_library'); let rd = e.rd; if (!rd) try { rd = RSL.read(e, null, null); } catch (_) { rd = null; }
+  const m = rd && rd.find && rd.find.mv;
+  if (!m || !m.amt || m.amt.kind !== 'variable' || (rd.whose && rd.whose !== 'you') || !g.you || !g.you.library) return false;
+  let n; try { n = F.quantity(g, m.amt, { src }, null); } catch (_) { return false; }
+  if (n == null || isNaN(+n)) return false;
+  try { return !g.you.library.some(c => RSL.fits(rd.find, c.frontDef || c.def, { selfName: src && src.def ? src.def.name : '', mv: +n })); } catch (_) { return false; }
+}
 /** Does a search of our own library (house C14) have a card of mana value `minMv` or more to find? */
 function tutorFinds(g, e, src, minMv) {
   const RSL = require('./read/search_library'); let rd = e.rd; if (!rd) try { rd = RSL.read(e, null, null); } catch (_) { rd = null; }
@@ -1480,6 +1490,10 @@ function makePilot(options) {
       } }
     // house C68: a spell that only searches our library for lands, with no such land left in it, finds nothing
     if (!d.isPermanent) { const ss = spellEffects(d).filter(e => e && e.op === 'search_library'); if (ss.length && ss.every(searchFindsLand) && spellEffects(d).every(e => e.op === 'search_library' || e.op === 'shuffle') && !ss.some(e => landLeftFor(g, e, obj))) return -1; }
+    // s302 game 5 (Mausoleum Secrets on turn 2: "Search your library for a black card with mana value less than or equal to the number
+    // of creature cards in your graveyard" with none there): a spell that only searches our library for a card whose mana value a count
+    // bounds, with no card in it that fits now, finds nothing
+    if (!d.isPermanent) { const ss = spellEffects(d).filter(e => e && e.op === 'search_library'); if (ss.length && spellEffects(d).every(e => e.op === 'search_library' || e.op === 'shuffle' || e.op === 'reveal') && ss.every(e => countedTutorEmpty(g, e, obj))) return -1; }
     // house C2 / C20 / C72 (Harvest Season with no tapped creature, Crash the Party before attacking, Twinflame with no creature of
     // ours): a spell that only makes or fetches "one for each …" of a count that is zero now, or whose one object is a creature of
     // ours when we control none that fits, does nothing: not cast now

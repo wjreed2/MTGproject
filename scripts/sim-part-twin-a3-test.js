@@ -263,5 +263,19 @@ row('Gideon, Martial Paragon', () => {
   check('+2 used, no "filter: Those creatures" gap', log.some(s => /Gideon, Martial Paragon \(loyalty 7\): \+2/.test(s)) && !sk.length, [sk, log]);
 });
 
+console.log('A tutor for a card with mana value up to a count is not cast while no card in the library fits (s302 game 5: Mausoleum Secrets on turn 2 with no creature card in the graveyard "finds nothing")');
+row('Mausoleum Secrets', () => {
+  for (const dead of [0, 2]) {
+    const { log } = turn(['Mausoleum Secrets', 'Bitter Triumph', 'Hill Giant x2', 'Swamp x20'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 2); H.put('me:Mausoleum Secrets', 'hand');
+      for (let i = 0; i < dead; i++) H.put('me:Hill Giant', 'graveyard');
+      g.you.library.filter(o => !o.def.isLand && o.def.name !== 'Bitter Triumph').forEach(o => g.move(o, 'exile'));
+    });
+    const cast = log.some(s => /cast Mausoleum Secrets/.test(s));
+    if (!dead) check('no creature card in the graveyard: not cast', !cast, log);
+    else check('two creature cards in the graveyard: cast, Bitter Triumph found', cast && !log.some(s => /finds nothing/.test(s)), log);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
