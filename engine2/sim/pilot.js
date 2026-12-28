@@ -1308,6 +1308,18 @@ function makePilot(options) {
     return effs.length > 0 && effs.every(e => e && e.target && e.target.object && e.target.object.all && e.target.object.controller === 'you' && (e.target.object.types || []).includes('creature'))
       && g.bf.filter(o => g.isCreature(o) && !o.phasedOut).length <= (sac.n || 1);
   }
+  /* a305 rerun game 66 (Altar's Reap, "As an additional cost to cast this spell, sacrifice a creature. Draw two cards.", cast right after
+     Meren of Clan Nel Toth came back from the command zone for 6, our only creature: the commander for two cards): a spell whose additional
+     cost sacrifices a creature and that only draws, scries, gains life or makes mana or Treasure, when every creature we could give up is
+     our commander */
+  function sacOnlyCommander(g, obj) {
+    const sac = !obj.def.isPermanent && (obj.def.additional || []).find(a => a && a.kind === 'sacrifice' && a.what && (a.what.types || []).includes('creature') && (!a.what.controller || a.what.controller === 'you'));
+    if (!sac) return false;
+    const effs = spellEffects(obj.def);
+    if (!effs.length || !effs.every(e => e && (/^(?:draw|scry|surveil|gain_life|add_mana)$/.test(e.op) || (e.op === 'create_token' && e.token && /^(?:treasure|clue|food|gold)$/i.test(String(e.token.name || '').trim()))))) return false;
+    const cands = g.bf.filter(o => g.isCreature(o) && !o.phasedOut && o.zone === 'battlefield');
+    return cands.length > 0 && cands.every(o => o.isCommander);
+  }
   /* tw a142 g8 (Mega Flare cast unkicked on turn 3 with no creature of ours, then again from Mizzix's Mastery): a spell whose every
      effect is damage "equal to the greatest power among creatures you control" deals none with no creature of ours to give it power;
      its kicker's own effect (a 6/6 Dragon) only if the kicker can be paid too */
@@ -1338,6 +1350,7 @@ function makePilot(options) {
     // twin a132 (Duty Beyond Death cast at an end step sacrificing our only creature): a spell whose additional cost sacrifices a creature
     // and whose every effect is for the creatures we control: worth nothing with no other creature left to get it
     if (sacLeavesNone(g, obj)) return -1;
+    if (sacOnlyCommander(g, obj)) return -1;
     if (powerDamageNone(g, obj)) return -1;
     // tw a187 g8 (Eventide's Shadow: "Remove any number of counters from among permanents on the battlefield. You draw cards and lose
     // life equal to the number of counters removed this way" cast for 5 with only our own +1/+1 counters and an opponent's -1/-1

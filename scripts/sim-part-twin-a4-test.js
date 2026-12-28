@@ -337,5 +337,16 @@ row('Isochron Scepter', () => {
   }
 });
 
+console.log('"As an additional cost to cast this spell, sacrifice a creature. Draw two cards." with only our commander to give up (a305 rerun game 66: Altar\'s Reap on Meren of Clan Nel Toth)');
+row("Altar's Reap", () => {
+  for (const giant of [false, true]) {
+    const { g, log } = turn(["Altar's Reap", 'Meren of Clan Nel Toth', 'Hill Giant', 'Swamp x30'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 4); const m = H.put('me:Meren of Clan Nel Toth'); m.isCommander = true; g.commander = m; if (giant) H.put('me:Hill Giant'); H.put("me:Altar's Reap", 'hand');
+    });
+    const meren = g.bf.some(o => o.def.name === 'Meren of Clan Nel Toth');
+    check(giant ? 'beside a Hill Giant: cast, the Giant given up' : 'only the commander: not cast', giant ? did(log, /cast Altar's Reap/) && meren : !did(log, /cast Altar's Reap/) && meren, log.filter(x => /Reap|sacrifice/.test(x)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
