@@ -220,5 +220,26 @@ row('Dig Through Time (escape)', () => {
   check('escape exiles 3, delve 2, {6} paid, no gap', !!info && info.delve === 2 && g.bf.filter(x => x.tapped).length === 6 && !H.skips().some(s => /delve/.test(s)), [info && info.delve, g.bf.filter(x => x.tapped).length, H.skips()]);
 });
 
+console.log('"Proliferate X times" beside our "Whenever you proliferate, draw a card": not into an empty library (a306 game 72: Tam, the Possibility with Ezuri, Stalker of Spheres)');
+row('Tam, the Possibility', () => {
+  for (const lib of [5, 30]) {
+    const { H, g, log } = turn(['Tam, the Possibility', 'Ezuri, Stalker of Spheres', 'Liliana of the Dark Realms', "Vraska, Betrayal's Sting", 'Tamiyo, Field Researcher', 'Chandra, Legacy of Fire', 'Hill Giant x30', 'Forest x20'], ['Plains x8'], (H, g) => {
+      for (const l of ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest']) H.put('me:' + l);
+      for (const c of ['Tam, the Possibility', 'Ezuri, Stalker of Spheres', 'Liliana of the Dark Realms', "Vraska, Betrayal's Sting", 'Tamiyo, Field Researcher', 'Chandra, Legacy of Fire']) H.put('me:' + c);
+      while (g.you.library.length > lib + 1) g.move(g.you.library[g.you.library.length - 1], 'exile');
+    });
+    check(`library ${lib}: ${lib > 10 ? 'Tam activated' : 'Tam not activated'}`, did(log, /activate Tam/) === (lib > 10) && !g.eliminated, [g.you.library.length, log.filter(s => /Tam|Ezuri|draws/.test(s)).slice(0, 6)]);
+  }
+});
+
+console.log('"As long as equipped creature has defender, it can attack as though it didn\'t have defender" (a306: Warmonger\'s Chariot gap x289)');
+row("Warmonger's Chariot", () => {
+  for (const eq of [true, false]) {
+    const H = table(["Warmonger's Chariot", 'Wall of Omens', 'Island x20']); const g = H.G('me');
+    const w = H.put('me:Wall of Omens'); if (eq) H.put("me:Warmonger's Chariot").attachedTo = w; H.settle();
+    check(`${eq ? 'equipped: may attack' : 'bare: defender holds'}, no gap`, (g.cantAttackWhy(w) == null) === eq && !H.skips().length, [g.cantAttackWhy(w), H.skips()]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

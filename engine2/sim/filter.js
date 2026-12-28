@@ -4408,6 +4408,7 @@ function whileFn(g, kind, src) {
   return () => false;
 }
 const AW_COND = new WeakMap();
+const condHasKw = { busy: false };
 function condition(g, cond, ctx) {
   if (!cond) return true;
   // mix16 (Mendicant Core, Guidelight "Max speed — as long as you have max speed"): an ability word before the condition's own words
@@ -4458,6 +4459,11 @@ function condition(g, cond, ctx) {
   // The rest of the wordings: read/branch.js matched each of its WORDS patterns once (RB.words); W(i) is pattern i's match.
   // trip3 (Bark of Doran): "As long as equipped creature's toughness is greater than its power": the host's, now
   if (/^as long as (?:equipped|enchanted) creature'?s toughness is greater than its power$/.test(lc(cond.text || '').trim().replace(/[.,]$/, ''))) { const h = src && src.attachedTo; if (!h || h.zone !== 'battlefield') return false; const c = (h.home || g).chars(h); return c.toughness > c.power; }
+  // (a306, Warmonger's Chariot: "As long as equipped creature has defender, it can attack as though it didn't have defender"): the
+  // host's printed or granted keyword, read without this static (a keyword it grants can't be the one it asks for)
+  { const hk = /^as long as (?:equipped|enchanted) creature has (defender|flying|reach|haste|vigilance|trample|deathtouch|lifelink|first strike|double strike|menace|hexproof|indestructible)$/.exec(lc(cond.text || '').trim().replace(/[.,]$/, ''));
+    if (hk) { const h = src && src.attachedTo; if (!h || h.zone !== 'battlefield') return false; if (condHasKw.busy) return !!(h.def.keywords && h.def.keywords.has(hk[1]));
+      condHasKw.busy = true; try { return !!(h.home || g).hasKw(h, hk[1]); } finally { condHasKw.busy = false; } } }
   const W = i => RB.words(cond)[i];
   // "As long as equipped/enchanted creature is legendary, it has hexproof" (Champion's Helm, Gimli's Axe, Combat Research): the host now
   if (!!W(0)) { const h = src && src.attachedTo; return !!(h && h.zone === 'battlefield' && h.def.supertypes && h.def.supertypes.has('legendary')); }

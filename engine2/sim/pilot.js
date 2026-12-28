@@ -3157,7 +3157,11 @@ function makePilot(options) {
           // (a306 game 16, Gleaming Splendor: "{2}{W}: Two target players each draw a card" with two players left and two cards in
           // the library: decked) a draw for "N target players" when there are no more players than that is ours too
           const tp = effs.filter(e => e && e.op === 'draw' && !e.condition && e.target && e.target.who === 'target_player' && (e.target.n_targets || 1) > g.livingOpps().length && e.n && e.n.kind === 'fixed').reduce((k, e) => k + (+e.n.value || 0), 0);
-          if ((dr > 1 || tp > 0) && g.you.library.length - dr - tp < 3) continue; }   // (cleanupLoss: The One Ring's draws, discarded at cleanup into a punisher)
+          // (a306 game 72, Tam, the Possibility: "Proliferate X times" with X 20 beside our Ezuri, Stalker of Spheres, "Whenever you
+          // proliferate, draw a card", and 16 cards left: decked) each proliferate draws a card per such trigger of ours
+          let pd = 0; { const per = g.bf.reduce((k, o) => k + (o.phasedOut ? 0 : (o.def.triggers || []).filter(r => /^whenever you proliferate, draw a card\.?$/i.test(String((r.a && r.a.text) || '').trim())).length), 0);
+            if (per) for (const e of effs) if (e && e.op === 'proliferate' && !e.condition) { let t = 1; if (e.n) { try { t = F.quantity(g, e.n, { src: obj }, 1); } catch (_) { t = 1; } } pd += per * (Number.isFinite(t) ? t : 1); } }
+          if ((dr > 1 || tp > 0 || pd > 1) && g.you.library.length - dr - tp - pd < 3) continue; }   // (cleanupLoss: The One Ring's draws, discarded at cleanup into a punisher)
         out.push({ obj, rec, info, v: v / (1 + mana) + (c.tap && !mana ? 1 : 0) });
       }
     }
