@@ -26888,6 +26888,16 @@ function estimate(g, list, ctx) {
       const fit = g.you.hand.filter(o => o !== sp && o.def.isPermanent && names.has(o.def.name));
       return fit.length ? 1 + Math.max(...fit.map(o => o.def.isLand ? 1 : (o.def.mv || 0))) : -5;
     } }
+  // w301 game 13 (Isochron Scepter with Counterspell imprinted, activated in its own main phase five times: "the copy cannot be cast"):
+  // a copy of the card exiled with it is worth nothing when there is none, or when it is a spell that only aims at spells and no
+  // other player's spell or ability is on the stack
+  { const c0 = (list || [])[0];
+    if (c0 && c0.op === 'copy_spell' && c0.rd && c0.rd.form === 'cast_copy' && c0.rd.of === 'exiled_with' && ctx && ctx.src && g.you) {
+      const src = ctx.src, cs = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === src || src.imprinted === o);
+      if (!cs.length) return 0;
+      const onlySpells = c => { const es = (c.def.statics || []).flatMap(r => (r.a && r.a.effects) || []); return !c.def.isPermanent && es.length > 0 && es.every(x => x && (x.op === 'counter_spell' || spellOnly(x))); };
+      if (cs.every(onlySpells) && !(g.table && (g.table.stack || []).some(it => it && it.g && it.g !== g))) return 0;
+    } }
   for (const e of list || []) {
     const s = side(e, ctx || {}, null);
     // v302 game 49 (Conduit of Worlds tapped after two spells that turn, "If you haven't cast a spell this turn, you may cast that

@@ -499,5 +499,16 @@ row('Fatal Push', () => {
   check('revolt (Ornithopter died this turn): Hill Giant destroyed', !c.bf.includes('Hill Giant'), c);
 });
 
+console.log('Isochron Scepter is not activated for a copy of a spell that only aims at spells with none on the stack (w301 game 13: Counterspell, "the copy cannot be cast", five times)');
+row('Isochron Scepter', () => {
+  const go = card => turn(['Isochron Scepter', card, 'Island x20'], ['Hill Giant', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Island', 4); const sc = H.put('me:Isochron Scepter'); const c = H.find('me:' + card); g.move(c, 'exile'); c.exiledWith = sc; sc.imprinted = c;
+    H.put('op:Hill Giant'); g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  }).log;
+  const a = go('Counterspell'), b = go('Lightning Bolt');
+  check('Counterspell imprinted: not activated', !a.some(s => /activate Isochron Scepter/.test(s)), a);
+  check('Lightning Bolt imprinted: activated, the copy cast', b.some(s => /casts a copy of Lightning Bolt/.test(s)), b);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
