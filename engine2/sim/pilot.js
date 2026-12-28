@@ -1585,14 +1585,17 @@ function makePilot(options) {
         // 2 life", left at 1 with nothing it could then cast): what the ritual buys must survive its own cast toll and that card's too
         const tollR = g.table && !g.lifeFrozen?.() ? castToll(g, obj) : 0;
         const tollOk = o => !g.table || g.lifeFrozen?.() || tollR + castToll(g, o) < g.you.life;
-        const reach = o => { const mv = o.def.mv + (o.isCommander ? 2 * g.you.commanderCasts : 0); return mv > avail - d.mv && mv <= after && off(o) <= avail - d.mv && fitsSpend(o) && tollOk(o); };
+        // (w301 game 45: Culling the Weak sacrificing Esper Sentinel for Aetherflux Reservoir under an opponent's Lavinia, Azorius Renegade,
+        // "can't cast noncreature spells with mana value greater than the number of lands that player controls"): what it buys has to be castable
+        const castOk = o => { if (!g.table || o.isCommander) return true; try { return !g.table.cantCast(g, o) && (o.def.mv || 0) <= g.table.mvCap(g, o); } catch (_) { return true; } };
+        const reach = o => { const mv = o.def.mv + (o.isCommander ? 2 * g.you.commanderCasts : 0); return mv > avail - d.mv && mv <= after && off(o) <= avail - d.mv && fitsSpend(o) && tollOk(o) && castOk(o); };
         g._ritual = true;
         let wants = false;
         try { wants = g.you.hand.some(o => o !== obj && !o.def.isLand && reach(o) && priority(g, o) > 0) || !!(g.commander && g.commander.zone === 'command' && reach(g.commander));
           // tw a25 (Dark Ritual on one Swamp for Putrid Imp, which the Swamp paid for alone): what it reaches is more than the mana
           // without it casts: a card the lands alone cannot pay for, or more of the wanted cards than they pay for
           if (wants) { const mvOf = o => o.def.mv + (o.isCommander ? 2 * g.you.commanderCasts : 0);
-            const W = g.you.hand.filter(o => o !== obj && !o.def.isLand && priority(g, o) > 0).concat(g.commander && g.commander.zone === 'command' ? [g.commander] : []);
+            const W = g.you.hand.filter(o => o !== obj && !o.def.isLand && castOk(o) && priority(g, o) > 0).concat(g.commander && g.commander.zone === 'command' ? [g.commander] : []);
             const fit = cap => { let n = 0, left = cap; for (const v of W.map(mvOf).sort((a, b) => a - b)) { if (v > left) break; left -= v; n++; } return n; };
             wants = W.some(o => reach(o) && mvOf(o) > avail) || fit(after) > fit(avail); } } finally { g._ritual = false; }
         if (made <= d.mv || !wants) return -1;

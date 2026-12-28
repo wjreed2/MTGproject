@@ -450,5 +450,17 @@ row('Conduit of Worlds', () => {
   check('no spell yet: activated, Llanowar Elves cast from the graveyard', b.some(s => /activate Conduit of Worlds/.test(s)) && b.some(s => /cast Llanowar Elves/.test(s)), b);
 });
 
+console.log('A ritual is not cast for a card a cast lock keeps us from casting (w301 game 45: Culling the Weak for Aetherflux Reservoir under Lavinia, Azorius Renegade)');
+row('Culling the Weak', () => {
+  const go = lock => turn(['Culling the Weak', 'Aetherflux Reservoir', 'Esper Sentinel', 'Bleachbone Verge', 'Swamp x20'], ['Lavinia, Azorius Renegade', 'Plains x8'], (H, g) => {
+    H.put('me:Swamp'); for (const n of ['Bleachbone Verge', 'Culling the Weak', 'Aetherflux Reservoir', 'Esper Sentinel']) H.put('me:' + n, 'hand');
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+    if (lock) H.put('op:Lavinia, Azorius Renegade');
+  }).log;
+  const a = go(true), b = go(false);
+  check('under Lavinia (two lands, Aetherflux 4): Culling the Weak not cast', !a.some(s => /cast Culling the Weak/.test(s)), a);
+  check('no lock: Culling the Weak, then Aetherflux Reservoir', b.some(s => /cast Culling the Weak/.test(s)) && b.some(s => /cast Aetherflux Reservoir/.test(s)), b);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
