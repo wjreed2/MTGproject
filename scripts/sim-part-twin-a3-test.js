@@ -304,5 +304,19 @@ row('Seize the Day', () => {
   }
 });
 
+console.log('"Discard up to two cards, then draw that many cards" is worth the cards the AI would pitch: not cast with none to pitch (s301 game 2: Cathartic Pyre cast for its rummage mode, nothing discarded)');
+row('Cathartic Pyre', () => {
+  for (const spare of [false, true]) {
+    const { log } = turn(['Cathartic Pyre', 'Hill Giant', 'Mountain x30'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', spare ? 7 : 2); H.put('me:Cathartic Pyre', 'hand'); H.put('me:Hill Giant', 'hand');
+      if (spare) for (let i = 0; i < 3; i++) H.put('me:Mountain', 'hand');
+      g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const cast = log.some(s => /cast Cathartic Pyre/.test(s));
+    if (!spare) check('nothing to pitch: not cast', !cast, log);
+    else check('spare lands in hand: cast, cards discarded and drawn', cast && log.some(s => /discards?\b/.test(s)), log);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

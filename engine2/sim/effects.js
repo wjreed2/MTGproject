@@ -26833,6 +26833,16 @@ function ownCreatures(g, list) {
 }
 function estimate(g, list, ctx) {
   let v = 0; let dmgNone = false, exNone = false, sacNone = false, noOwnTgt = false;
+  // s301 games 1 and 2 (Cathartic Pyre's "Discard up to two cards, then draw that many cards", Steal the Show's "Target player discards
+  // any number of cards, then draws that many cards", chosen and then nothing discarded): a rummage is worth the cards the AI would
+  // pitch to it (pilot.chooseDiscardUpTo, as the discard asks), nothing when it would pitch none
+  { const L = list || [], i = L.findIndex((x, j) => x && x.op === 'discard' && x.target && (x.target.who === 'you' || x.target.who === 'target_player') && (x.target.up_to || /^any number\b/i.test(String((x.n && x.n.formula) || '')))
+      && L[j + 1] && L[j + 1].op === 'draw' && /^that many$/i.test(String((L[j + 1].n && L[j + 1].n.formula) || '').trim()));
+    if (i >= 0 && !g.isHuman && g.pilot && g.pilot.chooseDiscardUpTo && g.you && g.you.hand) {
+      const src = ctx && ctx.src, n = L[i].n && L[i].n.kind === 'fixed' ? +L[i].n.value || 0 : g.you.hand.length;
+      let k = 0; try { k = (g.pilot.chooseDiscardUpTo(g, n, { src }) || []).filter(o => o !== src).length; } catch (_) { k = 1; }
+      return estimate(g, L.slice(0, i).concat(L.slice(i + 2)), ctx) + 0.75 * k;
+    } }
   // house C17 (Daretti, Scrap Savant's "−2: Sacrifice an artifact. If you do, return target artifact card …" with no artifact):
   // a first step that sacrifices a permanent of ours we do not have, with the rest hanging on "if you do", does nothing
   { const a0 = (list || [])[0], a1 = (list || [])[1], f0 = a0 && a0.target && a0.target.object;
