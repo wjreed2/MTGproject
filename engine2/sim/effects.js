@@ -27018,7 +27018,8 @@ function estimate(g, list, ctx) {
       case 'transform_flip': {
         // a209 game 19 (Liquimetal Coating's "{T}: Target permanent becomes an artifact in addition to its other types until end of turn",
         // activated every turn on Smuggler's Copter, already an artifact, or a Swamp): a type added and nothing else does nothing by itself
-        let rd = null; try { rd = require('./read/transform_flip').of(e, null, ctx && ctx.src && ctx.src.def); } catch (_) { rd = null; }
+        // (the loaded reading; read here only without keeping it: a reading without its ability's words is not the one the handler uses — T326 Vesuvan Shapeshifter's upkeep)
+        let rd = e.rd || null; if (!rd) try { rd = require('./read/transform_flip').readOne(e, { text: e.text || '' }, ctx && ctx.src && ctx.src.def); } catch (_) { rd = null; }
         const sp = rd && rd.form === 'ct' && rd.ct && rd.ct.form === 'shape' ? rd.ct.sp : null;
         if (sp && sp.types && Object.keys(sp.types).every(k => k === 'add') && (sp.types.add || []).length && !(sp.types.add || []).some(t => /creature/i.test(t))
           && Object.keys(sp).every(k => k === 'types' || k === 'harm' || k === 'quoted' || !sp[k] || (Array.isArray(sp[k]) && !sp[k].length))) break;
