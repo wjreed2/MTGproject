@@ -459,6 +459,13 @@ function read(e, a, def, where, ptext, prev) {
   if (!rd.anaphor && prev && /^put (?:a|an|one|two|three|x|\d+) [^.]*?counters? on each of those (?:permanents|creatures)$/.test(t) && prev.target && prev.target.n_targets && /\btarget\b/.test(lc(prev.text))
     && obj && /^each of those (?:permanents|creatures)$/i.test(String(obj.text || '').trim())) { rd.anaphor = 'prev'; Object.defineProperty(rd, 'prevE', { value: prev, enumerable: false, configurable: true }); }
 
+  // (u mix349 g19: Lost in the Maze, "tap X target creatures. Put a stun counter on each of those creatures you don't control", the
+  // data's counter "on each creature an opponent controls" counted that many and given no target): the creatures the tap before it
+  // chose, those of them its controller doesn't control, a counter apiece as the words say
+  { const m = !rd.anaphor && prev && /^(?:tap|untap)$/.test(prev.op) && /\b(?:tap|untap) (?:up to )?(?:x|one|two|three|\d+) target\b/.test(lc(prev.text))
+      ? /^put (a|an|one|two|three|\d+) [^.]*?counters? on each of those (?:permanents|creatures) you don'?t control$/.exec(t) : null;
+    if (m) { rd.anaphor = 'prev'; rd.notYours = true; rd.nWords = numOf(m[1]); Object.defineProperty(rd, 'prevE', { value: prev, enumerable: false, configurable: true }); } }
+
   // T288: "tap all creatures your opponents control, then put a stun counter on each of those creatures" (Monstrosity of the
   // Lake): the creatures the tap before it named (effects.js tapUntap ctx.tapPicks), tapped then or already tapped
   if (!rd.anaphor && prev && prev.op === 'tap' && prev.target && prev.target.object && prev.target.object.all && !/\btarget\b/.test(lc(prev.text))

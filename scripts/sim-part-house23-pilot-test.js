@@ -4230,6 +4230,37 @@ row("an enters-trigger that may return a permanent of ours (\"up to one other\")
   const r = turn(["Miles O'Brien, Transporter Ops", 'Plains x30'], ['Plains x8'], (H, g) => { lands(H, 3, 'Plains'); H.put("me:Miles O'Brien, Transporter Ops", 'hand'); });
   check("Miles O'Brien cast", did(r.log, /cast Miles O'Brien/), r.log.filter(s => /play|cast/.test(s)));
 });
+row("\"target creature can't be blocked this turn\" goes on a creature of ours whose hit then kills the player behind a blocker: Rogue's Passage on a 64/63 Titanbones (mix370 g17)", () => {
+  const { H, g, log } = turn(['Titanbones, Towering Heart', 'Hill Giant', "Rogue's Passage", 'Forest x10'], ['Hill Giant x2', 'Plains x8'], (H, g) => {
+    lands(H, 6, 'Forest'); H.put("me:Rogue's Passage"); const t = H.put('me:Titanbones, Towering Heart'); t.counters = { '+1/+1': 60 }; H.put('me:Hill Giant'); g.dirty();
+    const op = H.G('op'); H.put('op:Hill Giant'); const big = H.put('op:Hill Giant'); big.counters = { '+1/+1': 9 }; big.tapped = true; op.dirty();
+    g.you.life = 15; for (const p of g.opps) p.life = p.game === op ? 15 : 40; });
+  const aim = log.findIndex(s => /activate Rogue's Passage/.test(s));
+  check('Passage aimed at Titanbones; it attacks; the player at 15 is dead', aim >= 0 && /targeting Titanbones/.test(log[aim + 1] || '') && did(log, /attack with .*Titanbones/) && H.G('op').you.life <= 0, [log.filter(s => /Passage|targeting|attack|out/.test(s)).slice(0, 8), H.G('op').you.life]);
+});
+row("a flash permanent whose enters-trigger sends attackers elsewhere comes down when a heavy attack hits us, from hand or the command zone: Tuvok, Chief Tactical Officer (mix373 g8)", () => {
+  for (const zone of ['hand', 'command']) {
+    const H = mk({ me: ['Tuvok, Chief Tactical Officer', 'Island x10'], op: ['Plains x8', 'Hill Giant'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    lands(H, 5, 'Island'); const hg = H.put('op:Hill Giant'); hg.counters = { '+1/+1': 3 }; H.G('op').dirty(); const t = H.put('me:Tuvok, Chief Tactical Officer', zone); if (zone === 'command') { t.isCommander = true; g.commander = t; }
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length, l0 = g.you.life;
+    H.turn('op', { attack: [['op:Hill Giant', 'me']] });
+    const log = H.log(/./, 99999).slice(n0).map(x => x.trim());
+    check(`from ${zone}: Tuvok cast after the attack, the 6/6 sent elsewhere`, did(log, /^\[1\] cast Tuvok/) && g.you.life === l0, [g.you.life, log.filter(x => /cast|attack|life|reselect|now attack/.test(x)).slice(0, 8)]);
+  }
+});
+// u (mix295 g11 and some 40 more: Isochron Scepter activated with Flash Flood, Counterspell or Swan Song imprinted and no spell to aim
+// at, "the copy cannot be cast"): a copy of the card exiled with it is activated for only when a copy could be cast now (abilityOptions)
+row('Isochron Scepter: not activated with Counterspell imprinted and nothing to counter; activated with Lightning Bolt', () => {
+  for (const imp of ['Counterspell', 'Lightning Bolt']) {
+    const { log } = turn(['Isochron Scepter', imp, 'Island x20'], ['Plains x8'], (H, g) => {
+      lands(H, 5, 'Island'); const sc = H.put('me:Isochron Scepter'); const c = H.find('me:' + imp, ['library', 'hand']); g.move(c, 'exile'); c.exiledWith = sc; sc.imprinted = [c]; });
+    const act = did(log, /^\[1\] activate Isochron Scepter/);
+    check(imp === 'Counterspell' ? 'Counterspell: not activated' : 'Lightning Bolt: activated', imp === 'Counterspell' ? !act : act, log.filter(s => /Scepter|copy/.test(s)));
+  }
+});
+
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

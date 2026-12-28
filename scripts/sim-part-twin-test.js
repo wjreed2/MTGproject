@@ -3187,5 +3187,42 @@ row('Gnostro, Voice of the Crags: "Scry X" is worth nothing with no spell cast t
   }
 });
 
+// u (mix349 g19: Lost in the Maze cast for X=5, "When this enchantment enters, tap X target creatures. Put a stun counter on each of
+// those creatures you don't control", tapping none of five opposing creatures): the X of a permanent's own enters trigger is the X paid
+// for it (107.3m; OPS.tap rd.x reads ctx.src.xPaid as dmgAims does)
+row('Lost in the Maze: cast for X=2, taps and stuns the opponent\'s Hill Giant and Savannah Lions', () => {
+  const { g, log } = turn(['Lost in the Maze', 'Island x20'], ['Hill Giant', 'Savannah Lions', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Island', 4); H.put('op:Hill Giant'); H.put('op:Savannah Lions'); g.move(g.you.library.find(o => o.def.name === 'Lost in the Maze'), 'hand'); });
+  const foes = g.table.games.filter(h => h !== g).flatMap(h => h.bf).filter(o => /Hill Giant|Savannah Lions/.test(o.def.name));
+  check('both tapped, each stunned', foes.length === 2 && foes.every(o => o.tapped && (o.counters || {}).stun > 0), [log.filter(s => /Maze|tap/.test(s)), foes.map(o => [o.tapped, o.counters])]);
+});
+
+// u (mix322 g13: a Clue cracked for {2} under an opponent's Narset, Parter of Veils, "Each opponent can't draw more than one card each
+// turn", the turn's card already drawn): a draw for us that a draw lock stops draws nothing, so it is worth nothing (effects.estimate
+// draw, Table locks no_draw / one_draw)
+row('Clue: not cracked under an opponent\'s Narset, Parter of Veils after the draw step; cracked without her', () => {
+  const C = require('../engine2/sim/cards');
+  for (const nar of [false, true]) {
+    const { log } = turn(['Island x20'], nar ? ['Narset, Parter of Veils', 'Plains x8'] : null, (H, g) => {
+      puts(H, 'me', 'Island', 4); g.createToken(C.tokenDef({ name: 'Clue', types: 'Artifact — Clue', predefined: true })); if (nar) H.put('op:Narset, Parter of Veils'); });
+    const act = did(log, /^\[1\] activate Clue/);
+    check(nar ? 'Narset: not cracked' : 'no Narset: cracked', nar ? !act : act, log.filter(s => /Clue|Narset/.test(s)));
+  }
+});
+
+// u (mix313 g2: Magda, Brazen Outlaw's "Sacrifice five Treasures: Search your library for an artifact or Dragon card, put that card onto
+// the battlefield" activated twenty times beside Quark, Humble Proprietor's "You can't sacrifice Treasure tokens", each search made with
+// no Treasure sacrificed): a permanent we can't sacrifice pays no sacrifice cost (118.3; Game#activatable sac_n, cantSacYours)
+row('Magda, Brazen Outlaw: "Sacrifice five Treasures" can\'t be activated beside Quark, Humble Proprietor; can without him', () => {
+  const C = require('../engine2/sim/cards');
+  for (const quark of [false, true]) {
+    const H = mk({ me: ['Magda, Brazen Outlaw', 'Quark, Humble Proprietor', 'Mountain x20'], op: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    const m = H.put('me:Magda, Brazen Outlaw'); if (quark) H.put('me:Quark, Humble Proprietor');
+    for (let i = 0; i < 5; i++) g.createToken(C.tokenDef({ name: 'Treasure', types: 'Artifact — Treasure', predefined: true }));
+    const r = m.def.activated.find(x => /\bsacrifice five treasures\b/i.test(x.a.text || '')), ok = !!(r && g.activatable(m, r));
+    check(quark ? 'Quark: not activatable' : 'no Quark: activatable', quark ? !ok : ok, [!!r, ok]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

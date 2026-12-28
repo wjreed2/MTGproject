@@ -11553,7 +11553,10 @@ class Game {
       case 'unattach_self': if (!obj.attachedTo) return null; X({ unattachSelf: true }); break;   // T326 (Sunforger)
       case 'sac_granter': case 'unattach_granter': case 'exile_granter': { const gr = rec.granter; if (!gr || gr.zone !== 'battlefield' || (p.k === 'unattach_granter' && gr.attachedTo !== obj)) return null; X(p.k === 'sac_granter' ? { sacGranter: gr } : p.k === 'exile_granter' ? { exileGranter: gr } : { unattachGranter: gr }); break; }
       case 'sac_n': {
-        const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && RA.fits(this, F, p.f, o) && !((c.tap || p.f.other) && o === obj));
+        // (u mix313 g2: Magda, Brazen Outlaw's "Sacrifice five Treasures: Search your library …" activated twenty times beside Quark,
+        // Humble Proprietor's "You can't sacrifice Treasure tokens", each search made with no Treasure sacrificed): a permanent we
+        // can't sacrifice pays no sacrifice cost (118.3)
+        const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && RA.fits(this, F, p.f, o) && !((c.tap || p.f.other) && o === obj) && !this.cantSacYours(o));
         if (cands.length < p.n) return null;
         // FIX5: several pieces ("a Swamp and a Forest", "this creature and another green creature"): each its own group, paid
         // with different permanents (118.3): a way to pay them all must exist now
@@ -11854,12 +11857,12 @@ class Game {
     { const sd = rd.parts.find(p => p.k === 'sac_distinct');
       if (sd) {
         // "Sacrifice three artifact tokens with different names" (Transmutation Font): n permanents, no two with the same name.
-        const cands = this.bf.filter(o => o.isToken && o.zone === 'battlefield' && (!sd.type || o.def.types.has(sd.type)) && !(c.tap && o === obj));
+        const cands = this.bf.filter(o => o.isToken && o.zone === 'battlefield' && (!sd.type || o.def.types.has(sd.type)) && !(c.tap && o === obj) && !this.cantSacYours(o));
         if (new Set(cands.map(o => o.def.name)).size < sd.n) return null;
         X({ sacDistinct: { n: sd.n, cands } });
       } else if (c.sacrifice) {
         if (rd.sacSelf) sac = [obj];
-        else { const cands = F.select(this, c.sacrifice, obj); if (!cands.length) return null; sac = cands; }
+        else { const cands = F.select(this, c.sacrifice, obj).filter(o => !this.cantSacYours(o)); if (!cands.length) return null; sac = cands; }   // (u: none we can't sacrifice, Quark)
       } }
     let cost = parseCost(c.mana);
     if (rd.equip && (a.effects || []).some(e => e.op === 'attach')) {
@@ -13442,7 +13445,7 @@ class Game {
     let sacCands = null, retOwn = null;
     let sacNs = null;
     // FIX5: "Sacrifice a Swamp and a Forest" (Jarad): read/activated.js sac_n groups, each paid with a different permanent
-    if (rd.sacN) { sacNs = rd.parts.filter(p => p.k === 'sac_n').map(p => ({ n: p.n, cands: this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && RA.fits(this, F, p.f, o)) })); if (!sacGroupsPlan(sacNs)) return null; }
+    if (rd.sacN) { sacNs = rd.parts.filter(p => p.k === 'sac_n').map(p => ({ n: p.n, cands: this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && RA.fits(this, F, p.f, o) && !this.cantSacYours(o)) })); if (!sacGroupsPlan(sacNs)) return null; }
     else if (c.sacrifice && !rd.sacSelf) { sacCands = F.select(this, c.sacrifice, obj).filter(o => o.zone === 'battlefield' && o !== obj && !this.cantSacYours(o)); if (!sacCands.length) return null; }
     { const ro = (rd.parts || []).find(p => p.k === 'return_own'); if (ro) { const cands = this.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && RA.fits(this, F, ro.f, o)); if (cands.length < ro.n) return null; retOwn = { n: ro.n, cands }; } }
     // T15: "{1}{W}, Blight 2: Return this card from your graveyard to your hand" (Evershrike's Gift): a creature of yours pays

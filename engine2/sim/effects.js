@@ -9115,7 +9115,8 @@ const OPS = {
     // it chose (ctx.picked), still on the battlefield; never a target of its own
     if (rd.anaphor === 'prev' && rd.prevE) {
       if (ctx.announcing) return false;
-      const objs = [].concat((ctx.picked && ctx.picked.get(rd.prevE)) || []).filter(o => o && o.def && o.zone === 'battlefield');
+      const objs = [].concat((ctx.picked && ctx.picked.get(rd.prevE)) || []).filter(o => o && o.def && o.zone === 'battlefield' && !(rd.notYours && (o.home || g) === g));
+      if (rd.nWords != null) n = rd.nWords;   // (u: Lost in the Maze, "a stun counter on each of those … you don't control")
       for (const o of objs) (o.home || g).addCounter(o, kind, n, by);
       if (objs.length) { g.note(`    ${n !== 1 ? n + ' ' : 'a '}${kind} counter${n !== 1 ? 's' : ''} on ${objs.map(o => o.def.name).join(', ')}`); if (isPT) g.sba(); }
       return objs.length > 0 && n > 0;
@@ -17978,7 +17979,9 @@ function tapPicks(g, e, ctx, rd, verb) {
         .filter(o => fits(o) && !(rd.other && o === ctx.src) && (!rd.untappedOnly || !o.tapped) && (!rd.lessPow || (!!ctx.src && (o.home || g).isCreature(o) && (o.home || g).chars(o).power < (ctx.src.home || g).chars(ctx.src).power)) && (ofP === undefined || (!!ofP && ofP !== 'many' && (o.home || g) === ofP)) && legalTarget(g, o, ctx));
       const q = rd.xQty ? F.quantity(g, e.n, ctx, null) : null;   // T93: an X the amount reader cannot count is a gap, not 0 targets
       if (rd.xQty && q == null) { g.skip(ctx.src ? ctx.src.def.name : 'tap', 'X not counted: ' + (e.n && e.n.formula || rd.words)); return []; }
-      const n = rd.xQty ? Math.max(0, q) : rd.x ? Math.max(0, ctx.x || 0) : rd.n || 1;   // (xQty: Archipelagore)
+      // (u mix349 g19: Lost in the Maze, cast for X=5, "When this enchantment enters, tap X target creatures" tapping none): the X of a
+      // permanent's own trigger is the X paid for it (107.3m), as dmgAims reads it
+      const n = rd.xQty ? Math.max(0, q) : rd.x ? Math.max(0, (ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid != null ? ctx.src.xPaid : 0) || 0) : rd.n || 1;   // (xQty: Archipelagore)
       return chosen(g, e, ctx, () => {
         const all = legal();
         if (!all.length || !n) return [];
@@ -27001,6 +27004,10 @@ function estimate(g, list, ctx) {
         let n = null; if (g.you && g.you.library) try { n = F.quantity(g, e.n || { kind: 'fixed', value: 1 }, Object.assign(Object.create(ctx || {}), { announcing: true }), 1); } catch (_) { n = null; }
         const lib = g.you && g.you.library;
         if (lib && typeof n === 'number' && Number.isFinite(n) && n > lib.length) { v -= 100; break; }
+        // (u mix322 g13: a Clue cracked for {2} under an opponent's Narset, Parter of Veils, "Each opponent can't draw more than one card
+        // each turn", with the turn's card drawn): a draw for us while we can't draw (Table lock no_draw), or one_draw with a card drawn
+        // this turn, draws nothing (Game#draw)
+        if (g.table && g.phase !== 'setup' && g.you && (() => { try { return !!g.table.locked(g, 'no_draw') || (!!g.table.locked(g, 'one_draw') && (g.you.drawnThisTurn || 0) >= 1); } catch (_) { return false; } })()) break;
         // an opponent's "whenever an opponent draws a card, … damage to them / they lose life" (Razorkin Needlehead, Sheoldred):
         // the life each card costs; a draw that would kill is never worth it, one that leaves little life is not worth it either
         // twin a3 (Shamanic Revelation's "draw a card for each creature you control" with no creature): a counted draw that counts

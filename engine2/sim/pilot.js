@@ -3648,6 +3648,9 @@ function makePilot(options) {
         }
         let v = isAttach ? 2 : effects.estimate(g, effs, { src: obj });
         if (!isAttach && v <= 0) v = Math.max(v, ownBounceWorth(g, effs, obj));
+        // mix370 g17 (Rogue's Passage's "{4}, {T}: Target creature can't be blocked this turn" left up with six Forests, an 80/79 Titanbones
+        // and the last opponent at 15 behind one blocker, no attack): making a creature of ours unblockable is worth it when its hit then kills
+        if (!isAttach && v <= 0 && unblockKill(g, effs, obj, c)) v = 6;
         if (v <= 0 || !effects.graveyardReady(g, effs, { src: obj })) continue;
         // Tapping an attacker to mill instead: only when it mills far more than it would hit for.
         if (c.tap && g.isCreature(obj) && effs.every(e => e.op === 'mill')) {
@@ -3702,6 +3705,14 @@ function makePilot(options) {
             if (!kill) continue;
           }
         }
+        // (u mix295 g11 and some 40 more: Isochron Scepter's "{2}, {T}: You may copy the exiled card. … cast the copy without paying its
+        // mana cost" activated with Flash Flood, Counterspell, Swan Song imprinted and nothing for them to aim at, "the copy cannot be
+        // cast"): a copy of the card exiled with it (read/copy_spell cast_copy of 'exiled_with') is worth the mana only when one such
+        // copy could be cast now (Game#castable, as Game#castCopyOf asks)
+        if (effs.length && effs[0].op === 'copy_spell' && effs[0].rd && effs[0].rd.form === 'cast_copy' && effs[0].rd.of === 'exiled_with' && !effs[0].rd.paid && g.castable) {
+          const ex = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o && o.def && o.exiledWith === obj);
+          let ok = true; try { const C = require('./cards'); ok = ex.some(c => { const cp = g.newObj(C.copyFace(c.def), 'exile'); cp.isCopy = false; cp.castCopy = true; cp.copyOf = c; return !!g.castable(cp, 'free'); }); } catch (_) { ok = true; }
+          if (!ok) continue; }
         // house19 (Hoard-Smelter Dragon activated with no artifact of an opponent's it could destroy: no target, its pump read nothing)
         if (g.aiRemovalAim && !g.aiRemovalAim(effs, obj)) continue;
         // Exiling from the graveyard: only cards it can spare (and never the last one under Immortal Coil).
@@ -3785,6 +3796,26 @@ function makePilot(options) {
             const opps = g.livingOpps(); if (!(opps.length === 1 && pw >= opps[0].life)) hit += pw; } } } }
     return hit > 0 && hit >= g.you.library.length;
   }
+  /**
+   * The creature of ours an ability or spell whose one effect is "target creature can't be blocked this turn" should go on in our
+   * first main phase: one that can attack and whose hit kills an opponent who has a creature able to block it (its power at least that
+   * player's life, or as a commander its damage reaching 21), no attack tax on that player. Not the source when the cost taps it. Else null.
+   */
+  const unblockKill = (g, effs, src, cost) => {
+    const e = effs && effs.length === 1 && effs[0], f = e && e.target && e.target.object;
+    if (!e || e.op !== 'restriction' || e.restriction_kind !== 'cant_be_blocked' || !e.target.n_targets || !f || f.all || f.zone || f.controller === 'opp' || (f.types || []).join() !== 'creature') return null;
+    const T = g.table; if (!T || T.active !== g || g.phase !== 'main1' || !g.livingOpps) return null;
+    let best = null, bp = 0;
+    for (const a of g.bf) {
+      if (a.zone !== 'battlefield' || a.phasedOut || (a.home || g) !== g || !g.isCreature(a) || !canAttack(g, a) || (a === src && cost && cost.tap) || a.cantBeBlocked || g.hasKw(a, 'unblockable')) continue;
+      const ap = Math.max(0, g.combatPower(a));
+      if (ap <= 0) continue;
+      const kills = g.livingOpps().some(p => !p.dead && T.attackTax(g, p.game) === 0 && (ap >= p.life || (a.isCommander && (p.cmdDmg || 0) + ap >= 21))
+        && p.game.bf.some(b => p.game.isCreature(b) && p.game.blockReady(b) && T.canBlock(p.game, b, g, a)));
+      if (kills && ap > bp) { best = a; bp = ap; }
+    }
+    return best;
+  };
   const canAttack = (g, o) => !o.tapped && (!o.sick || g.hasKw(o, 'haste')) && (!g.hasKw(o, 'defender') || g.defenderMayAttack(o)) && !o.def.cantAttack && !o.pacified && !g.hasKw(o, 'cant_attack') && !(g.cardAttackWhy && g.cardAttackWhy(o)) && !attackDecks(g, o);   // P44d: printed rules
 
   // Planeswalkers: the most useful loyalty ability that does not throw the walker away for little.
@@ -7180,6 +7211,16 @@ function makePilot(options) {
           const info = o.zone === 'command' ? g.castable(o, 'command') : handCast(g, o);
           if (info) return { obj: o, info };
         }
+        // (mix373 g8, Tuvok, Chief Tactical Officer: "Flash. When Tuvok enters during the declare attackers step, choose up to two target
+        // attacking creatures. For each of them, you may reselect which player or permanent that creature is attacking", held in the command
+        // zone while an attack took us from 15 to 1): a flash permanent whose own enters-trigger sends attackers elsewhere comes down when the
+        // attack at us is lethal or heavy (5 power, or a commander's 3) and another opponent is there to take it
+        if ((lethal || mine.some(a => pw(a) >= 5 || (a.isCommander && pw(a) >= 3))) && g.livingOpps().some(p => p.game && p.game !== ag))
+          for (const o of offTurnFlash(g)) {
+            if (!selfEtbOf(o.def).some(e => e && /\breselect which player\b/i.test(String(e.text || '')))) continue;
+            const info = o.zone === 'command' ? g.castable(o, 'command') : handCast(g, o);
+            if (info) return { obj: o, info };
+          }
         return null;
       }
       // End of another player's turn: the mana is about to untap anyway if ours is next.
