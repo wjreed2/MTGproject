@@ -635,5 +635,14 @@ row('remove_counter untargeted', () => {
   check('no crash', err === null && typeof v === 'number', err);
 });
 
+console.log('"Put a +1/+1 counter on each artifact creature and/or Vehicle you control" puts one on each, itself too (b301 game 82: Iron Spider, Stark Upgrade activated, no counter anywhere)');
+row('Iron Spider, Stark Upgrade', () => {
+  const H = table(['Iron Spider, Stark Upgrade', 'Ornithopter', 'Hill Giant', 'Sol Ring', "Smuggler's Copter", 'Plains x8'], ['Plains x8']); const g = H.G('me');
+  const is = H.put('me:Iron Spider, Stark Upgrade'), orn = H.put('me:Ornithopter'), hg = H.put('me:Hill Giant'), sr = H.put('me:Sol Ring'), sc = H.put("me:Smuggler's Copter");
+  H.t.active = g; g.phase = 'main1';
+  const r = H.activate('me:Iron Spider, Stark Upgrade', 0); const c = o => (o.counters || {})['+1/+1'] || 0;
+  check('Iron Spider, Ornithopter and the uncrewed Copter get one; Hill Giant and Sol Ring none', r === true && c(is) === 1 && c(orn) === 1 && c(sc) === 1 && c(hg) === 0 && c(sr) === 0, [r, c(is), c(orn), c(sc), c(hg), c(sr), H.log(null, 6)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

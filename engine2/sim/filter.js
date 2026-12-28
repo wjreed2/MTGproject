@@ -74,6 +74,9 @@ function interpretText(text) {
   // trip3 (Chorale of the Void): "target creature card from defending player's graveyard": a card in the graveyard of the player
   // the source (or the creature it is on) attacks (defendingGame)
   eat(/\bfrom defending player'?s graveyard\b/g, (g, o, src, ref) => { const d = defendingGame(g, src, ref); return !!d && d !== 'many' && o.zone === 'graveyard' && (o.owner || o.home || g) === d; });
+  // b301 game 82 (Iron Spider, Stark Upgrade: "Put a +1/+1 counter on each artifact creature and/or Vehicle you control", filed as
+  // artifacts with the words): an artifact creature, or a Vehicle (an artifact either way)
+  eat(/^(?:each |another )?artifact creatures? and\/or vehicles?(?: you control)?$/g, (g, o) => (o.home || g).isCreature(o) || hasSub(o.home || g, o, 'vehicle'));   // (the type gate in matches() asks for the artifact)
   // trip3 (Siege Dragon: "each creature without flying that player controls", filed as "…, controlled by defending player"): the
   // player the source attacks (defendingGame)
   // trip3 (Fire Nation Salvagers: "… deal combat damage to a player, put target creature or Vehicle card from that player's graveyard onto
