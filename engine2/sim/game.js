@@ -11312,6 +11312,13 @@ class Game {
       try {
       if (te && this.table && !this.bf.concat(this.foreignBf()).some(o => (o.home || this).isCreature(o) && (!te.target.object.other || o !== obj) && F.matches(this, Object.assign({}, te.target.object, { controller: null, other: false }, te.rd && te.rd.blockReq === 'tgt2' ? { text: null } : typeof te.target.object.text === 'string' && /\s*\([^)]*\)$/.test(te.target.object.text) ? { text: te.target.object.text.replace(/\s*\([^)]*\)$/, '') } : {}), o, obj) && effects.legalTarget(this, o, { src: obj }))) return null;   // P54i: the data's 'blocks a second target creature' is the requirement, not a filter
       } finally { this._xOpen = xo0; } }
+    // z302 game 66 (Orthion, Hero of Lavabrink alone: "{1}{R}, {T}: Create a token that's a copy of another target creature you control",
+    // activated, "nothing to copy"): a target creature of ours (another one, if it says so), with none, is no activation (601.2c). Only
+    // the creature and "another" are asked: any further words of the target are left to the resolution
+    { const ty = e => e && e.target && e.target.n_targets && !e.target.up_to && e.target.who === 'you' && e.target.object && e.target.object.controller === 'you'
+        && !e.target.object.all && !e.target.object.zone && (e.target.object.types || []).length === 1 && e.target.object.types[0] === 'creature' && /\btarget creature you control\b/i.test(String(e.text || ''));
+      const ye = (a.effects || []).find(ty);
+      if (ye && this.table && !this.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && this.isCreature(o) && !this.isForeign(o) && (!ye.target.object.other || o !== obj) && effects.legalTarget(this, o, { src: obj }))) return null; }
     // c5c34c (The Animus): a become_target copy whose second target is a card in exile with a counter (Game#targetsAvailable)
     if ((a.effects || []).some(e => e && e.op === 'copy_permanent' && e.rd && e.rd.form === 'become_target' && e.rd.second && e.rd.second.exCtr) && !this.targetsAvailable(a.effects, obj)) return null;
     if (this.actTimingWhy(obj, rec, rd)) return null;

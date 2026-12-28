@@ -592,5 +592,16 @@ row('Hex Parasite', () => {
   check('three +1/+1 counters on their Hill Giant: activated at it', b.some(s => /activate Hex Parasite/.test(s)), b);
 });
 
+console.log('"Create a token that\'s a copy of another target creature you control" can\'t be activated with no other creature of ours (z302 game 66: Orthion, Hero of Lavabrink alone, "nothing to copy")');
+row('Orthion, Hero of Lavabrink', () => {
+  const go = hg => turn(['Orthion, Hero of Lavabrink', 'Hill Giant', 'Mountain x20'], ['Hill Giant', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Mountain', 3); H.put('me:Orthion, Hero of Lavabrink'); H.put('op:Hill Giant'); if (hg) H.put('me:Hill Giant');
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  }).log;
+  const a = go(false), b = go(true);
+  check('Orthion alone: not activated', !a.some(s => /activate Orthion/.test(s)), a);
+  check('with our Hill Giant: activated, a Hill Giant copy made', b.some(s => /activate Orthion/.test(s)) && !b.some(s => /nothing to copy/.test(s)), b);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
