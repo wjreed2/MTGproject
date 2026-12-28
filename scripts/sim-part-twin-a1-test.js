@@ -999,5 +999,32 @@ row('Collective Effort', () => {
   const p0 = makePilot().priority(g, sp); H.put('me:Craw Wurm'); const p1 = makePilot().priority(g, sp);
   check('no creature of ours, no enchantment, no power-4 creature: not cast; with our Craw Wurm: cast', p0 <= 0 && p1 > 0, [p0, p1]);
 });
+
+console.log('"Each player … draws" beside our own Notion Thief is every player\'s draws ours (r12 game 98: Whispering Madness, 28 cards each, Umbris drew 56 into a smaller library)');
+row('Whispering Madness', () => {
+  const gate = [];
+  for (const thief of [false, true]) {
+    const H = table(['Whispering Madness', 'Notion Thief', 'Island x40', 'Swamp x20'], ['Plains x30']); const g = H.G('me'), a = H.G('op');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Island', 2); puts(H, 'me', 'Swamp', 2); if (thief) H.put('me:Notion Thief');
+    for (let i = 0; i < 12; i++) H.put('op:Plains', 'hand');
+    while (g.you.library.length > 20) g.move(g.you.library[0], 'exile');
+    gate.push(makePilot().freeCastGate(g, H.put('me:Whispering Madness', 'hand')));
+  }
+  check('12 cards in an opponent\'s hand, a library of 20: cast without Notion Thief, not with it', !gate[0] && gate[1], gate);
+});
+
+console.log('An attack trigger that exiles our own top cards counts against the library as the attack is chosen (r15 game 51: two Dragonhawk, Fate\'s Tempest and Kindred Discovery, 43 cards left, decked mid-combat)');
+row("Dragonhawk, Fate's Tempest", () => {
+  for (const lib of [2, 40]) {
+    const { log } = turn(["Dragonhawk, Fate's Tempest", 'Craw Wurm', 'Colossal Dreadmaw', 'Mountain x60'], null, (H, g) => {
+      puts(H, 'me', 'Mountain', 3); for (const n of ["Dragonhawk, Fate's Tempest", 'Craw Wurm', 'Colossal Dreadmaw']) H.put('me:' + n);
+      while (g.you.library.length > lib) g.move(g.you.library[0], 'exile');
+    });
+    const atk = log.find(s => /^\[1\] attack with/.test(s)) || '';
+    if (lib < 10) check(`library ${lib}: Dragonhawk stays home (exile 3), the others attack`, !/Dragonhawk/.test(atk) && /Craw Wurm/.test(atk), atk);
+    else check(`library ${lib}: Dragonhawk attacks`, /Dragonhawk/.test(atk), atk);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

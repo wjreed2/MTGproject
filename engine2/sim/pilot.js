@@ -2648,6 +2648,14 @@ function makePilot(options) {
       return 0; };
     let draws = 0;
     for (const e of spellEffects(d)) draws += n(e, { a: { text: e && e.text } });
+    // r12 game 98 (Whispering Madness beside our own Notion Thief: "Each player discards their hand, then draws cards equal to the
+    // greatest number of cards a player discarded this way", 28 cards each, every opponent's draws ours): a draw for each player is
+    // ours, and theirs too when a permanent of ours makes their draws ours
+    { const steal = g.bf.some(o => !o.phasedOut && (o.home || g) === g && o.def.rdReps && (o.def.rdReps.draw || []).some(r => r && r.effect === 'steal' && r.who === 'opp'));
+      const opps = g.table ? g.livingOpps().length : 0, hands = [g.you.hand.filter(c => c !== obj).length].concat(g.table ? g.livingOpps().map(p => p.game ? p.game.you.hand.length : 0) : []);
+      for (const e of spellEffects(d)) { if (!e || e.op !== 'draw' || e.condition || !e.target || e.target.who !== 'each_player' || !e.n || optional({ a: { text: e.text } }, e)) continue;
+        const m = e.n.kind === 'fixed' ? +e.n.value || 0 : /^the greatest number of cards a player discarded this way$/i.test(String(e.n.formula || '').trim()) ? Math.max(0, ...hands) : 0;
+        draws += m * (1 + (steal ? opps : 0)); } }
     // (mix190 g34, Reanimate on Massacre Wurm with five cards left beside our own Vilis, Broker of Blood, "Whenever you lose life, draw
     // that many cards"): the spell's own loss of our life draws that many through each such trigger of ours ("that card's mana value":
     // the costliest creature card in a graveyard, the one the spell would take)
@@ -7028,7 +7036,14 @@ function makePilot(options) {
             const die = (r.a.effects || []).find(x => x && x.op === 'roll_die' && x.sides);
             const amt = e => { if (e.n.kind === 'fixed') return +e.n.value || 0; if (die && /^equal to the result$/i.test(String(e.n.formula || '').trim())) return +die.sides || 0; if (e.n.kind !== 'count' || !e.n.of || e.n.of.zone || e.n.of.controller !== 'you') return 0;
               let v = null; try { v = F.quantity(g, e.n, { src: o }, null); } catch (_) { v = null; } return v == null || !Number.isFinite(+v) ? 0 : +v; };
-            for (const e of r.a.effects || []) { if (!e || e.condition || optional(r, e) || !e.n) continue;
+            for (const e of r.a.effects || []) {
+              // (r15 game 51: two Dragonhawk, Fate's Tempest, "Whenever ~ enters or attacks, exile the top X cards of your library, where X
+              // is the number of creatures you control with power 4 or greater", attacking beside Kindred Discovery with 43 cards left:
+              // decked mid-combat) the top cards our own attack triggers exile or mill leave the library too (the step's own words
+              // say "may" or not: the ability's later "You may play those cards" is not this step's)
+              if (cards && e && !e.condition && e.n && (e.op === 'mill' || (e.op === 'exile' && e.zone_from === 'library')) && (!e.target || e.target.who === 'you') && !(e.target && e.target.object)
+                && !(e.rd && e.rd.may) && !/\bmay\b/i.test(String(e.text || ''))) { k += amt(e); continue; }
+              if (!e || e.condition || optional(r, e) || !e.n) continue;
               if (e.op === 'draw' && (!e.target || e.target.who === 'you')) k += (cards ? 1 : per) * amt(e);
               else if (e.op === 'lose_life' && !cards && (!e.target || e.target.who === 'you') && e.n.kind === 'fixed') k += +e.n.value || 0; }
             if (!k) continue;
