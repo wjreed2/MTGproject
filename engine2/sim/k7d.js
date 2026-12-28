@@ -194,6 +194,7 @@ const VERIFIED = new Set([
   'Lodestone Needle', 'Lodestone Needle // Guidestone Compass',
   'H.M.S. Bounty, Unlikely Timeship',   // c5c34c: scripts/sim-part-c5-test.js (the Whale search, stationed by two Craw Wurms to 8+: flying, the hit's draw and one extra turn a game)
   'Romulan Bird-of-Prey',   // c5c34c: scripts/sim-part-c5-test.js (hexproof while not a creature, charge counters from a noncreature spell, stationed by Craw Wurm to 8: a flying creature)
+  'Borg Cube',   // twin a202: scripts/sim-part-twin-a1-test.js (its enters exile, stationed by two Craw Wurms to 12: a 6/6, artifact creatures fly; attack assimilates the card exiled with it)
   'Braided Net', 'Braided Net // Braided Quipu',   // (the net counters' tap and its activation ban, crafted, the Quipu's draw and tuck)
 ]);
 function audit(def) {

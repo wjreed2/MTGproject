@@ -23,9 +23,10 @@ const ROWS = [
   ['Demonic Counsel without delirium: a Demon to the caster\'s hand, no one else\'s', (H, a, d, e) => { const lib = counselLib(H, a, false); H.cast(a + ':Demonic Counsel');
     return 'hands ' + S.map(s => s + '=' + H.z(s, 'hand').join(',')).join(' ') + ' lib ' + lib(); },
     a => 'hands ' + S.map(s => s + '=' + (s === a ? 'Lord of the Pit' : '')).join(' ') + ' lib 2'],
-  ['Demonic Counsel with delirium (instant, sorcery, creature, artifact in the graveyard): one card of any kind instead, not the Demon too', (H, a, d, e) => { const lib = counselLib(H, a, true); H.cast(a + ':Demonic Counsel');
-    return 'hands ' + S.map(s => s + '=' + H.z(s, 'hand').join(',')).join(' ') + ' lib ' + lib(); },
-    a => 'hands ' + S.map(s => s + '=' + (s === a ? 'Serra Angel' : '')).join(' ') + ' lib 2'],
+  // (twin 27 Dec: no Demon left in the library, so the card found proves "any card": which of the two the AI takes is its own choice)
+  ['Demonic Counsel with delirium (instant, sorcery, creature, artifact in the graveyard): one card of any kind instead, not the Demon too', (H, a, d, e) => { const lib = counselLib(H, a, true); const g = H.G(a); g.you.library = g.you.library.filter(o => o.def.name !== 'Lord of the Pit'); H.cast(a + ':Demonic Counsel');
+    return 'hands ' + S.map(s => s + '=' + H.z(s, 'hand').map(n => (n === 'Serra Angel' || n === 'Shivan Dragon' ? 'non-Demon' : n)).join(',')).join(' ') + ' lib ' + lib(); },
+    a => 'hands ' + S.map(s => s + '=' + (s === a ? 'non-Demon' : '')).join(' ') + ' lib 1'],
   // Ugin, the Ineffable: "+1: Exile the top card of your library face down and look at it. Create a 2/2 colorless Spirit creature
   // token. When that token leaves the battlefield, put the exiled card into your hand." / "−3: Destroy target permanent that's
   // one or more colors." / "Colorless spells you cast cost {2} less to cast."

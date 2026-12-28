@@ -18842,13 +18842,15 @@ row('Barbed Sextant: colour fixing now, a card at the next upkeep', () => {
 });
 // (Thought Lash: "Cumulative upkeep—Exile the top card of your library. / When a player doesn't pay this enchantment's cumulative
 // upkeep, that player exiles all cards from their library." (read/trigger_state_trigger.js cu_unpaid; cards.js cumulative upkeep))
-console.log('Thought Lash: paid (1 age counter): the top card exiled, it stays; unpaid (4): sacrificed and my whole library exiled');
+// (twin a213: with the library to pay it the AI pays a fourth age counter, as not paying exiles the library: the unpaid case has three
+// cards left, too few to pay four)
+console.log('Thought Lash: paid (1 age counter): the top card exiled, it stays; unpaid (4, three cards left): sacrificed and my whole library exiled');
 row('Thought Lash: not paying exiles the library', () => {
   for (const age of [0, 3]) {
     const H = mk({ me: ['Thought Lash'], op: [], op2: [] }, { ai: true, cards });
     const g = H.G('me'); const tl = H.put('me:Thought Lash'); H.settle();
     while (g.you.library.length < 16) H.put('me:Memnite', 'library');
-    if (age) tl.counters = Object.assign(tl.counters || {}, { age });
+    if (age) { tl.counters = Object.assign(tl.counters || {}, { age }); while (g.you.library.length > 3) g.move(g.you.library[0], 'graveyard'); }
     const n0 = g.you.library.length, x0 = g.you.exile.length;
     H.turn('me', {});
     if (!age) check('paid: one card exiled, Thought Lash stays', tl.zone === 'battlefield' && g.you.exile.length === x0 + 1, [tl.zone, g.you.exile.length - x0, H.log(/Thought Lash|cumulative/i, 4)]);

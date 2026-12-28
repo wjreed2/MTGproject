@@ -7936,7 +7936,7 @@ class Game {
    * painless ability can't).
    */
   _planSafe(cost, spendOn) {
-    const q0 = this._planPay(cost, spendOn), q = this._planPoisonSafe(q0, cost, spendOn);
+    const q0 = this._planPay(cost, spendOn), q = this._planStealSafe(this._planPoisonSafe(q0, cost, spendOn), cost, spendOn);
     if (!q || !q.tap || this.isHuman || (this.lifeFrozen && this.lifeFrozen()) || this.planHurt(q, this.sourcesFor(spendOn || null)) < this.hurtLife()) return q;
     const hurts = Game.hurtsSrc;
     const own = Object.prototype.hasOwnProperty.call(this, 'sourcesFor'), keep = this.sourcesFor; this.sourcesFor = sp => keep.call(this, sp).filter(s => !hurts(s));
@@ -7952,6 +7952,24 @@ class Game {
         for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'sacrifice' || t.condition || !t.subject || t.subject.controller !== 'opp' || !t.subject.token || (t.subject.types || []).length) continue;
           for (const e of r.a.effects || []) if (e && e.op === 'put_counter' && e.counter_kind === 'poison' && !e.condition && e.n && e.n.kind === 'fixed' && e.target && e.target.who === 'controller') n += +e.n.value || 0; } } }
     return n;
+  }
+  /** a204 g31 (Sol Ring, then Bender's Waterskin, tapped for mana beside an opponent's Treasure Nabber, "Whenever an opponent taps an
+   *  artifact for mana, gain control of that artifact until the end of your next turn"): an AI payment tapping a source another
+   *  player's tapped-for-mana trigger takes or destroys is made again without such sources, when the rest can pay. */
+  _planStealSafe(q, cost, spendOn) {
+    if (!q || !q.tap || this.isHuman || !this.table) return q;
+    const subs = [];
+    for (const h of this.table.games) { if (h === this || h.eliminated) continue;
+      for (const o of h.bf) { if (o.phasedOut || o.neutered) continue;
+        for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'tapped_for_mana' || t.controller_scope !== 'opponent' || t.condition) continue;
+          if ((r.a.effects || []).some(e => e && (e.op === 'gain_control' || e.op === 'destroy') && !e.condition)) subs.push({ h, f: Object.assign({}, t.subject || {}, { controller: null }) }); } } }
+    if (!subs.length) return q;
+    const hit = s => !!(s && s.obj && s.obj.zone === 'battlefield' && subs.some(x => { try { return F.matches(x.h, x.f, s.obj, null); } catch (_) { return false; } }));
+    const byId = new Map(this.sourcesFor(spendOn || null).map(s => [s.id, s]));
+    if (!q.tap.some(id => hit(byId.get(id)))) return q;
+    const own = Object.prototype.hasOwnProperty.call(this, 'sourcesFor'), keep = this.sourcesFor; this.sourcesFor = sp => keep.call(this, sp).filter(s => !hit(s));
+    let q2 = null; try { q2 = this._planPay(cost, spendOn); } finally { if (own) this.sourcesFor = keep; else delete this.sourcesFor; }
+    return q2 || q;
   }
   /** An AI payment that sacrifices noncreature tokens of ours (Treasure) into a poison toll reaching ten is made again without them. */
   _planPoisonSafe(q, cost, spendOn) {
@@ -9051,7 +9069,9 @@ class Game {
         // this way that weren't put onto the battlefield into your graveyard."; Zenith Festival: "Exile the top X cards of your library"):
         // the top X of its own library, none put back, keeps ten cards there too
         { const tx = String(d.text || '');
-          if (/\b(?:reveal|exile|mill) the top x cards of your library\b|\bmill x cards\b/i.test(tx) && !/\b(?:on the bottom|on top) of (?:your|their owner'?s?) library\b|\bshuffle\b/i.test(tx)) { x = Math.min(x, this.you.library.length - 10); if (x < xLo) return null; } }
+          if (/\b(?:reveal|exile|mill) the top x cards of your library\b|\bmill x cards\b/i.test(tx) && !/\b(?:on the bottom|on top) of (?:your|their owner'?s?) library\b|\bshuffle\b/i.test(tx)) { x = Math.min(x, this.you.library.length - 10); if (x < xLo) return null; }
+          // (a213 game 2, The Master of Keys: "put X +1/+1 counters on it and mill twice X cards": two cards milled for each X)
+          else if (/\bmill twice x cards\b/i.test(tx)) { x = Math.min(x, Math.floor((this.you.library.length - 10) / 2)); if (x < xLo) return null; } }
         // ("draw half X cards. Round down each time.": the data's "half X", the rounding in the ability's words; unsaid: up, the safer cap)
         { const hx = effs.find(e => e && e.op === 'draw' && e.n && e.n.kind === 'variable' && /^half x(?: cards)?(?:, rounded (?:down|up))?$/i.test(String(e.n.formula || '').trim()) && (!e.target || e.target.who === 'you'));
           if (hx) { const keep = this.you.library.length - 10, down = /down$/i.test(String(hx.n.formula).trim()) || /\bround down\b/i.test(String(d.text || '')); x = Math.min(x, down ? 2 * keep + 1 : 2 * keep); if (x < xLo) return null; } } }
@@ -9571,14 +9591,14 @@ class Game {
         const gys = p.whose === 'yourgy' ? [this] : p.whose === 'oppgy' ? games.filter(h => h !== this) : games;
         k = gys.reduce((a, h) => a + h.you.graveyard.filter(o => o !== obj && tyOk(o, h, false)).length, 0);
       } else {
-        const pool = p.whose === 'you' ? this.bf : p.whose === 'opp' || p.whose === 'notyou' ? this.foreignBf() : this.bf.concat(this.foreignBf());
+        const pool = p.whose === 'you' ? this.bf : p.whose === 'opp' || p.whose === 'notyou' || (o3 && o3.foeOnly) ? this.foreignBf() : this.bf.concat(this.foreignBf());   // (o3.foeOnly: removal the AI aims only at opponents')
         k = pool.filter(o => { const h = o.home || this; if (o.zone !== 'battlefield' || o.phasedOut || !tyOk(o, h, true)) return false;
           if ((p.flags.attacking && p.flags.blocking ? !o.attacking && !this.blockingNow(o) : (p.flags.attacking && !o.attacking) || (p.flags.blocking && !this.blockingNow(o))) || (p.flags.tapped && !o.tapped) || (p.flags.untapped && o.tapped) || (p.flags.token && !o.isToken) || (p.flags.nontoken && o.isToken)) return false;
           if ((p.flags.legendary && !o.def.isLegendary) || (p.flags.basic && !(o.def.supertypes && o.def.supertypes.has('basic'))) || (p.flags.nonbasic && o.def.supertypes && o.def.supertypes.has('basic'))) return false;
           if (o3 && o3.targetIf && obj && obj.targetIf && obj.targetIf.perm && !obj.targetIf.fits(o)) return false;   // (a target its tax keeps out of reach, not paid: castable)
           try { return !!effects.legalTarget(this, o, { src: obj }); } catch (_) { return true; } }).length;
       }
-      if (k < n) return false;
+      if (k < n * ((o3 && o3.times) || 1)) return false;   // (o3.times: that many spells each aiming at its own: replicate's copies, pilot wantsOptional)
     }
     return true;
   }
@@ -11773,7 +11793,7 @@ class Game {
         // Dragonfire Blade: the target is chosen as it is activated, so the cost is that creature's. Here: the most colourful one
         // (the person picks at a live table: driver activateIntent, with equipBase).
         const att = (a.effects || []).find(e => e.op === 'attach'), f = att && att.target && att.target.object;
-        const hosts = this.bf.filter(o => o !== obj && o !== obj.attachedTo && this.isCreature(o) && (!f || F.matches(this, Object.assign({}, f, { controller: null }), o, obj)));
+        const hosts = this.bf.filter(o => o !== obj && o !== obj.attachedTo && this.isCreature(o) && (!f || F.matches(this, Object.assign({}, f, { controller: null }), o, obj)) && effects.legalTarget(this, o, { src: obj }));
         if (!hosts.length) return null;
         const best = hosts.slice().sort((p, q) => this.colorCount(q) - this.colorCount(p))[0];
         X({ equipBase: cloneCost(cost), equipHosts: hosts, equipHost: best });
@@ -11818,7 +11838,7 @@ class Game {
     if ((rd.equip || (obj.def && obj.def.isEquipment && this.equipTargetCuts().some(c => c.anyEquip))) && (a.effects || []).some(e => e.op === 'attach') && this.equipTargetCuts().length) {   // (e2 Bladegraft Aspirant: any ability of an Equipment that attaches it)
       const base = (extra && extra.equipBase) || cloneCost(cost);
       const att = (a.effects || []).find(e => e.op === 'attach'), f = att && att.target && att.target.object;
-      const hosts = (extra && extra.equipHosts) || this.bf.filter(o => o !== obj && o !== obj.attachedTo && this.isCreature(o) && (!f || F.matches(this, Object.assign({}, f, { controller: null }), o, obj)));
+      const hosts = (extra && extra.equipHosts) || this.bf.filter(o => o !== obj && o !== obj.attachedTo && this.isCreature(o) && (!f || F.matches(this, Object.assign({}, f, { controller: null }), o, obj)) && effects.legalTarget(this, o, { src: obj }));   // (a211 g20: Strong Back's cut picked Dogmeat, shrouded by Lightning Greaves, as the host; the equip fizzled every turn)
       if (!hosts.length) return null;
       const mv = h => { const k = this.equipHostCost(base, rd, h, obj); return k.generic + k.pips.length; };
       const best = hosts.slice().sort((p, q) => mv(p) - mv(q))[0];
@@ -15006,7 +15026,9 @@ const MIRACLE_REC = { a: { kind: 'triggered', trigger: { event: 'draw', controll
     const c = ctx.src;
     if (!c || c.zone !== 'hand' || !g.you.hand.includes(c) || c.miracleKey !== g.turnKey) { g.note('    miracle: the card is no longer revealed in hand'); return; }
     c.miracleKey = null;
-    const mi = g.castable(c, 'miracle');
+    // a213 game 2 (The Master of Keys miracled through Aminatou for X=41, "mill twice X cards", milled its library out): the AI's own
+    // miracle cast pays no more X than its hand cast would (Game#castable _xCapAsk)
+    let mi; { const was = g._xCapAsk; if (!g.isHuman) g._xCapAsk = true; try { mi = g.castable(c, 'miracle'); } finally { g._xCapAsk = was; } }
     if (!mi) { g.note(`    miracle: ${c.def.name} cannot be cast now`); return; }
     if (g.pilot.mayCast && !g.pilot.mayCast(g, c, 'miracle')) { g.note(`    miracle: ${c.def.name} is not cast`); return; }
     g.cast(c, mi);

@@ -3360,7 +3360,11 @@ function keywordTriggers(def) {
         if (rc.act === 'draw' || rc.act === 'add' || rc.act === 'exile_top' || rc.act === 'coin') {
           const what = rc.act === 'draw' ? `draw ${n} card${n > 1 ? 's' : ''}` : rc.act === 'add' ? 'add ' + Array(n).fill('{' + rc.colour + '}').join('') : rc.act === 'exile_top' ? `exile the top ${n} card${n > 1 ? 's' : ''} of your library` : `flip ${n} coin${n > 1 ? 's' : ''}`;
           if (rc.act === 'exile_top' && g.you.library.length < n) return unpaid();
-          const yes = P ? P.chooseUnless(g, ctx1, { words: what, text: '' }) : rc.act === 'draw' ? n <= 2 && g.you.library.length > n + 5 : rc.act === 'exile_top' ? n <= 3 && g.you.library.length > n + 10 : true;
+          // a213 game 27 (Thought Lash's fourth age counter not paid with 55 cards in the library: "When a player doesn't pay this
+          // enchantment's cumulative upkeep, exile all cards from their library", then decked): a payment whose refusal exiles our whole
+          // library is made while the library covers it
+          const ruin = rc.act === 'exile_top' && (s.def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'state_trigger' && /\bdoesn'?t pay [^.]*cumulative upkeep\b[^.]*\bexiles? all cards from (?:their|your) library\b/i.test(String(r.a.text || '')));
+          const yes = P ? P.chooseUnless(g, ctx1, { words: what, text: '' }) : rc.act === 'draw' ? n <= 2 && g.you.library.length > n + 5 : rc.act === 'exile_top' ? ruin || (n <= 3 && g.you.library.length > n + 10) : true;
           if (!yes) return unpaid();
           if (rc.act === 'draw') { g.draw(n); g.note(`    draws ${n} (cumulative upkeep)`); }
           else if (rc.act === 'add') { for (let i = 0; i < n; i++) g.you.pool.push(rc.colour); g.note(`    adds ${what.slice(4)} (cumulative upkeep)`); }

@@ -184,6 +184,7 @@ SCRIPTS.cobra = (r, label) => {
 SCRIPTS.jeska = (r, label) => {
   const S = scene({ card: "Jeska's Will", kind: 'cast', oppHand: ['Opt', 'Lightning Bolt', 'Counterspell', 'Hill Giant'], pool: ['R', 'C', 'C'] });
   const { t, g } = S;
+  g.pilot.chooseModes = () => [0];   // the mana mode (with an empty hand the AI would rather exile three cards)
   castNow(S, S.card);
   check(`${label}: target opponent with four cards in hand: {R}{R}{R}{R}`, sortU(g.you.pool) === 'R,R,R,R', g.you.pool);
 };

@@ -471,9 +471,9 @@ function read(e, a, def, where, ptext, prev, effs) {
   if (tok && /^\*\/\*$/.test(lc(tok.pt)) && /^(?:its )?power (?:is )?equal to that (card|creature)'?s power and (?:its )?toughness (?:is )?equal to that \1'?s toughness$/.test(t)) rd.ptOfThat = true;
   // ── X/X ──
   // (a4 Urabrask's Forge: "create an X/1 … token …, where X is the number of oil counters on this artifact": one side X, the other
-  // printed: rd.pt.p / rd.pt.t hold the printed side, effects.js create_token takes X for the other; it was made 0/0 and died)
+  // printed: rd.pt.p holds a printed power, effects.js create_token takes X for the other; it was made 0/0 and died)
   const ptOne = tok && /^(x|\d+)\/(x|\d+)$/.exec(lc(tok.pt));
-  if (ptOne && (ptOne[1] === 'x') !== (ptOne[2] === 'x')) {
+  if (ptOne && ptOne[1] !== 'x' && ptOne[2] === 'x') {   // N/X (X/N: the x/x reading below, rd.pt.tough)
     const pw = lc(tok.pt), has = x => x.includes(pw);
     const sens = [t, own].concat(aw.split(/(?<=[.!])\s+/).filter(has)).filter(Boolean).map(x => x.replace(/\.$/, ''));
     const sen = sens.find(has) || sens[0] || '';
@@ -483,10 +483,14 @@ function read(e, a, def, where, ptext, prev, effs) {
     else { rd.unread = 'token ' + tok.pt + ': X not read: ' + (t || aw).slice(0, 100); return rd; }
     if (ptOne[1] !== 'x') rd.pt.p = +ptOne[1]; else rd.pt.t = +ptOne[2];
   }
-  if (tok && /^x\/x$/.test(lc(tok.pt))) {
+  // (a202 g26, Urabrask's Forge: "create an X/1 red Phyrexian Horror creature token …, where X is the number of oil counters": an X/N token,
+  // its toughness printed: rd.pt.tough; before: a 0/0)
+  const xn = tok && /^x\/(\d+)$/.exec(lc(tok.pt));
+  if (tok && (/^x\/x$/.test(lc(tok.pt)) || xn)) {
+    const ptw = xn ? 'x/' + xn[1] : 'x/x', ptRe = new RegExp('\\b' + ptw.replace('/', '\\/') + '\\b');
     // the effect's own sentence first (its words, or the one sentence of the ability that creates), then the ability
-    const sens = [t, own].concat(aw.split(/(?<=[.!])\s+/).filter(x => /\bx\/x\b/.test(x))).filter(Boolean).map(x => x.replace(/\.$/, ''));
-    const sen = sens.find(x => /\bx\/x\b/.test(x)) || sens[0] || '';
+    const sens = [t, own].concat(aw.split(/(?<=[.!])\s+/).filter(x => ptRe.test(x))).filter(Boolean).map(x => x.replace(/\.$/, ''));
+    const sen = sens.find(x => ptRe.test(x)) || sens[0] || '';
     const where = /\bwhere x is ([^.]+)/.exec(sen) || sens.map(x => /\bwhere x is ([^.]+)/.exec(x)).find(Boolean);
     if (/where x is the number of cards in your hand/.test(sen)) rd.pt = { x: 'hand' };
     else if (where && /^the mana value of the exiled card$/.test(where[1].trim())) rd.pt = { x: 'exiled_mv' };
@@ -494,6 +498,7 @@ function read(e, a, def, where, ptext, prev, effs) {
     else if (where) rd.pt = { x: 'where', what: where[1].trim() };
     else if (/\{x\}|\bx\b/.test(aw)) rd.pt = { x: 'x' };
     else { rd.unread = 'token X/X: X not read: ' + (t || aw).slice(0, 100); return rd; }
+    if (xn) rd.pt.tough = +xn[1];
   }
   // ── "for each opponent, create a … token that's tapped and attacking that player" (Adeline): YOU create one per opponent
   //    (the data files it as each opponent creating one) ──

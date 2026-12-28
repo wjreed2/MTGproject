@@ -678,6 +678,10 @@ function read(e, a, def, where, ptext, prev) {
   // e3 (Kianne, Dean of Substance): "Create a 0/0 … token. Put a +1/+1 counter on it for each …" with no words of its own and no object:
   // the token the create_token before it made
   if (!rd.anaphor && !t && !obj && !ptext && prev && prev.op === 'create_token' && /\btokens?\. put an? [^.]*?counters? on it for each\b/.test(lc(at))) rd.anaphor = 'made';
+  // a202 g27 (Emil, Vastlands Roamer: "Create a 0/0 green and blue Fractal creature token. Put X +1/+1 counters on it, where X is …", the
+  // data's object only the token's name): the token the create_token before it made (before: a 0/0 that died before the counters)
+  if (!rd.anaphor && !t && !ptext && prev && prev.op === 'create_token' && (!obj || (obj.token && !(e.target && e.target.n_targets) && (!obj.named || lc(obj.named) === lc(prev.token && prev.token.name))))
+    && /\btokens?\. put (?:x|an?|one|two|three|four|five|\d+) [^.]*?counters? on it(?:, where x is\b|\.|$)/.test(lc(at))) rd.anaphor = 'made';
   if (prev && prev.op === 'reanimate' && !obj && !t && !ptext && /\bput an? (?:[+\-0-9\/]+|loyalty) counter or an? (?:[+\-0-9\/]+|loyalty) counter on it\b/.test(aw)) rd.anaphor = 'returned';   // T185 (Elspeth Conquers Death III)
   if (prev && prev.op === 'reanimate' && obj && /^(?:it|that creature)$/i.test(String(obj.text || '').trim()) && !/\btarget\b/.test(t) && /\bcounters? on (?:it|that creature)\b/.test(t || lc(norm(ptext)) || aw)) rd.anaphor = 'returned';
   // T186: no words, no target and no sentence of its own, in an ability with ONE target ("Gain control of target creature. It becomes a

@@ -382,7 +382,7 @@ row('Eternal Scourge: castable from a\'s exile (not from d\'s point of view)', (
   noGap(H, L);
 });
 row('Rustler Rampage: spree, both modes (AI): {W}+{1}+{1}; a\'s Serra Angel gains double strike', (H, a, d, e, L) => {
-  H.put(a + ':Serra Angel');
+  H.put(a + ':Serra Angel').tapped = true;   // (a208: the untap mode is worth its {1} only with a creature of ours tapped)
   const r = H.cast(a + ':Rustler Rampage', { aim: a + ':Serra Angel' });
   check(L + ': cast for 3', !!r && paidFor(H, 'Rustler Rampage') === 3, H.log(null, 6));
   check(L + ': Serra Angel has double strike', H.kws(a + ':Serra Angel').includes('double strike'), H.kws(a + ':Serra Angel'));
