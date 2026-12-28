@@ -1845,7 +1845,11 @@ function ownAmount(g, r, ctx) {
   if (r.what === 'lostLifeStart') { const p = ctx && ctx.evt && (ctx.evt.player || (ctx.evt.opp && ctx.evt.opp.game)); if (!p) return null; const v = p.lifeTurnStart != null ? p.lifeTurnStart : p.you && typeof p.you.life === 'number' ? p.you.life : null; return v == null ? null : Math.max(0, v); }   // (t326: no turn begun yet at this table: its life now)   // T326 day D (Sengir)
   if (r.what === 'objPips') { const o = ctx && ctx.obj, c = o && o.def && o.def.cost; if (!o || !o.def) return null; return c ? [].concat(c.pips || [], c.phy || []).filter(p => String(p).includes(r.col)).length : 0; }   // c5c34c (read/amount.js, Light from Within)
   if (r.what === 'chosenNum') { const s = src || (ctx && ctx.src); return s && s.chosenNumber != null ? s.chosenNumber : null; }   // e3e415 (Liquid Fire; Game#cast)
-  if (r.what === 'minusX') { const x = ctx && ctx.x; return x == null ? null : Math.max(0, r.n - x); }   // e3e415 (Liquid Fire)
+  if (r.what === 'minusX') { let x = ctx && ctx.x;
+    // (r18 game 54: Slumbering Trudge put onto the battlefield from the hand, "enters with … stun counters … equal to three minus X":
+    // a counter-amount gap) a permanent that was not cast has X of 0 (107.3m)
+    if (x == null && ctx && !ctx.announcing && ctx.src && ctx.src.def && ctx.src.def.isPermanent && ctx.src.zone !== 'stack') x = ctx.src.xPaid != null ? ctx.src.xPaid : ctx.src.paidX != null ? ctx.src.paidX : 0;
+    return x == null ? null : Math.max(0, r.n - x); }   // e3e415 (Liquid Fire)
   if (r.what === 'sacPips') { const o = ctx && (ctx.sacrificed || (ctx.src && ctx.src.sacrificedFor)), c = o && o.def && o.def.cost; if (!o || !o.def) return null; return c ? [].concat(c.pips || [], c.phy || []).filter(p => String(p).includes(r.col)).length : 0; }   // e3e415 (Fiery Bombardment)
   if (r.what === 'wayPips') { const L = ctx && ctx.revealedWay; if (!L) return null; return L.reduce((k, o) => { const c = o && o.def && o.def.cost; return k + (c ? [].concat(c.pips || [], c.phy || []).filter(p => String(p).includes(r.col)).length : 0); }, 0); }   // e3e415 (Phosphorescent Feast)
   if (r.what === 'evtPips') { const sp = ctx && ctx.evt && ctx.evt.obj, c = sp && sp.def && sp.def.cost; if (!c) return null; return [].concat(c.pips || [], c.phy || []).filter(p => String(p).includes(r.col)).length; }   // T326 day D (read/amount.js, Namor)

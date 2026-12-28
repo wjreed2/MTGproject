@@ -1059,5 +1059,11 @@ row('Disciple of Freyalise // Garden of Freyalise', () => {
     check(`library ${lib}, a 9/9 Arbor Elf: ${lib < 9 ? 'kept' : 'sacrificed'}`, cast && sac === lib >= 9 && !log.some(s => /empty library/.test(s)), log.filter(s => /Disciple|sacrifice|draws|empty/.test(s)));
   }
 });
+console.log('A permanent with X in its cost put onto the battlefield without being cast has X of 0 (r18 game 54: Slumbering Trudge put in from the hand, "three minus X" stun counters a counter-amount gap)');
+row('Slumbering Trudge', () => {
+  const H = table(['Slumbering Trudge', 'Forest x10']); const g = H.G('me');
+  const t = H.put('me:Slumbering Trudge');
+  check('put onto the battlefield: 3 stun counters, tapped', (t.counters || {}).stun === 3 && !!t.tapped, [t.counters, t.tapped]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
