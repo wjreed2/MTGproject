@@ -2231,7 +2231,12 @@ function makePilot(options) {
           // you lose 1 life and create a Treasure token"): our own dies triggers' loss of our life
           const k = h === g || !wipe || sub.controller === 'you' ? k0 : all();
           if (h === g) { for (const e of r.a.effects || []) if (e && e.op === 'lose_life' && !e.condition && e.n && e.n.kind === 'fixed' && (!e.target || e.target.who === 'you')) n += +e.n.value || 0; continue; }
-          for (const e of r.a.effects || []) if (e && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && /^(?:each_opponent|target_player|target_opponent|each_player|any)$/.test(String(e.target.who || '')) && !(e.op === 'damage' && e.target.object)) n += (+e.n.value || 0) * k;
+          for (const e of r.a.effects || []) if (e && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && /^(?:each_opponent|target_player|target_opponent|each_player|any)$/.test(String(e.target.who || '')) && !(e.op === 'damage' && e.target.object)) {
+            n += (+e.n.value || 0) * k;
+            // (a306 seed-99306 g75, Reactor Raid's creature sacrifice at 2 life into an opponent's Blood Artist, "target player loses 1 life
+            // and you gain 1 life", beside its Vito, Thorn of the Dusk Rose, "Whenever you gain life, target opponent loses that much
+            // life"): the drain's gain comes back at us too
+            if (e.op === 'drain') { const gb = gainBack(h); n += k * ((+e.n.value || 0) * gb.per + gb.fixed); } }
           // a306 g16 (Force of Despair at 3 life killing our own manifested card under an opponent's Thieving Amalgam, "Whenever a
           // creature you control but don't own dies, its owner loses 2 life"): "its owner" is us, once per creature of ours it holds that dies
           for (const e of r.a.effects || []) if (e && (e.op === 'lose_life' || e.op === 'drain') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && e.target.who === 'owner') {
@@ -2482,7 +2487,11 @@ function makePilot(options) {
     // (a306 seed-99306 game 3, Slime Against Humanity cast at 1 life under an opponent's Trespasser's Curse, "Whenever a creature
     // enchanted player controls enters, that player loses 1 life"): an instant's or sorcery's own creature tokens enter too
     const toks = !obj.def.isPermanent ? spellEffects(obj.def).reduce((k, e) => k + (e && e.op === 'create_token' && !e.condition && e.token && /\bcreature\b/i.test(String(e.token.types || '')) && (!e.target || !e.target.who || e.target.who === 'you') && e.n && e.n.kind === 'fixed' ? (+e.n.value || 0) : 0), 0) : 0;
-    const tap = per * taps, toll = castToll(g, obj) + tap + (searchesUs(obj.def) ? searchToll(g) : 0) + (killsCreature(obj.def) ? deathToll(g, wipeOf(g, obj)) : 0) + (obj.def.isCreature ? enterToll(g, obj) + ownEnterToll(g) : 0) + (toks > 0 ? toks * (enterToll(g, null) + ownEnterToll(g)) : 0) + (!obj.def.isPermanent ? gyToll(g) : 0) + (exilesNow(obj.def) ? exileToll(g) : 0);   // (an instant or sorcery goes to our graveyard: gyToll)
+    // (a306 seed-99306 g75, Reactor Raid, "As an additional cost to cast this spell, sacrifice a creature", at 2 life into an
+    // opponent's Blood Artist and Vito, Thorn of the Dusk Rose): the creature the cost sacrifices dies too
+    const sacK = (() => { const a = (obj.def.additional || []).find(x => x && x.kind === 'sacrifice' && x.what && (x.what.types || []).some(t => t === 'creature') && (!x.what.controller || x.what.controller === 'you'));
+      return a && g.bf.some(o => !o.phasedOut && o.zone === 'battlefield' && g.isCreature(o)) ? Math.max(1, +a.n || 1) : 0; })();
+    const tap = per * taps, toll = (sacK ? sacK * deathToll(g, null) : 0) + castToll(g, obj) + tap + (searchesUs(obj.def) ? searchToll(g) : 0) + (killsCreature(obj.def) ? deathToll(g, wipeOf(g, obj)) : 0) + (obj.def.isCreature ? enterToll(g, obj) + ownEnterToll(g) : 0) + (toks > 0 ? toks * (enterToll(g, null) + ownEnterToll(g)) : 0) + (!obj.def.isPermanent ? gyToll(g) : 0) + (exilesNow(obj.def) ? exileToll(g) : 0);   // (an instant or sorcery goes to our graveyard: gyToll)
     if (toll >= g.you.life || (toll >= 3 && g.you.life - toll <= Math.max(2, tap))) return true;
     // (cleanupLoss: a spell's own draws that the cleanup discard will cost; the card cast leaves the hand)
     const cl = obj.zone === 'hand' && !obj.def.isPermanent ? cleanupLoss(g, ownDraws(g, spellEffects(obj.def), obj) - 1) : 0;

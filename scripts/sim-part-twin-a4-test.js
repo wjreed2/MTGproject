@@ -390,5 +390,14 @@ row('Pendant of Prosperity', () => {
   check('Pendant: the owner puts its drawn land', g.bf.filter(x => x.def.isLand).length === lands0 + 1 && g.you.hand.some(x => x.def.name === 'Open into Wonder'), [g.bf.map(x => x.def.name), g.you.hand.map(x => x.def.name)]);
 });
 
+console.log('A creature a spell\'s additional cost sacrifices pays the opponents\' dies tolls, a drain\'s gain coming back too (a306 seed-99306 g75)');
+row('Vito, Thorn of the Dusk Rose', () => {
+  for (const [life, vito, cast] of [[2, true, false], [2, false, true], [6, true, true]]) {
+    const { g, log } = turn(["Altar's Reap", 'Savannah Lions', 'Swamp x30'], ['Blood Artist', 'Vito, Thorn of the Dusk Rose', 'Island x8'], (H, g) => {
+      H.put('op:Blood Artist'); if (vito) H.put('op:Vito, Thorn of the Dusk Rose'); puts(H, 'me', 'Swamp', 2); H.put('me:Savannah Lions'); H.put("me:Altar's Reap", 'hand'); g.you.life = life; });
+    check(`Altar's Reap at ${life} life into Blood Artist${vito ? ' and Vito' : ''}: ${cast ? 'cast' : 'held'}, alive`, did(log, /\] cast Altar's Reap/) === cast && g.you.life > 0, log.filter(x => /cast|life|out|sacrific/.test(x)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
