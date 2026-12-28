@@ -23,7 +23,8 @@
 //            'player'   one player the ability names without targeting: `player` 'evt' (the event's player: "that player",
 //                       "them", "that opponent"), 'evt_ctl' (the controller of the event's object: "its controller", "that
 //                       creature's controller", "that land's controller"), 'aim_ctl' (the controller of the permanent an
-//                       earlier part targeted: "…and 2 damage to that creature's controller"), 'host_ctl' ("enchanted
+//                       earlier part targeted: "…and 2 damage to that creature's controller"), 'to_ctl' (the controller of the creature the event's damage was dealt to:
+//                       Greatbow Doyen's "that creature's controller"), 'host_ctl' ("enchanted
 //                       creature's controller"), 'enchanted' (the enchanted player), 'chosen' (the chosen player / opponent),
 //                       'defending' (the defending player), 'src_ctl' (the controller of the source an earlier part named:
 //                       "that source's controller"), 'owner' (its owner), 'attacked' (the player or planeswalker the
@@ -917,6 +918,11 @@ if (/\bwould (?:deal|be dealt)\b[^.]*\binstead\b/.test(at + ' ' + own) && a && (
     else if (/\band (?:each|all) [a-z ,'-]*?(?:creature|planeswalker|permanent)s?\b/.test(toW)) { rd.unread = 'and each … that player controls: ' + toW.trim().slice(0, 60); return rd; }
     // (or after "…to that creature" that is the aimed one: Kamahl's Sledge's threshold sentence, effects.js dmgPlayerRef follows it)
     if (ref === 'ctl') rd.player = prev && prev.rd && (prev.rd.to === 'aim' || (prev.rd.to === 'it' && prev.rd.it === 'aim' && prev.rd.after)) ? 'aim_ctl' : 'evt_ctl';
+    // tw a210 game 27 (Greatbow Doyen: "Whenever an Archer you control deals damage to a creature, that Archer deals that much damage to
+    // that creature's controller": Legolas dealt 20 to its own controller): with a dealer that is not "a creature", "that creature" is
+    // the creature dealt the damage (the event's `to`), 'to_ctl'
+    { const tm = rd.player === 'evt_ctl' && /\bto that creature'?s controller\b/.test(toW) && /^whenever (?:a|an|one or more) ([a-z ]+?) deals? (?:combat |noncombat )?damage to a creature\b/.exec(at.trim());
+      if (tm && !/^(?:[a-z]+ )?creatures?\b/.test(tm[1])) rd.player = 'to_ctl'; }
   } else if (/^choose target\b/.test(bw || own) && e.target && e.target.n_targets && /\bto that (?:creature|permanent|planeswalker)\b/.test(toW)) {
     // "Choose target creature or planeswalker. … deals that much damage to that permanent" (Galvanic Discharge): its own target
     const kinds = aimKindsOf('target ' + (/^choose target ([a-z ]+?)(?:\.| you control| an opponent controls|$)/.exec(bw || own) || [, 'creature'])[1]) || { creature: true };

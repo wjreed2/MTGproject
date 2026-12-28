@@ -50,5 +50,14 @@ row('Toralf, God of Fury', () => {
   check('no trigger fizzles', !H.log(/fizzles/, 99).length, H.log(/fizzles/, 9));
 });
 
+console.log('"Whenever an Archer you control deals damage to a creature, that Archer deals that much damage to that creature\'s controller" (a210 game 27: Legolas dealt 20 to its own controller at 3 life)');
+row('Greatbow Doyen', () => {
+  const H = table(['Greatbow Doyen', 'Elvish Archers', 'Prey Upon', 'Forest x20'], ['Llanowar Elves', 'Plains x8']);
+  H.put('me:Greatbow Doyen'); H.put('me:Elvish Archers'); H.put('op:Llanowar Elves');
+  H.cast('me:Prey Upon');
+  check('the Archer (3 power) fights the Elves: 3 to the Elves\' controller, none to its own', H.G('op').you.life === 37 && H.G('me').you.life === 40 && H.G('op2').you.life === 40, H.life());
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
