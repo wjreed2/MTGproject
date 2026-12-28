@@ -26895,7 +26895,7 @@ function estimate(g, list, ctx) {
   // creature gets +1/+0 until end of turn", activated ten times at a land with no counter on anything, Phyrexian life down to 1): a
   // removal of counters from a target permanent, and what it pays for by the counter, are nothing with no counter on any permanent
   { const r0 = (list || [])[0], fr = r0 && r0.target && r0.target.object;
-    if (r0 && r0.op === 'remove_counter' && !r0.rdMove && r0.target.n_targets && fr && (fr.types || []).includes('permanent') && /^remove up to (x|\w+) counters from target permanent\.?$/i.test(String(r0.text || '')) && g.bf
+    if (r0 && r0.op === 'remove_counter' && !r0.rdMove && r0.target && r0.target.n_targets && fr && (fr.types || []).includes('permanent') && /^remove up to (x|\w+) counters from target permanent\.?$/i.test(String(r0.text || '')) && g.bf
       && list.slice(1).every(x => x && x.n && /\bcounters? removed this way\b/i.test(String(x.n.formula || x.text || '')))) {
       let any = true; try { any = (g.table ? g.table.games : [g]).some(h => h.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && Object.values(o.counters || {}).some(n => n > 0))); } catch (_) { any = true; }
       if (!any) return 0;

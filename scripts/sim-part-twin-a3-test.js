@@ -615,5 +615,25 @@ row('Zenith Flare', () => {
   check('three Renewed Faith there: cast, 3 damage dealt and 3 life gained', b.log.some(s => /cast Zenith Flare/.test(s)) && b.g.you.life === 43, [b.log, b.g.you.life]);
 });
 
+console.log('With "Equip abilities you activate that target this creature cost {2} less" out, an equip is not aimed at a creature it can\'t target (z302 game 35: Wrecking Ball Arm at Cloud, Ex-SOLDIER in Lightning Greaves, Skullclamp at Helitrooper in them: both "fizzle (no legal target)")');
+row('Helitrooper', () => {
+  const go = (eq, host) => { const H = table([eq, 'Isamaru, Hound of Konda', 'Red XIII, Proud Warrior', 'Helitrooper', 'Lightning Greaves', 'Forest x20'], ['Plains x8']); const g = H.G('me');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    puts(H, 'me', 'Forest', 7); const E = H.put('me:' + eq); const os = ['Isamaru, Hound of Konda', 'Red XIII, Proud Warrior', 'Helitrooper'].map(n => H.put('me:' + n));
+    const lg = H.put('me:Lightning Greaves'); lg.attachedTo = os.find(o => o.def.name === host); g.dirty();
+    H.t.active = g; g.phase = 'main1';
+    const r = H.activate('me:' + eq, 0); return { r, log: H.log(null, 8), on: (E.attachedTo || { def: {} }).def.name }; };
+  const a = go('Wrecking Ball Arm', 'Isamaru, Hound of Konda'), b = go('Skullclamp', 'Helitrooper');
+  check('Wrecking Ball Arm: onto Red XIII (Isamaru has shroud), nothing fizzles', a.r === true && a.on === 'Red XIII, Proud Warrior' && !a.log.some(s => /fizzles/.test(s)), a);
+  check('Skullclamp: not onto Helitrooper (shroud), nothing fizzles', b.r === true && b.on && b.on !== 'Helitrooper' && !b.log.some(s => /fizzles/.test(s)), b);
+});
+
+console.log('A "remove counters" step with no target is estimated without a crash (b301 games 51 and 89: "Cannot read properties of undefined (reading \'n_targets\')")');
+row('remove_counter untargeted', () => {
+  const H = table(['Hill Giant', 'Plains x8']); const g = H.G('me'); const src = H.put('me:Hill Giant');
+  let v = null, err = null; try { v = require('../engine2/sim/effects').estimate(g, [{ op: 'remove_counter', text: 'Remove those counters.' }], { src }); } catch (e) { err = e.message; }
+  check('no crash', err === null && typeof v === 'number', err);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
