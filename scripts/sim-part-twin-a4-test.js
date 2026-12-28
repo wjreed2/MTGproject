@@ -399,5 +399,15 @@ row('Vito, Thorn of the Dusk Rose', () => {
   }
 });
 
+console.log('A cast that leaves no mana for an opponent\'s Rhystic Study pays for the draw drains it sets off (a306 seed-99306 g33)');
+row('Queza, Augur of Agonies', () => {
+  // (3 Mountains + the drawn Forest = 4: Hill Giant with nothing left for {1}; 4 Mountains + Forest: {1} paid)
+  for (const [life, lands, cast] of [[1, 3, false], [1, 4, true], [5, 3, true]]) {
+    const { g, log } = turn(['Hill Giant', 'Swamp x30'], ['Rhystic Study', 'Queza, Augur of Agonies', 'Island x8'], (H, g) => {
+      H.put('op:Rhystic Study'); H.put('op:Queza, Augur of Agonies'); puts(H, 'me', 'Mountain', lands); H.put('me:Hill Giant', 'hand'); g.you.life = life; });
+    check(`Hill Giant at ${life} life with ${lands} Mountains: ${cast ? 'cast' : 'held'}, alive`, did(log, /\] cast Hill Giant/) === cast && g.you.life > 0, log.filter(x => /cast|life|out|pay/.test(x)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

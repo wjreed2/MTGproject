@@ -2082,6 +2082,15 @@ function makePilot(options) {
     for (const q of qs) { const t = q && q.rec && q.rec.a && q.rec.a.trigger; if (!t || t.event !== 'cast_spell' || !q.evt || !q.evt.opp || q.evt.opp.game !== g) continue;
       for (const e of q.rec.a.effects || []) if (e && (e.op === 'damage' || e.op === 'lose_life') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && /^(?:any|that_player|controller|target_player|target_opponent)$/.test(String(e.target.who || '')) && !(e.target.object && (e.target.object.types || []).length)) n += +e.n.value || 0; }
     return n; };
+  // what one card h draws costs its opponents at worst: h's own "whenever you draw a card" losses aimed at an opponent (Queza, Augur of
+  // Agonies), a drain's gain coming back through h's lifegain triggers
+  const theirDrawToll = h => { let n = 0;
+    for (const o of h.bf) { if (o.phasedOut) continue;
+      for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'draw' || t.condition || t.once_each_turn || (t.controller_scope && t.controller_scope !== 'you')) continue;
+        if (t.subject && t.subject.controller && t.subject.controller !== 'you') continue;
+        for (const e of r.a.effects || []) if (e && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && /^(?:each_opponent|target_opponent|target_player|any)$/.test(String(e.target.who || '')) && !(e.target.object && (e.target.object.types || []).length)) {
+          n += +e.n.value || 0; if (e.op === 'drain') { const gb = gainBack(h); n += (+e.n.value || 0) * gb.per + gb.fixed; } } } }
+    return n; };
   const castToll = (g, obj) => {
     if (!g.table || !obj || !obj.def) return 0;
     let n = pendingCastToll(g);
@@ -2152,6 +2161,16 @@ function makePilot(options) {
               if (fit) n += Math.ceil((+die.sides + 1) / 2);
               continue;
             }
+          }
+          // (a306 seed-99306 g33, Uncivil Unrest cast with every mana at 1 life into an opponent's Rhystic Study, "you may draw a card
+          // unless that player pays {1}", beside its Queza, Augur of Agonies, "Whenever you draw a card, target opponent loses 1 life"):
+          // the draw we leave no mana to stop sets off their draw drains
+          if (!hits.length && h !== g) {
+            const rh = (r.a.effects || []).find(e => e && e.op === 'draw' && !e.condition && e.n && e.n.kind === 'fixed' && /\bunless that player pays \{(\d+)\}/i.test(String(e.text || '')));
+            if (rh) { const need = +/\{(\d+)\}/.exec(String(rh.text))[1], spare = (g.available ? g.available() : 0) - (freeCastNow ? 0 : +obj.def.mv || 0);
+              let ok2 = true; try { ok2 = !t.subject || F.matches(h, Object.assign({}, t.subject, { controller: null }), obj, o, obj) !== false; } catch (_) { ok2 = true; }
+              if (ok2 && spare < need) n += (+rh.n.value || 1) * theirDrawToll(h);
+              continue; }
           }
           if (!hits.length) {
             if (!(r.a.effects || []).some(e => e && e.op === 'modal' && e.rd && e.rd.by === 'discard')) continue;
