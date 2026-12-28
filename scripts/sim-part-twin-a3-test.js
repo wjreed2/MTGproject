@@ -787,5 +787,14 @@ row('Jawbone Skulkin', () => {
   check('a summoning-sick Hill Giant (red): activated at it', b.some(s => /activate Jawbone Skulkin/.test(s)) && b.some(s => /Hill Giant gains haste/.test(s)), b);
 });
 
+console.log('"Exile each creature you control. Return those cards … at the beginning of the next end step" is not cast with no creature of ours (f301 game 53: Ghostway on turn 2)');
+row('Ghostway', () => {
+  const { log } = turn(['Ghostway', 'Plains x20'], ['Hill Giant', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Plains', 2); H.put('me:Ghostway', 'hand'); H.put('op:Hill Giant');
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  check('no creature of ours: not cast', !log.some(s => /cast Ghostway/.test(s)), log);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
