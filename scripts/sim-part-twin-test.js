@@ -3162,5 +3162,30 @@ row('Kenrith, the Returned King: "Target player gains 5 life" is worth nothing u
   }
 });
 
+// u (mix326 g2: Grab the Reins' "Sacrifice a creature. Grab the Reins deals damage equal to that creature's power to any target." chosen
+// with no creature of ours): a sacrifice of one of ours with none there, and the damage off its power, are worth nothing
+// (effects.estimate sacrifice_forced, sacNone)
+row('Grab the Reins: not cast with no creature anywhere; takes the opponent\'s Grizzly Bears when it is there', () => {
+  for (const bears of [false, true]) {
+    const { log } = turn(['Grab the Reins', 'Mountain x20'], bears ? ['Grizzly Bears', 'Plains x8'] : null, (H, g) => {
+      puts(H, 'me', 'Mountain', 4); if (bears) H.put('op:Grizzly Bears'); g.move(g.you.library.find(o => o.def.name === 'Grab the Reins'), 'hand'); });
+    const cast = did(log, /^\[1\] cast Grab the Reins/), m1 = did(log, /choosing mode 1 of 2/);
+    check(bears ? 'Grizzly Bears: mode 1' : 'nothing: not cast', bears ? cast && m1 : !cast, log.filter(s => /Grab|mode|gain control|sacrifice/.test(s)));
+  }
+});
+
+// u (mix306 g22: Gnostro, Voice of the Crags' "{T}: Choose one. X is the number of spells you've cast this turn. • Scry X." taken with
+// no spell cast that turn, Gnostro tapped instead of attacking): a scry, surveil or mill counted off something that counts 0 now is
+// worth nothing (effects.estimate scry; an X the words define, not one chosen)
+row('Gnostro, Voice of the Crags: "Scry X" is worth nothing with no spell cast this turn, something after Soul-Scar Mage', () => {
+  for (const cast of [false, true]) {
+    const H = mk({ me: ['Gnostro, Voice of the Crags', 'Soul-Scar Mage', 'Mountain x20'], op: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    puts(H, 'me', 'Mountain', 2); const gn = H.put('me:Gnostro, Voice of the Crags');
+    if (cast) { H.put('me:Soul-Scar Mage', 'hand'); H.cast('me:Soul-Scar Mage'); H.settle(); }
+    const o = gn.def.activated[0].a.effects[0].modes.options.find(x => x[0].op === 'scry'), v = ER.estimate(g, o, { src: gn });
+    check(cast ? 'one spell cast: worth something' : 'none cast: 0', cast ? v > 0 : v === 0, v);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

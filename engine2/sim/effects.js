@@ -26924,6 +26924,14 @@ function estimate(g, list, ctx) {
       let ps = [1]; try { const cs = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && F.matches(g, e.rd.f, o, ctx && ctx.src)); ps = g.pilot.chooseSacAny(g, cs, (ctx && ctx.src) || (ctx && ctx.estDef ? { def: ctx.estDef } : undefined)) || []; } catch (_) { ps = [1]; }
       if (!ps.length) { sacNone = true; continue; }
     }
+    // (u mix326 g2: Grab the Reins' "Sacrifice a creature. Grab the Reins deals damage equal to that creature's power to any target."
+    // chosen with no creature of ours): a sacrifice of one of ours with none of ours there sacrifices nothing, and the amount read off
+    // the creature it sacrificed (read/amount 'stat' of 'that' / 'sacrificed' / 'it') is none
+    if (e.op === 'sacrifice_forced' && !sacNone && e.target && e.target.who === 'you' && !e.target.n_targets && e.target.object && !e.target.object.all && !(e.rd && e.rd.any) && (e.target.object.types || []).length && g.bf) {
+      let some = true; try { some = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && F.matches(g, Object.assign({}, e.target.object, { controller: null }), o, ctx && ctx.src)); } catch (_) { some = true; }
+      if (!some) { sacNone = true; continue; }
+    }
+    if (sacNone && e.op === 'damage' && e.n && e.n.kind === 'variable' && (() => { try { const r = require('./read/amount').read(e.n); return r.what === 'stat' && ['that', 'sacrificed', 'it'].includes(String(r.of || '')); } catch (_) { return false; } })()) continue;
     // (u mix296 g2, mix211 g16 and four more: Cathartic Pyre's "Discard up to two cards, then draw that many cards" chosen over 3 damage,
     // with a hand the AI keeps whole, discarding none): the AI's own pick (pilot chooseDiscardUpTo) of none is worth nothing, and
     // "draw that many" after it draws none
@@ -27200,7 +27208,12 @@ function estimate(g, list, ctx) {
         // cast on turn two with no creature: the AI names itself (who target_player), so the amount is read for us)
         if (n == null && e.n && e.n.kind !== 'fixed' && e.target && e.target.who === 'target_player' && g.you) try { n = F.quantity(g, e.n, Object.assign(Object.create(ctx || {}), { announcing: true, tpNow: { self: true } }), 1); } catch (_) { n = null; }
         if (n !== 0) v += 0.25; break; }
-      case 'scry': case 'surveil': case 'mill': case 'attach': v += 0.25; break;
+      case 'scry': case 'surveil': case 'mill': case 'attach': {
+        // (u mix306 g22: Gnostro, Voice of the Crags' "{T}: Choose one. X is the number of spells you've cast this turn. • Scry X."
+        // taken with no spell cast, Gnostro tapped for nothing): a look at the library counted off something that counts 0 now (an X the
+        // words define, not one chosen) is nothing
+        if (e.op !== 'attach' && e.n && e.n.kind !== 'fixed' && (e.n.kind !== 'x' || e.n.formula) && g.you) { let q = null; try { q = F.quantity(g, e.n, Object.assign(Object.create(ctx || {}), { announcing: true }), 1); } catch (_) { q = null; } if (q === 0) break; }
+        v += 0.25; break; }
       case 'modal': v += Math.max(0, ...((e.modes && e.modes.options) || []).map(o => estimate(g, o, ctx))); break;
       case 'branch': case 'repeat_for_each': v += estimate(g, e.sub, ctx); break;
       default: break;

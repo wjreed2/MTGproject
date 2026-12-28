@@ -4194,6 +4194,42 @@ row('Azula, Ruthless Firebender: summoning sick beside Grizzly Bears, its self-p
   }
 });
 
+// u (mix329 g4: Olivia's Attendants' "deals 1 damage to any target" aimed at the opponent behind Gisela, Blade of Goldnight, "Prevent
+// all damage that would be dealt to you and permanents you control", with another opponent open): damage is not aimed where all of
+// it would be prevented while another target takes it (chooseDamageTargets, prevent.js peek)
+row("Olivia's Attendants: its ping goes to the open opponent, not the one behind Gisela, Blade of Goldnight", () => {
+  const { log } = turn(["Olivia's Attendants", 'Mountain x20'], ['Gisela, Blade of Goldnight', 'Plains x8'], (H, g) => {
+    lands(H, 6, 'Mountain'); H.put("me:Olivia's Attendants"); H.put('op:Gisela, Blade of Goldnight'); });
+  const act = did(log, /^\[1\] activate Olivia's Attendants/), walled = log.some(s => /is prevented \(Gisela/.test(s));
+  check('activated, nothing prevented', act && !walled, log.filter(s => /Olivia|prevented|life/.test(s)).slice(0, 6));
+});
+
+// u (mix346 g9: Primal Bellow's "Target creature gets +1/+1 until end of turn for each Forest you control" cast before combat on
+// Ayumi, the Last Visitor, just cast and summoning sick, then no attack): a pump whose amount is only its words (read/pump.js rd.p /
+// rd.t, so much per one of a count) is a combat trick as one with the numbers in the data is (trickOf)
+row('Primal Bellow: not cast before combat; cast on Grizzly Bears once it attacks', () => {
+  for (const sick of [true, false]) {
+    let bears = null;
+    const H = mk({ me: ['Primal Bellow', 'Forest x20'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    lands(H, 7, 'Forest'); bears = H.put('me:Grizzly Bears'); g.move(g.you.library.find(o => o.def.name === 'Primal Bellow'), 'hand');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { if (sick) bears.sick = true; real.mainPhase(g); }, main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0).map(s => s.trim());
+    const iC = log.findIndex(x => /^\[1\] cast Primal Bellow/.test(x)), iA = log.findIndex(x => /^\[1\] attack with/.test(x));
+    check(sick ? 'summoning sick: not cast' : 'attacking: cast after the attack', sick ? iC < 0 : iA >= 0 && iC > iA, log.filter(x => /Bellow|attack|target/.test(x)));
+  }
+});
+
+row("a land whose colours need another land is judged by what it makes now: with Plains and Sol Ring out, the Swamp is played over Tainted Field and Lotho, Corrupt Shirriff cast (mix358 g12)", () => {
+  const r = turn(['Lotho, Corrupt Shirriff', 'Tainted Field', 'Sol Ring', 'Swamp', 'Plains x30'], ['Plains x8'], (H, g) => { lands(H, 1, 'Plains'); H.put('me:Sol Ring'); H.put('me:Tainted Field', 'hand'); H.put('me:Swamp', 'hand'); H.put('me:Lotho, Corrupt Shirriff', 'hand'); });
+  check('Swamp played, Lotho cast', did(r.log, /play Swamp/) && did(r.log, /cast Lotho/), r.log.filter(s => /play|cast/.test(s)));
+});
+row("an enters-trigger that may return a permanent of ours (\"up to one other\") costs nothing with none to return: Miles O'Brien, Transporter Ops is cast with only lands out (mix362 g13)", () => {
+  const r = turn(["Miles O'Brien, Transporter Ops", 'Plains x30'], ['Plains x8'], (H, g) => { lands(H, 3, 'Plains'); H.put("me:Miles O'Brien, Transporter Ops", 'hand'); });
+  check("Miles O'Brien cast", did(r.log, /cast Miles O'Brien/), r.log.filter(s => /play|cast/.test(s)));
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

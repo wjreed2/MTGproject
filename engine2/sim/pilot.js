@@ -742,6 +742,11 @@ function makePilot(options) {
           // first main phase on Tana, just cast and summoning sick): a pump for each of a count is a trick too, at one of it (the count
           // is not known here)
           else if (e.op === 'pump' && e.pump && e.n && e.n.kind === 'count' && Number.isFinite(+e.pump.p) && Number.isFinite(+e.pump.t) && +e.pump.p >= 0 && +e.pump.t >= 0 && (+e.pump.p > 0 || +e.pump.t > 0)) { p += +e.pump.p; t += +e.pump.t; single = true; per = e.n; }
+          // (u mix346 g9: Primal Bellow's "Target creature gets +1/+1 until end of turn for each Forest you control", its amount only the
+          // words (read/pump.js rd.p / rd.t: nothing fixed, +1/+1 per Forest), cast before combat on Ayumi, the Last Visitor, just cast and
+          // summoning sick): the same trick, read from its words
+          else if (e.op === 'pump' && !e.pump && e.n && e.n.kind === 'count' && e.rd && e.rd.amount && !e.rd.animate && Array.isArray(e.rd.p) && Array.isArray(e.rd.t) && +e.rd.p[0] === 0 && +e.rd.t[0] === 0
+            && +e.rd.p[1] >= 0 && +e.rd.t[1] >= 0 && (+e.rd.p[1] > 0 || +e.rd.t[1] > 0)) { p += +e.rd.p[1]; t += +e.rd.t[1]; single = true; per = e.n; }
           else if (e.op === 'put_counter' && (e.counter_kind || '+1/+1') === '+1/+1') { p += 1; t += 1; single = true; }
           else if (e.op === 'grant_keyword' && COMBAT_KW.has(String(e.keyword || '').toLowerCase())) { kws.push(String(e.keyword).toLowerCase()); single = true; }
         }
@@ -1732,10 +1737,10 @@ function makePilot(options) {
         if (es.length && es[0].op === 'prevent_damage' && es.slice(1).every(e => e.op === 'prevent_damage' || /prevented this way/i.test(String((e.condition && e.condition.text) || e.text || '')))) return -1;
         if (es.length && es.every(e => e.target && e.target.object && /\b(?:attacking|blocking)\b/i.test(String(e.target.object.text || '') + ' ' + String(e.text || '')))) return -1; }
       // "When this enters, return a creature you control to its owner's hand" with nothing else out only returns itself (Whitemane Lion).
-      if (selfEtb.some(e => e.op === 'bounce' && e.target && e.target.object && e.target.object.controller === 'you' && !(e.rd && e.rd.may)) && !g.bf.some(o => g.isCreature(o))) return 0;
+      if (selfEtb.some(e => e.op === 'bounce' && e.target && e.target.object && e.target.object.controller === 'you' && !e.target.up_to && !e.target.object.other && !(e.rd && e.rd.may)) && !g.bf.some(o => g.isCreature(o))) return 0;
       // a212 game 1 (Kor Skyfisher cast twice to return itself, beside a tapped Sol Ring and an Oblivion Ring holding a commander): an
       // enters-trigger that must return a permanent of ours, with none it would take ahead of itself (ownBounceFine), is two mana for nothing
-      { const be = selfEtb.find(e => e.op === 'bounce' && e.target && e.target.object && e.target.object.controller === 'you' && !e.target.object.all && !(e.rd && e.rd.may) && !e.condition);
+      { const be = selfEtb.find(e => e.op === 'bounce' && e.target && e.target.object && e.target.object.controller === 'you' && !e.target.object.all && !e.target.up_to && !(e.rd && e.rd.may) && !e.condition);   // (mix362 g13, Miles O'Brien's "return up to one other target …": a choice, not a cost)
         if (be) { const f = Object.assign({}, be.target.object, { controller: null });
           let ok = true; try { ok = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && F.matches(g, f, o, obj) && ownBounceFine(g, o, obj)); } catch (_) { ok = true; }
           if (!ok) return 0; } }
@@ -2086,15 +2091,23 @@ function makePilot(options) {
     // on the second) nothing next turn either: it waits behind the other lands
     const fedOnly = o => { const d = o.def; if (!d.isLand || d.intrinsicMana.length || !d.manaAbilities.length) return false;
       const ins = d.manaAbilities.map(r => parseCostMv(((r.a && r.a.cost) || {}).mana)); return ins.every(k => k > 0) && Math.min(...ins) > avail; };
+    // (mix358 g12, Tainted Field played over a Swamp with no Swamp out: its "{T}: Add {W} or {B}. Activate only if you control a
+    // Swamp" counted as both colours): a land's mana ability that asks for a land type we don't control gives nothing now
+    const condOk = r => { const m = /\bactivate only if you control an? ([a-z]+)\b/i.exec(String((r.a && r.a.text) || '')); if (!m) return true;
+      try { return g.bf.some(x => x.zone === 'battlefield' && (x.home || g) === g && F.hasSub(g, x, m[1][0].toUpperCase() + m[1].slice(1).toLowerCase())); } catch (_) { return true; } };
+    const candColours = o => { const d = o.def; if (!d.manaAbilities.some(r => !condOk(r))) return colourSet(o);
+      const raw = d.intrinsicMana.concat(d.manaAbilities.filter(condOk).map(r => JSON.stringify(r.a.effects || []))).join(' ');
+      if (/any|chosen|commander/i.test(raw)) return new Set('WUBRG');
+      return new Set((raw.match(/\b[WUBRG]\b|"mana":"[WUBRGC{}]+"/g) || []).join('').replace(/[^WUBRG]/g, '')); };
     const landScore = o => {
-      const cols = haveUnits.concat([[...colourSet(o)].join('')]), up = tapped(o) || fedOnly(o) ? 0 : 1;
+      const cols = haveUnits.concat([[...candColours(o)].join('')]), up = tapped(o) || fedOnly(o) ? 0 : 1;
       let now = 0, fixes = 0;
       for (const w of wanted) {
         const ok = payable(w.cost, cols);
         if (ok && !payable(w.cost, haveUnits)) fixes++;
         if (up && ok && w.cost.mv <= avail + 1 && (w.cost.mv === avail + 1 || !payable(w.cost, haveUnits))) now = Math.max(now, w.pr);
       }
-      return { now, fixes, up, n: colourSet(o).size };
+      return { now, fixes, up, n: candColours(o).size };
     };
     // A bounce land with no other land out only returns itself: play something else first.
     if (landsInPlay(g) < 3) { const rest = lands.filter(o => !/when this land enters, sacrifice (two|three) lands/i.test(o.def.text || '')); if (rest.length) lands = rest; else if (lands.every(o => o.zone === 'hand')) return false; }
@@ -6022,7 +6035,20 @@ function makePilot(options) {
      * after, then other opponents, at least `spec.min`. Divided damage is split as they are chosen (effects.js lethalFirst).
      */
     chooseDamageTargets(g, ctx, spec) {
-      const cs = spec.cands || [], per = spec.amount != null ? spec.amount : 0, out = [];
+      const cs0 = spec.cands || [], per = spec.amount != null ? spec.amount : 0, out = [];
+      // (u mix329 g4: Olivia's Attendants' "{2}{R}: This creature deals 1 damage to any target" aimed at the opponent behind Gisela, Blade
+      // of Goldnight, "Prevent all damage that would be dealt to you and permanents you control", with another opponent open): a target
+      // all of this damage to would be prevented by a shield that does nothing else (prevent.js full, or a standing one's peek) is
+      // passed over while there is another; the minimum is filled from all of them
+      const dsrc = spec.src || (ctx && ctx.src) || null;
+      const walled = p => { if (!p || p.self || !g.table) return false; try { const h = p.obj ? (p.obj.home || g) : (p.opp && (p.opp.game || p.opp)); if (!h || !h.you) return false;
+        const PV = require('./prevent'), rec = p.obj ? { obj: p.obj } : { pl: h }, n = Math.max(1, per || 1);
+        if (PV.full(h, dsrc, rec, false)) return true;
+        // (a standing prevention that takes all of this much: Gisela's "prevent half that damage, rounded up" of 1; not a turn's shield,
+        // a redirect, a mirror or a "may": those are the opponent's to spend or choose, and do something else)
+        if (PV.temp(h).some(sh => PV.fits(h, sh, dsrc, rec, false, n)) || PV.standing(h).some(sh => (sh.rd.redirect || sh.rd.mirror || sh.rd.then || sh.rd.may) && PV.fits(h, sh, dsrc, rec, false, n))) return false;
+        return PV.apply(h, n, dsrc, rec, { peek: true }) <= 0; } catch (_) { return false; } };
+      const cs = cs0.some(p => !p.self && !walled(p)) ? cs0.filter(p => !walled(p)) : cs0;
       const pw = o => { const h = o.home || g; return h.isCreature(o) ? h.chars(o).power : (o.counters || {}).loyalty || 0; };
       const need = o => { const h = o.home || g; return h.isCreature(o) ? Math.max(1, h.chars(o).toughness - (o.damage || 0)) : Math.max(1, (o.counters || {}).loyalty || (o.counters || {}).defense || 1); };
       const theirs = cs.filter(p => p.obj && (p.obj.home || g) !== g).sort((a, b) => pw(b.obj) - pw(a.obj));
@@ -6053,7 +6079,7 @@ function makePilot(options) {
       }
       if (first && out.length < spec.n && (!spec.divided || left > 0 || out.length < (spec.min || 0))) out.push(first);
       for (const p of players) if (out.length < (spec.min || 0) && !out.includes(p)) out.push(p);
-      for (const p of cs) if (out.length < (spec.min || 0) && !out.includes(p) && !p.self) out.push(p);
+      for (const p of cs0) if (out.length < (spec.min || 0) && !out.includes(p) && !p.self) out.push(p);
       return out.slice(0, spec.n);
     },
     /** 616.1: damage dealt to this player (or a permanent of theirs) with several replacements: the lesser. */
