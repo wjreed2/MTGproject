@@ -22566,7 +22566,10 @@ function putOf(g, e, ctx, rd, f) {
     const k = rd.anyNum ? cands.length : rd.kWords ? Math.max(0, F.quantity(g, { kind: 'variable', formula: rd.kWords }, ctx, 0) || 0) : rd.k || 1;
     if (!k) return false;
     const picks = [];
-    for (const o of ((rd.upTo || rd.anyNum) && g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, cands, k, 'battlefield') : g.pilot.chooseCards(g, cands, k, 'battlefield') || []).filter(o => cands.includes(o))) { if (picks.length >= k) break; if (o.def.isLegendary && picks.some(p => p.def.name === o.def.name)) continue; picks.push(o); }
+    // (read/play_from_zone.js slots: "a creature card and/or a land card": up to one card of each kind, chosen a kind at a time)
+    if (rd.slots) for (const t of rd.slots) { const cs = cands.filter(o => !picks.includes(o) && o.def.types.has(t) && !(o.def.isLegendary && picks.some(p => p.def.name === o.def.name)));
+      const p = cs.length ? ((g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, cs, 1, 'battlefield') : g.pilot.chooseCards(g, cs, 1, 'battlefield')) || []).find(o => cs.includes(o)) : null; if (p) picks.push(p); }
+    else for (const o of ((rd.upTo || rd.anyNum) && g.pilot.chooseUpTo ? g.pilot.chooseUpTo(g, cands, k, 'battlefield') : g.pilot.chooseCards(g, cands, k, 'battlefield') || []).filter(o => cands.includes(o))) { if (picks.length >= k) break; if (o.def.isLegendary && picks.some(p => p.def.name === o.def.name)) continue; picks.push(o); }
     if (!picks.length) return false;
     for (const pick of picks) {
       g.note(`    put ${pick.def.name} onto the battlefield`);

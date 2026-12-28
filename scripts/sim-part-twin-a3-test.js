@@ -416,5 +416,15 @@ row('Boros Charm', () => {
   check('4 damage to the other opponent, none wasted on the shielded one', H.G('op2').you.life === 36 && H.G('op').you.life === 5, [H.life(), H.log(null, 6)]);
 });
 
+console.log('"You may put a creature card and/or a land card from your hand onto the battlefield" puts one of each (v302 game 4: Yuna\'s Decision put only a land, two creatures in hand)');
+row("Yuna's Decision", () => {
+  const H = table(["Yuna's Decision", "Tromell, Seymour's Butler", 'Hill Giant', 'Forest x20']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  H.put('me:Hill Giant'); H.put("me:Tromell, Seymour's Butler", 'hand'); H.put('me:Forest', 'hand');
+  H.t.active = g; g.phase = 'main1'; H.cast("me:Yuna's Decision", { modes: [0] });
+  check('Tromell and a Forest put onto the battlefield', H.bf('me').includes("Tromell, Seymour's Butler") && H.bf('me').includes('Forest'), [H.bf('me'), H.log(null, 6)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
