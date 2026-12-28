@@ -507,5 +507,14 @@ row('Loran of the Third Path', () => {
   check('Hero: that trigger reads (its own enters)', recs.length === 1 && !TE.read(recs[0], hero.def).unread, recs.map(r => [r.a.text, TE.read(r, hero.def).unread]));
 });
 
+console.log('Mana Vault\'s {4} untap is paid when its tapped draw-step damage is near our life (a305 seed-88305 g2)');
+row('Mana Vault', () => {
+  for (const [life, untap] of [[1, true], [30, false]]) {
+    let v = null;
+    const { g, log } = turn(['Mana Vault', 'Plains x30'], ['Island x8'], (H, g) => { v = H.put('me:Mana Vault'); v.tapped = true; puts(H, 'me', 'Plains', 4); g.you.life = life; });
+    check(`a tapped Mana Vault at ${life} life with 4 Plains: ${untap ? 'untapped for {4}, alive' : 'left tapped (1 damage)'}`, untap ? (did(log, /pays \{4\}/) && g.you.life === life) : (!did(log, /pays \{4\}/) && g.you.life === life - 1), log.filter(x => /Vault|pay|untap|damage|out/.test(x)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

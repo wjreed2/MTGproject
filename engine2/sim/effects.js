@@ -23498,7 +23498,10 @@ function mayPay(g, ctx, list) {
   // Paying to untap a mana source is only worth it when the mana it makes exceeds the price (Mana Vault's {4} is not).
   if (cost && ctx.src && (list || []).every(e => e.op !== 'untap' || (e.target && e.target.object && e.target.object.or_self))
       && (list || []).some(e => e.op === 'untap') && (list || []).filter(e => e.op !== 'untap').length === 0
-      && (ctx.src.def.manaAbilities || []).length && cost.mv >= 3) return out;
+      && (ctx.src.def.manaAbilities || []).length && cost.mv >= 3
+      // (a305 seed-88305 g2, Agrus Kos at 1 life with its Mana Vault left tapped, "At the beginning of your draw step, if this artifact is
+      // tapped, it deals 1 damage to you": dead to it): unless that damage from staying tapped is 5 or more of our life's worth
+      && !((ctx.src.def.triggers || []).some(r => { const t = r.a && r.a.trigger; return t && t.condition && t.condition.metric === 'self_tapped' && (r.a.effects || []).some(x => x && (x.op === 'damage' || x.op === 'lose_life') && x.target && x.target.who === 'you' && x.n && x.n.kind === 'fixed' && g.you.life <= 5 * (+x.n.value || 1)); }))) return out;
   if (g.pilot.wantsPayFor && !g.pilot.wantsPayFor(g, ctx, list)) { g.note('    does not pay'); return out; }   // (tw r178 Brilliant Wings)
   const plan = cost ? g.planPay(cost) : null;
   if ((cost && !plan) || (life && (g.you.life <= life + 10 || g.lifeFrozen()))) return out;
