@@ -241,5 +241,15 @@ row("Warmonger's Chariot", () => {
   }
 });
 
+console.log('Below 1 life, kept in the game by an opponent\'s Abyssal Persecutor: no sweeper that destroys it (a305 game 65: Rout)');
+row('Rout', () => {
+  for (const life of [-3, 20]) {
+    const { H, g, log } = turn(['Rout', 'Plains x20'], ['Abyssal Persecutor', 'Hill Giant', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Plains', 6); H.put('me:Rout', 'hand'); H.put('op:Abyssal Persecutor'); H.put('op:Hill Giant'); g.you.life = life;
+    });
+    check(`life ${life}: ${life > 0 ? 'Rout cast' : 'Rout held, still in the game'}`, did(log, /cast Rout/) === (life > 0) && !g.eliminated, [g.eliminated, log.filter(s => /Rout|out/.test(s))]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

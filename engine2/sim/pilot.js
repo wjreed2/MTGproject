@@ -1981,6 +1981,12 @@ function makePilot(options) {
     return n; };
   const lethalSelfLoss0 = (g, obj) => {
     const d = obj && obj.def; if (!d) return false;
+    // (a305 game 65, Rout cast at 0 or less life beside every player's "can't lose" from an opponent's Abyssal Persecutor: it destroyed
+    // the Persecutor and Arahbo lost with the rest): below 1 life, no sweeper that takes the permanent keeping us in the game
+    if (g.table && g.you.life <= 0 && !d.isPermanent) { let keep = null; try { keep = g.table.cantLose(g, 'life total reached 0'); } catch (_) { keep = null; }
+      if (keep && keep.zone === 'battlefield' && keep.def) { const h = keep.home || g;
+        const wipes = (d.statics || []).flatMap(x => (x.a && x.a.effects) || []).some(e => e && /^(?:destroy|exile|bounce|sacrifice_forced|tuck)$/.test(e.op) && e.target && e.target.object && e.target.object.all && (() => { try { return F.matches(h, Object.assign({}, e.target.object, { all: null, controller: null, text: null }), keep, obj) !== false; } catch (_) { return false; } })());
+        if (wipes) return true; } }
     // (mix51, Lord of Tresserhorn cast at 1 life: "When this creature enters, you lose 2 life, …"): a permanent's own enters trigger
     // with an unconditional fixed loss of ours as large as our life
     if (d.isPermanent) {
