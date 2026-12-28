@@ -480,5 +480,13 @@ row('Obeka, Brute Chronologist', () => {
   check('Obeka: no Final Fortune loss left waiting for a later end step', !g.over && !(g.endStep || []).some(f => f && f.losesGame), (g.endStep || []).length);
 });
 
+console.log('A land drop whose own landfall draws pay an opponent\'s draw toll waits when that is our life (a306 seed-77306 g100)');
+row('Nissa, Leyline Tamer', () => {
+  for (const [life, play] of [[2, false], [4, true]]) {
+    const { g, log } = turn(['Nissa, Leyline Tamer', 'Swamp x30'], ['Scrawling Crawler', 'Island x8'], (H, g) => { H.put('op:Scrawling Crawler'); H.put('me:Nissa, Leyline Tamer'); H.put('me:Swamp', 'hand'); g.you.life = life; });
+    check(`a Swamp at ${life} life (1 after the draw step's toll) beside our Nissa under Scrawling Crawler: ${play ? 'played' : 'held'}, alive`, did(log, /\] play Swamp/) === play && g.you.life > 0, log.filter(x => /play|life|out|Crawler|Nissa/.test(x)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

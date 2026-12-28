@@ -2330,7 +2330,11 @@ function makePilot(options) {
       for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'landfall' || t.condition || t.once_each_turn) continue;
         const ctl = (t.subject || {}).controller || (t.controller_scope === 'you' ? 'you' : t.controller_scope === 'opponent' ? 'opp' : 'any');
         if (h === g ? ctl === 'opp' : ctl === 'you') continue;
-        for (const e of r.a.effects || []) if (e && (e.op === 'damage' || e.op === 'lose_life') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && !e.target.object && (e.target.who === 'controller' || (h === g && e.target.who === 'you')) && !optional(r, e)) n += +e.n.value || 0; } }
+        for (const e of r.a.effects || []) if (e && (e.op === 'damage' || e.op === 'lose_life') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && !e.target.object && (e.target.who === 'controller' || (h === g && e.target.who === 'you')) && !optional(r, e)) n += +e.n.value || 0;
+        // (a306 seed-77306 g100, a land played at 1 life beside our own Nissa, Leyline Tamer, "Landfall — Whenever a land you control
+        // enters, draw a card", under an opponent's Scrawling Crawler, "Whenever an opponent draws a card, that player loses 1 life"):
+        // our landfall's own draws pay the draw tolls
+        if (h === g) for (const e of r.a.effects || []) if (e && e.op === 'draw' && !e.condition && e.n && e.n.kind === 'fixed' && (!e.target || e.target.who === 'you') && !optional(r, e)) n += (+e.n.value || 0) * drawToll(g); } }
     return n;
   };
   // the fixed damage or life loss a permanent's own dies trigger aims at an opponent (us, at worst) or at each player
