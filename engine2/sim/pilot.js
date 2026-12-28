@@ -3197,7 +3197,11 @@ function makePilot(options) {
           if (!gys.some(h => h.you.graveyard.some(o => o.def.isCreature || h !== g))) continue;
         }
         // Not when drawing or milling yourself would run the library out.
-        if (drawsOwn(effs) && (g.you.library.length <= 20 || wouldDeck(g, 2) || (effs.every(e => e.op !== 'mill') && g.you.hand.length >= 10))) continue;   // (house C62: a draw inside a branch counts, Thrasios; C70: no more cards drawn into a hand of ten)
+        // r9 game 64 (Gleaming Splendor "{2}{W}: Two target players each draw a card" at a library of four, one opponent left): more
+        // target players than there are opponents makes us one of them
+        const liveOpps = g.table ? g.table.games.filter(h => !h.eliminated && h !== g).length : 1;
+        const drawsUs = drawsOwn(effs) || effs.some(e => e && e.op === 'draw' && e.target && e.target.who === 'target_player' && (+e.target.n_targets || 1) > liveOpps);
+        if (drawsUs && (g.you.library.length <= 20 || wouldDeck(g, 2) || (effs.every(e => e.op !== 'mill') && g.you.hand.length >= 10))) continue;   // (house C62: a draw inside a branch counts, Thrasios; C70: no more cards drawn into a hand of ten)
         // A discard cost (Anje, rummaging): only with cards to spare — madness cards we can then cast, extra lands.
         // …and on a combo plan, a discard that puts a wanted piece in the graveyard, or pays for a tutor.
         const comboDisc = c.discard && comboPlan(g) && comboState(g).missing.length && typeof c.discard === 'number'

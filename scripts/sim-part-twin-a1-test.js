@@ -859,5 +859,18 @@ row('Rushed Rebirth', () => {
   }
 });
 
+
+console.log('"Two target players each draw" with one opponent left draws us a card too: not at a short library (r9 game 64: Gleaming Splendor at a library of four, decked by the monarch draw)');
+row('Gleaming Splendor', () => {
+  for (const lib of [6, 40]) {
+    const { log, g } = turn(['Gleaming Splendor', 'Plains x60'], null, (H, g) => {
+      H.t.eliminate(H.G('op2'), 'test');
+      puts(H, 'me', 'Plains', 6); H.put('me:Gleaming Splendor');
+      while (g.you.library.length > lib) g.move(g.you.library[0], 'exile');
+    });
+    const act = log.filter(s => /activate Gleaming Splendor/.test(s)).length;
+    check(lib < 20 ? `library ${lib}: not activated` : `library ${lib}: activated`, lib < 20 ? act === 0 : act > 0, [act, g.you.library.length]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
