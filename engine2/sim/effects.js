@@ -26891,6 +26891,15 @@ function estimate(g, list, ctx) {
       const fit = g.you.hand.filter(o => o !== sp && o.def.isPermanent && names.has(o.def.name));
       return fit.length ? 1 + Math.max(...fit.map(o => o.def.isLand ? 1 : (o.def.mv || 0))) : -5;
     } }
+  // z302 game 12 (Hex Parasite's "{X}{B/P}: Remove up to X counters from target permanent. For each counter removed this way, this
+  // creature gets +1/+0 until end of turn", activated ten times at a land with no counter on anything, Phyrexian life down to 1): a
+  // removal of counters from a target permanent, and what it pays for by the counter, are nothing with no counter on any permanent
+  { const r0 = (list || [])[0], fr = r0 && r0.target && r0.target.object;
+    if (r0 && r0.op === 'remove_counter' && !r0.rdMove && r0.target.n_targets && fr && (fr.types || []).includes('permanent') && /^remove up to (x|\w+) counters from target permanent\.?$/i.test(String(r0.text || '')) && g.bf
+      && list.slice(1).every(x => x && x.n && /\bcounters? removed this way\b/i.test(String(x.n.formula || x.text || '')))) {
+      let any = true; try { any = (g.table ? g.table.games : [g]).some(h => h.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && Object.values(o.counters || {}).some(n => n > 0))); } catch (_) { any = true; }
+      if (!any) return 0;
+    } }
   // v302 game 56 (Resourceful Defense's "{4}{W}: Move any number of counters from target permanent you control onto a second target
   // permanent you control", activated twice with no counter on anything, at Tidus both times): a move with no counter on any permanent
   // it could move one from, or no second permanent to move it onto, is nothing

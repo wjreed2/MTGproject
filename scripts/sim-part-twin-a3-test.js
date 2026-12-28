@@ -580,5 +580,17 @@ row('Tam, the Possibility', () => {
   check('Liliana there: Tam activated, a proliferate', b.some(s => /activate Tam, the Possibility/.test(s)) && b.some(s => /proliferates/.test(s)), b);
 });
 
+console.log('"Remove up to X counters from target permanent" is not activated with no counter to remove (z302 game 12: Hex Parasite activated ten times at a land, paid for with Krark-Clan Ironworks and Phyrexian life down to 1)');
+row('Hex Parasite', () => {
+  const go = ctr => turn(['Hex Parasite', 'Hill Giant', 'Swamp x20'], ['Hill Giant', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Swamp', 4); H.put('me:Hex Parasite'); const hg = H.put('op:Hill Giant'); if (ctr) hg.counters = { '+1/+1': 3 };
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  }).log;
+  const a = go(false);
+  check('no counter anywhere: Hex Parasite not activated', !a.some(s => /activate Hex Parasite/.test(s)), a);
+  const b = go(true);
+  check('three +1/+1 counters on their Hill Giant: activated at it', b.some(s => /activate Hex Parasite/.test(s)), b);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
