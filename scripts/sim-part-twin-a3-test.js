@@ -644,5 +644,20 @@ row('Iron Spider, Stark Upgrade', () => {
   check('Iron Spider, Ornithopter and the uncrewed Copter get one; Hill Giant and Sol Ring none', r === true && c(is) === 1 && c(orn) === 1 && c(sc) === 1 && c(hg) === 0 && c(sr) === 0, [r, c(is), c(orn), c(sc), c(hg), c(sr), H.log(null, 6)]);
 });
 
+console.log('"Target attacking Assembly-Worker gets +2/+2" can\'t be activated with no attacking Assembly-Worker (b301 game 56: Mishra\'s Foundry activated in main 1, five times in the game)');
+row("Mishra's Foundry", () => {
+  const H = table(["Mishra's Foundry", 'Hill Giant', 'Plains x8'], ['Plains x8']); const g = H.G('me');
+  puts(H, 'me', 'Plains', 2); const mf = H.put("me:Mishra's Foundry"); const hg = H.put('me:Hill Giant');
+  H.t.active = g; g.phase = 'main1';
+  const rec = mf.def.activated.find(r => /attacking Assembly-Worker/.test(String((r.a || r).text || '')));
+  const a = g.activatable(mf, rec);
+  hg.attacking = true; const b = g.activatable(mf, rec); hg.attacking = false;
+  check('no attacker: not activatable', !a, !!a);
+  check('an attacking Hill Giant (no Assembly-Worker): not activatable', !b, !!b);
+  const d0 = hg.def; hg.def = Object.assign(Object.create(d0), { subLc: d0.subLc.concat('assembly-worker') }); hg.attacking = true; g.dirty();
+  const c = g.activatable(mf, rec); hg.attacking = false; hg.def = d0;
+  check('an attacking Assembly-Worker: activatable', !!c, !!c);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
