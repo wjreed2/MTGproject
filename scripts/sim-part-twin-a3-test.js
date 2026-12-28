@@ -105,5 +105,18 @@ row('Memnarch, the Warden', () => {
   }
 });
 
+console.log('A ritual is not cast when its own cast toll and that of what it buys take our life (a214 game 10: Mana Geyser at 3 life into Liesa, Shroud of Dusk, left at 1 with nothing cast)');
+row('Liesa, Shroud of Dusk', () => {
+  for (const life of [40, 3]) {
+    const { g, log } = turn(['Dark Ritual', 'Hypnotic Specter', 'Swamp x20', 'Craw Wurm x10'], ['Liesa, Shroud of Dusk', 'Plains x8'], (H, g) => {
+      H.put('me:Swamp'); H.put('me:Dark Ritual', 'hand'); H.put('me:Hypnotic Specter', 'hand'); H.put('op:Liesa, Shroud of Dusk'); g.you.life = life;
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const rit = log.some(s => /cast Dark Ritual/.test(s)), spec = log.some(s => /cast Hypnotic Specter/.test(s));
+    if (life === 40) check('life 40: Dark Ritual, then Hypnotic Specter (2 life each)', rit && spec && g.you.life === 36, [log, g.you.life]);
+    else check('life 3: neither cast, still at 3', !rit && !spec && g.you.life === 3, [log, g.you.life]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

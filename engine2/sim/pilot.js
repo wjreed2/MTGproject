@@ -1537,7 +1537,11 @@ function makePilot(options) {
         const avail = g.available(), after = avail - d.mv + made;
         // Its coloured mana has to be the right colour for what it is buying.
         const off = o => ((o.def.cost && o.def.cost.pips) || []).filter(pp => ![...cols].some(ch => String(pp).includes(ch))).length;
-        const reach = o => { const mv = o.def.mv + (o.isCommander ? 2 * g.you.commanderCasts : 0); return mv > avail - d.mv && mv <= after && off(o) <= avail - d.mv && fitsSpend(o); };
+        // (tw a214 game 10: Mana Geyser cast at 3 life into an opponent's Liesa, Shroud of Dusk, "Whenever a player casts a spell, they lose
+        // 2 life", left at 1 with nothing it could then cast): what the ritual buys must survive its own cast toll and that card's too
+        const tollR = g.table && !g.lifeFrozen?.() ? castToll(g, obj) : 0;
+        const tollOk = o => !g.table || g.lifeFrozen?.() || tollR + castToll(g, o) < g.you.life;
+        const reach = o => { const mv = o.def.mv + (o.isCommander ? 2 * g.you.commanderCasts : 0); return mv > avail - d.mv && mv <= after && off(o) <= avail - d.mv && fitsSpend(o) && tollOk(o); };
         g._ritual = true;
         let wants = false;
         try { wants = g.you.hand.some(o => o !== obj && !o.def.isLand && reach(o) && priority(g, o) > 0) || !!(g.commander && g.commander.zone === 'command' && reach(g.commander));
