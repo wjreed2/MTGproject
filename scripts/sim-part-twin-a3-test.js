@@ -684,5 +684,17 @@ row("Mishra's Factory", () => {
   check('an Assembly-Worker: activatable', !!b, !!b);
 });
 
+console.log('"You may put a creature or Vehicle card from your hand onto the battlefield" is not activated with none in hand (d301 game 51: Oviya, Automech Artisan with an empty hand; the rider on an artifact put this way is the put\x27s own)');
+row('Oviya, Automech Artisan', () => {
+  const go = hand => turn(['Oviya, Automech Artisan', 'Hill Giant', 'Sol Ring', 'Forest x20'], ['Plains x8'], (H, g) => {
+    puts(H, 'me', 'Forest', 2); H.put('me:Oviya, Automech Artisan'); if (hand) H.put('me:Hill Giant', 'hand'); else H.put('me:Sol Ring', 'hand');
+    for (const o of g.bf) o.sick = false;
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  const a = go(false).log, b = go(true);
+  check('only Sol Ring in hand: not activated', !a.some(s => /activate Oviya/.test(s)), a);
+  check('Hill Giant in hand: activated, Hill Giant put onto the battlefield', b.log.some(s => /activate Oviya/.test(s)) && b.H.bf('me').some(n => /^Hill Giant/.test(n)), b.log);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -27218,6 +27218,9 @@ function estimate(g, list, ctx) {
  */
 function graveyardReady(g, list, ctx, min) {
   const flat = l => (l || []).flatMap(e => ((e.op === 'branch' || e.op === 'repeat_for_each') && e.sub ? flat(e.sub) : [e]));
+  // (d301 game 51, Oviya, Automech Artisan: "… If you put an artifact onto the battlefield this way, put two +1/+1 counters on it"):
+  // a step on what was put "this way" is the put's own
+  const thisWay = new Set(flat((list || []).filter(e => e && e.op === 'branch' && e.sub && e.condition && /^if you put\b.*\bthis way$/i.test(String(e.condition.text || '').trim())).flatMap(e => e.sub)));
   list = flat(list);
   // tw a142 g8 (Invoke Calamity cast with no instant or sorcery in the graveyard or hand): a spell that only casts others from our
   // graveyard (and/or hand, as its words say) does nothing with none of them there
@@ -27231,10 +27234,11 @@ function graveyardReady(g, list, ctx, min) {
   // "{T}: You may cast an artifact spell from your hand with mana value less than or equal to the number of ingenuity counters on Lady
   // Octopus …" tapped with none that fits): an ability that only puts or casts a card of ours from hand does nothing with none there
   { const ph = (list || []).filter(e => e && e.op === 'play_from_zone' && e.zone_from === 'hand' && (!e.target || !e.target.who || e.target.who === 'you'));
-    const other = (list || []).filter(e => e && !ph.includes(e));
+    const other = (list || []).filter(e => e && !ph.includes(e) && !thisWay.has(e));
     if (ph.length && !other.length) { const src = ctx && ctx.src;
       const fits = (e, c) => { const o = e.target && e.target.object, t = String(e.text || ''), typed = !!(o && (o.types || []).length);
         if (typed && !F.matches(g, Object.assign({}, o, { zone: null, controller: null }), c, src)) return false;
+        if (!typed && /^you may put an? creature or vehicle card from your hand onto the battlefield\.?$/i.test(t.trim()) && !(c.def.types && c.def.types.has('creature')) && !(c.def.subLc || []).includes('vehicle')) return false;
         const mt = /\bcast an? ([a-z]+) spell from your hand\b/i.exec(t);
         if (mt && !typed && !(c.def.types && c.def.types.has(mt[1].toLowerCase()))) return false;
         const mc = /\bwith mana value less than or equal to the number of ([a-z]+) counters on\b/i.exec(t);
