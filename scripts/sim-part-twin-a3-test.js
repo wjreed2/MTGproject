@@ -732,5 +732,17 @@ row('Forge of Heroes', () => {
   check('a commander that entered now: activatable, a +1/+1 counter on it', !!b && ((hg2.counters || {})['+1/+1'] || 0) === 1 && !((hg.counters || {})['+1/+1']), [!!b, r, hg2.counters, H.log(null, 5)]);
 });
 
+console.log('A pump instant is not cast in main 2 after combat, with no combat left (c302 game 64, e302 game 45: Tifa\'s Limit Break cast at Cloud, Ex-SOLDIER after its attack, paid with its Treasure)');
+row('pump after combat', () => {
+  ['main2', 'main1'].forEach(ph => {
+    const H = table(["Tifa's Limit Break", 'Cloud, Ex-SOLDIER', 'Forest x8'], ['Plains x8']); const g = H.G('me');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    H.put('me:Forest'); H.put("me:Tifa's Limit Break", 'hand'); const c = H.put('me:Cloud, Ex-SOLDIER'); c.sick = false;
+    H.t.active = g; g.phase = ph; const n0 = H.log(/./, 99999).length; real.mainPhase(g); const log = H.log(/./, 99999).slice(n0);
+    if (ph === 'main2') check('main 2: not cast', !log.some(s => /cast Tifa's Limit Break/.test(s)), log);
+    else check('main 1, Cloud able to attack: cast at Cloud', log.some(s => /cast Tifa's Limit Break/.test(s)), log);
+  });
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

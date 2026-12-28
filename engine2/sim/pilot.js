@@ -1112,8 +1112,8 @@ function makePilot(options) {
     if (e.op === 'exile' && fx && fx.all && fx.zone === 'graveyard' && !fx.text && /player|opponent/.test(String(e.target.who || ''))) {
       let any = true; try { const ff = Object.assign({}, fx, { zone: null, all: null, controller: null }); any = all.some(h => h.you.graveyard.some(o => F.matches(h, ff, o, ctx && ctx.src))); } catch (_) { any = true; }
       if (!any) return true; } }
-    // (a modal spell every mode of which does nothing now)
-    if (e.op === 'modal' && !e.rd?.cost && e.modes && (e.modes.options || []).length && e.modes.options.every(o => deadNow(g, [].concat(o), ctx))) return true;
+    // (a modal spell every mode of which does nothing now; a tiered one too, one mode at a cost: c302 game 64, Tifa's Limit Break)
+    if (e.op === 'modal' && (!e.rd?.cost || e.rd.cost === 'tiered') && e.modes && (e.modes.options || []).length && e.modes.options.every(o => deadNow(g, [].concat(o), ctx))) return true;
     // tw r11 game 3 (Inspiring Call, "Draw a card for each creature you control with a +1/+1 counter on it", cast at an opponent's end
     // step with none): a count whose words only ask for a counter on each is read (F.quantity counts the counters)
     const zero = n => { if (!n || !(n.kind === 'count' || n.kind === 'variable') || (n.of && typeof n.of === 'object' && n.of.text && !/^with an? [+\-\w/]+ counters? on (?:it|them)$/i.test(String(n.of.text).trim()))) return false; let v = null; try { v = F.quantity(g, n, live, 1); } catch (_) { v = null; } return v === 0; };
@@ -1180,6 +1180,11 @@ function makePilot(options) {
       let any = true; try { const mine = o => (o.home || g) === g && o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o);
         any = g.phase === 'combat' ? g.bf.some(o => mine(o) && o.attacking) : /^(?:untap|upkeep|draw|pre|main1)$/.test(String(g.phase)) ? g.bf.some(o => mine(o) && canAttack(g, o)) : !/^(?:main2|end)$/.test(String(g.phase)); } catch (_) { any = true; }
       if (!any) return true; }
+    // (c302 game 64, e302 game 45: Tifa's Limit Break's "Target creature gets +2/+2 until end of turn" cast at Cloud, Ex-SOLDIER in our
+    // second main phase, paid with the Treasure its attack made): a pump of one creature until end of turn, from hand, after our
+    // combat does nothing
+    if (e.op === 'pump' && e.duration === 'eot' && e.target && e.target.n_targets === 1 && !(e.target.object && e.target.object.all) && g.table && g.table.active === g
+      && /^(?:main2|end)$/.test(String(g.phase)) && ctx && ctx.src && ctx.src.def && !ctx.src.def.isPermanent && (ctx.src.zone === 'hand' || ctx.src.zone === 'stack')) return true;
     // (a202 game 6: Profit // Loss, "Creatures you control get +1/+1 until end of turn", an instant cast in the first main phase, then
     // no attack into bigger blockers): a team pump from hand until end of turn, before our combat, is worth nothing while the attack
     // choice sends no creature (as attackLockHold asks it); after our combat it does nothing
