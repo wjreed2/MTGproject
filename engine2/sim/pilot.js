@@ -6434,6 +6434,9 @@ function makePilot(options) {
       let best = null;
       for (const o of g.you.hand) {
         if (!holdRemoval(g, o.def)) continue;
+        // tw a301 game 1 (Saw in Half at the end of a turn on an opponent's Overlord of the Mistmoors: two copies, four Insects): a removal
+        // whose target's controller gets copies back is no end-step answer to an opponent's creature (copyBackPick aims it at our own)
+        if (copiesBack(o.def)) continue;
         let target = null;
         for (const x of g.foreignBf()) if (canHit(g, o.def, x) && (x.isToken || !blinkSpell(o.def)) && (!target || threat(g, x) > threat(g, target))) target = x;
         if (!target || threat(g, target) < need) continue;

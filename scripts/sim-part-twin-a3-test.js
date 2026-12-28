@@ -127,5 +127,29 @@ row('Asgardian Inspiration', () => {
   const paid = H.log(/pays \{2\}/, 99).length;
   check('paid once, the card back in hand', paid === 1 && g.you.hand.some(o => o.def.name === 'Asgardian Inspiration'), [paid, H.log(/Asgardian|pays/, 20)]);
 });
+
+console.log('Saw in Half is not cast at the end of a turn on an opponent\'s creature (a301 game 1: on Kate Stewart\'s Overlord of the Mistmoors, which came back as two copies and four Insects)');
+row('Saw in Half', () => {
+  for (const spell of ['Saw in Half', 'Murder']) {
+    const H = table([spell, 'Swamp x20'], ['Plains x8'], ['Overlord of the Mistmoors', 'Plains x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    puts(H, 'me', 'Swamp', 3); H.put('me:' + spell, 'hand'); H.put('op2:Overlord of the Mistmoors');
+    H.turn('op2', {});
+    const cast = H.log(new RegExp('cast ' + spell), 9).length > 0;
+    if (spell === 'Murder') check('Murder (control): cast at the end of the turn on the Overlord', cast && !H.bf('op2').includes('Overlord of the Mistmoors'), H.log(/./, 20));
+    else check('Saw in Half: kept in hand, the Overlord left alone', !cast && H.bf('op2').filter(x => /Overlord/.test(x)).length === 1, H.log(/./, 20));
+  }
+});
+
+console.log('An additional cost of "pay 3 life" chosen among others is logged as the life paid (a301 game 5: "Bitter Triumph: pays pay life as its additional cost")');
+row('Bitter Triumph', () => {
+  const H = table(['Bitter Triumph', 'Swamp x20'], ['Hill Giant', 'Plains x8']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  puts(H, 'me', 'Swamp', 2); H.put('op:Hill Giant'); H.put('me:Bitter Triumph', 'hand');
+  H.cast('me:Bitter Triumph');
+  const l = H.log(/additional cost/, 9);
+  check('"pays 3 life"', l.some(s => /pays 3 life as its additional cost/.test(s)) && g.you.life === 37, [l, g.you.life]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
