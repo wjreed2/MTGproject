@@ -3206,6 +3206,10 @@ function makePilot(options) {
         const info = g.activatable(obj, rec);
         if (!info) continue;
         if (isAttach && info.cost && payBurnsGear(g, info.cost, obj)) continue;
+        // (a306 seed-77306 g24, Moltensteel Dragon, "{R/P}: This creature gets +1/+0 until end of turn", pumped fourteen times from 30
+        // life to 2 with no mana, for a hit that killed nobody): a pump's Phyrexian pips paid in life (choosePhyrexian: all life from
+        // 20 up, else what the mana left cannot cover: the cost's life) only while that leaves 20 life or more
+        if (effs.every(pumpLike) && info.cost && (info.cost.phy || []).length && (+info.cost.life || 0) > 0 && g.you.life - (+info.cost.life || 0) < 20) continue;
         // (a305 game 11, Mindless Automaton: "Remove two +1/+1 counters from this creature: Draw a card" with only its two counters, a
         // 0/0 after it: died for a card): removing the source's own +1/+1 counters to its death only for an ability that does more
         // than draw, gain life or look at cards

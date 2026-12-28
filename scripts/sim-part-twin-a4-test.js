@@ -488,5 +488,13 @@ row('Nissa, Leyline Tamer', () => {
   }
 });
 
+console.log('A pump\'s Phyrexian mana is paid in life only while 20 life or more is left (a306 seed-77306 g24)');
+row('Moltensteel Dragon', () => {
+  for (const [life, mtn, want] of [[30, 0, 20], [12, 3, 12]]) {
+    const { g, log } = turn(['Moltensteel Dragon', 'Swamp x30'], ['Island x8'], (H, g) => { H.put('me:Moltensteel Dragon'); puts(H, 'me', 'Mountain', mtn); g.you.life = life; });
+    check(`Moltensteel Dragon at ${life} life with ${mtn} Mountains: pumped down to ${want}, no lower`, g.you.life === want, [g.you.life, log.filter(x => /pays 2 life/.test(x)).length]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
