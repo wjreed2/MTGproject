@@ -486,5 +486,18 @@ row('Shifting Woodland', () => {
   check('with Hill Giant: becomes Hill Giant', b.some(s => /becomes a copy of Hill Giant/.test(s)), b);
 });
 
+console.log('A destroy that checks the target\'s mana value as it resolves is aimed at one it destroys (w301 games 5, 13, 57: Fatal Push at mana value 4+ creatures, none destroyed)');
+row('Fatal Push', () => {
+  const go = (elves, revolt) => { const H = table(['Fatal Push', 'Ornithopter', 'Swamp x20'], ['Hill Giant', 'Llanowar Elves', 'Plains x8']); const g = H.G('me');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    H.put('me:Swamp'); H.put('me:Fatal Push', 'hand'); H.put('op:Hill Giant'); if (elves) H.put('op:Llanowar Elves');
+    H.t.active = g; g.phase = 'main1'; if (revolt) g.move(H.put('me:Ornithopter'), 'graveyard');
+    H.cast('me:Fatal Push'); return { bf: H.bf('op'), hand: H.z('me', 'hand'), log: H.log(null, 5) }; };
+  const a = go(true, false), b = go(false, false), c = go(false, true);
+  check('Hill Giant and Llanowar Elves: the Elves destroyed', !a.bf.includes('Llanowar Elves') && a.bf.includes('Hill Giant'), a);
+  check('Hill Giant only: Fatal Push kept', b.hand.includes('Fatal Push') && b.bf.includes('Hill Giant'), b);
+  check('revolt (Ornithopter died this turn): Hill Giant destroyed', !c.bf.includes('Hill Giant'), c);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

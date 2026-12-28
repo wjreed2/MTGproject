@@ -19121,7 +19121,17 @@ function removal(g, e, ctx, act) {
   if (!T) return false;                                                     // goldfish: nothing of the opponents' to hit
   // A real table: the pilot picks the best thing an opponent controls.
   const picks = chosen(g, e, ctx, () => {
-    const cands = g.foreignBf().filter(o => F.matches(g, anyone, o, ctx.src) && !hexBars(g, o) && !g.hasKw(o, 'shroud') && !(e.op === 'destroy' && g.hasKw(o, 'indestructible')));
+    let cands = g.foreignBf().filter(o => F.matches(g, anyone, o, ctx.src) && !hexBars(g, o) && !g.hasKw(o, 'shroud') && !(e.op === 'destroy' && g.hasKw(o, 'indestructible')));
+    // w301 games 5, 13, 57 (Fatal Push, "Destroy target creature if it has mana value 2 or less", cast at Avenger of Zendikar, Ms.
+    // Bumbleflower and Ozox, none destroyed): the AI aims a destroy that checks the target's mana value as it resolves (read/destroy.js
+    // rd.ifMv) at one it destroys: the revolt line's own cap ("… 4 or less instead if …") when its condition holds now
+    if (e.op === 'destroy' && xr && xr.ifMv && !g.isHuman) {
+      let cap = xr.ifMv; try { const all = (ctx.rec && ctx.rec.a && ctx.rec.a.effects) || (ctx.src && ctx.src.def ? ctx.src.def.statics.flatMap(r => (r.a && r.a.effects) || []) : []);
+        // (the revolt line's "that creature" (samePick) is aimed as the first line is, so both name the same creature)
+        if (xr.samePick) { const first = all.find(x => x && x.op === 'destroy' && x.rd && x.rd.ifMv && !x.rd.instead); if (first) cap = first.rd.ifMv; }
+        for (const b of all) if (b && b.op === 'branch' && b.condition && F.condition(g, b.condition, { src: ctx.src }) === true) for (const x of b.sub || []) if (x && x.op === 'destroy' && x.rd && x.rd.instead && x.rd.ifMv) cap = x.rd.ifMv; } catch (_) { /* the line's own */ }
+      cands = cands.filter(o => F.matches(o.home || g, { mv_cmp: cap }, o, ctx.src));
+    }
     // "Exile X target creatures": X of them.
     // (T53: "up to X target …, where X is the number of verse counters on this enchantment": read/destroy.js nX, counted by
     // F.quantity on the data's amount; the source sacrificed as the cost is counted as it last existed)
