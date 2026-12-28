@@ -21654,6 +21654,13 @@ function gyReturn(g, e, ctx) {
         if (ok.length >= Math.min(k, 1) && ok.length) cs = ok;
       }
     }
+    // tw a301 game 43 (Colossal Grave-Reaver's "put one of them onto the battlefield" took Hydroid Krasis, 0/0 off the stack, over Hedron
+    // Crab): a creature card with toughness 0 and no counters of its own to enter with dies at once; the AI takes another while there is
+    if (!ch.isHuman && rd.to === 'battlefield' && cs.length > k) {
+      const dies = o => o.def.isCreature && o.def.baseToughness === 0 && !/\benters with (?!X\b)\S+ \+1\/\+1 counters?\b/i.test(String(o.def.text || ''));
+      const live = cs.filter(o => !dies(o));
+      if (live.length >= k) cs = live;
+    }
     // house C51 (Noxious Revival on an opponent's best card): a card returned to its owner's hand or the top of its owner's
     // library is that player's gain: the AI takes its own cards when the graveyards offer any, and of "up to" none of theirs
     if (!ch.isHuman && ch === g && (e.zone_to === 'hand' || (e.zone_to === 'library' && e.library_position === 'top')) && cs.some(o => !g.you.graveyard.includes(o))) {
