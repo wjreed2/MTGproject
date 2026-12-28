@@ -4096,6 +4096,15 @@ function makePilot(options) {
 
   /** house C46: this seat's turn is controlled by another seat's AI (Table#_ctlTurn): its turn is played to waste it. */
   const ctlWaste = g => !!(g.turnCtl && g.turnCtl.by !== g && !g.turnCtl.by.eliminated && !g.turnCtl.by._person);
+  // The spells a cap still lets us cast this turn that this one counts against ("can't cast more than one spell each turn": Rule of Law,
+  // Table#cantCastWhy max_one; "only one more spell this turn": a castBans cap), or Infinity with no cap on it
+  function castsLeft(g, obj) {
+    const T = g.table; if (!T || !obj || !obj.def) return Infinity;
+    const TBL = require('./table'); let left = Infinity;
+    try { for (const { l } of T.locksOn(g) || []) if (l.kind === 'max_one' && TBL.typesOk(obj.def, l.types)) left = Math.min(left, (l.n || 1) - g.castsThisTurn(x => TBL.typesOk(x, l.types))); } catch (_) { /* no locks read */ }
+    for (const b of T.castBans || []) if (b.cap != null && (!b.turn || b.turn === T.turnId()) && (b.seats ? b.seats.has(g.seat) : b.only ? b.only === g : !(b.opps && b.by === g))) left = Math.min(left, b.cap - g.castsThisTurn());
+    return left;
+  }
   function mainPhase(g) {
     if (ctlWaste(g)) return;
     g.comboPieces = comboNames; g.comboNear = name => comboBonus(g, name) >= 60;
@@ -4185,13 +4194,26 @@ function makePilot(options) {
           if (bait) pick = bait;
         }
 
+        // (mix270 g14, Rorix Bladewing's deck under an opponent's Rule of Law, "Each player can't cast more than one spell each turn", with
+        // 8 mana: Burnished Hart first, Wrathful Red Dragon and Count on Luck then stranded; its Linvala opponent the same with Aura of
+        // Silence before Cursed Totem): when this cast is the last one a cap lets us make this turn, the orderings above (rocks, draws,
+        // payoffs, bait first) have no second spell to serve: of the spells nearly as good under the same cap, the one that spends the most
+        if (g.table && casts.length > 1) { const left = castsLeft(g, pick.obj);
+          if (left === 1) { const paid = c => c.info.cost.generic + c.info.cost.pips.length;
+            // (a mana rock's worth is the spells it pays for, and the cap allows none more: it counts 30 less here)
+            const val = c => c.pr - (c.obj.def.isPermanent && !c.obj.def.isLand && (c.obj.def.manaAbilities || []).length ? 30 : 0);
+            const capped = casts.filter(c => c.pr > 0 && castsLeft(g, c.obj) === 1), best = Math.max(...capped.map(val));
+            const big = capped.filter(c => val(c) >= best - 25).sort((x, y) => paid(y) - paid(x) || y.pr - x.pr)[0];
+            if (big) pick = big; } }
         if (process.env.DEBUG_CMD && g.commander && g.commander.zone === 'command' && pick.obj !== g.commander && casts.some(c => c.obj === g.commander)) g.note(`    [cmd-skip] ${pick.obj.def.name} (pr ${Math.round(pick.pr)}, mv ${pick.obj.def.mv}) over commander (pr ${Math.round(casts.find(c => c.obj === g.commander).pr)}) avail ${g.available()}`);
         if (pick.mark) pick.mark();
-        const z0 = pick.obj.zone;
+        const z0 = pick.obj.zone, n0 = (g.you.castLog || []).length;
         g.cast(pick.obj, pick.info);
         // (mix209 g7: Vandalblast overloaded, refused by Game#cast with nothing to destroy, picked again 1,500 times, the turn's other
         // spells never cast): a cast Game#cast refused (the card still where it was) is not picked again this turn
-        if (!g.over && pick.obj.zone === z0 && z0 !== 'battlefield' && z0 !== 'stack') { if (!g._castNo || g._castNo.key !== g.turnKey) g._castNo = { key: g.turnKey, s: new Set() }; g._castNo.s.add(pick.obj); }
+        // (mix271 g2, Rishkar's Expertise cast, sent back to hand by an opponent's Reprieve and never cast again with 8 mana open): a cast
+        // that went through (the turn's cast log grew) and came back is no refusal
+        if (!g.over && pick.obj.zone === z0 && z0 !== 'battlefield' && z0 !== 'stack' && (g.you.castLog || []).length === n0) { if (!g._castNo || g._castNo.key !== g.turnKey) g._castNo = { key: g.turnKey, s: new Set() }; g._castNo.s.add(pick.obj); }
         continue;
       }
       // house C3 / C10 / C65 (Sage of Hours forty times with no counters, adapt with counters on, a Reconfigure granted to a creature
@@ -6697,10 +6719,22 @@ function makePilot(options) {
             if (info) return { obj: o, rec, info };
           }
           // Holding priority: with your own spell on the stack, cast a spell that copies it.
-          if (top.kind !== 'spell' || top.copy || top.obj.def.isPermanent || spellThreat(g, top.obj) < 4) return null;
-          for (const o of g.you.hand) {
+          if (top.kind !== 'spell' || top.copy || top.obj.def.isPermanent) return null;
+          const st = spellThreat(g, top.obj);
+          if (st >= 4) for (const o of g.you.hand) {
             if (o.def.isPermanent || !isInstant(o.def) || !spellEffects(o.def).some(e => e.op === 'copy_spell')) continue;
             const info = handCast(g, o);
+            if (info) return { obj: o, info };
+          }
+          // (mix268 g6, Naru Meha, Master Wizard: "Flash. When Naru Meha enters, copy target instant or sorcery spell you control",
+          // held out of the main phase for its copy and never cast in response either, so it sat in the command zone all game): a flash
+          // permanent whose own enters-trigger copies a spell of ours comes down on top of one, from hand or the command zone; the body
+          // is the card, so any spell worth a little copies
+          if (st >= 2) for (const o of g.you.hand.concat(g.you.command.filter(x => x.isCommander))) {
+            const d = o.def; if (!d.isPermanent || !RKWp.hasFlash(d)) continue;
+            const etb = (d.triggers || []).filter(r => r.a.trigger && r.a.trigger.event === 'etb' && r.a.trigger.subject && r.a.trigger.subject.or_self && !(r.a.trigger.subject.types || []).length).flatMap(r => r.a.effects || []);
+            if (!etb.some(e => e && e.op === 'copy_spell' && !(e.rd && e.rd.what === 'ability') && e.target && e.target.object && e.target.object.zone === 'stack')) continue;
+            const info = o.zone === 'command' ? g.castable(o, 'command') : handCast(g, o);
             if (info) return { obj: o, info };
           }
           return null;                                            // otherwise let it resolve

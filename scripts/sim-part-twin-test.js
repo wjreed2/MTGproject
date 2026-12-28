@@ -2835,5 +2835,78 @@ row('Yuriko, Hope from the Shadows: surveils with an empty graveyard or no oppon
   }
 });
 
+// u (mix230 g8 / g12: Elven Raft-Steerer's landfall "choose one — Tap target creature an opponent controls. / Untap target creature you
+// control." took the untap at an untapped creature of ours, with an opponent's creature to tap): untapping one target permanent of ours
+// with none of ours it could aim at tapped is worth nothing (effects.estimate untap)
+row('Elven Raft-Steerer: taps their creature with none of ours tapped; untaps ours when it is tapped', () => {
+  for (const tapped of [false, true]) {
+    const H = seat({ me: ['Elven Raft-Steerer', 'Forest x10'], op: ['Plains x8', 'Hill Giant'] }, true); const g = H.G('me'); g.phase = 'main1';
+    H.put('me:Elven Raft-Steerer'); const b = H.put('me:Grizzly Bears'); b.tapped = tapped; const hg = H.put('op:Hill Giant');
+    H.put('me:Forest'); H.settle();
+    check(tapped ? 'ours tapped: Grizzly Bears untapped, Hill Giant not tapped' : 'none of ours tapped: Hill Giant tapped', tapped ? !b.tapped && !hg.tapped : !!hg.tapped, [!!b.tapped, !!hg.tapped]);
+  }
+});
+
+// u (mix222 g3: Vannifar, Evolved Enigma's "Put a +1/+1 counter on each colorless creature you control" chosen over "Cloak a card from your
+// hand" with no colorless creature of ours, an opponent's face-down creatures counted as ours): a group of "you control" is the
+// chooser's, each opponent's board is not matched as its own (effects.estimate pump / put_counter on a group)
+row('Vannifar, Evolved Enigma: cloaks with no colorless creature of ours, an opponent\'s face-down creature notwithstanding', () => {
+  const { log } = turn(['Vannifar, Evolved Enigma', 'Island x10', 'Prime Speaker Zegana'], ['Plains x8', 'Willbender'], (H, g) => {
+    const v = H.put('me:Vannifar, Evolved Enigma'); v.sick = false; H.put('me:Grizzly Bears').sick = false; puts(H, 'me', 'Island', 2);
+    g.move(g.you.library.find(x => x.def.name === 'Prime Speaker Zegana'), 'hand');
+    const w = H.put('op:Willbender'); H.G('op').turnFaceDown(w); });
+  check('mode 1: a card cloaked', did(log, /^\[1\]\s+cloak a card/), log.filter(s => /mode|cloak/.test(s)));
+});
+
+// u (mix57 g14 and two more: Federation Field Medic's "Draw a card if you control a permanent with a counter on it" chosen over "Put a
+// +1/+1 counter on target creature" with no counter on anything of ours): a step that only happens "if you control <X>" is worth nothing
+// while that does not hold (effects.estimate)
+row('Federation Field Medic: a counter with no permanent of ours that has one; the draw with one', () => {
+  for (const ctr of [0, 1]) {
+    const H = seat({ me: ['Federation Field Medic', 'Plains x10'] }, true); const g = H.G('me'); g.phase = 'main1';
+    const b = H.put('me:Grizzly Bears'); if (ctr) b.counters = { '+1/+1': 1 }; const hand = g.you.hand.length;
+    H.put('me:Federation Field Medic'); H.settle();
+    check(ctr ? 'with a counter: draws' : 'none: a counter on a creature, no draw', ctr ? g.you.hand.length === hand + 1 : (b.counters || {})['+1/+1'] === 1 || H.ctr('me:Federation Field Medic') === 1, [g.you.hand.length - hand, b.counters]);
+  }
+});
+
+// u (mix217 g14 / mix220: Flash Thompson, Spider-Fan's "choose one or both — Tap target creature. / Untap target creature." tapped a
+// creature of ours with no opponent's creature to tap): a tap of one target creature any player controls, with no untapped one of an
+// opponent's, is worse than nothing (effects.estimate tap)
+row('Flash Thompson, Spider-Fan: never taps our own creature; taps theirs when there is one', () => {
+  for (const theirs of [false, true]) {
+    const H = seat({ me: ['Flash Thompson, Spider-Fan', 'Forest x10'], op: ['Plains x8', 'Hill Giant'] }, true); const g = H.G('me'); g.phase = 'main1';
+    const b = H.put('me:Grizzly Bears'); const hg = theirs ? H.put('op:Hill Giant') : null;
+    H.put('me:Flash Thompson, Spider-Fan'); H.settle();
+    check(theirs ? 'Hill Giant tapped, Grizzly Bears not' : 'no creature of theirs: Grizzly Bears stays untapped', !b.tapped && (!theirs || !!hg.tapped), [!!b.tapped, hg && !!hg.tapped]);
+  }
+});
+// r (rules scan, mix106 g6 and 14 more games): combat damage to a battle took its defense counters below zero ("{defense:4} ⇒
+// {defense:-1}", and planeswalkers' loyalty the same); a number of counters is never negative (122.1, 120.3h), as noncombat damage had it
+row('combat damage past a battle\'s defense leaves it with no counters, not fewer than none', () => {
+  const H = table(['Craw Wurm', 'Forest x20'], ['Invasion of Zendikar // Awakened Skyclave', 'Forest x20'], ['Forest x20']);
+  const g = H.G('me'), op = H.G('op'), op2 = H.G('op2');
+  op.pilot.chooseProtector = (gg, o, opps) => opps.find(q => q.game === op2);
+  H.t.active = op; H.cast('op:Invasion of Zendikar', { pool: ['G', 'C', 'C', 'C'], keepTurn: true }); H.settle(); H.t.active = g;
+  const iz = op.bf.find(o => /^Invasion of Zendikar/.test(o.def.name));
+  const w = H.put('me:Craw Wurm'); w.sick = false; H.settle();
+  const seen = []; const sba0 = op.sba.bind(op); op.sba = (...a) => { if (iz.counters && iz.counters.defense != null) seen.push(iz.counters.defense); return sba0(...a); };
+  g.pilot.chooseAttackers = gg => { if (gg._r) return []; gg._r = true; gg.attackPlan = new Map(); gg.walkerPlan = new Map(); const pick = gg.battlesToAttack().find(x => x.b === iz); if (!pick) return []; gg.attackPlan.set(w, pick.p); gg.walkerPlan.set(w, iz); return [w]; };
+  H.turn('me');
+  check('6 damage to 3 defense: the battle is at 0, defeated', !!iz && seen.length > 0 && seen.every(n => n >= 0) && seen.includes(0) && H.log(/no defense counters left/, 2).length > 0, [!!iz, seen, H.log(/Invasion|hits/, 4)]);
+});
+
+// u (mix243 g7, mix242 g29: Mosswort Bridge's "{G}, {T}: You may play the exiled card …" activated again after its hidden card was played:
+// "no card exiled with it — nothing to play"): a hideaway play with no card hidden is worth nothing (effects.estimate)
+row('Mosswort Bridge: not activated with no card hidden; activated with one', () => {
+  for (const hidden of [false, true]) {
+    const { log } = turn(['Mosswort Bridge', 'Forest x20', 'Hill Giant x5'], null, (H, g) => {
+      puts(H, 'me', 'Forest', 4); const mb = H.put('me:Mosswort Bridge'); mb.hidden = null; puts(H, 'me', 'Hill Giant', 4);
+      if (hidden) { const c = g.you.library.find(o => o.def.name === 'Hill Giant'); g.move(c, 'exile'); mb.hidden = c; } });
+    const act = did(log, /^\[1\] activate Mosswort Bridge/);
+    check(hidden ? 'hidden Hill Giant: activated' : 'nothing hidden: not activated', hidden ? act : !act, log.filter(s => /Mosswort|hideaway/.test(s)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -3927,6 +3927,28 @@ row("a swing that kills the last opponent through every blocker ignores the draw
     check(life === 3 ? 'the three Lions attack, the opponent dies' : 'one Lion attacks', life === 3 ? /3\u00d7 Savannah Lions/.test(atk) && r.H.G('op').you.life <= 0 : /attack with Savannah Lions$/.test(atk) && !did(r.log, /me is out/), [atk, r.g.you.library.length, r.log.filter(s => /out|wins/.test(s)).slice(0, 3)]);
   }
 });
+row("a flash creature whose enters-trigger copies a spell of ours is cast on top of one: Naru Meha, Master Wizard from hand and from the command zone copies Divination (mix268 g6)", () => {
+  for (const zone of ['hand', 'command']) {
+    const r = turn(['Divination', 'Naru Meha, Master Wizard', 'Island x30'], ['Plains x8'], (H, g) => { lands(H, 6, 'Island'); H.put('me:Divination', 'hand'); const n = H.put('me:Naru Meha, Master Wizard', zone); if (zone === 'command') { n.isCommander = true; g.commander = n; } });
+    const naru = r.g.bf.some(o => o.def.name === 'Naru Meha, Master Wizard');
+    check(`from ${zone}: Divination cast, Naru Meha responds to it`, did(r.log, /cast Divination/) && naru && did(r.log, /responds to their own Divination/) && r.log.filter(s => /me draws 2/.test(s)).length === 2, r.log.filter(s => /cast|respond|draws|copy/.test(s)).slice(0, 8));
+  }
+});
+row("the last spell a cast cap allows is the one that spends the most: under an opponent's Rule of Law, with five Mountains, Hill Giant over Mind Stone (mix270 g14)", () => {
+  for (const law of [true, false]) {
+    const r = turn(['Mind Stone', 'Hill Giant', 'Mountain x30'], ['Rule of Law', 'Plains x8'], (H, g) => { lands(H, 5, 'Mountain'); H.put('me:Mind Stone', 'hand'); H.put('me:Hill Giant', 'hand'); if (law) H.put('op:Rule of Law'); });
+    const casts = r.log.filter(s => /^\[1\] cast /.test(s));
+    check(law ? 'Rule of Law: Hill Giant is the one spell' : 'no cap: Mind Stone, then Hill Giant', law ? casts.length === 1 && /Hill Giant/.test(casts[0]) : casts.length === 2 && /Mind Stone/.test(casts[0]), casts);
+  }
+});
+row("a spell an opponent sends back to our hand is cast again when the mana is there: Rishkar's Expertise under Reprieve with twelve Forests (mix271 g2)", () => {
+  const r = turn(["Rishkar's Expertise", 'Hill Giant', 'Forest x30'], ['Reprieve', 'Plains x8'], (H, g) => {
+    for (let i = 0; i < 12; i++) H.put('me:Forest'); H.put('me:Hill Giant'); H.put("me:Rishkar's Expertise", 'hand');
+    const o = H.G('op'); o.you.hand.slice().forEach(x => o.move(x, 'library')); for (let i = 0; i < 2; i++) H.put('op:Plains'); H.put('op:Reprieve', 'hand');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') o.pilot[k] = real[k]; });
+  const casts = r.log.filter(s => /^\[1\] cast Rishkar/.test(s));
+  check('Reprieved, then cast again and resolved', did(r.log, /cast Reprieve/) && casts.length === 2 && did(r.log, /me draws 3/), r.log.filter(s => /cast|returns|draws/.test(s)));
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

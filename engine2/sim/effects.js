@@ -26871,6 +26871,10 @@ function estimate(g, list, ctx) {
     } }
   for (const e of list || []) {
     const s = side(e, ctx || {}, null);
+    // mix57 g14 (Federation Field Medic's "Draw a card if you control a permanent with a counter on it" chosen over "Put a +1/+1 counter on
+    // target creature" with no counter anywhere of ours): a step that only happens "if you control <X>" (read/branch.js k 'control') is
+    // worth nothing while that does not hold
+    if (e.condition && e.condition.rd && e.condition.rd.k === 'control' && !e.condition.rd.instead && g.you) { let ok = null; try { ok = F.condition(g, e.condition, Object.assign(Object.create(ctx || {}), { announcing: true })); } catch (_) { ok = null; } if (ok === false) continue; }
     // Hideaway: playing the hidden card is worth that card, and only when its condition holds now.
     const hid = ctx && ctx.src && ctx.src.hidden;
     const hidPlay = x => x && x.op === 'play_from_zone' && RPZ.of(x, ctx.rec && ctx.rec.a, ctx.src.def).by === 'hideaway';
@@ -26879,7 +26883,7 @@ function estimate(g, list, ctx) {
     if (!hid && ctx && ctx.src && ctx.src.def && ctx.src.zone === 'battlefield' && (hidPlay(e) || (e.op === 'branch' && (e.sub || []).some(hidPlay)))) { v -= 5; continue; }
     if (hid && (hidPlay(e) || (e.op === 'branch' && (e.sub || []).some(hidPlay)))) {
       const cond = e.condition || (e.sub || []).map(x => x.condition).find(Boolean);
-      const ok = hid.zone === 'exile' && (!cond || F.condition(g, cond, { src: ctx.src }) === true);
+      const ok = !!hid && hid.zone === 'exile' && (!cond || F.condition(g, cond, { src: ctx.src }) === true);
       v += ok ? 4 + (hid.def.mv || 0) : -5; continue;
     }
     if (/^(venture into the dungeon|you take the initiative|(then )?the ring tempts you)\.?$/i.test(String(e.text || '').trim())) { v += 2.5; continue; }
@@ -26917,6 +26921,22 @@ function estimate(g, list, ctx) {
       const f = Object.assign({}, e.target.object, { zone: null, controller: null }), gs = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
       let some = true; try { some = gs.some(h => h.you.graveyard.some(o => F.matches(g, f, o, ctx && ctx.src))); } catch (_) { some = true; }
       if (!some) { exNone = true; continue; }
+    }
+    // mix230 g8 (Elven Raft-Steerer's landfall "choose one — Tap target creature an opponent controls. / Untap target creature you control."
+    // taking the untap, aimed at an untapped creature of ours, each time): untapping one target permanent of ours, with none it could
+    // aim at tapped, does nothing
+    if (e.op === 'untap' && e.target && e.target.n_targets && e.target.object && !e.target.object.all && !e.target.object.or_self && e.target.object.controller !== 'opp' && !(e.rd && e.rd.toggle) && g.bf) {
+      const f = Object.assign({}, e.target.object, { controller: null });
+      let some = true; try { some = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && o.tapped && (o.home || g) === g && F.matches(g, f, o, ctx && ctx.src)); } catch (_) { some = true; }
+      if (!some) continue;
+    }
+    // mix217 / mix220 (Flash Thompson, Spider-Fan's "choose one or both — Tap target creature. / Untap target creature." taking the tap at
+    // a creature of ours, no opponent having one): tapping one target permanent any player controls, with no untapped one of an opponent's
+    // it could aim at, taps one of ours: worse than nothing
+    if (e.op === 'tap' && e.target && e.target.n_targets && !e.target.up_to && e.target.object && !e.target.object.all && !e.target.object.or_self && !e.target.object.controller && !(e.rd && e.rd.toggle) && g.foreignBf) {
+      const f = Object.assign({}, e.target.object, { controller: null });
+      let theirs = true; try { theirs = g.foreignBf().some(o => o.zone === 'battlefield' && !o.phasedOut && !o.tapped && F.matches(o.home || g, f, o, ctx && ctx.src)); } catch (_) { theirs = true; }
+      if (!theirs) { v -= 0.5; continue; }
     }
     switch (e.op) {
       case 'create_token': if (dmgNone && e.n && e.n.kind === 'variable' && (() => { try { return require('./read/amount').read(e.n).what === 'dealtWay'; } catch (_) { return false; } })()) break;   // (mix22 Shellshock: no creature dealt damage this way)
@@ -27047,7 +27067,7 @@ function estimate(g, list, ctx) {
         // mix22 (Roar of Jukai: "each blocked creature gets +2/+2", cast in a main phase): a pump of a group no creature is in is worth nothing
         // (mix26 Contractual Safeguard: "put a counter of that kind on each other creature you control" with no creature of ours: the same)
         if ((e.op === 'pump' || e.op === 'put_counter') && f && f.all && !f.zone && (f.types || []).length && f.types.every(t => t === 'creature') && g.bf) {
-          const gs = g.table ? g.table.games.filter(h => !h.eliminated) : [g];
+          const gs = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).filter(h => f.controller === 'you' ? h === g : f.controller === 'opp' ? h !== g : true);   // (mix222 g3: Vannifar's "each colorless creature you control" counted an opponent's face-down creatures, each matched as "you control" by its own game)
           let some = true; try { some = gs.some(h => h.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o) && F.matches(h, f, o, ctx && ctx.src))); } catch (_) { some = true; }
           if (!some) break;
         }

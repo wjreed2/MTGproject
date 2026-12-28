@@ -14701,8 +14701,8 @@ class Game {
             if (!(n > 0)) continue;
             if ((walker.home || this).shieldCounter(walker, 'damage')) continue;       // a shield counter (122.1c)
             this.noteDealt(o, walker, null, n, true, step);
-            walker.counters[ck] -= this.deifyKeep(walker, ck, n); this.noteDamage(walker, o);
-            this.note(`    ${o.def.name} hits ${walker.home.name}'s ${walker.def.name} for ${n} (${ck} ${Math.max(0, walker.counters[ck])})`);
+            walker.counters[ck] = Math.max(0, walker.counters[ck] - this.deifyKeep(walker, ck, n)); this.noteDamage(walker, o);   // (r, mix106 g6: 5 combat damage to a battle with 4 defense counters left it at -1, a planeswalker the same, "{loyalty:1} ⇒ {loyalty:-3}"; a count of counters is never below 0, 122.1, as Game#damagePermanent's)
+            this.note(`    ${o.def.name} hits ${walker.home.name}'s ${walker.def.name} for ${n} (${ck} ${walker.counters[ck]})`);
             walker.home.dirty(); walker.home.sba();
             if (ch.keywords.has('lifelink')) this.linkGain(o, n, step);
           }

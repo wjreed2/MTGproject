@@ -510,7 +510,7 @@
 },
 {
 "card": "Lizard Blades",
-"variation": "'another target creature you control': not itself, not an opponent's: no attachment",
+"variation": "'another target creature you control': not itself, not an opponent's: no activation, no attachment",
 "steps": [
 {
 "put": "me:Lizard Blades"
@@ -519,12 +519,8 @@
 "put": "op:Runeclaw Bear"
 },
 {
-"activate": "me:Lizard Blades",
-"k": 0,
-"aim": "op:Runeclaw Bear"
-},
-{
 "expect": {
+"no activation: no other creature of ours to target (601.2c)": "canact:me:Lizard Blades:no:0",
 "not attached, a creature": "iscre:me:Lizard Blades:yes",
 "bear 2/2": "pt:op:Runeclaw Bear:2:2"
 }
@@ -533,7 +529,7 @@
 },
 {
 "card": "Rabbit Battery",
-"variation": "'another target creature you control': not itself, not an opponent's: no attachment",
+"variation": "'another target creature you control': not itself, not an opponent's: no activation, no attachment",
 "steps": [
 {
 "put": "me:Rabbit Battery"
@@ -542,12 +538,8 @@
 "put": "op:Runeclaw Bear"
 },
 {
-"activate": "me:Rabbit Battery",
-"k": 0,
-"aim": "op:Runeclaw Bear"
-},
-{
 "expect": {
+"no activation: no other creature of ours to target (601.2c)": "canact:me:Rabbit Battery:no:0",
 "not attached, a creature": "iscre:me:Rabbit Battery:yes",
 "bear 2/2": "pt:op:Runeclaw Bear:2:2"
 }
@@ -556,7 +548,7 @@
 },
 {
 "card": "The Reality Chip",
-"variation": "'another target creature you control': not itself, not an opponent's: no attachment",
+"variation": "'another target creature you control': not itself, not an opponent's: no activation, no attachment",
 "steps": [
 {
 "put": "me:The Reality Chip"
@@ -565,12 +557,8 @@
 "put": "op:Runeclaw Bear"
 },
 {
-"activate": "me:The Reality Chip",
-"k": 0,
-"aim": "op:Runeclaw Bear"
-},
-{
 "expect": {
+"no activation: no other creature of ours to target (601.2c)": "canact:me:The Reality Chip:no:0",
 "not attached, a creature": "iscre:me:The Reality Chip:yes",
 "bear 2/2": "pt:op:Runeclaw Bear:2:2"
 }
