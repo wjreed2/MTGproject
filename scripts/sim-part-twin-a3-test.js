@@ -210,5 +210,21 @@ row('Merciless Executioner', () => {
   check('the Executioner sacrificed, Hill Giant (commander) kept', H.bf('me').includes('Hill Giant') && !H.bf('me').includes('Merciless Executioner'), [H.bf('me'), H.log(/sacrifice/, 9)]);
 });
 
+console.log('"Change the target of target spell or ability with a single target" is not cast at an item with two targets (a301 game 81: Bolt Bend at The Kang Dynasty\'s chapter I, two targets, did nothing)');
+row('Bolt Bend', () => {
+  for (const n of [1, 2]) {
+    const H = table(['Bolt Bend', 'Hill Giant x2', 'Mountain x20'], ['Murder', 'Plains x8']); const g = H.G('me'), op = H.G('op');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    puts(H, 'me', 'Mountain', 4); H.put('me:Hill Giant'); H.put('me:Hill Giant'); H.put('me:Bolt Bend', 'hand'); H.put('op:Murder', 'hand');
+    const giants = g.bf.filter(o => o.def.name === 'Hill Giant');
+    const src = op.you.hand.find(o => o.def.name === 'Murder');
+    const top = { kind: 'ability', label: 'Murder', g: op, obj: src, ctx: { picked: new Map([[{ op: 'destroy' }, giants.slice(0, n)]]) } };
+    const r = makePilot().respond0(g, { top, stack: [top] });
+    const bend = !!(r && r.obj && r.obj.def.name === 'Bolt Bend');
+    if (n === 1) check('one target (a Hill Giant of ours): Bolt Bend cast', bend, r && r.obj && r.obj.def.name);
+    else check('two targets: Bolt Bend kept', !bend, r && r.obj && r.obj.def.name);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -6203,6 +6203,8 @@ function makePilot(options) {
         if (top.ctx && top.ctx.picked && [...top.ctx.picked.values()].flat().some(x => x && !x.kind && x.home === g && x.zone === 'battlefield')) {
           for (const o of g.you.hand) {
             if (o.def.isPermanent || !isInstant(o.def) || !/\b(?:change the target of|choose new targets for) target (?:spell|instant or sorcery spell)\b/i.test(o.def.text || '')) continue;
+            // Bolt Bend / Redirect Lightning: "… spell or ability with a single target" can't target an item with two or more
+            if (/\bwith a single target\b/i.test(o.def.text || '') && effects.targetCount(top) !== 1) continue;
             // free when its condition holds (Deflecting Swat with a commander out), else paid
             const info = handCast(g, o);
             if (info) return { obj: o, info, aim: top };
