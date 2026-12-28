@@ -26418,9 +26418,15 @@ function runList0(g, list, ctx) {
       }
       if (ctx.announcing) { ctx.prevDid = false; continue; }
       let tk = null; if (RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def).tucked) for (const [k, v] of ctx.picked || []) if (k && k.op === 'tuck' && v && v.length) tk = v[0];   // c5 (Metamorphose)
-      const h = RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def).countered ? (ctx.countered && ctx.countered.g) || null : RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def).tucked ? (tk && tk.zone !== 'battlefield' && tk.leftCtl) || null : ctx.evt && ctx.evt.controller === 'opp' ? (ctx.evt.opp && ctx.evt.opp.game) : g;
+      // (a306 seed-99306 g44, Pendant of Prosperity under Hinata, owned by Cmdr. Troi: "This artifact's owner draws a card, then that
+      // player may put a land card from their hand onto the battlefield"): 'owner' is the artifact's owner, and the card type the words
+      // name holds when the data carries no filter (Hinata had put Eerie Interlude and Open into Wonder onto the battlefield)
+      const rdE = RPZ.of(e, ctx.rec && ctx.rec.a, ctx.src && ctx.src.def), ownS = e.target && e.target.who === 'owner' && !rdE.countered && !rdE.tucked ? ownerSeat(g, ctx) : null;
+      const h = rdE.countered ? (ctx.countered && ctx.countered.g) || null : rdE.tucked ? (tk && tk.zone !== 'battlefield' && tk.leftCtl) || null : ownS ? seatGame(g, ownS) : ctx.evt && ctx.evt.controller === 'opp' ? (ctx.evt.opp && ctx.evt.opp.game) : g;
       const f = Object.assign({}, e.target && e.target.object, { zone: null, controller: null });
-      const c = h && !h.eliminated ? h.you.hand.filter(o => F.matches(h, f, o, null)).sort((a, b) => (a.def.isLand ? 0 : a.def.mv) - (b.def.isLand ? 0 : b.def.mv)).pop() : null;
+      let kinds = null; if (!((e.target && e.target.object && e.target.object.types) || []).length) { const m = /\bmay put an? ((?:artifact|creature|enchantment|land|planeswalker|battle)(?:(?:,| or|, or) (?:artifact|creature|enchantment|land|planeswalker|battle))*) card from their hand\b/.exec(String(rdE.words || '').toLowerCase());
+        if (m) kinds = m[1].split(/,? or |, /).map(x => x.trim()).filter(Boolean); }
+      const c = h && !h.eliminated ? h.you.hand.filter(o => F.matches(h, f, o, null) && (!kinds || kinds.some(t => o.def.types.has(t)))).sort((a, b) => (a.def.isLand ? 0 : a.def.mv) - (b.def.isLand ? 0 : b.def.mv)).pop() : null;
       if (c) { g.note(`    ${h.name} puts ${c.def.name} onto the battlefield`); h.move(c, 'battlefield'); h.flush(); }
       ctx.prevDid = !!c; any = any || !!c; continue;
     }

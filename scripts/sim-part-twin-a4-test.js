@@ -378,5 +378,17 @@ row('Smaug, Wicked Worm', () => {
   }
 });
 
+console.log('"This artifact\'s owner draws a card, then that player may put a land card from their hand onto the battlefield": the owner, a land only (a306 seed-99306 g44)');
+row('Pendant of Prosperity', () => {
+  const H = table(['Open into Wonder', 'Pendant of Prosperity', 'Island x30'], ['Open into Wonder', 'Island x8']); const g = H.G('me'), o = H.G('op');
+  g.you.hand.slice().forEach(x => g.move(x, 'library')); o.you.hand.slice().forEach(x => o.move(x, 'library'));
+  H.put('me:Pendant of Prosperity'); const p = o.bf.find(x => x.def.name === 'Pendant of Prosperity');
+  check('Pendant: enters under the opponent\'s control', !!p, o.bf.map(x => x.def.name));
+  H.put('me:Open into Wonder', 'hand'); H.put('op:Open into Wonder', 'hand'); const lands0 = g.bf.filter(x => x.def.isLand).length;
+  ER.run(o, p.def.activated[0].a.effects, { src: p }); H.settle();
+  check('Pendant: no Open into Wonder put onto the battlefield', ![...g.bf, ...o.bf].some(x => x.def.name === 'Open into Wonder'), [g.bf.map(x => x.def.name), o.bf.map(x => x.def.name)]);
+  check('Pendant: the owner puts its drawn land', g.bf.filter(x => x.def.isLand).length === lands0 + 1 && g.you.hand.some(x => x.def.name === 'Open into Wonder'), [g.bf.map(x => x.def.name), g.you.hand.map(x => x.def.name)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
