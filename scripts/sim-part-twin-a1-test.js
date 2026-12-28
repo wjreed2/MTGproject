@@ -811,5 +811,17 @@ row('Memory Erosion', () => {
   }
 });
 
+console.log('"Target opponent exiles cards from the top of their library until they exile a land card" goes to an opponent with cards in their library (r4 game 34: Umbris, Fear Manifest aimed at an opponent with an empty library twenty times while another held 35 cards)');
+row('Umbris, Fear Manifest', () => {
+  for (const empty of ['op', 'op2']) {
+    const H = table(['Umbris, Fear Manifest', 'Island x60'], ['Hill Giant x3', 'Plains x30'], ['Hill Giant x3', 'Plains x30']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    const E = H.G(empty); E.you.library.slice().forEach(o => E.move(o, 'graveyard'));
+    const other = H.G(empty === 'op' ? 'op2' : 'op'), x0 = other.you.exile.length;
+    H.put('me:Umbris, Fear Manifest'); H.settle();
+    check(`${empty}'s library empty: the other opponent exiles`, other.you.exile.length > x0, [empty, other.you.exile.length - x0, H.skips()]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

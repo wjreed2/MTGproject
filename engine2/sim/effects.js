@@ -1663,8 +1663,12 @@ function chosenPlayer(g, e, ctx, ai) {
     }
     // a308 game 53 (Heartless Pillage, "Target opponent discards two cards", aimed at the opponent with the least life and an empty
     // hand): a discard goes to the default opponent while that one holds a card, else to the opponent holding the most
-    else if (who === 'target_opponent' && !g.isHuman && !g.turnCtl && !(g.thatOpp && !g.thatOpp.dead) && e.op === 'discard') {
-      const n = o => (o && o.game && o.game.you ? o.game.you.hand.length : 0), o0 = g.targetOpp();
+    // (r4 game 34, Umbris, Fear Manifest: "target opponent exiles cards from the top of their library until they exile a land card",
+    // aimed at an opponent with an empty library twenty times while another held 35 cards): an exile or mill from the library the same,
+    // by the cards in it
+    else if (who === 'target_opponent' && !g.isHuman && !g.turnCtl && !(g.thatOpp && !g.thatOpp.dead) && (e.op === 'discard' || ((e.op === 'exile' || e.op === 'mill') && (e.op === 'mill' || e.zone_from === 'library' || (e.target.object && e.target.object.zone === 'library'))))) {
+      const zone = e.op === 'discard' ? 'hand' : 'library';
+      const n = o => (o && o.game && o.game.you ? o.game.you[zone].length : 0), o0 = g.targetOpp();
       const os = o0 && n(o0) > 0 ? [] : g.livingOpps().filter(o => n(o) > 0 && !o.game.playerHexproof(g) && playerLegal(g, { opp: o }, ctx && ctx.src)).sort((a, b) => n(b) - n(a));
       pick = os.length ? { opp: os[0] } : o0 ? { opp: o0 } : null;
     }
