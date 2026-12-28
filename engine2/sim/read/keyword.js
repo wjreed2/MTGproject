@@ -1149,7 +1149,9 @@ SPECIAL.vanishing = (def, lines) => {
 function pairedMate(o) {
   const m = o && o.pairedWith, g = o && o.pairCtl;
   if (!m || !g) return null;
-  return o.zone === 'battlefield' && m.zone === 'battlefield' && g.bf.includes(o) && g.bf.includes(m) ? m : null;
+  // (a304 game 43: Eluge blinked by Deadeye Navigator's granted ability comes back as the same object, unpaired (Game#move, 400.7);
+  // the Navigator's pointer to it is no pair: the pair is mutual)
+  return o.zone === 'battlefield' && m.zone === 'battlefield' && m.pairedWith === o && g.bf.includes(o) && g.bf.includes(m) ? m : null;
 }
 // The pair's statics ("As long as this creature is paired with another creature, each of those creatures gets +4/+4" /
 // "both creatures have lifelink"): their subject is the pair. The data holds it as free words ("each of those creatures",
