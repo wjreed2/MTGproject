@@ -170,5 +170,15 @@ row('Isochron Scepter', () => {
   }
 });
 
+console.log('"Put a creature card from your hand onto the battlefield" with no such card in hand is worth no activation (a213 game 6)');
+row('Sneak Attack', () => {
+  for (const withCr of [false, true]) {
+    const { H, log } = turn(['Sneak Attack', 'Hill Giant', 'Mountain x20'], ['Plains x8'], (H) => { puts(H, 'me', 'Mountain', 2); H.put('me:Sneak Attack'); if (withCr) H.put('me:Hill Giant', 'hand'); });
+    const act = log.some(s => /activate Sneak Attack/.test(s));
+    check(`Sneak Attack, Giant in hand ${withCr}: ${withCr ? 'activated' : 'not activated'}`, act === withCr, log.filter(s => /Sneak|Giant/.test(s)));
+    check(`Sneak Attack ${withCr}: no gap`, H.skips().length === 0, H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

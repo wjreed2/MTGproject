@@ -2858,6 +2858,10 @@ function makePilot(options) {
         // with no card exiled with it, the ability does nothing (its loot was left unused, turn after turn)
         if (effs[0] && effs[0].op === 'mill' && effs[0].zone_from === 'exile' && /\bexiled with (?:this|~)\b/i.test(String(effs[0].text || ''))
           && !(g.table ? g.table.games : [g]).some(h => h.you.exile.some(o => o.exiledWith === obj))) continue;
+        // a213 game 6 (Sneak Attack's "{R}: You may put a creature card from your hand onto the battlefield" activated with no creature
+        // card in hand): a put from hand with no card there it could put does nothing
+        if (effs[0] && effs[0].op === 'play_from_zone' && effs[0].zone_from === 'hand' && effs[0].zone_to === 'battlefield' && /\bcreature card from your hand\b/i.test(String(effs[0].text || ''))
+          && !g.you.hand.some(h => h !== obj && h.def && (h.def.isCreature || (h.def.types && h.def.types.has('creature'))))) continue;
         // a209 game 4 (Isochron Scepter activated six times with nothing imprinted: "{2}, {T}: You may copy the exiled card …"): a copy of
         // the card exiled with this permanent, with none there, does nothing
         if (effs[0] && effs[0].op === 'copy_spell' && effs[0].rd && effs[0].rd.form === 'cast_copy' && effs[0].rd.of === 'exiled_with'
