@@ -3417,6 +3417,13 @@ function makePilot(options) {
         // your library" used again and again into a library of 5, decked at the next draw): a draw of our own that leaves the library
         // nearly empty is no option, not even to tick up
         const nd = (rec.a.effects || []).reduce((n, e) => n + (e && e.op === 'draw' && !e.condition && (!e.target || !e.target.who || e.target.who === 'you') && e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : 0), 0);
+        // r4 game 31 (Dihada, Binder of Wills "−3: Reveal the top four cards of your library. Put any number of legendary cards from
+        // among them into your hand and the rest into your graveyard" at a library of four, decked at the next draw): the top cards
+        // a look or reveal of our own library sends on to the graveyard ("the rest"), and a fixed mill of our own, leave it too
+        const own = e => !e.target || !e.target.who || e.target.who === 'you' || e.target.who === 'controller';
+        const effL = rec.a.effects || [], restMill = effL.some(e => e && e.op === 'mill' && own(e) && e.n && /^the rest$/i.test(String(e.n.formula || '').trim()));
+        const nm = effL.reduce((n, e) => n + (!e || e.condition || !own(e) || !e.n || e.n.kind !== 'fixed' ? 0 : e.op === 'mill' ? +e.n.value || 0 : (e.op === 'reveal' || e.op === 'look') && e.zone_from === 'library' && restMill ? +e.n.value || 0 : 0), 0);
+        if (nm > 0 && g.you.library.length <= nd + nm + 4) return { obj, rec, L: x != null ? -x : rec.loyalty, v: -1 };
         if (nd > 0 && (wouldDeck(g, nd) || g.you.library.length <= nd + 4)) return { obj, rec, L: x != null ? -x : rec.loyalty, v: -1 };
         // mix202 g44 (Professor Onyx's "+1: You lose 1 life. Look at the top three cards …" at 1 life): a fixed loss of our own life
         // (and what its draws cost under a draw punisher) as large as our life is no option either

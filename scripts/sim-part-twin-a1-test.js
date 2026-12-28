@@ -872,5 +872,18 @@ row('Gleaming Splendor', () => {
     check(lib < 20 ? `library ${lib}: not activated` : `library ${lib}: activated`, lib < 20 ? act === 0 : act > 0, [act, g.you.library.length]);
   }
 });
+
+console.log('A loyalty ability that reveals our top cards and puts the rest in the graveyard is not used at a library that short (r4 game 31: Dihada, Binder of Wills −3 at a library of four, decked at the next draw)');
+row('Dihada, Binder of Wills', () => {
+  for (const lib of [5, 40]) {
+    const { log, g } = turn(['Dihada, Binder of Wills', 'Plains x60'], null, (H, g) => {
+      puts(H, 'me', 'Plains', 3); const d = H.put('me:Dihada, Binder of Wills'); d.counters.loyalty = 4;
+      while (g.you.library.length > lib) g.move(g.you.library[0], 'exile');
+    });
+    const minus = log.filter(s => /Dihada.*−3:/.test(s)).length;
+    if (lib < 20) check(`library ${lib}: −3 not used`, minus === 0 && !g.eliminated, [log.filter(s => /Dihada/.test(s)), g.you.library.length]);
+    else check(`library ${lib}: −3 used`, minus > 0, log.filter(s => /Dihada/.test(s)));
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
