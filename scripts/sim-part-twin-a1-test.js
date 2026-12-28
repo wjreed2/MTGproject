@@ -904,5 +904,16 @@ row('The Ruinous Powers', () => {
   });
   check('no gaps', H.skips().length === 0, H.skips());
 });
+
+console.log('Choose one: a team pump no attack will use is not the mode taken when another does something (r6 game 54: Thorin\'s Last Stand pumped at 8 life, then no attack)');
+row("Thorin's Last Stand", () => {
+  const { log, H } = turn(["Thorin's Last Stand", 'Craw Wurm', 'Hill Giant', 'Plains x20', 'Mountain x10'], ['Sol Ring', 'Grizzly Bears', 'Ghalta, Primal Hunger', 'Colossal Dreadmaw', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Mountain', 3); puts(H, 'me', 'Plains', 3); H.put('me:Craw Wurm'); H.put('me:Hill Giant');
+    H.put('op:Sol Ring'); H.put('op:Grizzly Bears'); for (const n of ['Ghalta, Primal Hunger', 'Colossal Dreadmaw']) H.put('op:' + n).tapped = true;
+    g.you.life = 8; H.t.eliminate(H.G('op2'), 'test'); H.put("me:Thorin's Last Stand", 'hand');
+  });
+  const i = log.findIndex(s => /cast Thorin's Last Stand/.test(s)), atk = log.some(s => /^\[1\] attack with/.test(s));
+  check('cast: the pump only with an attack after it', i < 0 || /mode 2 of 2/.test(log[i + 1] || '') || atk, log);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -1119,6 +1119,17 @@ function makePilot(options) {
   // (a303 game 38, Traverse the Outlands "up to X basic land cards, where X is the greatest power among creatures you control" with
   // no creature: search_library too)
   const DEAD_MAG = new Set(['damage', 'draw', 'gain_life', 'lose_life', 'drain', 'mill', 'add_mana', 'search_library']);
+  // A team pump until end of turn in our own turn that no attack will use: after our combat, or before it with the attack choice
+  // sending no creature (deadStep, from hand; chooseModes, as the spell resolves)
+  function teamPumpIdle(g, e) {
+    const f = e && e.target && e.target.object;
+    if (!(e && e.op === 'pump' && f && f.all && f.controller === 'you' && !f.zone && e.duration === 'eot' && e.pump && +e.pump.p > 0 && g.table && g.table.active === g)) return false;
+    if (/^(?:main2|end)$/.test(String(g.phase))) return true;
+    if (g.phase === 'main1') { const ap = g.attackPlan, wp = g.walkerPlan; let list = null;
+      try { list = expertAttack(g); } catch (_) { list = null; } finally { g.attackPlan = ap; g.walkerPlan = wp; }
+      if (list && !list.length) return true; }
+    return false;
+  }
   function deadStep(g, e, ctx, prevDead) {
     if (!e || !g || !g.bf) return false;
     const live = Object.assign({}, ctx || {}, { announcing: true }), all = g.table ? g.table.games : [g];
@@ -1220,12 +1231,7 @@ function makePilot(options) {
     // (a202 game 6: Profit // Loss, "Creatures you control get +1/+1 until end of turn", an instant cast in the first main phase, then
     // no attack into bigger blockers): a team pump from hand until end of turn, before our combat, is worth nothing while the attack
     // choice sends no creature (as attackLockHold asks it); after our combat it does nothing
-    if (e.op === 'pump' && f && f.all && f.controller === 'you' && !f.zone && e.duration === 'eot' && e.pump && +e.pump.p > 0 && g.table && g.table.active === g
-      && ctx && ctx.src && ctx.src.def && ctx.src.zone === 'hand') {
-      if (/^(?:main2|end)$/.test(String(g.phase))) return true;
-      if (g.phase === 'main1') { const ap = g.attackPlan, wp = g.walkerPlan; let list = null;
-        try { list = expertAttack(g); } catch (_) { list = null; } finally { g.attackPlan = ap; g.walkerPlan = wp; }
-        if (list && !list.length) return true; } }
+    if (ctx && ctx.src && ctx.src.def && ctx.src.zone === 'hand' && teamPumpIdle(g, e)) return true;
     // house82 game 11 (Warhorn Blast, "Creatures you control get +2/+1 until end of turn", cast in the first main phase for 5 with every
     // opponent behind Ghostly Prison / Windborn Muse, no mana left to attack): a team pump until end of turn before our combat is
     // worth nothing when what is left after paying for it cannot pay any opponent's attack tax for one attacker
@@ -4710,6 +4716,10 @@ function makePilot(options) {
       // tw a29 game 30 (Plunge into Darkness): a mode that opens with a payment of life the AI would make 0 of is left when there is
       // another (choose one) (only that: a quantity the probe cannot see yet reads 0, Cemetery Desecrator's -X/-X)
       if ((M.choose || 1) === 1 && legal.length > 1 && g.table) { let lv = legal; try { lv = legal.filter(i => { const os = [].concat((M.options || [])[i]); return !(payAnyLife(os[0]) && deadNow(g, os, ctx)); }); } catch (_) { lv = legal; } if (lv.length && lv.length < legal.length) legal = lv; }
+      // r6 game 54 (Thorin's Last Stand cast for its "Destroy target artifact or enchantment" mode, then "Creatures you control get
+      // +2/+1 until end of turn" chosen as it resolved, at 8 life with no attack after it): a team pump no attack will use is left
+      // when there is another mode (choose one)
+      if ((M.choose || 1) === 1 && legal.length > 1 && g.table) { let lv = legal; try { lv = legal.filter(i => { const os = [].concat((M.options || [])[i]).filter(Boolean); return !(os.length && os.every(x => teamPumpIdle(g, x))); }); } catch (_) { lv = legal; } if (lv.length && lv.length < legal.length) legal = lv; }
       // house mix65 game 41 (Test of Priorities at sorcery speed: "Exile target creature you control. Return that card … at the beginning
       // of the next end step" taken on a commander with no enters-trigger over "Surveil 2, then draw a card"): a mode that blinks a
       // creature of ours is left, when there is another, while none it could take has an enters-trigger to re-use and nothing on the
