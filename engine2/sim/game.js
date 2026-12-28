@@ -2302,7 +2302,7 @@ class Game {
       const chg = k.changelingIfCreature && obj.def.types.has('creature') && !obj.def.changeling;   // e2 (Moritte): changeling if it's a creature
       if (k.name || k.legendary || k.setTypes || k.snow || chg) { const d0 = obj.def, key = '_ex' + [k.name, k.legendary, (k.setTypes || []).join('_'), k.snow, chg].join('|'); obj.def = d0[key] || (d0[key] = (() => {
         const nd = Object.create(d0);
-        if (k.name) { const own = (obj.frontDef || d0).name || ""; nd.name = own.toLowerCase() === String(k.name).toLowerCase() ? own : k.name; if (d0.name && d0.name !== nd.name) nd.copyName = d0.name; }   // (tw a17: Sakashima as Eluge: the copied "Whenever Eluge attacks" names the copied card, read/trigger_*.js names)
+        if (k.name) { const own = (obj.frontDef || d0).name || ""; nd.name = own.toLowerCase() === String(k.name).toLowerCase() ? own : k.name; if (d0.name && d0.name !== nd.name) nd.copyName = d0.copyName || d0.name; }   // (tw a17: Sakashima as Eluge: the copied "Whenever Eluge attacks" names the copied card, read/trigger_*.js names)
         if (k.legendary) { nd.isLegendary = true; nd.supertypes = new Set([...(d0.supertypes || []), 'legendary']); }
         if (k.snow) { nd.supertypes = new Set([...(nd.supertypes || d0.supertypes || []), 'snow']); nd.isSnow = true; }
         if (chg) nd.changeling = true;
@@ -8646,9 +8646,16 @@ class Game {
           if (sc.length && !this.targetsAvailable(sc, obj)) return null; }
         // tw a76 game 9 (Mages' Contest): "You and target spell's controller bid life" needs a spell on the stack to target (601.2c)
         { const bid = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).filter(e => e && e.op === 'lose_life' && /^you and target spell's controller bid life\b/i.test(String(e.text || '').trim())); if (bid.length && !this.targetsAvailable(bid, obj)) return null; }
+        // r12 game 17 (Bolt Bend, "Change the target of target spell or ability with a single target", cast at Bogardan Hellkite's
+        // trigger aimed at two creatures: nothing changed): a spell that changes the target of a spell or ability needs one on the
+        // stack with a target (with a single target when the words say so) (601.2c)
+        { const rt = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).find(e => e && e.op === 'choose' && !e.condition && e.rd && e.rd.form === 'retarget' && !e.rd.hold && e.target && e.target.n_targets && !e.target.up_to);
+          if (rt && /^change the target of target (?:spell or ability|spell|activated or triggered ability)\b/i.test(String(rt.text || '').trim())) { const T = this.table, k = String(rt.rd.kind || '');
+            const ok = it => it && it.obj !== obj && (it.kind === 'spell' ? /\bspell\b/.test(k) : /\bability\b/.test(k)) && (rt.rd.single ? effects.targetCount(it) === 1 : effects.targetCount(it) >= 1);
+            if (!T || !T.stack.some(ok)) return null; } }
         // b70 (Too Evil to Stay Dead, "Choose target creature card in your graveyard …", cast on turn three with an empty graveyard):
         // a required target card in a graveyard, the spell's first step: none there, no cast (601.2c)
-        { const gyT = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).filter(e => e && (e.op === 'reanimate' || e.op === 'exile' || e.op === 'return_from_gy') && !e.condition && e.target && e.target.n_targets && !e.target.up_to && e.target.object && e.target.object.zone === 'graveyard' && (effects.isTargeted(e) || (e.op !== 'reanimate' && /^exile target card\b/i.test(String(e.text || '')))));   // (tw a26 Mizzix's Mastery: "Exile target card that's an instant or sorcery from your graveyard" with none there)
+        { const gyT = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).filter(e => e && (e.op === 'reanimate' || e.op === 'exile' || e.op === 'return_from_gy') && !e.condition && e.target && e.target.n_targets && !e.target.up_to && e.target.object && e.target.object.zone === 'graveyard' && (effects.isTargeted(e) || (e.op !== 'reanimate' && /^(?:exile|choose) target card\b/i.test(String(e.text || '')))));   // (tw a26 Mizzix's Mastery: "Exile target card that's an instant or sorcery from your graveyard" with none there)
           const allRe = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).flatMap(e => [e].concat((e && e.sub) || [])).filter(e => e && e.op === 'reanimate');
           // (Too Evil's teamwork: another reading of the target, "instead choose target creature card": the first one's mana value limit is not binding)
           const t0 = gyT[0] && (allRe.length === 1 ? gyT[0] : Object.assign({}, gyT[0], { target: Object.assign({}, gyT[0].target, { object: Object.assign({}, gyT[0].target.object, { mv_cmp: null }) }) }));
@@ -9065,7 +9072,9 @@ class Game {
         // this way that weren't put onto the battlefield into your graveyard."; Zenith Festival: "Exile the top X cards of your library"):
         // the top X of its own library, none put back, keeps ten cards there too
         { const tx = String(d.text || '');
-          if (/\b(?:reveal|exile|mill) the top x cards of your library\b|\bmill x cards\b/i.test(tx) && !/\b(?:on the bottom|on top) of (?:your|their owner'?s?) library\b|\bshuffle\b/i.test(tx)) { x = Math.min(x, this.you.library.length - 10); if (x < xLo) return null; }
+          // (a308 game 50, Kamahl's Druidic Vow X=86 into a library of 47: "Look at the top X cards of your library. … Put the rest into
+          // your graveyard"): a look whose rest goes to the graveyard, the same
+          if ((/\b(?:reveal|exile|mill) the top x cards of your library\b|\bmill x cards\b/i.test(tx) || (/\blook at the top x cards of your library\b/i.test(tx) && /\bthe rest into your graveyard\b/i.test(tx))) && !/\b(?:on the bottom|on top) of (?:your|their owner'?s?) library\b|\bshuffle\b/i.test(tx)) { x = Math.min(x, this.you.library.length - 10); if (x < xLo) return null; }
           // (a213 game 2, The Master of Keys: "put X +1/+1 counters on it and mill twice X cards": two cards milled for each X)
           else if (/\bmill twice x cards\b/i.test(tx)) { x = Math.min(x, Math.floor((this.you.library.length - 10) / 2)); if (x < xLo) return null; } }
         // ("draw half X cards. Round down each time.": the data's "half X", the rounding in the ability's words; unsaid: up, the safer cap)
@@ -9689,7 +9698,11 @@ class Game {
         if (!this.table || !this.table.stack.some(it => it.kind === 'spell' && it.obj && it.obj !== obj && it.obj.zone === 'stack' && it.g === this && (it.obj.def.mv || 0) + (it.obj.castX || 0) === this._runX)) return false;
         continue;
       }
-      if (!f || !e.target.n_targets || e.target.up_to || f.all || f.or_self || !/\btarget\b/i.test(String(e.text || (o2 && o2.words) || f.text || 'target'))) continue;
+      // r12 game 71 (Obscura Charm's "Return target multicolored permanent card with mana value 3 or less from your graveyard to the
+      // battlefield tapped" chosen with none there, the data's target filed with no count): a "return target … card … from your
+      // graveyard" is one target all the same
+      const nT = e.target && (e.target.n_targets || (f && f.zone === 'graveyard' && e.op === 'reanimate' && /^return target\b[^.]*\bcard\b[^.]*\bfrom your graveyard\b/i.test(String(e.text || '')) ? 1 : 0));
+      if (!f || !nT || e.target.up_to || f.all || f.or_self || !/\btarget\b/i.test(String(e.text || (o2 && o2.words) || f.text || 'target'))) continue;
       const tys = f.types || [];
       if (tys.length && tys.every(t => t === 'player' || t === 'opponent' || t === 'planeswalker') && tys.some(t => t !== 'planeswalker')) continue;   // "target player or planeswalker": a player is always there
       if (/\b(any target|target player or|or player)\b/i.test(String(e.text || f.text || ''))) continue;
@@ -12301,6 +12314,7 @@ class Game {
     try {
     this._ability(obj, obj.def.name, rd.costEcho ? a.effects.filter(e => !rd.costEcho.includes(e)) : a.effects, { src: obj, x: info.x, xChosen: !!info.xChosen, activated: true, actColours: actCols, actUnits: ((info.plan && info.plan.spentUnits) || []).map(x => String(x.u || '')), removedCounters: info.rc && !info.rc.energy && (!info.rc.from || info.rc.oneOrMore) ? info.rc.n : undefined, abilityText: a.text || '', sacrificed: sacd, costTapped,
       granter: (rec.granted && rec.granter) || undefined,   // T326: the permanent granting this ability (effects.js 'granter' forms: Heliod's Punishment)
+      abilityFrom: (rec.granted && rec.from) || undefined,   // (an inherited ability, Necrotic Ooze: the card it comes from, whose name its words use; read/gain_control.js of)
       equipText: rd.equip ? (a.text || 'Equip') : null,   // P38c: an equip ability (read/activated.js rd.equip): effects.js attach reads its qualifier (rdKw.equip)
       equipHost: (ex && ex.equipHost) || info.equipHost || null, discarded: costDiscarded ? [].concat(costDiscarded) : undefined, returnedLand: costReturned, exiledWay: costExiled || (cardExiled ? [cardExiled] : undefined), costToGy: costToGy || undefined, costGyExiled: costGyExiled || undefined, removedAll: sacWay, sacrificedAll: sacWay, treasureMana: actTreasure, unattachedEq: costUnattached || undefined });
     } finally { if (avoidNow) delete obj.abTargetAvoid; if (onlyNow) delete obj.abTargetOnly; }

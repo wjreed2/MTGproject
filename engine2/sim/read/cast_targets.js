@@ -41,6 +41,8 @@ function item(words, raw, p) {
     if (/^[A-Z][a-z'-]+$/.test(raw[i]) && !STOP_UNKNOWN.has(w)) { if (p.types.length && (afterOr || p.listed)) p.either = true; else if (noun && !afterOr) return null; p.subs.push(s); noun = true; afterOr = false; continue; }
     return null;
   }
+  // a307 game 43 (For the Common Good, "copies of target token you control", cast with no token): "token" as the noun is a token permanent
+  if (!noun && p.flags.token && words[words.length - 1] === 'token' && !p.types.length && !p.subs.length) { p.types.push('permanent'); return p; }
   return noun ? p : null;
 }
 /** `segs`: the comma-separated pieces of the noun list (token arrays, as written); `tail`: the lower-case words after it. */
