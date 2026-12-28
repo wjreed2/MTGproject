@@ -5706,8 +5706,15 @@ function makePilot(options) {
     chooseSpree(g, obj, e, spare, opt) {
       const costs = g.spreeCosts(obj.def, e);
       const one = !!(opt && opt.one);   // tiered: exactly one mode (702.183)
+      // tw a301 game 23 (Great Train Heist on turn 2 with no creature: "+ {R} — Choose target opponent. Whenever a creature you control
+      // deals combat damage to that player this turn, create a tapped Treasure token"): a mode that only pays off this turn's combat
+      // damage by our creatures is worth nothing on another player's turn, after combat, or with no creature of ours to attack
+      const combatPayoff = o => o.length && o.every(x => x && /^whenever (?:a|one or more) creatures? you control deals? combat damage\b[^.]*\bthis turn$/i.test(String((x.condition && x.condition.text) || '').trim()));
+      const hitsThisTurn = () => !!g.table && g.table.active === g && ((g.phase === 'main1' || g.phase === 'upkeep' || g.phase === 'draw') ? g.bf.some(c => (c.home || g) === g && c.zone === 'battlefield' && g.isCreature(c) && !c.phasedOut && canAttack(g, c) && g.chars(c).power > 0)
+        : g.phase === 'combat' ? !!(g.combat && (g.combat.attackers || []).some(c => c.zone === 'battlefield' && g.chars(c).power > 0)) : false);
       const opts = e.modes.options.map((o, i) => {
         const c = costs[i];
+        if (c && combatPayoff(o) && !hitsThisTurn()) return { i, c, v: 0 };
         return { i, c, v: c ? effects.estimate(g, o, { src: obj, spell: true }) + (removalHits(g, o, obj) ? 1 : 0) : -Infinity };   // T120: see removalHits
       });
       if (opts.some(o => !o.c)) { g.skip(obj.def.name, 'spree mode cost unreadable (never cast)'); return null; }

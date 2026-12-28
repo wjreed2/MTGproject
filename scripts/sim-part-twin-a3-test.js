@@ -189,5 +189,26 @@ row('Aspect of Hydra', () => {
   });
   check('Llanowar Elves cast, Aspect of Hydra kept', log.some(s => /cast Llanowar Elves/.test(s)) && !log.some(s => /cast Aspect of Hydra/.test(s)), log);
 });
+
+console.log('"Put one of them onto the battlefield" does not take a 0/0 that dies at once while another card is there (a301 game 43: Colossal Grave-Reaver put Hydroid Krasis, not Hedron Crab, onto the battlefield)');
+row('Colossal Grave-Reaver', () => {
+  const H = table(['Colossal Grave-Reaver', 'Thought Scour', 'Hydroid Krasis', 'Hedron Crab', 'Island x20']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  H.put('me:Colossal Grave-Reaver'); H.put('me:Thought Scour', 'hand');
+  for (const n of ['Hedron Crab', 'Hydroid Krasis']) { const c = g.you.library.find(o => o.def.name === n); g.you.library.splice(g.you.library.indexOf(c), 1); g.you.library.unshift(c); }
+  H.cast('me:Thought Scour', { aim: 'player:me' });
+  check('Hedron Crab put onto the battlefield, Krasis left in the graveyard', H.bf('me').includes('Hedron Crab') && g.you.graveyard.some(o => o.def.name === 'Hydroid Krasis'), [H.bf('me'), H.log(/./, 15)]);
+});
+
+console.log('A creature whose own "each player sacrifices a creature" enters trigger resolves may be the one given up (a301 game 48: Merciless Executioner\'s trigger took Sephiroth, our commander)');
+row('Merciless Executioner', () => {
+  const H = table(['Merciless Executioner', 'Hill Giant', 'Swamp x20'], ['Llanowar Elves', 'Plains x8'], ['Llanowar Elves', 'Plains x8']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  H.put('me:Hill Giant'); const giant = g.bf.find(o => o.def.name === 'Hill Giant'); giant.isCommander = true;
+  H.put('op:Llanowar Elves'); H.put('op2:Llanowar Elves');
+  H.cast('me:Merciless Executioner');
+  check('the Executioner sacrificed, Hill Giant (commander) kept', H.bf('me').includes('Hill Giant') && !H.bf('me').includes('Merciless Executioner'), [H.bf('me'), H.log(/sacrifice/, 9)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
