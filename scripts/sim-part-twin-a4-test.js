@@ -444,5 +444,15 @@ row('Elesh Norn // The Argent Etchings', () => {
   }
 });
 
+console.log('A cast that blinks an opponent\'s Norin the Wary pays for the enters damage its return sets off (a305 seed-77305 g40)');
+row('Norin the Wary', () => {
+  for (const [life, ojer, cast] of [[3, true, false], [1, false, false], [2, false, true]]) {
+    const { g, log } = turn(['Hill Giant', 'Swamp x30'], ['Norin the Wary', 'General Kreat, the Boltbringer', 'Ojer Axonil, Deepest Might // Temple of Power', 'Island x8'], (H, g) => {
+      H.put('op:Norin the Wary'); H.put('op:General Kreat, the Boltbringer'); if (ojer) H.put('op:Ojer Axonil, Deepest Might // Temple of Power');
+      puts(H, 'me', 'Mountain', 3); H.put('me:Hill Giant', 'hand'); g.you.life = life; });
+    check(`Hill Giant at ${life} life into Norin and Kreat${ojer ? ' and Ojer Axonil' : ''}: ${cast ? 'cast' : 'held'}, alive`, did(log, /\] cast Hill Giant/) === cast && g.you.life > 0, log.filter(x => /cast|life|out|Norin|Kreat/.test(x)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

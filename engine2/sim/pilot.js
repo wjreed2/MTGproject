@@ -2091,6 +2091,15 @@ function makePilot(options) {
         for (const e of r.a.effects || []) if (e && (e.op === 'lose_life' || e.op === 'drain' || e.op === 'damage') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && /^(?:each_opponent|target_opponent|target_player|any)$/.test(String(e.target.who || '')) && !(e.target.object && (e.target.object.types || []).length)) {
           n += +e.n.value || 0; if (e.op === 'drain') { const gb = gainBack(h); n += (+e.n.value || 0) * gb.per + gb.fixed; } } } }
     return n; };
+  // what a creature `src` of h's entering costs us: h's own "another creature you control enters" damage or loss to each opponent (its
+  // damage replacements counted, dmgAmp)
+  const theirEnterToll = (g, h, src) => { let n = 0;
+    for (const o of h.bf) { if (o.phasedOut || o.neutered) continue;
+      for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'etb' || t.condition || t.once_each_turn || (t.controller_scope && t.controller_scope !== 'you')) continue;
+        const sub = t.subject || {}; if (sub.controller !== 'you' || (sub.other && o === src) || (sub.types && sub.types.length && !sub.types.some(x => x === 'creature' || x === 'permanent'))) continue;
+        for (const e of r.a.effects || []) if (e && (e.op === 'damage' || e.op === 'lose_life' || e.op === 'drain') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && /^(?:each_opponent|target_opponent|target_player|any)$/.test(String(e.target.who || '')) && !(e.target.object && (e.target.object.types || []).length))
+          n += (+e.n.value || 0) + (e.op === 'damage' ? dmgAmp(h, e, o, g) : 0); } }
+    return n; };
   const castToll = (g, obj) => {
     if (!g.table || !obj || !obj.def) return 0;
     let n = pendingCastToll(g);
@@ -2171,6 +2180,13 @@ function makePilot(options) {
               let ok2 = true; try { ok2 = !t.subject || F.matches(h, Object.assign({}, t.subject, { controller: null }), obj, o, obj) !== false; } catch (_) { ok2 = true; }
               if (ok2 && spare < need) n += (+rh.n.value || 1) * theirDrawToll(h);
               continue; }
+            // (a305 seed-77305 g40, Aeronaut Admiral cast at 3 life into an opponent's Norin the Wary, "When a player casts a spell …,
+            // exile Norin. Return it to the battlefield … at the beginning of the next end step", beside its General Kreat, the
+            // Boltbringer, "Whenever another creature you control enters, General Kreat deals 1 damage to each opponent", and Ojer
+            // Axonil, Deepest Might): the creature's return sets off its controller's enters drains on us this turn
+            const es = r.a.effects || [];
+            if (h.isCreature(o) && es.some(e => e && e.op === 'exile' && !e.condition && e.target && e.target.object && e.target.object.or_self) && es.some(e => e && e.op === 'reanimate' && e.target && e.target.object && e.target.object.or_self)) {
+              n += theirEnterToll(g, h, o); continue; }
           }
           if (!hits.length) {
             if (!(r.a.effects || []).some(e => e && e.op === 'modal' && e.rd && e.rd.by === 'discard')) continue;
