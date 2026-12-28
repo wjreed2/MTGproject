@@ -1065,7 +1065,9 @@ function makePilot(options) {
    * opponents this turn" at 0 and its "If this spell's prowl cost was paid" cast from hand; house7 Entrapment Maneuver "Target
    * player sacrifices an attacking creature" with no creature attacking, and the step after it that counts "that creature".
    */
-  const DEAD_MAG = new Set(['damage', 'draw', 'gain_life', 'lose_life', 'drain', 'mill', 'add_mana']);
+  // (a303 game 38, Traverse the Outlands "up to X basic land cards, where X is the greatest power among creatures you control" with
+  // no creature: search_library too)
+  const DEAD_MAG = new Set(['damage', 'draw', 'gain_life', 'lose_life', 'drain', 'mill', 'add_mana', 'search_library']);
   function deadStep(g, e, ctx, prevDead) {
     if (!e || !g || !g.bf) return false;
     const live = Object.assign({}, ctx || {}, { announcing: true }), all = g.table ? g.table.games : [g];
@@ -1133,6 +1135,11 @@ function makePilot(options) {
     // cast on turn 2 with Commander's Plate out and no creature): attaching to a creature of ours, with none, attaches nothing
     if (e.op === 'repeat_for_each' && (e.sub || []).length && e.sub.every(x => x && x.op === 'attach' && x.target && x.target.who === 'you' && x.target.object && x.target.object.controller === 'you'
       && !x.target.object.zone && (x.target.object.types || []).join() === 'creature') && !g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o))) return true;
+    // a303 game 14 (Call the Coppercoats, "Choose any number of target opponents. Create X … tokens, where X is the number of
+    // creatures those opponents control", cast with no opposing creature): "those opponents" before targets are chosen is at most
+    // all of them
+    if (e.n && e.n.kind === 'variable' && e.target && e.target.who === 'target_opponent' && /\bthose opponents\b/i.test(String(e.n.formula || ''))
+      && zero(Object.assign({}, e.n, { formula: String(e.n.formula).replace(/\bthose opponents\b/gi, 'your opponents') }))) return true;
     if (e.op === 'repeat_for_each' || e.op === 'create_token') return zero(e.n);
     // house8 (seed 20261231): Goblin War Strike with no Goblin, Battle Hymn with no creature: an amount counted now that is 0
     if (DEAD_MAG.has(e.op) && e.n && (e.n.kind === 'count' || (e.n.kind === 'variable' && /\b(?:greatest|highest|total|number of)\b/i.test(String(e.n.formula || '')) && !/\bx\b/i.test(String(e.n.formula || '')))) && zero(e.n)) return true;   // (mix11 One with the Machine with no artifact: a counted formula, never X)
@@ -1528,7 +1535,8 @@ function makePilot(options) {
       // damage, or that acts on attacking or blocking creatures, does nothing in our own main phase
       // b13 / mix9 (Second Harvest with no token, Vitalize with nothing to untap, Notorious Throng before any damage): a spell
       // every step of which does nothing on this board (deadNow; live, never the cached profile)
-      if (!d.isPermanent && g.you && deadNow(g, spellEffects(d), { src: obj })) return -1;
+      // (a303 game 14, Call the Coppercoats: its Strive cost line is no step of the spell)
+      if (!d.isPermanent && g.you && deadNow(g, spellEffects(d).filter(e => e && e.op !== 'cost_increase' && e.op !== 'cost_reduction'), { src: obj })) return -1;
       if (!d.isPermanent && isInstant(d)) { const es = spellEffects(d);
         if (es.length && es[0].op === 'prevent_damage' && es.slice(1).every(e => e.op === 'prevent_damage' || /prevented this way/i.test(String((e.condition && e.condition.text) || e.text || '')))) return -1;
         if (es.length && es.every(e => e.target && e.target.object && /\b(?:attacking|blocking)\b/i.test(String(e.target.object.text || '') + ' ' + String(e.text || '')))) return -1; }
@@ -1590,6 +1598,18 @@ function makePilot(options) {
       return b > 0 ? 40 + Math.min(10, b) : -1;
     }
     if (p.draws && g.you.library.length <= 10) return -1;        // do not deck yourself
+    // a303 game 59 (Dark Deal cast with 46 cards in hand and 29 in the library: "Each player discards all the cards in their hand, then
+    // draws that many cards minus one"): a spell whose own draws for us are the library or more decks us
+    if (!d.isPermanent && g.you.library.length < 60) {
+      let n = 0, gone = null;
+      for (const e of spellEffects(d)) { if (!e || e.condition) continue; const who = e.target && e.target.who;
+        if (e.op === 'discard' && e.n && e.n.kind === 'count' && e.n.of && e.n.of.zone === 'hand' && (who === 'you' || who === 'each_player')) { gone = g.you.hand.filter(o => o !== obj).length; continue; }
+        if (e.op !== 'draw' || (who && who !== 'you' && who !== 'each_player')) continue;
+        const m = e.n && e.n.kind === 'variable' && /^that many(?: cards)?( minus one)?$/i.exec(String(e.n.formula || '').trim());
+        if (m && gone != null) { n += Math.max(0, gone - (m[1] ? 1 : 0)); continue; }
+        let v = 0; try { v = F.quantity(g, e.n, { src: obj }, 0); } catch (_) { v = 0; } n += Number.isFinite(v) ? v : 0; }
+      if (n > 0 && n >= g.you.library.length) return -1;
+    }
     if (d.isPermanent && d.triggers && d.triggers.length) {
       // A permanent that forces draws every turn (Jin-Gitaxias: seven) only when the library can take a few turns of it.
       const mine = forcedDrawsOf(g, d, null);
@@ -1807,6 +1827,10 @@ function makePilot(options) {
     if (top && g.topLand() === top) lands = [top];
     else if (g.gyLands().length) lands = g.gyLands();
     { const ol = g.oppPlayCards ? g.oppPlayCards().filter(o => o.def.isLand) : []; if (ol.length) lands = ol; }   // trip3 (Xanathar, Sen Triplets): another player's land costs no card of ours
+    // a303 game 44 (Lotus Vale played with one untapped land, then again from the graveyard under Icetill Explorer): a land whose
+    // "If this land would enter, sacrifice two untapped lands instead" can't be paid now only goes to the graveyard (Game#move enterSac)
+    lands = lands.filter(o => { const es = o.def.rdReps && o.def.rdReps.enterSac; if (!es) return true;
+      return g.bf.filter(x => x !== o && x.zone === 'battlefield' && g.isLandObj(x) && (!es.untapped || !x.tapped) && (!es.sub || F.hasSub(g, x, es.sub)) && !g.sacProtected(x)).length >= es.n; });
     if (!lands.length) {
       // A modal double-faced card with a land on the back: play it as a land when short on lands.
       const backs = (g.handPlayBanWhy && g.handPlayBanWhy() ? [] : g.you.hand).filter(o => o.def.backDef && o.def.backDef.isLand && o.def.layout === 'modal_dfc');      // a transforming card's land back is never played from hand
@@ -2183,7 +2207,10 @@ function makePilot(options) {
         const dr = (rec.a.effects || []).filter(e => e && e.op === 'draw' && !e.condition && (!e.target || e.target.who === 'you') && e.n && e.n.kind === 'fixed'); if (!dr.length) continue;
         let fit = false;
         if (t.condition) { let rc = null; try { rc = require('./read/trigger_cast_spell').read(rec, src.def); } catch (_) { rc = null; } if (!(rc && rc.condRead)) continue; fit = ownCastFits(g, rec, src, obj); }
-        else try { fit = !t.subject || F.matches(g, t.subject, obj, src, obj); } catch (_) { fit = false; }
+        else { let rc = null; try { rc = require('./read/trigger_cast_spell').read(rec, src.def); } catch (_) { rc = null; }
+          // (a303 game 3, Jori En, Ruin Diver: "your second spell each turn" in the subject): the nth counts this cast, not the casts before it
+          if (rc && rc.nth) fit = ownCastFits(g, rec, src, obj);
+          else try { fit = !t.subject || F.matches(g, t.subject, obj, src, obj); } catch (_) { fit = false; } }
         if (fit) draws += dr.reduce((k, e) => k + (+e.n.value || 0), 0); }
       // (house43, Zopandrel cast at 1 life: Elemental Bond's "Whenever a creature you control with power 3 or greater enters, draw a
       // card" under an opponent's Sheoldred): a permanent's own enters draws, and our permanents' enters triggers that take it
@@ -2865,6 +2892,15 @@ function makePilot(options) {
         // with no card exiled with it, the ability does nothing (its loot was left unused, turn after turn)
         if (effs[0] && effs[0].op === 'mill' && effs[0].zone_from === 'exile' && /\bexiled with (?:this|~)\b/i.test(String(effs[0].text || ''))
           && !(g.table ? g.table.games : [g]).some(h => h.you.exile.some(o => o.exiledWith === obj))) continue;
+        // a303 game 8 (Mimic Vat activated the turn it was cast: "{3}, {T}: Create a token that's a copy of a card exiled with this
+        // artifact"): a copy of a card exiled with it, with none there, makes nothing (effects.js tokenCopies 'exiled_with')
+        if (effs[0] && effs[0].op === 'create_token' && effs[0].rd && effs[0].rd.copy && effs[0].rd.copy.of === 'exiled_with'
+          && !(g.table ? g.table.games : [g]).some(h => h.you.exile.some(o => o.exiledWith === obj || obj.imprinted === o || (obj.exileUntil || []).some(x => x.o === o)))) continue;
+        // a303 games 61 / 45 (Spymaster's Vault "Target creature you control connives X, where X is the number of creatures that died
+        // this turn"; Ellyn Harbreeze "Look at the top X cards of your library, where X is the number of tokens you created this turn",
+        // each activated at X = 0): an ability that opens on drawing or looking at a counted number of cards, 0 now, does nothing
+        { const e0 = effs[0], fm = e0 && (e0.op === 'draw' || e0.op === 'look_at') && e0.n && (e0.n.kind === 'variable' || e0.n.kind === 'x') && /^(?:x,? where x is )?(the number of .+)$/i.exec(String(e0.n.formula || '').trim());
+          if (fm && !/\{X\}/i.test(String(c.mana || ''))) { let v = null; try { v = F.quantity(g, { kind: 'variable', formula: fm[1] }, { src: obj, announcing: true }, null); } catch (_) { v = null; } if (v === 0) continue; } }
         // (mix56, Orcish Artillery at 3 life: "deals 2 damage to any target and 3 damage to you"): an ability whose fixed damage or
         // life loss to us, with its life cost, is all of our life
         { const self = effs.filter(e => e && !e.condition && e.n && e.n.kind === 'fixed' && ((e.op === 'damage' && ((e.rd && e.rd.to === 'you') || (e.target && e.target.who === 'you' && !e.target.object))) || (e.op === 'lose_life' && (!e.target || e.target.who === 'you'))))

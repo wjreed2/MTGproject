@@ -366,5 +366,98 @@ row('The Destined Thief', () => {
   check('no gap (the AI reads the trigger as it weighs the attack)', H.skips().length === 0, H.skips());
 });
 
+console.log('"Whenever you cast your second spell each turn": a cast weighed against a draw toll counts the draw its nth makes (a303 game 3: Jori En, Ruin Diver, "filter" gap 95 times)');
+row('Jori En, Ruin Diver', () => {
+  const H = table(['Jori En, Ruin Diver', 'Lightning Bolt', 'Shock', 'Llanowar Elves', 'Mountain x20']); const g = H.G('me');
+  H.t.active = g; for (const x of H.t.games) x.phase = x === g ? 'main1' : 'opp';
+  H.put('me:Jori En, Ruin Diver'); for (const n of ['Lightning Bolt', 'Shock', 'Llanowar Elves']) H.put('me:' + n, 'hand');
+  const h0 = g.you.hand.length;
+  H.cast('me:Lightning Bolt', { pool: ['R'], aim: 'player:op', keepTurn: true }); H.settle();
+  H.cast('me:Shock', { pool: ['R'], aim: 'player:op', keepTurn: true }); H.settle();
+  check('second spell: draws one', g.you.hand.length === h0 - 1, [g.you.hand.length - h0]);
+  // the pilot weighing a cast under an opponent's Underworld Dreams reads the same trigger (the gap's source)
+  const { H: H2, g: g2, log } = turn(['Jori En, Ruin Diver', 'Lightning Bolt', 'Shock', 'Mountain x20'], ['Underworld Dreams', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Mountain', 2); H.put('me:Jori En, Ruin Diver'); H.put('me:Lightning Bolt', 'hand'); H.put('me:Shock', 'hand'); H.put('op:Underworld Dreams'); g.you.life = 2;   // (its draw step costs 1)
+  });
+  check('at 1 life under Underworld Dreams: the second spell (its Jori En draw kills) not cast; alive', g2.you.life > 0 && log.filter(s => /^\[\d\] cast /.test(s)).length <= 1, [log, g2.you.life]);
+  check('no gap', H.skips().length === 0 && H2.skips().length === 0, [H.skips(), H2.skips()]);
+});
+
+console.log('A spell whose tokens or lands are counted on a board that gives 0 is not cast (a303 game 14: Call the Coppercoats with no opposing creature; game 38: Traverse the Outlands with no creature)');
+row('Call the Coppercoats', () => {
+  for (const wurm of [false, true]) {
+    const { log } = turn(['Call the Coppercoats', 'Plains x20'], ['Craw Wurm', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Plains', 4); H.put('me:Call the Coppercoats', 'hand'); if (wurm) H.put('op:Craw Wurm');
+    });
+    const cast = log.some(s => /cast Call the Coppercoats/.test(s));
+    check(`opposing creature ${wurm}: cast ${wurm}`, cast === wurm, log);
+  }
+});
+row('Traverse the Outlands', () => {
+  for (const giant of [false, true]) {
+    const { log } = turn(['Traverse the Outlands', 'Hill Giant', 'Forest x20'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Forest', 5); H.put('me:Traverse the Outlands', 'hand'); if (giant) H.put('me:Hill Giant'); else g.move(H.find('me:Hill Giant'), 'exile');
+    });
+    const cast = log.some(s => /cast Traverse the Outlands/.test(s));
+    check(`a creature of ours ${giant}: cast ${giant}`, cast === giant, log);
+  }
+});
+
+console.log('"If this land would enter, sacrifice two untapped lands instead" is not played without two untapped lands (a303 game 44: Lotus Vale to the graveyard, then again from it under Icetill Explorer)');
+row('Lotus Vale', () => {
+  for (const two of [false, true]) {
+    const { H, log } = turn(['Lotus Vale', 'Icetill Explorer', 'Forest x20', 'Craw Wurm x5'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Forest', two ? 2 : 1); H.put('me:Lotus Vale', 'hand'); g.move(H.find('me:Icetill Explorer'), 'exile');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const gy = H.z('me', 'graveyard').includes('Lotus Vale');
+    if (!two) check('one Forest: Lotus Vale kept in hand', !gy && H.z('me', 'hand').includes('Lotus Vale'), [log, H.z('me', 'hand')]);
+    else check('two untapped Forests: Lotus Vale played, the Forests sacrificed', H.bf('me').some(n => /Lotus Vale/.test(n)), [log, H.bf('me')]);
+  }
+  const { H, log } = turn(['Lotus Vale', 'Icetill Explorer', 'Forest x20', 'Craw Wurm x5'], ['Plains x8'], (H, g) => {
+    puts(H, 'me', 'Forest', 1); H.put('me:Icetill Explorer'); H.put('me:Lotus Vale', 'graveyard');
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  check('under Icetill Explorer: Lotus Vale not played from the graveyard with one Forest', !log.some(s => /play Lotus Vale/.test(s)), log);
+});
+
+console.log('"Create a token that\'s a copy of a card exiled with this artifact" is not activated with no card exiled with it (a303 game 8: Mimic Vat cast and activated for "nothing to copy")');
+row('Mimic Vat', () => {
+  for (const imp of [false, true]) {
+    const { H, log } = turn(['Mimic Vat', 'Hill Giant', 'Plains x20', 'Craw Wurm x5'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Plains', 6); H.put('me:Mimic Vat'); g.move(H.find('me:Hill Giant'), 'exile'); const hg = g.you.exile.find(o => o.def.name === 'Hill Giant'); if (imp) hg.exiledWith = g.bf.find(o => o.def.name === 'Mimic Vat');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const act = log.some(s => /activate Mimic Vat/.test(s));
+    check(`a card exiled with it ${imp}: activated ${imp}`, act === imp && !log.some(s => /nothing to copy/.test(s)), log);
+  }
+});
+
+console.log('A spell whose own draws for us are more than the library is not cast (a303 game 59: Dark Deal with 46 cards in hand and 29 in the library decked The Speed Demon)');
+row('Dark Deal', () => {
+  for (const big of [false, true]) {
+    const { H, g, log } = turn(['Dark Deal', 'Swamp x40', 'Craw Wurm x30'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 3); H.put('me:Dark Deal', 'hand');
+      for (let i = 0; i < 25; i++) H.put('me:Craw Wurm', 'hand');
+      const keep = big ? 40 : 14; g.you.library.slice(keep).forEach(o => g.move(o, 'exile'));
+    });
+    const cast = log.some(s => /cast Dark Deal/.test(s));
+    if (!big) check('14 cards left, 25 in hand: Dark Deal kept, not decked', !cast && !g.eliminated, [log, g.you.library.length]);
+    else check('40 cards left: no deck-out (cast or not)', !g.eliminated, log);
+  }
+});
+
+console.log('An ability that draws or looks at X cards, X a count that is 0 now, is not activated (a303 game 61: Spymaster\'s Vault "connives 0" three times; game 45: Ellyn Harbreeze looked at 0 cards)');
+row("Spymaster's Vault", () => {
+  // (the commander left in the command zone: cast first, the Vault is the mana left over)
+  const play = (me, setup) => { const H = table(me); const g = H.G('me'); g.you.hand.slice().forEach(o => g.move(o, 'library')); setup(H, g);
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length; H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) }); return H.log(/./, 99999).slice(n0).map(s => s.trim()); };
+  const log = play(["Spymaster's Vault", 'Hill Giant', 'Swamp x20', 'Craw Wurm x5'], (H, g) => { puts(H, 'me', 'Swamp', 2); H.put("me:Spymaster's Vault"); H.put('me:Hill Giant'); H.put('me:Craw Wurm', 'hand'); });
+  check('no creature died this turn: Spymaster\'s Vault not activated', !log.some(s => /activate Spymaster's Vault|connives 0/.test(s)), log);
+  const L2 = play(['Ellyn Harbreeze, Busybody', 'Plains x20', 'Craw Wurm x5'], (H, g) => { puts(H, 'me', 'Plains', 2); H.put('me:Ellyn Harbreeze, Busybody'); H.put('me:Craw Wurm', 'hand'); });
+  check('no token created this turn: Ellyn Harbreeze not activated', !L2.some(s => /activate Ellyn Harbreeze/.test(s)), L2);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
