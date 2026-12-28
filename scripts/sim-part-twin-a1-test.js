@@ -659,5 +659,17 @@ row('Cathartic Pyre', () => {
   }
 });
 
+console.log('"Each player chooses a creature they control. Destroy the rest." is not cast when no opponent has a second creature to lose (replay of a307 game 11: Divine Reckoning with each opponent holding one creature, nothing destroyed)');
+row('Divine Reckoning', () => {
+  for (const two of [false, true]) {
+    const { H, log } = turn(['Divine Reckoning', 'Plains x20', 'Craw Wurm x5'], ['Hill Giant x3', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Plains', 4); H.put('me:Divine Reckoning', 'hand'); H.put('op:Hill Giant'); H.put('op2:Craw Wurm'); if (two) { H.put('op:Hill Giant'); H.put('op:Hill Giant'); H.put('op2:Craw Wurm'); }
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    }, ['Craw Wurm x2', 'Plains x8']);
+    const cast = log.some(s => /cast Divine Reckoning/.test(s));
+    check(two ? 'opponents with three and two creatures: cast' : 'each opponent with one creature: not cast', cast === two, log);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
