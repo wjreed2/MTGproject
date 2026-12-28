@@ -474,5 +474,17 @@ row('Ornithopter', () => {
   check('no Lavinia: cast', b.some(s => /cast Ornithopter/.test(s)), b);
 });
 
+console.log('Becoming a copy of a card in our graveyard: the card most worth it, never a land; with only lands (and a 0-power creature) not done (w301 game 86: Shifting Woodland became a copy of a Forest)');
+row('Shifting Woodland', () => {
+  const go = giant => turn(['Shifting Woodland', 'Hill Giant', 'Ornithopter', 'Counterspell', 'Island x3', 'Forest x20'], ['Plains x8'], (H, g) => {
+    puts(H, 'me', 'Forest', 4); H.put('me:Shifting Woodland');
+    for (const n of ['Forest', 'Island', 'Counterspell', 'Ornithopter'].concat(giant ? ['Hill Giant'] : [])) H.put('me:' + n, 'graveyard');
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  }).log;
+  const a = go(false), b = go(true);
+  check('lands, Counterspell and Ornithopter only: not activated', !a.some(s => /activate Shifting Woodland/.test(s)), a);
+  check('with Hill Giant: becomes Hill Giant', b.some(s => /becomes a copy of Hill Giant/.test(s)), b);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
