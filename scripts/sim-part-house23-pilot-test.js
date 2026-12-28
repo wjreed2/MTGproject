@@ -4291,6 +4291,20 @@ row("a permanent put onto the battlefield from hand whose entering draws would e
     check(`library ${lib}: Regal Force ${lib === 9 ? 'kept in hand' : 'put in'}`, lib === 9 ? !put && g.you.library.length > 0 : put, [put, g.you.library.length, log.filter(x => /Last March|Regal|draws/.test(x)).slice(0, 6)]);
   }
 });
+row('a flash creature whose enters-effect exiles a target spell waits for one: Spell Queller (mix316)', () => {
+  const r = turn(['Spell Queller', 'Plains x10', 'Island x10'], ['Plains x8'], (H, g) => { lands(H, 2, 'Island'); lands(H, 1, 'Plains'); H.put('me:Spell Queller', 'hand'); });
+  check('Spell Queller is not cast in our own main phase with nothing on the stack', !did(r.log, /cast Spell Queller/), r.log);
+});
+row('a noncreature permanent that is only its enters-effect waits while that does nothing: Necromancy (mix308)', () => {
+  let r = turn(['Necromancy', 'Swamp x20'], ['Hill Giant', 'Plains x8'], (H, g) => { lands(H, 3, 'Swamp'); H.put('me:Necromancy', 'hand'); });
+  check('Necromancy is not cast with no creature card in any graveyard', !did(r.log, /cast Necromancy/), r.log);
+  r = turn(['Necromancy', 'Swamp x20'], ['Hill Giant', 'Plains x8'], (H, g) => { lands(H, 3, 'Swamp'); H.put('op:Hill Giant', 'graveyard'); H.put('me:Necromancy', 'hand'); });
+  check('it is cast for the Hill Giant in an opponent\'s graveyard', did(r.log, /cast Necromancy/) && r.g.bf.some(o => nm(o) === 'Hill Giant' && (o.home || r.g) === r.g), r.log);
+});
+row('a pump mode until end of turn is not chosen with no creature of ours that can attack: Federation Probe (mix384)', () => {
+  const r = turn(['Federation Probe', 'Island x20'], ['Plains x8'], (H, g) => { lands(H, 1, 'Island'); H.put('me:Federation Probe', 'hand'); });
+  check('Federation Probe surveils instead of pumping itself, summoning sick', did(r.log, /cast Federation Probe/) && !did(r.log, /choosing mode 1 of 2/), r.log);
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

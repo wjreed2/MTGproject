@@ -237,9 +237,10 @@ function handCast(g, o) {
  */
 // mix332 (Subtlety evoked in a main phase, a blue card exiled with it, nothing on the stack): an evoked creature is only its
 // enters-effect; one whose every effect there aims at a spell does nothing with no spell on the stack to aim at
+const aimsAtSpell = e => !!(e && e.target && e.target.object && (e.target.object.types || []).includes('spell'));
 function evokeAimless(g, o) {
   const etb = (o.def.triggers || []).filter(r => r.a.trigger && r.a.trigger.event === 'etb').flatMap(r => r.a.effects || []);
-  if (etb.length > 0 && etb.every(e => e && e.target && e.target.object && (e.target.object.types || []).includes('spell')) && !(g.table ? g.table.stack : []).some(x => x.kind === 'spell')) return true;
+  if (etb.length > 0 && etb.every(aimsAtSpell) && !(g.table ? g.table.stack : []).some(x => x.kind === 'spell')) return true;
   // mix337 g9 and two more (Foundation Breaker and Ingot Chewer evoked with no artifact or enchantment of an opponent's in play: "has no
   // legal target"): one whose every enters-effect removes a target permanent, with none of an opponent's it could take
   return !!g.table && etb.length > 0 && etb.every(e => e && REMOVAL_OPS.has(e.op) && e.target && e.target.n_targets && e.target.object && !e.target.object.all && !e.target.object.zone && !e.target.object.controller && (!e.zone_from || e.zone_from === 'battlefield')) && !removalHits(g, etb, o);
@@ -1384,6 +1385,12 @@ function makePilot(options) {
       const topKind = f.text && (f.types || []).length && /^(?:the )?top (?:[a-z]+ )*card of your graveyard$/i.test(String(f.text).trim());
       let any = true; try { any = g.you.graveyard.some(o => quietMatch(g, Object.assign({}, f, { zone: null, controller: null, all: null }, topKind ? { text: null } : {}), o, ctx && ctx.src)); } catch (_) { any = true; }
       if (!any) return true; }
+    // u mix308 g19 and six more (Necromancy, "choose a creature card in a graveyard", cast with no creature card in any graveyard): a
+    // return of a target card from any player's graveyard with none there it could take
+    if (e.op === 'reanimate' && f && f.zone === 'graveyard' && e.target.who === 'any' && e.target.n_targets && (e.zone_from || 'graveyard') === 'graveyard' && g.you && g.you.graveyard && g.opps) {
+      let any = true; try { const gys = [g.you.graveyard].concat(g.opps.filter(q => !q.dead && q.game && q.game.you).map(q => q.game.you.graveyard || []));
+        any = gys.some(gy => gy.some(o => quietMatch(g, Object.assign({}, f, { zone: null, controller: null, all: null }), o, ctx && ctx.src))); } catch (_) { any = true; }
+      if (!any) return true; }
     // mix12 (Unleash Fury, "Double the power of target creature", cast with only an opponent's creature out: the pilot would not aim
     // it there, so it did nothing): a step that targets a creature with none it could target (601.2c), and a pump that helps (no
     // negative number) with none of ours
@@ -1730,6 +1737,9 @@ function makePilot(options) {
           if (!theirs && ours) return -1; } }
       // A flash creature whose enters-effect needs a spell on the stack (Dualcaster Mage, Frilled Mystic) is not a main-phase body until late.
       if (d.keywords.has('flash') && selfEtb.some(e => e.op === 'counter_spell' || e.op === 'copy_spell')) return landsInPlay(g) >= 7 && g.you.hand.length <= 2 ? 3 : -1;
+      // (u mix316 g15: Spell Queller, Aven Interrupter, Smirking Spelljacker cast in our own main phase, "has no legal target"): one whose
+      // enters-effect exiles or tucks a target spell waits in our own turn while no spell is on the stack (a body at an opponent's end step)
+      if (d.keywords.has('flash') && selfEtb.length && selfEtb.every(aimsAtSpell) && g.table.active === g && !(g.table.stack || []).some(x => x.kind === 'spell')) return landsInPlay(g) >= 7 && g.you.hand.length <= 2 ? 3 : -1;
       // (u mix225 g3 / mix222 g44 / mix255 g4: Sigrid, God-Favored's "exile up to one target attacking or blocking creature", Saavik's
       // damage to an attacking or blocking creature, Red Guardian's "destroy target creature an opponent controls that dealt damage this
       // turn", cast in our own main phase with none): a flash creature whose enters-effect does nothing now waits for the moment it does
@@ -1855,6 +1865,15 @@ function makePilot(options) {
     if (d.isAura && wantsHost(d) && !shutsDown(d) && !hurtsHost(d) && !d.rdSteal && !d.goadsHost && g.enchantHosts && RKWp.enchantOf(d)
       && /\benchanted (?:creature|permanent) (?:gets \+|has |gains )/i.test(String(d.text || '')) && !g.enchantHosts(obj).some(o => (o.home || g) === g)) return -1;
     if (d.isAura && (RKWp.enchantOf(d) || {}).card && !g.enchantHosts(obj).length) return -1;      // Animate Dead with nothing to raise (any graveyard)
+    // (u mix308 g19: Necromancy with no creature card in any graveyard): a noncreature permanent that is only its enters-effect (no
+    // activated or mana ability, no trigger but that and its leaving, no static beyond its own casting) with that effect dead now
+    if (d.isPermanent && !d.isAura && !d.types.has('creature') && !d.types.has('land') && g.you && !(d.activated || []).length && !(d.manaAbilities || []).length && (d.triggers || []).length
+      && d.triggers.every(r => r.a.trigger && (r.a.trigger.event === 'etb' || r.a.trigger.event === 'ltb') && r.a.trigger.subject && r.a.trigger.subject.or_self)
+      && (d.statics || []).every(r => (r.a.effects || []).every(e => e && ((e.op === 'grant_keyword' && e.target && e.target.object && e.target.object.or_self) || e.op === 'branch')))) {
+      // (its own type change and its attaching ride on what the effect brings back)
+      const es = d.triggers.filter(r => r.a.trigger.event === 'etb').flatMap(r => r.a.effects || []).filter(e => e && !((e.op === 'change_type' || e.op === 'attach') && e.target && e.target.object && e.target.object.or_self));
+      if (es.length && deadNow(g, es, { src: obj })) return -1;
+    }
     if (d.enchantLand && !landAuraHosts(g, d).length) return -1;     // Utopia Sprawl with no Forest
     let s;
     // A commander already taxed {4} or more is no longer the automatic best play: a strong card from hand at its real price can beat it.
@@ -5299,7 +5318,13 @@ function makePilot(options) {
       // opponent holding only creature tokens): an edict mode is worth one for each opponent with a permanent it makes them sacrifice
       const edictHits = o => { const xs = [].concat(o).filter(Boolean); if (M.against || !g.table || !xs.length || !xs.every(x => x.op === 'sacrifice_forced' && x.target && (x.target.who === 'each_opponent' || x.target.who === 'target_opponent') && x.target.object && (!x.n || x.n.kind === 'fixed'))) return 0;
         const f = Object.assign({}, xs[0].target.object, { controller: null }); return g.livingOpps().filter(p => p.game.bf.some(c => { try { return c.zone === 'battlefield' && !c.phasedOut && F.matches(p.game, f, c, ctx && ctx.src); } catch (_) { return true; } })).length; };
-      const opts = M.options.map((o, i) => { const t = toll(o); return { i, v: lostFight(o) || deadCounter(o) || deadRemoval(o) || deadMana(o) || deadSac(o) ? -1 : t != null ? sign * t : sign * (effects.estimate(g, o, ctx) + tie(o)) + (hits(o) ? 2 : 0) + feeds(o) + edictHits(o) }; }).filter(o => legal.includes(o.i)).sort((a, b) => b.v - a.v || a.i - b.i);
+      // (u mix384 g14: Federation Probe's "Target creature gets +1/+1 until end of turn" chosen over "Surveil 1" on turn 1, the Probe
+      // itself its only creature, summoning sick): a pump until end of turn in a main phase of our own, with no creature of ours that
+      // can still attack this turn, helps nothing
+      const idlePump = o => { const xs = [].concat(o).filter(Boolean); if (M.against || !g.table || g.table.active !== g || !/^main[12]$/.test(String(g.phase || '')) || !xs.length) return false;
+        if (!xs.every(x => x.op === 'pump' && x.target && x.target.n_targets && x.target.object && (x.target.object.types || []).includes('creature') && !x.target.object.all && x.pump && +x.pump.p >= 0 && +x.pump.t >= 0)) return false;
+        return g.phase === 'main2' || !g.bf.some(c => (c.home || g) === g && c.zone === 'battlefield' && !c.phasedOut && g.isCreature(c) && canAttack(g, c)); };
+      const opts = M.options.map((o, i) => { const t = toll(o); return { i, v: lostFight(o) || deadCounter(o) || deadRemoval(o) || deadMana(o) || deadSac(o) || idlePump(o) ? -1 : t != null ? sign * t : sign * (effects.estimate(g, o, ctx) + tie(o)) + (hits(o) ? 2 : 0) + feeds(o) + edictHits(o) }; }).filter(o => legal.includes(o.i)).sort((a, b) => b.v - a.v || a.i - b.i);
       const max = M.max != null ? M.max : Math.max(1, M.choose || 1), min = M.min != null ? Math.min(M.min, max) : max;
       const picks = [];
       // mix207 g17 / g43 / g46 (Fiery Confluence's "destroy target artifact" chosen three times with one artifact to take): a repeated
