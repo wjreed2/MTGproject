@@ -767,7 +767,11 @@ function chosen(g, e, ctx, compute0) {
     if (p && p.length && isTargeted(e) && p.some(x => x && !x.kind && x.zone === 'graveyard') && gyTargetBan(g)) { for (const x of p.filter(x => x && !x.kind && x.zone === 'graveyard')) g.note(`    ${x.def.name} can't be the target of ${ctx.src ? ctx.src.def.name : 'that'} (a card in a graveyard)`); p = p.filter(x => !(x && !x.kind && x.zone === 'graveyard')); }
     if (p && p.length) { ctx.picked.set(e, p); for (const x of p) notePick(x, ctx); } return []; }
   if (ctx.picked && ctx.announced && ctx.announced.has(e)) { const nt = !isTargeted(e) && noTargetWords(ctx);   // (A61: a choice that is no target is not held to shroud or hexproof, only to still being there)
-    return (ctx.picked.get(e) || []).filter(x => (nt && x && x.def && !x.kind && !x.phasedOut && (!ctx.pickMoves || !ctx.pickMoves.has(x) || ctx.pickMoves.get(x) === (x.moves || 0))) || legalTarget(g, x, ctx)); }
+    const was = ctx.picked.get(e) || [];
+    const kept = was.filter(x => (nt && x && x.def && !x.kind && !x.phasedOut && (!ctx.pickMoves || !ctx.pickMoves.has(x) || ctx.pickMoves.get(x) === (x.moves || 0))) || legalTarget(g, x, ctx));
+    // a karoo land's trigger, doubled: the second one returns another land, chosen now (ownBounce: no target, 608.2d)
+    if (nt && was.length && !kept.length && ownBounce(e)) return compute();
+    return kept; }
   return compute();
 }
 /** trip3 (Marina Vendrell): a Room on the battlefield (a door locked: def.isRoom; both open: the front door's def). */
@@ -1803,7 +1807,13 @@ function isTargeted(e) {
   // until end of turn."): own words that point back ("Untap it.", "It gains …") with no object words of their own name no target
   // (115.1), whatever the data's n_targets: the step before's target (pointsBack / isAnaphor on resolution)
   if (!ot && /^(?:untap (?:it|that creature)\.?$|(?:it|that creature) (?:gains|gets|has)\b)/i.test(String(e.text || '').trim())) return false;
+  if (ownBounce(e)) return false;
   return !!t.n_targets;
+}
+/** "Return a land you control to its owner's hand" (the karoo lands, Kor Skyfisher, Whitemane Lion): no target (115.1), whatever
+ *  the data's n_targets; the permanent is chosen as the ability resolves (chosen: picked again if the announced one has left) */
+function ownBounce(e) {
+  return !!e && e.op === 'bounce' && /^return (?:a|an|one|another) [a-z ]+? you control to (?:its owner'?s|your) hand\.?$/i.test(String(e.text || '').trim());
 }
 /** An effect whose sentence starts "It …" / "That creature …" and names no target of its own. */
 // T260: what an earlier step of the same ability targeted, for an effect with no object of its own whose words point back at it

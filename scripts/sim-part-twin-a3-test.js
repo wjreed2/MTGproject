@@ -226,5 +226,18 @@ row('Bolt Bend', () => {
   }
 });
 
+console.log('"When this land enters, return a land you control to its owner\'s hand" names no target: a doubled trigger returns a second land (a302 game 8: Guildless Commons\' second trigger "fizzles (no legal target)" after the first returned the Forest both had picked)');
+row('Simic Growth Chamber', () => {
+  for (const yarok of [false, true]) {
+    const H = table(['Simic Growth Chamber', 'Yarok, the Desecrated', 'Forest x10', 'Island x10']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    puts(H, 'me', 'Forest', 2); H.put('me:Island'); if (yarok) H.put('me:Yarok, the Desecrated');
+    const n0 = H.log(/./, 99999).length;
+    H.put('me:Simic Growth Chamber');
+    const log = H.log(/./, 99999).slice(n0), lands = H.bf('me').filter(x => /Forest|Island|Chamber/.test(x)).length;
+    check(`${yarok ? 'Yarok: two lands' : 'one land'} returned, nothing fizzles`, H.z('me', 'hand').length === (yarok ? 2 : 1) && lands === (yarok ? 2 : 3) && !log.some(s => /fizzles/.test(s)), [log, H.bf('me'), H.z('me', 'hand')]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
