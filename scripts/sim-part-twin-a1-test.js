@@ -947,5 +947,13 @@ row("Hidetsugu's Second Rite", () => {
   H.G('op').you.life = 10; const p10 = makePilot().priority(g, sp);
   check('opponents at 40: not cast; one at 10: cast', p40 <= 0 && p10 > 0, [p40, p10]);
 });
+
+console.log('"Remove all counters from up to one target permanent or opponent. The next spell … costs {1} less for each counter removed this way" at an opponent counts the player\'s counters (r12 game 94: Mutated Cultist logged a gap)');
+row('Mutated Cultist', () => {
+  const H = table(['Mutated Cultist', 'Swamp x20', 'Forest x10']); const g = H.G('me'), a = H.G('op');
+  a.you.pcounters = Object.assign(a.you.pcounters || {}, { experience: 2 });
+  H.cast('me:Mutated Cultist', { aim: 'player:op' });
+  check('op\'s two experience counters removed, no gap', !((a.you.pcounters || {}).experience) && H.skips().length === 0, [a.you.pcounters, H.skips(), H.log(/./, 6)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

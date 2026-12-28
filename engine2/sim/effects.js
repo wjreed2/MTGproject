@@ -9404,17 +9404,21 @@ const OPS = {
         const pc = h.you.pcounters || {}; let did = false;
         if (rd.n === 1) {   // T326 (Etched Slith): one counter: a kind they have (energy, experience, …), poison only when nothing else
           const k = Object.keys(pc).find(x => pc[x] > 0);
-          if (k) { pc[k]--; g.note(`    removes a ${k} counter from ${h.name}`); } else if (h.you.poison > 0) { h.you.poison--; g.note(`    removes a poison counter from ${h.name}`); } else return false;
-          h.dirty(); return true;
+          if (k) { pc[k]--; g.note(`    removes a ${k} counter from ${h.name}`); } else if (h.you.poison > 0) { h.you.poison--; g.note(`    removes a poison counter from ${h.name}`); } else { ctx.removedCounters = 0; return false; }
+          ctx.removedCounters = 1; h.dirty(); return true;
         }
         if (typeof rd.n === 'number' && rd.n > 1) {   // c5 (Price of Betrayal): up to N of their counters (energy, experience, …), never poison
           let left = rd.n;
           for (const k of Object.keys(pc)) while (left > 0 && pc[k] > 0) { pc[k]--; left--; did = true; }
           if (did) { h.dirty(); g.note(`    removes ${rd.n - left} counter${rd.n - left === 1 ? '' : 's'} from ${h.name}`); }
-          return did;
+          ctx.removedCounters = rd.n - left; return did;
         }
-        for (const k of Object.keys(pc)) if (pc[k] > 0) { pc[k] = 0; did = true; }
-        if (h.you.poison > 0) { h.you.poison = 0; did = true; }
+        // r12 game 94 (Mutated Cultist at an opponent: "The next spell you cast this turn costs {1} less … for each counter removed
+        // this way" read no amount and was logged as a gap): a player's counters taken off count too (ctx.removedCounters)
+        let nRem = 0;
+        for (const k of Object.keys(pc)) if (pc[k] > 0) { nRem += pc[k]; pc[k] = 0; did = true; }
+        if (h.you.poison > 0) { nRem += h.you.poison; h.you.poison = 0; did = true; }
+        ctx.removedCounters = nRem;
         h.dirty(); g.note(`    ${h.name} loses all counters`); return did;
       }
       objs = picks.slice(0, 1);
