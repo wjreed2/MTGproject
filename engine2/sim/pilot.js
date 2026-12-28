@@ -5898,6 +5898,8 @@ function makePilot(options) {
     // (house77, Ancestral Vision off suspend at Jhoira's 3 life: "draw three cards" under an opponent's Razorkin Needlehead and Ghyrson
     // Starn): the may of a suspended (or ticked-off) card meets the cast gates
     castSuspended(g, obj) { return !castGate(g, obj); },
+    /** a306 seed-66306 g13: what one creature of ours dying costs us now (Game#sourcesFor: no sacrifice of a creature for mana while it costs life) */
+    deathTollNow(g) { return deathToll(g, null); },
     /** tw (Circular Logic by madness, aimed at its own Archmage's Charm): a madness counterspell only with an opponent's spell on the
      *  stack; any other madness card as before (Game#discard madness) */
     madnessOk(g, obj) { return !(counterEffect(obj.def) && !(g.table && g.table.stack.some(it => it.kind === 'spell' && it.g !== g && it.obj && it.obj.zone === 'stack'))); },

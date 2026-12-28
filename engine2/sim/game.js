@@ -7868,6 +7868,13 @@ class Game {
     if (this._reserve) all = all.filter(s => !this._reserve.has(s.obj));     // kept for a cost of the spell (bargain's sacrifice)
     // A46: a card in hand (graveyard) is not exiled for mana to pay for itself (Simian Spirit Guide): once cast it has left that zone (601.2a)
     if (spendOn && spendOn.def) { const self = spendOn.abilityOf || spendOn; all = all.filter(s => !(s.handCard && (s.obj === spendOn || s.obj === self))); }
+    // (a306 seed-66306 g13, Sliver Overlord at 10 life: Sliver Queen's {2} paid by Basal Sliver's "Sacrifice this permanent: Add {B}{B}" on
+    // the token it had just made, five times, each death draining 2 through an opponent's Blood Artist and Sephiroth emblem): an AI
+    // seat does not sacrifice a creature for mana while each of our creatures dying costs us life (pilot deathTollNow)
+    if (!this.isHuman && this.pilot && this.pilot.deathTollNow && all.some(s => s.oneShot && s.obj && s.obj.zone === 'battlefield' && this.isCreature(s.obj))) {
+      let t = 0; try { t = this.pilot.deathTollNow(this); } catch (_) { t = 0; }
+      if (t > 0) all = all.filter(s => !(s.oneShot && s.obj && s.obj.zone === 'battlefield' && this.isCreature(s.obj)));
+    }
     if (spendOn && spendOn.abilityOf) all = all.filter(s => !s.fodder || s.fodder().some(o => o !== spendOn.abilityOf));   // tw a35 game 150: a sacrifice for mana whose only fodder is the permanent whose ability it pays for (Krark-Clan Ironworks, Argent Dais)
     if (spendOn && spendOn.def && !spendOn.abilityOf && RS.creatureManaOf(spendOn.def)) all = all.filter(s => s.obj && this.isCreature(s.obj));   // e2 (Myr Superion): only creatures' mana
     if (spendOn && spendOn.def && !spendOn.abilityOf && RS.basicManaOf(spendOn.def)) all = all.filter(s => s.obj && this.isBasicLandObj(s.obj));   // c5 (Imperiosaur): only basic lands' mana

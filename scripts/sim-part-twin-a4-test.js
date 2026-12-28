@@ -623,5 +623,16 @@ row('Slumbering Trudge', () => {
   check('cast for X=1: 2 stun counters, tapped', ((t2.counters || {}).stun || 0) === 2 && !!t2.tapped, [t2.counters, t2.tapped]);
 });
 
+console.log('No creature sacrificed for mana while each death of ours drains us (a306 seed-66306 g13: Sliver Queen paid by Basal Sliver\'s sacrifice of its own tokens into Blood Artist, 10 life to 0)');
+row('Basal Sliver', () => {
+  for (const artist of [true, false]) {
+    const { g, log } = turn(['Sliver Queen', 'Basal Sliver', 'Swamp x30'], artist ? ['Blood Artist', 'Island x8'] : null, (H, g) => {
+      const q = H.put('me:Sliver Queen'); H.put('me:Basal Sliver'); q.sick = false; puts(H, 'me', 'Swamp', 2); if (artist) H.put('op:Blood Artist'); g.you.life = 10; });
+    const sacs = log.filter(x => /sacrifice (?:Sliver|Basal)/.test(x)).length;
+    if (artist) check('opponent\'s Blood Artist: no Sliver sacrificed for mana, life kept', sacs === 0 && g.you.life >= 9, [sacs, g.you.life, log.filter(x => /activate|sacrifice/.test(x)).slice(0, 6)]);
+    else check('no drain: Queen still activated (Swamps)', did(log, /activate Sliver Queen/), log.filter(x => /activate|sacrifice/.test(x)).slice(0, 6));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
