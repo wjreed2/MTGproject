@@ -1165,6 +1165,15 @@ function makePilot(options) {
     { const rd = e.op === 'branch' && e.condition && e.condition.rd;
       if (rd && rd.k === 'that_pl' && rd.stat === 'life' && rd.cmp === '=' && Number.isFinite(+rd.n) && g.table && /^if target (?:player|opponent) has exactly \d+ life$/i.test(String(e.condition.text || '').trim())
         && !g.livingOpps().some(p => p.game && p.game.you.life === +rd.n)) return true; }
+    // r16 game 84 (Mob Rule cast for "Gain control of all creatures with power 4 or greater until end of turn …" with no opponent's
+    // creature that big: it hasted our own): a gain of control of all creatures of a kind, none of them an opponent's, gains nothing
+    if (e.op === 'gain_control' && !e.condition && e.target && e.target.object && e.target.object.all && (e.target.object.types || []).includes('creature') && g.table) {
+      let any = true; try { const f = Object.assign({}, e.target.object, { all: null, controller: null }); any = g.foreignBf().some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g).isCreature(o) && F.matches(o.home || g, f, o, ctx && ctx.src) !== false); } catch (_) { any = true; }
+      if (!any) return true; }
+    // r16 game 92 (Inscription of Abundance cast on turn one for "Target player gains X life, where X is the greatest power among
+    // creatures they control", no creature anywhere): X is 0 for every player
+    if (e.op === 'gain_life' && !e.condition && e.n && /^the greatest power among creatures they control$/i.test(String(e.n.formula || '').trim()) && e.target && e.target.who === 'target_player'
+      && !all.some(h => !h.eliminated && h.bf.some(o => (o.home || h) === h && o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o) && h.chars(o).power > 0))) return true;
     // r14 game 54 (Collective Effort cast for "Put a +1/+1 counter on each creature target player controls" with no creature of ours):
     // +1/+1 counters on each creature of a target player are ours to want: none of our creatures, nothing worth it
     if (e.op === 'put_counter' && e.counter_kind === '+1/+1' && !e.condition && e.target && e.target.who === 'target_player' && e.target.object && e.target.object.all
@@ -1376,7 +1385,10 @@ function makePilot(options) {
   // payment of any amount of our life that chooseLifeToPay leaves at 0; the steps after it ride on it (608.2c)
   const payAnyLife = e => !!(e && e.op === 'lose_life' && e.n && /^any amount of life$/i.test(String(e.n.formula || '')) && (!e.target || e.target.who === 'you'));
   function deadNow(g, list, ctx) { const xs = (list || []).filter(Boolean); let prev = false;
-    if (payAnyLife(xs[0]) && deadStep(g, xs[0], ctx, false)) return true; for (const e of xs) { prev = deadStep(g, e, ctx, prev); if (!prev) return false; } return xs.length > 0; }
+    if (payAnyLife(xs[0]) && deadStep(g, xs[0], ctx, false)) return true;
+    // (r16 game 84, Mob Rule: "Untap those creatures. They gain haste" ride on the gain of control before them)
+    if (xs[0] && xs[0].op === 'gain_control' && xs[0].target && xs[0].target.object && xs[0].target.object.all && deadStep(g, xs[0], ctx, false)) return true;
+    for (const e of xs) { prev = deadStep(g, e, ctx, prev); if (!prev) return false; } return xs.length > 0; }
   // tw r14 game 50 (Angelic Arbiter: three players cast a spell in their first main phase each turn, then could attack with nothing,
   // for eight turns): "each opponent who cast a spell this turn can't attack with creatures": on our own turn, before combat and
   // before any spell, an attack worth making (3 or more power the attack choice would send) waits for no spell
@@ -4310,7 +4322,9 @@ function makePilot(options) {
         if (purpose === 'power_floor') { const p = (o.home || g).chars(o).power; return g.foreignBf().filter(x => (x.home || g).isCreature(x) && (x.home || g).chars(x).power > p).length - 1.5 * g.bf.filter(x => g.isCreature(x) && g.chars(x).power > p).length; }
         // house C7 / C25 (Extravagant Replication on its own commander three upkeeps running; Aurora Shifter becoming a second Satya):
         // a copy of a legendary permanent we control dies to the legend rule at once, unless the copy isn't legendary: last choice
-        if (purpose === 'copy' && o.def.isLegendary && !g.isForeign(o) && !/\bisn'?t legendary\b/i.test(String((ctx && (ctx.abilityText || (ctx.rec && ctx.rec.a && ctx.rec.a.text))) || '') + ' ' + String((ctx && ctx.src && ctx.src.def.text) || ''))) return -900 + profile(g, o.def).value;
+        // (r11 game 41: Romana II copied an opponent's Belladonna Took token beside our own Belladonna Took: the copies died to the legend
+        // rule) an opponent's legend whose name we already control is the same
+        if (purpose === 'copy' && o.def.isLegendary && (!g.isForeign(o) || g.bf.some(x => x !== o && !g.isForeign(x) && x.zone === 'battlefield' && x.def.name === o.def.name)) && !/\bisn'?t legendary\b/i.test(String((ctx && (ctx.abilityText || (ctx.rec && ctx.rec.a && ctx.rec.a.text))) || '') + ' ' + String((ctx && ctx.src && ctx.src.def.text) || ''))) return -900 + profile(g, o.def).value;
         if (purpose === 'copy' || purpose === 'populate') return o.def.triggers.reduce((s, r) => s + (r.a.trigger.event === 'etb' ? effects.estimate(g, r.a.effects, {}) * 3 : 0), 0) + profile(g, o.def).value;
         // "Whenever you cast a spell that targets only this creature, copy it for each other creature" (Zada): aim there.
         const fanOut = /spell that targets only /i.test(o.def.text || '') ? 500 : 0;
@@ -4772,6 +4786,10 @@ function makePilot(options) {
       // tw a29 game 30 (Plunge into Darkness): a mode that opens with a payment of life the AI would make 0 of is left when there is
       // another (choose one) (only that: a quantity the probe cannot see yet reads 0, Cemetery Desecrator's -X/-X)
       if ((M.choose || 1) === 1 && legal.length > 1 && g.table) { let lv = legal; try { lv = legal.filter(i => { const os = [].concat((M.options || [])[i]); return !(payAnyLife(os[0]) && deadNow(g, os, ctx)); }); } catch (_) { lv = legal; } if (lv.length && lv.length < legal.length) legal = lv; }
+      // r16 games 84 / 92 (Mob Rule's "Gain control of all creatures with power 4 or greater" with none of an opponent's that big;
+      // Inscription of Abundance's life gain with no creature anywhere): a mode that does nothing now (deadNow) is left when another
+      // does something (choose one)
+      if ((M.choose || 1) === 1 && legal.length > 1 && g.table) { let lv = legal; try { lv = legal.filter(i => !deadNow(g, [].concat((M.options || [])[i]).filter(Boolean), ctx)); } catch (_) { lv = legal; } if (lv.length && lv.length < legal.length) legal = lv; }
       // r6 game 54 (Thorin's Last Stand cast for its "Destroy target artifact or enchantment" mode, then "Creatures you control get
       // +2/+1 until end of turn" chosen as it resolved, at 8 life with no attack after it): a team pump no attack will use is left
       // when there is another mode (choose one)

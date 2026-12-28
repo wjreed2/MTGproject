@@ -1026,5 +1026,26 @@ row("Dragonhawk, Fate's Tempest", () => {
     else check(`library ${lib}: Dragonhawk attacks`, /Dragonhawk/.test(atk), atk);
   }
 });
+
+console.log('A copy of an opponent\'s legend whose name we control dies to the legend rule: the last choice (r11 game 41: Romana II copied an opponent\'s Belladonna Took beside our own)');
+row('Belladonna Took', () => {
+  const H = table(['Belladonna Took', 'Plains x20'], ['Belladonna Took', 'Grizzly Bears', 'Plains x8']); const g = H.G('me');
+  H.put('me:Belladonna Took'); const b = H.put('op:Belladonna Took'), gb = H.put('op:Grizzly Bears');
+  const pick = makePilot().chooseCreatures(g, [b, gb], 1, 'copy', {});
+  check('copy: Grizzly Bears over their Belladonna Took', pick.length === 1 && pick[0] === gb, pick.map(o => o.def.name));
+});
+
+console.log('A mode that does nothing now is no reason to cast and not the mode taken (r16 game 84: Mob Rule took "power 4 or greater" with none of an opponent\'s that big; game 92: Inscription of Abundance gained 0 life on turn one)');
+row('Mob Rule', () => {
+  const H = table(['Mob Rule', 'Inscription of Abundance', 'Craw Wurm', 'Mountain x20', 'Forest x10'], ['Grizzly Bears', 'Plains x8']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  puts(H, 'me', 'Mountain', 6); puts(H, 'me', 'Forest', 3);
+  const ia = H.put('me:Inscription of Abundance', 'hand'); const p0 = makePilot().priority(g, ia);
+  H.put('me:Craw Wurm'); const mr = H.put('me:Mob Rule', 'hand'); const p1 = makePilot().priority(g, mr);
+  H.put('op:Grizzly Bears'); const p2 = makePilot().priority(g, mr);
+  const M = mr.def.statics.flatMap(r => r.a.effects).find(e => e.op === 'modal'), modes = makePilot().chooseModes(g, M, { src: mr });
+  check('Inscription with no creature anywhere: not cast', p0 <= 0, p0);
+  check('Mob Rule with only our Craw Wurm: not cast; with their Grizzly Bears: cast, "power 3 or less"', p1 <= 0 && p2 > 0 && JSON.stringify(modes) === '[1]', [p1, p2, modes]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
