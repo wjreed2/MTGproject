@@ -26951,6 +26951,9 @@ function estimate(g, list, ctx) {
           if (!k) break;
           v += 3 + Math.min(k, 10); break;
         }
+        // a209 game 26 (Road of Return's "Put your commander into your hand from the command zone" chosen with the commander on the
+        // battlefield and an empty graveyard): worth something only with a commander of ours in the command zone
+        if (e.op === 'return_from_gy' && e.zone_from === 'command' && g.you && g.you.command && !g.you.command.some(o => o && o.isCommander)) break;
         const f = e.op !== 'search_library' && e.target && e.target.n_targets && (e.zone_from || 'graveyard') === 'graveyard' ? e.target.object : null;
         if (f && g.you && g.you.graveyard) {
           const mine = e.target.who === 'you' || f.controller === 'you', pool = mine || !g.table ? g.you.graveyard : g.table.games.filter(h => !h.eliminated).flatMap(h => h.you.graveyard);
@@ -27047,7 +27050,15 @@ function estimate(g, list, ctx) {
       case 'goad': if (g.table) v += 1; break;
       case 'roll_die': { const os = (e.modes && e.modes.options) || []; if (os.length) v += os.reduce((t, o) => t + estimate(g, o, ctx), 0) / os.length; break; }
       case 'flip_coin': v += 0.5 * estimate(g, e.sub, ctx); break;
-      case 'transform_flip': v += 0.5; break;
+      case 'transform_flip': {
+        // a209 game 19 (Liquimetal Coating's "{T}: Target permanent becomes an artifact in addition to its other types until end of turn",
+        // activated every turn on Smuggler's Copter, already an artifact, or a Swamp): a type added and nothing else does nothing by itself
+        // (the loaded reading; read here only without keeping it: a reading without its ability's words is not the one the handler uses — T326 Vesuvan Shapeshifter's upkeep)
+        let rd = e.rd || null; if (!rd) try { rd = require('./read/transform_flip').readOne(e, { text: e.text || '' }, ctx && ctx.src && ctx.src.def); } catch (_) { rd = null; }
+        const sp = rd && rd.form === 'ct' && rd.ct && rd.ct.form === 'shape' ? rd.ct.sp : null;
+        if (sp && sp.types && Object.keys(sp.types).every(k => k === 'add') && (sp.types.add || []).length && !(sp.types.add || []).some(t => /creature/i.test(t))
+          && Object.keys(sp).every(k => k === 'types' || k === 'harm' || k === 'quoted' || !sp[k] || (Array.isArray(sp[k]) && !sp[k].length))) break;
+        v += 0.5; break; }
       case 'win_game': v += 100; break;
       case 'gain_life': {   // twin a3 (Shamanic Revelation's "4 life for each creature you control with power 4 or greater", none): life counted off nothing
         if (exNone && e.n && e.n.kind === 'variable' && (() => { try { const r = require('./read/amount').read(e.n); return r && r.count === 'step' && r.step === 'exiled'; } catch (_) { return false; } })()) break;   // (mix23 Crypt Incursion: nothing exiled this way)

@@ -561,9 +561,19 @@ function makePilot(options) {
   // enchantment, then return it to the battlefield under its owner's control"): an exile its own next step returns is a blink, removal
   // only for a token (or an attacker, which comes back out of combat)
   const blinkSpell = d => { const es = spellEffects(d); return es.some((e, i) => e.op === 'exile' && es[i + 1] && es[i + 1].op === 'reanimate' && es[i + 1].zone_from === 'exile' && /^then return (?:it|that card|the exiled card)\b/i.test(String(es[i + 1].text || '').trim())); };
+  // a209 game 21 (Path to Exile and Swords to Plowshares cast at Norin the Wary, "When a player casts a spell or a creature attacks, exile
+  // Norin. Return it … at the beginning of the next end step"; both fizzled): a permanent that exiles itself as any player casts a spell is
+  // gone before a spell aimed at it resolves
+  function dodgesSpells(o) {
+    const d = o && o.def; if (!d || o.neutered) return false;
+    if (d._dodge === undefined) d._dodge = (d.triggers || []).some(rec => { const tr = (rec.a && rec.a.trigger) || {}, sub = tr.subject || {}, e0 = ((rec.a && rec.a.effects) || [])[0];
+      return tr.event === 'cast_spell' && tr.controller_scope !== 'you' && sub.controller !== 'you' && !(sub.types || []).some(t => lc(t) !== 'spell') && !(sub.sub || []).length && !sub.colors
+        && !!e0 && e0.op === 'exile' && !!e0.target && !!e0.target.object && !!e0.target.object.or_self; });
+    return d._dodge;
+  }
   /** Could this removal spell be pointed at that permanent? */
   function canHit(g, d, o) {
-    if (o.zone !== 'battlefield' || g.hasKw(o, 'hexproof') || g.hasKw(o, 'shroud')) return false;
+    if (o.zone !== 'battlefield' || g.hasKw(o, 'hexproof') || g.hasKw(o, 'shroud') || dodgesSpells(o)) return false;
     // tw r188 g35 (Path to Exile cast at the end of a turn at Mister Negative under Sword of Hearth and Home, protection from white:
     // no legal target, the spell did nothing): protection from the spell's quality (702.16b)
     try { if (require('./table').protectedFrom(o.home || g, o, { def: d, home: g, zone: 'stack' })) return false; } catch (_) { /* unknown quality */ }
@@ -2901,6 +2911,14 @@ function makePilot(options) {
         // with no card exiled with it, the ability does nothing (its loot was left unused, turn after turn)
         if (effs[0] && effs[0].op === 'mill' && effs[0].zone_from === 'exile' && /\bexiled with (?:this|~)\b/i.test(String(effs[0].text || ''))
           && !(g.table ? g.table.games : [g]).some(h => h.you.exile.some(o => o.exiledWith === obj))) continue;
+        // a213 game 6 (Sneak Attack's "{R}: You may put a creature card from your hand onto the battlefield" activated with no creature
+        // card in hand): a put from hand with no card there it could put does nothing
+        if (effs[0] && effs[0].op === 'play_from_zone' && effs[0].zone_from === 'hand' && effs[0].zone_to === 'battlefield' && /\bcreature card from your hand\b/i.test(String(effs[0].text || ''))
+          && !g.you.hand.some(h => h !== obj && h.def && (h.def.isCreature || (h.def.types && h.def.types.has('creature'))))) continue;
+        // a209 game 4 (Isochron Scepter activated six times with nothing imprinted: "{2}, {T}: You may copy the exiled card …"): a copy of
+        // the card exiled with this permanent, with none there, does nothing
+        if (effs[0] && effs[0].op === 'copy_spell' && effs[0].rd && effs[0].rd.form === 'cast_copy' && effs[0].rd.of === 'exiled_with'
+          && !(g.table ? g.table.games : [g]).some(h => h.you.exile.some(o => o.exiledWith === obj || obj.imprinted === o))) continue;
         // (mix56, Orcish Artillery at 3 life: "deals 2 damage to any target and 3 damage to you"): an ability whose fixed damage or
         // life loss to us, with its life cost, is all of our life
         { const self = effs.filter(e => e && !e.condition && e.n && e.n.kind === 'fixed' && ((e.op === 'damage' && ((e.rd && e.rd.to === 'you') || (e.target && e.target.who === 'you' && !e.target.object))) || (e.op === 'lose_life' && (!e.target || e.target.who === 'you'))))
@@ -6163,7 +6181,8 @@ function makePilot(options) {
       const mvCap = op === 'destroy' && src && src.def ? destroyMvCap(g, src.def, src) : Infinity;
       const noUse = o => (op === 'destroy' && o && !o.kind && o.zone === 'battlefield' && ((o.home || g).hasKw(o, 'indestructible') || (o.def.mv || 0) > mvCap) ? 1 : 0);
       const shut = o => (o && !o.kind && (o.pacified || o.neutered) ? 1 : 0);
-      const lost = o => (wardV.get(o) === Infinity || noUse(o) ? 1 : 0);
+      const spSrc = src || (g.announcingSrc && g.announcingSrc.def ? g.announcingSrc : null) || (g.casting && g.casting.obj), bySpell = !!spSrc && spSrc.zone !== 'battlefield' && !spSrc.def.isLand;
+      const lost = o => (wardV.get(o) === Infinity || noUse(o) || (bySpell && o && !o.kind && o.zone === 'battlefield' && dodgesSpells(o)) ? 1 : 0);   // (a209: Norin the Wary)
       const spread = g.spreadTargets;                          // replicate's copies: each at something not yet aimed at, when there is one
       // house C18: what our own items on the stack already remove comes last (mix185 g12: for any pick of ours, Kefnet's Monument's
       // "doesn't untap" aimed at the creature Hammerhead Tyrant's bounce, announced with it, was taking; a damage pick: a pending fight too)

@@ -101,5 +101,93 @@ row('Viral Drake', () => {
   }
 });
 
+console.log('"noncreature land you control" passes over a land that is a creature now (earthbent; a209 game 22)');
+row('Nissa, Who Shakes the World', () => {
+  const H = table(['Nissa, Who Shakes the World', 'Earth Rumble', 'Forest x20']); const g = H.G('me');
+  puts(H, 'me', 'Forest', 4); H.cast('me:Earth Rumble');
+  const bent = g.bf.find(o => o.def.name === 'Forest' && g.isCreature(o));
+  H.put('me:Nissa, Who Shakes the World'); H.activate('me:Nissa, Who Shakes the World', 0, { loyalty: true });
+  const got = g.bf.filter(o => o.def.name === 'Forest' && o !== bent && ((o.counters || {})['+1/+1'] || 0) === 3);
+  check('the counters go on a noncreature Forest, not the earthbent one', !!bent && (bent.counters || {})['+1/+1'] === 2 && got.length === 1, [bent && bent.counters, g.bf.filter(o => o.def.name === 'Forest').map(o => o.counters)]);
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
+console.log('A creature that exiles itself as any spell is cast is no target for a removal spell (Norin the Wary; a209 game 21)');
+row('Norin the Wary', () => {
+  for (const other of [false, true]) {
+    const H = table(['Path to Exile', 'Plains x20'], ['Norin the Wary', 'Plains x8'], ['Grizzly Bears', 'Plains x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    { const nn = H.put('op:Norin the Wary'); nn.isCommander = true; } if (other) H.put('op2:Grizzly Bears'); puts(H, 'me', 'Plains', 2); H.put('me:Path to Exile', 'hand');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length; H.turn('op', {});
+    const log = H.log(/./, 99999).slice(n0).map(s => s.trim());
+    check(`Bears ${other}: ${other ? 'Path exiles the Bears' : 'Path held'}`, !log.some(s => /fizzles|targeting op's Norin/.test(s)) && (other ? !H.bf('op2').includes('Grizzly Bears') : g.you.hand.some(o => o.def.name === 'Path to Exile')), log.filter(s => /Path|Norin|exile/i.test(s)));
+    check(`Bears ${other}: no gap`, H.skips().length === 0, H.skips());
+  }
+});
+
+console.log('"Target permanent becomes an artifact in addition to its other types" by itself is worth no activation (a209 game 19)');
+row('Liquimetal Coating', () => {
+  const { H, log } = turn(['Liquimetal Coating', "Smuggler's Copter", 'Swamp x20'], ['Plains x8'], (H) => { puts(H, 'me', 'Swamp', 3); H.put('me:Liquimetal Coating'); H.put("me:Smuggler's Copter"); });
+  check('not activated', !log.some(s => /activate Liquimetal Coating/.test(s)), log.filter(s => /Liquimetal|is now/.test(s)));
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
+console.log('"Put your commander into your hand from the command zone" with no commander there is worth nothing (Road of Return; a209 game 26)');
+row('Road of Return', () => {
+  for (const k of ['none', 'command', 'graveyard']) {
+    const H = table(['Road of Return', 'Grizzly Bears', 'Hill Giant', 'Plains x20']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    if (k !== 'command') g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    if (k === 'graveyard') H.put('me:Hill Giant', 'graveyard');
+    puts(H, 'me', 'Plains', 4); const r = H.put('me:Road of Return', 'hand'); const pr = makePilot().priority(g, r);
+    check(`${k}: ${k === 'none' ? 'not worth casting' : 'worth casting'}`, k === 'none' ? pr <= 0 : pr > 0, pr);
+    if (k === 'graveyard') { H.cast('me:Road of Return'); check('graveyard: Hill Giant returned to hand', g.you.hand.some(o => o.def.name === 'Hill Giant'), H.log(/Road|Giant|mode/, 5)); }
+    check(`${k}: no gap`, H.skips().length === 0, H.skips());
+  }
+});
+
+console.log('The AI\'s miracle cast of an X spell keeps its X cap; "mill twice X cards" counts two per X (The Master of Keys; a213 game 2)');
+row('The Master of Keys', () => {
+  const H = table(['The Master of Keys', 'Aminatou, Veil Piercer', 'Plains x20', 'Island x20', 'Swamp x20']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+  H.put('me:Aminatou, Veil Piercer'); for (let i = 0; i < 7; i++) { H.put('me:Plains'); H.put('me:Island'); H.put('me:Swamp'); }
+  while (g.you.library.length > 24) g.move(g.you.library.find(o => o.def.name !== 'The Master of Keys'), 'exile');
+  const m = g.you.library.find(o => o.def.name === 'The Master of Keys'); g.you.library.splice(g.you.library.indexOf(m), 1); g.you.library.unshift(m);
+  g.you.drawnThisTurn = 0; g.draw(1); H.settle();
+  check('miracled for X=6 with 23 cards left: ten kept after milling 12', g.bf.some(o => o === m) && (m.counters || {})['+1/+1'] === 6 && g.you.library.length === 11 && !g.over, [m.zone, m.counters, g.you.library.length, H.log(/Master|miracle/, 4)]);
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
+console.log('"Copy the exiled card" with nothing exiled with it is worth no activation (Isochron Scepter; a209 game 4)');
+row('Isochron Scepter', () => {
+  for (const imp of [false, true]) {
+    const { H, log } = turn(['Isochron Scepter', 'Opt', 'Island x20'], ['Plains x8'], (H, g) => { puts(H, 'me', 'Island', 4); if (imp) { H.put('me:Opt', 'hand'); H.cast('me:Isochron Scepter'); } else H.put('me:Isochron Scepter'); });
+    const act = log.some(s => /activate Isochron Scepter/.test(s)), cast = log.some(s => /casts a copy of Opt/.test(s));
+    check(`imprinted ${imp}: ${imp ? 'activated, the copy of Opt cast' : 'not activated'}`, imp ? act && cast : !act, log.filter(s => /Isochron|copy/.test(s)));
+    check(`imprinted ${imp}: no gap`, H.skips().length === 0, H.skips());
+  }
+});
+
+console.log('"Put a creature card from your hand onto the battlefield" with no such card in hand is worth no activation (a213 game 6)');
+row('Sneak Attack', () => {
+  for (const withCr of [false, true]) {
+    const { H, log } = turn(['Sneak Attack', 'Hill Giant', 'Mountain x20'], ['Plains x8'], (H) => { puts(H, 'me', 'Mountain', 2); H.put('me:Sneak Attack'); if (withCr) H.put('me:Hill Giant', 'hand'); });
+    const act = log.some(s => /activate Sneak Attack/.test(s));
+    check(`Sneak Attack, Giant in hand ${withCr}: ${withCr ? 'activated' : 'not activated'}`, act === withCr, log.filter(s => /Sneak|Giant/.test(s)));
+    check(`Sneak Attack ${withCr}: no gap`, H.skips().length === 0, H.skips());
+  }
+});
+
+console.log('A cumulative upkeep whose refusal exiles our whole library is paid while the library covers it (Thought Lash; a213 game 27)');
+row('Thought Lash', () => {
+  const H = table(['Thought Lash', 'Island x20']); const g = H.G('me');
+  const t = H.put('me:Thought Lash'); t.counters = { age: 3 };
+  const l0 = g.you.library.length; H.turn('me', {});
+  check('four age counters: the top 4 exiled, Thought Lash kept, not decked', !g.over && t.zone === 'battlefield' && (t.counters || {}).age === 4 && g.you.library.length === l0 - 5, [g.over, t.zone, t.counters, l0, g.you.library.length, H.log(/Thought|cumulative/, 4)]);
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

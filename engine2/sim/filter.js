@@ -663,7 +663,8 @@ function interpretText(text) {
   eat(/\bnon-?legendary\b/g, (g, o) => !legendNow(o));
   eat(/\blegendary\b/g, (g, o) => legendNow(o));
   eat(/\bnon-?land\b/g, (g, o) => !o.def.isLand);
-  eat(/\bnon-?creature\b/g, (g, o) => !o.def.isCreature);
+  // a209 (Nissa, Who Shakes the World: "noncreature land you control"): a permanent's types now (an earthbent / animated land is a creature)
+  eat(/\bnon-?creature\b/g, (g, o) => (o.zone === 'battlefield' ? !(o.home || g).isCreature(o) : !o.def.isCreature));
   eat(/\bnon-?artifact\b/g, (g, o) => !o.def.types.has('artifact'));
   eat(/\bnon-?basic\b/g, (g, o) => !o.def.supertypes.has('basic'));
   eat(/\bbasic\b/g, (g, o) => o.def.supertypes.has('basic'));
