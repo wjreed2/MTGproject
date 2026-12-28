@@ -56,6 +56,14 @@ function interpretText(text) {
   // b56 (The Muckslinger Gang: "Creature spells you control and creature cards you own in any zone other than the battlefield or the
   // stack get +3/+3"): never a permanent (the battlefield's are its other line's)
   eat(/^creature spells you control and creature cards you own in any zone other than the battlefield or the stack$/g, (g, o) => o.zone !== 'battlefield');
+  // a4 (Iron Spider, Stark Upgrade: "each artifact creature and/or Vehicle you control"; Born to Drive: "for each creature and/or
+  // Vehicle you control"): a card type (or two) "and/or" a subtype is either one; the subtype was left as a word every match needed
+  { const am = /\b((?:artifact |enchantment )?(?:creature|artifact|enchantment|land|planeswalker))s? and\/or ([a-z]+?)s?\b/.exec(rest);
+    if (am && !CARD_TYPE_WORDS.has(am[2]) && require('./read/filter').isSub(am[2])) {
+      const ts = am[1].split(' '), sub = am[2];
+      eat(new RegExp('\\b' + am[1] + 's? and\\/or ' + sub + 's?\\b', 'g'), (g, o) => { const h = o.home || g;
+        return ts.every(t => (t === 'creature' ? (o.zone === 'battlefield' ? h.isCreature(o) : !!o.def.isCreature) : o.def.types.has(t))) || (o.zone === 'battlefield' ? hasSub(h, o, sub) : (o.def.subLc || []).includes(sub)); });
+    } }
   // e3 (Frantic Inventory): "cards named Frantic Inventory [in your graveyard]": that exact name (a split card by either half)
   { const nm = /^(?:cards? )?named ([a-z0-9][a-z0-9 ,'-]*?)$/.exec(rest.trim()); if (nm && !/\b(?:the chosen|that|a card)\b/.test(nm[1]) && !/,? (?:and|or) /.test(nm[1])) { const want = nm[1].trim(); rest = ' '; preds.push((g, o) => !!(o && o.def) && lc(o.def.name).split(' // ').concat(lc(o.def.name)).includes(want)); } }
   // e3e415 (Regicide, Paliano Vanguard, Smuggler Captain, Aether Searcher; Custodi Peacekeeper): what a draft paragraph noted
@@ -230,6 +238,9 @@ function interpretText(text) {
     // "Creatures you control that are Zombies and/or tokens" (On Wings of Gold): of that subtype, or a token (either)
     { const zm = /\bthat are ([a-z]+?)s and\/or tokens\b/.exec(rest);
       if (zm && require('./read/filter').isSub(zm[1])) { const t = zm[1]; eat(/\bthat are [a-z]+?s and\/or tokens\b/g, (g, o) => !!o.isToken || (o.zone === 'battlefield' ? hasSub(g, o, t) : o.def.subLc.includes(t) || !!o.def.changeling)); } }
+    // (u: Finneas, Ace Archer "each other creature you control that's a token or a Rabbit"): the singular, either order
+    { const zm = /\bthat(?:'s| is) (?:a token or an? ([a-z]+)|an? ([a-z]+) or a token)\b/.exec(rest); const t = zm && (zm[1] || zm[2]);
+      if (t && require('./read/filter').isSub(t)) eat(/\bthat(?:'s| is) (?:a token or an? [a-z]+|an? [a-z]+ or a token)\b/g, (g, o) => !!o.isToken || (o.zone === 'battlefield' ? hasSub(g, o, t) : o.def.subLc.includes(t) || !!o.def.changeling)); }
     // P13c: "that has a -1/-1 counter on it" (Banewhip Punisher): a counter of that kind (122)
     { const hm = /(?:\bthat (?:has|have)|^\s*has) (?:a|an|one or more) ([a-z0-9+\/-]+) counters? on (?:it|them)\b/.exec(rest);
       if (hm) { const k = hm[1]; eat(/(?:\bthat (?:has|have)|^\s*has) (?:a|an|one or more) [a-z0-9+\/-]+ counters? on (?:it|them)\b/g, (g, o) => k === 'counter' ? !!o.counters && Object.values(o.counters).some(v => v > 0) : ((o.counters || {})[k] || 0) > 0); } }
@@ -894,7 +905,9 @@ function interpretText(text) {
   // T219: "each with base power or toughness 1 or less" (Angelic Aberration): its printed power or toughness (208.1), either one
   { const bm = /\b(?:each )?with base power or toughness (\d+) or less\b/.exec(rest);
     if (bm) { const k = +bm[1]; eat(/\b(?:each )?with base power or toughness \d+ or less\b/g, (g, o) => (o.def.basePower != null && o.def.basePower <= k) || (o.def.baseToughness != null && o.def.baseToughness <= k)); } }
-  eat(/\bdeals? combat damage to (?:a player|one or more players)\b/g, null);   // (a212 game 36, The Destined Thief: "deal combat damage to one or more players")
+  // (mix211 g40, The Destined Thief: "Whenever one or more creatures you control deal combat damage to one or more players"): the
+  // batched head's "one or more players" is the same head (read/trigger_damage.js reads it; one trigger per combat damage step)
+  eat(/\bdeals? combat damage to (?:a player|one or more players)\b/g, null);
   // a1 (Tadeas, Juniper Ascendant; Captain Janeway, Endgame): the batched damage head's subject, its verb cut away ("one or more creatures you
   // control, to a player"): the player the damage goes to is the trigger's event, not a quality of the creature
   eat(/(?:^|,)\s*to (?:a|one or more) players?\s*$/g, null);   // (Kaito, Cunning Infiltrator: "to a player" alone)
@@ -3951,7 +3964,7 @@ function evalRd(g, rd, ctx, src) {
       if (src && !src.def.isPermanent && require('./read/keyword').kw(src.def, 'ascend') && g.bf.filter(o => !o.phasedOut).length >= 10 && !g.you.blessing) { g.you.blessing = true; g.note(`    ${g.name} gets the city's blessing`); }
       const b = g.ascendCheck ? g.ascendCheck() : !!g.you.blessing; return rd.neg ? !b : b;
     }
-    case 'party': return partySize(g) === 4;
+    case 'party': return (partySize(g) === 4) !== !!rd.neg;
     case 'crafting': return !!(ctx && ctx.evt && ctx.evt.crafting === g);   // e2 (Market Gnome)
     case 'dungeon': if (rd.name) { const did = (g.dungeonsCompleted || []).some(n => n.toLowerCase() === rd.name); return rd.neg ? !did : did; } return (g.dungeonsDone || 0) > 0;
     case 'x': return ctx && ctx.x != null ? CMP[rd.cmp](ctx.x, rd.n) : ctx && ctx.xWhere != null ? CMP[rd.cmp](ctx.xWhere, rd.n)
@@ -4981,4 +4994,6 @@ function creatureCardName(g, nm) {
 function hasName(g, o, nm) { return !!(o && o.def && nm) && (o.def.name === nm || (!!o.def.allNames && creatureCardName(g, nm))); }
 /** Is `o` goaded now (701.15): its own goad, an Equipment's "equipped creature is goaded", or a static goad (Game#sameNameGoader). */
 function isGoaded(g, o) { return (!!o.goad && (o.goad.whileCtr ? ((o.counters || {})[o.goad.whileCtr] || 0) > 0 : o.goad.whileCtl ? o.goad.whileCtl === (o.home || g) : (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield' && (!o.goad.auraCtl || o.goad.auraCtl.bf.includes(o.goad.aura))))) || ((o.home || g).table ? (o.home || g).table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped')) || !!((o.home || g).sameNameGoader && (o.home || g).sameNameGoader(o)); }
-module.exports = { enteredNow, origSet, thatOppOfPick, meldPair, colsOf, isGoaded, spellOwnTargets, hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, offBfCreature, extraSubs, subsOf, hasSub, offBfTypes, legendNow, protColors, hasName };
+/** Are an object's words in the data only the source's own name for itself ("this creature", "~")? (a4 mix242 Necrosynthesis) */
+function selfWords(f) { return !!f && f.text != null && /^(?:this (?:creature|permanent|artifact|enchantment|land|planeswalker)|~)$/i.test(String(f.text).trim()); }
+module.exports = { selfWords, enteredNow, origSet, thatOppOfPick, meldPair, colsOf, isGoaded, spellOwnTargets, hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, offBfCreature, extraSubs, subsOf, hasSub, offBfTypes, legendNow, protColors, hasName };

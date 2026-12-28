@@ -139,7 +139,7 @@ console.log('Journey to Eternity // Atzal, Cave of Eternity');
   check('when enchanted creature dies, it returns to the battlefield under your control', giant.zone === 'battlefield' && me.bf.includes(giant), giant.zone);
   check('then this card returns to the battlefield transformed (Atzal, Cave of Eternity, a land)', j.zone === 'battlefield' && j.def.name === 'Atzal, Cave of Eternity' && j.def.isLand && !j.attachedTo, [j.zone, j.def.name]);
   const elf = put(me,'Llanowar Elves','graveyard');
-  { const src = me.sources().find(x => x.obj === j); check('Atzal: {T}: Add one mana of any color (one unit, any colour of the deck\'s identity)', !!src && src.units.length === 1 && src.units[0] === me.identity, src && src.units); }
+  { const src = me.sources().find(x => x.obj === j); check('Atzal: {T}: Add one mana of any color (one unit, any of the five colours: "any color" is not limited to the identity)', !!src && src.units.length === 1 && src.units[0] === 'WUBRG', src && src.units); }
   const ret = j.def.activated.find(r => /Return target creature card/.test(r.a.text));
   check('Atzal\'s return ability is an activated ability costing {3}{B}{G} and {T}', ret && ret.a.cost.mana === '{3}{B}{G}' && ret.a.cost.tap, ret && ret.a.cost);
   activate(t, me, j, ret);
@@ -251,3 +251,6 @@ console.log('Scry and surveil: the order of the cards (701.22a, 701.25a)');
   OPS.surveil(me, { op: 'surveil', n: { kind: 'fixed', value: 2 }, target: { who: 'you' } }, { src: null });
   check('surveil 2: one into the graveyard, the other back on top', a.zone === 'graveyard' && lib[0] === b, [a.zone, lib[0].def.name]);
 }
+
+console.log(`\n${passed} passed, ${failed} failed`);
+if (failed) process.exit(1);   // (a failed check used to print and exit 0)

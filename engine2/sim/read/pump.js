@@ -385,4 +385,13 @@ function twoValues(g, rd, ctx, o, toughSoFar) {
   return amounts(rd, Math.max(0, x), Math.max(0, y));
 }
 
-module.exports = { keyOf, linksExile, parse, of, readEach, amounts, twoValues, doubling, DOUBLE, PT };
+/**
+ * A trigger whose "it gets …" is the object the trigger is about, not the source (T326 Beastmaster's Magemark: "Whenever a
+ * creature you control becomes blocked, it gets …"): the ability's words are "When(ever) <another object> …, it gets", an
+ * intervening "if" (603.4) allowed before it (a4: Trail of Mystery's "Whenever a permanent you control is turned face up, if it's a
+ * creature, it gets +2/+2"), and "~ or another creature …" too (Alex Wilder: the one that entered; the source itself when it is
+ * the one, Game's evt.obj === src).
+ */
+function evtIt(abilityText) { return /^(?:when|whenever) (?!(?:~|this creature|it)\b(?! or another))[^,]+,(?: if [^,]+,)? it gets\b/i.test(String(abilityText || '').trim()); }
+
+module.exports = { keyOf, linksExile, parse, of, readEach, amounts, twoValues, doubling, evtIt, DOUBLE, PT };

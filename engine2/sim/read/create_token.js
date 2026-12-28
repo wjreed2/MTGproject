@@ -384,7 +384,11 @@ function read(e, a, def, where, ptext, prev, effs) {
   // eternalize / embalm / encore / unearth-style "exile this card from your graveyard: create a token that's a copy of it":
   // the card itself (in exile now)
   const ownCard = /\b(?:eternalize|embalm|encore)\b/.test(aw) || /\bexile this card from your graveyard\b/.test(aw);
-  const cw = COPY.exec(t) || (!t || /^(copy|token copy|legendary copy|half-sized copy)$/.test(name) || /^copy of\b/.test(name) || /\bcopy of\b/.test(ab) || /^copy of\b/.test(lc(tok && tok.types)) || (selfName && tok && lc(tok.name).startsWith(selfName)) ? COPY.exec(own) || COPY.exec(aw) : null);
+  // (a4 Soul Separator: "Create a token that's a copy of that card, except …. Create a black Zombie creature token with power equal to …":
+  // a create_token with no words of its own, a token of its own and a copy_permanent beside it, is the other sentence; it was read as a
+  // second copy)
+  const copyBeside = !t && tok && tok.pt && tok.types && ((a && a.effects) || effs || []).some(x => x && x !== e && x.op === 'copy_permanent');
+  const cw = COPY.exec(t) || (copyBeside ? null : !t || /^(copy|token copy|legendary copy|half-sized copy)$/.test(name) || /^copy of\b/.test(name) || /\bcopy of\b/.test(ab) || /^copy of\b/.test(lc(tok && tok.types)) || (selfName && tok && lc(tok.name).startsWith(selfName)) ? COPY.exec(own) || COPY.exec(aw) : null);
   // "create a token copy that attacks that opponent" / a token named as the card with "Copy of this card …" (encore, embalm)
   const bare = !cw && (/\btoken copy\b(?! of)/.test(t || own) || (ownCard && tok && selfName && lc(tok.name).startsWith(selfName)) || /^(?:a )?(?:token )?copy of (?:this card|this creature|it)\b/.test(ab));
   if (cw || bare || (tok && /^(copy|token copy)$/.test(name) && !tok.pt)) {
@@ -461,7 +465,24 @@ function read(e, a, def, where, ptext, prev, effs) {
   // T326 (Riptide Replicator): "an X/X creature token of the chosen color and type": the colour and creature type its source chose as it
   // entered (obj.chosenColor / chosenType; effects.js create_token chosenCT)
   if (tok && /^of the chosen colou?r and (?:creature )?type(?:; x is [^.]+)?\.?$/i.test(String(tok.abilities_text || '').trim())) rd.chosenCT = true;
+  // a4 (Ritual of the Returned, Broken Visage): a */* token whose size is the effect's own words, "Its power is equal to that card's /
+  // that creature's power and its toughness is equal to that card's / that creature's toughness": the card the ability exiled or the
+  // creature it destroyed (effects.js makeTokens ptOfThat; cards.js tokenDef reads the same words as the token's abilities_text)
+  if (tok && /^\*\/\*$/.test(lc(tok.pt)) && /^(?:its )?power (?:is )?equal to that (card|creature)'?s power and (?:its )?toughness (?:is )?equal to that \1'?s toughness$/.test(t)) rd.ptOfThat = true;
   // ── X/X ──
+  // (a4 Urabrask's Forge: "create an X/1 … token …, where X is the number of oil counters on this artifact": one side X, the other
+  // printed: rd.pt.p holds a printed power, effects.js create_token takes X for the other; it was made 0/0 and died)
+  const ptOne = tok && /^(x|\d+)\/(x|\d+)$/.exec(lc(tok.pt));
+  if (ptOne && ptOne[1] !== 'x' && ptOne[2] === 'x') {   // N/X (X/N: the x/x reading below, rd.pt.tough)
+    const pw = lc(tok.pt), has = x => x.includes(pw);
+    const sens = [t, own].concat(aw.split(/(?<=[.!])\s+/).filter(has)).filter(Boolean).map(x => x.replace(/\.$/, ''));
+    const sen = sens.find(has) || sens[0] || '';
+    const where = /\bwhere x is ([^.]+)/.exec(sen) || sens.map(x => /\bwhere x is ([^.]+)/.exec(x)).find(Boolean);
+    if (where) rd.pt = { x: 'where', what: where[1].trim() };
+    else if (/\{x\}|\bx\b/.test(aw)) rd.pt = { x: 'x' };
+    else { rd.unread = 'token ' + tok.pt + ': X not read: ' + (t || aw).slice(0, 100); return rd; }
+    if (ptOne[1] !== 'x') rd.pt.p = +ptOne[1]; else rd.pt.t = +ptOne[2];
+  }
   // (a202 g26, Urabrask's Forge: "create an X/1 red Phyrexian Horror creature token …, where X is the number of oil counters": an X/N token,
   // its toughness printed: rd.pt.tough; before: a 0/0)
   const xn = tok && /^x\/(\d+)$/.exec(lc(tok.pt));
