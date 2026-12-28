@@ -7008,9 +7008,16 @@ const OPS = {
         // (Zedruu: a target permanent you control, chosen with the target opponent)
         if (rd.of === 'target') {
           const mine = (rd.any ? g.bf.concat(g.foreignBf()) : g.bf).filter(o => o.zone === 'battlefield' && nounOk(o) && legalTo(o));   // (P25b rd.any: anyone's, Wrong Turn)
-          const pk = chosen(g, e, ctx, () => { const c = mine.slice().sort((a, b) => (a.def.mv || 0) - (b.def.mv || 0)); return c.slice(0, 1); });
+          // a307 game 4 (Wrong Turn, "Target opponent gains control of target creature", cast at Esika's Weaver of Harmony and given
+          // back to Esika: nothing): anyone's creature taken from one opponent goes to another, its best one; else its least of ours
+          const others = h => g.livingOpps().filter(q => q.game && q.game !== h && !q.game.playerHexproof(g));
+          const pk = chosen(g, e, ctx, () => { const theirs = rd.any ? mine.filter(o => (o.home || g) !== g && others(o.home).length).sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0) || (b.isCommander ? 1 : 0) - (a.isCommander ? 1 : 0)) : [];
+            if (theirs.length) return theirs.slice(0, 1);
+            const c = mine.filter(o => !rd.any || (o.home || g) === g).sort((a, b) => (a.def.mv || 0) - (b.def.mv || 0)); return c.slice(0, 1); });
           if (ctx.announcing) return false;
-          const o = pk[0], p = g.thatOpp || g.targetOpp(), to = p && !p.dead ? p.game : null;
+          const o = pk[0]; let p = g.thatOpp || g.targetOpp();
+          if (rd.any && !g.isHuman && o && p && p.game === (o.home || g)) { const q = others(o.home || g).sort((a, b) => a.game.you.life - b.game.you.life)[0]; if (q) p = q; }
+          const to = p && !p.dead ? p.game : null;
           if (!o || o.zone !== 'battlefield' || !to || to.eliminated || (o.home || g) === to) return false;
           const n = to.takeControl(o, {}); if (!n) return false;
           ctx.last = [n]; T.settle(); return true;
@@ -19979,7 +19986,7 @@ function exceptDef(d, ex, orig, g) {
   const key = '_ex:' + JSON.stringify(ex) + (ex.half && orig ? ':' + orig.id : '');
   if (!ex.half && d[key]) return d[key];
   const nd = Object.create(d);
-  if (ex.name) { nd.name = ex.name; if (d.name && d.name !== ex.name) nd.copyName = d.name; }   // (mix10 Sarkhan, Soul Aflame as Thrakkus: the copied words name it by the card's name, read/trigger_*.js names)
+  if (ex.name) { nd.name = ex.name; if (d.name && d.name !== ex.name) nd.copyName = d.copyName || d.name; }   // (mix10 Sarkhan, Soul Aflame as Thrakkus: the copied words name it by the card's name, read/trigger_*.js names)
   if (ex.notLegendary) { nd.isLegendary = false; nd.supertypes = new Set([...(d.supertypes || [])].filter(s => s !== 'legendary')); }
   if (ex.legendary) { nd.isLegendary = true; nd.supertypes = new Set([...(d.supertypes || []), 'legendary']); }
   if (ex.loyalty != null) nd.loyalty = String(ex.loyalty);   // (e2 Jace, Mirror Mage: "its starting loyalty is 1")
@@ -20525,7 +20532,7 @@ function copyPermanent(g, e, ctx) {
     let base = base0;
     if (ownRecs.length) { base = Object.create(base0); for (const [k, r] of ownRecs) base[k] = (base[k] || []).concat([r]); }
     let nd = Object.create(base);
-    if (rd.keepName) { nd.name = own.name; if (orig.def && orig.def.name && orig.def.name !== own.name) nd.copyName = orig.def.name; }   // (mix10 Sarkhan, Soul Aflame as Thrakkus: read/trigger_*.js names)
+    if (rd.keepName) { nd.name = own.name; if (orig.def && orig.def.name && orig.def.name !== own.name) nd.copyName = orig.def.copyName || orig.def.name; }   // (a307 game 54: Gogo as Irma as Kefka: the words name the card first copied)   // (mix10 Sarkhan, Soul Aflame as Thrakkus: read/trigger_*.js names)
     if (rd.keepColor) nd.colors = (own.colors || []).slice();   // ea806f (Vesuvan Doppelganger): "it doesn't copy that creature's color"
     if (rd.thisAbility) { const own0 = r => ['triggers', 'activated', 'statics'].some(k => (own[k] || []).includes(r)), rec = (ctx.reflexOf && !own0(ctx.rec || ctx.triggerRec) && own0(ctx.reflexOf) ? ctx.reflexOf : null) /* T240: a reflexive trigger's "this ability" is the ability that made it (Aurora Shifter) */ || ctx.rec || ctx.triggerRec || (ctx.activated ? (own.activated || []).find(r => r && r.a && r.a.text === ctx.abilityText) : null); const kind = (rec && rec.a && rec.a.kind === 'activated') || (ctx.activated && !ctx.rec && !ctx.triggerRec) ? 'activated' : 'triggers'; if (rec) nd[kind] = (base[kind] || []).concat([rec]); else return skip(g, ctx, 'becomes a copy: "this ability" not found on ' + own.name); }
     // (T326 rd.until 'tapped': for as long as that creature remains tapped, copy-fx.js endUntapped)

@@ -622,6 +622,9 @@ function makePilot(options) {
         if (e.op === 'pump') return !!e.pump && !e.n && e.pump.p >= 0 && e.pump.t >= 0 && e.pump.p + e.pump.t > 0;
         if (e.op === 'put_counter') return (e.counter_kind || '+1/+1') === '+1/+1';
         if (e.op === 'grant_keyword') return !HARM_KW.has(String(e.keyword || '').toLowerCase());
+        // (a304 game 40: Run for Your Life, "One or two target creatures each gain haste … They can't be blocked this turn except
+        // by creatures with haste", cast with its one creature under Lightning Greaves: evasion given is help too)
+        if (e.op === 'restriction') return /^(?:cant_be_blocked|blocked_only_by)$/.test(e.restriction_kind || '');
         return false; };
       out = aimed.length > 0 && aimed.every(good) && es.every(e => aimed.includes(e) || !(e.target && /^(?:target_|each_opp|opp)/.test(String(e.target.who || ''))));
     }
@@ -3247,6 +3250,13 @@ function makePilot(options) {
             if (!kill) continue;
           }
         }
+        // a306 game 83 (Stuffy Doll, "{T}: This creature deals 1 damage to itself", tapped after Jace, its chosen player, had lost): damage to
+        // itself is worth only what its "whenever this is dealt damage, it deals that much damage to the chosen player" does, so none
+        // once that player has left the game
+        if (/\bdeals? \w+ damage to (?:itself|this creature)\b/i.test(String(a.text || '')) && /\bdealt damage\b[^.]*\bto the chosen player\b/i.test(String(obj.def.text || ''))) {
+          const cp = obj.chosenPlayer, cg = cp && (cp.game || cp);
+          if (!cg || cg === g || cg.eliminated || cp.dead) continue;
+        }
         // house19 (Hoard-Smelter Dragon activated with no artifact of an opponent's it could destroy: no target, its pump read nothing)
         if (g.aiRemovalAim && !g.aiRemovalAim(effs, obj)) continue;
         // Exiling from the graveyard: only cards it can spare (and never the last one under Immortal Coil).
@@ -5362,9 +5372,13 @@ function makePilot(options) {
      * T193: "you may sacrifice a <type> or discard a card. If you do, …": { way, obj } or null for none. A token (or a creature
      * worth two mana or less) to sacrifice first; else the card the hand misses least while it holds two or more cards.
      */
+    // (a304 game 3: Highway Robbery cast with its caster's hand empty, five lands out, declined: a spell that does only this is
+    // cast for it, so with five or more lands one of them, a basic or a tapped one first, is given up for the cards)
     choosePayEither(g, ways, src) {
       const lands = g.bf.filter(o => o.def.isLand).length;
-      const worth = o => (o.isToken ? 0 : g.isCreature(o) && o.def.mv <= 2 ? 1 + o.def.mv : o.def.isLand && lands >= 9 && o.def.supertypes.has('basic') ? 4 : null);
+      const spellOnly = !!(src && src.def && !src.def.isPermanent && src.zone !== 'battlefield');
+      const worth = o => (o.isToken ? 0 : g.isCreature(o) && o.def.mv <= 2 ? 1 + o.def.mv : o.def.isLand && lands >= 9 && o.def.supertypes.has('basic') ? 4
+        : o.def.isLand && spellOnly && lands >= 5 ? 5 + (o.def.supertypes.has('basic') ? 0 : 1) + (o.tapped ? 0 : 0.5) : null);
       let best = null;
       ways.forEach((w, i) => {
         if (w.act === 'sacrifice') { for (const o of w.cands) { const v = o === src || o.isCommander ? null : worth(o); if (v != null && (!best || v < best.v)) best = { way: i, obj: o, v }; } }

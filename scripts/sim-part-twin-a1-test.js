@@ -522,5 +522,71 @@ row('Sliver Queen', () => {
   check('6 cards left: some tokens made, the library not emptied', n >= 1 && g.you.library.length >= 2 && !g.eliminated, [n, g.you.library.length, log.slice(0, 6)]);
 });
 
+console.log('"You may discard a card or sacrifice a land. If you do, draw two cards" cast with an empty hand gives up a land (a304 game 3: Highway Robbery declined with five lands out, for nothing)');
+row('Highway Robbery', () => {
+  const { H, g, log } = turn(['Highway Robbery', 'Mountain x20', 'Craw Wurm x8'], ['Plains x8'], (H, g) => {
+    puts(H, 'me', 'Mountain', 5); H.put('me:Highway Robbery', 'hand');
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  const cast = log.some(s => /cast Highway Robbery/.test(s));
+  check('cast with an empty hand: a Mountain sacrificed, two cards drawn', cast && H.bf('me').filter(n => /Mountain/.test(n)).length === 4 && g.you.hand.length >= 2, [log, H.z('me', 'hand')]);
+});
+
+console.log('A spell with "one or two target creatures" is not cast when the only creature has shroud (a304 game 40: Run for Your Life cast twice, its one creature under Lightning Greaves, with no target)');
+row('Run for Your Life', () => {
+  const { H, g, log } = turn(['Run for Your Life', 'Lightning Greaves', 'Hill Giant', 'Volcanic Island x20', 'Craw Wurm x8'], ['Craw Wurm', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Volcanic Island', 4); H.put('me:Run for Your Life', 'hand'); H.put('me:Lightning Greaves').attachedTo = H.put('me:Hill Giant'); H.put('op:Craw Wurm');
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  check('only a shrouded creature of ours (an opponent\'s Craw Wurm the one legal target): not cast', !log.some(s => /cast Run for Your Life/.test(s)), log);
+});
+
+console.log('"{T}: This creature deals 1 damage to itself" with "it deals that much damage to the chosen player" is not activated once that player has left the game (a306 game 83: Stuffy Doll tapped three times after Jace, its chosen player, lost)');
+row('Stuffy Doll', () => {
+  for (const gone of [false, true]) {
+    const { log } = turn(['Stuffy Doll', 'Plains x20', 'Craw Wurm x8'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Plains', 3); const d = H.put('me:Stuffy Doll'); H.settle();
+      const cp = d.chosenPlayer, cg = cp && (cp.game || cp); if (!cg || cg === g) throw new Error('no opponent chosen: ' + (cg && cg.name));
+      if (gone) cg.eliminated = true;
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const act = log.some(s => /activate Stuffy Doll/.test(s));
+    check(gone ? 'the chosen player has left: not activated' : 'the chosen player in the game: activated', act === !gone, log);
+  }
+});
+
+console.log('A copy of a copy keeps the first card\'s name for its words (a307 game 54: Gogo as Irma as Kefka, "Whenever Kefka enters or attacks" unread on both)');
+row('Gogo, Mysterious Mime', () => {
+  const H = table(['Gogo, Mysterious Mime', 'Irma, Part-Time Mutant', 'Kefka, Court Mage // Kefka, Ruler of Ruin', 'Island x20']); const g = H.G('me');
+  g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  H.put('me:Kefka, Court Mage // Kefka, Ruler of Ruin'); H.put('me:Irma, Part-Time Mutant'); H.settle();
+  H.turn('me', {});
+  g.move(g.bf.find(o => /^Kefka/.test(o.def.name)), 'exile'); H.put('me:Gogo, Mysterious Mime');
+  H.turn('op', {}); H.turn('op2', {});
+  const n0 = H.log(/./, 99999).length; H.turn('me', {}); const log = H.log(/./, 99999).slice(n0);
+  check('Gogo and Irma, both Kefka by a copy of a copy, attack: their "Whenever Kefka attacks" triggers', log.filter(s => /(Gogo|Irma).* triggers \(attack\)/.test(s)).length === 2 && !H.skips().some(s => /not read/.test(s)), [log.filter(s => /^\[1\]/.test(s)).slice(0, 12), H.skips()]);
+});
+
+console.log('"Target opponent gains control of target creature" aimed at an opponent\'s creature gives it to another opponent (a307 game 4: Wrong Turn at Esika\'s Weaver of Harmony, handed back to Esika)');
+row('Wrong Turn', () => {
+  const { H, log } = turn(['Wrong Turn', 'Island x20', 'Craw Wurm x8'], ['Craw Wurm', 'Hill Giant', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Island', 4); H.put('me:Wrong Turn', 'hand'); H.put('op:Craw Wurm'); H.put('op:Hill Giant');
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  const cast = log.some(s => /cast Wrong Turn/.test(s));
+  check('cast: Craw Wurm (its best) taken from op and given to op2', !cast || (H.bf('op2').includes('Craw Wurm') && !H.bf('op').includes('Craw Wurm')), [log, H.bf('op'), H.bf('op2')]);
+  check('cast at all', cast, log);
+});
+
+console.log('A spell whose one target is "target token you control" is not cast with no token (a307 game 43: For the Common Good cast for X=1, "nothing to copy")');
+row('For the Common Good', () => {
+  for (const tok of [false, true]) {
+    const H = table(['For the Common Good', 'Hill Giant', 'Forest x20']); const g = H.G('me');
+    puts(H, 'me', 'Forest', 4); const sp = H.put('me:For the Common Good', 'hand');
+    if (tok) { const o = H.put('me:Hill Giant'); o.isToken = true; }
+    check(tok ? 'a token of ours: castable' : 'no token: not castable', !!g.castable(sp, 'hand') === tok);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
