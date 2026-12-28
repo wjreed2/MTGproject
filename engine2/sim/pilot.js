@@ -4529,7 +4529,26 @@ function makePilot(options) {
       // permanent any player controls, when no opponent's permanent fits it, would take one of ours
       const deadRemoval = o => { const x = [].concat(o)[0]; if (M.against || !x || !REMOVAL_OPS.has(x.op) || !x.target || !x.target.n_targets || x.target.up_to || !x.target.object || x.target.object.controller || x.target.object.all || x.target.object.zone || (x.zone_from && x.zone_from !== 'battlefield') || !g.foreignBf) return false;
         const f = Object.assign({}, x.target.object, { controller: null }); return !g.foreignBf().some(p => { try { return p.zone === 'battlefield' && F.matches(p.home || g, f, p, ctx && ctx.src); } catch (_) { return true; } }); };
-      const opts = M.options.map((o, i) => { const t = toll(o); return { i, v: lostFight(o) || deadCounter(o) || deadRemoval(o) ? -1 : t != null ? sign * t : sign * (effects.estimate(g, o, ctx) + tie(o)) + (hits(o) ? 2 : 0) + feeds(o) }; }).filter(o => legal.includes(o.i)).sort((a, b) => b.v - a.v || a.i - b.i);
+      // tw a210 game 16 (Jeska's Will: "Add {R} for each card in target opponent's hand" chosen over "Exile the top three cards of your
+      // library. You may play them this turn", with only Stroke of Genius, a blue spell, in hand: seven red mana spent on nothing): a mode
+      // that only adds mana is worth nothing when there is another and no card in hand (nor the commander) it would let us cast now
+      const deadMana = o => { const xs = [].concat(o).filter(Boolean); if (M.against || !g.table || !xs.length || !xs.every(x => x.op === 'add_mana') || M.options.length < 2) return false;
+        let made = 0; for (const x of xs) { let n = null; try { n = x.n ? F.quantity(g, x.n, ctx || {}, null) : 1; } catch (_) { n = null; }
+          // (a target opponent's zone, no target chosen yet as the mode is: the fullest opponent's)
+          const of = x.n && x.n.of; if (!n && of && of.controller === 'opp' && /^(?:hand|graveyard|library)$/.test(String(of.zone || ''))) n = Math.max(0, ...g.livingOpps().map(p => ((p.game && p.game.you[of.zone]) || []).length));
+          if (n == null || !Number.isFinite(+n)) return false; made += +n; }
+        if (made <= 0) return true;
+        const cols = new Set(xs.map(x => String(x.mana || '')).join('').replace(/[^WUBRGC]/g, '').split('').filter(Boolean)), avail = g.available();
+        const off = c => ((c.def.cost && c.def.cost.pips) || []).filter(pp => ![...cols].some(ch => String(pp).includes(ch))).length;
+        const mvOf = c => (c.def.mv || 0) + (c.isCommander ? 2 * (g.you.commanderCasts || 0) : 0);
+        const reach = c => c && c.def && !c.def.isLand && c !== (ctx && ctx.src) && mvOf(c) <= avail + made && (!cols.size || off(c) <= avail);
+        return !(g.you.hand.some(c => reach(c) && priority(g, c) > 0) || (g.commander && g.commander.zone === 'command' && reach(g.commander))); };
+      // tw a210 game 17 (Pharika's Libation: "Target opponent sacrifices a creature of their choice" chosen over "… an enchantment", with no
+      // opponent controlling a creature): a mode that only makes an opponent sacrifice a kind of permanent none of them controls
+      const deadSac = o => { const xs = [].concat(o).filter(Boolean); if (M.against || !g.table || !xs.length || !xs.every(x => x.op === 'sacrifice_forced' && x.target && /^(?:target_opponent|each_opponent)$/.test(String(x.target.who || '')) && x.target.object && (x.target.object.types || []).length)) return false;
+        return xs.every(x => { const f = Object.assign({}, x.target.object, { controller: null, text: null });
+          return !g.livingOpps().some(p => p.game && p.game.bf.some(c => { if (c.zone !== 'battlefield' || c.phasedOut) return false; try { return F.matches(p.game, f, c, ctx && ctx.src) !== false; } catch (_) { return false; } })); }); };
+      const opts = M.options.map((o, i) => { const t = toll(o); return { i, v: lostFight(o) || deadCounter(o) || deadRemoval(o) || deadMana(o) || deadSac(o) ? -1 : t != null ? sign * t : sign * (effects.estimate(g, o, ctx) + tie(o)) + (hits(o) ? 2 : 0) + feeds(o) }; }).filter(o => legal.includes(o.i)).sort((a, b) => b.v - a.v || a.i - b.i);
       const max = M.max != null ? M.max : Math.max(1, M.choose || 1), min = M.min != null ? Math.min(M.min, max) : max;
       const picks = [];
       if (M.repeat) { const best = opts[0]; while (best && picks.length < max && (best.v > 0 || picks.length < min)) picks.push(best); }

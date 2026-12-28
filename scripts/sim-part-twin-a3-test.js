@@ -70,5 +70,26 @@ row('Forced Fruition', () => {
   check('24 cards after the draw: three spells cast (21 drawn, 3 left), the fourth held', casts === 3 && g.you.library.length === 3 && !g.eliminated, [casts, g.you.library.length, g.eliminated]);
 });
 
+console.log('A mode that only adds mana is not chosen with nothing to spend it on (a210 game 16: Jeska\'s Will added seven red with only Stroke of Genius in hand)');
+row("Jeska's Will", () => {
+  for (const giant of [false, true]) {
+    const { log } = turn(["Jeska's Will", 'Stroke of Genius', 'Hill Giant', 'Craw Wurm x10', 'Mountain x20', 'Island x5'], ['Plains x30'], (H, g) => {
+      H.put('me:Mountain'); H.put('me:Mountain'); H.put('me:Island'); H.put("me:Jeska's Will", 'hand'); H.put('me:Stroke of Genius', 'hand'); if (giant) H.put('me:Hill Giant', 'hand');
+      g.you.library.filter(o => o.def.isLand || o.def.name === 'Hill Giant').forEach(o => g.move(o, 'exile'));
+      for (let i = 0; i < 6; i++) H.put('op:Plains', 'hand');
+    });
+    if (giant) check('Hill Giant in hand: the mana mode, and Hill Giant cast with it', log.some(s => /choosing mode 1 of 2/.test(s)) && log.some(s => /cast Hill Giant/.test(s)), log);
+    else check('only Stroke of Genius (blue) in hand: the exile-and-play mode', log.some(s => /choosing mode 2 of 2/.test(s)), log);
+  }
+});
+
+console.log('"Target opponent sacrifices a creature" is not the mode chosen when no opponent has a creature (a210 game 17: Pharika\'s Libation did nothing)');
+row("Pharika's Libation", () => {
+  const { H, log } = turn(["Pharika's Libation", 'Swamp x20'], ['Anthropological Mission', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Swamp', 3); H.put("me:Pharika's Libation", 'hand'); H.put('op:Anthropological Mission');
+  });
+  check('the enchantment mode: Anthropological Mission sacrificed', log.some(s => /choosing mode 2 of 2/.test(s)) && !H.bf('op').includes('Anthropological Mission'), [log, H.bf('op')]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
