@@ -23214,14 +23214,16 @@ function lifeOp(g, e, ctx) {
       let yes = can;
       // house41 (G'raha Tia, Scion Reborn: "you may pay X life, where X is that spell's mana value", 3 paid at 3 life): an AI never pays
       // the whole of its life by choice
-      if (can && rd.may && n > 0 && h && !h.isHuman && n >= lifeOf(g, s)) yes = false;
+      // (a305 game 38, Meathook Massacre II: "they may pay 3 life. If they don't, return that card under your control", paid for Harpy
+      // tokens and for a commander gone to the command zone): no AI pays to keep or bring back a card no longer in the graveyard
+      const it0 = ctx.evt && ctx.evt.obj, gone = !!(it0 && it0.zone !== 'graveyard' && /\bif (?:you|they) (?:do|don'?t), (?:put|return) (?:it|that card)\b/i.test(String(ctx.abilityText || '')));
+      if (can && rd.may && n > 0 && h && !h.isHuman && (n >= lifeOf(g, s) || gone)) yes = false;
       else if (can && rd.may && n > 0) {
         if (h === g) { yes = may('pay ' + n + ' life');
         // (a305 game 15, Lorcan, Warlock Collector: "you may pay life equal to its mana value. If you do, put it onto the battlefield
         // under your control", paid from 18 down to 1, the last 4 for Meren, already back in the command zone): an AI keeps at least
         // 5 life and as much as it pays, and pays nothing for a card that has left the graveyard it would come from
-          const it = ctx.evt && ctx.evt.obj, back = /\bif you do, (?:put|return) (?:it|that card)\b[^.]*\bbattlefield\b/i.test(String(ctx.abilityText || ''));
-          if (yes && !g.pilot.chooseMay && !g.isHuman && (lifeOf(g, s) - n < Math.max(5, n) || (back && it && it.zone !== 'graveyard'))) yes = false;
+          if (yes && !g.pilot.chooseMay && !g.isHuman && lifeOf(g, s) - n < Math.max(5, n)) yes = false;
         } else if (h && h.pilot.chooseMay) yes = !!h.pilot.chooseMay(h, ctx, 'pay ' + n + ' life');
         else yes = lifeOf(g, s) > n * 3;
       }

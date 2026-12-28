@@ -3144,7 +3144,10 @@ function makePilot(options) {
         if (info.extra && info.extra.discardHand && g.you.hand.length && !g.pilot.wantsDiscard(g, g.you.hand.length)) continue;
         const mana = info.cost.generic + info.cost.pips.length;
         if (reserve && mana && avail - mana < reserve) continue;
-        { const dr = ownDraws(g, effs, obj); if (dr > 0 && cleanupLoss(g, dr) >= g.you.life) continue; }   // (cleanupLoss: The One Ring's draws, discarded at cleanup into a punisher)
+        { const dr = ownDraws(g, effs, obj); if (dr > 0 && cleanupLoss(g, dr) >= g.you.life) continue;
+          // (a305 game 37, Atreus, Impulsive Son: "Draw a card for each experience counter you have, then discard a card", 24 drawn with
+          // 26 left, decked two turns later): no activation that draws the library down below three cards
+          if (dr > 1 && g.you.library.length - dr < 3) continue; }   // (cleanupLoss: The One Ring's draws, discarded at cleanup into a punisher)
         out.push({ obj, rec, info, v: v / (1 + mana) + (c.tap && !mana ? 1 : 0) });
       }
     }
@@ -5765,6 +5768,10 @@ function makePilot(options) {
       // no payment for draws the library can't give (704.5b)
       { const dr = walk(list).filter(e => e.op === 'draw' && (!e.target || e.target.who === 'you')).reduce((k, e) => k + (e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : 1), 0);
         if (dr > 0 && dr > g.you.library.length) return false; }
+      // (a305 game 38, Meathook Massacre II: "Whenever a creature you control dies, you may pay 3 life. If you do, return that card",
+      // 3 life paid for each of four Harpy tokens): nothing paid to return a card that is no longer in the graveyard
+      { const it = ctx && ctx.evt && ctx.evt.obj;
+        if (it && it.zone !== 'graveyard' && walk(list).some(e => e.op === 'reanimate' || e.op === 'return_from_gy') && /\bif you do, (?:put|return) (?:it|that card)\b/i.test(String((ctx && ctx.abilityText) || ''))) return false; }
       // tw r178 g64 (Brilliant Wings: "Whenever a creature you control enters, you may pay {1}. If you do, attach this Aura to that
       // creature"): moved off its host only onto a creature worth more (the commander first, then a card over a token, then power)
       { const src = ctx && ctx.src, to = ctx && ctx.evt && ctx.evt.obj, h = src && src.zone === 'battlefield' ? src.attachedTo : null;

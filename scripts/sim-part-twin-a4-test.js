@@ -166,5 +166,28 @@ row('Scavenging Ooze', () => {
   check('Hill Giant and the opponent\'s Cultivate exiled; our Cultivate and Forest stay', gy.includes('Cultivate') && gy.includes('Forest') && !gy.includes('Hill Giant') && !H.z('op', 'graveyard').includes('Cultivate'), [gy, log.filter(s => /exile/.test(s))]);
 });
 
+console.log('An activation that draws the library down below three cards waits (a305 game 37: Atreus, Impulsive Son, 24 experience counters, 26 cards)');
+row('Atreus, Impulsive Son', () => {
+  for (const lib of [26, 40]) {
+    const { H, g, log } = turn(['Atreus, Impulsive Son', 'Island x20', 'Hill Giant x30'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Island', 4); H.put('me:Atreus, Impulsive Son'); g.you.pcounters = { experience: 24 };
+      while (g.you.library.length > lib + 1) g.move(g.you.library[g.you.library.length - 1], 'exile');
+    });
+    check(`library ${lib}: ${lib > 27 ? 'activated' : 'not activated'}`, did(log, /activate Atreus/) === (lib > 27) && !g.eliminated, [g.you.library.length, log.filter(s => /Atreus|draws/.test(s))]);
+  }
+});
+
+console.log('"(you|they) may pay 3 life. If (you do|they don\'t), return that card": nobody pays for a card already gone from the graveyard (a305 game 38: Meathook Massacre II)');
+row('Meathook Massacre II', () => {
+  for (const whose of ['me', 'op']) for (const gone of [false, true]) {
+    const H = table(['Meathook Massacre II', 'Hill Giant', 'Swamp x30'], ['Hill Giant', 'Plains x8']); const g = H.G('me'), h = H.G(whose);
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    H.put('me:Meathook Massacre II'); const hg = H.put(whose + ':Hill Giant');
+    h.move(hg, 'graveyard'); if (gone) h.move(hg, 'exile'); H.settle();
+    const paid = h.you.life === 37;
+    check(`${whose === 'me' ? 'our' : 'an opponent\'s'} Hill Giant${gone ? ' exiled first: no payment' : ': 3 life paid'}`, paid === !gone, [h.you.life, H.log(/pays|pay /, 2)]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
