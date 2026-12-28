@@ -253,5 +253,15 @@ row('Great Train Heist (no creature, three lands)', () => {
   }
 });
 
+console.log('"Untap all creatures you control. Those creatures get +1/+1 until end of turn" is weighed without testing "those creatures" as a group (s302 game 50: every seat logged "Gideon, Martial Paragon: filter: Those creatures")');
+row('Gideon, Martial Paragon', () => {
+  const { H, log } = turn(['Gideon, Martial Paragon', 'Hill Giant', 'Plains x20'], ['Hill Giant', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Plains', 5); H.put('me:Hill Giant'); H.put('me:Gideon, Martial Paragon', 'hand'); H.put('op:Hill Giant');
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  const sk = H.skips().filter(s => /Those creatures/.test(s));
+  check('+2 used, no "filter: Those creatures" gap', log.some(s => /Gideon, Martial Paragon \(loyalty 7\): \+2/.test(s)) && !sk.length, [sk, log]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
