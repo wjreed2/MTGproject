@@ -887,7 +887,7 @@ function interpretText(text) {
   // T219: "each with base power or toughness 1 or less" (Angelic Aberration): its printed power or toughness (208.1), either one
   { const bm = /\b(?:each )?with base power or toughness (\d+) or less\b/.exec(rest);
     if (bm) { const k = +bm[1]; eat(/\b(?:each )?with base power or toughness \d+ or less\b/g, (g, o) => (o.def.basePower != null && o.def.basePower <= k) || (o.def.baseToughness != null && o.def.baseToughness <= k)); } }
-  eat(/\bdeals? combat damage to a player\b/g, null);
+  eat(/\bdeals? combat damage to (?:a player|one or more players)\b/g, null);   // (a212 game 36, The Destined Thief: "deal combat damage to one or more players")
   // a1 (Tadeas, Juniper Ascendant; Captain Janeway, Endgame): the batched damage head's subject, its verb cut away ("one or more creatures you
   // control, to a player"): the player the damage goes to is the trigger's event, not a quality of the creature
   eat(/(?:^|,)\s*to (?:a|one or more) players?\s*$/g, null);   // (Kaito, Cunning Infiltrator: "to a player" alone)

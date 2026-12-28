@@ -8392,6 +8392,9 @@ const OPS = {
       if (gc && effs.indexOf(gc) < effs.indexOf(e) && gc.rd && gc.rd.haste && gc.rd.form === 'target') return false;
     }
     if (rd.groupRef && !ctx.announcing && !(ctx.last && ctx.last.length)) return false;
+    // a212 game 11 (Helm of the Host with nothing equipped: "nothing to copy", then "That token gains haste" was aimed at a Thopter we
+    // had): "that token" is the one the step before made, never a choice; none made, nothing gains it
+    if (rd.lastRef && !isTargeted(e) && /^(?:that|the) token gains\b|^those tokens gain\b/i.test(String(e.text || '').trim()) && (ctx.announcing || !(ctx.last && ctx.last.some(o => o && o.def && o.zone === 'battlefield')))) return false;
     if (rd.attackersRef) { if (ctx.announcing) return true;   // (twin a5 Tyvar: "they" are the attackers of the trigger's kind)
       const af = Object.assign({}, e.target && e.target.object, { text: null, all: null });
       ctx = Object.assign(Object.create(ctx), { last: g.bf.filter(o => o.attacking && o.zone === 'battlefield' && g.isCreature(o) && F.matches(g, af, o, ctx.src)) });
@@ -8839,7 +8842,15 @@ const OPS = {
         // house C49 (Noble Heritage: the last opponent took the counters every upkeep and so could never attack its player): the AI
         // weighs what the vow gives the caster (pilot.wantsVow): protection from it, read from the ability's own effects
         if (rd.may && h !== g && !h.isHuman && h.pilot.wantsVow) {
-          const ab = (ctx.ability) || (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || null, prot = (ab ? (ab.effects || []).concat(...(ab.effects || []).map(x => (x && x.sub) || [])) : []).concat(ctx.next ? [ctx.next] : []).some(x => { if (!x || x.op !== 'grant_keyword') return false; try { const r = RD_GK.read(x, ab, ctx.src && ctx.src.def); return !!r && r.form === 'player_prot_vowed'; } catch (_) { return false; } });
+          // a208 g21 (Orzhov Advokist, the last opponent took the counters each upkeep for 12 turns): "If a player does, creatures that
+          // player controls can't attack you ... until your next turn" (restriction 'vow' next_turn) protects the caster the same way
+          const ab = (ctx.ability) || (ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a) || null, prot = (ab ? (ab.effects || []).concat(...(ab.effects || []).map(x => (x && x.sub) || [])) : []).concat(ctx.next ? [ctx.next] : []).some(x => {
+            if (!x) return false;
+            try {
+              if (x.op === 'restriction') { const r = RS.of(x, { text: ctx.abilityText }, 'triggered'); return !!r && r.form === 'vow' && r.dur === 'next_turn' && /^if a player does$/i.test(String((x.condition && x.condition.text) || '').trim()); }
+              if (x.op !== 'grant_keyword') return false;
+              const r = RD_GK.read(x, ab, ctx.src && ctx.src.def); return !!r && r.form === 'player_prot_vowed';
+            } catch (_) { return false; } });
           if (!h.pilot.wantsVow(h, g, { protects: prot })) { g.note(`    ${h.name} does not put counters`); continue; }
         }
         const keep = rd.may ? ((h.pilot.chooseCreatures(h, cs, 1, 'counter', ctx) || []).find(o => cs.includes(o)) || cs[0]) : h.pilot.chooseKeep ? h.pilot.chooseKeep(h, cs, ctx.src) : cs[0];
@@ -14950,7 +14961,11 @@ const OPS = {
       else [o] = chosen(g, e, ctx, () => {
         const f = (e.target && e.target.object) || {};
         const cands = (anyCtl ? g.bf.concat(g.foreignBf()) : g.foreignBf()).filter(x => (x.home || g).isCreature(x) && !hexBars(g, x) && !(x.home || g).hasKw(x, 'shroud') && F.matches(g, Object.assign({}, f, { controller: null }), x, ctx.src));
-        const theirs = anyCtl && !g.isHuman ? cands.filter(x => (x.home || g) !== g) : cands;
+        // a212 game 8 (Silver Surfer's "target creature attacks that player each combat": a creature of the player it had hit, which can't
+        // attack itself): for "that player" the AI takes a creature of another opponent first
+        const hit = rd.attackAt === 'that' && !g.isHuman ? (thatOppOf(g, ctx) || {}).game || null : null;
+        let theirs = anyCtl && !g.isHuman ? cands.filter(x => (x.home || g) !== g) : cands;
+        if (hit && theirs.some(x => (x.home || g) !== hit)) theirs = theirs.filter(x => (x.home || g) !== hit);
         return cands.length && g.pilot.chooseMustAttackTarget ? [g.pilot.chooseMustAttackTarget(g, theirs.length ? theirs : cands, anyCtl ? `${(ctx.src && ctx.src.def.name) || 'Must attack'}: choose a creature that attacks ${rd.attackAt === 'that' ? 'that player each combat until the end of your next turn' : 'target opponent this turn'} if able` : null)].filter(Boolean) : cands.slice(0, 1);
       });
       // "target opponent": a second target, chosen on announcement after the creature (the AI: an opponent other than its controller)
@@ -26819,6 +26834,9 @@ function estimate(g, list, ctx) {
     // Hideaway: playing the hidden card is worth that card, and only when its condition holds now.
     const hid = ctx && ctx.src && ctx.src.hidden;
     const hidPlay = x => x && x.op === 'play_from_zone' && RPZ.of(x, ctx.rec && ctx.rec.a, ctx.src.def).by === 'hideaway';
+    // a212 game 19 (Mosswort Bridge activated for {G} on three turns after its card had been played): with no card hidden under it
+    // there is nothing to play (the "no card exiled with it" branch)
+    if (!hid && ctx && ctx.src && ctx.src.def && ctx.src.zone === 'battlefield' && (hidPlay(e) || (e.op === 'branch' && (e.sub || []).some(hidPlay)))) { v -= 5; continue; }
     if (hid && (hidPlay(e) || (e.op === 'branch' && (e.sub || []).some(hidPlay)))) {
       const cond = e.condition || (e.sub || []).map(x => x.condition).find(Boolean);
       const ok = hid.zone === 'exile' && (!cond || F.condition(g, cond, { src: ctx.src }) === true);
@@ -26997,7 +27015,17 @@ function estimate(g, list, ctx) {
           if (pk && !(pk.perms || []).length && !(pk.players || []).length) break;
         }
         v += 1; break; }
-      case 'add_mana': case 'untap': case 'play_from_zone': v += 1; break;
+      case 'untap': {
+        // a208 game 9 (Rustler Rampage's "Untap all creatures target player controls" cast on turn three with no creature of ours): an
+        // untap of all of a kind with nothing of ours it would untap (tapped now, or a mana source we could tap first) is worth nothing
+        const f = e.target && e.target.object;
+        if (f && f.all && !f.zone && g.bf) {
+          const ff = Object.assign({}, f, { all: null, controller: null });
+          let some = true; try { some = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.tapped || (o.def.manaAbilities || []).length) && (o.home || g) === g && F.matches(g, ff, o, ctx && ctx.src)); } catch (_) { some = true; }
+          if (!some) break;
+        }
+        v += 1; break; }
+      case 'add_mana': case 'play_from_zone': v += 1; break;
       case 'extra_turn': v += 6; break;
       case 'monstrosity': { const o = ctx && ctx.src;          // nothing once monstrous; else the counters, plus what becoming monstrous does
         if (!o || o.monstrous || o.zone !== 'battlefield') break;
@@ -27016,6 +27044,9 @@ function estimate(g, list, ctx) {
       case 'win_game': v += 100; break;
       case 'gain_life': {   // twin a3 (Shamanic Revelation's "4 life for each creature you control with power 4 or greater", none): life counted off nothing
         if (exNone && e.n && e.n.kind === 'variable' && (() => { try { const r = require('./read/amount').read(e.n); return r && r.count === 'step' && r.step === 'exiled'; } catch (_) { return false; } })()) break;   // (mix23 Crypt Incursion: nothing exiled this way)
+        // a208 game 10 (Reverse the Sands cast for eight at 73 life, the highest at the table): a redistribution gives us nothing while
+        // no opponent has more life than we do (pilot chooseRedistribute trades only for a higher total)
+        if (/^redistribute any number of players'? life totals\.?$/i.test(String(e.text || '').trim()) && g.you && g.livingOpps) { if (!g.livingOpps().some(p => (p.life != null ? p.life : p.game && p.game.you.life) > g.you.life)) break; v += 0.25; break; }
         let n = null; if (e.n && e.n.kind !== 'fixed' && g.you) try { n = F.quantity(g, e.n, Object.assign(Object.create(ctx || {}), { announcing: true }), 1); } catch (_) { n = null; }
         if (n !== 0) v += 0.25; break; }
       case 'scry': case 'surveil': case 'mill': case 'attach': v += 0.25; break;

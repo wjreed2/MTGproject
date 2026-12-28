@@ -251,5 +251,120 @@ row('Profit // Loss', () => {
   }
 });
 
+console.log('"Each player may put two +1/+1 counters ... If a player does, creatures that player controls can\'t attack you": the last opponent declines (a208 game 21: Jace took them every upkeep and never attacked Yume for 12 turns)');
+row('Orzhov Advokist', () => {
+  for (const out of [false, true]) {
+    const H = table(['Orzhov Advokist', 'Plains x20'], ['Hill Giant', 'Plains x8']);
+    H.put('me:Orzhov Advokist'); H.put('op:Hill Giant');
+    if (out) H.t.eliminate(H.G('op2'), 'test');
+    H.turn('me', {});
+    const pt = H.pt('op:Hill Giant');
+    if (out) check('op2 out: op, the last opponent, does not take the counters', pt === '3/3', [pt, H.log(/counters|Advokist/, 6)]);
+    else check('op2 in: op takes the counters (another opponent to attack)', pt === '5/5', [pt, H.log(/counters|Advokist/, 6)]);
+  }
+});
+
+console.log('An untap of all of a kind is not cast with nothing tapped of ours to untap (a208 game 9: Rustler Rampage, "untap all creatures target player controls", on turn three with no creature)');
+row('Rustler Rampage', () => {
+  const { log } = turn(['Rustler Rampage', 'Dramatic Reversal', 'Plains x20', 'Island x5', 'Craw Wurm x5'], ['Plains x8'], (H, g) => {
+    puts(H, 'me', 'Plains', 3); puts(H, 'me', 'Island', 2); H.put('me:Rustler Rampage', 'hand'); H.put('me:Dramatic Reversal', 'hand');
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  check('nothing tapped: neither Rustler Rampage nor Dramatic Reversal cast', !log.some(s => /cast (Rustler Rampage|Dramatic Reversal)/.test(s)), log);
+  const H = table(['Dramatic Reversal', 'Sol Ring', 'Plains x8']); const g = H.G('me'), E = require('../engine2/sim/effects');
+  const dr = H.find('me:Dramatic Reversal'), s = H.put('me:Sol Ring'); s.tapped = true;
+  const v = E.estimate(g, [].concat(...(dr.def.statics || []).map(r => r.a.effects || [])), { src: dr, spell: true });
+  check('a tapped Sol Ring: Dramatic Reversal is worth something', v > 0, v);
+});
+
+console.log('"Redistribute any number of players\' life totals" is not cast while no opponent has more life (a208 game 10: Reverse the Sands for eight at 73, the table\'s highest)');
+row('Reverse the Sands', () => {
+  for (const opLife of [30, 60]) {
+    const { H, g, log } = turn(['Reverse the Sands', 'Plains x20', 'Craw Wurm x5'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Plains', 8); H.put('me:Reverse the Sands', 'hand'); g.you.life = 40; H.G('op').you.life = opLife;
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const cast = log.some(s => /cast Reverse the Sands/.test(s));
+    if (opLife === 30) check('op at 30, me at 40: not cast', !cast, log);
+    else check('op at 60: cast, the totals traded', cast && g.you.life === 60 && H.G('op').you.life === 40, [log, H.life()]);
+  }
+});
+
+console.log('"Untap all creatures that attacked this turn. After this main phase, there is an additional combat phase" is cast after an attack (a212 game 2: Relentless Assault cast before combat, one attack in all)');
+row('Relentless Assault', () => {
+  const { H, log } = turn(['Relentless Assault', 'Hill Giant', 'Mountain x20', 'Craw Wurm x5'], ['Plains x8'], (H, g) => {
+    puts(H, 'me', 'Mountain', 4); H.put('me:Hill Giant'); H.put('me:Relentless Assault', 'hand');
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  const atk = log.filter(s => /attack with .*Hill Giant/.test(s)).length, ci = log.findIndex(s => /cast Relentless Assault/.test(s)), ai = log.findIndex(s => /attack with/.test(s));
+  check('cast after the first attack, Hill Giant attacks twice', ci > ai && ai >= 0 && atk === 2, log);
+});
+
+console.log('A hideaway land\'s "play the exiled card" is not activated once that card is gone (a212 game 19: Mosswort Bridge, {G} on three turns, "no card exiled with it")');
+row('Mosswort Bridge', () => {
+  const { log } = turn(['Mosswort Bridge', 'Craw Wurm x7', 'Forest x20'], ['Plains x8'], (H, g) => {
+    puts(H, 'me', 'Forest', 4); const b = H.put('me:Mosswort Bridge'); H.put('me:Craw Wurm'); H.put('me:Craw Wurm');
+    b.tapped = false; b.hidden = null; g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  check('Mosswort Bridge not activated', !log.some(s => /activate Mosswort Bridge/.test(s)), log);
+});
+
+console.log('"Create a token that\'s a copy of equipped creature … That token gains haste" with nothing equipped gives haste to nothing (a212 game 11: Helm of the Host gave a Thopter of ours haste)');
+row('Helm of the Host', () => {
+  for (const eq of [false, true]) {
+    const H = table(['Helm of the Host', 'Hill Giant', 'Plains x20']); const g = H.G('me');
+    const helm = H.put('me:Helm of the Host'); const gi = H.put('me:Hill Giant'); if (!eq) gi.isToken = true;   // (a token of ours: the grant's filter reads "token")
+    if (eq) { helm.attachedTo = gi; g.dirty(); }
+    H.turn('me', {});
+    const L = H.log(/Hill Giant|Helm|copy/, 12);
+    if (!eq) check('nothing equipped: no token, Hill Giant not aimed at nor given haste', !L.some(s => /targeting Hill Giant|Hill Giant gains haste/.test(s)) && H.bf('me').filter(n => /Hill Giant/.test(n)).length === 1, [L, H.bf('me')]);
+    else check('Hill Giant equipped: a copy made', H.bf('me').filter(n => /Hill Giant/.test(n)).length === 2, [L, H.bf('me')]);
+  }
+});
+
+console.log('"Target creature attacks that player each combat if able": a creature of another opponent, not one of the player hit (a212 game 8: Silver Surfer aimed at the hit player\'s own Human Soldier)');
+row("Silver Surfer, Galactus's Herald", () => {
+  const H = table(["Silver Surfer, Galactus's Herald", 'Plains x20'], ['Craw Wurm', 'Plains x8'], ['Hill Giant', 'Plains x8']);
+  H.put("me:Silver Surfer, Galactus's Herald"); H.put('op:Craw Wurm'); H.put('op2:Hill Giant');
+  H.turn('me', { attack: [["me:Silver Surfer, Galactus's Herald", 'op']] });
+  const L = H.log(/Silver Surfer|targeting|attacks|no requirement/, 8), cw = H.ref('op2:Hill Giant').o;
+  check('Hill Giant (op2\'s) must attack op, not op\'s bigger Craw Wurm', !!cw && !!cw.attackAt && cw.attackAt.game === H.G('op') && !L.some(s => /no requirement/.test(s)), L);
+});
+
+console.log('A creature\'s own +1/+1 counters are not spent on pings in our main phase without a kill (a212 game 12: Walking Ballista X=4 shot itself to death at a player on 24 life)');
+row('Walking Ballista', () => {
+  for (const opLife of [40, 3]) {
+    const { H, log } = turn(['Walking Ballista', 'Plains x20', 'Craw Wurm x5'], ['Craw Wurm', 'Plains x8'], (H, g) => {
+      const b = H.find('me:Walking Ballista'); g.move(b, 'battlefield'); b.sick = false; g.addCounter(b, '+1/+1', 4); H.settle(); H.put('op:Craw Wurm'); H.put('op2:Craw Wurm'); H.G('op').you.life = opLife;
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    }, ['Craw Wurm', 'Plains x8']);
+    const pings = log.filter(s => /activate Walking Ballista/.test(s)).length;
+    if (opLife === 40) check('no kill in reach: Walking Ballista keeps its counters', pings === 0 && H.ctr('me:Walking Ballista') === 4, [log, H.ctr('me:Walking Ballista')]);
+    else check('op at 3: pinged out', H.G('op').eliminated || H.G('op').you.life <= 0, [log, H.life()]);
+  }
+});
+
+console.log('"When this enters, return a permanent you control to its owner\'s hand": not cast just to return itself; a tapped Sol Ring goes back ahead of it (a212 game 1: Kor Skyfisher returned itself, twice)');
+row('Kor Skyfisher', () => {
+  for (const rock of [false, true]) {
+    const { H, log } = turn(['Kor Skyfisher', 'Sol Ring', 'Hill Giant', 'Plains x20', 'Craw Wurm x5'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Plains', rock ? 1 : 3); if (rock) H.put('me:Sol Ring'); else g.move(H.find('me:Sol Ring'), 'exile'); H.put('me:Hill Giant'); H.put('me:Kor Skyfisher', 'hand'); H.put('me:Plains', 'hand');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const cast = log.some(s => /cast Kor Skyfisher/.test(s)), sky = H.bf('me').some(n => /Kor Skyfisher/.test(n));
+    if (!rock) check('lands and a Hill Giant, the land drop used: Kor Skyfisher kept in hand', !cast && H.z('me', 'hand').includes('Kor Skyfisher'), log);
+    else check('a tapped Sol Ring: Skyfisher stays, Sol Ring returned', cast && sky && H.z('me', 'hand').includes('Sol Ring'), [log, H.bf('me'), H.z('me', 'hand')]);
+  }
+});
+
+console.log('"Whenever one or more creatures you control deal combat damage to one or more players, draw a card, then discard a card" (a212 game 36: The Destined Thief, "filter" gap 24 times)');
+row('The Destined Thief', () => {
+  const { H, g, log } = turn(['The Destined Thief', 'Island x20', 'Craw Wurm x5'], ['Plains x8'], (H, g) => {
+    puts(H, 'me', 'Island', 3); H.put('me:The Destined Thief'); g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  check('it attacks; its trigger draws and discards', log.some(s => /attack with The Destined Thief/.test(s)) && log.some(s => /The Destined Thief triggers/.test(s)), log);
+  check('no gap (the AI reads the trigger as it weighs the attack)', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

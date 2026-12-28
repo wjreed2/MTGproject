@@ -393,6 +393,12 @@ function makePilot(options) {
   // Returning a permanent of your own to hand to cast it again: its enters-trigger, less the mana to recast it (a card you
   // could not recast with your lands is a loss). chooseOwnTargets' pick for a bounce, and what such an ability is worth.
   const rebuyWorth = (g, o, src) => (o.isToken ? -100 : etbValue(g, o) - o.def.mv * 0.5 - (o.def.mv > landsInPlay(g) ? 50 : 0) - (o === src ? 0.25 : 0));
+  // a212 game 1 (Kor Skyfisher): a permanent of ours a required "return a permanent you control" takes ahead of the source itself: one
+  // worth recasting (rebuyWorth), a land while a land drop is left (played again at once), or a mana rock of mana value 1 or less (Sol
+  // Ring: recast for what it gives back)
+  const ownBounceFine = (g, o, src) => o !== src && !o.isToken && !o.isCommander && (rebuyWorth(g, o, src) > 0
+    || (g.isLandObj(o) && g.you.landsPlayed < g.landPlays())
+    || (!g.isLandObj(o) && !g.isCreature(o) && (o.def.manaAbilities || []).length > 0 && (o.def.mv || 0) <= 1 && !g.bf.some(a => a.attachedTo === o)));
   // "{1}{G}: You may return another creature you control to its owner's hand" (Temur Sabertooth): worth the best creature
   // it would return (none worth it: 0, and the ability is not used just to decline it)
   function ownBounceWorth(g, effs, src) {
@@ -1441,6 +1447,11 @@ function makePilot(options) {
     // main phase with a creature of ours that can attack
     if (!d.isPermanent && g.table && /\bif a source you control would deal damage this turn, it deals double that damage instead\b/i.test(String(d.text || ''))
       && !(g.table.active === g && g.phase === 'main1' && g.bf.some(o => (o.home || g) === g && g.isCreature(o) && canAttack(g, o) && g.chars(o).power > 0))) return -1;
+    // a212 game 2 (Relentless Assault cast before combat: the extra combat came first, and the attackers it had tapped sat out the
+    // turn's own combat): "untap all creatures that attacked this turn" with an additional combat is cast once a creature of ours
+    // has attacked this turn
+    if (!d.isPermanent && g.table && /\buntap all creatures that attacked this turn\b/i.test(String(d.text || '')) && /\badditional combat phase\b/i.test(String(d.text || ''))
+      && !g.bf.some(o => (o.home || g) === g && g.isCreature(o) && o.attackedKey === g.turnKey)) return -1;
     // house C21 (Minds Aglow cast on turn 1 with nothing left to pay: a card and a mana for no draw): join forces (Game#joinForces)
     // pays what is left after the spell, so it is cast with at least two mana to spare
     if (!d.isPermanent && /(?:^|\n)join forces\b/i.test(String(d.text || '')) && g.available() - (d.mv || 0) < 2) return -1;
@@ -1523,6 +1534,12 @@ function makePilot(options) {
         if (es.length && es.every(e => e.target && e.target.object && /\b(?:attacking|blocking)\b/i.test(String(e.target.object.text || '') + ' ' + String(e.text || '')))) return -1; }
       // "When this enters, return a creature you control to its owner's hand" with nothing else out only returns itself (Whitemane Lion).
       if (selfEtb.some(e => e.op === 'bounce' && e.target && e.target.object && e.target.object.controller === 'you' && !(e.rd && e.rd.may)) && !g.bf.some(o => g.isCreature(o))) return 0;
+      // a212 game 1 (Kor Skyfisher cast twice to return itself, beside a tapped Sol Ring and an Oblivion Ring holding a commander): an
+      // enters-trigger that must return a permanent of ours, with none it would take ahead of itself (ownBounceFine), is two mana for nothing
+      { const be = selfEtb.find(e => e.op === 'bounce' && e.target && e.target.object && e.target.object.controller === 'you' && !e.target.object.all && !(e.rd && e.rd.may) && !e.condition);
+        if (be) { const f = Object.assign({}, be.target.object, { controller: null });
+          let ok = true; try { ok = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && F.matches(g, f, o, obj) && ownBounceFine(g, o, obj)); } catch (_) { ok = true; }
+          if (!ok) return 0; } }
     }
     // A ritual is cast for what its mana buys: something in hand (or the commander) that it brings within reach.
     if (ex('ritual') && !d.isPermanent && g.you && !g._ritual && !castTriggers(g, obj)) {
@@ -3082,6 +3099,19 @@ function makePilot(options) {
           const worth = h => { if (powerDamageNone.busy) return true; powerDamageNone.busy = true; try { return priority(g, h) > 0; } finally { powerDamageNone.busy = false; } };
           if (!g.you.hand.some(h => h !== obj && !h.def.isLand && !(/\bnoncreature\b/i.test(t) && h.def.isCreature) && worth(h))) continue;
         }
+        // a212 game 12 (Walking Ballista cast for X=4 and shot four times at a player on 24 life until it died): a creature's own +1/+1
+        // counters spent on fixed damage in our main phase only for a kill: a player those counters can finish, or a creature or
+        // planeswalker of an opponent's that one shot kills
+        if (g.table && g.table.active === g && (g.phase === 'main1' || g.phase === 'main2') && g.isCreature(obj) && effs.length && effs.every(e => e.op === 'damage' && e.n && e.n.kind === 'fixed' && !e.condition)) {
+          let rc = null; try { const r = require('./read/activated').read(a, obj.def); rc = r && r.counter && !r.counter.energy && r.counter.kind === '+1/+1' && (r.counter.n === 1 || r.counter.n == null) ? r.counter : null; } catch (_) { rc = null; }
+          if (rc) {
+            const d = effs.reduce((k, e) => k + (+e.n.value || 0), 0), shots = ((obj.counters || {})['+1/+1'] || 0) * d;
+            const kill = g.livingOpps().some(p => (p.game ? p.game.you.life : p.life) <= shots)
+              || g.foreignBf().some(o => { const h = o.home || g; if (o.zone !== 'battlefield' || o.phasedOut || h.hasKw(o, 'hexproof') || h.hasKw(o, 'shroud') || h.hasKw(o, 'indestructible')) return false;
+                if (h.isCreature(o)) return h.chars(o).toughness - (o.damage || 0) <= d; return !!(o.def.isPlaneswalker && ((o.counters || {}).loyalty || 0) <= shots); });
+            if (!kill) continue;
+          }
+        }
         // house19 (Hoard-Smelter Dragon activated with no artifact of an opponent's it could destroy: no target, its pump read nothing)
         if (g.aiRemovalAim && !g.aiRemovalAim(effs, obj)) continue;
         // Exiling from the graveyard: only cards it can spare (and never the last one under Immortal Coil).
@@ -4110,7 +4140,7 @@ function makePilot(options) {
         if (!picks.length && !info.optional && cands.length) {
           // (house C64, Emiel the Blessed on an Orc Army token: a token exiled or returned to hand is simply gone, so of our own
           // permanents a token is the last one a required blink or bounce takes)
-          const cost = o => (o === info.src && info.op === 'bounce' ? -5 : 0) + (o.isToken ? (info.op === 'exile' || info.op === 'bounce' ? 60 : 1) : 2 + o.def.mv) + (g.isCreature(o) ? Math.max(0, g.chars(o).power) : 0);
+          const cost = o => (info.op === 'bounce' && ownBounceFine(g, o, info.src) ? -20 : 0) + (o === info.src && info.op === 'bounce' ? -5 : 0) + (o.isToken ? (info.op === 'exile' || info.op === 'bounce' ? 60 : 1) : 2 + o.def.mv) + (g.isCreature(o) ? Math.max(0, g.chars(o).power) : 0);   // (a212 game 1: ownBounceFine ahead of the source)
           picks = cands.slice().sort((a, b) => cost(a) - cost(b)).slice(0, 1);
         }
       }
