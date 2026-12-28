@@ -2275,7 +2275,10 @@ function makePilot(options) {
     const all = () => allK != null ? allK : (allK = g.table.games.reduce((s, x) => s + (x.eliminated ? 0 : wipe(x)), 0));
     for (const h of g.table.games) { if (h.eliminated) continue;
       const k0 = h === g || !wipe ? 1 : wipe(h); if (!k0 && !(wipe && all())) continue;   // a1 (mix192 g33): an opponent's drains, once per creature of theirs our wipe kills
-      for (const o of h.bf) { if (o.phasedOut) continue;
+      // (a306 seed-99406 g57, an opponent's Sephiroth, One-Winged Angel emblem, "Whenever a creature dies, target opponent loses 1 life
+      // and you gain 1 life"): an emblem's dies triggers too
+      const ems = (h.emblems || []).filter(em => em && em.obj && em.obj.def && (() => { try { return !h.emblemLive || h.emblemLive(em); } catch (_) { return true; } })()).map(em => em.obj);
+      for (const o of ems.length ? h.bf.concat(ems) : h.bf) { if (o.phasedOut) continue;
         for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'dies' || t.condition || t.once_each_turn) continue;
           const sub = t.subject || {}; if ((h === g ? sub.controller === 'you' || sub.or_self : sub.controller === 'opp') || (sub.types && sub.types.length && !sub.types.some(x => x === 'creature' || x === 'permanent'))) continue;
           // mix188 g27 (Generous Gift at 1 life on an opponent's Kemba, beside our own Life Insurance, "Whenever a nontoken creature dies,
@@ -6809,10 +6812,17 @@ function makePilot(options) {
       // "Whenever a creature you control dies, each opponent loses 1 life": the Goose chumped; a306 seed-77306 g41, Breya at 2 life into
       // Poison-Tip Archer): when one creature dying costs us our life, no attacker a creature of theirs can block
       if (Array.isArray(l) && l.length && g.table && g.table.active === g && !lossMoot(g)) { const per = deathToll(g, null);
-        if (per > 0 && per >= g.you.life) { const T = g.table;
+        // (a306 seed-99406 g57, The Fantastic Four at 2 life attacking into two blockers under that emblem: both died, 2 life): each
+        // attacker a creature of theirs can block is one death at least; only as many of them as our life outlasts, the strongest kept
+        if (per > 0 && per * l.length >= g.you.life) { const T = g.table;
           const blockable = a => { const p = g.attackPlan && g.attackPlan.get && g.attackPlan.get(a), hs = p && p.game ? [p.game] : g.livingOpps().map(x => x.game);
             return hs.some(h => h && !h.eliminated && h.bf.some(b => !b.phasedOut && h.isCreature(b) && !b.tapped && (() => { try { return T.canBlock(h, b, g, a); } catch (_) { return true; } })())); };
-          const keep = l.filter(a => !blockable(a)); for (const a of l) if (!keep.includes(a) && g.attackPlan && g.attackPlan.delete) g.attackPlan.delete(a); l = keep; } }
+          // (no more deaths than there are creatures of theirs to block)
+          const B = new Set(); for (const a of l) { const p = g.attackPlan && g.attackPlan.get && g.attackPlan.get(a), hs = p && p.game ? [p.game] : g.livingOpps().map(x => x.game);
+            for (const h of hs) if (h && !h.eliminated) for (const b of h.bf) if (!b.phasedOut && h.isCreature(b) && !b.tapped && (() => { try { return T.canBlock(h, b, g, a); } catch (_) { return true; } })()) B.add(b); }
+          const bl = l.filter(blockable).sort((x, y) => g.combatPower(y) - g.combatPower(x));
+          const room = Math.min(bl.length, B.size) * per < g.you.life ? bl.length : Math.max(0, Math.ceil(g.you.life / per) - 1), go = new Set(bl.slice(0, room));
+          const keep = l.filter(a => !bl.includes(a) || go.has(a)); for (const a of l) if (!keep.includes(a) && g.attackPlan && g.attackPlan.delete) g.attackPlan.delete(a); l = keep; } }
       if (!Array.isArray(l) || !g.table || g.table.active !== g || !endLossDue(g)) return l;
       const ender = o => (o.def.activated || []).some(rec => rec && rec.a && rec.a.cost && rec.a.cost.tap && /\b(?:may )?end the turn\b/i.test(String(rec.a.text || '')) && (rec.a.effects || []).some(e => e && e.op === 'skip_step'));
       const keep = l.filter(o => ender(o)); if (!keep.length) return l;

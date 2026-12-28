@@ -518,12 +518,25 @@ row('Mana Vault', () => {
 
 console.log('When one creature dying costs us our life, no attacker goes where a creature can block it (a305 seed-88305 g15: Bastion of Remembrance)');
 row('Bastion of Remembrance', () => {
-  for (const [life, bastion, want] of [[1, true, 0], [2, true, 2], [1, false, 2]]) {
+  for (const [life, bastion, want] of [[1, true, 0], [2, true, 1], [3, true, 2], [1, false, 2]]) {
     const H = table(['Hill Giant', 'Serra Angel', 'Swamp x30'], ['Gilded Goose', 'Bastion of Remembrance', 'Island x8']); const g = H.G('me'), o = H.G('op');
     H.put('op:Gilded Goose'); if (bastion) H.put('op:Bastion of Remembrance'); const gs = [H.put('me:Hill Giant'), H.put('me:Serra Angel')]; g.you.life = life; g.table.active = g;
     const real = makePilot(), p = Object.assign({}, real, { chooseAttackers0: g => { const pl = g.attackPlan = new Map(), seat = g.opps.find(x => x.game === o); for (const a of gs) pl.set(a, seat); return gs.slice(); } });
     const out = p.chooseAttackers.call(p, g);
     check(`Hill Giant and Serra Angel at the Gilded Goose's player, ${life} life${bastion ? ' under Bastion' : ''}: ${want} sent`, out.length === want, out.map(x => x.def.name));
+  }
+});
+
+console.log('An opponent\'s emblem\'s dies drain counts, and each blockable attacker is a death (a306 seed-99406 g57: Sephiroth\'s emblem, The Fantastic Four at 2 life)');
+row('Sephiroth, Fabled SOLDIER // Sephiroth, One-Winged Angel', () => {
+  for (const [life, em, want] of [[1, true, 0], [1, false, 1]]) {
+    const H = table(['Hill Giant', 'Swamp x30'], ['Gilded Goose', 'Island x8']); const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+    H.put('op:Gilded Goose');
+    if (em) o2.addEmblem({ from: 'Sephiroth, One-Winged Angel', text: 'Whenever a creature dies, target opponent loses 1 life and you gain 1 life.', trigger: { a: { kind: 'triggered', trigger: { event: 'dies', subject: { types: ['creature'], controller: 'any' }, controller_scope: 'any' }, effects: [{ op: 'drain', n: { kind: 'fixed', value: 1 }, target: { who: 'target_opponent', n_targets: 1 } }], text: 'Whenever a creature dies, target opponent loses 1 life and you gain 1 life.' } } });
+    const gs = [H.put('me:Hill Giant')]; g.you.life = life; g.table.active = g;
+    const real = makePilot(), p = Object.assign({}, real, { chooseAttackers0: g => { const pl = g.attackPlan = new Map(), seat = g.opps.find(x => x.game === o); for (const a of gs) pl.set(a, seat); return gs.slice(); } });
+    const out = p.chooseAttackers.call(p, g);
+    check(`Hill Giant at the Goose's player, ${life} life${em ? ' under the emblem' : ''}: ${want} sent`, out.length === want, out.map(x => x.def.name));
   }
 });
 
