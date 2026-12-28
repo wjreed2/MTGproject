@@ -318,5 +318,16 @@ row('Cathartic Pyre', () => {
   }
 });
 
+console.log('"Target creature gets +1/+1 until end of turn for each creature you control" is a combat trick: not cast in main 1 with nothing else to do (s301 game 11: Might of the Masses cast in main 1, no attack after)');
+row('Might of the Masses', () => {
+  const { log } = turn(['Might of the Masses', 'Hill Giant', 'Llanowar Elves', 'Forest x20'], ['Plains x8'], (H, g) => {
+    puts(H, 'me', 'Forest', 2); H.put('me:Hill Giant'); H.put('me:Might of the Masses', 'hand'); H.put('me:Llanowar Elves', 'hand');
+    for (const o of g.bf) o.sick = false;
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  const atk = log.findIndex(s => /attack with/.test(s)), before = atk < 0 ? log : log.slice(0, atk);
+  check('Llanowar Elves cast, Might of the Masses not cast before combat', log.some(s => /cast Llanowar Elves/.test(s)) && !before.some(s => /cast Might of the Masses/.test(s)), log);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

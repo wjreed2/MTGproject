@@ -628,6 +628,11 @@ function makePilot(options) {
           else if (e.op === 'pump' && !e.pump && e.n && e.n.kind === 'x' && /\bgets \+X\/\+X until end of turn\b/i.test(String(e.text || ''))) {
             let v = 1; if (g) try { const q = F.quantity(g, e.n, {}, null); if (Number.isFinite(q)) v = Math.max(0, q); } catch (_) { v = 1; }
             p += v; t += v; single = true; varies = true; }
+          // s301 game 11 (Might of the Masses, "Target creature gets +1/+1 until end of turn for each creature you control", cast in main 1
+          // with no attack after): "for each <count>" the same, its count read now
+          else if (e.op === 'pump' && e.pump && e.n && e.n.kind === 'count' && e.duration === 'eot' && /\buntil end of turn for each\b/i.test(String(e.text || ''))) {
+            let v = 1; if (g) try { const q = F.quantity(g, e.n, {}, null); if (Number.isFinite(q)) v = Math.max(0, q); } catch (_) { v = 1; }
+            p += (+e.pump.p || 0) * v; t += (+e.pump.t || 0) * v; single = true; varies = true; }
           else if (e.op === 'put_counter' && (e.counter_kind || '+1/+1') === '+1/+1') { p += 1; t += 1; single = true; }
           else if (e.op === 'grant_keyword' && COMBAT_KW.has(String(e.keyword || '').toLowerCase())) { kws.push(String(e.keyword).toLowerCase()); single = true; }
         }
