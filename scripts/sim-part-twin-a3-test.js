@@ -540,5 +540,17 @@ row('Infernal Plunge', () => {
   check('Party Thrasher (2) not sacrificed for {R}{R}{R}', !log.some(s => /cast Infernal Plunge/.test(s)) && !log.some(s => /sacrifice Party Thrasher/.test(s)), log);
 });
 
+console.log('"Return target multicolored permanent card … from your graveyard" is worth nothing with none there (y301 games 10, 56: Obscura Charm cast for its return mode with no such card)');
+row('Obscura Charm', () => {
+  const go = lav => turn(['Obscura Charm', 'Mindswipe', 'Hill Giant', 'Lavinia, Azorius Renegade', 'Island x5', 'Plains x5', 'Swamp x10'], ['Plains x8'], (H, g) => {
+    for (const n of ['Island', 'Plains', 'Swamp']) H.put('me:' + n); H.put('me:Obscura Charm', 'hand');
+    H.put('me:Mindswipe', 'graveyard'); H.put('me:Hill Giant', 'graveyard'); if (lav) H.put('me:Lavinia, Azorius Renegade', 'graveyard');
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  const a = go(false).log, b = go(true);
+  check('Mindswipe (an instant) and Hill Giant (one colour) only: not cast', !a.some(s => /cast Obscura Charm/.test(s)), a);
+  check('Lavinia there: cast, Lavinia returned', b.log.some(s => /cast Obscura Charm/.test(s)) && b.H.bf('me').some(n => /^Lavinia/.test(n)), [b.log, b.H.bf('me')]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

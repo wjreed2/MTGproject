@@ -27036,10 +27036,14 @@ function estimate(g, list, ctx) {
           if (!k) break;
           v += 3 + Math.min(k, 10); break;
         }
-        const f = e.op !== 'search_library' && e.target && e.target.n_targets && (e.zone_from || 'graveyard') === 'graveyard' ? e.target.object : null;
+        // (y301 games 10, 56: Obscura Charm's "Return target multicolored permanent card with mana value 3 or less from your graveyard …"
+        // chosen with none there: the data gives it no n_targets, the reader marks it targeted; not an X one, Dance of the Manse,
+        // whose "mana value X or less" is judged at the X it is cast for)
+        const f = e.op !== 'search_library' && e.target && (e.target.n_targets || (e.rd && e.rd.targeted && e.rd.gy && !/\bX\b/.test(String(e.text || '')))) && (e.zone_from || 'graveyard') === 'graveyard' ? e.target.object : null;
         if (f && g.you && g.you.graveyard) {
           const mine = e.target.who === 'you' || f.controller === 'you', pool = mine || !g.table ? g.you.graveyard : g.table.games.filter(h => !h.eliminated).flatMap(h => h.you.graveyard);
-          let any = true; try { any = pool.some(o => F.matches(g, Object.assign({}, f, { zone: null, controller: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
+          const permOnly = !(f.types || []).length && /\bpermanent cards?\b/i.test(String(f.text || ''));   // ("multicolored permanent card": the words' permanent)
+          let any = true; try { any = pool.some(o => (!permOnly || o.def.isPermanent) && F.matches(g, Object.assign({}, f, { zone: null, controller: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
           if (!any) break;
         }
         v += 3; break; }
