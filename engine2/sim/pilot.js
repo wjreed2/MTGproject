@@ -2896,6 +2896,13 @@ function makePilot(options) {
         // artifact"): a copy of a card exiled with it, with none there, makes nothing (effects.js tokenCopies 'exiled_with')
         if (effs[0] && effs[0].op === 'create_token' && effs[0].rd && effs[0].rd.copy && effs[0].rd.copy.of === 'exiled_with'
           && !(g.table ? g.table.games : [g]).some(h => h.you.exile.some(o => o.exiledWith === obj || obj.imprinted === o || (obj.exileUntil || []).some(x => x.o === o)))) continue;
+        // a304 game 6 (Isochron Scepter holding An Offer You Can't Refuse, "{2}, {T}: You may copy the exiled card. If you do, you may cast
+        // the copy", activated in its own main phase each turn: "the copy cannot be cast"): a copy of the card exiled with it, nothing
+        // exiled with it or a counterspell with no spell on the stack, casts nothing
+        if (effs[0] && effs[0].op === 'copy_spell' && effs[0].target && effs[0].target.object && effs[0].target.object.zone === 'exile') {
+          const ex = (g.table ? g.table.games : [g]).flatMap(h => h.you.exile).filter(o => o.exiledWith === obj || obj.imprinted === o);
+          const stack = g.table ? (g.table.stack || []) : [];
+          if (!ex.length || (ex.every(o => counterEffect(o.def)) && !stack.some(it => it && !it.trigger && it.g !== g))) continue; }
         // a303 game 97 (Conduit of Worlds: "Choose target nonland permanent card in your graveyard. If you haven't cast a spell this turn,
         // you may cast that card", activated the turn it was cast, five times a game): with a spell cast this turn it does nothing
         if (/\bif you haven'?t cast a spell this turn, you may cast\b/i.test(String(a.text || '')) && (g.you.spellsThisTurn || 0) > 0) continue;

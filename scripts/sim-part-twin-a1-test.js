@@ -491,5 +491,26 @@ row('Conduit of Worlds', () => {
   check('Conduit cast this turn: its ability not activated', cast && !act, log);
 });
 
+console.log('A copy of the card exiled with it is not activated when that card is a counterspell and no spell is on the stack (a304 game 6: Isochron Scepter holding An Offer You Can\'t Refuse, "the copy cannot be cast", six times)');
+row('Isochron Scepter', () => {
+  const { log } = turn(['Isochron Scepter', "An Offer You Can't Refuse", 'Island x20', 'Craw Wurm x5'], ['Plains x8'], (H, g) => {
+    puts(H, 'me', 'Island', 3); H.put('me:Isochron Scepter'); g.move(H.find("me:An Offer You Can't Refuse"), 'exile');
+    const c = g.you.exile.find(o => /An Offer/.test(o.def.name)); c.exiledWith = g.bf.find(o => o.def.name === 'Isochron Scepter');
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  check('a counterspell imprinted, no spell to counter: not activated', !log.some(s => /activate Isochron Scepter|cannot be cast/.test(s)), log);
+});
+
+console.log('Soulbond: a paired creature blinked comes back unpaired and its mate\'s soulbond pairs them again (a304 game 43: Eluge blinked by Deadeye Navigator\'s granted ability, the Navigator then blinked itself to pair, five times)');
+row('Deadeye Navigator', () => {
+  const H = table(['Deadeye Navigator', 'Hill Giant', 'Island x8']); const g = H.G('me');
+  H.put('me:Hill Giant'); H.put('me:Deadeye Navigator'); H.settle();
+  const nav = g.bf.find(o => o.def.name === 'Deadeye Navigator'), hg = () => g.bf.find(o => o.def.name === 'Hill Giant');
+  check('the Navigator enters: paired with Hill Giant', nav.pairedWith === hg() && hg().pairedWith === nav, H.log(/soulbond/, 4));
+  g.move(hg(), 'exile'); g.move(g.you.exile.find(o => o.def.name === 'Hill Giant'), 'battlefield'); H.settle();
+  const RK = require('../engine2/sim/read/keyword');
+  check('Hill Giant blinked: the soulbond trigger pairs them again', H.log(/soulbond: Deadeye Navigator is paired/, 9).length === 2 && RK.pairedMate(nav) === hg(), H.log(/soulbond|paired/, 9));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
