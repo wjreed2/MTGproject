@@ -147,5 +147,18 @@ row('Road of Return', () => {
   }
 });
 
+console.log('The AI\'s miracle cast of an X spell keeps its X cap; "mill twice X cards" counts two per X (The Master of Keys; a213 game 2)');
+row('The Master of Keys', () => {
+  const H = table(['The Master of Keys', 'Aminatou, Veil Piercer', 'Plains x20', 'Island x20', 'Swamp x20']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+  H.put('me:Aminatou, Veil Piercer'); for (let i = 0; i < 7; i++) { H.put('me:Plains'); H.put('me:Island'); H.put('me:Swamp'); }
+  while (g.you.library.length > 24) g.move(g.you.library.find(o => o.def.name !== 'The Master of Keys'), 'exile');
+  const m = g.you.library.find(o => o.def.name === 'The Master of Keys'); g.you.library.splice(g.you.library.indexOf(m), 1); g.you.library.unshift(m);
+  g.you.drawnThisTurn = 0; g.draw(1); H.settle();
+  check('miracled for X=6 with 23 cards left: ten kept after milling 12', g.bf.some(o => o === m) && (m.counters || {})['+1/+1'] === 6 && g.you.library.length === 11 && !g.over, [m.zone, m.counters, g.you.library.length, H.log(/Master|miracle/, 4)]);
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
