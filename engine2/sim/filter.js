@@ -235,6 +235,9 @@ function interpretText(text) {
     // "Creatures you control that are Zombies and/or tokens" (On Wings of Gold): of that subtype, or a token (either)
     { const zm = /\bthat are ([a-z]+?)s and\/or tokens\b/.exec(rest);
       if (zm && require('./read/filter').isSub(zm[1])) { const t = zm[1]; eat(/\bthat are [a-z]+?s and\/or tokens\b/g, (g, o) => !!o.isToken || (o.zone === 'battlefield' ? hasSub(g, o, t) : o.def.subLc.includes(t) || !!o.def.changeling)); } }
+    // (u: Finneas, Ace Archer "each other creature you control that's a token or a Rabbit"): the singular, either order
+    { const zm = /\bthat(?:'s| is) (?:a token or an? ([a-z]+)|an? ([a-z]+) or a token)\b/.exec(rest); const t = zm && (zm[1] || zm[2]);
+      if (t && require('./read/filter').isSub(t)) eat(/\bthat(?:'s| is) (?:a token or an? [a-z]+|an? [a-z]+ or a token)\b/g, (g, o) => !!o.isToken || (o.zone === 'battlefield' ? hasSub(g, o, t) : o.def.subLc.includes(t) || !!o.def.changeling)); }
     // P13c: "that has a -1/-1 counter on it" (Banewhip Punisher): a counter of that kind (122)
     { const hm = /(?:\bthat (?:has|have)|^\s*has) (?:a|an|one or more) ([a-z0-9+\/-]+) counters? on (?:it|them)\b/.exec(rest);
       if (hm) { const k = hm[1]; eat(/(?:\bthat (?:has|have)|^\s*has) (?:a|an|one or more) [a-z0-9+\/-]+ counters? on (?:it|them)\b/g, (g, o) => k === 'counter' ? !!o.counters && Object.values(o.counters).some(v => v > 0) : ((o.counters || {})[k] || 0) > 0); } }

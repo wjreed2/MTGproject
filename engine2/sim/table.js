@@ -285,6 +285,10 @@ class Table {
     // player's exile) leaves too, and a spell of theirs that another player cast is no longer on the stack
     for (const h of this.games) if (h !== g) for (const n of h.you.exile.slice()) if (n.stolen && n.stolen.from === g) { h._remove(n); n.zone = 'gone'; n.stolen = null; h.dirty(); }
     this.stack = this.stack.filter(x => !(x.obj && x.obj.stolen && x.obj.stolen.from === g));
+    // (u mix200 g28: The Darkness Crystal's "Put target creature card exiled with it onto the battlefield" picked Angel of Vitality from
+    // the exile of a player who had left, and put nothing): a card they own in exile has left the game, so it is no longer "exiled with"
+    // anything (the zone list stays for the log and for what reads it after)
+    for (const n of g.you.exile || []) if (n.exiledWith && !(n.stolen && n.stolen.from && n.stolen.from !== g)) n.exiledWith = null;
     // (what one of them exiled "until it leaves the battlefield" comes back at once, 610.3c: Game#exileUntilBack)
     // (an Aura of another player's on what left with them is attached to nothing: lastHost, into its owner's graveyard at the next
     // state-based check, 704.5m; an Equipment just becomes unattached, 704.5n)
@@ -300,7 +304,23 @@ class Table {
     // T326 (Blood Tyrant, cards.js player_lost): "Whenever a player / an opponent loses the game": each seat still in the game hears it
     for (const h of this.games) if (h !== g && !h.eliminated && !h.over) h.emit('player_lost', { controller: 'opp', player: g });
     const left = this.living();
-    if (left.length === 1) this.declare(left[0], 'last player standing');
+    if (left.length === 1 && !this.lossBatch) this.declare(left[0], 'last player standing');
+  }
+  /** The state-based losses of one check (704.5a, 704.5c) happen at once: the last of them to be put out does not win (r: Earthquake X=3
+   *  with every player at 3 named the last seat looked at the winner); every player still in the game losing is a draw (104.4a). */
+  stateLosses() {
+    this.lossesOnce(() => { for (const g of this.living()) { if (g.you.life <= 0) this.eliminate(g, 'life total reached 0'); if (!g.eliminated && (g.you.poison || 0) >= 10) this.eliminate(g, 'ten poison counters'); } });
+  }
+  /** Runs `fn` (one state-based check: an empty library's draw, 704.5b, is put out in a seat's own pass) with the players it puts out
+   *  leaving together: then one player left wins, none left is a draw (104.4a). */
+  lossesOnce(fn) {
+    if (this.lossBatch || this.over) return fn();
+    const live = this.living(); this.lossBatch = true;
+    try { fn(); } finally { this.lossBatch = false; }
+    if (this.over || !live.length) return;
+    const left = this.living();
+    if (left.length === 1 && left.length < live.length) this.declare(left[0], 'last player standing');
+    else if (!left.length) this.drawGame('every player still in the game lost at once');
   }
   /** The cleanup step: damage and "until end of turn" effects wear off everywhere (a copy until end of turn: Cursed Mirror). */
   cleanup() {
@@ -409,15 +429,31 @@ class Table {
     this.settling = true; this.crossDirty = false;
     try { this._settle(); } finally { this.settling = false; }
   }
-  _settle() {
+  /** Each seat's own state-based check, one after another, as one check (704.3): lethal damage at every seat is looked at once,
+   *  before the first seat's deaths (A52, Game#markLethal: an Ascendant Evincar dying does not save the creature it shrank). */
+  sbaAll(dirty) { this.lossesOnce(() => this._sbaAll(dirty)); }
+  _sbaAll(dirty) {
+    const g0 = this.games.find(g => !g.eliminated); if (g0) g0.markLethal(true);
+    const was = this.lethalMarked, lb = this.lookBack, tok = this.sbaTok; this.lethalMarked = true;
+    // the first pass at every seat is one batch (603.10a, lookBack): what dies anywhere in it dies at the same time ("whenever one or more
+    // creatures die" once: r, Wildfire killing creatures at two seats put two rev counters on Chainsaw); each seat's later passes follow
+    try {
+      if (!lb) { this.lookBack = []; this.sbaTok = {}; try { for (const h of this.games) if (!h.eliminated) { if (dirty) h.dirty(); h.sbaPass(); } } finally { this.lookBack = null; this.sbaTok = tok; } }
+      for (const h of this.games) if (!h.eliminated) { if (dirty) h.dirty(); h.sba(); }
+    } finally { this.lethalMarked = was; this.clearZeroMarks(); }
+  }
+  clearZeroMarks() { for (const h of this.games) for (const x of h.bf) if (x.zeroMark) x.zeroMark = false; }
+  _settle() { this.lossesOnce(() => this._settle1()); }
+  _settle1() {
     // Each check of the state-based actions is one event for every player (704.3): what dies in it dies at the same time.
     for (let guard = 0; guard < 50; guard++) {
       let any = false;
       this.lookBack = [];
-      try { for (const g of this.games) { if (g.eliminated) continue; g.dirty(); if (g.sbaPass()) any = true; } } finally { this.lookBack = null; }
+      { const g0 = this.games.find(g => !g.eliminated); if (g0) g0.markLethal(true); }   // A52: every seat's lethal damage and 0 toughness, looked at once
+      try { for (const g of this.games) { if (g.eliminated) continue; g.dirty(); if (g.sbaPass()) any = true; } } finally { this.lookBack = null; this.clearZeroMarks(); }
       if (!any) break;
     }
-    for (const g of this.living()) { if (g.you.life <= 0) this.eliminate(g, 'life total reached 0'); if (!g.eliminated && (g.you.poison || 0) >= 10) this.eliminate(g, 'ten poison counters'); }   // each its own loss (704.5a, 704.5c): "don't lose for having 0 or less life" stops only the first
+    this.stateLosses();   // each its own loss (704.5a, 704.5c): "don't lose for having 0 or less life" stops only the first
     for (const g of this.living()) g.stateTriggers();                // 603.8, checked with the state-based actions
   }
 
@@ -1133,8 +1169,7 @@ class Table {
   /** State-based actions everywhere, then pending triggers onto the stack in turn order from the active player. */
   collect() {
     for (let pass = 0; pass < 20 && !this.over; pass++) {
-      for (const g of this.games) { if (g.eliminated) continue; g.dirty(); g.sba(); }
-      for (const g of this.living()) { if (g.you.life <= 0) this.eliminate(g, 'life total reached 0'); if (!g.eliminated && (g.you.poison || 0) >= 10) this.eliminate(g, 'ten poison counters'); }   // each its own loss (704.5a, 704.5c): "don't lose for having 0 or less life" stops only the first
+      this.lossesOnce(() => { this.sbaAll(true); this.stateLosses(); });   // each its own loss (704.5a, 704.5c): "don't lose for having 0 or less life" stops only the first
       this.crossDirty = false;
       let any = false;
       for (const g of this.orderFrom(this.active)) {
@@ -1254,7 +1289,7 @@ class Table {
           if (this.inTurn && this.active && this.active.combat) throw err;
           (this.active || r.by)._endTheCombat(err); break;
         }
-        if (!this.resolveOpen && this.sbaWanted) { this.sbaWanted = false; for (const h of this.games) if (!h.eliminated) { h.dirty(); h.sba(); } this.settle(); }
+        if (!this.resolveOpen && this.sbaWanted) { this.sbaWanted = false; this.sbaAll(true); this.settle(); }
         this.holder = null;                                  // the active player gets priority next
       }
     } finally { this.running = false; this.holder = null; }

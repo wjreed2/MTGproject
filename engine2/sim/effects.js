@@ -17840,6 +17840,7 @@ function searchCast(h) {
     if (!st) continue;
     const info = h.castable(o);
     if (!info) continue;
+    if (!info.mode) info.mode = 'library';   // (r: its cast line read "from undefined", and a cast with no mode counts as one from hand: castMode)
     if (h.pilot.chooseMay && !h.pilot.chooseMay(h, { src: o }, 'cast ' + o.def.name + ' from your library while searching')) continue;
     h.note(`    ${h.name} casts ${o.def.name} from their library while searching`);
     h.cast(o, info);
@@ -21133,7 +21134,10 @@ function gyReturn(g, e, ctx) {
   if (rd.mayLost && !ctx.announcing && ctx.mayAsked !== e) { const M = { who: 'you', gates: 'effect', words: 'you may ' + rd.own, verb: 'return' }; ctx.mayAsked = e; const yes = g.pilot.chooseMay ? !!g.pilot.chooseMay(g, ctx, M.words) : g.pilot.chooseOptional ? !!g.pilot.chooseOptional(g, ctx, M, e) : true; if (!yes) return false; }
   if (rd.attachedTo === 'that token' && !ctx.announcing) ctx.thatToken = [].concat(ctx.last || []).find(o => o && o.isToken) || null;   // T313 (putBack0)
   const where = rd.to === 'battlefield' ? 'battlefield' : rd.to === 'hand' ? 'hand' : 'library';
-  const f = Object.assign({}, e.target && e.target.object, { zone: null, controller: null });
+  // (r, mix200 g20: Rise of the Dark Realms, "Put all creature cards from all graveyards onto the battlefield": the data keeps the kind only
+  // in the count, n.of, with no target object; every permanent card in every graveyard came back, lands and Auras too)
+  const nOf = !(e.target && e.target.object) && rd.all && e.n && e.n.kind === 'count' && e.n.of && typeof e.n.of === 'object' ? Object.assign({}, e.n.of, { all: undefined }) : null;
+  const f = Object.assign({}, (e.target && e.target.object) || nOf, { zone: null, controller: null });
   if (rd.to === 'battlefield' && !(f.types && f.types.length) && !f.sub && rd.form === 'pick') f.types = ['permanent'];
 
   switch (rd.form) {
@@ -27024,7 +27028,13 @@ function estimate(g, list, ctx) {
       case 'pump': case 'put_counter': case 'extra_combat': {
         // mix29 (Defile, "Target creature gets -1/-1 for each Swamp you control", cast with each opponent left holding no creature): an
         // aimed shrink (its own target, or the one its repeat holds) with no creature of a living opponent it could aim at is worth nothing
-        if (e.op === 'pump' && e.pump && g.table && g.opps && /^-/.test(String(e.pump.t != null ? e.pump.t : e.pump.p)) && !/^\+|^[1-9]/.test(String(e.pump.p)) && !(e.target && e.target.object && e.target.object.all) && !(e.rd && (e.rd.eachAll || e.rd.onePlayer))) {
+        // mix255 g2 (Yuriko, Hope from the Shadows' "Target creature gets -X/-0 until end of turn, where X is the number of cards in your
+        // graveyard" chosen over "Surveil 2" with the graveyard empty, aimed at Yuriko): a pump read as an amount (read/pump.js rd.p / rd.t,
+        // fixed part and the part per X) is a shrink when neither part of either is above 0, and is nothing while that X counts 0
+        const rdp = e.op === 'pump' && !e.pump && e.rd && Array.isArray(e.rd.p) && Array.isArray(e.rd.t) && !e.rd.animate ? e.rd : null;
+        const nonPos = a => +a[0] <= 0 && +a[1] <= 0, rdShrink = !!(rdp && rdp.amount && nonPos(rdp.p) && nonPos(rdp.t) && (+rdp.p[1] < 0 || +rdp.t[1] < 0 || +rdp.p[0] < 0 || +rdp.t[0] < 0));
+        if (rdShrink && +rdp.p[0] === 0 && +rdp.t[0] === 0 && e.n && e.n.kind !== 'fixed' && g.you) { let q = null; try { q = F.quantity(g, e.n, Object.assign(Object.create(ctx || {}), { announcing: true }), 1); } catch (_) { q = null; } if (q === 0) break; }
+        if (e.op === 'pump' && (e.pump || rdShrink) && g.table && g.opps && (rdShrink || (/^-/.test(String(e.pump.t != null ? e.pump.t : e.pump.p)) && !/^\+|^[1-9]/.test(String(e.pump.p)))) && !(e.target && e.target.object && e.target.object.all) && !(e.rd && (e.rd.eachAll || e.rd.onePlayer))) {
           const f = e.target && e.target.object;
           if ((!f || !(f.controller === 'you')) && !g.opps.some(q => !q.dead && !q.game.shielded && q.game.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && q.game.isCreature(o) && !hexBars(g, o) && !q.game.hasKw(o, 'shroud')))) break;
         }

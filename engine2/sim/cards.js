@@ -1694,6 +1694,10 @@ function castOptions(def, entry) {
     const f = e.target && e.target.object;
     // (T326: "put a flying counter on each creature that convoked it" (Zephyr Singer): the data's object reads "that convoked it", no "all")
     if (f && !f.all && !e.target.n_targets && (/^attacking your opponents\b/i.test(String(f.text || '')) || (/^(?:each creature )?that convoked (?:it|this spell)$/i.test(String(f.text || '')) && /\beach creature that convoked (?:it|this spell)\b/i.test(String(e.text || (r.a && r.a.text) || '')))) && !/\btarget\b/i.test(String(e.text || ''))) e.target = Object.assign({}, e.target, { object: Object.assign({}, f, { all: true }) });
+    // (u mix224 g37: Agent Phil Coulson "{T}: Put a +1/+1 counter on each other Hero you control." put one counter on one Hero, a target:
+    // the data's object (sub Hero, other) has no "all" and no words; the words say each. Finneas, Ace Archer's "on each other creature
+    // you control that's a token or a Rabbit" the same)
+    if (f && !f.all && !e.target.n_targets && e.op === 'put_counter' && /\bcounters? on each (?!of\b)/i.test(String(e.text || '')) && !/\btarget\b|\bthis way\b/i.test(String(e.text || ''))) e.target = Object.assign({}, e.target, { object: Object.assign({}, f, { all: true }) });
     walk(e.sub); if (e.modes && e.modes.options) for (const o of e.modes.options) walk(o);
   } })((r.a && r.a.effects) || []);
   // "Choose one. If you control a commander as you cast this spell, you may choose both instead." (Jeska's Will): the data

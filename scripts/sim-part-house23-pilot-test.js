@@ -3768,6 +3768,165 @@ row("a double striker's first-strike hit is one hit: Ridgetop Raptor (2/1 double
     check(`against ${theirs}: ${attacks ? 'attacks' : 'stays home'}`, did(r.log, /attack with Ridgetop Raptor/) === attacks, r.log.filter(x => /attack|block/.test(x)));
   }
 });
+// u (mix242 g6; 64 of 67 Willowdusk activations in the mix logs did nothing): "Put a number of +1/+1 counters on it equal to the
+// amount of life you gained this turn or the amount of life you lost this turn, whichever is greater" with neither is a dead step
+row('Willowdusk, Essence Seer: not activated with no life gained or lost this turn; activated after a life gain', () => {
+  for (const gain of [0, 3]) {
+    const H = mk({ me: ['Willowdusk, Essence Seer', 'Grizzly Bears', 'Forest x10'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    lands(H, 4, 'Forest'); H.put('me:Willowdusk, Essence Seer'); H.put('me:Grizzly Bears');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { if (gain) g.gainLife(gain, {}); real.mainPhase(g); }, main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0).map(x => x.trim()); const act = did(log, /activate Willowdusk/);
+    check(gain ? 'after gaining 3: activated' : 'no life change: not activated', gain ? act : !act, log.filter(x => /Willowdusk|life/.test(x)));
+  }
+});
+
+row('with the land drop unused and no land in hand, a draw spell goes before the creature when both fit: Divination, then the land it drew, then Hill Giant (mix231/002 Ponder after Sword of Light and Shadow)', () => {
+  const r = turn(['Divination', 'Hill Giant', 'Mountain x30', 'Island x5'], ['Island x8'], (H, g) => {
+    lands(H, 4, 'Mountain'); lands(H, 3, 'Island'); g.move(g.you.library.find(o => o.def.name === 'Hill Giant'), 'hand');
+    const lib = g.you.library, i = lib.findIndex(o => o.def.name === 'Divination'); lib.unshift(lib.splice(i, 1)[0]); });
+  const at = re => r.log.findIndex(s => re.test(s));
+  check('Divination cast first, a land played after it, Hill Giant cast', at(/cast Divination/) >= 0 && at(/cast Divination/) < at(/cast Hill Giant/) && at(/play (Mountain|Island|Forest|Plains|Swamp)/) > at(/cast Divination/), r.log.filter(x => /cast|play/.test(x)));
+});
+row('a commander already cast this turn and back in the command zone (countered) is cast again when affordable: Hill Giant, once cast this turn, recast for 6 with 7 lands (mix256 g19 Far Fortune, End Boss)', () => {
+  const H = mk({ me: ['Hill Giant', 'Mountain x30'], op: ['Island x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  lands(H, 7, 'Mountain'); const p = g.you.library.find(o => o.def.name === 'Hill Giant'); g.move(p, 'command'); p.isCommander = true; g.commander = p; g.you.commanderCasts = 1;
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  const n0 = H.log(/./, 99999).length;
+  H.turn('me', { main1: () => { g.castNames.add('Hill Giant'); real.mainPhase(g); }, main2: () => real.mainPhase(g) });
+  const log = H.log(/./, 99999).slice(n0).map(s => s.trim());
+  check('Hill Giant cast from the command zone', did(log, /cast Hill Giant/), log.filter(x => /cast|play/.test(x)));
+});
+// u (mix225 g3 Sigrid, God-Favored; mix255 g4 Red Guardian, Super-Soldier: flash creatures cast in our own main phase, their enters-
+// effect aimed at an attacking or blocking creature / a creature that dealt damage this turn, with none): held while it does nothing
+row('Sigrid / Red Guardian: a flash creature whose enters-effect does nothing now is held; Red Guardian cast once a creature dealt damage', () => {
+  for (const [c, hurt] of [['Sigrid, God-Favored', false], ['Red Guardian, Super-Soldier', false], ['Red Guardian, Super-Soldier', true]]) {
+    const H = mk({ me: [c, 'Plains x10'], op: ['Plains x8', 'Hill Giant'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    lands(H, 5, 'Plains'); const hg = H.put('op:Hill Giant'); H.put('me:' + c, 'hand');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { if (hurt) hg.dealtKey = g.table.turnId(); real.mainPhase(g); }, main2: () => real.mainPhase(g) });
+    const cast = did(H.log(/./, 99999).slice(n0).map(x => x.trim()), new RegExp('^\\[1\\] cast ' + c.split(',')[0]));
+    check(`${c}${hurt ? ' (the Giant dealt damage)' : ''}: ${hurt ? 'cast' : 'held'}`, hurt ? cast && hg.zone !== 'battlefield' : !cast, [cast, hg.zone]);
+  }
+});
+
+// u (mix242 g9: The Millennium Calendar's "{2}, {T}: Double the number of time counters on it" activated the turn it was cast, with
+// none): doubling counters of a kind none of its reach has is a dead step
+row('The Millennium Calendar: not activated with no time counter; activated with three (six after)', () => {
+  for (const ctr of [0, 3]) {
+    const { g, log } = turn(['The Millennium Calendar', 'Forest x10'], ['Plains x8'], (H, g) => { lands(H, 6, 'Forest'); const o = H.put('me:The Millennium Calendar'); if (ctr) o.counters = { time: ctr }; });
+    const n = log.filter(x => /activate The Millennium Calendar/.test(x)).length, o = g.bf.find(x => x.def.name === 'The Millennium Calendar');
+    check(ctr ? 'three time counters: doubled' : 'none: not activated', ctr ? n >= 1 && ((o.counters || {}).time || 0) >= 6 : n === 0, [n, o && o.counters]);
+  }
+});
+
+// u (mix222 g18: Nesting Grounds' "Move a counter from target permanent you control onto a second target permanent" activated 115 times
+// in the mix logs with no counter on anything of ours, aimed at a Plains): a counter move from nothing that has one is skipped
+row('Nesting Grounds: not activated with no counter on our permanents; activated when Hill Giant has two', () => {
+  for (const ctr of [0, 2]) {
+    const { log } = turn(['Nesting Grounds', 'Hill Giant', 'Plains x10'], ['Plains x8'], (H, g) => { lands(H, 4, 'Plains'); H.put('me:Nesting Grounds'); const hg = H.put('me:Hill Giant'); if (ctr) hg.counters = { '+1/+1': ctr }; });
+    const n = log.filter(x => /activate Nesting Grounds/.test(x)).length;
+    check(ctr ? 'two counters: activated' : 'no counter: not activated', ctr ? n >= 1 : n === 0, n);
+  }
+});
+
+// u (mix214 g1: Oakhollow Village's "{G}, {T}: Put a +1/+1 counter on each Frog, Rabbit, Raccoon, or Squirrel you control that entered the
+// battlefield this turn" activated with only a Frog from an earlier turn): a counter on each of a kind that entered this turn, none did
+row('Oakhollow Village: not activated for a Frog from an earlier turn; activated for one that entered this turn', () => {
+  for (const now of [false, true]) {
+    const H = mk({ me: ['Oakhollow Village', 'Clement, the Worrywort', 'Forest x10'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    lands(H, 4, 'Forest'); H.put('me:Oakhollow Village'); const cl = H.put('me:Clement, the Worrywort');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { if (now) { cl.enteredTurn = g.turn; cl.enteredTid = g.table.turnId(); } real.mainPhase(g); }, main2: () => real.mainPhase(g) });
+    const n = H.log(/./, 99999).slice(n0).filter(x => /activate Oakhollow Village/.test(x)).length;
+    check(now ? 'entered this turn: activated, a counter' : 'earlier turn: not activated', now ? n >= 1 && (cl.counters || {})['+1/+1'] >= 1 : n === 0, [n, cl.counters]);
+  }
+});
+
+// u (mix194 g18: Essence Bottle's "{T}, Remove all elixir counters from this artifact: You gain 2 life for each elixir counter removed
+// this way" activated 44 times in 8 games with none; Sage of Hours' "For each five counters removed this way, take an extra turn" with
+// four, the counters thrown away): an ability counted only on the counters its cost removes, with too few, is not activated
+row('Essence Bottle / Sage of Hours: "remove all <kind> counters: … for each removed this way" waits for enough counters', () => {
+  for (const [c, k, n, want] of [['Essence Bottle', 'elixir', 0, false], ['Essence Bottle', 'elixir', 2, true], ['Sage of Hours', '+1/+1', 4, false], ['Sage of Hours', '+1/+1', 5, true]]) {
+    const { log } = turn([c, 'Plains x10'], ['Plains x8'], (H, g) => { lands(H, 2, 'Plains'); const o = H.put('me:' + c); if (n) o.counters = { [k]: n }; o.sick = false; });
+    const used = log.some(x => x.startsWith('[1] activate ' + c + ': ') && /Remove all/.test(x));
+    check(`${c} with ${n}: ${want ? 'used' : 'not used'}`, used === want, log.filter(x => /activate/.test(x)).map(x => x.slice(0, 60)));
+  }
+});
+
+row('a mana source that needs mana put in is not stranded: Selvala, Heart of the Wilds (X 6 beside Craw Wurm) or Nykthos, Shrine to Nyx (two Craw Wurms) and four Forests (one played this turn) cast three Runeclaw Bears, the third with the mana that source made (mix257 g10, g14)', () => {
+  for (const big of ['Selvala, Heart of the Wilds', 'Nykthos, Shrine to Nyx']) {
+    const r = turn([big, 'Craw Wurm x2', 'Runeclaw Bear x3', 'Forest x30'], ['Island x8'], (H, g) => {
+      const s = H.put('me:' + big); s.sick = false; H.put('me:Craw Wurm'); if (/Nykthos/.test(big)) H.put('me:Craw Wurm'); lands(H, 3, 'Forest');
+      for (let i = 0; i < 3; i++) g.move(g.you.library.find(o => o.def.name === 'Runeclaw Bear'), 'hand'); });
+    check(`${big}: three Runeclaw Bears cast`, r.log.filter(x => /cast Runeclaw Bear/.test(x)).length === 3, r.log.filter(x => /cast|play/.test(x)));
+  }
+});
+row('a payment keeps the colour the rest of the hand needs: Runeclaw Bear ({1}{G}) is paid with the Forest and an Island, not the Mountain, and Goblin Piker ({1}{R}) is cast too (mix258 g19 Chittering Dispatcher, then Goblin Bombardment unpaid)', () => {
+  const r = turn(['Runeclaw Bear', 'Goblin Piker', 'Craw Wurm', 'Mountain x30', 'Forest x30', 'Island x30'], ['Island x8'], (H, g) => {
+    lands(H, 1, 'Mountain'); lands(H, 1, 'Forest'); lands(H, 2, 'Island');
+    for (const n of ['Runeclaw Bear', 'Goblin Piker']) g.move(g.you.library.find(o => o.def.name === n), 'hand');
+    const lib = g.you.library, i = lib.findIndex(o => o.def.name === 'Craw Wurm'); lib.unshift(lib.splice(i, 1)[0]); });
+  check('both cast', did(r.log, /cast Runeclaw Bear/) && did(r.log, /cast Goblin Piker/), r.log.filter(x => /cast|play/.test(x)));
+});
+row("our draw replacement counts in the draw toll: Divination at 12 life (10 after the draw step) under an opponent's Sheoldred, the Apocalypse is held beside our Reed Richards, Smartest Man (five cards, 10 life), cast without it (mix258 g13 Jarvis + Reed)", () => {
+  for (const reed of [true, false]) {
+    const r = turn(['Divination', 'Reed Richards, Smartest Man', 'Island x30'], ['Sheoldred, the Apocalypse', 'Plains x20'], (H, g) => {
+      lands(H, 4, 'Island'); if (reed) H.put('me:Reed Richards, Smartest Man'); H.put('op:Sheoldred, the Apocalypse'); H.put('me:Divination', 'hand'); g.you.life = 12; });
+    check(`${reed ? 'beside Reed: held' : 'alone: cast'}, alive`, did(r.log, /cast Divination/) === !reed && r.g.you.life > 0, [r.g.you.life, r.log.filter(s => /cast|draws|out/.test(s)).slice(0, 4)]);
+  }
+});
+// u (mix171 g37: Maturation Chamber's "{4}, {T}: Create a 1/1 Borg token for each charge counter on this artifact" with none; mix163 g8:
+// Cloudspire Coordinator's "{T}: Create X Pilot tokens, where X is the number of Mounts and/or Vehicles that entered the battlefield
+// under your control this turn" with none): a token count read at 0 is a dead step, and an ability that only does dead steps waits
+row('Maturation Chamber / Cloudspire Coordinator: no activation for zero tokens; activated once the count is up', () => {
+  const C = require('../engine2/sim/cards');
+  for (const [c, up] of [['Maturation Chamber', false], ['Maturation Chamber', true], ['Cloudspire Coordinator', false], ['Cloudspire Coordinator', true]]) {
+    const H = mk({ me: [c, 'Plains x10'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    lands(H, 5, 'Plains'); const o = H.put('me:' + c); o.sick = false; if (up && /Maturation/.test(c)) o.counters = { charge: 2 };
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { if (up && /Cloudspire/.test(c)) g.createToken(C.tokenDef({ name: 'Vehicle', types: 'Artifact — Vehicle', pt: '3/3' }), {}); real.mainPhase(g); }, main2: () => real.mainPhase(g) });
+    const n = H.log(/./, 99999).slice(n0).filter(x => x.startsWith('[1] activate ' + c)).length;
+    check(`${c}${up ? ' with its count up' : ' at zero'}: ${up ? 'activated' : 'not activated'}`, up ? n >= 1 : n === 0, n);
+  }
+});
+
+row('an earthbend spell is worth the creature it makes: Earthbending Lesson ("Earthbend 4") is cast with five Forests, one becomes a 4/4 (mix256 g7, held eight turns)', () => {
+  const r = turn(['Earthbending Lesson', 'Forest x30'], ['Island x8'], (H, g) => { lands(H, 5, 'Forest'); H.put('me:Earthbending Lesson', 'hand'); });
+  check('cast, a Forest with four +1/+1 counters', did(r.log, /cast Earthbending Lesson/) && r.g.bf.some(o => o.def.name === 'Forest' && (o.counters || {})['+1/+1'] === 4), r.log.filter(x => /cast|earthbend|counter/i.test(x)));
+});
+// u (mix23 g76: Kilnmouth Dragon's "{T}: This creature deals damage equal to the number of +1/+1 counters on it to any target" with none):
+// an ability that only deals, draws, gains or drains an amount that is 0 now is not activated (deadNow, as for counters and tokens)
+row('Kilnmouth Dragon: not activated with no +1/+1 counter; activated with three', () => {
+  for (const ctr of [0, 3]) {
+    const { log } = turn(['Kilnmouth Dragon', 'Mountain x10'], ['Plains x8'], (H, g) => { lands(H, 3, 'Mountain'); const o = H.put('me:Kilnmouth Dragon'); o.sick = false; if (ctr) o.counters = { '+1/+1': ctr }; });
+    const n = log.filter(x => /^\[1\] activate Kilnmouth Dragon/.test(x)).length;
+    check(ctr ? 'three counters: activated' : 'none: not activated', ctr ? n >= 1 : n === 0, n);
+  }
+});
+
+row('with the land drop made, a draw spell still goes before the creature when both fit: Mountain played, then Divination, then Hill Giant', () => {
+  const r = turn(['Divination', 'Hill Giant', 'Mountain x30', 'Island x5'], ['Island x8'], (H, g) => {
+    lands(H, 3, 'Mountain'); lands(H, 3, 'Island'); for (const n of ['Hill Giant', 'Divination', 'Mountain']) g.move(g.you.library.find(o => o.def.name === n), 'hand'); });
+  const at = re => r.log.findIndex(s => re.test(s));
+  check('Mountain played first, Divination before Hill Giant', at(/play Mountain/) >= 0 && at(/play Mountain/) < at(/cast Divination/) && at(/cast Divination/) < at(/cast Hill Giant/), r.log.filter(x => /cast|play/.test(x)));
+});
+row("a swing that kills the last opponent through every blocker ignores the draws its hits would take: three Savannah Lions beside Ohran Frostfang with two cards left all attack the last opponent at 3 life (Ohran with them); at 20 life one attacks (mix267 g10)", () => {
+  for (const life of [3, 20]) {
+    const r = turn(['Ohran Frostfang', 'Savannah Lions x23', 'Forest x30'], ['Island x8'], (H, g) => { H.put('me:Ohran Frostfang'); for (let i = 0; i < 3; i++) H.put('me:Savannah Lions'); g.bf.forEach(o => o.sick = false); g.table.eliminate(H.G('op2'), 'test'); H.G('op').you.life = life; g.you.library.slice(3).forEach(o => g.move(o, 'exile')); });
+    const atk = r.log.find(s => /attack with/.test(s)) || '';
+    check(life === 3 ? 'the three Lions attack, the opponent dies' : 'one Lion attacks', life === 3 ? /3\u00d7 Savannah Lions/.test(atk) && r.H.G('op').you.life <= 0 : /attack with Savannah Lions$/.test(atk) && !did(r.log, /me is out/), [atk, r.g.you.library.length, r.log.filter(s => /out|wins/.test(s)).slice(0, 3)]);
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

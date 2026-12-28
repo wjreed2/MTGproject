@@ -2691,5 +2691,149 @@ row('Necrosynthesis: the granted "put a +1/+1 counter on this creature" goes on 
   check('the enchanted creature gets the counter, the other none', !!on && (on.counters || {})['+1/+1'] === 1 && H.ctr(other) === 0, [on && on.def.name, H.ctr('me:Ornithopter'), H.ctr('me:Hill Giant')]);
 });
 
+// r (rules scan, 27 Dec; mix215 g41): Wildfire's 4 damage to each creature killed Ascendant Evincar and a 2/4 it shrank, but the second
+// seat's state-based check looked after the first seat's Evincar had left and the creature, 3/5 again, lived. 704.3: one check, all at once
+row('lethal damage is looked at once for every seat, before any of them dies', () => {
+  for (const lord of [true, false]) {
+    const H = table(['Wildfire', 'Mountain x20'], ['Ascendant Evincar', 'Plains x8'], ['Exalted Angel', 'Plains x8']);
+    puts(H, 'me', 'Mountain', 10); if (lord) H.put('op:Ascendant Evincar'); H.put('op2:Exalted Angel');
+    H.cast('me:Wildfire');
+    check(`Evincar ${lord}: Exalted Angel (4/5, 4/4 under Evincar) ${lord ? 'dies with Evincar' : 'lives'}`, H.bf('op2').includes('Exalted Angel') === !lord && !H.bf('op').includes('Ascendant Evincar'), [H.bf('op'), H.bf('op2')]);
+  }
+});
+// u (mix224 g37: Agent Phil Coulson "{T}: Put a +1/+1 counter on each other Hero you control." put one counter on one Hero it
+// targeted; the data's object had no "all" and no words, the effect's words say each: cards.js load walk. Finneas, Ace Archer's
+// "on each other creature you control that's a token or a Rabbit": the same, and the singular "that's a token or a Rabbit" was
+// unread in filter.js, so it matched nothing)
+row('Agent Phil Coulson / Finneas: "put a +1/+1 counter on each other <kind> you control" is every one, no target', () => {
+  { const H = seat({ me: ['Agent Phil Coulson', 'Spider-UK', 'Iron Spider, Stark Upgrade', 'Hill Giant'] }); const g = H.G('me'); g.phase = 'main1';
+    for (const n of ['Agent Phil Coulson', 'Spider-UK', 'Iron Spider, Stark Upgrade', 'Hill Giant']) H.put('me:' + n);
+    H.activate('me:Agent Phil Coulson', 0); H.settle();
+    check('Coulson: both other Heroes get a counter; itself and the Giant none', H.ctr('me:Spider-UK') === 1 && H.ctr('me:Iron Spider, Stark Upgrade') === 1 && H.ctr('me:Agent Phil Coulson') === 0 && H.ctr('me:Hill Giant') === 0,
+      ['Agent Phil Coulson', 'Spider-UK', 'Iron Spider, Stark Upgrade', 'Hill Giant'].map(n => H.ctr('me:' + n))); }
+  { const H = seat({ me: ['Finneas, Ace Archer', 'Hill Giant', 'Plains x8'] }); const g = H.G('me'); g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    const fi = H.put('me:Finneas, Ace Archer'); fi.sick = false; fi.summoningSick = false; H.put('me:Hill Giant');
+    const C = require('../engine2/sim/cards'); const tk = [0, 1].map(() => g.createToken(C.tokenDef({ name: 'Rebel', types: 'Creature — Rebel', pt: '2/2', colors: ['R'] }), {}));
+    H.turn('me', { attack: [['me:Finneas, Ace Archer', 'op']] });
+    check('Finneas attacks: each token gets a counter, the Giant and Finneas none', tk.every(t => (t.counters || {})['+1/+1'] === 1) && H.ctr('me:Hill Giant') === 0 && H.ctr('me:Finneas, Ace Archer') === 0,
+      [tk.map(t => (t.counters || {})['+1/+1']), H.ctr('me:Hill Giant')]); }
+});
+
+// u (mix200 g28: The Darkness Crystal's "Put target creature card exiled with The Darkness Crystal onto the battlefield" picked the card
+// exiled from a player who had since left the game, and put nothing, with another one in a living player's exile): what a player who
+// leaves owns in exile has left the game, no longer "exiled with" anything (800.4a; table.js eliminate)
+row('The Darkness Crystal: a card exiled with it from a player who left is no longer exiled with it; the one in a living player\'s exile comes back', () => {
+  const H = seat({ me: ['The Darkness Crystal'], op: ['Savannah Lions'], op2: ['Hill Giant'] }, true); const g = H.G('me'); g.phase = 'main1';
+  H.put('me:The Darkness Crystal'); const hg = H.put('op2:Hill Giant'), sl = H.put('op:Savannah Lions');
+  H.G('op2').destroy(hg); H.G('op').destroy(sl); H.settle(); H.G('op2').you.life = 0; H.settle();
+  H.activate('me:The Darkness Crystal', 0, { pool: ['B', 'B', 'B', 'B', 'B', 'B'] }); H.settle();
+  check('Savannah Lions back under us; Hill Giant not', H.bf('me').some(x => /^Savannah Lions/.test(x)) && !H.bf('me').some(x => /^Hill Giant/.test(x)), [H.bf('me'), H.z('op2', 'exile')]);
+});
+
+// r (rules scan, 27 Dec; mix180 g2, mix214 g43): Panglacial Wurm cast while searching said "cast Panglacial Wurm from undefined", and the
+// cast had no mode, so it counted as one from hand (castMode)
+row('a card cast from the library while searching is cast from the library', () => {
+  const H = mk({ me: ['Rampant Growth', 'Panglacial Wurm', 'Forest x6'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  const pw = H.put('me:Panglacial Wurm', 'library'); g.you.library.splice(g.you.library.indexOf(pw), 1); g.you.library.splice(3, 0, pw);
+  const rg = H.find('me:Rampant Growth') || H.put('me:Rampant Growth', 'hand'); if (rg.zone !== 'hand') g.move(rg, 'hand');
+  H.t.active = g; g.phase = 'main1'; g.you.pool.length = 0; g.you.pool.push('G', 'C', 'G', 'G', 'C', 'C', 'C', 'C', 'C');
+  const info = g.castable(rg); if (info) g.cast(rg, info); H.settle();
+  const line = H.log(/cast Panglacial Wurm/, 3);
+  check('the Wurm is cast from the library, and its line says so', pw.zone === 'battlefield' && pw.castMode === 'library' && line.length && !line.some(s => /undefined/.test(s)), [pw.zone, pw.castMode, line]);
+});
+
+// r (rules scan, 27 Dec): the same for toughness 0 or less (704.5f): Toxic Deluge X=4 killed Ascendant Evincar and left the 3/4 it shrank at
+// 0, but the next seat's pass looked after Evincar had left and the creature, 4/1 again, lived
+row('toughness 0 or less is looked at once for every seat, before any of them dies', () => {
+  for (const lord of [true, false]) {
+    const H = table(['Toxic Deluge', 'Swamp x20'], ['Ascendant Evincar', 'Plains x8'], ['Exalted Angel', 'Plains x8']);
+    puts(H, 'me', 'Swamp', 3); if (lord) H.put('op:Ascendant Evincar'); H.put('op2:Exalted Angel');
+    H.cast('me:Toxic Deluge', { x: 4 });
+    check(`Evincar ${lord}: Exalted Angel (4/5, 3/4 under Evincar) ${lord ? 'dies at 0 toughness with Evincar' : 'lives at 0/1'}`, H.bf('op2').includes('Exalted Angel') === !lord && !H.bf('op').includes('Ascendant Evincar'), [H.bf('op'), H.bf('op2')]);
+  }
+});
+
+// r (rules scan, 27 Dec): commander damage was counted per attacking seat: a commander another player took (Act of Treason) began a
+// second count. 903.10a: 21 combat damage from the same commander, whoever controls it
+row('combat damage from one commander counts together whoever controls it', () => {
+  for (const stolen of [true, false]) {
+    const H = table(['Act of Treason', 'Mountain x20'], ['Hill Giant', 'Plains x8'], ['Plains x8']);
+    puts(H, 'me', 'Mountain', 3); const cmd = H.put('op:Hill Giant'); cmd.isCommander = true;
+    const gm = H.G('me'), go = H.G('op'), g2 = H.G('op2'), rec = (g, d) => g.opps.find(p => p.game === d);
+    go.damageOpp(rec(go, g2), 11, { combat: true, damage: true, src: cmd, commander: true }); H.settle();
+    if (stolen) H.cast('me:Act of Treason', { aim: 'op:Hill Giant' });
+    const by = stolen ? gm : go;
+    check(`stolen ${stolen}: Hill Giant is ${stolen ? 'mine' : "op's"}`, (stolen ? H.bf('me') : H.bf('op')).includes('Hill Giant'), [H.bf('me'), H.bf('op')]);
+    by.damageOpp(rec(by, g2), 10, { combat: true, damage: true, src: cmd, commander: true }); H.settle();
+    check(`stolen ${stolen}: 11 + 10 from the same commander is 21: op2 is out`, g2.eliminated, [g2.eliminated, rec(gm, g2).cmdDmg, rec(go, g2).cmdDmg]);
+  }
+});
+
+// r (rules scan, 27 Dec): after a resolution each seat's state-based pass was its own batch, so creatures dying at two seats in one check
+// were two events: "Whenever one or more creatures die" (Chainsaw) triggered twice (603.10a, 704.3)
+row('creatures dying at several seats in one check are one event', () => {
+  const H = table(['Wildfire', 'Chainsaw', 'Mountain x20'], ['Hill Giant', 'Plains x8'], ['Craw Wurm', 'Plains x8']);
+  puts(H, 'me', 'Mountain', 10); const cs = H.put('me:Chainsaw'); H.put('op:Hill Giant'); H.put('op2:Craw Wurm');
+  const rev0 = (cs.counters || {}).rev || 0;
+  H.cast('me:Wildfire');
+  check('both die; Chainsaw gets one rev counter', !H.bf('op').includes('Hill Giant') && !H.bf('op2').includes('Craw Wurm') && ((cs.counters || {}).rev || 0) - rev0 === 1, [H.bf('op'), H.bf('op2'), cs.counters, rev0]);
+});
+
+// u (mix242 g21: Kindred Boon's "{1}{W}: Put a divinity counter on target creature you control of the chosen type" activated, and paid
+// for, with no creature of the chosen type): a "target <type> you control" the data files under who 'you' has no activation without
+// one (601.2c, 602.2b; Game#activatable)
+row('Kindred Boon: no activation with no creature of the chosen type; one with a Giant chosen', () => {
+  for (const t of ['dragon', 'giant']) {
+    const H = seat({ me: ['Kindred Boon', 'Hill Giant'] }); const g = H.G('me'); g.phase = 'main1';
+    H.put('me:Plains'); H.put('me:Plains'); const kb = H.put('me:Kindred Boon'); H.put('me:Hill Giant'); kb.chosenType = t;
+    const rec = kb.def.activated.find(r => /divinity/.test(String(r.a.text || ''))); const ok = !!g.activatable(kb, rec);
+    check(`chosen ${t}: ${t === 'giant' ? 'activatable' : 'not activatable'}`, t === 'giant' ? ok : !ok, ok);
+  }
+});
+// r (rules scan, 27 Dec): players put out by one state-based check were put out one at a time, and the last one looked at won as the
+// last player standing at 0 life. 104.4a: every player still in the game losing at once is a draw
+row('every remaining player losing at once is a draw', () => {
+  for (const all of [true, false]) {
+    const H = table(['Earthquake', 'Mountain x20']); puts(H, 'me', 'Mountain', 6);
+    for (const s of ['me', 'op', 'op2']) H.G(s).you.life = 3; if (!all) H.G('op2').you.life = 4;
+    H.cast('me:Earthquake', { x: 3 });
+    const out = ['me', 'op', 'op2'].map(s => H.G(s).eliminated);
+    check(all ? 'all three at 0: a draw, no winner' : 'op2 at 1: op2 wins', all ? H.t.over && !H.t.winner && out.every(Boolean) : H.t.winner === H.G('op2') && !out[2], [out, H.t.winner && H.t.winner.name, H.t.reason]);
+  }
+  { // the same for an empty library's draw (704.5b), put out in each seat's own pass
+    const H = table(['Mountain x20']);
+    for (const s of ['me', 'op', 'op2']) { const g = H.G(s); g.you.library.slice().forEach(o => g.move(o, 'exile')); g.draw(1); }
+    H.settle();
+    const out = ['me', 'op', 'op2'].map(s => H.G(s).eliminated);
+    check('all three drew from an empty library: a draw', H.t.over && !H.t.winner && out.every(Boolean), [out, H.t.winner && H.t.winner.name, H.t.reason]);
+  }
+});
+
+// r (rules scan, mix200 g20): "Put all creature cards from all graveyards onto the battlefield under your control" (Rise of the Dark
+// Realms) returned every permanent card from every graveyard, lands and artifacts too: the kind sat only in the count, not a target
+row('returning all creature cards from all graveyards returns only the creature cards', () => {
+  const H = table(['Rise of the Dark Realms', 'Hill Giant', 'Swamp x20'], ['Craw Wurm', 'Chainsaw', 'Plains x8']);
+  puts(H, 'me', 'Swamp', 9);
+  H.put('me:Hill Giant', 'graveyard'); H.put('me:Swamp', 'graveyard'); H.put('op:Craw Wurm', 'graveyard'); H.put('op:Chainsaw', 'graveyard'); H.put('op:Plains', 'graveyard');
+  H.cast('me:Rise of the Dark Realms');
+  const bf = H.bf('me');
+  check('both creatures come back; the land and the artifact stay', bf.includes('Hill Giant') && bf.includes('Craw Wurm') && !bf.includes('Chainsaw') && !bf.includes('Plains') && H.z('me', 'graveyard').includes('Swamp') && H.z('op', 'graveyard').includes('Plains'), [bf.filter(n => n !== 'Swamp'), H.z('me', 'graveyard'), H.z('op', 'graveyard')]);
+});
+
+// u (mix255 g2, mix206 g11: Yuriko, Hope from the Shadows' "Target creature gets -X/-0 until end of turn, where X is the number of cards
+// in your graveyard" chosen over "Surveil 2" with the graveyard empty, aimed at a creature of ours): a shrink read as an amount is worth
+// nothing while that amount counts 0, or with no opponent's creature to aim at (effects.estimate pump, read/pump.js rd.p / rd.t)
+row('Yuriko, Hope from the Shadows: surveils with an empty graveyard or no opponent\'s creature; shrinks theirs with three cards in it', () => {
+  for (const [gy, theirs] of [[0, 0], [3, 0], [0, 1], [3, 1]]) {
+    const { log } = turn(['Yuriko, Hope from the Shadows', 'Island x20'], ['Plains x8', 'Hill Giant'], (H, g) => {
+      for (let i = 0; i < gy; i++) g.move(g.you.library.find(o => /^Island/.test(o.def.name)), 'graveyard');
+      puts(H, 'me', 'Island', 3); H.put('me:Grizzly Bears'); if (theirs) H.put('op:Hill Giant');
+      g.move(g.you.library.find(o => /^Yuriko/.test(o.def.name)), 'hand'); });
+    const shrink = gy && theirs;
+    check(`graveyard ${gy}, their creature ${theirs}: ${shrink ? 'mode 1 at the Hill Giant' : 'surveil 2'}`, shrink ? did(log, /^\[1\]\s+targeting op's Hill Giant/) : did(log, /^\[1\]\s+surveil 2/) && !did(log, /^\[1\]\s+targeting/),
+      log.filter(s => /mode|targeting|surveil/.test(s)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

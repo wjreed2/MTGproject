@@ -3748,7 +3748,14 @@ class Game {
     // Speed: once each of your turns an opponent loses life, it goes up by one, to at most 4 ("max speed").
     if (!(info && info.infect) && lost > 0 && this.speed && this.speed < 4 && this.speedKey !== this.turnKey && (!this.table || this.table.active === this)) { this.speed++; this.speedKey = this.turnKey; this.dirty(); this.note(`    your speed is ${this.speed}`); }
     // 903.10a: 21 combat damage from the SAME commander; cmdDmg is the most any one of them has dealt
-    if (info && info.commander) { const by = opp.cmdBy || (opp.cmdBy = new Map()), k = (info.src && (info.src.ownerCard ? info.src.ownerCard.card : info.src)) || 'cmd'; by.set(k, (by.get(k) || 0) + n); opp.cmdDmg = Math.max(...by.values()); }
+    if (info && info.commander) {
+      // (r: counted per commander whoever controls it, on the player dealt it: a commander that Act of Treason took added its damage to
+      // a second count, and 11 from its owner plus 10 from the thief was no loss)
+      const by = opp.cmdBy || (opp.cmdBy = new Map()), k = (info.src && (info.src.ownerCard ? info.src.ownerCard.card : info.src)) || 'cmd';
+      const all = opp.game ? (opp.game.cmdTaken || (opp.game.cmdTaken = new Map())) : by;
+      all.set(k, (all.get(k) || 0) + n); if (all !== by) by.set(k, all.get(k));
+      opp.cmdDmg = Math.max(...[...by.keys()].map(x => all.get(x) || 0));
+    }
     // Combat damage to the player with the initiative takes it.
     if (info && info.combat && this.table && opp.game && this.table.initiative === opp.game && !this.over) effects.takeInitiative(this, { src: info.src });
     // Combat damage to the monarch takes the crown (724.2).
@@ -4025,6 +4032,16 @@ class Game {
     }
     return !!this.you.story;
   }
+  /** A52 (704.3): mark every creature, at every seat, with lethal damage on it now; Game#sbaPass destroys what is marked. */
+  markLethal(zero) {
+    const hs = this.table ? this.table.games.filter(h => !h.eliminated) : [this];
+    for (const h of hs) h.dirty();   // (what each seat looks like now, not a cached look from before the last change: an X/X just given its X)
+    // (zero, a table's one check: toughness 0 or less is marked too, Table#sbaAll; Toxic Deluge X=4 killed Ascendant Evincar, and the 3/4 it
+    // shrank to 0 lived as a 4/1 at the next seat's pass)
+    if (zero) for (const h of hs) for (const x of h.bf) { if (x.zone === 'battlefield' && !x.phasedOut && !x.def.ptUnknown && h.isCreature(x) && h.chars(x).toughness <= 0) x.zeroMark = true; }
+    for (const h of hs) for (const x of h.bf) { if (x.zone !== 'battlefield' || !(x.damage > 0) || x.phasedOut || !h.isCreature(x)) continue; const cx = h.chars(x);
+      if (h.lethalByPower(x) ? x.damage >= cx.power : x.damage >= cx.toughness) { if (!x.lethalMark || x.lethalMark > x.damage) x.lethalMark = x.damage; } else if (x.lethalMark) x.lethalMark = 0; }
+  }
   sbaPass() {
     // 704.5b: attempted to draw from an empty library since the last check
     if (this.drewEmpty && !this.over && !this.eliminated) { this.drewEmpty = false; this.lose('drew from an empty library'); return true; }
@@ -4041,17 +4058,18 @@ class Game {
       }
       // A52 (704.3): every creature with lethal damage is destroyed at the same moment, so one whose toughness grows as the others
       // die (Lhurgoyf, Old Stickfingers) is not saved by being looked at later: all of them, at every seat, are marked before any
-      // moves (the mark stands while that damage is still on it)
-      { const hs = this.table ? this.table.games.filter(h => !h.eliminated) : [this];
-        for (const h of hs) for (const x of h.bf) { if (x.zone !== 'battlefield' || !(x.damage > 0) || x.phasedOut || !h.isCreature(x)) continue; const cx = h.chars(x);
-          if (h.lethalByPower(x) ? x.damage >= cx.power : x.damage >= cx.toughness) { if (!x.lethalMark || x.lethalMark > x.damage) x.lethalMark = x.damage; } else if (x.lethalMark) x.lethalMark = 0; } }
+      // moves (the mark stands while that damage is still on it). A table's check marks once for every seat, before the first seat's
+      // pass (Table#_settle): a later seat's pass must not look again after an earlier seat's deaths (r: Wildfire killed Ascendant
+      // Evincar and a 2/4 it shrank; looked at after Evincar left, the 3/5 lived)
+      if (own && !T.lethalMarked) this.markLethal();
       for (const o of this.bf.slice()) {
         if (!this.isCreature(o) || o.zone !== 'battlefield') continue;
         const ch = this.chars(o);
         const dt = o.deathtouched; if (dt) o.deathtouched = false;     // 704.5h: dealt deathtouch damage since the last check
         const marked = !!o.lethalMark && o.damage >= o.lethalMark; o.lethalMark = 0;
+        const zm = !!o.zeroMark; o.zeroMark = false;
         if (ch.toughness <= 0 && o.def.ptUnknown) { this.skip(o.def.frontName || o.def.name, 'power/toughness missing from the card data'); continue; }
-        if (ch.toughness <= 0) {
+        if (ch.toughness <= 0 || zm) {
           // Said before it moves, so a live table shows it reaching the battlefield and why it died (Spore Frog under
           // M.O.D.O.K.'s "creatures your opponents control get -1/-1"), not a card going from the stack to exile.
           if (this.opts.trace) {
@@ -5934,7 +5952,7 @@ class Game {
       b = T.dmgOpen; T.dmgOpen = null;
       if (T.linkOpen) { const m = T.linkOpen; T.linkOpen = null; for (const [k, byStep] of m) for (const e of byStep.values()) e.h.gainLife(e.n, { link: true, src: k && k.def ? k : null }); }   // lifelink: one gain per source and event
       if (b.length) this.dispatchDamage(b);
-      if (T.sbaWanted && !T.resolveOpen) { T.sbaWanted = false; if (this.table) { for (const h of this.table.games) if (!h.eliminated) h.sba(); this.table.settle(); } else this.sba(); }
+      if (T.sbaWanted && !T.resolveOpen) { T.sbaWanted = false; if (this.table) { this.table.sbaAll(false); this.table.settle(); } else this.sba(); }
     }
   }
   /** A batch of damage records: every seat's "deals damage" / "is dealt damage" triggers that it sets off are queued. */
@@ -7924,7 +7942,57 @@ class Game {
     // A spell whose effect depends on the mana spent on it (adamant, "if {G} was spent"): a payment that meets it, when one does.
     // (The person's seat chooses the sources in legal.js payPlan, and the colours as they are spent: not forced here.)
     if (spendOn && spendOn.def && !this.pilot.asksSpendColour && spentNeeds(spendOn.def).length) for (const c2 of costsFor(spendOn.def, cost)) { const q = this._planPay(c2, spendOn); if (q) return q; }
-    return this._planSafe(cost, spendOn);
+    return this._planKeepBig(this._planSafe(cost, spendOn), cost, spendOn);
+  }
+  /**
+   * mix258 g19 (Chittering Dispatcher paid with the Mountain beside a Forest and Sol Ring, then Goblin Bombardment {1}{R} unpaid):
+   * an AI cast whose payment spends a source of a colour another spell in hand needs is paid the other way when that leaves more of
+   * the hand's spells payable: the sources making those colours are used last (planOnce's `late`)
+   */
+  _planKeepColours(q, cost, obj) {
+    if (!q || !q.tap || q.alt || q.used || !obj || !obj.def || spentNeeds(obj.def).length) return q;
+    const src = this.sourcesFor(obj), byId = new Map(src.map(s => [s.id, s]));
+    if (q.tap.some(id => { const s = byId.get(id); return !s || (s.input || 0) + (s.inputPips || []).length > 0 || s.linked; })) return q;
+    const rest = this.you.hand.filter(o => o !== obj && !o.def.isLand && o.def.cost && !o.def.cost.x).map(o => o.def.cost);
+    const want = new Set(rest.flatMap(c => (c.pips || []).join('').split('').filter(ch => 'WUBRG'.includes(ch))));
+    if (!want.size) return q;
+    const wants = s => s.units.some(u => [...String(u)].some(ch => want.has(ch)));
+    if (!q.tap.some(id => wants(byId.get(id)))) return q;
+    const ok = this.poolOk(obj);
+    let q2 = null; try { q2 = planPayment(cost, this.you.pool, src.map(s => (wants(s) ? Object.assign({}, s, { late: (s.late || 0) + 1 }) : s)), ok); } catch (_) { q2 = null; }
+    if (!q2 || (q2.tap.length === q.tap.length && q2.tap.every(id => q.tap.includes(id)))) return q;
+    const fits = plan => { const left = src.filter(s => !plan.tap.includes(s.id)); let n = 0; for (const c of rest) { try { if (planPayment(c, plan.poolAfter, left, ok)) n++; } catch (_) {} } return n; };
+    if (fits(q2) <= fits(q) || this.planHurt(q2, src) > this.planHurt(q, src)) return q;
+    return Game.planUsed(q2, src);
+  }
+  /**
+   * mix257 g10 (Selvala, Heart of the Wilds, "{G}, {T}: Add X mana in any combination of colors", X 10, left untapped while nine
+   * Forests paid for four spells; Rishkar's Expertise then unaffordable), g14 (Nykthos, Shrine to Nyx the same): an AI payment that
+   * would leave a source whose mana ability needs mana put in (and makes at least two more than it takes) with nothing left to start
+   * it is made through that source instead: its input paid by the other sources, its mana added, the cost paid, the rest floating.
+   */
+  _planKeepBig(q, cost, spendOn) {
+    if (!q || !q.tap || this.isHuman) return q;
+    const src = this.sourcesFor(spendOn || null), inN = s => (s.input || 0) + (s.inputPips || []).length;
+    // (a permanent's other mana ability counts too: Nykthos's "{2}, {T}: … mana equal to your devotion" beside its "{T}: Add {C}")
+    const cands = [];
+    for (const s of src) { if (q.tap.includes(s.id) || s.oneShot || s.doublePool || s.tapOthers) continue;
+      for (const e of [s].concat(s.alts || [])) if (e && !e.oneShot && !e.tapOthers && !e.doublePool && inN(e) > 0 && (e.units || []).length - inN(e) >= 2) cands.push({ s, e }); }
+    const pick = cands.sort((x, y) => (y.e.units.length - inN(y.e)) - (x.e.units.length - inN(x.e)))[0];
+    if (!pick) return q;
+    const { s: big, e: ab } = pick;
+    const left = src.filter(s => !q.tap.includes(s.id) && s.id !== big.id && !inN(s)).reduce((n, s) => n + s.units.length, 0) + (q.poolAfter || []).length;
+    if (left >= inN(ab)) return q;   // it can still be started later
+    const ok = this.poolOk(spendOn || null), others = src.filter(s => s.id !== big.id && !inN(s));
+    const p1 = planPayment({ generic: ab.input || 0, pips: (ab.inputPips || []).slice() }, this.you.pool, others, ok);
+    if (!p1) return q;
+    const made = ab.units.map(u => M.tagUnit(u, M.srcRec(Object.assign({ obj: big.obj }, ab))));
+    const p2 = planPayment(cost, p1.poolAfter.concat(made), others.filter(s => !p1.tap.includes(s.id)), ok);
+    if (!p2) return q;
+    const plan = { tap: p1.tap.concat([big.id], p2.tap), poolAfter: p2.poolAfter, spentUnits: p2.spentUnits };
+    if (ab !== big) plan.alt = new Map([[big.id, ab]]);
+    if (this.planHurt(plan, src) > this.planHurt(q, src)) return q;
+    return Game.planUsed(plan, src);
   }
   // the life an AI payment's own damage may reach: its life, or less where its pilot counts what this turn's end step adds to a loss
   // taken now (pilot hurtLife: an opponent's Wound Reflection)
@@ -9875,6 +9943,7 @@ class Game {
   cast(obj, info, opts) {
     if (info.mode === 'faceup') return this.payFaceUp(info.opt);          // turning a face-down permanent up is not a spell
     if (info.plan && this.rhysticFirst(info.plan)) { const ni = this.castable(obj, info.mode); if (!ni) { this.note(`    ${obj.def.name}: its cost can't be paid now`); return null; } info.plan = ni.plan; info.cost = ni.cost; }   // e3e415 (Rhystic Cave)
+    if (!this.isHuman && info.plan && info.cost && this.table) { const q = this._planKeepColours(info.plan, info.cost, obj); if (q !== info.plan) info = Object.assign({}, info, { plan: q }); }
     if (this.anyTypeOne != null) this.anyTypeOne = null;   // e3e415 (North Star): "for one spell this turn": this one
     if (obj && obj.zone === 'exile' && obj.xwTopSrc && (obj.exiledWith || obj.viaExiledWith) === obj.xwTopSrc) this.shareTop(obj);   // trip3 (Share the Spoils)
     // T326 batch 12 (Hedonist's Trove): a spell cast from among the cards exiled with a permanent whose permission allows one a turn
@@ -11348,12 +11417,14 @@ class Game {
     // An activated ability with a target ("Destroy target black creature", "Another target creature with power 2 or less …"): with no
     // creature that could be its target there is no activation (601.2c). T143: the data's trailing note on the target's words
     // ("attacking creature with flying (damage dealt by it)", Songstitcher) is not a quality of the creature.
-    { const te = (a.effects || []).find(e => e.target && e.target.n_targets && e.target.object && e.target.who === 'any' && (e.target.object.types || []).length === 1 && e.target.object.types[0] === 'creature' && !e.target.object.all && !e.target.object.zone
+    // (u mix242 g21: Kindred Boon's "{1}{W}: Put a divinity counter on target creature you control of the chosen type" activated with no
+    // creature of that type: the data's who 'you' with "you control" was not asked; only our own creatures are its candidates)
+    { const te = (a.effects || []).find(e => e.target && e.target.n_targets && e.target.object && (e.target.who === 'any' || (e.target.who === 'you' && e.target.object.controller === 'you')) && (e.target.object.types || []).length === 1 && e.target.object.types[0] === 'creature' && !e.target.object.all && !e.target.object.zone
         && !(e.op === 'fight' && e.rd && !e.rd.unread && e.rd.mutual && e.rd.vs));   // (T323: a fight read whole: Game#targetsAvailable asks its own targets)
       // trip3 (Ent-Draught Basin, "{X}, {T}: … target creature with power X"): X is not chosen yet: any X the mana available pays (filter.js _xOpen)
       const xo0 = this._xOpen; if (te && /\{x\}/i.test(String((rec.a && rec.a.cost && rec.a.cost.mana) || String(rec.a.text || '').split(':')[0]))) this._xOpen = this.isHuman ? Infinity : this.available();
       try {
-      if (te && this.table && !this.bf.concat(this.foreignBf()).some(o => (o.home || this).isCreature(o) && (!te.target.object.other || o !== obj) && F.matches(this, Object.assign({}, te.target.object, { controller: null, other: false }, te.rd && te.rd.blockReq === 'tgt2' ? { text: null } : typeof te.target.object.text === 'string' && /\s*\([^)]*\)$/.test(te.target.object.text) ? { text: te.target.object.text.replace(/\s*\([^)]*\)$/, '') } : {}), o, obj) && effects.legalTarget(this, o, { src: obj }))) return null;   // P54i: the data's 'blocks a second target creature' is the requirement, not a filter
+      if (te && this.table && !(te.target.who === 'you' ? this.bf : this.bf.concat(this.foreignBf())).some(o => (o.home || this).isCreature(o) && (!te.target.object.other || o !== obj) && F.matches(this, Object.assign({}, te.target.object, { controller: null, other: false }, te.rd && te.rd.blockReq === 'tgt2' ? { text: null } : typeof te.target.object.text === 'string' && /\s*\([^)]*\)$/.test(te.target.object.text) ? { text: te.target.object.text.replace(/\s*\([^)]*\)$/, '') } : {}), o, obj) && effects.legalTarget(this, o, { src: obj }))) return null;   // P54i: the data's 'blocks a second target creature' is the requirement, not a filter
       } finally { this._xOpen = xo0; } }
     // c5c34c (The Animus): a become_target copy whose second target is a card in exile with a counter (Game#targetsAvailable)
     if ((a.effects || []).some(e => e && e.op === 'copy_permanent' && e.rd && e.rd.form === 'become_target' && e.rd.second && e.rd.second.exCtr) && !this.targetsAvailable(a.effects, obj)) return null;
