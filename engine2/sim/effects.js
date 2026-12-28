@@ -26992,6 +26992,19 @@ function estimate(g, list, ctx) {
       case 'grant_keyword': if (/^(haste|double strike|infect)$/i.test(e.keyword || '')) v += 1; break;
       case 'pump': case 'put_counter': case 'extra_combat': {
         if (e.op === 'extra_combat' && g.bf && !ownCreatures(g, list)) break;   // (the same: an additional combat with no creature of ours)
+        // s302 game 55 (Golgari Charm on turn 2, "All creatures get -1/-1 until end of turn" with no creature it kills, weighed +1): a
+        // shrink of every creature (each player's) is worth the opponents' creatures it kills over ours, nothing when that is none
+        if (e.op === 'pump' && e.pump && g.table && !isThose(e)) { const f = e.target && e.target.object, n = -Number(e.pump.t);
+          if (f && f.all && !f.zone && !f.controller && (f.types || []).length && f.types.every(t => t === 'creature') && n > 0 && Number(e.pump.p) <= 0) {
+            let theirs = 0, mine = 0;
+            try { for (const h of g.table.games.filter(x => !x.eliminated)) for (const o of h.bf) {
+              if (o.zone !== 'battlefield' || o.phasedOut || !h.isCreature(o) || !F.matches(h, Object.assign({}, f, { all: null }), o, ctx && ctx.src)) continue;
+              if (h.chars(o).toughness - (o.damage || 0) > n) continue;
+              if (h === g) mine++; else theirs++;
+            } } catch (_) { theirs = 1; mine = 0; }
+            if (theirs <= mine) break;
+            v += theirs - mine; break;
+          } }
         // mix29 (Defile, "Target creature gets -1/-1 for each Swamp you control", cast with each opponent left holding no creature): an
         // aimed shrink (its own target, or the one its repeat holds) with no creature of a living opponent it could aim at is worth nothing
         if (e.op === 'pump' && e.pump && g.table && g.opps && /^-/.test(String(e.pump.t != null ? e.pump.t : e.pump.p)) && !/^\+|^[1-9]/.test(String(e.pump.p)) && !(e.target && e.target.object && e.target.object.all) && !(e.rd && (e.rd.eachAll || e.rd.onePlayer))) {

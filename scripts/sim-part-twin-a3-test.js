@@ -277,5 +277,18 @@ row('Mausoleum Secrets', () => {
   }
 });
 
+console.log('"All creatures get -1/-1 until end of turn" is worth the opponents\' creatures it kills: not cast when it kills none (s302 game 55: Golgari Charm on turn 2, nothing to kill)');
+row('Golgari Charm', () => {
+  for (const foe of ['Hill Giant', 'Llanowar Elves']) {
+    const { H, log } = turn(['Golgari Charm', 'Hill Giant', 'Forest x10', 'Swamp x10'], [foe, 'Plains x8'], (H, g) => {
+      H.put('me:Forest'); H.put('me:Swamp'); H.put('me:Hill Giant'); H.put('me:Golgari Charm', 'hand'); H.put('op:' + foe);
+      g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const cast = log.some(s => /cast Golgari Charm/.test(s));
+    if (foe === 'Hill Giant') check('nothing it kills: not cast', !cast, log);
+    else check('Llanowar Elves to kill: cast, the Elves die', cast && !H.bf('op').includes('Llanowar Elves'), log);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
