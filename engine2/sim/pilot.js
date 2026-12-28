@@ -1995,7 +1995,10 @@ function makePilot(options) {
     // (mix106, Stinging Study at 4 life: "You draw X cards and you lose X life, where X is the mana value of a commander you own on
     // the battlefield or in the command zone"): that mana value, the costliest such commander's
     { const cmv = () => Math.max(0, ...g.you.command.concat(g.bf).filter(o => o && o.isCommander && (!g.ownerSeat || (o.home || g) === g)).map(o => +o.def.mv || 0));
-      const amt = x => x.n.kind === 'fixed' ? +x.n.value || 0 : /^the mana value of a commander you own on the battlefield or in the command zone$/i.test(String(x.n.formula || '').trim()) ? cmv() : 0;
+      // (a305 game 5, Minions' Murmurs at 10 life with 13 creatures: "You draw X cards and you lose X life, where X is the number of
+      // creatures you control"): a count of what is there now
+      const cnt = x => { if (x.n.kind !== 'count') return 0; const s0 = g.skip; g.skip = () => {}; try { const v = F.quantity(g, x.n, { src: obj, phantom: true }, 0); return Number.isFinite(v) ? v : 0; } catch (_) { return 0; } finally { g.skip = s0; } };
+      const amt = x => x.n.kind === 'fixed' ? +x.n.value || 0 : /^the mana value of a commander you own on the battlefield or in the command zone$/i.test(String(x.n.formula || '').trim()) ? cmv() : cnt(x);
       const fixed = (d.statics || []).flatMap(x => (x.a && x.a.effects) || []).filter(x => x && x.op === 'lose_life' && !x.condition && (!x.target || x.target.who === 'you') && x.n).reduce((n, x) => n + amt(x), 0);
       if (fixed > 0 && fixed >= g.you.life && !lossMoot(g)) return true; }
     // (mix60, Flame Rift at 2 life: "deals 4 damage to each player"): a fixed damage to each player as large as our life, unless every
@@ -3093,6 +3096,31 @@ function makePilot(options) {
         const info = g.activatable(obj, rec);
         if (!info) continue;
         if (isAttach && info.cost && payBurnsGear(g, info.cost, obj)) continue;
+        // (a305 game 11, Mindless Automaton: "Remove two +1/+1 counters from this creature: Draw a card" with only its two counters, a
+        // 0/0 after it: died for a card): removing the source's own +1/+1 counters to its death only for an ability that does more
+        // than draw, gain life or look at cards
+        if (g.isCreature(obj) && !obj.isToken && effs.length && effs.every(e => /^(?:draw|gain_life|scry|surveil|discard|mill)$/.test(e.op))) {
+          let rc = null; try { rc = RA.read(a, obj.def).counter; } catch (_) { rc = null; }
+          if (rc && rc.kind === '+1/+1' && rc.n > 0 && !rc.from && !rc.granter && !rc.x && !rc.any && g.chars(obj).toughness - (obj.damage || 0) - rc.n <= 0) continue;
+        }
+        // (a305 game 21, Scavenging Ooze: "{G}: Exile target card from a graveyard. If it was a creature card, put a +1/+1 counter on
+        // this creature and you gain 1 life", twenty times a turn, its own Finale of Devastation and Forests among them): our own
+        // graveyard's cards only for the creature rider; with no opponent's card and no creature card of ours, no activation
+        { const x0 = effs[0], xf = x0 && x0.op === 'exile' && x0.target && x0.target.object;
+          if (xf && xf.zone === 'graveyard' && !xf.all && (x0.target.n_targets || 1) === 1 && !(xf.types || []).length && !xf.controller && g.table) {
+            const rider = effs.slice(1).some(e => e && e.op === 'branch' && /\bcreature card\b/i.test(String((e.condition && e.condition.text) || '')));
+            if (!g.livingOpps().some(p => p.game.you.graveyard.length) && !(rider && g.you.graveyard.some(o => o.def.isCreature))) continue;
+          } }
+        // (a305 game 9, Destiny Spinner: "Target land you control becomes an X/X Elemental creature with trample and haste until end
+        // of turn" activated three times on one Plains tapped to pay for it, and it never attacked): a land made a creature until end
+        // of turn attacks only untapped, so before our combat, with an untapped land left after the cost that is no creature yet,
+        // and not while a land so made is still waiting untapped (the next cost would tap it)
+        { const ct = effs[0]; const tf = ct && ct.op === 'change_type' && ct.duration === 'eot' && ct.target && ct.target.object;
+          if (tf && !tf.all && (tf.types || []).includes('land') && (((ct.becomes || {}).types) || []).includes('creature')) {
+            const mana = (info.cost.generic || 0) + (info.cost.pips || []).length;
+            const lands = g.bf.filter(o => o.zone === 'battlefield' && g.isLandObj(o) && !o.tapped);
+            if (g.phase !== 'main1' || (g.table && g.table.active !== g) || lands.some(o => g.isCreature(o)) || lands.length - (c.tap && g.isLandObj(obj) ? 1 : 0) <= mana) continue;
+          } }
         // (mix160 g39, Steel Hellkite's "{2}: This creature gets +1/+0 until end of turn" activated three times before combat behind an
         // opponent's Ghostly Prison, then no mana to attack): a pump before our combat leaves the mana for one attacker's tax, the
         // cheapest opponent's
@@ -4059,10 +4087,15 @@ function makePilot(options) {
       return pick ? left(pick) : 0;
     },
     /** "Exile target … card from a graveyard": an opponent's card worth the most to them first, then the cheapest of your own. */
-    chooseGraveyardTargets(g, cands, n) {
+    chooseGraveyardTargets(g, cands, n, src) {
       const worth = o => (o.def.alternative.some(a => a.name === 'flashback') || o.def.gyAbilities.length ? 50 : 0) + (o.def.isCreature ? 5 : 0) + o.def.mv;
       const mine = o => g.you.graveyard.includes(o), taken = stackGyTaken(g), tk = o => (taken.has(o) ? 1 : 0);
-      return cands.slice().sort((a, b) => tk(a) - tk(b) || (mine(a) ? 1 : 0) - (mine(b) ? 1 : 0) || (mine(a) ? worth(a) - worth(b) : worth(b) - worth(a))).slice(0, n);
+      // (a305 game 21, Scavenging Ooze: "Exile target card from a graveyard. If it was a creature card, put a +1/+1 counter on this
+      // creature and you gain 1 life"): with that rider, an opponent's creature card first, then a creature card of ours over an
+      // opponent's other card, our own other cards last
+      const rider = !!(src && src.def && /\bexile target card from a graveyard\. if it was a creature card\b/i.test(String(src.def.text || '')));
+      const rk = o => !rider ? 0 : (mine(o) ? 0 : 2) + (o.def.isCreature ? 3 : 0);
+      return cands.slice().sort((a, b) => tk(a) - tk(b) || rk(b) - rk(a) || (mine(a) ? 1 : 0) - (mine(b) ? 1 : 0) || (mine(a) ? worth(a) - worth(b) : worth(b) - worth(a))).slice(0, n);
     },
     /** Exile N cards from this player's own hand because an effect makes them: the ones it values least. */
     chooseExileFromHand(g, cands, n, src) {
@@ -5554,11 +5587,14 @@ function makePilot(options) {
         return mine.filter(o => size(o) < to).sort((a, b) => (size(a) - size(b)) || (threat(g, b) - threat(g, a))).slice(0, n);
       }
       // a land or artifact made a creature: one that is not a creature yet; a tapped basic land first (its mana is spent, and
-      // the lands that still make mana stay out of combat)
+      // the lands that still make mana stay out of combat). Made one only until end of turn, a tapped one can't attack or block:
+      // an untapped one, one that has been here since the turn began first (a305 game 9: Destiny Spinner animated the tapped
+      // Plains that paid for it, three times, and none attacked)
       if (info && info.animate) {
         const basic = o => (o.def.supertypes && o.def.supertypes.has('basic') ? 1 : 0);
         const pool = mine.filter(o => !g.isCreature(o));
-        return (pool.length ? pool : mine).sort((a, b) => ((b.tapped ? 1 : 0) - (a.tapped ? 1 : 0)) || (basic(b) - basic(a))).slice(0, n);
+        const tap = info.eot ? (o => (o.tapped ? 0 : 2) + (o.sick ? 0 : 1)) : (o => (o.tapped ? 1 : 0));
+        return (pool.length ? pool : mine).sort((a, b) => (tap(b) - tap(a)) || (basic(b) - basic(a))).slice(0, n);
       }
       mine.sort((a, b) => ((a.tapped ? 1 : 0) - (b.tapped ? 1 : 0)) || ((a.sick ? 1 : 0) - (b.sick ? 1 : 0)));
       // (house playtest A15) a target that must be chosen (601.2c) and can only be another player's: theirs, the biggest threat first

@@ -118,5 +118,53 @@ row('One Ring to Rule Them All', () => {
   }
 });
 
+console.log('"Target land you control becomes an X/X creature with haste until end of turn": an untapped land, one at a time, and it attacks (a305 game 9: Destiny Spinner)');
+row('Destiny Spinner', () => {
+  const { H, g, log } = turn(['Destiny Spinner x3', 'Forest x30'], ['Plains x8'], (H, g) => {
+    puts(H, 'me', 'Forest', 9); H.put('me:Destiny Spinner'); H.put('me:Destiny Spinner').sick = true; H.put('me:Destiny Spinner').sick = true;
+  });
+  const acts = log.filter(s => /activate Destiny Spinner/.test(s)).length, atk = log.find(s => /attack with/.test(s)) || '';
+  check('one land animated, and it attacks', acts === 1 && /attack with Forest/.test(atk), [acts, atk]);
+});
+
+console.log('"You may pay life equal to its mana value. If you do, put it onto the battlefield": at least 5 life (and the amount paid) kept, and never for a card gone from the graveyard (a305 game 15: Lorcan, Warlock Collector)');
+row('Lorcan, Warlock Collector', () => {
+  for (const life of [40, 8, 'gone']) {
+    const H = table(['Lorcan, Warlock Collector', 'Swamp x30'], ['Hill Giant', 'Plains x8']); const g = H.G('me'), o = H.G('op');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    H.put('me:Lorcan, Warlock Collector'); if (life !== 'gone') g.you.life = life;
+    const hg = H.find('op:Hill Giant'); o.move(hg, 'graveyard'); if (life === 'gone') o.move(hg, 'exile'); H.settle();
+    const pays = life === 40;
+    check(`life ${life}: ${pays ? 'pays 4, takes Hill Giant' : 'does not pay'}`, pays ? g.you.life === 36 && H.bf('me').includes('Hill Giant') : g.you.life === (life === 'gone' ? 40 : life), [g.you.life, H.bf('me'), H.log(/pays|pay /, 2)]);
+  }
+});
+
+console.log('"You draw X cards and you lose X life, where X is the number of creatures you control" is no suicide (a305 game 5: Minions\' Murmurs at 10 life, 13 creatures)');
+row("Minions' Murmurs", () => {
+  for (const life of [10, 30]) {
+    const { H, g, log } = turn(["Minions' Murmurs", 'Hill Giant x13', 'Swamp x20'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 5); puts(H, 'me', 'Hill Giant', 13); H.put("me:Minions' Murmurs", 'hand'); g.you.life = life;
+    });
+    check(`life ${life}: ${life > 13 ? 'cast, draws 13' : 'held'}`, !g.eliminated && (life > 13 ? did(log, /draws 13/) : !did(log, /cast Minions/)), [g.eliminated, log.filter(s => /Murmurs|draws/.test(s))]);
+  }
+});
+
+console.log('"Remove two +1/+1 counters from this creature: Draw a card" is not paid with the counters keeping it alive (a305 game 11: Mindless Automaton)');
+row('Mindless Automaton', () => {
+  for (const n of [2, 4]) {
+    const { H, g, log } = turn(['Mindless Automaton', 'Island x20'], ['Plains x8'], (H, g) => { puts(H, 'me', 'Island', 3); H.put('me:Mindless Automaton').counters = { '+1/+1': n }; });
+    check(`${n} counters: ${n > 2 ? 'draws' : 'kept, not activated'}`, H.bf('me').some(s => /Mindless Automaton/.test(s)) && did(log, /activate Mindless Automaton/) === (n > 2), log.filter(s => /Automaton/.test(s)));
+  }
+});
+
+console.log('"{G}: Exile target card from a graveyard. If it was a creature card, …": a creature card of ours or an opponent\'s card, never our own other cards (a305 game 21: Scavenging Ooze)');
+row('Scavenging Ooze', () => {
+  const { H, g, log } = turn(['Scavenging Ooze', 'Cultivate', 'Hill Giant', 'Forest x20'], ['Cultivate', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Forest', 6); H.put('me:Scavenging Ooze'); H.put('me:Cultivate', 'graveyard'); H.put('me:Forest', 'graveyard'); H.put('me:Hill Giant', 'graveyard'); H.put('op:Cultivate', 'graveyard');
+  });
+  const gy = H.z('me', 'graveyard');
+  check('Hill Giant and the opponent\'s Cultivate exiled; our Cultivate and Forest stay', gy.includes('Cultivate') && gy.includes('Forest') && !gy.includes('Hill Giant') && !H.z('op', 'graveyard').includes('Cultivate'), [gy, log.filter(s => /exile/.test(s))]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
