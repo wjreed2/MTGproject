@@ -4592,7 +4592,7 @@ function makePilot(options) {
       // tw a210 game 16 (Jeska's Will: "Add {R} for each card in target opponent's hand" chosen over "Exile the top three cards of your
       // library. You may play them this turn", with only Stroke of Genius, a blue spell, in hand: seven red mana spent on nothing): a mode
       // that only adds mana is worth nothing when there is another and no card in hand (nor the commander) it would let us cast now
-      const deadMana = o => { const xs = [].concat(o).filter(Boolean); if (M.against || !g.table || !xs.length || !xs.every(x => x.op === 'add_mana') || M.options.length < 2) return false;
+      const deadMana = o => { const xs = [].concat(o).filter(Boolean); if (M.against || !g.table || !xs.length || !xs.every(x => x.op === 'add_mana') || M.options.length < 2 || (M.max != null ? M.max : (M.choose || 1)) >= 2) return false;   // (both may be chosen: the mana is extra, not instead)
         let made = 0; for (const x of xs) { let n = null; try { n = x.n ? F.quantity(g, x.n, ctx || {}, null) : 1; } catch (_) { n = null; }
           // (a target opponent's zone, no target chosen yet as the mode is: the fullest opponent's)
           const of = x.n && x.n.of; if (!n && of && of.controller === 'opp' && /^(?:hand|graveyard|library)$/.test(String(of.zone || ''))) n = Math.max(0, ...g.livingOpps().map(p => ((p.game && p.game.you[of.zone]) || []).length));
