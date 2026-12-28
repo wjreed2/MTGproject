@@ -615,5 +615,13 @@ row("Marchesa's Decree", () => {
   }
 });
 
+console.log('Slumbering Trudge put onto the battlefield uncast: X is 0, three stun counters (a305 seed-66305 g95: "counter amount: three minus X" gap)');
+row('Slumbering Trudge', () => {
+  const H = table(['Slumbering Trudge', 'Forest x20']); const g = H.G('me'); const t = H.put('me:Slumbering Trudge', 'hand'); g.move(t, 'battlefield'); H.settle();
+  check('put from the hand: 3 stun counters, tapped, no gap', ((t.counters || {}).stun || 0) === 3 && !!t.tapped && !H.skips().some(x => /Trudge/.test(x)), [t.counters, t.tapped, H.skips()]);
+  const H2 = table(['Slumbering Trudge', 'Forest x20']); const t2 = H2.cast('me:Slumbering Trudge', { x: 1 });
+  check('cast for X=1: 2 stun counters, tapped', ((t2.counters || {}).stun || 0) === 2 && !!t2.tapped, [t2.counters, t2.tapped]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
