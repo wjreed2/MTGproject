@@ -679,5 +679,13 @@ row('Phyrexian Tower', () => {
   }
 });
 
+console.log('An opponent\'s The Frightful Four ("that player loses life equal to that spell\'s mana value") is a toll on our first noncreature spell (a305 seed-77405 g86: Night\'s Whisper at 3 life, dead)');
+row('The Frightful Four', () => {
+  for (const [life, cast] of [[4, false], [10, true]]) {
+    const { g, log } = turn(["Night's Whisper", 'Swamp x30'], ['The Frightful Four', 'Island x8'], (H, g) => { H.put('op:The Frightful Four'); puts(H, 'me', 'Swamp', 2); H.put("me:Night's Whisper", 'hand'); g.you.life = life; });
+    check(`at ${life} life: Night's Whisper ${cast ? 'cast' : 'held'}, alive`, did(log, /\] cast Night's Whisper/) === cast && g.you.life > 0, log.filter(x => /cast|life|out/.test(x)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
