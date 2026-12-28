@@ -1476,6 +1476,11 @@ function makePilot(options) {
     const d = obj.def, p = profile(g, d);
     if (d.isLand) return 0;
     if (cloneDies(g, obj)) return -1;
+    // r8 game 9 (Rushed Rebirth, "Choose target creature. When that creature dies this turn, search your library for a creature card
+    // with lesser mana value …", cast in a main phase with no way to make a creature die): a spell whose every step waits on the chosen
+    // creature dying this turn, in our own turn with no sacrifice outlet of ours, does nothing
+    if (!d.isPermanent && g.table && g.table.active === g && spellEffects(d).length && spellEffects(d).every(e => e && e.condition && /^when that creature dies this turn\b/i.test(String(e.condition.text || '').trim()))
+      && !(g.sacOutlets && g.sacOutlets().length)) return -1;
     if (p.sweeper) {
       // At a real table: sweep when the opponents' boards outweigh ours by a wide margin.
       if (!g.table) return -1;

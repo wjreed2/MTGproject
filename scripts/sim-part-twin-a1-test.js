@@ -847,5 +847,17 @@ row('Ancient Silver Dragon', () => {
   }
 });
 
+console.log('"Choose target creature. When that creature dies this turn, search your library …" is not cast in our own turn with no way to make it die (r8 game 9: Rushed Rebirth cast in a main phase, nothing died, the card wasted)');
+row('Rushed Rebirth', () => {
+  // (the cast priority the main phase ranks it by: pilot priority, > 0 = cast)
+  for (const altar of [false, true]) {
+    const H = table(['Rushed Rebirth', 'Craw Wurm', "Ashnod's Altar", 'Forest x20', 'Swamp x5']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Forest', 2); puts(H, 'me', 'Swamp', 1); H.put('me:Craw Wurm'); if (altar) H.put("me:Ashnod's Altar"); const sp = H.put('me:Rushed Rebirth', 'hand');
+    const pr = makePilot().priority(g, sp);
+    check(altar ? 'with Ashnod\'s Altar to sacrifice to: worth casting' : 'no sacrifice outlet: not worth casting', altar ? pr > 0 : pr <= 0, pr);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
