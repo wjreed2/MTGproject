@@ -2484,7 +2484,18 @@ function makePilot(options) {
     if (d.isPermanent) for (const r of d.triggers || []) { const t = r.a && r.a.trigger; if (!t) continue;
       const first = (t.event === 'etb' && t.subject && t.subject.or_self && !t.condition) || (t.event === 'saga_chapter' && t.condition && /^I$/.test(String(t.condition.text || '').trim()));
       if (first) for (const e of r.a.effects || []) draws += n(e, r); }
-    if (draws <= g.you.library.length) return false;
+    // (tw a210 game 12: Etali cast a dozen spells in one turn into an opponent's Forced Fruition, "Whenever an opponent casts a spell, that
+    // player draws seven cards", and drew its 85 cards out): an opponent's trigger on our cast that makes us draw counts too, with the
+    // draws we are forced to make before our next turn left over
+    let theirs = 0;
+    if (g.table) for (const h of g.table.games) { if (h === g || h.eliminated) continue;
+      for (const o of h.bf) { if (o.phasedOut || o.neutered) continue;
+        for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'cast_spell' || (t.controller_scope !== 'opponent' && t.controller_scope !== 'any')) continue;
+          const k = (r.a.effects || []).reduce((z, e) => z + (e && e.op === 'draw' && !e.condition && !optional(r, e) && e.target && (e.target.who === 'controller' || e.target.who === 'each_player') && e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : 0), 0);
+          if (!k) continue;
+          let fit = true; try { const RC = require('./read/trigger_cast_spell'), rc = RC.read(r, o.def); fit = !!(rc && !rc.unread && RC.fits(h, rc, { obj, controller: 'opp', opp: { game: g }, castLog: (g.you.castLog || []).concat([{ def: obj.def, obj }]), index: (g.you.spellsThisTurn || 0) + 1 }, o, F)); } catch (_) { fit = true; }
+          if (fit) theirs += k; } } }
+    if (theirs > 0 ? g.you.library.length - draws - theirs >= forcedDraws(g).turn : draws <= g.you.library.length) return false;
     return !g.bf.some(o => /\b(?:draw a card while your library has no cards|would draw a card while your library has no cards|draw from an empty library)\b/i.test(String(o.def.text || '')));
   };
   // (house68, Boomer Scrapper cast at 2 life paid with a Talisman's 1 damage, "you lose 1 life"; mix110, Infernal Grasp at 4 life paid

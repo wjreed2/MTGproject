@@ -59,5 +59,16 @@ row('Greatbow Doyen', () => {
   check('no gap', H.skips().length === 0, H.skips());
 });
 
+console.log('An opponent\'s "Whenever an opponent casts a spell, that player draws seven cards" counts against our library (a210 game 12: Etali cast a dozen spells into Forced Fruition and drew 85 cards out)');
+row('Forced Fruition', () => {
+  const four = ['Llanowar Elves', 'Ornithopter', 'Sol Ring', 'Grizzly Bears'];
+  const { g, log } = turn(four.concat(['Forest x40']), ['Forced Fruition', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Forest', 6); for (const n of four) H.put('me:' + n, 'hand'); H.put('op:Forced Fruition');
+    while (g.you.library.length > 25) g.move(g.you.library[g.you.library.length - 1], 'exile');
+  });
+  const casts = log.filter(s => /\bcast (?:Llanowar Elves|Ornithopter|Sol Ring|Grizzly Bears)\b/.test(s)).length;
+  check('24 cards after the draw: three spells cast (21 drawn, 3 left), the fourth held', casts === 3 && g.you.library.length === 3 && !g.eliminated, [casts, g.you.library.length, g.eliminated]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
