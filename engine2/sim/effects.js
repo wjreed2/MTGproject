@@ -26910,6 +26910,11 @@ function estimate(g, list, ctx) {
       if (!cs.length) return 0;
       const onlySpells = c => { const es = (c.def.statics || []).flatMap(r => (r.a && r.a.effects) || []); return !c.def.isPermanent && es.length > 0 && es.every(x => x && (x.op === 'counter_spell' || spellOnly(x))); };
       if (cs.every(onlySpells) && !(g.table && (g.table.stack || []).some(it => it && it.g && it.g !== g))) return 0;
+      // y301 games 16 and 24 (Malakir Rebirth imprinted with no creature card in our graveyard: "the copy is not cast", twice): nor
+      // when the spell itself would be worth nothing now
+      const worth = c => { const es = c.def.isPermanent ? null : (c.def.statics || []).flatMap(r => (r.a && r.a.effects) || []);
+        if (!es || !es.length) return 1; let w = 1; try { w = estimate(g, es, Object.assign({}, ctx, { src: c, rec: null, abilityText: null })); } catch (_) { w = 1; } return w; };
+      if (cs.every(c => worth(c) <= 0)) return 0;
     } }
   for (const e of list || []) {
     const s = side(e, ctx || {}, null);
@@ -27131,6 +27136,12 @@ function estimate(g, list, ctx) {
           const players = games.filter(h => has(h.you.pcounters) || (h.you.poison || 0) > 0);
           let pk = null; try { pk = g.pilot.chooseProliferate(g, perms, players, ctx && ctx.src); } catch (_) { pk = null; }
           if (pk && !(pk.perms || []).length && !(pk.players || []).length) break;
+        }
+        // y301 game 36 (Tam, the Possibility's "Proliferate X times, where X is the number of planeswalker types among planeswalkers you
+        // control", activated for five mana with none): a proliferate counted from the table that counts nothing now is nothing
+        if (rd && rd.form === 'proliferate' && rd.n === 'data' && e.n && g.bf && !e.condition) {
+          let n = null; try { n = F.quantity(g, e.n, ctx || {}, null); } catch (_) { n = null; }
+          if (n === 0) break;
         }
         v += 1; break; }
       case 'add_mana': case 'untap': case 'play_from_zone': {

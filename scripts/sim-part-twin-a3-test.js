@@ -507,6 +507,9 @@ row('Isochron Scepter', () => {
   }).log;
   const a = go('Counterspell'), b = go('Lightning Bolt');
   check('Counterspell imprinted: not activated', !a.some(s => /activate Isochron Scepter/.test(s)), a);
+  // y301 games 16, 24 (Malakir Rebirth with no creature card in our graveyard, March of Swirling Mist: "the copy is not cast")
+  const m = go('Malakir Rebirth // Malakir Mire');
+  check('Malakir Rebirth imprinted, no creature card in the graveyard: not activated', !m.some(s => /activate Isochron Scepter/.test(s)), m);
   check('Lightning Bolt imprinted: activated, the copy cast', b.some(s => /casts a copy of Lightning Bolt/.test(s)), b);
 });
 
@@ -561,6 +564,20 @@ row('Vren, the Relentless', () => {
   const a = go(2), b = go(3);
   check('two Plains (1 for it, 1 left for Ward {2}): kept in hand', a.hand.includes('Swords to Plowshares') && a.bf.includes('Vren, the Relentless'), a);
   check('three Plains: cast, the ward paid, Vren exiled', !b.bf.includes('Vren, the Relentless'), b);
+});
+
+console.log('"Proliferate X times, where X is the number of planeswalker types among planeswalkers you control" is worth nothing with none (y301 game 36: Tam, the Possibility activated for {W}{U}{B}{R}{G} with no planeswalker)');
+row('Tam, the Possibility', () => {
+  const go = pw => turn(['Tam, the Possibility', 'Hill Giant', 'Liliana of the Veil', 'Plains x4', 'Island x4', 'Swamp x4', 'Mountain x4', 'Forest x4'], ['Plains x8'], (H, g) => {
+    for (const n of ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest']) H.put('me:' + n);
+    H.put('me:Tam, the Possibility'); const hg = H.put('me:Hill Giant'); hg.counters = { '+1/+1': 2 };
+    if (pw) { const l = H.put('me:Liliana of the Veil'); l.counters = { loyalty: 3 }; }
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  }).log;
+  const a = go(false);
+  check('no planeswalker: Tam not activated', !a.some(s => /activate Tam, the Possibility/.test(s)), a);
+  const b = go(true);
+  check('Liliana there: Tam activated, a proliferate', b.some(s => /activate Tam, the Possibility/.test(s)) && b.some(s => /proliferates/.test(s)), b);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
