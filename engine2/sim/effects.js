@@ -26888,6 +26888,16 @@ function estimate(g, list, ctx) {
       const fit = g.you.hand.filter(o => o !== sp && o.def.isPermanent && names.has(o.def.name));
       return fit.length ? 1 + Math.max(...fit.map(o => o.def.isLand ? 1 : (o.def.mv || 0))) : -5;
     } }
+  // v302 game 56 (Resourceful Defense's "{4}{W}: Move any number of counters from target permanent you control onto a second target
+  // permanent you control", activated twice with no counter on anything, at Tidus both times): a move with no counter on any permanent
+  // it could move one from, or no second permanent to move it onto, is nothing
+  { const m0 = (list || [])[0], m1 = (list || [])[1], f0 = m0 && m0.target && m0.target.object;
+    if (m0 && m1 && m0.op === 'remove_counter' && m0.rdMove && m1.op === 'put_counter' && m1.rd && m1.rd.form === 'move_to' && m1.rd.from === 'prev' && m1.rd.onto === 'targets' && f0 && g.bf) {
+      let from = [], onto = 0; try { const f1 = m1.target && m1.target.object;
+        from = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (f0.controller !== 'you' || !g.isForeign(o)) && Object.values(o.counters || {}).some(n => n > 0) && F.matches(o.home || g, Object.assign({}, f0, { controller: null }), o, ctx && ctx.src));
+        onto = f1 ? g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (f1.controller !== 'you' || !g.isForeign(o)) && F.matches(o.home || g, Object.assign({}, f1, { controller: null }), o, ctx && ctx.src)).length : 2; } catch (_) { from = [null]; onto = 2; }
+      if (!from.length || onto < 2) return 0;
+    } }
   // w301 game 13 (Isochron Scepter with Counterspell imprinted, activated in its own main phase five times: "the copy cannot be cast"):
   // a copy of the card exiled with it is worth nothing when there is none, or when it is a spell that only aims at spells and no
   // other player's spell or ability is on the stack

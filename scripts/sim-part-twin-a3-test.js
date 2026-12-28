@@ -510,5 +510,14 @@ row('Isochron Scepter', () => {
   check('Lightning Bolt imprinted: activated, the copy cast', b.some(s => /casts a copy of Lightning Bolt/.test(s)), b);
 });
 
+console.log('"Move any number of counters from target permanent you control onto a second target permanent you control" is not activated with no counter to move (v302 game 56: Resourceful Defense, twice)');
+row('Resourceful Defense', () => {
+  const { log } = turn(['Resourceful Defense', 'Hill Giant', 'Plains x20'], ['Plains x8'], (H, g) => {
+    puts(H, 'me', 'Plains', 6); H.put('me:Resourceful Defense'); H.put('me:Hill Giant');
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  check('no counters anywhere: not activated', !log.some(s => /activate Resourceful Defense/.test(s)), log);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
