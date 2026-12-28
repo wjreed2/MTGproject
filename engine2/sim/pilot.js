@@ -3154,7 +3154,10 @@ function makePilot(options) {
         { const dr = ownDraws(g, effs, obj); if (dr > 0 && cleanupLoss(g, dr) >= g.you.life) continue;
           // (a305 game 37, Atreus, Impulsive Son: "Draw a card for each experience counter you have, then discard a card", 24 drawn with
           // 26 left, decked two turns later): no activation that draws the library down below three cards
-          if (dr > 1 && g.you.library.length - dr < 3) continue; }   // (cleanupLoss: The One Ring's draws, discarded at cleanup into a punisher)
+          // (a306 game 16, Gleaming Splendor: "{2}{W}: Two target players each draw a card" with two players left and two cards in
+          // the library: decked) a draw for "N target players" when there are no more players than that is ours too
+          const tp = effs.filter(e => e && e.op === 'draw' && !e.condition && e.target && e.target.who === 'target_player' && (e.target.n_targets || 1) > g.livingOpps().length && e.n && e.n.kind === 'fixed').reduce((k, e) => k + (+e.n.value || 0), 0);
+          if ((dr > 1 || tp > 0) && g.you.library.length - dr - tp < 3) continue; }   // (cleanupLoss: The One Ring's draws, discarded at cleanup into a punisher)
         out.push({ obj, rec, info, v: v / (1 + mana) + (c.tap && !mana ? 1 : 0) });
       }
     }

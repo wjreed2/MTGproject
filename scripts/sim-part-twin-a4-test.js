@@ -199,5 +199,26 @@ row('Ghave, Guru of Spores', () => {
   }
 });
 
+console.log('"Two target players each draw a card" with only two players left draws for us too: not into an empty library (a306 game 16: Gleaming Splendor)');
+row('Gleaming Splendor', () => {
+  for (const lib of [2, 30]) {
+    const { H, g, log } = turn(['Gleaming Splendor', 'Plains x20', 'Hill Giant x30'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Plains', 4); H.put('me:Gleaming Splendor'); H.G('op2').eliminated = true; H.G('op2').you.life = 0;
+      while (g.you.library.length > lib + 1) g.move(g.you.library[g.you.library.length - 1], 'exile');
+    });
+    check(`library ${lib}: ${lib > 3 ? 'activated' : 'not activated'}`, did(log, /activate Gleaming Splendor/) === (lib > 3) && !g.eliminated, [g.you.library.length, log.filter(s => /Splendor|draws/.test(s))]);
+  }
+});
+
+console.log('Delve on a spell cast by escape: the escape\'s cards are not delved too (a306 game 6: Dig Through Time through Underworld Breach)');
+row('Dig Through Time (escape)', () => {
+  const H = table(['Underworld Breach', 'Dig Through Time', 'Hill Giant x5', 'Island x20']); const g = H.G('me');
+  H.put('me:Underworld Breach'); puts(H, 'me', 'Island', 8); H.put('me:Dig Through Time', 'graveyard'); puts(H, 'me', 'Hill Giant', 0);
+  for (let i = 0; i < 5; i++) H.put('me:Hill Giant', 'graveyard');
+  const o = H.find('me:Dig Through Time', ['graveyard']), info = g.castable(o, 'escape');
+  if (info) { g.cast(o, info); H.settle(); }
+  check('escape exiles 3, delve 2, {6} paid, no gap', !!info && info.delve === 2 && g.bf.filter(x => x.tapped).length === 6 && !H.skips().some(s => /delve/.test(s)), [info && info.delve, g.bf.filter(x => x.tapped).length, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

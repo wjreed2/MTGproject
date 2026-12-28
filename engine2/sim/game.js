@@ -9199,7 +9199,10 @@ class Game {
       payKw.delve = true;
       // the AI exiles noncreature cards first (a creature card may come back); never the spell itself (702.66a)
       const gy = this.you.graveyard.filter(o => o !== obj);
-      delve = Math.min(cost.generic, gy.length); cost.generic -= delve;
+      // (a306 game 6, Dig Through Time escaped through Underworld Breach: the escape's three cards are exiled first, then delve ran
+      // out of cards): the cards an escape takes are not there to delve
+      const escN = mode === 'escape' ? (escapeExile(obj.def) != null ? escapeExile(obj.def) : ((this.escapeGrant(obj) || {}).n || 0)) : 0;
+      delve = Math.max(0, Math.min(cost.generic, gy.length - escN)); cost.generic -= delve;
       delvePicks = gy.slice().sort((a, b) => (a.def.isCreature ? 1 : 0) - (b.def.isCreature ? 1 : 0)).slice(0, delve);
     }
     // Improvise: tap artifacts that are not making mana to pay for generic mana.
@@ -10152,7 +10155,7 @@ class Game {
       }
     }
     if (info.mode === 'escape') {   // exile N other cards from the graveyard; the permanent "escaped" (Uro)
-      const n = escapeExile(d) != null ? escapeExile(d) : ((info.escapeGrant || this.escapeGrant(obj) || {}).n || 0), cands = this.you.graveyard.filter(o => o !== obj);
+      const n = escapeExile(d) != null ? escapeExile(d) : ((info.escapeGrant || this.escapeGrant(obj) || {}).n || 0), cands = this.you.graveyard.filter(o => o !== obj && !(info.delve && info.delvePicks && info.delvePicks.includes(o)));
       const picks = (this.pilot.chooseExileFromGraveyard(this, cands, n) || []).filter(o => cands.includes(o)).slice(0, n);
       for (const o of cands) { if (picks.length >= n) break; if (!picks.includes(o)) picks.push(o); }
       if (escapeTypes(d)) for (const o of escapeTypesPick(cands, escapeTypes(d)) || []) if (!picks.includes(o)) picks.push(o);   // e2 (Nethergoyf): cards with N card types among them
