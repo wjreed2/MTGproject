@@ -2062,9 +2062,11 @@ function makePilot(options) {
       // (mix85, Teval: "Whenever you cast a spell": the cast reader's own fits, the card in hand read as the spell it would be)
       return !!RC.fits(g, rc, { obj, controller: 'you', castLog: (g.you.castLog || []).concat([{ def: obj.def, obj }]), index: (g.you.spellsThisTurn || 0) + 1 }, o, F); } catch (_) { return false; }
   };
-  // would the payment for this cast tap a Treasure (as Game#planPay makes it)?
+  // would the payment for this cast tap a Treasure (as Game#planPay makes it)? (a306 seed-99306 g66, Ragavan dashed off a Treasure at
+  // 3 life beside three Smaug, Wicked Worm: altCostNow, the alternative cost castOptions judges, set while castGate asks)
+  let altCostNow = null;
   const treasurePaid = (g, obj) => {
-    try { const d = obj.def, cost = d.cost; if (!cost || !g.planPay) return false; const q = g.planPay(cost, obj); if (!q || !q.tap) return false;
+    try { const d = obj.def, cost = altCostNow || d.cost; if (!cost || !g.planPay) return false; const q = g.planPay(cost, obj); if (!q || !q.tap) return false;
       return q.tap.some(id => { const o = g.bf.find(x => x.id === id); return !!(o && o.def && (o.def.subLc || []).includes('treasure')); }); } catch (_) { return false; }
   };
   // mix147 game 30 (The Ur-Sphinx's free casts at 6 life into an opponent's Tokka & Rahzar, "Whenever a player casts a spell, if the amount
@@ -2677,6 +2679,10 @@ function makePilot(options) {
         }
         const info = g.castable(o, a.name); if (!info) continue;
         if (reserve && avail - info.cost.generic - info.cost.pips.length < reserve) continue;
+        // (a306 seed-99306 g66, Ragavan, Nimble Pilferer dashed at 3 life off a Treasure beside three Smaug, Wicked Worm, "if mana from a
+        // Treasure was spent to cast it, you draw a card and lose 1 life"): the alternative cost faces the ordinary cast's life gates
+        altCostNow = info.cost; let gated = false; try { gated = castGate(g, o); } finally { altCostNow = null; }
+        if (gated) continue;
         out.push({ obj: o, info, pr: pr - 5 });
         break;
       }

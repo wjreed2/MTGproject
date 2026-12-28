@@ -368,5 +368,15 @@ row("Trespasser's Curse", () => {
   }
 });
 
+console.log('A dash cast faces the ordinary cast\'s life gates, its Treasure judged by the dash cost (a306 seed-99306 g66)');
+row('Smaug, Wicked Worm', () => {
+  for (const [life, cast] of [[1, false], [5, true]]) {
+    const { g, log } = turn(['Smaug, Wicked Worm', 'Ragavan, Nimble Pilferer', 'Swamp x30'], ['Island x8'], (H, g) => { H.put('me:Smaug, Wicked Worm');
+      ER.run(g, [{ op: 'create_token', n: { kind: 'fixed', value: 1 }, token: { name: 'Treasure', types: 'Artifact — Treasure', predefined: true }, target: { who: 'you' }, text: 'Create a Treasure token.' }], { src: g.bf[0] }); H.settle();
+      H.put('me:Swamp'); H.put('me:Ragavan, Nimble Pilferer', 'hand'); g.you.life = life; });
+    check(`Ragavan off a Treasure at ${life} life beside our Smaug: ${cast ? 'cast' : 'held'}, alive`, did(log, /\] cast Ragavan/) === cast && g.you.life > 0, log.filter(x => /cast|life|out|Treasure/.test(x)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
