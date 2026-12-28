@@ -569,5 +569,18 @@ row('Doomwake Giant', () => {
   }
 });
 
+console.log('A creature at home under "can\'t be blocked as long as defending player controls an artifact" while its controller attacks two players: no defending player, not a gap (a305 seed-55305 g86: Scrapdiver Serpent ×29)');
+row('Scrapdiver Serpent', () => {
+  const H = table(['Scrapdiver Serpent', 'Hill Giant', 'Gray Ogre', 'Island x20'], ['Sol Ring', 'Forest x20'], ['Forest x20']);
+  const s = H.put('me:Scrapdiver Serpent'); const a = H.put('me:Hill Giant'), b = H.put('me:Gray Ogre'); for (const x of [s, a, b]) x.sick = false; H.put('op:Sol Ring');
+  H.turn('me', { attack: [['me:Hill Giant', 'op'], ['me:Gray Ogre', 'op2']] });
+  const gaps = H.skips().filter(x => /Scrapdiver/.test(x));
+  check('no "condition not read" gap for the Serpent at home', gaps.length === 0, gaps);
+  const H2 = table(['Scrapdiver Serpent', 'Hill Giant', 'Island x20'], ['Sol Ring', 'Gray Ogre', 'Forest x20'], ['Forest x20']);
+  const s2 = H2.put('me:Scrapdiver Serpent'); const a2 = H2.put('me:Hill Giant'); s2.sick = a2.sick = false; H2.put('op:Sol Ring'); H2.put('op:Gray Ogre');
+  H2.turn('me', { attack: [['me:Scrapdiver Serpent', 'op'], ['me:Hill Giant', 'op2']], blocks: { 'op:Gray Ogre': 'me:Scrapdiver Serpent' } });
+  check('attacking the artifact player beside an attack at another: still unblockable (op takes 5)', H2.G('op').you.life === 35, H2.G('op').you.life);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

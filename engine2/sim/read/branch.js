@@ -1181,7 +1181,7 @@ const READ_TAIL = [
   // the cut as the targets are chosen; as the cost_reduction's condition it holds (act_timing)
   [/^if it targets an? (?:attacking|tapped) creature$/, () => ({ k: 'act_timing' })],
   // c5c34c (Scrapdiver Serpent: "can't be blocked as long as defending player controls an artifact"): the "if" reading (that_pl defending)
-  [/^as long as defending player controls (an? [a-z]+)$/, m => readText('if defending player controls ' + m[1])],
+  [/^as long as defending player controls (an? [a-z]+)$/, m => { const r = readText('if defending player controls ' + m[1]); return r && r.k === 'that_pl' ? Object.assign({}, r, { asLong: true }) : r; }],   // (asLong: filter.js that_pl, a creature not attacking has no defending player)
   // c5c34c (Koya, Death from Above): "At the beginning of the next end step, you may pay {3}{B}. If you don't, return that card …": a
   // delayed branch (effects.js runList's delay), the payment asked then (filter.js late_pay_not)
   [/^at the beginning of the next end step, you may pay ((?:\{[^}]+\})+)\. if you don'?t(?:, [^.]+\.?)?$/, m => ({ k: 'late_pay_not', cost: m[1] })],

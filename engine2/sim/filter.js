@@ -4143,6 +4143,10 @@ function evalRd(g, rd, ctx, src) {
       // e3 (Kjeldoran Guard: "Activate only during combat and only if defending player controls no snow lands"): a source that is
       // not itself attacking: the player its controller's (or the active player's) attackers attack (defendingGame)
       const dg0 = !p && rd.who === 'defending' ? defendingGame(g, src, ev.obj) : null;
+      // twin-a4 (Scrapdiver Serpent: "can't be blocked as long as defending player controls an artifact"): a creature's static about
+      // the player it attacks: while it is not attacking there is no such player (506.2), so the state is false, not unknown,
+      // even as its controller's other creatures attack several players
+      if (dg0 === 'many' && rd.asLong && src && !src.attacking) return false;
       if (dg0 === 'many') return undefined;
       const h = dg0 ? dg0 : p ? (p.game || (p.you ? p : null)) : (rd.spells0 && myTurn(g) ? g : null);   // (P33d Impatience: "each player's end step" on your own turn is about you)
       if (!h) return false;                                  // no player the trigger is about: nothing to be true of
