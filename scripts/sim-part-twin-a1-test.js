@@ -885,5 +885,16 @@ row('Dihada, Binder of Wills', () => {
     else check(`library ${lib}: −3 used`, minus > 0, log.filter(s => /Dihada/.test(s)));
   }
 });
+
+console.log('Ivy copies a spell onto itself only when the spell is not aimed at a creature its caster does not control (r10 game 52: our Pongify at an opponent\'s Light-Paws, copied onto Ivy and its eight Auras)');
+row('Ivy, Gleeful Spellthief', () => {
+  const H = table(['Ivy, Gleeful Spellthief', 'Pongify', 'Giant Growth', 'Craw Wurm', 'Forest x10', 'Island x10'], ['Hill Giant', 'Plains x8']);
+  const g = H.G('me'); const iv = H.put('me:Ivy, Gleeful Spellthief'), hg = H.put('op:Hill Giant');
+  const p0 = g.chars(iv).power;
+  H.put('me:Craw Wurm'); H.cast('me:Giant Growth', { aim: 'me:Craw Wurm' });
+  check('our Giant Growth on our Craw Wurm: copied onto Ivy (+3/+3)', g.chars(iv).power === p0 + 3, [p0, g.chars(iv).power, H.log(/./, 8)]);
+  H.cast('me:Pongify', { aim: 'op:Hill Giant' });
+  check('our Pongify at their Hill Giant: not copied onto Ivy', iv.zone === 'battlefield' && hg.zone !== 'battlefield', [iv.zone, hg.zone, H.log(/./, 8)]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -13200,6 +13200,11 @@ const OPS = {
     // T321: "The copy targets that token" (Frontline Heroism, rd.aimLast): the token the step before made is the copy's target
     if (rd.aimLast) { const tok = (ctx.last || []).filter(o => o && o.def && o.zone === 'battlefield'); if (!tok.length) { g.note('    no token was made: the copy has no target'); return false; } aims = [tok[0]]; n = 1; }   // (house5 Frontline Heroism: none made at the permanent cap; with a token doubler, one of them)
     // e2 (Ivy, Gleeful Spellthief): "The copy targets ~": this permanent, if the copy could target it (707.10c: else as it was)
+    // r10 game 52 (Ivy, Gleeful Spellthief copied our own Pongify aimed at an opponent's Light-Paws: the copy destroyed Ivy and its
+    // eight Auras): an AI copier declines a "may" copy aimed at its own permanent when the spell was aimed at a permanent its caster
+    // does not control (a spell against an opponent's creature is one against ours)
+    if (rd.aimSelf && rd.may && !cp.isHuman && !(cp.pilot && cp.pilot.chooseMay)) { const it0 = items[0], s0 = ctx.src;
+      if (s0 && it0 && it0.g && it0.ctx && (s0.home || cp) === cp && it0.g.aimedBy(it0.ctx).some(o => o && o.def && it0.g.isForeign(o))) { cp.note(`    ${cp.name} does not copy ${it0.obj ? it0.obj.def.name : 'it'} onto ${s0.def.name}`); return false; } }
     if (rd.aimSelf) { const s0 = ctx.src; const it0 = items[0]; if (s0 && s0.zone === 'battlefield' && it0 && legalTarget(cp, s0, Object.assign({}, it0.ctx || {}, { pickMoves: null }))) { aims = [s0]; n = 1; } }
     // c5c34c (Radiate, Radiant Performer: read/copy_spell.js perOtherAim): one copy for each other permanent or player the spell or ability
     // could target, each copy's one target moved to a different one of them (retargetAims / setRetarget; the copy becomes their target)
