@@ -558,5 +558,16 @@ row('Archmage Emeritus', () => {
   }
 });
 
+console.log('A permanent whose entering sets off our own -1/-1 to their creatures pays their dies drains (a306 seed-99406 g82: Doomwake Giant into Poison-Tip Archer)');
+row('Doomwake Giant', () => {
+  for (const [life, cast] of [[4, false], [12, true]]) {
+    const { g, log } = turn(['Doomwake Giant', 'Pacifism', 'Plains x30'], ['Poison-Tip Archer', 'Island x8'], (H, g) => { const o = H.G('op');
+      H.put('me:Doomwake Giant'); H.put('op:Poison-Tip Archer');
+      ER.run(o, [{ op: 'create_token', n: { kind: 'fixed', value: 4 }, token: { name: 'Squirrel', types: 'Creature — Squirrel', pt: '1/1', colors: ['G'] }, target: { who: 'you' }, text: 'Create four 1/1 green Squirrel creature tokens.' }], { src: o.bf[0] }); H.settle();
+      puts(H, 'me', 'Plains', 2); H.put('me:Pacifism', 'hand'); g.you.life = life; });
+    check(`Pacifism beside Doomwake Giant at ${life} life into the Archer and four 1/1s: ${cast ? 'cast' : 'held'}, alive`, did(log, /\] cast Pacifism/) === cast && g.you.life > 0, log.filter(x => /cast|Archer|out/.test(x)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
