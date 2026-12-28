@@ -112,5 +112,19 @@ row('Nissa, Who Shakes the World', () => {
   check('no gap', H.skips().length === 0, H.skips());
 });
 
+console.log('A creature that exiles itself as any spell is cast is no target for a removal spell (Norin the Wary; a209 game 21)');
+row('Norin the Wary', () => {
+  for (const other of [false, true]) {
+    const H = table(['Path to Exile', 'Plains x20'], ['Norin the Wary', 'Plains x8'], ['Grizzly Bears', 'Plains x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    { const nn = H.put('op:Norin the Wary'); nn.isCommander = true; } if (other) H.put('op2:Grizzly Bears'); puts(H, 'me', 'Plains', 2); H.put('me:Path to Exile', 'hand');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length; H.turn('op', {});
+    const log = H.log(/./, 99999).slice(n0).map(s => s.trim());
+    check(`Bears ${other}: ${other ? 'Path exiles the Bears' : 'Path held'}`, !log.some(s => /fizzles|targeting op's Norin/.test(s)) && (other ? !H.bf('op2').includes('Grizzly Bears') : g.you.hand.some(o => o.def.name === 'Path to Exile')), log.filter(s => /Path|Norin|exile/i.test(s)));
+    check(`Bears ${other}: no gap`, H.skips().length === 0, H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
