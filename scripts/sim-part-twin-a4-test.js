@@ -326,5 +326,16 @@ row('Kiki-Jiki, Mirror Breaker', () => {
   }
 });
 
+console.log('"{2}, {T}: You may copy the exiled card. If you do, you may cast the copy without paying its mana cost": not paid for with nothing imprinted (a305 rerun game 98: Isochron Scepter four times)');
+row('Isochron Scepter', () => {
+  for (const imp of [false, true]) {
+    const { log } = turn(['Isochron Scepter', 'Lightning Bolt', 'Mountain x30'], ['Hill Giant', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', 3); H.put('op:Hill Giant');
+      if (imp) { H.put('me:Lightning Bolt', 'hand'); const sc = H.put('me:Isochron Scepter', 'hand'); g.cast(sc, g.castable(sc)); H.settle(); } else H.put('me:Isochron Scepter');
+    });
+    check(imp ? 'Lightning Bolt imprinted: the copy cast' : 'nothing imprinted: not activated', imp ? did(log, /activate Isochron Scepter/) && did(log, /Lightning Bolt/) : !did(log, /activate Isochron Scepter/), log.filter(x => /Isochron|Bolt|copy/.test(x)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

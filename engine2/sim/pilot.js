@@ -3126,6 +3126,10 @@ function makePilot(options) {
             const cp = g.counterPay(obj, rc), dies = o => g.isCreature(o) && g.chars(o).toughness - (o.damage || 0) - rc.n <= 0;
             if (cp && cp.cands && cp.cands.length && cp.cands.every(dies)) continue;
           } }
+        // (a305 rerun game 98, Isochron Scepter: "{2}, {T}: You may copy the exiled card. If you do, you may cast the copy …" paid for
+        // four times with nothing imprinted): a copy of the card exiled with it only while there is one
+        if (effs.length && effs[0] && effs[0].op === 'copy_spell' && effs[0].rd && effs[0].rd.form === 'cast_copy' && effs[0].rd.of === 'exiled_with'
+          && !(g.table ? g.table.games : [g]).some(h => h.you.exile.some(o => o && o.exiledWith === obj))) continue;
         // (a305 game 21, Scavenging Ooze: "{G}: Exile target card from a graveyard. If it was a creature card, put a +1/+1 counter on
         // this creature and you gain 1 life", twenty times a turn, its own Finale of Devastation and Forests among them): our own
         // graveyard's cards only for the creature rider; with no opponent's card and no creature card of ours, no activation
