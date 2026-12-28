@@ -776,5 +776,28 @@ row('Live Long and Prosper', () => {
   }
 });
 
+console.log('"Whenever you draw a card, you may pay {1}. If you do, … create a Tentacle token" is not paid when our token trigger\'s draw would near an empty library (r5 game 88: Nadir Kraken beside Marneus Calgar, "Whenever one or more tokens you control enter, draw a card": paid draw after draw until the library ran out)');
+row('Nadir Kraken', () => {
+  for (const small of [true, false]) {
+    const H = table(['Nadir Kraken', 'Marneus Calgar', 'Island x60']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Island', 6); H.put('me:Nadir Kraken'); H.put('me:Marneus Calgar');
+    if (small) g.you.library.slice(3).forEach(o => g.move(o, 'exile'));
+    g.draw(1); H.settle();
+    const tents = H.bf('me').filter(n => /Tentacle/.test(n)).length;
+    check(small ? 'three cards left: not paid, the game not lost' : 'a full library: paid (Tentacles made)', small ? (!g.eliminated && tents === 0) : tents > 0, [g.you.library.length, tents, !!g.eliminated]);
+  }
+});
+
+console.log('A sacrifice outlet whose only effect is "Surveil 1", with no death payoff, is not looped on a creature that keeps coming back (r5 game 23: Umbral Collar Zealot fed Lesser Masticore under Mikaeus, the Unhallowed 400 times a turn, 1,600 activations)');
+row('Umbral Collar Zealot', () => {
+  const { log } = turn(['Umbral Collar Zealot', 'Mikaeus, the Unhallowed', 'Lesser Masticore', 'Swamp x20', 'Craw Wurm x5'], null, (H, g) => {
+    puts(H, 'me', 'Swamp', 3); H.put('me:Umbral Collar Zealot'); H.put('me:Mikaeus, the Unhallowed'); H.put('me:Lesser Masticore');
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  const n = log.filter(s => /activate Umbral Collar Zealot/.test(s)).length;
+  check('at most one surveil activation in the turn', n <= 1, n);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

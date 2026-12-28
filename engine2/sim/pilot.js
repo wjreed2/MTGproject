@@ -3732,6 +3732,15 @@ function makePilot(options) {
           } }
         return !((f.etb + own) > 0 && wouldDeck(g, own));
       };
+      // r5 game 23 (Umbral Collar Zealot, "Sacrifice another creature or artifact: Surveil 1", fed Lesser Masticore under Mikaeus, the
+      // Unhallowed 400 times a turn, 1,600 activations, each "1 on top"): with no death payoff, an outlet whose only effect is a scry or
+      // surveil looks at the same card again: once a turn
+      if (!o.mana && deathValue <= 0 && drainPer <= 0 && (o.rec.a.effects || []).length && o.rec.a.effects.every(e => e && (e.op === 'scry' || e.op === 'surveil'))) {
+        const k = g.turnKey, u = g._sacLook && g._sacLook.k === k ? g._sacLook : (g._sacLook = { k, n: new Map() });
+        if ((u.n.get(o.obj) || 0) >= 1) continue;
+        const f0 = cands.find(c => comesBack(c) && loopSafe(c)); if (f0 && g.useSacOutlet(o, f0)) { u.n.set(o.obj, (u.n.get(o.obj) || 0) + 1); g.sacCount++; return true; }
+        continue;
+      }
       let fodder = cands.find(c => comesBack(c) && loopSafe(c));
       if (!fodder && deathValue > 0) fodder = cands.find(buyBack);
       if (!fodder && drainPer > 0 && g.phase !== 'main1') {
@@ -6008,6 +6017,15 @@ function makePilot(options) {
       // no payment for draws the library can't give (704.5b)
       { const dr = walk(list).filter(e => e.op === 'draw' && (!e.target || e.target.who === 'you')).reduce((k, e) => k + (e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : 1), 0);
         if (dr > 0 && dr > g.you.library.length) return false; }
+      // r5 game 88 (Nadir Kraken, "Whenever you draw a card, you may pay {1}. If you do, … create a 1/1 blue Tentacle creature token",
+      // beside Marneus Calgar, "Whenever one or more tokens you control enter, draw a card": each payment drew the next card, paid again
+      // until the library was empty): a token made for the payment draws through our token triggers; none when that nears an empty library
+      { const tk = walk(list).filter(e => e.op === 'create_token' && e.token);
+        if (tk.length) { let n = 0;
+          for (const o of g.bf) { if (o.phasedOut || o.neutered) continue; for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'token_created' || t.controller_scope === 'opponent' || t.condition) continue;
+            for (const e of r.a.effects || []) if (e && e.op === 'draw' && !e.condition && !optional(r, e) && (!e.target || e.target.who === 'you') && e.n && e.n.kind === 'fixed') n += +e.n.value || 0; } }
+          n += tk.reduce((k, e) => k + grantedEtbDraws(g, e.token), 0) + (/\bcreature\b/i.test(String(tk[0].token.types || '')) ? forcedDraws(g).etb : 0);
+          if (n > 0 && wouldDeck(g, n)) return false; } }
       // tw r178 g64 (Brilliant Wings: "Whenever a creature you control enters, you may pay {1}. If you do, attach this Aura to that
       // creature"): moved off its host only onto a creature worth more (the commander first, then a card over a token, then power)
       { const src = ctx && ctx.src, to = ctx && ctx.evt && ctx.evt.obj, h = src && src.zone === 'battlefield' ? src.attachedTo : null;
