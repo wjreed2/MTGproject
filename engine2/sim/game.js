@@ -11321,11 +11321,14 @@ class Game {
       if (ye && this.table && !this.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && this.isCreature(o) && !this.isForeign(o) && (!ye.target.object.other || o !== obj) && effects.legalTarget(this, o, { src: obj }))) return null; }
     // b301 game 56 (Mishra's Foundry's "{1}, {T}: Target attacking Assembly-Worker gets +2/+2 until end of turn", activated in main 1):
     // a target that must be attacking, with no attacking creature of that kind, is no activation (601.2c)
-    { const ae = (a.effects || []).find(e => e && e.target && e.target.n_targets && !e.target.up_to && e.target.object && !e.target.object.all && !e.target.object.zone
-        && /^attacking$/i.test(String(e.target.object.text || '').trim()) && (e.target.object.sub || []).length && !(e.target.object.types || []).length);
+    // (d301 game 21, Mishra's Factory's "{T}: Target Assembly-Worker creature gets +1/+1 until end of turn" activated with none, aimed at
+    // a Badgermole Cub): likewise a target creature of a subtype, with none on the battlefield
+    { const subCr = e => { const sb = (e.target.object.sub || []).length === 1 ? String(e.target.object.sub[0]) : null; return !!sb && new RegExp('\\btarget (?:attacking )?' + sb.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' creature\\b', 'i').test(String(e.text || a.text || '')); };
+      const ae = (a.effects || []).find(e => e && e.target && e.target.n_targets && !e.target.up_to && e.target.object && !e.target.object.all && !e.target.object.zone
+        && (e.target.object.sub || []).length && !(e.target.object.types || []).length && (/^attacking$/i.test(String(e.target.object.text || '').trim()) || (!e.target.object.text && subCr(e))));
       if (ae && this.table) {
-        const f = Object.assign({}, ae.target.object, { text: null, controller: null });
-        if (!this.bf.concat(this.foreignBf()).some(o => o.zone === 'battlefield' && o.attacking && (o.home || this).isCreature(o) && F.matches(o.home || this, f, o, obj) && effects.legalTarget(this, o, { src: obj }))) return null;
+        const att = /^attacking$/i.test(String(ae.target.object.text || '').trim()), f = Object.assign({}, ae.target.object, { text: null, controller: null });
+        if (!this.bf.concat(this.foreignBf()).some(o => o.zone === 'battlefield' && (!att || o.attacking) && (o.home || this).isCreature(o) && F.matches(o.home || this, f, o, obj) && effects.legalTarget(this, o, { src: obj }))) return null;
       } }
     // c5c34c (The Animus): a become_target copy whose second target is a card in exile with a counter (Game#targetsAvailable)
     if ((a.effects || []).some(e => e && e.op === 'copy_permanent' && e.rd && e.rd.form === 'become_target' && e.rd.second && e.rd.second.exCtr) && !this.targetsAvailable(a.effects, obj)) return null;

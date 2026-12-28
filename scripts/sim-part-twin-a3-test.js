@@ -671,5 +671,18 @@ row('Aphetto Alchemist', () => {
   check('Thousand-Year Elixir: never at their untapped Hill Giant', !b.some(s => /targeting .*Hill Giant/.test(s) && /Elixir/.test(b[b.indexOf(s) - 1] || '')), b);
 });
 
+console.log('"Target Assembly-Worker creature gets +1/+1" aims only at an Assembly-Worker: none, no activation (d301 game 21: Mishra\'s Factory pumping Badgermole Cub)');
+row("Mishra's Factory", () => {
+  const H = table(["Mishra's Factory", 'Hill Giant', 'Plains x8'], ['Plains x8']); const g = H.G('me');
+  const mf = H.put("me:Mishra's Factory"); const hg = H.put('me:Hill Giant');
+  H.t.active = g; g.phase = 'main1';
+  const rec = mf.def.activated.find(r => /Target Assembly-Worker creature/.test(String((r.a || r).text || '')));
+  const a = g.activatable(mf, rec);
+  const d0 = hg.def; hg.def = Object.assign(Object.create(d0), { subLc: d0.subLc.concat('assembly-worker') }); g.dirty();
+  const b = g.activatable(mf, rec); hg.def = d0; g.dirty();
+  check('no Assembly-Worker: not activatable', !a, !!a);
+  check('an Assembly-Worker: activatable', !!b, !!b);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
