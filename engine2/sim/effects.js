@@ -26874,6 +26874,12 @@ function estimate(g, list, ctx) {
     } }
   for (const e of list || []) {
     const s = side(e, ctx || {}, null);
+    // v302 game 49 (Conduit of Worlds tapped after two spells that turn, "If you haven't cast a spell this turn, you may cast that
+    // card"): a step of a permanent's ability on a condition about this turn that does not hold now does nothing
+    if (e.op !== 'branch' && e.condition && e.condition.rd && e.condition.rd.k === 'turn' && ctx && ctx.src && ctx.src.zone === 'battlefield' && g.you) {
+      let c = null; try { c = F.condition(g, e.condition, { src: ctx.src }); } catch (_) { c = null; }
+      if (c === false) continue;
+    }
     // Hideaway: playing the hidden card is worth that card, and only when its condition holds now.
     const hid = ctx && ctx.src && ctx.src.hidden;
     const hidPlay = x => x && x.op === 'play_from_zone' && RPZ.of(x, ctx.rec && ctx.rec.a, ctx.src.def).by === 'hideaway';

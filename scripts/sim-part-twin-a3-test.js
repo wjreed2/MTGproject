@@ -14,13 +14,13 @@ const row = (label, f) => { try { f(); } catch (e) { check(label + ': ran', fals
 const table = (me, op, op2) => mk({ me, op: op || ['Plains x8'], op2: op2 || ['Plains x8'] }, { ai: true, cards });
 const puts = (H, seat, name, n) => { for (let i = 0; i < n; i++) H.put(seat + ':' + name); };
 /** One turn of seat `me` played by the real pilot. Returns { H, g, log } (log: the lines of that turn). */
-function turn(me, op, setup, op2) {
+function turn(me, op, setup, op2, spellsBefore) {
   const H = table(me, op, op2); const g = H.G('me');
   g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));   // (no opening hand, no commander: only what the row sets)
   setup(H, g);
   const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
   const n0 = H.log(/./, 99999).length;
-  H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+  H.turn('me', { main1: () => { if (spellsBefore) g.you.spellsThisTurn = spellsBefore; real.mainPhase(g); }, main2: () => real.mainPhase(g) });   // (spellsBefore: spells already cast this turn)
   const log = H.log(/./, 99999).slice(n0).map(s => s.trim());
   return { H, g, log };
 }
@@ -437,6 +437,17 @@ row('Retraced Image', () => {
   check('no match in hand: not cast', !a.some(s => /cast Retraced Image/.test(s)), a);
   const b = turn(['Retraced Image', 'Hill Giant x2', 'Island x20'], ['Plains x8'], setup(true));
   check('a second Hill Giant in hand: cast, the Giant put', b.log.some(s => /cast Retraced Image/.test(s)) && b.H.bf('me').filter(n => /^Hill Giant/.test(n)).length === 2, [b.log, b.H.bf('me')]);
+});
+
+console.log('An ability step on "If you haven\'t cast a spell this turn" is worth nothing after a spell (v302 game 49: Conduit of Worlds tapped after two spells)');
+row('Conduit of Worlds', () => {
+  const go = spells => turn(['Conduit of Worlds', 'Llanowar Elves', 'Forest x20'], ['Plains x8'], (H, g) => {
+    puts(H, 'me', 'Forest', 5); H.put('me:Conduit of Worlds'); H.put('me:Llanowar Elves', 'graveyard');
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  }, undefined, spells);
+  const a = go(1).log, b = go(0).log;
+  check('after a spell: not activated', !a.some(s => /activate Conduit of Worlds/.test(s)), a);
+  check('no spell yet: activated, Llanowar Elves cast from the graveyard', b.some(s => /activate Conduit of Worlds/.test(s)) && b.some(s => /cast Llanowar Elves/.test(s)), b);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
