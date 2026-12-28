@@ -23973,7 +23973,9 @@ function dmgAims(g, e, rd, ctx, srcs) {
   picks.forEach((p, i) => {
     const k = dmgSlot(e, i);
     if (p.obj) { ctx.picked.set(k, [p.obj]); notePick(p.obj, ctx); if (players) (ctx.anyPick = ctx.anyPick || new Map()).set(k, { obj: p.obj }); }
-    else { (ctx.anyPick = ctx.anyPick || new Map()).set(k, p); (ctx.tpPick = ctx.tpPick || new Map()).set(k, p); }   // a player: also where "target player" picks are kept
+    else { (ctx.anyPick = ctx.anyPick || new Map()).set(k, p); (ctx.tpPick = ctx.tpPick || new Map()).set(k, p);   // a player: also where "target player" picks are kept
+      // (a210 game 28: the damage aimed at a player, as announced, for the pilot's next pick: chooseDamageTargets)
+      if (ctx.announcing && !rd.divided) { let n = null; try { n = dmgAmount(g, e, rd, ctx, src); } catch (_) { n = null; } if (n > 0) (ctx.anyDmg = ctx.anyDmg || new Map()).set(k, n); } }
     ctx.announced.add(k);
   });
   if (!picks.length) ctx.announced.add(e);
@@ -24039,6 +24041,8 @@ function dmgPlayerRef(g, e, rd, ctx) {
       if (o && o.oppOwned && o.opp) return { opp: o.opp }; const t = thatOppOf(g, ctx); return t ? { opp: t } : ev.controller === 'you' ? { self: true } : null; }
     // aim_ctl in a delayed trigger (Searing Blood: "when that creature dies this turn"): that creature's controller
     case 'aim_ctl': { const af = rd.after, p = af && ctx.picked && (ctx.picked.get(af) || (af.rd && af.rd.to === 'it' && af.rd.it === 'aim' && af.rd.after && ctx.picked.get(af.rd.after))); const o = (p && p[0]) || (ctx.evt && ctx.evt.obj); const oh = o && (o.zone !== 'battlefield' && o.lki && o.lki.moves === o.moves && o.lki.g ? o.lki.g : o.home); return oh ? pickOf(g, oh) : null; }   // (T326: one that left, its controller as it last existed: Tuktuk Scrapper)
+    // (read/damage.js 'to_ctl', Greatbow Doyen): the controller of the creature the event's damage was dealt to, as it was dealt
+    case 'to_ctl': { const o = ev.to; const oh = o && (o.zone !== 'battlefield' && o.lki && o.lki.moves === o.moves && o.lki.g ? o.lki.g : o.home); return oh ? pickOf(g, oh) : null; }
     case 'host_ctl': { const h = src && (src.attachedTo || src.lastHost); return h && h.home ? pickOf(g, h.home) : null; }   // (e3e415 Orcish Mine: the host it last had, destroyed by the same ability)
     case 'enchanted': { const p = src && src.enchantsPlayer; return p ? pickOf(g, p) : null; }
     case 'owner': { const o = ev.obj || (src && src.attachedTo); return o && o.ownerCard ? pickOf(g, o.ownerCard.h) : o && o.home ? pickOf(g, o.home) : null; }
