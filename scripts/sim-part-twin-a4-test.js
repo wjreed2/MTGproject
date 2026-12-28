@@ -659,5 +659,15 @@ row('Corpse Augur', () => {
   }
 });
 
+console.log('Undead Sprinter\'s "cast this card from your graveyard if a non-Zombie creature died this turn" is read (a306 seed-66306 g24, g59: condition gap ×38)');
+row('Undead Sprinter', () => {
+  for (const [who, ok] of [['Hill Giant', true], ['Walking Corpse', false]]) {
+    const H = table(['Undead Sprinter', 'Hill Giant', 'Walking Corpse', 'Swamp x20']); const g = H.G('me');
+    const sp = H.put('me:Undead Sprinter', 'graveyard'); puts(H, 'me', 'Swamp', 3); let can = null;
+    H.turn('me', { main1: () => { const v = H.put('me:' + who); g.move(v, 'graveyard'); H.settle(); can = g.castSelfOk(sp); }, main2: () => {} });
+    check(`a ${who} died this turn: castable from the graveyard ${ok}, no gap`, can === ok && !H.skips().some(x => /Sprinter/.test(x)), [can, H.skips()]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

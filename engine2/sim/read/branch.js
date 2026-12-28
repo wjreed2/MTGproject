@@ -800,6 +800,9 @@ const READ = [
   [/^(?:activate only )?if a creature died this turn$/, () => ({ k: 'turn', what: 'died', n: 1 })],
   // tw (Ebondeath, Dracolich: "if a creature not named Ebondeath, Dracolich died this turn"): any player's, by name other than its own
   [/^if a creature not named (?:~|[a-z][a-z ,'-]*) died this turn$/, () => ({ k: 'turn', what: 'died', n: 1, notSelfName: true })],
+  // a306 seed-66306 g24, g59 (Undead Sprinter: "You may cast this card from your graveyard if a non-Zombie creature died this turn"): any
+  // player's creature not of that subtype (filter.js turn died notSub)
+  [/^if a non-([a-z]+) creature died this turn$/, m => ({ k: 'turn', what: 'died', n: 1, notSub: m[1] })],
   [/^(?:if|as long as) (\w+) or more creatures died under your control this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'died', n: num(m[1]), mine: true })],   // Gimli, Mournful Avenger
   [/^if (\w+) or more creatures died this turn$/, m => (num(m[1]) == null ? null : { k: 'turn', what: 'died', n: num(m[1]) })],
   // K8 celebration: "if / as long as two or more nonland permanents entered the battlefield under your control this turn"
