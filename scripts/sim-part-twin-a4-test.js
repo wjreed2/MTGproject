@@ -604,5 +604,16 @@ row('Spiteful Visions', () => {
   }
 });
 
+console.log('An opponent\'s Marchesa\'s Decree ("Whenever a creature attacks you …, that creature\'s controller loses 1 life") is a toll on each attacker sent at it (a305 seed-66305 g64: Kaalia at 2 life, three attackers, dead)');
+row("Marchesa's Decree", () => {
+  for (const [life, want] of [[2, 1], [3, 2], [5, 3]]) {
+    const H = table(['Hill Giant x3', 'Swamp x30'], ["Marchesa's Decree", 'Island x8']); const g = H.G('me'), o = H.G('op');
+    H.put("op:Marchesa's Decree"); const gs = []; for (let i = 0; i < 3; i++) gs.push(H.put('me:Hill Giant')); g.you.life = life;
+    const real = makePilot(), p = Object.assign({}, real, { chooseAttackers0: g => { const pl = g.attackPlan = new Map(), seat = g.opps.find(x => x.game === o); for (const a of gs) pl.set(a, seat); return gs.slice(); } });
+    const out = p.chooseAttackersT.call(p, g);
+    check(`three Hill Giants at the Decree's player at ${life} life: ${want} sent`, out.length === want, out.length);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

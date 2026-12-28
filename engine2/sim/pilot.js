@@ -6904,6 +6904,12 @@ function makePilot(options) {
               for (const e of r.a.effects || []) { if (!e || e.op !== 'lose_life' || e.condition || !e.n || e.n.kind !== 'fixed') continue;
                 const m = /^that source's controller loses \d+ life(?: unless they pay \{(\d+)\})?$/i.exec(String(e.text || '').trim()); if (!m) continue;
                 n += +e.n.value || 0; if (m[1]) unlessPay.push({ a, cost: +m[1], v: +e.n.value || 0 }); } } } }
+        // (a305 seed-66305 g64, Kaalia at 2 life attacking with three creatures into an opponent's Marchesa's Decree, "Whenever a creature
+        // attacks you or a planeswalker you control, that creature's controller loses 1 life"): each attacker sent at that player
+        if (!cards) { const p = g.attackPlan && g.attackPlan.get && g.attackPlan.get(a), h = p && p.game;
+          if (h && h !== g && !h.eliminated) for (const o of h.bf) { if (o.phasedOut) continue;
+            for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'attack' || t.controller_scope !== 'opponent' || t.condition || t.once_each_turn || !/^attacks you\b/i.test(String((t.subject || {}).text || ''))) continue;
+              for (const e of r.a.effects || []) if (e && e.op === 'lose_life' && !e.condition && !optional(r, e) && e.n && e.n.kind === 'fixed' && e.target && e.target.who === 'controller') n += +e.n.value || 0; } } }
         return n; };
       const unlessPay = [];
       // (mix172 g32, Faramir, Prince of Ithilien attacking with a dozen Soldiers beside its own Kindred Discovery, "Whenever a creature you
