@@ -3224,5 +3224,45 @@ row('Magda, Brazen Outlaw: "Sacrifice five Treasures" can\'t be activated beside
   }
 });
 
+// u (mix370 g4: Soulshriek's "Target creature you control gets +X/+0 until end of turn, where X is the number of creature cards in your
+// graveyard. Sacrifice that creature at the beginning of the next end step" cast with none there: +0, then its creature sacrificed): a
+// pump for each of a count an X the words define, at 0, is worth nothing (effects.estimate pump rd.p / rd.t)
+row('Soulshriek: its pump is worth nothing with no creature card in the graveyard, something with two', () => {
+  for (const gy of [0, 2]) {
+    const H = mk({ me: ['Soulshriek', 'Hill Giant x2', 'Swamp x20'], op: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    const c = H.put('me:Soulshriek', 'hand'); H.put('me:Grizzly Bears');
+    for (let i = 0; i < gy; i++) g.move(g.you.library.find(o => o.def.name === 'Hill Giant'), 'graveyard');
+    const pump = c.def.statics.flatMap(r => r.a.effects || []).filter(e => e.op === 'pump'), v = ER.estimate(g, pump, { src: c, spell: true });
+    check(gy ? 'two in the graveyard: worth something' : 'none: 0', gy ? v > 0 : v === 0, v);
+  }
+});
+
+// u (mix373 g15 and five more: Pyre-Sledge Arsonist's "{1}, {T}: This creature deals X damage to any target, where X is the number of
+// permanents you've sacrificed this turn" activated with none sacrificed, dealing none): damage counted off a count at 0 is worth nothing
+// (effects.estimate damage)
+row('Pyre-Sledge Arsonist: its damage is worth nothing with nothing sacrificed this turn, something after a Mountain is', () => {
+  for (const sac of [false, true]) {
+    const H = mk({ me: ['Pyre-Sledge Arsonist', 'Mountain x20'], op: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    puts(H, 'me', 'Mountain', 3); const p = H.put('me:Pyre-Sledge Arsonist');
+    if (sac) { g.sacrifice(g.bf.find(o => o.def.name === 'Mountain')); H.settle(); }
+    const v = ER.estimate(g, p.def.activated[0].a.effects, { src: p });
+    check(sac ? 'one sacrificed: worth something' : 'none: 0', sac ? v > 0 : v === 0, v);
+  }
+});
+
+// u (mix368 g5 and seven more: Witherbloom Charm's "You may sacrifice a permanent. If you do, draw two cards." chosen on turn two with
+// only lands, the AI then sacrificing none): a "may" sacrifice the AI would decline (no spare permanent: a token, or mana value 1 or less
+// making no mana) is worth nothing, nor its "if you do" (effects.estimate sacrifice_forced rd.may, sacNone)
+row('Witherbloom Charm: mode 1 is not taken with only lands; taken, sacrificing a Clue, with one', () => {
+  const C = require('../engine2/sim/cards');
+  for (const clue of [false, true]) {
+    const { log } = turn(['Witherbloom Charm', 'Swamp x10', 'Forest x10'], null, (H, g) => {
+      H.put('me:Swamp'); H.put('me:Forest'); if (clue) g.createToken(C.tokenDef({ name: 'Clue', types: 'Artifact — Clue', predefined: true }));
+      g.move(g.you.library.find(o => o.def.name === 'Witherbloom Charm'), 'hand'); });
+    const m1 = did(log, /choosing mode 1 of 3/), sac = did(log, /^\[1\] sacrifice Clue/);
+    check(clue ? 'Clue: mode 1, Clue sacrificed' : 'lands only: not mode 1', clue ? m1 && sac : !m1, log.filter(s => /Charm|mode|sacrifice|draws/.test(s)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
