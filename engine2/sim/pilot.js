@@ -5324,6 +5324,16 @@ function makePilot(options) {
         const left = p => { const h = gameOf(p); return h && h.you ? h.you.life - aimed(p) : 1; };
         if (amt > 0 && (gameOf(first).you || {}).life > 0 && aimed(first) > 0 && left(first) <= 0) { const alt = players.filter(p => p !== first && left(p) > 0).sort((a, b) => left(a) - left(b))[0]; if (alt) first = alt; }
       }
+      /* a210 game 28 (Fire Magic's 3 to each creature: 42 Toralf, God of Fury triggers, 2 excess damage each to "any other target", all at one
+         opponent on 31 life; the 27 after the 16th fizzled): the damage any of our spells and abilities on the stack already aim at a player,
+         as announced (effects.js ctx.anyDmg); a player that much kills is passed over for the one closest to dying */
+      if (first && first.opp && g.table && !spec.divided) {
+        const gameOf = p => (p.opp && (p.opp.game || p.opp)) || null;
+        const pend = p => g.table.stack.reduce((n, it) => { if (!it || it.g !== g || it.ctx === ctx || !it.ctx || !it.ctx.anyPick || !it.ctx.anyDmg) return n;
+          for (const [k, q] of it.ctx.anyPick) if (q && q.opp && gameOf(q) === gameOf(p)) n += it.ctx.anyDmg.get(k) || 0; return n; }, 0);
+        const left = p => { const h = gameOf(p); return h && h.you ? h.you.life - pend(p) : 1; };
+        if ((gameOf(first).you || {}).life > 0 && left(first) <= 0) { const alt = players.filter(p => p !== first && left(p) > 0).sort((a, b) => left(a) - left(b))[0]; if (alt) first = alt; }
+      }
       if (first && out.length < spec.n && (!spec.divided || left > 0 || out.length < (spec.min || 0))) out.push(first);
       for (const p of players) if (out.length < (spec.min || 0) && !out.includes(p)) out.push(p);
       for (const p of cs) if (out.length < (spec.min || 0) && !out.includes(p) && !p.self) out.push(p);

@@ -23958,7 +23958,9 @@ function dmgAims(g, e, rd, ctx, srcs) {
   picks.forEach((p, i) => {
     const k = dmgSlot(e, i);
     if (p.obj) { ctx.picked.set(k, [p.obj]); notePick(p.obj, ctx); if (players) (ctx.anyPick = ctx.anyPick || new Map()).set(k, { obj: p.obj }); }
-    else { (ctx.anyPick = ctx.anyPick || new Map()).set(k, p); (ctx.tpPick = ctx.tpPick || new Map()).set(k, p); }   // a player: also where "target player" picks are kept
+    else { (ctx.anyPick = ctx.anyPick || new Map()).set(k, p); (ctx.tpPick = ctx.tpPick || new Map()).set(k, p);   // a player: also where "target player" picks are kept
+      // (a210 game 28: the damage aimed at a player, as announced, for the pilot's next pick: chooseDamageTargets)
+      if (ctx.announcing && !rd.divided) { let n = null; try { n = dmgAmount(g, e, rd, ctx, src); } catch (_) { n = null; } if (n > 0) (ctx.anyDmg = ctx.anyDmg || new Map()).set(k, n); } }
     ctx.announced.add(k);
   });
   if (!picks.length) ctx.announced.add(e);

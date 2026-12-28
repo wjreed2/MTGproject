@@ -40,5 +40,15 @@ row('Shattering Spree', () => {
   }
 });
 
+console.log('Damage our abilities on the stack already aim at a player counts for the next one (a210 game 28: 42 Toralf triggers all at one opponent on 31 life, 27 fizzled)');
+row('Toralf, God of Fury', () => {
+  const H = table(['Toralf, God of Fury // Toralf\'s Hammer', 'Pyroclasm', 'Mountain x20'], ['Llanowar Elves x4', 'Plains x8'], ['Llanowar Elves x4', 'Plains x8']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library'));
+  H.put('me:Toralf, God of Fury // Toralf\'s Hammer'); puts(H, 'op', 'Llanowar Elves', 4); H.G('op').you.life = 2; H.G('op2').you.life = 30;
+  H.cast('me:Pyroclasm');
+  check('the first two at the opponent on 2 (out), the other two at the other one', H.G('op').eliminated && H.G('op2').you.life === 28, [H.life(), H.log(/Toralf|damage/, 20)]);
+  check('no trigger fizzles', !H.log(/fizzles/, 99).length, H.log(/fizzles/, 9));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
