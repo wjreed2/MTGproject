@@ -357,5 +357,17 @@ row('Traverse the Ulvenwald', () => {
   }
 });
 
+console.log('"Untap target permanent" filed with no object aims at a permanent; untapping a basic land that paid for it is no gain (t302 game 23: Dream\'s Grip entwined on turn 1 to untap an Island)');
+row("Dream's Grip", () => {
+  const { log } = turn(["Dream's Grip", 'Island x20'], ['Plains x8'], (H, g) => {
+    puts(H, 'me', 'Island', 2); H.put("me:Dream's Grip", 'hand');
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  check('not cast', !log.some(s => /cast Dream's Grip/.test(s)), log);
+  const H = table(["Dream's Grip", 'Island x20']); const o = H.put("me:Dream's Grip", 'hand');
+  const ts = o.def.statics.flatMap(r => r.a.effects).find(x => x && x.modes).modes.options.map(m => [].concat(m)[0].target);
+  check('each mode aims at a permanent', ts.every(t => t && t.object && (t.object.types || []).includes('permanent')), ts);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -2296,8 +2296,10 @@ function finishDef(def) {
     // reads "Target creature …" aims at a creature
     { const fix = es => { for (const e of es || []) { if (!e) continue;
         if (e.op === 'modal' && e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) fix([].concat(o));
-        else if (e.target && e.target.n_targets && !e.target.object && (!e.target.who || e.target.who === 'any') && /^(?:[^—]+ — (?:\{[^}]*\})+ — )?(?:double |triple )?target creature(?:'s)?\b/i.test(String(e.text || '').trim()))
-          e.target = Object.assign({}, e.target, { object: { types: ['creature'], text: 'target creature' } }); } };
+        else if (e.target && e.target.n_targets && !e.target.object && (!e.target.who || e.target.who === 'any')) {
+          // (t302 game 23, Dream's Grip: "• Tap target permanent. • Untap target permanent." the same: the untap valued on any target)
+          const m = /^(?:[^—]+ — (?:\{[^}]*\})+ — )?(?:(?:double|triple|tap|untap) )?target (creature|permanent)(?:'s)?\b/i.exec(String(e.text || '').trim());
+          if (m) e.target = Object.assign({}, e.target, { object: { types: [m[1].toLowerCase()], text: 'target ' + m[1].toLowerCase() } }); } } };
       if (a.kind === 'static' || a.kind === 'spell' || !a.kind) fix(a.effects); }
     // e2 (Quicksilver Elemental): "{U}: This creature gains all activated abilities of target creature until end of turn." filed with
     // the source as its object: the targeted creature is the one whose abilities it gains (read/grant_ability.js copy_acts)

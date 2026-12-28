@@ -27058,8 +27058,9 @@ function estimate(g, list, ctx) {
         if (f && f.all && f.controller === 'you' && (f.types || []).length && f.types.every(t => t === 'creature') && g.bf && !ownCreatures(g, list)) break;
         // s301 game 15 (Seize the Day, "Untap target creature. After this main phase, there is an additional combat phase …", cast at an
         // opponent's creature with none of ours): untapping one target is worth something only on a tapped permanent of ours it fits
+        // (t302 game 23, Dream's Grip entwined on turn 1 to untap the Island that paid for it: a basic land's one mana back is no gain)
         if (f && !f.all && e.target.n_targets && f.controller !== 'opp' && g.bf && !isThose(e) && !(ctx && ctx.evt)) {
-          let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && o.tapped && !g.isForeign(o) && F.matches(g, Object.assign({}, f, { controller: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
+          let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && o.tapped && !g.isForeign(o) && !(o.def.isLand && o.def.supertypes && o.def.supertypes.has('basic')) && F.matches(g, Object.assign({}, f, { controller: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
           if (!any) break;
         }
         v += 1; break; }
