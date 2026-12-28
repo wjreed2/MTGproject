@@ -180,5 +180,14 @@ row('Sneak Attack', () => {
   }
 });
 
+console.log('A cumulative upkeep whose refusal exiles our whole library is paid while the library covers it (Thought Lash; a213 game 27)');
+row('Thought Lash', () => {
+  const H = table(['Thought Lash', 'Island x20']); const g = H.G('me');
+  const t = H.put('me:Thought Lash'); t.counters = { age: 3 };
+  const l0 = g.you.library.length; H.turn('me', {});
+  check('four age counters: the top 4 exiled, Thought Lash kept, not decked', !g.over && t.zone === 'battlefield' && (t.counters || {}).age === 4 && g.you.library.length === l0 - 5, [g.over, t.zone, t.counters, l0, g.you.library.length, H.log(/Thought|cumulative/, 4)]);
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
