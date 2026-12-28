@@ -5920,6 +5920,13 @@ function makePilot(options) {
       // no payment for draws the library can't give (704.5b)
       { const dr = walk(list).filter(e => e.op === 'draw' && (!e.target || e.target.who === 'you')).reduce((k, e) => k + (e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : 1), 0);
         if (dr > 0 && dr > g.you.library.length) return false; }
+      // (a306 seed-99406 g33, Eye of Vecna at 1 life: "you may pay {2}. If you do, you draw a card and you lose 2 life", paid: dead):
+      // no payment for our own fixed loss (and the draws' tolls) that reaches our life
+      { const ws = walk(list), own = e => !e.condition && e.n && e.n.kind === 'fixed' && (!e.target || e.target.who === 'you') && !(e.target && e.target.object);
+        const loss = ws.filter(e => (e.op === 'lose_life' || e.op === 'damage') && own(e)).reduce((k, e) => k + (+e.n.value || 0), 0);
+        const dr = ws.filter(e => e.op === 'draw' && own(e)).reduce((k, e) => k + (+e.n.value || 0), 0);
+        let dt = 0; if (dr > 0 && g.table) { try { dt = dr * drawToll(g); } catch (_) { dt = 0; } }
+        if (loss + dt > 0 && loss + dt >= g.you.life && !lossMoot(g)) return false; }
       // (a305 game 38, Meathook Massacre II: "Whenever a creature you control dies, you may pay 3 life. If you do, return that card",
       // 3 life paid for each of four Harpy tokens): nothing paid to return a card that is no longer in the graveyard
       { const it = ctx && ctx.evt && ctx.evt.obj;

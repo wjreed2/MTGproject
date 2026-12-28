@@ -527,5 +527,13 @@ row('Bastion of Remembrance', () => {
   }
 });
 
+console.log('No "you may pay … If you do, you … lose N life" paid when that loss is our life (a306 seed-99406 g33: Eye of Vecna at 1 life)');
+row('Eye of Vecna', () => {
+  for (const [life, pay] of [[1, false], [2, false], [10, true]]) {
+    const { g, log } = turn(['Eye of Vecna', 'Plains x30'], ['Island x8'], (H, g) => { H.put('me:Eye of Vecna'); puts(H, 'me', 'Plains', 3); g.you.life = life; });
+    check(`Eye of Vecna's upkeep at ${life} life: ${pay ? 'paid' : 'not paid'}, alive`, did(log, /pays \{2\}/) === pay && g.you.life > 0, log.filter(x => /Eye|pay|out/.test(x)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
