@@ -27044,6 +27044,12 @@ function estimate(g, list, ctx) {
         // additional combat phase …" bought with no creature of ours): untapping all our creatures, or a combat, with none is nothing
         const f = e.op === 'untap' && e.target && e.target.object;
         if (f && f.all && f.controller === 'you' && (f.types || []).length && f.types.every(t => t === 'creature') && g.bf && !ownCreatures(g, list)) break;
+        // s301 game 15 (Seize the Day, "Untap target creature. After this main phase, there is an additional combat phase …", cast at an
+        // opponent's creature with none of ours): untapping one target is worth something only on a tapped permanent of ours it fits
+        if (f && !f.all && e.target.n_targets && f.controller !== 'opp' && g.bf && !isThose(e) && !(ctx && ctx.evt)) {
+          let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && o.tapped && !g.isForeign(o) && F.matches(g, Object.assign({}, f, { controller: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
+          if (!any) break;
+        }
         v += 1; break; }
       case 'extra_turn': v += 6; break;
       case 'monstrosity': { const o = ctx && ctx.src;          // nothing once monstrous; else the counters, plus what becoming monstrous does

@@ -1490,6 +1490,11 @@ function makePilot(options) {
       } }
     // house C68: a spell that only searches our library for lands, with no such land left in it, finds nothing
     if (!d.isPermanent) { const ss = spellEffects(d).filter(e => e && e.op === 'search_library'); if (ss.length && ss.every(searchFindsLand) && spellEffects(d).every(e => e.op === 'search_library' || e.op === 'shuffle') && !ss.some(e => landLeftFor(g, e, obj))) return -1; }
+    // s301 game 15 (Seize the Day: "Untap target creature. After this main phase, there is an additional combat phase followed by an
+    // additional main phase"): before combat it only moves the turn's one attack; held for the second main phase, it untaps an attacker
+    // for a second one
+    if (!d.isPermanent && g.table && g.table.active === g && g.phase === 'main1' && spellEffects(d).some(e => e && e.op === 'extra_combat')
+      && spellEffects(d).every(e => e && (e.op === 'extra_combat' || e.op === 'untap')) && g.bf.some(o => !g.isForeign(o) && g.isCreature(o) && canAttack(g, o))) return -1;
     // s302 game 5 (Mausoleum Secrets on turn 2: "Search your library for a black card with mana value less than or equal to the number
     // of creature cards in your graveyard" with none there): a spell that only searches our library for a card whose mana value a count
     // bounds, with no card in it that fits now, finds nothing

@@ -290,5 +290,19 @@ row('Golgari Charm', () => {
   }
 });
 
+console.log('"Untap target creature" is worth nothing with no tapped creature of ours; an extra combat nothing with no creature (s301 game 15: Seize the Day cast at an opponent\'s Fynn with no creature of ours)');
+row('Seize the Day', () => {
+  for (const giant of [false, true]) {
+    const { log } = turn(['Seize the Day', 'Hill Giant', 'Mountain x20'], ['Llanowar Elves', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', 4); H.put('me:Seize the Day', 'hand'); H.put('op:Llanowar Elves'); if (giant) H.put('me:Hill Giant');
+      for (const o of g.bf) o.sick = false;
+      g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const cast = log.some(s => /cast Seize the Day/.test(s));
+    if (!giant) check('no creature of ours: not cast', !cast, log);
+    else check('Hill Giant: cast, a second combat', cast && log.filter(s => /attack with Hill Giant/.test(s)).length === 2, log);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
