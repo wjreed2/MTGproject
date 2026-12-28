@@ -16590,7 +16590,10 @@ const OPS = {
       // opponent's creature, the rows' "that creature" (ctx.aimed); before, only this player's creatures were looked at)
       // (e2, Six-Sided Die: "choose target creature" with no controller: anyone's, the rows' "it"; the AI aims as at a foe's)
       const opp = f.controller === 'opp' || !f.controller;
-      const picks = chosen(g, e, ctx, () => { const cands = (f.controller === 'opp' ? g.foreignBf() : !f.controller ? g.bf.concat(g.foreignBf()) : g.bf).filter(o => (o.home || g).isCreature(o) && F.matches(o.home || g, opp ? Object.assign({}, f, { controller: null }) : f, o, ctx.src) && legalTarget(g, o, ctx)); return cands.length ? [(g.pilot.chooseCreatures(g, cands, 1, opp ? 'tap' : 'copy', Object.assign({}, ctx, { copyTarget: !opp })) || []).find(o => cands.includes(o)) || cands[0]] : []; });
+      const picks = chosen(g, e, ctx, () => { const cands = (f.controller === 'opp' ? g.foreignBf() : !f.controller ? g.bf.concat(g.foreignBf()) : g.bf).filter(o => (o.home || g).isCreature(o) && F.matches(o.home || g, opp ? Object.assign({}, f, { controller: null }) : f, o, ctx.src) && legalTarget(g, o, ctx));
+        // (a211 g18: Six-Sided Die, its rows removal, aimed at the AI's own 6/6 commander) the AI's pick among anyone's: a foe's while there is one
+        const foes = !g.isHuman && opp && !f.controller ? cands.filter(o => (o.home || g) !== g) : [], pool = foes.length ? foes : cands;
+        return pool.length ? [(g.pilot.chooseCreatures(g, pool, 1, opp ? 'tap' : 'copy', Object.assign({}, ctx, { copyTarget: !opp })) || []).find(o => pool.includes(o)) || pool[0]] : []; });
       if (ctx.announcing) return false;
       if (ctx.announced && ctx.announced.has(e)) ctx.rollTarget = picks[0] || null;
       if (opp) { const t = (picks || []).filter(o => o && o.zone === 'battlefield' && legalTarget(g, o, ctx)); if (!t.length) { g.note('    no legal target: nothing happens'); return false; } ctx.aimed = t; if (!f.controller) { ctx.last = t.slice(); ctx.dieIt = t[0]; } }
