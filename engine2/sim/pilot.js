@@ -594,9 +594,9 @@ function makePilot(options) {
     return (d._helps = out);
   }
   /** { p, t, kws } when the card is an instant that makes one creature of yours better in a fight, else null. */
-  function trickOf(d) {
+  function trickOf(d, g) {
     if (d._trick !== undefined) return d._trick;
-    let out = null;
+    let out = null, varies = false;
     if (isInstant(d) && !d.isPermanent) {
       let es = spellEffects(d), to1 = false;
       /* "If target creature has toughness 5 or greater, it gets +4/-4 until end of turn. Otherwise, it gets +4/-X until end of turn,
@@ -613,19 +613,25 @@ function makePilot(options) {
           const f = e.target && e.target.object;
           if (!f || f.controller === 'opp' || f.all) continue;
           if (e.op === 'pump' && e.pump && !e.n) { p += e.pump.p; t += e.pump.t; single = true; }
+          // tw a301 game 42 (Aspect of Hydra, "Target creature gets +X/+X until end of turn, where X is your devotion to green", cast in
+          // main 1 on a creature that had just entered): a pump of an amount read now is a trick too (its size counted as it is now)
+          else if (e.op === 'pump' && !e.pump && e.n && e.n.kind === 'x' && /\bgets \+X\/\+X until end of turn\b/i.test(String(e.text || ''))) {
+            let v = 1; if (g) try { const q = F.quantity(g, e.n, {}, null); if (Number.isFinite(q)) v = Math.max(0, q); } catch (_) { v = 1; }
+            p += v; t += v; single = true; varies = true; }
           else if (e.op === 'put_counter' && (e.counter_kind || '+1/+1') === '+1/+1') { p += 1; t += 1; single = true; }
           else if (e.op === 'grant_keyword' && COMBAT_KW.has(String(e.keyword || '').toLowerCase())) { kws.push(String(e.keyword).toLowerCase()); single = true; }
         }
-        if (single && (p || t || kws.length)) out = to1 ? { p, t, kws, to1 } : { p, t, kws };
+        if (single && (p || t || kws.length || varies)) out = to1 ? { p, t, kws, to1 } : { p, t, kws };
       }
     }
+    if (varies) return out;   // (not kept: its size changes with the board)
     return (d._trick = out);
   }
   /** Is this card kept for another player's turn (or for combat) rather than cast in a main phase? */
   function held(g, obj) {
     const d = obj.def;
     if (!g.table || d.isLand) return false;
-    return !!(counterEffect(d) || protection(d) || phasesAll(d) || holdRemoval(g, d) || (trickOf(d) && !castTriggers(g, obj)));
+    return !!(counterEffect(d) || protection(d) || phasesAll(d) || holdRemoval(g, d) || (trickOf(d, g) && !castTriggers(g, obj)));
   }
   function responseReserve(g) {
     if (!g.table || g.bf.filter(o => o.def.isLand).length < 4) return 0;
@@ -634,7 +640,7 @@ function makePilot(options) {
       if (counterEffect(o.def)) costs.push(o.def.mv);
       else if (protection(o.def) && g.bf.some(x => !x.def.isLand && threat(g, x) >= 5)) costs.push(o.def.mv);
       else if (holdRemoval(g, o.def) && enemyTargetValue(g, o.def) >= 5) costs.push(o.def.mv);
-      else if (trickOf(o.def) && o.def.mv <= 2 && !castTriggers(g, o) && g.bf.some(x => g.isCreature(x))) costs.push(o.def.mv);
+      else if (trickOf(o.def, g) && o.def.mv <= 2 && !castTriggers(g, o) && g.bf.some(x => g.isCreature(x))) costs.push(o.def.mv);
     }
     return costs.length && P.reserve ? Math.min(3, Math.min(...costs)) : 0;
   }
@@ -1559,12 +1565,12 @@ function makePilot(options) {
     // Kalamax copies the first instant each turn only while tapped: instants wait until it has attacked.
     if (g.table && g.phase === 'main1' && d.types.has('instant') && g.bf.some(o => !o.tapped && !o.sick && g.isCreature(o) && o.def.triggers.some(r => /your first instant spell each turn, if [^.]* is tapped/i.test(r.a.text || '')))) return -1;
     // A pump spell with a "copy it for each other creature" host out (Zada): cast it on the host before combat.
-    if (g.table && trickOf(d) && g.phase === 'main1') {
+    if (g.table && trickOf(d, g) && g.phase === 'main1') {
       const host = g.bf.find(o => /spell that targets only /i.test(o.def.text || '') && g.isCreature(o));
       const others = host ? g.bf.filter(o => o !== host && g.isCreature(o)).length : 0;
       if (others >= 2) return 70 + Math.min(20, others);
     }
-    if (g.table && trickOf(d) && !castTriggers(g, obj)) return -1;                             // held for combat
+    if (g.table && trickOf(d, g) && !castTriggers(g, obj)) return -1;                             // held for combat
     // Removal: only at something worth a card. Cheap instants wait for an attack or an end step unless it cannot wait.
     if (g.table && p.needsOpposingTarget) return enemyTargetValue(g, d) >= (holdRemoval(g, d) ? 9 : 4) * P.removal ? 45 : -1;
     if (d.isPermanent && g.castNames && g.castNames.has(d.name) && !(obj.zone === 'exile' && obj.castFreeOk)) return -1;      // no cast-bounce-recast loops (T326 day C: not a free cast from exile offered now, Spell Queller's)
@@ -6054,7 +6060,7 @@ function makePilot(options) {
       if (target && op === 'damage' && amount != null) {
         const need = amount - (g.chars(target).toughness - target.damage) + 1;
         for (const o of g.you.hand) {
-          const tk = trickOf(o.def);
+          const tk = trickOf(o.def, g);
           if (!tk || !(tk.t >= need || tk.kws.includes('indestructible'))) continue;
           const info = handCast(g, o);
           if (info && (!best || o.def.mv < best.obj.def.mv)) best = { obj: o, info };
@@ -6466,7 +6472,7 @@ function makePilot(options) {
      * Helga: her protection spells were cast only against targeted removal, sat in hand all game and were discarded to hand size.
      */
     spareGuard(g) {
-      const guards = g.you.hand.filter(o => !o.def.isLand && !o.def.isPermanent && (protection(o.def) || trickOf(o.def)));
+      const guards = g.you.hand.filter(o => !o.def.isLand && !o.def.isPermanent && (protection(o.def) || trickOf(o.def, g)));
       const full = g.you.hand.length >= 7;
       if (!(guards.length >= 2 || (full && guards.length))) return null;
       const lasting = d => spellEffects(d).some(e => ((e.op === 'put_counter' && (e.counter_kind || '+1/+1') === '+1/+1') || e.op === 'create_token' || e.op === 'gain_life' || e.op === 'draw'));
@@ -6492,7 +6498,7 @@ function makePilot(options) {
      */
     chooseTrick(g, w) {
       const T = g.table, ag = w.ag, cards = [];
-      for (const o of g.you.hand) { const tk = trickOf(o.def); if (!tk) continue; const info = handCast(g, o); if (info) cards.push({ o, tk, info }); }
+      for (const o of g.you.hand) { const tk = trickOf(o.def, g); if (!tk) continue; const info = handCast(g, o); if (info) cards.push({ o, tk, info }); }
       if (!cards.length) return null;
       const withMod = (obj, tk, fn) => {
         const add = [{ p: tk.p, t: tk.to1 ? 1 - g.chars(obj).toughness : tk.t, until: 'eot' }].concat(tk.kws.map(kw => ({ kw, until: 'eot' })));
