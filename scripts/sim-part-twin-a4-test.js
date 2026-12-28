@@ -496,5 +496,16 @@ row('Moltensteel Dragon', () => {
   }
 });
 
+console.log('Text boxes exchanged: the moved words\' short name "Loran" (of "Loran of the Third Path") names the new holder (a305 seed-88305 g6, Exchange of Words)');
+row('Loran of the Third Path', () => {
+  const H = table(['Hero of Bretagard', 'Loran of the Third Path', 'Plains x20']); const g = H.G('me');
+  const hero = H.put('me:Hero of Bretagard'), loran = H.put('me:Loran of the Third Path');
+  require('../engine2/sim/text-fx').boxSwap(g, hero, loran, null, true);
+  const TE = require('../engine2/sim/read/trigger_etb');
+  const recs = (hero.def.triggers || []).filter(r => r.a && r.a.trigger && r.a.trigger.event === 'etb' && !r.keyword);
+  check('Hero: holds Loran\'s enters trigger', recs.length === 1, (hero.def.triggers || []).map(r => r.a && r.a.text));
+  check('Hero: that trigger reads (its own enters)', recs.length === 1 && !TE.read(recs[0], hero.def).unread, recs.map(r => [r.a.text, TE.read(r, hero.def).unread]));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
