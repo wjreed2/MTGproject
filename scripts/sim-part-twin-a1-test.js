@@ -761,5 +761,20 @@ row('Woodfall Primus', () => {
   check('four cards left and a draw on each return: stops before an empty library', !g.eliminated && g.you.library.length > 0, [g.you.library.length, log.filter(s => /Altar|draws|empty/.test(s)).length]);
 });
 
+console.log('"Draw cards equal to the number of cards in your hand" is not cast when the hand outnumbers the library (r3 game 32: Live Long and Prosper beside The Archimandrite and Rhox Faithmender, a life-gain payoff cast first, with 24 other cards in hand and 14 in the library: drew from an empty one)');
+row('Live Long and Prosper', () => {
+  // (in that game the spell's priority came from a life-gain payoff path that skips the library checks, so the cast gate every
+  // main-phase cast passes through is what holds it: pilot freeCastGate, true = held)
+  for (const small of [true, false]) {
+    const H = table(['Live Long and Prosper', 'The Archimandrite', 'Rhox Faithmender', 'Plains x60', 'Craw Wurm x5']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Plains', 4); puts(H, 'me', 'Island', 4); H.put('me:The Archimandrite'); H.put('me:Rhox Faithmender'); const sp = H.put('me:Live Long and Prosper', 'hand');
+    for (const o of g.you.library.filter(o => o.def.isLand).slice(0, 20)) g.move(o, 'hand');
+    if (small) g.you.library.slice(14).forEach(o => g.move(o, 'exile'));
+    const held = !!makePilot().freeCastGate(g, sp);
+    check(small ? 'twenty other cards in hand, fourteen in the library: held' : 'a full library: not held', held === small, [g.you.hand.length, g.you.library.length, held]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

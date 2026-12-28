@@ -2589,6 +2589,9 @@ function makePilot(options) {
       // (mix144, Surge of Brilliance held in hand: "for each spell you've cast this turn from anywhere other than your hand", a count no
       // permanent filter reads): the count as the effect reads it (F.quantity, read/amount.js first)
       if (e.n.kind === 'count' && e.n.of && !e.n.of.zone && e.n.of.controller === 'you') { let v = null; try { v = F.quantity(g, e.n, { src: obj }, null); } catch (_) { v = null; } return v == null ? 0 : +v || 0; }
+      // (r3 game 32, Live Long and Prosper with 24 cards in hand and 10 in the library: "Draw cards equal to the number of cards in your
+      // hand"): the hand it leaves as it is cast
+      if (/^(?:equal to )?the number of cards in your hand$/i.test(String(e.n.formula || '').trim())) return g.you.hand.filter(c => c !== obj).length;
       return 0; };
     let draws = 0;
     for (const e of spellEffects(d)) draws += n(e, { a: { text: e && e.text } });
