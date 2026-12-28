@@ -4789,7 +4789,7 @@ function makePilot(options) {
       // r16 games 84 / 92 (Mob Rule's "Gain control of all creatures with power 4 or greater" with none of an opponent's that big;
       // Inscription of Abundance's life gain with no creature anywhere): a mode that does nothing now (deadNow) is left when another
       // does something (choose one)
-      if ((M.choose || 1) === 1 && legal.length > 1 && g.table) { let lv = legal; try { lv = legal.filter(i => !deadNow(g, [].concat((M.options || [])[i]).filter(Boolean), ctx)); } catch (_) { lv = legal; } if (lv.length && lv.length < legal.length) legal = lv; }
+      if ((M.choose || 1) === 1 && legal.length > 1 && g.table) { let lv = legal; try { lv = legal.filter(i => { const xs = [].concat((M.options || [])[i]).filter(Boolean); return xs.every(x => x.op === 'add_mana') /* a mana mode is deadMana's to weigh (Jeska's Will, twin-a3) */ || !deadNow(g, xs, ctx); }); } catch (_) { lv = legal; } if (lv.length && lv.length < legal.length) legal = lv; }
       // r6 game 54 (Thorin's Last Stand cast for its "Destroy target artifact or enchantment" mode, then "Creatures you control get
       // +2/+1 until end of turn" chosen as it resolved, at 8 life with no attack after it): a team pump no attack will use is left
       // when there is another mode (choose one)
