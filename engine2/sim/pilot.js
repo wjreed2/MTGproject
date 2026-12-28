@@ -1119,6 +1119,27 @@ function makePilot(options) {
   // (a303 game 38, Traverse the Outlands "up to X basic land cards, where X is the greatest power among creatures you control" with
   // no creature: search_library too)
   const DEAD_MAG = new Set(['damage', 'draw', 'gain_life', 'lose_life', 'drain', 'mill', 'add_mana', 'search_library']);
+  // The mandatory draws a "return all <kind> cards from your graveyard to the battlefield" spell sets off: each enters trigger that draws
+  // (of our permanents, and of the cards it returns), once for each returned card it sees enter
+  function massReturnDraws(g, d) {
+    const rs = spellEffects(d).filter(e => e && e.op === 'reanimate' && !e.condition && e.target && e.target.who === 'you' && e.target.object && e.target.object.all && e.target.object.zone === 'graveyard');
+    if (!rs.length) return 0;
+    let back = [];
+    for (const e of rs) { const f = Object.assign({}, e.target.object, { zone: null, all: null, controller: null });
+      for (const o of g.you.graveyard) { let ok = false; try { ok = F.matches(g, f, o, null) !== false; } catch (_) { ok = false; } if (ok && !back.includes(o) && !o.def.isAura) back.push(o); } }
+    if (!back.length) return 0;
+    let n = 0;
+    for (const src of g.bf.concat(back)) for (const rec of src.def.triggers || []) {
+      const tr = rec.a && rec.a.trigger; if (!tr || tr.event !== 'etb' || tr.controller_scope === 'opponent') continue;
+      const dr = (rec.a.effects || []).reduce((k, e) => k + (e && e.op === 'draw' && !e.condition && !optional(rec, e) && (!e.target || /^(?:you|controller)$/.test(String(e.target.who || ''))) && e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : 0), 0);
+      if (!dr) continue;
+      const sub = tr.subject || {}, own = back.includes(src);
+      if (sub.or_self && !(sub.types || []).length && !(sub.sub || []).length) { if (own) n += dr; continue; }
+      const f = Object.assign({}, sub, { or_self: null, controller: null });
+      for (const o of back) { if (o === src && !sub.or_self) continue; let ok = false; try { ok = F.matches(g, f, o, src) !== false; } catch (_) { ok = false; } if (ok) n += dr; }
+    }
+    return n * (g.rules().drawMult || 1);
+  }
   // A team pump until end of turn in our own turn that no attack will use: after our combat, or before it with the attack choice
   // sending no creature (deadStep, from hand; chooseModes, as the spell resolves)
   function teamPumpIdle(g, e) {
@@ -1144,6 +1165,10 @@ function makePilot(options) {
     { const rd = e.op === 'branch' && e.condition && e.condition.rd;
       if (rd && rd.k === 'that_pl' && rd.stat === 'life' && rd.cmp === '=' && Number.isFinite(+rd.n) && g.table && /^if target (?:player|opponent) has exactly \d+ life$/i.test(String(e.condition.text || '').trim())
         && !g.livingOpps().some(p => p.game && p.game.you.life === +rd.n)) return true; }
+    // r14 game 54 (Collective Effort cast for "Put a +1/+1 counter on each creature target player controls" with no creature of ours):
+    // +1/+1 counters on each creature of a target player are ours to want: none of our creatures, nothing worth it
+    if (e.op === 'put_counter' && e.counter_kind === '+1/+1' && !e.condition && e.target && e.target.who === 'target_player' && e.target.object && e.target.object.all
+      && (e.target.object.types || []).includes('creature') && !g.bf.some(o => (o.home || g) === g && o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o))) return true;
     // tw a32 game 12 (Flash with no creature card in hand: "… If you do, sacrifice it unless you pay …"): a step on "if you do" after
     // one that does nothing does nothing (608.2c)
     if (prevDead && e.condition && /^if you do\b/i.test(String(e.condition.text || '').trim())) return true;
@@ -1161,7 +1186,11 @@ function makePilot(options) {
       let any = true; try { const ff = Object.assign({}, fx, { zone: null, all: null, controller: null }); any = all.some(h => h.you.graveyard.some(o => F.matches(h, ff, o, ctx && ctx.src))); } catch (_) { any = true; }
       if (!any) return true; } }
     // (a modal spell every mode of which does nothing now)
-    if (e.op === 'modal' && !e.rd?.cost && e.modes && (e.modes.options || []).length && e.modes.options.every(o => deadNow(g, [].concat(o), ctx))) return true;
+    // (r14 game 54, Collective Effort: escalate's extra cost buys more modes, every one of them dead all the same)
+    // (and a mode with no legal target, effects.legalModes, is no mode to choose)
+    if (e.op === 'modal' && (!e.rd?.cost || e.rd.cost === 'escalate') && e.modes && (e.modes.options || []).length) {
+      let lm = null; try { lm = ctx && ctx.src && g.targetsAvailable ? effects.legalModes(g, e, { src: ctx.src, spell: false, asSpell: !ctx.src.def.isPermanent }) : null; } catch (_) { lm = null; }
+      if (e.modes.options.every((o, i) => (Array.isArray(lm) && !lm.includes(i)) || deadNow(g, [].concat(o), ctx))) return true; }
     // tw r11 game 3 (Inspiring Call, "Draw a card for each creature you control with a +1/+1 counter on it", cast at an opponent's end
     // step with none): a count whose words only ask for a counter on each is read (F.quantity counts the counters)
     const zero = n => { if (!n || !(n.kind === 'count' || n.kind === 'variable') || (n.of && typeof n.of === 'object' && n.of.text && !/^with an? [+\-\w/]+ counters? on (?:it|them)$/i.test(String(n.of.text).trim()))) return false; let v = null; try { v = F.quantity(g, n, live, 1); } catch (_) { v = null; } return v === 0; };
@@ -1492,6 +1521,11 @@ function makePilot(options) {
     // creature dying this turn, in our own turn with no sacrifice outlet of ours, does nothing
     if (!d.isPermanent && g.table && g.table.active === g && spellEffects(d).length && spellEffects(d).every(e => e && e.condition && /^when that creature dies this turn\b/i.test(String(e.condition.text || '').trim()))
       && !(g.sacOutlets && g.sacOutlets().length)) return -1;
+    // r13 game 68 (Resurgent Belief cast off suspend, "Return all enchantment cards from your graveyard to the battlefield", with
+    // Eidolon of Blossoms among them and ten cards in the library: drew from an empty library): the draws the cards it returns set
+    // off as they enter ("whenever this or another enchantment you control enters, draw a card"), theirs and our permanents', that
+    // would deck us
+    if (!d.isPermanent && g.you.library.length <= 40) { const ret = massReturnDraws(g, d); if (ret > 0 && (ret >= g.you.library.length - 1 || wouldDeck(g, ret))) return -1; }
     if (p.sweeper) {
       // At a real table: sweep when the opponents' boards outweigh ours by a wide margin.
       if (!g.table) return -1;

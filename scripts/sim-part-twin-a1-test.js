@@ -976,5 +976,28 @@ row('Bolt Bend', () => {
   H.t.running = true; H.cast('op:Lightning Bolt', { aim: 'me:Craw Wurm', hold: true, keepTurn: true });
   check('Lightning Bolt at Craw Wurm on the stack: castable', !!g.castable(sp, 'hand'), H.t.stack.map(it => it.obj && it.obj.def.name));
 });
+
+console.log('"Return all enchantment cards from your graveyard to the battlefield" is not cast when the draws the returned cards set off as they enter would deck us (r13 game 68: Resurgent Belief returned Eidolon of Blossoms with a dozen more, ten cards left)');
+row('Resurgent Belief', () => {
+  const pr = [];
+  for (const lib of [6, 40]) {
+    const H = table(['Resurgent Belief', 'Eidolon of Blossoms', 'Sigil of the Empty Throne', 'Propaganda', 'Plains x60']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Plains', 4);
+    for (const n of ['Eidolon of Blossoms', 'Sigil of the Empty Throne', 'Propaganda']) g.move(H.put('me:' + n), 'graveyard');
+    while (g.you.library.length > lib) g.move(g.you.library[0], 'exile');
+    pr.push(makePilot().priority(g, H.put('me:Resurgent Belief', 'hand')));
+  }
+  check('library 6: not cast (Eidolon draws 3 as the three enter); library 40: cast', pr[0] <= 0 && pr[1] > 0, pr);
+});
+
+console.log('An escalate spell none of whose modes does anything is not cast; a mode with no legal target counts as none (r14 game 54: Collective Effort cast for "+1/+1 counter on each creature target player controls" with no creature of ours)');
+row('Collective Effort', () => {
+  const H = table(['Collective Effort', 'Craw Wurm', 'Plains x20'], ['Grizzly Bears', 'Plains x8']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  puts(H, 'me', 'Plains', 3); H.put('op:Grizzly Bears'); const sp = H.put('me:Collective Effort', 'hand');
+  const p0 = makePilot().priority(g, sp); H.put('me:Craw Wurm'); const p1 = makePilot().priority(g, sp);
+  check('no creature of ours, no enchantment, no power-4 creature: not cast; with our Craw Wurm: cast', p0 <= 0 && p1 > 0, [p0, p1]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
