@@ -27116,7 +27116,15 @@ function estimate(g, list, ctx) {
         }
         break; }
       case 'lose_life': case 'drain': if (s !== 'you') v += 1.5; break;
-      case 'grant_keyword': if (/^(haste|double strike|infect)$/i.test(e.keyword || '')) v += 1; break;
+      case 'grant_keyword': {
+        // f301 game 53 (Jawbone Skulkin's "{2}: Target red creature gains haste until end of turn" activated twice at Reaper King): haste for
+        // one target creature of ours is worth something only to one that is summoning sick without it
+        const f = e.target && e.target.object;
+        if (/^haste$/i.test(e.keyword || '') && e.target && e.target.n_targets && f && !f.all && f.controller !== 'opp' && (f.types || []).length === 1 && f.types[0] === 'creature' && g.bf && g.table && !(ctx && ctx.evt)) {
+          let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && !g.isForeign(o) && g.isCreature(o) && o.sick && !g.hasKw(o, 'haste') && F.matches(g, Object.assign({}, f, { controller: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
+          if (!any) break;
+        }
+        if (/^(haste|double strike|infect)$/i.test(e.keyword || '')) v += 1; break; }
       case 'pump': case 'put_counter': case 'extra_combat': {
         if (e.op === 'extra_combat' && g.bf && !ownCreatures(g, list)) break;   // (the same: an additional combat with no creature of ours)
         // (u301 game 73, Relentless Assault on turn 3 with only a Dryad Arbor played that turn: none of ours could attack in it)

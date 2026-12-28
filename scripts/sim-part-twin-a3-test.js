@@ -775,5 +775,17 @@ row('Kiki-Jiki, Mirror Breaker', () => {
   check('a Hill Giant too: activatable', !!b, !!b);
 });
 
+console.log('"Target red creature gains haste until end of turn" is not activated at a creature that has it already (f301 game 53: Jawbone Skulkin twice at Reaper King)');
+row('Jawbone Skulkin', () => {
+  const go = sick => { const H = table(['Jawbone Skulkin', 'Hill Giant', 'Raging Goblin', 'Mountain x20'], ['Plains x8']); const g = H.G('me');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    puts(H, 'me', 'Mountain', 4); H.put('me:Jawbone Skulkin'); H.put('me:Raging Goblin'); const hg = H.put('me:Hill Giant');
+    for (const o of g.bf) o.sick = false; if (sick) hg.sick = true;
+    H.t.active = g; g.phase = 'main1'; const n0 = H.log(/./, 99999).length; real.mainPhase(g); return H.log(/./, 99999).slice(n0); };
+  const a = go(false), b = go(true);
+  check('every creature able to attack: not activated', !a.some(s => /activate Jawbone Skulkin/.test(s)), a);
+  check('a summoning-sick Hill Giant (red): activated at it', b.some(s => /activate Jawbone Skulkin/.test(s)) && b.some(s => /Hill Giant gains haste/.test(s)), b);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
