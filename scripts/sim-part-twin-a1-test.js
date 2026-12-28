@@ -742,5 +742,24 @@ row("Kamahl's Druidic Vow", () => {
   check('fifteen cards left and thirteen mana: X at most 5', !!r && r.x <= 5, r && r.x);
 });
 
+console.log('A persist creature is not fed to a sacrifice outlet when its enters-removal has no opponent\'s permanent left and must take ours (a308 game 87: Ashnod\'s Altar sacrificed Woodfall Primus 32 times; with the opponents out of noncreature permanents it destroyed our Forests, Sol Ring and The Great Henge, then drew its library out)');
+row('Woodfall Primus', () => {
+  for (const foe of [true, false]) {
+    const { H, log } = turn(['Woodfall Primus', "Ashnod's Altar", 'Forest x20', 'Craw Wurm x5'], ['Hill Giant', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Forest', 3); H.put("me:Ashnod's Altar"); H.put('me:Woodfall Primus'); if (foe) H.put('op:Plains');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const sacs = log.filter(s => /activate Ashnod's Altar, sacrificing Woodfall Primus/.test(s)).length, ownHit = log.some(s => /destroy (?:Forest|Ashnod's Altar)$/.test(s));
+    if (foe) check('an opponent\'s Plains to destroy: fed once at least, the Plains destroyed', sacs >= 1 && log.some(s => /destroy op's Plains|destroy .*'s Plains/.test(s)), log);
+    else check('nothing of an opponent\'s to destroy: our Forests and Altar not destroyed', !ownHit, log);
+  }
+  // (the same loop beside The Great Henge, "Whenever a nontoken creature you control enters, put a +1/+1 counter on it and draw a card": the counter undoes persist's, so it loops; 4 cards left)
+  const { H, g, log } = turn(['Woodfall Primus', "Ashnod's Altar", 'The Great Henge', 'Forest x20', 'Craw Wurm x5'], ['Plains x12'], (H, g) => {
+    puts(H, 'me', 'Forest', 3); H.put("me:Ashnod's Altar"); H.put('me:The Great Henge'); H.put('me:Woodfall Primus'); puts(H, 'op', 'Plains', 8);
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); g.you.library.slice(4).forEach(o => g.move(o, 'exile'));
+  });
+  check('four cards left and a draw on each return: stops before an empty library', !g.eliminated && g.you.library.length > 0, [g.you.library.length, log.filter(s => /Altar|draws|empty/.test(s)).length]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

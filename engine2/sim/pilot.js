@@ -3714,7 +3714,22 @@ function makePilot(options) {
         if (f && g.useSacOutlet(o, f)) { g.sacCount++; return true; }
       }
       if (!worth) continue;
-      let fodder = cands.find(comesBack);
+      // a308 game 87 (Ashnod's Altar fed Woodfall Primus 32 times under Hardened Scales, Garruk's Uprising and The Great Henge: with no
+      // noncreature permanent of an opponent's left, its "destroy target noncreature permanent" took our Forests, Sol Ring and the Henge,
+      // and the two draws each return drew the library out): a creature that comes back is fed only while its return draws us no
+      // closer to an empty library than wouldDeck allows and its enters-removal has an opponent's permanent to take
+      const loopSafe = c => {
+        const f = forcedDraws(g); let own = 0;
+        for (const rec of c.def.triggers) { const tr = rec.a.trigger; if (tr.event !== 'etb' || !tr.subject || !tr.subject.or_self) continue;
+          for (const e of rec.a.effects || []) {
+            if (e && e.op === 'draw' && !e.condition && !optional(rec, e) && (!e.target || e.target.who === 'you')) own += e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : 1;
+            const t = e && (e.op === 'destroy' || e.op === 'exile' || e.op === 'bounce') && !optional(rec, e) && e.target && e.target.object;
+            if (t && !t.all && t.controller !== 'you' && (!e.target.who || e.target.who === 'any') && !g.foreignBf().some(x => { try { return F.matches(g, t, x, c); } catch (_) { return false; } })
+              && g.bf.some(x => x !== c && (() => { try { return F.matches(g, t, x, c); } catch (_) { return false; } })())) return false;
+          } }
+        return !((f.etb + own) > 0 && wouldDeck(g, own));
+      };
+      let fodder = cands.find(c => comesBack(c) && loopSafe(c));
       if (!fodder && deathValue > 0) fodder = cands.find(buyBack);
       if (!fodder && drainPer > 0 && g.phase !== 'main1') {
         // Spare tokens into a drain: all of them when that kills someone, otherwise only what is beyond a working board.
