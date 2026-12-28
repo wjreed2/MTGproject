@@ -3032,6 +3032,12 @@ function makePilot(options) {
           const backLoss = effs.some(e => e && e.op === 'return_from_gy' && e.zone_from === 'exile' && e.target && e.target.object && e.target.object.all && /\bexiled with\b/i.test(String(e.target.object.text || '')))
             && effs.some(e => e && e.op === 'lose_life' && !e.condition && (!e.target || e.target.who === 'you') && e.n && /^that much(?: life)?$/i.test(String(e.n.formula || '').trim()))
             ? (g.table ? g.table.games : [g]).reduce((k, h) => k + h.you.exile.filter(o => o.exiledWith === obj).length, 0) : 0;
+          // (a308 game 47: Asmodeus the Archfiend's "{B}: Return all cards exiled with Asmodeus …" activated twelve times with nothing
+          // exiled with it, each {B} paid with 2 life under K'rrik, from 22 life to 2): a return of the cards exiled with this permanent,
+          // with none there, does nothing
+          { const backOf = e => e && e.op === 'return_from_gy' && e.zone_from === 'exile' && e.target && e.target.object && e.target.object.all && /\bexiled with\b/i.test(String(e.target.object.text || ''));
+            if (effs.length && effs.some(backOf) && effs.every(e => backOf(e) || (e && e.op === 'lose_life' && e.n && /^that much(?: life)?$/i.test(String(e.n.formula || '').trim())))
+              && !(g.table ? g.table.games : [g]).some(h => h.you.exile.some(o => o.exiledWith === obj))) continue; }
           const srch = effs.some(e => e && e.op === 'search_library' && !e.condition && (!e.target || e.target.who === 'you')) ? searchToll(g) : 0;   // (mix157: a fetch under Ob Nixilis, Unshackled)
           const gac = gyAnyToll(g), allGy = gac > 0 ? effs.filter(e => e && e.op === 'mill' && !e.condition && e.target && e.target.who === 'each_player' && e.n && e.n.kind === 'fixed').reduce((k, e) => k + (+e.n.value || 0) * (g.table ? g.livingOpps().length + 1 : 1), 0) : 0;
           const tot = self + perCtr + handLoss + barbs + mentor + dpc * drew + gpc * toGy + eachDmg + backLoss + srch + gac * allGy;
@@ -4715,7 +4721,17 @@ function makePilot(options) {
       const opts = M.options.map((o, i) => { const t = toll(o); return { i, v: lostFight(o) || deadCounter(o) || deadRemoval(o) || deadMana(o) || deadSac(o) ? -1 : t != null ? sign * t : sign * (effects.estimate(g, o, ctx) + tie(o)) + (hits(o) ? 2 : 0) + feeds(o) }; }).filter(o => legal.includes(o.i)).sort((a, b) => b.v - a.v || a.i - b.i);
       const max = M.max != null ? M.max : Math.max(1, M.choose || 1), min = M.min != null ? Math.min(M.min, max) : max;
       const picks = [];
-      if (M.repeat) { const best = opts[0]; while (best && picks.length < max && (best.v > 0 || picks.length < min)) picks.push(best); }
+      // a308 game 87 (Riveteers Confluence: "You may put a land card from your hand or graveyard onto the battlefield tapped" chosen three
+      // times with no land card in either): a mode that puts a card of ours from a zone onto the battlefield is chosen no more times
+      // than there are such cards; the rest go to the next best mode
+      const capOf = o => { const xs = [].concat(M.options[o.i] || []).filter(Boolean); if (xs.length !== 1 || xs[0].op !== 'reanimate' || !xs[0].target || xs[0].target.who !== 'you') return Infinity;
+        const t = String(xs[0].text || '').toLowerCase(), m = /\bfrom your (hand or graveyard|graveyard or hand|hand|graveyard)\b/.exec(t); if (!m) return Infinity;
+        const f = Object.assign({}, xs[0].target.object || {}, { controller: null, zone: null });
+        const zs = m[1].split(' or '), fits = c => { try { return F.matches(g, f, c, ctx && ctx.src) !== false; } catch (_) { return true; } };
+        return zs.reduce((k, z) => k + (g.you[z] || []).filter(c => c !== (ctx && ctx.src) && fits(c)).length, 0); };
+      if (M.repeat) { const used = new Map();
+        for (const o of opts) { const cap = capOf(o); while (picks.length < max && (used.get(o) || 0) < cap && (o.v > 0 || picks.length < min)) { picks.push(o); used.set(o, (used.get(o) || 0) + 1); } }
+        if (picks.length < min && opts[0]) while (picks.length < min) picks.push(opts[0]); }
       else {
         // house C13 / C36 / C61 (Black Market Connections at 6 and at 3 life, Caesar's "draw a card and lose 1 life" at 1 life): the
         // life a mode costs its own chooser is counted: a mode that is not required is left when it takes the life total under a

@@ -588,5 +588,38 @@ row('For the Common Good', () => {
   }
 });
 
+console.log('"Target opponent discards two cards" goes to an opponent holding cards, not the default one with an empty hand (a308 game 53: Heartless Pillage at Ezio\'s empty hand)');
+row('Heartless Pillage', () => {
+  const { H } = turn(['Heartless Pillage', 'Swamp x20', 'Craw Wurm x5'], ['Hill Giant x5', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Swamp', 3); H.put('me:Heartless Pillage', 'hand');
+    for (const s of ['op', 'op2']) { const h = H.G(s); h.you.hand.slice().forEach(o => h.move(o, 'library')); if (s === 'op2') h.you.library.filter(o => o.def.name === 'Hill Giant').slice(0, 3).forEach(o => h.move(o, 'hand')); }
+    H.G('op').you.life = 20; H.G('op2').you.life = 30;
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+  }, ['Hill Giant x5', 'Plains x8']);
+  check('op (least life) has no cards: op2 discards two', H.G('op2').you.hand.length === 1, [H.G('op').you.hand.length, H.G('op2').you.hand.length]);
+});
+
+console.log('"Choose three. You may choose the same mode more than once": a mode that puts a land card from hand or graveyard onto the battlefield is not chosen more times than there are such cards (a308 game 87: Riveteers Confluence, modes 3, 3 and 3 with no land card)');
+row('Riveteers Confluence', () => {
+  for (const gyLand of [false, true]) {
+    const { log } = turn(['Riveteers Confluence', 'Swamp x5', 'Mountain x5', 'Forest x5', 'Craw Wurm x5'], ['Hill Giant', 'Plains x8'], (H, g) => {
+      for (const l of ['Swamp', 'Swamp', 'Mountain', 'Forest', 'Forest']) H.put('me:' + l); H.put('me:Riveteers Confluence', 'hand'); H.put('op:Hill Giant');
+      if (gyLand) H.put('me:Forest', 'graveyard');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const m = log.find(s => /choosing modes/.test(s)) || '', threes = (m.replace(/ of \d+$/, '').match(/\b3\b/g) || []).length;
+    check(gyLand ? 'one land card in the graveyard: the land mode once' : 'no land card: the land mode not chosen', !!m && threes === (gyLand ? 1 : 0), log);
+  }
+});
+
+console.log('"{B}: Return all cards exiled with Asmodeus to their owner\'s hand and you lose that much life" is not activated with nothing exiled with it (a308 game 47: Asmodeus the Archfiend beside K\'rrik, twelve activations paid in life, 22 to 2)');
+row('Asmodeus the Archfiend', () => {
+  const { g, log } = turn(["Asmodeus the Archfiend", "K'rrik, Son of Yawgmoth", 'Swamp x20', 'Craw Wurm x5'], ['Plains x8'], (H, g) => {
+    puts(H, 'me', 'Swamp', 6); H.put('me:Asmodeus the Archfiend', 'hand'); H.put("me:K'rrik, Son of Yawgmoth"); g.you.life = 22;
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  check('cast after the draw, nothing exiled with it: the return not activated', log.some(s => /cast Asmodeus/.test(s)) && !log.some(s => /activate Asmodeus the Archfiend: \{B\}: Return/.test(s)), [g.you.life, log.slice(0, 8)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
