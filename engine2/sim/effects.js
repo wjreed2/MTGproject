@@ -12730,7 +12730,11 @@ const OPS = {
       // the extra turn this made is the next turn this player takes (500.7); "your next end step" is this player's next one
       const made = g.turnSeq || 0, want = made + (g.table && g.table.active !== g ? 1 : 0), text = 'At the beginning of ' + (rd.when === 'that_turn_end' ? "that turn's end step" : 'your next end step') + ', you lose the game';
       const src = ctx.src;
-      const f = () => { if (rd.when === 'that_turn_end' ? !(g.extraTurnNow && (g.turnSeq || 0) > made) : (g.turnSeq || 0) < want) { g.endStep.push(f); return; } g.queueDelayed(src, text, { run: go }); };
+      // (a306 seed-77306 g32: that turn ended before its end step, Obeka, Brute Chronologist, 723.1: the trigger is gone with it,
+      // losesGame.ended set as the turn is ended, pilot.js endTheTurn)
+      const f = () => { if (f.losesGame.ended != null && (g.turnSeq || 0) > f.losesGame.ended) return;
+        if (rd.when === 'that_turn_end' ? !(g.extraTurnNow && (g.turnSeq || 0) > made) : (g.turnSeq || 0) < want) { g.endStep.push(f); return; } g.queueDelayed(src, text, { run: go }); };
+      f.losesGame = { when: rd.when, made, want };   // (pilot.js endLossDue: the AI ends a turn whose end step would cost it the game)
       g.endStep.push(f);
       g.note(`    ${g.name} will lose the game at the beginning of ${rd.when === 'that_turn_end' ? "that turn's" : 'their next'} end step`);
       return true;

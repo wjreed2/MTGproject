@@ -466,5 +466,19 @@ row('Pact of Negation', () => {
   }
 });
 
+console.log('A turn whose end step would cost us the game is ended first by our own end-the-turn ability (a306 seed-77306 g32: Final Fortune with Obeka)');
+row('Obeka, Brute Chronologist', () => {
+  const H = table(['Final Fortune', 'Obeka, Brute Chronologist', 'Mountain x30']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+  puts(H, 'me', 'Mountain', 3); H.put('me:Obeka, Brute Chronologist'); const ff = H.put('me:Final Fortune', 'hand');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  const n0 = H.log(/./, 99999).length;
+  H.turn('me', { main1: () => { if (ff.zone === 'hand') { g.cast(ff, g.castable(ff)); H.settle(); } else real.mainPhase(g); }, main2: () => real.mainPhase(g) });
+  const log = H.log(/./, 99999).slice(n0).map(x => x.trim());
+  check('Obeka: the extra turn is ended before its end step, still in the game', !g.over && !g.lost && did(log, /activate Obeka/) && did(log, /extra turn/), log.filter(x => /Turn|cast|lose|end|Obeka|out/.test(x)));
+  H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+  check('Obeka: no Final Fortune loss left waiting for a later end step', !g.over && !(g.endStep || []).some(f => f && f.losesGame), (g.endStep || []).length);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

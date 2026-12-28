@@ -3765,6 +3765,16 @@ function makePilot(options) {
 
   /** house C46: this seat's turn is controlled by another seat's AI (Table#_ctlTurn): its turn is played to waste it. */
   const ctlWaste = g => !!(g.turnCtl && g.turnCtl.by !== g && !g.turnCtl.by.eliminated && !g.turnCtl.by._person);
+  const lossDueF = (g, f) => !!(f && f.losesGame && (f.losesGame.when === 'that_turn_end' ? !!g.extraTurnNow && (g.turnSeq || 0) > f.losesGame.made : (g.turnSeq || 0) >= f.losesGame.want));
+  const endLossDue = g => (g.endStep || []).some(f => lossDueF(g, f));
+  function endTheTurn(g) {
+    for (const o of g.bf) { if (o.phasedOut || o.neutered) continue;
+      for (const rec of o.def.activated || []) { if (!rec || !rec.a || !/\b(?:may )?end the turn\b/i.test(String(rec.a.text || '')) || !(rec.a.effects || []).some(e => e && e.op === 'skip_step')) continue;
+        let info = null; try { info = g.activatable(o, rec); } catch (_) { info = null; } if (!info) continue;
+        for (const f of g.endStep || []) if (lossDueF(g, f) && f.losesGame.ended == null) f.losesGame.ended = g.turnSeq || 0;   // (effects.js: gone once this turn is over)
+        g.activate(o, rec, info); return true; } }
+    return false;
+  }
   function mainPhase(g) {
     if (ctlWaste(g)) return;
     g.comboPieces = comboNames; g.comboNear = name => comboBonus(g, name) >= 60;
@@ -3888,6 +3898,10 @@ function makePilot(options) {
       if (cyc) { g.cycle(cyc.obj, cyc.cost, cyc.plan); continue; }
       break;
     }
+    // (a306 seed-77306 g32, Obeka, Brute Chronologist's controller lost to its own Final Fortune, "At the beginning of that turn's end
+    // step, you lose the game", with Obeka untapped: "{T}: The player whose turn it is may end the turn"): a turn whose end step would
+    // cost us the game is ended first, by an ability of ours that ends the turn
+    if (!g.over && g.phase === 'main2' && g.table && g.table.active === g && endLossDue(g)) endTheTurn(g);
     if (process.env.DEBUG_CMD && g.you.landsPlayed < g.landPlays() && g.you.hand.some(o => o.def.isLand)) g.note(`    [land-idle] ${g.you.landsPlayed}/${g.landPlays()} played, holding ${g.you.hand.filter(o => o.def.isLand).map(o => o.def.name).join(', ')} (${g.phase})`);
     if (process.env.DEBUG_CMD && g.commander && g.commander.zone === 'command') { const info = g.castable(g.commander, 'command'); if (info) g.note(`    [cmd-idle] ${g.commander.def.name} castable for ${info.cost.generic + info.cost.pips.length}, priority ${priority(g, g.commander)}, avail ${g.available()}, phase ${g.phase}`); }
     comboWatch(g);
@@ -6768,7 +6782,12 @@ function makePilot(options) {
       }
       return out;
     },
-    chooseAttackers(g) { return this.endAttackers(g, this.chooseAttackersT(g)); },
+    // (a306 seed-77306 g32): a creature whose {T} ends the turn stays home on a turn whose end step would cost us the game (endTheTurn)
+    chooseAttackers(g) { const l = this.endAttackers(g, this.chooseAttackersT(g));
+      if (!Array.isArray(l) || !g.table || g.table.active !== g || !endLossDue(g)) return l;
+      const ender = o => (o.def.activated || []).some(rec => rec && rec.a && rec.a.cost && rec.a.cost.tap && /\b(?:may )?end the turn\b/i.test(String(rec.a.text || '')) && (rec.a.effects || []).some(e => e && e.op === 'skip_step'));
+      const keep = l.filter(o => ender(o)); if (!keep.length) return l;
+      const k = keep[0]; if (g.attackPlan && g.attackPlan.delete) g.attackPlan.delete(k); return l.filter(o => o !== k); },
     // mix160 g39 (Silumgar held 19 creatures back at 15 life under an opponent's Angel's Trumpet, endToll): when the end-step toll on the
     // creatures that stay home is our life, more of those that can attack do, the biggest first, until it is less (or none is left)
     endAttackers(g, list) {
