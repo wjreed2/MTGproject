@@ -239,5 +239,19 @@ row('Simic Growth Chamber', () => {
   }
 });
 
+console.log('A spree mode that untaps all our creatures and adds a combat, or pumps them, is worth nothing with no creature of ours (r301 game 23: Great Train Heist cast for 3 with no creature after the Treasure mode was ruled out)');
+row('Great Train Heist (no creature, three lands)', () => {
+  for (const giant of [false, true]) {
+    const { log } = turn(['Great Train Heist', 'Hill Giant', 'Mountain x20'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', 3); H.put('me:Great Train Heist', 'hand'); if (giant) H.put('me:Hill Giant');
+      for (const o of g.bf) o.sick = false;
+      g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const cast = log.some(s => /cast Great Train Heist/.test(s));
+    if (!giant) check('no creature: not cast', !cast, log);
+    else check('a Hill Giant to attack with: cast', cast, log);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -26826,6 +26826,11 @@ function drawPunish(g, n) {
 }
 
 const REMOVAL_EST = new Set(['destroy', 'exile', 'bounce', 'tuck']);
+/** estimate: whether we control a creature now, or the list makes one (a token, a land or artifact animated: counted as one). */
+function ownCreatures(g, list) {
+  if ((list || []).some(x => x && (x.op === 'create_token' || x.op === 'become_creature' || x.op === 'animate' || x.op === 'reanimate' || x.op === 'put_onto_battlefield'))) return true;
+  try { return g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && !g.isForeign(o) && g.isCreature(o)); } catch (_) { return true; }
+}
 function estimate(g, list, ctx) {
   let v = 0; let dmgNone = false, exNone = false, sacNone = false, noOwnTgt = false;
   // house C17 (Daretti, Scrap Savant's "−2: Sacrifice an artifact. If you do, return target artifact card …" with no artifact):
@@ -26986,6 +26991,7 @@ function estimate(g, list, ctx) {
       case 'lose_life': case 'drain': if (s !== 'you') v += 1.5; break;
       case 'grant_keyword': if (/^(haste|double strike|infect)$/i.test(e.keyword || '')) v += 1; break;
       case 'pump': case 'put_counter': case 'extra_combat': {
+        if (e.op === 'extra_combat' && g.bf && !ownCreatures(g, list)) break;   // (the same: an additional combat with no creature of ours)
         // mix29 (Defile, "Target creature gets -1/-1 for each Swamp you control", cast with each opponent left holding no creature): an
         // aimed shrink (its own target, or the one its repeat holds) with no creature of a living opponent it could aim at is worth nothing
         if (e.op === 'pump' && e.pump && g.table && g.opps && /^-/.test(String(e.pump.t != null ? e.pump.t : e.pump.p)) && !/^\+|^[1-9]/.test(String(e.pump.p)) && !(e.target && e.target.object && e.target.object.all) && !(e.rd && (e.rd.eachAll || e.rd.onePlayer))) {
@@ -27018,7 +27024,12 @@ function estimate(g, list, ctx) {
           if (pk && !(pk.perms || []).length && !(pk.players || []).length) break;
         }
         v += 1; break; }
-      case 'add_mana': case 'untap': case 'play_from_zone': v += 1; break;
+      case 'add_mana': case 'untap': case 'play_from_zone': {
+        // r301 game 23 (Great Train Heist's "+ {2}{R} — Untap all creatures you control. If it's your combat phase, there is an
+        // additional combat phase …" bought with no creature of ours): untapping all our creatures, or a combat, with none is nothing
+        const f = e.op === 'untap' && e.target && e.target.object;
+        if (f && f.all && f.controller === 'you' && (f.types || []).length && f.types.every(t => t === 'creature') && g.bf && !ownCreatures(g, list)) break;
+        v += 1; break; }
       case 'extra_turn': v += 6; break;
       case 'monstrosity': { const o = ctx && ctx.src;          // nothing once monstrous; else the counters, plus what becoming monstrous does
         if (!o || o.monstrous || o.zone !== 'battlefield') break;
