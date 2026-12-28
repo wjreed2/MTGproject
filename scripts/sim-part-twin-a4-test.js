@@ -251,5 +251,16 @@ row('Rout', () => {
   }
 });
 
+console.log('A sweeper at low life counts an opponent\'s "its owner loses 2 life" for our own card it holds (a306 game 16: Force of Despair into Thieving Amalgam)');
+row('Force of Despair', () => {
+  for (const [life, held] of [[3, true], [10, false]]) {
+    const H = table(['Force of Despair', 'Hill Giant x20', 'Swamp x20'], ['Thieving Amalgam', 'Blood Artist', 'Plains x8']); const g = H.G('me'), o = H.G('op');
+    H.put('op:Thieving Amalgam').enteredTurn = 0; H.put('op:Blood Artist').enteredTurn = 0;   // (only the manifest entered this turn)
+    const c = g.you.library.find(x => x.def.name === 'Hill Giant'); const p = o.borrow(g, c, 'quiet'); o.manifest(p, false);
+    g.you.life = life; const sp = H.put('me:Force of Despair', 'hand');
+    check(`Force of Despair at ${life}: ${held ? 'held' : 'cast'}`, makePilot().freeCastGate(g, sp) === held, [o.bf.map(x => x.def.name + (x.stolen ? '*' : ''))]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
