@@ -594,6 +594,9 @@ function interpretText(text) {
   eat(/\b(?:that|which) (?:didn'?t|did not) attack or enter (?:the battlefield )?this turn\b/g, (g, o) => o.attackedKey !== g.turnKey && !enteredNow(g, o));
   // t326 (La Forge, Thoughtful as Ever): "that you've put a counter on this turn" (Game#putCounters obj.ctrPut: who, and the turn)
   eat(/\b(?:that|which) you'?ve put (?:a|one or more) counters? on this turn\b/g, (g, o) => { const c = o.ctrPut; return !!c && c.by === g && !!g.dmgKey && c.key === g.dmgKey(); });
+  // e302 game 6 (Forge of Heroes: "{T}: Choose target commander that entered this turn. Put a +1/+1 counter on it …", filed with the words
+  // as the target's object and no type): a commander on the battlefield that entered during this turn
+  eat(/^(?:target )?commander that entered (?:the battlefield )?this turn$/g, (g, o) => o.zone === 'battlefield' && !!o.isCommander && enteredNow(g, o));
   // T311 (Let the Galaxy Burn): "that didn't enter this turn" (Game obj.enteredTurn, as "that entered this turn")
   eat(/\b(?:that|which) (?:didn'?t|did not) enter (?:the battlefield )?this turn\b/g, (g, o) => !enteredNow(g, o));
   // T311 (Garna, the Bloodflame): "that were put there from anywhere this turn" (a graveyard card: Game#move obj.gyKey)

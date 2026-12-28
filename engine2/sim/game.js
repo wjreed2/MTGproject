@@ -11330,6 +11330,10 @@ class Game {
         const att = /^attacking$/i.test(String(ae.target.object.text || '').trim()), f = Object.assign({}, ae.target.object, { text: null, controller: null });
         if (!this.bf.concat(this.foreignBf()).some(o => o.zone === 'battlefield' && (!att || o.attacking) && (o.home || this).isCreature(o) && F.matches(o.home || this, f, o, obj) && effects.legalTarget(this, o, { src: obj }))) return null;
       } }
+    // e302 games 6 and 10 (Forge of Heroes: "{T}: Choose target commander that entered this turn …" tapped with none): no such commander,
+    // no activation (601.2c)
+    { const ce = (a.effects || []).find(e => e && e.target && e.target.n_targets && !e.target.up_to && e.target.object && /^target commander that entered (?:the battlefield )?this turn$/i.test(String(e.target.object.text || '').trim()));
+      if (ce && !this.bf.concat(this.foreignBf()).some(o => o.zone === 'battlefield' && !o.phasedOut && F.matches(o.home || this, Object.assign({}, ce.target.object, { controller: null }), o, obj) && effects.legalTarget(this, o, { src: obj }))) return null; }
     // c5c34c (The Animus): a become_target copy whose second target is a card in exile with a counter (Game#targetsAvailable)
     if ((a.effects || []).some(e => e && e.op === 'copy_permanent' && e.rd && e.rd.form === 'become_target' && e.rd.second && e.rd.second.exCtr) && !this.targetsAvailable(a.effects, obj)) return null;
     if (this.actTimingWhy(obj, rec, rd)) return null;

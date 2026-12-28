@@ -719,5 +719,18 @@ row('Kindred Summons', () => {
   check('two Hill Giants: cast, two more Giants put onto the battlefield', b.log.some(s => /cast Kindred Summons/.test(s)) && b.g.bf.filter(o => o.def.name === 'Hill Giant').length === 4, [b.log, b.H.bf('me')]);
 });
 
+console.log('"Choose target commander that entered this turn" can\'t be activated with none (e302 games 6 and 10: Forge of Heroes tapped on turn 5 with no commander entering)');
+row('Forge of Heroes', () => {
+  const H = table(['Forge of Heroes', 'Hill Giant x2', 'Plains x8'], ['Plains x8']); const g = H.G('me');
+  const fh = H.put('me:Forge of Heroes'); const hg = H.put('me:Hill Giant'); hg.isCommander = true; hg.enteredTurn = -5; hg.enteredTid = -5;
+  H.t.active = g; g.phase = 'main1';
+  const rec = fh.def.activated.find(r => /Choose target commander/.test(String((r.a || r).text || '')));
+  const a = g.activatable(fh, rec);
+  const hg2 = H.put('me:Hill Giant'); hg2.isCommander = true; g.dirty();
+  const b = g.activatable(fh, rec); const r = b ? H.activate('me:Forge of Heroes', fh.def.activated.indexOf(rec), { aim: hg2 }) : null;
+  check('the commander entered an earlier turn: not activatable', !a, !!a);
+  check('a commander that entered now: activatable, a +1/+1 counter on it', !!b && ((hg2.counters || {})['+1/+1'] || 0) === 1 && !((hg.counters || {})['+1/+1']), [!!b, r, hg2.counters, H.log(null, 5)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
