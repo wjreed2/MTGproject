@@ -6172,7 +6172,9 @@ function makePilot(options) {
       if (ex('target') && g.table) { const ps = g.livingOpps(); lead = ps.length > 1 ? ps.slice().sort((a, b) => playerThreat(g, b) - playerThreat(g, a))[0].game : null; }
       // Ward (702.21): a permanent whose ward we could not pay is a wasted target (last); one we can pay costs that much
       // less (the cheapest way of each instance, on the "unless" scale). The mana the spell itself takes is held back.
-      const reserve = g.casting && g.casting.obj && g.casting.obj.def ? g.casting.obj.def.mv || 0 : 0;
+      // (y301: the spell itself still in hand, not yet paid, as its castable check announces it: its mana is held back too)
+      const sp0 = src && src.def && !src.def.isPermanent && src.zone !== 'stack' && src.zone !== 'battlefield' ? src : null;
+      const reserve = g.casting && g.casting.obj && g.casting.obj.def ? g.casting.obj.def.mv || 0 : sp0 ? sp0.def.mv || 0 : 0;
       const wardV = new Map();
       for (const o of cands) { const c = o && !o.kind && o.home && o.home !== g ? WARD.costFor(g, o, reserve) : []; wardV.set(o, c === null ? Infinity : c.reduce((s, alts) => s + Math.min(...alts.map(a => wardCostValue(g, a, reserve))), 0)); }
       // Who it hurts: the most dangerous opponent's permanents (aimLead), and the creatures of an opponent who attacked us on
@@ -6197,6 +6199,10 @@ function makePilot(options) {
       const steal = REMOVAL_OPS.has(op) || op === 'gain_control';
       const taken = stackTaken(g, op === 'damage' ? FIGHT_OPS : steal ? TAKE_OPS : REMOVAL_OPS);
       const aimed = o => ((spread && spread.has(o)) || (taken && taken.has(o)) ? 1 : 0);
+      // y301 games 27, 73 and others (Snap, Swords to Plowshares, Curse of the Swine cast at Vren, the Relentless or Jin-Gitaxias with
+      // nothing left over for their Ward {2}: each countered): a spell of ours whose every target would be a ward we can't pay is not
+      // aimed (no target: its castable check fails, and it is not cast)
+      { const sp = (g.casting && g.casting.obj) || src; if (sp && sp.def && !sp.def.isPermanent && sp.zone !== 'battlefield' && !g.isHuman && cands.length && cands.every(o => wardV.get(o) === Infinity)) return []; }
       return cands.slice().sort((a, b) => (b === want) - (a === want) || lost(a) - lost(b) || shut(a) - shut(b) || aimed(a) - aimed(b) || val(b) - val(a)).slice(0, n);
     },
     /**

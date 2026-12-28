@@ -552,5 +552,16 @@ row('Obscura Charm', () => {
   check('Lavinia there: cast, Lavinia returned', b.log.some(s => /cast Obscura Charm/.test(s)) && b.H.bf('me').some(n => /^Lavinia/.test(n)), [b.log, b.H.bf('me')]);
 });
 
+console.log('A spell is not aimed at a permanent whose ward we can\'t pay after casting it (y301: Snap, Swords to Plowshares, Curse of the Swine at Vren, the Relentless or Jin-Gitaxias, each countered by Ward {2})');
+row('Vren, the Relentless', () => {
+  const go = n => { const H = table(['Swords to Plowshares', 'Plains x20'], ['Vren, the Relentless', 'Island x8']); const g = H.G('me');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    puts(H, 'me', 'Plains', n); H.put('me:Swords to Plowshares', 'hand'); H.put('op:Vren, the Relentless');
+    H.t.active = g; g.phase = 'main1'; H.cast('me:Swords to Plowshares', { noMana: true }); return { bf: H.bf('op'), hand: H.z('me', 'hand'), log: H.log(null, 6) }; };
+  const a = go(2), b = go(3);
+  check('two Plains (1 for it, 1 left for Ward {2}): kept in hand', a.hand.includes('Swords to Plowshares') && a.bf.includes('Vren, the Relentless'), a);
+  check('three Plains: cast, the ward paid, Vren exiled', !b.bf.includes('Vren, the Relentless'), b);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
