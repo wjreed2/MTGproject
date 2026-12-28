@@ -625,6 +625,9 @@ function makePilot(options) {
         // (a304 game 40: Run for Your Life, "One or two target creatures each gain haste … They can't be blocked this turn except
         // by creatures with haste", cast with its one creature under Lightning Greaves: evasion given is help too)
         if (e.op === 'restriction') return /^(?:cant_be_blocked|blocked_only_by)$/.test(e.restriction_kind || '');
+        // (r1 replay of a307 game 5: Legolas's Quick Reflexes, "Untap target creature. Until end of turn, it gains reach, hexproof, and …",
+        // cast at an opponent's Ragost with no creature of its own): an untap is help, unless the spell also takes it (Threaten's control)
+        if (e.op === 'untap') return !/\bgain control\b/i.test(String(d.text || '')) && !spellEffects(d).some(x => x && (TAKE_OPS.has(x.op) || x.op === 'tap' || x.op === 'fight' || x.op === 'damage'));
         return false; };
       out = aimed.length > 0 && aimed.every(good) && es.every(e => aimed.includes(e) || !(e.target && /^(?:target_|each_opp|opp)/.test(String(e.target.who || ''))));
     }
@@ -1488,7 +1491,8 @@ function makePilot(options) {
     // a212 game 2 (Relentless Assault cast before combat: the extra combat came first, and the attackers it had tapped sat out the
     // turn's own combat): "untap all creatures that attacked this turn" with an additional combat is cast once a creature of ours
     // has attacked this turn
-    if (!d.isPermanent && g.table && /\buntap all creatures that attacked this turn\b/i.test(String(d.text || '')) && /\badditional combat phase\b/i.test(String(d.text || ''))
+    // (a308 game 80: Overpowering Attack, "Untap all creatures you control that attacked this turn", cast before combat the same way)
+    if (!d.isPermanent && g.table && /\buntap all creatures (?:you control )?that attacked this turn\b/i.test(String(d.text || '')) && /\badditional combat phase\b/i.test(String(d.text || ''))
       && !g.bf.some(o => (o.home || g) === g && g.isCreature(o) && o.attackedKey === g.turnKey)) return -1;
     // house C21 (Minds Aglow cast on turn 1 with nothing left to pay: a card and a mana for no draw): join forces (Game#joinForces)
     // pays what is left after the spell, so it is cast with at least two mana to spare
@@ -4384,8 +4388,10 @@ function makePilot(options) {
         if (sum >= g.saddleOf(m)) g.saddle(m, riders);
       }
     },
+    // (a308 game 46: Legolas's Quick Reflexes, its reach, hexproof and tap trigger riding on the untap, aimed at an opponent's tapped
+    // Elvish Archdruid beside two untapped creatures of its own): ours before anyone else's
     chooseUntap(g, cands, n) {
-      const score = o => (g.isCreature(o) && hasTapAbility(g, o) ? 30 : 0) + (o.def.manaAbilities.length || o.def.intrinsicMana.length ? 10 : 0) + (g.isCreature(o) ? 1 : 0);
+      const score = o => (g.isForeign(o) ? 0 : 100) + (g.isCreature(o) && hasTapAbility(g, o) ? 30 : 0) + (o.def.manaAbilities.length || o.def.intrinsicMana.length ? 10 : 0) + (g.isCreature(o) ? 1 : 0);
       return cands.slice().sort((a, b) => score(b) - score(a)).slice(0, n);
     },
     /**

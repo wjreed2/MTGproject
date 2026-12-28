@@ -621,5 +621,28 @@ row('Asmodeus the Archfiend', () => {
   check('cast after the draw, nothing exiled with it: the return not activated', log.some(s => /cast Asmodeus/.test(s)) && !log.some(s => /activate Asmodeus the Archfiend: \{B\}: Return/.test(s)), [g.you.life, log.slice(0, 8)]);
 });
 
+console.log('"Untap all creatures you control that attacked this turn … an additional combat phase" waits for a creature of ours to have attacked (a308 game 80: Overpowering Attack cast before combat, its extra combat first and the attackers tapped for the turn\'s own)');
+row('Overpowering Attack', () => {
+  const { log } = turn(['Overpowering Attack', 'Hill Giant', 'Mountain x20', 'Craw Wurm x5'], ['Plains x8'], (H, g) => {
+    puts(H, 'me', 'Mountain', 5); H.put('me:Overpowering Attack', 'hand'); H.put('me:Hill Giant');
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  const ci = log.findIndex(s => /cast Overpowering Attack/.test(s)), ai = log.findIndex(s => /attack with Hill Giant/.test(s));
+  check('cast after Hill Giant attacked (not before combat), and Hill Giant attacks twice', ci > ai && ai >= 0 && log.filter(s => /attack with Hill Giant/.test(s)).length === 2, log);
+});
+
+console.log('"Untap target creature. Until end of turn, it gains reach, hexproof, and …" is help: not cast at an opponent\'s creature (replay of a307 game 5: Legolas\'s Quick Reflexes on Rocco\'s Ragost; a308 game 46: on Lathril\'s Elvish Archdruid beside two creatures of its own)');
+row("Legolas's Quick Reflexes", () => {
+  for (const mine of [false, true]) {
+    const { H, log } = turn(["Legolas's Quick Reflexes", 'Grizzly Bears', 'Forest x20', 'Craw Wurm x5'], ['Llanowar Elves', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Forest', 3); H.put("me:Legolas's Quick Reflexes", 'hand'); H.put('op:Llanowar Elves').tapped = true; if (mine) H.put('me:Grizzly Bears');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    }, ['Plains x8']);
+    const ci = log.findIndex(s => /cast Legolas/.test(s));
+    if (mine) check('a creature of ours: aimed at Grizzly Bears, not the opponent\'s tapped Llanowar Elves', ci < 0 || /targeting Grizzly Bears/.test(log[ci + 1] || ''), log);
+    else check('no creature of ours: not cast', ci < 0, log);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
