@@ -1159,7 +1159,9 @@ function makePilot(options) {
     if (DEAD_MAG.has(e.op) && e.n && (e.n.kind === 'count' || (e.n.kind === 'variable' && /\b(?:greatest|highest|total|number of)\b/i.test(String(e.n.formula || '')) && !/\bx\b/i.test(String(e.n.formula || '')))) && zero(e.n)) return true;   // (mix11 One with the Machine with no artifact: a counted formula, never X)
     // Overrun / Haze of Rage with no creature of ours: a pump, keyword or counter on each permanent we control, and none there
     // (house33 mix44, Start Your Engines: "Vehicles you control become artifact creatures until end of turn" with no Vehicle: change_type too)
-    if ((e.op === 'pump' || e.op === 'grant_keyword' || e.op === 'put_counter' || e.op === 'change_type') && f && f.all && f.controller === 'you' && !f.zone) {
+    // (e302 game 60, Kenrith, the Returned King's "{R}: All creatures gain trample and haste until end of turn" five times a turn: a
+    // keyword for every creature is ours to judge by our own)
+    if ((e.op === 'pump' || e.op === 'grant_keyword' || e.op === 'put_counter' || e.op === 'change_type') && f && f.all && (f.controller === 'you' || (!f.controller && e.op === 'grant_keyword' && (f.types || []).length === 1 && f.types[0] === 'creature')) && !f.zone) {
       // tw a34 game 169 (Shalai, Voice of Plenty's "{4}{G}{G}: Put a +1/+1 counter on each creature you control" under Solemnity): a
       // counter none of them can get (Table#counterBanWhy) is none
       // tw r9 game 176 (Goro-Goro and Satoru's "{1}{R}: Creatures you control gain haste until end of turn." activated again, a Treasure

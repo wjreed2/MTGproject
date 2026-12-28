@@ -744,5 +744,36 @@ row('pump after combat', () => {
   });
 });
 
+console.log('"Create a tapped token that\'s a copy of target token that entered this turn" can\'t be activated with none (e302 game 1: Romana II, "nothing to copy")');
+row('Romana II', () => {
+  const H = table(['Romana II', 'Plains x8'], ['Plains x8']); const g = H.G('me');
+  puts(H, 'me', 'Plains', 2); const ro = H.put('me:Romana II'); ro.sick = false;
+  H.t.active = g; g.phase = 'main1';
+  const rec = ro.def.activated.find(r => /copy of target token/.test(String((r.a || r).text || '')));
+  const a = g.activatable(ro, rec);
+  check('no token: not activatable', !a, !!a);
+});
+
+console.log('"All creatures gain trample and haste until end of turn" is not activated again once ours all have both (e302 game 60: Kenrith, the Returned King, five times a turn)');
+row('Kenrith, the Returned King', () => {
+  const { log } = turn(['Kenrith, the Returned King', 'Hill Giant', 'Mountain x20'], ['Hill Giant', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Mountain', 4); H.put('me:Kenrith, the Returned King'); H.put('me:Hill Giant'); H.put('op:Hill Giant');
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  const n = log.filter(s => /activate Kenrith, the Returned King: \{R\}: All creatures gain trample and haste/.test(s)).length;
+  check('at most once', n <= 1, log);
+});
+
+console.log('"Create a token that\'s a copy of target nonlegendary creature you control" can\'t be activated with only legendary ones (f301 game 12: Kiki-Jiki, Mirror Breaker, "nothing to copy")');
+row('Kiki-Jiki, Mirror Breaker', () => {
+  const H = table(['Kiki-Jiki, Mirror Breaker', 'Isamaru, Hound of Konda', 'Hill Giant', 'Plains x8'], ['Plains x8']); const g = H.G('me');
+  const kj = H.put('me:Kiki-Jiki, Mirror Breaker'); kj.sick = false; H.put('me:Isamaru, Hound of Konda');
+  H.t.active = g; g.phase = 'main1';
+  const rec = kj.def.activated[0];
+  const a = g.activatable(kj, rec); H.put('me:Hill Giant'); g.dirty(); const b = g.activatable(kj, rec);
+  check('only Isamaru (legendary) beside it: not activatable', !a, !!a);
+  check('a Hill Giant too: activatable', !!b, !!b);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -11316,9 +11316,11 @@ class Game {
     // activated, "nothing to copy"): a target creature of ours (another one, if it says so), with none, is no activation (601.2c). Only
     // the creature and "another" are asked: any further words of the target are left to the resolution
     { const ty = e => e && e.target && e.target.n_targets && !e.target.up_to && e.target.who === 'you' && e.target.object && e.target.object.controller === 'you'
-        && !e.target.object.all && !e.target.object.zone && (e.target.object.types || []).length === 1 && e.target.object.types[0] === 'creature' && /\btarget creature you control\b/i.test(String(e.text || ''));
+        && !e.target.object.all && !e.target.object.zone && (e.target.object.types || []).length === 1 && e.target.object.types[0] === 'creature' && /\btarget (?:nonlegendary )?creature you control\b/i.test(String(e.text || ''));
       const ye = (a.effects || []).find(ty);
-      if (ye && this.table && !this.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && this.isCreature(o) && !this.isForeign(o) && (!ye.target.object.other || o !== obj) && effects.legalTarget(this, o, { src: obj }))) return null; }
+      // (f301 game 12, Kiki-Jiki, Mirror Breaker's "… a copy of target nonlegendary creature you control" with only legendary ones: "nothing to copy")
+      const nonLeg = ye && /^nonlegendary$/i.test(String(ye.target.object.text || '').trim());
+      if (ye && this.table && !this.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && this.isCreature(o) && !this.isForeign(o) && (!ye.target.object.other || o !== obj) && !(nonLeg && o.def.isLegendary) && effects.legalTarget(this, o, { src: obj }))) return null; }
     // b301 game 56 (Mishra's Foundry's "{1}, {T}: Target attacking Assembly-Worker gets +2/+2 until end of turn", activated in main 1):
     // a target that must be attacking, with no attacking creature of that kind, is no activation (601.2c)
     // (d301 game 21, Mishra's Factory's "{T}: Target Assembly-Worker creature gets +1/+1 until end of turn" activated with none, aimed at
@@ -11332,7 +11334,8 @@ class Game {
       } }
     // e302 games 6 and 10 (Forge of Heroes: "{T}: Choose target commander that entered this turn …" tapped with none): no such commander,
     // no activation (601.2c)
-    { const ce = (a.effects || []).find(e => e && e.target && e.target.n_targets && !e.target.up_to && e.target.object && /^target commander that entered (?:the battlefield )?this turn$/i.test(String(e.target.object.text || '').trim()));
+    // (e302 game 1, Romana II's "{1}, {T}: Create a tapped token that's a copy of target token that entered this turn", "nothing to copy")
+    { const ce = (a.effects || []).find(e => e && e.target && e.target.n_targets && !e.target.up_to && e.target.object && /^(?:target )?(?:commander|token) that entered (?:the battlefield )?this turn$/i.test(String(e.target.object.text || '').trim()));
       if (ce && !this.bf.concat(this.foreignBf()).some(o => o.zone === 'battlefield' && !o.phasedOut && F.matches(o.home || this, Object.assign({}, ce.target.object, { controller: null }), o, obj) && effects.legalTarget(this, o, { src: obj }))) return null; }
     // c5c34c (The Animus): a become_target copy whose second target is a card in exile with a counter (Game#targetsAvailable)
     if ((a.effects || []).some(e => e && e.op === 'copy_permanent' && e.rd && e.rd.form === 'become_target' && e.rd.second && e.rd.second.exCtr) && !this.targetsAvailable(a.effects, obj)) return null;
