@@ -6790,11 +6790,23 @@ function makePilot(options) {
             // (mix149 Krydle of Baldur's Gate, "whenever you attack": a subject this check cannot read is not a gap of the card)
             const s0 = g.skip; let fit = hit; if (!hit) { g.skip = () => {}; try { fit = !t.subject || F.matches(g, other ? Object.assign({}, t.subject, { zone: null }) : t.subject, a, o) !== false; } catch (_) { fit = false; } finally { g.skip = s0; } }
             if (fit) n += k; } }
+        // (a305 seed-77305 g13, Aminatou at 10 life attacking with six Zombies and The Void into an opponent's Elesh Norn, "Whenever a
+        // source an opponent controls deals damage to you or a permanent you control, that source's controller loses 2 life unless they
+        // pay {1}"): each attacker sent at that player deals it damage, blocked or not (unlessPay: the mana that buys them off)
+        if (!cards) { const p = g.attackPlan && g.attackPlan.get && g.attackPlan.get(a), h = p && p.game;
+          if (h && !h.eliminated) for (const o of h.bf) { if (o.phasedOut) continue;
+            for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'dealt_damage' || t.controller_scope !== 'opponent' || t.condition || t.once_each_turn) continue;
+              for (const e of r.a.effects || []) { if (!e || e.op !== 'lose_life' || e.condition || !e.n || e.n.kind !== 'fixed') continue;
+                const m = /^that source's controller loses \d+ life(?: unless they pay \{(\d+)\})?$/i.exec(String(e.text || '').trim()); if (!m) continue;
+                n += +e.n.value || 0; if (m[1]) unlessPay.push({ a, cost: +m[1], v: +e.n.value || 0 }); } } } }
         return n; };
+      const unlessPay = [];
       // (mix172 g32, Faramir, Prince of Ithilien attacking with a dozen Soldiers beside its own Kindred Discovery, "Whenever a creature you
       // control of the chosen type enters or attacks, draw a card", and 32 cards left: decked): the same trim for the cards those
       // forced draws take, against our library
-      const trim = (l, cards, cap) => { const tolls = new Map(l.map(a => [a, tollOf(a, cards)]));
+      const trim = (l, cards, cap) => { unlessPay.length = 0; const tolls = new Map(l.map(a => [a, tollOf(a, cards)]));
+        // (the mana we hold pays the cheapest "unless they pay" tolls off, the biggest loss first)
+        if (!cards && unlessPay.length) { let m = g.available(); for (const u of unlessPay.slice().sort((x, y) => y.v / y.cost - x.v / x.cost)) { if (m < u.cost) break; m -= u.cost; tolls.set(u.a, tolls.get(u.a) - u.v); } }
         let tot = [...tolls.values()].reduce((k, v) => k + v, 0); if (tot < cap) return l;
         const out = l.slice(), drop = out.filter(a => tolls.get(a) > 0).sort((x, y) => g.combatPower(x) - g.combatPower(y));
         for (const a of drop) { if (tot < cap) break; out.splice(out.indexOf(a), 1); tot -= tolls.get(a); if (g.attackPlan && g.attackPlan.delete) g.attackPlan.delete(a); }

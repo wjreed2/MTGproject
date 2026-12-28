@@ -433,5 +433,16 @@ row('Love on the Battlefield', () => {
   check('Love: both attackers get a +1/+1 counter', g.bf.filter(o => o.def.name === 'Hill Giant' && (o.counters || {})['+1/+1'] === 1).length === 2, log.filter(x => /Love|counter|attack/.test(x)));
 });
 
+console.log('Attackers sent at an opponent\'s Elesh Norn ("that source\'s controller loses 2 life unless they pay {1}") are cut to what our life and mana bear (a305 seed-77305 g13)');
+row('Elesh Norn // The Argent Etchings', () => {
+  for (const [life, lands, want] of [[6, 0, 2], [6, 2, 4], [6, 5, 5], [11, 0, 5]]) {
+    const H = table(['Hill Giant x5', 'Swamp x30'], ['Elesh Norn // The Argent Etchings', 'Island x8']); const g = H.G('me'), o = H.G('op');
+    H.put('op:Elesh Norn // The Argent Etchings'); const gs = []; for (let i = 0; i < 5; i++) gs.push(H.put('me:Hill Giant')); puts(H, 'me', 'Swamp', lands); g.you.life = life;
+    const real = makePilot(), p = Object.assign({}, real, { chooseAttackers0: g => { const pl = g.attackPlan = new Map(), seat = g.opps.find(x => x.game === o); for (const a of gs) pl.set(a, seat); return gs.slice(); } });
+    const out = p.chooseAttackersT.call(p, g);
+    check(`five Hill Giants at Elesh Norn's player, ${life} life and ${lands} mana: ${want} sent`, out.length === want, out.length);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
