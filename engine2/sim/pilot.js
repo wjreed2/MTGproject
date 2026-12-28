@@ -4749,14 +4749,20 @@ function makePilot(options) {
       // a308 game 87 (Riveteers Confluence: "You may put a land card from your hand or graveyard onto the battlefield tapped" chosen three
       // times with no land card in either): a mode that puts a card of ours from a zone onto the battlefield is chosen no more times
       // than there are such cards; the rest go to the next best mode
-      const capOf = o => { const xs = [].concat(M.options[o.i] || []).filter(Boolean); if (xs.length !== 1 || xs[0].op !== 'reanimate' || !xs[0].target || xs[0].target.who !== 'you') return Infinity;
+      // (r2 replay of a308 game 84: Unite the Coalition, "Exile target player's graveyard" chosen five times): a mode that exiles a target
+      // player's whole graveyard is chosen once per opponent with a card in it
+      const capOf = o => { const xs = [].concat(M.options[o.i] || []).filter(Boolean);
+        if (xs.length === 1 && xs[0].op === 'exile' && xs[0].target && /^target_(?:player|opponent)$/.test(String(xs[0].target.who || '')) && xs[0].target.object && xs[0].target.object.all && xs[0].target.object.zone === 'graveyard')
+          return g.table ? g.livingOpps().filter(p => p.game && p.game.you.graveyard.length).length : 1;
+        if (xs.length !== 1 || xs[0].op !== 'reanimate' || !xs[0].target || xs[0].target.who !== 'you') return Infinity;
         const t = String(xs[0].text || '').toLowerCase(), m = /\bfrom your (hand or graveyard|graveyard or hand|hand|graveyard)\b/.exec(t); if (!m) return Infinity;
         const f = Object.assign({}, xs[0].target.object || {}, { controller: null, zone: null });
         const zs = m[1].split(' or '), fits = c => { try { return F.matches(g, f, c, ctx && ctx.src) !== false; } catch (_) { return true; } };
         return zs.reduce((k, z) => k + (g.you[z] || []).filter(c => c !== (ctx && ctx.src) && fits(c)).length, 0); };
-      if (M.repeat) { const used = new Map();
-        for (const o of opts) { const cap = capOf(o); while (picks.length < max && (used.get(o) || 0) < cap && (o.v > 0 || picks.length < min)) { picks.push(o); used.set(o, (used.get(o) || 0) + 1); } }
-        if (picks.length < min && opts[0]) while (picks.length < min) picks.push(opts[0]); }
+      if (M.repeat) { const used = new Map(), take = o => { picks.push(o); used.set(o, (used.get(o) || 0) + 1); };
+        for (const o of opts) { const cap = capOf(o); while (picks.length < max && (used.get(o) || 0) < cap && o.v > 0) take(o); }
+        for (const o of opts) { const cap = capOf(o); while (picks.length < min && (used.get(o) || 0) < cap) take(o); }   // (the required rest: the next best mode not yet used up)
+        while (picks.length < min && opts[0]) take(opts[0]); }
       else {
         // house C13 / C36 / C61 (Black Market Connections at 6 and at 3 life, Caesar's "draw a card and lose 1 life" at 1 life): the
         // life a mode costs its own chooser is counted: a mode that is not required is left when it takes the life total under a

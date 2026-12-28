@@ -671,5 +671,18 @@ row('Divine Reckoning', () => {
   }
 });
 
+console.log('"Choose five. You may choose the same mode more than once": "Exile target player\'s graveyard" no more times than opponents with a card in theirs (replay of a308 game 84: Unite the Coalition, that mode five times)');
+row('Unite the Coalition', () => {
+  const H = table(['Unite the Coalition', 'Plains x8'], ['Hill Giant x3', 'Plains x8']); const g = H.G('me');
+  H.put('op:Hill Giant', 'graveyard'); H.put('op2:Plains', 'graveyard');
+  const sp = H.put('me:Unite the Coalition', 'hand'), e = sp.def.statics.flatMap(r => r.a.effects || []).find(x => x.op === 'modal');
+  // (as effects.js hands it over, read/modal.js repeat; the graveyard mode first and the phase-out mode second, both worth nothing
+  // here, as every mode was in that game: the required five filled from the first)
+  const sub = Object.assign({}, e, { modes: Object.assign({}, e.modes, { options: [e.modes.options[2], e.modes.options[0]], min: 5, max: 5, choose: 5, repeat: true }) });
+  const real = makePilot(); const picks = real.chooseModes(g, sub, { src: sp });
+  const gy = picks.filter(i => i === 0).length;
+  check('two opponents with cards in their graveyards: the graveyard mode at most twice of five', picks.length === 5 && gy <= 2, picks);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
