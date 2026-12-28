@@ -2027,7 +2027,10 @@ function makePilot(options) {
       // (a305 game 5, Minions' Murmurs at 10 life with 13 creatures: "You draw X cards and you lose X life, where X is the number of
       // creatures you control"): a count of what is there now
       const cnt = x => { if (x.n.kind !== 'count') return 0; const s0 = g.skip; g.skip = () => {}; try { const v = F.quantity(g, x.n, { src: obj, phantom: true }, 0); return Number.isFinite(v) ? v : 0; } catch (_) { return 0; } finally { g.skip = s0; } };
-      const amt = x => x.n.kind === 'fixed' ? +x.n.value || 0 : /^the mana value of a commander you own on the battlefield or in the command zone$/i.test(String(x.n.formula || '').trim()) ? cmv() : cnt(x);
+      // (a306 seed-66306 g97, Painful Truths at 1 life: "You draw X cards and lose X life, where X is the number of colors of mana spent to
+      // cast this spell"): at least the colours its own pips ask for
+      const conv = x => x.n.kind === 'x' && /\bnumber of colou?rs of mana spent to cast this spell\b/i.test(String((d.cdf && d.cdf.formula) || x.text || '')) ? new Set([].concat((d.cost && d.cost.pips) || []).join('').replace(/[^WUBRG]/g, '').split('').filter(Boolean)).size : 0;
+      const amt = x => x.n.kind === 'fixed' ? +x.n.value || 0 : /^the mana value of a commander you own on the battlefield or in the command zone$/i.test(String(x.n.formula || '').trim()) ? cmv() : x.n.kind === 'x' ? conv(x) : cnt(x);
       const fixed = (d.statics || []).flatMap(x => (x.a && x.a.effects) || []).filter(x => x && x.op === 'lose_life' && !x.condition && (!x.target || x.target.who === 'you') && x.n).reduce((n, x) => n + amt(x), 0);
       if (fixed > 0 && fixed >= g.you.life && !lossMoot(g)) return true; }
     // (mix60, Flame Rift at 2 life: "deals 4 damage to each player"): a fixed damage to each player as large as our life, unless every

@@ -643,5 +643,11 @@ row('Rupture', () => {
   }
 });
 
+console.log('Painful Truths\' converge loss, at least the colours of its own pips, is a self-loss (a306 seed-66306 g97: Worf at 1 life, dead)');
+row('Painful Truths', () => {
+  const { g, log } = turn(['Painful Truths', 'Swamp x30'], null, (H, g) => { puts(H, 'me', 'Swamp', 3); H.put('me:Painful Truths', 'hand'); g.you.life = 1; });
+  check('at 1 life: Painful Truths held, alive', !did(log, /\] cast Painful Truths/) && g.you.life > 0, log.filter(x => /cast|out/.test(x)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
