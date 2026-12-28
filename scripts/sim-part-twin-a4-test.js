@@ -516,5 +516,16 @@ row('Mana Vault', () => {
   }
 });
 
+console.log('When one creature dying costs us our life, no attacker goes where a creature can block it (a305 seed-88305 g15: Bastion of Remembrance)');
+row('Bastion of Remembrance', () => {
+  for (const [life, bastion, want] of [[1, true, 0], [2, true, 2], [1, false, 2]]) {
+    const H = table(['Hill Giant', 'Serra Angel', 'Swamp x30'], ['Gilded Goose', 'Bastion of Remembrance', 'Island x8']); const g = H.G('me'), o = H.G('op');
+    H.put('op:Gilded Goose'); if (bastion) H.put('op:Bastion of Remembrance'); const gs = [H.put('me:Hill Giant'), H.put('me:Serra Angel')]; g.you.life = life; g.table.active = g;
+    const real = makePilot(), p = Object.assign({}, real, { chooseAttackers0: g => { const pl = g.attackPlan = new Map(), seat = g.opps.find(x => x.game === o); for (const a of gs) pl.set(a, seat); return gs.slice(); } });
+    const out = p.chooseAttackers.call(p, g);
+    check(`Hill Giant and Serra Angel at the Gilded Goose's player, ${life} life${bastion ? ' under Bastion' : ''}: ${want} sent`, out.length === want, out.map(x => x.def.name));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

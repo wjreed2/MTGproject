@@ -6791,7 +6791,15 @@ function makePilot(options) {
       return out;
     },
     // (a306 seed-77306 g32): a creature whose {T} ends the turn stays home on a turn whose end step would cost us the game (endTheTurn)
-    chooseAttackers(g) { const l = this.endAttackers(g, this.chooseAttackersT(g));
+    chooseAttackers(g) { let l = this.endAttackers(g, this.chooseAttackersT(g));
+      // (a305 seed-88305 g15, Atla Palani at 1 life attacking into an opponent's Gilded Goose beside its Bastion of Remembrance,
+      // "Whenever a creature you control dies, each opponent loses 1 life": the Goose chumped; a306 seed-77306 g41, Breya at 2 life into
+      // Poison-Tip Archer): when one creature dying costs us our life, no attacker a creature of theirs can block
+      if (Array.isArray(l) && l.length && g.table && g.table.active === g && !lossMoot(g)) { const per = deathToll(g, null);
+        if (per > 0 && per >= g.you.life) { const T = g.table;
+          const blockable = a => { const p = g.attackPlan && g.attackPlan.get && g.attackPlan.get(a), hs = p && p.game ? [p.game] : g.livingOpps().map(x => x.game);
+            return hs.some(h => h && !h.eliminated && h.bf.some(b => !b.phasedOut && h.isCreature(b) && !b.tapped && (() => { try { return T.canBlock(h, b, g, a); } catch (_) { return true; } })())); };
+          const keep = l.filter(a => !blockable(a)); for (const a of l) if (!keep.includes(a) && g.attackPlan && g.attackPlan.delete) g.attackPlan.delete(a); l = keep; } }
       if (!Array.isArray(l) || !g.table || g.table.active !== g || !endLossDue(g)) return l;
       const ender = o => (o.def.activated || []).some(rec => rec && rec.a && rec.a.cost && rec.a.cost.tap && /\b(?:may )?end the turn\b/i.test(String(rec.a.text || '')) && (rec.a.effects || []).some(e => e && e.op === 'skip_step'));
       const keep = l.filter(o => ender(o)); if (!keep.length) return l;
