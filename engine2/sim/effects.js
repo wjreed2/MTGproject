@@ -5748,7 +5748,9 @@ const OPS = {
         const who = rd.whose === 'you' ? g : (() => { const p = g.table ? chosenPlayer(g, e, ctx) : { self: true }; return p && (p.self ? g : p.opp && !p.opp.dead ? p.opp.game : null); })();
         if (!who) return false;
         const kinds = (e.target && e.target.object && e.target.object.types) || ['permanent'];
-        hit = who.bf.filter(o => onBf(o) && (o.home || who) === who && (kinds.includes('permanent') || kinds.some(k => (k === 'creature' ? who.isCreature(o) : o.def.types.has(k)))));
+        if (ctx.announcing) return false;
+        hit = who.bf.filter(o => onBf(o) && (o.home || who) === who && !(rd.nonland && who.isLandObj(o)) && (kinds.includes('permanent') || kinds.some(k => (k === 'creature' ? who.isCreature(o) : o.def.types.has(k)))));   // (rd.nonland: Teferi's Reproach)
+        if (rd.nonland && who !== g) g.note(`    all ${hit.length} nonland permanents ${who.name} controls phase out`);
         if (rd.whose === 'you' && kinds.includes('permanent')) { g.note(`    all ${hit.length} permanents ${g.name} controls phase out`); if (g.combat) g.combat = null; }
       }
     }
@@ -8210,6 +8212,9 @@ const OPS = {
     }
     // "You gain protection from everything until your next turn" (The One Ring): no damage reaches you, and nobody attacks you.
     if (rd.form === 'player_protection') {
+      // a306 g75 (Teferi's Reproach, rd.tp): the targeted opponent gains it, until that player's next turn
+      if (rd.tp) { const p = chosenPlayer(g, e, ctx); if (ctx.announcing) return !!p; const h = p && p.opp && !p.opp.dead ? p.opp.game : null; if (!h || h.eliminated) return false;
+        h.you.protected = true; g.note(`    ${h.name} has protection from everything until their next turn`); return true; }
       if (ctx.announcing) return false;
       g.you.protected = true; g.note('    you have protection from everything until your next turn');
       return true;
@@ -14852,6 +14857,9 @@ const OPS = {
     // "Until your next turn, your life total can't change" (Teferi's Protection; Perch Protection's two restriction records):
     // Game#lifeFrozen through this player's turnSeq now.
     if (rd.form === 'life_lock') {
+      // a306 g75 (Teferi's Reproach, read/restriction.js tp): the targeted opponent's life total, until that player's next turn
+      if (rd.tp) { const p = chosenPlayer(g, e, ctx); if (ctx.announcing) return !!p; const h = p && p.opp && !p.opp.dead ? p.opp.game : null; if (!h || h.eliminated) return false;
+        h.lifeLock = h.turnSeq || 0; g.note(`    until ${h.name}'s next turn, ${h.name}'s life total can't change`); return true; }
       if (ctx.announcing) return false;
       if (rd.unread) return skip(g, ctx, 'life total can\'t change for a duration other than until your next turn: not modelled');
       if (rd.until === 'eot') { g.lifeLockEot = g.table ? g.table.turnId() : 'solo'; g.note(`    until end of turn, ${g.name}'s life total can't change`); return true; }   // T32 (Flare of Fortitude)
@@ -25326,7 +25334,12 @@ function runList0(g, list, ctx) {
     ctx.tpNow = undefined;
     if (!ctx.announcing && g.table && playerWho(e) && ((ctx.tpPick && ctx.tpPick.has(e)) || (ctx.tpFollow && ctx.tpFollow.has(e)))) {
       const pick = ctx.tpPick && ctx.tpPick.has(e) ? ctx.tpPick.get(e) : ctx.tpFollow.get(e);
-      if (!playerLegal(g, pick)) { ctx.prevDid = false; continue; }
+      // a306 g75 (Teferi's Reproach: "Choose target opponent. Until that player's next turn, they gain protection from everything and their
+      // life total can't change. All nonland permanents they control phase out."): a player is a legal target as the resolution begins
+      // (608.2b); the protection the spell's own first step gives does not stop the rest of it
+      const pg = pick && (pick.self ? g : pick.opp && !pick.opp.dead ? pick.opp.game : null), okNow = playerLegal(g, pick);
+      if (!okNow && !(pg && !pg.eliminated && ctx.tpLegalSeen && ctx.tpLegalSeen.has(pg))) { ctx.prevDid = false; continue; }
+      if (okNow && pg) (ctx.tpLegalSeen = ctx.tpLegalSeen || new Set()).add(pg);
       const e0 = e;
       e = Object.assign({}, e, { target: Object.assign({}, e.target, { who: pick.self ? 'you' : 'target_opponent' }) });
       // The same effect still: its object targets and its player go with it.

@@ -284,5 +284,19 @@ row('Uldaros Theorix', () => {
       && g.you.graveyard.some(o => o.def.name === 'Island') && !did(log, /cast Divination/) && !H.skips().length, [log.filter(s => /Uldaros|exiles|cast|cop/.test(s)), H.skips()]);
 });
 
+console.log('"Choose target opponent. Until that player\'s next turn, they gain protection from everything and their life total can\'t change. All nonland permanents they control phase out." (a306 game 75: Teferi\'s Reproach gap; it gave its caster\'s own creature protection)');
+row("Teferi's Reproach", () => {
+  const H = table(["Teferi's Reproach", 'Plains x20'], ['Hill Giant', 'Wall of Omens', 'Plains x8'], ['Savannah Lions', 'Plains x8']); const g = H.G('me'), o = H.G('op'), o2 = H.G('op2');
+  puts(H, 'me', 'Plains', 3); const hg = H.put('op:Hill Giant'), wo = H.put('op:Wall of Omens'), pl = H.put('op:Plains'), sl = H.put('op2:Savannah Lions');
+  const sp = H.put("me:Teferi's Reproach", 'hand'); const info = g.castable(sp); g.cast(sp, info); H.settle();
+  const tgt = [o, o2].find(h => h.you.protected) || null, other = tgt === o ? o2 : o;
+  const mine = tgt === o ? [hg, wo] : [sl], land = tgt === o ? pl : null;
+  check('one opponent: protected, life locked, its nonland permanents phased out, its land not; the other opponent and the caster untouched; no gap',
+    !!tgt && tgt.lifeFrozen() && mine.every(x => x.phasedOut || x.zone === 'phased') && !(land && (land.phasedOut || land.zone === 'phased')) && !other.you.protected && !other.lifeFrozen() && !g.you.protected && !g.lifeFrozen() && !H.skips().length,
+    [tgt && tgt.name, hg.zone, wo.zone, pl.zone, sl.zone, o.you.protected, o2.you.protected, g.you.protected, H.skips()]);
+  if (tgt) { H.turn(tgt === o ? 'op' : 'op2');
+    check('at that player\'s next turn: protection and the life lock end, the permanents phase in', !tgt.you.protected && !tgt.lifeFrozen() && mine.every(x => x.zone === 'battlefield' && !x.phasedOut), [tgt.you.protected, tgt.lifeFrozen(), mine.map(x => x.zone)]); }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
