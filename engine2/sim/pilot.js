@@ -5416,6 +5416,14 @@ function makePilot(options) {
         const left = p => { const h = gameOf(p); return h && h.you ? h.you.life - pend(p) : 1; };
         if ((gameOf(first).you || {}).life > 0 && left(first) <= 0) { const alt = players.filter(p => p !== first && left(p) > 0).sort((a, b) => left(a) - left(b))[0]; if (alt) first = alt; }
       }
+      /* v302 game 65 (Boros Charm's "4 damage to target player or planeswalker" at Teval, whose Glacial Chasm prevents all damage that
+         would be dealt to them, beside two opponents it would reach): a player all of whose damage a standing shield of theirs prevents is passed over for one it reaches (a one-time,
+         partial or redirecting shield is not this) */
+      if (first && first.opp && players.length > 1) {
+        const PV = require('./prevent'), gameOf = p => (p.opp && (p.opp.game || p.opp)) || null;
+        const shut = p => { const h = gameOf(p); if (!h || !h.you) return false; try { return PV.standing(g).some(sh => sh.h === h && sh.rd.amount === 'all' && sh.rd.to && sh.rd.to.k === 'you' && !sh.rd.redirect && !sh.rd.then && !sh.rd.from && sh.rd.combat == null) && PV.apply(g, Math.max(1, per || 1), (ctx && ctx.src) || null, { pl: h }, { peek: true }) <= 0; } catch (_) { return false; } };
+        if (shut(first)) { const alt = players.find(p => p !== first && !shut(p)); if (alt) first = alt; }
+      }
       if (first && out.length < spec.n && (!spec.divided || left > 0 || out.length < (spec.min || 0))) out.push(first);
       for (const p of players) if (out.length < (spec.min || 0) && !out.includes(p)) out.push(p);
       for (const p of cs) if (out.length < (spec.min || 0) && !out.includes(p) && !p.self) out.push(p);

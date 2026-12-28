@@ -406,5 +406,15 @@ row('Witherbloom Charm', () => {
   check('with a Soldier token: cast, the token sacrificed', i >= 0 && /choosing mode 1 of 3/.test(b[i + 1] || '') && b.slice(i).some(s => /sacrifices? Soldier/.test(s)), b.slice(Math.max(0, i)));
 });
 
+console.log('Damage to a player is not aimed at one all of whose damage is prevented while another opponent can be hit (v302 game 65: Boros Charm at the Glacial Chasm player)');
+row('Boros Charm', () => {
+  const H = table(['Boros Charm', 'Mountain x20'], ['Glacial Chasm', 'Plains x8']); const g = H.G('me');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  H.put('op:Plains'); H.put('op:Plains'); H.put('op:Glacial Chasm');   // (its enters-trigger sacrifices a land: a Plains)
+  H.G('op').you.life = 5; H.G('op2').you.life = 40;
+  H.t.active = g; g.phase = 'main1'; H.cast('me:Boros Charm');
+  check('4 damage to the other opponent, none wasted on the shielded one', H.G('op2').you.life === 36 && H.G('op').you.life === 5, [H.life(), H.log(null, 6)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
