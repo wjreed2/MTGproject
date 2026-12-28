@@ -588,5 +588,13 @@ row('Demonic Consultation', () => {
   check('no win on an empty library: Consultation held', !did(log, /\] cast Demonic Consultation/) && g.you.library.length > 6, log.filter(x => /cast|exile/.test(x)));
 });
 
+console.log('Immortal Coil ("When there are no cards in your graveyard, you lose the game") is not cast into an empty graveyard (a306 seed-55306 g58: Jodah lost on the spot)');
+row('Immortal Coil', () => {
+  for (const gy of [0, 3]) {
+    const { g, log } = turn(['Immortal Coil', 'Hill Giant', 'Swamp x40'], null, (H, g) => { puts(H, 'me', 'Swamp', 4); H.put('me:Immortal Coil', 'hand'); for (let i = 0; i < gy; i++) H.put('me:Hill Giant', 'graveyard'); });
+    check(`graveyard of ${gy}: Coil ${gy ? 'cast' : 'held'}, still in the game`, did(log, /\] cast Immortal Coil/) === !!gy && !g.you.lost && !g.eliminated, log.filter(x => /cast|lose/.test(x)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
