@@ -190,7 +190,14 @@ function pactUnpayable(g, d) {
   if (srcs.length < need) return true;
   // …and enough of them make each colour it names ({3}{U}{U}: two blue sources)
   const cols = {}; for (const p of c.pips || []) if (typeof p === 'string' && /^[WUBRG]$/.test(p)) cols[p] = (cols[p] || 0) + 1;
-  for (const [k, n] of Object.entries(cols)) { let have = 0; for (const o of srcs) { let ps; try { ps = g.landProduces(o); } catch (_) { ps = null; } if (!ps || !ps.length || ps.includes(k)) have++; } if (have < n) return true; }
+  // (a305 seed-77405 g60, Slaughter Pact cast with two Mountains and Phyrexian Tower, "{T}, Sacrifice a creature: Add {B}{B}": a creature
+  // outlet is the sacrifice engine's, never planned as mana (Game#sources), so the upkeep's {2}{B} found no black): a colour only a
+  // mana ability that sacrifices a creature makes is not a source of it
+  const sacOnly = (o, k) => { const ms = (o.def.manaAbilities || []).map(r => (r && r.a) || r).filter(Boolean); if (!ms.length) return false;
+    const makes = a => (a.effects || []).some(e => e && e.op === 'add_mana' && String(e.mana || '').toUpperCase().includes(k));
+    const creatureSac = a => { const sc = a.cost && a.cost.sacrifice; return !!sc && [].concat(sc.types || []).includes('creature') && !/^this\b/i.test(sc.text || ''); };
+    return ms.some(a => makes(a) && creatureSac(a)) && !ms.some(a => makes(a) && !creatureSac(a)); };
+  for (const [k, n] of Object.entries(cols)) { let have = 0; for (const o of srcs) { let ps; try { ps = g.landProduces(o); } catch (_) { ps = null; } if ((!ps || !ps.length || ps.includes(k)) && !sacOnly(o, k)) have++; } if (have < n) return true; }
   return false;
 }
 function handCast(g, o) {

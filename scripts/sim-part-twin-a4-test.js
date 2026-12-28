@@ -669,5 +669,15 @@ row('Undead Sprinter', () => {
   }
 });
 
+console.log('A Pact\'s upkeep colour that only Phyrexian Tower\'s creature sacrifice makes is no source of it (a305 seed-77405 g60: Slaughter Pact, lost at the upkeep)');
+row('Phyrexian Tower', () => {
+  const P = require('../engine2/sim/pilot');
+  for (const [land, unpay] of [['Phyrexian Tower', true], ['Swamp', false]]) {
+    const H = table(['Slaughter Pact', 'Phyrexian Tower', 'Memnite', 'Mountain x20', 'Swamp x5']); const g = H.G('me');
+    H.put('me:Mountain'); H.put('me:Mountain'); H.put('me:' + land); H.put('me:Memnite'); const sp = H.put('me:Slaughter Pact', 'hand');
+    check(`two Mountains and a ${land}: Slaughter Pact's {2}{B} ${unpay ? 'unpayable' : 'payable'}`, P.pactUnpayable(g, sp.def) === unpay, P.pactUnpayable(g, sp.def));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
