@@ -2577,6 +2577,11 @@ function makePilot(options) {
   // (a permanent's enters or first-chapter draws too) loses the game, unless something of ours wins or saves us on an empty draw
   const decksUs = (g, obj) => {
     const d = obj && obj.def; if (!d || d.isLand) return false;
+    // (a306 seed-55306 g23, g91: Demonic Consultation cast as a tutor on turn 1 and turn 4, naming Force of Will, the one copy among the
+    // top six it exiles first: the whole library exiled, decked at the next draw): a singleton name in the top six (about 6 in the
+    // library's size, the order unknown) loses the game; cast only beside our own "you win the game" on an empty library
+    if (/\bexile the top six cards of your library, then reveal cards from the top of your library until you reveal a card with the chosen name\b/i.test(String(d.text || ''))
+      && !g.bf.concat(g.you.hand).some(o => o !== obj && o.def && /\byou win the game\b/i.test(String(o.def.text || '')) && /\blibrary\b/i.test(String(o.def.text || '')))) return true;
     // (tw a155 g6, Leveler: "When this creature enters, exile all cards from your library", cast into 51 cards and decked at the next
     // draw): our whole library exiled or milled is a draw past its end
     const n = (e, src) => { if (e && (e.op === 'exile' || e.op === 'mill') && !e.condition && e.target && (!e.target.who || e.target.who === 'you') && e.target.object && e.target.object.zone === 'library' && e.target.object.all && (!e.target.object.controller || e.target.object.controller === 'you') && !optional(src, e)) return g.you.library.length + 1;

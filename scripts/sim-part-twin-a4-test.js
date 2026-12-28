@@ -582,5 +582,11 @@ row('Scrapdiver Serpent', () => {
   check('attacking the artifact player beside an attack at another: still unblockable (op takes 5)', H2.G('op').you.life === 35, H2.G('op').you.life);
 });
 
+console.log('Demonic Consultation is not cast as a plain tutor: a singleton name in the top six exiles the whole library (a306 seed-55306 g23, g91: Najeela decked on turn 2)');
+row('Demonic Consultation', () => {
+  const { g, log } = turn(['Demonic Consultation', 'Hill Giant', 'Gray Ogre', 'Swamp x40'], null, (H, g) => { puts(H, 'me', 'Swamp', 3); H.put('me:Demonic Consultation', 'hand'); });
+  check('no win on an empty library: Consultation held', !did(log, /\] cast Demonic Consultation/) && g.you.library.length > 6, log.filter(x => /cast|exile/.test(x)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
