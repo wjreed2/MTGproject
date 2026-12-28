@@ -1597,6 +1597,14 @@ function hitsEachOfPlayer(e) {
   if (e.op === 'pump') return !!(e.pump && (+e.pump.p < 0 || +e.pump.t < 0) && !(+e.pump.p > 0) && !(+e.pump.t > 0));
   return /^(?:destroy|exile|bounce|tap|damage)$/.test(String(e.op || ''));
 }
+// a306 seed-66306 g78 (Corpse Augur): the effects of the ability `e` is in, when one of them is a loss of ours ("you") counted on the
+// graveyard of the player the ability targets (read/gy_whose.js gyOf 'tp')
+function ownLossOnTp(e, ctx) {
+  const d = ctx && ctx.src && ctx.src.def; if (!d) return null;
+  const owner = [].concat(d.triggers || [], d.activated || [], d.statics || []).find(r => r && r.a && (r.a.effects || []).includes(e));
+  const all = ((owner || {}).a || {}).effects || [];
+  return all.some(x => x && x !== e && x.op === 'lose_life' && x.target && x.target.who === 'you' && x.n && x.n.kind === 'count' && x.n.gyOf === 'tp') ? all : null;
+}
 function chosenPlayer(g, e, ctx, ai) {
   if (ctx.tpPick && ctx.tpPick.has(e)) return ctx.tpPick.get(e);
   if (!g.table || !ctx.announcing) return undefined;
@@ -1621,6 +1629,16 @@ function chosenPlayer(g, e, ctx, ai) {
       const os = g.livingOpps().filter(o => !o.game.playerHexproof(g) && playerLegal(g, { opp: o }, ctx && ctx.src)).map(o => [o, cnt(o)]);
       const o0 = g.targetOpp(), v0 = o0 ? cnt(o0) : -1, kill = os.filter(([o, v]) => v > 0 && v >= o.game.you.life).sort((a, b) => a[0].game.you.life - b[0].game.you.life)[0], most = os.slice().sort((a, b) => b[1] - a[1])[0];
       pick = kill ? { opp: kill[0] } : most && most[1] > v0 ? { opp: most[0] } : o0 ? { opp: o0 } : null;
+    }
+    // (a306 seed-66306 g78, Corpse Augur's dies trigger at 3 life: "you draw X cards and you lose X life, where X is the number of creature
+    // cards in target player's graveyard", aimed at the opponent with nine while another had none: dead): a loss of ours counted on the
+    // target player takes the player (us included) it gives most without killing us, else the least
+    else if (who === 'target_player' && !g.isHuman && !g.turnCtl && !g.pilot.chooseTargetPlayer && !(g.thatOpp && !g.thatOpp.dead) && ownLossOnTp(e, ctx)) {
+      const x = ownLossOnTp(e, ctx).find(x => x && x.op === 'lose_life' && x.target && x.target.who === 'you' && x.n && x.n.kind === 'count' && x.n.gyOf === 'tp');
+      const cnt = p => { try { return F.quantity(g, x.n, Object.assign(Object.create(ctx), { tpNow: p }), 0) || 0; } catch (_) { return 0; } };
+      const ps = [{ self: true }].concat(g.livingOpps().filter(o => !o.game.playerHexproof(g) && playerLegal(g, { opp: o }, ctx && ctx.src)).map(o => ({ opp: o }))).map(p => [p, cnt(p)]);
+      const safe = ps.filter(([, v]) => v < g.you.life).sort((a, b) => b[1] - a[1])[0], least = ps.slice().sort((a, b) => a[1] - b[1])[0];
+      pick = (safe || least || [null])[0];
     }
     else if (who === 'target_player' && g.pilot.chooseTargetPlayer) pick = g.pilot.chooseTargetPlayer(g, ctx, e, { self: aiSelf(e, ctx), exclude: ctx.tpExclude }) || null;
     else if (typeof ai === 'function' && !(who === 'target_opponent' && g.pilot.chooseTargetPlayer)) pick = ai() || null;   // (mix59: Phyrexian Grimoire's caller passes true, no chooser: the default pick below)

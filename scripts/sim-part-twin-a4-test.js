@@ -649,5 +649,15 @@ row('Painful Truths', () => {
   check('at 1 life: Painful Truths held, alive', !did(log, /\] cast Painful Truths/) && g.you.life > 0, log.filter(x => /cast|out/.test(x)));
 });
 
+console.log('Corpse Augur\'s "you draw X and lose X, X the creature cards in target player\'s graveyard" aims at a player it does not kill us with (a306 seed-66306 g78: Gisa at 3 life aimed it at nine cards)');
+row('Corpse Augur', () => {
+  for (const [life, want] of [[3, 0], [20, 6]]) {
+    const H = table(['Corpse Augur', 'Hill Giant x5', 'Swamp x20'], ['Gray Ogre x5', 'Plains x8']); const g = H.G('me');
+    for (let i = 0; i < 5; i++) H.put('op:Gray Ogre', 'graveyard'); for (let i = 0; i < 5; i++) H.put('me:Hill Giant', 'graveyard');
+    const a = H.put('me:Corpse Augur'); g.you.life = life; const h0 = g.you.hand.length; g.move(a, 'graveyard'); H.settle();
+    check(`at ${life} life (ours 6 with the Augur, op 5, op2 none): draws ${want}, alive`, g.you.hand.length - h0 === want && g.you.life === life - want, [g.you.hand.length - h0, g.you.life]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
