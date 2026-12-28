@@ -2095,7 +2095,10 @@ function moveFrom(g, e, ctx) {
       const cands = (f.controller === 'opp' ? [] : g.bf).concat(f.controller === 'you' ? [] : g.foreignBf())
         .filter(o => (!f.other || o !== ctx.src) && F.matches(o.home || g, any, o, ctx.src) && legalTarget(g, o, ctx) && has(o));
       if (!cands.length) return [];
-      const p = g.pilot.chooseCounterRemoval ? g.pilot.chooseCounterRemoval(g, cands, ctx.src) : cands[0];
+      // (u: Resourceful Defense's move "onto another target permanent you control" took Out of Time's time counters, which the pilot will
+      // not put on its own permanent: the pick is told it is a move and where to)
+      const nf = nx && nx.target && nx.target.object, toOurs = !!(nf && nf.controller === 'you');
+      const p = g.pilot.chooseCounterRemoval ? g.pilot.chooseCounterRemoval(g, cands, ctx.src, { move: true, toOurs }) : cands[0];
       return [cands.includes(p) ? p : cands[0]];
     });
     if (ctx.announcing) return false;
@@ -26863,7 +26866,7 @@ function drawPunish(g, n) {
 
 const REMOVAL_EST = new Set(['destroy', 'exile', 'bounce', 'tuck']);
 function estimate(g, list, ctx) {
-  let v = 0; let dmgNone = false, exNone = false, sacNone = false, noOwnTgt = false;
+  let v = 0; let dmgNone = false, exNone = false, sacNone = false, noOwnTgt = false, discNone = false;
   // house C17 (Daretti, Scrap Savant's "−2: Sacrifice an artifact. If you do, return target artifact card …" with no artifact):
   // a first step that sacrifices a permanent of ours we do not have, with the rest hanging on "if you do", does nothing
   { const a0 = (list || [])[0], a1 = (list || [])[1], f0 = a0 && a0.target && a0.target.object;
@@ -26921,6 +26924,14 @@ function estimate(g, list, ctx) {
       let ps = [1]; try { const cs = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && F.matches(g, e.rd.f, o, ctx && ctx.src)); ps = g.pilot.chooseSacAny(g, cs, (ctx && ctx.src) || (ctx && ctx.estDef ? { def: ctx.estDef } : undefined)) || []; } catch (_) { ps = [1]; }
       if (!ps.length) { sacNone = true; continue; }
     }
+    // (u mix296 g2, mix211 g16 and four more: Cathartic Pyre's "Discard up to two cards, then draw that many cards" chosen over 3 damage,
+    // with a hand the AI keeps whole, discarding none): the AI's own pick (pilot chooseDiscardUpTo) of none is worth nothing, and
+    // "draw that many" after it draws none
+    if (e.op === 'discard' && e.rd && e.rd.upTo && e.rd.who === 'you' && !e.rd.random && typeof e.rd.n === 'number' && g.you && g.pilot && g.pilot.chooseDiscardUpTo) {
+      let ps = [1]; try { const src = ctx && ctx.src, sd = (src && src.def) || (ctx && ctx.estDef); ps = g.pilot.chooseDiscardUpTo(g, e.rd.n, { src, only: o => o !== src && !(sd && o.def === sd) }) || []; } catch (_) { ps = [1]; }
+      if (!ps.length) { discNone = true; continue; }
+    }
+    if (discNone && e.op === 'draw' && e.n && e.n.kind === 'variable' && (() => { try { return require('./read/amount').read(e.n).what === 'carry'; } catch (_) { return false; } })()) continue;   // ("that many": read/amount 'carry')
     // (mix27 Renounce: "2 life for each permanent sacrificed this way": a count of the step, none)
     if (sacNone && e.n && e.n.kind === 'variable' && (() => { try { const r = require('./read/amount').read(e.n); return r.what === 'carry' || (r.count === 'step' && r.step === 'removed' && r.verb === 'sacrificed'); } catch (_) { return false; } })()) continue;
     // mix23 (Crypt Incursion: "Exile all creature cards from target player's graveyard. You gain 3 life for each card exiled this way",
@@ -26946,6 +26957,15 @@ function estimate(g, list, ctx) {
       const f0 = Object.assign({}, f, { controller: null, all: null });
       let some = true; try { some = gs.some(h => h.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && F.matches(h, f0, o, ctx && ctx.src))); } catch (_) { some = true; }
       if (!some) continue;
+      // (u mix205 g6 and two more: Rustler Rampage's "Untap all creatures target player controls" taken before combat with every creature
+      // of ours untapped): an untap of every permanent of a kind that is ours, or a player's the AI names (itself), with none of ours
+      // tapped does nothing
+      if (e.op === 'untap' && !(e.rd && e.rd.toggle) && (f.controller === 'you' || e.target.who === 'target_player' || e.target.who === 'you')) {
+        // (a mana permanent of ours the spell's own cost may tap counts: Dramatic Reversal on Mind Stones)
+        const taps = o => o.tapped || ((o.def.manaAbilities || []).length > 0 && !(g.isCreature(o) && o.sick && !g.hasKw(o, 'haste')));
+        let tapped = true; try { tapped = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && taps(o) && (o.home || g) === g && F.matches(g, f0, o, ctx && ctx.src)); } catch (_) { tapped = true; }
+        if (!tapped) continue;
+      }
     }
     // mix217 / mix220 (Flash Thompson, Spider-Fan's "choose one or both — Tap target creature. / Untap target creature." taking the tap at
     // a creature of ours, no opponent having one): tapping one target permanent any player controls, with no untapped one of an opponent's
@@ -27088,6 +27108,10 @@ function estimate(g, list, ctx) {
         // fixed part and the part per X) is a shrink when neither part of either is above 0, and is nothing while that X counts 0
         const rdp = e.op === 'pump' && !e.pump && e.rd && Array.isArray(e.rd.p) && Array.isArray(e.rd.t) && !e.rd.animate ? e.rd : null;
         const nonPos = a => +a[0] <= 0 && +a[1] <= 0, rdShrink = !!(rdp && rdp.amount && nonPos(rdp.p) && nonPos(rdp.t) && (+rdp.p[1] < 0 || +rdp.t[1] < 0 || +rdp.p[0] < 0 || +rdp.t[0] < 0));
+        // (u mix328 g24: Azula, Ruthless Firebender's "{2}{B}: Until end of turn, Azula gets +1/+1 for each experience counter you have
+        // and gains menace" activated twice with no experience counter): a pump read as an amount, nothing fixed in it, is nothing while
+        // the count it is for is 0, a growth as much as a shrink (an X is not counted: it is chosen later)
+        if (rdp && !rdShrink && rdp.amount && +rdp.p[0] === 0 && +rdp.t[0] === 0 && e.n && e.n.kind !== 'fixed' && e.n.kind !== 'x' && g.you) { let q = null; try { q = F.quantity(g, e.n, Object.assign(Object.create(ctx || {}), { announcing: true }), 1); } catch (_) { q = null; } if (q === 0) break; }
         if (rdShrink && +rdp.p[0] === 0 && +rdp.t[0] === 0 && e.n && e.n.kind !== 'fixed' && g.you) { let q = null; try { q = F.quantity(g, e.n, Object.assign(Object.create(ctx || {}), { announcing: true }), 1); } catch (_) { q = null; } if (q === 0) break; }
         if (e.op === 'pump' && (e.pump || rdShrink) && g.table && g.opps && (rdShrink || (/^-/.test(String(e.pump.t != null ? e.pump.t : e.pump.p)) && !/^\+|^[1-9]/.test(String(e.pump.p)))) && !(e.target && e.target.object && e.target.object.all) && !(e.rd && (e.rd.eachAll || e.rd.onePlayer))) {
           const f = e.target && e.target.object;
@@ -27164,6 +27188,9 @@ function estimate(g, list, ctx) {
         v += 0.5; break; }
       case 'win_game': v += 100; break;
       case 'gain_life': {   // twin a3 (Shamanic Revelation's "4 life for each creature you control with power 4 or greater", none): life counted off nothing
+        // (u mix309 g24: Kenrith, the Returned King's "{2}{W}: Target player gains 5 life" activated under an opponent's Quakebringer,
+        // "Your opponents can't gain life"): life for us is worth nothing while we can't gain life (Game#noGain)
+        if ((s == null || s === 'you' || (e.target && e.target.who === 'target_player')) && g.noGain && (() => { try { return g.noGain(); } catch (_) { return false; } })()) break;
         if (exNone && e.n && e.n.kind === 'variable' && (() => { try { const r = require('./read/amount').read(e.n); return r && r.count === 'step' && r.step === 'exiled'; } catch (_) { return false; } })()) break;   // (mix23 Crypt Incursion: nothing exiled this way)
         // a208 game 10 (Reverse the Sands cast for eight at 73 life, the highest at the table): a redistribution gives us nothing while
         // no opponent has more life than we do (pilot chooseRedistribute trades only for a higher total)

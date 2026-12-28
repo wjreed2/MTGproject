@@ -3829,9 +3829,20 @@ row('The Millennium Calendar: not activated with no time counter; activated with
 // in the mix logs with no counter on anything of ours, aimed at a Plains): a counter move from nothing that has one is skipped
 row('Nesting Grounds: not activated with no counter on our permanents; activated when Hill Giant has two', () => {
   for (const ctr of [0, 2]) {
-    const { log } = turn(['Nesting Grounds', 'Hill Giant', 'Plains x10'], ['Plains x8'], (H, g) => { lands(H, 4, 'Plains'); H.put('me:Nesting Grounds'); const hg = H.put('me:Hill Giant'); if (ctr) hg.counters = { '+1/+1': ctr }; });
+    const { log } = turn(['Nesting Grounds', 'Hill Giant', 'Savannah Lions', 'Plains x10'], ['Plains x8'], (H, g) => { lands(H, 4, 'Plains'); H.put('me:Nesting Grounds'); H.put('me:Savannah Lions'); const hg = H.put('me:Hill Giant'); if (ctr) hg.counters = { '+1/+1': ctr }; });
     const n = log.filter(x => /activate Nesting Grounds/.test(x)).length;
     check(ctr ? 'two counters: activated' : 'no counter: not activated', ctr ? n >= 1 : n === 0, n);
+  }
+});
+
+// u (mix299 g24, mix155 g29 and five more: Nesting Grounds moving a +1/+1 counter off our only creature onto a Plains): a move of one
+// counter needs a second permanent where that counter does something (a P/T counter on a creature, lore on a Saga …)
+row('Nesting Grounds: not activated with our only creature holding the counters; a +1/+1 counter moves onto Savannah Lions', () => {
+  for (const [kind, lions] of [['+1/+1', false], ['lore', true], ['+1/+1', true]]) {
+    const { log } = turn(['Nesting Grounds', 'Hill Giant', 'Savannah Lions', 'Plains x10'], ['Plains x8'], (H, g) => { lands(H, 4, 'Plains'); H.put('me:Nesting Grounds'); if (lions) H.put('me:Savannah Lions'); const hg = H.put('me:Hill Giant'); hg.counters = { [kind]: 2 }; });
+    const n = log.filter(x => /activate Nesting Grounds/.test(x)).length, onto = log.some(x => /moves 1 \+1\/\+1 counter from Hill Giant onto Savannah Lions/.test(x));
+    const want = kind === '+1/+1' && lions;
+    check(`${kind}${lions ? ', Savannah Lions out' : ', no other creature'}: ${want ? 'onto the Lions' : 'not activated'}`, want ? onto : n === 0, log.filter(x => /Nesting|moves/.test(x)));
   }
 });
 
@@ -4123,6 +4134,66 @@ row("a land whose only mana needs more mana put in waits behind the other lands 
   const r = turn(['Cabal Coffers', 'Swamp x30'], ['Plains x8'], (H, g) => { H.put('me:Cabal Coffers', 'hand'); H.put('me:Swamp', 'hand'); });
   check('Swamp played', did(r.log, /play Swamp/) && !did(r.log, /play Cabal Coffers/), r.log.filter(s => /play|cast/.test(s)));
 });
+row("an overload removal spell whose sweep is not worth it is still cast for its one target: Damn kills the opposing Serra Angel with six lands out (mix323)", () => {
+  const r = turn(['Damn', 'Plains x10', 'Swamp x10'], ['Serra Angel', 'Plains x8'], (H, g) => { lands(H, 3, 'Plains'); lands(H, 3, 'Swamp'); H.put('op:Serra Angel'); H.put('me:Damn', 'hand'); });
+  check('Damn cast without overload, the Angel destroyed', did(r.log, /cast Damn/) && !did(r.log, /overload/) && !r.H.G('op').bf.some(o => nm(o) === 'Serra Angel'), r.log.filter(s => /cast|destroy/.test(s)));
+});
+// u (mix190 g38, mix220 g22: Might of the Masses' "Target creature gets +1/+1 until end of turn for each creature you control" cast in
+// the first main phase on Tana, the Bloodsower, just cast and summoning sick): a pump "for each" of a count is a combat trick, counted
+// as it is cast (pilot trickOf / trickNow)
+row('Might of the Masses: not cast before combat; cast after three attack', () => {
+  for (const sick of [true, false]) {
+    const { log } = turn(['Might of the Masses', 'Forest x20', 'Savannah Lions x2'], ['Plains x8'], (H, g) => {
+      lands(H, 3, 'Forest'); H.put('me:Grizzly Bears'); if (!sick) { H.put('me:Savannah Lions'); H.put('me:Savannah Lions'); }
+      g.move(g.you.library.find(o => o.def.name === 'Might of the Masses'), 'hand'); });
+    const iC = log.findIndex(x => /^\[1\] cast Might of the Masses/.test(x)), iA = log.findIndex(x => /^\[1\] attack with/.test(x));
+    check(sick ? 'Grizzly Bears alone: not cast before the attack' : 'three attackers: cast after the attack', sick ? !(iC >= 0 && (iA < 0 || iC < iA)) : iA >= 0 && iC > iA, log.filter(x => /Might|attack|target/.test(x)));
+  }
+});
+
+row("an overload removal spell whose overload can't be paid is cast for its one target with five lands out: Damn with five Swamps kills the opposing Serra Angel (mix336)", () => {
+  const r = turn(['Damn', 'Swamp x30'], ['Serra Angel', 'Plains x8'], (H, g) => { lands(H, 5, 'Swamp'); H.put('op:Serra Angel'); H.put('me:Damn', 'hand'); });
+  check('Damn cast, the Angel destroyed', did(r.log, /cast Damn/) && !r.H.G('op').bf.some(o => nm(o) === 'Serra Angel'), r.log.filter(s => /cast|destroy/.test(s)));
+});
+// u (mix29x, three activations: Resourceful Defense's "{4}{W}: Move any number of counters from target permanent you control onto another
+// target permanent you control" aimed at Out of Time and a Plains, moving none of its time counters): the same pair rule as Nesting Grounds
+row('Resourceful Defense: not activated with only Out of Time\'s time counters to move; moves Hill Giant\'s +1/+1 counters onto Savannah Lions', () => {
+  for (const giant of [false, true]) {
+    const { log } = turn(['Resourceful Defense', 'Out of Time', 'Hill Giant', 'Savannah Lions', 'Plains x10'], ['Plains x8'], (H, g) => {
+      lands(H, 6, 'Plains'); H.put('me:Resourceful Defense'); const oot = H.put('me:Out of Time'); oot.counters = { time: 3 };
+      if (giant) { H.put('me:Savannah Lions'); const hg = H.put('me:Hill Giant'); hg.counters = { '+1/+1': 2 }; } });
+    const n = log.filter(x => /activate Resourceful Defense/.test(x)).length, onto = log.some(x => /\+1\/\+1 counters? (?:from Hill Giant )?onto Savannah Lions/.test(x));
+    check(giant ? 'Hill Giant\'s counters: onto Savannah Lions' : 'only time counters: not activated', giant ? onto : n === 0, log.filter(x => /Resourceful|moves|targeting/.test(x)));
+  }
+});
+
+// u (mix210 g13 / g30: Dathon, His Heart Open's "{2}: Choose a counter on target enchantment you control. Put another counter of that
+// kind on it." activated with no enchantment of ours holding a counter): "another counter of that kind" needs one there (deadStep)
+row('Dathon, His Heart Open: not activated with Elven Chorus (no counter); a lore counter more on a Saga with one', () => {
+  for (const saga of [false, true]) {
+    const { log } = turn(['Dathon, His Heart Open', 'Elven Chorus', 'There and Back Again', 'Forest x20'], ['Plains x8'], (H, g) => {
+      lands(H, 3, 'Forest'); H.put('me:Dathon, His Heart Open'); H.put('me:Elven Chorus');
+      if (saga) { const s = H.put('me:There and Back Again'); s.counters = { lore: 1 }; } });
+    const n = log.filter(x => /^\[1\] activate Dathon/.test(x)).length;
+    check(saga ? 'Saga with a lore counter: activated' : 'no counter: not activated', saga ? n >= 1 : n === 0, log.filter(x => /Dathon|lore|targeting/.test(x)).slice(0, 6));
+  }
+});
+
+// u (mix328 g24: Azula, Ruthless Firebender, returned from the graveyard that turn, pumped three times before combat and not
+// attacking): a pump or keyword only on the creature itself is not bought before combat on one that can't attack (abilityOptions)
+row('Azula, Ruthless Firebender: summoning sick beside Grizzly Bears, its self-pump is not activated; able to attack, it is', () => {
+  for (const sick of [true, false]) {
+    const H = mk({ me: ['Azula, Ruthless Firebender', 'Swamp x20'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    lands(H, 8, 'Swamp'); g.givePlayerCounter('experience', 2); H.put('me:Grizzly Bears'); const az = H.put('me:Azula, Ruthless Firebender');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.turn('me', { main1: () => { if (sick) az.sick = true; real.mainPhase(g); }, main2: () => real.mainPhase(g) });
+    const log = H.log(/./, 99999).slice(n0).map(s => s.trim()), act = did(log, /^\[1\] activate Azula/);
+    check(sick ? 'sick: not activated' : 'not sick: activated', sick ? !act : act, log.filter(s => /Azula/.test(s)).slice(0, 4));
+  }
+});
+
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

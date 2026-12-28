@@ -1595,6 +1595,10 @@ class Game {
     opts = opts || {};
     const from = obj.zone;
     if (obj.spellDef0 && from === 'stack' && to !== 'stack') { obj.def = obj.spellDef0; obj.spellDef0 = null; }   // t326 (Vodalian Mystic: a spell's colour set on the stack, effects.js shapeOp)
+    // r (online mix220 g46, mix242 g48: Mistmeadow Vanisher's "return it under its owner's control at the beginning of the next end
+    // step" put a card back onto the battlefield of a player who had left): what that player owns has left the game with them
+    // (800.4a), so nothing enters under them
+    if (to === 'battlefield' && from !== 'battlefield' && this.eliminated && this.table) { this._remove(obj); obj.zone = 'gone'; this.dirty(); return false; }
     // T138: a card in ANOTHER player's library / graveyard / hand put onto this player's battlefield ("put … from among them onto
     // the battlefield under your control", Lonis): it leaves its owner's zone and enters here as that owner's card (Game#borrow's
     // stand-in, which goes home to its owner's zones when it leaves); before, it stayed in the owner's zone as well
@@ -3132,6 +3136,8 @@ class Game {
     // Caps, recorded once a game: past them no more tokens are made (the board already decides the game).
     const capped = why => { this.capped = this.capped || new Set(); if (!this.capped.has(def.name + why)) { this.capped.add(def.name + why); this.skip(def.name, why); this.note(`    (${def.name}: ${why})`); } return null; };
     if (this.bf.length >= this.capOf('permanents', MAX_PERMANENTS)) return capped('permanent cap reached (token not made)');
+    // a player who has left the game creates nothing (800.4a: Skyclave Apparition's "the exiled card's owner creates" token)
+    if (this.eliminated && this.table) return null;
     // No cap on token copies that trigger themselves (Scute Swarm doubles: Will, 10 Dec); the permanent cap above still holds.
     // e2 (Crafty Cutpurse, Table#tokenThieves): this turn, a token that would be created under this player's control is created
     // under the thief's instead (the newest such effect; 616.1: the affected player's opponent)

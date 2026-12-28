@@ -733,18 +733,29 @@ function makePilot(options) {
         if (pw.every(Boolean) && pw.some(x => x.t === null || x.t < 0)) { to1 = true; es = [Object.assign({}, arms[0], { pump: { p: Math.min(...pw.map(x => x.p)), t: -1 } })]; }
       }
       if (!es.some(e => effects.isPhantom(e) || e.op === 'damage' || e.op === 'counter_spell' || (ex('shrink') && shrinkOf(e) > 0))) {
-        let p = 0, t = 0, single = false; const kws = [];
+        let p = 0, t = 0, single = false, per = null; const kws = [];
         for (const e of es) {
           const f = e.target && e.target.object;
           if (!f || f.controller === 'opp' || f.all) continue;
           if (e.op === 'pump' && e.pump && !e.n) { p += e.pump.p; t += e.pump.t; single = true; }
+          // (u mix190 g38: Might of the Masses' "Target creature gets +1/+1 until end of turn for each creature you control" cast in the
+          // first main phase on Tana, just cast and summoning sick): a pump for each of a count is a trick too, at one of it (the count
+          // is not known here)
+          else if (e.op === 'pump' && e.pump && e.n && e.n.kind === 'count' && Number.isFinite(+e.pump.p) && Number.isFinite(+e.pump.t) && +e.pump.p >= 0 && +e.pump.t >= 0 && (+e.pump.p > 0 || +e.pump.t > 0)) { p += +e.pump.p; t += +e.pump.t; single = true; per = e.n; }
           else if (e.op === 'put_counter' && (e.counter_kind || '+1/+1') === '+1/+1') { p += 1; t += 1; single = true; }
           else if (e.op === 'grant_keyword' && COMBAT_KW.has(String(e.keyword || '').toLowerCase())) { kws.push(String(e.keyword).toLowerCase()); single = true; }
         }
-        if (single && (p || t || kws.length)) out = to1 ? { p, t, kws, to1 } : { p, t, kws };
+        if (single && (p || t || kws.length)) out = to1 ? { p, t, kws, to1 } : per ? { p, t, kws, per } : { p, t, kws };
       }
     }
     return (d._trick = out);
+  }
+  /** trickOf, with a pump "for each" of a count (tk.per) counted now (Might of the Masses: our creatures). */
+  function trickNow(g, d, obj) {
+    const tk = trickOf(d); if (!tk || !tk.per) return tk;
+    let n = 1; try { n = F.quantity(g, tk.per, { src: obj, announcing: true }, 1); } catch (_) { n = 1; }
+    n = Number.isFinite(+n) ? Math.max(0, +n) : 1;
+    return Object.assign({}, tk, { p: tk.p * n, t: tk.t * n });
   }
   /** Is this card kept for another player's turn (or for combat) rather than cast in a main phase? */
   function held(g, obj) {
@@ -1391,6 +1402,14 @@ function makePilot(options) {
       const has = o => Object.values(o.counters || {}).some(v => +v > 0);
       const susp = !!(e.target && e.target.object && e.target.object.orSusp) && all.some(h => h.you && h.you.exile.some(o => h.suspendedNow(o)));   // (now a target: effects.js anotherKind orSusp)
       if (!susp && !all.some(h => h.bf.some(o => o.zone === 'battlefield' && has(o)))) return true; }
+    // (u mix210 g13 / g30, Dathon, His Heart Open's "{2}: Choose a counter on target enchantment you control. Put another counter of that
+    // kind on it." activated with no enchantment of ours holding a counter): "another counter of that kind" (read/put_counter
+    // 'another_kind') on one target needs a permanent it may target with a counter on it
+    if (e.op === 'put_counter' && e.target && e.target.n_targets && e.target.object && !e.target.object.orSusp) {
+      let rd = e.rd; if (!rd || !rd.form) try { rd = require('./read/put_counter').read(e, null, null); } catch (_) { rd = null; }
+      if (rd && rd.form === 'another_kind') { const f = e.target.object, f0 = Object.assign({}, f, { controller: null });
+        let some = true; try { some = all.some(h => (f.controller === 'you' ? h === g : f.controller === 'opp' ? h !== g : true) && h.bf.some(o => o.zone === 'battlefield' && Object.values(o.counters || {}).some(v => +v > 0) && F.matches(h, f0, o, ctx && ctx.src))); } catch (_) { some = true; }
+        if (!some) return true; } }
     // (house14: Dramatic Reversal "untap all nonland permanents you control" with only lands out: a land is no untap for it)
     // (tw a28 game 10: Dramatic Reversal cast to untap creatures with no {T} ability after they attacked: an untap of a tapped
     // permanent is worth something only when it has a mana ability or an ability with {T} in its cost, or is a land)
@@ -3028,8 +3047,11 @@ function makePilot(options) {
       // Rift, still waits for the board worth clearing)
       const gone = spellEffects(o.def).some(e => e && (e.op === 'destroy' || e.op === 'exile') && e.target && e.target.object === f0);
       const hits = both || !gone ? 0 : g.opps.filter(x => !x.dead).reduce((n, x) => n + x.game.bf.filter(q => fits(x.game, q)).length, 0);
-      if (info) { if ((theirs >= 24 || hits >= 3) && (!both || theirs >= 2 * mine + 10) && !(reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) out.push({ obj: o, info, pr: 99 }); }
-      else if (landsInPlay(g) < 5) add(o, 'hand');
+      // (mix323, Damn held all game with 10 to 34 mana: the sweep not worth it, the one-target mode never offered): a destroy or
+      // exile overload not taken (not worth it, or not payable: mix336, Mizzix's Mastery and Damn with five lands) is cast for its one
+      // target, as any removal is; a bounce (Cyclonic Rift) keeps waiting
+      if (info && (theirs >= 24 || hits >= 3) && (!both || theirs >= 2 * mine + 10) && !(reserve && avail - info.cost.generic - info.cost.pips.length < reserve)) out.push({ obj: o, info, pr: 99 });
+      else if (gone || (!info && landsInPlay(g) < 5)) add(o, 'hand');
     }
     // Alternative costs, when the card cannot be cast the ordinary way right now: evoke for the enters-effect,
     // dash and blitz for a hasty attack, spectacle when it applies, suspend for later.
@@ -3570,7 +3592,21 @@ function makePilot(options) {
         // when nothing it may take them from has a counter moves nothing
         { const mv = effs[0] && effs[0].op === 'remove_counter' && effs[1] && effs[1].op === 'put_counter' && effs[0].target && effs[0].target.n_targets && effs[0].target.object;
           if (mv && !mv.or_self) { let any = true; try { const ff = Object.assign({}, mv, { controller: null, text: null }); any = (g.table ? g.table.games : [g]).some(h => (mv.controller === 'you' ? h === g : mv.controller === 'opp' ? h !== g : true) && h.bf.some(o => o.zone === 'battlefield' && Object.values(o.counters || {}).some(v => v > 0) && F.matches(h, ff, o, obj))); } catch (_) { any = true; }
-            if (!any) continue; } }
+            if (!any) continue;
+            // (u mix299 g24, mix155 g29 and five more: Nesting Grounds moving a +1/+1 counter off our only creature onto a Plains): a move
+            // of one counter needs a pair, a permanent it may take from and a second one where that counter does something: a P/T counter
+            // on a creature, loyalty on a planeswalker, lore on a Saga, any other kind on a permanent whose words name it; a good counter
+            // onto ours, a harmful one onto an opponent's (mix29x: Resourceful Defense's "any number of counters" from Out of Time's time
+            // counters onto a Plains, none moved: the same, as pilot chooseCountersToMove picks)
+            const to = effs[1].target && effs[1].target.n_targets && effs[1].target.object, one = effs[0].rdMove && ['one', 'n', 'any', 'some'].includes(effs[0].rdMove.amount);
+            if (to && one && !to.or_self) { let pair = true; try {
+              const gs = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]), ff = Object.assign({}, mv, { controller: null, text: null }), ft = Object.assign({}, to, { controller: null, text: null });
+              const matters = (k, d, h) => /^[+-]\d+\/[+-]\d+$/.test(k) ? h.isCreature(d) : k === 'loyalty' ? d.def.types.has('planeswalker') : k === 'lore' ? (d.def.subtypes || []).includes('Saga') : String(d.def.text || '').toLowerCase().includes(k.toLowerCase() + ' counter');
+              const kindOk = k => !(effs[0].rdMove && effs[0].rdMove.kind) || k === effs[0].rdMove.kind;
+              pair = gs.some(hs => (mv.controller === 'you' ? hs === g : mv.controller === 'opp' ? hs !== g : true) && hs.bf.some(src => src.zone === 'battlefield' && F.matches(hs, ff, src, obj) && Object.entries(src.counters || {}).some(([k, n]) => n > 0 && kindOk(k)
+                && gs.some(hd => (to.controller === 'you' ? hd === g : to.controller === 'opp' ? hd !== g : true) && (COUNTERS_BAD.has(k) ? hd !== g : hd === g) && hd.bf.some(d => d !== src && d.zone === 'battlefield' && F.matches(hd, ft, d, obj) && matters(k, d, hd))))));
+            } catch (_) { pair = true; }
+              if (!pair) continue; } } }
         // (u mix286 g17, mix272 g9 and 7 more in the current build: The Darkness Crystal's "Put target creature card exiled with The Darkness
         // Crystal onto the battlefield" activated with no card exiled with it, or only a commander gone home): a target "card exiled with
         // <this>" needs a card in an exile that this exiled (obj.exiledWith), of the kind named
@@ -3617,6 +3653,11 @@ function makePilot(options) {
           const f = Object.assign({}, effs[0].target.object, { zone: null, text: null }); let any = true;
           try { any = (f.controller === 'you' || !g.table ? [g] : g.table.games.filter(h => !h.eliminated)).some(h => h.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o) && F.matches(h, Object.assign({}, f, { controller: null }), o, obj) && effects.legalTarget(g, o, { src: obj }))); } catch (_) { any = true; }
           if (!any) continue; }
+        // (u mix328 g24: Azula, Ruthless Firebender, back from the graveyard that turn, summoning sick, pumped "Until end of turn, Azula
+        // gets +1/+1 … and gains menace" with the mana, then not attacking): a pump or keyword only on the creature itself, before our
+        // combat, is worth nothing on one that can't attack (unless it is haste it gains)
+        if (effs.length && g.isCreature(obj) && g.table && g.table.active === g && effs.every(e => (e.op === 'pump' || e.op === 'grant_keyword') && e.target && !e.target.n_targets && e.target.object && e.target.object.or_self && !e.target.object.all)
+          && !effs.some(e => e.op === 'grant_keyword' && /\bhaste\b/i.test(String(e.keyword || ''))) && !canAttack(g, obj)) continue;
         const info = g.activatable(obj, rec);
         if (!info) continue;
         if (isAttach && info.cost && payBurnsGear(g, info.cost, obj)) continue;
@@ -5510,8 +5551,10 @@ function makePilot(options) {
      * (-1/-1, stun, time, bounty, doom) are worth removing from our own permanents; any other kind from an opponent's
      * (loyalty most). The permanent where that removes the most, else the first.
      */
-    chooseCounterRemoval(g, cands, src) {
-      const gain = o => { const mine = (o.home || g) === g; let v = 0; for (const [k, c] of Object.entries(o.counters || {})) { if (c <= 0) continue; const bad = COUNTERS_BAD.has(k); if (mine ? bad : !bad) v += c * (k === 'loyalty' ? 2 : 1); } return v; };
+    chooseCounterRemoval(g, cands, src, opts) {
+      // (a move onto a permanent of ours, opts.toOurs: the counters worth having there, the good kinds, from one of ours)
+      const toOurs = !!(opts && opts.move && opts.toOurs);
+      const gain = o => { const mine = (o.home || g) === g; let v = 0; for (const [k, c] of Object.entries(o.counters || {})) { if (c <= 0) continue; const bad = COUNTERS_BAD.has(k); if (toOurs ? !bad : mine ? bad : !bad) v += c * (k === 'loyalty' ? 2 : 1); } return v; };
       return cands.slice().sort((a, b) => gain(b) - gain(a))[0] || null;
     },
     /** …and which counters: on our own permanent the harmful kinds, on an opponent's the others; [[kind, n]…], at most n in all. */
@@ -6703,7 +6746,7 @@ function makePilot(options) {
       if (target && op === 'damage' && amount != null) {
         const need = amount - (g.chars(target).toughness - target.damage) + 1;
         for (const o of g.you.hand) {
-          const tk = trickOf(o.def);
+          const tk = trickNow(g, o.def, o);
           if (!tk || !(tk.t >= need || tk.kws.includes('indestructible'))) continue;
           const info = handCast(g, o);
           if (info && (!best || o.def.mv < best.obj.def.mv)) best = { obj: o, info };
@@ -7166,7 +7209,7 @@ function makePilot(options) {
      */
     chooseTrick(g, w) {
       const T = g.table, ag = w.ag, cards = [];
-      for (const o of g.you.hand) { const tk = trickOf(o.def); if (!tk) continue; const info = handCast(g, o); if (info) cards.push({ o, tk, info }); }
+      for (const o of g.you.hand) { const tk = trickNow(g, o.def, o); if (!tk) continue; const info = handCast(g, o); if (info) cards.push({ o, tk, info }); }
       if (!cards.length) return null;
       const withMod = (obj, tk, fn) => {
         const add = [{ p: tk.p, t: tk.to1 ? 1 - g.chars(obj).toughness : tk.t, until: 'eot' }].concat(tk.kws.map(kw => ({ kw, until: 'eot' })));

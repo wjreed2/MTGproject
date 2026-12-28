@@ -3098,5 +3098,69 @@ row('Imp\'s Mischief: Swords to Plowshares is not moved onto a creature with pro
   }
 });
 
+// u (mix296 g2, mix211 g16 and four more: Cathartic Pyre's "Discard up to two cards, then draw that many cards" chosen, with a hand the
+// AI keeps whole, discarding none): a discard of up to N the AI would make none of is worth nothing, and its "draw that many" too
+// (effects.estimate discard rd.upTo, pilot chooseDiscardUpTo)
+row('Cathartic Pyre: not cast to discard nothing with only Hill Giant in hand; loots two spare Mountains with six lands out', () => {
+  for (const spare of [false, true]) {
+    const { log } = turn(['Cathartic Pyre', 'Hill Giant', 'Mountain x20'], null, (H, g) => {
+      puts(H, 'me', 'Mountain', spare ? 6 : 2); g.move(g.you.library.find(o => o.def.name === 'Cathartic Pyre'), 'hand'); g.move(g.you.library.find(o => o.def.name === 'Hill Giant'), 'hand');
+      if (spare) for (let i = 0; i < 2; i++) g.move(g.you.library.find(o => o.def.name === 'Mountain'), 'hand'); });
+    const cast = did(log, /^\[1\] cast Cathartic Pyre/), disc = log.some(s => /discards/.test(s));
+    check(spare ? 'spare Mountains: cast, discards' : 'only Hill Giant: not cast', spare ? cast && disc : !cast, log.filter(s => /Pyre|mode|discard|draws/.test(s)));
+  }
+});
+// r (rules scan, 28 Dec; online mix220 g46, mix242 g48: Mistmeadow Vanisher; mix201 g1: Skyclave Apparition): a card of a player who
+// had left came back onto their battlefield at the next end step, and a token was made for them. What a player owns leaves the game
+// with them (800.4a): nothing enters or is created under them after that
+row('nothing enters or is created for a player who has left the game', () => {
+  { const H = table(['Flickerwisp', 'Plains x20'], ['Hill Giant', 'Plains x8']); const og = H.G('op'); puts(H, 'me', 'Plains', 3);
+    const hg = H.put('op:Hill Giant'); H.put('me:Flickerwisp', 'hand'); H.cast('me:Flickerwisp', { aim: hg }); H.settle();
+    const ex = og.you.exile.some(o => o.def.name === 'Hill Giant');
+    H.t.eliminate(og, 'test'); H.settle(); H.turn('me', {}, {});
+    check('Flickerwisp\'s exiled card does not return to the battlefield of a player who left', ex && !H.t.games.some(x => x.bf.some(o => o.def.name === 'Hill Giant')), [ex, H.t.games.map(x => x.bf.map(o => o.def.name))]); }
+  { const H = table(['Skyclave Apparition', 'Murder', 'Plains x10', 'Swamp x10'], ['Hill Giant', 'Plains x8']); const og = H.G('op'); puts(H, 'me', 'Plains', 3); puts(H, 'me', 'Swamp', 3);
+    const hg = H.put('op:Hill Giant'); H.put('me:Skyclave Apparition', 'hand'); H.cast('me:Skyclave Apparition', { aim: hg }); H.settle();
+    const ex = og.you.exile.some(o => o.def.name === 'Hill Giant');
+    H.t.eliminate(og, 'test'); H.settle(); H.cast('me:Murder', { aim: 'me:Skyclave Apparition' }); H.settle();
+    check('Skyclave Apparition leaving makes no Illusion for the exiled card\'s owner who left', ex && !og.bf.some(o => o.isToken), [ex, og.bf.map(o => o.def.name), H.log(/Illusion|Apparition/, 4)]); }
+});
+
+// u (mix205 g6 and two more: Rustler Rampage's spree mode "Untap all creatures target player controls" taken before combat with every
+// creature of ours untapped): an untap of all of a kind of ours (or of the player the AI names, itself) with none tapped is worth nothing
+// (effects.estimate untap on an 'all' group)
+row('Rustler Rampage: "untap all creatures target player controls" is worth nothing with none of ours tapped, something with one', () => {
+  for (const tapped of [false, true]) {
+    const H = mk({ me: ['Rustler Rampage', 'Mountain x20'], op: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    const c = H.put('me:Rustler Rampage', 'hand'); const b = H.put('me:Grizzly Bears'); b.tapped = tapped;
+    const m = c.def.statics.flatMap(r => r.a.effects || []).find(e => e.op === 'modal'), o = [].concat(m.modes.options[0]);
+    const v = ER.estimate(g, o, { src: c, spell: true });
+    check(tapped ? 'Grizzly Bears tapped: worth something' : 'none tapped: 0', tapped ? v > 0 : v === 0, [o.map(x => x.op), v]);
+  }
+});
+
+// u (mix328 g24: Azula, Ruthless Firebender's "{2}{B}: Until end of turn, Azula gets +1/+1 for each experience counter you have and
+// gains menace" activated twice before combat with no experience counter): a pump for each of a count, nothing fixed in it, is worth
+// nothing while the count is 0 (effects.estimate pump rd.p / rd.t)
+row('Azula, Ruthless Firebender: its pump is not activated with no experience counter; is with two', () => {
+  for (const exp of [0, 2]) {
+    const { log } = turn(['Azula, Ruthless Firebender', 'Swamp x20'], null, (H, g) => {
+      puts(H, 'me', 'Swamp', 6); H.put('me:Azula, Ruthless Firebender'); if (exp) g.givePlayerCounter('experience', exp); });
+    const act = did(log, /^\[1\] activate Azula/);
+    check(exp ? 'two experience: activated' : 'none: not activated', exp ? act : !act, log.filter(s => /Azula/.test(s)).slice(0, 4));
+  }
+});
+
+// u (mix309 g24: Kenrith, the Returned King's "{2}{W}: Target player gains 5 life" activated under an opponent's Quakebringer, "Your
+// opponents can't gain life"): life for us is worth nothing while we can't gain life (effects.estimate gain_life, Game#noGain)
+row('Kenrith, the Returned King: "Target player gains 5 life" is worth nothing under an opponent\'s Quakebringer, something without', () => {
+  for (const quake of [false, true]) {
+    const H = mk({ me: ['Kenrith, the Returned King', 'Plains x20'], op: ['Quakebringer', 'Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    const k = H.put('me:Kenrith, the Returned King'); if (quake) H.put('op:Quakebringer'); H.settle();
+    const r = k.def.activated.find(x => (x.a.effects || []).some(e => e.op === 'gain_life')), v = ER.estimate(g, r.a.effects, { src: k });
+    check(quake ? 'Quakebringer: 0' : 'none: worth something', quake ? v === 0 : v > 0, v);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
