@@ -2908,5 +2908,28 @@ row('Mosswort Bridge: not activated with no card hidden; activated with one', ()
   }
 });
 
+// card lock (28 Dec, edhrec-sauron-ring): Sauron, Lord of the Rings' "Whenever a commander an opponent controls dies, the Ring tempts
+// you", played by name at a table: an opponent's commander destroyed, and one dealt lethal damage (into the graveyard first, then the
+// command zone, 903.9a); the deck check game no longer had an opponent's commander die while Sauron was out
+row('Sauron, Lord of the Rings: an opponent\'s commander dying tempts you with the Ring', () => {
+  for (const how of ['Murder', 'damage']) {
+    const H = table(['Sauron, Lord of the Rings', 'Murder', 'Swamp x20'], ['Craw Wurm', 'Plains x8']); puts(H, 'me', 'Swamp', 3);
+    H.put('me:Sauron, Lord of the Rings'); const cw = H.put('op:Craw Wurm'); cw.isCommander = true;
+    if (how === 'Murder') H.cast('me:Murder', { aim: 'op:Craw Wurm' }); else { cw.damage = 6; H.settle(); }
+    check(`${how}: the commander is in the command zone and the Ring tempted me`, H.z('op', 'command').includes('Craw Wurm') && H.log(/the Ring tempts you/, 3).length > 0, [H.z('op', 'command'), H.log(/Sauron|Ring/, 4)]);
+  }
+});
+
+// card lock (28 Dec, precon-saheeli-artifacts): Coveted Jewel's "Whenever one or more creatures an opponent controls attack you and
+// aren't blocked, that player draws three cards and gains control of this artifact. Untap it.", played by name at a table
+row('Coveted Jewel: an unblocked attacker takes it, untapped, and its controller draws three', () => {
+  const H = table(['Craw Wurm', 'Plains x20'], ['Coveted Jewel', 'Plains x8']);
+  const cw = H.put('me:Craw Wurm'); cw.sick = false; const j = H.put('op:Coveted Jewel'); j.tapped = true;
+  const hand0 = H.G('me').you.hand.length;
+  H.turn('me', { attack: [['me:Craw Wurm', 'op']] }, {});
+  const nj = H.G('me').bf.find(o => o.def.name === 'Coveted Jewel');
+  check('mine now, untapped; I drew three (and my draw step\'s one)', !!nj && !nj.tapped && !H.bf('op').includes('Coveted Jewel') && H.G('me').you.hand.length - hand0 === 4, [!!nj, nj && nj.tapped, H.bf('op'), H.G('me').you.hand.length - hand0]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
