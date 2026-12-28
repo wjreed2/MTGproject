@@ -466,7 +466,7 @@ const READ = [
   [/^if it'?s (not )?an art sticker(, instead)?$/, m => ({ k: 'sticker_art', neg: !!m[1], instead: !!m[2] })],   // (e3e415 Wee Champion: ", instead")
   [/^if you (?:don'?t|do not) control both (an? [a-z]+ permanent) and (an? [a-z]+ permanent)$/, m => ({ k: 'either', parts: [{ k: 'control', clause: m[1], neg: true }, { k: 'control', clause: m[2], neg: true }] })],
   [/^if you (?:don'?t|do not) control (.+)$/, m => (/\bthat\b|same name|for each|more .* than/.test(m[1]) ? null : { k: 'control', clause: m[1], neg: true })],
-  [/^if you don'?t(?! control\b)\b/, () => ({ k: 'did', neg: true, who: 'you' })],
+  [/^if you don'?t(?! control\b| have a full party$)\b/, () => ({ k: 'did', neg: true, who: 'you' })],   // (mix211 g40: not "if you don't have a full party", the party rule below)
   [/^if no one does\b/, () => ({ k: 'did', neg: true, who: 'no' })],
   // e3 (Distant Memories): "Any opponent may have you put that card into your hand. If no player does, you draw three cards.": each
   // opponent in turn order is asked (filter.js opp_vol_hand, ctx.prevDid); "if no player does" reads it
@@ -976,7 +976,7 @@ const READ = [
   [/you'?re the monarch|you are the monarch/, () => ({ k: 'monarch', who: 'you' })],
   [/city'?s blessing/, (m, t) => ({ k: 'blessing', neg: /^unless\b/.test(t) })],
   [/^(?:if|as long as|unless) you have an enduring story$/, (m, t) => ({ k: 'story', neg: /^unless\b/.test(t) })],   // T10 storied (Game#storyCheck)
-  [/^(?:if |as long as )?you have a full party$/, () => ({ k: 'party' })],
+  [/^(?:if |as long as )?you (don'?t )?have a full party$/, m => ({ k: 'party', neg: !!m[1] })],   // (mix211 g40, The Destined Thief: "If you don't have a full party", the other arm)
   [/^(?:if|as long as) you'?ve completed a dungeon$/, () => ({ k: 'dungeon' })],
   [/^(?:if|as long as) you'?ve visited an attraction this turn$/, () => ({ k: 'attraction_visited' })],
   [/^for as long as that attraction is on the battlefield, whenever you visit it$/, () => ({ k: 'attraction_visited' })],   // trip3 (Myra the Magnificent): never (read/attraction.js)   // trip3 (Soul Swindler): no player has an Attraction (read/attraction.js): false

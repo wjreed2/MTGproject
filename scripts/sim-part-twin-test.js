@@ -2437,5 +2437,230 @@ row("Crowded Crypt: a corpse counter per death, then a decayed Zombie for each",
   check("Crowded Crypt: 2 corpse counters, 2 Zombie tokens with decayed, the Crypt gone", c === 2 && z.length === 2 && z.every(o => g.hasKw(o, "decayed")) && !H.bf("me").includes("Crowded Crypt"), [c, H.bf("me")]);
 });
 
+console.log('"Whenever one or more creatures you control deal combat damage to one or more players"; "If you don\'t have a full party" (a1)');
+row('The Destined Thief (mix211 g40)', () => {
+  const r = turn(['Savannah Lions', 'The Destined Thief', 'Island x30'], null, (H, g) => { H.put('me:The Destined Thief').sick = false; });
+  check('the unblockable Thief hits: its trigger draws a card and discards a card, no gap', did(r.log, /The Destined Thief triggers \(deal_combat_damage\)/) && r.g.you.graveyard.length === 1 && r.H.skips().length === 0, [r.H.skips(), r.g.you.graveyard.map(o => o.def.name), r.log.filter(s => /attack|Thief|discard/.test(s))]);
+});
+
+// a4 (unread text): "One or two target creatures you control each deal damage equal to their power to target creature an opponent
+// controls" (Common Goal) was "damage not read: source: one or two target creatures you control each" and did nothing
+row('Common Goal: one or two of mine each deal their power', () => {
+  for (const two of [false, true]) {
+    const H = seat({ me: ['Common Goal', 'Hill Giant', 'Grizzly Bears'], op: ['Craw Wurm'] }, true);
+    H.put('me:Hill Giant'); if (two) H.put('me:Grizzly Bears'); H.put('op:Craw Wurm');
+    H.cast('me:Common Goal');
+    const w = H.ref('op:Craw Wurm').o;
+    check(`two sources ${two}: ${two ? 'the Wurm (6/4) dies to 3 + 2' : 'the Giant deals 3 to the Wurm'}, no gap`, (two ? !w : !!w && w.damage === 3) && H.skips().length === 0, [H.bf('op'), w && w.damage, H.skips()]);
+  }
+});
+
+// a4 (mix208 g43: Zimone turned face up under Trail of Mystery, no +2/+2): "Whenever a permanent you control is turned face up, if it's a
+// creature, it gets +2/+2 until end of turn": the intervening "if" hid that "it" is the permanent turned up (read/pump.js evtIt)
+row('Trail of Mystery: the creature turned face up gets +2/+2', () => {
+  const H = seat({ me: ['Trail of Mystery', 'Ainok Tracker'] }, true); const g = H.G('me');
+  H.put('me:Trail of Mystery'); const at = H.put('me:Ainok Tracker'); g.putFaceDown(at, 'morph'); H.settle();
+  g.turnFaceUp(at, 'morph'); H.settle();
+  check('Ainok Tracker (3/3) is 5/5, no gap', H.pt('me:Ainok Tracker') === '5/5' && H.skips().length === 0, [H.pt('me:Ainok Tracker'), H.skips()]);
+});
+
+// a4 (mix207 g10: Urabrask's Forge's Horror "dies: its toughness is 0"): a token printed "X/1" (one side X, the other a number) was
+// read as no size at all and made 0/0; read/create_token.js reads the printed side (rd.pt.p / rd.pt.t) and X for the other
+row("Urabrask's Forge / Purphoros's Intervention: an X/1 token is X/1", () => {
+  { const H = seat({ me: ["Urabrask's Forge"] }, true); const g = H.G('me'); H.put("me:Urabrask's Forge");
+    let pt = null; H.turn('me', { main2: () => { const t = g.bf.find(o => o.def.name === 'Phyrexian Horror'); pt = t ? g.chars(t).power + '/' + g.chars(t).toughness : null; } });
+    check("Urabrask's Forge: a 1/1 Horror after combat (one oil counter), sacrificed at the end step, no gap", pt === '1/1' && !H.bf('me').includes('Phyrexian Horror') && H.ctr("me:Urabrask's Forge", 'oil') === 1 && H.skips().length === 0, [pt, H.bf('me'), H.skips()]); }
+  { const H = seat({ me: ["Purphoros's Intervention"] }, true); const g = H.G('me');
+    H.cast("me:Purphoros's Intervention", { x: 4, modes: [0] }); const t = g.bf.find(o => o.def.name === 'Elemental');
+    check("Purphoros's Intervention X=4: a 4/1 Elemental", !!t && g.chars(t).power === 4 && g.chars(t).toughness === 1, [H.bf('me'), t && g.chars(t).power]); }
+});
+
+// a4 (mix204 g8: Iron Spider's "{T}: Put a +1/+1 counter on each artifact creature and/or Vehicle you control" put none on its own artifact
+// creatures): "<card type> and/or <subtype>" was matched as the subtype only (filter.js interpretText); Born to Drive's "for each
+// creature and/or Vehicle you control" counted only the Vehicles
+row('Iron Spider / Born to Drive: "artifact creature and/or Vehicle", "creature and/or Vehicle" is either one', () => {
+  { const H = seat({ me: ['Iron Spider, Stark Upgrade', 'Ornithopter', "Smuggler's Copter", 'Hill Giant'] }, true);
+    for (const n of ['Iron Spider, Stark Upgrade', 'Ornithopter', "Smuggler's Copter", 'Hill Giant']) H.put('me:' + n);
+    H.activate('me:Iron Spider, Stark Upgrade', 0);
+    const c = ['Iron Spider, Stark Upgrade', 'Ornithopter', "Smuggler's Copter", 'Hill Giant'].map(n => H.ctr('me:' + n));
+    check('Iron Spider: a counter on itself, Ornithopter and the Copter, none on Hill Giant', c.join() === '1,1,1,0', c); }
+  { const H = seat({ me: ['Born to Drive', "Smuggler's Copter", 'Hill Giant', 'Silvercoat Lion'] }, true);
+    for (const n of ["Smuggler's Copter", 'Hill Giant', 'Silvercoat Lion']) H.put('me:' + n);
+    H.cast('me:Born to Drive', { aim: 'me:Hill Giant' });
+    check('Born to Drive on Hill Giant: +3/+3 (two creatures and a Vehicle)', H.pt('me:Hill Giant') === '6/6', [H.pt('me:Hill Giant'), H.skips()]); }
+});
+
+// a4 (noop scan: Ritual of the Returned's and Broken Visage's Zombie / Spirit, Mordenkainen's Dog Illusion died as 0/0): a */* token
+// sized "equal to that card's / that creature's power and toughness" (the effect's words or the token's) and "each equal to twice
+// the number of": cards.js tokenDef ptOfThat / starPT, read/create_token.js rd.ptOfThat, effects.js makeTokens
+row("Ritual of the Returned / Broken Visage / Mordenkainen: a */* token's size is read", () => {
+  { const H = seat({ me: ['Ritual of the Returned', 'Hill Giant'] }, true); const g = H.G('me'); g.move(H.find('me:Hill Giant'), 'graveyard');
+    H.cast('me:Ritual of the Returned'); const t = g.bf.find(o => o.isToken && o.def.name === 'Zombie');
+    check('Ritual of the Returned: a 3/3 Zombie for the exiled Hill Giant', !!t && g.chars(t).power === 3 && g.chars(t).toughness === 3 && H.skips().length === 0, [H.bf('me'), H.skips()]); }
+  { const H = seat({ me: ['Broken Visage'], op: ['Hill Giant'] }, true); const g = H.G('me'); H.put('op:Hill Giant'); H.ref('op:Hill Giant').o.attacking = true;
+    H.cast('me:Broken Visage', { aim: 'op:Hill Giant' }); const t = g.bf.find(o => o.isToken && o.def.name === 'Spirit');
+    check('Broken Visage: Hill Giant destroyed, a 3/3 Spirit', !!t && g.chars(t).power === 3 && g.chars(t).toughness === 3 && !H.bf('op').includes('Hill Giant'), [H.bf('me'), H.bf('op'), H.skips()]); }
+  { const H = seat({ me: ['Mordenkainen', 'Plains', 'Plains', 'Plains'] }, true); const g = H.G('me'); H.put('me:Mordenkainen'); H.ref('me:Mordenkainen').o.counters = { loyalty: 5 };
+    for (let i = 0; i < 3; i++) H.put('me:Plains', 'hand'); const h = g.you.hand.length;
+    H.activate('me:Mordenkainen', 1, { loyalty: true }); const t = g.bf.find(o => o.isToken && o.def.name === 'Dog Illusion');
+    check('Mordenkainen +1: a Dog Illusion twice the hand size', h > 0 && !!t && g.chars(t).power === 2 * g.you.hand.length, [h, H.bf('me'), t && g.chars(t).power]); }
+});
+
+// a4 (noop scan: Soul Separator made two copies of the card and no Zombie): a create_token with no words of its own beside a
+// copy_permanent was read as the copy sentence again (read/create_token.js copyBeside)
+row("Soul Separator: a 1/1 flying Spirit copy and a Zombie the card's size", () => {
+  const H = seat({ me: ['Soul Separator', 'Hill Giant'] }, true); const g = H.G('me'); H.put('me:Soul Separator'); g.move(H.find('me:Hill Giant'), 'graveyard');
+  H.activate('me:Soul Separator', 0, { pool: ['C', 'C', 'C', 'C', 'C'] });
+  const cp = g.bf.find(o => o.isToken && o.def.name === 'Hill Giant'), z = g.bf.find(o => o.isToken && o.def.name === 'Zombie');
+  check('a Hill Giant copy 1/1 with flying and a 3/3 Zombie', !!cp && g.chars(cp).power === 1 && g.chars(cp).keywords.has('flying') && !!z && g.chars(z).power === 3 && g.chars(z).toughness === 3 && g.bf.filter(o => o.isToken).length === 2, [H.bf('me'), H.skips()]);
+});
+
+// a4 (mix241 g24: Nemata, Primeval Warden triggered eleven times and made no Saproling): a die-to-exile replacement's "When you do, create
+// …" rider (read/replacement.js riderEffects) kept the reflexive mark of its ability (rdReflex) and waited for a "did" that never came
+row('Nemata, Primeval Warden: an opponent\'s creature that would die is exiled, and we get a Saproling', () => {
+  const H = seat({ me: ['Nemata, Primeval Warden', 'Lightning Bolt'], op: ['Grizzly Bears', 'Hill Giant'] }, true); const g = H.G('me');
+  H.put('me:Nemata, Primeval Warden'); H.put('op:Hill Giant'); H.cast('me:Lightning Bolt', { aim: 'op:Hill Giant' }); H.settle();
+  check('Hill Giant exiled, one 1/1 Saproling', H.G('op').you.exile.some(o => o.def.name === 'Hill Giant') && g.bf.filter(o => o.isToken && o.def.name === 'Saproling').length === 1 && H.skips().length === 0, [H.bf('me'), H.skips()]);
+});
+
+// a4 (mix192 g2: Hikari, Twilight Guardian exiled itself as a commander, went to the command zone and never came back): a return "at the
+// beginning of the next end step" filed with the condition "If you do" or "at the beginning of the next end step" leaves the AI's
+// commander in exile for it (read/exile.js backLater, 903.9a)
+row('Hikari / Glimmerpoint Stag: a commander exiled to come back at the end step stays in exile and comes back', () => {
+  { const H = seat({ me: ['Hikari, Twilight Guardian', 'Karlov of the Ghost Council'] }, true); const g = H.G('me'), hk = H.find('me:Hikari, Twilight Guardian');
+    H.put('me:Hikari, Twilight Guardian'); hk.isCommander = true; g.commander = hk; H.cast('me:Karlov of the Ghost Council', { pool: ['W', 'B'] });
+    const z1 = hk.zone; H.turn('me', {});
+    check('Hikari: in exile after the Spirit spell, back on the battlefield after the end step', z1 === 'exile' && hk.zone === 'battlefield', [z1, hk.zone]); }
+  { const H = seat({ me: ['Glimmerpoint Stag'] }, true); const g = H.G('me'), cmd = g.commander;
+    g.move(cmd, 'battlefield'); H.aim(g, cmd); H.put('me:Glimmerpoint Stag'); const z1 = cmd.zone; H.turn('me', {});
+    check('Glimmerpoint Stag on our commander: in exile, then back', z1 === 'exile' && cmd.zone === 'battlefield', [cmd.def.name, z1, cmd.zone]); }
+});
+
+row('a two-faced card a deck names by its front face is verified by its full name: Lodestone Needle crafted into Guidestone Compass (mix191 g30)', () => {
+  const H = mk({ me: ['Lodestone Needle', 'Plains x8'], op: ['Plains x8'], op2: [] }, { ai: true, cards }); const g = H.G('me');
+  const o = g.you.library.concat(g.you.hand).find(x => x.def.name === 'Lodestone Needle');
+  g.audit(o); g.audit({ def: o.def.backDef });
+  check('no "not yet verified" gap for the Compass', !H.skips().some(s => /not yet verified/.test(s)), H.skips());
+});
+// a3 (rules scan, 27 Dec): fight damage skipped the damage replacements (Game#modDamage) that a damage effect and combat damage get:
+// Hill Giant fighting under Fiery Emancipation dealt 3, not 9; Torbran fighting dealt 2, not 4 (all creature-to-creature hits outside
+// combat: fights, a pack's bite, Ezuri's Predation tokens)
+row('Prey Upon under Fiery Emancipation / Torbran: the fight damage is replaced', () => {
+  for (const mod of ['Fiery Emancipation', 'Torbran, Thane of Red Fell', null]) {
+    const H = seat({ me: ['Prey Upon', 'Hill Giant'].concat(mod ? [mod] : []), op: ['Craw Wurm'] });
+    if (mod) H.put('me:' + mod); H.put('me:Hill Giant'); H.put('op:Craw Wurm');
+    H.cast('me:Prey Upon');
+    const w = H.ref('op:Craw Wurm').o;
+    check(`${mod || 'no replacement'}: Craw Wurm ${mod ? 'dies' : 'survives with 3 damage'}`, mod ? !H.bf('op').includes('Craw Wurm') : !!w && w.damage === 3, [H.bf('op'), w && w.damage, H.log(/fights/, 2)]);
+  }
+});
+
+// a3 (rules scan, 27 Dec): the monarch or the player with the initiative going out kept it, so no one was the monarch for the rest of
+// the game (724.4, 725.4: the active player takes it; the next player in turn order when the one leaving is the active player)
+row('the monarch and the initiative pass on when their player leaves the game', () => {
+  for (const own of [false, true]) {
+    const H = seat({ me: ['Lightning Bolt'] }); const t = H.G('me').table, leaver = own ? H.G('me') : H.G('op'), heir = own ? H.G('op') : H.G('me');
+    t.active = H.G('me'); leaver.becomeMonarch(); t.initiative = leaver;
+    leaver.you.life = 0; H.settle();
+    check(`${own ? 'the active player' : 'another player'} leaves: ${heir.name} is the monarch and has the initiative`, leaver.eliminated && !!heir.you.monarch && t.initiative === heir && t.games.filter(g => g.you.monarch).length === 1, [t.games.map(g => g.name + ':' + !!g.you.monarch + ':' + g.eliminated), t.initiative && t.initiative.name]);
+  }
+});
+
+// a3 (rules scan, 27 Dec): a creature that regenerated stayed in the attackers / the blocks, so after a first-strike step it still dealt
+// its regular combat damage (701.19c: regenerating removes it from combat)
+row('River Boa regenerating from first-strike damage deals no regular damage', () => {
+  for (const side of ['attacker', 'blocker']) {
+    const H = seat(side === 'attacker' ? { me: ['River Boa'], op: ['White Knight'] } : { me: ['White Knight'], op: ['River Boa'] });
+    const boa = side === 'attacker' ? 'me:River Boa' : 'op:River Boa', wk = side === 'attacker' ? 'op:White Knight' : 'me:White Knight';
+    H.put(boa); H.put(wk);
+    const act = () => H.activate(boa, 0, { pool: ['G'], keepTurn: true });
+    if (side === 'attacker') H.turn('me', { main1: act, attack: [['me:River Boa', 'op']] }, { op: { blocks: { 'op:White Knight': 'me:River Boa' } } });
+    else H.turn('me', { main1: act, attack: [['me:White Knight', 'op']] }, { op: { blocks: { 'op:River Boa': 'me:White Knight' } } });
+    check(`${side}: River Boa regenerates and White Knight lives`, H.bf(boa.split(':')[0]).some(x => /River Boa/.test(x)) && H.bf(wk.split(':')[0]).some(x => /White Knight/.test(x)), [H.bf('me'), H.bf('op'), H.log(/regenerat|removed from combat/, 3)]);
+  }
+});
+
+// a3 (rules scan, 27 Dec; mix232 g2): a commander destroyed while Rest in Peace / The Darkness Crystal / Kalitas exiled it instead stayed in
+// exile for the rest of the game (903.9a: its owner may move it to the command zone)
+row('a destroyed commander exiled instead goes back to the command zone', () => {
+  for (const rep of ['Rest in Peace', 'Kalitas, Traitor of Ghet', null]) {
+    const mine = rep === 'Kalitas, Traitor of Ghet';
+    const H = seat({ me: ['Murder'].concat(mine ? [rep] : []), op: ['Hill Giant'].concat(rep && !mine ? [rep] : []) });
+    H.find('op:Hill Giant').isCommander = true;
+    if (rep) H.put((mine ? 'me:' : 'op:') + rep); H.put('op:Hill Giant');
+    H.cast('me:Murder', { aim: 'op:Hill Giant' });
+    check(`${rep || 'no replacement'}: Hill Giant in the command zone`, H.z('op', 'command').includes('Hill Giant') && !H.z('op', 'exile').includes('Hill Giant'), [H.z('op', 'command'), H.z('op', 'exile'), H.z('op', 'graveyard')]);
+  }
+});
+
+// a3 (rules scan, 27 Dec): a commander killed by damage went straight to the command zone: Kalitas' "exile it instead" (and Rest in Peace)
+// never applied, and "whenever a creature dies" triggers heard a death that the replacement turns into an exile (903.9a: into the graveyard
+// first, as a destroyed one already went)
+row('a commander dying to damage under Kalitas is exiled instead: a Zombie, no death', () => {
+  for (const how of ['Lightning Bolt', 'Murder']) {
+    const H = seat({ me: ['Kalitas, Traitor of Ghet', 'Blood Artist', how], op: ['Hill Giant'] });
+    H.find('op:Hill Giant').isCommander = true; H.put('me:Kalitas, Traitor of Ghet'); H.put('me:Blood Artist'); H.put('op:Hill Giant');
+    H.cast('me:' + how, { aim: 'op:Hill Giant' });
+    check(`${how}: a Zombie, Hill Giant in the command zone, Blood Artist silent`, H.bf('me').includes('Zombie') && H.z('op', 'command').includes('Hill Giant') && H.G('op').you.life === 40, [H.bf('me'), H.z('op', 'command'), H.life()]);
+  }
+});
+
+// a3 (rules scan, 27 Dec; mix201 g35): an Aura on a creature of a player who left the game stayed on the battlefield attached to nothing
+// (Darksteel Mutation for the rest of the game; 704.5m: into its owner's graveyard)
+row('an Aura on a permanent that left with its player goes to the graveyard', () => {
+  const H = seat({ me: ['Darksteel Mutation'], op: ['Hill Giant'] }); H.put('op:Hill Giant'); H.cast('me:Darksteel Mutation', { aim: 'op:Hill Giant' });
+  const on = H.bf('me').includes('Darksteel Mutation'); H.G('op').you.life = 0; H.settle();
+  check('Darksteel Mutation: on the Giant, then in the graveyard once op is out', on && H.G('op').eliminated && !H.bf('me').includes('Darksteel Mutation') && H.z('me', 'graveyard').includes('Darksteel Mutation'), [on, H.bf('me'), H.z('me', 'graveyard')]);
+});
+
+// a3 (rules scan, 27 Dec; mix209 g20, mix230 g15, mix222 g17): an Aura put onto the battlefield by a reveal or a look (Armored Skyhunter,
+// Songbirds' Blessing) entered attached to nothing and did nothing for the rest of the game (303.4f: its controller attaches it as it
+// enters, to something its enchant line allows; a curse to a player)
+row("Armored Skyhunter's Aura is attached as it enters", () => {
+  for (const au of ['Rancor', 'Curse of Opulence']) {
+    const H = seat({ me: ['Armored Skyhunter', au, 'Plains x10'] }, true); H.put('me:Armored Skyhunter'); const g = H.G('me');
+    const c = H.find('me:' + au); g.you.library.splice(g.you.library.indexOf(c), 1); g.you.library.unshift(c);
+    const p = g.you.library.find(x => x.def.name === 'Plains'); g.you.library.splice(g.you.library.indexOf(p), 1); g.you.library.unshift(p);   // (the draw step takes the Plains)
+    H.ans = { yesno: true }; H.turn('me', { attack: [['me:Armored Skyhunter', 'op']] });
+    const o = g.bf.find(x => x.def.name === au);
+    check(`${au}: on the battlefield and attached`, !!o && (au === 'Rancor' ? !!o.attachedTo && o.attachedTo.def.name === 'Armored Skyhunter' && H.G('op').you.life === 35 : !!o.enchantsPlayer && o.enchantsPlayer !== g), [o && (o.attachedTo ? o.attachedTo.def.name : o.enchantsPlayer && o.enchantsPlayer.name), H.life()]);
+  }
+});
+
+// a3 (rules scan, 27 Dec; trip3 Volrath's Curse row under the 303.4f fix): an Aura cast at an opponent's creature whose player may pay to
+// ignore it this turn (Volrath's Curse: sacrifice a permanent; Lost in Thought: exile three cards from the graveyard) put a pacify mark on
+// the creature that the payment never lifted: paid, and it still could not attack
+row('a cast "ignore this effect until end of turn" Aura can be paid off and the creature attacks', () => {
+  for (const au of ["Volrath's Curse", 'Lost in Thought']) {
+    const H = seat({ me: ['Hill Giant', 'Mountain x6', 'Island x5'], op: [au, 'Island x4'] }, true); const g = H.G('me'), go = H.G('op');
+    const hg = H.put('me:Hill Giant'); hg.summoningSick = false; hg.enteredTurn = -1;
+    for (let i = 0; i < 6; i++) H.put('me:Mountain'); for (let i = 0; i < 5; i++) H.put('me:Island', 'graveyard');
+    H.cast('op:' + au, { aim: 'me:Hill Giant' }); const cant0 = !!g.cantAttackWhy(hg); const l0 = go.you.life; H.ans = { yesno: true };
+    H.turn('me', { main1: () => {}, attack: [['me:Hill Giant', 'op']] }, {});
+    check(`${au}: it could not attack, then paid off and hit for 3`, cant0 && l0 - go.you.life === 3, [cant0, l0 - go.you.life, H.log(/ignore|attack/i, 4)]);
+  }
+});
+
+// a3 (rules scan, 27 Dec; mix232 g12): "Artifacts, creatures, and lands your opponents control enter tapped" (Frozen Aether, Kismet,
+// Loxodon Gatekeeper) was read as its last words only, lands: every opposing creature and artifact entered untapped
+row('Frozen Aether: opposing artifacts, creatures and lands enter tapped, its controller\'s do not', () => {
+  for (const lk of ['Frozen Aether', 'Loxodon Gatekeeper']) {
+    const H = seat({ me: [lk, 'Grizzly Bears'], op: ['Sol Ring', 'Grizzly Bears', 'Forest'] }); H.put('me:' + lk);
+    const a = H.put('op:Sol Ring'), c = H.put('op:Grizzly Bears'), l = H.put('op:Forest'), m = H.put('me:Grizzly Bears');
+    check(`${lk}: op's Sol Ring, Bears and Forest tapped, my Bears untapped`, a.tapped && c.tapped && l.tapped && !m.tapped, [a.tapped, c.tapped, l.tapped, m.tapped]);
+  }
+});
+
+// a3 (rules scan, 27 Dec): a permanent that exiled a card "until it leaves the battlefield" (Banisher Priest, Banishing Light) left the
+// game with its player, and the card stayed in exile for good (610.3c: it comes back as the permanent leaves; no ability of the one who
+// left does it)
+row('a card exiled until a permanent leaves comes back when that permanent leaves with its player', () => {
+  for (const ex of ['Banisher Priest', 'Banishing Light']) {
+    const H = seat({ me: ['Hill Giant'], op: [ex] }); H.put('me:Hill Giant'); H.cast('op:' + ex, { aim: 'me:Hill Giant' });
+    const gone = H.z('me', 'exile').includes('Hill Giant'); H.G('op').you.life = 0; H.settle();
+    check(`${ex}: the Giant exiled, back on the battlefield once op is out`, gone && H.G('op').eliminated && H.bf('me').includes('Hill Giant') && !H.z('me', 'exile').includes('Hill Giant'), [gone, H.bf('me'), H.z('me', 'exile')]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

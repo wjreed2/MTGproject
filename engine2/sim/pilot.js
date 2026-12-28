@@ -170,6 +170,37 @@ function pactUnpayable(g, d) {
   for (const [k, n] of Object.entries(cols)) { let have = 0; for (const o of srcs) { let ps; try { ps = g.landProduces(o); } catch (_) { ps = null; } if (!ps || !ps.length || ps.includes(k)) have++; } if (have < n) return true; }
   return false;
 }
+// a4 (t175 Demonic Counsel with delirium fetched Lord of the Pit with no other creature: 7 damage to us each upkeep): a permanent's own
+// upkeep toll, "At the beginning of your upkeep, sacrifice <a / another / two> <noun> [other than this creature]. If you can't, this
+// creature deals N damage to you / you lose N life" (Lord of the Pit, Demon, Rust Elemental, Xathrid Demon; Minion of Leshrac's "deals N
+// damage to you unless you sacrifice …"), or a bare "this creature deals N damage to you" / "you lose N life" (Juzám Djinn, Witch Hunt,
+// Shauku): the life it takes each turn when there is nothing to feed it, a creature a turn when there is. null: no toll; -1: not worth
+// casting; else the points off its priority
+function upkeepToll(g, obj) {
+  const d = obj && obj.def; if (!d || !d.isPermanent || !g.you) return null;
+  const nm = String(d.name || '').split(' // ')[0].toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const self = '(?:this (?:creature|artifact|enchantment|permanent)|~|it|' + (nm || '~') + ')';
+  const t = String(d.text || '').toLowerCase().replace(/\s+/g, ' ');
+  const head = /(?:^|\n|\. |\/ )at the beginning of your upkeep, ([^]*?)(?=\n|$)/.exec(String(d.text || '').toLowerCase());
+  if (!head) return null;
+  const w = head[1].trim(), life = Math.max(1, g.you.life || 1);
+  const hurt = s => { const m = new RegExp('(?:' + self + ' deals (\\d+) damage to you|you lose (\\d+) life)').exec(s); return m ? +(m[1] || m[2]) : null; };
+  const NUM = { a: 1, an: 1, another: 1, two: 2, three: 3 };
+  // the sacrifice toll: what can feed it now (ours, not it)
+  const sm = new RegExp('^sacrifice (a|an|another|two|three) ([a-z]+?)s?(?: other than ' + self + ')?(?:, then [^.]*)?\\. if you can\'?t(?: sacrifice [^,]*)?, ([^.]*)').exec(w)
+    || (m => m && [m[0], m[3], m[4], m[1] + ' ' + (m[2] || '')])(new RegExp('^((?:' + self + ' deals \\d+ damage to you|you lose \\d+ life))( and [^.]*?)? unless you sacrifice (a|an|another|two) ([a-z]+?)s?(?: other than ' + self + ')?\\b').exec(w));
+  if (sm) {
+    const k = NUM[sm[1]] || 1, noun = sm[2], n = hurt(sm[3]); if (n == null) return null;
+    const fits = o => o !== obj && o.zone === 'battlefield' && !o.phasedOut && (noun === 'creature' ? g.isCreature(o) : noun === 'permanent' ? true : (o.def.types && o.def.types.has(noun)) || (o.def.subLc || []).includes(noun));
+    const have = g.bf.filter(o => (o.home || g) === g && fits(o)).length;
+    if (have >= k) return 15;
+    return n >= 4 || n * 5 >= life ? -1 : 6 * n;
+  }
+  // a bare toll, nothing given with it ("you draw a card and you lose 1 life" is a price, not a toll)
+  const bm = new RegExp('^(?:' + self + ' deals (\\d+) damage to you|you lose (\\d+) life)\\.?$').exec(w);
+  if (bm) { const n = +(bm[1] || bm[2]); return n * 5 >= life ? -1 : 4 * n; }
+  return null;
+}
 // mix207 g10 (Earthquake X=5 cast from Outpost Siege's exile at 2 life): a cast of the AI's own from any zone caps X as handCast's does
 function ownCast(g, o, mode) { const was = g._xCapAsk; g._xCapAsk = true; try { return g.castable(o, mode); } finally { g._xCapAsk = was; } }
 function handCast(g, o) {
@@ -266,7 +297,9 @@ function makePilot(options) {
       // "Target creature gets -5/-5 until end of turn" (Dismember): removal, not a pump of our own.
       else if (ex('shrink') && shrinkSpell(def)) { p.needsOpposingTarget = true; v = 0; }
       // A spell that must target something only an opponent could own has no legal target.
-      else if (phantomList) { p.needsOpposingTarget = true; v = 0; }
+      // (mix219 g2, Lathril holding Casualties of War from turn 2 to 12: "choose one or more", every mode a "destroy target …"): a modal
+      // spell whose every option must target something only an opponent could own, worth nothing by estimate, is that too
+      else if (phantomList || (v <= 0 && def.statics.some(rec => (rec.a.effects || []).some(e => e && e.op === 'modal' && e.modes && (e.modes.options || []).length && e.modes.options.every(o => [].concat(o).some(effects.isPhantom)))))) { p.needsOpposingTarget = true; v = 0; }
       p.draws = def.statics.some(rec => (rec.a.effects || []).some(e => e.op === 'draw' || e.op === 'mill'));
       // Blink / self-bounce spells are worth what the best enters-trigger on the board is worth.
       // (tw a87: not a later exile of what the spell itself brought back, "Exile those creatures at the beginning of your next
@@ -356,6 +389,17 @@ function makePilot(options) {
     return g.you.library.length - f.chain - (extra || 0) < 2 * f.turn + 1;
   }
 
+  // mix199 g1 (Rosnakht, Heir of Rohgahh: "Heroic — Whenever you cast a spell that targets Rosnakht, create a … Kobold … token", the
+  // data's subject "that targets Rosnakht"): a cast trigger's subject words on what the spell targets are the cast reader's
+  // (read/trigger_cast_spell.js targets), not filter words (filter.js logs them as a gap): judged here by the spell's types, and
+  // only for a spell that targets anything (as castTriggers does)
+  const castSubFits = (g, rec, src, obj) => { const t = rec.a.trigger; let sub = t.subject; if (!sub) return true;
+    if (sub.text && /^(?:a spell )?(?:with a single target|that targets\b)/i.test(String(sub.text).trim())) {
+      let rc = null; try { rc = require('./read/trigger_cast_spell').read(rec, src.def); } catch (_) { rc = null; }
+      if (!rc || rc.unread || !rc.targets) return false;
+      if (!spellEffects(obj.def).some(e => e && e.target && (e.target.n_targets || /\btarget\b/i.test(String(e.text || ''))))) return false;
+      sub = Object.assign({}, sub, { text: null }); }
+    try { return F.matches(g, sub, obj, src, obj) !== false; } catch (_) { return false; } };
   function castTriggers(g, obj) {
     for (const src of g.bf) for (const rec of src.def.triggers) {
       if (rec.a.trigger.event !== 'cast_spell' || rec.a.trigger.controller_scope === 'opponent') continue;
@@ -1379,7 +1423,10 @@ function makePilot(options) {
     }
     // Mox Diamond: only with a land to spare (one is still wanted for this turn's land drop).
     if (/if this [a-z]+ would enter(?: the battlefield)?, you may discard a land card instead/i.test(obj.def.text || '') && g.you.hand.filter(o => o.def.isLand).length < (g.you.landsPlayed > 0 ? 1 : 2)) return 0;
+    // a4: a permanent whose own upkeep trigger hurts us (upkeepToll): not cast with nothing to feed it and a big part of our life to pay
+    const ut = obj.zone !== 'battlefield' ? upkeepToll(g, obj) : null; if (ut === -1) return -1;
     let v0 = priority0(g, obj); const l = lesson(obj);
+    if (ut > 0 && v0 > 0) v0 = Math.max(1, v0 - ut);
     if (v0 > 0 && comboPlan(g) && obj.def.isCreature && comboPlan(g).tribe && obj.def.subLc.includes(comboPlan(g).tribe) && altLine(g) === 'wide') v0 += 15;
     if (v0 > 0 && g.you && g.you.hand.includes(obj)) { const pw = pairWant(g, obj.def); if (pw) v0 += pw >= 300 ? 20 : 6; }
     const v = v0 > 0 && comboPlan(g) && comboState(g).missing.length && digs(obj.def) ? v0 + 8 * digs(obj.def) : v0;
@@ -1933,7 +1980,7 @@ function makePilot(options) {
     for (const o of g.bf.concat(g.you.command || [])) { if (o === obj || o.phasedOut) continue;
       for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'cast_spell' || t.controller_scope !== 'you') continue;
         if (o.zone === 'command' && !/\bcommand zone\b/i.test(String((t.condition && t.condition.text) || ''))) continue;
-        let ok = true; try { ok = !t.subject || F.matches(g, t.subject, obj, o, obj) !== false; } catch (_) { ok = false; } if (!ok) continue;
+        const ok = castSubFits(g, r, o, obj); if (!ok) continue;
         for (const e of r.a.effects || []) if (e && e.op === 'create_token' && e.token && (!subs.length || subs.some(sb => new RegExp('\\b' + sb + '\\b', 'i').test(String(e.token.types || '') + ' ' + String(e.token.name || ''))))) n += e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : 1; } }
     return n;
   };
@@ -2152,6 +2199,12 @@ function makePilot(options) {
       let draws = 0;
       // (house77, Ancestral Vision: "Target player draws three cards", the AI's own draw)
       for (const e of spellEffects(obj.def)) if (e && e.op === 'draw' && !e.condition && (!e.target || e.target.who === 'you' || e.target.who === 'target_player') && e.n && e.n.kind === 'fixed') draws += +e.n.value || 0;
+      // (mix213 g31, Finale of Revelation cast for X=9 at 1 life under an opponent's Razorkin Needlehead: "Draw X cards"): a draw of X of
+      // ours, at the X our mana pays (Game#castable, asked as handCast asks it)
+      if (spellEffects(obj.def).some(e => e && e.op === 'draw' && !e.condition && (!e.target || e.target.who === 'you') && e.n && e.n.kind === 'x')) {
+        let x = +obj.castX || 0;
+        if (!x && obj.zone === 'hand') { const was = g._xCapAsk; g._xCapAsk = true; try { const inf = g.castable(obj, 'hand'); x = inf ? +inf.x || 0 : 0; } catch (_) { x = 0; } finally { g._xCapAsk = was; } }
+        draws += x; }
       // (mix195 g15, Nasty End at 3 life sacrificing its legendary commander under an opponent's Scrawling Crawler: "Draw two cards. If the
       // sacrificed creature was legendary, draw three cards instead."): a branch's fixed draw "instead" is counted as the draw, at worst
       for (const e of spellEffects(obj.def)) if (e && e.op === 'branch' && /\binstead\b/i.test(String(e.text || '')) && (e.sub || []).length && e.sub.every(x => x && x.op === 'draw' && !x.condition && (!x.target || x.target.who === 'you') && x.n && x.n.kind === 'fixed'))
@@ -2164,7 +2217,7 @@ function makePilot(options) {
       let spc = 0; if (draws > 0 && !obj.def.isPermanent) for (const src of g.bf) { if (src.phasedOut || src.neutered) continue;
         for (const rec of src.def.triggers || []) { const t = rec.a && rec.a.trigger; if (!t || t.event !== 'cast_spell' || t.controller_scope === 'opponent' || t.condition) continue;
           const cp = (rec.a.effects || []).filter(e => e && e.op === 'copy_spell' && !e.condition && (e.rd ? e.rd.may === false && e.rd.what === 'spell' : !optional(rec, e))); if (!cp.length) continue;
-          let fit = false; try { fit = !t.subject || F.matches(g, t.subject, obj, src, obj) !== false; } catch (_) { fit = false; }
+          const fit = castSubFits(g, rec, src, obj);
           if (fit) spc += cp.length; } }
       draws *= 1 + spc;
       // (mix198 g33): an "each player draws" spell's draws, ours and each opponent's, with the draws our draw triggers add (drawChain)
@@ -2176,7 +2229,7 @@ function makePilot(options) {
         const dr = (rec.a.effects || []).filter(e => e && e.op === 'draw' && !e.condition && (!e.target || e.target.who === 'you') && e.n && e.n.kind === 'fixed'); if (!dr.length) continue;
         let fit = false;
         if (t.condition) { let rc = null; try { rc = require('./read/trigger_cast_spell').read(rec, src.def); } catch (_) { rc = null; } if (!(rc && rc.condRead)) continue; fit = ownCastFits(g, rec, src, obj); }
-        else try { fit = !t.subject || F.matches(g, t.subject, obj, src, obj); } catch (_) { fit = false; }
+        else fit = castSubFits(g, rec, src, obj);
         if (fit) draws += dr.reduce((k, e) => k + (+e.n.value || 0), 0); }
       // (house43, Zopandrel cast at 1 life: Elemental Bond's "Whenever a creature you control with power 3 or greater enters, draw a
       // card" under an opponent's Sheoldred): a permanent's own enters draws, and our permanents' enters triggers that take it
@@ -2195,7 +2248,7 @@ function makePilot(options) {
           let fit = false; try { fit = F.matches(g, Object.assign({}, sub, { zone: null }), o2, src, o2) !== false; } catch (_) { fit = false; }
           return fit ? q + dr.reduce((z, e) => z + (+e.n.value || 0), 0) : q; }, 0), 0);
         for (const src of g.bf) for (const rec of src.def.triggers || []) { const t = rec.a && rec.a.trigger; if (!t || t.event !== 'cast_spell' || t.controller_scope === 'opponent' || t.condition) continue;
-          let fit = false; try { fit = !t.subject || F.matches(g, t.subject, obj, src, obj) !== false; } catch (_) { fit = false; } if (!fit) continue;
+          if (!castSubFits(g, rec, src, obj)) continue;
           for (const e of rec.a.effects || []) { if (!e || e.condition || optional(rec, e)) continue;
             const k = e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : e.n ? 0 : 1; if (!k) continue;
             if (e.op === 'copy_spell') draws += k * etbDraws(obj);
@@ -2351,7 +2404,21 @@ function makePilot(options) {
         if (hit) for (const e of r.a.effects || []) if (e && (e.op === 'lose_life' || e.op === 'damage') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && e.target.who === 'you' && !e.target.object && !optional(r, e)) n += +e.n.value || 0; } }
     return n;
   };
-  const exilesNow = d => { if (!d) return false; const ex = es => (es || []).some(e => e && e.op === 'exile' && !e.condition && e.target && !['hand', 'library', 'stack'].includes((e.target.object || {}).zone));
+  // The fixed damage or life loss an opponent's becomes-target triggers (read/trigger_becomes_target) deal us when our spell or ability
+  // `sp` aims at their permanent `o` (a spell being cast is a spell, anything else an activated ability)
+  const aimBlow = (g, o, sp, isSpell) => {
+    const TBT = require('./read/trigger_becomes_target'), h = o.home; if (!h || h === g) return 0;
+    const spell = sp && (isSpell || (g.casting && g.casting.obj === sp)) ? sp : null, entry = { spell, ability: spell ? null : 'activated', caster: g, copy: false, aimed: [o] };
+    const evt = Object.assign({ obj: o, player: null, controller: 'opp', entry, log: [entry] }, entry);
+    let n = 0;
+    for (const s of h.bf) { if (s.phasedOut || s.neutered) continue;
+      for (const r of s.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'becomes_target' || r.keyword) continue;
+        let hit = false; try { const rd = TBT.read(r, s.def); hit = !!rd && !rd.unread && TBT.fits(h, rd, evt, s, F); } catch (_) { hit = false; }
+        if (hit) for (const e of r.a.effects || []) if (e && (e.op === 'damage' || e.op === 'lose_life') && !e.condition && e.n && e.n.kind === 'fixed' && e.rd && (e.rd.player === 'evt' || e.rd.who === 'evt' || e.rd.who === 'that' || e.rd.who === 'that_player')) n += +e.n.value || 0; } }
+    return n;
+  };
+  const exilesIn = es => (es || []).some(e => e && e.op === 'exile' && !e.condition && e.target && !['hand', 'library', 'stack'].includes((e.target.object || {}).zone));
+  const exilesNow = d => { if (!d) return false; const ex = exilesIn;
     if (!d.isPermanent) return ex(spellEffects(d));
     return (d.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'etb' && r.a.trigger.subject && r.a.trigger.subject.or_self && !r.a.trigger.condition && ex(r.a.effects)); };
   // does this card's cast (its own steps, or a permanent's own enters trigger) search our library, not by choice
@@ -2527,6 +2594,10 @@ function makePilot(options) {
     const per = tapToll(g), taps = per > 0 ? Math.min(+obj.def.mv || 0, g.bf.filter(o => o.def.isLand && !o.tapped && !o.phasedOut).length) : 0;
     const tap = per * taps, toll = castToll(g, obj) + tap + (searchesUs(obj.def) ? searchToll(g) : 0) + (killsCreature(obj.def) ? deathToll(g, wipeOf(g, obj)) : 0) + (obj.def.isCreature ? enterToll(g, obj) + ownEnterToll(g) : 0) + (!obj.def.isPermanent ? gyToll(g) : 0) + (exilesNow(obj.def) ? exileToll(g) : 0) + spellToks(g, obj);   // (an instant or sorcery goes to our graveyard: gyToll)
     if (toll >= g.you.life || (toll >= 3 && g.you.life - toll <= Math.max(2, tap))) return true;
+    // (mix221 g38, Amphibian Downpour at 3 life with Thunderbreak Regent its only host: aimBlow) an Aura spell whose every host would
+    // take our life as it is targeted is not cast
+    if (obj.def.isAura && !obj.def.bestowed && g.enchantHosts) { let hs = []; try { hs = g.enchantHosts(obj).filter(o => o.zone === 'battlefield'); } catch (_) { hs = []; }
+      if (hs.length && hs.every(o => aimBlow(g, o, obj, true) + toll >= g.you.life)) return true; }
     // (cleanupLoss: a spell's own draws that the cleanup discard will cost; the card cast leaves the hand)
     const cl = obj.zone === 'hand' && !obj.def.isPermanent ? cleanupLoss(g, ownDraws(g, spellEffects(obj.def), obj) - 1) : 0;
     return cl > 0 && cl + toll >= g.you.life;
@@ -2999,7 +3070,10 @@ function makePilot(options) {
           // (mix206 g12, Twitching Doll's two Spiders made at 4 life under an opponent's Authority of the Consuls, Soul Warden and Starscape
           // Clerics): the creature tokens it makes us, at what each one entering costs (enterToll, ownEnterToll)
           const mkTok = madeToks(g, effs, obj), tokT = mkTok > 0 ? mkTok * (enterToll(g, null) + ownEnterToll(g)) : 0;
-          const tot = self + perCtr + handLoss + barbs + mentor + dpc * drewAll + gpc * toGy + eachDmg + backLoss + srch + gac * allGy + tokT;
+          // (mix221 g37, Agatha's Soul Cauldron's "Exile target card from a graveyard" activated at 1 life beside our own Ketramose, the New
+          // Dawn): the fixed life our own exile triggers take from us for a card this ability exiles (exileToll, as a cast's)
+          const exl = exilesIn(effs) ? exileToll(g) : 0;
+          const tot = self + perCtr + handLoss + barbs + mentor + dpc * drewAll + gpc * toGy + eachDmg + backLoss + srch + gac * allGy + tokT + exl;
           if (tot > 0 && tot >= woundLife(g) && !g.lifeFrozen?.()) continue;   // (Wound Reflection: woundLife)
           // (mix96 g14, Vislor Turlough at 2 life: "At the beginning of your end step, draw a card, then you lose life equal to the number
           // of cards in your hand"): the cards this ability adds to our hand raise this turn's end-step loss (endToll); held when that
@@ -3015,7 +3089,19 @@ function makePilot(options) {
           const tokOne = e => { if (!e || e.op !== 'create_token' || e.condition || (e.n && e.n.kind !== 'fixed') || !e.token) return null;
             let m = 1; try { const tt0 = String(e.token.types || '').toLowerCase(); m = g.tokenMultFor ? g.tokenMultFor({ types: new Set(tt0.split(/\s+/).filter(Boolean)) }) || 1 : 1; } catch (_) { m = 1; }
             return Object.assign({}, e, { n: { kind: 'fixed', value: (e.n ? +e.n.value || 0 : 1) * m } }); };
-          const tokEffs = effs.flatMap(e => e && e.op === 'modal' && e.modes && (e.modes.options || []).length && (e.modes.choose === 1 || e.modes.choose == null) ? [{ op: '_modal', opts: e.modes.options.map(o => [].concat(o).map(tokOne)) }] : [tokOne(e)]);
+          // (Academy Manufactor, "If you would create a Clue, Food, or Treasure token, instead create one of each"; Chatterfang, "those tokens
+          // plus that many 1/1 green Squirrel creature tokens"): the tokens our replacements add (Game#rules tokenSets / tokenExtra, as
+          // effects.js makeTokens makes them), each multiplied as it is made
+          const tokAll = e => { const one = tokOne(e); if (!one) return [one];
+            let R = null; try { R = g.rules(); } catch (_) { R = null; } if (!R) return [one];
+            const mult = spec => { try { const tt = String((spec && spec.types) || '').toLowerCase(); return g.tokenMultFor({ types: new Set(tt.split(/\s+/).filter(Boolean)) }) || 1; } catch (_) { return 1; } };
+            const base = e.n ? +e.n.value || 0 : 1, nm = String(e.token.name || '').toLowerCase(), words = String(e.token.types || '').toLowerCase().split(/[\s\u2014-]+/);
+            const out = [one];
+            for (const x of R.tokenSets || []) { if (!(x.only || []).some(w => nm === w || words.includes(w))) continue;
+              for (const spec of x.tokens || []) { if (!x.plus && String(spec.name || '').toLowerCase() === nm) continue; out.push({ op: 'create_token', token: spec, n: { kind: 'fixed', value: (x.plus ? 1 : base) * mult(spec) } }); } }
+            for (const x of R.tokenExtra || []) if (x && x.token) out.push({ op: 'create_token', token: x.token, n: { kind: 'fixed', value: (x.per ? base : +x.n || 0) * mult(x.token) } });
+            return out; };
+          const tokEffs = effs.flatMap(e => e && e.op === 'modal' && e.modes && (e.modes.options || []).length && (e.modes.choose === 1 || e.modes.choose == null) ? [{ op: '_modal', opts: e.modes.options.map(o => [].concat(o).flatMap(tokAll)) }] : tokAll(e));
           const tokDraw1 = e => { if (!e) return 0;
             const tt = String(e.token.types || '').toLowerCase();
             return (+e.n.value || 0) * g.bf.reduce((q, src) => src.phasedOut || src.neutered ? q : q + (src.def.triggers || []).reduce((z, r) => { const t = r.a && r.a.trigger; if (!t || t.event !== 'etb' || t.controller_scope === 'opponent' || t.condition || t.once_each_turn) return z;
@@ -5879,7 +5965,12 @@ function makePilot(options) {
       return g.livingOpps().some(p => p.game !== caster);
     },
     chooseAuraHost(g, aura) {
-      const r = this.chooseAuraHost1(g, aura);
+      let r = this.chooseAuraHost1(g, aura);
+      // (mix221 g38, Amphibian Downpour at 3 life on Thunderbreak Regent: aimBlow) a host whose controller's becomes-target triggers
+      // would take our life is passed over for another on the same side, or none
+      const blows = o => !!o && !aura.def.bestowed && o.zone === 'battlefield' && !!o.home && o.home !== g && !g.lifeFrozen?.() && aimBlow(g, o, aura, true) >= g.you.life;
+      if (blows(r)) { const val = o => (o.home || g).isCreature(o) ? threat(g, o) : 0;
+        r = (g.enchantHosts ? g.enchantHosts(aura) : []).filter(o => o.zone === 'battlefield' && (o.home || g) !== g && !blows(o)).sort((a, b) => val(b) - val(a))[0] || null; }
       // (mix16 Changing Loyalty replicated: copies of an Aura spell each go to a host the others are not aimed at, on the same side,
       // while there is one, Game#auraCopyTarget g.spreadTargets)
       if (r && g.spreadTargets && g.spreadTargets.has(r) && g.enchantHosts && !aura.def.bestowed) {
@@ -6167,6 +6258,11 @@ function makePilot(options) {
       // house44 (Lazotep Sliver's enters destroy, at 10 life, aimed at Scuttling Doom Engine, "When this creature dies, it deals 6 damage
       // to target opponent or planeswalker"): an opponent's creature whose own dies trigger would take our life is not killed
       if ((op === 'destroy' || op === 'damage' || op === 'exile' || op === 'bounce') && !g.lifeFrozen?.()) cands = cands.filter(o => !(o && o.def && !o.kind && o.home && o.home !== g && o.zone === 'battlefield') || deathBlow(o, op === 'exile' || op === 'bounce') < g.you.life);
+      // mix221 g38 (Amphibian Downpour aimed at Thunderbreak Regent at 3 life, "Whenever a Dragon you control becomes the target of a spell
+      // or ability an opponent controls, this creature deals 3 damage to that player"): a permanent whose controller's becomes-target
+      // triggers would take our life is not aimed at
+      if (!g.lifeFrozen?.()) { const sp = src || (g.announcingSrc && g.announcingSrc.def ? g.announcingSrc : null) || (g.casting && g.casting.obj);
+        cands = cands.filter(o => !(o && o.def && !o.kind && o.home && o.home !== g && o.zone === 'battlefield') || aimBlow(g, o, sp) < g.you.life); }
       const want = g.wantTarget;                               // cast at instant speed with one thing in mind
       if ((op === 'destroy' || op === 'exile') && typeof legal === 'function' && src && src.def && copiesBack(src.def)) {
         const own = copyBackPick(g, legal()); if (own) return [own];
@@ -6632,14 +6728,21 @@ function makePilot(options) {
         let pick = null, pickScore = -Infinity;
         for (const b of able(a)) {
           const B = g.chars(b);
-          const bp = g.combatPower(b); const kills = bp >= A.t || (B.keywords.has('deathtouch') && bp > 0);
+          const bp = g.combatPower(b); let kills = bp >= A.t || (B.keywords.has('deathtouch') && bp > 0);
           const dies = (A.p >= B.toughness - b.damage || (A.k.has('deathtouch') && A.p > 0)) && !B.keywords.has('indestructible');
-          const firstStrikeSaves = (B.keywords.has('first strike') || B.keywords.has('double strike')) && kills && !(A.k.has('first strike') || A.k.has('double strike'));
+          const fsA = A.k.has('first strike') || A.k.has('double strike'), fsB = B.keywords.has('first strike') || B.keywords.has('double strike');
+          // mix210/006 (Lightning Runner, double strike, blocked by Coiling Oracle), mix204/025: an attacker's first-strike hit that kills
+          // the blocker means the blocker deals no damage back (510.4): not a trade, just a dead blocker
+          const a1 = Math.max(0, ag.combatPower(a));
+          if (fsA && !fsB && dies && (a1 >= B.toughness - b.damage || (A.k.has('deathtouch') && a1 > 0))) kills = false;
+          // mix200/025 (Toski, Bearer of Secrets, blocked by a Relic Retriever at 40 life): nothing kills an indestructible attacker by damage
+          if (A.k.has('indestructible')) kills = false;
+          const firstStrikeSaves = fsB && kills && !fsA;
           if (tapN && dies && !firstStrikeSaves && tapN.fits(b)) continue;
           let score = -Infinity;
           if (kills && (!dies || firstStrikeSaves)) score = 100 - threat(g, b);                    // eat it for free: cheapest blocker that does
           else if (kills && dies && !b.isCommander && threat(ag, a) >= threat(g, b) * P.blockTrade) score = 50 + threat(ag, a) - threat(g, b);   // a good trade
-          else if (!dies && A.p >= 3) score = 20 - threat(g, b);                                    // a wall: stop the damage
+          else if (!dies && (A.p >= 3 || A.k.has('indestructible'))) score = 20 - threat(g, b);   // a wall: stop the damage (an indestructible one is only ever walled)
           if (score > pickScore) { pickScore = score; pick = b; }
         }
         if (pick && pickScore > -Infinity) { out.set(a, [pick]); used.add(pick); }
@@ -6734,7 +6837,11 @@ function makePilot(options) {
             const hit = dmgT && o === a && t.subject.or_self, other = dmgT && !t.subject.or_self && t.subject.controller === 'you';
             if (t.event !== 'attack' && !hit && !other) continue;
             let k = 0;
-            for (const e of r.a.effects || []) { if (!e || e.condition || optional(r, e) || !e.n || e.n.kind !== 'fixed') continue;
+            for (const e of r.a.effects || []) {
+              // (mix211 g18, The Ur-Sphinx attacking with five cards left beside its own Raffine, Scheming Seer, "Whenever you attack, target
+              // attacking creature connives X, where X is the number of attacking creatures"): a draw counted on the attackers is one each
+              if (e && e.op === 'draw' && !e.condition && !optional(r, e) && e.n && e.n.kind === 'count' && e.n.of && /^attacking creatures$/i.test(String(e.n.of.text || '').trim()) && (!e.target || e.target.who === 'you')) { k += cards ? 1 : per; continue; }
+              if (!e || e.condition || optional(r, e) || !e.n || e.n.kind !== 'fixed') continue;
               if (e.op === 'draw' && (!e.target || e.target.who === 'you')) k += (cards ? 1 : per) * (+e.n.value || 0);
               else if (e.op === 'lose_life' && !cards && (!e.target || e.target.who === 'you')) k += +e.n.value || 0; }
             if (!k) continue;

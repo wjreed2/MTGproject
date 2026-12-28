@@ -3894,7 +3894,9 @@ function tokenDef(spec) {
   if (spec._predefAbilities) def.abilities = spec._predefAbilities.map(a => JSON.parse(JSON.stringify(a)));
   { const tx = /\btoxic (\d+)\b/i.exec(spec.abilities_text || ''); if (tx) def.keywords.set('toxic', tx[1]); }
   // "*/*" or no P/T at all ("Beau, … with 'Beau's power and toughness are each equal to the number of lands you control'").
-  { const sm = (/^\*\/\*$/.test(String(spec.pt || '').trim()) || !spec.pt) && /power and toughness are each equal to (the number of [^."]+)/i.exec(spec.abilities_text || ''); if (sm) { def.starPT = sm[1]; def.hasPT = true; if (!def.types.has('creature') && /\bcreature\b/i.test(spec.types || '')) def.types.add('creature'); } }
+  // (a4 Mordenkainen's Dog Illusion: "each equal to twice the number of cards in your hand": F.quantity reads the "twice"; it was made
+  // 0/0 and died at once)
+  { const sm = (/^\*\/\*$/.test(String(spec.pt || '').trim()) || !spec.pt) && /power and toughness are each equal to ((?:twice )?the number of [^."]+)/i.exec(spec.abilities_text || ''); if (sm) { def.starPT = sm[1]; def.hasPT = true; if (!def.types.has('creature') && /\bcreature\b/i.test(spec.types || '')) def.types.add('creature'); } }
   // T216: "<Name>'s power is equal to <the number of …> and its toughness is equal to that number plus N." (Tarmogoyf Nest's
   // Tarmogoyf, "*/1+*"; T326: Consuming Blob's Ooze, "*/*+1"): the same count with N more toughness (Game#chars: def.starTPlus)
   { const nm = String(spec.name || '').toLowerCase(), gm = /^(.+?)'s power is equal to (the number of [^."]+?) and its toughness is equal to that number plus (\d+)\.?$/i.exec(String(spec.abilities_text || '').trim());
@@ -3902,6 +3904,11 @@ function tokenDef(spec) {
   // c5c34c (Gemini Engine's Twin): "Its power is equal to this creature's power and its toughness is equal to this creature's toughness.":
   // the creator's, set as the token is made (effects.js makeTokens ptOfSrc; the words are the effect's, not a quoted ability: 608.2h)
   if (!tokAbs && /^its power is equal to this creature'?s power and its toughness is equal to this creature'?s toughness\.?$/i.test(String(spec.abilities_text || '').trim())) { def.ptOfSrc = true; def.hasPT = true; tokAbs = []; kwUnbuilt = null; }
+  // a4 (Ritual of the Returned, Broken Visage, Kalitas, Soul Separator's Zombie): "Its power is equal to that card's / that creature's power
+  // and its toughness is equal to that card's / that creature's toughness" ("power equal to that card's power and toughness equal to
+  // that card's toughness"): the card the ability exiled or the creature it destroyed, set as the token is made (effects.js makeTokens
+  // ptOfThat); the token was made 0/0 and died at once
+  if (!tokAbs && /^(?:its )?power (?:is )?equal to that (card|creature)'?s power and (?:its )?toughness (?:is )?equal to that \1'?s toughness\.?$/i.test(String(spec.abilities_text || '').trim())) { def.ptOfThat = true; def.hasPT = true; tokAbs = []; kwUnbuilt = null; }
   // c5c34c (Master of the Hunt's Wolves of the Hunt): "bands with other creatures named Wolves of the Hunt" (702.22c): the keyword
   // 'bands with other named:<name>' (Game#formBands, Table#blockShare / combat damage: banding among creatures of that name)
   { const bm = !tokAbs && /^["\u201c]?bands with other creatures named ([^."\u201d]+)\.?["\u201d]?$/i.exec(String(spec.abilities_text || '').trim());

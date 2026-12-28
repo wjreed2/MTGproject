@@ -275,11 +275,21 @@ class Table {
     // 800.4a: control-changing effects that gave this player control end (what they took goes back), and what this player
     // owns leaves the game with them, wherever another player controls it
     for (const n of g.bf.slice()) if (n.stolen && n.stolen.back && !n.stolen.held) n.stolen.back();
-    for (const h of this.games) if (h !== g) for (const n of h.bf.slice()) if (n.stolen && n.stolen.from === g && !n.stolen.held) { h._remove(n); n.zone = 'gone'; n.stolen = null; h.dirty(); for (const hh of this.games) for (const x of hh.bf) if (x.attachedTo === n) { x.attachedTo = null; hh.dirty(); } }
+    for (const h of this.games) if (h !== g) for (const n of h.bf.slice()) if (n.stolen && n.stolen.from === g && !n.stolen.held) { h._remove(n); n.zone = 'gone'; n.stolen = null; if (n.exileUntil) h.exileUntilBack(n); h.dirty(); for (const hh of this.games) for (const x of hh.bf) if (x.attachedTo === n) { x.attachedTo = null; x.lastHost = n; x.lastHostKey = null; hh.dirty(); } }
     // tw r3 game 108 (Stasis of a player who left kept every other player's untap step skipped): what they control and own leaves too
-    for (const n of g.bf.slice()) { if (n.stolen) continue; g._remove(n); n.zone = 'gone'; for (const hh of this.games) for (const x of hh.bf) if (x.attachedTo === n) { x.attachedTo = null; hh.dirty(); } }
+    for (const n of g.bf.slice()) { if (n.stolen) continue; g._remove(n); n.zone = 'gone'; if (n.exileUntil) g.exileUntilBack(n); for (const hh of this.games) for (const x of hh.bf) if (x.attachedTo === n) { x.attachedTo = null; x.lastHost = n; x.lastHostKey = null; hh.dirty(); } }
+    // (what one of them exiled "until it leaves the battlefield" comes back at once, 610.3c: Game#exileUntilBack)
+    // (an Aura of another player's on what left with them is attached to nothing: lastHost, into its owner's graveyard at the next
+    // state-based check, 704.5m; an Equipment just becomes unattached, 704.5n)
     g.dirty();
     this.note(`✗ ${g.name} is out (${reason})`);
+    // 724.4 / 725.4: the monarch, or the player with the initiative, leaving the game: the active player becomes the monarch / takes the
+    // initiative (and ventures into Undercity, 725.2); the next player in turn order when the one leaving is the active player
+    if ((g.you.monarch || this.initiative === g) && this.living().length > 1) {
+      const heir = this.active && this.active !== g && !this.active.eliminated ? this.active : this.nextLiving(g);
+      if (g.you.monarch) { g.you.monarch = false; if (heir) heir.becomeMonarch(); }
+      if (this.initiative === g) { this.initiative = null; if (heir) effects.takeInitiative(heir, { src: null }); }
+    }
     // T326 (Blood Tyrant, cards.js player_lost): "Whenever a player / an opponent loses the game": each seat still in the game hears it
     for (const h of this.games) if (h !== g && !h.eliminated && !h.over) h.emit('player_lost', { controller: 'opp', player: g });
     const left = this.living();

@@ -2346,7 +2346,8 @@ function ownTargets(g, e, ctx, opts) {
     if ((!f || hostEvt) && ctx.evt && ctx.evt.obj && ctx.evt.obj.zone === 'battlefield' && ctx.evt.obj !== ctx.src && (!creatureOnly || g.isCreature(ctx.evt.obj))
         && (/\b(it|that creature|that permanent|the creature)\b/i.test(e.text || ctx.parentText || '')
           // T326 (Beastmaster's Magemark): no words of its own, the ability's "Whenever <another creature> …, it gets …": that creature
-          || (!String(e.text || '').trim() && /^(?:when|whenever) (?!~|this creature|it\b)[^,]+, it gets\b/i.test(String(ctx.abilityText || '').trim()))
+          // (a4 Trail of Mystery: an intervening "if" before "it gets"; Alex Wilder: "~ or another creature …"; read/pump.js evtIt)
+          || (!String(e.text || '').trim() && PUMP.evtIt(ctx.abilityText))
           // e3 (Hedron Blade): no words of its own, "Whenever equipped creature becomes blocked …, it gains …": the host the event is about
           || (!String(e.text || '').trim() && ctx.src && ctx.src.attachedTo === ctx.evt.obj && /^(?:when|whenever) (?:equipped|enchanted) creature [^,]+, it gains\b/i.test(String(ctx.abilityText || '').trim())))) return untargeted([ctx.evt.obj]);   // T219: "The creature gets …" (Trepanation Blade)
     // (T31: "Target creature gets +1/+1 … That creature gets an additional +4/+4 …" (Wild Might): the anaphor of a spell is what the
@@ -6484,8 +6485,8 @@ const OPS = {
     const pre = exPre(o.home || g, o);
     if (rd.dieExile) o.exileIfDies = g.table ? g.table.turnId() : g.turnKey;   // T300 (read/fight.js): "If that creature would die this turn, exile it instead" (Mawloc)
     const TT = T || g; if (isFight) TT.fighting = true;   // T326 batch 11: the damage records are a fight's (Game#noteDealt r.fight), and both fought this turn (Boxing Ring)
-    try { exPost(pre, (mine.home || g).damageCreature(o, fwd, mine), ctx, g, mine);
-      (o.home || g).damageCreature(mine, back, o); } finally { if (isFight) delete TT.fighting; }
+    try { exPost(pre, creatureHit(g, o, fwd, mine), ctx, g, mine);
+      creatureHit(g, mine, back, o); } finally { if (isFight) delete TT.fighting; }
     if (isFight) { const k = T ? T.turnId() : g.turnKey; mine.fightKey = k; o.fightKey = k; }
     // T326 (Neyith of the Dire Hunt: "Whenever one or more creatures you control fight", read/trigger_state_trigger.js 'fights'): heard by
     // each fighter's controller, once per fight (both theirs: once)
@@ -7833,7 +7834,7 @@ const OPS = {
         // T47 (Inscription of Insight: "target player creates an X/X … token, where X is the number of cards in their hand"): the
         // X/X is sized for that player (ctx.tpNow), one token unless a number is written; it used to make X tokens of 0/0
         let d2 = td, n2 = ppAmt ? ppN({ opp: p }) : n;
-        if (rd.pt) { const sz = tokenSize(g, e, rd, Object.assign(Object.create(ctx), { tpNow: { opp: p } }), n, null); if (sz.skip) return skip(g, ctx, sz.skip); d2 = Object.assign(Object.create(td), { basePower: sz.X, baseToughness: sz.X, hasPT: true }); n2 = sz.n; }
+        if (rd.pt) { const sz = tokenSize(g, e, rd, Object.assign(Object.create(ctx), { tpNow: { opp: p } }), n, null); if (sz.skip) return skip(g, ctx, sz.skip); d2 = Object.assign(Object.create(td), { basePower: rd.pt.p != null ? rd.pt.p : sz.X, baseToughness: rd.pt.t != null ? rd.pt.t : sz.X, hasPT: true }); n2 = sz.n; }
         if (n2 == null || !Number.isFinite(n2) || n2 <= 0) continue;
         const made = makeTokens(h, d2, n2, rd, ctx, n2);
         g.note(`    ${h.name} creates ${made > 1 ? made + '× ' : ''}${td.name} token${made > 1 ? 's' : ''}`);
@@ -7849,7 +7850,7 @@ const OPS = {
       if (sz.none) return false;
       if (sz.skip) return skip(g, ctx, sz.skip);
       n = sz.n;
-      def = Object.assign(Object.create(def), { basePower: sz.X, baseToughness: sz.X, hasPT: true });
+      def = Object.assign(Object.create(def), { basePower: rd.pt.p != null ? rd.pt.p : sz.X, baseToughness: rd.pt.t != null ? rd.pt.t : sz.X, hasPT: true });   // (a4: an X/1 token's printed side)
     }
     if (rd.chosenCT) {   // T326 (Riptide Replicator, read/create_token.js): the colour and creature type its source chose as it entered
       const s = ctx.src, ty = s && s.chosenType, co = s && s.chosenColor;
@@ -10180,7 +10181,7 @@ const OPS = {
       if (!hand.length) { g.note(`    ${h.name} has no card to reveal`); return false; }
       const c = randomPick(g, hand, 1)[0], n = c.def.mv || 0;
       g.note(`    ${h.name} reveals ${c.def.name} at random (mana value ${n})`);
-      if (n > 0) { h.damageCreature(t, n, ctx.src, {}); if (h === g) g.damageYou(n, ctx.src, { damage: true, src: ctx.src }); else { const p = g.livingOpps().find(x => x.game === h); if (p) g.damageOpp(p, n, { damage: true, src: ctx.src }); } g.note(`    ${n} damage to ${t.def.name} and to ${h.name}`); if (g.table) g.table.settle(); }
+      if (n > 0) { creatureHit(g, t, n, ctx.src); if (h === g) g.damageYou(n, ctx.src, { damage: true, src: ctx.src }); else { const p = g.livingOpps().find(x => x.game === h); if (p) g.damageOpp(p, n, { damage: true, src: ctx.src }); } g.note(`    ${n} damage to ${t.def.name} and to ${h.name}`); if (g.table) g.table.settle(); }
       return true;
     }
     if (e.rd && e.rd.form === 'vapors') {   // c5 (Noxious Vapors; read/reveal.js)
@@ -10350,7 +10351,7 @@ const OPS = {
       if (put.length === 2 && put.every(o => o.zone === 'battlefield')) {
         const [a1, b1] = put, ha = a1.home || h, hb = b1.home || g, pa = Math.max(0, ha.chars(a1).power), pb = Math.max(0, hb.chars(b1).power);
         g.note(`    ${a1.def.name} and ${b1.def.name} fight`);
-        ha.damageCreature(b1, pa, a1); hb.damageCreature(a1, pb, b1);
+        creatureHit(ha, b1, pa, a1); creatureHit(hb, a1, pb, b1);
         g.dirty(); g.sba(); if (g.table) g.table.settle();
       }
       return true;
@@ -13841,7 +13842,7 @@ const OPS = {
       const prev = ctx.picked ? [...ctx.picked.keys()].find(k => k && k.op === 'damage' && k.target && k.target.n_targets === 1) : null;   // (the damage before it: its target)
       const t = prev ? (ctx.picked.get(prev) || [])[0] : null; if (!t || !t.def) return false;
       const nm = t.def.name, src = ctx.src; let k = 0;
-      for (const h of g.table ? g.table.games : [g]) for (const o of h.bf.slice()) if (o !== t && o.zone === 'battlefield' && h.isCreature(o) && o.def.name === nm) { (o.home || h).damageCreature(o, rd.n, src); k++; }
+      for (const h of g.table ? g.table.games : [g]) for (const o of h.bf.slice()) if (o !== t && o.zone === 'battlefield' && h.isCreature(o) && o.def.name === nm) { creatureHit(g, o, rd.n, src); k++; }
       if (k) g.note(`    ${rd.n} damage to each other ${nm} (${k})`);
       return k > 0;
     }   // T326 (Hypergenesis): the put repeats itself (rd.repeat)
@@ -14025,7 +14026,7 @@ const OPS = {
       let n = 0;
       for (let i = 0; i < foes.length; i++) { const t = made[i][0], f = foes[i]; if (!on(t) || !on(f)) continue;
         const fwd = pw(t), back = pw(f); g.note(`    ${t.def.name} fights ${f.home && f.home !== g ? f.home.name + "'s " : ''}${f.def.name}`);
-        (t.home || g).damageCreature(f, fwd, t); (f.home || g).damageCreature(t, back, f); n++; }
+        creatureHit(g, f, fwd, t); creatureHit(g, t, back, f); n++; }
       g.dirty(); return made.some(x => x.length) || n > 0;
     }
     if (rd.form === 'again') {                                                   // T29: Another Round
@@ -19832,6 +19833,14 @@ function makeTokens(g, def, n, rd, ctx, base) {
   const last = ctx.last = ctx.last || [];
   if (n > 0) g.note(`    create ${n > 1 ? n + '× ' : ''}${def.name}${def.hasPT && def.basePower != null && def.baseToughness != null ? ` ${def.basePower}/${def.baseToughness}` : ''} token${n > 1 ? 's' : ''}${rd.tapped ? (attacking ? ', tapped and attacking' : ', tapped') : ''}`);
   let made = 0;
+  // a4 (cards.js ptOfThat: Ritual of the Returned, Broken Visage, Kalitas, Soul Separator): "that card's / that creature's" power and
+  // toughness: the card this ability exiled last, else the object the step before acted on (a destroyed creature as it last existed)
+  if ((def.ptOfThat || (rd && rd.ptOfThat)) && ctx) {
+    const ex = ctx.exiled && ctx.exiled.length ? ctx.exiled[ctx.exiled.length - 1] : null, pv = !ex && ctx.last && ctx.last.length ? ctx.last[0] : null, t = ex || pv || (ctx.died && ctx.died[0]) || null;
+    const c = !t ? null : t.zone === 'battlefield' ? (t.home || g).chars(t) : t.lastPower != null && t.zone !== 'exile' ? { power: t.lastPower, toughness: t.lastToughness } : { power: t.def.basePower, toughness: t.def.baseToughness };
+    if (!c) return skip(g, ctx, 'token power/toughness: no card or creature for "that card\'s power"');
+    def = Object.assign({}, def, { basePower: Math.max(0, c.power || 0), baseToughness: Math.max(0, c.toughness || 0), hasPT: true, ptUnknown: false });
+  }
   if (def.ptOfSrc && ctx && ctx.src) { const s = ctx.src, c = s.zone === 'battlefield' ? (s.home || g).chars(s) : { power: s.lastPower, toughness: s.lastToughness }; def = Object.assign({}, def, { basePower: c.power || 0, baseToughness: c.toughness || 0, hasPT: true, ptUnknown: false }); }   // c5c34c (Gemini Engine): the creator's P/T now
   for (let i = 0; i < n; i++) {
     const o = g.createToken(def, { tapped: !!rd.tapped, investigated: !!(ctx && ctx.investigating) && (def.name === 'Clue' || (def.subLc || []).includes('clue')) });
@@ -23954,6 +23963,10 @@ function nameNowFor(g, ctx) {
   ctx.chosenName = (g.pilot.chooseCardName ? g.pilot.chooseCardName(g, ctx.src, { kind: 'card_name' }, ctx) : null) || '(no name)';
   g.note(`    ${cardName(ctx)}: chooses the name ${ctx.chosenName}`);
 }
+/** Damage `src` deals one creature outside combat and outside a damage effect's own path (a fight, a pack's bite, "deals that much
+ *  damage to each other creature with that name"): after the damage replacements of the source's controller and the others (614.1a,
+ *  Game#modDamage: Torbran, Fiery Emancipation), as dealOne's damage and combat damage get them. Dealt from the source's controller. */
+function creatureHit(g, victim, n, src) { const sg = (src && src.home) || g; return sg.damageCreature(victim, n > 0 ? sg.modDamage(n, src, { perm: true, obj: victim }) : n, src); }
 function dealOne(g, src, p, n, rd, ctx) {
   if (!(n > 0) || !p) return 0;
   const xNow = ctx && (ctx.x != null ? ctx.x : ctx.src && ctx.src.xPaid);
@@ -24050,14 +24063,14 @@ function dealDamage(g, e, ctx) {
     const wolves = pack(); for (const o of wolves) { o.tapped = true; (o.home || g).dirty(); }
     if (wolves.length) g.tappedNow(wolves);
     const th = tgt.home || g; let any = false;
-    for (const w of wolves) { const p = Math.max(0, g.chars(w).power || 0); if (p > 0 && tgt.zone === 'battlefield' && th.damageCreature(tgt, p, w) > 0) any = true; }
+    for (const w of wolves) { const p = Math.max(0, g.chars(w).power || 0); if (p > 0 && tgt.zone === 'battlefield' && creatureHit(g, tgt, p, w) > 0) any = true; }
     g.note(`    ${wolves.length} tapped; each deals damage equal to its power to ${tgt.def.name}`);
     const back = tgt.zone === 'battlefield' ? Math.max(0, th.chars(tgt).power || 0) : Math.max(0, (tgt.lkiPT && tgt.lkiPT.power) || 0);
     let left = back; const alive = wolves.filter(o => o.zone === 'battlefield');
     if (left > 0 && alive.length) {
       const order = th.isHuman && th.pilot.chooseCards ? (th.pilot.chooseCards(th, alive, alive.length, 'the order to divide the damage among the pack') || alive) : alive.slice().sort((x, y) => (g.chars(x).toughness - (x.damage || 0)) - (g.chars(y).toughness - (y.damage || 0)));
-      for (const w of order) { if (left <= 0) break; const need = Math.max(1, g.chars(w).toughness - (w.damage || 0)); const n = Math.min(left, need); g.damageCreature(w, n, tgt); left -= n; }
-      if (left > 0) g.damageCreature(order[0], left, tgt);
+      for (const w of order) { if (left <= 0) break; const need = Math.max(1, g.chars(w).toughness - (w.damage || 0)); const n = Math.min(left, need); creatureHit(g, w, n, tgt); left -= n; }
+      if (left > 0) creatureHit(g, order[0], left, tgt);
     }
     g.sba();
     return any || wolves.length > 0;
@@ -26968,9 +26981,13 @@ function graveyardReady(g, list, ctx, min) {
     // (tw a87, Rally the Ancestors: the data keeps it as "mana value X or less", its "with" dropped)
     if (f.text && /(?:^|\b(?:each )?with )mana value X or less\b/i.test(f.text)) { xCap = ctx && typeof ctx.x === 'number' ? ctx.x : Infinity; f.text = String(f.text).replace(/,?\s*(?:(?:each )?with )?mana value X or less\b/ig, '').replace(/^,?\s*where X is [^.]*$/i, '').trim() || null; }   // (tw a103, Blood on the Snow: "…, where X is the amount of {S} spent": X's own words, not a quality)
     if (e.op === 'reanimate' && !(f.types && f.types.length) && !f.sub) f.types = ['creature'];
-    if (xCap != null) return g.you.graveyard.some(c => c !== src && (c.def.mv || 0) <= xCap && F.matches(g, f, c, src));
-    // Only your own graveyard is reachable here; a reanimation spell also wants something worth the card (`min` mana value).
-    return g.you.graveyard.some(c => c !== src && F.matches(g, f, c, src) && (!min || e.op !== 'reanimate' || c.def.mv >= min));
+    // mix219 g36 (Krydle's Reanimate held four turns, "target creature card from a graveyard", every creature card in the opponents'
+    // graveyards): a reanimation's target in any graveyard (who 'any') reaches every living player's; else only our own (Noxious
+    // Revival's "on top of its owner's library" does nothing for us with theirs)
+    const pool = e.op === 'reanimate' && e.target && e.target.who === 'any' && g.table ? g.table.games.filter(h => !h.eliminated).flatMap(h => h.you.graveyard) : g.you.graveyard;
+    if (xCap != null) return pool.some(c => c !== src && (c.def.mv || 0) <= xCap && F.matches(g, f, c, src));
+    // a reanimation spell also wants something worth the card (`min` mana value)
+    return pool.some(c => c !== src && F.matches(g, f, c, src) && (!min || e.op !== 'reanimate' || c.def.mv >= min));
   });
 }
 
@@ -27524,4 +27541,4 @@ function gambitSwap(g, ctx, to, n) {
     return r;
   };
 }
-module.exports = { isTargeted, plusTokens, stackActs, herringAimed, mirrorPick, otherOppAimsOf, castFreeNow, copiableOf, handCountKey, targetCount, aimKindsOf: aimKinds, laterChosenText: t => LATER_CHOSEN.test(String(t || '')), laterNextText: t => LATER_NEXT.test(String(t || '')), pileSplit, pileValue, rollDiceN, carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, copyStackAbility, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp };
+module.exports = { removeFromCombat, isTargeted, plusTokens, stackActs, herringAimed, mirrorPick, otherOppAimsOf, castFreeNow, copiableOf, handCountKey, targetCount, aimKindsOf: aimKinds, laterChosenText: t => LATER_CHOSEN.test(String(t || '')), laterNextText: t => LATER_NEXT.test(String(t || '')), pileSplit, pileValue, rollDiceN, carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, copyStackAbility, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp };

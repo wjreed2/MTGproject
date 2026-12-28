@@ -883,7 +883,7 @@ class Game {
     // sentence yet (ACTION_VERIFIED) stays blocking.
     for (const t of d.exploreUnread || []) this.skip(name, 'explore not read: ' + String(t).slice(0, 80));
     if (!d.isPermanent && (d.triggers || []).some(r => r.a.trigger && r.a.trigger.event === 'searches_library' && !TSRCH.read(r).thisWay)) this.skip(name, 'reflexive trigger of a spell ("when you search your library this way"): not modelled');
-    else if (!(d.exploreUnread || []).length && actionEventCard(d) && !ACTION_VERIFIED.has(d.frontName || d.name) && !ACTION_VERIFIED.has(name))
+    else if (!(d.exploreUnread || []).length && actionEventCard(d) && !actionVerified(d.frontName || d.name) && !actionVerified(name))
       this.skip(name, 'explore / exploit / library search trigger: not yet verified by a kernel scenario');
     for (const r of WARD.audit(d)) this.skip(name, r);                     // ward (ward.js): every sentence naming ward is read, or recorded
     for (const r of K7D.audit(d)) this.skip(name, r);                      // K7d keywords (k7d.js)
@@ -1695,14 +1695,7 @@ class Game {
       this.note(`    ${obj.def.name}: discard ${land.def.name}`); this.discard(land);
     }
     // "…until this leaves the battlefield": what it exiled comes back under its owner's control.
-    if (from === 'battlefield' && to !== 'battlefield' && obj.exileUntil) {
-      const back = obj.exileUntil; obj.exileUntil = null;
-      for (const { o, h, to } of back) if (o.zone === 'exile' && !h.eliminated) {
-        h.move(o, to || (o.def.isPermanent ? 'battlefield' : 'hand')); h.note(`    ${o.def.name} returns (${obj.def.name} left the battlefield)`);
-        // T326 (read/trigger_etb.js exiledBack, Lagrella): "When an exiled card enters under your control this way": its own controller's
-        if (h === this && o.zone === 'battlefield' && !obj.neutered) for (const rec of obj.def.triggers || []) { const rdE = rec.a && rec.a.trigger && rec.a.trigger.event === 'etb' ? TE.read(rec, obj.def) : null; if (rdE && rdE.exiledBack) this.queue.push({ src: obj, rec, evt: { obj: o, controller: 'you', event: 'etb' } }); }
-      }
-    }
+    if (from === 'battlefield' && to !== 'battlefield' && obj.exileUntil) this.exileUntilBack(obj);
     // A mutated permanent is several cards: when it leaves, each goes to the same zone, and it is its own card again.
     if (from === 'battlefield' && to !== 'battlefield' && obj.merged && obj.merged.length) {
       const cards = obj.merged; obj.merged = null;
@@ -1762,6 +1755,10 @@ class Game {
     if (obj.pacifies && from === 'battlefield') { const h = obj.pacifies; if (h.pacified === obj) h.pacified = null; if (h.neutered && h.neutered.aura === obj) { if (h.neutered.land) h.notCreature = false; h.neutered = null; } if (h.home) h.home.dirty(); obj.pacifies = null; }
     // The commander goes back to the command zone instead of a graveyard / exile / hand / library.
     const askedTo = to;
+    // 903.9a: a commander put into a graveyard from the battlefield goes there whatever put it there (lethal damage, 0 toughness, a
+    // sacrifice: as a destruction, opts.commanderChoice); its owner may move it to the command zone at the next state-based check. So a
+    // replacement sees the event (Kalitas, Rest in Peace: exiled instead, it never dies) and "dies" triggers hear only a real death
+    if (obj.isCommander && from === 'battlefield' && to === 'graveyard' && !opts.commanderChoice) opts = Object.assign({}, opts, { commanderChoice: true });
     if (obj.isCommander && from !== 'command' && to !== 'battlefield' && to !== 'stack' && to !== 'command' && !(to === 'exile' && (opts.blink || opts.commanderExile)) && !(to === 'graveyard' && opts.commanderChoice) && !((to === 'hand' || to === 'library') && (opts.commanderChoice || !this.commanderInstead(obj, to)))) to = 'command';   // (hand / library: 903.9b, the owner may put it into the command zone instead: commanderInstead)   // (destroyed: 903.9a, graveyard first, the owner chooses as a state-based action)
     if (obj.unearthed && from === 'battlefield' && to !== 'battlefield') { obj.unearthed = false; if (to !== 'exile') to = 'exile'; }
     // Persist / undying: read before the object forgets its counters.
@@ -1799,6 +1796,9 @@ class Game {
       const hit = this.exileInstead.find(x => x.what === 'permanent' || wasCreature);
       if (hit) { to = 'exile'; comeback = null; hit.caught.push(obj); this.note(`    ${obj.def.name} is exiled instead`); }
     }
+    // 903.9b: a commander destroyed (opts.commanderChoice: its owner chooses as a state-based action) that a replacement sends to its owner's
+    // hand or library instead goes to the command zone if its owner chooses; one exiled instead is marked below (commanderExileChoice)
+    if (obj.isCommander && opts.commanderChoice && askedTo === 'graveyard' && (to === 'hand' || to === 'library') && this.commanderInstead(obj, to)) to = 'command';
     if (from === 'battlefield') obj.exileIfDies = null;
     if (from === 'battlefield') { obj.monstrous = false; obj.renowned = false; obj.bargained = false; obj.hidden = null; }   // …nor can it play what the old one hid (hideaway, 400.7)                         // a new object is not monstrous (701.37c)
     if (from === 'graveyard') { obj.fbGrant = null; obj.fbGrantCost = null; obj.gyKwGrant = null; obj.unearthG = null; obj.encG = null; obj.harmG = null; obj.embG = null; }   // (T326 batch 12: Ghost Ark, Araumi, Songcrafter Mage)
@@ -1882,8 +1882,12 @@ class Game {
       return false;
     }
     if (to === 'battlefield' && from !== 'battlefield') obj.enterFrom = from;   // P33d: "if it entered from your graveyard" (with obj.leftGyOf)
+    // 303.4f: an Aura put onto the battlefield without being cast is attached to an object its enchant line allows, chosen as it enters;
+    // what put it there and attaches it itself (Game#_auraLand) clears the mark, the next state-based check places the rest (auraPlace).
+    // Only one a resolving spell or ability puts there (Table#resolveOpen): a setup move outside any resolution attaches it itself.
+    obj.auraUnplaced = to === 'battlefield' && from !== 'stack' && from !== 'battlefield' && !!obj.def.isAura && !obj.def.bestowed && !!(this.table && this.table.resolveOpen);
     obj.zone = to;
-    obj.commanderExileChoice = obj.isCommander && ((to === 'exile' && !!opts.commanderExile) || (to === 'graveyard' && !!opts.commanderChoice));
+    obj.commanderExileChoice = obj.isCommander && ((to === 'exile' && (!!opts.commanderExile || (!!opts.commanderChoice && askedTo === 'graveyard'))) || (to === 'graveyard' && !!opts.commanderChoice));   // (a3: destroyed, then exiled instead by Rest in Peace / The Darkness Crystal / Kalitas: 903.9a, its owner may still move it)
     if (to === 'stack') return true;
     if (to === 'library') { if (opts.bottom) this.you.library.push(obj); else if (opts.fromTop > 0) this.you.library.splice(Math.min(opts.fromTop, this.you.library.length), 0, obj); else this.you.library.unshift(obj); if (opts.shuffleIn) this.shuffle(this.you.library); }   // (fromTop: "second from the top" = 1; shuffleIn: a replacement shuffled it in)
     else this.you[to].push(obj);
@@ -3097,8 +3101,11 @@ class Game {
     const thenCtl = shield && obj.regen.thenCtl && obj.regen.thenCtl.length ? obj.regen.thenCtl.shift() : null;   // T326 (Debt of Loyalty)
     const thenRun = shield && obj.regen.thenRun && obj.regen.thenRun.length ? obj.regen.thenRun.shift() : null;   // T326 (Soldevi Sentry)
     if (shield) obj.regen.n--;
-    obj.tapped = true; obj.damage = 0; obj.deathtouched = false; obj.attacking = false; obj.blocking = null; this.dirty();
     this.note(`    ${obj.def.name} regenerates`);
+    // 701.19c: it is removed from combat: out of the attackers / the blocks, so a regenerated creature deals no combat damage in a later
+    // combat damage step (first strike); an attacker it was blocking stays blocked (509.1h)
+    if (obj.attacking || obj.blocking) effects.removeFromCombat(this, obj);
+    obj.tapped = true; obj.damage = 0; obj.deathtouched = false; obj.attacking = false; obj.blocking = null; this.dirty();
     { const k = this.table ? this.table.turnId() : this.turnKey; obj.regenLog = obj.regenLog && obj.regenLog.key === k ? { key: k, n: obj.regenLog.n + 1 } : { key: k, n: 1 }; }   // T326 (Spiny Starfish: "for each time it regenerated this turn")
     if (thenCtl && !thenCtl.eliminated && (obj.home || this) !== thenCtl && obj.zone === 'battlefield') thenCtl.takeControl(obj, {});
     // c5c34c (Skeleton Scavengers: "When it regenerates this way, put a +1/+1 counter on it"; read/regenerate.js thenCounter): put as the shield is used
@@ -4027,6 +4034,7 @@ class Game {
     if (own) T.lookBack = [];
     try {
       let changed = false;
+      if (this.auraPlace()) changed = true;
       for (const o of this.you.exile.concat(this.you.graveyard).filter(o => o.commanderExileChoice)) {
         o.commanderExileChoice = false;
         if (this.returnExiledCommander(o)) { this.move(o, 'command'); changed = true; }
@@ -10615,6 +10623,7 @@ class Game {
    */
   _auraLand(obj, ctx) {
     const d = obj.def;
+    obj.auraUnplaced = false;
     if (d.isAura && enchantsPlayer(d)) {
       // "Enchant player" (curses, Paradox Haze): the Aura is attached to a player, chosen as it resolves.
       const who = ctx && ctx.auraPick ? ctx.auraPick.player : this.pilot.choosePlayerForAura ? this.pilot.choosePlayerForAura(this, obj) : this;
@@ -10637,7 +10646,10 @@ class Game {
         // An Aura that shuts an opponent's creature down (Pacifism): it sits here, the creature can no longer attack or block.
         const tx = (d.text || '').replace(/\([^)]*\)/g, ''), pt = /\b(\d+)\/(\d+)\b/.exec(tx);   // (reminder text is not the card's rule: Convenient Target's "(It has menace and can't block.)")
         // (D4f Stay Hidden, Stay Silent: "doesn't untap" alone is no "can't attack or block": attached for real, its restriction reaches across)
-        const still = /can'?t attack(?! you\b)(?![^.]*\bunless its controller pays\b)|can'?t block(?![^.]*\bunless its controller pays\b)/i.test(tx), blank = /loses all (other )?(?:card types and )?abilities/i.test(tx);   // only an Aura whose words gave no shape gets here (Fresh Start: the loss is a restriction beside its -5/-0); a shape (read/change_type.js) is attached for real above
+        // (an Aura whose player may pay to ignore it this turn: Volrath's Curse's sacrifice, Lost in Thought's exile: no pacify mark, which
+        // nothing lifts; attached for real below, its restriction a static that Game#curseIgnoreStep / #ignorePays switch off)
+        const payIgnore = !!d.curseIgnore || !!ignoreGyOf(d);
+        const still = !payIgnore && /can'?t attack(?! you\b)(?![^.]*\bunless its controller pays\b)|can'?t block(?![^.]*\bunless its controller pays\b)/i.test(tx), blank = /loses all (other )?(?:card types and )?abilities/i.test(tx);   // only an Aura whose words gave no shape gets here (Fresh Start: the loss is a restriction beside its -5/-0); a shape (read/change_type.js) is attached for real above
         const moon = /enchanted permanent is a colou?rless land with "\{t\}: add \{c\}" and loses all other card types and abilities/i.test(tx);   // Imprisoned in the Moon, when its words were not read as a shape
         // Neither "can't attack or block" nor "loses all abilities" (Cryoshatter: "gets -5/-0", "when enchanted creature
         // becomes tapped or is dealt damage, destroy it"): attached for real; its static reaches across (attachedAway).
@@ -10658,6 +10670,31 @@ class Game {
         }
       } else if (host) obj.attachedTo = host;
     }
+  }
+  /** "…until this leaves the battlefield" (610.3c): `obj` has left (Game#move, or with its player: Table#eliminate), so what it exiled
+   *  comes back under its owner's control at once; no ability does it, so it does not need the one who left. */
+  exileUntilBack(obj) {
+    const back = obj.exileUntil || []; obj.exileUntil = null;
+    for (const { o, h, to } of back) if (o.zone === 'exile' && !h.eliminated) {
+      h.move(o, to || (o.def.isPermanent ? 'battlefield' : 'hand')); h.note(`    ${o.def.name} returns (${obj.def.name} left the battlefield)`);
+      // T326 (read/trigger_etb.js exiledBack, Lagrella): "When an exiled card enters under your control this way": its own controller's
+      if (h === this && !this.eliminated && o.zone === 'battlefield' && !obj.neutered) for (const rec of obj.def.triggers || []) { const rdE = rec.a && rec.a.trigger && rec.a.trigger.event === 'etb' ? TE.read(rec, obj.def) : null; if (rdE && rdE.exiledBack) this.queue.push({ src: obj, rec, evt: { obj: o, controller: 'you', event: 'etb' } }); }
+    }
+  }
+  /** 303.4f: an Aura put onto the battlefield without being cast that nothing attached as it entered (a reveal's or a search's "put it onto
+   *  the battlefield", a return from the graveyard: obj.auraUnplaced): its controller attaches it to an object its enchant line allows
+   *  now (Game#_auraLand: the pilot's choice); with none it stays unattached, as before. Returns whether one was attached. */
+  auraPlace() {
+    let any = false;
+    for (const o of this.bf.slice()) {
+      if (!o.auraUnplaced) continue;
+      o.auraUnplaced = false;
+      if (o.zone !== 'battlefield' || o.phasedOut || !o.def.isAura || o.def.bestowed || o.attachedTo || o.enchantsPlayer || o.pacifies || o.goads || o.enchantsCard) continue;
+      if ((RKW.enchantOf(o.def) || {}).card) continue;   // ("enchant creature card in a graveyard", Animate Dead: its own entering trigger)
+      this._auraLand(o, null);
+      if (o.attachedTo || o.enchantsPlayer || o.pacifies || o.goads || o.enchantsCard) { any = true; this.dirty(); }
+    }
+    return any;
   }
   /** An Aura entering without being cast (303.4f): its controller chooses an object its enchant line allows; nothing targets it. */
   auraHostUntargeted(obj) {
@@ -12714,7 +12751,7 @@ class Game {
       if (n.encoded && !h.eliminated) { o.zone = 'battlefield'; recode(n, o); o.zone = 'limbo'; }
       this._remove(n); n.zone = 'gone'; n.stolen = null; this.dirty();
       if (!h.eliminated) { if (n.whenLeaves) { o.whenLeaves = n.whenLeaves; n.whenLeaves = null; } if (n.whenDies) { o.whenDies = n.whenDies; n.whenDies = null; } o.zone = 'battlefield'; o.tapped = n.tapped; o.damage = n.damage || 0; if (n.mods && n.mods.length) { o.mods = (o.mods || []).concat(n.mods); n.mods = []; } o.counters = n.counters; o.goad = n.goad || null; o.sick = true; o.enteredTurn = h.turn; o.attachedTo = n.attachedTo && n.attachedTo.zone === 'battlefield' && (o.def.isEquipment || o.def.isAura) ? n.attachedTo : null; h.you.battlefield.push(o); h.dirty(); reattach(n, o); this.note(`${o.def.name} goes back to ${h.name}`); }
-      else for (const hh of this.table ? this.table.games : [this]) for (const x of hh.bf) if (x.attachedTo === n) { x.attachedTo = null; hh.dirty(); }
+      else for (const hh of this.table ? this.table.games : [this]) for (const x of hh.bf) if (x.attachedTo === n) { x.attachedTo = null; x.lastHost = n; x.lastHostKey = null; hh.dirty(); }   // (an Aura on it: attached to nothing, 704.5m)
       if (this.table) this.table.crossDirty = true;
     };
     // T326: "When you lose control of the creature, tap it" (Ray of Command, read/gain_control.js tapOnLose): as it goes back
@@ -15138,6 +15175,10 @@ const ACTION_VERIFIED = new Set(['Lodestone Needle // Guidestone Compass' /* t32
   'Qarsi Sadist', 'Fell Stinger', 'Minister of Pain', 'Stitched Assistant', "Sidisi's Faithful", 'Loathsome Curator', 'Rot-Tide Gargantua', 'Repository Skaab',
   'Archivist of Oghma', 'Wan Shi Tong, Librarian', 'Ob Nixilis, Unshackled',
   'Deepfathom Echo' /* T326: scripts/sim-part-t326-test.js, it explores at the beginning of combat, then the copy */]);
+// mix-batch decks name a two-faced card by its front face ("Lodestone Needle"), the kernel scenarios by its full name: a name is
+// verified when its front face is the front face of a verified name
+const ACTION_VERIFIED_FRONT = new Set([...ACTION_VERIFIED].map(n => n.split(' // ')[0]));
+const actionVerified = n => !!n && (ACTION_VERIFIED.has(n) || ACTION_VERIFIED_FRONT.has(String(n).split(' // ')[0]));
 function actionEventCard(d) {
   const flat = list => (list || []).flatMap(e => [e].concat(e.sub ? flat(e.sub) : [], e.modes && e.modes.options ? e.modes.options.flatMap(flat) : []));
   if (d.keywords.has('exploit') || /\bhave exploit\b/i.test(d.text || '')) return true;

@@ -214,7 +214,9 @@ const LOCKS = [
   [/(?:^|\n|\. )each creature without mana value of the chosen quality enters (?:the battlefield )?tapped\.?(?:$|\n)/i, () => ({ kind: 'enter_tapped', types: ['creature'], all: true, notParity: true })],
   // T326 (Uphill Battle): "Creatures played by your opponents enter tapped." (cast: Game#_entered from the stack)
   [/(?:^|\n|\. )creatures played by your opponents enter (?:the battlefield )?tapped\.?(?:$|\n)/i, () => ({ kind: 'enter_tapped', types: ['creature'], played: true })],
-  [/(nonbasic |snow )?lands your opponents control enter (?:the battlefield )?tapped/i, m => ({ kind: 'enter_tapped', types: ['land'], nonbasic: /nonbasic/i.test(m[1] || ''), snow: /snow/i.test(m[1] || '') })],
+  // (a whole subject only: "Artifacts, creatures, and lands your opponents control …" (Frozen Aether, Kismet, Loxodon Gatekeeper) is the
+  // general line below, all three kinds, not lands alone)
+  [/(?:^|\n|\. )(nonbasic |snow )?lands your opponents control enter (?:the battlefield )?tapped/i, m => ({ kind: 'enter_tapped', types: ['land'], nonbasic: /nonbasic/i.test(m[1] || ''), snow: /snow/i.test(m[1] || '') })],
   // trip3 (Radiant Restraints): "Creatures enchanted player controls enter tapped." (a Curse: only the enchanted player, Table#locksOn l.enchanted)
   [/(?:^|\n|\. )creatures enchanted player controls enter (?:the battlefield )?tapped\.?(?:$|\n)/i, () => ({ kind: 'enter_tapped', types: ['creature'], enchanted: true })],
   // P44: Orb of Dreams, "Permanents enter tapped." (every player's, not the Orb itself: it is not on the battlefield yet).

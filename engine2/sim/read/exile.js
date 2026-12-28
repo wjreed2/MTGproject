@@ -959,7 +959,10 @@ function blinkAfter(e, list) {
 
 function backLater(e, list) {
   const i = list.indexOf(e), nx = i >= 0 ? list[i + 1] : null;
-  return !!(nx && !nx.condition && (nx.op === 'reanimate' || nx.op === 'return_from_gy' || nx.op === 'gain_control') && /^(?:then )?return (?:it|that card|them|those cards|that creature|the exiled card|the exiled cards) to the battlefield under (?:its|their) owner'?s'? control at the beginning of the next end step\.?$/i.test(String(nx.text || '').trim()));
+  // (a4 mix192 g2: Hikari, Twilight Guardian's "you may exile Hikari. If you do, return it … at the beginning of the next end step" and
+  // Glimmerpoint Stag's return, filed with the condition "If you do" / "at the beginning of the next end step": the same return later)
+  const cond = !nx || !nx.condition || /^(?:if you do|at the beginning of the next end step)[.,]?$/i.test(String(nx.condition.text || '').trim());
+  return !!(nx && cond && (nx.op === 'reanimate' || nx.op === 'return_from_gy' || nx.op === 'gain_control') && /^(?:then )?return (?:it|that card|them|those cards|that creature|the exiled card|the exiled cards) to the battlefield under (?:its|their) owner'?s'? control at the beginning of the next end step\.?$/i.test(String(nx.text || '').trim()));
 }
 
 function walkAbility(a, def) {

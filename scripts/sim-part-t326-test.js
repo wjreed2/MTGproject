@@ -33553,6 +33553,7 @@ row("Gruesome Discovery, morbid: I choose op's Craw Wurm and Hill Giant", () => 
   H.cast('me:Lightning Bolt', { pool: ['R'], aim: 'op:Grizzly Bears', keepTurn: true }); H.settle();
   check('the Bears died', !op.bf.some(o => o.def.name === 'Grizzly Bears'), [H.bf('op')]);
   g.pilot.chooseCards = (gg, cands, n) => cands.filter(o => o.def.name === 'Craw Wurm' || o.def.name === 'Hill Giant').slice(0, n);
+  g.pilot.chooseFromHand = (gg, owner, pool, n) => pool.filter(o => o.def.name === 'Craw Wurm' || o.def.name === 'Hill Giant').slice(0, n);   // (a3: the Bears are op's commander; a commander that dies counts for morbid now, 903.9a, so the morbid pick is asked)
   H.cast('me:Gruesome Discovery', { pool: ['B', 'B', 'C', 'C'], aim: 'player:op', keepTurn: true }); H.settle();
   const gy = H.z('op', 'graveyard');
   check('Craw Wurm and Hill Giant discarded', gy.includes('Craw Wurm') && gy.includes('Hill Giant'), [gy, op.you.hand.map(c => c.def.name), H.log(/reveal|discard|choose/i, 6)]);

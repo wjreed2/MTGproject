@@ -3673,6 +3673,83 @@ row("a \"target player draws X\" whose X decks an opponent is aimed there, X not
     check(`opponent with ${opLeft} cards: ${opLeft === 5 ? 'decked by Braingeyser' : 'not cast'}, we are not decked`, (opLeft === 5 ? did(r.log, /op is out \(drew from an empty library\)/) : !did(r.log, /cast Braingeyser/)) && !did(r.log, /me is out/), r.log.filter(s => /cast|draws|out/.test(s)));
   }
 });
+row("an attack trigger whose draws count the attackers trims the attack to our library: Raffine, Scheming Seer (\"connives X, where X is the number of attacking creatures\") with three cards left sends fewer than three, with thirty all four (mix211 g18)", () => {
+  for (const left of [3, 30]) {
+    const r = turn3(['Savannah Lions', 'Raffine, Scheming Seer', 'Serra Angel', 'Hill Giant x2', 'Island x60'], ['Plains x40'], ['Plains x40'], (H, g) => {
+      for (const n of ['Raffine, Scheming Seer', 'Serra Angel', 'Hill Giant', 'Hill Giant']) H.put('me:' + n).sick = false; g.you.library.slice(left + 1).forEach(o => g.move(o, 'exile')); });
+    const m = /connives (\d+)/.exec(r.log.find(s => /connives \d+/.test(s)) || ''), atk = m ? +m[1] : 0;   // (X: the attackers)
+    check(`${left} cards left: ${left === 3 ? 'fewer than three attack, not decked' : 'all four attack'}`, left === 3 ? atk < 3 && !did(r.log, /me is out/) : atk === 4, [atk, r.log.filter(s => /attack|connive|out/.test(s))]);
+  }
+});
+
+console.log('A reanimation of a card from any graveyard sees the opponents\' graveyards (mix219 g36: Reanimate held four turns, our graveyard empty, theirs full)');
+row('Reanimate', () => {
+  const { H, log } = turn(['Reanimate', 'Swamp x30'], ['Craw Wurm', 'Plains x8'], (H, g) => { lands(H, 3, 'Swamp'); const o = H.G('op'), w = H.put('op:Craw Wurm'); o.move(w, 'graveyard'); H.put('me:Reanimate', 'hand'); });
+  check('Reanimate cast on their Craw Wurm', did(log, /cast Reanimate/) && H.G('me').bf.some(o => o.def.name === 'Craw Wurm'), log.filter(s => /cast|Reanimate/.test(s)));
+});
+
+console.log('A modal spell whose every mode is removal is cast as removal (mix219 g2: Casualties of War held ten turns)');
+row('Casualties of War', () => {
+  const { H, log } = turn(['Casualties of War', 'Swamp x15', 'Forest x15'], ['Craw Wurm', 'Plains x8'], (H, g) => { for (const n of ['Swamp', 'Swamp', 'Swamp', 'Forest', 'Forest', 'Forest']) H.put('me:' + n); H.put('op:Craw Wurm'); H.put('me:Casualties of War', 'hand'); });
+  check('cast; Craw Wurm destroyed', did(log, /cast Casualties of War/) && !H.G('op').bf.some(o => o.def.name === 'Craw Wurm'), log.filter(s => /cast|destroy/.test(s)));
+});
+
+
+row("a \"draw X cards\" counts its X against a draw punisher: Finale of Revelation (X=7 from nine lands) under Razorkin Needlehead is held at 10 life, cast at 12 (mix213 g31)", () => {
+  for (const [life, cast] of [[10, false], [12, true]]) {
+    const r = turn3(['Savannah Lions', 'Finale of Revelation', 'Island x60'], ['Razorkin Needlehead', 'Plains x40'], ['Plains x40'], (H, g) => { lands(H, 8, 'Island'); H.put('me:Finale of Revelation', 'hand'); H.put('op:Razorkin Needlehead'); g.you.life = life; });
+    check(`at ${life} life: ${cast ? 'cast' : 'held'}, alive`, did(r.log, /cast Finale of Revelation/) === cast && r.g.you.life > 0, [r.g.you.life, r.log.filter(s => /cast|draws|out/.test(s))]);
+  }
+});
+row("a token ability counts the tokens our replacements add against our library: Gilded Goose's Food beside Academy Manufactor (\"instead create one of each\") and Fateful Discovery is held with two cards left, used with ten, and without Manufactor with two (mix192 g10 follow-up)", () => {
+  for (const [left, man, act] of [[2, true, false], [10, true, true], [2, false, true]]) {
+    const r = turn(['Savannah Lions', 'Gilded Goose', 'Fateful Discovery', 'Academy Manufactor', 'Forest x40'], ['Island x8'], (H, g) => {
+      H.put('me:Gilded Goose').sick = false; H.put('me:Fateful Discovery'); if (man) H.put('me:Academy Manufactor'); lands(H, 3, 'Forest'); g.you.library.slice(left + 1).forEach(o => g.move(o, 'exile')); });
+    check(`${left} cards left${man ? ' beside Manufactor' : ''}: ${act ? 'activated' : 'held'}, not decked`, did(r.log, /activate Gilded Goose/) === act && !did(r.log, /me is out/), [r.g.you.library.length, r.log.filter(s => /activate|create|plus|out/.test(s)).slice(0, 6)]);
+  }
+});
+row('a cast trigger whose subject is "a spell that targets <itself>" is read by the cast-spell reader in the draw toll: Hill Giant cast beside Rosnakht, Heir of Rohgahh under an opponent\'s Sheoldred, the Apocalypse leaves no filter gap (mix199 g1)', () => {
+  const r = turn(['Savannah Lions', 'Rosnakht, Heir of Rohgahh', 'Hill Giant', 'Mountain x40'], ['Sheoldred, the Apocalypse', 'Hill Giant', 'Plains x20'], (H, g) => {
+    H.put('me:Rosnakht, Heir of Rohgahh'); lands(H, 5, 'Mountain'); H.put('op:Sheoldred, the Apocalypse'); H.put('me:Hill Giant', 'hand'); });
+  check('Hill Giant cast, no "that targets" filter gap', did(r.log, /cast Hill Giant/) && !r.H.skips().some(s => /that targets/.test(s)), [r.H.skips(), r.log.filter(s => /cast/.test(s)).slice(0, 4)]);
+});
+row("an ability that exiles a card from a graveyard prices our own exile triggers' loss: Agatha's Soul Cauldron beside our own Ketramose, the New Dawn is held at 1 life and activated at 5 (mix221 g37)", () => {
+  for (const [life, act] of [[1, false], [5, true]]) {
+    const r = turn(['Savannah Lions', 'Ketramose, the New Dawn', "Agatha's Soul Cauldron", 'Plains x40'], ['Hill Giant', 'Plains x20'], (H, g) => {
+      H.put('me:Ketramose, the New Dawn'); H.put("me:Agatha's Soul Cauldron"); lands(H, 3, 'Plains'); H.put('op:Hill Giant', 'graveyard'); g.you.life = life; });
+    check(`at ${life} life: ${act ? 'activated' : 'held'}, not dead`, did(r.log, /activate Agatha's Soul Cauldron/) === act && !did(r.log, /me is out/), [r.g.you.life, r.log.filter(s => /activate|exile|out/.test(s)).slice(0, 4)]);
+  }
+});
+row('a first striker that kills the blocker first is not "traded" with: Barbflare Gremlin, 3/2 first strike, into a Gray Ogre at 40 life (mix204/025, mix210/006)', () => {
+  const H = mk({ me: ['Barbflare Gremlin', 'Plains x8'], op: ['Gray Ogre', 'Mountain x8'], op2: ['Plains x8'] }, { ai: true, cards });
+  const me = H.G('me'), op = H.G('op'); const wk = H.put('me:Barbflare Gremlin'); H.put('op:Gray Ogre');
+  const out = makePilot().chooseBlocks(op, [wk], { attacker: me, table: H.t, cmdDmg: new Map() });
+  check('the Ogre stays home (it would die before dealing damage)', !out.has(wk), [...out].map(([a, b]) => nm(a) + '<' + b.map(nm)));
+});
+
+row("a permanent whose own upkeep trigger hurts us is not cast with nothing to feed it: Lord of the Pit (sacrifice another creature or take 7) stays in hand alone, is cast beside Hill Giant; a tutor for any card takes Serra Angel, not it (t175 Demonic Counsel)", () => {
+  for (const feed of [false, true]) {
+    const r = turn(['Lord of the Pit', 'Hill Giant', 'Swamp x30'], ['Plains x8'], (H, g) => { lands(H, 8, 'Swamp'); H.put('me:Lord of the Pit', 'hand'); if (feed) H.put('me:Hill Giant'); });
+    check(feed ? 'beside Hill Giant: cast' : 'alone: not cast', did(r.log, /cast Lord of the Pit/) === feed, r.log.filter(s => /cast/.test(s)));
+  }
+  { const H = mk({ me: ['Lord of the Pit', 'Serra Angel', 'Swamp x30'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me'); lands(H, 3, 'Swamp');
+    const pick = makePilot().chooseCards(g, ['Lord of the Pit', 'Serra Angel'].map(n => H.find('me:' + n)), 1, 'hand');
+    check('a search for any card: Serra Angel', pick.length === 1 && pick[0].def.name === 'Serra Angel', pick.map(o => o.def.name)); }
+});
+
+row("an Aura whose every host would take our life as it is targeted is not cast: Amphibian Downpour with an opponent's Thunderbreak Regent its only host is held at 3 life and cast at 10 (mix221 g38)", () => {
+  for (const [life, cast] of [[3, false], [10, true]]) {
+    const r = turn(['Savannah Lions', 'Amphibian Downpour', 'Island x40'], ['Thunderbreak Regent', 'Plains x20'], (H, g) => {
+      lands(H, 5, 'Island'); H.put('op:Thunderbreak Regent'); H.put('me:Amphibian Downpour', 'hand'); g.you.life = life; });
+    check(`at ${life} life: ${cast ? 'cast' : 'held'}, not dead`, did(r.log, /cast Amphibian Downpour/) === cast && !did(r.log, /me is out/), [r.g.you.life, r.log.filter(s => /cast|Thunderbreak|out/.test(s)).slice(0, 4)]);
+  }
+});
+row('an indestructible attacker is not "traded" with: Toski, Bearer of Secrets into a Savannah Lions at 40 life (mix200/025, 11 such blocks in mix200-227)', () => {
+  const H = mk({ me: ['Toski, Bearer of Secrets', 'Plains x8'], op: ['Savannah Lions', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards });
+  const me = H.G('me'), op = H.G('op'); const t = H.put('me:Toski, Bearer of Secrets'); H.put('op:Savannah Lions');
+  const out = makePilot().chooseBlocks(op, [t], { attacker: me, table: H.t, cmdDmg: new Map() });
+  check('the Lions stay home (they would die and kill nothing)', !out.has(t), [...out].map(([a, b]) => nm(a) + '<' + b.map(nm)));
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
