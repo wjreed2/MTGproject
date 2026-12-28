@@ -2429,9 +2429,11 @@ function makePilot(options) {
   const drawToll = g => {
     if (!g.table) return 0;
     let n = 0;
-    for (const h of g.table.games) { if (h === g || h.eliminated) continue;
+    // (a306 seed-55306 g46, Crushing Disappointment at 3 life beside our own Spiteful Visions, "Whenever a player draws a card, this
+    // enchantment deals 1 damage to that player"): a permanent of ours whose draw trigger hits whichever player draws counts too
+    for (const h of g.table.games) { if (h.eliminated) continue;
       for (const o of h.bf) { if (o.phasedOut) continue;
-        for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'draw' || t.once_each_turn || (t.controller_scope !== 'opponent' && t.controller_scope !== 'any')) continue;
+        for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'draw' || t.once_each_turn || (h === g ? t.controller_scope !== 'any' : (t.controller_scope !== 'opponent' && t.controller_scope !== 'any'))) continue;
           // (mix98, Kederekt Parasite: "Whenever an opponent draws a card, if you control a red permanent, you may have this creature
           // deal 1 damage to that player"): a condition counts while it holds for its controller
           if (t.condition) { let ok = false; try { ok = F.condition(h, t.condition, { src: o }) === true; } catch (_) { ok = false; } if (!ok) continue; }

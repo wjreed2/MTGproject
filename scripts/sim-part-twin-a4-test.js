@@ -596,5 +596,13 @@ row('Immortal Coil', () => {
   }
 });
 
+console.log('Our own Spiteful Visions ("Whenever a player draws a card, this enchantment deals 1 damage to that player") is a toll on our draws (a306 seed-55306 g46: Crushing Disappointment at 3 life, dead)');
+row('Spiteful Visions', () => {
+  for (const [life, cast] of [[4, false], [10, true]]) {
+    const { g, log } = turn(['Spiteful Visions', 'Crushing Disappointment', 'Swamp x40'], null, (H, g) => { H.put('me:Spiteful Visions'); puts(H, 'me', 'Swamp', 4); H.put('me:Crushing Disappointment', 'hand'); g.you.life = life; });
+    check(`at ${life} life: Crushing Disappointment ${cast ? 'cast' : 'held'}, alive`, did(log, /\] cast Crushing Disappointment/) === cast && g.you.life > 0, log.filter(x => /cast|life|out/.test(x)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
