@@ -4397,6 +4397,10 @@ function makePilot(options) {
         if (effs.some(e => e.op === 'counter_spell') || (!d.isPermanent && effects.estimate(g, effs, ctx) < 0)) return 0;
         let k = Math.min(max, 3);
         if (k > 2 && g.you.hand.some(o => o !== obj && !o.def.isLand)) k = 2;
+        // tw a210 game 10 (Shattering Spree replicated twice with one artifact on the table: both copies aimed at the Twitching Doll the
+        // original destroyed, and fizzled): a copy of a spell that destroys, exiles or bounces its target is paid for only when it has a
+        // target of its own (a damage copy may stack on one creature)
+        if (!d.isPermanent && effs.length && effs.every(e => REMOVAL_OPS.has(e.op)) && g.wordTargetsOk) while (k > 0 && !g.wordTargetsOk(d.text || '', obj, { times: k + 1, foeOnly: true })) k--;
         while (k > 0 && !partsOk(k)) k--;
         return k;
       }
