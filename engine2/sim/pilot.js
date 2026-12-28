@@ -2065,6 +2065,9 @@ function makePilot(options) {
     for (const o of g.bf.concat(g.you.command || [])) { if (o === obj || o.phasedOut) continue;
       for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'cast_spell' || t.controller_scope !== 'you') continue;
         if (o.zone === 'command' && !/\bcommand zone\b/i.test(String((t.condition && t.condition.text) || ''))) continue;
+        // (r10 game 32, The Ruinous Powers "When you cast a spell this way, …": the cast reader's castWay, Game#cast's alone; the
+        // filter would log its words as a gap): a trigger never heard as a cast is passed over
+        { let rc = null; try { rc = require('./read/trigger_cast_spell').read(r, o.def); } catch (_) { rc = null; } if (rc && (rc.castWay || rc.never || rc.opening || rc.dilemma)) continue; }
         let ok = true; try { ok = !t.subject || F.matches(g, t.subject, obj, o, obj) !== false; } catch (_) { ok = false; } if (!ok) continue;
         for (const e of r.a.effects || []) if (e && e.op === 'create_token' && e.token && (!subs.length || subs.some(sb => new RegExp('\\b' + sb + '\\b', 'i').test(String(e.token.types || '') + ' ' + String(e.token.name || ''))))) n += e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : 1; } }
     return n;

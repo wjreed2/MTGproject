@@ -896,5 +896,13 @@ row('Ivy, Gleeful Spellthief', () => {
   H.cast('me:Pongify', { aim: 'op:Hill Giant' });
   check('our Pongify at their Hill Giant: not copied onto Ivy', iv.zone === 'battlefield' && hg.zone !== 'battlefield', [iv.zone, hg.zone, H.log(/./, 8)]);
 });
+
+console.log('"When you cast a spell this way" is no trigger of every cast the pilot weighs (r10 game 32: The Ruinous Powers logged a filter gap as Be\'lakor\'s enters loss was counted)');
+row('The Ruinous Powers', () => {
+  const { H } = turn(['The Ruinous Powers', "Be'lakor, the Dark Master", 'Swamp x20', 'Mountain x10'], null, (H, g) => {
+    puts(H, 'me', 'Mountain', 3); puts(H, 'me', 'Swamp', 3); H.put('me:The Ruinous Powers'); H.put("me:Be'lakor, the Dark Master", 'hand');
+  });
+  check('no gaps', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
