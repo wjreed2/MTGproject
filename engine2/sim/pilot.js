@@ -2547,14 +2547,17 @@ function makePilot(options) {
     if (!obj || !obj.def || lossMoot(g) || g.isHuman) return false;
     // (mix111, Deep Analysis flashed back at 3 life: "Flashback—{1}{U}, Pay 3 life"): a life payment of all of our life
     const lifeAlt = mode && mode !== 'hand' && mode !== 'command' && /\bpay (?:\d+|x) life\b/i.test(String(obj.def.text || ''));
+    // (a306 seed-99306 game 6, Ancient Craving, "You draw three cards and you lose 3 life", cast at 7 life from Xander's Pact's exile
+    // by paying 4 life rather than its mana cost: dead): a grant's "pay life equal to its mana value" (Game#castable obj.playLife)
+    const playLife = mode === 'exile' && !!obj.playLife && !obj.def.isLand ? (obj.def.mv || 0) : 0;
     // (mix114, Enduring Innocence at 4 life paid with Ancient Tomb's 2 damage into an opponent's Suture Priest): any toll the cast meets
     const anyToll = () => !!g.table && castToll(g, obj) + tapToll(g) + (killsCreature(obj.def) ? deathToll(g, wipeOf(g, obj)) : 0) + (obj.def.isCreature ? enterToll(g, obj) + ownEnterToll(g) : 0) + (!obj.def.isPermanent ? gyToll(g) : 0) > 0;
-    if (!selfLossy(obj.def) && !lifeAlt && !anyToll()) return false;
+    if (!selfLossy(obj.def) && !lifeAlt && !playLife && !anyToll()) return false;
     let info = null; try { info = g.castable(obj, mode || 'hand'); } catch (_) { info = null; } if (!info) return false;
     const alt = lifeAlt && (obj.def.alternative || []).find(x => x && x.name === mode), am = alt && /\bpay (\d+) life\b/i.exec(String(alt.cost || '') + ' ' + String(alt.text || ''));
-    const paid = +((info.cost && info.cost.life) || 0) + (am ? +am[1] : 0); if (paid > 0 && paid >= g.you.life) return true;
-    if (!info.plan) return false;
-    let hurt = paid; try { hurt += g.planHurt(info.plan, g.sourcesFor(obj)); } catch (_) { /* none */ }
+    const paid = +((info.cost && info.cost.life) || 0) + (am ? +am[1] : 0) + playLife; if (paid > 0 && paid >= g.you.life) return true;
+    if (!info.plan && !playLife) return false;
+    let hurt = paid; try { if (info.plan) hurt += g.planHurt(info.plan, g.sourcesFor(obj)); } catch (_) { /* none */ }
     if (!(hurt > 0) || hurt >= g.you.life) return false;
     const L = g.you.life; g.you.life = L - hurt; try { return !!(lethalSelfLoss(g, obj) || tollBlocks(g, obj)); } finally { g.you.life = L; }
   };

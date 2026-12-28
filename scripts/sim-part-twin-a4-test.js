@@ -348,5 +348,16 @@ row("Altar's Reap", () => {
   }
 });
 
+console.log('A spell cast from an exile grant "pay life equal to that spell\'s mana value rather than pay its mana cost" counts that life with its own loss (a306 seed-99306 game 6: Ancient Craving off Xander\'s Pact at 7 life)');
+row("Xander's Pact", () => {
+  for (const life of [7, 20]) {
+    const { g, log } = turn(["Xander's Pact", 'Swamp x30'], ['Ancient Craving', 'Island x20'], (H, g) => {
+      puts(H, 'me', 'Swamp', 6); H.put("me:Xander's Pact", 'hand'); g.you.life = life;
+      for (const s of ['op', 'op2']) { const h = H.G(s); const c = h.you.library.find(o => o.def.name === 'Ancient Craving'); if (c) { h.you.library.splice(h.you.library.indexOf(c), 1); h.you.library.unshift(c); } }
+    }, ['Ancient Craving', 'Plains x20']);
+    check(`life ${life}: ${life > 10 ? 'Ancient Craving cast for 4 life' : 'Ancient Craving not cast, alive'}`, did(log, /cast Xander's Pact/) && did(log, /\] cast Ancient Craving/) === (life > 10) && g.you.life > 0 && !g.eliminated, [g.you.life, g.eliminated, did(log, /\] cast Ancient Craving/), log.filter(x => /Pact|Craving|pay|life/.test(x)).slice(0, 14)]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
