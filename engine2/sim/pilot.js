@@ -2466,7 +2466,12 @@ function makePilot(options) {
             if (/\btapped this way\b/i.test(f)) { const tp = es.slice(0, i).find(x => x && x.op === 'tap'); if (!tp || !ours) continue;
               const na = /\bdidn'?t attack this turn\b/i.test(String(tp.text || '') + ' ' + String((tp.target && tp.target.object && tp.target.object.text) || ''));
               n += o.idle != null ? o.idle : g.bf.filter(c => g.isCreature(c) && !c.tapped && !c.phasedOut && !(na && c.attackedKey === g.turnKey)).length; continue; }
-            if (/^(?:equal to )?the number of cards in (?:your|their|that player's) hand$/i.test(f.trim()) && ours) n += (o.hand != null ? o.hand : g.you.hand.length) + drew; } } } }
+            if (/^(?:equal to )?the number of cards in (?:your|their|that player's) hand$/i.test(f.trim()) && ours) { n += (o.hand != null ? o.hand : g.you.hand.length) + drew; continue; }
+            // (a306 seed-99306 g8, Kratos, God of War cast at 1 life and kept home beside Kediss: "At the beginning of each player's end
+            // step, Kratos deals damage to that player equal to the number of creatures that player controls that didn't attack this
+            // turn"): our creatures that stay home (o.idle when given), and o.more creature spells we would still cast
+            if (ours && e.n.kind === 'count' && /^that player controls that didn'?t attack this turn$/i.test(f.trim()))
+              n += (o.idle != null ? o.idle : g.bf.filter(c => g.isCreature(c) && !c.phasedOut && c.attackedKey !== g.turnKey).length) + (o.more || 0); } } } }
     return o.perLost ? k : n;
   };
   // (Wound Reflection, "each opponent loses life equal to the life they lost this turn" at each end step): a loss t taken now costs
@@ -2611,7 +2616,13 @@ function makePilot(options) {
   // (mix177 g3, Sign in Blood cast at 6 life beside our own Vislor Turlough, "At the beginning of your end step, draw a card, then you lose
   // life equal to the number of cards in your hand", then dead at that end step): a spell cast on our turn, its own fixed draws added to
   // our hand and its fixed loss of ours taken, is held when this turn's end-step toll (endToll) then reaches our life and did not before
-  const endCast = (g, obj) => { const d = obj && obj.def; if (!d || d.isPermanent || d.isLand || !g.table || g.table.active !== g || lossMoot(g)) return false;
+  // (a306 seed-99306 g8, Kratos, God of War): a creature cast on our turn after combat stays home for a "creatures that player controls
+  // that didn't attack this turn" end-step toll (its own trigger too: those creatures and itself)
+  const endCast = (g, obj) => { const d = obj && obj.def; if (!d || d.isLand || !g.table || g.table.active !== g || lossMoot(g)) return false;
+    if (d.isPermanent) { if (!d.isCreature || g.phase === 'main1' || g.phase === 'upkeep' || g.phase === 'draw') return false;
+      const L = g.you.life, e0 = endToll(g); if (e0 >= L) return false;
+      const self = (d.triggers || []).some(r => { const t = r.a && r.a.trigger; return t && t.event === 'end_step' && t.controller_scope === 'any' && !t.condition && (r.a.effects || []).some(e => e && e.op === 'damage' && e.n && e.n.kind === 'count' && /^that player controls that didn'?t attack this turn$/i.test(String((e.n.of && e.n.of.text) || '').trim())); });
+      return endToll(g, { more: 1 }) + (self ? g.bf.filter(c => g.isCreature(c) && !c.phasedOut && c.attackedKey !== g.turnKey).length + 1 : 0) >= L; }
     const L = g.you.life; if (endToll(g) >= L) return false;
     const es = spellEffects(d), own = e => e && !e.condition && e.n && e.n.kind === 'fixed' && (!e.target || !e.target.who || e.target.who === 'you' || e.target.who === 'target_player');
     const draws = es.reduce((k, e) => k + (own(e) && e.op === 'draw' ? +e.n.value || 0 : 0), 0), loss = es.reduce((k, e) => k + (own(e) && e.op === 'lose_life' ? +e.n.value || 0 : 0), 0);

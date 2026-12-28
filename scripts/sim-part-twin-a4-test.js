@@ -409,5 +409,22 @@ row('Queza, Augur of Agonies', () => {
   }
 });
 
+console.log('Kratos\'s end-step damage for creatures that didn\'t attack sends them in, and holds a creature cast after combat (a306 seed-99306 g8)');
+row('Kratos, God of War', () => {
+  for (const [life, inPlay] of [[1, false], [1, true], [2, true]]) {
+    const { g, log } = turn(['Kratos, God of War', 'Kediss, Emberclaw Familiar', 'Swamp x30'], ['Hill Giant x3', 'Island x8'], (H, g) => {
+      puts(H, 'op', 'Hill Giant', 3); puts(H, 'me', 'Mountain', 3); H.put('me:Kediss, Emberclaw Familiar'); H.put('me:Kratos, God of War', inPlay ? 'battlefield' : 'hand'); g.you.life = life; });
+    check(`Kratos ${inPlay ? 'in play' : 'cast'} at ${life} life beside Kediss: no lethal end step`, g.you.life > 0 && g.bf.some(o => o.def.name === 'Kratos, God of War'), log.filter(x => /cast|life|out|attack|damage/.test(x)));
+  }
+  for (const [life, cast] of [[1, false], [2, true]]) {
+    const H = table(['Kratos, God of War', 'Hill Giant', 'Swamp x30']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Mountain', 4); H.put('me:Kratos, God of War'); H.put('me:Hill Giant', 'hand'); g.you.life = life;
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length; H.turn('me', { main1: () => {}, main2: () => real.mainPhase(g) }); const log = H.log(/./, 99999).slice(n0).map(x => x.trim());
+    check(`Hill Giant after combat under Kratos at ${life} life: ${cast ? 'cast' : 'held'}, alive`, did(log, /\] cast Hill Giant/) === cast && g.you.life > 0, log.filter(x => /cast|life|out|attack|damage/.test(x)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
