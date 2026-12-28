@@ -1,0 +1,122 @@
+#!/usr/bin/env node
+'use strict';
+// Real public Commander decks (Archidekt, 24 Dec 2026) played at four-player tables: what their logs showed the engine misread or
+// the AI misplay. Each row sets a board on the three-seat table of scripts/sim-seat-harness.js and checks the outcome the rules
+// give. Card rows + IR: scripts/fixtures/parts/twin-a4-cards.json.
+const path = require('path');
+const { mk } = require('./sim-seat-harness');
+const { makePilot } = require('../engine2/sim/pilot');
+const cards = require(path.join(__dirname, 'fixtures/parts/twin-a4-cards.json')).cards.filter(c => c && c.row);
+
+let passed = 0, failed = 0;
+const F = require('../engine2/sim/filter');
+const ER = require('../engine2/sim/effects');
+const check = (label, ok, detail) => { if (ok) passed++; else { failed++; console.log(`  ✗ ${label}${detail !== undefined ? ' — ' + JSON.stringify(detail) : ''}`); } };
+const row = (label, f) => { try { f(); } catch (e) { check(label + ': ran', false, e.stack.split('\n').slice(0, 3).join(' ')); } };
+const table = (me, op, op2) => mk({ me, op: op || ['Plains x8'], op2: op2 || ['Plains x8'] }, { ai: true, cards });
+const puts = (H, seat, name, n) => { for (let i = 0; i < n; i++) H.put(seat + ':' + name); };
+const did = (log, re) => log.some(s => re.test(s));
+/** One turn of seat `me` played by the real pilot. Returns { H, g, log } (log: the lines of that turn). */
+function turn(me, op, setup, op2) {
+  const H = table(me, op, op2); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));   // (no opening hand, no commander: only what the row sets)
+  setup(H, g);
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  const n0 = H.log(/./, 99999).length;
+  H.turn('me', { main1: () => real.mainPhase(g), main2: () => real.mainPhase(g) });
+  const log = H.log(/./, 99999).slice(n0).map(s => s.trim());
+  return { H, g, log };
+}
+
+
+console.log('Equip hosts priced by "Equip abilities ... that target enchanted creature cost less" are legal targets (a211 game 20)');
+row('Strong Back', () => {
+  const { H, g, log } = turn(['Dogmeat, Ever Loyal', 'Codsworth, Handy Helper', 'Lightning Greaves x2', 'Strong Back', 'Mountain x20'], ['Hill Giant', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Mountain', 6); const d = H.put('me:Dogmeat, Ever Loyal'); H.put('me:Lightning Greaves').attachedTo = d; H.put('me:Lightning Greaves');
+    const hg = H.put('op:Hill Giant'); H.put('me:Strong Back').attachedTo = hg; H.put('me:Codsworth, Handy Helper').sick = true;
+  });
+  check('no equip aimed at the shrouded creature (no fizzle)', !did(log, /fizzles/), log.filter(s => /Equip|fizzle|targeting/.test(s)));
+  check('the second Greaves goes on Codsworth', g.bf.some(o => o.def.name === 'Lightning Greaves' && o.attachedTo && o.attachedTo.def.name === 'Codsworth, Handy Helper'), g.bf.filter(o => o.attachedTo).map(o => o.def.name + '@' + o.attachedTo.def.name));
+});
+row('Strong Back (cast)', () => {
+  for (const open of [false, true]) {
+    const { H, g, log } = turn(['Dogmeat, Ever Loyal', 'Lightning Greaves', 'Strong Back', 'Grizzly Bears', 'Mountain x20'], ['Hill Giant', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', 6); const d = H.put('me:Dogmeat, Ever Loyal'); H.put('me:Lightning Greaves').attachedTo = d; H.put('op:Hill Giant'); H.put('me:Strong Back', 'hand');
+      if (open) H.put('me:Grizzly Bears');
+    });
+    const sb = g.bf.find(o => o.def.name === 'Strong Back');
+    check(`a creature of ours it can enchant ${open}: ${open ? 'on Grizzly Bears' : 'not cast on the opponent\'s Hill Giant'}`, open ? !!sb && sb.attachedTo && sb.attachedTo.def.name === 'Grizzly Bears' : !sb, [sb && sb.attachedTo && sb.attachedTo.def.name, log.filter(s => /Strong Back/.test(s))]);
+  }
+});
+
+console.log('A Class level that adds only a "when this Class becomes level N" trigger with no target waits (a211 game 33: Cleric Class)');
+row('Cleric Class', () => {
+  for (const gy of [false, true]) {
+    const { H, g, log } = turn(['Cleric Class', 'Hill Giant', 'Plains x20'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Plains', 7); const c = H.put('me:Cleric Class'); c.level = 2; if (gy) H.put('me:Hill Giant', 'graveyard');
+    });
+    const c = g.bf.find(o => o.def.name === 'Cleric Class');
+    check(`a creature card in the graveyard ${gy}: ${gy ? 'level 3, Hill Giant returned' : 'stays level 2'}`, gy ? c.level === 3 && H.bf('me').includes('Hill Giant') : c.level === 2 && !did(log, /no legal target/), [c.level, log.filter(s => /Cleric|legal/.test(s))]);
+  }
+});
+row("Caretaker's Talent", () => {
+  const { H, g } = turn(["Caretaker's Talent", 'Plains x20'], ['Plains x8'], (H, g) => { puts(H, 'me', 'Plains', 7); H.put("me:Caretaker's Talent"); });
+  check('no token of ours: no level 2 for its copy trigger', (g.bf.find(o => o.def.name === "Caretaker's Talent").level || 1) === 1, g.bf.find(o => o.def.name === "Caretaker's Talent").level);
+});
+
+console.log('Below 0 life but kept in the game ("You can\'t lose the game"): no loss of life is lethal any more (a211 game 2: Darksteel Angel)');
+row('Darksteel Angel', () => {
+  for (const life of [-5, 5]) {
+    const { H, g, log } = turn(['Darksteel Angel', "Kodama's Reach", 'Forest x20'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Forest', 4); H.put('me:Darksteel Angel'); H.put('me:Forest', 'hand'); H.put("me:Kodama's Reach", 'hand'); g.you.life = life;
+    });
+    check(`life ${life}: the land played and Kodama's Reach cast`, did(log, /play Forest/) && did(log, /cast Kodama's Reach/) && !g.eliminated, log.filter(s => /^\[1\] (play|cast)/.test(s)));
+  }
+});
+
+console.log('"You may pay N life. If you do, draw a card" is not paid for a draw the library can\'t give (a211 game 9: Call of the Ring)');
+row('Call of the Ring', () => {
+  for (const lib of [0, 5]) {
+    const H = table(['Call of the Ring', 'Claim the Precious', 'Grizzly Bears', 'Swamp x20'], ['Hill Giant', 'Plains x8']); const g = H.G('me');
+    H.put('me:Call of the Ring'); H.put('me:Grizzly Bears'); H.put('op:Hill Giant');
+    g.you.hand.slice().forEach(o => g.move(o, 'exile'));
+    while (g.you.library.length > lib) g.move(g.you.library[g.you.library.length - 1], 'exile');
+    H.cast('me:Claim the Precious', { from: 'exile', aim: 'op:Hill Giant' });
+    check(`library ${lib}: ${lib ? 'pays 2 life and draws' : 'does not pay (still in the game)'}`, lib ? g.you.life === 38 && g.you.library.length === lib - 1 : !g.eliminated && g.you.life === 40, [g.eliminated, g.you.life, H.log(/pays|draw/, 4)]);
+  }
+});
+
+console.log('"Draw cards equal to its power" on entering counts the +1/+1 counters it enters with (a211 game 23: Prime Speaker Zegana decked Animar)');
+row('Prime Speaker Zegana', () => {
+  for (const lib of [12, 30]) {
+    const { H, g, log } = turn(['Prime Speaker Zegana', 'Hill Giant', 'Island x20'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Island', 3); puts(H, 'me', 'Forest', 3); H.put('me:Hill Giant').counters = { '+1/+1': 12 }; H.put('me:Prime Speaker Zegana', 'hand');
+      while (g.you.library.length > lib + 1) g.move(g.you.library[g.you.library.length - 1], 'exile');   // (+1: the draw step)
+    });
+    check(`library ${lib}: ${lib > 20 ? 'cast (draws 16)' : 'held (16 power, 12 cards)'}`, lib > 20 ? did(log, /cast Prime Speaker Zegana/) && !g.eliminated : !did(log, /cast Prime Speaker Zegana/) && !g.eliminated, [g.you.library.length, log.filter(s => /Zegana|draws/.test(s))]);
+  }
+});
+
+console.log('"Choose target creature. Roll a six-sided die." (rows of removal): the AI aims at a foe\'s creature, not its own (a211 game 18)');
+row('Six-Sided Die', () => {
+  const H = table(['Six-Sided Die', 'Hill Giant', 'Forest x20'], ['Savannah Lions', 'Grizzly Bears', 'Plains x8']); const g = H.G('me');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+  const hg = H.put('me:Hill Giant'); hg.isCommander = true; hg.counters = { '+1/+1': 4 }; H.put('op:Savannah Lions'); H.put('op:Grizzly Bears').counters = { '+1/+1': 3 };
+  H.cast('me:Six-Sided Die');
+  check('aimed at an opponent\'s creature', did(H.log(/targeting/, 3), /targeting op's/) && H.bf('me').includes('Hill Giant'), [H.log(/targeting|rolled/, 3), H.bf('me')]);
+});
+
+console.log('The Ring-bearer\'s attack loot ("draw a card, then discard a card") is a forced draw: no attack with it on an empty library (a211 game 9 replay)');
+row('One Ring to Rule Them All', () => {
+  for (const lib of [1, 10]) {
+    const { H, g, log } = turn(['Hill Giant', 'Savannah Lions', 'Swamp x20'], ['Plains x8'], (H, g) => {
+      const hg = H.put('me:Hill Giant'); H.put('me:Savannah Lions'); g.ringBearer = hg; g.ringLevel = 2;
+      while (g.you.library.length > lib) g.move(g.you.library[g.you.library.length - 1], 'exile');
+    });
+    const atk = log.find(s => /attack with/.test(s)) || '';
+    check(`library ${lib - 1} after the draw step: ${lib > 1 ? 'the Ring-bearer attacks' : 'the Ring-bearer stays home, the other attacks'}`, !g.eliminated && /Savannah Lions/.test(atk) && (lib > 1 ? /Hill Giant/.test(atk) : !/Hill Giant/.test(atk)), [g.eliminated, atk]);
+  }
+});
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);
