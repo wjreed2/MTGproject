@@ -12291,6 +12291,7 @@ class Game {
     try {
     this._ability(obj, obj.def.name, rd.costEcho ? a.effects.filter(e => !rd.costEcho.includes(e)) : a.effects, { src: obj, x: info.x, xChosen: !!info.xChosen, activated: true, actColours: actCols, actUnits: ((info.plan && info.plan.spentUnits) || []).map(x => String(x.u || '')), removedCounters: info.rc && !info.rc.energy && (!info.rc.from || info.rc.oneOrMore) ? info.rc.n : undefined, abilityText: a.text || '', sacrificed: sacd, costTapped,
       granter: (rec.granted && rec.granter) || undefined,   // T326: the permanent granting this ability (effects.js 'granter' forms: Heliod's Punishment)
+      abilityFrom: (rec.granted && rec.from) || undefined,   // (an inherited ability, Necrotic Ooze: the card it comes from, whose name its words use; read/gain_control.js of)
       equipText: rd.equip ? (a.text || 'Equip') : null,   // P38c: an equip ability (read/activated.js rd.equip): effects.js attach reads its qualifier (rdKw.equip)
       equipHost: (ex && ex.equipHost) || info.equipHost || null, discarded: costDiscarded ? [].concat(costDiscarded) : undefined, returnedLand: costReturned, exiledWay: costExiled || (cardExiled ? [cardExiled] : undefined), costToGy: costToGy || undefined, costGyExiled: costGyExiled || undefined, removedAll: sacWay, sacrificedAll: sacWay, treasureMana: actTreasure, unattachedEq: costUnattached || undefined });
     } finally { if (avoidNow) delete obj.abTargetAvoid; if (onlyNow) delete obj.abTargetOnly; }

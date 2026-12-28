@@ -684,5 +684,14 @@ row('Unite the Coalition', () => {
   check('two opponents with cards in their graveyards: the graveyard mode at most twice of five', picks.length === 5 && gy <= 2, picks);
 });
 
+console.log('An inherited activated ability\'s words name the card it comes from (replay of a308 game 61: Necrotic Ooze with Yes Man\'s "{T}: Target opponent gains control of Yes Man. When they do, you draw two cards", unread three times)');
+row('Necrotic Ooze', () => {
+  const H = table(['Necrotic Ooze', 'Yes Man, Personal Securitron', 'Swamp x20', 'Craw Wurm x5']); const g = H.G('me');
+  puts(H, 'me', 'Swamp', 3); const oo = H.put('me:Necrotic Ooze'); H.put('me:Yes Man, Personal Securitron', 'graveyard'); H.settle();
+  const rec = g.grantedAbilities(oo).find(r => r.from && /Yes Man/.test(r.from)), info = rec && g.activatable(oo, rec);
+  const h0 = g.you.hand.length; if (info) { g.activate(oo, rec, info); H.settle(); }
+  check('activated: an opponent gains control of the Ooze, we draw two, no gap', !!info && !H.bf('me').some(n => /Necrotic Ooze/.test(n)) && H.bf('op').concat(H.bf('op2')).some(n => /Necrotic Ooze/.test(n)) && g.you.hand.length - h0 === 2 && !H.skips().length, [H.bf('op'), H.bf('op2'), g.you.hand.length - h0, H.skips()]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
