@@ -126,5 +126,12 @@ row('Norin the Wary', () => {
   }
 });
 
+console.log('"Target permanent becomes an artifact in addition to its other types" by itself is worth no activation (a209 game 19)');
+row('Liquimetal Coating', () => {
+  const { H, log } = turn(['Liquimetal Coating', "Smuggler's Copter", 'Swamp x20'], ['Plains x8'], (H) => { puts(H, 'me', 'Swamp', 3); H.put('me:Liquimetal Coating'); H.put("me:Smuggler's Copter"); });
+  check('not activated', !log.some(s => /activate Liquimetal Coating/.test(s)), log.filter(s => /Liquimetal|is now/.test(s)));
+  check('no gap', H.skips().length === 0, H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
