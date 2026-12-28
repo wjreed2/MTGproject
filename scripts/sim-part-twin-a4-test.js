@@ -535,5 +535,15 @@ row('Eye of Vecna', () => {
   }
 });
 
+console.log('Our own cast trigger\'s draws pay an opponent\'s draw toll (a306 seed-99406 g56: Archmage Emeritus under Sheoldred, the Apocalypse)');
+row('Archmage Emeritus', () => {
+  // (the draw step's Sheoldred toll first: 5 → 3, 9 → 7)
+  for (const [life, cast] of [[5, false], [9, true]]) {
+    const { g, log } = turn(['Archmage Emeritus', 'Lava Spike', 'Island x30'], ['Sheoldred, the Apocalypse', 'Plains x8'], (H, g) => {
+      H.put('op:Sheoldred, the Apocalypse'); H.put('me:Archmage Emeritus'); puts(H, 'me', 'Mountain', 2); H.put('me:Lava Spike', 'hand'); g.you.life = life; });
+    check(`Lava Spike beside Archmage Emeritus under Sheoldred at ${life} life: ${cast ? 'cast' : 'held'}, alive`, did(log, /\] cast Lava Spike/) === cast && g.you.life > 1, log.filter(x => /cast|Sheoldred|out/.test(x)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
