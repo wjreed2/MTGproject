@@ -189,5 +189,15 @@ row('Meathook Massacre II', () => {
   }
 });
 
+console.log('"Remove a +1/+1 counter from a creature you control: …" is not paid with a creature\'s last counter keeping it alive (a305 game 37: Ghave, Guru of Spores killed itself)');
+row('Ghave, Guru of Spores', () => {
+  for (const giant of [false, true]) {
+    const { H, g, log } = turn(['Ghave, Guru of Spores', 'Hill Giant', 'Swamp x20'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 3); const gh = H.put('me:Ghave, Guru of Spores'); gh.counters = { '+1/+1': 1 }; if (giant) H.put('me:Hill Giant').counters = { '+1/+1': 2 };
+    });
+    check(`${giant ? 'a Hill Giant with counters too: Ghave alive' : 'Ghave alone with one counter: alive'}`, H.bf('me').some(s => /^Ghave/.test(s)), [H.bf('me'), log.filter(s => /Ghave|removes|dies/.test(s))]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

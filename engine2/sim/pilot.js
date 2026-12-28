@@ -3103,6 +3103,13 @@ function makePilot(options) {
           let rc = null; try { rc = RA.read(a, obj.def).counter; } catch (_) { rc = null; }
           if (rc && rc.kind === '+1/+1' && rc.n > 0 && !rc.from && !rc.granter && !rc.x && !rc.any && g.chars(obj).toughness - (obj.damage || 0) - rc.n <= 0) continue;
         }
+        // (a305 game 37, Ghave, Guru of Spores: "{1}, Remove a +1/+1 counter from a creature you control: Create a 1/1 Saproling"
+        // with only its own last counter left: the commander died for a Saproling): never when each creature that could pay dies of it
+        { let rc = null; try { rc = RA.read(a, obj.def).counter; } catch (_) { rc = null; }
+          if (rc && rc.from && !rc.from.among && rc.kind === '+1/+1' && !rc.x && !rc.oneOrMore && rc.n > 0) {
+            const cp = g.counterPay(obj, rc), dies = o => g.isCreature(o) && g.chars(o).toughness - (o.damage || 0) - rc.n <= 0;
+            if (cp && cp.cands && cp.cands.length && cp.cands.every(dies)) continue;
+          } }
         // (a305 game 21, Scavenging Ooze: "{G}: Exile target card from a graveyard. If it was a creature card, put a +1/+1 counter on
         // this creature and you gain 1 life", twenty times a turn, its own Finale of Devastation and Forests among them): our own
         // graveyard's cards only for the creature rider; with no opponent's card and no creature card of ours, no activation
@@ -4900,7 +4907,10 @@ function makePilot(options) {
     },
     /** …and which counters: on our own permanent the harmful kinds, on an opponent's the others; [[kind, n]…], at most n in all. */
     /** (P11b) A remove-counter cost from other permanents of ours (Game#counterPay rc.from): [[obj, kind, n]…] (read/activated.js counterPlan). */
-    chooseCostCounters(g, rc, obj) { return RA.counterPlan(rc); },
+    chooseCostCounters(g, rc, obj) {
+      // (a305 game 37, Ghave) +1/+1 counters from a creature that survives losing them, when one can pay
+      if (rc && rc.cands && !rc.from.among && (rc.kind === '+1/+1')) { const live = rc.cands.filter(o => !(g.isCreature(o) && g.chars(o).toughness - (o.damage || 0) - rc.n <= 0)); if (live.length && live.length < rc.cands.length) return RA.counterPlan(Object.assign({}, rc, { cands: live })); }
+      return RA.counterPlan(rc); },
     /** (P11b) A cost that takes cards or permanents of ours: 'exile' (a creature you control: tokens, then the cheapest, never the
      *  commander first) or 'top' (a card from hand on top of the library: the hand's least useful card, as a discard). */
     chooseCostCards(g, cands, n, obj, verb, k) {
