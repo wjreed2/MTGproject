@@ -7884,6 +7884,23 @@ const OPS = {
   // copy_permanent and clone (P25b): every wording decision is in read/copy_permanent.js (e.rd); these read its fields only.
   clone(g, e, ctx) { return copyPermanent(g, e, ctx); },
   copy_permanent(g, e, ctx) { return copyPermanent(g, e, ctx); },
+  // a306 g36 (Miss Highwater, cards.js): the player dealt the damage may discard their hand; if they do, they draw seven and get a
+  // contract counter (Game#contracts: the source's controller, whose copies Table#eliminate makes when that player loses the game).
+  // The AI wheels a hand of two or fewer cards with a library to spare; a person is asked
+  contract_wheel(g, e, ctx) {
+    if (ctx.announcing) return false;
+    const ev = ctx.evt || {}, h = (ev.opp && ev.opp.game) || (ev.victim && ev.victim.you ? ev.victim : null);
+    if (!h || h === g || h.eliminated || (h.contracts || []).length) return false;
+    const yes = h.isHuman && h.pilot.chooseMay ? !!h.pilot.chooseMay(h, ctx, 'discard your hand, draw seven cards and get a contract counter')
+      : h.you.hand.length <= 2 && h.you.library.length >= 30;
+    if (!yes) { g.note(`    ${h.name} keeps their hand`); return false; }
+    const hand = h.you.hand.slice(); for (const o of hand) h.discard(o, { by: g });
+    h.note(`    ${h.name} discards their hand (${hand.length})`);
+    h.draw(7);
+    (h.contracts = h.contracts || []).push({ by: g, src: ctx.src ? ctx.src.def.name : 'a contract' });
+    g.note(`    ${h.name} gets a contract counter`); h.dirty();
+    return true;
+  },
 
   pump(g, e, ctx) {
     // Every wording decision is in read/pump.js (e.rd); this handler reads its fields only.
@@ -27666,4 +27683,6 @@ function gambitSwap(g, ctx, to, n) {
     return r;
   };
 }
-module.exports = { isTargeted, plusTokens, stackActs, herringAimed, mirrorPick, otherOppAimsOf, castFreeNow, copiableOf, handCountKey, targetCount, aimKindsOf: aimKinds, laterChosenText: t => LATER_CHOSEN.test(String(t || '')), laterNextText: t => LATER_NEXT.test(String(t || '')), pileSplit, pileValue, rollDiceN, carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, copyStackAbility, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp };
+/** a306 g36 (Miss Highwater; Table#eliminate): the copiable values of each artifact and creature `g` controls as it loses the game. */
+function contractDefs(g) { return g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (g.isCreature(o) || ((g.chars(o) || {}).types || o.def.types).has('artifact'))).map(o => copiableOf(o)); }
+module.exports = { contractDefs, isTargeted, plusTokens, stackActs, herringAimed, mirrorPick, otherOppAimsOf, castFreeNow, copiableOf, handCountKey, targetCount, aimKindsOf: aimKinds, laterChosenText: t => LATER_CHOSEN.test(String(t || '')), laterNextText: t => LATER_NEXT.test(String(t || '')), pileSplit, pileValue, rollDiceN, carryOf, itemTargets, pickModes, modeCount, counterLands, csFits, cpFits, copyAimOnStack, legalModes, hexFromBlocks, copySpellAim, isDrawWatch, spellOnly, creatureExileEffect, exileCreatureTargets, later, copyStackSpell, copyStackAbility, run, estimate, isPhantom, announce, fizzles, legalTarget, pin, modularTarget, mentorTargets, graveyardReady, counterFits, OPS, venture, takeInitiative, ringTempts, shapeOp };

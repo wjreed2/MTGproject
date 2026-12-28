@@ -2155,6 +2155,12 @@ function finishDef(def) {
     // trip3 (Shinryu, Transcendent Rival): "When the chosen player loses the game, …" filed as a state trigger: the player_lost event
     // (Table#eliminate) of the player the permanent chose (obj.chosenPlayer; Game#_emit who 'chosen')
     if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'state_trigger' && /^(?:[a-z' ]+ — )?when the chosen player loses the game, /i.test(String(a.text || '').trim()) && (def.abilities || []).some(b => b && b !== a && /\bchoose an opponent\b/i.test(String(b.text || '')))) a.trigger = { event: 'player_lost', controller_scope: 'any', condition: null, who: 'chosen' };
+    // a306 g36 (Miss Highwater): "Whenever ~ deals combat damage to a player who doesn't have a contract counter, they may discard their
+    // hand. If they do, they draw seven cards and get a contract counter. For as long as they have a contract counter, when they lose the
+    // game, for each artifact and creature they controlled, create a token that's a copy of it.": one step (effects.js contract_wheel);
+    // the loss half is the player's contract (Table#eliminate)
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'deal_combat_damage' && /^whenever [^,]+? deals combat damage to a player who doesn'?t have a contract counter, they may discard their hand\. if they do, they draw seven cards and get a contract counter\. for as long as they have a contract counter, when they lose the game, for each artifact and creature they controlled, create a token that'?s a copy of it\.?$/i.test(String(a.text || '').trim()))
+      a.effects = [{ op: 'contract_wheel', text: 'they may discard their hand. If they do, they draw seven cards and get a contract counter.' }];
     // c5c34c (Withengar Unbound): "Whenever a player loses the game, …" filed as a state trigger: the player_lost event (Table#eliminate)
     if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'state_trigger' && /^whenever a player loses the game, /i.test(String(a.text || '').trim())) a.trigger = { event: 'player_lost', controller_scope: 'any', condition: null, who: 'any' };
     // e2 (Zagoth Mamba): "Whenever this creature mutates, …" with no trigger in the data: the mutate event of the creature itself

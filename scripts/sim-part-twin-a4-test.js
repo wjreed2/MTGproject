@@ -298,5 +298,23 @@ row("Teferi's Reproach", () => {
     check('at that player\'s next turn: protection and the life lock end, the permanents phase in', !tgt.you.protected && !tgt.lifeFrozen() && mine.every(x => x.zone === 'battlefield' && !x.phasedOut), [tgt.you.protected, tgt.lifeFrozen(), mine.map(x => x.zone)]); }
 });
 
+console.log('"Whenever Miss Highwater deals combat damage to a player who doesn\'t have a contract counter, they may discard their hand. If they do, they draw seven cards and get a contract counter. … when they lose the game, for each artifact and creature they controlled, create a token that\'s a copy of it." (a306 games 36, 83: gap)');
+row('Miss Highwater', () => {
+  for (const keep of [1, 5]) {
+    const { H, g, log } = turn(['Miss Highwater', 'Swamp x30'], ['Hill Giant', 'Ornithopter', 'Island x40'], (H, g) => {
+      const mh = H.put('me:Miss Highwater'); mh.sick = false; H.put('op:Hill Giant').tapped = true; H.put('op:Ornithopter').tapped = true;
+      for (const s of ['op', 'op2']) { const h = H.G(s); h.you.hand.slice(keep).forEach(x => h.move(x, 'library')); while (h.you.hand.length < keep) h.draw(1); }
+    }, ['Plains x40']);
+    const o = H.G('op'), o2 = H.G('op2'), h = [o, o2].find(x => (x.contracts || []).length) || null;
+    if (keep === 1) {
+      check('a hand of 1: wheeled (seven cards), a contract counter, no gap', did(log, /Miss Highwater triggers/) && !!h && h.you.hand.length === 7 && !H.skips().length, [log.filter(x => /Highwater|contract|discard/.test(x)), H.skips()]);
+      if (h) { if (h === o2) H.put('op2:Ornithopter');   // (whichever opponent it hit holds an artifact creature as it loses)
+        const want = h.bf.filter(x => h.isCreature(x) || x.def.types.has('artifact')).map(x => x.def.name).sort(), n0 = g.bf.filter(x => x.isToken).length;
+        g.table.eliminate(h, 'test'); const toks = g.bf.filter(x => x.isToken).map(x => x.def.name).sort();
+        check('that player loses: a token copy of each artifact and creature they controlled', want.length > 0 && toks.length === n0 + want.length && JSON.stringify(toks) === JSON.stringify(want), [want, toks]); }
+    } else check('a hand of 5: kept, no contract', did(log, /Miss Highwater triggers/) && !h && !H.skips().length, [log.filter(x => /Highwater|contract|discard|keeps/.test(x)), H.skips()]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

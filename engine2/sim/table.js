@@ -269,6 +269,10 @@ class Table {
         g.dirty(); return;
       }
       if (th) { this.note(`  ${g.name} would lose the game (${reason}): ${th.def.name} is exiled instead and their life total becomes ${th.def.rdReps.loseInstead.life}`); g.move(th, 'exile'); const dl = th.def.rdReps.loseInstead.life - g.you.life; if (dl > 0) g.gainLife(dl); else if (dl < 0) g.loseLife(-dl); g.dirty(); return; } }   // (119.5: the difference is gained or lost)
+    // a306 g36 (Miss Highwater, effects.js contract_wheel): "For as long as they have a contract counter, when they lose the game, for each
+    // artifact and creature they controlled, create a token that's a copy of it": what they control now, copied for each contract's holder
+    const contracts = (g.contracts || []).filter(c => c && c.by && c.by !== g && !c.by.eliminated);
+    const cDefs = contracts.length ? effects.contractDefs(g) : [];
     g.eliminated = true; g.over = true; g.won = false; g.winReason = reason; g.outTurn = this.round;
     this.stack = this.stack.filter(x => x.g !== g); g.queue.length = 0;       // their spells and abilities leave with them
     this.order.push(g.seat);
@@ -280,6 +284,9 @@ class Table {
     for (const n of g.bf.slice()) { if (n.stolen) continue; g._remove(n); n.zone = 'gone'; for (const hh of this.games) for (const x of hh.bf) if (x.attachedTo === n) { x.attachedTo = null; hh.dirty(); } }
     g.dirty();
     this.note(`✗ ${g.name} is out (${reason})`);
+    for (const c of contracts) { const h = c.by; if (h.eliminated || h.over || !cDefs.length) continue;
+      let k = 0; for (const d of cDefs) if (h.createToken(d, {})) k++;
+      h.note(`    ${h.name}'s contract with ${g.name} (${c.src}): ${k} token cop${k === 1 ? 'y' : 'ies'} of their artifacts and creatures`); h.dirty(); }
     // T326 (Blood Tyrant, cards.js player_lost): "Whenever a player / an opponent loses the game": each seat still in the game hears it
     for (const h of this.games) if (h !== g && !h.eliminated && !h.over) h.emit('player_lost', { controller: 'opp', player: g });
     const left = this.living();
