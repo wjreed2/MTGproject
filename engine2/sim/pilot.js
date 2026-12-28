@@ -3305,6 +3305,9 @@ function makePilot(options) {
     for (const src of g.bf) { if (src.phasedOut || src.neutered) continue;
       for (const rec of src.def.triggers || []) { const tr = rec.a && rec.a.trigger; if (!tr || tr.event !== 'deal_combat_damage' || tr.controller_scope !== 'you' || tr.condition || tr.once_each_turn || !tr.subject) continue;
         if (!/\bcombat damage to (?:a player|an opponent|one or more (?:players|opponents))\b/i.test(String(rec.a.text || ''))) continue;
+        // (a305 seed-77305 g53, Love on the Battlefield's "Whenever either of those creatures deals combat damage to a player this combat":
+        // a delayed trigger its attack trigger arms, read/trigger_damage.js bound; its words name no creature here, and it draws nothing)
+        if (/^(?:that creature|either of those creatures|those creatures|one of those creatures)$/i.test(String(tr.subject.text || '').trim()) || !(rec.a.effects || []).some(e => e && e.op === 'draw')) continue;
         let fit = false; if (tr.subject.or_self) fit = src === o; else if (tr.subject.controller === 'you') { try { fit = F.matches(g, Object.assign({}, tr.subject, { zone: null }), o, src) !== false; } catch (_) { fit = false; } }
         if (!fit) continue;
         for (const e of rec.a.effects || []) { if (!(e && e.op === 'draw' && !e.condition && !optional(rec, e) && (!e.target || !e.target.who || e.target.who === 'you') && e.n)) continue;

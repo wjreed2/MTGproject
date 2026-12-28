@@ -426,5 +426,12 @@ row('Kratos, God of War', () => {
   }
 });
 
+console.log('A delayed "either of those creatures deals combat damage" trigger is not read as a standing one by the attack deck-out check (a305 seed-77305 g53)');
+row('Love on the Battlefield', () => {
+  const { H, g, log } = turn(['Love on the Battlefield', 'Hill Giant x2', 'Swamp x30'], ['Island x8'], (H, g) => { H.put('me:Love on the Battlefield'); puts(H, 'me', 'Hill Giant', 2); });
+  check('Love: no gap', H.skips().length === 0, H.skips());
+  check('Love: both attackers get a +1/+1 counter', g.bf.filter(o => o.def.name === 'Hill Giant' && (o.counters || {})['+1/+1'] === 1).length === 2, log.filter(x => /Love|counter|attack/.test(x)));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
