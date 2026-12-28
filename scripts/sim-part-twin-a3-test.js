@@ -519,5 +519,17 @@ row('Resourceful Defense', () => {
   check('no counters anywhere: not activated', !log.some(s => /activate Resourceful Defense/.test(s)), log);
 });
 
+console.log('"Mindswipe deals X damage to that spell\'s controller" after the X is paid: the spell\'s caster (x302 game 52: a gap, "no player for evt_ctl")');
+row('Mindswipe', () => {
+  const TB = require('../engine2/sim/table'), TP = (TB.Table || TB).prototype || TB, pay0 = TP.payTax;
+  TP.payTax = function () { return true; };   // (the X is paid)
+  try {
+    const H = table(['Mindswipe', 'Island x20'], ['Divination', 'Island x8']);
+    H.put('op:Divination', 'hand'); H.put('me:Mindswipe', 'hand');
+    H.respondWith('me', 'Mindswipe', { aim: 'op:Divination' }); H.cast('op:Divination');
+    check('Divination resolves, its caster takes the X', H.G('op').you.life < 40 && H.log(null, 8).some(s => /op draws 2/.test(s)) && !H.skips().some(x => /Mindswipe/.test(x)), [H.life(), H.log(null, 8), H.skips()]);
+  } finally { TP.payTax = pay0; }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

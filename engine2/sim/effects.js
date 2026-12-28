@@ -24055,6 +24055,9 @@ function dmgPlayerRef(g, e, rd, ctx) {
     case 'evt_ctl': { const o = ev.obj; if (o && o.home) return pickOf(g, o.home); if (!o && ctx.thatController && ctx.thatController.you) return pickOf(g, ctx.thatController);
       // "Tap target creature. ~ deals 2 damage to that creature's controller" (Sonic Assault): the one creature the step before targeted
       if (!o) { const pv = ctx.prevEff && ctx.picked && ctx.picked.get(ctx.prevEff), x = pv && pv.length === 1 ? pv[0] : null; if (x && x.def && x.home) return pickOf(g, x.home); }
+      // x302 game 52 (Mindswipe, "Counter target spell unless its controller pays {X}. Mindswipe deals X damage to that spell's controller",
+      // the X paid): the spell the step before targeted is a stack item, and "that spell's controller" is whoever cast it, countered or not
+      if (!o) { const pv = ctx.prevEff && ctx.picked && ctx.picked.get(ctx.prevEff), x = pv && pv.length === 1 ? pv[0] : null; if (x && !x.def && x.kind && x.g && x.g.you) return pickOf(g, x.g); }
       if (o && o.oppOwned && o.opp) return { opp: o.opp }; const t = thatOppOf(g, ctx); return t ? { opp: t } : ev.controller === 'you' ? { self: true } : null; }
     // aim_ctl in a delayed trigger (Searing Blood: "when that creature dies this turn"): that creature's controller
     case 'aim_ctl': { const af = rd.after, p = af && ctx.picked && (ctx.picked.get(af) || (af.rd && af.rd.to === 'it' && af.rd.it === 'aim' && af.rd.after && ctx.picked.get(af.rd.after))); const o = (p && p[0]) || (ctx.evt && ctx.evt.obj); const oh = o && (o.zone !== 'battlefield' && o.lki && o.lki.moves === o.moves && o.lki.g ? o.lki.g : o.home); return oh ? pickOf(g, oh) : null; }   // (T326: one that left, its controller as it last existed: Tuktuk Scrapper)
