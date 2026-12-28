@@ -8639,6 +8639,13 @@ class Game {
           if (sc.length && !this.targetsAvailable(sc, obj)) return null; }
         // tw a76 game 9 (Mages' Contest): "You and target spell's controller bid life" needs a spell on the stack to target (601.2c)
         { const bid = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).filter(e => e && e.op === 'lose_life' && /^you and target spell's controller bid life\b/i.test(String(e.text || '').trim())); if (bid.length && !this.targetsAvailable(bid, obj)) return null; }
+        // r12 game 17 (Bolt Bend, "Change the target of target spell or ability with a single target", cast at Bogardan Hellkite's
+        // trigger aimed at two creatures: nothing changed): a spell that changes the target of a spell or ability needs one on the
+        // stack with a target (with a single target when the words say so) (601.2c)
+        { const rt = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).find(e => e && e.op === 'choose' && !e.condition && e.rd && e.rd.form === 'retarget' && !e.rd.hold && e.target && e.target.n_targets && !e.target.up_to);
+          if (rt && /^change the target of target (?:spell or ability|spell|activated or triggered ability)\b/i.test(String(rt.text || '').trim())) { const T = this.table, k = String(rt.rd.kind || '');
+            const ok = it => it && it.obj !== obj && (it.kind === 'spell' ? /\bspell\b/.test(k) : /\bability\b/.test(k)) && (rt.rd.single ? effects.targetCount(it) === 1 : effects.targetCount(it) >= 1);
+            if (!T || !T.stack.some(ok)) return null; } }
         // b70 (Too Evil to Stay Dead, "Choose target creature card in your graveyard …", cast on turn three with an empty graveyard):
         // a required target card in a graveyard, the spell's first step: none there, no cast (601.2c)
         { const gyT = obj.def.statics.flatMap(x => (x.a && x.a.effects) || []).filter(e => e && (e.op === 'reanimate' || e.op === 'exile' || e.op === 'return_from_gy') && !e.condition && e.target && e.target.n_targets && !e.target.up_to && e.target.object && e.target.object.zone === 'graveyard' && (effects.isTargeted(e) || (e.op !== 'reanimate' && /^(?:exile|choose) target card\b/i.test(String(e.text || '')))));   // (tw a26 Mizzix's Mastery: "Exile target card that's an instant or sorcery from your graveyard" with none there)
@@ -9681,7 +9688,11 @@ class Game {
         if (!this.table || !this.table.stack.some(it => it.kind === 'spell' && it.obj && it.obj !== obj && it.obj.zone === 'stack' && it.g === this && (it.obj.def.mv || 0) + (it.obj.castX || 0) === this._runX)) return false;
         continue;
       }
-      if (!f || !e.target.n_targets || e.target.up_to || f.all || f.or_self || !/\btarget\b/i.test(String(e.text || (o2 && o2.words) || f.text || 'target'))) continue;
+      // r12 game 71 (Obscura Charm's "Return target multicolored permanent card with mana value 3 or less from your graveyard to the
+      // battlefield tapped" chosen with none there, the data's target filed with no count): a "return target … card … from your
+      // graveyard" is one target all the same
+      const nT = e.target && (e.target.n_targets || (f && f.zone === 'graveyard' && e.op === 'reanimate' && /^return target\b[^.]*\bcard\b[^.]*\bfrom your graveyard\b/i.test(String(e.text || '')) ? 1 : 0));
+      if (!f || !nT || e.target.up_to || f.all || f.or_self || !/\btarget\b/i.test(String(e.text || (o2 && o2.words) || f.text || 'target'))) continue;
       const tys = f.types || [];
       if (tys.length && tys.every(t => t === 'player' || t === 'opponent' || t === 'planeswalker') && tys.some(t => t !== 'planeswalker')) continue;   // "target player or planeswalker": a player is always there
       if (/\b(any target|target player or|or player)\b/i.test(String(e.text || f.text || ''))) continue;

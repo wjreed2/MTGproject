@@ -955,5 +955,26 @@ row('Mutated Cultist', () => {
   H.cast('me:Mutated Cultist', { aim: 'player:op' });
   check('op\'s two experience counters removed, no gap', !((a.you.pcounters || {}).experience) && H.skips().length === 0, [a.you.pcounters, H.skips(), H.log(/./, 6)]);
 });
+
+console.log('A mode "Return target multicolored permanent card … from your graveyard" needs such a card there (601.2c) (r12 game 71: Obscura Charm cast for it with none, nothing happened)');
+row('Obscura Charm', () => {
+  const E = require('../engine2/sim/effects');
+  const H = table(['Obscura Charm', 'Sol Ring', 'Fleecemane Lion', 'Swamp x20', 'Island x10', 'Plains x5']); const g = H.G('me');
+  const sp = H.put('me:Obscura Charm', 'hand'), m = sp.def.statics.flatMap(r => r.a.effects).find(e => e.op === 'modal');
+  const sr = H.put('me:Sol Ring'); g.move(sr, 'graveyard');
+  const a = E.legalModes(g, m, { src: sp, spell: false, asSpell: true }) || [];
+  const fl = H.put('me:Fleecemane Lion'); g.move(fl, 'graveyard');
+  const b = E.legalModes(g, m, { src: sp, spell: false, asSpell: true }) || [];
+  check('only Sol Ring in the graveyard: the return mode is not legal; Fleecemane Lion there: it is', !a.includes(0) && b.includes(0), [a, b]);
+});
+
+console.log('"Change the target of target spell or ability with a single target" needs such a spell or ability on the stack (601.2c) (r12 game 17: Bolt Bend cast at a trigger aimed at two creatures, nothing changed)');
+row('Bolt Bend', () => {
+  const H = table(['Bolt Bend', 'Craw Wurm', 'Mountain x20'], ['Lightning Bolt', 'Mountain x8']); const g = H.G('me');
+  puts(H, 'me', 'Mountain', 4); H.put('me:Craw Wurm'); const sp = H.put('me:Bolt Bend', 'hand');
+  check('empty stack: not castable', !g.castable(sp, 'hand'));
+  H.t.running = true; H.cast('op:Lightning Bolt', { aim: 'me:Craw Wurm', hold: true, keepTurn: true });
+  check('Lightning Bolt at Craw Wurm on the stack: castable', !!g.castable(sp, 'hand'), H.t.stack.map(it => it.obj && it.obj.def.name));
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
