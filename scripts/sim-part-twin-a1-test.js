@@ -799,5 +799,17 @@ row('Umbral Collar Zealot', () => {
   check('at most one surveil activation in the turn', n <= 1, n);
 });
 
+console.log('A draw spell is held when an opponent\'s "Whenever an opponent casts a spell, that player mills two cards" would leave too few cards for its draw (r6 game 28: Illusion of Choice cast with three cards left under Memory Erosion: the mill went first, the draw found an empty library)');
+row('Memory Erosion', () => {
+  for (const small of [true, false]) {
+    const H = table(['Divination', 'Island x60'], ['Memory Erosion', 'Plains x8']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    puts(H, 'me', 'Island', 3); H.put('op:Memory Erosion'); const sp = H.put('me:Divination', 'hand');
+    if (small) g.you.library.slice(3).forEach(o => g.move(o, 'exile'));
+    const held = !!makePilot().freeCastGate(g, sp);
+    check(small ? 'three cards left: held' : 'a full library: not held', held === small, [g.you.library.length, held]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

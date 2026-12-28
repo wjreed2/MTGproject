@@ -2622,7 +2622,9 @@ function makePilot(options) {
     if (g.table) for (const h of g.table.games) { if (h === g || h.eliminated) continue;
       for (const o of h.bf) { if (o.phasedOut || o.neutered) continue;
         for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'cast_spell' || (t.controller_scope !== 'opponent' && t.controller_scope !== 'any')) continue;
-          const k = (r.a.effects || []).reduce((z, e) => z + (e && e.op === 'draw' && !e.condition && !optional(r, e) && e.target && (e.target.who === 'controller' || e.target.who === 'each_player') && e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : 0), 0);
+          // (r6 game 28: Illusion of Choice, "Draw a card", cast with three cards left under an opponent's Memory Erosion, "Whenever an
+          // opponent casts a spell, that player mills two cards": the mill went first and the draw found an empty library): a mill counts too
+          const k = (r.a.effects || []).reduce((z, e) => z + (e && (e.op === 'draw' || e.op === 'mill') && !e.condition && !optional(r, e) && e.target && (e.target.who === 'controller' || e.target.who === 'each_player') && e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : 0), 0);
           if (!k) continue;
           let fit = true; try { const RC = require('./read/trigger_cast_spell'), rc = RC.read(r, o.def); fit = !!(rc && !rc.unread && RC.fits(h, rc, { obj, controller: 'opp', opp: { game: g }, castLog: (g.you.castLog || []).concat([{ def: obj.def, obj }]), index: (g.you.spellsThisTurn || 0) + 1 }, o, F)); } catch (_) { fit = true; }
           if (fit) theirs += k; } } }
