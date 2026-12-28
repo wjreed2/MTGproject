@@ -133,5 +133,19 @@ row('Liquimetal Coating', () => {
   check('no gap', H.skips().length === 0, H.skips());
 });
 
+console.log('"Put your commander into your hand from the command zone" with no commander there is worth nothing (Road of Return; a209 game 26)');
+row('Road of Return', () => {
+  for (const k of ['none', 'command', 'graveyard']) {
+    const H = table(['Road of Return', 'Grizzly Bears', 'Hill Giant', 'Plains x20']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    if (k !== 'command') g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    if (k === 'graveyard') H.put('me:Hill Giant', 'graveyard');
+    puts(H, 'me', 'Plains', 4); const r = H.put('me:Road of Return', 'hand'); const pr = makePilot().priority(g, r);
+    check(`${k}: ${k === 'none' ? 'not worth casting' : 'worth casting'}`, k === 'none' ? pr <= 0 : pr > 0, pr);
+    if (k === 'graveyard') { H.cast('me:Road of Return'); check('graveyard: Hill Giant returned to hand', g.you.hand.some(o => o.def.name === 'Hill Giant'), H.log(/Road|Giant|mode/, 5)); }
+    check(`${k}: no gap`, H.skips().length === 0, H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

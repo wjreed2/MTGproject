@@ -26926,6 +26926,9 @@ function estimate(g, list, ctx) {
           if (!k) break;
           v += 3 + Math.min(k, 10); break;
         }
+        // a209 game 26 (Road of Return's "Put your commander into your hand from the command zone" chosen with the commander on the
+        // battlefield and an empty graveyard): worth something only with a commander of ours in the command zone
+        if (e.op === 'return_from_gy' && e.zone_from === 'command' && g.you && g.you.command && !g.you.command.some(o => o && o.isCommander)) break;
         const f = e.op !== 'search_library' && e.target && e.target.n_targets && (e.zone_from || 'graveyard') === 'graveyard' ? e.target.object : null;
         if (f && g.you && g.you.graveyard) {
           const mine = e.target.who === 'you' || f.controller === 'you', pool = mine || !g.table ? g.you.graveyard : g.table.games.filter(h => !h.eliminated).flatMap(h => h.you.graveyard);
