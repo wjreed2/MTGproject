@@ -426,5 +426,18 @@ row("Yuna's Decision", () => {
   check('Tromell and a Forest put onto the battlefield', H.bf('me').includes("Tromell, Seymour's Butler") && H.bf('me').includes('Forest'), [H.bf('me'), H.log(null, 6)]);
 });
 
+console.log('Retraced Image is not cast with no card in hand named like a permanent (v302 game 7: cast for nothing)');
+row('Retraced Image', () => {
+  const setup = two => (H, g) => {
+    puts(H, 'me', 'Island', 2); H.put('me:Retraced Image', 'hand'); H.put('me:Hill Giant');
+    if (two) H.put('me:Hill Giant', 'hand');
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  };
+  const a = turn(['Retraced Image', 'Hill Giant', 'Island x20'], ['Plains x8'], setup(false)).log;
+  check('no match in hand: not cast', !a.some(s => /cast Retraced Image/.test(s)), a);
+  const b = turn(['Retraced Image', 'Hill Giant x2', 'Island x20'], ['Plains x8'], setup(true));
+  check('a second Hill Giant in hand: cast, the Giant put', b.log.some(s => /cast Retraced Image/.test(s)) && b.H.bf('me').filter(n => /^Hill Giant/.test(n)).length === 2, [b.log, b.H.bf('me')]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

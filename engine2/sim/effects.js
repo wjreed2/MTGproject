@@ -26864,6 +26864,14 @@ function estimate(g, list, ctx) {
         if (!cheap) return -5;
       }
     } }
+  // v302 game 7 (Retraced Image, "Reveal a card in your hand, then put that card onto the battlefield if it has the same name as a
+  // permanent", cast with no such card in hand): worth the best card in hand it would put, nothing with none
+  { const a0 = (list || [])[0], a1 = (list || [])[1];
+    if (a0 && a1 && a0.op === 'reveal' && a0.rd && a0.rd.sameName && a0.rd.form === 'from_hand' && a1.op === 'branch' && a1.condition && a1.condition.rd && a1.condition.rd.k === 'same_name_perm' && g.you && g.bf) {
+      const sp = ctx && ctx.src, names = new Set((g.table ? g.table.games : [g]).flatMap(h => h.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && !o.faceDown).map(o => o.def.name)));
+      const fit = g.you.hand.filter(o => o !== sp && o.def.isPermanent && names.has(o.def.name));
+      return fit.length ? 1 + Math.max(...fit.map(o => o.def.isLand ? 1 : (o.def.mv || 0))) : -5;
+    } }
   for (const e of list || []) {
     const s = side(e, ctx || {}, null);
     // Hideaway: playing the hidden card is worth that card, and only when its condition holds now.
