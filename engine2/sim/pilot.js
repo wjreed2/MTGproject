@@ -235,8 +235,18 @@ function handCast(g, o) {
  * keeping. The returned cast info carries `substPay`, which Game#cast pays as the spell is cast. null when it cannot,
  * or when the life would leave it at 5 or less.
  */
+// mix332 (Subtlety evoked in a main phase, a blue card exiled with it, nothing on the stack): an evoked creature is only its
+// enters-effect; one whose every effect there aims at a spell does nothing with no spell on the stack to aim at
+function evokeAimless(g, o) {
+  const etb = (o.def.triggers || []).filter(r => r.a.trigger && r.a.trigger.event === 'etb').flatMap(r => r.a.effects || []);
+  if (etb.length > 0 && etb.every(e => e && e.target && e.target.object && (e.target.object.types || []).includes('spell')) && !(g.table ? g.table.stack : []).some(x => x.kind === 'spell')) return true;
+  // mix337 g9 and two more (Foundation Breaker and Ingot Chewer evoked with no artifact or enchantment of an opponent's in play: "has no
+  // legal target"): one whose every enters-effect removes a target permanent, with none of an opponent's it could take
+  return !!g.table && etb.length > 0 && etb.every(e => e && REMOVAL_OPS.has(e.op) && e.target && e.target.n_targets && e.target.object && !e.target.object.all && !e.target.object.zone && !e.target.object.controller && (!e.zone_from || e.zone_from === 'battlefield')) && !removalHits(g, etb, o);
+}
 function pitchCast(g, o) {
   if (!o || o.zone !== 'hand' || !o.def || !(o.def.alternative || []).length) return null;
+  if (o.def.isPermanent && (o.def.alternative || []).some(a => a.name === 'evoke') && evokeAimless(g, o)) return null;
   let L; try { L = require('../live/legal'); } catch (_) { return null; }
   const sb = L.substOf(o.def);
   if (!sb) return null;
@@ -3080,6 +3090,7 @@ function makePilot(options) {
         if ((a.name === 'dash' || a.name === 'blitz') && g.phase !== 'main1') continue;
         const pr = priority(g, o); if (pr <= 0) continue;
         if (a.name === 'evoke' && !a.granted && !(o.def.triggers || []).some(r => r.a.trigger && r.a.trigger.event === 'etb')) continue;
+        if (a.name === 'evoke' && evokeAimless(g, o)) continue;
         // house C45 (Endurance evoked on turn 1 by exiling Seedborn Muse, to put one land of its own back in the library): an
         // evoke paid with a card from hand spends two cards on the enters-effect: only for one that removes or damages
         // something, with a permanent of an opponent's worth it (threat 6 or more) in play
@@ -4274,7 +4285,10 @@ function makePilot(options) {
       }
       if (ex('payoff') && g.you.landsPlayed < g.landPlays() && g.you.hand.some(o => o.def.isLand)) {
         // Landfall payoff first: when it is affordable before the land drop, the land then triggers it.
-        const first = castOptions(g).filter(c => c.obj.def.isPermanent && c.pr > 0 && paysOff(c.obj.def, LAND_STUB)).sort((x, y) => y.pr - x.pr)[0];
+        // (mix391 g11, Grolnok's deck under an opponent's Archon of Emeria, "can't cast more than one spell each turn", with 4 mana and the
+        // commander and Pond Prophet castable: Hedron Crab cast first for the land drop, the turn's one spell): not while a cap counts the
+        // spell; the cast choice below, which weighs what the cap leaves, picks
+        const first = castOptions(g).filter(c => c.obj.def.isPermanent && c.pr > 0 && paysOff(c.obj.def, LAND_STUB) && castsLeft(g, c.obj) === Infinity).sort((x, y) => y.pr - x.pr)[0];
         if (first) { if (first.mark) first.mark(); g.cast(first.obj, first.info); continue; }
       }
       if (playLand(g)) continue;
@@ -4646,7 +4660,24 @@ function makePilot(options) {
       return cands.slice().sort((a, b) => worth(a) - worth(b)).slice(0, n);
     },
     /** "Put any number of / up to N … cards": the AI takes as many as chooseCards would (none is allowed; human.js asks). */
-    chooseUpTo(g, cands, n, to) { return this.chooseCards(g, cands, n, to); },
+    chooseUpTo(g, cands, n, to) {
+      const picks = this.chooseCards(g, cands, n, to);
+      // (mix394 g11, Last March of the Ents: "draw cards equal to the greatest toughness …, then put any number of creature cards from your
+      // hand onto the battlefield", Regal Force put in with ten cards left: its "draw a card for each green creature you control" drew 14
+      // and decked us): a permanent from our hand whose entering draws (its own enters-trigger, our "whenever a creature enters, draw")
+      // would leave too few cards for the turns ahead stays in hand
+      if (to !== 'battlefield' || !g.you || !picks.some(o => o && o.zone === 'hand')) return picks;
+      let f = null; try { f = forcedDraws(g); } catch (_) { return picks; }
+      let drawn = 0; const keep = [];
+      for (const o of picks) {
+        if (!o || !o.def || o.zone !== 'hand') { keep.push(o); continue; }
+        let own = 0; try { own = (o.def.triggers || []).some(r => r.a && r.a.trigger && r.a.trigger.event === 'etb' && r.a.trigger.subject && r.a.trigger.subject.or_self) ? forcedDrawsOf(g, o.def, o).chain : 0; } catch (_) { own = 0; }
+        const extra = own + (o.def.isCreature ? f.etb : 0);
+        if (extra > 0 && g.you.library.length - drawn - extra < 2 * f.turn + 1) continue;
+        drawn += extra; keep.push(o);
+      }
+      return keep;
+    },
     /** T115 (Sylvan Library): which N cards drawn this turn to choose: the ones it wants least (each is paid for or put back). */
     chooseDrawnBack(g, cands, n) { return this.chooseCards(g, cands, cands.length).slice(-n); },
     /** T115: pay `life` to keep this card rather than put it on top of the library: only with plenty of life to spare. */
