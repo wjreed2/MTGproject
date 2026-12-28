@@ -2477,7 +2477,10 @@ function makePilot(options) {
   const tollBlocks0 = (g, obj) => {
     if (!g.table || !obj || !obj.def || lossMoot(g)) return false;
     const per = tapToll(g), taps = per > 0 ? Math.min(+obj.def.mv || 0, g.bf.filter(o => o.def.isLand && !o.tapped && !o.phasedOut).length) : 0;
-    const tap = per * taps, toll = castToll(g, obj) + tap + (searchesUs(obj.def) ? searchToll(g) : 0) + (killsCreature(obj.def) ? deathToll(g, wipeOf(g, obj)) : 0) + (obj.def.isCreature ? enterToll(g, obj) + ownEnterToll(g) : 0) + (!obj.def.isPermanent ? gyToll(g) : 0) + (exilesNow(obj.def) ? exileToll(g) : 0);   // (an instant or sorcery goes to our graveyard: gyToll)
+    // (a306 seed-99306 game 3, Slime Against Humanity cast at 1 life under an opponent's Trespasser's Curse, "Whenever a creature
+    // enchanted player controls enters, that player loses 1 life"): an instant's or sorcery's own creature tokens enter too
+    const toks = !obj.def.isPermanent ? spellEffects(obj.def).reduce((k, e) => k + (e && e.op === 'create_token' && !e.condition && e.token && /\bcreature\b/i.test(String(e.token.types || '')) && (!e.target || !e.target.who || e.target.who === 'you') && e.n && e.n.kind === 'fixed' ? (+e.n.value || 0) : 0), 0) : 0;
+    const tap = per * taps, toll = castToll(g, obj) + tap + (searchesUs(obj.def) ? searchToll(g) : 0) + (killsCreature(obj.def) ? deathToll(g, wipeOf(g, obj)) : 0) + (obj.def.isCreature ? enterToll(g, obj) + ownEnterToll(g) : 0) + (toks > 0 ? toks * (enterToll(g, null) + ownEnterToll(g)) : 0) + (!obj.def.isPermanent ? gyToll(g) : 0) + (exilesNow(obj.def) ? exileToll(g) : 0);   // (an instant or sorcery goes to our graveyard: gyToll)
     if (toll >= g.you.life || (toll >= 3 && g.you.life - toll <= Math.max(2, tap))) return true;
     // (cleanupLoss: a spell's own draws that the cleanup discard will cost; the card cast leaves the hand)
     const cl = obj.zone === 'hand' && !obj.def.isPermanent ? cleanupLoss(g, ownDraws(g, spellEffects(obj.def), obj) - 1) : 0;

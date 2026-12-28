@@ -359,5 +359,14 @@ row("Xander's Pact", () => {
   }
 });
 
+console.log('A spell\'s own creature tokens meet an opponent\'s "whenever a creature enchanted player controls enters, that player loses 1 life" (a306 seed-99306 game 3: Slime Against Humanity at 1 life under Trespasser\'s Curse)');
+row("Trespasser's Curse", () => {
+  for (const [sp, life, held] of [['Slime Against Humanity', 1, true], ['Raise the Alarm', 2, true], ['Raise the Alarm', 3, false], ['Slime Against Humanity', 10, false]]) {
+    const H = table([sp, 'Plains x30'], ["Trespasser's Curse", 'Island x20']); const g = H.G('me');
+    H.put("op:Trespasser's Curse").enchantsPlayer = g; g.you.life = life; const c = H.put('me:' + sp, 'hand');
+    check(`${sp} at ${life}: ${held ? 'held' : 'cast'}`, makePilot().freeCastGate(g, c) === held);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
