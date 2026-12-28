@@ -344,5 +344,18 @@ row("Tifa's Limit Break", () => {
   check('each mode aims at a creature; with Hill Giant out, Somersault is a legal mode', modes.every(x => x.target && x.target.object && (x.target.object.types || []).includes('creature')) && (effects.legalModes(g, e, { src: o, spell: true }) || []).includes(0), modes.map(x => x.target));
 });
 
+console.log('A basic-land search with a delirium branch is not cast with no basic land card left and no delirium (t302 game 45: Traverse the Ulvenwald "finds nothing")');
+row('Traverse the Ulvenwald', () => {
+  for (const basics of [false, true]) {
+    const { log } = turn(['Traverse the Ulvenwald', 'Llanowar Elves', 'Simic Growth Chamber x12', 'Forest x12'], ['Plains x8'], (H, g) => {
+      H.put('me:Llanowar Elves'); H.put('me:Traverse the Ulvenwald', 'hand');
+      g.you.library.filter(o => !o.def.isLand || (!basics && /^(?:Forest|Plains|Island|Swamp|Mountain)$/.test(o.def.name))).forEach(o => g.move(o, 'exile'));
+    });
+    const cast = log.some(s => /cast Traverse the Ulvenwald/.test(s));
+    if (!basics) check('no basic land left: not cast', !cast, log);
+    else check('basic lands left: cast, one found', cast && !log.some(s => /finds nothing/.test(s)), log);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -58,6 +58,12 @@ function landLeftFor(g, e, src) {
   if (!rd || !rd.find || (rd.whose && rd.whose !== 'you')) return true;
   try { return g.you.library.some(c => RSL.fits(rd.find, c.frontDef || c.def, { selfName: src && src.def ? src.def.name : '' })); } catch (_) { return true; }
 }
+/** A search of our own library (no mana-value count, no other player's) with no card in it that fits now. */
+function searchEmpty(g, e, src) {
+  const RSL = require('./read/search_library'); let rd = e.rd; if (!rd) try { rd = RSL.read(e, null, null); } catch (_) { rd = null; }
+  if (!rd || !rd.find || (rd.whose && rd.whose !== 'you') || (rd.zones && rd.zones.some(z => z !== 'library')) || rd.find.mv || !g.you || !g.you.library) return false;
+  try { return !g.you.library.some(c => RSL.fits(rd.find, c.frontDef || c.def, { selfName: src && src.def ? src.def.name : '' })); } catch (_) { return false; }
+}
 /** A search of our own library for a card whose mana value a count bounds ("less than or equal to the number of creature cards in
  *  your graveyard", Mausoleum Secrets): true when no card in it fits with that count as it is now. */
 function countedTutorEmpty(g, e, src) {
@@ -1500,6 +1506,14 @@ function makePilot(options) {
     // for a second one
     if (!d.isPermanent && g.table && g.table.active === g && g.phase === 'main1' && spellEffects(d).some(e => e && e.op === 'extra_combat')
       && spellEffects(d).every(e => e && (e.op === 'extra_combat' || e.op === 'untap')) && g.bf.some(o => !g.isForeign(o) && g.isCreature(o) && canAttack(g, o))) return -1;
+    // t302 game 45 (Traverse the Ulvenwald with no basic land card left in the library and no delirium: "finds nothing"): a spell that
+    // only searches our library, its delirium-style branch read as it stands now, finds nothing when the search it makes has no card
+    if (!d.isPermanent) { const es = spellEffects(d);
+      if (es.some(e => e && e.op === 'branch') && es.every(e => e && (e.op === 'search_library' || e.op === 'shuffle' || e.op === 'reveal' || (e.op === 'branch' && e.condition && (e.sub || []).length && e.sub.every(x => x && (x.op === 'search_library' || x.op === 'shuffle' || x.op === 'reveal')))))) {
+        let on = null; try { on = es.filter(e => e.op === 'branch' && F.condition(g, e.condition, { src: obj }) === true); } catch (_) { on = null; }
+        const live = on == null ? null : (on.length ? on.flatMap(e => e.sub) : es.filter(e => e.op !== 'branch')).filter(e => e.op === 'search_library');
+        if (live && live.length && live.every(e => searchEmpty(g, e, obj))) return -1;
+      } }
     // s302 game 5 (Mausoleum Secrets on turn 2: "Search your library for a black card with mana value less than or equal to the number
     // of creature cards in your graveyard" with none there): a spell that only searches our library for a card whose mana value a count
     // bounds, with no card in it that fits now, finds nothing
