@@ -1943,13 +1943,15 @@ function retargetAims(g, it) {
   const c = it.ctx || {}, ig = it.g, T = g.table, out = [];
   if (!c || !ig) return out;
   const so = stackObj(it);
+  // (u mix281 g15: Imp's Mischief moved Swords to Plowshares onto Gosta Dirk, protected from white by Sword of War and Peace, and it
+  // fizzled): a new target is one the spell or ability itself may target, protection from its qualities included (legalTarget src)
   // a permanent of a kind the words allow: "any target" = creature, planeswalker or battle; else the effect's own filter
   const kindOk = (k, o) => { const kk = aimKinds(k); if (!(kk.creatures || kk.walkers || kk.battles) || !anyWords(k)) return true; return (kk.creatures && (o.home || ig).isCreature(o)) || (kk.walkers && o.def.types.has('planeswalker')) || (kk.battles && o.def.types.has('battle')); };
   // A50: a restriction the target's words carry ("target noncreature permanent", Sawtusk Demolisher) binds the new target too
   // (115.7): the words are kept when they are read well enough to accept the target the spell or ability has now
   const permCands = (k, was, f) => { const f0 = Object.assign({}, f || {}, { text: null, controller: (f && f.controller) || null }), fT = f && f.text ? Object.assign({}, f0, { text: f.text }) : null;
     let useT = false; if (fT && was && was.def && was.zone === 'battlefield') { try { useT = F.matches(ig, fT, was, so) === true; } catch (_) { useT = false; } }
-    return T.games.filter(h => !h.eliminated).flatMap(h => h.bf).filter(o => o !== was && o !== so && legalTarget(ig, o) && !hexFromBlocks(ig, o, so) && kindOk(k, o) && F.matches(ig, useT ? fT : f0, o, so)); };
+    return T.games.filter(h => !h.eliminated).flatMap(h => h.bf).filter(o => o !== was && o !== so && legalTarget(ig, o, { src: so }) && !hexFromBlocks(ig, o, so) && kindOk(k, o) && F.matches(ig, useT ? fT : f0, o, so)); };
   if (c.picked) for (const [k, xs] of c.picked) {
     if (!k || !k.target || xs.length !== 1 || !xs[0] || xs[0].kind || xs[0].zone !== 'battlefield') continue;
     const was = xs[0], f = k.target.object || {};
@@ -1965,7 +1967,7 @@ function retargetAims(g, it) {
     const wasG = pickGame(ig, p); if (!wasG) continue;
     const kk = aimKinds(k);
     let cands = playerCands(ig, kk).filter(x => x.player !== wasG && (kk.players === 'all' || x.player !== ig));
-    if (k.op === 'damage' && (kk.creatures || kk.walkers || kk.battles)) cands = cands.concat(T.games.filter(h => !h.eliminated).flatMap(h => h.bf).filter(o => o !== so && legalTarget(ig, o) && !hexFromBlocks(ig, o, so) && ((kk.creatures && (o.home || ig).isCreature(o)) || (kk.walkers && o.def.types.has('planeswalker')) || (kk.battles && o.def.types.has('battle')))));
+    if (k.op === 'damage' && (kk.creatures || kk.walkers || kk.battles)) cands = cands.concat(T.games.filter(h => !h.eliminated).flatMap(h => h.bf).filter(o => o !== so && legalTarget(ig, o, { src: so }) && !hexFromBlocks(ig, o, so) && ((kk.creatures && (o.home || ig).isCreature(o)) || (kk.walkers && o.def.types.has('planeswalker')) || (kk.battles && o.def.types.has('battle')))));
     out.push({ k, was: { player: wasG }, cands });
   }
   return out;
@@ -26905,7 +26907,13 @@ function estimate(g, list, ctx) {
     // house21 (Vines of Vastwood cast on turn three with no creature of ours: "target creature … If this spell was kicked, it gets +4/+4"):
     // a pump, keyword or protection for one target creature that is not an opponent's is worth nothing while we control no creature
     if ((e.op === 'pump' || e.op === 'restriction' || e.op === 'grant_keyword') && e.target && e.target.n_targets === 1 && e.target.object && !e.target.object.all && e.target.object.controller !== 'opp'
-      && (e.target.object.types || []).length === 1 && e.target.object.types[0] === 'creature' && g.bf && !g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o) && (o.home || g) === g)) { noOwnTgt = true; continue; }
+      && (e.target.object.types || []).length === 1 && e.target.object.types[0] === 'creature' && g.bf && !g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o) && (o.home || g) === g)) {
+      // (u mix294 g9: Retreat to Valakut's landfall "Target creature gets +2/+0 until end of turn" chosen over "Target creature can't
+      // block this turn" and aimed at an opponent's Metallic Mimic): a pump that must take a target, an opponent's creature the only
+      // one there, helps that creature
+      if (e.op === 'pump' && !e.target.up_to && e.target.object.controller !== 'you' && e.pump && !/^-/.test(String(e.pump.p)) && !/^-/.test(String(e.pump.t)) && (+e.pump.p > 0 || +e.pump.t > 0)
+        && g.foreignBf && g.foreignBf().some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g).isCreature(o))) v -= 0.5;
+      noOwnTgt = true; continue; }
     if (noOwnTgt && e.op === 'branch') continue;   // (its kicker rider on the same creature)
     // mix24 (Pitiless Carnage: "Sacrifice any number of permanents you control, then draw that many cards", cast with nothing the AI
     // gives up): the AI's own choice (pilot chooseSacAny) of none is worth nothing, and "that many" after it counts none
@@ -26930,6 +26938,15 @@ function estimate(g, list, ctx) {
       let some = true; try { some = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && o.tapped && (o.home || g) === g && F.matches(g, f, o, ctx && ctx.src)); } catch (_) { some = true; }
       if (!some) continue;
     }
+    // mix274 g12 (Mob Rule's "Gain control of all creatures with power 4 or greater until end of turn. Untap those creatures. They gain
+    // haste until end of turn." chosen, at six mana, with no creature on the table of power 4 or more, over "power 3 or less"): an untap,
+    // keyword or control change for every permanent of a kind none of which is on the battlefield does nothing
+    if ((e.op === 'untap' || e.op === 'grant_keyword' || e.op === 'gain_control' || e.op === 'tap') && e.target && e.target.object && e.target.object.all && !e.target.object.zone && (e.target.object.types || []).length && e.target.object.types.every(t => t === 'creature' || t === 'artifact' || t === 'enchantment' || t === 'land' || t === 'planeswalker' || t === 'permanent') && g.bf) {
+      const f = e.target.object, gs = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).filter(h => f.controller === 'you' ? h === g : f.controller === 'opp' ? h !== g : true);
+      const f0 = Object.assign({}, f, { controller: null, all: null });
+      let some = true; try { some = gs.some(h => h.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && F.matches(h, f0, o, ctx && ctx.src))); } catch (_) { some = true; }
+      if (!some) continue;
+    }
     // mix217 / mix220 (Flash Thompson, Spider-Fan's "choose one or both — Tap target creature. / Untap target creature." taking the tap at
     // a creature of ours, no opponent having one): tapping one target permanent any player controls, with no untapped one of an opponent's
     // it could aim at, taps one of ours: worse than nothing
@@ -26942,6 +26959,10 @@ function estimate(g, list, ctx) {
       case 'create_token': if (dmgNone && e.n && e.n.kind === 'variable' && (() => { try { return require('./read/amount').read(e.n).what === 'dealtWay'; } catch (_) { return false; } })()) break;   // (mix22 Shellshock: no creature dealt damage this way)
         // house29 (Curious Herd): tokens counted on a target opponent's things: none for any opponent, nothing made
         if (e.target && e.target.who === 'target_opponent' && e.n && e.n.kind === 'count' && e.n.of && e.n.of.controller === 'opp' && g.opps && !g.opps.some(q => { if (q.dead) return false; try { return (F.quantity(g, e.n, Object.assign(Object.create(ctx || {}), { announcing: true, tpNow: { opp: q } }), 0) || 0) > 0; } catch (_) { return true; } })) break;
+        // (mix80 g21, mix108 g18: You've Been Caught Stealing's "You create a Treasure token for each opponent who was dealt damage this
+        // turn" cast before combat, no opponent dealt damage: none made): tokens counted off a tally of this turn (read/amount count 'turn',
+        // '…Turn') that reads 0 now make none
+        if (e.n && e.n.kind === 'variable' && g.you && (() => { try { const r = require('./read/amount').read(e.n); if (!r || r.what !== 'count' || !(r.count === 'turn' || /Turn$/.test(String(r.count || '')))) return false; return F.quantity(g, e.n, Object.assign(Object.create(ctx || {}), { announcing: true }), 1) === 0; } catch (_) { return false; } })()) break;
         if ((s !== 'opps' && s !== 'opp1' && !(ctx && ctx.phantomList)) || (e.rd && e.rd.youMake)) v += 3; break;   // (online b10, Officious Interrogation: targets players, the Clues are yours: read/create_token.js youMake)
       case 'copy_permanent': v += 3; break;
       case 'remove_counter': if (/\btime counters? from target permanent or suspended card\b/i.test(String(e.text || '')) && g.you.exile.some(o => g.suspendedNow(o))) v += 2; break;   // T326 (Shivan Sand-Mage): our suspended card sooner   // T326 (Shivan Sand-Mage): our suspended card sooner
@@ -26957,6 +26978,9 @@ function estimate(g, list, ctx) {
         // twin a3 (Shamanic Revelation's "draw a card for each creature you control" with no creature): a counted draw that counts
         // nothing now draws nothing
         if (n === 0 && e.n && e.n.kind === 'count') break;
+        // (mix207 g1: Return of the Wildspeaker's "Draw cards equal to the greatest power among non-Human creatures you control" cast with
+        // only a Human: read/amount 'among', the greatest of a stat among permanents now, reads 0: it draws nothing)
+        if (n === 0 && e.n && e.n.kind === 'variable' && (() => { try { const r = require('./read/amount').read(e.n); return !!r && r.what === 'among'; } catch (_) { return false; } })()) break;
         // (mix31 Dream Salvage, "draw cards equal to the number of cards target opponent discarded this turn", cast on turn one: the
         // amount is unknown until the opponent is chosen) the most any living opponent would give it; none: it draws nothing
         if (n == null && e.n && e.n.kind === 'variable' && g.table && g.opps) {
@@ -27046,6 +27070,17 @@ function estimate(g, list, ctx) {
       case 'lose_life': case 'drain': if (s !== 'you') v += 1.5; break;
       case 'grant_keyword': if (/^(haste|double strike|infect)$/i.test(e.keyword || '')) v += 1; break;
       case 'pump': case 'put_counter': case 'extra_combat': {
+        // mix243 g25 (Aetheric Amplifier's "Choose one — Double the number of each kind of counter on target permanent. / … you have."
+        // taking the permanent with no counter on any, over the player with 7 energy): a doubling (read/put_counter rd.form 'double') is
+        // worth nothing with nothing to double: no permanent it could aim at with a counter, or no counter of ours as a player
+        if (e.op === 'put_counter' && e.rd && e.rd.form === 'double' && g.you) {
+          const kind = e.rd.kind ? String(e.rd.kind).toLowerCase() : null, has = cs => Object.entries(cs || {}).some(([k, n]) => n > 0 && (!kind || k.toLowerCase() === kind));
+          const f = e.target && e.target.object;
+          if (e.target && e.target.who === 'you' && !f) { if (!has(g.you.pcounters)) break; }
+          else if (f && e.target.n_targets && !f.all) {
+            const gs = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).filter(h => f.controller === 'you' ? h === g : f.controller === 'opp' ? h !== g : true), f0 = Object.assign({}, f, { controller: null });
+            let some = true; try { some = gs.some(h => h.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && has(o.counters) && F.matches(h, f0, o, ctx && ctx.src))); } catch (_) { some = true; }
+            if (!some) break; } }
         // mix29 (Defile, "Target creature gets -1/-1 for each Swamp you control", cast with each opponent left holding no creature): an
         // aimed shrink (its own target, or the one its repeat holds) with no creature of a living opponent it could aim at is worth nothing
         // mix255 g2 (Yuriko, Hope from the Shadows' "Target creature gets -X/-0 until end of turn, where X is the number of cards in your
@@ -27070,6 +27105,15 @@ function estimate(g, list, ctx) {
           const gs = (g.table ? g.table.games.filter(h => !h.eliminated) : [g]).filter(h => f.controller === 'you' ? h === g : f.controller === 'opp' ? h !== g : true);   // (mix222 g3: Vannifar's "each colorless creature you control" counted an opponent's face-down creatures, each matched as "you control" by its own game)
           let some = true; try { some = gs.some(h => h.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o) && F.matches(h, f, o, ctx && ctx.src))); } catch (_) { some = true; }
           if (!some) break;
+          // (u mix287 g7: Golgari Charm's "All creatures get -1/-1 until end of turn" worth 1 with no opponent's creature out and our
+          // Llanowar Elves the one it kills): a shrink of a group (a pump whose power and toughness are both 0 or less) is worth
+          // nothing unless it hits more creatures of the opponents than of ours
+          const shrink = e.op === 'pump' && e.pump && /^-/.test(String(e.pump.t != null ? e.pump.t : e.pump.p)) && !/^\+|^[1-9]/.test(String(e.pump.p)) && !/^\+|^[1-9]/.test(String(e.pump.t != null ? e.pump.t : ''));
+          if (shrink && g.table) {
+            let mine = 0, theirs = 0;
+            try { for (const h of gs) for (const o of h.bf) if (o.zone === 'battlefield' && !o.phasedOut && h.isCreature(o) && F.matches(h, f, o, ctx && ctx.src)) { if (h === g) mine++; else theirs++; } } catch (_) { theirs = Infinity; }
+            if (theirs <= mine) break;
+          }
         }
         v += each && g.bf && (s == null || s === 'you' || (e.target && e.target.who === 'target_player')) ? Math.max(1, 0.75 * g.bf.filter(o => g.isCreature(o)).length) : 1; break; }
       case 'proliferate': {
@@ -27125,6 +27169,9 @@ function estimate(g, list, ctx) {
         // no opponent has more life than we do (pilot chooseRedistribute trades only for a higher total)
         if (/^redistribute any number of players'? life totals\.?$/i.test(String(e.text || '').trim()) && g.you && g.livingOpps) { if (!g.livingOpps().some(p => (p.life != null ? p.life : p.game && p.game.you.life) > g.you.life)) break; v += 0.25; break; }
         let n = null; if (e.n && e.n.kind !== 'fixed' && g.you) try { n = F.quantity(g, e.n, Object.assign(Object.create(ctx || {}), { announcing: true }), 1); } catch (_) { n = null; }
+        // (mix242 g43: Inscription of Abundance's "Target player gains X life, where X is the greatest power among creatures they control"
+        // cast on turn two with no creature: the AI names itself (who target_player), so the amount is read for us)
+        if (n == null && e.n && e.n.kind !== 'fixed' && e.target && e.target.who === 'target_player' && g.you) try { n = F.quantity(g, e.n, Object.assign(Object.create(ctx || {}), { announcing: true, tpNow: { self: true } }), 1); } catch (_) { n = null; }
         if (n !== 0) v += 0.25; break; }
       case 'scry': case 'surveil': case 'mill': case 'attach': v += 0.25; break;
       case 'modal': v += Math.max(0, ...((e.modes && e.modes.options) || []).map(o => estimate(g, o, ctx))); break;

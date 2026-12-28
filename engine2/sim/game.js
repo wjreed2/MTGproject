@@ -3238,7 +3238,8 @@ class Game {
     // orPlayer): heard on the seat that put them (opts.by, else this player)
     { const by = opts.by && opts.by.emit ? opts.by : opts.by && opts.by.by && opts.by.by.emit ? opts.by.by : this; by.emit('player_counter', { player: this, kind, amount: n, by, controller: 'you' }); }
     if (kind === 'energy') this.emit('energy', { controller: 'you', amount: n });   // T159: "whenever you get one or more {E}" (read/trigger_counter_placed.js hear 'energy')
-    if (kind === 'poison' && this.you.poison >= 10 && this.table) this.table.eliminate(this, '10 poison counters');
+    // (r, 28 Dec: Ichor Rats with every player at 9 put them out one at a time as each got the counter, and the last one won; ten poison
+    // counters is a state-based loss, 704.5c, every player's at once: Table#stateLosses)
     return n;
   }
   /** The counter replacements (rd.mod) of every seat that apply to `kind` counters put on `to` ({obj} or {player}) by `by`. */
@@ -3755,6 +3756,7 @@ class Game {
       const all = opp.game ? (opp.game.cmdTaken || (opp.game.cmdTaken = new Map())) : by;
       all.set(k, (all.get(k) || 0) + n); if (all !== by) by.set(k, all.get(k));
       opp.cmdDmg = Math.max(...[...by.keys()].map(x => all.get(x) || 0));
+      if (opp.game && all.get(k) >= 21 && !opp.game.cmdLethalBy) opp.game.cmdLethalBy = this;   // (Table#stateLosses puts that player out)
     }
     // Combat damage to the player with the initiative takes it.
     if (info && info.combat && this.table && opp.game && this.table.initiative === opp.game && !this.over) effects.takeInitiative(this, { src: info.src });
@@ -3769,10 +3771,12 @@ class Game {
     return n;
   }
   checkOpp(opp) {
-    // 704.5a / 704.5c: a player at a table with 0 or less life, or ten poison counters, loses at the next state-based check
+    // 704.5a / 704.5c / 704.5u: a player at a table with 0 or less life, ten poison counters or 21 combat damage from one commander loses at the next state-based check
     // (Table#collect / _settle), not in the middle of a spell or ability; a goldfish opponent is out at once
     const atTable = !!(this.table && opp.game);
-    if (!opp.dead && ((!atTable && (opp.life <= 0 || opp.poison >= 10)) || opp.cmdDmg >= 21 || opp.library < 0)) { if (!this.table) this.note(`opponent ${opp.i + 1} is eliminated`); opp.dead = true; }
+    // (r, 28 Dec: 21 commander damage, 704.5u, too: put out at once, the player's blockers left in the middle of the combat damage step
+    // and dealt none of theirs, 510.2; and with Platinum Angel out the loss was never looked at again once the Angel left)
+    if (!opp.dead && ((!atTable && (opp.life <= 0 || opp.poison >= 10 || opp.cmdDmg >= 21)) || opp.library < 0)) { if (!this.table) this.note(`opponent ${opp.i + 1} is eliminated`); opp.dead = true; }
     if (!this.livingOpps().length) this.win('all opponents eliminated');
   }
   loseLifeOpp(opp, n) { return this.damageOpp(opp, n, null); }
@@ -7911,7 +7915,18 @@ class Game {
   poolOk(spendOn) { return u => !!(spendOn && u && u.only && u.only(this, spendOn)); }
   spendOnly(sp, src) { return spendOnly(sp, src); }
   poolFor(spendOn) { const ok = this.poolOk(spendOn), cr = !!(spendOn && spendOn.def && !spendOn.abilityOf && RS.creatureManaOf(spendOn.def)), bl = !!(spendOn && spendOn.def && !spendOn.abilityOf && RS.basicManaOf(spendOn.def)); return this.you.pool.filter(u => (!(u && u.only) || ok(u)) && (!cr || !!(u && u.from && this.isCreature(u.from))) && (!bl || !!(u && u.from && this.isBasicLandObj(u.from)))); }   // (e2 Myr Superion: creatures' mana only)
-  available(spendOn) { let n = this.poolFor(spendOn || null).length; for (const s of this.sourcesFor(spendOn || null)) n += Math.max(s.units.length - (s.input || 0) - (s.inputPips || []).length, s.varyMax || 0); return n; }   // (T263 varyMax: the most a varying ability's choices make)
+  available(spendOn) {
+    const pool = this.poolFor(spendOn || null).length, src = this.sourcesFor(spendOn || null), inN = s => (s.input || 0) + (s.inputPips || []).length;
+    // (mix285 g15, Uthros, Titanic Godcore's "{U}, {T}: Add {U} for each artifact you control" counted as 59 with nothing else untapped
+    // to pay its {U}): an ability that needs mana put in counts only when the pool and the other sources can start it; else its
+    // permanent's best ability that needs none
+    const free = pool + src.reduce((n, s) => n + (inN(s) ? 0 : Math.max(s.units.length, s.varyMax || 0)), 0);
+    let n = pool;
+    for (const s of src) { const k = inN(s);
+      if (!k || free >= k) { n += Math.max(s.units.length - k, s.varyMax || 0); continue; }
+      n += Math.max(0, ...(s.alts || []).filter(a => a && !inN(a)).map(a => (a.units || []).length)); }
+    return n;
+  }   // (T263 varyMax: the most a varying ability's choices make)
   /**
    * Phyrexian mana (107.4f, 601.2h): each Phyrexian pip is paid with one mana of its colour or with 2 life, the payer's
    * choice. `plan(c)` plans a candidate cost (truthy = payable). Returns the cost as paid (phyWay: the first k pips with
@@ -14303,6 +14318,9 @@ class Game {
     if (this.tombJobs && this.tombJobs.length) this.tombUpkeep();   // c5c34c (Cyclopean Tomb)
     if (((this.table || this).breachJobs || []).length) this.breachUpkeep();   // c5c34c (Dimensional Breach)
     this.ignorePays();   // c5c34c (Lost in Thought)
+    // a player who left the game in their own upkeep has no draw step: the turn goes on without an active player (800.4i,
+    // Table#_turnWithoutPlayer), so no card is drawn for them (online mix204-232: The One Ring, Darkstar Augur at 4 life)
+    if (this.over) return;
     this._phase('draw');
     // "Skip your draw step."
     if (this.skipsStep('draw')) this.note('draw step skipped');

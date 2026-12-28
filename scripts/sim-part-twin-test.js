@@ -2930,6 +2930,173 @@ row('Coveted Jewel: an unblocked attacker takes it, untapped, and its controller
   const nj = H.G('me').bf.find(o => o.def.name === 'Coveted Jewel');
   check('mine now, untapped; I drew three (and my draw step\'s one)', !!nj && !nj.tapped && !H.bf('op').includes('Coveted Jewel') && H.G('me').you.hand.length - hand0 === 4, [!!nj, nj && nj.tapped, H.bf('op'), H.G('me').you.hand.length - hand0]);
 });
+// u (mix274 g12: Mob Rule's "Gain control of all creatures with power 4 or greater until end of turn. Untap those creatures. They gain
+// haste …" chosen with no creature of power 4 or more on the table, over the "power 3 or less" mode): an untap, keyword or control change
+// for every permanent of a kind with none on the battlefield is worth nothing (effects.estimate)
+row('Mob Rule: takes the small creatures when none has power 4 or more; the big one when there is', () => {
+  for (const big of [false, true]) {
+    const { log } = turn(['Mob Rule', 'Mountain x20'], ['Plains x8', 'Savannah Lions', 'Hill Giant'], (H, g) => {
+      puts(H, 'me', 'Mountain', 6); H.put('op:Savannah Lions'); if (big) H.put('op:Hill Giant').counters = { '+1/+1': 1 };
+      g.move(g.you.library.find(o => o.def.name === 'Mob Rule'), 'hand'); });
+    const took = n => did(log, new RegExp("^\\[1\\]\\s+gain control of op's " + n));
+    check(big ? 'Hill Giant (4/4) taken' : 'Savannah Lions taken', big ? took('Hill Giant') : took('Savannah Lions'), log.filter(s => /Mob Rule|mode|control/.test(s)));
+  }
+});
+
+// u (mix207 g1, mix203 g27: Return of the Wildspeaker cast, mode "Draw cards equal to the greatest power among non-Human creatures you
+// control", with only a Human creature: it drew nothing): a draw of "the greatest <stat> among <permanents>" that reads 0 now is worth
+// nothing (effects.estimate draw, read/amount 'among')
+row('Return of the Wildspeaker: not cast with only a Human; draws two with a Grizzly Bears', () => {
+  for (const bear of [false, true]) {
+    const { log } = turn(['Return of the Wildspeaker', 'Serpent Specialist', 'Forest x20'], null, (H, g) => {
+      puts(H, 'me', 'Forest', 5); H.put('me:Serpent Specialist'); if (bear) H.put('me:Grizzly Bears');
+      g.move(g.you.library.find(o => o.def.name === 'Return of the Wildspeaker'), 'hand'); });
+    const cast = did(log, /^\[1\] cast Return of the Wildspeaker/);
+    check(bear ? 'Grizzly Bears: cast, draws 2' : 'only a Human: not cast', bear ? cast && did(log, /draws 2/) : !cast, log.filter(s => /Wildspeaker|mode|draws/.test(s)));
+  }
+});
+// r (rules scan, 28 Dec): a player dealt 21 combat damage by one commander was put out in the middle of the combat damage step, so their
+// blockers left before dealing theirs (510.2: combat damage is dealt at once); and when "can't lose the game" (Platinum Angel) stopped it,
+// the loss was never looked at again once the Angel left. 704.5u is a state-based action, as 0 life is
+row('21 commander damage is a state-based loss: the blockers still deal their damage, and it waits out "can\'t lose"', () => {
+  const rec = (g, d) => g.opps.find(p => p.game === d);
+  for (const first of [true, false]) {
+    const H = table(['Craw Wurm', 'Hill Giant', 'Mountain x20'], ['Plains x8'], ['Craw Wurm', 'Plains x8']);
+    const gm = H.G('me'), g2 = H.G('op2');
+    const cmd = H.put('me:Craw Wurm'); cmd.isCommander = true; const hg = H.put('me:Hill Giant'); H.put('op2:Craw Wurm'); cmd.sick = false; hg.sick = false;
+    gm.damageOpp(rec(gm, g2), 15, { combat: true, damage: true, src: cmd, commander: true }); H.settle();
+    const att = first ? [['me:Craw Wurm', 'op2'], ['me:Hill Giant', 'op2']] : [['me:Hill Giant', 'op2'], ['me:Craw Wurm', 'op2']];
+    H.turn('me', { attack: att }, { op2: { blocks: { 'op2:Craw Wurm': 'me:Hill Giant' } } });
+    check(`commander ${first ? 'first' : 'last'}: op2 is out, and its blocker killed the Hill Giant`, g2.eliminated && hg.zone === 'graveyard', [g2.eliminated, hg.zone, H.log(/out|block/, 4)]);
+  }
+  { const H = table(['Craw Wurm', 'Murder', 'Swamp x20'], ['Plains x8'], ['Platinum Angel', 'Plains x8']);
+    const gm = H.G('me'), g2 = H.G('op2'); puts(H, 'me', 'Swamp', 3);
+    const cmd = H.put('me:Craw Wurm'); cmd.isCommander = true; H.put('op2:Platinum Angel');
+    gm.damageOpp(rec(gm, g2), 21, { combat: true, damage: true, src: cmd, commander: true }); H.settle();
+    const kept = !g2.eliminated;
+    H.cast('me:Murder', { aim: 'op2:Platinum Angel' });
+    check('Platinum Angel keeps op2 in at 21; once it is gone op2 is out', kept && g2.eliminated, [kept, g2.eliminated, H.bf('op2')]); }
+});
+
+// u (mix80 g21, mix108 g18 and four more: You've Been Caught Stealing cast before combat on "You create a Treasure token for each opponent
+// who was dealt damage this turn", none yet: it made nothing): tokens counted off a tally of this turn that reads 0 now are worth nothing
+// (effects.estimate create_token, read/amount count 'turn' / '…Turn')
+row('You\'ve Been Caught Stealing: not cast before any damage; after the attack, a Treasure', () => {
+  const { log, g } = turn(["You've Been Caught Stealing", 'Mountain x20'], null, (H, g) => {
+    puts(H, 'me', 'Mountain', 2); const b = H.put('me:Grizzly Bears'); b.sick = false;
+    g.move(g.you.library.find(o => o.def.name === "You've Been Caught Stealing"), 'hand'); });
+  const iCast = log.findIndex(s => /^\[1\] cast You've Been Caught Stealing/.test(s)), iAtk = log.findIndex(s => /^\[1\] attack with/.test(s));
+  check('cast after the attack, one Treasure', iAtk >= 0 && iCast > iAtk && g.bf.filter(o => /^Treasure/.test(o.def.name)).length === 1, [iCast, iAtk, log.filter(s => /Caught|attack|Treasure/.test(s))]);
+});
+// r (rules scan, 28 Dec): a player given their tenth poison counter by an effect (Game#givePlayerCounter) was put out at once, in the
+// middle of the resolution: Ichor Rats ("each player gets a poison counter") with every player at 9 put them out one by one and the
+// last won. Ten poison counters is a state-based loss (704.5c), every player's at once: a draw (104.4a)
+row('ten poison counters from one effect is a loss for every player at once', () => {
+  for (const all of [true, false]) {
+    const H = table(['Ichor Rats', 'Swamp x20']); puts(H, 'me', 'Swamp', 3);
+    for (const s of ['me', 'op', 'op2']) H.G(s).you.poison = 9; if (!all) H.G('op2').you.poison = 8;
+    H.cast('me:Ichor Rats');
+    const out = ['me', 'op', 'op2'].map(s => H.G(s).eliminated);
+    check(all ? 'all three at 10: a draw' : 'op2 at 9: op2 wins', all ? H.t.over && !H.t.winner && out.every(Boolean) : H.t.winner === H.G('op2') && !out[2] && out[0] && out[1], [out, H.t.winner && H.t.winner.name, H.t.reason]);
+  }
+});
+
+// u (mix242 g43, mix171 g47 and four more: Inscription of Abundance cast on turn two with no creature, mode "Target player gains X life,
+// where X is the greatest power among creatures they control": 0 life): the amount of a life gain for a target player the AI names
+// itself is read for us (effects.estimate gain_life, tpNow self)
+row('Inscription of Abundance: not cast with no creature of ours; counters on Grizzly Bears with one', () => {
+  for (const bear of [false, true]) {
+    const { log } = turn(['Inscription of Abundance', 'Forest x20'], null, (H, g) => {
+      puts(H, 'me', 'Forest', 2); if (bear) H.put('me:Grizzly Bears');
+      g.move(g.you.library.find(o => o.def.name === 'Inscription of Abundance'), 'hand'); });
+    const cast = did(log, /^\[1\] cast Inscription of Abundance/);
+    check(bear ? 'Grizzly Bears: cast' : 'no creature: not cast', bear ? cast : !cast, log.filter(s => /Inscription|mode|target/.test(s)));
+  }
+});
+// m (mix285 g15): Game#available counted Uthros, Titanic Godcore's "{U}, {T}: Add {U} for each artifact you control" as 59 mana with
+// nothing else untapped to put in its {U}
+row('a mana ability that needs mana put in counts in what is available only when something else can start it: Uthros, Titanic Godcore', () => {
+  for (const island of [false, true]) {
+    const H = seat({ me: ['Uthros, Titanic Godcore', 'Mind Stone x6', 'Island'] }, true), g = H.G('me');
+    const u = H.put('me:Uthros, Titanic Godcore'); u.tapped = false; u.counters = Object.assign(u.counters || {}, { charge: 12 });
+    for (let i = 0; i < 6; i++) H.put('me:Mind Stone').tapped = true;
+    if (island) H.put('me:Island');
+    const want = island ? 6 : 1;
+    check(`${island ? 'with' : 'without'} an Island: ${want} available`, g.available() === want, g.available());
+  }
+});
+
+// u (mix243 g25, mix181 g7 and 8 more: Aetheric Amplifier's "Choose one — Double the number of each kind of counter on target permanent. /
+// Double the number of each kind of counter you have." took the permanent with no counter on any, over 7 energy): a doubling with
+// nothing to double is worth nothing (effects.estimate put_counter rd.form 'double')
+row('Aetheric Amplifier: doubles our energy with no counter on a permanent; a creature\'s counters with no energy; not activated with neither', () => {
+  for (const [en, ctr, want] of [[5, 0, 'energy'], [0, 3, 'bears'], [0, 0, 'none']]) {
+    const { log, g } = turn(['Aetheric Amplifier', 'Island x20'], null, (H, g) => {
+      puts(H, 'me', 'Island', 5); H.put('me:Aetheric Amplifier'); const b = H.put('me:Grizzly Bears'); if (ctr) b.counters = { '+1/+1': ctr }; g.you.pcounters = { energy: en }; });
+    const act = did(log, /^\[1\] activate Aetheric Amplifier/), b = g.bf.find(o => o.def.name === 'Grizzly Bears');
+    const ok = want === 'energy' ? act && g.you.pcounters.energy === 10 : want === 'bears' ? act && (b.counters || {})['+1/+1'] === 6 : !act;
+    check(`energy ${en}, counters ${ctr}: ${want}`, ok, [act, g.you.pcounters, b.counters]);
+  }
+});
+
+// u (mix287 g7: Golgari Charm cast for "All creatures get -1/-1 until end of turn"'s estimate of 1 with no opponent's creature out and
+// our Llanowar Elves the one it would kill): a shrink of a group is worth nothing unless it hits more of the opponents' creatures
+// than of ours (effects.estimate pump on an 'all' group)
+row('Golgari Charm: not cast with only our Llanowar Elves to shrink; -1/-1 cast at two of the opponent\'s', () => {
+  for (const theirs of [false, true]) {
+    const { log } = turn(['Golgari Charm', 'Llanowar Elves', 'Swamp x20'], ['Plains x8', 'Nine Lives', 'Llanowar Elves x2'], (H, g) => {
+      puts(H, 'me', 'Swamp', 2); H.put('me:Llanowar Elves'); H.put('op:Nine Lives');
+      if (theirs) { H.put('op:Llanowar Elves'); H.put('op:Llanowar Elves'); }
+      g.move(g.you.library.find(o => o.def.name === 'Golgari Charm'), 'hand'); });
+    const cast = did(log, /^\[1\] cast Golgari Charm/), m1 = log.some(s => /choosing mode 1 of 3/.test(s));
+    check(theirs ? 'two Elves of theirs: -1/-1 cast' : 'only ours: not cast', theirs ? cast && m1 : !cast, log.filter(s => /Golgari|mode|target/.test(s)));
+  }
+});
+
+// u (mix294 g9: Retreat to Valakut's landfall "Target creature gets +2/+0 until end of turn" chosen with no creature of ours, over "Target
+// creature can't block this turn", and aimed at an opponent's Metallic Mimic): a pump that must take a target, with only an opponent's
+// creature to take, is worth less than nothing (effects.estimate pump)
+row('Retreat to Valakut: with no creature of ours, the landfall mode is "can\'t block" on their Llanowar Elves, not +2/+0 to it', () => {
+  const { log } = turn(['Retreat to Valakut', 'Mountain x20'], ['Plains x8', 'Llanowar Elves'], (H, g) => {
+    puts(H, 'me', 'Mountain', 2); H.put('me:Retreat to Valakut'); H.put('op:Llanowar Elves');
+    g.move(g.you.library.find(o => o.def.name === 'Mountain'), 'hand'); });
+  const m = log.find(s => /choosing mode \d of 2/.test(s)) || '';
+  check('mode 2 of 2', /mode 2 of 2/.test(m), log.filter(s => /Retreat|mode|target|Mountain/.test(s)));
+});
+
+// u (mix285 g15: Renowned Weaponsmith's "Search your library for a card named Heart-Piercer Bow or Vial of Dragonfire" found nothing
+// with Vial of Dragonfire in the library; Dragonstorm Forecaster and Bogbrew Witch read the same): "named X or Y" is either name
+// (read/search_library.js fits)
+row('Renowned Weaponsmith: "a card named Heart-Piercer Bow or Vial of Dragonfire" finds the Vial', () => {
+  const { log, g } = turn(['Renowned Weaponsmith', 'Vial of Dragonfire', 'Island x20'], null, (H, g) => {
+    puts(H, 'me', 'Island', 1); H.put('me:Renowned Weaponsmith');
+    H.activate('me:Renowned Weaponsmith', 0); H.settle(); });
+  const got = g.you.hand.concat(g.bf, g.you.graveyard).some(o => o.def.name === 'Vial of Dragonfire');
+  check('Vial of Dragonfire found', got, log.filter(s => /Weaponsmith|search|Vial/.test(s)));
+});
+// r (rules scan, 28 Dec; online mix204-232: The One Ring, Darkstar Augur): an active player put out in their own upkeep still drew
+// a card in a draw step after it. The turn goes on without an active player (800.4i): no draw step is theirs to draw in
+row('a player who leaves the game in their upkeep draws no card in that turn', () => {
+  const H = table(['Herald of Torment', 'Swamp x20']); const g = H.G('me');
+  H.put('me:Herald of Torment'); g.you.life = 1; const lib = g.you.library.length, hand = g.you.hand.length;
+  H.turn('me', {}, {});
+  check('me is out at its upkeep and its library and hand are as they were', g.eliminated && g.you.library.length === lib && g.you.hand.length === hand, [g.eliminated, lib, g.you.library.length, hand, g.you.hand.length]);
+  check('the turn still goes on to its end step', H.log(/left the game: the turn goes on/, 2).length === 1, H.log(/out|left/, 4));
+});
+
+// u (mix281 g15: Imp's Mischief moved Swords to Plowshares onto Gosta Dirk, protected from white by Sword of War and Peace, and it
+// fizzled): a new target is one the spell itself may target, protection included (effects.js retargetAims)
+row('Imp\'s Mischief: Swords to Plowshares is not moved onto a creature with protection from white; it is moved onto one without', () => {
+  for (const sw of [false, true]) {
+    const H = mk({ me: ["Imp's Mischief", 'Swamp x20', 'Savannah Lions'], op: ['Swords to Plowshares', 'Sword of War and Peace', 'Plains x8', 'Savannah Lions'] }, { ai: true, cards });
+    const mine = H.put('me:Savannah Lions'), theirs = H.put('op:Savannah Lions');
+    if (sw) { const s = H.put('op:Sword of War and Peace'); s.attachedTo = theirs; H.settle(); }
+    H.respondWith('me', "Imp's Mischief", { aim: null });
+    H.cast('op:Swords to Plowshares', { aim: mine });
+    const log = H.log(/./, 30), moved = log.some(l => /now targets op's Savannah Lions/.test(l)), fizz = log.some(l => /Swords to Plowshares fizzles/.test(l));
+    check(sw ? 'protected: not moved, no fizzle, ours exiled' : 'unprotected: moved, theirs exiled', sw ? !moved && !fizz && mine.zone !== 'battlefield' : moved && theirs.zone !== 'battlefield', log.filter(l => /Swords|Mischief|exile|fizzle|targets/.test(l)).slice(-6));
+  }
+});
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

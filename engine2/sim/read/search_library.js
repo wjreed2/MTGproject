@@ -1049,7 +1049,10 @@ function fits(find, d, env) {
   if (find.any) return find.kw.some(hasKw);
   if (find.alts && !find.alts.some(a => altFits(a, d)) && !(find.orKw && find.orKw.some(hasKw))) return false;
   if (find.mv) { const n = env.mv; if (n == null) return false; const v = d.mv || 0; if (find.mv.op === '<=' ? v > n : find.mv.op === '<' ? v >= n : find.mv.op === '>=' ? v < n : find.mv.op === '>' ? v <= n : v !== n) return false; }   // ('>': trip3 Lukka, read/reveal.js ref 'exiled')
-  if (find.name) { const want = find.name === 'self' ? lc(env.selfName) : find.name; if (lc(d.name) !== want) return false; }
+  // (u mix285 g15: Renowned Weaponsmith's "a card named Heart-Piercer Bow or Vial of Dragonfire" found nothing with Vial of Dragonfire in
+  // the library; Dragonstorm Forecaster, Bogbrew Witch the same): "named X or Y" is either name (the whole words first: a name with " or ")
+  if (find.name) { const want = find.name === 'self' ? lc(env.selfName) : find.name, have = lc(d.name);
+    if (have !== want && !(find.name !== 'self' && / or /.test(want) && want.split(/,? or |, /).map(x => x.trim()).includes(have))) return false; }
   if (find.stat) { const v = env.stat ? env.stat(d, find.stat.k) : null; if (v == null || (find.stat.op === '<=' ? v > find.stat.n : v < find.stat.n)) return false; }
   if (find.mvIn && !find.mvIn.includes(d.mv || 0)) return false;
   if (find.statOr) { const ok = ['power', 'toughness'].some(k => { const v = env.stat ? env.stat(d, k) : null; return v != null && (find.statOr.op === '<=' ? v <= find.statOr.n : v >= find.statOr.n); }); if (!ok) return false; }

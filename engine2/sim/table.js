@@ -306,10 +306,10 @@ class Table {
     const left = this.living();
     if (left.length === 1 && !this.lossBatch) this.declare(left[0], 'last player standing');
   }
-  /** The state-based losses of one check (704.5a, 704.5c) happen at once: the last of them to be put out does not win (r: Earthquake X=3
+  /** The state-based losses of one check (704.5a, 704.5c, 704.5u: 21 combat damage from one commander, Game#damageOpp) happen at once: the last of them to be put out does not win (r: Earthquake X=3
    *  with every player at 3 named the last seat looked at the winner); every player still in the game losing is a draw (104.4a). */
   stateLosses() {
-    this.lossesOnce(() => { for (const g of this.living()) { if (g.you.life <= 0) this.eliminate(g, 'life total reached 0'); if (!g.eliminated && (g.you.poison || 0) >= 10) this.eliminate(g, 'ten poison counters'); } });
+    this.lossesOnce(() => { for (const g of this.living()) { if (g.you.life <= 0) this.eliminate(g, 'life total reached 0'); if (!g.eliminated && (g.you.poison || 0) >= 10) this.eliminate(g, 'ten poison counters'); if (!g.eliminated && g.cmdTaken && [...g.cmdTaken.values()].some(v => v >= 21)) this.eliminate(g, 'by ' + (g.cmdLethalBy ? g.cmdLethalBy.name : 'commander damage')); } });
   }
   /** Runs `fn` (one state-based check: an empty library's draw, 704.5b, is put out in a seat's own pass) with the players it puts out
    *  leaving together: then one player left wins, none left is a draw (104.4a). */
