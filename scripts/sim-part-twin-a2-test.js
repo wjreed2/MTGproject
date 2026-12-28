@@ -160,5 +160,15 @@ row('The Master of Keys', () => {
   check('no gap', H.skips().length === 0, H.skips());
 });
 
+console.log('"Copy the exiled card" with nothing exiled with it is worth no activation (Isochron Scepter; a209 game 4)');
+row('Isochron Scepter', () => {
+  for (const imp of [false, true]) {
+    const { H, log } = turn(['Isochron Scepter', 'Opt', 'Island x20'], ['Plains x8'], (H, g) => { puts(H, 'me', 'Island', 4); if (imp) { H.put('me:Opt', 'hand'); H.cast('me:Isochron Scepter'); } else H.put('me:Isochron Scepter'); });
+    const act = log.some(s => /activate Isochron Scepter/.test(s)), cast = log.some(s => /casts a copy of Opt/.test(s));
+    check(`imprinted ${imp}: ${imp ? 'activated, the copy of Opt cast' : 'not activated'}`, imp ? act && cast : !act, log.filter(s => /Isochron|copy/.test(s)));
+    check(`imprinted ${imp}: no gap`, H.skips().length === 0, H.skips());
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
