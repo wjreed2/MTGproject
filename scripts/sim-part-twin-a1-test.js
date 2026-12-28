@@ -512,5 +512,15 @@ row('Deadeye Navigator', () => {
   check('Hill Giant blinked: the soulbond trigger pairs them again', H.log(/soulbond: Deadeye Navigator is paired/, 9).length === 2 && RK.pairedMate(nav) === hg(), H.log(/soulbond|paired/, 9));
 });
 
+console.log('A token maker is not activated into a deck-out by the draws a granted enters-ability gives its tokens (a304 game 85: Sliver Queen beside Dormant Sliver, library 12, activated until it drew from an empty library)');
+row('Sliver Queen', () => {
+  const { H, g, log } = turn(['Sliver Queen', 'Dormant Sliver', 'Plains x30', 'Craw Wurm x8'], ['Plains x8'], (H, g) => {
+    puts(H, 'me', 'Plains', 12); H.put('me:Sliver Queen'); H.put('me:Dormant Sliver');
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); g.you.library.slice(7).forEach(o => g.move(o, 'exile'));
+  });
+  const n = log.filter(s => /activate Sliver Queen/.test(s)).length;
+  check('6 cards left: some tokens made, the library not emptied', n >= 1 && g.you.library.length >= 2 && !g.eliminated, [n, g.you.library.length, log.slice(0, 6)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

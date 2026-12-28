@@ -337,6 +337,20 @@ function makePilot(options) {
     return t;
   }
   // Would one more spell or land (and the draws it sets off) leave too few cards for the turns ahead?
+  // a304 game 85 (Dormant Sliver: "All Slivers have 'When this permanent enters, draw a card.'"): the cards a token of this kind
+  // (IR token: types "Creature — Sliver") draws us as it enters, from the enters-abilities permanents on any battlefield grant it
+  function grantedEtbDraws(g, token) {
+    const tl = String((token && token.types) || '').toLowerCase(), [ty, sb] = tl.split(/\s+[—-]\s+/), subs = (sb || '').split(/\s+/).filter(Boolean), types = (ty || '').split(/\s+/).filter(Boolean);
+    let n = 0;
+    for (const h of g.table ? g.table.games.filter(x => !x.eliminated) : [g]) for (const o of h.bf) for (const rec of o.def.statics || []) for (const e of (rec.a && rec.a.effects) || []) {
+      if (!e || e.op !== 'grant_ability' || !e.granted || e.granted.kind !== 'triggered' || e.granted.event !== 'etb') continue;
+      const f = (e.target && e.target.object) || {}, fs = (f.sub || []).map(x => String(x).toLowerCase()), ft = (f.types || []).map(x => String(x).toLowerCase()).filter(x => x !== 'permanent');
+      if ((fs.length && !fs.some(x => subs.includes(x))) || (ft.length && !ft.some(x => types.includes(x)))) continue;
+      if (f.controller === 'you' && h !== g) continue;
+      for (const x of e.sub || []) if (x && x.op === 'draw' && !x.condition && x.n && x.n.kind === 'fixed' && (!x.target || /^(?:you|controller)$/.test(String(x.target.who || '')))) n += +x.n.value || 0;
+    }
+    return n;
+  }
   function wouldDeck(g, extra) {
     const f = forcedDraws(g);
     // (a202 g25: five cards left under Notion Thief and a monarch's draw, the seat played no land and cast nothing for its last turns):
@@ -2892,6 +2906,11 @@ function makePilot(options) {
         // with no card exiled with it, the ability does nothing (its loot was left unused, turn after turn)
         if (effs[0] && effs[0].op === 'mill' && effs[0].zone_from === 'exile' && /\bexiled with (?:this|~)\b/i.test(String(effs[0].text || ''))
           && !(g.table ? g.table.games : [g]).some(h => h.you.exile.some(o => o.exiledWith === obj))) continue;
+        // a304 game 85 (Sliver Queen's "{2}: Create a 1/1 colorless Sliver creature token" activated a dozen times beside Dormant Sliver's
+        // "All Slivers have 'When this permanent enters, draw a card'", library 12, until it drew from an empty one): the draws other
+        // permanents' granted enters-abilities give the tokens it makes
+        { const tk = effs.filter(e => e && e.op === 'create_token' && e.token && (!e.n || e.n.kind === 'fixed'));
+          if (tk.length) { const dr = tk.reduce((k, e) => k + (e.n ? +e.n.value || 1 : 1) * grantedEtbDraws(g, e.token), 0); if (dr > 0 && wouldDeck(g, dr)) continue; } }
         // a303 game 8 (Mimic Vat activated the turn it was cast: "{3}, {T}: Create a token that's a copy of a card exiled with this
         // artifact"): a copy of a card exiled with it, with none there, makes nothing (effects.js tokenCopies 'exiled_with')
         if (effs[0] && effs[0].op === 'create_token' && effs[0].rd && effs[0].rd.copy && effs[0].rd.copy.of === 'exiled_with'
