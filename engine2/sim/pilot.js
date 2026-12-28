@@ -406,6 +406,16 @@ function makePilot(options) {
     if (o.isToken) return 0;
     // (mix135, Be'lakor blinked at 1 life): an enters trigger whose own life loss is all of our life is no value: it kills us
     { const L = etbLoss(g, o); if (L > 0 && L >= g.you.life && !lossMoot(g)) return -100; }
+    // r2 game 9 (Eerie Interlude took Tishana, Voice of Thunder, "When Tishana enters, draw a card for each creature you control",
+    // library 20, beside Preston, the Vanisher, whose token copy of it drew as many again: it drew from an empty library): the cards
+    // its own enters-trigger makes us draw, once more for each permanent of ours that copies a creature entering this way
+    { let n = 0;
+      for (const rec of o.def.triggers) { const tr = rec.a.trigger; if (tr.event !== 'etb' || !tr.subject || !tr.subject.or_self) continue;
+        for (const e of rec.a.effects || []) if (e && e.op === 'draw' && !e.condition && !optional(rec, e) && (!e.target || /^(?:you|controller)$/.test(String(e.target.who || '')))) { const q = F.quantity(g, e.n, { src: o }, 1); n += q != null && Number.isFinite(q) ? q : 1; } }
+      if (n > 0) {
+        const copies = g.bf.filter(s => s !== o && s.def.triggers.some(r => r.a.trigger.event === 'etb' && r.a.trigger.subject && !r.a.trigger.subject.or_self && (r.a.effects || []).some(e => e && e.op === 'create_token' && e.token && /\bcopy of that creature\b/i.test(String(e.token.abilities_text || e.text || ''))))).length;
+        if (wouldDeck(g, n * (1 + copies))) return -100;
+      } }
     let v = 0;
     for (const rec of o.def.triggers) { const tr = rec.a.trigger; if (tr.event === 'etb' && tr.subject && tr.subject.or_self) v += Math.max(0, effects.estimate(g, rec.a.effects, {})); }
     return v;
@@ -5353,6 +5363,21 @@ function makePilot(options) {
       if (e && e.op === 'create_token' && e.token && /\bcreature\b/i.test(String(e.token.types || '')) && g.table && !lossMoot(g)) {
         const k = e.n && e.n.kind === 'fixed' ? Math.max(1, +e.n.value || 1) : 1; let t = 0; try { t = (enterToll(g, null) + ownEnterToll(g)) * k; } catch (_) { t = 0; }
         if (t > 0 && t >= g.you.life) return false; }
+      // a308 game 3 (Foot Chopper: "Whenever equipped creature deals combat damage to a player, you may sacrifice it. If you do, draw
+      // cards equal to its power", a 6-power Laelia with 3 cards left: drew from an empty library): the "if you do" draws after this
+      // optional step, more than the library holds, lose the game (704.5b): declined
+      if (e && may && may.ifDo) {
+        const whole = ctx && ((ctx.rec && ctx.rec.a) || (ctx.triggerRec && ctx.triggerRec.a)), es = (whole && whole.effects) || [], i = es.indexOf(e);
+        const it = ctx && ctx.src && (/\bequipped creature\b|\benchanted creature\b/i.test(String((e.target && e.target.object && e.target.object.text) || '')) ? ctx.src.attachedTo : ctx.src);
+        let n = 0;
+        for (const x of i >= 0 ? es.slice(i + 1) : []) {
+          if (!x || x.op !== 'draw' || !x.condition || !/^if you do\b/i.test(String(x.condition.text || '').trim()) || (x.target && !/^(?:you|controller)$/.test(String(x.target.who || '')))) continue;
+          if (x.n && x.n.kind === 'fixed') n += +x.n.value || 0;
+          else if (x.n && /^equal to its power$/i.test(String(x.n.formula || '').trim()) && it && g.isCreature(it)) n += Math.max(0, g.chars(it).power);
+          else n += 1;
+        }
+        if (n > g.you.library.length) return false;
+      }
       if (!e || (may && may.ifDo)) return true;
       const E = require('./effects');
       // T81: one choice over the whole ability (read/optional.js span 'all': "you may have it deal damage equal to its power to

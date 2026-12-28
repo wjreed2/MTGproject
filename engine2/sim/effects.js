@@ -6136,7 +6136,9 @@ const OPS = {
           if (!plans.has(h)) plans.set(h, []); plans.get(h).push(o);
         }
         if (rd.oneOf) for (const [h, os] of [...plans]) if (os.length > 1) plans.set(h, (h.pilot.chooseSacrifice(h, os, 1) || os).slice(0, 1));   // "sacrifices one of them": its controller chooses
-        if (rd.may) for (const [h, os] of [...plans]) if (!(h.pilot.chooseMay ? h.pilot.chooseMay(h, ctx, e.text || rd.words) : true)) plans.delete(h);
+        // (a308 game 3, Foot Chopper's "you may sacrifice it. If you do, draw cards equal to its power" with 3 cards left: the AI is
+        // asked as any optional step is (pilot chooseOptional), not taken for a yes)
+        if (rd.may) for (const [h, os] of [...plans]) if (!(h.pilot.chooseMay ? h.pilot.chooseMay(h, ctx, e.text || rd.words) : !(h === g && !ctx.announcing && h.pilot.chooseOptional && typeof rd.may === 'object' && !h.pilot.chooseOptional(h, ctx, rd.may, e)))) { if (!h.pilot.chooseMay) h.note(`    ${h.name} declines: ${rd.may.words || rd.words}`); plans.delete(h); }
         // T126: "Target creature's controller sacrifices it, then that player creates a 5/5 Dragon" (Sarkhan the Mad, Arcum Dagsson):
         // "that player" / "its controller" after it is the one who sacrificed it, as after a destroy (ctx.thatController)
         if (rd.of === 'target' && plans.size === 1) { const [h, os] = [...plans][0]; if (h !== g) { ctx.thatController = h; ctx.removed = os[0]; } else if (e.rd && e.rd.targetCtl) { ctx.removed = os[0]; ctx.thatOwner = ctx.thatOwner || g; } }

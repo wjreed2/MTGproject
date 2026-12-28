@@ -9058,7 +9058,9 @@ class Game {
         // this way that weren't put onto the battlefield into your graveyard."; Zenith Festival: "Exile the top X cards of your library"):
         // the top X of its own library, none put back, keeps ten cards there too
         { const tx = String(d.text || '');
-          if (/\b(?:reveal|exile|mill) the top x cards of your library\b|\bmill x cards\b/i.test(tx) && !/\b(?:on the bottom|on top) of (?:your|their owner'?s?) library\b|\bshuffle\b/i.test(tx)) { x = Math.min(x, this.you.library.length - 10); if (x < xLo) return null; }
+          // (a308 game 50, Kamahl's Druidic Vow X=86 into a library of 47: "Look at the top X cards of your library. … Put the rest into
+          // your graveyard"): a look whose rest goes to the graveyard, the same
+          if ((/\b(?:reveal|exile|mill) the top x cards of your library\b|\bmill x cards\b/i.test(tx) || (/\blook at the top x cards of your library\b/i.test(tx) && /\bthe rest into your graveyard\b/i.test(tx))) && !/\b(?:on the bottom|on top) of (?:your|their owner'?s?) library\b|\bshuffle\b/i.test(tx)) { x = Math.min(x, this.you.library.length - 10); if (x < xLo) return null; }
           // (a213 game 2, The Master of Keys: "put X +1/+1 counters on it and mill twice X cards": two cards milled for each X)
           else if (/\bmill twice x cards\b/i.test(tx)) { x = Math.min(x, Math.floor((this.you.library.length - 10) / 2)); if (x < xLo) return null; } }
         // ("draw half X cards. Round down each time.": the data's "half X", the rounding in the ability's words; unsaid: up, the safer cap)

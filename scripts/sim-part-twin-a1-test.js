@@ -705,5 +705,42 @@ row('Slaughter Pact', () => {
   }
 });
 
+console.log('A blink does not take a creature whose own enters-trigger would draw us out of library, its copies by Preston, the Vanisher counted (r2 game 9: Eerie Interlude took Tishana, Voice of Thunder with 20 cards left; Tishana and its Preston copy drew 14 and the game was lost)');
+row('Tishana, Voice of Thunder', () => {
+  for (const small of [true, false]) {
+    const H = table(['Tishana, Voice of Thunder', 'Preston, the Vanisher', 'Eerie Interlude', 'Grizzly Bears', 'Craw Wurm', 'Hill Giant', 'Llanowar Elves', 'Island x60']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'library'));
+    g.you.library.filter(o => o.def.isLand).slice(0, 8).forEach(o => g.move(o, 'hand'));   // (Tishana's toughness is our hand size)
+    const ti = H.put('me:Tishana, Voice of Thunder'); H.put('me:Preston, the Vanisher'); for (const n of ['Grizzly Bears', 'Craw Wurm', 'Hill Giant', 'Llanowar Elves']) H.put('me:' + n);
+    const sp = H.put('me:Eerie Interlude', 'hand');
+    if (small) g.you.library.slice(14).forEach(o => g.move(o, 'exile'));
+    const real = makePilot(); const picks = real.chooseOwnTargets(g, g.bf.filter(o => g.isCreature(o)), 99, { op: 'exile', src: sp, optional: true });
+    check(small ? 'fourteen cards left: Tishana not blinked' : 'a full library: Tishana blinked', picks.includes(ti) === !small, [g.you.library.length, picks.map(o => o.def.name)]);
+  }
+});
+
+console.log('"You may sacrifice it. If you do, draw cards equal to its power" is declined when the library holds fewer (a308 game 3: Foot Chopper on a 6-power Laelia with 3 cards left: drew from an empty library)');
+row('Foot Chopper', () => {
+  for (const small of [true, false]) {
+    const H = table(['Foot Chopper', 'Craw Wurm', 'Swamp x40']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'library'));
+    const w = H.put('me:Craw Wurm'); const fc = H.put('me:Foot Chopper'); fc.attachedTo = w;
+    if (small) g.you.library.slice(3).forEach(o => g.move(o, 'exile'));
+    H.turn('me', { attack: [['me:Craw Wurm', 'op']] });
+    const lost = g.eliminated || !!g.you.lost, gone = !H.bf('me').some(n => /Craw Wurm/.test(n));
+    check(small ? 'three cards left: Craw Wurm kept, the game not lost' : 'a full library: sacrificed for six cards', small ? (!gone && !lost) : gone, [g.you.library.length, H.bf('me'), lost, H.log(/Foot Chopper|draws|declines|empty/, 12)]);
+  }
+});
+
+console.log('"Look at the top X cards of your library. … Put the rest into your graveyard": the AI\'s X leaves ten cards in its library (a308 game 50: Kamahl\'s Druidic Vow X=86 into a library of 47, then drew from an empty one)');
+row("Kamahl's Druidic Vow", () => {
+  const { handCast } = require('../engine2/sim/pilot');
+  const H = table(["Kamahl's Druidic Vow", 'Preston, the Vanisher', 'Forest x60']); const g = H.G('me');
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'library'));
+  puts(H, 'me', 'Forest', 12); H.put('me:Preston, the Vanisher'); g.you.library.slice(15).forEach(o => g.move(o, 'exile'));
+  const sp = H.put("me:Kamahl's Druidic Vow", 'hand'), r = handCast(g, sp);
+  check('fifteen cards left and thirteen mana: X at most 5', !!r && r.x <= 5, r && r.x);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
