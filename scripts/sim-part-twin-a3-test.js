@@ -151,5 +151,43 @@ row('Bitter Triumph', () => {
   const l = H.log(/additional cost/, 9);
   check('"pays 3 life"', l.some(s => /pays 3 life as its additional cost/.test(s)) && g.you.life === 37, [l, g.you.life]);
 });
+
+console.log('A spree mode that only pays off this turn\'s combat damage by our creatures is not bought with no creature to attack (a301 game 23: Great Train Heist on turn 2 for its Treasure mode, no creature out)');
+row('Great Train Heist', () => {
+  for (const giant of [false, true]) {
+    const { log } = turn(['Great Train Heist', 'Hill Giant', 'Mountain x20'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', 2); H.put('me:Great Train Heist', 'hand'); if (giant) H.put('me:Hill Giant');
+      for (const o of g.bf) o.sick = false;
+      g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const cast = log.some(s => /cast Great Train Heist/.test(s));
+    if (!giant) check('no creature: not cast', !cast, log);
+    else check('a Hill Giant to attack with: cast', cast, log);
+  }
+});
+
+console.log('"Sacrifice five Treasures" can\'t be activated while we control Quark, Humble Proprietor ("You can\'t sacrifice Treasure tokens") (a301 game 17: Magda searched 19 times, each "Treasure can\'t be sacrificed")');
+row('Magda, Brazen Outlaw', () => {
+  for (const quark of [false, true]) {
+    const H = table(['Magda, Brazen Outlaw', 'Quark, Humble Proprietor', 'Sol Ring', 'Mountain x20']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    H.put('me:Magda, Brazen Outlaw'); if (quark) H.put('me:Quark, Humble Proprietor');
+    for (let i = 0; i < 5; i++) g.createToken(require('../engine2/sim/cards').tokenDef({ name: 'Treasure', types: 'Artifact — Treasure', predefined: true }));
+    const magda = g.bf.find(o => o.def.name === 'Magda, Brazen Outlaw'), rec = magda.def.activated.find(r => /Sacrifice five Treasures/i.test(r.text || r.a && r.a.text || ''));
+    const info = rec ? g.activatable(magda, rec) : 'no ability';
+    const treasures = g.bf.filter(o => /Treasure/.test(o.def.name)).length;
+    if (quark) check('with Quark: not activatable', !info && treasures === 5, [!!info, treasures]);
+    else check('without Quark: activatable', !!info, !!info);
+  }
+});
+
+console.log('"Target creature gets +X/+X until end of turn, where X is your devotion to green" is a combat trick, held in a main phase (a301 game 42: Aspect of Hydra cast in main 1 on a creature that had just entered)');
+row('Aspect of Hydra', () => {
+  const { log } = turn(['Aspect of Hydra', 'Llanowar Elves', 'Forest x20'], ['Plains x8'], (H, g) => {
+    puts(H, 'me', 'Forest', 3); H.put('me:Aspect of Hydra', 'hand'); H.put('me:Llanowar Elves', 'hand');
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  check('Llanowar Elves cast, Aspect of Hydra kept', log.some(s => /cast Llanowar Elves/.test(s)) && !log.some(s => /cast Aspect of Hydra/.test(s)), log);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -10205,7 +10205,7 @@ class Game {
         const dflt = this.addlCheapest(ok, obj);
         ac = ok.length > 1 && this.pilot.chooseAdditionalCost ? this.pilot.chooseAdditionalCost(this, obj, ok, dflt) || dflt : dflt;
         if (!ac) continue;
-        this.note(`    ${d.name}: pays ${String(ac.kind).replace(/_/g, ' ')} as its additional cost`);
+        this.note(`    ${d.name}: pays ${ac.kind === 'pay_life' && ac.n ? ac.n + ' life' : String(ac.kind).replace(/_/g, ' ')} as its additional cost`);   // (tw a301: "pays pay life")
       }
       const ard = RC.additional(ac, d);
       if (ard.kind === 'sac_any' && ard.exileHand && ard.fromGy) { const ps = (obj.sacAny || []).filter(o => o.zone === 'graveyard' && this.you.graveyard.includes(o)); for (const o of ps) { this.move(o, 'exile'); if (o.zone === 'exile') o.exiledWith = obj; } if (ps.length) this.note(`    ${d.name}: exiles ${ps.map(o => o.def.name).join(', ')} from the graveyard as its additional cost`); continue; }   // e2 (Gorex: linked to the spell, 607.2a)
