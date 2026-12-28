@@ -228,7 +228,7 @@
    "hash": "515b22569034aea501995702bdb80c613c7976e7",
    "problems": {
     "Double Vision": [
-     "the deck check never saw this work: Whenever you cast your first instant or sorcery spell each turn, copy that spell."
+     "the deck check never saw this work: You may choose new targets for the copy."
     ],
     "Fiery Gambit": [
      "the deck check never saw this work: Flip a coin until you lose a flip or choose to stop flipping.",
@@ -452,9 +452,6 @@
     ],
     "Struggle for Project Purity": [
      "the deck check never saw this work: • Enclave — Whenever a player attacks you with one or more creatures, that player gets twice that many rad counters."
-    ],
-    "Tato Farmer": [
-     "the deck check never saw this work: {T}: Put target land card in a graveyard that was milled this turn onto the battlefield under your control tapped."
     ],
     "Vexing Radgull": [
      "the deck check never saw this work: Otherwise, proliferate.",
@@ -690,6 +687,7 @@
      "the deck check never saw this work: If you control a Liliana planeswalker, each opponent also discards a card."
     ],
     "Tergrid, God of Fright": [
+     "the deck check never saw this work: Whenever an opponent sacrifices a nontoken permanent or discards a permanent card, you may put that card from a graveyard onto the battlefield under your control.",
      "the deck check never saw this work: {3}{B}: Untap Tergrid's Lantern.",
      "the deck check never saw this work: {T}: Target player loses 3 life unless they sacrifice a nonland permanent of their choice or discard a card."
     ]
@@ -1005,10 +1003,6 @@
     "Ultima, Origin of Oblivion": [
      "the deck check never saw this work: For as long as that land has a blight counter on it, it loses all land types and abilities and has \"{T}: Add {C}.\"",
      "the deck check never saw this work: Whenever Ultima attacks, put a blight counter on target land."
-    ],
-    "Wandering Archaic": [
-     "the deck check never saw this work: If they don't, you may copy that spell.",
-     "the deck check never saw this work: You may choose new targets for the copy."
     ]
    }
   },
@@ -1126,9 +1120,6 @@
   "precon-brimaz-battles": {
    "hash": "a2b38113cc55138d9498cc2f922ca6152800a879",
    "problems": {
-    "Coveted Jewel": [
-     "the deck check never saw this work: Untap it."
-    ],
     "Moira and Teshar": [
      "the deck check never saw this work: If it would leave the battlefield, exile it instead of putting it anywhere else."
     ],
@@ -1143,9 +1134,6 @@
   "precon-bumbleflower-grouphug": {
    "hash": "09e31a193bb7c4145bcf07b123635fc5061af12c",
    "problems": {
-    "Hoofprints of the Stag": [
-     "the deck check never saw this work: {2}{W}, Remove four hoofprint counters from this enchantment: Create a 4/4 white Elemental creature token with flying."
-    ],
     "Jolly Gerbils": [
      "the deck check never saw this work: Whenever you give a gift, draw a card."
     ],
@@ -1203,9 +1191,6 @@
     "Loreseeker's Stone": [
      "the deck check never saw this work: This ability costs {1} more to activate for each card in your hand."
     ],
-    "Tyrant's Familiar": [
-     "the deck check never saw this work: Lieutenant — As long as you control your commander, this creature gets +2/+2 and has \"Whenever this creature attacks, it deals 7 damage to target creature defending player controls.\""
-    ],
     "Volcanic Offering": [
      "the deck check never saw this work: Destroy target nonbasic land you don't control and target nonbasic land of an opponent's choice you don't control."
     ]
@@ -1262,9 +1247,6 @@
     ],
     "Lavabrink Floodgates": [
      "the deck check never saw this work: At the beginning of each player's upkeep, that player may put a doom counter on this artifact or remove a doom counter from it."
-    ],
-    "Melek, Izzet Paragon": [
-     "the deck check never saw this work: Whenever you cast an instant or sorcery spell from your library, copy it."
     ],
     "Nascent Metamorph": [
      "the deck check never saw this work: Whenever this creature attacks or blocks, target opponent reveals cards from the top of their library until they reveal a creature card."
@@ -1497,12 +1479,6 @@
     ],
     "Enchanter's Bane": [
      "the deck check never saw this work: At the beginning of your end step, target enchantment deals damage equal to its mana value to its controller unless that player sacrifices it."
-    ],
-    "Loyal Apprentice": [
-     "the deck check never saw this work: Lieutenant — At the beginning of combat on your turn, if you control your commander, create a 1/1 colorless Thopter artifact creature token with flying."
-    ],
-    "Loyal Drake": [
-     "the deck check never saw this work: Lieutenant — At the beginning of combat on your turn, if you control your commander, draw a card."
     ],
     "Saheeli, the Gifted": [
      "the deck check never saw this work: −7: For each artifact you control, create a token that's a copy of it."
