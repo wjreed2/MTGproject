@@ -454,5 +454,17 @@ row('Norin the Wary', () => {
   }
 });
 
+console.log('A pact\'s upkeep price is judged by the lands an untap cap lets us untap (a306 seed-77306 g84: Pact of Negation under our own Winter Orb)');
+row('Pact of Negation', () => {
+  const { pactUnpayable } = require('../engine2/sim/pilot');
+  for (const [orb, tapped, bad] of [[true, 7, true], [true, 2, false], [false, 7, false]]) {
+    const H = table(['Pact of Negation', 'Winter Orb', 'Island x30']); const g = H.G('me');
+    const isl = []; for (let i = 0; i < 7; i++) isl.push(H.put('me:Island')); if (orb) H.put('me:Winter Orb');
+    for (let i = 0; i < tapped; i++) isl[i].tapped = true;
+    const pact = H.put('me:Pact of Negation', 'hand');
+    check(`Pact with ${tapped} of 7 Islands tapped${orb ? ' under Winter Orb' : ''}: ${bad ? 'unpayable' : 'payable'}`, typeof pactUnpayable === 'function' && pactUnpayable(g, pact.def) === bad, typeof pactUnpayable === 'function' && pactUnpayable(g, pact.def));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

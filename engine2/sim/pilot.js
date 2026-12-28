@@ -176,7 +176,17 @@ function pactUnpayable(g, d) {
   const m = d && /\bat the beginning of your next upkeep, pay ((?:\{[^}]+\})+)\. if you don'?t, you lose the game\b/i.exec(String(d.text || ''));
   if (!m) return false;
   const c = parseCost(m[1].toUpperCase()), need = (c.generic || 0) + (c.pips || []).length;
-  const srcs = g.bf.filter(o => o.zone === 'battlefield' && !o.isToken && (o.def.isLand || (o.def.manaAbilities || []).length > 0));
+  let srcs = g.bf.filter(o => o.zone === 'battlefield' && !o.isToken && (o.def.isLand || (o.def.manaAbilities || []).length > 0));
+  // (a306 seed-77306 g84, Pact of Negation cast with seven tapped Islands under our own Winter Orb, "As long as Winter Orb is untapped,
+  // players can't untap more than one land during their untap steps"): what the untap caps on us (Game#_untapCapHeld) leave tapped
+  // that is tapped now stays out of the payment
+  const caps = []; for (const h of g.table ? g.table.games.filter(x => !x.eliminated) : [g]) for (const s0 of h.bf) { if (s0.neutered || s0.faceDown || s0.phasedOut) continue;
+    let cs = []; try { cs = RS.rdr(s0.def).untapCaps || []; } catch (_) { cs = []; }
+    for (const c of cs) { if (c.choose || (c.whileUntapped && s0.tapped) || (c.who === 'opps' ? h === g : c.who === 'you' ? h !== g : false)) continue; caps.push(c); } }
+  if (caps.length) { let tapped = srcs.filter(o => o.tapped);
+    const isK = (o, k) => k === 'permanent' || (k === 'land' ? !!o.def.isLand : k === 'creature' ? g.isCreature(o) : o.def.types.has(k));
+    for (const c of caps) { const hit = tapped.filter(o => isK(o, c.kind) && !(c.nonbasic && o.def.supertypes && o.def.supertypes.has('basic'))); const stay = new Set(hit.slice(+c.n || 0)); tapped = tapped.filter(o => !stay.has(o)); }
+    srcs = srcs.filter(o => !o.tapped).concat(tapped); }
   if (srcs.length < need) return true;
   // …and enough of them make each colour it names ({3}{U}{U}: two blue sources)
   const cols = {}; for (const p of c.pips || []) if (typeof p === 'string' && /^[WUBRG]$/.test(p)) cols[p] = (cols[p] || 0) + 1;
@@ -6983,4 +6993,4 @@ function drawsOwn(effs) {
 }
 
 
-module.exports = { makePilot, PARAM_DEFAULTS, PARAM_CANDIDATES, pitchCast, handCast };
+module.exports = { makePilot, PARAM_DEFAULTS, PARAM_CANDIDATES, pitchCast, handCast, pactUnpayable };
