@@ -329,5 +329,20 @@ row('Might of the Masses', () => {
   check('Llanowar Elves cast, Might of the Masses not cast before combat', log.some(s => /cast Llanowar Elves/.test(s)) && !before.some(s => /cast Might of the Masses/.test(s)), log);
 });
 
+console.log('A tiered mode "Target creature gets +2/+2" aims at a creature: not cast with no creature anywhere (t302 game 15: Tifa\'s Limit Break cast on turn 1, no target)');
+row("Tifa's Limit Break", () => {
+  const effects = require('../engine2/sim/effects');
+  const { log } = turn(["Tifa's Limit Break", 'Forest x20'], ['Plains x8'], (H, g) => {
+    H.put("me:Tifa's Limit Break", 'hand');
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  check('no creature: not cast', !log.some(s => /cast Tifa's Limit Break/.test(s)), log);
+  const H = table(["Tifa's Limit Break", 'Hill Giant', 'Forest x20']); const g = H.G('me');
+  H.put('me:Hill Giant'); const o = H.put("me:Tifa's Limit Break", 'hand');
+  const e = o.def.statics.flatMap(r => r.a.effects).find(x => x && x.modes);
+  const modes = e.modes.options.map(m => [].concat(m)[0]);
+  check('each mode aims at a creature; with Hill Giant out, Somersault is a legal mode', modes.every(x => x.target && x.target.object && (x.target.object.types || []).includes('creature')) && (effects.legalModes(g, e, { src: o, spell: true }) || []).includes(0), modes.map(x => x.target));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

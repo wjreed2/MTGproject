@@ -2291,6 +2291,14 @@ function finishDef(def) {
       if (xm && (a.effects || []).length === 1 && a.effects[0] && a.effects[0].op === 'repeat_for_each') {
         const list = [xm[1]].concat(xm[2].split(/,\s*(?:and\s+)?|\s+and\s+/)).map(x => x.trim().toLowerCase()).filter(Boolean);
         a.effects = list.map(k => ({ op: 'grant_keyword', keyword: k, duration: 'while_condition', text: 'equipped creature has ' + k })); } }
+    // t302 game 15 (Tifa's Limit Break: "• Somersault — {0} — Target creature gets +2/+2 until end of turn.", a tiered mode filed with
+    // a target that names no object, so any target fit and the spell was cast on turn 1 with no creature): a tiered or modal mode that
+    // reads "Target creature …" aims at a creature
+    { const fix = es => { for (const e of es || []) { if (!e) continue;
+        if (e.op === 'modal' && e.modes && Array.isArray(e.modes.options)) for (const o of e.modes.options) fix([].concat(o));
+        else if (e.target && e.target.n_targets && !e.target.object && (!e.target.who || e.target.who === 'any') && /^(?:[^—]+ — (?:\{[^}]*\})+ — )?(?:double |triple )?target creature(?:'s)?\b/i.test(String(e.text || '').trim()))
+          e.target = Object.assign({}, e.target, { object: { types: ['creature'], text: 'target creature' } }); } };
+      if (a.kind === 'static' || a.kind === 'spell' || !a.kind) fix(a.effects); }
     // e2 (Quicksilver Elemental): "{U}: This creature gains all activated abilities of target creature until end of turn." filed with
     // the source as its object: the targeted creature is the one whose abilities it gains (read/grant_ability.js copy_acts)
     for (const e of a.kind === 'activated' ? a.effects || [] : []) if (e && e.op === 'grant_ability' && /^(?:this creature|~) gains all activated abilities of target creature until end of turn\.?$/i.test(String(e.text || '').trim()) && e.target && e.target.object && e.target.object.or_self)
