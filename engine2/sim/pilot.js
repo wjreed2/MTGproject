@@ -1599,6 +1599,13 @@ function makePilot(options) {
             const fit = cap => { let n = 0, left = cap; for (const v of W.map(mvOf).sort((a, b) => a - b)) { if (v > left) break; left -= v; n++; } return n; };
             wants = W.some(o => reach(o) && mvOf(o) > avail) || fit(after) > fit(avail); } } finally { g._ritual = false; }
         if (made <= d.mv || !wants) return -1;
+        // x302 game 31 (Infernal Plunge, "As an additional cost to cast this spell, sacrifice a creature. Add {R}{R}{R}.", cast by
+        // sacrificing the Klaw, Master of Sound just cast, for a 2-drop): the creature it costs is worth less than the mana it nets
+        // (a token nothing, a card its mana value; a commander never)
+        const sacCr = (d.additional || []).find(ac => ac && ac.kind === 'sacrifice' && ac.what && (ac.what.types || []).includes('creature') && !ac.optional);
+        if (sacCr) { const worth = o => (o.isToken ? 0 : o.isCommander ? Infinity : (o.def.mv || 0));
+          const cheapest = Math.min(Infinity, ...g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && !g.isForeign(o) && g.isCreature(o)).map(worth));
+          if (!(made - d.mv > cheapest)) return -1; }
       }
     }
     // A spell that only helps its target, with no creature of our own it could target: held (never a gift to an opponent).

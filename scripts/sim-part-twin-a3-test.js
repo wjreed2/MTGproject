@@ -531,5 +531,14 @@ row('Mindswipe', () => {
   } finally { TP.payTax = pay0; }
 });
 
+console.log('A ritual that costs a creature is not cast with no creature worth less than the mana it nets (x302 game 31: Infernal Plunge sacrificing the creature just cast)');
+row('Infernal Plunge', () => {
+  const { log } = turn(['Infernal Plunge', 'Klaw, Master of Sound', 'Party Thrasher', 'Mountain x20'], ['Plains x8'], (H, g) => {
+    puts(H, 'me', 'Mountain', 3); for (const n of ['Infernal Plunge', 'Klaw, Master of Sound', 'Party Thrasher']) H.put('me:' + n, 'hand');
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  check('Party Thrasher (2) not sacrificed for {R}{R}{R}', !log.some(s => /cast Infernal Plunge/.test(s)) && !log.some(s => /sacrifice Party Thrasher/.test(s)), log);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
