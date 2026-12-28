@@ -3750,6 +3750,24 @@ row('an indestructible attacker is not "traded" with: Toski, Bearer of Secrets i
   const out = makePilot().chooseBlocks(op, [t], { attacker: me, table: H.t, cmdDmg: new Map() });
   check('the Lions stay home (they would die and kill nothing)', !out.has(t), [...out].map(([a, b]) => nm(a) + '<' + b.map(nm)));
 });
+row('alive at -5 life under its own Platinum Angel: the land is played and the spell cast, no life toll can matter (mix201/046)', () => {
+  const r = turn(['Platinum Angel', 'Swamp x30', 'Black Market Connections'], ['Island x8'], (H, g) => {
+    H.put('me:Platinum Angel'); lands(H, 3, 'Swamp');
+    for (const n of ['Swamp', 'Black Market Connections']) g.move(g.you.library.find(o => o.def.name === n), 'hand');
+    g.you.life = -5; });
+  check('Swamp played, Black Market Connections cast', did(r.log, /play Swamp/) && did(r.log, /cast Black Market Connections/), r.log.filter(x => /play|cast/.test(x)));
+});
+row('a commander taxed past its worth is still cast with mana nothing else wants: Hill Giant as commander, cast four times, for 12 with 12 lands and an empty hand (mix255 g5 Pashalik Mons)', () => {
+  const r = turn(['Hill Giant', 'Mountain x30'], ['Island x8'], (H, g) => { lands(H, 12, 'Mountain'); const p = g.you.library.find(o => o.def.name === 'Hill Giant'); g.move(p, 'command'); p.isCommander = true; g.commander = p; g.you.commanderCasts = 4; });
+  check('Hill Giant cast from the command zone', did(r.log, /cast Hill Giant/), r.log.filter(x => /cast|play/.test(x)));
+});
+row("a double striker's first-strike hit is one hit: Ridgetop Raptor (2/1 double strike) as commander stays home from two Hill Giants (3/3: it would trade), attacks past Grizzly Bears (2/2: it kills them first)", () => {
+  for (const [theirs, attacks] of [['Hill Giant', false], ['Grizzly Bears', true]]) {
+    const r = turn3(['Ridgetop Raptor', 'Mountain x30'], [theirs, 'Plains x8'], [theirs, 'Plains x8'], (H, g) => {
+      lands(H, 4, 'Mountain'); const p = H.put('me:Ridgetop Raptor'); p.sick = false; p.isCommander = true; g.commander = p; H.put('op:' + theirs); H.put('op2:' + theirs); });
+    check(`against ${theirs}: ${attacks ? 'attacks' : 'stays home'}`, did(r.log, /attack with Ridgetop Raptor/) === attacks, r.log.filter(x => /attack|block/.test(x)));
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

@@ -2326,7 +2326,10 @@ function ownTargets(g, e, ctx, opts) {
   if (f && (f.all || everyOne)) return untargeted(pool().filter(o => F.matches(g, f, o, ctx.src, thatRef)));
   // "Target creature gets +3/+2 and gains trample" where the data gave the keyword grant no target and no words (Aloe
   // Alchemist): the creature the pump before it targeted, not the source.
-  const bare = !f || (f.or_self && !f.types && !f.sub && !f.text);
+  // (a4 mix242 g3: Necrosynthesis's granted "Whenever another creature dies, put a +1/+1 counter on this creature." on Bebop put the
+  // counter on Blood Artist: the data's or_self object with the words "this creature" fell to the target pick below, every creature
+  // of ours a candidate; it is the source, as with no words)
+  const bare = !f || (f.or_self && !f.types && !f.sub && (!f.text || F.selfWords(f)));
   // "Equipped creature gets +2/+2 until end of turn" with no object in the data (Umezawa's Jitte): the creature it is on.
   if (!f && /^(?:equipped|enchanted) creature\b/i.test(String(e.text || '').trim()) && ctx.src && ctx.src.zone === 'battlefield')
     return untargeted(ctx.src.attachedTo && ctx.src.attachedTo.zone === 'battlefield' && (ctx.src.attachedTo.home || g).isCreature(ctx.src.attachedTo) ? [ctx.src.attachedTo] : []);
@@ -5047,7 +5050,7 @@ const OPS = {
       for (const [h, o] of others) { h.move(o, 'exile'); (ctx.removedAll = ctx.removedAll || []).push(o); }
       if (others.length) g.note(`    every other ${nm} is exiled too: ${others.length}`); }
     const taken = [];
-    games.forEach((h, i) => { for (const o of h.you.exile) if (!before[i].has(o) && o !== ctx.src) taken.push({ o, h, to: rd.form === 'hand' ? 'hand' : null }); });
+    games.forEach((h, i) => { for (const o of h.you.exile) if (!before[i].has(o) && o !== ctx.src) taken.push({ o, h, to: rd.form === 'hand' ? 'hand' : null, mv: o.moves || 0 }); });
     const src = holder || ctx.src;
     if (rd.until === 'monarch_opp') { if (taken.length && g.table) (g.table.monarchReturns = g.table.monarchReturns || []).push({ by: g, taken, src: src && src.def.name }); return did; }
     if (taken.length && src && src.zone === 'battlefield') src.exileUntil = (src.exileUntil || []).concat(taken);

@@ -1639,8 +1639,10 @@ function makePilot(options) {
     let s;
     // A commander already taxed {4} or more is no longer the automatic best play: a strong card from hand at its real price can beat it.
     // …and one that now costs eight or more is a whole turn: it gives way to two real cards from hand.
-    if (obj.isCommander) s = P.commander - (ex('tax') && g.you && obj.zone === 'command' ? Math.max(0, g.you.commanderCasts - 1) * 15 : 0)
-      - (ex('tax2') && g.you && obj.zone === 'command' && g.you.commanderCasts > 0 ? Math.max(0, d.mv + 2 * g.you.commanderCasts - 7) * 20 : 0);   // taxed only: a nine-mana commander's first cast is not held back
+    // mix255 g5 (Pashalik Mons, fourth recast for 10 with 11 mana and nothing else to cast; Gisa and Geralf for 12 with 12): the tax only
+    // makes the commander give way, it is still cast with mana nothing else wants (never below 1)
+    if (obj.isCommander) s = Math.max(1, P.commander - (ex('tax') && g.you && obj.zone === 'command' ? Math.max(0, g.you.commanderCasts - 1) * 15 : 0)
+      - (ex('tax2') && g.you && obj.zone === 'command' && g.you.commanderCasts > 0 ? Math.max(0, d.mv + 2 * g.you.commanderCasts - 7) * 20 : 0));   // taxed only: a nine-mana commander's first cast is not held back
     else if (p.ramp && d.isPermanent) s = (g.turn <= 6 || landsInPlay(g) < 6) ? 90 - d.mv + P.ramp : 30;
     else if (p.ramp) s = (g.turn <= 6 || landsInPlay(g) < 6) ? 85 - d.mv + P.ramp : 25;
     else if (d.isPermanent) {
@@ -1800,6 +1802,10 @@ function makePilot(options) {
     const payable = (cost, cols) => (cost.pips || []).every(p => p === 'C' || /[^WUBRG]/.test(p) || [...p].some(c => cols.has(c)));
     return o => { const cols = new Set([...have, ...landColours(o)]); let n = 0; for (const w of wanted) if (payable(w, cols) && !payable(w, have)) n++; return n; };
   }
+  // mix201/046 (Phage the Untouchable at -22 life under its own Platinum Angel: no land played, no spell cast for eight turns, every
+  // "this toll would kill us" check read life <= 0 as dead): a player whose life can't change, or who can't lose for life reaching 0,
+  // is not killed by a life toll; at 0 or less life with that protection, nothing more is lost by paying more life
+  function lifeSafe(g) { if (g.lifeFrozen?.()) return true; if (g.you.life > 0) return false; try { return !!(g.table && g.table.cantLose && g.table.cantLose(g, 'life total reached 0')); } catch (_) { return false; } }
   function playLand(g) {
     // t326 (Damping Engine, Game#mostPermsSac): bound by it with a land to play or an artifact, creature or enchantment spell it can
     // pay for: give up its least valuable permanent first (one more permanent than every other player, a land is worth it)
@@ -1810,7 +1816,7 @@ function makePilot(options) {
     }
     if (g.you.landsPlayed >= g.landPlays()) return false;
     if (g.you.library.length <= 30 && landsInPlay(g) >= 4 && wouldDeck(g, 0)) return false;   // a landfall engine would draw the library out
-    if (!g.isHuman && landToll(g) >= g.you.life) return false;   // (mix180 g17: Zo-Zu the Punisher at 2 life)
+    { const lt = landToll(g); if (!g.isHuman && lt > 0 && lt >= g.you.life && !lifeSafe(g)) return false; }   // (mix180 g17: Zo-Zu the Punisher at 2 life)
     const rules = g.rules();
     if (g.syncExiledWith) g.syncExiledWith();
     let lands = (g.handPlayBanWhy && g.handPlayBanWhy() ? [] : g.you.hand).filter(o => o.def.isLand)   // (T326: Experimental Frenzy)
@@ -2558,7 +2564,10 @@ function makePilot(options) {
   // from cutting twice
   const woundLife = g => { const L = g.you.life, k = g.lifeFrozen?.() ? 0 : endToll(g, { perLost: true }); return k ? Math.max(1, Math.min(L, Math.ceil((L - k * g.lostThisTurn()) / (1 + k)))) : L; };
   let woundOn = false;
-  const atWoundLife = (g, f) => { if (woundOn || !g.table) return f(); const L = g.you.life, W = woundLife(g); if (W >= L) return f();
+  const atWoundLife = (g, f) => { if (woundOn || !g.table) return f();
+    // (mix201/046: lifeSafe) alive at 0 or less life under a Platinum Angel: the gates judge as if no toll could matter
+    if (g.you.life <= 0 && lifeSafe(g)) { const L0 = g.you.life; woundOn = true; g.you.life = 999; try { return f(); } finally { g.you.life = L0; woundOn = false; } }
+    const L = g.you.life, W = woundLife(g); if (W >= L) return f();
     woundOn = true; g.you.life = W; try { return f(); } finally { g.you.life = L; woundOn = false; } };
   const lethalSelfLoss = (g, obj) => atWoundLife(g, () => lethalSelfLoss0(g, obj));
   const tollBlocks = (g, obj) => atWoundLife(g, () => tollBlocks0(g, obj));
@@ -3535,7 +3544,8 @@ function makePilot(options) {
     const cand = [];
     const total = pool.reduce((n, a) => n + dmg(a), 0);
     for (const a of pool) {
-      const A = g.chars(a), ap = dmg(a);
+      // (a double striker's first-strike hit is one hit, not both: a 2/1 double strike kills no 3/3 before it strikes back)
+      const A = g.chars(a), ap = dmg(a), ap1 = Math.max(0, g.combatPower(a));
       if (ex('dork') && hasTapAbility(g, a) && ap <= 2 && !A.keywords.has('vigilance')) continue;            // a mana creature or an engine is not a 1/1 attacker
       let best = null, bestScore = -Infinity;
       for (const p of opps) {
@@ -3545,7 +3555,7 @@ function makePilot(options) {
         // tw a32 game 32 (Karlov of the Ghost Council, 2/2, into Knight of the White Orchid, 2/2 first strike): first strike decides who
         // deals damage at all (510.4): a first-striking blocker that kills ours takes none back; ours that kills it first is never hit
         const fsOf = C => C.keywords.has('first strike') || C.keywords.has('double strike'), fsA = fsOf(A);
-        const killers = bl.filter(b => { const B = p.game.chars(b); if (fsA && !fsOf(B) && !B.keywords.has('indestructible') && (ap >= B.toughness - b.damage || A.keywords.has('deathtouch'))) return false; const bp = Math.max(0, p.game.combatPower(b)); return bp >= A.toughness - a.damage || (B.keywords.has('deathtouch') && bp > 0); });   // (tw r2 game 29: Axebane Guardian, 0/3, under Doran, the Siege Tower, deals 3: Game#combatPower)
+        const killers = bl.filter(b => { const B = p.game.chars(b); if (fsA && !fsOf(B) && !B.keywords.has('indestructible') && (ap1 >= B.toughness - b.damage || A.keywords.has('deathtouch'))) return false; const bp = Math.max(0, p.game.combatPower(b)); return bp >= A.toughness - a.damage || (B.keywords.has('deathtouch') && bp > 0); });   // (tw r2 game 29: Axebane Guardian, 0/3, under Doran, the Siege Tower, deals 3: Game#combatPower)
         // tw r14 game 108 (Grave Titan, deathtouch, into Darksteel Colossus): deathtouch kills no indestructible blocker
         const freeKill = killers.filter(b => { const B = p.game.chars(b); return (fsOf(B) && !fsA) || B.keywords.has('indestructible') || (ap < B.toughness - b.damage && !A.keywords.has('deathtouch')); });
         const alpha = total >= p.life + bl.reduce((n, b) => n + Math.max(1, p.game.chars(b).toughness), 0);

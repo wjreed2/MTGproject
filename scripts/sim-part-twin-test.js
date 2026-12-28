@@ -2662,5 +2662,34 @@ row('a card exiled until a permanent leaves comes back when that permanent leave
   }
 });
 
+// a3 (rules scan, 27 Dec): a card of a player who left the game that another player could play from exile (Hostage Taker, Gonti,
+// Praetor's Grasp: the borrowed stand-in) stayed playable; 800.4a: every object that player owns leaves the game with them
+row('a card a player may play from exile leaves the game with its owner', () => {
+  const H = seat({ me: ['Hostage Taker'], op: ['Hill Giant'] }); H.put('op:Hill Giant'); H.cast('me:Hostage Taker', { aim: 'op:Hill Giant' });
+  const g = H.G('me'), may = () => g.you.exile.filter(x => x.def.name === 'Hill Giant' && g.exilePlayable(x)).length;
+  const m0 = may(); H.G('op').you.life = 0; H.settle();
+  check('Hill Giant playable from exile, then gone once op is out', m0 === 1 && H.G('op').eliminated && may() === 0 && !g.you.exile.some(x => x.def.name === 'Hill Giant'), [m0, may(), g.you.exile.map(x => x.def.name)]);
+});
+
+// a3 (rules scan, 27 Dec): what a player who left still controlled that another player owns (a card cast through Hostage Taker) stayed on
+// that player's battlefield list for good; 800.4a: it is exiled. (It is a new object in exile: Hostage Taker leaving does not bring it back.)
+row("a card a leaving player cast from another player's exile is exiled", () => {
+  const H = seat({ op: ['Hostage Taker'], me: ['Hill Giant'] }); H.put('me:Hill Giant'); H.cast('op:Hostage Taker', { aim: 'me:Hill Giant' });
+  const go = H.G('op'), x = go.you.exile.find(o => o.def.name === 'Hill Giant'); go.you.pool.push(...'RRRRRRCCCC'.split('')); const info = x && go.castable(x, 'exile'); if (info) { go.cast(x, info); H.settle(); }
+  const cast = go.bf.some(o => o.def.name === 'Hill Giant'); go.you.life = 0; H.settle();
+  check("op cast my Giant; once op is out it is in my exile, not on any battlefield", cast && go.eliminated && H.z('me', 'exile').includes('Hill Giant') && !go.bf.length && !H.bf('me').includes('Hill Giant'), [cast, H.z('me', 'exile'), go.bf.map(o => o.def.name), H.bf('me')]);
+});
+// a4 (mix242 g3: Necrosynthesis's granted "Whenever another creature dies, put a +1/+1 counter on this creature." on Bebop put the
+// counter on Blood Artist): the data's or_self object with the words "this creature" was a target pick among all our creatures
+// (effects.js ownTargets bare)
+row('Necrosynthesis: the granted "put a +1/+1 counter on this creature" goes on the enchanted creature, not another of ours', () => {
+  const H = seat({ me: ['Necrosynthesis', 'Ornithopter', 'Hill Giant'], op: ['Grizzly Bears', 'Silvercoat Lion'] }, true); const g = H.G('me');
+  H.put('me:Hill Giant'); const orn = H.put('me:Ornithopter'); H.cast('me:Necrosynthesis', { aim: 'me:Ornithopter', pool: ['B', 'B', 'B'] });   // (the Aura goes on Hill Giant; the aim is the harness's pick for any later choice)
+  const on = (g.bf.find(o => o.def.name === 'Necrosynthesis') || {}).attachedTo;
+  const sl = H.put('op:Silvercoat Lion'); H.G('op').destroy(sl); H.settle();
+  const other = on === orn ? 'me:Hill Giant' : 'me:Ornithopter';
+  check('the enchanted creature gets the counter, the other none', !!on && (on.counters || {})['+1/+1'] === 1 && H.ctr(other) === 0, [on && on.def.name, H.ctr('me:Ornithopter'), H.ctr('me:Hill Giant')]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

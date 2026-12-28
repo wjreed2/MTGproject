@@ -128,7 +128,9 @@ function checkedGame(human, opponents, seed, humanSeat, make, cfg, adapterOpts) 
     }
     for (const it of T.stack) if (it.obj && it.obj.def) publicEver.add(it.obj.def.name);
     for (const g of T.games) {
-      if (g.eliminated) continue;
+      // (an AI seat that left: its cards are gone. The person's own hand stays theirs to see: the stream may still say it after they
+      // are out, an op made before the loss and sent after it, r: seed 1086, "Your hand: ... Sol Ring" at -74 life)
+      if (g.eliminated && !g.isHuman) continue;
       for (const z of ['hand', 'library']) for (const o of g.you[z]) if (!BASICS.has(o.def.name)) (g.isHuman ? mine : hidden).add(o.def.name);
       // face down (morph, manifest) or foretold: hidden as surely as a card in hand
       for (const o of g.you.battlefield.concat(g.you.exile)) { const real = o.faceDown ? o.faceDown.def.name : o.zone === 'exile' && o.foretold ? o.def.name : null; if (real && !BASICS.has(real)) (g.isHuman ? mine : hidden).add(real); }

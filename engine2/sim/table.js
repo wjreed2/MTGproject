@@ -276,8 +276,15 @@ class Table {
     // owns leaves the game with them, wherever another player controls it
     for (const n of g.bf.slice()) if (n.stolen && n.stolen.back && !n.stolen.held) n.stolen.back();
     for (const h of this.games) if (h !== g) for (const n of h.bf.slice()) if (n.stolen && n.stolen.from === g && !n.stolen.held) { h._remove(n); n.zone = 'gone'; n.stolen = null; if (n.exileUntil) h.exileUntilBack(n); h.dirty(); for (const hh of this.games) for (const x of hh.bf) if (x.attachedTo === n) { x.attachedTo = null; x.lastHost = n; x.lastHostKey = null; hh.dirty(); } }
+    // what they still control that another player owns (no control effect to end: Hostage Taker's creature they cast) is exiled, into
+    // its owner's exile (800.4a)
+    for (const n of g.bf.slice()) if (n.stolen && n.stolen.from && n.stolen.from !== g && !n.stolen.from.eliminated && g.bf.includes(n)) g.move(n, 'exile');
     // tw r3 game 108 (Stasis of a player who left kept every other player's untap step skipped): what they control and own leaves too
     for (const n of g.bf.slice()) { if (n.stolen) continue; g._remove(n); n.zone = 'gone'; if (n.exileUntil) g.exileUntilBack(n); for (const hh of this.games) for (const x of hh.bf) if (x.attachedTo === n) { x.attachedTo = null; x.lastHost = n; x.lastHostKey = null; hh.dirty(); } }
+    // a card of theirs that another player may play from exile (Hostage Taker, Gonti, Praetor's Grasp: Game#borrow's stand-in in that
+    // player's exile) leaves too, and a spell of theirs that another player cast is no longer on the stack
+    for (const h of this.games) if (h !== g) for (const n of h.you.exile.slice()) if (n.stolen && n.stolen.from === g) { h._remove(n); n.zone = 'gone'; n.stolen = null; h.dirty(); }
+    this.stack = this.stack.filter(x => !(x.obj && x.obj.stolen && x.obj.stolen.from === g));
     // (what one of them exiled "until it leaves the battlefield" comes back at once, 610.3c: Game#exileUntilBack)
     // (an Aura of another player's on what left with them is attached to nothing: lastHost, into its owner's graveyard at the next
     // state-based check, 704.5m; an Equipment just becomes unattached, 704.5n)

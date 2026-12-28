@@ -10675,7 +10675,7 @@ class Game {
    *  comes back under its owner's control at once; no ability does it, so it does not need the one who left. */
   exileUntilBack(obj) {
     const back = obj.exileUntil || []; obj.exileUntil = null;
-    for (const { o, h, to } of back) if (o.zone === 'exile' && !h.eliminated) {
+    for (const { o, h, to, mv } of back) if (o.zone === 'exile' && !h.eliminated && (mv == null || (o.moves || 0) === mv)) {   // (one that left exile and came back is a new object, 400.7: Hostage Taker's card cast, then exiled)
       h.move(o, to || (o.def.isPermanent ? 'battlefield' : 'hand')); h.note(`    ${o.def.name} returns (${obj.def.name} left the battlefield)`);
       // T326 (read/trigger_etb.js exiledBack, Lagrella): "When an exiled card enters under your control this way": its own controller's
       if (h === this && !this.eliminated && o.zone === 'battlefield' && !obj.neutered) for (const rec of obj.def.triggers || []) { const rdE = rec.a && rec.a.trigger && rec.a.trigger.event === 'etb' ? TE.read(rec, obj.def) : null; if (rdE && rdE.exiledBack) this.queue.push({ src: obj, rec, evt: { obj: o, controller: 'you', event: 'etb' } }); }
