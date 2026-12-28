@@ -634,5 +634,14 @@ row('Basal Sliver', () => {
   }
 });
 
+console.log('Rupture\'s damage to each player, the sacrificed creature\'s power, is a self-loss (a306 seed-66306 g39: Duskana at 1 life, dead)');
+row('Rupture', () => {
+  for (const [life, cast] of [[3, false]]) {
+    const { g, log } = turn(['Rupture', 'Hill Giant', 'Mountain x30'], ['Gray Ogre x3', 'Island x8'], (H, g) => {
+      H.put('me:Hill Giant'); puts(H, 'me', 'Mountain', 3); H.put('me:Rupture', 'hand'); for (let i = 0; i < 3; i++) H.put('op:Gray Ogre'); g.you.life = life; });
+    check(`at ${life} life, a Hill Giant to sacrifice: Rupture ${cast ? 'cast' : 'held'}, alive`, did(log, /\] cast Rupture/) === cast && g.you.life > 0, log.filter(x => /cast|attack|out/.test(x)));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
