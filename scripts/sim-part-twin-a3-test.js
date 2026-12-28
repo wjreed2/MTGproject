@@ -603,5 +603,17 @@ row('Orthion, Hero of Lavabrink', () => {
   check('with our Hill Giant: activated, a Hill Giant copy made', b.some(s => /activate Orthion/.test(s)) && !b.some(s => /nothing to copy/.test(s)), b);
 });
 
+console.log('"Deals X damage … where X is the number of cards with a cycling ability in your graveyard" is worth nothing with none there (z302 game 75: Zenith Flare cast on turn 4 with an empty graveyard)');
+row('Zenith Flare', () => {
+  const go = n => turn(['Zenith Flare', 'Renewed Faith x3', 'Mountain x10', 'Plains x10'], ['Hill Giant', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Mountain', 2); puts(H, 'me', 'Plains', 2); H.put('me:Zenith Flare', 'hand'); H.put('op:Hill Giant');
+    for (let i = 0; i < n; i++) H.put('me:Renewed Faith', 'graveyard');
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  const a = go(0).log, b = go(3);
+  check('no cycling card in the graveyard: not cast', !a.some(s => /cast Zenith Flare/.test(s)), a);
+  check('three Renewed Faith there: cast, 3 damage dealt and 3 life gained', b.log.some(s => /cast Zenith Flare/.test(s)) && b.g.you.life === 43, [b.log, b.g.you.life]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

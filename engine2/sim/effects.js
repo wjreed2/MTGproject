@@ -26933,6 +26933,14 @@ function estimate(g, list, ctx) {
       let c = null; try { c = F.condition(g, e.condition, { src: ctx.src }); } catch (_) { c = null; }
       if (c === false) continue;
     }
+    // z302 game 75 (Zenith Flare on turn 4 with an empty graveyard: "deals X damage to any target and you gain X life, where X is the
+    // number of cards with a cycling ability in your graveyard"): damage or life counted from what is there now, with none there
+    // before anything else of it is done, is nothing
+    if ((e.op === 'damage' || e.op === 'gain_life' || e.op === 'lose_life' || e.op === 'drain') && e.n && e.n.kind === 'count' && e.n.of && g.you
+      && (list || []).slice(0, (list || []).indexOf(e)).every(x => x && (x.op === 'damage' || x.op === 'gain_life' || x.op === 'lose_life' || x.op === 'drain'))) {
+      let q = null; try { q = F.quantity(g, e.n, Object.assign({}, ctx || {}), null); } catch (_) { q = null; }
+      if (q === 0) continue;
+    }
     // Hideaway: playing the hidden card is worth that card, and only when its condition holds now.
     const hid = ctx && ctx.src && ctx.src.hidden;
     const hidPlay = x => x && x.op === 'play_from_zone' && RPZ.of(x, ctx.rec && ctx.rec.a, ctx.src.def).by === 'hideaway';
