@@ -1986,7 +1986,10 @@ function ownAmount(g, r, ctx) {
     else if (r.of === 'died' || thatEvt) o = ctx && ctx.evt && ctx.evt.obj;
     else if (r.of === 'exiledWay') { const L = ctx && (ctx.exiledWay || ctx.exiled); if (!L || !L.length) return 0; o = L[L.length - 1]; }
     else { o = ctx && (ctx.removed || (ctx.removedAll && ctx.removedAll[ctx.removedAll.length - 1]) || (ctx.last && ctx.last[0]));
-      if (!o && ctx && ctx.picked) for (const v of ctx.picked.values()) { const x = [].concat(v || [])[0]; if (x && x.def) { o = x; break; } } }
+      if (!o && ctx && ctx.picked) for (const v of ctx.picked.values()) { const x = [].concat(v || [])[0]; if (x && x.def) { o = x; break; } }
+      // (a403: Joven and Chandler, "whenever an artifact is put into a graveyard from the battlefield, put … equal to that artifact's mana
+      // value"): with nothing the ability took or targeted, the trigger's own object
+      if (!o && ctx && ctx.evt && ctx.evt.obj && ctx.evt.obj.def) o = ctx.evt.obj; }
     if (!o || !o.def) return null;
     if (r.stat === 'mv') return mvNow(o);
     if (o.zone === 'battlefield') { const ch = (o.home || g).chars(o); return Math.max(0, ch[r.stat]); }

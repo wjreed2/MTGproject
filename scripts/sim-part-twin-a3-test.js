@@ -1069,5 +1069,18 @@ row('Magnetic Theft', () => {
   check('their Warhammer out: it goes on Hill Giant', b.log.some(s => /attach Loxodon Warhammer to Hill Giant/.test(s)), b.log);
 });
 
+console.log('"Put a number of +1/+1 counters equal to that artifact\'s mana value": the artifact that went to the graveyard (a403: Joven and Chandler, a gap)');
+row('Joven and Chandler', () => {
+  const H = table(['Joven and Chandler', 'Sol Ring', 'Island x8']); const g = H.G('me');
+  const j = H.put('me:Joven and Chandler'), s = H.put('me:Sol Ring'); g.sacrifice(s); H.settle();
+  check('one counter (Sol Ring), no gap', ((j.counters || {})['+1/+1'] || 0) === 1 && !H.skips().length, [j.counters, H.skips()]);
+});
+
+console.log('"Sifa Grent can be your commander." filed with the words alone is a deck rule, no gap (a403)');
+row('Sifa Grent', () => {
+  const { H } = turn(['Sifa Grent', 'Island x20'], ['Plains x8'], (H, g) => { H.put('me:Sifa Grent'); });
+  check('no gap', !H.skips().some(x => /Sifa Grent/.test(x)), H.skips());
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
