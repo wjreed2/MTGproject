@@ -529,6 +529,8 @@ function interpretText(text) {
   eat(/\b(?:an? )?(?:creature )?(?:with )?(?:the )?(?:least|lowest) toughness among creatures you control(?: \(chosen, not targeted\))?/g, (g, o) => { const t = g.chars(o).toughness; return g.bf.every(x => !g.isCreature(x) || g.chars(x).toughness >= t); });
   // "Whenever you cast a kicked spell": it was cast with its kicker paid (Game#cast records the times on obj.kicked).
   eat(/\bkicked\b/g, (g, o) => (o.kicked || 0) > 0);
+  // (a333 g14, Codie, Ravenous Codex: "Whenever you cast a prepared spell, copy it"): the copy a prepared creature casts (Game#castPrepared)
+  eat(/\bprepared\b(?= spells?\b)/g, (g, o) => !!o.preparedOn);
   eat(/\b(?:up to )?x target\b/g, null);   // "Tap X target creatures": the count is the effect's
   // trip3 (Dual Nature: "When this enchantment leaves the battlefield, exile all tokens created with this enchantment"): the tokens
   // this source made during its stint on the battlefield (the one just ended, once it has left: effects.js src_tokens)

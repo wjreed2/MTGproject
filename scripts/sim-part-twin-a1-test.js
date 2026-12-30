@@ -1367,5 +1367,17 @@ row('Sephiroth, Fabled SOLDIER', () => {
     check(`${life} life: ${sac ? 'sacrificed' : 'kept'}`, log.some(s => /cast Sephiroth/.test(s)) && sac === (life === 3) && !g.eliminated && g.you.life > 0, [g.you.life, log.filter(s => /Sephiroth|sacrifice|Bowmasters|Artist/.test(s)).slice(0, 8)]);
   }
 });
+console.log('"Whenever you cast a prepared spell" hears the copy a prepared creature casts (a333 game 14: Codie, Ravenous Codex, "filter: prepared spell" gap)');
+row('Codie, Ravenous Codex', () => {
+  const { H, log } = turn(['Eiganjo Dynastorian // Replenish', 'Codie, Ravenous Codex', 'Phyrexian Arena', 'Savannah Lions', 'Plains x12', 'Hill Giant x20'], ['Plains x8'], (H, g) => {
+    puts(H, 'me', 'Plains', 10); const e = H.put('me:Eiganjo Dynastorian // Replenish'); e.prepared = true; H.put('me:Codie, Ravenous Codex'); H.put('me:Phyrexian Arena', 'graveyard'); H.put('me:Savannah Lions', 'hand');
+    g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  const trig = log.filter(s => /Codie, Ravenous Codex triggers/.test(s)).length;
+  check('Replenish cast as a prepared spell and Savannah Lions from hand: Codie copies only Replenish', log.some(s => /cast Replenish/.test(s)) && log.some(s => /cast Savannah Lions/.test(s)) && trig === 1, [trig, log.filter(s => /cast|Replenish|Codie/.test(s)).slice(0, 10)]);
+  // the gap came from the cast tolls weighing our own Codie's copy of a permanent spell under a draw toll (pilot castToll → castSubFits)
+  const r = turn(['Codie, Ravenous Codex', 'Savannah Lions', 'Plains x20'], ['Sheoldred, the Apocalypse', 'Plains x8'], (H, g) => { puts(H, 'me', 'Plains', 2); H.put('me:Savannah Lions', 'hand'); H.put('me:Codie, Ravenous Codex'); H.put('op:Sheoldred, the Apocalypse'); g.you.life = 9; });
+  check('Savannah Lions cast beside our Codie under an opponent\'s Sheoldred: no gap', r.log.some(s => /cast Savannah Lions/.test(s)) && r.H.skips().length === 0, [r.H.skips(), r.log.filter(s => /cast/.test(s))]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
