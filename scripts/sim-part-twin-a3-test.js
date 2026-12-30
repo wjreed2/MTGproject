@@ -1167,5 +1167,18 @@ row('Solitude, after attackers', () => {
   check('Solitude cast; the attacking Hill Giant exiled, Serra Angel stays', !!r && r.obj.def.name === 'Solitude' && hg.zone === 'exile' && sa.zone === 'battlefield', [r && r.obj.def.name, hg.zone, sa.zone]);
 });
 
+console.log('Rebound\'s free cast at the upkeep is taken (a403, a328 game 45: World at War, Prey\'s Vengeance and Invisible Force Field left in exile)');
+row('World at War, Prey\'s Vengeance, Invisible Force Field: rebound', () => {
+  for (const n of ['World at War', "Prey's Vengeance", 'Invisible Force Field']) {
+    const H = table(['Hill Giant', n, 'Grizzly Bears', 'Mountain x20', 'Plains x10', 'Forest x10']); const g = H.G('me');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+    const gb = H.put('me:Grizzly Bears'); gb.sick = false; for (let i = 0; i < 3; i++) { H.put('me:Mountain'); H.put('me:Plains'); H.put('me:Forest'); }
+    H.put('me:' + n, 'hand'); H.t.active = g; g.phase = 'main1'; H.cast('me:' + n, { aim: gb }); H.settle();
+    const ex = g.you.exile.some(o => o.def.name === n);
+    H.turn('op', {}); H.turn('op2', {}); H.turn('me', {});
+    check(n + ': exiled, then cast again at the upkeep', ex && H.log(new RegExp(n.replace(/[.*+?^${}()|[\]\\']/g, '.') + ' rebounds'), 99).length === 1, [ex, H.log(/rebound/, 9)]);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
