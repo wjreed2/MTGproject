@@ -1289,5 +1289,16 @@ row('Notion Rain', () => {
     check(`${life} life: ${life === 2 ? 'held' : 'cast, alive at 1'}`, cast === (life === 3) && !g.eliminated && g.you.life === (cast ? 1 : life), [g.you.life, log.filter(s => /cast|damage/.test(s))]);
   }
 });
+console.log('A mana ability\'s fixed life loss counts in what a payment costs (a323 game 51: Cryptolith Fragment, "Add one mana of any color. Each player loses 1 life.", tapped at 1 life for Swiftfoot Boots)');
+row('Cryptolith Fragment // Aurora of Emrakul', () => {
+  for (const mts of [1, 2]) {
+    const { g, log } = turn(['Cryptolith Fragment // Aurora of Emrakul', 'Swiftfoot Boots', 'Mountain x20', 'Hill Giant x10'], ['Plains x8'], (H, g) => {
+      H.put('me:Cryptolith Fragment // Aurora of Emrakul').tapped = false; puts(H, 'me', 'Mountain', mts); H.put('me:Swiftfoot Boots', 'hand'); g.you.life = 1;
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const cast = log.some(s => /cast Swiftfoot Boots/.test(s));
+    check(`1 life, ${mts} Mountain${mts > 1 ? 's' : ''}: ${mts > 1 ? 'Boots cast off the Mountains' : 'Boots held'}`, cast === (mts > 1) && !g.eliminated && g.you.life === 1, [g.you.life, log.filter(s => /cast|life/.test(s))]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

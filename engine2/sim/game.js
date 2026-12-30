@@ -8080,7 +8080,12 @@ class Game {
   }
   /** house46 (Primevals' Glorious Rebirth cast at 1 life with City of Brass, "Whenever this land becomes tapped, it deals 1 damage to
    *  you"): the fixed damage or life loss a source's own becomes-tapped triggers deal its controller, as tapping it for mana sets them off */
-  static hurtsSrc(s) { return !!(s && ((s.life || 0) > 0 || s.hurts || s.hurts2 || s.painOpts || Game.tapHurt(s.obj) > 0)); }
+  static hurtsSrc(s) { return !!(s && ((s.life || 0) > 0 || s.hurts || s.hurts2 || s.painOpts || Game.tapHurt(s.obj) > 0 || Game.riderLoss(s) > 0)); }
+  /** (a323 game 51, Cryptolith Fragment tapped at 1 life: "{T}: Add one mana of any color. Each player loses 1 life."): the fixed life
+   *  a mana ability's riders (read/add_mana.js rm.riders) take from us as its mana is made. */
+  static riderLoss(s) {
+    return [].concat((s && s.riders) || []).reduce((k, e) => k + (e && e.op === 'lose_life' && !e.condition && e.n && e.n.kind === 'fixed' && (!e.target || e.target.who === 'you' || e.target.who === 'each_player') ? +e.n.value || 0 : 0), 0);
+  }
   static tapHurt(obj) {
     if (!obj || !obj.def || obj.neutered || obj.tapped) return 0;
     let n = 0;
@@ -8098,7 +8103,7 @@ class Game {
     // a source's damage to us, as the damage replacements make it (Game#modDamage)
     const amp = (v, o) => { if (!(v > 0) || !o) return v; let m = v; try { m = this.modDamage(v, o, { to: this }); } catch (_) { m = v; } return m >= 0 ? m : v; };
     for (const id of plan.tap || []) { const s = byId.get(id); if (!s) continue;
-      n += Math.max(0, (s.life || 0) - (s.pain || 0)) + amp(dmg(s.hurts) + (s.hurts2 ? dmg(s.hurts2.e) : 0) + Game.tapHurt(s.obj), s.obj);   // (house46: City of Brass)
+      n += Math.max(0, (s.life || 0) - (s.pain || 0)) + amp(dmg(s.hurts) + (s.hurts2 ? dmg(s.hurts2.e) : 0) + Game.tapHurt(s.obj), s.obj) + Game.riderLoss(s);   // (house46: City of Brass)
       if (s.painOpts) { const sp = (plan.spentUnits || []).filter(u => u.src === s.id), pip = sp.length ? sp[0].pip : null;
         const pays = cs => pip == null || [...String(pip)].some(c => cs.includes(c));
         if (!(s.freeColours && pays(s.freeColours))) { const o = s.painOpts.find(x => pays(x.colours)) || s.painOpts[0]; n += amp(dmg(o.hurts) || o.pain || 1, s.obj); } } }
