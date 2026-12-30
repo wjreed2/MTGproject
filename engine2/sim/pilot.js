@@ -2798,6 +2798,10 @@ function makePilot(options) {
       // (mix198 g33): an "each player draws" spell's draws, ours and each opponent's, with the draws our draw triggers add (drawChain)
       const eachDr = spellEffects(obj.def).filter(e => e && e.op === 'draw' && !e.condition && e.target && e.target.who === 'each_player' && e.n && e.n.kind === 'fixed').reduce((k, e) => k + (+e.n.value || 0), 0);
       draws += eachDr;
+      // (a333 g28, Queen Marchesa cast at 2 life, "When Queen Marchesa enters, you become the monarch", under an opponent's Princess
+      // Irulan Corrino, "Whenever an opponent draws their second card each turn, they lose 2 life"): the monarch's end-step draw (724.2)
+      if (!g.you.monarch) { const mon = es => (es || []).some(e => e && e.op === 'become_monarch' && !e.condition && (!e.target || e.target.who === 'you'));
+        if (obj.def.isPermanent ? (obj.def.triggers || []).some(rec => { const t = rec.a && rec.a.trigger; return !!t && t.event === 'etb' && !t.condition && (t.subject || {}).or_self && mon(rec.a.effects); }) : mon(spellEffects(obj.def))) draws += 1; }
       // (mix73, Guardian Project cast at 1 life as the turn's second spell beside its own Rammas Echor, "Whenever you cast your second
       // spell each turn, draw a card", under an opponent's Underworld Dreams): a trigger whose condition only restates an nth counts too
       for (const src of g.bf) for (const rec of src.def.triggers || []) { const t = rec.a && rec.a.trigger; if (!t || t.event !== 'cast_spell' || t.controller_scope === 'opponent') continue;
@@ -3054,8 +3058,9 @@ function makePilot(options) {
           // (mix98, Kederekt Parasite: "Whenever an opponent draws a card, if you control a red permanent, you may have this creature
           // deal 1 damage to that player"): a condition counts while it holds for its controller
           // (a331 g38, Orcish Bowmasters: "whenever an opponent draws a card except the first one they draw in each of their draw steps"):
-          // the draws weighed here are ones outside our draw step
-          if (t.condition) { let ok = false; try { ok = F.condition(h, t.condition, { src: o, evt: { drawStep: false } }) === true; } catch (_) { ok = false; } if (!ok) continue; }
+          // the draws weighed here are ones outside our draw step; (a333 g28, Princess Irulan Corrino: "Whenever an opponent draws their
+          // second card each turn"): the next one we draw this turn
+          if (t.condition) { let ok = false; try { ok = F.condition(h, t.condition, { src: o, evt: { drawStep: false, index: ((g.you && g.you.drawnThisTurn) || 0) + 1 } }) === true; } catch (_) { ok = false; } if (!ok) continue; }
           // mix181 g12 (Acrobatic Maneuver's draw at 1 life under an opponent's Curse of Fool's Wisdom, "Whenever enchanted player draws a
           // card, they lose 2 life and you gain 2 life"): a curse on us takes its fixed loss for each of our draws (its drain too)
           const onUs = !!o.enchantsPlayer && (o.enchantsPlayer.game || o.enchantsPlayer) === g, ench = e => onUs && e.target && ((e.target.object && e.target.object.text) === 'enchanted player' || e.target.who === 'enchanted_player');

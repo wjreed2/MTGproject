@@ -1390,5 +1390,16 @@ row('Hearthborn Battler', () => {
     check(`${life} life: ${n} Savannah Lions cast`, n === (life === 2 ? 1 : 2) && !g.eliminated && g.you.life > 0, [g.you.life, log.filter(s => /cast|Battler/.test(s))]);
   }
 });
+console.log('Becoming the monarch counts its end-step draw at the draw tolls, a "second card each turn" toll judged by the draws so far (a333 game 28: Queen Marchesa cast at 2 life under Princess Irulan Corrino)');
+row('Queen Marchesa', () => {
+  for (const life of [2, 3]) {
+    const { g, log } = turn(['Grizzly Bears', 'Queen Marchesa', 'Swamp x20', 'Plains', 'Mountain', 'Hill Giant x10'], ['Princess Irulan Corrino', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 2); H.put('me:Plains'); H.put('me:Mountain'); H.put('me:Queen Marchesa', 'hand'); H.put('op:Princess Irulan Corrino'); g.you.life = life;
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const cast = log.some(s => /cast Queen Marchesa/.test(s));
+    check(`${life} life: ${cast ? 'cast' : 'held'}`, cast === (life === 3) && !g.eliminated && g.you.life > 0, [g.you.life, log.filter(s => /cast|monarch|Irulan/.test(s))]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
