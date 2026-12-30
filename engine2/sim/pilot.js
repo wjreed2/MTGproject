@@ -3205,7 +3205,11 @@ function makePilot(options) {
     const tap = per * taps, toll = (sacK ? sacK * deathToll(g, null) : 0) + castToll(g, obj) + tap + (searchesUs(obj.def) ? searchToll(g) : 0) + (killsCreature(obj.def) ? deathToll(g, wipeOf(g, obj)) : 0) + (() => { const w = enterShrink(g, obj); return w ? deathToll(g, w) : 0; })() + (obj.def.isCreature ? enterToll(g, obj) + ownEnterToll(g) : 0) + (!obj.def.isPermanent ? gyToll(g) : 0) + (exilesNow(obj.def) ? exileToll(g) : 0) + spellToks(g, obj);   // (an instant or sorcery goes to our graveyard: gyToll)
     // (a305 seed-77405 g86, Night's Whisper at 3 life into an opponent's The Frightful Four: "You draw two cards and you lose 2 life"
     // beside the 2 its cast takes): a toll adds to the spell's own fixed loss of ours
-    if (toll > 0 && toll < g.you.life && !obj.def.isPermanent) { const own = spellEffects(obj.def).reduce((k, e) => k + (e && e.op === 'lose_life' && !e.condition && (!e.target || e.target.who === 'you') && e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : 0), 0);
+    // (a315 game 34, Sign in Blood at 4 life into an opponent's Bloodchief Ascension: "Target player draws two cards and loses 2 life",
+    // aimed at us for the draws, then the card's trip to our graveyard took the last 2): a target player's loss beside a target
+    // player's draw is ours
+    if (toll > 0 && toll < g.you.life && !obj.def.isPermanent) { const es = spellEffects(obj.def), tpDraw = es.some(e => e && e.op === 'draw' && !e.condition && e.target && e.target.who === 'target_player');
+      const own = es.reduce((k, e) => k + (e && e.op === 'lose_life' && !e.condition && (!e.target || e.target.who === 'you' || (tpDraw && e.target.who === 'target_player')) && e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : 0), 0);
       if (own > 0 && toll + own >= g.you.life) return true; }
     if (toll >= g.you.life || (toll >= 3 && g.you.life - toll <= Math.max(2, tap))) return true;
     // (mix221 g38, Amphibian Downpour at 3 life with Thunderbreak Regent its only host: aimBlow) an Aura spell whose every host would

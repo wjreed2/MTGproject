@@ -1175,5 +1175,15 @@ row('Eiganjo Dynastorian // Replenish', () => {
     else check('Phyrexian Arena in the graveyard: Replenish cast, the Arena returns', cast && H.bf('me').includes('Phyrexian Arena'), [log.filter(s => /cast|Replenish/.test(s)), H.bf('me')]);
   }
 });
+console.log('A target player\'s loss beside its draw is ours when an opponent\'s graveyard toll adds to it (a315 game 34: Sign in Blood at 4 life into Bloodchief Ascension, out at 0)');
+row('Sign in Blood', () => {
+  for (const life of [4, 6]) {
+    const { g, log } = turn(['Sign in Blood', 'Swamp x20'], ['Bloodchief Ascension', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 3); H.put('me:Sign in Blood', 'hand'); const a = H.put('op:Bloodchief Ascension'); a.counters = { quest: 5 }; g.you.life = life;
+    });
+    const cast = log.some(s => /cast Sign in Blood/.test(s));
+    check(`${life} life: ${life === 4 ? 'held' : 'cast, alive at 2'}`, cast === (life === 6) && !g.eliminated && g.you.life === life - (cast ? 4 : 0), [g.you.life, log.filter(s => /cast|life/.test(s))]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
