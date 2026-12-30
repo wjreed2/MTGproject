@@ -3235,6 +3235,15 @@ function makePilot(options) {
     // (tw a155 g6, Leveler: "When this creature enters, exile all cards from your library", cast into 51 cards and decked at the next
     // draw): our whole library exiled or milled is a draw past its end
     const n = (e, src) => { if (e && (e.op === 'exile' || e.op === 'mill') && !e.condition && e.target && (!e.target.who || e.target.who === 'you') && e.target.object && e.target.object.zone === 'library' && e.target.object.all && (!e.target.object.controller || e.target.object.controller === 'you') && !optional(src, e)) return g.you.library.length + 1;
+      // (a311 game 38, Tyvar: Pact of the Serpent, "Target player draws X cards and loses X life, where X is the number of creatures they
+      // control of the chosen type", aimed at itself with 41 Elves and 22 cards left; the count reads 0 before the type is chosen): the
+      // type is chosen as it resolves, so the count is of our commonest creature type (a target player's draws are ours: the AI aims
+      // such a draw at itself)
+      if (e && e.op === 'draw' && !e.condition && e.n && e.n.kind === 'count' && e.n.of && /\b(?:the chosen type|of that type)\b/i.test(String(e.n.of.text || '')) && (!e.target || !e.target.who || e.target.who === 'you' || e.target.who === 'target_player') && !optional(src, e)) {
+        const by = new Map(); let all = 0;
+        for (const o of g.bf) { if (o.phasedOut || (o.home || g) !== g || !g.isCreature(o)) continue;
+          if (o.def.changeling) { all++; continue; } for (const st of new Set(o.def.subLc || [])) by.set(st, (by.get(st) || 0) + 1); }
+        return all + Math.max(0, ...by.values()); }
       if (!e || e.op !== 'draw' || e.condition || (e.target && e.target.who && e.target.who !== 'you') || !e.n || optional(src, e)) return 0;
       if (e.n.kind === 'fixed') return +e.n.value || 0;
       if (/^the greatest power among creatures you control(?:led as you cast this spell)?$/i.test(String(e.n.formula || '').trim())) return g.bf.filter(o => g.isCreature(o)).reduce((m, o) => Math.max(m, g.chars(o).power || 0), 0);

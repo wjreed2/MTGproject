@@ -1151,5 +1151,17 @@ row('Rude Awakening', () => {
     else check('nine Forests: Rude Awakening is still cast (its untap reaches Apex Devastator)', untap, log);
   }
 });
+console.log('A draw of "the number of creatures they control of the chosen type" aimed at ourselves counts our commonest creature type against the library (a311 game 38: Tyvar cast Pact of the Serpent with 41 Elves and 22 cards left, decked)');
+row('Pact of the Serpent', () => {
+  for (const lib of [11, 30]) {
+    const { H, g, log } = turn(['Pact of the Serpent', 'Llanowar Elves x12', 'Swamp x8', 'Hill Giant x30'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 4); puts(H, 'me', 'Llanowar Elves', 12); H.put('me:Pact of the Serpent', 'hand');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+      while (g.you.library.length > lib + 1) g.move(g.you.library[g.you.library.length - 1], 'exile');
+    });
+    const cast = log.some(s => /cast Pact of the Serpent/.test(s));
+    check(`twelve Elves, ${lib} cards left: ${lib < 12 ? 'held' : 'cast'}`, cast === lib >= 12 && !g.lost, log.filter(s => /cast|draws|empty/.test(s)));
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
