@@ -2952,9 +2952,17 @@ function makePilot(options) {
   const ownEnterToll = g => {
     let n = 0;
     for (const o of g.bf) { if (o.phasedOut || o.neutered) continue;
-      for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger; if (!t || t.event !== 'etb' || t.condition || t.once_each_turn || t.controller_scope === 'opponent') continue;
+      for (const r of o.def.triggers || []) { const t = r.a && r.a.trigger;
+        // (a329 g31, Umbral Collar Zealot cast at 1 life beside our own Guardian Project, "Whenever a nontoken creature you control
+        // enters, if it doesn't have the same name as another creature you control or a creature card in your graveyard, draw a card",
+        // under an opponent's Sheoldred, the Apocalypse): the draw an enters trigger makes pays the draw tolls; a same-name condition
+        // is taken to hold
+        const sameName = !!(t && t.condition && /same name/i.test(t.condition.text || ''));
+        if (!t || t.event !== 'etb' || (t.condition && !sameName) || t.once_each_turn || t.controller_scope === 'opponent') continue;
         const sub = t.subject || {}; if (sub.or_self || sub.other === false || sub.controller === 'opp' || (sub.types && sub.types.length && !sub.types.some(x => x === 'creature' || x === 'permanent')) || (!sub.types || !sub.types.length)) continue;
-        for (const e of r.a.effects || []) if (e && (e.op === 'lose_life' || e.op === 'damage') && !e.condition && e.n && e.n.kind === 'fixed' && e.target && e.target.who === 'you' && !e.target.object && !optional(r, e)) n += +e.n.value || 0; } }
+        for (const e of r.a.effects || []) { if (!e || e.condition || !e.n || e.n.kind !== 'fixed' || optional(r, e)) continue;
+          if (!sameName && (e.op === 'lose_life' || e.op === 'damage') && e.target && e.target.who === 'you' && !e.target.object) n += +e.n.value || 0;
+          else if (e.op === 'draw' && (!e.target || e.target.who === 'you')) { let d = 0; try { d = drawToll(g); } catch (_) { d = 0; } n += (+e.n.value || 0) * d; } } } }
     return n;
   };
   // the fixed damage or life loss other players' "whenever an opponent activates an ability of …" triggers deal us for activating one of obj's

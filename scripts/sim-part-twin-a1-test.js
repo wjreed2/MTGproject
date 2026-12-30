@@ -1345,5 +1345,15 @@ row('Xantcha, Sleeper Agent', () => {
     check(`ours, ${life} life: ${life === 2 ? 'not activated' : 'activated'}`, H.bf('me').some(n => /Xantcha/.test(n)) && act === (life === 20) && !g.eliminated, [g.you.life, log.filter(s => /Xantcha/.test(s))]);
   }
 });
+console.log('A creature whose entering sets off our own enters-trigger draw is not cast when the draw tolls take our life (a329 game 31: Umbral Collar Zealot cast at 1 life beside Guardian Project under an opponent\'s Sheoldred, the Apocalypse)');
+row('Guardian Project', () => {
+  for (const life of [3, 6]) {
+    const { g, log } = turn(['Umbral Collar Zealot', 'Guardian Project', 'Swamp x20'], ['Sheoldred, the Apocalypse', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 4); H.put('me:Guardian Project'); H.put('me:Umbral Collar Zealot', 'hand'); H.put('op:Sheoldred, the Apocalypse'); g.you.life = life;
+    });
+    const cast = log.some(s => /cast Umbral Collar Zealot/.test(s));
+    check(`${life} life: ${cast ? 'cast' : 'held'}`, cast === (life === 6) && !g.eliminated && g.you.life > 0, [g.you.life, log.filter(s => /Zealot|draw|life/.test(s)).slice(0, 8)]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
