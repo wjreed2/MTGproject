@@ -3264,5 +3264,30 @@ row('Witherbloom Charm: mode 1 is not taken with only lands; taken, sacrificing 
   }
 });
 
+
+// card lock (30 Dec, twin push: the deck games no longer showed these work; each played by name at a table)
+const opTurnL = (H) => { H.t.active = H.G('op'); for (const g of H.t.games) g.phase = g === H.G('op') ? 'main1' : 'opp'; };
+row('Misdirection: the opponent\'s Lightning Bolt at me is moved to another target', () => {
+  const H = table(['Misdirection', 'Island x20'], ['Lightning Bolt', 'Mountain x20'], ['Forest x20']); const g = H.G('me');
+  H.respondWith('me', 'Misdirection', {});
+  opTurnL(H); H.put('op:Lightning Bolt', 'hand'); H.cast('op:Lightning Bolt', { pool: ['R'], aim: 'player:me', keepTurn: true }); H.settle();
+  check('I took no damage; the Bolt was retargeted', g.you.life === 40 && did(H.log(/./, 99999), /Lightning Bolt now targets/), [g.you.life, H.log(/Misdir|Bolt|target/i, 8)]);
+  check('no gaps', H.skips().length === 0, H.skips());
+});
+row('Satoru, the Infiltrator: it and a creature put onto the battlefield (not cast) each draw a card', () => {
+  const H = table(['Satoru, the Infiltrator', 'Grizzly Bears', 'Swamp x20']); const g = H.G('me'); const h0 = g.you.hand.length;
+  H.put('me:Satoru, the Infiltrator'); H.put('me:Grizzly Bears');
+  check('two cards drawn', g.you.hand.length - h0 === 2, [g.you.hand.length - h0, H.log(/./, 6)]);
+});
+row('Song of Freyalise: chapter I gives our creatures "{T}: Add one mana of any color."', () => {
+  for (const song of [false, true]) {
+    const H = table(['Song of Freyalise', 'Grizzly Bears', 'Forest x20', 'Hill Giant']); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library'));
+    H.put('me:Grizzly Bears').sick = false; if (song) H.put('me:Song of Freyalise');
+    H.put('me:Hill Giant', 'hand'); puts(H, 'me', 'Forest', 3);
+    check(`Song ${song}: Hill Giant ({3}{R}) castable from three Forests and the Bears only with the Song`, !!g.castable(H.find('me:Hill Giant', ['hand']), 'hand') === song);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
