@@ -4397,6 +4397,62 @@ row('Lotus Field with one / two Islands', () => {
   }
 });
 
+console.log('A bite (our creature deals damage equal to its power to their creature) is removal (mix404: Common Goal held whole games)');
+row('Common Goal', () => {
+  for (const [mine, theirs, cast] of [['Craw Wurm', 'Hill Giant', true], ['Grizzly Bears', 'Craw Wurm', false]]) {
+    const { log } = turn(['Common Goal', mine, 'Forest x10'], [theirs, 'Plains x8'], (H, g) => { lands(H, 4, 'Forest'); H.put('me:' + mine); H.put('op:' + theirs); H.put('me:Common Goal', 'hand'); });
+    check(`${mine} vs ${theirs}: ${cast ? 'cast' : 'kept'}`, did(log, /cast Common Goal/) === cast, log);
+  }
+});
+
+row('a put from our hand of a card of a kind is not activated with no such card there: Oviya, Automech Artisan with a Sol Ring, then a Hill Giant (mix350 g15)', () => {
+  for (const bears of [false, true]) {
+    const r = turn(['Oviya, Automech Artisan', 'Sol Ring', 'Hill Giant', 'Forest x20'], ['Plains x8'], (H, g) => { lands(H, 1, 'Forest'); const o = H.put('me:Oviya, Automech Artisan'); o.sick = false; H.put('me:' + (bears ? 'Hill Giant' : 'Sol Ring'), 'hand'); });
+    const act = did(r.log, /activate Oviya/);
+    check(bears ? 'Hill Giant in hand: activated, the Giant put' : 'Sol Ring in hand: not activated', bears ? act && r.g.bf.some(o => nm(o) === 'Hill Giant') : !act, r.log);
+  }
+});
+row('a proliferate X times with X 0 is not activated: Tromell, Seymour\'s Butler with no creature entered this turn (mix374 g17)', () => {
+  const r = turn(['Tromell, Seymour\'s Butler', 'Hill Giant', 'Forest x20'], ['Plains x8'], (H, g) => { lands(H, 2, 'Forest'); const t = H.put('me:Tromell, Seymour\'s Butler'); t.sick = false; H.put('me:Hill Giant'); });
+  check('Tromell is not activated', !did(r.log, /activate Tromell/), r.log);
+});
+row('a keyword for each attacking creature of ours is not activated with none attacking: Suki, Kyoshi Captain in the main phase (mix398 g21)', () => {
+  const r = turn(['Suki, Kyoshi Captain', 'Plains x20'], ['Plains x8'], (H, g) => { lands(H, 5, 'Plains'); const k = H.put('me:Suki, Kyoshi Captain'); k.sick = false; });
+  check('Suki is not activated before combat', !r.log.slice(0, r.log.findIndex(x => /attack with/.test(x)) + 1 || r.log.length).some(x => /activate Suki/.test(x)), r.log);
+});
+row('an overload that is neither removal nor a bounce, not worth overloading, is cast for its one target: Spectacular Showdown with overload mana (28 Dec open item)', () => {
+  const r = turn(['Spectacular Showdown', 'Grizzly Bears', 'Mountain x20'], ['Hill Giant', 'Plains x8'], (H, g) => { lands(H, 7, 'Mountain'); H.put('me:Grizzly Bears'); H.put('op:Hill Giant'); H.put('me:Spectacular Showdown', 'hand'); });
+  check('Spectacular Showdown is cast', did(r.log, /cast Spectacular Showdown/), r.log);
+});
+console.log('A flash permanent whose enters-trigger removes an opponent\'s creature comes down at another player\'s end step or attack (mix405 g1 / g16)');
+row('Red Guardian at an end step not before ours; Sigrid at an attack on another player', () => {
+  for (const hurt of [true, false]) {
+    const H = mk({ me: ['Red Guardian, Super-Soldier', 'Plains x10'], op: ['Plains x8', 'Craw Wurm'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    lands(H, 5, 'Plains'); const cw = H.put('op:Craw Wurm'); H.put('me:Red Guardian, Super-Soldier', 'hand');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    if (hurt) cw.dealtKey = g.table.turnId();
+    const r = g.pilot.instantAction(g, { kind: 'end', active: H.G('op'), next: false });
+    check(`Red Guardian, the Wurm ${hurt ? 'dealt damage: cast' : 'dealt none: held'}`, hurt ? !!r && r.obj.def.name === 'Red Guardian, Super-Soldier' : !r, r && r.obj.def.name);
+  }
+  for (const atk of [true, false]) {
+    const H = mk({ me: ['Sigrid, God-Favored', 'Plains x10'], op: ['Plains x8', 'Craw Wurm'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    lands(H, 5, 'Plains'); const cw = H.put('op:Craw Wurm'); H.put('me:Sigrid, God-Favored', 'hand');
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    const og = H.G('op'); og.combat = { attackers: atk ? [cw] : [] }; if (atk) cw.attacking = true; og.attackPlan = new Map(atk ? [[cw, { game: H.G('op2') }]] : []);
+    const r = g.pilot.instantAction(g, { kind: 'attack', active: og });
+    check(`Sigrid, the Wurm ${atk ? 'attacking op2: cast' : 'not attacking: held'}`, atk ? !!r && r.obj.def.name === 'Sigrid, God-Favored' : !r, r && r.obj.def.name);
+  }
+});
+
+row('an activation aimed at a commander, none on the battlefield fitting its words, is not activated: Forge of Heroes with no commander that entered this turn (mix375 g10, 50 activations in the mix logs)', () => {
+  for (const cmd of [false, true]) {
+    const r = turn(['Forge of Heroes', 'Llanowar Elves', 'Forest x20'], ['Plains x8'], (H, g) => { lands(H, 3, 'Forest'); H.put('me:Forge of Heroes'); const b = g.you.library.concat(g.you.exile).find(o => o.def.name === 'Llanowar Elves'); if (cmd) { g.move(b, 'command'); b.isCommander = true; g.commander = b; } else { const o = H.put('me:Llanowar Elves'); o.sick = false; } });
+    const act = did(r.log, /activate Forge of Heroes/), elves = r.g.bf.find(o => nm(o) === 'Llanowar Elves');
+    check(cmd ? 'commander cast this turn: Forge activated, a +1/+1 counter on it' : 'no commander: Forge not activated', cmd ? act && !!elves && ((elves.counters || {})['+1/+1'] || 0) === 1 : !act, r.log);
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

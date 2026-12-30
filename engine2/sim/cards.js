@@ -88,6 +88,16 @@ const KEYWORDS_SPELLED = new Map([
 const NOOBJ_KINDS = new Set(['creature', 'permanent', 'artifact', 'enchantment', 'land', 'planeswalker', 'battle']);
 // "Return target <card> from <a> graveyard …" with one "target" in the words: one target card (cards.js load walk, a count the data left out)
 function noCountTarget(text) { const t = String(text || '').toLowerCase(); return (t.match(/\btarget\b/g) || []).length === 1 && /^return target [a-z ,'-]*?cards? (?:with [^.]*? )?from (?:your|a|an opponent's) graveyard\b/.test(t); }
+// "put a creature or Vehicle card from your hand onto the battlefield" -> { types: ['creature', 'vehicle'] } (filter.js matches a subtype
+// filed among the types as that subtype, any of them); null when a word is neither a card type nor a subtype
+const HAND_PUT_TYPES = new Set(['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'battle', 'permanent']);
+function handPutKinds(text) {
+  const m = /^(?:you may )?put an? ([a-z]+(?:(?:,| or|, or) [a-z]+)*) card from your hand onto the battlefield\.?$/.exec(String(text || '').toLowerCase().trim());
+  if (!m) return null;
+  const ws = m[1].split(/,? or |, /).map(w => w.trim()).filter(Boolean), isSub = require('./read/filter').isSub;
+  if (!ws.length || !ws.every(w => HAND_PUT_TYPES.has(w) || isSub(w))) return null;
+  return { types: ws };
+}
 function noObjectTarget(text) {
   const t = String(text || '').toLowerCase();
   if ((t.match(/\btarget\b/g) || []).length !== 1 || /\bany target\b|\btarget (?:player|opponent|spell|card)\b|\bor player\b/.test(t)) return null;
@@ -1718,6 +1728,9 @@ function castOptions(def, entry) {
     if (e.target && e.target.n_targets && !e.target.object && (e.target.who === 'any' || !e.target.who)) { const ob = noObjectTarget(e.text); if (ob) e.target = Object.assign({}, e.target, { object: ob }); }
     // (u mix303 g12 and two more: Obscura Charm's "Return target multicolored permanent card with mana value 3 or less from your graveyard
     // to the battlefield tapped" chosen with no such card: the data's target has no count, so none was needed (601.2c))
+    // (u mix350 g15: Oviya, Automech Artisan's "You may put a creature or Vehicle card from your hand onto the battlefield" put a Forest
+    // onto the battlefield: the data's put from hand has no object, its kinds only in the words): the kinds of those words
+    if (e.op === 'play_from_zone' && e.zone_from === 'hand' && e.zone_to === 'battlefield' && !(e.target && e.target.object)) { const ob = handPutKinds(e.text); if (ob) e.target = Object.assign({}, e.target || { who: 'you' }, { object: ob }); }
     if ((e.op === 'reanimate' || e.op === 'return_from_gy') && e.target && !e.target.n_targets && !e.target.up_to && e.target.object && e.target.object.zone === 'graveyard' && !e.target.object.all && noCountTarget(e.text)) e.target = Object.assign({}, e.target, { n_targets: 1 });
     walk(e.sub); if (e.modes && e.modes.options) for (const o of e.modes.options) walk(o);
   } })((r.a && r.a.effects) || []);

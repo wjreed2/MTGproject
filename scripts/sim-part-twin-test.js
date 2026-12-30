@@ -3346,5 +3346,24 @@ row('Rite of Harmony: the delayed trigger\'s subject is creatures and enchantmen
   check('subject creature + enchantment, yours; draws 0 then 1', JSON.stringify(sub.types) === '["creature","enchantment"]' && sub.controller === 'you' && l0 - l1 === 0 && l1 - l2 === 1, [sub, l0 - l1, l1 - l2]);
 });
 
+// u (mix350 g15: Oviya, Automech Artisan's "You may put a creature or Vehicle card from your hand onto the battlefield" put a Forest): the
+// data's put from hand has no object, its kinds only in the words; they are the object (cards.js handPutKinds)
+row('Oviya, Automech Artisan: its put from hand is of creature or Vehicle cards', () => {
+  const H = table(['Oviya, Automech Artisan', 'Forest x20']); const o = H.put('me:Oviya, Automech Artisan');
+  const t = o.def.activated[0].a.effects[0].target || {};
+  check('object types creature, vehicle', JSON.stringify((t.object || {}).types) === '["creature","vehicle"]', t);
+});
+// m (mix405: Waking Nightmare and Three Tragedies held all game, "Target player discards two / three cards", estimate 0): a discard an
+// opponent makes is worth the cards it takes (effects.estimate discard), nothing with their hands empty
+row('Waking Nightmare: worth the cards an opponent discards', () => {
+  for (const cardsIn of [0, 3]) {
+    const H = mk({ me: ['Waking Nightmare', 'Swamp x20'], op: ['Island x20'] }, { ai: true, cards }); const g = H.G('me');
+    const op = H.G('op'); op.you.hand.slice().forEach(o => op.move(o, 'library')); for (let i = 0; i < cardsIn; i++) H.put('op:Island', 'hand');
+    const o = g.you.hand.concat(g.you.library).find(x => x.def.name === 'Waking Nightmare');
+    const v = ER.estimate(g, o.def.statics.flatMap(r => r.a.effects || []), { src: o });
+    check(cardsIn ? 'three cards in an opponent\'s hand: worth 2' : 'empty hands: 0', cardsIn ? v >= 2 : v === 0, v);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

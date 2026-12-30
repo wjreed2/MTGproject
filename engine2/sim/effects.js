@@ -27126,6 +27126,11 @@ function estimate(g, list, ctx) {
         }
         break; }
       case 'lose_life': case 'drain': if (s !== 'you') v += 1.5; break;
+      // (mix405: Waking Nightmare and Three Tragedies held all game, "Target player discards two / three cards", worth 0): a discard an
+      // opponent makes is worth the cards it takes from them (their hand, at most the number)
+      case 'discard': if ((s === 'opp1' || s === 'opps') && g.table && g.livingOpps && !(e.rd && e.rd.who === 'you')) {
+        const k = e.n && e.n.kind === 'fixed' ? Math.max(0, +e.n.value || 0) : 1, hs = g.livingOpps().filter(p => p.game && p.game.you).map(p => Math.min(k, p.game.you.hand.length));
+        v += s === 'opps' ? hs.reduce((a, b) => a + b, 0) : Math.max(0, ...hs); } break;
       case 'grant_keyword': if (/^(haste|double strike|infect)$/i.test(e.keyword || '')) v += 1; break;
       case 'pump': case 'put_counter': case 'extra_combat': {
         // mix243 g25 (Aetheric Amplifier's "Choose one — Double the number of each kind of counter on target permanent. / … you have."

@@ -9123,6 +9123,8 @@ class Game {
       // ("X can't be 0", read/restriction.js xMinOf: the person's seat too.)
       const xLo = Math.max(this.xMin != null ? this.xMin : 1, RS.xMinOf(d));
       if (x < xLo) return null;
+      // The pilot may want less than all of it (a sweeper sized to the table), or none: then the card waits.
+      if (!this.isHuman && this.pilot.chooseCastX) { x = Math.min(x, this.pilot.chooseCastX(this, obj, x)); if (x < xLo) return null; }
       // "Exile X target creatures": no more X than there are creatures worth pointing it at.
       if (exileEffect?.n?.kind === 'x') {
         x = Math.min(x, effects.exileCreatureTargets(this, obj, !!this.isHuman).length);

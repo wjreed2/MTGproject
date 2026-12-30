@@ -1862,7 +1862,8 @@ console.log('the Ring tempts you');
   const hob = card('Test Hobbit', { mana_cost: '{G}', types: T(['Creature'], ['Halfling']), colors: ['G'], pt: { power: '1', toughness: '1' } }, { qty: 2 });
   const big = card('Test Giant', { mana_cost: '{4}', types: T(['Creature'], ['Giant']), colors: ['G'], pt: { power: '5', toughness: '5' } }, { qty: 2 });
   const watcher = card('Test Watcher', { mana_cost: '{2}', types: T(['Creature'], ['Wraith']), colors: ['B'], pt: { power: '1', toughness: '1' }, abilities: [{ kind: 'triggered', trigger: { event: 'other', controller_scope: 'you' }, effects: [{ op: 'gain_life', n: { kind: 'fixed', value: 2 }, target: { who: 'you' } }], text: 'Whenever the Ring tempts you, you gain 2 life.' }] });
-  const deck = Object.assign({}, synth, { cards: synth.cards.concat([hob, big, watcher]) });
+  const keeper = card('Test Keeper', { mana_cost: '{4}', types: T(['Creature'], ['Avatar'], ['Legendary']), colors: ['B'], pt: { power: '5', toughness: '5' }, abilities: [{ kind: 'static', effects: [], text: 'Test Keeper has menace as long as Test Keeper is your Ring-bearer.' }] });
+  const deck = Object.assign({}, synth, { cards: synth.cards.concat([hob, big, watcher, keeper]) });
   const seats = [0, 1].map(i => ({ deck: sim.loadDeck(deck), name: 'P' + (i + 1), pilot: sim.makePilot({}) }));
   const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
   const [g, h] = t.games;
@@ -1879,6 +1880,37 @@ console.log('the Ring tempts you');
   check('level 1: the Ring-bearer can\'t be blocked by a creature with greater power', !t.canBlock(h, gi, g, hb));
   for (let i = 0; i < 4; i++) E.run(g, [{ op: 'grant_ability', target: { who: 'you' }, text: 'the Ring tempts you' }], { src: hb, spell: true });
   check('the Ring stops at level 4', g.ringLevel === 4, g.ringLevel);
+  // The Ring-bearer is the creature the Ring helps: the small one the big blocker cannot block, not our own biggest.
+  const mine = put(g, 'Test Giant');
+  check('Ring-bearer: the small creature that slips past their big blocker, not our 5/5', g.pilot.chooseRingBearer(g, [mine, hb]) === hb, g.pilot.chooseRingBearer(g, [mine, hb]).def.name);
+  // A creature whose text rewards being the Ring-bearer carries the Ring when it is out.
+  const kp = put(g, 'Test Keeper');
+  check('Ring-bearer: the creature that says "is your Ring-bearer", ahead of the rest', g.pilot.chooseRingBearer(g, [hb, mine, kp]) === kp, g.pilot.chooseRingBearer(g, [hb, mine, kp]).def.name);
+}
+
+console.log('myriad equipment picks its host');
+{
+  const { Table } = require('../engine2/sim/table');
+  const blade = card('Test Blade', { mana_cost: '{2}', types: T(['Artifact'], ['Equipment']), abilities: [{ kind: 'static', effects: [{ op: 'grant_keyword', keyword: 'Myriad', target: { who: 'any', object: { types: ['creature'], text: 'equipped creature' } } }], text: 'Equipped creature has myriad.' }] });
+  const lord = card('Test Lord', { mana_cost: '{5}', types: T(['Creature'], ['Avatar'], ['Legendary']), colors: ['B'], pt: { power: '7', toughness: '6' } });
+  const rider = card('Test Rider', { mana_cost: '{2}', types: T(['Creature'], ['Wraith']), colors: ['B'], pt: { power: '1', toughness: '2' }, abilities: [{ kind: 'triggered', trigger: { event: 'etb', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: 'When this creature enters, draw a card.' }] });
+  const blaze = card('Test Blaze', { mana_cost: '{X}{R}', types: T(['Enchantment']), colors: ['R'], abilities: [{ kind: 'triggered', trigger: { event: 'etb', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'damage', n: { kind: 'x' }, target: { who: 'any', object: { types: ['creature'], all: true } } }], text: 'When this enchantment enters, it deals X damage to each creature.' }] });
+  const deck = Object.assign({}, synth, { cards: synth.cards.concat([blade, lord, rider, blaze]) });
+  const seats = [0, 1].map(i => ({ deck: sim.loadDeck(deck), name: 'P' + (i + 1), pilot: sim.makePilot({}) }));
+  const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
+  const g = t.games[0];
+  for (const x of t.games) { x.turn = 1; x.turnSeq = 1; x.turnKey = 'y1'; x.phase = 'main1'; }
+  t.active = g;
+  const put = name => { const o = g.you.library.find(x => x.def.name === name); g.move(o, 'battlefield'); o.sick = false; g.flush(); return o; };
+  const b = put('Test Blade'), l = put('Test Lord'), r = put('Test Rider');
+  const pick = g.pilot.chooseCreatures(g, [l, r], 1, 'attach', { src: b })[0];
+  check('myriad goes on the nonlegendary creature with an enters-trigger, not the 7/6 legend', pick === r, pick && pick.def.name);
+  // "Deals X damage to each creature": X is sized to what it kills on each side, and the card waits when it only hurts us.
+  const h = t.games[1], bz = g.you.library.find(x => x.def.name === 'Test Blaze');
+  const theirs = h.you.library.find(x => x.def.name === 'Test Rider'); h.move(theirs, 'battlefield'); h.flush();
+  check('X sweeper that would kill our small creature for theirs: not cast (X = 0)', g.pilot.chooseCastX(g, bz, 6) === 0, g.pilot.chooseCastX(g, bz, 6));
+  g.move(r, 'graveyard'); g.flush();
+  check('…with our 7/6 alone against their 1/2: X = 2, not all six', g.pilot.chooseCastX(g, bz, 6) === 2, g.pilot.chooseCastX(g, bz, 6));
 }
 
 console.log('prowl');
