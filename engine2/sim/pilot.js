@@ -7353,6 +7353,13 @@ function makePilot(options) {
         if (rn) { const cs = g.you.graveyard.filter(o => o.def.isCreature && (o.def.mv || 0) >= 1 && (o.def.mv || 0) <= max);
           const keep = cs.filter(o => (o.def.mv || 0) < max), pick = (keep.length ? keep : cs).sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0))[0];
           if (pick) return pick.def.mv || 0; } }
+      // (a309 game 6, Tezzeret the Seeker: "−X: Search your library for an artifact card with mana value X or less, put it onto the
+      // battlefield" used at X = 1 four times running with no such artifact left, the last one at 1 loyalty): X is the mana value of
+      // the best card of that kind in the library it can pay for (one that leaves it alive first); with none, 0 (no such option)
+      { const se = (rec.a.effects || []).find(e => e && e.op === 'search_library' && e.zone_to === 'battlefield' && /\bmana value x or less\b/i.test(String(e.text || '')) && e.target && e.target.object && (e.target.object.types || []).length);
+        if (se) { const ts = se.target.object.types, cs = g.you.library.filter(o => o.def && ts.some(t => t === 'permanent' ? o.def.isPermanent : o.def.types.has(t)) && (o.def.mv || 0) <= max);
+          const keep = cs.filter(o => (o.def.mv || 0) < max), pick = (keep.length ? keep : cs).sort((a, b) => (b.def.mv || 0) - (a.def.mv || 0))[0];
+          return pick ? Math.max(1, pick.def.mv || 0) : 0; } }
       let best = 0, bv = -Infinity;
       for (let x = 1; x <= max; x++) { let v = 0; try { v = effects.estimate(g, rec.a.effects, { src: obj, x, xChosen: true }); } catch (_) { v = 0; } if (x === max) v -= 3; if (v > bv) { bv = v; best = x; } }
       return best;

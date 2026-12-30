@@ -1099,5 +1099,18 @@ row('The Ur-Dragon', () => {
     else check('10 cards left: all four attack', n === 4, a);
   }
 });
+console.log('"−X: Search your library for an artifact card with mana value X or less, put it onto the battlefield" is used only with such a card there, at its mana value (a309 game 6: Tezzeret the Seeker −1 four times with none, the last at 1 loyalty)');
+row('Tezzeret the Seeker', () => {
+  for (const ring of [false, true]) {
+    const { H, g, log } = turn(['Tezzeret the Seeker', 'Sol Ring', 'Wurmcoil Engine', 'Hill Giant x20'], ['Plains x8'], (H, g) => {
+      const t = H.put('me:Tezzeret the Seeker'); t.counters = Object.assign({}, t.counters, { loyalty: 3 });
+      if (!ring) g.move(g.you.library.find(o => o.def.name === 'Sol Ring'), 'exile');
+      g.move(g.you.library.find(o => o.def.name === 'Wurmcoil Engine'), 'exile');
+    });
+    const minus = log.some(s => /Tezzeret the Seeker \(loyalty \d+\): −X/.test(s));
+    if (!ring) check('no artifact in the library: the −X is not used', !minus && !log.some(s => /finds nothing/.test(s)), log);
+    else check('Sol Ring in the library: −X at 1 finds it', minus && H.bf('me').includes('Sol Ring'), [log, H.bf('me')]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
