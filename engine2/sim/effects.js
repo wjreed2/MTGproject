@@ -27452,6 +27452,12 @@ function estimate(g, list, ctx) {
           const f = e.target && e.target.object;
           if ((!f || !(f.controller === 'you')) && !g.opps.some(q => !q.dead && !q.game.shielded && q.game.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && q.game.isCreature(o) && !hexBars(g, o) && !q.game.hasKw(o, 'shroud')))) break;
         }
+        // (a317 game 12, Contagion cast for its alternative cost on turn 2: "Distribute two -2/-1 counters among one or two target
+        // creatures" with no opponent's creature anywhere, only ours): aimed shrinking counters with none of theirs to aim at are nothing
+        if (e.op === 'put_counter' && g.table && g.opps && !(e.target && e.target.object && e.target.object.all) && /^-\d/.test(String(e.counter_kind || (e.rd && e.rd.kind) || '')) && e.target && e.target.n_targets) {
+          const f = e.target.object;
+          if (f && f.controller !== 'you' && (f.types || []).length && f.types.every(t => t === 'creature') && !g.opps.some(q => !q.dead && !q.game.shielded && q.game.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && q.game.isCreature(o) && !hexBars(g, o) && !q.game.hasKw(o, 'shroud')))) break;
+        }
         // (mix26 Contractual Safeguard's addendum, "a creature you control" with no target: the same)
         // twin a6 (Protection Magic, turn 2: "Put a shield counter on each of up to three target creatures" with no creature anywhere of
         // ours): an aimed counter or pump for our own creatures with none of ours is worth nothing

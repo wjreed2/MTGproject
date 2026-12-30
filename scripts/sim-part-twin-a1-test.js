@@ -1212,5 +1212,15 @@ row('Gorbag of Minas Morgul', () => {
   const gap = H.skips().filter(s => /Gorbag/.test(s));
   check('Goblin Guide deals combat damage: the trigger is asked with no gap', log.some(s => /Gorbag of Minas Morgul triggers/.test(s)) && !gap.length, [gap, log.filter(s => /Gorbag|sacrific/.test(s))]);
 });
+console.log('Aimed shrinking counters need an opponent\'s creature (a317 game 12: Contagion cast for its alternative cost with only our own creature on the table)');
+row('Contagion', () => {
+  for (const theirs of [false, true]) {
+    const { H, log } = turn(['Contagion', 'Dream Beavers', 'Llanowar Elves', 'Island x20'], ['Hill Giant', 'Plains x8'], (H, g) => {
+      H.put('me:Island'); H.put('me:Llanowar Elves'); H.put('me:Contagion', 'hand'); H.put('me:Dream Beavers', 'hand'); if (theirs) H.put('op:Hill Giant');
+    });
+    const cast = log.some(s => /cast Contagion/.test(s));
+    check(theirs ? 'their Hill Giant: cast' : 'no creature of theirs: held', cast === theirs, log.filter(s => /Contagion|Beavers|target/.test(s)));
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
