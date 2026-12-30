@@ -3410,5 +3410,55 @@ row('a mode\'s or chapter\'s name holding a comma is one name to every reader (r
   check('Balance of Terror: its chapter II, III exile\'s words without the chapters', bt.includes('exile up to one other target permanent you control'), bt);
 });
 
+row('a creature given to a target opponent is never that opponent\'s own, nor ours while an opponent\'s is there: Wrong Turn (mix402 g1, Chira\'s Elephant "given" to Chira)', () => {
+  const H = mk({ me: ['Wrong Turn', 'Grizzly Bears', 'Island x8'], op: ['Hill Giant', 'Plains x8'], op2: ['Serra Angel', 'Plains x8'] }, { ai: true, cards });
+  const b = H.put('me:Grizzly Bears'), hg = H.put('op:Hill Giant'), sa = H.put('op2:Serra Angel');
+  const was = new Map([b, hg, sa].map(o => [o.def.name, o.home || H.G('me')]));
+  H.cast('me:Wrong Turn');
+  const now = nmz => [H.G('me'), H.G('op'), H.G('op2')].find(h => h.bf.some(o => o.def.name === nmz && (o.home || h) === h));
+  check('Grizzly Bears still ours', now('Grizzly Bears') === H.G('me'), H.log(/Wrong Turn|gain control|targeting/, 6));
+  check('a creature changed hands', ['Hill Giant', 'Serra Angel'].some(x => now(x) && now(x) !== was.get(x)), H.log(/Wrong Turn|gain control|targeting/, 6));
+});
+row('an edict whose subject the data files as the target\'s who is still that player\'s choice: Blot Out exiles the opponent\'s creature of greatest mana value, not the caster\'s pick (census, mix414-416 lead)', () => {
+  const H = mk({ me: ['Blot Out', 'Swamp x8'], op: ['Grizzly Bears', 'Serra Angel', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards });
+  H.put('op:Grizzly Bears'); H.put('op:Serra Angel');
+  H.cast('me:Blot Out');
+  const op = H.G('op'), has = n => op.bf.some(o => o.def.name === n && (o.home || op) === op);
+  check('Serra Angel exiled, Grizzly Bears kept', !has('Serra Angel') && has('Grizzly Bears'), H.log(/Blot Out|exile/, 6));
+});
+
+row('a "with the greatest/least <stat> among <kinds> they control" qualifier is read against each permanent\'s own controller (read/filter census: Riveteers Charm mix416 g2, Soul Shatter, Witch-king, End of the Hunt...); "you don\'t control" is left alone', () => {
+  const RF = require('../engine2/sim/read/filter');
+  const H = mk({ me: ['Swamp x8'], op: ['Grizzly Bears', 'Serra Angel', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  const b = H.put('op:Grizzly Bears'), s = H.put('op:Serra Angel');
+  const f = { types: ['creature', 'planeswalker'], controller: 'opp', text: 'with the greatest mana value among creatures and planeswalkers they control' };
+  check('read', RF.qualifierUnread(f) == null, RF.qualifierUnread(f));
+  check('Serra Angel is the greatest, Grizzly Bears is not', F.matches(g, f, s, null) && !F.matches(g, f, b, null));
+  const l = Object.assign({}, f, { text: 'with the least power among creatures they control' });
+  check('least power: Grizzly Bears, not Serra Angel', F.matches(g, l, b, null) && !F.matches(g, l, s, null));
+  const u = { types: ['creature'], text: 'with the greatest mana value among creatures you don\'t control' };
+  check('"you don\'t control" is not taken by this reading', RF.qualifierUnread(u) != null, RF.qualifierUnread(u));
+});
+
+row('the greatest-among qualifier is read the same in the data\'s shorter and longer words: Gix\'s Command\'s "the greatest power among creatures they control" (no "with"), Crackling Doom\'s "a creature with the greatest power among creatures that player controls" (mix39x-41x gap lists)', () => {
+  const RF = require('../engine2/sim/read/filter');
+  const H = mk({ me: ['Swamp x8'], op: ['Grizzly Bears', 'Serra Angel', 'Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  const b = H.put('op:Grizzly Bears'), s = H.put('op:Serra Angel');
+  for (const text of ['the greatest power among creatures they control', 'a creature with the greatest power among creatures that player controls']) {
+    const f = { types: ['creature'], text };
+    check('read: ' + text, RF.qualifierUnread(f) == null, RF.qualifierUnread(f));
+    check('Serra Angel, not Grizzly Bears: ' + text, F.matches(g, f, s, null) && !F.matches(g, f, b, null));
+  }
+});
+row('a goad of every creature our opponents control is worth those creatures: Fast Forward with three opposing Hill Giants, and with one (mix417 g20)', () => {
+  for (const n of [3, 1]) {
+    const H = mk({ me: ['Fast Forward', 'Mountain x20'], op: ['Hill Giant x3', 'Island x20'] }, { ai: true, cards }); const g = H.G('me');
+    for (let i = 0; i < n; i++) H.put('op:Hill Giant');
+    const o = g.you.hand.concat(g.you.library).find(x => x.def.name === 'Fast Forward');
+    const v = ER.estimate(g, o.def.statics.flatMap(r => r.a.effects || []), { src: o });
+    check(n === 3 ? 'three opposing creatures: worth 2 or more' : 'one: nothing', n === 3 ? v >= 2 : v <= 0, v);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

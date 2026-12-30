@@ -926,6 +926,24 @@ function interpretText(text) {
   // for it) among every creature on the battlefield (a permanent's mana value is its card's, 202.3)
   eat(/^with the greatest mana value$/g, (g, o) => { const h = o.home || g; if (!h.isCreature(o)) return false; const mv = x => (x.def && x.def.mv) || 0, v = mv(o);
     return (h.table ? h.table.games.filter(x => !x.eliminated) : [h]).every(hh => hh.bf.filter(x => hh.isCreature(x)).every(x => mv(x) <= v)); });
+  // (u mix416 g2, Riveteers Charm's "Target opponent sacrifices a creature or planeswalker they control with the greatest mana value
+  // among creatures and planeswalkers they control", a gap each time the words were matched; Soul Shatter, Flare of Malice, Break Under
+  // Pressure, End of the Hunt, Blot Out the same): the greatest (or least) among that permanent's controller's own permanents of those kinds
+  { const PL = { creatures: 'creature', planeswalkers: 'planeswalker', artifacts: 'artifact', enchantments: 'enchantment', lands: 'land', permanents: 'permanent', battles: 'battle' };
+    const KS = '(?:creatures|planeswalkers|artifacts|enchantments|lands|permanents|battles)';
+    const src0 = '^(?:(?:an? )?(?:creature|planeswalker|artifact|enchantment|land|permanent) )?(?:with )?the (greatest|highest|least|lowest) (mana value|power|toughness) among (' + KS + '(?:(?:,|,? and|,? or) ' + KS + ')*)(?: (?:they control|that player controls|its controller controls))?$';   // (their "they control" may be eaten before)
+    // (the whole words name whose: "they control" / "that player controls", that permanent's controller; not "you don't control", all
+    // of the others' together)
+    const m = new RegExp(src0.replace(')?$', ')$')).exec(key) && new RegExp(src0).exec(rest.trim());
+    if (m) {
+      const ks = m[3].split(/,? (?:and|or) |, /).map(w => PL[w.trim()]).filter(Boolean), most = m[1] === 'greatest' || m[1] === 'highest';
+      eat(new RegExp(src0.replace('^', '^\\s*').replace('$', '\\s*$'), 'g'), (g, o) => {
+        const h = o.home || g;
+        const kind = x => ks.some(k => (k === 'permanent' ? !!x.def.isPermanent : k === 'creature' ? h.isCreature(x) : x.def.types.has(k)));
+        const val = x => (m[2] === 'mana value' ? (x.def.mv || 0) : m[2] === 'power' ? h.chars(x).power : h.chars(x).toughness);
+        if (o.zone !== 'battlefield' || !kind(o)) return false;
+        const v = val(o);
+        return h.bf.filter(x => x.zone === 'battlefield' && !x.phasedOut && (x.home || h) === h && kind(x)).every(x => (most ? val(x) <= v : val(x) >= v)); }); } }
   eat(/\bwith greater power\b/g, (g, o, src) => !!src && (o.home || g).chars(o).power > (src.home || g).chars(src).power);
   eat(/\bwith lesser power\b(?! than\b)/g, (g, o, src) => !!src && (o.home || g).chars(o).power < (src.home || g).chars(src).power);
   // a grant's subject repeated as its filter ("You and permanents you control gain hexproof from …": Veil of Summer): the player half is read with the grant

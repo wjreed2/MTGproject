@@ -877,10 +877,14 @@ function classify(e, rd, w, at, def, a) {
   if (/^(?:you may )?exile (?:all |each |target |up to \w+ target |\w+ )?[^.]*\bcards?\b[^.]*\bfrom\b[^.]*\b(?:graveyards?|hand|library)\b/.test(w)) { rd.unread = w; return set('unread'); }
   // T326: "Target opponent exiles a creature or planeswalker they control with the greatest mana value among creatures and
   // planeswalkers they control" (End of the Hunt): an edict among their creatures and planeswalkers of greatest mana value
-  { const m = /^(target opponent|target player|each opponent|each player) exiles a creature or planeswalker they control with the greatest mana value among creatures and planeswalkers they control$/.exec(w);
+  // (u mix414-416 census, Blot Out: the data files "Target opponent" as the target's who and keeps only "exiles a creature or
+  // planeswalker they control …" as the effect's words, read as a target permanent picked by the caster): the subject the who names
+  const SUBJ = { target_opponent: 'target opponent', target_player: 'target player', each_opponent: 'each opponent', each_player: 'each player' };
+  const we = /^exiles /.test(w) && SUBJ[who] ? SUBJ[who] + ' ' + w : w;
+  { const m = /^(target opponent|target player|each opponent|each player) exiles a creature or planeswalker they control with the greatest mana value among creatures and planeswalkers they control$/.exec(we);
     if (m && (f.types || []).slice().sort().join() === 'creature,planeswalker') return set('edict', { whose: /^each opponent/.test(m[1]) ? 'each_opponent' : /^each player/.test(m[1]) ? 'each_player' : 'target', n: 1, greatest: 'mv', ownQual: true }); }
   // "Target opponent exiles a creature they control" / "each opponent exiles …": that player chooses which (an edict)
-  { const m = /^(target opponent|target player|each opponent|each player|that player|defending player) exiles (a|an|one|two|three) ([a-z ,]+?)(?: they control| of their choice)+$/.exec(w);
+  { const m = /^(target opponent|target player|each opponent|each player|that player|defending player) exiles (a|an|one|two|three) ([a-z ,]+?)(?: they control| of their choice)+$/.exec(we);
     if (m) return set('edict', { whose: /^each opponent/.test(m[1]) ? 'each_opponent' : /^each player/.test(m[1]) ? 'each_player' : /^target/.test(m[1]) ? 'target' : 'that', n: num(m[2]) || 1 }); }
   // T6: "Each opponent exiles a creature with the greatest power among creatures that player controls" (Olórin's Searing Light):
   // the same edict, each opponent choosing among their own creatures of greatest power (filed before as one target permanent)

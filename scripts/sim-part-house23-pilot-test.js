@@ -4531,6 +4531,34 @@ row('a required "return a permanent you control" may take a tapped land with fou
   const k = g.bf.find(o => nm(o) === 'Kor Skyfisher');
   check('Skyfisher stays on the battlefield, a Plains back in hand', !!k && g.you.hand.filter(o => nm(o) === 'Plains').length === 2, [log.filter(s => /play|cast|return|bounce/.test(s)), g.you.hand.map(nm)]);
 });
+row('a modal double-faced card with a land back is played as the land when the spells ahead of it take this turn\'s mana: Witch Enchanter at seven Plains beside Abdel Adrian and Teferi\'s Honor Guard; beside the Honor Guard alone it is cast (mix416 g14)', () => {
+  for (const big of [true, false]) {
+    const hand = ['Witch Enchanter', "Teferi's Honor Guard"].concat(big ? ["Abdel Adrian, Gorion's Ward"] : []);
+    const { log } = turn(['Plains x8', 'Hill Giant x10'].concat(hand), ['Island x8', 'Sol Ring'], (H, g) => {
+      lands(H, 7, 'Plains'); H.put('op:Sol Ring');
+      for (const n of hand) g.move(g.you.library.find(o => nm(o) === n), 'hand');
+      for (const o of g.you.library.filter(o => o.def.isLand)) g.move(o, 'exile'); });
+    if (big) check('Witch-Blessed Meadow played, Abdel Adrian and the Honor Guard cast', did(log, /play Witch-Blessed Meadow/) && did(log, /cast Abdel Adrian/) && did(log, /cast Teferi's Honor Guard/), log.filter(s => /play|cast/.test(s)));
+    else check('Witch Enchanter cast at the Sol Ring', did(log, /cast Witch Enchanter/), log.filter(s => /play|cast/.test(s)));
+  }
+});
+row('a spell whose opponents\' part is "up to one" is weighed by its own part: Stunning Shot cast beside two Hill Giants, an opponent\'s Craw Wurm out (mix416 g9)', () => {
+  let G = null;
+  const { H, log } = turn(['Stunning Shot', 'Plains x8', 'Hill Giant x10'], ['Craw Wurm', 'Island x8'], (H, g) => {
+    lands(H, 5, 'Plains'); for (let i = 0; i < 2; i++) { const o = H.put('me:Hill Giant'); o.sick = false; G = G || o; }
+    H.put('op:Craw Wurm'); g.move(g.you.library.find(o => nm(o) === 'Stunning Shot'), 'hand');
+    for (const o of g.you.library.filter(o => o.def.isLand)) g.move(o, 'exile'); });
+  const g = H.G('me'), withCtr = g.bf.filter(o => nm(o) === 'Hill Giant' && ((o.counters || {})['+1/+1'] || 0) === 2);
+  check('cast: two +1/+1 counters on a Giant', did(log, /cast Stunning Shot/) && withCtr.length === 1, log.filter(s => /cast|target|tap/.test(s)));
+});
+row('a spell that gives our graveyard\'s instants and sorceries flashback this turn is worth what the mana left casts, and those are cast this turn: Past in Flames at eight mana over two Divinations and a Lightning Bolt (mix417 g21)', () => {
+  const { log } = turn(['Past in Flames', 'Divination', 'Divination', 'Lightning Bolt', 'Mountain x8', 'Island x4', 'Hill Giant x40'], ['Craw Wurm', 'Island x8'], (H, g) => {
+    lands(H, 5, 'Mountain'); lands(H, 3, 'Island');
+    for (const n of ['Divination', 'Divination', 'Lightning Bolt']) g.move(g.you.library.find(o => nm(o) === n), 'graveyard');
+    g.move(g.you.library.find(o => nm(o) === 'Past in Flames'), 'hand');
+    for (const o of g.you.library.filter(o => o.def.isLand)) g.move(o, 'exile'); });
+  check('Past in Flames cast, then a Divination from the graveyard', did(log, /cast Past in Flames/) && did(log, /cast Divination from flashback/), log.filter(s => /cast/.test(s)));
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

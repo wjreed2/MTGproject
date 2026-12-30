@@ -27390,7 +27390,7 @@ function estimate(g, list, ctx) {
       case 'lose_life': case 'drain': if (s !== 'you') v += 1.5; break;
       // (mix405: Waking Nightmare and Three Tragedies held all game, "Target player discards two / three cards", worth 0): a discard an
       // opponent makes is worth the cards it takes from them (their hand, at most the number)
-      case 'discard': if ((s === 'opp1' || s === 'opps') && g.table && g.livingOpps && !(e.rd && e.rd.who === 'you')) {
+      case 'discard': if ((s === 'opp1' || s === 'opps') && g.table && g.livingOpps && !(e.rd && e.rd.who === 'you') && !(ctx && (ctx.modeChooser || ctx.modesFor))) {   // (t198 Great Intelligence's Plan: a villainous choice's options are weighed by the player facing it, as before)
         const k = e.n && e.n.kind === 'fixed' ? Math.max(0, +e.n.value || 0) : 1, hs = g.livingOpps().filter(p => p.game && p.game.you).map(p => Math.min(k, p.game.you.hand.length));
         v += s === 'opps' ? hs.reduce((a, b) => a + b, 0) : Math.max(0, ...hs); } break;
       case 'grant_keyword': {
@@ -27401,6 +27401,11 @@ function estimate(g, list, ctx) {
           let any = true; try { any = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && !g.isForeign(o) && g.isCreature(o) && o.sick && !g.hasKw(o, 'haste') && F.matches(g, Object.assign({}, f, { controller: null }), o, ctx && ctx.src)); } catch (_) { any = true; }
           if (!any) break;
         }
+        // mix417 g20 (Fast Forward, "Goad all creatures your opponents control", held at eight mana): a goad of every creature the
+        // opponents control is worth those creatures turned on each other and off us
+        if (String(e.keyword || '').toLowerCase() === 'goad' && f && f.all && f.controller === 'opp' && !f.zone && g.table && g.foreignBf) {
+          let n = 0; try { n = g.foreignBf().filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g).isCreature(o) && !(o.goad && o.goad.by === g)).length; } catch (_) { n = 0; }
+          if (n >= 2) v += Math.min(5, 1 + n / 2); break; }
         if (/^(haste|double strike|infect)$/i.test(e.keyword || '')) v += 1; break; }
       case 'pump': case 'put_counter': case 'extra_combat': {
         if (e.op === 'extra_combat' && g.bf && !ownCreatures(g, list)) break;   // (the same: an additional combat with no creature of ours)

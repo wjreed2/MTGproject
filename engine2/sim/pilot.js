@@ -367,6 +367,12 @@ function makePilot(options) {
       // spell whose every option must target something only an opponent could own, worth nothing by estimate, is that too
       // (u mix287 g7: Golgari Charm, "destroy target enchantment" beside a -1/-1 to all and a regeneration, worth nothing by estimate once
       // the shrink of our own creatures is: one option of that kind is enough)
+      // (mix416 g9, Stunning Shot, "Put two +1/+1 counters on up to one target creature you control. Tap up to one target creature an
+      // opponent controls and put a stun counter on it", held ten turns beside Monastery Mentor): a spell whose opponents' part is "up to
+      // one" and whose own part is worth something is weighed by that part, not as removal
+      else if (phantomList && (() => { const es = def.statics.flatMap(rec => rec.a.effects || []), ph = es.filter(effects.isPhantom), own = es.filter(e => e && !effects.isPhantom(e));
+        if (!own.length || !ph.every(e => e.target && e.target.up_to) || own.some(e => e.op === 'modal' || e.op === 'branch')) return false;
+        const w = effects.estimate(g, own, { estDef: def }); if (!(w > 0)) return false; v = w; return true; })()) { /* weighed by its own part */ }
       else if (phantomList || (v <= 0 && def.statics.some(rec => (rec.a.effects || []).some(e => e && e.op === 'modal' && e.modes && (e.modes.options || []).length && e.modes.options.some(o => [].concat(o).some(effects.isPhantom)))))) { p.needsOpposingTarget = true; v = 0; }
       // (Cathartic Pyre, "Choose one — deals 3 damage to target creature or planeswalker … • Discard up to two cards, then draw that many":
       // its removal mode weighs nothing in the estimate, so with no spare land to rummage the spell read as dead): a choose-one spell
@@ -1824,6 +1830,28 @@ function makePilot(options) {
    */
   const clearsBlock = e => !!(e && !e.condition && (e.op === 'tap' || (e.op === 'restriction' && e.restriction_kind === 'cant_block')) && e.target && e.target.object
     && e.target.object.all && e.target.object.controller === 'opp' && (e.target.object.types || []).includes('creature') && !e.target.object.zone);
+  /**
+   * mix417 g21 (Past in Flames, "Each instant and sorcery card in your graveyard gains flashback until end of turn", held at seven mana
+   * with fourteen cards in the graveyard; mix408): a spell that gives our graveyard's instants and sorceries flashback this turn is worth
+   * the ones the mana left after it would cast, the best first (by their estimate): two or more, or one worth a card
+   */
+  const fbGrantOf = d => !d.isPermanent && spellEffects(d).some(e => e && e.op === 'grant_keyword' && /^flashback$/i.test(String(e.keyword || '')) && e.duration === 'eot'
+    && e.target && e.target.object && e.target.object.zone === 'graveyard' && (e.target.object.types || []).some(t => t === 'instant' || t === 'sorcery') && (!e.target.who || e.target.who === 'you'));
+  let fbDepth = 0;
+  function flashGrantWorth(g, obj) {
+    const d = obj.def; if (!d || fbDepth || !g.table || !fbGrantOf(d) || !g.sorceryTime || !g.sorceryTime()) return 0;
+    const own = obj.zone === 'graveyard' ? (((d.alternative || []).find(a => a.name === 'flashback') || {}).mv || 5) : (+d.mv || 0);
+    let left = g.available() - own; if (left <= 0) return 0;
+    fbDepth++;
+    try {
+      const cands = g.you.graveyard.filter(o => o !== obj && o.def && !o.def.isPermanent && (o.def.types.has('instant') || o.def.types.has('sorcery')) && !(o.def.cost && o.def.cost.x) && !fbGrantOf(o.def))
+        .map(o => ({ o, pr: (() => { try { return effects.estimate(g, spellEffects(o.def), { src: o, estDef: o.def }); } catch (_) { return 0; } })(), mv: +o.def.mv || 0 })).filter(c => c.pr > 0 && c.mv <= left).sort((a, b) => b.pr - a.pr);
+      let k = 0, sum = 0;
+      for (const c of cands) { if (c.mv > left) continue; left -= c.mv; k++; sum += c.pr; }
+      if (k >= 2 || (k === 1 && sum >= 6)) return Math.min(90, 40 + 8 * k + 2 * sum);
+      return 0;
+    } finally { fbDepth--; }
+  }
   function clearBlockersWorth(g, obj) {
     const d = obj.def; if (!d || d.isPermanent || !g.table || g.table.active !== g || g.phase !== 'main1') return 0;
     const effs = spellEffects(d); if (!effs.length) return 0;
@@ -1882,6 +1910,7 @@ function makePilot(options) {
     const ut = obj.zone !== 'battlefield' ? upkeepToll(g, obj) : null; if (ut === -1) return -1;
     let v0 = priority0(g, obj); const l = lesson(obj);
     { const cb = clearBlockersWorth(g, obj); if (cb > 0 && cb > v0) v0 = cb; }
+    { const fw = flashGrantWorth(g, obj); if (fw > 0 && fw > v0) v0 = fw; }
     if (ut > 0 && v0 > 0) v0 = Math.max(1, v0 - ut);
     if (v0 > 0 && comboPlan(g) && obj.def.isCreature && comboPlan(g).tribe && obj.def.subLc.includes(comboPlan(g).tribe) && altLine(g) === 'wide') v0 += 15;
     if (v0 > 0 && g.you && g.you.hand.includes(obj)) { const pw = pairWant(g, obj.def); if (pw) v0 += pw >= 300 ? 20 : 6; }
@@ -2432,7 +2461,11 @@ function makePilot(options) {
       const backs = (g.handPlayBanWhy && g.handPlayBanWhy() ? [] : g.you.hand).filter(o => o.def.backDef && o.def.backDef.isLand && o.def.layout === 'modal_dfc');      // a transforming card's land back is never played from hand
       if (!backs.length) return false;
       backs.sort((a, b) => priority(g, a) - priority(g, b));
-      if (landsInPlay(g) >= 6 && priority(g, backs[0]) > 0) return false;
+      // (mix416 g14, Witch Enchanter held thirteen turns at twelve lands, its land back never played: the Slivers ahead of it took the
+      // mana each turn): the front is kept only while it is among what this turn's mana would cast, the spells ahead of it not filling it
+      if (landsInPlay(g) >= 6) { const pb = priority(g, backs[0]);
+        if (pb > 0) { const ahead = g.you.hand.filter(o => o !== backs[0] && !o.def.isLand && o.def.cost && priority(g, o) >= pb);
+          if (ahead.reduce((n, o) => n + (+o.def.mv || 0), 0) < g.available()) return false; } }
       g.playLand(backs[0], { back: true });
       return true;
     }
@@ -3577,7 +3610,9 @@ function makePilot(options) {
       // house C50 (Jeska's Will: the exiled Gelectrode left to expire while seven mana went on cards from hand): a card in exile
       // whose permission ends with this turn goes before the cards that will still be in hand next turn
       const lastChance = mode === 'exile' && !obj.playWhile && Number.isFinite(obj.playableUntil) && obj.playableUntil === g.turnSeq;
-      out.push({ obj, info, pr: lastChance ? pr + 30 : pr });
+      // (mix417 g21: Past in Flames' flashback lasts this turn only, the cards it reached cast after the spells in hand that keep)
+      const fbToday = mode === 'flashback' && obj.fbGrant != null && obj.fbGrant === (g.table ? g.table.turnId() : g.turnKey) && !obj.def.alternative.some(a => a.name === 'flashback');
+      out.push({ obj, info, pr: lastChance || fbToday ? pr + 30 : pr });
     };
     const overloads = o => ex('overload') && g.table && o.def.alternative.some(a => a.name === 'overload');
     for (const o of g.you.hand) if (!o.def.isLand && !overloads(o)) add(o, 'hand');
