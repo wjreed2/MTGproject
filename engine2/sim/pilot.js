@@ -3268,6 +3268,14 @@ function makePilot(options) {
       if (per > 0) for (const e of spellEffects(d)) { if (!e || e.op !== 'search_library' || e.condition || e.zone_to !== 'battlefield' || (e.target && e.target.who && e.target.who !== 'you') || !((e.target && e.target.object && e.target.object.types) || []).includes('land') || !e.n) continue;
         const k = e.n.kind === 'fixed' ? +e.n.value || 0 : /\bthat many\b/i.test(String(e.n.formula || '')) ? g.bf.filter(o => o.def.isLand && !o.phasedOut).length : 0;
         draws += k * (1 + per); } }
+    // (a309 games 13 and 57, Galazeth Prismari: Dragon's Approach, "deals 3 damage to each opponent", cast again and again beside our own
+    // Niv-Mizzet, Visionary, "Whenever a source you control deals noncombat damage to an opponent, you draw that many cards", doubled by
+    // Twinflame Tyrant: 18 cards a cast, decked): a spell's own damage to opponents draws that much through each such trigger of ours
+    { const per = g.bf.reduce((k, o) => o.phasedOut || o.neutered || (o.home || g) !== g ? k : k + (o.def.triggers || []).filter(r => { const t = r.a && r.a.trigger; return t && t.event === 'deals_damage' && t.controller_scope === 'you' && !t.once_each_turn
+        && t.subject && t.subject.controller === 'you' && /^deals noncombat damage to an opponent$/i.test(String((t.condition && t.condition.text) || '').trim())
+        && (r.a.effects || []).some(e => e && e.op === 'draw' && !e.condition && !optional(r, e) && (!e.target || !e.target.who || e.target.who === 'you') && e.n && /^that many(?: cards)?$/i.test(String(e.n.formula || '').trim())); }).length, 0);
+      if (per > 0 && g.table) for (const e of spellEffects(d)) { if (!e || e.op !== 'damage' || e.condition || !e.target || e.target.who !== 'each_opponent' || !e.n || e.n.kind !== 'fixed') continue;
+        for (const p of g.livingOpps()) { let v = +e.n.value || 0; try { v = g.modDamage(v, obj, { to: p }); } catch (_) { /* as printed */ } draws += Math.max(0, +v || 0) * per; } } }
     if (d.isPermanent) for (const r of d.triggers || []) { const t = r.a && r.a.trigger; if (!t) continue;
       const first = (t.event === 'etb' && t.subject && t.subject.or_self && !t.condition) || (t.event === 'saga_chapter' && t.condition && /^I$/.test(String(t.condition.text || '').trim()));
       if (first) for (const e of r.a.effects || []) draws += n(e, r); }

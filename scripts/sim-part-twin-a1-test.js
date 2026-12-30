@@ -1076,5 +1076,16 @@ row('Inkmoth Nexus', () => {
   { const { log } = turn(['Inkmoth Nexus', 'Forest x4', 'Hill Giant x20'], ['Plains x8'], (H, g) => { puts(H, 'me', 'Forest', 2); g.you.library.filter(o => o.def.isLand && o.def.name !== 'Inkmoth Nexus').forEach(o => g.move(o, 'exile')); const nx = g.you.library.find(o => o.def.name === 'Inkmoth Nexus'); g.move(nx, 'hand'); });
     check('played this turn: not animated', !log.some(s => /activate Inkmoth Nexus/.test(s)), log); }
 });
+console.log('A spell\'s damage to each opponent counts the draws our own "Whenever a source you control deals noncombat damage to an opponent, you draw that many cards" makes (a309 game 13: Galazeth Prismari cast Dragon\'s Approach beside Niv-Mizzet, Visionary, 18 cards a cast, decked)');
+row("Niv-Mizzet, Visionary", () => {
+  for (const lib of [5, 8]) {
+    const { H, g, log } = turn(['Niv-Mizzet, Visionary', "Dragon's Approach", 'Mountain x4', 'Hill Giant x20'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', 3); H.put('me:Niv-Mizzet, Visionary'); H.put("me:Dragon's Approach", 'hand');
+      while (g.you.library.length > lib + 1) g.move(g.you.library[g.you.library.length - 1], 'exile');
+    });
+    const cast = log.some(s => /cast Dragon's Approach/.test(s));
+    check(`${lib} cards left after the draw, two opponents (6 cards): ${lib < 6 ? 'held' : 'cast'}`, cast === lib >= 6 && !g.lost, log.filter(s => /Approach|draws|empty/.test(s)));
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
