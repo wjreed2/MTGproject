@@ -1139,5 +1139,17 @@ row('Ichneumon Druid', () => {
   check('at 4 life under Ichneumon Druid: one Shock at most, alive', n <= 1 && g.you.life > 0, [n, g.you.life, log.filter(s => /Shock|Ichneumon/.test(s))]);
   check('no gap', H.skips().length === 0, H.skips());
 });
+console.log('"Untap all lands you control" is cast as a ritual only when the mana it makes again buys a card the mana left could not (a313 game 50: Rude Awakening cast for 5 at 1 life holding a 10-drop it still could not cast)');
+row('Rude Awakening', () => {
+  for (const lands of [6, 9]) {
+    const { H, log } = turn(['Rude Awakening', 'Apex Devastator', 'Forest x12', 'Hill Giant x20'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Forest', lands); H.put('me:Rude Awakening', 'hand'); H.put('me:Apex Devastator', 'hand');
+      g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile'));
+    });
+    const untap = log.some(s => /^\[1\]     untap /.test(s));
+    if (lands === 6) check('six Forests: no untap for nothing', !untap, log.filter(s => /cast|untap/.test(s)));
+    else check('nine Forests: Rude Awakening is still cast (its untap reaches Apex Devastator)', untap, log);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
