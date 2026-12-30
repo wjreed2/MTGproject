@@ -1,4 +1,5 @@
 'use strict';
+const MN = require('./mode_name');   // a mode's or ability word's name before its " — " (u: names with a comma)
 // Shared by the P20 readers (bounce, tuck, tap, untap): an ability's text cut into the clauses that do one thing, and each
 // effect of one op given the clause it was filed from (its own words, or, when the data gave it none, the next clause of the
 // ability with the op's verb that no other effect of that op claimed).
@@ -24,7 +25,7 @@ function sentences(at) {
   // (T326, U.S.S. Enterprise-C: no break after a one-letter abbreviation, "u.s.s. enterprise-c enters"; "scry x." still ends one)
   return body.split(/(?<=\.)(?<!(?:^|[^a-z])[a-wyz]\.)\s+|\s*•\s*|\n|(?<=—)\s+(?=[a-z])/).map(s => s.trim()).filter(Boolean).map(s => s
     .replace(/^[^:"]*?:\s+/, m => (/[{}]|^[+−-]?\d|\b(?:sacrifice|discard|pay|tap|untap|exile|remove|return|put|reveal|collect|forage)\b/.test(m) ? '' : m))
-    .replace(/^[ivx]+(?:, [ivx]+)* — /, '').replace(/^[a-z' ]+ — /, '')
+    .replace(/^[ivx]+(?:, [ivx]+)* — /, '').replace(MN.HEAD, MN.cut)
     .replace(/^(?:when|whenever|at the beginning of|at end of|at the end of)\b[^,]*, (?:if [^,]*, )?/, '')
     .trim()).filter(Boolean);
 }

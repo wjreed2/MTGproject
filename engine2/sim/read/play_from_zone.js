@@ -1,4 +1,5 @@
 'use strict';
+const MN = require('./mode_name');   // a mode's or ability word's name before its " — " (u: names with a comma)
 // Reader for the part play_from_zone and the cast permissions that go with it (P15, 9 Dec): every wording decision about
 // what may be played or cast, from where, by whom, for how long and at what cost is made here, once, when the card is
 // loaded. The handler (effects.js OPS.play_from_zone and the play_from_zone cases of runList), the standing permissions
@@ -1346,7 +1347,7 @@ function staticOf(w, at, dt, def) {
   // e2 (Arcade Gannon: "For Auld Lang Syne — Once during each of your turns, you may cast an artifact or Human spell from your graveyard
   // with mana value less than or equal to the number of quest counters on ~."): once in each of your turns, its mana value capped by
   // that amount as it is cast (rules.js classifyStatic st.mvAmt, counted from the source)
-  { const og = /^(?:[a-z' ]+ — )?once during each of your turns, you may cast (?:a|an) ([a-z]+(?: or [a-z]+)*) spell from your graveyard with mana value less than or equal to (.+?)\.?$/.exec(lc(at || ''));
+  { const og = MN.head(/once during each of your turns, you may cast (?:a|an) ([a-z]+(?: or [a-z]+)*) spell from your graveyard with mana value less than or equal to (.+?)\.?$/).exec(lc(at || ''));
     if (og) { const am = mvAmt([null, og[2]], def); return am ? { kind: 'cast_from', zone: 'graveyard', once: true, yourTurn: true, lands: false, words: og[1].split(' or '), mvAmt: am } : null; } }
   // T225: "Once during each of your turns, you may cast a spell from your hand by paying life equal to its mana value rather than
   // paying its mana cost" (Access Maze): once in each of your turns, for life (Game#castFromOptions zone 'hand', st.life)

@@ -7880,6 +7880,14 @@ class Game {
       if ((o.sick && !this.hasKw(o, 'haste')) || this.hasKw(o, 'defender') || !(this.chars(o).power > 0)) continue;
       s.late = 1;
     }
+    // mix375 g10 (Forge of Heroes, "{T}: Choose target commander that entered this turn …", tapped for {C} to cast our commander
+    // beside Forests that paid it as well): for the AI, a permanent with a {T} ability that is not a mana ability is a source used
+    // after the others, kept for that ability
+    if (!this.isHuman) for (const s of out) {
+      const o = s && s.obj;
+      if (!o || s.noTap || s.handCard || o.zone !== 'battlefield' || o.tapped || o.neutered) continue;
+      if ((o.def.activated || []).some(r => r && r.a && r.a.cost && r.a.cost.tap)) s.late = Math.max(s.late || 0, 1);
+    }
     // house C44, C52 (mana.js planOnce): a source that is sacrificed as it is used costs what is lost. A token goes before a card,
     // a noncreature card before a creature card (Ygra's Foods under Ninja Pizza: real creatures were sacrificed with Food tokens
     // left). A sacrifice an opponent's permanent punishes ("whenever an opponent sacrifices a noncreature token, that player gets two

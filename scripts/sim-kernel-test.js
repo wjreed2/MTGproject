@@ -1895,7 +1895,8 @@ console.log('myriad equipment picks its host');
   const lord = card('Test Lord', { mana_cost: '{5}', types: T(['Creature'], ['Avatar'], ['Legendary']), colors: ['B'], pt: { power: '7', toughness: '6' } });
   const rider = card('Test Rider', { mana_cost: '{2}', types: T(['Creature'], ['Wraith']), colors: ['B'], pt: { power: '1', toughness: '2' }, abilities: [{ kind: 'triggered', trigger: { event: 'etb', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'draw', n: { kind: 'fixed', value: 1 }, target: { who: 'you' } }], text: 'When this creature enters, draw a card.' }] });
   const blaze = card('Test Blaze', { mana_cost: '{X}{R}', types: T(['Enchantment']), colors: ['R'], abilities: [{ kind: 'triggered', trigger: { event: 'etb', subject: { or_self: true }, controller_scope: 'you' }, effects: [{ op: 'damage', n: { kind: 'x' }, target: { who: 'any', object: { types: ['creature'], all: true } } }], text: 'When this enchantment enters, it deals X damage to each creature.' }] });
-  const deck = Object.assign({}, synth, { cards: synth.cards.concat([blade, lord, rider, blaze]) });
+  const purge = card('Test Purge', { mana_cost: '{X}{R}', types: T(['Sorcery']), colors: ['R'], abilities: [{ kind: 'static', effects: [{ op: 'choose', choice: 'color', target: { who: 'you' } }, { op: 'damage', n: { kind: 'x' }, target: { who: 'any', object: { types: ['creature'], all: true, text: 'of the chosen color' } } }], text: 'Choose a color. Test Purge deals X damage to each creature of the chosen color.' }] });
+  const deck = Object.assign({}, synth, { cards: synth.cards.concat([blade, lord, rider, blaze, purge]) });
   const seats = [0, 1].map(i => ({ deck: sim.loadDeck(deck), name: 'P' + (i + 1), pilot: sim.makePilot({}) }));
   const t = new Table(seats, { rng: sim.mulberry32(5), trace: true });
   const g = t.games[0];
@@ -1911,6 +1912,9 @@ console.log('myriad equipment picks its host');
   check('X sweeper that would kill our small creature for theirs: not cast (X = 0)', g.pilot.chooseCastX(g, bz, 6) === 0, g.pilot.chooseCastX(g, bz, 6));
   g.move(r, 'graveyard'); g.flush();
   check('…with our 7/6 alone against their 1/2: X = 2, not all six', g.pilot.chooseCastX(g, bz, 6) === 2, g.pilot.chooseCastX(g, bz, 6));
+  // Sudden Demise ("X damage to each creature of the chosen color"): what it hits is chosen as it resolves, so X is not sized.
+  const pg = g.you.library.find(x => x.def.name === 'Test Purge');
+  check('…an X sweep over "the chosen color" is left alone: all of X', g.pilot.chooseCastX(g, pg, 6) === 6, g.pilot.chooseCastX(g, pg, 6));
 }
 
 console.log('prowl');

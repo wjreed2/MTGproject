@@ -1,4 +1,5 @@
 'use strict';
+const MN = require('./mode_name');   // a mode's or ability word's name before its " — " (u: names with a comma)
 const PORTENT = /\breveal the top x cards of your library\. for each card type, you may exile a card of that type from among them\. put the rest into your graveyard\. you may cast a spell from among the exiled cards without paying its mana cost if you exiled four or more cards this way\. then put the rest of the exiled cards into your hand\.?$/;   // c5c34c
 const ALLURE = /\ban opponent exiles a nonland card from among them, then you put the rest into your hand\. that opponent may cast the exiled card without paying its mana cost\.?$/;
 // Reader for the part exile (P10, 9 Dec): every wording decision about an exile effect is made here, once, when the card is
@@ -62,7 +63,7 @@ const num = w => (w == null ? null : /^\d+$/.test(w) ? +w : NUM[w] != null ? NUM
 function clausesOf(at) {
   const body = lc(at).replace(/\([^)]*\)/g, '');
   return body.split(/(?<=\.)\s+|\s*•\s*|\n|:\s+/).map(s => s.trim()).filter(s => /\bexiles?\b|\bairbend\b/.test(s))
-    .map(s => s.replace(/^[a-z' ]+ — /, '').replace(/^(?:when|whenever|at the beginning of|at end of)\b[^,]*, (?:if [^,]*, )?(?=(?:you may |then )?(?:exile|each|target|that|its|search|look|choose|you choose|airbend)\b)/, '').trim());
+    .map(s => s.replace(MN.HEAD, MN.cut).replace(/^(?:when|whenever|at the beginning of|at end of)\b[^,]*, (?:if [^,]*, )?(?=(?:you may |then )?(?:exile|each|target|that|its|search|look|choose|you choose|airbend)\b)/, '').trim());
 }
 
 function listOf(effs, out) {

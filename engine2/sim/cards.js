@@ -1,4 +1,5 @@
 'use strict';
+const MN = require('./read/mode_name');   // a mode's or ability word's name before its " — " (u: names with a comma)
 // engine2/sim — turn a CardIR (+ oracle row) into a CardDef the kernel can run.
 // Pure. Tolerant of the LLM-extracted IR's inconsistencies ("R" vs "{R}", "creature" vs
 // "Creature — Goblin"); anything it cannot normalise is left for the kernel to skip + log.
@@ -2192,7 +2193,7 @@ function finishDef(def) {
     if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'lifeloss' && /^whenever another player loses the game, /i.test(String(a.text || '').trim())) a.trigger = { event: 'player_lost', controller_scope: 'any', condition: null, who: 'any' };
     // trip3 (Shinryu, Transcendent Rival): "When the chosen player loses the game, …" filed as a state trigger: the player_lost event
     // (Table#eliminate) of the player the permanent chose (obj.chosenPlayer; Game#_emit who 'chosen')
-    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'state_trigger' && /^(?:[a-z' ]+ — )?when the chosen player loses the game, /i.test(String(a.text || '').trim()) && (def.abilities || []).some(b => b && b !== a && /\bchoose an opponent\b/i.test(String(b.text || '')))) a.trigger = { event: 'player_lost', controller_scope: 'any', condition: null, who: 'chosen' };
+    if (a.kind === 'triggered' && a.trigger && a.trigger.event === 'state_trigger' && MN.head(/when the chosen player loses the game, /, 'i').test(String(a.text || '').trim()) && (def.abilities || []).some(b => b && b !== a && /\bchoose an opponent\b/i.test(String(b.text || '')))) a.trigger = { event: 'player_lost', controller_scope: 'any', condition: null, who: 'chosen' };
     // a306 g36 (Miss Highwater): "Whenever ~ deals combat damage to a player who doesn't have a contract counter, they may discard their
     // hand. If they do, they draw seven cards and get a contract counter. For as long as they have a contract counter, when they lose the
     // game, for each artifact and creature they controlled, create a token that's a copy of it.": one step (effects.js contract_wheel);
@@ -3001,7 +3002,7 @@ function keywordTriggers(def) {
       const t = e.text, tg = { who: 'any', object: Object.assign({ types: ['permanent'] }, /\bor suspended card\b/i.test(t) ? { orSusp: true } : {}), n_targets: 1 }; for (const k of Object.keys(e)) delete e[k]; Object.assign(e, { op: 'put_counter', counter_kind: 'chosen', n: { kind: 'fixed', value: 1 }, target: tg, text: t }); }
     // e2 (Arcade Gannon): "Once during each of your turns, you may cast an artifact or Human spell from your graveyard with mana value
     // less than or equal to …" filed as a modal of one permission per kind: the one standing permission (read/play_from_zone.js)
-    if (e && e.op === 'modal' && e.modes && (e.modes.options || []).length && e.modes.options.every(o => [].concat(o).every(x => x && x.op === 'play_from_zone')) && /^(?:[a-z' ]+ — )?once during each of your turns, you may cast an? [a-z]+(?: or [a-z]+)+ spell from your graveyard with mana value less than or equal to [^.]+\.?$/i.test(String(r.a.text || '').trim())) {
+    if (e && e.op === 'modal' && e.modes && (e.modes.options || []).length && e.modes.options.every(o => [].concat(o).every(x => x && x.op === 'play_from_zone')) && MN.head(/once during each of your turns, you may cast an? [a-z]+(?: or [a-z]+)+ spell from your graveyard with mana value less than or equal to [^.]+\.?$/, 'i').test(String(r.a.text || '').trim())) {
       for (const k of Object.keys(e)) delete e[k]; Object.assign(e, { op: 'play_from_zone', zone_from: 'graveyard', target: { who: 'you' }, text: String(r.a.text).trim() }); }
     // e2 (Jhoira's Timebug): "If that permanent or card has a time counter on it, you may remove a time counter from it or put another
     // time counter on it." filed as a branch on a two-mode modal: one put_counter (read/put_counter.js 'time_one')

@@ -1,4 +1,5 @@
 'use strict';
+const MN = require('./mode_name');   // a mode's or ability word's name before its " — " (u: names with a comma)
 // P31e trigger:becomes_monstrous. "When this creature becomes monstrous", "when <its name> becomes monstrous", "when this
 // creature enters or becomes monstrous" (read/monstrosity.js gives the enters half its own record). Read once into
 // rec.a.trigger.rdMon; Game#_emit decides from it only: the event is the source itself becoming monstrous (OPS.monstrosity
@@ -17,7 +18,7 @@ function read(rec, def) {
   if (!tr) return { unread: '(no trigger)' };
   const key = String(rec.a.text || '');
   if (tr.rdMon && tr.rdMon.key === key) return tr.rdMon;
-  const l = lc(String(rec.a.text || '').split('\n')[0]).replace(/^[a-z' ]+ — /, '');
+  const l = lc(String(rec.a.text || '').split('\n')[0]).replace(MN.HEAD, MN.cut);
   const m = /^when (.+?) (?:enters or )?becomes monstrous,/.exec(l);
   const rd = m && (m[1] === 'this creature' || m[1] === '~' || names(def).includes(m[1])) ? { self: true } : { unread: (m ? m[0] : l).slice(0, 120) };
   Object.defineProperty(rd, 'key', { value: key, enumerable: false });

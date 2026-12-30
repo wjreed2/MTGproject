@@ -3390,5 +3390,25 @@ row('Waking Nightmare: worth the cards an opponent discards', () => {
   }
 });
 
+row('a mode whose name holds a comma is read: Dathon and Picard at El-Adrel\'s "Shaka, When the Walls Fell" makes each opponent sacrifice (mix409 g6, nothing sacrificed)', () => {
+  const H = mk({ me: ['Dathon and Picard at El-Adrel', 'Plains x8'], op: ['Sol Ring', 'Plains x8'], op2: ['Arcane Signet', 'Plains x8'] }, { ai: true, cards });
+  H.put('op:Sol Ring'); H.put('op2:Arcane Signet');
+  H.cast('me:Dathon and Picard at El-Adrel', { modes: [1] });
+  check('both opponents\' artifacts sacrificed', !H.G('op').bf.some(o => o.def.name === 'Sol Ring') && !H.G('op2').bf.some(o => o.def.name === 'Arcane Signet'), H.log(/sacrific|Dathon/, 10));
+});
+
+row('a mode\'s or chapter\'s name holding a comma is one name to every reader (read/mode_name.js): Test of Loyalty\'s "Plain, Simple Garak", Balance of Terror\'s "II, III"; a rules sentence before its dash is kept', () => {
+  const MN = require('../engine2/sim/read/mode_name'), { buildDef } = require('../engine2/sim/cards'), RX = require('../engine2/sim/read/exile');
+  const cases = [['• shaka, when the walls fell — each opponent sacrifices', 'each opponent sacrifices'], ['plain, simple garak — exile target card', 'exile target card'], ['ii, iii — exile up to one', 'exile up to one'],
+    ['coven — whenever', 'whenever'], ['whenever this creature attacks, choose one — x', null], ['at the beginning of combat on your turn, each opponent faces a villainous choice — x', null], ["target creature's owner shuffles it into their library, then faces a villainous choice — x", null]];
+  for (const [t, want] of cases) check('strip: ' + t, MN.strip(t) === (want == null ? t : want), MN.strip(t));
+  const words = name => { const d = buildDef(cards.find(c => c.name === name)), out = [];
+    const walk = (l, a) => { for (const e of [].concat(l || [])) { if (!e) continue; if (e.op === 'exile') { const r = RX.read(e, a, d); if (r) out.push(r.words); } if (e.sub) walk(e.sub, a); if (e.modes && e.modes.options) e.modes.options.forEach(o => walk(o, a)); } };
+    for (const k of ['statics', 'triggers']) for (const r of d[k] || []) walk((r.a || r).effects, r.a || r); return out; };
+  const tl = words('Test of Loyalty'), bt = words('Balance of Terror');
+  check('Test of Loyalty: its exile\'s words without the mode\'s name', tl.includes('exile target card from a graveyard'), tl);
+  check('Balance of Terror: its chapter II, III exile\'s words without the chapters', bt.includes('exile up to one other target permanent you control'), bt);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

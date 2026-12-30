@@ -1,4 +1,5 @@
 'use strict';
+const MN = require('./mode_name');   // a mode's or ability word's name before its " — " (u: names with a comma)
 // Reader for the part cant_lose (P26e, 10 Dec): "you can't lose the game", "your opponents can't win the game", "you don't
 // lose the game for having 0 or less life" (104.3a-b; 104.3, 704.5a), read once when the card is loaded. Table#cantLose /
 // Table#cantWin read the fields of permanents' statics; OPS.cant_lose (a spell: "... this turn") records a ban for the turn.
@@ -39,7 +40,7 @@ function read(e, a, def) {
   const own = lc(e.text).replace(/\.$/, '');
   const at = lc(a && a.text).replace(/"[^"]*"/g, x => x.slice(1, -1));
   let s = '';
-  const hits = sentences(at).map(x => x.replace(/\.$/, '').replace(/^[a-z' ]+ — /, '')).filter(x => VERB.test(x));
+  const hits = sentences(at).map(x => x.replace(/\.$/, '').replace(MN.HEAD, MN.cut)).filter(x => VERB.test(x));
   if (own && VERB.test(own)) s = hits.find(x => x.includes(own)) || own;
   else if (hits.length === 1) s = hits[0];
   const key = s + '|' + own + '|' + ((def && def.name) || '');

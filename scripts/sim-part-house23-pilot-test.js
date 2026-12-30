@@ -4453,6 +4453,84 @@ row('an activation aimed at a commander, none on the battlefield fitting its wor
     check(cmd ? 'commander cast this turn: Forge activated, a +1/+1 counter on it' : 'no commander: Forge not activated', cmd ? act && !!elves && ((elves.counters || {})['+1/+1'] || 0) === 1 : !act, r.log);
   }
 });
+row('a swap of an artifact a player controls for an artifact card in that player\'s graveyard is not activated with no player holding both: Goblin Welder (mix301 g15, 188 activations in the mix logs that did nothing)', () => {
+  for (const mine of [false, true]) {
+    const r = turn(['Goblin Welder', 'Solemn Simulacrum', 'Sol Ring', 'Mountain x20'], mine ? ['Plains x8'] : ['Sol Ring', 'Plains x8'], (H, g) => { lands(H, 1, 'Mountain'); const w = H.put('me:Goblin Welder'); w.sick = false; const s = g.you.library.concat(g.you.exile).find(o => nm(o) === 'Solemn Simulacrum'); g.move(s, 'graveyard'); if (mine) H.put('me:Sol Ring'); else H.put('op:Sol Ring'); });
+    const act = did(r.log, /activate Goblin Welder/);
+    check(mine ? 'our Sol Ring and our Solemn Simulacrum card: activated, the Simulacrum returned' : 'their Sol Ring, our Solemn card: not activated', mine ? act && r.g.bf.some(o => nm(o) === 'Solemn Simulacrum') : !act, r.log);
+  }
+});
+row('an exile of any number of cards from our hand, the draws counted on it, is not activated with our hand empty: Scroll Rack (mix307 g10, 41 activations in the mix logs that did nothing)', () => {
+  for (const held of [false, true]) {
+    const r = turn(['Scroll Rack', 'Mountain x20'], ['Plains x8'], (H, g) => { lands(H, 2, 'Mountain'); H.put('me:Scroll Rack'); if (held) for (let i = 0; i < 2; i++) g.move(g.you.library.find(o => nm(o) === 'Mountain'), 'hand'); });
+    check(held ? 'two Mountains held: Scroll Rack activated' : 'hand empty after the land drop: Scroll Rack not activated', held ? did(r.log, /activate Scroll Rack/) : !did(r.log, /activate Scroll Rack/), r.log);
+  }
+});
+row('a permanent with a {T} ability that is not a mana ability pays last: Forge of Heroes beside six Forests casting a Craw Wurm commander gets to put its counter on it (mix375 g10)', () => {
+  let W = null;
+  const { log } = turn(['Craw Wurm', 'Forge of Heroes', 'Forest x8', 'Hill Giant x10'], ['Island x8'], (H, g) => {
+    H.put('me:Forge of Heroes'); lands(H, 6, 'Forest');
+    for (const o of g.you.library.filter(o => o.def.isLand)) g.move(o, 'exile');
+    W = g.you.library.find(o => nm(o) === 'Craw Wurm'); g.move(W, 'command'); W.isCommander = true; g.commander = W; });
+  check('the Forests pay for the Wurm, Forge puts its counter on it', W.zone === 'battlefield' && ((W.counters || {})['+1/+1'] || 0) === 1, [W.zone, W.counters, log.filter(s => /cast|activate|target/.test(s))]);
+});
+row('a land whose mana asks for more lands than we will have gives nothing yet: Temple of the False God is not the second land over Rogue\'s Passage with Everflowing Chalice in hand; with four lands out it is played (mix409 g22)', () => {
+  for (const out of [1, 4]) {
+    const { log } = turn(['Temple of the False God', "Rogue's Passage", 'Everflowing Chalice', 'Mountain x8', 'Hill Giant x10'], ['Island x8'], (H, g) => {
+      lands(H, out, 'Mountain');
+      for (const n of ['Temple of the False God', "Rogue's Passage", 'Everflowing Chalice']) g.move(g.you.library.find(o => nm(o) === n), 'hand');
+      for (const o of g.you.library.filter(o => o.def.isLand)) g.move(o, 'exile'); });
+    if (out === 1) check('one Mountain out: Rogue\'s Passage, then Chalice for 2', did(log, /play Rogue's Passage/) && did(log, /cast Everflowing Chalice/), log.filter(s => /play|cast/.test(s)));
+    else check('four Mountains out: Temple of the False God (two mana now)', did(log, /play Temple of the False God/), log.filter(s => /play|cast/.test(s)));
+  }
+});
+row('a land whose mana ability makes no more than it takes adds nothing: with two Swamps out, a Swamp over Cabal Coffers and Black Market Connections cast (mix409 g22)', () => {
+  const { log } = turn(['Cabal Coffers', 'Black Market Connections', 'Swamp x8', 'Hill Giant x10'], ['Island x8'], (H, g) => {
+    lands(H, 2, 'Swamp');
+    for (const n of ['Cabal Coffers', 'Swamp', 'Black Market Connections']) g.move(g.you.library.find(o => nm(o) === n), 'hand');
+    for (const o of g.you.library.filter(o => o.def.isLand)) g.move(o, 'exile'); });
+  check('Swamp played, Black Market Connections cast', did(log, /play Swamp/) && did(log, /cast Black Market Connections/), log.filter(s => /play|cast/.test(s)));
+});
+row('a spell that taps every creature our opponents control is cast before our attack: Cone of Cold beside two ready Hill Giants, an opponent\'s Craw Wurm untapped; with no ready attacker it waits (mix410 g15)', () => {
+  for (const ng of [2, 0]) {
+    const { H, log } = turn(['Cone of Cold', 'Island x8', 'Hill Giant x10'], ['Craw Wurm', 'Island x8'], (H, g) => {
+      lands(H, 5, 'Island'); for (let i = 0; i < ng; i++) { const o = H.put('me:Hill Giant'); o.sick = false; }
+      H.put('op:Craw Wurm'); g.move(g.you.library.find(o => nm(o) === 'Cone of Cold'), 'hand');
+      for (const o of g.you.library.filter(o => o.def.isLand)) g.move(o, 'exile'); });
+    const i = log.findIndex(s => /cast Cone of Cold/.test(s)), j = log.findIndex(s => /attack with/.test(s));
+    if (ng) check('cast in the first main phase, then both Giants attack unblocked', i >= 0 && j > i && H.G('op').you.life === 34, [log.filter(s => /cast|attack|tap/.test(s)), H.life()]);
+    else check('no ready attacker: held', i < 0, log.filter(s => /cast/.test(s)));
+  }
+});
+row('a grant to cast a target card from our graveyard this turn is not activated with too little mana left to cast it: Emry, Lurker of the Loch with Nettlecyst ({3}) there (mix401 g8, 259 of 551 aimed activations in the mix logs never cast their card)', () => {
+  for (const n of [1, 3]) {
+    const r = turn(['Emry, Lurker of the Loch', 'Nettlecyst', 'Plains x20'], ['Plains x8'], (H, g) => { lands(H, n, 'Plains'); const e = H.put('me:Emry, Lurker of the Loch'); e.sick = false; g.move(g.you.library.concat(g.you.exile).find(o => nm(o) === 'Nettlecyst'), 'graveyard'); });
+    const act = did(r.log, /activate Emry/);
+    check(n === 1 ? 'two lands: Emry not activated' : 'four lands: activated, Nettlecyst cast', n === 1 ? !act : act && did(r.log, /cast Nettlecyst/), r.log);
+  }
+});
+row('an ability that only searches our library is not activated with no card there its words fit: Captain Sisay with no legendary card left (mix402-409: 15 activations finding nothing)', () => {
+  for (const left of [false, true]) {
+    const r = turn(['Captain Sisay', 'Plains x20'].concat(left ? ['Isamaru, Hound of Konda x2'] : []), ['Plains x8'], (H, g) => { lands(H, 2, 'Plains'); const c = H.put('me:Captain Sisay'); c.sick = false; });
+    const act = did(r.log, /activate Captain Sisay/);
+    check(left ? 'Isamaru in the library: activated' : 'no legendary card left: not activated', left ? act : !act, r.log);
+  }
+});
+row('a doubling of one creature\'s power is not cast with no creature of ours above 0 power: Unleash Fury beside only Rograkh, Son of Rohgahh 0/1 (mix405 g15)', () => {
+  for (const bears of [false, true]) {
+    const r = turn(['Unleash Fury', 'Rograkh, Son of Rohgahh', 'Grizzly Bears', 'Mountain x20'], ['Plains x8'], (H, g) => { lands(H, 3, 'Mountain'); const o = H.put('me:Rograkh, Son of Rohgahh'); o.sick = false; if (bears) { const b = H.put('me:Grizzly Bears'); b.sick = false; } g.move(g.you.library.concat(g.you.exile).find(x => nm(x) === 'Unleash Fury'), 'hand'); });
+    const cast = did(r.log, /cast Unleash Fury/);
+    check(bears ? 'Grizzly Bears out: Unleash Fury not on Rograkh' : 'only Rograkh: Unleash Fury not cast', bears ? !r.log.some((x, i) => /cast Unleash Fury/.test(x) && /targeting Rograkh/.test(r.log[i + 1] || '')) : !cast, r.log);
+  }
+});
+row('a required "return a permanent you control" may take a tapped land with four lands out and a land in hand: Kor Skyfisher cast at five Plains, its land drop made (mix412 g23)', () => {
+  const { g, log } = turn(['Kor Skyfisher', 'Plains x8', 'Hill Giant x10'], ['Island x8'], (H, g) => {
+    lands(H, 4, 'Plains');
+    for (const n of ['Kor Skyfisher', 'Plains', 'Plains']) g.move(g.you.library.find(o => nm(o) === n), 'hand');
+    for (const o of g.you.library.filter(o => o.def.isLand)) g.move(o, 'exile'); });
+  const k = g.bf.find(o => nm(o) === 'Kor Skyfisher');
+  check('Skyfisher stays on the battlefield, a Plains back in hand', !!k && g.you.hand.filter(o => nm(o) === 'Plains').length === 2, [log.filter(s => /play|cast|return|bounce/.test(s)), g.you.hand.map(nm)]);
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

@@ -1,4 +1,5 @@
 'use strict';
+const MN = require('./mode_name');   // a mode's or ability word's name before its " — " (u: names with a comma)
 // P53 ability words (207.2c: an ability word has no rules meaning). The card data lists them as keywords (threshold,
 // delirium, raid, …), so the lock gives each card the part keyword:<word>. What the word names is always one of three
 // things another reader already reads: a CONDITION (read/branch.js: "if there are seven or more cards in your graveyard",
@@ -72,7 +73,7 @@ const AWB = require('./trigger_gains_ability_word_bonus');
 const RA = require('./activated');
 const UNDERGROWTH = /\b(?:the number of|for each) creature cards? in your graveyard\b/i;
 // The record of one printed line (its first 40 letters, ability word and punctuation aside) in the def's lists.
-const keyOf = s => lc(s).replace(/^[a-z' ]+ \u2014 /, '').replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 40);
+const keyOf = s => lc(s).replace(MN.HEAD, MN.cut).replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 40);
 function recOf(def, line, kinds) {
   const k = keyOf(line); if (!k) return null;
   for (const kind of kinds) for (const r of def[kind] || []) if (r && r.a && keyOf(r.a.text) === k) return { kind, r };

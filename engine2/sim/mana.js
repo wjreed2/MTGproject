@@ -160,7 +160,7 @@ function planOnce(cost, pool, sources, poolOk) {
   take(x => used.has(x.src));
   // Prefer sources that leave no waste: a 2-unit source only when 2+ generic remain.
   for (const s of order) { if (generic <= 0) break; if (used.has(s) || s.oneShot) continue;
-    if (s.units.length <= generic && s.units.every(u => u === 'C')) take(x => x.src === s); }
+    if (s.units.length <= generic && !s.late && s.units.every(u => u === 'C')) take(x => x.src === s); }   // (a late source: Game#sources)
   for (const s of order) { if (generic <= 0) break; if (used.has(s)) continue; if (s.units.length <= generic) take(x => x.src === s); }
   take(() => true);
   if (generic > 0) return null;

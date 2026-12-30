@@ -1,4 +1,5 @@
 'use strict';
+const MN = require('./mode_name');   // a mode's or ability word's name before its " — " (u: names with a comma)
 // Reader for the part roll_die (P26c, 10 Dec): how many dice of how many sides, which result counts, and the result table
 // (706), read once when the card is loaded. effects.js OPS.roll_die and rollDiceN read e.rd / def.diceAdvantage only:
 //
@@ -66,7 +67,7 @@ function read(e, a, def) {
   const own = lc(e.text).replace(/\.$/, '').replace(/\.\s+\d+\s*[—|].*$/, '');   // (e2 Six-Sided Die: the result rows filed in the roll's own words)
   let s = own && VERB.test(own) ? own : '';
   if (!s && a && a.text) { const hit = sentences(String(a.text).split('\n')[0]).map(x => x.replace(/\.$/, '')).filter(x => VERB.test(x)); if (hit.length === 1) s = hit[0]; }
-  if (a && a.kind === 'replacement' && a.text) s = lc(a.text).replace(/^[a-z' ]+ — /, '').replace(/\.$/, '');
+  if (a && a.kind === 'replacement' && a.text) s = lc(a.text).replace(MN.HEAD, MN.cut).replace(/\.$/, '');
   if (!s && !lc(a && a.text) && !own && e.sides > 0) s = 'roll a d' + e.sides;   // no words anywhere: the data's fields alone
   const key = s + '|' + ((def && def.name) || '');
   if (e.rd && e.rd.key === key) return e.rd;

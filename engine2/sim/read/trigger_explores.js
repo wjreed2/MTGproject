@@ -1,4 +1,5 @@
 'use strict';
+const MN = require('./mode_name');   // a mode's or ability word's name before its " — " (u: names with a comma)
 // POOLB trigger:explores. "Whenever a creature you control explores[ a land card | a nonland card], ..." (Wildgrowth Walker,
 // Merfolk Cave-Diver, Lurking Chupacabra, Shadowed Caravel, Nicanzil) and "Whenever this creature explores, ...". 701.44a: a
 // creature explores (effects.js explore emits 'explores' { obj: the creature, card: the revealed card, land } on its
@@ -13,7 +14,7 @@ function read(rec, def) {
   if (!tr) return { unread: '(no trigger)' };
   const text = String(rec.a.text || ''), key = text + '\u0001' + (def && def.name ? def.name : '');
   if (tr.rdExplores && tr.rdExplores.key === key) return tr.rdExplores;
-  const l = lc(text.split('\n')[0]).replace(/^[a-z' ]+ — /, '');
+  const l = lc(text.split('\n')[0]).replace(MN.HEAD, MN.cut);
   const m = HEAD.exec(l);
   const nm = lc(def && def.name ? String(def.name).split(' // ')[0] : ''), short = nm.split(',')[0].trim();
   let rd;

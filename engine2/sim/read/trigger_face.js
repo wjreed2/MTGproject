@@ -1,4 +1,5 @@
 'use strict';
+const MN = require('./mode_name');   // a mode's or ability word's name before its " — " (u: names with a comma)
 // P47 trigger:transforms and trigger:turned_face_up, one reader (the card data files most "is turned face up" heads under
 // 'transforms', and a few other heads too). Read once per trigger (rec.a.trigger.rdFace); Game#_emit decides from it only.
 //   rd = { hear: ['transforms'] | ['turned_face_up'] | ['etb', 'turned_face_up'],
@@ -35,7 +36,7 @@ function subject(s, rd) {
   return true;
 }
 function parseHead(t, names) {
-  let h = lc(t).replace(/^(?:[a-z' ]+ — )/, '');
+  let h = lc(t).replace(MN.HEAD, MN.cut);
   // a face's own name (it may hold commas: "transforms into Avacyn, the Purifier") is one word here
   (names || []).forEach((n, i) => { h = h.split('transforms into ' + n + ',').join('transforms into \u00a7' + i + ',').split('transforms into ' + n + ' and at ').join('transforms into \u00a7' + i + ' and at ').split('transforms into ' + n + ' or dies,').join('transforms into \u00a7' + i + ' or dies,'); });
   let m;

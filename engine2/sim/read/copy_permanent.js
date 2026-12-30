@@ -1,4 +1,5 @@
 'use strict';
+const MN = require('./mode_name');   // a mode's or ability word's name before its " — " (u: names with a comma)
 // Reader for the parts copy_permanent and clone (P25b, 10 Dec): every wording decision about copying a permanent (707) is
 // made here, once, when the card is loaded. The data files the same sentences under either op, so both read the same way
 // (read/clone.js re-exports this). effects.js OPS.copy_permanent / OPS.clone, read/replacement.js (the "enter as a copy"
@@ -36,7 +37,7 @@ const TYPES = new Set(['creature', 'artifact', 'enchantment', 'land', 'planeswal
 /** The "enter as a copy" sentence of a replacement → the enter reading, or { unread }. */
 function enterOf(text, def) {
   let s = lc(text).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.$/, '');
-  s = s.replace(/^[a-z' ]+ — /, '');                                       // an ability word (Callidus Assassin's "Polymorphine —")
+  s = s.replace(MN.HEAD, MN.cut);                                       // an ability word (Callidus Assassin's "Polymorphine —")
   const rd = { form: 'enter' };
   // ea806f (The Fourteenth Doctor): "… enter as a copy of <what>. If you do, it gains haste until end of turn": haste for this turn
   // only (Game#_entered: an until-end-of-turn mod), and only when it did copy something
@@ -611,11 +612,11 @@ function becomeOf(s0, def, e, prev, src) {
   const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   if (nm) s = s.split(nm).join('~');
   if (short && short.length > 2) s = s.replace(new RegExp('\\b' + esc(short) + '\\b', 'g'), '~');
-  s = s.replace(/^(?:[a-z' ]+ — )?(?:\{[^:]*|[−+]?\d+): /, '')                  // an ability word and the cost
+  s = s.replace(MN.head(/(?:\{[^:]*|[−+]?\d+): /), '')                  // an ability word and the cost
     .replace(/\. activate only (?:as a sorcery|if [^.]*|once each turn)\.?$/, '').replace(/\.$/, '');
   // T234: the trigger's own head when the effect has no words of its own ("At the beginning of combat on your turn, you may
   // have this creature become …": Cephalid Facetaker), and a duration before the subject ("until your next turn, ~ becomes …")
-  s = s.replace(/^(?:[a-z' ]+ — )?(?:at the beginning of|whenever|when) [^,]+, (?=(?:you may have |until (?:end of turn|your next turn), )?(?:this [a-z]+|it|~) become)/, '');
+  s = s.replace(MN.head(/(?:at the beginning of|whenever|when) [^,]+, (?=(?:you may have |until (?:end of turn|your next turn), )?(?:this [a-z]+|it|~) become)/), '');
   if (/^if you do, /.test(s) && ((e && e.condition && /^if you do$/i.test(String(e.condition.text || '').trim().replace(/[.,]$/, ''))) || (prev && /^you may /i.test(String(prev.text || '').trim())))) s = s.slice(11);   // (T326: Identity Thief, the branch's "if you do")
   let pre = null; { const u = /^until (end of turn|your next turn), /.exec(s); if (u) { pre = u[1]; s = s.slice(u[0].length); } }
   if (e && e.target && /\bthat crewed it this turn$/.test(lc((e.target.object || {}).text || ''))) s = s.replace(/ that crewed it this turn(?=,|$)/, '');   // c5c34c (Mindlink Mech): the target's own filter (filter.js)

@@ -1,4 +1,5 @@
 'use strict';
+const MN = require('./mode_name');   // a mode's or ability word's name before its " — " (u: names with a comma)
 // Reader for the part prevent_damage (P22, 9 Dec): every wording decision about preventing or redirecting damage is made
 // here, once, when the card is loaded. The code that applies it (engine2/sim/prevent.js, effects.js OPS.prevent_damage)
 // reads only the fields written under `e.rd`:
@@ -498,7 +499,7 @@ function sentencesOf(at, def) {
   const body = norm(at, def).replace(/"[^"]*"/g, q => q.replace(/\./g, ';'));
   return body.split(/(?<=\.)\s+|\s*•\s*|\n/).map(x => x.trim()).filter(Boolean).map(x => x
     .replace(/^[^:"]*?:\s+/, m => (/[{}]|^[+−-]?\d|\b(?:sacrifice|discard|pay|tap|untap|exile|remove|return|put|reveal)\b/.test(m) ? '' : m))
-    .replace(/^[a-z' ]+ — /, '').replace(/^[ivx]+(?:, [ivx]+)+ — /, '')   // T221: a Saga's chapters "I, II — " (Summon: Alexander)
+    .replace(MN.HEAD, MN.cut).replace(/^[ivx]+(?:, [ivx]+)+ — /, '')   // T221: a Saga's chapters "I, II — " (Summon: Alexander)
     .replace(/^(?:when(?! damage is prevented this way\b)|whenever(?! damage from a creature is prevented this way\b)(?! damage from an? [a-z]+ or [a-z]+ source is prevented this way this turn\b)|at the beginning of|at end of)\b[^,]*, (?:if [^,]*, )?/, '')   // (T103: a reflexive "when damage is prevented this way" is the shield's own rider; T326 Judgment of Alexander: "whenever damage from a creature is prevented this way" too)
     .trim()).filter(Boolean);
 }
@@ -550,7 +551,7 @@ function read(e, a, def) {
   if (!rd && pick && a && a.kind === 'activated') { const cm = /^[^:.]{1,80}: (prevent .+)$/.exec(pick.x); if (cm) rd = readSentence(cm[1], ss.slice(pick.i + 1).join(' ')); }
   // T93: "If this spell was cast from exile, prevent all damage ..." (Ultimate Magic: Holy): the leading condition is the
   // branch's own (the data files the prevention under a branch with that condition text): read the rest of the sentence
-  if (!rd && pick) { const cm = /^(?:[a-z' ]+ — )?(if [^,]+), (?:instead (?=prevent\b))?(.+)$/.exec(pick.x)   /* T215: an ability word's label; "…, instead prevent …" (Winds of Qal Sisma: the branch's instead, effects.js run) */, conds = []; (function walk(l) { for (const x of l || []) { if (!x) continue; if (x.op === 'branch' && x.condition && x.condition.text && (x.sub || []).includes(e)) conds.push(lc(x.condition.text).trim()); walk(x.sub); } })((a && a.effects) || []);
+  if (!rd && pick) { const cm = MN.head(/(if [^,]+), (?:instead (?=prevent\b))?(.+)$/).exec(pick.x)   /* T215: an ability word's label; "…, instead prevent …" (Winds of Qal Sisma: the branch's instead, effects.js run) */, conds = []; (function walk(l) { for (const x of l || []) { if (!x) continue; if (x.op === 'branch' && x.condition && x.condition.text && (x.sub || []).includes(e)) conds.push(lc(x.condition.text).trim()); walk(x.sub); } })((a && a.effects) || []);
     if (cm && conds.includes(cm[1])) rd = readSentence(cm[2], ss.slice(pick.i + 1).join(' ')); }
   // T326 (Woolly Razorback): "As long as ~ has an ice counter on it, prevent all combat damage it would deal and it has defender.":
   // the keyword is the ability's grant_keyword (same condition); the prevention is the rest, "it" this permanent
@@ -703,7 +704,7 @@ function readRow(row) {
  * (creatures you control) }.
  */
 function readUnprev(text, def) {
-  const t = norm(text, def).replace(/^[a-z' ]+ — /, '').replace(/\.$/, '').trim();
+  const t = norm(text, def).replace(MN.HEAD, MN.cut).replace(/\.$/, '').trim();
   let m;
   if ((m = /^(combat )?damage can'?t be prevented( this turn)?$/.exec(t))) return { dur: m[2] ? 'turn' : 'static', combat: m[1] ? true : null, by: null };
   if (/^(?:the|that|this) damage can'?t be prevented$/.test(t)) return { dur: 'this', combat: null, by: null };
