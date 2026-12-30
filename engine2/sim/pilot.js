@@ -4225,6 +4225,11 @@ function makePilot(options) {
             if (per) for (const e of effs) if (e && e.op === 'proliferate' && !e.condition) { let t = 1; if (e.n) { try { t = F.quantity(g, e.n, { src: obj }, 1); } catch (_) { t = 1; } } pd += per * (Number.isFinite(t) ? t : 1); } }
           if ((dr > 1 || tp > 0 || pd > 1) && g.you.library.length - dr - tp - pd < 3) continue; }   // (cleanupLoss: The One Ring's draws, discarded at cleanup into a punisher)
         { const bh = branchHurt(effs); if (bh > 0 && bh >= g.you.life && !g.lifeFrozen?.()) continue; }
+        // (a321 game 73, Sliver Overlord taken by Insurrection into a deck with no Sliver: "{3}: Search your library for a Sliver card,
+        // reveal that card, put it into your hand, then shuffle", "finds nothing"): an ability that only searches our own library, with
+        // no card there its search fits
+        { const ss = effs.filter(e => e && e.op === 'search_library');
+          if (ss.length && effs.every(e => e && !e.condition && (e.op === 'search_library' || e.op === 'shuffle' || e.op === 'reveal')) && ss.every(e => searchEmpty(g, e, obj))) continue; }
         // (a321 game 31, Shepherd of Rot at 2 life with four Zombies out: "{T}: Each player loses 1 life for each Zombie on the
         // battlefield"): an unconditional loss of ours (each player's or our own, fixed or a count read now) as large as our life
         if (!lossMoot(g)) { let own = 0;

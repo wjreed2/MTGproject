@@ -1269,5 +1269,15 @@ row('Phyrexian Delver', () => {
     check(`${life} life, Corpse Augur${elves ? ' and Llanowar Elves' : ''} in the graveyard: ${cast ? 'cast' : 'held'}`, cast === (life === 9 || elves) && !g.eliminated && g.you.life > 0, [g.you.life, log.filter(s => /Delver|return/.test(s))]);
   }
 });
+console.log('An ability that only searches our library is not activated when no card there fits (a321 game 73: Sliver Overlord taken by Insurrection, "finds nothing")');
+row('Sliver Overlord', () => {
+  for (const sl of [false, true]) {
+    const { log } = turn(['Sliver Overlord', 'Gemhide Sliver', 'Hill Giant x10', 'Plains x20'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Plains', 6); H.put('me:Sliver Overlord'); if (!sl) g.move(H.find('me:Gemhide Sliver'), 'exile');
+    });
+    const n = log.filter(s => /activate Sliver Overlord: \{3\}: Search/.test(s)).length, none = log.some(s => /finds nothing/.test(s));
+    check(sl ? 'one Sliver in the library: searched once' : 'no Sliver in the library: not searched', n === (sl ? 1 : 0) && !none, log.filter(s => /Overlord|finds|search/.test(s)));
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
