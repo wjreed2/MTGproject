@@ -1099,5 +1099,17 @@ row('Quill-Blade Laureate // Twofold Intent', () => {
   check('no gap; prepared', !H.skips().length && !!q.prepared, [H.skips(), q.prepared]);
 });
 
+console.log('Brudiclad\'s "each other token you control becomes a copy of that token" is not a token whose copies are 0/0 (a336 game 32: a Threefold Thunderhulk token chosen, 175 tokens died)');
+row('Brudiclad, Telchor Engineer', () => {
+  const C = require('../engine2/sim/cards');
+  const H = table(['Hill Giant', 'Brudiclad, Telchor Engineer', 'Threefold Thunderhulk', 'Mountain x20']); const g = H.G('me');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  H.put('me:Brudiclad, Telchor Engineer'); const th = H.find('me:Threefold Thunderhulk');
+  const t = g.createToken(C.copyFace(th.def), {}); t.counters = { '+1/+1': 4 }; t.sick = false; H.settle();
+  const n0 = g.bf.filter(o => o.isToken).length;
+  H.turn('me', {});
+  check('no token dies of 0 toughness', !H.log(/dies: its toughness is 0/, 30).length && g.bf.filter(o => o.isToken).length >= n0, H.log(/Brudiclad|copies|dies/, 12));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

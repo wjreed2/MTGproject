@@ -20437,7 +20437,10 @@ function copyPermanent(g, e, ctx) {
     if (ctx.announcing) return false;
     let orig = null;
     if (rd.choose) {
-      const cands = g.bf.filter(o => !o.phasedOut && !g.isForeign(o) && (rd.choose === true ? o.isToken : kindOk(g, o, rd.choose.types)));
+      let cands = g.bf.filter(o => !o.phasedOut && !g.isForeign(o) && (rd.choose === true ? o.isToken : kindOk(g, o, rd.choose.types)));
+      // (a336 game 32: Brudiclad's "each other token you control becomes a copy of that token" chosen as a token copy of Threefold
+      // Thunderhulk, printed 0/0: 175 tokens died): the AI's original is none whose copies are creatures of 0 toughness
+      if (!g.isHuman) cands = cands.filter(o => !(o.def.isCreature && o.def.baseToughness != null && !/\*/.test(String(o.def.baseToughness)) && (parseInt(o.def.baseToughness, 10) || 0) <= 0));
       if (!cands.length) return false;
       if (rd.may && ctx.mayYesFor !== e && g.pilot.chooseMay && !g.pilot.chooseMay(g, ctx, 'you may choose a token you control: each other token you control becomes a copy of it')) return false;
       orig = (g.pilot.chooseCreatures(g, cands, 1, 'copy', Object.assign({}, ctx, { copyTarget: true })) || []).find(o => cands.includes(o)) || cands[0];
