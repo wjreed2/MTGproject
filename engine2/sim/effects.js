@@ -27180,6 +27180,15 @@ function estimate(g, list, ctx) {
       let ps = [1]; try { const cs = g.bf.filter(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && F.matches(g, e.rd.f, o, ctx && ctx.src)); ps = g.pilot.chooseSacAny(g, cs, (ctx && ctx.src) || (ctx && ctx.estDef ? { def: ctx.estDef } : undefined)) || []; } catch (_) { ps = [1]; }
       if (!ps.length) { sacNone = true; continue; }
     }
+    // (u mix368 g5 and seven more: Witherbloom Charm's "You may sacrifice a permanent. If you do, draw two cards." chosen on turn two
+    // with only lands, the AI then sacrificing none): a "may" sacrifice of one of ours the AI makes only of a spare permanent (a token, or
+    // one of mana value 1 or less that makes no mana: OPS.sacrifice_forced, the AI's may) with none such sacrifices nothing, and its
+    // "if you do" gives nothing
+    if (e.op === 'sacrifice_forced' && !sacNone && e.rd && e.rd.may && e.rd.who === 'you' && !e.rd.any && !(ctx && ctx.activated) && e.target && e.target.object && !e.target.object.all && g.bf && g.pilot && !g.pilot.chooseMay) {
+      let some = true; try { some = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && o !== (ctx && ctx.src) && !o.isCommander && (o.isToken || (o.def.mv <= 1 && !o.def.manaAbilities.length)) && F.matches(g, Object.assign({}, e.target.object, { controller: null }), o, ctx && ctx.src)); } catch (_) { some = true; }
+      if (!some) { sacNone = true; continue; }
+    }
+    if (sacNone && e.op === 'branch' && e.condition && (() => { try { return require('./read/branch').isDid(e.condition, ['you']); } catch (_) { return false; } })()) continue;
     // (u mix326 g2: Grab the Reins' "Sacrifice a creature. Grab the Reins deals damage equal to that creature's power to any target."
     // chosen with no creature of ours): a sacrifice of one of ours with none of ours there sacrifices nothing, and the amount read off
     // the creature it sacrificed (read/amount 'stat' of 'that' / 'sacrificed' / 'it') is none
@@ -27336,6 +27345,10 @@ function estimate(g, list, ctx) {
         }
         v += 3; break; }
       case 'damage': { const f = e.target && e.target.object; const w = e.target && e.target.who;
+        // (u mix373 g15 and five more: Pyre-Sledge Arsonist's "{1}, {T}: This creature deals X damage to any target, where X is the number
+        // of permanents you've sacrificed this turn" activated with none sacrificed): damage counted off a count (read/amount 'count', an X
+        // the words define or a count) that is 0 now deals none
+        if (e.n && (e.n.kind === 'count' || (e.n.kind === 'x' && e.n.formula) || e.n.kind === 'variable') && g.you && (() => { try { const r = require('./read/amount').read(e.n); if (!(e.n.kind === 'count' || (r && r.what === 'count'))) return false; return F.quantity(g, e.n, Object.assign(Object.create(ctx || {}), { announcing: true }), 1) === 0; } catch (_) { return false; } })()) break;
         if (f && f.all && f.controller !== 'opp' && (f.types || []).includes('creature')) v -= 50;      // sweeper: wrecks your own board
         // mix22 (Shellshock: "For each opponent, choose up to one target creature that player controls …", cast with no creature
         // anywhere): damage aimed only at opponents' creatures is worth nothing while none is there (and "dealt damage this way" counts none)
@@ -27415,8 +27428,10 @@ function estimate(g, list, ctx) {
         const nonPos = a => +a[0] <= 0 && +a[1] <= 0, rdShrink = !!(rdp && rdp.amount && nonPos(rdp.p) && nonPos(rdp.t) && (+rdp.p[1] < 0 || +rdp.t[1] < 0 || +rdp.p[0] < 0 || +rdp.t[0] < 0));
         // (u mix328 g24: Azula, Ruthless Firebender's "{2}{B}: Until end of turn, Azula gets +1/+1 for each experience counter you have
         // and gains menace" activated twice with no experience counter): a pump read as an amount, nothing fixed in it, is nothing while
-        // the count it is for is 0, a growth as much as a shrink (an X is not counted: it is chosen later)
-        if (rdp && !rdShrink && rdp.amount && +rdp.p[0] === 0 && +rdp.t[0] === 0 && e.n && e.n.kind !== 'fixed' && e.n.kind !== 'x' && g.you) { let q = null; try { q = F.quantity(g, e.n, Object.assign(Object.create(ctx || {}), { announcing: true }), 1); } catch (_) { q = null; } if (q === 0) break; }
+        // the count it is for is 0, a growth as much as a shrink (an X the words define is counted; one chosen later is not)
+        // (u mix370 g4: Soulshriek's "+X/+0 …, where X is the number of creature cards in your graveyard. Sacrifice that creature at the
+        // beginning of the next end step" cast with none there, Infernal Kirin given +0 and sacrificed)
+        if (rdp && !rdShrink && rdp.amount && +rdp.p[0] === 0 && +rdp.t[0] === 0 && e.n && e.n.kind !== 'fixed' && (e.n.kind !== 'x' || e.n.formula) && g.you) { let q = null; try { q = F.quantity(g, e.n, Object.assign(Object.create(ctx || {}), { announcing: true }), 1); } catch (_) { q = null; } if (q === 0) break; }
         if (rdShrink && +rdp.p[0] === 0 && +rdp.t[0] === 0 && e.n && e.n.kind !== 'fixed' && g.you) { let q = null; try { q = F.quantity(g, e.n, Object.assign(Object.create(ctx || {}), { announcing: true }), 1); } catch (_) { q = null; } if (q === 0) break; }
         if (e.op === 'pump' && (e.pump || rdShrink) && g.table && g.opps && (rdShrink || (/^-/.test(String(e.pump.t != null ? e.pump.t : e.pump.p)) && !/^\+|^[1-9]/.test(String(e.pump.p)))) && !(e.target && e.target.object && e.target.object.all) && !(e.rd && (e.rd.eachAll || e.rd.onePlayer))) {
           const f = e.target && e.target.object;

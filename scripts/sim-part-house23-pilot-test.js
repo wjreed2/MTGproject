@@ -4261,6 +4261,50 @@ row('Isochron Scepter: not activated with Counterspell imprinted and nothing to 
   }
 });
 
+row("a landfall payoff is not cast ahead of the land drop when a cast cap makes it the turn's one spell: under an opponent's Rule of Law, Mulldrifter over Hedron Crab (mix391 g11)", () => {
+  for (const law of [true, false]) {
+    const r = turn(['Hedron Crab', 'Mulldrifter', 'Island x30'], ['Rule of Law', 'Plains x8'], (H, g) => { lands(H, 5, 'Island'); H.put('me:Island', 'hand'); H.put('me:Hedron Crab', 'hand'); H.put('me:Mulldrifter', 'hand'); if (law) H.put('op:Rule of Law'); });
+    const casts = r.log.filter(s => /^\[1\] cast /.test(s));
+    check(law ? 'Rule of Law: Mulldrifter is the one spell' : 'no cap: Hedron Crab first, then Mulldrifter', law ? casts.length === 1 && /Mulldrifter/.test(casts[0]) : casts.length === 2 && /Hedron Crab/.test(casts[0]), casts);
+  }
+});
+row('an evoke whose enters-effect only aims at a spell waits for a spell: Subtlety (mix332)', () => {
+  const r = turn(['Subtlety', 'Divination', 'Island x20'], ['Shivan Dragon', 'Plains x8'], (H, g) => { H.put('op:Shivan Dragon'); H.put('me:Subtlety', 'hand'); H.put('me:Divination', 'hand'); });
+  check('Subtlety is not evoked with nothing on the stack', !did(r.log, /cast Subtlety/) && r.g.you.hand.some(o => nm(o) === 'Divination'), r.log);
+});
+row('an evoke whose enters-effect removes a target permanent waits for one to take: Ingot Chewer (mix337)', () => {
+  let r = turn(['Ingot Chewer', 'Mountain x20'], ['Plains x8'], (H, g) => { lands(H, 1, 'Mountain'); H.put('me:Ingot Chewer', 'hand'); });
+  check('Ingot Chewer is not evoked with no artifact of an opponent\'s', !did(r.log, /cast Ingot Chewer/), r.log);
+  r = turn(['Ingot Chewer', 'Mountain x20'], ['Sol Ring', 'Plains x8'], (H, g) => { lands(H, 1, 'Mountain'); H.put('op:Sol Ring'); H.put('me:Ingot Chewer', 'hand'); });
+  check('it is evoked for Sol Ring', did(r.log, /cast Ingot Chewer from evoke/) && !r.g.foreignBf().some(o => nm(o) === 'Sol Ring' && o.zone === 'battlefield'), r.log);
+});
+row("a permanent put onto the battlefield from hand whose entering draws would empty the library stays in hand: Regal Force under Last March of the Ents with nine cards left (mix394 g11)", () => {
+  for (const lib of [9, 40]) {
+    const H = mk({ me: ['Last March of the Ents', 'Regal Force', 'Llanowar Elves x6', 'Forest x60'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+    g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile'));
+    for (let i = 0; i < 6; i++) H.put('me:Llanowar Elves'); H.put('me:Regal Force', 'hand'); H.settle();
+    g.you.library.slice(lib).forEach(o => g.move(o, 'exile'));
+    const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+    const n0 = H.log(/./, 99999).length;
+    H.cast('me:Last March of the Ents', { pool: ['G', 'G', 'C', 'C', 'C', 'C', 'C', 'C'] });
+    const log = H.log(/./, 99999).slice(n0).map(x => x.trim()), put = did(log, /put Regal Force onto the battlefield/);
+    check(`library ${lib}: Regal Force ${lib === 9 ? 'kept in hand' : 'put in'}`, lib === 9 ? !put && g.you.library.length > 0 : put, [put, g.you.library.length, log.filter(x => /Last March|Regal|draws/.test(x)).slice(0, 6)]);
+  }
+});
+row('a flash creature whose enters-effect exiles a target spell waits for one: Spell Queller (mix316)', () => {
+  const r = turn(['Spell Queller', 'Plains x10', 'Island x10'], ['Plains x8'], (H, g) => { lands(H, 2, 'Island'); lands(H, 1, 'Plains'); H.put('me:Spell Queller', 'hand'); });
+  check('Spell Queller is not cast in our own main phase with nothing on the stack', !did(r.log, /cast Spell Queller/), r.log);
+});
+row('a noncreature permanent that is only its enters-effect waits while that does nothing: Necromancy (mix308)', () => {
+  let r = turn(['Necromancy', 'Swamp x20'], ['Hill Giant', 'Plains x8'], (H, g) => { lands(H, 3, 'Swamp'); H.put('me:Necromancy', 'hand'); });
+  check('Necromancy is not cast with no creature card in any graveyard', !did(r.log, /cast Necromancy/), r.log);
+  r = turn(['Necromancy', 'Swamp x20'], ['Hill Giant', 'Plains x8'], (H, g) => { lands(H, 3, 'Swamp'); H.put('op:Hill Giant', 'graveyard'); H.put('me:Necromancy', 'hand'); });
+  check('it is cast for the Hill Giant in an opponent\'s graveyard', did(r.log, /cast Necromancy/) && r.g.bf.some(o => nm(o) === 'Hill Giant' && (o.home || r.g) === r.g), r.log);
+});
+row('a pump mode until end of turn is not chosen with no creature of ours that can attack: Federation Probe (mix384)', () => {
+  const r = turn(['Federation Probe', 'Island x20'], ['Plains x8'], (H, g) => { lands(H, 1, 'Island'); H.put('me:Federation Probe', 'hand'); });
+  check('Federation Probe surveils instead of pumping itself, summoning sick', did(r.log, /cast Federation Probe/) && !did(r.log, /choosing mode 1 of 2/), r.log);
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));
