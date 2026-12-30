@@ -4219,6 +4219,13 @@ function makePilot(options) {
             if (per) for (const e of effs) if (e && e.op === 'proliferate' && !e.condition) { let t = 1; if (e.n) { try { t = F.quantity(g, e.n, { src: obj }, 1); } catch (_) { t = 1; } } pd += per * (Number.isFinite(t) ? t : 1); } }
           if ((dr > 1 || tp > 0 || pd > 1) && g.you.library.length - dr - tp - pd < 3) continue; }   // (cleanupLoss: The One Ring's draws, discarded at cleanup into a punisher)
         { const bh = branchHurt(effs); if (bh > 0 && bh >= g.you.life && !g.lifeFrozen?.()) continue; }
+        // (a321 game 31, Shepherd of Rot at 2 life with four Zombies out: "{T}: Each player loses 1 life for each Zombie on the
+        // battlefield"): an unconditional loss of ours (each player's or our own, fixed or a count read now) as large as our life
+        if (!lossMoot(g)) { let own = 0;
+          for (const e of effs) { if (!e || e.condition || !e.n || !e.target || !((e.op === 'lose_life' && (e.target.who === 'each_player' || e.target.who === 'you')) || (e.op === 'damage' && e.target.who === 'each_player' && !e.target.object))) continue;
+            let q = 0; if (e.n.kind === 'fixed') q = +e.n.value || 0; else if (e.n.kind === 'count') { try { q = F.quantity(g, e.n, { src: obj, phantom: true }, 0); } catch (_) { q = 0; } }
+            own += Number.isFinite(q) ? Math.max(0, q) : 0; }
+          if (own > 0 && own >= g.you.life) continue; }
         // (ownDeathToll: a token it makes that we must sacrifice, Kiki-Jiki's copy under an opponent's Massacre Wurm)
         if (effs.some(e => e && (e.op === 'copy_permanent' || e.op === 'create_token')) && effs.some(e => e && e.op === 'sacrifice_forced' && e.target && e.target.who === 'you' && e.target.object && e.target.object.token) && !g.lifeFrozen?.()) { const dt = ownDeathToll(g); if (dt > 0 && dt >= g.you.life) continue; }   // (branchHurt: Fires of Mount Doom at 1 life)   // (cleanupLoss: The One Ring's draws, discarded at cleanup into a punisher)
         out.push({ obj, rec, info, v: v / (1 + mana) + (c.tap && !mana ? 1 : 0) });

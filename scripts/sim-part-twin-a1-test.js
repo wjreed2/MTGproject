@@ -1249,5 +1249,15 @@ row('Tibalt, the Fiend-Blooded', () => {
   t.counters = { loyalty: 5 }; const r = H.activate('me:Tibalt, the Fiend-Blooded', 1, { loyalty: true, aim: 'op' });
   check('\u22124 at the opponent with seven cards: 7 damage', !!r && go.you.life === 33, [r, go.you.life]);
 });
+console.log('An ability\'s loss of ours counted now is held when it is our life (a321 game 31: Shepherd of Rot, "Each player loses 1 life for each Zombie on the battlefield", tapped at 2 life with four Zombies)');
+row('Shepherd of Rot', () => {
+  for (const life of [3, 20]) {
+    const { g, log } = turn(['Shepherd of Rot', 'Walking Corpse x2', 'Swamp x20'], ['Walking Corpse', 'Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 2); const s = H.put('me:Shepherd of Rot'); s.sick = false; puts(H, 'me', 'Walking Corpse', 2); H.put('op:Walking Corpse'); g.you.life = life;
+    });
+    const act = log.some(s => /activate Shepherd of Rot/.test(s));
+    check(`${life} life, four Zombies: ${life === 3 ? 'not tapped' : 'tapped'}`, act === (life === 20) && !g.eliminated, [g.you.life, log.filter(s => /Shepherd|life/.test(s))]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
