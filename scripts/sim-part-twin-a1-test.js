@@ -1239,5 +1239,15 @@ row('Blessed Reversal', () => {
   });
   check('our own turn, nothing attacking us: not cast', !log.some(s => /cast Blessed Reversal/.test(s)), log.filter(s => /cast/.test(s)));
 });
+console.log('"The number of cards in target player\'s hand" filed with no target of its own counts the targeted player\'s hand (a319 game 68: Tibalt, the Fiend-Blooded\'s \u22124 read as a filter gap 46 times)');
+row('Tibalt, the Fiend-Blooded', () => {
+  const H = table(['Tibalt, the Fiend-Blooded', 'Mountain x20'], ['Plains x30']); const g = H.G('me'), go = H.G('op');
+  const F = require('../engine2/sim/filter'), E = require('../engine2/sim/effects');
+  const t = H.put('me:Tibalt, the Fiend-Blooded'); while (go.you.hand.length < 7) go.draw(1); H.G('op2').you.hand.slice().forEach(o => H.G('op2').move(o, 'library'));
+  const rec = t.def.loyaltyAbilities[1], q = F.quantity(g, rec.a.effects[0].n, { src: t }, null), v = E.estimate(g, rec.a.effects, { src: t });
+  check('before a target is chosen: the fullest opponent hand (7), weighed above 0', q === 7 && v > 0, [q, v]);
+  t.counters = { loyalty: 5 }; const r = H.activate('me:Tibalt, the Fiend-Blooded', 1, { loyalty: true, aim: 'op' });
+  check('\u22124 at the opponent with seven cards: 7 damage', !!r && go.you.life === 33, [r, go.you.life]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
