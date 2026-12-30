@@ -1328,5 +1328,12 @@ row('Tibalt, the Fiend-Blooded: lethal \u22124', () => {
     check(`the opponent at ${life} life with seven cards: ${life === 7 ? '\u22124, out' : '+1'}`, minus === (life === 7) && (life === 7 ? (go.eliminated || go.you.life <= 0) : go.you.life === 30), [go.you.life, log.filter(s => /Tibalt/.test(s))]);
   }
 });
+console.log('"The same target attacking creature" / "same target creature" is the step before\'s pick, not a filter gap (a329 games 60 and 64: Guide of Souls and an Aura\'s granted ability)');
+row('Guide of Souls', () => {
+  const H = table(['Guide of Souls', 'Hill Giant', 'Plains x20']); const g = H.G('me'), F = require('../engine2/sim/filter');
+  const gs = H.put('me:Guide of Souls'), hg = H.put('me:Hill Giant');
+  const a = F.matches(g, { types: ['creature'], text: 'the same target attacking creature' }, hg, gs), b = F.matches(g, { types: ['creature'], text: 'same target creature' }, hg, gs);
+  check('both read, no gap', a && b && !H.skips().some(s => /same target/.test(s)), [a, b, H.skips()]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

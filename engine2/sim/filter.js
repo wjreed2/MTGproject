@@ -462,6 +462,9 @@ function interpretText(text) {
   // Flourishing Defenses: "-1/-1 counter placed on a creature" — the counter's kind is the trigger's own check (Game#_emit)
   eat(/(?:-1\/-1|\+1\/\+1|\b[a-z]+) counters? (?:is |are )?(?:placed|put) on (?:a|an|one or more) creatures?\b/g, (g, o) => o.zone !== 'battlefield' || (o.home || g).isCreature(o));
   // Tribute to the World Tree: "put two +1/+1 counters on the creature that entered" — the trigger's own creature
+  // (a329 games 60 and 64, Guide of Souls: "the same target attacking creature"): the one the step before chose (effects.js picks it
+  // as such); asked of any one object (the AI's weighing), it is one that step could have chosen
+  eat(/\b(?:the )?same target (?:attacking )?(?:creatures?|permanents?)\b/g, () => true);
   eat(/\bthe (?:creature|permanent|artifact|land) that entered\b/g, (g, o, src, ref) => !ref || o === ref);
   eat(/\bexcept for tokens you control\b/g, (g, o) => !(o.isToken && !(g.isForeign ? g.isForeign(o) : o.oppOwned)));   // Ajani Unrelenting −3
   eat(/\bone or more tokens you control\b/g, (g, o) => !!o.isToken && !(g.isForeign ? g.isForeign(o) : o.oppOwned));   // Caretaker's Talent (the trigger batches "one or more")                       // the cards the destroy just before sent there (effects fromGraveyard: ctx.wentToGy)
