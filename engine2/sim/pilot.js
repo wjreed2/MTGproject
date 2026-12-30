@@ -6705,7 +6705,16 @@ function makePilot(options) {
      * after, then other opponents, at least `spec.min`. Divided damage is split as they are chosen (effects.js lethalFirst).
      */
     chooseDamageTargets(g, ctx, spec) {
-      const cs0 = spec.cands || [], per = spec.amount != null ? spec.amount : 0, out = [];
+      const cs0 = spec.cands || [], out = [];
+      let per = spec.amount != null ? spec.amount : 0;
+      // (a322 game 91, a310 game 46: Walking Ballista cast for X=13, all thirteen counters shot at an opponent on 50 life, their 1/1s
+      // left): a creature's own +1/+1 counters spent on damage to one target in our main phase (abilityOptions lets them go only for
+      // a kill) aim at a creature of an opponent's that one shot kills, when they can't finish a player
+      if (spec.amount == null && spec.n === 1 && !spec.divided && ctx && ctx.activated && ctx.src && ctx.removedCounters && g.table && g.table.active === g && /^main[12]$/.test(String(g.phase || ''))) {
+        const m = /^remove (?:a|one) \+1\/\+1 counter from (?:this creature|it)[^:]*: (?:it|this creature) deals (\d+) damage to any target\.?$/i.exec(String(ctx.abilityText || '').trim());
+        if (m) { const d = +m[1], shots = (((ctx.src.counters || {})['+1/+1'] || 0) + 1) * d;
+          if (!g.livingOpps().some(p => (p.game ? p.game.you.life : p.life) <= shots)) per = d; }
+      }
       // (u mix329 g4: Olivia's Attendants' "{2}{R}: This creature deals 1 damage to any target" aimed at the opponent behind Gisela, Blade
       // of Goldnight, "Prevent all damage that would be dealt to you and permanents you control", with another opponent open): a target
       // all of this damage to would be prevented by a shield that does nothing else (prevent.js full, or a standing one's peek) is

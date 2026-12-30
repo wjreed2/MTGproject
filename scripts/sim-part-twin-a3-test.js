@@ -960,5 +960,16 @@ row('Heal the Scars', () => {
   check('at our Hill Giant: shield and 3 life', H2.G('me').you.life === 43 && !!hg.regen, H2.log(/./, 5));
 });
 
+console.log('Walking Ballista\'s counters, spent in our main phase for a kill, go at the creature one shot kills, not at a player they can\'t finish (a322 game 91, a310 game 46: X=13, all thirteen at an opponent on 50 life)');
+row('Walking Ballista', () => {
+  const go = life => { const { log, H } = turn(['Walking Ballista', 'Forest x20'], ['Llanowar Elves', 'Serra Angel', 'Plains x8'], (H, g) => {
+      const wb = H.cast('me:Walking Ballista', { pool: Array(12).fill('C'), x: 6 }); wb.sick = false; H.put('op:Llanowar Elves'); H.put('op:Serra Angel'); H.G('op2').eliminated = true; H.G('op').you.life = life;
+      g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+    }); return { log, H }; };
+  const a = go(40), b = go(5);
+  check('opponent on 40: Llanowar Elves shot, Ballista kept', a.log.some(s => /1 damage to op's Llanowar Elves/.test(s)) && a.H.G('op').you.life >= 35 && a.H.bf('me').some(x => /^Walking Ballista/.test(x)), a.log);
+  check('opponent on 5: shot at the player', b.H.G('op').you.life <= 0 || b.H.G('op').eliminated, b.log);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
