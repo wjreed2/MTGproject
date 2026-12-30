@@ -852,5 +852,38 @@ row('Footfall Crater', () => {
   check('Hill Giant able to attack: the land is not tapped for it', !a.log.some(s => /gains trample/.test(s)), a.log);
 });
 
+console.log('Solitude is not evoked with no other creature to exile (a310 game 20: evoked on turn 2, Selfless Spirit pitched, "up to one other target creature" with none but our own Sakura-Tribe Elder)');
+row('Solitude', () => {
+  const go = big => turn(['Solitude', 'Selfless Spirit', 'Sakura-Tribe Elder', 'Plains x20'], ['Sol Ring', 'Lightning Greaves', 'Sheoldred, the Apocalypse', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Plains', 2); H.put('me:Sakura-Tribe Elder'); H.put('me:Solitude', 'hand'); H.put('me:Selfless Spirit', 'hand');
+    H.put('op:Sol Ring'); H.put('op:Lightning Greaves'); if (big) H.put('op:Sheoldred, the Apocalypse');
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  }).log;
+  const a = go(false), b = go(true);
+  check('an opponent\'s Sol Ring and Lightning Greaves, no creature: not evoked', !a.some(s => /cast Solitude/.test(s)), a);
+  check('their Sheoldred too: evoked at it', b.some(s => /cast Solitude from evoke/.test(s)), b);
+});
+
+console.log('"Until end of turn, creatures you control gain trample and get +X/+X" is not cast after our combat (a310 game 37: Overwhelming Stampede in main 2)');
+row('Overwhelming Stampede', () => {
+  const H = table(['Overwhelming Stampede', 'Hill Giant x5', 'Forest x20'], ['Plains x8']); const g = H.G('me');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+  g.you.hand.slice().forEach(o => g.move(o, 'library')); g.you.command.slice().forEach(o => g.move(o, 'exile')); g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  puts(H, 'me', 'Forest', 5); H.put('me:Hill Giant'); for (let i = 0; i < 4; i++) H.put('me:Hill Giant').tapped = true; H.put('me:Overwhelming Stampede', 'hand');
+  for (const o of g.bf) o.sick = false;
+  H.t.active = g; g.phase = 'main2'; const n0 = H.log(/./, 99999).length; real.mainPhase(g); const log = H.log(/./, 99999).slice(n0);
+  check('main 2, four Hill Giants tapped from attacking: not cast', !log.some(s => /cast Overwhelming Stampede/.test(s)), log);
+});
+
+console.log('"Tap three untapped creatures you control: Create a Treasure token" is not paid before combat with creatures that would attack (a312 game 35: Prosperous Partnership nineteen times in main 1, no attack at an opponent on 5 life)');
+row('Prosperous Partnership', () => {
+  const { log } = turn(['Prosperous Partnership', 'Hill Giant x3', 'Mountain x20'], ['Plains x8'], (H, g) => {
+    H.put('me:Prosperous Partnership'); puts(H, 'me', 'Hill Giant', 3); H.G('op').you.life = 5;
+    g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  const atk = log.findIndex(s => /attack with/.test(s)), act = log.findIndex(s => /activate Prosperous Partnership/.test(s));
+  check('the three Hill Giants attack; no Treasure made before', atk >= 0 && /3× Hill Giant|Hill Giant, Hill Giant, Hill Giant/.test(log[atk]) && (act < 0 || act > atk), log);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

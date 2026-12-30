@@ -287,6 +287,15 @@ function evokeAimless(g, o) {
   // legal target"): one whose every enters-effect removes a target permanent, with none of an opponent's it could take
   return !!g.table && etb.length > 0 && etb.every(e => e && REMOVAL_OPS.has(e.op) && e.target && e.target.n_targets && e.target.object && !e.target.object.all && !e.target.object.zone && !e.target.object.controller && (!e.zone_from || e.zone_from === 'battlefield')) && !removalHits(g, etb, o);
 }
+// a310 game 20 (Solitude evoked on turn 2, Selfless Spirit pitched, "exile up to one other target creature" with only an opponent's
+// Sol Ring and Lightning Greaves out): a permanent of an opponent's is prey for an evoked enters-effect only when one of its removal or
+// damage effects that names a kind of permanent (a creature) could take it; a counter, or one naming no kind, keeps the old reading
+function evokePrey(g, etb, o, x) {
+  const rem = etb.filter(e => e && (REMOVAL_OPS.has(e.op) || e.op === 'damage'));
+  if (etb.some(e => e && e.op === 'counter_spell') || !rem.length) return true;
+  return rem.some(e => { const f = e.target && e.target.object; if (!f || !(f.types || []).length || f.all) return true;
+    try { return F.matches(x.home || g, Object.assign({}, f, { controller: null, other: null }), x, o); } catch (_) { return true; } });
+}
 function pitchCast(g, o) {
   if (!o || o.zone !== 'hand' || !o.def || !(o.def.alternative || []).length) return null;
   if (o.def.isPermanent && (o.def.alternative || []).some(a => a.name === 'evoke') && evokeAimless(g, o)) return null;
@@ -298,7 +307,7 @@ function pitchCast(g, o) {
   // something, with a nonland permanent of an opponent's in play
   if (o.def.isPermanent && (o.def.alternative || []).some(a => a.name === 'evoke' && /\bexile an? [^.]*\bcard from your hand\b/i.test(String(a.cost || a.text || '')))) {
     const etb = (o.def.triggers || []).filter(r => r.a.trigger && r.a.trigger.event === 'etb').flatMap(r => r.a.effects || []);
-    if (!(g.foreignBf && etb.some(e => REMOVAL_OPS.has(e.op) || e.op === 'damage' || e.op === 'counter_spell') && g.foreignBf().some(x => x.zone === 'battlefield' && !x.def.isLand))) return null;
+    if (!(g.foreignBf && etb.some(e => REMOVAL_OPS.has(e.op) || e.op === 'damage' || e.op === 'counter_spell') && g.foreignBf().some(x => x.zone === 'battlefield' && !x.def.isLand && evokePrey(g, etb, o, x)))) return null;
   }
   const life = sb.parts.filter(p => p.kind === 'life').reduce((n, p) => n + p.n, 0);
   if (life && g.you.life - life <= 5) return null;
@@ -1313,7 +1322,11 @@ function makePilot(options) {
   // sending no creature (deadStep, from hand; chooseModes, as the spell resolves)
   function teamPumpIdle(g, e) {
     const f = e && e.target && e.target.object;
-    if (!(e && e.op === 'pump' && f && f.all && f.controller === 'you' && !f.zone && e.duration === 'eot' && e.pump && +e.pump.p > 0 && g.table && g.table.active === g)) return false;
+    // (a310 game 37, Overwhelming Stampede in main 2 after Legolas's hit: "creatures you control gain trample and get +X/+X": an X pump,
+    // and a combat keyword, the same)
+    const boost = e && ((e.op === 'pump' && ((e.pump && +e.pump.p > 0) || (!e.pump && e.n && e.n.kind === 'variable')))
+      || (e.op === 'grant_keyword' && /^(?:trample|flying|menace|haste|first strike|double strike|deathtouch|lifelink|vigilance|intimidate|fear|shadow|horsemanship|skulk)$/i.test(String(e.keyword || ''))));
+    if (!(boost && f && f.all && f.controller === 'you' && !f.zone && e.duration === 'eot' && g.table && g.table.active === g)) return false;
     if (/^(?:main2|end)$/.test(String(g.phase))) return true;
     if (g.phase === 'main1') { const ap = g.attackPlan, wp = g.walkerPlan; let list = null;
       try { list = expertAttack(g); } catch (_) { list = null; } finally { g.attackPlan = ap; g.walkerPlan = wp; }
@@ -3457,7 +3470,7 @@ function makePilot(options) {
         // something, with a permanent of an opponent's worth it (threat 6 or more) in play
         if (a.name === 'evoke' && /\bexile an? [^.]*\bcard from your hand\b/i.test(String(a.text || a.cost || ''))) {
           const etb = (o.def.triggers || []).filter(r => r.a.trigger && r.a.trigger.event === 'etb').flatMap(r => r.a.effects || []);
-          if (!(g.table && etb.some(e => REMOVAL_OPS.has(e.op) || e.op === 'damage' || e.op === 'counter_spell') && g.foreignBf().some(x => x.zone === 'battlefield' && threat(g, x) >= 6))) continue;
+          if (!(g.table && etb.some(e => REMOVAL_OPS.has(e.op) || e.op === 'damage' || e.op === 'counter_spell') && g.foreignBf().some(x => x.zone === 'battlefield' && threat(g, x) >= 6 && evokePrey(g, etb, o, x)))) continue;
         }
         const info = g.castable(o, a.name); if (!info) continue;
         if (reserve && avail - info.cost.generic - info.cost.pips.length < reserve) continue;
@@ -4072,6 +4085,14 @@ function makePilot(options) {
         const info = g.activatable(obj, rec);
         if (!info) continue;
         if (isAttach && info.cost && payBurnsGear(g, info.cost, obj)) continue;
+        // a312 game 35 (Prosperous Partnership's "Tap three untapped creatures you control: Create a Treasure token" nineteen times in
+        // the first main phase, 57 creatures tapped, no attack at an opponent on 5 life): before our combat, a cost that taps other
+        // creatures of ours the attack choice would send waits for the second main phase
+        if (info.tapOther && g.table && g.table.active === g && g.phase === 'main1' && a.kind !== 'mana') {
+          const tapped = [].concat(info.tapOther).filter(o => o && o !== obj && g.isCreature(o) && canAttack(g, o));
+          if (tapped.length) { const ap = g.attackPlan, wp = g.walkerPlan; let plan = null;
+            try { plan = expertAttack(g); } catch (_) { plan = null; } finally { g.attackPlan = ap; g.walkerPlan = wp; }
+            if (plan && tapped.some(o => plan.includes(o))) continue; } }
         // (a306 seed-77306 g24, Moltensteel Dragon, "{R/P}: This creature gets +1/+0 until end of turn", pumped fourteen times from 30
         // life to 2 with no mana, for a hit that killed nobody): a pump's Phyrexian pips paid in life (choosePhyrexian: all life from
         // 20 up, else what the mana left cannot cover: the cost's life) only while that leaves 20 life or more
