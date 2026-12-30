@@ -1204,5 +1204,13 @@ row('Secret Tunnel', () => {
     check(`two Elves, ${giants} Hill Giant${giants > 1 ? 's' : ''}: two that share a type can't be blocked`, !!ok && ub.length === 2 && ub[0] === ub[1], [ok, ub, H.skips()]);
   }
 });
+console.log('"You may sacrifice it" of a combat damage trigger\'s own creature is no choice among ours to read (a317 game 5: Gorbag of Minas Morgul, filter gap "it — the Goblin or Orc that dealt the damage")');
+row('Gorbag of Minas Morgul', () => {
+  const { H, log } = turn(['Gorbag of Minas Morgul', 'Goblin Guide', 'Swamp x20'], ['Plains x8'], (H, g) => {
+    H.put('me:Gorbag of Minas Morgul').sick = true; H.put('me:Goblin Guide');
+  });
+  const gap = H.skips().filter(s => /Gorbag/.test(s));
+  check('Goblin Guide deals combat damage: the trigger is asked with no gap', log.some(s => /Gorbag of Minas Morgul triggers/.test(s)) && !gap.length, [gap, log.filter(s => /Gorbag|sacrific/.test(s))]);
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
