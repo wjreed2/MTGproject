@@ -893,5 +893,15 @@ row('The Master of Keys', () => {
   check('the token copy (not cast): nothing milled, no gap', g.you.graveyard.every(o => o.def.name === 'Cackling Counterpart') && H.skips().length === 0, [g.you.graveyard.map(o => o.def.name), H.skips()]);
 });
 
+console.log('A copy of divided damage (Illusionist\'s Bracers) aims at another creature than the original, each keeping its own division (a312 game 8, a314 games 3 and 6: Captain America\'s copied "Throw", both at one creature, the original fizzling)');
+row('Captain America, First Avenger', () => {
+  const H = table(['Captain America, First Avenger', "Illusionist's Bracers", 'Loxodon Warhammer', 'Plains x20'], ['Hill Giant', 'Grizzly Bears', 'Plains x8']); const g = H.G('me');
+  const ca = H.put('me:Captain America, First Avenger'); H.put("me:Illusionist's Bracers").attachedTo = ca; H.put('me:Loxodon Warhammer').attachedTo = ca; g.dirty();
+  puts(H, 'me', 'Plains', 4); H.put('op:Hill Giant'); H.put('op:Grizzly Bears');
+  H.t.active = g; g.phase = 'main1';
+  const rec = ca.def.activated[0], info = g.activatable(ca, rec); if (info) g.activate(ca, rec, info); H.settle();
+  check('Hill Giant (3) and Grizzly Bears both die; nothing fizzles', !H.bf('op').some(x => /Hill Giant|Grizzly Bears/.test(x)) && !H.log(/fizzles/, 9).length, [H.bf('op'), H.log(/./, 12)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

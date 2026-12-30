@@ -6696,7 +6696,11 @@ function makePilot(options) {
       const cs = cs0.some(p => !p.self && !walled(p)) ? cs0.filter(p => !walled(p)) : cs0;
       const pw = o => { const h = o.home || g; return h.isCreature(o) ? h.chars(o).power : (o.counters || {}).loyalty || 0; };
       const need = o => { const h = o.home || g; return h.isCreature(o) ? Math.max(1, h.chars(o).toughness - (o.damage || 0)) : Math.max(1, (o.counters || {}).loyalty || (o.counters || {}).defense || 1); };
-      const theirs = cs.filter(p => p.obj && (p.obj.home || g) !== g).sort((a, b) => pw(b.obj) - pw(a.obj));
+      // (a312 game 8, a314 games 3 and 6: Captain America's "damage … divided as you choose among one, two, or three targets" copied by
+      // Illusionist's Bracers, the copy at the same creature, the ability then fizzling): a copy's targets (g.spreadTargets, those the
+      // original aims at) come after the others
+      const spread = g.spreadTargets, sp = o => (spread && spread.has(o) ? 1 : 0);
+      const theirs = cs.filter(p => p.obj && (p.obj.home || g) !== g).sort((a, b) => sp(a.obj) - sp(b.obj) || pw(b.obj) - pw(a.obj));
       let left = per;
       for (const p of theirs) { if (out.length >= spec.n) break; const k = spec.divided ? need(p.obj) : per; if ((spec.divided ? left - k >= 0 : need(p.obj) <= per) && out.length < spec.n) { out.push(p); if (spec.divided) left -= k; } }
       const opp = g.targetOpp && g.targetOpp(), players = cs.filter(p => p.opp);

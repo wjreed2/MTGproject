@@ -810,6 +810,7 @@ function copyTargets(g, item, cctx, effs, newT, spread, isCounter) {
   if (ic.anyPick) cctx.anyPick = new Map(ic.anyPick);
   if (ic.tpFollow) cctx.tpFollow = new Map(ic.tpFollow);   // T116: "then that player …" follows the copy's own target player (Sign in Blood's lose life)
   if (ic.pickMoves) cctx.pickMoves = new Map(ic.pickMoves);
+  if (ic.dmgSplit) cctx.dmgSplit = new Map(ic.dmgSplit);   // (a314 game 3: a copy's own division of the damage, the original's kept, not shared)
   if (ic.tpMulti) cctx.tpMulti = new Map([...ic.tpMulti].map(([k, ps]) => [k, [].concat(ps || [])]));   // tw (Call the Coppercoats copied by Aziza: strive's target opponents)
   // T26: a copy another player controls (Chain of Smog's target copying it, Hive Mind) keeps the same target players, seen
   // from its new controller: the player picks are relative to the seat ({ self } / { opp })
