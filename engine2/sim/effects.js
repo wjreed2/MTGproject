@@ -1198,7 +1198,13 @@ function announce(g, list, ctx) {
           const byPerms = hk && hk.of && /^(?:another )?target (?:player|opponent) controls$/i.test(String(hk.of.text || '').trim());   // T22 (Will of the Mardu): the most creatures
           const tpr = hk && (hk.kind === 'variable' || hk.kind === 'count') ? require('./read/amount').read(hk) : null;
           const tpc = tpr && tpr.count === 'tpCards' ? h => h.you[tpr.zone].filter(o => (!tpr.cardType || (tpr.cardType === 'nonland' ? !o.def.isLand : o.def.types.has(tpr.cardType))) && (!tpr.fromBf || o.gyFromBf === g.dmgKey())).length : tpr && tpr.k === 'tpPerms' ? h => h.bf.filter(o => F.ppFits(h, o, tpr.nn, ctx.src)).length : hk && (hk.tpCount || (hk.of && hk.of.controller === 'opp' && !hk.of.text && (!hk.of.zone || hk.of.zone === 'battlefield'))) ? h => h.bf.filter(o => F.matches(h, Object.assign({}, hk.of, { controller: null }), o, ctx.src)).length : null;   // T115: the most of what is counted (house33 mix44, Borrowing 100,000 Arrows: the T118 count too, not the fullest hand)
-          const fuller = () => { const o = g.livingOpps().filter(p => playerLegal(g, { opp: p })).sort((a, b) => byHurt ? hurtOf(b) - hurtOf(a) : tpc ? tpc(b.game) - tpc(a.game) : byPerms ? b.game.bf.filter(o => b.game.isCreature(o)).length - a.game.bf.filter(o => a.game.isCreature(o)).length : b.game.you.hand.length - a.game.you.hand.length)[0]; return o ? { opp: o } : null; };
+          // mix384 g1 (Will of the Mardu after a wipe, "create … tokens equal to the number of creatures target player controls", aimed
+          // at an opponent with none while we had one): a count of permanents that only gives us something (tokens, life, mana) may
+          // count ourselves when "target player" can be us; we are picked when we have more of them than any opponent
+          const permsOf = h => tpc ? tpc(h) : h.bf.filter(o => h.isCreature(o)).length;
+          const selfCounts = (tpc || byPerms) && !byHurt && !g.isHuman && OURS_FROM_COUNT_OPS.has(e.op) && ((hk && hk.target && hk.target.who) === 'target_player' || playerWho(e) === 'target_player') && !String(e.text || '').toLowerCase().includes('target player creates') && playerLegal(g, { self: true });
+          const fuller = () => { const o = g.livingOpps().filter(p => playerLegal(g, { opp: p })).sort((a, b) => byHurt ? hurtOf(b) - hurtOf(a) : tpc ? tpc(b.game) - tpc(a.game) : byPerms ? b.game.bf.filter(o => b.game.isCreature(o)).length - a.game.bf.filter(o => a.game.isCreature(o)).length : b.game.you.hand.length - a.game.you.hand.length)[0];
+            if (selfCounts && permsOf(g) > (o ? permsOf(o.game) : -1)) return { self: true }; return o ? { opp: o } : null; };
           // the effect's own "target opponent" is that same player (Rousing Refrain files it on the add_mana): one choice
           // T299 (Ferrafor): the AI picks the player with the most counters on creatures, itself included when that is "target player"
           const ctrOf = h => h.bf.filter(o => h.isCreature(o)).reduce((k, o) => k + Object.values(o.counters || {}).reduce((a, b) => a + (b > 0 ? b : 0), 0), 0);
@@ -1516,6 +1522,7 @@ function tokenSize(g, e, rd, ctx, n, exiled) {
 // T326 (Reap): "Return up to X target cards …, where X is the number of black permanents target opponent controls as you cast this
 // spell": X is how many targets the spell has, so it is counted as the spell is cast (601.2c), the one moment the count is ever taken
 const asCastTargets = e => /\bup to x target\b[^.]*\bwhere x is the number of [a-z ,-]+? target (?:player|opponent) controls as you cast this spell\.?$/i.test(String(e && e.text || '').trim());
+const OURS_FROM_COUNT_OPS = new Set(['create_token', 'gain_life', 'add_mana']);   // (mix384 g1: what a count of target player's permanents gives us)
 function handCountKey(e) {
   const n = e && e.n, of = n && n.kind === 'count' && n.of;
   // read/gy_whose.js: "the number of creature cards in target player's graveyard" in an ability no step of which targets a
