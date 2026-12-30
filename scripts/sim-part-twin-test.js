@@ -3460,5 +3460,37 @@ row('a goad of every creature our opponents control is worth those creatures: Fa
   }
 });
 
+row('card lock (u 30 Dec): Ioreth of the Healing House\'s "{T}: Untap two other target legendary creatures." untaps two tapped legendary creatures of ours, played by name', () => {
+  const H = mk({ me: ['Ioreth of the Healing House', 'Aragorn, Hornburg Hero', 'Carth the Lion', 'Plains x8'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  const io = H.put('me:Ioreth of the Healing House'); io.sick = false;
+  const a = H.put('me:Aragorn, Hornburg Hero'), c = H.put('me:Carth the Lion'); a.tapped = true; c.tapped = true;
+  const k = io.def.activated.findIndex(r => /two other target legendary/i.test((r.a && r.a.text) || ''));
+  const r = H.activate('me:Ioreth of the Healing House', k);
+  check('activated, Ioreth tapped, both legends untapped', r === true && io.tapped && !a.tapped && !c.tapped, H.log(/Ioreth|untap/, 6));
+});
+
+row('card lock (u 30 Dec): Conduit of Worlds casts a nonland permanent card from our graveyard when no spell was cast this turn, then no other spell is castable this turn, played by name', () => {
+  const H = mk({ me: ['Conduit of Worlds', 'Craw Wurm', 'Grizzly Bears', 'Forest x12'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  for (let i = 0; i < 12; i++) H.put('me:Forest');
+  H.put('me:Conduit of Worlds');
+  const w = g.you.library.concat(g.you.exile, g.you.hand).find(o => o.def.name === 'Craw Wurm'); g.move(w, 'graveyard');
+  const b = g.you.library.concat(g.you.exile, g.you.hand, g.you.command).find(o => o.def.name === 'Grizzly Bears'); if (b.zone !== 'hand') g.move(b, 'hand');
+  const pre = !!g.castable(b, 'hand');
+  const r = H.activate('me:Conduit of Worlds', 0, { aim: w, keepPool: true }); H.settle();
+  check('Grizzly Bears castable before', pre);
+  check('Craw Wurm cast from the graveyard onto the battlefield', r === true && g.bf.includes(w), H.log(/Conduit|Craw Wurm|cast/, 8));
+  check('then Grizzly Bears is not castable this turn, with Forests left', g.bf.filter(o => o.def.name === 'Forest' && !o.tapped).length >= 2 && !g.castable(b, 'hand'), H.log(/can't cast/, 3));
+});
+
+row('card lock (u 30 Dec): Balor\'s "Target opponent sacrifices a nontoken artifact of their choice" mode, chosen on its attack, takes an opponent\'s artifact, played by name', () => {
+  const H = mk({ me: ['Balor', 'Swamp x12'], op: ['Plains x8', 'Arcane Signet'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  for (let i = 0; i < 4; i++) H.put('me:Swamp');
+  const b = H.put('me:Balor'); b.sick = false; b.enteredTurn = -5;
+  const s = H.put('op:Arcane Signet');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function' && k !== 'mainPhase') g.pilot[k] = real[k];
+  H.turn('me', { main1: () => real.mainPhase(g), main2: () => {} });
+  check('Balor attacked, the sacrifice mode chosen, Arcane Signet gone', H.log(/attack with Balor/, 3).length > 0 && s.zone !== 'battlefield', H.log(/Balor|mode|sacrific/, 8));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
