@@ -1419,5 +1419,16 @@ row('Omnipresence', () => {
     check(`${n} creatures, no land: Craw Wurm (mana value 6) ${n === 6 ? 'castable' : 'not castable'}, no gap`, !!info === (n === 6) && H.skips().length === 0, [!!info, H.skips()]);
   }
 });
+console.log('A flashback cost that sacrifices creatures pays an opponent\'s "that player loses" dies tolls (a339 game 14: Dread Return flashed back at 3 life under Massacre Wurm)');
+row('Dread Return', () => {
+  const CR = ['Savannah Lions', 'Doomed Traveler', 'Fleecemane Lion'];
+  for (const life of [6, 20]) {
+    const { g, log } = turn(['Grizzly Bears', 'Dread Return', 'Craw Wurm', 'Plains x8'].concat(CR), ['Massacre Wurm', 'Plains x8'], (H, g) => {
+      H.put('op:Massacre Wurm'); H.settle(); for (const c of CR) H.put('me:' + c); H.put('me:Dread Return', 'graveyard'); H.put('me:Craw Wurm', 'graveyard'); g.you.life = life;
+    });
+    const cast = log.some(s => /cast Dread Return/.test(s));
+    check(`${life} life: ${cast ? 'flashed back' : 'held'}`, cast === (life === 20) && !g.eliminated && g.you.life > 0, [g.you.life, log.filter(s => /Dread Return|Massacre/.test(s)).slice(0, 6)]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
