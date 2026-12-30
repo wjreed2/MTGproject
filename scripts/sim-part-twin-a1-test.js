@@ -1112,5 +1112,14 @@ row('Tezzeret the Seeker', () => {
     else check('Sol Ring in the library: −X at 1 finds it', minus && H.bf('me').includes('Sol Ring'), [log, H.bf('me')]);
   }
 });
+console.log('An edict mode "… with the greatest mana value among creatures and planeswalkers they control" is weighed without a gap (a311 game 53: Riveteers Charm logged a filter gap as its modes were chosen)');
+row('Riveteers Charm', () => {
+  const H = table(['Riveteers Charm', 'Swamp x10'], ['Hill Giant', 'Savannah Lions', 'Plains x8']); const g = H.G('me');
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+  H.put('op:Hill Giant'); H.put('op:Savannah Lions');
+  H.cast('me:Riveteers Charm');
+  check('the opponent sacrifices Hill Giant, its greatest mana value', !H.bf('op').includes('Hill Giant') && H.bf('op').includes('Savannah Lions'), [H.bf('op'), H.log(/Riveteers|sacrific|exile/, 8)]);
+  check('no gap', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
