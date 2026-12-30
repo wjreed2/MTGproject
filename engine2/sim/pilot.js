@@ -2492,7 +2492,13 @@ function makePilot(options) {
       for (const x of r.a.effects || []) { if (!x || x.op !== 'lose_life' || x.condition || (x.target && x.target.who !== 'you') || !x.n) continue;
         if (x.n.kind === 'fixed') n += +x.n.value || 0;
         else if (x.n.kind === 'count') n += ownCountAfter(g, x.n.of, obj);
-        else if (x.n.kind === 'x' && xm) n += ownCountAfter(g, { sub: [xm[1]], controller: 'you' }, obj); }
+        else if (x.n.kind === 'x' && xm) n += ownCountAfter(g, { sub: [xm[1]], controller: 'you' }, obj);
+        // (a321 game 84, Phyrexian Delver cast at 4 life with only mana value 4 creature cards in the graveyard: "return target creature
+        // card from your graveyard to the battlefield. You lose life equal to that card's mana value"): the cheapest card it can return
+        else if (x.n.kind === 'variable' && /^that card'?s mana value$/i.test(String(x.n.formula || '').trim())) {
+          const re = (r.a.effects || []).find(y => y && y.op === 'reanimate' && y.target && y.target.object && y.target.object.zone === 'graveyard' && (!y.target.who || y.target.who === 'you'));
+          if (re) { let fit = []; try { fit = g.you.graveyard.filter(c => c !== obj && F.matches(g, Object.assign({}, re.target.object, { zone: null }), c, obj)); } catch (_) { fit = []; }
+            if (fit.length) n += Math.min(...fit.map(c => +c.def.mv || 0)); } } }
       // (mix190 g7 and g33, Demonlord Belzenlok cast at 8 and 14 life, 9 and 15 damage: "exile cards from the top of your library until you
       // exile a nonland card, then put that card into your hand. If the card's mana value is 4 or greater, repeat this process. ~ deals
       // 1 damage to you for each card put into your hand this way"): the damage a 1-in-10 run of our library's nonland cards reaches

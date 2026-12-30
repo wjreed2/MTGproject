@@ -1259,5 +1259,15 @@ row('Shepherd of Rot', () => {
     check(`${life} life, four Zombies: ${life === 3 ? 'not tapped' : 'tapped'}`, act === (life === 20) && !g.eliminated, [g.you.life, log.filter(s => /Shepherd|life/.test(s))]);
   }
 });
+console.log('An enters trigger\'s "lose life equal to that card\'s mana value" counts the cheapest card it can return (a321 game 84: Phyrexian Delver cast at 4 life with only mana value 4 creature cards in the graveyard, out at 0)');
+row('Phyrexian Delver', () => {
+  for (const [life, elves] of [[4, false], [4, true], [9, false]]) {
+    const { g, log } = turn(['Phyrexian Delver', 'Corpse Augur', 'Llanowar Elves', 'Swamp x20'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Swamp', 5); H.put('me:Corpse Augur', 'graveyard'); if (elves) H.put('me:Llanowar Elves', 'graveyard'); H.put('me:Phyrexian Delver', 'hand'); g.you.life = life;
+    });
+    const cast = log.some(s => /cast Phyrexian Delver/.test(s));
+    check(`${life} life, Corpse Augur${elves ? ' and Llanowar Elves' : ''} in the graveyard: ${cast ? 'cast' : 'held'}`, cast === (life === 9 || elves) && !g.eliminated && g.you.life > 0, [g.you.life, log.filter(s => /Delver|return/.test(s))]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
