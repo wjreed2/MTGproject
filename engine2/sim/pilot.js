@@ -10,6 +10,7 @@ const lossMoot = g => !!(g.lifeFrozen?.() || (g.table && g.you && g.you.life <= 
 const RAA = require('./read/any_activate');   // T158: "Any player may activate this ability"
 const RM = require('./read/add_mana');
 const RA = require('./read/activated');   // P11: ability costs read once (a.rd)
+const RD_CS = require('./read/counter_spell');   // (chooseCounter taxPaid: a counter's "unless its controller pays")
 const minusSelf = (r, d) => RA.read(r.a, d).parts.some(p => p.k === 'counter_self' && p.kind === '-1/-1');   // "Put a -1/-1 counter on this creature"
 // Counters that hurt the permanent's controller (removing them helps that player).
 const COUNTERS_BAD = new Set(['-1/-1', 'stun', 'time', 'bounty', 'doom', 'ice']);
@@ -7462,6 +7463,13 @@ function makePilot(options) {
     },
     chooseCounter(g, item) {
       const spell = item.obj, aim = item.aim;
+      // (a317 game 86, Vodalian Hexcatcher: "Sacrifice a Merfolk: Counter target noncreature spell unless its controller pays {1}",
+      // activated five times into Blasphemous Act, its caster paying {1} each time): a counter whose fixed mana tax the spell's
+      // controller has the mana for is not spent
+      const taxPaid = (ce, a, d) => { let rd = null; try { rd = RD_CS.read(ce, a || null, d || null); } catch (_) { rd = null; }
+        const u = rd && rd.unless; if (!u || u.act || typeof u.mana !== 'number' || u.per || u.q || u.life || u.orPip || u.pip) return false;
+        const h = item.g; if (!h || h === g || h.isHuman || !h.available) return false;
+        let m = 0; try { m = h.available(); } catch (_) { return false; } return m >= u.mana * (u.times || 1); };
       // A counterspell: only the player whose spell it would stop fights back.
       let hitsMine = 0;
       // t326 (Equinox: an Aura's "{T}: Counter target spell if it would destroy a land you control"): a counter whose whole cost is {T}
@@ -7479,6 +7487,7 @@ function makePilot(options) {
       for (const o of g.you.hand) {
         const ce = counterEffect(o.def);
         if (!ce || !((ce.op === 'counter_spell' ? effects.counterLands(ce, item, g) : spellFits(ce.target && ce.target.object, spell, item, g)) || giftCounterFits(o.def, spell, item, g))) continue;   // (a counter's reading: read/counter_spell.js)
+        if (ce.op === 'counter_spell' && taxPaid(ce, null, o.def)) continue;
         const info = handCast(g, o);
         if (info && (!best || o.def.mv < best.obj.def.mv)) best = { obj: o, info };
       }
@@ -7495,6 +7504,7 @@ function makePilot(options) {
       if (!best) for (const o of g.bf) for (const rec of (o.def.activated || []).concat(g.grantedAbilities ? g.grantedAbilities(o).filter(r => r && r.a && (r.a.effects || []).some(e => e && e.op === 'counter_spell')) : [])) {
         const ce = rec && rec.a && (rec.a.effects || []).find(e => e && e.op === 'counter_spell');
         if (!ce || !effects.counterLands(ce, item, g, { src: o, g })) continue;
+        if (taxPaid(ce, rec.a, o.def)) continue;
         const info = g.activatable(o, rec);
         if (info) return { obj: o, rec, info };
       }

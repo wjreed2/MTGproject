@@ -1222,5 +1222,15 @@ row('Contagion', () => {
     check(theirs ? 'their Hill Giant: cast' : 'no creature of theirs: held', cast === theirs, log.filter(s => /Contagion|Beavers|target/.test(s)));
   }
 });
+console.log('A counter whose fixed tax the spell\'s caster has the mana for is not spent (a317 game 86: Vodalian Hexcatcher activated five times into Blasphemous Act, {1} paid each time)');
+row('Vodalian Hexcatcher', () => {
+  for (const open of [0, 2]) {
+    const H = table(['Vodalian Hexcatcher', 'Merfolk Looter x3', 'Island x8'], ['Blasphemous Act', 'Mountain x20']); const g = H.G('me');
+    H.put('me:Vodalian Hexcatcher'); puts(H, 'me', 'Merfolk Looter', 3); puts(H, 'op', 'Mountain', open);
+    H.t.running = true; const sp = H.cast('op:Blasphemous Act', { hold: true, keepTurn: true });
+    const r = makePilot().chooseCounter(g, H.t.stack.find(x => x.obj === sp));
+    check(`their Blasphemous Act, ${open} Mountains open: ${open ? 'no counter' : 'Hexcatcher counters'}`, open ? !r : !!(r && r.obj.def.name === 'Vodalian Hexcatcher'), r && r.obj && r.obj.def.name);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
