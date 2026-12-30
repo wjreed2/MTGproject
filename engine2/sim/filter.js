@@ -2530,7 +2530,7 @@ function quantity0(g, n, ctx, dflt) {
     // (a319 game 68, Tibalt, the Fiend-Blooded: "−4: Tibalt deals damage equal to the number of cards in target player's hand to that
     // player", the count filed with no target of its own): the hand of the one player the ability targets; before one is chosen (the
     // AI's weighing), the fullest opponent's hand
-    if (!n.target && of.zone === 'hand' && /^target (?:player|opponent)'s hand$/i.test(String(of.text || '').trim()) && Object.keys(of).every(k => k === 'zone' || k === 'text')) {
+    if (!(n.target && ctx && ctx.tpPick && ctx.tpPick.has(n)) && of.zone === 'hand' && /^target (?:player|opponent)'s hand$/i.test(String(of.text || '').trim()) && Object.keys(of).every(k => k === 'zone' || k === 'text')) {
       const ps = ctx && ctx.tpPick ? [...new Set([...ctx.tpPick.values()].filter(Boolean))] : [];
       if (ps.length === 1) { const p = ps[0], h = p.self ? g : p.opp && !p.opp.dead && p.opp.game; return h ? h.you.hand.length : 0; }
       if (!ps.length) return Math.max(0, ...(g.livingOpps ? g.livingOpps() : []).map(p => (p.game && p.game.you.hand.length) || 0));

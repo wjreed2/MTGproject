@@ -1318,5 +1318,15 @@ row('Ad Nauseam', () => {
     check(`${life} life, half the library Hill Giants: ${life === 4 ? 'held' : 'cast'}`, cast === (life === 30) && !g.eliminated, [g.you.life, log.filter(s => /cast|reveal/.test(s))]);
   }
 });
+console.log('A loyalty ability that deals an opponent its life is taken (a319 game 68: Tibalt, the Fiend-Blooded\'s \u22124 never aimed at an opponent it would kill)');
+row('Tibalt, the Fiend-Blooded: lethal \u22124', () => {
+  for (const life of [7, 30]) {
+    const { H, log } = turn(['Tibalt, the Fiend-Blooded', 'Mountain x20'], ['Plains x30'], (H, g) => {
+      const t = H.put('me:Tibalt, the Fiend-Blooded'); t.counters = { loyalty: 5 }; const go = H.G('op'); while (go.you.hand.length < 7) go.draw(1); go.you.life = life;
+    });
+    const minus = log.some(s => /\u22124: Tibalt deals damage/.test(s)), go = H.G('op');
+    check(`the opponent at ${life} life with seven cards: ${life === 7 ? '\u22124, out' : '+1'}`, minus === (life === 7) && (life === 7 ? (go.eliminated || go.you.life <= 0) : go.you.life === 30), [go.you.life, log.filter(s => /Tibalt/.test(s))]);
+  }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

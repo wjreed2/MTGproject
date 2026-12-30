@@ -4376,6 +4376,15 @@ function makePilot(options) {
         const nl = (rec.a.effects || []).reduce((n, e) => n + (e && e.op === 'lose_life' && !e.condition && (!e.target || e.target.who === 'you') && e.n && e.n.kind === 'fixed' ? +e.n.value || 0 : 0), 0) + nd * drawToll(g) + (nm2 ? nm2 * gyToll(g) : 0);
         if (nl > 0 && nl >= g.you.life && !lossMoot(g)) return { obj, rec, L: x != null ? -x : rec.loyalty, v: -1 };
         return { obj, rec, L: x != null ? -x : rec.loyalty, v: (x == null || x > 0) && effects.graveyardReady(g, rec.a.effects, c) ? effects.estimate(g, rec.a.effects, c) : 0 }; });
+      // (a319 game 68, Tibalt, the Fiend-Blooded: "−4: Tibalt deals damage equal to the number of cards in target player's hand to that
+      // player", never used on an opponent it would kill): an ability whose damage or loss to an opponent it may aim at is that
+      // opponent's life, the most an opponent is worth
+      if (g.table && g.livingOpps) for (const op of opts) { if (!(op.v > -1) || !op.rec || !op.rec.a) continue;
+        for (const e of op.rec.a.effects || []) { if (!e || e.condition || !(e.op === 'damage' || e.op === 'lose_life') || !e.n || !e.target || !/^(?:target_player|target_opponent|any)$/.test(String(e.target.who || '')) || (e.target.object && e.target.who !== 'any')) continue;
+          const kills = g.livingOpps().some(p => { const h = p.game; if (!h || h.eliminated || (h.playerHexproof && h.playerHexproof(g))) return false; let q = 0;
+            try { q = e.n.kind === 'fixed' ? +e.n.value || 0 : F.quantity(g, e.n, { src: op.obj, tpPick: new Map([[e, { opp: p }]]), phantom: true }, 0); } catch (_) { q = 0; }
+            return Number.isFinite(q) && q > 0 && q >= h.you.life && !(h.lifeFrozen && h.lifeFrozen()); });
+          if (kills && have + op.L >= 0) { op.v = Math.max(op.v, 0) + 20; break; } } }
       if (!opts.length) continue;
       // A walker with only minus abilities (Ashiok, Dream Render) has nothing else to do: use one while it survives.
       const onlyMinus = ex('walkerminus') && !opts.some(o => o.L >= 0);
