@@ -1153,5 +1153,19 @@ row('Clash of Elements', () => {
   }
 });
 
+console.log('A flash creature cast after a lethal attack aims its enters exile at the attacker (a340 game 35: Solitude evoked at 2 life exiled a creature that was not attacking; dead)');
+row('Solitude, after attackers', () => {
+  const H = mk({ me: ['Hill Giant', 'Solitude', 'Silence', 'Plains x10'], op: ['Plains x8', 'Hill Giant', 'Serra Angel'], op2: ['Plains x8'] }, { ai: true, cards });
+  const g = H.G('me'), og = H.G('op'); g.you.life = 2;
+  const hg = H.put('op:Hill Giant'), sa = H.put('op:Serra Angel'); hg.sick = false; sa.sick = false;
+  H.put('me:Solitude', 'hand'); H.put('me:Silence', 'hand');
+  H.t.active = og; og.phase = 'combat'; H.t.step = 'attackers';
+  og.combat = { attackers: [hg] }; og.attackPlan = new Map([[hg, { game: g }]]); hg.attacking = true; hg.tapped = true;
+  const real = makePilot(); for (const k of Object.keys(real)) if (typeof real[k] === 'function') g.pilot[k] = real[k];
+  const r = real.instantAction(g, { kind: 'attack', active: og });
+  if (r) { if (r.etbWant) r.obj.etbWant = r.etbWant; g.cast(r.obj, r.info, { target: r.target || null, aim: r.aim || null }); H.settle(); }
+  check('Solitude cast; the attacking Hill Giant exiled, Serra Angel stays', !!r && r.obj.def.name === 'Solitude' && hg.zone === 'exile' && sa.zone === 'battlefield', [r && r.obj.def.name, hg.zone, sa.zone]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

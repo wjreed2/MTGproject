@@ -7926,6 +7926,18 @@ function makePilot(options) {
           const r = removalFor(g, a);
           if (r) return Object.assign(r, { target: a });
         }
+        // (a340 game 35: Solitude evoked at 2 life after a lethal attack, its enters exile aimed at a creature that was not attacking):
+        // a flash permanent whose own enters-trigger removes a creature, aimed at the attacker that matters (etbWant, Table#run)
+        for (const a of mine.slice().sort((x, y) => pw(y) - pw(x))) {
+          if (!(lethal || pw(a) >= 5 || (a.isCommander && pw(a) >= 3))) continue;
+          if (ag.hasKw(a, 'hexproof') || ag.hasKw(a, 'shroud')) continue;
+          for (const o of offTurnFlash(g)) {
+            const etb = selfEtbOf(o.def);
+            if (!etb.some(e => e && (e.op === 'exile' || e.op === 'destroy' || e.op === 'bounce') && e.target && e.target.object && (e.target.object.types || []).includes('creature') && e.target.object.controller !== 'you' && F.matches(g, Object.assign({}, e.target.object, { controller: null }), a, o))) continue;
+            const info = o.zone === 'command' ? g.castable(o, 'command') : handCast(g, o);
+            if (info) return { obj: o, info, etbWant: a };
+          }
+        }
         // A flash creature, when it makes a good blocker.
         for (const o of g.you.hand) {
           const d = o.def;
