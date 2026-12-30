@@ -27565,7 +27565,13 @@ function estimate(g, list, ctx) {
         if (e.op !== 'attach' && e.n && e.n.kind !== 'fixed' && (e.n.kind !== 'x' || e.n.formula) && g.you) { let q = null; try { q = F.quantity(g, e.n, Object.assign(Object.create(ctx || {}), { announcing: true }), 1); } catch (_) { q = null; } if (q === 0) break; }
         v += 0.25; break; }
       case 'modal': v += Math.max(0, ...((e.modes && e.modes.options) || []).map(o => estimate(g, o, ctx))); break;
-      case 'branch': case 'repeat_for_each': v += estimate(g, e.sub, ctx); break;
+      case 'branch': case 'repeat_for_each': {
+        // (a319 game 28, Blessed Reversal cast in its own main phase: "You gain 3 life for each creature attacking you" with none
+        // attacking): a repeat for each of a count, first in the list (nothing before it changes the count), that counts none now is nothing
+        if (e.op === 'repeat_for_each' && list && list[0] === e && e.n && e.n.kind === 'count' && g.you && rfeOf(e, ctx).form === 'count') {
+          let q = null; try { q = F.quantity(g, e.n, Object.assign(Object.create(ctx || {}), { announcing: true }), 1); } catch (_) { q = null; }
+          if (q === 0) break; }
+        v += estimate(g, e.sub, ctx); break; }
       default: break;
     }
   }

@@ -1232,5 +1232,12 @@ row('Vodalian Hexcatcher', () => {
     check(`their Blasphemous Act, ${open} Mountains open: ${open ? 'no counter' : 'Hexcatcher counters'}`, open ? !r : !!(r && r.obj.def.name === 'Vodalian Hexcatcher'), r && r.obj && r.obj.def.name);
   }
 });
+console.log('A repeat for each of a count that counts none now is weighed at nothing (a319 game 28: Blessed Reversal, "You gain 3 life for each creature attacking you", cast in its own main phase)');
+row('Blessed Reversal', () => {
+  const { log } = turn(['Blessed Reversal', 'Plains x20'], ['Hill Giant', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Plains', 3); H.put('op:Hill Giant'); H.put('me:Blessed Reversal', 'hand');
+  });
+  check('our own turn, nothing attacking us: not cast', !log.some(s => /cast Blessed Reversal/.test(s)), log.filter(s => /cast/.test(s)));
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
