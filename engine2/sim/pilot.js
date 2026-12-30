@@ -2865,7 +2865,9 @@ function makePilot(options) {
   const dieDraws = (g, o2) => g.bf.reduce((k, src) => src.phasedOut || src.neutered ? k : k + (src.def.triggers || []).reduce((q, r) => { const t = r.a && r.a.trigger; if (!t || t.event !== 'dies' || t.condition || t.once_each_turn || t.controller_scope === 'opponent') return q;
     const sub = t.subject || {}; if (sub.or_self && !(sub.types || []).length && src !== o2) return q;
     const dr = (r.a.effects || []).reduce((z, x) => z + (x && x.op === 'draw' && !x.condition && !optional(r, x) && (!x.target || x.target.who === 'you') && x.n && x.n.kind === 'fixed' ? +x.n.value || 0 : 0), 0); if (!dr) return q;
-    let fit = src === o2 && !!sub.or_self; if (!fit) try { fit = F.matches(g, Object.assign({}, sub, { zone: null }), o2, src, o2) === true; } catch (_) { fit = false; }
+    // (a348 game 26, Robot Domination: "creature cards put into your graveyard from anywhere": a card of ours, never a token)
+    const anyGy = /^creature cards? (?:is |are )?put into your graveyard from anywhere$/.test(String(sub.text || '')); if (anyGy && o2.isToken) return q;
+    let fit = src === o2 && !!sub.or_self; if (!fit) try { fit = F.matches(g, Object.assign({}, sub, { zone: null }, anyGy ? { text: null } : {}), o2, src, o2) === true; } catch (_) { fit = false; }
     return fit ? q + dr : q; }, 0), 0);
   // house42 (Putrefy at 1 life into an opponent's Poison-Tip Archer, "Whenever another creature dies, each opponent loses 1 life"):
   // what one creature of theirs dying costs us, from other players' dies triggers whose words take it (Blood Artist's drain may aim at us)

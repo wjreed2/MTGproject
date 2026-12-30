@@ -1180,5 +1180,13 @@ row('World at War, Prey\'s Vengeance, Invisible Force Field: rebound', () => {
   }
 });
 
+console.log('"Whenever one or more creature cards are put into your graveyard from anywhere" read in the pilot\'s sacrifice weighing without a gap (a348 game 26: Robot Domination, 8 gaps)');
+row('Robot Domination', () => {
+  const { H, log } = turn(['Hill Giant', 'Robot Domination', 'Viscera Seer', 'Llanowar Elves x3', 'Island x30'], null, (H, g) => {
+    H.put('me:Robot Domination'); H.put('me:Viscera Seer'); for (let i = 0; i < 2; i++) H.put('me:Llanowar Elves'); for (let i = 0; i < 3; i++) H.put('me:Island');
+  });
+  check('no gap', !H.skips().length, [H.skips(), log.filter(s => /Robot|sacrifice/.test(s)).slice(0, 6)]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
