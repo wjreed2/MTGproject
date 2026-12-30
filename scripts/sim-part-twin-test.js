@@ -3491,6 +3491,25 @@ row('card lock (u 30 Dec): Balor\'s "Target opponent sacrifices a nontoken artif
   H.turn('me', { main1: () => real.mainPhase(g), main2: () => {} });
   check('Balor attacked, the sacrifice mode chosen, Arcane Signet gone', H.log(/attack with Balor/, 3).length > 0 && s.zone !== 'battlefield', H.log(/Balor|mode|sacrific/, 8));
 });
+row('"that creature" after an up-to target left empty is that absent target, not the creature the trigger is about: Abigale, Eloquent First-Year alone keeps no counters; with Grizzly Bears they go on the Bears (mix418 g3)', () => {
+  for (const bears of [false, true]) {
+    const H = mk({ me: ['Abigale, Eloquent First-Year', 'Grizzly Bears', 'Plains x8'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards });
+    for (let i = 0; i < 3; i++) H.put('me:Plains');
+    const b = bears ? H.put('me:Grizzly Bears') : null;
+    H.cast('me:Abigale, Eloquent First-Year', bears ? { aim: 'me:Grizzly Bears' } : {}); H.settle();
+    const g = H.G('me'), a = g.bf.find(o => o.def.name === 'Abigale, Eloquent First-Year'), n = o => Object.values((o && o.counters) || {}).reduce((x, y) => x + y, 0);
+    check(bears ? 'counters on Grizzly Bears, none on Abigale' : 'alone: no counters on Abigale', !!a && n(a) === 0 && (!bears || n(b) === 3), H.log(/Abigale|counter|loses/, 8));
+  }
+});
+
+row('the data\'s gloss "it — the <kind> that dealt the damage" is the creature the trigger is about: Gorbag of Minas Morgul\'s "you may sacrifice it" (mix422 g13, a gap each time)', () => {
+  const RF = require('../engine2/sim/read/filter');
+  const H = mk({ me: ['Goblin Piker', 'Goblin Rabblemaster', 'Mountain x8'], op: ['Plains x8'], op2: ['Plains x8'] }, { ai: true, cards }); const g = H.G('me');
+  const p = H.put('me:Goblin Piker'), r = H.put('me:Goblin Rabblemaster');
+  const f = { types: ['creature'], sub: ['Goblin', 'Orc'], controller: 'you', text: 'it — the Goblin or Orc that dealt the damage' };
+  check('read', RF.qualifierUnread(f) == null, RF.qualifierUnread(f));
+  check('the one that dealt the damage, not the other', F.matches(g, f, p, null, p) && !F.matches(g, f, r, null, p));
+});
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

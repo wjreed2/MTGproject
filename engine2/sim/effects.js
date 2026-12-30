@@ -2406,6 +2406,11 @@ function ownTargets(g, e, ctx, opts) {
   // control ("Other creatures you control": not the source). Before, the bare path below fell back to the source (a land): nothing.
   if (!f && /^(other )?creatures you control (?:get|gain|have)\b/i.test(String(e.text || '').trim()))
     return untargeted(pool().filter(o => !(/^other\b/i.test(String(e.text).trim()) && o === ctx.src)));
+  // (u mix418 g3, Abigale, Eloquent First-Year: "up to one other target creature loses all abilities. Put a flying counter, … on that
+  // creature." with no other creature: the counters went on Abigale, the creature that entered): an object named "that <noun>" with no
+  // target of its own, after an earlier targeted step of the ability that chose none, is that absent target: nothing
+  if (f && !bare && !ctx.announcing && !(e.target && e.target.n_targets) && F.thatWords(f)) {
+    const pa = priorAim(e, ctx); if (pa && !pa.length) return []; }
   // T298: a wordless put_counter with the data's object words but no target of its own, after a targeted step, whose sentence
   // is "put a <kind> counter on it" (Crimestopper Sprite: the stun counter went on the Sprite): that step's target (pointsBack)
   if (f && !bare && e.op === 'put_counter' && !String(e.text || '').trim() && !(e.target && e.target.n_targets) && !ctx.announcing && pointsBack(e, ctx)) {

@@ -4559,6 +4559,27 @@ row('a spell that gives our graveyard\'s instants and sorceries flashback this t
     for (const o of g.you.library.filter(o => o.def.isLand)) g.move(o, 'exile'); });
   check('Past in Flames cast, then a Divination from the graveyard', did(log, /cast Past in Flames/) && did(log, /cast Divination from flashback/), log.filter(s => /cast/.test(s)));
 });
+row('counters on the card a dead put from hand would have moved are no reason to activate it: Chief Montgomery Scott with an empty hand, then with a Hill Giant (mix418 g23)', () => {
+  for (const giant of [false, true]) {
+    const r = turn(['Chief Montgomery Scott', 'Hill Giant', 'Forest x20'], ['Plains x8'], (H, g) => { lands(H, 6, 'Forest'); const o = H.put('me:Chief Montgomery Scott'); o.sick = false; if (giant) H.put('me:Hill Giant', 'hand'); });
+    const act = did(r.log, /activate Chief Montgomery Scott/);
+    check(giant ? 'Hill Giant in hand: put or cast' : 'empty hand: not activated', giant ? r.g.bf.some(o => nm(o) === 'Hill Giant') : !act, r.log);
+  }
+});
+row('counters on each creature that entered this turn, with a "this way" draw after them, are not activated with none entered: Guinan, Ancient Advisor, then with a Grizzly Bears cast (mix423 g17)', () => {
+  for (const bears of [false, true]) {
+    const r = turn(['Guinan, Ancient Advisor', 'Grizzly Bears', 'Forest x20'], ['Plains x8'], (H, g) => { lands(H, 4, 'Forest'); const o = H.put('me:Guinan, Ancient Advisor'); o.sick = false; o.enteredTurn = -5; if (bears) H.put('me:Grizzly Bears', 'hand'); });
+    const act = did(r.log, /activate Guinan/);
+    check(bears ? 'Grizzly Bears cast: activated' : 'none entered: not activated', bears ? act : !act, r.log);
+  }
+});
+row('fabricate makes no Servo that the board\'s statics would kill as it enters: Marionette Apprentice under an opponent\'s Ascendant Evincar keeps the counter, without it makes the Servo (mix425 g18)', () => {
+  for (const evincar of [true, false]) {
+    const r = turn(['Marionette Apprentice', 'Swamp x20'], (evincar ? ['Ascendant Evincar'] : []).concat(['Plains x8']), (H, g) => { lands(H, 3, 'Swamp'); if (evincar) H.put('op:Ascendant Evincar'); H.put('me:Marionette Apprentice', 'hand'); });
+    const m = r.g.bf.find(o => nm(o) === 'Marionette Apprentice'), servo = did(r.log, /create Servo/);
+    check(evincar ? 'under Evincar: a +1/+1 counter, no Servo' : 'no Evincar: a Servo', !!m && (evincar ? !servo && ((m.counters || {})['+1/+1'] || 0) === 1 : servo), r.log);
+  }
+});
 row('a commander that loses the game unless cast from hand stays in the command zone: Phage the Untouchable (mix110)', () => {
   const r = turn(['Phage the Untouchable', 'Swamp x30'], ['Island x8'], (H, g) => { lands(H, 7, 'Swamp'); const p = g.you.library.find(o => o.def.name === 'Phage the Untouchable'); g.move(p, 'command'); p.isCommander = true; g.commander = p; });
   check('Phage not cast from the command zone; not lost', !did(r.log, /cast Phage the Untouchable/) && !did(r.log, /me is out|loses the game/), r.log.filter(x => /Phage|lose|out/.test(x)));

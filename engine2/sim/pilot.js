@@ -1482,6 +1482,10 @@ function makePilot(options) {
     // tw r8 game 292 (Corpse Dance, "… That creature gains haste until end of turn. Exile it at the beginning of the next end step.",
     // with nothing returned): a step about the object the dead step before it would have made or moved does nothing either
     if (prevDead && ((e.rd && (e.rd.lastRef || e.rd.anaphor)) || /^(?:that (?:creature|card|permanent|token)|it|they|those (?:creatures|cards|permanents|tokens))\b|^exile (?:it|them|that (?:creature|card|permanent|token))\b/i.test(String(e.text || '').trim()))) return true;
+    // (u mix418 g23, Chief Montgomery Scott's "{6}, {T}: You may put a creature or Spacecraft card from your hand onto the battlefield. It
+    // enters with X additional +1/+1 counters …" activated with an empty hand, 4 activations): counters on the card the dead step
+    // before would have moved (read/put_counter.js onto 'last') go nowhere either
+    if (prevDead && e.op === 'put_counter' && e.rd && e.rd.onto === 'last') return true;
     // tw a32 game 20 (Foul-Tongue Shriek cast in a main phase: "loses 1 life for each attacking creature you control"): an amount
     // counted on our attacking creatures, with none attacking
     if (e.n && e.n.kind === 'count' && e.n.of && /^attacking$/i.test(String(e.n.of.text || '').trim()) && ['drain', 'lose_life', 'gain_life', 'damage', 'draw', 'create_token'].includes(e.op)
@@ -4241,7 +4245,10 @@ function makePilot(options) {
         // ("If this creature has no +1/+1 counters on it"): nothing happens (an unread condition, null, is left to the rest)
         if (effs.length === 1 && effs[0].op !== 'branch' && effs[0].condition) { let cv = null; try { cv = F.condition(g, effs[0].condition, { src: obj }); } catch (_) { cv = null; } if (cv === false) continue; }
         // tw a34 game 169 (Shalai, Voice of Plenty under Solemnity): an ability that only puts counters, none of which can be put (deadNow)
-        if (effs.every(e => e.op === 'put_counter' || (e.op === 'grant_keyword' && e.target && e.target.object && e.target.object.all)) && g.you && deadNow(g, effs, { src: obj })) continue;   // (tw r9 game 176: Goro-Goro and Satoru's mass haste, all of them hasty already)
+        // (u mix423 g17, Guinan, Ancient Advisor's "{1}, {T}: Put a +1/+1 counter on each creature you control that entered this turn. If you
+        // put two or more +1/+1 counters on creatures this way, draw a card" with none entered, 6 activations a game): a branch after
+        // them that rides on what they did (deadNow judges it) is no reason either
+        if (effs.every((e, i) => e.op === 'put_counter' || (e.op === 'grant_keyword' && e.target && e.target.object && e.target.object.all) || (i > 0 && e.op === 'branch')) && g.you && deadNow(g, effs, { src: obj })) continue;   // (tw r9 game 176: Goro-Goro and Satoru's mass haste, all of them hasty already)
         // (u: Cloudspire Coordinator, Maturation Chamber: an ability that only makes tokens, none now (deadNow); Kilnmouth Dragon's "{T}:
         // This creature deals damage equal to the number of +1/+1 counters on it to any target" with none: one that only deals, draws,
         // gains or drains an amount that is 0 now)
@@ -6895,6 +6902,10 @@ function makePilot(options) {
      */
     chooseFabricate(g, src, n) {
       if (!g.isCreature(src)) return 'tokens';
+      // (u mix425 g18, Marionette Apprentice under an opponent's Ascendant Evincar: its Servo died as it entered, 0/0): a 1/1 Servo that
+      // our board's statics leave at toughness 0 or less is nothing; the counters are kept
+      { let dead = false; try { const C = require('./cards'), sh = g.newObj(C.tokenDef({ name: 'Servo', types: 'Artifact Creature — Servo', pt: '1/1', colors: [] }), 'gone'); sh.isToken = true; sh.zone = 'battlefield'; const c = g.chars(sh); dead = !!c && c.toughness <= 0; } catch (_) { dead = false; }
+        if (dead) return 'counters'; }
       const kws = ['flying', 'trample', 'menace', 'shadow', 'horsemanship', 'fear', 'intimidate', 'unblockable', 'lifelink', 'double strike', 'infect', 'toxic'];
       return kws.some(k => g.hasKw(src, k)) || src.cantBeBlocked || /\bthis creature can'?t be blocked\b/i.test(src.def.text || '') ? 'counters' : 'tokens';
     },

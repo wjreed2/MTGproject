@@ -110,6 +110,9 @@ function interpretText(text) {
   // c5c34c (Kira Nerys, Firebrand: "Whenever another creature you control enters, it gets +1/+1"): the data's gloss of "it", the
   // creature the trigger heard enter (effects.js passes it as ref); with no event object, the words choose nothing more
   eat(/^\s*it \(the entering creature\)\s*$/g, (g, o, src, ref) => !ref || o === ref);
+  // (u mix422 g13, Gorbag of Minas Morgul: "Whenever a Goblin or Orc you control deals combat damage to a player, you may sacrifice it":
+  // the data's gloss "it — the Goblin or Orc that dealt the damage", a gap each time): the creature the trigger is about, the same way
+  eat(/^\s*it — the [a-z ]+? that dealt (?:the |combat )?damage\s*$/g, (g, o, src, ref) => !ref || o === ref);
   // (e3 Detention Vortex: "enchanted permanent's activated abilities": the ban's subject is the enchanted permanent; read/restriction.js reads the ban)
   eat(/(?<=\benchanted (?:permanent|creature|artifact|land))'s activated abilities$/g, null);
   // e3 (City in a Bottle, Golgothian Sylex, Apocalypse Chime): "with a name originally printed in the <set> expansion": a name first printed
@@ -5020,4 +5023,6 @@ function hasName(g, o, nm) { return !!(o && o.def && nm) && (o.def.name === nm |
 function isGoaded(g, o) { return (!!o.goad && (o.goad.whileCtr ? ((o.counters || {})[o.goad.whileCtr] || 0) > 0 : o.goad.whileCtl ? o.goad.whileCtl === (o.home || g) : (o.goad.forever || !o.goad.aura || o.goad.aura.zone === 'battlefield' && (!o.goad.auraCtl || o.goad.auraCtl.bf.includes(o.goad.aura))))) || ((o.home || g).table ? (o.home || g).table.games : [g]).some(h => h.bf.some(x => x.attachedTo === o && x.def.goadsHost === 'equipped')) || !!((o.home || g).sameNameGoader && (o.home || g).sameNameGoader(o)); }
 /** Are an object's words in the data only the source's own name for itself ("this creature", "~")? (a4 mix242 Necrosynthesis) */
 function selfWords(f) { return !!f && f.text != null && /^(?:this (?:creature|permanent|artifact|enchantment|land|planeswalker)|~)$/i.test(String(f.text).trim()); }
-module.exports = { selfWords, enteredNow, origSet, thatOppOfPick, meldPair, colsOf, isGoaded, spellOwnTargets, hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, offBfCreature, extraSubs, subsOf, hasSub, offBfTypes, legendNow, protColors, hasName };
+// (u mix418 g3, Abigale: effects.js ownTargets) an object named only "that <noun>": a pointer back at an earlier step's object
+function thatWords(f) { return !!f && f.text != null && /^that (?:creature|permanent|artifact|land|planeswalker)$/i.test(String(f.text).trim()); }
+module.exports = { selfWords, thatWords, enteredNow, origSet, thatOppOfPick, meldPair, colsOf, isGoaded, spellOwnTargets, hasAbilities, ppFits, kwFamily, whileFn, countable, controlsCommander, defendingGame, matches, select, quantity, condition, interpretText, subWord, WORD_NUM, partySize, flipCoins, yourTurnCreature, offBfCreature, extraSubs, subsOf, hasSub, offBfTypes, legendNow, protColors, hasName };
