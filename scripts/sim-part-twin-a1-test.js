@@ -1130,5 +1130,14 @@ row('Flare of Duplication', () => {
     check(`${cp}: Blasphemous Act cast, not copied`, log.some(s => /cast Blasphemous Act/.test(s)) && !log.some(s => new RegExp('cast ' + cp).test(s)), log.filter(s => /cast|copy/.test(s)));
   }
 });
+console.log('A cast trigger on "an instant spell other than the first instant spell that player casts each turn" (or any ordinal of the turn\'s spells) is read on the turn\'s casts, not as filter words (a313 game 84: Ichneumon Druid logged a filter gap; game 95: Jori En, Ruin Diver)');
+row('Ichneumon Druid', () => {
+  const { H, g, log } = turn(['Shock x2', 'Mountain x10', 'Hill Giant x20'], ['Ichneumon Druid', 'Plains x8'], (H, g) => {
+    puts(H, 'me', 'Mountain', 4); H.put('me:Shock', 'hand'); H.put('me:Shock', 'hand'); H.put('op:Ichneumon Druid'); g.you.life = 4;
+  });
+  const n = log.filter(s => /cast Shock/.test(s)).length;
+  check('at 4 life under Ichneumon Druid: one Shock at most, alive', n <= 1 && g.you.life > 0, [n, g.you.life, log.filter(s => /Shock|Ichneumon/.test(s))]);
+  check('no gap', H.skips().length === 0, H.skips());
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

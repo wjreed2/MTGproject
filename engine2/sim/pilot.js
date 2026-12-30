@@ -482,7 +482,17 @@ function makePilot(options) {
   // data's subject "that targets Rosnakht"): a cast trigger's subject words on what the spell targets are the cast reader's
   // (read/trigger_cast_spell.js targets), not filter words (filter.js logs them as a gap): judged here by the spell's types, and
   // only for a spell that targets anything (as castTriggers does)
+  // (a313 game 95, Jori En, Ruin Diver: "Whenever you cast your second spell each turn"; game 84, Ichneumon Druid: "Whenever an opponent
+  // casts an instant spell other than the first instant spell that player casts each turn"): an ordinal of the turn's spells is the cast
+  // reader's (read/trigger_cast_spell.js nth, on the caster's cast log with this spell added), not filter words (a gap there). Null when
+  // the reader has no such ordinal for it
+  const castNthFits = (h, rec, src, obj, caster) => { let rc = null; try { rc = require('./read/trigger_cast_spell').read(rec, src.def); } catch (_) { rc = null; }
+    if (!rc || rc.unread || !rc.nth) return null; const cg = caster || h;
+    try { return !!require('./read/trigger_cast_spell').fits(h, rc, { obj, controller: cg === h ? 'you' : 'opp', opp: { game: cg }, castLog: (cg.you.castLog || []).concat([{ def: obj.def, obj }]), index: (cg.you.spellsThisTurn || 0) + 1 }, src, F); } catch (_) { return null; } };
+  // the subject of a cast trigger on `src` (controlled by `h`) fits this spell `obj` that `caster` casts
+  const castSubOk = (h, rec, src, obj, caster) => { const t = rec.a.trigger; if (!t.subject) return true; const n = castNthFits(h, rec, src, obj, caster); if (n !== null) return n; return F.matches(h, t.subject, obj, src, obj) !== false; };
   const castSubFits = (g, rec, src, obj) => { const t = rec.a.trigger; let sub = t.subject; if (!sub) return true;
+    { const n = castNthFits(g, rec, src, obj, g); if (n !== null) return n; }
     if (sub.text && /^(?:a spell )?(?:with a single target|that targets\b)/i.test(String(sub.text).trim())) {
       let rc = null; try { rc = require('./read/trigger_cast_spell').read(rec, src.def); } catch (_) { rc = null; }
       if (!rc || rc.unread || !rc.targets) return false;
@@ -2669,7 +2679,7 @@ function makePilot(options) {
           // caster, at what other players' graveyard triggers take for each (gyToll, and gyAnyToll at worst)
           if (h !== g) { const mills = (r.a.effects || []).filter(e => e && e.op === 'mill' && !e.condition && e.n && e.n.kind === 'fixed' && e.rd && (e.rd.player === 'evt' || e.rd.who === 'evt' || e.rd.who === 'that'));
             if (mills.length) { const per = gyToll(g) + gyAnyToll(g); let fit = per > 0;
-              if (fit) try { fit = !t.subject || F.matches(h, t.subject, obj, o, obj) !== false; } catch (_) { fit = true; }
+              if (fit) try { fit = castSubOk(h, r, o, obj, g); } catch (_) { fit = true; }
               if (fit) n += per * mills.reduce((k, e) => k + (+e.n.value || 0), 0); } }
           if (!hits.length && h !== g) {
             const die = (r.a.effects || []).find(e => e && e.op === 'roll_die' && +e.sides > 0);
@@ -2704,7 +2714,7 @@ function makePilot(options) {
             // card"): the cards the cast's own discard cost takes leave the hand first
             let costDisc = 0; try { const RCo = require('./read/cost'); for (const ac of obj.def.additional || []) { const rr = RCo.additional(ac, obj.def); if (rr && rr.kind === 'discard' && !rr.optional) costDisc += +rr.n || 1; } } catch (_) { costDisc = 0; }
             if (!m || g.you.hand.filter(x => x !== obj).length - costDisc > 0) continue;
-            let ok2 = true; try { ok2 = !t.subject || F.matches(h, t.subject, obj, o, obj) !== false; } catch (_) { ok2 = true; }
+            let ok2 = true; try { ok2 = castSubOk(h, r, o, obj, g); } catch (_) { ok2 = true; }
             if (ok2) n += +m[1];
             continue;
           }
@@ -2713,12 +2723,12 @@ function makePilot(options) {
           const amp = h.bf.some(x => !x.phasedOut && (x.def.triggers || []).some(q => q.a && q.a.trigger && q.a.trigger.event === 'lifegain' && q.a.trigger.controller_scope === 'you' && (q.a.effects || []).some(y => y && y.op === 'lose_life' && y.target && /opponent/.test(String(y.target.who || '')) && y.n && /\bthat much\b/.test(String(y.n.formula || '')))));
           let ok = true;
           // (mix59, Scytheclaw Raptor "if it's not their turn": "their" is the caster's, judged from our seat)
-          try { ok = (!t.subject || F.matches(h, t.subject, obj, o, obj)) && (!t.condition || F.condition(/\btheir\b/i.test(String(t.condition.text || '')) ? g : h, t.condition, { src: o }) !== false); } catch (_) { ok = true; }
+          try { ok = castSubOk(h, r, o, obj, g) && (!t.condition || F.condition(/\btheir\b/i.test(String(t.condition.text || '')) ? g : h, t.condition, { src: o }) !== false); } catch (_) { ok = true; }
           // (mix147: the data's metric "mana_spent<mana_value": true of a cast spending nothing with a mana value above 0, false of one paid in full)
-          if (t.condition && String(t.condition.metric || '').replace(/\s+/g, '') === 'mana_spent<mana_value') { let sj = true; try { sj = !t.subject || F.matches(h, t.subject, obj, o, obj) !== false; } catch (_) { sj = true; } ok = sj && freeCastNow && (+obj.def.mv || 0) > 0; }
+          if (t.condition && String(t.condition.metric || '').replace(/\s+/g, '') === 'mana_spent<mana_value') { let sj = true; try { sj = castSubOk(h, r, o, obj, g); } catch (_) { sj = true; } ok = sj && freeCastNow && (+obj.def.mv || 0) > 0; }
           // (mix190 g41, Valgavoth cast free off its own Knowledge Pool at 7 life beside its own Roiling Vortex, "if no mana was spent to
           // cast that spell, this enchantment deals 5 damage to that player", and Tokka & Rahzar): a free cast, or a spell costing {0}
-          if (t.condition && /^if no mana was spent to cast (?:that spell|it)$/i.test(String(t.condition.text || '').trim())) { let sj = true; try { sj = !t.subject || F.matches(h, t.subject, obj, o, obj) !== false; } catch (_) { sj = true; }
+          if (t.condition && /^if no mana was spent to cast (?:that spell|it)$/i.test(String(t.condition.text || '').trim())) { let sj = true; try { sj = castSubOk(h, r, o, obj, g); } catch (_) { sj = true; }
             const zero = !!obj.def.cost && (+obj.def.mv || 0) === 0 && !obj.def.cost.x; ok = sj && (freeCastNow || zero); }
           // (house39, Beast Within at 2 life into Shadow in the Warp: "their first noncreature spell each turn"): words the cast reader
           // reads (rd.nth), judged by its spellFits (a first spell of that kind counted whether or not one was cast before)
