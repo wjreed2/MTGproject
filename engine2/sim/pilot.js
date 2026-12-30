@@ -1722,6 +1722,12 @@ function makePilot(options) {
     if (sacLeavesNone(g, obj)) return -1;
     if (sacOnlyCommander(g, obj)) return -1;
     if (powerDamageNone(g, obj)) return -1;
+    // a326 game 38 (Unstable Footing cast unkicked for {R}, "Damage can't be prevented this turn", with nothing anywhere that prevents
+    // damage): a spell that only stops prevention (and does more when kicked) is cast kicked, or with something that prevents damage out
+    if (!obj.def.isPermanent && g.table) { const es = spellEffects(obj.def);
+      if (es.length && es.some(e => e && e.op === 'restriction' && e.rd && e.rd.form === 'unprev') && es.every(e => e && ((e.op === 'restriction' && e.rd && e.rd.form === 'unprev') || (e.op === 'branch' && e.condition && /\bkicked\b/i.test(String(e.condition.text || '')))))) {
+        const prev = g.table.games.some(h => !h.eliminated && h.bf.some(o => /\bprevent\b/i.test(String(o.def.text || '')) || (o.home || h).hasKw(o, 'protection')));
+        if (!prev) { let info = null; try { info = obj.zone === 'hand' ? handCast(g, obj) : null; } catch (_) { info = null; } if (!info || !(info.kicks > 0)) return -1; } } }
     // a328 game 25, a318 game 25 (Turnabout cast in our own main phase with all our mana, "tap all untapped permanents of the chosen type
     // target player controls", at an opponent's one Mox Opal, untapped again at their next untap step): in our own turn only to tap an
     // opponent's creatures out of the way of an attack of ours

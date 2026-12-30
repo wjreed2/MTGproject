@@ -1039,5 +1039,15 @@ row('Turnabout', () => {
   check('not cast', !log.some(s => /cast Turnabout/.test(s)), log);
 });
 
+console.log('"Damage can\'t be prevented this turn" (kicker: 5 damage) is not cast unkicked with nothing that prevents damage (a326 game 38: Unstable Footing for {R})');
+row('Unstable Footing', () => {
+  const go = n => { const { log, H } = turn(['Unstable Footing', 'Mountain x20'], ['Plains x8'], (H, g) => {
+      puts(H, 'me', 'Mountain', n); H.put('me:Unstable Footing', 'hand'); g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+    }); return { log, hurt: ['op', 'op2'].some(s => H.G(s).you.life <= 35) }; };
+  const a = go(1), b = go(4);
+  check('two lands (one played): not cast', !a.log.some(s => /cast Unstable Footing/.test(s)), a.log);
+  check('five: cast kicked, 5 damage', b.log.some(s => /cast Unstable Footing \(kicked/.test(s)) && b.hurt, b.log);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
