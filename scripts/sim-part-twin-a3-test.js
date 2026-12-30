@@ -1133,5 +1133,13 @@ row('Niv-Mizzet, Ghost Counsel, Sheoldred, the Apocalypse', () => {
   check('pays some, keeps ten cards; nobody decked', paid > 0 && g.you.library.length >= 10, [paid, g.you.library.length]);
 });
 
+console.log('"a basic land card or a card named Starship Enterprise" is either (a340 game 7: Captain Kirk, Boldly Going found nothing, four times, with Islands in the library)');
+row('Captain Kirk, Boldly Going', () => {
+  const H = table(['Hill Giant', 'Captain Kirk, Boldly Going', 'Island x20']); const g = H.G('me');
+  const isl = () => g.you.hand.filter(o => o.def.isLand && (o.def.supertypes || new Set()).has('basic')).length;
+  const h0 = isl(); H.put('me:Captain Kirk, Boldly Going'); H.settle();
+  check('a basic land to hand', isl() === h0 + 1 && !H.log(/finds nothing/, 10).length, H.log(/search|finds/, 10));
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
