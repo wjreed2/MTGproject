@@ -1994,6 +1994,10 @@ function makePilot(options) {
           let ok = true; try { ok = g.bf.some(o => o.zone === 'battlefield' && !o.phasedOut && (o.home || g) === g && F.matches(g, f, o, obj) && ownBounceFine(g, o, obj)); } catch (_) { ok = true; }
           if (!ok) return 0; } }
     }
+    // a330 game 53 (Rain of Filth, "Until end of turn, lands you control gain 'Sacrifice this land: Add {B}.'", cast with an empty hand
+    // and no commander to cast): a spell whose only use is mana from our lands later this turn is held with nothing to spend it on
+    if (!d.isPermanent && g.you && /^until end of turn, lands you control gain "sacrifice this land: add \{[wubrgc]\}\."$/i.test(String(d.text || '').trim())
+      && !g.you.hand.some(o => o !== obj && !o.def.isLand) && !(g.commander && g.commander.zone === 'command')) return -1;
     // A ritual is cast for what its mana buys: something in hand (or the commander) that it brings within reach.
     if (ex('ritual') && !d.isPermanent && g.you && !g._ritual && !castTriggers(g, obj)) {
       const effs = spellEffects(d);

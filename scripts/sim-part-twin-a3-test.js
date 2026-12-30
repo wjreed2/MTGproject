@@ -1049,5 +1049,13 @@ row('Unstable Footing', () => {
   check('five: cast kicked, 5 damage', b.log.some(s => /cast Unstable Footing \(kicked/.test(s)) && b.hurt, b.log);
 });
 
+console.log('Rain of Filth is not cast with nothing in hand to spend its mana on (a330 game 53: cast with an empty hand)');
+row('Rain of Filth', () => {
+  const { log } = turn(['Rain of Filth', 'Swamp x20'], ['Plains x8'], (H, g) => {
+    puts(H, 'me', 'Swamp', 3); H.put('me:Rain of Filth', 'hand'); g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+  });
+  check('not cast', !log.some(s => /cast Rain of Filth/.test(s)), log);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
