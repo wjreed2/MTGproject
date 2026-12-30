@@ -1722,6 +1722,13 @@ function makePilot(options) {
     if (sacLeavesNone(g, obj)) return -1;
     if (sacOnlyCommander(g, obj)) return -1;
     if (powerDamageNone(g, obj)) return -1;
+    // a330 game 37 (Magnetic Theft, "Attach target Equipment to target creature", cast with our only Equipment already on our only
+    // creature: nothing moved): only with an Equipment and a creature of ours it is not on
+    if (!obj.def.isPermanent && /^attach target equipment to target creature\.(?: \(control of the equipment doesn't change\.\))?$/i.test(String(obj.def.text || '').trim())) {
+      const eqs = g.bf.concat(g.foreignBf ? g.foreignBf() : []).filter(o => o.zone === 'battlefield' && !o.phasedOut && o.def.isEquipment);
+      const mine = g.bf.filter(o => (o.home || g) === g && o.zone === 'battlefield' && !o.phasedOut && g.isCreature(o));
+      if (!eqs.some(w => mine.some(c => w.attachedTo !== c))) return -1;
+    }
     // a326 game 38 (Unstable Footing cast unkicked for {R}, "Damage can't be prevented this turn", with nothing anywhere that prevents
     // damage): a spell that only stops prevention (and does more when kicked) is cast kicked, or with something that prevents damage out
     if (!obj.def.isPermanent && g.table) { const es = spellEffects(obj.def);
@@ -5629,7 +5636,7 @@ function makePilot(options) {
     chooseWearers(g, cands, n, info) { const c = cands.filter(o => (o.home || g) === g);
       // T103 anyNumber (chosen as it resolves, onto info.host): onto its own creature, every Equipment and every Aura that is
       // not on an opponent's permanent (a Pacifism it controls stays where it is); onto anything else, nothing.
-      if (info && info.anyNumber) { const h = info.host; if (!h || h.you || (h.home || g) !== g || !g.isCreature(h)) return []; return c.filter(o => o.def.isEquipment || !o.attachedTo || (o.attachedTo.home || g) === g); } const free = c.filter(o => !o.attachedTo).concat(c.filter(o => o.attachedTo)); return free.slice(0, n === Infinity ? free.length : n); },
+      if (info && info.anyNumber) { const h = info.host; if (!h || h.you || (h.home || g) !== g || !g.isCreature(h)) return []; return c.filter(o => o.def.isEquipment || !o.attachedTo || (o.attachedTo.home || g) === g); } const free = c.filter(o => !o.attachedTo).concat(cands.filter(o => (o.home || g) !== g && o.def.isEquipment), c.filter(o => o.attachedTo));   /* (a330 game 37, Magnetic Theft: an opponent's Equipment before ours already worn) */ return free.slice(0, n === Infinity ? free.length : n); },
     // P25c: players tied for a rule ("the player with the lowest life total … you choose one of them", Loxodon Peacekeeper)
     // gain control of o: keep it if you are among them, else the opponent with the most life
     chooseTiedPlayer(g, seats) { return seats.includes(g) ? g : seats.slice().sort((a, b) => b.game.you.life - a.game.you.life)[0] || null; },

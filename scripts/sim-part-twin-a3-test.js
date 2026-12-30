@@ -1057,5 +1057,17 @@ row('Rain of Filth', () => {
   check('not cast', !log.some(s => /cast Rain of Filth/.test(s)), log);
 });
 
+console.log('Magnetic Theft moves an Equipment onto a creature of ours it is not on: an opponent\'s, else not cast (a330 game 37: our Equipment re-attached to the creature wearing it)');
+row('Magnetic Theft', () => {
+  const go = theirs => { const { log, H } = turn(['Magnetic Theft', 'Hill Giant', 'Trusty Machete', 'Mountain x20'], ['Serra Angel', 'Loxodon Warhammer', 'Plains x8'], (H, g) => {
+      const o = H.G('op'); o.you.hand.slice().forEach(x => o.move(x, 'library'));
+      const hg = H.put('me:Hill Giant'); const tm = H.put('me:Trusty Machete'); tm.attachedTo = hg; g.dirty(); if (theirs) H.put('op:Loxodon Warhammer'); H.put('op:Serra Angel');
+      puts(H, 'me', 'Mountain', 3); H.put('me:Magnetic Theft', 'hand'); g.you.library.filter(o => !o.def.isLand).forEach(o => g.move(o, 'exile'));
+    }); return { log, H }; };
+  const a = go(false), b = go(true);
+  check('only our Machete, on our only creature: not cast', !a.log.some(s => /cast Magnetic Theft/.test(s)), a.log);
+  check('their Warhammer out: it goes on Hill Giant', b.log.some(s => /attach Loxodon Warhammer to Hill Giant/.test(s)), b.log);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

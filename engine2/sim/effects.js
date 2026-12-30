@@ -11787,7 +11787,9 @@ const OPS = {
       const hc = () => hPool.filter(o => o.zone === 'battlefield' && (rd.hKind === 'permanent' || (o.home || g).isCreature(o)) && ctlOk(o) && (!rd.hq || o.attacking) && (!rd.hostSub || F.hasSub(o.home || g, o, rd.hostSub[0].toUpperCase() + rd.hostSub.slice(1)) || F.hasSub(o.home || g, o, rd.hostSub)) && legalTarget(g, o, ctx));
       const ws = chosen(g, wk, ctx, () => { const c = wc(); return c.length ? g.pilot.chooseWearers(g, c, rd.wN, { src: ctx.src, min: rd.upToW ? 0 : 1 }) : []; });
       if (ctx.announcing && ctx.announced) ctx.announced.add(wk);
-      const hs = rd.host === 'target' ? chosen(g, e, ctx, () => { const c = hc(); return c.length ? g.pilot.chooseCreatures(g, c, 1, 'attach', ctx).slice(0, 1) : []; }) : null;
+      // (a330 game 37: Magnetic Theft's Equipment and creature both chosen as the creature already wearing it: nothing moved): the AI's
+      // host is one its chosen wearers are not all on already, and for Equipment a creature of its own
+      const hs = rd.host === 'target' ? chosen(g, e, ctx, () => { const w0 = (ctx.picked && ctx.picked.get(wk)) || ws || [], c = hc().filter(o => g.isHuman || (!(w0.length && w0.every(w => w && w.attachedTo === o)) && (!w0.length || !w0.every(w => w && w.def && w.def.isEquipment) || (o.home || g) === g))); return c.length ? g.pilot.chooseCreatures(g, c, 1, 'attach', ctx).slice(0, 1) : []; }) : null;
       if (ctx.announcing) return false;
       const host = rd.host === 'target' ? (hs || []).find(o => hc().includes(o)) : named();
       if (!host) { if (rd.host !== 'target') g.note('    attach: the creature is gone, nothing is attached'); return false; }
