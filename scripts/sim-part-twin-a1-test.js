@@ -1065,5 +1065,16 @@ row('Slumbering Trudge', () => {
   const t = H.put('me:Slumbering Trudge');
   check('put onto the battlefield: 3 stun counters, tapped', (t.counters || {}).stun === 3 && !!t.tapped, [t.counters, t.tapped]);
 });
+console.log('A land that makes itself a creature until end of turn does so once, before combat, with other lands paying, and attacks (a302 game 47 / a303 game 18: Inkmoth Nexus animated twice a turn, after combat, paid by tapping itself, never attacking)');
+row('Inkmoth Nexus', () => {
+  for (const forests of [2, 0]) {
+    const { H, log } = turn(['Inkmoth Nexus', 'Forest x4', 'Hill Giant x20'], ['Plains x8'], (H, g) => { H.put('me:Inkmoth Nexus'); puts(H, 'me', 'Forest', forests); g.you.library.filter(o => o.def.isLand).forEach(o => g.move(o, 'exile')); });
+    const acts = log.filter(s => /activate Inkmoth Nexus/.test(s)).length, att = log.some(s => /attack with.*Inkmoth Nexus/.test(s));
+    if (forests) check('two Forests: animated once and attacks', acts === 1 && att, [log, H.bf('me'), (H.find('me:Inkmoth Nexus')||{}).tapped]);
+    else check('no other land: not animated (it would tap itself to pay)', acts === 0, log);
+  }
+  { const { log } = turn(['Inkmoth Nexus', 'Forest x4', 'Hill Giant x20'], ['Plains x8'], (H, g) => { puts(H, 'me', 'Forest', 2); g.you.library.filter(o => o.def.isLand && o.def.name !== 'Inkmoth Nexus').forEach(o => g.move(o, 'exile')); const nx = g.you.library.find(o => o.def.name === 'Inkmoth Nexus'); g.move(nx, 'hand'); });
+    check('played this turn: not animated', !log.some(s => /activate Inkmoth Nexus/.test(s)), log); }
+});
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
