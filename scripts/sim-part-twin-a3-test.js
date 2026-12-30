@@ -1111,5 +1111,17 @@ row('Brudiclad, Telchor Engineer', () => {
   check('no token dies of 0 toughness', !H.log(/dies: its toughness is 0/, 30).length && g.bf.filter(o => o.isToken).length >= n0, H.log(/Brudiclad|copies|dies/, 12));
 });
 
+console.log('Maestros Ascendancy offers no changeling creature as an "instant or sorcery", and Village Rites only with a second creature to sacrifice (a338 game 27: Omni-Changeling cast from the graveyard; Village Rites cast with one sacrifice, a gap)');
+row('Maestros Ascendancy, Omni-Changeling, Village Rites', () => {
+  for (const n of [1, 2]) {
+    const H = table(['Hill Giant', 'Maestros Ascendancy', 'Omni-Changeling', 'Village Rites', 'Llanowar Elves x2', 'Island x8']); const g = H.G('me');
+    H.put('me:Maestros Ascendancy'); puts(H, 'me', 'Llanowar Elves', n); H.put('me:Omni-Changeling', 'graveyard'); H.put('me:Village Rites', 'graveyard');
+    H.t.active = g; g.phase = 'main1'; for (const m of 'UUUUUBBGGGG') g.you.pool.push(m);
+    const offer = g.castFromOptions().map(c => c.obj.def.name); g.you.pool.length = 0;
+    check(`${n} creature(s): Omni-Changeling not offered`, !offer.includes('Omni-Changeling'), offer);
+    check(`${n} creature(s): Village Rites ${n === 2 ? '' : 'not '}offered`, offer.includes('Village Rites') === (n === 2), offer);
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

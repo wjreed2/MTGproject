@@ -9865,7 +9865,7 @@ class Game {
     for (const p of parts) {
       if (p.k === 'life') life += p.n;
       else if (p.k === 'discard') discard += p.n;
-      else if (p.k === 'sac') { if (this.gyExtraSacCands(p, obj).length < p.n) return false; }
+      else if (p.k === 'sac') { const own = given ? (obj.def.additional || []).filter(x => x && x.kind === 'sacrifice').reduce((a, x) => a + (+x.n || 1), 0) : 0; if (this.gyExtraSacCands(p, obj).length < p.n + own) return false; }   // (a spell's own "sacrifice a creature" takes one too: Village Rites under Maestros Ascendancy)
       else if (p.k === 'gy_exile') { exile += p.n; if (this.gyCostCands({ types: p.types }, obj).length < p.n) return false; }
       else if (p.k === 'counters') { if (!this.counterPay(obj, p.rc)) return false; }
       else if (p.k === 'forage') { if (!require('./kwaction').can(this, { act: 'forage', not: obj }, obj)) return false; }   // e2 (Osteomancer Adept): not the spell's own card

@@ -1852,7 +1852,9 @@ const copyFace = d => (d && (d.bestowed || d.becameAura) && d.formBase ? d.formB
 // Changeling: every creature type. Any subtype word that is not a land, artifact, enchantment or spell type counts.
 const NON_CREATURE_SUBS = new Set(['plains', 'island', 'swamp', 'mountain', 'forest', 'desert', 'gate', 'cave', 'sphere', 'lair', 'locus', 'mine', 'tower', 'power-plant', 'urza\'s', 'town',
   'equipment', 'vehicle', 'treasure', 'food', 'clue', 'blood', 'gold', 'map', 'powerstone', 'incubator', 'fortification', 'contraption', 'attraction', 'junk', 'spacecraft',
-  'aura', 'saga', 'class', 'curse', 'shrine', 'cartouche', 'role', 'room', 'case', 'rune', 'background', 'shard', 'arcane', 'trap', 'adventure', 'lesson', 'omen', 'siege']);
+  'aura', 'saga', 'class', 'curse', 'shrine', 'cartouche', 'role', 'room', 'case', 'rune', 'background', 'shard', 'arcane', 'trap', 'adventure', 'lesson', 'omen', 'siege',
+  // card types and supertypes are never creature types (a changeling is no instant: Maestros Ascendancy's "instant or sorcery")
+  'instant', 'sorcery', 'creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'battle', 'kindred', 'tribal', 'legendary', 'basic', 'snow', 'world']);
 class EveryType extends Array {
   static get [Symbol.species]() { return Array; }
   includes(x) { return Array.prototype.includes.call(this, x) || (typeof x === 'string' && !NON_CREATURE_SUBS.has(x)); }
